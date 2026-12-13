@@ -1,0 +1,141 @@
+class_name Crew
+extends Node3D
+
+# Everyone on the crew. Mine walks with the keys, and the others go where Session says.
+
+const TURN_SPEED := 14.0
+# If the window freezes with a key held, carry on from there instead of leaping.
+const LONGEST_STEP := 0.1
+# How fast someone is moved off a spot that a bench or a vehicle just took.
+const GET_OUT_SPEED := 7.0
+const FACING_CAMERA := -PI / 4.0
+# How long to wait to hear where the others are before picking a spot to start.
+const LOOK_AROUND_SECONDS := 1.0
+const RING := Color("fff3c4")
+const RING_PARTS := 14
+
+var spot: Vector2 = Walking.START_SPOTS[0]
+var facing := FACING_CAMERA
+
+var _people := {}
+var _walks := {}
+var _blocked := {}
+var _open := {}
+var _looking_around := 0.0
+var _ring: MeshInstance3D
+
+
+func _init() -> void:
+	var ring := Blocks.new()
+	for i in RING_PARTS:
+		var turn := Basis(Vector3.UP, i * TAU / RING_PARTS)
+		ring.box(turn * Vector3(0.0, 0.03, 0.5), Vector3(0.24, 0.02, 0.09), RING, turn)
+	_ring = ring.node(Blocks.bright())
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring.visible = false
+	add_child(_ring)
+	show_view({"builds": [], "yard": {"vehicles": []}})
+
+
+# I go where Session says, which is my old place if I'm coming back.
+func enter(place: Vector2, my_facing: float) -> void:
+	for player in _people.keys():
+		_remove(player)
+	spot = place
+	facing = my_facing
+	_looking_around = LOOK_AROUND_SECONDS if place == Session.START_PLACE.position else 0.0
+
+
+func show_looks(looks: Dictionary) -> void:
+	for player in _people.keys():
+		if not looks.has(player):
+			_remove(player)
+	for player in looks:
+		if not _people.has(player):
+			_people[player] = Person.new()
+			_walks[player] = SmoothWalk.new()
+			add_child(_people[player])
+		_people[player].wear(PlainLook.PEOPLE[looks[player].color], looks[player].hat)
+
+
+# What's in the way, what everyone is holding, and who has dropped out.
+func show_view(view: Dictionary) -> void:
+	var blocked := Walking.blocked_cells(view)
+	if blocked != _blocked:
+		_blocked = blocked
+		_open = Walking.open_ground(blocked)
+	for player in view.get("players", {}):
+		if _people.has(player):
+			_show_hands(_people[player], view.players[player].holding, view)
+			_people[player].is_away = not view.players[player].connected
+
+
+func hear(player: String, place: Vector2, their_facing: float) -> void:
+	if player != Session.me and _walks.has(player):
+		_walks[player].hear(_now(), place, their_facing)
+
+
+# {player: where to write their name} for everyone who can be seen.
+func name_places() -> Dictionary:
+	var out := {}
+	for player in _people:
+		if _people[player].visible:
+			out[player] = _people[player].above_head()
+	return out
+
+
+func step(seconds: float) -> void:
+	for player in _walks:
+		if player != Session.me and _walks[player].is_known():
+			var drawn: Dictionary = _walks[player].step(_now(), seconds)
+			_people[player].stand_at(drawn.position, drawn.facing, seconds)
+	if not _people.has(Session.me):
+		return
+	if _looking_around > 0.0:
+		_look_around(seconds)
+		return
+	_walk(minf(seconds, LONGEST_STEP))
+	Session.move(spot, facing)
+	_people[Session.me].stand_at(spot, facing, seconds)
+	_ring.visible = true
+	_ring.position = Vector3(spot.x, 0.0, spot.y)
+
+
+func _walk(seconds: float) -> void:
+	if Walking.is_stuck(spot, _blocked, _open):
+		spot = spot.move_toward(Walking.way_out(spot, _blocked, _open), GET_OUT_SPEED * seconds)
+		return
+	var direction := Iso.map_direction(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
+	if direction == Vector2.ZERO:
+		return
+	spot = Walking.step(spot, direction, seconds, _blocked)
+	facing = lerp_angle(facing, direction.angle(), 1.0 - exp(-TURN_SPEED * seconds))
+
+
+func _look_around(seconds: float) -> void:
+	var others := _people.keys().filter(func(player): return player != Session.me)
+	_looking_around -= seconds
+	if others.all(func(player): return _walks[player].is_known()):
+		_looking_around = 0.0
+	if _looking_around <= 0.0:
+		spot = Walking.free_start(others.map(func(player): return Vector2(_people[player].position.x, _people[player].position.z)))
+		facing = FACING_CAMERA
+
+
+static func _show_hands(person: Person, holding: Variant, view: Dictionary) -> void:
+	if holding == null:
+		person.hold(null, false, false)
+	elif holding.what == "crate" and view.crates.has(holding.id):
+		person.hold(Carry.crate_mesh(view.crates[holding.id]), true, Carry.is_hot(view.crates[holding.id], view.now))
+	elif holding.what == "plate" and view.plates.has(holding.id):
+		person.hold(Carry.plate_mesh(view.plates[holding.id]), false, Carry.is_plate_hot(view.plates[holding.id], view.now))
+
+
+func _remove(player: String) -> void:
+	_people[player].queue_free()
+	_people.erase(player)
+	_walks.erase(player)
+
+
+static func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0

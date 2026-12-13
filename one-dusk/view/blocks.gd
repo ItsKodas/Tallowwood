@@ -1,0 +1,148 @@
+class_name Blocks
+extends RefCounted
+
+# Builds one mesh out of plain colored shapes. One mesh is one thing to draw, however many shapes are in it.
+# Positions are in map units: x and z along the map, y up. Colors from lamp() light up after dark.
+
+# Materials and meshes that many things share, by name. Main empties it on the way out.
+static var kept := {}
+
+var _points := PackedVector3Array()
+var _normals := PackedVector3Array()
+var _colors := PackedColorArray()
+
+
+static func keep(name: String, make: Callable) -> Resource:
+	if not kept.has(name):
+		kept[name] = make.call()
+	return kept[name]
+
+
+# What nearly every block is made of.
+static func matte() -> ShaderMaterial:
+	return keep("matte", _shaded.bind(preload("res://view/block.gdshader")))
+
+
+# For people and what they carry, so they stand out even with the light behind them.
+static func vivid() -> ShaderMaterial:
+	return keep("vivid", _shaded.bind(preload("res://view/block.gdshader"), 0.62))
+
+
+# For grass, wires and bulbs: too thin to have a dark line drawn around them.
+static func fine() -> ShaderMaterial:
+	return keep("fine", _shaded.bind(preload("res://view/fine.gdshader")))
+
+
+# For things that shine by themselves, whatever the light.
+static func bright() -> StandardMaterial3D:
+	return keep("bright", _shining)
+
+
+# How bright every lamp and window is, from 0 to 1.
+static func light_lamps(brightness: float) -> void:
+	for material in [matte(), vivid(), fine()]:
+		material.set_shader_parameter("lamps", brightness)
+
+
+static func _shaded(shader: Shader, lift := 0.13) -> ShaderMaterial:
+	var out := ShaderMaterial.new()
+	out.shader = shader
+	out.set_shader_parameter("lift", lift)
+	return out
+
+
+static func _shining() -> StandardMaterial3D:
+	var out := StandardMaterial3D.new()
+	out.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	out.vertex_color_use_as_albedo = true
+	out.vertex_color_is_srgb = true
+	return out
+
+
+static func lamp(color: Color) -> Color:
+	return Color(color, 0.0)
+
+
+func box(middle: Vector3, size: Vector3, color: Color, turn := Basis.IDENTITY) -> Blocks:
+	var half := size / 2.0
+	for axis in 3:
+		for side in [-1.0, 1.0]:
+			var out := Vector3.ZERO
+			out[axis] = side
+			var a := Vector3.ZERO
+			a[(axis + 1) % 3] = 1.0
+			var b := out.cross(a)
+			var corners := []
+			for corner in [a + b, a - b, -a - b, -a + b]:
+				corners.append(middle + turn * ((out + corner) * half))
+			_flat(corners, turn * out, color)
+	return self
+
+
+# A cylinder or a cone standing on a point, or lying down if turned.
+func tube(bottom: Vector3, height: float, radius: float, top_radius: float, color: Color, sides := 8, turn := Basis.IDENTITY) -> Blocks:
+	var low := []
+	var high := []
+	for i in sides:
+		var around := Vector3.FORWARD.rotated(Vector3.UP, (i + 0.5) * TAU / sides)
+		low.append(bottom + turn * (around * radius))
+		high.append(bottom + turn * (around * top_radius + Vector3.UP * height))
+	for i in sides:
+		var next := (i + 1) % sides
+		var normal: Vector3 = (high[next] - low[i]).cross(high[i] - low[next])
+		var middle: Vector3 = (low[i] + low[next]) / 2.0 - bottom
+		normal = normal.normalized() * signf(normal.dot(middle - turn * Vector3.UP * middle.dot(turn * Vector3.UP)))
+		_flat([low[i], low[next], high[next], high[i]], normal, color)
+	_flat(high, turn * Vector3.UP, color)
+	_flat(low, turn * Vector3.DOWN, color)
+	return self
+
+
+# A rounded lump: leaves, food, hats.
+func lump(middle: Vector3, size: Vector3, color: Color, sides := 7) -> Blocks:
+	var rings := [[-0.5, 0.45], [-0.2, 0.95], [0.18, 0.9], [0.5, 0.4]]
+	for ring in 3:
+		var low := []
+		var high := []
+		for i in sides:
+			var around := Vector3.FORWARD.rotated(Vector3.UP, (i + 0.5 * (middle.x + middle.z)) * TAU / sides) * 0.5
+			low.append(middle + (around * rings[ring][1] + Vector3.UP * rings[ring][0]) * size)
+			high.append(middle + (around * rings[ring + 1][1] + Vector3.UP * rings[ring + 1][0]) * size)
+		for i in sides:
+			var next := (i + 1) % sides
+			var outwards: Vector3 = ((low[i] + high[next]) / 2.0 - middle) / (size * size)
+			_flat([low[i], low[next], high[next], high[i]], outwards.normalized(), color)
+		if ring == 2:
+			_flat(high, Vector3.UP, color)
+	return self
+
+
+func mesh(material: Material = matte()) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	if _points.is_empty():
+		return out
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _points
+	arrays[Mesh.ARRAY_NORMAL] = _normals
+	arrays[Mesh.ARRAY_COLOR] = _colors
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	out.surface_set_material(0, material)
+	return out
+
+
+func node(material: Material = matte()) -> MeshInstance3D:
+	var out := MeshInstance3D.new()
+	out.mesh = mesh(material)
+	return out
+
+
+# Corners go round the edge either way. Godot draws the side they go clockwise from.
+func _flat(corners: Array, normal: Vector3, color: Color) -> void:
+	var order := corners.duplicate()
+	if (corners[1] - corners[0]).cross(corners[2] - corners[0]).dot(normal) > 0.0:
+		order.reverse()
+	for i in range(1, order.size() - 1):
+		_points.append_array([order[0], order[i], order[i + 1]])
+		_normals.append_array([normal, normal, normal])
+		_colors.append_array([color, color, color])

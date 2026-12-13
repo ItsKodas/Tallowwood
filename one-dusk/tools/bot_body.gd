@@ -46,6 +46,11 @@ func act(view: Dictionary, player: String, badge: String, ask: Callable) -> void
 		_carry_on(ask)
 
 
+# The idea it's walking to or working on, or {}.
+func doing() -> Dictionary:
+	return _doing
+
+
 # Bot fills these in.
 
 func _plan_tonight(_ask: Callable) -> void:
