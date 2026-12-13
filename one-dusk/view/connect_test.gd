@@ -7,7 +7,6 @@ const TITLE := "One Dusk: connection test"
 const COPY_OPTION := "--copy="
 const REMEMBERED_FILE := "connection_test.cfg"
 const REMEMBERED := "last_time"
-const MARGIN := 24
 const NORMAL_DPI := 96.0
 
 var _start: ConnectStart
@@ -79,7 +78,7 @@ func _build() -> void:
 
 func _put_in_corner(what: Control, corner: Control.LayoutPreset) -> void:
 	_beside.add_child(what)
-	what.set_anchors_and_offsets_preset(corner, Control.PRESET_MODE_MINSIZE, MARGIN)
+	what.set_anchors_and_offsets_preset(corner, Control.PRESET_MODE_MINSIZE, ConnectPanel.MARGIN)
 	what.grow_horizontal = Control.GROW_DIRECTION_BEGIN if corner == Control.PRESET_TOP_RIGHT else Control.GROW_DIRECTION_END
 
 

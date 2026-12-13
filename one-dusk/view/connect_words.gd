@@ -54,12 +54,16 @@ static func results(conditions: Dictionary, host: String, build: String, when: S
 		elif theirs.here:
 			lines.append("%s: %s, %d frames per second, %s, %s" % [player, _delay(theirs.delay), theirs.fps, lasted, _drops(theirs.drops)])
 		else:
-			lines.append("%s: not connected now, was %s, %s" % [player, lasted, _drops(theirs.drops)])
+			lines.append("%s: not connected now, %s, was %s, %s" % [player, _last_delay(theirs.delay), lasted, _drops(theirs.drops)])
 	return "\n".join(lines)
 
 
 static func _delay(msec: int) -> String:
 	return "delay not known yet" if msec == Attendance.NOT_MEASURED else "%d ms delay (%s)" % [msec, rating(msec)]
+
+
+static func _last_delay(msec: int) -> String:
+	return "delay never measured" if msec == Attendance.NOT_MEASURED else "last delay %d ms (%s)" % [msec, rating(msec)]
 
 
 static func _drops(times: int) -> String:

@@ -37,7 +37,7 @@ var me := ""
 # By player, in the order they joined. Change them with change_look.
 var looks := {}
 # How everyone's connection is going, once a second, the same for all: {player: {delay, fps, seconds, drops, here}}.
-# delay is there and back to the host in milliseconds (Attendance.NOT_MEASURED at first), and here is false for someone who has gone.
+# delay is there and back to the host in milliseconds (Attendance.NOT_MEASURED at first). here is false for someone who has gone, and delay is then their last one.
 var conditions := {}
 # The host's only. null for everyone else, and before the evening starts.
 var world: World = null

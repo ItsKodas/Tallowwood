@@ -9,23 +9,38 @@ func test_who_left(t):
 	t.eq(ConnectPanel.who_left(conditions, {"Sam": {}}), ["Alex", "Jo", "Kit", "Ash", "Robin"], "everyone who left")
 	t.eq(ConnectPanel.who_left(conditions, {"Sam": {}, "Jo": {}}), ["Alex", "Kit", "Ash", "Robin"], "not Jo, who is just back")
 
-func test_a_long_list_scrolls_instead_of_pushing_the_buttons_away(t):
+# Whatever is in it, Copy results and Stop hosting must stay on the window.
+func test_the_buttons_never_leave_the_window(t):
 	var tree: SceneTree = Engine.get_main_loop()
-	# Controls only measure themselves once the window is running.
-	await tree.process_frame
-	var panel := ConnectPanel.new()
-	tree.root.add_child(panel)
-	var heights := []
-	for how_many in [1, 2, 12]:
-		Session.looks = {"Sam": Looks.clean({"name": "Sam"})}
-		Session.conditions = gone(range(how_many).map(func(i): return "Friend %d" % i))
-		panel.show_people()
-		t.eq(panel._people.get_child_count(), 1 + how_many, "everyone is in the list")
-		heights.append(panel._list.custom_minimum_size.y)
-	Session.leave()
-	panel.free()
-	t.ok(heights[0] > 0.0 and heights[1] > heights[0], "as tall as it needs to be: %s" % [heights])
-	t.eq(heights[2], ConnectPanel.MOST_LIST_HEIGHT, "but no taller than this")
+	var window_height: int = ProjectSettings.get_setting("display/window/size/viewport_height")
+	var crew := {}
+	for i in 6:
+		crew["Somebody %d" % i] = Looks.clean({"name": "Somebody %d" % i})
+	for addresses in [
+		["203.0.113.41", "203.0.113.42", "192.168.100.200", "192.168.156.101"],
+		["172.31.132.101", "192.168.100.200", "192.168.156.101", "192.168.157.101"],
+		["26.12.34.56", "100.101.102.103", "192.168.100.200", "192.168.156.101"],
+		[],
+	]:
+		for how_many_left in [0, 12]:
+			var panel := ConnectPanel.new()
+			panel.theme = PlainLook.theme()
+			tree.root.add_child(panel)
+			Session.me = "Somebody 0"
+			Session._peer_of = {"Somebody 0": Link.HOST}
+			Session.looks = crew
+			Session.conditions = gone(range(how_many_left).map(func(i): return "Friend %d" % i))
+			panel.show_people()
+			panel._addresses_changed(PcAddresses.sorted(addresses))
+			# Words that run over several lines only know their height once they've been laid out.
+			for i in 5:
+				await tree.process_frame
+			var bottom: float = panel.size.y + 2 * ConnectPanel.MARGIN
+			t.ok(bottom <= window_height, "%d of %d, %d left, %s" % [bottom, window_height, how_many_left, addresses])
+			t.eq(panel._people.get_child_count(), crew.size() + how_many_left, "everyone is in the list")
+			t.eq(panel._people.get_parent().size.y >= panel._people.size.y, how_many_left == 0, "six fit, and only more than that scrolls")
+			Session.leave()
+			panel.free()
 
 func test_firewall_help_until_somebody_gets_in(t):
 	var sam := {"Sam": {"here": true}}

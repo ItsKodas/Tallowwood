@@ -34,7 +34,7 @@ func place_for(token: String) -> Dictionary:
 func arrive(token: String, player: String, wanted: String) -> void:
 	if _notes.get(token, {}).get("here", false):
 		leave(token, _notes[token].place, true)
-	var note: Dictionary = _notes.get_or_add(token, {"place": {}, "delays": [], "fps": 0, "seconds": 0.0, "drops": 0})
+	var note: Dictionary = _notes.get_or_add(token, {"place": {}, "delays": [], "last_delay": NOT_MEASURED, "fps": 0, "seconds": 0.0, "drops": 0})
 	note.merge({"player": player, "wanted": wanted, "here": true}, true)
 
 
@@ -42,6 +42,8 @@ func leave(token: String, place: Dictionary, dropped: bool) -> void:
 	if not _notes.has(token):
 		return
 	var note: Dictionary = _notes[token]
+	if note.delays.size() >= DELAYS_NEEDED:
+		note.last_delay = _middle(note.delays)
 	note.merge({"place": place.duplicate(), "here": false, "delays": [], "fps": 0}, true)
 	note.drops += 1 if dropped else 0
 	# The latest to leave goes last, so the earliest is forgotten first.
@@ -71,12 +73,12 @@ func set_fps(token: String, fps: int) -> void:
 	_notes[token].fps = clampi(fps, 0, MOST_FPS)
 
 
-# Goes to everyone, so it must never hold a token.
+# Goes to everyone, so it must never hold a token. For someone who has gone, delay is their last one.
 func report() -> Dictionary:
 	var out := {}
 	for note in _notes.values():
 		out[note.player] = {
-			"delay": _middle(note.delays), "fps": note.fps, "seconds": int(note.seconds), "drops": note.drops, "here": note.here,
+			"delay": _middle(note.delays) if note.here else note.last_delay, "fps": note.fps, "seconds": int(note.seconds), "drops": note.drops, "here": note.here,
 		}
 	return out
 

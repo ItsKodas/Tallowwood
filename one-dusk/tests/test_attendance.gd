@@ -81,6 +81,19 @@ func test_delay_is_evened_out(t):
 	arrived(notes, "a", "Sam")
 	t.eq(notes.report().Sam.delay, Attendance.NOT_MEASURED, "starts again after a dropout")
 
+func test_the_last_delay_is_kept_for_the_results(t):
+	var notes := Attendance.new()
+	arrived(notes, "a", "Sam")
+	for i in Attendance.DELAYS_NEEDED:
+		notes.add_delay("a", 48)
+	notes.leave("a", PLACE, false)
+	t.eq([notes.report().Sam.here, notes.report().Sam.delay], [false, 48], "after leaving")
+	arrived(notes, "a", "Sam")
+	t.eq(notes.report().Sam.delay, Attendance.NOT_MEASURED, "measured again when they're back")
+	notes.add_delay("a", 900)
+	notes.leave("a", PLACE, true)
+	t.eq(notes.report().Sam.delay, 48, "gone again before there was a new one")
+
 func test_odd_frame_rates_are_kept_sensible(t):
 	var notes := Attendance.new()
 	arrived(notes, "a", "Sam")

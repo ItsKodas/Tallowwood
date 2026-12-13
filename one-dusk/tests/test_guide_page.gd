@@ -39,6 +39,16 @@ func test_the_real_guide_matches_the_program(t):
 
 func test_the_real_guide_points_at_parts_it_has(t):
 	var guide := FileAccess.get_file_as_string("res://HOW-TO-JOIN.md")
-	for part in ["If you're the host", "Why Windows warns you", "What to send your friends", "If you missed the firewall question"]:
+	for part in ["If you're the host", "Why Windows warns you", "What to send your friends", "If you missed the firewall question", "It didn't work"]:
 		t.ok(guide.contains("\n## %s\n" % part), "has it: " + part)
 		t.ok(guide.contains("\"%s\"" % part), "points at it: " + part)
+
+# Leaving or stopping first would lose some of the results.
+func test_the_real_guide_copies_the_results_before_anyone_leaves(t):
+	var guide := FileAccess.get_file_as_string("res://HOW-TO-JOIN.md")
+	var for_host := guide.get_slice("## If you're the host", 1).get_slice("\n## ", 0)
+	var last := -1
+	for step in ["press **Copy results**", "tell everyone we're done", "Press **Stop hosting**", "delete it in Radmin VPN"]:
+		t.ok(for_host.find(step) > last, "in order: " + step)
+		last = for_host.find(step)
+	t.ok(guide.contains("When the host says we're done, press **Leave**."), "friends wait to be told")

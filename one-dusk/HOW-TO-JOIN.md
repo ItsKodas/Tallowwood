@@ -14,7 +14,7 @@ The host will send you three things: the zip this guide came in, the name and pa
 4. **Open "One Dusk connection test"** in the folder from step 1. Windows will probably warn you. The next part says why, and what to press.
 5. **Join the host.** Type your name, pick a color, type the host's address and press **Join**.
 6. **Walk around** with WASD or the arrow keys for ten minutes. If you lose the connection, press **Try again**. If the host is still running, you'll get your old box back.
-7. **Finish up.** Press **Leave**. Once the host says we're done testing, right-click our network's name in Radmin VPN and leave the network.
+7. **Finish up.** When the host says we're done, press **Leave**. Then leave our network in Radmin VPN. Right-click its name to look for the option.
 
 ## Why Windows warns you
 
@@ -43,8 +43,8 @@ People on the same Radmin network can reach each other's PCs, a bit like being o
 5. **Say yes to the firewall question.** The first time, Windows asks whether to let this program use public and private networks. If there are boxes for private and public networks, tick both. Then press **Allow** or **Allow access**. It needs both networks, because Windows may count the VPN as a public network. This lets in only this program. Your firewall stays on. If the question has already gone, see "If you missed the firewall question".
 6. **Send everyone your address.** It's on the right, under "Radmin VPN". Press **Copy** and paste it to your friends.
 7. **Stay together for ten minutes.** Everyone should see everyone move. On the right, under 100 ms is good, under 200 is okay, and more than that is poor.
-8. **Keep the results.** Before you stop hosting, press **Copy results** and paste them somewhere safe.
-9. **Finish up.** When we're done testing, press **Stop hosting** and tell everyone to leave the network. Once they've all left, delete the network in Radmin VPN. You made it, so you go last. Right-click its name to look for the option. Then open the firewall list (the steps are under "If you missed the firewall question") and untick the program.
+8. **Keep the results.** After ten minutes, while everyone is still connected, press **Copy results** and paste them somewhere safe. Then tell everyone we're done.
+9. **Finish up.** Press **Stop hosting**. Once everyone has left our network, delete it in Radmin VPN. You made it, so you go last. Right-click its name to look for the option. Then open the firewall list (the steps are under "If you missed the firewall question") and untick the program. Tick it again before you next host.
 
 ## What to send your friends
 
@@ -55,7 +55,7 @@ Copy this, and fill in the three gaps:
 > 1. Download the zip: (link)
 > 2. Your browser may warn you about it. Keep it only if this link came from me.
 > 3. Right-click the zip, choose Extract All, then Extract.
-> 4. In the new folder, open HOW-TO-JOIN.html first and follow it.
+> 4. In the new folder, open HOW-TO-JOIN first and follow it.
 >
 > Our private network is called (name) and its password is (password). Please don't pass them on. I'll send you my address when I'm hosting.
 
@@ -80,6 +80,8 @@ If nobody can join, even if you pressed Allow, do this on the host's PC. Windows
 5. Ask a friend to press **Try again**.
 
 Windows remembers this for the folder the program is in. When there's a new version, put it in the same folder in place of the old one. For anyone who wants the detail, the game receives on UDP 24680.
+
+Still can't get in? Check the VPN and address under "It didn't work".
 
 ## It didn't work
 

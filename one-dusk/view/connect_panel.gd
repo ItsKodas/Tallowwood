@@ -6,15 +6,17 @@ extends PanelContainer
 signal leave_pressed
 
 const WIDTH := 330.0
+# Between it and the edge of the window.
+const MARGIN := 24
 const MOST_ADDRESSES := 4
 const MOST_TO_COPY := 2
-# Six people fit. Beyond that the list scrolls, so it never pushes the buttons off the window.
-const MOST_LIST_HEIGHT := 210.0
+# Beyond these they scroll, so they never push the buttons off the window. Six people and two VPN addresses fit.
+const MOST_LIST_HEIGHT := 200.0
+const MOST_ADDRESSES_HEIGHT := 170.0
 const ADDRESS_SECONDS := 3.0
 const THANKS_SECONDS := 2.0
 
 var _people := PlainLook.stack([], 6)
-var _list := ScrollContainer.new()
 var _my_fps := PlainLook.label("", PlainLook.SMALL, PlainLook.FAINT)
 var _addresses := PlainLook.stack([], 8)
 var _nobody_yet := PlainLook.paragraph(ConnectWords.NOBODY_YET, PlainLook.SMALL, PlainLook.FAINT)
@@ -26,14 +28,11 @@ var _shown_addresses: Array[Dictionary] = []
 func _init() -> void:
 	custom_minimum_size.x = WIDTH
 	_for_host = PlainLook.stack([
-		PlainLook.label("Address for your friends", PlainLook.NORMAL, PlainLook.AMBER), _addresses, _nobody_yet,
+		PlainLook.label("Address for your friends", PlainLook.NORMAL, PlainLook.AMBER), _scrolling(_addresses, MOST_ADDRESSES_HEIGHT), _nobody_yet,
 		_copy_button("Copy results", _results),
 	], 10)
-	_people.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_list.add_child(_people)
 	add_child(PlainLook.stack([
-		PlainLook.label("Who's here", PlainLook.NORMAL, PlainLook.AMBER), _list, _my_fps, _for_host, _leave,
+		PlainLook.label("Who's here", PlainLook.NORMAL, PlainLook.AMBER), _scrolling(_people, MOST_LIST_HEIGHT), _my_fps, _for_host, _leave,
 	], 14))
 	var timer := Timer.new()
 	timer.wait_time = ADDRESS_SECONDS
@@ -57,7 +56,6 @@ func show_people() -> void:
 		_people.add_child(_person(player, Session.looks[player].color))
 	for player in who_left(Session.conditions, Session.looks):
 		_people.add_child(_gone(player))
-	_list.custom_minimum_size.y = minf(_people.get_combined_minimum_size().y, MOST_LIST_HEIGHT)
 	_nobody_yet.visible = is_nobody_in_yet(Session.conditions, Session.looks)
 	if Session.conditions.has(Session.me):
 		_my_fps.text = "Your PC: %d frames per second" % roundi(Engine.get_frames_per_second())
@@ -113,7 +111,8 @@ func _gone(player: String) -> Control:
 func _delay(player: String) -> Label:
 	if player == Session.looks.keys()[0]:
 		return PlainLook.label("host", PlainLook.SMALL, PlainLook.FAINT)
-	var delay: int = Session.conditions.get(player, {}).get("delay", Attendance.NOT_MEASURED)
+	var theirs: Dictionary = Session.conditions.get(player, {})
+	var delay: int = theirs.delay if theirs.get("here", false) else Attendance.NOT_MEASURED
 	if delay == Attendance.NOT_MEASURED:
 		return PlainLook.label("measuring", PlainLook.SMALL, PlainLook.FAINT)
 	var rating := ConnectWords.rating(delay)
@@ -136,6 +135,16 @@ func _say_copied(button: Button, text: String) -> void:
 	await get_tree().create_timer(THANKS_SECONDS).timeout
 	if is_instance_valid(button):
 		button.text = text
+
+
+# As tall as what's in it, up to a point.
+static func _scrolling(content: Control, most_height: float) -> ScrollContainer:
+	var out := ScrollContainer.new()
+	out.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	out.add_child(content)
+	content.minimum_size_changed.connect(func(): out.custom_minimum_size.y = minf(content.get_combined_minimum_size().y, most_height))
+	return out
 
 
 static func who_left(conditions: Dictionary, looks: Dictionary) -> Array:
