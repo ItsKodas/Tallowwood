@@ -8,9 +8,9 @@ const COOK_MOST_BUSY := 80
 const LEAST_A_CHOICE_IS_WORTH := 10.0
 
 # Targets this build misses, with what's measured here. The targets haven't moved.
-const KNOWN_UNFED := {"a day": 4.04}
+const KNOWN_UNFED := {"a day": 4.0}
 const KNOWN_BUSY := {}
-const KNOWN_CHEAP := {"plain cook": 6.0, "plain fire": 4.0, "radio": 7.1}
+const KNOWN_CHEAP := {"plain cook": 5.9, "plain fire": 7.7}
 
 static var _normal: Array[Dictionary] = []
 

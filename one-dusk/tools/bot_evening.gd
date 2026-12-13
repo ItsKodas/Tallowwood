@@ -7,6 +7,7 @@ extends SceneTree
 #   godot_console --headless --path one-dusk -s tools/bot_evening.gd -- measure
 # The same at another speed, or just how another crew size gets on ("slowness" is how many times longer everything takes):
 #   godot_console --headless --path one-dusk -s tools/bot_evening.gd -- measure slowness=2 players=3
+# Each run is named on stderr as it starts and finishes. If one crashes, add one_thread to play them in order. It's much slower.
 
 const NAMES := ["Sam", "Alex", "Jo", "Kit", "Robin", "Lee"]
 const PARTS := ["prep", "dusk"]
@@ -20,6 +21,9 @@ const CUTS := ["whole", "fine", "chunky"]
 # Room for the pause too, so a bot that never gets ready can't hold a run up forever.
 const LONGEST_DAY_SECONDS := Tuning.PREP_SECONDS + Tuning.DUSK_SECONDS + 30.0
 
+static var one_thread := false
+static var _names_runs := false
+
 
 func _initialize() -> void:
 	var options := OS.get_cmdline_user_args()
@@ -28,6 +32,8 @@ func _initialize() -> void:
 		for option in options:
 			if option.contains("="):
 				chosen[option.get_slice("=", 0)] = option.get_slice("=", 1)
+		one_thread = options.has("one_thread")
+		_names_runs = true
 		_measure(int(chosen.players), float(chosen.slowness))
 		quit()
 		return
@@ -162,7 +168,11 @@ static func uneven_days(players: int, runs: int, settings := {}) -> Array[Dictio
 	var played := []
 	played.resize(evenings.size())
 	var play_one := func(i: int) -> void: played[i] = _uneven_evening(evenings[i][0], evenings[i][1], players, settings)
-	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(play_one, evenings.size()))
+	if one_thread:
+		for i in evenings.size():
+			play_one.call(i)
+	else:
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(play_one, evenings.size()))
 	var days: Array[Dictionary] = []
 	for evening in played:
 		days.append_array(evening)
@@ -170,6 +180,9 @@ static func uneven_days(players: int, runs: int, settings := {}) -> Array[Dictio
 
 
 static func _uneven_evening(evening: int, run: int, players: int, settings: Dictionary) -> Array[Dictionary]:
+	var label := "evening %d, run %d, %d players, %s" % [evening, run, players, settings]
+	if _names_runs:
+		printerr("playing " + label)
 	var seats := []
 	var days := play(evening, players, func(bot):
 		bot.ready_early = true
@@ -180,6 +193,8 @@ static func _uneven_evening(evening: int, run: int, players: int, settings: Dict
 			bot.set(name, settings[name]))
 	for day in days:
 		day.run = run
+	if _names_runs:
+		printerr("finished " + label)
 	return days
 
 
@@ -192,17 +207,16 @@ static func _sum(days: Array, number: Callable) -> float:
 	return days.reduce(func(sum, day): return sum + number.call(day), 0.0)
 
 
-# Only on days when the news changes what the bots do. Bots never smoke sauce, so those aren't the days when it changes
-# the best plan in tools/balance.gd, and on the others there's nothing to measure but leftovers.
+# Only on days when the news changes the board or how the beef's cooked. The Sign doesn't count: it's set before the radio.
 static func change_from_ignoring_the_radio(deaf: Array, normal: Array) -> Dictionary:
-	return change(deaf.filter(_bots_replan), normal.filter(_bots_replan))
+	return change(deaf.filter(bots_replan), normal.filter(bots_replan))
 
 
-static func _bots_replan(day: Dictionary) -> bool:
+static func bots_replan(day: Dictionary) -> bool:
 	var tonight := Evenings.day(day.evening, day.day, 5)
 	var before := BotMenu.plan(tonight.guess)
 	var after := BotMenu.plan(tonight.guess, BotMenu.changes_in(tonight.radio))
-	return ["board", "beef_heat", "sign"].any(func(choice): return before[choice] != after[choice])
+	return ["board", "beef_heat"].any(func(choice): return before[choice] != after[choice])
 
 
 static func _best_plan_changes(day: Dictionary) -> bool:
@@ -220,13 +234,21 @@ static func change(days: Array, normal: Array) -> Dictionary:
 		runs[days[i].run] = runs.get(days[i].run, 0) + days[i].takings - normal[i].takings
 	var gained := 0.0
 	var variance := 0.0
+	var freedom := 0
 	for evening in gains:
 		var each: Array = gains[evening].values()
 		var mean := _average(each)
 		gained += mean * each.size()
 		variance += each.size() * _sum(each, func(gain): return (gain - mean) ** 2) / (each.size() - 1)
+		freedom += each.size() - 1
 	var usual := _sum(normal, func(d): return d.takings)
-	return {"percent": 100.0 * gained / usual, "margin": 100.0 * 1.96 * sqrt(variance) / usual}
+	return {"percent": 100.0 * gained / usual, "margin": 100.0 * _errors_either_side(freedom) * sqrt(variance) / usual}
+
+
+# Standard errors either side for 95% (Student's t): 2.09 for 20 runs of one evening, 2.02 for 20 of each, 1.96 for endless runs.
+# An approximation that's good to 0.03 from 3 degrees of freedom up.
+static func _errors_either_side(freedom: int) -> float:
+	return 1.96 + 2.372 / freedom + 2.823 / freedom ** 2 + 2.556 / freedom ** 3
 
 
 static func _measure(players: int, slowness: float) -> void:

@@ -218,19 +218,33 @@ func test_everyone_who_came_is_counted(t):
 func test_changes_have_a_margin_of_error(t):
 	var normal := []
 	var other := []
-	for run in 2:
-		for day in 3:
-			normal.append({"evening": 1, "run": run, "takings": 100})
-			other.append({"evening": 1, "run": run, "takings": 90 - 10 * run})
-	# Down $30 and $60 of $300, so the total is down 15%. The standard error of the mean is $15, or 5%.
-	var change := BotEvening.change(other, normal)
-	t.near(change.percent, -15.0, "percent"); t.near(change.margin, 9.8, "1.96 standard errors")
+	for evening in [1, 2]:
+		for run in 20:
+			for day in 3:
+				normal.append({"evening": evening, "run": run, "takings": 100})
+				other.append({"evening": evening, "run": run, "takings": 90 - 10 * (run % 2)})
+	# Half the runs are down $30 of $300 and half $60. The standard error of the mean is $3.44, or 1.147%.
+	var one := BotEvening.change(other.slice(0, 60), normal.slice(0, 60))
+	t.near(one.percent, -15.0, "percent"); t.near(one.margin, 1.147 * 2.093, "20 runs of one evening")
+	var both := BotEvening.change(other, normal)
+	t.near(both.percent, -15.0, "percent"); t.near(both.margin, 0.811 * 2.024, "20 runs of each evening")
+
+# The Sign is set before anyone hears the radio, so only the board and the beef can change.
+func test_days_when_the_news_changes_what_bots_do(t):
+	var days := []
+	for evening in [1, 2]:
+		for day in [1, 2, 3]:
+			if BotEvening.bots_replan({"evening": evening, "day": day}):
+				days.append([evening, day])
+	t.eq(days, [[1, 1], [2, 3]], "from flame to smoke or back")
 
 func test_unknown_orders_are_guessed_from_the_forecast(t):
 	t.eq(BotMenu.dealt({"smoky": 1, "hearty": 2, "mild": 4, "light": 1}), ["mild", "hearty", "mild", "mild", "smoky", "hearty", "mild", "light"], "spread out, most likely first")
 
 func test_uneven_runs_differ_but_repeat(t):
 	var two := BotEvening.uneven_days(5, 2)
-	var again := BotEvening.uneven_days(5, 2)
-	t.eq(two, again, "the same every time")
+	BotEvening.one_thread = true
+	var again := BotEvening.uneven_days(5, 1)
+	BotEvening.one_thread = false
+	t.eq(again, two.filter(func(d): return d.run == 0), "the same every time, on one thread or several")
 	t.ok(two[0].crew != two[3].crew, "two runs of the same day aren't alike")
