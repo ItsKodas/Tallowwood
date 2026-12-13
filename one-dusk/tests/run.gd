@@ -25,6 +25,17 @@ class ErrorCatcher extends Logger:
 class Checker:
 	var checks := 0
 	var failures: Array[String] = []
+	var _expected: Array[String] = []
+
+	# Only for errors the engine logs by itself. Every one must turn up.
+	func expect_error(text: String) -> void:
+		_expected.append(text)
+
+	func unexpected(errors: Array[String]) -> Array[String]:
+		for text in _expected:
+			if not errors.any(func(e): return e.contains(text)):
+				failures.append("expected an error about: %s" % text)
+		return errors.filter(func(e): return not _expected.any(func(text): return e.contains(text)))
 
 	func eq(a, b, note := "") -> void:
 		checks += 1
@@ -100,7 +111,7 @@ func _run_test(path: String, script: GDScript, test_name: String) -> void:
 	var instance = script.new()
 	_catcher.take()
 	await instance.call(test_name, checker)
-	var errors := _catcher.take()
+	var errors := checker.unexpected(_catcher.take())
 	if not errors.is_empty():
 		_fail("%s: script error%s" % [label, _join(errors)])
 	elif checker.checks == 0:

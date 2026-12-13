@@ -1,0 +1,171 @@
+extends SceneTree
+
+# Plays evening 1, day 1 with bots, each in its own copy of the game, over a slow connection:
+#   godot_console --headless --path one-dusk -s tests/net_check.gd -- --players 5 --speed 1
+# One of them vanishes at dusk + 60 s and is back at + 90 s. At speed 1 that's long enough to be dropped.
+
+const PLAYER_SCRIPT := "res://tests/net_check_player.gd"
+const FOLDER := "user://net_check/"
+const PORT := 24780
+const LEAVER := 1
+const SPARE_SECONDS := 60.0
+const MOST_VIEW_BYTES := 16384
+const QUIET_LIMITS := [7.5, 10.0]
+
+var _players := 5
+var _speed := 1.0
+var _pids: Array[int] = []
+var _deadline := 0.0
+var _problems: Array[String] = []
+var _judged := false
+
+
+func _initialize() -> void:
+	_read_options()
+	if _players < Tuning.MIN_CROWD_PLAYERS or _players > Tuning.MAX_CROWD_PLAYERS or _speed <= 0.0:
+		printerr("--players goes from 2 to 6, and --speed is above 0")
+		quit(1)
+		return
+	var limit := (Tuning.PREP_SECONDS + Tuning.DUSK_SECONDS) / _speed + SPARE_SECONDS
+	_deadline = _now() + limit
+	print("%d players at speed %s. This takes up to %d s." % [_players, _speed, limit])
+	for i in _players:
+		_start_player(i, limit)
+
+
+func _process(_delta: float) -> bool:
+	if _pids.is_empty():
+		return false
+	if _pids.any(OS.is_process_running) and _now() < _deadline:
+		return false
+	_judge()
+	if not _judged:
+		_problems.append("the check itself broke, or someone never finished")
+	for problem in _problems:
+		printerr("PROBLEM " + problem)
+	print("NET CHECK %s" % ("PASSED" if _problems.is_empty() else "FAILED"))
+	quit(0 if _problems.is_empty() else 1)
+	return false
+
+
+# Runs however this ends. Only ever closes what this run started.
+func _finalize() -> void:
+	for pid in _pids:
+		if OS.is_process_running(pid):
+			OS.kill(pid)
+
+
+func _read_options() -> void:
+	var words := OS.get_cmdline_user_args()
+	for i in words.size() - 1:
+		match words[i]:
+			"--players":
+				_players = words[i + 1].to_int()
+			"--speed":
+				_speed = words[i + 1].to_float()
+
+
+func _start_player(i: int, limit: float) -> void:
+	var folder := _folder(i)
+	DirAccess.make_dir_recursive_absolute(folder)
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder + file)
+	_pids.append(OS.create_process(OS.get_executable_path(), [
+		"--headless", "--path", ProjectSettings.globalize_path("res://"),
+		"--log-file", ProjectSettings.globalize_path(_log(i)), "-s", PLAYER_SCRIPT, "--",
+		"folder=" + folder, "name=" + BotEvening.NAMES[i], "players=%d" % _players, "port=%d" % PORT,
+		"speed=%s" % _speed, "limit=%s" % limit, "role=" + _role(i),
+	]))
+	if _pids.back() <= 0:
+		_pids.pop_back()
+		_problems.append("couldn't start %s" % BotEvening.NAMES[i])
+
+
+static func _role(i: int) -> String:
+	return "host" if i == 0 else ("leaver" if i == LEAVER else "player")
+
+
+static func _folder(i: int) -> String:
+	return FOLDER + BotEvening.NAMES[i] + "/"
+
+
+static func _log(i: int) -> String:
+	return _folder(i) + "log.txt"
+
+
+static func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+func _judge() -> void:
+	var results: Array[Dictionary] = []
+	for i in _players:
+		_read_log(i)
+		var result := Saves.read(_folder(i) + "result")
+		if result.is_empty():
+			_problems.append("%s never finished. See %s" % [BotEvening.NAMES[i], ProjectSettings.globalize_path(_log(i))])
+		else:
+			results.append(result)
+	if results.size() < _players:
+		return
+	for i in range(1, _players):
+		_compare(results[0], results[i], i)
+	_judge_return(results[0], results[LEAVER])
+	_report(results)
+	_judged = true
+
+
+func _read_log(i: int) -> void:
+	for line in FileAccess.get_file_as_string(_log(i)).split("\n"):
+		if line.contains("ERROR"):
+			_problems.append("%s logged: %s" % [BotEvening.NAMES[i], line.strip_edges()])
+
+
+func _compare(host: Dictionary, player: Dictionary, i: int) -> void:
+	var who: String = BotEvening.NAMES[i]
+	if player.names.any(func(name): return name != who):
+		_problems.append("%s was called %s" % [who, player.names])
+	if player.looks != host.looks:
+		_problems.append("%s sees other looks" % who)
+	for key in host.view:
+		if player.view.get(key) != host.view[key]:
+			_problems.append("%s has a different %s" % [who, key])
+	if player.view.size() != host.view.size():
+		_problems.append("%s has extra things in view" % who)
+	if i != LEAVER and player.events != host.events:
+		_problems.append("%s missed events" % who)
+	if player.accepted == 0:
+		_problems.append("%s never did anything" % who)
+
+
+func _judge_return(host: Dictionary, leaver: Dictionary) -> void:
+	if leaver.names.size() != 2:
+		_problems.append("%s didn't come back" % leaver.names)
+		return
+	var away: float = leaver.back_at - leaver.left_at
+	var noticed: float = host.dropped_at - leaver.left_at if host.dropped_at > 0.0 else INF
+	print("%s was away %.1f s. The host %s." % [
+		leaver.names[0], away, "never noticed" if noticed == INF else "dropped them after %.1f s" % noticed])
+	if away > QUIET_LIMITS[1] and (noticed < QUIET_LIMITS[0] or noticed > QUIET_LIMITS[1]):
+		_problems.append("a dropout should be noticed after about 8 s")
+	if away < QUIET_LIMITS[0] and noticed != INF:
+		_problems.append("a short dropout should be forgiven")
+
+
+func _report(results: Array[Dictionary]) -> void:
+	var host := results[0]
+	print("Day 1: $%d. Accepted %s, refused %s." % [
+		host.view.last_night.takings, results.map(func(r): return r.accepted), results.map(func(r): return r.refused)])
+	for who in [0, _players - 1]:
+		print("%s sent, over %d s:" % ["The host" if who == 0 else "A player", results[who].seconds])
+		for kind in results[who].sent:
+			var tally: Dictionary = results[who].sent[kind]
+			print("  %-8s %6.1f a second, %5d bytes on average, %5d at most" % [
+				kind, tally.count / results[who].seconds, tally.bytes / tally.count, tally.biggest])
+		var upload: Array = results[who].upload
+		print("  upload: %.0f kbit/s on average, %.0f in the busiest second" % [
+			upload.reduce(func(a, b): return a + b, 0) * 8.0 / 1000.0 / upload.size(), upload.max() * 8.0 / 1000.0])
+	var biggest: int = host.sent.view.biggest
+	print("Largest view: %d bytes" % biggest)
+	if biggest >= MOST_VIEW_BYTES:
+		_problems.append("the view should stay under %d bytes" % MOST_VIEW_BYTES)

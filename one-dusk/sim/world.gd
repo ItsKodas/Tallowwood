@@ -79,6 +79,12 @@ func set_connected(player: String, connected: bool) -> void:
 		state.players[player].ready = false
 
 
+# In any phase: a crate goes on the ground at this spot on the map, and a plate on the pass.
+func put_down(player: String, position: Vector2) -> void:
+	if state.players.has(player):
+		Kitchen.put_down(state, player, position)
+
+
 func tick(seconds: float) -> void:
 	_move_on_if_everyone_is_ready()
 	var left := seconds

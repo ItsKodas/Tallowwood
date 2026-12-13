@@ -130,7 +130,19 @@ static func _held_crate(state: Dictionary, player: String) -> Variant:
 	return state.crates[holding.id] if _is_crate(holding) else null
 
 
+# For someone who dropped out, so the others can still get at the only sauce.
+static func put_down(state: Dictionary, player: String, position: Vector2) -> void:
+	var crate: Variant = _held_crate(state, player)
+	var plate: Variant = held_plate(state, player)
+	if crate != null:
+		_set_down(state, player, "ground")
+		crate["position"] = position
+	elif plate != null:
+		_set_on_pass(state, player)
+
+
 static func _hand_over(state: Dictionary, player: String, id: int) -> void:
+	state.crates[id].erase("position")
 	state.crates[id].where = "held:" + player
 	state.players[player].holding = {"what": "crate", "id": id}
 
@@ -465,12 +477,15 @@ static func _taste(world: World, player: String, args: Dictionary) -> Variant:
 
 
 static func _leave_plate(world: World, player: String, _args: Dictionary) -> String:
-	var plate: Variant = held_plate(world.state, player)
-	if plate == null:
+	if held_plate(world.state, player) == null:
 		return "You're not carrying a plate."
-	plate.where = "pass"
-	world.state.players[player].holding = null
+	_set_on_pass(world.state, player)
 	return ""
+
+
+static func _set_on_pass(state: Dictionary, player: String) -> void:
+	held_plate(state, player).where = "pass"
+	state.players[player].holding = null
 
 
 static func _take_plate(world: World, player: String, args: Dictionary) -> String:

@@ -1,0 +1,59 @@
+class_name Looks
+extends RefCounted
+
+# What people look like. Anything typed or received goes through clean() before anyone else sees it.
+
+const NAME_LETTERS := 16
+const NO_NAME := "Mate"
+const CHOICES := {
+	"color": ["red", "orange", "yellow", "green", "blue", "purple", "pink", "white"],
+	"hat": ["none", "cap", "beanie", "bucket", "straw"],
+	"pronoun": ["they", "she", "he"],
+}
+# Characters nobody can see, as first and last codes: controls, zero-width, text direction and blank fillers.
+const INVISIBLE := [
+	[0x00, 0x1F], [0x7F, 0x9F], [0xAD, 0xAD], [0x115F, 0x1160], [0x200B, 0x200F], [0x2028, 0x202E],
+	[0x2060, 0x206F], [0x3164, 0x3164], [0xFEFF, 0xFEFF], [0xFFA0, 0xFFA0],
+]
+const WIDE_SPACES := [[0xA0, 0xA0], [0x2000, 0x200A], [0x202F, 0x202F], [0x205F, 0x205F], [0x3000, 0x3000]]
+
+
+static func clean(look: Variant) -> Dictionary:
+	var given := {}
+	if typeof(look) == TYPE_DICTIONARY and not look.is_typed():
+		given = look
+	var out := {"name": _clean_name(given.get("name"))}
+	for field in CHOICES:
+		var choice: Variant = given.get(field)
+		out[field] = choice if typeof(choice) == TYPE_STRING and choice in CHOICES[field] else CHOICES[field][0]
+	return out
+
+
+# "Sam", then "Sam 2".
+static func unused_name(wanted: String, taken: Array) -> String:
+	var lower_taken := taken.map(func(name): return name.to_lower())
+	var name := wanted
+	var number := 2
+	while name.to_lower() in lower_taken:
+		var ending := " %d" % number
+		name = wanted.left(NAME_LETTERS - ending.length()).strip_edges() + ending
+		number += 1
+	return name
+
+
+static func _clean_name(typed: Variant) -> String:
+	if typeof(typed) != TYPE_STRING:
+		return NO_NAME
+	var name := ""
+	for letter in typed:
+		var code: int = letter.unicode_at(0)
+		if _is_in(code, WIDE_SPACES):
+			name += " "
+		elif not _is_in(code, INVISIBLE):
+			name += letter
+	name = name.strip_edges().left(NAME_LETTERS).strip_edges()
+	return NO_NAME if name == "" else name
+
+
+static func _is_in(code: int, ranges: Array) -> bool:
+	return ranges.any(func(r): return code >= r[0] and code <= r[1])

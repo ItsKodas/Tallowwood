@@ -1,0 +1,93 @@
+class_name Messages
+extends RefCounted
+
+# Every message between PCs, with its limits: one byte for the kind, then its fields.
+# hello and refused must stay first and keep "version" and "why", so an old build can be told it's old.
+
+const FROM_HOST := "host"
+const FROM_PLAYER := "player"
+const MOST_DEPTH := 8
+const MOST_UNSQUEEZED_BYTES := 262144
+const SQUEEZED_HEADER_BYTES := 5
+const KINDS := {
+	"hello": {"from": [FROM_PLAYER], "fields": {"version": TYPE_STRING}, "most_bytes": 1024, "per_second": 2},
+	"refused": {"from": [FROM_HOST], "fields": {"why": TYPE_STRING}, "most_bytes": 512},
+	"here": {"from": [FROM_PLAYER, FROM_HOST], "fields": {}, "most_bytes": 16, "per_second": 10},
+	"look": {"from": [FROM_PLAYER], "fields": {"look": TYPE_DICTIONARY}, "most_bytes": 512, "per_second": 10},
+	"request": {"from": [FROM_PLAYER], "fields": {"action": TYPE_STRING, "args": TYPE_DICTIONARY}, "most_bytes": 2048, "per_second": 10},
+	"place": {"from": [FROM_PLAYER], "fields": {"position": TYPE_VECTOR2, "facing": TYPE_FLOAT}, "most_bytes": 128, "per_second": 60, "latest_only": true},
+	"welcome": {"from": [FROM_HOST], "fields": {"player": TYPE_STRING, "position": TYPE_VECTOR2, "facing": TYPE_FLOAT}, "most_bytes": 512},
+	"looks": {"from": [FROM_HOST], "fields": {"looks": TYPE_DICTIONARY}, "most_bytes": 4096},
+	"view": {"from": [FROM_HOST], "fields": {"view": TYPE_DICTIONARY}, "most_bytes": 65536, "squeezed": true},
+	"events": {"from": [FROM_HOST], "fields": {"events": TYPE_ARRAY}, "most_bytes": 65536},
+	"answer": {"from": [FROM_HOST], "fields": {"ok": TYPE_BOOL, "why": TYPE_STRING}, "most_bytes": 1024},
+	"places": {"from": [FROM_HOST], "fields": {"places": TYPE_DICTIONARY}, "most_bytes": 1024, "latest_only": true},
+}
+const PLAIN_TYPES := [TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_VECTOR2, TYPE_VECTOR2I]
+
+
+static func pack(kind: String, body: Dictionary) -> PackedByteArray:
+	var bytes := PackedByteArray([KINDS.keys().find(kind)])
+	var fields := var_to_bytes(body)
+	if KINDS[kind].get("squeezed", false):
+		bytes.resize(SQUEEZED_HEADER_BYTES)
+		bytes.encode_u32(1, fields.size())
+		fields = fields.compress(FileAccess.COMPRESSION_ZSTD)
+	bytes.append_array(fields)
+	return bytes
+
+
+# True if the host would accept it, so an honest mistake is caught before it's sent.
+static func fits(kind: String, body: Dictionary) -> bool:
+	return _is_whole(kind, body) and _is_plain(body, MOST_DEPTH) and pack(kind, body).size() <= KINDS[kind].most_bytes
+
+
+# "" for anything this sender may not send, or that's too long to open.
+static func kind_of(bytes: PackedByteArray, from: String) -> String:
+	if bytes.is_empty() or bytes[0] >= KINDS.size():
+		return ""
+	var kind: String = KINDS.keys()[bytes[0]]
+	return kind if from in KINDS[kind].from and bytes.size() <= KINDS[kind].most_bytes else ""
+
+
+# The message's fields, or null if anything about it is wrong. Players' messages are checked all the way
+# down. bytes_to_var never makes real objects, whoever sent it.
+static func open(bytes: PackedByteArray, from: String) -> Variant:
+	var kind := kind_of(bytes, from)
+	if kind == "":
+		return null
+	var is_squeezed: bool = KINDS[kind].get("squeezed", false)
+	var fields := _unsqueeze(bytes) if is_squeezed else bytes.slice(1)
+	var body: Variant = bytes_to_var(fields) if not fields.is_empty() else null
+	if not _is_whole(kind, body) or (from == FROM_PLAYER and not _is_plain(body, MOST_DEPTH)):
+		return null
+	return body
+
+
+static func _unsqueeze(bytes: PackedByteArray) -> PackedByteArray:
+	if bytes.size() <= SQUEEZED_HEADER_BYTES or bytes.decode_u32(1) > MOST_UNSQUEEZED_BYTES:
+		return PackedByteArray()
+	return bytes.slice(SQUEEZED_HEADER_BYTES).decompress(bytes.decode_u32(1), FileAccess.COMPRESSION_ZSTD)
+
+
+static func _is_whole(kind: String, body: Variant) -> bool:
+	if typeof(body) != TYPE_DICTIONARY or body.is_typed():
+		return false
+	var fields: Dictionary = KINDS[kind].fields
+	return fields.keys().all(func(field): return typeof(body.get(field)) == fields[field])
+
+
+# No objects, and no typed dictionaries, because asking those about another type logs an engine error.
+static func _is_plain(value: Variant, depth: int) -> bool:
+	if typeof(value) == TYPE_DICTIONARY:
+		return depth > 0 and not value.is_typed() and _are_plain(value.keys(), depth) and _are_plain(value.values(), depth)
+	if typeof(value) == TYPE_ARRAY:
+		return depth > 0 and _are_plain(value, depth)
+	return typeof(value) in PLAIN_TYPES
+
+
+static func _are_plain(values: Array, depth: int) -> bool:
+	for value in values:
+		if not _is_plain(value, depth - 1):
+			return false
+	return true

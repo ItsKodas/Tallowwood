@@ -1,5 +1,6 @@
 const MIN_IN_PREP := 4
 const MIN_IN_DUSK := 6
+const MOST_LOOKS := 2000
 
 
 func evening_finishes(t, players: int) -> void:
@@ -44,30 +45,41 @@ func test_bots_can_end_the_prep_early(t):
 		t.ok(day.takings > 0, "day %d takings" % day.day)
 
 # Over the network, requests arrive late, answers don't come back, and views are a little old.
-func test_bots_cope_without_answers(t):
+func play_day_one_with_late_requests(t, looks_late: int) -> Dictionary:
 	var crew := {"Sam": "grower", "Alex": "cook", "Jo": "fire", "Kit": "builder", "Robin": "yard_boss"}
 	var world := World.start(1, crew)
 	var bots := {}
 	for player in crew:
 		bots[player] = Bot.new()
 	var on_the_way := []
-	var accepted := 0
-	var refused := 0
-	while world.state.day == 1:
+	for i in looks_late:
+		on_the_way.append([])
+	var tally := {"accepted": 0, "refused": 0}
+	for look in MOST_LOOKS:
+		if world.state.day > 1:
+			break
 		var view := world.view_for_players()
 		var before := view.hash()
-		for request in on_the_way:
+		for request in on_the_way.pop_front():
 			var answer := world.request(request[0], request[1], request[2])
-			accepted += 1 if answer.ok else 0
-			refused += 0 if answer.ok else 1
-		on_the_way = []
+			tally["accepted" if answer.ok else "refused"] += 1
+		var asked := []
 		for player in crew:
-			bots[player].act(view, player, crew[player], func(action, args): on_the_way.append([player, action, args]))
+			bots[player].act(view, player, crew[player], func(action, args): asked.append([player, action, args]))
+		on_the_way.append(asked)
 		if view.hash() != before:
 			t.ok(false, "bots changed the view")
 		world.tick(0.25)
-	t.ok(world.state.last_night.takings > 0, "takings")
-	t.ok(refused * 5 < accepted, "%d refused, %d accepted" % [refused, accepted])
+	t.ok(world.state.last_night.get("takings", 0) > 0, "takings")
+	return tally
+
+func test_bots_cope_without_answers(t):
+	var tally := play_day_one_with_late_requests(t, 1)
+	t.ok(tally.refused * 5 < tally.accepted, "%s" % tally)
+
+func test_bots_cope_with_a_slow_connection(t):
+	for looks_late in [3, 8]:
+		play_day_one_with_late_requests(t, looks_late)
 
 func test_bots_only_know_which_way_the_news_points(t):
 	var guess := {"smoky": 4, "hearty": 3, "mild": 4, "light": 1}

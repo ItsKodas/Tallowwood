@@ -141,8 +141,11 @@ func _look_around() -> void:
 
 # Hands.
 
+# On a slow connection, what I put down may only leave my hands once I'm on my way with it.
 func _empty_my_hands() -> Dictionary:
-	var holding: Dictionary = _view.players[_me].holding
+	var holding: Variant = _view.players[_me].holding
+	if holding == null:
+		return {}
 	if holding.what == "plate":
 		return _deliver(_view.plates[holding.id])
 	var crate: Dictionary = _view.crates[holding.id]

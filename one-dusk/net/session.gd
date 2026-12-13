@@ -1,0 +1,547 @@
+extends Node
+
+# Playing together. One PC hosts and runs the only World. Everyone else sends requests and gets views.
+# Registered as the autoload Session. Each player is known by the name they were given on joining.
+
+# In the crew, as this player. Comes again if carrying on an old evening gives them back an old name.
+signal joined(player: String, position: Vector2, facing: float)
+signal looks_changed(looks: Dictionary)
+signal state_changed(view: Dictionary)
+signal event(e: Dictionary)
+# Answers arrive in the order they were asked, each after the view that shows its result.
+signal answered(ok: bool, why: String)
+signal player_moved(player: String, position: Vector2, facing: float)
+signal could_not_join(why: String)
+signal lost_host
+
+const PORT := 24680
+const MOST_PLAYERS := Tuning.MAX_CROWD_PLAYERS
+const JOIN_SECONDS := 10.0
+const STRANGER_SECONDS := 5.0
+const VIEW_SECONDS := 0.2
+const PLACE_SECONDS := 0.05
+const START_PLACE := {"position": Vector2(12.0, 7.0), "facing": 0.0}
+const CANT_REACH := "Can't reach them."
+const OLD_VERSION := "You've got an older version. Ask for the new zip."
+const ALREADY_STARTED := "They've already started. Ask them to add you next time."
+const FULL := "There's no room. Six is the most."
+const SAME_PC := "This PC is already hosting."
+const TOO_FAST := "Hang on, one thing at a time."
+const NOT_STARTED := "We haven't started yet."
+
+# My name in the crew, or "" until I'm in.
+var me := ""
+# By player, in the order they joined. Change them with change_look.
+var looks := {}
+# The host's only. null for everyone else, and before the evening starts.
+var world: World = null
+
+# Where this PC keeps its token and saves. Two copies on one PC each need their own.
+var folder := "user://"
+var version: String = ProjectSettings.get_setting("application/config/version")
+# For net_check only.
+var test_delay := 0.0
+var test_speed := 1.0
+
+var _link: Link = null
+var _my_look := {}
+var _join_seconds_left := 0.0
+var _places := {}
+var _answers: Array[Dictionary] = []
+var _waits := {}
+
+# The host's only.
+var _tokens := {}
+var _peer_of := {}
+var _strangers := {}
+var _has_news := false
+var _saved_day := 0
+
+
+func _process(delta: float) -> void:
+	step(delta)
+
+
+func _exit_tree() -> void:
+	leave()
+
+
+# For everyone.
+
+func host(look: Dictionary, port := PORT) -> Error:
+	leave()
+	var link := _new_link()
+	var error := link.host(port)
+	if error != OK:
+		return error
+	_link = link
+	var clean := Looks.clean(look)
+	_add_player(clean.name, Saves.token(folder), Link.HOST, clean)
+	_become(clean.name, START_PLACE.position, START_PLACE.facing)
+	return OK
+
+
+# An error means the address can't be used at all. Otherwise joined or could_not_join follows.
+func join(address: String, look: Dictionary, port := PORT) -> Error:
+	leave()
+	var link := _new_link()
+	var error := link.join(address.strip_edges(), port)
+	if error != OK:
+		return error
+	_link = link
+	_my_look = Looks.clean(look)
+	_join_seconds_left = JOIN_SECONDS
+	return OK
+
+
+func leave() -> void:
+	if _link != null:
+		_link.close()
+	_link = null
+	me = ""
+	looks = {}
+	world = null
+	_join_seconds_left = 0.0
+	for list in [_places, _answers, _waits, _tokens, _peer_of, _strangers]:
+		list.clear()
+	_has_news = false
+	_saved_day = 0
+
+
+func is_host() -> bool:
+	return me != "" and _peer_of.has(me)
+
+
+func ask(action: String, args := {}) -> void:
+	if me == "":
+		return
+	var request := {"action": action, "args": args}
+	if not Messages.fits("request", request):
+		_answer(me, false, World.NONSENSE)
+	elif is_host():
+		_do_request(me, request)
+	else:
+		_link.send([Link.HOST], "request", request)
+
+
+# Color, hat and pronoun. The name stays, because it's who they are in the world.
+func change_look(look: Dictionary) -> void:
+	if is_host():
+		_set_look(me, look)
+	elif me != "":
+		_link.send([Link.HOST], "look", {"look": Looks.clean(look)})
+
+
+# Where I stand on the map (see Layout), as often as you like. Only the latest is sent.
+func move(position: Vector2, facing: float) -> void:
+	if me != "":
+		_places[me] = _tidy_place(position, facing)
+
+
+# Called by _process. Tests call it to make time pass faster.
+func step(seconds: float) -> void:
+	var link := _link
+	if link == null:
+		return
+	link.delay = test_delay
+	link.step(seconds)
+	if _link != link:
+		return
+	if is_host():
+		_step_host(seconds)
+	else:
+		_step_player(seconds)
+	link.flush()
+
+
+# For the host.
+
+# badges: {player: badge} for exactly the people in looks.
+func start_evening(evening: int, badges: Dictionary) -> Error:
+	if not is_host():
+		return ERR_UNAUTHORIZED
+	if world != null:
+		return ERR_ALREADY_IN_USE
+	if not Evenings.DAYS.has([evening, 1]) or not badges.has_all(looks.keys()) or badges.size() != looks.size():
+		return ERR_INVALID_PARAMETER
+	var crew := {}
+	for player in looks:
+		if typeof(badges[player]) != TYPE_STRING:
+			return ERR_INVALID_PARAMETER
+		crew[player] = badges[player]
+	world = World.start(evening, crew)
+	_has_news = true
+	_save_new_day()
+	return OK
+
+
+# Days this build can carry on from, latest first: {evening, day, over, players, saved_at}.
+func saved_days() -> Array[Dictionary]:
+	var days: Array[Dictionary] = []
+	for evening_and_day in Evenings.DAYS:
+		var save := _load_day(evening_and_day[0], evening_and_day[1])
+		if not save.is_empty():
+			days.append({
+				"evening": save.state.evening, "day": save.state.day, "over": save.state.over,
+				"players": save.looks.keys(), "saved_at": save.saved_at,
+			})
+	days.sort_custom(func(a, b): return a.saved_at > b.saved_at)
+	return days
+
+
+# Starts a saved day again with whoever is in the lobby. The rest of that crew can join later.
+func carry_on(evening: int, day: int) -> Error:
+	if not is_host():
+		return ERR_UNAUTHORIZED
+	if world != null:
+		return ERR_ALREADY_IN_USE
+	var save := _load_day(evening, day)
+	if save.is_empty():
+		return ERR_FILE_NOT_FOUND
+	if save.tokens.find_key(_tokens[me]) == null:
+		return ERR_UNAUTHORIZED
+	_saved_day = day
+	_give_back_characters(save)
+	return OK
+
+
+func _step_host(seconds: float) -> void:
+	_drop_strangers(seconds)
+	if world != null:
+		world.tick(seconds * test_speed)
+		_save_new_day()
+		_send_news(seconds)
+	_give_answers()
+	if _is_time("places", seconds, PLACE_SECONDS):
+		_send_places()
+
+
+func _do_request(player: String, request: Dictionary) -> void:
+	if world == null:
+		_answer(player, false, NOT_STARTED)
+		return
+	var answer := world.request(player, request.action, request.args)
+	_has_news = _has_news or answer.ok
+	_answer(player, answer.ok, answer.why)
+
+
+func _send_news(seconds: float) -> void:
+	var events := world.take_events().map(world.event_for_players)
+	if not _is_time("view", seconds, VIEW_SECONDS):
+		if not _has_news and events.is_empty():
+			return
+		_waits.view = VIEW_SECONDS
+	_has_news = false
+	var view := world.view_for_players()
+	_tell_everyone("view", {"view": view})
+	if not events.is_empty():
+		_tell_everyone("events", {"events": events})
+	state_changed.emit(view)
+	for e in events:
+		event.emit(e)
+
+
+func _send_places() -> void:
+	var places := {}
+	for player in _peer_of:
+		if _peer_of[player] != 0:
+			places[player] = Vector3(_places[player].position.x, _places[player].position.y, _places[player].facing)
+	_tell_everyone("places", {"places": places})
+
+
+func _tell_everyone(kind: String, body: Dictionary) -> void:
+	_link.send(_peer_of.values().filter(func(peer): return peer != Link.HOST and peer != 0), kind, body)
+
+
+# The crew, as the host keeps it.
+
+func _add_player(player: String, token: String, peer: int, look: Dictionary) -> void:
+	_tokens[player] = token
+	_peer_of[player] = peer
+	_places[player] = START_PLACE.duplicate()
+	looks[player] = look.merged({"name": player}, true)
+
+
+func _welcome(player: String) -> void:
+	_strangers.erase(_peer_of[player])
+	_link.send([_peer_of[player]], "welcome", {
+		"player": player, "position": _places[player].position, "facing": _places[player].facing,
+	})
+	_share_looks()
+	_has_news = true
+
+
+func _share_looks() -> void:
+	_tell_everyone("looks", {"looks": looks})
+	looks_changed.emit(looks.duplicate(true))
+
+
+func _set_look(player: String, look: Dictionary) -> void:
+	looks[player] = Looks.clean(look).merged({"name": player}, true)
+	_share_looks()
+
+
+func _meet(peer: int, hello: Dictionary) -> void:
+	if not _strangers.has(peer):
+		return
+	var token: Variant = hello.get("token")
+	if hello.version != version:
+		_refuse(peer, OLD_VERSION)
+	elif not Saves.is_token(token):
+		_strangers.erase(peer)
+		_link.cut(peer)
+	elif token == _tokens[me]:
+		_refuse(peer, SAME_PC)
+	elif world != null:
+		_let_back_in(peer, token)
+	else:
+		_let_into_lobby(peer, token, Looks.clean(hello.get("look")))
+
+
+func _let_back_in(peer: int, token: String) -> void:
+	var player: Variant = _tokens.find_key(token)
+	if player == null:
+		_refuse(peer, ALREADY_STARTED)
+		return
+	_link.cut(_peer_of[player])
+	_peer_of[player] = peer
+	world.set_connected(player, true)
+	_welcome(player)
+
+
+func _let_into_lobby(peer: int, token: String, look: Dictionary) -> void:
+	var earlier: Variant = _tokens.find_key(token)
+	if earlier != null:
+		_link.cut(_peer_of[earlier])
+		_forget(earlier)
+	if looks.size() >= MOST_PLAYERS:
+		_refuse(peer, FULL)
+		return
+	var player := Looks.unused_name(look.name, looks.keys())
+	_add_player(player, token, peer, look)
+	_welcome(player)
+
+
+# They stay connected until STRANGER_SECONDS is up, so the reason has time to arrive.
+func _refuse(peer: int, why: String) -> void:
+	_link.send([peer], "refused", {"why": why})
+
+
+func _drop_strangers(seconds: float) -> void:
+	for peer in _strangers.keys():
+		_strangers[peer] -= seconds
+		if _strangers[peer] <= 0.0:
+			_strangers.erase(peer)
+			_link.cut(peer)
+
+
+func _lose_player(player: String) -> void:
+	if world == null:
+		_forget(player)
+		_share_looks()
+	else:
+		_drop_out(player)
+
+
+func _drop_out(player: String) -> void:
+	_peer_of[player] = 0
+	world.put_down(player, _places[player].position)
+	world.set_connected(player, false)
+	_has_news = true
+
+
+func _forget(player: String) -> void:
+	for list in [_tokens, _peer_of, _places, looks]:
+		list.erase(player)
+
+
+# Saving.
+
+# Once every pause, before anyone has done anything in it.
+func _save_new_day() -> void:
+	if world.state.phase != "pause" or world.state.day == _saved_day:
+		return
+	_saved_day = world.state.day
+	var error := Saves.write(_path(world.state.evening, world.state.day), {
+		"version": version, "saved_at": Time.get_unix_time_from_system(),
+		"state": world.snapshot(), "looks": looks, "tokens": _tokens,
+	})
+	if error != OK:
+		push_warning("Couldn't save the evening: %s" % error_string(error))
+
+
+func _load_day(evening: int, day: int) -> Dictionary:
+	var save := Saves.read(_path(evening, day))
+	return save if save.get("version") == version else {}
+
+
+func _path(evening: int, day: int) -> String:
+	return folder + "evening_%d_day_%d.save" % [evening, day]
+
+
+func _give_back_characters(save: Dictionary) -> void:
+	var here := {}
+	for player in _tokens:
+		here[_tokens[player]] = _peer_of[player]
+	for list in [_tokens, _peer_of, _places, looks]:
+		list.clear()
+	world = World.from_snapshot(save.state)
+	for player in save.looks:
+		_add_player(player, save.tokens[player], here.get(save.tokens[player], 0), save.looks[player])
+		here.erase(save.tokens[player])
+	for peer in here.values():
+		_strangers[peer] = STRANGER_SECONDS
+		_refuse(peer, ALREADY_STARTED)
+	for player in _peer_of:
+		world.set_connected(player, _peer_of[player] != 0)
+		if _peer_of[player] == 0:
+			_drop_out(player)
+		elif _peer_of[player] == Link.HOST:
+			_become(player, _places[player].position, _places[player].facing)
+		else:
+			_welcome(player)
+
+
+# For someone who joined.
+
+func _step_player(seconds: float) -> void:
+	_give_answers()
+	if me == "":
+		_join_seconds_left -= seconds
+		if _join_seconds_left <= 0.0:
+			_give_up(CANT_REACH)
+	elif _is_time("places", seconds, PLACE_SECONDS):
+		_link.send([Link.HOST], "place", _places[me])
+
+
+func _give_up(why: String) -> void:
+	leave()
+	could_not_join.emit(why)
+
+
+# What arrives.
+
+func _new_link() -> Link:
+	var link := Link.new()
+	link.opened.connect(_on_opened)
+	link.closed.connect(_on_closed)
+	link.arrived.connect(_on_arrived)
+	link.too_fast.connect(_on_too_fast)
+	return link
+
+
+func _on_opened(peer: int) -> void:
+	if is_host():
+		_strangers[peer] = STRANGER_SECONDS
+	else:
+		_link.send([Link.HOST], "hello", {"version": version, "token": Saves.token(folder), "look": _my_look})
+
+
+func _on_closed(peer: int) -> void:
+	if is_host():
+		_strangers.erase(peer)
+		var player: Variant = _peer_of.find_key(peer)
+		if player != null:
+			_lose_player(player)
+	elif me == "":
+		_give_up(CANT_REACH)
+	else:
+		leave()
+		lost_host.emit()
+
+
+func _on_arrived(peer: int, kind: String, body: Dictionary) -> void:
+	if is_host():
+		_hear_player(peer, kind, body)
+	else:
+		_hear_host(kind, body)
+
+
+func _on_too_fast(peer: int, kind: String) -> void:
+	var player: Variant = _peer_of.find_key(peer)
+	if player != null and kind == "request":
+		_answer(player, false, TOO_FAST)
+
+
+# Who it's from is decided by the connection, never by what the message says.
+func _hear_player(peer: int, kind: String, body: Dictionary) -> void:
+	var player: Variant = _peer_of.find_key(peer)
+	if player == null:
+		if kind == "hello":
+			_meet(peer, body)
+		return
+	match kind:
+		"request":
+			_do_request(player, body)
+		"look":
+			_set_look(player, body.look)
+		"place":
+			_places[player] = _tidy_place(body.position, body.facing)
+			player_moved.emit(player, _places[player].position, _places[player].facing)
+
+
+func _hear_host(kind: String, body: Dictionary) -> void:
+	match kind:
+		"refused":
+			_give_up(body.why)
+		"welcome":
+			_become(body.player, body.position, body.facing)
+		"looks":
+			looks = body.looks
+			looks_changed.emit(looks.duplicate(true))
+		"view":
+			state_changed.emit(body.view)
+		"events":
+			for e in body.events:
+				event.emit(e)
+		"answer":
+			_answer(me, body.ok, body.why)
+		"places":
+			_see_places(body.places)
+
+
+func _see_places(places: Dictionary) -> void:
+	for player in places:
+		if player != me:
+			player_moved.emit(player, Vector2(places[player].x, places[player].y), places[player].z)
+
+
+func _become(player: String, position: Vector2, facing: float) -> void:
+	me = player
+	_places[me] = {"position": position, "facing": facing}
+	joined.emit(player, position, facing)
+	if is_host():
+		looks_changed.emit(looks.duplicate(true))
+
+
+# Small helpers.
+
+func _answer(player: String, ok: bool, why: String) -> void:
+	_answers.append({"player": player, "ok": ok, "why": why})
+
+
+func _give_answers() -> void:
+	var answers := _answers.duplicate()
+	_answers.clear()
+	for answer in answers:
+		if answer.player == me:
+			answered.emit(answer.ok, answer.why)
+		elif _peer_of.get(answer.player, 0) != 0:
+			_link.send([_peer_of[answer.player]], "answer", {"ok": answer.ok, "why": answer.why})
+
+
+# True once every so many seconds, without rushing to catch up after a hiccup.
+func _is_time(what: String, seconds: float, every: float) -> bool:
+	_waits[what] = _waits.get(what, 0.0) - seconds
+	if _waits[what] > 0.0:
+		return false
+	_waits[what] = maxf(_waits[what] + every, 0.0)
+	return true
+
+
+static func _tidy_place(position: Vector2, facing: float) -> Dictionary:
+	var map := Vector2(Tuning.GRID_WIDTH, Tuning.GRID_HEIGHT)
+	return {
+		"position": position.clamp(Vector2.ZERO, map) if position.is_finite() else START_PLACE.position,
+		"facing": wrapf(facing, -PI, PI) if is_finite(facing) else 0.0,
+	}

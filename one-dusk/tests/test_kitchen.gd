@@ -639,6 +639,56 @@ func busy_world() -> World:
 	w.tick(7.3)
 	return w
 
+func test_what_a_dropout_carried_goes_on_the_ground_where_they_stood(t):
+	for phase in ["prep", "dusk", "pause"]:
+		var w := prep()
+		if phase != "prep":
+			everyone_ready(w)
+		w.request("Jo", "pick", {"bed": "hill"})
+		var id: int = w.state.players.Jo.holding.id
+		if phase == "pause":
+			w.tick(Tuning.DUSK_SECONDS)
+		t.eq(w.state.phase, phase, "phase")
+		w.put_down("Jo", Vector2(3.5, 7.0))
+		w.set_connected("Jo", false)
+		t.eq(w.state.players.Jo.holding, null, phase + " hands")
+		t.eq(w.state.crates[id].where, "ground", phase + " where")
+		t.eq(w.state.crates[id].position, Vector2(3.5, 7.0), phase + " position")
+		t.ok(w.state.crates[id].keys().all(func(key): return typeof(key) == TYPE_STRING), phase + " plain keys")
+
+func test_a_crate_forgets_its_spot_once_picked_up(t):
+	var w := prep()
+	w.request("Jo", "pick", {"bed": "hill"})
+	var id: int = w.state.players.Jo.holding.id
+	w.put_down("Jo", Vector2(3.5, 7.0))
+	accepted(t, w, "Sam", "take", {"crate": id}, "someone else takes it")
+	t.ok(not w.state.crates[id].has("position"), "no old position")
+
+func test_a_dropouts_plate_goes_on_the_pass(t):
+	var w := prep()
+	everyone_ready(w)
+	for kind in ["tomato", "bread"]:
+		if kind == "tomato":
+			w.request("Jo", "pick", {"bed": "creek"})
+		else:
+			w.request("Jo", "take", {"crate": crates_of(w, kind)[0].id})
+		w.request("Jo", "put", {"spot": "shelf"})
+	w.state.board = ["parmy", "salad"]
+	var parts := ["tomato", "pickle", "bread"].map(func(kind): return crates_of(w, kind).filter(func(c): return c.where == "shelf")[0].id)
+	accepted(t, w, "Jo", "plate", {"dish": "salad", "crates": parts}, "plate")
+	var plate: int = w.state.players.Jo.holding.id
+	w.put_down("Jo", Vector2(3.5, 7.0))
+	t.eq(w.state.players.Jo.holding, null, "hands")
+	t.eq(w.state.plates[plate].where, "pass", "on the pass")
+	accepted(t, w, "Sam", "take_plate", {"plate": plate}, "someone else takes it")
+
+func test_putting_down_nothing_changes_nothing(t):
+	var w := prep()
+	var before := w.snapshot()
+	w.put_down("Jo", Vector2.ZERO)
+	w.put_down("Nobody", Vector2.ZERO)
+	t.eq(w.state, before, "state")
+
 func test_snapshot_round_trip(t):
 	var w := busy_world()
 	var copy := World.from_snapshot(w.snapshot())
