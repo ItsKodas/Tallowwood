@@ -133,6 +133,33 @@ func test_bots_cope_with_a_slow_connection(t):
 	for looks_late in [3, 8]:
 		play_day_one_with_late_requests(t, looks_late)
 
+# Over the network, everyone sees that Robin caught the news before Robin hears what it was.
+func test_bots_act_on_news_that_arrives_late(t):
+	var crew := {"Sam": "grower", "Alex": "cook", "Jo": "fire", "Kit": "builder", "Robin": "yard_boss"}
+	for looks_late in [2, 8, 40, MOST_LOOKS]:
+		var world := World.start(1, crew)
+		var bots := {}
+		for player in crew:
+			bots[player] = Bot.new()
+		var news := {"says": "", "looks_left": looks_late}
+		for look in MOST_LOOKS:
+			if world.state.phase == "dusk":
+				break
+			var view := world.view_for_players()
+			for player in crew:
+				bots[player].act(view, player, crew[player], func(action, args):
+					var answer := world.request(player, action, args)
+					if action == "answer_radio" and answer.ok:
+						news.says = answer.why)
+			if news.says != "":
+				news.looks_left -= 1
+				if news.looks_left == 0:
+					bots.Robin.hear(news.says)
+			world.tick(0.25)
+		t.ok(news.says != "", "Robin caught it")
+		var is_smoked: bool = bots.Jo._beef_note.heat == "smoke"
+		t.eq(is_smoked, looks_late == MOST_LOOKS, "%d looks late: the beef is smoked only if the news never came" % looks_late)
+
 func test_bots_only_know_which_way_the_news_points(t):
 	var guess := {"smoky": 4, "hearty": 3, "mild": 4, "light": 1}
 	var news: String = Evenings.day(1, 1, 5).radio

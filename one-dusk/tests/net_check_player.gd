@@ -20,7 +20,7 @@ var _finished_at := INF
 var _saved := false
 var _next_second := 1.0
 var _result := {
-	"names": [], "events": [], "accepted": 0, "refused": 0, "upload": [],
+	"names": [], "events": [], "accepted": 0, "refused": 0, "done": {}, "news": "", "upload": [],
 	"left_at": 0.0, "back_at": 0.0, "dropped_at": 0.0,
 }
 
@@ -129,7 +129,10 @@ func _ask(action: String, args: Dictionary) -> void:
 func _on_answered(ok: bool, why: String) -> void:
 	_result["accepted" if ok else "refused"] += 1
 	var action: String = _asked.pop_front()
+	if ok:
+		_result.done[action] = _result.done.get(action, 0) + 1
 	if action == "answer_radio" and ok:
+		_result.news = why
 		_bot.hear(why)
 
 

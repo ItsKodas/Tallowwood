@@ -9,6 +9,8 @@ const LEAVER := 1
 const SPARE_SECONDS := 60.0
 const MOST_VIEW_BYTES := 16384
 const QUIET_LIMITS := [7.5, 10.0]
+# If the bots stop doing these, the check isn't playing the game any more.
+const MUST_HAPPEN := ["answer_radio", "pick", "chop", "load_pot", "pull_pot", "lay_fire", "light", "stir", "plate", "serve"]
 
 # Each run has its own, so two runs on one PC don't trip over each other.
 static var _base := "user://net_check_%d/" % OS.get_process_id()
@@ -125,6 +127,7 @@ func _judge() -> void:
 	for i in range(1, _players):
 		_compare(results[0], results[i], i)
 	_judge_return(results[0], results[LEAVER])
+	_judge_work(results)
 	_report(results)
 	_judged = true
 
@@ -164,6 +167,20 @@ func _judge_return(host: Dictionary, leaver: Dictionary) -> void:
 		_problems.append("a dropout should be noticed after about 8 s")
 	if away < QUIET_LIMITS[0] and noticed != INF:
 		_problems.append("a short dropout should be forgiven")
+
+
+func _judge_work(results: Array[Dictionary]) -> void:
+	var done := {}
+	for result in results:
+		for action in result.done:
+			done[action] = done.get(action, 0) + result.done[action]
+	print("Done by everyone together: %s" % done)
+	for action in MUST_HAPPEN:
+		if not done.has(action):
+			_problems.append("nobody managed to %s" % action)
+	var heard := results.filter(func(r): return r.news != "").size()
+	if heard != 1:
+		_problems.append("%d people heard the radio news, not 1" % heard)
 
 
 func _report(results: Array[Dictionary]) -> void:

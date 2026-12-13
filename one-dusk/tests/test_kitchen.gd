@@ -879,6 +879,34 @@ func test_what_a_dropout_carried_goes_on_the_ground_where_they_stood(t):
 		t.eq(w.state.crates[id].position, Vector2(3.5, 7.0), phase + " position")
 		t.ok(w.state.crates[id].keys().all(func(key): return typeof(key) == TYPE_STRING), phase + " plain keys")
 
+func test_a_dropouts_chopped_crate_stays_chopped_and_the_pots_cook_on(t):
+	for phase in ["practice", "prep", "dusk", "pause"]:
+		var w := prep()
+		if phase in ["dusk", "pause"]:
+			everyone_ready(w)
+		w.request("Sam", "take", {"crate": crates_of(w, "beef")[0].id}); w.request("Sam", "load_pot", MEAT)
+		w.request("Sam", "pick", {"bed": "hill"}); w.request("Sam", "load_pot", SAUCE)
+		light_fire(w, "Alex", FOUR_GUM, "meat")
+		light_fire(w, "Alex", FOUR_GUM, "sauce")
+		w.request("Jo", "pick", {"bed": "creek"})
+		accepted(t, w, "Jo", "chop", {"style": "chunky"}, "chop")
+		var id: int = w.state.players.Jo.holding.id
+		if phase == "pause":
+			w.tick(Tuning.DUSK_SECONDS)
+		else:
+			w.state.phase = phase
+		t.eq(w.state.phase, phase, "phase")
+		var pots: Dictionary = w.state.pots.duplicate(true)
+		w.put_down("Jo", Vector2(6.5, 3.5))
+		w.set_connected("Jo", false)
+		t.eq(w.state.pots, pots, phase + ": the pots are left alone")
+		t.ok(pots.sauce.crate != null and pots.meat.crate != null, phase + ": both in use")
+		var seen: Dictionary = w.view_for_players().crates[id]
+		t.eq([seen.where, seen.cut, seen.position], ["ground", "chunky", Vector2(6.5, 3.5)], phase + ": where everyone can see it")
+		if phase != "pause":
+			accepted(t, w, "Sam", "take", {"crate": id}, "someone else takes it")
+			refused(t, w, "Sam", "chop", {"style": "fine"}, "That one's already chopped.", phase + ": still chopped")
+
 func test_a_crate_forgets_its_spot_once_picked_up(t):
 	var w := prep()
 	w.request("Jo", "pick", {"bed": "hill"})

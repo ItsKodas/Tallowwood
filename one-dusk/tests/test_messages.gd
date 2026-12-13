@@ -32,6 +32,60 @@ func test_malformed_messages_are_refused(t):
 	for note in bad:
 		t.eq(Messages.open(packed(bad[note]), Messages.FROM_PLAYER), null, note)
 
+# One of everything a player can ask for, as the view would send it.
+func test_every_action_gets_through(t):
+	var asks := {
+		"ready": {"phase": "pause"}, "pick": {"bed": "creek"}, "take": {"crate": 999999}, "put": {"spot": "ground"}, "chop": {"style": "chunky"},
+		"load_pot": {"pot": "sauce"}, "pull_pot": {"pot": "sauce"}, "lid": {"pot": "sauce", "on": false}, "stir": {"pot": "sauce"},
+		"lay_fire": {"logs": ["green_gum", "green_gum", "dry_pine", "dry_pine"], "label": "\U01F600".repeat(Tuning.LABEL_LETTERS)},
+		"light": {"pot": "sauce", "fire": 999999}, "feed": {"pot": "sauce", "log": "green_gum"}, "set_board": {"dishes": ["parmy", "salad"]},
+		"open_crock": {}, "buy": {"item": "planks"}, "plate": {"dish": "parmy", "crates": [999997, 999998, 999999], "splash": 999996},
+		"taste": {"plate": 999999}, "leave_plate": {}, "take_plate": {"plate": 999999}, "scrap_plate": {"plate": 999999},
+		"answer_radio": {}, "set_sign": {"line": "HEARTY FEEDS"}, "park": {"vehicle": 999999, "square": 20}, "take_order": {"diner": 999999},
+		"bell": {}, "serve": {"diner": 999999}, "build": {"what": "parking", "cell": Vector2i(22, 14)}, "patch": {"vehicle": 999999},
+	}
+	var known := {}
+	for table in [World._actions(), Kitchen.actions(), Yard.actions(), Building.actions()]:
+		known.merge(table)
+	var names := asks.keys()
+	names.sort()
+	var all := known.keys()
+	all.sort()
+	t.eq(names, all, "one of each")
+	for action in asks:
+		var request := {"action": action, "args": asks[action]}
+		t.ok(Messages.fits("request", request), action + " fits")
+		t.eq(Messages.open(Messages.pack("request", request), Messages.FROM_PLAYER), request, action + " arrives whole")
+		for name in known[action].needs:
+			t.eq(typeof(asks[action].get(name)), known[action].needs[name], "%s %s" % [action, name])
+			for junk in [nested(20), RefCounted.new(), test_every_action_gets_through]:
+				var bad := {"action": action, "args": asks[action].merged({name: junk}, true)}
+				t.eq(Messages.fits("request", bad), false, "%s with a bad %s" % [action, name])
+				t.eq(Messages.open(packed(bad), Messages.FROM_PLAYER), null, "%s with a bad %s, sent anyway" % [action, name])
+
+# Six people with the longest names, through evening 2 and the bonus day, when who made what is sent too.
+func test_the_busiest_view_fits(t):
+	var crew := {}
+	for badge in Tuning.BADGES_BY_CREW[6]:
+		crew["\U01F600".repeat(Looks.NAME_LETTERS - 1) + str(crew.size())] = badge
+	var world := World.start(Tuning.BONUS_EVENING, crew)
+	var bots := {}
+	for player in crew:
+		bots[player] = Bot.new()
+	var most := {"view": 0, "unsqueezed": 0, "events": 0}
+	for day in Tuning.BONUS_DAY:
+		if world.state.over:
+			world.state.merge({"over": false, "last_day": Tuning.BONUS_DAY}, true)
+		BotEvening._play_day(world, crew, bots, func(w):
+			var view := {"view": w.view_for_players()}
+			most.view = maxi(most.view, Messages.pack("view", view).size())
+			most.unsqueezed = maxi(most.unsqueezed, var_to_bytes(view).size())
+			most.events = maxi(most.events, Messages.pack("events", {"events": w.take_events().map(w.event_for_players)}).size()))
+	t.eq(world.state.day, Tuning.BONUS_DAY + 1, "played the bonus day")
+	t.ok(most.view > 1000 and most.view * 4 < Messages.KINDS.view.most_bytes, "views up to %d bytes" % most.view)
+	t.ok(most.unsqueezed * 4 < Messages.MOST_UNSQUEEZED_BYTES, "up to %d bytes unsqueezed" % most.unsqueezed)
+	t.ok(most.events * 4 < Messages.KINDS.events.most_bytes, "events up to %d bytes" % most.events)
+
 func test_messages_have_size_limits(t):
 	var long := {"action": "lay_fire", "args": {"logs": [], "label": "x".repeat(5000)}}
 	t.eq(Messages.open(packed(long), Messages.FROM_PLAYER), null, "too long")

@@ -1025,6 +1025,27 @@ func test_view_keeps_secrets(t):
 	end_dusk(w)
 	check_secrets(t, w, "next pause")
 
+func test_the_pots_and_cuts_show_but_never_who(t):
+	var w := World.start(1, CREW)
+	everyone_ready(w)
+	w.request("Jo", "pick", {"bed": "creek"}); w.request("Jo", "chop", {"style": "fine"}); w.request("Jo", "load_pot", {"pot": "sauce"})
+	var beef: int = w.state.crates.values().filter(func(c): return c.kind == "beef")[0].id
+	w.request("Sam", "take", {"crate": beef}); w.request("Sam", "load_pot", {"pot": "meat"})
+	for pot in ["sauce", "meat"]:
+		w.request("Alex", "feed", {"pot": pot, "log": "green_gum"})
+	w.tick(1.0)
+	var view := w.view_for_players()
+	t.eq(view.crates[view.pots.sauce.crate].cut, "fine", "the cut")
+	t.eq(view.pots.sauce.says, "Too wet to take the smoke.", "what the pot says")
+	for pot in view.pots:
+		t.eq(w.state.pots[pot].fire.by, ["Alex"], pot + ": the host knows")
+		t.eq(view.pots[pot].fire.keys(), ["heat", "seconds_left"], pot + " fire")
+		t.eq(view.pots[pot].keys(), w.state.pots[pot].keys(), pot + " is whole")
+	t.eq(all_keys(view).has("by"), false, "nobody's name")
+	w.tick(50.0)
+	var out := events_of(w, "fire_out")
+	t.eq(out.map(func(e): return w.event_for_players(e).pot), ["sauce", "meat"], "which fire went out")
+
 func test_view_keeps_what_players_need(t):
 	var w := busy_dusk()
 	var view: Dictionary = w.view_for_players()
