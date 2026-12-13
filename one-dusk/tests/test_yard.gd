@@ -567,7 +567,7 @@ func test_diners_say_what_was_wrong(t):
 		["light", "parmy", {}, "refused", 0, "Too rich for me."],
 		["hearty", "parmy", {}, "miss", 4, "Could've done with a bit more to it."],
 		["hearty", "parmy", {"bitter": 2.0, "smoke_bitter": 2.0}, "miss", 4, "Bit smoky, that."],
-		["smoky", "parmy", {}, "miss", 4, "Couldn't taste the fire in it."],
+		["smoky", "parmy", {}, "miss", 4, "Couldn't taste any smoke in it."],
 		["mild", "parmy", {"sweet": 4.0}, "miss", 4, "Could've been sweeter, that."],
 		["hearty", "parmy", {"sharp": 2.0}, "flawed", 4, "Sits heavy."],
 		["hearty", "parmy", {"bitter": 6.0}, "flawed", 4, "Leaves a bitter taste, that."],
@@ -578,6 +578,105 @@ func test_diners_say_what_was_wrong(t):
 		plate_up(w, "Sam", case[1], parmy_with(w, case[2]))
 		var served := serve(w, "Sam", diner)
 		t.eq([served.result, served.pay, served.says], case.slice(3), "%s %s" % [case[0], case[2]])
+
+# Each line a diner can say about a plate that let them down, and when it's true.
+func is_true(line: String, dish: String, taste: Dictionary) -> bool:
+	match line:
+		"Gone cold, mate.":
+			return dish != "salad"
+		"Sits heavy.":
+			return taste.rich >= 2.99 and taste.sharp < taste.rich / 2.0
+		"Leaves a bitter taste, that.":
+			return taste.bitter >= 1.99 and taste.sweet < taste.bitter * 2.0
+		"Bit watery, mate.":
+			return Tuning.TASTES.all(func(name): return taste[name] < 3.0)
+		"Too rich for me.":
+			return taste.rich >= 2.99
+		"Bit smoky, that.":
+			return taste.bitter >= 0.49 and taste.smoke_bitter >= 0.25
+		"Bit burnt, that.":
+			return taste.bitter >= 0.49 and taste.burnt >= 0.25
+		"Good smoke, but I was after something beefier.":
+			return taste.smoke_bitter >= 1.99 and dish != "roll"
+		"Could've done with more smoke.":
+			return taste.smoke_bitter >= 0.49 and taste.smoke_bitter < 2.0
+		"Couldn't taste any smoke in it.":
+			return taste.smoke_bitter < 0.5
+		"Could've done with a bit more to it.":
+			return taste.savoury < 4.0 or taste.rich < 3.0
+		"Could've been sweeter, that.":
+			return taste.sweet < 4.0
+		"Was after something gentler.":
+			return taste.savoury >= 3.99
+		"Good and sweet, but I was after something cheesier.":
+			return taste.sweet >= 3.99 and dish != "parmy"
+		"Wanted something fresher.":
+			return dish != "salad"
+	return false
+
+func cooked_ways(raw: Dictionary) -> Array:
+	var out := []
+	for seconds in [10.0, 20.0, 30.0, 45.0, 60.0, 80.0, 120.0]:
+		out.append(Food.cook(raw, "flame", seconds, false, true))
+		out.append(Food.cook(raw, "flame", seconds, false, false))
+		out.append(Food.cook(raw, "smoke", seconds))
+	out.append(Food.cook(raw, "coals", 40.0))
+	out.append(Food.cook(Food.cook(raw, "smoke", 15.0), "flame", 5.0, false, false))
+	for crate in out:
+		crate.hot_until = 100.0
+	return out
+
+func plates_people_make() -> Array:
+	var sauces := []
+	for tomato in [["hill", 1], ["hill", 2], ["hill", 4], ["hill", 5], ["creek", 2], ["creek", 5]]:
+		sauces.append_array(cooked_ways(Food.make("tomato", tomato[0], tomato[1])))
+	var plates := [["salad", [Food.make("tomato", "creek", 1), Food.make("pickle"), Food.make("bread")]]]
+	for each in sauces:
+		plates.append(["parmy", [Food.make("chicken"), Food.make("cheese"), each]])
+	for meat in cooked_ways(Food.make("beef")):
+		plates.append(["roll", [meat, Food.make("bread"), Food.make("pickle")]])
+		for i in range(0, sauces.size(), 3):
+			plates.append(["roll", [meat, Food.make("bread"), sauces[i]]])
+	return plates
+
+func test_diners_give_true_reasons(t):
+	var heard := {}
+	var wrong := {}
+	for plate in plates_people_make():
+		for splash in [null, Food.make("pickle")]:
+			var taste := Food.plate_strength(plate[1], splash)
+			for want in WANTS:
+				var verdict := Food.judge(plate[0], plate[1], splash, want, 0.0)
+				if verdict.result == "hit":
+					continue
+				var line := Lines.after(verdict, want, taste)
+				heard[line] = true
+				if not is_true(line, plate[0], taste):
+					wrong["%s said of a %s by a %s diner" % [line, plate[0], want]] = taste
+	t.eq(wrong, {}, "false reasons")
+	for line in ["Good smoke, but I was after something beefier.", "Could've done with more smoke.", "Couldn't taste any smoke in it.",
+			"Could've done with a bit more to it.", "Could've been sweeter, that.", "Was after something gentler.",
+			"Good and sweet, but I was after something cheesier.", "Wanted something fresher.", "Bit smoky, that.", "Bit burnt, that."]:
+		t.ok(heard.has(line), "somebody says: " + line)
+
+func test_bitterness_is_blamed_on_the_stronger_cause(t):
+	var sauce_burnt := {"bitter": 1.2}
+	var beef_smoked := {"bitter": 0.8, "smoke_bitter": 0.8}
+	var w := dusk()
+	var diner: int = park_ute(w, ["hearty"])[0].id
+	w.request("Sam", "take_order", {"diner": diner})
+	plate_up(w, "Sam", "roll", [beef(w, beef_smoked), crate(w, "bread"), sauce(w, sauce_burnt)])
+	t.eq(serve(w, "Sam", diner).says, "Bit burnt, that.", "0.6 burnt, 0.4 smoked")
+
+func test_good_smoke_on_the_wrong_dish(t):
+	var w := dusk()
+	var diner: int = park_ute(w, ["smoky"])[0].id
+	w.request("Sam", "take_order", {"diner": diner})
+	var smoked := Food.cook(Food.make("tomato", "hill", 2), "smoke", 80.0)
+	smoked.hot_until = w.state.now + 60.0
+	plate_up(w, "Sam", "parmy", [crate(w, "chicken"), crate(w, "cheese"), Kitchen.add_crate(w, smoked, "shelf")])
+	var served := serve(w, "Sam", diner)
+	t.eq([served.result, served.says], ["miss", "Good smoke, but I was after something beefier."], "80 s of smoke")
 
 # Day 3, done by hand: a ripe hill sauce boiled for 15 s is too soft for the cheese without pickle.
 func test_saved_by(t):
@@ -657,6 +756,35 @@ func test_sign_diners_pay_only_for_what_they_came_for(t):
 	var cross := serve(w, "Sam", diners[1].id)
 	t.eq([cross.result, cross.pay, cross.says], ["miss", 0, "That's not what the Sign said."], "didn't")
 	t.eq(w.state.money, 56, "money"); t.eq(w.state.tonight.takings, 16, "takings")
+
+# [what's on the plate, result, pay, line] for diners who came for HEARTY FEEDS
+func test_sign_diners_pay_for_the_right_dish_with_a_flaw(t):
+	for case in [
+		["cold roll", "flawed", 4, "Gone cold, mate."],
+		["cold parmy", "flawed", 0, "That's not what the Sign said."],
+		["smoky roll", "miss", 0, "Bit smoky, that. The Sign promised better."],
+	]:
+		var w := dusk_with_sign("HEARTY FEEDS", ["parmy", "roll"])
+		var diner: int = park_only(w, w.state.yard.coming.back())[0].id
+		w.request("Sam", "take_order", {"diner": diner})
+		match case[0]:
+			"cold roll":
+				plate_up(w, "Sam", "roll", [beef(w, {"hot_until": -1.0}), crate(w, "bread"), crate(w, "pickle")])
+			"cold parmy":
+				plate_up(w, "Sam", "parmy", parmy_with(w, {"hot_until": -1.0}))
+			"smoky roll":
+				plate_up(w, "Sam", "roll", [beef(w, {"bitter": 2.0, "smoke_bitter": 2.0}), crate(w, "bread"), crate(w, "pickle")])
+		var served := serve(w, "Sam", diner)
+		t.eq([served.result, served.pay, served.says], case.slice(1), case[0])
+		t.eq(w.state.money, 40 + case[2], case[0] + " money")
+
+func test_sign_diners_refuse_for_nothing(t):
+	var w := dusk_with_sign("GOOD FOR KIDS", ["parmy", "roll"])
+	var diner: int = park_only(w, w.state.yard.coming.back())[0].id
+	w.request("Sam", "take_order", {"diner": diner})
+	plate_up(w, "Sam", "parmy", parmy_with(w, {"bitter": 2.0}))
+	var served := serve(w, "Sam", diner)
+	t.eq([served.result, served.pay, served.says], ["refused", 0, "Bit burnt, that."], "refused")
 
 func test_sign_rules(t):
 	var w := World.start(1, CREW)
@@ -882,6 +1010,20 @@ func check_credit(t, w: World, event: Dictionary, shown: bool, note: String) -> 
 	for key in ["removed_job", "want", "wants", "coming", "crowd", "radio"]:
 		t.eq(keys.has(key), false, "%s: %s stays secret" % [note, key])
 
+func test_no_forecast_once_the_evening_is_over(t):
+	for evening in [1, 2]:
+		var w := World.start(evening, CREW)
+		for day in 3:
+			var forecast: Dictionary = w.view_for_players().forecast
+			t.ok(forecast.has("weather") and forecast.has("guess"), "before day %d" % (day + 1))
+			to_dusk(w); end_dusk(w)
+		t.eq(w.state.over, true, "over")
+		var keys := all_keys(w.view_for_players())
+		t.eq(keys.has("weather") or keys.has("guess"), false, "evening %d, nothing about a day 4" % evening)
+		w.state.last_day = 4
+		w.state.over = false
+		t.eq(w.view_for_players().forecast.guess, w.state.forecast.guess, "back once day 4 is on")
+
 func test_odd_player_names_survive_the_view(t):
 	var w := World.start(1, {"by": "cook", "want": "fire", "parts_by": ""})
 	t.eq(w.view_for_players().players.keys(), ["by", "want", "parts_by"], "players")
@@ -928,6 +1070,24 @@ func test_odd_lists_of_parts(t):
 	accepted(t, w, "Sam", "plate", {"dish": "parmy", "crates": typed, "splash": crate(w, "pickle")}, "a typed list")
 	var words: Array[String] = ["a", "b"]
 	refused(t, w, "Jo", "plate", {"dish": "parmy", "crates": words, "splash": 1}, NONSENSE, "a list of words")
+
+# The test runner fails a test that logs any engine error, so these also show that nothing is logged.
+func test_typed_requests_log_nothing(t):
+	var w := prep()
+	var numbers: Dictionary[int, int] = {1: 2}
+	var lists: Dictionary[Array, Array] = {[1]: [2]}
+	var flags: Dictionary[bool, String] = {true: "hill"}
+	for args in [numbers, lists, flags]:
+		for action in ["pick", "take", "lay_fire", "set_board", "plate", "ready", "stir"]:
+			var why: String = "The pot's empty." if action == "stir" else NONSENSE
+			refused(t, w, "Sam", action, args, why, "%s with %s" % [action, args])
+	var ints: Array[int] = [1, 2, 3, 4]
+	var two: Array[int] = [1, 2]
+	refused(t, w, "Sam", "lay_fire", {"logs": ints, "label": "x"},
+		"Those won't burn together. Use four dry gum, four dry pine, or two dry pine and two green gum.", "numbered logs")
+	refused(t, w, "Sam", "set_board", {"dishes": two}, "We can only do the parmy, the roll or the salad.", "numbered dishes")
+	var good: Dictionary[String, String] = {"bed": "hill"}
+	accepted(t, w, "Sam", "pick", good, "a typed dictionary that makes sense")
 
 func test_yard_actions_wait_for_dusk(t):
 	var w := prep()

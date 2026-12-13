@@ -44,7 +44,7 @@ static func morning(world: World) -> void:
 static func open(world: World) -> void:
 	var yard: Dictionary = world.state.yard
 	var want: String = SIGN_LINES.get(yard.sign.line, "")
-	yard.sign.lit = world.state.board.any(func(dish): return Food.DISH_PLEASES[dish].has(want))
+	yard.sign.lit = world.state.board.any(func(dish): return _can_please(dish, want))
 	if yard.sign.lit:
 		var wants := []
 		wants.resize(Tuning.SIGN_DINERS)
@@ -80,7 +80,8 @@ static func step(world: World, seconds: float) -> void:
 
 
 static func hide_secrets(view: Dictionary) -> void:
-	for key in ["crowd", "radio"]:
+	# Once the evening is over, a forecast would tip players off about a bonus day.
+	for key in ["crowd", "radio"] + (["weather", "guess"] if view.over else []):
 		view.forecast.erase(key)
 	view.yard.erase("coming")
 	for list in SECRETS:
@@ -309,7 +310,7 @@ static func _serve(world: World, player: String, args: Dictionary) -> String:
 
 static func _eat(state: Dictionary, plate: Dictionary, want: String, vehicle: Dictionary) -> Dictionary:
 	var verdict := Food.judge(plate.dish, plate.parts, plate.splash, want, state.now)
-	if vehicle.from_sign and verdict.result != "hit":
+	if vehicle.from_sign and (verdict.result == "miss" or not _can_please(plate.dish, want)):
 		verdict.pay = 0
 	return {
 		"dish": plate.dish, "result": verdict.result, "flaw": verdict.flaw, "pay": verdict.pay,
@@ -318,10 +319,17 @@ static func _eat(state: Dictionary, plate: Dictionary, want: String, vehicle: Di
 	}
 
 
+static func _can_please(dish: String, want: String) -> bool:
+	return Food.DISH_PLEASES[dish].has(want)
+
+
 static func _reaction(state: Dictionary, plate: Dictionary, verdict: Dictionary, want: String, vehicle: Dictionary) -> String:
-	if vehicle.from_sign and verdict.result == "miss":
-		return Lines.NOT_THE_SIGN
 	var line := Lines.after(verdict, want, Food.plate_strength(plate.parts, plate.splash))
+	if vehicle.from_sign and verdict.result in ["miss", "flawed"]:
+		if not _can_please(plate.dish, want):
+			return Lines.NOT_THE_SIGN
+		if verdict.result == "miss":
+			return "%s %s" % [line, Lines.SIGN_LET_DOWN]
 	if not vehicle.col or verdict.result == "refused" or not _col_had_last_night(state, plate.dish):
 		return line
 	return Lines.REMEMBERED if verdict.result == "hit" else "%s %s" % [Lines.REMEMBERED, line]

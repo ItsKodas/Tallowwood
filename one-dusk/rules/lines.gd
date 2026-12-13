@@ -40,17 +40,19 @@ const FLAWED := {
 	"harsh": "Leaves a bitter taste, that.",
 	"watery": "Bit watery, mate.",
 }
-const MISSED := {
-	"smoky": "Couldn't taste the fire in it.",
-	"hearty": "Could've done with a bit more to it.",
-	"mild": "Was after something gentler.",
-	"light": "Wanted something fresher.",
-}
+const GOOD_SMOKE := "Good smoke, but I was after something beefier."
+const MORE_SMOKE := "Could've done with more smoke."
+const NO_SMOKE := "Couldn't taste any smoke in it."
+const MORE_TO_IT := "Could've done with a bit more to it."
+const SWEETER := "Could've been sweeter, that."
+const GENTLER := "Was after something gentler."
+const CHEESIER := "Good and sweet, but I was after something cheesier."
+const FRESHER := "Wanted something fresher."
 const SMOKED := "Bit smoky, that."
 const BURNT := "Bit burnt, that."
 const TOO_RICH := "Too rich for me."
-const NOT_SWEET := "Could've been sweeter, that."
 const NOT_THE_SIGN := "That's not what the Sign said."
+const SIGN_LET_DOWN := "The Sign promised better."
 const REMEMBERED := "You remembered."
 
 const TASTED := {
@@ -65,7 +67,7 @@ static func order(want: String, pick: int) -> String:
 	return ORDERS[want][pick % ORDERS[want].size()]
 
 
-# What a diner says after eating: a cause, never a person.
+# What a diner says after eating: a cause that's true of the plate, never a person.
 static func after(verdict: Dictionary, want: String, taste: Dictionary) -> String:
 	match verdict.result:
 		"hit":
@@ -73,17 +75,28 @@ static func after(verdict: Dictionary, want: String, taste: Dictionary) -> Strin
 		"flawed":
 			return FLAWED[verdict.flaw]
 		"refused":
-			return _bitter_line(taste) if _is_bitter(taste) else TOO_RICH
-	if want == "hearty" and _is_bitter(taste):
-		return _bitter_line(taste)
-	if want == "mild" and taste.sweet < Tuning.MILD_SWEET - Tuning.TOLERANCE:
-		return NOT_SWEET
-	return MISSED[want]
+			return _bitter_line(taste) if _reaches(taste.bitter, Tuning.BITTER_PRESENT) else TOO_RICH
+	return _why_missed(want, taste)
 
 
-static func _is_bitter(taste: Dictionary) -> bool:
-	return taste.bitter >= Tuning.BITTER_PRESENT - Tuning.TOLERANCE
+static func _why_missed(want: String, taste: Dictionary) -> String:
+	match want:
+		"smoky":
+			if _reaches(taste.smoke_bitter, Tuning.SMOKY_BITTER):
+				return GOOD_SMOKE
+			return MORE_SMOKE if _reaches(taste.smoke_bitter, Tuning.BITTER_PRESENT) else NO_SMOKE
+		"hearty":
+			return _bitter_line(taste) if _reaches(taste.bitter, Tuning.BITTER_PRESENT) else MORE_TO_IT
+		"mild":
+			if not _reaches(taste.sweet, Tuning.MILD_SWEET):
+				return SWEETER
+			return GENTLER if _reaches(taste.savoury, Tuning.MILD_SAVOURY_UNDER) else CHEESIER
+	return FRESHER
 
 
 static func _bitter_line(taste: Dictionary) -> String:
-	return SMOKED if taste.smoke_bitter * 2.0 >= taste.bitter else BURNT
+	return SMOKED if taste.smoke_bitter >= taste.burnt else BURNT
+
+
+static func _reaches(value: float, threshold: float) -> bool:
+	return value >= threshold - Tuning.TOLERANCE

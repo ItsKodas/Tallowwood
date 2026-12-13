@@ -54,6 +54,7 @@ static func strength(crate: Dictionary) -> Dictionary:
 	for taste in Tuning.TASTES:
 		out[taste] = crate[taste] / crate.kg
 	out["smoke_bitter"] = crate.smoke_bitter / crate.kg
+	out["burnt"] = out.bitter - out.smoke_bitter
 	return out
 
 

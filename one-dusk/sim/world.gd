@@ -119,11 +119,24 @@ func _try(player: String, action: Variant, args: Variant) -> Variant:
 	if not state.players[player].connected:
 		return "You've dropped out. Join again to keep going."
 	var found := _find_action(action) if typeof(action) == TYPE_STRING else {}
-	if found.is_empty() or not _has_args(args, found.needs):
+	var plain: Variant = _untyped(args)
+	if found.is_empty() or not _has_args(plain, found.needs):
 		return NONSENSE
 	if not state.phase in found.phases:
 		return _wrong_phase()
-	return found.run.call(self, player, args)
+	return found.run.call(self, player, plain)
+
+
+# Asking a typed dictionary or list about another type logs an engine error every time,
+# so one PC could fill the host's log. Plain copies don't.
+static func _untyped(args: Variant) -> Variant:
+	if typeof(args) != TYPE_DICTIONARY:
+		return args
+	var plain := {}
+	for key in args:
+		var value: Variant = args[key]
+		plain[key] = Array(value, TYPE_NIL, &"", null) if typeof(value) == TYPE_ARRAY else value
+	return plain
 
 
 static func _has_args(args: Variant, needs: Dictionary) -> bool:
