@@ -192,18 +192,15 @@ static func _measure() -> void:
 	_print_cuts(cuts)
 
 
-# One cut winning every day would mean there's nothing to choose.
+# One cut winning both evenings would mean there's nothing to choose. Whole evenings, because one day's leftovers help the next.
 static func _print_cuts(cuts: Dictionary) -> void:
-	print("\nTakings (and diners left hungry) by how the sauce is cut")
+	print("\nTakings an evening, and diners left hungry a day, by how the sauce is cut")
 	for evening in EVENINGS:
-		for day in [1, 2, 3]:
-			var line := "  E%d day %d:" % [evening, day]
-			for cut in cuts:
-				var mine: Array = cuts[cut].filter(func(d): return d.evening == evening and d.day == day)
-				line += "  %s $%.0f (%.1f)" % [cut, _average(mine.map(func(d): return d.takings)), _average(mine.map(func(d): return d.left_hungry.size()))]
-			print(line)
-	for cut in cuts:
-		print("  %s: $%.0f a day" % [cut, _average(cuts[cut].map(func(d): return d.takings))])
+		var line := "  evening %d:" % evening
+		for cut in cuts:
+			var mine: Array = cuts[cut].filter(func(d): return d.evening == evening)
+			line += "  %s $%d (%.1f)" % [cut, 3.0 * _average(mine.map(func(d): return d.takings)), _average(mine.map(func(d): return d.left_hungry.size()))]
+		print(line)
 
 
 static func _print_targets(normal: Array, slow: Array, plain: Dictionary, deaf: Array) -> void:

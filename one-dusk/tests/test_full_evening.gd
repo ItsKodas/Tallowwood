@@ -92,9 +92,8 @@ func test_extra_parking_matters(t):
 
 func test_bots_can_end_the_prep_early(t):
 	var days := BotEvening.play(1, 5, func(bot): bot.ready_early = true)
-	var short := days.filter(func(d): return d.prep_seconds < Tuning.PREP_SECONDS - 10.0)
-	t.ok(short.size() >= 2, "only a day with two lots of sauce to boil needs it all: %s" % str(days.map(func(d): return d.prep_seconds)))
 	for day in days:
+		t.ok(day.prep_seconds < Tuning.PREP_SECONDS, "day %d prep took %d s" % [day.day, day.prep_seconds])
 		t.ok(day.takings > 0, "day %d takings" % day.day)
 
 # Over the network, requests arrive late, answers don't come back, and views are a little old.
