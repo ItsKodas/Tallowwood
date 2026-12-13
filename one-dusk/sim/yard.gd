@@ -112,7 +112,8 @@ static func _answer_radio(world: World, player: String, _args: Dictionary) -> Va
 	var forecast: Dictionary = world.state.forecast
 	if world.state.clock < Tuning.RADIO_FROM_SECONDS - Tuning.TOLERANCE:
 		return "Nothing but static yet."
-	if forecast.heard_by != "":
+	# Whoever caught it can hear it again, in case their connection dropped before the answer came.
+	if not forecast.heard_by in ["", player]:
 		return "%s already caught the news." % forecast.heard_by
 	forecast.heard_by = player
 	return World.done_saying(forecast.radio)

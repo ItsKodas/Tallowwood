@@ -5,15 +5,18 @@ extends SceneTree
 # One of them vanishes at dusk + 60 s and is back at + 90 s. At speed 1 that's long enough to be dropped.
 
 const PLAYER_SCRIPT := "res://tests/net_check_player.gd"
-const FOLDER := "user://net_check/"
-const PORT := 24780
 const LEAVER := 1
 const SPARE_SECONDS := 60.0
 const MOST_VIEW_BYTES := 16384
 const QUIET_LIMITS := [7.5, 10.0]
 
+# Each run has its own, so two runs on one PC don't trip over each other.
+static var _base := "user://net_check_%d/" % OS.get_process_id()
+static var _port := 26000 + OS.get_process_id() / 4 % 220 * 100
+
 var _players := 5
 var _speed := 1.0
+var _has_started := false
 var _pids: Array[int] = []
 var _deadline := 0.0
 var _problems: Array[String] = []
@@ -31,10 +34,11 @@ func _initialize() -> void:
 	print("%d players at speed %s. This takes up to %d s." % [_players, _speed, limit])
 	for i in _players:
 		_start_player(i, limit)
+	_has_started = true
 
 
 func _process(_delta: float) -> bool:
-	if _pids.is_empty():
+	if not _has_started:
 		return false
 	if _pids.any(OS.is_process_running) and _now() < _deadline:
 		return false
@@ -43,6 +47,8 @@ func _process(_delta: float) -> bool:
 		_problems.append("the check itself broke, or someone never finished")
 	for problem in _problems:
 		printerr("PROBLEM " + problem)
+	if _problems.is_empty():
+		_remove_folders()
 	print("NET CHECK %s" % ("PASSED" if _problems.is_empty() else "FAILED"))
 	quit(0 if _problems.is_empty() else 1)
 	return false
@@ -73,7 +79,7 @@ func _start_player(i: int, limit: float) -> void:
 	_pids.append(OS.create_process(OS.get_executable_path(), [
 		"--headless", "--path", ProjectSettings.globalize_path("res://"),
 		"--log-file", ProjectSettings.globalize_path(_log(i)), "-s", PLAYER_SCRIPT, "--",
-		"folder=" + folder, "name=" + BotEvening.NAMES[i], "players=%d" % _players, "port=%d" % PORT,
+		"folder=" + folder, "name=" + BotEvening.NAMES[i], "players=%d" % _players, "port=%d" % _port,
 		"speed=%s" % _speed, "limit=%s" % limit, "role=" + _role(i),
 	]))
 	if _pids.back() <= 0:
@@ -86,7 +92,15 @@ static func _role(i: int) -> String:
 
 
 static func _folder(i: int) -> String:
-	return FOLDER + BotEvening.NAMES[i] + "/"
+	return _base + BotEvening.NAMES[i] + "/"
+
+
+func _remove_folders() -> void:
+	for i in _players:
+		for file in DirAccess.get_files_at(_folder(i)):
+			DirAccess.remove_absolute(_folder(i) + file)
+		DirAccess.remove_absolute(_folder(i))
+	DirAccess.remove_absolute(_base)
 
 
 static func _log(i: int) -> String:

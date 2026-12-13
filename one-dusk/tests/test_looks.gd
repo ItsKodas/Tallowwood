@@ -1,3 +1,7 @@
+# Characters that show as nothing: blank braille, old separators, variation selectors and tags.
+var UNSEEN := "".join([0x2800, 0x180E, 0x061C, 0xFE00, 0xFE0F, 0xE0000, 0xE0020, 0xE007F].map(func(code): return char(code)))
+
+
 func name_of(typed: Variant) -> String:
 	return Looks.clean({"name": typed}).name
 
@@ -8,8 +12,11 @@ func test_names_are_tidied(t):
 	t.eq(name_of("Abcdefghijklmno pq"), "Abcdefghijklmno", "no space left at the end")
 	t.eq(name_of("Zoë 🌱"), "Zoë 🌱", "other alphabets and pictures stay")
 
+func test_unseen_characters_cannot_tell_two_sams_apart(t):
+	t.eq(name_of("S" + UNSEEN + "am" + UNSEEN), "Sam", "stripped inside a name")
+
 func test_nobody_is_nameless(t):
-	for typed in ["", "   ", "\n", char(0x200B), char(0xA0) + char(0x3000), null, 7, ["Sam"], {}]:
+	for typed in ["", "   ", "\n", char(0x200B), char(0xA0) + char(0x3000), UNSEEN, null, 7, ["Sam"], {}]:
 		t.eq(name_of(typed), Looks.NO_NAME, "typed %s" % [typed])
 
 func test_only_known_choices(t):
