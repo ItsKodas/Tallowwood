@@ -921,6 +921,20 @@ func test_snapshot_round_trip(t):
 	w.request("Jo", "pick", {"bed": "creek"}); copy.request("Jo", "pick", {"bed": "creek"})
 	t.eq(copy.state, w.state, "same ids")
 
+# A state like the one from before each pot had its own fire, and before the chopping board.
+func test_a_snapshot_from_an_older_build_is_refused(t):
+	var now := busy_world().snapshot()
+	var one_pot := now.duplicate(true)
+	one_pot.erase("pots")
+	one_pot.merge({"pot": {"crate": null, "lid": false, "lit_seconds": 0.0, "stirred_until": 0.0}, "fire": Kitchen.NO_FIRE.duplicate(true)})
+	var quiet_pots := now.duplicate(true)
+	quiet_pots.pots.meat.erase("says")
+	var uncut := now.duplicate(true)
+	uncut.crates.values().back().erase("cut")
+	for old in [one_pot, quiet_pots, uncut, {}]:
+		t.eq(World.from_snapshot(old), null, "missing something")
+	t.ok(World.from_snapshot(now) != null, "this build's own")
+
 func test_snapshots_are_copies(t):
 	var w := busy_world()
 	var before := w.snapshot()

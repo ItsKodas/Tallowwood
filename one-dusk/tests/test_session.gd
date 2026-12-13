@@ -846,6 +846,22 @@ func test_a_save_that_cannot_be_used(t):
 	t.eq(sam.saved_days(), [], "from another version")
 	t.eq(sam.carry_on(1, 1), ERR_FILE_NOT_FOUND, "not loaded either")
 
+# Same build number, but from before each pot had its own fire.
+func test_a_save_without_both_pots_is_not_offered(t):
+	var sam := hosting()
+	sam.start_evening(1, {"Sam": "cook"})
+	sam.leave()
+	var path := FOLDER + "Sam/evening_1_day_1.save"
+	var save := Saves.read(path)
+	save.state.pot = save.state.pots.sauce
+	save.state.erase("pots")
+	t.eq(Saves.write(path, save), OK, "written")
+	sam.host({"name": "Sam"}, _port)
+	t.eq(sam.saved_days(), [], "not offered")
+	t.eq(sam.carry_on(1, 1), ERR_FILE_NOT_FOUND, "not loaded either")
+	t.eq([sam.world, sam.me, sam.looks.keys()], [null, "Sam", ["Sam"]], "still in the lobby")
+	t.eq(sam.start_evening(1, {"Sam": "cook"}), OK, "a fresh evening still starts")
+
 func test_only_someone_from_that_evening_can_carry_it_on(t):
 	var sam := hosting()
 	sam.start_evening(1, {"Sam": "cook"})

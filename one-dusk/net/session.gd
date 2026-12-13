@@ -424,7 +424,7 @@ func _try_to_save() -> void:
 
 func _load_day(evening: int, day: int) -> Dictionary:
 	var save := Saves.read(_path(evening, day))
-	return save if save.get("version") == version else {}
+	return save if save.get("version") == version and World.can_load(save.state) else {}
 
 
 func _path(evening: int, day: int) -> String:

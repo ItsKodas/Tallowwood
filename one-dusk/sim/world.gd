@@ -26,10 +26,20 @@ static func start(evening: int, players: Dictionary, removed_job := "") -> World
 	return world
 
 
+# null for a snapshot from a build that kept its state differently, because half of one breaks later.
 static func from_snapshot(snapshot_state: Dictionary) -> World:
+	if not can_load(snapshot_state):
+		return null
 	var world := World.new()
 	world.state = snapshot_state.duplicate(true)
 	return world
+
+
+static func can_load(saved: Dictionary) -> bool:
+	var fresh := World.start(1, {}).state
+	return (saved.has_all(fresh.keys()) and saved.pots.has_all(fresh.pots.keys())
+		and saved.pots.values().all(func(pot): return pot.has_all(fresh.pots.sauce.keys()))
+		and saved.crates.values().all(func(crate): return crate.has_all(Food.make("pickle").keys())))
 
 
 func snapshot() -> Dictionary:
