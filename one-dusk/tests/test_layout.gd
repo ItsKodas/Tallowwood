@@ -1,4 +1,4 @@
-const STATIONS := ["hill", "creek", "pot", "fire", "rack", "shelves", "pass", "wood", "radio", "sign", "drop"]
+const STATIONS := ["hill", "creek", "sauce_pot", "sauce_fire", "meat_pot", "meat_fire", "rack", "shelves", "pass", "wood", "radio", "sign", "drop"]
 
 
 func all_cells() -> Array[Vector2i]:
@@ -32,9 +32,9 @@ func test_nothing_overlaps(t):
 		t.eq(claimed[cell].size(), 1, "%s holds %s" % [cell, claimed[cell]])
 
 func test_what_is_at(t):
-	t.eq(Layout.what_is_at(Layout.STATIONS.pot.position), "pot", "pot")
-	t.eq(Layout.what_is_at(Layout.STATIONS.pot.end - Vector2i.ONE), "pot", "pot's far corner")
-	t.eq(Layout.what_is_at(Layout.STATIONS.pot.end), "", "just past the pot")
+	t.eq(Layout.what_is_at(Layout.STATIONS.sauce_pot.position), "sauce_pot", "pot")
+	t.eq(Layout.what_is_at(Layout.STATIONS.sauce_pot.end - Vector2i.ONE), "sauce_pot", "pot's far corner")
+	t.eq(Layout.what_is_at(Layout.STATIONS.sauce_pot.end), "", "just past the pot")
 	t.eq(Layout.what_is_at(Layout.ROAD.position), "road", "road")
 	t.eq(Layout.what_is_at(Layout.yard_cell(1)), "yard", "first square")
 	t.eq(Layout.what_is_at(Layout.yard_cell(Layout.max_squares())), "yard", "a square not built yet")
@@ -46,6 +46,12 @@ func test_the_yard_row_has_room_to_grow(t):
 	t.eq(Layout.max_squares(), Tuning.YARD_SQUARES + Tuning.PARKING_SQUARES * Tuning.PARKING_DAYS, "8 plus 3 for each of four days")
 	for square in range(1, Layout.max_squares()):
 		t.eq(Layout.yard_cell(square + 1) - Layout.yard_cell(square), Vector2i.RIGHT, "square %d is next to the next" % square)
+
+func test_the_pots_are_close_enough_to_talk(t):
+	var sauce: Rect2i = Layout.STATIONS.sauce_pot
+	var meat: Rect2i = Layout.STATIONS.meat_pot
+	t.ok(Vector2(sauce.get_center() - meat.get_center()).length() <= 4.0, "a few steps apart")
+	t.ok(all_cells().any(func(c): return Layout.what_is_at(c) == "" and sauce.grow(1).has_point(c) and meat.grow(1).has_point(c)), "one spot reaches both")
 
 func test_the_bench_area_is_open(t):
 	for y in range(Layout.BENCH_AREA.position.y, Layout.BENCH_AREA.end.y):

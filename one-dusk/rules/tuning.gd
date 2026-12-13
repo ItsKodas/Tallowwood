@@ -112,7 +112,6 @@ const LAID_FIRE_WOOD := {
 	"flame": {"dry_pine": 4},
 	"smoke": {"dry_pine": 2, "green_gum": 2},
 }
-const POT_KINDS := ["tomato", "beef"]
 const LABEL_LETTERS := 24
 const STIR_SECONDS := 10.0
 const FOOD_KEEPS_EXTRA_DAYS := 1

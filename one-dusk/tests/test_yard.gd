@@ -419,7 +419,7 @@ func test_parts_come_from_the_shelf(t):
 	w.state.crates[parts[0]].where = "shelf"
 	w.request("Alex", "take", {"crate": parts[2]})
 	refused(t, w, "Sam", "plate", args, "Alex's got that one.", "in someone's hands")
-	w.request("Alex", "load_pot")
+	w.request("Alex", "load_pot", {"pot": "sauce"})
 	refused(t, w, "Sam", "plate", args, "That one's in the pot.", "in the pot")
 	refused(t, w, "Sam", "plate", {"dish": "parmy", "crates": [parts[0], parts[1], 9999]}, "There's none of that one left.", "unknown")
 
@@ -704,10 +704,10 @@ func test_saved_by(t):
 	var diners := park_ute(w, ["mild", "mild"])
 	for diner in diners:
 		w.request("Robin", "take_order", {"diner": diner.id})
-	w.request("Alex", "lay_fire", {"logs": FOUR_PINE, "label": ""}); w.request("Alex", "light", {"fire": w.state.rack[0].id})
-	w.request("Sam", "take", {"crate": tomato}); w.request("Sam", "load_pot")
-	w.request("Sam", "stir"); w.tick(10.0); w.request("Sam", "stir"); w.tick(5.0)
-	w.request("Sam", "pull_pot"); w.request("Sam", "put", {"spot": "shelf"})
+	w.request("Alex", "lay_fire", {"logs": FOUR_PINE, "label": ""}); w.request("Alex", "light", {"pot": "sauce", "fire": w.state.rack[0].id})
+	w.request("Sam", "take", {"crate": tomato}); w.request("Sam", "load_pot", {"pot": "sauce"})
+	w.request("Sam", "stir", {"pot": "sauce"}); w.tick(10.0); w.request("Sam", "stir", {"pot": "sauce"}); w.tick(5.0)
+	w.request("Sam", "pull_pot", {"pot": "sauce"}); w.request("Sam", "put", {"spot": "shelf"})
 	accepted(t, w, "Kit", "plate", {"dish": "parmy", "crates": parts}, "without")
 	var plain := serve(w, "Kit", diners[0].id)
 	accepted(t, w, "Kit", "plate", {"dish": "parmy", "crates": parts, "splash": jar}, "with")
@@ -979,7 +979,7 @@ func make_busy(w: World) -> void:
 	w.request("Alex", "lay_fire", {"logs": FOUR_PINE, "label": "flame"})
 	w.request("Jo", "pick", {"bed": "creek"}); w.request("Jo", "put", {"spot": "shelf"})
 	to_dusk(w)
-	w.request("Alex", "feed", {"log": "dry_gum"})
+	w.request("Alex", "feed", {"pot": "sauce", "log": "dry_gum"})
 	w.tick(25.0)
 	w.request("Kit", "park", {"vehicle": w.state.yard.vehicles[0].id, "square": 1})
 	w.request("Kit", "park", {"vehicle": w.state.yard.vehicles[1].id, "square": 4})
@@ -1146,8 +1146,8 @@ func test_typed_requests_log_nothing(t):
 	var lists: Dictionary[Array, Array] = {[1]: [2]}
 	var flags: Dictionary[bool, String] = {true: "hill"}
 	for args in [numbers, lists, flags]:
-		for action in ["pick", "take", "lay_fire", "set_board", "plate", "ready", "stir"]:
-			var why: String = "The pot's empty." if action == "stir" else NONSENSE
+		for action in ["pick", "take", "lay_fire", "set_board", "plate", "ready", "open_crock"]:
+			var why: String = "The crock isn't ready until day 3." if action == "open_crock" else NONSENSE
 			refused(t, w, "Sam", action, args, why, "%s with %s" % [action, args])
 	var ints: Array[int] = [1, 2, 3, 4]
 	var two: Array[int] = [1, 2]

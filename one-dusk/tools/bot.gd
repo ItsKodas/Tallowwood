@@ -7,33 +7,37 @@ const PLATING_SECONDS := 6.0
 const BUILDING_SECONDS := 8.0
 const PATCHING_SECONDS := 10.0
 const LEND_A_HAND_SECONDS := 5.0
-const PLATE_SHOWS_SECONDS := 11.0
+const PLATE_SHOWS_SECONDS := 15.0
 const LEFT_ON_THE_ROAD_SECONDS := 40.0
 const HEATED_SECONDS := 50.0
 const REHEAT_BELOW_SECONDS := 15.0
 const WARM_UP_FROM := Tuning.PREP_SECONDS - 35.0
 const FEED_BELOW_SECONDS := 8.0
-const STIR_AGAIN_BELOW_SECONDS := 1.5
+const STIR_AGAIN_BELOW_SECONDS := 4.0
 const START_BEEF_WITHOUT_NEWS := 80.0
 const MOST_BENCHES := 3
-const NEARLY_GONE := 4
-const KEEP_MONEY := 16
 const BARELY_RIPE := 2
+const NEARLY_BOILED_DOWN_KG := 2.5
 const BEEF_LABEL := "BEEF"
 const SAUCE_LABEL := "SAUCE"
 const DUSK_LABELS := ["DUSK 1", "DUSK 2"]
 const LOG_FOR := {"coals": "dry_gum", "flame": "dry_pine", "smoke": "green_gum"}
 const ANY_HEAT := ["coals", "flame", "smoke"]
+const FOOD_IN := {"sauce": "tomato", "meat": "beef"}
+const MINDER := {"sauce": "cook", "meat": "fire"}
+const FIRES_FOR := {"sauce": [SAUCE_LABEL, "DUSK 1", "DUSK 2"], "meat": [BEEF_LABEL, "DUSK 1", "DUSK 2"]}
 
 var stretches_yard := true
+var ignores_radio := false
+# A job whose choices are locked to the plain default for the whole crew, to see what they were worth.
+var plain := ""
 
-var _turns := {}
+var _order_number := {}
 var _done_this_pause := {}
 var _news := {}
 var _beef_note := {"id": 0, "heat": ""}
+var _plater := {}
 var _plated_for := 0
-var _carried := 0
-var _picked_hill := false
 
 
 # The radio's answer. Call this if it arrives later, as it does over the network.
@@ -50,7 +54,7 @@ func _plan_tonight(ask: Callable) -> void:
 	var plan := _plan()
 	if _leads("cook") and _view.board != plan.board and _once("board"):
 		ask.call("set_board", {"dishes": plan.board})
-	elif _leads("yard_boss") and _once("sign"):
+	elif _leads("yard_boss") and plain != "yard_boss" and _once("sign"):
 		ask.call("set_sign", {"line": plan.sign})
 	elif not _view.players[_me].ready:
 		ask.call("ready", {"phase": "pause"})
@@ -65,34 +69,41 @@ func _once(choice: String) -> bool:
 
 func _forget_today() -> void:
 	super()
-	_turns = {}
+	_order_number = {}
+	_plater = {}
 	_news = {}
-	_carried = 0
-	_picked_hill = false
 	_beef_note = {"id": 0, "heat": ""}
 
 
 func _plan() -> Dictionary:
-	return BotMenu.plan(_view.forecast.guess, _news)
+	var plan := BotMenu.plan(_view.forecast.guess, _news, plain != "fire")
+	if plain == "cook":
+		plan.board = ["parmy", "roll"]
+	return plan
 
 
-# Nobody should have to wait for the clock, but the radio and the pot can't be left half done.
+func _has_news() -> bool:
+	return _view.forecast.heard_by != "" or ignores_radio or plain == "yard_boss"
+
+
+# Nobody should have to wait for the clock, but the radio and the pots can't be left half done.
 func _all_set() -> bool:
-	if _jobs.has("yard_boss") and _view.forecast.heard_by == "":
-		return false
-	return not _jobs.has("cook") or _pot_kinds().all(_is_all_cooked)
+	return _has_news() and MINDER.keys().all(func(pot): return not _leads(MINDER[pot]) or _is_all_cooked(pot))
 
 
-func _is_all_cooked(kind: String) -> bool:
+func _is_all_cooked(pot: String) -> bool:
+	var kind: String = FOOD_IN[pot]
+	if not _pot_kinds().has(kind):
+		return true
 	var crates := _for_the_menu(kind)
-	return not crates.is_empty() and not crates.any(BotMenu.is_raw)
+	var cooked: Array = crates.filter(func(c): return not BotMenu.is_raw(c))
+	if _portions(cooked) >= _plates_needing(kind):
+		return true
+	var is_more_coming: bool = crates.any(func(c): return BotMenu.is_raw(c) and (c.where == "pot" or cooked.is_empty() or _has_time_to_cook(c)))
+	return not cooked.is_empty() and not is_more_coming and (kind == "beef" or _bed_to_pick() == "")
 
 
 func _remember(idea: Dictionary, answer: Variant) -> void:
-	if idea.action == "take" and idea.at == "drop":
-		_carried += 1
-	if idea.args.get("bed") == "hill":
-		_picked_hill = true
 	if idea.has("diner"):
 		_plated_for = idea.diner
 	if idea.action == "answer_radio" and answer is Dictionary and answer.ok:
@@ -103,25 +114,28 @@ func _remember(idea: Dictionary, answer: Variant) -> void:
 func _thoughts() -> Array[Callable]:
 	if _view.players[_me].holding != null:
 		return [_empty_my_hands]
+	if _cant_leave("sauce"):
+		return [_mind_sauce]
+	if _cant_leave("meat"):
+		return [_mind_meat, _tend_meat_fire]
 	var out: Array[Callable] = []
 	if _view.phase == "dusk":
 		_add(out, "yard_boss", [_park])
-		_add(out, "cook", [_mind_pot])
-		_add(out, "fire", [_tend_fire])
-		out.append(_take_from_pass)
+		_add(out, "cook", [_mind_sauce])
+		_add(out, "fire", [_mind_meat, _tend_meat_fire, _tend_sauce_fire])
 		_add(out, "yard_boss", [_take_order])
-		_add(out, "builder", [_patch])
+		_add(out, "builder", [_patch, _plate_up])
+		out.append(_take_from_pass)
 		_add(out, "grower", [_open_crock])
 		out.append_array([_plate_up, _take_order, _carry])
 		_add(out, "builder", [_build])
 		_add(out, "fire", [_lay_fire])
 	else:
-		_add(out, "cook", [_mind_pot])
-		_add(out, "fire", [_tend_fire])
+		_add(out, "cook", [_mind_sauce])
+		_add(out, "fire", [_mind_meat, _tend_meat_fire, _tend_sauce_fire])
 		_add(out, "yard_boss", [_answer_radio, _pass_on_board, _pass_on_beef])
 		_add(out, "grower", [_pick, _open_crock])
 		_add(out, "fire", [_lay_fire])
-		_add(out, "yard_boss", [_carry])
 		_add(out, "builder", [_carry, _build])
 		out.append(_carry)
 	return out
@@ -132,11 +146,12 @@ func _look_around() -> void:
 		if not _is_done(diner) and not _has_ordered(diner):
 			_noticed.get_or_add(diner.id, _view.now)
 	for diner in _ordered():
-		if not _turns.has(diner.id) and BotMenu.want_behind(diner.says) != "light":
-			_turns[diner.id] = _turns.size()
+		_order_number.get_or_add(diner.id, _order_number.size())
 	for bundle in _view.rack:
 		if bundle.label == BEEF_LABEL and bundle.id > _beef_note.id:
 			_beef_note = {"id": bundle.id, "heat": bundle.heat}
+	if _is_serving():
+		_share_out_plates()
 
 
 # Hands.
@@ -146,27 +161,38 @@ func _empty_my_hands() -> Dictionary:
 	if holding.what == "plate":
 		return _deliver(_view.plates[holding.id])
 	var crate: Dictionary = _view.crates[holding.id]
-	if _jobs.has("cook") and _view.pot.crate == null and _next_for_pot() == crate.id:
-		return _idea("load_pot", {}, "pot")
+	for pot in MINDER:
+		if _leads(MINDER[pot]) and _view.pots[pot].crate == null and _next_for(pot) == crate.id:
+			return _idea("load_pot", {"pot": pot}, "pots")
 	return _idea("put", {"spot": "shelf"}, "shelves")
 
 
 func _deliver(plate: Dictionary) -> Dictionary:
 	var fans := _waiting_for(plate.dish)
-	if fans.is_empty():
+	if fans.is_empty() or _should_hand_over():
 		return _idea("leave_plate", {}, "pass")
 	var mine: Array = fans.filter(func(d): return d.id == _plated_for)
 	var diner: Dictionary = _my_share(fans) if mine.is_empty() else mine[0]
 	return _idea("serve", {"diner": diner.id}, "yard")
 
 
+# With more to plate up, the builder stays in the kitchen and the Grower takes plates out.
+func _should_hand_over() -> bool:
+	if _jobs.has("grower") or not _jobs.has("builder") or _at == "yard":
+		return false
+	var growers := _with_job("grower")
+	if growers.is_empty() or _view.players[growers[0]].holding != null:
+		return false
+	return _without_a_plate().any(func(d): return not _plate_for(d).is_empty())
+
+
 func _waiting_for(dish: String) -> Array:
-	return _ordered().filter(func(d): return BotMenu.would_do(_view, dish, BotMenu.want_behind(d.says)))
+	return _ordered().filter(func(d): return BotMenu.would_do(_view, dish, _want_of(d)))
 
 
 func _carry() -> Dictionary:
 	var loose: Array = _view.crates.values().filter(func(c): return c.where in ["road", "ground"] and _is_needed(c))
-	if loose.is_empty() or (_has_better_things_to_do() and _view.clock < LEFT_ON_THE_ROAD_SECONDS):
+	if loose.is_empty() or (_stays_by_the_pots() and _view.clock < LEFT_ON_THE_ROAD_SECONDS):
 		return {}
 	var carriers := _with_job("yard_boss") + _with_job("builder")
 	if carriers.has(_me):
@@ -175,13 +201,9 @@ func _carry() -> Dictionary:
 	return _idea("take", {"crate": _my_share(loose).id}, "drop")
 
 
-# Early in the prep, the Yard Boss brings in two, then heads for the radio. The cook and the fire keeper stay near the pot.
-func _has_better_things_to_do() -> bool:
-	if _view.phase != "prep":
-		return false
-	if _jobs.has("yard_boss"):
-		return _carried >= Tuning.YARD_BOSS_CARRIES
-	return _jobs.has("cook") or (_jobs.has("fire") and not _jobs.has("builder"))
+# Morning crates are the builder's and the Yard Boss's to bring in. The Cook and the fire person help if they're slow.
+func _stays_by_the_pots() -> bool:
+	return _view.phase == "prep" and (_jobs.has("cook") or _jobs.has("fire")) and not _jobs.has("builder")
 
 
 # Worth carrying in if tonight's board uses it.
@@ -201,6 +223,11 @@ func _pick() -> Dictionary:
 
 
 func _bed_to_pick() -> String:
+	if plain == "grower":
+		for bed in ["hill", "creek"]:
+			if not _was_picked_today(bed) and _view.beds[bed].crates > 0:
+				return bed
+		return ""
 	if _view.board.has("salad") and not _view.crates.values().any(BotMenu.is_salad_tomato):
 		return "creek" if _view.beds.creek.crates > 0 else ""
 	return _bed_for_sauce() if _portions(_for_the_menu("tomato")) < _sauce_plates() else ""
@@ -209,20 +236,32 @@ func _bed_to_pick() -> String:
 # The hill only has two crates, so no more than one a day. The other keeps ripening.
 func _bed_for_sauce() -> String:
 	for bed in ["hill", "creek"]:
-		if bed == "hill" and _picked_hill:
+		if bed == "hill" and _was_picked_today(bed):
 			continue
 		if _view.beds[bed].crates > 0 and _view.beds[bed].ripeness >= BARELY_RIPE:
 			return bed
 	return ""
 
 
-# Plates that will need cooked tomato tonight, counting whoever the Sign brings.
+func _was_picked_today(bed: String) -> bool:
+	return _view.crates.values().any(func(c): return c.bed == bed and c.good_until_day == _view.day + Tuning.FOOD_KEEPS_EXTRA_DAYS)
+
+
+func _plates_needing(kind: String) -> int:
+	return _sauce_plates() if kind == "tomato" else _plates_for(["smoky", "hearty"])
+
+
 func _sauce_plates() -> int:
 	var wants := ["mild"] if _view.board.has("parmy") else []
 	if _view.board.has("roll") and _beef_heat() == "smoke":
 		wants.append("smoky")
 	elif _view.board.has("roll") and not _view.board.has("parmy"):
 		wants.append("hearty")
+	return _plates_for(wants)
+
+
+# Tonight's diners with these wants, counting whoever the Sign brings.
+func _plates_for(wants: Array) -> int:
 	var plates := 0
 	for want in wants:
 		plates += _plan().crowd[want]
@@ -237,37 +276,66 @@ func _open_crock() -> Dictionary:
 	return _idea("open_crock", {}, "shelves")
 
 
-# Cook.
+# Pots. The Cook minds the sauce and the fire person minds the meat.
 
-func _mind_pot() -> Dictionary:
-	if not _leads("cook"):
+func _mind_sauce() -> Dictionary:
+	return _mind_pot("sauce")
+
+
+func _mind_meat() -> Dictionary:
+	return _mind_pot("meat")
+
+
+func _mind_pot(pot: String) -> Dictionary:
+	if not _leads(MINDER[pot]):
 		return {}
-	if _view.pot.crate == null:
-		var next := _next_for_pot()
+	if _view.pots[pot].crate == null:
+		var next := _next_for(pot)
 		return {} if next == 0 else _idea("take", {"crate": next}, "shelves")
-	var crate: Dictionary = _view.crates[_view.pot.crate]
-	return _mind_raw(crate) if BotMenu.is_raw(crate) else _mind_cooked(crate)
+	return _mind_raw(pot) if _is_still_cooking(pot) else _mind_cooked(pot)
 
 
-func _mind_raw(crate: Dictionary) -> Dictionary:
-	if _view.fire.heat == "":
+# Sauce burns on a flame the moment nobody stirs it, and smoked meat turns harsh soon after it's ready.
+func _cant_leave(pot: String) -> bool:
+	var inside: Dictionary = _view.pots[pot]
+	if not _leads(MINDER[pot]) or inside.crate == null or inside.lid or not _is_still_cooking(pot):
+		return false
+	if pot == "sauce":
+		return inside.fire.heat in ["flame", ""]
+	return inside.fire.heat == "smoke" and _view.crates[inside.crate].kg < NEARLY_BOILED_DOWN_KG
+
+
+# Smoked meat is ready when the pot says so, which can be a little after it's boiled down.
+func _is_still_cooking(pot: String) -> bool:
+	var inside: Dictionary = _view.pots[pot]
+	var crate: Dictionary = _view.crates[inside.crate]
+	if BotMenu.is_raw(crate):
+		return true
+	return pot == "meat" and inside.fire.heat == "smoke" and inside.says == "" and _beef_heat() == "smoke" and Food.words(crate).contains("bitter")
+
+
+func _mind_raw(pot: String) -> Dictionary:
+	var inside: Dictionary = _view.pots[pot]
+	if inside.fire.heat == "":
 		return {}
-	var suits: bool = _view.fire.heat in _heats_for(crate)
-	if _view.pot.lid == suits:
-		return _idea("lid", {"on": not suits}, "pot")
-	if suits and crate.kind == "tomato" and _view.fire.heat == "flame" and _view.pot.stirred_until - _view.now < STIR_AGAIN_BELOW_SECONDS:
-		return _idea("stir", {}, "pot")
+	var suits: bool = inside.fire.heat in _heats_for(_view.crates[inside.crate])
+	if inside.lid == suits:
+		return _idea("lid", {"pot": pot, "on": not suits}, "pots")
+	if suits and pot == "sauce" and inside.fire.heat == "flame" and inside.stirred_until - _view.now < STIR_AGAIN_BELOW_SECONDS * slowness:
+		return _idea("stir", {"pot": pot}, "pots")
 	return {}
 
 
-func _mind_cooked(crate: Dictionary) -> Dictionary:
-	var done := _raw_for_pot() != 0
+func _mind_cooked(pot: String) -> Dictionary:
+	var inside: Dictionary = _view.pots[pot]
+	var done := _raw_for(pot) != 0
 	if _is_serving():
-		done = crate.hot_until - _view.now >= (HEATED_SECONDS if _view.fire.heat != "" else REHEAT_BELOW_SECONDS)
+		var hot_left: float = _view.crates[inside.crate].hot_until - _view.now
+		done = hot_left >= (HEATED_SECONDS if inside.fire.heat != "" else REHEAT_BELOW_SECONDS)
 	if done:
-		return _idea("pull_pot", {}, "pot")
-	if _view.fire.heat in ["flame", "smoke"] and not _view.pot.lid:
-		return _idea("lid", {"on": true}, "pot")
+		return _idea("pull_pot", {"pot": pot}, "pots")
+	if inside.fire.heat in ["flame", "smoke"] and not inside.lid:
+		return _idea("lid", {"pot": pot, "on": true}, "pots")
 	return {}
 
 
@@ -276,48 +344,40 @@ func _is_serving() -> bool:
 
 
 # The id of a crate on the shelf or in my hands, or 0.
-func _next_for_pot() -> int:
-	var raw := _raw_for_pot()
+func _next_for(pot: String) -> int:
+	var raw := _raw_for(pot)
 	if raw != 0 or (not _is_serving() and _view.clock < WARM_UP_FROM):
 		return raw
-	return _coolest()
+	return _coolest(FOOD_IN[pot])
 
 
-# Whatever has next to nothing cooked goes first. Spares are only for the prep, once everything else is done.
-func _raw_for_pot() -> int:
-	var enough := 1 if _is_serving() else NEARLY_GONE
-	var spare := 0
-	var still_waiting := _is_serving()
-	for kind in _pot_kinds():
-		var crates := _for_the_menu(kind)
-		var raw: Array = crates.filter(func(c): return BotMenu.is_raw(c) and c.where != "pot")
-		if raw.is_empty():
-			continue
-		var ready: Array = raw.filter(_in_reach) if _can_start(kind) else []
-		var is_missing := _portions(crates) - _portions(raw) < enough
-		if is_missing and not ready.is_empty():
-			return ready[0].id
-		still_waiting = still_waiting or is_missing
-		spare = spare if ready.is_empty() else ready[0].id
-	return 0 if still_waiting else spare
+# Enough for tonight gets cooked in the prep, if there's time to finish it. At dusk, more goes on only once it's run out.
+func _raw_for(pot: String) -> int:
+	var kind: String = FOOD_IN[pot]
+	if not _pot_kinds().has(kind) or not _can_start(kind):
+		return 0
+	var crates := _for_the_menu(kind)
+	var cooked: Array = crates.filter(func(c): return not BotMenu.is_raw(c))
+	if _portions(cooked) >= (1 if _is_serving() else _plates_needing(kind)):
+		return 0
+	var ready: Array = crates.filter(func(c): return BotMenu.is_raw(c) and _in_reach(c) and (_is_serving() or cooked.is_empty() or _has_time_to_cook(c)))
+	return 0 if ready.is_empty() else ready[0].id
 
 
-# For the kind that will be cold soonest, its coldest crate.
-func _coolest() -> int:
-	var coolest := 0
-	var least_heat := REHEAT_BELOW_SECONDS
-	for kind in _pot_kinds():
-		if kind == "tomato" and not _view.board.has("parmy"):
-			continue
-		var cooked: Array = _for_the_menu(kind).filter(func(c): return not BotMenu.is_raw(c) and _in_reach(c))
-		if cooked.is_empty():
-			continue
-		cooked.sort_custom(func(a, b): return a.hot_until < b.hot_until)
-		var heat_left: float = cooked.back().hot_until - _view.now
-		if heat_left < least_heat:
-			least_heat = heat_left
-			coolest = cooked.front().id
-	return coolest
+func _has_time_to_cook(crate: Dictionary) -> bool:
+	var heat: String = _heats_for(crate)[0]
+	return _view.clock + (crate.kg - Tuning.MIN_KG) * Tuning.FIRE_SECONDS_PER_KG[heat] < Tuning.PREP_SECONDS
+
+
+# The coldest crate, once even the hottest is nearly cold.
+func _coolest(kind: String) -> int:
+	if not _pot_kinds().has(kind) or (kind == "tomato" and not _view.board.has("parmy")):
+		return 0
+	var cooked: Array = _for_the_menu(kind).filter(func(c): return not BotMenu.is_raw(c) and _in_reach(c))
+	cooked.sort_custom(func(a, b): return a.hot_until < b.hot_until)
+	if cooked.is_empty() or cooked.back().hot_until - _view.now >= REHEAT_BELOW_SECONDS:
+		return 0
+	return cooked.front().id
 
 
 func _in_reach(crate: Dictionary) -> bool:
@@ -325,7 +385,7 @@ func _in_reach(crate: Dictionary) -> bool:
 
 
 func _can_start(kind: String) -> bool:
-	return kind == "tomato" or _is_serving() or _view.forecast.heard_by != "" or _view.clock >= START_BEEF_WITHOUT_NEWS
+	return kind == "tomato" or _is_serving() or _has_news() or _view.clock >= START_BEEF_WITHOUT_NEWS
 
 
 func _pot_kinds() -> Array:
@@ -343,58 +403,70 @@ func _for_the_menu(kind: String) -> Array:
 
 
 func _is_watching_pot() -> bool:
-	if not _jobs.has("cook") or _view.pot.crate == null or _view.fire.heat == "" or _view.pot.lid:
-		return false
-	return BotMenu.is_raw(_view.crates[_view.pot.crate])
+	return MINDER.keys().any(func(pot): return _leads(MINDER[pot]) and _is_cooking_away(_view.pots[pot]))
 
 
-# Fire.
+func _is_cooking_away(inside: Dictionary) -> bool:
+	return inside.crate != null and inside.fire.heat != "" and not inside.lid and BotMenu.is_raw(_view.crates[inside.crate])
+
+
+# Fires.
 
 func _beef_heat() -> String:
 	return _beef_note.heat if _beef_note.heat != "" else _plan().beef_heat
 
 
 func _heats_for(crate: Dictionary) -> Array:
-	if not BotMenu.is_raw(crate):
+	if plain == "fire":
+		return ["coals"]
+	if not BotMenu.is_raw(crate) and not (crate.kind == "beef" and _is_still_cooking("meat")):
 		return ANY_HEAT
 	if crate.kind == "beef" and _beef_heat() == "smoke":
 		return ["smoke"]
-	if crate.kind == "tomato" and _needs_slow_fire(crate.bed):
-		return ["coals", "flame"]
 	return ["flame", "coals"]
 
 
-# A flame burns off some of the sweetness, even stirred. Barely ripe tomatoes have none to spare.
-func _needs_slow_fire(bed: String) -> bool:
-	return _view.beds[bed].ripeness <= BARELY_RIPE
-
-
-# The crate in the pot, or the one on its way there.
-func _crate_to_heat() -> Variant:
-	if _view.pot.crate != null:
-		return _view.crates[_view.pot.crate]
+# The crate in this pot, or the one on its way there.
+func _crate_to_heat(pot: String) -> Variant:
+	if _view.pots[pot].crate != null:
+		return _view.crates[_view.pots[pot].crate]
 	for crate in _view.crates.values():
-		if crate.kind in _pot_kinds() and crate.where.begins_with("held:"):
-			if _with_job("cook").has(crate.where.trim_prefix("held:")):
+		if crate.kind == FOOD_IN[pot] and _pot_kinds().has(crate.kind) and crate.where.begins_with("held:"):
+			if _with_job(MINDER[pot]).has(crate.where.trim_prefix("held:")):
 				return crate
 	return null
 
 
-func _tend_fire() -> Dictionary:
-	var crate: Variant = _crate_to_heat()
-	if not _leads("fire") or (crate == null and not _is_serving()):
+func _tend_sauce_fire() -> Dictionary:
+	return _tend_fire("sauce")
+
+
+func _tend_meat_fire() -> Dictionary:
+	return _tend_fire("meat")
+
+
+func _tend_fire(pot: String) -> Dictionary:
+	if not _leads("fire") or not _pot_kinds().has(FOOD_IN[pot]):
 		return {}
-	var heats: Array = ANY_HEAT if crate == null else _heats_for(crate)
-	if _view.fire.heat in heats and _view.fire.seconds_left >= FEED_BELOW_SECONDS:
+	var crate: Variant = _crate_to_heat(pot)
+	if crate == null and not _is_serving():
+		return {}
+	var fire: Dictionary = _view.pots[pot].fire
+	var heats: Array = _any_heat() if crate == null else _heats_for(crate)
+	if fire.heat in heats and fire.seconds_left >= FEED_BELOW_SECONDS:
 		return {}
 	for heat in heats:
 		for bundle in _view.rack:
-			if bundle.heat == heat:
-				return _idea("light", {"fire": bundle.id}, "rack")
-	for heat in ([_view.fire.heat] if _view.fire.heat in heats else []) + heats:
+			if bundle.heat == heat and bundle.label in FIRES_FOR[pot]:
+				return _idea("light", {"pot": pot, "fire": bundle.id}, "rack")
+	for heat in ([fire.heat] if fire.heat in heats else []) + heats:
 		if _view.wood[LOG_FOR[heat]] > 0:
-			return _idea("feed", {"log": LOG_FOR[heat]}, "fire")
+			return _idea("feed", {"pot": pot, "log": LOG_FOR[heat]}, "pots")
 	return {}
+
+
+func _any_heat() -> Array:
+	return ["coals"] if plain == "fire" else ANY_HEAT
 
 
 # Lays the fires tonight will need, so each is ready on the rack.
@@ -409,25 +481,21 @@ func _lay_fire() -> Dictionary:
 
 func _fires_to_lay() -> Array:
 	if _is_serving():
-		var burn_time: float = _view.rack.reduce(func(sum, b): return sum + Tuning.LAID_FIRE_SECONDS[b.heat], _view.fire.seconds_left)
-		if burn_time >= Tuning.DUSK_SECONDS - _view.clock:
+		var burn_time: float = _view.rack.reduce(func(sum, b): return sum + Tuning.LAID_FIRE_SECONDS[b.heat], 0.0)
+		for pot in _view.pots.values():
+			burn_time += pot.fire.seconds_left
+		if burn_time >= _pot_kinds().size() * (Tuning.DUSK_SECONDS - _view.clock):
 			return []
 		return [{"heat": "coals", "label": DUSK_LABELS[0]}]
 	var out := []
 	var kinds := _pot_kinds()
 	if kinds.has("tomato") and _still_raw("tomato"):
-		out.append({"heat": _sauce_heat(), "label": SAUCE_LABEL})
-	if kinds.has("beef") and _still_raw("beef") and _beef_note.heat == "":
+		out.append({"heat": "coals" if plain == "fire" else "flame", "label": SAUCE_LABEL})
+	if kinds.has("beef") and _still_raw("beef") and _has_news() and _beef_note.heat == "":
 		out.append({"heat": _beef_heat(), "label": BEEF_LABEL})
 	for label in DUSK_LABELS:
 		out.append({"heat": "coals", "label": label})
 	return out
-
-
-func _sauce_heat() -> String:
-	var raw: Array = _for_the_menu("tomato").filter(BotMenu.is_raw)
-	var bed: String = _bed_for_sauce() if raw.is_empty() else raw[0].bed
-	return "coals" if bed != "" and _needs_slow_fire(bed) else "flame"
 
 
 # True while there's a crate still to cook, even if it hasn't been picked or carried in yet.
@@ -452,7 +520,7 @@ static func _laying(heat: String, label: String) -> Dictionary:
 # Yard Boss.
 
 func _answer_radio() -> Dictionary:
-	return {} if _view.forecast.heard_by != "" else _idea("answer_radio", {}, "radio")
+	return {} if _has_news() else _idea("answer_radio", {}, "radio")
 
 
 func _pass_on_board() -> Dictionary:
@@ -497,6 +565,14 @@ func _take_order() -> Dictionary:
 	return {} if waiting.is_empty() else _idea("take_order", {"diner": waiting[0].id}, "yard")
 
 
+# What they came for, from what they said. If orders are only "A feed, thanks.", it's a guess from the forecast.
+func _want_of(diner: Dictionary) -> String:
+	if plain != "yard_boss":
+		return BotMenu.want_behind(diner.says)
+	var likely := BotMenu.dealt(_view.forecast.guess)
+	return likely[_order_number.get(diner.id, 0) % likely.size()]
+
+
 static func _is_done(diner: Dictionary) -> bool:
 	return diner.served or diner.patience <= 0.0
 
@@ -516,7 +592,9 @@ func _ordered() -> Array:
 
 func _take_from_pass() -> Dictionary:
 	var ready: Array = _view.plates.values().filter(func(p): return p.where == "pass" and not _is_cold(p))
-	var wanted: Array = ready.filter(func(p): return _waiting_for(p.dish).size() > _plates_out(p.dish))
+	var growers := _with_job("grower")
+	var server: String = _me if growers.is_empty() else growers[0]
+	var wanted: Array = ready.filter(func(p): return _waiting_for(p.dish).size() > _plates_out(p.dish) and _my_turn([p.id, "pass"], server, LEND_A_HAND_SECONDS))
 	var plate: Variant = _my_share(wanted)
 	return {} if plate == null else _idea("take_plate", {"plate": plate.id}, "pass")
 
@@ -531,13 +609,28 @@ func _is_cold(plate: Dictionary) -> bool:
 
 func _plate_up() -> Dictionary:
 	for diner in _without_a_plate():
-		var want := BotMenu.want_behind(diner.says)
-		var plate := BotMenu.plate_for(_view, want)
+		if _plater.has(diner.id) and _my_turn([diner.id, "plate"], _plater[diner.id], PLATE_SHOWS_SECONDS * slowness):
+			return _idea("plate", _plate_for(diner), "shelves", PLATING_SECONDS).merged({"diner": diner.id})
+	return {}
+
+
+# Once an order can be plated up, it's one person's until they've had a fair go. Everyone works this out the same way.
+func _share_out_plates() -> void:
+	var still_open := {}
+	for diner in _without_a_plate():
+		var plate := _plate_for(diner)
 		if plate.is_empty():
 			_noticed.erase([diner.id, "plate"])
-		elif _my_turn([diner.id, "plate"], _who_plates(diner, want), PLATE_SHOWS_SECONDS):
-			return _idea("plate", plate, "shelves", PLATING_SECONDS).merged({"diner": diner.id})
-	return {}
+			continue
+		_noticed.get_or_add([diner.id, "plate"], _view.now)
+		still_open[diner.id] = _plater.get(diner.id, "")
+		if still_open[diner.id] == "":
+			still_open[diner.id] = _who_plates(plate, _plater.values() + still_open.values())
+	_plater = still_open
+
+
+func _plate_for(diner: Dictionary) -> Dictionary:
+	return BotMenu.plate_for(_view, _want_of(diner), plain != "grower")
 
 
 func _without_a_plate() -> Array:
@@ -547,7 +640,7 @@ func _without_a_plate() -> Array:
 			made[plate.dish] = made.get(plate.dish, 0) + 1
 	var out := []
 	for diner in _ordered():
-		var want := BotMenu.want_behind(diner.says)
+		var want := _want_of(diner)
 		var covered: Array = made.keys().filter(func(dish): return made[dish] > 0 and BotMenu.would_do(_view, dish, want))
 		if covered.is_empty():
 			out.append(diner)
@@ -556,21 +649,22 @@ func _without_a_plate() -> Array:
 	return out
 
 
-# Salads fall to the Grower. Whoever isn't cooking or running the yard takes turns at the rest.
-func _who_plates(diner: Dictionary, want: String) -> String:
-	var growers := _with_job("grower")
-	if want == "light" and not growers.is_empty():
-		return growers[0]
-	var busy := _with_job("cook") + _with_job("yard_boss")
-	var free: Array = _crew().filter(func(name): return not busy.has(name))
-	if free.is_empty():
-		free = _crew()
-	return free[_turns.get(diner.id, 0) % free.size()]
+# Each order goes to the next person with free hands. The builder has first call,
+# except that salads and anything with a splash go to the Grower. The Yard Boss is furthest from the shelves.
+func _who_plates(plate: Dictionary, taken: Array) -> String:
+	var is_growers: bool = plate.dish == "salad" or plate.splash != null
+	var order := []
+	for job in (["grower", "builder"] if is_growers else ["builder", "grower"]) + ["fire", "cook", "yard_boss"]:
+		order.append_array(_with_job(job).filter(func(name): return not order.has(name)))
+	var free: Array = order.filter(func(name): return not taken.has(name) and _view.players[name].holding == null)
+	return order[0] if free.is_empty() else free[0]
 
 
 # Builder.
 
 func _patch() -> Dictionary:
+	if plain == "builder":
+		return {}
 	var loose: Array = _view.yard.vehicles.filter(func(v): return v.loose and v.square > 0)
 	for vehicle in loose:
 		if _my_turn([vehicle.id, "patch"], _with_job("builder").back(), WALK_SECONDS + PATCHING_SECONDS + 1.0):
@@ -587,13 +681,15 @@ func _build() -> Dictionary:
 	var short: int = {"parking": Tuning.PARKING_PLANKS, "bench": Tuning.BENCH_PLANKS}[what] - _view.wood.planks
 	if short <= 0:
 		return _idea("build", {"what": what, "cell": _free_bench_cell()}, "yard" if what == "parking" else "benches", BUILDING_SECONDS)
-	if short <= Tuning.EXTRA_PLANKS and not _view.today.planks_bought and _view.money >= Tuning.EXTRA_PLANKS_COST + KEEP_MONEY:
+	if short <= Tuning.EXTRA_PLANKS and not _view.today.planks_bought and _view.money >= Tuning.EXTRA_PLANKS_COST:
 		return _idea("buy", {"item": "planks"}, "drop")
 	return {}
 
 
 # Stretch the yard once, and again only if vehicles had to drive on. Otherwise, seats.
 func _what_to_build() -> String:
+	if plain == "builder":
+		return "bench" if Building.benches(_view) < 1 else ""
 	var never_stretched: bool = _view.yard.squares == Tuning.YARD_SQUARES
 	var was_full: bool = not _view.last_night.get("drove_on", []).is_empty()
 	if stretches_yard and (never_stretched or was_full) and not _view.today.parking_built:

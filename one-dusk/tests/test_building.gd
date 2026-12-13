@@ -193,7 +193,7 @@ func test_not_enough_planks(t):
 func test_cannot_build_on_something(t):
 	var w := prep()
 	var blocked := {
-		"the pot": Layout.STATIONS.pot.position, "the pass": Layout.STATIONS.pass.position,
+		"the pot": Layout.STATIONS.sauce_pot.position, "the pass": Layout.STATIONS.pass.position,
 		"the Sign": Layout.STATIONS.sign.position, "the roadside drop": Layout.STATIONS.drop.position,
 		"the road": Layout.ROAD.position, "a yard square": Layout.yard_cell(1),
 		"a yard square not built yet": Layout.yard_cell(Layout.max_squares()),
