@@ -1,6 +1,8 @@
 extends SceneTree
 
+# Optional extras after "--": another folder of tests, and another time limit in seconds.
 const TEST_DIR := "res://tests"
+const TIME_LIMIT_SECONDS := 240
 
 
 class ErrorCatcher extends Logger:
@@ -47,28 +49,74 @@ class Checker:
 			failures.append("%s: expected true" % note)
 
 
+# Runs beside the tests, because a test stuck in a loop never gives anything else a turn.
+class TimeLimit:
+	var _seconds: int
+	var _test := "loading"
+	var _is_done := false
+	var _lock := Mutex.new()
+	var _thread := Thread.new()
+
+	func _init(seconds: int) -> void:
+		_seconds = seconds
+		_thread.start(_watch)
+
+	func now_on(test: String) -> void:
+		_lock.lock()
+		_test = test
+		_lock.unlock()
+
+	func finish() -> void:
+		_lock.lock()
+		_is_done = true
+		_lock.unlock()
+		_thread.wait_to_finish()
+
+	func _watch() -> void:
+		var stop_at := Time.get_ticks_msec() + _seconds * 1000
+		while Time.get_ticks_msec() < stop_at:
+			OS.delay_msec(50)
+			_lock.lock()
+			var is_done := _is_done
+			_lock.unlock()
+			if is_done:
+				return
+		_lock.lock()
+		var message := "Out of time after %d seconds, during %s" % [_seconds, _test]
+		_lock.unlock()
+		printerr("FAIL " + message)
+		# Nothing gentler gets out of a stuck loop, and OS.kill would exit with 0 on Windows.
+		OS.crash(message)
+
+
 var _catcher := ErrorCatcher.new()
+var _time_limit: TimeLimit
+var _test_dir := TEST_DIR
 var _passed := 0
 var _failed := 0
 
 
 func _initialize() -> void:
+	var extras := OS.get_cmdline_user_args()
+	_test_dir = extras[0] if extras.size() > 0 else TEST_DIR
+	_time_limit = TimeLimit.new(int(extras[1]) if extras.size() > 1 else TIME_LIMIT_SECONDS)
 	OS.add_logger(_catcher)
 	var files := _test_files()
 	if files.is_empty():
-		_fail("no test files found in %s" % TEST_DIR)
+		_fail("no test files found in %s" % _test_dir)
 	for path in files:
 		await _run_file(path)
 	OS.remove_logger(_catcher)
+	_time_limit.finish()
 	print("%d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
 
 func _test_files() -> Array[String]:
 	var found: Array[String] = []
-	for name in DirAccess.get_files_at(TEST_DIR):
+	for name in DirAccess.get_files_at(_test_dir):
 		if name.begins_with("test_") and name.ends_with(".gd"):
-			found.append("%s/%s" % [TEST_DIR, name])
+			found.append("%s/%s" % [_test_dir, name])
 	found.sort()
 	return found
 
@@ -96,6 +144,7 @@ func _run_file(path: String) -> void:
 
 func _run_test(path: String, script: GDScript, test_name: String) -> void:
 	var label := "%s::%s" % [path, test_name]
+	_time_limit.now_on(label)
 	var checker := Checker.new()
 	var instance = script.new()
 	_catcher.take()
