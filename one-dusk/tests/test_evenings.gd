@@ -4,9 +4,9 @@ const DAYS := [[1, 1], [1, 2], [1, 3], [1, 4], [2, 1], [2, 2], [2, 3], [2, 4]]
 const ABSOLUTES := ["nobody", "no one", "everyone", "everybody", "all", "none", "never", "every"]
 const MOTIFS := {
 	"smoky": ["smok", "campfire", "bonfire"],
-	"hearty": ["hungry", "starving", "ravenous", "appetite", "feed"],
+	"hearty": ["hungry", "starving", "ravenous", "big eaters", "crews", "gang"],
 	"mild": ["famil", "kids", "nans", "gentle"],
-	"light": ["fresh", "cool"],
+	"light": ["fresh"],
 }
 # Smoky, hearty, mild, light: direction of the real crowd against the guess.
 const MOVES := {
