@@ -57,6 +57,9 @@ const LAID_FIRE_LOGS := 4
 const LAID_FIRE_SECONDS := {"coals": 120.0, "flame": 90.0, "smoke": 160.0}
 const EVERYDAY_LOG_SECONDS := 45.0
 
+# Strength comparisons forgive tiny float drift from many small cook steps.
+const TOLERANCE := 0.001
+
 # Wants.
 const BITTER_PRESENT := 0.5
 const SMOKY_BITTER := 2.0

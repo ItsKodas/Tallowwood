@@ -39,11 +39,11 @@ static func cook(crate: Dictionary, fire: String, seconds: float, lidded := fals
 	out.kg -= boiled
 	out.sharp = maxf(out.sharp - boiled * Tuning.SHARP_LOST_PER_KG, 0.0)
 	if fire == "flame" and not stirred:
-		var burnt := minf(floorf(seconds / Tuning.BURN_SECONDS), out.sweet)
+		var burnt := minf(seconds / Tuning.BURN_SECONDS, out.sweet)
 		out.sweet -= burnt
 		out.bitter += burnt
 	elif fire == "smoke":
-		var smoked := floorf(seconds / Tuning.SMOKE_BITTER_SECONDS)
+		var smoked := seconds / Tuning.SMOKE_BITTER_SECONDS
 		out.bitter += smoked
 		out.smoke_bitter += smoked
 	return out
@@ -81,12 +81,20 @@ static func words(crate: Dictionary) -> String:
 	return ", ".join(said)
 
 
+static func _reaches(value: float, threshold: float) -> bool:
+	return value >= threshold - Tuning.TOLERANCE
+
+
+static func _exceeds(value: float, threshold: float) -> bool:
+	return value > threshold + Tuning.TOLERANCE
+
+
 static func _level_word(value: float) -> String:
-	if value >= Tuning.WORD_VERY:
+	if _reaches(value, Tuning.WORD_VERY):
 		return "very"
-	if value >= Tuning.WORD_QUITE:
+	if _reaches(value, Tuning.WORD_QUITE):
 		return "quite"
-	if value >= Tuning.WORD_A_BIT:
+	if _reaches(value, Tuning.WORD_A_BIT):
 		return "a bit"
 	return ""
 
@@ -112,7 +120,7 @@ static func _part_fits(dish: String, part: Dictionary) -> bool:
 	if part.kind != "tomato":
 		return true
 	if dish == "salad":
-		return not part.cooked and part.kg >= Tuning.LIGHT_JUICY_KG
+		return not part.cooked and _reaches(part.kg, Tuning.LIGHT_JUICY_KG)
 	return part.cooked
 
 
@@ -129,11 +137,11 @@ static func _plate_strength(parts: Array, splash: Variant) -> Dictionary:
 
 
 static func _want_refuses(want: String, taste: Dictionary) -> bool:
-	var bitter: bool = taste.bitter >= Tuning.BITTER_PRESENT
+	var bitter: bool = _reaches(taste.bitter, Tuning.BITTER_PRESENT)
 	if want == "mild":
 		return bitter
 	if want == "light":
-		return bitter or taste.rich >= Tuning.LIGHT_REFUSES_RICH
+		return bitter or _reaches(taste.rich, Tuning.LIGHT_REFUSES_RICH)
 	return false
 
 
@@ -142,14 +150,14 @@ static func _flaw(dish: String, parts: Array, taste: Dictionary, now: float) -> 
 		for part in parts:
 			if part.kind == COLD_KIND[dish] and now > part.hot_until:
 				return "cold"
-	if taste.rich >= Tuning.HEAVY_RICH and taste.sharp < taste.rich * Tuning.HEAVY_SHARP_FRACTION:
+	if _reaches(taste.rich, Tuning.HEAVY_RICH) and not _reaches(taste.sharp, taste.rich * Tuning.HEAVY_SHARP_FRACTION):
 		return "heavy"
-	if taste.bitter >= Tuning.HARSH_BITTER and taste.sweet < taste.bitter * Tuning.HARSH_SWEET_FACTOR:
+	if _reaches(taste.bitter, Tuning.HARSH_BITTER) and not _reaches(taste.sweet, taste.bitter * Tuning.HARSH_SWEET_FACTOR):
 		return "harsh"
 	var strongest := 0.0
 	for name in Tuning.TASTES:
 		strongest = maxf(strongest, taste[name])
-	if strongest < Tuning.WATERY_BELOW:
+	if not _reaches(strongest, Tuning.WATERY_BELOW):
 		return "watery"
 	return ""
 
@@ -157,17 +165,17 @@ static func _flaw(dish: String, parts: Array, taste: Dictionary, now: float) -> 
 static func _pleases(dish: String, want: String, taste: Dictionary) -> bool:
 	if not DISH_PLEASES[dish].has(want):
 		return false
-	var bitter: bool = taste.bitter >= Tuning.BITTER_PRESENT
+	var bitter: bool = _reaches(taste.bitter, Tuning.BITTER_PRESENT)
 	match want:
 		"smoky":
-			return taste.smoke_bitter >= Tuning.SMOKY_BITTER
+			return _reaches(taste.smoke_bitter, Tuning.SMOKY_BITTER)
 		"hearty":
-			return not bitter and taste.savoury >= Tuning.HEARTY_SAVOURY and taste.rich >= Tuning.HEARTY_RICH
+			return not bitter and _reaches(taste.savoury, Tuning.HEARTY_SAVOURY) and _reaches(taste.rich, Tuning.HEARTY_RICH)
 		"mild":
-			return taste.sweet >= Tuning.MILD_SWEET and taste.rich >= Tuning.MILD_RICH and taste.savoury < Tuning.MILD_SAVOURY_UNDER
+			return _reaches(taste.sweet, Tuning.MILD_SWEET) and _reaches(taste.rich, Tuning.MILD_RICH) and not _reaches(taste.savoury, Tuning.MILD_SAVOURY_UNDER)
 		"light":
 			var most := 0.0
 			for name in Tuning.TASTES:
 				most = maxf(most, taste[name])
-			return taste.sharp >= Tuning.LIGHT_SHARP and most <= Tuning.LIGHT_MAX_TASTE
+			return _reaches(taste.sharp, Tuning.LIGHT_SHARP) and not _exceeds(most, Tuning.LIGHT_MAX_TASTE)
 	return false

@@ -73,3 +73,28 @@ func test_words_use_strength_not_points(t):
 	t.eq(Food.words(sauce("hill", 2)), "very sharp, quite sweet, a bit savoury", "sauce")
 	t.eq(Food.words(Food.make("tomato", "creek", 1)), "a bit sharp", "weak creek")
 	t.eq(Food.words(Food.make("bread")), "a bit sweet, a bit savoury", "bread")
+
+func cook_in_steps(crate: Dictionary, fire: String, seconds: float, stirred: bool) -> Dictionary:
+	var out := crate
+	for i in int(round(seconds / 0.1)):
+		out = Food.cook(out, fire, 0.1, false, stirred)
+	return out
+
+func same_crate(t, a: Dictionary, b: Dictionary, note: String) -> void:
+	for key in ["kg", "sweet", "sharp", "savoury", "rich", "bitter", "smoke_bitter"]:
+		t.near(a[key], b[key], note + " " + key)
+
+func test_small_steps_match_one_long_cook(t):
+	var hill := Food.make("tomato", "hill", 1)
+	same_crate(t, cook_in_steps(hill, "flame", 30.0, false), Food.cook(hill, "flame", 30.0, false, false), "burn")
+	var beef := Food.make("beef")
+	same_crate(t, cook_in_steps(beef, "smoke", 80.0, true), Food.cook(beef, "smoke", 80.0), "smoke")
+
+func test_smoked_roll_cooked_in_small_steps_still_hits_smoky(t):
+	var beef := cook_in_steps(Food.make("beef"), "smoke", 80.0, true)
+	beef.hot_until = 100.0
+	var parts := [beef, Food.make("bread"), sauce("hill", 2)]
+	t.eq(Food.judge("roll", parts, null, "smoky", 0.0).pay, 16, "smoky")
+
+func test_a_few_seconds_of_burning_is_not_nothing(t):
+	t.near(Food.cook(Food.make("tomato", "hill", 1), "flame", 5.0, false, false).bitter, 0.5, "half a point")
