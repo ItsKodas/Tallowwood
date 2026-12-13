@@ -23,6 +23,8 @@ const VIEW_SECONDS := 0.2
 const PLACE_SECONDS := 0.05
 const CONDITIONS_SECONDS := 1.0
 const SAVE_AGAIN_SECONDS := 5.0
+# What's in a save, before looking inside each part.
+const SAVE := {"version": "", "saved_at": 0.0, "state": {}, "looks": {}, "tokens": {}}
 const START_PLACE := {"position": Vector2(12.0, 7.0), "facing": 0.0}
 const CANT_REACH := "Can't reach them."
 const OLD_VERSION := "You've got an older version. Ask for the new zip."
@@ -424,7 +426,22 @@ func _try_to_save() -> void:
 
 func _load_day(evening: int, day: int) -> Dictionary:
 	var save := Saves.read(_path(evening, day))
-	return save if save.get("version") == version and World.can_load(save.state) else {}
+	return save if _is_usable(save, evening, day) else {}
+
+
+# Checked before any of it is used, so a broken save is never offered and never hides a good one.
+func _is_usable(save: Dictionary, evening: int, day: int) -> bool:
+	if not World.is_like(save, SAVE) or save.version != version or not World.can_load(save.state):
+		return false
+	var crew: Array = save.state.players.keys()
+	return (save.state.evening == evening and save.state.day == day
+		and save.looks.size() == crew.size() and save.looks.has_all(crew)
+		and save.tokens.size() == crew.size() and save.tokens.has_all(crew) and save.tokens.values().all(Saves.is_token)
+		and crew.all(func(player): return _is_look_of(player, save.looks[player])))
+
+
+static func _is_look_of(player: String, look: Variant) -> bool:
+	return World.is_like(look, Looks.clean({})) and Looks.clean(look).merged({"name": player}, true) == look
 
 
 func _path(evening: int, day: int) -> String:

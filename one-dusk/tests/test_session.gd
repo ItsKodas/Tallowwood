@@ -378,6 +378,33 @@ func test_events_reach_everyone(t):
 		t.ok(_seen[session].events.any(func(e): return e.type == "fire_out" and e.pot == "sauce"), session.me)
 	t.eq(_seen[all[1]].events, _seen[all[0]].events, "the same for all")
 
+# The last plate ends the day, and the view is sent first. So whoever ate it has already gone from the view.
+func test_the_last_served_comes_after_the_day_has_ended(t):
+	var all := playing()
+	var world: World = all[0].world
+	world.tick(Tuning.PREP_SECONDS + 1.0)
+	world.request("Jo", "park", {"vehicle": world.state.yard.vehicles[0].id, "square": 1})
+	world.state.yard.coming = []
+	world.state.yard.diners = world.state.yard.diners.slice(0, 1)
+	var diner: int = world.state.yard.diners[0].id
+	world.request("Jo", "take_order", {"diner": diner})
+	var plate := world.new_id()
+	world.state.plates[plate] = {"id": plate, "dish": "parmy", "parts": ["chicken", "cheese"].map(Food.make) + [Food.make("tomato", "hill")], "splash": null, "by": ["Alex"], "where": "held:Alex"}
+	world.state.players.Alex.holding = {"what": "plate", "id": plate}
+	run(0.5)
+	var shown := []
+	var seen: Dictionary = _seen[all[2]]
+	t.eq(seen.views.back().yard.diners.map(func(d): return d.id), [diner], "Jo can see them waiting")
+	all[2].event.connect(func(e):
+		if e.type == "served":
+			shown.append([e.diner, seen.views.back()]))
+	all[1].ask("serve", {"diner": diner})
+	wait_for(func(): return not shown.is_empty())
+	t.eq(shown.size(), 1, "served once")
+	var view: Dictionary = shown[0][1]
+	t.eq([shown[0][0], view.phase, view.yard.diners, view.yard.vehicles], [diner, "pause", [], []], "they've gone, and so has their ute")
+	t.eq([view.tonight.plates.size(), view.last_night.plates.size()], [0, 1], "tonight is already last night")
+
 func test_asking_for_nonsense_is_answered_without_sending_it(t):
 	var all := playing()
 	for session in all:
@@ -861,6 +888,73 @@ func test_a_save_without_both_pots_is_not_offered(t):
 	t.eq(sam.carry_on(1, 1), ERR_FILE_NOT_FOUND, "not loaded either")
 	t.eq([sam.world, sam.me, sam.looks.keys()], [null, "Sam", ["Sam"]], "still in the lobby")
 	t.eq(sam.start_evening(1, {"Sam": "cook"}), OK, "a fresh evening still starts")
+
+func test_a_broken_save_is_refused_and_hides_nothing(t):
+	var sam := hosting()
+	sam.start_evening(1, {"Sam": "cook"})
+	sam.leave()
+	var good := Saves.read(FOLDER + "Sam/evening_1_day_1.save")
+	var changes := {
+		"no fire in a pot": func(s): s.state.pots.meat.fire.clear(), "no bell": func(s): s.state.yard.erase("bell"),
+		"no hands": func(s): s.state.players.Sam.erase("holding"), "pots in a list": func(s): s.state.pots = [1, 2],
+		"a state that's text": func(s): s.state = "x", "saved at no time": func(s): s.saved_at = "x", "a version that's a number": func(s): s.version = 9,
+		"a list of looks": func(s): s.looks = ["Sam"], "nobody's look": func(s): s.looks = {}, "a look that's text": func(s): s.looks.Sam = "red",
+		"half a look": func(s): s.looks.Sam.erase("hat"), "someone else's look": func(s): s.looks = {"Alex": s.looks.Sam},
+		"a list of tokens": func(s): s.tokens = [s.tokens.Sam], "nobody's token": func(s): s.tokens = {}, "a token that's a number": func(s): s.tokens.Sam = 5,
+		"another day": func(s): s.state.day = 3,
+	}
+	for part in good:
+		changes["no " + part] = func(s): s.erase(part)
+	for what in changes:
+		var bad := good.duplicate(true)
+		bad.state.day = 2
+		changes[what].call(bad)
+		Saves.write(FOLDER + "Sam/evening_1_day_2.save", bad)
+		sam.host({"name": "Sam"}, _port)
+		t.eq(sam.saved_days().map(func(d): return d.day), [1], what + ": only the good one is offered")
+		t.eq(sam.carry_on(1, 2), ERR_FILE_NOT_FOUND, what + ": not loaded")
+		t.eq([sam.world, sam.me, sam.looks.keys(), sam._tokens.size()], [null, "Sam", ["Sam"], 1], what + ": still in the lobby")
+		t.eq(sam.carry_on(1, 1), OK, what + ": the good one still loads")
+		t.eq([sam.world != null, sam.me], [true, "Sam"], what + ": and plays")
+		sam.leave()
+
+# Whatever bots get up to, with every crew. Anyone may drop out at any moment.
+func test_every_day_bots_play_can_be_carried_on(t):
+	var sam := pc("Sam")
+	for evening in [1, 2]:
+		for players in Tuning.BADGES_BY_CREW:
+			var crew: Array = BotEvening.NAMES.slice(0, players)
+			var mornings := {}
+			var looks := [0]
+			var refused := []
+			BotEvening.play(evening, players, Callable(), func(world):
+				var state: Dictionary = world.state
+				if state.phase == "pause" and not mornings.has(state.day):
+					mornings[state.day] = world.snapshot()
+				looks[0] += 1
+				if looks[0] % 50 != 0:
+					return
+				var dropped := World.new()
+				dropped.state = bytes_to_var(var_to_bytes(state))
+				var someone: String = crew[looks[0] / 50 % players]
+				dropped.put_down(someone, Vector2(3.5, 7.0)); dropped.set_connected(someone, false)
+				for each in [state, dropped.state]:
+					if not World.can_load(each):
+						refused.append([state.day, state.phase, state.clock]))
+			t.eq(refused, [], "evening %d, %d players" % [evening, players])
+			for day in mornings:
+				var save := {"version": sam.version, "saved_at": 5.0, "state": mornings[day], "looks": {}, "tokens": {}}
+				for player in crew:
+					save.looks[player] = Looks.clean({"name": player})
+					save.tokens[player] = Saves.token(FOLDER + player + "/")
+				Saves.write(FOLDER + "Sam/evening_%d_day_%d.save" % [evening, day], save)
+			sam.host({"name": "Sam"}, _port)
+			t.eq(sam.saved_days().filter(func(d): return d.evening == evening).size(), mornings.size(), "evening %d, %d players: all offered" % [evening, players])
+			for day in mornings:
+				sam.host({"name": "Sam"}, _port)
+				t.eq(sam.carry_on(evening, day), OK, "evening %d day %d, %d players" % [evening, day, players])
+				t.eq([sam.me, sam.world.state.day, sam.world.state.players.size()], ["Sam", day, players], "playing")
+			sam.leave()
 
 func test_only_someone_from_that_evening_can_carry_it_on(t):
 	var sam := hosting()
