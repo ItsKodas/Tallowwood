@@ -606,3 +606,7 @@ func test_ids_never_repeat(t):
 			t.eq(seen.has(event.id), false, "event id is new")
 			seen[event.id] = "event"
 		everyone_ready(w)
+
+func test_crates_have_plain_string_keys(t):
+	for crate in prep().state.crates.values():
+		t.ok(crate.keys().all(func(key): return typeof(key) == TYPE_STRING), crate.kind)

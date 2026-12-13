@@ -87,7 +87,7 @@ static func step(world: World, seconds: float) -> void:
 
 static func add_crate(world: World, crate: Dictionary, where: String) -> int:
 	crate.id = world.new_id()
-	crate.where = where
+	crate["where"] = where
 	crate.good_until_day = world.state.day + Tuning.FOOD_KEEPS_EXTRA_DAYS
 	if crate.kind == "pickle":
 		crate.good_until_day = Tuning.PICKLE_GOOD_UNTIL_DAY
