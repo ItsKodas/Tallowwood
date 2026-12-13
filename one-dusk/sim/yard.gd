@@ -6,7 +6,7 @@ const SIGN_LINES := {"SMOKED BEEF": "smoky", "HEARTY FEEDS": "hearty", "GOOD FOR
 const BLANK_SIGN := {"line": "", "lit": false}
 const QUIET_BELL := {"hold_left": 0.0, "wait_left": 0.0, "held": []}
 const NO_FORECAST := {"weather": "", "guess": {}, "crowd": {}, "radio": "", "heard_by": ""}
-const EMPTY_PAGE := {"takings": 0, "plates": [], "drove_on": [], "left_hungry": []}
+const EMPTY_PAGE := {"takings": 0, "plates": [], "drove_on": [], "left_hungry": [], "patches": []}
 const SECRETS := {
 	"vehicles": ["wants", "from_sign", "number"],
 	"diners": ["want"],
@@ -51,7 +51,7 @@ static func open(world: World) -> void:
 		wants.fill(want)
 		yard.coming.append({
 			"kind": "ute", "squares": Evenings.VEHICLE.u2.squares, "wants": wants, "arrives": Tuning.SIGN_ARRIVES_SECONDS,
-			"number": yard.coming.size(), "col": false, "from_sign": true,
+			"number": yard.coming.size(), "col": false, "from_sign": true, "loose": false,
 		})
 
 
@@ -103,8 +103,9 @@ static func _plan_day(state: Dictionary) -> void:
 	for key in ["weather", "guess", "crowd", "radio"]:
 		state.forecast[key] = plan[key]
 	var cols: int = plan.vehicles.find_custom(func(v): return v.kind == "semi")
+	var loose := Building.loose_boards(plan.vehicles, cols)
 	for i in plan.vehicles.size():
-		state.yard.coming.append(plan.vehicles[i].merged({"number": i, "col": i == cols, "from_sign": false}))
+		state.yard.coming.append(plan.vehicles[i].merged({"number": i, "col": i == cols, "from_sign": false, "loose": loose.has(i)}))
 
 
 static func _answer_radio(world: World, player: String, _args: Dictionary) -> Variant:
@@ -164,13 +165,22 @@ static func _park(world: World, _player: String, args: Dictionary) -> String:
 	if yard.vehicles.any(func(other): return _overlaps(other, args.square, vehicle.squares)):
 		return "There's already someone there."
 	vehicle.square = args.square
-	vehicle.seconds_left = Tuning.LEAVE_AFTER_SECONDS
+	vehicle.seconds_left = Tuning.LEAVE_AFTER_SECONDS + (Tuning.LOOSE_BOARD_EXTRA_SECONDS if vehicle.loose else 0.0)
+	var free := _free_seats(world.state)
 	for want in vehicle.wants:
+		var sits := free > 0
+		free -= 1
 		yard.diners.append({
-			"id": world.new_id(), "vehicle": vehicle.id, "want": want, "says": "",
-			"patience": Tuning.DINER_WAIT_SECONDS, "served": false,
+			"id": world.new_id(), "vehicle": vehicle.id, "want": want, "says": "", "bench": sits,
+			"patience": Tuning.DINER_WAIT_SECONDS + (Tuning.BENCH_EXTRA_WAIT_SECONDS if sits else 0.0), "served": false,
 		})
 	return ""
+
+
+# R29: a seat is taken from when its diner parks until they're done.
+static func _free_seats(state: Dictionary) -> int:
+	var taken: int = state.yard.diners.filter(func(d): return d.bench and not _is_done(d)).size()
+	return Building.benches(state) * Tuning.BENCH_SEATS - taken
 
 
 static func _overlaps(parked: Dictionary, square: int, squares: int) -> bool:

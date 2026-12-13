@@ -132,3 +132,10 @@ const BELL_WAIT_SECONDS := 60.0
 const PLATE_PARTS := 3
 const BONUS_EVENING := 2
 const BONUS_DAY := 4
+
+# The map and building.
+const GRID_WIDTH := 24
+const GRID_HEIGHT := 16
+const PARKING_DAYS := 4
+const PATCH_PAY := 10
+const LOOSE_BOARD_EXTRA_SECONDS := 40.0

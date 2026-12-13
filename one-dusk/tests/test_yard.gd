@@ -48,7 +48,7 @@ func ids_of(things: Array) -> Array:
 	return things.map(func(thing): return thing.id)
 
 func a_planned(kind: String) -> Dictionary:
-	return dusk().state.yard.coming.filter(func(v): return v.kind == kind)[0]
+	return dusk().state.yard.coming.filter(func(v): return v.kind == kind)[0].merged({"loose": false}, true)
 
 # Makes this the only vehicle still to come, parks it, and returns whoever got out.
 func park_only(w: World, planned: Dictionary, square := 1) -> Array:
@@ -273,7 +273,7 @@ func test_the_yard_empties_when_dusk_ends(t):
 	t.eq(w.state.yard.bell, {"hold_left": 0.0, "wait_left": 0.0, "held": []}, "bell")
 	t.eq(w.state.last_night.left_hungry, [{"vehicle": "ute", "col": false, "order": order}], "who left hungry")
 	t.eq(w.state.last_night.plates.size(), 1, "plates"); t.eq(w.state.last_night.takings, 16, "takings")
-	t.eq(w.state.tonight, {"takings": 0, "plates": [], "drove_on": [], "left_hungry": []}, "a fresh page")
+	t.eq(w.state.tonight, {"takings": 0, "plates": [], "drove_on": [], "left_hungry": [], "patches": []}, "a fresh page")
 
 
 # Orders and the bell.
@@ -918,6 +918,8 @@ func make_busy(w: World) -> void:
 	w.tick(25.0)
 	w.request("Kit", "park", {"vehicle": w.state.yard.vehicles[0].id, "square": 1})
 	w.request("Kit", "park", {"vehicle": w.state.yard.vehicles[1].id, "square": 4})
+	w.request("Robin", "build", {"what": "bench", "cell": Vector2i(10, 10)})
+	w.request("Kit", "patch", {"vehicle": w.state.yard.vehicles[1].id})
 	var diners: Array = w.state.yard.diners
 	w.request("Jo", "take_order", {"diner": diners[0].id})
 	plate_up(w, "Sam", "parmy", heavy_parmy(w), crate(w, "pickle", {"by": ["Jo"]}))
@@ -942,6 +944,7 @@ func test_view_keeps_secrets(t):
 	var all := all_keys(w.state)
 	for key in HIDDEN:
 		t.ok(all.has(key), "the world itself has " + key)
+	t.eq(w.state.tonight.patches.size(), 1, "a patch-up to hide"); t.eq(w.state.builds.size(), 1, "a build to hide")
 	check_secrets(t, w, "dusk")
 	w.tick(80.0)
 	t.ok(w.state.yard.vehicles.any(func(v): return v.from_sign), "the Sign's ute is here")

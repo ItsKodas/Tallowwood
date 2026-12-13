@@ -22,6 +22,7 @@ static func start(evening: int, players: Dictionary, removed_job := "") -> World
 		world.state.players[player] = {"badge": players[player], "holding": null, "ready": false, "connected": true}
 	Kitchen.setup(world)
 	Yard.setup(world)
+	Building.setup(world)
 	return world
 
 
@@ -103,7 +104,7 @@ func send_event(type: String, details := {}) -> void:
 # A handler is func(world, player, args) -> String: a refusal a player can read, or "" once done.
 # It can also return done_saying(text).
 func _find_action(action: String) -> Dictionary:
-	for table: Dictionary in [_actions(), Kitchen.actions(), Yard.actions()]:
+	for table: Dictionary in [_actions(), Kitchen.actions(), Yard.actions(), Building.actions()]:
 		if table.has(action):
 			return table[action]
 	return {}
@@ -195,6 +196,7 @@ func _end_phase() -> void:
 		"pause":
 			Kitchen.morning(self)
 			Yard.morning(self)
+			Building.morning(self)
 			_enter("prep")
 		"prep":
 			Yard.open(self)

@@ -363,6 +363,8 @@ static func _open_crock(world: World, player: String, _args: Dictionary) -> Stri
 
 static func _buy(world: World, _player: String, args: Dictionary) -> String:
 	var state := world.state
+	if args.item == "planks":
+		return Building.buy_planks(world)
 	if args.item != "beef":
 		return "Nobody sells that out here."
 	if state.money < Tuning.EXTRA_BEEF_COST:
