@@ -194,7 +194,7 @@ func test_cannot_build_on_something(t):
 		"a yard square not built yet": Layout.yard_cell(Layout.max_squares()),
 	}
 	for name in blocked:
-		refused(t, w, "Robin", "build", {"what": "bench", "cell": blocked[name]}, "There's something there already.", name)
+		refused(t, w, "Robin", "build", {"what": "bench", "cell": blocked[name]}, "Benches go out the front.", name)
 	for cell in [Vector2i(-1, 5), Vector2i(Tuning.GRID_WIDTH, 5), Vector2i(5, Tuning.GRID_HEIGHT), Vector2i(5, -1), Vector2i(2147483647, 0)]:
 		refused(t, w, "Robin", "build", {"what": "bench", "cell": cell}, "That's off the map.", "off the map %s" % cell)
 	accepted(t, w, "Robin", "build", {"what": "bench", "cell": BENCH_CELL}, "free ground")
@@ -440,3 +440,12 @@ func test_the_state_survives_being_saved(t):
 	refused(t, loaded, "Kit", "build", {"what": "parking", "cell": Vector2i.ZERO}, "The yard's already stretched for today.", "still knows today")
 	loaded.tick(60.0); w.tick(60.0)
 	t.eq(loaded.state, w.state, "carries on the same")
+
+func test_benches_only_go_in_the_bench_area(t):
+	var area := Layout.BENCH_AREA
+	var w := prep()
+	w.state.wood.planks = 100
+	for cell in [area.position + Vector2i.LEFT, area.position + Vector2i.UP, area.end, Vector2i(area.end.x, area.position.y), Vector2i(area.position.x, area.end.y), Vector2i(5, 5)]:
+		refused(t, w, "Robin", "build", {"what": "bench", "cell": cell}, "Benches go out the front.", "outside the area %s" % cell)
+	for cell in [area.position, area.end - Vector2i.ONE, Vector2i(area.end.x - 1, area.position.y), Vector2i(area.position.x, area.end.y - 1)]:
+		accepted(t, w, "Robin", "build", {"what": "bench", "cell": cell}, "inside the area %s" % cell)

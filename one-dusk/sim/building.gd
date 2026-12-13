@@ -76,7 +76,9 @@ static func _build_bench(world: World, player: String, cell: Vector2i) -> String
 		return "A bench takes %d planks and we've only got %d." % [Tuning.BENCH_PLANKS, state.wood.planks]
 	if Layout.what_is_at(cell) == "outside":
 		return "That's off the map."
-	if Layout.what_is_at(cell) != "" or state.builds.any(func(b): return b.cell == cell):
+	if not Layout.BENCH_AREA.has_point(cell):
+		return "Benches go out the front."
+	if state.builds.any(func(b): return b.cell == cell):
 		return SOMETHING_THERE
 	state.wood.planks -= Tuning.BENCH_PLANKS
 	state.builds.append({"what": "bench", "cell": cell, "by": player})

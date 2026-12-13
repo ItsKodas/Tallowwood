@@ -67,3 +67,19 @@ func test_everything_can_be_reached_on_foot(t):
 		var rect: Rect2i = Layout.STATIONS[name]
 		var edge := rect.grow(1)
 		t.ok(open.any(func(c): return reached.has(c) and edge.has_point(c) and not rect.has_point(c)), name + " has somewhere to stand")
+
+func test_a_full_bench_area_leaves_everything_reachable(t):
+	var open := all_cells().filter(func(cell): return Layout.what_is_at(cell) == "" and not Layout.BENCH_AREA.has_point(cell))
+	var reached := {open[0]: true}
+	var queue := [open[0]]
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_back()
+		for step in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			if open.has(cell + step) and not reached.has(cell + step):
+				reached[cell + step] = true
+				queue.append(cell + step)
+	t.eq(reached.size(), open.size(), "one open space with every bench cell filled")
+	for name in Layout.STATIONS:
+		var rect: Rect2i = Layout.STATIONS[name]
+		var edge := rect.grow(1)
+		t.ok(open.any(func(c): return reached.has(c) and edge.has_point(c) and not rect.has_point(c)), name + " still has somewhere to stand")
