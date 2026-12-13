@@ -390,6 +390,8 @@ static func remove_plate(state: Dictionary, id: int) -> void:
 static func _plate(world: World, player: String, args: Dictionary) -> String:
 	var state := world.state
 	var splash: Variant = args.get("splash")
+	if state.phase == "prep":
+		return "Too early to plate up. Wait for dusk."
 	if not args.dish in state.board:
 		return "That's not on tonight's board."
 	if state.players[player].holding != null:

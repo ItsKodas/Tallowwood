@@ -81,6 +81,8 @@ static func strength_words(s: Dictionary) -> String:
 		var level := _level_word(s[taste])
 		if level != "":
 			said.append("%s %s" % [level, taste])
+		elif taste == "bitter" and _reaches(s.bitter, Tuning.BITTER_PRESENT):
+			said.append("a hint of bitter")
 	return ", ".join(said)
 
 

@@ -490,6 +490,15 @@ func test_taste_never_says_who_would_like_it(t):
 	var w := dusk()
 	tastes(t, w, "Sam", plate_for(w, "Sam", "mild"), "Tastes very sweet, very rich, quite sharp, quite savoury.")
 
+func test_whatever_gets_a_plate_refused_can_be_tasted(t):
+	for case in [[0.9, "hit", ""], [1.0, "refused", ", a hint of bitter"]]:
+		var w := dusk()
+		var diner: int = park_ute(w, ["mild"])[0].id
+		w.request("Sam", "take_order", {"diner": diner})
+		var id := plate_up(w, "Sam", "parmy", parmy_with(w, {"bitter": case[0]}))
+		tastes(t, w, "Sam", id, "Tastes very sweet, very rich, quite sharp, quite savoury%s." % case[2])
+		t.eq(serve(w, "Sam", diner).result, case[1], "bitter %s in 2 kg" % case[0])
+
 func test_who_can_taste_a_plate(t):
 	var w := dusk()
 	var id := plate_for(w, "Sam", "mild")
@@ -846,11 +855,19 @@ func test_credit_comes_out_on_the_bonus_day(t):
 	var event := {"id": 1, "type": "served", "parts_by": ["Jo"], "saved_by": "Jo"}
 	for evening in [1, 2]:
 		var w := World.start(evening, CREW, "cook")
-		for day in 3:
+		for day in 2:
 			to_dusk(w); end_dusk(w)
-		t.eq(w.event_for_players(event).has("parts_by"), false, "evening %d is over, no day 4 yet" % evening)
+		make_busy(w)
+		end_dusk(w)
+		t.ok(all_keys(w.state).has("parts_by"), "day 3 left some credit to hide")
+		check_credit(t, w, event, false, "evening %d is over" % evening)
 		w.state.last_day = 4
 		w.state.over = false
+		check_credit(t, w, event, false, "evening %d, the pause before day 4" % evening)
+		var begun := World.from_snapshot(w.snapshot())
+		everyone_ready(begun)
+		t.eq(begun.state.phase, "prep", "day 4 begins")
+		check_credit(t, begun, event, evening == 2, "evening %d, day 4 prep" % evening)
 		make_busy(w)
 		check_credit(t, w, event, evening == 2, "evening %d, day 4" % evening)
 		end_dusk(w)
@@ -917,7 +934,16 @@ func test_yard_actions_wait_for_dusk(t):
 	var tries := {"park": {"vehicle": 1, "square": 1}, "take_order": {"diner": 1}, "serve": {"diner": 1}, "bell": {}}
 	for action in tries:
 		refused(t, w, "Jo", action, tries[action], "Not just now.", action)
-	accepted(t, w, "Sam", "plate", {"dish": "roll", "crates": parts_for(w, "hearty")}, "plating early is fine")
+
+func test_no_plates_before_dusk(t):
+	var w := prep()
+	var args := {"dish": "roll", "crates": parts_for(w, "hearty")}
+	refused(t, w, "Sam", "plate", args, "Too early to plate up. Wait for dusk.", "prep")
+	w.state.phase = "practice"
+	accepted(t, w, "Sam", "plate", args, "practice")
+	w.request("Sam", "leave_plate")
+	w.state.phase = "dusk"
+	accepted(t, w, "Sam", "plate", args, "dusk")
 
 func test_dusk_survives_being_sent(t):
 	var w := busy_dusk()

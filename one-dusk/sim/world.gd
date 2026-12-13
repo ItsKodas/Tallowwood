@@ -205,11 +205,11 @@ func _end_day() -> void:
 	Yard.night(self)
 
 
-# R21: the bonus day and its pauses. Evening 2 stopping after day 3 doesn't count as reaching it.
+# R21: not in the pause before the bonus day, because players answer the questions then.
 func _credit_is_out() -> bool:
 	if state.evening != Tuning.BONUS_EVENING:
 		return false
-	return state.day > Tuning.BONUS_DAY or (state.day == Tuning.BONUS_DAY and not state.over)
+	return state.day > Tuning.BONUS_DAY or (state.day == Tuning.BONUS_DAY and state.phase != "pause")
 
 
 static func _strip_credit(value: Variant) -> void:

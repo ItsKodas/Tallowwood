@@ -153,7 +153,13 @@ func test_words_leave_out_weak_tastes_and_break_ties_by_taste_order(t):
 	var empty := Food.make("bread")
 	for taste in Tuning.TASTES:
 		empty[taste] = 1.0
-	t.eq(Food.words(empty), "", "all under 1")
+	t.eq(Food.words(empty), "a hint of bitter", "only bitter counts under 1")
+
+func test_a_trace_of_bitter_has_a_word(t):
+	for case in [[0.9, "quite savoury"], [1.0, "quite savoury, a hint of bitter"], [1.9, "quite savoury, a hint of bitter"], [2.0, "quite savoury, a bit bitter"]]:
+		var crate := Food.make("beef")
+		crate.merge({"kg": 2.0, "savoury": 6.0, "rich": 0.0, "bitter": case[0]}, true)
+		t.eq(Food.words(crate), case[1], "bitter %s in 2 kg" % case[0])
 
 func test_steps_match_one_cook_past_the_floor_and_when_sweet_runs_out(t):
 	var hill := Food.make("tomato", "hill", 1)
