@@ -40,7 +40,6 @@ const FLAWED := {
 	"harsh": "Leaves a bitter taste, that.",
 	"watery": "Bit watery, mate.",
 }
-const GOOD_SMOKE := "Good smoke, but I was after something beefier."
 const MORE_SMOKE := "Could've done with more smoke."
 const NO_SMOKE := "Couldn't taste any smoke in it."
 const MORE_TO_IT := "Could've done with a bit more to it."
@@ -56,6 +55,7 @@ const SIGN_LET_DOWN := "The Sign promised better."
 const REMEMBERED := "You remembered."
 
 const SMOKY_ENOUGH := "Smoky enough."
+const TOO_WET := "Too wet to take the smoke."
 const BOILED_DOWN := "Boiled right down."
 const CATCHING := "Catching on the bottom. Give it a stir."
 const TASTED := {
@@ -85,8 +85,6 @@ static func after(verdict: Dictionary, want: String, taste: Dictionary) -> Strin
 static func _why_missed(want: String, taste: Dictionary) -> String:
 	match want:
 		"smoky":
-			if _reaches(taste.smoke_bitter, Tuning.SMOKY_BITTER):
-				return GOOD_SMOKE
 			return MORE_SMOKE if _reaches(taste.smoke_bitter, Tuning.BITTER_PRESENT) else NO_SMOKE
 		"hearty":
 			return _bitter_line(taste) if _reaches(taste.bitter, Tuning.BITTER_PRESENT) else MORE_TO_IT

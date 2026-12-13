@@ -310,7 +310,7 @@ static func _cook_pot(state: Dictionary, pot: Dictionary, seconds: float) -> voi
 	state.crates[pot.crate] = crate
 
 
-# Anyone can see this without tasting (R37, R46).
+# Anyone can see this without tasting (R37, R46, R47).
 static func _update_message(state: Dictionary, pot: Dictionary, now: float) -> void:
 	pot.says = "" if pot.crate == null else _what_the_pot_says(pot, state.crates[pot.crate], now)
 
@@ -320,7 +320,9 @@ static func _what_the_pot_says(pot: Dictionary, crate: Dictionary, now: float) -
 		return Lines.SMOKY_ENOUGH if Food.is_smoky(crate) else ""
 	if _is_catching(pot, now):
 		return Lines.CATCHING
-	return Lines.BOILED_DOWN if crate.kg <= Tuning.MIN_KG + Tuning.TOLERANCE else ""
+	if crate.kg <= Tuning.MIN_KG + Tuning.TOLERANCE:
+		return Lines.BOILED_DOWN
+	return Lines.TOO_WET if pot.fire.heat == "smoke" else ""
 
 
 # A stir lasts 10 s, so this starts as soon as it wears off. Sauce nobody has stirred yet is catching from the start.

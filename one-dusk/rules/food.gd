@@ -45,7 +45,7 @@ static func cook(crate: Dictionary, fire: String, seconds: float, lidded := fals
 		var burnt := minf(seconds / Tuning.BURN_SECONDS, out.sweet)
 		out.sweet -= burnt
 		out.bitter += burnt
-	elif fire == "smoke":
+	elif fire == "smoke" and out.kind != "tomato":  # Tomatoes are too wet to take it (R47).
 		var smoked := seconds / Tuning.SMOKE_BITTER_SECONDS
 		out.bitter += smoked
 		out.smoke_bitter += smoked

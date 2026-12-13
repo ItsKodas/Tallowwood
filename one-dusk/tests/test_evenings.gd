@@ -49,7 +49,7 @@ func test_crowd_sizes(t):
 # Day 1 of evening 1 is scaled down by hand. The rest is the table in the design.
 func test_five_players_use_the_table(t):
 	var table := {
-		[1, 1]: ["clear", [3, 2, 3, 0], [1, 3, 3, 1]], [1, 2]: ["storm", [5, 3, 2, 2], [6, 2, 3, 1]],
+		[1, 1]: ["clear", [3, 2, 3, 0], [1, 4, 3, 0]], [1, 2]: ["storm", [5, 3, 2, 2], [6, 2, 3, 1]],
 		[1, 3]: ["hot", [1, 3, 3, 5], [1, 2, 4, 5]], [1, 4]: ["clear", [2, 3, 2, 5], [1, 4, 2, 5]],
 		[2, 1]: ["clear", [4, 2, 4, 2], [5, 1, 4, 2]], [2, 2]: ["hot", [1, 4, 2, 5], [1, 5, 1, 5]],
 		[2, 3]: ["storm", [4, 3, 4, 1], [2, 4, 5, 1]], [2, 4]: ["clear", [3, 3, 3, 3], [4, 2, 4, 2]],
@@ -156,8 +156,17 @@ func test_the_radio_names_what_changed_and_only_that(t):
 			var mentioned: bool = MOTIFS[WANTS[i]].any(func(m): return text.contains(m))
 			t.eq(mentioned, MOVES[ed][i] != 0, "%s mentioned only if it moved %s" % [WANTS[i], str(ed)])
 		for i in WANTS.size():
-			var row: Dictionary = Evenings.DAYS[ed]
-			t.eq(signi(row.crowd[i] - row.guess[i]), MOVES[ed][i], "moves match the table %s" % str(ed))
+			t.eq(signi(d.crowd[WANTS[i]] - d.guess[WANTS[i]]), MOVES[ed][i], "%s moves the way the radio says %s" % [WANTS[i], str(ed)])
+
+func test_nobody_turns_up_unannounced(t):
+	for p in SIZES:
+		for ed in DAYS:
+			var d := Evenings.day(ed[0], ed[1], p)
+			for i in WANTS.size():
+				if d.guess[WANTS[i]] == 0 and MOVES[ed][i] == 0:
+					t.eq(d.crowd[WANTS[i]], 0, "%s on %s, %d players" % [WANTS[i], str(ed), p])
+	t.eq(counts(Evenings.day(2, 3, 3).crowd), [1, 4, 3, 0], "three players get one more hearty on evening 2 day 3 instead")
+	t.eq(counts(Evenings.day(1, 1, 6).crowd), [2, 4, 3, 1], "six were told about their light diner")
 
 func test_radio_never_says_a_want_is_gone(t):
 	var words := RegEx.new()
@@ -178,36 +187,30 @@ func test_no_menu_wins_every_day(t):
 			seen[str(b.board) + b.fire] = true
 		t.ok(seen.size() >= 2, "evening %d needs at least two different menus" % evening)
 
-# The target is 80% of the best total. Evening 1 misses it, and mustn't get worse.
 func test_one_fixed_menu_costs_real_money(t):
-	var most := {1: 0.901, 2: 0.8}
-	for evening in most:
+	for evening in [1, 2]:
 		var share := Balance.fixed_menu_total(evening) / float(Balance.best_total(evening))
-		t.ok(share <= most[evening], "evening %d at %.3f" % [evening, share])
+		t.ok(share <= 0.8, "evening %d at %.3f" % [evening, share])
 
-# Evening 2 misses this one. Smoking a second crate of tomatoes pleases smoky and hearty diners at once, so whatever
-# the radio says, the plan made from the forecast is already the best.
 func test_the_radio_can_change_the_plan(t):
-	var known_miss := 2
 	for evening in [1, 2]:
 		var changed := false
 		for d in [1, 2, 3]:
 			var a := Balance.best(evening, d, true)
 			var b := Balance.best(evening, d)
 			changed = changed or a.board != b.board or a.fire != b.fire
-		t.eq(changed, evening != known_miss, "evening %d" % evening)
+		t.ok(changed, "evening %d" % evening)
 
 # Golden totals from a separate hand calculation; if they move, the crowds or the cooking rules changed.
 func test_balance_matches_the_separate_calculation(t):
-	t.eq(Balance.best_total(1), 444, "best 1"); t.eq(Balance.best_total(2), 504, "best 2")
-	t.eq(Balance.fixed_menu_total(1), 400, "fixed 1"); t.eq(Balance.fixed_menu_total(2), 396, "fixed 2")
+	t.eq(Balance.best_total(1), 424, "best 1"); t.eq(Balance.best_total(2), 468, "best 2")
+	t.eq(Balance.fixed_menu_total(1), 320, "fixed 1"); t.eq(Balance.fixed_menu_total(2), 360, "fixed 2")
 
 func test_balance_picks_boards_and_fires(t):
 	var b := Balance.best(1, 1)
-	t.eq(b.board, ["parmy", "roll"], "board"); t.eq(b.fire, "flame", "fire"); t.eq(b.takings, 112, "takings")
-	var both := Balance.best(1, 2)
-	t.eq([both.board, both.fire, both.takings], [["parmy", "roll"], "flame", 176], "smoked sauce for the smoky, plain beef for the hearty")
-	t.eq(Balance.best(2, 1).fire, "smoke", "a smoky night with hardly anyone hearty")
+	t.eq(b.board, ["parmy", "roll"], "board"); t.eq(b.fire, "flame", "fire"); t.eq(b.takings, 116, "takings")
+	var smoke := Balance.best(1, 2)
+	t.eq([smoke.board, smoke.fire, smoke.takings], [["parmy", "roll"], "smoke", 152], "storm night")
 	var salad := Balance.best(1, 3)
 	t.eq(salad.board, ["parmy", "salad"], "hot night"); t.eq(salad.fire, "", "no roll, no fire")
 	t.eq(Balance.best(2, 1, true).takings, 136, "guess crowd is paid on the guess")

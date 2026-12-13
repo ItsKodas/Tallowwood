@@ -146,7 +146,7 @@ func test_everyone_arrives(t):
 				wants[diner.want] += 1
 	t.near(w.state.clock, 170.0, "clock")
 	t.eq(vehicles.size(), 5, "vehicles"); t.eq(diners.size(), 8, "diners")
-	t.eq(wants, {"smoky": 1, "hearty": 3, "mild": 3, "light": 1}, "the real crowd")
+	t.eq(wants, {"smoky": 1, "hearty": 4, "mild": 3, "light": 0}, "the real crowd")
 	t.eq(w.state.yard.coming, [], "nobody left to come")
 
 func test_vehicles_arrive_on_time(t):
@@ -599,7 +599,7 @@ func is_true(line: String, dish: String, taste: Dictionary) -> bool:
 		"Sits heavy.":
 			return taste.rich >= 2.99 and taste.sharp < taste.rich / 2.0
 		"Leaves a bitter taste, that.":
-			return taste.bitter >= 1.99 and taste.sweet < taste.bitter * 2.0
+			return taste.bitter >= 1.99 and taste.sweet < taste.bitter * 1.75
 		"Bit watery, mate.":
 			return Tuning.TASTES.all(func(name): return taste[name] < 3.0)
 		"Too rich for me.":
@@ -608,8 +608,6 @@ func is_true(line: String, dish: String, taste: Dictionary) -> bool:
 			return taste.bitter >= 0.49 and taste.smoke_bitter >= 0.25
 		"Bit burnt, that.":
 			return taste.bitter >= 0.49 and taste.burnt >= 0.25
-		"Good smoke, but I was after something beefier.":
-			return taste.smoke_bitter >= 1.99 and dish != "roll"
 		"Could've done with more smoke.":
 			return taste.smoke_bitter >= 0.49 and taste.smoke_bitter < 2.0
 		"Couldn't taste any smoke in it.":
@@ -666,7 +664,7 @@ func test_diners_give_true_reasons(t):
 				if not is_true(line, plate[0], taste):
 					wrong["%s said of a %s by a %s diner" % [line, plate[0], want]] = taste
 	t.eq(wrong, {}, "false reasons")
-	for line in ["Good smoke, but I was after something beefier.", "Could've done with more smoke.", "Couldn't taste any smoke in it.",
+	for line in ["Could've done with more smoke.", "Couldn't taste any smoke in it.",
 			"Could've done with a bit more to it.", "Could've been sweeter, that.", "Was after something gentler.",
 			"Good and sweet, but I was after something cheesier.", "Wanted something fresher.", "Bit smoky, that.", "Bit burnt, that."]:
 		t.ok(heard.has(line), "somebody says: " + line)
@@ -680,7 +678,7 @@ func test_bitterness_is_blamed_on_the_stronger_cause(t):
 	plate_up(w, "Sam", "roll", [beef(w, beef_smoked), crate(w, "bread"), sauce(w, sauce_burnt)])
 	t.eq(serve(w, "Sam", diner).says, "Bit burnt, that.", "0.6 burnt, 0.4 smoked")
 
-func test_good_smoke_on_the_wrong_dish(t):
+func test_smoking_the_sauce_gives_a_smoky_diner_nothing(t):
 	var w := dusk()
 	var diner: int = park_ute(w, ["smoky"])[0].id
 	w.request("Sam", "take_order", {"diner": diner})
@@ -688,7 +686,7 @@ func test_good_smoke_on_the_wrong_dish(t):
 	smoked.hot_until = w.state.now + 60.0
 	plate_up(w, "Sam", "parmy", [crate(w, "chicken"), crate(w, "cheese"), Kitchen.add_crate(w, smoked, "shelf")])
 	var served := serve(w, "Sam", diner)
-	t.eq([served.result, served.says], ["miss", "Good smoke, but I was after something beefier."], "80 s of smoke")
+	t.eq([served.result, served.says], ["miss", "Couldn't taste any smoke in it."], "80 s on a smoke fire")
 
 # Day 3, done by hand: a ripe hill sauce boiled for 15 s is too soft for the cheese without pickle.
 func test_saved_by(t):

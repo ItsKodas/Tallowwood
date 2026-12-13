@@ -65,10 +65,12 @@ static func day(evening: int, day_number: int, players: int) -> Dictionary:
 	var data: Dictionary = DAYS[[evening, day_number]]
 	var is_first := evening == 1 and day_number == 1
 	var diners: int = (FIRST_DAY_DINERS if is_first else DINERS)[players]
+	var guess := _scale(data.guess, diners)
 	var crowd := _scale(data.crowd, diners)
+	_turn_away_surprises(data, guess, crowd)
 	return {
 		"weather": data.weather,
-		"guess": _scale(data.guess, diners),
+		"guess": guess,
 		"crowd": crowd,
 		"vehicles": _vehicles(ARRIVAL_ORDER[data.many][diners], crowd, day_number == 1, evening * 10 + day_number + players * 100),
 		"radio": data.radio,
@@ -88,6 +90,16 @@ static func _scale(counts: Array, diners: int) -> Dictionary:
 	for k in left:
 		out[WANTS[remainders[k][1]]] += 1
 	return out
+
+
+# Scaling down can bring in someone neither the forecast nor the radio mentioned. A hearty diner comes instead (R48).
+static func _turn_away_surprises(data: Dictionary, guess: Dictionary, crowd: Dictionary) -> void:
+	for i in WANTS.size():
+		var want: String = WANTS[i]
+		var is_on_the_radio: bool = data.guess[i] != data.crowd[i]
+		if want != "hearty" and guess[want] == 0 and not is_on_the_radio:
+			crowd.hearty += crowd[want]
+			crowd[want] = 0
 
 
 static func _vehicles(order: String, crowd: Dictionary, col_wants_hearty: bool, seed_value: int) -> Array:

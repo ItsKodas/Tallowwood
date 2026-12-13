@@ -45,7 +45,7 @@ func test_chopping_never_changes_the_final_taste(t):
 
 func test_lid_burning_and_cold(t):
 	var raw := Food.make("tomato", "hill", 1)
-	t.near(Food.cook(raw, "smoke", 60.0, true).bitter, 0.0, "lid blocks smoke")
+	t.near(Food.cook(Food.make("beef"), "smoke", 60.0, true).bitter, 0.0, "lid blocks smoke")
 	t.near(Food.cook(raw, "flame", 30.0, false, false).bitter, 1.5, "unstirred burns")
 	var parts := [Food.make("chicken"), Food.make("cheese"), sauce("hill", 2)]
 	t.eq(Food.judge("parmy", parts, null, "mild", 101.0).flaw, "cold", "past hot_until")
@@ -64,6 +64,21 @@ func test_cooking_keeps_the_original_and_never_goes_under_two_kg(t):
 	t.near(cooked.kg, 2.0, "floor"); t.eq(cooked.cooked, true, "cooked")
 	t.near(cooked.hot_until, 0.0, "cooking leaves hot_until alone")
 
+# Seconds on each fire in turn. Everything boils off 2 kg and the Sharp that goes with it.
+func test_tomatoes_never_take_on_smoke(t):
+	for fires in [[["smoke", 80.0]], [["smoke", 80.0], ["flame", 30.0]], [["flame", 30.0], ["smoke", 80.0]],
+			[["smoke", 40.0], ["flame", 15.0]], [["flame", 15.0], ["smoke", 40.0]], [["smoke", 400.0]]]:
+		for cut in ["", "fine", "chunky"]:
+			var tomato := Food.make("tomato", "hill", 2)
+			tomato.cut = cut
+			for fire in fires:
+				tomato = Food.cook(tomato, fire[0], fire[1])
+			var note := "%s %s" % [fires, cut]
+			t.near(tomato.bitter, 0.0, note + " bitter"); t.near(tomato.smoke_bitter, 0.0, note + " smoke")
+			t.near(tomato.kg, 2.0, note + " kg"); t.near(tomato.sharp, 10.0, note + " sharp"); t.near(tomato.sweet, 9.0, note + " sweet")
+	var part := Food.cook(Food.make("tomato", "hill", 2), "smoke", 40.0)
+	t.near(part.kg, 3.0, "still 40 s a kg"); t.near(part.sharp, 11.0, "and 1 Sharp a kg")
+
 func test_smoke_bitter_is_tracked_separately(t):
 	var burnt := Food.cook(Food.make("beef"), "smoke", 80.0)
 	t.near(burnt.bitter, 4.0, "bitter"); t.near(burnt.smoke_bitter, 4.0, "from smoke")
@@ -76,7 +91,7 @@ func test_wrong_parts_are_refused(t):
 	t.eq(Food.judge("parmy", parts.slice(0, 2), null, "mild", 0.0).pay, 0, "missing part")
 
 func test_a_bitter_plate_is_refused_by_mild_eaters(t):
-	var burnt := Food.cook(Food.make("tomato", "hill", 2), "smoke", 100.0)
+	var burnt := Food.cook(Food.make("tomato", "hill", 2), "flame", 30.0, false, false)
 	burnt.hot_until = 100.0
 	var parts := [Food.make("chicken"), Food.make("cheese"), burnt]
 	t.eq(Food.judge("parmy", parts, null, "mild", 0.0).result, "refused", "bitter")

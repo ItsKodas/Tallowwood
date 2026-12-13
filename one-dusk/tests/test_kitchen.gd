@@ -285,7 +285,7 @@ func test_lid_stops_the_cooking_but_heats(t):
 	t.near(potted(w).kg, 4.0, "kg"); t.near(potted(w).bitter, 0.0, "bitter")
 	accepted(t, w, "Sam", "lid", {"pot": "sauce", "on": false}, "lid off")
 	w.tick(40.0)
-	t.near(potted(w).kg, 3.0, "kg after"); t.near(potted(w).smoke_bitter, 2.0, "smoke after")
+	t.near(potted(w).kg, 3.0, "kg after"); t.near(potted(w).bitter, 0.0, "tomatoes take no smoke")
 
 func test_a_crate_is_hot_after_ten_lit_seconds(t):
 	var w := prep()
@@ -449,7 +449,7 @@ func test_fine_boils_twice_as_fast(t):
 		w.tick(25.0)
 		t.near(potted(w).kg, 7.0, "1 kg, %s" % style)
 
-func test_fine_burns_and_smokes_twice_as_fast(t):
+func test_fine_burns_twice_as_fast(t):
 	for style in {"": 1.0, "chunky": 1.0, "fine": 2.0}:
 		var speed: float = {"": 1.0, "chunky": 1.0, "fine": 2.0}[style]
 		var burning := chopped_in_pot(style)
@@ -457,7 +457,7 @@ func test_fine_burns_and_smokes_twice_as_fast(t):
 		t.near(potted(burning).bitter, speed, "burnt, " + style)
 		var smoking := chopped_in_pot(style, SMOKE_LOGS)
 		smoking.tick(20.0)
-		t.near(potted(smoking).smoke_bitter, speed, "smoked, " + style)
+		t.near(potted(smoking).kg, 8.0 - 0.5 * speed, "boiled on smoke, " + style); t.near(potted(smoking).bitter, 0.0, "no smoke in it, " + style)
 		var stirred := chopped_in_pot(style)
 		stirred.request("Sam", "stir", SAUCE)
 		stirred.tick(10.0)
@@ -592,7 +592,29 @@ func test_catching_shows_before_any_sweet_is_lost(t):
 			if seen_at < 0.0 and w.state.pots.sauce.says == CATCHING:
 				seen_at = potted(w).sweet
 			w.tick(0.25)
-		t.ok(seen_at > sweet - 1.0, "never stirred, %s: seen at %s of %s" % [style, seen_at, sweet])
+		t.near(seen_at, sweet, "never stirred, " + style)
+		t.ok(potted(w).sweet < sweet, "and it does burn, " + style)
+
+func test_sauce_is_too_wet_to_take_the_smoke(t):
+	var too_wet := "Too wet to take the smoke."
+	var w := prep()
+	hill_in_pot(w, SMOKE_LOGS)
+	t.eq(w.view_for_players().pots.sauce.says, too_wet, "raw")
+	w.tick(79.0)
+	t.eq(w.view_for_players().pots.sauce.says, too_wet, "part-boiled")
+	w.tick(1.0)
+	t.eq(w.view_for_players().pots.sauce.says, "Boiled right down.", "boiled down"); t.near(potted(w).bitter, 0.0, "no smoke in it")
+	var swapped := prep()
+	hill_in_pot(swapped, SMOKE_LOGS)
+	swapped.request("Alex", "feed", {"pot": "sauce", "log": "dry_gum"})
+	t.eq(swapped.state.pots.sauce.says, "", "coals")
+	swapped.request("Alex", "feed", {"pot": "sauce", "log": "dry_pine"})
+	t.eq(swapped.state.pots.sauce.says, CATCHING, "flame")
+	swapped.request("Alex", "feed", {"pot": "sauce", "log": "green_gum"})
+	t.eq(swapped.state.pots.sauce.says, too_wet, "back on smoke")
+	swapped.state.pots.sauce.fire.seconds_left = 1.0
+	swapped.tick(2.0)
+	t.eq(swapped.state.pots.sauce.says, "", "fire's out")
 
 func test_the_fire_going_out_stops_it_catching(t):
 	var w := prep()

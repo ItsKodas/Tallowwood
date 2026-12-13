@@ -6,20 +6,20 @@ const LONGEST_WAIT := 45.0
 # Targets this build misses, each with what test_nobody_is_spare or test_idle_targets measured. The targets haven't moved.
 # The slower ones are in targets/test_targets.gd.
 const KNOWN_SPARE := {
-	"evening 1 day 1 prep grower": 3, "evening 1 day 1 dusk cook": 5, "evening 1 day 2 prep grower": 3, "evening 1 day 3 dusk fire": 4,
-	"evening 2 day 2 prep cook": 1, "evening 2 day 2 dusk cook": 2, "evening 2 day 2 prep yard_boss": 3,
+	"evening 1 day 1 prep grower": 3, "evening 1 day 1 dusk cook": 2, "evening 1 day 2 prep grower": 3, "evening 1 day 3 dusk fire": 4,
+	"evening 2 day 2 prep cook": 1, "evening 2 day 2 dusk cook": 4, "evening 2 day 2 prep yard_boss": 3,
 }
 const KNOWN_WAITING := {
-	"prep grower": 69, "dusk grower": 62, "prep cook": 73, "dusk cook": 74, "prep fire": 66, "dusk fire": 61, "prep yard_boss": 72, "dusk yard_boss": 60,
+	"prep grower": 68, "dusk grower": 57, "prep cook": 74, "dusk cook": 70, "prep fire": 66, "dusk fire": 58, "prep yard_boss": 72, "dusk yard_boss": 57,
 }
 const KNOWN_LONG_WAITS := {
-	"prep grower": 120, "dusk grower": 93, "prep cook": 84, "dusk cook": 183, "prep fire": 82, "dusk fire": 104,
-	"prep builder": 117, "dusk builder": 107, "prep yard_boss": 118, "dusk yard_boss": 75,
+	"prep grower": 119, "dusk grower": 96, "prep cook": 84, "dusk cook": 101, "prep fire": 82, "dusk fire": 92,
+	"prep builder": 119, "dusk builder": 76, "prep yard_boss": 119, "dusk yard_boss": 75,
 }
 # The same waits averaged over the days, so one odd day can't hide the rest getting worse.
 const KNOWN_USUAL_LONG_WAITS := {
-	"prep grower": 89, "dusk grower": 61, "prep cook": 43, "dusk cook": 85, "prep fire": 57, "dusk fire": 51,
-	"prep builder": 68, "dusk builder": 45, "prep yard_boss": 93, "dusk yard_boss": 55,
+	"prep grower": 89, "dusk grower": 54, "prep cook": 47, "dusk cook": 72, "prep fire": 56, "dusk fire": 48,
+	"prep builder": 69, "dusk builder": 43, "prep yard_boss": 94, "dusk yard_boss": 51,
 }
 
 
