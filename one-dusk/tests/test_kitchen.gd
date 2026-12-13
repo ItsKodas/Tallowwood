@@ -336,6 +336,22 @@ func test_pot_refusals(t):
 	refused(t, w, "Jo", "load_pot", {}, "There's already something in the pot.", "pot full")
 	refused(t, w, "Jo", "pull_pot", {}, "Your hands are full.", "pull with full hands")
 
+func test_only_tomato_and_beef_go_in_the_pot(t):
+	for kind in ["chicken", "cheese", "bread", "pickle"]:
+		var w := prep()
+		accepted(t, w, "Sam", "take", {"crate": crates_of(w, kind)[0].id}, "take " + kind)
+		refused(t, w, "Sam", "load_pot", {}, "That doesn't go in the pot.", kind)
+	var w := prep()
+	accepted(t, w, "Jo", "pick", {"bed": "hill"}, "pick")
+	accepted(t, w, "Jo", "load_pot", {}, "tomato")
+	w.request("Jo", "pull_pot"); w.request("Jo", "put", {"spot": "shelf"})
+	w.request("Sam", "take", {"crate": crates_of(w, "beef")[0].id})
+	accepted(t, w, "Sam", "load_pot", {}, "beef")
+	w.request("Alex", "feed", {"log": "dry_pine"}); w.tick(10.0)
+	w.request("Sam", "pull_pot")
+	t.eq(held(w, "Sam").cooked, true, "beef is cooked")
+	accepted(t, w, "Sam", "load_pot", {}, "cooked beef goes back in")
+
 
 # Wood and fire.
 

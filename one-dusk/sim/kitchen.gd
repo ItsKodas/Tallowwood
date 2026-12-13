@@ -192,6 +192,8 @@ static func _load_pot(world: World, player: String, _args: Dictionary) -> String
 	var crate: Variant = _held_crate(state, player)
 	if crate == null:
 		return "You're not carrying a crate."
+	if not crate.kind in Tuning.POT_KINDS:
+		return "That doesn't go in the pot."
 	if state.pot.crate != null:
 		return "There's already something in the pot."
 	_set_down(state, player, "pot")
