@@ -26,7 +26,7 @@ static func start(evening: int, players: Dictionary, removed_job := "") -> World
 	return world
 
 
-# null for a snapshot from a build that kept its state differently, because half of one breaks later.
+# null if any part of it is missing or the wrong type, because half a state breaks later.
 static func from_snapshot(snapshot_state: Dictionary) -> World:
 	if not can_load(snapshot_state):
 		return null
@@ -35,11 +35,82 @@ static func from_snapshot(snapshot_state: Dictionary) -> World:
 	return world
 
 
-static func can_load(saved: Dictionary) -> bool:
-	var fresh := World.start(1, {}).state
-	return (saved.has_all(fresh.keys()) and saved.pots.has_all(fresh.pots.keys())
-		and saved.pots.values().all(func(pot): return pot.has_all(fresh.pots.sauce.keys()))
-		and saved.crates.values().all(func(crate): return crate.has_all(Food.make("pickle").keys())))
+static func can_load(saved: Variant) -> bool:
+	return is_like(saved, _example()) and _leads_somewhere(saved)
+
+
+# Whether a value has every part of the example, with the same types all the way down. Extra parts are fine.
+# In an example, a list holds one example of what goes in it, and a Callable checks a value itself.
+static func is_like(value: Variant, example: Variant) -> bool:
+	if example is Callable:
+		return example.call(value)
+	if typeof(value) != typeof(example):
+		return false
+	if value is Dictionary:
+		return not value.is_typed() and value.has_all(example.keys()) and example.keys().all(func(key): return is_like(value[key], example[key]))
+	if value is Array:
+		return example.is_empty() or value.all(func(item): return is_like(item, example[0]))
+	return true
+
+
+# A new world, plus one of everything that comes and goes. test_world.gd finds anything left out of here.
+static func _example() -> Dictionary:
+	var like := World.start(1, {"Sam": ""}).state
+	var names := [""]
+	var whole_crate := Food.make("pickle").merged({"where": "", "by": names}, true)
+	var crate := func(c): return is_like(c, whole_crate) and is_like(c.get("position", Vector2.ZERO), Vector2.ZERO)
+	var page: Dictionary = like.tonight
+	page.plates = [{"dish": "", "result": "", "flaw": "", "pay": 0, "says": "", "parts_by": names, "saved_by": "", "col": false}]
+	page.drove_on = [{"vehicle": "", "col": false, "diners": 0}]
+	page.left_hungry = [{"vehicle": "", "col": false, "order": ""}]
+	page.patches = [{"vehicle": "", "col": false, "by": ""}]
+	like.last_night = _maybe_empty(page)
+	like.players = _each(TYPE_STRING, like.players.Sam.merged({"holding": _nothing_or({"what": "", "id": 0})}, true))
+	like.crates = _each(TYPE_INT, crate)
+	like.plates = _each(TYPE_INT, {"id": 0, "dish": "", "parts": [crate], "splash": _nothing_or(crate), "by": names, "where": ""})
+	like.rack = [{"id": 0, "heat": "", "label": "", "by": names}]
+	like.builds = [{"what": "", "cell": Vector2i.ZERO, "by": ""}]
+	for pot in like.pots.values():
+		pot.crate = _nothing_or(0)
+		pot.fire.by = names
+	for counts in ["guess", "crowd"]:
+		like.forecast[counts] = _maybe_empty(like.forecast[counts])
+	var coming: Dictionary = like.yard.coming[0]
+	var arrived := coming.merged({"id": 0, "square": 0, "seconds_left": 0.0})
+	arrived.erase("arrives")
+	like.yard.vehicles = [arrived]
+	like.yard.diners = [{"id": 0, "vehicle": 0, "want": "", "says": "", "bench": false, "patience": 0.0, "served": false}]
+	like.yard.orders = [0]
+	like.yard.bell.held = [0]
+	return like
+
+
+static func _nothing_or(example: Variant) -> Callable:
+	return func(value): return value == null or is_like(value, example)
+
+
+static func _maybe_empty(example: Dictionary) -> Callable:
+	return func(value): return is_like(value, {}) and (value.is_empty() or is_like(value, example))
+
+
+static func _each(key_type: int, example: Variant) -> Callable:
+	return func(value):
+		return is_like(value, {}) and value.keys().all(func(key): return typeof(key) == key_type and is_like(value[key], example))
+
+
+# Everything named by its id is there, and there's a forecast if that day has one. Only for a state that's like _example().
+static func _leads_somewhere(saved: Dictionary) -> bool:
+	var yard: Dictionary = saved.yard
+	var vehicles: Array = yard.vehicles.map(func(v): return v.id)
+	var diners: Array = yard.diners.map(func(d): return d.id)
+	var things := {"crate": saved.crates, "plate": saved.plates}
+	var has_forecast := Evenings.DAYS.has([saved.evening, saved.day])
+	return (saved.pots.values().all(func(pot): return pot.crate == null or saved.crates.has(pot.crate))
+		and saved.players.values().all(func(p): return p.holding == null or things.get(p.holding.what, {}).has(p.holding.id))
+		and things.values().all(func(list): return list.keys().all(func(id): return list[id].id == id))
+		and yard.diners.all(func(d): return vehicles.has(d.vehicle))
+		and (yard.orders + yard.bell.held).all(func(id): return diners.has(id))
+		and saved.forecast.guess.is_empty() != has_forecast and saved.forecast.crowd.is_empty() != has_forecast)
 
 
 func snapshot() -> Dictionary:
