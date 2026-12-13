@@ -28,7 +28,7 @@ const MORNING_BEEF := 1
 const MORNING_CHICKEN := 1
 const MORNING_CHEESE := 1
 const MORNING_BREAD := 2
-const MORNING_DRY_GUM := 8
+const MORNING_DRY_GUM := 12
 const MORNING_DRY_PINE := 8
 const MORNING_GREEN_GUM := 4
 const MORNING_PLANKS := 8
@@ -91,7 +91,7 @@ const WORD_VERY := 4.5
 
 # Days and clock.
 const LAST_DAY := 3
-const PREP_SECONDS := 180.0
+const PREP_SECONDS := 150.0
 const DUSK_SECONDS := 240.0
 const ARRIVAL_SECONDS := 170.0
 const ROAD_WAIT_SECONDS := 40.0
@@ -123,7 +123,6 @@ const STEP_SECONDS := 0.25
 # The yard's smaller rules.
 const MIN_CROWD_PLAYERS := 2
 const MAX_CROWD_PLAYERS := 6
-const RADIO_FROM_SECONDS := 60.0
 const SIGN_ARRIVES_SECONDS := 100.0
 const SIGN_DINERS := 2
 const BELL_HOLD_SECONDS := 60.0

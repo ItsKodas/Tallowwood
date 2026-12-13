@@ -13,12 +13,17 @@ func prep() -> World:
 	return w
 
 func to_dusk(w: World) -> World:
-	while w.state.phase != "dusk":
-		everyone_ready(w)
+	for press in 3:
+		if w.state.phase != "dusk":
+			everyone_ready(w)
 	return w
 
 func dusk() -> World:
 	return to_dusk(World.start(1, CREW))
+
+# Dusk ends early once nobody's left to come (R34), so this keeps it going to the last second.
+func keep_dusk_going(w: World) -> void:
+	w.state.yard.coming.append(Evenings.day(1, 1, 5).vehicles.back().merged({"arrives": 239.0, "number": 99, "col": false, "from_sign": false, "loose": false}, true))
 
 func next_prep(w: World) -> void:
 	to_dusk(w)
@@ -319,6 +324,7 @@ func test_an_unpatched_vehicle_stays_40_seconds_longer(t):
 	var parked := with_loose_parked()
 	var w: World = parked.w
 	var id: int = parked.id
+	keep_dusk_going(w)
 	finish(w, parked.diners)
 	w.tick(Tuning.LEAVE_AFTER_SECONDS + Tuning.LOOSE_BOARD_EXTRA_SECONDS - 1.0)
 	t.eq(vehicle_ids(w).has(id), true, "still there at 84 s")
@@ -329,6 +335,7 @@ func test_patch_pays_10_and_frees_the_spot(t):
 	var parked := with_loose_parked()
 	var w: World = parked.w
 	var id: int = parked.id
+	keep_dusk_going(w)
 	finish(w, parked.diners)
 	var money: int = w.state.money
 	w.take_events()
@@ -398,6 +405,7 @@ func test_patch_refuses_bad_input(t):
 func test_patching_while_waiting_does_not_cut_a_stay_short(t):
 	var parked := with_loose_parked()
 	var w: World = parked.w
+	keep_dusk_going(w)
 	finish(w, parked.diners)
 	w.tick(60.0)
 	accepted(t, w, "Jo", "patch", {"vehicle": parked.id}, "patched with 25 s to go")

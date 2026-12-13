@@ -40,7 +40,6 @@ func test_bots_can_end_the_prep_early(t):
 	var days := BotEvening.play(1, 5, func(bot): bot.ready_early = true)
 	for day in days:
 		t.ok(day.prep_seconds < Tuning.PREP_SECONDS, "day %d prep took %d s" % [day.day, day.prep_seconds])
-		t.ok(day.prep_seconds > Tuning.RADIO_FROM_SECONDS, "day %d still heard the radio" % day.day)
 		t.ok(day.takings > 0, "day %d takings" % day.day)
 
 # Over the network, requests arrive late, answers don't come back, and views are a little old.
@@ -53,7 +52,9 @@ func test_bots_cope_without_answers(t):
 	var on_the_way := []
 	var accepted := 0
 	var refused := 0
-	while world.state.day == 1:
+	for look in int((Tuning.PREP_SECONDS + Tuning.DUSK_SECONDS + 10.0) * 4):
+		if world.state.day > 1:
+			break
 		var view := world.view_for_players()
 		var before := view.hash()
 		for request in on_the_way:

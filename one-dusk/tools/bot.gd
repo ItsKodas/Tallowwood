@@ -452,10 +452,7 @@ static func _laying(heat: String, label: String) -> Dictionary:
 # Yard Boss.
 
 func _answer_radio() -> Dictionary:
-	var walk := 0.0 if _at == "radio" else WALK_SECONDS
-	if _view.forecast.heard_by != "" or _view.clock + walk + HANDS_SECONDS < Tuning.RADIO_FROM_SECONDS:
-		return {}
-	return _idea("answer_radio", {}, "radio")
+	return {} if _view.forecast.heard_by != "" else _idea("answer_radio", {}, "radio")
 
 
 func _pass_on_board() -> Dictionary:

@@ -79,6 +79,12 @@ static func step(world: World, seconds: float) -> void:
 	_arrive(world, world.state.clock + seconds)
 
 
+# Nobody left to serve and no vehicle still to come. Anyone parked is only waiting out their last seconds.
+static func is_finished(state: Dictionary) -> bool:
+	var yard: Dictionary = state.yard
+	return yard.coming.is_empty() and yard.vehicles.all(func(v): return v.square > 0) and yard.diners.all(_is_done)
+
+
 static func hide_secrets(view: Dictionary) -> void:
 	# Once the evening is over, a forecast would tip players off about a bonus day.
 	for key in ["crowd", "radio"] + (["weather", "guess"] if view.over else []):
@@ -110,8 +116,6 @@ static func _plan_day(state: Dictionary) -> void:
 
 static func _answer_radio(world: World, player: String, _args: Dictionary) -> Variant:
 	var forecast: Dictionary = world.state.forecast
-	if world.state.clock < Tuning.RADIO_FROM_SECONDS - Tuning.TOLERANCE:
-		return "Nothing but static yet."
 	if forecast.heard_by != "":
 		return "%s already caught the news." % forecast.heard_by
 	forecast.heard_by = player

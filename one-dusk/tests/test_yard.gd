@@ -17,8 +17,9 @@ func prep() -> World:
 	return w
 
 func to_dusk(w: World) -> World:
-	while w.state.phase != "dusk":
-		everyone_ready(w)
+	for press in 3:
+		if w.state.phase != "dusk":
+			everyone_ready(w)
 	return w
 
 func dusk() -> World:
@@ -29,6 +30,10 @@ func dusk_with_sign(line: String, board: Array) -> World:
 	w.request("Robin", "set_sign", {"line": line})
 	w.request("Robin", "set_board", {"dishes": board})
 	return to_dusk(w)
+
+# Dusk ends early once nobody's left to come (R34), so this keeps it going to the last second.
+func keep_dusk_going(w: World) -> void:
+	w.state.yard.coming.append(Evenings.day(1, 1, 5).vehicles.back().merged({"arrives": 239.0, "number": 99, "col": false, "from_sign": false, "loose": false}, true))
 
 func end_dusk(w: World) -> void:
 	w.tick(Tuning.DUSK_SECONDS - w.state.clock)
@@ -207,6 +212,7 @@ func test_two_vehicles_cannot_overlap(t):
 func test_drives_on_when_ignored(t):
 	var w := dusk()
 	w.state.yard.coming = [w.state.yard.coming[0]]
+	keep_dusk_going(w)
 	w.tick(39.75)
 	t.eq(w.state.yard.vehicles.size(), 1, "still waiting"); t.eq(events_of(w, "drove_on"), [], "not yet")
 	var id: int = w.state.yard.vehicles[0].id
@@ -226,6 +232,7 @@ func test_drives_on_when_ignored(t):
 func test_patience_runs_out(t):
 	var w := dusk()
 	var diners := park_ute(w, ["mild", "light"])
+	keep_dusk_going(w)
 	w.request("Jo", "take_order", {"diner": diners[0].id})
 	t.near(diners[0].patience, 90.0, "starts when parked")
 	w.tick(89.75)
@@ -247,6 +254,7 @@ func test_patience_runs_out(t):
 func test_vehicle_leaves_45_seconds_after_its_last_diner(t):
 	var w := dusk()
 	var diners := park_ute(w, ["hearty", "mild"])
+	keep_dusk_going(w)
 	feed(w, "hearty", diners[0].id)
 	w.tick(60.0)
 	t.eq(w.state.yard.vehicles.size(), 1, "waits for the second")
@@ -802,22 +810,79 @@ func test_sign_rules(t):
 	t.eq(w.state.yard.sign.lit, false, "and the next dusk")
 
 
+# Dusk ends early once there's nothing left to do (R34).
+
+# Parks one ute as the last to come, with one diner who has ordered.
+func one_diner_left() -> Dictionary:
+	var w := dusk()
+	var diner: Dictionary = park_ute(w, ["mild"])[0]
+	w.request("Robin", "take_order", {"diner": diner.id})
+	return {"w": w, "diner": diner.id}
+
+func test_dusk_ends_once_the_last_diner_is_served(t):
+	var left := one_diner_left()
+	var w: World = left.w
+	w.tick(5.0)
+	t.eq(w.state.phase, "dusk", "still one to feed")
+	plate_up(w, "Sam", "parmy", parmy_with(w, {}))
+	serve(w, "Sam", left.diner)
+	w.tick(0.25)
+	t.eq(w.state.phase, "pause", "done, though the ute is still parked"); t.eq(w.state.day, 2, "on to the next day")
+	t.eq(w.state.last_night.takings, 16, "the night counts"); t.ok(w.state.now < 10.0, "well before 240 s")
+
+func test_dusk_ends_once_the_last_diner_gives_up(t):
+	var left := one_diner_left()
+	var w: World = left.w
+	w.tick(89.0)
+	t.eq(w.state.phase, "dusk", "still waiting")
+	w.tick(2.0)
+	t.eq(w.state.phase, "pause", "nobody left"); t.eq(w.state.last_night.left_hungry.size(), 1, "one went hungry")
+
+func test_dusk_waits_for_vehicles_still_to_come(t):
+	var left := one_diner_left()
+	var w: World = left.w
+	var late := a_planned("ute")
+	late.arrives = 50.0
+	w.state.yard.coming = [late]
+	plate_up(w, "Sam", "parmy", parmy_with(w, {}))
+	serve(w, "Sam", left.diner)
+	w.tick(45.0)
+	t.eq(w.state.phase, "dusk", "one on the way")
+	w.tick(40.0)
+	t.eq(w.state.phase, "dusk", "one on the road, waiting for a spot")
+	w.tick(10.0)
+	t.eq(w.state.phase, "pause", "they drove on"); t.eq(w.state.last_night.drove_on.size(), 1, "recorded")
+
+func test_dusk_still_stops_at_240_seconds(t):
+	var left := one_diner_left()
+	var w: World = left.w
+	w.state.yard.diners[0].patience = 999.0
+	w.tick(239.5)
+	t.eq(w.state.phase, "dusk", "to the end")
+	w.tick(0.5)
+	t.eq(w.state.phase, "pause", "time's up")
+
+func test_diners_on_hold_keep_dusk_going(t):
+	var w := dusk()
+	w.request("Robin", "bell")
+	var diner: Dictionary = park_ute(w, ["mild"])[0]
+	w.request("Robin", "take_order", {"diner": diner.id})
+	w.tick(5.0)
+	t.eq(w.state.phase, "dusk", "held, not forgotten")
+
+
 # The radio and Col.
 
 func test_radio_timing(t):
 	var w := World.start(1, CREW)
 	refused(t, w, "Alex", "answer_radio", {}, "Nothing moves until everyone's ready.", "pause")
 	everyone_ready(w)
-	w.tick(59.75)
-	refused(t, w, "Alex", "answer_radio", {}, "Nothing but static yet.", "early")
-	w.tick(0.25)
-	t.eq(w.request("Alex", "answer_radio"), {"ok": true, "why": Evenings.DAYS[[1, 1]].radio}, "the news")
+	t.eq(w.request("Alex", "answer_radio"), {"ok": true, "why": Evenings.DAYS[[1, 1]].radio}, "the news, from the start")
 	for player in ["Jo", "Alex"]:
 		refused(t, w, player, "answer_radio", {}, "Alex already caught the news.", "once a day")
 	to_dusk(w)
 	refused(t, w, "Jo", "answer_radio", {}, "Too late for that, it's dusk.", "dusk")
 	end_dusk(w); everyone_ready(w)
-	w.tick(60.0)
 	t.eq(w.request("Jo", "answer_radio"), {"ok": true, "why": Evenings.DAYS[[1, 2]].radio}, "new day, new news")
 
 func cols_diner(w: World, want: String) -> int:

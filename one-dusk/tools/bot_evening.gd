@@ -8,6 +8,8 @@ const NAMES := ["Sam", "Alex", "Jo", "Kit", "Robin", "Lee"]
 const PARTS := ["prep", "dusk"]
 const RESULTS := ["hit", "miss", "flawed", "refused"]
 const LOOKS_PER_SECOND := 4.0
+# Room for the pause too, so a bot that never gets ready can't hold a run up forever.
+const LONGEST_DAY_SECONDS := Tuning.PREP_SECONDS + Tuning.DUSK_SECONDS + 30.0
 
 
 func _initialize() -> void:
@@ -33,7 +35,7 @@ static func play(evening: int, players: int, set_up_bot := Callable()) -> Array[
 		if set_up_bot.is_valid():
 			set_up_bot.call(bots[player])
 	var pages: Array[Dictionary] = []
-	while not world.state.over:
+	for day in world.state.last_day:
 		pages.append(_play_day(world, crew, bots))
 	return pages
 
@@ -49,7 +51,9 @@ static func _play_day(world: World, crew: Dictionary, bots: Dictionary) -> Dicti
 		page.crew[player] = {"badge": crew[player]}
 		for part in PARTS:
 			page.crew[player][part] = {"actions": {}, "refused": {}, "idle": 0.0, "watching": 0.0}
-	while world.state.day == day:
+	for look in int(LONGEST_DAY_SECONDS * LOOKS_PER_SECOND):
+		if world.state.day != day:
+			break
 		_one_look(world, crew, bots, page)
 		if world.state.phase == "prep":
 			page.prep_seconds += 1.0 / LOOKS_PER_SECOND

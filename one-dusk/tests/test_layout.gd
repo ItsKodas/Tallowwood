@@ -56,7 +56,9 @@ func test_everything_can_be_reached_on_foot(t):
 	var open := all_cells().filter(func(cell): return Layout.what_is_at(cell) == "")
 	var reached := {open[0]: true}
 	var queue := [open[0]]
-	while not queue.is_empty():
+	for look in open.size():
+		if queue.is_empty():
+			break
 		var cell: Vector2i = queue.pop_back()
 		for step in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 			if open.has(cell + step) and not reached.has(cell + step):
@@ -72,7 +74,9 @@ func test_a_full_bench_area_leaves_everything_reachable(t):
 	var open := all_cells().filter(func(cell): return Layout.what_is_at(cell) == "" and not Layout.BENCH_AREA.has_point(cell))
 	var reached := {open[0]: true}
 	var queue := [open[0]]
-	while not queue.is_empty():
+	for look in open.size():
+		if queue.is_empty():
+			break
 		var cell: Vector2i = queue.pop_back()
 		for step in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 			if open.has(cell + step) and not reached.has(cell + step):

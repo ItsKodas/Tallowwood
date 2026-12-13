@@ -20,6 +20,18 @@ func prep(evening := 1) -> World:
 func play_to_pause(w: World) -> void:
 	w.tick(Tuning.PREP_SECONDS + Tuning.DUSK_SECONDS)
 
+# Dusk ends early once nobody's left to come (R34), so this keeps it going to the last second.
+func keep_dusk_going(w: World) -> void:
+	w.state.yard.coming.append(Evenings.day(1, 1, 5).vehicles.back().merged({"arrives": 239.0, "number": 99, "col": false, "from_sign": false, "loose": false}, true))
+
+# Straight to dusk, with this long left of it.
+func late_dusk(seconds_left: float) -> World:
+	var w := prep()
+	everyone_ready(w)
+	keep_dusk_going(w)
+	w.tick(Tuning.DUSK_SECONDS - seconds_left)
+	return w
+
 func next_day(w: World) -> void:
 	play_to_pause(w)
 	everyone_ready(w)
@@ -69,14 +81,15 @@ func test_everyone_starts_with_a_plan(t):
 func test_day_runs_on_the_clock(t):
 	var w := prep()
 	t.eq(w.state.phase, "prep", "prep")
-	w.tick(179.0)
+	w.tick(149.0)
 	t.eq(w.state.phase, "prep", "still prep")
 	w.tick(1.0)
 	t.eq(w.state.phase, "dusk", "dusk"); t.near(w.state.clock, 0.0, "clock restarts")
+	keep_dusk_going(w)
 	w.tick(240.0)
 	t.eq(w.state.phase, "pause", "pause"); t.eq(w.state.day, 2, "day about to start")
 	w.tick(1000.0)
-	t.eq(w.state.phase, "pause", "waits"); t.near(w.state.clock, 0.0, "stopped"); t.near(w.state.now, 420.0, "now")
+	t.eq(w.state.phase, "pause", "waits"); t.near(w.state.clock, 0.0, "stopped"); t.near(w.state.now, 390.0, "now")
 	var old_ids: Array = w.state.crates.keys()
 	ready(w, "Sam"); ready(w, "Alex")
 	t.eq(w.state.phase, "pause", "Jo isn't ready")
@@ -119,8 +132,8 @@ func test_small_ticks_and_big_ticks_agree(t):
 	for w: World in [big, small]:
 		hill_in_pot(w)
 		w.request("Sam", "stir")
-	big.tick(180.0)
-	for i in 1800:
+	big.tick(160.0)
+	for i in 1600:
 		small.tick(0.1)
 	t.eq(small.state.phase, "dusk", "small ticks reach dusk on time"); t.eq(big.state.phase, "dusk", "big")
 	for key in ["kg", "sweet", "sharp", "bitter"]:
@@ -183,7 +196,7 @@ func test_old_food_goes_but_pickle_wood_and_planks_stay(t):
 	var first_beef: int = crates_of(w, "beef")[0].id
 	next_day(w)
 	t.eq(crates_of(w, "beef").size(), 2, "yesterday's beef is still good")
-	t.eq(w.state.wood, {"dry_gum": 16, "dry_pine": 16, "green_gum": 8, "planks": 16}, "wood adds up")
+	t.eq(w.state.wood, {"dry_gum": 24, "dry_pine": 16, "green_gum": 8, "planks": 16}, "wood adds up")
 	next_day(w)
 	t.eq(w.state.crates.has(first_beef), false, "two days is enough")
 	t.eq(crates_of(w, "beef").size(), 2, "beef on day 3"); t.eq(crates_of(w, "bread").size(), 4, "bread on day 3")
@@ -456,7 +469,7 @@ func test_laid_fires_burn_their_time(t):
 		refused(t, w, "Jo", "light", {"fire": bundle.id}, "That fire isn't on the rack.", "twice")
 	var after := prep()
 	light_fire(after, "Alex", SMOKE_LOGS)
-	t.eq(after.state.wood, {"dry_gum": 8, "dry_pine": 6, "green_gum": 2, "planks": 8}, "wood used")
+	t.eq(after.state.wood, {"dry_gum": 12, "dry_pine": 6, "green_gum": 2, "planks": 8}, "wood used")
 
 func test_everyday_fire(t):
 	for log in {"dry_gum": "coals", "dry_pine": "flame", "green_gum": "smoke"}:
@@ -499,8 +512,7 @@ func test_fire_dies(t):
 	t.near(potted(w).kg, 5.0, "no more cooking"); t.eq(w.take_events(), [], "no more events")
 
 func test_last_nights_stir_is_forgotten(t):
-	var w := prep()
-	w.tick(410.0)
+	var w := late_dusk(10.0)
 	hill_in_pot(w)
 	w.tick(9.0)
 	w.request("Sam", "stir"); w.tick(1.0)
@@ -511,8 +523,7 @@ func test_last_nights_stir_is_forgotten(t):
 	t.near(potted(w).bitter, before + 0.5, "burns from the start")
 
 func test_nothing_is_hot_the_next_morning(t):
-	var w := prep()
-	w.tick(390.0)
+	var w := late_dusk(30.0)
 	hill_in_pot(w)
 	w.tick(29.0)
 	w.request("Sam", "pull_pot"); w.request("Sam", "load_pot")
