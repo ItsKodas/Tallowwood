@@ -33,8 +33,13 @@ class Checker:
 
 	func near(a, b, note := "") -> void:
 		checks += 1
-		if absf(float(a) - float(b)) > 0.001:
+		if not _is_number(a) or not _is_number(b):
+			failures.append("%s: near needs numbers, got %s and %s" % [note, str(a), str(b)])
+		elif not (absf(a - b) <= 0.001):
 			failures.append("%s: expected about %s, got %s" % [note, str(b), str(a)])
+
+	func _is_number(value) -> bool:
+		return typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT
 
 	func ok(value, note := "") -> void:
 		checks += 1
@@ -49,7 +54,10 @@ var _failed := 0
 
 func _initialize() -> void:
 	OS.add_logger(_catcher)
-	for path in _test_files():
+	var files := _test_files()
+	if files.is_empty():
+		_fail("no test files found in %s" % TEST_DIR)
+	for path in files:
 		await _run_file(path)
 	OS.remove_logger(_catcher)
 	print("%d passed, %d failed" % [_passed, _failed])

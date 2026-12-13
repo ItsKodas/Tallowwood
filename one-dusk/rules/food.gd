@@ -73,7 +73,7 @@ static func words(crate: Dictionary) -> String:
 	var s := strength(crate)
 	var said: Array[String] = []
 	var order := Tuning.TASTES.duplicate()
-	order.sort_custom(func(a, b): return s[a] > s[b])
+	order.sort_custom(func(a, b): return s[a] > s[b] or (s[a] == s[b] and Tuning.TASTES.find(a) < Tuning.TASTES.find(b)))
 	for taste in order:
 		var level := _level_word(s[taste])
 		if level != "":
