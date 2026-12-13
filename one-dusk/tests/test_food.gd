@@ -1,0 +1,75 @@
+func sauce(bed: String, ripeness: int) -> Dictionary:
+	var raw := Food.make("tomato", bed, ripeness)
+	var c := Food.cook(raw, "flame", (raw.kg - 2.0) * 15.0)
+	c.hot_until = 100.0
+	return c
+
+func test_boiling_hill_sauce(t):
+	var s := Food.strength(sauce("hill", 2))
+	t.near(s.sweet, 4.0, "sweet"); t.near(s.sharp, 5.0, "sharp"); t.near(s.savoury, 2.0, "savoury")
+
+func test_creek_sauce_goes_heavy_when_picked_late(t):
+	var sides := [Food.make("chicken"), Food.make("cheese")]
+	t.eq(Food.judge("parmy", sides + [sauce("creek", 2)], null, "mild", 0.0).result, "hit", "ripeness 2")
+	t.eq(Food.judge("parmy", sides + [sauce("creek", 3)], null, "mild", 0.0).flaw, "heavy", "ripeness 3")
+
+func test_pickle_saves_a_heavy_plate(t):
+	var parts := [Food.make("chicken"), Food.make("cheese"), sauce("creek", 3)]
+	t.eq(Food.judge("parmy", parts, Food.make("pickle"), "mild", 0.0).pay, 16, "saved")
+
+func test_fire_changes_who_wants_the_roll(t):
+	for fire in {"smoke": 80.0, "flame": 30.0}:
+		var beef := Food.cook(Food.make("beef"), fire, {"smoke": 80.0, "flame": 30.0}[fire])
+		beef.hot_until = 100.0
+		var parts := [beef, Food.make("bread"), sauce("hill", 2)]
+		t.eq(Food.judge("roll", parts, null, "smoky", 0.0).result, "hit" if fire == "smoke" else "miss", fire)
+		t.eq(Food.judge("roll", parts, null, "hearty", 0.0).result, "miss" if fire == "smoke" else "hit", fire)
+
+func test_salad_needs_creek_and_pickle(t):
+	var parts := [Food.make("tomato", "creek", 1), Food.make("pickle"), Food.make("bread")]
+	t.eq(Food.judge("salad", parts, null, "light", 999.0).pay, 16, "never cold")
+	parts[0] = Food.make("tomato", "hill", 1)
+	t.eq(Food.judge("salad", parts, null, "light", 0.0).result, "refused", "hill isn't juicy")
+
+func test_lid_burning_and_cold(t):
+	var raw := Food.make("tomato", "hill", 1)
+	t.near(Food.cook(raw, "smoke", 60.0, true).bitter, 0.0, "lid blocks smoke")
+	t.near(Food.cook(raw, "flame", 30.0, false, false).bitter, 3.0, "unstirred burns")
+	var parts := [Food.make("chicken"), Food.make("cheese"), sauce("hill", 2)]
+	t.eq(Food.judge("parmy", parts, null, "mild", 101.0).flaw, "cold", "past hot_until")
+
+func test_make_follows_the_crate_table(t):
+	var creek := Food.make("tomato", "creek", 5)
+	t.near(creek.kg, 8.0, "creek kg"); t.near(creek.sweet, 14.0, "sweet"); t.near(creek.sharp, 6.0, "sharp")
+	t.eq(creek.portions, 8, "portions"); t.eq(creek.cooked, false, "raw")
+	var beef := Food.make("beef")
+	t.near(beef.savoury, 8.0, "beef savoury"); t.near(beef.rich, 8.0, "beef rich")
+
+func test_cooking_keeps_the_original_and_never_goes_under_two_kg(t):
+	var raw := Food.make("tomato", "hill", 3)
+	var cooked := Food.cook(raw, "flame", 600.0)
+	t.near(raw.kg, 4.0, "original untouched"); t.eq(raw.cooked, false, "original raw")
+	t.near(cooked.kg, 2.0, "floor"); t.eq(cooked.cooked, true, "cooked")
+	t.near(cooked.hot_until, 0.0, "cooking leaves hot_until alone")
+
+func test_smoke_bitter_is_tracked_separately(t):
+	var burnt := Food.cook(Food.make("beef"), "smoke", 80.0)
+	t.near(burnt.bitter, 4.0, "bitter"); t.near(burnt.smoke_bitter, 4.0, "from smoke")
+	var scorched := Food.cook(Food.make("tomato", "hill", 1), "flame", 30.0, false, false)
+	t.near(scorched.smoke_bitter, 0.0, "burning is not smoke")
+
+func test_wrong_parts_are_refused(t):
+	var parts := [Food.make("chicken"), Food.make("cheese"), Food.make("tomato", "hill", 2)]
+	t.eq(Food.judge("parmy", parts, null, "mild", 0.0).result, "refused", "raw tomato isn't a sauce")
+	t.eq(Food.judge("parmy", parts.slice(0, 2), null, "mild", 0.0).pay, 0, "missing part")
+
+func test_a_bitter_plate_is_refused_by_mild_eaters(t):
+	var burnt := Food.cook(Food.make("tomato", "hill", 2), "smoke", 100.0)
+	burnt.hot_until = 100.0
+	var parts := [Food.make("chicken"), Food.make("cheese"), burnt]
+	t.eq(Food.judge("parmy", parts, null, "mild", 0.0).result, "refused", "bitter")
+
+func test_words_use_strength_not_points(t):
+	t.eq(Food.words(sauce("hill", 2)), "very sharp, quite sweet, a bit savoury", "sauce")
+	t.eq(Food.words(Food.make("tomato", "creek", 1)), "a bit sharp", "weak creek")
+	t.eq(Food.words(Food.make("bread")), "a bit sweet, a bit savoury", "bread")

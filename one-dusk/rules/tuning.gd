@@ -1,0 +1,105 @@
+class_name Tuning
+extends RefCounted
+
+const TASTES := ["sweet", "sharp", "savoury", "rich", "bitter"]
+
+# Crates: points in TASTES order are totals for the crate.
+const CRATE_PORTIONS := 8
+const STOCK_KG := {"beef": 4.0, "chicken": 3.0, "cheese": 2.0, "bread": 2.0, "pickle": 2.0}
+const STOCK_POINTS := {
+	"beef": [0.0, 0.0, 8.0, 8.0, 0.0],
+	"chicken": [0.0, 0.0, 8.0, 0.0, 0.0],
+	"cheese": [0.0, 0.0, 4.0, 10.0, 0.0],
+	"bread": [2.0, 0.0, 2.0, 0.0, 0.0],
+	"pickle": [2.0, 8.0, 0.0, 0.0, 0.0],
+}
+const TOMATO_KG := {"hill": 4.0, "creek": 8.0}
+const TOMATO_SWEET := [6.0, 8.0, 10.0, 12.0, 14.0]
+const TOMATO_SHARP := [14.0, 12.0, 10.0, 8.0, 6.0]
+const TOMATO_SAVOURY := 4.0
+const RIPENESS_MIN := 1
+const RIPENESS_MAX := 5
+
+const HILL_BED_CRATES := 2
+const CREEK_BED_CRATES := 4
+
+# Each morning (food is thrown out after two days; wood and planks are kept).
+const MORNING_BEEF := 1
+const MORNING_CHICKEN := 1
+const MORNING_CHEESE := 1
+const MORNING_BREAD := 2
+const MORNING_DRY_GUM := 8
+const MORNING_DRY_PINE := 8
+const MORNING_GREEN_GUM := 4
+const MORNING_PLANKS := 8
+const START_PICKLE := 1
+const PICKLE_CROCK_DAY := 3
+const PICKLE_CROCK_CRATES := 1
+const YARD_BOSS_CARRIES := 2
+const BUILDER_CARRIES := 3
+
+const START_MONEY := 40
+const EXTRA_PLANKS := 4
+const EXTRA_PLANKS_COST := 12
+const EXTRA_BEEF_COST := 16
+
+# Fire.
+const FIRE_SECONDS_PER_KG := {"flame": 15.0, "coals": 25.0, "smoke": 40.0}
+const MIN_KG := 2.0
+const SHARP_LOST_PER_KG := 1.0
+const BURN_SECONDS := 10.0
+const SMOKE_BITTER_SECONDS := 20.0
+const LID_REHEAT_SECONDS := 10.0
+const HOT_SECONDS := 60.0
+const HOT_MIN_LIT_SECONDS := 10.0
+
+const LAID_FIRE_LOGS := 4
+const LAID_FIRE_SECONDS := {"coals": 120.0, "flame": 90.0, "smoke": 160.0}
+const EVERYDAY_LOG_SECONDS := 45.0
+
+# Wants.
+const BITTER_PRESENT := 0.5
+const SMOKY_BITTER := 2.0
+const HEARTY_SAVOURY := 4.0
+const HEARTY_RICH := 3.0
+const MILD_SWEET := 4.0
+const MILD_RICH := 3.0
+const MILD_SAVOURY_UNDER := 4.0
+const LIGHT_JUICY_KG := 5.0
+const LIGHT_SHARP := 2.0
+const LIGHT_MAX_TASTE := 4.0
+const LIGHT_REFUSES_RICH := 3.0
+
+# Flaws.
+const HEAVY_RICH := 3.0
+const HEAVY_SHARP_FRACTION := 0.5
+const HARSH_BITTER := 2.0
+const HARSH_SWEET_FACTOR := 2.0
+const WATERY_BELOW := 3.0
+
+# Pay.
+const PAY_HIT := 16
+const PAY_MISS := 4
+const PAY_REFUSED := 0
+
+# Words for taste strength.
+const WORD_A_BIT := 1.0
+const WORD_QUITE := 2.5
+const WORD_VERY := 4.5
+
+# Days and clock.
+const LAST_DAY := 3
+const PREP_SECONDS := 180.0
+const DUSK_SECONDS := 240.0
+const ARRIVAL_SECONDS := 170.0
+const ROAD_WAIT_SECONDS := 40.0
+const LEAVE_AFTER_SECONDS := 45.0
+const DINER_WAIT_SECONDS := 90.0
+
+# Yard and builds.
+const YARD_SQUARES := 8
+const BENCH_PLANKS := 4
+const BENCH_SEATS := 3
+const BENCH_EXTRA_WAIT_SECONDS := 30.0
+const PARKING_PLANKS := 8
+const PARKING_SQUARES := 3
