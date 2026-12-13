@@ -10,11 +10,11 @@ const NAMES := ["Sam", "Alex", "Jo", "Kit", "Robin", "Lee"]
 const PARTS := ["prep", "dusk"]
 const RESULTS := ["hit", "miss", "flawed", "refused"]
 const LOOKS_PER_SECOND := 4.0
-# Room for the pause too, so a bot that never gets ready can't hold a run up forever.
 const SEED := 20261214
 const RUNS := 20
 const EVENINGS := [1, 2]
 const JOBS := ["grower", "cook", "fire", "builder", "yard_boss"]
+# Room for the pause too, so a bot that never gets ready can't hold a run up forever.
 const LONGEST_DAY_SECONDS := Tuning.PREP_SECONDS + Tuning.DUSK_SECONDS + 30.0
 
 
@@ -128,7 +128,7 @@ static func _average(numbers: Array) -> float:
 
 
 static func _list(tally: Dictionary) -> String:
-	return ", ".join(tally.keys().map(func(name): return "%s %d" % [name, tally[name]]))
+	return ", ".join(tally.keys().map(func(name): return "%s %s" % [name, tally[name]]))
 
 
 # Measuring. Uneven runs: walks vary, everyone hesitates, and prep ends once they're all ready.
@@ -214,7 +214,7 @@ static func _print_targets(normal: Array, slow: Array, plain: Dictionary, deaf: 
 
 static func _change(days: Array, normal: Array) -> String:
 	var takings := func(d): return d.takings
-	return "%+.0f%%" % (100.0 * (_sum(days, takings) / _sum(normal, takings) - 1.0))
+	return "%+.1f%%" % (100.0 * (_sum(days, takings) / _sum(normal, takings) - 1.0))
 
 
 static func _print_waiting(days: Array) -> void:
