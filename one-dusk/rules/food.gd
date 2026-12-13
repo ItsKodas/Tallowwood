@@ -87,6 +87,11 @@ static func strength_words(s: Dictionary) -> String:
 	return ", ".join(said)
 
 
+# Smoky enough to please a smoky diner.
+static func is_smoky(crate: Dictionary) -> bool:
+	return _reaches(strength(crate).smoke_bitter, Tuning.SMOKY_BITTER)
+
+
 static func _reaches(value: float, threshold: float) -> bool:
 	return value >= threshold - Tuning.TOLERANCE
 

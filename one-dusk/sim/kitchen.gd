@@ -9,7 +9,7 @@ const DISH_TAKES := {
 	"roll": "A roll takes cooked beef, bread, and cooked tomato or pickle.",
 	"salad": "A salad takes raw creek tomato, pickle and bread.",
 }
-const EMPTY_POT := {"crate": null, "lid": false, "lit_seconds": 0.0, "stirred_until": 0.0}
+const EMPTY_POT := {"crate": null, "lid": false, "lit_seconds": 0.0, "stirred_until": 0.0, "says": ""}
 
 
 static func actions() -> Dictionary:
@@ -212,6 +212,7 @@ static func _load_pot(world: World, player: String, _args: Dictionary) -> String
 	credit(crate, player)
 	state.pot = EMPTY_POT.duplicate(true)
 	state.pot.crate = crate.id
+	state.pot.says = _what_the_pot_says(crate)
 	return ""
 
 
@@ -263,6 +264,12 @@ static func _cook_pot(state: Dictionary, seconds: float) -> void:
 	if pot.lit_seconds >= Tuning.HOT_MIN_LIT_SECONDS - Tuning.TOLERANCE:
 		crate.hot_until = state.now + seconds + Tuning.HOT_SECONDS
 	state.crates[pot.crate] = crate
+	pot.says = _what_the_pot_says(crate)
+
+
+# Anyone can see this without tasting (R37).
+static func _what_the_pot_says(crate: Dictionary) -> String:
+	return Lines.SMOKY_ENOUGH if crate.kind == "beef" and Food.is_smoky(crate) else ""
 
 
 # Wood and fire.
@@ -362,16 +369,9 @@ static func _open_crock(world: World, player: String, _args: Dictionary) -> Stri
 
 
 static func _buy(world: World, _player: String, args: Dictionary) -> String:
-	var state := world.state
 	if args.item == "planks":
 		return Building.buy_planks(world)
-	if args.item != "beef":
-		return "Nobody sells that out here."
-	if state.money < Tuning.EXTRA_BEEF_COST:
-		return "Beef is $%d and we've only got $%d." % [Tuning.EXTRA_BEEF_COST, state.money]
-	state.money -= Tuning.EXTRA_BEEF_COST
-	add_crate(world, Food.make("beef"), "road")
-	return ""
+	return "Nobody sells that out here."
 
 
 # Plates. Each keeps its own copy of what went on it, so it cools by itself.

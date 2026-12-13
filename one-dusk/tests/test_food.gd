@@ -6,7 +6,7 @@ func sauce(bed: String, ripeness: int) -> Dictionary:
 
 func test_boiling_hill_sauce(t):
 	var s := Food.strength(sauce("hill", 2))
-	t.near(s.sweet, 4.0, "sweet"); t.near(s.sharp, 5.0, "sharp"); t.near(s.savoury, 2.0, "savoury")
+	t.near(s.sweet, 4.5, "sweet"); t.near(s.sharp, 5.0, "sharp"); t.near(s.savoury, 2.0, "savoury")
 
 func test_creek_sauce_goes_heavy_when_picked_late(t):
 	var sides := [Food.make("chicken"), Food.make("cheese")]
@@ -70,7 +70,7 @@ func test_a_bitter_plate_is_refused_by_mild_eaters(t):
 	t.eq(Food.judge("parmy", parts, null, "mild", 0.0).result, "refused", "bitter")
 
 func test_words_use_strength_not_points(t):
-	t.eq(Food.words(sauce("hill", 2)), "very sharp, quite sweet, a bit savoury", "sauce")
+	t.eq(Food.words(sauce("hill", 2)), "very sharp, very sweet, a bit savoury", "sauce")
 	t.eq(Food.words(Food.make("tomato", "creek", 1)), "a bit sharp", "weak creek")
 	t.eq(Food.words(Food.make("bread")), "a bit sweet, a bit savoury", "bread")
 

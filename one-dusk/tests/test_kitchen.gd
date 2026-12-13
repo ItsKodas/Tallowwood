@@ -151,10 +151,10 @@ func test_picking_stops_ripening(t):
 	var w := prep()
 	accepted(t, w, "Jo", "pick", {"bed": "hill"}, "pick")
 	var id: int = w.state.players.Jo.holding.id
-	t.near(w.state.crates[id].sweet, 8.0, "ripeness 2")
+	t.near(w.state.crates[id].sweet, 9.0, "ripeness 2")
 	w.request("Jo", "put", {"spot": "shelf"})
 	next_day(w)
-	t.near(w.state.crates[id].sweet, 8.0, "same on day 2")
+	t.near(w.state.crates[id].sweet, 9.0, "same on day 2")
 	play_to_pause(w)
 	t.ok(w.state.crates.has(id), "lasts until the pause ends")
 	everyone_ready(w)
@@ -167,14 +167,14 @@ func test_beds_ripen_until_picked_and_run_out(t):
 	w.request("Jo", "pick", {"bed": "hill"})
 	t.near(held(w, "Jo").sweet, 10.0, "hill ripeness 3 on day 2")
 	w.request("Alex", "pick", {"bed": "creek"})
-	t.near(held(w, "Alex").sweet, 8.0, "creek ripeness 2 on day 2"); t.near(held(w, "Alex").kg, 8.0, "creek kg")
+	t.near(held(w, "Alex").sweet, 9.0, "creek ripeness 2 on day 2"); t.near(held(w, "Alex").kg, 8.0, "creek kg")
 	refused(t, w, "Sam", "pick", {"bed": "hill"}, "There's nothing left to pick there.", "hill had two")
 	t.eq(w.state.beds.creek.crates, 3, "creek had four")
 
 func test_second_evening_swaps_the_beds(t):
 	var w := prep(2)
 	w.request("Jo", "pick", {"bed": "hill"}); w.request("Sam", "pick", {"bed": "creek"})
-	t.near(held(w, "Jo").sweet, 6.0, "hill is the day"); t.near(held(w, "Sam").sweet, 8.0, "creek is the day plus one")
+	t.near(held(w, "Jo").sweet, 6.0, "hill is the day"); t.near(held(w, "Sam").sweet, 9.0, "creek is the day plus one")
 	next_day(w)
 	t.eq(w.state.beds.hill.ripeness, 2, "hill day 2"); t.eq(w.state.beds.creek.ripeness, 3, "creek day 2")
 
@@ -398,6 +398,37 @@ func test_only_tomato_and_beef_go_in_the_pot(t):
 	accepted(t, w, "Sam", "load_pot", {}, "cooked beef goes back in")
 
 
+func test_the_pot_says_when_meat_is_smoky_enough(t):
+	var w := prep()
+	w.state.wood.green_gum = 8
+	raw_beef_in_pot(w)
+	light_fire(w, "Alex", SMOKE_LOGS)
+	t.eq(w.view_for_players().pot.says, "", "raw")
+	w.tick(79.0)
+	t.eq(w.view_for_players().pot.says, "", "a second short")
+	w.tick(1.0)
+	t.eq(w.view_for_players().pot.says, "Smoky enough.", "80 s on smoke")
+	var meat := potted(w)
+	t.eq(Food.words(meat), "quite savoury, quite rich, a bit bitter", "taste words are the same as ever")
+	meat.hot_until = w.state.now + 60.0
+	t.eq(Food.judge("roll", [meat, Food.make("bread"), Food.make("tomato", "hill", 3).merged({"kg": 2.0, "cooked": true, "sweet": 10.0}, true)], null, "smoky", w.state.now).result, "hit", "and it's true")
+	w.request("Sam", "pull_pot")
+	t.eq(w.state.pot.says, "", "an empty pot says nothing")
+	w.request("Sam", "load_pot")
+	t.eq(w.state.pot.says, "Smoky enough.", "back in for a reheat")
+
+func test_the_pot_says_nothing_about_flame_or_sauce(t):
+	var w := prep()
+	raw_beef_in_pot(w)
+	light_fire(w, "Alex", FOUR_PINE)
+	w.tick(90.0)
+	t.eq(w.state.pot.says, "", "burnt isn't smoky")
+	var sauce := prep()
+	hill_in_pot(sauce, SMOKE_LOGS)
+	sauce.tick(150.0)
+	t.eq(sauce.state.pot.says, "", "only meat")
+
+
 # Wood and fire.
 
 func test_wrong_logs(t):
@@ -521,14 +552,10 @@ func test_crock_opens_on_day_three(t):
 	t.eq(pickles.size(), 2, "one more pickle"); t.eq(pickles[1].where, "shelf", "on the shelf"); t.eq(pickles[1].by, ["Jo"], "by")
 	refused(t, w, "Sam", "open_crock", {}, "The crock's empty.", "twice")
 
-func test_buying_beef(t):
+func test_nobody_sells_beef(t):
 	var w := prep()
-	accepted(t, w, "Sam", "buy", {"item": "beef"}, "first"); accepted(t, w, "Sam", "buy", {"item": "beef"}, "second")
-	t.eq(w.state.money, 8, "money"); t.eq(crates_of(w, "beef").size(), 3, "beef"); t.eq(crates_of(w, "beef")[2].where, "road", "roadside")
-	refused(t, w, "Sam", "buy", {"item": "beef"}, "Beef is $16 and we've only got $8.", "too dear")
+	refused(t, w, "Sam", "buy", {"item": "beef"}, "Nobody sells that out here.", "one crate a day")
 	refused(t, w, "Sam", "buy", {"item": "ute"}, "Nobody sells that out here.", "unknown")
-	next_day(w); next_day(w)
-	t.eq(crates_of(w, "beef").size(), 2, "bought beef goes off too")
 
 
 # Who did what.

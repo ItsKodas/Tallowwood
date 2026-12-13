@@ -14,7 +14,7 @@ const STOCK_POINTS := {
 	"pickle": [2.0, 8.0, 0.0, 0.0, 0.0],
 }
 const TOMATO_KG := {"hill": 4.0, "creek": 8.0}
-const TOMATO_SWEET := [6.0, 8.0, 10.0, 12.0, 14.0]
+const TOMATO_SWEET := [6.0, 9.0, 10.0, 12.0, 14.0]
 const TOMATO_SHARP := [14.0, 12.0, 10.0, 8.0, 6.0]
 const TOMATO_SAVOURY := 4.0
 const RIPENESS_MIN := 1
@@ -41,7 +41,6 @@ const BUILDER_CARRIES := 3
 const START_MONEY := 40
 const EXTRA_PLANKS := 4
 const EXTRA_PLANKS_COST := 12
-const EXTRA_BEEF_COST := 16
 
 # Fire.
 const FIRE_SECONDS_PER_KG := {"flame": 15.0, "coals": 25.0, "smoke": 40.0}

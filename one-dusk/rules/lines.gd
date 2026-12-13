@@ -55,6 +55,7 @@ const NOT_THE_SIGN := "That's not what the Sign said."
 const SIGN_LET_DOWN := "The Sign promised better."
 const REMEMBERED := "You remembered."
 
+const SMOKY_ENOUGH := "Smoky enough."
 const TASTED := {
 	"cold": "Gone cold.",
 	"heavy": "That's heavy. Needs something sharp.",

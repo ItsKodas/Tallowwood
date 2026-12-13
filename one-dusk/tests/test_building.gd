@@ -256,11 +256,6 @@ func test_planks_cost_money(t):
 	accepted(t, w, "Sam", "buy", {"item": "planks"}, "exactly enough")
 	t.eq(w.state.money, 0, "spent")
 
-func test_beef_still_works_next_to_planks(t):
-	var w := prep()
-	accepted(t, w, "Sam", "buy", {"item": "beef"}, "beef"); accepted(t, w, "Sam", "buy", {"item": "planks"}, "planks")
-	t.eq(w.state.money, 12, "$16 and $12")
-
 func test_planks_are_kept_overnight(t):
 	var w := prep()
 	t.eq(w.request("Sam", "buy", {"item": "planks"}).ok, true, "bought")
