@@ -1,4 +1,4 @@
-const SIZES := {2: 6, 3: 8, 4: 10, 5: 12, 6: 14}
+const SIZES := {2: 6, 3: 8, 4: 10, 5: 14, 6: 14}
 const WANTS := ["smoky", "hearty", "mild", "light"]
 const DAYS := [[1, 1], [1, 2], [1, 3], [1, 4], [2, 1], [2, 2], [2, 3], [2, 4]]
 const ABSOLUTES := ["nobody", "no one", "everyone", "everybody", "all", "none", "never", "every"]
@@ -42,12 +42,13 @@ func test_crowd_sizes(t):
 			t.eq(total(d.crowd), SIZES[p], "crowd %s %d players" % [str(ed), p])
 			t.eq(total(d.guess), SIZES[p], "guess %s %d players" % [str(ed), p])
 
-func test_five_players_use_the_table(t):
+# Scaled from the table in the design by a separate calculation.
+func test_five_players_get_fourteen_diners_like_six(t):
 	var table := {
-		[1, 1]: ["clear", [4, 3, 4, 1], [2, 5, 4, 1]], [1, 2]: ["storm", [5, 3, 2, 2], [6, 2, 3, 1]],
-		[1, 3]: ["hot", [1, 3, 3, 5], [1, 2, 4, 5]], [1, 4]: ["clear", [2, 3, 2, 5], [1, 4, 2, 5]],
-		[2, 1]: ["clear", [4, 2, 4, 2], [5, 1, 4, 2]], [2, 2]: ["hot", [1, 4, 2, 5], [1, 5, 1, 5]],
-		[2, 3]: ["storm", [4, 3, 4, 1], [2, 4, 5, 1]], [2, 4]: ["clear", [3, 3, 3, 3], [4, 2, 4, 2]],
+		[1, 1]: ["clear", [5, 3, 5, 1], [2, 6, 5, 1]], [1, 2]: ["storm", [6, 4, 2, 2], [7, 2, 4, 1]],
+		[1, 3]: ["hot", [1, 4, 3, 6], [1, 2, 5, 6]], [1, 4]: ["clear", [2, 4, 2, 6], [1, 5, 2, 6]],
+		[2, 1]: ["clear", [5, 2, 5, 2], [6, 1, 5, 2]], [2, 2]: ["hot", [1, 5, 2, 6], [1, 6, 1, 6]],
+		[2, 3]: ["storm", [5, 3, 5, 1], [2, 5, 6, 1]], [2, 4]: ["clear", [4, 4, 3, 3], [5, 2, 5, 2]],
 	}
 	for ed in table:
 		var d := Evenings.day(ed[0], ed[1], 5)
@@ -55,6 +56,7 @@ func test_five_players_use_the_table(t):
 		t.eq(counts(d.guess), table[ed][1], "guess %s" % str(ed))
 		t.eq(counts(d.crowd), table[ed][2], "crowd %s" % str(ed))
 		t.eq(d.guess.keys().size(), 4, "guess keys")
+		t.eq(Evenings.day(ed[0], ed[1], 6), d, "six get the same day")
 
 func test_largest_remainder_breaks_ties_smoky_hearty_mild_light(t):
 	var two := Evenings.day(2, 1, 2)
@@ -71,7 +73,7 @@ func test_vehicles_are_dealt_exactly_the_crowd(t):
 func test_vehicle_fleet_follows_the_table(t):
 	var normal := {
 		2: {"semi": 1, "ute2": 1, "ute1": 1, "caravan": 1}, 3: {"semi": 2, "ute2": 1, "caravan": 2},
-		4: {"semi": 2, "ute2": 2, "caravan": 2}, 5: {"semi": 3, "ute2": 2, "ute1": 1, "caravan": 2},
+		4: {"semi": 2, "ute2": 2, "caravan": 2}, 5: {"semi": 3, "ute2": 3, "ute1": 1, "caravan": 2},
 		6: {"semi": 3, "ute2": 3, "ute1": 1, "caravan": 2},
 	}
 	for p in normal:
@@ -164,7 +166,7 @@ func test_no_menu_wins_every_day(t):
 
 func test_one_fixed_menu_costs_real_money(t):
 	for evening in [1, 2]:
-		t.ok(Balance.fixed_menu_total(evening) <= 0.9 * Balance.best_total(evening), "evening %d" % evening)
+		t.ok(Balance.fixed_menu_total(evening) <= 0.8 * Balance.best_total(evening), "evening %d" % evening)
 
 func test_the_radio_can_change_the_plan(t):
 	for evening in [1, 2]:
@@ -177,14 +179,14 @@ func test_the_radio_can_change_the_plan(t):
 
 # Golden totals from a separate hand calculation; if they move, the crowds or the cooking rules changed.
 func test_balance_matches_the_separate_calculation(t):
-	t.eq(Balance.best_total(1), 460, "best 1"); t.eq(Balance.best_total(2), 468, "best 2")
-	t.eq(Balance.fixed_menu_total(1), 360, "fixed 1"); t.eq(Balance.fixed_menu_total(2), 360, "fixed 2")
+	t.eq(Balance.best_total(1), 556, "best 1"); t.eq(Balance.best_total(2), 564, "best 2")
+	t.eq(Balance.fixed_menu_total(1), 432, "fixed 1"); t.eq(Balance.fixed_menu_total(2), 420, "fixed 2")
 
 func test_balance_picks_boards_and_fires(t):
 	var b := Balance.best(1, 1)
-	t.eq(b.board, ["parmy", "roll"], "board"); t.eq(b.fire, "flame", "fire"); t.eq(b.takings, 152, "takings")
+	t.eq(b.board, ["parmy", "roll"], "board"); t.eq(b.fire, "flame", "fire"); t.eq(b.takings, 184, "takings")
 	var smoke := Balance.best(1, 2)
 	t.eq(smoke.fire, "smoke", "storm night")
 	var salad := Balance.best(1, 3)
 	t.eq(salad.board, ["parmy", "salad"], "hot night"); t.eq(salad.fire, "", "no roll, no fire")
-	t.eq(Balance.best(2, 1, true).takings, 136, "guess crowd is paid on the guess")
+	t.eq(Balance.best(2, 1, true).takings, 168, "guess crowd is paid on the guess")

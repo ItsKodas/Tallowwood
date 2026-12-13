@@ -2,15 +2,15 @@ class_name Evenings
 extends RefCounted
 
 const WANTS := ["smoky", "hearty", "mild", "light"]
-const FIVE_PLAYER_CROWD := 12
+const TABLE_CROWD := 12
 const ARRIVAL_ORDER := {
 	false: {
 		2: "s u2 c u1", 3: "s c u2 s c", 4: "s u2 c s u2 c",
-		5: "s u2 c s u1 c u2 s", 6: "s u2 c u2 s u1 c u2 s",
+		6: "s u2 c u2 s u1 c u2 s",
 	},
 	true: {
 		2: "s c s u1 s", 3: "s c s s c s", 4: "s u2 s c s c s",
-		5: "s u2 s c s u1 s c s", 6: "s u2 s c s u2 s u1 c s",
+		6: "s u2 s c s u2 s u1 c s",
 	},
 }
 const VEHICLE := {
@@ -20,7 +20,8 @@ const VEHICLE := {
 	"c": {"kind": "caravan", "squares": 2, "diners": 2},
 }
 
-# Counts are smoky, hearty, mild, light. Day 4 is the extra day (evening 1) or the bonus day (evening 2).
+# Counts are smoky, hearty, mild, light, out of 12, and get scaled to the crew.
+# Day 4 is the extra day (evening 1) or the bonus day (evening 2).
 const DAYS := {
 	[1, 1]: {
 		"weather": "clear", "many": false, "guess": [4, 3, 4, 1], "crowd": [2, 5, 4, 1],
@@ -59,35 +60,36 @@ const DAYS := {
 
 static func day(evening: int, day_number: int, players: int) -> Dictionary:
 	var data: Dictionary = DAYS[[evening, day_number]]
-	var crowd := _scale(data.crowd, players)
+	var size := 6 if players == 5 else players  # Five are as busy as six (R38).
+	var crowd := _scale(data.crowd, size)
 	return {
 		"weather": data.weather,
-		"guess": _scale(data.guess, players),
+		"guess": _scale(data.guess, size),
 		"crowd": crowd,
-		"vehicles": _vehicles(data.many, players, crowd, day_number == 1, evening * 10 + day_number),
+		"vehicles": _vehicles(data.many, size, crowd, day_number == 1, evening * 10 + day_number),
 		"radio": data.radio,
 	}
 
 
 @warning_ignore("integer_division")
-static func _scale(counts: Array, players: int) -> Dictionary:
-	var diners := players * 2 + 2
+static func _scale(counts: Array, size: int) -> Dictionary:
+	var diners := size * 2 + 2
 	var out := {}
 	var left := diners
 	var remainders: Array = []
 	for i in WANTS.size():
-		out[WANTS[i]] = counts[i] * diners / FIVE_PLAYER_CROWD
+		out[WANTS[i]] = counts[i] * diners / TABLE_CROWD
 		left -= out[WANTS[i]]
-		remainders.append([counts[i] * diners % FIVE_PLAYER_CROWD, i])
+		remainders.append([counts[i] * diners % TABLE_CROWD, i])
 	remainders.sort_custom(func(a, b): return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
 	for k in left:
 		out[WANTS[remainders[k][1]]] += 1
 	return out
 
 
-static func _vehicles(many: bool, players: int, crowd: Dictionary, col_wants_hearty: bool, seed_value: int) -> Array:
-	var codes: PackedStringArray = ARRIVAL_ORDER[many][players].split(" ")
-	var seats := _shuffled_seats(crowd, seed_value + players * 100)
+static func _vehicles(many: bool, size: int, crowd: Dictionary, col_wants_hearty: bool, seed_value: int) -> Array:
+	var codes: PackedStringArray = ARRIVAL_ORDER[many][size].split(" ")
+	var seats := _shuffled_seats(crowd, seed_value + size * 100)
 	if col_wants_hearty and seats.has("hearty"):
 		seats.erase("hearty")
 		seats.push_front("hearty")

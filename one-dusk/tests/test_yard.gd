@@ -145,8 +145,8 @@ func test_everyone_arrives(t):
 				diners[diner.id] = true
 				wants[diner.want] += 1
 	t.near(w.state.clock, 170.0, "clock")
-	t.eq(vehicles.size(), 8, "vehicles"); t.eq(diners.size(), 12, "diners")
-	t.eq(wants, {"smoky": 2, "hearty": 5, "mild": 4, "light": 1}, "the real crowd")
+	t.eq(vehicles.size(), 9, "vehicles"); t.eq(diners.size(), 14, "diners")
+	t.eq(wants, {"smoky": 2, "hearty": 6, "mild": 5, "light": 1}, "the real crowd")
 	t.eq(w.state.yard.coming, [], "nobody left to come")
 
 func test_vehicles_arrive_on_time(t):
@@ -154,13 +154,14 @@ func test_vehicles_arrive_on_time(t):
 	t.eq(w.state.yard.vehicles, [], "nobody before dusk gets going")
 	w.tick(1.0)
 	t.eq(w.state.yard.vehicles.size(), 1, "the first at once"); t.eq(w.state.yard.vehicles[0].square, 0, "on the road")
-	w.tick(23.0)
-	t.eq(w.state.yard.vehicles.size(), 1, "24 s")
+	w.tick(20.0)
+	t.eq(w.state.yard.vehicles.size(), 1, "21 s")
 	w.tick(1.0)
-	t.eq(w.state.yard.vehicles.size(), 2, "25 s")
+	t.eq(w.state.yard.vehicles.size(), 2, "22 s")
 
 func test_every_crew_size_gets_a_dusk(t):
-	for players in [1, 2, 3, 4, 5, 6, 8]:
+	var sizes := {1: 6, 2: 6, 3: 8, 4: 10, 5: 14, 6: 14, 8: 14}
+	for players in sizes:
 		var crew := {}
 		for i in players:
 			crew["P%d" % i] = ""
@@ -170,12 +171,12 @@ func test_every_crew_size_gets_a_dusk(t):
 			var diners := 0
 			for vehicle in w.state.yard.coming:
 				diners += vehicle.wants.size()
-			t.eq(diners, clampi(players, 2, 6) * 2 + 2, "%d players, day %d" % [players, day + 1])
+			t.eq(diners, sizes[players], "%d players, day %d" % [players, day + 1])
 			end_dusk(w)
 
 func test_the_crowd_counts_who_is_here_when_the_day_starts(t):
 	var w := World.start(1, CREW)
-	t.eq(w.state.forecast.guess, {"smoky": 4, "hearty": 3, "mild": 4, "light": 1}, "guess for five")
+	t.eq(w.state.forecast.guess, {"smoky": 5, "hearty": 3, "mild": 5, "light": 1}, "guess for five")
 	w.set_connected("Robin", false)
 	everyone_ready(w)
 	t.eq(w.state.phase, "prep", "started without Robin")
@@ -743,7 +744,7 @@ func test_sign_only_lights_for_the_board(t):
 			["SMOKED BEEF", ["parmy", "roll"], true], ["GOOD FOR KIDS", ["salad", "roll"], false], ["", ["parmy", "roll"], false]]:
 		var w := dusk_with_sign(case[0], case[1])
 		t.eq(w.state.yard.sign, {"line": case[0], "lit": case[2]}, "%s %s" % [case[0], case[1]])
-		t.eq(w.state.yard.coming.size(), 9 if case[2] else 8, "vehicles")
+		t.eq(w.state.yard.coming.size(), 10 if case[2] else 9, "vehicles")
 
 func test_the_sign_brings_two_more(t):
 	var w := dusk_with_sign("HEARTY FEEDS", ["parmy", "roll"])

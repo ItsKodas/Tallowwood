@@ -109,7 +109,8 @@ static func _plan_day(state: Dictionary) -> void:
 	for key in ["weather", "guess", "crowd", "radio"]:
 		state.forecast[key] = plan[key]
 	var cols: int = plan.vehicles.find_custom(func(v): return v.kind == "semi")
-	var loose := Building.loose_boards(plan.vehicles, cols)
+	var how_many := Tuning.LOOSE_BOARDS if players >= Tuning.FULL_CREW_FROM else Tuning.SMALL_CREW_LOOSE_BOARDS
+	var loose := Building.loose_boards(plan.vehicles, cols, how_many)
 	for i in plan.vehicles.size():
 		state.yard.coming.append(plan.vehicles[i].merged({"number": i, "col": i == cols, "from_sign": false, "loose": loose.has(i)}))
 

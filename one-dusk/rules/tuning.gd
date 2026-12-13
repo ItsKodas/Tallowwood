@@ -136,6 +136,9 @@ const GRID_HEIGHT := 16
 const PARKING_DAYS := 4
 const PATCH_PAY := 10
 const LOOSE_BOARD_EXTRA_SECONDS := 40.0
+const LOOSE_BOARDS := 4
+const SMALL_CREW_LOOSE_BOARDS := 2
+const FULL_CREW_FROM := 4
 
 # Who does what, by crew size. "+" joins jobs.
 const BADGES_BY_CREW := {

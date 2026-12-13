@@ -277,8 +277,9 @@ func test_buying_planks_works_in_dusk_too(t):
 
 # Loose tray boards.
 
-func test_two_loose_boards_each_dusk_same_every_run(t):
-	for players in [2, 3, 4, 5, 6]:
+func test_loose_boards_each_dusk_same_every_run(t):
+	var how_many := {2: 2, 3: 2, 4: 4, 5: 4, 6: 4}
+	for players in how_many:
 		for day in [1, 2]:
 			var crew := {}
 			for i in players:
@@ -289,13 +290,13 @@ func test_two_loose_boards_each_dusk_same_every_run(t):
 			var coming: Array = w.state.yard.coming
 			var loose: Array = coming.filter(func(v): return v.loose)
 			var note := "%d players, day %d" % [players, day]
-			t.eq(loose.size(), 2, note + " two loose")
+			t.eq(loose.size(), how_many[players], note + " how many")
 			t.eq(loose.any(func(v): return v.col), false, note + " never Col's")
 			t.eq(loose.has(coming.back()), false, note + " never the last to arrive")
-			if players >= 4:
-				var kinds := loose.map(func(v): return v.kind)
-				kinds.sort()
-				t.eq(kinds, ["semi", "ute"], note + " a semi and a ute")
+			var kinds := {}
+			for vehicle in loose:
+				kinds[vehicle.kind] = true
+			t.eq(kinds.size(), 3 if players >= 4 else 2, note + " mixed kinds")
 			var again := World.start(1, crew)
 			again.state.day = day
 			Yard.morning(again)
@@ -311,7 +312,7 @@ func test_everyone_can_see_who_is_loose_once_they_arrive(t):
 		for vehicle in w.view_for_players().yard.vehicles:
 			seen[vehicle.id] = vehicle.loose
 			every_one_says = every_one_says and vehicle.has("loose")
-	t.eq(seen.values().filter(func(loose): return loose).size(), 2, "two show as loose")
+	t.eq(seen.values().filter(func(loose): return loose).size(), 4, "four show as loose")
 	t.eq(every_one_says, true, "every vehicle says")
 
 func test_the_signs_ute_is_never_loose(t):

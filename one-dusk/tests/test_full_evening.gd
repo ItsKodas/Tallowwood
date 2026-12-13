@@ -28,7 +28,7 @@ func test_nobody_is_spare(t):
 		for player in day.crew:
 			for part in [["prep", MIN_IN_PREP], ["dusk", MIN_IN_DUSK]]:
 				var done: int = BotEvening.count(day.crew[player][part[0]])
-				t.ok(done >= part[1], "day %d %s, %s: %d actions" % [day.day, part[0], player, done])
+				t.ok(done >= part[1], "evening %d day %d %s, %s: %d actions" % [day.evening, day.day, part[0], day.crew[player].badge, done])
 
 func test_extra_parking_matters(t):
 	var never_stretch := func(bot): bot.stretches_yard = false
@@ -38,8 +38,9 @@ func test_extra_parking_matters(t):
 
 func test_bots_can_end_the_prep_early(t):
 	var days := BotEvening.play(1, 5, func(bot): bot.ready_early = true)
+	var short := days.filter(func(d): return d.prep_seconds < Tuning.PREP_SECONDS - 10.0)
+	t.ok(short.size() >= 2, "only a day with two lots of sauce to boil needs it all: %s" % str(days.map(func(d): return d.prep_seconds)))
 	for day in days:
-		t.ok(day.prep_seconds < Tuning.PREP_SECONDS, "day %d prep took %d s" % [day.day, day.prep_seconds])
 		t.ok(day.takings > 0, "day %d takings" % day.day)
 
 # Over the network, requests arrive late, answers don't come back, and views are a little old.
