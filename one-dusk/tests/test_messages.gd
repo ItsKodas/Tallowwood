@@ -39,9 +39,9 @@ func test_messages_have_size_limits(t):
 	t.ok(Messages.fits("request", {"action": "take", "args": {"crate": 1}}), "a normal one fits")
 
 func test_players_cannot_send_what_only_the_host_sends(t):
-	for kind in ["welcome", "refused", "looks", "view", "events", "answer", "places"]:
+	for kind in ["welcome", "refused", "looks", "view", "events", "answer", "places", "conditions"]:
 		t.eq(Messages.kind_of(PackedByteArray([Messages.KINDS.keys().find(kind)]), Messages.FROM_PLAYER), "", kind)
-	for kind in ["hello", "look", "request", "place"]:
+	for kind in ["hello", "look", "request", "place", "heard"]:
 		t.eq(Messages.kind_of(PackedByteArray([Messages.KINDS.keys().find(kind)]), Messages.FROM_HOST), "", kind)
 	t.eq(Messages.kind_of(PackedByteArray(), Messages.FROM_PLAYER), "", "empty")
 	t.eq(Messages.kind_of(PackedByteArray([250]), Messages.FROM_PLAYER), "", "unknown")
@@ -56,3 +56,9 @@ func test_a_view_that_unpacks_too_big_is_refused(t):
 	var bomb := PackedByteArray()
 	bomb.resize(Messages.MOST_UNSQUEEZED_BYTES + 100)
 	t.eq(Messages.open(Messages.pack("view", {"view": {"x": bomb}}), Messages.FROM_HOST), null, "bomb")
+
+func test_the_longest_conditions_fit(t):
+	var conditions := {}
+	for i in Session.MOST_PLAYERS + Attendance.MOST_GONE:
+		conditions["\U01F600".repeat(Looks.NAME_LETTERS - 2) + "%02d" % i] = {"delay": 99999, "fps": 999, "seconds": 99999, "drops": 999, "here": true}
+	t.ok(Messages.fits("conditions", {"at": 99999999, "conditions": conditions}), "%d bytes" % Messages.pack("conditions", {"at": 99999999, "conditions": conditions}).size())

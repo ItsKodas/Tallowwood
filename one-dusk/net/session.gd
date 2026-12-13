@@ -11,6 +11,7 @@ signal event(e: Dictionary)
 # Answers arrive in the order they were asked, each after the view that shows its result.
 signal answered(ok: bool, why: String)
 signal player_moved(player: String, position: Vector2, facing: float)
+signal conditions_changed(conditions: Dictionary)
 signal could_not_join(why: String)
 signal lost_host
 
@@ -20,6 +21,7 @@ const JOIN_SECONDS := 10.0
 const STRANGER_SECONDS := 5.0
 const VIEW_SECONDS := 0.2
 const PLACE_SECONDS := 0.05
+const CONDITIONS_SECONDS := 1.0
 const START_PLACE := {"position": Vector2(12.0, 7.0), "facing": 0.0}
 const CANT_REACH := "Can't reach them."
 const OLD_VERSION := "You've got an older version. Ask for the new zip."
@@ -33,6 +35,9 @@ const NOT_STARTED := "We haven't started yet."
 var me := ""
 # By player, in the order they joined. Change them with change_look.
 var looks := {}
+# How everyone's connection is going, once a second, the same for all: {player: {delay, fps, seconds, drops, here}}.
+# delay is there and back to the host in milliseconds (Attendance.NOT_MEASURED at first), and here is false for someone who has gone.
+var conditions := {}
 # The host's only. null for everyone else, and before the evening starts.
 var world: World = null
 
@@ -56,6 +61,7 @@ var _peer_of := {}
 var _strangers := {}
 var _has_news := false
 var _saved_day := 0
+var _attendance := Attendance.new()
 
 
 func _process(delta: float) -> void:
@@ -100,6 +106,8 @@ func leave() -> void:
 	_link = null
 	me = ""
 	looks = {}
+	conditions = {}
+	_attendance = Attendance.new()
 	world = null
 	_join_seconds_left = 0.0
 	for list in [_places, _answers, _waits, _tokens, _peer_of, _strangers]:
@@ -214,6 +222,9 @@ func _step_host(seconds: float) -> void:
 	_give_answers()
 	if _is_time("places", seconds, PLACE_SECONDS):
 		_send_places()
+	_attendance.count(seconds)
+	if _is_time("conditions", seconds, CONDITIONS_SECONDS):
+		_send_conditions()
 
 
 func _do_request(player: String, request: Dictionary) -> void:
@@ -249,6 +260,14 @@ func _send_places() -> void:
 	_tell_everyone("places", {"places": places})
 
 
+func _send_conditions() -> void:
+	_attendance.add_delay(_tokens[me], 0)
+	_attendance.set_fps(_tokens[me], _fps())
+	conditions = _attendance.report()
+	_tell_everyone("conditions", {"at": Time.get_ticks_msec(), "conditions": conditions})
+	conditions_changed.emit(conditions)
+
+
 func _tell_everyone(kind: String, body: Dictionary) -> void:
 	_link.send(_peer_of.values().filter(func(peer): return peer != Link.HOST and peer != 0), kind, body)
 
@@ -258,7 +277,9 @@ func _tell_everyone(kind: String, body: Dictionary) -> void:
 func _add_player(player: String, token: String, peer: int, look: Dictionary) -> void:
 	_tokens[player] = token
 	_peer_of[player] = peer
-	_places[player] = START_PLACE.duplicate()
+	_places[player] = START_PLACE.merged(_attendance.place_for(token), true)
+	if peer != 0:
+		_attendance.arrive(token, player, look.name)
 	looks[player] = look.merged({"name": player}, true)
 
 
@@ -304,6 +325,7 @@ func _let_back_in(peer: int, token: String) -> void:
 		_refuse(peer, ALREADY_STARTED)
 		return
 	_link.cut(_peer_of[player])
+	_attendance.arrive(token, player, player)
 	_peer_of[player] = peer
 	world.set_connected(player, true)
 	_welcome(player)
@@ -313,11 +335,11 @@ func _let_into_lobby(peer: int, token: String, look: Dictionary) -> void:
 	var earlier: Variant = _tokens.find_key(token)
 	if earlier != null:
 		_link.cut(_peer_of[earlier])
-		_forget(earlier)
+		_forget(earlier, true)
 	if looks.size() >= MOST_PLAYERS:
 		_refuse(peer, FULL)
 		return
-	var player := Looks.unused_name(look.name, looks.keys())
+	var player := _attendance.name_for(token, look.name)
 	_add_player(player, token, peer, look)
 	_welcome(player)
 
@@ -335,11 +357,12 @@ func _drop_strangers(seconds: float) -> void:
 			_link.cut(peer)
 
 
-func _lose_player(player: String) -> void:
+func _lose_player(player: String, dropped: bool) -> void:
 	if world == null:
-		_forget(player)
+		_forget(player, dropped)
 		_share_looks()
 	else:
+		_attendance.leave(_tokens[player], _places[player], dropped)
 		_drop_out(player)
 
 
@@ -350,7 +373,8 @@ func _drop_out(player: String) -> void:
 	_has_news = true
 
 
-func _forget(player: String) -> void:
+func _forget(player: String, dropped: bool) -> void:
+	_attendance.leave(_tokens[player], _places[player], dropped)
 	for list in [_tokens, _peer_of, _places, looks]:
 		list.erase(player)
 
@@ -385,6 +409,7 @@ func _give_back_characters(save: Dictionary) -> void:
 		here[_tokens[player]] = _peer_of[player]
 	for list in [_tokens, _peer_of, _places, looks]:
 		list.clear()
+	_attendance = Attendance.new()
 	world = World.from_snapshot(save.state)
 	for player in save.looks:
 		_add_player(player, save.tokens[player], here.get(save.tokens[player], 0), save.looks[player])
@@ -437,12 +462,12 @@ func _on_opened(peer: int) -> void:
 		_link.send([Link.HOST], "hello", {"version": version, "token": Saves.token(folder), "look": _my_look})
 
 
-func _on_closed(peer: int) -> void:
+func _on_closed(peer: int, on_purpose: bool) -> void:
 	if is_host():
 		_strangers.erase(peer)
 		var player: Variant = _peer_of.find_key(peer)
 		if player != null:
-			_lose_player(player)
+			_lose_player(player, not on_purpose)
 	elif me == "":
 		_give_up(CANT_REACH)
 	else:
@@ -475,6 +500,9 @@ func _hear_player(peer: int, kind: String, body: Dictionary) -> void:
 			_do_request(player, body)
 		"look":
 			_set_look(player, body.look)
+		"heard":
+			_attendance.add_delay(_tokens[player], Time.get_ticks_msec() - body.at)
+			_attendance.set_fps(_tokens[player], body.fps)
 		"place":
 			_places[player] = _tidy_place(body.position, body.facing)
 			player_moved.emit(player, _places[player].position, _places[player].facing)
@@ -498,6 +526,11 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 			_answer(me, body.ok, body.why)
 		"places":
 			_see_places(body.places)
+		"conditions":
+			# The host times this reply.
+			_link.send([Link.HOST], "heard", {"at": body.at, "fps": _fps()})
+			conditions = body.conditions
+			conditions_changed.emit(conditions)
 
 
 func _see_places(places: Dictionary) -> void:
@@ -537,6 +570,10 @@ func _is_time(what: String, seconds: float, every: float) -> bool:
 		return false
 	_waits[what] = maxf(_waits[what] + every, 0.0)
 	return true
+
+
+static func _fps() -> int:
+	return roundi(Engine.get_frames_per_second())
 
 
 static func _tidy_place(position: Vector2, facing: float) -> Dictionary:

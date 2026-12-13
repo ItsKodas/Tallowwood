@@ -7,7 +7,8 @@ extends RefCounted
 # refuses to send while a VPN or Wi-Fi reconnects.
 
 signal opened(peer: int)
-signal closed(peer: int)
+# on_purpose is true if they said they were leaving.
+signal closed(peer: int, on_purpose: bool)
 signal arrived(peer: int, kind: String, body: Dictionary)
 signal too_fast(peer: int, kind: String)
 
@@ -21,6 +22,7 @@ const LONGEST_QUIET_STEP := 1.0
 const FLOOD_PER_SECOND := 400
 # ENet must not give up before QUIET_SECONDS does.
 const ENET_TIMEOUT_MSEC := [32, 12000, 30000]
+const LEAVING := 1
 const UDP_HEADER_BYTES := 28
 const CHANNELS := 2
 const RELIABLE_CHANNEL := 0
@@ -69,7 +71,7 @@ func close() -> void:
 	_is_open = false
 	for enet_peer in _enet.get_peers():
 		if enet_peer.is_active():
-			enet_peer.peer_disconnect_now()
+			enet_peer.peer_disconnect_now(LEAVING)
 	_peers.clear()
 	_held_back.clear()
 	_enet.destroy()
@@ -134,7 +136,7 @@ func _hear() -> void:
 			ENetConnection.EVENT_CONNECT:
 				_meet(news[1])
 			ENetConnection.EVENT_DISCONNECT:
-				_say_goodbye(news[1])
+				_say_goodbye(news[1], news[2] == LEAVING)
 			ENetConnection.EVENT_RECEIVE:
 				var bytes: PackedByteArray = news[1].get_packet()
 				if _peers.has(_number_of(news[1])):
@@ -151,9 +153,9 @@ func _meet(enet_peer: ENetPacketPeer) -> void:
 
 
 # The host may also go away before it was ever reached.
-func _say_goodbye(enet_peer: ENetPacketPeer) -> void:
+func _say_goodbye(enet_peer: ENetPacketPeer, on_purpose: bool) -> void:
 	if _peers.erase(_number_of(enet_peer)) or not _is_host:
-		closed.emit(_number_of(enet_peer))
+		closed.emit(_number_of(enet_peer), on_purpose)
 
 
 static func _number_of(enet_peer: ENetPacketPeer) -> int:
@@ -199,7 +201,7 @@ func _lose_the_quiet(seconds: float) -> void:
 func _lose(peer: int) -> void:
 	if _peers.has(peer):
 		cut(peer)
-		closed.emit(peer)
+		closed.emit(peer, false)
 
 
 func _send_held_back() -> void:

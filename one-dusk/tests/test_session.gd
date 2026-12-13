@@ -3,11 +3,42 @@ const FOLDER := "user://test_session/"
 const STEP := 0.05
 const CREW := {"Sam": "cook", "Alex": "grower", "Jo": "yard_boss"}
 
+
+# The internet between a player and the host: passes everything on, this many milliseconds later.
+class SlowLine:
+	var port := 0
+	var msec := 0
+	var _host_port := 0
+	var _front := PacketPeerUDP.new()
+	var _back := PacketPeerUDP.new()
+	var _on_the_way := []
+
+	func _init(listen_on: int, host_port: int, delay_msec: int) -> void:
+		port = listen_on
+		msec = delay_msec
+		_host_port = host_port
+		_front.bind(port, "127.0.0.1")
+		_back.bind(0, "127.0.0.1")
+		_back.set_dest_address("127.0.0.1", _host_port)
+
+	func step() -> void:
+		var now := Time.get_ticks_msec()
+		for i in _front.get_available_packet_count():
+			_on_the_way.append([now + msec, _back, _front.get_packet()])
+			_front.set_dest_address("127.0.0.1", _front.get_packet_port())
+		for i in _back.get_available_packet_count():
+			_on_the_way.append([now + msec, _front, _back.get_packet()])
+		while not _on_the_way.is_empty() and _on_the_way[0][0] <= now:
+			var next: Array = _on_the_way.pop_front()
+			next[1].put_packet(next[2])
+
+
 static var _next_port := 25100
 
 var _port := 0
 var _sessions := []
 var _seen := {}
+var _lines := []
 
 
 func _init() -> void:
@@ -45,6 +76,8 @@ func run(seconds: float, sessions := _sessions) -> void:
 	for i in ceili(seconds / STEP):
 		for session in sessions:
 			session.step(STEP)
+		for line in _lines:
+			line.step()
 		OS.delay_msec(2)
 
 # Slows down if it isn't quick, because ENet takes half a real second to send something lost again.
@@ -489,6 +522,107 @@ func test_tokens_are_never_sent(t):
 	t.ok(heard.any(func(m): return m[0] == "looks") and heard.any(func(m): return m[0] == "view"), "heard plenty")
 	for token in tokens + ["0123456789abcdef0123456789abcdef"]:
 		t.ok(not str(heard).contains(token), "no token")
+
+
+# How the connections are going.
+
+func test_everyone_sees_the_same_conditions(t):
+	var sam := hosting()
+	var line := SlowLine.new(_port + 2000, _port, 60)
+	_lines.append(line)
+	var alex := pc("Alex")
+	alex.join("127.0.0.1", {"name": "Alex"}, line.port)
+	var jo := joining("Jo")
+	wait_for(func(): return alex.me != "")
+	run(6.0)
+	t.eq(sam.conditions.keys(), ["Sam", "Jo", "Alex"], "everyone")
+	t.ok(sam.conditions.Alex.delay >= 115 and sam.conditions.Alex.delay < 220, "there and back, not %d ms" % sam.conditions.Alex.delay)
+	t.ok(sam.conditions.Jo.delay < 60, "a quick one isn't slowed by the others, not %d ms" % sam.conditions.Jo.delay)
+	t.eq(sam.conditions.Sam.delay, 0, "the host")
+	for session in [alex, jo]:
+		wait_for(func(): return session.conditions == sam.conditions)
+		t.eq(session.conditions, sam.conditions, session.me + " sees the same")
+
+func test_the_first_delay_shown_is_already_right(t):
+	var sam := hosting()
+	var alex := joining("Alex")
+	var heard := []
+	alex.conditions_changed.connect(func(conditions): heard.append(conditions.Alex.delay))
+	wait_for(func(): return heard.any(func(delay): return delay != Attendance.NOT_MEASURED))
+	var first: int = heard.filter(func(delay): return delay != Attendance.NOT_MEASURED)[0]
+	t.ok(first < 60, "not %d ms" % first)
+	t.eq(sam.conditions.Alex.delay, first, "the host's too")
+
+func test_odd_replies_about_delay_are_ignored(t):
+	var sam := hosting()
+	var alex := joining("Alex")
+	run(5.0)
+	for at in [Time.get_ticks_msec() + 99999, -99999999]:
+		alex._link.send([Link.HOST], "heard", {"at": at, "fps": 60})
+	run(1.1)
+	t.ok(sam.conditions.Alex.delay >= 0 and sam.conditions.Alex.delay < 60, "not %d ms" % sam.conditions.Alex.delay)
+
+func test_frame_rates_reach_the_host(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	jo._link.send([Link.HOST], "heard", {"at": Time.get_ticks_msec(), "fps": 37})
+	var heard := []
+	sam.conditions_changed.connect(func(conditions): heard.append(conditions.Jo.fps))
+	wait_for(func(): return 37 in heard)
+	t.ok(37 in heard, "Jo's: %s" % [heard])
+
+func test_conditions_come_once_a_second(t):
+	hosting()
+	var alex := joining("Alex")
+	var heard := []
+	alex.conditions_changed.connect(func(conditions): heard.append(conditions))
+	run(5.0)
+	t.ok(heard.size() >= 4 and heard.size() <= 6, "%d in 5 s" % heard.size())
+	alex.leave()
+	t.eq(alex.conditions, {}, "none after leaving")
+
+func test_someone_who_drops_out_of_the_lobby_gets_their_old_place_back(t):
+	var sam := hosting()
+	var alex := joining("Sam", "Alex")
+	alex.move(Vector2(6.0, 7.0), 1.0)
+	run(0.3)
+	run(8.2, [sam])
+	run(1.0, [sam])
+	t.eq(sam.looks.keys(), ["Sam"], "dropped")
+	t.eq([sam.conditions["Sam 2"].here, sam.conditions["Sam 2"].drops], [false, 1], "noted")
+	join_again(alex, "Sam")
+	run(1.1)
+	t.eq(_seen[alex].joined.back(), ["Sam 2", Vector2(6.0, 7.0), 1.0], "old name and place")
+	t.eq([sam.conditions["Sam 2"].here, sam.conditions["Sam 2"].drops], [true, 1], "back")
+
+func test_coming_back_before_the_host_notices_counts_as_a_drop(t):
+	var sam := hosting()
+	var alex := joining("Alex")
+	alex.move(Vector2(6.0, 7.0), 1.0)
+	run(0.3)
+	var again := joining("Alex", "Alex")
+	run(1.1)
+	t.eq(_seen[again].joined, [["Alex", Vector2(6.0, 7.0), 1.0]], "old place")
+	t.eq(sam.conditions.Alex.drops, 1, "dropped once")
+
+func test_leaving_on_purpose_is_not_a_drop(t):
+	var sam := hosting()
+	var alex := joining("Alex")
+	alex.leave()
+	wait_for(func(): return sam.looks.size() == 1)
+	run(1.1)
+	t.eq([sam.conditions.Alex.here, sam.conditions.Alex.drops], [false, 0], "just left")
+
+func test_drops_are_counted_while_playing_too(t):
+	var all := playing()
+	run(9.2, [all[0], all[2]])
+	t.eq([all[0].conditions.Alex.here, all[0].conditions.Alex.drops], [false, 1], "dropped")
+	joining("Alex")
+	run(1.1)
+	t.eq([all[0].conditions.Alex.here, all[0].conditions.Alex.drops], [true, 1], "back")
+	joining("Alex")
+	run(1.1)
+	t.eq([all[0].conditions.Alex.here, all[0].conditions.Alex.drops], [true, 2], "back before the host noticed")
 
 
 # Saving.

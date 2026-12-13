@@ -1,0 +1,65 @@
+class_name ConnectWords
+extends RefCounted
+
+# Everything the connection test says that depends on what happened.
+
+const GOOD_BELOW_MSEC := 100
+const OKAY_BELOW_MSEC := 200
+const PORT_IN_USE := "This PC can't host yet. Another copy of the game is probably still open. Close it, then press Host again. If that doesn't help, restart the PC."
+const BAD_ADDRESS := "That doesn't look like an address. It should be four numbers with dots between them, like 26.12.34.56. Ask the host to press Copy and send it to you."
+const NO_ADDRESS := "Type the address the host gave you first. It's four numbers with dots between them, like 26.12.34.56."
+const NO_NAME := "Type your name first, so the others know which box is you."
+const LOST_HOST := "The connection to the host was lost. Either someone's internet dropped out or the host closed the game. Wait a few seconds, then press Try again. You'll get your old box back."
+const NO_VPN := "Turn Radmin VPN on and the address will show up here. Until then, friends in other houses can't join."
+const IN_THE_HOUSE := "Only for someone in the same house: %s"
+
+
+static func rating(delay_msec: int) -> String:
+	if delay_msec < GOOD_BELOW_MSEC:
+		return "good"
+	return "okay" if delay_msec < OKAY_BELOW_MSEC else "poor"
+
+
+static func length(seconds: int) -> String:
+	return "%d s" % seconds if seconds < 60 else "%d min %d s" % [seconds / 60, seconds % 60]
+
+
+# What went wrong and what to try. Anything unknown is shown as it came.
+static func advice(why: String, address: String) -> String:
+	match why:
+		Session.CANT_REACH:
+			return "Can't reach %s. Check that the host has pressed Host, that Radmin VPN is on for both of you and shows the same network, and that the address is right. If it all is, ask the host to look at \"It didn't work\" in the guide." % address
+		Session.OLD_VERSION:
+			return "You and the host have different versions. Ask the host for the zip they're using, unzip it, and open that one instead."
+		Session.ALREADY_STARTED:
+			return "They've already started, so nobody new can join. Ask the host to stop, press Host again and wait for you."
+		Session.FULL:
+			return "There's no room, because six is the most. Once someone leaves, press Try again."
+		Session.SAME_PC:
+			return "This PC is already hosting, so you're in from the other window. Use that one, or join from a different PC."
+	return why
+
+
+# For the host to paste to whoever is keeping track.
+static func results(conditions: Dictionary, host: String, build: String, when: String) -> String:
+	var lines := ["One Dusk connection test, build %s, %s" % [build, when]]
+	for player in conditions:
+		var theirs: Dictionary = conditions[player]
+		var lasted := "connected for " + length(theirs.seconds)
+		if player == host:
+			lines.append("%s (host): %d frames per second, %s" % [player, theirs.fps, lasted])
+		elif theirs.here:
+			lines.append("%s: %s, %d frames per second, %s, %s" % [player, _delay(theirs.delay), theirs.fps, lasted, _drops(theirs.drops)])
+		else:
+			lines.append("%s: not connected now, was %s, %s" % [player, lasted, _drops(theirs.drops)])
+	return "\n".join(lines)
+
+
+static func _delay(msec: int) -> String:
+	return "delay not known yet" if msec == Attendance.NOT_MEASURED else "%d ms delay (%s)" % [msec, rating(msec)]
+
+
+static func _drops(times: int) -> String:
+	if times == 0:
+		return "never dropped"
+	return "dropped 1 time" if times == 1 else "dropped %d times" % times

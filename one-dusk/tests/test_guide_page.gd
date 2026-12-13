@@ -1,0 +1,33 @@
+const GUIDE_PAGE := preload("res://tools/guide_page.gd")
+
+func body(markdown: String) -> String:
+	var page: String = GUIDE_PAGE.to_html(markdown)
+	return page.get_slice("<body>\n", 1).get_slice("\n</body>", 0)
+
+func test_turns_the_guide_into_a_page(t):
+	t.eq(body("# Join in\n\nHello **you**.\nSame line.\n\n1. Open it.\n2. Press `Host`.\n\n- a\n- b\n\n## Next"), "\n".join([
+		"<h1>Join in</h1>", "<p>Hello <strong>you</strong>. Same line.</p>",
+		"<ol>", "<li>Open it.</li>", "<li>Press <code>Host</code>.</li>", "</ol>",
+		"<ul>", "<li>a</li>", "<li>b</li>", "</ul>", "<h2>Next</h2>",
+	]), "blocks")
+
+func test_tables(t):
+	t.eq(body("| See | Do |\n|---|---|\n| a | **b** |"), "\n".join([
+		"<table>", "<tr><th>See</th><th>Do</th></tr>", "<tr><td>a</td><td><strong>b</strong></td></tr>", "</table>",
+	]), "table")
+
+func test_links_and_odd_characters(t):
+	t.eq(body("Go to [the site](https://example.com/a) & press <Go>."), "<p>Go to <a href=\"https://example.com/a\">the site</a> &amp; press &lt;Go&gt;.</p>", "safe")
+
+func test_the_real_guide_leaves_no_marks_behind(t):
+	var page := body(FileAccess.get_file_as_string("res://HOW-TO-JOIN.md"))
+	for mark in ["**", "`", "](", "\n#", "|"]:
+		t.ok(not page.contains(mark), "left behind: " + mark)
+	t.ok(page.contains("<ol>") and page.contains("<table>"), "steps and a table")
+
+# What the guide calls things must be what the program calls them.
+func test_the_real_guide_matches_the_program(t):
+	var guide := FileAccess.get_file_as_string("res://HOW-TO-JOIN.md")
+	t.ok(guide.contains("UDP %d" % Session.PORT), "port")
+	for words in ["**Host**", "**Join**", "**Copy**", "**Copy results**", "**Try again**", "## It didn't work"]:
+		t.ok(guide.contains(words), words)

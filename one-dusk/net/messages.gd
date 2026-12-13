@@ -22,6 +22,8 @@ const KINDS := {
 	"events": {"from": [FROM_HOST], "fields": {"events": TYPE_ARRAY}, "most_bytes": 65536},
 	"answer": {"from": [FROM_HOST], "fields": {"ok": TYPE_BOOL, "why": TYPE_STRING}, "most_bytes": 1024},
 	"places": {"from": [FROM_HOST], "fields": {"places": TYPE_DICTIONARY}, "most_bytes": 1024, "latest_only": true},
+	"conditions": {"from": [FROM_HOST], "fields": {"at": TYPE_INT, "conditions": TYPE_DICTIONARY}, "most_bytes": 4096},
+	"heard": {"from": [FROM_PLAYER], "fields": {"at": TYPE_INT, "fps": TYPE_INT}, "most_bytes": 64, "per_second": 10},
 }
 const PLAIN_TYPES := [TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_VECTOR2, TYPE_VECTOR2I]
 
