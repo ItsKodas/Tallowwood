@@ -4,7 +4,7 @@ const MOST_WAITING := {"prep": 0.6, "dusk": 0.5}
 const LONGEST_WAIT := 45.0
 
 # Targets this build misses, each with what test_nobody_is_spare or test_idle_targets measured. The targets haven't moved.
-# A new miss fails, so does a worse one, and so does one that's been fixed: take it off the list.
+# The slower ones are in targets/test_targets.gd.
 const KNOWN_SPARE := {
 	"evening 1 day 1 prep grower": 3, "evening 1 day 1 dusk cook": 5, "evening 1 day 2 prep grower": 3, "evening 1 day 3 dusk fire": 4,
 	"evening 2 day 2 prep cook": 1, "evening 2 day 2 dusk cook": 2, "evening 2 day 2 prep yard_boss": 3,
@@ -15,6 +15,11 @@ const KNOWN_WAITING := {
 const KNOWN_LONG_WAITS := {
 	"prep grower": 120, "dusk grower": 93, "prep cook": 84, "dusk cook": 183, "prep fire": 82, "dusk fire": 104,
 	"prep builder": 117, "dusk builder": 107, "prep yard_boss": 118, "dusk yard_boss": 75,
+}
+# The same waits averaged over the days, so one odd day can't hide the rest getting worse.
+const KNOWN_USUAL_LONG_WAITS := {
+	"prep grower": 89, "dusk grower": 61, "prep cook": 43, "dusk cook": 85, "prep fire": 57, "dusk fire": 51,
+	"prep builder": 68, "dusk builder": 45, "prep yard_boss": 93, "dusk yard_boss": 55,
 }
 
 
@@ -39,26 +44,13 @@ func test_evening_finishes_5(t):
 func test_evening_finishes_6(t):
 	evening_finishes(t, 6)
 
-# What's wrong with the list of known misses, if anything.
-func surprises(missed: Dictionary, known: Dictionary, less_is_worse := false) -> Array:
-	var out := []
-	for name in missed:
-		if not known.has(name):
-			out.append("new: %s at %s" % [name, missed[name]])
-		elif missed[name] < known[name] if less_is_worse else missed[name] > known[name]:
-			out.append("worse: %s at %s, was %s" % [name, missed[name], known[name]])
-	for name in known:
-		if not missed.has(name):
-			out.append("fixed: " + name)
-	return out
-
 func test_known_misses_stay_honest(t):
-	t.eq(surprises({"a": 70}, {"a": 70}), [], "as expected")
-	t.eq(surprises({"a": 65}, {"a": 70}), [], "better, but still a miss")
-	t.eq(surprises({"a": 71}, {"a": 70}), ["worse: a at 71, was 70"], "worse")
-	t.eq(surprises({"a": 3}, {"a": 4}, true), ["worse: a at 3, was 4"], "fewer actions is worse")
-	t.eq(surprises({"a": 70}, {}), ["new: a at 70"], "new")
-	t.eq(surprises({}, {"a": 70}), ["fixed: a"], "fixed")
+	t.eq(KnownMisses.surprises({"a": 70}, {"a": 70}), [], "as expected")
+	t.eq(KnownMisses.surprises({"a": 65}, {"a": 70}), [], "better, but still a miss")
+	t.eq(KnownMisses.surprises({"a": 71}, {"a": 70}), ["worse: a at 71, was 70"], "worse")
+	t.eq(KnownMisses.surprises({"a": 3}, {"a": 4}, true), ["worse: a at 3, was 4"], "fewer actions is worse")
+	t.eq(KnownMisses.surprises({"a": 70}, {}), ["new: a at 70"], "new")
+	t.eq(KnownMisses.surprises({}, {"a": 70}), ["fixed: a"], "fixed")
 
 func test_nobody_is_spare(t):
 	var spare := {}
@@ -68,24 +60,28 @@ func test_nobody_is_spare(t):
 				var done: int = BotEvening.count(who[part[0]])
 				if done < part[1]:
 					spare["evening %d day %d %s %s" % [day.evening, day.day, part[0], who.badge]] = done
-	t.eq(surprises(spare, KNOWN_SPARE, true), [], "actions")
+	t.eq(KnownMisses.surprises(spare, KNOWN_SPARE, true), [], "actions")
 
 # Waiting is a percentage of all the days together. Long waits are the longest of any day, in seconds.
 func test_idle_targets(t):
 	var days := BotEvening.uneven_days(5, 3)
 	var waiting := {}
 	var long_waits := {}
+	var usual_long_waits := {}
 	for player in days[0].crew:
 		for part in MOST_WAITING:
 			var name := "%s %s" % [part, days[0].crew[player].badge]
 			var share := BotEvening.waiting_share(days, player, part)
-			var longest: float = days.map(func(d): return d.crew[player][part].longest_wait).max()
+			var longest_each_day := days.map(func(d): return d.crew[player][part].longest_wait)
+			var longest: float = longest_each_day.max()
 			if share > MOST_WAITING[part]:
 				waiting[name] = ceili(100.0 * share)
 			if longest > LONGEST_WAIT:
 				long_waits[name] = ceili(longest)
-	t.eq(surprises(waiting, KNOWN_WAITING), [], "idle or watching too much")
-	t.eq(surprises(long_waits, KNOWN_LONG_WAITS), [], "waited too long")
+				usual_long_waits[name] = ceili(longest_each_day.reduce(func(a, b): return a + b) / days.size())
+	t.eq(KnownMisses.surprises(waiting, KNOWN_WAITING), [], "idle or watching too much")
+	t.eq(KnownMisses.surprises(long_waits, KNOWN_LONG_WAITS), [], "waited too long")
+	t.eq(KnownMisses.surprises(usual_long_waits, KNOWN_USUAL_LONG_WAITS), [], "waited too long on an average day")
 
 func test_extra_parking_matters(t):
 	var never_stretch := func(bot): bot.stretches_yard = false
@@ -182,7 +178,53 @@ func test_plain_jobs_make_no_choices(t):
 	var grower := BotEvening.play(1, 5, func(bot): bot.plain = "grower")
 	t.eq(grower.map(func(d): return total([d], "", "pick")), [2, 2, 1], "one from each bed until the hill runs out")
 	t.eq(total(grower, "", "chop"), 0, "nothing chopped")
-	t.eq(BotMenu.plan({"smoky": 5, "hearty": 3, "mild": 4, "light": 2}, {}, false).beef_heat, "flame", "a plain fire can't smoke beef")
+	t.eq(BotMenu.plan({"smoky": 5, "hearty": 3, "mild": 4, "light": 2}, {}, false).beef_heat, "coals", "a plain fire can't smoke beef")
+
+# Plays three days and hands the world over after every look.
+func watch(evening: int, settings: Dictionary, look: Callable) -> void:
+	BotEvening.play(evening, 5, func(bot):
+		for name in settings:
+			bot.set(name, settings[name]), look)
+
+func test_a_plain_fire_is_always_coals(t):
+	for evening in [1, 2]:
+		var seen := {}
+		watch(evening, {"plain": "fire"}, func(world):
+			for pot in world.state.pots.values():
+				seen[pot.fire.heat] = true
+			for bundle in world.state.rack:
+				seen[bundle.heat] = true)
+		t.ok(seen.has("coals"), "evening %d has fires" % evening)
+		t.eq([seen.has("flame"), seen.has("smoke")], [false, false], "evening %d, flame and smoke" % evening)
+
+func test_a_plain_cook_still_gets_an_honest_sign(t):
+	for evening in [1, 2]:
+		var unlit := []
+		watch(evening, {"plain": "cook"}, func(world):
+			if world.state.phase == "dusk" and not world.state.yard.sign.lit and not unlit.has(world.state.day):
+				unlit.append(world.state.day))
+		t.eq(unlit, [], "evening %d, days the Sign offered something that wasn't on" % evening)
+
+func test_everyone_who_came_is_counted(t):
+	var sizes := []
+	var days := BotEvening.play(1, 5, func(bot): bot.slowness = 2.0, func(world):
+		if world.state.phase == "dusk":
+			sizes.resize(world.state.day)
+			if sizes[-1] == null:
+				sizes[-1] = world.state.forecast.crowd.values().reduce(func(a, b): return a + b) + (Tuning.SIGN_DINERS if world.state.yard.sign.lit else 0))
+	t.eq(days.map(BotEvening.came), sizes, "fed, hungry and drove on")
+	t.eq(BotEvening.unfed({"left_hungry": [{}, {}], "drove_on": [{"diners": 2}, {"diners": 1}]}), 5, "people, not vehicles")
+
+func test_changes_have_a_margin_of_error(t):
+	var normal := []
+	var other := []
+	for run in 2:
+		for day in 3:
+			normal.append({"evening": 1, "run": run, "takings": 100})
+			other.append({"evening": 1, "run": run, "takings": 90 - 10 * run})
+	# Down $30 and $60 of $300, so the total is down 15%. The standard error of the mean is $15, or 5%.
+	var change := BotEvening.change(other, normal)
+	t.near(change.percent, -15.0, "percent"); t.near(change.margin, 9.8, "1.96 standard errors")
 
 func test_unknown_orders_are_guessed_from_the_forecast(t):
 	t.eq(BotMenu.dealt({"smoky": 1, "hearty": 2, "mild": 4, "light": 1}), ["mild", "hearty", "mild", "mild", "smoky", "hearty", "mild", "light"], "spread out, most likely first")

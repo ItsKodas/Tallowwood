@@ -80,10 +80,7 @@ func _forget_today() -> void:
 
 
 func _plan() -> Dictionary:
-	var plan := BotMenu.plan(_view.forecast.guess, _news, plain != "fire")
-	if plain == "cook":
-		plan.board = ["parmy", "roll"]
-	return plan
+	return BotMenu.plan(_view.forecast.guess, _news, plain != "fire", BotMenu.PLAIN_BOARD if plain == "cook" else [])
 
 
 func _has_news() -> bool:
@@ -321,8 +318,8 @@ func _is_in_time(crate: Dictionary) -> bool:
 	var wait := BOARD_TO_POT_SECONDS * slowness
 	if _view.pots.sauce.crate != null:
 		var inside: Dictionary = _view.crates[_view.pots.sauce.crate]
-		wait += BotMenu.seconds_to_boil(inside, "flame", inside.cut)
-	return _view.clock + wait + BotMenu.seconds_to_boil(crate, "flame", "") < Tuning.PREP_SECONDS
+		wait += BotMenu.seconds_to_boil(inside, _heats_for(inside)[0], inside.cut)
+	return _view.clock + wait + BotMenu.seconds_to_boil(crate, _heats_for(crate)[0], "") < Tuning.PREP_SECONDS
 
 
 # Pots. The Cook minds the sauce and the fire person minds the meat.

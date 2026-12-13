@@ -11,6 +11,7 @@ const DISHES_FOR := {
 	"light": ["salad"],
 }
 const SIGN_FOR := {"smoky": "SMOKED BEEF", "hearty": "HEARTY FEEDS", "mild": "GOOD FOR KIDS", "light": "FRESH SALAD"}
+const PLAIN_BOARD := ["parmy", "roll"]
 const HOW_MUCH := ["a bit", "quite", "very"]
 const A_BIT := 1
 const QUITE := 2
@@ -34,14 +35,17 @@ static func changes_in(news: String) -> Dictionary:
 	return out
 
 
-static func plan(guess: Dictionary, changes := {}, can_smoke := true) -> Dictionary:
+# A locked board stays on whatever the crowd wants, and the Sign goes with it.
+static func plan(guess: Dictionary, changes := {}, can_smoke := true, locked_board := []) -> Dictionary:
 	var crowd := {}
 	for want in guess:
 		crowd[want] = maxi(guess[want] + changes.get(want, 0), 0)
 	var fans := {"parmy": crowd.mild, "roll": maxi(crowd.smoky if can_smoke else 0, crowd.hearty), "salad": crowd.light}
 	var least: String = fans.keys().reduce(func(a, b): return a if fans[a] < fans[b] else b)
-	var board := fans.keys().filter(func(dish): return dish != least)
-	var beef_heat := "smoke" if can_smoke and crowd.smoky > crowd.hearty else "flame"
+	var board: Array = fans.keys().filter(func(dish): return dish != least) if locked_board.is_empty() else locked_board
+	var beef_heat := "coals"
+	if can_smoke:
+		beef_heat = "smoke" if crowd.smoky > crowd.hearty else "flame"
 	var best_dish: String = board.reduce(func(a, b): return a if fans[a] >= fans[b] else b)
 	var best_want: String = {"parmy": "mild", "salad": "light", "roll": "smoky" if beef_heat == "smoke" else "hearty"}[best_dish]
 	return {"crowd": crowd, "board": board, "beef_heat": beef_heat, "sign": SIGN_FOR[best_want]}

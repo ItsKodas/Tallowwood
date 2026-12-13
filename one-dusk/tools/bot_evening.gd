@@ -3,8 +3,10 @@ extends SceneTree
 
 # Bots play whole evenings without graphics. One tidy run of every crew size:
 #   godot_console --headless --path one-dusk -s tools/bot_evening.gd
-# Five players, 20 uneven runs of each evening, against the targets. Takes a few minutes:
+# Five players, 20 uneven runs of each evening, and what each job's choices are worth. Takes a few minutes:
 #   godot_console --headless --path one-dusk -s tools/bot_evening.gd -- measure
+# The same at another speed, or just how another crew size gets on ("slowness" is how many times longer everything takes):
+#   godot_console --headless --path one-dusk -s tools/bot_evening.gd -- measure slowness=2 players=3
 
 const NAMES := ["Sam", "Alex", "Jo", "Kit", "Robin", "Lee"]
 const PARTS := ["prep", "dusk"]
@@ -20,8 +22,13 @@ const LONGEST_DAY_SECONDS := Tuning.PREP_SECONDS + Tuning.DUSK_SECONDS + 30.0
 
 
 func _initialize() -> void:
-	if OS.get_cmdline_user_args().has("measure"):
-		_measure()
+	var options := OS.get_cmdline_user_args()
+	if options.has("measure"):
+		var chosen := {"slowness": "1", "players": "5"}
+		for option in options:
+			if option.contains("="):
+				chosen[option.get_slice("=", 0)] = option.get_slice("=", 1)
+		_measure(int(chosen.players), float(chosen.slowness))
 		quit()
 		return
 	for evening in [1, 2]:
@@ -34,8 +41,8 @@ func _initialize() -> void:
 
 
 # One page per day. A page lists, for each player, accepted actions by type, refusals, and seconds spent idle
-# or watching the pot, in prep and at dusk.
-static func play(evening: int, players: int, set_up_bot := Callable()) -> Array[Dictionary]:
+# or watching the pot, in prep and at dusk. If there's an on_look, it gets the world after every look.
+static func play(evening: int, players: int, set_up_bot := Callable(), on_look := Callable()) -> Array[Dictionary]:
 	var crew := {}
 	for i in players:
 		crew[NAMES[i]] = Tuning.BADGES_BY_CREW[players][i]
@@ -47,7 +54,7 @@ static func play(evening: int, players: int, set_up_bot := Callable()) -> Array[
 			set_up_bot.call(bots[player])
 	var pages: Array[Dictionary] = []
 	for day in world.state.last_day:
-		pages.append(_play_day(world, crew, bots))
+		pages.append(_play_day(world, crew, bots, on_look))
 	return pages
 
 
@@ -55,7 +62,17 @@ static func count(work: Dictionary) -> int:
 	return work.actions.values().reduce(func(a, b): return a + b, 0)
 
 
-static func _play_day(world: World, crew: Dictionary, bots: Dictionary) -> Dictionary:
+# Everyone who went without: they gave up waiting, or their vehicle never got a spot.
+static func unfed(day: Dictionary) -> int:
+	return day.left_hungry.size() + day.drove_on.reduce(func(sum, vehicle): return sum + vehicle.diners, 0)
+
+
+# Everyone who turned up, including anyone the Sign brought.
+static func came(day: Dictionary) -> int:
+	return day.plates.size() + unfed(day)
+
+
+static func _play_day(world: World, crew: Dictionary, bots: Dictionary, on_look: Callable) -> Dictionary:
 	var day: int = world.state.day
 	var page := {"evening": world.state.evening, "day": day, "crew": {}, "prep_seconds": 0.0, "dusk_seconds": 0.0}
 	for player in crew:
@@ -66,6 +83,8 @@ static func _play_day(world: World, crew: Dictionary, bots: Dictionary) -> Dicti
 		if world.state.day != day:
 			break
 		_one_look(world, crew, bots, page)
+		if on_look.is_valid():
+			on_look.call(world)
 		if world.state.phase in PARTS:
 			page[world.state.phase + "_seconds"] += 1.0 / LOOKS_PER_SECOND
 		world.tick(1.0 / LOOKS_PER_SECOND)
@@ -98,8 +117,8 @@ static func _ask(world: World, player: String, action: String, args: Dictionary,
 static func _print_day(day: Dictionary) -> void:
 	var results := RESULTS.map(func(r): return "%s %d" % [r, day.plates.filter(func(p): return p.result == r).size()])
 	var wasted: int = _total(day, "plate") - day.plates.size()
-	print("Day %d: $%d, %s, hungry %d, drove on %d, plates wasted %d" % [
-		day.day, day.takings, ", ".join(results), day.left_hungry.size(), day.drove_on.size(), wasted])
+	print("Day %d: $%d, %d came, %s, hungry %d, drove on %d, plates wasted %d" % [
+		day.day, day.takings, came(day), ", ".join(results), day.left_hungry.size(), unfed(day) - day.left_hungry.size(), wasted])
 	for player in day.crew:
 		for part in PARTS:
 			var work: Dictionary = day.crew[player][part]
@@ -152,13 +171,16 @@ static func uneven_days(players: int, runs: int, settings := {}) -> Array[Dictio
 
 static func _uneven_evening(evening: int, run: int, players: int, settings: Dictionary) -> Array[Dictionary]:
 	var seats := []
-	return play(evening, players, func(bot):
+	var days := play(evening, players, func(bot):
 		bot.ready_early = true
 		bot.rng = RandomNumberGenerator.new()
 		bot.rng.seed = hash([SEED, evening, run, seats.size()])
 		seats.append(bot)
 		for name in settings:
 			bot.set(name, settings[name]))
+	for day in days:
+		day.run = run
+	return days
 
 
 # Share of the time spent idle or watching, over all these days together.
@@ -170,68 +192,84 @@ static func _sum(days: Array, number: Callable) -> float:
 	return days.reduce(func(sum, day): return sum + number.call(day), 0.0)
 
 
-static func _measure() -> void:
-	var normal := uneven_days(5, RUNS)
-	print("%d runs of each evening, five players" % RUNS)
+static func cost_of_ignoring_the_radio(deaf: Array, normal: Array) -> Dictionary:
+	return change(deaf.filter(_radio_matters), normal.filter(_radio_matters))
+
+
+static func _radio_matters(day: Dictionary) -> bool:
+	var heard := Balance.best(day.evening, day.day)
+	var guessed := Balance.best(day.evening, day.day, true)
+	return heard.board != guessed.board or heard.fire != guessed.fire
+
+
+# How much the takings changed, as a percentage, with a 95% margin of error. Each run is compared with the same run
+# as normal, a whole evening at a time, because one day's leftovers help the next.
+static func change(days: Array, normal: Array) -> Dictionary:
+	var gains := {}
+	for i in days.size():
+		var runs: Dictionary = gains.get_or_add(days[i].evening, {})
+		runs[days[i].run] = runs.get(days[i].run, 0) + days[i].takings - normal[i].takings
+	var gained := 0.0
+	var variance := 0.0
+	for evening in gains:
+		var each: Array = gains[evening].values()
+		var mean := _average(each)
+		gained += mean * each.size()
+		variance += each.size() * _sum(each, func(gain): return (gain - mean) ** 2) / (each.size() - 1)
+	var usual := _sum(normal, func(d): return d.takings)
+	return {"percent": 100.0 * gained / usual, "margin": 100.0 * 1.96 * sqrt(variance) / usual}
+
+
+static func _measure(players: int, slowness: float) -> void:
+	var normal := uneven_days(players, RUNS, {"slowness": slowness})
+	print("%d players, %d runs of each evening, everything takes %.2f times as long" % [players, RUNS, slowness])
 	_print_waiting(normal)
-	_print_takings("as designed", normal, normal)
-	var slow := uneven_days(5, RUNS, {"slowness": 2.0})
-	_print_takings("half speed", slow, normal)
-	_print_waiting(slow)
-	var plain := {}
+	_print_outcomes(normal)
+	if players == 5:
+		_print_choices(normal, slowness)
+
+
+# What each job's choices, the radio and the cuts are worth, against the bots choosing for themselves.
+static func _print_choices(normal: Array, slowness: float) -> void:
+	print("\nTakings against the bots' own plan, with a 95% margin of error")
 	for job in JOBS:
-		plain[job] = uneven_days(5, RUNS, {"plain": job})
-		_print_takings("plain " + job, plain[job], normal)
-	var deaf := uneven_days(5, RUNS, {"ignores_radio": true})
-	_print_takings("ignores the radio", deaf, normal)
-	var cuts := {"by plan": normal}
+		_print_change("plain " + job, uneven_days(5, RUNS, {"slowness": slowness, "plain": job}), normal)
+	var deaf := uneven_days(5, RUNS, {"slowness": slowness, "ignores_radio": true})
+	_print_change("ignores the radio", deaf, normal)
+	print("  %-28s %s" % ["on days it changes the plan", _with_margin(cost_of_ignoring_the_radio(deaf, normal))])
 	for cut in CUTS:
-		cuts[cut] = uneven_days(5, RUNS, {"always_cuts": cut})
-		_print_takings("all sauce " + cut, cuts[cut], normal)
-	_print_targets(normal, slow, plain, deaf)
-	_print_cuts(cuts)
-
-
-# One cut winning both evenings would mean there's nothing to choose. Whole evenings, because one day's leftovers help the next.
-static func _print_cuts(cuts: Dictionary) -> void:
-	print("\nTakings an evening, and diners left hungry a day, by how the sauce is cut")
-	for evening in EVENINGS:
-		var line := "  evening %d:" % evening
-		for cut in cuts:
-			var mine: Array = cuts[cut].filter(func(d): return d.evening == evening)
-			line += "  %s $%d (%.1f)" % [cut, 3.0 * _average(mine.map(func(d): return d.takings)), _average(mine.map(func(d): return d.left_hungry.size()))]
-		print(line)
-
-
-static func _print_targets(normal: Array, slow: Array, plain: Dictionary, deaf: Array) -> void:
-	print("\nTargets, both evenings together")
-	for part in PARTS:
-		var shares := {}
-		var longest := {}
-		for player in normal[0].crew:
-			var badge: String = normal[0].crew[player].badge
-			shares[badge] = "%d%%" % roundi(100.0 * waiting_share(normal, player, part))
-			longest[badge] = _spread(normal.map(func(d): return d.crew[player][part].longest_wait))
-		print("  %s, idle or watching: %s" % [part, _list(shares)])
-		print("  %s, longest wait in seconds: %s" % [part, _list(longest)])
-	var cook: String = slow[0].crew.keys()[JOBS.find("cook")]
-	var left_hungry := slow.map(func(d): return d.left_hungry.size())
-	print("  half speed: %s hungry a day, over 3 on %d of %d days" % [_spread(left_hungry), left_hungry.filter(func(n): return n > 3).size(), slow.size()])
-	print("  half speed, Cook busy: prep %d%%, dusk %d%%" % PARTS.map(func(part): return roundi(100.0 * (1.0 - waiting_share(slow, cook, part)))))
-	for job in plain:
-		print("  plain %s: takings %s" % [job, _change(plain[job], normal)])
-	var changes_plan := func(d):
-		var heard := Balance.best(d.evening, d.day)
-		var guessed := Balance.best(d.evening, d.day, true)
-		return heard.board != guessed.board or heard.fire != guessed.fire
-	print("  ignoring the radio on days it changes the best plan: takings %s" % _change(deaf.filter(changes_plan), normal.filter(changes_plan)))
+		_print_change("all sauce " + cut, uneven_days(5, RUNS, {"slowness": slowness, "always_cuts": cut}), normal)
 	for evening in EVENINGS:
 		print("  evening %d, best fixed menu: %d%% of the best total" % [evening, roundi(100.0 * Balance.fixed_menu_total(evening) / Balance.best_total(evening))])
 
 
-static func _change(days: Array, normal: Array) -> String:
-	var takings := func(d): return d.takings
-	return "%+.1f%%" % (100.0 * (_sum(days, takings) / _sum(normal, takings) - 1.0))
+static func _print_change(name: String, days: Array, normal: Array) -> void:
+	var line := "  %-28s %s" % [name, _with_margin(change(days, normal))]
+	for evening in EVENINGS:
+		var is_it := func(d): return d.evening == evening
+		var mine := days.filter(is_it)
+		line += "   E%d $%d, %s, unfed %.1f" % [evening, 3.0 * _average(mine.map(func(d): return d.takings)), _with_margin(change(mine, normal.filter(is_it))), _average(mine.map(unfed))]
+	print(line)
+
+
+static func _with_margin(result: Dictionary) -> String:
+	return "%+.1f%% ±%.1f" % [result.percent, result.margin]
+
+
+static func _print_outcomes(days: Array) -> void:
+	print("\nA day on average")
+	_print_outcome("every day", days)
+	for evening in EVENINGS:
+		for day in [1, 2, 3]:
+			_print_outcome("E%d day %d" % [evening, day], days.filter(func(d): return d.evening == evening and d.day == day))
+
+
+static func _print_outcome(name: String, days: Array) -> void:
+	var results := RESULTS.map(func(r): return "%s %.1f" % [r, _average(days.map(func(d): return d.plates.filter(func(p): return p.result == r).size()))])
+	var share := 100.0 * _sum(days, unfed) / _sum(days, came)
+	print("  %-9s $%3d  came %.1f, unfed %s = %.0f%% (hungry %.1f, drove on %.1f), %s" % [
+		name, _average(days.map(func(d): return d.takings)), _average(days.map(came)), _spread(days.map(unfed)), share,
+		_average(days.map(func(d): return d.left_hungry.size())), _average(days.map(func(d): return unfed(d) - d.left_hungry.size())), ", ".join(results)])
 
 
 static func _print_waiting(days: Array) -> void:
@@ -245,20 +283,6 @@ static func _print_waiting(days: Array) -> void:
 				line += "  %s: waiting %3d%% (%s), longest %s s, actions %s" % [part, roundi(100.0 * waiting_share(mine, player, part)), _range(shares),
 					_spread(mine.map(func(d): return d.crew[player][part].longest_wait)), _spread(mine.map(func(d): return count(d.crew[player][part])))]
 			print(line)
-
-
-static func _print_takings(name: String, days: Array, normal: Array) -> void:
-	print("%s:" % name)
-	for evening in EVENINGS:
-		for day in [0, 1, 2, 3]:
-			var is_it := func(d): return d.evening == evening and (day == 0 or d.day == day)
-			var mine := days.filter(is_it)
-			var usual := normal.filter(is_it)
-			var evenings := mine.size() / (3.0 if day == 0 else 1.0)
-			var takings := _sum(mine, func(d): return d.takings) / evenings
-			var results := RESULTS.map(func(r): return "%s %.1f" % [r, _sum(mine, func(d): return d.plates.filter(func(p): return p.result == r).size()) / mine.size()])
-			print("  E%d %s: $%d (%s), hungry %s, drove on %s, %s" % [evening, "all  " if day == 0 else "day %d" % day, takings, _change(mine, usual),
-				_spread(mine.map(func(d): return d.left_hungry.size())), _spread(mine.map(func(d): return d.drove_on.size())), ", ".join(results)])
 
 
 static func _spread(numbers: Array) -> String:
