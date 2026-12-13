@@ -430,6 +430,83 @@ func test_two_pots_cook_apart(t):
 	w.request("Alex", "pull_pot", MEAT)
 	t.eq(w.state.pots.meat.crate, null, "meat's out"); t.ok(w.state.pots.sauce.crate != null, "sauce isn't")
 
+# Sam picks from the creek and chops it, then it goes on a lit fire.
+func chopped_in_pot(style: String, logs := FOUR_PINE) -> World:
+	var w := prep()
+	w.request("Sam", "pick", {"bed": "creek"})
+	if style != "":
+		w.request("Sam", "chop", {"style": style})
+	w.request("Sam", "load_pot", SAUCE)
+	light_fire(w, "Alex", logs)
+	return w
+
+func test_fine_boils_twice_as_fast(t):
+	var fine := chopped_in_pot("fine", FOUR_GUM)
+	fine.tick(25.0)
+	t.near(potted(fine).kg, 6.0, "2 kg in 25 s of coals"); t.near(potted(fine).sharp, 12.0, "sharp goes with it")
+	for style in ["", "chunky"]:
+		var w := chopped_in_pot(style, FOUR_GUM)
+		w.tick(25.0)
+		t.near(potted(w).kg, 7.0, "1 kg, %s" % style)
+
+func test_fine_burns_and_smokes_twice_as_fast(t):
+	for style in {"": 1.0, "chunky": 1.0, "fine": 2.0}:
+		var speed: float = {"": 1.0, "chunky": 1.0, "fine": 2.0}[style]
+		var burning := chopped_in_pot(style)
+		burning.tick(10.0)
+		t.near(potted(burning).bitter, speed, "burnt, " + style)
+		var smoking := chopped_in_pot(style, SMOKE_LOGS)
+		smoking.tick(20.0)
+		t.near(potted(smoking).smoke_bitter, speed, "smoked, " + style)
+		var stirred := chopped_in_pot(style)
+		stirred.request("Sam", "stir", SAUCE)
+		stirred.tick(10.0)
+		t.near(potted(stirred).bitter, 0.0, "a stir still lasts 10 s, " + style)
+
+func test_chunky_stays_hot_for_two_minutes(t):
+	for style in {"": 60.0, "fine": 60.0, "chunky": 120.0}:
+		var w := chopped_in_pot(style, FOUR_GUM)
+		w.tick(10.0)
+		w.request("Sam", "pull_pot", SAUCE)
+		t.near(held(w, "Sam").hot_until - w.state.now, {"": 60.0, "fine": 60.0, "chunky": 120.0}[style], "hot, " + style)
+
+func test_chop_refusals(t):
+	var w := prep()
+	refused(t, w, "Sam", "chop", {"style": "fine"}, "You're not carrying a crate.", "empty hands")
+	w.request("Sam", "take", {"crate": crates_of(w, "beef")[0].id})
+	refused(t, w, "Sam", "chop", {"style": "fine"}, "Only tomatoes need chopping.", "beef")
+	w.request("Sam", "put", {"spot": "shelf"})
+	w.request("Sam", "pick", {"bed": "hill"})
+	refused(t, w, "Sam", "chop", {"style": "diced"}, "Chop it fine or chunky.", "no such style")
+	refused(t, w, "Sam", "chop", {}, World.NONSENSE, "no style")
+	accepted(t, w, "Sam", "chop", {"style": "chunky"}, "chunky")
+	t.eq(held(w, "Sam").cut, "chunky", "cut")
+	refused(t, w, "Sam", "chop", {"style": "fine"}, "That one's already chopped.", "once per crate")
+	w.request("Alex", "pick", {"bed": "hill"})
+	w.request("Alex", "load_pot", SAUCE)
+	light_fire(w, "Jo", FOUR_PINE)
+	w.tick(1.0)
+	w.request("Alex", "pull_pot", SAUCE)
+	refused(t, w, "Alex", "chop", {"style": "fine"}, "That one's already been in the pot.", "cooked")
+
+func test_whoever_chops_gets_credit(t):
+	var w := prep()
+	w.request("Sam", "pick", {"bed": "creek"})
+	var id: int = held(w, "Sam").id
+	w.request("Sam", "put", {"spot": "shelf"})
+	w.request("Alex", "take", {"crate": id})
+	w.request("Alex", "chop", {"style": "fine"})
+	t.eq(w.state.crates[id].by, ["Sam", "Alex"], "picked and chopped")
+	t.ok(not w.view_for_players().crates[id].has("by"), "but players aren't told")
+	t.eq(w.view_for_players().crates[id].cut, "fine", "anyone can see the cut")
+
+func test_chopping_is_for_prep_and_dusk(t):
+	var w := World.start(1, CREW)
+	t.eq(w.request("Sam", "chop", {"style": "fine"}).why, "Nothing moves until everyone's ready.", "pause")
+	var dusk := late_dusk(100.0)
+	dusk.request("Sam", "pick", {"bed": "hill"})
+	accepted(t, dusk, "Sam", "chop", {"style": "fine"}, "dusk")
+
 func test_there_are_only_two_pots(t):
 	var w := prep()
 	w.request("Jo", "pick", {"bed": "hill"})

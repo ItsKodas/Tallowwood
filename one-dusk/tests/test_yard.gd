@@ -406,7 +406,7 @@ func test_plates_must_fit_the_dish(t):
 	refused(t, w, "Sam", "plate", {"dish": "lasagne", "crates": []}, "That's not on tonight's board.", "unknown")
 	w.state.board = ["salad", "roll"]
 	refused(t, w, "Sam", "plate", {"dish": "salad", "crates": [sauce(w), crate(w, "bread"), crate(w, "pickle")]},
-		"A salad takes raw creek tomato, pickle and bread.", "cooked tomato")
+		"A salad takes whole raw creek tomato, pickle and bread.", "cooked tomato")
 	refused(t, w, "Sam", "plate", salad.merged({"splash": cheese}), "Only pickle works as a splash.", "cheese splash")
 	accepted(t, w, "Sam", "plate", salad, "salad")
 

@@ -1,4 +1,4 @@
-const STATIONS := ["hill", "creek", "sauce_pot", "sauce_fire", "meat_pot", "meat_fire", "rack", "shelves", "pass", "wood", "radio", "sign", "drop"]
+const STATIONS := ["hill", "creek", "chopping_board", "sauce_pot", "sauce_fire", "meat_pot", "meat_fire", "rack", "shelves", "pass", "wood", "radio", "sign", "drop"]
 
 
 func all_cells() -> Array[Vector2i]:
@@ -52,6 +52,11 @@ func test_the_pots_are_close_enough_to_talk(t):
 	var meat: Rect2i = Layout.STATIONS.meat_pot
 	t.ok(Vector2(sauce.get_center() - meat.get_center()).length() <= 4.0, "a few steps apart")
 	t.ok(all_cells().any(func(c): return Layout.what_is_at(c) == "" and sauce.grow(1).has_point(c) and meat.grow(1).has_point(c)), "one spot reaches both")
+
+func test_the_chopping_board_is_between_the_beds_and_the_pots(t):
+	var board: Rect2i = Layout.STATIONS.get("chopping_board", Rect2i())
+	t.ok(board.position.x > Layout.STATIONS.hill.end.x, "past the hill")
+	t.ok(board.end.x <= Layout.STATIONS.sauce_fire.position.x, "before the pots")
 
 func test_the_bench_area_is_open(t):
 	for y in range(Layout.BENCH_AREA.position.y, Layout.BENCH_AREA.end.y):

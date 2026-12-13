@@ -31,6 +31,18 @@ func test_salad_needs_creek_and_pickle(t):
 	parts[0] = Food.make("tomato", "hill", 1)
 	t.eq(Food.judge("salad", parts, null, "light", 0.0).result, "refused", "hill isn't juicy")
 
+func test_salad_needs_whole_tomatoes(t):
+	for cut in ["fine", "chunky"]:
+		var tomato := Food.make("tomato", "creek", 1)
+		tomato["cut"] = cut
+		t.eq(Food.plate_matches("salad", [tomato, Food.make("pickle"), Food.make("bread")], null), false, cut)
+
+func test_chopping_never_changes_the_final_taste(t):
+	var whole := Food.cook(Food.make("tomato", "creek", 2), "flame", 90.0)
+	var fine := Food.make("tomato", "creek", 2)
+	fine["cut"] = "fine"
+	same_crate(t, Food.cook(fine, "flame", 45.0), whole, "half the time")
+
 func test_lid_burning_and_cold(t):
 	var raw := Food.make("tomato", "hill", 1)
 	t.near(Food.cook(raw, "smoke", 60.0, true).bitter, 0.0, "lid blocks smoke")

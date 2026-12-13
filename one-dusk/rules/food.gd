@@ -7,6 +7,7 @@ const DISH_PARTS := {
 	"salad": [["bread", "pickle", "tomato"]],
 }
 const DISH_PLEASES := {"parmy": ["mild"], "roll": ["smoky", "hearty"], "salad": ["light"]}
+const CUTS := ["fine", "chunky"]
 const COLD_KIND := {"parmy": "tomato", "roll": "beef"}
 
 
@@ -22,7 +23,7 @@ static func make(kind: String, bed := "", ripeness := 1) -> Dictionary:
 		points = Tuning.STOCK_POINTS[kind]
 	var by: Array[String] = []
 	var crate := {
-		"id": 0, "kind": kind, "bed": bed, "kg": kg, "portions": Tuning.CRATE_PORTIONS,
+		"id": 0, "kind": kind, "bed": bed, "cut": "", "kg": kg, "portions": Tuning.CRATE_PORTIONS,
 		"smoke_bitter": 0.0, "cooked": false, "hot_until": 0.0, "good_until_day": 0, "by": by,
 	}
 	for i in Tuning.TASTES.size():
@@ -35,6 +36,8 @@ static func cook(crate: Dictionary, fire: String, seconds: float, lidded := fals
 	out.cooked = true
 	if lidded:
 		return out
+	if out.cut == "fine":
+		seconds *= Tuning.FINE_COOKS_TIMES
 	var boiled := minf(seconds / Tuning.FIRE_SECONDS_PER_KG[fire], maxf(out.kg - Tuning.MIN_KG, 0.0))
 	out.kg -= boiled
 	out.sharp = maxf(out.sharp - boiled * Tuning.SHARP_LOST_PER_KG, 0.0)
@@ -47,6 +50,10 @@ static func cook(crate: Dictionary, fire: String, seconds: float, lidded := fals
 		out.bitter += smoked
 		out.smoke_bitter += smoked
 	return out
+
+
+static func stays_hot_for(crate: Dictionary) -> float:
+	return Tuning.CHUNKY_HOT_SECONDS if crate.cut == "chunky" else Tuning.HOT_SECONDS
 
 
 static func strength(crate: Dictionary) -> Dictionary:
@@ -131,7 +138,7 @@ static func _part_fits(dish: String, part: Dictionary) -> bool:
 	if part.kind != "tomato":
 		return true
 	if dish == "salad":
-		return not part.cooked and _reaches(part.kg, Tuning.LIGHT_JUICY_KG)
+		return not part.cooked and part.cut == "" and _reaches(part.kg, Tuning.LIGHT_JUICY_KG)
 	return part.cooked
 
 

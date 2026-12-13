@@ -7,7 +7,7 @@ const NO_FIRE := {"heat": "", "seconds_left": 0.0, "by": []}
 const DISH_TAKES := {
 	"parmy": "A parmy takes chicken, cheese and cooked tomato.",
 	"roll": "A roll takes cooked beef, bread, and cooked tomato or pickle.",
-	"salad": "A salad takes raw creek tomato, pickle and bread.",
+	"salad": "A salad takes whole raw creek tomato, pickle and bread.",
 }
 const EMPTY_POT := {"crate": null, "lid": false, "lit_seconds": 0.0, "stirred_until": 0.0, "says": ""}
 const POT_FOR := {"tomato": "sauce", "beef": "meat"}
@@ -20,6 +20,7 @@ static func actions() -> Dictionary:
 		"pick": {"run": _pick, "needs": {"bed": TYPE_STRING}, "phases": World.WORKING},
 		"take": {"run": _take, "needs": {"crate": TYPE_INT}, "phases": World.WORKING},
 		"put": {"run": _put, "needs": {"spot": TYPE_STRING}, "phases": World.WORKING},
+		"chop": {"run": _chop, "needs": {"style": TYPE_STRING}, "phases": World.WORKING},
 		"load_pot": {"run": _load_pot, "needs": {"pot": TYPE_STRING}, "phases": World.WORKING},
 		"pull_pot": {"run": _pull_pot, "needs": {"pot": TYPE_STRING}, "phases": World.WORKING},
 		"lid": {"run": _lid, "needs": {"pot": TYPE_STRING, "on": TYPE_BOOL}, "phases": World.WORKING},
@@ -206,6 +207,24 @@ static func _put(world: World, player: String, args: Dictionary) -> String:
 	return ""
 
 
+# Fine boils down faster, chunky stays hot longer, and only whole ones go in a salad (R40).
+static func _chop(world: World, player: String, args: Dictionary) -> String:
+	var crate: Variant = _held_crate(world.state, player)
+	if crate == null:
+		return "You're not carrying a crate."
+	if crate.kind != "tomato":
+		return "Only tomatoes need chopping."
+	if crate.cooked:
+		return "That one's already been in the pot."
+	if crate.cut != "":
+		return "That one's already chopped."
+	if not args.style in Food.CUTS:
+		return "Chop it fine or chunky."
+	crate.cut = args.style
+	credit(crate, player)
+	return ""
+
+
 # The pots. Each has its own fire (R32), and anyone may use either.
 
 static func _load_pot(world: World, player: String, args: Dictionary) -> String:
@@ -283,7 +302,7 @@ static func _cook_pot(state: Dictionary, pot: Dictionary, seconds: float) -> voi
 		credit(crate, player)
 	pot.lit_seconds += seconds
 	if pot.lit_seconds >= Tuning.HOT_MIN_LIT_SECONDS - Tuning.TOLERANCE:
-		crate.hot_until = state.now + seconds + Tuning.HOT_SECONDS
+		crate.hot_until = state.now + seconds + Food.stays_hot_for(crate)
 	state.crates[pot.crate] = crate
 	pot.says = _what_the_pot_says(crate)
 

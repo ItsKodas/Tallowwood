@@ -51,6 +51,8 @@ const SMOKE_BITTER_SECONDS := 20.0
 const LID_REHEAT_SECONDS := 10.0
 const HOT_SECONDS := 60.0
 const HOT_MIN_LIT_SECONDS := 10.0
+const FINE_COOKS_TIMES := 2.0
+const CHUNKY_HOT_SECONDS := 120.0
 
 const LAID_FIRE_LOGS := 4
 const LAID_FIRE_SECONDS := {"coals": 120.0, "flame": 90.0, "smoke": 160.0}
