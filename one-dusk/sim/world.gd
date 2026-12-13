@@ -43,6 +43,14 @@ func request(player: String, action: Variant, args: Variant = {}) -> Dictionary:
 	return {"ok": why == "", "why": why}
 
 
+func set_connected(player: String, connected: bool) -> void:
+	if not state.players.has(player):
+		return
+	state.players[player].connected = connected
+	if not connected:
+		state.players[player].ready = false
+
+
 func tick(seconds: float) -> void:
 	_move_on_if_everyone_is_ready()
 	var left := seconds
@@ -74,12 +82,14 @@ func _find_action(action: String) -> Dictionary:
 
 
 static func _actions() -> Dictionary:
-	return {"ready": {"run": _ready_up, "needs": {}, "phases": PLANNING}}
+	return {"ready": {"run": _ready_up, "needs": {"phase": TYPE_STRING}, "phases": PLANNING}}
 
 
 func _try(player: String, action: Variant, args: Variant) -> String:
 	if not state.players.has(player):
 		return "You're not on the crew."
+	if not state.players[player].connected:
+		return "You've dropped out. Join again to keep going."
 	var found := _find_action(action) if typeof(action) == TYPE_STRING else {}
 	if found.is_empty() or not _has_args(args, found.needs):
 		return "That didn't make sense. Give it another go."
@@ -106,9 +116,11 @@ func _wrong_phase() -> String:
 	}.get(state.phase, "Not just now.")
 
 
-static func _ready_up(world: World, player: String, _args: Dictionary) -> String:
+static func _ready_up(world: World, player: String, args: Dictionary) -> String:
 	if world.state.over:
 		return "That's the evening done."
+	if args.phase != world.state.phase:
+		return "That part's over. Press ready again if you still mean it."
 	if world.state.players[player].ready:
 		return "You're already ready."
 	world.state.players[player].ready = true

@@ -65,7 +65,6 @@ static func night(world: World) -> void:
 	_ripen_beds(state)
 	if state.fire.heat != "":
 		_put_fire_out(world)
-	state.pot.lit_seconds = 0.0
 	state.pot.stirred_until = 0.0
 	for crate in state.crates.values():
 		crate.hot_until = 0.0
@@ -210,8 +209,6 @@ static func _pull_pot(world: World, player: String, _args: Dictionary) -> String
 	if state.players[player].holding != null:
 		return "Your hands are full."
 	var crate: Dictionary = state.crates[state.pot.crate]
-	if state.pot.lit_seconds >= Tuning.HOT_MIN_LIT_SECONDS - Tuning.TOLERANCE:
-		crate.hot_until = state.now + Tuning.HOT_SECONDS
 	credit(crate, player)
 	_hand_over(state, player, crate.id)
 	state.pot = EMPTY_POT.duplicate(true)
@@ -249,8 +246,10 @@ static func _cook_pot(state: Dictionary, seconds: float) -> void:
 	crate = Food.cook(crate, state.fire.heat, seconds - stirred, pot.lid, false)
 	for player in state.fire.by:
 		credit(crate, player)
-	state.crates[pot.crate] = crate
 	pot.lit_seconds += seconds
+	if pot.lit_seconds >= Tuning.HOT_MIN_LIT_SECONDS - Tuning.TOLERANCE:
+		crate.hot_until = state.now + seconds + Tuning.HOT_SECONDS
+	state.crates[pot.crate] = crate
 
 
 # Wood and fire.
@@ -316,6 +315,7 @@ static func _burn(state: Dictionary, heat: String, seconds: float, by: Array) ->
 
 static func _put_fire_out(world: World) -> void:
 	world.state.fire = NO_FIRE.duplicate(true)
+	world.state.pot.lit_seconds = 0.0
 	world.send_event("fire_out")
 
 
@@ -329,7 +329,7 @@ static func _set_board(world: World, _player: String, args: Dictionary) -> Strin
 	var dishes: Array = args.dishes
 	if dishes.size() != Tuning.BOARD_DISHES:
 		return "The board needs two dishes."
-	if not dishes.all(func(dish): return Food.DISH_PARTS.has(dish)):
+	if not dishes.all(func(dish): return typeof(dish) == TYPE_STRING and Food.DISH_PARTS.has(dish)):
 		return "We can only do the parmy, the roll or the salad."
 	if dishes[0] == dishes[1]:
 		return "Pick two different dishes."

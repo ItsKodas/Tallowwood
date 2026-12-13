@@ -4,10 +4,13 @@ const FOUR_GUM := ["dry_gum", "dry_gum", "dry_gum", "dry_gum"]
 const SMOKE_LOGS := ["dry_pine", "green_gum", "dry_pine", "green_gum"]
 
 
+func ready(w: World, player: String) -> Dictionary:
+	return w.request(player, "ready", {"phase": w.state.phase})
+
 func everyone_ready(w: World) -> void:
 	for player in w.state.players:
 		if w.state.players[player].connected:
-			w.request(player, "ready")
+			ready(w, player)
 
 func prep(evening := 1) -> World:
 	var w := World.start(evening, CREW)
@@ -75,9 +78,9 @@ func test_day_runs_on_the_clock(t):
 	w.tick(1000.0)
 	t.eq(w.state.phase, "pause", "waits"); t.near(w.state.clock, 0.0, "stopped"); t.near(w.state.now, 420.0, "now")
 	var old_ids: Array = w.state.crates.keys()
-	w.request("Sam", "ready"); w.request("Alex", "ready")
+	ready(w, "Sam"); ready(w, "Alex")
 	t.eq(w.state.phase, "pause", "Jo isn't ready")
-	w.request("Jo", "ready")
+	ready(w, "Jo")
 	t.eq(w.state.phase, "prep", "everyone is")
 	var fresh := []
 	for id in w.state.crates:
@@ -90,23 +93,23 @@ func test_everyone_ready_in_prep_starts_dusk(t):
 	var w := prep()
 	t.eq(w.state.players.Sam.ready, false, "ready resets")
 	w.tick(20.0)
-	w.request("Sam", "ready"); w.request("Alex", "ready")
+	ready(w, "Sam"); ready(w, "Alex")
 	t.eq(w.state.phase, "prep", "one to go")
-	w.request("Jo", "ready")
+	ready(w, "Jo")
 	t.eq(w.state.phase, "dusk", "dusk at once"); t.near(w.state.clock, 0.0, "clock")
 
 func test_only_connected_players_hold_things_up(t):
 	var w := World.start(1, CREW)
-	w.state.players.Jo.connected = false
-	w.request("Sam", "ready"); w.request("Alex", "ready")
+	w.set_connected("Jo", false)
+	ready(w, "Sam"); ready(w, "Alex")
 	t.eq(w.state.phase, "prep", "Jo is away")
-	w.request("Sam", "ready")
-	w.state.players.Alex.connected = false
+	ready(w, "Sam")
+	w.set_connected("Alex", false)
 	w.tick(0.1)
 	t.eq(w.state.phase, "dusk", "the last one waited on drops out")
 	var empty := World.start(1, CREW)
 	for player in empty.state.players:
-		empty.state.players[player].connected = false
+		empty.set_connected(player, false)
 	empty.tick(1.0)
 	t.eq(empty.state.phase, "pause", "nobody here, nothing starts")
 
@@ -129,7 +132,7 @@ func test_the_evening_ends_after_day_three(t):
 	t.eq(w.state.day, 3, "day 3"); t.eq(w.state.over, false, "not yet")
 	play_to_pause(w)
 	t.eq(w.state.over, true, "over"); t.eq(w.state.phase, "pause", "pause"); t.eq(w.state.day, 4, "day about to start")
-	refused(t, w, "Sam", "ready", {}, "That's the evening done.", "ready")
+	refused(t, w, "Sam", "ready", {"phase": "pause"}, "That's the evening done.", "ready")
 	everyone_ready(w)
 	w.tick(10.0)
 	t.eq(w.state.phase, "pause", "no day 4")
@@ -319,6 +322,48 @@ func test_heating_starts_again_for_each_load(t):
 	w.request("Sam", "pull_pot")
 	t.near(held(w, "Sam").hot_until, 0.0, "eight and eight isn't sixteen")
 
+func raw_beef_in_pot(w: World) -> void:
+	w.request("Sam", "take", {"crate": crates_of(w, "beef")[0].id}); w.request("Sam", "load_pot")
+
+func burn_for(w: World, log: String, seconds: float) -> void:
+	w.request("Alex", "feed", {"log": log})
+	w.state.fire.seconds_left = seconds
+	w.tick(seconds)
+
+func test_food_cools_over_a_dead_fire(t):
+	var w := prep()
+	raw_beef_in_pot(w)
+	burn_for(w, "dry_gum", 20.0)
+	t.eq(w.state.fire.heat, "", "fire's out"); t.near(potted(w).hot_until, 80.0, "hot in the pot")
+	w.tick(30.0)
+	w.request("Sam", "pull_pot")
+	t.near(held(w, "Sam").hot_until, 80.0, "pulling adds no time")
+	w.request("Sam", "load_pot")
+	w.tick(31.0)
+	w.request("Sam", "pull_pot")
+	t.ok(held(w, "Sam").hot_until < w.state.now, "cold after a minute over a dead fire")
+
+func test_a_fire_going_out_starts_the_heating_again(t):
+	var w := prep()
+	raw_beef_in_pot(w)
+	burn_for(w, "dry_gum", 6.0)
+	w.tick(5.0)
+	burn_for(w, "dry_gum", 6.0)
+	t.near(potted(w).hot_until, 0.0, "six and six with a gap")
+	var swapped := prep()
+	raw_beef_in_pot(swapped)
+	swapped.request("Alex", "feed", {"log": "dry_gum"}); swapped.tick(6.0)
+	swapped.request("Alex", "feed", {"log": "dry_pine"}); swapped.tick(6.0)
+	t.near(potted(swapped).hot_until, 72.0, "one fire taking over from another isn't a gap")
+
+func test_only_the_burning_part_of_a_step_keeps_food_hot(t):
+	var w := prep()
+	raw_beef_in_pot(w)
+	w.request("Alex", "feed", {"log": "dry_gum"})
+	w.tick(0.1)
+	w.tick(50.0)
+	t.near(potted(w).hot_until, 105.0, "45 seconds of fire, then a minute")
+
 func test_pot_refusals(t):
 	var w := prep()
 	refused(t, w, "Sam", "load_pot", {}, "You're not carrying a crate.", "load nothing")
@@ -460,6 +505,7 @@ func test_board_rules(t):
 	refused(t, w, "Alex", "set_board", {"dishes": ["roll", "roll"]}, "Pick two different dishes.", "same")
 	refused(t, w, "Alex", "set_board", {"dishes": ["roll", "lasagne"]}, "We can only do the parmy, the roll or the salad.", "unknown")
 	refused(t, w, "Alex", "set_board", {"dishes": [1, {}]}, "We can only do the parmy, the roll or the salad.", "wrong types")
+	refused(t, w, "Alex", "set_board", {"dishes": [&"parmy", "roll"]}, "We can only do the parmy, the roll or the salad.", "not a plain string")
 	everyone_ready(w)
 	refused(t, w, "Alex", "set_board", {"dishes": ["parmy", "roll"]}, "Too late for that, it's dusk.", "dusk")
 	t.eq(w.state.board, ["roll", "salad"], "kept")
@@ -513,7 +559,7 @@ func test_carrying_and_unlit_fires_earn_no_credit(t):
 func test_bad_requests_are_refused(t):
 	var w := prep()
 	var nonsense := "That didn't make sense. Give it another go."
-	refused(t, w, "Robin", "ready", {}, "You're not on the crew.", "unknown player")
+	refused(t, w, "Robin", "ready", {"phase": "prep"}, "You're not on the crew.", "unknown player")
 	for action in ["dance", "", null, 7, ["pick"], {}]:
 		refused(t, w, "Sam", action, {}, nonsense, "unknown action %s" % [action])
 	for args in [null, 3, "bed", []]:
@@ -522,7 +568,7 @@ func test_bad_requests_are_refused(t):
 	var wants := {
 		"pick": ["bed", TYPE_STRING], "take": ["crate", TYPE_INT], "put": ["spot", TYPE_STRING],
 		"lid": ["on", TYPE_BOOL], "light": ["fire", TYPE_INT], "feed": ["log", TYPE_STRING],
-		"set_board": ["dishes", TYPE_ARRAY], "buy": ["item", TYPE_STRING],
+		"set_board": ["dishes", TYPE_ARRAY], "ready": ["phase", TYPE_STRING], "buy": ["item", TYPE_STRING],
 	}
 	for action in wants:
 		refused(t, w, "Sam", action, {}, nonsense, action + " with nothing")
@@ -555,10 +601,33 @@ func test_practice_runs_with_no_timer(t):
 
 func test_ready_refusals(t):
 	var w := prep()
-	w.request("Sam", "ready")
-	refused(t, w, "Sam", "ready", {}, "You're already ready.", "twice")
+	ready(w, "Sam")
+	refused(t, w, "Sam", "ready", {"phase": "prep"}, "You're already ready.", "twice")
 	w.tick(180.0)
-	refused(t, w, "Sam", "ready", {}, "Too late for that, it's dusk.", "dusk")
+	refused(t, w, "Sam", "ready", {"phase": "dusk"}, "Too late for that, it's dusk.", "dusk")
+
+func test_a_second_press_does_not_skip_the_next_phase(t):
+	var w := World.start(1, {"Sam": "cook"})
+	accepted(t, w, "Sam", "ready", {"phase": "pause"}, "first press")
+	t.eq(w.state.phase, "prep", "prep starts")
+	refused(t, w, "Sam", "ready", {"phase": "pause"}, "That part's over. Press ready again if you still mean it.", "second press")
+	t.eq(w.state.phase, "prep", "prep isn't skipped")
+
+func test_dropping_out_and_coming_back(t):
+	var w := prep()
+	ready(w, "Sam")
+	w.set_connected("Sam", false)
+	t.eq(w.state.players.Sam.connected, false, "away"); t.eq(w.state.players.Sam.ready, false, "ready is cleared")
+	for action in [["pick", {"bed": "hill"}], ["ready", {"phase": "prep"}]]:
+		refused(t, w, "Sam", action[0], action[1], "You've dropped out. Join again to keep going.", action[0])
+	w.set_connected("Sam", true)
+	accepted(t, w, "Sam", "pick", {"bed": "hill"}, "back again")
+	ready(w, "Sam")
+	w.set_connected("Sam", true)
+	t.eq(w.state.players.Sam.ready, true, "already here, still ready")
+	var before := w.snapshot()
+	w.set_connected("Robin", true)
+	t.eq(w.state, before, "unknown player")
 
 func busy_world() -> World:
 	var w := prep()
