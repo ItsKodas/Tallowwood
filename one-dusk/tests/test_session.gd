@@ -354,7 +354,6 @@ func test_the_host_asks_the_same_way(t):
 
 func test_radio_news_is_private(t):
 	var all := playing()
-	all[0].world.tick(Tuning.RADIO_FROM_SECONDS)
 	for session in all:
 		_seen[session].answers.clear()
 	all[2].ask("answer_radio")
@@ -371,12 +370,12 @@ func test_events_reach_everyone(t):
 	var all := playing()
 	for session in all:
 		session.ask("ready", {"phase": "prep"})
-	all[1].ask("feed", {"log": "dry_pine"})
-	wait_for(func(): return all[0].world.state.phase == "dusk" and all[0].world.state.fire.heat != "")
+	all[1].ask("feed", {"pot": "sauce", "log": "dry_pine"})
+	wait_for(func(): return all[0].world.state.phase == "dusk" and all[0].world.state.pots.sauce.fire.heat != "")
 	all[0].world.tick(Tuning.EVERYDAY_LOG_SECONDS + 1.0)
 	run(0.5)
 	for session in all:
-		t.ok(_seen[session].events.any(func(e): return e.type == "fire_out"), session.me)
+		t.ok(_seen[session].events.any(func(e): return e.type == "fire_out" and e.pot == "sauce"), session.me)
 	t.eq(_seen[all[1]].events, _seen[all[0]].events, "the same for all")
 
 func test_asking_for_nonsense_is_answered_without_sending_it(t):
@@ -475,7 +474,6 @@ func test_a_frozen_host_window_drops_nobody(t):
 
 func test_the_news_can_be_heard_again_after_dropping_out(t):
 	var all := playing()
-	all[0].world.tick(Tuning.RADIO_FROM_SECONDS)
 	all[2].ask("answer_radio")
 	run(0.1, [all[2], all[0]])
 	all[2].set_process(false)

@@ -7,9 +7,12 @@ const NO_FIRE := {"heat": "", "seconds_left": 0.0, "by": []}
 const DISH_TAKES := {
 	"parmy": "A parmy takes chicken, cheese and cooked tomato.",
 	"roll": "A roll takes cooked beef, bread, and cooked tomato or pickle.",
-	"salad": "A salad takes raw creek tomato, pickle and bread.",
+	"salad": "A salad takes whole raw creek tomato, pickle and bread.",
 }
-const EMPTY_POT := {"crate": null, "lid": false, "lit_seconds": 0.0, "stirred_until": 0.0}
+const EMPTY_POT := {"crate": null, "lid": false, "lit_seconds": 0.0, "stirred_until": 0.0, "says": ""}
+const POT_FOR := {"tomato": "sauce", "beef": "meat"}
+const WRONG_POT := {"tomato": "Tomatoes go in the sauce pot.", "beef": "Beef goes in the meat pot."}
+const NO_SUCH_POT := "There's no pot there."
 
 
 static func actions() -> Dictionary:
@@ -17,13 +20,14 @@ static func actions() -> Dictionary:
 		"pick": {"run": _pick, "needs": {"bed": TYPE_STRING}, "phases": World.WORKING},
 		"take": {"run": _take, "needs": {"crate": TYPE_INT}, "phases": World.WORKING},
 		"put": {"run": _put, "needs": {"spot": TYPE_STRING}, "phases": World.WORKING},
-		"load_pot": {"run": _load_pot, "needs": {}, "phases": World.WORKING},
-		"pull_pot": {"run": _pull_pot, "needs": {}, "phases": World.WORKING},
-		"lid": {"run": _lid, "needs": {"on": TYPE_BOOL}, "phases": World.WORKING},
-		"stir": {"run": _stir, "needs": {}, "phases": World.WORKING},
+		"chop": {"run": _chop, "needs": {"style": TYPE_STRING}, "phases": World.WORKING},
+		"load_pot": {"run": _load_pot, "needs": {"pot": TYPE_STRING}, "phases": World.WORKING},
+		"pull_pot": {"run": _pull_pot, "needs": {"pot": TYPE_STRING}, "phases": World.WORKING},
+		"lid": {"run": _lid, "needs": {"pot": TYPE_STRING, "on": TYPE_BOOL}, "phases": World.WORKING},
+		"stir": {"run": _stir, "needs": {"pot": TYPE_STRING}, "phases": World.WORKING},
 		"lay_fire": {"run": _lay_fire, "needs": {"logs": TYPE_ARRAY, "label": TYPE_STRING}, "phases": World.WORKING},
-		"light": {"run": _light, "needs": {"fire": TYPE_INT}, "phases": World.WORKING},
-		"feed": {"run": _feed, "needs": {"log": TYPE_STRING}, "phases": World.WORKING},
+		"light": {"run": _light, "needs": {"pot": TYPE_STRING, "fire": TYPE_INT}, "phases": World.WORKING},
+		"feed": {"run": _feed, "needs": {"pot": TYPE_STRING, "log": TYPE_STRING}, "phases": World.WORKING},
 		"set_board": {"run": _set_board, "needs": {"dishes": TYPE_ARRAY}, "phases": World.PLANNING},
 		"open_crock": {"run": _open_crock, "needs": {}, "phases": World.WORKING},
 		"buy": {"run": _buy, "needs": {"item": TYPE_STRING}, "phases": World.WORKING},
@@ -45,14 +49,17 @@ static func setup(world: World) -> void:
 		},
 		"wood": {"dry_gum": 0, "dry_pine": 0, "green_gum": 0, "planks": 0},
 		"rack": [],
-		"fire": NO_FIRE.duplicate(true),
-		"pot": EMPTY_POT.duplicate(true),
+		"pots": {"sauce": _cold_pot(), "meat": _cold_pot()},
 		"board": ["parmy", "roll"],
 		"crock": {"crates": Tuning.PICKLE_CROCK_CRATES},
 	})
 	_ripen_beds(world.state)
 	for i in Tuning.START_PICKLE:
 		add_crate(world, Food.make("pickle"), "shelf")
+
+
+static func _cold_pot() -> Dictionary:
+	return EMPTY_POT.merged({"fire": NO_FIRE.duplicate(true)})
 
 
 static func morning(world: World) -> void:
@@ -74,9 +81,11 @@ static func morning(world: World) -> void:
 static func night(world: World) -> void:
 	var state := world.state
 	_ripen_beds(state)
-	if state.fire.heat != "":
-		_put_fire_out(world)
-	state.pot.stirred_until = 0.0
+	for pot in state.pots:
+		if state.pots[pot].fire.heat != "":
+			_put_fire_out(world, pot)
+		state.pots[pot].stirred_until = 0.0
+		_update_message(state, state.pots[pot], state.now)
 	for crate in state.crates.values():
 		crate.hot_until = 0.0
 	for id in state.plates.keys():
@@ -84,15 +93,17 @@ static func night(world: World) -> void:
 
 
 static func step(world: World, seconds: float) -> void:
-	var state := world.state
-	if state.fire.heat == "":
-		return
-	var burning := minf(seconds, state.fire.seconds_left)
-	if state.pot.crate != null:
-		_cook_pot(state, burning)
-	state.fire.seconds_left -= burning
-	if state.fire.seconds_left <= Tuning.TOLERANCE:
-		_put_fire_out(world)
+	for name in world.state.pots:
+		var pot: Dictionary = world.state.pots[name]
+		if pot.fire.heat == "":
+			continue
+		var burning := minf(seconds, pot.fire.seconds_left)
+		if pot.crate != null:
+			_cook_pot(world.state, pot, burning)
+		pot.fire.seconds_left -= burning
+		if pot.fire.seconds_left <= Tuning.TOLERANCE:
+			_put_fire_out(world, name)
+		_update_message(world.state, pot, world.state.now + seconds)
 
 
 # Crates, for any action file.
@@ -111,8 +122,9 @@ static func remove_crate(state: Dictionary, id: int) -> void:
 	for player in state.players.values():
 		if _is_crate(player.holding) and player.holding.id == id:
 			player.holding = null
-	if state.pot.crate == id:
-		state.pot = EMPTY_POT.duplicate(true)
+	for pot in state.pots.values():
+		if pot.crate == id:
+			pot.merge(EMPTY_POT, true)
 	state.crates.erase(id)
 
 
@@ -209,72 +221,125 @@ static func _put(world: World, player: String, args: Dictionary) -> String:
 	return ""
 
 
-# The pot.
-
-static func _load_pot(world: World, player: String, _args: Dictionary) -> String:
-	var state := world.state
-	var crate: Variant = _held_crate(state, player)
+# Fine boils down faster, chunky stays hot longer, and only whole ones go in a salad (R40).
+static func _chop(world: World, player: String, args: Dictionary) -> String:
+	var crate: Variant = _held_crate(world.state, player)
 	if crate == null:
 		return "You're not carrying a crate."
-	if not crate.kind in Tuning.POT_KINDS:
-		return "That doesn't go in the pot."
-	if state.pot.crate != null:
-		return "There's already something in the pot."
-	_set_down(state, player, "pot")
+	if crate.kind != "tomato":
+		return "Only tomatoes need chopping."
+	if crate.cooked:
+		return "That one's already been in the pot."
+	if crate.cut != "":
+		return "That one's already chopped."
+	if not args.style in Food.CUTS:
+		return "Chop it fine or chunky."
+	crate.cut = args.style
 	credit(crate, player)
-	state.pot = EMPTY_POT.duplicate(true)
-	state.pot.crate = crate.id
 	return ""
 
 
-static func _pull_pot(world: World, player: String, _args: Dictionary) -> String:
+# The pots. Each has its own fire (R32), and anyone may use either.
+
+static func _load_pot(world: World, player: String, args: Dictionary) -> String:
 	var state := world.state
-	if state.pot.crate == null:
+	if not state.pots.has(args.pot):
+		return NO_SUCH_POT
+	var crate: Variant = _held_crate(state, player)
+	if crate == null:
+		return "You're not carrying a crate."
+	if not POT_FOR.has(crate.kind):
+		return "That doesn't go in a pot."
+	if POT_FOR[crate.kind] != args.pot:
+		return WRONG_POT[crate.kind]
+	var pot: Dictionary = state.pots[args.pot]
+	if pot.crate != null:
+		return "There's already something in the pot."
+	_set_down(state, player, "pot")
+	credit(crate, player)
+	pot.merge(EMPTY_POT, true)
+	pot.crate = crate.id
+	_update_message(state, pot, state.now)
+	return ""
+
+
+static func _pull_pot(world: World, player: String, args: Dictionary) -> String:
+	var state := world.state
+	if not state.pots.has(args.pot):
+		return NO_SUCH_POT
+	var pot: Dictionary = state.pots[args.pot]
+	if pot.crate == null:
 		return "The pot's empty."
 	if state.players[player].holding != null:
 		return "Your hands are full."
-	var crate: Dictionary = state.crates[state.pot.crate]
+	var crate: Dictionary = state.crates[pot.crate]
 	credit(crate, player)
 	_hand_over(state, player, crate.id)
-	state.pot = EMPTY_POT.duplicate(true)
+	pot.merge(EMPTY_POT, true)
 	return ""
 
 
 static func _lid(world: World, _player: String, args: Dictionary) -> String:
-	var pot: Dictionary = world.state.pot
+	if not world.state.pots.has(args.pot):
+		return NO_SUCH_POT
+	var pot: Dictionary = world.state.pots[args.pot]
 	if pot.crate == null:
 		return "The pot's empty."
 	if pot.lid == args.on:
 		return "The lid's already %s." % ("on" if args.on else "off")
 	pot.lid = args.on
+	_update_message(world.state, pot, world.state.now)
 	return ""
 
 
-static func _stir(world: World, player: String, _args: Dictionary) -> String:
+static func _stir(world: World, player: String, args: Dictionary) -> String:
 	var state := world.state
-	if state.pot.crate == null:
+	if not state.pots.has(args.pot):
+		return NO_SUCH_POT
+	var pot: Dictionary = state.pots[args.pot]
+	if pot.crate == null:
 		return "The pot's empty."
-	if state.pot.lid:
+	if pot.lid:
 		return "Take the lid off first."
-	if state.fire.heat == "":
+	if pot.fire.heat == "":
 		return "There's no fire under the pot."
-	state.pot.stirred_until = state.now + Tuning.STIR_SECONDS
-	credit(state.crates[state.pot.crate], player)
+	pot.stirred_until = state.now + Tuning.STIR_SECONDS
+	_update_message(state, pot, state.now)
+	credit(state.crates[pot.crate], player)
 	return ""
 
 
-static func _cook_pot(state: Dictionary, seconds: float) -> void:
-	var pot: Dictionary = state.pot
+static func _cook_pot(state: Dictionary, pot: Dictionary, seconds: float) -> void:
 	var stirred := clampf(pot.stirred_until - state.now, 0.0, seconds)
 	var crate: Dictionary = state.crates[pot.crate]
-	crate = Food.cook(crate, state.fire.heat, stirred, pot.lid, true)
-	crate = Food.cook(crate, state.fire.heat, seconds - stirred, pot.lid, false)
-	for player in state.fire.by:
+	crate = Food.cook(crate, pot.fire.heat, stirred, pot.lid, true)
+	crate = Food.cook(crate, pot.fire.heat, seconds - stirred, pot.lid, false)
+	for player in pot.fire.by:
 		credit(crate, player)
 	pot.lit_seconds += seconds
 	if pot.lit_seconds >= Tuning.HOT_MIN_LIT_SECONDS - Tuning.TOLERANCE:
-		crate.hot_until = state.now + seconds + Tuning.HOT_SECONDS
+		crate.hot_until = state.now + seconds + Food.stays_hot_for(crate)
 	state.crates[pot.crate] = crate
+
+
+# Anyone can see this without tasting (R37, R46, R47).
+static func _update_message(state: Dictionary, pot: Dictionary, now: float) -> void:
+	pot.says = "" if pot.crate == null else _what_the_pot_says(pot, state.crates[pot.crate], now)
+
+
+static func _what_the_pot_says(pot: Dictionary, crate: Dictionary, now: float) -> String:
+	if crate.kind == "beef":
+		return Lines.SMOKY_ENOUGH if Food.is_smoky(crate) else ""
+	if _is_catching(pot, now):
+		return Lines.CATCHING
+	if crate.kg <= Tuning.MIN_KG + Tuning.TOLERANCE:
+		return Lines.BOILED_DOWN
+	return Lines.TOO_WET if pot.fire.heat == "smoke" else ""
+
+
+# A stir lasts 10 s, so this starts as soon as it wears off. Sauce nobody has stirred yet is catching from the start.
+static func _is_catching(pot: Dictionary, now: float) -> bool:
+	return pot.fire.heat == "flame" and not pot.lid and pot.stirred_until <= now + Tuning.TOLERANCE
 
 
 # Wood and fire.
@@ -309,39 +374,44 @@ static func _laid_heat(logs: Array) -> String:
 
 static func _light(world: World, _player: String, args: Dictionary) -> String:
 	var state := world.state
+	if not state.pots.has(args.pot):
+		return NO_SUCH_POT
 	for bundle in state.rack:
 		if bundle.id == args.fire:
 			state.rack.erase(bundle)
-			_burn(state, bundle.heat, Tuning.LAID_FIRE_SECONDS[bundle.heat], bundle.by)
+			_burn(state, state.pots[args.pot], bundle.heat, Tuning.LAID_FIRE_SECONDS[bundle.heat], bundle.by)
 			return ""
 	return "That fire isn't on the rack."
 
 
 static func _feed(world: World, player: String, args: Dictionary) -> String:
 	var state := world.state
+	if not state.pots.has(args.pot):
+		return NO_SUCH_POT
 	if not LOG_HEAT.has(args.log):
 		return "That won't burn."
 	if state.wood[args.log] <= 0:
 		return _not_enough(args.log)
 	state.wood[args.log] -= 1
-	_burn(state, LOG_HEAT[args.log], Tuning.EVERYDAY_LOG_SECONDS, [player])
+	_burn(state, state.pots[args.pot], LOG_HEAT[args.log], Tuning.EVERYDAY_LOG_SECONDS, [player])
 	return ""
 
 
 # The same heat adds its time. A different heat takes over and the old time is lost.
-static func _burn(state: Dictionary, heat: String, seconds: float, by: Array) -> void:
-	if state.fire.heat != heat:
-		state.fire = NO_FIRE.duplicate(true)
-		state.fire.heat = heat
-	state.fire.seconds_left += seconds
+static func _burn(state: Dictionary, pot: Dictionary, heat: String, seconds: float, by: Array) -> void:
+	if pot.fire.heat != heat:
+		pot.fire = NO_FIRE.duplicate(true)
+		pot.fire.heat = heat
+	pot.fire.seconds_left += seconds
 	for player in by:
-		credit(state.fire, player)
+		credit(pot.fire, player)
+	_update_message(state, pot, state.now)
 
 
-static func _put_fire_out(world: World) -> void:
-	world.state.fire = NO_FIRE.duplicate(true)
-	world.state.pot.lit_seconds = 0.0
-	world.send_event("fire_out")
+static func _put_fire_out(world: World, pot: String) -> void:
+	world.state.pots[pot].fire = NO_FIRE.duplicate(true)
+	world.state.pots[pot].lit_seconds = 0.0
+	world.send_event("fire_out", {"pot": pot})
 
 
 static func _not_enough(log: String) -> String:
@@ -374,16 +444,9 @@ static func _open_crock(world: World, player: String, _args: Dictionary) -> Stri
 
 
 static func _buy(world: World, _player: String, args: Dictionary) -> String:
-	var state := world.state
 	if args.item == "planks":
 		return Building.buy_planks(world)
-	if args.item != "beef":
-		return "Nobody sells that out here."
-	if state.money < Tuning.EXTRA_BEEF_COST:
-		return "Beef is $%d and we've only got $%d." % [Tuning.EXTRA_BEEF_COST, state.money]
-	state.money -= Tuning.EXTRA_BEEF_COST
-	add_crate(world, Food.make("beef"), "road")
-	return ""
+	return "Nobody sells that out here."
 
 
 # Plates. Each keeps its own copy of what went on it, so it cools by itself.

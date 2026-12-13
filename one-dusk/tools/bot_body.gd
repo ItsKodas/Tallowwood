@@ -6,11 +6,16 @@ extends RefCounted
 # An idea is something worth doing: {action, args, at, takes}. A thought is a Callable that returns an idea, or {}.
 
 const WALK_SECONDS := 4.0
+const VARIED_WALK_SECONDS := [2.0, 6.0]
+const MOST_HESITATION_SECONDS := 3.0
 const HANDS_SECONDS := 0.5
 const LOOK_SECONDS := 0.5
 const GIVE_UP_SECONDS := 5.0
 
 var ready_early := false
+# How many times longer everything takes. With an rng, walks vary and every action starts with a moment's thought.
+var slowness := 1.0
+var rng: RandomNumberGenerator = null
 var idle := false
 var watching_pot := false
 
@@ -106,7 +111,7 @@ func _set_off(idea: Dictionary, thought: Callable) -> void:
 		_start_work()
 	else:
 		_walking = true
-		_busy_until = _view.now + WALK_SECONDS
+		_busy_until = _view.now + slowness * (WALK_SECONDS if rng == null else rng.randf_range(VARIED_WALK_SECONDS[0], VARIED_WALK_SECONDS[1]))
 
 
 # Someone else may have got there first, so look again before starting.
@@ -124,7 +129,8 @@ func _arrive(ask: Callable) -> void:
 
 func _start_work() -> void:
 	_walking = false
-	_busy_until = _view.now + maxf(_doing.takes, HANDS_SECONDS)
+	var hesitation := 0.0 if rng == null else rng.randf_range(0.0, MOST_HESITATION_SECONDS)
+	_busy_until = _view.now + slowness * (hesitation + maxf(_doing.takes, HANDS_SECONDS))
 
 
 func _finish(ask: Callable) -> void:

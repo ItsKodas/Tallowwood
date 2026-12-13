@@ -17,8 +17,9 @@ func prep() -> World:
 	return w
 
 func to_dusk(w: World) -> World:
-	while w.state.phase != "dusk":
-		everyone_ready(w)
+	for press in 3:
+		if w.state.phase != "dusk":
+			everyone_ready(w)
 	return w
 
 func dusk() -> World:
@@ -29,6 +30,10 @@ func dusk_with_sign(line: String, board: Array) -> World:
 	w.request("Robin", "set_sign", {"line": line})
 	w.request("Robin", "set_board", {"dishes": board})
 	return to_dusk(w)
+
+# Dusk ends early once nobody's left to come (R34), so this keeps it going to the last second.
+func keep_dusk_going(w: World) -> void:
+	w.state.yard.coming.append(Evenings.day(1, 1, 5).vehicles.back().merged({"arrives": 239.0, "number": 99, "col": false, "from_sign": false, "loose": false}, true))
 
 func end_dusk(w: World) -> void:
 	w.tick(Tuning.DUSK_SECONDS - w.state.clock)
@@ -140,8 +145,8 @@ func test_everyone_arrives(t):
 				diners[diner.id] = true
 				wants[diner.want] += 1
 	t.near(w.state.clock, 170.0, "clock")
-	t.eq(vehicles.size(), 8, "vehicles"); t.eq(diners.size(), 12, "diners")
-	t.eq(wants, {"smoky": 2, "hearty": 5, "mild": 4, "light": 1}, "the real crowd")
+	t.eq(vehicles.size(), 5, "vehicles"); t.eq(diners.size(), 8, "diners")
+	t.eq(wants, {"smoky": 1, "hearty": 4, "mild": 3, "light": 0}, "the real crowd")
 	t.eq(w.state.yard.coming, [], "nobody left to come")
 
 func test_vehicles_arrive_on_time(t):
@@ -149,13 +154,16 @@ func test_vehicles_arrive_on_time(t):
 	t.eq(w.state.yard.vehicles, [], "nobody before dusk gets going")
 	w.tick(1.0)
 	t.eq(w.state.yard.vehicles.size(), 1, "the first at once"); t.eq(w.state.yard.vehicles[0].square, 0, "on the road")
-	w.tick(23.0)
-	t.eq(w.state.yard.vehicles.size(), 1, "24 s")
+	w.request("Kit", "park", {"vehicle": w.state.yard.vehicles[0].id, "square": 1})
+	w.tick(41.0)
+	t.eq(w.state.yard.vehicles.size(), 1, "42 s")
 	w.tick(1.0)
-	t.eq(w.state.yard.vehicles.size(), 2, "25 s")
+	t.eq(w.state.yard.vehicles.size(), 2, "43 s")
 
 func test_every_crew_size_gets_a_dusk(t):
-	for players in [1, 2, 3, 4, 5, 6, 8]:
+	var sizes := {1: 6, 2: 6, 3: 8, 4: 10, 5: 12, 6: 14, 8: 14}
+	var first_day := {1: 4, 2: 4, 3: 6, 4: 6, 5: 8, 6: 10, 8: 10}
+	for players in sizes:
 		var crew := {}
 		for i in players:
 			crew["P%d" % i] = ""
@@ -165,19 +173,19 @@ func test_every_crew_size_gets_a_dusk(t):
 			var diners := 0
 			for vehicle in w.state.yard.coming:
 				diners += vehicle.wants.size()
-			t.eq(diners, clampi(players, 2, 6) * 2 + 2, "%d players, day %d" % [players, day + 1])
+			t.eq(diners, first_day[players] if day == 0 else sizes[players], "%d players, day %d" % [players, day + 1])
 			end_dusk(w)
 
 func test_the_crowd_counts_who_is_here_when_the_day_starts(t):
 	var w := World.start(1, CREW)
-	t.eq(w.state.forecast.guess, {"smoky": 4, "hearty": 3, "mild": 4, "light": 1}, "guess for five")
+	t.eq(w.state.forecast.guess, {"smoky": 3, "hearty": 2, "mild": 3, "light": 0}, "guess for five")
 	w.set_connected("Robin", false)
 	everyone_ready(w)
 	t.eq(w.state.phase, "prep", "started without Robin")
-	t.eq(w.state.forecast.guess, {"smoky": 3, "hearty": 3, "mild": 3, "light": 1}, "guess for four")
+	t.eq(w.state.forecast.guess, {"smoky": 2, "hearty": 2, "mild": 2, "light": 0}, "guess for four")
 	w.set_connected("Robin", true)
 	to_dusk(w)
-	t.eq(w.state.yard.coming.size(), 6, "the day keeps its crowd")
+	t.eq(w.state.yard.coming.size(), 4, "the day keeps its crowd")
 
 func test_semi_needs_three_squares(t):
 	var w := dusk()
@@ -207,6 +215,7 @@ func test_two_vehicles_cannot_overlap(t):
 func test_drives_on_when_ignored(t):
 	var w := dusk()
 	w.state.yard.coming = [w.state.yard.coming[0]]
+	keep_dusk_going(w)
 	w.tick(39.75)
 	t.eq(w.state.yard.vehicles.size(), 1, "still waiting"); t.eq(events_of(w, "drove_on"), [], "not yet")
 	var id: int = w.state.yard.vehicles[0].id
@@ -226,6 +235,7 @@ func test_drives_on_when_ignored(t):
 func test_patience_runs_out(t):
 	var w := dusk()
 	var diners := park_ute(w, ["mild", "light"])
+	keep_dusk_going(w)
 	w.request("Jo", "take_order", {"diner": diners[0].id})
 	t.near(diners[0].patience, 90.0, "starts when parked")
 	w.tick(89.75)
@@ -247,6 +257,7 @@ func test_patience_runs_out(t):
 func test_vehicle_leaves_45_seconds_after_its_last_diner(t):
 	var w := dusk()
 	var diners := park_ute(w, ["hearty", "mild"])
+	keep_dusk_going(w)
 	feed(w, "hearty", diners[0].id)
 	w.tick(60.0)
 	t.eq(w.state.yard.vehicles.size(), 1, "waits for the second")
@@ -305,8 +316,9 @@ func test_orders_are_the_same_every_run(t):
 		var w := dusk()
 		if laid_a_fire:
 			w.request("Alex", "lay_fire", {"logs": FOUR_PINE, "label": ""})
-		w.tick(25.0)
+		w.tick(1.0)
 		w.request("Kit", "park", {"vehicle": w.state.yard.vehicles[0].id, "square": 1})
+		w.tick(44.0)
 		w.request("Kit", "park", {"vehicle": w.state.yard.vehicles[1].id, "square": 4})
 		for diner in w.state.yard.diners:
 			w.request("Kit", "take_order", {"diner": diner.id})
@@ -397,7 +409,7 @@ func test_plates_must_fit_the_dish(t):
 	refused(t, w, "Sam", "plate", {"dish": "lasagne", "crates": []}, "That's not on tonight's board.", "unknown")
 	w.state.board = ["salad", "roll"]
 	refused(t, w, "Sam", "plate", {"dish": "salad", "crates": [sauce(w), crate(w, "bread"), crate(w, "pickle")]},
-		"A salad takes raw creek tomato, pickle and bread.", "cooked tomato")
+		"A salad takes whole raw creek tomato, pickle and bread.", "cooked tomato")
 	refused(t, w, "Sam", "plate", salad.merged({"splash": cheese}), "Only pickle works as a splash.", "cheese splash")
 	accepted(t, w, "Sam", "plate", salad, "salad")
 
@@ -411,7 +423,7 @@ func test_parts_come_from_the_shelf(t):
 	w.state.crates[parts[0]].where = "shelf"
 	w.request("Alex", "take", {"crate": parts[2]})
 	refused(t, w, "Sam", "plate", args, "Alex's got that one.", "in someone's hands")
-	w.request("Alex", "load_pot")
+	w.request("Alex", "load_pot", {"pot": "sauce"})
 	refused(t, w, "Sam", "plate", args, "That one's in the pot.", "in the pot")
 	refused(t, w, "Sam", "plate", {"dish": "parmy", "crates": [parts[0], parts[1], 9999]}, "There's none of that one left.", "unknown")
 
@@ -587,7 +599,7 @@ func is_true(line: String, dish: String, taste: Dictionary) -> bool:
 		"Sits heavy.":
 			return taste.rich >= 2.99 and taste.sharp < taste.rich / 2.0
 		"Leaves a bitter taste, that.":
-			return taste.bitter >= 1.99 and taste.sweet < taste.bitter * 2.0
+			return taste.bitter >= 1.99 and taste.sweet < taste.bitter * 1.75
 		"Bit watery, mate.":
 			return Tuning.TASTES.all(func(name): return taste[name] < 3.0)
 		"Too rich for me.":
@@ -596,8 +608,6 @@ func is_true(line: String, dish: String, taste: Dictionary) -> bool:
 			return taste.bitter >= 0.49 and taste.smoke_bitter >= 0.25
 		"Bit burnt, that.":
 			return taste.bitter >= 0.49 and taste.burnt >= 0.25
-		"Good smoke, but I was after something beefier.":
-			return taste.smoke_bitter >= 1.99 and dish != "roll"
 		"Could've done with more smoke.":
 			return taste.smoke_bitter >= 0.49 and taste.smoke_bitter < 2.0
 		"Couldn't taste any smoke in it.":
@@ -654,7 +664,7 @@ func test_diners_give_true_reasons(t):
 				if not is_true(line, plate[0], taste):
 					wrong["%s said of a %s by a %s diner" % [line, plate[0], want]] = taste
 	t.eq(wrong, {}, "false reasons")
-	for line in ["Good smoke, but I was after something beefier.", "Could've done with more smoke.", "Couldn't taste any smoke in it.",
+	for line in ["Could've done with more smoke.", "Couldn't taste any smoke in it.",
 			"Could've done with a bit more to it.", "Could've been sweeter, that.", "Was after something gentler.",
 			"Good and sweet, but I was after something cheesier.", "Wanted something fresher.", "Bit smoky, that.", "Bit burnt, that."]:
 		t.ok(heard.has(line), "somebody says: " + line)
@@ -668,7 +678,7 @@ func test_bitterness_is_blamed_on_the_stronger_cause(t):
 	plate_up(w, "Sam", "roll", [beef(w, beef_smoked), crate(w, "bread"), sauce(w, sauce_burnt)])
 	t.eq(serve(w, "Sam", diner).says, "Bit burnt, that.", "0.6 burnt, 0.4 smoked")
 
-func test_good_smoke_on_the_wrong_dish(t):
+func test_smoking_the_sauce_gives_a_smoky_diner_nothing(t):
 	var w := dusk()
 	var diner: int = park_ute(w, ["smoky"])[0].id
 	w.request("Sam", "take_order", {"diner": diner})
@@ -676,7 +686,7 @@ func test_good_smoke_on_the_wrong_dish(t):
 	smoked.hot_until = w.state.now + 60.0
 	plate_up(w, "Sam", "parmy", [crate(w, "chicken"), crate(w, "cheese"), Kitchen.add_crate(w, smoked, "shelf")])
 	var served := serve(w, "Sam", diner)
-	t.eq([served.result, served.says], ["miss", "Good smoke, but I was after something beefier."], "80 s of smoke")
+	t.eq([served.result, served.says], ["miss", "Couldn't taste any smoke in it."], "80 s on a smoke fire")
 
 # Day 3, done by hand: a ripe hill sauce boiled for 15 s is too soft for the cheese without pickle.
 func test_saved_by(t):
@@ -696,10 +706,10 @@ func test_saved_by(t):
 	var diners := park_ute(w, ["mild", "mild"])
 	for diner in diners:
 		w.request("Robin", "take_order", {"diner": diner.id})
-	w.request("Alex", "lay_fire", {"logs": FOUR_PINE, "label": ""}); w.request("Alex", "light", {"fire": w.state.rack[0].id})
-	w.request("Sam", "take", {"crate": tomato}); w.request("Sam", "load_pot")
-	w.request("Sam", "stir"); w.tick(10.0); w.request("Sam", "stir"); w.tick(5.0)
-	w.request("Sam", "pull_pot"); w.request("Sam", "put", {"spot": "shelf"})
+	w.request("Alex", "lay_fire", {"logs": FOUR_PINE, "label": ""}); w.request("Alex", "light", {"pot": "sauce", "fire": w.state.rack[0].id})
+	w.request("Sam", "take", {"crate": tomato}); w.request("Sam", "load_pot", {"pot": "sauce"})
+	w.request("Sam", "stir", {"pot": "sauce"}); w.tick(10.0); w.request("Sam", "stir", {"pot": "sauce"}); w.tick(5.0)
+	w.request("Sam", "pull_pot", {"pot": "sauce"}); w.request("Sam", "put", {"spot": "shelf"})
 	accepted(t, w, "Kit", "plate", {"dish": "parmy", "crates": parts}, "without")
 	var plain := serve(w, "Kit", diners[0].id)
 	accepted(t, w, "Kit", "plate", {"dish": "parmy", "crates": parts, "splash": jar}, "with")
@@ -735,7 +745,7 @@ func test_sign_only_lights_for_the_board(t):
 			["SMOKED BEEF", ["parmy", "roll"], true], ["GOOD FOR KIDS", ["salad", "roll"], false], ["", ["parmy", "roll"], false]]:
 		var w := dusk_with_sign(case[0], case[1])
 		t.eq(w.state.yard.sign, {"line": case[0], "lit": case[2]}, "%s %s" % [case[0], case[1]])
-		t.eq(w.state.yard.coming.size(), 9 if case[2] else 8, "vehicles")
+		t.eq(w.state.yard.coming.size(), 6 if case[2] else 5, "vehicles")
 
 func test_the_sign_brings_two_more(t):
 	var w := dusk_with_sign("HEARTY FEEDS", ["parmy", "roll"])
@@ -802,16 +812,74 @@ func test_sign_rules(t):
 	t.eq(w.state.yard.sign.lit, false, "and the next dusk")
 
 
+# Dusk ends early once there's nothing left to do (R34).
+
+# Parks one ute as the last to come, with one diner who has ordered.
+func one_diner_left() -> Dictionary:
+	var w := dusk()
+	var diner: Dictionary = park_ute(w, ["mild"])[0]
+	w.request("Robin", "take_order", {"diner": diner.id})
+	return {"w": w, "diner": diner.id}
+
+func test_dusk_ends_once_the_last_diner_is_served(t):
+	var left := one_diner_left()
+	var w: World = left.w
+	w.tick(5.0)
+	t.eq(w.state.phase, "dusk", "still one to feed")
+	plate_up(w, "Sam", "parmy", parmy_with(w, {}))
+	serve(w, "Sam", left.diner)
+	w.tick(0.25)
+	t.eq(w.state.phase, "pause", "done, though the ute is still parked"); t.eq(w.state.day, 2, "on to the next day")
+	t.eq(w.state.last_night.takings, 16, "the night counts"); t.ok(w.state.now < 10.0, "well before 240 s")
+
+func test_dusk_ends_once_the_last_diner_gives_up(t):
+	var left := one_diner_left()
+	var w: World = left.w
+	w.tick(89.0)
+	t.eq(w.state.phase, "dusk", "still waiting")
+	w.tick(2.0)
+	t.eq(w.state.phase, "pause", "nobody left"); t.eq(w.state.last_night.left_hungry.size(), 1, "one went hungry")
+
+func test_dusk_waits_for_vehicles_still_to_come(t):
+	var left := one_diner_left()
+	var w: World = left.w
+	var late := a_planned("ute")
+	late.arrives = 50.0
+	w.state.yard.coming = [late]
+	plate_up(w, "Sam", "parmy", parmy_with(w, {}))
+	serve(w, "Sam", left.diner)
+	w.tick(45.0)
+	t.eq(w.state.phase, "dusk", "one on the way")
+	w.tick(40.0)
+	t.eq(w.state.phase, "dusk", "one on the road, waiting for a spot")
+	w.tick(10.0)
+	t.eq(w.state.phase, "pause", "they drove on"); t.eq(w.state.last_night.drove_on.size(), 1, "recorded")
+
+func test_dusk_still_stops_at_240_seconds(t):
+	var left := one_diner_left()
+	var w: World = left.w
+	w.state.yard.diners[0].patience = 999.0
+	w.tick(239.5)
+	t.eq(w.state.phase, "dusk", "to the end")
+	w.tick(0.5)
+	t.eq(w.state.phase, "pause", "time's up")
+
+func test_diners_on_hold_keep_dusk_going(t):
+	var w := dusk()
+	w.request("Robin", "bell")
+	var diner: Dictionary = park_ute(w, ["mild"])[0]
+	w.request("Robin", "take_order", {"diner": diner.id})
+	w.tick(5.0)
+	t.eq(w.state.phase, "dusk", "held, not forgotten")
+
+
 # The radio and Col.
 
 func test_radio_timing(t):
 	var w := World.start(1, CREW)
 	refused(t, w, "Alex", "answer_radio", {}, "Nothing moves until everyone's ready.", "pause")
 	everyone_ready(w)
-	w.tick(59.75)
-	refused(t, w, "Alex", "answer_radio", {}, "Nothing but static yet.", "early")
-	w.tick(0.25)
-	t.eq(w.request("Alex", "answer_radio"), {"ok": true, "why": Evenings.DAYS[[1, 1]].radio}, "the news")
+	t.eq(w.request("Alex", "answer_radio"), {"ok": true, "why": Evenings.DAYS[[1, 1]].radio}, "the news, from the start")
 	refused(t, w, "Jo", "answer_radio", {}, "Alex already caught the news.", "only for whoever caught it")
 	var before := w.snapshot()
 	t.eq(w.request("Alex", "answer_radio"), {"ok": true, "why": Evenings.DAYS[[1, 1]].radio}, "who can hear it again")
@@ -819,7 +887,6 @@ func test_radio_timing(t):
 	to_dusk(w)
 	refused(t, w, "Jo", "answer_radio", {}, "Too late for that, it's dusk.", "dusk")
 	end_dusk(w); everyone_ready(w)
-	w.tick(60.0)
 	t.eq(w.request("Jo", "answer_radio"), {"ok": true, "why": Evenings.DAYS[[1, 2]].radio}, "new day, new news")
 
 func cols_diner(w: World, want: String) -> int:
@@ -902,7 +969,7 @@ func all_keys(value: Variant, found := {}) -> Dictionary:
 	return found
 
 func busy_dusk() -> World:
-	var w := World.start(1, CREW, "cook")
+	var w := World.start(2, CREW, "cook")
 	make_busy(w)
 	return w
 
@@ -916,7 +983,7 @@ func make_busy(w: World) -> void:
 	w.request("Alex", "lay_fire", {"logs": FOUR_PINE, "label": "flame"})
 	w.request("Jo", "pick", {"bed": "creek"}); w.request("Jo", "put", {"spot": "shelf"})
 	to_dusk(w)
-	w.request("Alex", "feed", {"log": "dry_gum"})
+	w.request("Alex", "feed", {"pot": "sauce", "log": "dry_gum"})
 	w.tick(25.0)
 	w.request("Kit", "park", {"vehicle": w.state.yard.vehicles[0].id, "square": 1})
 	w.request("Kit", "park", {"vehicle": w.state.yard.vehicles[1].id, "square": 4})
@@ -1083,8 +1150,8 @@ func test_typed_requests_log_nothing(t):
 	var lists: Dictionary[Array, Array] = {[1]: [2]}
 	var flags: Dictionary[bool, String] = {true: "hill"}
 	for args in [numbers, lists, flags]:
-		for action in ["pick", "take", "lay_fire", "set_board", "plate", "ready", "stir"]:
-			var why: String = "The pot's empty." if action == "stir" else NONSENSE
+		for action in ["pick", "take", "lay_fire", "set_board", "plate", "ready", "open_crock"]:
+			var why: String = "The crock isn't ready until day 3." if action == "open_crock" else NONSENSE
 			refused(t, w, "Sam", action, args, why, "%s with %s" % [action, args])
 	var ints: Array[int] = [1, 2, 3, 4]
 	var two: Array[int] = [1, 2]

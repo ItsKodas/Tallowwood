@@ -14,7 +14,7 @@ const STOCK_POINTS := {
 	"pickle": [2.0, 8.0, 0.0, 0.0, 0.0],
 }
 const TOMATO_KG := {"hill": 4.0, "creek": 8.0}
-const TOMATO_SWEET := [6.0, 8.0, 10.0, 12.0, 14.0]
+const TOMATO_SWEET := [6.0, 9.0, 10.0, 12.0, 14.0]
 const TOMATO_SHARP := [14.0, 12.0, 10.0, 8.0, 6.0]
 const TOMATO_SAVOURY := 4.0
 const RIPENESS_MIN := 1
@@ -28,7 +28,7 @@ const MORNING_BEEF := 1
 const MORNING_CHICKEN := 1
 const MORNING_CHEESE := 1
 const MORNING_BREAD := 2
-const MORNING_DRY_GUM := 8
+const MORNING_DRY_GUM := 12
 const MORNING_DRY_PINE := 8
 const MORNING_GREEN_GUM := 4
 const MORNING_PLANKS := 8
@@ -41,17 +41,18 @@ const BUILDER_CARRIES := 3
 const START_MONEY := 40
 const EXTRA_PLANKS := 4
 const EXTRA_PLANKS_COST := 12
-const EXTRA_BEEF_COST := 16
 
 # Fire.
 const FIRE_SECONDS_PER_KG := {"flame": 15.0, "coals": 25.0, "smoke": 40.0}
 const MIN_KG := 2.0
 const SHARP_LOST_PER_KG := 1.0
-const BURN_SECONDS := 10.0
+const BURN_SECONDS := 20.0
 const SMOKE_BITTER_SECONDS := 20.0
 const LID_REHEAT_SECONDS := 10.0
-const HOT_SECONDS := 60.0
+const HOT_SECONDS := 120.0
 const HOT_MIN_LIT_SECONDS := 10.0
+const FINE_COOKS_TIMES := 2.0
+const CHUNKY_HOT_SECONDS := 240.0
 
 const LAID_FIRE_LOGS := 4
 const LAID_FIRE_SECONDS := {"coals": 120.0, "flame": 90.0, "smoke": 160.0}
@@ -77,7 +78,7 @@ const LIGHT_REFUSES_RICH := 3.0
 const HEAVY_RICH := 3.0
 const HEAVY_SHARP_FRACTION := 0.5
 const HARSH_BITTER := 2.0
-const HARSH_SWEET_FACTOR := 2.0
+const HARSH_SWEET_FACTOR := 1.75
 const WATERY_BELOW := 3.0
 
 # Pay.
@@ -92,7 +93,7 @@ const WORD_VERY := 4.5
 
 # Days and clock.
 const LAST_DAY := 3
-const PREP_SECONDS := 180.0
+const PREP_SECONDS := 150.0
 const DUSK_SECONDS := 240.0
 const ARRIVAL_SECONDS := 170.0
 const ROAD_WAIT_SECONDS := 40.0
@@ -113,7 +114,6 @@ const LAID_FIRE_WOOD := {
 	"flame": {"dry_pine": 4},
 	"smoke": {"dry_pine": 2, "green_gum": 2},
 }
-const POT_KINDS := ["tomato", "beef"]
 const LABEL_LETTERS := 24
 const STIR_SECONDS := 10.0
 const FOOD_KEEPS_EXTRA_DAYS := 1
@@ -124,7 +124,6 @@ const STEP_SECONDS := 0.25
 # The yard's smaller rules.
 const MIN_CROWD_PLAYERS := 2
 const MAX_CROWD_PLAYERS := 6
-const RADIO_FROM_SECONDS := 60.0
 const SIGN_ARRIVES_SECONDS := 100.0
 const SIGN_DINERS := 2
 const BELL_HOLD_SECONDS := 60.0
@@ -139,6 +138,9 @@ const GRID_HEIGHT := 16
 const PARKING_DAYS := 4
 const PATCH_PAY := 10
 const LOOSE_BOARD_EXTRA_SECONDS := 40.0
+const LOOSE_BOARDS := 4
+const SMALL_CREW_LOOSE_BOARDS := 2
+const FULL_CREW_FROM := 4
 
 # Who does what, by crew size. "+" joins jobs.
 const BADGES_BY_CREW := {

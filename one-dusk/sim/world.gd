@@ -193,7 +193,7 @@ func _step(seconds: float) -> void:
 	Yard.step(self, seconds)
 	state.now += seconds
 	state.clock += seconds
-	if state.clock >= _phase_seconds() - Tuning.TOLERANCE:
+	if state.clock >= _phase_seconds() - Tuning.TOLERANCE or (state.phase == "dusk" and Yard.is_finished(state)):
 		_end_phase()
 
 

@@ -11,6 +11,7 @@ const DISHES_FOR := {
 	"light": ["salad"],
 }
 const SIGN_FOR := {"smoky": "SMOKED BEEF", "hearty": "HEARTY FEEDS", "mild": "GOOD FOR KIDS", "light": "FRESH SALAD"}
+const PLAIN_BOARD := ["parmy", "roll"]
 const HOW_MUCH := ["a bit", "quite", "very"]
 const A_BIT := 1
 const QUITE := 2
@@ -34,21 +35,49 @@ static func changes_in(news: String) -> Dictionary:
 	return out
 
 
-static func plan(guess: Dictionary, changes := {}) -> Dictionary:
+# A locked board stays on whatever the crowd wants, and the Sign goes with it.
+static func plan(guess: Dictionary, changes := {}, can_smoke := true, locked_board := []) -> Dictionary:
 	var crowd := {}
 	for want in guess:
 		crowd[want] = maxi(guess[want] + changes.get(want, 0), 0)
-	var fans := {"parmy": crowd.mild, "roll": maxi(crowd.smoky, crowd.hearty), "salad": crowd.light}
+	var fans := {"parmy": crowd.mild, "roll": maxi(crowd.smoky if can_smoke else 0, crowd.hearty), "salad": crowd.light}
 	var least: String = fans.keys().reduce(func(a, b): return a if fans[a] < fans[b] else b)
-	var board := fans.keys().filter(func(dish): return dish != least)
-	var beef_heat := "smoke" if crowd.smoky > crowd.hearty else "flame"
+	var board: Array = fans.keys().filter(func(dish): return dish != least) if locked_board.is_empty() else locked_board
+	var beef_heat := "coals"
+	if can_smoke:
+		beef_heat = "smoke" if crowd.smoky > crowd.hearty else "flame"
 	var best_dish: String = board.reduce(func(a, b): return a if fans[a] >= fans[b] else b)
 	var best_want: String = {"parmy": "mild", "salad": "light", "roll": "smoky" if beef_heat == "smoke" else "hearty"}[best_dish]
 	return {"crowd": crowd, "board": board, "beef_heat": beef_heat, "sign": SIGN_FOR[best_want]}
 
 
+# A guess at who's who: the crowd, spread out in order, each want turning up as often as it should.
+static func dealt(crowd: Dictionary) -> Array:
+	var out := []
+	var dealt_so_far := {}
+	for i in crowd.values().reduce(func(a, b): return a + b, 0):
+		var next: String = crowd.keys().reduce(func(a, b): return a if _owed(crowd, dealt_so_far, a) >= _owed(crowd, dealt_so_far, b) else b)
+		dealt_so_far[next] = dealt_so_far.get(next, 0) + 1
+		out.append(next)
+	return out
+
+
+static func _owed(crowd: Dictionary, dealt_so_far: Dictionary, want: String) -> float:
+	return crowd[want] / (dealt_so_far.get(want, 0) + 1.0)
+
+
+# Fine when we're waiting on the pot. Chunky for the last lot, if it has to stay hot through the orders.
+static func cut_for(lots_to_boil: int, is_in_time: bool, must_stay_hot: bool) -> String:
+	return "chunky" if lots_to_boil <= 1 and is_in_time and must_stay_hot else "fine"
+
+
+static func seconds_to_boil(crate: Dictionary, heat: String, cut: String) -> float:
+	var speed := Tuning.FINE_COOKS_TIMES if cut == "fine" else 1.0
+	return maxf(crate.kg - Tuning.MIN_KG, 0.0) * Tuning.FIRE_SECONDS_PER_KG[heat] / speed
+
+
 static func is_raw(crate: Dictionary) -> bool:
-	return crate.kind in Tuning.POT_KINDS and crate.kg > Tuning.MIN_KG + Tuning.TOLERANCE
+	return crate.kind in Kitchen.POT_FOR and crate.kg > Tuning.MIN_KG + Tuning.TOLERANCE
 
 
 static func is_hot(crate: Dictionary, now: float) -> bool:
@@ -77,7 +106,12 @@ static func would_do(view: Dictionary, dish: String, want: String) -> bool:
 
 
 # The plate to make for this want from what's on the shelf, or {} if it isn't ready.
-static func plate_for(view: Dictionary, want: String) -> Dictionary:
+static func plate_for(view: Dictionary, want: String, may_splash := true) -> Dictionary:
+	var plate := _best_plate(view, want)
+	return plate if may_splash or plate.is_empty() else plate.merged({"splash": null}, true)
+
+
+static func _best_plate(view: Dictionary, want: String) -> Dictionary:
 	match dish_for(view, want):
 		"parmy":
 			return _parmy(view, want)
@@ -153,7 +187,7 @@ static func _raw_creek(view: Dictionary) -> Variant:
 
 
 static func is_salad_tomato(crate: Dictionary) -> bool:
-	return crate.kind == "tomato" and crate.bed == "creek" and not crate.cooked
+	return crate.kind == "tomato" and crate.bed == "creek" and crate.cut == "" and not crate.cooked
 
 
 static func _pick(view: Dictionary, kind: String) -> Variant:

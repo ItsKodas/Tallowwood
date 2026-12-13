@@ -24,21 +24,15 @@ static func benches(state: Dictionary) -> int:
 	return state.builds.filter(func(b): return b.what == "bench").size()
 
 
-# Which of a day's vehicles (by place in the plan) have a loose tray board: a semi and a ute,
-# never Col's and never the last to arrive. A kind that isn't there is made up by a caravan.
-static func loose_boards(vehicles: Array, col: int) -> Array:
+# Which of a day's vehicles (by place in the plan) have a loose tray board, taking one of each kind in turn.
+# Never Col's and never the last to arrive.
+static func loose_boards(vehicles: Array, col: int, how_many: int) -> Array:
 	var chosen := []
-	var missing := 0
-	for kind in ["semi", "ute"]:
-		var found := _pick(vehicles, col, chosen, kind)
-		if found < 0:
-			missing += 1
-		else:
-			chosen.append(found)
-	for i in missing:
-		var caravan := _pick(vehicles, col, chosen, "caravan")
-		if caravan >= 0:
-			chosen.append(caravan)
+	for turn in how_many:
+		for kind in ["semi", "ute", "caravan"]:
+			var found := _pick(vehicles, col, chosen, kind)
+			if found >= 0 and chosen.size() < how_many:
+				chosen.append(found)
 	return chosen
 
 

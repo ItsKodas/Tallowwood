@@ -2,15 +2,18 @@ class_name Evenings
 extends RefCounted
 
 const WANTS := ["smoky", "hearty", "mild", "light"]
-const FIVE_PLAYER_CROWD := 12
+const TABLE_CROWD := 12
+const DINERS := {2: 6, 3: 8, 4: 10, 5: 12, 6: 14}
+const FIRST_DAY_DINERS := {2: 4, 3: 6, 4: 6, 5: 8, 6: 10}
+# By how many diners are coming, and whether it's a day with many vehicles.
 const ARRIVAL_ORDER := {
 	false: {
-		2: "s u2 c u1", 3: "s c u2 s c", 4: "s u2 c s u2 c",
-		5: "s u2 c s u1 c u2 s", 6: "s u2 c u2 s u1 c u2 s",
+		4: "s c u1", 6: "s u2 c u1", 8: "s c u2 s c", 10: "s u2 c s u2 c",
+		12: "s u2 c s u1 c u2 s", 14: "s u2 c u2 s u1 c u2 s",
 	},
 	true: {
-		2: "s c s u1 s", 3: "s c s s c s", 4: "s u2 s c s c s",
-		5: "s u2 s c s u1 s c s", 6: "s u2 s c s u2 s u1 c s",
+		6: "s c s u1 s", 8: "s c s s c s", 10: "s u2 s c s c s",
+		12: "s u2 s c s u1 s c s", 14: "s u2 s c s u2 s u1 c s",
 	},
 }
 const VEHICLE := {
@@ -20,7 +23,8 @@ const VEHICLE := {
 	"c": {"kind": "caravan", "squares": 2, "diners": 2},
 }
 
-# Counts are smoky, hearty, mild, light. Day 4 is the extra day (evening 1) or the bonus day (evening 2).
+# Counts are smoky, hearty, mild, light, out of 12, and get scaled to the crew.
+# Day 4 is the extra day (evening 1) or the bonus day (evening 2).
 const DAYS := {
 	[1, 1]: {
 		"weather": "clear", "many": false, "guess": [4, 3, 4, 1], "crowd": [2, 5, 4, 1],
@@ -59,35 +63,48 @@ const DAYS := {
 
 static func day(evening: int, day_number: int, players: int) -> Dictionary:
 	var data: Dictionary = DAYS[[evening, day_number]]
-	var crowd := _scale(data.crowd, players)
+	var is_first := evening == 1 and day_number == 1
+	var diners: int = (FIRST_DAY_DINERS if is_first else DINERS)[players]
+	var guess := _scale(data.guess, diners)
+	var crowd := _scale(data.crowd, diners)
+	_turn_away_surprises(data, guess, crowd)
 	return {
 		"weather": data.weather,
-		"guess": _scale(data.guess, players),
+		"guess": guess,
 		"crowd": crowd,
-		"vehicles": _vehicles(data.many, players, crowd, day_number == 1, evening * 10 + day_number),
+		"vehicles": _vehicles(ARRIVAL_ORDER[data.many][diners], crowd, day_number == 1, evening * 10 + day_number + players * 100),
 		"radio": data.radio,
 	}
 
 
 @warning_ignore("integer_division")
-static func _scale(counts: Array, players: int) -> Dictionary:
-	var diners := players * 2 + 2
+static func _scale(counts: Array, diners: int) -> Dictionary:
 	var out := {}
 	var left := diners
 	var remainders: Array = []
 	for i in WANTS.size():
-		out[WANTS[i]] = counts[i] * diners / FIVE_PLAYER_CROWD
+		out[WANTS[i]] = counts[i] * diners / TABLE_CROWD
 		left -= out[WANTS[i]]
-		remainders.append([counts[i] * diners % FIVE_PLAYER_CROWD, i])
+		remainders.append([counts[i] * diners % TABLE_CROWD, i])
 	remainders.sort_custom(func(a, b): return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
 	for k in left:
 		out[WANTS[remainders[k][1]]] += 1
 	return out
 
 
-static func _vehicles(many: bool, players: int, crowd: Dictionary, col_wants_hearty: bool, seed_value: int) -> Array:
-	var codes: PackedStringArray = ARRIVAL_ORDER[many][players].split(" ")
-	var seats := _shuffled_seats(crowd, seed_value + players * 100)
+# Scaling down can bring in someone neither the forecast nor the radio mentioned. A hearty diner comes instead (R48).
+static func _turn_away_surprises(data: Dictionary, guess: Dictionary, crowd: Dictionary) -> void:
+	for i in WANTS.size():
+		var want: String = WANTS[i]
+		var is_on_the_radio: bool = data.guess[i] != data.crowd[i]
+		if want != "hearty" and guess[want] == 0 and not is_on_the_radio:
+			crowd.hearty += crowd[want]
+			crowd[want] = 0
+
+
+static func _vehicles(order: String, crowd: Dictionary, col_wants_hearty: bool, seed_value: int) -> Array:
+	var codes := order.split(" ")
+	var seats := _shuffled_seats(crowd, seed_value)
 	if col_wants_hearty and seats.has("hearty"):
 		seats.erase("hearty")
 		seats.push_front("hearty")

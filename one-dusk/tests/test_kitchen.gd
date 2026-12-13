@@ -1,4 +1,6 @@
 const CREW := {"Sam": "cook", "Alex": "fire", "Jo": "grower"}
+const SAUCE := {"pot": "sauce"}
+const MEAT := {"pot": "meat"}
 const FOUR_PINE := ["dry_pine", "dry_pine", "dry_pine", "dry_pine"]
 const FOUR_GUM := ["dry_gum", "dry_gum", "dry_gum", "dry_gum"]
 const SMOKE_LOGS := ["dry_pine", "green_gum", "dry_pine", "green_gum"]
@@ -20,6 +22,18 @@ func prep(evening := 1) -> World:
 func play_to_pause(w: World) -> void:
 	w.tick(Tuning.PREP_SECONDS + Tuning.DUSK_SECONDS)
 
+# Dusk ends early once nobody's left to come (R34), so this keeps it going to the last second.
+func keep_dusk_going(w: World) -> void:
+	w.state.yard.coming.append(Evenings.day(1, 1, 5).vehicles.back().merged({"arrives": 239.0, "number": 99, "col": false, "from_sign": false, "loose": false}, true))
+
+# Straight to dusk, with this long left of it.
+func late_dusk(seconds_left: float) -> World:
+	var w := prep()
+	everyone_ready(w)
+	keep_dusk_going(w)
+	w.tick(Tuning.DUSK_SECONDS - seconds_left)
+	return w
+
 func next_day(w: World) -> void:
 	play_to_pause(w)
 	everyone_ready(w)
@@ -27,19 +41,19 @@ func next_day(w: World) -> void:
 func held(w: World, player: String) -> Dictionary:
 	return w.state.crates[w.state.players[player].holding.id]
 
-func potted(w: World) -> Dictionary:
-	return w.state.crates[w.state.pot.crate]
+func potted(w: World, pot := "sauce") -> Dictionary:
+	return w.state.crates[w.state.pots[pot].crate]
 
 func crates_of(w: World, kind: String) -> Array:
 	return w.state.crates.values().filter(func(c): return c.kind == kind)
 
-func light_fire(w: World, player: String, logs: Array) -> void:
+func light_fire(w: World, player: String, logs: Array, pot := "sauce") -> void:
 	w.request(player, "lay_fire", {"logs": logs, "label": "fire"})
-	w.request(player, "light", {"fire": w.state.rack.back().id})
+	w.request(player, "light", {"pot": pot, "fire": w.state.rack.back().id})
 
 func hill_in_pot(w: World, logs := FOUR_PINE) -> void:
 	w.request("Sam", "pick", {"bed": "hill"})
-	w.request("Sam", "load_pot")
+	w.request("Sam", "load_pot", SAUCE)
 	light_fire(w, "Alex", logs)
 
 func refused(t, w: World, player: Variant, action: Variant, args: Variant, why: String, note: String) -> void:
@@ -69,14 +83,15 @@ func test_everyone_starts_with_a_plan(t):
 func test_day_runs_on_the_clock(t):
 	var w := prep()
 	t.eq(w.state.phase, "prep", "prep")
-	w.tick(179.0)
+	w.tick(149.0)
 	t.eq(w.state.phase, "prep", "still prep")
 	w.tick(1.0)
 	t.eq(w.state.phase, "dusk", "dusk"); t.near(w.state.clock, 0.0, "clock restarts")
+	keep_dusk_going(w)
 	w.tick(240.0)
 	t.eq(w.state.phase, "pause", "pause"); t.eq(w.state.day, 2, "day about to start")
 	w.tick(1000.0)
-	t.eq(w.state.phase, "pause", "waits"); t.near(w.state.clock, 0.0, "stopped"); t.near(w.state.now, 420.0, "now")
+	t.eq(w.state.phase, "pause", "waits"); t.near(w.state.clock, 0.0, "stopped"); t.near(w.state.now, 390.0, "now")
 	var old_ids: Array = w.state.crates.keys()
 	ready(w, "Sam"); ready(w, "Alex")
 	t.eq(w.state.phase, "pause", "Jo isn't ready")
@@ -118,9 +133,9 @@ func test_small_ticks_and_big_ticks_agree(t):
 	var small := prep()
 	for w: World in [big, small]:
 		hill_in_pot(w)
-		w.request("Sam", "stir")
-	big.tick(180.0)
-	for i in 1800:
+		w.request("Sam", "stir", SAUCE)
+	big.tick(160.0)
+	for i in 1600:
 		small.tick(0.1)
 	t.eq(small.state.phase, "dusk", "small ticks reach dusk on time"); t.eq(big.state.phase, "dusk", "big")
 	for key in ["kg", "sweet", "sharp", "bitter"]:
@@ -151,10 +166,10 @@ func test_picking_stops_ripening(t):
 	var w := prep()
 	accepted(t, w, "Jo", "pick", {"bed": "hill"}, "pick")
 	var id: int = w.state.players.Jo.holding.id
-	t.near(w.state.crates[id].sweet, 8.0, "ripeness 2")
+	t.near(w.state.crates[id].sweet, 9.0, "ripeness 2")
 	w.request("Jo", "put", {"spot": "shelf"})
 	next_day(w)
-	t.near(w.state.crates[id].sweet, 8.0, "same on day 2")
+	t.near(w.state.crates[id].sweet, 9.0, "same on day 2")
 	play_to_pause(w)
 	t.ok(w.state.crates.has(id), "lasts until the pause ends")
 	everyone_ready(w)
@@ -167,14 +182,14 @@ func test_beds_ripen_until_picked_and_run_out(t):
 	w.request("Jo", "pick", {"bed": "hill"})
 	t.near(held(w, "Jo").sweet, 10.0, "hill ripeness 3 on day 2")
 	w.request("Alex", "pick", {"bed": "creek"})
-	t.near(held(w, "Alex").sweet, 8.0, "creek ripeness 2 on day 2"); t.near(held(w, "Alex").kg, 8.0, "creek kg")
+	t.near(held(w, "Alex").sweet, 9.0, "creek ripeness 2 on day 2"); t.near(held(w, "Alex").kg, 8.0, "creek kg")
 	refused(t, w, "Sam", "pick", {"bed": "hill"}, "There's nothing left to pick there.", "hill had two")
 	t.eq(w.state.beds.creek.crates, 3, "creek had four")
 
 func test_second_evening_swaps_the_beds(t):
 	var w := prep(2)
 	w.request("Jo", "pick", {"bed": "hill"}); w.request("Sam", "pick", {"bed": "creek"})
-	t.near(held(w, "Jo").sweet, 6.0, "hill is the day"); t.near(held(w, "Sam").sweet, 8.0, "creek is the day plus one")
+	t.near(held(w, "Jo").sweet, 6.0, "hill is the day"); t.near(held(w, "Sam").sweet, 9.0, "creek is the day plus one")
 	next_day(w)
 	t.eq(w.state.beds.hill.ripeness, 2, "hill day 2"); t.eq(w.state.beds.creek.ripeness, 3, "creek day 2")
 
@@ -183,7 +198,7 @@ func test_old_food_goes_but_pickle_wood_and_planks_stay(t):
 	var first_beef: int = crates_of(w, "beef")[0].id
 	next_day(w)
 	t.eq(crates_of(w, "beef").size(), 2, "yesterday's beef is still good")
-	t.eq(w.state.wood, {"dry_gum": 16, "dry_pine": 16, "green_gum": 8, "planks": 16}, "wood adds up")
+	t.eq(w.state.wood, {"dry_gum": 24, "dry_pine": 16, "green_gum": 8, "planks": 16}, "wood adds up")
 	next_day(w)
 	t.eq(w.state.crates.has(first_beef), false, "two days is enough")
 	t.eq(crates_of(w, "beef").size(), 2, "beef on day 3"); t.eq(crates_of(w, "bread").size(), 4, "bread on day 3")
@@ -191,13 +206,13 @@ func test_old_food_goes_but_pickle_wood_and_planks_stay(t):
 
 func test_food_thrown_out_leaves_hands_and_pot_empty(t):
 	var w := prep()
-	w.request("Sam", "pick", {"bed": "hill"}); w.request("Sam", "load_pot")
-	w.request("Sam", "lid", {"on": true})
+	w.request("Sam", "pick", {"bed": "hill"}); w.request("Sam", "load_pot", SAUCE)
+	w.request("Sam", "lid", {"pot": "sauce", "on": true})
 	w.request("Jo", "pick", {"bed": "creek"})
 	next_day(w)
-	t.ok(w.state.pot.crate != null, "still in the pot on day 2"); t.ok(w.state.players.Jo.holding != null, "still held")
+	t.ok(w.state.pots.sauce.crate != null, "still in the pot on day 2"); t.ok(w.state.players.Jo.holding != null, "still held")
 	next_day(w)
-	t.eq(w.state.pot.crate, null, "pot"); t.eq(w.state.pot.lid, false, "lid"); t.eq(w.state.players.Jo.holding, null, "hands")
+	t.eq(w.state.pots.sauce.crate, null, "pot"); t.eq(w.state.pots.sauce.lid, false, "lid"); t.eq(w.state.players.Jo.holding, null, "hands")
 
 
 # Carrying.
@@ -230,7 +245,7 @@ func test_take_says_why_not(t):
 	w.request("Sam", "take", {"crate": beef})
 	refused(t, w, "Sam", "take", {"crate": bread}, "Your hands are full.", "full hands")
 	refused(t, w, "Sam", "take", {"crate": beef}, "You've already got that one.", "own crate")
-	w.request("Sam", "load_pot")
+	w.request("Sam", "load_pot", MEAT)
 	refused(t, w, "Alex", "take", {"crate": beef}, "That one's in the pot.", "in the pot")
 	refused(t, w, "Alex", "take", {"crate": 9999}, "There's none of that one left.", "no such crate")
 	w.state.crates[bread].portions = 0
@@ -243,7 +258,7 @@ func test_pot_cooks_with_the_lit_fire(t):
 	var w := prep()
 	hill_in_pot(w)
 	for i in 3:
-		accepted(t, w, "Sam", "stir", {}, "stir")
+		accepted(t, w, "Sam", "stir", SAUCE, "stir")
 		w.tick(10.0)
 	t.near(potted(w).kg, 2.0, "kg"); t.near(potted(w).bitter, 0.0, "bitter"); t.near(potted(w).sharp, 10.0, "sharp")
 	t.eq(potted(w).cooked, true, "cooked")
@@ -253,95 +268,95 @@ func test_unstirred_flame_burns(t):
 	hill_in_pot(w)
 	for i in 300:
 		w.tick(0.1)
-	t.near(potted(w).bitter, 3.0, "bitter"); t.near(potted(w).kg, 2.0, "kg")
+	t.near(potted(w).bitter, 1.5, "bitter"); t.near(potted(w).kg, 2.0, "kg")
 
 func test_one_stir_lasts_ten_seconds(t):
 	var w := prep()
 	hill_in_pot(w)
-	w.request("Sam", "stir")
+	w.request("Sam", "stir", SAUCE)
 	w.tick(15.0)
-	t.near(potted(w).bitter, 0.5, "five seconds unstirred")
+	t.near(potted(w).bitter, 0.25, "five seconds unstirred")
 
 func test_lid_stops_the_cooking_but_heats(t):
 	var w := prep()
 	hill_in_pot(w, SMOKE_LOGS)
-	accepted(t, w, "Sam", "lid", {"on": true}, "lid on")
+	accepted(t, w, "Sam", "lid", {"pot": "sauce", "on": true}, "lid on")
 	w.tick(10.0)
 	t.near(potted(w).kg, 4.0, "kg"); t.near(potted(w).bitter, 0.0, "bitter")
-	accepted(t, w, "Sam", "lid", {"on": false}, "lid off")
+	accepted(t, w, "Sam", "lid", {"pot": "sauce", "on": false}, "lid off")
 	w.tick(40.0)
-	t.near(potted(w).kg, 3.0, "kg after"); t.near(potted(w).smoke_bitter, 2.0, "smoke after")
+	t.near(potted(w).kg, 3.0, "kg after"); t.near(potted(w).bitter, 0.0, "tomatoes take no smoke")
 
 func test_a_crate_is_hot_after_ten_lit_seconds(t):
 	var w := prep()
 	hill_in_pot(w)
 	for i in 100:
 		w.tick(0.1)
-	accepted(t, w, "Sam", "pull_pot", {}, "pull")
+	accepted(t, w, "Sam", "pull_pot", SAUCE, "pull")
 	var sauce := held(w, "Sam")
-	t.near(sauce.hot_until, w.state.now + 60.0, "hot for a minute")
-	t.eq(sauce.where, "held:Sam", "in hand"); t.eq(w.state.pot.crate, null, "pot empty")
+	t.near(sauce.hot_until, w.state.now + 120.0, "hot for two minutes")
+	t.eq(sauce.where, "held:Sam", "in hand"); t.eq(w.state.pots.sauce.crate, null, "pot empty")
 	var quick := prep()
 	hill_in_pot(quick)
 	quick.tick(9.0)
-	quick.request("Sam", "pull_pot")
+	quick.request("Sam", "pull_pot", SAUCE)
 	t.near(held(quick, "Sam").hot_until, 0.0, "nine seconds isn't enough")
 
 func test_time_without_a_fire_does_not_heat(t):
 	var w := prep()
-	w.request("Sam", "pick", {"bed": "hill"}); w.request("Sam", "load_pot")
+	w.request("Sam", "pick", {"bed": "hill"}); w.request("Sam", "load_pot", SAUCE)
 	w.tick(30.0)
 	t.near(potted(w).kg, 4.0, "no fire, no boiling"); t.eq(potted(w).cooked, false, "raw")
 	light_fire(w, "Alex", FOUR_GUM)
 	w.tick(5.0)
-	w.request("Sam", "pull_pot")
+	w.request("Sam", "pull_pot", SAUCE)
 	t.near(held(w, "Sam").hot_until, 0.0, "only five lit seconds")
 
 func test_reheating_under_the_lid(t):
 	var w := prep()
 	hill_in_pot(w)
 	w.tick(10.0)
-	w.request("Sam", "pull_pot"); w.tick(70.0)
+	w.request("Sam", "pull_pot", SAUCE); w.tick(130.0)
 	t.ok(held(w, "Sam").hot_until < w.state.now, "gone cold")
-	accepted(t, w, "Sam", "load_pot", {}, "back in")
+	accepted(t, w, "Sam", "load_pot", SAUCE, "back in")
 	var before: Dictionary = potted(w).duplicate(true)
-	w.request("Sam", "lid", {"on": true})
-	w.request("Alex", "feed", {"log": "dry_pine"})
+	w.request("Sam", "lid", {"pot": "sauce", "on": true})
+	w.request("Alex", "feed", {"pot": "sauce", "log": "dry_pine"})
 	w.tick(10.0)
-	accepted(t, w, "Sam", "pull_pot", {}, "out again")
-	t.near(held(w, "Sam").hot_until, w.state.now + 60.0, "hot again")
+	accepted(t, w, "Sam", "pull_pot", SAUCE, "out again")
+	t.near(held(w, "Sam").hot_until, w.state.now + 120.0, "hot again")
 	t.near(held(w, "Sam").kg, before.kg, "kg kept"); t.near(held(w, "Sam").bitter, before.bitter, "bitter kept")
-	t.eq(w.state.pot.lid, false, "lid comes off with the crate")
+	t.eq(w.state.pots.sauce.lid, false, "lid comes off with the crate")
 
 func test_heating_starts_again_for_each_load(t):
 	var w := prep()
 	hill_in_pot(w)
 	w.tick(8.0)
-	w.request("Sam", "pull_pot"); w.request("Sam", "load_pot")
+	w.request("Sam", "pull_pot", SAUCE); w.request("Sam", "load_pot", SAUCE)
 	w.tick(8.0)
-	w.request("Sam", "pull_pot")
+	w.request("Sam", "pull_pot", SAUCE)
 	t.near(held(w, "Sam").hot_until, 0.0, "eight and eight isn't sixteen")
 
 func raw_beef_in_pot(w: World) -> void:
-	w.request("Sam", "take", {"crate": crates_of(w, "beef")[0].id}); w.request("Sam", "load_pot")
+	w.request("Sam", "take", {"crate": crates_of(w, "beef")[0].id}); w.request("Sam", "load_pot", MEAT)
 
 func burn_for(w: World, log: String, seconds: float) -> void:
-	w.request("Alex", "feed", {"log": log})
-	w.state.fire.seconds_left = seconds
+	w.request("Alex", "feed", {"pot": "meat", "log": log})
+	w.state.pots.meat.fire.seconds_left = seconds
 	w.tick(seconds)
 
 func test_food_cools_over_a_dead_fire(t):
 	var w := prep()
 	raw_beef_in_pot(w)
 	burn_for(w, "dry_gum", 20.0)
-	t.eq(w.state.fire.heat, "", "fire's out"); t.near(potted(w).hot_until, 80.0, "hot in the pot")
+	t.eq(w.state.pots.meat.fire.heat, "", "fire's out"); t.near(potted(w, "meat").hot_until, 140.0, "hot in the pot")
 	w.tick(30.0)
-	w.request("Sam", "pull_pot")
-	t.near(held(w, "Sam").hot_until, 80.0, "pulling adds no time")
-	w.request("Sam", "load_pot")
-	w.tick(31.0)
-	w.request("Sam", "pull_pot")
-	t.ok(held(w, "Sam").hot_until < w.state.now, "cold after a minute over a dead fire")
+	w.request("Sam", "pull_pot", MEAT)
+	t.near(held(w, "Sam").hot_until, 140.0, "pulling adds no time")
+	w.request("Sam", "load_pot", MEAT)
+	w.tick(91.0)
+	w.request("Sam", "pull_pot", MEAT)
+	t.ok(held(w, "Sam").hot_until < w.state.now, "cold after two minutes over a dead fire")
 
 func test_a_fire_going_out_starts_the_heating_again(t):
 	var w := prep()
@@ -349,53 +364,266 @@ func test_a_fire_going_out_starts_the_heating_again(t):
 	burn_for(w, "dry_gum", 6.0)
 	w.tick(5.0)
 	burn_for(w, "dry_gum", 6.0)
-	t.near(potted(w).hot_until, 0.0, "six and six with a gap")
+	t.near(potted(w, "meat").hot_until, 0.0, "six and six with a gap")
 	var swapped := prep()
 	raw_beef_in_pot(swapped)
-	swapped.request("Alex", "feed", {"log": "dry_gum"}); swapped.tick(6.0)
-	swapped.request("Alex", "feed", {"log": "dry_pine"}); swapped.tick(6.0)
-	t.near(potted(swapped).hot_until, 72.0, "one fire taking over from another isn't a gap")
+	swapped.request("Alex", "feed", {"pot": "meat", "log": "dry_gum"}); swapped.tick(6.0)
+	swapped.request("Alex", "feed", {"pot": "meat", "log": "dry_pine"}); swapped.tick(6.0)
+	t.near(potted(swapped, "meat").hot_until, 132.0, "one fire taking over from another isn't a gap")
 
 func test_only_the_burning_part_of_a_step_keeps_food_hot(t):
 	var w := prep()
 	raw_beef_in_pot(w)
-	w.request("Alex", "feed", {"log": "dry_gum"})
+	w.request("Alex", "feed", {"pot": "meat", "log": "dry_gum"})
 	w.tick(0.1)
 	w.tick(50.0)
-	t.near(potted(w).hot_until, 105.0, "45 seconds of fire, then a minute")
+	t.near(potted(w, "meat").hot_until, 165.0, "45 seconds of fire, then two minutes")
 
 func test_pot_refusals(t):
 	var w := prep()
-	refused(t, w, "Sam", "load_pot", {}, "You're not carrying a crate.", "load nothing")
-	refused(t, w, "Sam", "pull_pot", {}, "The pot's empty.", "pull nothing")
-	refused(t, w, "Sam", "stir", {}, "The pot's empty.", "stir nothing")
-	refused(t, w, "Sam", "lid", {"on": true}, "The pot's empty.", "cover nothing")
-	w.request("Sam", "pick", {"bed": "hill"}); w.request("Sam", "load_pot")
-	refused(t, w, "Sam", "stir", {}, "There's no fire under the pot.", "stir with no fire")
-	refused(t, w, "Sam", "lid", {"on": false}, "The lid's already off.", "already off")
+	refused(t, w, "Sam", "load_pot", SAUCE, "You're not carrying a crate.", "load nothing")
+	refused(t, w, "Sam", "pull_pot", SAUCE, "The pot's empty.", "pull nothing")
+	refused(t, w, "Sam", "stir", SAUCE, "The pot's empty.", "stir nothing")
+	refused(t, w, "Sam", "lid", {"pot": "sauce", "on": true}, "The pot's empty.", "cover nothing")
+	w.request("Sam", "pick", {"bed": "hill"}); w.request("Sam", "load_pot", SAUCE)
+	refused(t, w, "Sam", "stir", SAUCE, "There's no fire under the pot.", "stir with no fire")
+	refused(t, w, "Sam", "lid", {"pot": "sauce", "on": false}, "The lid's already off.", "already off")
 	light_fire(w, "Alex", FOUR_PINE)
-	w.request("Sam", "lid", {"on": true})
-	refused(t, w, "Sam", "stir", {}, "Take the lid off first.", "stir through the lid")
-	refused(t, w, "Jo", "lid", {"on": true}, "The lid's already on.", "already on")
+	w.request("Sam", "lid", {"pot": "sauce", "on": true})
+	refused(t, w, "Sam", "stir", SAUCE, "Take the lid off first.", "stir through the lid")
+	refused(t, w, "Jo", "lid", {"pot": "sauce", "on": true}, "The lid's already on.", "already on")
 	w.request("Jo", "pick", {"bed": "creek"})
-	refused(t, w, "Jo", "load_pot", {}, "There's already something in the pot.", "pot full")
-	refused(t, w, "Jo", "pull_pot", {}, "Your hands are full.", "pull with full hands")
+	refused(t, w, "Jo", "load_pot", SAUCE, "There's already something in the pot.", "pot full")
+	refused(t, w, "Jo", "pull_pot", SAUCE, "Your hands are full.", "pull with full hands")
 
-func test_only_tomato_and_beef_go_in_the_pot(t):
+func test_each_pot_takes_its_own_food(t):
 	for kind in ["chicken", "cheese", "bread", "pickle"]:
 		var w := prep()
 		accepted(t, w, "Sam", "take", {"crate": crates_of(w, kind)[0].id}, "take " + kind)
-		refused(t, w, "Sam", "load_pot", {}, "That doesn't go in the pot.", kind)
+		for pot in [SAUCE, MEAT]:
+			refused(t, w, "Sam", "load_pot", pot, "That doesn't go in a pot.", kind)
 	var w := prep()
-	accepted(t, w, "Jo", "pick", {"bed": "hill"}, "pick")
-	accepted(t, w, "Jo", "load_pot", {}, "tomato")
-	w.request("Jo", "pull_pot"); w.request("Jo", "put", {"spot": "shelf"})
-	w.request("Sam", "take", {"crate": crates_of(w, "beef")[0].id})
-	accepted(t, w, "Sam", "load_pot", {}, "beef")
-	w.request("Alex", "feed", {"log": "dry_pine"}); w.tick(10.0)
-	w.request("Sam", "pull_pot")
+	w.request("Jo", "pick", {"bed": "hill"}); w.request("Alex", "take", {"crate": crates_of(w, "beef")[0].id})
+	refused(t, w, "Jo", "load_pot", MEAT, "Tomatoes go in the sauce pot.", "tomato in the meat pot")
+	refused(t, w, "Alex", "load_pot", SAUCE, "Beef goes in the meat pot.", "beef in the sauce pot")
+	accepted(t, w, "Jo", "load_pot", SAUCE, "tomato"); accepted(t, w, "Alex", "load_pot", MEAT, "beef")
+	w.request("Alex", "feed", {"pot": "meat", "log": "dry_pine"}); w.tick(10.0)
+	accepted(t, w, "Sam", "pull_pot", MEAT, "anyone may use either")
 	t.eq(held(w, "Sam").cooked, true, "beef is cooked")
-	accepted(t, w, "Sam", "load_pot", {}, "cooked beef goes back in")
+	accepted(t, w, "Sam", "load_pot", MEAT, "cooked beef goes back in")
+
+func test_two_pots_cook_apart(t):
+	var w := prep()
+	hill_in_pot(w)
+	w.request("Alex", "take", {"crate": crates_of(w, "beef")[0].id}); w.request("Alex", "load_pot", MEAT)
+	light_fire(w, "Alex", SMOKE_LOGS, "meat")
+	w.request("Sam", "lid", {"pot": "sauce", "on": true})
+	w.tick(20.0)
+	t.near(potted(w).kg, 4.0, "sauce is covered"); t.near(potted(w, "meat").kg, 3.5, "meat isn't"); t.near(potted(w, "meat").smoke_bitter, 1.0, "and smokes")
+	t.near(potted(w).bitter, 0.0, "no smoke in the sauce"); t.near(potted(w).hot_until, 140.0, "both are hot"); t.near(potted(w, "meat").hot_until, 140.0, "both")
+	w.request("Jo", "feed", {"pot": "meat", "log": "dry_gum"})
+	t.eq(w.state.pots.meat.fire.heat, "coals", "one fire changes"); t.eq(w.state.pots.sauce.fire.heat, "flame", "the other doesn't")
+	w.request("Sam", "lid", {"pot": "sauce", "on": false}); w.request("Sam", "stir", SAUCE)
+	w.take_events(); w.tick(50.0)
+	t.eq(w.take_events().map(func(e): return [e.type, e.pot]), [["fire_out", "meat"]], "which fire went out")
+	t.ok(w.state.pots.sauce.fire.seconds_left > 0.0, "sauce still has its fire")
+	w.request("Alex", "pull_pot", MEAT)
+	t.eq(w.state.pots.meat.crate, null, "meat's out"); t.ok(w.state.pots.sauce.crate != null, "sauce isn't")
+
+# Sam picks from the creek and chops it, then it goes on a lit fire.
+func chopped_in_pot(style: String, logs := FOUR_PINE) -> World:
+	var w := prep()
+	w.request("Sam", "pick", {"bed": "creek"})
+	if style != "":
+		w.request("Sam", "chop", {"style": style})
+	w.request("Sam", "load_pot", SAUCE)
+	light_fire(w, "Alex", logs)
+	return w
+
+func test_fine_boils_twice_as_fast(t):
+	var fine := chopped_in_pot("fine", FOUR_GUM)
+	fine.tick(25.0)
+	t.near(potted(fine).kg, 6.0, "2 kg in 25 s of coals"); t.near(potted(fine).sharp, 12.0, "sharp goes with it")
+	for style in ["", "chunky"]:
+		var w := chopped_in_pot(style, FOUR_GUM)
+		w.tick(25.0)
+		t.near(potted(w).kg, 7.0, "1 kg, %s" % style)
+
+func test_fine_burns_twice_as_fast(t):
+	for style in {"": 1.0, "chunky": 1.0, "fine": 2.0}:
+		var speed: float = {"": 1.0, "chunky": 1.0, "fine": 2.0}[style]
+		var burning := chopped_in_pot(style)
+		burning.tick(20.0)
+		t.near(potted(burning).bitter, speed, "burnt, " + style)
+		var smoking := chopped_in_pot(style, SMOKE_LOGS)
+		smoking.tick(20.0)
+		t.near(potted(smoking).kg, 8.0 - 0.5 * speed, "boiled on smoke, " + style); t.near(potted(smoking).bitter, 0.0, "no smoke in it, " + style)
+		var stirred := chopped_in_pot(style)
+		stirred.request("Sam", "stir", SAUCE)
+		stirred.tick(10.0)
+		t.near(potted(stirred).bitter, 0.0, "a stir still lasts 10 s, " + style)
+
+func test_chunky_stays_hot_for_four_minutes(t):
+	var hot := {"": 120.0, "fine": 120.0, "chunky": 240.0}
+	for style in hot:
+		var w := chopped_in_pot(style, FOUR_GUM)
+		w.tick(10.0)
+		w.request("Sam", "pull_pot", SAUCE)
+		t.near(held(w, "Sam").hot_until - w.state.now, hot[style], "hot, " + style)
+
+func test_chop_refusals(t):
+	var w := prep()
+	refused(t, w, "Sam", "chop", {"style": "fine"}, "You're not carrying a crate.", "empty hands")
+	w.request("Sam", "take", {"crate": crates_of(w, "beef")[0].id})
+	refused(t, w, "Sam", "chop", {"style": "fine"}, "Only tomatoes need chopping.", "beef")
+	w.request("Sam", "put", {"spot": "shelf"})
+	w.request("Sam", "pick", {"bed": "hill"})
+	refused(t, w, "Sam", "chop", {"style": "diced"}, "Chop it fine or chunky.", "no such style")
+	refused(t, w, "Sam", "chop", {}, World.NONSENSE, "no style")
+	accepted(t, w, "Sam", "chop", {"style": "chunky"}, "chunky")
+	t.eq(held(w, "Sam").cut, "chunky", "cut")
+	refused(t, w, "Sam", "chop", {"style": "fine"}, "That one's already chopped.", "once per crate")
+	w.request("Alex", "pick", {"bed": "hill"})
+	w.request("Alex", "load_pot", SAUCE)
+	light_fire(w, "Jo", FOUR_PINE)
+	w.tick(1.0)
+	w.request("Alex", "pull_pot", SAUCE)
+	refused(t, w, "Alex", "chop", {"style": "fine"}, "That one's already been in the pot.", "cooked")
+
+func test_whoever_chops_gets_credit(t):
+	var w := prep()
+	w.request("Sam", "pick", {"bed": "creek"})
+	var id: int = held(w, "Sam").id
+	w.request("Sam", "put", {"spot": "shelf"})
+	w.request("Alex", "take", {"crate": id})
+	w.request("Alex", "chop", {"style": "fine"})
+	t.eq(w.state.crates[id].by, ["Sam", "Alex"], "picked and chopped")
+	t.ok(not w.view_for_players().crates[id].has("by"), "but players aren't told")
+	t.eq(w.view_for_players().crates[id].cut, "fine", "anyone can see the cut")
+
+func test_chopping_is_for_prep_and_dusk(t):
+	var w := World.start(1, CREW)
+	t.eq(w.request("Sam", "chop", {"style": "fine"}).why, "Nothing moves until everyone's ready.", "pause")
+	var dusk := late_dusk(100.0)
+	dusk.request("Sam", "pick", {"bed": "hill"})
+	accepted(t, dusk, "Sam", "chop", {"style": "fine"}, "dusk")
+
+func test_there_are_only_two_pots(t):
+	var w := prep()
+	w.request("Jo", "pick", {"bed": "hill"})
+	var tries := {"load_pot": {}, "pull_pot": {}, "lid": {"on": true}, "stir": {}, "light": {"fire": 1}, "feed": {"log": "dry_gum"}}
+	for action in tries:
+		refused(t, w, "Jo", action, tries[action], "That didn't make sense. Give it another go.", action + " with no pot")
+		refused(t, w, "Jo", action, tries[action].merged({"pot": "soup"}), "There's no pot there.", action + " on a third pot")
+
+func test_the_pot_says_when_meat_is_smoky_enough(t):
+	var w := prep()
+	w.state.wood.green_gum = 8
+	raw_beef_in_pot(w)
+	light_fire(w, "Alex", SMOKE_LOGS, "meat")
+	t.eq(w.view_for_players().pots.meat.says, "", "raw")
+	w.tick(79.0)
+	t.eq(w.view_for_players().pots.meat.says, "", "a second short")
+	w.tick(1.0)
+	t.eq(w.view_for_players().pots.meat.says, "Smoky enough.", "80 s on smoke")
+	var meat := potted(w, "meat")
+	t.eq(Food.words(meat), "quite savoury, quite rich, a bit bitter", "taste words are the same as ever")
+	meat.hot_until = w.state.now + 60.0
+	t.eq(Food.judge("roll", [meat, Food.make("bread"), Food.make("tomato", "hill", 3).merged({"kg": 2.0, "cooked": true, "sweet": 10.0}, true)], null, "smoky", w.state.now).result, "hit", "and it's true")
+	w.request("Sam", "pull_pot", MEAT)
+	t.eq(w.state.pots.meat.says, "", "an empty pot says nothing")
+	w.request("Sam", "load_pot", MEAT)
+	t.eq(w.state.pots.meat.says, "Smoky enough.", "back in for a reheat")
+
+func test_only_smoked_meat_is_smoky_enough(t):
+	var w := prep()
+	raw_beef_in_pot(w)
+	light_fire(w, "Alex", FOUR_PINE, "meat")
+	w.tick(80.0)
+	t.eq(potted(w, "meat").cooked, true, "cooked"); t.near(potted(w, "meat").kg, 2.0, "right through")
+	t.eq(w.state.pots.meat.says, "", "flame-cooked isn't smoky, and meat isn't stirred")
+	var sauce := prep()
+	hill_in_pot(sauce, SMOKE_LOGS)
+	sauce.tick(150.0)
+	t.eq(sauce.state.pots.sauce.says, "Boiled right down.", "sauce never says it's smoky")
+
+const CATCHING := "Catching on the bottom. Give it a stir."
+
+func test_sauce_says_when_it_has_boiled_down(t):
+	var w := prep()
+	hill_in_pot(w, FOUR_GUM)
+	w.tick(49.0)
+	t.eq(w.view_for_players().pots.sauce.says, "", "nearly")
+	w.tick(1.0)
+	t.eq(w.view_for_players().pots.sauce.says, "Boiled right down.", "2 kg")
+	w.tick(100.0)
+	t.eq(w.state.pots.sauce.fire.heat, "", "fire's out"); t.eq(w.state.pots.sauce.says, "Boiled right down.", "still is")
+	w.request("Sam", "pull_pot", SAUCE)
+	t.eq(w.state.pots.sauce.says, "", "empty")
+	w.request("Sam", "load_pot", SAUCE)
+	t.eq(w.state.pots.sauce.says, "Boiled right down.", "back in")
+
+func test_sauce_says_when_it_is_catching(t):
+	var w := prep()
+	hill_in_pot(w)
+	accepted(t, w, "Sam", "stir", SAUCE, "stir")
+	w.tick(9.75)
+	t.eq(w.state.pots.sauce.says, "", "stirred less than 10 s ago")
+	w.tick(0.25)
+	t.eq(w.view_for_players().pots.sauce.says, CATCHING, "10 s"); t.near(potted(w).sweet, 9.0, "and no Sweet lost yet")
+	w.tick(30.0)
+	t.near(potted(w).kg, 2.0, "boiled down"); t.eq(w.state.pots.sauce.says, CATCHING, "that comes first")
+	w.request("Sam", "stir", SAUCE)
+	t.eq(w.state.pots.sauce.says, "Boiled right down.", "a stir settles it")
+	w.tick(10.0)
+	w.request("Sam", "lid", {"pot": "sauce", "on": true})
+	t.eq(w.state.pots.sauce.says, "Boiled right down.", "so does the lid")
+	w.request("Sam", "lid", {"pot": "sauce", "on": false})
+	t.eq(w.state.pots.sauce.says, CATCHING, "until it comes off")
+	w.request("Alex", "feed", {"pot": "sauce", "log": "dry_gum"})
+	t.eq(w.state.pots.sauce.says, "Boiled right down.", "coals don't catch")
+
+func test_catching_shows_before_any_sweet_is_lost(t):
+	for style in ["", "fine", "chunky"]:
+		var w := chopped_in_pot(style)
+		var sweet: float = potted(w).sweet
+		var seen_at := -1.0
+		for i in 80:
+			if seen_at < 0.0 and w.state.pots.sauce.says == CATCHING:
+				seen_at = potted(w).sweet
+			w.tick(0.25)
+		t.near(seen_at, sweet, "never stirred, " + style)
+		t.ok(potted(w).sweet < sweet, "and it does burn, " + style)
+
+func test_sauce_is_too_wet_to_take_the_smoke(t):
+	var too_wet := "Too wet to take the smoke."
+	var w := prep()
+	hill_in_pot(w, SMOKE_LOGS)
+	t.eq(w.view_for_players().pots.sauce.says, too_wet, "raw")
+	w.tick(79.0)
+	t.eq(w.view_for_players().pots.sauce.says, too_wet, "part-boiled")
+	w.tick(1.0)
+	t.eq(w.view_for_players().pots.sauce.says, "Boiled right down.", "boiled down"); t.near(potted(w).bitter, 0.0, "no smoke in it")
+	var swapped := prep()
+	hill_in_pot(swapped, SMOKE_LOGS)
+	swapped.request("Alex", "feed", {"pot": "sauce", "log": "dry_gum"})
+	t.eq(swapped.state.pots.sauce.says, "", "coals")
+	swapped.request("Alex", "feed", {"pot": "sauce", "log": "dry_pine"})
+	t.eq(swapped.state.pots.sauce.says, CATCHING, "flame")
+	swapped.request("Alex", "feed", {"pot": "sauce", "log": "green_gum"})
+	t.eq(swapped.state.pots.sauce.says, too_wet, "back on smoke")
+	swapped.state.pots.sauce.fire.seconds_left = 1.0
+	swapped.tick(2.0)
+	t.eq(swapped.state.pots.sauce.says, "", "fire's out")
+
+func test_the_fire_going_out_stops_it_catching(t):
+	var w := prep()
+	hill_in_pot(w)
+	w.tick(20.0)
+	t.eq(w.state.pots.sauce.says, CATCHING, "on a flame")
+	w.state.pots.sauce.fire.seconds_left = 1.0
+	w.tick(2.0)
+	t.eq(w.state.pots.sauce.says, "", "out")
 
 
 # Wood and fire.
@@ -419,79 +647,77 @@ func test_laid_fires_burn_their_time(t):
 		accepted(t, w, "Alex", "lay_fire", {"logs": laid[0], "label": " For Sam "}, "lay")
 		var bundle: Dictionary = w.state.rack[0]
 		t.eq(bundle.heat, laid[1], "heat"); t.eq(bundle.label, "For Sam", "label")
-		t.eq(w.state.fire.heat, "", "not lit yet")
-		accepted(t, w, "Sam", "light", {"fire": bundle.id}, "light")
-		t.eq(w.state.fire.heat, laid[1], "lit"); t.near(w.state.fire.seconds_left, laid[2], "time"); t.eq(w.state.rack, [], "off the rack")
-		refused(t, w, "Jo", "light", {"fire": bundle.id}, "That fire isn't on the rack.", "twice")
+		t.eq(w.state.pots.sauce.fire.heat, "", "not lit yet")
+		accepted(t, w, "Sam", "light", {"pot": "sauce", "fire": bundle.id}, "light")
+		t.eq(w.state.pots.sauce.fire.heat, laid[1], "lit"); t.near(w.state.pots.sauce.fire.seconds_left, laid[2], "time"); t.eq(w.state.rack, [], "off the rack")
+		refused(t, w, "Jo", "light", {"pot": "sauce", "fire": bundle.id}, "That fire isn't on the rack.", "twice")
 	var after := prep()
 	light_fire(after, "Alex", SMOKE_LOGS)
-	t.eq(after.state.wood, {"dry_gum": 8, "dry_pine": 6, "green_gum": 2, "planks": 8}, "wood used")
+	t.eq(after.state.wood, {"dry_gum": 12, "dry_pine": 6, "green_gum": 2, "planks": 8}, "wood used")
 
 func test_everyday_fire(t):
 	for log in {"dry_gum": "coals", "dry_pine": "flame", "green_gum": "smoke"}:
 		var w := prep()
-		accepted(t, w, "Alex", "feed", {"log": log}, "feed")
-		t.eq(w.state.fire.heat, {"dry_gum": "coals", "dry_pine": "flame", "green_gum": "smoke"}[log], log)
-		t.near(w.state.fire.seconds_left, 45.0, "one log")
+		accepted(t, w, "Alex", "feed", {"pot": "sauce", "log": log}, "feed")
+		t.eq(w.state.pots.sauce.fire.heat, {"dry_gum": "coals", "dry_pine": "flame", "green_gum": "smoke"}[log], log)
+		t.near(w.state.pots.sauce.fire.seconds_left, 45.0, "one log")
 	var w := prep()
-	refused(t, w, "Alex", "feed", {"log": "planks"}, "That won't burn.", "planks")
+	refused(t, w, "Alex", "feed", {"pot": "sauce", "log": "planks"}, "That won't burn.", "planks")
 	w.state.wood.dry_gum = 0
-	refused(t, w, "Alex", "feed", {"log": "dry_gum"}, "There isn't enough dry gum left.", "none left")
+	refused(t, w, "Alex", "feed", {"pot": "sauce", "log": "dry_gum"}, "There isn't enough dry gum left.", "none left")
 
 func test_same_heat_adds_time_and_different_heat_takes_over(t):
 	var w := prep()
 	w.state.wood.dry_gum = 20
 	light_fire(w, "Alex", FOUR_GUM)
 	w.tick(20.0)
-	w.request("Alex", "feed", {"log": "dry_gum"})
-	t.near(w.state.fire.seconds_left, 145.0, "fed the same")
+	w.request("Alex", "feed", {"pot": "sauce", "log": "dry_gum"})
+	t.near(w.state.pots.sauce.fire.seconds_left, 145.0, "fed the same")
 	light_fire(w, "Alex", FOUR_GUM)
-	t.near(w.state.fire.seconds_left, 265.0, "lit the same")
-	w.request("Jo", "feed", {"log": "dry_pine"})
-	t.eq(w.state.fire.heat, "flame", "fed different"); t.near(w.state.fire.seconds_left, 45.0, "old time lost")
-	t.eq(w.state.fire.by, ["Jo"], "Jo's fire now")
+	t.near(w.state.pots.sauce.fire.seconds_left, 265.0, "lit the same")
+	w.request("Jo", "feed", {"pot": "sauce", "log": "dry_pine"})
+	t.eq(w.state.pots.sauce.fire.heat, "flame", "fed different"); t.near(w.state.pots.sauce.fire.seconds_left, 45.0, "old time lost")
+	t.eq(w.state.pots.sauce.fire.by, ["Jo"], "Jo's fire now")
 	light_fire(w, "Alex", SMOKE_LOGS)
-	t.eq(w.state.fire.heat, "smoke", "lit different"); t.near(w.state.fire.seconds_left, 160.0, "fresh time")
+	t.eq(w.state.pots.sauce.fire.heat, "smoke", "lit different"); t.near(w.state.pots.sauce.fire.seconds_left, 160.0, "fresh time")
 
 func test_fire_dies(t):
 	var w := prep()
-	w.request("Sam", "pick", {"bed": "creek"}); w.request("Sam", "load_pot")
-	w.request("Alex", "feed", {"log": "dry_pine"})
+	w.request("Sam", "pick", {"bed": "creek"}); w.request("Sam", "load_pot", SAUCE)
+	w.request("Alex", "feed", {"pot": "sauce", "log": "dry_pine"})
 	w.tick(44.9)
 	t.eq(w.take_events(), [], "still burning")
 	w.tick(0.2)
 	var events := w.take_events()
 	t.eq(events.size(), 1, "one event"); t.eq(events[0].type, "fire_out", "fire_out"); t.eq(typeof(events[0].id), TYPE_INT, "id")
 	t.eq(w.take_events(), [], "taken once")
-	t.eq(w.state.fire.heat, "", "out"); t.near(potted(w).kg, 5.0, "cooked for 45 s")
+	t.eq(w.state.pots.sauce.fire.heat, "", "out"); t.near(potted(w).kg, 5.0, "cooked for 45 s")
 	w.tick(60.0)
 	t.near(potted(w).kg, 5.0, "no more cooking"); t.eq(w.take_events(), [], "no more events")
 
 func test_last_nights_stir_is_forgotten(t):
-	var w := prep()
-	w.tick(410.0)
+	var w := late_dusk(10.0)
 	hill_in_pot(w)
 	w.tick(9.0)
-	w.request("Sam", "stir"); w.tick(1.0)
+	w.request("Sam", "stir", SAUCE); w.tick(1.0)
 	var before: float = potted(w).bitter
 	everyone_ready(w)
-	w.request("Alex", "feed", {"log": "dry_pine"})
+	w.request("Alex", "feed", {"pot": "sauce", "log": "dry_pine"})
 	w.tick(5.0)
-	t.near(potted(w).bitter, before + 0.5, "burns from the start")
+	t.near(potted(w).bitter, before + 0.25, "burns from the start")
 
 func test_nothing_is_hot_the_next_morning(t):
-	var w := prep()
-	w.tick(390.0)
+	var w := late_dusk(30.0)
 	hill_in_pot(w)
 	w.tick(29.0)
-	w.request("Sam", "pull_pot"); w.request("Sam", "load_pot")
+	w.request("Sam", "pull_pot", SAUCE); w.request("Sam", "load_pot", SAUCE)
 	w.tick(1.0)
-	t.eq(w.state.phase, "pause", "night"); t.eq(w.state.fire.heat, "", "fire's out")
+	t.eq(w.state.phase, "pause", "night"); t.eq(w.state.pots.sauce.fire.heat, "", "fire's out")
 	everyone_ready(w)
 	t.ok(potted(w).hot_until <= w.state.now, "cold")
-	w.request("Alex", "feed", {"log": "dry_pine"})
+	w.request("Alex", "feed", {"pot": "sauce", "log": "dry_pine"})
 	w.tick(9.5)
-	w.request("Sam", "pull_pot")
+	w.request("Sam", "pull_pot", SAUCE)
 	t.ok(held(w, "Sam").hot_until <= w.state.now, "last night's heat doesn't count")
 
 
@@ -521,14 +747,10 @@ func test_crock_opens_on_day_three(t):
 	t.eq(pickles.size(), 2, "one more pickle"); t.eq(pickles[1].where, "shelf", "on the shelf"); t.eq(pickles[1].by, ["Jo"], "by")
 	refused(t, w, "Sam", "open_crock", {}, "The crock's empty.", "twice")
 
-func test_buying_beef(t):
+func test_nobody_sells_beef(t):
 	var w := prep()
-	accepted(t, w, "Sam", "buy", {"item": "beef"}, "first"); accepted(t, w, "Sam", "buy", {"item": "beef"}, "second")
-	t.eq(w.state.money, 8, "money"); t.eq(crates_of(w, "beef").size(), 3, "beef"); t.eq(crates_of(w, "beef")[2].where, "road", "roadside")
-	refused(t, w, "Sam", "buy", {"item": "beef"}, "Beef is $16 and we've only got $8.", "too dear")
+	refused(t, w, "Sam", "buy", {"item": "beef"}, "Nobody sells that out here.", "one crate a day")
 	refused(t, w, "Sam", "buy", {"item": "ute"}, "Nobody sells that out here.", "unknown")
-	next_day(w); next_day(w)
-	t.eq(crates_of(w, "beef").size(), 2, "bought beef goes off too")
 
 
 # Who did what.
@@ -537,12 +759,12 @@ func test_work_is_remembered_once_each(t):
 	var w := prep()
 	w.request("Jo", "pick", {"bed": "hill"}); w.request("Jo", "put", {"spot": "shelf"})
 	var id: int = crates_of(w, "tomato")[0].id
-	w.request("Sam", "take", {"crate": id}); w.request("Sam", "load_pot")
+	w.request("Sam", "take", {"crate": id}); w.request("Sam", "load_pot", SAUCE)
 	t.eq(w.state.crates[id].by, ["Jo", "Sam"], "picked and loaded")
 	light_fire(w, "Alex", FOUR_PINE)
 	w.tick(1.0)
-	w.request("Jo", "stir"); w.request("Sam", "stir"); w.tick(1.0)
-	w.request("Sam", "pull_pot")
+	w.request("Jo", "stir", SAUCE); w.request("Sam", "stir", SAUCE); w.tick(1.0)
+	w.request("Sam", "pull_pot", SAUCE)
 	t.eq(w.state.crates[id].by, ["Jo", "Sam", "Alex"], "everyone, once")
 
 func test_carrying_and_unlit_fires_earn_no_credit(t):
@@ -550,7 +772,7 @@ func test_carrying_and_unlit_fires_earn_no_credit(t):
 	w.request("Alex", "lay_fire", {"logs": FOUR_PINE, "label": ""})
 	var id: int = crates_of(w, "beef")[0].id
 	w.request("Jo", "take", {"crate": id}); w.request("Jo", "put", {"spot": "shelf"})
-	w.request("Sam", "take", {"crate": id}); w.request("Sam", "load_pot"); w.tick(5.0)
+	w.request("Sam", "take", {"crate": id}); w.request("Sam", "load_pot", MEAT); w.tick(5.0)
 	t.eq(w.state.crates[id].by, ["Sam"], "only the loader")
 
 
@@ -567,6 +789,7 @@ func test_bad_requests_are_refused(t):
 	var junk := [null, 1.5, NAN, "x", 3, true, [], {}]
 	var wants := {
 		"pick": ["bed", TYPE_STRING], "take": ["crate", TYPE_INT], "put": ["spot", TYPE_STRING],
+		"load_pot": ["pot", TYPE_STRING], "pull_pot": ["pot", TYPE_STRING], "stir": ["pot", TYPE_STRING],
 		"lid": ["on", TYPE_BOOL], "light": ["fire", TYPE_INT], "feed": ["log", TYPE_STRING],
 		"set_board": ["dishes", TYPE_ARRAY], "ready": ["phase", TYPE_STRING], "buy": ["item", TYPE_STRING],
 	}
@@ -574,7 +797,7 @@ func test_bad_requests_are_refused(t):
 		refused(t, w, "Sam", action, {}, nonsense, action + " with nothing")
 		for value in junk:
 			if typeof(value) != wants[action][1]:
-				refused(t, w, "Sam", action, {wants[action][0]: value}, nonsense, "%s with %s" % [action, value])
+				refused(t, w, "Sam", action, {wants[action][0]: value}.merged(SAUCE), nonsense, "%s with %s" % [action, value])
 	refused(t, w, "Sam", "lay_fire", {"logs": FOUR_GUM}, nonsense, "no label")
 	refused(t, w, "Sam", "lay_fire", {"logs": "dry_gum", "label": "x"}, nonsense, "logs aren't a list")
 	refused(t, w, "Sam", "pick", {"bed": "moon"}, "There's no bed there.", "unknown bed")
@@ -584,9 +807,9 @@ func test_nothing_moves_in_the_pause(t):
 	var why := "Nothing moves until everyone's ready."
 	var pickle: int = crates_of(w, "pickle")[0].id
 	var tries := {
-		"pick": {"bed": "hill"}, "take": {"crate": pickle}, "put": {"spot": "shelf"}, "load_pot": {}, "pull_pot": {},
-		"lid": {"on": true}, "stir": {}, "lay_fire": {"logs": FOUR_GUM, "label": "x"}, "light": {"fire": 1},
-		"feed": {"log": "dry_gum"}, "open_crock": {}, "buy": {"item": "beef"},
+		"pick": {"bed": "hill"}, "take": {"crate": pickle}, "put": {"spot": "shelf"}, "load_pot": SAUCE, "pull_pot": SAUCE,
+		"lid": {"pot": "sauce", "on": true}, "stir": SAUCE, "lay_fire": {"logs": FOUR_GUM, "label": "x"}, "light": {"pot": "sauce", "fire": 1},
+		"feed": {"pot": "sauce", "log": "dry_gum"}, "open_crock": {}, "buy": {"item": "beef"},
 	}
 	for action in tries:
 		refused(t, w, "Sam", action, tries[action], why, action)
@@ -631,10 +854,10 @@ func test_dropping_out_and_coming_back(t):
 
 func busy_world() -> World:
 	var w := prep()
-	w.request("Jo", "pick", {"bed": "hill"}); w.request("Jo", "load_pot")
+	w.request("Jo", "pick", {"bed": "hill"}); w.request("Jo", "load_pot", SAUCE)
 	light_fire(w, "Alex", FOUR_PINE)
 	w.request("Alex", "lay_fire", {"logs": SMOKE_LOGS, "label": "later"})
-	w.request("Sam", "stir")
+	w.request("Sam", "stir", SAUCE)
 	w.request("Sam", "take", {"crate": crates_of(w, "beef")[0].id})
 	w.tick(7.3)
 	return w
@@ -716,7 +939,7 @@ func test_state_survives_being_sent(t):
 	var copy := World.from_snapshot(sent)
 	for each: World in [w, copy]:
 		each.tick(5.0)
-		each.request("Sam", "put", {"spot": "shelf"}); each.request("Sam", "pull_pot"); each.request("Sam", "put", {"spot": "ground"})
+		each.request("Sam", "put", {"spot": "shelf"}); each.request("Sam", "pull_pot", SAUCE); each.request("Sam", "put", {"spot": "ground"})
 	t.eq(copy.state, w.state, "carries on the same")
 
 func test_request_arguments_are_not_kept(t):
@@ -730,7 +953,7 @@ func test_ids_never_repeat(t):
 	var w := prep()
 	var seen := {}
 	for day in 3:
-		w.request("Alex", "feed", {"log": "dry_pine"})
+		w.request("Alex", "feed", {"pot": "sauce", "log": "dry_pine"})
 		w.request("Alex", "lay_fire", {"logs": FOUR_GUM, "label": ""})
 		play_to_pause(w)
 		for id in w.state.crates:

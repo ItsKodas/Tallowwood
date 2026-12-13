@@ -79,6 +79,12 @@ static func step(world: World, seconds: float) -> void:
 	_arrive(world, world.state.clock + seconds)
 
 
+# Nobody left to serve and no vehicle still to come. Anyone parked is only waiting out their last seconds.
+static func is_finished(state: Dictionary) -> bool:
+	var yard: Dictionary = state.yard
+	return yard.coming.is_empty() and yard.vehicles.all(func(v): return v.square > 0) and yard.diners.all(_is_done)
+
+
 static func hide_secrets(view: Dictionary) -> void:
 	# Once the evening is over, a forecast would tip players off about a bonus day.
 	for key in ["crowd", "radio"] + (["weather", "guess"] if view.over else []):
@@ -103,15 +109,14 @@ static func _plan_day(state: Dictionary) -> void:
 	for key in ["weather", "guess", "crowd", "radio"]:
 		state.forecast[key] = plan[key]
 	var cols: int = plan.vehicles.find_custom(func(v): return v.kind == "semi")
-	var loose := Building.loose_boards(plan.vehicles, cols)
+	var how_many := Tuning.LOOSE_BOARDS if players >= Tuning.FULL_CREW_FROM else Tuning.SMALL_CREW_LOOSE_BOARDS
+	var loose := Building.loose_boards(plan.vehicles, cols, how_many)
 	for i in plan.vehicles.size():
 		state.yard.coming.append(plan.vehicles[i].merged({"number": i, "col": i == cols, "from_sign": false, "loose": loose.has(i)}))
 
 
 static func _answer_radio(world: World, player: String, _args: Dictionary) -> Variant:
 	var forecast: Dictionary = world.state.forecast
-	if world.state.clock < Tuning.RADIO_FROM_SECONDS - Tuning.TOLERANCE:
-		return "Nothing but static yet."
 	# Whoever caught it can hear it again, in case their connection dropped before the answer came.
 	if not forecast.heard_by in ["", player]:
 		return "%s already caught the news." % forecast.heard_by

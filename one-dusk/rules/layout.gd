@@ -6,9 +6,12 @@ extends RefCounted
 #   y 0   . . . . . . . . . . . . . . . . . . . . . . . .
 #   y 1   H H . . . . . R R R . . . . S S S S . . . . A .      H hill, R rack, S shelves, A radio
 #   y 2   H H . . . . . . . . . . . . . . . . . . . . . .
-#   y 4   . . . . . . . F F P P . . . . Q Q Q Q . . . . .      F fire, P pot, Q pass
+#   y 3   . . . . . K K . . . . . . . . . . . . . . . . .      K chopping board
+#   y 4   . . . . . . . F F P P . . . . Q Q Q Q . . . . .      F P the sauce fire and pot, Q pass
 #   y 5   C C C C . . . F F P P . . . . . . . . . . . . .      C creek
-#   y 6   C C C C . . . . . . . . . . . . . . . . . . . .
+#   y 6   C C C C . . . . . . . . . . . . . . . . . . . .      the Cook and the fire person stand here, between the pots
+#   y 7   . . . . . . . f f p p . . . . . . . . . . . . .      f p the meat fire and pot
+#   y 8   . . . . . . . f f p p . . . . . . . . . . . . .
 #   y 9   W W . . . . . . b b b b b b b b b b b b . . . .      W wood pile, b bench area
 #   y 11  D D . . . . . . b b b b b b b b b b b b . . . .      D roadside drop
 #   y 12  D D . . . . . . . . . . . . . . . . . . . . . .
@@ -21,8 +24,11 @@ const BENCH_AREA := Rect2i(8, 9, 12, 3)
 const STATIONS := {
 	"hill": Rect2i(1, 1, 2, 2),
 	"creek": Rect2i(1, 5, 4, 2),
-	"pot": Rect2i(9, 4, 2, 2),
-	"fire": Rect2i(7, 4, 2, 2),
+	"chopping_board": Rect2i(5, 3, 2, 1),
+	"sauce_pot": Rect2i(9, 4, 2, 2),
+	"sauce_fire": Rect2i(7, 4, 2, 2),
+	"meat_pot": Rect2i(9, 7, 2, 2),
+	"meat_fire": Rect2i(7, 7, 2, 2),
 	"rack": Rect2i(7, 1, 3, 1),
 	"shelves": Rect2i(14, 1, 4, 1),
 	"pass": Rect2i(14, 4, 4, 1),
