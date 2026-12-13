@@ -192,11 +192,20 @@ static func _sum(days: Array, number: Callable) -> float:
 	return days.reduce(func(sum, day): return sum + number.call(day), 0.0)
 
 
-static func cost_of_ignoring_the_radio(deaf: Array, normal: Array) -> Dictionary:
-	return change(deaf.filter(_radio_matters), normal.filter(_radio_matters))
+# Only on days when the news changes what the bots do. Bots never smoke sauce, so those aren't the days when it changes
+# the best plan in tools/balance.gd, and on the others there's nothing to measure but leftovers.
+static func change_from_ignoring_the_radio(deaf: Array, normal: Array) -> Dictionary:
+	return change(deaf.filter(_bots_replan), normal.filter(_bots_replan))
 
 
-static func _radio_matters(day: Dictionary) -> bool:
+static func _bots_replan(day: Dictionary) -> bool:
+	var tonight := Evenings.day(day.evening, day.day, 5)
+	var before := BotMenu.plan(tonight.guess)
+	var after := BotMenu.plan(tonight.guess, BotMenu.changes_in(tonight.radio))
+	return ["board", "beef_heat", "sign"].any(func(choice): return before[choice] != after[choice])
+
+
+static func _best_plan_changes(day: Dictionary) -> bool:
 	var heard := Balance.best(day.evening, day.day)
 	var guessed := Balance.best(day.evening, day.day, true)
 	return heard.board != guessed.board or heard.fire != guessed.fire
@@ -236,7 +245,8 @@ static func _print_choices(normal: Array, slowness: float) -> void:
 		_print_change("plain " + job, uneven_days(5, RUNS, {"slowness": slowness, "plain": job}), normal)
 	var deaf := uneven_days(5, RUNS, {"slowness": slowness, "ignores_radio": true})
 	_print_change("ignores the radio", deaf, normal)
-	print("  %-28s %s" % ["on days it changes the plan", _with_margin(cost_of_ignoring_the_radio(deaf, normal))])
+	print("  %-30s %s" % ["on days the bots' plan changes", _with_margin(change_from_ignoring_the_radio(deaf, normal))])
+	print("  %-30s %s" % ["on days the best one does", _with_margin(change(deaf.filter(_best_plan_changes), normal.filter(_best_plan_changes)))])
 	for cut in CUTS:
 		_print_change("all sauce " + cut, uneven_days(5, RUNS, {"slowness": slowness, "always_cuts": cut}), normal)
 	for evening in EVENINGS:
@@ -244,7 +254,7 @@ static func _print_choices(normal: Array, slowness: float) -> void:
 
 
 static func _print_change(name: String, days: Array, normal: Array) -> void:
-	var line := "  %-28s %s" % [name, _with_margin(change(days, normal))]
+	var line := "  %-30s %s" % [name, _with_margin(change(days, normal))]
 	for evening in EVENINGS:
 		var is_it := func(d): return d.evening == evening
 		var mine := days.filter(is_it)

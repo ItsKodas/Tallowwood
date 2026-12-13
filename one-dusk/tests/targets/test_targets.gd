@@ -10,7 +10,7 @@ const LEAST_A_CHOICE_IS_WORTH := 10.0
 # Targets this build misses, with what's measured here. The targets haven't moved.
 const KNOWN_UNFED := {"a day": 4.04}
 const KNOWN_BUSY := {}
-const KNOWN_CHEAP := {"plain cook": 6.0, "plain fire": 4.0, "radio": -2.3}
+const KNOWN_CHEAP := {"plain cook": 6.0, "plain fire": 4.0, "radio": 7.1}
 
 static var _normal: Array[Dictionary] = []
 
@@ -38,7 +38,7 @@ func test_choices_are_worth_making(t):
 	var worth := {}
 	for job in BotEvening.JOBS:
 		worth["plain " + job] = -BotEvening.change(BotEvening.uneven_days(5, RUNS, {"plain": job}), normal()).percent
-	worth["radio"] = -BotEvening.cost_of_ignoring_the_radio(BotEvening.uneven_days(5, RUNS, {"ignores_radio": true}), normal()).percent
+	worth["radio"] = -BotEvening.change_from_ignoring_the_radio(BotEvening.uneven_days(5, RUNS, {"ignores_radio": true}), normal()).percent
 	var cheap := {}
 	for choice in worth:
 		if worth[choice] < LEAST_A_CHOICE_IS_WORTH:

@@ -63,6 +63,7 @@ static func _menu_name(result: Dictionary) -> String:
 	return "%s%s" % ["+".join(result.board), (" " + result.fire) if result.fire != "" else ""]
 
 
+# The crew has some sauce boiled on a flame and some smoked, so plain beef can still make a smoky roll.
 # Figures ignore the pot, pickle and tomato limits, so they are an upper bound.
 static func _pay_table(evening: int, day: int, board: Array, fire: String) -> Dictionary:
 	var out := {}
@@ -82,15 +83,16 @@ static func _plates(dish: String, evening: int, day: int, fire: String) -> Array
 	if dish == "salad":
 		return [{"parts": [Food.make("tomato", "creek", _ripeness(evening, day, "creek")), Food.make("pickle"), Food.make("bread")], "splash": null}]
 	for bed in ["hill", "creek"]:
-		var sauce := _sauce(bed, _ripeness(evening, day, bed))
-		for splash in splashes:
-			if dish == "parmy":
-				plates.append({"parts": [Food.make("chicken"), Food.make("cheese"), sauce], "splash": splash})
-			else:
-				plates.append({"parts": [_hot_beef(fire), Food.make("bread"), sauce], "splash": splash})
+		for sauce_fire in FIRES:
+			var sauce := _boiled_down(Food.make("tomato", bed, _ripeness(evening, day, bed)), sauce_fire)
+			for splash in splashes:
+				if dish == "parmy":
+					plates.append({"parts": [Food.make("chicken"), Food.make("cheese"), sauce], "splash": splash})
+				else:
+					plates.append({"parts": [_boiled_down(Food.make("beef"), fire), Food.make("bread"), sauce], "splash": splash})
 	if dish == "roll":
 		for splash in splashes:
-			plates.append({"parts": [_hot_beef(fire), Food.make("bread"), Food.make("pickle")], "splash": splash})
+			plates.append({"parts": [_boiled_down(Food.make("beef"), fire), Food.make("bread"), Food.make("pickle")], "splash": splash})
 	return plates
 
 
@@ -100,18 +102,10 @@ static func _ripeness(evening: int, day: int, bed: String) -> int:
 	return day + (1 if plus_one else 0)
 
 
-static func _sauce(bed: String, ripeness: int) -> Dictionary:
-	var raw := Food.make("tomato", bed, ripeness)
-	var sauce := Food.cook(raw, "flame", (raw.kg - Tuning.MIN_KG) * Tuning.FIRE_SECONDS_PER_KG.flame)
-	sauce.hot_until = FOREVER
-	return sauce
-
-
-static func _hot_beef(fire: String) -> Dictionary:
-	var raw := Food.make("beef")
-	var beef := Food.cook(raw, fire, (raw.kg - Tuning.MIN_KG) * Tuning.FIRE_SECONDS_PER_KG[fire])
-	beef.hot_until = FOREVER
-	return beef
+static func _boiled_down(raw: Dictionary, fire: String) -> Dictionary:
+	var cooked := Food.cook(raw, fire, (raw.kg - Tuning.MIN_KG) * Tuning.FIRE_SECONDS_PER_KG[fire])
+	cooked.hot_until = FOREVER
+	return cooked
 
 
 static func _best_split(board: Array, pay: Dictionary, crowd: Dictionary) -> int:
