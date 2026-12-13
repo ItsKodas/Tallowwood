@@ -139,3 +139,12 @@ const GRID_HEIGHT := 16
 const PARKING_DAYS := 4
 const PATCH_PAY := 10
 const LOOSE_BOARD_EXTRA_SECONDS := 40.0
+
+# Who does what, by crew size. "+" joins jobs.
+const BADGES_BY_CREW := {
+	2: ["grower+fire+builder", "cook+yard_boss"],
+	3: ["grower+fire+builder", "cook+fire+builder", "yard_boss+fire+builder"],
+	4: ["grower", "cook", "fire+builder", "yard_boss"],
+	5: ["grower", "cook", "fire", "builder", "yard_boss"],
+	6: ["grower", "cook", "fire", "builder", "yard_boss", "builder"],
+}
