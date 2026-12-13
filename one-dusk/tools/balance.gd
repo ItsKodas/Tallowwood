@@ -63,8 +63,8 @@ static func _menu_name(result: Dictionary) -> String:
 	return "%s%s" % ["+".join(result.board), (" " + result.fire) if result.fire != "" else ""]
 
 
-# The crew has some sauce boiled on a flame and some smoked, so plain beef can still make a smoky roll.
-# Figures ignore the pot, pickle and tomato limits, so they are an upper bound.
+# Each night on its own, with no limit on pots, pickle or tomatoes, and all the beef cooked the same way.
+# A crew with both plain and smoked beef can beat these figures.
 static func _pay_table(evening: int, day: int, board: Array, fire: String) -> Dictionary:
 	var out := {}
 	for dish in board:
@@ -82,14 +82,14 @@ static func _plates(dish: String, evening: int, day: int, fire: String) -> Array
 	var splashes: Array = [null, Food.make("pickle")]
 	if dish == "salad":
 		return [{"parts": [Food.make("tomato", "creek", _ripeness(evening, day, "creek")), Food.make("pickle"), Food.make("bread")], "splash": null}]
+	# One fire is enough for sauce: they all boil off the same Sharp, so changing partway only changes how long it takes.
 	for bed in ["hill", "creek"]:
-		for sauce_fire in FIRES:
-			var sauce := _boiled_down(Food.make("tomato", bed, _ripeness(evening, day, bed)), sauce_fire)
-			for splash in splashes:
-				if dish == "parmy":
-					plates.append({"parts": [Food.make("chicken"), Food.make("cheese"), sauce], "splash": splash})
-				else:
-					plates.append({"parts": [_boiled_down(Food.make("beef"), fire), Food.make("bread"), sauce], "splash": splash})
+		var sauce := _boiled_down(Food.make("tomato", bed, _ripeness(evening, day, bed)), "flame")
+		for splash in splashes:
+			if dish == "parmy":
+				plates.append({"parts": [Food.make("chicken"), Food.make("cheese"), sauce], "splash": splash})
+			else:
+				plates.append({"parts": [_boiled_down(Food.make("beef"), fire), Food.make("bread"), sauce], "splash": splash})
 	if dish == "roll":
 		for splash in splashes:
 			plates.append({"parts": [_boiled_down(Food.make("beef"), fire), Food.make("bread"), Food.make("pickle")], "splash": splash})
