@@ -106,3 +106,16 @@ const BENCH_SEATS := 3
 const BENCH_EXTRA_WAIT_SECONDS := 30.0
 const PARKING_PLANKS := 8
 const PARKING_SQUARES := 3
+
+# The kitchen's smaller rules.
+const LAID_FIRE_WOOD := {
+	"coals": {"dry_gum": 4},
+	"flame": {"dry_pine": 4},
+	"smoke": {"dry_pine": 2, "green_gum": 2},
+}
+const LABEL_LETTERS := 24
+const STIR_SECONDS := 10.0
+const FOOD_KEEPS_EXTRA_DAYS := 1
+const PICKLE_GOOD_UNTIL_DAY := 999
+const BOARD_DISHES := 2
+const STEP_SECONDS := 0.25

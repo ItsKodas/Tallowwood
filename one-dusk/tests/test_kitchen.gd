@@ -1,0 +1,608 @@
+const CREW := {"Sam": "cook", "Alex": "fire", "Jo": "grower"}
+const FOUR_PINE := ["dry_pine", "dry_pine", "dry_pine", "dry_pine"]
+const FOUR_GUM := ["dry_gum", "dry_gum", "dry_gum", "dry_gum"]
+const SMOKE_LOGS := ["dry_pine", "green_gum", "dry_pine", "green_gum"]
+
+
+func everyone_ready(w: World) -> void:
+	for player in w.state.players:
+		if w.state.players[player].connected:
+			w.request(player, "ready")
+
+func prep(evening := 1) -> World:
+	var w := World.start(evening, CREW)
+	everyone_ready(w)
+	return w
+
+func play_to_pause(w: World) -> void:
+	w.tick(Tuning.PREP_SECONDS + Tuning.DUSK_SECONDS)
+
+func next_day(w: World) -> void:
+	play_to_pause(w)
+	everyone_ready(w)
+
+func held(w: World, player: String) -> Dictionary:
+	return w.state.crates[w.state.players[player].holding.id]
+
+func potted(w: World) -> Dictionary:
+	return w.state.crates[w.state.pot.crate]
+
+func crates_of(w: World, kind: String) -> Array:
+	return w.state.crates.values().filter(func(c): return c.kind == kind)
+
+func light_fire(w: World, player: String, logs: Array) -> void:
+	w.request(player, "lay_fire", {"logs": logs, "label": "fire"})
+	w.request(player, "light", {"fire": w.state.rack.back().id})
+
+func hill_in_pot(w: World, logs := FOUR_PINE) -> void:
+	w.request("Sam", "pick", {"bed": "hill"})
+	w.request("Sam", "load_pot")
+	light_fire(w, "Alex", logs)
+
+func refused(t, w: World, player: Variant, action: Variant, args: Variant, why: String, note: String) -> void:
+	var before := w.snapshot()
+	var answer := w.request(player, action, args)
+	t.eq(answer.ok, false, note + " ok")
+	t.eq(answer.why, why, note + " why")
+	t.eq(w.state, before, note + " state")
+
+func accepted(t, w: World, player: String, action: String, args: Dictionary, note: String) -> void:
+	t.eq(w.request(player, action, args), {"ok": true, "why": ""}, note)
+
+
+# The clock and the days.
+
+func test_everyone_starts_with_a_plan(t):
+	var w := World.start(1, CREW)
+	t.eq(w.state.phase, "pause", "phase"); t.eq(w.state.day, 1, "day")
+	w.tick(500.0)
+	t.eq(w.state.phase, "pause", "no timer"); t.near(w.state.clock, 0.0, "clock"); t.near(w.state.now, 0.0, "now")
+	t.eq(w.state.board, ["parmy", "roll"], "default board")
+	accepted(t, w, "Sam", "set_board", {"dishes": ["salad", "parmy"]}, "board in the pause")
+	t.eq(w.state.board, ["salad", "parmy"], "new board")
+	t.eq(w.state.money, 40, "money"); t.eq(crates_of(w, "pickle").size(), 1, "pickle at the start")
+	t.eq(crates_of(w, "beef").size(), 0, "goods come when the pause ends")
+
+func test_day_runs_on_the_clock(t):
+	var w := prep()
+	t.eq(w.state.phase, "prep", "prep")
+	w.tick(179.0)
+	t.eq(w.state.phase, "prep", "still prep")
+	w.tick(1.0)
+	t.eq(w.state.phase, "dusk", "dusk"); t.near(w.state.clock, 0.0, "clock restarts")
+	w.tick(240.0)
+	t.eq(w.state.phase, "pause", "pause"); t.eq(w.state.day, 2, "day about to start")
+	w.tick(1000.0)
+	t.eq(w.state.phase, "pause", "waits"); t.near(w.state.clock, 0.0, "stopped"); t.near(w.state.now, 420.0, "now")
+	var old_ids: Array = w.state.crates.keys()
+	w.request("Sam", "ready"); w.request("Alex", "ready")
+	t.eq(w.state.phase, "pause", "Jo isn't ready")
+	w.request("Jo", "ready")
+	t.eq(w.state.phase, "prep", "everyone is")
+	var fresh := []
+	for id in w.state.crates:
+		if not old_ids.has(id):
+			fresh.append(w.state.crates[id].kind)
+	fresh.sort()
+	t.eq(fresh, ["beef", "bread", "bread", "cheese", "chicken"], "day 2 goods")
+
+func test_everyone_ready_in_prep_starts_dusk(t):
+	var w := prep()
+	t.eq(w.state.players.Sam.ready, false, "ready resets")
+	w.tick(20.0)
+	w.request("Sam", "ready"); w.request("Alex", "ready")
+	t.eq(w.state.phase, "prep", "one to go")
+	w.request("Jo", "ready")
+	t.eq(w.state.phase, "dusk", "dusk at once"); t.near(w.state.clock, 0.0, "clock")
+
+func test_only_connected_players_hold_things_up(t):
+	var w := World.start(1, CREW)
+	w.state.players.Jo.connected = false
+	w.request("Sam", "ready"); w.request("Alex", "ready")
+	t.eq(w.state.phase, "prep", "Jo is away")
+	w.request("Sam", "ready")
+	w.state.players.Alex.connected = false
+	w.tick(0.1)
+	t.eq(w.state.phase, "dusk", "the last one waited on drops out")
+	var empty := World.start(1, CREW)
+	for player in empty.state.players:
+		empty.state.players[player].connected = false
+	empty.tick(1.0)
+	t.eq(empty.state.phase, "pause", "nobody here, nothing starts")
+
+func test_small_ticks_and_big_ticks_agree(t):
+	var big := prep()
+	var small := prep()
+	for w: World in [big, small]:
+		hill_in_pot(w)
+		w.request("Sam", "stir")
+	big.tick(180.0)
+	for i in 1800:
+		small.tick(0.1)
+	t.eq(small.state.phase, "dusk", "small ticks reach dusk on time"); t.eq(big.state.phase, "dusk", "big")
+	for key in ["kg", "sweet", "sharp", "bitter"]:
+		t.near(potted(small)[key], potted(big)[key], key)
+
+func test_the_evening_ends_after_day_three(t):
+	var w := prep()
+	next_day(w); next_day(w)
+	t.eq(w.state.day, 3, "day 3"); t.eq(w.state.over, false, "not yet")
+	play_to_pause(w)
+	t.eq(w.state.over, true, "over"); t.eq(w.state.phase, "pause", "pause"); t.eq(w.state.day, 4, "day about to start")
+	refused(t, w, "Sam", "ready", {}, "That's the evening done.", "ready")
+	everyone_ready(w)
+	w.tick(10.0)
+	t.eq(w.state.phase, "pause", "no day 4")
+	refused(t, w, "Sam", "pick", {"bed": "creek"}, "That's the evening done.", "pick")
+	w.state.last_day = 4
+	w.state.over = false
+	everyone_ready(w)
+	t.eq(w.state.phase, "prep", "carries on"); t.eq(crates_of(w, "beef").size(), 2, "day 4 goods")
+	play_to_pause(w)
+	t.eq(w.state.over, true, "over again")
+
+
+# Beds and spoilage.
+
+func test_picking_stops_ripening(t):
+	var w := prep()
+	accepted(t, w, "Jo", "pick", {"bed": "hill"}, "pick")
+	var id: int = w.state.players.Jo.holding.id
+	t.near(w.state.crates[id].sweet, 8.0, "ripeness 2")
+	w.request("Jo", "put", {"spot": "shelf"})
+	next_day(w)
+	t.near(w.state.crates[id].sweet, 8.0, "same on day 2")
+	play_to_pause(w)
+	t.ok(w.state.crates.has(id), "lasts until the pause ends")
+	everyone_ready(w)
+	t.eq(w.state.crates.has(id), false, "gone on day 3")
+
+func test_beds_ripen_until_picked_and_run_out(t):
+	var w := prep()
+	w.request("Jo", "pick", {"bed": "hill"}); w.request("Jo", "put", {"spot": "ground"})
+	next_day(w)
+	w.request("Jo", "pick", {"bed": "hill"})
+	t.near(held(w, "Jo").sweet, 10.0, "hill ripeness 3 on day 2")
+	w.request("Alex", "pick", {"bed": "creek"})
+	t.near(held(w, "Alex").sweet, 8.0, "creek ripeness 2 on day 2"); t.near(held(w, "Alex").kg, 8.0, "creek kg")
+	refused(t, w, "Sam", "pick", {"bed": "hill"}, "There's nothing left to pick there.", "hill had two")
+	t.eq(w.state.beds.creek.crates, 3, "creek had four")
+
+func test_second_evening_swaps_the_beds(t):
+	var w := prep(2)
+	w.request("Jo", "pick", {"bed": "hill"}); w.request("Sam", "pick", {"bed": "creek"})
+	t.near(held(w, "Jo").sweet, 6.0, "hill is the day"); t.near(held(w, "Sam").sweet, 8.0, "creek is the day plus one")
+	next_day(w)
+	t.eq(w.state.beds.hill.ripeness, 2, "hill day 2"); t.eq(w.state.beds.creek.ripeness, 3, "creek day 2")
+
+func test_old_food_goes_but_pickle_wood_and_planks_stay(t):
+	var w := prep()
+	var first_beef: int = crates_of(w, "beef")[0].id
+	next_day(w)
+	t.eq(crates_of(w, "beef").size(), 2, "yesterday's beef is still good")
+	t.eq(w.state.wood, {"dry_gum": 16, "dry_pine": 16, "green_gum": 8, "planks": 16}, "wood adds up")
+	next_day(w)
+	t.eq(w.state.crates.has(first_beef), false, "two days is enough")
+	t.eq(crates_of(w, "beef").size(), 2, "beef on day 3"); t.eq(crates_of(w, "bread").size(), 4, "bread on day 3")
+	t.eq(crates_of(w, "pickle").size(), 1, "pickle keeps")
+
+func test_food_thrown_out_leaves_hands_and_pot_empty(t):
+	var w := prep()
+	w.request("Sam", "pick", {"bed": "hill"}); w.request("Sam", "load_pot")
+	w.request("Sam", "lid", {"on": true})
+	w.request("Jo", "pick", {"bed": "creek"})
+	next_day(w)
+	t.ok(w.state.pot.crate != null, "still in the pot on day 2"); t.ok(w.state.players.Jo.holding != null, "still held")
+	next_day(w)
+	t.eq(w.state.pot.crate, null, "pot"); t.eq(w.state.pot.lid, false, "lid"); t.eq(w.state.players.Jo.holding, null, "hands")
+
+
+# Carrying.
+
+func test_two_people_one_crate(t):
+	var w := prep()
+	var id: int = crates_of(w, "beef")[0].id
+	t.eq(w.state.crates[id].where, "road", "starts at the roadside")
+	accepted(t, w, "Sam", "take", {"crate": id}, "first")
+	refused(t, w, "Alex", "take", {"crate": id}, "Sam's got that one.", "second")
+	t.eq(crates_of(w, "beef").size(), 1, "one crate")
+	t.eq(w.state.crates[id].where, "held:Sam", "where"); t.eq(w.state.players.Sam.holding, {"what": "crate", "id": id}, "Sam's hands")
+	t.eq(w.state.players.Alex.holding, null, "Alex's hands")
+
+func test_crates_move_between_road_shelf_and_ground(t):
+	var w := prep()
+	var id: int = crates_of(w, "bread")[0].id
+	for spot in ["shelf", "ground"]:
+		accepted(t, w, "Sam", "take", {"crate": id}, "take")
+		accepted(t, w, "Sam", "put", {"spot": spot}, "put")
+		t.eq(w.state.crates[id].where, spot, spot); t.eq(w.state.players.Sam.holding, null, "hands free")
+	accepted(t, w, "Alex", "take", {"crate": id}, "take from the ground")
+	refused(t, w, "Alex", "put", {"spot": "held:Sam"}, "You can't put it there.", "odd spot")
+	refused(t, w, "Sam", "put", {"spot": "shelf"}, "You're not carrying a crate.", "empty hands")
+
+func test_take_says_why_not(t):
+	var w := prep()
+	var beef: int = crates_of(w, "beef")[0].id
+	var bread: int = crates_of(w, "bread")[0].id
+	w.request("Sam", "take", {"crate": beef})
+	refused(t, w, "Sam", "take", {"crate": bread}, "Your hands are full.", "full hands")
+	refused(t, w, "Sam", "take", {"crate": beef}, "You've already got that one.", "own crate")
+	w.request("Sam", "load_pot")
+	refused(t, w, "Alex", "take", {"crate": beef}, "That one's in the pot.", "in the pot")
+	refused(t, w, "Alex", "take", {"crate": 9999}, "There's none of that one left.", "no such crate")
+	w.state.crates[bread].portions = 0
+	refused(t, w, "Alex", "take", {"crate": bread}, "There's none of that one left.", "used up")
+
+
+# The pot.
+
+func test_pot_cooks_with_the_lit_fire(t):
+	var w := prep()
+	hill_in_pot(w)
+	for i in 3:
+		accepted(t, w, "Sam", "stir", {}, "stir")
+		w.tick(10.0)
+	t.near(potted(w).kg, 2.0, "kg"); t.near(potted(w).bitter, 0.0, "bitter"); t.near(potted(w).sharp, 10.0, "sharp")
+	t.eq(potted(w).cooked, true, "cooked")
+
+func test_unstirred_flame_burns(t):
+	var w := prep()
+	hill_in_pot(w)
+	for i in 300:
+		w.tick(0.1)
+	t.near(potted(w).bitter, 3.0, "bitter"); t.near(potted(w).kg, 2.0, "kg")
+
+func test_one_stir_lasts_ten_seconds(t):
+	var w := prep()
+	hill_in_pot(w)
+	w.request("Sam", "stir")
+	w.tick(15.0)
+	t.near(potted(w).bitter, 0.5, "five seconds unstirred")
+
+func test_lid_stops_the_cooking_but_heats(t):
+	var w := prep()
+	hill_in_pot(w, SMOKE_LOGS)
+	accepted(t, w, "Sam", "lid", {"on": true}, "lid on")
+	w.tick(10.0)
+	t.near(potted(w).kg, 4.0, "kg"); t.near(potted(w).bitter, 0.0, "bitter")
+	accepted(t, w, "Sam", "lid", {"on": false}, "lid off")
+	w.tick(40.0)
+	t.near(potted(w).kg, 3.0, "kg after"); t.near(potted(w).smoke_bitter, 2.0, "smoke after")
+
+func test_a_crate_is_hot_after_ten_lit_seconds(t):
+	var w := prep()
+	hill_in_pot(w)
+	for i in 100:
+		w.tick(0.1)
+	accepted(t, w, "Sam", "pull_pot", {}, "pull")
+	var sauce := held(w, "Sam")
+	t.near(sauce.hot_until, w.state.now + 60.0, "hot for a minute")
+	t.eq(sauce.where, "held:Sam", "in hand"); t.eq(w.state.pot.crate, null, "pot empty")
+	var quick := prep()
+	hill_in_pot(quick)
+	quick.tick(9.0)
+	quick.request("Sam", "pull_pot")
+	t.near(held(quick, "Sam").hot_until, 0.0, "nine seconds isn't enough")
+
+func test_time_without_a_fire_does_not_heat(t):
+	var w := prep()
+	w.request("Sam", "pick", {"bed": "hill"}); w.request("Sam", "load_pot")
+	w.tick(30.0)
+	t.near(potted(w).kg, 4.0, "no fire, no boiling"); t.eq(potted(w).cooked, false, "raw")
+	light_fire(w, "Alex", FOUR_GUM)
+	w.tick(5.0)
+	w.request("Sam", "pull_pot")
+	t.near(held(w, "Sam").hot_until, 0.0, "only five lit seconds")
+
+func test_reheating_under_the_lid(t):
+	var w := prep()
+	hill_in_pot(w)
+	w.tick(10.0)
+	w.request("Sam", "pull_pot"); w.tick(70.0)
+	t.ok(held(w, "Sam").hot_until < w.state.now, "gone cold")
+	accepted(t, w, "Sam", "load_pot", {}, "back in")
+	var before: Dictionary = potted(w).duplicate(true)
+	w.request("Sam", "lid", {"on": true})
+	w.request("Alex", "feed", {"log": "dry_pine"})
+	w.tick(10.0)
+	accepted(t, w, "Sam", "pull_pot", {}, "out again")
+	t.near(held(w, "Sam").hot_until, w.state.now + 60.0, "hot again")
+	t.near(held(w, "Sam").kg, before.kg, "kg kept"); t.near(held(w, "Sam").bitter, before.bitter, "bitter kept")
+	t.eq(w.state.pot.lid, false, "lid comes off with the crate")
+
+func test_heating_starts_again_for_each_load(t):
+	var w := prep()
+	hill_in_pot(w)
+	w.tick(8.0)
+	w.request("Sam", "pull_pot"); w.request("Sam", "load_pot")
+	w.tick(8.0)
+	w.request("Sam", "pull_pot")
+	t.near(held(w, "Sam").hot_until, 0.0, "eight and eight isn't sixteen")
+
+func test_pot_refusals(t):
+	var w := prep()
+	refused(t, w, "Sam", "load_pot", {}, "You're not carrying a crate.", "load nothing")
+	refused(t, w, "Sam", "pull_pot", {}, "The pot's empty.", "pull nothing")
+	refused(t, w, "Sam", "stir", {}, "The pot's empty.", "stir nothing")
+	refused(t, w, "Sam", "lid", {"on": true}, "The pot's empty.", "cover nothing")
+	w.request("Sam", "pick", {"bed": "hill"}); w.request("Sam", "load_pot")
+	refused(t, w, "Sam", "stir", {}, "There's no fire under the pot.", "stir with no fire")
+	refused(t, w, "Sam", "lid", {"on": false}, "The lid's already off.", "already off")
+	light_fire(w, "Alex", FOUR_PINE)
+	w.request("Sam", "lid", {"on": true})
+	refused(t, w, "Sam", "stir", {}, "Take the lid off first.", "stir through the lid")
+	refused(t, w, "Jo", "lid", {"on": true}, "The lid's already on.", "already on")
+	w.request("Jo", "pick", {"bed": "creek"})
+	refused(t, w, "Jo", "load_pot", {}, "There's already something in the pot.", "pot full")
+	refused(t, w, "Jo", "pull_pot", {}, "Your hands are full.", "pull with full hands")
+
+
+# Wood and fire.
+
+func test_wrong_logs(t):
+	var w := prep()
+	var wood: Dictionary = w.state.wood.duplicate()
+	refused(t, w, "Alex", "lay_fire", {"logs": ["dry_gum", "dry_gum", "dry_gum"], "label": "slow"}, "A laid fire takes four logs.", "three gum")
+	var mixed := "Those won't burn together. Use four dry gum, four dry pine, or two dry pine and two green gum."
+	refused(t, w, "Alex", "lay_fire", {"logs": ["dry_gum", "dry_gum", "dry_pine", "dry_pine"], "label": "x"}, mixed, "odd mix")
+	refused(t, w, "Alex", "lay_fire", {"logs": ["planks", "planks", "planks", "planks"], "label": "x"}, mixed, "planks")
+	refused(t, w, "Alex", "lay_fire", {"logs": [1, null, {}, []], "label": "x"}, mixed, "not logs")
+	refused(t, w, "Alex", "lay_fire", {"logs": FOUR_GUM, "label": "x".repeat(25)}, "Keep the label to 24 letters.", "long label")
+	t.eq(w.state.wood, wood, "wood untouched"); t.eq(w.state.rack, [], "rack empty")
+	w.state.wood.dry_gum = 3
+	refused(t, w, "Alex", "lay_fire", {"logs": FOUR_GUM, "label": "slow"}, "There isn't enough dry gum left.", "short of wood")
+
+func test_laid_fires_burn_their_time(t):
+	for laid in [[FOUR_GUM, "coals", 120.0], [FOUR_PINE, "flame", 90.0], [SMOKE_LOGS, "smoke", 160.0]]:
+		var w := prep()
+		accepted(t, w, "Alex", "lay_fire", {"logs": laid[0], "label": " For Sam "}, "lay")
+		var bundle: Dictionary = w.state.rack[0]
+		t.eq(bundle.heat, laid[1], "heat"); t.eq(bundle.label, "For Sam", "label")
+		t.eq(w.state.fire.heat, "", "not lit yet")
+		accepted(t, w, "Sam", "light", {"fire": bundle.id}, "light")
+		t.eq(w.state.fire.heat, laid[1], "lit"); t.near(w.state.fire.seconds_left, laid[2], "time"); t.eq(w.state.rack, [], "off the rack")
+		refused(t, w, "Jo", "light", {"fire": bundle.id}, "That fire isn't on the rack.", "twice")
+	var after := prep()
+	light_fire(after, "Alex", SMOKE_LOGS)
+	t.eq(after.state.wood, {"dry_gum": 8, "dry_pine": 6, "green_gum": 2, "planks": 8}, "wood used")
+
+func test_everyday_fire(t):
+	for log in {"dry_gum": "coals", "dry_pine": "flame", "green_gum": "smoke"}:
+		var w := prep()
+		accepted(t, w, "Alex", "feed", {"log": log}, "feed")
+		t.eq(w.state.fire.heat, {"dry_gum": "coals", "dry_pine": "flame", "green_gum": "smoke"}[log], log)
+		t.near(w.state.fire.seconds_left, 45.0, "one log")
+	var w := prep()
+	refused(t, w, "Alex", "feed", {"log": "planks"}, "That won't burn.", "planks")
+	w.state.wood.dry_gum = 0
+	refused(t, w, "Alex", "feed", {"log": "dry_gum"}, "There isn't enough dry gum left.", "none left")
+
+func test_same_heat_adds_time_and_different_heat_takes_over(t):
+	var w := prep()
+	w.state.wood.dry_gum = 20
+	light_fire(w, "Alex", FOUR_GUM)
+	w.tick(20.0)
+	w.request("Alex", "feed", {"log": "dry_gum"})
+	t.near(w.state.fire.seconds_left, 145.0, "fed the same")
+	light_fire(w, "Alex", FOUR_GUM)
+	t.near(w.state.fire.seconds_left, 265.0, "lit the same")
+	w.request("Jo", "feed", {"log": "dry_pine"})
+	t.eq(w.state.fire.heat, "flame", "fed different"); t.near(w.state.fire.seconds_left, 45.0, "old time lost")
+	t.eq(w.state.fire.by, ["Jo"], "Jo's fire now")
+	light_fire(w, "Alex", SMOKE_LOGS)
+	t.eq(w.state.fire.heat, "smoke", "lit different"); t.near(w.state.fire.seconds_left, 160.0, "fresh time")
+
+func test_fire_dies(t):
+	var w := prep()
+	w.request("Sam", "pick", {"bed": "creek"}); w.request("Sam", "load_pot")
+	w.request("Alex", "feed", {"log": "dry_pine"})
+	w.tick(44.9)
+	t.eq(w.take_events(), [], "still burning")
+	w.tick(0.2)
+	var events := w.take_events()
+	t.eq(events.size(), 1, "one event"); t.eq(events[0].type, "fire_out", "fire_out"); t.eq(typeof(events[0].id), TYPE_INT, "id")
+	t.eq(w.take_events(), [], "taken once")
+	t.eq(w.state.fire.heat, "", "out"); t.near(potted(w).kg, 5.0, "cooked for 45 s")
+	w.tick(60.0)
+	t.near(potted(w).kg, 5.0, "no more cooking"); t.eq(w.take_events(), [], "no more events")
+
+func test_last_nights_stir_is_forgotten(t):
+	var w := prep()
+	w.tick(410.0)
+	hill_in_pot(w)
+	w.tick(9.0)
+	w.request("Sam", "stir"); w.tick(1.0)
+	var before: float = potted(w).bitter
+	everyone_ready(w)
+	w.request("Alex", "feed", {"log": "dry_pine"})
+	w.tick(5.0)
+	t.near(potted(w).bitter, before + 0.5, "burns from the start")
+
+func test_nothing_is_hot_the_next_morning(t):
+	var w := prep()
+	w.tick(390.0)
+	hill_in_pot(w)
+	w.tick(29.0)
+	w.request("Sam", "pull_pot"); w.request("Sam", "load_pot")
+	w.tick(1.0)
+	t.eq(w.state.phase, "pause", "night"); t.eq(w.state.fire.heat, "", "fire's out")
+	everyone_ready(w)
+	t.ok(potted(w).hot_until <= w.state.now, "cold")
+	w.request("Alex", "feed", {"log": "dry_pine"})
+	w.tick(9.5)
+	w.request("Sam", "pull_pot")
+	t.ok(held(w, "Sam").hot_until <= w.state.now, "last night's heat doesn't count")
+
+
+# Board, crock and shop.
+
+func test_board_rules(t):
+	var w := prep()
+	accepted(t, w, "Alex", "set_board", {"dishes": ["roll", "salad"]}, "prep")
+	refused(t, w, "Alex", "set_board", {"dishes": ["roll"]}, "The board needs two dishes.", "one")
+	refused(t, w, "Alex", "set_board", {"dishes": ["roll", "salad", "parmy"]}, "The board needs two dishes.", "three")
+	refused(t, w, "Alex", "set_board", {"dishes": ["roll", "roll"]}, "Pick two different dishes.", "same")
+	refused(t, w, "Alex", "set_board", {"dishes": ["roll", "lasagne"]}, "We can only do the parmy, the roll or the salad.", "unknown")
+	refused(t, w, "Alex", "set_board", {"dishes": [1, {}]}, "We can only do the parmy, the roll or the salad.", "wrong types")
+	everyone_ready(w)
+	refused(t, w, "Alex", "set_board", {"dishes": ["parmy", "roll"]}, "Too late for that, it's dusk.", "dusk")
+	t.eq(w.state.board, ["roll", "salad"], "kept")
+
+func test_crock_opens_on_day_three(t):
+	var w := prep()
+	refused(t, w, "Jo", "open_crock", {}, "The crock isn't ready until day 3.", "day 1")
+	next_day(w)
+	refused(t, w, "Jo", "open_crock", {}, "The crock isn't ready until day 3.", "day 2")
+	next_day(w)
+	accepted(t, w, "Jo", "open_crock", {}, "day 3")
+	var pickles := crates_of(w, "pickle")
+	t.eq(pickles.size(), 2, "one more pickle"); t.eq(pickles[1].where, "shelf", "on the shelf"); t.eq(pickles[1].by, ["Jo"], "by")
+	refused(t, w, "Sam", "open_crock", {}, "The crock's empty.", "twice")
+
+func test_buying_beef(t):
+	var w := prep()
+	accepted(t, w, "Sam", "buy", {"item": "beef"}, "first"); accepted(t, w, "Sam", "buy", {"item": "beef"}, "second")
+	t.eq(w.state.money, 8, "money"); t.eq(crates_of(w, "beef").size(), 3, "beef"); t.eq(crates_of(w, "beef")[2].where, "road", "roadside")
+	refused(t, w, "Sam", "buy", {"item": "beef"}, "Beef is $16 and we've only got $8.", "too dear")
+	refused(t, w, "Sam", "buy", {"item": "ute"}, "Nobody sells that out here.", "unknown")
+	next_day(w); next_day(w)
+	t.eq(crates_of(w, "beef").size(), 2, "bought beef goes off too")
+
+
+# Who did what.
+
+func test_work_is_remembered_once_each(t):
+	var w := prep()
+	w.request("Jo", "pick", {"bed": "hill"}); w.request("Jo", "put", {"spot": "shelf"})
+	var id: int = crates_of(w, "tomato")[0].id
+	w.request("Sam", "take", {"crate": id}); w.request("Sam", "load_pot")
+	t.eq(w.state.crates[id].by, ["Jo", "Sam"], "picked and loaded")
+	light_fire(w, "Alex", FOUR_PINE)
+	w.tick(1.0)
+	w.request("Jo", "stir"); w.request("Sam", "stir"); w.tick(1.0)
+	w.request("Sam", "pull_pot")
+	t.eq(w.state.crates[id].by, ["Jo", "Sam", "Alex"], "everyone, once")
+
+func test_carrying_and_unlit_fires_earn_no_credit(t):
+	var w := prep()
+	w.request("Alex", "lay_fire", {"logs": FOUR_PINE, "label": ""})
+	var id: int = crates_of(w, "beef")[0].id
+	w.request("Jo", "take", {"crate": id}); w.request("Jo", "put", {"spot": "shelf"})
+	w.request("Sam", "take", {"crate": id}); w.request("Sam", "load_pot"); w.tick(5.0)
+	t.eq(w.state.crates[id].by, ["Sam"], "only the loader")
+
+
+# Requests from other people's PCs, and copies of the state.
+
+func test_bad_requests_are_refused(t):
+	var w := prep()
+	var nonsense := "That didn't make sense. Give it another go."
+	refused(t, w, "Robin", "ready", {}, "You're not on the crew.", "unknown player")
+	for action in ["dance", "", null, 7, ["pick"], {}]:
+		refused(t, w, "Sam", action, {}, nonsense, "unknown action %s" % [action])
+	for args in [null, 3, "bed", []]:
+		refused(t, w, "Sam", "pick", args, nonsense, "args aren't a dictionary")
+	var junk := [null, 1.5, NAN, "x", 3, true, [], {}]
+	var wants := {
+		"pick": ["bed", TYPE_STRING], "take": ["crate", TYPE_INT], "put": ["spot", TYPE_STRING],
+		"lid": ["on", TYPE_BOOL], "light": ["fire", TYPE_INT], "feed": ["log", TYPE_STRING],
+		"set_board": ["dishes", TYPE_ARRAY], "buy": ["item", TYPE_STRING],
+	}
+	for action in wants:
+		refused(t, w, "Sam", action, {}, nonsense, action + " with nothing")
+		for value in junk:
+			if typeof(value) != wants[action][1]:
+				refused(t, w, "Sam", action, {wants[action][0]: value}, nonsense, "%s with %s" % [action, value])
+	refused(t, w, "Sam", "lay_fire", {"logs": FOUR_GUM}, nonsense, "no label")
+	refused(t, w, "Sam", "lay_fire", {"logs": "dry_gum", "label": "x"}, nonsense, "logs aren't a list")
+	refused(t, w, "Sam", "pick", {"bed": "moon"}, "There's no bed there.", "unknown bed")
+
+func test_nothing_moves_in_the_pause(t):
+	var w := World.start(1, CREW)
+	var why := "Nothing moves until everyone's ready."
+	var pickle: int = crates_of(w, "pickle")[0].id
+	var tries := {
+		"pick": {"bed": "hill"}, "take": {"crate": pickle}, "put": {"spot": "shelf"}, "load_pot": {}, "pull_pot": {},
+		"lid": {"on": true}, "stir": {}, "lay_fire": {"logs": FOUR_GUM, "label": "x"}, "light": {"fire": 1},
+		"feed": {"log": "dry_gum"}, "open_crock": {}, "buy": {"item": "beef"},
+	}
+	for action in tries:
+		refused(t, w, "Sam", action, tries[action], why, action)
+
+func test_practice_runs_with_no_timer(t):
+	var w := prep()
+	w.state.phase = "practice"
+	hill_in_pot(w)
+	w.tick(600.0)
+	t.eq(w.state.phase, "practice", "still practice"); t.near(w.state.now, 600.0, "time passes"); t.near(potted(w).kg, 2.0, "cooks")
+	refused(t, w, "Sam", "set_board", {"dishes": ["roll", "salad"]}, "Not just now.", "board")
+
+func test_ready_refusals(t):
+	var w := prep()
+	w.request("Sam", "ready")
+	refused(t, w, "Sam", "ready", {}, "You're already ready.", "twice")
+	w.tick(180.0)
+	refused(t, w, "Sam", "ready", {}, "Too late for that, it's dusk.", "dusk")
+
+func busy_world() -> World:
+	var w := prep()
+	w.request("Jo", "pick", {"bed": "hill"}); w.request("Jo", "load_pot")
+	light_fire(w, "Alex", FOUR_PINE)
+	w.request("Alex", "lay_fire", {"logs": SMOKE_LOGS, "label": "later"})
+	w.request("Sam", "stir")
+	w.request("Sam", "take", {"crate": crates_of(w, "beef")[0].id})
+	w.tick(7.3)
+	return w
+
+func test_snapshot_round_trip(t):
+	var w := busy_world()
+	var copy := World.from_snapshot(w.snapshot())
+	t.eq(copy.state, w.state, "same to start")
+	w.tick(60.0); copy.tick(60.0)
+	t.eq(copy.state, w.state, "same after a minute")
+	w.request("Jo", "pick", {"bed": "creek"}); copy.request("Jo", "pick", {"bed": "creek"})
+	t.eq(copy.state, w.state, "same ids")
+
+func test_snapshots_are_copies(t):
+	var w := busy_world()
+	var before := w.snapshot()
+	var shot := w.snapshot()
+	var other := World.from_snapshot(shot)
+	shot.players.Sam.holding.id = -1
+	shot.crates.clear()
+	shot.rack[0].by.append("Robin")
+	t.eq(w.state, before, "changing a snapshot leaves the world alone")
+	t.eq(other.state, before, "and the world made from it")
+
+func test_state_survives_being_sent(t):
+	var w := busy_world()
+	var sent: Dictionary = bytes_to_var(var_to_bytes(w.state))
+	t.eq(sent, w.state, "equal")
+	var copy := World.from_snapshot(sent)
+	for each: World in [w, copy]:
+		each.tick(5.0)
+		each.request("Sam", "put", {"spot": "shelf"}); each.request("Sam", "pull_pot"); each.request("Sam", "put", {"spot": "ground"})
+	t.eq(copy.state, w.state, "carries on the same")
+
+func test_request_arguments_are_not_kept(t):
+	var w := prep()
+	var dishes := ["salad", "roll"]
+	w.request("Sam", "set_board", {"dishes": dishes})
+	dishes[0] = "parmy"
+	t.eq(w.state.board, ["salad", "roll"], "board")
+
+func test_ids_never_repeat(t):
+	var w := prep()
+	var seen := {}
+	for day in 3:
+		w.request("Alex", "feed", {"log": "dry_pine"})
+		w.request("Alex", "lay_fire", {"logs": FOUR_GUM, "label": ""})
+		play_to_pause(w)
+		for id in w.state.crates:
+			t.eq(w.state.crates[id].id, id, "crate knows its id")
+			t.eq(seen.get(id, "crate"), "crate", "crate id is only ever a crate")
+			seen[id] = "crate"
+		for event in w.take_events():
+			t.eq(seen.has(event.id), false, "event id is new")
+			seen[event.id] = "event"
+		everyone_ready(w)
