@@ -7,7 +7,7 @@ config_version=5
 [application]
 
 config/name="One Dusk"
-config/version="7"
+config/version="8"
 run/main_scene="res://view/connect_test.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 boot_splash/bg_color=Color(0.164706, 0.141176, 0.219608, 1)
