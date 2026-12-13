@@ -14,6 +14,7 @@ const SEED := 20261214
 const RUNS := 20
 const EVENINGS := [1, 2]
 const JOBS := ["grower", "cook", "fire", "builder", "yard_boss"]
+const CUTS := ["whole", "fine", "chunky"]
 # Room for the pause too, so a bot that never gets ready can't hold a run up forever.
 const LONGEST_DAY_SECONDS := Tuning.PREP_SECONDS + Tuning.DUSK_SECONDS + 30.0
 
@@ -183,7 +184,26 @@ static func _measure() -> void:
 		_print_takings("plain " + job, plain[job], normal)
 	var deaf := uneven_days(5, RUNS, {"ignores_radio": true})
 	_print_takings("ignores the radio", deaf, normal)
+	var cuts := {"by plan": normal}
+	for cut in CUTS:
+		cuts[cut] = uneven_days(5, RUNS, {"always_cuts": cut})
+		_print_takings("all sauce " + cut, cuts[cut], normal)
 	_print_targets(normal, slow, plain, deaf)
+	_print_cuts(cuts)
+
+
+# One cut winning every day would mean there's nothing to choose.
+static func _print_cuts(cuts: Dictionary) -> void:
+	print("\nTakings (and diners left hungry) by how the sauce is cut")
+	for evening in EVENINGS:
+		for day in [1, 2, 3]:
+			var line := "  E%d day %d:" % [evening, day]
+			for cut in cuts:
+				var mine: Array = cuts[cut].filter(func(d): return d.evening == evening and d.day == day)
+				line += "  %s $%.0f (%.1f)" % [cut, _average(mine.map(func(d): return d.takings)), _average(mine.map(func(d): return d.left_hungry.size()))]
+			print(line)
+	for cut in cuts:
+		print("  %s: $%.0f a day" % [cut, _average(cuts[cut].map(func(d): return d.takings))])
 
 
 static func _print_targets(normal: Array, slow: Array, plain: Dictionary, deaf: Array) -> void:

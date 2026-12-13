@@ -6,6 +6,8 @@ extends BotBody
 const PLATING_SECONDS := 6.0
 const BUILDING_SECONDS := 8.0
 const PATCHING_SECONDS := 10.0
+const CHOPPING_SECONDS := 10.0
+const BOARD_TO_POT_SECONDS := 20.0
 const LEND_A_HAND_SECONDS := 5.0
 const PLATE_SHOWS_SECONDS := 15.0
 const LEFT_ON_THE_ROAD_SECONDS := 40.0
@@ -31,6 +33,8 @@ var stretches_yard := true
 var ignores_radio := false
 # A job whose choices are locked to the plain default for the whole crew, to see what they were worth.
 var plain := ""
+# "fine", "chunky" or "whole" for all the sauce, to see what choosing is worth.
+var always_cuts := ""
 
 var _order_number := {}
 var _done_this_pause := {}
@@ -128,16 +132,18 @@ func _thoughts() -> Array[Callable]:
 		out.append(_take_from_pass)
 		_add(out, "grower", [_open_crock])
 		out.append_array([_plate_up, _take_order, _carry])
+		_add(out, "grower", [_chop_next])
 		_add(out, "builder", [_build])
 		_add(out, "fire", [_lay_fire])
 	else:
 		_add(out, "cook", [_mind_sauce])
 		_add(out, "fire", [_mind_meat, _tend_meat_fire, _tend_sauce_fire])
 		_add(out, "yard_boss", [_answer_radio, _pass_on_board, _pass_on_beef])
-		_add(out, "grower", [_pick, _open_crock])
+		_add(out, "grower", [_pick, _open_crock, _chop_next])
 		_add(out, "fire", [_lay_fire])
 		_add(out, "builder", [_carry, _build])
 		out.append(_carry)
+		_add(out, "yard_boss", [_chop_next])
 	return out
 
 
@@ -161,6 +167,8 @@ func _empty_my_hands() -> Dictionary:
 	if holding.what == "plate":
 		return _deliver(_view.plates[holding.id])
 	var crate: Dictionary = _view.crates[holding.id]
+	if _chops() and _cut_for(crate) != "":
+		return _idea("chop", {"style": _cut_for(crate)}, "chopping_board", CHOPPING_SECONDS)
 	for pot in MINDER:
 		if _leads(MINDER[pot]) and _view.pots[pot].crate == null and _next_for(pot) == crate.id:
 			return _idea("load_pot", {"pot": pot}, "pots")
@@ -276,6 +284,47 @@ func _open_crock() -> Dictionary:
 	return _idea("open_crock", {}, "shelves")
 
 
+# The chopping board. Mostly the Grower's, and the Yard Boss helps in the prep.
+
+func _chops() -> bool:
+	return _jobs.has("grower") or (_jobs.has("yard_boss") and not _jobs.has("cook") and not _is_serving())
+
+
+# While the pot's busy, the next lot gets chopped. If the pot's free, the Cook shouldn't have to wait for it.
+func _chop_next() -> Dictionary:
+	if not _chops() or _view.pots.sauce.crate == null:
+		return {}
+	var whole: Array = _view.crates.values().filter(func(c): return c.where == "shelf" and _cut_for(c) != "")
+	return {} if whole.is_empty() else _idea("take", {"crate": whole[0].id}, "shelves")
+
+
+# "" if it should stay whole, for salads or because tonight doesn't need it.
+func _cut_for(crate: Dictionary) -> String:
+	if plain == "grower" or always_cuts == "whole" or crate.kind != "tomato" or crate.cut != "" or crate.cooked:
+		return ""
+	var lots := _lots_to_boil()
+	if lots == 0 or not _for_the_menu("tomato").any(func(c): return c.id == crate.id):
+		return ""
+	return always_cuts if always_cuts != "" else BotMenu.cut_for(lots, _is_in_time(crate), _view.board.has("parmy"))
+
+
+# Crates of sauce tonight still needs, not counting what's cooked or in the pot.
+func _lots_to_boil() -> int:
+	var under_way: Array = _for_the_menu("tomato").filter(func(c): return c.where == "pot" or not BotMenu.is_raw(c))
+	return maxi(ceili((_sauce_plates() - _portions(under_way)) / float(Tuning.CRATE_PORTIONS)), 0)
+
+
+# Could it boil down whole or chunky before dusk, after whatever's in the pot?
+func _is_in_time(crate: Dictionary) -> bool:
+	if _is_serving():
+		return false
+	var wait := BOARD_TO_POT_SECONDS * slowness
+	if _view.pots.sauce.crate != null:
+		var inside: Dictionary = _view.crates[_view.pots.sauce.crate]
+		wait += BotMenu.seconds_to_boil(inside, "flame", inside.cut)
+	return _view.clock + wait + BotMenu.seconds_to_boil(crate, "flame", "") < Tuning.PREP_SECONDS
+
+
 # Pots. The Cook minds the sauce and the fire person minds the meat.
 
 func _mind_sauce() -> Dictionary:
@@ -366,7 +415,7 @@ func _raw_for(pot: String) -> int:
 
 func _has_time_to_cook(crate: Dictionary) -> bool:
 	var heat: String = _heats_for(crate)[0]
-	return _view.clock + (crate.kg - Tuning.MIN_KG) * Tuning.FIRE_SECONDS_PER_KG[heat] < Tuning.PREP_SECONDS
+	return _view.clock + BotMenu.seconds_to_boil(crate, heat, crate.cut) < Tuning.PREP_SECONDS
 
 
 # The coldest crate, once even the hottest is nearly cold.

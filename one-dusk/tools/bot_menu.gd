@@ -62,6 +62,16 @@ static func _owed(crowd: Dictionary, dealt_so_far: Dictionary, want: String) -> 
 	return crowd[want] / (dealt_so_far.get(want, 0) + 1.0)
 
 
+# Fine when we're waiting on the pot. Chunky for the last lot, if it has to stay hot through the orders.
+static func cut_for(lots_to_boil: int, is_in_time: bool, must_stay_hot: bool) -> String:
+	return "chunky" if lots_to_boil <= 1 and is_in_time and must_stay_hot else "fine"
+
+
+static func seconds_to_boil(crate: Dictionary, heat: String, cut: String) -> float:
+	var speed := Tuning.FINE_COOKS_TIMES if cut == "fine" else 1.0
+	return maxf(crate.kg - Tuning.MIN_KG, 0.0) * Tuning.FIRE_SECONDS_PER_KG[heat] / speed
+
+
 static func is_raw(crate: Dictionary) -> bool:
 	return crate.kind in Kitchen.POT_FOR and crate.kg > Tuning.MIN_KG + Tuning.TOLERANCE
 
@@ -173,7 +183,7 @@ static func _raw_creek(view: Dictionary) -> Variant:
 
 
 static func is_salad_tomato(crate: Dictionary) -> bool:
-	return crate.kind == "tomato" and crate.bed == "creek" and not crate.cooked
+	return crate.kind == "tomato" and crate.bed == "creek" and crate.cut == "" and not crate.cooked
 
 
 static func _pick(view: Dictionary, kind: String) -> Variant:
