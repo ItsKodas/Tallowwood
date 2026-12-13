@@ -40,3 +40,15 @@ func test_every_failure_says_what_to_try_next(t):
 		seen.append(advice)
 	t.ok(ConnectWords.advice(Session.CANT_REACH, "26.1.2.3").contains("26.1.2.3"), "the address they tried")
 	t.eq(ConnectWords.advice("Something new.", "26.1.2.3"), "Something new.", "a reason from a later build")
+
+func test_cannot_reach_tries_the_firewall_first(t):
+	var advice := ConnectWords.advice(Session.CANT_REACH, "26.1.2.3")
+	t.ok(advice.contains(ConnectWords.FIREWALL_HELP), "where in the guide")
+	t.ok(advice.find(ConnectWords.FIREWALL_HELP) < advice.find("VPN"), "before the VPN and the address")
+
+func test_both_vpns_are_named(t):
+	for words in [ConnectWords.NO_VPN, ConnectWords.advice(Session.CANT_REACH, "26.1.2.3")]:
+		t.ok(words.contains("your VPN (Radmin VPN or Tailscale)"), words)
+
+func test_old_box_only_if_the_host_is_still_running(t):
+	t.ok(ConnectWords.LOST_HOST.ends_with("If the host is still running, you'll get your old box back."), "no false promise")

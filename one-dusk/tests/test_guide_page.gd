@@ -16,12 +16,17 @@ func test_tables(t):
 		"<table>", "<tr><th>See</th><th>Do</th></tr>", "<tr><td>a</td><td><strong>b</strong></td></tr>", "</table>",
 	]), "table")
 
+func test_a_message_to_copy(t):
+	t.eq(body("> Hello.\n>\n> 1. Open **it**.\n> 2. Play.\n\nAfter."), "\n".join([
+		"<blockquote>", "<p>Hello.</p>", "<ol>", "<li>Open <strong>it</strong>.</li>", "<li>Play.</li>", "</ol>", "</blockquote>", "<p>After.</p>",
+	]), "message")
+
 func test_links_and_odd_characters(t):
 	t.eq(body("Go to [the site](https://example.com/a) & press <Go>."), "<p>Go to <a href=\"https://example.com/a\">the site</a> &amp; press &lt;Go&gt;.</p>", "safe")
 
 func test_the_real_guide_leaves_no_marks_behind(t):
 	var page := body(FileAccess.get_file_as_string("res://HOW-TO-JOIN.md"))
-	for mark in ["**", "`", "](", "\n#", "|"]:
+	for mark in ["**", "`", "](", "\n#", "|", "&gt;"]:
 		t.ok(not page.contains(mark), "left behind: " + mark)
 	t.ok(page.contains("<ol>") and page.contains("<table>"), "steps and a table")
 
@@ -29,5 +34,11 @@ func test_the_real_guide_leaves_no_marks_behind(t):
 func test_the_real_guide_matches_the_program(t):
 	var guide := FileAccess.get_file_as_string("res://HOW-TO-JOIN.md")
 	t.ok(guide.contains("UDP %d" % Session.PORT), "port")
-	for words in ["**Host**", "**Join**", "**Copy**", "**Copy results**", "**Try again**", "## It didn't work"]:
+	for words in ["**Host**", "**Join**", "**Copy**", "**Copy results**", "**Try again**", "**Stop hosting**", "## It didn't work", "## " + ConnectWords.FIREWALL_HELP]:
 		t.ok(guide.contains(words), words)
+
+func test_the_real_guide_points_at_parts_it_has(t):
+	var guide := FileAccess.get_file_as_string("res://HOW-TO-JOIN.md")
+	for part in ["If you're the host", "Why Windows warns you", "What to send your friends", "If you missed the firewall question"]:
+		t.ok(guide.contains("\n## %s\n" % part), "has it: " + part)
+		t.ok(guide.contains("\"%s\"" % part), "points at it: " + part)

@@ -7,12 +7,17 @@ signal leave_pressed
 
 const WIDTH := 330.0
 const MOST_ADDRESSES := 4
+const MOST_TO_COPY := 2
+# Six people fit. Beyond that the list scrolls, so it never pushes the buttons off the window.
+const MOST_LIST_HEIGHT := 210.0
 const ADDRESS_SECONDS := 3.0
 const THANKS_SECONDS := 2.0
 
 var _people := PlainLook.stack([], 6)
+var _list := ScrollContainer.new()
 var _my_fps := PlainLook.label("", PlainLook.SMALL, PlainLook.FAINT)
 var _addresses := PlainLook.stack([], 8)
+var _nobody_yet := PlainLook.paragraph(ConnectWords.NOBODY_YET, PlainLook.SMALL, PlainLook.FAINT)
 var _for_host: VBoxContainer
 var _leave := PlainLook.button("Leave", leave_pressed.emit)
 var _shown_addresses: Array[Dictionary] = []
@@ -21,10 +26,14 @@ var _shown_addresses: Array[Dictionary] = []
 func _init() -> void:
 	custom_minimum_size.x = WIDTH
 	_for_host = PlainLook.stack([
-		PlainLook.label("Address for your friends", PlainLook.NORMAL, PlainLook.AMBER), _addresses, _copy_button("Copy results", _results),
+		PlainLook.label("Address for your friends", PlainLook.NORMAL, PlainLook.AMBER), _addresses, _nobody_yet,
+		_copy_button("Copy results", _results),
 	], 10)
+	_people.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_list.add_child(_people)
 	add_child(PlainLook.stack([
-		PlainLook.label("Who's here", PlainLook.NORMAL, PlainLook.AMBER), _people, _my_fps, _for_host, _leave,
+		PlainLook.label("Who's here", PlainLook.NORMAL, PlainLook.AMBER), _list, _my_fps, _for_host, _leave,
 	], 14))
 	var timer := Timer.new()
 	timer.wait_time = ADDRESS_SECONDS
@@ -42,12 +51,14 @@ func enter() -> void:
 
 func show_people() -> void:
 	for row in _people.get_children():
+		_people.remove_child(row)
 		row.queue_free()
 	for player in Session.looks:
 		_people.add_child(_person(player, Session.looks[player].color))
-	for player in Session.conditions:
-		if not Session.conditions[player].here and not Session.looks.has(player):
-			_people.add_child(_gone(player))
+	for player in who_left(Session.conditions, Session.looks):
+		_people.add_child(_gone(player))
+	_list.custom_minimum_size.y = minf(_people.get_combined_minimum_size().y, MOST_LIST_HEIGHT)
+	_nobody_yet.visible = is_nobody_in_yet(Session.conditions, Session.looks)
 	if Session.conditions.has(Session.me):
 		_my_fps.text = "Your PC: %d frames per second" % roundi(Engine.get_frames_per_second())
 
@@ -69,9 +80,8 @@ func _addresses_changed(found: Array[Dictionary]) -> void:
 		return
 	if not PcAddresses.has_vpn(found):
 		_addresses.add_child(PlainLook.paragraph(ConnectWords.NO_VPN, PlainLook.SMALL, PlainLook.RATINGS.poor))
-	for each in found:
-		if each.from != PcAddresses.SAME_HOUSE:
-			_addresses.add_child(_address(each))
+	for each in found.filter(func(f): return f.from != PcAddresses.SAME_HOUSE).slice(0, MOST_TO_COPY):
+		_addresses.add_child(_address(each))
 	var at_home := PcAddresses.in_the_house(found)
 	if at_home != "":
 		_addresses.add_child(PlainLook.paragraph(ConnectWords.IN_THE_HOUSE % at_home, PlainLook.SMALL, PlainLook.FAINT))
@@ -126,3 +136,12 @@ func _say_copied(button: Button, text: String) -> void:
 	await get_tree().create_timer(THANKS_SECONDS).timeout
 	if is_instance_valid(button):
 		button.text = text
+
+
+static func who_left(conditions: Dictionary, looks: Dictionary) -> Array:
+	return conditions.keys().filter(func(player): return not conditions[player].here and not looks.has(player))
+
+
+# Someone who got in and left again shows that the firewall isn't the trouble.
+static func is_nobody_in_yet(conditions: Dictionary, looks: Dictionary) -> bool:
+	return looks.size() == 1 and who_left(conditions, looks).is_empty()

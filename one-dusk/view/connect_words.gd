@@ -9,8 +9,11 @@ const PORT_IN_USE := "This PC can't host yet. Another copy of the game is probab
 const BAD_ADDRESS := "That doesn't look like an address. It should be four numbers with dots between them, like 26.12.34.56. Ask the host to press Copy and send it to you."
 const NO_ADDRESS := "Type the address the host gave you first. It's four numbers with dots between them, like 26.12.34.56."
 const NO_NAME := "Type your name first, so the others know which box is you."
-const LOST_HOST := "The connection to the host was lost. Either someone's internet dropped out or the host closed the game. Wait a few seconds, then press Try again. You'll get your old box back."
-const NO_VPN := "Turn Radmin VPN on and the address will show up here. Until then, friends in other houses can't join."
+const LOST_HOST := "The connection to the host was lost. Either someone's internet dropped out or the host closed the game. Wait a few seconds, then press Try again. If the host is still running, you'll get your old box back."
+const NO_VPN := "Turn on your VPN (Radmin VPN or Tailscale) and the address will show up here. Until then, friends in other houses can't join."
+# The part of the guide for a host nobody can reach.
+const FIREWALL_HELP := "If you missed the firewall question"
+const NOBODY_YET := "Friends can't reach you? See \"%s\" in the guide." % FIREWALL_HELP
 const IN_THE_HOUSE := "Only for someone in the same house: %s"
 
 
@@ -28,7 +31,7 @@ static func length(seconds: int) -> String:
 static func advice(why: String, address: String) -> String:
 	match why:
 		Session.CANT_REACH:
-			return "Can't reach %s. Check that the host has pressed Host, that Radmin VPN is on for both of you and shows the same network, and that the address is right. If it all is, ask the host to look at \"It didn't work\" in the guide." % address
+			return "Can't reach %s. Check that the host has pressed Host. If nobody has got in yet, ask the host to do \"%s\" in the guide. If others are in, check that your VPN (Radmin VPN or Tailscale) is on and shows the same network as the host's, and that the address is right." % [address, FIREWALL_HELP]
 		Session.OLD_VERSION:
 			return "You and the host have different versions. Ask the host for the zip they're using, unzip it, and open that one instead."
 		Session.ALREADY_STARTED:

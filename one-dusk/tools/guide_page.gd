@@ -2,7 +2,7 @@ extends SceneTree
 
 # Turns HOW-TO-JOIN.md into a page that opens in any browser:
 #   godot_console --headless --path one-dusk -s tools/guide_page.gd -- where/to/write.html
-# Knows only what the guide uses: headings, paragraphs, lists, tables, bold, code and links.
+# Knows only what the guide uses: headings, paragraphs, lists, tables, messages to copy, bold, code and links.
 
 const GUIDE := "res://HOW-TO-JOIN.md"
 const PAGE := """<!DOCTYPE html>
@@ -16,6 +16,7 @@ body { font: 18px/1.6 "Segoe UI", sans-serif; color: #2a2438; background: #fdf8f
 h1, h2 { line-height: 1.25; }
 h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 3px solid #f2a541; }
 li { margin: .5rem 0; }
+blockquote { margin: 1rem 0; padding: .25rem 1.25rem; background: #fff; border: 1px solid #d9cbb8; border-radius: 8px; }
 code { background: #f1e4d0; padding: .1rem .35rem; border-radius: 4px; }
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; vertical-align: top; padding: .6rem; border-bottom: 1px solid #d9cbb8; }
@@ -46,10 +47,14 @@ func _initialize() -> void:
 
 
 static func to_html(markdown: String) -> String:
+	return PAGE.replace("%s", _blocks(markdown.replace("\r", "")))
+
+
+static func _blocks(markdown: String) -> String:
 	var out: Array[String] = []
-	for block in markdown.replace("\r", "").split("\n\n", false):
+	for block in markdown.split("\n\n", false):
 		out.append(_block(block.strip_edges().split("\n", false)))
-	return PAGE.replace("%s", "\n".join(out))
+	return "\n".join(out)
 
 
 static func _block(lines: PackedStringArray) -> String:
@@ -61,6 +66,8 @@ static func _block(lines: PackedStringArray) -> String:
 		return "<h1>%s</h1>" % _inline(lines[0].trim_prefix("# "))
 	if lines[0].begins_with("|"):
 		return _table(lines)
+	if lines[0].begins_with(">"):
+		return "<blockquote>\n%s\n</blockquote>" % _blocks(_swap("\n".join(lines), "(?m)^> ?", ""))
 	if lines[0].begins_with("- "):
 		return _list("ul", lines, "^- ")
 	if lines[0].begins_with("1. "):
