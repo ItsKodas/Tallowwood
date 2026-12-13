@@ -120,3 +120,15 @@ const FOOD_KEEPS_EXTRA_DAYS := 1
 const PICKLE_GOOD_UNTIL_DAY := 999
 const BOARD_DISHES := 2
 const STEP_SECONDS := 0.25
+
+# The yard's smaller rules.
+const MIN_CROWD_PLAYERS := 2
+const MAX_CROWD_PLAYERS := 6
+const RADIO_FROM_SECONDS := 60.0
+const SIGN_ARRIVES_SECONDS := 100.0
+const SIGN_DINERS := 2
+const BELL_HOLD_SECONDS := 60.0
+const BELL_WAIT_SECONDS := 60.0
+const PLATE_PARTS := 3
+const BONUS_EVENING := 2
+const BONUS_DAY := 4

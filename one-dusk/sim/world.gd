@@ -3,6 +3,8 @@ extends RefCounted
 
 const WORKING := ["practice", "prep", "dusk"]
 const PLANNING := ["pause", "prep"]
+const NONSENSE := "That didn't make sense. Give it another go."
+const CREDIT := ["by", "parts_by", "saved_by"]
 const PHASE_SECONDS := {"prep": Tuning.PREP_SECONDS, "dusk": Tuning.DUSK_SECONDS}
 
 var state: Dictionary
@@ -19,6 +21,7 @@ static func start(evening: int, players: Dictionary, removed_job := "") -> World
 	for player in players:
 		world.state.players[player] = {"badge": players[player], "holding": null, "ready": false, "connected": true}
 	Kitchen.setup(world)
+	Yard.setup(world)
 	return world
 
 
@@ -32,6 +35,25 @@ func snapshot() -> Dictionary:
 	return state.duplicate(true)
 
 
+# What every player may see. The full state never leaves the host.
+func view_for_players() -> Dictionary:
+	var view := snapshot()
+	view.erase("removed_job")
+	Yard.hide_secrets(view)
+	if not _credit_is_out():
+		for key in view:
+			if key != "players":
+				_strip_credit(view[key])
+	return view
+
+
+func event_for_players(event: Dictionary) -> Dictionary:
+	var sent := event.duplicate(true)
+	if not _credit_is_out():
+		_strip_credit(sent)
+	return sent
+
+
 func take_events() -> Array[Dictionary]:
 	var taken := _events
 	_events = []
@@ -39,8 +61,13 @@ func take_events() -> Array[Dictionary]:
 
 
 func request(player: String, action: Variant, args: Variant = {}) -> Dictionary:
-	var why := _try(player, action, args)
-	return {"ok": why == "", "why": why}
+	var answer: Variant = _try(player, action, args)
+	return answer if answer is Dictionary else {"ok": answer == "", "why": answer}
+
+
+# For a handler that did what was asked and has something to tell whoever asked.
+static func done_saying(text: String) -> Dictionary:
+	return {"ok": true, "why": text}
 
 
 func set_connected(player: String, connected: bool) -> void:
@@ -74,8 +101,9 @@ func send_event(type: String, details := {}) -> void:
 
 # Each action maps to its handler, the arguments it needs and the phases it's allowed in.
 # A handler is func(world, player, args) -> String: a refusal a player can read, or "" once done.
+# It can also return done_saying(text).
 func _find_action(action: String) -> Dictionary:
-	for table: Dictionary in [_actions(), Kitchen.actions()]:
+	for table: Dictionary in [_actions(), Kitchen.actions(), Yard.actions()]:
 		if table.has(action):
 			return table[action]
 	return {}
@@ -85,14 +113,14 @@ static func _actions() -> Dictionary:
 	return {"ready": {"run": _ready_up, "needs": {"phase": TYPE_STRING}, "phases": PLANNING}}
 
 
-func _try(player: String, action: Variant, args: Variant) -> String:
+func _try(player: String, action: Variant, args: Variant) -> Variant:
 	if not state.players.has(player):
 		return "You're not on the crew."
 	if not state.players[player].connected:
 		return "You've dropped out. Join again to keep going."
 	var found := _find_action(action) if typeof(action) == TYPE_STRING else {}
 	if found.is_empty() or not _has_args(args, found.needs):
-		return "That didn't make sense. Give it another go."
+		return NONSENSE
 	if not state.phase in found.phases:
 		return _wrong_phase()
 	return found.run.call(self, player, args)
@@ -142,6 +170,7 @@ func _phase_seconds() -> float:
 
 func _step(seconds: float) -> void:
 	Kitchen.step(self, seconds)
+	Yard.step(self, seconds)
 	state.now += seconds
 	state.clock += seconds
 	if state.clock >= _phase_seconds() - Tuning.TOLERANCE:
@@ -152,8 +181,10 @@ func _end_phase() -> void:
 	match state.phase:
 		"pause":
 			Kitchen.morning(self)
+			Yard.morning(self)
 			_enter("prep")
 		"prep":
+			Yard.open(self)
 			_enter("dusk")
 		"dusk":
 			_end_day()
@@ -171,3 +202,20 @@ func _end_day() -> void:
 	state.over = state.day >= state.last_day
 	state.day += 1
 	Kitchen.night(self)
+	Yard.night(self)
+
+
+# R21: the bonus day and its pauses. Evening 2 stopping after day 3 doesn't count as reaching it.
+func _credit_is_out() -> bool:
+	if state.evening != Tuning.BONUS_EVENING:
+		return false
+	return state.day > Tuning.BONUS_DAY or (state.day == Tuning.BONUS_DAY and not state.over)
+
+
+static func _strip_credit(value: Variant) -> void:
+	if value is Dictionary:
+		for key in CREDIT:
+			value.erase(key)
+		value.values().map(_strip_credit)
+	elif value is Array:
+		value.map(_strip_credit)

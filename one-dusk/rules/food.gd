@@ -58,9 +58,9 @@ static func strength(crate: Dictionary) -> Dictionary:
 
 
 static func judge(dish: String, parts: Array, splash: Variant, want: String, now: float) -> Dictionary:
-	if not _plate_matches(dish, parts, splash):
+	if not plate_matches(dish, parts, splash):
 		return _verdict("refused")
-	var taste := _plate_strength(parts, splash)
+	var taste := plate_strength(parts, splash)
 	if _want_refuses(want, taste):
 		return _verdict("refused")
 	var flaw := _flaw(dish, parts, taste, now)
@@ -70,7 +70,10 @@ static func judge(dish: String, parts: Array, splash: Variant, want: String, now
 
 
 static func words(crate: Dictionary) -> String:
-	var s := strength(crate)
+	return strength_words(strength(crate))
+
+
+static func strength_words(s: Dictionary) -> String:
 	var said: Array[String] = []
 	var order := Tuning.TASTES.duplicate()
 	order.sort_custom(func(a, b): return s[a] > s[b] or (s[a] == s[b] and Tuning.TASTES.find(a) < Tuning.TASTES.find(b)))
@@ -104,7 +107,7 @@ static func _verdict(result: String, flaw := "") -> Dictionary:
 	return {"result": result, "flaw": flaw, "pay": pay}
 
 
-static func _plate_matches(dish: String, parts: Array, splash: Variant) -> bool:
+static func plate_matches(dish: String, parts: Array, splash: Variant) -> bool:
 	if splash != null and splash.kind != "pickle":
 		return false
 	var kinds := parts.map(func(p): return p.kind)
@@ -124,7 +127,7 @@ static func _part_fits(dish: String, part: Dictionary) -> bool:
 	return part.cooked
 
 
-static func _plate_strength(parts: Array, splash: Variant) -> Dictionary:
+static func plate_strength(parts: Array, splash: Variant) -> Dictionary:
 	var best := {}
 	var crates := parts.duplicate()
 	if splash != null:

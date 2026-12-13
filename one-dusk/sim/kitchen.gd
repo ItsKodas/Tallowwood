@@ -4,6 +4,11 @@ extends RefCounted
 const LOG_HEAT := {"dry_gum": "coals", "dry_pine": "flame", "green_gum": "smoke"}
 const SPOTS := ["shelf", "ground"]
 const NO_FIRE := {"heat": "", "seconds_left": 0.0, "by": []}
+const DISH_TAKES := {
+	"parmy": "A parmy takes chicken, cheese and cooked tomato.",
+	"roll": "A roll takes cooked beef, bread, and cooked tomato or pickle.",
+	"salad": "A salad takes raw creek tomato, pickle and bread.",
+}
 const EMPTY_POT := {"crate": null, "lid": false, "lit_seconds": 0.0, "stirred_until": 0.0}
 
 
@@ -22,12 +27,18 @@ static func actions() -> Dictionary:
 		"set_board": {"run": _set_board, "needs": {"dishes": TYPE_ARRAY}, "phases": World.PLANNING},
 		"open_crock": {"run": _open_crock, "needs": {}, "phases": World.WORKING},
 		"buy": {"run": _buy, "needs": {"item": TYPE_STRING}, "phases": World.WORKING},
+		"plate": {"run": _plate, "needs": {"dish": TYPE_STRING, "crates": TYPE_ARRAY}, "phases": World.WORKING},
+		"taste": {"run": _taste, "needs": {"plate": TYPE_INT}, "phases": World.WORKING},
+		"leave_plate": {"run": _leave_plate, "needs": {}, "phases": World.WORKING},
+		"take_plate": {"run": _take_plate, "needs": {"plate": TYPE_INT}, "phases": World.WORKING},
+		"scrap_plate": {"run": _scrap_plate, "needs": {"plate": TYPE_INT}, "phases": World.WORKING},
 	}
 
 
 static func setup(world: World) -> void:
 	world.state.merge({
 		"crates": {},
+		"plates": {},
 		"beds": {
 			"hill": {"crates": Tuning.HILL_BED_CRATES, "ripeness": 0},
 			"creek": {"crates": Tuning.CREEK_BED_CRATES, "ripeness": 0},
@@ -68,6 +79,8 @@ static func night(world: World) -> void:
 	state.pot.stirred_until = 0.0
 	for crate in state.crates.values():
 		crate.hot_until = 0.0
+	for id in state.plates.keys():
+		remove_plate(state, id)
 
 
 static func step(world: World, seconds: float) -> void:
@@ -357,3 +370,118 @@ static func _buy(world: World, _player: String, args: Dictionary) -> String:
 	state.money -= Tuning.EXTRA_BEEF_COST
 	add_crate(world, Food.make("beef"), "road")
 	return ""
+
+
+# Plates. Each keeps its own copy of what went on it, so it cools by itself.
+
+static func held_plate(state: Dictionary, player: String) -> Variant:
+	var holding: Variant = state.players[player].holding
+	return state.plates[holding.id] if holding != null and holding.what == "plate" else null
+
+
+static func remove_plate(state: Dictionary, id: int) -> void:
+	for player in state.players:
+		var plate: Variant = held_plate(state, player)
+		if plate != null and plate.id == id:
+			state.players[player].holding = null
+	state.plates.erase(id)
+
+
+static func _plate(world: World, player: String, args: Dictionary) -> String:
+	var state := world.state
+	var splash: Variant = args.get("splash")
+	if not args.dish in state.board:
+		return "That's not on tonight's board."
+	if state.players[player].holding != null:
+		return "Your hands are full."
+	if args.crates.size() > Tuning.PLATE_PARTS:
+		return DISH_TAKES[args.dish]
+	var ids: Array = args.crates + ([] if splash == null else [splash])
+	if not ids.all(func(id): return typeof(id) == TYPE_INT):
+		return World.NONSENSE
+	for id in ids:
+		var why := _why_not_usable(state, id, ids.count(id))
+		if why != "":
+			return why
+	if splash != null and state.crates[splash].kind != "pickle":
+		return "Only pickle works as a splash."
+	var parts: Array = args.crates.map(func(id): return state.crates[id].duplicate(true))
+	var splashed: Variant = null if splash == null else state.crates[splash].duplicate(true)
+	if not Food.plate_matches(args.dish, parts, splashed):
+		return DISH_TAKES[args.dish]
+	for id in ids:
+		state.crates[id].portions -= 1
+		if state.crates[id].portions <= 0:
+			remove_crate(state, id)
+	var plate_id := world.new_id()
+	state.plates[plate_id] = {"id": plate_id, "dish": args.dish, "parts": parts, "splash": splashed, "by": [player], "where": ""}
+	_hand_over_plate(state, player, plate_id)
+	return ""
+
+
+static func _why_not_usable(state: Dictionary, id: int, portions: int) -> String:
+	if not state.crates.has(id):
+		return "There's none of that one left."
+	var crate: Dictionary = state.crates[id]
+	if crate.where == "pot":
+		return "That one's in the pot."
+	if crate.where.begins_with("held:"):
+		return "%s's got that one." % crate.where.trim_prefix("held:")
+	if crate.where != "shelf":
+		return "Get it onto the shelf first."
+	return "There isn't enough of that one left." if crate.portions < portions else ""
+
+
+static func _hand_over_plate(state: Dictionary, player: String, id: int) -> void:
+	state.plates[id].where = "held:" + player
+	state.players[player].holding = {"what": "plate", "id": id}
+
+
+# A plate is in reach on the pass or in your own hands.
+static func _why_not_in_reach(state: Dictionary, player: String, id: int) -> String:
+	if not state.plates.has(id):
+		return "That plate's gone."
+	var where: String = state.plates[id].where
+	if where in ["pass", "held:" + player]:
+		return ""
+	return "%s's got that one." % where.trim_prefix("held:")
+
+
+static func _taste(world: World, player: String, args: Dictionary) -> Variant:
+	var why := _why_not_in_reach(world.state, player, args.plate)
+	if why != "":
+		return why
+	var plate: Dictionary = world.state.plates[args.plate]
+	var flaw: String = Food.judge(plate.dish, plate.parts, plate.splash, "", world.state.now).flaw
+	if flaw != "":
+		return World.done_saying(Lines.TASTED[flaw])
+	return World.done_saying("Tastes %s." % Food.strength_words(Food.plate_strength(plate.parts, plate.splash)))
+
+
+static func _leave_plate(world: World, player: String, _args: Dictionary) -> String:
+	var plate: Variant = held_plate(world.state, player)
+	if plate == null:
+		return "You're not carrying a plate."
+	plate.where = "pass"
+	world.state.players[player].holding = null
+	return ""
+
+
+static func _take_plate(world: World, player: String, args: Dictionary) -> String:
+	var state := world.state
+	var why := _why_not_in_reach(state, player, args.plate)
+	if why != "":
+		return why
+	if state.plates[args.plate].where != "pass":
+		return "You've already got that one."
+	if state.players[player].holding != null:
+		return "Your hands are full."
+	_hand_over_plate(state, player, args.plate)
+	return ""
+
+
+static func _scrap_plate(world: World, player: String, args: Dictionary) -> String:
+	var why := _why_not_in_reach(world.state, player, args.plate)
+	if why == "":
+		remove_plate(world.state, args.plate)
+	return why
