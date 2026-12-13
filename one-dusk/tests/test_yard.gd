@@ -145,8 +145,8 @@ func test_everyone_arrives(t):
 				diners[diner.id] = true
 				wants[diner.want] += 1
 	t.near(w.state.clock, 170.0, "clock")
-	t.eq(vehicles.size(), 9, "vehicles"); t.eq(diners.size(), 14, "diners")
-	t.eq(wants, {"smoky": 2, "hearty": 6, "mild": 5, "light": 1}, "the real crowd")
+	t.eq(vehicles.size(), 5, "vehicles"); t.eq(diners.size(), 8, "diners")
+	t.eq(wants, {"smoky": 1, "hearty": 3, "mild": 3, "light": 1}, "the real crowd")
 	t.eq(w.state.yard.coming, [], "nobody left to come")
 
 func test_vehicles_arrive_on_time(t):
@@ -154,13 +154,15 @@ func test_vehicles_arrive_on_time(t):
 	t.eq(w.state.yard.vehicles, [], "nobody before dusk gets going")
 	w.tick(1.0)
 	t.eq(w.state.yard.vehicles.size(), 1, "the first at once"); t.eq(w.state.yard.vehicles[0].square, 0, "on the road")
-	w.tick(20.0)
-	t.eq(w.state.yard.vehicles.size(), 1, "21 s")
+	w.request("Kit", "park", {"vehicle": w.state.yard.vehicles[0].id, "square": 1})
+	w.tick(41.0)
+	t.eq(w.state.yard.vehicles.size(), 1, "42 s")
 	w.tick(1.0)
-	t.eq(w.state.yard.vehicles.size(), 2, "22 s")
+	t.eq(w.state.yard.vehicles.size(), 2, "43 s")
 
 func test_every_crew_size_gets_a_dusk(t):
-	var sizes := {1: 6, 2: 6, 3: 8, 4: 10, 5: 14, 6: 14, 8: 14}
+	var sizes := {1: 6, 2: 6, 3: 8, 4: 10, 5: 12, 6: 14, 8: 14}
+	var first_day := {1: 4, 2: 4, 3: 6, 4: 6, 5: 8, 6: 10, 8: 10}
 	for players in sizes:
 		var crew := {}
 		for i in players:
@@ -171,19 +173,19 @@ func test_every_crew_size_gets_a_dusk(t):
 			var diners := 0
 			for vehicle in w.state.yard.coming:
 				diners += vehicle.wants.size()
-			t.eq(diners, sizes[players], "%d players, day %d" % [players, day + 1])
+			t.eq(diners, first_day[players] if day == 0 else sizes[players], "%d players, day %d" % [players, day + 1])
 			end_dusk(w)
 
 func test_the_crowd_counts_who_is_here_when_the_day_starts(t):
 	var w := World.start(1, CREW)
-	t.eq(w.state.forecast.guess, {"smoky": 5, "hearty": 3, "mild": 5, "light": 1}, "guess for five")
+	t.eq(w.state.forecast.guess, {"smoky": 3, "hearty": 2, "mild": 3, "light": 0}, "guess for five")
 	w.set_connected("Robin", false)
 	everyone_ready(w)
 	t.eq(w.state.phase, "prep", "started without Robin")
-	t.eq(w.state.forecast.guess, {"smoky": 3, "hearty": 3, "mild": 3, "light": 1}, "guess for four")
+	t.eq(w.state.forecast.guess, {"smoky": 2, "hearty": 2, "mild": 2, "light": 0}, "guess for four")
 	w.set_connected("Robin", true)
 	to_dusk(w)
-	t.eq(w.state.yard.coming.size(), 6, "the day keeps its crowd")
+	t.eq(w.state.yard.coming.size(), 4, "the day keeps its crowd")
 
 func test_semi_needs_three_squares(t):
 	var w := dusk()
@@ -314,8 +316,9 @@ func test_orders_are_the_same_every_run(t):
 		var w := dusk()
 		if laid_a_fire:
 			w.request("Alex", "lay_fire", {"logs": FOUR_PINE, "label": ""})
-		w.tick(25.0)
+		w.tick(1.0)
 		w.request("Kit", "park", {"vehicle": w.state.yard.vehicles[0].id, "square": 1})
+		w.tick(44.0)
 		w.request("Kit", "park", {"vehicle": w.state.yard.vehicles[1].id, "square": 4})
 		for diner in w.state.yard.diners:
 			w.request("Kit", "take_order", {"diner": diner.id})
@@ -744,7 +747,7 @@ func test_sign_only_lights_for_the_board(t):
 			["SMOKED BEEF", ["parmy", "roll"], true], ["GOOD FOR KIDS", ["salad", "roll"], false], ["", ["parmy", "roll"], false]]:
 		var w := dusk_with_sign(case[0], case[1])
 		t.eq(w.state.yard.sign, {"line": case[0], "lit": case[2]}, "%s %s" % [case[0], case[1]])
-		t.eq(w.state.yard.coming.size(), 10 if case[2] else 9, "vehicles")
+		t.eq(w.state.yard.coming.size(), 6 if case[2] else 5, "vehicles")
 
 func test_the_sign_brings_two_more(t):
 	var w := dusk_with_sign("HEARTY FEEDS", ["parmy", "roll"])
@@ -966,7 +969,7 @@ func all_keys(value: Variant, found := {}) -> Dictionary:
 	return found
 
 func busy_dusk() -> World:
-	var w := World.start(1, CREW, "cook")
+	var w := World.start(2, CREW, "cook")
 	make_busy(w)
 	return w
 

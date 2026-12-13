@@ -56,6 +56,8 @@ const SIGN_LET_DOWN := "The Sign promised better."
 const REMEMBERED := "You remembered."
 
 const SMOKY_ENOUGH := "Smoky enough."
+const BOILED_DOWN := "Boiled right down."
+const CATCHING := "Catching on the bottom. Give it a stir."
 const TASTED := {
 	"cold": "Gone cold.",
 	"heavy": "That's heavy. Needs something sharp.",

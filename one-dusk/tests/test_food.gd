@@ -46,7 +46,7 @@ func test_chopping_never_changes_the_final_taste(t):
 func test_lid_burning_and_cold(t):
 	var raw := Food.make("tomato", "hill", 1)
 	t.near(Food.cook(raw, "smoke", 60.0, true).bitter, 0.0, "lid blocks smoke")
-	t.near(Food.cook(raw, "flame", 30.0, false, false).bitter, 3.0, "unstirred burns")
+	t.near(Food.cook(raw, "flame", 30.0, false, false).bitter, 1.5, "unstirred burns")
 	var parts := [Food.make("chicken"), Food.make("cheese"), sauce("hill", 2)]
 	t.eq(Food.judge("parmy", parts, null, "mild", 101.0).flaw, "cold", "past hot_until")
 
@@ -109,7 +109,7 @@ func test_smoked_roll_cooked_in_small_steps_still_hits_smoky(t):
 	t.eq(Food.judge("roll", parts, null, "smoky", 0.0).pay, 16, "smoky")
 
 func test_a_few_seconds_of_burning_is_not_nothing(t):
-	t.near(Food.cook(Food.make("tomato", "hill", 1), "flame", 5.0, false, false).bitter, 0.5, "half a point")
+	t.near(Food.cook(Food.make("tomato", "hill", 1), "flame", 10.0, false, false).bitter, 0.5, "half a point")
 
 func hot_beef(fire: String, seconds: float) -> Dictionary:
 	var beef := Food.cook(Food.make("beef"), fire, seconds)
@@ -118,6 +118,13 @@ func hot_beef(fire: String, seconds: float) -> Dictionary:
 
 func parmy_sides() -> Array:
 	return [Food.make("chicken"), Food.make("cheese")]
+
+func test_a_little_less_sweet_still_balances_smoke(t):
+	var beef := hot_beef("smoke", 80.0)
+	for case in [[7.0, ""], [6.9, "harsh"]]:
+		var tomato := sauce("hill", 2)
+		tomato.sweet = case[0]
+		t.eq(Food.judge("roll", [beef, Food.make("bread"), tomato], null, "smoky", 0.0).flaw, case[1], "%s sweet points in 2 kg, against 2 bitter" % case[0])
 
 func test_harsh_when_smoke_has_no_sweet_to_balance_it(t):
 	var parts := [hot_beef("smoke", 80.0), Food.make("bread"), Food.make("pickle")]
@@ -175,7 +182,7 @@ func test_a_trace_of_bitter_has_a_word(t):
 
 func test_steps_match_one_cook_past_the_floor_and_when_sweet_runs_out(t):
 	var hill := Food.make("tomato", "hill", 1)
-	same_crate(t, cook_in_steps(hill, "flame", 100.0, false), Food.cook(hill, "flame", 100.0, false, false), "burn out")
-	t.near(Food.cook(hill, "flame", 100.0, false, false).sweet, 0.0, "sweet gone")
+	same_crate(t, cook_in_steps(hill, "flame", 130.0, false), Food.cook(hill, "flame", 130.0, false, false), "burn out")
+	t.near(Food.cook(hill, "flame", 130.0, false, false).sweet, 0.0, "sweet gone")
 	var beef := Food.make("beef")
 	same_crate(t, cook_in_steps(beef, "smoke", 200.0, true), Food.cook(beef, "smoke", 200.0), "smoke past floor")

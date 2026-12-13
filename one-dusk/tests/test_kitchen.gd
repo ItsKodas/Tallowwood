@@ -268,14 +268,14 @@ func test_unstirred_flame_burns(t):
 	hill_in_pot(w)
 	for i in 300:
 		w.tick(0.1)
-	t.near(potted(w).bitter, 3.0, "bitter"); t.near(potted(w).kg, 2.0, "kg")
+	t.near(potted(w).bitter, 1.5, "bitter"); t.near(potted(w).kg, 2.0, "kg")
 
 func test_one_stir_lasts_ten_seconds(t):
 	var w := prep()
 	hill_in_pot(w)
 	w.request("Sam", "stir", SAUCE)
 	w.tick(15.0)
-	t.near(potted(w).bitter, 0.5, "five seconds unstirred")
+	t.near(potted(w).bitter, 0.25, "five seconds unstirred")
 
 func test_lid_stops_the_cooking_but_heats(t):
 	var w := prep()
@@ -294,7 +294,7 @@ func test_a_crate_is_hot_after_ten_lit_seconds(t):
 		w.tick(0.1)
 	accepted(t, w, "Sam", "pull_pot", SAUCE, "pull")
 	var sauce := held(w, "Sam")
-	t.near(sauce.hot_until, w.state.now + 60.0, "hot for a minute")
+	t.near(sauce.hot_until, w.state.now + 120.0, "hot for two minutes")
 	t.eq(sauce.where, "held:Sam", "in hand"); t.eq(w.state.pots.sauce.crate, null, "pot empty")
 	var quick := prep()
 	hill_in_pot(quick)
@@ -316,7 +316,7 @@ func test_reheating_under_the_lid(t):
 	var w := prep()
 	hill_in_pot(w)
 	w.tick(10.0)
-	w.request("Sam", "pull_pot", SAUCE); w.tick(70.0)
+	w.request("Sam", "pull_pot", SAUCE); w.tick(130.0)
 	t.ok(held(w, "Sam").hot_until < w.state.now, "gone cold")
 	accepted(t, w, "Sam", "load_pot", SAUCE, "back in")
 	var before: Dictionary = potted(w).duplicate(true)
@@ -324,7 +324,7 @@ func test_reheating_under_the_lid(t):
 	w.request("Alex", "feed", {"pot": "sauce", "log": "dry_pine"})
 	w.tick(10.0)
 	accepted(t, w, "Sam", "pull_pot", SAUCE, "out again")
-	t.near(held(w, "Sam").hot_until, w.state.now + 60.0, "hot again")
+	t.near(held(w, "Sam").hot_until, w.state.now + 120.0, "hot again")
 	t.near(held(w, "Sam").kg, before.kg, "kg kept"); t.near(held(w, "Sam").bitter, before.bitter, "bitter kept")
 	t.eq(w.state.pots.sauce.lid, false, "lid comes off with the crate")
 
@@ -349,14 +349,14 @@ func test_food_cools_over_a_dead_fire(t):
 	var w := prep()
 	raw_beef_in_pot(w)
 	burn_for(w, "dry_gum", 20.0)
-	t.eq(w.state.pots.meat.fire.heat, "", "fire's out"); t.near(potted(w, "meat").hot_until, 80.0, "hot in the pot")
+	t.eq(w.state.pots.meat.fire.heat, "", "fire's out"); t.near(potted(w, "meat").hot_until, 140.0, "hot in the pot")
 	w.tick(30.0)
 	w.request("Sam", "pull_pot", MEAT)
-	t.near(held(w, "Sam").hot_until, 80.0, "pulling adds no time")
+	t.near(held(w, "Sam").hot_until, 140.0, "pulling adds no time")
 	w.request("Sam", "load_pot", MEAT)
-	w.tick(31.0)
+	w.tick(91.0)
 	w.request("Sam", "pull_pot", MEAT)
-	t.ok(held(w, "Sam").hot_until < w.state.now, "cold after a minute over a dead fire")
+	t.ok(held(w, "Sam").hot_until < w.state.now, "cold after two minutes over a dead fire")
 
 func test_a_fire_going_out_starts_the_heating_again(t):
 	var w := prep()
@@ -369,7 +369,7 @@ func test_a_fire_going_out_starts_the_heating_again(t):
 	raw_beef_in_pot(swapped)
 	swapped.request("Alex", "feed", {"pot": "meat", "log": "dry_gum"}); swapped.tick(6.0)
 	swapped.request("Alex", "feed", {"pot": "meat", "log": "dry_pine"}); swapped.tick(6.0)
-	t.near(potted(swapped, "meat").hot_until, 72.0, "one fire taking over from another isn't a gap")
+	t.near(potted(swapped, "meat").hot_until, 132.0, "one fire taking over from another isn't a gap")
 
 func test_only_the_burning_part_of_a_step_keeps_food_hot(t):
 	var w := prep()
@@ -377,7 +377,7 @@ func test_only_the_burning_part_of_a_step_keeps_food_hot(t):
 	w.request("Alex", "feed", {"pot": "meat", "log": "dry_gum"})
 	w.tick(0.1)
 	w.tick(50.0)
-	t.near(potted(w, "meat").hot_until, 105.0, "45 seconds of fire, then a minute")
+	t.near(potted(w, "meat").hot_until, 165.0, "45 seconds of fire, then two minutes")
 
 func test_pot_refusals(t):
 	var w := prep()
@@ -420,7 +420,7 @@ func test_two_pots_cook_apart(t):
 	w.request("Sam", "lid", {"pot": "sauce", "on": true})
 	w.tick(20.0)
 	t.near(potted(w).kg, 4.0, "sauce is covered"); t.near(potted(w, "meat").kg, 3.5, "meat isn't"); t.near(potted(w, "meat").smoke_bitter, 1.0, "and smokes")
-	t.near(potted(w).bitter, 0.0, "no smoke in the sauce"); t.near(potted(w).hot_until, 80.0, "both are hot"); t.near(potted(w, "meat").hot_until, 80.0, "both")
+	t.near(potted(w).bitter, 0.0, "no smoke in the sauce"); t.near(potted(w).hot_until, 140.0, "both are hot"); t.near(potted(w, "meat").hot_until, 140.0, "both")
 	w.request("Jo", "feed", {"pot": "meat", "log": "dry_gum"})
 	t.eq(w.state.pots.meat.fire.heat, "coals", "one fire changes"); t.eq(w.state.pots.sauce.fire.heat, "flame", "the other doesn't")
 	w.request("Sam", "lid", {"pot": "sauce", "on": false}); w.request("Sam", "stir", SAUCE)
@@ -453,7 +453,7 @@ func test_fine_burns_and_smokes_twice_as_fast(t):
 	for style in {"": 1.0, "chunky": 1.0, "fine": 2.0}:
 		var speed: float = {"": 1.0, "chunky": 1.0, "fine": 2.0}[style]
 		var burning := chopped_in_pot(style)
-		burning.tick(10.0)
+		burning.tick(20.0)
 		t.near(potted(burning).bitter, speed, "burnt, " + style)
 		var smoking := chopped_in_pot(style, SMOKE_LOGS)
 		smoking.tick(20.0)
@@ -463,12 +463,13 @@ func test_fine_burns_and_smokes_twice_as_fast(t):
 		stirred.tick(10.0)
 		t.near(potted(stirred).bitter, 0.0, "a stir still lasts 10 s, " + style)
 
-func test_chunky_stays_hot_for_two_minutes(t):
-	for style in {"": 60.0, "fine": 60.0, "chunky": 120.0}:
+func test_chunky_stays_hot_for_four_minutes(t):
+	var hot := {"": 120.0, "fine": 120.0, "chunky": 240.0}
+	for style in hot:
 		var w := chopped_in_pot(style, FOUR_GUM)
 		w.tick(10.0)
 		w.request("Sam", "pull_pot", SAUCE)
-		t.near(held(w, "Sam").hot_until - w.state.now, {"": 60.0, "fine": 60.0, "chunky": 120.0}[style], "hot, " + style)
+		t.near(held(w, "Sam").hot_until - w.state.now, hot[style], "hot, " + style)
 
 func test_chop_refusals(t):
 	var w := prep()
@@ -534,16 +535,73 @@ func test_the_pot_says_when_meat_is_smoky_enough(t):
 	w.request("Sam", "load_pot", MEAT)
 	t.eq(w.state.pots.meat.says, "Smoky enough.", "back in for a reheat")
 
-func test_the_pot_says_nothing_about_flame_or_sauce(t):
+func test_only_smoked_meat_is_smoky_enough(t):
 	var w := prep()
 	raw_beef_in_pot(w)
-	light_fire(w, "Alex", FOUR_PINE)
-	w.tick(90.0)
-	t.eq(w.state.pots.sauce.says, "", "burnt isn't smoky")
+	light_fire(w, "Alex", FOUR_PINE, "meat")
+	w.tick(80.0)
+	t.eq(potted(w, "meat").cooked, true, "cooked"); t.near(potted(w, "meat").kg, 2.0, "right through")
+	t.eq(w.state.pots.meat.says, "", "flame-cooked isn't smoky, and meat isn't stirred")
 	var sauce := prep()
 	hill_in_pot(sauce, SMOKE_LOGS)
 	sauce.tick(150.0)
-	t.eq(sauce.state.pots.sauce.says, "", "only meat")
+	t.eq(sauce.state.pots.sauce.says, "Boiled right down.", "sauce never says it's smoky")
+
+const CATCHING := "Catching on the bottom. Give it a stir."
+
+func test_sauce_says_when_it_has_boiled_down(t):
+	var w := prep()
+	hill_in_pot(w, FOUR_GUM)
+	w.tick(49.0)
+	t.eq(w.view_for_players().pots.sauce.says, "", "nearly")
+	w.tick(1.0)
+	t.eq(w.view_for_players().pots.sauce.says, "Boiled right down.", "2 kg")
+	w.tick(100.0)
+	t.eq(w.state.pots.sauce.fire.heat, "", "fire's out"); t.eq(w.state.pots.sauce.says, "Boiled right down.", "still is")
+	w.request("Sam", "pull_pot", SAUCE)
+	t.eq(w.state.pots.sauce.says, "", "empty")
+	w.request("Sam", "load_pot", SAUCE)
+	t.eq(w.state.pots.sauce.says, "Boiled right down.", "back in")
+
+func test_sauce_says_when_it_is_catching(t):
+	var w := prep()
+	hill_in_pot(w)
+	accepted(t, w, "Sam", "stir", SAUCE, "stir")
+	w.tick(9.75)
+	t.eq(w.state.pots.sauce.says, "", "stirred less than 10 s ago")
+	w.tick(0.25)
+	t.eq(w.view_for_players().pots.sauce.says, CATCHING, "10 s"); t.near(potted(w).sweet, 9.0, "and no Sweet lost yet")
+	w.tick(30.0)
+	t.near(potted(w).kg, 2.0, "boiled down"); t.eq(w.state.pots.sauce.says, CATCHING, "that comes first")
+	w.request("Sam", "stir", SAUCE)
+	t.eq(w.state.pots.sauce.says, "Boiled right down.", "a stir settles it")
+	w.tick(10.0)
+	w.request("Sam", "lid", {"pot": "sauce", "on": true})
+	t.eq(w.state.pots.sauce.says, "Boiled right down.", "so does the lid")
+	w.request("Sam", "lid", {"pot": "sauce", "on": false})
+	t.eq(w.state.pots.sauce.says, CATCHING, "until it comes off")
+	w.request("Alex", "feed", {"pot": "sauce", "log": "dry_gum"})
+	t.eq(w.state.pots.sauce.says, "Boiled right down.", "coals don't catch")
+
+func test_catching_shows_before_any_sweet_is_lost(t):
+	for style in ["", "fine", "chunky"]:
+		var w := chopped_in_pot(style)
+		var sweet: float = potted(w).sweet
+		var seen_at := -1.0
+		for i in 80:
+			if seen_at < 0.0 and w.state.pots.sauce.says == CATCHING:
+				seen_at = potted(w).sweet
+			w.tick(0.25)
+		t.ok(seen_at > sweet - 1.0, "never stirred, %s: seen at %s of %s" % [style, seen_at, sweet])
+
+func test_the_fire_going_out_stops_it_catching(t):
+	var w := prep()
+	hill_in_pot(w)
+	w.tick(20.0)
+	t.eq(w.state.pots.sauce.says, CATCHING, "on a flame")
+	w.state.pots.sauce.fire.seconds_left = 1.0
+	w.tick(2.0)
+	t.eq(w.state.pots.sauce.says, "", "out")
 
 
 # Wood and fire.
@@ -624,7 +682,7 @@ func test_last_nights_stir_is_forgotten(t):
 	everyone_ready(w)
 	w.request("Alex", "feed", {"pot": "sauce", "log": "dry_pine"})
 	w.tick(5.0)
-	t.near(potted(w).bitter, before + 0.5, "burns from the start")
+	t.near(potted(w).bitter, before + 0.25, "burns from the start")
 
 func test_nothing_is_hot_the_next_morning(t):
 	var w := late_dusk(30.0)

@@ -46,13 +46,13 @@ const EXTRA_PLANKS_COST := 12
 const FIRE_SECONDS_PER_KG := {"flame": 15.0, "coals": 25.0, "smoke": 40.0}
 const MIN_KG := 2.0
 const SHARP_LOST_PER_KG := 1.0
-const BURN_SECONDS := 10.0
+const BURN_SECONDS := 20.0
 const SMOKE_BITTER_SECONDS := 20.0
 const LID_REHEAT_SECONDS := 10.0
-const HOT_SECONDS := 60.0
+const HOT_SECONDS := 120.0
 const HOT_MIN_LIT_SECONDS := 10.0
 const FINE_COOKS_TIMES := 2.0
-const CHUNKY_HOT_SECONDS := 120.0
+const CHUNKY_HOT_SECONDS := 240.0
 
 const LAID_FIRE_LOGS := 4
 const LAID_FIRE_SECONDS := {"coals": 120.0, "flame": 90.0, "smoke": 160.0}
@@ -78,7 +78,7 @@ const LIGHT_REFUSES_RICH := 3.0
 const HEAVY_RICH := 3.0
 const HEAVY_SHARP_FRACTION := 0.5
 const HARSH_BITTER := 2.0
-const HARSH_SWEET_FACTOR := 2.0
+const HARSH_SWEET_FACTOR := 1.75
 const WATERY_BELOW := 3.0
 
 # Pay.

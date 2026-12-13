@@ -3,14 +3,17 @@ extends RefCounted
 
 const WANTS := ["smoky", "hearty", "mild", "light"]
 const TABLE_CROWD := 12
+const DINERS := {2: 6, 3: 8, 4: 10, 5: 12, 6: 14}
+const FIRST_DAY_DINERS := {2: 4, 3: 6, 4: 6, 5: 8, 6: 10}
+# By how many diners are coming, and whether it's a day with many vehicles.
 const ARRIVAL_ORDER := {
 	false: {
-		2: "s u2 c u1", 3: "s c u2 s c", 4: "s u2 c s u2 c",
-		6: "s u2 c u2 s u1 c u2 s",
+		4: "s c u1", 6: "s u2 c u1", 8: "s c u2 s c", 10: "s u2 c s u2 c",
+		12: "s u2 c s u1 c u2 s", 14: "s u2 c u2 s u1 c u2 s",
 	},
 	true: {
-		2: "s c s u1 s", 3: "s c s s c s", 4: "s u2 s c s c s",
-		6: "s u2 s c s u2 s u1 c s",
+		6: "s c s u1 s", 8: "s c s s c s", 10: "s u2 s c s c s",
+		12: "s u2 s c s u1 s c s", 14: "s u2 s c s u2 s u1 c s",
 	},
 }
 const VEHICLE := {
@@ -60,20 +63,20 @@ const DAYS := {
 
 static func day(evening: int, day_number: int, players: int) -> Dictionary:
 	var data: Dictionary = DAYS[[evening, day_number]]
-	var size := 6 if players == 5 else players  # Five are as busy as six (R38).
-	var crowd := _scale(data.crowd, size)
+	var is_first := evening == 1 and day_number == 1
+	var diners: int = (FIRST_DAY_DINERS if is_first else DINERS)[players]
+	var crowd := _scale(data.crowd, diners)
 	return {
 		"weather": data.weather,
-		"guess": _scale(data.guess, size),
+		"guess": _scale(data.guess, diners),
 		"crowd": crowd,
-		"vehicles": _vehicles(data.many, size, crowd, day_number == 1, evening * 10 + day_number),
+		"vehicles": _vehicles(ARRIVAL_ORDER[data.many][diners], crowd, day_number == 1, evening * 10 + day_number + players * 100),
 		"radio": data.radio,
 	}
 
 
 @warning_ignore("integer_division")
-static func _scale(counts: Array, size: int) -> Dictionary:
-	var diners := size * 2 + 2
+static func _scale(counts: Array, diners: int) -> Dictionary:
 	var out := {}
 	var left := diners
 	var remainders: Array = []
@@ -87,9 +90,9 @@ static func _scale(counts: Array, size: int) -> Dictionary:
 	return out
 
 
-static func _vehicles(many: bool, size: int, crowd: Dictionary, col_wants_hearty: bool, seed_value: int) -> Array:
-	var codes: PackedStringArray = ARRIVAL_ORDER[many][size].split(" ")
-	var seats := _shuffled_seats(crowd, seed_value + size * 100)
+static func _vehicles(order: String, crowd: Dictionary, col_wants_hearty: bool, seed_value: int) -> Array:
+	var codes := order.split(" ")
+	var seats := _shuffled_seats(crowd, seed_value)
 	if col_wants_hearty and seats.has("hearty"):
 		seats.erase("hearty")
 		seats.push_front("hearty")

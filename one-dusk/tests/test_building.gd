@@ -278,9 +278,10 @@ func test_buying_planks_works_in_dusk_too(t):
 # Loose tray boards.
 
 func test_loose_boards_each_dusk_same_every_run(t):
-	var how_many := {2: 2, 3: 2, 4: 4, 5: 4, 6: 4}
-	for players in how_many:
-		for day in [1, 2]:
+	# The first evening's small day 1 hasn't always enough vehicles between Col's and the last.
+	var how_many := {1: {2: 1, 3: 2, 4: 2, 5: 3, 6: 4}, 2: {2: 2, 3: 2, 4: 4, 5: 4, 6: 4}}
+	for day in how_many:
+		for players in how_many[day]:
 			var crew := {}
 			for i in players:
 				crew["P%d" % i] = ""
@@ -290,13 +291,13 @@ func test_loose_boards_each_dusk_same_every_run(t):
 			var coming: Array = w.state.yard.coming
 			var loose: Array = coming.filter(func(v): return v.loose)
 			var note := "%d players, day %d" % [players, day]
-			t.eq(loose.size(), how_many[players], note + " how many")
+			t.eq(loose.size(), how_many[day][players], note + " how many")
 			t.eq(loose.any(func(v): return v.col), false, note + " never Col's")
 			t.eq(loose.has(coming.back()), false, note + " never the last to arrive")
 			var kinds := {}
 			for vehicle in loose:
 				kinds[vehicle.kind] = true
-			t.eq(kinds.size(), 3 if players >= 4 else 2, note + " mixed kinds")
+			t.eq(kinds.size(), mini(loose.size(), 3), note + " mixed kinds")
 			var again := World.start(1, crew)
 			again.state.day = day
 			Yard.morning(again)
@@ -312,7 +313,7 @@ func test_everyone_can_see_who_is_loose_once_they_arrive(t):
 		for vehicle in w.view_for_players().yard.vehicles:
 			seen[vehicle.id] = vehicle.loose
 			every_one_says = every_one_says and vehicle.has("loose")
-	t.eq(seen.values().filter(func(loose): return loose).size(), 4, "four show as loose")
+	t.eq(seen.values().filter(func(loose): return loose).size(), 3, "three show as loose")
 	t.eq(every_one_says, true, "every vehicle says")
 
 func test_the_signs_ute_is_never_loose(t):
@@ -424,7 +425,7 @@ func test_credit_stays_out_of_the_view(t):
 	w.request("Jo", "patch", {"vehicle": parked.id})
 	var view := w.view_for_players()
 	t.eq(view.builds, [{"what": "bench", "cell": BENCH_CELL}], "the build, unsigned")
-	t.eq(view.tonight.patches, [{"vehicle": "ute", "col": false}], "the patch, unsigned")
+	t.eq(view.tonight.patches, [{"vehicle": "caravan", "col": false}], "the patch, unsigned")
 	var event: Dictionary = w.take_events().filter(func(e): return e.type == "patched")[0]
 	t.eq(w.event_for_players(event).has("by"), false, "the event, unsigned")
 	t.eq(w.state.builds[0].by, "Robin", "the host still knows")

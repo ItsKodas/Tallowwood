@@ -85,6 +85,7 @@ static func night(world: World) -> void:
 		if state.pots[pot].fire.heat != "":
 			_put_fire_out(world, pot)
 		state.pots[pot].stirred_until = 0.0
+		_update_message(state, state.pots[pot], state.now)
 	for crate in state.crates.values():
 		crate.hot_until = 0.0
 	for id in state.plates.keys():
@@ -102,6 +103,7 @@ static func step(world: World, seconds: float) -> void:
 		pot.fire.seconds_left -= burning
 		if pot.fire.seconds_left <= Tuning.TOLERANCE:
 			_put_fire_out(world, name)
+		_update_message(world.state, pot, world.state.now + seconds)
 
 
 # Crates, for any action file.
@@ -245,7 +247,7 @@ static func _load_pot(world: World, player: String, args: Dictionary) -> String:
 	credit(crate, player)
 	pot.merge(EMPTY_POT, true)
 	pot.crate = crate.id
-	pot.says = _what_the_pot_says(crate)
+	_update_message(state, pot, state.now)
 	return ""
 
 
@@ -274,6 +276,7 @@ static func _lid(world: World, _player: String, args: Dictionary) -> String:
 	if pot.lid == args.on:
 		return "The lid's already %s." % ("on" if args.on else "off")
 	pot.lid = args.on
+	_update_message(world.state, pot, world.state.now)
 	return ""
 
 
@@ -289,6 +292,7 @@ static func _stir(world: World, player: String, args: Dictionary) -> String:
 	if pot.fire.heat == "":
 		return "There's no fire under the pot."
 	pot.stirred_until = state.now + Tuning.STIR_SECONDS
+	_update_message(state, pot, state.now)
 	credit(state.crates[pot.crate], player)
 	return ""
 
@@ -304,12 +308,24 @@ static func _cook_pot(state: Dictionary, pot: Dictionary, seconds: float) -> voi
 	if pot.lit_seconds >= Tuning.HOT_MIN_LIT_SECONDS - Tuning.TOLERANCE:
 		crate.hot_until = state.now + seconds + Food.stays_hot_for(crate)
 	state.crates[pot.crate] = crate
-	pot.says = _what_the_pot_says(crate)
 
 
-# Anyone can see this without tasting (R37).
-static func _what_the_pot_says(crate: Dictionary) -> String:
-	return Lines.SMOKY_ENOUGH if crate.kind == "beef" and Food.is_smoky(crate) else ""
+# Anyone can see this without tasting (R37, R46).
+static func _update_message(state: Dictionary, pot: Dictionary, now: float) -> void:
+	pot.says = "" if pot.crate == null else _what_the_pot_says(pot, state.crates[pot.crate], now)
+
+
+static func _what_the_pot_says(pot: Dictionary, crate: Dictionary, now: float) -> String:
+	if crate.kind == "beef":
+		return Lines.SMOKY_ENOUGH if Food.is_smoky(crate) else ""
+	if _is_catching(pot, now):
+		return Lines.CATCHING
+	return Lines.BOILED_DOWN if crate.kg <= Tuning.MIN_KG + Tuning.TOLERANCE else ""
+
+
+# A stir lasts 10 s, so this starts as soon as it wears off. Sauce nobody has stirred yet is catching from the start.
+static func _is_catching(pot: Dictionary, now: float) -> bool:
+	return pot.fire.heat == "flame" and not pot.lid and pot.stirred_until <= now + Tuning.TOLERANCE
 
 
 # Wood and fire.
@@ -349,7 +365,7 @@ static func _light(world: World, _player: String, args: Dictionary) -> String:
 	for bundle in state.rack:
 		if bundle.id == args.fire:
 			state.rack.erase(bundle)
-			_burn(state.pots[args.pot], bundle.heat, Tuning.LAID_FIRE_SECONDS[bundle.heat], bundle.by)
+			_burn(state, state.pots[args.pot], bundle.heat, Tuning.LAID_FIRE_SECONDS[bundle.heat], bundle.by)
 			return ""
 	return "That fire isn't on the rack."
 
@@ -363,18 +379,19 @@ static func _feed(world: World, player: String, args: Dictionary) -> String:
 	if state.wood[args.log] <= 0:
 		return _not_enough(args.log)
 	state.wood[args.log] -= 1
-	_burn(state.pots[args.pot], LOG_HEAT[args.log], Tuning.EVERYDAY_LOG_SECONDS, [player])
+	_burn(state, state.pots[args.pot], LOG_HEAT[args.log], Tuning.EVERYDAY_LOG_SECONDS, [player])
 	return ""
 
 
 # The same heat adds its time. A different heat takes over and the old time is lost.
-static func _burn(pot: Dictionary, heat: String, seconds: float, by: Array) -> void:
+static func _burn(state: Dictionary, pot: Dictionary, heat: String, seconds: float, by: Array) -> void:
 	if pot.fire.heat != heat:
 		pot.fire = NO_FIRE.duplicate(true)
 		pot.fire.heat = heat
 	pot.fire.seconds_left += seconds
 	for player in by:
 		credit(pot.fire, player)
+	_update_message(state, pot, state.now)
 
 
 static func _put_fire_out(world: World, pot: String) -> void:
