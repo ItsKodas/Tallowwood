@@ -65,6 +65,14 @@ func test_setting_aside(t):
 		t.eq(Saves.read(FOLDER + "a.save.old"), {"day": 2}, "but not lost" + ending)
 	t.eq(Saves.set_aside(FOLDER + "b.save"), OK, "nothing to set aside")
 
+func test_setting_aside_a_cut_off_file_keeps_the_good_old_one(t):
+	Saves.write(FOLDER + "a.save", {"day": 2})
+	Saves.set_aside(FOLDER + "a.save")
+	FileAccess.open(FOLDER + "a.save.new", FileAccess.WRITE).store_string("half a fi")
+	t.eq(Saves.set_aside(FOLDER + "a.save"), OK, "set aside")
+	t.eq(Saves.read(FOLDER + "a.save.old"), {"day": 2}, "the good one is still there")
+	t.ok(not FileAccess.file_exists(FOLDER + "a.save.new"), "the cut-off one is gone")
+
 func test_objects_are_never_loaded(t):
 	var file := FileAccess.open(FOLDER + "a.save", FileAccess.WRITE)
 	file.store_var({"day": RefCounted.new()}, true)

@@ -48,12 +48,13 @@ static func read(path: String) -> Dictionary:
 
 # Keeps a file but stops offering it.
 static func set_aside(path: String) -> Error:
-	for file in [path + NEW, path]:
-		if FileAccess.file_exists(file):
-			var error := DirAccess.rename_absolute(file, path + OLD)
-			if error != OK:
-				return error
-	return OK
+	keep_only_copy(path)
+	var error := OK
+	if FileAccess.file_exists(path + NEW):
+		error = DirAccess.remove_absolute(path + NEW)
+	if error == OK and FileAccess.file_exists(path):
+		error = DirAccess.rename_absolute(path, path + OLD)
+	return error
 
 
 # store_var writes how long the rest is, then the rest.

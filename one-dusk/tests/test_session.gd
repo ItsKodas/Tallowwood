@@ -726,6 +726,30 @@ func test_a_failed_save_is_tried_again(t):
 	t.eq(sam.carry_on(1, 2), OK, "carry on")
 	t.eq(sam.world.snapshot(), start_of_day, "from the start of that day")
 
+func test_leaving_tries_a_failed_save_once_more(t):
+	var blocked := FOLDER + "Sam/evening_1_day_2.save.new"
+	for is_still_blocked in [true, false]:
+		var sam := hosting()
+		sam.start_evening(1, {"Sam": "cook"})
+		sam.ask("ready", {"phase": "pause"})
+		sam.world.tick(Tuning.PREP_SECONDS + Tuning.DUSK_SECONDS)
+		var start_of_day: Dictionary = sam.world.snapshot()
+		DirAccess.make_dir_absolute(blocked)
+		run(0.1)
+		t.eq(sam.saved_days().map(func(d): return d.day), [1], "couldn't save day 2")
+		if not is_still_blocked:
+			DirAccess.remove_absolute(blocked)
+		sam.leave()
+		t.eq([sam.me, sam.world], ["", null], "left either way")
+		sam.host({"name": "Sam"}, _port)
+		if is_still_blocked:
+			t.eq(sam.saved_days().map(func(d): return d.day), [1], "still couldn't")
+			DirAccess.remove_absolute(blocked)
+		else:
+			t.eq(sam.carry_on(1, 2), OK, "saved on the way out")
+			t.eq(sam.world.snapshot(), start_of_day, "from the start of that day")
+		sam.leave()
+
 
 # Testing help stays off.
 

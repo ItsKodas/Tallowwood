@@ -99,6 +99,8 @@ func join(address: String, look: Dictionary, port := PORT) -> Error:
 
 
 func leave() -> void:
+	if not _unsaved.is_empty():
+		_try_to_save()
 	if _link != null:
 		_link.close()
 	_link = null
