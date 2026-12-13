@@ -1,7 +1,10 @@
 const SESSION := preload("res://net/session.gd")
-const FOLDER := "user://test_session/"
 const STEP := 0.05
 const CREW := {"Sam": "cook", "Alex": "grower", "Jo": "yard_boss"}
+
+# Each test run has its own folder and ports, so two runs on one PC don't trip over each other.
+static var FOLDER := "user://test_session_%d/" % OS.get_process_id()
+static var _next_port := 26000 + OS.get_process_id() / 4 % 220 * 100
 
 
 # The internet between a player and the host: passes everything on, this many milliseconds later.
@@ -33,8 +36,6 @@ class SlowLine:
 			next[1].put_packet(next[2])
 
 
-static var _next_port := 25100
-
 var _port := 0
 var _sessions := []
 var _seen := {}
@@ -44,23 +45,29 @@ var _lines := []
 func _init() -> void:
 	_next_port += 1
 	_port = _next_port
-	DirAccess.make_dir_recursive_absolute(FOLDER)
-	for folder in DirAccess.get_directories_at(FOLDER):
-		for file in DirAccess.get_files_at(FOLDER + folder):
-			DirAccess.remove_absolute(FOLDER + folder + "/" + file)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		for session in _sessions:
 			session.leave()
 			session.free()
+		remove_folder(FOLDER)
+
+static func remove_folder(folder: String) -> void:
+	if not DirAccess.dir_exists_absolute(folder):
+		return
+	for inner in DirAccess.get_directories_at(folder):
+		remove_folder(folder + inner + "/")
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder + file)
+	DirAccess.remove_absolute(folder)
 
 # A session as if on this person's own PC. Everything it signals ends up in _seen.
 func pc(owner: String) -> Node:
 	var session := SESSION.new()
 	session.folder = FOLDER + owner + "/"
 	_sessions.append(session)
-	var seen := {"joined": [], "looks": [], "views": [], "events": [], "answers": [], "moves": [], "could_not_join": [], "lost_host": 0}
+	var seen := {"joined": [], "looks": [], "views": [], "events": [], "answers": [], "moves": [], "conditions": [], "could_not_join": [], "lost_host": 0}
 	_seen[session] = seen
 	session.joined.connect(func(player, position, facing): seen.joined.append([player, position, facing]))
 	session.looks_changed.connect(func(looks): seen.looks.append(looks))
@@ -68,6 +75,7 @@ func pc(owner: String) -> Node:
 	session.event.connect(func(e): seen.events.append(e))
 	session.answered.connect(func(ok, why): seen.answers.append([ok, why]))
 	session.player_moved.connect(func(player, position, facing): seen.moves.append([player, position, facing]))
+	session.conditions_changed.connect(func(conditions): seen.conditions.append(conditions))
 	session.could_not_join.connect(func(why): seen.could_not_join.append(why))
 	session.lost_host.connect(func(): seen.lost_host += 1)
 	return session
@@ -150,6 +158,34 @@ func listen(peer: ENetMultiplayerPeer, seconds := 0.5) -> Array:
 		run(STEP)
 	return heard
 
+# A host that says only what the test tells it to.
+func fake_host() -> ENetConnection:
+	var host := ENetConnection.new()
+	host.create_host_bound("*", _port, 4, 2)
+	return host
+
+# True once someone has connected.
+func serve(host: ENetConnection, seconds: float) -> bool:
+	var connected := false
+	for i in ceili(seconds / STEP):
+		connected = host.service()[0] == ENetConnection.EVENT_CONNECT or connected
+		run(STEP)
+	return connected
+
+func tell(host: ENetConnection, kind: String, body: Dictionary) -> void:
+	host.broadcast(0, Messages.pack(kind, body), ENetPacketPeer.FLAG_RELIABLE)
+	serve(host, 0.5)
+
+# From inside this signal, the session does this. Returns what it had signalled by then.
+func when(session: Node, signal_name: String, act: Callable) -> Array:
+	var seen: Dictionary = _seen[session]
+	var by_then := []
+	session.connect(signal_name, func(..._args):
+		if by_then.is_empty():
+			by_then.append(str(seen))
+			act.call())
+	return by_then
+
 func hello(session: Node, player: String, token: String) -> PackedByteArray:
 	return Messages.pack("hello", {"version": session.version, "token": token, "look": {"name": player}})
 
@@ -195,6 +231,23 @@ func test_people_in_the_lobby_see_each_other_walk(t):
 	t.eq(_seen[sam].moves.back(), ["Alex", Vector2(9.0, 16.0), 0.0], "Sam sees Alex, kept on the map")
 	t.ok(_seen[alex].moves.all(func(m): return m[0] != "Alex"), "never told about yourself")
 
+func test_a_lost_welcome_shows_no_ghosts(t):
+	var host := fake_host()
+	var alex := pc("Alex")
+	alex.join("127.0.0.1", {"name": "Alex"}, _port)
+	t.ok(serve(host, 1.0), "connected")
+	var places := {"Sam": Vector3(1, 2, 0), "Alex": Vector3(3, 4, 0), "Jo": Vector3(5, 6, 0)}
+	tell(host, "places", {"places": places})
+	t.eq(_seen[alex].moves, [], "before the welcome")
+	tell(host, "welcome", {"player": "Alex", "position": Vector2(3, 4), "facing": 0.0})
+	tell(host, "places", {"places": places})
+	t.eq(alex.me, "Alex", "welcome")
+	t.eq(_seen[alex].moves, [], "before the looks")
+	tell(host, "looks", {"looks": {"Sam": Looks.clean({"name": "Sam"}), "Alex": Looks.clean({"name": "Alex"})}})
+	tell(host, "places", {"places": places})
+	t.eq(_seen[alex].moves, [["Sam", Vector2(1, 2), 0.0]], "not me, and not Jo, whose look isn't here yet")
+	host.destroy()
+
 func test_wrong_version_refused(t):
 	hosting()
 	var old := pc("Alex")
@@ -218,15 +271,12 @@ func test_unreachable_host_gives_up(t):
 	t.eq(_seen[alex].lost_host, 0, "never had a host")
 
 func test_host_that_never_answers_gives_up(t):
-	var silent := ENetMultiplayerPeer.new()
-	silent.create_server(_port)
+	var silent := fake_host()
 	var alex := pc("Alex")
 	alex.join("127.0.0.1", {"name": "Alex"}, _port)
-	for i in 202:
-		silent.poll()
-		run(STEP)
+	t.ok(serve(silent, 10.1), "connected")
 	t.eq(_seen[alex].could_not_join, ["Can't reach them."], "gave up")
-	silent.close()
+	silent.destroy()
 
 func test_a_full_crew_is_full(t):
 	hosting()
@@ -423,6 +473,132 @@ func test_a_frozen_host_window_drops_nobody(t):
 	for player in CREW:
 		t.ok(all[0].world.state.players[player].connected, player)
 
+func test_the_news_can_be_heard_again_after_dropping_out(t):
+	var all := playing()
+	all[0].world.tick(Tuning.RADIO_FROM_SECONDS)
+	all[2].ask("answer_radio")
+	run(0.1, [all[2], all[0]])
+	all[2].set_process(false)
+	t.ok(all[0].world.state.forecast.heard_by == "Jo", "Jo caught it")
+	var again := joining("Jo")
+	again.ask("answer_radio")
+	wait_for(func(): return not _seen[again].answers.is_empty())
+	t.eq(_seen[again].answers, [[true, all[0].world.state.forecast.radio]], "the news")
+
+
+# Leaving, hosting and joining from inside a signal.
+
+func test_leaving_from_any_signal_while_playing(t):
+	for leaver in [0, 1]:
+		for signal_name in ["looks_changed", "state_changed", "event", "answered", "player_moved", "conditions_changed"]:
+			var all := playing()
+			var session: Node = all[leaver]
+			var note := "%s, %s" % [session.me, signal_name]
+			var by_then := when(session, signal_name, session.leave)
+			all[2].change_look({"color": "pink"})
+			for i in 2:
+				all[0].world.send_event("fire_out")
+				session.ask("take", {"crate": -1})
+			run(1.2)
+			t.eq(by_then, [str(_seen[session])], note + ": nothing after leaving")
+			t.eq([session.me, session.looks, session.world], ["", {}, null], note + ": left")
+			t.eq(_seen[session].could_not_join, [], note + ": it had joined")
+			if leaver == 1:
+				t.eq(all[0].world.state.players.Alex.connected, false, note + ": the host knows")
+			for other in all:
+				other.leave()
+
+func test_leaving_the_lobby_from_conditions_changed(t):
+	for leaver in [0, 1]:
+		var all := [hosting(), joining("Alex"), joining("Jo")]
+		var session: Node = all[leaver]
+		var note: String = session.me
+		var by_then := when(session, "conditions_changed", session.leave)
+		run(2.4)
+		t.eq(by_then, [str(_seen[session])], note + ": nothing after leaving")
+		t.eq([session.me, session.looks, session.conditions], ["", {}, {}], note + ": left")
+		if leaver == 1:
+			t.eq([all[0].conditions.Alex.here, all[0].conditions.Alex.drops], [false, 0], "the host knows, and it's no drop")
+		for other in all:
+			other.leave()
+
+func test_hosting_again_from_conditions_changed_starts_afresh(t):
+	var sam := hosting()
+	joining("Alex")
+	run(3.0)
+	var port := _port
+	when(sam, "conditions_changed", func(): sam.host({"name": "Kit"}, port + 50))
+	run(1.2)
+	_seen[sam].conditions.clear()
+	run(1.2)
+	t.eq(_seen[sam].conditions.map(func(c): return c.keys()), [["Kit"]], "only the new lobby")
+	t.ok(sam.conditions.Kit.seconds <= 2, "counted from the start, not %d s" % sam.conditions.Kit.seconds)
+
+func test_leaving_as_soon_as_you_are_in(t):
+	var sam := pc("Sam")
+	var by_then := when(sam, "joined", sam.leave)
+	sam.host({"name": "Sam"}, _port)
+	run(0.5)
+	t.eq(by_then, [str(_seen[sam])], "host")
+	t.eq(sam.me, "", "the host left")
+	var kit := hosting("Kit")
+	var alex := pc("Alex")
+	by_then = when(alex, "joined", alex.leave)
+	join_again(alex, "Alex")
+	run(0.5)
+	t.eq(by_then, [str(_seen[alex])], "player")
+	t.eq(kit.looks.keys(), ["Kit"], "nobody else in the lobby")
+
+func test_leaving_while_carrying_on(t):
+	for signal_name in ["joined", "looks_changed"]:
+		var all := playing()
+		for session in all:
+			session.leave()
+		var sam := hosting()
+		joining("Alex")
+		var by_then := when(sam, signal_name, sam.leave)
+		sam.carry_on(1, 1)
+		run(0.5)
+		t.eq(by_then, [str(_seen[sam])], signal_name + ": nothing after leaving")
+		t.eq([sam.me, sam.world], ["", null], signal_name + ": left")
+
+func test_playing_on_from_lost_host(t):
+	for goes_quiet in [false, true]:
+		var all := playing()
+		var port := _port
+		when(all[1], "lost_host", func(): all[1].host({"name": "Alex"}, port + 50))
+		when(all[2], "lost_host", func(): all[2].join("127.0.0.1", {"name": "Jo"}, port + 50))
+		if goes_quiet:
+			run(8.5, all.slice(1))
+		else:
+			all[0].leave()
+		wait_for(func(): return all[1].looks.size() == 2, all.slice(1))
+		t.eq(all[1].looks.keys(), ["Alex", "Jo"], "a new lobby, quiet: %s" % goes_quiet)
+		t.eq(all[2].me, "Jo", "joined it")
+		for session in all:
+			t.eq(_seen[session].could_not_join, [], "nobody was turned away")
+			session.leave()
+
+func test_trying_again_from_could_not_join(t):
+	hosting()
+	var port := _port
+	var alex := pc("Alex")
+	var right_version: String = alex.version
+	alex.version = "0.old"
+	when(alex, "could_not_join", func():
+		alex.version = right_version
+		alex.join("127.0.0.1", {"name": "Alex"}, port))
+	join_again(alex, "Alex")
+	wait_for(func(): return alex.me != "")
+	t.eq(alex.me, "Alex", "joined the second time")
+	var jo := pc("Jo")
+	when(jo, "could_not_join", func(): jo.host({"name": "Jo"}, port + 50))
+	jo.join("127.0.0.1", {"name": "Jo"}, port + 50)
+	run(10.5)
+	t.eq([jo.me, jo.is_host()], ["Jo", true], "hosts instead")
+	t.eq(_seen[jo].could_not_join.size(), 1, "told once")
+
+
 # Windows refuses to send at all while a VPN or Wi-Fi reconnects. Nothing can ever be sent to 240.0.0.1,
 # so having it as a peer makes sending fail again and again.
 func test_failed_sends_do_not_end_the_evening(t):
@@ -528,7 +704,7 @@ func test_tokens_are_never_sent(t):
 
 func test_everyone_sees_the_same_conditions(t):
 	var sam := hosting()
-	var line := SlowLine.new(_port + 2000, _port, 60)
+	var line := SlowLine.new(_port + 50, _port, 60)
 	_lines.append(line)
 	var alex := pc("Alex")
 	alex.join("127.0.0.1", {"name": "Alex"}, line.port)
@@ -680,6 +856,61 @@ func test_only_someone_from_that_evening_can_carry_it_on(t):
 	sam.host({"name": "Sam"}, _port)
 	t.eq(sam.carry_on(1, 1), ERR_UNAUTHORIZED, "not one of them")
 	t.eq(sam.world, null, "nothing started")
+
+func test_a_failed_save_is_tried_again(t):
+	var sam := hosting()
+	sam.start_evening(1, {"Sam": "cook"})
+	sam.world.tick(0.1)
+	sam.ask("ready", {"phase": "pause"})
+	sam.world.tick(Tuning.PREP_SECONDS + Tuning.DUSK_SECONDS)
+	run(0.1)
+	t.eq(sam.saved_days().map(func(d): return d.day), [2, 1], "the first time through")
+	sam.leave()
+
+	sam.host({"name": "Sam"}, _port)
+	sam.start_evening(1, {"Sam": "fire"})
+	sam.ask("ready", {"phase": "pause"})
+	sam.world.tick(Tuning.PREP_SECONDS + Tuning.DUSK_SECONDS)
+	var start_of_day: Dictionary = sam.world.snapshot()
+	var blocked := FOLDER + "Sam/evening_1_day_2.save.new"
+	DirAccess.make_dir_absolute(blocked)
+	run(0.1)
+	t.eq(sam.saved_days().map(func(d): return d.day), [1], "the first time's day 2 isn't offered as this one")
+	sam.ask("set_board", {"dishes": ["parmy", "salad"]})
+	sam.ask("ready", {"phase": "pause"})
+	run(1.0)
+	t.eq(sam.world.state.phase, "prep", "the evening goes on")
+	DirAccess.remove_absolute(blocked)
+	run(6.0)
+	t.eq(sam.saved_days().map(func(d): return d.day), [2, 1], "saved in the end")
+	sam.leave()
+	sam.host({"name": "Sam"}, _port)
+	t.eq(sam.carry_on(1, 2), OK, "carry on")
+	t.eq(sam.world.snapshot(), start_of_day, "from the start of that day")
+
+func test_leaving_tries_a_failed_save_once_more(t):
+	var blocked := FOLDER + "Sam/evening_1_day_2.save.new"
+	for is_still_blocked in [true, false]:
+		var sam := hosting()
+		sam.start_evening(1, {"Sam": "cook"})
+		sam.ask("ready", {"phase": "pause"})
+		sam.world.tick(Tuning.PREP_SECONDS + Tuning.DUSK_SECONDS)
+		var start_of_day: Dictionary = sam.world.snapshot()
+		DirAccess.make_dir_absolute(blocked)
+		run(0.1)
+		t.eq(sam.saved_days().map(func(d): return d.day), [1], "couldn't save day 2")
+		if not is_still_blocked:
+			DirAccess.remove_absolute(blocked)
+		sam.leave()
+		t.eq([sam.me, sam.world], ["", null], "left either way")
+		sam.host({"name": "Sam"}, _port)
+		if is_still_blocked:
+			t.eq(sam.saved_days().map(func(d): return d.day), [1], "still couldn't")
+			DirAccess.remove_absolute(blocked)
+		else:
+			t.eq(sam.carry_on(1, 2), OK, "saved on the way out")
+			t.eq(sam.world.snapshot(), start_of_day, "from the start of that day")
+		sam.leave()
 
 
 # Testing help stays off.

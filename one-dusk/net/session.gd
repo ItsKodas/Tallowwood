@@ -22,6 +22,7 @@ const STRANGER_SECONDS := 5.0
 const VIEW_SECONDS := 0.2
 const PLACE_SECONDS := 0.05
 const CONDITIONS_SECONDS := 1.0
+const SAVE_AGAIN_SECONDS := 5.0
 const START_PLACE := {"position": Vector2(12.0, 7.0), "facing": 0.0}
 const CANT_REACH := "Can't reach them."
 const OLD_VERSION := "You've got an older version. Ask for the new zip."
@@ -59,9 +60,12 @@ var _waits := {}
 var _tokens := {}
 var _peer_of := {}
 var _strangers := {}
-var _has_news := false
-var _saved_day := 0
 var _attendance := Attendance.new()
+var _has_news := false
+# The day whose start is safely on disk, and a newer one that isn't yet.
+var _saved_day := 0
+var _unsaved := {}
+var _is_old_save_gone := false
 
 
 func _process(delta: float) -> void:
@@ -101,6 +105,8 @@ func join(address: String, look: Dictionary, port := PORT) -> Error:
 
 
 func leave() -> void:
+	if not _unsaved.is_empty():
+		_try_to_save()
 	if _link != null:
 		_link.close()
 	_link = null
@@ -110,7 +116,7 @@ func leave() -> void:
 	_attendance = Attendance.new()
 	world = null
 	_join_seconds_left = 0.0
-	for list in [_places, _answers, _waits, _tokens, _peer_of, _strangers]:
+	for list in [_places, _answers, _waits, _tokens, _peer_of, _strangers, _unsaved]:
 		list.clear()
 	_has_news = false
 	_saved_day = 0
@@ -147,6 +153,7 @@ func move(position: Vector2, facing: float) -> void:
 
 
 # Called by _process. Tests call it to make time pass faster.
+# Anyone hearing a signal may leave, host or join. Then _link changes, and whatever was going on must stop.
 func step(seconds: float) -> void:
 	var link := _link
 	if link == null:
@@ -179,7 +186,7 @@ func start_evening(evening: int, badges: Dictionary) -> Error:
 		crew[player] = badges[player]
 	world = World.start(evening, crew)
 	_has_news = true
-	_save_new_day()
+	_save_new_day(0.0)
 	return OK
 
 
@@ -214,12 +221,16 @@ func carry_on(evening: int, day: int) -> Error:
 
 
 func _step_host(seconds: float) -> void:
+	var link := _link
 	_drop_strangers(seconds)
 	if world != null:
 		world.tick(seconds * test_speed)
-		_save_new_day()
+		_save_new_day(seconds)
 		_send_news(seconds)
-	_give_answers()
+	if _link == link:
+		_give_answers()
+	if _link != link:
+		return
 	if _is_time("places", seconds, PLACE_SECONDS):
 		_send_places()
 	_attendance.count(seconds)
@@ -237,6 +248,7 @@ func _do_request(player: String, request: Dictionary) -> void:
 
 
 func _send_news(seconds: float) -> void:
+	var link := _link
 	var events := world.take_events().map(world.event_for_players)
 	if not _is_time("view", seconds, VIEW_SECONDS):
 		if not _has_news and events.is_empty():
@@ -249,7 +261,8 @@ func _send_news(seconds: float) -> void:
 		_tell_everyone("events", {"events": events})
 	state_changed.emit(view)
 	for e in events:
-		event.emit(e)
+		if _link == link:
+			event.emit(e)
 
 
 func _send_places() -> void:
@@ -288,8 +301,8 @@ func _welcome(player: String) -> void:
 	_link.send([_peer_of[player]], "welcome", {
 		"player": player, "position": _places[player].position, "facing": _places[player].facing,
 	})
-	_share_looks()
 	_has_news = true
+	_share_looks()
 
 
 func _share_looks() -> void:
@@ -381,17 +394,32 @@ func _forget(player: String, dropped: bool) -> void:
 
 # Saving.
 
-# Once every pause, before anyone has done anything in it.
-func _save_new_day() -> void:
-	if world.state.phase != "pause" or world.state.day == _saved_day:
-		return
-	_saved_day = world.state.day
-	var error := Saves.write(_path(world.state.evening, world.state.day), {
-		"version": version, "saved_at": Time.get_unix_time_from_system(),
-		"state": world.snapshot(), "looks": looks, "tokens": _tokens,
-	})
+# Every pause, as it was before anyone did anything in it, even if it takes a few tries to write.
+func _save_new_day(seconds: float) -> void:
+	var day: int = world.state.day
+	if world.state.phase == "pause" and day != _saved_day and (_unsaved.is_empty() or _unsaved.state.day != day):
+		_unsaved = {
+			"version": version, "saved_at": Time.get_unix_time_from_system(),
+			"state": world.snapshot(), "looks": looks.duplicate(true), "tokens": _tokens.duplicate(),
+		}
+		_waits.save = 0.0
+		_is_old_save_gone = false
+	if not _unsaved.is_empty() and _is_time("save", seconds, SAVE_AGAIN_SECONDS):
+		_try_to_save()
+
+
+# The last time through this day goes first. If it stayed and this save failed, it would look like this one.
+func _try_to_save() -> void:
+	var path := _path(_unsaved.state.evening, _unsaved.state.day)
+	var error := OK if _is_old_save_gone else Saves.set_aside(path)
+	if error == OK:
+		_is_old_save_gone = true
+		error = Saves.write(path, _unsaved)
 	if error != OK:
 		push_warning("Couldn't save the evening: %s" % error_string(error))
+		return
+	_saved_day = _unsaved.state.day
+	_unsaved = {}
 
 
 func _load_day(evening: int, day: int) -> Dictionary:
@@ -404,6 +432,7 @@ func _path(evening: int, day: int) -> String:
 
 
 func _give_back_characters(save: Dictionary) -> void:
+	var link := _link
 	var here := {}
 	for player in _tokens:
 		here[_tokens[player]] = _peer_of[player]
@@ -417,7 +446,9 @@ func _give_back_characters(save: Dictionary) -> void:
 	for peer in here.values():
 		_strangers[peer] = STRANGER_SECONDS
 		_refuse(peer, ALREADY_STARTED)
-	for player in _peer_of:
+	for player in save.looks:
+		if _link != link:
+			return
 		world.set_connected(player, _peer_of[player] != 0)
 		if _peer_of[player] == 0:
 			_drop_out(player)
@@ -430,7 +461,10 @@ func _give_back_characters(save: Dictionary) -> void:
 # For someone who joined.
 
 func _step_player(seconds: float) -> void:
+	var link := _link
 	_give_answers()
+	if _link != link:
+		return
 	if me == "":
 		_join_seconds_left -= seconds
 		if _join_seconds_left <= 0.0:
@@ -509,6 +543,7 @@ func _hear_player(peer: int, kind: String, body: Dictionary) -> void:
 
 
 func _hear_host(kind: String, body: Dictionary) -> void:
+	var link := _link
 	match kind:
 		"refused":
 			_give_up(body.why)
@@ -521,7 +556,8 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 			state_changed.emit(body.view)
 		"events":
 			for e in body.events:
-				event.emit(e)
+				if _link == link:
+					event.emit(e)
 		"answer":
 			_answer(me, body.ok, body.why)
 		"places":
@@ -533,17 +569,20 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 			conditions_changed.emit(conditions)
 
 
+# Places can overtake the welcome and the looks, so only believe them for people we know.
 func _see_places(places: Dictionary) -> void:
+	var link := _link
 	for player in places:
-		if player != me:
+		if _link == link and player != me and looks.has(player):
 			player_moved.emit(player, Vector2(places[player].x, places[player].y), places[player].z)
 
 
 func _become(player: String, position: Vector2, facing: float) -> void:
+	var link := _link
 	me = player
 	_places[me] = {"position": position, "facing": facing}
 	joined.emit(player, position, facing)
-	if is_host():
+	if _link == link and is_host():
 		looks_changed.emit(looks.duplicate(true))
 
 
@@ -554,9 +593,12 @@ func _answer(player: String, ok: bool, why: String) -> void:
 
 
 func _give_answers() -> void:
+	var link := _link
 	var answers := _answers.duplicate()
 	_answers.clear()
 	for answer in answers:
+		if _link != link:
+			return
 		if answer.player == me:
 			answered.emit(answer.ok, answer.why)
 		elif _peer_of.get(answer.player, 0) != 0:

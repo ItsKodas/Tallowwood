@@ -812,8 +812,10 @@ func test_radio_timing(t):
 	refused(t, w, "Alex", "answer_radio", {}, "Nothing but static yet.", "early")
 	w.tick(0.25)
 	t.eq(w.request("Alex", "answer_radio"), {"ok": true, "why": Evenings.DAYS[[1, 1]].radio}, "the news")
-	for player in ["Jo", "Alex"]:
-		refused(t, w, player, "answer_radio", {}, "Alex already caught the news.", "once a day")
+	refused(t, w, "Jo", "answer_radio", {}, "Alex already caught the news.", "only for whoever caught it")
+	var before := w.snapshot()
+	t.eq(w.request("Alex", "answer_radio"), {"ok": true, "why": Evenings.DAYS[[1, 1]].radio}, "who can hear it again")
+	t.eq(w.state, before, "hearing it again changes nothing")
 	to_dusk(w)
 	refused(t, w, "Jo", "answer_radio", {}, "Too late for that, it's dusk.", "dusk")
 	end_dusk(w); everyone_ready(w)
