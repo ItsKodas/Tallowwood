@@ -24,35 +24,35 @@ const VEHICLE := {
 const DAYS := {
 	[1, 1]: {
 		"weather": "clear", "many": false, "guess": [4, 3, 4, 1], "crowd": [2, 5, 4, 1],
-		"radio": "The burn-off smoke is still hanging over the range, so nobody's after anything smoky tonight.\nThe harvest crews are heading home starving, though.",
+		"radio": "Burn-off smoke's still hanging over the range, so a lot fewer punters are after anything smoky tonight.\nAnd a lot more harvest crews are heading home starving.",
 	},
 	[1, 2]: {
 		"weather": "storm", "many": true, "guess": [5, 3, 2, 2], "crowd": [6, 2, 3, 1],
-		"radio": "Storm's coming in and the drivers are chasing a campfire smell to warm up. Plenty more families on the road, too.\nThe big-appetite crews have eaten in town, and nobody wants anything fresh tonight.",
+		"radio": "Storm's closing in, and a few more drivers are chasing a campfire smell to warm up, plus a few more families on the road.\nA few fewer hungry crews tonight, and a few fewer after anything fresh.",
 	},
 	[1, 3]: {
 		"weather": "hot", "many": false, "guess": [1, 3, 3, 5], "crowd": [1, 2, 4, 5],
-		"radio": "What a scorcher. The hungry haulage crews are keeping off the road until dark.\nMore nans and kids heading for the coast, wanting something gentle.",
+		"radio": "What a scorcher. A few fewer hungry haulage crews on the road, and a few more nans and kids heading for the coast, wanting something gentle.",
 	},
 	[1, 4]: {
 		"weather": "clear", "many": false, "guess": [2, 3, 2, 5], "crowd": [1, 4, 2, 5],
-		"radio": "The smokehouse festival has wrapped up and everyone's had their fill of smoke.\nThe shearing gangs are heading home, and they're ravenous.",
+		"radio": "The smokehouse festival's wrapped up, so a few fewer folks are chasing smoke.\nA few more shearing gangs are heading home ravenous.",
 	},
 	[2, 1]: {
 		"weather": "clear", "many": true, "guess": [4, 2, 4, 2], "crowd": [5, 1, 4, 2],
-		"radio": "Bonfire season has the road-trippers hankering for a campfire taste.\nThe big appetites have all gone to the pub dinner in town.",
+		"radio": "Bonfire season has a few more road-trippers hankering for a campfire taste.\nA few fewer hungry types about, with some off to the pub dinner in town.",
 	},
 	[2, 2]: {
 		"weather": "hot", "many": false, "guess": [1, 4, 2, 5], "crowd": [1, 5, 1, 5],
-		"radio": "The road gangs are back on the bitumen and starving after a long shift.\nSchool's back, so far fewer kids are in the cars.",
+		"radio": "The road gangs are back on the bitumen, a few more of them starving after a long shift.\nSchool's back, so a few fewer kids in the cars.",
 	},
 	[2, 3]: {
 		"weather": "storm", "many": false, "guess": [4, 3, 4, 1], "crowd": [2, 4, 5, 1],
-		"radio": "The rain has washed the smoke haze right out of the valley, and nobody's missing it.\nIt's a night for a proper feed, and for families on the move.",
+		"radio": "Rain's washed the smoke haze out of the valley, so a lot fewer are chasing it tonight.\nA few more want a proper feed, and a few more families are on the move.",
 	},
 	[2, 4]: {
 		"weather": "clear", "many": false, "guess": [3, 3, 3, 3], "crowd": [4, 2, 4, 2],
-		"radio": "Camp-oven smoke from the bush festival has everyone wanting some.\nFewer hungry workers about, more families, and nobody's after anything fresh.",
+		"radio": "Camp-oven smoke from the bush festival has a few more wanting some.\nA few fewer hungry workers about, a few more families, and a few fewer after anything fresh.",
 	},
 }
 

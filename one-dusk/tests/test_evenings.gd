@@ -1,6 +1,7 @@
 const SIZES := {2: 6, 3: 8, 4: 10, 5: 12, 6: 14}
 const WANTS := ["smoky", "hearty", "mild", "light"]
 const DAYS := [[1, 1], [1, 2], [1, 3], [1, 4], [2, 1], [2, 2], [2, 3], [2, 4]]
+const ABSOLUTES := ["nobody", "no one", "everyone", "everybody", "all", "none", "never", "every"]
 const MOTIFS := {
 	"smoky": ["smok", "campfire", "bonfire"],
 	"hearty": ["hungry", "starving", "ravenous", "appetite", "feed"],
@@ -142,6 +143,13 @@ func test_the_radio_names_what_changed_and_only_that(t):
 		for i in WANTS.size():
 			t.eq(signi(d.crowd[WANTS[i]] - d.guess[WANTS[i]]), MOVES[ed][i], "moves match the table %s" % str(ed))
 
+func test_radio_never_says_a_want_is_gone(t):
+	var words := RegEx.new()
+	words.compile("(?i)\\b(" + "|".join(ABSOLUTES) + ")\\b")
+	for ed in DAYS:
+		var found := words.search(Evenings.day(ed[0], ed[1], 5).radio)
+		t.ok(found == null, "absolute word %s in %s" % [found.get_string() if found else "", str(ed)])
+
 func test_radio_does_not_depend_on_crew_size(t):
 	for ed in DAYS:
 		t.eq(Evenings.day(ed[0], ed[1], 2).radio, Evenings.day(ed[0], ed[1], 6).radio, "same radio %s" % str(ed))
@@ -167,6 +175,7 @@ func test_the_radio_can_change_the_plan(t):
 			changed = changed or a.board != b.board or a.fire != b.fire
 		t.ok(changed, "evening %d" % evening)
 
+# Golden totals from a separate hand calculation; if they move, the crowds or the cooking rules changed.
 func test_balance_matches_the_separate_calculation(t):
 	t.eq(Balance.best_total(1), 460, "best 1"); t.eq(Balance.best_total(2), 468, "best 2")
 	t.eq(Balance.fixed_menu_total(1), 360, "fixed 1"); t.eq(Balance.fixed_menu_total(2), 360, "fixed 2")

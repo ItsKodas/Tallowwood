@@ -63,6 +63,7 @@ static func _menu_name(result: Dictionary) -> String:
 	return "%s%s" % ["+".join(result.board), (" " + result.fire) if result.fire != "" else ""]
 
 
+# Figures ignore the pot, pickle and tomato limits, so they are an upper bound.
 static func _pay_table(evening: int, day: int, board: Array, fire: String) -> Dictionary:
 	var out := {}
 	for dish in board:
@@ -87,8 +88,8 @@ static func _plates(dish: String, evening: int, day: int, fire: String) -> Array
 				plates.append({"parts": [Food.make("chicken"), Food.make("cheese"), sauce], "splash": splash})
 			else:
 				plates.append({"parts": [_hot_beef(fire), Food.make("bread"), sauce], "splash": splash})
-	for splash in splashes:
-		if dish == "roll":
+	if dish == "roll":
+		for splash in splashes:
 			plates.append({"parts": [_hot_beef(fire), Food.make("bread"), Food.make("pickle")], "splash": splash})
 	return plates
 
