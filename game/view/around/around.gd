@@ -213,6 +213,9 @@ func _on_joined(_position: Vector2, _facing: float) -> void:
 	_swap("")
 	if Session.me != _asked_look.name:
 		news.say("You're %s here." % Session.me, SOON)
+	var has_friends: bool = _way != Opening.COOP and Session.state.people.size() > 1
+	if Session.is_host() and has_friends and not Session.is_open():
+		news.say(ConnectWords.NOT_OPEN, SOON * 2.0)
 	if Session.is_open():
 		news.say("Friends can join any time. Press Esc, then Invite friends.", SOON * 2.0)
 

@@ -339,3 +339,18 @@ func test_trees_come_back_only_at_the_back(t):
 	var tall: Array = land.state.wild.keys().filter(func(cell): return land.state.wild[cell] in ["gum", "wattle", "sapling", "rock", "boulder"])
 	t.ok(tall.size() > 100, "%d of them" % tall.size())
 	t.ok(tall.all(func(cell): return cell.y >= Homestead.TREES_GROW_BEYOND), "away from the road")
+
+
+func test_leaving_and_coming_back_late_is_still_staying_up(t):
+	start([SAM, JO, "Al"])
+	land.state.hour = 23.0
+	land.go_away(JO)
+	land.arrive(JO, Looks.clean({"name": JO}))
+	land.stand(JO, Plot.START)
+	land.arrive("Di", Looks.clean({"name": "Di"}))
+	land.stand("Di", Plot.START)
+	land.request("Di", "lie_down", {"bed": 0})
+	land.state.hour = Day.PASS_OUT
+	land.tick(0.1)
+	t.eq(land.state.report.passed_out, [SAM, JO, "Al"], "")
+	t.eq(land.state.people["Di"].sore_until, 0.0, "and sleeping's never worse")

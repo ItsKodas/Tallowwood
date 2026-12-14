@@ -12,6 +12,7 @@ const PLACING := "placing"
 const TAKING_DOWN := "taking down"
 # How near the pointer has to be to something to mean it, in units of the map.
 const POINTS_WITHIN := 0.55
+const RIGHT_ON := 0.3
 # How far the scythe reaches either side of what it's aimed at.
 const SWEEPS_WITHIN := 1.6
 const HITS_AT := 0.45
@@ -185,11 +186,11 @@ func _step_working(seconds: float) -> void:
 	var tool: String = _folks.held if Things.is_a_tool(_folks.held) else ""
 	var by_keys := Input.is_physical_key_pressed(KEY_SPACE) and _folks.keys.are_free()
 	var aim := _folks.spot + Vector2.from_angle(_folks.facing) * 1.2 if by_keys and not _is_pressed else _screen.on_ground(_pointer)
+	if _swing <= 0.0:
+		target = _pick(aim, tool, by_keys and not _is_pressed)
 	if _was_pressed and _use_at_pointer():
 		_stop_working()
 		return
-	if _swing <= 0.0:
-		target = _pick(aim, tool, by_keys and not _is_pressed)
 	_show_mark()
 	if _was_pressed and target.is_empty():
 		_explain(aim)
@@ -283,17 +284,30 @@ func _middle_of(one: Dictionary) -> Vector2:
 	return Vector2(one.cell) + Vector2.ONE * 0.5
 
 
-# Opens what's right under the pointer, if it's something to use. True if there was something.
+# Opens what's right under the pointer, if it's something to use. True if there was something. A tree I can hit that stands
+# in front of it comes first, and so does anything I can hit if the build's too far away.
 func _use_at_pointer() -> bool:
 	var id := _build_at_pointer(func(build): return can_use(build))
 	if id == 0:
 		return false
+	var area := Plot.area(Session.state.builds[id])
+	if target.has("cell"):
+		var middle := _middle_of(target)
+		var off := _off_pointer(middle, HEIGHTS.get(Session.state.wild[target.cell], 0.4))
+		var is_in_front := _nearness(middle) > _nearness(Plot.middle(area))
+		if off < POINTS_WITHIN and (is_in_front and off < RIGHT_ON or Plot.far_from(_folks.spot, area) > Homestead.REACH):
+			return false
 	_is_pressed = false
 	if Plot.far_from(_folks.spot, Plot.area(Session.state.builds[id])) <= Homestead.REACH:
 		opened.emit(id)
 	else:
 		_say(CLOSER)
 	return true
+
+
+# Higher for what's closer to the camera, which looks from low y and high x.
+static func _nearness(at: Vector2) -> float:
+	return at.x - at.y
 
 
 # Clicked on nothing I can hit. If there's something there, say what it needs.
@@ -323,6 +337,7 @@ func _show_mark() -> void:
 		_edge.visible = true
 		_edge.mesh = drawn.mesh
 		_edge.transform = drawn.stands
+		_edge.material_override.set_shader_parameter("me", Vector3(_folks.spot.x, 0.7, _folks.spot.y))
 		return
 	var rect := Plot.area(Session.state.builds[target.id]) if target.has("id") and Session.state.builds.has(target.id) else Rect2i(target.get("cell", Vector2i.ZERO), Vector2i.ONE)
 	_put_mark(rect, MARK)
@@ -413,5 +428,7 @@ func _say(text: String) -> void:
 
 # Why something I asked for wasn't done.
 func hear_answer(why: String) -> void:
+	if why != "":
+		_just_hit.clear()
 	if why != "" and why != Homestead.NONSENSE:
 		_say(why)

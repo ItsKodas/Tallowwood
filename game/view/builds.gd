@@ -93,7 +93,7 @@ func joins(build: Dictionary) -> int:
 	var out := 0
 	if build.what in BuildLook.JOINED:
 		for side in BuildLook.JOINS:
-			if _joined.has(build.cell + side) and _builds[_joined[build.cell + side]].what == build.what:
+			if _builds.get(_joined.get(build.cell + side, 0), {}).get("what", "") == build.what:
 				out += BuildLook.JOINS[side]
 	return out
 
@@ -151,7 +151,7 @@ func _join_up_around(build: Dictionary) -> void:
 		return
 	for side in BuildLook.JOINS:
 		var beside: int = _joined.get(build.cell + side, 0)
-		if _drawn.has(beside) and _drawn[beside].build.what == build.what:
+		if _drawn.has(beside) and _builds.has(beside) and _drawn[beside].build.what == build.what:
 			_show_progress(_drawn[beside])
 
 
