@@ -74,9 +74,15 @@ static func read(code: String) -> Dictionary:
 static func tidy(typed: String) -> String:
 	if not read(typed).is_empty():
 		return _neat(typed)
-	var search := RegEx.create_from_string("(?i)\\b[0-9a-z]{4}(-[0-9a-z]{4}){4}\\b")
-	var found := search.search_all(typed).map(func(hit): return hit.get_string()).filter(func(code): return not read(code).is_empty())
-	return _neat(found[0]) if found.size() == 1 else PcAddresses.tidy(typed)
+	# Words beside it can look like part of one, so it's tried from the start of every word.
+	var search := RegEx.create_from_string("(?i)\\b[0-9a-z]{4}([- ]?[0-9a-z]{4}){4}\\b")
+	var found := {}
+	var hit := search.search(typed)
+	while hit != null:
+		if not read(hit.get_string()).is_empty():
+			found[_neat(hit.get_string())] = true
+		hit = search.search(typed, hit.get_start() + 1)
+	return found.keys()[0] if found.size() == 1 else PcAddresses.tidy(typed)
 
 
 # The same code however it was typed.

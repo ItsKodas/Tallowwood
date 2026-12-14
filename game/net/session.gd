@@ -44,9 +44,11 @@ const FULL := "There's no room. Ten is the most."
 const SAME_PC := "This PC is already hosting."
 const WRONG := "That isn't right."
 const TOO_MANY := "Too many wrong tries. Wait a minute."
-# Wrong passwords and codes from one house before it has to wait.
+# Wrong passwords from one house before it has to wait. The key in a code is far too long to guess.
 const MOST_WRONG := 5
 const WRONG_SECONDS := 60.0
+# From one house and still at the door. Any more are turned away, so one person can't take every connection.
+const MOST_AT_DOOR := 4
 
 # My name here, or "" until I'm in.
 var me := ""
@@ -344,7 +346,7 @@ func _meet(peer: int, hello: Dictionary) -> void:
 	if _strangers[peer].has("hello"):
 		return
 	_strangers[peer].hello = hello
-	var why := _why_not(peer, hello)
+	var why := _why_not(hello)
 	if why == "" and not Saves.is_token(hello.get("token")):
 		_strangers.erase(peer)
 		_link.cut(peer)
@@ -363,11 +365,15 @@ func _hear_knock(peer: int, knock: Dictionary) -> void:
 	var salt: String = stranger.salt
 	stranger.erase("salt")
 	# Others may have come in since the hello.
-	var why := _why_not(peer, stranger.hello)
-	if why == "" and not Door.lets_in(_door, knock.kind, knock.proof, salt):
+	var why := _why_not(stranger.hello)
+	var house := _link.house_of(peer)
+	var count: int = _wrong.get(house, {"count": 0}).count
+	if why == "" and knock.kind == Door.PASSWORD and count >= MOST_WRONG:
+		why = TOO_MANY
+	elif why == "" and not Door.lets_in(_door, knock.kind, knock.proof, salt):
 		why = WRONG
-		var house := _link.house_of(peer)
-		_wrong[house] = {"count": _wrong.get(house, {"count": 0}).count + 1, "seconds": WRONG_SECONDS}
+		if knock.kind == Door.PASSWORD:
+			_wrong[house] = {"count": count + 1, "seconds": WRONG_SECONDS}
 	if why != "":
 		_refuse(peer, why)
 		return
@@ -378,7 +384,7 @@ func _hear_knock(peer: int, knock: Dictionary) -> void:
 
 
 # Why they can't come in whatever they know, or "".
-func _why_not(peer: int, hello: Dictionary) -> String:
+func _why_not(hello: Dictionary) -> String:
 	var token: Variant = hello.get("token")
 	if hello.version != version:
 		return OLD_VERSION
@@ -386,7 +392,7 @@ func _why_not(peer: int, hello: Dictionary) -> String:
 		return SAME_PC
 	if _peer_of.size() >= MOST_PLAYERS and not _peer_of.has(_tokens.find_key(token)):
 		return FULL
-	return TOO_MANY if _wrong.get(_link.house_of(peer), {"count": 0}).count >= MOST_WRONG else ""
+	return ""
 
 
 # They stay connected until STRANGER_SECONDS is up, so the reason has time to arrive.
@@ -508,7 +514,11 @@ func _new_link() -> Link:
 
 func _on_opened(peer: int) -> void:
 	if is_host():
-		_strangers[peer] = {"seconds": STRANGER_SECONDS}
+		var house := _link.house_of(peer)
+		if _strangers.keys().filter(func(other): return _link.house_of(other) == house).size() >= MOST_AT_DOOR:
+			_link.cut(peer)
+		else:
+			_strangers[peer] = {"seconds": STRANGER_SECONDS}
 	else:
 		_link.send([Link.HOST], "hello", {"version": version, "token": Saves.token(folder), "look": _my_look})
 

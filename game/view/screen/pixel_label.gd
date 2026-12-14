@@ -36,12 +36,12 @@ func _init(words := "", ink := Brush.LIGHT, size_of_words := Brush.WORDS, width 
 
 func _ready() -> void:
 	Engine.get_main_loop().root.size_changed.connect(fit)
-	resized.connect(queue_redraw)
+	resized.connect(fit)
 	fit()
 
 
 func fit() -> void:
-	var wanted := Brush.words_size(text, wraps_at, font_size).ceil()
+	var wanted := Brush.words_size(text, maxf(wraps_at, size.x) if wraps_at > 0.0 else wraps_at, font_size).ceil()
 	custom_minimum_size = Vector2(0.0 if can_trim else maxf(wanted.x, wraps_at), wanted.y)
 	queue_redraw()
 

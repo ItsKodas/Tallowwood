@@ -59,7 +59,7 @@ func _ready() -> void:
 	var music := Music.new()
 	_music_button = MusicButton.new(music)
 	around = Around.new(self, music)
-	for layer in [screen, _overlay, _night, _guide, hud, _shots, music, _music_button, around, loading]:
+	for layer in [screen, _overlay, _night, _guide, hud, _shots, music, _music_button, around, loading, FullScreen.new()]:
 		add_child(layer)
 	Session.joined.connect(_on_joined)
 	Session.changed.connect(_on_changed)

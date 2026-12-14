@@ -202,7 +202,7 @@ func _back_to_title() -> void:
 	var typed := (screen as Opening).address().strip_edges()
 	var tidy := JoinCode.tidy(typed)
 	var typed_port := (screen as Opening).port().strip_edges()
-	Remembered.save(Session.folder, look, tidy if tidy != "" or typed == "" else before.address, (screen as Opening).password(), typed_port if PcAddresses.port_from(typed_port) != 0 else before.port)
+	Remembered.save(Session.folder, look, tidy if tidy != "" or typed == "" else before.address, before.password, typed_port if PcAddresses.port_from(typed_port) != 0 else before.port)
 	open()
 
 
@@ -210,18 +210,26 @@ func _join_typed_address() -> void:
 	if not _knows_who_i_am():
 		return
 	var typed := (screen as Opening).address()
-	var password := (screen as Opening).password()
 	var tidy := JoinCode.tidy(typed)
-	var wrong := ""
 	if tidy == "":
-		wrong = ConnectWords.NO_WAY_IN if typed.strip_edges() == "" else ConnectWords.BAD_WAY_IN
-	elif JoinCode.read(tidy).is_empty() and password.strip_edges() == "":
-		wrong = ConnectWords.NO_PASSWORD
-	if wrong != "":
-		notice.say(wrong, {"OK": func(): pass})
+		notice.say(ConnectWords.NO_WAY_IN if typed.strip_edges() == "" else ConnectWords.BAD_WAY_IN, {"OK": func(): pass})
 		return
 	_remember()
-	join(tidy, (screen as Opening).look(), password)
+	if JoinCode.read(tidy).is_empty():
+		_ask_password(tidy, (screen as Opening).look())
+	else:
+		join(tidy, (screen as Opening).look())
+
+
+# Only for an IP address. Nothing typed asks again.
+func _ask_password(address: String, look: Dictionary) -> void:
+	var before := Remembered.read(Session.folder)
+	notice.ask(ConnectWords.ASK_PASSWORD, before.password, Door.LONGEST, {"Join": func():
+		if notice.typed().strip_edges() == "":
+			_ask_password(address, look)
+			return
+		Remembered.save(Session.folder, before.look, before.address, notice.typed(), before.port)
+		join(address, look, notice.typed()), "Back": func(): pass})
 
 
 # way_in is a tidy code or address. Only an address needs the password.
@@ -244,7 +252,10 @@ func _try_to_join() -> void:
 
 # Trying the same wrong thing again won't help.
 func _on_could_not_join(why: String) -> void:
-	var choices := {"Back": open_way} if why == Session.WRONG else {"Try again": _try_to_join, "Back": open_way}
+	var again := {"Try again": _try_to_join}
+	if why == Session.WRONG:
+		again = {"Type it again": _ask_password.bind(_way_in, _asked_look)} if JoinCode.read(_way_in).is_empty() else {}
+	var choices := again.merged({"Back": open_way})
 	notice.say(ConnectWords.advice(why, _way_in), choices)
 
 
@@ -258,7 +269,7 @@ func _knows_who_i_am() -> bool:
 func _remember() -> void:
 	var typed := (screen as Opening).address()
 	var tidy := JoinCode.tidy(typed)
-	Remembered.save(Session.folder, (screen as Opening).look(), tidy if tidy != "" else typed.strip_edges(), (screen as Opening).password(), (screen as Opening).port().strip_edges())
+	Remembered.save(Session.folder, (screen as Opening).look(), tidy if tidy != "" else typed.strip_edges(), Remembered.read(Session.folder).password, (screen as Opening).port().strip_edges())
 
 
 # What Session says.

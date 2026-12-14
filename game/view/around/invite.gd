@@ -8,13 +8,12 @@ const WIDTH := 330.0
 const LOOK_SECONDS := 3.0
 const THANKS_SECONDS := 2.0
 const MOST_AT_HOME := 2
-const PASSWORD_WIDTH := 210.0
 
 # null in tests.
 var _router: Router
 var _rows := Chunky.stack([], 8)
 var _password := LineEdit.new()
-var _about_password := Chunky.paragraph(ConnectWords.PASSWORD_IS_FOR, WIDTH, Brush.WORDS - 1, Chunky.FAINT)
+var _about_password := Chunky.paragraph(ConnectWords.PASSWORD_IS_FOR, WIDTH - 90.0, Brush.WORDS - 1, Chunky.FAINT)
 var _shown := []
 
 
@@ -22,10 +21,12 @@ func _init(router: Router) -> void:
 	_router = router
 	_password.text = Session.password()
 	_password.max_length = Door.LONGEST
+	_password.text_changed.connect(func(text): _about_password.text = ConnectWords.PASSWORD_IS_FOR if text.strip_edges() == Session.password() else ConnectWords.PRESS_CHANGE)
 	_password.text_submitted.connect(func(_text): _change_password())
 	var change := ChunkyButton.new([{"words": "Change"}], _change_password)
 	change.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	super([_rows, Chunky.row([Chunky.field(_password, PASSWORD_WIDTH), change]), _about_password], 12.0, 8)
+	_about_password.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	super([_rows, Chunky.field(_password, WIDTH), Chunky.row([change, _about_password])], 12.0, 8)
 	var timer := Timer.new()
 	timer.wait_time = LOOK_SECONDS
 	timer.autostart = true
@@ -44,8 +45,7 @@ func _look() -> void:
 	if not Session.is_host():
 		return
 	var is_open := Session.open_up() == OK
-	var is_alone: bool = Session.people_here().size() < 2
-	var rows := _rows_for(is_open, is_alone)
+	var rows := _rows_for(is_open)
 	if rows == _shown:
 		return
 	_shown = rows
@@ -58,7 +58,7 @@ func _look() -> void:
 
 
 # [{copy} or {words, color}]
-func _rows_for(is_open: bool, is_alone: bool) -> Array:
+func _rows_for(is_open: bool) -> Array:
 	if not is_open:
 		return [{"words": ConnectWords.NOT_OPEN, "color": PlainLook.RATINGS.poor}]
 	if _router == null:
@@ -71,8 +71,6 @@ func _rows_for(is_open: bool, is_alone: bool) -> Array:
 	elif not is_asking:
 		out.append({"words": ConnectWords.NO_PUBLIC_ADDRESS, "color": PlainLook.RATINGS.poor})
 	out.append({"words": ConnectWords.about(_router), "color": Chunky.FAINT if is_asking or _router.how == Router.OPEN else PlainLook.RATINGS.okay})
-	if is_alone and _router.how == Router.OPEN:
-		out.append({"words": ConnectWords.NOBODY_YET, "color": Chunky.FAINT})
 	var at_home := [_router.here] if _router.here != "" else PcAddresses.at_home().slice(0, MOST_AT_HOME)
 	if not at_home.is_empty():
 		out.append({"words": ConnectWords.IN_THE_HOUSE, "color": Chunky.FAINT})

@@ -17,7 +17,6 @@ const ON_YOUR_OWN := "On your own is fine. Friends can join any time"
 # Of the saves.
 const WIDTH := 400.0
 const PORT_WIDTH := 120.0
-const PASSWORD_WIDTH := 240.0
 # In chunky pixels, from the right. That's clear of the music button in the corner.
 const MARGIN := 18
 # Latest first. There are never more than a handful that matter.
@@ -26,8 +25,6 @@ const MOST_SAVES := 6
 var _stage: Stage
 var _name := LineEdit.new()
 var _address := LineEdit.new()
-var _password := LineEdit.new()
-var _password_row: Control = null
 var _port := LineEdit.new()
 # null for a saved game, where I'm whoever I was.
 var _creator: Creator = null
@@ -50,9 +47,6 @@ func _init(stage: Stage, way: String, last_time: Dictionary, saves: Array, skipp
 	_name.placeholder_text = "Your name"
 	_address.text = last_time.address
 	_address.placeholder_text = "Join code or IP address"
-	_password.text = last_time.password
-	_password.placeholder_text = "From the host"
-	_password.max_length = Door.LONGEST
 	_port.text = last_time.port
 	_port.placeholder_text = str(Session.PORT)
 	_port.max_length = str(PcAddresses.HIGHEST_PORT).length()
@@ -101,10 +95,6 @@ func address() -> String:
 	return _address.text
 
 
-func password() -> String:
-	return _password.text
-
-
 # What I typed for the port to host on.
 func port() -> String:
 	return _port.text
@@ -130,18 +120,14 @@ func _build_start() -> Control:
 
 func _build_join() -> Control:
 	_address.text_submitted.connect(func(_text): join_pressed.emit())
-	_password.text_submitted.connect(func(_text): join_pressed.emit())
 	_address.text_changed.connect(func(_text): _show_next_step())
-	var words := Chunky.label("Password")
-	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_password_row = Chunky.row([words, Chunky.field(_password, PASSWORD_WIDTH)])
 	_host = ChunkyButton.new([{"icon": "flame"}, Creator.words("Host")], host_pressed.emit)
 	_host.tooltip_text = "Friends join you"
 	_join = ChunkyButton.new([{"icon": "ute"}, Creator.words("Join")], join_pressed.emit)
 	_show_next_step()
 	var box := Chunky.field(_address, 0.0, Brush.AS_ICONS)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	return Chunky.stack([Chunky.row([_host, _port_row(), _back()]), Chunky.row([box, _join]), _password_row])
+	return Chunky.stack([Chunky.row([_host, _port_row(), _back()]), Chunky.row([box, _join])])
 
 
 func _port_row() -> Control:
@@ -183,16 +169,15 @@ func _back() -> ChunkyButton:
 	return out
 
 
-# With something there, joining is the likely thing. Only an IP address needs a password.
+# With something there, joining is the likely thing.
 func _show_next_step() -> void:
 	_join.is_main = _address.text.strip_edges() != ""
 	_host.is_main = not _join.is_main
-	_password_row.visible = PcAddresses.tidy(_address.text) != "" and JoinCode.read(JoinCode.tidy(_address.text)).is_empty()
 
 
 # The boxes that aren't on this screen would be left over.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
-		for box in [_name, _address, _password, _port]:
+		for box in [_name, _address, _port]:
 			if is_instance_valid(box) and box.get_parent() == null:
 				box.free()

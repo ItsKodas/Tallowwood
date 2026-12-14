@@ -8,6 +8,9 @@ signal take_down_pressed
 signal closed
 
 const WIDTH := 470.0
+const ROOM := 14.0
+const GAP := 10
+const ROW_GAP := 6
 const TAB_ICONS := {"Storage": "crate", "Selling": "sign", "Sleeping": "bed", "Ground": "path", "Fences": "fence", "Comforts": "flame"}
 
 # The one I had open last time.
@@ -18,7 +21,7 @@ var _shots: Node
 var _has: Callable
 var _tabs := Chunky.row([], 4)
 var _title := Chunky.label("", Chunky.TITLE)
-var _rows := Chunky.stack([], 6)
+var _rows := Chunky.stack([], ROW_GAP)
 
 
 # has says how many of something I can build with.
@@ -30,7 +33,7 @@ func _init(shots: Node, has: Callable) -> void:
 	take_down.tooltip_text = "You get everything back"
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	super([_tabs, _title, _rows, Chunky.row([take_down, space, close])], 14.0, 10)
+	super([_tabs, _title, _rows, Chunky.row([take_down, space, close])], ROOM, GAP)
 	custom_minimum_size.x = WIDTH
 	for name in Things.CATEGORIES:
 		var tab := ChunkyButton.new([{"icon": TAB_ICONS[name]}], _open.bind(name))
@@ -45,11 +48,17 @@ func refresh() -> void:
 		row.refresh()
 
 
-# How tall it is with the longest list open. It's placed by this, so only the bottom moves between tabs.
+# How tall it is with the longest list open. It's placed by this, so only the bottom moves between tabs. Nothing here may
+# depend on which tab is open, or it would still shift by a pixel.
 func tallest() -> float:
+	var stack := _rows.get_parent() as Control
 	var longest: int = Things.CATEGORIES.map(func(name): return Things.builds_in(name).size()).max()
-	var row := _rows.get_child(0) as Control
-	return size.y + (longest - _rows.get_child_count()) * (row.get_combined_minimum_size().y + _rows.get_theme_constant("separation"))
+	var row := (_rows.get_child(0) as Control).get_combined_minimum_size().y
+	var out := ROOM * 2.0 + (stack.get_child_count() - 1) * GAP + longest * row + (longest - 1) * ROW_GAP
+	for part in stack.get_children():
+		if part != _rows:
+			out += part.get_combined_minimum_size().y
+	return out
 
 
 func _open(name: String) -> void:

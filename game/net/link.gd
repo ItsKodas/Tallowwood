@@ -13,7 +13,7 @@ signal arrived(peer: int, kind: String, body: Dictionary)
 signal too_fast(peer: int, kind: String)
 
 const HOST := 1
-const MOST_CONNECTIONS := 12
+const MOST_CONNECTIONS := 32
 const QUIET_SECONDS := 8.0
 const HEARTBEAT_SECONDS := 1.0
 # If this PC freezes, the others weren't quiet. They just haven't been heard yet.

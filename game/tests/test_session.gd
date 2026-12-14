@@ -278,6 +278,10 @@ func test_guessing_has_to_wait(t):
 	for i in SESSION.MOST_WRONG:
 		t.eq(_try_password(jo, "guess-%d" % i), [SESSION.WRONG], "")
 	t.eq(_try_password(jo, sam.password()), [SESSION.TOO_MANY], "even the right one")
+	let_in(jo, "Jo")
+	t.eq(jo.me, "Jo", "but a code still works")
+	jo.leave()
+	run(0.3)
 	sam.step(SESSION.WRONG_SECONDS)
 	t.eq(_try_password(jo, sam.password()), [], "after a minute")
 	t.eq(jo.me, "Jo", "")
@@ -309,6 +313,24 @@ func test_nobody_gets_past_the_door(t):
 	link.close()
 
 
+func test_one_person_cannot_fill_the_door(t):
+	hosting()
+	var links := []
+	for i in 14:
+		var link := Link.new()
+		link.join("127.0.0.1", _port)
+		links.append(link)
+	for i in 10:
+		for link in links:
+			link.step(STEP)
+		run(STEP)
+	t.eq(_sessions[0]._strangers.size(), SESSION.MOST_AT_DOOR, "the rest were turned away")
+	for link in links:
+		link.close()
+	run(0.3)
+	t.eq(joining("Jo").me, "Jo", "")
+
+
 func test_join_codes(t):
 	for address in ["203.0.113.5", "0.0.0.0", "255.255.255.255", "192.168.1.20"]:
 		for port in [1, 24680, 65535]:
@@ -317,7 +339,7 @@ func test_join_codes(t):
 				t.eq(JoinCode.read(code), {"address": address, "port": port, "key": key}, code)
 				t.eq(code.length(), 24, "")
 	var code := JoinCode.make("203.0.113.5", 24680, "0a1b2c3d4e")
-	for typed in [code, code.to_lower(), code.replace("-", ""), code.replace("-", " "), "  %s\n" % code, code.replace("0", "O").replace("1", "l"), "Come and join, it's %s tonight." % code]:
+	for typed in [code, code.to_lower(), code.replace("-", ""), code.replace("-", " "), "  %s\n" % code, code.replace("0", "O").replace("1", "l"), "Come and join, it's %s tonight." % code, "Come over here with %s when done" % code.replace("-", " "), "%s or %s" % [code, code.replace("-", "")]]:
 		t.eq(JoinCode.tidy(typed), code, typed)
 	for typed in ["", "Sam", code.left(-1), code + "0", code + " " + JoinCode.make("203.0.113.6", 24680, "0a1b2c3d4e"), "ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ", "UUUU-UUUU-UUUU-UUUU-UUUU"]:
 		t.eq(JoinCode.tidy(typed), "", typed)

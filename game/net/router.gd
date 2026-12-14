@@ -118,7 +118,8 @@ func _take(answer: Dictionary) -> void:
 	if _asked == 0 or _asked != _wanted:
 		return
 	_since_check = 0.0
-	_until_check = CHECK_SECONDS if answer.is_open else TRY_AGAIN_SECONDS
+	# Sooner if it runs out sooner, for routers that won't make it last longer until it has.
+	_until_check = clampf(_until - Time.get_unix_time_from_system() + 1.0, 1.0, CHECK_SECONDS) if answer.is_open else TRY_AGAIN_SECONDS
 	var is_mine := is_public(answer.address)
 	if not is_mine:
 		_ask_web()
