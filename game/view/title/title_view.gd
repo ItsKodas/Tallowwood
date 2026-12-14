@@ -26,6 +26,7 @@ const STRIPS := {
 }
 
 # How many pixels of the window one small pixel is across.
+var _has_blown := false
 var each := 3
 # The window in small pixels.
 var cells := Vector2i(427, 240)
@@ -67,9 +68,18 @@ func _init() -> void:
 
 # We're driving along with the window down, so there's the road, and whatever train's beside us.
 func sound(sounds: Sounds) -> void:
-	sounds.keep("title tyres", "tyres", 0.3, 0.85)
-	sounds.keep("title engine", "engine_ute", 0.16, 1.02)
-	sounds.keep("title train", "train", road.trains.nearness(road.width()) * 0.9, 0.85 if road.trains.going == TitleTrains.FREIGHT else 1.1)
+	sounds.keep("title tyres", "tyres", 0.12, 0.85)
+	sounds.keep("title engine", "engine_ute", 0.14, 0.85)
+	var near := road.trains.nearness(road.width())
+	if road.trains.going != "":
+		var is_freight := road.trains.going == TitleTrains.FREIGHT
+		sounds.keep("title " + road.trains.going, "freight" if is_freight else "train", near * 0.9)
+		# The long ones blow for the crossing.
+		if is_freight and not _has_blown:
+			sounds.play("train_horn")
+		_has_blown = is_freight
+	else:
+		_has_blown = false
 
 
 func _ready() -> void:

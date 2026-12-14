@@ -312,29 +312,29 @@ UUUUUUUUUUU
 ..s.....s..
 ...........""",
 	"note": """
-....wwwwwww
-....wwwwwww
-....w.....w
-....w.....w
-....w.....w
-....w.....w
-..www...www
-.wwww..wwww
-.wwww..wwww
-..ww....ww.
-...........""",
+...wwwwwwww
+...wwwwwwww
+...w......w
+...w......w
+...w......w
+...w......w
+...w......w
+.www....www
+wwww...wwww
+wwww...wwww
+.ww.....ww.""",
 	"note_off": """
-rr..wwwwwww
+rr.wwwwwwww
 rrr.wwwwwww
 .rrr......w
 ..rrr.....w
+...rrr....w
 ....rrr...w
-....wrrr..w
-..www.rrrww
-.wwww..rrrw
-.wwww...rrr
-..ww.....rr
-...........""",
+...w.rrr..w
+.www..rrr.w
+wwww...rrr.
+wwww....rrr
+.ww......rr""",
 	"sun": """
 ....y....
 .y..y..y.

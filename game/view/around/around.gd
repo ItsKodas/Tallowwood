@@ -159,7 +159,7 @@ func _process(delta: float) -> void:
 	if Session.is_in() and Homestead.is_hurrying(Session.state) and not Session.state.people[Session.me].asleep:
 		var asleep: Array = Session.people_here().filter(func(name): return Session.state.people[name].asleep)
 		news.say(HURRYING % ("%s's" % asleep[0] if asleep.size() == 1 else "%d of you are" % asleep.size()), A_MOMENT)
-	news.beside = _main.hud.corner().end.x if Session.is_in() else 0.0
+	news.over = _main.hud.top_of_bar() if Session.is_in() and _main.hud.is_visible_in_tree() else size.y - News.MARGIN
 	for card in [screen, _menu]:
 		if card is ChunkyPanel:
 			card.reset_size()

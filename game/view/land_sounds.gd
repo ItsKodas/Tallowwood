@@ -211,8 +211,8 @@ func _hear_road() -> void:
 		# Big ones sit there ticking over. Everyone else turns theirs off.
 		if is_big or one.doing != Traffic.PARKED:
 			var pull := 0.75 + 0.25 * pace if one.doing != Traffic.LEAVING else 1.0
-			_sounds.keep("engine %d" % one.id, "engine_truck" if is_big else "engine_ute", loud * pull * (0.8 if is_big else 0.5), (0.62 + 0.45 * pace) * one.own * bend, one.at)
-		_sounds.keep("tyres %d" % one.id, "tyres", loud * pace * 0.9, (0.7 + 0.3 * pace) * bend, one.at)
+			_sounds.keep("engine %d" % one.id, "engine_truck" if is_big else "engine_ute", loud * pull * (0.85 if is_big else 0.7), (0.62 + 0.45 * pace) * one.own * bend, one.at)
+		_sounds.keep("tyres %d" % one.id, "tyres", loud * pace * 0.6, (0.7 + 0.3 * pace) * bend, one.at)
 
 
 func _hear_doors(one: Dictionary) -> void:

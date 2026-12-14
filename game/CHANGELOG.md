@@ -24,6 +24,7 @@ one you've got.
 - People have expressions, and can talk to you at the bottom of the screen. Hold the middle mouse button to pick an
   expression and try one of the first few chats.
 - You're warned when it's late and you're about to pass out.
+- Alerts bounce up above the hotbar with a yellow flash.
 - New animations for walking, carrying, and using every tool.
 - Plants stop at your walls instead of poking through.
 - Cars, caravans and trucks are as long as they should be, and trailers swing round behind.
