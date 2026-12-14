@@ -21,7 +21,8 @@ var _folder := "user://test_around_%d/" % OS.get_process_id()
 var _old_folder := ""
 
 
-func start(window := Vector2i(1280, 720)) -> void:
+# Past the title screen, unless it's the title that's wanted.
+func start(window := Vector2i(1280, 720), is_title := false) -> void:
 	await tree.process_frame
 	tree.root.size = window
 	_old_folder = Session.folder
@@ -35,7 +36,10 @@ func start(window := Vector2i(1280, 720)) -> void:
 	around.port = _next_port
 	around.open_file = func(path): opened.append(["file", path])
 	around.show_in_folder = func(path): opened.append(["folder", path])
-	around.open()
+	if is_title:
+		around.open()
+	else:
+		around.open_way(Opening.COOP)
 	await frames(3)
 
 func finish() -> void:
@@ -114,10 +118,17 @@ func buttons(inside: Node = around) -> Dictionary:
 			out[button.badge if button is JobCard else button.tooltip_text if words.is_empty() else words[0]] = button
 	return out
 
+# One of the three road signs on the title screen.
+func road_sign(words: String) -> SignButton:
+	for button in around.find_children("*", "BaseButton", true, false):
+		if button is SignButton and button.words == words and not button.is_queued_for_deletion():
+			return button
+	return null
+
 # A real click on the button with these words.
 func press(words: String) -> void:
 	await frames(2)
-	var button: ChunkyButton = buttons().get(words)
+	var button: BaseButton = buttons().get(words, road_sign(words))
 	if button == null:
 		push_error("No button says %s, only %s" % [words, buttons().keys()])
 		return

@@ -24,8 +24,10 @@ var placing := Placing.new(self)
 var ready_note := ReadyNote.new(func(deed): hands.do(deed))
 # Full size, on top of everything. The strip of choices at a station goes in here.
 var panels := Control.new()
-# The opening, the lobby and everything else that isn't playing.
+# The title, the opening, the lobby and everything else that isn't playing.
 var around: Around
+# The picture behind the title screen, over the whole place. null until it's first needed.
+var title: TitleView = null
 # Where E would work now, or "".
 var station := ""
 # The spot the camera looks at instead of me, or null.
@@ -42,6 +44,7 @@ var _guide: Guide
 var _music_button: MusicButton
 # Whether the place is only for show, because nobody's playing yet.
 var _is_dusk_scene := false
+var _warm_up := WarmUp.new()
 
 
 func _ready() -> void:
@@ -49,7 +52,7 @@ func _ready() -> void:
 	screen.world.add_child(place)
 	screen.world.add_child(crew)
 	screen.world.add_child(placing.outline)
-	screen.world.add_child(WarmUp.new())
+	screen.world.add_child(_warm_up)
 	_overlay = Overlay.new(screen, place, crew)
 	_guide = Guide.new(self, _overlay)
 	var music := Music.new()
@@ -88,6 +91,7 @@ func _process(delta: float) -> void:
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
 	_guide.seat_strip()
 	_overlay.keep_clear = keep_clear()
+	screen.rests = title != null and title.visible and not is_instance_valid(_warm_up)
 	if not place.sky.light.is_empty():
 		screen.show_light(place.sky.light)
 
@@ -105,6 +109,17 @@ func show_dusk() -> void:
 		place.clear()
 		place.show_view(DuskScene.view())
 	crew.show_view(place.view)
+
+
+# Kept while it's hidden, so going back to it is instant.
+func show_title(is_up: bool) -> void:
+	if is_up and title == null:
+		title = TitleView.new()
+		add_child(title)
+		move_child(title, screen.get_index() + 1)
+	if title != null:
+		title.visible = is_up
+	_overlay.visible = not is_up
 
 
 # How far down the note at the top of the screen reaches, or 0.

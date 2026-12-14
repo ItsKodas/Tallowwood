@@ -1,11 +1,18 @@
 class_name Opening
 extends Control
 
-# The first screen: me at the stop at dusk, changing as I choose, and the ways on: Host, Join, or carry on from a day.
+# What comes after the title: me at the stop at dusk, changing as I choose, and the way on. A new game has Start, co-op
+# has Host and Join, and a saved game has its days.
 
 signal host_pressed
 signal join_pressed
 signal carry_on_pressed(evening: int, day: int)
+signal back_pressed
+
+const NEW := "new"
+const LOAD := "load"
+const COOP := "coop"
+const ON_YOUR_OWN := "Playing on your own is fine. Friends can join too, until you start practice or day 1."
 
 const WIDTH := 372.0
 const MARGIN := 30
@@ -27,12 +34,10 @@ var _address := LineEdit.new()
 var _choices := {}
 var _host: ChunkyButton
 var _join: ChunkyButton
-var _first: Control
-var _days: Control
 
 
-# last_time is from Remembered.read(), days from Session.saved_days() and skipped from Session.skipped_days.
-func _init(last_time: Dictionary, days: Array, skipped: Array) -> void:
+# way is one of the three above. last_time is from Remembered.read(), days from Session.saved_days() and skipped from Session.skipped_days.
+func _init(way: String, last_time: Dictionary, days: Array, skipped: Array) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_name.text = last_time.look.name
@@ -42,10 +47,13 @@ func _init(last_time: Dictionary, days: Array, skipped: Array) -> void:
 	_address.placeholder_text = "The host's address"
 	_address.text_submitted.connect(func(_text): join_pressed.emit())
 	_address.text_changed.connect(func(_text): _show_next_step())
-	_first = _build_first(last_time.look, not days.is_empty() or not skipped.is_empty())
-	_days = _build_days(days, skipped)
-	_days.hide()
-	var side := Chunky.stack([TitlePicture.new(), _first, _days], 20)
+	_build_buttons()
+	var me := _build_me(last_time.look, way)
+	var rows := [TitlePicture.new(), me]
+	if way == LOAD:
+		me.hide()
+		rows.append(_build_days(days, skipped))
+	var side := Chunky.stack(rows, 20)
 	side.position = Vector2(MARGIN, MARGIN)
 	add_child(side)
 	var build := Chunky.label("Build %s" % Session.version, Brush.WORDS - 2, Chunky.FAINT)
@@ -64,8 +72,15 @@ func _ready() -> void:
 	lamp.omni_range = 2.6
 	lamp.light_energy = 1.6
 	_person.add_child(lamp)
-	if _name.text == "":
+	if _name.text == "" and _name.is_visible_in_tree():
 		_name.grab_focus()
+
+
+# Before the box I'm typing in, which would only stop the typing.
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		back_pressed.emit()
 
 
 # Me, to put in the world. Whoever makes this screen does that, and takes me out again.
@@ -86,23 +101,30 @@ func address() -> String:
 	return _address.text
 
 
-func _build_first(look_now: Dictionary, can_carry_on: bool) -> Control:
+func _build_buttons() -> void:
 	_host = ChunkyButton.new([{"icon": "flame"}, {"words": "Host"}], host_pressed.emit)
 	_host.tooltip_text = "Friends join you"
 	_join = ChunkyButton.new([{"icon": "ute"}, {"words": "Join"}], join_pressed.emit)
-	var box := Chunky.field(_address, 0.0)
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
+func _build_me(look_now: Dictionary, way: String) -> Control:
 	var rows := [
 		Chunky.field(_name, WIDTH),
 		_choose("color", look_now, func(color): return [{"picture": Faces.shirt(color)}], func(color): return color.capitalize()),
 		_choose("hat", look_now, func(hat): return [{"picture": Faces.of({"color": look_now.color, "hat": hat})}], func(hat): return HATS[hat]),
 		_choose("pronoun", look_now, func(word): return [{"words": word}], func(word): return "Call me %s" % word),
-		Chunky.row([_host, Chunky.label("or"), box, _join]),
 	]
-	if can_carry_on:
-		var carry_on := ChunkyButton.new([{"icon": "board"}, {"words": "Carry on from another day"}], _show_days.bind(true))
-		carry_on.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		rows.append(carry_on)
+	# The address is still there for a new game, out of sight, so it's kept for next time.
+	var box := Chunky.field(_address, 0.0)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var together := Chunky.row([_host, Chunky.label("or"), box, _join])
+	together.visible = way == COOP
+	rows.append(together)
+	if way == NEW:
+		rows.append(Chunky.row([ChunkyButton.new([{"icon": "flame"}, {"words": "Start"}], host_pressed.emit, true), _back()]))
+		rows.append(Chunky.paragraph(ON_YOUR_OWN, WIDTH, Brush.WORDS, Chunky.FAINT))
+	else:
+		rows.append(_back())
 	var out := Chunky.stack(rows, 12)
 	out.custom_minimum_size.x = WIDTH
 	return out
@@ -134,15 +156,14 @@ func _build_days(days: Array, skipped: Array) -> Control:
 	for day in skipped.slice(0, MOST_SKIPPED):
 		rows.append(Chunky.label(SavedWords.skipped(day), Brush.WORDS, Chunky.FAINT))
 	rows.append(Chunky.paragraph("You host. The same friends join you as before.", WIDTH, Brush.WORDS, Chunky.FAINT))
-	var back := ChunkyButton.new([{"words": "Back"}], _show_days.bind(false))
-	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	rows.append(back)
+	rows.append(_back())
 	return Chunky.stack(rows, 10)
 
 
-func _show_days(are_open: bool) -> void:
-	_days.visible = are_open
-	_first.visible = not are_open
+func _back() -> ChunkyButton:
+	var out := ChunkyButton.new([{"words": "Back"}], back_pressed.emit)
+	out.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	return out
 
 
 # With an address there, joining is the likely thing.

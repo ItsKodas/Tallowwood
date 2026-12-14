@@ -138,6 +138,14 @@ func lump(middle: Vector3, size: Vector3, color: Color, sides := 7) -> Blocks:
 	return self
 
 
+# One flat side, with its corners in order round the edge. out is roughly the way it faces.
+func side(corners: Array, out: Vector3, color: Color) -> Blocks:
+	var normal: Vector3 = (corners[2] - corners[0]).cross(corners[3] - corners[1]).normalized()
+	if normal != Vector3.ZERO:
+		_flat(corners, normal * (1.0 if normal.dot(out) >= 0.0 else -1.0), color)
+	return self
+
+
 func mesh(material: Material = matte()) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	if _points.is_empty():

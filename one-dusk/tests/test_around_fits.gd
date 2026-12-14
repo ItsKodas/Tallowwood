@@ -46,7 +46,7 @@ func long_night() -> Dictionary:
 func check(t, what: String) -> void:
 	var room := Rect2(Vector2.ZERO, around.size)
 	var boxes: Array = main.edges()
-	if around.showing == "opening":
+	if around.showing in ["title", "opening"]:
 		boxes.append_array(around.screen.get_children().map(func(child): return child.get_global_rect()))
 	for i in boxes.size():
 		t.ok(room.encloses(boxes[i]), "%s: %s is on the window" % [what, boxes[i]])
@@ -83,18 +83,22 @@ func _is_status_whole() -> bool:
 	return Brush.words_size(status.text, -1.0, Brush.WORDS + 2).x <= status.size.x
 
 func _check_opening(t, size: String) -> void:
-	check(t, size + " opening")
+	around.open()
+	await frames(3)
+	check(t, size + " title")
+	for words in ["New", "Co-op"]:
+		around.open()
+		await press(words)
+		check(t, "%s %s" % [size, words])
 	var days := range(5).map(func(i): return {"evening": 2, "day": 5 - i, "over": true, "players": LONGEST, "saved_at": 1.0e9})
 	var skipped := range(3).map(func(i): return {"evening": 1, "day": i + 1, "why": "old version"})
-	var opening := Opening.new({"look": Looks.clean({"name": "W".repeat(16)}), "address": "255.255.255.255"}, days, skipped)
+	var opening := Opening.new(Opening.LOAD, {"look": Looks.clean({"name": "W".repeat(16)}), "address": "255.255.255.255"}, days, skipped)
 	around._swap("")
 	around.screen = opening
 	around.showing = "opening"
 	around.add_child(opening)
 	main.screen.world.add_child(opening.person())
 	await frames(3)
-	check(t, size + " opening with days")
-	await press("Carry on from another day")
 	check(t, size + " days to carry on from")
 	t.eq(buttons().size(), 6, size + " five days and Back")
 

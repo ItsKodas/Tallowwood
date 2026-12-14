@@ -9,7 +9,6 @@ func test_the_opening_offers_to_host_or_join(t):
 	await start()
 	t.eq(around.showing, "opening", "up first")
 	t.ok(buttons().has("Host") and buttons().has("Join"), "two ways on")
-	t.ok(not buttons().has("Carry on from another day"), "nothing to carry on from yet")
 	t.ok(not main.keys.are_free(), "typing a name doesn't walk")
 	t.ok(main.place.view.phase == "dusk" and main.place.view.players.is_empty(), "the stop at dusk")
 	t.ok(buttons().Host.is_main and not buttons().Join.is_main, "Host is the next step")
@@ -29,7 +28,7 @@ func test_picking_changes_me_and_is_remembered(t):
 	t.eq(Session.looks.get("Zoë"), {"name": "Zoë", "color": "purple", "hat": "straw", "pronoun": "she"}, "that's who I am")
 	t.eq(Remembered.read(Session.folder).look.hat, "straw", "and next time too")
 	around.open()
-	await frames(2)
+	await press("New")
 	t.eq(around.screen.look().name, "Zoë", "filled in")
 	await finish()
 
@@ -53,7 +52,7 @@ func test_what_goes_wrong_is_said_in_plain_words(t):
 		Session.leave()
 		Session.could_not_join.emit(why)
 		t.eq(around.notice.words(), ConnectWords.advice(why, "127.0.0.1"), why)
-	t.eq(buttons().keys().filter(func(words): return words in ["Try again", "Back"]), ["Try again", "Back"], "two ways on")
+	t.ok(buttons().has("Try again") and buttons().has("Back"), "two ways on")
 	await press("Back")
 	t.eq([around.showing, around.screen.look().name, around.screen.address()], ["opening", "Sam", "127.0.0.1"], "nothing to type again")
 	await finish()
@@ -331,7 +330,7 @@ func test_dropping_out_in_the_middle_of_the_questions(t):
 	t.ok(await until(func(): return around.showing == "thanks"), "thanks")
 	t.ok(shown().contains(EndCards.YOU_CAN_GO) and buttons().has("Leave"), "and I can go")
 	await press("Leave")
-	t.eq([around.showing, Session.me], ["opening", ""], "home")
+	t.eq([around.showing, Session.me], ["title", ""], "home")
 	await finish()
 
 # After my answer's in, dropping out and coming back still says so.
@@ -355,7 +354,8 @@ func test_back_after_answering_still_says_thanks(t):
 		host._link.cut(host._peer_of.Sam)
 		await until(func(): return around.notice.visible)
 		await press("Try again" if buttons().has("Try again") else "OK")
-		if around.showing == "opening":
+		if around.showing == "title":
+			await press("Co-op")
 			around.screen._address.text = "127.0.0.1"
 			await press("Join")
 		await until(func(): return around.showing == "pause")
@@ -392,7 +392,7 @@ func test_finished_without_someone_who_dropped_out(t):
 	friends[0].answer_questions({"remember": "", "depended_on": "", "what_they_did": "", "nothing_to_do": "no"})
 	t.ok(await until(func(): return around.showing == "all_done"), "now it is")
 	await press("Stop hosting")
-	t.eq(around.showing, "opening", "nothing to ask about")
+	t.eq(around.showing, "title", "nothing to ask about")
 	await finish()
 
 func test_finishing_here(t):
@@ -440,6 +440,10 @@ func test_the_esc_menu(t):
 	await start()
 	await key(KEY_ESCAPE)
 	t.ok(not buttons().has("Keep playing"), "not in the opening")
+	t.eq(around.showing, "title", "that goes back to the title")
+	await key(KEY_ESCAPE)
+	t.eq([around.showing, around._menu], ["title", null], "and no further")
+	await press("Co-op")
 	await lobby()
 	await key(KEY_ESCAPE)
 	t.ok(buttons()["Keep playing"].is_main, "open")
@@ -459,7 +463,7 @@ func test_the_esc_menu(t):
 	await key(KEY_ESCAPE)
 	await press("Stop hosting")
 	await press("Stop hosting")
-	t.eq([Session.me, around.showing], ["", "opening"], "gone")
+	t.eq([Session.me, around.showing], ["", "title"], "gone")
 	await finish()
 
 func test_carrying_on_from_a_saved_day(t):
@@ -473,7 +477,7 @@ func test_carrying_on_from_a_saved_day(t):
 	broken.close()
 	around.open()
 	await frames(2)
-	await press("Carry on from another day")
+	await press("Load")
 	var days: Array = buttons().keys().filter(func(words): return words.begins_with("Evening 1"))
 	t.eq(days, ["Evening 1, day 2  (just now)", "Evening 1, day 1  (just now)"], "each day, the latest first")
 	t.ok(shown().contains("Evening 1, day 3: the file's damaged"), "and why one's missing")
@@ -615,7 +619,8 @@ func test_dusk_music_stops_with_the_dusk(t):
 	await started("prep")
 	t.eq(around._music.track, "day", "the prep")
 	around.open()
-	t.eq(around._music.track, Music.NIGHT, "back at the opening")
+	t.eq(around._music.track, Music.NIGHT, "back at the title")
+	await press("Co-op")
 	await lobby()
 	await press("Practice first")
 	await until(func(): return around._music.track == "day")

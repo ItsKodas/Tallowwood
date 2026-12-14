@@ -1,7 +1,7 @@
 class_name VehicleLook
 extends Node3D
 
-# A semi, a ute or a caravan, facing along the road. The middle of it is the middle of its squares.
+# A semi, a ute, a caravan or an ordinary car, facing along the road. The middle of it is the middle of its squares.
 
 const TYRE := Color("2f2530")
 const GLASS := Color("6a92bf")
@@ -35,6 +35,8 @@ func _init(vehicle: Dictionary) -> void:
 			_ute(blocks, 0.0, cab, vehicle.id % 2 == 0)
 		"caravan":
 			_caravan(blocks, cab)
+		"car":
+			_car(blocks, cab)
 	add_child(blocks.node())
 	_board = _loose_board().node()
 	_board.position = Vector3(-length / 2.0 + 0.35, 0.62 if kind != "semi" else 0.55, -0.5)
@@ -106,6 +108,20 @@ func _ute(blocks: Blocks, x: float, color: Color, has_swag: bool) -> void:
 	if has_swag:
 		blocks.tube(Vector3(x - 0.28, 0.58, -0.28), 0.56, 0.12, 0.12, Color("6d7c50"), 7, Basis(Vector3.RIGHT, PI / 2.0))
 	_front(blocks, x + 0.48, 0.38, 0.6)
+
+
+# A station wagon with roof racks. Only ever passes by, on the title screen.
+func _car(blocks: Blocks, color: Color) -> void:
+	_wheels(blocks, [-0.32, 0.32], 0.16)
+	blocks.box(Vector3(0.0, 0.34, 0.0), Vector3(1.06, 0.24, 0.76), color)
+	blocks.box(Vector3(-0.12, 0.57, 0.0), Vector3(0.66, 0.24, 0.66), GLASS)
+	for x in [-0.44, -0.12, 0.2]:
+		blocks.box(Vector3(x, 0.57, 0.0), Vector3(0.05, 0.25, 0.69), color)
+	blocks.box(Vector3(-0.12, 0.71, 0.0), Vector3(0.7, 0.06, 0.69), color.lightened(0.15))
+	for x in [-0.32, 0.06]:
+		blocks.box(Vector3(x, 0.77, 0.0), Vector3(0.04, 0.05, 0.72), CHROME)
+	blocks.box(Vector3(-0.53, 0.42, 0.0), Vector3(0.04, 0.08, 0.7), Blocks.lamp(Color("d94a3d")))
+	_front(blocks, 0.52, 0.36, 0.6)
 
 
 func _caravan(blocks: Blocks, color: Color) -> void:

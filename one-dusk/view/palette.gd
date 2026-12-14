@@ -27,6 +27,11 @@ const STEPS := 16
 const WEIGHTS := Vector3(0.55, 1.0, 0.65)
 
 
+# The same picture for everything that needs it, because it takes a moment to make.
+static func kept_colors() -> ImageTexture:
+	return Blocks.keep("nearest colors", nearest_colors)
+
+
 # The nearest color to every mix of red (x), green (y) and blue (a square per step).
 static func nearest_colors() -> ImageTexture:
 	var colors := COLORS.map(func(code): return _as_point(Color(code)))

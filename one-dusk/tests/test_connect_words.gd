@@ -54,5 +54,5 @@ func test_both_vpns_are_named(t):
 
 func test_losing_the_host_says_what_to_do(t):
 	t.ok(ConnectWords.LOST_HOST.contains("press Try again"), "for me")
-	t.ok(ConnectWords.LOST_HOST.contains("press Carry on first"), "and for the host")
+	t.ok(ConnectWords.LOST_HOST.contains("press Load first"), "and for the host")
 	t.ok(ConnectWords.LOST_HOST.length() < 180, "in a few words")

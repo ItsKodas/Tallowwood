@@ -14,7 +14,7 @@ The host will send you three things: the zip this guide came in, the name and pa
 2. **Get Radmin VPN.** It's free and makes our PCs act as if they were in the same house. Go to [www.radmin-vpn.com](https://www.radmin-vpn.com/), press **Free Download**, then open the file and follow the steps. Windows will ask whether it may make changes to your PC, which installing needs. Press **Yes**.
 3. **Join our network.** In Radmin VPN, press **Join network**. Type the network name and password the host sent you, then press **Join**. The host's PC shows up in the list.
 4. **Open "One Dusk"** in the folder from step 1. Windows will probably warn you. The next part says why, and what to press.
-5. **Join the host.** Type your name and pick what you look like. Paste the host's address beside **Join**, then press **Join**. Pasting the host's whole message works too.
+5. **Join the host.** Press **Co-op**. Type your name and pick what you look like. Paste the host's address beside **Join**, then press **Join**. Pasting the host's whole message works too.
 6. **Pick a job** from the cards at the bottom. You can walk around with WASD or the arrow keys while the others arrive. Be there before the host starts, because nobody new can join after that.
 7. **If you lose the connection**, press **Try again**. You'll be back where you were. Press Esc at any time for the keys, the music and the way out.
 8. **Finish up.** When the host says we're done, press **Leave**. Then leave our network in Radmin VPN. Right-click its name to look for the option.
@@ -42,12 +42,12 @@ People on the same Radmin network can reach each other's PCs, a bit like being o
 1. **Get Radmin VPN**, the same way as in step 2 of "If you're joining".
 2. **Make a private network.** Press **Create network**. Pick a name, and a long password you don't use anywhere else. Press **Create**.
 3. **Share the zip.** Put it on Google Drive or OneDrive, share it with only your friends, and copy the link. Don't attach it to an email, because Gmail refuses a zip with a program inside. Then send each friend the message under "What to send your friends", in private.
-4. **Unzip your own copy** somewhere it can stay, such as Documents. Open "One Dusk", type your name and press **Host**. Windows will probably warn you first, as "Why Windows warns you" explains.
+4. **Unzip your own copy** somewhere it can stay, such as Documents. Open "One Dusk", press **Co-op**, type your name and press **Host**. Windows will probably warn you first, as "Why Windows warns you" explains.
 5. **Say yes to the firewall question.** The first time, Windows asks whether to let this program use public and private networks. If there are boxes for private and public networks, tick both. Then press **Allow** or **Allow access**. It needs both networks, because Windows may count the VPN as a public network. This lets in only this program. Your firewall stays on. If the question has already gone, see "If you missed the firewall question".
 6. **Send everyone your address.** It's at the top left. Press **Copy** and paste it to your friends. It copies a short message with the address in it.
 7. **Wait for everyone, then start.** Once everyone has a job, press **Practice first** or **Start day 1**. Nobody new can join after that, but anyone who drops out can come back.
 8. **If it feels slow**, press Esc and then **Connections**. Under 100 ms is good, under 200 is okay, and more than that is poor.
-9. **If you have to stop early**, press Esc and then **Stop hosting**. The game saves at the start of each day. Next time, press **Carry on from another day** instead of **Host**, and have the same friends join you.
+9. **If you have to stop early**, press Esc and then **Stop hosting**. The game saves at the start of each day. Next time, press **Load** on the title screen and pick the day, and have the same friends join you.
 10. **Finish up.** After the last day, everyone gets a few questions. Keep the game open until it says everyone's finished. If anyone had trouble connecting, press Esc, then **Connections**, then press **Copy results** and paste them somewhere safe while everyone is still connected. Then tell everyone we're done.
 11. **Close down.** Press **Stop hosting**. Once everyone has left our network, delete it in Radmin VPN. You made it, so you go last. Right-click its name to look for the option. Then open the firewall list (the steps are under "If you missed the firewall question") and untick the program. Tick it again before you next host.
 
@@ -81,7 +81,7 @@ If nobody can join, even if you pressed Allow, do this on the host's PC. Windows
 1. Press **Stop hosting** and close the game.
 2. Open the same list and press **Change settings**. Click "One Dusk", press **Remove**, and say yes if Windows asks. If it's there twice, remove both.
 3. If your account isn't an administrator, add the program again now with **Allow another app**, and tick both **Private** and **Public**. Otherwise Windows would block it again.
-4. Press **OK**, open the game and press **Host**. If the question comes back, allow both networks.
+4. Press **OK**, open the game, press **Co-op** and then **Host**. If the question comes back, allow both networks.
 5. Ask a friend to press **Try again**.
 
 Windows remembers this for the folder the program is in. When there's a new version, put it in the same folder in place of the old one. For anyone who wants the detail, the game receives on UDP 24680.
@@ -96,7 +96,7 @@ Still can't get in? Check the VPN and address under "It didn't work".
 | "Can't reach" the host, but others are in | Check that your VPN is on, shows our network, and lists the host's PC. Ask the host to press **Copy** and send the address again. Then press **Try again**. |
 | "Different versions" | Someone has an old zip. Everyone uses the newest one from the host. |
 | "They've already started" | The host has to stop, press **Host** again and wait for you. |
-| The host's game closed or crashed | The host opens it again and presses **Carry on from another day**. Then everyone else presses **Try again**. |
+| The host's game closed or crashed | The host opens it again, presses **Load** and picks the latest day. Then everyone else presses **Try again**. |
 | The host sees no "Radmin VPN" address | Turn Radmin VPN on and wait a few seconds. The address shows up by itself. |
 | Radmin VPN says "Service not started" | Press the round button in Radmin VPN. |
 | "This PC can't host yet" | Another copy is still open. Close it and press **Host** again. |
@@ -114,6 +114,6 @@ If Radmin VPN won't work for someone, everyone can use Tailscale instead. It's f
 3. **Friends:** open your link and sign in. Then install Tailscale and log in on your PC with the same account. Tell the host when you're done.
 4. **Host:** open the Users page again. If it says "Needs approval" beside a friend, open the menu beside their name and choose **Approve**. They can't reach you until you do.
 5. **Host:** press **Host** in the game as before. Your address is now under "Tailscale" and starts with 100. Send it to everyone.
-6. **Friends:** type that address and press **Join**.
+6. **Friends:** press **Co-op**, type that address and press **Join**.
 
 The same care applies: people on the network can reach each other's PCs, so invite only us. When we're done playing, the host removes everyone on the Users page.

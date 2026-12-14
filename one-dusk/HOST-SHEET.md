@@ -31,7 +31,7 @@ Allow about an hour and a half.
 | If this happens | Do this |
 |---|---|
 | Someone drops out | They press **Try again** and get their place back. Between days, the game waits up to a minute for them |
-| Someone walks away with the game still open | Between days, the game waits until they're back. If they've gone for good, press **Stop hosting**, then **Carry on from another day** with everyone else |
+| Someone walks away with the game still open | Between days, the game waits until they're back. If they've gone for good, press **Stop hosting**, then **Load** on the title screen with everyone else |
 | Someone walks away in the middle of a day | Anyone can do their job, but the arrow won't suggest it while they're still connected. If it's the Grower or the Cook, say so out loud, because the food stops without them |
 | You carry on from a saved day | Wait until everyone's back in before you press Enter. You can start the day on your own by accident |
 | You have to stop early | From day 2 on, press Esc between days, then **Finish here**. Everyone still gets the questions |

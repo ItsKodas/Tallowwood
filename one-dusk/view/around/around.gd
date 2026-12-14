@@ -1,7 +1,7 @@
 class_name Around
 extends Control
 
-# Everything around playing: the opening, the lobby, practice, the card between days, and the vote and the questions
+# Everything around playing: the title screen, the opening, the lobby, practice, the card between days, and the vote and the questions
 # after the last one. It works out which of them belongs on the screen from what Session says, and shows only that.
 # The Esc menu, notices and the news go over whichever it is.
 
@@ -17,7 +17,7 @@ const NOT_KEPT := "The game can't save on this PC. Check the disk isn't full. It
 const KEPT_AGAIN := "Saving's working again."
 # For a line that stays up as long as it's said again.
 const A_MOMENT := 0.3
-const TAKES_KEYS := ["opening", "vote", "result", "questions"]
+const TAKES_KEYS := ["title", "opening", "vote", "result", "questions"]
 # Only to read, so they stay out of the way.
 const AT_THE_SIDE := ["pause", "waiting", "thanks"]
 
@@ -35,7 +35,10 @@ var show_in_folder: Callable = OS.shell_show_in_file_manager
 var _main: Main
 var _music: Music
 var _menu: EscMenu = null
+# Whether nobody's playing, and which way in from the title I last picked.
 var _is_opening := false
+var _is_at_title := false
+var _way := Opening.COOP
 var _in_lobby := false
 var _view := {}
 # The address I last tried, and the look I came with.
@@ -76,11 +79,22 @@ func _init(main: Main, music: Music) -> void:
 	Session.lost_host.connect(_on_lost_host)
 
 
-# The way in.
+# The title screen.
 func open() -> void:
+	_go_to(true)
+
+
+# What comes after it, for the way I picked. Also where I end up when something goes wrong on the way in.
+func open_way(way := _way) -> void:
+	_way = way
+	_go_to(false)
+
+
+func _go_to(is_title: bool) -> void:
 	Session.leave()
 	_forget()
 	_is_opening = true
+	_is_at_title = is_title
 	news.clear()
 	_main.empty()
 	_main.show_dusk()
@@ -91,7 +105,7 @@ func open() -> void:
 # Where everything of mine is, so signs and words keep off it.
 func covers() -> Array:
 	var out := news.covers()
-	if screen != null and showing != "opening":
+	if screen != null and not showing in ["title", "opening"]:
 		out.append_array(screen.covers() if screen.has_method("covers") else [screen.get_global_rect()])
 	if _invite != null:
 		out.append(_invite.get_global_rect())
@@ -117,7 +131,9 @@ func press_esc() -> void:
 # The name of the screen that belongs up now.
 func what_to_show() -> String:
 	if Session.me == "":
-		return "opening" if _is_opening else ""
+		if not _is_opening:
+			return ""
+		return "title" if _is_at_title else "opening"
 	if _view.is_empty():
 		return "lobby" if _in_lobby else ""
 	if _view.phase == "practice":
@@ -164,6 +180,7 @@ func _swap(wanted: String) -> void:
 		remove_child(screen)
 		screen.queue_free()
 	showing = wanted
+	_main.show_title(wanted == "title")
 	screen = _make(wanted)
 	_main.looks_at = Opening.LOOKS_AT if wanted == "opening" else null
 	_main.screen.closer = 2 if wanted == "opening" else 1
@@ -183,6 +200,10 @@ func _take_keys(who: Control) -> void:
 
 func _make(wanted: String) -> Control:
 	match wanted:
+		"title":
+			var title := TitleScreen.new(_main.title, not Session.saved_days().is_empty() or not Session.skipped_days.is_empty())
+			title.chosen.connect(open_way)
+			return title
 		"opening":
 			return _make_opening()
 		"lobby":
@@ -212,10 +233,11 @@ func _make(wanted: String) -> Control:
 
 
 func _make_opening() -> Opening:
-	var out := Opening.new(Remembered.read(Session.folder), Session.saved_days(), Session.skipped_days)
+	var out := Opening.new(_way, Remembered.read(Session.folder), Session.saved_days(), Session.skipped_days)
 	out.host_pressed.connect(_host)
 	out.join_pressed.connect(_join_typed_address)
 	out.carry_on_pressed.connect(_carry_on)
+	out.back_pressed.connect(open)
 	_main.screen.world.add_child(out.person())
 	return out
 
@@ -268,7 +290,7 @@ func _carry_on(evening: int, day: int) -> void:
 	_remember()
 	if host((screen as Opening).look()) and Session.carry_on(evening, day) != OK:
 		Session.leave()
-		notice.say(ConnectWords.CANT_CARRY_ON, {"OK": open})
+		notice.say(ConnectWords.CANT_CARRY_ON, {"OK": open_way})
 
 
 func _join_typed_address() -> void:
@@ -284,13 +306,14 @@ func _join_typed_address() -> void:
 
 
 func join(address: String, look: Dictionary) -> void:
+	_way = Opening.COOP
 	_address = address
 	_asked_look = look
 	_try_to_join()
 
 
 func _try_to_join() -> void:
-	notice.say(ConnectWords.TRYING % _address, {"Cancel": open})
+	notice.say(ConnectWords.TRYING % _address, {"Cancel": open_way})
 	if Session.join(_address, _asked_look, port) != OK:
 		_on_could_not_join(Session.CANT_REACH)
 
@@ -422,7 +445,7 @@ func _on_keeping_changed(is_kept: bool) -> void:
 
 
 func _on_could_not_join(why: String) -> void:
-	notice.say(ConnectWords.advice(why, _address), {"Try again": _try_to_join, "Back": open})
+	notice.say(ConnectWords.advice(why, _address), {"Try again": _try_to_join, "Back": open_way})
 
 
 func _on_lost_host() -> void:
@@ -430,7 +453,7 @@ func _on_lost_host() -> void:
 	if _has_sent:
 		notice.say(ConnectWords.HOST_FINISHED, {"OK": open})
 	else:
-		notice.say(ConnectWords.LOST_HOST, {"Try again": _try_to_join, "Back": open})
+		notice.say(ConnectWords.LOST_HOST, {"Try again": _try_to_join, "Back": open_way})
 
 
 # What the cards do.

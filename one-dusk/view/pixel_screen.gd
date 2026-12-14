@@ -20,6 +20,13 @@ var closer := 1:
 		if is_inside_tree():
 			_fit()
 
+# Nothing is drawn while something else covers all of it.
+var rests := false:
+	set(value):
+		if rests != value:
+			rests = value
+			world.render_target_update_mode = SubViewport.UPDATE_DISABLED if value else SubViewport.UPDATE_ALWAYS
+
 var _camera := Camera3D.new()
 var _backdrop := MeshInstance3D.new()
 var _rain := ColorRect.new()
@@ -142,4 +149,4 @@ func _add_flat_layers() -> void:
 		layer.add_child(rect)
 	_rain.material.shader = preload("res://view/rain.gdshader")
 	_finish.material.shader = preload("res://view/finish.gdshader")
-	_finish.material.set_shader_parameter("nearest_color", Palette.nearest_colors())
+	_finish.material.set_shader_parameter("nearest_color", Palette.kept_colors())

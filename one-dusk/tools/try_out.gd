@@ -1,14 +1,14 @@
 extends Node
 
 # Starts a game from the command line without the opening or the lobby, for testing. Run from the project's folder:
-#   godot --path one-dusk                                the opening, as friends see it
+#   godot --path one-dusk                                the title screen, as friends see it
 #   godot --path one-dusk -- --bots 4                    you, with bots in the other four jobs
 #   godot --path one-dusk -- --job cook                  the same, in the job you name (see JOBS in view/goals.gd)
 #   godot --path one-dusk -- --alone                     only you
 #   godot --path one-dusk -- --friends 1 --bots 3        you, three bots, and room for one friend to join
 #   godot --path one-dusk -- --join 26.12.34.56          joins someone who's hosting
 # Also: --name Jo, --color blue, --hat straw, --evening 2 and --delay 150 (milliseconds added each way, for testing).
-# --copy 2 is for a second copy on one PC. By itself it goes to the opening.
+# --copy 2 is for a second copy on one PC. By itself it goes to the title screen.
 # For pictures and measuring, see shot.gd.
 
 const DEFAULT_BOTS := 4
