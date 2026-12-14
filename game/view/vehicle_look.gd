@@ -28,6 +28,7 @@ var kind: String
 # What it's towing, which turns round the hitch, or null.
 var trailer: Node3D
 
+var _body: MeshInstance3D
 var _beam: MeshInstance3D
 var _light := SpotLight3D.new()
 var _board: MeshInstance3D
@@ -51,7 +52,8 @@ func _init(vehicle: Dictionary) -> void:
 			_caravan(towed, cab)
 		"car":
 			_car(blocks, cab)
-	add_child(blocks.node())
+	_body = blocks.node()
+	add_child(_body)
 	if HITCH.has(kind):
 		trailer = towed.node()
 		trailer.position.x = HITCH[kind]
@@ -68,6 +70,11 @@ func _init(vehicle: Dictionary) -> void:
 	_light.spot_angle = 32.0
 	_light.light_color = HEADLIGHT
 	add_child(_light)
+
+
+# Everything solid that it's made of.
+func shapes() -> Array:
+	return [_body] if trailer == null else [_body, trailer]
 
 
 func show_loose(is_loose: bool) -> void:

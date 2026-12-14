@@ -74,12 +74,6 @@ func _init() -> void:
 	for i in 2:
 		_arms.append(Limb.new(_chest, PersonLook.UPPER_ARM, PersonLook.LOWER_ARM))
 		_legs.append(Limb.new(_body, PersonLook.THIGH, PersonLook.SHIN))
-	for part in [_torso, _head, _held, _tool] + _limb_parts():
-		part.material_overlay = Blocks.covered()
-
-
-func _limb_parts() -> Array:
-	return [_arms[0].upper, _arms[0].lower, _arms[1].upper, _arms[1].lower, _legs[0].upper, _legs[0].lower, _legs[1].upper, _legs[1].lower]
 
 
 # look is from Looks. Strangers have shirts of their own.
@@ -170,6 +164,11 @@ func lie(high: float) -> void:
 	_lies = high
 
 
+# The spots on them that Hiding looks for.
+func spots() -> Array:
+	return Hiding.spots_on(Vector2(position.x, position.z), _lies)
+
+
 # Where to write their name.
 func above_head() -> Vector3:
 	return position + Vector3.UP * (1.38 if _lies < 0.0 else _lies + 0.5)
@@ -200,6 +199,9 @@ func _take_pose(seconds: float) -> void:
 
 
 func _wanted_pose() -> Dictionary:
+	# Whatever was in their hands is put away while they sleep.
+	if _lies >= 0.0:
+		return Moves.resting("").merged({"lift": 0.0, "grip": 0.0, "left": Vector3(0.31, 0.46, 0.04), "feet": [Vector3(-FEET_APART, 0.0, 0.0), Vector3(FEET_APART, 0.0, 0.0)], "nod": 0.0, "look": 0.0})
 	var out := Moves.swinging(_work, _swing) if _work != "" else Moves.resting(_in_use())
 	var step := sin(_stride) * _walking
 	var bob := absf(cos(_stride)) * _walking

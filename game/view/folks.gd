@@ -105,6 +105,12 @@ func land(player: String) -> void:
 		_people[player].land()
 
 
+# Mine landed. That's when Hands says so, whatever the host thinks of it.
+func land_mine() -> void:
+	if _people.has(Session.me):
+		_people[Session.me].land()
+
+
 # They bend down to what they just put there or picked up.
 func reach_for(player: String) -> void:
 	if _people.has(player):
@@ -129,6 +135,15 @@ func name_places() -> Dictionary:
 	for player in _people:
 		if _people[player].visible:
 			out[player] = _people[player].above_head()
+	return out
+
+
+# {player: the spots on them that Hiding looks for} for everyone who's here.
+func seen_spots() -> Dictionary:
+	var out := {}
+	for player in _people:
+		if _people[player].visible:
+			out[player] = _people[player].spots()
 	return out
 
 

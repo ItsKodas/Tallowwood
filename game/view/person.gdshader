@@ -1,6 +1,15 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
-// Marks where people can be seen. covered.gdshader draws them everywhere else.
-stencil_mode write, compare_always, 1;
 
+// For people, and what's in their hands. They never go thin.
 #include "block.gdshaderinc"
+
+void vertex() {
+	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
+}
+
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 1.0;
+	EMISSION = shine(COLOR);
+}

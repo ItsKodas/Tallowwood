@@ -30,17 +30,12 @@ static func vivid() -> ShaderMaterial:
 	return keep("vivid", _shaded.bind(preload("res://view/block.gdshader"), VIVID))
 
 
-# For people, and for what's in their hands. It looks the same as vivid.
+# For people, and for what's in their hands. It looks the same as vivid, but it never goes thin.
 static func person() -> ShaderMaterial:
 	return keep("person", _shaded.bind(preload("res://view/person.gdshader"), VIVID))
 
 
-# Goes over a person, to show the parts of them that something covers.
-static func covered() -> ShaderMaterial:
-	return keep("covered", _covered)
-
-
-# For trees, whose tops go thin when they cover me. what is one of WildLook.THINS.
+# For trees, whose leaves go thinner than their trunks. what is one of WildLook.THINS.
 static func tree(what: String) -> ShaderMaterial:
 	return keep("tree " + what, _tree.bind(what))
 
@@ -61,6 +56,20 @@ static func light_lamps(brightness: float) -> void:
 		material.set_shader_parameter("lamps", brightness)
 
 
+# The pale edge around what my tool would hit.
+static func picked() -> ShaderMaterial:
+	return keep("picked", _shaded.bind(preload("res://view/picked.gdshader")))
+
+
+# people are who something hides: the middle of each, and how hidden they are. See thin.gdshaderinc.
+static func go_thin(people: Array) -> void:
+	var hidden := PackedVector4Array(people)
+	hidden.resize(Session.MOST_PLAYERS)
+	for material in [matte(), vivid(), picked()] + WildLook.THINS.keys().map(tree):
+		material.set_shader_parameter("hidden", hidden)
+		material.set_shader_parameter("hidden_count", mini(people.size(), Session.MOST_PLAYERS))
+
+
 static func _shaded(shader: Shader, lift := 0.13) -> ShaderMaterial:
 	var out := ShaderMaterial.new()
 	out.shader = shader
@@ -72,13 +81,6 @@ static func _tree(what: String) -> ShaderMaterial:
 	var out := _shaded(preload("res://view/tree.gdshader"))
 	for field in WildLook.THINS[what]:
 		out.set_shader_parameter(field, WildLook.THINS[what][field])
-	return out
-
-
-static func _covered() -> ShaderMaterial:
-	var out := _shaded(preload("res://view/covered.gdshader"), VIVID)
-	# After the dark outlines and before fire and smoke.
-	out.render_priority = Material.RENDER_PRIORITY_MIN + 1
 	return out
 
 

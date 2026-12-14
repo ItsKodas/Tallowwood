@@ -35,7 +35,7 @@ func _row(item: String) -> Control:
 	out.button.tooltip_text = Clicks.HINT
 	var goods: Array = recipe.takes.keys().map(func(one): return Things.some(one, recipe.takes[one]))
 	var makes := Things.some(item, recipe.gives)
-	var words := Chunky.stack([Chunky.label(Things.ITEMS[item].name), Chunky.label("%s make %s" % [" and ".join(goods), makes], Brush.WORDS - 1, Chunky.FAINT)], 0)
+	var words := Chunky.stack([Chunky.label(Things.ITEMS[item].name), Chunky.label("%s %s %s" % [" and ".join(goods), "makes" if recipe.takes.values() == [1] else "make", makes], Brush.WORDS - 1, Chunky.FAINT)], 0)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	out.has.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var icon := ChunkyLine.new([{"icon": item}])

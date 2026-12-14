@@ -76,6 +76,20 @@ func is_low(at: Vector2i) -> bool:
 	return Edges.is_edge(at) and hides(at, _my_building)
 
 
+# What could cover someone here, for Hiding.
+func before(spot: Vector2) -> Array:
+	var out := []
+	for cell in Hiding.cells_before(spot):
+		# The other two sides belong to the next tiles along.
+		for side in [Vector2i.UP, Vector2i.LEFT]:
+			var edge: Vector2i = Edges.of_cell(cell) + side
+			if _state.walls.has(edge):
+				out.append([PieceLook.mesh(_state.walls[edge].what, is_low(edge)), PieceLook.standing(edge)])
+				if _state.walls[edge].what == "door" and _doors.has(edge):
+					out.append([_doors[edge].hinge.mesh, _doors[edge].hinge.transform])
+	return out
+
+
 func _fill() -> void:
 	var stands := {}
 	for cell in _state.floors:

@@ -35,6 +35,7 @@ const BEHIND_WALL := "There's a wall in the way."
 const ONE_STACK := "That's all you can carry of that for now. Build a crate to keep it in."
 const NO_ROOM := "No room in your hotbar. Put some things in storage."
 const NOT_CLEAR := "Something's in the way."
+const PICK_IT_UP := "Pick up what's on the ground there first."
 const CLEAR_IT := "Clear the land there first."
 const SOMEONE_THERE := "Someone's standing there."
 const NOT_ENOUGH := "You don't have enough to build that."
@@ -369,7 +370,9 @@ static func why_not_here(in_state: Dictionary, what: String, cell: Vector2i, tur
 	if cells.any(func(one): return in_state.wild.has(one)):
 		return CLEAR_IT
 	# Goods can sit on a path.
-	if in_state.builds.values().any(func(build): return Plot.area(build).intersects(rect) and not (Things.is_loose(what) and Things.BUILDS[build.what].in == "Ground")):
+	var in_the_way: Array = in_state.builds.values().filter(func(build): return Plot.area(build).intersects(rect) and not (Things.is_loose(what) and Things.BUILDS[build.what].in == "Ground"))
+	var is_only_piles: bool = not Things.is_loose(what) and in_the_way.all(func(build): return Things.is_loose(build.what))
+	if not in_the_way.is_empty() and not is_only_piles:
 		return NOT_CLEAR
 	if cells.any(func(one): return in_state.floors.has(one)):
 		if what == "campfire":
@@ -378,6 +381,9 @@ static func why_not_here(in_state: Dictionary, what: String, cell: Vector2i, tur
 			return Carpentry.ON_A_FLOOR
 	if cells.size() > 1 and cells.slice(1).any(func(one): return in_state.walls.has(Edges.between(cells[0], one))):
 		return NOT_CLEAR
+	# Last of all, because it can wait while it's only planned.
+	if not in_the_way.is_empty():
+		return PICK_IT_UP
 	if Things.is_solid_build(what) and spots.any(func(spot): return Plot.far_from(spot, rect) < Walking.ELBOW):
 		return SOMEONE_THERE
 	return ""
@@ -515,6 +521,8 @@ func _fetch(name: String, id: int, slot: int, many: int) -> String:
 	var bar: Array = state.people[name].bar.duplicate(true)
 	if Bag.pour_like(slots, slot, bar, many) == 0:
 		return NO_ROOM
+	if Things.is_loose(state.builds[id].what):
+		change({"do": "placed", "by": name, "id": id})
 	set_build(id, {"slots": slots})
 	set_person(name, {"bar": bar})
 	return ""

@@ -4,6 +4,7 @@ extends Control
 # The game's scene. It passes on what Session says to the land and the people, and what's pressed to my hands.
 
 # Starts a game from the command line, for testing. Friends' copies don't have it.
+const SECOND_CLICK_MSEC := 350
 const TRY_OUT := "res://tools/try_out.gd"
 const EYE_HEIGHT := 0.7
 # Any smaller and the character screen doesn't fit.
@@ -33,6 +34,7 @@ var _builds := Builds.new()
 var _houses := Houses.new()
 var _wishes := Wishes.new()
 var _highway := Highway.new()
+var _hiding: Hiding
 var _sky := SkyLight.new()
 var _overlay: Overlay
 var _guide := Guide.new()
@@ -45,6 +47,8 @@ var _around_number := -1
 var _has_drawn_land := false
 var _is_drawing_land := false
 var _pointer := Vector2.ZERO
+# When a right click last stopped what I was placing. Another one straight after doesn't mean anything else.
+var _stopped_at := -SECOND_CLICK_MSEC
 
 
 func _ready() -> void:
@@ -57,6 +61,7 @@ func _ready() -> void:
 	_builds.paths_changed.connect(land.show_paths)
 	for part in [land, _wild, _builds, _houses, _wishes, _highway, _sky, folks, hands]:
 		screen.world.add_child(part)
+	_hiding = Hiding.new([_wild.before, _builds.before, _houses.before, _highway.before])
 	_overlay = Overlay.new(self)
 	_night.color = DARK
 	_night.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -98,12 +103,13 @@ func _process(delta: float) -> void:
 	if not Session.is_paused():
 		hands.step(delta, _pointer, _has_mouse())
 		folks.step(delta)
-		_wild.step(delta, folks.spot)
+		_wild.step(delta)
 		_sky.show_hour(state.hour)
 		_sky.step(delta)
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.light.lamps, folks.spot)
 		_highway.step(delta, _sky.light.lamps)
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots())
+		_hiding.step(delta, folks.seen_spots())
 	else:
 		hands.let_go()
 	var middle := folks.spot
@@ -113,9 +119,12 @@ func _process(delta: float) -> void:
 	hud.show_shapes(hands.mode, hands.what, hands.drafting.wants())
 	_overlay.note = hands.note
 	_overlay.pointer = _pointer
-	_guide.show_state(state, hud.corner())
+	_guide.show_state(state, hud.corner(), hands.has_hammer_out)
 	_guide.visible = not panel is BuildMenu
 	_darken(delta)
+	# It's the other menu once my hammer's out, or put away.
+	if panel is BuildMenu and panel.with_hammer != hands.has_hammer_out:
+		open_menu()
 	_place_panel()
 
 
@@ -201,6 +210,7 @@ func empty() -> void:
 	close_panel()
 	hands.reset()
 	folks.clear()
+	_hiding.clear()
 	_highway.clear()
 	_overlay.clear()
 	_sky.clear()
@@ -250,7 +260,8 @@ func _on_changed(change: Dictionary) -> void:
 			folks.land(change.by)
 			_builds.tap(change.id)
 		"made":
-			folks.craft(change.by, change.item, Plot.middle(Plot.area(Session.state.builds[change.id])))
+			if Session.state.builds.has(change.id):
+				folks.craft(change.by, change.item, Plot.middle(Plot.area(Session.state.builds[change.id])))
 		"placed":
 			folks.reach_for(change.by)
 		"sale":
@@ -291,10 +302,11 @@ func _spot_of(player: String) -> Vector2:
 
 # Panels.
 
-func open_build(id: int) -> void:
+# many is how much of a pile to pick up.
+func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	var build: Dictionary = Session.state.builds[id]
 	if Things.is_loose(build.what):
-		Session.ask("fetch", {"id": id, "slot": 0, "many": Clicks.of_stack(Things.STACK, false)})
+		Session.ask("fetch", {"id": id, "slot": 0, "many": many})
 	elif build.has("slots"):
 		_open(StoragePanel.new(id))
 	elif build.has("sells"):
@@ -314,6 +326,11 @@ func open_menu() -> void:
 	menu.piece_picked.connect(func(what):
 		close_panel()
 		hands.start_drawing(what))
+	menu.swap_pressed.connect(func():
+		if hands.has_hammer_out:
+			hands.pick_slot(hands.slot)
+		else:
+			hands.pick_hammer())
 	menu.take_down_pressed.connect(func():
 		close_panel()
 		hands.start_taking_down())
@@ -334,7 +351,7 @@ func close_panel() -> void:
 		panel = null
 
 
-# The build menu stays to the left, so there's land to look at. Walking away from what's open closes it.
+# The build menu and the bench stay to the left, so there's land to look at, and someone sawing. Walking away from what's open closes it.
 func _place_panel() -> void:
 	if panel == null:
 		return
@@ -343,7 +360,10 @@ func _place_panel() -> void:
 	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO)
 	if panel is BuildMenu:
 		panel.position = Vector2(Hud.MARGIN, maxf(roundf((room.y - panel.tallest()) / 2.0), 0.0))
-	elif Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
+		return
+	if panel is BenchPanel:
+		panel.position.x = Hud.MARGIN
+	if Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
 
 
@@ -380,7 +400,7 @@ func _what_now() -> Array:
 		if Things.BUILDS[build.what].get("makes", false):
 			return [{"words": "Click to open"}]
 		return [{"key": "F"}, {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
-	if panel == null and hands.can_put_down():
+	if panel == null and hands.can_put_down() and not hands.has_put_down:
 		return [{"words": "Right click the ground to put it down"}]
 	return []
 
@@ -433,6 +453,9 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_RIGHT:
 			if event.pressed and hands.mode != "":
 				hands.stop()
+				_stopped_at = Time.get_ticks_msec()
+			elif event.pressed and Time.get_ticks_msec() - _stopped_at < SECOND_CLICK_MSEC:
+				pass
 			elif event.pressed and panel == null and not folks.is_asleep():
 				hands.put_in_at_pointer()
 		MOUSE_BUTTON_WHEEL_UP:
@@ -463,14 +486,11 @@ func _hear_key(event: InputEventKey) -> void:
 				if Session.state.builds[hands.usable()].has("slots") and not Things.is_loose(Session.state.builds[hands.usable()].what):
 					Session.ask("store_matching", {"id": hands.usable()})
 				else:
-					open_build(hands.usable())
+					open_build(hands.usable(), Things.STACK)
 		KEY_R:
 			hands.turn_it()
 		KEY_B:
 			hands.pick_hammer()
-			# It's the other menu now.
-			if panel is BuildMenu:
-				open_menu()
 		KEY_Z:
 			sleep()
 		KEY_MINUS, KEY_KP_SUBTRACT:

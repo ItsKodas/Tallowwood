@@ -7,6 +7,7 @@ extends ChunkyPanel
 signal picked(what: String)
 signal piece_picked(what: String)
 signal take_down_pressed
+signal swap_pressed
 signal closed
 
 const WIDTH := 470.0
@@ -27,23 +28,25 @@ static var kind := "Timber"
 # Keeps the pictures, so they're only drawn once.
 var _shots: Node
 var _has: Callable
-var _with_hammer: bool
+var with_hammer: bool
 var _tabs := Chunky.row([], 4)
 var _title := Chunky.label("", Chunky.TITLE)
 var _rows := Chunky.stack([], ROW_GAP)
 
 
 # has says how many of something I can build with.
-func _init(shots: Node, with_hammer: bool, has: Callable) -> void:
+func _init(shots: Node, is_for_hammer: bool, has: Callable) -> void:
 	_shots = shots
-	_with_hammer = with_hammer
+	with_hammer = is_for_hammer
 	_has = has
 	var close := ChunkyButton.new([{"words": "Close"}, {"key": "E"}], func(): closed.emit())
-	var take_down := ChunkyButton.new([{"icon": "bin"}, {"words": "Take something down"}], func(): take_down_pressed.emit())
+	var take_down := ChunkyButton.new([{"icon": "bin"}, {"words": "Take down"}], func(): take_down_pressed.emit())
 	take_down.tooltip_text = "You get everything back"
+	var swap := ChunkyButton.new([{"icon": "crate"}, {"words": "Other things"}] if with_hammer else [{"icon": "hammer"}, {"words": "Buildings"}], func(): swap_pressed.emit())
+	swap.tooltip_text = "Crates, signs, benches and the rest" if with_hammer else "Floors, walls and doors"
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	super([_tabs, _title, _rows, Chunky.row([take_down, space, close])], ROOM, GAP)
+	super([_tabs, _title, _rows, Chunky.row([swap, take_down, space, close])], ROOM, GAP)
 	custom_minimum_size.x = WIDTH
 	for name in _names():
 		var tab := ChunkyButton.new([{"icon": PIECE_ICONS[name]}, {"words": name}] if with_hammer else [{"icon": TAB_ICONS[name]}], _open.bind(name))
@@ -53,7 +56,7 @@ func _init(shots: Node, with_hammer: bool, has: Callable) -> void:
 
 
 func _names() -> Array:
-	return PIECES.keys() if _with_hammer else Things.CATEGORIES
+	return PIECES.keys() if with_hammer else Things.CATEGORIES
 
 
 # What I have may have changed.
@@ -77,18 +80,18 @@ func tallest() -> float:
 
 
 func _open(name: String) -> void:
-	if _with_hammer:
+	if with_hammer:
 		kind = name
 	else:
 		category = name
-	_title.text = "%s buildings" % name if _with_hammer else name
+	_title.text = "%s buildings" % name if with_hammer else name
 	for i in _tabs.get_child_count():
 		_tabs.get_child(i).is_main = _names()[i] == name
 	for row in _rows.get_children():
 		_rows.remove_child(row)
 		row.queue_free()
-	if _with_hammer:
+	if with_hammer:
 		_rows.add_child(Chunky.label(ABOUT, Brush.WORDS - 1, Chunky.FAINT))
-	for what in PIECES[name] if _with_hammer else Things.builds_in(name):
-		_rows.add_child(BuildRow.new(what, BuildShot.of(what, _shots), _has, func(): (piece_picked if _with_hammer else picked).emit(what)))
+	for what in PIECES[name] if with_hammer else Things.builds_in(name):
+		_rows.add_child(BuildRow.new(what, BuildShot.of(what, _shots), _has, func(): (piece_picked if with_hammer else picked).emit(what)))
 	reset_size()

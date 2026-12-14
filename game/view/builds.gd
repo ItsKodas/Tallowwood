@@ -102,6 +102,17 @@ static func _far(one: Dictionary, me: Vector2) -> float:
 	return Vector2(one.node.position.x, one.node.position.z).distance_squared_to(me)
 
 
+# What could cover someone here, for Hiding.
+func before(spot: Vector2) -> Array:
+	var out := []
+	for one in _drawn.values():
+		if Hiding.could_cover(Vector2(one.node.position.x, one.node.position.z), spot):
+			out.append([one.shape.mesh, one.node.transform * one.shape.transform])
+			if one.inside.visible:
+				out.append([one.inside.mesh, one.node.transform])
+	return out
+
+
 # Which of its neighbours it meets: JOINS added up, as seen from the build before it's turned.
 func joins(build: Dictionary) -> int:
 	var out := 0

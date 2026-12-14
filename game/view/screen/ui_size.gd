@@ -16,7 +16,7 @@ const SHARE := 0.8
 const STEP := 0.25
 const SMALLEST := 1.0
 # Every panel has to fit in this many units.
-const LEAST_ROOM := Vector2(1090.0, 615.0)
+const LEAST_ROOM := Vector2(1090.0, 617.0)
 
 # Where the size is kept. Tests point it somewhere else.
 var settings_path := SETTINGS_FILE

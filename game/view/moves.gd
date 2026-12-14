@@ -23,9 +23,9 @@ const SWINGS := {
 		0.56: {"lean": 0.39, "twist": 0.45, "drop": 0.08, "at": Vector3(0.05, 0.66, 0.29), "along": Vector3(-0.08, 0.23, 1.0), "edge": Vector3(0.75, -0.6, 0.2), "slide": 0.24},
 		0.8: {"lean": 0.12, "twist": -0.1, "drop": 0.03, "at": Vector3(-0.02, 0.7, 0.24), "along": Vector3(-0.3, 0.5, 0.75), "edge": Vector3(0.3, -0.5, 0.4), "slide": 0.36},
 	},
-	# Straight up over the head, and down with all their weight.
+	# Up over the right shoulder, and straight down with all their weight.
 	"pickaxe": {
-		0.2: {"lean": -0.2, "twist": -0.18, "drop": 0.0, "at": Vector3(0.0, 1.0, 0.2), "along": Vector3(-0.12, 0.72, -0.68), "edge": Vector3(0.0, 0.68, 0.72), "slide": 0.46},
+		0.2: {"lean": -0.16, "twist": -0.42, "drop": 0.0, "at": Vector3(-0.14, 0.92, 0.24), "along": Vector3(-0.4, 0.8, -0.45), "edge": Vector3(0.0, 0.68, 0.72), "slide": 0.46},
 		0.45: {"lean": 0.55, "twist": 0.08, "drop": 0.12, "at": Vector3(0.02, 0.58, 0.3), "along": Vector3(-0.04, 0.02, 1.0), "edge": Vector3(0.0, -1.0, 0.02), "slide": 0.26, "fast": 3.4},
 		0.58: {"lean": 0.6, "twist": 0.08, "drop": 0.14, "at": Vector3(0.02, 0.55, 0.3), "along": Vector3(-0.04, -0.04, 1.0), "edge": Vector3(0.0, -1.0, -0.04), "slide": 0.26},
 		0.8: {"lean": 0.2, "twist": -0.05, "drop": 0.05, "at": Vector3(0.0, 0.74, 0.26), "along": Vector3(-0.1, 0.5, 0.85), "edge": Vector3(0.0, -0.85, 0.5), "slide": 0.36},

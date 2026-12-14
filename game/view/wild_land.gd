@@ -19,6 +19,8 @@ var _around := []
 var _changed := {}
 # Where each thing is drawn: {cell: {"many": MultiMesh, "number": int, "stands": Transform3D}}
 var _drawn := {}
+# The same, for the bush around it.
+var _drawn_around := {}
 var _shaking := {}
 
 
@@ -40,6 +42,7 @@ func grow_around(number: int) -> void:
 	for piece in _around:
 		piece.queue_free()
 	_around.clear()
+	_drawn_around.clear()
 	var luck := RandomNumberGenerator.new()
 	luck.seed = number
 	var around := {}
@@ -61,7 +64,7 @@ func grow_around(number: int) -> void:
 	for cell in around:
 		pieces.get_or_add(_piece_of(cell), {})[cell] = around[cell]
 	for cells in pieces.values():
-		_around.append(_make(cells, {}))
+		_around.append(_make(cells, _drawn_around))
 		add_child(_around.back())
 
 
@@ -70,6 +73,16 @@ func drawn_at(cell: Vector2i) -> Dictionary:
 	if not _drawn.has(cell):
 		return {}
 	return {"mesh": _drawn[cell].many.mesh, "stands": _drawn[cell].many.get_instance_transform(_drawn[cell].number)}
+
+
+# What could cover someone here, for Hiding.
+func before(spot: Vector2) -> Array:
+	var out := []
+	for cell in Hiding.cells_before(spot):
+		var one: Dictionary = _drawn.get(cell, _drawn_around.get(cell, {}))
+		if not one.is_empty():
+			out.append([one.many.mesh, one.stands])
+	return out
 
 
 func change(cell: Vector2i) -> void:
@@ -109,10 +122,8 @@ func chips(cell: Vector2i, what: String) -> void:
 	out.emitting = true
 
 
-func step(seconds: float, me: Vector2) -> void:
+func step(seconds: float) -> void:
 	_remake()
-	for what in WildLook.THINS:
-		Blocks.tree(what).set_shader_parameter("me", Vector3(me.x, 0.7, me.y))
 	for cell in _shaking.keys():
 		_shaking[cell] -= seconds
 		var left: float = maxf(_shaking[cell], 0.0) / SHAKE_SECONDS

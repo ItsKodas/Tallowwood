@@ -76,3 +76,21 @@ func test_it_is_not_storage(t):
 	land._look_after_the_absent()
 	t.eq([bar_count(JO, "wood"), piles()], [3, [{"item": "wood", "count": 12}]], "nothing gets tidied onto it")
 	t.eq([land.request(SAM, "take_down", {"id": id}), bar_count(SAM, "wood"), piles()], ["", 12, []], "taking it down picks it up")
+
+
+func test_a_plan_can_go_over_a_pile_but_not_be_started(t):
+	begin({"wood": 20})
+	drop(HERE, 5)
+	t.eq(Homestead.why_not_here(land.state, "crate", HERE, 0, []), Homestead.PICK_IT_UP)
+	t.ok(Homestead.PICK_IT_UP in Carpentry.CAN_WAIT, "it waits until it's picked up")
+
+
+func test_goods_on_the_ground_count_for_what_to_do_next(t):
+	begin({"wood": 20})
+	land.state.money = 0
+	var says := func(): return " ".join(Guide.next(land.state).filter(func(part): return part.has("words")).map(func(part): return part.words))
+	var before: String = says.call()
+	t.ok("crate" in before, before)
+	drop(HERE, 20)
+	t.eq(says.call(), before)
+	t.ok("hammer away" in " ".join(Guide.next(land.state, true).filter(func(part): return part.has("words")).map(func(part): return part.words)), "not from the buildings menu")

@@ -1,29 +1,26 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
-stencil_mode write, compare_always, 0;
 
-// Like block.gdshader, for trees. Their tops go thin when I'm behind them.
+// Like block.gdshader, for trees. Their leaves go first, and their trunks only right around someone.
+#include "block.gdshaderinc"
 #include "thin.gdshaderinc"
 
-uniform float lamps = 0.0;
-uniform float lift = 0.13;
-
-varying flat float covers;
-// The pattern is stuck to the tree, so it doesn't crawl when the camera moves.
-varying flat vec2 ground;
+varying vec3 spot;
+varying flat vec2 start;
+varying flat float all_over;
 
 void vertex() {
 	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
-	covers = covering(MODEL_MATRIX[3].xyz);
-	vec4 middle = PROJECTION_MATRIX * VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0);
-	ground = round((middle.xy / middle.w * 0.5 + 0.5) * VIEWPORT_SIZE);
+	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	all_over = gone_from_tree(MODEL_MATRIX[3].xyz);
+	start = pattern_start(PROJECTION_MATRIX * VIEW_MATRIX, VIEWPORT_SIZE);
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && is_leaf(COLOR.rgb) && is_gone(floor(FRAGCOORD.xy) - ground, covers)) {
+	if (!IN_SHADOW_PASS && hidden_count > 0 && is_gone(floor(FRAGCOORD.xy) - start, gone_here(COLOR.rgb, spot, all_over))) {
 		discard;
 	}
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 1.0;
-	EMISSION = COLOR.rgb * (lift + (1.0 - COLOR.a) * lamps * 1.4);
+	EMISSION = shine(COLOR);
 }

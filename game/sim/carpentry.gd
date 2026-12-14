@@ -9,7 +9,7 @@ const MOST_WANTED := 300
 # Painted one by one, sent together. More wouldn't fit in one message.
 const MOST_AT_ONCE := 60
 # What can be in the way of a build that's only planned, because it can be cleared up before it's started.
-const CAN_WAIT := ["", Homestead.CLEAR_IT, Homestead.SOMEONE_THERE]
+const CAN_WAIT := ["", Homestead.CLEAR_IT, Homestead.PICK_IT_UP, Homestead.SOMEONE_THERE]
 
 const FLOOR_FIRST := "Lay a floor there first."
 const NO_FIRES := "Campfires stay outside."

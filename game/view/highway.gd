@@ -94,6 +94,15 @@ static func _pulled(from: Variant, by: Vector2, ahead: Vector2, apart: float) ->
 	return by - ahead * apart if from == null else by + (from - by).normalized() * apart
 
 
+# What could cover someone here, for Hiding.
+func before(spot: Vector2) -> Array:
+	var out := []
+	for one in _vehicles.values():
+		if Hiding.could_cover(Vector2(one.look.position.x, one.look.position.z), spot, Hiding.ASIDE + VehicleLook.LONG[one.kind] * SCALE / 2.0):
+			out.append_array(one.look.shapes().map(func(part): return [part.mesh, part.global_transform]))
+	return out
+
+
 func spots() -> Array:
 	return _shoppers.values().map(func(one): return Vector2(one.person.position.x, one.person.position.z))
 

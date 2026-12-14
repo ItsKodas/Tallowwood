@@ -8,6 +8,7 @@ extends Node3D
 signal said(text: String)
 signal opened(id: int)
 
+const NOT_A_TREE := {"low": 0.0, "high": 0.0, "wide": 0.0}
 const PLACING := "placing"
 const TAKING_DOWN := "taking down"
 const DRAWING := "drawing"
@@ -40,6 +41,8 @@ const WALLS_WITHIN := 3
 # Which slot of the hotbar is in my hand, unless the hammer is.
 var slot := 0
 var has_hammer_out := false
+# Whether I know how, so it needn't be said again.
+var has_put_down := false
 var mode := ""
 # While placing or drawing.
 var what := ""
@@ -98,8 +101,7 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	_mark.mesh = corners.mesh()
 	_mark.material_override = _mark_paint
 	_ghost.material_override = _ghost_paint
-	_edge.material_override = ShaderMaterial.new()
-	_edge.material_override.shader = preload("res://view/picked.gdshader")
+	_edge.material_override = Blocks.picked()
 	for part in [_ghost, _mark, _edge]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.visible = false
@@ -199,16 +201,19 @@ func let_go() -> void:
 	drafting.stop()
 
 
-# The thing I'd use from here, or 0: storage, a painted sign or a bed, whichever is closest.
+# The thing I'd use from here, or 0: storage, a painted sign or a bed, whichever is closest. Piles come last, because I can
+# stand on them.
 func usable() -> int:
 	var best := 0
-	var nearest := Homestead.REACH
+	# Whether it's a pile, and how far off it is.
+	var least := [true, Homestead.REACH]
 	var ahead := _folks.spot + Vector2.from_angle(_folks.facing) * 0.6
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
-		if can_use(build) and _why_not_reach(build) == "" and Plot.far_from(ahead, Plot.area(build)) < nearest:
+		var rank := [Things.is_loose(build.what), Plot.far_from(ahead, Plot.area(build))]
+		if can_use(build) and rank[1] < Homestead.REACH and rank < least and _why_not_reach(build) == "":
 			best = id
-			nearest = Plot.far_from(ahead, Plot.area(build))
+			least = rank
 	return best
 
 
@@ -307,6 +312,7 @@ func _step_working(seconds: float) -> void:
 	_swing -= seconds / _folks.pace
 	if not _has_hit and _swing <= 1.0 - HITS_AT:
 		_has_hit = true
+		_folks.land_mine()
 		if target.has("id"):
 			Session.ask("hammer", {"id": target.id})
 		elif target.has("piece"):
@@ -525,6 +531,9 @@ func _use_at_pointer() -> bool:
 	var id := _build_at_pointer(func(build): return can_use(build))
 	if id == 0:
 		return false
+	# What I'm building comes before the goods that are lying on it.
+	if has_hammer_out and Things.is_loose(Session.state.builds[id].what) and not target.is_empty() and why_not_target(target) == "":
+		return false
 	var area := Plot.area(Session.state.builds[id])
 	if _wall_in_front(area, true) != null:
 		if target.is_empty():
@@ -570,6 +579,7 @@ func _put_down() -> void:
 	places.sort_custom(func(a, b): return _off_middle(a, at) < _off_middle(b, at))
 	for cell in places:
 		if _why_not_down(cell) == "":
+			has_put_down = true
 			Session.ask("drop", {"cell": cell, "slot": slot, "many": Clicks.of_stack(Session.my_bar()[slot].count, false)})
 			return
 	_say(_why_not_down(here))
@@ -580,6 +590,9 @@ static func _off_middle(cell: Vector2i, at: Vector2) -> float:
 
 
 func _why_not_down(cell: Vector2i) -> String:
+	# Goods for a build that's planned go beside it, or they'd be in its way.
+	if Carpentry.is_wanted_in(Session.state, Rect2i(cell, Vector2i.ONE)):
+		return Homestead.NOT_CLEAR
 	var why := _why_not_reach({"what": "pile", "cell": cell, "turn": 0})
 	return why if why != "" else Homestead.why_not_here(Session.state, "pile", cell, 0, [])
 
@@ -647,11 +660,7 @@ func _show_mark() -> void:
 		_edge.visible = true
 		_edge.mesh = drawn.mesh
 		_edge.transform = drawn.stands
-		# Only trees go thin. Nothing else has a height to speak of.
-		var thins: Dictionary = WildLook.THINS.get(Session.state.wild.get(target.cell, ""), {})
-		_edge.material_override.set_shader_parameter("me", Vector3(_folks.spot.x, 0.7, _folks.spot.y) if not thins.is_empty() else Vector3.DOWN * 1000.0)
-		for field in thins:
-			_edge.material_override.set_shader_parameter(field, thins[field])
+		_show_edge_of(WildLook.THINS.get(Session.state.wild.get(target.cell, ""), NOT_A_TREE))
 		return
 	var rect := Plot.area(Session.state.builds[target.id]) if target.has("id") and Session.state.builds.has(target.id) else Rect2i(target.get("cell", Vector2i.ZERO), Vector2i.ONE)
 	_put_mark(rect, MARK)
@@ -665,7 +674,13 @@ func _mark_piece(at: Vector2i, color: Color) -> void:
 	_edge.visible = true
 	_edge.mesh = PieceLook.mesh(state.plans[at].what if state.plans.has(at) else state.walls[at].what, _houses.is_low(at))
 	_edge.transform = PieceLook.standing(at)
-	_edge.material_override.set_shader_parameter("me", Vector3.DOWN * 1000.0)
+	_show_edge_of(NOT_A_TREE)
+
+
+# It goes thin where the thing itself does. thins is one of WildLook.THINS.
+func _show_edge_of(thins: Dictionary) -> void:
+	for field in thins:
+		_edge.material_override.set_shader_parameter(field, thins[field])
 
 
 # Who drew what's under the pointer, and who built it.

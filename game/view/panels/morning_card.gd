@@ -43,7 +43,7 @@ static func notes(report: Dictionary) -> Array:
 	if not report.passed_out.is_empty():
 		out.append("%s stayed up too late and passed out." % " and ".join(report.passed_out))
 	if not report.get("stored_for", []).is_empty():
-		out.append("%s went home, so what they carried is in storage." % " and ".join(report.stored_for))
+		out.append("%s went home. Everything left behind is in storage." % " and ".join(report.stored_for))
 	return out
 
 

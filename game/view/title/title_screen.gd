@@ -1,7 +1,7 @@
 class_name TitleScreen
 extends Control
 
-# The first thing anyone sees: New, Load, Co-op and Exit along the bottom. The picture behind them is TitleView.
+# The first thing anyone sees: New, Load and Co-op along the bottom, and a small Exit in the corner. The picture behind them is TitleView.
 
 signal chosen(way: String)
 signal exit_pressed
@@ -16,6 +16,7 @@ const NOTHING_SAVED := "Nothing's saved on this PC yet"
 
 var _view: TitleView
 var _buttons: Array[SignButton] = []
+var _exit: SignButton
 var _credit: Control
 var _version: Control
 
@@ -27,7 +28,9 @@ func _init(view: TitleView, can_load: bool) -> void:
 	_add("New", chosen.emit.bind(Opening.NEW), "Start on fresh land")
 	_add("Load", chosen.emit.bind(Opening.LOAD), "Carry on with saved land" if can_load else NOTHING_SAVED)
 	_add("Co-op", chosen.emit.bind(Opening.COOP), "Host for your friends, or join them")
-	_add("Exit", exit_pressed.emit, "Close the game")
+	_exit = SignButton.new("Exit", exit_pressed.emit, SignButton.SMALL)
+	_exit.tooltip_text = "Close the game"
+	add_child(_exit)
 	_buttons[1].disabled = not can_load
 	_credit = _corner(CREDIT, Control.PRESET_BOTTOM_LEFT, Control.GROW_DIRECTION_END)
 	_version = _corner("%s, version %s" % [Brand.NAME, Session.version], Control.PRESET_BOTTOM_RIGHT, Control.GROW_DIRECTION_BEGIN)
@@ -41,13 +44,18 @@ func _ready() -> void:
 func _fit() -> void:
 	# There's only room for one in a small window. The next screen says the version too.
 	_version.visible = _credit.get_combined_minimum_size().x + _version.get_combined_minimum_size().x + MARGIN * 3.0 < size.x
-	var each := _view.unit()
-	var wide := SignButton.CELLS.x + BETWEEN
+	var wide: int = SignButton.BIG.cells.x + BETWEEN
 	var left := roundi((_view.cells.x - wide * _buttons.size() + BETWEEN) / 2.0)
 	for i in _buttons.size():
-		_buttons[i].position = Vector2(left + wide * i, _view.cells.y - BUTTONS_FROM_BOTTOM - SignButton.CELLS.y) * each
-		_buttons[i].size = SignButton.CELLS * each
-		_buttons[i].queue_redraw()
+		_put(_buttons[i], left + wide * i)
+	_put(_exit, _view.cells.x - MARGIN - _exit.cells.x)
+
+
+# This far across, with its foot in line with all the others.
+func _put(button: SignButton, across: int) -> void:
+	button.position = Vector2(across, _view.cells.y - BUTTONS_FROM_BOTTOM - button.cells.y) * _view.unit()
+	button.size = button.cells * _view.unit()
+	button.queue_redraw()
 
 
 func _add(words: String, on_press: Callable, tip: String) -> void:

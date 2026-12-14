@@ -15,7 +15,7 @@ func _init(ui: UiSize) -> void:
 	_ui = ui
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", 10)
-	_smaller.tooltip_text = "Smaller"
+	_smaller.tooltip_text = "Smaller boxes. Words stop shrinking before they get hard to read."
 	_bigger.tooltip_text = "Bigger"
 	for part in [_smaller, _now, _bigger]:
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER

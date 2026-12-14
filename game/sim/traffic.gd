@@ -15,7 +15,7 @@ const PICKS_UP := 2.6
 # How far off a sign can be read.
 const READS_FROM := 32.0
 const GAP := 2.5
-const SPOTS := [0.0, 8.0, -8.0, 4.0, -4.0, 12.0, -12.0, 16.0, -16.0]
+const SPOTS := [0.0, 8.0, -8.0, 4.0, -4.0, 2.0, -2.0, 6.0, -6.0, 12.0, -12.0, 10.0, -10.0, 14.0, -14.0, 16.0, -16.0, 20.0, -20.0]
 # How far each takes to change lanes on the way in and out, and how far it rolls on straight before it stops. Long ones need
 # longer.
 const TURNS_IN := {"car": 6.5, "ute": 6.5, "caravan": 10.0, "semi": 12.0}
