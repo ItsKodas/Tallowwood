@@ -14,6 +14,27 @@ static func texture(name: String) -> ImageTexture:
 	return _kept(name, IconPictures.PICTURES[name])
 
 
+# The same, faded and with a red line through it, for what's sold out.
+static func struck(name: String) -> ImageTexture:
+	return kept.get_or_add("struck " + name, _strike(texture(name).get_image()))
+
+
+static func _strike(image: Image) -> ImageTexture:
+	var size := image.get_size()
+	for y in size.y:
+		for x in size.x:
+			var color := image.get_pixel(x, y)
+			if color.a > 0.0:
+				image.set_pixel(x, y, color.lerp(Color(Color("8d8494"), color.a), 0.6))
+	for pass_color: Array in [[EDGE, 2], [Color("d94a3d"), 1]]:
+		for x in range(1, size.x - 1):
+			var middle := roundi(lerpf(size.y - 3.0, 2.0, (x - 1.0) / (size.x - 3.0)))
+			for y in range(middle - pass_color[1], middle + pass_color[1] + 1):
+				if y >= 0 and y < size.y:
+					image.set_pixel(x, y, pass_color[0])
+	return ImageTexture.create_from_image(image)
+
+
 # Also for anything else drawn as text, such as the arrow. paint is {letter: color} for any that aren't their usual color.
 static func make(rows: PackedStringArray, paint := {}) -> ImageTexture:
 	var size := Vector2i(rows[0].length(), rows.size())

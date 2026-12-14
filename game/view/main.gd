@@ -25,6 +25,7 @@ var ui := UiSize.new()
 # The build menu, some storage or the sign, if one's open.
 var talk: Talk
 var _wheel: MoodWheel
+var _signs_are_old := false
 var panel: ChunkyPanel = null
 # Off in tests, so nothing starts by itself.
 var reads_command_line := true
@@ -108,6 +109,9 @@ func _process(delta: float) -> void:
 		_wild.step(delta)
 		_sky.show_hour(state.hour)
 		_sky.step(delta)
+		if _signs_are_old:
+			_signs_are_old = false
+			_builds.show_signs(state)
 		_builds.lifted = hands.moving
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.light.lamps, folks.spot)
 		_highway.step(delta, _sky.light.lamps)
@@ -236,6 +240,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 		_wild.grow_around(state.number)
 	_wild.show_all(state.wild)
 	_builds.show_all(state.builds)
+	_signs_are_old = true
 	_houses.show_all(state)
 	_wishes.show_all(state.wanted)
 	folks.enter(spot, facing)
@@ -248,6 +253,7 @@ func _on_changed(change: Dictionary) -> void:
 			folks.ground_changed()
 		"build":
 			_builds.change(change.id)
+			_signs_are_old = true
 			folks.ground_changed()
 			if panel != null and panel.get("id") == change.id and change.build == null:
 				close_panel()
@@ -256,6 +262,12 @@ func _on_changed(change: Dictionary) -> void:
 			folks.ground_changed()
 		"plans":
 			_houses.change()
+		"keep":
+			_signs_are_old = true
+		"shop":
+			_signs_are_old = true
+			if change.by != Session.me:
+				around.news.say("%s %s the store" % [change.by, "closed" if change.is_closed else "opened"], 4.0)
 		"wanted":
 			_wishes.change(change.id)
 		"piece_removed":
@@ -289,7 +301,7 @@ func _on_changed(change: Dictionary) -> void:
 			hands.stop()
 			_sky.clear()
 			_darkness = 1.0
-	if panel != null and change.do in ["build", "person", "keep", "plans", "piece", "work"]:
+	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work"]:
 		panel.refresh()
 
 

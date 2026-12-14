@@ -12,6 +12,20 @@ const FIRE_TO := 7.0
 const ICON_SIZE := 0.56
 # Lamps that can light the ground at once, nearest me first. More than that and the rest only glow.
 const MOST_LIGHTS := 12
+const OPEN := {"color": Color("3f7d46"), "edge": Color("f4ecd8"), "rows": [
+	".w..ww..www.w.w",
+	"w.w.w.w.w...www",
+	"w.w.ww..ww..www",
+	"w.w.w...w...www",
+	".w..w...www.w.w",
+]}
+const CLOSED := {"color": Color("b23a34"), "edge": Color("f4ecd8"), "rows": [
+	".ww.w....w...ww.www.ww.",
+	"w...w...w.w.w...w...w.w",
+	"w...w...w.w..w..ww..w.w",
+	"w...w...w.w...w.w...w.w",
+	".ww.www..w..ww..www.ww.",
+]}
 
 # The one I'm moving, which is drawn where it's going instead.
 var lifted := 0
@@ -73,8 +87,19 @@ func change(id: int) -> void:
 		one.pop = POP_SECONDS
 	if before.is_empty() or before.get("slots") != build.get("slots"):
 		one.inside.mesh = BuildLook.contents(build.what, build.slots) if build.has("slots") else null
-	if build.has("sells") and (before.is_empty() or before.sells != build.sells):
-		_paint_sign(one)
+
+
+# What each sign says: what's for sale, what's sold out and whether we're open.
+func show_signs(state: Dictionary) -> void:
+	for id in _drawn:
+		var one: Dictionary = _drawn[id]
+		if not one.build.has("sells"):
+			continue
+		var gone: Array = one.build.sells.filter(func(item): return Homestead.is_sold_out(state, one.build, item))
+		var says := [one.build.sells.duplicate(), gone, state.is_closed, one.build.left > 0]
+		if one.says != says:
+			one.says = says
+			_paint_sign(one)
 
 
 func tap(id: int) -> void:
@@ -139,7 +164,7 @@ func _make(build: Dictionary) -> Dictionary:
 	node.transform = BuildLook.standing(build.what, build.cell, build.turn)
 	for part in [shape, inside, stakes]:
 		node.add_child(part)
-	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "light": null, "glow": null, "fires": [], "faces": []}
+	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "light": null, "glow": null, "fires": [], "faces": [], "says": []}
 	if build.what in ["campfire", "lantern"]:
 		_add_light(out)
 	add_child(node)
@@ -202,17 +227,30 @@ static func _stakes(build: Dictionary) -> Blocks:
 	return out
 
 
-# A picture of each thing that's for sale.
+# A picture of each thing that's for sale, struck through if there's none left. Closed goes right across all of them.
 func _paint_sign(one: Dictionary) -> void:
 	for face in one.faces:
 		face.queue_free()
 	one.faces = []
-	var sells: Array = one.build.sells
+	var sells: Array = one.says[0]
+	var is_unfinished: bool = one.says[3]
+	if is_unfinished:
+		return
+	var plate := MeshInstance3D.new()
+	plate.mesh = QuadMesh.new()
+	plate.mesh.size = Vector2(1.96, 0.75) if one.says[2] else Vector2(1.18, 0.45)
+	plate.material_override = Blocks.keep("sign closed", _plate_paint.bind(CLOSED)) if one.says[2] else Blocks.keep("sign open", _plate_paint.bind(OPEN))
+	plate.rotation.y = PI
+	plate.position = Vector3(0.0, 1.45, -0.16) if one.says[2] else Vector3(0.0, 0.72, -0.1)
+	one.node.add_child(plate)
+	one.faces.append(plate)
+	if one.says[2]:
+		return
 	for i in sells.size():
 		var face := MeshInstance3D.new()
 		face.mesh = QuadMesh.new()
 		face.mesh.size = Vector2.ONE * ICON_SIZE
-		face.material_override = Blocks.keep("sign " + sells[i], _sign_paint.bind(sells[i]))
+		face.material_override = Blocks.keep("sign %s %s" % [sells[i], sells[i] in one.says[1]], _sign_paint.bind(sells[i], sells[i] in one.says[1]))
 		# A quad faces +z. The road's the other way.
 		face.rotation.y = PI
 		face.position = Vector3(((sells.size() - 1) / 2.0 - i) * 0.6, 1.45, -0.13)
@@ -220,9 +258,26 @@ func _paint_sign(one: Dictionary) -> void:
 		one.faces.append(face)
 
 
-static func _sign_paint(item: String) -> StandardMaterial3D:
+static func _sign_paint(item: String, is_gone: bool) -> StandardMaterial3D:
+	return _flat(Icons.struck(item) if is_gone else Icons.texture(item))
+
+
+# w is the writing and everything else is the plate.
+static func _plate_paint(plate: Dictionary) -> StandardMaterial3D:
+	var rows: Array = plate.rows
+	var image := Image.create_empty(rows[0].length() + 4, rows.size() + 4, false, Image.FORMAT_RGBA8)
+	image.fill(plate.edge)
+	image.fill_rect(Rect2i(Vector2i.ONE, image.get_size() - Vector2i.ONE * 2), plate.color)
+	for y in rows.size():
+		for x in rows[y].length():
+			if rows[y][x] == "w":
+				image.set_pixel(x + 2, y + 2, Paint.CHINA)
+	return _flat(ImageTexture.create_from_image(image))
+
+
+static func _flat(picture: Texture2D) -> StandardMaterial3D:
 	var out := StandardMaterial3D.new()
-	out.albedo_texture = Icons.texture(item)
+	out.albedo_texture = picture
 	out.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	out.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

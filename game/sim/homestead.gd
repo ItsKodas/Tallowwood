@@ -84,7 +84,7 @@ var _in_the_way: Obstacles = null
 static func start(number: int) -> Homestead:
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": Plot.grow(number), "dents": {}, "builds": {}, "next_id": 1,
-		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "work": {},
+		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "work": {}, "is_closed": false,
 	}, _blank_day())
 
 
@@ -93,6 +93,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# Older saves don't have them.
 	for field in ["keeps", "floors", "walls", "plans", "wanted", "work"]:
 		state.get_or_add(field, {})
+	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	Carpentry.drop_bad_plans(state)
 	today = so_far
 	_luck.randomize()
@@ -158,6 +159,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.keeps[change.item] = change.many
 			else:
 				to.keeps.erase(change.item)
+		"shop":
+			to.is_closed = change.is_closed
 		"morning":
 			to.day = change.report.day + 1
 			to.hour = Day.STARTS
@@ -266,6 +269,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return _paint(name, args.id, args.sells) if _are(args, {"id": TYPE_INT, "sells": TYPE_ARRAY}) else NONSENSE
 		"private":
 			return _make_private(name, args.id, args.is_private) if _are(args, {"id": TYPE_INT, "is_private": TYPE_BOOL}) else NONSENSE
+		"open_up":
+			return _open_up(name, args.id, args.is_closed) if _are(args, {"id": TYPE_INT, "is_closed": TYPE_BOOL}) else NONSENSE
 		"keep":
 			return _keep(name, args.id, args.item, args.many) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING, "many": TYPE_INT}) else NONSENSE
 		"make":
@@ -649,6 +654,16 @@ func _make_private(name: String, id: int, is_private: bool) -> String:
 	return ""
 
 
+# The whole place, whichever sign it's done at. Drivers who are already walking over still get what they came for.
+func _open_up(name: String, id: int, is_closed: bool) -> String:
+	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
+		return GONE
+	var off := why_not_reach(name, state.builds[id])
+	if off == "" and is_closed != state.is_closed:
+		change({"do": "shop", "by": name, "is_closed": is_closed})
+	return off
+
+
 # The same for every sign, so two of them never disagree.
 func _keep(name: String, id: int, item: String, many: int) -> String:
 	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
@@ -691,9 +706,16 @@ static func stock_near(in_state: Dictionary, sign: Dictionary, item: String, pri
 	return shelves_near(in_state, sign, private).reduce(func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), 0)
 
 
+# Whether drivers can't get this here, because there's none near the sign or the rest is being kept.
+static func is_sold_out(in_state: Dictionary, sign: Dictionary, item: String) -> bool:
+	return stock_near(in_state, sign, item) <= in_state.keeps.get(item, 0)
+
+
 # What's really for sale from here: {item: [storage, nearest a sign first]}. Goods that are on a sign but nowhere near it
-# don't count, and neither do the ones being kept.
+# don't count, and neither do the ones being kept. There's nothing while the store's closed.
 static func on_offer(in_state: Dictionary) -> Dictionary:
+	if in_state.get("is_closed", false):
+		return {}
 	# {item: {storage: how many the strictest sign near it can spare}}. Counted once for each sign, because it's asked often.
 	var spare := {}
 	for build in in_state.builds.values():

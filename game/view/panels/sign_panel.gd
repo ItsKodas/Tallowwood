@@ -12,6 +12,9 @@ const ABOUT := "Pick up to three. Drivers only stop for what's on the sign and i
 var id: int
 var _rows := {}
 var _keeps := {}
+# Whether we're open, at the top right.
+var _open := Chunky.label("")
+var _switch := ChunkyButton.new([])
 
 
 func _init(build_id: int) -> void:
@@ -26,7 +29,11 @@ func _init(build_id: int) -> void:
 		list.add_child(Chunky.row([_rows[item], words, _keeps[item]], 8))
 	var close := ChunkyButton.new([{"words": "Done"}, {"key": "E"}], func(): closed.emit())
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
-	super([Chunky.label("What are we selling?", Chunky.TITLE), Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), list, close])
+	_switch.pressed.connect(func(): Session.ask("open_up", {"id": id, "is_closed": not Session.state.is_closed}))
+	var title := Chunky.label("What are we selling?", Chunky.TITLE)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_open.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	super([Chunky.row([title, _open, _switch], 10), Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), list, close])
 	refresh()
 
 
@@ -35,6 +42,9 @@ func refresh() -> void:
 	if not Session.state.builds.has(id):
 		return
 	var state := Session.state
+	_open.text = "We're closed" if state.is_closed else "We're open"
+	_switch.parts = [{"words": "Open up" if state.is_closed else "Close up"}]
+	_switch.is_main = state.is_closed
 	for item in _rows:
 		_rows[item].stock = Homestead.stock_near(state, state.builds[id], item)
 		_rows[item].is_private = Homestead.stock_near(state, state.builds[id], item, true) > 0

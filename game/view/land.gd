@@ -61,8 +61,10 @@ func _guide_posts(blocks: Blocks) -> void:
 	var x := -AROUND
 	while x < Plot.SIZE.x + AROUND:
 		var foot := Vector3(x, 0.0, Plot.ROAD_FROM - 0.8)
-		blocks.box(foot + Vector3.UP * 0.4, Vector3(0.13, 0.8, 0.08), Paint.POST)
-		blocks.box(foot + Vector3(0.0, 0.64, -0.05), Vector3(0.11, 0.13, 0.04), Blocks.lamp(Color("d94a3d")))
+		blocks.box(foot + Vector3.UP * 0.4, Vector3(0.08, 0.8, 0.13), Paint.POST)
+		# Red for whoever's coming along this side, and white for the other way.
+		blocks.box(foot + Vector3(0.05, 0.64, 0.0), Vector3(0.04, 0.15, 0.11), Blocks.lamp(Color("d94a3d")))
+		blocks.box(foot + Vector3(-0.05, 0.64, 0.0), Vector3(0.04, 0.15, 0.11), Blocks.lamp(Color("f4ecd8")))
 		x += POSTS_EVERY
 
 

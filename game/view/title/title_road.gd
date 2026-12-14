@@ -150,10 +150,12 @@ func _add_roadside() -> void:
 		_tuft(grass, Vector3(luck.randf() * STRETCH, 0.0, luck.randf_range(-3.2, -0.7)), luck, 0.7)
 	var posts := Blocks.new()
 	for i in 4:
-		for side in [[-0.45, -0.07], [4.1, -0.07]]:
-			var foot := Vector3(STRETCH * (i + 0.5) / 4.0, 0.0, side[0])
+		for z in [-0.45, 4.1]:
+			var foot := Vector3(STRETCH * (i + 0.5) / 4.0, 0.0, z)
 			posts.box(foot + Vector3.UP * 0.32, Vector3(0.1, 0.64, 0.1), Paint.POST)
-			posts.box(foot + Vector3(0.0, 0.52, side[1]), Vector3(0.1, 0.12, 0.04), Blocks.lamp(Color("d94a3d")))
+			# They face the drivers, so from here there's only the edge of each.
+			for x in [-0.06, 0.06]:
+				posts.box(foot + Vector3(x, 0.52, 0.0), Vector3(0.04, 0.13, 0.09), Blocks.lamp(Color("d94a3d")))
 	for i in 3:
 		var foot := Vector3(STRETCH * (i + 0.2) / 3.0, 0.0, TitleTrains.TRACK + 0.62)
 		posts.box(foot + Vector3.UP * 1.1, Vector3(0.1, 2.2, 0.1), MAST)
