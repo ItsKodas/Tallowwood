@@ -21,6 +21,8 @@ browse, pay, sit down and eat. It's part of step 3 (Our Place) in the [game plan
 11. The whole store opens and closes at any sign. A closed store **stays closed** overnight until someone opens it. It never reopens by itself.
 11. Drivers can walk into buildings. Later: stores and pubs where they browse, pay at a register, sit, order, eat, tip and leave.
 12. Everywhere there's a count, Ctrl and click means 10, Shift and click 100, and both 1,000, as the owner asked on 15 December 2026. (Already built for storage and signs. The workbench and the phone book do the same.) Goods can also be put on the ground in piles with a right click: one stack to a tile. Building uses piles close by. Drivers never take from them.
+13. Saves can be named, renamed and deleted, with a question first. Each remembers its own character. A new one starts with you arriving at the land for the first time, and naming whatever it's going to be. (Built for 0.3.0.)
+14. **Where things are used from.** While you're placing something, tiles show where people stand to use it: green for anyone, customers too, and blue for only you and your friends, with an arrow where it isn't used from all round. Shelves and bays work from the front, and crates from any side. A counter will have a blue side and a green one. Something on one of those tiles never stops you placing it. You just can't use it from there. (Built for 0.3.0.)
 
 ## Not in this design
 
