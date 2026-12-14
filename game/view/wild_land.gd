@@ -1,0 +1,152 @@
+class_name WildLand
+extends Node3D
+
+# Everything wild, on my land and in the bush around it. It's drawn in square pieces, so clearing one cell only remakes
+# the piece it's in. Things shake when they're hit, and trees fall.
+
+const PIECE := 12
+const SHAKE_SECONDS := 0.28
+const FALL_SECONDS := 0.75
+# The bush that isn't mine, as far as anyone can see.
+const AROUND := 34
+const CHIPS := {"gum": Color("f2d0a2"), "wattle": Color("f2d0a2"), "log": Color("f2d0a2"), "rock": Color("b3a89c"), "boulder": Color("b3a89c")}
+const TREES_OFF_THE_ROAD := 14
+const THINGS_OFF_THE_ROAD := 8
+
+var _wild := {}
+var _pieces := {}
+var _changed := {}
+# Where each thing is drawn: {cell: {"many": MultiMesh, "number": int, "stands": Transform3D}}
+var _drawn := {}
+var _shaking := {}
+
+
+func show_all(wild: Dictionary) -> void:
+	for piece in _pieces.values():
+		piece.queue_free()
+	_pieces.clear()
+	_drawn.clear()
+	_shaking.clear()
+	_changed.clear()
+	_wild = wild
+	for cell in wild:
+		_changed[_piece_of(cell)] = true
+	_remake()
+
+
+# The bush around my land, the same for the same number.
+func grow_around(number: int) -> void:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = number
+	var around := {}
+	var whole := Rect2i(Vector2i.ZERO, Plot.SIZE)
+	for cell in Plot.cells(whole.grow(AROUND)):
+		if whole.has_point(cell) or cell.y >= -THINGS_OFF_THE_ROAD and cell.y < 0:
+			continue
+		var roll := luck.randf()
+		var has_trees := cell.y >= 0 or cell.y < -TREES_OFF_THE_ROAD
+		if has_trees and roll < 0.2:
+			around[cell] = "gum" if roll < 0.13 else "wattle"
+		elif roll < 0.28:
+			around[cell] = "bush"
+		elif roll < 0.6:
+			around[cell] = "grass" if roll < 0.5 else "weeds"
+		elif roll < 0.62:
+			around[cell] = "boulder"
+	var pieces := {}
+	for cell in around:
+		pieces.get_or_add(_piece_of(cell), {})[cell] = around[cell]
+	for cells in pieces.values():
+		add_child(_make(cells, {}))
+
+
+func change(cell: Vector2i) -> void:
+	_changed[_piece_of(cell)] = true
+	_shaking.erase(cell)
+
+
+func shake(cell: Vector2i) -> void:
+	if _drawn.has(cell):
+		_shaking[cell] = SHAKE_SECONDS
+
+
+# away is which way it goes.
+func fall(cell: Vector2i, what: String, away: Vector2) -> void:
+	if not what in ["gum", "wattle"]:
+		return
+	var stands := WildLook.standing(cell, what)
+	var holder := Node3D.new()
+	var tree := MeshInstance3D.new()
+	tree.mesh = WildLook.mesh(what, stands.variant)
+	holder.position = stands.transform.origin
+	tree.basis = stands.transform.basis
+	holder.add_child(tree)
+	add_child(holder)
+	var axis := Vector3(away.y, 0.0, -away.x).normalized() if away != Vector2.ZERO else Vector3.RIGHT
+	var tween := holder.create_tween()
+	tween.tween_method(func(turn: float): holder.basis = Basis(axis, turn), 0.0, PI * 0.46, FALL_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_property(holder, "scale", Vector3.ONE * 0.01, 0.2).set_delay(0.12)
+	tween.tween_callback(holder.queue_free)
+
+
+func chips(cell: Vector2i, what: String) -> void:
+	var out := Sparks.chips(CHIPS.get(what, Color("a9bd62")))
+	out.position = Vector3(cell.x + 0.5, 0.45, cell.y + 0.5)
+	add_child(out)
+	out.finished.connect(out.queue_free)
+	out.emitting = true
+
+
+func step(seconds: float, me: Vector2) -> void:
+	_remake()
+	Blocks.tree().set_shader_parameter("me", Vector3(me.x, 0.7, me.y))
+	for cell in _shaking.keys():
+		_shaking[cell] -= seconds
+		var left: float = maxf(_shaking[cell], 0.0) / SHAKE_SECONDS
+		var drawn: Dictionary = _drawn[cell]
+		var lean := Basis(Vector3.RIGHT, sin(left * 18.0) * 0.09 * left)
+		drawn.many.set_instance_transform(drawn.number, Transform3D(lean * drawn.stands.basis, drawn.stands.origin))
+		if left == 0.0:
+			_shaking.erase(cell)
+
+
+func _remake() -> void:
+	for piece in _changed:
+		if _pieces.has(piece):
+			_pieces[piece].queue_free()
+			_pieces.erase(piece)
+		var cells := {}
+		for cell in Plot.cells(Rect2i(piece * PIECE, Vector2i.ONE * PIECE)):
+			_drawn.erase(cell)
+			_shaking.erase(cell)
+			if _wild.has(cell):
+				cells[cell] = _wild[cell]
+		_pieces[piece] = _make(cells, _drawn)
+		add_child(_pieces[piece])
+	_changed.clear()
+
+
+static func _piece_of(cell: Vector2i) -> Vector2i:
+	return Vector2i((Vector2(cell) / PIECE).floor())
+
+
+static func _make(cells: Dictionary, drawn: Dictionary) -> Node3D:
+	var alike := {}
+	for cell in cells:
+		var stands := WildLook.standing(cell, cells[cell])
+		alike.get_or_add([cells[cell], stands.variant], []).append([cell, stands.transform])
+	var out := Node3D.new()
+	for key in alike:
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.mesh = WildLook.mesh(key[0], key[1])
+		many.instance_count = alike[key].size()
+		for i in alike[key].size():
+			many.set_instance_transform(i, alike[key][i][1])
+			drawn[alike[key][i][0]] = {"many": many, "number": i, "stands": alike[key][i][1]}
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = many
+		if key[0] in WildLook.FINE:
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.add_child(node)
+	return out

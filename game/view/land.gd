@@ -1,0 +1,62 @@
+class_name Land
+extends Node3D
+
+# What never changes: the ground, the highway and its guide posts.
+
+# In pieces, because each thing drawn can only be lit by a few lamps at once.
+const PIECE := 10.0
+const AROUND := 50.0
+const GRAIN_DOTS := 224
+const POSTS_EVERY := 6.0
+const PEGS_EVERY := 11
+
+
+func _init() -> void:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://view/ground.gdshader")
+	material.set_shader_parameter("grain", _noise(GRAIN_DOTS, 0.35))
+	material.set_shader_parameter("patches", _noise(GRAIN_DOTS, 0.02))
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2.ONE * PIECE
+	mesh.material = material
+	var corner := -Vector2.ONE * AROUND
+	var count := Vector2i(((Vector2(Plot.SIZE) + Vector2.ONE * AROUND * 2.0) / PIECE).ceil())
+	for cell in Plot.cells(Rect2i(Vector2i.ZERO, count)):
+		var piece := MeshInstance3D.new()
+		piece.mesh = mesh
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var middle := corner + (Vector2(cell) + Vector2.ONE * 0.5) * PIECE
+		piece.position = Vector3(middle.x, 0.0, middle.y)
+		add_child(piece)
+	var posts := Blocks.new()
+	_guide_posts(posts)
+	_pegs(posts)
+	add_child(posts.node())
+
+
+static func _noise(dots: int, frequency: float) -> ImageTexture:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.frequency = frequency
+	noise.seed = 11
+	return ImageTexture.create_from_image(noise.get_seamless_image(dots, dots))
+
+
+func _guide_posts(blocks: Blocks) -> void:
+	var x := -AROUND
+	while x < Plot.SIZE.x + AROUND:
+		var foot := Vector3(x, 0.0, Plot.ROAD_FROM - 0.8)
+		blocks.box(foot + Vector3.UP * 0.4, Vector3(0.13, 0.8, 0.08), Paint.POST)
+		blocks.box(foot + Vector3(0.0, 0.64, -0.05), Vector3(0.11, 0.13, 0.04), Blocks.lamp(Color("d94a3d")))
+		x += POSTS_EVERY
+
+
+# Surveyors' pegs with pink tape, so it's clear which land is mine.
+func _pegs(blocks: Blocks) -> void:
+	var size := Vector2(Plot.SIZE)
+	for corner: Array in [[Vector2.ZERO, Vector2(0.0, size.y)], [Vector2(size.x, 0.0), size], [Vector2(0.0, size.y), size]]:
+		var pegs := ceili(corner[0].distance_to(corner[1]) / PEGS_EVERY)
+		for i in pegs + 1:
+			var foot: Vector2 = corner[0].lerp(corner[1], float(i) / pegs)
+			blocks.box(Vector3(foot.x, 0.35, foot.y), Vector3(0.12, 0.7, 0.12), Paint.SLATS)
+			blocks.box(Vector3(foot.x, 0.62, foot.y), Vector3(0.15, 0.12, 0.15), Color("d9689a"))

@@ -1,0 +1,547 @@
+class_name Homestead
+extends RefCounted
+
+# The only world, on the host's PC. People ask for things with request(), and everything that happens is a change that goes
+# through apply(), here and on everyone else's PC, so all the copies stay the same.
+
+const REACH := 2.6
+# Where people are gets here a moment late.
+const REACH_SLACK := 0.9
+const BUILD_REACH := 8.0
+const USES_STORAGE_WITHIN := 8.0
+const SELLS_WITHIN := 10.0
+const MOST_GOODS := 3
+const SWEEP := 5
+const SWING_SECONDS := 0.42
+const SORE_SWING_SECONDS := 0.6
+# A little early is only the connection.
+const SWING_SLACK := 0.14
+const CLOCK_SECONDS := 1.0
+# Everyone lies there this long before the night goes by.
+const NIGHT_SECONDS := 2.2
+const GROWS_BACK := 16
+const GROWS_AWAY_FROM_BUILDS := 2
+const SAPLING_GROWS := 0.3
+
+const TOO_FAR := "That's too far away."
+const NO_ROOM := "No room in your hotbar. Put some things in storage."
+const NOT_CLEAR := "Something's in the way."
+const CLEAR_IT := "Clear the land there first."
+const SOMEONE_THERE := "Someone's standing there."
+const NOT_ENOUGH := "You don't have enough to build that."
+const BY_THE_ROAD := "A sign goes right beside the highway."
+const NOT_EMPTY := "Empty it first."
+const TOO_EARLY := "It's too early to sleep. Try after 8:00 pm."
+const TAKEN := "Someone's already in it."
+const GONE := "It's not there any more."
+const NONSENSE := "That didn't work."
+const FULL := "It's full."
+const WONT_TAKE := "That doesn't go in here."
+const NOTHING_TO_STORE := "Nothing to put in."
+
+# Shared with everyone: {number, day, hour, money, wild: {cell: what}, dents: {cell: hits}, builds: {id: build}, next_id,
+# people: {name: {look, bar, sore_until, asleep, bed, here}}, report}.
+# A build is {what, cell, turn, left, slots, sells}. left is how many more hits finish it.
+var state := {}
+# The host's only: what today has come to so far.
+var today := {}
+var traffic: Traffic
+
+var _changes: Array[Dictionary] = []
+var _spots := {}
+var _swung := {}
+var _time := 0.0
+var _until_clock := 0.0
+var _asleep_for := 0.0
+var _luck := RandomNumberGenerator.new()
+
+
+static func start(number: int) -> Homestead:
+	return Homestead.new({
+		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": Plot.grow(number), "dents": {}, "builds": {}, "next_id": 1,
+		"people": {}, "report": {},
+	}, _blank_day())
+
+
+func _init(from: Dictionary, so_far: Dictionary) -> void:
+	state = from
+	today = so_far
+	_luck.randomize()
+	traffic = Traffic.new(self)
+
+
+static func _blank_day() -> Dictionary:
+	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0}
+
+
+# Changes the state on every PC. Some changes are only news, such as a hit or a sale, and alter nothing.
+static func apply(to: Dictionary, change: Dictionary) -> void:
+	match change.do:
+		"wild":
+			to.dents.erase(change.cell)
+			if change.what == "":
+				to.wild.erase(change.cell)
+			else:
+				to.wild[change.cell] = change.what
+		"dent":
+			to.dents[change.cell] = change.hits
+		"build":
+			if change.build == null:
+				to.builds.erase(change.id)
+			else:
+				to.builds[change.id] = change.build
+				to.next_id = maxi(to.next_id, change.id + 1)
+		"person":
+			to.people[change.name] = change.person
+		"clock":
+			to.hour = change.hour
+		"money":
+			to.money = change.money
+		"morning":
+			to.day = change.report.day + 1
+			to.hour = Day.STARTS
+			to.report = change.report
+
+
+func change(what: Dictionary) -> void:
+	apply(state, what)
+	# Copied, so nothing that happens later alters what's waiting to be sent.
+	_changes.append(what.duplicate(true))
+
+
+func take_changes() -> Array[Dictionary]:
+	var out := _changes
+	_changes = []
+	return out
+
+
+# People.
+
+func arrive(name: String, look: Dictionary) -> void:
+	var person: Dictionary = state.people.get(name, {"bar": Bag.starting_bar(), "sore_until": 0.0}).duplicate(true)
+	person.merge({"look": look, "asleep": false, "bed": 0, "here": true}, true)
+	change({"do": "person", "name": name, "person": person})
+
+
+func go_away(name: String) -> void:
+	if state.people.has(name):
+		_set_person(name, {"here": false, "asleep": false, "bed": 0})
+	_spots.erase(name)
+
+
+func stand(name: String, spot: Vector2) -> void:
+	_spots[name] = spot
+
+
+func people_here() -> Array:
+	return state.people.keys().filter(func(name): return state.people[name].here)
+
+
+func _set_person(name: String, fields: Dictionary) -> void:
+	change({"do": "person", "name": name, "person": state.people[name].merged(fields, true)})
+
+
+static func swing_seconds(person: Dictionary, hour: float) -> float:
+	return SORE_SWING_SECONDS if hour < person.sore_until else SWING_SECONDS
+
+
+# What people ask for. Each gives "" if it's done, or why not.
+
+func request(name: String, action: String, args: Dictionary) -> String:
+	if not state.people.has(name) or not _spots.has(name):
+		return NONSENSE
+	if state.people[name].asleep and action != "get_up":
+		return NONSENSE
+	match action:
+		"swing":
+			return _swing(name, args.slot, args.cells) if _are(args, {"slot": TYPE_INT, "cells": TYPE_ARRAY}) else NONSENSE
+		"hammer":
+			return _hammer(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"place":
+			return _place(name, args.what, args.cell, args.turn) if _are(args, {"what": TYPE_STRING, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
+		"take_down":
+			return _take_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"shift":
+			return _shift(name, args.from, args.to) if _are(args, {"from": TYPE_INT, "to": TYPE_INT}) else NONSENSE
+		"store":
+			return _store(name, args.id, args.slot, args.many) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
+		"fetch":
+			return _fetch(name, args.id, args.slot, args.many) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
+		"store_all":
+			return _store_all(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"paint":
+			return _paint(name, args.id, args.sells) if _are(args, {"id": TYPE_INT, "sells": TYPE_ARRAY}) else NONSENSE
+		"lie_down":
+			return _lie_down(name, args.bed) if _are(args, {"bed": TYPE_INT}) else NONSENSE
+		"get_up":
+			_set_person(name, {"asleep": false, "bed": 0})
+			return ""
+	return NONSENSE
+
+
+static func _are(args: Dictionary, types: Dictionary) -> bool:
+	return types.keys().all(func(field): return typeof(args.get(field)) == types[field])
+
+
+func _is_too_soon(name: String) -> bool:
+	if _time - _swung.get(name, -1.0) < swing_seconds(state.people[name], state.hour) - SWING_SLACK:
+		return true
+	_swung[name] = _time
+	return false
+
+
+func _swing(name: String, slot: int, cells: Array) -> String:
+	var bar: Array = state.people[name].bar
+	if slot < 0 or slot >= bar.size() or bar[slot] == null or not Things.is_a_tool(bar[slot].item):
+		return NONSENSE
+	var tool: String = bar[slot].item
+	var most := SWEEP if tool == Things.SCYTHE else 1
+	if cells.is_empty() or cells.size() > most or not cells.all(func(cell): return cell is Vector2i):
+		return NONSENSE
+	if _is_too_soon(name):
+		return ""
+	var why := ""
+	var is_first := true
+	for cell: Vector2i in cells:
+		if not state.wild.has(cell) or not tool in Things.WILD[state.wild[cell]].tools:
+			continue
+		if Plot.far_from(_spots[name], Rect2i(cell, Vector2i.ONE)) > REACH + REACH_SLACK:
+			why = TOO_FAR
+			continue
+		var said := _hit(name, cell, is_first)
+		is_first = false
+		why = said if said != "" else why
+	return why
+
+
+func _hit(name: String, cell: Vector2i, is_first: bool) -> String:
+	var what: String = state.wild[cell]
+	var kind: Dictionary = Things.WILD[what]
+	var hits: int = state.dents.get(cell, 0) + 1
+	if hits < kind.hits:
+		change({"do": "dent", "cell": cell, "hits": hits})
+		change({"do": "hit", "by": name, "cell": cell, "what": what, "is_last": false, "is_first": is_first, "gives": {}})
+		return ""
+	var bar: Array = state.people[name].bar.duplicate(true)
+	if not Bag.fits(bar, kind.gives):
+		return NO_ROOM
+	for item in kind.gives:
+		Bag.put(bar, item, kind.gives[item])
+		today.gathered[item] = today.gathered.get(item, 0) + kind.gives[item]
+	change({"do": "wild", "cell": cell, "what": ""})
+	_set_person(name, {"bar": bar})
+	change({"do": "hit", "by": name, "cell": cell, "what": what, "is_last": true, "is_first": is_first, "gives": kind.gives})
+	return ""
+
+
+func _hammer(name: String, id: int) -> String:
+	if not state.builds.has(id):
+		return GONE
+	var build: Dictionary = state.builds[id]
+	if build.left <= 0:
+		return ""
+	if not _can_reach(name, build):
+		return TOO_FAR
+	if _is_too_soon(name):
+		return ""
+	_set_build(id, {"left": build.left - 1})
+	change({"do": "tap", "by": name, "id": id, "is_last": build.left == 1})
+	return ""
+
+
+# Why this can't go here, or "". For the host, and for showing it before anyone asks.
+static func why_not_here(in_state: Dictionary, what: String, cell: Vector2i, turn: int, spots: Array) -> String:
+	var rect := Rect2i(cell, Plot.size_of(what, turn))
+	var cells := Plot.cells(rect)
+	if not cells.all(Plot.is_land):
+		return NOT_CLEAR
+	if Things.BUILDS[what].get("by_road", false) and rect.position.y >= Plot.BY_ROAD:
+		return BY_THE_ROAD
+	if cells.any(func(one): return in_state.wild.has(one)):
+		return CLEAR_IT
+	if in_state.builds.values().any(func(build): return Plot.area(build).intersects(rect)):
+		return NOT_CLEAR
+	if Things.is_solid_build(what) and spots.any(func(spot): return Plot.far_from(spot, rect) < Walking.ELBOW):
+		return SOMEONE_THERE
+	return ""
+
+
+# The finished storage this close to a spot, nearest first.
+static func storage_near(in_state: Dictionary, spot: Vector2, within: float) -> Array:
+	var far := {}
+	for id in in_state.builds:
+		var build: Dictionary = in_state.builds[id]
+		if build.has("slots") and build.left <= 0:
+			var distance := Plot.far_from(spot, Plot.area(build))
+			if distance <= within:
+				far[id] = distance
+	var out := far.keys()
+	out.sort_custom(func(a, b): return far[a] < far[b])
+	return out
+
+
+# How many someone has to build with: their hotbar's, and the storage's close by.
+static func has_of(in_state: Dictionary, name: String, spot: Vector2, item: String) -> int:
+	return storage_near(in_state, spot, USES_STORAGE_WITHIN).reduce(
+		func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), Bag.count(in_state.people[name].bar, item))
+
+
+static func can_afford(in_state: Dictionary, name: String, spot: Vector2, what: String) -> bool:
+	var cost: Dictionary = Things.BUILDS[what].cost
+	return cost.keys().all(func(item): return has_of(in_state, name, spot, item) >= cost[item])
+
+
+func _place(name: String, what: String, cell: Vector2i, turn: int) -> String:
+	if not Things.BUILDS.has(what) or turn < 0 or turn > 3:
+		return NONSENSE
+	if Plot.far_from(_spots[name], Rect2i(cell, Plot.size_of(what, turn))) > BUILD_REACH + REACH_SLACK:
+		return TOO_FAR
+	var why := why_not_here(state, what, cell, turn, people_here().filter(func(one): return _spots.has(one)).map(func(one): return _spots[one]))
+	if why != "":
+		return why
+	if not can_afford(state, name, _spots[name], what):
+		return NOT_ENOUGH
+	_pay(name, Things.BUILDS[what].cost)
+	var build := {"what": what, "cell": cell, "turn": turn, "left": Things.BUILDS[what].hits}
+	if Things.BUILDS[what].has("slots"):
+		build.slots = Bag.empty(Things.BUILDS[what].slots)
+	if what == "sign":
+		build.sells = []
+	var id: int = state.next_id
+	change({"do": "build", "id": id, "build": build})
+	change({"do": "placed", "by": name, "id": id})
+	return ""
+
+
+func _pay(name: String, cost: Dictionary) -> void:
+	var bar: Array = state.people[name].bar.duplicate(true)
+	var owed := {}
+	for item in cost:
+		owed[item] = cost[item] - Bag.take(bar, item, cost[item])
+	_set_person(name, {"bar": bar})
+	for id in storage_near(state, _spots[name], USES_STORAGE_WITHIN):
+		var slots: Array = state.builds[id].slots.duplicate(true)
+		for item in owed:
+			owed[item] -= Bag.take(slots, item, owed[item])
+		if slots != state.builds[id].slots:
+			_set_build(id, {"slots": slots})
+
+
+# Everything it cost comes back.
+func _take_down(name: String, id: int) -> String:
+	if not state.builds.has(id):
+		return GONE
+	var build: Dictionary = state.builds[id]
+	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
+		return TOO_FAR
+	if build.has("slots") and not Bag.is_empty(build.slots):
+		return NOT_EMPTY
+	if state.people.values().any(func(person): return person.bed == id):
+		return TAKEN
+	var bar: Array = state.people[name].bar.duplicate(true)
+	var cost: Dictionary = Things.BUILDS[build.what].cost
+	if not Bag.fits(bar, cost):
+		return NO_ROOM
+	for item in cost:
+		Bag.put(bar, item, cost[item])
+	change({"do": "build", "id": id, "build": null})
+	_set_person(name, {"bar": bar})
+	change({"do": "removed", "by": name, "cell": build.cell, "what": build.what, "turn": build.turn, "gives": cost})
+	return ""
+
+
+func _shift(name: String, from: int, to: int) -> String:
+	var bar: Array = state.people[name].bar.duplicate(true)
+	if from < 0 or to < 0 or from >= bar.size() or to >= bar.size():
+		return NONSENSE
+	Bag.shift(bar, from, to)
+	_set_person(name, {"bar": bar})
+	return ""
+
+
+func _why_not_storage(name: String, id: int) -> String:
+	if not state.builds.has(id) or not state.builds[id].has("slots") or state.builds[id].left > 0:
+		return GONE
+	return "" if _can_reach(name, state.builds[id]) else TOO_FAR
+
+
+# Whether this kind of storage is for this.
+static func takes(what: String, item: String) -> bool:
+	return item in Things.BUILDS[what].get("only", Things.GOODS)
+
+
+func _store(name: String, id: int, slot: int, many: int) -> String:
+	var why := _why_not_storage(name, id)
+	if why != "":
+		return why
+	var bar: Array = state.people[name].bar.duplicate(true)
+	if slot < 0 or slot >= bar.size() or bar[slot] == null or many < 1:
+		return NONSENSE
+	var build: Dictionary = state.builds[id]
+	if not takes(build.what, bar[slot].item):
+		return WONT_TAKE
+	var slots: Array = build.slots.duplicate(true)
+	if Bag.pour(bar, slot, slots, many) == 0:
+		return FULL
+	_set_build(id, {"slots": slots})
+	_set_person(name, {"bar": bar})
+	return ""
+
+
+func _fetch(name: String, id: int, slot: int, many: int) -> String:
+	var why := _why_not_storage(name, id)
+	if why != "":
+		return why
+	var slots: Array = state.builds[id].slots.duplicate(true)
+	if slot < 0 or slot >= slots.size() or slots[slot] == null or many < 1:
+		return GONE
+	var bar: Array = state.people[name].bar.duplicate(true)
+	if Bag.pour(slots, slot, bar, many) == 0:
+		return NO_ROOM
+	_set_build(id, {"slots": slots})
+	_set_person(name, {"bar": bar})
+	return ""
+
+
+func _store_all(name: String, id: int) -> String:
+	var why := _why_not_storage(name, id)
+	if why != "":
+		return why
+	var build: Dictionary = state.builds[id]
+	var bar: Array = state.people[name].bar.duplicate(true)
+	var slots: Array = build.slots.duplicate(true)
+	var goes_in := range(bar.size()).filter(func(i): return bar[i] != null and takes(build.what, bar[i].item))
+	if goes_in.is_empty():
+		return NOTHING_TO_STORE
+	var moved := 0
+	for i in goes_in:
+		moved += Bag.pour(bar, i, slots, bar[i].count)
+	if moved == 0:
+		return FULL
+	_set_build(id, {"slots": slots})
+	_set_person(name, {"bar": bar})
+	return ""
+
+
+func _paint(name: String, id: int, sells: Array) -> String:
+	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
+		return GONE
+	if not _can_reach(name, state.builds[id]):
+		return TOO_FAR
+	var clean := []
+	for item in sells:
+		if item in Things.GOODS and not item in clean and clean.size() < MOST_GOODS:
+			clean.append(item)
+	_set_build(id, {"sells": clean})
+	return ""
+
+
+func _can_reach(name: String, build: Dictionary) -> bool:
+	return Plot.far_from(_spots[name], Plot.area(build)) <= REACH + REACH_SLACK
+
+
+func _set_build(id: int, fields: Dictionary) -> void:
+	change({"do": "build", "id": id, "build": state.builds[id].merged(fields, true)})
+
+
+# What's really for sale from here: {item: [storage, nearest a sign first]}. Goods that are on a sign but nowhere near it
+# don't count.
+static func on_offer(in_state: Dictionary) -> Dictionary:
+	var out := {}
+	for build in in_state.builds.values():
+		if not build.has("sells") or build.left > 0:
+			continue
+		for id in storage_near(in_state, Plot.middle(Plot.area(build)), SELLS_WITHIN):
+			for item in build.sells:
+				if Bag.count(in_state.builds[id].slots, item) > 0 and not id in out.get(item, []):
+					out.get_or_add(item, []).append(id)
+	return out
+
+
+# Someone off the road takes up to this many and pays. Gives how many they got.
+func sell(item: String, many: int, id: int, at: Vector2) -> int:
+	if not state.builds.has(id) or not state.builds[id].has("slots"):
+		return 0
+	var slots: Array = state.builds[id].slots.duplicate(true)
+	var got := Bag.take(slots, item, many)
+	if got == 0:
+		return 0
+	var paid: int = got * Things.ITEMS[item].price
+	_set_build(id, {"slots": slots})
+	change({"do": "money", "money": state.money + paid})
+	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at})
+	var line: Dictionary = today.sold.get_or_add(item, {"many": 0, "paid": 0})
+	line.many += got
+	line.paid += paid
+	return got
+
+
+# Time.
+
+func tick(seconds: float) -> void:
+	_time += seconds
+	if people_here().is_empty():
+		return
+	state.hour += seconds / Day.SECONDS_AN_HOUR
+	_until_clock -= seconds
+	if _until_clock <= 0.0:
+		_until_clock = CLOCK_SECONDS
+		change({"do": "clock", "hour": state.hour})
+	traffic.step(seconds)
+	_asleep_for = _asleep_for + seconds if people_here().all(func(name): return state.people[name].asleep) else 0.0
+	if state.hour >= Day.PASS_OUT or _asleep_for >= NIGHT_SECONDS:
+		end_day()
+
+
+func _lie_down(name: String, bed: int) -> String:
+	if state.hour < Day.CAN_SLEEP_FROM:
+		return TOO_EARLY
+	if bed != 0:
+		if not state.builds.has(bed) or not Things.BUILDS[state.builds[bed].what].get("is_bed", false) or state.builds[bed].left > 0:
+			return GONE
+		if not _can_reach(name, state.builds[bed]):
+			return TOO_FAR
+		if state.people.values().any(func(person): return person.bed == bed):
+			return TAKEN
+	_set_person(name, {"asleep": true, "bed": bed})
+	return ""
+
+
+func end_day() -> void:
+	traffic.clear()
+	_asleep_for = 0.0
+	var passed_out := []
+	for name in people_here():
+		var person: Dictionary = state.people[name]
+		if not person.asleep:
+			passed_out.append(name)
+		var sore := Day.SORE_ALL_DAY if not person.asleep else 0.0 if person.bed != 0 else Day.SORE_AFTER_GROUND
+		_set_person(name, {"asleep": false, "bed": 0, "sore_until": sore})
+	_grow_overnight()
+	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
+	var report := today.merged({"day": state.day, "profit": earned, "passed_out": passed_out})
+	today = _blank_day()
+	change({"do": "morning", "report": report})
+
+
+func _grow_overnight() -> void:
+	var taken := Plot.blocked(state)
+	for build in state.builds.values():
+		for cell in Plot.cells(Plot.area(build).grow(GROWS_AWAY_FROM_BUILDS)):
+			taken[cell] = true
+	for spot in _spots.values():
+		for cell in Plot.cells(Rect2i(Vector2i(spot.floor()), Vector2i.ONE).grow(1)):
+			taken[cell] = true
+	for cell in state.wild.keys():
+		if state.wild[cell] == "sapling" and not taken.has(cell) and _luck.randf() < SAPLING_GROWS:
+			change({"do": "wild", "cell": cell, "what": "gum" if _luck.randf() < 0.6 else "wattle"})
+	for i in GROWS_BACK:
+		var cell := Vector2i(_luck.randi_range(0, Plot.SIZE.x - 1), _luck.randi_range(0, Plot.SIZE.y - 1))
+		if not taken.has(cell) and not state.wild.has(cell):
+			var roll := _luck.randf()
+			change({"do": "wild", "cell": cell, "what": "grass" if roll < 0.5 else "weeds" if roll < 0.75 else "flowers" if roll < 0.9 else "sapling"})
+
+
+# Everything a save needs. Vehicles and whoever's shopping just drive on.
+func saved() -> Dictionary:
+	return {"state": state.duplicate(true), "today": today.duplicate(true)}

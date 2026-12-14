@@ -1,6 +1,6 @@
 # Plan Ahead: The Game Plan
 
-*Approved by the owner on 14 December 2026, starting with One Dusk. Nothing has been built yet. [The build plan for One Dusk](superpowers/plans/2026-12-14-one-dusk.md).*
+*Approved by the owner on 14 December 2026. One Dusk is built ([its plan](superpowers/plans/2026-12-14-one-dusk.md)). The real game starts with [Fresh Land](superpowers/plans/2026-12-15-fresh-land.md).*
 
 **How to read this:** Part 1 is what you have decided. Parts 2 to 5 are proposals you can change. Part 6 lists what needs your answer.
 
@@ -36,6 +36,10 @@ Each of you has your own craft, and the place only runs because all of you are d
 - You start on land beside a highway with a small crate of starting resources (axe, hoe and so on).
 - Randomly generated forest, with hills at most one block tall that you can dig or mine (shovel, pickaxe).
 - Gathered materials are for building and progressing, or for selling to passers-by. It is essentially a truck stop.
+- *(15 December 2026)* A new game starts on wild land above the highway, which runs along the bottom of the screen. Everyone starts with an axe, a pickaxe and a scythe. You clear the land, and what you gather goes in your hotbar.
+- *(15 December 2026)* E opens a build menu anywhere, with categories and small pictures. R turns what you're placing. Storage shows what's really in it.
+- *(15 December 2026)* Drivers only stop once a sign advertises what you're selling.
+- *(15 December 2026)* The day runs by itself, with no button to start it. Traffic changes through the day and peaks at dusk. You sleep to end the day, on the ground if there's no bed, and pass out if you stay up too long. The morning shows your profit.
 - You create shops and run them with friends, or on your own with hired employees.
 - Day and night change many things, and there is a little weather.
 - Businesses grow along the lines of: farmers market (grow crops and sell), cafés, bakeries, service station (gas), fast food, small supermarket, restaurant (customers actually order, and you prep, cook and serve), and so on.
@@ -418,7 +422,7 @@ Two complaints came up repeatedly in the negative player reviews it read: the ga
 
 **How we stay our own thing**
 - Never sell it as "four jobs, one truck stop". Lead with drivers knowing who made what.
-- Open with headlights at dusk, not with chopping trees.
+- ~~Open with headlights at dusk, not with chopping trees.~~ The owner chose to open on wild land (15 December 2026), so the road, the sign and the first driver have to set us apart early.
 - Lean into the place. A forested Queensland highway looks nothing like a desert diner.
 - Every gathering job answers something a driver, a dish or the Sign needs.
 - Protect these first if we have to cut: names on the receipt, the last space, the Sign, the Empty Bay and the "wait for me" ribbon.

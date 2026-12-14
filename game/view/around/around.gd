@@ -1,0 +1,238 @@
+class_name Around
+extends Control
+
+# Everything around playing: the title screen, what comes after it, the card each morning, the Esc menu, notices and news.
+
+const STRUGGLING := "Connection's struggling."
+const NOT_KEPT := "The game can't save on this PC. Check the disk isn't full. It'll keep trying."
+const KEPT_AGAIN := "Saving's working again."
+# For a line that stays up as long as it's said again.
+const A_MOMENT := 0.3
+const SOON := 8.0
+
+var notice := Notice.new()
+var news := News.new()
+# "title", "opening", "morning" or "", and what it's made of.
+var showing := ""
+var screen: Control = null
+# Tests host on their own port.
+var port := Session.PORT
+
+var _main: Main
+var _music: Music
+var _menu: EscMenu = null
+var _way := Opening.COOP
+var _address := ""
+var _asked_look := {}
+var _is_kept := true
+
+
+func _init(main: Main, music: Music) -> void:
+	_main = main
+	_music = music
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(news)
+	add_child(notice)
+	notice.visibility_changed.connect(func(): _main.folks.keys.take(notice) if notice.visible else _main.folks.keys.give_back(notice))
+	Session.joined.connect(_on_joined)
+	Session.changed.connect(_on_changed)
+	Session.keeping_changed.connect(_on_keeping_changed)
+	Session.could_not_join.connect(func(why): notice.say(ConnectWords.advice(why, _address), {"Try again": _try_to_join, "Back": open_way}))
+	Session.lost_host.connect(_on_lost_host)
+
+
+# The title screen.
+func open() -> void:
+	_leave_for("title")
+
+
+# What comes after it, for the way I picked. Also where I end up when something goes wrong on the way in.
+func open_way(way := _way) -> void:
+	_way = way
+	_leave_for("opening")
+
+
+func _leave_for(wanted: String) -> void:
+	close_menu()
+	Session.leave()
+	news.clear()
+	_main.empty()
+	_music.play(Music.MENU)
+	_swap(wanted)
+
+
+func has_menu() -> bool:
+	return _menu != null
+
+
+# Esc, once nothing else wants it.
+func press_esc() -> void:
+	if _menu != null:
+		close_menu()
+	elif showing == "morning":
+		_swap("")
+	elif Session.is_in() and not notice.visible:
+		_menu = EscMenu.new(_music)
+		_menu.closed.connect(close_menu)
+		_menu.left.connect(open)
+		add_child(_menu)
+		_main.folks.keys.take(_menu)
+		move_child(notice, -1)
+
+
+func close_menu() -> void:
+	if _menu != null:
+		_main.folks.keys.give_back(_menu)
+		_menu.queue_free()
+		_menu = null
+
+
+func _swap(wanted: String) -> void:
+	if screen != null:
+		_main.folks.keys.give_back(screen)
+		remove_child(screen)
+		screen.queue_free()
+	showing = wanted
+	_main.show_title(wanted == "title")
+	_main.show_stage(wanted == "opening")
+	screen = _make(wanted)
+	if screen != null:
+		add_child(screen)
+		move_child(screen, 0)
+		_main.folks.keys.take(screen)
+
+
+func _make(wanted: String) -> Control:
+	match wanted:
+		"title":
+			var title := TitleScreen.new(_main.title, not Session.saves().is_empty() or Session.skipped > 0)
+			title.chosen.connect(open_way)
+			return title
+		"opening":
+			var out := Opening.new(_main.stage, _way, Remembered.read(Session.folder), Session.saves(), Session.skipped)
+			out.host_pressed.connect(func(): _host({}))
+			out.join_pressed.connect(_join_typed_address)
+			out.carry_on_pressed.connect(_host)
+			out.back_pressed.connect(_back_to_title)
+			return out
+		"morning":
+			var card := MorningCard.new(Session.state.report)
+			card.closed.connect(_swap.bind(""))
+			return card
+	return null
+
+
+func _process(_delta: float) -> void:
+	if Session.is_struggling():
+		news.say(STRUGGLING, A_MOMENT)
+	if not _is_kept and Session.is_in():
+		news.say(NOT_KEPT, A_MOMENT)
+	news.beside = _main.hud.corner().end.x if Session.is_in() else 0.0
+	for card in [screen, _menu]:
+		if card is ChunkyPanel:
+			card.reset_size()
+			card.position = ((size - card.size) / 2.0).round()
+
+
+# Hosting and joining.
+
+func _host(save: Dictionary) -> void:
+	if not _knows_who_i_am():
+		return
+	_remember()
+	if not host((screen as Opening).look(), save):
+		notice.say(ConnectWords.PORT_IN_USE, {"OK": func(): pass})
+
+
+# False if this PC can't.
+func host(look: Dictionary, save := {}) -> bool:
+	_asked_look = look
+	return Session.host(look, save, port) == OK
+
+
+# What I typed is still there if I only pressed the wrong button. A blank name or half an address doesn't replace a good one.
+func _back_to_title() -> void:
+	var before := Remembered.read(Session.folder)
+	var look := (screen as Opening).look()
+	if look.name == "":
+		look.name = before.look.name
+	var typed := (screen as Opening).address().strip_edges()
+	var tidy := PcAddresses.tidy(typed)
+	Remembered.save(Session.folder, look, tidy if tidy != "" or typed == "" else before.address)
+	open()
+
+
+func _join_typed_address() -> void:
+	if not _knows_who_i_am():
+		return
+	var typed := (screen as Opening).address()
+	var tidy := PcAddresses.tidy(typed)
+	if tidy == "":
+		notice.say(ConnectWords.NO_ADDRESS if typed.strip_edges() == "" else ConnectWords.BAD_ADDRESS, {"OK": func(): pass})
+		return
+	_remember()
+	join(tidy, (screen as Opening).look())
+
+
+func join(address: String, look: Dictionary) -> void:
+	_way = Opening.COOP
+	_address = address
+	_asked_look = look
+	_try_to_join()
+
+
+func _try_to_join() -> void:
+	notice.say(ConnectWords.TRYING % _address, {"Cancel": open_way})
+	if Session.join(_address, _asked_look, port) != OK:
+		notice.say(ConnectWords.advice(Session.CANT_REACH, _address), {"Try again": _try_to_join, "Back": open_way})
+
+
+func _knows_who_i_am() -> bool:
+	if (screen as Opening).look().name == "":
+		notice.say(ConnectWords.NO_NAME, {"OK": func(): pass})
+		return false
+	return true
+
+
+func _remember() -> void:
+	var typed := (screen as Opening).address()
+	var tidy := PcAddresses.tidy(typed)
+	Remembered.save(Session.folder, (screen as Opening).look(), tidy if tidy != "" else typed.strip_edges())
+
+
+# What Session says.
+
+func _on_joined(_position: Vector2, _facing: float) -> void:
+	notice.hide()
+	close_menu()
+	_is_kept = true
+	_swap("")
+	if Session.me != _asked_look.name:
+		news.say("You're %s here." % Session.me, SOON)
+	if Session.is_host() and _way == Opening.COOP:
+		news.say("Friends can join any time. Press Esc, then Invite friends.", SOON * 2.0)
+
+
+func _on_changed(change: Dictionary) -> void:
+	match change.do:
+		"morning":
+			_swap("morning")
+		"came":
+			if change.name != Session.me:
+				news.say("%s is here." % change.name)
+		"went":
+			news.say("%s has gone." % change.name)
+		"no_way":
+			news.say("A driver can't get to your storage. Clear them a way in.")
+
+
+func _on_keeping_changed(is_kept: bool) -> void:
+	_is_kept = is_kept
+	if is_kept:
+		news.say(KEPT_AGAIN)
+
+
+func _on_lost_host() -> void:
+	close_menu()
+	notice.say(ConnectWords.LOST_HOST, {"Try again": _try_to_join, "Back": open_way})

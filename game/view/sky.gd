@@ -1,0 +1,90 @@
+class_name SkyLight
+extends Node3D
+
+# The sun (and after dark the moon), the light from the sky, and the hour they show.
+
+const FRONT_ANGLE := -0.6
+const BEHIND_ANGLE := 1.3
+const SHADOW_DISTANCE := 75.0
+const FILL_SHARE := 0.6
+# Under so many trees it needs more light from the sky than the open country on the title screen, most of all at night.
+const SKY_BY_DAY := 1.75
+const SKY_BY_NIGHT := 3.4
+# Between the sun going and the moon coming, when neither shines.
+const BETWEEN_LIGHTS := 1.4
+const PALER := 0.42
+const SUN_BOOST := 1.35
+# Any lower and every tree's shadow would cover the whole land.
+const LOWEST_SUN := 26.0
+# The day starts with the sun already up.
+const EARLY := {0.0: 0.0, 5.0: 6.2, 6.0: 7.2, 9.0: 9.0}
+# The sun moves in small steps, or the edges of shadows would never be still.
+const SUN_STEP_HOURS := 0.025
+
+var light := {}
+
+var _sun := DirectionalLight3D.new()
+# A weak light from beside the camera, so the sides facing us are never black.
+var _fill := DirectionalLight3D.new()
+var _environment := Environment.new()
+var _shown := -1.0
+var _target := Day.STARTS
+
+
+func _init() -> void:
+	_sun.shadow_enabled = true
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_sun.directional_shadow_max_distance = SHADOW_DISTANCE
+	_sun.shadow_blur = 0.0
+	_sun.shadow_bias = 0.06
+	_sun.shadow_normal_bias = 1.0
+	_environment.background_mode = Environment.BG_COLOR
+	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	var holder := WorldEnvironment.new()
+	holder.environment = _environment
+	_fill.basis = Basis.looking_at(Vector3(-0.25, -0.45, 1.0))
+	_fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	add_child(_sun)
+	add_child(_fill)
+	add_child(holder)
+
+
+# As if there had never been an hour.
+func clear() -> void:
+	_shown = -1.0
+
+
+func show_hour(hour: float) -> void:
+	_target = fposmod(hour, 24.0)
+	if _shown < 0.0:
+		_shown = _target
+
+
+func step(seconds: float) -> void:
+	_shown = _target if _shown < 0.0 else DayLight.toward(_shown, _target, seconds)
+	light = _light_at(_shown)
+	_sun.light_color = light.sun
+	_sun.light_energy = light.sun_energy * SUN_BOOST
+	_sun.visible = light.sun_energy > 0.01
+	_fill.light_color = light.ambient
+	_fill.light_energy = light.ambient_energy * FILL_SHARE
+	_environment.ambient_light_color = light.ambient.lerp(Color.WHITE, PALER)
+	_environment.ambient_light_energy = light.ambient_energy * lerpf(SKY_BY_DAY, SKY_BY_NIGHT, light.lamps) * lerpf(BETWEEN_LIGHTS, 1.0, clampf(light.sun_energy / 0.3, 0.0, 1.0))
+	_point_sun(_light_at(snappedf(_shown, SUN_STEP_HOURS)))
+	Blocks.light_lamps(light.lamps)
+
+
+static func _light_at(hour: float) -> Dictionary:
+	var before := 0.0
+	for at: float in EARLY:
+		if hour < at:
+			return DayLight.at(remap(hour, before, at, EARLY[before], EARLY[at]))
+		before = at
+	return DayLight.at(hour)
+
+
+func _point_sun(by: Dictionary) -> void:
+	var around := lerpf(FRONT_ANGLE, BEHIND_ANGLE, by.sun_side)
+	var along := -Iso.RIGHT * cos(around) + Iso.UP * sin(around)
+	var height := deg_to_rad(maxf(by.sun_height, LOWEST_SUN))
+	_sun.basis = Basis.looking_at(-Vector3(along.x * cos(height), sin(height), along.y * cos(height)))

@@ -1,0 +1,268 @@
+extends "res://tests/helper.gd"
+
+
+func test_new_land_is_wild_with_a_clearing(t):
+	for number in 20:
+		var wild := Plot.grow(number)
+		t.ok(wild.size() > 700, "%d things" % wild.size())
+		for what in Things.WILD:
+			t.ok(wild.values().count(what) >= 3, "%d has %d %s" % [number, wild.values().count(what), what])
+		for spot in Plot.START_SPOTS:
+			t.ok(not wild.has(Vector2i(spot.floor())), "somewhere to stand")
+	t.ok(Plot.grow(3) == Plot.grow(3), "the same number gives the same land")
+	t.ok(Plot.grow(3) != Plot.grow(4), "and others don't")
+
+
+func test_tools_only_work_on_what_they_are_for(t):
+	start()
+	clear_land()
+	var by := {"gum": 0, "boulder": 1, "grass": 2}
+	for what in by:
+		for slot in 3:
+			grow(Vector2i(22, 5), what)
+			for i in Things.WILD[what].hits:
+				swing(SAM, slot, [Vector2i(22, 5)])
+			t.eq(land.state.wild.has(Vector2i(22, 5)), slot != by[what], "%s with the %s" % [what, Things.TOOLS[slot]])
+
+
+func test_clearing_gives_what_it_says(t):
+	for what in Things.WILD:
+		start()
+		clear_land()
+		grow(Vector2i(22, 5), what)
+		var slot: int = Things.TOOLS.find(Things.WILD[what].tools[0])
+		for i in Things.WILD[what].hits - 1:
+			swing(SAM, slot, [Vector2i(22, 5)])
+			t.ok(land.state.wild.has(Vector2i(22, 5)), "%s still stands" % what)
+		t.eq(swing(SAM, slot, [Vector2i(22, 5)]), "", what)
+		t.ok(not land.state.wild.has(Vector2i(22, 5)), "%s is gone" % what)
+		for item in Things.WILD[what].gives:
+			t.eq(bar_count(SAM, item), Things.WILD[what].gives[item], "%s from %s" % [item, what])
+
+
+func test_a_full_hotbar_leaves_it_standing(t):
+	start()
+	clear_land()
+	give(SAM, {"stone": 20 * 5, "wood": 17})
+	grow(Vector2i(22, 5), "gum")
+	for i in 4:
+		swing(SAM, 0, [Vector2i(22, 5)])
+	t.eq(swing(SAM, 0, [Vector2i(22, 5)]), Homestead.NO_ROOM, "no room for the sticks")
+	t.ok(land.state.wild.has(Vector2i(22, 5)), "so it stays")
+	t.eq(bar_count(SAM, "wood"), 17, "and none of it was taken")
+
+
+func test_out_of_reach_and_too_fast(t):
+	start()
+	clear_land()
+	grow(Vector2i(30, 5), "grass")
+	t.eq(swing(SAM, 2, [Vector2i(30, 5)]), Homestead.TOO_FAR, "too far")
+	grow(Vector2i(22, 5), "boulder")
+	land._time += 1.0
+	for i in 5:
+		land.request(SAM, "swing", {"slot": 1, "cells": [Vector2i(22, 5)]})
+	t.eq(land.state.dents[Vector2i(22, 5)], 1, "five at once count as one")
+
+
+func test_the_scythe_sweeps(t):
+	start()
+	clear_land()
+	var cells := [Vector2i(21, 5), Vector2i(22, 5), Vector2i(23, 5)]
+	for cell in cells:
+		grow(cell, "grass")
+	t.eq(swing(SAM, 2, cells), "", "")
+	t.eq(bar_count(SAM, "grass"), 3, "all three")
+
+
+func test_two_people_cannot_both_have_the_same_tree(t):
+	start([SAM, JO])
+	clear_land()
+	grow(Vector2i(22, 5), "wattle")
+	for i in 4:
+		for name in [SAM, JO]:
+			swing(name, 0, [Vector2i(22, 5)])
+	t.eq(bar_count(SAM, "wood") + bar_count(JO, "wood"), 2, "one lot of wood")
+
+
+func test_building_takes_the_materials_and_then_the_work(t):
+	start()
+	clear_land()
+	var crate := {"what": "crate", "cell": Vector2i(24, 6), "turn": 0}
+	t.eq(land.request(SAM, "place", crate), Homestead.NOT_ENOUGH, "nothing to build with")
+	give(SAM, {"wood": 7})
+	t.eq(land.request(SAM, "place", crate), "", "")
+	t.eq(bar_count(SAM, "wood"), 1, "paid for")
+	var id: int = land.state.builds.keys()[0]
+	t.eq(land.request(SAM, "store", {"id": id, "slot": 3, "many": 1}), Homestead.GONE, "not until it's built")
+	for i in 3:
+		land._time += 1.0
+		land.request(SAM, "hammer", {"id": id})
+	t.eq(land.state.builds[id].left, 0, "built")
+	t.eq(land.request(SAM, "place", crate), Homestead.NOT_CLEAR, "one thing to a cell")
+
+
+func test_where_things_can_go(t):
+	start()
+	give(SAM, {"wood": 40, "sticks": 20})
+	var cell: Vector2i = land.state.wild.keys().filter(func(one): return Vector2(one).distance_to(Plot.START) < 6.0)[0]
+	var place := func(what: String, at: Vector2i): return land.request(SAM, "place", {"what": what, "cell": at, "turn": 0})
+	t.eq(place.call("crate", cell), Homestead.CLEAR_IT, "not over the grass")
+	clear_land()
+	t.eq(place.call("crate", Vector2i(22, 4)), Homestead.SOMEONE_THERE, "not on me")
+	t.eq(place.call("crate", Vector2i(22, -1)), Homestead.NOT_CLEAR, "not on the verge")
+	t.eq(place.call("sign", Vector2i(22, 8)), Homestead.BY_THE_ROAD, "a sign goes by the road")
+	t.eq(place.call("sign", Vector2i(22, 1)), "", "there")
+	t.eq(place.call("crate", Vector2i(40, 30)), Homestead.TOO_FAR, "not over there")
+	t.eq(place.call("house", Vector2i(24, 7)), Homestead.NONSENSE, "no such thing")
+
+
+func test_building_uses_storage_close_by(t):
+	start()
+	clear_land()
+	var id := build(SAM, "crate", Vector2i(24, 6))
+	give(SAM, {"wood": 10})
+	land.request(SAM, "store_all", {"id": id})
+	t.eq(bar_count(SAM, "wood"), 0, "all put away")
+	t.eq(land.request(SAM, "place", {"what": "bench", "cell": Vector2i(19, 6), "turn": 0}), "", "from the crate")
+	t.eq(Bag.count(land.state.builds[id].slots, "wood"), 7, "which has 3 less")
+
+
+func test_taking_down_gives_it_all_back(t):
+	for what in Things.BUILDS:
+		start()
+		clear_land()
+		var id := build(SAM, what, Vector2i(24, 2))
+		t.ok(id > 0, "%s went up" % what)
+		t.eq(land.request(SAM, "take_down", {"id": id}), "", what)
+		for item in Things.BUILDS[what].cost:
+			t.eq(all_of(item), Things.BUILDS[what].cost[item], "%s back from the %s" % [item, what])
+
+
+func test_storage_with_things_in_it_stays(t):
+	start()
+	clear_land()
+	var id := build(SAM, "crate", Vector2i(24, 6))
+	give(SAM, {"stone": 5})
+	land.request(SAM, "store", {"id": id, "slot": 3, "many": 2})
+	t.eq([bar_count(SAM, "stone"), Bag.count(land.state.builds[id].slots, "stone")], [3, 2], "two of them")
+	t.eq(land.request(SAM, "take_down", {"id": id}), Homestead.NOT_EMPTY, "")
+	t.eq(land.request(SAM, "fetch", {"id": id, "slot": 0, "many": 20}), "", "")
+	t.eq(bar_count(SAM, "stone"), 5, "and back")
+
+
+func test_some_storage_is_only_for_some_things(t):
+	start()
+	clear_land()
+	var id := build(SAM, "bay", Vector2i(24, 6))
+	give(SAM, {"wood": 5, "gravel": 5})
+	land.request(SAM, "store_all", {"id": id})
+	t.eq([bar_count(SAM, "wood"), bar_count(SAM, "gravel")], [5, 0], "only the gravel")
+	for i in 3:
+		t.eq(land.request(SAM, "store", {"id": id, "slot": i, "many": 1}), Homestead.WONT_TAKE, "never a tool")
+
+
+# Two people emptying and filling the same crate at once.
+func test_goods_are_never_lost_or_doubled(t):
+	start([SAM, JO])
+	clear_land()
+	var id := build(SAM, "crate", Vector2i(23, 6))
+	give(SAM, {"wood": 33, "flowers": 11})
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 5
+	for i in 600:
+		var name: String = [SAM, JO][luck.randi() % 2]
+		if luck.randf() < 0.25:
+			land.request(name, "shift", {"from": luck.randi_range(-1, 9), "to": luck.randi_range(-1, 9)})
+		else:
+			land.request(name, ["store", "fetch", "store_all"][luck.randi() % 3], {"id": id, "slot": luck.randi_range(-1, 9), "many": luck.randi_range(0, 25)})
+	t.eq([all_of("wood"), all_of("flowers")], [33, 11], "the same as before")
+	for item in Things.TOOLS:
+		t.eq(all_of(item), 2, "two of each tool")
+
+
+func test_nonsense_changes_nothing(t):
+	start()
+	for ask in [
+		["swing", {}], ["swing", {"slot": 99, "cells": [Vector2i.ZERO]}], ["swing", {"slot": 0, "cells": ["x"]}], ["place", {"what": 3}],
+		["hammer", {"id": 9}], ["shift", {"from": 0}], ["store", {"id": 1, "slot": 0, "many": 1}], ["paint", {"id": 1, "sells": []}],
+		["lie_down", {"bed": 4}], ["dance", {}],
+	]:
+		t.ok(land.request(SAM, ask[0], ask[1]) != "", ask[0])
+	t.ok(land.request("Nobody", "get_up", {}) != "", "nor does a stranger")
+	t.eq(land.take_changes().size(), 0, "nothing happened")
+
+
+func test_everyone_sees_the_same(t):
+	start([SAM, JO])
+	var copy := land.state.duplicate(true)
+	clear_land()
+	var id := build(SAM, "shelves", Vector2i(24, 6), 1)
+	give(JO, {"wood": 9})
+	land.request(JO, "store_all", {"id": id})
+	land.state.hour = 20.5
+	land.request(SAM, "lie_down", {"bed": 0})
+	land.request(JO, "lie_down", {"bed": 0})
+	land.tick(Homestead.NIGHT_SECONDS)
+	for one in land.take_changes():
+		Homestead.apply(copy, one)
+	t.ok(copy == land.state, "after a whole day")
+
+
+func test_the_night_ends_when_everyone_sleeps(t):
+	start([SAM, JO])
+	t.eq(land.request(SAM, "lie_down", {"bed": 0}), Homestead.TOO_EARLY, "not in the morning")
+	land.state.hour = 20.5
+	land.request(SAM, "lie_down", {"bed": 0})
+	land.tick(0.1)
+	t.eq(land.state.day, 1, "Jo's still up")
+	land.go_away(JO)
+	land.tick(Homestead.NIGHT_SECONDS)
+	t.eq([land.state.day, land.state.hour], [2, Day.STARTS], "someone who's left doesn't hold it up")
+	t.eq(land.state.people[SAM].sore_until, Day.SORE_AFTER_GROUND, "a night on the ground")
+
+
+func test_a_bed_is_better(t):
+	start([SAM, JO])
+	clear_land()
+	var id := build(SAM, "swag", Vector2i(24, 5))
+	land.state.hour = 21.0
+	t.eq(land.request(SAM, "lie_down", {"bed": id}), "", "")
+	t.eq(land.request(JO, "lie_down", {"bed": id}), Homestead.TAKEN, "one each")
+	land.state.hour = Day.PASS_OUT - 0.001
+	land.tick(1.0)
+	t.eq([land.state.people[SAM].sore_until, land.state.people[JO].sore_until], [0.0, Day.SORE_ALL_DAY], "Jo passed out")
+	t.eq(land.state.report.passed_out, [JO], "")
+
+
+func test_land_grows_back_away_from_what_is_built(t):
+	start()
+	clear_land()
+	var id := build(SAM, "crate", Vector2i(24, 6))
+	for i in 60:
+		land.end_day()
+	t.ok(land.state.wild.size() > 200, "%d things grew" % land.state.wild.size())
+	var near := Plot.area(land.state.builds[id]).grow(Homestead.GROWS_AWAY_FROM_BUILDS)
+	t.ok(land.state.wild.keys().all(func(cell): return not near.has_point(cell)), "none of it by the crate")
+	t.ok(Walking.is_free(Plot.START, Plot.blocked(land.state)), "or on me")
+
+
+func test_a_save_carries_on_exactly(t):
+	start()
+	clear_land()
+	build(SAM, "shelves", Vector2i(24, 6))
+	var kept: Dictionary = bytes_to_var(var_to_bytes(land.saved()))
+	var again := Homestead.new(kept.state, kept.today)
+	t.ok(again.state == land.state, "")
+	t.eq(again.request(SAM, "get_up", {}), Homestead.NONSENSE, "until they've said where they are")
+
+
+func test_people_walk_round_things(t):
+	var blocked := {Vector2i(23, 4): true}
+	var spot := Vector2(22.5, 4.5)
+	for i in 200:
+		spot = Walking.step(spot, Vector2.RIGHT, 0.05, blocked)
+	t.near(spot.x, 23.0 - Walking.ELBOW, "stopped at it")
+	for i in 400:
+		spot = Walking.step(spot, Vector2.UP, 0.05, blocked)
+	t.ok(spot.y > -2.0, "and not onto the highway")
+	t.ok(Walking.is_free(Walking.way_out(Vector2(23.5, 4.5), blocked), blocked), "nobody's stuck")

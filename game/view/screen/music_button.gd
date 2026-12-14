@@ -1,0 +1,41 @@
+class_name MusicButton
+extends VBoxContainer
+
+# A small note in the top right corner. It opens a volume slider and a mute. Only the mouse works it, so
+# it never takes WASD or E, and never the keyboard focus.
+
+const MARGIN := 6
+
+var _music: Music
+var _open := IconButton.new("note")
+var _row: MusicRow
+
+
+func _init(music: Music) -> void:
+	_music = music
+	_row = MusicRow.new(music)
+	_row.visible = false
+	_open.tooltip_text = "Music"
+	_open.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_open.pressed.connect(_toggle)
+	for child in [_open, _row]:
+		add_child(child)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, MARGIN)
+	grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	size_flags_horizontal = Control.SIZE_SHRINK_END
+
+
+# The saved settings are read by the time this is in the tree.
+func _ready() -> void:
+	_music.changed.connect(_show_muted)
+	_show_muted()
+
+
+func _toggle() -> void:
+	_row.visible = not _row.visible
+
+
+# The note in the corner says so too, with the slider shut.
+func _show_muted() -> void:
+	_open.picture = "note_off" if _music.muted else "note"

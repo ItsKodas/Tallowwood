@@ -1,0 +1,185 @@
+class_name Builds
+extends Node3D
+
+# Everything that's been built, or is being built, with what's really in it.
+
+const POP_SECONDS := 0.25
+const FIRE_FROM := 17.0
+const FIRE_TO := 7.0
+const ICON_SIZE := 0.56
+# Lamps that can light the ground at once, nearest me first. More than that and the rest only glow.
+const MOST_LIGHTS := 12
+
+var _builds := {}
+# {id: {node, shape, inside, build, joins, pop, lights}}
+var _drawn := {}
+
+
+func show_all(builds: Dictionary) -> void:
+	for one in _drawn.values():
+		one.node.queue_free()
+	_drawn.clear()
+	_builds = builds
+	for id in builds:
+		change(id)
+
+
+# One has been put up, changed or taken away.
+func change(id: int) -> void:
+	var before: Dictionary = _drawn[id].build if _drawn.has(id) else {}
+	if not _builds.has(id):
+		if _drawn.has(id):
+			_drawn[id].node.queue_free()
+			_drawn.erase(id)
+			_join_up_around(before)
+		return
+	var build: Dictionary = _builds[id]
+	if before.is_empty():
+		_drawn[id] = _make(build)
+		_join_up_around(build)
+	var one: Dictionary = _drawn[id]
+	one.build = build
+	if before.is_empty() or before.left != build.left:
+		_show_progress(one)
+		one.pop = POP_SECONDS
+	if before.is_empty() or before.get("slots") != build.get("slots"):
+		one.inside.mesh = BuildLook.contents(build.what, build.slots) if build.has("slots") else null
+	if build.has("sells") and (before.is_empty() or before.sells != build.sells):
+		_paint_sign(one)
+
+
+func tap(id: int) -> void:
+	if _drawn.has(id):
+		_drawn[id].pop = POP_SECONDS
+
+
+func step(seconds: float, hour: float, lamps: float, me: Vector2) -> void:
+	var is_fire_time := hour >= FIRE_FROM or hour < FIRE_TO
+	var lit := []
+	for one in _drawn.values():
+		if one.pop > 0.0:
+			one.pop = maxf(one.pop - seconds, 0.0)
+			one.node.scale = Vector3.ONE * (1.0 + sin(one.pop / POP_SECONDS * PI) * 0.09)
+		if one.light == null or one.build.left > 0:
+			continue
+		var brightness := (1.0 if is_fire_time else 0.0) if one.build.what == "campfire" else lamps
+		for fire in one.fires:
+			fire.emitting = is_fire_time
+		one.light.light_energy = brightness * 1.5
+		one.glow.visible = brightness > 0.1
+		one.light.visible = false
+		if brightness > 0.1:
+			lit.append(one)
+	lit.sort_custom(func(a, b): return _far(a, me) < _far(b, me))
+	for one in lit.slice(0, MOST_LIGHTS):
+		one.light.visible = true
+
+
+static func _far(one: Dictionary, me: Vector2) -> float:
+	return Vector2(one.node.position.x, one.node.position.z).distance_squared_to(me)
+
+
+# Which of its neighbours it meets: JOINS added up, as seen from the build before it's turned.
+static func joins(builds: Dictionary, build: Dictionary) -> int:
+	var out := 0
+	if build.what in BuildLook.JOINED:
+		for side in BuildLook.JOINS:
+			if builds.values().any(func(other): return other.what == build.what and other.cell == build.cell + side):
+				out += BuildLook.JOINS[side]
+	return out
+
+
+func _make(build: Dictionary) -> Dictionary:
+	var node := Node3D.new()
+	var shape := MeshInstance3D.new()
+	var inside := MeshInstance3D.new()
+	var stakes := _stakes(build).node()
+	node.transform = BuildLook.standing(build.what, build.cell, build.turn)
+	for part in [shape, inside, stakes]:
+		node.add_child(part)
+	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "light": null, "glow": null, "fires": [], "faces": []}
+	if build.what in ["campfire", "lantern"]:
+		_add_light(out)
+	add_child(node)
+	return out
+
+
+func _add_light(one: Dictionary) -> void:
+	var is_fire: bool = one.build.what == "campfire"
+	var at := Vector3(0.0, 0.5, 0.0) if is_fire else Vector3(0.0, 1.45, -0.3)
+	one.light = OmniLight3D.new()
+	one.light.light_color = Color("ffb060")
+	one.light.omni_range = 6.0
+	one.light.position = at + Vector3.UP * 0.4
+	one.glow = Sparks.glow(Color("ffb454") * 0.4, 3.2)
+	one.glow.position = at
+	one.glow.visible = false
+	for part in [one.light, one.glow]:
+		one.node.add_child(part)
+	if is_fire:
+		one.fires = [Sparks.flames(0.14), Sparks.embers(0.15)]
+		for fire in one.fires:
+			fire.position = Vector3.UP * 0.15
+			one.node.add_child(fire)
+
+
+# Low at first and taller with each hit. It only looks finished once it is.
+func _show_progress(one: Dictionary) -> void:
+	var build: Dictionary = one.build
+	var hits: int = Things.BUILDS[build.what].hits
+	var is_done: bool = build.left <= 0
+	one.joins = joins(_builds, build)
+	one.shape.mesh = BuildLook.mesh(build.what, one.joins)
+	# Joined pieces already point the right way.
+	one.node.rotation.y = 0.0 if one.joins != 0 else -build.turn * PI / 2.0
+	one.shape.scale.y = 1.0 if is_done else lerpf(0.12, 0.8, 1.0 - float(build.left) / hits)
+	one.stakes.visible = not is_done
+	one.inside.visible = is_done
+
+
+func _join_up_around(build: Dictionary) -> void:
+	if not build.what in BuildLook.JOINED:
+		return
+	for one in _drawn.values():
+		if one.build.what == build.what and (one.build.cell - build.cell).length_squared() == 1:
+			_show_progress(one)
+
+
+# String round the corners, so it's plain that it isn't finished.
+static func _stakes(build: Dictionary) -> Blocks:
+	var out := Blocks.new()
+	var half: Vector2 = Vector2(Things.BUILDS[build.what].size) / 2.0 - Vector2.ONE * 0.04
+	for x in [-half.x, half.x]:
+		out.box(Vector3(x, 0.4, 0.0), Vector3(0.03, 0.03, half.y * 2.0), Paint.ROPE)
+		for z in [-half.y, half.y]:
+			out.box(Vector3(x, 0.25, z), Vector3(0.08, 0.5, 0.08), Paint.SLATS)
+	for z in [-half.y, half.y]:
+		out.box(Vector3(0.0, 0.4, z), Vector3(half.x * 2.0, 0.03, 0.03), Paint.ROPE)
+	return out
+
+
+# A picture of each thing that's for sale.
+func _paint_sign(one: Dictionary) -> void:
+	for face in one.faces:
+		face.queue_free()
+	one.faces = []
+	var sells: Array = one.build.sells
+	for i in sells.size():
+		var face := MeshInstance3D.new()
+		face.mesh = QuadMesh.new()
+		face.mesh.size = Vector2.ONE * ICON_SIZE
+		face.material_override = Blocks.keep("sign " + sells[i], _sign_paint.bind(sells[i]))
+		# A quad faces +z. The road's the other way.
+		face.rotation.y = PI
+		face.position = Vector3(((sells.size() - 1) / 2.0 - i) * 0.6, 1.45, -0.13)
+		one.node.add_child(face)
+		one.faces.append(face)
+
+
+static func _sign_paint(item: String) -> StandardMaterial3D:
+	var out := StandardMaterial3D.new()
+	out.albedo_texture = Icons.texture(item)
+	out.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	out.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return out
