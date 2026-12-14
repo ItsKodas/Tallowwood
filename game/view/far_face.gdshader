@@ -14,17 +14,22 @@ const float SEEN = 0.1;
 // Far enough out that a fringe or a brim never covers a bit of an eye one moment and not the next.
 const float STANDS_OUT = 0.16;
 // Seen from above, eyes come out lower on the front of a face than on the side of one. They're drawn to suit the front, so from
-// the side they go down and back this much, or they'd be up in the fringe and hanging off the edge.
-uniform vec2 side_on = vec2(0.05, 0.035);
+// the side they go down this much, or they'd be up in the fringe.
+uniform float side_on = 0.05;
+// They stay a pixel back from the front edge, or this much if a pixel's more, so they never hang off it. Part way round, the
+// cheek on the far side is the edge, so they go forward by this much of how far round they still have to go. Less from far off, where a pixel's a lot.
+const float BEHIND_EDGE = 0.035;
+const vec4 TO_CHEEK = vec4(0.0, 0.02, 0.05, 0.1);
 
 void vertex() {
 	// How many pixels a unit is. Up is down on some of what it draws to.
 	vec2 each = vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE * 0.5;
 	float wide = face_width * each.x;
 	float drawing = wide >= starts.w ? 3.0 : wide >= starts.z ? 2.0 : wide >= starts.y ? 1.0 : 0.0;
-	float to_side = 1.0 - clamp(abs((MODELVIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).z) / length((MODELVIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz) / 0.8, 0.0, 1.0);
+	float to_front = abs((MODELVIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).z) / length((MODELVIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+	float to_side = 1.0 - clamp(to_front / 0.8, 0.0, 1.0);
 	if (abs(UV2.y - 0.5) > 0.1) {
-		VERTEX.yz -= side_on * smoothstep(0.1, 0.8, to_side);
+		VERTEX.yz -= vec2(side_on, min(1.0 / each.x, BEHIND_EDGE) - TO_CHEEK[int(drawing)] * to_front) * smoothstep(0.1, 0.8, to_side);
 	}
 	vec3 view_normal = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec4 here = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
