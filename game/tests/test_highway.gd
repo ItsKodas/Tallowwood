@@ -11,7 +11,7 @@ func test_they_turn_smoothly(t):
 		clear_land()
 		land.traffic._until_next = [1e9, 1e9]
 		var crate := build(SAM, "crate", Vector2i(24, 3))
-		land._set_build(crate, {"slots": [{"item": "wood", "count": 20}, null, null, null]})
+		land.set_build(crate, {"slots": [{"item": "wood", "count": 20}, null, null, null]})
 		var sign := build(SAM, "sign", Vector2i(20, 1))
 		land.request(SAM, "paint", {"id": sign, "sells": ["wood"]})
 		var vehicle := land.traffic.add(true, kind, ["wood"])

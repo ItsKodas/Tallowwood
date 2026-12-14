@@ -22,8 +22,13 @@ const ITEMS := {
 	"gravel": {"name": "Gravel", "on_sign": "Gravel", "price": 3},
 	"grass": {"name": "Grass", "on_sign": "Cut grass", "price": 1},
 	"flowers": {"name": "Flowers", "on_sign": "Flowers", "price": 3},
+	"planks": {"name": "Planks"},
+	"bricks": {"name": "Bricks"},
 }
+# What can go on the sign.
 const GOODS := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
+# What can go in storage.
+const STORABLE := GOODS + ["planks", "bricks"]
 
 # tools are the ones that work on it, best first. is_solid means nobody walks through it.
 const WILD := {
@@ -60,21 +65,41 @@ const BUILDS := {
 		"about": "Joins up with any path and the roadside."},
 	"stone_path": {"name": "Stone path", "in": "Ground", "cost": {"stone": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Flat stones. Joins up with any path."},
-	"deck": {"name": "Timber deck", "in": "Ground", "cost": {"wood": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
+	"deck": {"name": "Boardwalk", "in": "Ground", "cost": {"wood": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Boards. Joins up with any path."},
 	"fence": {"name": "Rail fence", "in": "Fences", "cost": {"sticks": 2}, "hits": 1, "size": Vector2i(1, 1),
 		"about": "Two rails. Joins up with itself."},
-	"wall": {"name": "Stone wall", "in": "Fences", "cost": {"stone": 1, "gravel": 1}, "hits": 2, "size": Vector2i(1, 1),
+	"wall": {"name": "Low stone wall", "in": "Fences", "cost": {"stone": 1, "gravel": 1}, "hits": 2, "size": Vector2i(1, 1),
 		"about": "Low and solid. Joins up with itself."},
 	"campfire": {"name": "Campfire", "in": "Comforts", "cost": {"stone": 3, "wood": 3}, "hits": 2, "size": Vector2i(1, 1),
 		"about": "Burns from dusk until morning."},
 	"lantern": {"name": "Lantern post", "in": "Comforts", "cost": {"wood": 2, "grass": 2}, "hits": 2, "size": Vector2i(1, 1),
 		"about": "Lights up after dark."},
-	"bench": {"name": "Bench", "in": "Comforts", "cost": {"wood": 3}, "hits": 2, "size": Vector2i(2, 1),
+	"bench": {"name": "Park bench", "in": "Comforts", "cost": {"wood": 3}, "hits": 2, "size": Vector2i(2, 1),
 		"about": "Somewhere to look at the road from."},
 	"planter": {"name": "Flower box", "in": "Comforts", "cost": {"wood": 2, "flowers": 4}, "hits": 2, "size": Vector2i(1, 1),
 		"about": "Your own wildflowers, kept."},
 }
+
+# What buildings are made of. Floors go on tiles and the rest on the edges of one. stops means nobody gets through it.
+const PIECES := {
+	"timber_floor": {"name": "Timber floor", "cost": {"planks": 1}, "is_floor": true, "stops": false,
+		"about": "Boards to build on. Goes on clear land."},
+	"stone_floor": {"name": "Stone floor", "cost": {"bricks": 1}, "is_floor": true, "stops": false,
+		"about": "Paving to build on. Goes on clear land."},
+	"timber_wall": {"name": "Timber wall", "cost": {"planks": 2}, "is_floor": false, "stops": true,
+		"about": "Weatherboards, on any edge of a floor."},
+	"stone_wall": {"name": "Stone wall", "cost": {"bricks": 2}, "is_floor": false, "stops": true,
+		"about": "Solid, on any edge of a floor."},
+	"door": {"name": "Door", "cost": {"planks": 3}, "is_floor": false, "stops": false,
+		"about": "Opens by itself, for anyone. Can replace a wall."},
+}
+
+
+# "2 planks", or "1 more plank" with "more " between.
+static func some(item: String, many: int, between := "") -> String:
+	var words: String = ITEMS[item].name.to_lower()
+	return "%d %s%s" % [many, between, words.trim_suffix("s") if many == 1 and item != "grass" else words]
 
 
 static func is_a_tool(item: String) -> bool:

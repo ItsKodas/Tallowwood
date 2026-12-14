@@ -30,9 +30,13 @@ const SAVE_AGAIN_SECONDS := 10.0
 const STRUGGLING_SECONDS := 3.0
 const MOST_CHANGES_AT_ONCE := 100
 # Goes up whenever an older save can't be read any more.
-const SAVE_FORMAT := 1
+# 2 has buildings in it. Both open here, but a game from before buildings must never open a 2.
+const SAVE_FORMAT := 2
+const OPENS := [1, 2]
 # The last few mornings of each land are kept here too, in case an evening goes wrong.
 const EARLIER := "earlier/"
+# In there: mornings from before buildings, where a game from back then won't find them.
+const OLDER := "older/"
 const MORNINGS_KEPT := 3
 const SAVE_START := "land_"
 const SAVE_END := ".save"
@@ -138,6 +142,8 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 		_tokens = save.tokens
 		_places = save.places
 		_save_path = save.path
+		if save.get("format", SAVE_FORMAT) < SAVE_FORMAT:
+			_put_mornings_away()
 		for name in world.state.people:
 			world.go_away(name)
 	state = world.state
@@ -443,12 +449,24 @@ func _keep_morning() -> void:
 	DirAccess.remove_absolute(folder + EARLIER + start + "%d" % (state.day - MORNINGS_KEPT) + SAVE_END)
 
 
+# An older game that can't open this save would carry on from one of its earlier mornings, without any of the buildings.
+func _put_mornings_away() -> void:
+	DirAccess.make_dir_recursive_absolute(folder + EARLIER + OLDER)
+	for file in _mornings(_save_path.get_file(), EARLIER):
+		DirAccess.rename_absolute(folder + EARLIER + file, folder + EARLIER + OLDER + file)
+
+
+func _mornings(name: String, inside: String) -> Array:
+	var files := Array(DirAccess.get_files_at(folder + inside)) if DirAccess.dir_exists_absolute(folder + inside) else []
+	return files.filter(func(file): return file.begins_with(name.trim_suffix(SAVE_END) + "_day_"))
+
+
 # The latest morning kept of this save that can still be opened, or {}.
 func _earlier(name: String) -> Dictionary:
 	var best := {}
-	for file in DirAccess.get_files_at(folder + EARLIER) if DirAccess.dir_exists_absolute(folder + EARLIER) else PackedStringArray():
-		if file.begins_with(name.trim_suffix(SAVE_END) + "_day_"):
-			var found := Saves.read(folder + EARLIER + file)
+	for inside in [EARLIER, EARLIER + OLDER]:
+		for file in _mornings(name, inside):
+			var found := Saves.read(folder + inside + file)
 			if _is_usable(found) and found.saved_at > best.get("saved_at", 0.0):
 				best = found
 	return best
@@ -479,11 +497,13 @@ func saves() -> Array[Dictionary]:
 # Checked before any of it is used, so a broken save is never offered.
 static func _is_usable(found: Dictionary) -> bool:
 	var types := {"format": TYPE_INT, "saved_at": TYPE_FLOAT, "state": TYPE_DICTIONARY, "today": TYPE_DICTIONARY, "tokens": TYPE_DICTIONARY, "places": TYPE_DICTIONARY}
-	if not types.keys().all(func(field): return typeof(found.get(field)) == types[field]) or found.format != SAVE_FORMAT:
+	if not types.keys().all(func(field): return typeof(found.get(field)) == types[field]) or not found.format in OPENS:
 		return false
 	var land: Dictionary = found.state
 	var keeps: Variant = land.get("keeps", {})
 	if not keeps is Dictionary or not keeps.keys().all(func(item): return item in Things.GOODS and keeps[item] is int):
+		return false
+	if not Carpentry.is_sound(land):
 		return false
 	return (found.today.has_all(["sold", "gathered"]) and land.has_all(["number", "day", "hour", "money", "wild", "dents", "builds", "next_id", "people", "report"])
 		and land.wild.values().all(func(what): return Things.WILD.has(what)) and land.builds.values().all(func(build): return Things.BUILDS.has(build.what))

@@ -5,7 +5,7 @@ func test_moving_many_at_once(t):
 	start()
 	clear_land()
 	var crate := build(SAM, "crate", Vector2i(24, 3))
-	land._set_build(crate, {"slots": [{"item": "wood", "count": 6}, {"item": "stone", "count": 9}, {"item": "wood", "count": 20}, {"item": "wood", "count": 20}]})
+	land.set_build(crate, {"slots": [{"item": "wood", "count": 6}, {"item": "stone", "count": 9}, {"item": "wood", "count": 20}, {"item": "wood", "count": 20}]})
 	t.eq(land.request(SAM, "fetch", {"id": crate, "slot": 0, "many": 10}), "", "")
 	t.eq([bar_count(SAM, "wood"), bar_count(SAM, "stone")], [10, 0], "ten, from two stacks")
 	land.request(SAM, "fetch", {"id": crate, "slot": 2, "many": 100})
@@ -21,7 +21,7 @@ func test_putting_in_only_what_matches(t):
 	var crate := build(SAM, "crate", Vector2i(24, 3))
 	give(SAM, {"wood": 5, "stone": 4})
 	t.eq(land.request(SAM, "store_matching", {"id": crate}), Homestead.NOTHING_MATCHES, "it's empty")
-	land._set_build(crate, {"slots": [{"item": "wood", "count": 18}, null, null, null]})
+	land.set_build(crate, {"slots": [{"item": "wood", "count": 18}, null, null, null]})
 	t.eq(land.request(SAM, "store_matching", {"id": crate}), "", "")
 	t.eq([Bag.count(land.state.builds[crate].slots, "wood"), bar_count(SAM, "wood"), bar_count(SAM, "stone")], [23, 0, 4], "the wood, into a second stack too, and not the stone")
 	t.eq(land.request(SAM, "store_matching", {"id": crate}), Homestead.NOTHING_MATCHES, "none left")
@@ -283,7 +283,8 @@ func test_a_save_carries_on_exactly(t):
 
 
 func test_people_walk_round_things(t):
-	var blocked := {Vector2i(23, 4): true}
+	var blocked := Obstacles.new()
+	blocked.cells[Vector2i(23, 4)] = true
 	var spot := Vector2(22.5, 4.5)
 	for i in 200:
 		spot = Walking.step(spot, Vector2.RIGHT, 0.05, blocked)
@@ -340,7 +341,7 @@ func test_coming_late_or_going_early_is_not_staying_up(t):
 	clear_land()
 	var crate := build(SAM, "crate", Vector2i(24, 6))
 	give(JO, {"stone": 30})
-	land._set_person(JO, {"sore_until": 12.0})
+	land.set_person(JO, {"sore_until": 12.0})
 	land.go_away(JO)
 	land.state.hour = Day.PASS_OUT - 0.5
 	land.arrive("Di", Looks.clean({"name": "Di"}))

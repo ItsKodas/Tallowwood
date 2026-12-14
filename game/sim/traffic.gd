@@ -40,7 +40,7 @@ const LEAVING := 3
 # {id, kind, x, y, way, speed, cruise, doing, spot, wants, many}
 var vehicles: Array[Dictionary] = []
 # {id, at, facing, way, doing, item, many, from, wait, carries}, with the same id as their vehicle. doing is "in",
-# "shopping", "back" or "gone".
+# "shopping", "back" or "gone". is_stuck means there's no way back, so they go straight through.
 var shoppers: Array[Dictionary] = []
 
 var _land: WeakRef
@@ -217,7 +217,7 @@ func _send_in(vehicle: Dictionary) -> void:
 func _find_goods(shopper: Dictionary, wants: Array) -> void:
 	var state := _home().state
 	var offer := Homestead.on_offer(state)
-	var blocked := Plot.blocked(state)
+	var blocked := _home().in_the_way()
 	for item in wants:
 		for id in offer.get(item, []):
 			var way: Variant = Plot.way(Vector2i(shopper.at.floor()), Plot.beside(state.builds[id], blocked), blocked)
@@ -261,11 +261,31 @@ func _car_of(shopper: Dictionary) -> Dictionary:
 func _head_back(shopper: Dictionary) -> void:
 	shopper.doing = "back"
 	var door := Vector2i(Vector2(_car_of(shopper).spot, DOOR).floor())
-	var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {door: true}, Plot.blocked(_home().state))
+	var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {door: true}, _home().in_the_way())
 	shopper.way = [door] if way == null else way
+	shopper.is_stuck = way == null
+
+
+# Something's been built across the way. Round it, if they can still get there.
+func _look_again(shopper: Dictionary) -> void:
+	var builds: Dictionary = _home().state.builds
+	var blocked := _home().in_the_way()
+	if shopper.doing == "in" and builds.has(shopper.from):
+		var way: Variant = Plot.way(Vector2i(shopper.at.floor()), Plot.beside(builds[shopper.from], blocked), blocked)
+		if way != null:
+			shopper.way = way
+			return
+		_home().today.no_way += 1
+		_home().change({"do": "no_way", "at": shopper.at})
+	_head_back(shopper)
 
 
 func _walk(shopper: Dictionary, seconds: float) -> void:
+	var here := Vector2i(shopper.at.floor())
+	if not shopper.get("is_stuck", false) and here != shopper.way[0] and not _home().in_the_way().is_open(here, shopper.way[0]):
+		_look_again(shopper)
+		if shopper.way.is_empty():
+			return
 	var to: Vector2 = Vector2(shopper.way[0]) + Vector2.ONE * 0.5
 	if shopper.at.distance_to(to) > 0.02:
 		shopper.facing = (to - shopper.at).angle()

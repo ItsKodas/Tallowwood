@@ -28,7 +28,7 @@ var pace := Homestead.SWING_SECONDS
 var _people := {}
 var _walks := {}
 var _looks := {}
-var _blocked := {}
+var _blocked := Obstacles.new()
 var _is_blocked_old := true
 var _ring: MeshInstance3D
 
@@ -67,7 +67,7 @@ func ground_changed() -> void:
 	_is_blocked_old = true
 
 
-func blocked() -> Dictionary:
+func blocked() -> Obstacles:
 	if _is_blocked_old:
 		_is_blocked_old = false
 		_blocked = Plot.blocked(Session.state)

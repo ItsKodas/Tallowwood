@@ -11,37 +11,84 @@ const CLOSE := 0.001
 const LONGEST_STEP := 0.3
 
 
-static func step(spot: Vector2, direction: Vector2, seconds: float, blocked: Dictionary) -> Vector2:
-	var move := (direction * SPEED * seconds).limit_length(LONGEST_STEP)
+static func step(spot: Vector2, direction: Vector2, seconds: float, blocked: Obstacles) -> Vector2:
+	var move := _through_door(spot, (direction * SPEED * seconds).limit_length(LONGEST_STEP), blocked)
 	for axis in [Vector2.AXIS_X, Vector2.AXIS_Y]:
 		var next := spot
 		next[axis] += move[axis]
 		if is_free(next, blocked):
 			spot = next
-		elif move[axis] > 0.0:
-			spot[axis] = maxf(spot[axis], ceilf(spot[axis] + ELBOW - CLOSE) - ELBOW)
-		elif move[axis] < 0.0:
-			spot[axis] = minf(spot[axis], floorf(spot[axis] - ELBOW + CLOSE) + ELBOW)
+		elif move[axis] != 0.0:
+			spot = _up_against(spot, next, axis, blocked)
 	return spot
 
 
-static func is_free(spot: Vector2, blocked: Dictionary) -> bool:
+# A doorway is barely wider than a person, so walking at one leads into the middle of it.
+static func _through_door(spot: Vector2, move: Vector2, blocked: Obstacles) -> Vector2:
+	if blocked.doors.is_empty():
+		return move
+	for axis in 2:
+		var side := Vector2i.ZERO
+		side[axis] = int(signf(move[axis]))
+		var door := Edges.of_cell(Vector2i(spot.floor())) + side
+		var middle := Edges.middle(door)
+		if side[axis] != 0 and blocked.doors.has(door) and absf(middle[axis] - spot[axis]) < ELBOW + Edges.THIN + absf(move[axis]) + CLOSE:
+			var out := move
+			out[1 - axis] = clampf(middle[1 - axis] - spot[1 - axis], -move.length(), move.length())
+			return out
+	return move
+
+
+# As far as it goes before whatever's in the way.
+static func _up_against(spot: Vector2, next: Vector2, axis: int, blocked: Obstacles) -> Vector2:
+	var way := signf(next[axis] - spot[axis])
+	var stops := [ceilf(spot[axis] + ELBOW - CLOSE) - ELBOW if way > 0.0 else floorf(spot[axis] - ELBOW + CLOSE) + ELBOW]
+	for wall in _walls_at(next, blocked):
+		stops.append(wall.position[axis] - ELBOW if way > 0.0 else wall.end[axis] + ELBOW)
+	var best := spot
+	for stop in stops:
+		var there := spot
+		there[axis] = stop
+		var gets := (there[axis] - spot[axis]) * way
+		if gets > (best[axis] - spot[axis]) * way and gets <= absf(next[axis] - spot[axis]) and is_free(there, blocked):
+			best = there
+	return best
+
+
+# The walls someone standing here would be touching.
+static func _walls_at(spot: Vector2, blocked: Obstacles) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if blocked.edges.is_empty():
+		return out
+	var body := Rect2(spot, Vector2.ZERO).grow(ELBOW - CLOSE)
+	for x in range(floori(body.position.x * 2.0 - 1.0), ceili(body.end.x * 2.0 + 1.0) + 1):
+		for y in range(floori(body.position.y * 2.0 - 1.0), ceili(body.end.y * 2.0 + 1.0) + 1):
+			if blocked.edges.has(Vector2i(x, y)):
+				var wall := Edges.rect(Vector2i(x, y))
+				if wall.intersects(body):
+					out.append(wall)
+	return out
+
+
+static func is_free(spot: Vector2, blocked: Obstacles) -> bool:
 	var reach := ELBOW - CLOSE
 	for corner in [Vector2(-reach, -reach), Vector2(reach, -reach), Vector2(-reach, reach), Vector2(reach, reach)]:
 		var cell := Vector2i((spot + corner).floor())
-		if blocked.has(cell) or not Plot.can_walk_on(cell):
+		if blocked.cells.has(cell) or not Plot.can_walk_on(cell):
 			return false
-	return true
+	return _walls_at(spot, blocked).is_empty()
 
 
-# The nearest place to stand, for anyone something landed on.
-static func way_out(spot: Vector2, blocked: Dictionary) -> Vector2:
+# The nearest place to stand, for anyone something landed on, on this side of any wall if there is one.
+static func way_out(spot: Vector2, blocked: Obstacles) -> Vector2:
 	if is_free(spot, blocked):
 		return spot
 	var home := Vector2i(spot.floor())
-	for far in range(1, 12):
-		var free := Plot.cells(Rect2i(home, Vector2i.ONE).grow(far)).map(func(cell): return Vector2(cell) + Vector2.ONE * 0.5).filter(
-			func(there): return is_free(there, blocked))
-		if not free.is_empty():
-			return free.reduce(func(best, there): return there if there.distance_to(spot) < best.distance_to(spot) else best)
+	var furthest := 12
+	for walls in [blocked.edges, {}]:
+		for far in range(1, furthest):
+			var free := Plot.cells(Rect2i(home, Vector2i.ONE).grow(far)).map(func(cell): return Vector2(cell) + Vector2.ONE * 0.5).filter(
+				func(there): return is_free(there, blocked) and Edges.is_clear(spot, there, walls))
+			if not free.is_empty():
+				return free.reduce(func(best, there): return there if there.distance_to(spot) < best.distance_to(spot) else best)
 	return Plot.START

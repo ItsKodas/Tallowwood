@@ -103,21 +103,26 @@ static func _noise(number: int, frequency: float) -> FastNoiseLite:
 	return out
 
 
-# Every cell nobody can walk through. state is Homestead's.
-static func blocked(state: Dictionary) -> Dictionary:
-	var out := {}
+# Everything nobody can walk through. state is Homestead's.
+static func blocked(state: Dictionary) -> Obstacles:
+	var out := Obstacles.new()
 	for cell in state.wild:
 		if Things.WILD[state.wild[cell]].is_solid:
-			out[cell] = true
+			out.cells[cell] = true
 	for build in state.builds.values():
 		if Things.is_solid_build(build.what):
 			for cell in cells(area(build)):
-				out[cell] = true
+				out.cells[cell] = true
+	for edge in state.walls:
+		if Things.PIECES[state.walls[edge].what].stops:
+			out.edges[edge] = true
+		else:
+			out.doors[edge] = true
 	return out
 
 
 # The shortest way between two cells, without the first. goals are the cells that will do. null if there's no way.
-static func way(from: Vector2i, goals: Dictionary, in_the_way: Dictionary) -> Variant:
+static func way(from: Vector2i, goals: Dictionary, in_the_way: Obstacles) -> Variant:
 	if goals.has(from):
 		return []
 	var came := {from: from}
@@ -127,7 +132,7 @@ static func way(from: Vector2i, goals: Dictionary, in_the_way: Dictionary) -> Va
 		for cell in next:
 			for side in SIDES:
 				var beside: Vector2i = cell + side
-				if came.has(beside) or in_the_way.has(beside) or not can_walk_on(beside):
+				if came.has(beside) or not in_the_way.is_open(cell, beside) or not can_walk_on(beside):
 					continue
 				came[beside] = cell
 				if goals.has(beside):
@@ -144,12 +149,12 @@ static func _back_along(came: Dictionary, to: Vector2i, from: Vector2i) -> Array
 	return out
 
 
-# The free cells around a build, where someone can stand to use it.
-static func beside(build: Dictionary, in_the_way: Dictionary) -> Dictionary:
+# The free cells around a build, where someone can stand to use it. Not the other side of a wall.
+static func beside(build: Dictionary, in_the_way: Obstacles) -> Dictionary:
 	var out := {}
 	var rect := area(build)
 	for cell in cells(rect.grow(1)):
 		var is_corner := (cell.x < rect.position.x or cell.x >= rect.end.x) and (cell.y < rect.position.y or cell.y >= rect.end.y)
-		if not rect.has_point(cell) and not is_corner and can_walk_on(cell) and not in_the_way.has(cell):
+		if not rect.has_point(cell) and not is_corner and can_walk_on(cell) and not in_the_way.cells.has(cell) and not in_the_way.edges.has(Edges.between(cell, cell.clamp(rect.position, rect.end - Vector2i.ONE))):
 			out[cell] = true
 	return out

@@ -94,7 +94,7 @@ func test_a_busy_dusk(t):
 		land.traffic.step(0.05)
 		most = maxi(most, land.traffic.vehicles.size())
 		if i % 400 == 0:
-			land._set_build(crate, {"slots": full.duplicate(true)})
+			land.set_build(crate, {"slots": full.duplicate(true)})
 		var parked := land.traffic.vehicles.filter(func(one): return one.doing == Traffic.PARKED)
 		for a in parked:
 			for b in parked:
@@ -123,7 +123,7 @@ func test_no_sign_jams_the_highway(t):
 		clear_land()
 		land.stand(SAM, Vector2(clampi(x, 3, 40) + 0.5, 5.5))
 		var crate := build(SAM, "crate", Vector2i(clampi(x, 3, 40), 3))
-		land._set_build(crate, {"slots": [{"item": "wood", "count": 9999}, {"item": "stone", "count": 9999}, null, null]})
+		land.set_build(crate, {"slots": [{"item": "wood", "count": 9999}, {"item": "stone", "count": 9999}, null, null]})
 		var sign: int = land.state.next_id
 		land.change({"do": "build", "id": sign, "build": {"what": "sign", "cell": Vector2i(x, 0), "turn": 0, "left": 0, "sells": ["wood", "stone"]}})
 		land.state.hour = 18.5

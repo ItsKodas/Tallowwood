@@ -29,7 +29,7 @@ func give(name: String, goods: Dictionary) -> void:
 	var bar: Array = land.state.people[name].bar.duplicate(true)
 	for item in goods:
 		Bag.put(bar, item, goods[item])
-	land._set_person(name, {"bar": bar})
+	land.set_person(name, {"bar": bar})
 
 
 func swing(name: String, slot: int, cells: Array) -> String:

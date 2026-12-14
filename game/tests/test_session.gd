@@ -86,7 +86,7 @@ func set_up(host: Node, cell: Vector2i, what: String) -> void:
 func test_someone_joins_midway_and_sees_the_same(t):
 	var sam := hosting()
 	set_up(sam, Vector2i(24, 3), "")
-	sam.world._set_person("Sam", {"bar": [{"item": "wood", "count": 20}, null, null, null, null, null, null, null, null]})
+	sam.world.set_person("Sam", {"bar": [{"item": "wood", "count": 20}, null, null, null, null, null, null, null, null]})
 	sam.move(Plot.START, 0.0, "", "")
 	sam.ask("place", {"what": "crate", "cell": Vector2i(24, 3), "turn": 1})
 	run(2.0)
@@ -122,7 +122,7 @@ func test_a_friend_can_do_everything_the_host_can(t):
 func test_leaving_and_coming_back(t):
 	var sam := hosting()
 	var jo := joining("Jo")
-	sam.world._set_person("Jo", {"bar": [{"item": "stone", "count": 7}, null, null, null, null, null, null, null, null]})
+	sam.world.set_person("Jo", {"bar": [{"item": "stone", "count": 7}, null, null, null, null, null, null, null, null]})
 	sam.state.hour = 21.0
 	sam.ask("lie_down", {"bed": 0})
 	run(0.3)
@@ -177,7 +177,7 @@ func test_the_menu_only_stops_time_when_alone(t):
 func test_a_save_is_everyones(t):
 	var sam := hosting()
 	var jo := joining("Jo")
-	sam.world._set_person("Jo", {"bar": [{"item": "wood", "count": 9}, null, null, null, null, null, null, null, null]})
+	sam.world.set_person("Jo", {"bar": [{"item": "wood", "count": 9}, null, null, null, null, null, null, null, null]})
 	sam.world.change({"do": "money", "money": 123})
 	sam.leave()
 	run(1.0)
@@ -265,9 +265,79 @@ func test_a_broken_save_goes_back_to_this_morning(t):
 
 func test_a_save_with_things_from_a_later_version_is_left_alone(t):
 	var sam := hosting()
-	sam.world._set_person("Sam", {"bar": [{"item": "pie", "count": 1}, null, null, null, null, null, null, null, null]})
+	sam.world.set_person("Sam", {"bar": [{"item": "pie", "count": 1}, null, null, null, null, null, null, null, null]})
 	sam.leave()
 	t.eq([sam.saves().size(), sam.skipped], [0, 1], "")
+
+
+# What a game from before buildings would offer to carry on.
+func _old_saves(sam: Node, main: String) -> Array:
+	var out := []
+	for path in [main] + Array(DirAccess.get_files_at(sam.folder + SESSION.EARLIER)).map(func(file): return sam.folder + SESSION.EARLIER + file):
+		var found := Saves.read(path)
+		if found.get("format", 0) == 1:
+			out.append(path)
+	return out
+
+
+func test_saves_from_before_buildings(t):
+	var sam := hosting()
+	for i in 3:
+		sam.state.hour = Day.PASS_OUT
+		run(0.1)
+	var path: String = sam._save_path
+	sam.leave()
+	# As an older game would have left them.
+	for one in [path] + Array(DirAccess.get_files_at(sam.folder + SESSION.EARLIER)).map(func(file): return sam.folder + SESSION.EARLIER + file):
+		var old := Saves.read(one)
+		old.format = 1
+		for field in ["floors", "walls", "plans", "keeps"]:
+			old.state.erase(field)
+		Saves.write(one, old)
+	t.eq(_old_saves(sam, path).size(), 4, "that one could open them all")
+	var saves: Array = sam.saves()
+	t.eq([saves.size(), saves[0].state.day], [1, 4], "and so can this")
+	sam.host({"name": "Sam"}, saves[0], _port)
+	t.eq([sam.state.floors, sam.state.plans], [{}, {}], "")
+	sam.leave()
+	t.eq(_old_saves(sam, path), [], "but not any more")
+	t.eq(Saves.read(path).format, 2, "")
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("broken")
+	file.close()
+	saves = sam.saves()
+	t.eq([saves.size(), saves[0].state.day], [1, 4], "this one still finds the mornings")
+
+
+func test_broken_buildings_are_never_offered(t):
+	var sam := hosting()
+	sam.world.change({"do": "piece", "at": Vector2i(41, 11), "piece": {"what": "igloo", "drew": "Sam", "built": "Sam"}})
+	sam.leave()
+	t.eq([sam.saves().size(), sam.skipped], [0, 1], "")
+
+
+# Someone draws a lot while a friend is on the way in, and another friend drops out.
+func test_joining_while_someone_draws(t):
+	var sam := hosting()
+	var al := joining("Al")
+	sam.world.set_person("Sam", {"has_hammer": true, "bar": [{"item": "planks", "count": 20}, null, null, null, null, null, null, null, null]})
+	sam.world.take_changes()
+	var jo := pc("Jo")
+	jo.join("127.0.0.1", {"name": "Jo"}, _port, Door.CODE, sam._door.key)
+	for i in 30:
+		sam.ask("plan", {"what": "timber_floor", "from": Vector2i(1 + i * 2, 1), "to": Vector2i(1 + i * 2, 67), "is_area": true})
+		if i == 12:
+			al.leave()
+		run(0.05)
+	var at := Edges.of_cell(Vector2i(22, 5))
+	sam.world.change({"do": "wild", "cell": Vector2i(22, 5), "what": ""})
+	sam.ask("build_piece", {"at": at})
+	sam.ask("unplan", {"from": Vector2i(1, 1), "to": Vector2i(9, 9)})
+	run(1.0)
+	t.ok(jo.is_in(), "Jo got in")
+	t.eq([sam.state.floors.size(), sam.state.plans.size()], [1, 30 * 34 - 1 - 25], "")
+	for field in ["floors", "walls", "plans", "wild", "people"]:
+		t.ok(jo.state[field] == sam.state[field], "%s is the same" % field)
 
 
 func _try_password(friend: Node, password: String) -> Array:
