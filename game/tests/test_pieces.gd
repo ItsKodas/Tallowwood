@@ -53,6 +53,20 @@ func test_clear_lines(t):
 	t.ok(Edges.is_clear(Vector2(4.5, 4.5), Vector2(4.5, 4.5), walls), "nowhere")
 
 
+# An L: the camera looks from high x and low y, so walls on those sides come down, and only round this building.
+func test_which_walls_drop(t):
+	var floors := {}
+	for cell in [Vector2i(5, 5), Vector2i(6, 5), Vector2i(5, 6), Vector2i(20, 20)]:
+		floors[cell] = {"what": "timber_floor"}
+	var building := Houses.building_of({"floors": floors}, Vector2i(6, 5))
+	t.eq(building.size(), 3, "not the one over there")
+	t.eq(Houses.building_of({"floors": floors}, Vector2i(0, 0)), {}, "")
+	for wall in [[Vector2i(6, 5), Vector2i.RIGHT, true], [Vector2i(5, 5), Vector2i.UP, true], [Vector2i(5, 6), Vector2i.RIGHT, true],
+		[Vector2i(5, 5), Vector2i.LEFT, false], [Vector2i(5, 6), Vector2i.DOWN, false], [Vector2i(6, 5), Vector2i.DOWN, false],
+		[Vector2i(5, 5), Vector2i.RIGHT, true], [Vector2i(20, 20), Vector2i.UP, false]]:
+		t.eq(Houses.hides(Edges.between(wall[0], wall[0] + wall[1]), building), wall[2], str(wall))
+
+
 func test_nonsense_lays_nothing(t):
 	var corner := Vector2i(20, 20)
 	for what in Things.PIECES:

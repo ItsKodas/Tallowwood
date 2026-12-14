@@ -1,0 +1,125 @@
+class_name Houses
+extends Node3D
+
+# Draws floors, walls and doors, and the plans for them. There can be thousands, so each look is drawn all in one go, and
+# only doors are separate. Walls between me and the room I'm in come down to my knees.
+
+const OPENS_WITHIN := 0.95
+const SWING_SPEED := 9.0
+const OPEN := -1.75
+
+var _state := {}
+# {what: MultiMeshInstance3D}, where a look is a piece, low or tall, planned or not.
+var _drawn := {}
+# {edge: {hinge, leaf, open}}
+var _doors := {}
+var _is_old := false
+# The floor I'm standing on, and the building it's part of.
+var _my_cell := Vector2i(-99, -99)
+var _my_building := {}
+
+
+func show_all(state: Dictionary) -> void:
+	_state = state
+	_my_cell = Vector2i(-99, -99)
+	_my_building = {}
+	_is_old = true
+
+
+func change() -> void:
+	_is_old = true
+
+
+# Once a frame. people is where everyone is who could open a door.
+func step(seconds: float, me: Vector2, people: Array) -> void:
+	var cell := Vector2i(me.floor())
+	if _is_old or cell != _my_cell:
+		_my_cell = cell
+		if _is_old or not _my_building.has(cell):
+			var was := _my_building
+			_my_building = building_of(_state, cell)
+			_is_old = _is_old or was != _my_building
+	if _is_old:
+		_is_old = false
+		_fill()
+	for edge in _doors:
+		var door: Dictionary = _doors[edge]
+		var middle := Edges.middle(edge)
+		var wants := 1.0 if people.any(func(spot): return spot.distance_to(middle) < OPENS_WITHIN) else 0.0
+		door.open = lerpf(door.open, wants, 1.0 - exp(-SWING_SPEED * seconds))
+		door.hinge.rotation.y = door.turn + OPEN * door.open
+
+
+# Every floor that joins up with this one, as {cell: true}, or {} if there isn't one here.
+static func building_of(state: Dictionary, cell: Vector2i) -> Dictionary:
+	var floors: Dictionary = state.get("floors", {})
+	if not floors.has(cell):
+		return {}
+	var out := {cell: true}
+	var next := [cell]
+	while not next.is_empty():
+		var one: Vector2i = next.pop_back()
+		for side in Plot.SIDES:
+			if floors.has(one + side) and not out.has(one + side):
+				out[one + side] = true
+				next.append(one + side)
+	return out
+
+
+# Whether a wall has part of this building behind it, as the camera sees it. It looks from high x and low y.
+static func hides(edge: Vector2i, building: Dictionary) -> bool:
+	var both := Edges.sides(edge)
+	return building.has(both[0] if edge.x & 1 == 0 else both[1])
+
+
+func _fill() -> void:
+	var stands := {}
+	for cell in _state.floors:
+		stands.get_or_add([_state.floors[cell].what, false, false], []).append(PieceLook.standing(Edges.of_cell(cell)))
+	for edge in _state.walls:
+		stands.get_or_add([_state.walls[edge].what, hides(edge, _my_building), false], []).append(PieceLook.standing(edge))
+	for at in _state.plans:
+		stands.get_or_add([_state.plans[at].what, Edges.is_edge(at) and hides(at, _my_building), true], []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
+	for look in _drawn.keys() + stands.keys():
+		_put(look, stands.get(look, []))
+	_hang_doors()
+
+
+func _put(look: Array, stands: Array) -> void:
+	if not _drawn.has(look):
+		var out := MultiMeshInstance3D.new()
+		out.multimesh = MultiMesh.new()
+		out.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		out.multimesh.mesh = PieceLook.mesh(look[0], look[1])
+		if look[2]:
+			out.material_override = Blocks.keep("plan", _plan_paint)
+			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(out)
+		_drawn[look] = out
+	var many: MultiMesh = _drawn[look].multimesh
+	many.instance_count = stands.size()
+	for i in stands.size():
+		many.set_instance_transform(i, stands[i])
+
+
+static func _plan_paint() -> ShaderMaterial:
+	var out := ShaderMaterial.new()
+	out.shader = preload("res://view/plan.gdshader")
+	return out
+
+
+func _hang_doors() -> void:
+	for edge in _doors.keys():
+		if _state.walls.get(edge, {}).get("what", "") != "door":
+			_doors[edge].hinge.queue_free()
+			_doors.erase(edge)
+	for edge in _state.walls:
+		if _state.walls[edge].what != "door":
+			continue
+		if not _doors.has(edge):
+			var hinge := MeshInstance3D.new()
+			var stands := PieceLook.standing(edge)
+			hinge.position = stands * Vector3(-PieceLook.DOOR_WIDE / 2.0, 0.0, 0.0)
+			add_child(hinge)
+			_doors[edge] = {"hinge": hinge, "turn": stands.basis.get_euler().y, "open": 0.0}
+		_doors[edge].hinge.mesh = PieceLook.leaf(hides(edge, _my_building))

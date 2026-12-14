@@ -12,7 +12,7 @@ const NIGHT := 21.0
 const ACROSS := 6
 
 
-static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, builds: Builds, highway: Highway, folks: Folks, hands: Hands) -> Array:
+static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, builds: Builds, houses: Houses, highway: Highway, folks: Folks, hands: Hands) -> Array:
 	var corner := Vector2i(Plot.START) - Vector2i.ONE * 3
 	var plants := {}
 	var built := {}
@@ -28,7 +28,7 @@ static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, builds: Bu
 		sky.step(0.0)
 		builds.step(0.0, hour, sky.light.lamps, Plot.START)
 		highway.step(0.0, sky.light.lamps)
-	var parts := [wild, builds, highway, folks, hands]
+	var parts := [wild, builds, houses, highway, folks, hands]
 	var out := [func():
 		for part in parts:
 			part.visible = false
@@ -41,7 +41,10 @@ static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, builds: Bu
 		screen.world.add_child(spark))
 	out.append(func():
 		builds.show_all(built)
-		builds.visible = true)
+		builds.visible = true
+		houses.show_all(_house())
+		houses.step(0.0, Plot.START, [])
+		houses.visible = true)
 	out.append(func():
 		highway.hear(traffic)
 		highway.visible = true)
@@ -58,7 +61,25 @@ static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, builds: Bu
 		spark.queue_free()
 		highway.clear()
 		builds.show_all({})
+		houses.show_all({"floors": {}, "walls": {}, "plans": {}})
+		houses.step(0.0, Plot.START, [])
 		wild.show_all({}))
+	return out
+
+
+# Each piece finished and planned, around me so that some walls are low.
+static func _house() -> Dictionary:
+	var out := {"floors": {}, "walls": {}, "plans": {}}
+	var cell := Vector2i(Plot.START)
+	for what in Things.PIECES:
+		if Things.PIECES[what].is_floor:
+			out.floors[cell + Vector2i(out.floors.size(), 0)] = {"what": what}
+			out.plans[Edges.of_cell(cell + Vector2i(out.plans.size(), 2))] = {"what": what}
+		else:
+			var along := Vector2i(out.walls.size(), 0) / 2
+			out.walls[Edges.between(cell + along, cell + along + Vector2i.UP)] = {"what": what}
+			out.walls[Edges.between(cell + along, cell + along + Vector2i.DOWN)] = {"what": what}
+			out.plans[Edges.between(cell + Vector2i(out.plans.size(), 2), cell + Vector2i(out.plans.size(), 3))] = {"what": what}
 	return out
 
 

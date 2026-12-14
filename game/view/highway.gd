@@ -86,6 +86,10 @@ static func _steer(one: Dictionary) -> void:
 	one.look.rotation.y = -(front - one.back).angle()
 
 
+func spots() -> Array:
+	return _shoppers.values().map(func(one): return Vector2(one.person.position.x, one.person.position.z))
+
+
 # Where to write over someone who's shopping, or null once they've gone.
 func above(id: int) -> Variant:
 	return _shoppers[id].person.above_head() if _shoppers.has(id) else null

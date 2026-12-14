@@ -29,6 +29,7 @@ var uses_router := true
 
 var _wild := WildLand.new()
 var _builds := Builds.new()
+var _houses := Houses.new()
 var _highway := Highway.new()
 var _sky := SkyLight.new()
 var _overlay: Overlay
@@ -52,7 +53,7 @@ func _ready() -> void:
 	hands = Hands.new(folks, screen, _wild)
 	var land := Land.new()
 	_builds.paths_changed.connect(land.show_paths)
-	for part in [land, _wild, _builds, _highway, _sky, folks, hands]:
+	for part in [land, _wild, _builds, _houses, _highway, _sky, folks, hands]:
 		screen.world.add_child(part)
 	_overlay = Overlay.new(self)
 	_night.color = DARK
@@ -99,6 +100,7 @@ func _process(delta: float) -> void:
 		_sky.step(delta)
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.light.lamps, folks.spot)
 		_highway.step(delta, _sky.light.lamps)
+		_houses.step(delta, folks.spot, folks.spots() + _highway.spots())
 	else:
 		hands.let_go()
 	var middle := folks.spot
@@ -163,7 +165,7 @@ func load_land(words: String, last: Callable) -> void:
 		loading.run(words, [], last)
 		return
 	_is_drawing_land = true
-	loading.run(words, FirstLook.steps(screen, _sky, _wild, _builds, _highway, folks, hands), func():
+	loading.run(words, FirstLook.steps(screen, _sky, _wild, _builds, _houses, _highway, folks, hands), func():
 		_is_drawing_land = false
 		_has_drawn_land = true
 		empty()
@@ -202,6 +204,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 		_wild.grow_around(state.number)
 	_wild.show_all(state.wild)
 	_builds.show_all(state.builds)
+	_houses.show_all(state)
 	folks.enter(spot, facing)
 
 
@@ -215,6 +218,13 @@ func _on_changed(change: Dictionary) -> void:
 			folks.ground_changed()
 			if panel != null and panel.get("id") == change.id and change.build == null:
 				close_panel()
+		"piece":
+			_houses.change()
+			folks.ground_changed()
+		"plans":
+			_houses.change()
+		"piece_removed":
+			_float_goods(change.gives, Edges.middle(change.at))
 		"person":
 			folks.change(change.name)
 		"hit":
