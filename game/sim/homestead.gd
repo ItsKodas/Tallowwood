@@ -401,9 +401,9 @@ static func why_not_here(in_state: Dictionary, what: String, cell: Vector2i, tur
 		return BY_THE_ROAD
 	if cells.any(func(one): return in_state.wild.has(one)):
 		return CLEAR_IT
-	# Goods can sit on a path.
+	# Anything can go on a path.
 	var others: Array = in_state.builds.keys().filter(func(id): return id != moving).map(func(id): return in_state.builds[id])
-	var in_the_way := others.filter(func(build): return Plot.area(build).intersects(rect) and not (Things.is_loose(what) and Things.BUILDS[build.what].in == "Ground"))
+	var in_the_way := others.filter(func(build): return Plot.area(build).intersects(rect) and not Things.can_share(what, build.what))
 	var is_only_piles: bool = not Things.is_loose(what) and in_the_way.all(func(build): return Things.is_loose(build.what))
 	if not in_the_way.is_empty() and not is_only_piles:
 		return NOT_CLEAR
@@ -471,7 +471,7 @@ func _place(name: String, what: String, cell: Vector2i, turn: int) -> String:
 	change({"do": "build", "id": id, "build": build})
 	var rect := Plot.area(build)
 	for planned in state.wanted.keys():
-		if Plot.area(state.wanted[planned]).intersects(rect):
+		if Plot.area(state.wanted[planned]).intersects(rect) and not Things.can_share(what, state.wanted[planned].what):
 			change({"do": "wanted", "id": planned, "want": null})
 	change({"do": "placed", "by": name, "id": id})
 	return ""
@@ -510,7 +510,7 @@ static func why_not_move(in_state: Dictionary, id: int, cell: Vector2i, turn: in
 	if in_state.people.values().any(func(person): return person.bed == id):
 		return TAKEN
 	var why := why_not_here(in_state, build.what, cell, turn, spots, id)
-	if why == "" and Carpentry.is_wanted_in(in_state, Rect2i(cell, Plot.size_of(build.what, turn))):
+	if why == "" and Carpentry.is_wanted_in(in_state, Rect2i(cell, Plot.size_of(build.what, turn)), build.what):
 		return PLANNED
 	return why
 

@@ -146,6 +146,11 @@ static func is_loose(what: String) -> bool:
 	return BUILDS[what].get("is_loose", false)
 
 
+# Whether two things can be on the same tile: a path, and whatever's on it.
+static func can_share(one: String, other: String) -> bool:
+	return (BUILDS[one].in == "Ground") != (BUILDS[other].in == "Ground")
+
+
 # {side: who} for every side it's used from, or {} for what nobody uses. Customers leave private storage alone. Anything that
 # doesn't say is used from all the way round.
 static func sides_of(build: Dictionary) -> Dictionary:

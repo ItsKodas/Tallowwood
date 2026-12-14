@@ -57,6 +57,8 @@ var _look := {}
 # Holding a pose, with arms that bend. Otherwise they just hang.
 var _is_posed := false
 var _arms: Array[Limb] = []
+# {mood: its heads}, from pull().
+var _pulled := {}
 # {face: mesh}, for the mood they're in: "", "talks" and "blinks".
 var _heads := {}
 var _face := ""
@@ -79,6 +81,7 @@ func _init() -> void:
 
 func wear(look: Dictionary) -> void:
 	_look = look
+	_pulled.clear()
 	var build: Dictionary = BUILDS[look.gender]
 	if _parts.body.visible:
 		_parts.body.mesh = _body(look)
@@ -93,6 +96,17 @@ func wear(look: Dictionary) -> void:
 		_parts[side[0]].position = Vector3(side[1] * build.arm.x, build.arm.y, 0.0)
 	if _is_posed:
 		_dress_arms()
+
+
+# Only the face, and how their head's held, for someone with their hands full. It changes behind a blink.
+func pull(wanted: String) -> void:
+	if wanted == mood and _heads.has("blinks") or _is_posed:
+		return
+	mood = wanted
+	if not _pulled.has(mood):
+		_pulled[mood] = {"": head(_look, mood), "blinks": head(_look, mood, "blinks")}
+	_heads = _pulled[mood]
+	_until_blink = 0.0
 
 
 # From now on they pose. is_sudden is for the first one, and for pictures.
@@ -159,9 +173,12 @@ func _process(delta: float) -> void:
 		_step_face(delta)
 		_pose(delta)
 		return
+	if _heads.has("blinks"):
+		_step_face(delta)
+		_held = _held.lerp(Moods.ALL[mood].head, 1.0 - exp(-SETTLES * 0.5 * delta))
 	var breath := sin(_time * 1.9)
 	_parts.body.scale = Vector3(1.0, 1.0 + breath * 0.004, 1.0 + breath * 0.012)
-	_parts.head.rotation = Vector3(breath * 0.012, sin(_time * 0.6) * 0.07, 0.0)
+	_parts.head.rotation = _held + Vector3(breath * 0.012, sin(_time * 0.6) * 0.07, 0.0)
 	for side in [["left", -1.0], ["right", 1.0]]:
 		_parts[side[0]].rotation = Vector3(-0.06 + breath * 0.02, 0.0, side[1] * (0.13 + breath * 0.012))
 

@@ -26,9 +26,16 @@ const CAN := 0.06
 const CANT := 0.75
 const MARK := Color("fff3c4")
 const MARK_OFF := Color("ff8a75")
+# What I'm only pointing at, from too far off to use it.
+const MARK_FAR := Color("b3a78f")
+# Who I'm pointing at is this far to either side of their middle, and this high.
+const PERSON_WIDE := 0.3
+const PERSON_HIGH := 1.2
 # How high each thing stands, for pointing at it.
 const HEIGHTS := {"gum": 3.6, "wattle": 1.9, "boulder": 0.9, "bush": 0.7, "sapling": 0.8}
 const BUILD_HEIGHT := 0.9
+# How much nearer the pointer a path has to be than what's on it.
+const UNDER_THINGS := 0.2
 const TOO_FAR_SECONDS := 1.5
 const CLEAR_PLAN := "Clear this plan"
 const SHOWS_SIDES_FOR := 2.0
@@ -58,6 +65,8 @@ var target := {}
 var moving := 0
 # A few words for beside the pointer, or "".
 var note := ""
+# What the mouse should look like, from Cursors.
+var cursor := Cursors.ARROW
 var drafting: Drafting
 
 var _folks: Folks
@@ -170,7 +179,6 @@ func start_moving(id: int) -> void:
 	what = build.what
 	turn = build.turn
 	_held_by = Vector2(build.cell) - _screen.on_ground(_pointer)
-	_is_pressed = true
 	_is_dragging = true
 	_took_hold_at = _pointer
 
@@ -223,6 +231,32 @@ static func other_kind(piece: String) -> String:
 func press(is_down: bool) -> void:
 	_is_pressed = is_down
 	_was_pressed = _was_pressed or is_down
+
+
+# The right button, with the hammer out: takes hold of what's under the pointer, or puts down what I've got hold of.
+func grab() -> void:
+	if mode == MOVING:
+		_was_pressed = true
+		return
+	var id := _movable_at_pointer() if mode == "" and has_hammer_out else 0
+	if id != 0:
+		_stop_working()
+		_take_hold(id)
+
+
+# In the middle of something that can go anywhere on the screen, even behind a panel.
+func is_dragging() -> bool:
+	return mode == MOVING or drafting.is_dragging()
+
+
+# Whoever's under the pointer, the closest to the camera, or null.
+func person_at_pointer(people: Array) -> Person:
+	var best: Person = null
+	for person: Person in people:
+		var at := Vector2(person.position.x, person.position.z)
+		if person.visible and _off_pointer(at, PERSON_HIGH) < PERSON_WIDE and (best == null or _nearness(at) > _nearness(Vector2(best.position.x, best.position.z))):
+			best = person
+	return best
 
 
 # The button came up somewhere that nobody told me about.
@@ -310,9 +344,11 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	_mark.visible = false
 	_edge.visible = false
 	note = ""
+	cursor = Cursors.ARROW
 	if not is_free or _folks.is_asleep():
 		_is_pressed = false
 		_was_pressed = false
+		_is_dragging = _is_dragging and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 		_ghost.visible = false
 		drafting.stop()
 		_stop_working()
@@ -321,15 +357,19 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		PLACING:
 			_stop_working()
 			_step_placing()
+			cursor = Things.HAMMER + ("" if _why == "" else Cursors.OFF)
 		MOVING:
 			_stop_working()
 			_step_moving()
+			cursor = "fist"
 		DRAWING:
 			_stop_working()
 			_step_drawing()
+			cursor = Things.HAMMER
 		TAKING_DOWN:
 			_stop_working()
 			_step_taking_down()
+			cursor = "bin"
 		_:
 			_step_working(seconds)
 	_was_pressed = false
@@ -352,22 +392,21 @@ func _step_working(seconds: float) -> void:
 	if _swing <= 0.0:
 		target = _pick(aim, tool, by_keys and not _is_pressed)
 	var movable := _movable_at_pointer() if has_hammer_out and _swing <= 0.0 else 0
-	if _was_pressed and movable != 0:
-		_stop_working()
-		_take_hold(movable)
-		return
 	if _was_pressed and not has_hammer_out and _use_at_pointer():
 		_stop_working()
 		return
 	_show_mark()
 	if movable != 0:
 		_put_mark(Plot.area(Session.state.builds[movable]), MARK if _why_not_hold(movable) == "" else MARK_OFF)
-		note = "%s\nClick to move it" % _name_of(Session.state.builds[movable])
+		note = "%s\nRight click to move it" % _name_of(Session.state.builds[movable])
 	elif has_hammer_out:
 		_tell_of_piece()
+	else:
+		_mark_pointed_at()
+	cursor = _cursor_for(movable, tool)
 	var why := "" if _swing > 0.0 else why_not_target(target)
 	if _was_pressed and target.is_empty():
-		_explain(aim)
+		_explain()
 	elif why != "" and _was_pressed:
 		_say(why)
 	var wants := (_is_pressed or by_keys) and not target.is_empty() and why == ""
@@ -666,7 +705,7 @@ static func _off_middle(cell: Vector2i, at: Vector2) -> float:
 
 func _why_not_down(cell: Vector2i) -> String:
 	# Goods for a build that's planned go beside it, or they'd be in its way.
-	if Carpentry.is_wanted_in(Session.state, Rect2i(cell, Vector2i.ONE)):
+	if Carpentry.is_wanted_in(Session.state, Rect2i(cell, Vector2i.ONE), "pile"):
 		return Homestead.NOT_CLEAR
 	var why := _why_not_reach({"what": "pile", "cell": cell, "turn": 0})
 	return why if why != "" else Homestead.why_not_here(Session.state, "pile", cell, 0, [])
@@ -702,8 +741,9 @@ static func _nearness(at: Vector2) -> float:
 	return at.x - at.y
 
 
-# Clicked on nothing I can hit. If there's something there, say what it needs.
-func _explain(aim: Vector2) -> void:
+# The cell of the plant or rock under the pointer, or null.
+func _wild_at_pointer() -> Variant:
+	var aim := _screen.on_ground(_pointer)
 	var best: Variant = null
 	var nearest := POINTS_WITHIN
 	for cell in Plot.cells(Rect2i(Vector2i(aim.floor()), Vector2i.ONE).grow(4)):
@@ -712,6 +752,12 @@ func _explain(aim: Vector2) -> void:
 			if off < nearest:
 				nearest = off
 				best = cell
+	return best
+
+
+# Clicked on nothing I can hit. If there's something there, say what it needs.
+func _explain() -> void:
+	var best: Variant = _wild_at_pointer()
 	if best == null:
 		return
 	var kind: Dictionary = Things.WILD[Session.state.wild[best]]
@@ -719,6 +765,37 @@ func _explain(aim: Vector2) -> void:
 		_say(CLOSER)
 	else:
 		_say("%s: use the %s." % [kind.name, Things.ITEMS[kind.tools[0]].name.to_lower()])
+
+
+# Corners around whatever I'm pointing at, so it's plain what a click would mean.
+func _mark_pointed_at() -> void:
+	var id := _build_at_pointer(_is_marked)
+	if id != 0 and _wall_in_front(Plot.area(Session.state.builds[id]), true) == null:
+		_put_mark(Plot.area(Session.state.builds[id]), MARK if _why_not_reach(Session.state.builds[id]) == "" else MARK_FAR)
+
+
+static func _is_marked(build: Dictionary) -> bool:
+	return build.left <= 0 and not Things.BUILDS[build.what].get("in", "") in ["Ground", "Fences"]
+
+
+# What the mouse looks like while I'm not placing anything. movable is from _movable_at_pointer().
+func _cursor_for(movable: int, tool: String) -> String:
+	if movable != 0:
+		return "hand" + ("" if _why_not_hold(movable) == "" else Cursors.OFF)
+	if has_hammer_out:
+		var is_on_one := wish_at_pointer() != 0 or piece_at_pointer(true) != null or _build_at_pointer(func(build): return build.left > 0) != 0
+		return Cursors.ARROW if not is_on_one else Things.HAMMER + ("" if not target.is_empty() and why_not_target(target) == "" else Cursors.OFF)
+	var id := _build_at_pointer(can_use)
+	var wild: Variant = _wild_at_pointer()
+	# The same one as a click would go to.
+	var is_wild_first: bool = wild != null and target.get("cell") == wild and id != 0 and _nearness(_middle_of(target)) > _nearness(Plot.middle(Plot.area(Session.state.builds[id])))
+	if id != 0 and not is_wild_first and _wall_in_front(Plot.area(Session.state.builds[id]), true) == null:
+		return "point" + ("" if _why_not_reach(Session.state.builds[id]) == "" else Cursors.OFF)
+	if wild == null:
+		return Cursors.ARROW
+	var tools: Array = Things.WILD[Session.state.wild[wild]].tools
+	var is_near := Plot.far_from(_folks.spot, Rect2i(wild, Vector2i.ONE)) <= Homestead.REACH
+	return tool if tool in tools and is_near else (tool if tool in tools else tools[0]) + Cursors.OFF
 
 
 func _show_mark() -> void:
@@ -855,7 +932,7 @@ func why_not() -> String:
 func would_plan() -> bool:
 	var rect := Rect2i(_cell, Plot.size_of(what, turn))
 	return (not Homestead.can_afford(Session.state, Session.me, _folks.spot, what) and Plot.far_from(_folks.spot, rect) <= Homestead.BUILD_REACH
-		and Homestead.why_not_here(Session.state, what, _cell, turn, []) in Carpentry.CAN_WAIT and not Carpentry.is_wanted_in(Session.state, rect))
+		and Homestead.why_not_here(Session.state, what, _cell, turn, []) in Carpentry.CAN_WAIT and not Carpentry.is_wanted_in(Session.state, rect, what))
 
 
 # Paths and fences go down one after another while the button's held.
@@ -865,13 +942,12 @@ func keeps_placing() -> bool:
 
 # Moving.
 
-# What the hammer would pick up from here, or 0. Anything I'm pointing at that still needs building comes first.
+# What the hammer would pick up from here, or 0.
 func _movable_at_pointer() -> int:
 	var id := _build_at_pointer(func(_build): return true)
 	if id == 0 or Session.state.builds[id].left > 0 or _wall_in_front(Plot.area(Session.state.builds[id]), true) != null:
 		return 0
-	var is_on_plan: bool = target.has("want") and target.want == wish_at_pointer() or target.has("piece") and target.piece == piece_at_pointer(true)
-	return 0 if is_on_plan and why_not_target(target) == "" else id
+	return id
 
 
 func _why_not_hold(id: int) -> String:
@@ -885,7 +961,6 @@ func _take_hold(id: int) -> void:
 	if why == "":
 		start_moving(id)
 	else:
-		_is_pressed = false
 		_say(why)
 
 
@@ -912,7 +987,7 @@ func _step_moving() -> void:
 	_put_mark(Rect2i(_cell, Plot.size_of(what, turn)), MARK if _why == "" else MARK_OFF)
 	_show_sides(build.merged({"cell": _cell, "turn": turn}, true))
 	var has_dropped := false
-	if _is_dragging and not (_is_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
+	if _is_dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		_is_dragging = false
 		# Walking moves it too, so a slow click isn't a drag.
 		has_dropped = _cell != build.cell and _pointer.distance_to(_took_hold_at) > DRAGS_FROM
@@ -995,8 +1070,8 @@ func _build_at_pointer(is_wanted: Callable, among: Dictionary = Session.state.bu
 		var area := Plot.area(among[id])
 		var off := 0.3 if area.has_point(cell) else _off_pointer(Plot.middle(area), BUILD_HEIGHT if Things.is_solid_build(among[id].what) else 0.1)
 		# What's on a path comes before the path.
-		if Things.is_loose(among[id].what):
-			off -= 0.01
+		if Things.BUILDS[among[id].what].in == "Ground":
+			off += UNDER_THINGS
 		if off < nearest:
 			nearest = off
 			best = id

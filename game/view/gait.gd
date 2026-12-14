@@ -10,10 +10,12 @@ extends RefCounted
 const STROLLS := 1.2
 const JOGS := 3.6
 # How far two steps take them, and for how much of that each foot's on the ground. Less than half and they leave it.
-const LONG := Vector2(0.9, 1.68)
+const LONG := Vector2(0.9, 1.5)
+# How far in front of their middle each foot comes down, less how far behind it leaves. A jog pushes off from well behind.
+const AHEAD := Vector2(-0.01, -0.13)
 const DOWN_FOR := Vector2(0.58, 0.32)
 const APART := Vector2(0.095, 0.065)
-const LIFTS := Vector2(0.07, 0.17)
+const LIFTS := Vector2(0.07, 0.2)
 # The ankle, over the middle of the sole, and how far off the heel and the ball of the foot are.
 const ANKLE := 0.1
 const HEEL := 0.08
@@ -22,15 +24,16 @@ const BALL := 0.1
 const LANDS_AT := Vector2(0.32, 0.16)
 const LEAVES_AT := Vector2(0.65, 0.95)
 # The knees never quite straighten, and the hips go up and down twice in each phase.
-const SINKS := Vector2(0.02, 0.045)
-const BOBS := Vector2(-0.014, 0.03)
-const SWAYS := Vector2(0.024, 0.014)
-const ROLLS := Vector2(0.05, 0.04)
-const TWISTS := Vector2(0.12, 0.24)
-const LEANS := Vector2(0.03, 0.13)
+const SINKS := Vector2(0.012, 0.0)
+const BOBS := Vector2(-0.012, 0.024)
+const SWAYS := Vector2(0.02, 0.008)
+const ROLLS := Vector2(0.03, 0.012)
+const TWISTS := Vector2(0.09, 0.15)
+# Nearly upright. Seen from up there, any more looks like falling over.
+const LEANS := Vector2(0.0, 0.06)
 # The right hand at its furthest forward and back, from where it hangs. The left's the same the other way round.
-const HAND_FORWARD := [Vector3(0.02, 0.03, 0.15), Vector3(0.1, 0.2, 0.23)]
-const HAND_BACK := [Vector3(-0.01, 0.01, -0.17), Vector3(-0.02, 0.07, -0.2)]
+const HAND_FORWARD := [Vector3(0.02, 0.03, 0.15), Vector3(0.07, 0.2, 0.2)]
+const HAND_BACK := [Vector3(-0.01, 0.01, -0.17), Vector3(-0.01, 0.15, -0.13)]
 # Arms follow the legs a little late.
 const ARMS_LATE := 0.05
 
@@ -57,17 +60,18 @@ static func foot(phase: float, speed: float) -> Dictionary:
 	var part := pace(speed)
 	var down := down_for(speed)
 	var half := long(speed) * down / 2.0
+	var ahead := _of(AHEAD, part)
 	var lands := _of(LANDS_AT, part)
 	var leaves := _of(LEAVES_AT, part)
 	phase = fposmod(phase, 1.0)
 	if phase < down:
 		var gone := phase / down
-		return {"z": half - 2.0 * half * gone, "y": 0.0, "toes": lands * (1.0 - smoothstep(0.0, 0.22, gone)) - leaves * pow(clampf((gone - 0.45) / 0.55, 0.0, 1.0), 2.0)}
+		return {"z": ahead + half - 2.0 * half * gone, "y": 0.0, "toes": lands * (1.0 - smoothstep(0.0, 0.22, gone)) - leaves * pow(clampf((gone - 0.45) / 0.55, 0.0, 1.0), 2.0)}
 	var gone := (phase - down) / (1.0 - down)
 	# It carries on back a little as it leaves the ground, and comes back a little before it lands.
 	var pull := -0.35 * 2.0 * half / down * (1.0 - down)
 	var z := hermite(-half, half, pull, pull, gone)
-	return {"z": z, "y": _of(LIFTS, part) * sin(PI * pow(gone, 0.8)), "toes": lerpf(-leaves, lands, smoothstep(0.0, 0.95, gone)) - 0.3 * part * sin(PI * gone)}
+	return {"z": ahead + z, "y": _of(LIFTS, part) * sin(PI * pow(gone, 0.8)), "toes": lerpf(-leaves, lands, smoothstep(0.0, 0.95, gone)) - 0.3 * part * sin(PI * gone)}
 
 
 static func hermite(a: float, b: float, leaves_a: float, gets_to_b: float, part: float) -> float:

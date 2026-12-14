@@ -30,6 +30,7 @@ var _sounds := Sounds.new()
 var _land_sounds: LandSounds
 # The slot I'm on, whether the hammer's out, and what I'm moving.
 var _in_hands := []
+var _cursors := Cursors.new()
 var _tiredness := Tiredness.new()
 var panel: ChunkyPanel = null
 # Off in tests, so nothing starts by itself.
@@ -79,7 +80,7 @@ func _ready() -> void:
 	around = Around.new(self, music, _sounds)
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.on_screen
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, _night, _guide, hud, _shots, music, _music_button, around, loading, FullScreen.new()]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, _night, _guide, hud, _shots, music, _music_button, around, loading, FullScreen.new(), _cursors]:
 		add_child(layer)
 	Session.joined.connect(_on_joined)
 	Session.changed.connect(_on_changed)
@@ -112,6 +113,7 @@ func _process(delta: float) -> void:
 	if _is_drawing_land:
 		screen.rests = false
 		screen.visible = true
+	_cursors.show_one(hands.cursor if is_in and _has_mouse() and get_viewport().gui_get_hovered_control() == null else Cursors.ARROW)
 	if not is_in:
 		if title != null and title.visible:
 			title.sound(_sounds)
@@ -123,6 +125,8 @@ func _process(delta: float) -> void:
 		arrival.show_box(not around.has_menu())
 	if not Session.is_paused() or arrival != null and not around.has_menu():
 		hands.step(delta, _pointer, _has_mouse())
+		folks.point_at(hands.person_at_pointer(folks.everyone() + _highway.everyone()) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
+		folks.is_thinking = panel is CraftPanel
 		folks.step(delta)
 		_wild.step(delta)
 		_sky.show_hour(state.hour)
@@ -178,7 +182,11 @@ func _exit_tree() -> void:
 
 # The mouse means the land, not a panel or a menu.
 func _has_mouse() -> bool:
-	return panel == null and talk == null and around.arrival == null and _wheel == null and not around.has_menu() and around.showing == "" and not around.notice.visible
+	return (panel == null or panel is BuildMenu and not _is_over_panel()) and talk == null and around.arrival == null and _wheel == null and not around.has_menu() and around.showing == "" and not around.notice.visible
+
+
+func _is_over_panel() -> bool:
+	return panel.get_global_rect().has_point(_pointer) and not hands.is_dragging()
 
 
 func highway() -> Highway:
@@ -328,10 +336,12 @@ func _on_changed(change: Dictionary) -> void:
 				folks.craft(change.by, change.item, Plot.middle(Plot.area(Session.state.builds[change.id])))
 		"made":
 			_show_made(change)
+			folks.please(change.who)
 		"placed":
 			folks.reach_for(change.by)
 		"sale":
 			_overlay.float_up("coin", "+$%d" % change.paid, change.at)
+			folks.please_near(change.at)
 		"removed":
 			folks.reach_for(change.by)
 			_float_goods(change.gives, Plot.middle(Plot.area(change)))
@@ -458,6 +468,16 @@ func end_talk() -> void:
 		talk = null
 
 
+func toggle_taking_down() -> void:
+	if hands.mode == Hands.TAKING_DOWN:
+		hands.stop()
+		return
+	if panel != null and not panel is BuildMenu:
+		close_panel()
+	hands.pick_hammer()
+	hands.start_taking_down()
+
+
 # The hammer comes out with it, and stays out until something else is picked.
 func open_menu() -> void:
 	hands.pick_hammer()
@@ -468,9 +488,7 @@ func open_menu() -> void:
 	menu.piece_picked.connect(func(what):
 		close_panel()
 		hands.start_drawing(what))
-	menu.take_down_pressed.connect(func():
-		close_panel()
-		hands.start_taking_down())
+	menu.take_down_pressed.connect(toggle_taking_down)
 	_open(menu)
 
 
@@ -518,7 +536,7 @@ func _what_now() -> Array:
 		var asleep := here.filter(func(name): return state.people[name].asleep).size()
 		return [{"words": "%d of %d asleep" % [asleep, here.size()] if here.size() > 1 else "Good night"}, {"key": "Z"}, {"words": "Get up"}]
 	if hands.mode == Hands.TAKING_DOWN:
-		return [{"words": "Click what to take down. You get everything back."}, {"key": "Esc"}, {"words": "Stop"}]
+		return [{"words": "Click what to take down. You get everything back."}, {"key": "V"}, {"words": "Stop"}]
 	if hands.mode == Hands.DRAWING:
 		var other := Hands.other_kind(hands.what)
 		var parts := [{"words": Things.PIECES[hands.what].name}]
@@ -546,6 +564,8 @@ func _what_now() -> Array:
 		if Things.BUILDS[build.what].get("makes", false):
 			return [{"words": "Click to open"}]
 		return [{"key": "F"}, {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
+	if hands.has_hammer_out:
+		return [{"words": "Right click something to move it"}, {"key": "V"}, {"words": "Take things down"}]
 	if panel == null and hands.can_put_down() and not hands.has_put_down:
 		return [{"words": "Right click the ground to put it down"}]
 	return []
@@ -579,10 +599,10 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		if panel != null:
-			close_panel()
-		elif hands.mode != "" and not around.has_menu():
+		if hands.mode != "" and not around.has_menu():
 			hands.stop()
+		elif panel != null:
+			close_panel()
 		else:
 			around.press_esc()
 		return
@@ -599,15 +619,20 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_LEFT:
 			hands.press(event.pressed)
 		MOUSE_BUTTON_RIGHT:
-			if event.pressed and hands.mode != "":
+			if event.pressed and hands.mode == Hands.MOVING:
+				hands.grab()
+				_stopped_at = Time.get_ticks_msec()
+			elif event.pressed and hands.mode != "":
 				hands.stop()
 				_stopped_at = Time.get_ticks_msec()
 			elif event.pressed and Time.get_ticks_msec() - _stopped_at < SECOND_CLICK_MSEC:
 				pass
+			elif event.pressed and hands.has_hammer_out and _has_mouse() and not folks.is_asleep():
+				hands.grab()
 			elif event.pressed and panel == null and not folks.is_asleep():
 				hands.put_in_at_pointer()
 		MOUSE_BUTTON_MIDDLE:
-			if event.pressed and _has_mouse() and not folks.is_asleep():
+			if event.pressed and panel == null and _has_mouse() and not folks.is_asleep():
 				open_wheel()
 		MOUSE_BUTTON_WHEEL_UP:
 			if event.pressed and not panel is BuildMenu:
@@ -641,6 +666,8 @@ func _hear_key(event: InputEventKey) -> void:
 			hands.turn_it()
 		KEY_B:
 			toggle_menu()
+		KEY_V:
+			toggle_taking_down()
 		KEY_Z:
 			sleep()
 		KEY_MINUS, KEY_KP_SUBTRACT:

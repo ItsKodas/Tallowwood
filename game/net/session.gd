@@ -375,7 +375,9 @@ func _free_color(player: String, wanted: String, is_back: bool) -> String:
 		var color := Looks.free_color(wanted, kept)
 		if not color in kept:
 			return color
-	return Looks.free_color(wanted, taken)
+	# Nobody's, if there is one, before one that's only free while whoever it belongs to is away.
+	var spare := Looks.free_color(wanted, taken + others.map(own_of))
+	return wanted if not wanted in taken else spare if not spare in taken else Looks.free_color(wanted, taken)
 
 
 func _meet(peer: int, hello: Dictionary) -> void:
@@ -506,8 +508,9 @@ func keep_unopened(save: Dictionary) -> bool:
 		DirAccess.make_dir_recursive_absolute(folder + EARLIER)
 		if not DirAccess.dir_exists_absolute(folder + EARLIER):
 			return false
-		var error := DirAccess.copy_absolute(save.path, folder + EARLIER + save.path.get_file().trim_suffix(SAVE_END) + UNOPENED + "%d" % Time.get_unix_time_from_system() + SAVE_END)
-		if error != OK:
+		var to: String = folder + EARLIER + save.path.get_file().trim_suffix(SAVE_END) + UNOPENED + "%d" % Time.get_unix_time_from_system() + SAVE_END
+		# A full disk can cut it short without saying so.
+		if DirAccess.copy_absolute(save.path, to) != OK or FileAccess.get_md5(to) != FileAccess.get_md5(save.path):
 			return false
 		save.is_earlier = false
 	return true

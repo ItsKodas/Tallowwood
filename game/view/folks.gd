@@ -9,9 +9,19 @@ const LONGEST_STEP := 0.1
 # How fast someone is moved off a spot that something now stands on.
 const GET_OUT_SPEED := 7.0
 const CRAFT_SECONDS := 1.4
+# How near a friend is to look round at them, and how long they've been apart when it's a smile as well.
+const NEAR := 3.2
+const LOOKS_EVERY := 0.25
+const APART := 25.0
+const SMILES := 2.5
+# Who's pleased about a sale.
+const SEES_SALE := 8.0
 const RING := Color("fff3c4")
 const RING_EDGE := Color("2f2848")
 const RING_PARTS := 14
+# It opens out as it comes up.
+const RING_FROM := 0.6
+const RING_SECONDS := 0.12
 # On the ground, people lie across the screen, so it's plain they're lying down.
 const ACROSS := PI
 const BED_HEIGHTS := {"swag": 0.14, "bed": 0.42}
@@ -25,6 +35,8 @@ var held := ""
 var held_count := 1
 var work := ""
 var pace := Homestead.SWING_SECONDS
+# Working out what to make. Everyone can see that.
+var is_thinking := false
 
 # Off while I'm still on my way here, and while there's nothing for me to do.
 var shows_me := true
@@ -35,7 +47,13 @@ var _walks := {}
 var _looks := {}
 var _blocked := Obstacles.new()
 var _is_blocked_old := true
+# Around whoever the mouse is on, and since when.
 var _ring: MeshInstance3D
+var _ringed: Person = null
+var _ring_since := 0.0
+var _until_look := 0.0
+# {"Jo and Sam": when they were last beside each other}
+var _met := {}
 
 
 func _init() -> void:
@@ -100,7 +118,8 @@ func hear(player: String, place: Dictionary) -> void:
 	if player != Session.me and _people.has(player):
 		_walks[player].hear(_now(), place.position, place.facing)
 		_people[player].carry(place.held, 6)
-		_people[player].work(place.work, Homestead.swing_seconds(Session.state.people[player], Session.state.hour))
+		_people[player].manner.is_thinking = place.work == Messages.THINKS
+		_people[player].work("" if place.work == Messages.THINKS else place.work, Homestead.swing_seconds(Session.state.people[player], Session.state.hour))
 
 
 # Their swing landed, on every PC at once.
@@ -127,6 +146,55 @@ func craft(player: String, item: String, at: Vector2) -> void:
 	if player == Session.me:
 		facing = (at - spot).angle()
 	_people[player].craft("saw" if item == "planks" else "hammer", CRAFT_SECONDS)
+
+
+# They finished making something.
+func please(player: Variant) -> void:
+	if _people.has(player):
+		_people[player].manner.please(SMILES)
+
+
+# Whoever's there to see it.
+func please_near(at: Vector2) -> void:
+	for player in _people:
+		if places().get(player, Vector2.INF).distance_to(at) < SEES_SALE:
+			_people[player].manner.please(SMILES, true)
+
+
+# How they're all feeling, and who's beside who.
+func _look_about(seconds: float) -> void:
+	_until_look -= seconds
+	if _until_look > 0.0:
+		return
+	_until_look = LOOKS_EVERY
+	var here := places()
+	for player in here:
+		var person: Dictionary = Session.state.people[player]
+		var manner: Manner = _people[player].manner
+		var making: Dictionary = Session.state.work.get(player, {})
+		manner.tired = Tiredness.at(Session.state.hour)
+		manner.is_sore = Session.state.hour < person.sore_until
+		manner.is_making = not making.is_empty() and not making.jobs.is_empty() and making.ready.is_empty()
+		var nearest := NEAR
+		_people[player].friend = null
+		for other in here:
+			if other == player or Session.state.people[other].asleep or person.asleep:
+				continue
+			var far: float = here[player].distance_to(here[other])
+			if far < NEAR:
+				_meet(player, other)
+			if far < nearest:
+				nearest = far
+				_people[player].friend = here[other]
+
+
+func _meet(one: String, other: String) -> void:
+	var both := [one, other]
+	both.sort()
+	if _now() - _met.get(both, -APART) >= APART:
+		for player in both:
+			_people[player].manner.please(SMILES)
+	_met[both] = _now()
 
 
 func is_asleep() -> bool:
@@ -168,6 +236,17 @@ func steps() -> Dictionary:
 	return out
 
 
+func everyone() -> Array:
+	return _people.values()
+
+
+# Puts the ring around someone, or around nobody for null.
+func point_at(person: Person) -> void:
+	if person != _ringed:
+		_ringed = person
+		_ring_since = 0.0
+
+
 # Where everyone stands, as drawn here.
 func spots() -> Array:
 	return _people.values().map(func(person): return Vector2(person.position.x, person.position.z))
@@ -183,17 +262,22 @@ func step(seconds: float) -> void:
 		if player != Session.me and _walks[player].is_known():
 			var drawn: Dictionary = _walks[player].step(_now(), seconds)
 			_put(player, drawn.position, drawn.facing, seconds)
+	_look_about(seconds)
 	if not _people.has(Session.me):
 		return
 	if not is_asleep():
 		_walk(minf(seconds, LONGEST_STEP))
-	Session.move(spot, facing, held, work)
+	Session.move(spot, facing, held, Messages.THINKS if is_thinking and work == "" else work)
+	_people[Session.me].manner.is_thinking = is_thinking and work == ""
 	_people[Session.me].carry(held, held_count)
 	_people[Session.me].work(work, pace)
 	_put(Session.me, spot, facing, seconds)
 	_people[Session.me].visible = shows_me
-	_ring.visible = shows_ring and not is_asleep()
-	_ring.position = Vector3(spot.x, 0.0, spot.y)
+	_ring_since += seconds
+	_ring.scale = Vector3.ONE * lerpf(RING_FROM, 1.0, smoothstep(0.0, RING_SECONDS, _ring_since))
+	_ring.visible = shows_ring and _ringed != null and is_instance_valid(_ringed)
+	if _ring.visible:
+		_ring.position = Vector3(_ringed.position.x, 0.0, _ringed.position.z)
 
 
 # Where they stand, or the bed they're in.

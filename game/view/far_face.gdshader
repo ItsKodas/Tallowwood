@@ -11,7 +11,8 @@ uniform float face_width = 0.25;
 uniform vec4 starts = vec4(0.0, 4.3, 7.2, 11.5);
 // Turned further away than this and it can't be seen.
 const float SEEN = 0.1;
-const float STANDS_OUT = 0.05;
+// Far enough out that a fringe or a brim never covers a bit of an eye one moment and not the next.
+const float STANDS_OUT = 0.16;
 
 void vertex() {
 	// How many pixels a unit is. Up is down on some of what it draws to.

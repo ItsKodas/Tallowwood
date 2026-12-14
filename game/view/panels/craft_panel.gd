@@ -18,6 +18,7 @@ const MOST_SHOWN := 999
 # Counting what's in storage takes too long for every frame.
 const LOOKS_EVERY := 0.25
 const ABOUT := "Uses what you're carrying, then storage nearby. " + Clicks.HINT + "."
+const SMILES := 1.6
 const NO_BENCH := "Stand by a workbench to make planks and bricks."
 
 var _folks: Folks
@@ -35,6 +36,8 @@ var _last_needs := []
 var _until_look := 0.0
 var _me := Portrait.new(Portrait.WHOLE, ME, FIRST_TURN)
 var _in_hand := ""
+# Pleased with what I just picked, for this much longer.
+var _smiles := 0.0
 
 
 func _init(folks: Folks, hands: Hands) -> void:
@@ -82,7 +85,9 @@ func _row(item: String) -> Control:
 	var recipe: Dictionary = Things.RECIPES[item]
 	var out := {
 		"has": Chunky.label("", Brush.WORDS - 1, Chunky.FAINT),
-		"button": ChunkyButton.new([{"words": "Make"}], func(): Session.ask("make", {"id": _at(item), "item": item, "many": Clicks.at_press()})),
+		"button": ChunkyButton.new([{"words": "Make"}], func():
+			_smiles = SMILES
+			Session.ask("make", {"id": _at(item), "item": item, "many": Clicks.at_press()})),
 	}
 	out.button.tooltip_text = Clicks.HINT
 	# As wide as it gets, so the button never slides out from under the mouse.
@@ -114,6 +119,8 @@ func _process(delta: float) -> void:
 	if holds != _in_hand:
 		_in_hand = holds
 		_me.figure.carry(holds)
+	_smiles -= delta
+	_me.figure.pull("happy" if _smiles > 0.0 else "thinking")
 	_until_look -= delta
 	if _until_look <= 0.0:
 		_until_look = LOOKS_EVERY

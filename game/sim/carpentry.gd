@@ -92,7 +92,7 @@ func want(name: String, what: String, cell: Vector2i, turn: int) -> String:
 	var why := Homestead.why_not_here(land.state, what, cell, turn, [])
 	if not why in CAN_WAIT:
 		return why
-	if is_wanted_in(land.state, rect):
+	if is_wanted_in(land.state, rect, what):
 		return Homestead.NOT_CLEAR
 	if land.state.wanted.values().filter(func(one): return one.by == name).size() >= MOST_WANTED:
 		return TOO_MANY
@@ -100,8 +100,9 @@ func want(name: String, what: String, cell: Vector2i, turn: int) -> String:
 	return ""
 
 
-static func is_wanted_in(state: Dictionary, rect: Rect2i) -> bool:
-	return state.wanted.values().any(func(one): return Plot.area(one).intersects(rect))
+# Whether a plan for something else is in the way of this one here.
+static func is_wanted_in(state: Dictionary, rect: Rect2i, what: String) -> bool:
+	return state.wanted.values().any(func(one): return Plot.area(one).intersects(rect) and not Things.can_share(what, one.what))
 
 
 # The first hit pays for it, and then it's like anything else that's being built.

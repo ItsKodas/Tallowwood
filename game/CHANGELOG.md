@@ -8,7 +8,8 @@ one you've got.
 - New land starts with a ute dropping you off beside the highway, and then you name the place.
 - Saves are called what your place is called. Rename or delete them from Load, and see who you are in each one.
 - Each save keeps its own character, instead of taking on whoever you made last. Friends who come back look how they did.
-- Everyone on the land is the character they made, down to their smile, instead of a plainer one.
+- Everyone on the land is the character they made, down to their smile, instead of a plainer one. They blink, look
+  around, stretch, think while they craft, and need a breather after a lot of chopping or mining.
 - Real buildings, with floors, walls you can walk between, and doors that open by themselves. Roofs, windows and lights
   come next.
 - B builds. One menu has everything you can put on the land, and your hammer comes out with it. Everyone has one.
@@ -17,7 +18,12 @@ one you've got.
 - E shows your character too, with what you're wearing and the tool in your hand. Drag to turn around.
 - Placing something shows where you stand to use it. Green tiles are for everyone, blue ones are only for you and your
   friends, and grey ones have something in the way. Shelves and stone bays are only used from the front, by drivers too.
-- With your hammer out, click anything you've built to move it, apart from floors, walls and doors. It keeps what's in it and whatever it was doing.
+- With your hammer out, right click anything you've built to move it, apart from floors, walls and doors. It keeps what's in
+  it and whatever it was doing. The build menu can stay open while you do.
+- V takes things down.
+- Anything can go on top of a path, and a path can go under anything.
+- The mouse changes with what it's on: a hand for what you can use, or the tool something needs. Corners show what you're
+  pointing at, and people only have a ring around them while the mouse is on them.
 - Draw a building first, for free. Drag to draw it one by one, Shift and drag for a line, or Ctrl + Shift and drag for an
   area. Everyone sees the plan, and anyone can build it, a piece at a time.
 - The bench says what your plans still need, and makes it in one click.

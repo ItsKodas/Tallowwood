@@ -118,6 +118,10 @@ func before(spot: Vector2) -> Array:
 	return out
 
 
+func everyone() -> Array:
+	return _shoppers.values().map(func(one): return one.person)
+
+
 func spots() -> Array:
 	return _shoppers.values().map(func(one): return Vector2(one.person.position.x, one.person.position.z))
 

@@ -2,31 +2,95 @@ class_name FarFace
 extends RefCounted
 
 # The face of someone out on the land, where a whole head is only 5 to 15 pixels wide. Blocks that small come out as smudges, so
-# the eyes, brows, nose and mouth are drawn here a pixel at a time instead, after the ones Figure has. See far_face.gdshader.
+# the eyes, brows, nose and mouth are drawn here a pixel at a time instead, after the ones Figure has. See far_face.gdshader, and
+# Manner for who pulls which face when.
 
 const FIELDS := ["gender", "skin", "hair_color", "beard"]
 # Where each is on Figure's head, and which way it looks.
-const EYE := Vector3(0.054, 0.148, 0.134)
-const NOSE := Vector3(0.0, 0.112, 0.14)
+# A little lower than his and hers, so a fringe doesn't hide the brows.
+const EYE := Vector3(0.054, 0.128, 0.134)
+const NOSE := Vector3(0.0, 0.1, 0.14)
 const MOUTH := Vector3(0.0, 0.056, 0.13)
+const TEMPLE := Vector3(0.1, 0.215, 0.1)
 const MIDDLE := Vector3(0.0, 0.11, 0.13)
 const FACE_WIDTH := 0.262
 
-# From far off to close up. Eyes are the one on the right of the picture, from the nose outwards, and the other's the mirror of it.
-# K is dark, W white, B brow, L lips and N nose.
-const EYES := {
-	"male": [["K"], ["K", "K"], ["BB", "KW", "KW"], ["BBB", "...", "KKW", "KKW", "KKW"]],
-	"female": [["K"], ["K", "K"], ["KW", "KW", "KW"], ["BBB", "...", "KKW", "KKW", "KKW"]],
+const FACES := {
+	"plain": {"brows": "flat", "eyes": "open", "mouth": "plain"},
+	"left": {"brows": "flat", "eyes": "left", "mouth": "plain"},
+	"right": {"brows": "flat", "eyes": "right", "mouth": "plain"},
+	"smile": {"brows": "flat", "eyes": "open", "mouth": "smile"},
+	"beam": {"brows": "flat", "eyes": "glad", "mouth": "smile"},
+	"focus": {"brows": "low", "eyes": "open", "mouth": "plain"},
+	"tongue": {"brows": "low", "eyes": "open", "mouth": "tongue"},
+	"effort": {"brows": "angry", "eyes": "squint", "mouth": "grit"},
+	"puffed": {"brows": "worried", "eyes": "open", "mouth": "open"},
+	"puffing": {"brows": "worried", "eyes": "open", "mouth": "small"},
+	"think": {"brows": "cocked", "eyes": "up", "mouth": "aside"},
+	"tired": {"brows": "flat", "eyes": "half", "mouth": "down"},
+	"yawn": {"brows": "worried", "eyes": "shut", "mouth": "yawn"},
+	"asleep": {"brows": "flat", "eyes": "shut", "mouth": "plain"},
 }
-const SHUT := [["K"], ["K"], ["KK"], ["KKK"]]
-# Which row from the bottom is level with the middle of the eye.
-const EYE_LEVEL := [0, 1, 1, 1]
-const NOSES := [[], [], [], ["N", "N"]]
-const MOUTHS := [[], ["L"], ["L.L", ".L."], ["L...L", ".LLL."]]
+
+# Each is drawn four times, from far off to close up. K is dark, G a glint, W white, D an eyelid, B brow, L lips, l the corners of a mouth that's nearly smiling, M inside the
+# mouth, T tongue and N nose. Eyes and brows are both of a pair as they're seen, with a space for the nose.
+const BROWS := {
+	"flat": [[], [], ["BB BB", ".. .."], ["BBB BBB", "... ...", "... ..."]],
+	"low": [[], [], ["BB BB"], ["BBB BBB"]],
+	"angry": [[], [], ["B. .B", ".B B."], ["B.. ..B", ".BB BB."]],
+	"worried": [[], [], [".B B.", "B. .B"], ["..B B..", "BB. .BB"]],
+	"cocked": [[], [], ["BB ..", ".. BB"], ["BBB ...", "... BBB"]],
+}
+const EYES := {
+	"open": [["K K"], ["K K"], ["K K", "K K"], ["GK GK", "KK KK", "KK KK"]],
+	# The same, where the skin's so dark that plain dark ones would be lost.
+	"bright": [["W W"], ["W W", "K K"], ["GK GK", "KK KK"], ["GK GK", "KK KK", "KG KG"]],
+	"left": [["K K"], ["K K"], ["KW KW", "KW KW"], ["KW KW", "KW KW", "KW KW"]],
+	"right": [["K K"], ["K K"], ["WK WK", "WK WK"], ["WK WK", "WK WK", "WK WK"]],
+	"up": [["K K"], ["K K"], ["K K", "W W"], ["WK WK", "WK WK", "WW WW"]],
+	"half": [["K K"], ["K K"], ["D D", "K K"], ["DD DD", "KK KK", "KK KK"]],
+	"squint": [["K K"], ["K K"], [".. ..", "KK KK"], ["... ...", "KKK KKK", ".KK KK."]],
+	"glad": [["K K"], ["D D"], ["KK KK", ".. .."], [".K. .K.", "K.K K.K", "... ..."]],
+	"shut": [["D D"], ["D D"], [".. ..", "KK KK"], ["... ...", "KKK KKK", "... ..."]],
+}
+const MOUTHS := {
+	"plain": [[], ["L"], ["LLL"], ["l...l", ".LLL."]],
+	"smile": [[], ["L"], ["L...L", ".LLL."], ["L...L", ".LLL."]],
+	"tongue": [[], ["L"], ["LLT"], ["LLL", "..T"]],
+	"grit": [[], ["W"], ["WWW"], ["WWW", "MMM"]],
+	"open": [[], ["M"], ["M", "L"], ["MMM", "LLL"]],
+	"small": [[], ["M"], ["M"], ["MMM"]],
+	"aside": [[], ["L"], ["LL."], ["LL..."]],
+	"down": [[], ["L"], ["LLL"], ["LLLL."]],
+	"yawn": [[], ["M"], ["MMM", "LLL"], ["MMM", "MMM", "LLL"]],
+}
+const NOSES := [[], [], [], ["N"]]
+# Any darker than this has bright eyes.
+const DARK_SKIN := 0.42
+# A drop of sweat running down, and how far it's got.
+const DROP := [[], [], ["S"], ["S", "S"]]
+const DROPS := 3
+# How far over the middle of the eye the bottom row of each is.
+const BROWS_AT := [0, 0, 2, 2]
+const EYES_AT := [0, 0, 0, -1]
+const SWEAT := Color("d9f2f5")
+const TONGUE := Color("e07a78")
 
 
-static func of(look: Dictionary, by: Vector3, is_asleep := false) -> Mesh:
-	return Blocks.keep("far face %s %s" % [is_asleep, FIELDS.map(func(field): return look[field])], _make.bind(look, by, is_asleep))
+# is_shut is for a blink, with the rest of the face as it was.
+static func of(look: Dictionary, by: Vector3, face := "plain", is_shut := false) -> Mesh:
+	var how: Dictionary = FACES[face]
+	var eyes: String = "shut" if is_shut else how.eyes
+	return Blocks.keep("far face %s %s %s %s" % [how.brows, eyes, how.mouth, FIELDS.map(func(field): return look[field])], _make.bind(look, by, how, eyes))
+
+
+# One drop on the side of their head, this far down out of DROPS.
+static func drop(by: Vector3, down: int) -> Mesh:
+	return Blocks.keep("far face drop %d" % down, func():
+		var drawing := _Drawing.new({"S": SWEAT})
+		for size in 4:
+			drawing.add(DROP[size], size, TEMPLE * by, Vector3(0.35, 0.0, 1.0), Vector2i(0, -down), 1)
+		return drawing.mesh(by))
 
 
 static func paint(by: Vector3) -> ShaderMaterial:
@@ -39,37 +103,69 @@ static func paint(by: Vector3) -> ShaderMaterial:
 		return out)
 
 
-static func _make(look: Dictionary, by: Vector3, is_asleep: bool) -> Mesh:
+static func _make(look: Dictionary, by: Vector3, how: Dictionary, eyes: String) -> Mesh:
 	var skin: Color = PlainLook.SKINS[look.skin]
-	var lips := skin.lerp(Color("a3473f"), 0.62 if look.gender == "male" else 0.8)
-	var inks := {"K": Figure.INK, "W": Figure.TEETH, "B": PlainLook.hair(look).darkened(0.25), "L": lips, "N": skin.darkened(0.22)}
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lips := skin.lerp(Color("8a3b34"), 0.62) if look.gender == "male" else skin.lerp(Color("b8574c"), 0.68)
+	if eyes == "open" and skin.get_luminance() < DARK_SKIN:
+		eyes = "bright"
+	var drawing := _Drawing.new({"K": Figure.INK, "G": Figure.TEETH, "W": Figure.TEETH, "D": skin.darkened(0.16), "B": PlainLook.hair(look).darkened(0.25), "L": lips, "l": lips.lerp(skin, 0.45),
+		"M": Figure.MOUTH_DARK, "T": TONGUE, "N": skin.darkened(0.14)})
 	for size in 4:
 		for side in [-1, 1]:
-			var rows: Array = SHUT[size] if is_asleep else EYES[look.gender][size]
-			_draw(tool, rows, size, EYE * Vector3(side, 1.0, 1.0) * by, Vector3(side * 0.6, 0.0, 1.0), Vector2i(0, 0 if is_asleep else EYE_LEVEL[size]), side, inks)
-		if not NOSES[size].is_empty():
-			_draw(tool, NOSES[size], size, NOSE * by, Vector3.BACK, Vector2i.ZERO, 0, inks)
-		if not MOUTHS[size].is_empty():
-			_draw(tool, MOUTHS[size], size, MOUTH * by, Vector3.BACK, Vector2i(MOUTHS[size][0].length() / 2, 0), 0, inks)
-	var out := tool.commit()
-	out.surface_set_material(0, paint(by))
-	return out
+			for pair in [[BROWS[how.brows][size], BROWS_AT[size]], [EYES[eyes][size], EYES_AT[size]]]:
+				var rows: Array = pair[0].map(func(row): return row.split(" ")[0 if side < 0 else 1])
+				drawing.add(rows, size, EYE * Vector3(side, 1.0, 1.0) * by, Vector3(side * 0.6, 0.0, 1.0), Vector2i(0, pair[1]), side)
+		drawing.add(NOSES[size], size, NOSE * by, Vector3.BACK, Vector2i.ZERO, 0)
+		var mouth: Array = MOUTHS[how.mouth][size]
+		drawing.add(mouth, size, MOUTH * by, Vector3.BACK, Vector2i(0, 1 - mouth.size() if size == 3 else 0), 0)
+	return drawing.mesh(by)
 
 
-# from is which pixel of it goes right on the spot, counting from the left and from the bottom. side is -1 to mirror it.
-static func _draw(tool: SurfaceTool, rows: Array, size: int, at: Vector3, normal: Vector3, from: Vector2i, side: int, inks: Dictionary) -> void:
-	for row in rows.size():
-		for column in rows[row].length():
-			var ink: String = rows[row][column]
-			if ink == ".":
-				continue
-			var x: int = -column if side < 0 else column - from.x
-			var y: int = rows.size() - 1 - row - from.y
-			for corner in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-				tool.set_color(inks[ink])
-				tool.set_normal(normal.normalized())
-				tool.set_uv(Vector2(x, y) + corner)
-				tool.set_uv2(Vector2(size, 0.5 - side * 0.5))
-				tool.add_vertex(at)
+# Rows of letters, as squares that far_face.gdshader puts on whole pixels.
+class _Drawing:
+	var _inks: Dictionary
+	var _spots := PackedVector3Array()
+	var _normals := PackedVector3Array()
+	var _colors := PackedColorArray()
+	var _corners := PackedVector2Array()
+	var _kinds := PackedVector2Array()
+	var _order := PackedInt32Array()
+
+
+	func _init(inks: Dictionary) -> void:
+		_inks = inks
+
+
+	# from is where the bottom row starts: from the nose outwards for one of a pair, which side tells apart, or else across the
+	# middle.
+	func add(rows: Array, size: int, at: Vector3, normal: Vector3, from: Vector2i, side: int) -> void:
+		for row in rows.size():
+			var line: String = rows[row]
+			var first: int = 1 - line.length() if side < 0 else 0 if side > 0 else -(line.length() / 2)
+			for column in line.length():
+				if line[column] == ".":
+					continue
+				var corner := Vector2(first + column + from.x, rows.size() - 1 - row + from.y)
+				var start := _spots.size()
+				for one in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]:
+					_spots.append(at)
+					_normals.append(normal.normalized())
+					_colors.append(_inks[line[column]])
+					_corners.append(corner + one)
+					_kinds.append(Vector2(size, 0.5 - side * 0.5))
+				_order.append_array([start, start + 1, start + 2, start, start + 2, start + 3])
+
+
+	func mesh(by: Vector3) -> Mesh:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = _spots
+		arrays[Mesh.ARRAY_NORMAL] = _normals
+		arrays[Mesh.ARRAY_COLOR] = _colors
+		arrays[Mesh.ARRAY_TEX_UV] = _corners
+		arrays[Mesh.ARRAY_TEX_UV2] = _kinds
+		arrays[Mesh.ARRAY_INDEX] = _order
+		var out := ArrayMesh.new()
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.surface_set_material(0, FarFace.paint(by))
+		return out
