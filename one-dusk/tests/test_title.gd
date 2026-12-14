@@ -121,9 +121,8 @@ func test_small_pixels_stay_whole_in_every_window(t):
 		t.eq(each, window[2], "%s" % [window])
 		if window[0] > 600:
 			var rows := ceili(float(window[1]) / each)
-			var board_ends := roundi(rows * TitleView.SIGN_FROM_TOP) + TitleSign.size().y
-			var summit := rows - TitleView.LAND - roundi((Peaks.GROUND - 94.0) * Peaks.SCALE)
-			t.ok(board_ends <= summit + 1, "%s: the sign is above Tibrogargan, %d and %d" % [window, board_ends, summit])
+			var board_ends := roundi(rows * TitleView.SIGN_DOWN + TitleSign.size().y / 2.0)
+			t.ok(board_ends < rows - TitleView.ROAD_HIGH + 20, "%s: the sign is above the pines, at %d of %d" % [window, board_ends, rows])
 			t.ok(window[0] / each >= SignButton.CELLS.x * 3 + TitleScreen.BETWEEN * 2, "%s: room for the buttons" % [window])
 
 func test_every_sign_has_letters_for_its_words(t):
@@ -135,10 +134,15 @@ func test_every_sign_has_letters_for_its_words(t):
 		SignLetters.paint(image, letter, Rect2i(0, 0, 11, 12), 3.0, Color.WHITE)
 		t.ok(not image.is_invisible(), "%s shows" % letter)
 
-func test_a_long_row_joins_up_at_its_ends(t):
-	for spot in [1.0, 50.0, 99.0]:
-		var spots := TreeLine._ends(spot, 100.0, 2.0)
-		t.eq(spots.size(), 1 if spot == 50.0 else 2, "at %s" % spot)
+func test_the_pines_never_hide_the_rock(t):
+	var tops := []
+	for name in ["far_pines", "pines"]:
+		tops.append(TitleView.STRIPS[name].up + TitleView.STRIPS[name].cells.y)
+	for layer in Peaks.LAYERS:
+		if layer.has("rock"):
+			var foot: float = layer.rock.map(func(spot): return spot[1]).max()
+			t.ok(TitleView.STRIPS.peaks.up + (Peaks.GROUND - foot) * Peaks.SCALE >= tops.max() - 2, layer.name)
+	t.ok(TitleView.STRIPS.peaks.up <= TitleView.STRIPS.far_pines.up + TitleView.STRIPS.far_pines.cells.y * 0.75, "and no sky shows under the mountains")
 
 # Summits and notches measured on the photo: across, and down.
 func test_the_mountains_keep_their_real_shapes(t):

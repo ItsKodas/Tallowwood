@@ -4,8 +4,8 @@ extends Control
 signal fitted
 
 # The picture behind the title screen: the last sun on the Glass House Mountains, which slide slowly by, the
-# bush in front of them a little quicker, the sign with the game's name, and the highway. The window is always at
-# least this many small pixels high, so the sign stays clear of the mountains.
+# pine plantations in front of them a little quicker, the sign with the game's name, and the highway. The window is
+# always at least this many small pixels high, so there's room for all of it.
 
 const ROWS := 240.0
 # And never fewer across, or the buttons wouldn't fit.
@@ -14,14 +14,15 @@ const HOUR := 18.0
 # Everything up and down is in small pixels from the bottom.
 const LAND := 72
 const ROAD_HIGH := 118
-const SIGN_FROM_TOP := 0.03
+# How far down the middle of the sign is.
+const SIGN_DOWN := 0.36
 # Small pixels a second.
 const CLOUD_SPEED := 1.2
-# The trees are low, so they cross the foot of the mountains but never a summit.
+# up is how far it stands above the land. The mountains are lifted so the pines only cover the ground in front of them.
 const STRIPS := {
-	"peaks": {"speed": 3.0, "cells": Vector2i(Peaks.LENGTH, Peaks.HIGH)},
-	"bush": {"speed": 9.0, "cells": Vector2i(840, 16), "each_unit": 3.0},
-	"gums": {"speed": 17.0, "cells": Vector2i(960, 30), "each_unit": 5.0},
+	"peaks": {"speed": 3.0, "cells": Vector2i(Peaks.LENGTH, Peaks.HIGH), "up": 33},
+	"far_pines": {"speed": 9.0, "cells": Vector2i(840, 34), "up": 8},
+	"pines": {"speed": 17.0, "cells": Vector2i(960, 34), "up": 6},
 }
 
 # How many pixels of the window one small pixel is across.
@@ -45,15 +46,14 @@ func _init() -> void:
 	_sky.material.set_shader_parameter("high", _light.sky)
 	_sky.material.set_shader_parameter("low", _light.horizon)
 	add_child(_sky)
-	var trees := {
-		"bush": TreeLine.blocks(280.0, 1.5, 1.1, 1.5, 5),
-		"gums": TreeLine.blocks(192.0, 9.0, 1.2, 1.0, 9),
+	var pictures := {
+		"peaks": Peaks.picture(),
+		"far_pines": Pines.picture(STRIPS.far_pines.cells, 3, 7.0, 8.0, 0.2, 0.3, 5),
+		"pines": Pines.picture(STRIPS.pines.cells, 2, 15.0, 13.0, 0.36, 0.0, 9),
 	}
 	for name in STRIPS:
-		if trees.has(name):
-			_strips[name] = _live_layer(TitleStrip.new(trees[name], STRIPS[name].cells, STRIPS[name].each_unit, _light))
-		else:
-			_strips[name] = _layer(ImageTexture.create_from_image(Peaks.picture()))
+		_strips[name] = _layer(ImageTexture.create_from_image(pictures[name]))
+	_sign.texture = ImageTexture.create_from_image(TitleSign.picture())
 	_sign.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sign.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	add_child(_sign)
@@ -103,11 +103,9 @@ func _fit() -> void:
 	_sky.material.set_shader_parameter("ground", float(ground))
 	for name in _strips:
 		var high: int = STRIPS[name].cells.y
-		_place(_strips[name], Vector2i(0, ground - high), Vector2i(cells.x, high))
-	var top := roundi(cells.y * SIGN_FROM_TOP)
+		_place(_strips[name], Vector2i(0, ground - high - STRIPS[name].up), Vector2i(cells.x, high))
 	var board := TitleSign.size()
-	_sign.texture = ImageTexture.create_from_image(TitleSign.picture(ground - top))
-	_place(_sign, Vector2i(roundi((cells.x - board.x) / 2.0), top), Vector2i(board.x, ground - top))
+	_place(_sign, Vector2i(roundi((cells.x - board.x) / 2.0), roundi(cells.y * SIGN_DOWN - board.y / 2.0)), board)
 	_place(_road_layer, Vector2i(0, cells.y - ROAD_HIGH), Vector2i(cells.x, ROAD_HIGH))
 	road.show_size(Vector2i(cells.x, ROAD_HIGH))
 	fitted.emit()
