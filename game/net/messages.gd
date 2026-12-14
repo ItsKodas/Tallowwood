@@ -20,7 +20,7 @@ const KINDS := {
 	"welcome": {"from": [FROM_HOST], "fields": {"player": TYPE_STRING, "position": TYPE_VECTOR2, "facing": TYPE_FLOAT, "state": TYPE_DICTIONARY}, "most_bytes": 262144, "squeezed": true},
 	"changes": {"from": [FROM_HOST], "fields": {"changes": TYPE_ARRAY}, "most_bytes": 131072, "squeezed": true},
 	"answer": {"from": [FROM_HOST], "fields": {"action": TYPE_STRING, "why": TYPE_STRING}, "most_bytes": 1024},
-	"places": {"from": [FROM_HOST], "fields": {"places": TYPE_DICTIONARY}, "most_bytes": 4096, "latest_only": true},
+	"places": {"from": [FROM_HOST], "fields": {"places": TYPE_PACKED_FLOAT32_ARRAY}, "most_bytes": 4096, "latest_only": true},
 	"traffic": {"from": [FROM_HOST], "fields": {"vehicles": TYPE_PACKED_FLOAT32_ARRAY, "people": TYPE_PACKED_FLOAT32_ARRAY}, "most_bytes": 4096, "latest_only": true},
 }
 const PLAIN_TYPES := [TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_VECTOR2, TYPE_VECTOR2I]

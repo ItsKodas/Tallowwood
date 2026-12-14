@@ -114,3 +114,20 @@ func test_dusk_is_busiest(t):
 	t.eq(Day.traffic(18.5), busiest, "")
 	var hours := [6.0, 12.5, 18.34, 24.0, 25.99]
 	t.eq(hours.map(Day.words), ["6:00 am", "12:30 pm", "6:20 pm", "12:00 am", "1:50 am"], "")
+
+
+# Wherever the sign is, the road keeps moving through a long dusk.
+func test_no_sign_jams_the_highway(t):
+	for x in Plot.SIZE.x - 1:
+		start()
+		clear_land()
+		land.stand(SAM, Vector2(clampi(x, 3, 40) + 0.5, 5.5))
+		var crate := build(SAM, "crate", Vector2i(clampi(x, 3, 40), 3))
+		land._set_build(crate, {"slots": [{"item": "wood", "count": 9999}, {"item": "stone", "count": 9999}, null, null]})
+		var sign: int = land.state.next_id
+		land.change({"do": "build", "id": sign, "build": {"what": "sign", "cell": Vector2i(x, 0), "turn": 0, "left": 0, "sells": ["wood", "stone"]}})
+		land.state.hour = 18.5
+		land.traffic._luck.seed = x
+		drive(600.0)
+		land.take_changes()
+		t.ok(land.traffic.vehicles.size() < 40, "a sign at %d: %d vehicles on the road" % [x, land.traffic.vehicles.size()])

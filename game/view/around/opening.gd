@@ -135,7 +135,7 @@ func _build_saves(saves: Array, skipped: int) -> Control:
 	if skipped > 0:
 		rows.append(Chunky.paragraph("%d more can't be opened. They're damaged or from another version." % skipped, WIDTH, Brush.WORDS, Chunky.FAINT))
 	if not saves.is_empty():
-		rows.append(Chunky.paragraph("You host. Friends can join you any time.", WIDTH, Brush.WORDS, Chunky.FAINT))
+		rows.append(Chunky.paragraph("You host. Friends can join once you press Esc, then Invite friends.", WIDTH, Brush.WORDS, Chunky.FAINT))
 	var back := ChunkyButton.new([{"words": "Back"}], back_pressed.emit)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	rows.append(back)

@@ -44,7 +44,7 @@ func pc(owner: String) -> Node:
 	var seen := {"why": [], "lost": 0, "answers": [], "traffic": 0}
 	_seen[session] = seen
 	session.could_not_join.connect(func(why): seen.why.append(why))
-	session.lost_host.connect(func(): seen.lost += 1)
+	session.lost_host.connect(func(_was_on_purpose): seen.lost += 1)
 	session.answered.connect(func(_action, why): seen.answers.append(why))
 	session.traffic_moved.connect(func(_traffic): seen.traffic += 1)
 	return session

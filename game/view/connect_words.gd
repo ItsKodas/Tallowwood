@@ -4,6 +4,7 @@ extends RefCounted
 # Everything said about connecting: what went wrong and what to try, and what to send friends.
 
 const PORT_IN_USE := "This PC can't host yet. Another copy of the game is probably still open. Close it, then try again. If that doesn't help, restart the PC."
+const NOT_OPEN := "Friends can't join yet. Another copy of the game is probably still open on this PC. Close it, and this will sort itself out."
 const BAD_ADDRESS := "That doesn't look like an address. It should be four numbers with dots between them, like 26.12.34.56. Ask the host to press Copy and send it to you."
 const NO_ADDRESS := "Type the address the host gave you first. It's four numbers with dots between them, like 26.12.34.56."
 const NO_NAME := "Type your name first, so the others know who you are."

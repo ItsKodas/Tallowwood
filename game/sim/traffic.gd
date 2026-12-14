@@ -16,7 +16,7 @@ const READS_FROM := 32.0
 const GAP := 2.5
 const SPOTS := [0.0, 8.0, -8.0, 16.0]
 # Bumper to bumper in the lay-by.
-const LAYBY_GAP := 3.0
+const LAYBY_GAP := 4.0
 const IN_A_HURRY := 0.6
 const WANTS := 2
 const WALK := 2.1

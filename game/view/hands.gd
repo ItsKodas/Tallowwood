@@ -24,6 +24,7 @@ const MARK_OFF := Color("ff8a75")
 const HEIGHTS := {"gum": 3.6, "wattle": 1.9, "boulder": 0.9, "bush": 0.7, "sapling": 0.8}
 const BUILD_HEIGHT := 0.9
 const TOO_FAR_SECONDS := 1.5
+const LEAVE_BE_SECONDS := 0.5
 
 # Which slot of the hotbar is in my hand.
 var slot := 0
@@ -45,6 +46,8 @@ var _cell := Vector2i.ZERO
 var _why := ""
 var _last_placed := Vector2i(-99, -99)
 var _quiet_for := {}
+# Cells I've just finished off, that the host hasn't told me about yet: {cell: seconds to leave them be}.
+var _just_hit := {}
 var _ghost := MeshInstance3D.new()
 var _mark := MeshInstance3D.new()
 var _ghost_paint := ShaderMaterial.new()
@@ -133,6 +136,10 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		_quiet_for[text] -= seconds
 		if _quiet_for[text] <= 0.0:
 			_quiet_for.erase(text)
+	for cell in _just_hit.keys():
+		_just_hit[cell] -= seconds
+		if _just_hit[cell] <= 0.0:
+			_just_hit.erase(cell)
 	var bar := Session.my_bar()
 	var in_hand: Variant = bar[slot]
 	_folks.held = "" if in_hand == null else in_hand.item
@@ -190,7 +197,11 @@ func _step_working(seconds: float) -> void:
 		if target.has("id"):
 			Session.ask("hammer", {"id": target.id})
 		else:
-			Session.ask("swing", {"slot": slot, "cells": _swept(target.cell, tool)})
+			var cells := _swept(target.cell, tool)
+			for cell in cells:
+				if Session.state.wild.has(cell) and Session.state.dents.get(cell, 0) + 1 >= Things.WILD[Session.state.wild[cell]].hits:
+					_just_hit[cell] = LEAVE_BE_SECONDS
+			Session.ask("swing", {"slot": slot, "cells": cells})
 	if _swing <= 0.0 and not wants:
 		_folks.work = ""
 
@@ -211,12 +222,16 @@ func _pick(aim: Vector2, tool: String, only_ahead: bool) -> Dictionary:
 	if tool == "":
 		return best
 	for cell in Plot.cells(Rect2i(Vector2i(me.floor()), Vector2i.ONE).grow(ceili(Homestead.REACH))):
-		if Session.state.wild.has(cell) and tool in Things.WILD[Session.state.wild[cell]].tools and Plot.far_from(me, Rect2i(cell, Vector2i.ONE)) <= Homestead.REACH:
+		if _can_hit(cell, tool) and Plot.far_from(me, Rect2i(cell, Vector2i.ONE)) <= Homestead.REACH:
 			var score := _score(Vector2(cell) + Vector2.ONE * 0.5, HEIGHTS.get(Session.state.wild[cell], 0.4), ahead, only_ahead)
 			if score < best_score:
 				best_score = score
 				best = {"cell": cell}
 	return best
+
+
+func _can_hit(cell: Vector2i, tool: String) -> bool:
+	return Session.state.wild.has(cell) and not _just_hit.has(cell) and tool in Things.WILD[Session.state.wild[cell]].tools
 
 
 # The lowest is what's meant. Right under the pointer beats everything, and behind me doesn't count.
@@ -244,7 +259,7 @@ func _swept(cell: Vector2i, tool: String) -> Array:
 	if tool != Things.SCYTHE:
 		return out
 	var around := Plot.cells(Rect2i(cell, Vector2i.ONE).grow(1)).filter(func(one):
-		return (one != cell and Session.state.wild.has(one) and tool in Things.WILD[Session.state.wild[one]].tools
+		return (one != cell and _can_hit(one, tool)
 			and Vector2(one - cell).length() < SWEEPS_WITHIN and Plot.far_from(_folks.spot, Rect2i(one, Vector2i.ONE)) <= Homestead.REACH))
 	around.sort_custom(func(a, b): return (a - cell).length_squared() < (b - cell).length_squared())
 	return out + around.slice(0, Homestead.SWEEP - 1)

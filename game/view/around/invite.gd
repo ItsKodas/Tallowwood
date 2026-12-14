@@ -2,7 +2,7 @@ class_name Invite
 extends ChunkyPanel
 
 # The host's address, with a button that copies what to send friends. It looks again every few seconds, so turning the
-# VPN on after pressing Host is fine.
+# VPN on after pressing Host is fine. Opening this is also what lets friends join.
 
 const WIDTH := 270.0
 const LOOK_SECONDS := 3.0
@@ -27,14 +27,19 @@ func _ready() -> void:
 
 
 func show_addresses(found: Array[Dictionary]) -> void:
-	var is_alone: bool = Session.state.people.size() < 2
-	if _shown == [found, is_alone]:
+	if not Session.is_host():
 		return
-	_shown = [found, is_alone]
+	var is_open := Session.open_up() == OK
+	var is_alone: bool = Session.state.people.size() < 2
+	if _shown == [found, is_alone, is_open]:
+		return
+	_shown = [found, is_alone, is_open]
 	for row in _rows.get_children():
 		_rows.remove_child(row)
 		row.queue_free()
 	var rows := []
+	if not is_open:
+		rows.append(_small(ConnectWords.NOT_OPEN, PlainLook.RATINGS.poor))
 	if not PcAddresses.has_vpn(found):
 		rows.append(_small(ConnectWords.NO_VPN, PlainLook.RATINGS.poor))
 	for one in found.filter(func(each): return each.from != PcAddresses.SAME_HOUSE).slice(0, MOST_ADDRESSES):

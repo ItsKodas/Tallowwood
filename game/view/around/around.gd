@@ -141,14 +141,17 @@ func _host(save: Dictionary) -> void:
 	if not _knows_who_i_am():
 		return
 	_remember()
-	if not host((screen as Opening).look(), save):
+	var with_friends: bool = _way == Opening.COOP or save.get("state", {}).get("people", {}).size() > 1
+	if with_friends and _way != Opening.COOP and not host((screen as Opening).look(), save):
+		with_friends = false
+	if not Session.is_in() and not host((screen as Opening).look(), save, with_friends):
 		notice.say(ConnectWords.PORT_IN_USE, {"OK": func(): pass})
 
 
 # False if this PC can't.
-func host(look: Dictionary, save := {}) -> bool:
+func host(look: Dictionary, save := {}, is_open := true) -> bool:
 	_asked_look = look
-	return Session.host(look, save, port) == OK
+	return Session.host(look, save, port, is_open) == OK
 
 
 # What I typed is still there if I only pressed the wrong button. A blank name or half an address doesn't replace a good one.
@@ -210,7 +213,7 @@ func _on_joined(_position: Vector2, _facing: float) -> void:
 	_swap("")
 	if Session.me != _asked_look.name:
 		news.say("You're %s here." % Session.me, SOON)
-	if Session.is_host() and _way == Opening.COOP:
+	if Session.is_open():
 		news.say("Friends can join any time. Press Esc, then Invite friends.", SOON * 2.0)
 
 
@@ -233,6 +236,6 @@ func _on_keeping_changed(is_kept: bool) -> void:
 		news.say(KEPT_AGAIN)
 
 
-func _on_lost_host() -> void:
+func _on_lost_host(was_on_purpose: bool) -> void:
 	close_menu()
-	notice.say(ConnectWords.LOST_HOST, {"Try again": _try_to_join, "Back": open_way})
+	notice.say(ConnectWords.HOST_FINISHED if was_on_purpose else ConnectWords.LOST_HOST, {"Try again": _try_to_join, "Back": open_way})

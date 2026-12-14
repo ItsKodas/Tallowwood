@@ -13,7 +13,8 @@ signal answered(action: String, why: String)
 signal player_moved(player: String, place: Dictionary)
 signal traffic_moved(traffic: Dictionary)
 signal could_not_join(why: String)
-signal lost_host
+# was_on_purpose is true if the host closed the game, and false if the connection went.
+signal lost_host(was_on_purpose: bool)
 # The host's only: false while saving isn't working.
 signal keeping_changed(is_kept: bool)
 
@@ -22,6 +23,7 @@ const MOST_PLAYERS := 10
 const JOIN_SECONDS := 10.0
 const STRANGER_SECONDS := 5.0
 const PLACE_SECONDS := 1.0 / 15.0
+const PLACE_NUMBERS := 6
 const TRAFFIC_SECONDS := 0.1
 const SAVE_SECONDS := 120.0
 const SAVE_AGAIN_SECONDS := 10.0
@@ -29,6 +31,9 @@ const STRUGGLING_SECONDS := 3.0
 const MOST_CHANGES_AT_ONCE := 100
 # Goes up whenever an older save can't be read any more.
 const SAVE_FORMAT := 1
+# The last few mornings of each land are kept here too, in case an evening goes wrong.
+const EARLIER := "earlier/"
+const MORNINGS_KEPT := 3
 const SAVE_START := "land_"
 const SAVE_END := ".save"
 const FACING_CAMERA := -PI / 4.0
@@ -59,6 +64,7 @@ var _join_seconds_left := 0.0
 var _places := {}
 var _waits := {}
 var _quiet := 0.0
+var _port := PORT
 
 # The host's only.
 var _tokens := {}
@@ -98,14 +104,16 @@ func my_bar() -> Array:
 	return state.people[me].bar
 
 
-# Starts new land, or carries on from a save, and lets others in.
-func host(look: Dictionary, save := {}, port := PORT) -> Error:
+# Starts new land, or carries on from a save. Only lets others in if is_open, or once open_up() is called, so playing alone
+# needs no connection at all.
+func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 	leave()
 	var link := _new_link()
-	var error := link.host(port)
+	var error := link.host(port) if is_open else OK
 	if error != OK:
 		return error
 	_link = link
+	_port = port
 	if save.is_empty():
 		world = Homestead.start(randi())
 		_save_path = folder + SAVE_START + "%d" % (Time.get_unix_time_from_system() * 1000.0) + SAVE_END
@@ -122,6 +130,15 @@ func host(look: Dictionary, save := {}, port := PORT) -> Error:
 	world.take_changes()
 	joined.emit(_places[me].position, _places[me].facing)
 	return OK
+
+
+# For the host. Lets others join from now on.
+func open_up() -> Error:
+	return OK if _link.is_open() else _link.host(_port)
+
+
+func is_open() -> bool:
+	return is_host() and _link.is_open()
 
 
 # An error means the address can't be used at all. Otherwise joined or could_not_join follows.
@@ -209,6 +226,8 @@ func _step_host(seconds: float) -> void:
 		_waits.save = 0.0
 	if _is_time("save", seconds, SAVE_SECONDS):
 		save()
+		if state.day != day:
+			_keep_morning()
 
 
 func _tell_changes() -> void:
@@ -225,10 +244,30 @@ func _tell_everyone(kind: String, body: Dictionary) -> void:
 	_link.send(_peer_of.values().filter(func(peer): return peer != Link.HOST), kind, body)
 
 
-func _places_here() -> Dictionary:
-	var out := {}
+# Everyone's, as plain numbers, because it goes out so often. People and things go by where they are in their lists, which
+# are in the same order on every PC.
+func _places_here() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
 	for player in _peer_of:
-		out[player] = _places[player]
+		var place: Dictionary = _places[player]
+		out.append_array([
+			state.people.keys().find(player), place.position.x, place.position.y, place.facing, Things.ITEMS.keys().find(place.held), Messages.WORK.find(place.work),
+		])
+	return out
+
+
+# {player: place}, leaving out anyone I haven't been told about yet.
+static func places_from(numbers: PackedFloat32Array, people: Array) -> Dictionary:
+	var out := {}
+	for at in range(0, numbers.size() - PLACE_NUMBERS + 1, PLACE_NUMBERS):
+		var who := int(numbers[at])
+		if who < 0 or who >= people.size():
+			continue
+		var held := int(numbers[at + 4])
+		out[people[who]] = {
+			"position": Vector2(numbers[at + 1], numbers[at + 2]), "facing": numbers[at + 3],
+			"held": "" if held < 0 else Things.ITEMS.keys()[held], "work": Messages.WORK[int(numbers[at + 5])],
+		}
 	return out
 
 
@@ -299,6 +338,25 @@ func save() -> void:
 		keeping_changed.emit(_is_kept)
 
 
+# A copy of this morning, beside the last few.
+func _keep_morning() -> void:
+	var start := _save_path.get_file().trim_suffix(SAVE_END) + "_day_"
+	DirAccess.make_dir_recursive_absolute(folder + EARLIER)
+	DirAccess.copy_absolute(_save_path, folder + EARLIER + start + "%d" % state.day + SAVE_END)
+	DirAccess.remove_absolute(folder + EARLIER + start + "%d" % (state.day - MORNINGS_KEPT) + SAVE_END)
+
+
+# The latest morning kept of this save that can still be opened, or {}.
+func _earlier(name: String) -> Dictionary:
+	var best := {}
+	for file in DirAccess.get_files_at(folder + EARLIER) if DirAccess.dir_exists_absolute(folder + EARLIER) else PackedStringArray():
+		if file.begins_with(name.trim_suffix(SAVE_END) + "_day_"):
+			var found := Saves.read(folder + EARLIER + file)
+			if _is_usable(found) and found.saved_at > best.get("saved_at", 0.0):
+				best = found
+	return best
+
+
 # Everything that can be carried on, the latest first. Each is what host() takes.
 func saves() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -311,7 +369,9 @@ func saves() -> Array[Dictionary]:
 		if not name.ends_with(SAVE_END):
 			continue
 		var found := Saves.read(folder + name)
-		if _is_usable(found):
+		if not _is_usable(found):
+			found = _earlier(name)
+		if not found.is_empty():
 			out.append(found.merged({"path": folder + name}))
 		else:
 			skipped += 1
@@ -325,9 +385,14 @@ static func _is_usable(found: Dictionary) -> bool:
 	if not types.keys().all(func(field): return typeof(found.get(field)) == types[field]) or found.format != SAVE_FORMAT:
 		return false
 	var land: Dictionary = found.state
-	return (land.has_all(["number", "day", "hour", "money", "wild", "dents", "builds", "next_id", "people", "report"])
+	return (found.today.has_all(["sold", "gathered"]) and land.has_all(["number", "day", "hour", "money", "wild", "dents", "builds", "next_id", "people", "report"])
 		and land.wild.values().all(func(what): return Things.WILD.has(what)) and land.builds.values().all(func(build): return Things.BUILDS.has(build.what))
+		and land.people.values().all(func(person): return _are_goods(person.bar)) and land.builds.values().all(func(build): return _are_goods(build.get("slots", [])))
 		and found.places.has_all(land.people.keys()) and found.tokens.has_all(land.people.keys()))
+
+
+static func _are_goods(slots: Array) -> bool:
+	return slots.all(func(slot): return slot == null or Things.ITEMS.has(slot.item))
 
 
 # For someone who joined.
@@ -364,7 +429,7 @@ func _on_opened(peer: int) -> void:
 		_link.send([Link.HOST], "hello", {"version": version, "token": Saves.token(folder), "look": _my_look})
 
 
-func _on_closed(peer: int, _on_purpose: bool) -> void:
+func _on_closed(peer: int, on_purpose: bool) -> void:
 	if is_host():
 		_strangers.erase(peer)
 		var player: Variant = _peer_of.find_key(peer)
@@ -375,7 +440,7 @@ func _on_closed(peer: int, _on_purpose: bool) -> void:
 		_give_up(CANT_REACH)
 	else:
 		leave()
-		lost_host.emit()
+		lost_host.emit(on_purpose)
 
 
 func _on_arrived(peer: int, kind: String, body: Dictionary) -> void:
@@ -426,9 +491,11 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 		"answer":
 			answered.emit(body.action, body.why)
 		"places":
-			for player in body.places:
-				if player != me:
-					player_moved.emit(player, body.places[player])
+			if is_in():
+				var places := places_from(body.places, state.people.keys())
+				for player in places:
+					if player != me:
+						player_moved.emit(player, places[player])
 		"traffic":
 			traffic_moved.emit(body)
 

@@ -19,6 +19,8 @@ const SWING_SLACK := 0.14
 const CLOCK_SECONDS := 1.0
 # Everyone lies there this long before the night goes by.
 const NIGHT_SECONDS := 2.2
+# With at least half asleep, the clock goes this much faster, so nobody lies there waiting for long.
+const HURRY := 6.0
 const GROWS_BACK := 16
 const GROWS_AWAY_FROM_BUILDS := 2
 const SAPLING_GROWS := 0.3
@@ -53,6 +55,8 @@ var _swung := {}
 var _time := 0.0
 var _until_clock := 0.0
 var _asleep_for := 0.0
+# Who came after bedtime. They aren't sore for staying up.
+var _came_late := {}
 var _luck := RandomNumberGenerator.new()
 
 
@@ -120,12 +124,18 @@ func take_changes() -> Array[Dictionary]:
 func arrive(name: String, look: Dictionary) -> void:
 	var person: Dictionary = state.people.get(name, {"bar": Bag.starting_bar(), "sore_until": 0.0}).duplicate(true)
 	person.merge({"look": look, "asleep": false, "bed": 0, "here": true}, true)
+	var was_here: bool = state.people.get(name, {}).get("here", false)
 	change({"do": "person", "name": name, "person": person})
+	if state.hour >= Day.CAN_SLEEP_FROM:
+		_came_late[name] = true
+	if not was_here:
+		change({"do": "came", "name": name})
 
 
 func go_away(name: String) -> void:
-	if state.people.has(name):
+	if state.people.has(name) and state.people[name].here:
 		_set_person(name, {"here": false, "asleep": false, "bed": 0})
+		change({"do": "went", "name": name})
 	_spots.erase(name)
 
 
@@ -482,7 +492,7 @@ func tick(seconds: float) -> void:
 	_time += seconds
 	if people_here().is_empty():
 		return
-	state.hour += seconds / Day.SECONDS_AN_HOUR
+	state.hour += seconds / Day.SECONDS_AN_HOUR * (HURRY if is_hurrying(state) else 1.0)
 	_until_clock -= seconds
 	if _until_clock <= 0.0:
 		_until_clock = CLOCK_SECONDS
@@ -491,6 +501,13 @@ func tick(seconds: float) -> void:
 	_asleep_for = _asleep_for + seconds if people_here().all(func(name): return state.people[name].asleep) else 0.0
 	if state.hour >= Day.PASS_OUT or _asleep_for >= NIGHT_SECONDS:
 		end_day()
+
+
+# Whether the night's going by faster, because at least half of everyone here is asleep.
+static func is_hurrying(in_state: Dictionary) -> bool:
+	var here: Array = in_state.people.values().filter(func(person): return person.here)
+	var asleep := here.filter(func(person): return person.asleep).size()
+	return asleep > 0 and asleep * 2 >= here.size()
 
 
 func _lie_down(name: String, bed: int) -> String:
@@ -513,15 +530,44 @@ func end_day() -> void:
 	var passed_out := []
 	for name in people_here():
 		var person: Dictionary = state.people[name]
-		if not person.asleep:
+		var is_out: bool = not person.asleep and not _came_late.has(name)
+		if is_out:
 			passed_out.append(name)
-		var sore := Day.SORE_ALL_DAY if not person.asleep else 0.0 if person.bed != 0 else Day.SORE_AFTER_GROUND
+		var sore := Day.SORE_ALL_DAY if is_out else 0.0 if person.bed != 0 or not person.asleep else Day.SORE_AFTER_GROUND
 		_set_person(name, {"asleep": false, "bed": 0, "sore_until": sore})
+	_came_late.clear()
+	var stored_for := _look_after_the_absent()
 	_grow_overnight()
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
-	var report := today.merged({"day": state.day, "profit": earned, "passed_out": passed_out})
+	var report := today.merged({"day": state.day, "profit": earned, "passed_out": passed_out, "stored_for": stored_for})
 	today = _blank_day()
 	change({"do": "morning", "report": report})
+
+
+# Anyone away when the day ends has rested, and what they were carrying goes into storage where there's room, so it's there
+# for everyone. Gives whose did.
+func _look_after_the_absent() -> Array:
+	var out := []
+	for name in state.people:
+		var person: Dictionary = state.people[name]
+		if person.here:
+			continue
+		var bar: Array = person.bar.duplicate(true)
+		for id in state.builds:
+			var build: Dictionary = state.builds[id]
+			if not build.has("slots") or build.left > 0:
+				continue
+			var slots: Array = build.slots.duplicate(true)
+			for i in bar.size():
+				if bar[i] != null and takes(build.what, bar[i].item):
+					Bag.pour(bar, i, slots, bar[i].count)
+			if slots != build.slots:
+				_set_build(id, {"slots": slots})
+		if bar != person.bar:
+			out.append(name)
+		if bar != person.bar or person.sore_until > 0.0:
+			_set_person(name, {"bar": bar, "sore_until": 0.0})
+	return out
 
 
 func _grow_overnight() -> void:

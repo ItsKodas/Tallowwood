@@ -65,6 +65,10 @@ func join(address: String, port: int) -> Error:
 	return OK
 
 
+func is_open() -> bool:
+	return _is_open
+
+
 func close() -> void:
 	if not _is_open:
 		return
