@@ -4,14 +4,12 @@ extends Control
 signal fitted
 
 # The picture behind the title screen: the last sun on the Glass House Mountains, which slide slowly by, the
-# bush in front of them a little quicker, the sign with the game's name, and the highway. The window is always about
-# this many small pixels high, so it's laid out the same on every screen.
+# bush in front of them a little quicker, the sign with the game's name, and the highway. The window is always at
+# least this many small pixels high, so the sign stays clear of the mountains.
 
 const ROWS := 240.0
 # And never fewer across, or the buttons wouldn't fit.
 const COLUMNS := 275.0
-# A window nearly big enough for the next size up gets it.
-const NEARLY := 0.25
 const HOUR := 18.0
 # Everything up and down is in small pixels from the bottom.
 const LAND := 72
@@ -19,7 +17,7 @@ const ROAD_HIGH := 118
 const SIGN_FROM_TOP := 0.03
 # Small pixels a second.
 const CLOUD_SPEED := 1.2
-# The trees are low, so they never hide the mountains.
+# The trees are low, so they cross the foot of the mountains but never a summit.
 const STRIPS := {
 	"peaks": {"speed": 3.0, "cells": Vector2i(Peaks.LENGTH, Peaks.HIGH)},
 	"bush": {"speed": 9.0, "cells": Vector2i(840, 16), "each_unit": 3.0},
@@ -88,7 +86,7 @@ func step(seconds: float) -> void:
 
 
 static func size_of_each(window: Vector2) -> int:
-	return maxi(mini(floori(window.y / ROWS + NEARLY), floori(window.x / COLUMNS)), 1)
+	return maxi(mini(floori(window.y / ROWS), floori(window.x / COLUMNS)), 1)
 
 
 # How big a small pixel is in the units everything on the screen is laid out in.

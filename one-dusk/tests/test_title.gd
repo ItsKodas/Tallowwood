@@ -37,6 +37,15 @@ func test_going_back_keeps_what_i_typed(t):
 	await key(KEY_ESCAPE)
 	await press("Co-op")
 	t.eq([around.screen._name.text, around.screen.address()], ["Priya", "26.1.2.3"], "and the address")
+	type_name("")
+	around.screen._address.text = "junk!!"
+	await press("Back")
+	await press("Co-op")
+	t.eq([around.screen._name.text, around.screen.address()], ["Priya", "26.1.2.3"], "not swapped for nonsense")
+	around.screen._address.text = ""
+	await press("Back")
+	await press("Co-op")
+	t.eq(around.screen.address(), "", "though an address can be cleared")
 	await finish()
 
 func test_the_menu_song_plays_until_the_day_starts(t):
@@ -106,13 +115,15 @@ func test_the_stop_is_not_drawn_behind_the_title(t):
 
 func test_small_pixels_stay_whole_in_every_window(t):
 	# The last few are half of a screen, with the guide open beside the game.
-	for window in [[1280, 720, 3], [1280, 800, 3], [1920, 1080, 4], [2560, 1361, 5], [2560, 1440, 6], [3840, 2160, 9], [100, 100, 1],
+	for window in [[1280, 720, 3], [1280, 800, 3], [1440, 900, 3], [1600, 900, 3], [1920, 1080, 4], [2560, 1361, 5], [2560, 1440, 6], [3840, 2160, 9], [100, 100, 1],
 			[960, 1010, 3], [1280, 1370, 4], [640, 720, 2]]:
 		var each := TitleView.size_of_each(Vector2(window[0], window[1]))
 		t.eq(each, window[2], "%s" % [window])
 		if window[0] > 600:
 			var rows := ceili(float(window[1]) / each)
-			t.ok(rows > TitleView.ROAD_HIGH + TitleSign.size().y, "%s: room for the sign above the road" % [window])
+			var board_ends := roundi(rows * TitleView.SIGN_FROM_TOP) + TitleSign.size().y
+			var summit := rows - TitleView.LAND - roundi((Peaks.GROUND - 94.0) * Peaks.SCALE)
+			t.ok(board_ends <= summit + 1, "%s: the sign is above Tibrogargan, %d and %d" % [window, board_ends, summit])
 			t.ok(window[0] / each >= SignButton.CELLS.x * 3 + TitleScreen.BETWEEN * 2, "%s: room for the buttons" % [window])
 
 func test_every_sign_has_letters_for_its_words(t):
@@ -135,18 +146,17 @@ func test_the_mountains_keep_their_real_shapes(t):
 	t.eq(picture.get_size(), Vector2i(Peaks.LENGTH, Peaks.HIGH), "size")
 	for spot in [[200, 94, "Tibrogargan's top"], [178, 100, "the dip beside it"], [161, 100, "its other top"], [229, 118, "its shoulder"],
 			[129, 146, "its steep side"], [262, 145, "its other side"], [715, 118, "Beerwah's top"], [693, 137, "Beerwah's step"], [671, 153, "Beerwah's left"],
-			[755, 149, "Beerwah's right"], [881, 138, "Coonowrin's top"], [875, 151, "its wall"], [462, 163, "the ranges"]]:
+			[755, 149, "Beerwah's right"], [881, 138, "Coonowrin's top"], [877, 141, "its left side"], [885, 141, "its right side"], [462, 163, "the ranges"]]:
 		t.ok(absf(_top_of(picture, spot[0]) - spot[1]) < 4.0, "%s, at %s" % [spot[2], _top_of(picture, spot[0])])
 
 func test_there_is_always_a_mountain_to_see(t):
-	var wide := floori(1280.0 / TitleView.size_of_each(Vector2(1280, 720)))
 	var picture := Peaks.picture()
-	for gone in range(0, Peaks.LENGTH, 10):
-		var highest := 0
-		for column in wide:
-			var top := _top_of(picture, fposmod(gone + column, Peaks.LENGTH) / Peaks.SCALE)
-			highest = maxi(highest, roundi((Peaks.GROUND - top) * Peaks.SCALE))
-		t.ok(highest > TitleView.STRIPS.gums.cells.y + 10, "well above the trees after %d" % gone)
+	var highs := range(Peaks.LENGTH).map(func(column): return roundi((Peaks.GROUND - _top_of(picture, (column + 0.5) / Peaks.SCALE)) * Peaks.SCALE))
+	# How much is above the ranges and the hills. A half-screen window is the narrowest.
+	for wide in [427, 320]:
+		for gone in range(0, Peaks.LENGTH, 5):
+			var seen := range(wide).filter(func(column): return highs[(gone + column) % Peaks.LENGTH] > 35).size()
+			t.ok(seen > 0, "%d across, after %d" % [wide, gone])
 
 func test_the_skyline_joins_up_at_its_ends(t):
 	var picture := Peaks.picture()

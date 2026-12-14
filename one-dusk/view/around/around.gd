@@ -284,9 +284,15 @@ func host(look: Dictionary) -> bool:
 	return false
 
 
-# What I typed is still there if I only pressed the wrong button.
+# What I typed is still there if I only pressed the wrong button. A blank name or half an address doesn't replace a good one.
 func _back_to_title() -> void:
-	_remember()
+	var before := Remembered.read(Session.folder)
+	var look := (screen as Opening).look()
+	if look.name == "":
+		look.name = before.look.name
+	var typed := (screen as Opening).address().strip_edges()
+	var tidy := PcAddresses.tidy(typed)
+	Remembered.save(Session.folder, look, tidy if tidy != "" or typed == "" else before.address)
 	open()
 
 
