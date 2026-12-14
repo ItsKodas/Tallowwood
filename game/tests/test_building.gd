@@ -420,6 +420,7 @@ func test_no_starting_through_a_wall(t):
 
 func test_glass_over_a_gap(t):
 	begin()
+	land.change({"do": "piece", "at": here, "piece": {"what": "timber_floor", "drew": SAM, "built": SAM}})
 	land.change({"do": "piece", "at": wall, "piece": {"what": "timber_window", "drew": SAM, "built": SAM}})
 	var bar := Bag.empty(Things.BAR)
 	Bag.put(bar, "planks", 2)
@@ -430,8 +431,7 @@ func test_glass_over_a_gap(t):
 	bar = land.state.people[SAM].bar.duplicate(true)
 	Bag.put(bar, "glass", 1)
 	land.set_person(SAM, {"bar": bar})
-	for i in 6:
-		hit(wall)
+	t.eq(hit(wall), "", "")
 	t.eq(land.state.walls[wall].what, "timber_glass_window", "")
 	t.eq(Bag.count(land.state.people[SAM].bar, "glass"), 0, "that took the glass")
 	t.ok(Plot.blocked(land.state).edges.has(wall), "and nobody climbs through")

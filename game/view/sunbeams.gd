@@ -6,7 +6,7 @@ extends MeshInstance3D
 const LOWEST := 0.1
 const APART := 0.045
 # All of the sheets together, seen from above, at its thickest, and how much of that moonlight gets.
-const THICKNESS := 0.42
+const THICKNESS := 0.34
 const BY_MOON := 0.3
 
 var _paint := ShaderMaterial.new()
