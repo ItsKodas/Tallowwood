@@ -3,9 +3,11 @@ render_mode diffuse_lambert, specular_disabled;
 
 // For people, and what's in their hands. They never go thin.
 #include "block.gdshaderinc"
+// How much deeper colors come out than they were written.
+uniform float depth = 2.2;
 
 void vertex() {
-	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
+	COLOR.rgb = pow(COLOR.rgb, vec3(depth));
 }
 
 void fragment() {

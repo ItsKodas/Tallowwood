@@ -8,6 +8,7 @@ extends RefCounted
 static var kept := {}
 
 const VIVID := 0.62
+const PEOPLE_LIFT := 0.2
 
 var _points := PackedVector3Array()
 var _normals := PackedVector3Array()
@@ -33,6 +34,14 @@ static func vivid() -> ShaderMaterial:
 # For people, and for what's in their hands. It looks the same as vivid, but it never goes thin.
 static func person() -> ShaderMaterial:
 	return keep("person", _shaded.bind(preload("res://view/person.gdshader"), VIVID))
+
+
+# The same for skin, hair and clothes, whose colors come out much nearer to how they were picked.
+static func people() -> ShaderMaterial:
+	return keep("people", func():
+		var out := _shaded(preload("res://view/person.gdshader"), PEOPLE_LIFT)
+		out.set_shader_parameter("depth", 1.2)
+		return out)
 
 
 # For trees, whose leaves go thinner than their trunks. what is one of WildLook.THINS.
@@ -61,7 +70,7 @@ static func bright() -> StandardMaterial3D:
 
 # How bright every lamp and window is, from 0 to 1.
 static func light_lamps(brightness: float) -> void:
-	for material in [matte(), vivid(), person(), fine(), wild(), wild_fine()] + WildLook.THINS.keys().map(tree):
+	for material in [matte(), vivid(), person(), people(), fine(), wild(), wild_fine()] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("lamps", brightness)
 
 
@@ -188,10 +197,15 @@ func lump(middle: Vector3, size: Vector3, color: Color, sides := 7) -> Blocks:
 	return self
 
 
-func mesh(material: Material = matte()) -> ArrayMesh:
+# by makes it that much bigger each way.
+func mesh(material: Material = matte(), by := Vector3.ONE) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	if _points.is_empty():
 		return out
+	if by != Vector3.ONE:
+		for i in _points.size():
+			_points[i] *= by
+			_normals[i] = (_normals[i] / by).normalized()
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _points

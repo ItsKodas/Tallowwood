@@ -20,6 +20,11 @@ func _init(holder: Node3D, upper_long: float, lower_long: float) -> void:
 	holder.add_child(lower)
 
 
+func resize(upper_long: float, lower_long: float) -> void:
+	_upper_long = upper_long
+	_lower_long = lower_long
+
+
 # From the shoulder or hip to the hand or foot. bend is the way the elbow or knee points.
 func reach(from: Vector3, to: Vector3, bend: Vector3) -> void:
 	var off := to - from

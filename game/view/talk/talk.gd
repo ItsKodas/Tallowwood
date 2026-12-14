@@ -129,7 +129,7 @@ func _draw_board() -> void:
 	brush.box(Rect2(at, tag), PlainLook.HIGHLIGHT, Brush.DARK)
 	brush.words(name, at + tag / 2.0, Brush.WORDS + 1, Brush.DARK)
 	# Nobody's really here yet, so it can't be mistaken for a sale.
-	brush.words(PRACTICE, Vector2(_board.size.x / 2.0, 12.0), Brush.WORDS - 1, PlainLook.FAINT)
+	brush.words(PRACTICE, Vector2(_board.size.x / 2.0, 15.0), Brush.WORDS - 1, PlainLook.FAINT)
 	if not _line.has("says"):
 		return
 	var room := Vector2(OVERLAP + 16.0, 26.0)

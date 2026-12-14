@@ -10,14 +10,14 @@ extends RefCounted
 const STROLLS := 1.2
 const JOGS := 3.6
 # How far two steps take them, and for how much of that each foot's on the ground. Less than half and they leave it.
-const LONG := Vector2(0.8, 1.55)
+const LONG := Vector2(0.9, 1.68)
 const DOWN_FOR := Vector2(0.58, 0.32)
-const APART := Vector2(0.115, 0.075)
+const APART := Vector2(0.095, 0.065)
 const LIFTS := Vector2(0.07, 0.17)
 # The ankle, over the middle of the sole, and how far off the heel and the ball of the foot are.
 const ANKLE := 0.1
-const HEEL := 0.11
-const BALL := 0.12
+const HEEL := 0.08
+const BALL := 0.1
 # How much the toes are up as the heel lands, and down as they push off.
 const LANDS_AT := Vector2(0.32, 0.16)
 const LEAVES_AT := Vector2(0.65, 0.95)

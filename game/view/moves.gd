@@ -53,12 +53,12 @@ const SWINGS := {
 
 # With nothing going on. An axe hangs from near its head, and a scythe stands up, so nothing drags along the ground.
 const AT_REST := {
-	"axe": {"at": Vector3(-0.35, 0.47, 0.06), "along": Vector3(0.0, 0.12, 1.0), "edge": Vector3(0.0, -1.0, 0.12), "slide": 0.56},
-	"pickaxe": {"at": Vector3(-0.35, 0.47, 0.06), "along": Vector3(0.0, 0.12, 1.0), "edge": Vector3(0.0, -1.0, 0.12), "slide": 0.56},
-	"scythe": {"at": Vector3(-0.36, 0.62, 0.14), "along": Vector3(0.0, 1.0, -0.12), "edge": Vector3(-0.9, 0.0, 0.3), "slide": 0.52},
-	"hammer": {"at": Vector3(-0.33, 0.48, 0.06), "along": Vector3(0.0, -0.35, 1.0), "edge": Vector3(0.0, -1.0, -0.35), "slide": 0.1},
+	"axe": {"at": Vector3(-0.27, 0.47, 0.06), "along": Vector3(0.0, 0.12, 1.0), "edge": Vector3(0.0, -1.0, 0.12), "slide": 0.56},
+	"pickaxe": {"at": Vector3(-0.27, 0.47, 0.06), "along": Vector3(0.0, 0.12, 1.0), "edge": Vector3(0.0, -1.0, 0.12), "slide": 0.56},
+	"scythe": {"at": Vector3(-0.3, 0.62, 0.14), "along": Vector3(0.0, 1.0, -0.12), "edge": Vector3(-0.9, 0.0, 0.3), "slide": 0.52},
+	"hammer": {"at": Vector3(-0.26, 0.48, 0.06), "along": Vector3(0.0, -0.35, 1.0), "edge": Vector3(0.0, -1.0, -0.35), "slide": 0.1},
 }
-const STANDING := {"lean": 0.0, "twist": 0.0, "drop": 0.0, "at": Vector3(-0.31, 0.46, 0.04), "along": Vector3(0.0, 0.0, 1.0), "edge": Vector3(0.0, -1.0, 0.0), "slide": 0.0}
+const STANDING := {"lean": 0.0, "twist": 0.0, "drop": 0.0, "at": Vector3(-0.25, 0.46, 0.04), "along": Vector3(0.0, 0.0, 1.0), "edge": Vector3(0.0, -1.0, 0.0), "slide": 0.0}
 
 
 static func resting(tool: String) -> Dictionary:

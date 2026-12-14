@@ -11,7 +11,7 @@ const CLEARS_IN := 0.25
 const REACH := 10.5
 const ASIDE := 2.6
 # On someone standing: how far to the right on the screen, and how high. Their head's first.
-const STANDING := [Vector2(-0.12, 1.08), Vector2(0.12, 1.08), Vector2(-0.17, 0.72), Vector2(0.17, 0.72), Vector2(0.0, 0.42)]
+const STANDING := [Vector2(-0.11, 1.22), Vector2(0.11, 1.22), Vector2(-0.16, 0.82), Vector2(0.16, 0.82), Vector2(0.0, 0.42)]
 const HEAD := 2
 # How many of those have to be covered before anything goes thin. It stays thin until fewer than this many are.
 const HIDDEN_FROM := 4
