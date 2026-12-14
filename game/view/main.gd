@@ -74,7 +74,9 @@ func _ready() -> void:
 		screen.world.add_child(part)
 	for part in [folks, _builds, _highway]:
 		part.sees = _houses.shows
-	_hiding = Hiding.new([_wild.before, _builds.before, _houses.before, _highway.before])
+	# From indoors, what's outside never covers anyone. See cutaway.gdshaderinc.
+	var outside := func(before: Callable) -> Callable: return func(spot): return [] if is_indoors() else before.call(spot)
+	_hiding = Hiding.new([outside.call(_wild.before), _builds.before, _houses.before, outside.call(_highway.before)])
 	_overlay = Overlay.new(self)
 	_night.color = DARK
 	_night.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -91,6 +93,7 @@ func _ready() -> void:
 	Session.answered.connect(func(_action, why): hands.hear_answer(why))
 	Session.player_moved.connect(folks.hear)
 	Session.traffic_moved.connect(_highway.hear)
+	folks.vehicles = _highway.in_the_way
 	hands.said.connect(func(text):
 		around.news.say(text, 2.5, News.WARNING)
 		_sounds.play("cant"))
@@ -142,9 +145,8 @@ func _process(delta: float) -> void:
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.light.lamps, folks.spot)
 		_highway.step(delta, _sky.light.lamps)
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots())
-		_wild.visible = _houses.inside.is_empty()
-		_wishes.visible = _wild.visible
-		screen.darken(_houses.inside_picture, is_indoors(), _houses.dip, folks.places().values() + _highway.spots().filter(can_see) if is_indoors() else [])
+		_wishes.visible = _houses.shut < 1.0
+		screen.darken(_houses.inside_picture, _houses.outlook, smoothstep(0.0, 1.0, _houses.shut), folks.places().values() + _highway.spots().filter(_houses.shows))
 		_hiding.step(delta, _in_the_open(folks.seen_spots()))
 		_sounds.ears = folks.spot if arrival == null else arrival.eye
 		_land_sounds.step(delta, state.hour)
@@ -583,7 +585,7 @@ func _place_panel() -> void:
 	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO)
 	hud.make_way(panel.size.x + Hud.GAP if panel is BuildMenu else 0.0)
 	if panel is BuildMenu:
-		panel.position = Vector2(Hud.MARGIN, maxf(roundf((room.y - panel.tallest()) / 2.0), 0.0))
+		panel.position = Vector2(Hud.MARGIN, maxf(roundf((room.y - panel.tallest()) / 2.0), Hud.MARGIN))
 		return
 	# Always from the same place, and it only grows downwards, so what's under the mouse never moves.
 	if panel is CraftPanel or panel is RoofPanel:

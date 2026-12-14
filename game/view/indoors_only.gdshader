@@ -1,14 +1,16 @@
 shader_type spatial;
 render_mode unshaded, blend_mul, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled, cull_disabled;
 
-// While I'm inside a building, the land around it is black. inside has a white pixel for every tile of it.
+// While I'm inside a building, the land around it is black, apart from what I can see out of the windows and any open door.
+// inside has a white pixel for every tile of the building, and outlook is how far I can see each way round: see Outlook.
 uniform sampler2D depths : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D inside : filter_nearest, repeat_disable, hint_default_white;
-uniform float is_inside = 0.0;
-// The moment of dark on the way through the door.
-uniform float dip = 0.0;
-// The walls stand this far over the edge.
+#include "outlook.gdshaderinc"
+// How far indoors I am, from 0 to 1.
+uniform float shut = 0.0;
+// The walls stand this far over the edge, and the ground at the foot of them shows this far out.
 const float WALLS = 0.19;
+const float FOOT = 0.1;
 
 // Everyone who's in sight, all of them down to their feet, and how far round each.
 uniform vec2 people[16];
@@ -35,14 +37,13 @@ void vertex() {
 }
 
 void fragment() {
-	float light = 1.0 - dip;
-	if (is_inside > 0.5) {
-		vec4 seen = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depths, SCREEN_UV).x * 2.0 - 1.0, 1.0);
-		vec3 spot = (INV_VIEW_MATRIX * vec4(seen.xyz / seen.w, 1.0)).xyz;
-		vec2 at = spot.xz;
-		if (!is_tile(at + vec2(WALLS)) && !is_tile(at - vec2(WALLS)) && !is_tile(at + vec2(WALLS, -WALLS)) && !is_tile(at + vec2(-WALLS, WALLS)) && !is_someone(spot)) {
-			light = 0.0;
-		}
+	vec4 seen = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depths, SCREEN_UV).x * 2.0 - 1.0, 1.0);
+	vec3 spot = (INV_VIEW_MATRIX * vec4(seen.xyz / seen.w, 1.0)).xyz;
+	vec2 at = spot.xz;
+	float edge = spot.y < 0.03 ? FOOT : WALLS;
+	float light = 1.0;
+	if (!is_tile(at + vec2(edge)) && !is_tile(at - vec2(edge)) && !is_tile(at + vec2(edge, -edge)) && !is_tile(at + vec2(-edge, edge)) && !is_someone(spot)) {
+		light = mix(1.0, seen_from_here(at), shut);
 	}
 	ALBEDO = vec3(light);
 }

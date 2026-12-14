@@ -73,14 +73,18 @@ func look_at_spot(spot: Vector3) -> void:
 
 # For being inside a building. See indoors_only.gdshader.
 # people is where everyone is who I can see, so nobody's cut in half in the doorway.
-func darken(inside: Texture2D, is_inside: bool, dip: float, people: Array) -> void:
-	_dark.visible = is_inside or dip > 0.0
+# shut is how far in I am, from 0 to 1.
+func darken(inside: Texture2D, outlook: Outlook, shut: float, people: Array) -> void:
+	_dark.visible = shut > 0.0
+	if not _dark.visible:
+		return
 	var paint: ShaderMaterial = _dark.material_override
 	paint.set_shader_parameter("inside", inside)
 	paint.set_shader_parameter("people", PackedVector2Array(people.slice(0, MOST_PEOPLE)))
 	paint.set_shader_parameter("how_many", mini(people.size(), MOST_PEOPLE))
-	paint.set_shader_parameter("is_inside", 1.0 if is_inside else 0.0)
-	paint.set_shader_parameter("dip", smoothstep(0.0, 1.0, dip))
+	paint.set_shader_parameter("outlook", outlook.picture)
+	paint.set_shader_parameter("eye", outlook.eye)
+	paint.set_shader_parameter("shut", shut)
 
 
 # The spot this high up that's under a place in the window, on the map.

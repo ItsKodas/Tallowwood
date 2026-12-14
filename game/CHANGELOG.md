@@ -34,8 +34,11 @@ one you've got.
 - The bench says what your plans still need, and makes it in one click.
 - Plan anything else from the build menu too, when you don't have what it takes yet.
 - Doors show which way they open before you draw one, and R changes it. Click a door to keep it open, and again to shut it.
-- Buildings can have roofs. Close in the walls, get the hammer out, point at the building and press E to choose one. Inside,
-  the roof goes and so does everything outdoors.
+- Two doors side by side make a double door, and path corners join up.
+- Buildings can have roofs. Close in the walls, get the hammer out, point at the building and press F to choose one. As you go
+  in, the roof fades away and so does everything you can't see from there. Look out through windows and open doors.
+- Nobody can walk through a car. Drivers park where nobody's standing if they can, and otherwise you're nudged aside.
+- Hold Shift to walk instead of jogging.
 - Windows: gaps in a wall over a ledge, which join up side by side.
 - Ctrl and scroll zooms.
 - Trees come down faster and leave a stump, with the last of the wood in it. Chop that out before you build there.

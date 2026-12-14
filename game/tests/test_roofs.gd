@@ -137,15 +137,23 @@ func test_going_in_and_out(t):
 	var stand := func(spot: Vector2) -> Array:
 		for i in 20:
 			houses.step(0.05, spot, [spot])
-		return [houses.inside.size(), houses.dip]
+		return [houses.inside.size(), houses.shut]
 	t.eq(stand.call(Vector2(23.5, 2.5)), [0, 0.0], "outside")
-	t.eq(stand.call(Vector2(23.5, 4.5)), [6, 0.0], "in through the door")
-	t.eq([houses.shows(Vector2(23.5, 2.5)), houses.can_point_at(Vector2i(23, 2)), houses.can_point_at(INSIDE)], [false, false, true], "only the inside is there")
+	t.eq(stand.call(Vector2(23.5, 4.5)), [6, 1.0], "in through the door")
+	t.eq([houses.shows(Vector2(23.5, 1.5)), houses.shows(Vector2(28.5, 5.0))], [true, false], "out through the open door, and not through a wall")
+	t.eq(stand.call(Vector2(24.5, 5.5)), [6, 1.0], "")
+	t.eq([houses.shows(Vector2(23.5, 2.5)), houses.can_point_at(Vector2i(23, 2)), houses.can_point_at(INSIDE)], [false, false, true], "with the door shut, only the inside is there")
 	houses.step(0.05, Vector2(24.5, 5.5), [])
 	houses.change()
 	houses.step(0.05, Vector2(24.5, 5.5), [])
-	t.eq(houses.dip, 0.0, "it doesn't go dark because someone built something")
+	t.eq(houses.shut, 1.0, "it doesn't go dark because someone built something")
 	t.eq(stand.call(Vector2(23.5, 2.5)), [0, 0.0], "and out again")
+	# A window, seen from straight across the room.
+	wall(Edges.between(Vector2i(24, 4), Vector2i(25, 4)), "timber_window")
+	houses.change()
+	t.eq(stand.call(Vector2(22.5, 4.5)), [6, 1.0], "")
+	t.eq([Vector2(29.0, 4.5), Vector2(29.0, 5.4), Vector2(29.0, 7.5), Vector2(29.0, 1.5), Vector2(45.0, 4.5)].map(houses.shows), [true, true, false, false, false], "a cone, and only so far")
+	stand.call(Vector2(23.5, 2.5))
 	var roof: Node3D = houses._roofs[0].node
 	wall(Vector2i(60, 41))
 	houses.change()

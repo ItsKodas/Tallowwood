@@ -48,6 +48,8 @@ var is_thinking := false
 var shows_me := true
 # Whether what's at a spot is drawn. See Houses.shows().
 var sees := func(_at: Vector2) -> bool: return true
+# What's on the road that I can't walk through. See Highway.in_the_way().
+var vehicles := func() -> Array: return []
 var shows_ring := true
 
 var _people := {}
@@ -289,7 +291,10 @@ func step(seconds: float) -> void:
 	if not _people.has(Session.me):
 		return
 	if not is_asleep():
+		var was := spot
 		_walk(minf(seconds, LONGEST_STEP))
+		if not is_seated() and shows_me:
+			spot = Walking.round_vehicles(was, spot, minf(seconds, LONGEST_STEP), vehicles.call(), blocked())
 	Session.move(spot, facing, held, Messages.THINKS if is_thinking and work == "" else work)
 	_people[Session.me].manner.is_thinking = is_thinking and work == ""
 	_people[Session.me].carry(held, held_count)
@@ -398,7 +403,7 @@ func _walk(seconds: float) -> void:
 	var direction := Iso.map_direction(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
 	if direction == Vector2.ZERO:
 		return
-	spot = Walking.step(spot, direction, seconds, blocked())
+	spot = Walking.step(spot, direction, seconds, blocked(), Walking.STROLL if Input.is_action_pressed("walk") else Walking.SPEED)
 	if work == "":
 		facing = lerp_angle(facing, direction.angle(), 1.0 - exp(-TURN_SPEED * seconds))
 

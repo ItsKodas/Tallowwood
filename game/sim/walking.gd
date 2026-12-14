@@ -4,15 +4,20 @@ extends RefCounted
 # Getting about on foot, round anything solid.
 
 const SPEED := 3.6
+# With Shift held.
+const STROLL := 1.75
 # Half as wide as a person, for bumping into things.
 const ELBOW := 0.28
 const CLOSE := 0.001
+# How fast someone's moved out of a vehicle's way, and how many seconds before it's there.
+const NUDGE_SPEED := 3.4
+const NUDGES_AHEAD := 0.5
 # However long the window froze, nobody gets further than this in one go. Less than a cell, so nothing can be jumped.
 const LONGEST_STEP := 0.3
 
 
-static func step(spot: Vector2, direction: Vector2, seconds: float, blocked: Obstacles) -> Vector2:
-	var move := _through_door(spot, (direction * SPEED * seconds).limit_length(LONGEST_STEP), blocked)
+static func step(spot: Vector2, direction: Vector2, seconds: float, blocked: Obstacles, speed := SPEED) -> Vector2:
+	var move := _through_door(spot, (direction * speed * seconds).limit_length(LONGEST_STEP), blocked)
 	var before := spot
 	for axis in [Vector2.AXIS_X, Vector2.AXIS_Y]:
 		var next := spot
@@ -90,6 +95,32 @@ static func _walls_at(spot: Vector2, blocked: Obstacles) -> Array[Rect2]:
 				if wall.intersects(body):
 					out.append(wall)
 	return out
+
+
+# Vehicles are as solid as anything when someone walks up to one. One that's coming moves them gently aside, off the road,
+# from a moment before it gets there. was is where they stood before they walked to spot, and vehicles are from Highway.
+static func round_vehicles(was: Vector2, spot: Vector2, seconds: float, vehicles: Array, blocked: Obstacles) -> Vector2:
+	for one in vehicles:
+		var box: Box = one.box
+		if one.speed > 0.0:
+			var ahead: float = one.speed * NUDGES_AHEAD
+			var all := Box.of(box.middle + Vector2.from_angle(box.angle) * ahead / 2.0, box.half * 2.0 + Vector2(ahead, 0.0), box.angle)
+			if all.far_from(spot) < ELBOW:
+				var aside := spot + Vector2.DOWN * NUDGE_SPEED * seconds
+				if is_free(aside, blocked):
+					spot = aside
+		var near := box.nearest(spot)
+		var far := spot.distance_to(near)
+		if far >= ELBOW:
+			continue
+		if box.far_from(was) >= ELBOW - CLOSE * 2.0 and far > 0.0:
+			# Along the side of it.
+			var out := near + (spot - near) / far * ELBOW
+			spot = out if is_free(out, blocked) and box.far_from(out) >= ELBOW - CLOSE else was
+		elif one.speed <= 0.0:
+			# It stopped on them, or they came in beside it.
+			spot = spot + Vector2.DOWN * NUDGE_SPEED * seconds
+	return spot
 
 
 static func is_free(spot: Vector2, blocked: Obstacles) -> bool:

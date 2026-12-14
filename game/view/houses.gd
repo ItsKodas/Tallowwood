@@ -9,8 +9,11 @@ signal door_moved(at: Vector2, is_opening: bool)
 const OPENS_WITHIN := 0.95
 # This close to the edge of a tile still counts as either side of it.
 const DOORWAY := 0.15
-const DIPS_IN := 0.1
-const COMES_BACK_IN := 0.16
+# How many seconds it takes for what's outside to go dark, and to come back.
+const DARKENS_IN := 0.55
+const LIGHTENS_IN := 0.7
+# An open door that's this far along doesn't stop anyone seeing past it.
+const WIDE_OPEN := 0.97
 const SWING_SPEED := 9.0
 # Closed by hand, a door stays shut until everyone's moved off, or someone's this close to the middle of it.
 const GOES_THROUGH := 0.5
@@ -26,10 +29,13 @@ var _is_old := false
 var _my_cell := Vector2i(-99, -99)
 var _my_building := {}
 var _has_new_walls := false
-# The roofed building I'm in, or {} outdoors. Nothing outside it is drawn, and it changes while the picture's gone dark for a
-# moment. dip is how dark that is, from 0 to 1.
+# The roofed building I'm in, or {} outdoors. Everything that can't be seen from in there fades to black, and shut is how far
+# that's got, from 0 to 1.
 var inside := {}
-var dip := 0.0
+var shut := 0.0
+var outlook := Outlook.new()
+# Every wall that can't be seen through. null when it needs working out again.
+var _opaque: Variant = null
 var inside_picture := ImageTexture.create_from_image(Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8))
 var _goes_to := {}
 var _has_come := false
@@ -58,6 +64,7 @@ func show_all(state: Dictionary) -> void:
 func change() -> void:
 	_is_old = true
 	_has_new_walls = true
+	_opaque = null
 
 
 # Once a frame. people is where everyone is who could open a door.
@@ -94,6 +101,30 @@ func step(seconds: float, me: Vector2, people: Array) -> void:
 		if door.is_heard and (wants == 1.0 and was <= SHUT_AT and door.open > SHUT_AT or wants == 0.0 and was > SHUT_AT and door.open <= SHUT_AT):
 			door_moved.emit(middle, wants == 1.0)
 		door.hinge.rotation.y = door.turn + door.opens * door.open
+	if shut > 0.0:
+		_look_out(me)
+	Blocks.cut_away(inside_picture, outlook, smoothstep(0.0, 1.0, shut))
+
+
+# Doors block less of the view the further open they are, from the side they open first.
+func _look_out(me: Vector2) -> void:
+	if _opaque == null:
+		_opaque = PackedVector2Array()
+		for edge in _state.walls:
+			var what: String = _state.walls[edge].what
+			if what != "door" and not what.ends_with("_window"):
+				_opaque.append_array(Outlook.ends(edge))
+	var walls: PackedVector2Array = _opaque.duplicate()
+	for edge in _doors:
+		var door: Dictionary = _doors[edge]
+		if door.open < WIDE_OPEN:
+			var ends := Outlook.ends(edge)
+			var hinge := Vector2(door.at.x, door.at.z)
+			if ends[0].distance_squared_to(hinge) > ends[1].distance_squared_to(hinge):
+				ends.reverse()
+			ends[1] = ends[0].lerp(ends[1], 1.0 - door.open)
+			walls.append_array(ends)
+	outlook.look(me, walls)
 
 
 func _show_indoors() -> void:
@@ -133,16 +164,17 @@ func _go_inside(seconds: float, me: Vector2) -> void:
 		var is_roofed: bool = _state.get("roofs", {}).has(cell)
 		if is_roofed and not _goes_to.has(cell) or not is_roofed and not _goes_to.is_empty():
 			_goes_to = Roofs.under(_state, cell)
+	# Not by their hashes, which go by the order they were found in.
+	if not _has_come or _goes_to != inside:
+		_change_sides()
+	var was := shut
 	if not _has_come:
 		_has_come = true
-		_change_sides()
-	# Not by their hashes, which go by the order they were found in.
-	elif _goes_to != inside:
-		dip = minf(dip + seconds / DIPS_IN, 1.0)
-		if dip == 1.0:
-			_change_sides()
+		shut = 0.0 if inside.is_empty() else 1.0
 	else:
-		dip = maxf(dip - seconds / COMES_BACK_IN, 0.0)
+		shut = move_toward(shut, 0.0 if inside.is_empty() else 1.0, seconds / (LIGHTENS_IN if inside.is_empty() else DARKENS_IN))
+	if was != shut and (was == 1.0 or shut == 1.0):
+		_show_roofs()
 
 
 func _change_sides() -> void:
@@ -150,20 +182,26 @@ func _change_sides() -> void:
 	_is_old = true
 	_my_cell = Vector2i(-99, -99)
 	_my_building = {}
+	# On the way out it stays as it was, until all of the dark has gone.
+	if inside.is_empty():
+		return
 	var picture := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
 	for cell in inside:
 		picture.set_pixelv(cell, Color.WHITE)
 	inside_picture.update(picture)
 
 
-# Whether what's here is drawn at all. Outdoors everything is, though a roof might be in the way.
-func shows(at: Vector2) -> bool:
-	return inside.is_empty() or [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)].any(func(way): return inside.has(Vector2i((at + way * DOORWAY).floor())))
+# Whether any of what's here is drawn. Outdoors everything is, though a roof might be in the way. reach is how far it goes from
+# the middle.
+func shows(at: Vector2, reach := 0.25) -> bool:
+	if shut < 0.5 or [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)].any(func(way): return inside.has(Vector2i((at + way * DOORWAY).floor()))):
+		return true
+	return outlook.sees(at, reach)
 
 
-# Whether I could point at what's on this tile: not under a roof that's on, or outside while I'm in.
+# Whether I could point at what's on this tile: not under a roof that's on, or out of sight while I'm in.
 func can_point_at(cell: Vector2i) -> bool:
-	return inside.has(cell) if not inside.is_empty() else not _state.get("roofs", {}).has(cell)
+	return inside.has(cell) or not _state.get("roofs", {}).has(cell) and (inside.is_empty() or outlook.sees(Vector2(cell) + Vector2.ONE * 0.5, 0.3))
 
 
 # With a roof on, only the walls that face the camera can be pointed at.
@@ -226,7 +264,7 @@ func before(spot: Vector2) -> Array:
 				out.append([PieceLook.mesh(_state.walls[edge].what, is_low(edge), _joins(edge, _state.walls[edge].what)), PieceLook.standing(edge)])
 				if _state.walls[edge].what == "door" and _doors.has(edge):
 					out.append([_doors[edge].hinge.mesh, _doors[edge].hinge.transform])
-	for roof in _roofs:
+	for roof in _roofs if inside.is_empty() else []:
 		if roof.node.visible and roof.cells.keys().any(func(cell): return Hiding.could_cover(Vector2(cell) + Vector2.ONE * 0.5, spot)):
 			out.append([roof.top, Transform3D.IDENTITY])
 	return out
@@ -237,21 +275,13 @@ func _fill() -> void:
 	for cell in _state.floors:
 		stands.get_or_add([_state.floors[cell].what, false, false, 0], []).append(PieceLook.standing(Edges.of_cell(cell)))
 	for edge in _state.walls:
-		if not _is_drawn(edge):
-			continue
 		stands.get_or_add([_state.walls[edge].what, hides(edge, _my_building), false, _joins(edge, _state.walls[edge].what)], []).append(PieceLook.standing(edge))
 	for at in _state.plans:
-		if Edges.is_edge(at) and not _is_drawn(at):
-			continue
 		stands.get_or_add([_state.plans[at].what, is_low(at), true, _joins(at, _state.plans[at].what)], []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
 	for look in _drawn.keys() + stands.keys():
 		_put(look, stands.get(look, []))
 	_hang_doors()
 	_put_roofs()
-
-
-func _is_drawn(edge: Vector2i) -> bool:
-	return inside.is_empty() or Edges.sides(edge).any(func(cell): return inside.has(cell))
 
 
 # One for each stretch that's all the same. They're only made again when they've changed.
@@ -282,11 +312,17 @@ func _put_roofs() -> void:
 			old.erase(same[0])
 		# From inside, one that's being chosen only shows as a plan, or it'd be in the way.
 		var last: Dictionary = _roofs.back()
-		last.node.visible = inside.is_empty() or last.is_preview
 		for part in last.node.get_children():
 			part.material_override = plan_paint() if last.is_preview and last.cells.has(_my_cell) else null
 	for one in old:
 		one.node.queue_free()
+	_show_roofs()
+
+
+# The one over my head goes once there's nothing left of it to see.
+func _show_roofs() -> void:
+	for roof in _roofs:
+		roof.node.visible = shut < 1.0 or roof.is_preview or not roof.cells.keys().any(func(cell): return inside.has(cell))
 
 
 func _make_roof(one: Dictionary) -> Dictionary:
@@ -340,5 +376,4 @@ func _hang_doors() -> void:
 		_doors[edge].merge(PieceLook.hang(edge, _state.walls[edge].get("way", 0), joins), true)
 		_doors[edge].merge({"other": other, "is_heard": other == null or edge < other}, true)
 		_doors[edge].hinge.position = _doors[edge].at
-		_doors[edge].hinge.visible = _is_drawn(edge)
 		_doors[edge].hinge.mesh = PieceLook.leaf(hides(edge, _my_building), joins != 0)

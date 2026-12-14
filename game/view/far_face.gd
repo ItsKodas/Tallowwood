@@ -34,7 +34,8 @@ const FACES := {
 }
 
 # Each is drawn four times, from far off to close up. K is dark, G a glint, W white, D an eyelid, E lashes, B brow, L lips, l softer ones,
-# M inside the mouth, T tongue and N nose. An open eye has a lid across the top, or it stares. Eyes and brows are both of a pair as they're seen, with a space for the nose.
+# M inside the mouth, T tongue and N nose. An open eye has a lid across the top, or it stares. It's barely darker than the skin,
+# because a dark line under a fringe is a frown, and so are dark parts that are close together. Eyes and brows are both of a pair as they're seen, with a space for the nose.
 const BROWS := {
 	"flat": [[], [], ["BB BB", ".. .."], ["BBB BBB", "... ...", "... ..."]],
 	"low": [[], [], ["BB BB"], ["BBB BBB"]],
@@ -43,13 +44,13 @@ const BROWS := {
 	"cocked": [[], [], ["BB ..", ".. BB"], ["BBB ...", "... BBB"]],
 }
 const EYES := {
-	"open": [["K K"], ["WK KW"], ["EE EE", "WK KW"], ["EEE EEE", "WKW WKW", "... ..."]],
+	"open": [["K K"], ["KW WK"], ["DD DD", "KW WK"], ["EEE EEE", "WKW WKW", "... ..."]],
 	# The same, where the skin's so dark that plain dark ones would be lost.
-	"bright": [["W W"], ["WK KW"], ["EE EE", "WK KW"], ["EEE EEE", "WKW WKW", "... ..."]],
-	"left": [["K K"], ["KW KW"], ["EE EE", "KW KW"], ["EEE EEE", "KWW KWW", "... ..."]],
-	"right": [["K K"], ["WK WK"], ["EE EE", "WK WK"], ["EEE EEE", "WWK WWK", "... ..."]],
+	"bright": [["W W"], ["KW WK"], ["DD DD", "KW WK"], ["EEE EEE", "WKW WKW", "... ..."]],
+	"left": [["K K"], ["KW KW"], ["DD DD", "KW KW"], ["EEE EEE", "KWW KWW", "... ..."]],
+	"right": [["K K"], ["WK WK"], ["DD DD", "WK WK"], ["EEE EEE", "WWK WWK", "... ..."]],
 	"up": [["K K"], ["WK WK"], ["WK WK", "WW WW"], ["EEE EEE", "WWK WWK", "WWW WWW"]],
-	"half": [["K K"], ["WK KW"], ["EE EE", "DK KD"], ["DDD DDD", "EEE EEE", "DKW WKD"]],
+	"half": [["K K"], ["KW WK"], ["EE EE", "KD DK"], ["DDD DDD", "EEE EEE", "DKW WKD"]],
 	"squint": [["K K"], ["WK KW"], [".. ..", "WK KW"], ["... ...", "EEE EEE", "WKW WKW"]],
 	"glad": [["K K"], ["D D"], ["KK KK", ".. .."], [".K. .K.", "K.K K.K", "... ..."]],
 	"shut": [["D D"], ["D D"], [".. ..", "KK KK"], ["... ...", "KKK KKK", "... ..."]],
@@ -110,7 +111,7 @@ static func _make(look: Dictionary, by: Vector3, how: Dictionary, eyes: String) 
 	var lips := skin.lerp(Color("8a3b34"), 0.62) if look.gender == "male" else skin.lerp(Color("b8574c"), 0.68)
 	if eyes == "open" and skin.get_luminance() < DARK_SKIN:
 		eyes = "bright"
-	var drawing := _Drawing.new({"K": Figure.INK, "G": Figure.TEETH, "W": Figure.TEETH, "D": skin.darkened(0.16), "E": skin.lerp(Figure.INK, 0.55), "B": PlainLook.hair(look).darkened(0.25), "L": lips, "l": lips.lerp(skin, 0.45),
+	var drawing := _Drawing.new({"K": Figure.INK, "G": Figure.TEETH, "W": Figure.TEETH, "D": skin.darkened(0.16), "E": skin.lerp(Figure.INK, 0.4), "B": PlainLook.hair(look).darkened(0.25), "L": lips, "l": lips.lerp(skin, 0.45),
 		"M": Figure.MOUTH_DARK, "T": TONGUE, "N": skin.darkened(0.14)})
 	for size in 4:
 		for side in [-1, 1]:

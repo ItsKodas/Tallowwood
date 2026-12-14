@@ -12,6 +12,10 @@ const BACK_WHEELS := {"car": -0.58, "ute": -0.62, "caravan": 0.38, "semi": 0.84}
 const HITCH := {"caravan": 0.0, "semi": 0.84}
 const TRAILER_WHEELS := {"caravan": -1.14, "semi": -1.86}
 
+# For what tows: where the back of the front half is, and where the back of the trailer is from its hitch.
+const TOWS_FROM := {"caravan": 0.0, "semi": 0.7}
+const TRAILER_BACK := {"caravan": -1.99, "semi": -3.35}
+
 const TYRE := Color("2f2530")
 const GLASS := Color("6a92bf")
 const CHROME := Color("cbe0dc")

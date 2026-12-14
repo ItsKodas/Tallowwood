@@ -28,6 +28,8 @@ const LOOKS_AHEAD := 6.5
 # This far through changing lanes, it's clear of whoever's parked.
 const CLEAR_AFTER := 0.62
 const IN_A_HURRY := 0.6
+const HALF_WIDE := 0.75
+const ROOM_TO_STAND := 0.4
 const WANTS := 2
 const WALK := 2.1
 const SHOP_SECONDS := 1.4
@@ -176,13 +178,28 @@ func _think_about_stopping(vehicle: Dictionary) -> void:
 	vehicle.wants = []
 	if wanted.is_empty():
 		return
-	for aside in SPOTS:
-		var spot := clampf(sign + aside, 4.0, Plot.SIZE.x - 4.0)
-		if vehicle.x - spot > maxf(12.0, ROLLS_ON[vehicle.kind] + TURNS_IN[vehicle.kind]) and vehicles.all(func(other): return _leaves_room(other, vehicle, spot)):
-			vehicle.merge({"doing": PULLING_IN, "spot": spot, "wants": wanted}, true)
-			return
+	var spots := spots_for(vehicle, sign)
+	if not spots.is_empty():
+		vehicle.merge({"doing": PULLING_IN, "spot": spots[0], "wants": wanted}, true)
+		return
 	_home().today.no_space += 1
 	_home().change({"do": "drove_on", "id": vehicle.id})
+
+
+# Where it could pull over near here, best first. Anywhere that someone's standing comes last, and they get nudged along.
+func spots_for(vehicle: Dictionary, by: float) -> Array:
+	var out := []
+	var last := []
+	for aside in SPOTS:
+		var spot := clampf(by + aside, 4.0, Plot.SIZE.x - 4.0)
+		if not (spot in out or spot in last) and vehicle.x - spot > maxf(12.0, ROLLS_ON[vehicle.kind] + TURNS_IN[vehicle.kind]) and vehicles.all(func(other): return _leaves_room(other, vehicle, spot)):
+			(last if _has_someone_in_it(vehicle.kind, spot) else out).append(spot)
+	return out + last
+
+
+func _has_someone_in_it(kind: String, spot: float) -> bool:
+	var half: float = LENGTHS[kind] / 2.0 + ROOM_TO_STAND
+	return _home().spots_here().any(func(at): return at.y < Plot.LAYBY + HALF_WIDE + ROOM_TO_STAND and at.x > spot - half and at.x < spot + half + ROLLS_ON[kind])
 
 
 static func _leaves_room(other: Dictionary, vehicle: Dictionary, spot: float) -> bool:

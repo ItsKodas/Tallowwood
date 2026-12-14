@@ -4,6 +4,7 @@ render_mode diffuse_lambert, specular_disabled, cull_disabled;
 // Shingles or tiles, in rows that go down the slope. It goes thin around anyone it hides, like block.gdshader.
 #include "block.gdshaderinc"
 #include "thin.gdshaderinc"
+#include "cutaway.gdshaderinc"
 
 // How many rows there are in a tile, and how many shingles along each.
 const float ROWS = 3.0;
@@ -21,6 +22,10 @@ void vertex() {
 }
 
 void fragment() {
+	// Its shadow goes off the room all at once, while there's still enough of the roof to cover that up.
+	if (IN_SHADOW_PASS ? shut > 0.4 && is_over_room(spot) : is_cut_away(spot, FRAGCOORD.xy)) {
+		discard;
+	}
 	if (!IN_SHADOW_PASS && hidden_count > 0 && is_gone(floor(FRAGCOORD.xy) - start, gone_around(spot))) {
 		discard;
 	}

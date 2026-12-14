@@ -3,6 +3,7 @@ render_mode diffuse_lambert, specular_disabled, depth_draw_never, shadows_disabl
 
 // Like block.gdshader, for grass, wires and bulbs: too thin to have a dark line drawn around them.
 #include "indoors.gdshaderinc"
+#include "cutaway.gdshaderinc"
 uniform float lamps = 0.0;
 // Nothing people use is ever quite black, however dark it gets.
 uniform float lift = 0.13;
@@ -15,7 +16,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (is_indoors(spot)) {
+	if (is_indoors(spot) || is_cut_away(spot, FRAGCOORD.xy)) {
 		discard;
 	}
 	ALBEDO = COLOR.rgb;

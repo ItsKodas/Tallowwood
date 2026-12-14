@@ -101,6 +101,15 @@ static func go_thin(people: Array) -> void:
 		material.set_shader_parameter("hidden_count", mini(people.size(), Session.MOST_PLAYERS))
 
 
+# room has a white pixel for every tile of the building I'm in, and shut is how far in I am, from 0 to 1. See cutaway.gdshaderinc.
+static func cut_away(room: Texture2D, outlook: Outlook, shut: float) -> void:
+	for material in [matte(), vivid(), fine(), wild(), wild_fine(), roof(), Houses.plan_paint()] + WildLook.THINS.keys().map(tree):
+		material.set_shader_parameter("room", room)
+		material.set_shader_parameter("outlook", outlook.picture)
+		material.set_shader_parameter("eye", outlook.eye)
+		material.set_shader_parameter("shut", shut)
+
+
 # floors has a white pixel for every tile that's walled in.
 static func keep_plants_out(floors: Texture2D) -> void:
 	for material in [wild(), wild_fine(), picked()] + WildLook.THINS.keys().map(tree):

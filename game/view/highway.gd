@@ -4,6 +4,7 @@ extends Node3D
 # Draws who's on the road and who's shopping. News of them comes a few times a second, so they're carried along between.
 
 const SCALE := 1.6
+const WIDE := Traffic.HALF_WIDE * 2.0
 const SETTLE_SECONDS := 0.15
 # Further than this off and it's quicker to jump.
 const JUMP := 6.0
@@ -14,7 +15,7 @@ const GUEST := 1000002
 
 # {id: {look, kind, x, to_x, speed, way, doing, spot, back, tail}}. back is where its back wheels are, and tail its trailer's.
 # Whether what's at a spot is drawn. See Houses.shows().
-var sees := func(_at: Vector2) -> bool: return true
+var sees := func(_at: Vector2, _reach := 0.0) -> bool: return true
 var _vehicles := {}
 # {id: {person, walk, carries}}
 var _shoppers := {}
@@ -85,7 +86,7 @@ func step(seconds: float, lamps: float) -> void:
 			one.x = maxf(one.x, one.spot)
 		_steer(one)
 		one.look.shine(lamps)
-		one.look.visible = sees.call(Vector2(one.look.position.x, one.look.position.z))
+		one.look.visible = sees.call(Vector2(one.look.position.x, one.look.position.z), VehicleLook.LONG[one.kind] * SCALE / 2.0)
 	for one in _shoppers.values():
 		var drawn: Dictionary = one.walk.step(_time, seconds)
 		one.person.stand_at(drawn.position, drawn.facing, seconds)
@@ -120,6 +121,28 @@ func before(spot: Vector2) -> Array:
 		if Hiding.could_cover(Vector2(one.look.position.x, one.look.position.z), spot, Hiding.ASIDE + VehicleLook.LONG[one.kind] * SCALE / 2.0):
 			out.append_array(one.look.shapes().map(func(part): return [part.mesh, part.global_transform]))
 	return out
+
+
+# Everything on this side of the road that nobody can walk through: [{box, speed}], with speed towards x 0.
+func in_the_way() -> Array:
+	var out := []
+	for id in _vehicles:
+		var one: Dictionary = _vehicles[id]
+		if one.way > 0.0 or id == GUEST:
+			continue
+		var long: float = VehicleLook.LONG[one.kind]
+		var back: float = VehicleLook.TOWS_FROM.get(one.kind, -long / 2.0)
+		out.append({"box": _box(one.look, back, long / 2.0), "speed": one.speed})
+		if one.look.trailer != null:
+			out.append({"box": _box(one.look.trailer, VehicleLook.TRAILER_BACK[one.kind], 0.0), "speed": one.speed})
+	return out
+
+
+# From one end of it to the other, both along its own x.
+func _box(part: Node3D, from: float, to: float) -> Box:
+	var middle := part.global_transform * Vector3((from + to) / 2.0, 0.0, 0.0)
+	var along := part.global_basis.x
+	return Box.of(Vector2(middle.x, middle.z), Vector2((to - from) * SCALE, WIDE), Vector2(along.x, along.z).angle())
 
 
 func everyone() -> Array:
