@@ -50,3 +50,7 @@ func _draw() -> void:
 	self_modulate = CANT if disabled else Color.WHITE
 	brush.box(Rect2(Vector2.ZERO, size), fill)
 	brush.line(parts, ((size - brush.line_size(parts)) / 2.0).round())
+
+
+func _make_custom_tooltip(for_text: String) -> Object:
+	return Brush.tip(for_text)

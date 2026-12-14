@@ -119,6 +119,29 @@ func tube(bottom: Vector3, height: float, radius: float, top_radius: float, colo
 	return self
 
 
+# A body part: eight-sided rings from the bottom up, each [height, half as wide, half as deep, across, forward].
+func loft(rings: Array, color: Color, at := Vector3.ZERO) -> Blocks:
+	var rounds := rings.map(_round.bind(at))
+	for i in rounds.size() - 1:
+		var inside: Vector3 = (rounds[i][0] + rounds[i][4] + rounds[i + 1][0] + rounds[i + 1][4]) / 4.0
+		for side in 8:
+			var next := (side + 1) % 8
+			var corners := [rounds[i][side], rounds[i][next], rounds[i + 1][next], rounds[i + 1][side]]
+			var normal: Vector3 = (corners[2] - corners[0]).cross(corners[3] - corners[1]).normalized()
+			var out: Vector3 = (corners[0] + corners[2]) / 2.0 - inside
+			_flat(corners, normal * (1.0 if normal.dot(out) >= 0.0 else -1.0), color)
+	_flat(rounds.back(), Vector3.UP, color)
+	_flat(rounds[0], Vector3.DOWN, color)
+	return self
+
+
+static func _round(ring: Array, at: Vector3) -> Array:
+	var middle := at + Vector3(ring[3] if ring.size() > 3 else 0.0, ring[0], ring[4] if ring.size() > 4 else 0.0)
+	var flat := 0.64
+	return [Vector2(flat, 1), Vector2(1, flat), Vector2(1, -flat), Vector2(flat, -1), Vector2(-flat, -1), Vector2(-1, -flat), Vector2(-1, flat), Vector2(-flat, 1)].map(
+		func(spot): return middle + Vector3(spot.x * ring[1], 0.0, spot.y * ring[2]))
+
+
 # A rounded lump: leaves, food, hats.
 func lump(middle: Vector3, size: Vector3, color: Color, sides := 7) -> Blocks:
 	var rings := [[-0.5, 0.45], [-0.2, 0.95], [0.18, 0.9], [0.5, 0.4]]
