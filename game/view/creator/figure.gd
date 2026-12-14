@@ -32,7 +32,6 @@ const KNEE := 0.47
 const ANKLE := 0.139
 const KNEE_OVER := 0.03
 const LEGS_OUT := {"male": 0.112, "female": 0.092}
-const FAR_EYE := Vector3(0.034, 0.052, 0.02)
 const LID := 0.1
 const MOUTH_DARK := Color("5a2430")
 const TEETH := Color("fbf5ea")
@@ -471,7 +470,7 @@ static func head(look: Dictionary, mood := Moods.PLAIN, is_now := "") -> Mesh:
 	return face(look, mood, is_now).mesh(cloth())
 
 
-# is_far_off is for out on the land, where there are only a few pixels for each eye.
+# is_far_off leaves out what FarFace draws.
 static func face(look: Dictionary, mood := Moods.PLAIN, is_now := "", is_far_off := false) -> Blocks:
 	var blocks := Blocks.new()
 	var skin: Color = PlainLook.SKINS[look.skin]
@@ -483,16 +482,15 @@ static func face(look: Dictionary, mood := Moods.PLAIN, is_now := "", is_far_off
 		blocks.loft([[0.0, 0.048, 0.055, 0, 0.044], [0.035, 0.088, 0.1, 0, 0.02], [0.105, 0.124, 0.13, 0, 0.002], [0.21, 0.13, 0.137], [0.27, 0.117, 0.126], [0.3, 0.078, 0.088]], skin)
 	for side in [-1.0, 1.0]:
 		blocks.loft([[0.1, 0.014, 0.024], [0.165, 0.018, 0.034]], skin.darkened(0.08), Vector3(side * 0.137, 0.0, -0.005))
-		if is_far_off:
-			blocks.box(Vector3(side * 0.058, 0.142, 0.134), FAR_EYE, INK)
-		else:
+		if not is_far_off:
 			_eye(blocks, side, look, mood, is_now == "blinks")
-	var nose := 1.0 if is_man else 0.78
-	blocks.loft([[0.092, 0.022 * nose, 0.022, 0, 0.142], [0.115, 0.02 * nose, 0.02, 0, 0.142], [0.16, 0.011 * nose, 0.01, 0, 0.138]], skin.darkened(0.07))
+	if not is_far_off:
+		var nose := 1.0 if is_man else 0.78
+		blocks.loft([[0.092, 0.022 * nose, 0.022, 0, 0.142], [0.115, 0.02 * nose, 0.02, 0, 0.142], [0.16, 0.011 * nose, 0.01, 0, 0.138]], skin.darkened(0.07))
+		_mouth(blocks, look, "talks" if is_now == "talks" else Moods.ALL[mood].mouth)
 	_beard(blocks, look.beard, hair, skin)
-	_mouth(blocks, look, "talks" if is_now == "talks" else Moods.ALL[mood].mouth)
 	_hair(blocks, look.hair, hair, look.hat != "none")
-	_hat(blocks, look.hat, PlainLook.PEOPLE[look.color])
+	_hat(blocks, look.hat, PlainLook.PEOPLE[look.color], is_far_off)
 	return blocks
 
 
@@ -642,12 +640,16 @@ static func _hair(blocks: Blocks, hair: String, color: Color, under_hat: bool) -
 				blocks.lump(Vector3(0.0, 0.345, -0.07), Vector3(0.16, 0.14, 0.16), color.lightened(0.06), 8)
 
 
-static func _hat(blocks: Blocks, hat: String, shirt: Color) -> void:
+# Out on the land we look down on people, so their hats are tipped back, or nobody would ever see a face.
+static func _hat(blocks: Blocks, hat: String, shirt: Color, is_tipped := false) -> void:
 	match hat:
 		"cap":
 			var color := shirt.darkened(0.28)
 			blocks.loft([[0.2, 0.154, 0.16], [0.28, 0.15, 0.156], [0.34, 0.112, 0.118], [0.358, 0.05, 0.05]], color)
-			blocks.loft([[0.203, 0.118, 0.09, 0, 0.2], [0.222, 0.122, 0.09, 0, 0.19]], color.darkened(0.2))
+			if is_tipped:
+				blocks.loft([[0.236, 0.118, 0.075, 0, 0.165], [0.258, 0.122, 0.075, 0, 0.155]], color.darkened(0.2))
+			else:
+				blocks.loft([[0.203, 0.118, 0.09, 0, 0.2], [0.222, 0.122, 0.09, 0, 0.19]], color.darkened(0.2))
 			blocks.box(Vector3(0.0, 0.268, 0.158), Vector3(0.1, 0.062, 0.014), CREAM)
 		"beanie":
 			var color := shirt.darkened(0.22)
@@ -655,10 +657,16 @@ static func _hat(blocks: Blocks, hat: String, shirt: Color) -> void:
 			blocks.loft([[0.195, 0.158, 0.164], [0.255, 0.158, 0.164]], CREAM)
 			blocks.lump(Vector3(0.0, 0.41, 0.0), Vector3(0.1, 0.09, 0.1), CREAM, 7)
 		"bucket":
-			blocks.loft([[0.18, 0.235, 0.24], [0.2, 0.232, 0.237], [0.245, 0.162, 0.168]], BUCKET)
+			if is_tipped:
+				blocks.loft([[0.212, 0.215, 0.2, 0, -0.012], [0.228, 0.212, 0.198, 0, -0.012], [0.255, 0.162, 0.168]], BUCKET)
+			else:
+				blocks.loft([[0.18, 0.235, 0.24], [0.2, 0.232, 0.237], [0.245, 0.162, 0.168]], BUCKET)
 			blocks.loft([[0.245, 0.163, 0.169], [0.275, 0.16, 0.166]], BUCKET.darkened(0.3))
 			blocks.loft([[0.275, 0.158, 0.164], [0.35, 0.13, 0.136]], BUCKET)
 		"straw":
-			blocks.loft([[0.205, 0.29, 0.3], [0.225, 0.29, 0.3]], STRAW)
+			if is_tipped:
+				blocks.loft([[0.246, 0.26, 0.222, 0, -0.045], [0.262, 0.26, 0.222, 0, -0.045]], STRAW)
+			else:
+				blocks.loft([[0.205, 0.29, 0.3], [0.225, 0.29, 0.3]], STRAW)
 			blocks.loft([[0.225, 0.158, 0.164], [0.268, 0.156, 0.162]], Color("8f2a36"))
 			blocks.loft([[0.268, 0.155, 0.161], [0.34, 0.14, 0.146], [0.362, 0.1, 0.11]], STRAW)

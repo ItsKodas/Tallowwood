@@ -10,6 +10,8 @@ const TRUNK := Vector3(1.1, 1.0, 1.1) * SIZE
 const LIMBS := Vector3(1.2, 1.0, 1.2) * SIZE
 const HEAD := Vector3.ONE * 1.35 * SIZE
 const HIP := Figure.HIP * SIZE
+# Tools are made as big as they are on the ground and at the bench. In someone's hands they're smaller, to suit them.
+const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 0.82}
 # From the hip to the knee to the ankle, where the boot turns.
 const THIGH := (Figure.HIP - Figure.KNEE) * SIZE
 const SHIN := (Figure.KNEE - Figure.ANKLE) * SIZE

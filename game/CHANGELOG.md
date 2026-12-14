@@ -8,7 +8,7 @@ one you've got.
 - New land starts with a ute dropping you off beside the highway, and then you name the place.
 - Saves are called what your place is called. Rename or delete them from Load, and see who you are in each one.
 - Each save keeps its own character, instead of taking on whoever you made last. Friends who come back look how they did.
-- Everyone on the land is the character they made, down to the pockets, instead of a plainer one.
+- Everyone on the land is the character they made, down to their smile, instead of a plainer one.
 - Real buildings, with floors, walls you can walk between, and doors that open by themselves. Roofs, windows and lights
   come next.
 - B builds. One menu has everything you can put on the land, and your hammer comes out with it. Everyone has one.

@@ -8,7 +8,9 @@ extends RefCounted
 static var kept := {}
 
 const VIVID := 0.62
-const PEOPLE_LIFT := 0.2
+const PEOPLE_LIFT := 0.24
+const PEOPLE_SUNLIT := 0.2
+const PEOPLE_DEPTH := 1.3
 
 var _points := PackedVector3Array()
 var _normals := PackedVector3Array()
@@ -40,8 +42,15 @@ static func person() -> ShaderMaterial:
 static func people() -> ShaderMaterial:
 	return keep("people", func():
 		var out := _shaded(preload("res://view/person.gdshader"), PEOPLE_LIFT)
-		out.set_shader_parameter("depth", 1.2)
+		out.set_shader_parameter("depth", PEOPLE_DEPTH)
+		soften(out)
 		return out)
+
+
+static func soften(material: ShaderMaterial) -> void:
+	material.set_shader_parameter("lift", PEOPLE_LIFT)
+	material.set_shader_parameter("softly", 0.75)
+	material.set_shader_parameter("sunlit", PEOPLE_SUNLIT)
 
 
 # For trees, whose leaves go thinner than their trunks. what is one of WildLook.THINS.

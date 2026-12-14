@@ -9,7 +9,12 @@ const HIP := 0.42
 # Bending the knees takes them down this much further than Moves says, because their legs are longer than that.
 const DROPS := 1.5
 const FEET_APART := 0.1
-const ELBOWS := Vector3(0.75, -0.5, -0.6)
+# Which way elbows go: out to the sides when both hands are busy, and back when the arms just hang.
+const ELBOWS := Vector3(0.6, -0.5, -0.6)
+const ELBOWS_HANGING := Vector3(0.12, -0.2, -1.0)
+# How far out from the shoulder a hanging hand is, and how much of the arm's length it's down.
+const HANGS_OUT := 0.02
+const HANGS := 0.975
 # What's carried, in front of them, with a hand under each side.
 const IN_HAND := Vector3(0.0, 0.66, 0.26)
 const UNDER := Vector3(0.19, -0.12, 0.02)
@@ -47,7 +52,11 @@ var _legs: Array[Limb] = []
 var _boots: Array[MeshInstance3D] = []
 var _held := MeshInstance3D.new()
 var _tool := MeshInstance3D.new()
+var _face := MeshInstance3D.new()
+# Awake and asleep.
+var _faces := []
 var _shoulders := Vector2.ZERO
+var _arm_long := 0.0
 var _hips := 0.0
 var _holding := ""
 var _work := ""
@@ -82,6 +91,9 @@ func _init() -> void:
 	for part in [_torso, _neck, _tool, _held]:
 		_chest.add_child(part)
 	_neck.add_child(_head)
+	_head.add_child(_face)
+	_face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_face.extra_cull_margin = 0.2
 	_torso.position.y = -PersonLook.HIP
 	_head.position.z = 0.01
 	for i in 2:
@@ -95,6 +107,8 @@ func wear(look: Dictionary) -> void:
 	var parts := PersonLook.body(look)
 	_torso.mesh = parts.chest
 	_head.mesh = parts.head
+	_faces = [false, true].map(func(is_asleep): return FarFace.of(look, PersonLook.HEAD, is_asleep))
+	_arm_long = parts.long.x + parts.long.y
 	_neck.position.y = parts.neck
 	_shoulders = parts.shoulders
 	_hips = parts.hips
@@ -240,11 +254,18 @@ func _take_pose(seconds: float) -> void:
 	_show_pose()
 
 
+# Where a hand is with nothing to do. Measured like everything in Moves.
+func _hanging(side: float) -> Vector3:
+	return Vector3(side * (_shoulders.x + HANGS_OUT), HIP + _shoulders.y - _arm_long * HANGS, 0.03)
+
+
 func _wanted_pose() -> Dictionary:
 	# Whatever was in their hands is put away while they sleep.
 	if _lies >= 0.0:
-		return Moves.resting("").merged({"lift": 0.0, "grip": 0.0, "left": Vector3(0.25, 0.46, 0.04), "feet": [Vector3(-FEET_APART, 0.0, 0.0), Vector3(FEET_APART, 0.0, 0.0)], "nod": 0.0, "look": 0.0})
+		return Moves.resting("").merged({"lift": 0.0, "grip": 0.0, "at": _hanging(-1.0), "left": _hanging(1.0), "feet": [Vector3(-FEET_APART, 0.0, 0.0), Vector3(FEET_APART, 0.0, 0.0)], "nod": 0.0, "look": 0.0})
 	var out := Moves.swinging(_work, _swing) if _work != "" else Moves.resting(_in_use())
+	if _work == "":
+		out.at = _hanging(-1.0) + (Vector3(-0.03, 0.1, 0.1) if _in_use() == "scythe" else Vector3.ZERO)
 	var breath := sin(_time * BREATHES) * (1.0 - _walking)
 	out.lift = 0.0
 	out.grip = 1.0 if _work in Moves.TWO_HANDED else 0.0
@@ -255,7 +276,7 @@ func _wanted_pose() -> Dictionary:
 	else:
 		out.at += Vector3(0.0, breath * 0.008, 0.0)
 	if not out.has("left"):
-		out.left = Vector3(0.25, 0.46 + breath * 0.008, 0.04)
+		out.left = _hanging(1.0) + Vector3.UP * breath * 0.008
 	if _held.mesh != null and _work == "":
 		var under := IN_HAND + Vector3(0.0, breath * 0.01, 0.0)
 		out.at = under + UNDER * Vector3(-1.0, 1.0, 1.0)
@@ -314,6 +335,7 @@ func _show_pose() -> void:
 	_body.rotation = Vector3(-PI / 2.0 * up, facing, 0.0)
 	# Their feet stay towards where they faced, with their middle where they stand.
 	_body.position = (Vector3(0.0, maxf(_lies, 0.0) + LYING_LOW, 0.0) + Vector3(sin(facing), 0.0, cos(facing)) * HALF) * up
+	_face.mesh = _faces[int(_lying == 1.0)] if not _faces.is_empty() else null
 	_tool.visible = _lying == 0.0
 	_held.visible = _lying == 0.0 and _work == ""
 	var hips: Vector3 = pose.hips + Vector3.UP * (PersonLook.HIP - pose.drop * DROPS)
@@ -323,19 +345,21 @@ func _show_pose() -> void:
 	# The chest's own spots are measured from the hips.
 	var low := Vector3.DOWN * HIP
 	var along: Vector3 = pose.along.normalized()
+	var size: float = PersonLook.TOOLS.get(_in_use(), 1.0)
 	var edge: Vector3 = (pose.edge - along * pose.edge.dot(along)).normalized()
 	var right: Vector3 = pose.at + low
 	var left: Vector3 = pose.left + low
 	var is_two_handed: bool = _in_use() in Moves.TWO_HANDED and _work != ""
-	var butt: Vector3 = right - along * (Moves.BUTT if is_two_handed else pose.slide)
-	_tool.transform = Transform3D(Basis(along.cross(edge), along, edge), butt)
+	var butt: Vector3 = right - along * (Moves.BUTT if is_two_handed else pose.slide) * size
+	_tool.transform = Transform3D(Basis(along.cross(edge), along, edge).scaled(Vector3.ONE * size), butt)
 	if is_two_handed:
 		left = left.lerp(right, pose.grip)
-		right = butt + along * pose.slide
+		right = butt + along * pose.slide * size
+	var elbows := ELBOWS if _work != "" or _held.mesh != null else ELBOWS_HANGING
 	_held.position = IN_HAND + low + Vector3.UP * minf(pose.lift, 0.0)
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
-		_arms[i].reach(Vector3(side * _shoulders.x, _shoulders.y, 0.0), [right, left][i], ELBOWS * Vector3(side, 1.0, 1.0))
+		_arms[i].reach(Vector3(side * _shoulders.x, _shoulders.y, 0.0), [right, left][i], elbows * Vector3(side, 1.0, 1.0))
 		var sole: Dictionary = pose.soles[i]
 		var ankle := Gait.ankle(sole)
 		var at := Vector3(sole.x, ankle.x, ankle.y)

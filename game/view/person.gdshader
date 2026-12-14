@@ -3,6 +3,7 @@ render_mode diffuse_lambert, specular_disabled;
 
 // For people, and what's in their hands. They never go thin.
 #include "block.gdshaderinc"
+#include "people.gdshaderinc"
 // How much deeper colors come out than they were written.
 uniform float depth = 2.2;
 
