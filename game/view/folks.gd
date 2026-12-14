@@ -24,7 +24,8 @@ const RING_FROM := 0.6
 const RING_SECONDS := 0.12
 # On the ground, people lie across the screen, so it's plain they're lying down.
 const ACROSS := PI
-const SEAT_HEIGHTS := {"bench": 0.4, "log_bench": 0.39, "stump": 0.385}
+# How high each is, and how far in front of its middle they sit, so their knees are past the edge and not in it.
+const SEATS := {"bench": [0.28, 0.12], "log_bench": [0.29, 0.02], "stump": [0.285, 0.06]}
 # This close to a seat they sit, and they get up this far in front of it.
 const SITS_FROM := 0.5
 const IN_FRONT := 0.72
@@ -45,6 +46,8 @@ var is_thinking := false
 
 # Off while I'm still on my way here, and while there's nothing for me to do.
 var shows_me := true
+# Whether what's at a spot is drawn. See Houses.shows().
+var sees := func(_at: Vector2) -> bool: return true
 var shows_ring := true
 
 var _people := {}
@@ -310,9 +313,12 @@ func _put(player: String, place: Vector2, their_facing: float, seconds: float) -
 		their_facing = PI / 2.0 + bed.turn * PI / 2.0
 	elif person.asleep:
 		their_facing = ACROSS
-	elif _sit(player, place, their_facing, seconds):
-		return
-	_people[player].stand_at(place, their_facing, seconds)
+	if bed.is_empty() and not person.asleep and _sit(player, place, their_facing, seconds):
+		pass
+	else:
+		_people[player].stand_at(place, their_facing, seconds)
+	var person_at: Vector3 = _people[player].position
+	_people[player].visible = sees.call(Vector2(person_at.x, person_at.z))
 
 
 # Onto their seat, or back off it to place. Whether they're on it or on the way.
@@ -345,7 +351,10 @@ func seat_of(player: String) -> Dictionary:
 	if player == Session.me and _has_got_up or seat.is_empty() or not Session.state.builds.has(seat.id):
 		return {}
 	var build: Dictionary = Session.state.builds[seat.id]
-	return Plot.seat(build, seat.place, seat.is_turned).merged({"high": SEAT_HEIGHTS[build.what]})
+	var out := Plot.seat(build, seat.place, seat.is_turned)
+	out.at += Vector2.from_angle(out.facing) * SEATS[build.what][1]
+	out.high = SEATS[build.what][0]
+	return out
 
 
 func is_seated() -> bool:

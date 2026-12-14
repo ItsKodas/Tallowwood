@@ -61,7 +61,7 @@ static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, builds: Bu
 		spark.queue_free()
 		highway.clear()
 		builds.show_all({})
-		houses.show_all({"floors": {}, "walls": {}, "plans": {}})
+		houses.show_all({"floors": {}, "walls": {}, "plans": {}, "roofs": {}})
 		houses.step(0.0, Plot.START, [])
 		wild.show_all({}))
 	return out
@@ -69,7 +69,7 @@ static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, builds: Bu
 
 # Each piece finished and planned, around me so that some walls are low.
 static func _house() -> Dictionary:
-	var out := {"floors": {}, "walls": {}, "plans": {}}
+	var out := {"floors": {}, "walls": {}, "plans": {}, "roofs": {Vector2i(Plot.START) + Vector2i(0, 1): {"what": "gable", "of": "planks", "turn": 0}}}
 	var cell := Vector2i(Plot.START)
 	for what in Things.PIECES:
 		if Things.PIECES[what].is_floor:

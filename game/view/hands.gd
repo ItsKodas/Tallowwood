@@ -32,7 +32,7 @@ const MARK_FAR := Color("b3a78f")
 const PERSON_WIDE := 0.3
 const PERSON_HIGH := 1.2
 # How high each thing stands, for pointing at it.
-const HEIGHTS := {"gum": 3.6, "wattle": 1.9, "boulder": 0.9, "bush": 0.7, "sapling": 0.8}
+const HEIGHTS := {"gum": 3.6, "wattle": 1.9, "boulder": 0.9, "bush": 0.7, "sapling": 0.8, "gum_stump": 0.35, "wattle_stump": 0.3}
 const BUILD_HEIGHT := 0.9
 # How much nearer the pointer a path has to be than what's on it.
 const UNDER_THINGS := 0.2
@@ -46,6 +46,8 @@ const CATCHES := 3.0
 const SPINS := 1.25
 # Less than this far, in pixels, was only a tap.
 const SPINS_FROM := 5.0
+# How high up a roof could be under the pointer.
+const POINTS_AT_HIGHS := [3.4, 2.7, 2.1, 0.0]
 # E sits down on a seat this close.
 const SITS_WITHIN := 0.9
 const TOO_FAR_SECONDS := 1.5
@@ -90,6 +92,8 @@ var _screen: PixelScreen
 var _wild: WildLand
 var _houses: Houses
 var is_spinning := false
+var _closed_for := []
+var _closed := {}
 var _spins_at := Vector2.ZERO
 var _spins_from := 0
 var _has_spun := false
@@ -730,11 +734,38 @@ func piece_at_pointer(only_plans := false, only_walls := false, only_built := fa
 	for at in Plot.cells(Rect2i(here, Vector2i.ONE).grow(WALLS_WITHIN * 2)):
 		if not Edges.is_edge(at) or (only_built or not state.plans.has(at)) and (only_plans or not state.walls.has(at)):
 			continue
+		if not _houses.can_point_at_wall(at):
+			continue
 		if (best == null or _nearness(Edges.middle(at)) > _nearness(Edges.middle(best))) and _is_on_wall(at):
 			best = at
-	if best == null and not only_walls and (state.plans.has(here) or not only_plans and state.floors.has(Edges.cell_of(here))):
+	if best == null and not only_walls and _houses.can_point_at(Edges.cell_of(here)) and (state.plans.has(here) or not only_plans and state.floors.has(Edges.cell_of(here))):
 		return here
 	return best
+
+
+# A tile of the closed-in building under the pointer, or null. With its roof on, that's what gets pointed at.
+func house_at_pointer() -> Variant:
+	if not has_hammer_out or not mode in ["", DRAWING] or _folks.is_asleep():
+		return null
+	var wall: Variant = piece_at_pointer(false, true, true)
+	var cells := [] if wall == null else Array(Edges.sides(wall))
+	for high in POINTS_AT_HIGHS:
+		var cell := Vector2i(_screen.on_level(_pointer, high).floor())
+		if high == 0.0 or Session.state.roofs.has(cell):
+			cells.append(cell)
+	for cell in cells:
+		if Session.state.floors.has(cell) and not _closed_in(cell).is_empty():
+			return cell
+	return null
+
+
+# Worked out again only when a piece has changed, because it goes through the whole building.
+func _closed_in(cell: Vector2i) -> Dictionary:
+	var now := [cell, Session.state.floors.size(), Session.state.walls.size()]
+	if now != _closed_for:
+		_closed_for = now
+		_closed = Roofs.building(Session.state, cell)
+	return _closed
 
 
 func _is_on_wall(at: Vector2i) -> bool:
@@ -1006,7 +1037,7 @@ func _mark_piece(at: Vector2i, color: Color) -> void:
 		return
 	var state := Session.state
 	_edge.visible = true
-	_edge.mesh = PieceLook.mesh(state.plans[at].what if state.plans.has(at) else state.walls[at].what, _houses.is_low(at))
+	_edge.mesh = _houses.mesh_at(at)
 	_edge.transform = PieceLook.standing(at)
 	_show_edge_of(NOT_A_TREE)
 
@@ -1265,7 +1296,7 @@ func _build_at_pointer(is_wanted: Callable, among: Dictionary = Session.state.bu
 	var best := 0
 	var nearest := POINTS_WITHIN
 	for id in among:
-		if not is_wanted.call(among[id]):
+		if not is_wanted.call(among[id]) or not _houses.can_point_at(Vector2i(Plot.middle_of(among[id]).floor())):
 			continue
 		var is_on: bool = Plot.box_of(among[id]).far_from(ground) < ROUND_IT / 2.0 if among[id].has("at") else Plot.area(among[id]).has_point(cell)
 		var off := 0.3 if is_on else _off_pointer(Plot.middle_of(among[id]), BUILD_HEIGHT if Things.is_solid_build(among[id].what) else 0.1)

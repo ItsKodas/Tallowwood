@@ -9,7 +9,8 @@ const SHAKE_SECONDS := 0.28
 const FALL_SECONDS := 0.75
 # The bush that isn't mine, as far as anyone can see.
 const AROUND := 34
-const CHIPS := {"gum": Color("f2d0a2"), "wattle": Color("f2d0a2"), "log": Color("f2d0a2"), "rock": Color("b3a89c"), "boulder": Color("b3a89c")}
+const CHIPS := {"gum": Color("f2d0a2"), "wattle": Color("f2d0a2"), "log": Color("f2d0a2"), "gum_stump": Color("f2d0a2"), "wattle_stump": Color("f2d0a2"), "rock": Color("b3a89c"), "boulder": Color("b3a89c")}
+const STUMP := 0.28
 const TREES_OFF_THE_ROAD := 14
 const THINGS_OFF_THE_ROAD := 8
 
@@ -103,7 +104,9 @@ func fall(cell: Vector2i, what: String, away: Vector2) -> void:
 	var holder := Node3D.new()
 	var tree := MeshInstance3D.new()
 	tree.mesh = WildLook.mesh(what, stands.variant)
-	holder.position = stands.transform.origin
+	# It goes over from the top of its stump.
+	holder.position = stands.transform.origin + Vector3.UP * STUMP
+	tree.position.y = -STUMP
 	tree.basis = stands.transform.basis
 	holder.add_child(tree)
 	add_child(holder)

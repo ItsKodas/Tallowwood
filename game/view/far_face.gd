@@ -7,8 +7,9 @@ extends RefCounted
 
 const FIELDS := ["gender", "skin", "hair_color", "beard"]
 # Where each is on Figure's head, and which way it looks.
-# A little lower than his and hers, so a fringe doesn't hide the brows.
-const EYE := Vector3(0.054, 0.128, 0.134)
+const EYE := Vector3(0.0, 0.15, 0.134)
+# How far out the near side of an eye is, from far off to close up. They're wider up close, and have to stay over the cheeks.
+const EYES_OUT := [0.054, 0.054, 0.046, 0.034]
 const NOSE := Vector3(0.0, 0.1, 0.14)
 const MOUTH := Vector3(0.0, 0.056, 0.13)
 const TEMPLE := Vector3(0.1, 0.215, 0.1)
@@ -42,14 +43,14 @@ const BROWS := {
 	"cocked": [[], [], ["BB ..", ".. BB"], ["BBB ...", "... BBB"]],
 }
 const EYES := {
-	"open": [["K K"], ["K K"], ["K K", "K K"], ["KKK KKK", ".WK WK.", ".KK KK."]],
+	"open": [["K K"], ["K K"], ["K K", "K K"], ["KKK KKK", "WKW WKW", "... ..."]],
 	# The same, where the skin's so dark that plain dark ones would be lost.
-	"bright": [["W W"], ["W W", "K K"], ["GK GK", "KK KK"], ["KKK KKK", ".WK WK.", ".WK WK."]],
-	"left": [["K K"], ["K K"], ["KW KW", "KW KW"], ["KKK KKK", ".KW KW.", ".KW KW."]],
-	"right": [["K K"], ["K K"], ["WK WK", "WK WK"], ["KKK KKK", ".WK WK.", ".WK WK."]],
-	"up": [["K K"], ["K K"], ["K K", ". ."], ["KKK KKK", ".WK WK.", "... ..."]],
-	"half": [["K K"], ["K K"], ["D D", "K K"], ["DDD DDD", "KKK KKK", ".KK KK."]],
-	"squint": [["K K"], ["K K"], [".. ..", "KK KK"], ["... ...", "KKK KKK", ".KK KK."]],
+	"bright": [["W W"], ["W W", "K K"], ["GK GK", "KK KK"], ["KKK KKK", "WKW WKW", "... ..."]],
+	"left": [["K K"], ["K K"], ["KW KW", "KW KW"], ["KKK KKK", "KWW KWW", "... ..."]],
+	"right": [["K K"], ["K K"], ["WK WK", "WK WK"], ["KKK KKK", "WWK WWK", "... ..."]],
+	"up": [["K K"], ["K K"], ["K K", ". ."], ["KKK KKK", "WWK WWK", "... ..."]],
+	"half": [["K K"], ["K K"], ["D D", "K K"], ["DDD DDD", "KKK KKK", ".K. .K."]],
+	"squint": [["K K"], ["K K"], [".. ..", "KK KK"], ["... ...", "KKK KKK", "WKW WKW"]],
 	"glad": [["K K"], ["D D"], ["KK KK", ".. .."], [".K. .K.", "K.K K.K", "... ..."]],
 	"shut": [["D D"], ["D D"], [".. ..", "KK KK"], ["... ...", "KKK KKK", "... ..."]],
 }
@@ -72,8 +73,8 @@ const DARK_SKIN := 0.42
 const DROP := [[], [], ["S"], ["S", "S"]]
 const DROPS := 3
 # How far over the middle of the eye the bottom row of each is.
-const BROWS_AT := [0, 0, 2, 2]
-const EYES_AT := [0, 0, 0, -1]
+const BROWS_AT := [0, 0, 1, 2]
+const EYES_AT := [0, 0, -1, -1]
 const SWEAT := Color("d9f2f5")
 const TONGUE := Color("e07a78")
 
@@ -115,7 +116,7 @@ static func _make(look: Dictionary, by: Vector3, how: Dictionary, eyes: String) 
 		for side in [-1, 1]:
 			for pair in [[BROWS[how.brows][size], BROWS_AT[size]], [EYES[eyes][size], EYES_AT[size]]]:
 				var rows: Array = pair[0].map(func(row): return row.split(" ")[0 if side < 0 else 1])
-				drawing.add(rows, size, EYE * Vector3(side, 1.0, 1.0) * by, Vector3(side * 0.6, 0.0, 1.0), Vector2i(0, pair[1]), side)
+				drawing.add(rows, size, (EYE + Vector3(side * EYES_OUT[size], 0.0, 0.0)) * by, Vector3(side * 0.6, 0.0, 1.0), Vector2i(0, pair[1]), side)
 		drawing.add(NOSES[size], size, NOSE * by, Vector3.BACK, Vector2i.ZERO, 0)
 		var mouth: Array = MOUTHS[how.mouth][size]
 		drawing.add(mouth, size, MOUTH * by, Vector3.BACK, Vector2i(0, 1 - mouth.size() if size == 3 else 0), 0)

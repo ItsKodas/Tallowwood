@@ -46,8 +46,8 @@ const SEES_TO := 1.5
 const HEAD_UP := {"nod": 0.0, "look": 0.0, "tilt": 0.0, "sway": 0.0}
 const REACHES_FOR := 0.34
 # How far their hips are over what they sit on, how far out their feet go, and where a hand rests on a knee.
-const SITS_OVER := 0.07
-const SITS_OUT := 0.3
+const SITS_OVER := 0.09
+const SITS_OUT := 0.29
 const ON_KNEE := Vector3(0.12, 0.5, 0.2)
 const CRAFT_PACE := 0.5
 

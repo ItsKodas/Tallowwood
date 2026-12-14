@@ -8,7 +8,13 @@ const HIGH := 1.9
 # Walls between me and a room come up to here.
 const LOW := 0.42
 const THICK := Edges.THIN * 2.0
+# Where a window starts and stops, and what's left of the wall beside it. The ledge is as high as a counter.
+const LEDGE := 0.72
+const LINTEL := 1.5
+const JAMB := 0.12
 const DOOR_WIDE := 0.8
+# A little thicker than the boards, or both would be drawn in the same place and flicker.
+const POST := THICK + 0.04
 const DOOR_HIGH := 1.55
 const DOOR_OPENS := 1.75
 const BOARDS := [Color("d8b489"), Color("cfa97c")]
@@ -16,8 +22,9 @@ const TRIM := Color("f3e4c8")
 const PAVING := [Color("a79c90"), Color("b6ab9e"), Color("988d83"), Color("ada193")]
 
 
-static func mesh(what: String, is_low := false) -> Mesh:
-	return Blocks.keep("piece %s %s" % [what, is_low], func(): return _make(what, LOW if is_low else HIGH).mesh())
+# joins is for a window: 1 if there's another on its left, and 2 for its right, as it is before it's turned.
+static func mesh(what: String, is_low := false, joins := 0) -> Mesh:
+	return Blocks.keep("piece %s %s %d" % [what, is_low, joins], func(): return _make(what, LOW if is_low else HIGH, joins).mesh())
 
 
 # For a little picture: a door with its leaf in.
@@ -60,7 +67,7 @@ static func standing(at: Vector2i) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, PI / 2.0 if Edges.is_edge(at) and at.x & 1 == 0 else 0.0), Vector3(middle.x, 0.0, middle.y))
 
 
-static func _make(what: String, high: float) -> Blocks:
+static func _make(what: String, high: float, joins := 0) -> Blocks:
 	var blocks := Blocks.new()
 	var is_cut := high < HIGH
 	match what:
@@ -71,27 +78,28 @@ static func _make(what: String, high: float) -> Blocks:
 			blocks.box(Vector3(0.0, 0.02, 0.0), Vector3(1.0, 0.04, 1.0), Paint.STONES[2].darkened(0.12))
 			for i in 4:
 				blocks.box(Vector3(-0.25 + i % 2 * 0.5, 0.035, -0.25 + i / 2 * 0.5), Vector3(0.46, 0.05, 0.46), PAVING[i])
-		"timber_wall":
-			# Weatherboards, each leaning out a little over the one below.
-			var boards := 2 if is_cut else 9
-			var each := high / boards
-			for i in boards:
-				blocks.box(Vector3(0.0, (i + 0.5) * each, 0.0), Vector3(1.0, each - 0.02, THICK - 0.02 * (i % 2)), BOARDS[i % 2])
-			blocks.box(Vector3(0.0, high / 2.0, 0.0), Vector3(1.0, high - 0.02, THICK - 0.05), BOARDS[1].darkened(0.35))
-			for x in [-0.5, 0.5]:
-				blocks.box(Vector3(x, high / 2.0 + 0.01, 0.0), Vector3(THICK, high + 0.02, THICK), TRIM)
-			blocks.box(Vector3(0.0, high, 0.0), Vector3(1.0 + THICK, 0.06, THICK + 0.02), TRIM)
-		"stone_wall":
-			blocks.box(Vector3(0.0, high / 2.0, 0.0), Vector3(1.0 + THICK, high - 0.02, THICK - 0.02), Paint.STONES[2].darkened(0.2))
-			var courses := 2 if is_cut else 8
-			var each := high / courses
-			for i in courses:
-				for j in 3:
-					var from := clampf(-0.5 + (j - 0.5 * (i % 2)) * 0.5, -0.5, 0.5)
-					var to := clampf(from + (0.25 if i % 2 == 1 and j == 0 else 0.5), -0.5, 0.5)
-					if to - from > 0.1:
-						blocks.box(Vector3((from + to) / 2.0, (i + 0.5) * each, 0.0), Vector3(to - from - 0.03, each - 0.03, THICK), PAVING[(i * 3 + j) % 4].lightened(0.06))
-			blocks.box(Vector3(0.0, high, 0.0), Vector3(1.0 + THICK, 0.06, THICK + 0.02), Paint.STONES[1].lightened(0.15))
+		"timber_wall", "stone_wall":
+			_courses(blocks, what, 0.0, high, -0.5, 0.5)
+			if what == "timber_wall":
+				for x in [-0.5, 0.5]:
+					blocks.box(Vector3(x, high / 2.0 + 0.01, 0.0), Vector3(POST, high + 0.02, POST), TRIM)
+			blocks.box(Vector3(0.0, high, 0.0), Vector3(1.0 + THICK, 0.06, THICK + 0.06), _cap(what))
+		"timber_window", "stone_window":
+			_courses(blocks, what, 0.0, minf(high, LEDGE), -0.5, 0.5)
+			for i in 2:
+				var side := -1.0 if i == 0 else 1.0
+				if what == "timber_window":
+					var tall := high if joins & (1 << i) == 0 else minf(high, LEDGE)
+					blocks.box(Vector3(side * 0.5, tall / 2.0, 0.0), Vector3(POST, tall, POST), TRIM)
+				# Nothing stands between it and a window that it joins up with.
+				if joins & (1 << i) == 0 and not is_cut:
+					_courses(blocks, what, LEDGE, HIGH, side * 0.5 - (0.0 if side < 0.0 else JAMB), side * 0.5 + (JAMB if side < 0.0 else 0.0))
+					blocks.box(Vector3(side * (0.5 - JAMB), (LEDGE + LINTEL) / 2.0, 0.0), Vector3(0.06, LINTEL - LEDGE, THICK + 0.03), _cap(what))
+			blocks.box(Vector3(0.0, minf(high, LEDGE), 0.0), Vector3(1.0 + (0.0 if joins == 3 else THICK / 2.0), 0.07, THICK + 0.16), Paint.SLATS)
+			if not is_cut:
+				_courses(blocks, what, LINTEL, HIGH, -0.5, 0.5)
+				blocks.box(Vector3(0.0, LINTEL, 0.0), Vector3(1.0, 0.07, THICK + 0.03), _cap(what))
+				blocks.box(Vector3(0.0, HIGH, 0.0), Vector3(1.0 + THICK, 0.06, THICK + 0.02), _cap(what))
 		"door":
 			for x in [-0.5, 0.5]:
 				blocks.box(Vector3(x * (DOOR_WIDE + 1.0) / 2.0, high / 2.0, 0.0), Vector3(0.1 + THICK / 2.0, high, THICK + 0.02), TRIM)
@@ -101,3 +109,35 @@ static func _make(what: String, high: float) -> Blocks:
 				blocks.box(Vector3(0.0, DOOR_HIGH + 0.04, 0.0), Vector3(DOOR_WIDE + 0.1, 0.08, THICK + 0.03), TRIM)
 			blocks.box(Vector3(0.0, 0.02, 0.0), Vector3(1.0, 0.05, THICK + 0.06), Paint.TIMBER)
 	return blocks
+
+
+# Weatherboards, each leaning out a little over the one below, or rows of stones. It goes from low to high and left to right.
+static func _courses(blocks: Blocks, what: String, low: float, high: float, left: float, right: float) -> void:
+	var wide := right - left
+	var middle := Vector3((left + right) / 2.0, (low + high) / 2.0, 0.0)
+	if "timber" in what:
+		var boards := maxi(roundi((high - low) / 0.211), 1)
+		var each := (high - low) / boards
+		for i in boards:
+			blocks.box(Vector3(middle.x, low + (i + 0.5) * each, 0.0), Vector3(wide, each - 0.02, THICK - 0.02 * (i % 2)), BOARDS[i % 2])
+		blocks.box(middle, Vector3(wide, high - low - 0.02, THICK - 0.05), BOARDS[1].darkened(0.35))
+		return
+	blocks.box(middle, Vector3(wide + (THICK if wide > 0.9 else 0.0), high - low - 0.02, THICK - 0.02), Paint.STONES[2].darkened(0.2))
+	var courses := maxi(roundi((high - low) / 0.2375), 1)
+	var each := (high - low) / courses
+	for i in courses:
+		for j in 3:
+			var from := clampf(-0.5 + (j - 0.5 * (i % 2)) * 0.5, left, right)
+			var to := clampf(-0.5 + (j + 1 - 0.5 * (i % 2)) * 0.5, left, right)
+			if to - from > 0.06:
+				blocks.box(Vector3((from + to) / 2.0, low + (i + 0.5) * each, 0.0), Vector3(to - from - 0.03, each - 0.03, THICK), PAVING[(i * 3 + j) % 4].lightened(0.06))
+
+
+static func _cap(what: String) -> Color:
+	return TRIM if "timber" in what else Paint.STONES[1].lightened(0.15)
+
+
+# Which of the windows beside this one it joins up with. at is a function that gives what's at an edge, or "".
+static func joins(edge: Vector2i, at: Callable) -> int:
+	var along := Vector2i(0, -2) if edge.x & 1 == 0 else Vector2i(2, 0)
+	return (1 if at.call(edge - along).ends_with("_window") else 0) + (2 if at.call(edge + along).ends_with("_window") else 0)

@@ -13,6 +13,8 @@ const IN_HAND := Vector3(0.0, 0.62, 0.36)
 const GUEST := 1000002
 
 # {id: {look, kind, x, to_x, speed, way, doing, spot, back, tail}}. back is where its back wheels are, and tail its trailer's.
+# Whether what's at a spot is drawn. See Houses.shows().
+var sees := func(_at: Vector2) -> bool: return true
 var _vehicles := {}
 # {id: {person, walk, carries}}
 var _shoppers := {}
@@ -83,9 +85,11 @@ func step(seconds: float, lamps: float) -> void:
 			one.x = maxf(one.x, one.spot)
 		_steer(one)
 		one.look.shine(lamps)
+		one.look.visible = sees.call(Vector2(one.look.position.x, one.look.position.z))
 	for one in _shoppers.values():
 		var drawn: Dictionary = one.walk.step(_time, seconds)
 		one.person.stand_at(drawn.position, drawn.facing, seconds)
+		one.person.visible = sees.call(drawn.position)
 
 
 # The front wheels go where they're steered and the back ones are pulled along behind, so it only turns as it rolls.

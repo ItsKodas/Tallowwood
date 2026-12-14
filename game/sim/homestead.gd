@@ -91,14 +91,14 @@ var _in_the_way: Obstacles = null
 static func start(number: int) -> Homestead:
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": Plot.grow(number), "dents": {}, "builds": {}, "next_id": 1,
-		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "work": {}, "is_closed": false, "place_name": "",
+		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "is_closed": false, "place_name": "",
 	}, _blank_day())
 
 
 func _init(from: Dictionary, so_far: Dictionary) -> void:
 	state = from
 	# Older saves don't have them.
-	for field in ["keeps", "floors", "walls", "plans", "wanted", "work"]:
+	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work"]:
 		state.get_or_add(field, {})
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
@@ -149,6 +149,12 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 					# Only doors have one.
 					if change.get("way", 0) != 0:
 						to.plans[at].way = change.way
+		"roof":
+			for cell in Roofs.building(to, change.at):
+				to.roofs[cell] = {"what": change.what, "of": change.of, "turn": change.turn, "by": change.by}
+		"unroof":
+			for cell in Roofs.under(to, change.at):
+				to.roofs.erase(cell)
 		"door":
 			if to.walls.has(change.at):
 				to.walls[change.at].is_open = change.is_open
@@ -302,6 +308,10 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return carpentry.plan(name, args.what, args.from, args.to, args.is_area) if _are(args, {"what": TYPE_STRING, "from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I, "is_area": TYPE_BOOL}) else NONSENSE
 		"plan_these":
 			return carpentry.plan_these(name, args.what, args.places, args.get("way", 0)) if _are(args, {"what": TYPE_STRING, "places": TYPE_ARRAY}) else NONSENSE
+		"roof":
+			return carpentry.roof(name, args.at, args.what, args.of, args.turn) if _are(args, {"at": TYPE_VECTOR2I, "what": TYPE_STRING, "of": TYPE_STRING, "turn": TYPE_INT}) else NONSENSE
+		"unroof":
+			return carpentry.unroof(name, args.at) if _are(args, {"at": TYPE_VECTOR2I}) else NONSENSE
 		"door":
 			return carpentry.hold_door(name, args.at, args.is_open) if _are(args, {"at": TYPE_VECTOR2I, "is_open": TYPE_BOOL}) else NONSENSE
 		"unplan":
@@ -382,7 +392,7 @@ func _hit(name: String, cell: Vector2i, is_first: bool) -> String:
 	for item in kind.gives:
 		Bag.put(bar, item, kind.gives[item])
 		today.gathered[item] = today.gathered.get(item, 0) + kind.gives[item]
-	change({"do": "wild", "cell": cell, "what": ""})
+	change({"do": "wild", "cell": cell, "what": kind.get("leaves", "")})
 	set_person(name, {"bar": bar})
 	change({"do": "hit", "by": name, "cell": cell, "what": what, "is_last": true, "is_first": is_first, "gives": kind.gives})
 	return ""

@@ -72,6 +72,8 @@ func _ready() -> void:
 	_builds.paths_changed.connect(land.show_paths)
 	for part in [land, _wild, _builds, _houses, _wishes, _highway, _sky, folks, hands]:
 		screen.world.add_child(part)
+	for part in [folks, _builds, _highway]:
+		part.sees = _houses.shows
 	_hiding = Hiding.new([_wild.before, _builds.before, _houses.before, _highway.before])
 	_overlay = Overlay.new(self)
 	_night.color = DARK
@@ -140,7 +142,10 @@ func _process(delta: float) -> void:
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.light.lamps, folks.spot)
 		_highway.step(delta, _sky.light.lamps)
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots())
-		_hiding.step(delta, folks.seen_spots())
+		_wild.visible = _houses.inside.is_empty()
+		_wishes.visible = _wild.visible
+		screen.darken(_houses.inside_picture, not _houses.inside.is_empty(), _houses.dip)
+		_hiding.step(delta, _in_the_open(folks.seen_spots()))
 		_sounds.ears = folks.spot if arrival == null else arrival.eye
 		_land_sounds.step(delta, state.hour)
 		_tiredness.step(delta, state.hour, folks.is_asleep())
@@ -321,6 +326,10 @@ func _on_changed(change: Dictionary) -> void:
 				around.news.say("%s %s the store" % [change.by, "closed" if change.is_closed else "opened"], 4.0)
 		"wanted":
 			_wishes.change(change.id)
+		"roof", "unroof":
+			_houses.change()
+			folks.reach_for(change.by)
+			_float_goods(change.gives, Vector2(change.at) + Vector2.ONE * 0.5)
 		"piece_removed":
 			folks.reach_for(change.by)
 			_float_goods(change.gives, Edges.middle(change.at))
@@ -354,7 +363,7 @@ func _on_changed(change: Dictionary) -> void:
 			hands.stop()
 			_sky.clear()
 			_darkness = 1.0
-	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work"]:
+	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof"]:
 		panel.refresh()
 
 
@@ -415,6 +424,39 @@ func sit_on(id: int, is_by_mouse: bool) -> void:
 	if panel is BuildMenu:
 		close_panel()
 	Session.ask("sit", {"id": id, "place": hands.place_on(id, is_by_mouse)})
+
+
+# For the building under the pointer.
+func open_roofs(at: Vector2i) -> void:
+	hands.stop()
+	_open(RoofPanel.new(at, _houses, hands.has_of))
+
+
+# Opens or shuts it, if the hammer's out and there's a building to choose one for. Gives whether it did anything.
+func _toggle_roofs() -> bool:
+	if panel is RoofPanel:
+		close_panel()
+		return true
+	var at: Variant = hands.house_at_pointer() if panel == null or panel is BuildMenu else null
+	if at == null:
+		return false
+	open_roofs(at)
+	return true
+
+
+# Not under a roof, or outside while I'm in.
+func can_see(at: Vector2) -> bool:
+	return _houses.can_point_at(Vector2i(at.floor()))
+
+
+# Someone under a roof isn't looked for, or trees and walls would go thin for nothing.
+func _in_the_open(people: Dictionary) -> Dictionary:
+	var out := {}
+	for player in people:
+		var middle := Hiding.middle_of(people[player])
+		if _houses.can_point_at(Vector2i(floori(middle.x), floori(middle.z))) or player == Session.me:
+			out[player] = people[player]
+	return out
 
 
 func toggle_menu() -> void:
@@ -538,8 +580,10 @@ func _place_panel() -> void:
 		panel.position = Vector2(Hud.MARGIN, maxf(roundf((room.y - panel.tallest()) / 2.0), 0.0))
 		return
 	# Always from the same place, and it only grows downwards, so what's under the mouse never moves.
-	if panel is CraftPanel:
+	if panel is CraftPanel or panel is RoofPanel:
 		panel.position = Vector2(Hud.MARGIN, hud.corner().end.y + Guide.GAP)
+		if panel is RoofPanel and Plot.far_from(folks.spot, Rect2i(panel.at, Vector2i.ONE)) > Homestead.BUILD_REACH * 2.0:
+			close_panel()
 		return
 	if Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
@@ -587,6 +631,10 @@ func _what_now() -> Array:
 		if Things.BUILDS[build.what].get("makes", false):
 			return [{"words": "Click to open"}]
 		return [{"key": "F"}, {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
+	if panel is RoofPanel:
+		return []
+	if hands.house_at_pointer() != null:
+		return [{"key": "F" if hands.bench_beside() != 0 else "E"}, {"words": "Choose a roof"}, {"words": "Right click something to move it"}]
 	if hands.has_hammer_out:
 		return [{"words": "Right click something to move it"}, {"key": "V"}, {"words": "Take things down"}]
 	if panel == null and hands.can_put_down() and not hands.has_put_down:
@@ -656,6 +704,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _hear_mouse(event: InputEventMouseButton) -> void:
+	if event.ctrl_pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if event.pressed:
+			screen.zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+		return
 	match event.button_index:
 		MOUSE_BUTTON_LEFT:
 			hands.press(event.pressed)
@@ -690,7 +742,8 @@ func _hear_key(event: InputEventKey) -> void:
 		return
 	match event.physical_keycode:
 		KEY_E:
-			toggle_crafting()
+			if hands.bench_beside() != 0 and not panel is RoofPanel or not _toggle_roofs():
+				toggle_crafting()
 		KEY_F:
 			if panel is StoragePanel:
 				Session.ask("store_matching", {"id": panel.id})
@@ -701,10 +754,15 @@ func _hear_key(event: InputEventKey) -> void:
 					Session.ask("store_matching", {"id": hands.usable()})
 				else:
 					open_build(hands.usable(), Things.STACK)
+			elif _toggle_roofs():
+				pass
 			else:
 				hands.point_out_front()
 		KEY_R:
-			hands.start_spinning()
+			if panel is RoofPanel:
+				panel.turn_it()
+			else:
+				hands.start_spinning()
 		KEY_SHIFT:
 			if hands.can_tilt():
 				hands.toggle_grid()

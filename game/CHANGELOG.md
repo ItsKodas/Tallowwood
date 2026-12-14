@@ -34,6 +34,11 @@ one you've got.
 - The bench says what your plans still need, and makes it in one click.
 - Plan anything else from the build menu too, when you don't have what it takes yet.
 - Doors show which way they open before you draw one, and R changes it. Click a door to keep it open, and again to shut it.
+- Buildings can have roofs. Close in the walls, get the hammer out, point at the building and press E to choose one. Inside,
+  the roof goes and so does everything outdoors.
+- Windows: gaps in a wall over a ledge, which join up side by side.
+- Ctrl and scroll zooms.
+- Trees come down faster and leave a stump, with the last of the wood in it. Chop that out before you build there.
 - Walls near you drop down when you're inside.
 - Put what you're carrying on the ground with a right click, in piles. Click one to pick it up. Building uses piles close
   by, and drivers leave them alone.

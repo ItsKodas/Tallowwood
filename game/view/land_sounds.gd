@@ -99,6 +99,10 @@ func hear(news: Dictionary) -> void:
 		"piece":
 			if news.piece != null:
 				_sounds.play_at("piece_stone" if "stone" in news.piece.what else "piece_timber", Edges.middle(news.at))
+		"roof":
+			_sounds.play_at("finished", Vector2(news.at) + Vector2.ONE * 0.5)
+		"unroof":
+			_sounds.play_at("pulled_down", Vector2(news.at) + Vector2.ONE * 0.5)
 		"piece_removed":
 			_sounds.play_at("pulled_down", Edges.middle(news.at))
 		"plans":

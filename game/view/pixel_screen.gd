@@ -23,6 +23,8 @@ var rests := false:
 
 var _camera := Camera3D.new()
 var _finish := ColorRect.new()
+# Over everything else in the world. It's only there when it's needed.
+var _dark := _outline()
 var _each_unit := 20.0
 var _zoom := 2
 var _left_over := Vector2.ZERO
@@ -40,6 +42,10 @@ func _init() -> void:
 	_camera.basis = Iso.camera_basis()
 	world.add_child(_camera)
 	_camera.add_child(_outline())
+	_dark.material_override.shader = preload("res://view/indoors_only.gdshader")
+	_dark.material_override.render_priority = Material.RENDER_PRIORITY_MAX
+	_dark.visible = false
+	_camera.add_child(_dark)
 	_add_flat_layers()
 	add_child(world)
 	texture = world.get_texture()
@@ -61,6 +67,22 @@ func look_at_spot(spot: Vector3) -> void:
 	var each := SHRINK * _window_scale()
 	position = -(Vector2.ONE * SPARE + _left_over) * each
 	size = Vector2(world.size) * each
+
+
+# For being inside a building. See indoors_only.gdshader.
+func darken(inside: Texture2D, is_inside: bool, dip: float) -> void:
+	_dark.visible = is_inside or dip > 0.0
+	var paint: ShaderMaterial = _dark.material_override
+	paint.set_shader_parameter("inside", inside)
+	paint.set_shader_parameter("is_inside", 1.0 if is_inside else 0.0)
+	paint.set_shader_parameter("dip", smoothstep(0.0, 1.0, dip))
+
+
+# The spot this high up that's under a place in the window, on the map.
+func on_level(at: Vector2, high: float) -> Vector2:
+	var ground := on_ground(at)
+	var towards := _camera.basis.z
+	return ground + Vector2(towards.x, towards.z) * high / towards.y
 
 
 # Where something in the world is in the window, for putting text on it.

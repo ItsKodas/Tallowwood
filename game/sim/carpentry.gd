@@ -82,6 +82,48 @@ func hold_door(name: String, at: Vector2i, is_open: bool) -> String:
 	return ""
 
 
+# Puts a roof over the whole building here, or swaps the one it has. Only what's new has to be paid for.
+func roof(name: String, at: Vector2i, what: String, of: String, turn: int) -> String:
+	var land := _home()
+	if not Roofs.is_a_roof(what, of, turn):
+		return Homestead.NONSENSE
+	var cells := Roofs.building(land.state, at)
+	if cells.is_empty():
+		return Roofs.NOT_CLOSED
+	if not _is_near(name, cells):
+		return Homestead.TOO_FAR
+	var cost := Roofs.cost(land.state, cells, of)
+	var pockets := Pockets.new(land, name)
+	if not pockets.take(cost.needs):
+		return still_needs(cost.needs, pockets.count)
+	if not pockets.give(cost.gives):
+		return Homestead.NO_ROOM
+	pockets.keep()
+	land.change({"do": "roof", "at": at, "what": what, "of": of, "turn": turn, "by": name, "gives": cost.gives})
+	return ""
+
+
+func unroof(name: String, at: Vector2i) -> String:
+	var land := _home()
+	var cells := Roofs.under(land.state, at)
+	if cells.is_empty():
+		return Homestead.GONE
+	if not _is_near(name, cells):
+		return Homestead.TOO_FAR
+	var gives := Roofs.worth(land.state, cells)
+	var pockets := Pockets.new(land, name)
+	if not pockets.give(gives):
+		return Homestead.NO_ROOM
+	pockets.keep()
+	land.change({"do": "unroof", "at": at, "by": name, "gives": gives})
+	return ""
+
+
+func _is_near(name: String, cells: Dictionary) -> bool:
+	var spot := _home().spot_of(name)
+	return cells.keys().any(func(cell): return Plot.far_from(spot, Rect2i(cell, Vector2i.ONE)) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
+
+
 # Every plan between two places, whoever drew it.
 func unplan(name: String, from: Vector2i, to: Vector2i) -> String:
 	var low := from.min(to)
@@ -261,6 +303,8 @@ func take_down(name: String, at: Vector2i) -> String:
 		var cell := Edges.cell_of(at)
 		if not _builds_on(land.state, cell).is_empty():
 			return MOVE_IT_FIRST
+		if land.state.roofs.has(cell):
+			return Roofs.ROOF_FIRST
 		for side in Plot.SIDES:
 			if land.state.walls.has(Edges.between(cell, cell + side)) and not land.state.floors.has(cell + side):
 				return WALLS_FIRST
@@ -349,7 +393,7 @@ static func is_sound(land: Dictionary) -> bool:
 	for at in land.get("walls", {}):
 		if not at is Vector2i or Edges.is_cell(at) or not _is_a_piece(land.walls[at], at, ["drew", "built"]):
 			return false
-	return true
+	return Roofs.is_sound(land)
 
 
 # Plans cost nothing, so any that don't make sense are dropped. They're never a reason not to open a save.

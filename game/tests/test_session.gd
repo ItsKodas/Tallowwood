@@ -107,7 +107,7 @@ func test_a_friend_can_do_everything_the_host_can(t):
 	var cell := Vector2i(spot.floor()) + Vector2i(0, 2)
 	set_up(sam, cell, "wattle")
 	jo.move(spot, 0.0, "axe", "axe")
-	for i in Things.WILD.wattle.hits:
+	for i in Things.WILD.wattle.hits + Things.WILD.wattle_stump.hits:
 		run(0.5)
 		jo.ask("swing", {"slot": 0, "cells": [cell]})
 	run(0.6)

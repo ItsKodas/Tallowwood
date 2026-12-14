@@ -32,6 +32,9 @@ func test_new_land_is_wild_with_a_clearing(t):
 		var wild := Plot.grow(number)
 		t.ok(wild.size() > 700, "%d things" % wild.size())
 		for what in Things.WILD:
+			if Things.WILD.values().any(func(kind): return kind.get("leaves", "") == what):
+				t.ok(not what in wild.values(), "nothing's been cut down yet")
+				continue
 			t.ok(wild.values().count(what) >= 3, "%d has %d %s" % [number, wild.values().count(what), what])
 		for spot in Plot.START_SPOTS:
 			t.ok(not wild.has(Vector2i(spot.floor())), "somewhere to stand")
@@ -48,7 +51,7 @@ func test_tools_only_work_on_what_they_are_for(t):
 			grow(Vector2i(22, 5), what)
 			for i in Things.WILD[what].hits:
 				swing(SAM, slot, [Vector2i(22, 5)])
-			t.eq(land.state.wild.has(Vector2i(22, 5)), slot != by[what], "%s with the %s" % [what, Things.TOOLS[slot]])
+			t.eq(land.state.wild.get(Vector2i(22, 5), "") == what, slot != by[what], "%s with the %s" % [what, Things.TOOLS[slot]])
 
 
 func test_clearing_gives_what_it_says(t):
@@ -61,9 +64,23 @@ func test_clearing_gives_what_it_says(t):
 			swing(SAM, slot, [Vector2i(22, 5)])
 			t.ok(land.state.wild.has(Vector2i(22, 5)), "%s still stands" % what)
 		t.eq(swing(SAM, slot, [Vector2i(22, 5)]), "", what)
-		t.ok(not land.state.wild.has(Vector2i(22, 5)), "%s is gone" % what)
+		t.eq(land.state.wild.get(Vector2i(22, 5), ""), Things.WILD[what].get("leaves", ""), "%s is gone" % what)
 		for item in Things.WILD[what].gives:
 			t.eq(bar_count(SAM, item), Things.WILD[what].gives[item], "%s from %s" % [item, what])
+
+
+func test_a_tree_leaves_a_stump(t):
+	start()
+	clear_land()
+	var cell := Vector2i(22, 5)
+	grow(cell, "gum")
+	for i in Things.WILD.gum.hits:
+		swing(SAM, 0, [cell])
+	t.eq([land.state.wild[cell], land.state.dents.has(cell)], ["gum_stump", false], "")
+	t.eq(Homestead.why_not_here(land.state, "crate", cell, 0, []), Homestead.CLEAR_IT, "it's still in the way")
+	for i in Things.WILD.gum_stump.hits:
+		swing(SAM, 0, [cell])
+	t.eq([land.state.wild.has(cell), bar_count(SAM, "wood"), bar_count(SAM, "sticks")], [false, 4, 1], "as much as a tree ever gave")
 
 
 func test_a_full_hotbar_leaves_it_standing(t):
@@ -107,7 +124,7 @@ func test_two_people_cannot_both_have_the_same_tree(t):
 	for i in 4:
 		for name in [SAM, JO]:
 			swing(name, 0, [Vector2i(22, 5)])
-	t.eq(bar_count(SAM, "wood") + bar_count(JO, "wood"), 2, "one lot of wood")
+	t.eq(bar_count(SAM, "wood") + bar_count(JO, "wood"), 2, "one lot of wood, with the stump's")
 
 
 func test_building_takes_the_materials_and_then_the_work(t):
@@ -314,7 +331,7 @@ func test_the_hotbar_never_locks_before_the_first_crate(t):
 			swing(SAM, 0, [cells[0]])
 	t.eq(bar_count(SAM, "wood"), 6, "still room for wood")
 	grow(cells[0], "gum")
-	for hit in Things.WILD.gum.hits:
+	for hit in Things.WILD.gum.hits + Things.WILD.gum_stump.hits:
 		swing(SAM, 0, [cells[0]])
 	t.eq(bar_count(SAM, "wood"), 10, "and for a whole tree, sticks and all")
 	grow(cells[0], "")

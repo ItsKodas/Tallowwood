@@ -48,6 +48,10 @@ static func _make(what: String, variant: int) -> Mesh:
 			_gum(blocks, luck)
 		"wattle":
 			_wattle(blocks, luck)
+		"gum_stump":
+			_stump(blocks, luck, 0.23, 0.32, TRUNK)
+		"wattle_stump":
+			_stump(blocks, luck, 0.14, 0.24, TRUNK_SHADE.darkened(0.2))
 		"sapling":
 			blocks.tube(Vector3.ZERO, 0.75, 0.045, 0.02, TRUNK_SHADE, 5)
 			for i in 3:
@@ -128,6 +132,18 @@ static func _wattle(blocks: Blocks, luck: RandomNumberGenerator) -> void:
 	for i in 12:
 		var around := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0 + luck.randf() * 0.4) * luck.randf_range(0.5, 0.74)
 		blocks.lump(around + Vector3.UP * luck.randf_range(1.1, 1.95), Vector3.ONE * 0.2, Color("f4d03f") if i % 3 > 0 else Color("fdd97a"), 5)
+
+
+# Cut straight across, with a splinter where the last of it tore, and its roots.
+static func _stump(blocks: Blocks, luck: RandomNumberGenerator, wide: float, high: float, bark: Color) -> void:
+	blocks.tube(Vector3.ZERO, high, wide * 1.25, wide, bark, 8)
+	blocks.tube(Vector3.UP * high, 0.015, wide * 0.84, wide * 0.84, Paint.CUT_WOOD, 8)
+	blocks.tube(Vector3.UP * (high + 0.015), 0.008, wide * 0.45, wide * 0.45, Paint.CUT_WOOD.darkened(0.2), 8)
+	var turned := luck.randf() * TAU
+	blocks.tube(Vector3.FORWARD.rotated(Vector3.UP, turned) * wide * 0.8 + Vector3.UP * (high - 0.02), 0.1, 0.05, 0.01, Paint.CUT_WOOD, 4)
+	for i in 4:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, turned + i * TAU / 4.0 + luck.randf_range(-0.4, 0.4))
+		blocks.tube(out * wide * 0.8 + Vector3.UP * 0.09, wide * 0.95, 0.06, 0.02, bark.darkened(0.12), 5, Basis(Quaternion(Vector3.UP, (out - Vector3.UP * 0.3).normalized())))
 
 
 static func _log(blocks: Blocks, luck: RandomNumberGenerator) -> void:

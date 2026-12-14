@@ -7,6 +7,10 @@ extends Node3D
 signal door_moved(at: Vector2, is_opening: bool)
 
 const OPENS_WITHIN := 0.95
+# This close to the edge of a tile still counts as either side of it.
+const DOORWAY := 0.15
+const DIPS_IN := 0.1
+const COMES_BACK_IN := 0.16
 const SWING_SPEED := 9.0
 # Closed by hand, a door stays shut until everyone's moved off, or someone's this close to the middle of it.
 const GOES_THROUGH := 0.5
@@ -22,6 +26,21 @@ var _is_old := false
 var _my_cell := Vector2i(-99, -99)
 var _my_building := {}
 var _has_new_walls := false
+# The roofed building I'm in, or {} outdoors. Nothing outside it is drawn, and it changes while the picture's gone dark for a
+# moment. dip is how dark that is, from 0 to 1.
+var inside := {}
+var dip := 0.0
+var inside_picture := ImageTexture.create_from_image(Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8))
+var _goes_to := {}
+var _has_come := false
+# The roof someone's choosing: {cells, what, of, turn}, or {}.
+var preview := {}:
+	set(value):
+		if preview != value:
+			preview = value
+			_is_old = true
+# [{cells, what, of, turn, node, top}]
+var _roofs := []
 # Where plants aren't drawn.
 var _indoors := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
 var _indoors_picture := ImageTexture.create_from_image(_indoors)
@@ -29,6 +48,8 @@ var _indoors_picture := ImageTexture.create_from_image(_indoors)
 
 func show_all(state: Dictionary) -> void:
 	_state = state
+	_has_come = false
+	preview = {}
 	_my_cell = Vector2i(-99, -99)
 	_my_building = {}
 	change()
@@ -44,12 +65,14 @@ func step(seconds: float, me: Vector2, people: Array) -> void:
 	if _has_new_walls:
 		_has_new_walls = false
 		_show_indoors()
+		_goes_to = Roofs.under(_state, Vector2i(me.floor()))
+	_go_inside(seconds, me)
 	var cell := Vector2i(me.floor())
 	if _is_old or cell != _my_cell:
 		_my_cell = cell
 		if _is_old or not _my_building.has(cell):
 			var was := _my_building
-			_my_building = building_of(_state, cell)
+			_my_building = building_around(cell)
 			_is_old = _is_old or was != _my_building
 	if _is_old:
 		_is_old = false
@@ -89,6 +112,79 @@ static func indoors(state: Dictionary) -> Dictionary:
 
 
 # Every floor that joins up with this one, as {cell: true}, or {} if there isn't one here.
+# The part of a building whose walls come down so I can see in: all of it, unless there's a roof on.
+func building_around(cell: Vector2i) -> Dictionary:
+	if not inside.is_empty():
+		return inside
+	var out := building_of(_state, cell)
+	for roofed in _state.get("roofs", {}):
+		out.erase(roofed)
+	return out
+
+
+# In the doorway it stays as it was, or it'd go back and forth.
+func _go_inside(seconds: float, me: Vector2) -> void:
+	var cell := Vector2i(me.floor())
+	var off := (me - Vector2(cell) - Vector2.ONE * 0.5).abs()
+	if maxf(off.x, off.y) < 0.5 - DOORWAY or not _has_come:
+		var is_roofed: bool = _state.get("roofs", {}).has(cell)
+		if is_roofed and not _goes_to.has(cell) or not is_roofed and not _goes_to.is_empty():
+			_goes_to = Roofs.under(_state, cell)
+	if not _has_come:
+		_has_come = true
+		_change_sides()
+	elif _goes_to.hash() != inside.hash():
+		dip = minf(dip + seconds / DIPS_IN, 1.0)
+		if dip == 1.0:
+			_change_sides()
+	else:
+		dip = maxf(dip - seconds / COMES_BACK_IN, 0.0)
+
+
+func _change_sides() -> void:
+	inside = _goes_to
+	_is_old = true
+	_my_cell = Vector2i(-99, -99)
+	_my_building = {}
+	var picture := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
+	for cell in inside:
+		picture.set_pixelv(cell, Color.WHITE)
+	inside_picture.update(picture)
+
+
+# Whether what's here is drawn at all. Outdoors everything is, though a roof might be in the way.
+func shows(at: Vector2) -> bool:
+	return inside.is_empty() or [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)].any(func(way): return inside.has(Vector2i((at + way * DOORWAY).floor())))
+
+
+# Whether I could point at what's on this tile: not under a roof that's on, or outside while I'm in.
+func can_point_at(cell: Vector2i) -> bool:
+	return inside.has(cell) if not inside.is_empty() else not _state.get("roofs", {}).has(cell)
+
+
+# With a roof on, only the walls that face the camera can be pointed at.
+func can_point_at_wall(edge: Vector2i) -> bool:
+	var both := Edges.sides(edge)
+	if not inside.is_empty():
+		return both.any(func(cell): return inside.has(cell))
+	var roofs: Dictionary = _state.get("roofs", {})
+	var is_roofed := both.map(func(cell): return roofs.has(cell))
+	return is_roofed == [false, false] or is_roofed != [true, true] and hides(edge, roofs)
+
+
+func mesh_at(at: Vector2i) -> Mesh:
+	var one: Dictionary = _state.plans[at] if _state.plans.has(at) else _state.walls[at]
+	return PieceLook.mesh(one.what, is_low(at), _joins(at, one.what))
+
+
+# A finished window joins up with finished ones, and a planned one with those too.
+func _joins(at: Vector2i, what: String) -> int:
+	if not what.ends_with("_window"):
+		return 0
+	var is_plan: bool = _state.plans.has(at)
+	return PieceLook.joins(at, func(edge): return _state.plans[edge].what if is_plan and _state.plans.has(edge) else _state.walls.get(edge, {}).get("what", ""))
+
+
 static func building_of(state: Dictionary, cell: Vector2i) -> Dictionary:
 	var floors: Dictionary = state.get("floors", {})
 	if not floors.has(cell):
@@ -122,23 +218,82 @@ func before(spot: Vector2) -> Array:
 		for side in [Vector2i.UP, Vector2i.LEFT]:
 			var edge: Vector2i = Edges.of_cell(cell) + side
 			if _state.walls.has(edge):
-				out.append([PieceLook.mesh(_state.walls[edge].what, is_low(edge)), PieceLook.standing(edge)])
+				out.append([PieceLook.mesh(_state.walls[edge].what, is_low(edge), _joins(edge, _state.walls[edge].what)), PieceLook.standing(edge)])
 				if _state.walls[edge].what == "door" and _doors.has(edge):
 					out.append([_doors[edge].hinge.mesh, _doors[edge].hinge.transform])
+	for roof in _roofs:
+		if roof.node.visible and roof.cells.keys().any(func(cell): return Hiding.could_cover(Vector2(cell) + Vector2.ONE * 0.5, spot)):
+			out.append([roof.top, Transform3D.IDENTITY])
 	return out
 
 
 func _fill() -> void:
 	var stands := {}
 	for cell in _state.floors:
-		stands.get_or_add([_state.floors[cell].what, false, false], []).append(PieceLook.standing(Edges.of_cell(cell)))
+		stands.get_or_add([_state.floors[cell].what, false, false, 0], []).append(PieceLook.standing(Edges.of_cell(cell)))
 	for edge in _state.walls:
-		stands.get_or_add([_state.walls[edge].what, hides(edge, _my_building), false], []).append(PieceLook.standing(edge))
+		if not _is_drawn(edge):
+			continue
+		stands.get_or_add([_state.walls[edge].what, hides(edge, _my_building), false, _joins(edge, _state.walls[edge].what)], []).append(PieceLook.standing(edge))
 	for at in _state.plans:
-		stands.get_or_add([_state.plans[at].what, is_low(at), true], []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
+		if Edges.is_edge(at) and not _is_drawn(at):
+			continue
+		stands.get_or_add([_state.plans[at].what, is_low(at), true, _joins(at, _state.plans[at].what)], []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
 	for look in _drawn.keys() + stands.keys():
 		_put(look, stands.get(look, []))
 	_hang_doors()
+	_put_roofs()
+
+
+func _is_drawn(edge: Vector2i) -> bool:
+	return inside.is_empty() or Edges.sides(edge).any(func(cell): return inside.has(cell))
+
+
+# One for each stretch that's all the same. They're only made again when they've changed.
+func _put_roofs() -> void:
+	var roofs: Dictionary = _state.get("roofs", {})
+	var wanted := []
+	var done := {}
+	for cell in roofs:
+		if done.has(cell):
+			continue
+		var look := {"what": roofs[cell].what, "of": roofs[cell].of, "turn": roofs[cell].turn}
+		var cells := Roofs.spread(cell, func(_from, to): return roofs.has(to) and look.keys().all(func(field): return roofs[to][field] == look[field]))
+		done.merge(cells)
+		if not preview.is_empty() and preview.cells.has(cell):
+			continue
+		wanted.append(look.merged({"cells": cells, "is_preview": false}))
+	if not preview.is_empty():
+		wanted.append(preview.merged({"is_preview": true}))
+	var walls: int = _state.walls.hash()
+	var old := _roofs
+	_roofs = []
+	for one in wanted:
+		one.walls = walls
+		var same := old.filter(func(was): return one.keys().all(func(field): return was[field] == one[field]))
+		if same.is_empty():
+			_roofs.append(one.merged(_make_roof(one)))
+		else:
+			_roofs.append(same[0])
+			old.erase(same[0])
+		# From inside, one that's being chosen only shows as a plan, or it'd be in the way.
+		var last: Dictionary = _roofs.back()
+		last.node.visible = inside.is_empty() or last.is_preview
+		for part in last.node.get_children():
+			part.material_override = plan_paint() if last.is_preview and last.cells.has(_my_cell) else null
+	for one in old:
+		one.node.queue_free()
+
+
+func _make_roof(one: Dictionary) -> Dictionary:
+	var made := RoofLook.make(one.cells, one, _state.walls)
+	var node := Node3D.new()
+	for mesh in [made.top, made.under]:
+		var part := MeshInstance3D.new()
+		part.mesh = mesh
+		node.add_child(part)
+	add_child(node)
+	return {"node": node, "top": made.top}
 
 
 func _put(look: Array, stands: Array) -> void:
@@ -146,7 +301,7 @@ func _put(look: Array, stands: Array) -> void:
 		var out := MultiMeshInstance3D.new()
 		out.multimesh = MultiMesh.new()
 		out.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		out.multimesh.mesh = PieceLook.mesh(look[0], look[1])
+		out.multimesh.mesh = PieceLook.mesh(look[0], look[1], look[3])
 		if look[2]:
 			out.material_override = plan_paint()
 			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -178,4 +333,5 @@ func _hang_doors() -> void:
 			add_child(_doors[edge].hinge)
 		_doors[edge].merge(PieceLook.hang(edge, _state.walls[edge].get("way", 0)), true)
 		_doors[edge].hinge.position = _doors[edge].at
+		_doors[edge].hinge.visible = _is_drawn(edge)
 		_doors[edge].hinge.mesh = PieceLook.leaf(hides(edge, _my_building))

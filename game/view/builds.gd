@@ -30,6 +30,8 @@ const CLOSED := {"color": Color("b23a34"), "edge": Color("f4ecd8"), "rows": [
 ]}
 
 # The one I'm moving, which is drawn where it's going instead.
+# Whether what's at a spot is drawn. See Houses.shows().
+var sees := func(_at: Vector2) -> bool: return true
 var lifted := 0
 
 var _builds := {}
@@ -122,7 +124,7 @@ func step(seconds: float, hour: float, lamps: float, me: Vector2) -> void:
 	var is_fire_time := hour >= FIRE_FROM or hour < FIRE_TO
 	var lit := []
 	for id in _drawn:
-		_drawn[id].node.visible = id != lifted
+		_drawn[id].node.visible = id != lifted and sees.call(Plot.middle_of(_drawn[id].build))
 	for one in _drawn.values():
 		if one.pop > 0.0:
 			one.pop = maxf(one.pop - seconds, 0.0)

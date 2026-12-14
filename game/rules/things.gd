@@ -42,10 +42,13 @@ const RECIPES := {
 	"wood": {"takes": {"planks": 2}, "gives": 1, "seconds": 1.0},
 }
 
-# tools are the ones that work on it, best first. is_solid means nobody walks through it.
+# tools are the ones that work on it, best first. is_solid means nobody walks through it. leaves is what's still
+# there once it's down, and that has to go too before anything's built there.
 const WILD := {
-	"gum": {"name": "Gum tree", "tools": [AXE], "hits": 8, "gives": {"wood": 4, "sticks": 1}, "is_solid": true},
-	"wattle": {"name": "Wattle", "tools": [AXE], "hits": 5, "gives": {"wood": 2, "sticks": 2}, "is_solid": true},
+	"gum": {"name": "Gum tree", "tools": [AXE], "hits": 6, "gives": {"wood": 3, "sticks": 1}, "is_solid": true, "leaves": "gum_stump"},
+	"gum_stump": {"name": "Stump", "tools": [AXE], "hits": 2, "gives": {"wood": 1}, "is_solid": true},
+	"wattle": {"name": "Wattle", "tools": [AXE], "hits": 3, "gives": {"wood": 1, "sticks": 2}, "is_solid": true, "leaves": "wattle_stump"},
+	"wattle_stump": {"name": "Stump", "tools": [AXE], "hits": 2, "gives": {"wood": 1}, "is_solid": true},
 	"sapling": {"name": "Sapling", "tools": [AXE, SCYTHE], "hits": 1, "gives": {"sticks": 1}, "is_solid": false},
 	"log": {"name": "Fallen log", "tools": [AXE], "hits": 4, "gives": {"wood": 3}, "is_solid": true},
 	"bush": {"name": "Bush", "tools": [AXE, SCYTHE], "hits": 2, "gives": {"sticks": 2}, "is_solid": true},
@@ -123,6 +126,10 @@ const PIECES := {
 		"about": "Weatherboards, on any edge of a floor."},
 	"stone_wall": {"name": "Stone wall", "cost": {"bricks": 2}, "is_floor": false, "stops": true,
 		"about": "Solid, on any edge of a floor."},
+	"timber_window": {"name": "Timber window", "cost": {"planks": 2}, "is_floor": false, "stops": true,
+		"about": "A gap over a ledge. Ones side by side join up."},
+	"stone_window": {"name": "Stone window", "cost": {"bricks": 2}, "is_floor": false, "stops": true,
+		"about": "A gap over a ledge. Ones side by side join up."},
 	"door": {"name": "Door", "cost": {"planks": 3}, "is_floor": false, "stops": false,
 		"about": "Opens by itself, or click to keep it open."},
 }

@@ -72,6 +72,10 @@ static func wild_fine() -> ShaderMaterial:
 	return keep("wild fine", _shaded.bind(preload("res://view/fine.gdshader")))
 
 
+static func roof() -> ShaderMaterial:
+	return keep("roof", _shaded.bind(preload("res://view/roof.gdshader")))
+
+
 # For things that shine by themselves, whatever the light.
 static func bright() -> StandardMaterial3D:
 	return keep("bright", _shining)
@@ -79,7 +83,7 @@ static func bright() -> StandardMaterial3D:
 
 # How bright every lamp and window is, from 0 to 1.
 static func light_lamps(brightness: float) -> void:
-	for material in [matte(), vivid(), person(), people(), fine(), wild(), wild_fine()] + WildLook.THINS.keys().map(tree):
+	for material in [matte(), vivid(), person(), people(), fine(), wild(), wild_fine(), roof()] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("lamps", brightness)
 
 
@@ -92,7 +96,7 @@ static func picked() -> ShaderMaterial:
 static func go_thin(people: Array) -> void:
 	var hidden := PackedVector4Array(people)
 	hidden.resize(Session.MOST_PLAYERS)
-	for material in [matte(), vivid(), picked(), wild()] + WildLook.THINS.keys().map(tree):
+	for material in [matte(), vivid(), picked(), wild(), roof()] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("hidden", hidden)
 		material.set_shader_parameter("hidden_count", mini(people.size(), Session.MOST_PLAYERS))
 
@@ -142,6 +146,12 @@ func box(middle: Vector3, size: Vector3, color: Color, turn := Basis.IDENTITY) -
 			for corner in [a + b, a - b, -a - b, -a + b]:
 				corners.append(middle + turn * ((out + corner) * half))
 			_flat(corners, turn * out, color)
+	return self
+
+
+# One flat side of something, with its corners in order round the edge.
+func face(corners: Array, normal: Vector3, color: Color) -> Blocks:
+	_flat(corners, normal, color)
 	return self
 
 

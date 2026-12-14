@@ -84,6 +84,8 @@ func _draw_benches(brush: Brush) -> void:
 			continue
 		var work: Dictionary = Session.state.work[who]
 		var middle := Plot.middle_of(Session.state.builds[who])
+		if not _main.can_see(middle):
+			continue
 		var at := _main.screen.on_screen(Vector3(middle.x, BENCH_HIGH, middle.y))
 		var is_going := Making.is_going(Session.state, who)
 		var item: String = work.jobs[0].item if is_going else work.ready.keys()[0]
