@@ -19,6 +19,7 @@ browse, pay, sit down and eat. It's part of step 3 (Our Place) in the [game plan
 9. Storage, beds and so on go inside, sharing space with the walls.
 10. Storage can be private. (Already built, for 0.2.0.)
 11. Drivers can walk into buildings. Later: stores and pubs where they browse, pay at a register, sit, order, eat, tip and leave.
+12. Everywhere there's a count, Shift and click means 10 and Ctrl + Shift and click 100. (Already built for storage and signs. The workbench and the phone book do the same.)
 
 ## Not in this design
 
