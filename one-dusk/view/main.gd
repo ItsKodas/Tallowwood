@@ -36,6 +36,9 @@ func _ready() -> void:
 	_overlay = Overlay.new(screen, place, crew)
 	for layer in [screen, _overlay, panels]:
 		add_child(layer)
+	var music := Music.new()
+	for extra in [music, MusicButton.new(music)]:
+		add_child(extra)
 	for layer in [_overlay, panels]:
 		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panels.mouse_filter = Control.MOUSE_FILTER_IGNORE
