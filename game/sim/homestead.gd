@@ -87,6 +87,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# Older saves don't have them.
 	for field in ["keeps", "floors", "walls", "plans", "wanted"]:
 		state.get_or_add(field, {})
+	Carpentry.drop_bad_plans(state)
 	today = so_far
 	_luck.randomize()
 	traffic = Traffic.new(self)
@@ -254,6 +255,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return carpentry.make(name, args.id, args.item, args.many) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING, "many": TYPE_INT}) else NONSENSE
 		"plan":
 			return carpentry.plan(name, args.what, args.from, args.to, args.is_area) if _are(args, {"what": TYPE_STRING, "from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I, "is_area": TYPE_BOOL}) else NONSENSE
+		"plan_these":
+			return carpentry.plan_these(name, args.what, args.places) if _are(args, {"what": TYPE_STRING, "places": TYPE_ARRAY}) else NONSENSE
 		"unplan":
 			return carpentry.unplan(name, args.from, args.to) if _are(args, {"from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I}) else NONSENSE
 		"build_piece":

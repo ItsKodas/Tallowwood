@@ -58,6 +58,17 @@ func test_making_uses_storage_nearby(t):
 	t.eq([make("planks", 25), has("planks"), all_of("wood")], ["", 50, 0], "")
 
 
+# The panel counts from the bench, so the bench has to as well.
+func test_storage_on_the_far_side_of_the_bench(t):
+	begin({})
+	land.stand(SAM, Vector2(30.0, 5.5))
+	var crate := build(SAM, "crate", Vector2i(31, 5))
+	land.set_build(crate, {"slots": [{"item": "wood", "count": 20}, null, null, null]})
+	land.stand(SAM, Vector2(22.4, 5.5))
+	t.eq(Homestead.has_of(land.state, SAM, Plot.middle(Plot.area(land.state.builds[bench])), "wood"), 20, "")
+	t.eq([make("planks"), all_of("wood")], ["", 19], "")
+
+
 func test_shelves_hold_planks_and_racks_do_not(t):
 	t.ok(Homestead.takes("shelves", "planks") and Homestead.takes("crate", "bricks"), "")
 	t.ok(not Homestead.takes("wood_rack", "planks") and not Homestead.takes("bay", "bricks"), "")

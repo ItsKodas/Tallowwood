@@ -41,7 +41,7 @@ static func laid(what: String, from: Vector2i, to: Vector2i, is_area: bool) -> A
 			var tiles := _tiles(from, end)
 			for cell in Plot.cells(tiles):
 				for side in Plot.SIDES:
-					if not tiles.has_point(cell + side):
+					if not tiles.has_point(cell + side) and goes_at(what, Edges.of_cell(cell) + side):
 						out.append(Edges.of_cell(cell) + side)
 	elif goes_at(what, from):
 		var axis := 1 if from.x & 1 == 0 else 0
@@ -53,7 +53,9 @@ static func laid(what: String, from: Vector2i, to: Vector2i, is_area: bool) -> A
 	return out
 
 
+# Never past the ends of the land.
 static func _tiles(from: Vector2i, to: Vector2i) -> Rect2i:
-	var a := Edges.cell_of(from)
-	var b := Edges.cell_of(to)
+	var last := Plot.SIZE - Vector2i.ONE
+	var a := Edges.cell_of(from).clamp(Vector2i.ZERO, last)
+	var b := Edges.cell_of(to).clamp(Vector2i.ZERO, last)
 	return Rect2i(a.min(b), (a - b).abs() + Vector2i.ONE)

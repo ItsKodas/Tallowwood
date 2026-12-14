@@ -450,7 +450,7 @@ func _hear_key(event: InputEventKey) -> void:
 					open_build(hands.usable())
 		KEY_R:
 			hands.turn_it()
-		KEY_H:
+		KEY_B:
 			if Session.state.people[Session.me].get("has_hammer", false):
 				hands.pick_hammer()
 			else:

@@ -161,7 +161,9 @@ func test_shut_in_with_full_hands(t):
 		raise("timber_wall", at)
 	fill_bar(SAM)
 	t.eq(take(Edges.of_cell(cell)), Carpentry.WALLS_FIRST, "")
+	land.take_changes()
 	t.eq(take(Edges.around(cell)[0]), "", "out through the first wall, even if it's wasted")
+	t.eq(land.take_changes().filter(func(one): return one.do == "piece_removed")[0].gives, {}, "and it doesn't say otherwise")
 	t.eq(take(Edges.around(cell)[1]), Homestead.NO_ROOM, "but only the first")
 
 
@@ -355,5 +357,39 @@ func test_a_save_with_a_building(t):
 	t.ok(Carpentry.is_sound(kept.state) and Homestead.new(kept.state, kept.today).state == land.state, "")
 	t.ok(Carpentry.is_sound({}), "nor is one from before there were any a problem")
 	for broken in [{"floors": []}, {"floors": {CELL: {"what": "timber_wall", "drew": "", "built": ""}}}, {"floors": {CELL: 3}}, {"walls": {here: land.state.walls[wall]}},
-		{"walls": {"x": land.state.walls[wall]}}, {"walls": {wall: {"what": "window", "drew": "", "built": ""}}}, {"plans": {wall: {"what": "door"}}}, {"wanted": {1: {"what": "igloo", "cell": CELL, "turn": 0, "by": SAM}}}, {"wanted": {1: {"what": "crate", "cell": Vector2i(-4, 0), "turn": 0, "by": SAM}}}, {"plans": {Vector2i(-40, 3): {"what": "door", "by": SAM}}}]:
+		{"walls": {"x": land.state.walls[wall]}}, {"walls": {wall: {"what": "window", "drew": "", "built": ""}}}, {"plans": 3}]:
 		t.ok(not Carpentry.is_sound(broken), str(broken))
+	kept.state.plans.merge({wall: {"what": "door"}, Vector2i(-40, 3): {"what": "door", "by": SAM}, "x": 4})
+	kept.state.wanted = {1: {"what": "igloo", "cell": CELL, "turn": 0, "by": SAM}, 2: {"what": "crate", "cell": Vector2i(-4, 0), "turn": 0, "by": SAM}}
+	t.ok(Carpentry.is_sound(kept.state), "odd plans don't stop it opening")
+	t.eq(Homestead.new(kept.state, kept.today).state, land.state, "they're just dropped")
+
+
+func test_dragging_past_the_ends_of_the_land(t):
+	begin()
+	var last := Edges.of_cell(Plot.SIZE - Vector2i.ONE)
+	for to in [Vector2i(-9, 9), Vector2i(9, -9), last + Vector2i(2, 0), last + Vector2i(1, 1), last + Vector2i(40, 60)]:
+		for what in Things.PIECES:
+			for is_area in [false, true]:
+				for from in [Edges.of_cell(Vector2i(3, 4)), last, last + Vector2i(1, 0), Edges.of_cell(Vector2i.ZERO)]:
+					t.ok(Pieces.laid(what, from, to, is_area).all(func(at): return Pieces.goes_at(what, at)), "%s from %s to %s" % [what, from, to])
+	draw("timber_wall", Edges.of_cell(Vector2i(39, 7)), Vector2i(90, 19), true)
+	t.eq(land.state.plans.size(), 16, "five by three, with its far side along the edge")
+
+
+func test_painting_goes_together(t):
+	begin()
+	var places := range(60).map(func(i): return Edges.of_cell(Vector2i(i % 12, i / 12)))
+	t.ok(Messages.fits("request", {"action": "plan_these", "args": {"what": "timber_floor", "places": places}}), "in one message")
+	t.eq([land.request(SAM, "plan_these", {"what": "timber_floor", "places": places}), land.state.plans.size()], ["", 60], "")
+	for bad in [places + [here], [wall], [3], []]:
+		t.eq(land.request(SAM, "plan_these", {"what": "timber_floor", "places": bad}), Homestead.NONSENSE, "")
+
+
+func test_no_starting_through_a_wall(t):
+	begin()
+	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
+	give(SAM, {"wood": 20})
+	land.request(SAM, "want", {"what": "crate", "cell": Vector2i(23, 4), "turn": 0})
+	raise("timber_wall", Edges.between(Vector2i(22, 4), Vector2i(23, 4)))
+	t.eq([land.request(SAM, "start", {"id": land.state.wanted.keys()[0]}), bar_count(SAM, "wood")], [Homestead.BEHIND_WALL, 20], "and nothing's spent")

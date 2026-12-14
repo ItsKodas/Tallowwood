@@ -42,7 +42,7 @@ func _init() -> void:
 	bar.fit_to(Things.BAR)
 	bar.clicked.connect(func(slot, is_right): slot_clicked.emit(slot, is_right))
 	bar.dragged.connect(func(from, to): slot_dragged.emit(from, to))
-	hammer.keys = ["H"]
+	hammer.keys = ["B"]
 	hammer.fit_to(1)
 	hammer.visible = false
 	hammer.clicked.connect(func(_slot, _is_right): hammer_clicked.emit())

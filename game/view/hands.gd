@@ -32,6 +32,8 @@ const IM_THERE := "You're standing there."
 const LEAVE_BE_SECONDS := 0.5
 # Plans come after trees and rocks while there's a tool for those in my hand.
 const AFTER_WILD := 100.0
+# Says that what I'm short of matters before whatever else is wrong, because it's the quickest to find out.
+const PICKING := "picking"
 # How far in front of what the pointer is on a wall could stand and still be under it.
 const WALLS_WITHIN := 3
 
@@ -273,7 +275,7 @@ func _step_working(seconds: float) -> void:
 	_show_mark()
 	if has_hammer_out:
 		_tell_of_piece()
-	var why := "" if _swing > 0.0 else why_not_build(target.piece) if target.has("piece") else why_not_start(target.want) if target.has("want") else ""
+	var why := "" if _swing > 0.0 else why_not_target(target)
 	if _was_pressed and target.is_empty():
 		_explain(aim)
 	elif why != "" and _was_pressed:
@@ -322,35 +324,10 @@ func _pick(aim: Vector2, tool: String, only_ahead: bool) -> Dictionary:
 			if score < best_score:
 				best_score = score
 				best = {"id": id}
-	var wish := 0 if only_ahead or Session.state.wanted.is_empty() else wish_at_pointer()
-	for id in Session.state.wanted:
-		var area := Plot.area(Session.state.wanted[id])
-		if _just_built.has(id) or Plot.far_from(me, area) > Homestead.REACH:
-			continue
-		var why := why_not_start(id)
-		if id != wish and why != "":
-			continue
-		var score := _score(Plot.middle(area), 0.0, ahead, true) + (AFTER_WILD if tool != "" else 0.0)
-		if id == wish:
-			score = -9.0 if why == "" or tool == "" else AFTER_WILD * 2.0
-		if score < best_score:
-			best_score = score
-			best = {"want": id}
-	if not Session.state.plans.is_empty():
-		var meant: Variant = null if only_ahead else piece_at_pointer(true)
-		var has := {}
-		for at in _plans_close_by():
-			var why := why_not_build(at, has)
-			var score := _score(Edges.middle(at), 0.0, ahead, true)
-			if at == meant:
-				score = -9.0 if why == "" or tool == "" else AFTER_WILD * 2.0
-			elif why != "":
-				continue
-			elif tool != "":
-				score += AFTER_WILD
-			if score < best_score:
-				best_score = score
-				best = {"piece": at}
+	var plan := _pick_plan(ahead, only_ahead, best_score, tool)
+	if not plan.is_empty():
+		best_score = plan.score
+		best = plan.target
 	if tool == "":
 		return best
 	for cell in Plot.cells(Rect2i(Vector2i(me.floor()), Vector2i.ONE).grow(ceili(Homestead.REACH))):
@@ -360,6 +337,45 @@ func _pick(aim: Vector2, tool: String, only_ahead: bool) -> Dictionary:
 				best_score = score
 				best = {"cell": cell}
 	return best
+
+
+# The plan I'd build: {target, score}, or {} if there's none that beats this score. Whether one can be built takes a look
+# through everything that's here, so it stops at the first that can.
+func _pick_plan(ahead: Vector2, only_ahead: bool, to_beat: float, tool: String) -> Dictionary:
+	var state := Session.state
+	var after := AFTER_WILD if tool != "" else 0.0
+	var found := []
+	for id in state.wanted:
+		var area := Plot.area(state.wanted[id])
+		if not _just_built.has(id) and Plot.far_from(_folks.spot, area) <= Homestead.REACH:
+			found.append({"target": {"want": id}, "score": _score(Plot.middle(area), 0.0, ahead, true) + after})
+	if not state.plans.is_empty():
+		for at in _plans_close_by():
+			found.append({"target": {"piece": at}, "score": _score(Edges.middle(at), 0.0, ahead, true) + after})
+	if found.is_empty():
+		return {}
+	if not only_ahead:
+		var wish := wish_at_pointer()
+		var piece: Variant = piece_at_pointer(true)
+		for one in found:
+			if one.target.get("want", 0) == wish and wish != 0 or piece != null and one.target.get("piece") == piece:
+				one.score = -9.0
+				if tool == "" or why_not_target(one.target) == "":
+					return one if one.score < to_beat else {}
+				one.score = AFTER_WILD * 2.0
+	var has := {PICKING: true}
+	found.sort_custom(func(a, b): return a.score < b.score)
+	for one in found:
+		if one.score >= to_beat:
+			break
+		if one.score == AFTER_WILD * 2.0 or why_not_target(one.target, has) == "":
+			return one
+	return {}
+
+
+# Why I can't build this plan now, or "".
+func why_not_target(one: Dictionary, has := {}) -> String:
+	return why_not_start(one.want, has) if one.has("want") else why_not_build(one.piece, has) if one.has("piece") else ""
 
 
 func _plans_close_by() -> Array:
@@ -379,10 +395,19 @@ func why_not_build(at: Vector2i, has := {}) -> String:
 	if Pieces.far_from(_folks.spot, at) > Homestead.REACH:
 		return CLOSER
 	var piece: String = Session.state.plans[at].what
+	var short := Carpentry.still_needs(Things.PIECES[piece].cost, _counted.bind(has))
+	if short != "" and has.has(PICKING):
+		return short
 	var why := Carpentry.why_not(Session.state, piece, at, _folks.spots() + [_folks.spot])
 	if why != "":
 		return IM_THERE if why == Homestead.SOMEONE_THERE and Carpentry.why_not(Session.state, piece, at, [_folks.spot]) == why else why
-	return Carpentry.still_needs(Things.PIECES[piece].cost, func(item): return has[item] if has.has(item) else has.get_or_add(item, has_of(item)))
+	return short
+
+
+func _counted(item: String, has: Dictionary) -> int:
+	if not has.has(item):
+		has[item] = has_of(item)
+	return has[item]
 
 
 func has_of(item: String) -> int:
@@ -390,16 +415,20 @@ func has_of(item: String) -> int:
 
 
 # Why I can't start this planned build now, or "".
-func why_not_start(id: int) -> String:
+func why_not_start(id: int, has := {}) -> String:
 	var want: Dictionary = Session.state.wanted.get(id, {})
 	if want.is_empty():
 		return Homestead.GONE
-	if Plot.far_from(_folks.spot, Plot.area(want)) > Homestead.REACH:
-		return CLOSER
+	var off := _why_not_reach(want)
+	if off != "":
+		return off
+	var short := Carpentry.still_needs(Things.BUILDS[want.what].cost, _counted.bind(has))
+	if short != "" and has.has(PICKING):
+		return short
 	var why := Homestead.why_not_here(Session.state, want.what, want.cell, want.turn, _folks.spots() + [_folks.spot])
 	if why == Homestead.SOMEONE_THERE and Homestead.why_not_here(Session.state, want.what, want.cell, want.turn, [_folks.spot]) == why:
 		return IM_THERE
-	return why if why != "" else Carpentry.still_needs(Things.BUILDS[want.what].cost, has_of)
+	return why if why != "" else short
 
 
 # The planned build under the pointer, or 0.

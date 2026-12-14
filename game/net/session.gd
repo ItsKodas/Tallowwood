@@ -505,6 +505,8 @@ static func _is_usable(found: Dictionary) -> bool:
 	var keeps: Variant = land.get("keeps", {})
 	if not keeps is Dictionary or not keeps.keys().all(func(item): return item in Things.GOODS and keeps[item] is int):
 		return false
+	if not ["builds", "people"].all(func(field): return land.get(field) is Dictionary and land[field].values().all(func(one): return one is Dictionary)):
+		return false
 	if not Carpentry.is_sound(land):
 		return false
 	return (found.today.has_all(["sold", "gathered"]) and land.has_all(["number", "day", "hour", "money", "wild", "dents", "builds", "next_id", "people", "report"])

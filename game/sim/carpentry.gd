@@ -6,6 +6,8 @@ extends RefCounted
 
 const MOST_PLANNED := 2000
 const MOST_WANTED := 300
+# Painted one by one, sent together. More wouldn't fit in one message.
+const MOST_AT_ONCE := 60
 # What can be in the way of a build that's only planned, because it can be cleared up before it's started.
 const CAN_WAIT := ["", Homestead.CLEAR_IT, Homestead.SOMEONE_THERE]
 
@@ -42,7 +44,7 @@ func make(name: String, id: int, item: String, many: int) -> String:
 	if off != "":
 		return off
 	var recipe: Dictionary = Things.RECIPES[item]
-	var pockets := Pockets.new(land, name)
+	var pockets := Pockets.new(land, name, 0, Plot.middle(Plot.area(land.state.builds[id])))
 	if item == Things.HAMMER:
 		if land.state.people[name].get("has_hammer", false):
 			return HAS_HAMMER
@@ -86,7 +88,19 @@ func plan(name: String, what: String, from: Vector2i, to: Vector2i, is_area: boo
 		return Homestead.NONSENSE
 	if not state.people[name].get("has_hammer", false):
 		return NEEDS_HAMMER
-	var places := Pieces.laid(what, from, to, is_area)
+	return _plan_all(name, what, Pieces.laid(what, from, to, is_area))
+
+
+func plan_these(name: String, what: String, places: Array) -> String:
+	if not Things.PIECES.has(what) or places.size() > MOST_AT_ONCE or not places.all(func(at): return at is Vector2i and Pieces.goes_at(what, at)):
+		return Homestead.NONSENSE
+	if not _home().state.people[name].get("has_hammer", false):
+		return NEEDS_HAMMER
+	return _plan_all(name, what, places)
+
+
+func _plan_all(name: String, what: String, places: Array) -> String:
+	var state := _home().state
 	if places.is_empty():
 		return Homestead.NONSENSE
 	var new := places.filter(func(at): return piece_at(state, at).get("what", "") != what and state.plans.get(at, {}).get("what", "") != what)
@@ -151,8 +165,9 @@ func start(name: String, id: int) -> String:
 		# Someone else has just started it.
 		return ""
 	var want: Dictionary = land.state.wanted[id]
-	if Plot.far_from(land.spot_of(name), Plot.area(want)) > Homestead.REACH + Homestead.REACH_SLACK:
-		return Homestead.TOO_FAR
+	var off := land.why_not_reach(name, want)
+	if off != "":
+		return off
 	var pockets := Pockets.new(land, name)
 	var cost: Dictionary = Things.BUILDS[want.what].cost
 	if not pockets.take(cost):
@@ -281,15 +296,20 @@ func take_down(name: String, at: Vector2i) -> String:
 				return WALLS_FIRST
 	var pockets := Pockets.new(land, name)
 	var cost: Dictionary = Things.PIECES[piece.what].cost
+	var back := cost.duplicate()
 	if not pockets.give(cost):
 		# Someone shut in with their hands full still has to get out, even if it's wasted.
 		if Edges.is_cell(at) or not _is_shut_in(name):
 			return Homestead.NO_ROOM
 		pockets.reach_everywhere()
-		pockets.give_what_fits(cost)
+		var lost := pockets.give_what_fits(cost)
+		for item in lost:
+			back[item] -= lost[item]
+			if back[item] == 0:
+				back.erase(item)
 	land.change({"do": "piece", "at": at, "piece": null})
 	pockets.keep()
-	land.change({"do": "piece_removed", "by": name, "at": at, "gives": cost})
+	land.change({"do": "piece_removed", "by": name, "at": at, "gives": back})
 	return ""
 
 
@@ -356,13 +376,20 @@ static func is_sound(land: Dictionary) -> bool:
 	for cell in land.get("floors", {}):
 		if not cell is Vector2i or not _is_a_piece(land.floors[cell], Edges.of_cell(cell), ["drew", "built"]):
 			return false
-	if not land.get("wanted", {}).keys().all(func(id): return id is int and _is_a_want(land.wanted[id])):
-		return false
-	for field in ["walls", "plans"]:
-		for at in land.get(field, {}):
-			if not at is Vector2i or field == "walls" and Edges.is_cell(at) or not _is_a_piece(land[field][at], at, ["drew", "built"] if field == "walls" else ["by"]):
-				return false
+	for at in land.get("walls", {}):
+		if not at is Vector2i or Edges.is_cell(at) or not _is_a_piece(land.walls[at], at, ["drew", "built"]):
+			return false
 	return true
+
+
+# Plans cost nothing, so any that don't make sense are dropped. They're never a reason not to open a save.
+static func drop_bad_plans(land: Dictionary) -> void:
+	for at in land.plans.keys():
+		if not at is Vector2i or not _is_a_piece(land.plans[at], at, ["by"]):
+			land.plans.erase(at)
+	for id in land.wanted.keys():
+		if not id is int or not _is_a_want(land.wanted[id]):
+			land.wanted.erase(id)
 
 
 static func _is_a_want(want: Variant) -> bool:

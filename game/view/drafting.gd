@@ -10,6 +10,8 @@ const AREA := "area"
 # Near a corner a pointer is close to walls both ways. Painting skips those until it's clearly on one.
 const ON_A_WALL := 0.36
 const PAINT_STEP := 0.2
+# What's painted goes to the host this often, all together. One message each would be more than it listens to.
+const SENDS_EVERY := 100
 const LIFTED := Vector3(0.0, 0.04, 0.0)
 
 # From the buttons above the hotbar. Shift, or Ctrl and Shift, wins over it.
@@ -25,6 +27,9 @@ var _from: Variant = null
 var _drag := PAINT
 var _last_spot := Vector2.ZERO
 var _painted := {}
+# Painted, but not sent yet, and when the last lot was.
+var _waiting := []
+var _sent_at := 0
 var _shown := []
 var _preview := MultiMeshInstance3D.new()
 
@@ -38,6 +43,7 @@ func _init(paint: Material) -> void:
 
 
 func stop() -> void:
+	_send()
 	_from = null
 	_painted = {}
 	note = ""
@@ -69,6 +75,8 @@ func draw(what: String, spot: Vector2, on: Variant, was_pressed: bool, is_presse
 		_tell([place] if Pieces.goes_at(what, place) else [])
 		if _from != null:
 			_paint(spot, on, was_pressed)
+			if not is_pressed or Time.get_ticks_msec() - _sent_at >= SENDS_EVERY or _waiting.size() >= Carpentry.MOST_AT_ONCE:
+				_send()
 	else:
 		_tell(Pieces.laid(what, place if _from == null else _from, place, drag == AREA))
 		if _from != null and not is_pressed:
@@ -117,10 +125,17 @@ func _paint(spot: Vector2, on: Variant, is_first: bool) -> void:
 			continue
 		_painted[at] = true
 		if not _new_ones([at]).is_empty():
-			Session.ask("plan", {"what": _what, "from": at, "to": at, "is_area": false})
+			_waiting.append(at)
 		if _what == "door":
 			break
 	_last_spot = spot
+
+
+func _send() -> void:
+	while not _waiting.is_empty():
+		Session.ask("plan_these", {"what": _what, "places": _waiting.slice(0, Carpentry.MOST_AT_ONCE)})
+		_waiting = _waiting.slice(Carpentry.MOST_AT_ONCE)
+		_sent_at = Time.get_ticks_msec()
 
 
 # The ones that aren't there or planned already.

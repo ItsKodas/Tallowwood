@@ -10,7 +10,7 @@ signal left
 const WIDTH := 400.0
 const KEYS := [
 	["WASD", "Walk"], ["Mouse", "Use what's in your hand. Hold to keep going"], ["Space", "Use it on what's ahead of you"], ["1-9", "Pick from the hotbar, or use the wheel"],
-	["E", "Build, or close what's open"], ["R", "Turn what you're placing. Right click stops"], ["H", "Take out your hammer, to draw and build"], ["Click", "Open storage. Right click puts in what's in your hand"],
+	["E", "Build, or close what's open"], ["R", "Turn what you're placing. Right click stops"], ["B", "Take out your hammer, to draw and build"], ["Click", "Open storage. Right click puts in what's in your hand"],
 	["F", "Put in storage what it already has. Use a sign or bed"], ["Shift", "Click for 10 at once, or Ctrl + Shift for 100. Drag to draw a line or an area"], ["Z", "Sleep, from 8:00 pm"],
 	["- +", "Zoom"], ["Tab", "Names"], ["F11", "Full screen and back. Alt + Enter does it too"],
 ]

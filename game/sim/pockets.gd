@@ -11,12 +11,12 @@ var _bar: Array
 var _stores := {}
 
 
-# without is storage that's about to go.
-func _init(land: Homestead, name: String, without := 0) -> void:
+# without is storage that's about to go. The storage is what's near the spot, or near them if there isn't one.
+func _init(land: Homestead, name: String, without := 0, spot: Variant = null) -> void:
 	_land = land
 	_name = name
 	_bar = land.state.people[name].bar.duplicate(true)
-	for id in Homestead.storage_near(land.state, land.spot_of(name), Homestead.USES_STORAGE_WITHIN):
+	for id in Homestead.storage_near(land.state, land.spot_of(name) if spot == null else spot, Homestead.USES_STORAGE_WITHIN):
 		if id != without:
 			_stores[id] = land.state.builds[id].slots.duplicate(true)
 
