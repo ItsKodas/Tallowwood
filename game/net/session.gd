@@ -507,7 +507,7 @@ static func _is_usable(found: Dictionary) -> bool:
 		return false
 	if not ["builds", "people"].all(func(field): return land.get(field) is Dictionary and land[field].values().all(func(one): return one is Dictionary)):
 		return false
-	if not Carpentry.is_sound(land) or not Making.is_sound(land):
+	if not Carpentry.is_sound(land):
 		return false
 	return (found.today.has_all(["sold", "gathered"]) and land.has_all(["number", "day", "hour", "money", "wild", "dents", "builds", "next_id", "people", "report"])
 		and land.wild.values().all(func(what): return Things.WILD.has(what)) and land.builds.values().all(func(build): return Things.BUILDS.has(build.what))

@@ -87,10 +87,10 @@ func _ready() -> void:
 	Session.player_moved.connect(folks.hear)
 	Session.traffic_moved.connect(_highway.hear)
 	hands.said.connect(func(text):
-		around.news.say(text, 2.5)
+		around.news.say(text, 2.5, News.WARNING)
 		_sounds.play("cant"))
 	_tiredness.warned.connect(func(words):
-		around.news.say(words, 9.0)
+		around.news.say(words, 9.0, News.WARNING)
 		_sounds.play("boobook", 2.5))
 	hands.opened.connect(open_build)
 	hud.slot_clicked.connect(_on_slot_clicked)
@@ -352,7 +352,7 @@ func _show_made(made: Dictionary) -> void:
 		_overlay.float_up(made.item, "+%d" % made.many, folks.spot)
 	if made.is_last and made.by == Session.me and made.who is int:
 		var ready: int = Session.state.work.get(made.who, {}).get("ready", {}).get(made.item, 0)
-		around.news.say("Your %s %s" % [Things.ITEMS[made.item].name.to_lower(), "are at the workbench. There's no storage for them" if ready > 0 else "are in storage"], 4.0)
+		around.news.say("Your %s %s" % [Things.ITEMS[made.item].name.to_lower(), "are at the workbench. There's no storage for them" if ready > 0 else "are in storage"], 4.0, News.WARNING if ready > 0 else News.INFO)
 
 
 func _float_goods(gives: Dictionary, at: Vector2) -> void:

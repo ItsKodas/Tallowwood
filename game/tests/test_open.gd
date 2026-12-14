@@ -23,6 +23,15 @@ func open_up(is_closed: bool) -> String:
 	return land.request(SAM, "open_up", {"id": sign, "is_closed": is_closed})
 
 
+func test_everyone_is_told_its_closed(t):
+	begin()
+	open_up(true)
+	land.state.hour = 6.0
+	t.ok("closed" in str(Guide.next(land.state)), "first thing in the morning too")
+	land.end_day()
+	t.ok("closed" in MorningCard.notes(land.state.report)[0] and not "Drivers need a sign" in str(MorningCard.notes(land.state.report)), "")
+
+
 func test_nothing_is_on_offer_while_closed(t):
 	begin()
 	t.eq(Homestead.on_offer(land.state).keys(), ["wood"], "")

@@ -114,6 +114,38 @@ func test_a_queue_in_any_order(t):
 	t.eq([ask("stop_making", 1, "planks"), queue(), has("wood")], ["", [["bricks", 4]], 20], "")
 
 
+func test_cancelling_puts_it_back_by_the_bench(t):
+	begin({"wood": 30, "stone": 30})
+	var shelves := rack()
+	make("planks", 30)
+	t.eq(ask("stop_making", 0, "planks", JO), "", "")
+	t.eq([Bag.count(land.state.builds[shelves].slots, "wood"), bar_count(JO, "wood")], [30, 0], "not in whoever's hands")
+	make("planks")
+	make("bricks")
+	make("planks", 2)
+	t.eq([ask("stop_making", 1, "bricks"), queue()], ["", [["planks", 3]]], "what's left joins up")
+
+
+func test_cancelling_as_many_as_there_is_room_for(t):
+	begin({"stone": 100})
+	make("bricks", 100)
+	land.set_person(SAM, {"bar": range(Things.BAR).map(func(i): return null if i == 0 else {"item": "flowers", "count": Things.STACK})})
+	t.eq([ask("stop_making", 0, "bricks"), queue(), has("stone")], ["", [["bricks", 100 - Things.STACK]], Things.STACK], "")
+	t.eq(ask("stop_making", 0, "bricks"), Homestead.NO_ROOM, "")
+
+
+func test_what_the_absent_were_making_is_for_everyone(t):
+	begin({"stone": 40})
+	make("gravel", 20)
+	rack()
+	land.set_person(SAM, {"bar": range(Things.BAR).map(func(_i): return {"item": "flowers", "count": Things.STACK})})
+	land.go_away(SAM)
+	t.ok(land.state.work.has(SAM), "they'd no room to take it with them")
+	land.end_day()
+	t.eq([land.state.work.has(SAM), all_of("stone")], [false, 40], "")
+	t.eq(land.state.report.stored_for, [SAM], "")
+
+
 func test_a_full_queue(t):
 	begin({"wood": 60, "stone": 60, "planks": 20})
 	for i in Making.BENCH_JOBS:
@@ -190,15 +222,22 @@ func test_everyone_sees_the_same(t):
 func test_a_save_keeps_it(t):
 	begin({"wood": 5})
 	make("planks", 5)
-	t.ok(Making.is_sound(land.state), "")
+	var sound: Dictionary = land.state.duplicate(true)
+	Making.drop_bad_work(sound)
+	t.eq(sound, land.state, "")
 	var again := Homestead.new(land.saved().state, land.saved().today)
 	again.making.step(1.6)
 	t.eq(again.state.work[bench].ready, {"planks": 2}, "")
 	for bad in [3, {SAM: 1}, {"Nobody": {"jobs": [], "ready": {}, "left": 0.0}}, {bench: {"jobs": [{"item": "igloo", "many": 1, "by": SAM}], "ready": {}, "left": 1.0}}]:
-		t.ok(not Making.is_sound(land.state.merged({"work": bad}, true)), str(bad))
+		var broken: Dictionary = land.state.duplicate(true)
+		broken.work = bad
+		t.eq(Homestead.new(broken, land.saved().today).state.work, {}, str(bad))
+	var mixed: Dictionary = land.state.duplicate(true)
+	mixed.work[bench].jobs.push_front({"item": "igloo", "many": 1, "by": SAM})
+	t.eq(Homestead.new(mixed, land.saved().today).state.work[bench].jobs, land.state.work[bench].jobs, "only what can't be made goes")
 	var old: Dictionary = land.state.duplicate(true)
 	old.erase("work")
-	t.ok(Making.is_sound(old) and Homestead.new(old, land.saved().today).state.work == {}, "older saves")
+	t.ok(Homestead.new(old, land.saved().today).state.work == {}, "older saves")
 
 
 func test_shelves_hold_planks_and_racks_do_not(t):

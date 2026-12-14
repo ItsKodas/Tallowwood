@@ -38,7 +38,7 @@ Shops, registers, menus, seating, staff, locks, upstairs, verandas, courtyards, 
 
 ### The workbench
 - A **workbench** (10 wood, 2 stone, two tiles) goes in the E menu under a new heading, Making.
-- Click it to open it. One wood makes 2 **planks**, and 2 planks turn back into one wood. One stone makes 3 **bricks**. It's instant, and uses your hotbar, then storage within 8 tiles.
+- Click it to open it. One wood makes 2 **planks**, and 2 planks turn back into one wood. One stone makes 3 **bricks**. It takes a second or two each and carries on alone, and uses your hotbar, then storage within 8 tiles.
 - What you make goes in your hotbar, then nearby storage. It only makes what fits. Any crate or shelves hold planks and bricks. Drivers can't buy them yet.
 - Everyone has a **hammer** from the start. It gets its own place beside the hotbar, so it never takes one of your nine slots. B takes it out and opens the build menu. With it out, a click on anything built moves it, with everything in it (asked for after playing).
 - For each building that's planned, it shows what's **still needed**, with a button to make it. It says how much wood and stone that uses first.
@@ -150,7 +150,7 @@ boxes with no use would disappoint.
 
 ## My calls, for the owner to change
 
-Every number above. Crafting is instant. Anyone can draw a building or build a plan. Doors have
+Every number above. Crafting takes a second or two each. Anyone can draw a building or build a plan. Doors have
 no locks. Lamps are always on. The whole building shows at once, not just your room. It's called "the phone book", because
 Yellow Pages is a real brand.
 

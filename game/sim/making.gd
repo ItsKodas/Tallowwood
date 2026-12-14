@@ -11,7 +11,7 @@ const MOST_AT_ONCE := 1000
 # How many lots can be waiting, so neither is a place to hide goods.
 const BENCH_HOLDS := 100
 const HANDS_HOLD := 20
-# A bench stops with this many waiting to be taken away. Hands stop with any.
+# A bench starts nothing new with this many waiting to be taken away, except overnight. Hands stop with any.
 const BENCH_PILES_UP := 40
 # How many different jobs can be in a queue.
 const BENCH_JOBS := 6
@@ -73,21 +73,29 @@ static func run_down(state: Dictionary, seconds: float) -> void:
 			state.work[who].left = maxf(state.work[who].left - seconds, 0.0)
 
 
-static func is_sound(state: Dictionary) -> bool:
-	var work: Variant = state.get("work", {})
-	if not work is Dictionary:
-		return false
-	for who in work:
-		var one: Variant = work[who]
-		if not (who is String and state.people.has(who) or who is int and state.builds.has(who)) or not one is Dictionary:
-			return false
-		if not one.get("jobs") is Array or not one.get("ready") is Dictionary or not one.get("left") is float:
-			return false
-		if not one.jobs.all(func(job): return job is Dictionary and Things.RECIPES.has(job.get("item")) and job.get("many") is int and job.many > 0 and job.get("by") is String):
-			return false
-		if not one.ready.keys().all(func(item): return Things.ITEMS.has(item) and one.ready[item] is int):
-			return false
-	return true
+# Whatever in a save can't be made any more is dropped, so it's never a reason not to open it.
+static func drop_bad_work(state: Dictionary) -> void:
+	if not state.work is Dictionary:
+		state.work = {}
+	for who in state.work.keys():
+		var one: Variant = state.work[who]
+		var is_theirs: bool = who is String and state.people.has(who) or who is int and state.builds.has(who)
+		if not is_theirs or not one is Dictionary or not one.get("jobs") is Array or not one.get("ready") is Dictionary or not one.get("left") is float:
+			state.work.erase(who)
+			continue
+		var first: Variant = null if one.jobs.is_empty() else one.jobs[0]
+		one.jobs = one.jobs.filter(_is_a_job)
+		for item in one.ready.keys():
+			if not Things.ITEMS.has(item) or not one.ready[item] is int or one.ready[item] < 1:
+				one.ready.erase(item)
+		if one.jobs.is_empty() and one.ready.is_empty():
+			state.work.erase(who)
+		elif one.jobs.is_empty() or not is_same(one.jobs[0], first):
+			one.left = _first_takes(one)
+
+
+static func _is_a_job(job: Variant) -> bool:
+	return job is Dictionary and Things.RECIPES.has(job.get("item")) and job.get("many") is int and job.many > 0 and job.get("by") is String
 
 
 # What people ask for. id is the workbench's, or 0 for by hand. Each gives "" if it's done, or why not.
@@ -133,6 +141,14 @@ static func _add(jobs: Array, job: Dictionary, most: int) -> void:
 		jobs.append(job)
 
 
+# Two lots of the same thing that meet are one.
+static func _join(jobs: Array) -> void:
+	for i in range(jobs.size() - 1, 0, -1):
+		if jobs[i].item == jobs[i - 1].item:
+			jobs[i - 1].many += jobs[i].many
+			jobs.remove_at(i)
+
+
 # at is where it is in the queue, and item is what they think is there, in case it's moved on since they looked.
 static func _is_at(work: Dictionary, at: int, item: String) -> bool:
 	return at >= 0 and at < work.jobs.size() and work.jobs[at].item == item
@@ -148,18 +164,15 @@ func sooner(name: String, id: int, at: int, item: String) -> String:
 		return Homestead.GONE
 	var job: Dictionary = work.jobs.pop_at(at)
 	work.jobs.insert(at - 1, job)
-	# Two lots of the same thing that meet are one.
-	for i in range(work.jobs.size() - 1, 0, -1):
-		if work.jobs[i].item == work.jobs[i - 1].item:
-			work.jobs[i - 1].many += work.jobs[i].many
-			work.jobs.remove_at(i)
+	_join(work.jobs)
 	if at == 1:
 		work.left = _first_takes(work)
 	_put(_who(name, id), work)
 	return ""
 
 
-# Gives back what went into the ones that aren't made yet.
+# Gives back what went into the ones that aren't made yet, or as many of them as there's room for. From a bench it goes into the
+# storage near it first, because it may have been someone else's.
 func stop(name: String, id: int, at: int, item: String) -> String:
 	var off := _why_not_at(name, id)
 	if off != "":
@@ -168,10 +181,17 @@ func stop(name: String, id: int, at: int, item: String) -> String:
 	if not _is_at(work, at, item):
 		return Homestead.GONE
 	var pockets := _pockets(name, id)
-	if not pockets.give(_times(Things.RECIPES[item].takes, work.jobs[at].many)):
+	var lots: int = work.jobs[at].many
+	while lots > 0 and not pockets.give(_times(Things.RECIPES[item].takes, lots), id != 0):
+		lots -= 1
+	if lots == 0:
 		return Homestead.NO_ROOM
-	work.jobs.remove_at(at)
-	if at == 0:
+	work.jobs[at].many -= lots
+	var is_gone: bool = work.jobs[at].many == 0
+	if is_gone:
+		work.jobs.remove_at(at)
+		_join(work.jobs)
+	if at == 0 and is_gone:
 		work.left = _first_takes(work)
 	pockets.keep()
 	_put(_who(name, id), work)
@@ -260,6 +280,32 @@ func put_away(name: String) -> void:
 		Bag.put(bar, item, goods[item])
 	forget(name)
 	_home().set_person(name, {"bar": bar})
+
+
+# They're still away when the day ends, so what they were making things out of goes into storage for everyone, where there's room.
+# Says whether any did.
+func store_for(name: String) -> bool:
+	var goods := inside(name)
+	if goods.is_empty():
+		return false
+	var state := _home().state
+	var over := goods.duplicate()
+	for id in state.builds:
+		var build: Dictionary = state.builds[id]
+		if not build.has("slots") or build.left > 0 or Things.is_loose(build.what):
+			continue
+		var slots: Array = build.slots.duplicate(true)
+		for item in over.keys():
+			if Homestead.takes(build.what, item):
+				over[item] = Bag.put(slots, item, over[item])
+				if over[item] == 0:
+					over.erase(item)
+		if slots != build.slots:
+			_home().set_build(id, {"slots": slots})
+	if over == goods:
+		return false
+	_put(name, {"jobs": [], "ready": over, "left": 0.0})
+	return true
 
 
 # Time.

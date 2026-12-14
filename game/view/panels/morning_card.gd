@@ -26,7 +26,11 @@ func _init(report: Dictionary, sore_until := 0.0) -> void:
 # Whatever else is worth knowing, most useful first.
 static func notes(report: Dictionary) -> Array:
 	var out := []
-	if report.stopped == 0:
+	if report.get("is_closed", false):
+		out.append("The store's closed, so nobody will stop. Open up at the sign.")
+	if report.stopped == 0 and report.get("is_closed", false):
+		pass
+	elif report.stopped == 0:
 		out.append("Nobody stopped. Drivers need a sign by the highway, and what's on it in storage nearby.")
 	else:
 		out.append("%d %s stopped." % [report.stopped, "driver" if report.stopped == 1 else "drivers"])

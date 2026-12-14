@@ -95,6 +95,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		state.get_or_add(field, {})
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	Carpentry.drop_bad_plans(state)
+	Making.drop_bad_work(state)
 	today = so_far
 	_luck.randomize()
 	traffic = Traffic.new(self)
@@ -835,7 +836,7 @@ func end_day() -> void:
 	var stored_for := _look_after_the_absent()
 	_grow_overnight()
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
-	var report := today.merged({"day": state.day, "profit": earned, "passed_out": passed_out, "stored_for": stored_for})
+	var report := today.merged({"day": state.day, "profit": earned, "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
 	report.erase("been_here")
 	today = _blank_day()
 	today.been_here = people_here()
@@ -861,7 +862,7 @@ func _look_after_the_absent() -> Array:
 					Bag.pour(bar, i, slots, bar[i].count)
 			if slots != build.slots:
 				set_build(id, {"slots": slots})
-		if bar != person.bar:
+		if bar != person.bar or making.store_for(name):
 			out.append(name)
 		if bar != person.bar or person.sore_until > 0.0:
 			set_person(name, {"bar": bar, "sore_until": 0.0})

@@ -8,6 +8,8 @@ extends Node3D
 signal said(text: String)
 signal opened(id: int)
 
+# How far the mouse goes before letting go puts it down.
+const DRAGS_FROM := 18.0
 const NOT_A_TREE := {"low": 0.0, "high": 0.0, "wide": 0.0}
 const PLACING := "placing"
 const TAKING_DOWN := "taking down"
@@ -76,6 +78,7 @@ var _last_placed := Vector2i(-99, -99)
 # From where I took hold of what I'm moving to the corner of it, and whether the button's been down since.
 var _held_by := Vector2.ZERO
 var _is_dragging := false
+var _took_hold_at := Vector2.ZERO
 var _quiet_for := {}
 # Cells I've just finished off, that the host hasn't told me about yet: {cell: seconds to leave them be}.
 var _just_hit := {}
@@ -162,6 +165,7 @@ func start_moving(id: int) -> void:
 	_held_by = Vector2(build.cell) - _screen.on_ground(_pointer)
 	_is_pressed = true
 	_is_dragging = true
+	_took_hold_at = _pointer
 
 
 func start_drawing(piece: String) -> void:
@@ -863,7 +867,8 @@ func _step_moving() -> void:
 	var has_dropped := false
 	if _is_dragging and not (_is_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
 		_is_dragging = false
-		has_dropped = _cell != build.cell
+		# Walking moves it too, so a slow click isn't a drag.
+		has_dropped = _cell != build.cell and _pointer.distance_to(_took_hold_at) > DRAGS_FROM
 	if not _was_pressed and not has_dropped:
 		return
 	if _why == "":
@@ -874,8 +879,10 @@ func _step_moving() -> void:
 
 
 func why_not_put() -> String:
-	if Plot.far_from(_folks.spot, Rect2i(_cell, Plot.size_of(what, turn))) > Homestead.BUILD_REACH:
-		return Homestead.TOO_FAR
+	# From where it is now as well, or it could be carried off anywhere.
+	for rect in [Plot.area(Session.state.builds[moving]), Rect2i(_cell, Plot.size_of(what, turn))]:
+		if Plot.far_from(_folks.spot, rect) > Homestead.BUILD_REACH:
+			return Homestead.TOO_FAR
 	var why := Homestead.why_not_move(Session.state, moving, _cell, turn, _folks.spots())
 	if why == Homestead.SOMEONE_THERE and Homestead.why_not_move(Session.state, moving, _cell, turn, [_folks.spot]) == why:
 		return IM_THERE

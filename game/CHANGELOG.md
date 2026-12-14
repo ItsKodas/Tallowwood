@@ -11,7 +11,7 @@ one you've got.
 - E crafts. Make sticks and gravel by hand anywhere, or planks and bricks beside a workbench. It takes a moment, and it
   carries on while you do something else. Each queue can be put in a different order, and you get back what you cancel.
 - E shows your character too, with what you're wearing and the tool in your hand. Drag to turn around.
-- With your hammer out, click anything you've built to move it. It keeps what's in it and whatever it was doing.
+- With your hammer out, click anything you've built to move it, apart from floors, walls and doors. It keeps what's in it and whatever it was doing.
 - Draw a building first, for free. Drag to draw it one by one, Shift and drag for a line, or Ctrl + Shift and drag for an
   area. Everyone sees the plan, and anyone can build it, a piece at a time.
 - The bench says what your plans still need, and makes it in one click.
@@ -24,7 +24,7 @@ one you've got.
 - People have expressions, and can talk to you at the bottom of the screen. Hold the middle mouse button to pick an
   expression and try one of the first few chats.
 - You're warned when it's late and you're about to pass out.
-- Alerts bounce up above the hotbar with a yellow flash.
+- Alerts bounce up above the hotbar with a flash, and their color says what kind they are.
 - New animations for walking, carrying, and using every tool.
 - Plants stop at your walls instead of poking through.
 - Cars, caravans and trucks are as long as they should be, and trailers swing round behind.

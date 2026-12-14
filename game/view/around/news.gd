@@ -2,21 +2,21 @@ class_name News
 extends Control
 
 # Who came and went, why something can't be done, and other things worth knowing once. Each bounces up over the hotbar with a
-# yellow flash, stays a few seconds, and is pushed up by the next.
+# flash, stays a few seconds, and is pushed up by the next. The color of its edge says what kind of thing it is.
+
+enum {INFO, WARNING, ERROR, CAME, WENT}
 
 const SECONDS := 6.0
 const MOST := 4
 const MARGIN := 12.0
 const GAP := 4.0
 const WIDEST := 460.0
-const FLASH := Color("ffd84a")
+const COLORS := {INFO: Brush.LIGHT, WARNING: Color("ffd84a"), ERROR: Color("f0473e"), CAME: Color("86dcff"), WENT: Color("2f62d9")}
 # How far under its place it starts, and how that settles. It goes a little over, and back.
 const RISES := 30.0
 const SETTLES := 7.0
 const BOUNCES := 17.0
 const FLASH_SECONDS := 0.45
-# The edge stays yellow for longer.
-const GLOWS := 1.6
 const MOVES := 14.0
 # Anything said this often is one thing that's still going on, and only bounces once.
 const STILL_GOING := 0.5
@@ -24,7 +24,7 @@ const STILL_GOING := 0.5
 # They sit on top of this, such as the hotbar.
 var over := 0.0
 
-# The newest is last, and lowest. {text, left, age, since, up}: up is how far its bottom is above over.
+# The newest is last, and lowest. {text, kind, left, age, since, up}: up is how far its bottom is above over.
 var _lines: Array[Dictionary] = []
 
 
@@ -33,15 +33,16 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func say(text: String, seconds := SECONDS) -> void:
+func say(text: String, seconds := SECONDS, kind := INFO) -> void:
 	for line in _lines:
 		if line.text == text:
 			line.left = seconds
+			line.kind = kind
 			if line.since > STILL_GOING:
 				line.age = 0.0
 			line.since = 0.0
 			return
-	_lines.append({"text": text, "left": seconds, "age": 0.0, "since": 0.0, "up": GAP})
+	_lines.append({"text": text, "kind": kind, "left": seconds, "age": 0.0, "since": 0.0, "up": GAP})
 	_lines = _lines.slice(-MOST)
 	queue_redraw()
 
@@ -60,7 +61,7 @@ static func bounce(age: float) -> float:
 	return RISES * exp(-SETTLES * age) * cos(BOUNCES * age)
 
 
-# How yellow one is, from 1 to 0, in steps.
+# How much of its color fills one, from 1 to 0, in steps.
 static func flash(age: float) -> float:
 	return ceilf(clampf(1.0 - age / FLASH_SECONDS, 0.0, 1.0) * 3.0) / 3.0
 
@@ -94,5 +95,6 @@ func _draw() -> void:
 	for line in _lines:
 		var box := _size_of(line)
 		var at := Vector2((size.x - box.x) / 2.0, over - line.up - box.y + bounce(line.age)).round()
-		var yellow := flash(line.age)
-		brush.note(line.text, Rect2(at, box), Brush.DARK.lerp(FLASH, yellow), Brush.DARK if yellow > 0.5 else Brush.LIGHT, FLASH if line.age < GLOWS else Brush.LIGHT)
+		var color: Color = COLORS[line.kind]
+		var fill := Brush.DARK.lerp(color, flash(line.age))
+		brush.note(line.text, Rect2(at, box), fill, Brush.DARK if fill.get_luminance() > 0.4 else Brush.LIGHT, color)

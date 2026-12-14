@@ -35,10 +35,10 @@ func take(goods: Dictionary) -> bool:
 	return true
 
 
-func give(goods: Dictionary) -> bool:
+func give(goods: Dictionary, storage_first := false) -> bool:
 	var bar := _bar.duplicate(true)
 	var stores := _stores.duplicate(true)
-	if give_what_fits(goods).is_empty():
+	if give_what_fits(goods, storage_first).is_empty():
 		return true
 	_bar = bar
 	_stores = stores
@@ -46,13 +46,15 @@ func give(goods: Dictionary) -> bool:
 
 
 # And says what didn't: {item: many}.
-func give_what_fits(goods: Dictionary) -> Dictionary:
+func give_what_fits(goods: Dictionary, storage_first := false) -> Dictionary:
 	var over := {}
 	for item in goods:
-		var left := Bag.put(_bar, item, goods[item])
+		var left: int = goods[item] if storage_first else Bag.put(_bar, item, goods[item])
 		for id in _stores:
 			if left > 0 and not Things.is_loose(_land.state.builds[id].what) and Homestead.takes(_land.state.builds[id].what, item):
 				left = Bag.put(_stores[id], item, left)
+		if left > 0 and storage_first:
+			left = Bag.put(_bar, item, left)
 		if left > 0:
 			over[item] = left
 	return over

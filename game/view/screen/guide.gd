@@ -26,7 +26,7 @@ static func next(state: Dictionary) -> Array:
 	var builds: Array = state.builds.values()
 	var storage := builds.filter(func(build): return build.has("slots") and not Things.is_loose(build.what))
 	var signs := builds.filter(func(build): return build.has("sells"))
-	if state.is_closed and not signs.is_empty() and state.hour >= Music.DUSK_FROM and state.hour < Music.NIGHT_FROM:
+	if state.is_closed and not signs.is_empty():
 		return [{"icon": "sign"}, {"words": "We're closed, so nobody will stop. Open up at the sign"}]
 	if state.money > 0:
 		return _next_building(state)

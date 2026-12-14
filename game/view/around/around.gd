@@ -153,9 +153,9 @@ func _process(delta: float) -> void:
 				_is_stuck = false
 				news.say(ConnectWords.OPEN_NOW, SOON)
 	if Session.is_struggling():
-		news.say(STRUGGLING, A_MOMENT)
+		news.say(STRUGGLING, A_MOMENT, News.ERROR)
 	if not _is_kept and Session.is_in():
-		news.say(NOT_KEPT, A_MOMENT)
+		news.say(NOT_KEPT, A_MOMENT, News.ERROR)
 	if Session.is_in() and Homestead.is_hurrying(Session.state) and not Session.state.people[Session.me].asleep:
 		var asleep: Array = Session.people_here().filter(func(name): return Session.state.people[name].asleep)
 		news.say(HURRYING % ("%s's" % asleep[0] if asleep.size() == 1 else "%d of you are" % asleep.size()), A_MOMENT)
@@ -291,7 +291,7 @@ func _on_joined(_position: Vector2, _facing: float) -> void:
 		news.say("You're %s here." % Session.me, SOON)
 	var has_friends: bool = _way != Opening.COOP and Session.state.people.size() > 1
 	if Session.is_host() and has_friends and not Session.is_open():
-		news.say(ConnectWords.NOT_OPEN, SOON * 2.0)
+		news.say(ConnectWords.NOT_OPEN, SOON * 2.0, News.ERROR)
 		_is_stuck = true
 		_until_open = OPEN_AGAIN_SECONDS
 	if Session.is_open() and router != null:
@@ -304,13 +304,13 @@ func _on_changed(change: Dictionary) -> void:
 			_swap("morning")
 		"came":
 			if change.name != Session.me:
-				news.say("%s is here." % change.name)
+				news.say("%s is here." % change.name, News.SECONDS, News.CAME)
 		"went":
-			news.say("%s has gone." % change.name)
+			news.say("%s has gone." % change.name, News.SECONDS, News.WENT)
 			if router != null:
 				router.check_soon()
 		"no_way":
-			news.say("A driver can't get to your storage. Clear them a way in.")
+			news.say("A driver can't get to your storage. Clear them a way in.", News.SECONDS, News.WARNING)
 
 
 # The Invite friends page says it all already.
@@ -320,7 +320,7 @@ func _on_router_changed() -> void:
 	if router.how == Router.OPEN and router.address != "":
 		news.say(ConnectWords.CAN_JOIN, SOON * 2.0)
 	elif router.how in [Router.CLOSED, Router.SHARED]:
-		news.say(ConnectWords.NOT_LET_IN, SOON * 2.0)
+		news.say(ConnectWords.NOT_LET_IN, SOON * 2.0, News.ERROR)
 
 
 func _on_keeping_changed(is_kept: bool) -> void:
