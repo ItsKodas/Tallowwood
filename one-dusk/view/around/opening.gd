@@ -49,9 +49,13 @@ func _init(way: String, last_time: Dictionary, days: Array, skipped: Array) -> v
 	_address.text_changed.connect(func(_text): _show_next_step())
 	_build_buttons()
 	var me := _build_me(last_time.look, way)
-	var rows := [TitlePicture.new(), me]
+	var name_box := Chunky.field(_name, WIDTH)
+	var rows := [TitlePicture.new(), Chunky.stack([name_box, me], 12)]
 	if way == LOAD:
+		# I'm whoever I was last time, unless this PC has forgotten.
 		me.hide()
+		name_box.visible = _name.text == ""
+		rows[1].visible = name_box.visible
 		rows.append(_build_days(days, skipped))
 	var side := Chunky.stack(rows, 20)
 	side.position = Vector2(MARGIN, MARGIN)
@@ -109,7 +113,6 @@ func _build_buttons() -> void:
 
 func _build_me(look_now: Dictionary, way: String) -> Control:
 	var rows := [
-		Chunky.field(_name, WIDTH),
 		_choose("color", look_now, func(color): return [{"picture": Faces.shirt(color)}], func(color): return color.capitalize()),
 		_choose("hat", look_now, func(hat): return [{"picture": Faces.of({"color": look_now.color, "hat": hat})}], func(hat): return HATS[hat]),
 		_choose("pronoun", look_now, func(word): return [{"words": word}], func(word): return "Call me %s" % word),

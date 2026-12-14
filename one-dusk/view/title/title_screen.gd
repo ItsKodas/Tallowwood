@@ -7,7 +7,7 @@ signal chosen(way: String)
 
 # In small pixels of the picture behind.
 const BETWEEN := 8
-const BUTTONS_FROM_BOTTOM := 11
+const BUTTONS_FROM_BOTTOM := 12
 # Close to the edge, so the words stay under the buttons.
 const MARGIN := 5
 const CREDIT := "The Glass House Mountains are on the Country of the Jinibara and Kabi Kabi peoples."

@@ -44,8 +44,12 @@ func test_load_waits_until_something_is_saved(t):
 	await press("Load")
 	t.ok(buttons().keys().any(func(words): return words.begins_with("Evening 1, day 2")), "the day")
 	t.ok(not buttons().has("Host") and not buttons().has("Start"), "and nothing else to press but Back")
+	t.ok(not around.screen._name.is_visible_in_tree(), "it knows who I am")
 	await press("Back")
 	t.eq(around.showing, "title", "back")
+	DirAccess.remove_absolute(Session.folder + Remembered.FILE)
+	await press("Load")
+	t.ok(around.screen._name.is_visible_in_tree(), "unless it's forgotten")
 	await finish()
 
 func test_esc_goes_back_even_while_typing(t):

@@ -1,8 +1,8 @@
 class_name Around
 extends Control
 
-# Everything around playing: the title screen, the opening, the lobby, practice, the card between days, and the vote and the questions
-# after the last one. It works out which of them belongs on the screen from what Session says, and shows only that.
+# Everything around playing: the title screen, the opening, the lobby, practice, the card between days, and the vote and
+# the questions after the last one. It works out which of them belongs on the screen from what Session says, and shows only that.
 # The Esc menu, notices and the news go over whichever it is.
 
 const PRACTICE_SECONDS := 12.0
