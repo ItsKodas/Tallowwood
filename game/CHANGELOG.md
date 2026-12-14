@@ -7,16 +7,25 @@ one you've got.
 
 - Real buildings, with floors, walls you can walk between, and doors that open by themselves. Roofs, windows and lights
   come next.
-- Make planks and bricks at a workbench. Everyone has a hammer, and B takes it out.
+- B builds. One menu has everything you can put on the land, and your hammer comes out with it. Everyone has one.
+- E crafts. Make sticks and gravel by hand anywhere, or planks and bricks beside a workbench. It takes a moment, and it
+  carries on while you do something else. Each queue can be put in a different order, and you get back what you cancel.
+- E shows your character too, with what you're wearing and the tool in your hand. Drag to turn around.
+- With your hammer out, click anything you've built to move it. It keeps what's in it and whatever it was doing.
 - Draw a building first, for free. Drag to draw it one by one, Shift and drag for a line, or Ctrl + Shift and drag for an
   area. Everyone sees the plan, and anyone can build it, a piece at a time.
 - The bench says what your plans still need, and makes it in one click.
 - Plan anything else from the build menu too, when you don't have what it takes yet.
 - Walls near you drop down when you're inside.
-- The build menu is two menus now: parts of buildings with your hammer out, and everything else without it.
 - Put what you're carrying on the ground with a right click, in piles. Click one to pick it up. Building uses piles close
   by, and drivers leave them alone.
+- Open or close the whole store at any sign. What's sold out is struck off it.
+- Sounds for nearly everything, all made for this game. They have their own volume, beside the music's.
+- People have expressions, and can talk to you at the bottom of the screen. Hold the middle mouse button to pick an
+  expression and try one of the first few chats.
+- You're warned when it's late and you're about to pass out.
 - New animations for walking, carrying, and using every tool.
+- Plants stop at your walls instead of poking through.
 - Cars, caravans and trucks are as long as they should be, and trailers swing round behind.
 - Finer ground, and gum trees with a few streaks of old bark.
 - Boxes have a woven look and let a little of the world through.

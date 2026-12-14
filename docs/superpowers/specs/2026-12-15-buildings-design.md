@@ -12,7 +12,7 @@ browse, pay, sit down and eat. It's part of step 3 (Our Place) in the [game plan
 2. Doors, windows that let light in, and interior lighting.
 3. A roof worked out from the floor. You pick its style, and it takes the materials it worked out.
 4. A hammer that does all this. Everyone has one from the start, and no tools are made at a bench yet (changed after playing). Shift builds in a line and Ctrl + Shift an area.
-5. The bench makes planks and bricks, for everything. The hammer uses them as you build. (Chosen over carrying finished walls.)
+5. The bench makes planks and bricks, for everything. It takes a little time and carries on alone, from a queue anyone can reorder or cancel. The hammer uses them as you build. (Chosen over carrying finished walls.)
 6. **Planning ahead, like RimWorld:** you can lay out a building without having the materials. Everyone sees the plan, and anyone builds it when they can.
 7. **A phone, or something like a phone book, to order things.** They arrive on a pallet from another truck.
 8. Inside, the outdoors is hidden, as in Stardew Valley or Project Zomboid. Light comes only from windows and lamps.
@@ -40,11 +40,11 @@ Shops, registers, menus, seating, staff, locks, upstairs, verandas, courtyards, 
 - A **workbench** (10 wood, 2 stone, two tiles) goes in the E menu under a new heading, Making.
 - Click it to open it. One wood makes 2 **planks**, and 2 planks turn back into one wood. One stone makes 3 **bricks**. It's instant, and uses your hotbar, then storage within 8 tiles.
 - What you make goes in your hotbar, then nearby storage. It only makes what fits. Any crate or shelves hold planks and bricks. Drivers can't buy them yet.
-- Everyone has a **hammer** from the start. It gets its own place beside the hotbar, so it never takes one of your nine slots. B picks it up.
+- Everyone has a **hammer** from the start. It gets its own place beside the hotbar, so it never takes one of your nine slots. B takes it out and opens the build menu. With it out, a click on anything built moves it, with everything in it (asked for after playing).
 - For each building that's planned, it shows what's **still needed**, with a button to make it. It says how much wood and stone that uses first.
 
 ### Planning
-- With the hammer out, the E menu shows only parts of buildings. Without it, it shows everything else. Each piece has a switch between timber and stone.
+- **B is the one build menu**, with everything that goes on the land. **E is for crafting**: by hand anywhere, and at a workbench when you're beside one (changed after playing). Each piece has a switch between timber and stone.
 - Pick a piece and lay it out anywhere on the land. **It costs nothing.** It appears as a pale outline that everyone sees, and it's saved with the land.
 - Click for one, or drag to paint, as paths do now. **Shift and drag makes a straight line. Ctrl + Shift and drag makes an area:** floors fill it, and walls go around its edge. The line above the hotbar has the same two as buttons, because Ctrl + Shift switches keyboard language on some PCs. A note by the mouse says how many pieces and what they'll need.
 - Walls, doors and windows snap to whichever edge of a tile the mouse is nearest. If you plan a door or window over a finished wall, the wall stays until the door goes up, and its materials come back then.
@@ -143,7 +143,7 @@ build them, order glass, put a roof on. Plans nobody has built don't hold it up.
 Each is playable on your PC, tested and reviewed before the next. The public release waits for step 3, because roofless
 boxes with no use would disappoint.
 
-1. **Plans and walls.** The workbench, planks, bricks, the hammer, planning with lines and areas, floors, walls, doors, and walking for people and drivers. The near walls drop when you're on the floor. Then plans for the rest of the E menu, so a crate can be planned without the wood, and the bench's "still needed" list.
+1. **Plans and walls.** The workbench, planks, bricks, the hammer, planning with lines and areas, floors, walls, doors, and walking for people and drivers. The near walls drop when you're on the floor. Then plans for the rest of the build menu, so a crate can be planned without the wood, and the bench's "still needed" list.
 2. **The phone book,** delivery trucks and pallets.
 3. **Roofs and the inside.** Windows, roofs, lamps and the inside view, with even light first and then light that spreads and fades.
 4. **Shops and pubs,** in their own design.
