@@ -35,7 +35,7 @@ func arrive(token: String, player: String, wanted: String) -> void:
 	if _notes.get(token, {}).get("here", false):
 		leave(token, _notes[token].place, true)
 	var note: Dictionary = _notes.get_or_add(token, {"place": {}, "delays": [], "last_delay": NOT_MEASURED, "fps": 0, "seconds": 0.0, "drops": 0})
-	note.merge({"player": player, "wanted": wanted, "here": true}, true)
+	note.merge({"player": player, "wanted": wanted, "here": true, "dropped": false}, true)
 
 
 func leave(token: String, place: Dictionary, dropped: bool) -> void:
@@ -44,7 +44,7 @@ func leave(token: String, place: Dictionary, dropped: bool) -> void:
 	var note: Dictionary = _notes[token]
 	if note.delays.size() >= DELAYS_NEEDED:
 		note.last_delay = _middle(note.delays)
-	note.merge({"place": place.duplicate(), "here": false, "delays": [], "fps": 0}, true)
+	note.merge({"place": place.duplicate(), "here": false, "dropped": dropped, "delays": [], "fps": 0}, true)
 	note.drops += 1 if dropped else 0
 	# The latest to leave goes last, so the earliest is forgotten first.
 	_notes.erase(token)
@@ -52,6 +52,11 @@ func leave(token: String, place: Dictionary, dropped: bool) -> void:
 	var gone := _notes.keys().filter(func(other): return not _notes[other].here)
 	if gone.size() > MOST_GONE:
 		_notes.erase(gone[0])
+
+
+# Gone, but not because they chose to leave.
+func has_dropped(token: String) -> bool:
+	return _notes.get(token, {}).get("dropped", false)
 
 
 func count(seconds: float) -> void:

@@ -789,19 +789,19 @@ www...w
 .wwwww.
 ..www..""",
 	"ticket": """
-wwwwwwwwwww
-wwwwwwwwwww
-wwwwwwwwwww
-wwwwwwwwwww
-wwwwwwwwwww
-wwwwwwwwwww
-wwwwwwwwwww
-wwwwwwwwwww
-wwwwwwwwwww
-wwwwwwwwwww
-wwwwwwwwwww
-wwwwwwwwwww
-w.ww.w.ww.w""",
+ccccccccccc
+ccccccccccc
+ccccccccccc
+ccccccccccc
+ccccccccccc
+ccccccccccc
+ccccccccccc
+ccccccccccc
+ccccccccccc
+ccccccccccc
+ccccccccccc
+ccccccccccc
+c.cc.c.cc.c""",
 	"tomato": """
 ...G.....
 ..gGgrr..

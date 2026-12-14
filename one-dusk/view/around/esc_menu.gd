@@ -15,6 +15,7 @@ const STOP_EARLY := "Stop hosting? The game ends for everyone, and nothing's sav
 const STOP_QUESTIONS := "Stop hosting? Anyone still writing answers would lose them."
 
 const FINISH := "Finish here? That's the evening done for everyone, after %s. A few questions next."
+const TOO_LATE_TO_FINISH := "Day %d has already started. You can finish here after it."
 
 var _music: Music
 var _can_finish := false

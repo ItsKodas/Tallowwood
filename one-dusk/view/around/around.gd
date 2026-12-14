@@ -320,7 +320,13 @@ func _ask_to_leave() -> void:
 
 func _ask_to_finish() -> void:
 	_close_menu()
-	notice.say(EscMenu.before_finishing(_view), {"Keep playing": func(): pass, "Finish here": Session.finish_here})
+	notice.say(EscMenu.before_finishing(_view), {"Keep playing": func(): pass, "Finish here": _finish})
+
+
+# The last one to get ready can start the day while the host is being asked.
+func _finish() -> void:
+	if Session.finish_here() != OK:
+		_say(EscMenu.TOO_LATE_TO_FINISH % _view.day)
 
 
 func _ask_to_stop_waiting() -> void:

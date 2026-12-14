@@ -255,6 +255,8 @@ func test_food_that_is_going_cold_wants_warming_up(t):
 		var view := quiet()
 		add(view, 41, one[1], "shelf", {"cooked": true, "kg": 2.0, "portions": 2, "hot_until": view.now + 5.0})
 		add(view, 42, one[1], "shelf", {"cooked": true, "kg": 2.0, "portions": 6, "hot_until": view.now - 30.0})
+		t.ok(goal_for(view, one[0]).ask != "take", "there's nothing to heat it with: " + goal_for(view, one[0]).text)
+		view.pots[one[2]].fire = {"heat": "coals", "seconds_left": 60.0}
 		var goal := goal_for(view, one[0])
 		t.eq([goal.ask, goal.args, goal.station], ["take", {"crate": 42}, "shelves"], "the fullest one: " + goal.text)
 		t.ok(goal.text.contains("cold") and goal.text.contains("Warm it up."), goal.text)
@@ -383,8 +385,8 @@ func test_it_says_what_is_still_cooking(t):
 		pot.crate = null
 	t.eq(goal_for(view, "fire").text, "Nothing else for you to set up. Press Enter if you're happy to start.", "the Grower hasn't picked anything yet")
 	goal = goal_for(view, "cook")
-	t.eq([goal.ask, goal.text], ["", "The sauce is waiting on the Grower's tomatoes."], "so the Cook isn't done")
+	t.eq([goal.ask, goal.text], ["", "There's no sauce on yet."], "so the Cook isn't done")
 	add(view, 43, "tomato", "held:Alex")
-	t.eq(goal_for(view, "cook").text, "The sauce is waiting on the Grower's tomatoes.", "they're on their way")
+	t.eq(goal_for(view, "cook").text, "There's no sauce on yet.", "they're on their way")
 	view.crates[43].merge({"where": "shelf", "cooked": true}, true)
 	t.ok(goal_for(view, "cook").ask == "ready", "there's sauce: " + goal_for(view, "cook").text)

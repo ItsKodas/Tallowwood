@@ -91,7 +91,7 @@ static func _choose(view: Dictionary, me: String, mine: Dictionary) -> Dictionar
 	for todo in helping.filter(func(one): return not one.is_for_later) + helping:
 		return todo
 	if jobs.has("cook") and _is_waiting_on_the_grower(view):
-		return _goal(JOBS.cook, "The sauce is waiting on the Grower's tomatoes.")
+		return _goal(JOBS.cook, "There's no sauce on yet.")
 	if not ReadyNote.deed(view, me).is_empty():
 		return _goal(EVERYONE, _ready(view, mine), "ready", {"phase": view.phase})
 	if not CratesPage.crates_at(view, "shelf").is_empty():
@@ -417,9 +417,14 @@ static func _logs(view: Dictionary, pot: String) -> Array:
 	return Kitchen.LOG_HEAT.keys().filter(func(log): return view.wood[log] > 0).slice(0, 1).map(func(log): return {"pot": pot, "log": log})
 
 
-# The fullest crate of it on the shelves, if none of them will stay hot and there's someone left to feed.
+static func _could_heat(view: Dictionary, pot: String) -> bool:
+	return view.pots[pot].fire.heat != "" or not view.rack.is_empty() or not _logs(view, pot).is_empty()
+
+
+# The fullest crate of it on the shelves, if none of them will stay hot, there's someone left to feed, and
+# there's something to heat it with.
 static func _going_cold(view: Dictionary, kind: String) -> Array:
-	if not Allowed.now("serve", view) or not view.board.has(DISH_FOR[kind]) or not _has_more_to_feed(view):
+	if not Allowed.now("serve", view) or not view.board.has(DISH_FOR[kind]) or not _has_more_to_feed(view) or not _could_heat(view, Kitchen.POT_FOR[kind]):
 		return []
 	var cooked: Array = view.crates.values().filter(func(crate): return crate.kind == kind and crate.cooked)
 	if cooked.any(func(crate): return crate.where.begins_with("held:") or not _wants_warming(view, crate)):

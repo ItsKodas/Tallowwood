@@ -417,6 +417,21 @@ func test_finishing_here(t):
 	t.ok(not buttons().has("Finish here"), "done already")
 	await finish()
 
+func test_finishing_here_after_the_day_has_started(t):
+	await start()
+	await lobby()
+	await press("Start day 1")
+	await until(func(): return around.showing == "")
+	skip_to_the_end_of(1, Session.world)
+	await until(func(): return around.showing == "pause")
+	await key(KEY_ESCAPE)
+	await press("Finish here")
+	Session.ask("ready", {"phase": "pause"})
+	await until(func(): return main.place.view.phase == "prep")
+	await press("Finish here")
+	t.eq(around.notice.words(), "Day 2 has already started. You can finish here after it.", "says why nothing happened")
+	await finish()
+
 
 
 # Always.

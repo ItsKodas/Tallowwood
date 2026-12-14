@@ -355,6 +355,25 @@ func test_a_dropout_in_the_pause_holds_the_day_up_for_a_minute(t):
 	s.wait_for(func(): return all[0].world.state.phase == "prep")
 	t.eq(all[0].world.state.phase, "prep", "and on with it, all three")
 
+# Jo goes during practice, and the other two are ready for day 1.
+func after_jo_goes_in_practice(dropped: bool) -> String:
+	var all := lobby()
+	all[0].start_practice(CREW)
+	s.run(0.2)
+	all[0]._link.cut(all[0]._peer_of.Jo)
+	all[0]._lose_player("Jo", dropped)
+	all[0].start_evening(1, CREW)
+	for session in [all[0], all[1]]:
+		session.ask("ready", {"phase": "pause"})
+	s.run(1.0, [all[0], all[1]])
+	return all[0].world.state.phase
+
+func test_dropping_out_of_practice_holds_day_one_up_too(t):
+	t.eq(after_jo_goes_in_practice(true), "pause", "Jo may be back any second")
+
+func test_leaving_practice_holds_nobody_up(t):
+	t.eq(after_jo_goes_in_practice(false), "prep", "Jo chose to go")
+
 func test_leaving_in_the_pause_holds_nobody_up(t):
 	var all := lobby()
 	all[0].start_evening(1, CREW)

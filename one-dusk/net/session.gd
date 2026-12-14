@@ -335,6 +335,8 @@ func start_evening(evening: int, badges: Dictionary) -> Error:
 	world = World.start(evening, crew)
 	for player in crew:
 		world.set_connected(player, _peer_of[player] != 0)
+		if _attendance.has_dropped(_tokens[player]):
+			world.await_back(player, AWAIT_SECONDS)
 	_start_log("")
 	_has_news = true
 	_save_new_day(0.0)
