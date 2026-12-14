@@ -14,7 +14,9 @@ func _init(report: Dictionary, sore_until := 0.0) -> void:
 	for item in report.sold:
 		var line: Dictionary = report.sold[item]
 		rows.append(_line([{"icon": item}, {"words": "%d %s" % [line.many, Things.ITEMS[item].on_sign.to_lower()]}], "$%d" % line.paid))
-	rows.append(_line([{"icon": "coin"}, {"words": "Profit"}], "$%d" % report.profit, Chunky.TITLE))
+	if report.get("spent", 0) > 0:
+		rows.append(_line([{"icon": "book"}, {"words": "Orders"}], "-$%d" % report.spent))
+	rows.append(_line([{"icon": "coin"}, {"words": "Profit"}], ("$%d" if report.profit >= 0 else "-$%d") % absi(report.profit), Chunky.TITLE))
 	for note in notes(report) + ([sore_words(sore_until)] if sore_until > Day.STARTS else []):
 		rows.append(Chunky.paragraph(note, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
 	var go := ChunkyButton.new([{"icon": "sun"}, {"words": "Start day %d" % (report.day + 1)}], func(): closed.emit(), true)
@@ -26,6 +28,9 @@ func _init(report: Dictionary, sore_until := 0.0) -> void:
 # Whatever else is worth knowing, most useful first.
 static func notes(report: Dictionary) -> Array:
 	var out := []
+	var ripe: Dictionary = report.get("ripe", {})
+	if not ripe.is_empty():
+		out.append("Ready to pick: %s." % ", ".join(ripe.keys().map(func(what): return "%s on %d %s" % [Things.ITEMS[what].name.to_lower(), ripe[what], "tile" if ripe[what] == 1 else "tiles"])))
 	if report.get("is_closed", false):
 		out.append("The store's closed, so nobody will stop. Open up at the sign.")
 	if report.stopped == 0 and report.get("is_closed", false):

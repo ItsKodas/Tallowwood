@@ -12,7 +12,7 @@ const NIGHT := 21.0
 const ACROSS := 6
 
 
-static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, builds: Builds, houses: Houses, highway: Highway, folks: Folks, hands: Hands) -> Array:
+static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, fields: Fields, builds: Builds, houses: Houses, highway: Highway, folks: Folks, hands: Hands) -> Array:
 	var corner := Vector2i(Plot.START) - Vector2i.ONE * 3
 	var plants := {}
 	var built := {}
@@ -35,6 +35,8 @@ static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, builds: Bu
 		screen.look_at_spot(Vector3(Plot.START.x, 0.0, Plot.START.y))
 		light.call(NOON)]
 	out.append(func():
+		fields.show_all(_fields(), 2)
+		fields.step(2)
 		wild.show_all(plants)
 		wild.visible = true
 		spark.position = Vector3(Plot.START.x, 1.0, Plot.START.y)
@@ -63,7 +65,16 @@ static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, builds: Bu
 		builds.show_all({})
 		houses.show_all({"floors": {}, "walls": {}, "plans": {}, "roofs": {}})
 		houses.step(0.0, Plot.START, [])
+		fields.show_all({}, 1)
 		wild.show_all({}))
+	return out
+
+
+# One of each crop, ripe.
+static func _fields() -> Dictionary:
+	var out := {}
+	for what in Things.CROPS:
+		out[Vector2i(Plot.START) + Vector2i(out.size() - 3, 4)] = Garden.plant(what, 0).merged({"ready": 1}, true)
 	return out
 
 

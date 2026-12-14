@@ -48,6 +48,7 @@ const BY_THE_ROAD := "A sign goes right beside the highway."
 const NOT_EMPTY := "Empty it first."
 const TOO_EARLY := "It's too early to sleep. Try after 8:00 pm."
 const FINISH_IT := "Finish building it first."
+const DUG := "That's dug for planting. Put it somewhere else."
 const PLANNED := "Something's planned there."
 const TAKEN := "Someone's already in it."
 const SITTING := "Someone's sitting on it."
@@ -66,6 +67,7 @@ const NOTHING_MATCHES := "You aren't carrying anything that's already in there."
 # named as in Edges. plans: {at: {what, by}} are pieces that are only drawn so far.
 # work is what's being made, by hand or at a workbench: see Making.
 # wanted: {id: {what, cell, turn, by}} are builds that are only planned so far, numbered along with the real ones.
+# orders: {id: order} is what's on its way: see Orders. soil: {cell: soil} is what's dug and growing: see Garden.
 # A build is {what, cell, turn, left, slots, sells, is_private}. left is how many more hits finish it. Drivers leave private
 # storage alone.
 var state := {}
@@ -74,6 +76,8 @@ var today := {}
 var traffic: Traffic
 var carpentry: Carpentry
 var making: Making
+var orders: Orders
+var farming: Farming
 
 var _changes: Array[Dictionary] = []
 var _spots := {}
@@ -91,28 +95,32 @@ var _in_the_way: Obstacles = null
 static func start(number: int) -> Homestead:
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": Plot.grow(number), "dents": {}, "builds": {}, "next_id": 1,
-		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "is_closed": false, "place_name": "",
+		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "is_closed": false, "place_name": "",
 	}, _blank_day())
 
 
 func _init(from: Dictionary, so_far: Dictionary) -> void:
 	state = from
 	# Older saves don't have them.
-	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work"]:
+	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil"]:
 		state.get_or_add(field, {})
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
 	Carpentry.drop_bad_plans(state)
 	Making.drop_bad_work(state)
+	Orders.drop_bad_orders(state)
+	Farming.drop_bad_soil(state)
 	today = so_far
 	_luck.randomize()
 	traffic = Traffic.new(self)
 	carpentry = Carpentry.new(self)
 	making = Making.new(self)
+	orders = Orders.new(self)
+	farming = Farming.new(self)
 
 
 static func _blank_day() -> Dictionary:
-	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drew": {}, "built": {}}
+	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0}
 
 
 # Changes the state on every PC. Some changes are only news, such as a hit or a sale, and alter nothing.
@@ -132,6 +140,10 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			else:
 				to.builds[change.id] = change.build
 				to.next_id = maxi(to.next_id, change.id + 1)
+				# It goes on top of any soil there.
+				if not to.soil.is_empty():
+					for cell in Plot.cells_of(change.build):
+						to.soil.erase(cell)
 		"piece":
 			var into: Dictionary = to.floors if Edges.is_cell(change.at) else to.walls
 			var place: Vector2i = Edges.cell_of(change.at) if Edges.is_cell(change.at) else change.at
@@ -140,6 +152,19 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			else:
 				into[place] = change.piece
 				to.plans.erase(change.at)
+				if Edges.is_cell(change.at):
+					to.soil.erase(place)
+		"soil":
+			if change.soil == null:
+				to.soil.erase(change.cell)
+			else:
+				to.soil[change.cell] = change.soil
+		"order":
+			if change.order == null:
+				to.orders.erase(change.id)
+			else:
+				to.orders[change.id] = change.order
+				to.next_id = maxi(to.next_id, change.id + 1)
 		"plans":
 			for at in change.list:
 				if change.what == "":
@@ -242,6 +267,10 @@ func spot_of(name: String) -> Vector2:
 	return _spots[name]
 
 
+func has_spot(name: String) -> bool:
+	return _spots.has(name)
+
+
 func spots_here() -> Array:
 	return people_here().filter(func(one): return _spots.has(one)).map(func(one): return _spots[one])
 
@@ -268,6 +297,14 @@ func request(name: String, action: String, args: Dictionary) -> String:
 	match action:
 		"swing":
 			return _swing(name, args.slot, args.cells) if _are(args, {"slot": TYPE_INT, "cells": TYPE_ARRAY}) else NONSENSE
+		"tend":
+			return farming.tend(name, args.cell, args.slot) if _are(args, {"cell": TYPE_VECTOR2I, "slot": TYPE_INT}) else NONSENSE
+		"clear_soil":
+			return farming.clear(name, args.cell) if _are(args, {"cell": TYPE_VECTOR2I}) else NONSENSE
+		"order":
+			return orders.order(name, args.from, args.goods, args.way) if _are(args, {"from": TYPE_STRING, "goods": TYPE_DICTIONARY, "way": TYPE_STRING}) else NONSENSE
+		"cancel_order":
+			return orders.cancel(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"hammer":
 			return _hammer(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"place":
@@ -433,6 +470,10 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 		return BY_THE_ROAD
 	if cells.any(func(one): return in_state.wild.has(one)):
 		return CLEAR_IT
+	# Bare soil can be built over, but nothing's put down on it, or planting would be a mess.
+	for one in cells:
+		if in_state.soil.has(one) and (Things.is_loose(what) or Garden.is_planted(in_state.soil[one])):
+			return Farming.GROWING if Garden.is_planted(in_state.soil[one]) else DUG
 	# Anything can go on a path.
 	var others: Array = in_state.builds.keys().filter(func(id): return id != moving).map(func(id): return in_state.builds[id])
 	var in_the_way := others.filter(func(other): return Plot.is_clash(build, other))
@@ -592,7 +633,7 @@ func _take_down(name: String, id: int) -> String:
 	var build: Dictionary = state.builds[id]
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
 		return TOO_FAR
-	if Things.is_loose(build.what):
+	if Things.is_pile(build.what):
 		return _fetch(name, id, 0, Things.STACK)
 	if build.has("slots") and not Bag.is_empty(build.slots):
 		return NOT_EMPTY
@@ -700,7 +741,8 @@ func _store_all(name: String, id: int, only_matching: bool) -> String:
 	var build: Dictionary = state.builds[id]
 	var bar: Array = state.people[name].bar.duplicate(true)
 	var slots: Array = build.slots.duplicate(true)
-	var goes_in := range(bar.size()).filter(func(i): return bar[i] != null and takes(build.what, bar[i].item) and (not only_matching or Bag.count(build.slots, bar[i].item) > 0))
+	# Not what they're working with.
+	var goes_in := range(bar.size()).filter(func(i): return bar[i] != null and not Things.is_a_tool(bar[i].item) and takes(build.what, bar[i].item) and (not only_matching or Bag.count(build.slots, bar[i].item) > 0))
 	if goes_in.is_empty():
 		return NOTHING_MATCHES if only_matching else NOTHING_TO_STORE
 	var moved := 0
@@ -871,6 +913,7 @@ func tick(seconds: float) -> void:
 	if _until_clock <= 0.0:
 		_until_clock = CLOCK_SECONDS
 		change({"do": "clock", "hour": state.hour})
+	orders.step(seconds)
 	traffic.step(seconds)
 	making.step(seconds)
 	_asleep_for = _asleep_for + seconds if people_here().all(func(name): return state.people[name].asleep) else 0.0
@@ -930,6 +973,7 @@ func _is_behind(build: Dictionary, spot: Vector2) -> bool:
 
 func end_day() -> void:
 	traffic.clear()
+	orders.call_back()
 	_asleep_for = 0.0
 	making.finish_all()
 	var passed_out := []
@@ -950,7 +994,7 @@ func end_day() -> void:
 	var stored_for := _look_after_the_absent()
 	_grow_overnight()
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
-	var report := today.merged({"day": state.day, "profit": earned, "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
+	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0), "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
 	report.erase("been_here")
 	today = _blank_day()
 	today.been_here = people_here()
@@ -972,7 +1016,7 @@ func _look_after_the_absent() -> Array:
 				continue
 			var slots: Array = build.slots.duplicate(true)
 			for i in bar.size():
-				if bar[i] != null and takes(build.what, bar[i].item):
+				if bar[i] != null and not Things.is_a_tool(bar[i].item) and takes(build.what, bar[i].item):
 					Bag.pour(bar, i, slots, bar[i].count)
 			if slots != build.slots:
 				set_build(id, {"slots": slots})
@@ -993,6 +1037,8 @@ func _grow_overnight() -> void:
 		for mine in Plot.cells_of(build):
 			for cell in Plot.cells(Rect2i(mine, Vector2i.ONE).grow(0 if Things.is_loose(build.what) else GROWS_AWAY_FROM_BUILDS)):
 				taken[cell] = true
+	for cell in state.soil:
+		taken[cell] = true
 	for spot in _spots.values():
 		for cell in Plot.cells(Rect2i(Vector2i(spot.floor()), Vector2i.ONE).grow(1)):
 			taken[cell] = true

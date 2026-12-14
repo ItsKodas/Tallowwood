@@ -11,6 +11,186 @@ const COLORS := {
 	"p": Color("f0b48a"), "u": Color("5f9fe0"), "U": Color("2c4f96"),
 }
 const PICTURES := {
+	"hoe": """
+...sssss...
+..sSSSSbbb.
+.sS....bb..
+.S....bb...
+.....bb....
+....bb.....
+...bb......
+..bb.......
+.bb........
+bb.........
+b..........""",
+	"radishes": """
+...g...g...
+..ggg.gg...
+...ggGg....
+....GG.....
+...rrrr....
+..rrwrrr...
+..rwrrrr...
+..rrrrrR...
+...rrrR....
+....wR.....
+.....w.....""",
+	"lettuces": """
+...........
+...lglgl...
+..lglllgl..
+.lgllgllgl.
+.llgllllgl.
+.glllgllll.
+.lllglllgl.
+.gllwwwllg.
+..glwwwlg..
+...ggwgg...
+...........""",
+	"tomatoes": """
+.....G.....
+...G.G.G...
+..rGGGGrr..
+.rrrGGrrrr.
+.rwrrGrrrr.
+.rwrrrrrrR.
+.rrrrrrrrR.
+.rrrrrrrRR.
+..rrrrrRR..
+...RRRRR...
+...........""",
+	"strawberries": """
+....G.G....
+...GgGg....
+..gGgGgG...
+..rrgrrr...
+.rrrrryrr..
+.ryrrrrrr..
+.rrrryrrR..
+..rrrrrR...
+..rryrrR...
+...rrrR....
+....RR.....""",
+	"pumpkins": """
+.....G.....
+....GG.....
+..oooGooo..
+.oooYooYoo.
+ooyYooooYoo
+oyooYooYooY
+oyooYooYooY
+oooYoooYooY
+.ooYoooYoY.
+..oooYooY..
+...........""",
+	"pineapples": """
+...g.G.g...
+..gGgGgGg..
+...GgGgG...
+....GgG....
+...yYyYy...
+..YyYyYyY..
+..yYyYyYy..
+..YyYyYyY..
+..yYyYyYy..
+...yYyYy...
+....YYY....""",
+	"radish_seeds": """
+.ccccccccc.
+.cwwwwwwwc.
+.cwwgwgwwc.
+.cwwwGwwwc.
+.cwwrrrwwc.
+.cwwrrrwwc.
+.cwwwrwwwc.
+.cwwwwwwwc.
+.cbwbwbwbc.
+.cwwwwwwwc.
+.ttttttttt.""",
+	"lettuce_seeds": """
+.ccccccccc.
+.cwwwwwwwc.
+.cwwlllwwc.
+.cwlglglwc.
+.cwllgllwc.
+.cwlglglwc.
+.cwwlllwwc.
+.cwwwwwwwc.
+.cbwbwbwbc.
+.cwwwwwwwc.
+.ttttttttt.""",
+	"tomato_seeds": """
+.ccccccccc.
+.cwwwwwwwc.
+.cwwGGGwwc.
+.cwrrGrrwc.
+.cwrrrrrwc.
+.cwrrrrrwc.
+.cwwrrrwwc.
+.cwwwwwwwc.
+.cbwbwbwbc.
+.cwwwwwwwc.
+.ttttttttt.""",
+	"pumpkin_seeds": """
+.ccccccccc.
+.cwwwwwwwc.
+.cwwwGwwwc.
+.cwoYoYowc.
+.cwoYoYowc.
+.cwoYoYowc.
+.cwwoooowc.
+.cwwwwwwwc.
+.cbwbwbwbc.
+.cwwwwwwwc.
+.ttttttttt.""",
+	"strawberry_runners": """
+..gg...gg..
+.gGgg.ggGg.
+.ggGggGggg.
+..gg.G.gg..
+.....G.....
+....GGr....
+...G.G.....
+..BBBBBBB..
+..bBbBbBb..
+...bb.bb...
+...b...b...""",
+	"pineapple_tops": """
+.....G.....
+.g..GgG..g.
+.gG.GgG.Gg.
+..gGGgGGg..
+..GgGgGgG..
+...GgGgG...
+...gGgGg...
+....yYy....
+....YyY....
+.....b.....
+....b.b....""",
+	"book": """
+.yyyyyyyyy.
+YyyyyyyyyyY
+Yykkkkkkkyw
+YyyyyyyyyyY
+YyrrryrrryY
+YyrkrrrkryY
+YyyyrrryyyY
+YyyrrrrryyY
+YyyyyyyyyyY
+YwwwwwwwwwY
+.YYYYYYYYY.""",
+	"truck": """
+...........
+wwwwwww....
+wyyyyywuuu.
+wwwwwwwuccu
+wyyyyywuccu
+wwwwwwwuuuu
+wwwwwwwuuuy
+SSSSSSSSSSS
+.sSs...sSs.
+..s.....s..
+...........""",
 	"axe": """
 ......bb...
 ...ss.bb...

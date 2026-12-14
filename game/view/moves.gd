@@ -12,7 +12,7 @@ extends RefCounted
 const LANDS := 0.45
 # How far up the handle the left hand is, when it's on it.
 const BUTT := 0.1
-const TWO_HANDED := ["axe", "pickaxe", "scythe"]
+const TWO_HANDED := ["axe", "pickaxe", "scythe", "hoe"]
 
 # {when: pose} for each swing, going round from 0 to 1. fast is how suddenly it gets there.
 const SWINGS := {
@@ -29,6 +29,13 @@ const SWINGS := {
 		0.45: {"lean": 0.55, "twist": 0.08, "drop": 0.12, "at": Vector3(0.0, 0.6, 0.2), "along": Vector3(-0.04, 0.02, 1.0), "edge": Vector3(0.0, -1.0, 0.02), "slide": 0.26, "fast": 3.4},
 		0.58: {"lean": 0.6, "twist": 0.08, "drop": 0.14, "at": Vector3(0.0, 0.57, 0.2), "along": Vector3(-0.04, -0.04, 1.0), "edge": Vector3(0.0, -1.0, -0.04), "slide": 0.26},
 		0.8: {"lean": 0.2, "twist": -0.05, "drop": 0.05, "at": Vector3(0.0, 0.74, 0.26), "along": Vector3(-0.1, 0.5, 0.85), "edge": Vector3(0.0, -0.85, 0.5), "slide": 0.36},
+	},
+	# Up to the shoulder, down into the ground well out in front, then dragged back.
+	"hoe": {
+		0.2: {"lean": -0.04, "twist": -0.3, "drop": 0.0, "at": Vector3(-0.1, 0.86, 0.26), "along": Vector3(-0.2, 0.85, 0.3), "edge": Vector3(0.0, -0.3, 0.9), "slide": 0.42},
+		0.45: {"lean": 0.4, "twist": 0.05, "drop": 0.08, "at": Vector3(-0.02, 0.62, 0.22), "along": Vector3(-0.04, -0.3, 1.0), "edge": Vector3(0.0, -1.0, -0.3), "slide": 0.3, "fast": 2.6},
+		0.7: {"lean": 0.28, "twist": -0.1, "drop": 0.07, "at": Vector3(-0.04, 0.62, 0.08), "along": Vector3(-0.06, -0.42, 0.9), "edge": Vector3(0.0, -0.9, -0.42), "slide": 0.36},
+		0.88: {"lean": 0.12, "twist": -0.15, "drop": 0.03, "at": Vector3(-0.06, 0.7, 0.14), "along": Vector3(-0.1, 0.2, 0.95), "edge": Vector3(0.0, -0.95, 0.2), "slide": 0.38},
 	},
 	# Low and flat from the right to the left, turning from the waist, then back a little higher.
 	"scythe": {
@@ -55,6 +62,7 @@ const SWINGS := {
 const AT_REST := {
 	"axe": {"at": Vector3(-0.27, 0.47, 0.06), "along": Vector3(0.0, 0.12, 1.0), "edge": Vector3(0.0, -1.0, 0.12), "slide": 0.56},
 	"pickaxe": {"at": Vector3(-0.27, 0.47, 0.06), "along": Vector3(0.0, 0.12, 1.0), "edge": Vector3(0.0, -1.0, 0.12), "slide": 0.56},
+	"hoe": {"at": Vector3(-0.27, 0.47, 0.06), "along": Vector3(0.0, 0.12, 1.0), "edge": Vector3(0.0, -1.0, 0.12), "slide": 0.5},
 	"scythe": {"at": Vector3(-0.3, 0.62, 0.14), "along": Vector3(0.0, 1.0, -0.12), "edge": Vector3(-0.9, 0.0, 0.3), "slide": 0.52},
 	"hammer": {"at": Vector3(-0.26, 0.48, 0.06), "along": Vector3(0.0, -0.35, 1.0), "edge": Vector3(0.0, -1.0, -0.35), "slide": 0.1},
 }

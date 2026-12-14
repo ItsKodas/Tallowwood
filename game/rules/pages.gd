@@ -1,0 +1,81 @@
+class_name Pages
+extends RefCounted
+
+# The phone book: who sells what, and how long they take to bring it. Everything costs more than drivers pay for it, so it
+# only pays to buy what can be grown or built with. The fee's the same however much is ordered, up to a pallet.
+
+# Only ever written here, because it may need another name one day.
+const TITLE := "Yellow Pages"
+const STACKS := 8
+const MOST_ORDERS := 6
+# Trucks come between these.
+const OPENS := 7.0
+const SHUTS := 21.0
+
+const STANDARD := "standard"
+const EXPRESS := "express"
+# days is how many mornings off, at that hour. hours is from when it's ordered, or first thing tomorrow if that's too late.
+const BUSINESSES := {
+	"seeds": {"name": "Dot's Seeds & Sprouts", "about": "If it grows, Dot's got it. If it doesn't, Dot wants to hear about it.", "phone": "5550 0142", "icon": "tomatoes",
+		"sells": {"radish_seeds": 1, "lettuce_seeds": 2, "tomato_seeds": 4, "strawberry_runners": 6, "pumpkin_seeds": 3, "pineapple_tops": 4},
+		"standard": {"days": 1, "hour": 8.0, "fee": 8}, "express": {"hours": 3.0, "fee": 20}},
+	"garden": {"name": "Marlene's Garden Supplies", "about": "Flowers by the armful, hay by the bale, and advice you didn't ask for.", "phone": "5550 0167", "icon": "flowers",
+		"sells": {"flowers": 5, "grass": 2},
+		"standard": {"days": 1, "hour": 9.0, "fee": 10}, "express": {"hours": 3.0, "fee": 25}},
+	"timber": {"name": "Gully Road Timber", "about": "Straight boards since 1961. Mostly straight.", "phone": "5550 0119", "icon": "planks",
+		"sells": {"wood": 6, "planks": 4},
+		"standard": {"days": 2, "hour": 10.0, "fee": 15}, "express": {"days": 1, "hour": 7.0, "fee": 35}},
+	"quarry": {"name": "Hollow Hill Quarry", "about": "Rocks, smaller rocks, and rocks with corners.", "phone": "5550 0183", "icon": "stone",
+		"sells": {"stone": 8, "gravel": 5, "bricks": 4},
+		"standard": {"days": 2, "hour": 11.0, "fee": 20}, "express": {"days": 1, "hour": 7.5, "fee": 45}},
+}
+
+
+# In hours since the land was new, so it keeps going up from one day to the next.
+static func now(state: Dictionary) -> float:
+	return state.day * 24.0 + state.hour
+
+
+static func is_delivering(state: Dictionary) -> bool:
+	return state.hour >= OPENS and state.hour < SHUTS
+
+
+# When it would come if it were ordered now.
+static func due(state: Dictionary, from: String, way: String) -> float:
+	var how: Dictionary = BUSINESSES[from][way]
+	return soon(state, how.hours) if how.has("hours") else (state.day + how.days) * 24.0 + how.hour
+
+
+# This many hours from now, or first thing in the morning.
+static func soon(state: Dictionary, hours: float) -> float:
+	var at: float = state.hour + hours
+	return (state.day + 1) * 24.0 + OPENS if at >= SHUTS else state.day * 24.0 + maxf(at, OPENS)
+
+
+static func fee(from: String, way: String) -> int:
+	return BUSINESSES[from][way].fee
+
+
+static func price(from: String, goods: Dictionary) -> int:
+	return goods.keys().reduce(func(sum, item): return sum + goods[item] * BUSINESSES[from].sells[item], 0)
+
+
+# How much of a pallet it takes.
+static func stacks(goods: Dictionary) -> int:
+	return goods.keys().reduce(func(sum, item): return sum + ceili(goods[item] / float(Things.STACK)), 0)
+
+
+# "today, about 2:00 pm", "tomorrow, about 8:00 am" or "in 2 days".
+static func when(state: Dictionary, at: float) -> String:
+	var days := floori(at / 24.0) - int(state.day)
+	if days > 1:
+		return "in %d days" % days
+	if now(state) >= at:
+		return "any minute now"
+	return "%s, about %s" % ["tomorrow" if days == 1 else "today", Day.words(fposmod(at, 24.0))]
+
+
+static func is_an_order(one: Variant) -> bool:
+	return (one is Dictionary and BUSINESSES.has(one.get("from")) and one.get("goods") is Dictionary and not one.goods.is_empty()
+		and one.goods.keys().all(func(item): return Things.ITEMS.has(item) and one.goods[item] is int and one.goods[item] > 0) and stacks(one.goods) <= STACKS
+		and one.get("paid") is int and one.get("by") is String and one.get("due") is float and is_finite(one.due))

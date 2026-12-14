@@ -11,7 +11,7 @@ const LIMBS := Vector3(1.2, 1.0, 1.2) * SIZE
 const HEAD := Vector3.ONE * 1.35 * SIZE
 const HIP := Figure.HIP * SIZE
 # Tools are made as big as they are on the ground and at the bench. In someone's hands they're smaller, to suit them.
-const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 0.82}
+const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 0.82, "hoe": 0.72}
 # From the hip to the knee to the ankle, where the boot turns.
 const THIGH := (Figure.HIP - Figure.KNEE) * SIZE
 const SHIN := (Figure.KNEE - Figure.ANKLE) * SIZE
@@ -58,7 +58,7 @@ static func _make_handful(item: String, count: int) -> Mesh:
 # The handle goes up from 0, and it cuts towards z.
 static func _make_tool(what: String) -> Mesh:
 	var blocks := Blocks.new()
-	var long: float = {"hammer": 0.42, "saw": 0.16, "scythe": 1.0}.get(what, 0.8)
+	var long: float = {"hammer": 0.42, "saw": 0.16, "scythe": 1.0, "hoe": 0.92}.get(what, 0.8)
 	blocks.box(Vector3(0.0, long / 2.0, 0.0), Vector3(0.07, long, 0.07), Paint.SLATS)
 	match what:
 		"hammer":
@@ -77,6 +77,10 @@ static func _make_tool(what: String) -> Mesh:
 			for side in [-1.0, 1.0]:
 				blocks.box(Vector3(0.0, long - 0.04, side * 0.16), Vector3(0.08, 0.1, 0.24), Paint.STEEL, Basis(Vector3.RIGHT, side * 0.25))
 				blocks.box(Vector3(0.0, long - 0.1, side * 0.32), Vector3(0.06, 0.07, 0.14), Paint.CHINA, Basis(Vector3.RIGHT, side * 0.55))
+		"hoe":
+			blocks.box(Vector3(0.0, long - 0.02, 0.03), Vector3(0.1, 0.1, 0.12), Paint.STEEL.darkened(0.2))
+			blocks.box(Vector3(0.0, long - 0.04, 0.18), Vector3(0.28, 0.06, 0.2), Paint.STEEL)
+			blocks.box(Vector3(0.0, long - 0.05, 0.3), Vector3(0.28, 0.05, 0.06), Paint.CHINA)
 		"scythe":
 			# The grip for the right hand, and a blade out to the left.
 			blocks.box(Vector3(-0.02, 0.34, -0.07), Vector3(0.06, 0.06, 0.12), Paint.TIMBER)

@@ -4,6 +4,11 @@ extends RefCounted
 # Goods you can count: a pile has exactly as many pieces in it as there are.
 
 const FULL := Things.STACK
+# What's grown.
+const COLORS := {"radishes": Color("cf3a5a"), "lettuces": Color("7fae48"), "tomatoes": Color("d8402f"), "strawberries": Color("d9324a"), "pumpkins": Color("e58a2e"), "pineapples": Color("d9a637")}
+# These are sold as little plants.
+const ROOTED := ["strawberry_runners", "pineapple_tops"]
+const SOIL := Color("6f4534")
 
 
 # Piles this many into a space, from the bottom up, with room left for a full stack. The front is towards z 0.
@@ -39,6 +44,11 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			for i in count:
 				var at := space.position + Vector3((i % wide + 0.5) * across.x / wide, 0.0, (i / wide + 0.5) * across.z / deep)
 				_flower(blocks, at, minf(across.y, 0.4) * luck.randf_range(0.75, 1.0), i)
+		Things.HOE:
+			var foot := space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5)
+			var long := minf(across.y, 0.9)
+			blocks.box(foot + Vector3.UP * long / 2.0, Vector3(0.06, long, 0.06), Paint.SLATS)
+			blocks.box(foot + Vector3(0.0, long - 0.04, -0.1), Vector3(0.24, 0.07, 0.2), Paint.STEEL)
 		_:
 			var each := pow(across.x * across.y * across.z / FULL, 1.0 / 3.0)
 			var wide := maxi(roundi(across.x / each), 1)
@@ -48,6 +58,28 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			for i in count:
 				var cell := Vector3(i % wide, i / (wide * deep), (i / wide) % deep)
 				_lump(blocks, item, space.position + (cell + Vector3(0.5, 0.5, 0.5)) * size, size, luck, i)
+
+
+# One of something from the garden, about this big.
+static func _grown(blocks: Blocks, item: String, at: Vector3, size: Vector3, number: int) -> void:
+	var color: Color = COLORS[item].lightened(0.1 * (number % 2))
+	var top := at + Vector3.UP * size.y * 0.42
+	match item:
+		"lettuces":
+			blocks.lump(at, size, color, 7)
+			blocks.lump(at + Vector3.UP * size.y * 0.25, size * Vector3(0.6, 0.6, 0.6), color.lightened(0.25), 5)
+		"pumpkins":
+			blocks.lump(at, size * Vector3(1.0, 0.85, 1.0), color, 8)
+			blocks.box(top, size * Vector3(0.14, 0.2, 0.14), Paint.STALK)
+		"pineapples":
+			blocks.lump(at + Vector3.DOWN * size.y * 0.1, size * Vector3(0.7, 0.85, 0.7), color, 6)
+			blocks.tube(at + Vector3.UP * size.y * 0.25, size.y * 0.35, size.x * 0.12, size.x * 0.32, Paint.STALK, 5)
+		"radishes":
+			blocks.lump(at, size * Vector3(0.75, 0.75, 0.75), color, 6)
+			blocks.box(top, size * Vector3(0.3, 0.3, 0.15), Paint.STALK)
+		_:
+			blocks.lump(at, size * 0.9, color, 6)
+			blocks.box(top, size * Vector3(0.45, 0.08, 0.45), Paint.STALK)
 
 
 static func _log(blocks: Blocks, item: String, at: Vector3, long: float, thick: float) -> void:
@@ -65,6 +97,20 @@ static func _flower(blocks: Blocks, foot: Vector3, high: float, number: int) -> 
 
 static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck: RandomNumberGenerator, number: int) -> void:
 	var off := Vector3(luck.randf_range(-0.1, 0.1), 0.0, luck.randf_range(-0.1, 0.1)) * size
+	if COLORS.has(item):
+		_grown(blocks, item, at, size, number)
+		return
+	if item in Things.SEEDS:
+		var crop := Garden.crop_of(item)
+		if item in ROOTED:
+			blocks.lump(at, size * Vector3(0.7, 0.9, 0.7), Paint.STALK.lightened(0.1 * (number % 2)), 5)
+			blocks.box(at + Vector3.DOWN * size.y * 0.35, size * Vector3(0.4, 0.3, 0.4), SOIL)
+		else:
+			# A packet, with what it'll be on the front.
+			blocks.box(at, size * Vector3(0.82, 0.92, 0.5), Paint.CHINA if number % 2 == 0 else Paint.CUT_WOOD)
+			blocks.box(at + Vector3.FORWARD * size.z * 0.26, size * Vector3(0.5, 0.45, 0.05), COLORS[crop])
+			blocks.box(at + Vector3.UP * size.y * 0.47, size * Vector3(0.5, 0.04, 0.3), COLORS[crop])
+		return
 	match item:
 		"grass":
 			# A sheaf, tied in the middle.

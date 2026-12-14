@@ -375,6 +375,8 @@ static func why_not(state: Dictionary, what: String, at: Vector2i, spots: Array)
 		var cell := Edges.cell_of(at)
 		if state.wild.has(cell):
 			return Homestead.CLEAR_IT
+		if Garden.is_planted(state.soil.get(cell, {})):
+			return Farming.GROWING
 		return NO_FIRES if _builds_on(state, cell).any(func(id): return state.builds[id].what == "campfire") else ""
 	var both := Edges.sides(at)
 	if not both.any(func(cell): return state.floors.has(cell)):

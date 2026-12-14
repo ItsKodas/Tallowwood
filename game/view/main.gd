@@ -42,6 +42,7 @@ var _wild := WildLand.new()
 var _builds := Builds.new()
 var _houses := Houses.new()
 var _wishes := Wishes.new()
+var _fields := Fields.new()
 var _highway := Highway.new()
 var _hiding: Hiding
 var _sky := SkyLight.new()
@@ -70,7 +71,7 @@ func _ready() -> void:
 	hands = Hands.new(folks, screen, _wild, _houses)
 	var land := Land.new()
 	_builds.paths_changed.connect(land.show_paths)
-	for part in [land, _wild, _builds, _houses, _wishes, _highway, _sky, folks, hands]:
+	for part in [land, _wild, _fields, _builds, _houses, _wishes, _highway, _sky, folks, hands]:
 		screen.world.add_child(part)
 	for part in [folks, _builds, _highway]:
 		part.sees = _houses.shows
@@ -105,6 +106,7 @@ func _ready() -> void:
 	hud.slot_dragged.connect(func(from, to): Session.ask("shift", {"from": from, "to": to}))
 	hud.sleep_pressed.connect(sleep)
 	hud.hammer_clicked.connect(toggle_menu)
+	hud.pages_pressed.connect(toggle_pages)
 	hud.shape_picked.connect(hands.pick_shape)
 	empty()
 	if reads_command_line:
@@ -136,6 +138,7 @@ func _process(delta: float) -> void:
 		folks.is_thinking = panel is CraftPanel
 		folks.step(delta)
 		_wild.step(delta)
+		_fields.step(state.day)
 		_sky.show_hour(state.hour)
 		_sky.step(delta)
 		if _signs_are_old:
@@ -246,7 +249,7 @@ func load_land(words: String, last: Callable) -> void:
 		loading.run(words, [], last)
 		return
 	_is_drawing_land = true
-	loading.run(words, FirstLook.steps(screen, _sky, _wild, _builds, _houses, _highway, folks, hands), func():
+	loading.run(words, FirstLook.steps(screen, _sky, _wild, _fields, _builds, _houses, _highway, folks, hands), func():
 		_is_drawing_land = false
 		_has_drawn_land = true
 		empty()
@@ -294,6 +297,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 		_around_number = state.number
 		_wild.grow_around(state.number)
 	_wild.show_all(state.wild)
+	_fields.show_all(state.soil, state.day)
 	_builds.show_all(state.builds)
 	_signs_are_old = true
 	_land_sounds.clear()
@@ -310,7 +314,27 @@ func _on_changed(change: Dictionary) -> void:
 		"wild":
 			_wild.change(change.cell)
 			folks.ground_changed()
+		"soil":
+			_fields.change(change.cell)
+		"tended":
+			if change.by != Session.me or change.does != "till":
+				folks.reach_for(change.by)
+			if change.by == Session.me:
+				_float_goods(change.gives, Vector2(change.cell) + Vector2.ONE * 0.5)
+		"ordered":
+			if change.by != Session.me:
+				around.news.say("%s ordered from %s for $%d" % [change.by, Pages.BUSINESSES[change.from].name, change.paid], 5.0)
+		"called_off":
+			around.news.say("The order from %s is off. $%d came back" % [Pages.BUSINESSES[change.from].name, change.paid], 5.0)
+		"delivered":
+			around.news.say("%s has been. Click the pallet by the road to unpack it" % Pages.BUSINESSES[change.from].name, 8.0)
+		"put_off":
+			around.news.say(change.why, 8.0, News.WARNING)
 		"build":
+			# It goes on top of any soil there.
+			if change.build != null:
+				for cell in Plot.cells_of(change.build):
+					_fields.change(cell)
 			_builds.change(change.id)
 			_signs_are_old = true
 			folks.ground_changed()
@@ -318,6 +342,8 @@ func _on_changed(change: Dictionary) -> void:
 				close_panel()
 		"piece":
 			_houses.change()
+			if Edges.is_cell(change.at):
+				_fields.change(Edges.cell_of(change.at))
 			hands.pieces_changed()
 			folks.ground_changed()
 		"plans":
@@ -367,7 +393,7 @@ func _on_changed(change: Dictionary) -> void:
 			hands.stop()
 			_sky.clear()
 			_darkness = 1.0
-	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof"]:
+	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money"]:
 		panel.refresh()
 
 
@@ -408,7 +434,7 @@ func _spot_of(player: String) -> Vector2:
 # many is how much of a pile to pick up.
 func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	var build: Dictionary = Session.state.builds[id]
-	if Things.is_loose(build.what):
+	if Things.is_pile(build.what):
 		Session.ask("fetch", {"id": id, "slot": 0, "many": many})
 	elif build.has("slots"):
 		_open(StoragePanel.new(id))
@@ -465,6 +491,14 @@ func _in_the_open(people: Dictionary) -> Dictionary:
 		if _houses.can_point_at(Vector2i(floori(middle.x), floori(middle.z))) or player == Session.me:
 			out[player] = people[player]
 	return out
+
+
+func toggle_pages() -> void:
+	if panel is PagesPanel:
+		close_panel()
+	elif not folks.is_asleep():
+		hands.stop()
+		_open(PagesPanel.new())
 
 
 func toggle_menu() -> void:
@@ -593,6 +627,8 @@ func _place_panel() -> void:
 		if panel is RoofPanel and Plot.far_from(folks.spot, Rect2i(panel.at, Vector2i.ONE)) > Homestead.BUILD_REACH * 2.0:
 			close_panel()
 		return
+	if panel is PagesPanel:
+		return
 	if Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
 
@@ -632,7 +668,9 @@ func _what_now() -> Array:
 		return [{"key": "E"}, {"words": "Sit down"}]
 	if panel == null and hands.usable() != 0 and not hands.has_hammer_out:
 		var build: Dictionary = state.builds[hands.usable()]
-		if Things.is_loose(build.what):
+		if build.what == "pallet":
+			return [{"words": "Click to unpack"}]
+		if Things.is_pile(build.what):
 			return [{"key": "F"}, {"words": "Pick up %s" % Things.some(build.slots[0].item, build.slots[0].count)}]
 		if build.has("slots"):
 			return [{"words": "Click to open"}, {"key": "F"}, {"words": "Put in what matches"}]
@@ -756,7 +794,7 @@ func _hear_key(event: InputEventKey) -> void:
 				toggle_crafting()
 		KEY_F:
 			if panel is StoragePanel:
-				Session.ask("store_matching", {"id": panel.id})
+				panel.press_f()
 			elif not panel is RoofPanel and _toggle_roofs():
 				pass
 			elif panel != null and not (panel is BuildMenu and hands.usable() != 0):
@@ -778,6 +816,8 @@ func _hear_key(event: InputEventKey) -> void:
 				hands.toggle_grid()
 		KEY_B:
 			toggle_menu()
+		KEY_P:
+			toggle_pages()
 		KEY_X:
 			toggle_taking_down()
 		KEY_Z:

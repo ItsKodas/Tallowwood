@@ -1,14 +1,14 @@
 class_name VehicleLook
 extends Node3D
 
-# A semi, a ute, a caravan or an ordinary car, facing along the road, with the middle of its length at 0. What's towed is on its
+# A semi, a delivery truck, a ute, a caravan or an ordinary car, facing along the road, with the middle of its length at 0. What's towed is on its
 # own, so it can swing round behind.
 
 # From bumper to bumper, where its wheels turn round, and for what tows, where the hitch and the middle of the trailer's
 # wheels are. All along x.
-const LONG := {"car": 1.9, "ute": 2.0, "caravan": 4.0, "semi": 5.0}
-const FRONT_WHEELS := {"car": 0.58, "ute": 0.62, "caravan": 1.62, "semi": 2.14}
-const BACK_WHEELS := {"car": -0.58, "ute": -0.62, "caravan": 0.38, "semi": 0.84}
+const LONG := {"car": 1.9, "ute": 2.0, "caravan": 4.0, "semi": 5.0, "truck": 3.0}
+const FRONT_WHEELS := {"car": 0.58, "ute": 0.62, "caravan": 1.62, "semi": 2.14, "truck": 1.02}
+const BACK_WHEELS := {"car": -0.58, "ute": -0.62, "caravan": 0.38, "semi": 0.84, "truck": -0.86}
 const HITCH := {"caravan": 0.0, "semi": 0.84}
 const TRAILER_WHEELS := {"caravan": -1.14, "semi": -1.86}
 
@@ -56,6 +56,8 @@ func _init(vehicle: Dictionary) -> void:
 			_caravan(towed, cab)
 		"car":
 			_car(blocks, cab)
+		"truck":
+			_truck(blocks)
 	_body = blocks.node()
 	add_child(_body)
 	if HITCH.has(kind):
@@ -123,6 +125,26 @@ func _prime_mover(blocks: Blocks, cab: Color, is_col: bool) -> void:
 		blocks.box(Vector3(2.16, 0.82, -0.32), Vector3(0.6, 0.1, 0.03), COLS_STRIPE)
 		blocks.box(Vector3(1.5, 1.64, 0.0), Vector3(0.1, 0.14, 0.7), COLS_STRIPE)
 		blocks.tube(Vector3(1.4, 1.5, -0.3), 1.0, 0.025, 0.02, Paint.POST, 4)
+
+
+# Brings whatever was ordered. A pale box with a yellow stripe, so nobody takes it for a customer.
+func _truck(blocks: Blocks) -> void:
+	_wheels(blocks, [FRONT_WHEELS.truck, BACK_WHEELS.truck], 0.2)
+	blocks.box(Vector3(0.0, 0.34, 0.0), Vector3(2.9, 0.12, 0.7), TYRE.lightened(0.15))
+	blocks.box(Vector3(1.06, 0.66, 0.0), Vector3(0.82, 0.56, 0.82), COLS_STRIPE)
+	blocks.box(Vector3(0.98, 1.06, 0.0), Vector3(0.64, 0.3, 0.76), GLASS)
+	for x in [0.68, 1.02]:
+		blocks.box(Vector3(x, 1.06, 0.0), Vector3(0.07, 0.31, 0.8), COLS_STRIPE)
+	blocks.box(Vector3(0.96, 1.24, 0.0), Vector3(0.68, 0.08, 0.8), COLS_STRIPE.lightened(0.2))
+	blocks.box(Vector3(-0.48, 1.02, 0.0), Vector3(2.0, 1.24, 0.9), Paint.POST)
+	blocks.box(Vector3(-0.48, 0.8, 0.0), Vector3(2.02, 0.2, 0.93), COLS_STRIPE)
+	blocks.box(Vector3(-0.48, 1.66, 0.0), Vector3(1.94, 0.05, 0.84), Paint.POST.darkened(0.08))
+	# A brown parcel painted on the side.
+	for z in [-0.46, 0.46]:
+		blocks.box(Vector3(-0.48, 1.26, z), Vector3(0.42, 0.34, 0.02), Paint.SLATS)
+		blocks.box(Vector3(-0.48, 1.26, z * 1.02), Vector3(0.07, 0.34, 0.02), Paint.CHINA)
+	blocks.box(Vector3(-1.49, 0.5, 0.0), Vector3(0.03, 0.1, 0.8), Blocks.lamp(Color("d94a3d")))
+	_front(blocks, 1.48, 0.56, 0.68)
 
 
 # Measured from the hitch, like the caravan.

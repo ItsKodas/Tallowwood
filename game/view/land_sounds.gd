@@ -6,12 +6,12 @@ extends RefCounted
 
 const FELLED := ["gum", "wattle"]
 const STONES := ["stone", "gravel", "bricks"]
-const LEAFY := ["grass", "flowers", "sticks"]
+const LEAFY := ["grass", "flowers", "sticks", "lettuces", "pineapples"] + Things.SEEDS
 const BRUSHES := ["bush", "sapling"]
 const MOWN := ["grass", "weeds", "flowers"]
 const BROKEN := ["rock", "boulder"]
 # What's heard while each of these is made, and how many seconds apart.
-const MAKING := {"planks": ["saw", 0.62], "bricks": ["chisel", 0.48], "wood": ["mallet", 0.55], "sticks": ["break_stick", 0.8], "gravel": ["crush", 0.62]}
+const MAKING := {"planks": ["saw", 0.62], "bricks": ["chisel", 0.48], "wood": ["mallet", 0.55], "hoe": ["mallet", 0.55], "sticks": ["break_stick", 0.8], "gravel": ["crush", 0.62]}
 # After this many of those in a row they're quieter, and further apart.
 const LOUD_STROKES := 5
 const QUIET_STROKE := 0.4
@@ -26,7 +26,7 @@ const ROAD_HALF_AT := 10.0
 const ROAD_GONE_AT := 46.0
 # How much an engine going flat out past me bends up and down, as a share.
 const BENDS := 0.085
-const BIG := ["semi"]
+const BIG := ["semi", "truck"]
 # What calls out, when, and how many seconds between.
 const CALLS := [
 	{"name": "marsh_frog", "from": 18.5, "to": 4.5, "every": Vector2(5.0, 16.0)},
@@ -87,13 +87,24 @@ func hear(news: Dictionary) -> void:
 				_sounds.play_at(hit(news.what, news.is_last), at)
 				if news.is_last and news.what in FELLED:
 					_sounds.play_at("timber", at, 1.0, 1.0 if news.what == "gum" else 1.25)
+		"tended":
+			var at := _middle(news.cell)
+			if news.does in ["till", "clear"]:
+				_sounds.play_at("step_gravel", at, 1.5, 0.62)
+			else:
+				_sounds.play_at("put_leafy", at, 1.0, 1.0 if news.does == "plant" else 1.2)
+		"delivered":
+			if state.builds.has(news.id):
+				_sounds.play_at("stacked", _build_at(news.id), 1.0, 1.0, 0.3)
+		"ordered":
+			_sounds.play("pencil")
 		"tap":
 			if state.builds.has(news.id):
 				_sounds.play_at("finished" if news.is_last else "hammer", _build_at(news.id))
 		"placed":
 			if state.builds.has(news.id):
 				var build: Dictionary = state.builds[news.id]
-				_sounds.play_at(put(build.slots[0].item) if Things.is_loose(build.what) and build.slots[0] != null else "moved", _build_at(news.id))
+				_sounds.play_at(put(build.slots[0].item) if Things.is_pile(build.what) and build.slots[0] != null else "moved", _build_at(news.id))
 		"removed":
 			_sounds.play_at("pulled_down", Plot.middle_of(news))
 		"piece":

@@ -5,8 +5,8 @@ extends RefCounted
 # gets packed(), a few times a second.
 
 const KINDS := ["car", "car", "car", "ute", "ute", "caravan", "semi"]
-# In cells, as Highway draws them.
-const LENGTHS := {"car": 3.0, "ute": 3.2, "caravan": 6.4, "semi": 8.0}
+# In cells, as Highway draws them. A truck only comes with something that's been ordered.
+const LENGTHS := {"car": 3.0, "ute": 3.2, "caravan": 6.4, "semi": 8.0, "truck": 4.8}
 # Vehicles come and go well past the edge of what anyone can see.
 const BEYOND := 34.0
 const CRUISE := 8.5
@@ -18,9 +18,9 @@ const GAP := 2.5
 const SPOTS := [0.0, 8.0, -8.0, 4.0, -4.0, 2.0, -2.0, 6.0, -6.0, 12.0, -12.0, 10.0, -10.0, 14.0, -14.0, 16.0, -16.0, 20.0, -20.0]
 # How far each takes to change lanes on the way in and out, and how far it rolls on straight before it stops. Long ones need
 # longer.
-const TURNS_IN := {"car": 6.5, "ute": 6.5, "caravan": 10.0, "semi": 12.0}
-const ROLLS_ON := {"car": 1.5, "ute": 1.5, "caravan": 3.0, "semi": 4.0}
-const TURNS_OUT := {"car": 6.0, "ute": 6.0, "caravan": 9.5, "semi": 12.0}
+const TURNS_IN := {"car": 6.5, "ute": 6.5, "caravan": 10.0, "semi": 12.0, "truck": 8.5}
+const ROLLS_ON := {"car": 1.5, "ute": 1.5, "caravan": 3.0, "semi": 4.0, "truck": 2.2}
+const TURNS_OUT := {"car": 6.0, "ute": 6.0, "caravan": 9.5, "semi": 12.0, "truck": 8.0}
 const STRAIGHT_OUT := 0.5
 # Nobody pulls out with someone this close behind, or this close in front, from bumper to bumper.
 const LOOKS_BACK := 18.5
@@ -30,12 +30,17 @@ const CLEAR_AFTER := 0.62
 const IN_A_HURRY := 0.6
 const HALF_WIDE := 0.75
 const ROOM_TO_STAND := 0.4
+# How many things they might stop for, out of what's gathered and again out of what's grown, so selling both never means
+# selling less of either.
 const WANTS := 2
+# How long a truck stands there before and after its pallet's down, and how far off it picks where to stop.
+const UNLOADS := Vector2(1.6, 1.4)
+const PICKS_FROM := 26.0
 const WALK := 2.1
 const SHOP_SECONDS := 1.4
 const DOOR := -0.5
 # How far the driver's door is in front of the middle.
-const DOORS := {"car": 0.0, "ute": 0.2, "caravan": 1.8, "semi": 2.4}
+const DOORS := {"car": 0.0, "ute": 0.2, "caravan": 1.8, "semi": 2.4, "truck": 1.2}
 
 const DRIVING := 0
 const PULLING_IN := 1
@@ -86,9 +91,9 @@ func _home() -> Homestead:
 func add(near: bool, kind := "", wants := []) -> Dictionary:
 	var wanted := wants.duplicate()
 	if wants.is_empty() and near and _luck.randf() > IN_A_HURRY:
-		var goods := Things.GOODS.duplicate()
-		for i in WANTS:
-			wanted.append(goods.pop_at(_luck.randi() % goods.size()))
+		for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
+			for i in WANTS:
+				wanted.insert(_luck.randi() % (wanted.size() + 1), goods.pop_at(_luck.randi() % goods.size()))
 	var vehicle := {
 		"id": _next_id, "kind": kind if kind != "" else KINDS[_luck.randi() % KINDS.size()], "x": Plot.SIZE.x + BEYOND if near else -BEYOND,
 		"y": Plot.NEAR_LANE if near else Plot.FAR_LANE, "way": -1 if near else 1, "speed": CRUISE, "cruise": CRUISE * _luck.randf_range(0.85, 1.1),
@@ -99,9 +104,44 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 	return vehicle
 
 
+# With something that was ordered.
+func send_truck(order: int) -> void:
+	add(true, "truck").merge({"wants": [], "order": order}, true)
+
+
+# It stops by the sign, or where everyone first came in, if there's room for it there and for a pallet beside it.
+func _think_about_unloading(vehicle: Dictionary) -> void:
+	var sign: Variant = _sign_ahead(vehicle, false)
+	var by: float = Plot.START.x if sign == null else sign
+	if vehicle.x - by > PICKS_FROM:
+		return
+	var orders := _home().orders
+	var spots := spots_for(vehicle, by)
+	for spot in spots:
+		if not orders.place_by(spot).is_empty():
+			vehicle.merge({"doing": PULLING_IN, "spot": spot, "wait": UNLOADS.x}, true)
+			return
+	orders.put_off(vehicle.order, Orders.NO_PARKING if spots.is_empty() else Orders.NO_ROOM_FOR_IT)
+	vehicle.erase("order")
+
+
+func _unload(vehicle: Dictionary, seconds: float) -> void:
+	vehicle.wait = vehicle.get("wait", 0.0) - seconds
+	if vehicle.wait > 0.0:
+		return
+	if vehicle.has("order"):
+		_home().orders.unload(vehicle.order, vehicle.spot)
+		vehicle.erase("order")
+		vehicle.wait = UNLOADS.y
+	else:
+		vehicle.doing = LEAVING
+
+
 func _drive(vehicle: Dictionary, seconds: float) -> void:
 	match vehicle.doing:
 		DRIVING:
+			if vehicle.has("order"):
+				_think_about_unloading(vehicle)
 			if not vehicle.wants.is_empty():
 				_think_about_stopping(vehicle)
 			vehicle.speed = move_toward(vehicle.speed, minf(vehicle.cruise, _room_ahead(vehicle)), BRAKES * 2.0 * seconds)
@@ -112,9 +152,12 @@ func _drive(vehicle: Dictionary, seconds: float) -> void:
 			if left <= 0.05:
 				vehicle.doing = PARKED
 				vehicle.speed = 0.0
-				_send_in(vehicle)
+				if vehicle.kind != "truck":
+					_send_in(vehicle)
 				return
 		PARKED:
+			if vehicle.kind == "truck":
+				_unload(vehicle, seconds)
 			return
 		LEAVING:
 			if vehicle.speed == 0.0 and not _can_pull_out(vehicle):
@@ -215,13 +258,13 @@ static func _leaves_room(other: Dictionary, vehicle: Dictionary, spot: float) ->
 	return between >= needs
 
 
-# The middle of the nearest painted sign that's ahead and close enough to read, or null.
-func _sign_ahead(vehicle: Dictionary) -> Variant:
+# The middle of the nearest painted sign that's ahead and close enough to read, or any sign at all, or null.
+func _sign_ahead(vehicle: Dictionary, is_read := true) -> Variant:
 	var out: Variant = null
 	for build in _home().state.builds.values():
-		if build.has("sells") and build.left <= 0 and not build.sells.is_empty():
+		if build.has("sells") and build.left <= 0 and not (is_read and build.sells.is_empty()):
 			var at := Plot.middle(Plot.area(build)).x
-			if vehicle.x > at and vehicle.x - at < READS_FROM and (out == null or at > out):
+			if vehicle.x > at and (not is_read or vehicle.x - at < READS_FROM) and (out == null or at > out):
 				out = at
 	return out
 
@@ -270,7 +313,7 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 			if builds.has(shopper.from):
 				shopper.facing = (Plot.middle(Plot.area(builds[shopper.from])) - shopper.at).angle()
 		"shopping":
-			if _home().sell(shopper.item, shopper.many, shopper.from, shopper.at) > 0:
+			if _home().sell(shopper.item, maxi(shopper.many / Things.ITEMS[shopper.item].get("bulk", 1), 1), shopper.from, shopper.at) > 0:
 				shopper.carries = shopper.item
 			_head_back(shopper)
 		"back":

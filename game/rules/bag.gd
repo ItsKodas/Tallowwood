@@ -46,6 +46,11 @@ static func put(slots: Array, item: String, many: int) -> int:
 
 
 # True if all of goods, {item: count}, fits at once.
+# How many more of something would go in.
+static func room_for(slots: Array, item: String) -> int:
+	return slots.reduce(func(sum, slot): return sum + (stack_of(item) if slot == null else stack_of(item) - slot.count if slot.item == item else 0), 0)
+
+
 static func fits(slots: Array, goods: Dictionary) -> bool:
 	var trial := slots.duplicate(true)
 	for item in goods:

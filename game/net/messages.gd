@@ -9,7 +9,7 @@ const FROM_PLAYER := "player"
 const MOST_DEPTH := 8
 # What someone can be seen doing.
 const THINKS := "thinks"
-const WORK := ["", "axe", "pickaxe", "scythe", "hammer", THINKS]
+const WORK := ["", "axe", "pickaxe", "scythe", "hammer", THINKS, "hoe"]
 const MOST_UNSQUEEZED_BYTES := 1048576
 const SQUEEZED_HEADER_BYTES := 5
 const KINDS := {

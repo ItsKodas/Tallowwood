@@ -31,6 +31,10 @@ static func spaces(what: String) -> Array[AABB]:
 	match what:
 		"pile":
 			out.append(AABB(Vector3(-0.36, 0.0, -0.36), Vector3(0.72, 0.6, 0.72)))
+		"pallet":
+			for y in 2:
+				for x in 4:
+					out.append(AABB(Vector3(-0.9 + x * 0.455, 0.2 + y * 0.46, -0.4), Vector3(0.43, 0.44, 0.8)))
 		"crate":
 			for z in 2:
 				for x in 2:
@@ -60,6 +64,11 @@ static func contents(what: String, slots: Array) -> Mesh:
 static func _make(what: String, joins: int) -> Blocks:
 	var blocks := Blocks.new()
 	match what:
+		"pallet":
+			for x in [-0.9, 0.0, 0.9]:
+				blocks.box(Vector3(x, 0.06, 0.0), Vector3(0.14, 0.12, 0.9), Paint.SLATS_SHADE)
+			for i in 5:
+				blocks.box(Vector3(0.0, 0.15, -0.38 + i * 0.19), Vector3(1.96, 0.05, 0.14), Paint.SLATS if i % 2 == 0 else Paint.CUT_WOOD)
 		"crate":
 			_crate(blocks)
 		"wood_rack":

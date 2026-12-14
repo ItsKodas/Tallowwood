@@ -51,6 +51,7 @@ const POINTS_AT_HIGHS := [3.4, 2.7, 2.1, 0.0]
 # E sits down on a seat this close.
 const SITS_WITHIN := 0.9
 const TOO_FAR_SECONDS := 1.5
+const NEEDS_SOIL := "Seeds go in soil. Dig some with a hoe first."
 const CLEAR_PLAN := "Clear this plan"
 const SHOWS_SIDES_FOR := 2.0
 const CLOSER := "Walk a bit closer."
@@ -73,7 +74,7 @@ var mode := ""
 var what := ""
 var turn := 0
 # The wild cell, the build or the plan I'd hit now: {"cell"}, {"id"}, {"piece"} or
-# {"want"}, or {}.
+# {"want"}, {"soil"} for a tile to dig, plant or pick, or {}.
 var target := {}
 # How much further round than turn it is, in degrees, and whether it goes anywhere instead of lined up with the tiles. Both are
 # only for what Things says can.
@@ -386,7 +387,7 @@ func usable() -> int:
 	var ahead := _folks.spot + Vector2.from_angle(_folks.facing) * 0.6
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
-		var rank := [Things.is_loose(build.what), Plot.far_from(ahead, Plot.area(build))]
+		var rank := [Things.is_pile(build.what), Plot.far_from(ahead, Plot.area(build))]
 		if can_use(build) and not is_seat(build) and rank[1] < Homestead.REACH and rank < least and _why_not_reach(build) == "":
 			best = id
 			least = rank
@@ -449,7 +450,7 @@ func seat_beside() -> int:
 				best = id
 				least = far
 	var other := usable()
-	if best != 0 and other != 0 and not Things.is_loose(Session.state.builds[other].what) and Plot.box_of(Session.state.builds[other]).far_from(ahead) < least:
+	if best != 0 and other != 0 and not Things.is_pile(Session.state.builds[other].what) and Plot.box_of(Session.state.builds[other]).far_from(ahead) < least:
 		return 0
 	return best
 
@@ -559,6 +560,7 @@ func _step_working(seconds: float) -> void:
 		_tell_of_piece()
 	else:
 		_mark_pointed_at()
+		note = _tell_of_soil()
 	if door == null:
 		cursor = _cursor_for(movable, tool)
 	var why := "" if _swing > 0.0 else why_not_target(target)
@@ -570,8 +572,8 @@ func _step_working(seconds: float) -> void:
 	if _swing <= 0.0 and wants:
 		_swing = 1.0
 		_has_hit = false
-		_is_gathering = target.has("cell")
-		_folks.work = tool if _is_gathering else "hammer"
+		_is_gathering = target.has("cell") or target.has("soil")
+		_folks.work = "hammer" if not _is_gathering else "" if target.has("soil") and tool != Things.HOE else tool
 	if _swing <= 0.0:
 		_folks.work = ""
 		return
@@ -589,6 +591,9 @@ func _step_working(seconds: float) -> void:
 		elif target.has("want"):
 			_just_built[target.want] = LEAVE_BE_SECONDS
 			Session.ask("start", {"id": target.want})
+		elif target.has("soil"):
+			_just_hit[target.soil] = LEAVE_BE_SECONDS
+			Session.ask("tend", {"cell": target.soil, "slot": slot})
 		else:
 			var cells := _swept(target.cell, tool)
 			for cell in cells:
@@ -616,6 +621,10 @@ func _pick(aim: Vector2, tool: String, only_ahead: bool) -> Dictionary:
 	if not plan.is_empty():
 		best_score = plan.score
 		best = plan.target
+	var soil := _pick_soil(ahead, only_ahead)
+	if not soil.is_empty() and soil.score < best_score:
+		best_score = soil.score
+		best = {"soil": soil.cell}
 	if tool == "":
 		return best
 	for cell in Plot.cells(Rect2i(Vector2i(me.floor()), Vector2i.ONE).grow(ceili(Homestead.REACH))):
@@ -625,6 +634,17 @@ func _pick(aim: Vector2, tool: String, only_ahead: bool) -> Dictionary:
 				best_score = score
 				best = {"cell": cell}
 	return best
+
+
+# The tile I'd dig, plant or pick with what's in my hand: {cell, score}, or {}. Only the very one that's aimed at.
+func _pick_soil(ahead: Vector2, only_ahead: bool) -> Dictionary:
+	if has_hammer_out:
+		return {}
+	var cell := Vector2i((ahead if only_ahead else _screen.on_ground(_pointer)).floor())
+	if _just_hit.has(cell) or Farming.job(Session.state, cell, _folks.held) == "" or _why_not_touch({"what": "pile", "cell": cell, "turn": 0}) != "":
+		return {}
+	# Something standing right under the pointer comes first.
+	return {"cell": cell, "score": 0.5 if only_ahead else RIGHT_ON - 10.0}
 
 
 # The plan I'd build: {target, score}, or {} if there's none that beats this score. Whether one can be built takes a look
@@ -815,6 +835,8 @@ func _swept(cell: Vector2i, tool: String) -> Array:
 
 
 func _middle_of(one: Dictionary) -> Vector2:
+	if one.has("soil"):
+		return Vector2(one.soil) + Vector2.ONE * 0.5
 	if one.has("piece"):
 		return Edges.middle(one.piece)
 	if one.has("want"):
@@ -921,7 +943,9 @@ func put_in_at_pointer() -> void:
 # A pile only takes more of the same, so anything else goes beside it.
 func _is_full_for(build: Dictionary) -> bool:
 	var stack: Variant = Session.my_bar()[slot]
-	return Things.is_loose(build.what) and (has_hammer_out or stack == null or build.slots[0].item != stack.item or build.slots[0].count >= Things.STACK)
+	if not Things.is_pile(build.what):
+		return Things.is_loose(build.what)
+	return (has_hammer_out or stack == null or build.slots[0].item != stack.item or build.slots[0].count >= Things.STACK)
 
 
 # Higher for what's closer to the camera, which looks from low y and high x.
@@ -947,12 +971,44 @@ func _wild_at_pointer() -> Variant:
 func _explain() -> void:
 	var best: Variant = _wild_at_pointer()
 	if best == null:
+		_explain_soil()
 		return
 	var kind: Dictionary = Things.WILD[Session.state.wild[best]]
 	if Plot.far_from(_folks.spot, Rect2i(best, Vector2i.ONE)) > Homestead.REACH:
 		_say(CLOSER)
 	else:
 		_say("%s: use the %s." % [kind.name, Things.ITEMS[kind.tools[0]].name.to_lower()])
+
+
+func _explain_soil() -> void:
+	var cell := Vector2i(_screen.on_ground(_pointer).floor())
+	var is_seed := Garden.crop_of(_folks.held) != ""
+	if _folks.held != Things.HOE and not is_seed or _just_hit.has(cell):
+		return
+	var soil: Dictionary = Session.state.soil.get(cell, {})
+	if _why_not_touch({"what": "pile", "cell": cell, "turn": 0}) != "":
+		_say(CLOSER)
+	elif Garden.is_planted(soil):
+		_say(Farming.NOTHING_TO_PICK)
+	elif is_seed:
+		_say(NEEDS_SOIL)
+	else:
+		var why := Farming.why_not_till(Session.state, cell)
+		if why != "":
+			_say(why)
+
+
+# What's growing under the pointer and when it's ready, or "".
+func _tell_of_soil() -> String:
+	var cell := Vector2i(_screen.on_ground(_pointer).floor())
+	var soil: Dictionary = Session.state.soil.get(cell, {})
+	if soil.is_empty() or not _houses.can_point_at(cell):
+		return ""
+	if not Garden.is_planted(soil):
+		return "Click to plant" if target.get("soil") == cell and Garden.crop_of(_folks.held) != "" else ""
+	var days := Garden.days_left(soil, Session.state.day)
+	var when := "Ready to pick" if days == 0 else "Ready tomorrow" if days == 1 else "Ready in %d days" % days
+	return "%s\n%s" % [Things.ITEMS[soil.what].name, when]
 
 
 # Corners around whatever I'm pointing at, so it's plain what a click would mean.
@@ -1006,6 +1062,8 @@ func _cursor_for(movable: int, tool: String) -> String:
 	var is_wild_first: bool = wild != null and target.get("cell") == wild and id != 0 and _nearness(_middle_of(target)) > _nearness(Plot.middle_of(Session.state.builds[id]))
 	if id != 0 and not is_wild_first and _wall_in_front(Plot.area(Session.state.builds[id]), true) == null:
 		return "point" + ("" if _why_not_reach(Session.state.builds[id]) == "" else Cursors.OFF)
+	if target.has("soil"):
+		return Things.HOE if tool == Things.HOE and not Garden.is_planted(Session.state.soil.get(target.soil, {})) else "hand"
 	if wild == null:
 		return Cursors.ARROW
 	var tools: Array = Things.WILD[Session.state.wild[wild]].tools
@@ -1018,6 +1076,9 @@ func _show_mark() -> void:
 		return
 	if target.has("piece"):
 		_mark_piece(target.piece, MARK if why_not_build(target.piece) == "" else MARK_OFF)
+		return
+	if target.has("soil"):
+		_put_mark(Rect2i(target.soil, Vector2i.ONE), MARK)
 		return
 	if target.has("want"):
 		if Session.state.wanted.has(target.want):
@@ -1194,7 +1255,7 @@ func _take_hold(id: int) -> void:
 
 
 static func _name_of(build: Dictionary) -> String:
-	return Things.some(build.slots[0].item, build.slots[0].count) if Things.is_loose(build.what) else Things.BUILDS[build.what].name
+	return Things.some(build.slots[0].item, build.slots[0].count) if Things.is_pile(build.what) else Things.BUILDS[build.what].name
 
 
 # It goes down with another click, or where the button comes up if it was dragged.
@@ -1212,7 +1273,7 @@ func _step_moving() -> void:
 	_why = why_not_put()
 	_ghost.visible = true
 	_ghost.material_override = _ghost_paint
-	_ghost.mesh = BuildLook.mesh(what, 0) if not Things.is_loose(what) else BuildLook.contents(what, build.slots)
+	_ghost.mesh = BuildLook.mesh(what, 0) if not Things.is_pile(what) else BuildLook.contents(what, build.slots)
 	_ghost.transform = BuildLook.standing_at(_to)
 	_ghost.position.y = 0.04
 	_ghost_paint.set_shader_parameter("tint", Color.WHITE if _why == "" else MARK_OFF)
@@ -1299,6 +1360,7 @@ func _take_roof(at: Vector2i) -> void:
 func _take_piece() -> void:
 	var at: Variant = piece_at_pointer()
 	if at == null:
+		_clear_soil()
 		return
 	var is_plan: bool = Session.state.plans.has(at)
 	var is_near: bool = is_plan or Pieces.far_from(_folks.spot, at) <= Homestead.BUILD_REACH
@@ -1308,6 +1370,19 @@ func _take_piece() -> void:
 		Session.ask("unplan", {"from": at, "to": at})
 	elif _was_pressed:
 		Session.ask("take_piece", {"at": at})
+
+
+# Back to grass, or back to bare soil if something's growing in it.
+func _clear_soil() -> void:
+	var cell := Vector2i(_screen.on_ground(_pointer).floor())
+	if not Session.state.soil.has(cell) or not _houses.can_point_at(cell):
+		return
+	var soil: Dictionary = Session.state.soil[cell]
+	var is_near := Plot.far_from(_folks.spot, Rect2i(cell, Vector2i.ONE)) <= Homestead.BUILD_REACH
+	_put_mark(Rect2i(cell, Vector2i.ONE), MARK if is_near else MARK_OFF)
+	note = CLOSER if not is_near else "Dig up the %s" % Things.ITEMS[soil.what].name.to_lower() if Garden.is_planted(soil) else "Let the grass grow back"
+	if _was_pressed:
+		Session.ask("clear_soil", {"cell": cell})
 
 
 func _build_at_pointer(is_wanted: Callable, among: Dictionary = Session.state.builds) -> int:

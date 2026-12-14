@@ -5,7 +5,7 @@ extends RefCounted
 # for looking at. Every PC works it out from what it can see them doing, so nothing about it is sent but that they're thinking.
 
 # How many seconds of each it takes to be puffed right out, and to get over it: standing, then walking.
-const PUFFED_IN := {"axe": 17.0, "pickaxe": 14.0, "scythe": 28.0, "hammer": 36.0, "saw": 36.0}
+const PUFFED_IN := {"axe": 17.0, "pickaxe": 14.0, "scythe": 28.0, "hoe": 24.0, "hammer": 36.0, "saw": 36.0}
 const RESTS_IN := Vector2(9.0, 24.0)
 const WORN_OUT := 1.6
 const SHOWS_FROM := 0.45

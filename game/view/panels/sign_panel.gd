@@ -11,6 +11,7 @@ const ABOUT := "Pick up to three. Drivers only stop for what's on the sign and i
 
 var id: int
 var _rows := {}
+var _list: ChunkyScroll
 var _keeps := {}
 # Whether we're open, at the top right.
 var _open := Chunky.label("")
@@ -20,6 +21,7 @@ var _switch := ChunkyButton.new([])
 func _init(build_id: int) -> void:
 	id = build_id
 	var list := Chunky.stack([], 6)
+	_list = ChunkyScroll.new(list)
 	for item in Things.GOODS:
 		_rows[item] = GoodsRow.new(item, _toggle.bind(item))
 		_keeps[item] = KeepBox.new()
@@ -33,8 +35,18 @@ func _init(build_id: int) -> void:
 	var title := Chunky.label("What are we selling?", Chunky.TITLE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_open.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	super([Chunky.row([title, _open, _switch], 10), Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), list, close])
+	super([Chunky.row([title, _open, _switch], 10), Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), _list, close])
 	refresh()
+
+
+func _ready() -> void:
+	get_window().size_changed.connect(_fit)
+	_fit.call_deferred()
+
+
+# There's more to sell than fits in a small window.
+func _fit() -> void:
+	_list.at_most = maxf(get_viewport_rect().size.y - Hud.MARGIN * 2.0 - (get_combined_minimum_size().y - _list.get_combined_minimum_size().y), 100.0)
 
 
 # Someone may have just taken it down.

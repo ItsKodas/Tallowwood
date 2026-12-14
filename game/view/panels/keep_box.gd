@@ -15,6 +15,8 @@ const TENS_AFTER := 1.6
 const HEARS_WITHIN := 2.0
 
 var many := 0
+# As high as it goes.
+var most := Homestead.MOST_KEPT
 
 var _number := Chunky.label("0")
 var _way := 0
@@ -94,7 +96,7 @@ func _exit_tree() -> void:
 
 
 func _add(more: int) -> void:
-	many = clampi(many + more, 0, Homestead.MOST_KEPT)
+	many = clampi(many + more, 0, most)
 	_is_waiting = true
 	_until_sent = SETTLE_SECONDS
 	_write()

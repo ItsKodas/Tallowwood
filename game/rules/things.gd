@@ -7,13 +7,17 @@ extends RefCounted
 const AXE := "axe"
 const PICKAXE := "pickaxe"
 const SCYTHE := "scythe"
+# Everyone starts with these.
 const TOOLS := [AXE, PICKAXE, SCYTHE]
+# One that's made, so it can be put away as well.
+const HOE := "hoe"
 # Everyone has one. It has a place of its own, so it's never in a hotbar or storage.
 const HAMMER := "hammer"
 const STACK := 20
 const BAR := 9
 
-# on_sign is what the highway reads. price is for one.
+# on_sign is what the highway reads. price is for one. one is what a single one's called, where leaving off the s won't do.
+# bulk is how many times fewer of them anyone buys at once.
 const ITEMS := {
 	"axe": {"name": "Axe"},
 	"pickaxe": {"name": "Pickaxe"},
@@ -26,11 +30,38 @@ const ITEMS := {
 	"flowers": {"name": "Flowers", "on_sign": "Flowers", "price": 3},
 	"planks": {"name": "Planks"},
 	"bricks": {"name": "Bricks"},
+	"hoe": {"name": "Hoe"},
+	"radish_seeds": {"name": "Radish seeds"},
+	"lettuce_seeds": {"name": "Lettuce seeds"},
+	"tomato_seeds": {"name": "Tomato seeds"},
+	"strawberry_runners": {"name": "Strawberry runners"},
+	"pumpkin_seeds": {"name": "Pumpkin seeds"},
+	"pineapple_tops": {"name": "Pineapple tops"},
+	"radishes": {"name": "Radishes", "one": "radish", "on_sign": "Radishes", "price": 5},
+	"lettuces": {"name": "Lettuces", "on_sign": "Lettuces", "price": 8, "bulk": 2},
+	"tomatoes": {"name": "Tomatoes", "one": "tomato", "on_sign": "Tomatoes", "price": 4},
+	"strawberries": {"name": "Strawberries", "one": "strawberry", "on_sign": "Strawberries", "price": 4},
+	"pumpkins": {"name": "Pumpkins", "on_sign": "Pumpkins", "price": 15, "bulk": 3},
+	"pineapples": {"name": "Pineapples", "on_sign": "Pineapples", "price": 20, "bulk": 3},
 }
+const GATHERED := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
+const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins", "pineapples"]
 # What can go on the sign.
-const GOODS := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
+const GOODS := GATHERED + PRODUCE
+const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops"]
 # What can go in storage.
-const STORABLE := GOODS + ["planks", "bricks"]
+const STORABLE := GOODS + ["planks", "bricks", HOE] + SEEDS
+
+# What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
+# plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.
+const CROPS := {
+	"radishes": {"seed": "radish_seeds", "days": 2, "gives": 1},
+	"lettuces": {"seed": "lettuce_seeds", "days": 3, "gives": 1},
+	"tomatoes": {"seed": "tomato_seeds", "days": 4, "gives": 3},
+	"strawberries": {"seed": "strawberry_runners", "days": 4, "gives": 2, "again": 2, "times": 4},
+	"pumpkins": {"seed": "pumpkin_seeds", "days": 6, "gives": 1},
+	"pineapples": {"seed": "pineapple_tops", "days": 8, "gives": 1},
+}
 
 # What can be made, from what, and how long each lot takes. The rest need a workbench. None of them is worth more on the sign
 # than what went into it.
@@ -40,6 +71,7 @@ const RECIPES := {
 	"planks": {"takes": {"wood": 1}, "gives": 2, "seconds": 1.5},
 	"bricks": {"takes": {"stone": 1}, "gives": 3, "seconds": 2.0},
 	"wood": {"takes": {"planks": 2}, "gives": 1, "seconds": 1.0},
+	"hoe": {"takes": {"wood": 2, "stone": 1}, "gives": 1, "seconds": 3.0},
 }
 
 # tools are the ones that work on it, best first. is_solid means nobody walks through it. leaves is what's still
@@ -73,6 +105,8 @@ const CATEGORIES := ["Storage", "Selling", "Sleeping", "Making", "Ground", "Fenc
 const BUILDS := {
 	"pile": {"name": "Pile", "in": "", "cost": {}, "hits": 0, "size": Vector2i(1, 1), "slots": 1, "is_solid": false, "is_loose": true,
 		"about": "One stack, on the ground."},
+	"pallet": {"name": "Pallet", "in": "", "cost": {}, "hits": 0, "size": Vector2i(2, 1), "slots": 8, "is_loose": true, "only": [],
+		"about": "Whatever the truck brought."},
 	"crate": {"name": "Crate", "in": "Storage", "cost": {"wood": 6}, "hits": 3, "size": Vector2i(1, 1), "slots": 4,
 		"about": "Four stacks of anything."},
 	"wood_rack": {"name": "Wood rack", "in": "Storage", "cost": {"wood": 4, "sticks": 4}, "hits": 3, "size": Vector2i(2, 1), "slots": 4,
@@ -138,7 +172,7 @@ const PIECES := {
 # "2 planks", or "1 more plank" with "more " between.
 static func some(item: String, many: int, between := "") -> String:
 	var words: String = ITEMS[item].name.to_lower()
-	return "%d %s%s" % [many, between, words.trim_suffix("s") if many == 1 and item != "grass" else words]
+	return "%d %s%s" % [many, between, ITEMS[item].get("one", words.trim_suffix("s")) if many == 1 and item != "grass" else words]
 
 
 # "Koda", "Koda and Sam" or "Koda, Sam, Jo and 2 more".
@@ -149,7 +183,7 @@ static func names(list: Array) -> String:
 
 
 static func is_a_tool(item: String) -> bool:
-	return item in TOOLS
+	return item in TOOLS or item == HOE
 
 
 static func is_solid_build(what: String) -> bool:
@@ -158,6 +192,11 @@ static func is_solid_build(what: String) -> bool:
 
 static func is_loose(what: String) -> bool:
 	return BUILDS[what].get("is_loose", false)
+
+
+# Loose goods that are all picked up at once. A pallet's loose too, but it has to be opened.
+static func is_pile(what: String) -> bool:
+	return what == "pile"
 
 
 # Whether it can go anywhere, at any angle, instead of lined up with the tiles. foot is the room it really takes up. Nothing

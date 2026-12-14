@@ -6,6 +6,7 @@ extends Control
 
 signal slot_clicked(slot: int, is_right: bool)
 signal hammer_clicked
+signal pages_pressed
 signal slot_dragged(from: int, to: int)
 signal sleep_pressed
 # The way drawing goes: see Drafting.
@@ -29,6 +30,7 @@ var _clock := ChunkyButton.new([])
 var _making := ChunkyButton.new([])
 var _line := ChunkyButton.new([])
 var _sleep := ChunkyButton.new([{"icon": "bed"}, {"words": "Sleep"}, {"key": "Z"}], func(): sleep_pressed.emit())
+var _pages := ChunkyButton.new([{"icon": "book"}, {"words": Pages.TITLE}, {"key": "P"}], func(): pages_pressed.emit())
 var _shapes: HBoxContainer
 var _bottom: VBoxContainer
 
@@ -61,7 +63,12 @@ func _init() -> void:
 	_bottom.offset_bottom = -MARGIN
 	_bottom.offset_top = -MARGIN
 	_clock.position = Vector2.ONE * MARGIN
+	_pages.tooltip_text = "Order things in, and see what's on its way"
+	_pages.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, int(MARGIN))
+	_pages.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_pages.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_clock)
+	add_child(_pages)
 	add_child(_making)
 	add_child(_bottom)
 
