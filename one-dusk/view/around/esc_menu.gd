@@ -56,6 +56,13 @@ func _show_first() -> void:
 	])
 
 
+# Enter presses the orange button here too, and never reaches anything behind.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
+		get_viewport().set_input_as_handled()
+		closed.emit()
+
+
 func _show_page(title: String, page: Variant) -> void:
 	_show([Chunky.label(title, Chunky.TITLE), page.new(), _button([{"words": "Back"}], _show_first)])
 

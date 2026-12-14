@@ -9,6 +9,8 @@ const GAP := 6.0
 const PAD := 8.0
 # In chunky pixels.
 const FACE_GAP := 2.0
+# What the button says changes with the phase, so a double tap on the old one mustn't press the new one.
+const SETTLE_SECONDS := 1.0
 const MOST_NAMES := 2
 const NOT_YET := Color(1.0, 1.0, 1.0, 0.6)
 const FOR := {"pause": "I'm ready", "prep": "Ready for dusk"}
@@ -21,6 +23,8 @@ var _who := ""
 var _holding_up := ""
 var _button := []
 var _has_mouse := false
+var _phase := ""
+var _settling := 0.0
 
 
 # pressed(deed) does it.
@@ -33,6 +37,9 @@ func _init(pressed: Callable) -> void:
 
 
 func show_view(view: Dictionary, me: String) -> void:
+	if view.phase != _phase:
+		_phase = view.phase
+		_settling = SETTLE_SECONDS
 	visible = Allowed.now("ready", view) and view.players.has(me)
 	if not visible:
 		return
@@ -81,15 +88,24 @@ func _ready() -> void:
 	get_window().size_changed.connect(_fit)
 
 
+func _process(delta: float) -> void:
+	_settling -= delta
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
-		_pressed.call(_deed)
+		_press()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and not _deed.is_empty() and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
 		get_viewport().set_input_as_handled()
+		_press()
+
+
+func _press() -> void:
+	if _settling <= 0.0:
 		_pressed.call(_deed)
 
 

@@ -3,7 +3,9 @@ extends "res://tests/pages_kit.gd"
 # The strip of icons at its longest, at every station, from everywhere someone can stand to use it, in the window sizes
 # friends will have. 1920x1080 is laid out as 1280x720 and enlarged, because of the project's stretch setting.
 
-const WINDOWS := {Vector2i(1280, 720): Vector2(1280, 720), Vector2i(1280, 800): Vector2(1280, 800), Vector2i(1920, 1080): Vector2(1280, 720)}
+# 2560x1361 is what's left of a 1440 screen with the window maximized.
+const WINDOWS := {Vector2i(1280, 720): Vector2(1280, 720), Vector2i(1280, 800): Vector2(1280, 800), Vector2i(1920, 1080): Vector2(1280, 720),
+	Vector2i(2560, 1361): Vector2(2560.0 * 720.0 / 1361.0, 720.0), Vector2i(2560, 1440): Vector2(1280, 720)}
 const CRATES := 12
 # How far from its station a strip may end up, in the same units as the window.
 const NEARBY := 260.0
@@ -17,13 +19,15 @@ func test_the_window_sizes_are_laid_out_like_this(t):
 	for window in WINDOWS:
 		var base := Vector2(ProjectSettings.get_setting("display/window/size/viewport_width"), ProjectSettings.get_setting("display/window/size/viewport_height"))
 		var scale := minf(window.x / base.x, window.y / base.y)
-		t.eq(Vector2(window) / scale, WINDOWS[window], str(window))
+		t.ok((Vector2(window) / scale).is_equal_approx(WINDOWS[window]), str(window))
 
 func test_chunky_pixels_are_a_whole_number_of_real_ones(t):
 	t.near(Pixels.each(720.0, 720.0), 3.0, "3 in the smallest window")
 	t.near(Pixels.each(800.0, 800.0), 3.0, "and one a bit taller")
 	t.near(Pixels.each(720.0, 1080.0) * 1.5, 3.0, "and in 1080")
 	t.near(Pixels.each(720.0, 1440.0) * 2.0, 6.0, "6 in one twice as big")
+	t.near(Pixels.each(720.0, 1361.0) * 1361.0 / 720.0, 6.0, "and 6 in one nearly that big")
+	t.near(Pixels.each(720.0, 1001.0) * 1001.0 / 720.0, 3.0, "3 in a maximized 1080")
 
 # Where a spot in the world is in the window while the camera follows someone.
 func on_screen(spot: Vector3, me: Vector2, screen: Vector2, real_height: float) -> Vector2:
@@ -67,7 +71,7 @@ func test_every_strip_fits_wherever_i_stand(t):
 		tree.root.size = window
 		await tree.process_frame
 		var screen := tree.root.get_visible_rect().size
-		t.eq(screen, WINDOWS[window], "laid out as expected")
+		t.ok((screen - WINDOWS[window]).abs() < Vector2.ONE, "%s is laid out as expected" % screen)
 		var root := Control.new()
 		tree.root.add_child(root)
 		root.size = screen

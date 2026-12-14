@@ -1,7 +1,8 @@
 class_name PassPage
 extends RefCounted
 
-# The pass once there's food to send out: plates, dishes to make, the bell, and the order tickets, oldest first.
+# The pass once there's food to send out: dishes to make, the bell, plates, and the order tickets, oldest first. Plates
+# come and go, so they're after the rest, where they don't move anyone's number keys.
 # ticket is the diner whose ticket I've picked up, or 0. Once I've got one, the others make room for it.
 # TicketNote keeps its words in front of me.
 
@@ -20,9 +21,9 @@ static func page(view: Dictionary, me: String, ticket: int) -> Dictionary:
 	var rows := []
 	if holding != null and holding.what == "plate":
 		rows.append_array(_in_hand(view.plates[holding.id], view.now))
-	if holding == null:
+	else:
 		for dish in view.board:
-			rows.append(PlatePage.dish_row(view, dish))
+			rows.append(PlatePage.dish_row(view, dish) if holding == null else _full_hands(view, dish))
 	if Allowed.now("bell", view):
 		rows.append(_bell(view.yard.bell))
 	var tickets := orders if chosen == null else [chosen]
@@ -33,9 +34,22 @@ static func page(view: Dictionary, me: String, ticket: int) -> Dictionary:
 	tickets = tickets.slice(0, room - plates.size())
 	more.plates -= plates.size()
 	more.tickets -= tickets.size()
-	rows = plates.map(_on_the_pass.bind(holding == null, view.now)) + rows
+	rows.append_array(plates.map(_on_the_pass.bind(holding == null, view.now)))
 	rows.append_array(tickets.map(_ticket.bind(view, ticket, holding != null and holding.what == "plate")))
-	return {"title": "The pass", "lines": ["No orders yet."] if orders.is_empty() else [], "rows": rows, "more": more, "start": "tickets" if chosen == null else ""}
+	return {"title": "The pass", "lines": ["No orders yet."] if orders.is_empty() else [], "rows": rows, "more": more, "start": _start(rows, chosen == null)}
+
+
+# Never the bell. Where there's nothing to make a plate from, the faded dish says what's missing.
+static func _start(rows: Array, wants_ticket: bool) -> String:
+	var groups := rows.map(func(row): return row.group)
+	for group in (["tickets"] if wants_ticket else []) + ["plates"]:
+		if groups.has(group):
+			return group
+	return "dishes"
+
+
+static func _full_hands(view: Dictionary, dish: String) -> Dictionary:
+	return PlatePage.dish_row(view, dish).merged({"label": "Can't make %s yet" % dish, "detail": "Your hands are full.", "buttons": []}, true)
 
 
 static func _in_hand(plate: Dictionary, now: float) -> Array:

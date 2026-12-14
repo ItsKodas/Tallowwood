@@ -8,8 +8,9 @@ extends Control
 const PRACTICE_SECONDS := 12.0
 const ABOUT_ME_SECONDS := 10.0
 const MARGIN := 12.0
-# Below the music button.
-const SIDE_TOP := 64.0
+const INVITE_TOP := 64.0
+# Below the music button, and its slider when that's open.
+const SIDE_TOP := 104.0
 # These need the keyboard, or have to be answered, so nobody walks about behind them.
 const STRUGGLING := "Connection's struggling."
 const NOT_KEPT := "The game can't save on this PC. Check the disk isn't full. It'll keep trying."
@@ -62,6 +63,7 @@ func _init(main: Main, music: Music) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(news)
 	add_child(notice)
+	notice.visibility_changed.connect(func(): _take_keys(notice) if notice.visible else _main.keys.give_back(notice))
 	Session.joined.connect(_on_joined)
 	Session.looks_changed.connect(_on_looks_changed)
 	Session.jobs_changed.connect(_on_jobs_changed)
@@ -82,6 +84,7 @@ func open() -> void:
 	news.clear()
 	_main.empty()
 	_main.show_dusk()
+	_music.play(Music.NIGHT)
 	refresh()
 
 
@@ -105,7 +108,8 @@ func press_esc() -> void:
 		_menu.left.connect(_ask_to_leave)
 		_menu.finish_pressed.connect(_ask_to_finish)
 		add_child(_menu)
-		_main.keys.take(_menu)
+		_take_keys(_menu)
+		get_viewport().gui_release_focus()
 		move_child(notice, -1)
 		refresh()
 
@@ -168,7 +172,13 @@ func _swap(wanted: String) -> void:
 	add_child(screen)
 	move_child(screen, 0)
 	if wanted in TAKES_KEYS:
-		_main.keys.take(screen)
+		_take_keys(screen)
+
+
+# A strip left open would still answer to E and the numbers.
+func _take_keys(who: Control) -> void:
+	_main.hands.close()
+	_main.keys.take(who)
 
 
 func _make(wanted: String) -> Control:
@@ -232,7 +242,7 @@ func _process(_delta: float) -> void:
 			if card == screen and showing in AT_THE_SIDE:
 				card.position = Vector2(size.x - card.size.x - MARGIN, SIDE_TOP)
 	if _invite != null:
-		_invite.position = Vector2(MARGIN, SIDE_TOP)
+		_invite.position = Vector2(MARGIN, INVITE_TOP)
 
 
 # Hosting and joining.
@@ -365,6 +375,7 @@ func _on_jobs_changed(_jobs: Dictionary) -> void:
 		_questions = {}
 		_main.crew.walks_in = not Session.is_host()
 		_main.show_dusk()
+		_music.play(Music.NIGHT)
 		for line in NewsWords.about_me(_asked_look, Session.looks[Session.me]):
 			news.say(line, ABOUT_ME_SECONDS)
 	refresh()
@@ -374,6 +385,8 @@ func _on_state_changed(view: Dictionary) -> void:
 	for line in NewsWords.dropped_and_back(_view.get("players", {}), view.players):
 		news.say(line)
 	_view = view
+	if not view.over:
+		_questions = {}
 	refresh()
 
 

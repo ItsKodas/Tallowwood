@@ -71,7 +71,8 @@ static func copy_button(text: String, what: Callable) -> ChunkyButton:
 	out.pressed.connect(func():
 		DisplayServer.clipboard_set(what.call())
 		out.parts = [{"words": "Copied"}]
-		out.get_tree().create_timer(THANKS_SECONDS).timeout.connect(func(): if is_instance_valid(out): out.parts = [{"words": text}]))
+		# The button's own tween, so it goes when the button does.
+		out.create_tween().tween_callback(func(): out.parts = [{"words": text}]).set_delay(THANKS_SECONDS))
 	return out
 
 

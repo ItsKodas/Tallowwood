@@ -3,7 +3,7 @@ extends "res://tests/around_kit.gd"
 # Every screen around an evening, with six people with the longest names there are, in the window sizes friends will
 # have. Everything has to be on the window, and nothing may lie over anything else.
 
-const WINDOWS := [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1920, 1080)]
+const WINDOWS := [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1920, 1080), Vector2i(2560, 1361), Vector2i(2560, 1440)]
 const ADDRESSES := ["26.123.145.156", "100.101.102.103", "192.168.100.200"]
 
 

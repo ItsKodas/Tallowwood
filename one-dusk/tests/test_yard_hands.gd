@@ -170,9 +170,11 @@ func test_answering_the_radio(t):
 func test_saying_ready(t):
 	await play("pause")
 	t.ok(main.ready_note.visible, "there's a button")
+	main.ready_note._settling = 0.0
 	t.ok(await click_ready(), "press it")
 	t.eq(state().phase, "prep", "only me here, so off we go")
 	await look()
+	main.ready_note._settling = 0.0
 	t.ok(await click_ready(), "and again when I'm set for dusk")
 	t.eq(state().phase, "dusk", "dusk")
 	await look()
@@ -185,8 +187,13 @@ func test_enter_says_ready_and_the_arrow_shows_where(t):
 	await go_to("radio")
 	await press(KEY_E)
 	t.eq(state().phase, "pause", "E doesn't")
+	main.ready_note._settling = 0.0
 	await press(KEY_ENTER)
 	t.eq(state().phase, "prep", "Enter does")
+	await press(KEY_ENTER)
+	t.eq(state().phase, "prep", "but a double tap doesn't skip the prep")
+	t.eq(state().players.Sam.ready, false, "or say I'm ready for dusk")
+	main.ready_note._settling = 0.0
 	for bed in state().beds.values():
 		bed.crates = 0
 	for wood in state().wood:
@@ -233,6 +240,8 @@ func test_dropping_out_lets_go_of_everything(t):
 	await press_e()
 	t.ok(main.placing.is_open(), "parking vehicle %d" % id)
 	Session.lost_host.emit()
+	# Its notice has the keys until it's answered.
+	main.around.notice.hide()
 	t.eq([main.placing.is_open(), main.hands.ticket, main.keys.are_free()], [false, 0, true], "all let go")
 	await finish()
 

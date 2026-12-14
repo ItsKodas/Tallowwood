@@ -242,6 +242,7 @@ func _do(button: Dictionary) -> void:
 # something else now.
 func _follow(now: Array[Dictionary]) -> void:
 	var key: String = highlighted().get("key", "")
+	var group: String = highlighted().get("group", "")
 	var is_new := _items.is_empty()
 	_items = now
 	var same := now.find_custom(func(one): return one.key == key)
@@ -249,21 +250,23 @@ func _follow(now: Array[Dictionary]) -> void:
 		_chosen = same
 		return
 	_chosen = clampi(_chosen, 0, maxi(now.size() - 1, 0))
-	if is_new:
+	if is_new or (not now.is_empty() and now[_chosen].group != group):
 		_chosen = _first(now)
 	_settling = SETTLE_SECONDS
 	_resting = 0.0
 
 
-# Where to start: in the group the page says, on something nobody's doing yet. Or else the first that does anything.
+# Where to start: in the group the page says, on something nobody's doing yet, or on what can't be done there, which says
+# why. Without a group, the first that does anything.
 func _first(items: Array[Dictionary]) -> int:
 	var group: String = _showing.get("start", "")
 	var wanted := [func(one): return one.group == group and _others_on(one).is_empty(), func(one): return one.group == group, func(_one): return true]
-	for is_wanted in wanted:
+	for is_wanted in wanted.slice(0, 2):
 		var found := items.find_custom(func(one): return not one.main.is_empty() and is_wanted.call(one))
 		if found >= 0:
 			return found
-	return 0
+	var faded := -1 if group == "" else items.find_custom(func(one): return one.group == group)
+	return faded if faded >= 0 else maxi(items.find_custom(func(one): return not one.main.is_empty()), 0)
 
 
 # Who is on this ticket, if it is one.

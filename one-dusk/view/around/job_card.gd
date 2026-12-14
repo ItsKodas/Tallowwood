@@ -81,6 +81,9 @@ func _draw() -> void:
 
 # A name that's too long for its share ends in dots. Resting the mouse on the card shows all of it.
 func _draw_person(player: String, at: Vector2, width: float, brush: Brush) -> void:
+	if not Session.looks.has(player):
+		# The host has just gone, and this card is about to.
+		return
 	brush.picture(Faces.of(Session.looks[player]), at)
 	var high := _face_high(brush)
 	var line := TextLine.new()

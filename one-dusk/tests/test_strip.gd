@@ -227,3 +227,41 @@ func test_a_ticket_someone_is_on_says_who(t):
 	t.eq(mine.highlighted().key, "ticket:21", "with one each, it starts on a ticket all the same")
 	mine.free()
 	Session.me = ""
+
+# Nobody rings the bell by pressing E to find out what's going on.
+func test_the_pass_with_nothing_to_plate_never_starts_on_the_bell(t):
+	await tree.process_frame
+	Session.me = "Sam"
+	var nothing := view_in("dusk")
+	var carrying := view_in("dusk")
+	add(carrying, 41, "beef", "held:Sam")
+	for one in [["no orders", nothing, 0], ["a ticket and no food", busy_yard(), 21], ["a crate in my hands", carrying, 0]]:
+		var mine := Strip.new(PassPage.page.bind(one[2]))
+		var asked := []
+		tree.root.add_child(mine)
+		mine.chose.connect(func(deed): asked.append(deed))
+		mine.show_view(one[1], "Sam")
+		t.eq(mine.highlighted().group, "dishes", one[0])
+		mine._settling = 0.0
+		mine._choose(mine._chosen)
+		t.eq(asked, [], "E does nothing with " + one[0])
+		t.ok(mine._explain().contains("Your hands are full." if one[1] == carrying else "on the shelves"), "but says why: " + mine._explain())
+		mine.free()
+	Session.me = ""
+
+# Someone takes the plate I was about to take.
+func test_the_highlight_never_slides_onto_the_bell(t):
+	await tree.process_frame
+	Session.me = "Sam"
+	var view := view_in("dusk")
+	give_plate(view, 80, "pass")
+	var mine := Strip.new(PassPage.page.bind(0))
+	tree.root.add_child(mine)
+	mine.show_view(view, "Sam")
+	t.eq(mine.highlighted().key, "plate:80", "on the plate")
+	view = view.duplicate(true)
+	view.plates.clear()
+	mine.show_view(view, "Sam")
+	t.eq(mine.highlighted().group, "dishes", "and then on what to make")
+	mine.free()
+	Session.me = ""

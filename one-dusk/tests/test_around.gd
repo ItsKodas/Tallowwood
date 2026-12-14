@@ -498,3 +498,138 @@ func test_the_host_sees_when_the_evening_is_not_being_saved(t):
 	Session.keeping_changed.emit(true)
 	t.ok(await until(func(): return shown().contains(Around.KEPT_AGAIN) and not shown().contains(Around.NOT_KEPT)), "and when it's fine again")
 	await finish()
+
+
+# The keys.
+
+func started(phase := "pause") -> void:
+	await start()
+	await lobby()
+	await press("Start day 1")
+	if phase != "pause":
+		Session.ask("ready", {"phase": "pause"})
+	await until(func(): return main.place.view.get("phase", "") == phase)
+	main.ready_note._settling = 0.0
+
+func test_enter_in_the_menu_only_closes_it(t):
+	await started("prep")
+	for page in ["", "How to play"]:
+		await key(KEY_ESCAPE)
+		if page != "":
+			await press(page)
+		await key(KEY_ENTER)
+		t.ok(not buttons().has("Keep playing") and main.keys.are_free(), "closed from '%s'" % page)
+		await frames(5)
+		t.eq([Session.world.state.phase, Session.world.state.players.Sam.ready], ["prep", false], "and nobody's said they're ready")
+	await key(KEY_ENTER)
+	await until(func(): return Session.world.state.phase == "dusk")
+	t.eq(Session.world.state.phase, "dusk", "with the menu gone it does say so")
+	await finish()
+
+func test_a_notice_swallows_keys_and_stops_me_walking(t):
+	await started()
+	around.notice.say("Stop hosting?", {"Keep playing": func(): pass})
+	await frames(2)
+	t.ok(not main.keys.are_free(), "walking asks who has the keys")
+	var answered := []
+	around.notice.say("Stop hosting?", {"Keep playing": func(): answered.append("kept")})
+	await key(KEY_E)
+	await key(KEY_ESCAPE)
+	t.ok(around._menu == null and main.hands.panel == null and around.notice.visible, "E and Esc do nothing behind it")
+	await key(KEY_ENTER)
+	t.eq([answered, around.notice.visible, Session.world.state.phase], [["kept"], false, "pause"], "Enter presses its button and nothing else")
+	t.ok(main.keys.are_free(), "and I can walk again")
+	await finish()
+
+func test_holding_enter_down_says_ready_once(t):
+	await started()
+	var event := InputEventKey.new()
+	event.keycode = KEY_ENTER
+	event.physical_keycode = KEY_ENTER
+	event.pressed = true
+	event.echo = true
+	tree.root.push_input(event, true)
+	await frames(4)
+	t.eq(Session.world.state.phase, "pause", "a held key from before isn't a press")
+	await finish()
+
+func test_the_menu_takes_the_keys_from_what_i_am_writing(t):
+	await start()
+	be_asked()
+	var box: TextEdit = around.screen.find_children("*", "TextEdit", true, false)[0]
+	box.grab_focus()
+	await key(KEY_ESCAPE)
+	t.ok(buttons().has("Keep playing"), "the menu's up")
+	t.ok(not box.has_focus(), "so typing doesn't go on behind it")
+	await finish()
+
+# The last pause, straight to the first question with something to write.
+func be_asked() -> void:
+	Session.me = "Sam"
+	Session.looks = {"Sam": Looks.clean({"name": "Sam"}), "Jo": Looks.clean({"name": "Jo"})}
+	Session.joined.emit("Sam", Vector2(12.5, 7.0), 0.0)
+	around._read_day = 4
+	Session.now_asked = PrivateAnswers.QUESTIONS
+	Session.state_changed.emit(World.start(1, {"Sam": "cook", "Jo": "grower"}).view_for_players().merged({"last_night": NO_NIGHT, "day": 4, "over": true}, true))
+	around.screen._go(1)
+
+func test_old_answers_never_turn_up_on_another_evening(t):
+	await start()
+	be_asked()
+	around.screen.answers.remember = "the emu"
+	Session.joined.emit("Sam", Vector2(12.5, 7.0), 0.0)
+	Session.state_changed.emit(World.start(1, {"Sam": "cook", "Jo": "grower"}).view_for_players())
+	be_asked()
+	t.eq(around.screen.answers.remember, "", "a new evening")
+	around.screen.answers.remember = "the emu"
+	Session.joined.emit("Sam", Vector2(12.5, 7.0), 0.0)
+	be_asked()
+	t.eq(around.screen.answers.remember, "the emu", "but dropping out of this one loses nothing")
+	await finish()
+
+func test_a_strip_closes_when_a_screen_takes_the_keys(t):
+	await started()
+	main.hands.open(func(_view, _me): return {"title": "The shelves", "lines": ["Nothing here."], "rows": []})
+	Session.now_asked = PrivateAnswers.ANOTHER_DAY
+	around._read_day = 4
+	Session.state_changed.emit(main.place.view.merged({"last_night": NO_NIGHT, "day": 4, "over": true}, true))
+	t.eq([around.showing, main.hands.panel], ["vote", null], "nothing left open behind the vote")
+	await finish()
+
+func test_dusk_music_stops_with_the_dusk(t):
+	await started("prep")
+	t.eq(around._music.track, "day", "the prep")
+	around.open()
+	t.eq(around._music.track, Music.NIGHT, "back at the opening")
+	await lobby()
+	await press("Practice first")
+	await until(func(): return around._music.track == "day")
+	await press("Back to the lobby")
+	await until(func(): return around.showing == "lobby")
+	t.eq(around._music.track, Music.NIGHT, "and back in the lobby")
+	await finish()
+
+func test_the_music_slider_opens_clear_of_the_card(t):
+	await started()
+	skip_to_the_end_of(1, Session.world)
+	await until(func(): return around.showing == "pause")
+	main._music_button._open.pressed.emit()
+	await frames(3)
+	var slider: Rect2 = main._music_button._row.get_global_rect()
+	t.ok(slider.has_area() and not slider.intersects(around.screen.get_global_rect()), "%s and %s" % [slider, around.screen.get_global_rect()])
+	await finish()
+
+# The runner fails on any error in the log.
+func test_nothing_breaks_when_a_screen_goes_early(t):
+	await start()
+	await lobby()
+	await press("grower+cook+fire+builder+yard_boss")
+	var card: JobCard = buttons().values().filter(func(button): return button is JobCard)[0]
+	card.show_who(["Sam", "Someone who's gone"], true)
+	await frames(2)
+	var copy := Invite.copy_button("Copy", func(): return "an address")
+	around.add_child(copy)
+	copy.pressed.emit()
+	copy.free()
+	t.ok(not await until(func(): return false, Invite.THANKS_SECONDS + 0.3), "nothing in the log")
+	await finish()

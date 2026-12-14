@@ -204,4 +204,6 @@ func test_the_pass_says_how_many_it_left_off(t):
 	page = PassPage.page(busy_yard(), "Sam", 0)
 	t.eq(page.more, {"plates": 0, "tickets": 0}, "they all fit")
 	t.eq(page.rows.map(func(one): return one.group), ["dishes", "dishes", "bell", "tickets", "tickets"], "kinds sit together")
-	t.eq([page.start, PassPage.page(busy_yard(), "Sam", 21).start], ["tickets", ""], "start with a ticket, and then with a plate")
+	give_plate(view, 70, "pass")
+	t.eq(PassPage.page(busy_yard(), "Sam", 0).rows.slice(0, 3).map(func(one): return one.key), PassPage.page(view, "Sam", 0).rows.slice(0, 3).map(func(one): return one.key), "a plate left on the pass doesn't move 1, 2 and 3")
+	t.eq([page.start, PassPage.page(busy_yard(), "Sam", 21).start], ["tickets", "dishes"], "start with a ticket, and then with what to make")
