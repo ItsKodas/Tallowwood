@@ -4,7 +4,7 @@ const CREW := {"Sam": "cook", "Alex": "grower", "Jo": "yard_boss"}
 
 # Each test run has its own folder and ports, so two runs on one PC don't trip over each other.
 static var FOLDER := "user://test_session_%d/" % OS.get_process_id()
-static var _next_port := 26000 + OS.get_process_id() / 4 % 220 * 100
+static var _next_port := 27100 + OS.get_process_id() / 4 % 220 * 100
 
 
 # The internet between a player and the host: passes everything on, this many milliseconds later.

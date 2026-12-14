@@ -9,7 +9,7 @@ const LONGEST := ["Maximilian-James", "Bartholomew-Wwww", "Wilhelmina-Mmmm", "Al
 
 const NO_NIGHT := {"takings": 0, "plates": [], "drove_on": [], "left_hungry": [], "patches": []}
 
-static var _next_port := 25000 + OS.get_process_id() / 4 % 300 * 9
+static var _next_port := 21000 + OS.get_process_id() / 4 % 300 * 9
 
 var tree: SceneTree = Engine.get_main_loop()
 var main: Main

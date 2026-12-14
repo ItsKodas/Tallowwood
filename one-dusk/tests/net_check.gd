@@ -18,7 +18,7 @@ const MUST_HAPPEN := ["answer_radio", "pick", "chop", "load_pot", "pull_pot", "l
 
 # Each run has its own, so two runs on one PC don't trip over each other.
 static var _base := "user://net_check_%d/" % OS.get_process_id()
-static var _port := 26000 + OS.get_process_id() / 4 % 220 * 100
+static var _port := 27100 + OS.get_process_id() / 4 % 220 * 100
 
 var _players := 5
 var _speed := 1.0

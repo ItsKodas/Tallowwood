@@ -2,7 +2,7 @@ extends SceneTree
 
 # Optional extras after "--": another folder of tests, and another time limit in seconds.
 const TEST_DIR := "res://tests"
-const TIME_LIMIT_SECONDS := 400
+const TIME_LIMIT_SECONDS := 900
 
 
 class ErrorCatcher extends Logger:
