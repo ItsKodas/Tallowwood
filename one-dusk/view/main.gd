@@ -28,10 +28,11 @@ var panels := Control.new()
 var around: Around
 # The picture behind the title screen, over the whole place. null until it's first needed.
 var title: TitleView = null
+# The picture behind the opening. It's made with the title and drawn under it for a moment, because its first picture takes
+# most of a second.
+var stage: Stage = null
 # Where E would work now, or "".
 var station := ""
-# The spot the camera looks at instead of me, or null.
-var looks_at: Variant = null
 
 # Off in tests, so nothing starts by itself.
 var reads_command_line := true
@@ -87,11 +88,15 @@ func _process(delta: float) -> void:
 		hands.panel.tickets = crew.tickets()
 	_overlay.shows_names = around.showing == "lobby" or Input.is_action_pressed("show_names") and keys.are_free()
 	placing.step(delta)
-	var middle: Vector2 = placing.looks_at(crew.spot).clamp(FOLLOWS_WITHIN.position, FOLLOWS_WITHIN.end) if looks_at == null else looks_at
+	var middle: Vector2 = placing.looks_at(crew.spot).clamp(FOLLOWS_WITHIN.position, FOLLOWS_WITHIN.end)
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
 	_guide.seat_strip()
 	_overlay.keep_clear = keep_clear()
-	screen.rests = title != null and title.visible and not is_instance_valid(_warm_up)
+	if stage != null and not is_instance_valid(_warm_up):
+		stage.visible = around.showing == "opening"
+	var is_covered := stage != null and stage.visible or title != null and title.visible
+	_overlay.visible = not is_covered
+	screen.rests = is_covered and not is_instance_valid(_warm_up)
 	if not place.sky.light.is_empty():
 		screen.show_light(place.sky.light)
 
@@ -117,14 +122,32 @@ func show_title(is_up: bool) -> void:
 		title = TitleView.new()
 		add_child(title)
 		move_child(title, screen.get_index() + 1)
+		_make_stage()
 	if title != null:
 		title.visible = is_up
-	_overlay.visible = not is_up
+
+
+func show_stage() -> void:
+	_make_stage()
+	stage.start()
+	stage.show()
+
+
+func _make_stage() -> void:
+	if stage == null:
+		stage = Stage.new()
+		add_child(stage)
+		move_child(stage, screen.get_index() + 1)
 
 
 # How far down the note at the top of the screen reaches, or 0.
 func top_note_end() -> float:
 	return _radio_note.covers().end.y
+
+
+# How far the corner reaches from the left, or 0.
+func corner_end() -> float:
+	return _hud.covers().end.x
 
 
 # Where everything along the edges of the screen is.

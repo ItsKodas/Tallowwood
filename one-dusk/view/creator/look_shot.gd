@@ -7,11 +7,11 @@ extends SubViewport
 # and which choices change it.
 const VIEWS := {
 	"head": {"middle": {"male": 1.68, "female": 1.6}, "high": 0.56, "turn": 0.55, "cells": Vector2i(19, 18),
-		"needs": ["skin", "hair", "hair_color", "beard", "hat", "shirt"]},
+		"needs": ["skin", "hair", "hair_color", "beard", "hat", "color"]},
 	"top": {"middle": {"male": 1.17, "female": 1.1}, "high": 0.82, "turn": 0.3, "cells": Vector2i(19, 19),
-		"needs": ["skin", "top", "shirt", "pants", "pants_color"]},
+		"needs": ["skin", "top", "color", "pants", "pants_color"]},
 	"pants": {"middle": {"male": 0.71, "female": 0.67}, "high": 1.42, "turn": 0.62, "cells": Vector2i(14, 23),
-		"needs": ["skin", "top", "shirt", "pants", "pants_color"]},
+		"needs": ["skin", "top", "color", "pants", "pants_color"]},
 }
 
 var _figure := Figure.new()

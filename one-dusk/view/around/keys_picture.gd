@@ -38,10 +38,9 @@ func _draw() -> void:
 func _key(brush: Brush, key: String, at: Vector2) -> float:
 	var wide := maxf(KEY, Brush.words_size(key).x + Brush.KEY_PAD)
 	brush.box(Rect2(at, Vector2(wide, KEY)), Brush.LIGHT, Chunky.FAINT)
-	var ink := Brush.words_size(key)
-	draw_string(Brush.font(), (at + Vector2((wide - ink.x) / 2.0, KEY / 2.0 + 5.0)).round(), key, HORIZONTAL_ALIGNMENT_LEFT, -1, Brush.WORDS, Brush.DARK)
+	Brush.write(self, key, at + Vector2(wide - Brush.words_size(key).x, KEY + Brush.capital()) / 2.0, Brush.DARK)
 	return wide
 
 
 func _words(text: String, middle: float) -> void:
-	draw_string(Brush.font(), Vector2(WORDS_AT, middle + 5.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, Brush.WORDS, Brush.LIGHT)
+	Brush.write(self, text, Vector2(WORDS_AT, middle + Brush.capital() / 2.0), Brush.LIGHT)

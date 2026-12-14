@@ -5,9 +5,11 @@ extends Node
 
 const SESSION := preload("res://net/session.gd")
 const LOOKS := [
-	{"name": "Alex", "color": "green", "hat": "straw"}, {"name": "Jo", "color": "blue", "hat": "beanie"},
-	{"name": "Kit", "color": "yellow", "hat": "bucket"}, {"name": "Robin", "color": "pink", "hat": "none"},
-	{"name": "Lee", "color": "purple", "hat": "cap"},
+	{"name": "Alex", "gender": "female", "skin": "sand", "hair": "long", "hair_color": "red", "color": "green", "hat": "straw", "top": "flannel", "pants": "jeans", "pants_color": "blue"},
+	{"name": "Jo", "gender": "female", "skin": "deep", "hair": "curly", "hair_color": "black", "color": "blue", "top": "singlet", "pants": "shorts", "pants_color": "khaki"},
+	{"name": "Kit", "gender": "male", "skin": "honey", "hair": "short", "hair_color": "black", "beard": "full", "color": "yellow", "hat": "cap", "top": "hivis", "pants": "cargo", "pants_color": "navy"},
+	{"name": "Robin", "gender": "male", "skin": "ivory", "hair": "buzz", "hair_color": "blonde", "beard": "mustache", "color": "pink", "top": "tee", "pants": "overalls", "pants_color": "blue"},
+	{"name": "Lee", "gender": "female", "skin": "bronze", "hair": "bun", "hair_color": "dark_brown", "color": "purple", "top": "hoodie", "pants": "track", "pants_color": "charcoal"},
 ]
 const CLOSE_ENOUGH := 0.05
 const ANSWERS := {"remember": "", "depended_on": "", "what_they_did": "", "nothing_to_do": "no"}

@@ -1,13 +1,24 @@
 class_name Person
 extends Node3D
 
-# Someone with a colored shirt and a hat, who walks, sits, and holds what they carry up high where everyone can see it.
+# Someone dressed the way they picked, who walks, sits, and holds what they carry up high where everyone can see it.
 
-const SKIN := Color("d9a074")
-const PANTS := Color("40375f")
 const BOOTS := Color("3d1f26")
 const EYES := Color("2f2848")
 const STRAW := Color("ecca72")
+const NAVY := Color("40508a")
+const SHINY := Color("f2f5ee")
+const BUCKET := Color("b9bba0")
+# From the hips to the neck, as in Blocks.loft.
+const TORSO := {
+	"male": [[0.48, 0.215, 0.155], [0.62, 0.215, 0.155], [0.8, 0.255, 0.17], [0.87, 0.245, 0.15], [0.92, 0.16, 0.12]],
+	"female": [[0.48, 0.2, 0.15], [0.58, 0.16, 0.13], [0.74, 0.2, 0.17], [0.85, 0.2, 0.14], [0.9, 0.13, 0.11]],
+}
+const HIPS := {"male": [0.22, 0.16], "female": [0.225, 0.165]}
+const SHOULDERS := {"male": 0.3, "female": 0.245}
+# The yard's light and paint turn colors deeper. This undoes most of that for skin and hair, so people look like they did
+# when they were made.
+const LIGHTER := 0.62
 const HIP := 0.42
 const SHOULDER := 0.84
 const HEAD := 1.06
@@ -63,14 +74,16 @@ func _init() -> void:
 	_held.add_child(_steam)
 
 
-func wear(shirt: Color, hat: String) -> void:
-	_torso.mesh = Blocks.keep("torso %s %s" % [shirt, hat], _make_torso.bind(shirt, hat))
-	for arm in _arms:
-		arm.mesh = Blocks.keep("arm %s" % shirt, _make_arm.bind(shirt))
-	for leg in _legs:
-		leg.mesh = Blocks.keep("leg", _make_leg)
+# look is from Looks. Strangers have shirts of their own.
+func wear(look: Dictionary, shirt: Variant = null) -> void:
+	var color: Color = PlainLook.PEOPLE[look.color] if shirt == null else shirt
+	_torso.mesh = Blocks.keep("torso %s %s" % [look.values(), color], _make_torso.bind(look, color))
+	for i in 2:
+		_arms[i].position.x = [-1.0, 1.0][i] * SHOULDERS[look.gender]
+		_arms[i].mesh = Blocks.keep("arm %s" % [[look.gender, look.skin, look.top, color]], _make_arm.bind(look, color))
+		_legs[i].mesh = Blocks.keep("leg %s" % [[i, look.gender, look.skin, look.pants, look.pants_color]], _make_leg.bind(look, [-1.0, 1.0][i]))
 	for part in [_torso, _held, _tool] + _arms + _legs:
-		part.material_overlay = Blocks.covered(shirt)
+		part.material_overlay = Blocks.covered(color)
 
 
 # The map's y is z here. Facing is an angle on the map.
@@ -152,17 +165,41 @@ func _limb(joint: Vector3) -> MeshInstance3D:
 	return out
 
 
-static func _make_leg() -> Mesh:
+static func _lighter(color: Color) -> Color:
+	return Color(pow(color.r, LIGHTER), pow(color.g, LIGHTER), pow(color.b, LIGHTER))
+
+
+static func _make_leg(look: Dictionary, side: float) -> Mesh:
 	var blocks := Blocks.new()
-	blocks.box(Vector3(0.0, -0.16, 0.0), Vector3(0.19, 0.34, 0.22), PANTS)
-	blocks.box(Vector3(0.0, -0.36, 0.03), Vector3(0.2, 0.12, 0.3), BOOTS)
+	var pants := _lighter(PlainLook.PANTS[look.pants_color])
+	var wide := 0.19 if look.gender == "male" else 0.17
+	if look.pants == "shorts":
+		blocks.box(Vector3(0.0, -0.08, 0.0), Vector3(wide + 0.02, 0.18, 0.23), pants)
+		blocks.box(Vector3(0.0, -0.24, 0.0), Vector3(wide - 0.03, 0.18, 0.17), _lighter(PlainLook.SKINS[look.skin]))
+	else:
+		blocks.box(Vector3(0.0, -0.16, 0.0), Vector3(wide, 0.34, 0.22), pants)
+	match look.pants:
+		"cargo":
+			blocks.box(Vector3(side * wide / 2.0, -0.15, 0.0), Vector3(0.05, 0.13, 0.15), pants.darkened(0.2))
+		"track":
+			blocks.box(Vector3(side * wide / 2.0, -0.15, 0.0), Vector3(0.03, 0.32, 0.07), Carry.CHINA)
+	blocks.box(Vector3(0.0, -0.36, 0.03), Vector3(wide + 0.01, 0.12, 0.3), BOOTS)
 	return blocks.mesh(Blocks.person())
 
 
-static func _make_arm(shirt: Color) -> Mesh:
+static func _make_arm(look: Dictionary, shirt: Color) -> Mesh:
 	var blocks := Blocks.new()
-	blocks.box(Vector3(0.0, -0.09, 0.0), Vector3(0.14, 0.22, 0.18), shirt.darkened(0.1))
-	blocks.box(Vector3(0.0, -0.3, 0.0), Vector3(0.12, 0.22, 0.14), SKIN)
+	var skin := _lighter(PlainLook.SKINS[look.skin])
+	var wide := 0.14 if look.gender == "male" else 0.115
+	var is_bare: bool = look.top == "singlet"
+	blocks.box(Vector3(0.0, -0.09, 0.0), Vector3(wide, 0.22, wide + 0.04), skin if is_bare else shirt.darkened(0.1))
+	if look.top in ["work", "tee"] or is_bare:
+		blocks.box(Vector3(0.0, -0.3, 0.0), Vector3(wide - 0.02, 0.22, wide), skin)
+	else:
+		blocks.box(Vector3(0.0, -0.265, 0.0), Vector3(wide - 0.01, 0.15, wide + 0.02), NAVY if look.top == "hivis" else shirt.darkened(0.2))
+		blocks.box(Vector3(0.0, -0.37, 0.0), Vector3(wide - 0.03, 0.08, wide - 0.01), skin)
+	if look.top == "hivis":
+		blocks.box(Vector3(0.0, -0.22, 0.0), Vector3(wide + 0.01, 0.05, wide + 0.05), SHINY)
 	return blocks.mesh(Blocks.person())
 
 
@@ -180,23 +217,92 @@ static func _make_hammer() -> Mesh:
 	return blocks.mesh(Blocks.person())
 
 
-static func _make_torso(shirt: Color, hat: String) -> Mesh:
+static func _make_torso(look: Dictionary, shirt: Color) -> Mesh:
 	var blocks := Blocks.new()
-	blocks.box(Vector3(0.0, 0.66, 0.0), Vector3(0.46, 0.5, 0.32), shirt)
-	blocks.box(Vector3(0.0, 0.45, 0.0), Vector3(0.47, 0.1, 0.33), PANTS)
-	blocks.box(Vector3(0.0, HEAD, 0.0), Vector3(0.36, 0.32, 0.34), SKIN)
+	var skin := _lighter(PlainLook.SKINS[look.skin])
+	var pants := _lighter(PlainLook.PANTS[look.pants_color])
+	var rings: Array = TORSO[look.gender]
+	var hips: Array = HIPS[look.gender]
+	blocks.loft([[0.38, hips[0], hips[1]], [0.5, hips[0], hips[1]]], pants)
+	_dress(blocks, look, rings, shirt, skin)
+	if look.pants == "overalls":
+		for face in [1.0, -1.0]:
+			blocks.box(Vector3(0.0, 0.62, face * 0.155), Vector3(0.25, 0.28, 0.05), pants)
+			for side in [-1.0, 1.0]:
+				blocks.box(Vector3(side * 0.095, 0.82, face * 0.145), Vector3(0.055, 0.16, 0.06), pants)
+	blocks.box(Vector3(0.0, HEAD, 0.0), Vector3(0.36, 0.32, 0.34) if look.gender == "male" else Vector3(0.33, 0.31, 0.33), skin)
 	for side in [-0.09, 0.09]:
 		blocks.box(Vector3(side, HEAD + 0.02, 0.17), Vector3(0.07, 0.1, 0.03), EYES)
-	_hat(blocks, hat, shirt)
+	var hair := _lighter(PlainLook.HAIR[look.hair_color])
+	match look.beard:
+		"full":
+			blocks.box(Vector3(0.0, HEAD - 0.13, 0.04), Vector3(0.38, 0.13, 0.32), hair)
+		"stubble":
+			blocks.box(Vector3(0.0, HEAD - 0.13, 0.03), Vector3(0.365, 0.09, 0.31), skin.lerp(hair, 0.4))
+		"mustache":
+			blocks.box(Vector3(0.0, HEAD - 0.065, 0.18), Vector3(0.18, 0.045, 0.04), hair)
+	_hair(blocks, look.hair, hair, look.hat != "none")
+	_hat(blocks, look.hat, shirt)
 	return blocks.mesh(Blocks.person())
+
+
+static func _dress(blocks: Blocks, look: Dictionary, rings: Array, shirt: Color, skin: Color) -> void:
+	var band := func(from: float, to: float, color: Color) -> void: blocks.loft([Figure.ring_at(rings, from, 0.006), Figure.ring_at(rings, to, 0.006)], color)
+	blocks.loft(rings, shirt)
+	match look.top:
+		"work":
+			blocks.box(Vector3(0.1, 0.76, 0.165), Vector3(0.1, 0.08, 0.03), Carry.CHINA)
+		"tee":
+			band.call(0.69, 0.76, Carry.CHINA)
+		"singlet":
+			blocks.loft([Figure.ring_at(rings, 0.81, 0.008)] + rings.filter(func(ring): return ring[0] > 0.81).map(func(ring): return Figure.ring_at(rings, ring[0], 0.008)), skin)
+			for side in [-0.11, 0.11]:
+				blocks.box(Vector3(side, 0.86, 0.0), Vector3(0.06, 0.12, 0.33), shirt)
+		"flannel":
+			for at in [0.53, 0.65, 0.77]:
+				band.call(at, at + 0.045, shirt.darkened(0.35))
+			for side in [-0.09, 0.09]:
+				blocks.box(Vector3(side, 0.68, 0.0), Vector3(0.04, 0.4, 0.345), shirt.darkened(0.35))
+		"hivis":
+			band.call(0.49, 0.68, NAVY)
+			for at in [0.54, 0.65]:
+				blocks.loft([Figure.ring_at(rings, at, 0.012), Figure.ring_at(rings, at + 0.05, 0.012)], SHINY)
+			for side in [-0.11, 0.11]:
+				blocks.box(Vector3(side, 0.79, 0.0), Vector3(0.05, 0.2, 0.35), SHINY)
+		"hoodie":
+			blocks.box(Vector3(0.0, 0.9, -0.13), Vector3(0.3, 0.13, 0.14), shirt.darkened(0.25))
+			band.call(0.48, 0.53, shirt.darkened(0.25))
+			blocks.box(Vector3(0.0, 0.6, 0.15), Vector3(0.2, 0.09, 0.04), shirt.darkened(0.2))
+
+
+# Under a hat only what hangs below it shows.
+static func _hair(blocks: Blocks, hair: String, color: Color, under_hat: bool) -> void:
+	var top := HEAD + 0.16
+	if hair == "none":
+		return
+	var low := {"buzz": HEAD + 0.08, "short": HEAD + 0.04}.get(hair, HEAD - 0.02) as float
+	blocks.box(Vector3(0.0, (low - 0.08 + top) / 2.0, -0.16), Vector3(0.39, top - low + 0.08, 0.08), color)
+	if not under_hat:
+		blocks.box(Vector3(0.0, top + (0.0 if hair == "buzz" else 0.01), -0.01 if hair == "buzz" else -0.02), Vector3(0.38, 0.07, 0.36) if hair == "buzz" else Vector3(0.39, 0.1, 0.38), color)
+	match hair:
+		"curly":
+			for side in [-1.0, 1.0]:
+				blocks.lump(Vector3(side * 0.19, HEAD + 0.06, -0.06), Vector3(0.14, 0.24, 0.26), color, 6)
+			if not under_hat:
+				blocks.lump(Vector3(0.0, top + 0.05, -0.02), Vector3(0.46, 0.22, 0.42), color, 8)
+		"ponytail":
+			blocks.box(Vector3(0.0, HEAD - 0.07, -0.25), Vector3(0.13, 0.34, 0.12), color)
+		"long":
+			blocks.box(Vector3(0.0, HEAD - 0.1, -0.18), Vector3(0.4, 0.4, 0.1), color)
+			for side in [-1.0, 1.0]:
+				blocks.box(Vector3(side * 0.185, HEAD - 0.04, -0.04), Vector3(0.06, 0.36, 0.2), color)
+		"bun":
+			blocks.lump(Vector3(0.0, HEAD + 0.02 if under_hat else top + 0.13, -0.24 if under_hat else -0.07), Vector3(0.2, 0.18, 0.2), color, 7)
 
 
 static func _hat(blocks: Blocks, hat: String, shirt: Color) -> void:
 	var top := HEAD + 0.16
 	match hat:
-		"none":
-			blocks.box(Vector3(0.0, top + 0.01, -0.04), Vector3(0.39, 0.1, 0.34), Color("5e3a30"))
-			blocks.box(Vector3(0.0, HEAD + 0.04, -0.16), Vector3(0.39, 0.24, 0.08), Color("5e3a30"))
 		"cap":
 			blocks.box(Vector3(0.0, top + 0.06, -0.02), Vector3(0.4, 0.16, 0.38), shirt.darkened(0.25))
 			blocks.box(Vector3(0.0, top + 0.01, 0.28), Vector3(0.36, 0.05, 0.26), shirt.darkened(0.25))
@@ -205,8 +311,8 @@ static func _hat(blocks: Blocks, hat: String, shirt: Color) -> void:
 			blocks.box(Vector3(0.0, top - 0.01, 0.0), Vector3(0.41, 0.09, 0.39), Carry.CHINA)
 			blocks.lump(Vector3(0.0, top + 0.27, 0.0), Vector3(0.16, 0.16, 0.16), Carry.CHINA, 6)
 		"bucket":
-			blocks.tube(Vector3(0.0, top - 0.03, 0.0), 0.1, 0.36, 0.25, Color("b9bba0"), 10)
-			blocks.tube(Vector3(0.0, top + 0.07, 0.0), 0.15, 0.24, 0.2, Color("b9bba0"), 10)
+			blocks.tube(Vector3(0.0, top - 0.03, 0.0), 0.1, 0.36, 0.25, BUCKET, 10)
+			blocks.tube(Vector3(0.0, top + 0.07, 0.0), 0.15, 0.24, 0.2, BUCKET, 10)
 		"straw":
 			blocks.tube(Vector3(0.0, top - 0.02, 0.0), 0.05, 0.46, 0.44, STRAW, 12)
 			blocks.tube(Vector3(0.0, top + 0.03, 0.0), 0.08, 0.25, 0.25, Color("8f2a36"), 10)

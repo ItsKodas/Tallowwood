@@ -94,7 +94,7 @@ func show_looks(looks: Dictionary) -> void:
 			_walks[player] = SmoothWalk.new()
 			add_child(_people[player])
 		_colors[player] = PlainLook.PEOPLE[looks[player].color]
-		_people[player].wear(_colors[player], looks[player].hat)
+		_people[player].wear(looks[player])
 
 
 # What's in the way, what everyone is holding, and who has dropped out.

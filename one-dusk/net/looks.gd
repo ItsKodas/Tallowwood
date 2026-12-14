@@ -5,11 +5,22 @@ extends RefCounted
 
 const NAME_LETTERS := 16
 const NO_NAME := "Mate"
+# The first of each is for anyone whose own choice can't be read. color is the shirt's, and it's how people tell each
+# other apart. Nothing but the build depends on the gender.
 const CHOICES := {
-	"color": ["red", "orange", "yellow", "green", "blue", "purple", "pink", "white"],
+	"gender": ["male", "female"],
+	"skin": ["sand", "ivory", "honey", "bronze", "brown", "deep"],
+	"hair": ["short", "none", "buzz", "curly", "ponytail", "long", "bun"],
+	"hair_color": ["brown", "black", "dark_brown", "red", "blonde", "grey", "pink"],
+	"beard": ["none", "stubble", "mustache", "full"],
 	"hat": ["none", "cap", "beanie", "bucket", "straw"],
-	"pronoun": ["they", "she", "he"],
+	"top": ["work", "tee", "singlet", "flannel", "hivis", "hoodie"],
+	"color": ["red", "orange", "yellow", "green", "blue", "purple", "pink", "white"],
+	"pants": ["jeans", "shorts", "cargo", "track", "overalls"],
+	"pants_color": ["navy", "blue", "khaki", "olive", "brown", "charcoal"],
 }
+# The hair each starts with, until someone picks their own.
+const FIRST_HAIR := {"male": "short", "female": "ponytail"}
 # Which color to offer someone whose own is taken, the easiest to tell apart first.
 const CLEAREST_FIRST := ["blue", "yellow", "green", "white", "red", "purple", "orange", "pink"]
 # Characters nobody can see, as first and last codes: controls, joiners, text direction, blank fillers,
@@ -31,6 +42,19 @@ static func clean(look: Variant) -> Dictionary:
 	for field in CHOICES:
 		var choice: Variant = given.get(field)
 		out[field] = choice if typeof(choice) == TYPE_STRING and choice in CHOICES[field] else CHOICES[field][0]
+	return out
+
+
+# Something to wear, for anyone who hasn't picked. Everything on it can still be changed.
+static func surprise(gender: String) -> Dictionary:
+	var out := {}
+	for field in CHOICES:
+		out[field] = CHOICES[field].pick_random()
+	out.gender = gender
+	if gender == "female":
+		out.beard = "none"
+	if randf() < 0.5:
+		out.hat = "none"
 	return out
 
 

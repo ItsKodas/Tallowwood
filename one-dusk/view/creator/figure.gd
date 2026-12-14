@@ -2,23 +2,8 @@ class_name Figure
 extends Node3D
 
 # Someone up close, for the character screen: a man's or a woman's build in the same work clothes, about 1.75 tall.
-# A look is {gender, skin, hair, hair_color, beard, hat, top, shirt, pants, pants_color}, where shirt is its color. Nothing but the build depends on the gender.
+# What they wear is a look from Looks. Nothing but the build depends on the gender.
 
-const SKINS := [Color("f3c6a8"), Color("e6ab86"), Color("cf9365"), Color("a66b45"), Color("85593f"), Color("5f4136")]
-const HAIR_COLORS := [Color("332a33"), Color("58392c"), Color("7b4a2c"), Color("b5562c"), Color("dcae5c"), Color("a9a5a6"), Color("d9689a")]
-const CHOICES := {
-	"gender": ["male", "female"],
-	"skin": [0, 1, 2, 3, 4, 5],
-	"hair": ["none", "buzz", "short", "curly", "ponytail", "long", "bun"],
-	"hair_color": [0, 1, 2, 3, 4, 5, 6],
-	"beard": ["none", "stubble", "mustache", "full"],
-	"shirt": ["red", "orange", "yellow", "green", "blue", "purple", "pink", "white"],
-	"hat": ["none", "cap", "beanie", "bucket", "straw"],
-	"top": ["work", "tee", "singlet", "flannel", "hivis", "hoodie"],
-	"pants": ["jeans", "shorts", "cargo", "track", "overalls"],
-	"pants_color": [0, 1, 2, 3, 4, 5],
-}
-const PANTS_COLORS := [Color("46506e"), Color("5f7ba6"), Color("b39a6c"), Color("6d7350"), Color("7a5238"), Color("3a3640")]
 const NAVY := Color("2e3a5c")
 const SHINY := Color("d5dcd8")
 const BELT := Color("5c3b2e")
@@ -99,8 +84,8 @@ static func _body(look: Dictionary) -> Mesh:
 
 
 static func _legs(blocks: Blocks, look: Dictionary) -> void:
-	var color: Color = PANTS_COLORS[look.pants_color]
-	var skin: Color = SKINS[look.skin]
+	var color: Color = PlainLook.PANTS[look.pants_color]
+	var skin: Color = PlainLook.SKINS[look.skin]
 	var is_man: bool = look.gender == "male"
 	var thick := 1.0 if is_man else 0.9
 	var loose := 0.012 if look.pants in ["cargo", "track"] else 0.0
@@ -147,8 +132,8 @@ static func _legs(blocks: Blocks, look: Dictionary) -> void:
 
 
 static func _torso(blocks: Blocks, look: Dictionary) -> void:
-	var shirt: Color = PlainLook.PEOPLE[look.shirt]
-	var skin: Color = SKINS[look.skin]
+	var shirt: Color = PlainLook.PEOPLE[look.color]
+	var skin: Color = PlainLook.SKINS[look.skin]
 	var is_man: bool = look.gender == "male"
 	var rings: Array = TORSO[look.gender]
 	var neck: float = BUILDS[look.gender].neck
@@ -163,13 +148,13 @@ static func _torso(blocks: Blocks, look: Dictionary) -> void:
 			blocks.loft(_part(rings, edge, rings.back()[0]), skin)
 			for side in [-1.0, 1.0]:
 				_strap(blocks, rings, side * (0.1 if is_man else 0.078), edge - 0.01, 0.05, shirt)
-			blocks.loft([_at(rings, chest - 0.2, 0.004), _at(rings, chest - 0.17, 0.004)], shirt.darkened(0.3))
+			blocks.loft([ring_at(rings, chest - 0.2, 0.004), ring_at(rings, chest - 0.17, 0.004)], shirt.darkened(0.3))
 		"hivis":
 			var split := chest - 0.06
 			blocks.loft(_part(rings, rings[0][0], split), NAVY)
 			blocks.loft(_part(rings, split, rings.back()[0]), shirt)
 			for at in [chest - 0.205, chest - 0.1]:
-				blocks.loft([_at(rings, at, 0.005), _at(rings, at + 0.042, 0.005)], SHINY)
+				blocks.loft([ring_at(rings, at, 0.005), ring_at(rings, at + 0.042, 0.005)], SHINY)
 			for side in [-1.0, 1.0]:
 				_strap(blocks, rings, side * (0.12 if is_man else 0.092), chest - 0.06, 0.036, SHINY)
 		_:
@@ -180,18 +165,18 @@ static func _torso(blocks: Blocks, look: Dictionary) -> void:
 				blocks.box(Vector3(side * 0.058, neck - 0.005, 0.068), Vector3(0.075, 0.05, 0.05), (NAVY if look.top == "hivis" else shirt.darkened(0.36)), Basis(Vector3.BACK, side * 0.6))
 		"tee":
 			blocks.loft([[neck - 0.02, wide + 0.022, wide + 0.02], [neck + 0.012, wide + 0.012, wide + 0.012]], shirt.darkened(0.36))
-			blocks.loft([_at(rings, chest - 0.03, 0.004), _at(rings, chest + 0.035, 0.004)], CREAM)
+			blocks.loft([ring_at(rings, chest - 0.03, 0.004), ring_at(rings, chest + 0.035, 0.004)], CREAM)
 		"hoodie":
 			blocks.loft([[neck - 0.045, 0.14 if is_man else 0.115, 0.1, 0, -0.03], [neck + 0.02, 0.125 if is_man else 0.105, 0.105, 0, -0.04], [neck + 0.05, 0.1 if is_man else 0.088, 0.07, 0, -0.07]], shirt.darkened(0.25))
 			for side in [-1.0, 1.0]:
 				blocks.box(Vector3(side * 0.035, chest + 0.06, _front(rings, chest + 0.06)), Vector3(0.013, 0.12, 0.02), CREAM)
 			blocks.box(Vector3(0.0, chest - 0.2, _front(rings, chest - 0.2) - 0.002), Vector3(0.2 if is_man else 0.17, 0.1, 0.03), shirt.darkened(0.25))
-			blocks.loft([_at(rings, rings[0][0] - 0.01, 0.012), _at(rings, rings[0][0] + 0.035, 0.01)], shirt.darkened(0.25))
+			blocks.loft([ring_at(rings, rings[0][0] - 0.01, 0.012), ring_at(rings, rings[0][0] + 0.035, 0.01)], shirt.darkened(0.25))
 	if look.top == "flannel":
 		var dark := shirt.darkened(0.42)
 		for i in 4:
 			var at := chest - 0.24 + i * 0.1
-			blocks.loft([_at(rings, at, 0.002), _at(rings, at + 0.026, 0.002)], dark)
+			blocks.loft([ring_at(rings, at, 0.002), ring_at(rings, at + 0.026, 0.002)], dark)
 		for x in [-0.12, -0.055, 0.055, 0.12]:
 			_strap(blocks, rings, x * (1.0 if is_man else 0.84), rings[0][0] + 0.01, 0.02, dark)
 	if look.top in ["work", "flannel"]:
@@ -202,13 +187,13 @@ static func _torso(blocks: Blocks, look: Dictionary) -> void:
 		blocks.box(Vector3(0.095, chest, _front(rings, chest) - 0.004), Vector3(0.078, 0.075, 0.016), shirt.darkened(0.3))
 		blocks.box(Vector3(0.095, chest + 0.05, _front(rings, chest + 0.05) - 0.002), Vector3(0.07, 0.026, 0.022), CREAM)
 	if look.pants == "overalls":
-		var color: Color = PANTS_COLORS[look.pants_color]
+		var color: Color = PlainLook.PANTS[look.pants_color]
 		var half := 0.115 if is_man else 0.095
 		var top := chest + 0.04
 		for face in [1.0, -1.0]:
 			var rows := []
 			for at in [rings[0][0] - 0.02, chest - 0.16, chest - 0.06, top]:
-				var ring := _at(rings, at, 0.012)
+				var ring := ring_at(rings, at, 0.012)
 				rows.append([at, half, 0.02, 0, ring[4] + face * (ring[2] - 0.016)])
 			blocks.loft(rows, color)
 		for side in [-1.0, 1.0]:
@@ -218,7 +203,7 @@ static func _torso(blocks: Blocks, look: Dictionary) -> void:
 
 
 # The body's shape at this height, a little bigger all round.
-static func _at(rings: Array, high: float, more := 0.0) -> Array:
+static func ring_at(rings: Array, high: float, more := 0.0) -> Array:
 	var full := func(ring: Array) -> Array: return ring + [0.0, 0.0] if ring.size() == 3 else ring
 	var above := 1
 	while above < rings.size() - 1 and rings[above][0] < high:
@@ -230,12 +215,12 @@ static func _at(rings: Array, high: float, more := 0.0) -> Array:
 
 
 static func _part(rings: Array, from: float, to: float) -> Array:
-	return [_at(rings, from)] + rings.filter(func(ring): return ring[0] > from + 0.001 and ring[0] < to - 0.001) + [_at(rings, to)]
+	return [ring_at(rings, from)] + rings.filter(func(ring): return ring[0] > from + 0.001 and ring[0] < to - 0.001) + [ring_at(rings, to)]
 
 
 # How far forward the chest is at this height.
 static func _front(rings: Array, high: float) -> float:
-	var ring := _at(rings, high)
+	var ring := ring_at(rings, high)
 	return ring[2] + ring[4]
 
 
@@ -245,17 +230,17 @@ static func _strap(blocks: Blocks, rings: Array, x: float, from: float, wide: fl
 	for face in [1.0, -1.0]:
 		var rows := []
 		for at in [from] + rings.map(func(ring): return ring[0]).filter(func(high): return high > from + 0.001 and high < top) + [top, lerpf(top, rings.back()[0], 0.5)]:
-			var ring := _at(rings, at, out)
+			var ring := ring_at(rings, at, out)
 			rows.append([at, wide / 2.0, 0.012, x, ring[4] + face * (ring[2] - 0.01)])
 		blocks.loft(rows, color)
-	var peak := _at(rings, lerpf(top, rings.back()[0], 0.5), out)
+	var peak := ring_at(rings, lerpf(top, rings.back()[0], 0.5), out)
 	blocks.box(Vector3(x, peak[0] + 0.004, 0.0), Vector3(wide, 0.022, peak[2] * 2.0), color)
 
 
 static func _arm(look: Dictionary) -> Mesh:
 	var blocks := Blocks.new()
-	var shirt: Color = PlainLook.PEOPLE[look.shirt]
-	var skin: Color = SKINS[look.skin]
+	var shirt: Color = PlainLook.PEOPLE[look.color]
+	var skin: Color = PlainLook.SKINS[look.skin]
 	var thick := 1.0 if look.gender == "male" else 0.76
 	var long := 1.0 if look.gender == "male" else 0.93
 	var ring := func(y: float, wide: float, deep: float) -> Array: return [y * long, wide * thick, deep * thick]
@@ -285,8 +270,8 @@ static func _arm(look: Dictionary) -> Mesh:
 # From the chin at 0 up to about 0.3.
 static func head(look: Dictionary) -> Mesh:
 	var blocks := Blocks.new()
-	var skin: Color = SKINS[look.skin]
-	var hair: Color = HAIR_COLORS[look.hair_color]
+	var skin: Color = PlainLook.SKINS[look.skin]
+	var hair: Color = PlainLook.HAIR[look.hair_color]
 	var is_man: bool = look.gender == "male"
 	if is_man:
 		blocks.loft([[0.0, 0.078, 0.07, 0, 0.034], [0.035, 0.114, 0.11, 0, 0.016], [0.11, 0.13, 0.134], [0.21, 0.134, 0.14], [0.27, 0.12, 0.128], [0.3, 0.08, 0.09]], skin)
@@ -313,7 +298,7 @@ static func head(look: Dictionary) -> Mesh:
 		blocks.box(Vector3(side * mouth.x * 0.6, 0.065, 0.122 if is_man else 0.116), Vector3(0.014, 0.012, 0.018), lips.darkened(0.12))
 	_beard(blocks, look.beard, hair, skin)
 	_hair(blocks, look.hair, hair, look.hat != "none")
-	_hat(blocks, look.hat, PlainLook.PEOPLE[look.shirt])
+	_hat(blocks, look.hat, PlainLook.PEOPLE[look.color])
 	return blocks.mesh(cloth())
 
 

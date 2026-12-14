@@ -18,7 +18,7 @@ func test_dropping_out_and_coming_back_during_a_day(t):
 	t.eq(NewsWords.dropped_and_back({}, players({"Sam": true, "Jo": false})), [], "nothing on the first view")
 
 func test_what_changed_about_me(t):
-	var asked := {"name": "Sam", "color": "red", "hat": "cap", "pronoun": "he"}
+	var asked := {"name": "Sam", "color": "red", "hat": "cap", "gender": "male"}
 	t.eq(NewsWords.about_me(asked, asked), [], "nothing")
 	t.eq(NewsWords.about_me(asked, asked.merged({"color": "blue"}, true)), ["Someone's in red already, so you're in blue."], "color")
 	t.eq(NewsWords.about_me(asked, asked.merged({"name": "Sam 2"}, true)), ["There's a Sam here already, so you're Sam 2."], "name")

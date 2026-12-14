@@ -116,6 +116,8 @@ func buttons(inside: Node = around) -> Dictionary:
 		if button is ChunkyButton and button.is_visible_in_tree() and not button.is_queued_for_deletion():
 			var words: Array = button.parts.filter(func(part): return part.has("words")).map(func(part): return part.words)
 			out[button.badge if button is JobCard else button.tooltip_text if words.is_empty() else words[0]] = button
+		elif button is PickButton and button.is_visible_in_tree() and not button.is_queued_for_deletion():
+			out[button.tooltip_text if button.words == "" else button.words] = button
 	return out
 
 # One of the three road signs on the title screen.
@@ -154,7 +156,7 @@ func key(code: int) -> void:
 # All the words on the screens, not counting the game's.
 func shown() -> String:
 	var out := around.news.showing().duplicate()
-	for label in around.find_children("*", "Label", true, false):
+	for label in around.find_children("*", "PixelLabel", true, false):
 		if label.is_visible_in_tree() and not label.is_queued_for_deletion():
 			out.append(label.text)
 	return "\n".join(out + buttons().keys())

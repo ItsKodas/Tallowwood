@@ -86,20 +86,15 @@ func _draw_person(player: String, at: Vector2, width: float, brush: Brush) -> vo
 		return
 	brush.picture(Faces.of(Session.looks[player]), at)
 	var high := _face_high(brush)
-	var line := TextLine.new()
-	line.add_string("You" if player == Session.me else player, Brush.font(), Brush.WORDS)
-	line.width = width - high - FACE_GAP
-	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS_FORCE
-	var corner := at + Vector2(high + FACE_GAP, (high - line.get_size().y) / 2.0).round()
-	line.draw_outline(get_canvas_item(), corner, Brush.EDGE, Brush.DARK)
-	line.draw(get_canvas_item(), corner, Brush.LIGHT)
+	var name := Brush.trimmed("You" if player == Session.me else player, width - high - FACE_GAP)
+	Brush.write_edged(self, name, at + Vector2(high + FACE_GAP, (high + Brush.capital()) / 2.0), Brush.LIGHT)
 
 
 func _draw_job(job: String, at: Vector2, brush: Brush) -> void:
 	var icon := Icons.texture(LobbyWords.ICONS[job])
 	brush.picture(icon, at)
 	var x := at.x + icon.get_width() * brush.each + BETWEEN
-	var up := Brush.font().get_ascent(Brush.WORDS)
 	var width := _job_width() - (x - at.x)
-	draw_string(Brush.font(), Vector2(x, at.y + up), Goals.JOBS[job], HORIZONTAL_ALIGNMENT_LEFT, width, Brush.WORDS + 1, Brush.LIGHT)
-	draw_multiline_string(Brush.font(), Vector2(x, at.y + up + Brush.words_size("A").y), LobbyWords.FOR[job], HORIZONTAL_ALIGNMENT_LEFT, width, Brush.WORDS - 1, -1, Brush.LIGHT if is_main else Chunky.FAINT)
+	var writes := Brush.write_edged if is_main else Brush.write
+	writes.call(self, Goals.JOBS[job], Vector2(x, at.y + Brush.line_up()), Brush.LIGHT, Brush.WORDS, width)
+	writes.call(self, LobbyWords.FOR[job], Vector2(x, at.y + Brush.words_size("A").y + Brush.line_up(Brush.WORDS - 1)), Brush.LIGHT if is_main else Chunky.FAINT, Brush.WORDS - 1, width)

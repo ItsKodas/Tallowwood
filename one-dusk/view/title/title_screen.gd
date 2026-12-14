@@ -53,7 +53,7 @@ func _add(words: String, way: String, tip: String) -> void:
 
 func _corner(words: String, corner: int, grows: int) -> void:
 	var label := Chunky.label(words, Brush.WORDS - 2, Brush.LIGHT)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.is_edged = true
 	label.set_anchors_and_offsets_preset(corner, Control.PRESET_MODE_MINSIZE, MARGIN)
 	label.grow_horizontal = grows
 	label.grow_vertical = Control.GROW_DIRECTION_BEGIN

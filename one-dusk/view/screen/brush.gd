@@ -18,13 +18,15 @@ const SPOKEN := Color("fff3d6")
 # How far a speech bubble's tail hangs under it, in chunky pixels.
 const TAIL := 3.0
 
+# For words as chunky as the icons beside them, whatever the window.
+const AS_ICONS := 0
+# How much of a font's size its capitals are, so sizes mean what they do in any other font.
+const CAPITALS := 0.714
+# Fewer screen pixels to a dot than this can't be read.
+const SMALLEST_DOT := 2
+
 # Made once. Main lets go of it when the game closes.
-static var kept_font: FontVariation
-# TRIAL: pixel letters, on the character screen only for now. Every size is the same then: one dot, one chunky pixel.
-static var pixel_font: Font
-static var _dot := 3.0
-# Screen pixels to each unit that panels are laid out in.
-static var _screen := 1.0
+static var kept_font: Font
 
 # How big a chunky pixel is.
 var each := 3.0
@@ -35,80 +37,88 @@ var _on: CanvasItem
 func _init(on: CanvasItem) -> void:
 	_on = on
 	each = Pixels.of(on)
-	_dot = each
-	_screen = on.get_window().size.y / on.get_viewport_rect().size.y
 
 
 static func font() -> Font:
-	if pixel_font != null:
-		return pixel_font
 	if kept_font == null:
-		kept_font = FontVariation.new()
-		kept_font.base_font = ThemeDB.fallback_font
-		kept_font.variation_embolden = 0.5
+		kept_font = PixelFont.make()
 	return kept_font
 
 
-# What to ask the pixel font for. It's in screen pixels, because letters only come out even when each dot is a whole
-# number of them.
-static func pixel_size() -> int:
-	return roundi(PixelFont.DOTS * _dot * _screen)
+# Screen pixels to each unit that panels are laid out in.
+static func screen_scale() -> float:
+	var window: Window = Engine.get_main_loop().root
+	return window.size.y / window.get_visible_rect().size.y
+
+
+# How many screen pixels each dot of a letter is. Always whole, because that's the only way they all come out even.
+static func dot(font_size := WORDS) -> int:
+	var scale := screen_scale()
+	if font_size == AS_ICONS:
+		var window: Window = Engine.get_main_loop().root
+		return roundi(Pixels.each(window.get_visible_rect().size.y, window.size.y) * scale)
+	return maxi(roundi(font_size * CAPITALS / PixelFont.TALL * scale), SMALLEST_DOT)
 
 
 # How tall a capital is.
-static func capital() -> float:
-	return PixelFont.TALL * _dot
+static func capital(font_size := WORDS) -> float:
+	return PixelFont.TALL * dot(font_size) / screen_scale()
+
+
+static func words_size(text: String, most_width := -1.0, font_size := WORDS) -> Vector2:
+	var scale := screen_scale()
+	return font().get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, most_width * scale if most_width > 0.0 else -1.0, dot(font_size) * PixelFont.DOTS) / scale
+
+
+# As much of it as fits, with dots at the end if that isn't all.
+static func trimmed(text: String, width: float, font_size := WORDS) -> String:
+	var out := text
+	while out != "" and words_size(out if out == text else out + "…", -1.0, font_size).x > width:
+		out = out.left(-1)
+	return out if out == text else out.strip_edges() + "…"
 
 
 # The nearest spot that's on a whole pixel of the screen.
 static func snapped_on(on: CanvasItem, at: Vector2) -> Vector2:
+	var scale := screen_scale()
 	var from := on.get_global_transform_with_canvas().origin
-	return ((from + at) * _screen).round() / _screen - from
+	return ((from + at) * scale).round() / scale - from
 
 
-# Pixel letters standing on this spot.
-static func write(on: CanvasItem, text: String, at: Vector2, color: Color) -> void:
-	on.draw_set_transform(snapped_on(on, at), 0.0, Vector2.ONE / _screen)
-	on.draw_string(pixel_font, Vector2.ZERO, text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixel_size(), color)
+# The first line stands on this spot.
+static func write(on: CanvasItem, text: String, at: Vector2, color: Color, font_size := WORDS, width := -1.0, side := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	var scale := screen_scale()
+	on.draw_set_transform(snapped_on(on, at), 0.0, Vector2.ONE / scale)
+	on.draw_multiline_string(font(), Vector2.ZERO, text, side, roundf(width * scale) if width > 0.0 else -1.0, dot(font_size) * PixelFont.DOTS, -1, color)
 	on.draw_set_transform(Vector2.ZERO)
 
 
-# What a button says when the mouse rests on it, or null for the plain one.
+# With a dark edge, so it can sit right on the world or on orange.
+static func write_edged(on: CanvasItem, text: String, at: Vector2, color: Color, font_size := WORDS, width := -1.0, along := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	var each_dot := dot(font_size) / screen_scale()
+	for side in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(1, 1)]:
+		write(on, text, snapped_on(on, at) + side * each_dot, DARK, font_size, width, along)
+	write(on, text, at, color, font_size, width, along)
+
+
+# What something says when the mouse rests on it.
 static func tip(text: String) -> Control:
-	if pixel_font == null:
-		return null
 	return PixelLabel.new(text)
 
 
-static func words_size(text: String, most_width := -1.0, font_size := WORDS) -> Vector2:
-	if pixel_font != null:
-		return pixel_font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, most_width * _screen if most_width > 0.0 else -1.0, pixel_size()) / _screen
-	return font().get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, most_width, font_size)
-
-
 func picture(texture: Texture2D, corner: Vector2, tint := Color.WHITE) -> void:
-	if pixel_font != null:
-		corner = snapped_on(_on, corner)
-	_on.draw_texture_rect(texture, Rect2(corner, texture.get_size() * each), false, tint)
+	_on.draw_texture_rect(texture, Rect2(snapped_on(_on, corner), texture.get_size() * each), false, tint)
 
 
 # In the middle of at, with a dark edge, so they can sit right on the world.
 func words(text: String, at: Vector2, font_size := WORDS, color := LIGHT) -> void:
-	var start := _baseline(text, at, font_size)
-	if pixel_font != null:
-		for side in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(1, 1)]:
-			write(_on, text, start + side * each, DARK)
-		write(_on, text, start, color)
-		return
-	_on.draw_string_outline(font(), start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, EDGE, DARK)
-	_on.draw_string(font(), start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+	write_edged(_on, text, _baseline(text, at, font_size), color, font_size)
 
 
 # With its corners nicked, like something made of chunky pixels.
 func box(rect: Rect2, fill := DARK, line := LIGHT) -> void:
-	if pixel_font != null:
-		var corner := snapped_on(_on, rect.position)
-		rect = Rect2(corner, snapped_on(_on, rect.end) - corner)
+	var corner := snapped_on(_on, rect.position)
+	rect = Rect2(corner, snapped_on(_on, rect.end) - corner)
 	_on.draw_rect(rect.grow_individual(-each, 0.0, -each, 0.0), line)
 	_on.draw_rect(rect.grow_individual(0.0, -each, 0.0, -each), line)
 	_on.draw_rect(rect.grow(-each), fill)
@@ -133,8 +143,12 @@ func speech(text: String, rect: Rect2, x: float) -> void:
 
 # The same without the box.
 func note_words(text: String, rect: Rect2, ink := LIGHT, side := HORIZONTAL_ALIGNMENT_CENTER) -> void:
-	var start := rect.position + PAD + Vector2(0.0, font().get_ascent(WORDS))
-	_on.draw_multiline_string(font(), start, text, side, rect.size.x - PAD.x * 2.0, WORDS, -1, ink)
+	write(_on, text, rect.position + PAD + Vector2(0.0, line_up()), ink, WORDS, rect.size.x - PAD.x * 2.0, side)
+
+
+# From the top of a line of words to what it stands on.
+static func line_up(font_size := WORDS) -> float:
+	return PixelFont.UP * dot(font_size) / screen_scale()
 
 
 static func note_size(text: String, most_width: float) -> Vector2:
@@ -163,16 +177,16 @@ func line(parts: Array, corner: Vector2) -> void:
 			picture(part.picture, rect.position)
 		elif part.has("key"):
 			box(rect, LIGHT, DARK)
-			_on.draw_string(font(), _baseline(part.key, rect.get_center(), WORDS), part.key, HORIZONTAL_ALIGNMENT_LEFT, -1, WORDS, DARK)
+			write(_on, part.key, _baseline(part.key, rect.get_center(), WORDS), DARK)
 		else:
-			words(part.words, rect.get_center())
+			words(part.words, rect.get_center(), part.get("size", WORDS))
 		x += size.x
 
 
 static func _gap(part: Dictionary, parts: Array) -> float:
 	if is_same(part, parts[0]):
 		return 0.0
-	return BEFORE_KEY if part.has("key") else BETWEEN if pixel_font == null else _dot * 3.0
+	return BEFORE_KEY if part.has("key") else BETWEEN
 
 
 func _part_size(part: Dictionary) -> Vector2:
@@ -182,11 +196,9 @@ func _part_size(part: Dictionary) -> Vector2:
 		return part.picture.get_size() * each
 	if part.has("key"):
 		return Vector2(maxf(KEY_HIGH, words_size(part.key).x + KEY_PAD), KEY_HIGH)
-	return words_size(part.words)
+	return words_size(part.words, -1.0, part.get("size", WORDS))
 
 
+# Where words have to start for their capitals to be right in the middle.
 static func _baseline(text: String, middle: Vector2, font_size: int) -> Vector2:
-	if pixel_font != null:
-		return Vector2(middle.x - words_size(text).x / 2.0, middle.y + capital() / 2.0)
-	var high := font().get_ascent(font_size) - font().get_descent(font_size)
-	return Vector2(middle.x - words_size(text, -1.0, font_size).x / 2.0, middle.y + high / 2.0).round()
+	return middle + Vector2(-words_size(text, -1.0, font_size).x, capital(font_size)) / 2.0

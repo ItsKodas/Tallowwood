@@ -24,5 +24,5 @@ func _draw() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_TRANSFORM_CHANGED and Brush.pixel_font != null:
+	if what == NOTIFICATION_TRANSFORM_CHANGED:
 		queue_redraw()

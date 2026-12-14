@@ -92,7 +92,7 @@ It's dusk. You have a crate of tools, a patch of forest and a road. Before anyon
 
 You make your character before you arrive, and can change anything later at a mirror.
 
-- **Gender:** choose how your character looks, and whether people call you he, she or they. Drivers talk about you when you're away ("Tell her the bread was worth the drive"), so the game needs to get it right.
+- **Gender:** choose Male or Female. It sets your figure and whether people call you he or she. Drivers talk about you when you're away ("Tell her the bread was worth the drive"), so the game needs to get it right.
 - **Looks:** body shape, skin, hair, facial hair, face, hats and work clothes. Nothing is locked to a gender.
 - **Easy to spot:** the view is from far away and chunky, so hair, hats and colors matter more than small face details.
 - **It grows with the game:** shirts your Printer makes, your trade's gear, and your own mark.
@@ -365,7 +365,7 @@ After each evening, ask each person separately: "Who did tonight depend on?" The
 - **The second evening starts fresh** on the same land, with different crowds and radio news that are about as hard.
 - **Bread comes ready-made,** since the baking job is only needed with six. We add that job only if a sixth person joins.
 - **Joining from home:** Steam isn't ready for this test, so one of you hosts and everyone installs a small free app that links your PCs. I'll pick one and write simple steps for your friends.
-- **Characters:** pick a color, a hat and he, she or they. The full character maker comes in step 3.
+- **Characters:** a close-up figure you can turn around. Pick Male or Female, skin, hair, a beard, a hat, a shirt, pants and their colors. Nothing is locked to a gender. Body shapes, faces and more clothes come in step 3.
 - **Controls:** the keyboard walks, one key does most things, and the mouse handles menus and placing.
 
 ### Stress test pass mark

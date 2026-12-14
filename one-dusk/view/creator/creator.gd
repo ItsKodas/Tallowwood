@@ -1,19 +1,25 @@
 class_name Creator
-extends Control
+extends ChunkyPanel
 
-# MOCKUP of the character screen. Every choice on it works, but nothing's saved, and Start and Back do nothing yet.
+# Everything about me that can be chosen, beside the Stage where it shows. Whoever makes this adds the way on, along
+# the bottom.
 
-const MARGIN := 26.0
 const LABEL := 92.0
+const BODY := "Body"
+const CLOTHES := "Clothes"
+# What each choice is called under the mouse. Skins speak for themselves.
 const NAMES := {
-	"male": "Male", "female": "Female", "none": "None", "buzz": "Buzz cut", "short": "Short", "curly": "Curly", "ponytail": "Ponytail",
-	"long": "Long", "bun": "Bun", "stubble": "Stubble", "mustache": "Moustache", "full": "Full beard", "cap": "Cap", "beanie": "Beanie",
-	"bucket": "Bucket hat", "straw": "Straw hat",
-	"work": "Work shirt", "tee": "T-shirt", "singlet": "Singlet", "flannel": "Flannel", "hivis": "Hi-vis", "hoodie": "Hoodie",
-	"jeans": "Jeans", "shorts": "Shorts", "cargo": "Cargo pants", "track": "Trackies", "overalls": "Overalls",
+	"gender": {"male": "Male", "female": "Female"},
+	"hair": {"none": "No hair", "buzz": "Buzz cut", "short": "Short", "curly": "Curly", "ponytail": "Ponytail", "long": "Long", "bun": "Bun"},
+	"hair_color": {"black": "Black hair", "dark_brown": "Dark brown hair", "brown": "Brown hair", "red": "Red hair", "blonde": "Blonde hair",
+		"grey": "Grey hair", "pink": "Pink hair"},
+	"beard": {"none": "No beard", "stubble": "Stubble", "mustache": "Moustache", "full": "Full beard"},
+	"hat": {"none": "No hat", "cap": "Cap", "beanie": "Beanie", "bucket": "Bucket hat", "straw": "Straw hat"},
+	"top": {"work": "Work shirt", "tee": "T-shirt", "singlet": "Singlet", "flannel": "Flannel", "hivis": "Hi-vis", "hoodie": "Hoodie"},
+	"color": {"red": "Red", "orange": "Orange", "yellow": "Yellow", "green": "Green", "blue": "Blue", "purple": "Purple", "pink": "Pink", "white": "White"},
+	"pants": {"jeans": "Jeans", "shorts": "Shorts", "cargo": "Cargo pants", "track": "Trackies", "overalls": "Overalls"},
+	"pants_color": {"navy": "Navy pants", "blue": "Blue pants", "khaki": "Khaki pants", "olive": "Olive pants", "brown": "Brown pants", "charcoal": "Charcoal pants"},
 }
-# The hair each starts with, until I pick some.
-const FIRST_HAIR := {"male": "short", "female": "ponytail"}
 const MALE := """
 ......WWWWW
 ........WWW
@@ -47,14 +53,6 @@ const FACE := """
 ...WWW...
 .WWWWWWW.
 WWWWWWWWW"""
-const ARROW := """
-....WW.
-...WWW.
-..WWWW.
-.WWWWW.
-..WWWW.
-...WWW.
-....WW."""
 const DICE := """
 WWWWWWWWW
 W.......W
@@ -65,22 +63,11 @@ W.......W
 W.W...W.W
 W.......W
 WWWWWWWWW"""
-const GLASS := """
-..WWWW...
-.W....W..
-W......W.
-W......W.
-W......W.
-.W....W..
-..WWWWWW.
-.......WW
-........W"""
 
-var look := {"gender": "female", "skin": 1, "hair": "ponytail", "hair_color": 3, "beard": "none", "hat": "none", "top": "work", "shirt": "green", "pants": "jeans", "pants_color": 0}
+# As in Looks, without the name.
+var look: Dictionary
 
-var _stage := Stage.new()
-var _name := LineEdit.new()
-var _name_room := Control.new()
+var _figure: Figure
 # {field: {choice: its button}}.
 var _buttons := {}
 var _pages := {}
@@ -92,103 +79,65 @@ var _has_picked_hair := false
 var _shots: Array[Dictionary] = []
 
 
-func _init() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	theme = PlainLook.theme()
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	Brush.pixel_font = PixelFont.make()
-	add_child(_stage)
-	_name.placeholder_text = "Your name"
-	_name.max_length = Looks.NAME_LETTERS
-	_name.add_theme_font_override("font", Brush.pixel_font)
-	for state in ["normal", "focus", "read_only"]:
-		_name.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	_name_room.add_child(_name)
-	_name_room.resized.connect(_fit_name)
-	var name_box := ChunkyPanel.new([_name_room], 8.0)
-	name_box.fill = PlainLook.FIELD
-	name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name.focus_entered.connect(func(): name_box.line = Strip.HIGHLIGHT)
-	_name.focus_exited.connect(func(): name_box.line = Brush.LIGHT)
-	var ends := [
-		ChunkyButton.new([{"icon": "flame"}, {"words": "Start"}], Callable(), true),
-		ChunkyButton.new([{"picture": _drawn(DICE)}, {"words": "Surprise me"}], surprise),
-		ChunkyButton.new([{"words": "Back"}]),
-	]
+# figure is who it shows on, starts_as a whole look and is_new whether nobody has picked any of it yet. ends go along the
+# bottom.
+func _init(figure: Figure, name_field: LineEdit, starts_as: Dictionary, is_new: bool, ends: Control) -> void:
+	_figure = figure
+	_has_picked_hair = not is_new
+	look = starts_as.duplicate()
+	look.erase("name")
 	_pages = {
-		"Body": Chunky.stack([
-			_row("Skin", _pick("skin", func(i): return _swatch(Figure.SKINS[i]))),
+		BODY: Chunky.stack([
+			_row("Skin", _pick("skin", func(skin): return _swatch(PlainLook.SKINS[skin]))),
 			_row("Hair", _pick_shots("hair", "head", {"hat": "none"})),
-			_row("", _pick("hair_color", func(i): return _swatch(Figure.HAIR_COLORS[i]))),
+			_row("", _pick("hair_color", func(color): return _swatch(PlainLook.HAIR[color]))),
 			_row("Beard", _pick_shots("beard", "head", {"hat": "none"})),
 		], 8),
-		"Clothes": Chunky.stack([
+		CLOTHES: Chunky.stack([
 			_row("Hat", _pick_shots("hat", "head", {})),
 			_row("Shirt", _pick_shots("top", "top", {"pants": "jeans"})),
-			_row("", _pick("shirt", func(color): return _swatch(PlainLook.PEOPLE[color]))),
+			_row("", _pick("color", func(color): return _swatch(PlainLook.PEOPLE[color]))),
 			_row("Pants", _pick_shots("pants", "pants", {})),
-			_row("", _pick("pants_color", func(i): return _swatch(Figure.PANTS_COLORS[i]))),
+			_row("", _pick("pants_color", func(color): return _swatch(PlainLook.PANTS[color]))),
 		], 8),
 	}
+	_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for page in _pages.values():
 		_holder.add_child(page)
 	var tabs := ButtonGroup.new()
-	var tab_buttons := []
 	for page in _pages:
-		var tab := PickButton.new(_drawn(FACE) if page == "Body" else Faces.shirt("white"), "", tabs, page)
-		tab.pressed.connect(show_page.bind(page))
-		_tabs[page] = tab
-		tab_buttons.append(tab)
-	var rows := [
+		_tabs[page] = PickButton.new(drawn(FACE) if page == BODY else Faces.shirt("white"), "", tabs, page)
+		_tabs[page].pressed.connect(show_page.bind(page))
+	var dice := ChunkyButton.new([{"picture": drawn(DICE)}, words("Surprise me")], surprise)
+	var name_box := Chunky.field(name_field, 0.0, Brush.AS_ICONS)
+	name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	super([Chunky.stack([
 		_row("Name", name_box),
-		_row("", _pick("gender", func(gender): return _drawn(MALE if gender == "male" else FEMALE), true)),
-		_row("", Chunky.row(tab_buttons, 5)),
+		_row("", _pick("gender", func(gender): return drawn(MALE if gender == "male" else FEMALE), true)),
+		_row("", Chunky.row(_tabs.values() + [dice], 5)),
 		_holder,
-		_row("", Chunky.row(ends)),
-	]
-	var panel := ChunkyPanel.new([Chunky.stack(rows, 14)], 16.0)
-	panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	panel.offset_right = -MARGIN
-	panel.offset_left = -MARGIN
-	add_child(panel)
-	add_child(_turn_buttons())
-	show_page("Body")
+		ends,
+	], 14)], 16.0)
+	show_page(BODY)
 	show_look()
 
 
 func _ready() -> void:
-	get_window().size_changed.connect(_fit_words)
-	_fit_words()
+	get_window().size_changed.connect(_fit_pages)
+	_fit_pages()
 
 
-func _exit_tree() -> void:
-	Brush.pixel_font = null
+# Words as big as the pictures, for a button on here.
+static func words(text: String) -> Dictionary:
+	return {"words": text, "size": Brush.AS_ICONS}
 
 
-func _fit_words() -> void:
-	Brush.new(self)
-	for one in find_children("*", "PixelLabel", true, false):
-		one.fit()
-	_name_room.custom_minimum_size.y = Brush.words_size("A").y
-	_fit_name()
+# Once the buttons have had their turn.
+func _fit_pages() -> void:
 	await get_tree().process_frame
 	_holder.custom_minimum_size = Vector2.ZERO
 	for page in _pages.values():
 		_holder.custom_minimum_size = _holder.custom_minimum_size.max(page.get_combined_minimum_size())
-	await get_tree().process_frame
-	_fit_name()
-
-
-# It's laid out in screen pixels, so what's typed lands on whole ones like every other word.
-func _fit_name() -> void:
-	var screen := get_window().size.y / get_viewport_rect().size.y
-	_name.add_theme_font_size_override("font_size", Brush.pixel_size())
-	_name.scale = Vector2.ONE / screen
-	_name.size = (_name_room.size * screen).round()
-	# The font leaves more room over its letters than under them.
-	_name.position = Brush.snapped_on(_name_room, Vector2(0.0, -Pixels.of(self)))
 
 
 func show_page(wanted: String) -> void:
@@ -200,7 +149,7 @@ func show_page(wanted: String) -> void:
 
 
 func show_look() -> void:
-	_stage.figure.wear(look)
+	_figure.wear(look)
 	for field in _buttons:
 		for choice in _buttons[field]:
 			_buttons[field][choice].set_pressed_no_signal(choice == look[field])
@@ -221,67 +170,39 @@ func _draw_shots() -> void:
 			shot.picture.show_look(look.merged(mine, true))
 
 
-func _choose(field: String, choice: Variant) -> void:
+func _choose(field: String, choice: String) -> void:
 	look[field] = choice
 	if field == "hair":
 		_has_picked_hair = true
 	elif field == "gender" and not _has_picked_hair:
-		look.hair = FIRST_HAIR[choice]
+		look.hair = Looks.FIRST_HAIR[choice]
 	show_look()
 
 
 # Everything but the gender.
 func surprise() -> void:
 	_has_picked_hair = true
-	for field in Figure.CHOICES:
-		if field != "gender":
-			look[field] = Figure.CHOICES[field].pick_random()
-	if randf() < 0.5:
-		look.hat = "none"
-	if look.gender == "female":
-		look.beard = "none"
+	look = Looks.surprise(look.gender)
 	show_look()
 
 
-func _turn_buttons() -> Control:
-	var buttons := []
-	for way in [-1.0, 1.0]:
-		var button := ChunkyButton.new([{"picture": _drawn(ARROW, way > 0.0)}])
-		button.tooltip_text = "Turn around. You can drag them too"
-		button.button_down.connect(func(): _stage.turning = way)
-		button.button_up.connect(func(): _stage.turning = 0.0)
-		buttons.append(button)
-	var closer := ChunkyButton.new([{"picture": _drawn(GLASS)}], func(): _stage.is_close = not _stage.is_close)
-	closer.tooltip_text = "Closer, or all of them"
-	buttons.insert(1, closer)
-	var out := Chunky.row(buttons, 10)
-	out.anchor_left = Stage.ACROSS
-	out.anchor_right = Stage.ACROSS
-	out.anchor_top = 1.0
-	out.anchor_bottom = 1.0
-	out.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	out.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	out.offset_bottom = -18.0
-	out.offset_top = -18.0
-	return out
-
-
-func _row(words: String, choices: Control) -> Control:
-	var label := PixelLabel.new(words, Chunky.FAINT)
+func _row(text: String, choices: Control) -> Control:
 	var room := MarginContainer.new()
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	room.custom_minimum_size.x = LABEL
-	room.add_child(label)
+	room.add_child(Chunky.label(text, Brush.AS_ICONS, Chunky.FAINT))
 	return Chunky.row([room, choices], 0)
 
 
 func _pick(field: String, shows: Callable, has_words := false) -> Control:
 	var group := ButtonGroup.new()
 	_buttons[field] = {}
-	for choice in Figure.CHOICES[field]:
-		var tip: String = NAMES.get(choice, "") if choice is String else ""
-		var button := PickButton.new(shows.call(choice), "" if has_words else tip, group, tip if has_words else "")
-		button.pressed.connect(func():
-			_choose(field, choice))
+	# In the order they look best in, which isn't the order Looks needs.
+	var names: Dictionary = NAMES.get(field, {})
+	for choice in PlainLook.SKINS if field == "skin" else names:
+		var called: String = names.get(choice, "")
+		var button := PickButton.new(shows.call(choice), "" if has_words else called, group, called if has_words else "")
+		button.pressed.connect(_choose.bind(field, choice))
 		_buttons[field][choice] = button
 	return Chunky.row(_buttons[field].values(), 5)
 
@@ -290,7 +211,7 @@ func _pick(field: String, shows: Callable, has_words := false) -> Control:
 func _pick_shots(field: String, part: String, always: Dictionary) -> Control:
 	return _pick(field, func(choice):
 		var shot := LookShot.new(part)
-		_shots.append({"picture": shot, "part": part, "page": "Body" if field in ["hair", "beard"] else "Clothes", "always": always.merged({field: choice}, true), "shown": {}})
+		_shots.append({"picture": shot, "part": part, "page": BODY if field in ["hair", "beard"] else CLOTHES, "always": always.merged({field: choice}, true), "shown": {}})
 		add_child(shot)
 		return shot.get_texture())
 
@@ -302,7 +223,7 @@ static func _swatch(color: Color) -> Texture2D:
 	return ImageTexture.create_from_image(out)
 
 
-static func _drawn(text: String, is_mirrored := false) -> Texture2D:
+static func drawn(text: String, is_mirrored := false) -> Texture2D:
 	var lines := text.strip_edges().split("\n")
 	var out := Image.create_empty(lines[0].length(), lines.size(), false, Image.FORMAT_RGBA8)
 	for y in lines.size():

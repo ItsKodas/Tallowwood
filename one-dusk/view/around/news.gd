@@ -11,6 +11,8 @@ const WIDEST := 460.0
 
 # Under this, such as the radio's note.
 var under := 0.0
+# How far the corner reaches from the left. Both can't be wide in a small window.
+var beside := 0.0
 
 var _lines: Array[Dictionary] = []
 
@@ -40,7 +42,7 @@ func covers() -> Array:
 	var out := []
 	var y := maxf(TOP, under + GAP)
 	for line in _lines:
-		var box := Brush.note_size(line.text, WIDEST)
+		var box := Brush.note_size(line.text, minf(WIDEST, size.x - (beside + GAP + Brush.PAD.x) * 2.0))
 		out.append(Rect2(Vector2((size.x - box.x) / 2.0, y).round(), box))
 		y += box.y + GAP
 	return out

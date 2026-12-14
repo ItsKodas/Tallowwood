@@ -87,7 +87,7 @@ func _join() -> void:
 
 
 func _look() -> Dictionary:
-	return {"name": _options.name, "color": "green", "hat": "cap", "pronoun": "she"}
+	return {"name": _options.name, "color": "green", "hat": "cap", "gender": "female", "hair": "bun"}
 
 
 func _port() -> int:

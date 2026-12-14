@@ -20,16 +20,41 @@ func test_the_opening_offers_to_host_or_join(t):
 func test_picking_changes_me_and_is_remembered(t):
 	await start()
 	type_name("Zoë")
-	await press("Purple")
-	await press("Straw hat")
-	await press("she")
-	t.eq(around.screen.look(), {"name": "Zoë", "color": "purple", "hat": "straw", "pronoun": "she"}, "all picked")
+	for words in ["Male", "Female", "Bun", "Pink hair", "No beard", "Clothes", "Straw hat", "Hi-vis", "Purple", "Overalls", "Olive pants"]:
+		await press(words)
+	var wanted := {"name": "Zoë", "gender": "female", "hair": "bun", "hair_color": "pink", "beard": "none", "hat": "straw", "top": "hivis", "color": "purple", "pants": "overalls", "pants_color": "olive"}
+	t.eq(around.screen.look().merged(wanted, true), around.screen.look(), "all picked")
+	var mine: Dictionary = around.screen.look()
 	await press("Host")
-	t.eq(Session.looks.get("Zoë"), {"name": "Zoë", "color": "purple", "hat": "straw", "pronoun": "she"}, "that's who I am")
-	t.eq(Remembered.read(Session.folder).look.hat, "straw", "and next time too")
+	t.eq(Session.looks.get("Zoë"), Looks.clean(mine), "that's who I am")
+	t.eq(Remembered.read(Session.folder).look, Looks.clean(mine), "and next time too")
 	around.open()
 	await press("New")
-	t.eq(around.screen.look().name, "Zoë", "filled in")
+	t.eq(around.screen.look(), mine, "filled in")
+	await finish()
+
+func test_hair_goes_with_the_gender_until_its_picked(t):
+	await start()
+	await press("Male")
+	t.eq(around.screen.look().hair, "short", "his")
+	await press("Female")
+	t.eq(around.screen.look().hair, "ponytail", "hers")
+	await press("Curly")
+	await press("Male")
+	t.eq(around.screen.look().hair, "curly", "mine")
+	await press("Surprise me")
+	t.eq(around.screen.look().gender, "male", "that's not for the dice")
+	await finish()
+
+func test_going_back_keeps_who_i_made(t):
+	await start()
+	type_name("Sam")
+	await press("Female")
+	await press("Long")
+	await press("Back")
+	await press("Co-op")
+	await press("Male")
+	t.eq([around.screen.look().name, around.screen.look().hair], ["Sam", "long"], "still my hair")
 	await finish()
 
 func test_what_goes_wrong_is_said_in_plain_words(t):
@@ -113,6 +138,7 @@ func test_joining_waits_for_the_host(t):
 	await start()
 	var host := await _someone_else_hosting()
 	type_name("Alex")
+	await press("Clothes")
 	await press("Red")
 	around.screen._address.text = "127.0.0.1"
 	await press("Join")

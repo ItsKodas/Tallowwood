@@ -174,16 +174,12 @@ func refresh() -> void:
 
 func _swap(wanted: String) -> void:
 	if screen != null:
-		if screen is Opening:
-			screen.person().queue_free()
 		_main.keys.give_back(screen)
 		remove_child(screen)
 		screen.queue_free()
 	showing = wanted
 	_main.show_title(wanted == "title")
 	screen = _make(wanted)
-	_main.looks_at = Opening.LOOKS_AT if wanted == "opening" else null
-	_main.screen.closer = 2 if wanted == "opening" else 1
 	if screen == null:
 		return
 	add_child(screen)
@@ -233,12 +229,12 @@ func _make(wanted: String) -> Control:
 
 
 func _make_opening() -> Opening:
-	var out := Opening.new(_way, Remembered.read(Session.folder), Session.saved_days(), Session.skipped_days)
+	_main.show_stage()
+	var out := Opening.new(_main.stage, _way, Remembered.read(Session.folder), Session.saved_days(), Session.skipped_days)
 	out.host_pressed.connect(_host)
 	out.join_pressed.connect(_join_typed_address)
 	out.carry_on_pressed.connect(_carry_on)
 	out.back_pressed.connect(_back_to_title)
-	_main.screen.world.add_child(out.person())
 	return out
 
 
@@ -257,6 +253,7 @@ func _process(_delta: float) -> void:
 	if not _is_kept and Session.me != "":
 		news.say(NOT_KEPT, A_MOMENT)
 	news.under = _main.top_note_end()
+	news.beside = _main.corner_end()
 	for card in [screen, _menu]:
 		if card is ChunkyPanel:
 			card.reset_size()

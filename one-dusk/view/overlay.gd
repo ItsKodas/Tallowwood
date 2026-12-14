@@ -7,11 +7,12 @@ extends Control
 const NAME_SIZE := Brush.WORDS
 const INK := Color("2f2848")
 const PAPER := Color("fbf3e2")
-const OUTLINE := Color("17131f")
 const SPEECH_WIDTH := 230.0
 # In small pixels: how long a sign's tail is when it's right above its owner, and the gap left under that.
 const TAIL := 3
 const UNDER_TAIL := 1
+# Parts of one unit of the map, to write on boards in.
+const UNIT := 100.0
 # In small pixels.
 const WORK_BAR := Vector2(17.0, 5.0)
 const WORK_DONE := Color("fbb54a")
@@ -25,8 +26,6 @@ var taken: Array[Rect2] = []
 var _screen: PixelScreen
 var _place: Place
 var _crew: Crew
-var _font: Font
-var _bold := FontVariation.new()
 var _textures := {}
 
 
@@ -34,9 +33,6 @@ func _init(screen: PixelScreen, place: Place, crew: Crew) -> void:
 	_screen = screen
 	_place = place
 	_crew = crew
-	_font = ThemeDB.fallback_font
-	_bold.base_font = _font
-	_bold.variation_embolden = 0.8
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	for picture in DinerSigns.PICTURES:
@@ -107,12 +103,10 @@ func _draw_sign(texture: ImageTexture, rect: Rect2, head: Vector2) -> void:
 
 
 func _draw_name(text: String, at: Vector2) -> void:
-	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x
-	var rect := SignPlaces.find_room(Rect2(at - Vector2(width / 2.0, NAME_SIZE + 4.0), Vector2(width, NAME_SIZE + 4.0)), taken, size)
+	var box := Brush.words_size(text, -1.0, NAME_SIZE)
+	var rect := SignPlaces.find_room(Rect2(at - Vector2(box.x / 2.0, box.y), box), taken, size)
 	taken.append(rect)
-	var line := rect.position + Vector2(0.0, NAME_SIZE)
-	draw_string_outline(_font, line, text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, 8, OUTLINE)
-	draw_string(_font, line, text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, PAPER)
+	Brush.write_edged(self, text, rect.position + Vector2(0.0, Brush.line_up(NAME_SIZE)), PAPER, NAME_SIZE)
 
 
 # Just above the speaker's sign, or beside it near the top of the screen.
@@ -138,12 +132,12 @@ func _draw_boards() -> void:
 func _write_on(lines: PackedStringArray, middle: Vector3, board: Vector2, color: Color, letter_height: float) -> void:
 	var across := _screen.on_screen(middle + Vector3.LEFT) - _screen.on_screen(middle)
 	var down := _screen.on_screen(middle + Vector3.DOWN) - _screen.on_screen(middle)
-	var unit := 100.0
-	draw_set_transform_matrix(Transform2D(across / unit, down / unit, _screen.on_screen(middle)))
-	var font_size := int(minf(letter_height, board.y * 0.84 / lines.size()) * unit)
+	draw_set_transform_matrix(Transform2D(across / UNIT, down / UNIT, _screen.on_screen(middle)))
+	var font := Brush.font()
+	var high := minf(letter_height, board.y * 0.84 / lines.size()) * UNIT
 	for i in lines.size():
-		var width := _bold.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		var fits := minf(font_size, font_size * board.x * 0.92 * unit / width)
-		var y := (i - (lines.size() - 1) / 2.0) * font_size * 1.08 + fits * 0.36
-		draw_string(_bold, Vector2(-board.x * unit / 2.0, y), lines[i], HORIZONTAL_ALIGNMENT_CENTER, board.x * unit, int(fits), color)
+		var width := font.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, PixelFont.DOTS).x
+		var letters := int(minf(high * PixelFont.DOTS / PixelFont.UP, board.x * 0.92 * UNIT * PixelFont.DOTS / width))
+		var y := (i - (lines.size() - 1) / 2.0) * high * 1.08 + letters * PixelFont.TALL / PixelFont.DOTS / 2.0
+		draw_string(font, Vector2(-board.x * UNIT / 2.0, y), lines[i], HORIZONTAL_ALIGNMENT_CENTER, board.x * UNIT, letters, color)
 	draw_set_transform_matrix(Transform2D.IDENTITY)

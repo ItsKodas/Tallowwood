@@ -12,15 +12,38 @@ const TURN_SPEED := 2.6
 # How many units of the map the picture is from top to bottom, and how high its middle is.
 const WHOLE := {"high": 2.45, "middle": 0.8}
 const FACE := {"high": 0.98, "middle": 1.5}
-# How far across they stand.
-const ACROSS := 0.25
+# How much of WHOLE is below their feet, for when it has to show more to fit them in.
+const UNDER := 0.173
+# How many units of the map they need from side to side.
+const WIDE := 1.2
 const FIRST_TURN := 0.45
+const ARROW := """
+....WW.
+...WWW.
+..WWWW.
+.WWWWW.
+..WWWW.
+...WWW.
+....WW."""
+const GLASS := """
+..WWWW...
+.W....W..
+W......W.
+W......W.
+W......W.
+.W....W..
+..WWWWWW.
+.......WW
+........W"""
 
 var figure := Figure.new()
 # -1 or 1 while an arrow's held down.
 var turning := 0.0
 var is_close := false
 
+# The share of the screen that's theirs, from the left. The rest is under what there is to choose.
+var _room := 0.5
+var _buttons: HBoxContainer
 var _world := SubViewport.new()
 var _camera := Camera3D.new()
 var _spinner := Node3D.new()
@@ -54,6 +77,7 @@ func _init() -> void:
 	for child in get_children():
 		if child is Control:
 			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_add_buttons()
 
 
 func _ready() -> void:
@@ -63,7 +87,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_turn += turning * TURN_SPEED * delta
-	var wanted: Dictionary = FACE if is_close else WHOLE
+	var wanted := _wanted()
 	var share := 1.0 - exp(-delta * 9.0)
 	_shown.high = lerpf(_shown.high, wanted.high, share)
 	_shown.middle = lerpf(_shown.middle, wanted.middle, share)
@@ -71,7 +95,7 @@ func _process(delta: float) -> void:
 	_spinner.rotation.y = _shown.turn
 	_camera.size = _shown.high
 	_camera.position = Vector3(0.0, _shown.middle, 0.0) + _camera.basis.z * 6.0
-	_camera.h_offset = (0.5 - ACROSS) * _shown.high * _world.size.x / _world.size.y
+	_camera.h_offset = (0.5 - _room / 2.0) * _shown.high * _world.size.x / _world.size.y
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -87,7 +111,53 @@ func _gui_input(event: InputEvent) -> void:
 		_turn += event.relative.x * TURN_BY_DRAG
 
 
+# For someone new, facing the way they always do at first.
+func start() -> void:
+	turning = 0.0
+	is_close = false
+	_is_dragging = false
+	_turn = FIRST_TURN
+	_shown.turn = FIRST_TURN
+
+
+# Everything left of this is theirs.
+func stand_beside(panel: Control) -> void:
+	_room = clampf(panel.get_global_rect().position.x / get_viewport_rect().size.x, 0.1, 1.0)
+	_buttons.anchor_left = _room / 2.0
+	_buttons.anchor_right = _room / 2.0
+	_fit()
+
+
+# In a narrow window the whole of them has to be smaller to fit.
+func _wanted() -> Dictionary:
+	if is_close:
+		return FACE
+	var high := maxf(WHOLE.high, WIDE * _world.size.y / (_world.size.x * _room))
+	return {"high": high, "middle": high * (0.5 - UNDER)}
+
+
+func _add_buttons() -> void:
+	var turns := []
+	for way in [-1.0, 1.0]:
+		var button := ChunkyButton.new([{"picture": Creator.drawn(ARROW, way > 0.0)}])
+		button.tooltip_text = "Turn around. You can drag them too"
+		button.button_down.connect(func(): turning = way)
+		button.button_up.connect(func(): turning = 0.0)
+		turns.append(button)
+	var closer := ChunkyButton.new([{"picture": Creator.drawn(GLASS)}], func(): is_close = not is_close)
+	closer.tooltip_text = "Closer, or all of them"
+	_buttons = Chunky.row([turns[0], closer, turns[1]], 10)
+	_buttons.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_buttons.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_buttons.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_buttons.offset_bottom = -18.0
+	_buttons.offset_top = -18.0
+	add_child(_buttons)
+
+
 func _fit() -> void:
+	if not is_inside_tree():
+		return
 	var window := Vector2(get_window().size)
 	var each := TitleView.size_of_each(window)
 	var unit := each * get_viewport_rect().size.y / window.y
@@ -101,7 +171,7 @@ func _fit() -> void:
 		layer.rect.size = Vector2(cells.x, high) * unit
 		layer.rect.material.set_shader_parameter("each", float(each))
 		layer.rect.material.set_shader_parameter("cells", Vector2(cells.x, high))
-		layer.rect.material.set_shader_parameter("gone", float((layer.behind - roundi(cells.x * ACROSS)) * each))
+		layer.rect.material.set_shader_parameter("gone", float((layer.behind - roundi(cells.x * _room / 2.0)) * each))
 	_world.size = cells
 	_picture.size = Vector2(cells) * unit
 

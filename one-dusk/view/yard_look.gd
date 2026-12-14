@@ -23,6 +23,9 @@ const GRAVEL := Color("a98a78")
 const FRESH_GRAVEL := Color("bf9f86")
 const SHIRTS := [Color("b1bab6"), Color("c0b572"), Color("9b8bb0"), Color("b39d8c"), Color("83929a"), Color("97985c")]
 const HATS := ["cap", "none", "straw", "none", "bucket", "none"]
+# How far along the choices each next stranger is, so they don't all change together.
+const STRIDES := {"skin": 5, "hair": 2, "hair_color": 3, "beard": 3, "top": 1, "pants": 3, "pants_color": 5}
+const LONGER := ["long", "ponytail", "bun", "curly", "short"]
 const DINER_SIZE := 0.92
 const MARK_EDGE := Color("2f2848")
 const MARK_PARTS := 14
@@ -218,10 +221,23 @@ func _finish_up(diner: Dictionary) -> void:
 		diner.busy_until = maxf(diner.busy_until, _time + WAITS_FOR_NEWS_SECONDS)
 
 
+# The same for everyone playing, because it only depends on the number.
+static func stranger(id: int) -> Dictionary:
+	var out := Looks.clean({})
+	out.gender = Looks.CHOICES.gender[id % 2]
+	out.hat = HATS[id / 2 % HATS.size()]
+	for field in STRIDES:
+		out[field] = Looks.CHOICES[field][id * STRIDES[field] / 2 % Looks.CHOICES[field].size()]
+	if out.gender == "female":
+		out.beard = "none"
+		out.hair = LONGER[id / 2 % LONGER.size()]
+	return out
+
+
 func _add_diner(diner: Dictionary, view: Dictionary) -> void:
 	var person := Person.new()
 	person.scale = Vector3.ONE * DINER_SIZE
-	person.wear(SHIRTS[diner.id % SHIRTS.size()], HATS[diner.id / 2 % HATS.size()])
+	person.wear(stranger(diner.id), SHIRTS[diner.id % SHIRTS.size()])
 	add_child(person)
 	var together: Array = view.yard.diners.filter(func(d): return d.vehicle == diner.vehicle).map(func(d): return d.id)
 	var vehicle: Dictionary = view.yard.vehicles.filter(func(v): return v.id == diner.vehicle)[0]

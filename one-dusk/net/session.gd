@@ -201,7 +201,7 @@ func ask(action: String, args := {}) -> void:
 		_link.send([Link.HOST], "request", request)
 
 
-# Color, hat and pronoun. The name stays, because it's who they are in the world.
+# Everything but the name. That stays, because it's who they are in the world.
 func change_look(look: Dictionary) -> void:
 	if is_host():
 		_set_look(me, look)

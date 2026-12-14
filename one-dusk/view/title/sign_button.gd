@@ -42,3 +42,7 @@ func _board(fill: Color, ink: Color) -> ImageTexture:
 	var letters := words.to_upper()
 	SignLetters.write(image, letters, (CELLS - Vector2i(SignLetters.width(letters, LETTER, GAP), LETTER.y)) / 2, LETTER, GAP, THICK, ink)
 	return ImageTexture.create_from_image(image)
+
+
+func _make_custom_tooltip(for_text: String) -> Object:
+	return Brush.tip(for_text)

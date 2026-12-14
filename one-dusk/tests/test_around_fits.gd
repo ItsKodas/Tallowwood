@@ -56,7 +56,7 @@ func check(t, what: String) -> void:
 		if control.is_visible_in_tree() and not control.is_queued_for_deletion() and control.size != Vector2.ZERO:
 			t.ok(room.encloses(control.get_global_rect()), "%s: a %s at %s fits" % [what, control.get_class(), control.get_global_rect()])
 	for button in buttons().values():
-		if button is JobCard:
+		if button is JobCard or button is PickButton:
 			continue
 		var wants: Vector2 = Brush.new(button).line_size(button.parts)
 		t.ok(button.size.x >= wants.x and button.size.y >= wants.y, "%s: room for %s" % [what, button.parts])
@@ -79,7 +79,7 @@ func test_every_screen_fits_every_window(t):
 		await finish()
 
 func _is_status_whole() -> bool:
-	var status: Label = around.screen._status
+	var status: PixelLabel = around.screen._status
 	return Brush.words_size(status.text, -1.0, Brush.WORDS + 2).x <= status.size.x
 
 func _check_opening(t, size: String) -> void:
@@ -90,17 +90,31 @@ func _check_opening(t, size: String) -> void:
 		around.open()
 		await press(words)
 		check(t, "%s %s" % [size, words])
+		_check_stage(t, "%s %s" % [size, words])
+		await press("Clothes")
+		check(t, "%s %s, clothes" % [size, words])
 	var days := range(5).map(func(i): return {"evening": 2, "day": 5 - i, "over": true, "players": LONGEST, "saved_at": 1.0e9})
 	var skipped := range(3).map(func(i): return {"evening": 1, "day": i + 1, "why": "old version"})
-	var opening := Opening.new(Opening.LOAD, {"look": Looks.clean({"name": "W".repeat(16)}), "address": "255.255.255.255"}, days, skipped)
+	var opening := Opening.new(main.stage, Opening.LOAD, {"look": Looks.clean({"name": "W".repeat(16)}), "address": "255.255.255.255"}, days, skipped)
 	around._swap("")
+	main.show_stage()
 	around.screen = opening
 	around.showing = "opening"
 	around.add_child(opening)
-	main.screen.world.add_child(opening.person())
 	await frames(3)
 	check(t, size + " days to carry on from")
+	_check_stage(t, size + " days")
 	t.eq(buttons().size(), 6, size + " five days and Back")
+
+# There's room for all of me, and nothing's over the buttons that turn me.
+func _check_stage(t, what: String) -> void:
+	var stage := main.stage
+	var buttons_at := stage._buttons.get_global_rect()
+	t.ok(Rect2(Vector2.ZERO, stage.size).encloses(buttons_at), what + ": the turning buttons are on the window")
+	for child in around.screen.get_children():
+		t.ok(not child.get_global_rect().intersects(buttons_at), what + ": and in the clear")
+	var shown := stage._wanted().high * stage.size.x / stage.size.y as float
+	t.ok(shown * stage._room >= Stage.WIDE - 0.01, what + ": all of me shows")
 
 func _check_playing(t, size: String) -> void:
 	for me in [LONGEST[0], LONGEST[5]]:

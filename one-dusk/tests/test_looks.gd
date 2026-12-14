@@ -36,7 +36,7 @@ func test_only_known_choices(t):
 
 func test_a_clean_look_has_every_field_and_nothing_else(t):
 	for look in [{}, null, 5, {"name": "Sam", "token": "secret", "size": 90}, {1: 2}]:
-		t.eq(Looks.clean(look).keys(), ["name", "color", "hat", "pronoun"], "%s" % [look])
+		t.eq(Looks.clean(look).keys(), ["name"] + Looks.CHOICES.keys(), "%s" % [look])
 
 func test_second_sam_gets_a_number(t):
 	t.eq(Looks.unused_name("Sam", []), "Sam", "first")
@@ -71,3 +71,31 @@ func test_shirts_look_different(t):
 	t.ok(PlainLook.PEOPLE.pink.get_luminance() > PlainLook.PEOPLE.red.get_luminance() + 0.35, "pink is much paler than red")
 	for color in ["pink", "red"]:
 		t.ok(PlainLook.PEOPLE[color].to_html(false) in Palette.COLORS, "%s is in the picture's colors" % color)
+
+func test_every_choice_has_a_color_to_be(t):
+	for kind in [["skin", PlainLook.SKINS], ["hair_color", PlainLook.HAIR], ["color", PlainLook.PEOPLE], ["pants_color", PlainLook.PANTS]]:
+		for choice in Looks.CHOICES[kind[0]]:
+			t.ok(kind[1].has(choice), "%s %s" % [kind[0], choice])
+
+func test_a_surprise_is_always_a_whole_look(t):
+	for i in 40:
+		for gender in Looks.CHOICES.gender:
+			var look := Looks.surprise(gender)
+			t.eq([look.gender, Looks.clean(look.merged({"name": "Sam"}))], [gender, {"name": "Sam"}.merged(look)], "known choices")
+
+# Everyone in the yard, up close and from afar, in everything there is.
+func test_everything_can_be_worn(t):
+	var person := Person.new()
+	var figure := Figure.new()
+	for field in Looks.CHOICES:
+		for choice in Looks.CHOICES[field]:
+			for gender in Looks.CHOICES.gender:
+				var look := Looks.clean({"gender": gender, field: choice})
+				person.wear(look)
+				figure.wear(look)
+				t.ok(Faces.of(look).get_size() == Vector2.ONE * (IconPictures.SIZE + 2), "%s %s" % [field, choice])
+				t.ok(person._torso.mesh.get_surface_count() > 0 and figure._parts.head.mesh.get_surface_count() > 0, "%s %s is there" % [field, choice])
+	person.free()
+	figure.free()
+	Blocks.kept.clear()
+	Icons.kept.clear()

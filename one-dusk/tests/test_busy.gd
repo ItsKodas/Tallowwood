@@ -62,7 +62,7 @@ func test_dropping_out_or_leaving_midway(t):
 
 func test_the_crate_goes_down_on_the_board_while_chopping(t):
 	var person := Person.new()
-	person.wear(Color.RED, "cap")
+	person.wear(Looks.clean({"hat": "cap"}))
 	person.hold(BoxMesh.new(), true, false)
 	person.stand_at(Vector2.ONE, 0.0, 0.1)
 	var up := person.above_head().y

@@ -10,11 +10,12 @@ func test_the_title_is_up_first_and_new_starts_a_game(t):
 	t.ok(road_sign("New") != null and road_sign("Load") != null and road_sign("Co-op") != null, "three buttons")
 	await press("New")
 	t.eq(around.showing, "opening", "who I am next")
-	t.ok(not main.title.visible and main._overlay.visible, "the stop again")
+	t.ok(not main.title.visible and main.stage.visible and not main._overlay.visible, "beside the highway")
 	t.ok(buttons().Start.is_main and not buttons().has("Join"), "only one way on")
 	type_name("Sam")
 	await press("Start")
 	t.eq([around.showing, Session.is_host()], ["lobby", true], "and I'm in")
+	t.ok(not main.stage.visible and main._overlay.visible, "at the stop")
 	await finish()
 
 func test_co_op_hosts_or_joins(t):
@@ -101,16 +102,21 @@ func test_esc_goes_back_even_while_typing(t):
 	t.eq(around.showing, "title", "back")
 	await finish()
 
-func test_the_stop_is_not_drawn_behind_the_title(t):
+func test_the_stop_is_not_drawn_behind_the_title_or_the_opening(t):
 	await start(Vector2i(1280, 720), true)
 	await frames(WarmUp.FRAMES + 3)
 	t.eq(main.screen.world.render_target_update_mode, SubViewport.UPDATE_DISABLED, "resting")
+	t.ok(not main.stage.visible, "and nor is where I'm made")
 	await press("New")
 	await frames(2)
-	t.eq(main.screen.world.render_target_update_mode, SubViewport.UPDATE_ALWAYS, "drawn again")
+	t.eq(main.screen.world.render_target_update_mode, SubViewport.UPDATE_DISABLED, "still resting")
 	var was: float = main.title.road.gone
 	await frames(3)
 	t.eq(main.title.road.gone, was, "and the highway waits its turn")
+	type_name("Sam")
+	await press("Start")
+	await frames(2)
+	t.eq(main.screen.world.render_target_update_mode, SubViewport.UPDATE_ALWAYS, "drawn again")
 	await finish()
 
 func test_small_pixels_stay_whole_in_every_window(t):

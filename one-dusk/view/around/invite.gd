@@ -76,5 +76,5 @@ static func copy_button(text: String, what: Callable) -> ChunkyButton:
 	return out
 
 
-static func _small(text: String, color := Chunky.FAINT) -> Label:
+static func _small(text: String, color := Chunky.FAINT) -> PixelLabel:
 	return Chunky.paragraph(text, WIDTH, Brush.WORDS - 1, color)

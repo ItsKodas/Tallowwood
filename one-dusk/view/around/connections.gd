@@ -44,6 +44,6 @@ func _show() -> void:
 	for player in Session.looks:
 		var name := Chunky.label(player + (" (you)" if player == Session.me else ""))
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name.clip_text = true
+		name.can_trim = true
 		var how := delay(player)
 		_rows.add_child(Chunky.row([name, Chunky.label(how.text, Brush.WORDS, how.color)]))

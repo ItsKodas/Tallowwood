@@ -38,3 +38,7 @@ func _draw() -> void:
 		brush.box(Rect2(Vector2.ZERO, size), Strip.HIGHLIGHT if button_pressed else Brush.DARK)
 	var texture := Icons.texture(picture)
 	brush.picture(texture, ((size - texture.get_size() * brush.each) / 2.0).round())
+
+
+func _make_custom_tooltip(for_text: String) -> Object:
+	return Brush.tip(for_text)

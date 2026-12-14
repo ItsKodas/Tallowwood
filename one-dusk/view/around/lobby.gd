@@ -28,13 +28,13 @@ func _init() -> void:
 	_share.tooltip_text = "Gives a job to everyone without one"
 	_practice.tooltip_text = "Five minutes to try things. Nothing counts."
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status.clip_text = true
-	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status.can_trim = true
+	_status.is_edged = true
+	_early_test.is_edged = true
 	_cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	_top = Chunky.row([_status, _share, _start, _practice])
 	_top.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_early_test.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_early_test.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_early_test.side = HORIZONTAL_ALIGNMENT_CENTER
 	_bar = Chunky.stack([_top, _cards, _early_test], int(GAP))
 	_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE, int(MARGIN))
 	_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN

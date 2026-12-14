@@ -13,13 +13,6 @@ const FAR := 110.0
 const BACKDROP_AWAY := 105.0
 
 var world := SubViewport.new()
-# How many times closer than usual. A whole number, so cells stay whole pixels.
-var closer := 1:
-	set(value):
-		closer = value
-		if is_inside_tree():
-			_fit()
-
 # Nothing is drawn while something else covers all of it.
 var rests := false:
 	set(value):
@@ -102,7 +95,7 @@ func _fit() -> void:
 	var window := get_window().size
 	var small := Vector2i((Vector2(window) / SHRINK).ceil()) + Vector2i.ONE * SPARE * 2
 	world.size = small.max(Vector2i.ONE * 16)
-	_each_unit = Iso.pixels_per_unit(window.y / SHRINK) * closer
+	_each_unit = Iso.pixels_per_unit(window.y / SHRINK)
 	_camera.size = world.size.y / _each_unit
 	for layer in [_rain, _finish]:
 		layer.size = world.size

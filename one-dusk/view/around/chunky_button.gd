@@ -58,5 +58,5 @@ func _make_custom_tooltip(for_text: String) -> Object:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_TRANSFORM_CHANGED and Brush.pixel_font != null:
+	if what == NOTIFICATION_TRANSFORM_CHANGED:
 		queue_redraw()
