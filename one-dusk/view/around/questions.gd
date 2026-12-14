@@ -11,7 +11,7 @@ const DEPENDED_ON := "Who did tonight depend on most?"
 const WHAT_THEY_DID := "What did %s do?"
 const NOTHING_TO_DO := "Did you spend time with nothing to do?"
 const CHOICES := {"no": "No", "a bit": "A bit", "a lot": "A lot"}
-const CAN_READ := "%s can read these afterwards."
+const CAN_READ := "%s can read these afterwards, and they have your name on them."
 const I_CAN_READ := "You can read everyone's afterwards."
 
 # Like PrivateAnswers.ANSWERS, with only what's been answered.

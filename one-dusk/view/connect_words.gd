@@ -18,7 +18,9 @@ const CANT_CARRY_ON := "That day won't open on this PC. Pick another, or press H
 const FIREWALL_HELP := "If you missed the firewall question"
 const NOBODY_YET := "Friends can't reach you? See \"%s\" in the guide." % FIREWALL_HELP
 const IN_THE_HOUSE := "Only for someone in the same house: %s"
-const INVITATION := "We're at the truck stop. Turn on %s, open One Dusk, paste %s beside Join, and press Join."
+# What the game keeps, said before anyone plays. %s is whoever reads it: "I'll", "you'll" or "Sam will".
+const EARLY_TEST := "This is an early test. The game notes what each of us does and when, and asks a few questions at the end. Only %s read it."
+const INVITATION := "We're at the truck stop. Turn on %s, open One Dusk, paste %s beside Join, and press Join. %s"
 
 
 static func rating(delay_msec: int) -> String:
@@ -33,7 +35,7 @@ static func length(seconds: int) -> String:
 
 # What the Copy button copies, for a friend. address is one of PcAddresses.sorted().
 static func invitation(address: Dictionary) -> String:
-	return INVITATION % [address.from if address.from in [PcAddresses.RADMIN, PcAddresses.TAILSCALE] else "your VPN", address.address]
+	return INVITATION % [address.from if address.from in [PcAddresses.RADMIN, PcAddresses.TAILSCALE] else "your VPN", address.address, EARLY_TEST % "I'll"]
 
 
 # What went wrong and what to try. Anything unknown is shown as it came.

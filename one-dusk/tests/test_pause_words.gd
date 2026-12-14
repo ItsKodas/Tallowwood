@@ -20,6 +20,10 @@ func hungry(count: int) -> Array:
 func test_a_good_night(t):
 	t.eq(PauseWords.lines(night({"plates": plates(["hit", "hit", "hit"])})), ["3 plates went out.", "Every one hit the spot.", "Nobody went hungry."], "all well")
 
+# Whoever sent a plate back left without eating.
+func test_a_plate_sent_back_is_someone_hungry(t):
+	t.ok(not PauseWords.lines(night({"plates": plates(["hit", "refused", "refused"])})).has("Nobody went hungry."), "two of them did")
+
 func test_a_mixed_night(t):
 	var lines := PauseWords.lines(night({
 		"plates": plates(["hit", "flawed cold", "flawed cold", "miss", "refused"]), "left_hungry": hungry(2),
@@ -76,5 +80,7 @@ func test_a_hint_about_tomorrow(t):
 	t.eq(PauseWords.tomorrow(view), "Tomorrow: a scorcher, and plenty after something fresh.", "the biggest group")
 	view.forecast.guess.hearty = 5
 	t.eq(PauseWords.tomorrow(view), "Tomorrow: a scorcher, and plenty after a big feed or something fresh.", "two as big")
+	view.forecast.guess.mild = 5
+	t.eq(PauseWords.tomorrow(view), "Tomorrow: a scorcher.", "three as big says nothing about who")
 	view.forecast.guess = {}
 	t.eq(PauseWords.tomorrow(view), "", "nothing once there's no tomorrow")

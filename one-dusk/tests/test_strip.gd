@@ -265,3 +265,10 @@ func test_the_highlight_never_slides_onto_the_bell(t):
 	t.eq(mine.highlighted().group, "dishes", "and then on what to make")
 	mine.free()
 	Session.me = ""
+
+# A little truck on its own doesn't look like an order.
+func test_an_order_sits_on_a_ticket(t):
+	t.ok(Strip.is_order({"key": "ticket:21"}), "a ticket")
+	t.ok(not Strip.is_order({"key": "plate:21"}), "a plate")
+	t.ok(not Strip.is_order({"key": "diner:21"}), "someone at their truck")
+	t.ok(IconPictures.SMALL.has("ticket"), "a small ticket to sit on")

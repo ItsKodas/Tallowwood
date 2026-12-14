@@ -43,6 +43,10 @@ func test_the_real_guide_points_at_parts_it_has(t):
 		t.ok(guide.contains("\n## %s\n" % part), "has it: " + part)
 		t.ok(guide.contains("\"%s\"" % part), "points at it: " + part)
 
+func test_the_real_guide_says_what_the_game_notes(t):
+	var guide := FileAccess.get_file_as_string("res://HOW-TO-JOIN.md")
+	t.eq(guide.split("\n\n")[1], ConnectWords.EARLY_TEST % "I'll", "before anything else")
+
 # Leaving or stopping first would lose some of the results.
 func test_the_real_guide_copies_the_results_before_anyone_leaves(t):
 	var guide := FileAccess.get_file_as_string("res://HOW-TO-JOIN.md")

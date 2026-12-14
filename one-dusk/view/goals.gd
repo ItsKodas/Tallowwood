@@ -183,8 +183,8 @@ static func _plan(view: Dictionary, me: String, jobs: Array) -> Dictionary:
 static func _thats_it(view: Dictionary, mine: Dictionary) -> String:
 	if view.phase == "practice":
 		return "That's practice done."
-	if view.evening == 1 and view.day == Tuning.LAST_DAY and view.last_day == Tuning.LAST_DAY and mine.get("due", "") != PrivateAnswers.QUESTIONS:
-		return "That's day %d done." % view.day
+	if view.evening == 1 and view.last_day == Tuning.LAST_DAY and mine.get("due", "") != PrivateAnswers.QUESTIONS:
+		return "That's day %d done." % view.last_day
 	return "That's the evening done. A few questions next."
 
 

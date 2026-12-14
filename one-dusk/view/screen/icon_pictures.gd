@@ -376,16 +376,16 @@ wwoooooooww
 ..SSSSSSS..
 ...........""",
 	"roll": """
-...........
-...ooooo...
-.oocoocooo.
-ooooooooooo
-ooooooooooo
-lglgglglggl
-BBBBBBBBBBB
-rrBBrrBBrrr
-ooooooooooo
-.YYYYYYYYY.
+........oo.
+......ocooo
+....ocooolo
+...ooooglBo
+.ocooogBBoo
+oooolgBroo.
+ooolBBBooY.
+oogBroooY..
+ooBoooYY...
+.oooYY.....
 ...........""",
 	"salad": """
 ....g......
@@ -788,6 +788,20 @@ www....
 www...w
 .wwwww.
 ..www..""",
+	"ticket": """
+wwwwwwwwwww
+wwwwwwwwwww
+wwwwwwwwwww
+wwwwwwwwwww
+wwwwwwwwwww
+wwwwwwwwwww
+wwwwwwwwwww
+wwwwwwwwwww
+wwwwwwwwwww
+wwwwwwwwwww
+wwwwwwwwwww
+wwwwwwwwwww
+w.ww.w.ww.w""",
 	"tomato": """
 ...G.....
 ..gGgrr..
@@ -852,13 +866,14 @@ oorrrrroo
 wwwwwwwww
 .SSSSSSS.""",
 	"roll": """
-..ooooo..
-.ococooo.
-ooooooooo
-lgglglggl
-BBBBBBBBB
-ooooooooo
-.YYYYYYY.""",
+......oo.
+....ocooo
+..ocoogBo
+.ooolgBoo
+ooogBBooY
+oogBBooY.
+ooBooYY..
+.ooYY....""",
 	"salad": """
 ...g..g..
 .glggrgg.

@@ -4,7 +4,7 @@ extends RefCounted
 # The small cards after the last day: the private vote, how it went, waiting, and thanks.
 
 const WIDTH := 400.0
-const VOTE := "One more day together?"
+const VOTE := "Play another day?"
 const PRIVATE := "Nobody sees who said what."
 const WAITING := "Your answer's in. Waiting for the others."
 const ANOTHER := "One more day it is!"
@@ -21,8 +21,8 @@ const REPORT := "The report has what people wrote, so open it when nobody can se
 
 
 static func vote() -> ChunkyPanel:
-	var yes := ChunkyButton.new([{"words": "Yes, one more"}], Session.answer_another_day.bind(true))
-	var no := ChunkyButton.new([{"words": "No, I'm done"}], Session.answer_another_day.bind(false))
+	var yes := ChunkyButton.new([{"words": "Yes"}], Session.answer_another_day.bind(true))
+	var no := ChunkyButton.new([{"words": "No"}], Session.answer_another_day.bind(false))
 	return _card(VOTE, PRIVATE, [yes, no])
 
 

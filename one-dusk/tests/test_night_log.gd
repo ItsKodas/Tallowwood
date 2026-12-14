@@ -308,33 +308,46 @@ func test_a_crew_of_any_size_gets_a_page(t):
 
 # What it says.
 
-func test_report_flags_one_star(t):
+# With four answers, names at random look like a good spread four times in five.
+func test_the_page_starts_with_the_main_question(t):
+	three_days()
+	answer("Alex", "Jo"); answer("Jo", "Kit"); answer("Robin", "Jo"); answer("Kit", "")
+	notes.note_vote(1, 3, "yes", false, world.state)
+	var text := page()
+	var signs := text.split("\n\n")[1].split("\n")
+	t.eq(signs[0], "THE MAIN QUESTION: not counted yet. Did people talk about each other's work without being asked? The mark is 5 remarks from 3 people.", "first")
+	has(t, text, "Named: Jo 2, Kit 1, Nobody 1")
+	has(t, text, "1 of the other 4 wanted another day")
+	has(t, text, "Nothing to do: a bit 0, a lot 0")
+	has(t, text, "Four answers are too few to prove anything. Use them to decide what to ask people.")
+	lacks(t, text, "GOOD SIGN")
+	lacks(t, text, "BAD SIGN")
+
+func test_report_gives_the_count_for_one_star(t):
 	three_days()
 	for player in ["Alex", "Jo", "Robin"]:
 		answer(player, "Kit")
 	answer("Kit", "Alex")
 	answer("Sam", "Jo")
 	var text := page()
-	has(t, text, "BAD SIGN    Kit was named by 3 of the 4")
-	lacks(t, text, "GOOD SIGN   Nobody was named by more than half")
-
-func test_report_sees_a_good_spread(t):
-	three_days()
-	answer("Alex", "Kit"); answer("Jo", "Kit"); answer("Robin", "Alex"); answer("Kit", "Jo")
-	var text := page()
-	has(t, text, "GOOD SIGN   3 different people were named")
-	has(t, text, "GOOD SIGN   Nobody was named by more than half", "two of four is only half")
-	lacks(t, text, "BAD SIGN    Kit")
+	has(t, text, "Named: Kit 3, Alex 1")
+	lacks(t, text, "BAD SIGN")
+	lacks(t, text, "You were hosting", "Kit wasn't")
 
 func test_report_when_everyone_names_the_same_person_or_nobody(t):
 	three_days()
 	for player in ["Alex", "Jo", "Kit", "Robin"]:
 		answer(player, "Sam")
 	has(t, page(), "BAD SIGN    Everyone named Sam")
+	has(t, page(), "You were hosting and already know the game, so that may be why. Read what they wrote.", "Sam's the host")
 	three_days()
 	for player in ["Alex", "Jo", "Kit", "Robin"]:
 		answer(player, "")
-	has(t, page(), "BAD SIGN    Nobody was named")
+	has(t, page(), "BAD SIGN    Most people said Nobody")
+	lacks(t, page(), "You were hosting", "not Sam")
+	three_days()
+	answer("Alex", ""); answer("Jo", ""); answer("Kit", "Jo"); answer("Robin", "Jo")
+	lacks(t, page(), "BAD SIGN", "half isn't most")
 
 func test_too_few_answers_to_tell(t):
 	three_days({"Sam": "cook", "Alex": "grower"})
@@ -351,8 +364,8 @@ func test_owner_left_out_of_score(t):
 	notes.note_vote(0, 4, "yes", false, world.state)
 	var text := page()
 	lacks(t, text, "Kit was named by")
-	has(t, text, "Only 2 different people were named")
-	has(t, text, "Nobody else wanted another day", "the owner's yes doesn't count")
+	has(t, text, "Named: Alex 2, Kit 2")
+	has(t, text, "0 of the other 4 wanted another day", "the owner's yes doesn't count")
 	var split := text.split("YOUR OWN ANSWERS")
 	t.eq(split.size(), 2, "a part of its own")
 	for mine in ["kept my fire going", "owner remembers"]:
@@ -378,16 +391,23 @@ func test_the_page_keeps_what_was_private_private(t):
 	has(t, text, "Robin", "still listed")
 	has(t, text, "Didn't answer: Sam, Kit, Robin")
 
-func test_waiting_around_is_a_bad_sign(t):
+func test_waiting_around_is_counted(t):
 	three_days()
 	answer("Alex", "Kit", {"nothing_to_do": "a lot"}); answer("Jo", "Kit", {"nothing_to_do": "a bit"})
 	var text := page()
-	has(t, text, "BAD SIGN    1 person said they had nothing to do a lot of the time")
+	has(t, text, "Nothing to do: a bit 1, a lot 1")
 	has(t, text, "no: 0, a bit: 1, a lot: 1")
 	has(t, text, "ASK THEM    Long gaps for more than half the time: Alex, Jo, Kit, Robin", "measured, which isn't proof")
+	has(t, text, "Expect nearly everyone to be named here", "so nobody takes it as a fault")
+
+# It counts chores too, so a Yard Boss gets ninety and a Grower fifteen.
+func test_the_job_column_does_not_invite_ranking(t):
 	three_days()
-	answer("Alex", "Kit"); answer("Jo", "Kit", {"nothing_to_do": "a bit"})
-	has(t, page(), "GOOD SIGN   Nobody else said they had nothing to do a lot of the time")
+	var text := page()
+	lacks(t, text, "Choices")
+	lacks(t, text, "choices")
+	has(t, text, "Job actions")
+	has(t, text, "don't compare people by it")
 
 func test_rising_takings_prove_nothing(t):
 	three_days()

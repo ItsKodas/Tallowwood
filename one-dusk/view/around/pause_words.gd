@@ -11,6 +11,8 @@ const TROUBLE := {
 }
 const ONE_MISS := "One wasn't what they were after."
 const LEAST_LINES := 3
+# A hint about tomorrow with more crowds than this in it says nothing.
+const MOST_CROWDS := 2
 # To fill up with on a night when there's little to say.
 const KIND := ["The kettle's on.", "The lights are still up."]
 
@@ -21,7 +23,7 @@ static func lines(night: Dictionary) -> Array:
 	if not results.is_empty():
 		out.append(_hits(results.count("hit"), results.size()))
 	out.append(_trouble(results))
-	out.append(_missed(night.left_hungry.size(), night.drove_on.reduce(func(sum, vehicle): return sum + vehicle.diners, 0), results.is_empty()))
+	out.append(_missed(night.left_hungry.size(), night.drove_on.reduce(func(sum, vehicle): return sum + vehicle.diners, 0), not results.is_empty() and not results.has("refused")))
 	if not night.patches.is_empty():
 		out.append("%s fixed." % _count(night.patches.size(), "loose tray board", "loose tray boards"))
 	out = out.filter(func(line): return line != "")
@@ -35,7 +37,10 @@ static func tomorrow(view: Dictionary) -> String:
 		return ""
 	var wants := guess.keys().filter(func(want): return guess[want] == guess.values().max())
 	var weather: String = ForecastWords.WEATHER[view.forecast.weather]
-	return "Tomorrow: %s, and plenty after %s." % [weather.left(1).to_lower() + weather.substr(1), PlainList.of(wants.map(func(want): return ForecastWords.AFTER[want]), "or")]
+	weather = weather.left(1).to_lower() + weather.substr(1)
+	if wants.size() > MOST_CROWDS:
+		return "Tomorrow: %s." % weather
+	return "Tomorrow: %s, and plenty after %s." % [weather, PlainList.of(wants.map(func(want): return ForecastWords.AFTER[want]), "or")]
 
 
 static func _hits(hits: int, plates: int) -> String:
@@ -55,14 +60,15 @@ static func _trouble(results: Array) -> String:
 	return ONE_MISS if worst == "miss" and results.count(worst) == 1 else TROUBLE[worst] % _number(results.count(worst))
 
 
-static func _missed(hungry: int, drove_on: int, is_empty: bool) -> String:
+# Whoever sends a plate back leaves without eating, so then it isn't true that everyone ate.
+static func _missed(hungry: int, drove_on: int, everyone_ate: bool) -> String:
 	if hungry > 0 and drove_on > 0:
 		return "%s left hungry, and %d drove on without a park." % [_count(hungry, "person", "people"), drove_on]
 	if hungry > 0:
 		return "%s left hungry." % _count(hungry, "person", "people")
 	if drove_on > 0:
 		return "%s drove on without a park." % _count(drove_on, "person", "people")
-	return "" if is_empty else "Nobody went hungry."
+	return "Nobody went hungry." if everyone_ate else ""
 
 
 static func _count(how_many: int, one: String, more: String) -> String:

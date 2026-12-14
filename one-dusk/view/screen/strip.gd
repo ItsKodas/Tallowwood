@@ -271,7 +271,11 @@ func _first(items: Array[Dictionary]) -> int:
 
 # Who is on this ticket, if it is one.
 func _on_it(item: Dictionary) -> Array:
-	return tickets.get(Stations.number_in(item.key), []) if item.key.begins_with("ticket:") else []
+	return tickets.get(Stations.number_in(item.key), []) if is_order(item) else []
+
+
+static func is_order(item: Dictionary) -> bool:
+	return item.key.begins_with("ticket:")
 
 
 func _others_on(item: Dictionary) -> Array:
@@ -334,6 +338,9 @@ func _draw() -> void:
 		var room: Rect2 = laid_out.cells[i]
 		if i == _chosen:
 			draw_rect(room, JUST_DONE if _done > 0.0 else HIGHLIGHT)
+		if is_order(_items[i]):
+			var ticket := Icons.small("ticket")
+			brush.picture(ticket, room.get_center() - ticket.get_size() * brush.each / 2.0)
 		var texture := Icons.texture(_items[i].icon)
 		brush.picture(texture, room.get_center() - texture.get_size() * brush.each / 2.0, CANT if _items[i].main.is_empty() and not _items[i].is_on else Color.WHITE)
 		_draw_marks(brush, _items[i], room)

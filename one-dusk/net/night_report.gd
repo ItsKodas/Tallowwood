@@ -4,17 +4,19 @@ extends RefCounted
 # The owner's page about an evening, made from a NightLog file. Signs come first, then what they're based on.
 # What people wrote is shown without saying who wrote it.
 
-const GOOD := "GOOD SIGN   "
+const MAIN_QUESTION := "THE MAIN QUESTION: not counted yet. Did people talk about each other's work without being asked? The mark is 5 remarks from 3 people."
+const TOO_FEW := "%s answers are too few to prove anything. Use them to decide what to ask people."
+const HOW_FEW := {3: "Three", 4: "Four", 5: "Five"}
+const HOST_NAMED := "You were hosting and already know the game, so that may be why. Read what they wrote."
 const BAD := "BAD SIGN    "
-const NOT_YET := "NOT YET     "
+const COUNT := "COUNT       "
 const ASK := "ASK THEM    "
 const UNSURE := "CAN'T TELL  "
 const ENOUGH_ANSWERS := 3
-const ENOUGH_NAMES := 3
 const TOO_MUCH_WAITING := 0.5
 const JOBS := {"grower": "Grower", "cook": "Cook", "fire": "Fire", "builder": "Builder", "yard_boss": "Yard Boss"}
-# The decisions, as against carrying, plating and serving, which anyone does.
-const CHOICES := {
+# Everything besides carrying, plating and serving. It's chores as well as decisions, so more isn't better.
+const JOB_ACTIONS := {
 	"pick": "picked", "chop": "chopped", "open_crock": "opened the crock", "set_board": "set the board", "bell": "rang the bell",
 	"load_pot": "filled a pot", "pull_pot": "emptied a pot", "lid": "lid on or off", "stir": "stirred",
 	"lay_fire": "laid a fire", "light": "lit a fire", "feed": "fed a fire", "build": "built", "buy": "bought planks", "patch": "patched a tray",
@@ -129,49 +131,45 @@ static func _heading(evening: Dictionary) -> Array:
 
 
 static func _signs(evening: Dictionary) -> Array:
-	var out := ["THE SIGNS (your own answers aren't counted)"]
+	var out := [MAIN_QUESTION, "", "THE SIGNS (your own answers aren't counted)"]
 	var answers: int = evening.others.size()
 	if answers < ENOUGH_ANSWERS:
 		out.append(UNSURE + "Who tonight depended on. That needs %d answers besides yours, and there %s." % [ENOUGH_ANSWERS, "was 1" if answers == 1 else "were %d" % answers])
 	else:
-		out.append_array(_name_signs(_count_names(evening), answers))
+		out.append_array(_name_signs(_count_names(evening), answers, evening.owner))
 	out.append_array(_waiting_signs(evening))
-	if not evening.vote.is_empty():
-		out.append(GOOD + "Someone else wanted another day." if evening.vote.others_yes > 0 else NOT_YET + "Nobody else wanted another day.")
+	if not evening.vote.is_empty() and evening.players.size() > 1:
+		out.append(COUNT + "%d of the other %d wanted another day." % [evening.vote.others_yes, evening.vote.others_yes + evening.vote.others_no])
 	if evening.first.evening > 1:
 		out.append(UNSURE + "Whether the missing job was felt. Look for it in what people wrote and said.")
+	if HOW_FEW.has(answers):
+		out.append(TOO_FEW % HOW_FEW[answers])
 	return out
 
 
-static func _name_signs(counts: Dictionary, answers: int) -> Array:
-	if counts.is_empty():
-		return [BAD + "Nobody was named."]
-	var top: String = counts.keys()[0]
-	if counts[top] == answers:
-		return [BAD + "Everyone named %s." % top]
-	var out := []
-	if counts.size() >= ENOUGH_NAMES:
-		out.append(GOOD + "%d different people were named." % counts.size())
-	else:
-		out.append(NOT_YET + "Only %s named. Three or more is a good sign." % ("1 person was" if counts.size() == 1 else "%d different people were" % counts.size()))
-	if counts[top] * 2 > answers:
-		out.append(BAD + "%s was named by %d of the %d, which is more than half." % [top, counts[top], answers])
-	else:
-		out.append(GOOD + "Nobody was named by more than half.")
+# Only the strongest signs count for anything with this few answers. Names at random would look like a good spread.
+static func _name_signs(counts: Dictionary, answers: int, owner: String) -> Array:
+	var nobody: int = answers - counts.values().reduce(func(a, b): return a + b, 0)
+	var said := counts.keys().map(func(name): return "%s %d" % [name, counts[name]]) + (["Nobody %d" % nobody] if nobody > 0 else [])
+	var out := [COUNT + "Named: %s." % ", ".join(said)]
+	if counts.values().has(answers):
+		out.append(BAD + "Everyone named %s." % counts.keys()[0])
+	elif nobody * 2 > answers:
+		out.append(BAD + "Most people said Nobody.")
+	if counts.has(owner) and counts[owner] == counts.values().max():
+		out.append(" ".repeat(COUNT.length()) + HOST_NAMED)
 	return out
 
 
 static func _waiting_signs(evening: Dictionary) -> Array:
 	var out := []
-	var bored: int = evening.others.filter(func(line): return line.nothing_to_do == "a lot").size()
-	if bored > 0:
-		out.append(BAD + "%s said they had nothing to do a lot of the time." % _many(bored, "person", "people"))
-	elif not evening.others.is_empty():
-		out.append(GOOD + "Nobody else said they had nothing to do a lot of the time.")
+	if not evening.others.is_empty():
+		out.append(COUNT + "Nothing to do: %s." % ", ".join(PrivateAnswers.NOTHING_TO_DO.slice(1).map(func(choice): return "%s %d" % [choice, _how_many_said(evening, choice)])))
 	# Only a hint: someone busy talking or chopping has gaps too.
 	var waiting: Array = evening.players.keys().filter(func(player): return player != evening.owner and _share_waiting(evening.players[player]) > TOO_MUCH_WAITING)
 	if not waiting.is_empty():
 		out.append(ASK + "Long gaps for more than half the time: %s. Did it feel like waiting?" % ", ".join(waiting))
+		out.append(" ".repeat(ASK.length()) + "Expect nearly everyone to be named here, so it isn't about anyone in particular.")
 	return out
 
 
@@ -224,9 +222,12 @@ static func _wrote(evening: Dictionary) -> Array:
 static func _waiting_answers(evening: Dictionary) -> Array:
 	if evening.others.is_empty():
 		return []
-	var tally := PrivateAnswers.NOTHING_TO_DO.map(func(choice):
-		return "%s: %d" % [choice, evening.others.filter(func(line): return line.nothing_to_do == choice).size()])
+	var tally := PrivateAnswers.NOTHING_TO_DO.map(func(choice): return "%s: %d" % [choice, _how_many_said(evening, choice)])
 	return ["DID THEY SPEND TIME WITH NOTHING TO DO?", "  " + ", ".join(tally)]
+
+
+static func _how_many_said(evening: Dictionary, choice: String) -> int:
+	return evening.others.filter(func(line): return line.nothing_to_do == choice).size()
 
 
 static func _vote(evening: Dictionary) -> Array:
@@ -239,29 +240,30 @@ static func _vote(evening: Dictionary) -> Array:
 
 
 static func _players(evening: Dictionary) -> Array:
-	var out := ["WHAT EVERYONE DID", "  " + _row("", "Job", "Waiting", "Choices", "Hands", "Plates")]
+	var out := ["WHAT EVERYONE DID", "  " + _row("", "Job", "Waiting", "Job actions", "Hands", "Plates")]
 	for player in evening.players:
 		var who: Dictionary = evening.players[player]
-		var chosen: Dictionary = who.actions.duplicate()
+		var for_the_job: Dictionary = who.actions.duplicate()
 		for action in who.actions:
-			if not CHOICES.has(action):
-				chosen.erase(action)
-		var choices: int = chosen.values().reduce(func(a, b): return a + b, 0)
+			if not JOB_ACTIONS.has(action):
+				for_the_job.erase(action)
+		var how_many: int = for_the_job.values().reduce(func(a, b): return a + b, 0)
 		var all: int = who.actions.values().reduce(func(a, b): return a + b, 0)
 		var name: String = player + (" (you)" if player == evening.owner else "")
 		var waiting := "%.1f min, %d%%" % [who.idle / 60.0, roundi(100.0 * _share_waiting(who))]
-		out.append("  " + _row(name, _job(who.badge), waiting, str(choices), str(all - choices), str(who.plates)))
-		out.append("      " + (", ".join(_most_first(chosen).map(func(action): return "%s x%d" % [CHOICES[action], chosen[action]])) if choices > 0 else "no choices"))
+		out.append("  " + _row(name, _job(who.badge), waiting, str(how_many), str(all - how_many), str(who.plates)))
+		out.append("      " + (", ".join(_most_first(for_the_job).map(func(action): return "%s x%d" % [JOB_ACTIONS[action], for_the_job[action]])) if how_many > 0 else "nothing for their job"))
 		if who.left > 0:
 			out.append("      dropped out %s" % ("once" if who.left == 1 else "%d times" % who.left))
 	out.append("  Waiting is every gap of %d seconds or more between things done in the prep and at dusk. Planning out" % Tuning.IDLE_SECONDS)
 	out.append("  loud and slow work look the same as waiting, so check it against what people said. Hands is")
-	out.append("  carrying, plating and serving. Plates is how many served plates they had a hand in, of %d." % evening.plates.size())
+	out.append("  carrying, plating and serving. Job actions is everything else, chores and all, and some jobs have")
+	out.append("  many more of those, so don't compare people by it. Plates is how many served plates they had a hand in, of %d." % evening.plates.size())
 	return out
 
 
-static func _row(name: String, job: String, waiting: String, choices: String, hands: String, plates: String) -> String:
-	return "%s %s %s %s %s %s" % [name.rpad(Looks.NAME_LETTERS + 6), job.rpad(22), waiting.rpad(14), choices.lpad(7), hands.lpad(6), plates.lpad(7)]
+static func _row(name: String, job: String, waiting: String, for_the_job: String, hands: String, plates: String) -> String:
+	return "%s %s %s %s %s %s" % [name.rpad(Looks.NAME_LETTERS + 6), job.rpad(22), waiting.rpad(14), for_the_job.lpad(11), hands.lpad(6), plates.lpad(7)]
 
 
 static func _job(badge: String) -> String:
@@ -282,7 +284,7 @@ static func _yard_boss(evening: Dictionary) -> Array:
 			var named: int = _count_names(evening).get(player, 0)
 			out.append("WATCH THE YARD BOSS")
 			out.append("  %s was the Yard Boss. That job rarely touches a plate, so a low number there isn't a bad sign." % player)
-			out.append("  Go by their choices, their waiting, and whether anyone named them: %s." % ("nobody did" if named == 0 else "%s did" % _many(named, "person", "people")))
+			out.append("  Go by what they did, their waiting, and whether anyone named them: %s." % ("nobody did" if named == 0 else "%s did" % _many(named, "person", "people")))
 	return out
 
 

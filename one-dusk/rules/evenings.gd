@@ -40,11 +40,11 @@ const DAYS := {
 	},
 	[1, 4]: {
 		"weather": "clear", "many": false, "guess": [2, 3, 2, 5], "crowd": [1, 4, 2, 5],
-		"radio": "The smokehouse festival's wrapped up, and some folks have had their fill.\nA shearing gang's on its way home, and they're ravenous.",
+		"radio": "The smokehouse festival's wrapped up, and some people have had their fill.\nA strawberry crew's on its way home, and they're ravenous.",
 	},
 	[2, 1]: {
 		"weather": "clear", "many": true, "guess": [4, 2, 4, 2], "crowd": [5, 1, 4, 2],
-		"radio": "It's bonfire season, and a few more road-trippers are hankering for that campfire taste.\nSome of the big eaters have stopped at the pub in town.",
+		"radio": "It's bonfire season, and a few more road-trippers are after that campfire taste.\nSome of the big eaters have stopped at the pub in town.",
 	},
 	[2, 2]: {
 		"weather": "hot", "many": false, "guess": [1, 4, 2, 5], "crowd": [1, 5, 1, 5],

@@ -343,7 +343,8 @@ func test_nothing_asks_anyone_to_talk(t):
 	t.eq([goal.text, Icons.for_goal(goal.merged({"station": "shelves"}), view)], ["Taste what's on the shelves.", "taste"], "something to taste")
 	t.eq(goal_for(view_in("pause"), "fire").text, "Press Enter when you're ready.", "the pause")
 	view.over = true
-	view.merge({"evening": 1, "day": 3, "last_day": 3}, true)
+	# It's already the pause before day 4 by then.
+	view.merge({"evening": 1, "day": 4, "last_day": 3}, true)
 	t.eq(goal_for(view, "cook").text, "That's day 3 done.", "there's a vote to come")
 	t.eq(Goals.goal(view, "Sam", {"due": PrivateAnswers.QUESTIONS}).text, "That's the evening done. A few questions next.", "no more days")
 	view.last_day = 0

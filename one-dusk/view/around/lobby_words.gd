@@ -26,3 +26,8 @@ static func status(badges: Dictionary, players: Array, me: String) -> String:
 
 static func can_start(badges: Dictionary, players: Array, me: String) -> bool:
 	return not players.is_empty() and me == players[0] and CrewJobs.still_picking(badges, players).is_empty()
+
+
+# What the game keeps and who reads it, for everyone before we start.
+static func early_test(players: Array, me: String) -> String:
+	return ConnectWords.EARLY_TEST % ("you'll" if me == players[0] else "%s will" % players[0])

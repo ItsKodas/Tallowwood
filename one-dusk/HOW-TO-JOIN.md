@@ -1,5 +1,7 @@
 # One Dusk: how to join
 
+This is an early test. The game notes what each of us does and when, and asks a few questions at the end. Only I'll read it.
+
 We run a truck stop together for an evening. One person hosts, and everyone else joins them.
 
 You need a Windows PC. The first time, allow about 15 minutes to get set up before we start. If you're joining, read the next part. If you're the host, skip to "If you're the host".

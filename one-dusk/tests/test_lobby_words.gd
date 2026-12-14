@@ -30,3 +30,7 @@ func test_every_job_says_what_it_is_for(t):
 	for job in Goals.JOBS:
 		t.ok(IconPictures.PICTURES.has(LobbyWords.ICONS[job]), job + " has an icon")
 		t.ok(LobbyWords.FOR[job].length() in range(10, 45), job + " has one short line")
+
+func test_everyone_hears_what_the_game_notes(t):
+	t.ok(LobbyWords.early_test(["Sam", "Jo"], "Jo").ends_with("Only Sam will read it."), "a friend")
+	t.ok(LobbyWords.early_test(["Sam", "Jo"], "Sam").ends_with("Only you'll read it."), "the host")
