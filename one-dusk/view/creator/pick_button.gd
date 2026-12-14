@@ -18,6 +18,7 @@ func _init(picture: Texture2D, tip: String, group: ButtonGroup, words := "") -> 
 	button_group = group
 	tooltip_text = tip
 	focus_mode = Control.FOCUS_NONE
+	set_notify_transform(true)
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	for changed in [mouse_entered, mouse_exited, resized]:
@@ -62,3 +63,8 @@ func _draw() -> void:
 
 func _make_custom_tooltip(for_text: String) -> Object:
 	return Brush.tip(for_text)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED and Brush.pixel_font != null:
+		queue_redraw()

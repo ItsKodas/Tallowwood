@@ -16,7 +16,13 @@ func _init(children: Array, room := 14.0, gap := 10) -> void:
 	add_theme_stylebox_override("panel", edge)
 	add_child(children[0] if children.size() == 1 else Chunky.stack(children, gap))
 	resized.connect(queue_redraw)
+	set_notify_transform(true)
 
 
 func _draw() -> void:
 	Brush.new(self).box(Rect2(Vector2.ZERO, size), fill, line)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED and Brush.pixel_font != null:
+		queue_redraw()

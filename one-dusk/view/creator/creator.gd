@@ -80,6 +80,7 @@ var look := {"gender": "female", "skin": 1, "hair": "ponytail", "hair_color": 3,
 
 var _stage := Stage.new()
 var _name := LineEdit.new()
+var _name_room := Control.new()
 # {field: {choice: its button}}.
 var _buttons := {}
 var _pages := {}
@@ -99,8 +100,16 @@ func _init() -> void:
 	add_child(_stage)
 	_name.placeholder_text = "Your name"
 	_name.max_length = Looks.NAME_LETTERS
-	var name_box := Chunky.field(_name, 0.0)
+	_name.add_theme_font_override("font", Brush.pixel_font)
+	for state in ["normal", "focus", "read_only"]:
+		_name.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	_name_room.add_child(_name)
+	_name_room.resized.connect(_fit_name)
+	var name_box := ChunkyPanel.new([_name_room], 8.0)
+	name_box.fill = PlainLook.FIELD
 	name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name.focus_entered.connect(func(): name_box.line = Strip.HIGHLIGHT)
+	_name.focus_exited.connect(func(): name_box.line = Brush.LIGHT)
 	var ends := [
 		ChunkyButton.new([{"icon": "flame"}, {"words": "Start"}], Callable(), true),
 		ChunkyButton.new([{"picture": _drawn(DICE)}, {"words": "Surprise me"}], surprise),
@@ -158,16 +167,28 @@ func _exit_tree() -> void:
 	Brush.pixel_font = null
 
 
-# Labels and the name keep every dot as big as one in the icons too.
 func _fit_words() -> void:
 	Brush.new(self)
-	for one in find_children("*", "Label", true, false) + [_name]:
-		one.add_theme_font_size_override("font_size", Brush.real_size(Brush.WORDS))
-		one.add_theme_constant_override("outline_size", 0)
+	for one in find_children("*", "PixelLabel", true, false):
+		one.fit()
+	_name_room.custom_minimum_size.y = Brush.words_size("A").y
+	_fit_name()
 	await get_tree().process_frame
 	_holder.custom_minimum_size = Vector2.ZERO
 	for page in _pages.values():
 		_holder.custom_minimum_size = _holder.custom_minimum_size.max(page.get_combined_minimum_size())
+	await get_tree().process_frame
+	_fit_name()
+
+
+# It's laid out in screen pixels, so what's typed lands on whole ones like every other word.
+func _fit_name() -> void:
+	var screen := get_window().size.y / get_viewport_rect().size.y
+	_name.add_theme_font_size_override("font_size", Brush.pixel_size())
+	_name.scale = Vector2.ONE / screen
+	_name.size = (_name_room.size * screen).round()
+	# The font leaves more room over its letters than under them.
+	_name.position = Brush.snapped_on(_name_room, Vector2(0.0, -Pixels.of(self)))
 
 
 func show_page(wanted: String) -> void:
@@ -246,9 +267,11 @@ func _turn_buttons() -> Control:
 
 
 func _row(words: String, choices: Control) -> Control:
-	var label := Chunky.label(words, Brush.WORDS, Chunky.FAINT)
-	label.custom_minimum_size.x = LABEL
-	return Chunky.row([label, choices], 0)
+	var label := PixelLabel.new(words, Chunky.FAINT)
+	var room := MarginContainer.new()
+	room.custom_minimum_size.x = LABEL
+	room.add_child(label)
+	return Chunky.row([room, choices], 0)
 
 
 func _pick(field: String, shows: Callable, has_words := false) -> Control:
