@@ -25,7 +25,9 @@ var _main: Main
 var _music: Music
 var _menu: EscMenu = null
 var _way := Opening.COOP
-var _address := ""
+# What I joined with, a tidy code or address, and the password for an address.
+var _way_in := ""
+var _password := ""
 var _asked_look := {}
 var _is_kept := true
 # Only while friends are expected and can't get in yet.
@@ -48,7 +50,7 @@ func _init(main: Main, music: Music) -> void:
 	Session.joined.connect(_on_joined)
 	Session.changed.connect(_on_changed)
 	Session.keeping_changed.connect(_on_keeping_changed)
-	Session.could_not_join.connect(func(why): notice.say(ConnectWords.advice(why, _address), {"Try again": _try_to_join, "Back": open_way}))
+	Session.could_not_join.connect(_on_could_not_join)
 	Session.lost_host.connect(_on_lost_host)
 
 
@@ -169,6 +171,10 @@ func _host(save: Dictionary) -> void:
 		notice.say(ConnectWords.BAD_PORT, {"OK": func(): pass})
 		return
 	port = wanted
+	# Better to hear it now than after all the loading.
+	if save.is_empty() and _way == Opening.COOP and not Session.can_host(port):
+		notice.say(ConnectWords.PORT_IN_USE, {"OK": func(): pass})
+		return
 	_remember()
 	_main.load_land("Growing the bush" if save.is_empty() else "Going home", _start.bind((screen as Opening).look(), save))
 
@@ -194,9 +200,9 @@ func _back_to_title() -> void:
 	if look.name == "":
 		look.name = before.look.name
 	var typed := (screen as Opening).address().strip_edges()
-	var tidy := PcAddresses.tidy(typed)
+	var tidy := JoinCode.tidy(typed)
 	var typed_port := (screen as Opening).port().strip_edges()
-	Remembered.save(Session.folder, look, tidy if tidy != "" or typed == "" else before.address, typed_port if PcAddresses.port_from(typed_port) != 0 else before.port)
+	Remembered.save(Session.folder, look, tidy if tidy != "" or typed == "" else before.address, (screen as Opening).password(), typed_port if PcAddresses.port_from(typed_port) != 0 else before.port)
 	open()
 
 
@@ -204,27 +210,42 @@ func _join_typed_address() -> void:
 	if not _knows_who_i_am():
 		return
 	var typed := (screen as Opening).address()
-	var tidy := PcAddresses.tidy(typed)
+	var password := (screen as Opening).password()
+	var tidy := JoinCode.tidy(typed)
+	var wrong := ""
 	if tidy == "":
-		notice.say(ConnectWords.NO_ADDRESS if typed.strip_edges() == "" else ConnectWords.BAD_ADDRESS, {"OK": func(): pass})
+		wrong = ConnectWords.NO_WAY_IN if typed.strip_edges() == "" else ConnectWords.BAD_WAY_IN
+	elif JoinCode.read(tidy).is_empty() and password.strip_edges() == "":
+		wrong = ConnectWords.NO_PASSWORD
+	if wrong != "":
+		notice.say(wrong, {"OK": func(): pass})
 		return
 	_remember()
-	join(tidy, (screen as Opening).look())
+	join(tidy, (screen as Opening).look(), password)
 
 
-# address is tidy.
-func join(address: String, look: Dictionary) -> void:
+# way_in is a tidy code or address. Only an address needs the password.
+func join(way_in: String, look: Dictionary, password := "") -> void:
 	_way = Opening.COOP
-	_address = address
+	_way_in = way_in
+	_password = password
 	_asked_look = look
 	_main.load_land("Finding your friends", _try_to_join)
 
 
 func _try_to_join() -> void:
-	notice.say(ConnectWords.TRYING % _address, {"Cancel": open_way})
-	var parts := PcAddresses.parts(_address)
-	if Session.join(parts.address, _asked_look, parts.port) != OK:
-		notice.say(ConnectWords.advice(Session.CANT_REACH, _address), {"Try again": _try_to_join, "Back": open_way})
+	notice.say(ConnectWords.TRYING, {"Cancel": open_way})
+	var code := JoinCode.read(_way_in)
+	var parts := PcAddresses.parts(_way_in) if code.is_empty() else code
+	var error := Session.join(parts.address, _asked_look, parts.port, Door.PASSWORD, _password) if code.is_empty() else Session.join(parts.address, _asked_look, parts.port, Door.CODE, code.key)
+	if error != OK:
+		_on_could_not_join(Session.CANT_REACH)
+
+
+# Trying the same wrong thing again won't help.
+func _on_could_not_join(why: String) -> void:
+	var choices := {"Back": open_way} if why == Session.WRONG else {"Try again": _try_to_join, "Back": open_way}
+	notice.say(ConnectWords.advice(why, _way_in), choices)
 
 
 func _knows_who_i_am() -> bool:
@@ -236,8 +257,8 @@ func _knows_who_i_am() -> bool:
 
 func _remember() -> void:
 	var typed := (screen as Opening).address()
-	var tidy := PcAddresses.tidy(typed)
-	Remembered.save(Session.folder, (screen as Opening).look(), tidy if tidy != "" else typed.strip_edges(), (screen as Opening).port().strip_edges())
+	var tidy := JoinCode.tidy(typed)
+	Remembered.save(Session.folder, (screen as Opening).look(), tidy if tidy != "" else typed.strip_edges(), (screen as Opening).password(), (screen as Opening).port().strip_edges())
 
 
 # What Session says.
@@ -278,7 +299,7 @@ func _on_router_changed() -> void:
 	if not Session.is_open() or has_menu():
 		return
 	if router.how == Router.OPEN and router.address != "":
-		news.say(ConnectWords.JOIN_AT % PcAddresses.full(router.address, router.port), SOON * 2.0)
+		news.say(ConnectWords.CAN_JOIN, SOON * 2.0)
 	elif router.how in [Router.CLOSED, Router.SHARED]:
 		news.say(ConnectWords.NOT_LET_IN, SOON * 2.0)
 

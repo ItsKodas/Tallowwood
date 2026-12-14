@@ -46,6 +46,8 @@ var _asked := 0
 # The router and the port it has open now, if any.
 var _gate: Object = null
 var _held := 0
+# When _held runs out, or INF if it never does.
+var _until := 0.0
 var _thread: Thread = null
 var _until_check := 0.0
 var _since_check := 0.0
@@ -100,7 +102,7 @@ func _exit_tree() -> void:
 func _ask() -> void:
 	if _wanted != _asked:
 		_say(TRYING if _wanted != 0 else "", "", _wanted)
-	var old := {"gate": _gate, "held": _held, "is_same": _wanted == _asked}
+	var old := {"gate": _gate, "held": _held, "until": _until, "here": here, "is_same": _wanted == _asked}
 	_asked = _wanted
 	_thread = Thread.new()
 	_thread.start(_work.bind(_asked, old, find))
@@ -110,7 +112,9 @@ func _take(answer: Dictionary) -> void:
 	_thread = null
 	_gate = answer.gate
 	_held = answer.held
-	here = answer.here
+	_until = answer.until
+	if answer.here != "":
+		here = answer.here
 	if _asked == 0 or _asked != _wanted:
 		return
 	_since_check = 0.0
@@ -133,7 +137,7 @@ func _say(new_how: String, new_address: String, new_port: int) -> void:
 # On the thread. Nothing here touches anything of the game's. held is kept even when the router's gone quiet, so it still
 # gets closed in the end.
 func _work(local_port: int, old: Dictionary, finder: Callable) -> Dictionary:
-	var out := {"gate": null, "held": 0, "is_open": false, "address": "", "here": ""}
+	var out := {"gate": null, "held": 0, "until": 0.0, "is_open": false, "address": "", "here": ""}
 	if old.held != 0 and not old.is_same:
 		old.gate.delete_port_mapping(old.held, "UDP")
 	if local_port == 0:
@@ -141,6 +145,7 @@ func _work(local_port: int, old: Dictionary, finder: Callable) -> Dictionary:
 	if old.is_same:
 		out.gate = old.gate
 		out.held = old.held
+		out.until = old.until
 	# One missed search doesn't mean it's gone.
 	var found: Object = finder.call()
 	if found != null:
@@ -152,22 +157,30 @@ func _work(local_port: int, old: Dictionary, finder: Callable) -> Dictionary:
 	# Asking for the one it already has only makes it last longer.
 	var from: int = old.held if old.is_same and old.held != 0 else local_port
 	for outside in range(from, mini(from + MOST_PORTS, 65536)):
-		var answer := _open(out.gate, outside, local_port)
-		# Some routers won't open one again that's already open, even for us.
-		if answer == UPNP.UPNP_RESULT_SUCCESS or (answer in IS_TAKEN and outside == out.held):
-			out.held = outside
-			out.is_open = true
+		var asked_at := Time.get_unix_time_from_system()
+		var opened := _open(out.gate, outside, local_port)
+		var answer: int = opened.answer
+		if answer == UPNP.UPNP_RESULT_SUCCESS:
+			out.merge({"held": outside, "until": asked_at + opened.seconds, "is_open": true}, true)
+		elif answer in IS_TAKEN and outside == out.held:
+			# Some routers won't open one again that's already open, even for us. But if this PC slept for hours or has a
+			# new address, someone else may have it now, and it isn't ours to close.
+			if asked_at < out.until and (old.here == "" or out.here == old.here):
+				out.is_open = true
+			else:
+				out.held = 0
 		if out.is_open or _is_over or not answer in IS_TAKEN:
 			break
 	return out
 
 
 # Some routers only open a port for good, and don't always say that's why they refused.
-static func _open(gate: Object, outside: int, local_port: int) -> int:
+# {answer, seconds}
+static func _open(gate: Object, outside: int, local_port: int) -> Dictionary:
 	var answer: int = gate.add_port_mapping(outside, local_port, Brand.NAME, "UDP", LEASE_SECONDS)
 	if answer in [UPNP.UPNP_RESULT_SUCCESS, UPNP.UPNP_RESULT_NOT_AUTHORIZED] + IS_TAKEN:
-		return answer
-	return gate.add_port_mapping(outside, local_port, Brand.NAME, "UDP", 0)
+		return {"answer": answer, "seconds": LEASE_SECONDS}
+	return {"answer": gate.add_port_mapping(outside, local_port, Brand.NAME, "UDP", 0), "seconds": INF}
 
 
 # Windows asks on one network only, which can be the wrong one if this PC is on several.

@@ -7,6 +7,7 @@ const HOME := "203.0.113.5"
 
 class Pretend:
 	var address := HOME
+	var home := "192.168.1.20"
 	# {port outside: port on this PC}
 	var opened := {}
 	var taken := []
@@ -18,7 +19,7 @@ class Pretend:
 		return address
 
 	func get_igd_our_addr() -> String:
-		return "192.168.1.20"
+		return home
 
 	func add_port_mapping(outside: int, inside: int, _name: String, _kind: String, seconds: int) -> int:
 		leases.append(seconds)
@@ -125,6 +126,27 @@ func test_a_router_that_will_not_open_it_twice(t) -> void:
 	router.free()
 
 
+# This PC slept for hours, or its address at home changed, and another PC took the port.
+func test_a_port_that_is_not_ours_any_more(t) -> void:
+	for change in ["slept", "moved"]:
+		var gate := Pretend.new()
+		var router := _with(gate)
+		router.want(24680)
+		_settle(router)
+		gate.taken = [24680]
+		gate.opened = {24680: 5}
+		if change == "slept":
+			router._until = Time.get_unix_time_from_system() - 1.0
+		else:
+			gate.home = "192.168.1.21"
+		router._until_check = 0.0
+		_settle(router)
+		t.eq([router.how, router.port, gate.opened], [Router.OPEN, 24681, {24680: 5, 24681: 24680}], change)
+		router._exit_tree()
+		t.eq(gate.opened, {24680: 5}, "theirs is left alone")
+		router.free()
+
+
 func test_checking_soon(t) -> void:
 	var gate := Pretend.new()
 	var router := _with(gate)
@@ -199,9 +221,9 @@ func test_a_shared_address(t) -> void:
 
 
 func test_addresses(t) -> void:
-	for typed in ["203.0.113.5", " 203.0.113.5:24680 ", "203,0,113,5.", "\"203.0.113.5:24680\"", ConnectWords.INVITATION % "203.0.113.5:24680"]:
+	for typed in ["203.0.113.5", " 203.0.113.5:24680 ", "203,0,113,5.", "\"203.0.113.5:24680\"", "Come and join, it's %s tonight." % "203.0.113.5:24680"]:
 		t.eq(PcAddresses.tidy(typed), "203.0.113.5:24680", typed)
-	t.eq(PcAddresses.tidy(ConnectWords.INVITATION % "203.0.113.5:30000"), "203.0.113.5:30000", "")
+	t.eq(PcAddresses.tidy("Come and join, it's %s tonight." % "203.0.113.5:30000"), "203.0.113.5:30000", "")
 	t.eq(PcAddresses.parts("203.0.113.5:30000"), {"address": "203.0.113.5", "port": 30000}, "")
 	for typed in ["", "Sam", "203.0.113", "203.0.113.5:", "203.0.113.5:99999", "203.0.113.5:0", "203.0.113.5:1:2", "::1", "203.0.113.5 or 198.51.100.7"]:
 		t.eq(PcAddresses.tidy(typed), "", typed)
@@ -211,9 +233,9 @@ func test_addresses(t) -> void:
 func test_what_is_remembered(t) -> void:
 	var folder := "user://test_remembered/"
 	DirAccess.make_dir_recursive_absolute(folder)
-	Remembered.save(folder, Looks.clean({"name": "Koda"}), "203.0.113.5:30000", "30001")
+	Remembered.save(folder, Looks.clean({"name": "Koda"}), "203.0.113.5:30000", "pies at dusk", "30001")
 	var back := Remembered.read(folder)
-	t.eq([back.look.name, back.address, back.port], ["Koda", "203.0.113.5:30000", "30001"], "")
+	t.eq([back.look.name, back.address, back.password, back.port], ["Koda", "203.0.113.5:30000", "pies at dusk", "30001"], "")
 	DirAccess.remove_absolute(folder + Remembered.FILE)
 	t.eq(Remembered.read(folder).port, "", "")
 	DirAccess.remove_absolute(folder)

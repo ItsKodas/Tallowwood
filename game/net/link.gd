@@ -103,6 +103,14 @@ func send(peers: Array, kind: String, body := {}) -> void:
 			_put(peer, kind, bytes)
 
 
+# Where this one's connected from. Everyone in one house is the same, and so is a whole network of the newer, longer kind.
+func house_of(peer: int) -> String:
+	if not _peers.has(peer):
+		return ""
+	var address: String = _peers[peer].enet_peer.get_remote_address()
+	return address if not address.contains(":") else ":".join(address.split(":").slice(0, 4))
+
+
 func flush() -> void:
 	if _is_open:
 		_enet.flush()

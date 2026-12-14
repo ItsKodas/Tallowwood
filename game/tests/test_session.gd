@@ -68,9 +68,14 @@ func hosting(owner := "Sam", save := {}) -> Node:
 
 func joining(owner: String, name := owner) -> Node:
 	var out := pc(owner)
-	out.join("127.0.0.1", {"name": name}, _port)
-	run(1.0)
+	let_in(out, name)
 	return out
+
+
+# With the key from whoever's hosting, as a join code has.
+func let_in(friend: Node, name: String) -> void:
+	friend.join("127.0.0.1", {"name": name}, _port, Door.CODE, _sessions.filter(func(session): return session.is_host())[0]._door.key)
+	run(1.0)
 
 
 # Right next to it, with whatever's on this cell gone and this there instead.
@@ -144,8 +149,7 @@ func test_a_save_is_everyones(t):
 	t.eq([saves.size(), saves[0].state.money], [1, 123], "")
 	t.eq(sam.host({"name": "Sam"}, saves[0], _port), OK, "")
 	t.eq(sam.people_here(), ["Sam"], "Jo isn't here until Jo joins")
-	jo.join("127.0.0.1", {"name": "Jo"}, _port)
-	run(1.0)
+	let_in(jo, "Jo")
 	t.eq([jo.me, Bag.count(jo.my_bar(), "wood"), jo.state.money], ["Jo", 9, 123], "and has it all back")
 
 
@@ -163,8 +167,7 @@ func test_an_older_version_is_told_so(t):
 	hosting()
 	var jo := pc("Jo")
 	jo.version = "0"
-	jo.join("127.0.0.1", {"name": "Jo"}, _port)
-	run(1.0)
+	let_in(jo, "Jo")
 	t.eq(_seen[jo].why, [SESSION.OLD_VERSION], "")
 
 
@@ -228,3 +231,100 @@ func test_a_save_with_things_from_a_later_version_is_left_alone(t):
 	sam.world._set_person("Sam", {"bar": [{"item": "pie", "count": 1}, null, null, null, null, null, null, null, null]})
 	sam.leave()
 	t.eq([sam.saves().size(), sam.skipped], [0, 1], "")
+
+
+func _try_password(friend: Node, password: String) -> Array:
+	_seen[friend].why.clear()
+	friend.join("127.0.0.1", {"name": "Jo"}, _port, Door.PASSWORD, password)
+	run(0.6)
+	return _seen[friend].why.duplicate()
+
+
+func test_the_password_is_for_typing_the_address(t):
+	var sam := hosting()
+	var jo := pc("Jo")
+	t.eq(_try_password(jo, "wrong-one"), [SESSION.WRONG], "")
+	t.eq(_try_password(jo, ""), [SESSION.WRONG], "")
+	t.eq(_try_password(jo, sam._door.key), [SESSION.WRONG], "the key isn't the password")
+	t.eq([sam.people_here(), sam.state.people.keys()], [["Sam"], ["Sam"]], "nobody came in")
+	t.eq(_try_password(jo, " %s " % sam.password().to_upper().replace("-", " ")), [], "")
+	t.eq([jo.me, sam.people_here()], ["Jo", ["Sam", "Jo"]], "")
+
+
+func test_a_new_password_stops_old_codes(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	var old: String = sam._door.key
+	t.eq([sam.change_password("a-b c"), sam._door.key], [false, old], "too short")
+	t.ok(sam.change_password("pies at dusk"), "")
+	run(0.3)
+	t.eq(sam.people_here(), ["Sam", "Jo"], "whoever's here stays")
+	jo.leave()
+	run(0.3)
+	jo.join("127.0.0.1", {"name": "Jo"}, _port, Door.CODE, old)
+	run(0.6)
+	t.eq(_seen[jo].why, [SESSION.WRONG], "even for someone who's been before")
+	t.eq(_try_password(jo, "Pies at Dusk"), [], "")
+	t.eq(jo.me, "Jo", "")
+	sam.leave()
+	var again := pc("Sam")
+	again.host({"name": "Sam"}, {}, _port)
+	t.eq(again.password(), "pies at dusk", "it's kept for next time")
+
+
+func test_guessing_has_to_wait(t):
+	var sam := hosting()
+	var jo := pc("Jo")
+	for i in SESSION.MOST_WRONG:
+		t.eq(_try_password(jo, "guess-%d" % i), [SESSION.WRONG], "")
+	t.eq(_try_password(jo, sam.password()), [SESSION.TOO_MANY], "even the right one")
+	sam.step(SESSION.WRONG_SECONDS)
+	t.eq(_try_password(jo, sam.password()), [], "after a minute")
+	t.eq(jo.me, "Jo", "")
+
+
+# Someone with a changed copy of the game.
+func test_nobody_gets_past_the_door(t):
+	var sam := hosting()
+	var link := Link.new()
+	var heard := []
+	link.arrived.connect(func(_peer, kind, body): heard.append([kind, body]))
+	link.join("127.0.0.1", _port)
+	var listen := func():
+		for i in 12:
+			link.step(STEP)
+			sam.step(STEP)
+			OS.delay_msec(2)
+	listen.call()
+	link.send([Link.HOST], "knock", {"kind": Door.CODE, "proof": ""})
+	link.send([Link.HOST], "request", {"action": "lie_down", "args": {"bed": 0}})
+	listen.call()
+	link.send([Link.HOST], "hello", {"version": sam.version, "token": "ab".repeat(16)})
+	listen.call()
+	for i in 2:
+		link.send([Link.HOST], "knock", {"kind": "anything", "proof": ""})
+	listen.call()
+	t.eq(heard.map(func(message): return message[0]).filter(func(kind): return kind != "here"), ["door", "refused"], "")
+	t.eq(sam.state.people.keys(), ["Sam"], "")
+	link.close()
+
+
+func test_join_codes(t):
+	for address in ["203.0.113.5", "0.0.0.0", "255.255.255.255", "192.168.1.20"]:
+		for port in [1, 24680, 65535]:
+			for key in ["0000000000", "ffffffffff", "0a1b2c3d4e"]:
+				var code := JoinCode.make(address, port, key)
+				t.eq(JoinCode.read(code), {"address": address, "port": port, "key": key}, code)
+				t.eq(code.length(), 24, "")
+	var code := JoinCode.make("203.0.113.5", 24680, "0a1b2c3d4e")
+	for typed in [code, code.to_lower(), code.replace("-", ""), code.replace("-", " "), "  %s\n" % code, code.replace("0", "O").replace("1", "l"), "Come and join, it's %s tonight." % code]:
+		t.eq(JoinCode.tidy(typed), code, typed)
+	for typed in ["", "Sam", code.left(-1), code + "0", code + " " + JoinCode.make("203.0.113.6", 24680, "0a1b2c3d4e"), "ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ", "UUUU-UUUU-UUUU-UUUU-UUUU"]:
+		t.eq(JoinCode.tidy(typed), "", typed)
+	t.eq(JoinCode.tidy("203.0.113.5"), "203.0.113.5:24680", "an address still works")
+	var missed := 0
+	for i in code.length():
+		for letter in JoinCode.LETTERS:
+			if code[i] != "-" and code[i] != letter and JoinCode.read(code.left(i) + letter + code.substr(i + 1)) != {}:
+				missed += 1
+	t.ok(missed < 10, "%d of 620 slips weren't noticed" % missed)

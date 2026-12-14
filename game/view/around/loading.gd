@@ -18,6 +18,7 @@ var is_busy := false
 
 var _words := ""
 var _share := 0.0
+var _fade: Tween = null
 
 
 func _init() -> void:
@@ -29,6 +30,8 @@ func _init() -> void:
 # Does each step and draws it, then calls last and fades. A step can give back more steps, to do straight after it.
 func run(words: String, steps: Array, last: Callable) -> void:
 	is_busy = true
+	if _fade != null:
+		_fade.kill()
 	_words = words
 	_show(0.0)
 	modulate.a = 1.0
@@ -52,9 +55,9 @@ func run(words: String, steps: Array, last: Callable) -> void:
 	await _drawn()
 	is_busy = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var fade := create_tween()
-	fade.tween_property(self, "modulate:a", 0.0, FADE_SECONDS)
-	fade.tween_callback(hide)
+	_fade = create_tween()
+	_fade.tween_property(self, "modulate:a", 0.0, FADE_SECONDS)
+	_fade.tween_callback(hide)
 
 
 # Steps that show these one at a time. They're hidden until then.

@@ -45,6 +45,13 @@ func refresh() -> void:
 		row.refresh()
 
 
+# How tall it is with the longest list open. It's placed by this, so only the bottom moves between tabs.
+func tallest() -> float:
+	var longest: int = Things.CATEGORIES.map(func(name): return Things.builds_in(name).size()).max()
+	var row := _rows.get_child(0) as Control
+	return size.y + (longest - _rows.get_child_count()) * (row.get_combined_minimum_size().y + _rows.get_theme_constant("separation"))
+
+
 func _open(name: String) -> void:
 	category = name
 	_title.text = name
@@ -55,5 +62,4 @@ func _open(name: String) -> void:
 		row.queue_free()
 	for what in Things.builds_in(name):
 		_rows.add_child(BuildRow.new(what, BuildShot.of(what, _shots), _has, func(): picked.emit(what)))
-	# Always as tall as the longest list, so the tabs stay where they are.
 	reset_size()

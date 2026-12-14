@@ -294,7 +294,7 @@ func _place_panel() -> void:
 	var room := Vector2(size.x, hud.top_of_bar())
 	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO)
 	if panel is BuildMenu:
-		panel.position.x = Hud.MARGIN
+		panel.position = Vector2(Hud.MARGIN, maxf(roundf((room.y - panel.tallest()) / 2.0), 0.0))
 	elif Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
 

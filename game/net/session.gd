@@ -42,6 +42,11 @@ const CANT_REACH := "Can't reach them."
 const OLD_VERSION := "You've got an older version. Ask for the new zip."
 const FULL := "There's no room. Ten is the most."
 const SAME_PC := "This PC is already hosting."
+const WRONG := "That isn't right."
+const TOO_MANY := "Too many wrong tries. Wait a minute."
+# Wrong passwords and codes from one house before it has to wait.
+const MOST_WRONG := 5
+const WRONG_SECONDS := 60.0
 
 # My name here, or "" until I'm in.
 var me := ""
@@ -59,6 +64,8 @@ var test_speed := 1.0
 
 var _link: Link = null
 var _my_look := {}
+# For joining: {kind, secret}. See Door.
+var _secret := {}
 var _join_seconds_left := 0.0
 # {player: {position, facing, held, work}}
 var _places := {}
@@ -69,7 +76,12 @@ var _port := PORT
 # The host's only.
 var _tokens := {}
 var _peer_of := {}
+# {peer: {seconds, hello, salt}}
 var _strangers := {}
+# See Door.read.
+var _door := {}
+# {house: {count, seconds}}
+var _wrong := {}
 var _save_path := ""
 var _is_kept := true
 
@@ -125,6 +137,7 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 		for name in world.state.people:
 			world.go_away(name)
 	state = world.state
+	_door = Door.read(folder)
 	_waits.save = SAVE_SECONDS
 	me = _let_in(Link.HOST, Saves.token(folder), Looks.clean(look))
 	world.take_changes()
@@ -141,13 +154,40 @@ func is_open() -> bool:
 	return is_host() and _link.is_open()
 
 
+# Whether I could host on this one.
+static func can_host(port: int) -> bool:
+	var link := Link.new()
+	var is_free := link.host(port) == OK
+	link.close()
+	return is_free
+
+
+# For the host: what friends need if they type the address.
+func password() -> String:
+	return _door.get("password", "")
+
+
+# False if it's too short. Everyone who's already here stays.
+func change_password(text: String) -> bool:
+	if not is_host() or not Door.is_long_enough(text):
+		return false
+	_door = Door.change(folder, text)
+	return true
+
+
+# For the host: all a friend needs, if they can reach this PC there.
+func join_code(address: String, port: int) -> String:
+	return JoinCode.make(address, port, _door.key)
+
+
 # The one on this PC that friends come in by.
 func port() -> int:
 	return _port
 
 
 # An error means the address can't be used at all. Otherwise joined or could_not_join follows.
-func join(address: String, look: Dictionary, port := PORT) -> Error:
+# kind and secret are for Door.proof.
+func join(address: String, look: Dictionary, port: int, kind: String, secret: String) -> Error:
 	leave()
 	var link := _new_link()
 	var error := link.join(address.strip_edges(), port)
@@ -155,6 +195,7 @@ func join(address: String, look: Dictionary, port := PORT) -> Error:
 		return error
 	_link = link
 	_my_look = Looks.clean(look)
+	_secret = {"kind": kind, "secret": secret}
 	_join_seconds_left = JOIN_SECONDS
 	return OK
 
@@ -171,9 +212,11 @@ func leave() -> void:
 	_save_path = ""
 	_tokens = {}
 	_places = {}
+	_door = {}
+	_secret = {}
 	_is_kept = true
 	_quiet = 0.0
-	for list in [_waits, _peer_of, _strangers]:
+	for list in [_waits, _peer_of, _strangers, _wrong]:
 		list.clear()
 
 
@@ -297,21 +340,53 @@ func _let_in(peer: int, token: String, look: Dictionary) -> String:
 func _meet(peer: int, hello: Dictionary) -> void:
 	if not _strangers.has(peer):
 		return
-	var token: Variant = hello.get("token")
-	if hello.version != version:
-		_refuse(peer, OLD_VERSION)
-	elif not Saves.is_token(token):
+	# Only one try each time they connect.
+	if _strangers[peer].has("hello"):
+		return
+	_strangers[peer].hello = hello
+	var why := _why_not(peer, hello)
+	if why == "" and not Saves.is_token(hello.get("token")):
 		_strangers.erase(peer)
 		_link.cut(peer)
-	elif token == _tokens[me]:
-		_refuse(peer, SAME_PC)
-	elif _peer_of.size() >= MOST_PLAYERS and not _peer_of.has(_tokens.find_key(token)):
-		_refuse(peer, FULL)
+	elif why != "":
+		_refuse(peer, why)
 	else:
-		_strangers.erase(peer)
-		var player := _let_in(peer, token, Looks.clean(hello.get("look")))
-		# Changes still waiting go to them as well. They're already in this, and having them twice does no harm.
-		_link.send([peer], "welcome", {"player": player, "position": _places[player].position, "facing": _places[player].facing, "state": state})
+		_strangers[peer].salt = Door.salt()
+		_link.send([peer], "door", {"salt": _strangers[peer].salt})
+
+
+# The answer to "door".
+func _hear_knock(peer: int, knock: Dictionary) -> void:
+	if not _strangers.has(peer) or not _strangers[peer].has("salt"):
+		return
+	var stranger: Dictionary = _strangers[peer]
+	var salt: String = stranger.salt
+	stranger.erase("salt")
+	# Others may have come in since the hello.
+	var why := _why_not(peer, stranger.hello)
+	if why == "" and not Door.lets_in(_door, knock.kind, knock.proof, salt):
+		why = WRONG
+		var house := _link.house_of(peer)
+		_wrong[house] = {"count": _wrong.get(house, {"count": 0}).count + 1, "seconds": WRONG_SECONDS}
+	if why != "":
+		_refuse(peer, why)
+		return
+	_strangers.erase(peer)
+	var player := _let_in(peer, stranger.hello.token, Looks.clean(stranger.hello.get("look")))
+	# Changes still waiting go to them as well. They're already in this, and having them twice does no harm.
+	_link.send([peer], "welcome", {"player": player, "position": _places[player].position, "facing": _places[player].facing, "state": state})
+
+
+# Why they can't come in whatever they know, or "".
+func _why_not(peer: int, hello: Dictionary) -> String:
+	var token: Variant = hello.get("token")
+	if hello.version != version:
+		return OLD_VERSION
+	if token is String and token == _tokens[me]:
+		return SAME_PC
+	if _peer_of.size() >= MOST_PLAYERS and not _peer_of.has(_tokens.find_key(token)):
+		return FULL
+	return TOO_MANY if _wrong.get(_link.house_of(peer), {"count": 0}).count >= MOST_WRONG else ""
 
 
 # They stay connected until STRANGER_SECONDS is up, so the reason has time to arrive.
@@ -321,10 +396,14 @@ func _refuse(peer: int, why: String) -> void:
 
 func _drop_strangers(seconds: float) -> void:
 	for peer in _strangers.keys():
-		_strangers[peer] -= seconds
-		if _strangers[peer] <= 0.0:
+		_strangers[peer].seconds -= seconds
+		if _strangers[peer].seconds <= 0.0:
 			_strangers.erase(peer)
 			_link.cut(peer)
+	for house in _wrong.keys():
+		_wrong[house].seconds -= seconds
+		if _wrong[house].seconds <= 0.0:
+			_wrong.erase(house)
 
 
 # Saving.
@@ -429,7 +508,7 @@ func _new_link() -> Link:
 
 func _on_opened(peer: int) -> void:
 	if is_host():
-		_strangers[peer] = STRANGER_SECONDS
+		_strangers[peer] = {"seconds": STRANGER_SECONDS}
 	else:
 		_link.send([Link.HOST], "hello", {"version": version, "token": Saves.token(folder), "look": _my_look})
 
@@ -459,6 +538,9 @@ func _hear_player(peer: int, kind: String, body: Dictionary) -> void:
 	if kind == "hello":
 		_meet(peer, body)
 		return
+	if kind == "knock":
+		_hear_knock(peer, body)
+		return
 	var player: Variant = _peer_of.find_key(peer)
 	if player == null:
 		return
@@ -482,6 +564,9 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 	match kind:
 		"refused":
 			_give_up(body.why)
+		"door":
+			if me == "":
+				_link.send([Link.HOST], "knock", {"kind": _secret.kind, "proof": Door.proof(_secret.kind, _secret.secret, body.salt)})
 		"welcome":
 			state = body.state
 			me = body.player
