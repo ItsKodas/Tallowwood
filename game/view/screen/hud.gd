@@ -8,6 +8,8 @@ signal slot_clicked(slot: int, is_right: bool)
 signal hammer_clicked
 signal slot_dragged(from: int, to: int)
 signal sleep_pressed
+# The way drawing goes: see Drafting.
+signal shape_picked(shape: String)
 
 const MARGIN := 12.0
 
@@ -24,6 +26,7 @@ var line := []:
 var _clock := ChunkyButton.new([])
 var _line := ChunkyButton.new([])
 var _sleep := ChunkyButton.new([{"icon": "bed"}, {"words": "Sleep"}, {"key": "Z"}], func(): sleep_pressed.emit())
+var _shapes: HBoxContainer
 var _bottom: VBoxContainer
 
 
@@ -43,7 +46,13 @@ func _init() -> void:
 	hammer.fit_to(1)
 	hammer.visible = false
 	hammer.clicked.connect(func(_slot, _is_right): hammer_clicked.emit())
-	_bottom = Chunky.stack([_sleep, _line, Chunky.row([bar, hammer], 14)], 8)
+	_shapes = Chunky.row([
+		ChunkyButton.new([{"words": "One by one"}], func(): shape_picked.emit(Drafting.PAINT)),
+		ChunkyButton.new([{"key": "Shift"}, {"words": "Line"}], func(): shape_picked.emit(Drafting.LINE)),
+		ChunkyButton.new([{"key": "Ctrl + Shift"}, {"words": "Area"}], func(): shape_picked.emit(Drafting.AREA))], 6)
+	_shapes.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_shapes.visible = false
+	_bottom = Chunky.stack([_sleep, _shapes, _line, Chunky.row([bar, hammer], 14)], 8)
 	_bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -67,6 +76,14 @@ func show_state(state: Dictionary, me: String, slot: int, has_hammer_out: bool) 
 	hammer.slots = [{"item": Things.HAMMER, "count": 1}]
 	hammer.chosen = 0 if has_hammer_out else -1
 	_sleep.visible = state.hour >= Day.CAN_SLEEP_FROM and not state.people[me].asleep
+
+
+# Ways to draw, while I'm drawing or clearing plans. A door goes in one at a time, and clearing has only one way to drag.
+func show_shapes(mode: String, what: String, shape: String) -> void:
+	_shapes.visible = mode == Hands.DRAWING and what != "door" or mode == Hands.TAKING_DOWN and not Session.state.plans.is_empty()
+	_shapes.get_child(1).visible = mode == Hands.DRAWING
+	for i in 3:
+		_shapes.get_child(i).is_main = shape == [Drafting.PAINT, Drafting.LINE, Drafting.AREA][i] or mode == Hands.TAKING_DOWN and i == 2 and shape == Drafting.LINE
 
 
 # Where the corner is, so nothing else goes there.

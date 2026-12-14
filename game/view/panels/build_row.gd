@@ -39,10 +39,15 @@ func _fit() -> void:
 	queue_redraw()
 
 
+# Anyone with a hammer can draw a piece of a building, whatever it takes to put up.
 func refresh() -> void:
-	var cost: Dictionary = Things.BUILDS[_what].cost
-	_can = cost.keys().all(func(item): return _has.call(item) >= cost[item])
+	var cost: Dictionary = _kind().cost
+	_can = _has.call(Things.HAMMER) > 0 if Things.PIECES.has(_what) else cost.keys().all(func(item): return _has.call(item) >= cost[item])
 	queue_redraw()
+
+
+func _kind() -> Dictionary:
+	return Things.PIECES[_what] if Things.PIECES.has(_what) else Things.BUILDS[_what]
 
 
 # Two thirds of a chunky pixel would blur, so whole screen pixels it is.
@@ -58,7 +63,7 @@ func _draw() -> void:
 	brush.box(tile, GROUND if _can else GROUND.darkened(0.4), GROUND.darkened(0.25))
 	draw_texture_rect(_shot, Rect2(Brush.snapped_on(self, tile.position), tile.size), false, Color.WHITE if _can else CANT)
 	var x := tile.end.x + PAD * 2.0
-	var kind: Dictionary = Things.BUILDS[_what]
+	var kind := _kind()
 	Brush.write(self, kind.name, Vector2(x, PAD + 2.0 + Brush.line_up(Brush.WORDS + 2)), Brush.LIGHT if _can else Chunky.FAINT, Brush.WORDS + 2)
 	var below := PAD + 4.0 + Brush.words_size(kind.name, -1.0, Brush.WORDS + 2).y
 	Brush.write(self, kind.about, Vector2(x, below + Brush.line_up(ABOUT)), Chunky.FAINT, ABOUT, size.x - x - PAD)

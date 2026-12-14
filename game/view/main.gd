@@ -50,7 +50,7 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	theme = PlainLook.theme()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hands = Hands.new(folks, screen, _wild)
+	hands = Hands.new(folks, screen, _wild, _houses)
 	var land := Land.new()
 	_builds.paths_changed.connect(land.show_paths)
 	for part in [land, _wild, _builds, _houses, _highway, _sky, folks, hands]:
@@ -75,6 +75,7 @@ func _ready() -> void:
 	hud.slot_dragged.connect(func(from, to): Session.ask("shift", {"from": from, "to": to}))
 	hud.sleep_pressed.connect(sleep)
 	hud.hammer_clicked.connect(hands.pick_hammer)
+	hud.shape_picked.connect(func(shape): hands.drafting.shape = shape)
 	empty()
 	if reads_command_line:
 		_start_from(Options.read(OS.get_cmdline_user_args()))
@@ -107,6 +108,9 @@ func _process(delta: float) -> void:
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
 	hud.show_state(state, Session.me, hands.slot, hands.has_hammer_out)
 	hud.line = _what_now()
+	hud.show_shapes(hands.mode, hands.what, hands.drafting.wants())
+	_overlay.note = hands.note
+	_overlay.pointer = _pointer
 	_guide.show_state(state, hud.corner())
 	_guide.visible = not panel is BuildMenu
 	_darken(delta)
@@ -281,10 +285,19 @@ func open_build(id: int) -> void:
 
 func open_menu() -> void:
 	hands.stop()
-	var menu := BuildMenu.new(_shots, func(item): return Homestead.has_of(Session.state, Session.me, folks.spot, item))
+	if hands.has_hammer_out:
+		BuildMenu.category = BuildMenu.BUILDING
+	var menu := BuildMenu.new(_shots, func(item): return int(Session.state.people[Session.me].get("has_hammer", false)) if item == Things.HAMMER else Homestead.has_of(Session.state, Session.me, folks.spot, item))
 	menu.picked.connect(func(what):
 		close_panel()
 		hands.start_placing(what))
+	menu.piece_picked.connect(func(what):
+		if not Session.state.people[Session.me].get("has_hammer", false):
+			around.news.say(Carpentry.NEEDS_HAMMER, 2.5)
+			return
+		close_panel()
+		hands.pick_hammer()
+		hands.start_drawing(what))
 	menu.take_down_pressed.connect(func():
 		close_panel()
 		hands.start_taking_down())
@@ -327,10 +340,18 @@ func _what_now() -> Array:
 		return [{"words": "%d of %d asleep" % [asleep, here.size()] if here.size() > 1 else "Good night"}, {"key": "Z"}, {"words": "Get up"}]
 	if hands.mode == Hands.TAKING_DOWN:
 		return [{"words": "Click what to take down. You get everything back."}, {"key": "Esc"}, {"words": "Stop"}]
+	if hands.mode == Hands.DRAWING:
+		var other := Hands.other_kind(hands.what)
+		var parts := [{"words": Things.PIECES[hands.what].name}]
+		if other != hands.what:
+			parts += [{"key": "R"}, {"words": Things.PIECES[other].name.get_slice(" ", 0)}]
+		return parts + [{"key": "Esc"}, {"words": "Stop"}]
 	if hands.mode == Hands.PLACING:
 		var why := hands.why_not()
 		return [{"words": Things.BUILDS[hands.what].name if why == "" else why}, {"key": "R"}, {"words": "Turn"}, {"key": "Esc"}, {"words": "Stop"}]
 	if hands.target.has("id"):
+		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
+	if hands.target.has("piece") and hands.why_not_build(hands.target.piece) == "":
 		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
 	if panel == null and hands.usable() != 0:
 		var build: Dictionary = state.builds[hands.usable()]

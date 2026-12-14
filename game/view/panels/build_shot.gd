@@ -22,7 +22,7 @@ func _init(what: String) -> void:
 	size = CELLS
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 	var shape := MeshInstance3D.new()
-	shape.mesh = BuildLook.mesh(what, 5 if what in BuildLook.JOINED else 0)
+	shape.mesh = PieceLook.whole(what) if Things.PIECES.has(what) else BuildLook.mesh(what, 5 if what in BuildLook.JOINED else 0)
 	shape.material_override = Blocks.vivid()
 	var box := shape.mesh.get_aabb()
 	var camera := Camera3D.new()

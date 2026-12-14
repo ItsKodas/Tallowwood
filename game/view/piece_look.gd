@@ -19,6 +19,19 @@ static func mesh(what: String, is_low := false) -> Mesh:
 	return Blocks.keep("piece %s %s" % [what, is_low], func(): return _make(what, LOW if is_low else HIGH).mesh())
 
 
+# For a little picture: a door with its leaf in.
+static func whole(what: String) -> Mesh:
+	if what != "door":
+		return mesh(what)
+	return Blocks.keep("whole door", func():
+		var blocks := _make(what, HIGH)
+		blocks.box(Vector3(0.0, DOOR_HIGH / 2.0 + 0.02, 0.0), Vector3(DOOR_WIDE, DOOR_HIGH, 0.07), Paint.BLANKET)
+		for y in [0.42, 1.12]:
+			blocks.box(Vector3(0.0, y, 0.0), Vector3(DOOR_WIDE - 0.24, 0.46, 0.09), Paint.BLANKET.darkened(0.18))
+		blocks.box(Vector3(DOOR_WIDE / 2.0 - 0.1, 0.78, 0.0), Vector3(0.07, 0.07, 0.17), Paint.LAMP)
+		return blocks.mesh())
+
+
 # The part of a door that swings, with its hinge at 0, 0.
 static func leaf(is_low := false) -> Mesh:
 	return Blocks.keep("leaf %s" % is_low, func():

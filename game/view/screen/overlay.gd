@@ -8,6 +8,12 @@ const SECONDS := 1.5
 # In chunky pixels, so pictures never cover each other.
 const STACKED := 15.0
 const ZED_SECONDS := 1.6
+const NOTE_OFF := Vector2(18.0, 14.0)
+const NOTE_WIDTH := 300.0
+
+# For beside the pointer, or "".
+var note := ""
+var pointer := Vector2.ZERO
 
 var _main: Main
 # {text, icon, at, left, up}
@@ -62,3 +68,6 @@ func _draw() -> void:
 		var parts := [{"icon": one.icon}, {"words": one.text}]
 		modulate.a = 1.0
 		brush.line(parts, (at - brush.line_size(parts) / 2.0).round())
+	if note != "":
+		var room := Brush.note_size(note, NOTE_WIDTH)
+		brush.note(note, Rect2((pointer + NOTE_OFF).min(size - room).round(), room))

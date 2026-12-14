@@ -72,6 +72,10 @@ static func hides(edge: Vector2i, building: Dictionary) -> bool:
 	return building.has(both[0] if edge.x & 1 == 0 else both[1])
 
 
+func is_low(at: Vector2i) -> bool:
+	return Edges.is_edge(at) and hides(at, _my_building)
+
+
 func _fill() -> void:
 	var stands := {}
 	for cell in _state.floors:
@@ -79,7 +83,7 @@ func _fill() -> void:
 	for edge in _state.walls:
 		stands.get_or_add([_state.walls[edge].what, hides(edge, _my_building), false], []).append(PieceLook.standing(edge))
 	for at in _state.plans:
-		stands.get_or_add([_state.plans[at].what, Edges.is_edge(at) and hides(at, _my_building), true], []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
+		stands.get_or_add([_state.plans[at].what, is_low(at), true], []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
 	for look in _drawn.keys() + stands.keys():
 		_put(look, stands.get(look, []))
 	_hang_doors()

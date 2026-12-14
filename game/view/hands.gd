@@ -10,6 +10,7 @@ signal opened(id: int)
 
 const PLACING := "placing"
 const TAKING_DOWN := "taking down"
+const DRAWING := "drawing"
 # How near the pointer has to be to something to mean it, in units of the map.
 const POINTS_WITHIN := 0.55
 const RIGHT_ON := 0.3
@@ -28,20 +29,28 @@ const TOO_FAR_SECONDS := 1.5
 const CLOSER := "Walk a bit closer."
 const IM_THERE := "You're standing there."
 const LEAVE_BE_SECONDS := 0.5
+# Plans come after trees and rocks while there's a tool for those in my hand.
+const AFTER_WILD := 100.0
+# How far in front of what the pointer is on a wall could stand and still be under it.
+const WALLS_WITHIN := 3
 
 # Which slot of the hotbar is in my hand, unless the hammer is.
 var slot := 0
 var has_hammer_out := false
 var mode := ""
-# While placing.
+# While placing or drawing.
 var what := ""
 var turn := 0
-# The wild cell or the build I'd hit now: {"cell"} or {"id"}, or {}.
+# The wild cell, the build or the plan I'd hit now: {"cell"}, {"id"} or {"piece"}, or {}.
 var target := {}
+# A few words for beside the pointer, or "".
+var note := ""
+var drafting: Drafting
 
 var _folks: Folks
 var _screen: PixelScreen
 var _wild: WildLand
+var _houses: Houses
 var _pointer := Vector2.ZERO
 var _is_pressed := false
 var _was_pressed := false
@@ -53,6 +62,8 @@ var _last_placed := Vector2i(-99, -99)
 var _quiet_for := {}
 # Cells I've just finished off, that the host hasn't told me about yet: {cell: seconds to leave them be}.
 var _just_hit := {}
+# The same for plans.
+var _just_built := {}
 var _ghost := MeshInstance3D.new()
 var _mark := MeshInstance3D.new()
 # Drawn around the plant or rock I'd hit.
@@ -61,9 +72,10 @@ var _ghost_paint := ShaderMaterial.new()
 var _mark_paint := StandardMaterial3D.new()
 
 
-func _init(folks: Folks, screen: PixelScreen, wild: WildLand) -> void:
+func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) -> void:
 	_folks = folks
 	_wild = wild
+	_houses = houses
 	_screen = screen
 	_ghost_paint.shader = preload("res://view/ghost.gdshader")
 	_mark_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -81,6 +93,12 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand) -> void:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.visible = false
 		add_child(part)
+	var draft_paint := ShaderMaterial.new()
+	draft_paint.shader = _ghost_paint.shader
+	draft_paint.set_shader_parameter("tint", Color.WHITE)
+	draft_paint.set_shader_parameter("amount", CAN)
+	drafting = Drafting.new(draft_paint)
+	add_child(drafting)
 
 
 # For FirstLook: everything I ever draw over the land, all at once.
@@ -104,6 +122,8 @@ func stop() -> void:
 	what = ""
 	_is_pressed = false
 	_ghost.visible = false
+	drafting.stop()
+	drafting.shape = Drafting.PAINT
 
 
 func start_placing(build: String) -> void:
@@ -111,6 +131,12 @@ func start_placing(build: String) -> void:
 	mode = PLACING
 	what = build
 	_last_placed = Vector2i(-99, -99)
+
+
+func start_drawing(piece: String) -> void:
+	stop()
+	mode = DRAWING
+	what = piece
 
 
 func start_taking_down() -> void:
@@ -130,7 +156,15 @@ func pick_hammer() -> void:
 
 
 func turn_it() -> void:
+	if mode == DRAWING:
+		what = other_kind(what)
+		return
 	turn = posmod(turn + 1, 4)
+
+
+# Timber instead of stone, or the other way round. A door is only a door.
+static func other_kind(piece: String) -> String:
+	return piece.replace("timber", "stone") if "timber" in piece else piece.replace("stone", "timber")
 
 
 # The left button went down or up, anywhere that isn't a panel.
@@ -143,6 +177,7 @@ func press(is_down: bool) -> void:
 func let_go() -> void:
 	_is_pressed = false
 	_was_pressed = false
+	drafting.stop()
 
 
 # The thing I'd use from here, or 0: storage, a painted sign or a bed, whichever is closest.
@@ -152,10 +187,16 @@ func usable() -> int:
 	var ahead := _folks.spot + Vector2.from_angle(_folks.facing) * 0.6
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
-		if can_use(build) and Plot.far_from(_folks.spot, Plot.area(build)) < Homestead.REACH and Plot.far_from(ahead, Plot.area(build)) < nearest:
+		if can_use(build) and _why_not_reach(build) == "" and Plot.far_from(ahead, Plot.area(build)) < nearest:
 			best = id
 			nearest = Plot.far_from(ahead, Plot.area(build))
 	return best
+
+
+func _why_not_reach(build: Dictionary) -> String:
+	if Plot.far_from(_folks.spot, Plot.area(build)) > Homestead.REACH:
+		return CLOSER
+	return "" if Homestead.is_clear_to(_folks.spot, Plot.area(build), _folks.blocked()) else Homestead.BEHIND_WALL
 
 
 static func can_use(build: Dictionary) -> bool:
@@ -172,6 +213,10 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		_just_hit[cell] -= seconds
 		if _just_hit[cell] <= 0.0:
 			_just_hit.erase(cell)
+	for at in _just_built.keys():
+		_just_built[at] -= seconds
+		if _just_built[at] <= 0.0:
+			_just_built.erase(at)
 	var bar := Session.my_bar()
 	has_hammer_out = has_hammer_out and Session.state.people[Session.me].get("has_hammer", false)
 	var in_hand: Variant = {"item": Things.HAMMER, "count": 1} if has_hammer_out else bar[slot]
@@ -180,16 +225,21 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	_pointer = pointer
 	_mark.visible = false
 	_edge.visible = false
+	note = ""
 	if not is_free or _folks.is_asleep():
 		_is_pressed = false
 		_was_pressed = false
 		_ghost.visible = false
+		drafting.stop()
 		_stop_working()
 		return
 	match mode:
 		PLACING:
 			_stop_working()
 			_step_placing()
+		DRAWING:
+			_stop_working()
+			_step_drawing()
 		TAKING_DOWN:
 			_stop_working()
 			_step_taking_down()
@@ -216,13 +266,18 @@ func _step_working(seconds: float) -> void:
 		_stop_working()
 		return
 	_show_mark()
+	if has_hammer_out:
+		_tell_of_piece()
+	var why := why_not_build(target.piece) if target.has("piece") and _swing <= 0.0 else ""
 	if _was_pressed and target.is_empty():
 		_explain(aim)
-	var wants := (_is_pressed or by_keys) and not target.is_empty()
+	elif why != "" and _was_pressed:
+		_say(why)
+	var wants := (_is_pressed or by_keys) and not target.is_empty() and why == ""
 	if _swing <= 0.0 and wants:
 		_swing = 1.0
 		_has_hit = false
-		_folks.work = "hammer" if target.has("id") else tool
+		_folks.work = tool if target.has("cell") else "hammer"
 	if _swing <= 0.0:
 		_folks.work = ""
 		return
@@ -233,6 +288,9 @@ func _step_working(seconds: float) -> void:
 		_has_hit = true
 		if target.has("id"):
 			Session.ask("hammer", {"id": target.id})
+		elif target.has("piece"):
+			_just_built[Carpentry.first_for(Session.state, target.piece)] = LEAVE_BE_SECONDS
+			Session.ask("build_piece", {"at": target.piece})
 		else:
 			var cells := _swept(target.cell, tool)
 			for cell in cells:
@@ -251,11 +309,26 @@ func _pick(aim: Vector2, tool: String, only_ahead: bool) -> Dictionary:
 	var best_score := INF
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
-		if build.left > 0 and Plot.far_from(me, Plot.area(build)) <= Homestead.REACH:
+		if build.left > 0 and _why_not_reach(build) == "":
 			var score := _score(Plot.middle(Plot.area(build)), BUILD_HEIGHT, ahead, only_ahead)
 			if score < best_score:
 				best_score = score
 				best = {"id": id}
+	if not Session.state.plans.is_empty():
+		var meant: Variant = null if only_ahead else piece_at_pointer(true)
+		var has := {}
+		for at in _plans_close_by():
+			var why := why_not_build(at, has)
+			var score := _score(Edges.middle(at), 0.0, ahead, true)
+			if at == meant:
+				score = -9.0 if why == "" or tool == "" else AFTER_WILD * 2.0
+			elif why != "":
+				continue
+			elif tool != "":
+				score += AFTER_WILD
+			if score < best_score:
+				best_score = score
+				best = {"piece": at}
 	if tool == "":
 		return best
 	for cell in Plot.cells(Rect2i(Vector2i(me.floor()), Vector2i.ONE).grow(ceili(Homestead.REACH))):
@@ -265,6 +338,54 @@ func _pick(aim: Vector2, tool: String, only_ahead: bool) -> Dictionary:
 				best_score = score
 				best = {"cell": cell}
 	return best
+
+
+func _plans_close_by() -> Array:
+	var out := []
+	var me := Edges.of_cell(Vector2i(_folks.spot.floor()))
+	for at in Plot.cells(Rect2i(me, Vector2i.ONE).grow(ceili(Homestead.REACH) * 2 + 1)):
+		if Session.state.plans.has(at) and not _just_built.has(at) and Pieces.far_from(_folks.spot, at) <= Homestead.REACH:
+			out.append(at)
+	return out
+
+
+# Why I can't put up this plan now, or "". has keeps what I've counted, for asking about a lot of them.
+func why_not_build(at: Vector2i, has := {}) -> String:
+	if not Session.state.plans.has(at):
+		return Homestead.GONE
+	at = Carpentry.first_for(Session.state, at)
+	if Pieces.far_from(_folks.spot, at) > Homestead.REACH:
+		return CLOSER
+	var piece: String = Session.state.plans[at].what
+	var why := Carpentry.why_not(Session.state, piece, at, _folks.spots() + [_folks.spot])
+	if why != "":
+		return IM_THERE if why == Homestead.SOMEONE_THERE and Carpentry.why_not(Session.state, piece, at, [_folks.spot]) == why else why
+	return Carpentry.still_needs(Things.PIECES[piece].cost, func(item):
+		return has.get_or_add(item, Homestead.has_of(Session.state, Session.me, _folks.spot, item)))
+
+
+# The piece of a building under the pointer, or null: the closest wall to the camera, or else the floor there.
+func piece_at_pointer(only_plans := false, only_walls := false) -> Variant:
+	var state := Session.state
+	var ground := _screen.on_ground(_pointer)
+	var here := Edges.of_cell(Vector2i(ground.floor()))
+	var best: Variant = null
+	for at in Plot.cells(Rect2i(here, Vector2i.ONE).grow(WALLS_WITHIN * 2)):
+		if not Edges.is_edge(at) or not state.plans.has(at) and (only_plans or not state.walls.has(at)):
+			continue
+		if (best == null or _nearness(Edges.middle(at)) > _nearness(Edges.middle(best))) and _is_on_wall(at):
+			best = at
+	if best == null and not only_walls and (state.plans.has(here) or not only_plans and state.floors.has(Edges.cell_of(here))):
+		return here
+	return best
+
+
+func _is_on_wall(at: Vector2i) -> bool:
+	var stands := PieceLook.standing(at)
+	var high := PieceLook.LOW if _houses.is_low(at) else PieceLook.HIGH
+	var corners := PackedVector2Array([Vector3(-0.5, 0.0, 0.0), Vector3(-0.5, high, 0.0), Vector3(0.5, high, 0.0), Vector3(0.5, 0.0, 0.0)].map(
+		func(corner): return _screen.on_screen(stands * corner)))
+	return Geometry2D.is_point_in_polygon(_pointer, corners)
 
 
 func _can_hit(cell: Vector2i, tool: String) -> bool:
@@ -303,6 +424,8 @@ func _swept(cell: Vector2i, tool: String) -> Array:
 
 
 func _middle_of(one: Dictionary) -> Vector2:
+	if one.has("piece"):
+		return Edges.middle(one.piece)
 	if one.has("id"):
 		return Plot.middle(Plot.area(Session.state.builds[one.id])) if Session.state.builds.has(one.id) else _folks.spot
 	return Vector2(one.cell) + Vector2.ONE * 0.5
@@ -315,6 +438,8 @@ func _use_at_pointer() -> bool:
 	if id == 0:
 		return false
 	var area := Plot.area(Session.state.builds[id])
+	if _wall_in_front(area) != null:
+		return false
 	if target.has("cell") and Session.state.wild.has(target.cell):
 		var middle := _middle_of(target)
 		var off := _off_pointer(middle, HEIGHTS.get(Session.state.wild[target.cell], 0.4))
@@ -322,20 +447,28 @@ func _use_at_pointer() -> bool:
 		if off < POINTS_WITHIN and (is_in_front and off < RIGHT_ON or Plot.far_from(_folks.spot, area) > Homestead.REACH):
 			return false
 	_is_pressed = false
-	if Plot.far_from(_folks.spot, Plot.area(Session.state.builds[id])) <= Homestead.REACH:
+	var why := _why_not_reach(Session.state.builds[id])
+	if why == "":
 		opened.emit(id)
 	else:
-		_say(CLOSER)
+		_say(why)
 	return true
+
+
+# The wall or plan under the pointer, if it's between the camera and this.
+func _wall_in_front(area: Rect2i) -> Variant:
+	var wall: Variant = piece_at_pointer(false, true)
+	return wall if wall != null and _nearness(Edges.middle(wall)) > _nearness(Plot.middle(area)) else null
 
 
 # Puts what's in my hand into the storage under the pointer, if there is one.
 func put_in_at_pointer() -> void:
 	var id := _build_at_pointer(func(build): return build.has("slots") and build.left <= 0)
-	if id == 0:
+	if id == 0 or _wall_in_front(Plot.area(Session.state.builds[id])) != null:
 		return
-	if Plot.far_from(_folks.spot, Plot.area(Session.state.builds[id])) > Homestead.REACH:
-		_say(CLOSER)
+	var why := _why_not_reach(Session.state.builds[id])
+	if why != "":
+		_say(why)
 	elif has_hammer_out or Session.my_bar()[slot] == null:
 		_say(Homestead.NOTHING_TO_STORE)
 	else:
@@ -369,6 +502,9 @@ func _explain(aim: Vector2) -> void:
 func _show_mark() -> void:
 	if target.is_empty():
 		return
+	if target.has("piece"):
+		_mark_piece(target.piece, MARK if why_not_build(target.piece) == "" else MARK_OFF)
+		return
 	var drawn := _wild.drawn_at(target.cell) if target.has("cell") else {}
 	if not drawn.is_empty():
 		_edge.visible = true
@@ -382,6 +518,31 @@ func _show_mark() -> void:
 		return
 	var rect := Plot.area(Session.state.builds[target.id]) if target.has("id") and Session.state.builds.has(target.id) else Rect2i(target.get("cell", Vector2i.ZERO), Vector2i.ONE)
 	_put_mark(rect, MARK)
+
+
+func _mark_piece(at: Vector2i, color: Color) -> void:
+	if Edges.is_cell(at):
+		_put_mark(Rect2i(Edges.cell_of(at), Vector2i.ONE), color)
+		return
+	var state := Session.state
+	_edge.visible = true
+	_edge.mesh = PieceLook.mesh(state.plans[at].what if state.plans.has(at) else state.walls[at].what, _houses.is_low(at))
+	_edge.transform = PieceLook.standing(at)
+	_edge.material_override.set_shader_parameter("me", Vector3.DOWN * 1000.0)
+
+
+# Who drew what's under the pointer, and who built it.
+func _tell_of_piece() -> void:
+	var at: Variant = piece_at_pointer()
+	if at == null:
+		return
+	if Session.state.plans.has(at):
+		var plan: Dictionary = Session.state.plans[at]
+		var cost: Dictionary = Things.PIECES[plan.what].cost
+		note = "%s, drawn by %s. Takes %s" % [Things.PIECES[plan.what].name, plan.by, ", ".join(cost.keys().map(func(item): return Things.some(item, cost[item])))]
+	else:
+		var piece := Carpentry.piece_at(Session.state, at)
+		note = "%s, by %s" % [Things.PIECES[piece.what].name, piece.built] if piece.drew == piece.built else "%s, drawn by %s, built by %s" % [Things.PIECES[piece.what].name, piece.drew, piece.built]
 
 
 func _put_mark(rect: Rect2i, color: Color) -> void:
@@ -432,17 +593,46 @@ func keeps_placing() -> bool:
 	return Things.BUILDS[what].in in ["Ground", "Fences"]
 
 
+# Drawing.
+
+func _step_drawing() -> void:
+	# The button may have come up over the hotbar, where I'd never hear of it.
+	var is_down := _is_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	drafting.draw(what, _screen.on_ground(_pointer), piece_at_pointer(false, true) if what == "door" else null, _was_pressed, is_down)
+	note = drafting.note
+
+
 # Taking down.
 
 func _step_taking_down() -> void:
+	if drafting.is_dragging() or drafting.wants() != Drafting.PAINT:
+		drafting.clear(_screen.on_ground(_pointer), _was_pressed, _is_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+		note = drafting.note
+		_put_mark(drafting.clears, MARK)
+		return
 	var found := _build_at_pointer(func(_build): return true)
-	if found == 0:
+	if found == 0 or _wall_in_front(Plot.area(Session.state.builds[found])) != null:
+		_take_piece()
 		return
 	var build: Dictionary = Session.state.builds[found]
 	var is_near := Plot.far_from(_folks.spot, Plot.area(build)) <= Homestead.BUILD_REACH
 	_put_mark(Plot.area(build), MARK if is_near else MARK_OFF)
 	if _was_pressed:
 		Session.ask("take_down", {"id": found})
+
+
+func _take_piece() -> void:
+	var at: Variant = piece_at_pointer()
+	if at == null:
+		return
+	var is_plan: bool = Session.state.plans.has(at)
+	var is_near: bool = is_plan or Pieces.far_from(_folks.spot, at) <= Homestead.BUILD_REACH
+	_mark_piece(at, MARK if is_near else MARK_OFF)
+	note = ("Clear this plan" if is_plan else Things.PIECES[Carpentry.piece_at(Session.state, at).what].name) if is_near else CLOSER
+	if _was_pressed and is_plan:
+		Session.ask("unplan", {"from": at, "to": at})
+	elif _was_pressed:
+		Session.ask("take_piece", {"at": at})
 
 
 func _build_at_pointer(is_wanted: Callable) -> int:
@@ -471,5 +661,6 @@ func _say(text: String) -> void:
 func hear_answer(why: String) -> void:
 	if why != "":
 		_just_hit.clear()
+		_just_built.clear()
 	if why != "" and why != Homestead.NONSENSE:
 		_say(why)
