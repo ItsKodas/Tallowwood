@@ -32,7 +32,7 @@ const DAYS := {
 	},
 	[1, 2]: {
 		"weather": "storm", "many": true, "guess": [5, 3, 2, 2], "crowd": [6, 2, 3, 1],
-		"radio": "Storm's closing in, so a few more drivers want a campfire feed to warm up, and some families have set off early to beat the rain.\nSome of the work crews are sitting it out in town, and it's not really the weather for fresh stuff.",
+		"radio": "Storm's closing in, so a few more drivers want a campfire feed, and some families set off early to beat it.\nSome work crews are staying in town, and it's not really the weather for fresh stuff.",
 	},
 	[1, 3]: {
 		"weather": "hot", "many": false, "guess": [1, 3, 3, 5], "crowd": [1, 2, 4, 5],
@@ -56,7 +56,7 @@ const DAYS := {
 	},
 	[2, 4]: {
 		"weather": "clear", "many": false, "guess": [3, 3, 3, 3], "crowd": [4, 2, 4, 2],
-		"radio": "The camp ovens are going at the bush festival, and a few more people want some of that smoke.\nThere's less work on, so not as many hungry crews. A few more families about, and it's turned a bit cool for fresh stuff.",
+		"radio": "The camp ovens are going at the bush festival, and a few more people want that smoke.\nThere's less work on, so fewer hungry crews. A few more families about, and it's a bit cool for fresh stuff.",
 	},
 }
 
