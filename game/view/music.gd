@@ -1,16 +1,10 @@
 class_name Music
-extends Node
-
-# The volume, or whether it's muted.
-signal changed
+extends Volume
 
 # The owner's music. One track at a time, picked by the hour and whether there's anything for sale, fading into the next when it changes.
 # Each track plays from its start and then loops from its own loop point, or has a rest and starts again. The volume is kept per PC.
 
 const FADE_SECONDS := 3.0
-const DEFAULT_VOLUME := 0.5
-# Silent enough, as far as a person can tell.
-const SILENT_DB := -80.0
 const SETTINGS_FILE := "user://music.json"
 const NIGHT := "night"
 const DUSK_FROM := 17.0
@@ -31,11 +25,6 @@ const TRACKS := {
 	NIGHT: {"file": "res://music/night.ogg", "loop_offset": 69.420},
 }
 
-# Where the volume is kept. Tests point it somewhere else.
-var settings_path := SETTINGS_FILE
-# 0 to 1, as the slider shows it.
-var volume := DEFAULT_VOLUME
-var muted := false
 # The track that should be playing now.
 var track := ""
 
@@ -44,6 +33,10 @@ var _other_for := 0.0
 
 # One entry for each player still making sound: {"name", "player", "fade", "target"}.
 var _voices: Array[Dictionary] = []
+
+
+func _init() -> void:
+	settings_path = SETTINGS_FILE
 
 
 static func track_for(state: Dictionary) -> String:
@@ -110,46 +103,7 @@ func step(seconds: float) -> void:
 			_voices.erase(voice)
 			voice.player.queue_free()
 		else:
-			voice.player.volume_db = _db(voice.fade)
-
-
-func set_volume(value: float) -> void:
-	volume = clampf(value, 0.0, 1.0) if is_finite(value) else DEFAULT_VOLUME
-	_apply()
-
-
-func set_muted(is_muted: bool) -> void:
-	muted = is_muted
-	_apply()
-
-
-# What the slider's number really means: it is squared, so the quiet end has room to move.
-func gain() -> float:
-	return 0.0 if muted else volume * volume
-
-
-func save_settings() -> void:
-	var file := FileAccess.open(settings_path, FileAccess.WRITE)
-	if file != null:
-		file.store_string(JSON.stringify({"volume": volume, "muted": muted}))
-
-
-# A missing or broken file means the plain defaults.
-func load_settings() -> void:
-	volume = DEFAULT_VOLUME
-	muted = false
-	if not FileAccess.file_exists(settings_path):
-		return
-	var reader := JSON.new()
-	if reader.parse(FileAccess.get_file_as_string(settings_path)) != OK or typeof(reader.data) != TYPE_DICTIONARY:
-		return
-	var found: Dictionary = reader.data
-	var saved = found.get("volume")
-	if (typeof(saved) == TYPE_FLOAT or typeof(saved) == TYPE_INT) and is_finite(saved):
-		volume = clampf(saved, 0.0, 1.0)
-	var was_muted = found.get("muted")
-	muted = typeof(was_muted) == TYPE_BOOL and was_muted
-	_apply()
+			voice.player.volume_db = to_db(voice.fade * gain())
 
 
 func _on_changed(change: Dictionary) -> void:
@@ -159,12 +113,8 @@ func _on_changed(change: Dictionary) -> void:
 
 func _apply() -> void:
 	for voice in _voices:
-		voice.player.volume_db = _db(voice.fade)
-	changed.emit()
-
-
-func _db(fade: float) -> float:
-	return maxf(SILENT_DB, linear_to_db(fade * gain()))
+		voice.player.volume_db = to_db(voice.fade * gain())
+	super()
 
 
 func _stream(name: String) -> AudioStream:

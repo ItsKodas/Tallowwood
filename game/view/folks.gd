@@ -147,6 +147,23 @@ func seen_spots() -> Dictionary:
 	return out
 
 
+# {player: where they are} for everyone who can be seen.
+func places() -> Dictionary:
+	var out := {}
+	for player in _people:
+		if _people[player].visible:
+			out[player] = Vector2(_people[player].position.x, _people[player].position.z)
+	return out
+
+
+# {player: {at, steps}}, for hearing them walk.
+func steps() -> Dictionary:
+	var out := places()
+	for player in out:
+		out[player] = {"at": out[player], "steps": _people[player].steps()}
+	return out
+
+
 # Where everyone stands, as drawn here.
 func spots() -> Array:
 	return _people.values().map(func(person): return Vector2(person.position.x, person.position.z))

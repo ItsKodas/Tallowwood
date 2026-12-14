@@ -16,13 +16,15 @@ const KEYS := [
 ]
 
 var _music: Music
+var _sounds: Sounds
 var _ui: UiSize
 var _router: Router
 var _body := Chunky.stack([], 10)
 
 
-func _init(music: Music, ui: UiSize, router: Router) -> void:
+func _init(music: Music, sounds: Sounds, ui: UiSize, router: Router) -> void:
 	_music = music
+	_sounds = sounds
 	_ui = ui
 	_router = router
 	super([_body], 18.0)
@@ -34,6 +36,7 @@ func _show_first() -> void:
 	var rows := [
 		_button([{"icon": "flame"}, {"words": "Keep playing"}], closed.emit, true),
 		Chunky.row([Chunky.label("Music"), MusicRow.new(_music)], 12),
+		Chunky.row([Chunky.label("Sounds"), MusicRow.new(_sounds)], 12),
 		Chunky.row([Chunky.label("UI size"), SizeRow.new(_ui)], 12),
 		_button([{"words": "How to play"}], func(): _show_page("How to play", _keys())),
 	]

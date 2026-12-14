@@ -79,6 +79,14 @@ func show_state(state: Dictionary, me: String, slot: int, has_hammer_out: bool) 
 	hammer.slots = [{"item": Things.HAMMER, "count": 1}]
 	hammer.chosen = 0 if has_hammer_out else -1
 	_sleep.visible = state.hour >= Day.CAN_SLEEP_FROM and not state.people[me].asleep
+	# Orange once it matters.
+	var is_late: bool = state.hour >= Tiredness.FROM and _sleep.visible
+	var words := "Sleep before 3 am" if is_late else "Sleep"
+	if _sleep.is_main != is_late or _sleep.parts[1].words != words:
+		_sleep.is_main = is_late
+		_sleep.parts = [{"icon": "bed"}, {"words": words}, {"key": "Z"}]
+	if _clock.is_main != is_late:
+		_clock.is_main = is_late
 
 
 # Beside the clock, because it goes on wherever I walk.

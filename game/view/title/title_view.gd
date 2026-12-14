@@ -65,6 +65,13 @@ func _init() -> void:
 			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+# We're driving along with the window down, so there's the road, and whatever train's beside us.
+func sound(sounds: Sounds) -> void:
+	sounds.keep("title tyres", "tyres", 0.3, 0.85)
+	sounds.keep("title engine", "engine_ute", 0.16, 1.02)
+	sounds.keep("title train", "train", road.trains.nearness(road.width()) * 0.9, 0.85 if road.trains.going == TitleTrains.FREIGHT else 1.1)
+
+
 func _ready() -> void:
 	get_window().size_changed.connect(_fit)
 	_fit()

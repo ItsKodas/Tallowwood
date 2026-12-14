@@ -26,6 +26,11 @@ var ui := UiSize.new()
 var talk: Talk
 var _wheel: MoodWheel
 var _signs_are_old := false
+var _sounds := Sounds.new()
+var _land_sounds: LandSounds
+# The slot I'm on, whether the hammer's out, and what I'm moving.
+var _in_hands := []
+var _tiredness := Tiredness.new()
 var panel: ChunkyPanel = null
 # Off in tests, so nothing starts by itself.
 var reads_command_line := true
@@ -70,16 +75,23 @@ func _ready() -> void:
 	_night.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_night.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var music := Music.new()
-	_music_button = MusicButton.new(music, ui)
-	around = Around.new(self, music)
-	for layer in [ui, screen, _overlay, _night, _guide, hud, _shots, music, _music_button, around, loading, FullScreen.new()]:
+	_music_button = MusicButton.new(music, _sounds, ui)
+	around = Around.new(self, music, _sounds)
+	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
+	_sounds.on_screen = screen.on_screen
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, _night, _guide, hud, _shots, music, _music_button, around, loading, FullScreen.new()]:
 		add_child(layer)
 	Session.joined.connect(_on_joined)
 	Session.changed.connect(_on_changed)
 	Session.answered.connect(func(_action, why): hands.hear_answer(why))
 	Session.player_moved.connect(folks.hear)
 	Session.traffic_moved.connect(_highway.hear)
-	hands.said.connect(func(text): around.news.say(text, 2.5))
+	hands.said.connect(func(text):
+		around.news.say(text, 2.5)
+		_sounds.play("cant"))
+	_tiredness.warned.connect(func(words):
+		around.news.say(words, 9.0)
+		_sounds.play("boobook", 2.5))
 	hands.opened.connect(open_build)
 	hud.slot_clicked.connect(_on_slot_clicked)
 	hud.slot_dragged.connect(func(from, to): Session.ask("shift", {"from": from, "to": to}))
@@ -95,12 +107,14 @@ func _process(delta: float) -> void:
 	var is_in := Session.is_in()
 	Session.wants_pause = around.has_menu()
 	screen.rests = not is_in
-	for layer in [screen, _overlay, _night, hud, _guide]:
+	for layer in [screen, _overlay, _tiredness, _night, hud, _guide]:
 		layer.visible = is_in
 	if _is_drawing_land:
 		screen.rests = false
 		screen.visible = true
 	if not is_in:
+		if title != null and title.visible:
+			title.sound(_sounds)
 		return
 	var state := Session.state
 	if not Session.is_paused():
@@ -117,6 +131,9 @@ func _process(delta: float) -> void:
 		_highway.step(delta, _sky.light.lamps)
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots())
 		_hiding.step(delta, folks.seen_spots())
+		_sounds.ears = folks.spot
+		_land_sounds.step(delta, state.hour)
+		_tiredness.step(delta, state.hour, folks.is_asleep())
 	else:
 		hands.let_go()
 	var middle := folks.spot
@@ -127,6 +144,7 @@ func _process(delta: float) -> void:
 	_overlay.note = hands.note
 	_overlay.pointer = _pointer
 	_guide.show_state(state, hud.corner())
+	_hear_hands()
 	_guide.visible = not panel is BuildMenu and not panel is CraftPanel and talk == null
 	hud.visible = talk == null
 	if _wheel != null:
@@ -136,6 +154,14 @@ func _process(delta: float) -> void:
 	if panel is BuildMenu and not hands.has_hammer_out:
 		close_panel()
 	_place_panel()
+
+
+# Picking something else from the hotbar, and taking hold of something.
+func _hear_hands() -> void:
+	var now := [hands.slot, hands.has_hammer_out, hands.moving]
+	if now != _in_hands and not _in_hands.is_empty():
+		_sounds.play("lifted" if hands.moving != 0 and hands.moving != _in_hands[2] else "tick")
+	_in_hands = now
 
 
 func _exit_tree() -> void:
@@ -241,12 +267,14 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 	_wild.show_all(state.wild)
 	_builds.show_all(state.builds)
 	_signs_are_old = true
+	_land_sounds.clear()
 	_houses.show_all(state)
 	_wishes.show_all(state.wanted)
 	folks.enter(spot, facing)
 
 
 func _on_changed(change: Dictionary) -> void:
+	_land_sounds.hear(change)
 	match change.do:
 		"wild":
 			_wild.change(change.cell)
@@ -381,6 +409,7 @@ func open_crafting() -> void:
 func open_wheel() -> void:
 	hands.let_go()
 	_wheel = MoodWheel.new(Session.state.people[Session.me].look)
+	_wheel.pointed.connect(func(_mood): _sounds.play("tick"))
 	_wheel.picked.connect(func(mood): start_talk(Chats.BY_MOOD[mood]))
 	add_child(_wheel)
 	move_child(_wheel, around.get_index())
@@ -402,6 +431,8 @@ func start_talk(lines: Array) -> void:
 	hands.stop()
 	talk = Talk.new(Session.state.people[Session.me].look, Session.me, lines)
 	talk.finished.connect(end_talk)
+	talk.spoke.connect(func(_who): _sounds.play("pencil"))
+	_sounds.play("open_up")
 	add_child(talk)
 	move_child(talk, around.get_index())
 	folks.keys.take(talk)
@@ -434,12 +465,14 @@ func _open(with: ChunkyPanel) -> void:
 	close_panel()
 	panel = with
 	panel.connect("closed", close_panel)
+	_sounds.play("store_open" if panel is StoragePanel else "sign" if panel is SignPanel else "open_up")
 	add_child(panel)
 	move_child(panel, around.get_index())
 
 
 func close_panel() -> void:
 	if panel != null:
+		_sounds.play("store_close" if panel is StoragePanel else "shut")
 		panel.queue_free()
 		panel = null
 

@@ -5,6 +5,8 @@ extends Node3D
 
 # Which cells have something to walk on: {cell: what}.
 signal paths_changed(paths: Dictionary)
+# Something went into one, or came out.
+signal goods_moved(at: Vector2, item: String)
 
 const POP_SECONDS := 0.25
 const FIRE_FROM := 17.0
@@ -82,6 +84,8 @@ func change(id: int) -> void:
 		_join_up_around(build)
 	var one: Dictionary = _drawn[id]
 	one.build = build
+	if before.has("slots") and before.slots != build.get("slots"):
+		_say_moved(before.slots, build)
 	if before.is_empty() or before.left != build.left:
 		_show_progress(one)
 		one.pop = POP_SECONDS
@@ -100,6 +104,13 @@ func show_signs(state: Dictionary) -> void:
 		if one.says != says:
 			one.says = says
 			_paint_sign(one)
+
+
+func _say_moved(before: Array, build: Dictionary) -> void:
+	for slot in before + build.slots:
+		if slot != null and Bag.count(before, slot.item) != Bag.count(build.slots, slot.item):
+			goods_moved.emit(Plot.middle(Plot.area(build)), slot.item)
+			return
 
 
 func tap(id: int) -> void:

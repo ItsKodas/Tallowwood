@@ -2,7 +2,7 @@ class_name CraftPanel
 extends ChunkyPanel
 
 # What E opens: me, with what I'm wearing and what's in my tool hand, and what I can make. That's by hand, and at the workbench if
-# I'm beside one. Each has how many are still to come, and it's all made while I do something else.
+# I'm beside one. Beside those is the queue for each, and it's all made while I do something else.
 
 signal closed
 signal tool_pressed
@@ -10,7 +10,9 @@ signal tool_pressed
 const ME := Vector2(176.0, 330.0)
 const FIRST_TURN := 0.35
 
-const WIDTH := 450.0
+const WIDTH := 330.0
+# Beside the button.
+const PLAN_WORDS := 170.0
 const PLANS_SHOWN := 2
 # Counting what's in storage takes too long for every frame.
 const LOOKS_EVERY := 0.25
@@ -24,9 +26,8 @@ var _bench := 0
 var _rows := {}
 var _bench_part: VBoxContainer
 var _no_bench := Chunky.label(NO_BENCH, Brush.WORDS - 1, Chunky.FAINT)
-# What's made and has nowhere to go.
-var _ready_words := Chunky.label("")
-var _ready_row: Control
+var _my_queue := QueueList.new("In your hands")
+var _bench_queue := QueueList.new("At the workbench")
 # What the plans still take.
 var _needs := Chunky.stack([], 6)
 var _last_needs := []
@@ -45,13 +46,10 @@ func _init(folks: Folks, hands: Hands) -> void:
 	_bench_part = Chunky.stack([Chunky.label("At the workbench")], 6)
 	for item in Things.RECIPES:
 		(by_hand if Making.is_by_hand(item) else _bench_part).add_child(_row(item))
-	_ready_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ready_words.can_trim = true
-	_ready_row = Chunky.row([_ready_words, ChunkyButton.new([{"words": "Take"}], func(): Session.ask("collect", {"id": _bench}), true)], 10)
-	for part in [_ready_row, _needs]:
-		_bench_part.add_child(part)
-	var crafts := Chunky.stack([Chunky.row([title, close]), Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), by_hand, _no_bench, _bench_part])
-	super([Chunky.row([_myself(), crafts], 20)])
+	close.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var crafts := Chunky.stack([title, Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), by_hand, _no_bench, _bench_part])
+	var queues := Chunky.stack([close, _my_queue, _bench_queue], 14)
+	super([Chunky.row([Chunky.stack([_myself(), _needs], 12), crafts, queues], 20)])
 	refresh()
 
 
@@ -79,23 +77,21 @@ func _myself() -> Control:
 func _row(item: String) -> Control:
 	var recipe: Dictionary = Things.RECIPES[item]
 	var out := {
-		"has": Chunky.label("", Brush.WORDS - 1, Chunky.FAINT), "bar": WorkBar.new(),
-		"stop": ChunkyButton.new([{"words": "Stop"}], func(): Session.ask("stop_making", {"id": _at(item), "item": item})),
+		"has": Chunky.label("", Brush.WORDS - 1, Chunky.FAINT),
 		"button": ChunkyButton.new([{"words": "Make"}], func(): Session.ask("make", {"id": _at(item), "item": item, "many": Clicks.at_press()})),
 	}
 	out.button.tooltip_text = Clicks.HINT
-	out.stop.tooltip_text = "You get back what isn't made yet"
 	var goods: Array = recipe.takes.keys().map(func(one): return Things.some(one, recipe.takes[one]))
 	var makes := Things.some(item, recipe.gives)
 	var words := Chunky.stack([Chunky.label(Things.ITEMS[item].name), Chunky.label("%s %s %s" % [" and ".join(goods), "makes" if recipe.takes.values() == [1] else "make", makes], Brush.WORDS - 1, Chunky.FAINT)], 0)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var icon := ChunkyLine.new([{"icon": item}])
-	for part in [icon, out.has, out.stop, out.button]:
+	for part in [icon, out.has, out.button]:
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_rows[item] = out
-	var row := Chunky.row([icon, words, out.has, out.stop, out.button], 10)
+	var row := Chunky.row([icon, words, out.has, out.button], 10)
 	row.custom_minimum_size.x = WIDTH
-	return Chunky.stack([row, out.bar], 2)
+	return row
 
 
 # Where this is made: the workbench, or 0 for by hand.
@@ -116,9 +112,6 @@ func _process(delta: float) -> void:
 	if _until_look <= 0.0:
 		_until_look = LOOKS_EVERY
 		refresh()
-	for item in _rows:
-		var work: Dictionary = Session.state.work.get(_who(item), {})
-		_rows[item].bar.share = Making.share(work) if not work.is_empty() and not work.jobs.is_empty() and work.jobs[0].item == item else 0.0
 
 
 # What I can make it out of here, which is what the host uses too.
@@ -132,18 +125,18 @@ func refresh() -> void:
 	_bench = _hands.bench_beside()
 	_no_bench.visible = _bench == 0
 	_bench_part.visible = _bench != 0
+	_bench_queue.visible = _bench != 0
+	_needs.visible = _bench != 0
+	_bench_queue.bench = _bench
+	for queue in [_my_queue, _bench_queue]:
+		queue.refresh()
 	for item in _rows:
 		var is_at_bench := not Making.is_by_hand(item)
 		if is_at_bench and _bench == 0:
 			continue
-		var job := Making.job_for(Session.state, _who(item), item)
-		_rows[item].has.text = "%d here" % _has(item, is_at_bench) if job.is_empty() else "%d to come" % (job.many * Things.RECIPES[item].gives)
-		_rows[item].stop.visible = not job.is_empty()
+		_rows[item].has.text = "%d here" % _has(item, is_at_bench)
 	if _bench != 0:
 		_show_needs()
-		var ready: Dictionary = Session.state.work.get(_bench, {}).get("ready", {})
-		_ready_row.visible = not ready.is_empty()
-		_ready_words.text = "Made, but there's no storage near: %s" % " and ".join(ready.keys().map(func(item): return Things.some(item, ready[item])))
 
 
 # The biggest buildings that aren't finished, each with a button for what's missing.
@@ -152,8 +145,7 @@ func _show_needs() -> void:
 	var has := {}
 	for item in _rows:
 		# What's on its way counts too, or it would be made twice.
-		var job := Making.job_for(Session.state, _who(item), item)
-		has[item] = _has(item, true) + (0 if job.is_empty() else job.many * Things.RECIPES[item].gives) + Session.state.work.get(_who(item), {}).get("ready", {}).get(item, 0)
+		has[item] = _has(item, true) + Making.coming(Session.state, _who(item), item) + Session.state.work.get(_who(item), {}).get("ready", {}).get(item, 0)
 	if _last_needs == [plans, has]:
 		return
 	_last_needs = [plans, has.duplicate()]
@@ -173,12 +165,9 @@ func _show_needs() -> void:
 				for from in Things.RECIPES[item].takes:
 					uses.append(Things.some(from, Things.RECIPES[item].takes[from] * lots[item]))
 		var words := Chunky.stack([
-			Chunky.label("%s's plan, %d by %d" % [Things.names(plan.drew), plan.size.x, plan.size.y]),
-			Chunky.label("Still needs %s. %s" % [" and ".join(goods), "Enough made or on the way" if lots.is_empty() else "Uses %s" % " and ".join(uses)], Brush.WORDS - 1, Chunky.FAINT)], 0)
+			Chunky.paragraph("%s's plan, %d by %d" % [Things.names(plan.drew), plan.size.x, plan.size.y], PLAN_WORDS),
+			Chunky.paragraph("Still needs %s. %s" % [" and ".join(goods), "Enough made or on the way" if lots.is_empty() else "Uses %s" % " and ".join(uses)], PLAN_WORDS, Brush.WORDS - 1, Chunky.FAINT)], 0)
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		# Three long names would push the button off the end.
-		for label in words.get_children():
-			label.can_trim = true
 		var button := ChunkyButton.new([{"words": "Make it all"}], func():
 			for item in lots:
 				Session.ask("make", {"id": _bench, "item": item, "many": mini(lots[item], Making.MOST_AT_ONCE)}))

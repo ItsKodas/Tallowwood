@@ -107,6 +107,22 @@ func spots() -> Array:
 	return _shoppers.values().map(func(one): return Vector2(one.person.position.x, one.person.position.z))
 
 
+# {id: {at, steps}} for whoever's shopping.
+func steps() -> Dictionary:
+	var out := {}
+	for id in _shoppers:
+		var person: Person = _shoppers[id].person
+		out[id] = {"at": Vector2(person.position.x, person.position.z), "steps": person.steps()}
+	return out
+
+
+# Everything on the road, for hearing it: [{id, kind, at, speed, way, doing, own}]. own is how high its engine is next to the rest.
+func heard() -> Array:
+	return _vehicles.keys().map(func(id):
+		var one: Dictionary = _vehicles[id]
+		return {"id": id, "kind": one.kind, "at": Vector2(one.look.position.x, one.look.position.z), "speed": one.speed, "way": one.way, "doing": one.doing, "own": 0.9 + (id * 7 % 11) * 0.02})
+
+
 # Where to write over someone who's shopping, or null once they've gone.
 func above(id: int) -> Variant:
 	return _shoppers[id].person.above_head() if _shoppers.has(id) else null

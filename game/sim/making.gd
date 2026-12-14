@@ -13,9 +13,13 @@ const BENCH_HOLDS := 100
 const HANDS_HOLD := 20
 # A bench stops with this many waiting to be taken away. Hands stop with any.
 const BENCH_PILES_UP := 40
+# How many different jobs can be in a queue.
+const BENCH_JOBS := 6
+const HAND_JOBS := 3
 const LOOKS_FOR_ROOM_EVERY := 0.5
 
 const ENOUGH := "That's plenty to be going on with."
+const FULL_QUEUE := "The queue's full."
 const MADE_AT_BENCH := "That takes a workbench."
 
 var _land: WeakRef
@@ -36,11 +40,9 @@ static func is_by_hand(item: String) -> bool:
 	return Things.RECIPES[item].get("by_hand", false)
 
 
-static func job_for(state: Dictionary, who: Variant, item: String) -> Dictionary:
-	for job in state.work.get(who, {}).get("jobs", []):
-		if job.item == item:
-			return job
-	return {}
+# How many of this are on the way.
+static func coming(state: Dictionary, who: Variant, item: String) -> int:
+	return state.work.get(who, {}).get("jobs", []).reduce(func(sum, job): return sum + (job.many * Things.RECIPES[item].gives if job.item == item else 0), 0)
 
 
 # Whether it's getting on with it, and not waiting for room or for whoever's making it to come back.
@@ -109,36 +111,67 @@ func make(name: String, id: int, item: String, many: int) -> String:
 	var room: int = (HANDS_HOLD if id == 0 else BENCH_HOLDS) - work.jobs.reduce(func(sum, job): return sum + job.many, 0)
 	if room <= 0:
 		return ENOUGH
+	if work.jobs.size() >= (HAND_JOBS if id == 0 else BENCH_JOBS) and not work.jobs.any(func(job): return job.item == item):
+		return FULL_QUEUE
 	many = mini(many, mini(enough, room))
 	pockets.take(_times(recipe.takes, many))
 	if work.jobs.is_empty():
 		work.left = recipe.seconds
-	var same: Array = work.jobs.filter(func(job): return job.item == item)
-	if same.is_empty():
-		work.jobs.append({"item": item, "many": many, "by": name})
-	else:
-		same[0].merge({"many": same[0].many + many, "by": name}, true)
+	_add(work.jobs, {"item": item, "many": many, "by": name}, HAND_JOBS if id == 0 else BENCH_JOBS)
 	pockets.keep()
 	_put(_who(name, id), work)
 	_home().change({"do": "started", "by": name, "id": id, "item": item})
 	return ""
 
 
-# Gives back what went into the ones that aren't made yet.
-func stop(name: String, id: int, item: String) -> String:
+# More of what's last in the queue goes in with it. A full queue only takes more of what's in it already, as late as it can.
+static func _add(jobs: Array, job: Dictionary, most: int) -> void:
+	var with: int = jobs.rfind_custom(func(one): return one.item == job.item)
+	if with >= 0 and (with == jobs.size() - 1 or jobs.size() >= most):
+		jobs[with].merge({"many": jobs[with].many + job.many, "by": job.by}, true)
+	else:
+		jobs.append(job)
+
+
+# at is where it is in the queue, and item is what they think is there, in case it's moved on since they looked.
+static func _is_at(work: Dictionary, at: int, item: String) -> bool:
+	return at >= 0 and at < work.jobs.size() and work.jobs[at].item == item
+
+
+# One place sooner. Whatever was being made starts again when it's back at the front.
+func sooner(name: String, id: int, at: int, item: String) -> String:
 	var off := _why_not_at(name, id)
 	if off != "":
 		return off
 	var work := _work(_who(name, id))
-	var same: Array = work.jobs.filter(func(job): return job.item == item)
-	if same.is_empty():
+	if at < 1 or not _is_at(work, at, item):
+		return Homestead.GONE
+	var job: Dictionary = work.jobs.pop_at(at)
+	work.jobs.insert(at - 1, job)
+	# Two lots of the same thing that meet are one.
+	for i in range(work.jobs.size() - 1, 0, -1):
+		if work.jobs[i].item == work.jobs[i - 1].item:
+			work.jobs[i - 1].many += work.jobs[i].many
+			work.jobs.remove_at(i)
+	if at == 1:
+		work.left = _first_takes(work)
+	_put(_who(name, id), work)
+	return ""
+
+
+# Gives back what went into the ones that aren't made yet.
+func stop(name: String, id: int, at: int, item: String) -> String:
+	var off := _why_not_at(name, id)
+	if off != "":
+		return off
+	var work := _work(_who(name, id))
+	if not _is_at(work, at, item):
 		return Homestead.GONE
 	var pockets := _pockets(name, id)
-	if not pockets.give(_times(Things.RECIPES[item].takes, same[0].many)):
+	if not pockets.give(_times(Things.RECIPES[item].takes, work.jobs[at].many)):
 		return Homestead.NO_ROOM
-	var was_first: bool = work.jobs[0] == same[0]
-	work.jobs.erase(same[0])
-	if was_first:
+	work.jobs.remove_at(at)
+	if at == 0:
 		work.left = _first_takes(work)
 	pockets.keep()
 	_put(_who(name, id), work)

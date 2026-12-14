@@ -169,6 +169,11 @@ func spots() -> Array:
 	return Hiding.spots_on(Vector2(position.x, position.z), _lies)
 
 
+# How many steps they've taken.
+func steps() -> int:
+	return floori(_stride / PI)
+
+
 # Where to write their name.
 func above_head() -> Vector3:
 	return position + Vector3.UP * (1.38 if _lies < 0.0 else _lies + 0.5)

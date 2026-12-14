@@ -67,6 +67,14 @@ static func length(kind: String) -> float:
 	return 3.0 * (CARRIAGE + BETWEEN) if kind == COMMUTER else LOCO + WAGONS.size() * (WAGON + BETWEEN)
 
 
+# How close the nearest of it is, from 0 to 1.
+func nearness(width: float) -> float:
+	if going == "":
+		return 0.0
+	var off := maxf(width * 0.25 - at, at - length(going) - width * 0.75)
+	return 1.0 - smoothstep(0.0, width * 0.5, off)
+
+
 # width is how much of the track is showing, and each_unit is how many small pixels a unit is.
 func step(seconds: float, width: float, each_unit: float) -> void:
 	if going == "":

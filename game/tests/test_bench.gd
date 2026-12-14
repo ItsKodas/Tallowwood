@@ -87,10 +87,40 @@ func test_stopping_gives_back_what_is_not_made(t):
 	make("planks", 5)
 	make("bricks", 2)
 	wait(1.6)
-	t.eq(land.request(JO, "stop_making", {"id": bench, "item": "planks"}), "", "anyone can")
+	t.eq(land.request(JO, "stop_making", {"id": bench, "at": 0, "item": "planks"}), "", "anyone can")
 	t.eq([bar_count(JO, "wood"), ready()], [4, {"planks": 2}], "")
 	wait(4.1)
 	t.eq(ready(), {"planks": 2, "bricks": 6}, "the next one carries on")
+
+
+func queue() -> Array:
+	return land.state.work.get(bench, {}).get("jobs", []).map(func(job): return [job.item, job.many])
+
+
+func ask(action: String, at: int, item: String, name := SAM) -> String:
+	return land.request(name, action, {"id": bench, "at": at, "item": item})
+
+
+func test_a_queue_in_any_order(t):
+	begin({"wood": 20, "stone": 20})
+	make("planks", 2)
+	make("planks", 1)
+	make("bricks", 4)
+	make("planks", 5)
+	t.eq(queue(), [["planks", 3], ["bricks", 4], ["planks", 5]], "")
+	t.eq([ask("make_sooner", 1, "bricks", JO), queue()], ["", [["bricks", 4], ["planks", 8]]], "two lots that meet are one")
+	t.near(land.state.work[bench].left, Things.RECIPES.bricks.seconds)
+	t.eq([ask("make_sooner", 0, "bricks"), ask("make_sooner", 1, "bricks"), ask("make_sooner", 9, "planks"), ask("stop_making", -1, "planks")], [Homestead.GONE, Homestead.GONE, Homestead.GONE, Homestead.GONE], "it isn't there")
+	t.eq([ask("stop_making", 1, "planks"), queue(), has("wood")], ["", [["bricks", 4]], 20], "")
+
+
+func test_a_full_queue(t):
+	begin({"wood": 60, "stone": 60, "planks": 20})
+	for i in Making.BENCH_JOBS:
+		make("planks" if i % 2 == 0 else "bricks")
+	t.eq(queue().size(), Making.BENCH_JOBS, "")
+	t.eq([make("planks"), queue().size(), queue()[-2]], ["", Making.BENCH_JOBS, ["planks", 2]], "more of the same still fits")
+	t.eq([make("wood"), has("planks")], [Making.FULL_QUEUE, 20], "and nothing's taken")
 
 
 func test_taking_a_bench_down_gives_back_everything(t):
@@ -193,7 +223,7 @@ func test_making_nonsense(t):
 	t.eq(make("bricks"), "Needs 1 more stone.", "")
 	var crate := build(SAM, "crate", Vector2i(21, 6))
 	t.eq(land.request(SAM, "make", {"id": crate, "item": "planks", "many": 1}), Homestead.GONE, "a crate makes nothing")
-	t.eq(land.request(SAM, "stop_making", {"id": bench, "item": "planks"}), Homestead.GONE, "")
+	t.eq(land.request(SAM, "stop_making", {"id": bench, "at": 0, "item": "planks"}), Homestead.GONE, "")
 	land.stand(SAM, Vector2(40.0, 30.0))
 	t.eq(make("planks"), Homestead.TOO_FAR, "")
 	t.eq(has("wood"), 5, "")

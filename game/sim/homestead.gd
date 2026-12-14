@@ -276,7 +276,9 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"make":
 			return making.make(name, args.id, args.item, args.many) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING, "many": TYPE_INT}) else NONSENSE
 		"stop_making":
-			return making.stop(name, args.id, args.item) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
+			return making.stop(name, args.id, args.at, args.item) if _are(args, {"id": TYPE_INT, "at": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
+		"make_sooner":
+			return making.sooner(name, args.id, args.at, args.item) if _are(args, {"id": TYPE_INT, "at": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
 		"collect":
 			return making.collect(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"plan":

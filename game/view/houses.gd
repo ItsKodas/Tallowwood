@@ -4,9 +4,12 @@ extends Node3D
 # Draws floors, walls and doors, and the plans for them. There can be thousands, so each look is drawn all in one go, and
 # only doors are separate. Walls between me and the room I'm in come down to my knees.
 
+signal door_moved(at: Vector2, is_opening: bool)
+
 const OPENS_WITHIN := 0.95
 const SWING_SPEED := 9.0
 const OPEN := -1.75
+const SHUT_AT := 0.06
 
 var _state := {}
 # {what: MultiMeshInstance3D}, where a look is a piece, low or tall, planned or not.
@@ -54,7 +57,11 @@ func step(seconds: float, me: Vector2, people: Array) -> void:
 		var door: Dictionary = _doors[edge]
 		var middle := Edges.middle(edge)
 		var wants := 1.0 if people.any(func(spot): return spot.distance_to(middle) < OPENS_WITHIN) else 0.0
+		var was: float = door.open
 		door.open = lerpf(door.open, wants, 1.0 - exp(-SWING_SPEED * seconds))
+		# It's heard as it starts to open, and as it meets the frame again.
+		if wants == 1.0 and was <= SHUT_AT and door.open > SHUT_AT or wants == 0.0 and was > SHUT_AT and door.open <= SHUT_AT:
+			door_moved.emit(middle, wants == 1.0)
 		door.hinge.rotation.y = door.turn + OPEN * door.open
 
 
