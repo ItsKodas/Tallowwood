@@ -10,6 +10,7 @@ const KEPT_AGAIN := "Saving's working again."
 # For a line that stays up as long as it's said again.
 const A_MOMENT := 0.3
 const SOON := 8.0
+const OPEN_AGAIN_SECONDS := 5.0
 
 var notice := Notice.new()
 var news := News.new()
@@ -26,6 +27,9 @@ var _way := Opening.COOP
 var _address := ""
 var _asked_look := {}
 var _is_kept := true
+# Only while friends are expected and can't get in yet.
+var _is_stuck := false
+var _until_open := 0.0
 
 
 func _init(main: Main, music: Music) -> void:
@@ -124,7 +128,16 @@ func _make(wanted: String) -> Control:
 	return null
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if not Session.is_host():
+		_is_stuck = false
+	elif _is_stuck:
+		_until_open -= delta
+		if _until_open <= 0.0:
+			_until_open = OPEN_AGAIN_SECONDS
+			if Session.open_up() == OK:
+				_is_stuck = false
+				news.say(ConnectWords.OPEN_NOW, SOON)
 	if Session.is_struggling():
 		news.say(STRUGGLING, A_MOMENT)
 	if not _is_kept and Session.is_in():
@@ -220,6 +233,8 @@ func _on_joined(_position: Vector2, _facing: float) -> void:
 	var has_friends: bool = _way != Opening.COOP and Session.state.people.size() > 1
 	if Session.is_host() and has_friends and not Session.is_open():
 		news.say(ConnectWords.NOT_OPEN, SOON * 2.0)
+		_is_stuck = true
+		_until_open = OPEN_AGAIN_SECONDS
 	if Session.is_open():
 		news.say("Friends can join any time. Press Esc, then Invite friends.", SOON * 2.0)
 

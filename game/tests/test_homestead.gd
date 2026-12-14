@@ -367,3 +367,17 @@ func test_nobody_is_sore_for_a_night_the_others_hurried(t):
 	land.tick(1.0)
 	t.eq(land.state.report.passed_out, [JO], "")
 	t.eq([land.state.people[SAM].sore_until, land.state.people[JO].sore_until], [Day.SORE_AFTER_GROUND, 0.0], "")
+
+
+func test_loading_at_night_is_not_coming_late(t):
+	start()
+	land.state.hour = 25.5
+	var save := land.saved()
+	land = Homestead.new(save.state, save.today)
+	land.go_away(SAM)
+	land.arrive(SAM, Looks.clean({"name": SAM}))
+	land.stand(SAM, Plot.START)
+	land.state.hour = Day.PASS_OUT
+	land.tick(0.1)
+	t.eq([land.state.report.passed_out, land.state.people[SAM].sore_until], [[SAM], Day.SORE_ALL_DAY], "")
+	t.ok(not land.state.report.has("been_here"), "")

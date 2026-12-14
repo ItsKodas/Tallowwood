@@ -62,7 +62,6 @@ var _until_clock := 0.0
 var _asleep_for := 0.0
 # Who came after bedtime, and hadn't been here earlier in the day. They never wake up sore.
 var _came_late := {}
-var _been_here := {}
 var _luck := RandomNumberGenerator.new()
 
 
@@ -132,9 +131,10 @@ func arrive(name: String, look: Dictionary) -> void:
 	person.merge({"look": look, "asleep": false, "bed": 0, "here": true}, true)
 	var was_here: bool = state.people.get(name, {}).get("here", false)
 	change({"do": "person", "name": name, "person": person})
-	if state.hour >= Day.CAN_SLEEP_FROM and not _been_here.has(name):
+	if state.hour >= Day.CAN_SLEEP_FROM and not name in today.get_or_add("been_here", []):
 		_came_late[name] = true
-	_been_here[name] = true
+	if not name in today.get_or_add("been_here", []):
+		today.been_here.append(name)
 	if not was_here:
 		change({"do": "came", "name": name})
 
@@ -557,14 +557,13 @@ func end_day() -> void:
 			sore = 0.0
 		_set_person(name, {"asleep": false, "bed": 0, "sore_until": sore})
 	_came_late.clear()
-	_been_here.clear()
-	for name in people_here():
-		_been_here[name] = true
 	var stored_for := _look_after_the_absent()
 	_grow_overnight()
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
 	var report := today.merged({"day": state.day, "profit": earned, "passed_out": passed_out, "stored_for": stored_for})
+	report.erase("been_here")
 	today = _blank_day()
+	today.been_here = people_here()
 	change({"do": "morning", "report": report})
 
 

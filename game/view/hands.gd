@@ -291,7 +291,7 @@ func _use_at_pointer() -> bool:
 	if id == 0:
 		return false
 	var area := Plot.area(Session.state.builds[id])
-	if target.has("cell"):
+	if target.has("cell") and Session.state.wild.has(target.cell):
 		var middle := _middle_of(target)
 		var off := _off_pointer(middle, HEIGHTS.get(Session.state.wild[target.cell], 0.4))
 		var is_in_front := _nearness(middle) > _nearness(Plot.middle(area))
