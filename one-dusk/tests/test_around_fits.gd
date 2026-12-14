@@ -98,6 +98,32 @@ func test_boxes_to_type_in_shrink_again(t):
 	t.eq(around.screen._side.size, was, "the same again")
 	await finish()
 
+func test_the_build_shows_again_once_there_is_room(t):
+	await start(Vector2i(800, 620))
+	var build: PixelLabel = around.screen._build
+	t.ok(not build.visible, "the panel's in the way")
+	for window in [Vector2i(960, 1010), Vector2i(1280, 720)]:
+		tree.root.size = window
+		await frames(6)
+		t.ok(build.visible, "%s" % window)
+		t.eq(build.size, Brush.words_size(build.text, -1.0, build.font_size).ceil(), "%s: as big as its words" % window)
+		check(t, "%s" % window)
+	await finish()
+
+func test_how_to_play_fits_small_windows(t):
+	for window in [Main.SMALLEST_WINDOW, Vector2i(800, 620), Vector2i(960, 1010), Vector2i(1280, 720)]:
+		await start(window)
+		await playing("prep", ["Sam"], "Sam")
+		around.press_esc()
+		await frames(2)
+		await press("How to play")
+		await frames(3)
+		var keys: KeysPicture = around.find_children("*", "Control", true, false).filter(func(one): return one is KeysPicture)[0]
+		t.ok(Rect2(Vector2.ZERO, around.size).encloses(keys.get_global_rect()), "%s: %s is on the window" % [window, keys.get_global_rect()])
+		for row in KeysPicture.REST:
+			t.ok(keys._words_at + Brush.words_size(row[1]).x <= keys.size.x + 1.0, "%s: room for %s" % [window, row[1]])
+		await finish()
+
 func _is_status_whole() -> bool:
 	var status: PixelLabel = around.screen._status
 	return Brush.words_size(status.text, -1.0, Brush.WORDS + 2).x <= status.size.x

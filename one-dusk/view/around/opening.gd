@@ -62,6 +62,9 @@ func _init(stage: Stage, way: String, last_time: Dictionary, days: Array, skippe
 	_build.is_edged = true
 	_build.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 10)
 	_build.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	# No bigger than its words, even after they've been bigger.
+	_build.offset_top = _build.offset_bottom
+	_build.offset_right = _build.offset_left
 	add_child(_build)
 
 

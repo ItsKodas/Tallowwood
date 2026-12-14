@@ -77,13 +77,15 @@ static func of(look: Dictionary) -> ImageTexture:
 
 
 # Skin and hair, as letters in the picture. Eyes and edges are dark, so the darkest colors are a little lighter here to
-# show against them. Hair that's lighter than the skin goes up with it, so they never meet.
+# show against them. Light hair only goes up as far as it needs to
+# stay lighter than the skin.
 static func colors(look: Dictionary) -> Dictionary:
 	var skin: Color = PlainLook.SKINS[look.skin]
 	var hair := PlainLook.hair(look)
-	var more := maxf(DARKEST_SKIN / skin.get_luminance(), 1.0)
-	var hair_more := more if hair.get_luminance() > skin.get_luminance() else maxf(DARKEST_HAIR / hair.get_luminance(), 1.0)
-	return {"t": _lit(skin, more), "b": _lit(hair, hair_more)}
+	var face := maxf(skin.get_luminance(), DARKEST_SKIN)
+	var is_lighter := skin.get_luminance() < PlainLook.DARK_FACE and hair.get_luminance() > skin.get_luminance()
+	var least := face + PlainLook.HAIR_STANDS_OUT if is_lighter else DARKEST_HAIR
+	return {"t": _lit(skin, face / skin.get_luminance()), "b": _lit(hair, maxf(least / hair.get_luminance(), 1.0))}
 
 
 static func _lit(color: Color, share: float) -> Color:
