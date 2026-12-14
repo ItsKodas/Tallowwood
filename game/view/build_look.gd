@@ -75,7 +75,9 @@ static func _make(what: String, joins: int) -> Blocks:
 					blocks.box(Vector3(x, 1.0, z), Vector3(0.08, 2.0, 0.08), Paint.TIMBER_SHADE)
 			for y in 5:
 				blocks.box(Vector3(0.0, 0.12 + y * 0.46, 0.0), Vector3(1.92, 0.06, 0.72), Paint.SLATS if y < 4 else Paint.SLATS_SHADE)
-			blocks.box(Vector3(0.0, 1.0, 0.36), Vector3(1.9, 1.9, 0.03), Paint.TIMBER)
+				# A pale edge along the front, so it's plain which side is open even in the shade.
+				blocks.box(Vector3(0.0, 0.12 + y * 0.46, -0.37), Vector3(1.92, 0.1, 0.04), Paint.CUT_WOOD)
+			blocks.box(Vector3(0.0, 1.0, 0.36), Vector3(1.9, 1.9, 0.03), Paint.TIMBER_SHADE)
 		"sign":
 			for x in [-0.7, 0.7]:
 				blocks.box(Vector3(x, 0.95, 0.06), Vector3(0.13, 1.9, 0.13), Paint.TIMBER)

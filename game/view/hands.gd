@@ -31,6 +31,7 @@ const HEIGHTS := {"gum": 3.6, "wattle": 1.9, "boulder": 0.9, "bush": 0.7, "sapli
 const BUILD_HEIGHT := 0.9
 const TOO_FAR_SECONDS := 1.5
 const CLEAR_PLAN := "Clear this plan"
+const SHOWS_SIDES_FOR := 2.0
 const CLOSER := "Walk a bit closer."
 const IM_THERE := "You're standing there."
 const LEAVE_BE_SECONDS := 0.5
@@ -91,6 +92,8 @@ var _ghost := MeshInstance3D.new()
 var _mark := MeshInstance3D.new()
 # Drawn around the plant or rock I'd hit.
 var _edge := MeshInstance3D.new()
+# The sides it can be used from.
+var _sides := SideMarks.new()
 var _ghost_paint := ShaderMaterial.new()
 var _mark_paint := StandardMaterial3D.new()
 
@@ -115,6 +118,7 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.visible = false
 		add_child(part)
+	add_child(_sides)
 	var draft_paint := ShaderMaterial.new()
 	draft_paint.shader = _ghost_paint.shader
 	draft_paint.set_shader_parameter("tint", Color.WHITE)
@@ -127,6 +131,9 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 func show_paints(are_shown: bool) -> void:
 	_ghost.mesh = BuildLook.mesh("crate") if are_shown else null
 	_edge.mesh = WildLook.mesh("gum", 0) if are_shown else null
+	if are_shown:
+		_sides.show_for({"what": "shelves", "cell": Vector2i(_folks.spot), "turn": 0}, Obstacles.new())
+	_sides.visible = are_shown
 	for part in [_ghost, _mark, _edge]:
 		part.position = Vector3(_folks.spot.x, 0.0, _folks.spot.y) if are_shown else Vector3.ZERO
 		part.visible = are_shown
@@ -259,6 +266,8 @@ func bench_beside() -> int:
 func _why_not_reach(build: Dictionary) -> String:
 	if Plot.far_from(_folks.spot, Plot.area(build)) > Homestead.REACH:
 		return CLOSER
+	if not Plot.is_at_side(_folks.spot, build):
+		return Homestead.FROM_FRONT
 	return "" if Homestead.is_clear_to(_folks.spot, Plot.area(build), _folks.blocked()) else Homestead.BEHIND_WALL
 
 
@@ -285,6 +294,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	_folks.held = "" if in_hand == null else in_hand.item
 	_folks.held_count = 1 if in_hand == null else in_hand.count
 	_pointer = pointer
+	_sides.step(seconds)
 	_mark.visible = false
 	_edge.visible = false
 	note = ""
@@ -599,7 +609,13 @@ func _use_at_pointer() -> bool:
 		opened.emit(id)
 	else:
 		_say(why)
+		_point_out_sides(Session.state.builds[id], why)
 	return true
+
+
+func _point_out_sides(build: Dictionary, why: String) -> void:
+	if why == Homestead.FROM_FRONT:
+		_sides.show_for(build, _folks.blocked(), SHOWS_SIDES_FOR)
 
 
 # The wall or plan under the pointer, if it's between the camera and this. Plans are never in the way of using something.
@@ -656,6 +672,7 @@ func put_in_at_pointer() -> void:
 	var why := _why_not_reach(Session.state.builds[id])
 	if why != "":
 		_say(why)
+		_point_out_sides(Session.state.builds[id], why)
 	elif has_hammer_out or Session.my_bar()[slot] == null:
 		_say(Homestead.NOTHING_TO_STORE)
 	else:
@@ -784,6 +801,7 @@ func _step_placing() -> void:
 	_ghost_paint.set_shader_parameter("tint", Color.WHITE if _why == "" else MARK_OFF)
 	_ghost_paint.set_shader_parameter("amount", CAN if _why == "" else CANT)
 	_put_mark(Rect2i(_cell, size), MARK if _why == "" else MARK_OFF)
+	_show_sides({"what": what, "cell": _cell, "turn": turn})
 	if _was_pressed or _is_pressed and keeps_placing() and _cell != _last_placed:
 		if _why == "":
 			_last_placed = _cell
@@ -792,6 +810,22 @@ func _step_placing() -> void:
 				stop()
 		elif _was_pressed:
 			_say(_why)
+
+
+func _show_sides(build: Dictionary) -> void:
+	_sides.show_for(build, _around_moving() if moving != 0 else _folks.blocked())
+	note = "\n".join([note, SideMarks.words(build)].filter(func(words): return words != ""))
+
+
+# What's in the way once the thing I'm holding is out of it.
+func _around_moving() -> Obstacles:
+	var all := _folks.blocked()
+	var out := Obstacles.new()
+	out.edges = all.edges
+	out.cells = all.cells.duplicate()
+	for cell in Plot.cells(Plot.area(Session.state.builds[moving])):
+		out.cells.erase(cell)
+	return out
 
 
 func why_not() -> String:
@@ -864,6 +898,7 @@ func _step_moving() -> void:
 	_ghost_paint.set_shader_parameter("tint", Color.WHITE if _why == "" else MARK_OFF)
 	_ghost_paint.set_shader_parameter("amount", CAN if _why == "" else CANT)
 	_put_mark(Rect2i(_cell, Plot.size_of(what, turn)), MARK if _why == "" else MARK_OFF)
+	_show_sides(build.merged({"cell": _cell, "turn": turn}, true))
 	var has_dropped := false
 	if _is_dragging and not (_is_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
 		_is_dragging = false

@@ -1,0 +1,148 @@
+class_name SideMarks
+extends Node3D
+
+# The tiles beside something where people stand to use it, while it's being placed or moved. Green is for everyone and blue is
+# only for whoever works here. A tile's red if nobody could stand there. Something that's only used from some sides has an
+# arrow pointing in at each.
+
+const COLORS := {Things.ANYONE: Color("4fa75a"), Things.US: Color("3f7fd1")}
+const NO_ROOM := Color("d94a3d")
+const EDGE := Color("fff3c4")
+const ARROW := Color("17131f")
+const FILL := 0.9
+const LINE := 0.9
+# How much of it shows through whatever it's behind.
+const THROUGH := 0.22
+const INSET := 0.06
+const THICK := 0.07
+const HIGH := 0.05
+# The arrow, from its tail at the far edge of the tile to its point, in units.
+const ARROW_LONG := 0.8
+const ARROW_HEAD := 0.45
+const ARROW_WIDE := 0.8
+const ARROW_STEM := 0.28
+const NUDGES := 0.06
+const NUDGE_SPEED := 5.0
+
+var _tiles := MeshInstance3D.new()
+var _arrows: Array[MeshInstance3D] = []
+var _shown := []
+var _time := 0.0
+var _left := 0.0
+var _paint := _make_paint(false)
+
+
+func _init() -> void:
+	_paint.next_pass = _make_paint(true)
+	_tiles.material_override = _paint
+	_tiles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_tiles)
+	visible = false
+
+
+# Every frame it's wanted, or for a moment.
+func show_for(build: Dictionary, blocked: Obstacles, seconds := 0.0) -> void:
+	_left = seconds
+	var access := Plot.access(build)
+	visible = not access.is_empty()
+	var shut := {}
+	for cell in access:
+		if not Plot.can_walk_on(cell) or blocked.cells.has(cell) or blocked.edges.has(Edges.between(cell, Plot.next_to(build, cell))):
+			shut[cell] = true
+	var now := [build.what, build.cell, build.turn, build.get("is_private", false), shut]
+	if now == _shown:
+		return
+	_shown = now
+	_draw_tiles(access, shut)
+	_draw_arrows(build, access)
+
+
+func step(seconds: float) -> void:
+	_time += seconds
+	for arrow in _arrows:
+		arrow.position = arrow.get_meta("at") + arrow.get_meta("way") * sin(_time * NUDGE_SPEED) * NUDGES
+	_left -= seconds
+	if _left <= 0.0:
+		visible = false
+
+
+static func _make_paint(is_through: bool) -> StandardMaterial3D:
+	var out := StandardMaterial3D.new()
+	out.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	out.vertex_color_use_as_albedo = true
+	out.cull_mode = BaseMaterial3D.CULL_DISABLED
+	out.no_depth_test = is_through
+	if is_through:
+		out.albedo_color = Color(1.0, 1.0, 1.0, THROUGH)
+	return out
+
+
+func _draw_tiles(access: Dictionary, shut: Dictionary) -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for cell in access:
+		var color: Color = NO_ROOM if shut.has(cell) else COLORS[access[cell]]
+		var box := Rect2(Vector2(cell), Vector2.ONE).grow(-INSET)
+		_add(tool, box, Color(color, FILL))
+		for edge in [Rect2(box.position, Vector2(box.size.x, THICK)), Rect2(box.position + Vector2(0.0, box.size.y - THICK), Vector2(box.size.x, THICK)),
+				Rect2(box.position + Vector2(0.0, THICK), Vector2(THICK, box.size.y - THICK * 2.0)), Rect2(box.position + Vector2(box.size.x - THICK, THICK), Vector2(THICK, box.size.y - THICK * 2.0))]:
+			_add(tool, edge, Color(EDGE, LINE))
+	_tiles.mesh = tool.commit()
+
+
+func _draw_arrows(build: Dictionary, access: Dictionary) -> void:
+	for arrow in _arrows:
+		arrow.queue_free()
+	_arrows.clear()
+	var sides := Things.sides_of(build)
+	if sides.size() == Things.SIDES.size():
+		return
+	var area := Plot.area(build)
+	for side in sides:
+		var out := Vector2(Plot.side_way(side, build.turn))
+		var at := Plot.middle(area) + out * (Vector2(area.size).dot(out.abs()) / 2.0 + 0.5)
+		var arrow := MeshInstance3D.new()
+		arrow.mesh = _arrow(-out, ARROW)
+		arrow.material_override = _paint
+		arrow.sorting_offset = 1.0
+		arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		arrow.set_meta("at", Vector3(at.x, 0.02, at.y))
+		arrow.set_meta("way", Vector3(-out.x, 0.0, -out.y))
+		arrow.position = arrow.get_meta("at")
+		add_child(arrow)
+		_arrows.append(arrow)
+
+
+static func _arrow(way: Vector2, color: Color) -> Mesh:
+	var across := way.orthogonal()
+	var tip := way * ARROW_LONG / 2.0
+	var neck := tip - way * ARROW_HEAD
+	var tail := -tip
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for spot in [tip, neck + across * ARROW_WIDE / 2.0, neck - across * ARROW_WIDE / 2.0,
+			neck + across * ARROW_STEM / 2.0, neck - across * ARROW_STEM / 2.0, tail + across * ARROW_STEM / 2.0,
+			tail + across * ARROW_STEM / 2.0, neck - across * ARROW_STEM / 2.0, tail - across * ARROW_STEM / 2.0]:
+		tool.set_color(color)
+		tool.add_vertex(Vector3(spot.x, HIGH, spot.y))
+	return tool.commit()
+
+
+static func _add(tool: SurfaceTool, box: Rect2, color: Color) -> void:
+	for spot in [box.position, Vector2(box.end.x, box.position.y), box.end, box.position, box.end, Vector2(box.position.x, box.end.y)]:
+		tool.set_color(color)
+		tool.add_vertex(Vector3(spot.x, HIGH, spot.y))
+
+
+# What the colors mean, for whatever this is. "" if nobody uses it.
+static func words(build: Dictionary) -> String:
+	var sides := Things.sides_of(build)
+	if sides.is_empty():
+		return ""
+	var is_round := sides.size() == Things.SIDES.size()
+	if sides.values().all(func(who): return who == Things.US):
+		return "You can use it from any side" if is_round else "You use it from the blue side"
+	if sides.values().all(func(who): return who == Things.ANYONE):
+		return "Anyone can use it from any side" if is_round else "Everyone uses it from the green side"
+	return "Customers on the green side, you on the blue side"

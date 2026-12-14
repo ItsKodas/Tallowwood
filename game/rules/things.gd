@@ -56,6 +56,12 @@ const WILD := {
 	"boulder": {"name": "Boulder", "tools": [PICKAXE], "hits": 8, "gives": {"stone": 3, "gravel": 2}, "is_solid": true},
 }
 
+# Who can use something from a side of it. Anyone includes customers, and us is whoever works here.
+const ANYONE := "anyone"
+const US := "us"
+# Going round with the clock from the front, as it stands before it's turned.
+const SIDES := ["front", "right", "back", "left"]
+
 # Any more than this and it says how many.
 const MOST_NAMED := 3
 const CATEGORIES := ["Storage", "Selling", "Sleeping", "Making", "Ground", "Fences", "Comforts"]
@@ -68,9 +74,9 @@ const BUILDS := {
 		"about": "Four stacks of anything."},
 	"wood_rack": {"name": "Wood rack", "in": "Storage", "cost": {"wood": 4, "sticks": 4}, "hits": 3, "size": Vector2i(2, 1), "slots": 4,
 		"only": ["wood", "sticks"], "about": "Four stacks of wood or sticks."},
-	"bay": {"name": "Stone bay", "in": "Storage", "cost": {"wood": 4, "stone": 2}, "hits": 3, "size": Vector2i(2, 1), "slots": 4,
+	"bay": {"name": "Stone bay", "in": "Storage", "cost": {"wood": 4, "stone": 2}, "hits": 3, "size": Vector2i(2, 1), "slots": 4, "sides": {"front": ANYONE},
 		"only": ["stone", "gravel"], "about": "Four stacks of stone or gravel."},
-	"shelves": {"name": "Shelves", "in": "Storage", "cost": {"wood": 12, "sticks": 4}, "hits": 5, "size": Vector2i(2, 1), "slots": 8,
+	"shelves": {"name": "Shelves", "in": "Storage", "cost": {"wood": 12, "sticks": 4}, "hits": 5, "size": Vector2i(2, 1), "slots": 8, "sides": {"front": ANYONE},
 		"about": "Eight stacks of anything."},
 	"sign": {"name": "Road sign", "in": "Selling", "cost": {"wood": 5, "sticks": 2}, "hits": 4, "size": Vector2i(2, 1), "by_road": true,
 		"about": "Goes beside the highway, so drivers stop."},
@@ -138,6 +144,23 @@ static func is_solid_build(what: String) -> bool:
 
 static func is_loose(what: String) -> bool:
 	return BUILDS[what].get("is_loose", false)
+
+
+# {side: who} for every side it's used from, or {} for what nobody uses. Customers leave private storage alone. Anything that
+# doesn't say is used from all the way round.
+static func sides_of(build: Dictionary) -> Dictionary:
+	var kind: Dictionary = BUILDS[build.what]
+	var who := ANYONE if kind.has("slots") else US if kind.has("makes") or kind.has("is_bed") or build.what == "sign" else ""
+	if who == "" or is_loose(build.what):
+		return {}
+	var out: Dictionary = kind.get("sides", {}).duplicate()
+	if out.is_empty():
+		for side in SIDES:
+			out[side] = who
+	if build.get("is_private", false):
+		for side in out:
+			out[side] = US
+	return out
 
 
 static func builds_in(category: String) -> Array:

@@ -33,6 +33,7 @@ const SAPLING_GROWS := 0.5
 
 const TOO_FAR := "That's too far away."
 const BEHIND_WALL := "There's a wall in the way."
+const FROM_FRONT := "You can only use that from the front."
 # Until there's storage, one stack of each, so there's always room for the wood a crate takes.
 const ONE_STACK := "That's all you can carry of that for now. Build a crate to keep it in."
 const NO_ROOM := "No room in your hotbar. Put some things in storage."
@@ -688,6 +689,8 @@ func _keep(name: String, id: int, item: String, many: int) -> String:
 func why_not_reach(name: String, build: Dictionary) -> String:
 	if Plot.far_from(_spots[name], Plot.area(build)) > REACH + REACH_SLACK:
 		return TOO_FAR
+	if not Plot.is_at_side(_spots[name], build, REACH_SLACK):
+		return FROM_FRONT
 	return "" if is_clear_to(_spots[name], Plot.area(build), in_the_way()) else BEHIND_WALL
 
 

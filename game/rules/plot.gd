@@ -11,6 +11,8 @@ const FAR_LANE := -5.95
 # Where drivers pull over, and how far out people can walk.
 const LAYBY := -1.75
 const VERGE := 2
+# How far back from the front of something still counts as being in front of it.
+const ROUND_THE_END := 0.3
 # A sign has to be this close to the road.
 const BY_ROAD := 3
 const CLEARING := 3.2
@@ -149,12 +151,46 @@ static func _back_along(came: Dictionary, to: Vector2i, from: Vector2i) -> Array
 	return out
 
 
-# The free cells around a build, where someone can stand to use it. Not the other side of a wall.
-static func beside(build: Dictionary, in_the_way: Obstacles) -> Dictionary:
+# Which way a side of something faces, once it's turned.
+static func side_way(side: String, turn: int) -> Vector2i:
+	return [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT][(Things.SIDES.find(side) + turn) % 4]
+
+
+# The part of a build that's closest to a cell.
+static func next_to(build: Dictionary, cell: Vector2i) -> Vector2i:
+	var rect := area(build)
+	return cell.clamp(rect.position, rect.end - Vector2i.ONE)
+
+
+# {cell: who} for the cells where people stand to use a build, whether or not there's anything in the way.
+static func access(build: Dictionary) -> Dictionary:
 	var out := {}
 	var rect := area(build)
-	for cell in cells(rect.grow(1)):
-		var is_corner := (cell.x < rect.position.x or cell.x >= rect.end.x) and (cell.y < rect.position.y or cell.y >= rect.end.y)
-		if not rect.has_point(cell) and not is_corner and can_walk_on(cell) and not in_the_way.cells.has(cell) and not in_the_way.edges.has(Edges.between(cell, cell.clamp(rect.position, rect.end - Vector2i.ONE))):
+	var sides := Things.sides_of(build)
+	for side in sides:
+		for cell in cells(Rect2i(rect.position + side_way(side, build.turn) * rect.size, rect.size)):
+			if not rect.has_point(cell) and (cell - next_to(build, cell)).length_squared() == 1:
+				out[cell] = sides[side]
+	return out
+
+
+# Where a customer can stand to use a build. Not the other side of a wall.
+static func beside(build: Dictionary, in_the_way: Obstacles) -> Dictionary:
+	var out := {}
+	var around := access(build)
+	for cell in around:
+		if around[cell] == Things.ANYONE and can_walk_on(cell) and not in_the_way.cells.has(cell) and not in_the_way.edges.has(Edges.between(cell, next_to(build, cell))):
 			out[cell] = true
 	return out
+
+
+# Whether someone here is on a side of a build that it's used from. They can be off to the end of it, but not behind it. slack is
+# how far off they might really be.
+static func is_at_side(spot: Vector2, build: Dictionary, slack := 0.0) -> bool:
+	var sides := Things.sides_of(build)
+	if sides.is_empty() or sides.size() == Things.SIDES.size():
+		return true
+	var rect := area(build)
+	return sides.keys().any(func(side):
+		var out := Vector2(side_way(side, build.turn))
+		return (spot - middle(rect)).dot(out) >= Vector2(rect.size).dot(out.abs()) / 2.0 - ROUND_THE_END - slack)
