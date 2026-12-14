@@ -21,4 +21,8 @@ func test_everyone_gets_a_job(t):
 		wanted.sort()
 		t.eq(given, wanted, "the right jobs for %d" % size)
 		t.ok(badges[names[0]].contains("builder"), "the host builds")
+	var cooking := TryOut.share_jobs(BotEvening.NAMES.slice(0, 5), "cook")
+	t.eq(cooking[BotEvening.NAMES[0]], "cook", "a job by name")
+	t.ok(cooking.values().has("builder"), "then someone else builds")
+	t.eq(TryOut.share_jobs(BotEvening.NAMES.slice(0, 5), "chef").size(), 5, "no such job, but everyone still gets one")
 	t.eq(TryOut.share_jobs(["Sam"]), {"Sam": "grower+cook+fire+builder+yard_boss"}, "alone")

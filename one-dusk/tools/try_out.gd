@@ -2,6 +2,7 @@ extends Node
 
 # Starts the game from the command line, until there's a lobby. Run from the project's folder:
 #   godot --path one-dusk                                you, with bots in the other four jobs
+#   godot --path one-dusk -- --job cook                  the same, in the job you name (see JOBS in view/goals.gd)
 #   godot --path one-dusk -- --alone                     only you
 #   godot --path one-dusk -- --friends 1 --bots 3        you, three bots, and room for one friend to join
 #   godot --path one-dusk -- --join 26.12.34.56          joins someone who's hosting
@@ -38,13 +39,14 @@ static func read(words: PackedStringArray) -> Dictionary:
 	return out
 
 
-# The host, who is first, builds. Bots can run a kitchen without that, but not without the others.
-static func share_jobs(players: Array) -> Dictionary:
+# The host, who is first, builds unless they ask for another job. Bots can run a kitchen without that, but not without
+# the others.
+static func share_jobs(players: Array, hosts_job := "builder") -> Dictionary:
 	if players.size() == 1:
 		return {players[0]: ALL_JOBS}
 	var jobs: Array = Tuning.BADGES_BY_CREW[players.size()].duplicate()
-	var builds: int = jobs.find_custom(func(job): return job.contains("builder"))
-	var out := {players[0]: jobs.pop_at(builds)}
+	var mine: int = jobs.find_custom(func(job): return job.split("+").has(hosts_job))
+	var out := {players[0]: jobs.pop_at(maxi(mine, 0))}
 	for i in range(1, players.size()):
 		out[players[i]] = jobs[i - 1]
 	return out
@@ -70,7 +72,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if Session.is_host() and Session.world == null and Session.looks.size() >= _crew_size:
-		Session.start_evening(options.get("evening", "1").to_int(), share_jobs(Session.looks.keys()))
+		Session.start_evening(options.get("evening", "1").to_int(), share_jobs(Session.looks.keys(), options.get("job", "builder")))
 
 
 func _join() -> void:
