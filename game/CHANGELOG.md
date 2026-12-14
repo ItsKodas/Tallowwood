@@ -21,6 +21,11 @@ one you've got.
 - With your hammer out, right click anything you've built to move it, apart from floors, walls and doors. It keeps what's in
   it and whatever it was doing. The build menu can stay open while you do.
 - V takes things down.
+- Sit on benches: click one, or press E beside it. Walk to get up.
+- New log benches and stump seats, for around a campfire.
+- Benches, campfires, lanterns and flower boxes can go anywhere, at any angle. Hold R and slide the
+  mouse to spin them, tap R to square them up, and press Shift to take them off the grid.
+- Beds, workbenches and storage work with your hammer out too. Using one closes the build menu.
 - Anything can go on top of a path, and a path can go under anything.
 - The mouse changes with what it's on: a hand for what you can use, or the tool something needs. Corners show what you're
   pointing at, and people only have a ring around them while the mouse is on them.
@@ -28,6 +33,7 @@ one you've got.
   area. Everyone sees the plan, and anyone can build it, a piece at a time.
 - The bench says what your plans still need, and makes it in one click.
 - Plan anything else from the build menu too, when you don't have what it takes yet.
+- Doors show which way they open before you draw one, and R changes it. Click a door to keep it open, and again to shut it.
 - Walls near you drop down when you're inside.
 - Put what you're carrying on the ground with a right click, in piles. Click one to pick it up. Building uses piles close
   by, and drivers leave them alone.

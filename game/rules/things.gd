@@ -97,12 +97,19 @@ const BUILDS := {
 	"wall": {"name": "Low stone wall", "in": "Fences", "cost": {"stone": 1, "gravel": 1}, "hits": 2, "size": Vector2i(1, 1),
 		"about": "Low and solid. Joins up with itself."},
 	"campfire": {"name": "Campfire", "in": "Comforts", "cost": {"stone": 3, "wood": 3}, "hits": 2, "size": Vector2i(1, 1),
+		"foot": Vector2(0.8, 0.8),
 		"about": "Burns from dusk until morning."},
 	"lantern": {"name": "Lantern post", "in": "Comforts", "cost": {"wood": 2, "grass": 2}, "hits": 2, "size": Vector2i(1, 1),
+		"foot": Vector2(0.4, 0.4),
 		"about": "Lights up after dark."},
-	"bench": {"name": "Park bench", "in": "Comforts", "cost": {"wood": 3}, "hits": 2, "size": Vector2i(2, 1),
+	"bench": {"name": "Park bench", "in": "Comforts", "cost": {"wood": 3}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.56), "seats": [-0.44, 0.44], "has_back": true,
 		"about": "Somewhere to look at the road from."},
+	"log_bench": {"name": "Log bench", "in": "Comforts", "cost": {"wood": 2}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.48), "seats": [-0.44, 0.44],
+		"about": "Half a log, for around a fire. Room for two."},
+	"stump": {"name": "Stump seat", "in": "Comforts", "cost": {"wood": 1}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.5), "seats": [0.0],
+		"about": "Pull one up to the fire."},
 	"planter": {"name": "Flower box", "in": "Comforts", "cost": {"wood": 2, "flowers": 4}, "hits": 2, "size": Vector2i(1, 1),
+		"foot": Vector2(0.9, 0.6),
 		"about": "Your own wildflowers, kept."},
 }
 
@@ -117,7 +124,7 @@ const PIECES := {
 	"stone_wall": {"name": "Stone wall", "cost": {"bricks": 2}, "is_floor": false, "stops": true,
 		"about": "Solid, on any edge of a floor."},
 	"door": {"name": "Door", "cost": {"planks": 3}, "is_floor": false, "stops": false,
-		"about": "Opens by itself. Can replace a wall."},
+		"about": "Opens by itself, or click to keep it open."},
 }
 
 
@@ -144,6 +151,12 @@ static func is_solid_build(what: String) -> bool:
 
 static func is_loose(what: String) -> bool:
 	return BUILDS[what].get("is_loose", false)
+
+
+# Whether it can go anywhere, at any angle, instead of lined up with the tiles. foot is the room it really takes up. Nothing
+# that drivers use can, so there's always a tile to stand on beside it.
+static func can_go_anywhere(what: String) -> bool:
+	return BUILDS[what].has("foot")
 
 
 # Whether two things can be on the same tile: a path, and whatever's on it.

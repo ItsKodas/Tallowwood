@@ -8,13 +8,14 @@ signal door_moved(at: Vector2, is_opening: bool)
 
 const OPENS_WITHIN := 0.95
 const SWING_SPEED := 9.0
-const OPEN := -1.75
+# Closed by hand, a door stays shut until everyone's moved off, or someone's this close to the middle of it.
+const GOES_THROUGH := 0.5
 const SHUT_AT := 0.06
 
 var _state := {}
 # {what: MultiMeshInstance3D}, where a look is a piece, low or tall, planned or not.
 var _drawn := {}
-# {edge: {hinge, leaf, open}}
+# {edge: {hinge, at, turn, opens, open, way, is_held, stays_shut}}
 var _doors := {}
 var _is_old := false
 # The floor I'm standing on, and the building it's part of.
@@ -56,13 +57,17 @@ func step(seconds: float, me: Vector2, people: Array) -> void:
 	for edge in _doors:
 		var door: Dictionary = _doors[edge]
 		var middle := Edges.middle(edge)
-		var wants := 1.0 if people.any(func(spot): return spot.distance_to(middle) < OPENS_WITHIN) else 0.0
+		var near: float = people.reduce(func(least, spot): return minf(least, spot.distance_to(middle)), INF)
+		var is_held: bool = _state.walls.get(edge, {}).get("is_open", false)
+		door.stays_shut = (door.stays_shut or door.is_held and not is_held) and not is_held and near < OPENS_WITHIN and near > GOES_THROUGH
+		door.is_held = is_held
+		var wants := 1.0 if is_held or near < OPENS_WITHIN and not door.stays_shut else 0.0
 		var was: float = door.open
 		door.open = lerpf(door.open, wants, 1.0 - exp(-SWING_SPEED * seconds))
 		# It's heard as it starts to open, and as it meets the frame again.
 		if wants == 1.0 and was <= SHUT_AT and door.open > SHUT_AT or wants == 0.0 and was > SHUT_AT and door.open <= SHUT_AT:
 			door_moved.emit(middle, wants == 1.0)
-		door.hinge.rotation.y = door.turn + OPEN * door.open
+		door.hinge.rotation.y = door.turn + door.opens * door.open
 
 
 func _show_indoors() -> void:
@@ -169,9 +174,8 @@ func _hang_doors() -> void:
 		if _state.walls[edge].what != "door":
 			continue
 		if not _doors.has(edge):
-			var hinge := MeshInstance3D.new()
-			var stands := PieceLook.standing(edge)
-			hinge.position = stands * Vector3(-PieceLook.DOOR_WIDE / 2.0, 0.0, 0.0)
-			add_child(hinge)
-			_doors[edge] = {"hinge": hinge, "turn": stands.basis.get_euler().y, "open": 0.0}
+			_doors[edge] = {"hinge": MeshInstance3D.new(), "open": 0.0, "is_held": false, "stays_shut": false}
+			add_child(_doors[edge].hinge)
+		_doors[edge].merge(PieceLook.hang(edge, _state.walls[edge].get("way", 0)), true)
+		_doors[edge].hinge.position = _doors[edge].at
 		_doors[edge].hinge.mesh = PieceLook.leaf(hides(edge, _my_building))

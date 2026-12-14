@@ -13,6 +13,9 @@ const PAINT_STEP := 0.2
 # What's painted goes to the host this often, all together. One message each would be more than it listens to.
 const SENDS_EVERY := 100
 const LIFTED := Vector3(0.0, 0.04, 0.0)
+# Just over a floor.
+const FAN_OVER := Vector3(0.0, 0.09, 0.0)
+const FAN_PARTS := 10
 
 # From the buttons above the hotbar. Shift, or Ctrl and Shift, wins over it.
 var shape := PAINT
@@ -32,6 +35,11 @@ var _waiting := []
 var _sent_at := 0
 var _shown := []
 var _preview := MultiMeshInstance3D.new()
+# Which way a door opens, from 0 to 3, with how it'd look open and the ground it swings over.
+var way := 0
+var _leaf := MeshInstance3D.new()
+var _swing := MeshInstance3D.new()
+var _shown_way := 0
 
 
 func _init(paint: Material) -> void:
@@ -40,6 +48,12 @@ func _init(paint: Material) -> void:
 	_preview.material_override = paint
 	_preview.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_preview)
+	_leaf.material_override = paint
+	_swing.material_override = SideMarks.make_paint(false)
+	for part in [_leaf, _swing]:
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		part.visible = false
+		add_child(part)
 
 
 func stop() -> void:
@@ -133,14 +147,14 @@ func _paint(spot: Vector2, on: Variant, is_first: bool) -> void:
 
 func _send() -> void:
 	while not _waiting.is_empty():
-		Session.ask("plan_these", {"what": _what, "places": _waiting.slice(0, Carpentry.MOST_AT_ONCE)})
+		Session.ask("plan_these", {"what": _what, "places": _waiting.slice(0, Carpentry.MOST_AT_ONCE), "way": way if _what == "door" else 0})
 		_waiting = _waiting.slice(Carpentry.MOST_AT_ONCE)
 		_sent_at = Time.get_ticks_msec()
 
 
 # The ones that aren't there or planned already.
 func _new_ones(places: Array) -> Array:
-	return places.filter(func(at): return Carpentry.piece_at(Session.state, at).get("what", "") != _what and Session.state.plans.get(at, {}).get("what", "") != _what)
+	return places.filter(func(at): return Carpentry.is_new(Session.state, _what, at, way))
 
 
 func _tell(places: Array) -> void:
@@ -153,9 +167,11 @@ func _tell(places: Array) -> void:
 
 
 func _show(places: Array) -> void:
-	if places == _shown and not places.is_empty():
+	if places == _shown and way == _shown_way and not places.is_empty():
 		return
 	_shown = places
+	_shown_way = way
+	_show_swing()
 	_preview.visible = not places.is_empty()
 	if places.is_empty():
 		return
@@ -163,3 +179,32 @@ func _show(places: Array) -> void:
 	_preview.multimesh.instance_count = places.size()
 	for i in places.size():
 		_preview.multimesh.set_instance_transform(i, PieceLook.standing(places[i]).translated(LIFTED))
+
+
+func _show_swing() -> void:
+	var is_door := _what == "door" and not _shown.is_empty()
+	_leaf.visible = is_door
+	_swing.visible = is_door
+	if not is_door:
+		return
+	var hang := PieceLook.hang(_shown[0], way)
+	_leaf.mesh = PieceLook.leaf()
+	_leaf.transform = Transform3D(Basis(Vector3.UP, hang.turn + hang.opens), hang.at + LIFTED)
+	_swing.mesh = _fan(hang.opens)
+	_swing.transform = Transform3D(Basis(Vector3.UP, hang.turn), hang.at + FAN_OVER)
+
+
+# The part of a circle the end of the door goes round, with a line along the edge of it.
+static func _fan(opens: float) -> Mesh:
+	return Blocks.keep("door fan %s" % opens, func():
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in FAN_PARTS:
+			var ends := [i, i + 1].map(func(part): return Vector3.RIGHT.rotated(Vector3.UP, opens * part / FAN_PARTS) * PieceLook.DOOR_WIDE)
+			for spot in [Vector3.ZERO, ends[0], ends[1]]:
+				tool.set_color(Color(SideMarks.EDGE, 0.45))
+				tool.add_vertex(spot)
+			for spot in [ends[0] * 0.92, ends[0], ends[1], ends[0] * 0.92, ends[1], ends[1] * 0.92]:
+				tool.set_color(SideMarks.EDGE)
+				tool.add_vertex(spot + Vector3.UP * 0.005)
+		return tool.commit())

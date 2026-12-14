@@ -59,7 +59,7 @@ func show_all(builds: Dictionary) -> void:
 # One has been put up, moved, changed or taken away.
 func change(id: int) -> void:
 	var before: Dictionary = _drawn[id].build if _drawn.has(id) else {}
-	var has_moved: bool = not before.is_empty() and _builds.has(id) and (_builds[id].cell != before.cell or _builds[id].turn != before.turn)
+	var has_moved: bool = not before.is_empty() and _builds.has(id) and not Homestead.same_place(_builds[id], before)
 	if not _builds.has(id) or has_moved:
 		if _drawn.has(id):
 			_drawn[id].node.queue_free()
@@ -109,7 +109,7 @@ func show_signs(state: Dictionary) -> void:
 func _say_moved(before: Array, build: Dictionary) -> void:
 	for slot in before + build.slots:
 		if slot != null and Bag.count(before, slot.item) != Bag.count(build.slots, slot.item):
-			goods_moved.emit(Plot.middle(Plot.area(build)), slot.item)
+			goods_moved.emit(Plot.middle_of(build), slot.item)
 			return
 
 
@@ -172,7 +172,7 @@ func _make(build: Dictionary) -> Dictionary:
 	var shape := MeshInstance3D.new()
 	var inside := MeshInstance3D.new()
 	var stakes := _stakes(build).node() if Things.BUILDS[build.what].hits > 0 else MeshInstance3D.new()
-	node.transform = BuildLook.standing(build.what, build.cell, build.turn)
+	node.transform = BuildLook.standing_at(build)
 	for part in [shape, inside, stakes]:
 		node.add_child(part)
 	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "light": null, "glow": null, "fires": [], "faces": [], "says": []}
@@ -210,7 +210,7 @@ func _show_progress(one: Dictionary) -> void:
 	# The ground has the gravel painted on it already.
 	one.shape.mesh = null if build.what == "gravel_path" else BuildLook.mesh(build.what, one.joins)
 	# Joined pieces already point the right way.
-	one.node.rotation.y = 0.0 if one.joins != 0 else -build.turn * PI / 2.0
+	one.node.rotation.y = 0.0 if one.joins != 0 else -Plot.angle_of(build)
 	one.shape.scale.y = 1.0 if is_done else lerpf(0.12, 0.8, 1.0 - float(build.left) / hits)
 	one.stakes.visible = not is_done
 	one.inside.visible = is_done

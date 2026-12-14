@@ -29,11 +29,11 @@ var _arrows: Array[MeshInstance3D] = []
 var _shown := []
 var _time := 0.0
 var _left := 0.0
-var _paint := _make_paint(false)
+var _paint := make_paint(false)
 
 
 func _init() -> void:
-	_paint.next_pass = _make_paint(true)
+	_paint.next_pass = make_paint(true)
 	_tiles.material_override = _paint
 	_tiles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_tiles)
@@ -47,7 +47,7 @@ func show_for(build: Dictionary, blocked: Obstacles, seconds := 0.0) -> void:
 	visible = not access.is_empty()
 	var shut := {}
 	for cell in access:
-		if not Plot.can_walk_on(cell) or blocked.cells.has(cell) or blocked.edges.has(Edges.between(cell, Plot.next_to(build, cell))):
+		if not Plot.can_walk_on(cell) or blocked.is_taken(cell) or blocked.edges.has(Edges.between(cell, Plot.next_to(build, cell))):
 			shut[cell] = true
 	var now := [build.what, build.cell, build.turn, build.get("is_private", false), shut]
 	if now == _shown:
@@ -66,7 +66,7 @@ func step(seconds: float) -> void:
 		visible = false
 
 
-static func _make_paint(is_through: bool) -> StandardMaterial3D:
+static func make_paint(is_through: bool) -> StandardMaterial3D:
 	var out := StandardMaterial3D.new()
 	out.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

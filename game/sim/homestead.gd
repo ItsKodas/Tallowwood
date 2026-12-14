@@ -22,6 +22,8 @@ const SWING_SLACK := 0.14
 const CLOCK_SECONDS := 1.0
 # Everyone lies there this long before the night goes by.
 const NIGHT_SECONDS := 2.2
+# With no back to it, people sit facing a fire that's this close.
+const FACES_FIRE := 5.0
 # With at least half asleep, the clock goes this much faster, so nobody lies there waiting for long.
 const HURRY := 6.0
 # Places something may come up each night. Trees and rocks only do at the back, so what's cleared by the road stays clear.
@@ -48,6 +50,8 @@ const TOO_EARLY := "It's too early to sleep. Try after 8:00 pm."
 const FINISH_IT := "Finish building it first."
 const PLANNED := "Something's planned there."
 const TAKEN := "Someone's already in it."
+const SITTING := "Someone's sitting on it."
+const NO_SEATS := "There's no room left to sit."
 const GONE := "It's not there any more."
 const NONSENSE := "That didn't work."
 const FULL := "It's full."
@@ -142,6 +146,12 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 					to.plans.erase(at)
 				else:
 					to.plans[at] = {"what": change.what, "by": change.by}
+					# Only doors have one.
+					if change.get("way", 0) != 0:
+						to.plans[at].way = change.way
+		"door":
+			if to.walls.has(change.at):
+				to.walls[change.at].is_open = change.is_open
 		"wanted":
 			if change.want == null:
 				to.wanted.erase(change.id)
@@ -199,7 +209,7 @@ func take_changes() -> Array[Dictionary]:
 
 func arrive(name: String, look: Dictionary) -> void:
 	var person: Dictionary = state.people.get(name, {"bar": Bag.starting_bar(), "sore_until": 0.0}).duplicate(true)
-	person.merge({"look": look, "asleep": false, "bed": 0, "here": true}, true)
+	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "here": true}, true)
 	var was_here: bool = state.people.get(name, {}).get("here", false)
 	change({"do": "person", "name": name, "person": person})
 	if state.hour >= Day.CAN_SLEEP_FROM and not name in today.get_or_add("been_here", []):
@@ -213,7 +223,7 @@ func arrive(name: String, look: Dictionary) -> void:
 func go_away(name: String) -> void:
 	if state.people.has(name) and state.people[name].here:
 		making.put_away(name)
-		set_person(name, {"here": false, "asleep": false, "bed": 0})
+		set_person(name, {"here": false, "asleep": false, "bed": 0, "seat": {}})
 		change({"do": "went", "name": name})
 	_spots.erase(name)
 
@@ -255,9 +265,9 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"hammer":
 			return _hammer(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"place":
-			return _place(name, args.what, args.cell, args.turn) if _are(args, {"what": TYPE_STRING, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
+			return _place(name, where(args.what, args)) if _are(args, {"what": TYPE_STRING, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"move":
-			return _move(name, args.id, args.cell, args.turn) if _are(args, {"id": TYPE_INT, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
+			return _move(name, args.id, args) if _are(args, {"id": TYPE_INT, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"take_down":
 			return _take_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"shift":
@@ -291,7 +301,9 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"plan":
 			return carpentry.plan(name, args.what, args.from, args.to, args.is_area) if _are(args, {"what": TYPE_STRING, "from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I, "is_area": TYPE_BOOL}) else NONSENSE
 		"plan_these":
-			return carpentry.plan_these(name, args.what, args.places) if _are(args, {"what": TYPE_STRING, "places": TYPE_ARRAY}) else NONSENSE
+			return carpentry.plan_these(name, args.what, args.places, args.get("way", 0)) if _are(args, {"what": TYPE_STRING, "places": TYPE_ARRAY}) else NONSENSE
+		"door":
+			return carpentry.hold_door(name, args.at, args.is_open) if _are(args, {"at": TYPE_VECTOR2I, "is_open": TYPE_BOOL}) else NONSENSE
 		"unplan":
 			return carpentry.unplan(name, args.from, args.to) if _are(args, {"from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I}) else NONSENSE
 		"build_piece":
@@ -299,7 +311,7 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"take_piece":
 			return carpentry.take_down(name, args.at) if _are(args, {"at": TYPE_VECTOR2I}) else NONSENSE
 		"want":
-			return carpentry.want(name, args.what, args.cell, args.turn) if _are(args, {"what": TYPE_STRING, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
+			return carpentry.want(name, where(args.what, args)) if _are(args, {"what": TYPE_STRING, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"start":
 			return carpentry.start(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"unwant":
@@ -307,8 +319,10 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"lie_down":
 			return _lie_down(name, args.bed) if _are(args, {"bed": TYPE_INT}) else NONSENSE
 		"get_up":
-			set_person(name, {"asleep": false, "bed": 0})
+			set_person(name, {"asleep": false, "bed": 0, "seat": {}})
 			return ""
+		"sit":
+			return _sit(name, args.id, args.place) if _are(args, {"id": TYPE_INT, "place": TYPE_INT}) else NONSENSE
 	return NONSENSE
 
 
@@ -393,18 +407,26 @@ func _hammer(name: String, id: int) -> String:
 # Why this can't go here, or "". For the host, and for showing it before anyone asks. moving is which build it is, if it's up
 # already.
 static func why_not_here(in_state: Dictionary, what: String, cell: Vector2i, turn: int, spots: Array, moving := 0) -> String:
-	var rect := Rect2i(cell, Plot.size_of(what, turn))
-	var cells := Plot.cells(rect)
+	return why_not_there(in_state, {"what": what, "cell": cell, "turn": turn}, spots, moving)
+
+
+# The same, for a build that might not be lined up with the tiles.
+static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array, moving := 0) -> String:
+	var what: String = build.what
+	var is_anywhere := build.has("at")
+	if is_anywhere and not Plot.box_of(build).corners().all(func(corner): return Plot.is_land(Vector2i(corner.floor()))):
+		return NOT_CLEAR
+	var cells := Plot.cells_of(build)
 	if not cells.all(Plot.is_land):
 		return NOT_CLEAR
-	if Things.BUILDS[what].get("by_road", false) and rect.position.y >= Plot.BY_ROAD:
+	if Things.BUILDS[what].get("by_road", false) and Plot.area(build).position.y >= Plot.BY_ROAD:
 		return BY_THE_ROAD
 	if cells.any(func(one): return in_state.wild.has(one)):
 		return CLEAR_IT
 	# Anything can go on a path.
 	var others: Array = in_state.builds.keys().filter(func(id): return id != moving).map(func(id): return in_state.builds[id])
-	var in_the_way := others.filter(func(build): return Plot.area(build).intersects(rect) and not Things.can_share(what, build.what))
-	var is_only_piles: bool = not Things.is_loose(what) and in_the_way.all(func(build): return Things.is_loose(build.what))
+	var in_the_way := others.filter(func(other): return Plot.is_clash(build, other))
+	var is_only_piles: bool = not Things.is_loose(what) and in_the_way.all(func(other): return Things.is_loose(other.what))
 	if not in_the_way.is_empty() and not is_only_piles:
 		return NOT_CLEAR
 	if cells.any(func(one): return in_state.floors.has(one)):
@@ -412,14 +434,35 @@ static func why_not_here(in_state: Dictionary, what: String, cell: Vector2i, tur
 			return Carpentry.NO_FIRES
 		if Things.BUILDS[what].in == "Ground":
 			return Carpentry.ON_A_FLOOR
-	if cells.size() > 1 and cells.slice(1).any(func(one): return in_state.walls.has(Edges.between(cells[0], one))):
+	if is_anywhere:
+		if _is_through_wall(in_state, Plot.box_of(build), cells):
+			return NOT_CLEAR
+	elif cells.size() > 1 and cells.slice(1).any(func(one): return in_state.walls.has(Edges.between(cells[0], one))):
 		return NOT_CLEAR
 	# Last of all, because it can wait while it's only planned.
 	if not in_the_way.is_empty():
 		return PICK_IT_UP
-	if Things.is_solid_build(what) and spots.any(func(spot): return Plot.far_from(spot, rect) < Walking.ELBOW):
+	if Things.is_solid_build(what) and spots.any(func(spot): return Plot.box_of(build).far_from(spot) < Walking.ELBOW):
 		return SOMEONE_THERE
 	return ""
+
+
+static func _is_through_wall(in_state: Dictionary, box: Box, cells: Array[Vector2i]) -> bool:
+	return cells.any(func(cell): return Edges.around(cell).any(func(edge):
+		return in_state.walls.has(edge) and box.overlaps(Box.of_rect(Edges.rect(edge)))))
+
+
+# Where someone wants something, as a build, or {} if it makes no sense. at and angle are only for what can go anywhere.
+static func where(what: String, args: Dictionary) -> Dictionary:
+	if not Things.BUILDS.has(what) or args.turn < 0 or args.turn > 3:
+		return {}
+	if not args.has("at"):
+		return {"what": what, "cell": args.cell, "turn": args.turn}
+	if not args.at is Vector2 or not args.at.is_finite() or not args.get("angle") is int or args.angle < 0 or args.angle >= 360 or not Things.can_go_anywhere(what):
+		return {}
+	if not Plot.is_land(Vector2i(args.at.clamp(-Vector2.ONE, Vector2(Plot.SIZE)).floor())):
+		return {}
+	return Plot.anywhere(what, args.at, args.angle)
 
 
 static func has_storage(in_state: Dictionary) -> bool:
@@ -451,27 +494,27 @@ static func can_afford(in_state: Dictionary, name: String, spot: Vector2, what: 
 	return cost.keys().all(func(item): return has_of(in_state, name, spot, item) >= cost[item])
 
 
-func _place(name: String, what: String, cell: Vector2i, turn: int) -> String:
-	if not Things.BUILDS.has(what) or Things.is_loose(what) or turn < 0 or turn > 3:
+func _place(name: String, build: Dictionary) -> String:
+	if build.is_empty() or Things.is_loose(build.what):
 		return NONSENSE
-	if Plot.far_from(_spots[name], Rect2i(cell, Plot.size_of(what, turn))) > BUILD_REACH + REACH_SLACK:
+	var what: String = build.what
+	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
 		return TOO_FAR
-	var why := why_not_here(state, what, cell, turn, spots_here())
+	var why := why_not_there(state, build, spots_here())
 	if why != "":
 		return why
 	if not can_afford(state, name, _spots[name], what):
 		return NOT_ENOUGH
 	_pay(name, Things.BUILDS[what].cost)
-	var build := {"what": what, "cell": cell, "turn": turn, "left": Things.BUILDS[what].hits}
+	build.left = Things.BUILDS[what].hits
 	if Things.BUILDS[what].has("slots"):
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
 	if what == "sign":
 		build.sells = []
 	var id: int = state.next_id
 	change({"do": "build", "id": id, "build": build})
-	var rect := Plot.area(build)
 	for planned in state.wanted.keys():
-		if Plot.area(state.wanted[planned]).intersects(rect) and not Things.can_share(what, state.wanted[planned].what):
+		if Plot.is_clash(build, state.wanted[planned]):
 			change({"do": "wanted", "id": planned, "want": null})
 	change({"do": "placed", "by": name, "id": id})
 	return ""
@@ -484,33 +527,50 @@ func _pay(name: String, cost: Dictionary) -> void:
 
 
 # Only where it is changes, so it keeps what's in it, what it sells and what's being made on it.
-func _move(name: String, id: int, cell: Vector2i, turn: int) -> String:
-	if turn < 0 or turn > 3:
-		return NONSENSE
+func _move(name: String, id: int, args: Dictionary) -> String:
 	if not state.builds.has(id):
 		return GONE
 	var build: Dictionary = state.builds[id]
-	if [Plot.area(build), Rect2i(cell, Plot.size_of(build.what, turn))].any(func(rect): return Plot.far_from(_spots[name], rect) > BUILD_REACH + REACH_SLACK):
+	var to := where(build.what, args)
+	if to.is_empty():
+		return NONSENSE
+	if [build, to].any(func(one): return Plot.far_from(_spots[name], Plot.area(one)) > BUILD_REACH + REACH_SLACK):
 		return TOO_FAR
-	var why := why_not_move(state, id, cell, turn, spots_here())
+	var why := why_not_move(state, id, to, spots_here())
 	if why != "":
 		return why
-	if build.cell == cell and build.turn == turn:
+	if same_place(build, to):
 		return ""
-	set_build(id, {"cell": cell, "turn": turn})
+	var moved := build.duplicate()
+	moved.erase("at")
+	moved.erase("angle")
+	change({"do": "build", "id": id, "build": moved.merged(to, true)})
 	traffic.has_moved(id)
 	change({"do": "placed", "by": name, "id": id})
 	return ""
 
 
-static func why_not_move(in_state: Dictionary, id: int, cell: Vector2i, turn: int, spots: Array) -> String:
+static func same_place(one: Dictionary, other: Dictionary) -> bool:
+	return ["cell", "turn", "at", "angle"].all(func(field): return one.get(field) == other.get(field))
+
+
+# Whoever's in bed or sitting there, if anyone is.
+static func why_not_touch_seat(in_state: Dictionary, id: int) -> String:
+	if in_state.people.values().any(func(person): return person.bed == id):
+		return TAKEN
+	return SITTING if in_state.people.values().any(func(person): return person.get("seat", {}).get("id", 0) == id) else ""
+
+
+# to is where, from where().
+static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: Array) -> String:
 	var build: Dictionary = in_state.builds[id]
 	if build.left > 0:
 		return FINISH_IT
-	if in_state.people.values().any(func(person): return person.bed == id):
-		return TAKEN
-	var why := why_not_here(in_state, build.what, cell, turn, spots, id)
-	if why == "" and Carpentry.is_wanted_in(in_state, Rect2i(cell, Plot.size_of(build.what, turn)), build.what):
+	var used := why_not_touch_seat(in_state, id)
+	if used != "":
+		return used
+	var why := why_not_there(in_state, to, spots, id)
+	if why == "" and Carpentry.is_wanted_in(in_state, to):
 		return PLANNED
 	return why
 
@@ -526,8 +586,9 @@ func _take_down(name: String, id: int) -> String:
 		return _fetch(name, id, 0, Things.STACK)
 	if build.has("slots") and not Bag.is_empty(build.slots):
 		return NOT_EMPTY
-	if state.people.values().any(func(person): return person.bed == id):
-		return TAKEN
+	var used := why_not_touch_seat(state, id)
+	if used != "":
+		return used
 	var cost: Dictionary = Things.BUILDS[build.what].cost.duplicate()
 	var inside := making.inside(id)
 	for item in inside:
@@ -538,7 +599,10 @@ func _take_down(name: String, id: int) -> String:
 	making.forget(id)
 	change({"do": "build", "id": id, "build": null})
 	pockets.keep()
-	change({"do": "removed", "by": name, "cell": build.cell, "what": build.what, "turn": build.turn, "gives": cost})
+	var gone := {"do": "removed", "by": name, "cell": build.cell, "what": build.what, "turn": build.turn, "gives": cost}
+	if build.has("at"):
+		gone.merge({"at": build.at, "angle": build.angle})
+	change(gone)
 	return ""
 
 
@@ -712,7 +776,7 @@ func set_build(id: int, fields: Dictionary) -> void:
 
 # Storage near this sign that drivers can buy from, nearest first, or only the private ones.
 static func shelves_near(in_state: Dictionary, sign: Dictionary, private := false) -> Array:
-	return storage_near(in_state, Plot.middle(Plot.area(sign)), SELLS_WITHIN).filter(
+	return storage_near(in_state, Plot.middle_of(sign), SELLS_WITHIN).filter(
 		func(id): return in_state.builds[id].get("is_private", false) == private and not Things.is_loose(in_state.builds[id].what))
 
 
@@ -763,7 +827,7 @@ static func can_spare(in_state: Dictionary, item: String, id: int) -> int:
 		return here
 	var spare := []
 	for build in in_state.builds.values():
-		if item in build.get("sells", []) and build.left <= 0 and Plot.far_from(Plot.middle(Plot.area(build)), Plot.area(in_state.builds[id])) <= SELLS_WITHIN:
+		if item in build.get("sells", []) and build.left <= 0 and Plot.far_from(Plot.middle_of(build), Plot.area(in_state.builds[id])) <= SELLS_WITHIN:
 			spare.append(stock_near(in_state, build, item) - kept)
 	return clampi(here - kept if spare.is_empty() else spare.min(), 0, here)
 
@@ -822,8 +886,36 @@ func _lie_down(name: String, bed: int) -> String:
 			return off
 		if state.people.values().any(func(person): return person.bed == bed):
 			return TAKEN
-	set_person(name, {"asleep": true, "bed": bed})
+	set_person(name, {"asleep": true, "bed": bed, "seat": {}})
 	return ""
+
+
+# seat is {id, place, is_turned}: what they're on, which part of it, and whether they face the back of it.
+func _sit(name: String, id: int, place: int) -> String:
+	if not state.builds.has(id) or not Things.BUILDS[state.builds[id].what].has("seats") or state.builds[id].left > 0:
+		return GONE
+	var build: Dictionary = state.builds[id]
+	var off := why_not_reach(name, build)
+	if off != "":
+		return off
+	var kind: Dictionary = Things.BUILDS[build.what]
+	var taken: Array = state.people.keys().filter(func(one): return one != name and state.people[one].get("seat", {}).get("id", 0) == id).map(func(one): return state.people[one].seat.place)
+	var free := range(kind.seats.size()).filter(func(one): return not one in taken)
+	if free.is_empty():
+		return NO_SEATS
+	if not place in free:
+		place = free[0]
+	set_person(name, {"seat": {"id": id, "place": place, "is_turned": not kind.get("has_back", false) and _is_behind(build, _spots[name])}})
+	return ""
+
+
+# Whether the closest fire is behind this. Without one, whether whoever's about to sit there is.
+func _is_behind(build: Dictionary, spot: Vector2) -> bool:
+	var middle := Plot.middle_of(build)
+	var fires: Array = state.builds.values().filter(func(one): return one.what == "campfire" and one.left <= 0).map(func(one): return Plot.middle_of(one)).filter(
+		func(at): return at.distance_to(middle) < FACES_FIRE)
+	var to: Vector2 = fires.reduce(func(best, at): return at if at.distance_to(middle) < best.distance_to(middle) else best) if not fires.is_empty() else spot
+	return (to - middle).dot(Vector2.UP.rotated(Plot.angle_of(build))) < 0.0
 
 
 func end_day() -> void:
@@ -888,8 +980,9 @@ func _grow_overnight() -> void:
 		for cell in Plot.cells(Rect2i(floor, Vector2i.ONE).grow(1)):
 			taken[cell] = true
 	for build in state.builds.values():
-		for cell in Plot.cells(Plot.area(build).grow(0 if Things.is_loose(build.what) else GROWS_AWAY_FROM_BUILDS)):
-			taken[cell] = true
+		for mine in Plot.cells_of(build):
+			for cell in Plot.cells(Rect2i(mine, Vector2i.ONE).grow(0 if Things.is_loose(build.what) else GROWS_AWAY_FROM_BUILDS)):
+				taken[cell] = true
 	for spot in _spots.values():
 		for cell in Plot.cells(Rect2i(Vector2i(spot.floor()), Vector2i.ONE).grow(1)):
 			taken[cell] = true

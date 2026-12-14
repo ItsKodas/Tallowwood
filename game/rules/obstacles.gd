@@ -1,14 +1,39 @@
 class_name Obstacles
 extends RefCounted
 
-# What nobody can walk through: whole tiles, and the walls between them. Doors open, so they're only here for helping people
-# through.
+# What nobody can walk through: whole tiles, the walls between them, and things that aren't lined up with the tiles. Doors
+# open, so they're only here for helping people through.
 
 var cells := {}
 var edges := {}
 var doors := {}
+# {id: Box}
+var boxes := {}
+# Where the boxes are, for whoever goes from the middle of one tile to the next: the tiles they can't stand in, and the edges
+# they can't get across.
+var covered := {}
+var shut := {}
+
+
+func add_box(id: int, box: Box) -> void:
+	boxes[id] = box
+	for cell in box.around(1):
+		var middle := Vector2(cell) + Vector2.ONE * 0.5
+		if box.far_from(middle) < Walking.ELBOW:
+			covered[cell] = true
+		for side in [Vector2i.RIGHT, Vector2i.DOWN]:
+			var way := Rect2(middle, Vector2(side)).grow(Walking.ELBOW * 0.8)
+			if box.overlaps(Box.of_rect(way)):
+				shut[Edges.between(cell, cell + side)] = true
+
+
+func is_taken(cell: Vector2i) -> bool:
+	return cells.has(cell) or covered.has(cell)
 
 
 # Whether someone can go straight from one tile to the next.
 func is_open(from: Vector2i, to: Vector2i) -> bool:
-	return not cells.has(to) and not edges.has(Edges.between(from, to))
+	if cells.has(to):
+		return false
+	var edge := Edges.between(from, to)
+	return not edges.has(edge) and not shut.has(edge)

@@ -20,7 +20,7 @@ const FACES := {
 	"left": {"brows": "flat", "eyes": "left", "mouth": "plain"},
 	"right": {"brows": "flat", "eyes": "right", "mouth": "plain"},
 	"smile": {"brows": "flat", "eyes": "open", "mouth": "smile"},
-	"beam": {"brows": "flat", "eyes": "glad", "mouth": "smile"},
+	"beam": {"brows": "flat", "eyes": "glad", "mouth": "grin"},
 	"focus": {"brows": "low", "eyes": "open", "mouth": "plain"},
 	"tongue": {"brows": "low", "eyes": "open", "mouth": "tongue"},
 	"effort": {"brows": "angry", "eyes": "squint", "mouth": "grit"},
@@ -32,8 +32,8 @@ const FACES := {
 	"asleep": {"brows": "flat", "eyes": "shut", "mouth": "plain"},
 }
 
-# Each is drawn four times, from far off to close up. K is dark, G a glint, W white, D an eyelid, B brow, L lips, l the corners of a mouth that's nearly smiling, M inside the
-# mouth, T tongue and N nose. Eyes and brows are both of a pair as they're seen, with a space for the nose.
+# Each is drawn four times, from far off to close up. K is dark, G a glint, W white, D an eyelid, B brow, L lips, l softer ones,
+# M inside the mouth, T tongue and N nose. An open eye has a lid across the top, or it stares. Eyes and brows are both of a pair as they're seen, with a space for the nose.
 const BROWS := {
 	"flat": [[], [], ["BB BB", ".. .."], ["BBB BBB", "... ...", "... ..."]],
 	"low": [[], [], ["BB BB"], ["BBB BBB"]],
@@ -42,20 +42,21 @@ const BROWS := {
 	"cocked": [[], [], ["BB ..", ".. BB"], ["BBB ...", "... BBB"]],
 }
 const EYES := {
-	"open": [["K K"], ["K K"], ["K K", "K K"], ["GK GK", "KK KK", "KK KK"]],
+	"open": [["K K"], ["K K"], ["K K", "K K"], ["KKK KKK", ".WK WK.", ".KK KK."]],
 	# The same, where the skin's so dark that plain dark ones would be lost.
-	"bright": [["W W"], ["W W", "K K"], ["GK GK", "KK KK"], ["GK GK", "KK KK", "KG KG"]],
-	"left": [["K K"], ["K K"], ["KW KW", "KW KW"], ["KW KW", "KW KW", "KW KW"]],
-	"right": [["K K"], ["K K"], ["WK WK", "WK WK"], ["WK WK", "WK WK", "WK WK"]],
-	"up": [["K K"], ["K K"], ["K K", "W W"], ["WK WK", "WK WK", "WW WW"]],
-	"half": [["K K"], ["K K"], ["D D", "K K"], ["DD DD", "KK KK", "KK KK"]],
+	"bright": [["W W"], ["W W", "K K"], ["GK GK", "KK KK"], ["KKK KKK", ".WK WK.", ".WK WK."]],
+	"left": [["K K"], ["K K"], ["KW KW", "KW KW"], ["KKK KKK", ".KW KW.", ".KW KW."]],
+	"right": [["K K"], ["K K"], ["WK WK", "WK WK"], ["KKK KKK", ".WK WK.", ".WK WK."]],
+	"up": [["K K"], ["K K"], ["K K", ". ."], ["KKK KKK", ".WK WK.", "... ..."]],
+	"half": [["K K"], ["K K"], ["D D", "K K"], ["DDD DDD", "KKK KKK", ".KK KK."]],
 	"squint": [["K K"], ["K K"], [".. ..", "KK KK"], ["... ...", "KKK KKK", ".KK KK."]],
 	"glad": [["K K"], ["D D"], ["KK KK", ".. .."], [".K. .K.", "K.K K.K", "... ..."]],
 	"shut": [["D D"], ["D D"], [".. ..", "KK KK"], ["... ...", "KKK KKK", "... ..."]],
 }
 const MOUTHS := {
-	"plain": [[], ["L"], ["LLL"], ["l...l", ".LLL."]],
-	"smile": [[], ["L"], ["L...L", ".LLL."], ["L...L", ".LLL."]],
+	"plain": [[], ["l"], ["LL"], ["LLL"]],
+	"smile": [[], ["L"], ["..l", "LL."], ["...L", "LLL."]],
+	"grin": [[], ["L"], ["L..L", ".LL."], ["L...L", ".LLL."]],
 	"tongue": [[], ["L"], ["LLT"], ["LLL", "..T"]],
 	"grit": [[], ["W"], ["WWW"], ["WWW", "MMM"]],
 	"open": [[], ["M"], ["M", "L"], ["MMM", "LLL"]],

@@ -231,7 +231,7 @@ static func _who(name: String, id: int) -> Variant:
 
 # The bench uses what's near it and not what's near them, because that's what its panel counts.
 func _pockets(name: String, id: int) -> Pockets:
-	return Pockets.new(_home(), name, 0, null if id == 0 else Plot.middle(Plot.area(_home().state.builds[id])))
+	return Pockets.new(_home(), name, 0, null if id == 0 else Plot.middle_of(_home().state.builds[id]))
 
 
 # A copy to change, and _put puts it back.
@@ -367,7 +367,7 @@ func _find_room(who: Variant) -> void:
 	else:
 		for item in work.ready:
 			var left: int = work.ready[item]
-			for id in Homestead.storage_near(land.state, Plot.middle(Plot.area(land.state.builds[who])), Homestead.USES_STORAGE_WITHIN):
+			for id in Homestead.storage_near(land.state, Plot.middle_of(land.state.builds[who]), Homestead.USES_STORAGE_WITHIN):
 				var build: Dictionary = land.state.builds[id]
 				if left == 0 or Things.is_loose(build.what) or not Homestead.takes(build.what, item):
 					continue

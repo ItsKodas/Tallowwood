@@ -10,6 +10,7 @@ const LOW := 0.42
 const THICK := Edges.THIN * 2.0
 const DOOR_WIDE := 0.8
 const DOOR_HIGH := 1.55
+const DOOR_OPENS := 1.75
 const BOARDS := [Color("d8b489"), Color("cfa97c")]
 const TRIM := Color("f3e4c8")
 const PAVING := [Color("a79c90"), Color("b6ab9e"), Color("988d83"), Color("ada193")]
@@ -43,6 +44,15 @@ static func leaf(is_low := false) -> Mesh:
 				blocks.box(Vector3(DOOR_WIDE / 2.0, y, 0.0), Vector3(DOOR_WIDE - 0.24, 0.46, 0.09), Paint.BLANKET.darkened(0.18))
 			blocks.box(Vector3(DOOR_WIDE - 0.1, 0.78, 0.0), Vector3(0.07, 0.07, 0.17), Paint.LAMP)
 		return blocks.mesh())
+
+
+# Where a door's hinge goes: {at, turn, opens}, which is how far round it goes. way is from 0 to 3: 1 opens to the other side, and
+# 2 has its hinge at the other end.
+static func hang(edge: Vector2i, way: int) -> Dictionary:
+	var stands := standing(edge)
+	var is_far := way & 2 != 0
+	return {"at": stands * Vector3(DOOR_WIDE / 2.0 * (1.0 if is_far else -1.0), 0.0, 0.0), "turn": stands.basis.get_euler().y + (PI if is_far else 0.0),
+		"opens": DOOR_OPENS * (1.0 if (way & 1 != 0) != is_far else -1.0)}
 
 
 static func standing(at: Vector2i) -> Transform3D:

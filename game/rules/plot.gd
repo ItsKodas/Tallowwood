@@ -38,8 +38,48 @@ static func size_of(what: String, turn: int) -> Vector2i:
 	return Vector2i(size.y, size.x) if turn % 2 == 1 else size
 
 
+# Something lined up with the tiles has cell and turn. Anything that isn't has at and angle too, for its middle and how many
+# degrees it's turned, and then cell and turn are only the nearest.
+static func anywhere(what: String, at: Vector2, angle: int) -> Dictionary:
+	return {"what": what, "cell": Vector2i(at.floor()), "turn": roundi(angle / 90.0) % 4, "at": at, "angle": angle}
+
+
+# The tiles it takes up, or only the middle one if it isn't lined up with them.
 static func area(build: Dictionary) -> Rect2i:
-	return Rect2i(build.cell, size_of(build.what, build.turn))
+	return Rect2i(build.cell, Vector2i.ONE if build.has("at") else size_of(build.what, build.turn))
+
+
+static func middle_of(build: Dictionary) -> Vector2:
+	return build.at if build.has("at") else middle(area(build))
+
+
+static func angle_of(build: Dictionary) -> float:
+	return deg_to_rad(build.angle) if build.has("at") else build.turn * PI / 2.0
+
+
+static func box_of(build: Dictionary) -> Box:
+	return Box.of(build.at, Things.BUILDS[build.what].foot, angle_of(build)) if build.has("at") else Box.of_rect(Rect2(area(build)))
+
+
+# Every tile that any of it is on.
+static func cells_of(build: Dictionary) -> Array[Vector2i]:
+	return box_of(build).cells() if build.has("at") else cells(area(build))
+
+
+# Whether two things are in the same place.
+static func is_clash(one: Dictionary, other: Dictionary) -> bool:
+	if Things.can_share(one.what, other.what):
+		return false
+	if one.has("at") or other.has("at"):
+		return box_of(one).overlaps(box_of(other))
+	return area(one).intersects(area(other))
+
+
+# Where someone sits: {at, facing}. With no back to it, they can face either way.
+static func seat(build: Dictionary, place: int, is_turned: bool) -> Dictionary:
+	var angle := angle_of(build)
+	var along: float = Things.BUILDS[build.what].seats[place]
+	return {"at": middle_of(build) + Vector2(along, 0.0).rotated(angle), "facing": wrapf(angle - PI / 2.0 + (PI if is_turned else 0.0), -PI, PI)}
 
 
 static func cells(rect: Rect2i) -> Array[Vector2i]:
@@ -111,8 +151,11 @@ static func blocked(state: Dictionary) -> Obstacles:
 	for cell in state.wild:
 		if Things.WILD[state.wild[cell]].is_solid:
 			out.cells[cell] = true
-	for build in state.builds.values():
-		if Things.is_solid_build(build.what):
+	for id in state.builds:
+		var build: Dictionary = state.builds[id]
+		if build.has("at"):
+			out.add_box(id, box_of(build))
+		elif Things.is_solid_build(build.what):
 			for cell in cells(area(build)):
 				out.cells[cell] = true
 	for edge in state.walls:
@@ -179,7 +222,7 @@ static func beside(build: Dictionary, in_the_way: Obstacles) -> Dictionary:
 	var out := {}
 	var around := access(build)
 	for cell in around:
-		if around[cell] == Things.ANYONE and can_walk_on(cell) and not in_the_way.cells.has(cell) and not in_the_way.edges.has(Edges.between(cell, next_to(build, cell))):
+		if around[cell] == Things.ANYONE and can_walk_on(cell) and not in_the_way.is_taken(cell) and not in_the_way.edges.has(Edges.between(cell, next_to(build, cell))):
 			out[cell] = true
 	return out
 

@@ -13,13 +13,35 @@ const LONGEST_STEP := 0.3
 
 static func step(spot: Vector2, direction: Vector2, seconds: float, blocked: Obstacles) -> Vector2:
 	var move := _through_door(spot, (direction * SPEED * seconds).limit_length(LONGEST_STEP), blocked)
+	var before := spot
 	for axis in [Vector2.AXIS_X, Vector2.AXIS_Y]:
 		var next := spot
 		next[axis] += move[axis]
-		if is_free(next, blocked):
+		if _is_free_of_tiles(next, blocked):
 			spot = next
 		elif move[axis] != 0.0:
 			spot = _up_against(spot, next, axis, blocked)
+	if blocked.boxes.is_empty():
+		return spot
+	var out := _round_boxes(spot, blocked)
+	return out if is_free(out, blocked) else before
+
+
+# Out of anything at an angle, straight away from the side of it, so people slide along.
+static func _round_boxes(spot: Vector2, blocked: Obstacles) -> Vector2:
+	for again in 3:
+		var is_clear := true
+		for box: Box in blocked.boxes.values():
+			var nearest := box.nearest(spot)
+			var far := spot.distance_to(nearest)
+			if far < ELBOW and far > 0.0:
+				var out := nearest + (spot - nearest) / far * (ELBOW + CLOSE)
+				if not _is_free_of_tiles(out, blocked):
+					return spot
+				spot = out
+				is_clear = false
+		if is_clear:
+			break
 	return spot
 
 
@@ -50,7 +72,7 @@ static func _up_against(spot: Vector2, next: Vector2, axis: int, blocked: Obstac
 		var there := spot
 		there[axis] = stop
 		var gets := (there[axis] - spot[axis]) * way
-		if gets > (best[axis] - spot[axis]) * way and gets <= absf(next[axis] - spot[axis]) and is_free(there, blocked):
+		if gets > (best[axis] - spot[axis]) * way and gets <= absf(next[axis] - spot[axis]) and _is_free_of_tiles(there, blocked):
 			best = there
 	return best
 
@@ -71,6 +93,10 @@ static func _walls_at(spot: Vector2, blocked: Obstacles) -> Array[Rect2]:
 
 
 static func is_free(spot: Vector2, blocked: Obstacles) -> bool:
+	return _is_free_of_tiles(spot, blocked) and not blocked.boxes.values().any(func(box): return box.far_from(spot) < ELBOW - CLOSE)
+
+
+static func _is_free_of_tiles(spot: Vector2, blocked: Obstacles) -> bool:
 	var reach := ELBOW - CLOSE
 	for corner in [Vector2(-reach, -reach), Vector2(reach, -reach), Vector2(-reach, reach), Vector2(reach, reach)]:
 		var cell := Vector2i((spot + corner).floor())

@@ -36,6 +36,18 @@ const HEIGHTS := {"gum": 3.6, "wattle": 1.9, "boulder": 0.9, "bush": 0.7, "sapli
 const BUILD_HEIGHT := 0.9
 # How much nearer the pointer a path has to be than what's on it.
 const UNDER_THINGS := 0.2
+# Corners go this much further out than something that isn't lined up with the tiles.
+const ROUND_IT := 0.2
+# Spinning something that can go anywhere, with R held, goes this many degrees at a time. Every 45 it catches, and takes this
+# many times as far to get past. A window's height of mouse goes round this many times.
+const SPINS_BY := 5
+const CATCHES_AT := 45
+const CATCHES := 3.0
+const SPINS := 1.25
+# Less than this far, in pixels, was only a tap.
+const SPINS_FROM := 5.0
+# E sits down on a seat this close.
+const SITS_WITHIN := 0.9
 const TOO_FAR_SECONDS := 1.5
 const CLEAR_PLAN := "Clear this plan"
 const SHOWS_SIDES_FOR := 2.0
@@ -61,6 +73,10 @@ var turn := 0
 # The wild cell, the build or the plan I'd hit now: {"cell"}, {"id"}, {"piece"} or
 # {"want"}, or {}.
 var target := {}
+# How much further round than turn it is, in degrees, and whether it goes anywhere instead of lined up with the tiles. Both are
+# only for what Things says can.
+var tilt := 0
+var is_off_grid := false
 # Which build I'm moving, or 0.
 var moving := 0
 # A few words for beside the pointer, or "".
@@ -73,7 +89,13 @@ var _folks: Folks
 var _screen: PixelScreen
 var _wild: WildLand
 var _houses: Houses
+var is_spinning := false
+var _spins_at := Vector2.ZERO
+var _spins_from := 0
+var _has_spun := false
 var _pointer := Vector2.ZERO
+# Where what I'm placing or moving would go, as a build.
+var _to := {}
 var _is_pressed := false
 var _was_pressed := false
 var _swing := 0.0
@@ -168,6 +190,8 @@ func start_placing(build: String) -> void:
 	stop()
 	mode = PLACING
 	what = build
+	if not Things.can_go_anywhere(what):
+		tilt = 0
 	_last_placed = Vector2i(-99, -99)
 
 
@@ -178,7 +202,14 @@ func start_moving(id: int) -> void:
 	moving = id
 	what = build.what
 	turn = build.turn
-	_held_by = Vector2(build.cell) - _screen.on_ground(_pointer)
+	tilt = 0
+	if build.has("at"):
+		turn = build.angle / 90
+		tilt = build.angle % 90
+		is_off_grid = true
+	_held_by = (build.at if build.has("at") else Vector2(build.cell)) - _screen.on_ground(_pointer)
+	if is_off_grid and Things.can_go_anywhere(what):
+		_held_by = Plot.middle_of(build) - _screen.on_ground(_pointer)
 	_is_dragging = true
 	_took_hold_at = _pointer
 
@@ -216,10 +247,87 @@ func pick_hammer() -> void:
 
 func turn_it() -> void:
 	if mode == DRAWING:
+		if what == "door":
+			drafting.way = (drafting.way + 1) % Carpentry.WAYS
 		what = other_kind(what)
 		return
 	turn = posmod(turn + 1, 4)
-	_held_by = -Vector2(Plot.size_of(what, turn)) / 2.0 if mode == MOVING else Vector2.ZERO
+	_hold_middle()
+
+
+# Once it's turned, it's held by its middle.
+func _hold_middle() -> void:
+	_held_by = Vector2.ZERO if mode != MOVING or _goes_anywhere() else -Vector2(Plot.size_of(what, turn)) / 2.0
+
+
+func can_tilt() -> bool:
+	return mode in [PLACING, MOVING] and Things.can_go_anywhere(what)
+
+
+# R went down. What can go anywhere follows the mouse round until it comes up, and the rest just turns.
+func start_spinning() -> void:
+	if not can_tilt():
+		turn_it()
+		return
+	is_spinning = true
+	_spins_at = _pointer
+	_spins_from = turn * 90 + tilt
+	_has_spun = false
+
+
+# R came up again. Gives where the mouse should go back to, or null if it never left.
+func stop_spinning() -> Variant:
+	if not is_spinning:
+		return null
+	is_spinning = false
+	if _has_spun:
+		_pointer = _spins_at
+		return _spins_at
+	# Square on to the next side, whatever angle it was at.
+	tilt = 0
+	turn_it()
+	return null
+
+
+func _spin(high: float) -> void:
+	var across := _pointer.x - _spins_at.x
+	_has_spun = _has_spun or absf(across) >= SPINS_FROM
+	if _has_spun:
+		var angle := posmod(spun(_spins_from, across / high * SPINS * 360.0), 360)
+		turn = angle / 90
+		tilt = angle % 90
+		_hold_middle()
+		note = "%d degrees" % angle
+
+
+# The angle that's this far round from another, with all the catches on the way. by is in degrees too, on average.
+static func spun(from: int, by: float) -> int:
+	var steps := CATCHES_AT / SPINS_BY
+	var round := steps - 1.0 + CATCHES
+	var start := posmod(from, CATCHES_AT) / float(SPINS_BY)
+	var at := floorf(float(from) / CATCHES_AT) * round + (start + (CATCHES - 1.0) / 2.0 if start > 0.0 else 0.0) + by / CATCHES_AT * round
+	var whole := floorf((at + CATCHES / 2.0) / round)
+	var past := at - whole * round - CATCHES / 2.0
+	return int(whole) * CATCHES_AT + (0 if past < 0.0 else (int(past) + 1) * SPINS_BY)
+
+
+func toggle_grid() -> void:
+	is_off_grid = not is_off_grid
+	if not is_off_grid:
+		tilt = 0
+	_hold_middle()
+
+
+# At an angle, it isn't lined up with the tiles whatever else it is.
+func _goes_anywhere() -> bool:
+	return Things.can_go_anywhere(what) and (is_off_grid or tilt != 0)
+
+
+# Where it'd go from here. at is the middle of it, and cell is for when it's lined up with the tiles.
+func _place_for(at: Vector2, cell: Vector2i) -> Dictionary:
+	if not _goes_anywhere():
+		return {"what": what, "cell": cell, "turn": turn}
+	return Plot.anywhere(what, at.snappedf(0.05) if is_off_grid else (at * 2.0).round() / 2.0, turn * 90 + tilt)
 
 
 # Timber instead of stone, or the other way round. A door is only a door.
@@ -276,7 +384,7 @@ func usable() -> int:
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
 		var rank := [Things.is_loose(build.what), Plot.far_from(ahead, Plot.area(build))]
-		if can_use(build) and rank[1] < Homestead.REACH and rank < least and _why_not_reach(build) == "":
+		if can_use(build) and not is_seat(build) and rank[1] < Homestead.REACH and rank < least and _why_not_reach(build) == "":
 			best = id
 			least = rank
 	return best
@@ -318,7 +426,37 @@ func _why_not_touch(build: Dictionary) -> String:
 
 
 static func can_use(build: Dictionary) -> bool:
-	return build.left <= 0 and (build.has("slots") or build.has("sells") or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
+	return build.left <= 0 and (is_seat(build) or build.has("slots") or build.has("sells") or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
+
+
+static func is_seat(build: Dictionary) -> bool:
+	return build.left <= 0 and Things.BUILDS[build.what].has("seats")
+
+
+# The seat right beside me, or 0 if there's something else I'm closer to facing.
+func seat_beside() -> int:
+	var ahead := _folks.spot + Vector2.from_angle(_folks.facing) * 0.6
+	var best := 0
+	var least := INF
+	for id in Session.state.builds:
+		var build: Dictionary = Session.state.builds[id]
+		if is_seat(build) and Plot.box_of(build).far_from(_folks.spot) < SITS_WITHIN and _why_not_reach(build) == "":
+			var far := Plot.box_of(build).far_from(ahead)
+			if far < least:
+				best = id
+				least = far
+	var other := usable()
+	if best != 0 and other != 0 and not Things.is_loose(Session.state.builds[other].what) and Plot.box_of(Session.state.builds[other]).far_from(ahead) < least:
+		return 0
+	return best
+
+
+# Which part of a seat is closest to the mouse, or to me.
+func place_on(id: int, is_by_mouse: bool) -> int:
+	var at := _screen.on_ground(_pointer) if is_by_mouse else _folks.spot
+	var build: Dictionary = Session.state.builds[id]
+	var places := range(Things.BUILDS[build.what].seats.size())
+	return places.reduce(func(best, one): return one if Plot.seat(build, one, false).at.distance_to(at) < Plot.seat(build, best, false).at.distance_to(at) else best)
 
 
 # Once a frame. pointer is where the mouse is in the window, and is_free is false while a panel or a box has it.
@@ -340,6 +478,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	_folks.held = "" if in_hand == null else in_hand.item
 	_folks.held_count = 1 if in_hand == null else in_hand.count
 	_pointer = pointer
+	is_spinning = is_spinning and can_tilt() and is_free
 	_sides.step(seconds)
 	_mark.visible = false
 	_edge.visible = false
@@ -390,20 +529,35 @@ func _step_working(seconds: float) -> void:
 	if _was_pressed or not _is_pressed and not by_keys:
 		_is_gathering = false
 	if _swing <= 0.0:
-		target = _pick(aim, tool, by_keys and not _is_pressed)
+		target = {} if _folks.is_seated() else _pick(aim, tool, by_keys and not _is_pressed)
 	var movable := _movable_at_pointer() if has_hammer_out and _swing <= 0.0 else 0
-	if _was_pressed and not has_hammer_out and _use_at_pointer():
+	var door: Variant = _door_at_pointer() if _swing <= 0.0 else null
+	if _was_pressed and door != null:
+		_is_pressed = false
+		_stop_working()
+		if Pieces.far_from(_folks.spot, door) > Homestead.REACH:
+			_say(CLOSER)
+		else:
+			Session.ask("door", {"at": door, "is_open": not _is_held(door)})
+		return
+	if _was_pressed and (not has_hammer_out or movable != 0 and not _is_on_unbuilt()) and _use_at_pointer():
 		_stop_working()
 		return
 	_show_mark()
-	if movable != 0:
-		_put_mark(Plot.area(Session.state.builds[movable]), MARK if _why_not_hold(movable) == "" else MARK_OFF)
-		note = "%s\nRight click to move it" % _name_of(Session.state.builds[movable])
+	if door != null:
+		var is_near := Pieces.far_from(_folks.spot, door) <= Homestead.REACH
+		_mark_piece(door, MARK if is_near else MARK_FAR)
+		note = "" if not is_near else "Click to let it shut" if _is_held(door) else "Click to keep it open"
+		cursor = "point" + ("" if is_near else Cursors.OFF)
+	elif movable != 0:
+		_put_mark_on(Session.state.builds[movable], MARK if _why_not_hold(movable) == "" else MARK_OFF)
+		note = "%s\n%sight click to move it" % [_name_of(Session.state.builds[movable]), "Click to use it, r" if _can_use_now(movable) else "R"]
 	elif has_hammer_out:
 		_tell_of_piece()
 	else:
 		_mark_pointed_at()
-	cursor = _cursor_for(movable, tool)
+	if door == null:
+		cursor = _cursor_for(movable, tool)
 	var why := "" if _swing > 0.0 else why_not_target(target)
 	if _was_pressed and target.is_empty():
 		_explain()
@@ -451,7 +605,7 @@ func _pick(aim: Vector2, tool: String, only_ahead: bool) -> Dictionary:
 	for id in Session.state.builds if not _is_gathering else {}:
 		var build: Dictionary = Session.state.builds[id]
 		if build.left > 0 and _why_not_touch(build) == "":
-			var score := _score(Plot.middle(Plot.area(build)), BUILD_HEIGHT, ahead, only_ahead)
+			var score := _score(Plot.middle_of(build), BUILD_HEIGHT, ahead, only_ahead)
 			if score < best_score:
 				best_score = score
 				best = {"id": id}
@@ -556,8 +710,8 @@ func why_not_start(id: int, has := {}) -> String:
 	var short := Carpentry.still_needs(Things.BUILDS[want.what].cost, _counted.bind(has))
 	if short != "" and has.has(PICKING):
 		return short
-	var why := Homestead.why_not_here(Session.state, want.what, want.cell, want.turn, _folks.spots() + [_folks.spot])
-	if why == Homestead.SOMEONE_THERE and Homestead.why_not_here(Session.state, want.what, want.cell, want.turn, [_folks.spot]) == why:
+	var why := Homestead.why_not_there(Session.state, want, _folks.spots() + [_folks.spot])
+	if why == Homestead.SOMEONE_THERE and Homestead.why_not_there(Session.state, want, [_folks.spot]) == why:
 		return IM_THERE
 	return why if why != "" else short
 
@@ -630,9 +784,9 @@ func _middle_of(one: Dictionary) -> Vector2:
 	if one.has("piece"):
 		return Edges.middle(one.piece)
 	if one.has("want"):
-		return Plot.middle(Plot.area(Session.state.wanted[one.want])) if Session.state.wanted.has(one.want) else _folks.spot
+		return Plot.middle_of(Session.state.wanted[one.want]) if Session.state.wanted.has(one.want) else _folks.spot
 	if one.has("id"):
-		return Plot.middle(Plot.area(Session.state.builds[one.id])) if Session.state.builds.has(one.id) else _folks.spot
+		return Plot.middle_of(Session.state.builds[one.id]) if Session.state.builds.has(one.id) else _folks.spot
 	return Vector2(one.cell) + Vector2.ONE * 0.5
 
 
@@ -705,7 +859,7 @@ static func _off_middle(cell: Vector2i, at: Vector2) -> float:
 
 func _why_not_down(cell: Vector2i) -> String:
 	# Goods for a build that's planned go beside it, or they'd be in its way.
-	if Carpentry.is_wanted_in(Session.state, Rect2i(cell, Vector2i.ONE), "pile"):
+	if Carpentry.is_wanted_in(Session.state, {"what": "pile", "cell": cell, "turn": 0}):
 		return Homestead.NOT_CLEAR
 	var why := _why_not_reach({"what": "pile", "cell": cell, "turn": 0})
 	return why if why != "" else Homestead.why_not_here(Session.state, "pile", cell, 0, [])
@@ -771,24 +925,51 @@ func _explain() -> void:
 func _mark_pointed_at() -> void:
 	var id := _build_at_pointer(_is_marked)
 	if id != 0 and _wall_in_front(Plot.area(Session.state.builds[id]), true) == null:
-		_put_mark(Plot.area(Session.state.builds[id]), MARK if _why_not_reach(Session.state.builds[id]) == "" else MARK_FAR)
+		_put_mark_on(Session.state.builds[id], MARK if _why_not_reach(Session.state.builds[id]) == "" else MARK_FAR)
 
 
 static func _is_marked(build: Dictionary) -> bool:
 	return build.left <= 0 and not Things.BUILDS[build.what].get("in", "") in ["Ground", "Fences"]
 
 
+static func _is_held(door: Vector2i) -> bool:
+	return Session.state.walls[door].get("is_open", false)
+
+
+# The door a click would go to, or null. Whatever's in front of it comes first.
+func _door_at_pointer() -> Variant:
+	var at: Variant = piece_at_pointer(false, true, true)
+	if at == null or Session.state.walls[at].what != "door" or has_hammer_out and _is_on_unbuilt():
+		return null
+	var near := _nearness(Edges.middle(at))
+	var build := _build_at_pointer(can_use)
+	if build != 0 and _nearness(Plot.middle_of(Session.state.builds[build])) > near:
+		return null
+	var wild: Variant = _wild_at_pointer()
+	return null if wild != null and _nearness(Vector2(wild) + Vector2.ONE * 0.5) > near else at
+
+
+# Something under the pointer is waiting for the hammer.
+func _is_on_unbuilt() -> bool:
+	return wish_at_pointer() != 0 or piece_at_pointer(true) != null or _build_at_pointer(func(build): return build.left > 0) != 0
+
+
+func _can_use_now(id: int) -> bool:
+	return can_use(Session.state.builds[id]) and _why_not_reach(Session.state.builds[id]) == "" and not _is_on_unbuilt()
+
+
 # What the mouse looks like while I'm not placing anything. movable is from _movable_at_pointer().
 func _cursor_for(movable: int, tool: String) -> String:
 	if movable != 0:
+		if _can_use_now(movable):
+			return "point"
 		return "hand" + ("" if _why_not_hold(movable) == "" else Cursors.OFF)
 	if has_hammer_out:
-		var is_on_one := wish_at_pointer() != 0 or piece_at_pointer(true) != null or _build_at_pointer(func(build): return build.left > 0) != 0
-		return Cursors.ARROW if not is_on_one else Things.HAMMER + ("" if not target.is_empty() and why_not_target(target) == "" else Cursors.OFF)
+		return Cursors.ARROW if not _is_on_unbuilt() else Things.HAMMER + ("" if not target.is_empty() and why_not_target(target) == "" else Cursors.OFF)
 	var id := _build_at_pointer(can_use)
 	var wild: Variant = _wild_at_pointer()
 	# The same one as a click would go to.
-	var is_wild_first: bool = wild != null and target.get("cell") == wild and id != 0 and _nearness(_middle_of(target)) > _nearness(Plot.middle(Plot.area(Session.state.builds[id])))
+	var is_wild_first: bool = wild != null and target.get("cell") == wild and id != 0 and _nearness(_middle_of(target)) > _nearness(Plot.middle_of(Session.state.builds[id]))
 	if id != 0 and not is_wild_first and _wall_in_front(Plot.area(Session.state.builds[id]), true) == null:
 		return "point" + ("" if _why_not_reach(Session.state.builds[id]) == "" else Cursors.OFF)
 	if wild == null:
@@ -806,7 +987,7 @@ func _show_mark() -> void:
 		return
 	if target.has("want"):
 		if Session.state.wanted.has(target.want):
-			_put_mark(Plot.area(Session.state.wanted[target.want]), MARK if why_not_start(target.want) == "" else MARK_OFF)
+			_put_mark_on(Session.state.wanted[target.want], MARK if why_not_start(target.want) == "" else MARK_OFF)
 		return
 	var drawn := _wild.drawn_at(target.cell) if target.has("cell") else {}
 	if not drawn.is_empty():
@@ -863,10 +1044,21 @@ static func _plan_note(kind: Dictionary, by: String) -> String:
 	return "%s, drawn by %s\nTakes %s" % [kind.name, by, ", ".join(kind.cost.keys().map(func(item): return Things.some(item, kind.cost[item])))]
 
 
+# Round all of a build, however it's turned.
+func _put_mark_on(build: Dictionary, color: Color) -> void:
+	_put_mark(Plot.area(build), color)
+	if build.has("at"):
+		var room: Vector2 = Things.BUILDS[build.what].foot + Vector2.ONE * ROUND_IT
+		_mark.position = Vector3(build.at.x, 0.0, build.at.y)
+		_mark.scale = Vector3(room.x, 1.0, room.y)
+		_mark.rotation.y = -Plot.angle_of(build)
+
+
 func _put_mark(rect: Rect2i, color: Color) -> void:
 	var middle := Plot.middle(rect)
 	_mark.visible = true
 	_mark.position = Vector3(middle.x, 0.0, middle.y)
+	_mark.rotation.y = 0.0
 	_mark.scale = Vector3(rect.size.x, 1.0, rect.size.y)
 	_mark_paint.albedo_color = color
 
@@ -874,9 +1066,12 @@ func _put_mark(rect: Rect2i, color: Color) -> void:
 # Placing.
 
 func _step_placing() -> void:
+	if is_spinning:
+		_spin(_screen.size.y)
 	var size := Plot.size_of(what, turn)
-	var ground := _screen.on_ground(_pointer)
+	var ground := _screen.on_ground(_spins_at if is_spinning else _pointer)
 	_cell = Vector2i((ground - Vector2(size - Vector2i.ONE) / 2.0).floor())
+	_to = _place_for(ground, _cell)
 	_why = why_not()
 	var is_plan := would_plan()
 	if is_plan:
@@ -885,16 +1080,16 @@ func _step_placing() -> void:
 	_ghost.visible = true
 	_ghost.material_override = Houses.plan_paint() if is_plan else _ghost_paint
 	_ghost.mesh = BuildLook.mesh(what, 0)
-	_ghost.transform = BuildLook.standing(what, _cell, turn)
+	_ghost.transform = BuildLook.standing_at(_to)
 	_ghost.position.y = 0.04
 	_ghost_paint.set_shader_parameter("tint", Color.WHITE if _why == "" else MARK_OFF)
 	_ghost_paint.set_shader_parameter("amount", CAN if _why == "" else CANT)
-	_put_mark(Rect2i(_cell, size), MARK if _why == "" else MARK_OFF)
-	_show_sides({"what": what, "cell": _cell, "turn": turn})
+	_put_mark_on(_to, MARK if _why == "" else MARK_OFF)
+	_show_sides(_to)
 	if _was_pressed or _is_pressed and keeps_placing() and _cell != _last_placed:
 		if _why == "":
 			_last_placed = _cell
-			Session.ask("want" if is_plan else "place", {"what": what, "cell": _cell, "turn": turn})
+			Session.ask("want" if is_plan else "place", _to)
 			if not keeps_placing():
 				stop()
 		elif _was_pressed:
@@ -911,6 +1106,7 @@ func _around_moving() -> Obstacles:
 	var all := _folks.blocked()
 	var out := Obstacles.new()
 	out.edges = all.edges
+	out.covered = all.covered
 	out.cells = all.cells.duplicate()
 	for cell in Plot.cells(Plot.area(Session.state.builds[moving])):
 		out.cells.erase(cell)
@@ -918,10 +1114,10 @@ func _around_moving() -> Obstacles:
 
 
 func why_not() -> String:
-	if Plot.far_from(_folks.spot, Rect2i(_cell, Plot.size_of(what, turn))) > Homestead.BUILD_REACH:
+	if Plot.far_from(_folks.spot, Plot.area(_to)) > Homestead.BUILD_REACH:
 		return Homestead.TOO_FAR
-	var why := Homestead.why_not_here(Session.state, what, _cell, turn, _folks.spots())
-	if why == Homestead.SOMEONE_THERE and Homestead.why_not_here(Session.state, what, _cell, turn, [_folks.spot]) == why:
+	var why := Homestead.why_not_there(Session.state, _to, _folks.spots())
+	if why == Homestead.SOMEONE_THERE and Homestead.why_not_there(Session.state, _to, [_folks.spot]) == why:
 		return IM_THERE
 	if why == "" and not Homestead.can_afford(Session.state, Session.me, _folks.spot, what):
 		return Homestead.NOT_ENOUGH
@@ -930,9 +1126,8 @@ func why_not() -> String:
 
 # Whether a click here only plans it, because I don't have what it takes yet.
 func would_plan() -> bool:
-	var rect := Rect2i(_cell, Plot.size_of(what, turn))
-	return (not Homestead.can_afford(Session.state, Session.me, _folks.spot, what) and Plot.far_from(_folks.spot, rect) <= Homestead.BUILD_REACH
-		and Homestead.why_not_here(Session.state, what, _cell, turn, []) in Carpentry.CAN_WAIT and not Carpentry.is_wanted_in(Session.state, rect, what))
+	return (not Homestead.can_afford(Session.state, Session.me, _folks.spot, what) and Plot.far_from(_folks.spot, Plot.area(_to)) <= Homestead.BUILD_REACH
+		and Homestead.why_not_there(Session.state, _to, []) in Carpentry.CAN_WAIT and not Carpentry.is_wanted_in(Session.state, _to))
 
 
 # Paths and fences go down one after another while the button's held.
@@ -953,7 +1148,7 @@ func _movable_at_pointer() -> int:
 func _why_not_hold(id: int) -> String:
 	if Plot.far_from(_folks.spot, Plot.area(Session.state.builds[id])) > Homestead.BUILD_REACH:
 		return CLOSER
-	return Homestead.TAKEN if Session.state.people.values().any(func(person): return person.bed == id) else ""
+	return Homestead.why_not_touch_seat(Session.state, id)
 
 
 func _take_hold(id: int) -> void:
@@ -975,26 +1170,30 @@ func _step_moving() -> void:
 		_say(Homestead.GONE)
 		return
 	var build: Dictionary = Session.state.builds[moving]
-	_cell = Vector2i((_screen.on_ground(_pointer) + _held_by).round())
+	if is_spinning:
+		_spin(_screen.size.y)
+	var at := _screen.on_ground(_spins_at if is_spinning else _pointer) + _held_by
+	_cell = Vector2i(at.round())
+	_to = _place_for(at, _cell)
 	_why = why_not_put()
 	_ghost.visible = true
 	_ghost.material_override = _ghost_paint
 	_ghost.mesh = BuildLook.mesh(what, 0) if not Things.is_loose(what) else BuildLook.contents(what, build.slots)
-	_ghost.transform = BuildLook.standing(what, _cell, turn)
+	_ghost.transform = BuildLook.standing_at(_to)
 	_ghost.position.y = 0.04
 	_ghost_paint.set_shader_parameter("tint", Color.WHITE if _why == "" else MARK_OFF)
 	_ghost_paint.set_shader_parameter("amount", CAN if _why == "" else CANT)
-	_put_mark(Rect2i(_cell, Plot.size_of(what, turn)), MARK if _why == "" else MARK_OFF)
-	_show_sides(build.merged({"cell": _cell, "turn": turn}, true))
+	_put_mark_on(_to, MARK if _why == "" else MARK_OFF)
+	_show_sides(build.merged(_to, true))
 	var has_dropped := false
 	if _is_dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		_is_dragging = false
 		# Walking moves it too, so a slow click isn't a drag.
-		has_dropped = _cell != build.cell and _pointer.distance_to(_took_hold_at) > DRAGS_FROM
+		has_dropped = not Homestead.same_place(_to, build) and _pointer.distance_to(_took_hold_at) > DRAGS_FROM
 	if not _was_pressed and not has_dropped:
 		return
 	if _why == "":
-		Session.ask("move", {"id": moving, "cell": _cell, "turn": turn})
+		Session.ask("move", {"id": moving}.merged(_to))
 		stop()
 	else:
 		_say(_why)
@@ -1002,11 +1201,11 @@ func _step_moving() -> void:
 
 func why_not_put() -> String:
 	# From where it is now as well, or it could be carried off anywhere.
-	for rect in [Plot.area(Session.state.builds[moving]), Rect2i(_cell, Plot.size_of(what, turn))]:
+	for rect in [Plot.area(Session.state.builds[moving]), Plot.area(_to)]:
 		if Plot.far_from(_folks.spot, rect) > Homestead.BUILD_REACH:
 			return Homestead.TOO_FAR
-	var why := Homestead.why_not_move(Session.state, moving, _cell, turn, _folks.spots())
-	if why == Homestead.SOMEONE_THERE and Homestead.why_not_move(Session.state, moving, _cell, turn, [_folks.spot]) == why:
+	var why := Homestead.why_not_move(Session.state, moving, _to, _folks.spots())
+	if why == Homestead.SOMEONE_THERE and Homestead.why_not_move(Session.state, moving, _to, [_folks.spot]) == why:
 		return IM_THERE
 	return why
 
@@ -1030,7 +1229,7 @@ func _step_taking_down() -> void:
 		return
 	var wish := wish_at_pointer()
 	if wish != 0:
-		_put_mark(Plot.area(Session.state.wanted[wish]), MARK)
+		_put_mark_on(Session.state.wanted[wish], MARK)
 		note = CLEAR_PLAN
 		if _was_pressed:
 			Session.ask("unwant", {"id": wish})
@@ -1041,7 +1240,7 @@ func _step_taking_down() -> void:
 		return
 	var build: Dictionary = Session.state.builds[found]
 	var is_near := Plot.far_from(_folks.spot, Plot.area(build)) <= Homestead.BUILD_REACH
-	_put_mark(Plot.area(build), MARK if is_near else MARK_OFF)
+	_put_mark_on(build, MARK if is_near else MARK_OFF)
 	if _was_pressed:
 		Session.ask("take_down", {"id": found})
 
@@ -1061,14 +1260,15 @@ func _take_piece() -> void:
 
 
 func _build_at_pointer(is_wanted: Callable, among: Dictionary = Session.state.builds) -> int:
-	var cell := Vector2i(_screen.on_ground(_pointer).floor())
+	var ground := _screen.on_ground(_pointer)
+	var cell := Vector2i(ground.floor())
 	var best := 0
 	var nearest := POINTS_WITHIN
 	for id in among:
 		if not is_wanted.call(among[id]):
 			continue
-		var area := Plot.area(among[id])
-		var off := 0.3 if area.has_point(cell) else _off_pointer(Plot.middle(area), BUILD_HEIGHT if Things.is_solid_build(among[id].what) else 0.1)
+		var is_on: bool = Plot.box_of(among[id]).far_from(ground) < ROUND_IT / 2.0 if among[id].has("at") else Plot.area(among[id]).has_point(cell)
+		var off := 0.3 if is_on else _off_pointer(Plot.middle_of(among[id]), BUILD_HEIGHT if Things.is_solid_build(among[id].what) else 0.1)
 		# What's on a path comes before the path.
 		if Things.BUILDS[among[id].what].in == "Ground":
 			off += UNDER_THINGS

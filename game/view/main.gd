@@ -55,6 +55,8 @@ var _around_number := -1
 # Whether the land has ever been drawn, and whether it's being drawn for the first time now, behind the loading screen.
 var _has_drawn_land := false
 var _is_drawing_land := false
+# Off for tests, so they leave the real one alone.
+var moves_mouse := true
 var _pointer := Vector2.ZERO
 # When a right click last stopped what I was placing. Another one straight after doesn't mean anything else.
 var _stopped_at := -SECOND_CLICK_MSEC
@@ -333,7 +335,7 @@ func _on_changed(change: Dictionary) -> void:
 			if change.id == 0:
 				folks.reach_for(change.by)
 			elif Session.state.builds.has(change.id):
-				folks.craft(change.by, change.item, Plot.middle(Plot.area(Session.state.builds[change.id])))
+				folks.craft(change.by, change.item, Plot.middle_of(Session.state.builds[change.id]))
 		"made":
 			_show_made(change)
 			folks.please(change.who)
@@ -344,7 +346,7 @@ func _on_changed(change: Dictionary) -> void:
 			folks.please_near(change.at)
 		"removed":
 			folks.reach_for(change.by)
-			_float_goods(change.gives, Plot.middle(Plot.area(change)))
+			_float_goods(change.gives, Plot.middle_of(change))
 		"morning":
 			close_panel()
 			close_wheel(false)
@@ -370,7 +372,7 @@ func _show_hit(hit: Dictionary) -> void:
 
 func _show_made(made: Dictionary) -> void:
 	if made.who is int and Session.state.builds.has(made.who):
-		_overlay.float_up(made.item, "+%d" % made.many, Plot.middle(Plot.area(Session.state.builds[made.who])))
+		_overlay.float_up(made.item, "+%d" % made.many, Plot.middle_of(Session.state.builds[made.who]))
 	elif made.who is String and made.who == Session.me:
 		_overlay.float_up(made.item, "+%d" % made.many, folks.spot)
 	if made.is_last and made.by == Session.me and made.who is int:
@@ -401,8 +403,18 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		_open(SignPanel.new(id))
 	elif Things.BUILDS[build.what].get("makes", false):
 		open_crafting()
+	elif Hands.is_seat(build):
+		sit_on(id, true)
 	else:
+		if panel is BuildMenu:
+			close_panel()
 		Session.ask("lie_down", {"bed": id})
+
+
+func sit_on(id: int, is_by_mouse: bool) -> void:
+	if panel is BuildMenu:
+		close_panel()
+	Session.ask("sit", {"id": id, "place": hands.place_on(id, is_by_mouse)})
 
 
 func toggle_menu() -> void:
@@ -413,6 +425,11 @@ func toggle_menu() -> void:
 
 
 func toggle_crafting() -> void:
+	if (panel == null or panel is BuildMenu) and hands.mode == "" and not folks.is_seated():
+		var seat := hands.seat_beside()
+		if seat != 0:
+			sit_on(seat, false)
+			return
 	if panel == null or panel is BuildMenu:
 		open_crafting()
 	else:
@@ -535,26 +552,32 @@ func _what_now() -> Array:
 		var here := Session.people_here()
 		var asleep := here.filter(func(name): return state.people[name].asleep).size()
 		return [{"words": "%d of %d asleep" % [asleep, here.size()] if here.size() > 1 else "Good night"}, {"key": "Z"}, {"words": "Get up"}]
+	if folks.is_seated() and hands.mode == "" and panel == null:
+		return [{"words": "Walk to get up"}, {"key": "E"}, {"words": "Craft"}]
 	if hands.mode == Hands.TAKING_DOWN:
 		return [{"words": "Click what to take down. You get everything back."}, {"key": "V"}, {"words": "Stop"}]
 	if hands.mode == Hands.DRAWING:
 		var other := Hands.other_kind(hands.what)
 		var parts := [{"words": Things.PIECES[hands.what].name}]
+		if hands.what == "door":
+			parts += [{"key": "R"}, {"words": "Opens another way"}]
 		if other != hands.what:
 			parts += [{"key": "R"}, {"words": Things.PIECES[other].name.get_slice(" ", 0)}]
 		return parts + [{"key": "Esc"}, {"words": "Stop"}]
 	if hands.mode == Hands.MOVING:
 		var why_not := hands.why_not_put() if state.builds.has(hands.moving) else ""
-		return [{"words": "Click where it goes" if why_not == "" else why_not}, {"key": "R"}, {"words": "Turn"}, {"key": "Esc"}, {"words": "Put it back"}]
+		return [{"words": "Click where it goes" if why_not == "" else why_not}, {"key": "R"}, {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Put it back"}]
 	if hands.mode == Hands.PLACING:
 		var why := hands.why_not()
 		if hands.would_plan():
 			why = "%s You can still plan it" % Carpentry.still_needs(Things.BUILDS[hands.what].cost, hands.has_of)
-		return [{"words": Things.BUILDS[hands.what].name if why == "" else why}, {"key": "R"}, {"words": "Turn"}, {"key": "Esc"}, {"words": "Stop"}]
+		return [{"words": Things.BUILDS[hands.what].name if why == "" else why}, {"key": "R"}, {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Stop"}]
 	if hands.target.has("id") or hands.target.has("want") and hands.why_not_start(hands.target.want) == "":
 		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
 	if hands.target.has("piece") and hands.why_not_build(hands.target.piece) == "":
 		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
+	if panel == null and hands.seat_beside() != 0:
+		return [{"key": "E"}, {"words": "Sit down"}]
 	if panel == null and hands.usable() != 0 and not hands.has_hammer_out:
 		var build: Dictionary = state.builds[hands.usable()]
 		if Things.is_loose(build.what):
@@ -569,6 +592,13 @@ func _what_now() -> Array:
 	if panel == null and hands.can_put_down() and not hands.has_put_down:
 		return [{"words": "Right click the ground to put it down"}]
 	return []
+
+
+# For what can go anywhere.
+func _tilts() -> Array:
+	if not hands.can_tilt():
+		return []
+	return [{"words": "or hold it to spin"}, {"key": "Shift"}, {"words": "Line it up" if hands.is_off_grid else "Place freely"}]
 
 
 # What's pressed.
@@ -590,10 +620,21 @@ func sleep() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		_pointer = event.position
+	if event is InputEventKey and event.physical_keycode == KEY_R and not event.pressed:
+		_stop_spinning()
 	if event is InputEventMouseButton and event.pressed:
 		Clicks.remember()
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE and not event.pressed:
 		close_wheel(true)
+
+
+# The mouse goes back to what it was holding, or that would jump to wherever it's got to.
+func _stop_spinning() -> void:
+	var back: Variant = hands.stop_spinning()
+	if back != null:
+		_pointer = back
+		if moves_mouse:
+			get_viewport().warp_mouse(back)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -653,7 +694,7 @@ func _hear_key(event: InputEventKey) -> void:
 		KEY_F:
 			if panel is StoragePanel:
 				Session.ask("store_matching", {"id": panel.id})
-			elif panel != null:
+			elif panel != null and not (panel is BuildMenu and hands.usable() != 0):
 				close_panel()
 			elif hands.usable() != 0:
 				if Session.state.builds[hands.usable()].has("slots") and not Things.is_loose(Session.state.builds[hands.usable()].what):
@@ -663,7 +704,10 @@ func _hear_key(event: InputEventKey) -> void:
 			else:
 				hands.point_out_front()
 		KEY_R:
-			hands.turn_it()
+			hands.start_spinning()
+		KEY_SHIFT:
+			if hands.can_tilt():
+				hands.toggle_grid()
 		KEY_B:
 			toggle_menu()
 		KEY_V:

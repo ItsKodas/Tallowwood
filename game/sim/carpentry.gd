@@ -8,6 +8,8 @@ const MOST_PLANNED := 2000
 const MOST_WANTED := 300
 # Painted one by one, sent together. More wouldn't fit in one message.
 const MOST_AT_ONCE := 60
+# A door opens to either side, from either end.
+const WAYS := 4
 # What can be in the way of a build that's only planned, because it can be cleared up before it's started.
 const CAN_WAIT := ["", Homestead.CLEAR_IT, Homestead.PICK_IT_UP, Homestead.SOMEONE_THERE]
 
@@ -39,24 +41,44 @@ func plan(name: String, what: String, from: Vector2i, to: Vector2i, is_area: boo
 	return _plan_all(name, what, Pieces.laid(what, from, to, is_area))
 
 
-func plan_these(name: String, what: String, places: Array) -> String:
+# way is which way a door opens, from 0 to 3. See PieceLook.hang().
+func plan_these(name: String, what: String, places: Array, way: Variant = 0) -> String:
+	if not way is int or way != clampi(way, 0, WAYS - 1):
+		return Homestead.NONSENSE
 	if not Things.PIECES.has(what) or places.size() > MOST_AT_ONCE or not places.all(func(at): return at is Vector2i and Pieces.goes_at(what, at)):
 		return Homestead.NONSENSE
-	return _plan_all(name, what, places)
+	return _plan_all(name, what, places, way)
 
 
-func _plan_all(name: String, what: String, places: Array) -> String:
+func _plan_all(name: String, what: String, places: Array, way := 0) -> String:
 	var state := _home().state
 	if places.is_empty():
 		return Homestead.NONSENSE
-	var new := places.filter(func(at): return piece_at(state, at).get("what", "") != what and state.plans.get(at, {}).get("what", "") != what)
+	var new := places.filter(func(at): return is_new(state, what, at, way))
 	if new.is_empty():
 		return ALREADY
 	var mine: int = state.plans.keys().filter(func(at): return state.plans[at].by == name and not at in new).size()
 	new = new.slice(0, maxi(MOST_PLANNED - mine, 0))
 	if new.is_empty():
 		return TOO_MANY
-	_home().change({"do": "plans", "what": what, "by": name, "list": new})
+	_home().change({"do": "plans", "what": what, "by": name, "list": new, "way": way})
+	return ""
+
+
+# Whether it'd change anything to plan this here. The same door opening another way does.
+static func is_new(state: Dictionary, what: String, at: Vector2i, way := 0) -> bool:
+	return [piece_at(state, at), state.plans.get(at, {})].all(func(one): return one.get("what", "") != what or what == "door" and one.get("way", 0) != way)
+
+
+# Open until someone shuts it again, or back to opening by itself.
+func hold_door(name: String, at: Vector2i, is_open: bool) -> String:
+	var land := _home()
+	if land.state.walls.get(at, {}).get("what", "") != "door":
+		return Homestead.GONE
+	if Pieces.far_from(land.spot_of(name), at) > Homestead.REACH + Homestead.REACH_SLACK:
+		return Homestead.TOO_FAR
+	if land.state.walls[at].get("is_open", false) != is_open:
+		land.change({"do": "door", "at": at, "is_open": is_open})
 	return ""
 
 
@@ -82,27 +104,26 @@ static func wanted_in(state: Dictionary, low: Vector2i, high: Vector2i) -> Array
 
 
 # Plans something from the build menu, for whoever has the goods later.
-func want(name: String, what: String, cell: Vector2i, turn: int) -> String:
+func want(name: String, build: Dictionary) -> String:
 	var land := _home()
-	if not Things.BUILDS.has(what) or Things.is_loose(what) or turn < 0 or turn > 3:
+	if build.is_empty() or Things.is_loose(build.what):
 		return Homestead.NONSENSE
-	var rect := Rect2i(cell, Plot.size_of(what, turn))
-	if Plot.far_from(land.spot_of(name), rect) > Homestead.BUILD_REACH + Homestead.REACH_SLACK:
+	if Plot.far_from(land.spot_of(name), Plot.area(build)) > Homestead.BUILD_REACH + Homestead.REACH_SLACK:
 		return Homestead.TOO_FAR
-	var why := Homestead.why_not_here(land.state, what, cell, turn, [])
+	var why := Homestead.why_not_there(land.state, build, [])
 	if not why in CAN_WAIT:
 		return why
-	if is_wanted_in(land.state, rect, what):
+	if is_wanted_in(land.state, build):
 		return Homestead.NOT_CLEAR
 	if land.state.wanted.values().filter(func(one): return one.by == name).size() >= MOST_WANTED:
 		return TOO_MANY
-	land.change({"do": "wanted", "id": land.state.next_id, "want": {"what": what, "cell": cell, "turn": turn, "by": name}})
+	land.change({"do": "wanted", "id": land.state.next_id, "want": build.merged({"by": name})})
 	return ""
 
 
 # Whether a plan for something else is in the way of this one here.
-static func is_wanted_in(state: Dictionary, rect: Rect2i, what: String) -> bool:
-	return state.wanted.values().any(func(one): return Plot.area(one).intersects(rect) and not Things.can_share(what, one.what))
+static func is_wanted_in(state: Dictionary, build: Dictionary) -> bool:
+	return state.wanted.values().any(func(one): return Plot.is_clash(one, build))
 
 
 # The first hit pays for it, and then it's like anything else that's being built.
@@ -121,7 +142,7 @@ func start(name: String, id: int) -> String:
 		return still_needs(cost, pockets.count)
 	if land.is_too_soon(name):
 		return ""
-	return land.request(name, "place", {"what": want.what, "cell": want.cell, "turn": want.turn})
+	return land.request(name, "place", want)
 
 
 func unwant(_name: String, id: int) -> String:
@@ -221,7 +242,7 @@ func build(name: String, at: Vector2i) -> String:
 			if Things.BUILDS[state.builds[id].what].in == "Ground":
 				land.change({"do": "build", "id": id, "build": null})
 	pockets.keep()
-	land.change({"do": "piece", "at": at, "piece": {"what": plan.what, "drew": plan.by, "built": name}})
+	land.change({"do": "piece", "at": at, "piece": {"what": plan.what, "drew": plan.by, "built": name}.merged({"way": plan.way} if plan.has("way") else {})})
 	for credit in [["drew", plan.by], ["built", name]]:
 		var so_far: Dictionary = land.today.get_or_add(credit[0], {})
 		so_far[credit[1]] = so_far.get(credit[1], 0) + 1
@@ -270,7 +291,7 @@ func _is_shut_in(name: String) -> bool:
 
 
 static func _builds_on(state: Dictionary, cell: Vector2i) -> Array:
-	return state.builds.keys().filter(func(id): return Plot.area(state.builds[id]).has_point(cell))
+	return state.builds.keys().filter(func(id): return cell in Plot.cells_of(state.builds[id]))
 
 
 # The finished piece here, or {}.
@@ -301,7 +322,7 @@ static func why_not(state: Dictionary, what: String, at: Vector2i, spots: Array)
 	var both := Edges.sides(at)
 	if not both.any(func(cell): return state.floors.has(cell)):
 		return FLOOR_FIRST
-	if state.builds.values().any(func(one): return Plot.area(one).has_point(both[0]) and Plot.area(one).has_point(both[1])):
+	if state.builds.values().any(func(one): return Plot.box_of(one).overlaps(Box.of_rect(Edges.rect(at))) if one.has("at") else both.all(func(cell): return Plot.area(one).has_point(cell))):
 		return Homestead.NOT_CLEAR
 	if Things.PIECES[what].stops and spots.any(func(spot): return Edges.rect(at).grow(Walking.ELBOW - Walking.CLOSE * 2.0).has_point(spot)):
 		return Homestead.SOMEONE_THERE
@@ -343,8 +364,9 @@ static func drop_bad_plans(land: Dictionary) -> void:
 
 static func _is_a_want(want: Variant) -> bool:
 	return (want is Dictionary and want.get("what") is String and Things.BUILDS.has(want.what) and not Things.is_loose(want.what) and want.get("cell") is Vector2i and want.get("turn") is int
-		and want.turn == clampi(want.turn, 0, 3) and Plot.cells(Plot.area(want)).all(Plot.is_land) and want.get("by") is String)
+		and want.turn == clampi(want.turn, 0, 3) and want.get("by") is String
+		and (not want.has("at") or not Homestead.where(want.what, want).is_empty()) and Plot.cells_of(want).all(Plot.is_land))
 
 
 static func _is_a_piece(piece: Variant, at: Vector2i, names: Array) -> bool:
-	return piece is Dictionary and piece.get("what") is String and Things.PIECES.has(piece.what) and Pieces.goes_at(piece.what, at) and names.all(func(field): return piece.get(field) is String)
+	return piece is Dictionary and piece.get("what") is String and Things.PIECES.has(piece.what) and Pieces.goes_at(piece.what, at) and names.all(func(field): return piece.get(field) is String) and piece.get("way", 0) is int and piece.get("way", 0) == clampi(piece.get("way", 0), 0, WAYS - 1) and piece.get("is_open", false) is bool

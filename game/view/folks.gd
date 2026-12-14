@@ -24,6 +24,11 @@ const RING_FROM := 0.6
 const RING_SECONDS := 0.12
 # On the ground, people lie across the screen, so it's plain they're lying down.
 const ACROSS := PI
+const SEAT_HEIGHTS := {"bench": 0.4, "log_bench": 0.39, "stump": 0.385}
+# This close to a seat they sit, and they get up this far in front of it.
+const SITS_FROM := 0.5
+const IN_FRONT := 0.72
+const GETS_UP_SPEED := 5.5
 const BED_HEIGHTS := {"swag": 0.14, "bed": 0.42}
 
 var spot := Plot.START
@@ -52,6 +57,12 @@ var _ring: MeshInstance3D
 var _ringed: Person = null
 var _ring_since := 0.0
 var _until_look := 0.0
+# {player: {at, facing}} for everyone on a seat, or getting on or off one.
+var _sliding := {}
+var _my_seat := {}
+var _has_got_up := false
+# The keys I walked up to a seat with are still down.
+var _holds_on := false
 # {"Jo and Sam": when they were last beside each other}
 var _met := {}
 
@@ -80,6 +91,8 @@ func enter(place: Vector2, my_facing: float) -> void:
 	facing = my_facing
 	held = ""
 	work = ""
+	_my_seat = {}
+	_has_got_up = false
 	for player in Session.state.people:
 		change(player)
 	ground_changed()
@@ -108,6 +121,13 @@ func change(player: String) -> void:
 		_people[player] = Person.new()
 		_walks[player] = SmoothWalk.new()
 		add_child(_people[player])
+	if player == Session.me:
+		var seat: Dictionary = person.get("seat", {})
+		if seat != _my_seat:
+			_my_seat = seat
+			_has_got_up = false
+			if is_seated():
+				_take_seat()
 	if _looks.get(player) != person.look:
 		_looks[player] = person.look
 		_people[player].wear(person.look)
@@ -285,12 +305,68 @@ func _put(player: String, place: Vector2, their_facing: float, seconds: float) -
 	var person: Dictionary = Session.state.people[player]
 	var bed := _bed_of(person)
 	if not bed.is_empty():
-		place = Plot.middle(Plot.area(bed))
+		place = Plot.middle_of(bed)
 		# Heads go at the end with the pillow.
 		their_facing = PI / 2.0 + bed.turn * PI / 2.0
 	elif person.asleep:
 		their_facing = ACROSS
+	elif _sit(player, place, their_facing, seconds):
+		return
 	_people[player].stand_at(place, their_facing, seconds)
+
+
+# Onto their seat, or back off it to place. Whether they're on it or on the way.
+func _sit(player: String, place: Vector2, their_facing: float, seconds: float) -> bool:
+	var seat := seat_of(player)
+	if seat.is_empty() and not _sliding.has(player):
+		return false
+	var person: Person = _people[player]
+	var there: Vector2 = place if seat.is_empty() else seat.at
+	if not _sliding.has(player):
+		# Anyone who was there before I could see them is on it already.
+		_sliding[player] = {"at": Vector2(person.position.x, person.position.z) if person.visible else there, "facing": their_facing}
+	var slide: Dictionary = _sliding[player]
+	var was: Vector2 = slide.at
+	slide.at = was.move_toward(there, (GETS_UP_SPEED if seat.is_empty() else Walking.SPEED) * seconds)
+	var far: float = slide.at.distance_to(there)
+	var is_on := not seat.is_empty() and far < SITS_FROM
+	var to: float = seat.facing if is_on else (there - was).angle() if far > 0.05 and not seat.is_empty() else their_facing
+	slide.facing = lerp_angle(slide.facing, to, 1.0 - exp(-TURN_SPEED * seconds))
+	person.sit(seat.high if is_on else -1.0)
+	person.stand_at(slide.at, slide.facing, seconds)
+	if seat.is_empty() and far < 0.02:
+		_sliding.erase(player)
+	return true
+
+
+# {at, facing, high}, or {}.
+func seat_of(player: String) -> Dictionary:
+	var seat: Dictionary = Session.state.people[player].get("seat", {})
+	if player == Session.me and _has_got_up or seat.is_empty() or not Session.state.builds.has(seat.id):
+		return {}
+	var build: Dictionary = Session.state.builds[seat.id]
+	return Plot.seat(build, seat.place, seat.is_turned).merged({"high": SEAT_HEIGHTS[build.what]})
+
+
+func is_seated() -> bool:
+	return _people.has(Session.me) and not seat_of(Session.me).is_empty()
+
+
+# I'm off before the host knows.
+func get_up() -> void:
+	if is_seated():
+		_has_got_up = true
+		Session.ask("get_up")
+
+
+# I stand in front of the seat as far as anyone else knows, so that's where I'll get up.
+func _take_seat() -> void:
+	var seat := seat_of(Session.me)
+	_holds_on = true
+	facing = seat.facing
+	var front: Vector2 = seat.at + Vector2.from_angle(seat.facing) * IN_FRONT
+	if Walking.is_free(front, blocked()) and Edges.is_clear(seat.at, front, blocked().edges):
+		spot = front
 
 
 static func _bed_of(person: Dictionary) -> Dictionary:
@@ -298,6 +374,13 @@ static func _bed_of(person: Dictionary) -> Dictionary:
 
 
 func _walk(seconds: float) -> void:
+	if is_seated():
+		# Whoever walked up to it lets go first, or they'd be straight off again.
+		var is_going := keys.are_free() and Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO
+		_holds_on = _holds_on and is_going
+		if not is_going or _holds_on:
+			return
+		get_up()
 	if not Walking.is_free(spot, blocked()):
 		spot = spot.move_toward(Walking.way_out(spot, blocked()), GET_OUT_SPEED * seconds)
 		return
@@ -313,7 +396,7 @@ func _walk(seconds: float) -> void:
 
 func _remove(player: String) -> void:
 	_people[player].queue_free()
-	for list in [_people, _walks, _looks]:
+	for list in [_people, _walks, _looks, _sliding]:
 		list.erase(player)
 
 

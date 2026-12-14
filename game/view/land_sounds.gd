@@ -95,7 +95,7 @@ func hear(news: Dictionary) -> void:
 				var build: Dictionary = state.builds[news.id]
 				_sounds.play_at(put(build.slots[0].item) if Things.is_loose(build.what) and build.slots[0] != null else "moved", _build_at(news.id))
 		"removed":
-			_sounds.play_at("pulled_down", Plot.middle(Plot.area(news)))
+			_sounds.play_at("pulled_down", Plot.middle_of(news))
 		"piece":
 			if news.piece != null:
 				_sounds.play_at("piece_stone" if "stone" in news.piece.what else "piece_timber", Edges.middle(news.at))
@@ -106,7 +106,7 @@ func hear(news: Dictionary) -> void:
 				_sounds.play_at("rub_out" if news.what == "" else "pencil", Edges.middle(news.list[0]))
 		"wanted":
 			if news.want != null:
-				_sounds.play_at("pencil", Plot.middle(Plot.area(news.want)))
+				_sounds.play_at("pencil", Plot.middle_of(news.want))
 		"made":
 			if news.is_last:
 				var at: Variant = _work_at(news.who)
@@ -142,7 +142,7 @@ func step(seconds: float, hour: float) -> void:
 	if hour >= Builds.FIRE_FROM or hour < Builds.FIRE_TO:
 		for build in Session.state.builds.values():
 			if build.what == "campfire" and build.left <= 0:
-				var at := Plot.middle(Plot.area(build))
+				var at := Plot.middle_of(build)
 				if fire == null or at.distance_squared_to(_sounds.ears) < fire.distance_squared_to(_sounds.ears):
 					fire = at
 	if fire != null:
@@ -263,7 +263,7 @@ static func is_between(hour: float, from: float, to: float) -> bool:
 
 
 func _build_at(id: int) -> Vector2:
-	return Plot.middle(Plot.area(Session.state.builds[id]))
+	return Plot.middle_of(Session.state.builds[id])
 
 
 static func _middle(cell: Vector2i) -> Vector2:

@@ -5,14 +5,15 @@ extends RefCounted
 # so they run into each other and into everything else. Measured like everything in Moves, for a man. Women are a little lower.
 
 const LOWER := 0.055
-# hands are what can be in them: "", "tool" in the right one, or "goods" in both.
+# hands are what can be in them: "", "tool" in the right one, or "goods" in both. "seat" is for
+# sitting down, with them on their knees.
 const ALL := {
-	"look": {"seconds": 4.2, "hands": ["", "tool", "goods"]},
+	"look": {"seconds": 4.2, "hands": ["", "tool", "goods", "seat"]},
 	"shift": {"seconds": 5.0, "hands": ["", "tool", "goods"]},
 	"hips": {"seconds": 5.5, "hands": [""]},
-	"scratch": {"seconds": 2.4, "hands": [""]},
-	"stretch": {"seconds": 2.8, "hands": [""]},
-	"yawn": {"seconds": 2.6, "hands": ["", "tool"]},
+	"scratch": {"seconds": 2.4, "hands": ["", "seat"]},
+	"stretch": {"seconds": 2.8, "hands": ["", "seat"]},
+	"yawn": {"seconds": 2.6, "hands": ["", "tool", "seat"]},
 	"wipe": {"seconds": 1.7, "hands": ["", "tool"]},
 }
 # Elbows out wide, and down in front.

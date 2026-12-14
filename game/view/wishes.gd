@@ -28,6 +28,6 @@ func change(id: int) -> void:
 	node.mesh = BuildLook.mesh(want.what)
 	node.material_override = Houses.plan_paint()
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.transform = BuildLook.standing(want.what, want.cell, want.turn).translated(Vector3.UP * 0.03)
+	node.transform = BuildLook.standing_at(want).translated(Vector3.UP * 0.03)
 	add_child(node)
 	_drawn[id] = node

@@ -45,6 +45,10 @@ const SEES_TO := 1.5
 # Which way the head goes, and how far the hips are over to the left.
 const HEAD_UP := {"nod": 0.0, "look": 0.0, "tilt": 0.0, "sway": 0.0}
 const REACHES_FOR := 0.34
+# How far their hips are over what they sit on, how far out their feet go, and where a hand rests on a knee.
+const SITS_OVER := 0.07
+const SITS_OUT := 0.3
+const ON_KNEE := Vector3(0.12, 0.5, 0.2)
 const CRAFT_PACE := 0.5
 
 var _body := Node3D.new()
@@ -88,6 +92,8 @@ var _still_for := 0.0
 var _was_idle := false
 var _lies := -1.0
 var _lying := 0.0
+# How high off the ground they're sitting, or less than 0.
+var _sits := -1.0
 var _reaching := 0.0
 var _time := randf() * 10.0
 var manner := Manner.new()
@@ -145,7 +151,7 @@ func stand_at(spot: Vector2, facing: float, seconds: float) -> void:
 	var turned := angle_difference(_body.rotation.y, PI / 2.0 - facing)
 	_body.rotation.y = PI / 2.0 - facing
 	_time += seconds
-	var is_walking := seconds > 0.0 and moved / seconds > WALKING_FROM
+	var is_walking := seconds > 0.0 and moved / seconds > WALKING_FROM and _sits < 0.0
 	_walk(moved, turned, is_walking, seconds)
 	_swing = fposmod(_swing + seconds / _pace, 1.0) if _work != "" else 0.0
 	if _craft_left > 0.0:
@@ -238,6 +244,11 @@ func lie(high: float) -> void:
 	_lies = high
 
 
+# On something this high, or up again for less than 0.
+func sit(high: float) -> void:
+	_sits = high
+
+
 # The spots on them that Hiding looks for.
 func spots() -> Array:
 	return Hiding.spots_on(Vector2(position.x, position.z), _lies)
@@ -250,7 +261,7 @@ func steps() -> int:
 
 # Where to write their name.
 func above_head() -> Vector3:
-	return position + Vector3.UP * (1.55 if _lies < 0.0 else _lies + 0.5)
+	return position + Vector3.UP * (_lies + 0.5 if _lies >= 0.0 else 1.4 if _sits >= 0.0 else 1.55)
 
 
 static func _is_tool(item: String) -> bool:
@@ -263,12 +274,14 @@ func _in_use() -> String:
 
 # As in Idles.
 func _hands_have() -> String:
+	if _sits >= 0.0:
+		return "seat"
 	return "goods" if _held.mesh != null else "tool" if _in_use() != "" else ""
 
 
 # Standing there putting something together, with whatever tool they had put away.
 func _is_making() -> bool:
-	return manner.is_making and _still_for > 0.15 and _held.mesh == null and not manner.is_spent
+	return manner.is_making and _still_for > 0.15 and (_held.mesh == null or _sits >= 0.0) and not manner.is_spent
 
 
 func _show_tool() -> void:
@@ -308,6 +321,8 @@ func _wanted_pose() -> Dictionary:
 	# Whatever was in their hands is put away while they sleep.
 	if _lies >= 0.0:
 		return Moves.resting("").merged({"lift": 0.0, "grip": 0.0, "at": _hanging(-1.0), "left": _hanging(1.0), "feet": [Vector3(-FEET_APART, 0.0, 0.0), Vector3(FEET_APART, 0.0, 0.0)], "elbows": [ELBOWS_HANGING, ELBOWS_HANGING]}).merged(HEAD_UP)
+	if _sits >= 0.0:
+		return _sitting_pose()
 	var out := Moves.swinging(_work, _swing) if _work != "" else Moves.resting(_in_use())
 	if _work == "":
 		out.at = _hanging(-1.0) + (Vector3(-0.03, 0.1, 0.1) if _in_use() == "scythe" else Vector3.ZERO)
@@ -342,11 +357,31 @@ func _wanted_pose() -> Dictionary:
 	return out
 
 
+# Hands on their knees and feet on the ground, with whatever they were holding put away.
+func _sitting_pose() -> Dictionary:
+	var out := Moves.resting("")
+	var breath := sin(manner.breath)
+	out.merge(HEAD_UP)
+	out.merge({"lift": 0.0, "grip": 0.0}, true)
+	out.drop = (PersonLook.HIP - _sits - SITS_OVER) / DROPS
+	out.lean = -0.04 + breath * 0.01
+	out.twist = 0.0
+	out.feet = [Vector3(-FEET_APART - 0.02, 0.0, SITS_OUT), Vector3(FEET_APART + 0.02, 0.0, SITS_OUT)]
+	out.at = ON_KNEE * Vector3(-1.0, 1.0, 1.0)
+	out.left = ON_KNEE
+	out.elbows = [ELBOWS_HANGING, ELBOWS_HANGING]
+	if _still_for > 0.0:
+		_stand_about(out, breath)
+	return out
+
+
 # What they do with themselves while they aren't going anywhere.
 func _stand_about(out: Dictionary, breath: float) -> void:
 	var hands := _hands_have()
 	var is_woman: bool = _look.get("gender", "") == "female"
-	if manner.is_spent:
+	if manner.is_spent and _sits >= 0.0:
+		out.lean += 0.12 + breath * 0.03
+	elif manner.is_spent:
 		Idles.get_breath(out, hands, breath)
 	elif manner.is_thinking:
 		Idles.think(out, hands, _time, is_woman)
@@ -408,8 +443,8 @@ func _show_pose() -> void:
 		_face.mesh = FarFace.of(_look, PersonLook.HEAD, manner.face(), manner.is_blinking())
 		var drop := manner.drop() if _lies < 0.0 else -1
 		_sweat.mesh = FarFace.drop(PersonLook.HEAD, drop) if drop >= 0 else null
-	_tool.visible = _lying == 0.0 and not _is_making()
-	_held.visible = _lying == 0.0 and _work == ""
+	_tool.visible = _lying == 0.0 and _sits < 0.0 and not _is_making()
+	_held.visible = _lying == 0.0 and _sits < 0.0 and _work == ""
 	var hips: Vector3 = pose.hips + Vector3.UP * (PersonLook.HIP - pose.drop * DROPS)
 	_chest.position = hips
 	_chest.rotation = Vector3(pose.lean, pose.twist, pose.roll)

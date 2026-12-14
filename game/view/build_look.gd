@@ -20,6 +20,11 @@ static func standing(what: String, cell: Vector2i, turn: int) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, -turn * PI / 2.0), Vector3(middle.x, 0.0, middle.y))
 
 
+static func standing_at(build: Dictionary) -> Transform3D:
+	var middle := Plot.middle_of(build)
+	return Transform3D(Basis(Vector3.UP, -Plot.angle_of(build)), Vector3(middle.x, 0.0, middle.y))
+
+
 # The room each slot's goods have.
 static func spaces(what: String) -> Array[AABB]:
 	var out: Array[AABB] = []
@@ -150,6 +155,20 @@ static func _make(what: String, joins: int) -> Blocks:
 			for x in [-0.76, 0.76]:
 				blocks.box(Vector3(x, 0.17, -0.04), Vector3(0.1, 0.34, 0.4), Paint.TIMBER)
 				blocks.box(Vector3(x, 0.5, 0.2), Vector3(0.1, 0.6, 0.08), Paint.TIMBER)
+		"log_bench":
+			# Sawn down the middle, with the flat side up, on two short bits of another.
+			var along := Basis(Vector3.BACK, -PI / 2.0)
+			blocks.tube(Vector3(-0.9, 0.18, 0.0), 1.8, 0.2, 0.2, Paint.BARK, 8, along)
+			blocks.tube(Vector3(-0.915, 0.18, 0.0), 1.83, 0.14, 0.14, Paint.CUT_WOOD, 8, along)
+			blocks.box(Vector3(0.0, 0.375, 0.0), Vector3(1.8, 0.04, 0.26), Paint.CUT_WOOD)
+			for x in [-0.6, 0.6]:
+				blocks.box(Vector3(x, 0.05, 0.0), Vector3(0.16, 0.1, 0.5), Paint.TIMBER_SHADE)
+		"stump":
+			blocks.tube(Vector3.ZERO, 0.08, 0.29, 0.24, Paint.BARK.darkened(0.15), 8)
+			blocks.tube(Vector3(0.0, 0.08, 0.0), 0.28, 0.24, 0.22, Paint.BARK, 8)
+			blocks.tube(Vector3(0.0, 0.36, 0.0), 0.015, 0.19, 0.19, Paint.CUT_WOOD, 8)
+			blocks.tube(Vector3(0.0, 0.375, 0.0), 0.008, 0.1, 0.1, Paint.BARK.lightened(0.15), 8)
+			blocks.tube(Vector3(0.0, 0.383, 0.0), 0.006, 0.06, 0.06, Paint.CUT_WOOD, 8)
 		"planter":
 			blocks.box(Vector3(0.0, 0.18, 0.0), Vector3(0.9, 0.36, 0.6), Paint.SLATS_SHADE)
 			blocks.box(Vector3(0.0, 0.36, 0.0), Vector3(0.8, 0.04, 0.5), Paint.TIMBER_SHADE)
