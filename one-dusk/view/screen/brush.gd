@@ -197,7 +197,10 @@ func _part_size(part: Dictionary) -> Vector2:
 	if part.has("picture"):
 		return part.picture.get_size() * each
 	if part.has("key"):
-		return Vector2(maxf(KEY_HIGH, words_size(part.key).x + KEY_PAD), KEY_HIGH)
+		# Letters are bigger next to everything else in a small window.
+		var letters := words_size(part.key)
+		var high := maxf(KEY_HIGH, letters.y + 2.0)
+		return Vector2(maxf(high, letters.x + KEY_PAD), high)
 	return words_size(part.words, -1.0, part.get("size", WORDS))
 
 

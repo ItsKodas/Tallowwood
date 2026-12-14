@@ -85,6 +85,7 @@ func test_the_character_screen_fits_small_windows(t):
 		for page in ["Body", "Clothes"]:
 			await press(page)
 			check(t, "%s %s" % [window, page])
+			_check_buttons(t, "%s %s" % [window, page])
 		await finish()
 
 # Going to a big window and back leaves it as it was.
@@ -125,13 +126,20 @@ func _check_opening(t, size: String) -> void:
 	_check_stage(t, size + " days")
 	t.eq(buttons().size(), 6, size + " five days and Back")
 
-# There's room for all of me, and nothing's over the buttons that turn me.
+# Nothing's over the buttons that turn me.
+func _check_buttons(t, what: String) -> void:
+	if not main.stage._buttons.visible:
+		return
+	var buttons_at := main.stage._buttons.get_global_rect()
+	t.ok(Rect2(Vector2.ZERO, main.stage.size).encloses(buttons_at), what + ": the turning buttons are on the window")
+	for child in around.screen.get_children():
+		t.ok(not child.visible or not child.get_global_rect().intersects(buttons_at), what + ": and in the clear")
+
+# There's room for all of me too.
 func _check_stage(t, what: String) -> void:
 	var stage := main.stage
-	var buttons_at := stage._buttons.get_global_rect()
-	t.ok(Rect2(Vector2.ZERO, stage.size).encloses(buttons_at), what + ": the turning buttons are on the window")
-	for child in around.screen.get_children():
-		t.ok(not child.get_global_rect().intersects(buttons_at), what + ": and in the clear")
+	t.ok(stage._buttons.visible, what + ": the turning buttons show")
+	_check_buttons(t, what)
 	var shown := stage._wanted().high * stage.size.x / stage.size.y as float
 	t.ok(shown * stage._room >= Stage.WIDE - 0.01, what + ": all of me shows")
 

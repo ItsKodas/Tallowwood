@@ -10,7 +10,7 @@ const FAINT := Color("bfb0c4")
 const RATINGS := {"good": Color("8fd694"), "okay": Color("f2c14e"), "poor": Color("ff8a75")}
 const PEOPLE := {
 	"red": Color("d94a3d"), "orange": Color("ef8a2c"), "yellow": Color("f4d03f"), "green": Color("4fa75a"),
-	"blue": Color("2f6bc4"), "purple": Color("a868cf"), "pink": Color("f5b3cb"), "white": Color("f5f2ec"),
+	"blue": Color("2f5fb8"), "purple": Color("b97fe0"), "pink": Color("f5b3cb"), "white": Color("f5f2ec"),
 }
 # What the choices in Looks look like.
 const SKINS := {

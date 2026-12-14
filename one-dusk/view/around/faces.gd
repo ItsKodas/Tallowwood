@@ -40,7 +40,8 @@ lllllllllll""",
 yyyyyyyyyyy""",
 }
 const HAT_ROWS := 4
-const DARKEST := 0.36
+const DARKEST_SKIN := 0.43
+const DARKEST_HAIR := 0.28
 # How many rows of the face hair hangs down beside.
 const LONG := {"curly": 2, "ponytail": 2, "long": 5}
 const SHIRT := """
@@ -72,13 +73,21 @@ static func of(look: Dictionary) -> ImageTexture:
 	elif look.beard == "mustache":
 		rows[HAT_ROWS + 3] = rows[HAT_ROWS + 3].replace("ttttttttt", "tttbbbttt")
 	var key := "face %s" % [[look.color, look.hat, look.skin, look.hair, look.hair_color, look.beard]]
-	return _kept(key, "\n".join(rows), look.color, {"t": _clear(PlainLook.SKINS[look.skin]), "b": _clear(PlainLook.hair(look))})
+	return _kept(key, "\n".join(rows), look.color, colors(look))
 
 
-# Eyes and edges are dark, so the darkest colors need to be a little lighter to show against them.
-static func _clear(color: Color) -> Color:
-	var more := maxf(DARKEST / color.get_luminance(), 1.0)
-	return Color(color.r * more, color.g * more, color.b * more)
+# Skin and hair, as letters in the picture. Eyes and edges are dark, so the darkest colors are a little lighter here to
+# show against them. Hair that's lighter than the skin goes up with it, so they never meet.
+static func colors(look: Dictionary) -> Dictionary:
+	var skin: Color = PlainLook.SKINS[look.skin]
+	var hair := PlainLook.hair(look)
+	var more := maxf(DARKEST_SKIN / skin.get_luminance(), 1.0)
+	var hair_more := more if hair.get_luminance() > skin.get_luminance() else maxf(DARKEST_HAIR / hair.get_luminance(), 1.0)
+	return {"t": _lit(skin, more), "b": _lit(hair, hair_more)}
+
+
+static func _lit(color: Color, share: float) -> Color:
+	return Color(color.r * share, color.g * share, color.b * share).clamp()
 
 
 static func shirt(color: String) -> ImageTexture:

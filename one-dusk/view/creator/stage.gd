@@ -130,7 +130,16 @@ func stand_beside(panel: Control) -> void:
 	_room = clampf(panel.get_global_rect().position.x / get_viewport_rect().size.x, 0.1, 1.0)
 	_buttons.anchor_left = _room / 2.0
 	_buttons.anchor_right = _room / 2.0
+	# Dragging still turns them when there isn't room.
+	_buttons.visible = panel.get_global_rect().position.x > _buttons.get_combined_minimum_size().x + 12.0
 	_fit()
+
+
+# Where the turning buttons are. Worked out, because they only move there once the frame's over.
+func buttons_at() -> Rect2:
+	var all := get_viewport_rect().size
+	var wide := _buttons.get_combined_minimum_size()
+	return Rect2(Vector2(all.x * _room / 2.0 - wide.x / 2.0, all.y - 18.0 - wide.y), wide) if _buttons.visible else Rect2()
 
 
 # In a narrow window the whole of them has to be smaller to fit.

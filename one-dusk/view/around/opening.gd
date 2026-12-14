@@ -30,6 +30,7 @@ var _creator: Creator = null
 var _last_look: Dictionary
 # Everything there is to fill in and press, down the right.
 var _side: Control
+var _build: PixelLabel
 var _host: ChunkyButton
 var _join: ChunkyButton
 
@@ -57,11 +58,11 @@ func _init(stage: Stage, way: String, last_time: Dictionary, days: Array, skippe
 	_side.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_side.grow_vertical = Control.GROW_DIRECTION_BOTH
 	add_child(_side)
-	var build := Chunky.label("Build %s" % Session.version, Brush.WORDS - 2)
-	build.is_edged = true
-	build.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 10)
-	build.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	add_child(build)
+	_build = Chunky.label("Build %s" % Session.version, Brush.WORDS - 2)
+	_build.is_edged = true
+	_build.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 10)
+	_build.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(_build)
 
 
 func _ready() -> void:
@@ -98,6 +99,7 @@ func _fit() -> void:
 
 func _make_room() -> void:
 	_stage.stand_beside(_side)
+	_build.visible = not _stage.buttons_at().grow(4.0).intersects(_build.get_global_rect()) and not _side.get_global_rect().intersects(_build.get_global_rect())
 
 
 func _build_start() -> Control:

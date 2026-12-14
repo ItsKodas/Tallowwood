@@ -105,3 +105,11 @@ func test_hair_stands_out_from_dark_faces(t):
 		for hair_color in PlainLook.HAIR:
 			var apart := absf(PlainLook.hair({"skin": skin, "hair_color": hair_color}).get_luminance() - PlainLook.SKINS[skin].get_luminance())
 			t.ok(apart > PlainLook.HAIR_STANDS_OUT - 0.01, "%s hair, %s skin: %.2f" % [hair_color, skin, apart])
+
+func test_little_faces_keep_hair_and_skin_apart(t):
+	for skin in PlainLook.SKINS.keys().filter(func(skin): return PlainLook.SKINS[skin].get_luminance() < PlainLook.DARK_FACE):
+		for hair_color in PlainLook.HAIR:
+			var colors := Faces.colors({"skin": skin, "hair_color": hair_color})
+			var face: float = colors.t.get_luminance()
+			var hair: float = colors.b.get_luminance()
+			t.ok(absf(face - hair) > 0.07, "%s hair, %s skin: %.2f" % [hair_color, skin, face - hair])

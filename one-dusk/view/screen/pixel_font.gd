@@ -80,7 +80,7 @@ const MARKS := [
 	[[".#", "#."], "AEIOUYNSZCaeiouynszc", "ÁÉÍÓÚÝŃŚŹĆáéíóúýńśźć"], [["#.", ".#"], "AEIOUaeiou", "ÀÈÌÒÙàèìòù"],
 	[[".#.", "#.#"], "AEIOUaeiou", "ÂÊÎÔÛâêîôû"], [["...", "#.#"], "AEIOUYaeiouy", "ÄËÏÖÜŸäëïöüÿ"],
 	[[".#.#", "#.#."], "ANOano", "ÃÑÕãñõ"], [["...", "###"], "AEIOUaeiou", "ĀĒĪŌŪāēīōū"], [["#.#", ".#."], "CESZcesz", "ČĚŠŽčěšž"],
-	[[".#.", "#.#"], "AUau", "ÅŮåů"], [[".#", "#."], "Cc", "Çç"],
+	[[".#.", "#.#", ".#."], "AUau", "ÅŮåů"], [[".#", "#."], "Cc", "Çç"],
 ]
 const UNDER_LETTERS := "Çç"
 # How many rows there are over a capital for its mark.
