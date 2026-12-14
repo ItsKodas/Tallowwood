@@ -40,7 +40,7 @@ Shops, registers, menus, seating, staff, locks, upstairs, verandas, courtyards, 
 - A **workbench** (10 wood, 2 stone, two tiles) goes in the E menu under a new heading, Making.
 - Click it to open it. One wood makes 2 **planks**, and 2 planks turn back into one wood. One stone makes 3 **bricks**. It's instant, and uses your hotbar, then storage within 8 tiles.
 - What you make goes in your hotbar, then nearby storage. It only makes what fits. Any crate or shelves hold planks and bricks. Drivers can't buy them yet.
-- It makes the **hammer** (2 wood, 1 stone), one for each person. The hammer gets its own place beside the hotbar, so it never takes one of your nine slots. H picks it up.
+- It makes the **hammer** (2 wood, 1 stone), one for each person. The hammer gets its own place beside the hotbar, so it never takes one of your nine slots. B picks it up.
 - For each building that's planned, it shows what's **still needed**, with a button to make it. It says how much wood and stone that uses first.
 
 ### Planning

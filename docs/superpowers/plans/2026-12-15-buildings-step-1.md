@@ -93,7 +93,7 @@
 
 - [ ] **Tests:** `test_what_the_bench_makes` (each recipe, both ways for wood). `test_it_only_makes_what_fits`. `test_one_hammer_each`. `test_making_uses_storage_nearby`. `test_drivers_never_buy_planks`. `test_shelves_hold_planks_and_racks_do_not`.
 - [ ] **See them fail, write it, see them pass:** `bash prun/t.sh bench keep homestead`
-- [ ] **Play:** open the bench, make planks with a click, Shift and Ctrl + Shift, and make a hammer. It appears beside the hotbar, and H picks it up.
+- [ ] **Play:** open the bench, make planks with a click, Shift and Ctrl + Shift, and make a hammer. It appears beside the hotbar, and B picks it up.
 - [ ] **Commit**
 
 ### Task 5: Drawing it
@@ -142,7 +142,7 @@
 
 ### Task 8: Finish
 
-- [ ] Version 0.3.0 and its `CHANGELOG.md` entry. How to play lists H, Shift and Ctrl + Shift.
+- [ ] Version 0.3.0 and its `CHANGELOG.md` entry. How to play lists B, Shift and Ctrl + Shift.
 - [ ] All tests, and one play with two copies of the game building one house.
 - [ ] Two fresh reviewers, as `CLAUDE.md` asks: one on correctness, saves and co-op, one playing it as a newcomer and checking the numbers. Check what they say, fix what's real, and have the fixes checked.
 - [ ] Copy to `place/game`, commit, and tell the owner what was found.
