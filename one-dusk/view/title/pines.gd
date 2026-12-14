@@ -4,7 +4,7 @@ extends RefCounted
 # The pine plantations along the old highway: straight trunks in even rows, all planted the same year. One long picture
 # in small pixels that starts again at its end, for the title screen to slide past.
 
-const NEEDLES := [Color("1f3436"), Color("28493f"), Color("356048"), Color("4d7d50"), Color("7f9a55")]
+const NEEDLES := [Color("1f3034"), Color("28463c"), Color("385e42"), Color("5c7d45"), Color("93973f"), Color("c9ac4c")]
 const TRUNK := [Color("3a2a33"), Color("6b4a44"), Color("a5765a")]
 const UNDER := [Color("1b2230"), Color("243238")]
 const HAZE := Color("6f7d8c")
@@ -19,7 +19,7 @@ static func picture(size: Vector2i, rows: int, apart: float, wide: float, bare: 
 	var trees := roundi(size.x / apart)
 	# It's dark in between the trunks.
 	for x in size.x:
-		for y in range(roundi(size.y * 0.25), size.y):
+		for y in range(roundi(size.y * 0.15), size.y):
 			out.set_pixel(x, y, UNDER[(x / 3 + y / 5) % 2].lerp(HAZE, haze))
 	for row in rows:
 		var near := (row + 1.0) / rows
@@ -38,17 +38,21 @@ static func _pine(out: Image, at: int, high: int, wide: float, bare: float, mist
 		for i in thick:
 			var bark: Color = TRUNK[1] if thick == 1 else TRUNK[mini(i + (1 if thick == 2 else 0), 2)]
 			out.set_pixel(posmod(at + i - thick / 2, size.x), y, bark.lerp(HAZE, mist))
-	# Branches go round the trunk in tiers, each one wider than the one above.
+	# A loose, rounded crown made of tufts, each one lit along its top, with the last sun on the highest.
 	var crown := roundi(high * (1.0 - bare))
-	var tier := maxi(roundi(crown / 6.0), 3)
-	for down in crown:
-		var along := down / float(crown)
-		var droop := (down % tier) / float(tier)
-		var half := wide / 2.0 * minf(pow(along, 0.75) * 1.15, 1.0) * lerpf(0.62, 1.0, droop)
-		if along > 0.85:
-			half *= 0.75
-		for x in range(-roundi(half + luck.randf_range(-0.4, 0.6)), roundi(half + luck.randf_range(-0.4, 0.6)) + 1):
-			# The low sun comes from the right, and each tier shades the one under it.
-			var bright := 0.42 + 0.42 * x / maxf(half, 1.0) + 0.22 * droop - 0.12 + luck.randf_range(-0.14, 0.14)
-			var color: Color = NEEDLES[clampi(floori(bright * NEEDLES.size()), 0, NEEDLES.size() - 1)]
-			out.set_pixel(posmod(at + x, size.x), size.y - high + down, color.lerp(HAZE, mist))
+	var tuft := maxf(wide / 4.0, 2.0)
+	for i in roundi(wide * crown / (tuft * tuft) * 0.9):
+		var along := pow(luck.randf(), 0.85)
+		var half := wide / 2.0 * sqrt(sin(PI * minf(along * 0.8 + 0.06, 1.0)))
+		var across := luck.randf_range(-1.0, 1.0)
+		var middle := Vector2(at + across * maxf(half - tuft * 0.4, 0.0), size.y - high + tuft * 0.5 + along * (crown - tuft))
+		var lit := 0.62 - along * 0.42 + across * 0.2 + luck.randf_range(-0.1, 0.1)
+		for x in range(floori(-tuft), ceili(tuft) + 1):
+			for y in range(floori(-tuft * 0.6), ceili(tuft * 0.6) + 1):
+				var spot := Vector2(x / tuft, y / (tuft * 0.6))
+				var down := roundi(middle.y) + y
+				if spot.length() > 1.0 or down < 0 or down >= size.y:
+					continue
+				var bright := lit - spot.y * 0.22 + spot.x * 0.08
+				var color: Color = NEEDLES[clampi(floori(bright * NEEDLES.size()), 0, NEEDLES.size() - 1)]
+				out.set_pixel(posmod(roundi(middle.x) + x, size.x), down, color.lerp(HAZE, mist))

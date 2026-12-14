@@ -2,7 +2,8 @@ class_name TitleRoad
 extends SubViewport
 
 # The highway along the bottom of the title screen, with everyone driving home. Traffic keeps left, so the near lane
-# goes left across the screen. The world slides left past the camera, as if we're driving along beside it.
+# goes left across the screen. The world slides past the camera, as if we're driving along beside it. There's no
+# perspective, so everything on the ground moves by the same whole number of small pixels and the grass doesn't flicker.
 
 const LANES := [0.95, 2.65]
 const NEAR_LANE := 0
@@ -11,9 +12,10 @@ const OUR_SPEED := 1.3
 const SPEEDS := [4.6, 2.9]
 const TILT := 0.38
 const AWAY := 13.0
-const OPENING := 24.0
+# How many units of the map the picture is from top to bottom.
+const HIGH := 5.53
 const LOOKS_AT := Vector3(0.0, 0.9, 0.5)
-const GROUND := Rect2(-60.0, -5.0, 120.0, 11.4)
+const GROUND := Rect2(-60.0, -5.0, 120.0, 10.4)
 # The roadside starts again after this far.
 const STRETCH := 24.0
 # So the paint on the road never jumps. A whole number of stretches and dashes.
@@ -37,7 +39,8 @@ func _init(light: Dictionary) -> void:
 	positional_shadow_atlas_size = 0
 	render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	_lamps = light.lamps
-	_camera.fov = OPENING
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.size = HIGH
 	_camera.far = 60.0
 	_camera.basis = Basis.looking_at(Vector3(0.0, -sin(TILT), cos(TILT)))
 	_camera.position = LOOKS_AT + _camera.basis.z * AWAY
@@ -54,15 +57,14 @@ func show_size(cells: Vector2i) -> void:
 	step(0.0)
 
 
-# How much of the far lane is showing. The near one shows a little less.
+# How much of the road is showing.
 func width() -> float:
-	var away := AWAY + (LANES[1] - LOOKS_AT.z) * cos(TILT) + LOOKS_AT.y * sin(TILT)
-	return 2.0 * away * tan(deg_to_rad(OPENING) / 2.0) * size.x / size.y
+	return HIGH * size.x / size.y
 
 
-# How many small pixels a unit of the map is, in the near lane.
+# How many small pixels a unit of the map is.
 func each_unit() -> float:
-	return size.y / (2.0 * AWAY * tan(deg_to_rad(OPENING) / 2.0))
+	return size.y / HIGH
 
 
 func step(seconds: float) -> void:
@@ -119,7 +121,7 @@ func _add_roadside() -> void:
 	for i in 190:
 		_tuft(grass, Vector3(STRETCH * i / 190.0, 0.0, GROUND.end.y - luck.randf_range(0.0, 0.5)), luck, 1.0)
 	for i in 70:
-		_tuft(grass, Vector3(luck.randf() * STRETCH, 0.0, luck.randf_range(4.5, 6.0)), luck, 0.8)
+		_tuft(grass, Vector3(luck.randf() * STRETCH, 0.0, luck.randf_range(4.4, 5.1)), luck, 0.8)
 	for i in 60:
 		_tuft(grass, Vector3(luck.randf() * STRETCH, 0.0, luck.randf_range(-3.2, -0.7)), luck, 0.7)
 	var posts := Blocks.new()

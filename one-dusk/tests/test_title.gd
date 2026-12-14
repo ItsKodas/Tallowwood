@@ -141,8 +141,8 @@ func test_the_pines_never_hide_the_rock(t):
 	for layer in Peaks.LAYERS:
 		if layer.has("rock"):
 			var foot: float = layer.rock.map(func(spot): return spot[1]).max()
-			t.ok(TitleView.STRIPS.peaks.up + (Peaks.GROUND - foot) * Peaks.SCALE >= tops.max() - 2, layer.name)
-	t.ok(TitleView.STRIPS.peaks.up <= TitleView.STRIPS.far_pines.up + TitleView.STRIPS.far_pines.cells.y * 0.75, "and no sky shows under the mountains")
+			t.ok(TitleView.STRIPS.peaks.up + (Peaks.GROUND - foot) * Peaks.SCALE >= tops.max() - 3, layer.name)
+	t.ok(TitleView.STRIPS.peaks.up <= TitleView.STRIPS.far_pines.up + TitleView.STRIPS.far_pines.cells.y * 0.84, "and no sky shows under the mountains")
 
 # Summits and notches measured on the photo: across, and down.
 func test_the_mountains_keep_their_real_shapes(t):

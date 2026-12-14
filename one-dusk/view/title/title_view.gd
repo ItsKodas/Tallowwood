@@ -20,9 +20,9 @@ const SIGN_DOWN := 0.36
 const CLOUD_SPEED := 1.2
 # up is how far it stands above the land. The mountains are lifted so the pines only cover the ground in front of them.
 const STRIPS := {
-	"peaks": {"speed": 3.0, "cells": Vector2i(Peaks.LENGTH, Peaks.HIGH), "up": 33},
-	"far_pines": {"speed": 9.0, "cells": Vector2i(840, 34), "up": 8},
-	"pines": {"speed": 17.0, "cells": Vector2i(960, 34), "up": 6},
+	"peaks": {"speed": 3.0, "cells": Vector2i(Peaks.LENGTH, Peaks.HIGH), "up": 50},
+	"far_pines": {"speed": 9.0, "cells": Vector2i(840, 44), "up": 14},
+	"pines": {"speed": 17.0, "cells": Vector2i(960, 53), "up": 5},
 }
 
 # How many pixels of the window one small pixel is across.
@@ -48,8 +48,8 @@ func _init() -> void:
 	add_child(_sky)
 	var pictures := {
 		"peaks": Peaks.picture(),
-		"far_pines": Pines.picture(STRIPS.far_pines.cells, 3, 7.0, 8.0, 0.2, 0.3, 5),
-		"pines": Pines.picture(STRIPS.pines.cells, 2, 15.0, 13.0, 0.36, 0.0, 9),
+		"far_pines": Pines.picture(STRIPS.far_pines.cells, 3, 8.0, 10.0, 0.2, 0.2, 5),
+		"pines": Pines.picture(STRIPS.pines.cells, 3, 16.0, 17.0, 0.34, 0.0, 9),
 	}
 	for name in STRIPS:
 		_strips[name] = _layer(ImageTexture.create_from_image(pictures[name]))
@@ -82,7 +82,7 @@ func step(seconds: float) -> void:
 		var length: float = STRIPS[name].cells.x * each
 		_strips[name].material.set_shader_parameter("gone", floorf(fposmod(_time * STRIPS[name].speed * each, length)))
 	road.step(seconds)
-	_road_layer.material.set_shader_parameter("pattern_gone", road.gone * road.each_unit())
+	_road_layer.material.set_shader_parameter("pattern_gone", roundf(road.gone * road.each_unit()))
 
 
 static func size_of_each(window: Vector2) -> int:
