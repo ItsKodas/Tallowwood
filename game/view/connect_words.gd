@@ -13,8 +13,8 @@ const NO_NAME := "Type your name first, so the others know who you are."
 const LOST_HOST := "Lost the connection to the host. Wait a few seconds, then press Try again. If their game closed, ask them to press Load and carry on first."
 const HOST_FINISHED := "The host has closed the game. Thanks for playing!"
 # Once the router has answered, while playing. The first is the address.
-const JOIN_AT := "Friends can join at %s. Press Esc, then Invite friends, to copy it."
-const NOT_LET_IN := "Your router isn't letting friends in yet. Press Esc, then Invite friends, to see why."
+const JOIN_AT := "Friends can join at %s"
+const NOT_LET_IN := "Friends can't join yet. Press Esc, then Invite friends."
 const ASKING_ROUTER := "Asking your router to let friends in..."
 const ROUTER_OPEN := "Your router's letting friends in."
 # For a router that didn't. The port, then where to send it.
