@@ -21,6 +21,7 @@ const BUILDS := {
 	"female": {"neck": 1.375, "arm": Vector2(0.203, 1.31)},
 }
 
+const TOOLS := 0.95
 const ELBOW := -0.3
 const HAND := -0.56
 # How long an arm is bent for either side of the elbow, so there's no gap.
@@ -113,9 +114,14 @@ func feel(wanted: String, is_sudden := false) -> void:
 func carry(what: String) -> void:
 	_tool.mesh = PersonLook.tool(what) if what != "" else null
 	_tool.material_override = cloth()
-	# Head down beside their leg, the way a tool's carried.
+	if what == "":
+		return
+	# The way it's carried about on the land.
 	var long: float = 1.0 if _look.gender == "male" else 0.93
-	_tool.transform = Transform3D(Basis(Vector3.RIGHT, PI - 0.45).scaled(Vector3.ONE * 0.8), Vector3(0.0, HAND * long + 0.02, 0.02) + Vector3(0.0, 0.1, -0.05))
+	var how := Moves.resting(what)
+	var along: Vector3 = how.along.normalized()
+	var edge: Vector3 = (how.edge - along * how.edge.dot(along)).normalized()
+	_tool.transform = Transform3D(Basis(along.cross(edge), along, edge).scaled(Vector3.ONE * TOOLS), Vector3(0.0, HAND * long, 0.0) - along * how.slide * TOOLS)
 
 
 func _dress_arms() -> void:

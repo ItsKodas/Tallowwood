@@ -7,6 +7,8 @@ extends Control
 const BUST := {"high": 1.24, "middle": 1.46}
 const WHOLE := {"high": 2.12, "middle": 0.97}
 const SHORTER := 0.07
+# How much more of them is drawn either side, as a share of the width, so an arm or a tool held out is never cut off.
+const SPILLS := 0.5
 const TURN_BY_DRAG := 0.011
 
 var figure := Figure.new()
@@ -53,14 +55,16 @@ func wear(look: Dictionary) -> void:
 	_camera.position = Vector3(0.0, _view.middle - (SHORTER if look.gender == "female" else 0.0), 4.0)
 
 
-# Chunky pixels, but never so big that a face can't be read.
+# As chunky as the panel around it, however small the window is.
 func _fit() -> void:
 	if not is_inside_tree():
 		return
 	var scale := Brush.screen_scale()
-	var each := maxi(TitleView.size_of_each(Vector2(get_window().size)) - 1, 1)
-	_world.size = Vector2i((size * scale / each).ceil()).max(Vector2i.ONE * 8)
-	_picture.position = Brush.snapped_on(self, Vector2.ZERO)
+	var each := roundi(Pixels.of(self) * scale)
+	var spills := ceilf(size.x * SPILLS * scale / each)
+	var cells := Vector2i((size * scale / each).ceil()).max(Vector2i.ONE * 8)
+	_world.size = cells + Vector2i(roundi(spills) * 2, 0)
+	_picture.position = Brush.snapped_on(self, Vector2(-spills * each / scale, 0.0))
 	_picture.size = Vector2(_world.size) * each / scale
 
 

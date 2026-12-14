@@ -13,8 +13,10 @@ const MARGIN := 12.0
 const FACE := Vector2(214.0, 262.0)
 const BOARD_HIGH := 148.0
 const TAG_HIGH := 26.0
+# Clear of a hand that's waving.
+const TAG_IN := 84.0
 const MOST_WIDE := 1120.0
-# How much of them is in front of the board's ends.
+# How much of them is behind the board's ends.
 const OVERLAP := 34.0
 const LETTERS_A_SECOND := 44.0
 const STOPS_FOR := {".": 0.22, "!": 0.22, "?": 0.24, ",": 0.1}
@@ -49,7 +51,6 @@ func _init(look: Dictionary, name: String, lines: Array) -> void:
 	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_board.draw.connect(_draw_board)
-	add_child(_board)
 	# Turned a little towards each other.
 	for one in [[_other, Chats.CAST[_other].merged({"name": _other}), 0.42], [Chats.ME, look, -0.42]]:
 		var portrait := Portrait.new(Portrait.BUST, FACE, one[2])
@@ -58,6 +59,8 @@ func _init(look: Dictionary, name: String, lines: Array) -> void:
 		portrait.wear(one[1])
 		portrait.figure.feel(Moods.PLAIN, true)
 		_people[one[0]] = portrait
+	# In front of them, so a hand that comes over it never covers the words.
+	add_child(_board)
 	add_child(_choices)
 	_next()
 
@@ -122,7 +125,7 @@ func _draw_board() -> void:
 	var is_mine: bool = _line.get("who") == Chats.ME
 	var name: String = _names.get(_line.get("who", ""), "")
 	var tag := Brush.words_size(name, -1.0, Brush.WORDS + 1).ceil() + Vector2(24.0, 12.0)
-	var at := Vector2(_board.size.x - tag.x - OVERLAP if is_mine else OVERLAP, -tag.y * 0.62)
+	var at := Vector2(_board.size.x - tag.x - TAG_IN if is_mine else TAG_IN, -tag.y * 0.62)
 	brush.box(Rect2(at, tag), PlainLook.HIGHLIGHT, Brush.DARK)
 	brush.words(name, at + tag / 2.0, Brush.WORDS + 1, Brush.DARK)
 	# Nobody's really here yet, so it can't be mistaken for a sale.
