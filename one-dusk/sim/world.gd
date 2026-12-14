@@ -9,6 +9,8 @@ const PHASE_SECONDS := {"practice": Tuning.PRACTICE_SECONDS, "prep": Tuning.PREP
 
 var state: Dictionary
 var _events: Array[Dictionary] = []
+# By player: how much longer the pause holds for someone who dropped out. Never saved, because nobody's here after that.
+var _awaited := {}
 
 
 static func start(evening: int, players: Dictionary, removed_job := "") -> World:
@@ -130,6 +132,7 @@ func snapshot() -> Dictionary:
 func view_for_players() -> Dictionary:
 	var view := snapshot()
 	view.erase("removed_job")
+	view.awaited = _awaited.keys()
 	Yard.hide_secrets(view)
 	if not _credit_is_out():
 		for key in view:
@@ -167,6 +170,11 @@ func set_connected(player: String, connected: bool) -> void:
 	state.players[player].connected = connected
 	if not connected:
 		state.players[player].ready = false
+	_awaited.erase(player)
+
+
+func await_back(player: String, seconds: float) -> void:
+	_awaited[player] = seconds
 
 
 # In any phase: a crate goes on the ground at this spot on the map, and a plate on the pass.
@@ -176,6 +184,10 @@ func put_down(player: String, position: Vector2) -> void:
 
 
 func tick(seconds: float) -> void:
+	for player in _awaited.keys():
+		_awaited[player] -= seconds
+		if _awaited[player] <= Tuning.TOLERANCE:
+			_awaited.erase(player)
 	_move_on_if_everyone_is_ready()
 	var left := seconds
 	while left > 0.0 and state.phase in WORKING and not state.over:
@@ -188,6 +200,17 @@ func tick(seconds: float) -> void:
 func add_a_day() -> void:
 	state.last_day = state.day
 	state.over = false
+
+
+# Between two days, so there's something to ask about and nothing half played.
+func can_finish() -> bool:
+	return state.phase == "pause" and state.day > 1 and not state.over
+
+
+# Without a last day, there's no vote about one more. See PrivateAnswers.due.
+func finish() -> void:
+	state.last_day = 0
+	state.over = true
 
 
 func new_id() -> int:
@@ -275,7 +298,7 @@ static func _ready_up(world: World, player: String, args: Dictionary) -> String:
 
 
 func _move_on_if_everyone_is_ready() -> void:
-	if state.over or not state.phase in PLANNING:
+	if state.over or not state.phase in PLANNING or (state.phase == "pause" and not _awaited.is_empty()):
 		return
 	var here: Array = state.players.values().filter(func(p): return p.connected)
 	if not here.is_empty() and here.all(func(p): return p.ready):

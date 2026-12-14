@@ -95,6 +95,15 @@ func note_answers(player: String, answers: Dictionary, is_owner: bool, state: Di
 	_add("answers", answers.merged({"player": player, "owner": is_owner}))
 
 
+# False while something is waiting for a file that won't take it.
+func is_writing() -> bool:
+	return _unwritten.is_empty()
+
+
+func try_again() -> void:
+	_write()
+
+
 func close() -> void:
 	for player in _since.keys():
 		_stop_counting(player)
@@ -179,10 +188,22 @@ func _write() -> void:
 		_has_warned = true
 		return
 	_file.seek_end()
-	for line in _unwritten:
-		_file.store_line(line)
+	var start := _file.get_position()
+	var is_stored := _unwritten.all(_file.store_line)
+	var end := _file.get_position()
 	_file.flush()
-	_unwritten.clear()
+	if is_stored and _is_on_disk(end):
+		_unwritten.clear()
+		return
+	# Nothing half-written stays, so next time all of it can go in again.
+	_file.resize(start)
+	_file = null
+
+
+# A full disk only shows once it's looked at afresh.
+func _is_on_disk(bytes: int) -> bool:
+	var file := FileAccess.open(path, FileAccess.READ)
+	return file != null and file.get_length() >= bytes
 
 
 static func _unused_path(folder: String) -> String:

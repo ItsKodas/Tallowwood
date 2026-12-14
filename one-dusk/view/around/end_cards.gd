@@ -15,6 +15,8 @@ const THANKS := "Thanks! That's everything."
 const YOU_CAN_GO := "You can leave whenever you like."
 const KEEP_OPEN := "Please keep the game open. I'll tell you here once everyone's finished."
 const ALL_DONE := "Everyone's finished their questions."
+const HERE_DONE := "Everyone who's still here has finished. Someone dropped out and can still come back to answer."
+const STOP_WAITING := "Stop hosting? Someone who dropped out hasn't answered yet, and won't be able to."
 const REPORT := "The report has what people wrote, so open it when nobody can see your screen."
 
 
@@ -43,14 +45,23 @@ static func hosts_thanks() -> ChunkyPanel:
 
 # open and show_folder are for the report, which nobody sees until it's asked for.
 static func all_done(open: Callable, show_folder: Callable, leave: Callable) -> ChunkyPanel:
-	return _card(ALL_DONE, REPORT, [
+	return _report(ALL_DONE, open, show_folder, leave)
+
+
+# The same for whoever's still here. Never says who isn't.
+static func here_done(open: Callable, show_folder: Callable, leave: Callable) -> ChunkyPanel:
+	return _report(HERE_DONE, open, show_folder, leave)
+
+
+static func _report(title: String, open: Callable, show_folder: Callable, leave: Callable) -> ChunkyPanel:
+	return _card(title, REPORT, [
 		ChunkyButton.new([{"icon": "board"}, {"words": "Open the report"}], open, true),
 		ChunkyButton.new([{"words": "Show its folder"}], show_folder), ChunkyButton.new([{"words": "Stop hosting"}], leave),
 	])
 
 
 static func _card(title: String, words: String, buttons: Array) -> ChunkyPanel:
-	var rows := [Chunky.label(title, Chunky.TITLE), Chunky.paragraph(words, WIDTH)]
+	var rows := [Chunky.paragraph(title, WIDTH, Chunky.TITLE), Chunky.paragraph(words, WIDTH)]
 	if not buttons.is_empty():
 		rows.append(Chunky.row(buttons, 10))
 	return ChunkyPanel.new(rows, 18.0, 12)

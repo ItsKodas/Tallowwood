@@ -3,11 +3,14 @@ extends SceneTree
 # Plays a minute of practice, then evening 1, day 1 with bots, each in its own copy of the game, over a slow connection.
 # Then they vote and answer the questions as if it were the last day:
 #   godot_console --headless --path one-dusk -s tests/net_check.gd -- --players 5 --speed 1
-# One of them vanishes at dusk + 60 s and is back at + 90 s. At speed 1 that's long enough to be dropped.
+# One of them vanishes at dusk + 60 s and is back at + 90 s. At speed 1 that's long enough to be dropped. With four or
+# more at speed 1, another vanishes in the pause, and another just after sending their answers.
 
 const PLAYER_SCRIPT := "res://tests/net_check_player.gd"
 const LEAVER := 1
-const SPARE_SECONDS := 60.0
+const PAUSER := 2
+const ANSWERER := 3
+const SPARE_SECONDS := 100.0
 const MOST_VIEW_BYTES := 16384
 const QUIET_LIMITS := [7.5, 10.0]
 # If the bots stop doing these, the check isn't playing the game any more.
@@ -84,14 +87,22 @@ func _start_player(i: int, limit: float) -> void:
 		"--log-file", ProjectSettings.globalize_path(_log(i)), "-s", PLAYER_SCRIPT, "--",
 		"folder=" + folder, "name=" + BotEvening.NAMES[i], "players=%d" % _players, "port=%d" % _port,
 		"speed=%s" % _speed, "limit=%s" % limit, "role=" + _role(i),
+		"pauser=" + (BotEvening.NAMES[PAUSER] if _has_late_dropouts() else ""), "answerer=" + (BotEvening.NAMES[ANSWERER] if _has_late_dropouts() else ""),
 	]))
 	if _pids.back() <= 0:
 		_pids.pop_back()
 		_problems.append("couldn't start %s" % BotEvening.NAMES[i])
 
 
-static func _role(i: int) -> String:
-	return "host" if i == 0 else ("leaver" if i == LEAVER else "player")
+func _role(i: int) -> String:
+	if i > LEAVER and not _has_late_dropouts():
+		return "player"
+	return {0: "host", LEAVER: "leaver", PAUSER: "pauser", ANSWERER: "answerer"}.get(i, "player")
+
+
+# Being dropped takes 8 real seconds, however fast the day goes.
+func _has_late_dropouts() -> bool:
+	return _players > ANSWERER and _speed == 1.0
 
 
 static func _folder(i: int) -> String:
@@ -128,6 +139,8 @@ func _judge() -> void:
 	for i in range(1, _players):
 		_compare(results[0], results[i], i)
 	_judge_return(results[0], results[LEAVER])
+	if _has_late_dropouts():
+		_judge_late_dropouts(results)
 	_judge_work(results)
 	_judge_private(results)
 	_report(results)
@@ -169,6 +182,20 @@ func _judge_return(host: Dictionary, leaver: Dictionary) -> void:
 		_problems.append("a dropout should be noticed after about 8 s")
 	if away < QUIET_LIMITS[0] and noticed != INF:
 		_problems.append("a short dropout should be forgiven")
+
+
+func _judge_late_dropouts(results: Array[Dictionary]) -> void:
+	for i in [PAUSER, ANSWERER]:
+		if results[i].names.size() != 2:
+			_problems.append("%s didn't come back" % results[i].names)
+	for result in results:
+		if not result.was_held_up and result != results[PAUSER]:
+			_problems.append("%s never saw the pause wait for someone" % result.names)
+	if results[ANSWERER].asked.slice(-2) != ["", ""]:
+		_problems.append("whoever came back after answering wasn't told it's in: %s" % results[ANSWERER].asked)
+	if results[0].finished.back() != "everyone":
+		_problems.append("the host last heard that %s had finished" % results[0].finished)
+	print("The pause waited for %s, and %s came back to 'your answers are in'. The host heard: %s." % [results[PAUSER].names[0], results[ANSWERER].names[0], results[0].finished])
 
 
 func _judge_work(results: Array[Dictionary]) -> void:

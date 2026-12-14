@@ -11,6 +11,11 @@ const MARGIN := 12.0
 # Below the music button.
 const SIDE_TOP := 64.0
 # These need the keyboard, or have to be answered, so nobody walks about behind them.
+const STRUGGLING := "Connection's struggling."
+const NOT_KEPT := "The game can't save on this PC. Check the disk isn't full. It'll keep trying."
+const KEPT_AGAIN := "Saving's working again."
+# For a line that stays up as long as it's said again.
+const A_MOMENT := 0.3
 const TAKES_KEYS := ["opening", "vote", "result", "questions"]
 # Only to read, so they stay out of the way.
 const AT_THE_SIDE := ["pause", "waiting", "thanks"]
@@ -42,7 +47,8 @@ var _read_day := 0
 var _result: Variant = null
 var _has_answered := false
 var _has_sent := false
-var _is_everyone_done := false
+var _who_is_finished := Session.NOT_YET
+var _is_kept := true
 # Kept while I'm away, so dropping out doesn't lose what I'd written.
 var _questions := {}
 var _has_said_practice := false
@@ -62,7 +68,8 @@ func _init(main: Main, music: Music) -> void:
 	Session.state_changed.connect(_on_state_changed)
 	Session.asked.connect(_on_asked)
 	Session.vote_ended.connect(_on_vote_ended)
-	Session.everyone_finished.connect(_on_everyone_finished)
+	Session.finished_changed.connect(_on_finished_changed)
+	Session.keeping_changed.connect(_on_keeping_changed)
 	Session.could_not_join.connect(_on_could_not_join)
 	Session.lost_host.connect(_on_lost_host)
 
@@ -93,9 +100,10 @@ func press_esc() -> void:
 	if _menu != null:
 		_close_menu()
 	elif Session.me != "" and not notice.visible:
-		_menu = EscMenu.new(_music)
+		_menu = EscMenu.new(_music, Session.is_host() and Session.world != null and Session.world.can_finish())
 		_menu.closed.connect(_close_menu)
 		_menu.left.connect(_ask_to_leave)
+		_menu.finish_pressed.connect(_ask_to_finish)
 		add_child(_menu)
 		_main.keys.take(_menu)
 		move_child(notice, -1)
@@ -123,8 +131,11 @@ func what_to_show() -> String:
 			return "vote"
 		PrivateAnswers.QUESTIONS:
 			return "questions"
-	if _is_everyone_done:
-		return "all_done"
+	match _who_is_finished:
+		Session.EVERYONE:
+			return "all_done"
+		Session.EVERYONE_HERE:
+			return "here_done"
 	if _has_sent:
 		return "thanks"
 	return "waiting" if _has_answered else ""
@@ -132,7 +143,7 @@ func what_to_show() -> String:
 
 func refresh() -> void:
 	var wanted := what_to_show()
-	if wanted != showing:
+	if wanted != showing or (screen is PauseCard and screen.is_last != _view.over):
 		_swap(wanted)
 	if screen is Lobby:
 		screen.show_jobs()
@@ -185,6 +196,8 @@ func _make(wanted: String) -> Control:
 			return EndCards.hosts_thanks() if Session.is_host() else EndCards.thanks(open)
 		"all_done":
 			return EndCards.all_done(_open_report, _show_folder, open)
+		"here_done":
+			return EndCards.here_done(_open_report, _show_folder, _ask_to_stop_waiting)
 	return null
 
 
@@ -207,6 +220,10 @@ func _make_questions() -> Questions:
 
 # In the middle, or at the side for what's only to read.
 func _process(_delta: float) -> void:
+	if Session.is_struggling():
+		news.say(STRUGGLING, A_MOMENT)
+	if not _is_kept and Session.me != "":
+		news.say(NOT_KEPT, A_MOMENT)
 	news.under = _main.top_note_end()
 	for card in [screen, _menu]:
 		if card is ChunkyPanel:
@@ -291,6 +308,15 @@ func _ask_to_leave() -> void:
 	notice.say(words, {"Keep playing": func(): pass, "Stop hosting" if Session.is_host() else "Leave": open})
 
 
+func _ask_to_finish() -> void:
+	_close_menu()
+	notice.say(EscMenu.before_finishing(_view), {"Keep playing": func(): pass, "Finish here": Session.finish_here})
+
+
+func _ask_to_stop_waiting() -> void:
+	notice.say(EndCards.STOP_WAITING, {"Keep the game open": func(): pass, "Stop hosting": open})
+
+
 func _close_menu() -> void:
 	if _menu == null:
 		return
@@ -318,7 +344,8 @@ func _forget() -> void:
 	_result = null
 	_has_answered = false
 	_has_sent = false
-	_is_everyone_done = false
+	_who_is_finished = Session.NOT_YET
+	_is_kept = true
 	_has_said_practice = false
 
 
@@ -351,9 +378,8 @@ func _on_state_changed(view: Dictionary) -> void:
 
 
 func _on_asked(what: String) -> void:
-	if what == "":
-		_has_sent = _has_sent or showing == "questions"
-		_has_answered = true
+	_has_sent = what == "" and Session.now_due == PrivateAnswers.QUESTIONS
+	_has_answered = what == "" and Session.now_due == PrivateAnswers.ANOTHER_DAY
 	refresh()
 
 
@@ -363,9 +389,15 @@ func _on_vote_ended(another_day: bool) -> void:
 	refresh()
 
 
-func _on_everyone_finished() -> void:
-	_is_everyone_done = true
+func _on_finished_changed(who: String) -> void:
+	_who_is_finished = who
 	refresh()
+
+
+func _on_keeping_changed(is_kept: bool) -> void:
+	_is_kept = is_kept
+	if is_kept:
+		news.say(KEPT_AGAIN)
 
 
 func _on_could_not_join(why: String) -> void:

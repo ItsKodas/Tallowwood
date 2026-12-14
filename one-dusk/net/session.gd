@@ -22,9 +22,15 @@ signal asked(what: String)
 signal vote_ended(another_day: bool)
 # Who has picked which job, on every PC. Only in the lobby, so it also means that's where I am.
 signal jobs_changed(jobs: Dictionary)
-# The host's only, once: everyone who's here has answered the questions. Never how many have, or who hasn't.
-signal everyone_finished
+# The host's only: whether the questions are all answered: NOT_YET, EVERYONE_HERE if someone who dropped out still
+# hasn't, or EVERYONE. Never how many have, or who hasn't.
+signal finished_changed(who: String)
+# The host's only: false once the evening can't be saved or written down, and true when it can again.
+signal keeping_changed(is_kept: bool)
 
+const NOT_YET := "not yet"
+const EVERYONE_HERE := "everyone here"
+const EVERYONE := "everyone"
 const PORT := 24680
 const MOST_PLAYERS := Tuning.MAX_CROWD_PLAYERS
 const JOIN_SECONDS := 10.0
@@ -33,6 +39,9 @@ const VIEW_SECONDS := 0.2
 const PLACE_SECONDS := 0.05
 const CONDITIONS_SECONDS := 1.0
 const SAVE_AGAIN_SECONDS := 5.0
+const STRUGGLING_SECONDS := 2.0
+# How long the pause holds for someone who dropped out.
+const AWAIT_SECONDS := 60.0
 # What's in a save, before looking inside each part.
 const SAVE := {"version": "", "saved_at": 0.0, "state": {}, "looks": {}, "tokens": {}, "log": ""}
 const START_PLACE := {"position": Vector2(12.0, 7.0), "facing": 0.0, "busy": "", "ticket": 0}
@@ -53,8 +62,9 @@ var looks := {}
 var conditions := {}
 # The host's only. null for everyone else, and before the evening starts.
 var world: World = null
-# What asked said last.
+# What asked said last, and what everyone's being asked just then. They differ once I've answered.
 var now_asked := ""
+var now_due := ""
 # {player: badge} for whoever has picked a job in the lobby. See CrewJobs.
 var jobs := {}
 # The host's only: saved days that saved_days() couldn't offer, [{evening, day, why}]. why is "broken" or "old version".
@@ -73,6 +83,8 @@ var _join_seconds_left := 0.0
 var _places := {}
 var _answers: Array[Dictionary] = []
 var _waits := {}
+# Since the host last told me anything that has to arrive. Where people stand doesn't count.
+var _quiet := 0.0
 
 # The host's only.
 var _tokens := {}
@@ -92,7 +104,8 @@ var _private: PrivateAnswers = null
 # What was due last time, and what each player has been told they're asked.
 var _last_due := ""
 var _told_asked := {}
-var _has_said_finished := false
+var _finished := NOT_YET
+var _is_kept := true
 
 
 func _process(delta: float) -> void:
@@ -143,6 +156,7 @@ func leave() -> void:
 	_last_due = ""
 	_told_asked.clear()
 	now_asked = ""
+	now_due = ""
 	if _link != null:
 		_link.close()
 	_link = null
@@ -157,10 +171,17 @@ func leave() -> void:
 		list.clear()
 	_has_news = false
 	_saved_day = 0
+	_is_kept = true
+	_quiet = 0.0
 
 
 func is_host() -> bool:
 	return me != "" and _peer_of.has(me)
+
+
+# In the crew, but what's going on isn't getting here.
+func is_struggling() -> bool:
+	return me != "" and _quiet > STRUGGLING_SECONDS
 
 
 # Whoever is hosting is always first. "" before we know.
@@ -274,6 +295,34 @@ func start_practice(badges: Dictionary) -> Error:
 	return OK
 
 
+# From practice, with everyone who's still here and the jobs they had.
+func back_to_lobby() -> Error:
+	if not is_host() or world == null or world.state.phase != "practice":
+		return ERR_UNAVAILABLE
+	var link := _link
+	world = null
+	_answers.clear()
+	for player in looks.keys():
+		if _peer_of[player] == 0:
+			_remove(player)
+		elif player != me:
+			_link.send([_peer_of[player]], "welcome", _welcome_words(player))
+	_become(me, _places[me].position, _places[me].facing)
+	if _link == link:
+		_share_looks()
+	return OK
+
+
+# In the pause after any day but the last. There's no vote, only the questions.
+func finish_here() -> Error:
+	if not is_host() or world == null or not world.can_finish():
+		return ERR_UNAVAILABLE
+	world.finish()
+	_save_again()
+	_has_news = true
+	return OK
+
+
 # From the lobby or from practice. badges: {player: badge} for exactly the people in looks.
 func start_evening(evening: int, badges: Dictionary) -> Error:
 	if not is_host():
@@ -348,6 +397,8 @@ func _step_host(seconds: float) -> void:
 			_log.watch(world.state)
 		_save_new_day(seconds)
 		_send_news(seconds)
+	if _link == link and _log != null:
+		_check_keeping(seconds)
 	if _link == link:
 		_ask_around()
 	if _link == link:
@@ -422,7 +473,7 @@ func _start_log(earlier: String) -> void:
 	_private = PrivateAnswers.new()
 	_last_due = ""
 	_told_asked.clear()
-	_has_said_finished = false
+	_finished = NOT_YET
 	_log = NightLog.new(folder, earlier)
 	_log.begin(world.state, _peer_of.find_key(Link.HOST), version)
 
@@ -441,19 +492,26 @@ func _ask_around() -> void:
 		if _link != link:
 			return
 		var what := _private.due_from(player, world.state)
-		if what != _told_asked.get(player, ""):
+		# Someone who's back is told even if they've answered, so they know it arrived.
+		if due != "" and what != _told_asked.get(player):
 			_told_asked[player] = what
 			if player == me:
-				_be_asked(what)
+				_be_asked(what, due)
 			else:
-				_link.send([_peer_of[player]], "asked", {"what": what})
+				_link.send([_peer_of[player]], "asked", {"what": what, "due": due})
 	if _link != link:
 		return
 	if due == PrivateAnswers.ANOTHER_DAY and _private.has_voted(_people_here()):
 		_end_vote()
-	elif due == PrivateAnswers.QUESTIONS and not _has_said_finished and _people_here().all(func(player): return _told_asked.get(player) == ""):
-		_has_said_finished = true
-		everyone_finished.emit()
+	elif due == PrivateAnswers.QUESTIONS and _who_has_finished() != _finished:
+		_finished = _who_has_finished()
+		finished_changed.emit(_finished)
+
+
+func _who_has_finished() -> String:
+	if not _people_here().all(_private.has_answered):
+		return NOT_YET
+	return EVERYONE if _peer_of.keys().all(_private.has_answered) else EVERYONE_HERE
 
 
 # Those who have gone don't count, whether or not they answered first.
@@ -467,9 +525,7 @@ func _end_vote() -> void:
 	_private.is_vote_over = true
 	if another_day:
 		world.add_a_day()
-		# Saved again, so a crash doesn't bring the vote back.
-		_saved_day = 0
-		_unsaved = {}
+		_save_again()
 	_has_news = true
 	_tell_everyone("vote_ended", {"another_day": another_day})
 	vote_ended.emit(another_day)
@@ -494,8 +550,9 @@ func _people_here() -> Array:
 	return _peer_of.keys().filter(func(player): return _peer_of[player] != 0)
 
 
-func _be_asked(what: String) -> void:
+func _be_asked(what: String, due: String) -> void:
 	now_asked = what
+	now_due = due
 	asked.emit(what)
 
 
@@ -512,11 +569,13 @@ func _add_player(player: String, token: String, peer: int, look: Dictionary) -> 
 
 func _welcome(player: String) -> void:
 	_strangers.erase(_peer_of[player])
-	_link.send([_peer_of[player]], "welcome", {
-		"player": player, "position": _places[player].position, "facing": _places[player].facing,
-	})
+	_link.send([_peer_of[player]], "welcome", _welcome_words(player))
 	_has_news = true
 	_share_looks()
+
+
+func _welcome_words(player: String) -> Dictionary:
+	return {"player": player, "position": _places[player].position, "facing": _places[player].facing}
 
 
 func _share_looks() -> void:
@@ -618,6 +677,8 @@ func _lose_player(player: String, dropped: bool) -> void:
 	else:
 		_attendance.leave(_tokens[player], _places[player], dropped)
 		_drop_out(player)
+		if dropped:
+			world.await_back(player, AWAIT_SECONDS)
 
 
 func _drop_out(player: String) -> void:
@@ -629,6 +690,10 @@ func _drop_out(player: String) -> void:
 
 func _forget(player: String, dropped: bool) -> void:
 	_attendance.leave(_tokens[player], _places[player], dropped)
+	_remove(player)
+
+
+func _remove(player: String) -> void:
 	for list in [_tokens, _peer_of, _places, looks, _wanted_jobs]:
 		list.erase(player)
 
@@ -647,6 +712,22 @@ func _save_new_day(seconds: float) -> void:
 		_is_old_save_gone = false
 	if not _unsaved.is_empty() and _is_time("save", seconds, SAVE_AGAIN_SECONDS):
 		_try_to_save()
+
+
+# The same pause, changed enough that a crash mustn't bring back how it was.
+func _save_again() -> void:
+	_saved_day = 0
+	_unsaved = {}
+
+
+# Whatever _save_new_day has just tried is either on disk or still unsaved.
+func _check_keeping(seconds: float) -> void:
+	if not _log.is_writing() and _is_time("log", seconds, SAVE_AGAIN_SECONDS):
+		_log.try_again()
+	var is_kept := _unsaved.is_empty() and _log.is_writing()
+	if is_kept != _is_kept:
+		_is_kept = is_kept
+		keeping_changed.emit(is_kept)
 
 
 # The last time through this day goes first. If it stayed and this save failed, it would look like this one.
@@ -728,6 +809,7 @@ func _give_back_characters(save: Dictionary) -> void:
 
 func _step_player(seconds: float) -> void:
 	var link := _link
+	_quiet += minf(seconds, Link.LONGEST_QUIET_STEP)
 	_give_answers()
 	if _link != link:
 		return
@@ -779,6 +861,8 @@ func _on_arrived(peer: int, kind: String, body: Dictionary) -> void:
 	if is_host():
 		_hear_player(peer, kind, body)
 	else:
+		if not Messages.KINDS[kind].get("latest_only", false):
+			_quiet = 0.0
 		_hear_host(kind, body)
 
 
@@ -840,7 +924,7 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 			conditions = body.conditions
 			conditions_changed.emit(conditions)
 		"asked":
-			_be_asked(body.what)
+			_be_asked(body.what, body.due)
 		"vote_ended":
 			vote_ended.emit(body.another_day)
 		"jobs":

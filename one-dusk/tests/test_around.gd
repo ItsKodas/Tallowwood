@@ -164,6 +164,37 @@ func test_practice_then_day_one(t):
 	t.eq([around.showing, Session.world.state.phase, Session.world.state.day], ["", "pause", 1], "day 1, with nothing in the way")
 	await finish()
 
+func test_back_to_the_lobby_from_practice(t):
+	await start()
+	await lobby(2)
+	Session.share_out_jobs()
+	var badges := Session.jobs.duplicate()
+	await press("Practice first")
+	await until(func(): return around.showing == "practice")
+	await press("Back to the lobby")
+	t.ok(await until(func(): return around.showing == "lobby"), "there")
+	t.eq([Session.jobs, friends[0].me, friends[0].jobs], [badges, "Alex", badges], "with the same jobs, both of us")
+	t.ok(main.place.view.players.is_empty(), "and the practice stop is gone")
+	await press("Practice first")
+	t.ok(await until(func(): return around.showing == "practice"), "and it can start again")
+	await finish()
+
+func test_no_way_back_to_the_lobby_for_anyone_else(t):
+	await start()
+	var host := await _someone_else_hosting()
+	type_name("Sam")
+	around.screen._address.text = "127.0.0.1"
+	await press("Join")
+	await until(func(): return around.showing == "lobby")
+	host.share_out_jobs()
+	await until(func(): return not Session.jobs.is_empty())
+	host.start_practice(host.jobs)
+	await until(func(): return around.showing == "practice")
+	t.ok(not buttons().has("Back to the lobby"), "the host decides")
+	host.back_to_lobby()
+	t.ok(await until(func(): return around.showing == "lobby"), "taken back with them")
+	await finish()
+
 func test_the_pause_card_comes_once_a_night(t):
 	await start()
 	await lobby(2)
@@ -303,6 +334,90 @@ func test_dropping_out_in_the_middle_of_the_questions(t):
 	t.eq([around.showing, Session.me], ["opening", ""], "home")
 	await finish()
 
+# After my answer's in, dropping out and coming back still says so.
+func test_back_after_answering_still_says_thanks(t):
+	await start()
+	var host := await _someone_else_hosting()
+	type_name("Sam")
+	around.screen._address.text = "127.0.0.1"
+	await press("Join")
+	await until(func(): return around.showing == "lobby")
+	host.share_out_jobs()
+	host.start_evening(1, host.jobs)
+	skip_to_the_end_of(Tuning.LAST_DAY, host.world)
+	for step in [["vote", "waiting"], ["questions", "thanks"]]:
+		await until(func(): return Session.now_asked != "")
+		if step[0] == "vote":
+			Session.answer_another_day(false)
+		else:
+			Session.answer_questions({"remember": "", "depended_on": "", "what_they_did": "", "nothing_to_do": "no"})
+		await until(func(): return Session.now_asked == "")
+		host._link.cut(host._peer_of.Sam)
+		await until(func(): return around.notice.visible)
+		await press("Try again" if buttons().has("Try again") else "OK")
+		if around.showing == "opening":
+			around.screen._address.text = "127.0.0.1"
+			await press("Join")
+		await until(func(): return around.showing == "pause")
+		await press("Next")
+		t.ok(await until(func(): return around.showing == step[1]), "%s, not %s" % [step[1], around.showing])
+		if step[0] == "vote":
+			host.answer_another_day(false)
+			await until(func(): return around.showing == "result")
+			await press("Next")
+	await finish()
+
+# Nobody's named, and the host can't throw away a late answer by accident.
+func test_finished_without_someone_who_dropped_out(t):
+	await start()
+	await lobby(2)
+	await after_the_last_day()
+	Session.answer_another_day(false)
+	friends[0].answer_another_day(false)
+	await until(func(): return Session.now_asked == "questions")
+	Session.answer_questions({"remember": "", "depended_on": "", "what_they_did": "", "nothing_to_do": "no"})
+	friends[0].leave()
+	await press("Next")
+	await press("Next")
+	t.ok(await until(func(): return around.showing == "here_done"), "a card of its own, not %s" % around.showing)
+	around.news.clear()
+	t.ok(shown().contains("Everyone who's still here has finished. Someone dropped out and can still come back to answer."), "says so")
+	t.ok(not shown().contains("Alex"), "and not who")
+	await press("Stop hosting")
+	t.ok(around.notice.visible and Session.me != "", "asks once")
+	await press("Keep the game open")
+	friends[0].join("127.0.0.1", {"name": "Alex"}, around.port)
+	t.ok(await until(func(): return around.showing == "thanks"), "they're back, so it isn't finished")
+	await until(func(): return friends[0].now_asked == "questions")
+	friends[0].answer_questions({"remember": "", "depended_on": "", "what_they_did": "", "nothing_to_do": "no"})
+	t.ok(await until(func(): return around.showing == "all_done"), "now it is")
+	await press("Stop hosting")
+	t.eq(around.showing, "opening", "nothing to ask about")
+	await finish()
+
+func test_finishing_here(t):
+	await start()
+	await lobby()
+	await press("Start day 1")
+	await until(func(): return around.showing == "")
+	await key(KEY_ESCAPE)
+	t.ok(not buttons().has("Finish here"), "nothing to finish yet")
+	await key(KEY_ESCAPE)
+	skip_to_the_end_of(1, Session.world)
+	await until(func(): return around.showing == "pause")
+	await key(KEY_ESCAPE)
+	await press("Finish here")
+	t.ok(around.notice.words().begins_with("Finish here?"), "asks once")
+	await press("Finish here")
+	t.ok(await until(func(): return Session.now_asked == "questions"), "no vote")
+	t.ok(not shown().contains("Tomorrow:"), "and no tomorrow on the card")
+	await press("Next")
+	t.eq(around.showing, "questions", "straight to the questions")
+	await key(KEY_ESCAPE)
+	t.ok(not buttons().has("Finish here"), "done already")
+	await finish()
+
+
 
 # Always.
 
@@ -350,4 +465,36 @@ func test_carrying_on_from_a_saved_day(t):
 	await press(days[0])
 	t.ok(await until(func(): return around.showing == "pause"), "right back in the pause")
 	t.eq([Session.is_host(), Session.world.state.day], [true, 2], "day 2, hosting")
+	await finish()
+
+# The places the others stand in keep coming on a bad line, but the news doesn't.
+func test_a_struggling_connection_says_so(t):
+	await start()
+	var host := await _someone_else_hosting()
+	type_name("Sam")
+	around.screen._address.text = "127.0.0.1"
+	await press("Join")
+	await until(func(): return around.showing == "lobby")
+	host.share_out_jobs()
+	host.start_evening(1, host.jobs)
+	await until(func(): return around.showing == "")
+	await until(func(): return false, 0.5)
+	t.ok(not shown().contains(Around.STRUGGLING), "fine")
+	host.set_process(false)
+	t.ok(await until(func(): return shown().contains(Around.STRUGGLING), 4.0), "after two seconds without news")
+	host.set_process(true)
+	t.ok(await until(func(): return not shown().contains(Around.STRUGGLING), 2.0), "and it goes as soon as there's some")
+	await finish()
+
+func test_the_host_sees_when_the_evening_is_not_being_saved(t):
+	await start()
+	await lobby()
+	await press("Start day 1")
+	await until(func(): return around.showing == "")
+	Session.keeping_changed.emit(false)
+	await frames(2)
+	t.ok(shown().contains(Around.NOT_KEPT), "on the screen")
+	await until(func(): return false, 0.3)
+	Session.keeping_changed.emit(true)
+	t.ok(await until(func(): return shown().contains(Around.KEPT_AGAIN) and not shown().contains(Around.NOT_KEPT)), "and when it's fine again")
 	await finish()

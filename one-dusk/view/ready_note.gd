@@ -9,6 +9,7 @@ const GAP := 6.0
 const PAD := 8.0
 # In chunky pixels.
 const FACE_GAP := 2.0
+const MOST_NAMES := 2
 const NOT_YET := Color(1.0, 1.0, 1.0, 0.6)
 const FOR := {"pause": "I'm ready", "prep": "Ready for dusk"}
 
@@ -17,6 +18,7 @@ var _deed := {}
 # [{look, is_ready}].
 var _faces := []
 var _who := ""
+var _holding_up := ""
 var _button := []
 var _has_mouse := false
 
@@ -37,6 +39,7 @@ func show_view(view: Dictionary, me: String) -> void:
 	_deed = deed(view, me)
 	_faces = faces(view, Session.looks)
 	_who = words(view, me)
+	_holding_up = holding_up(view)
 	_button = [] if _deed.is_empty() else [{"key": "Enter"}, {"icon": "ready"}, {"words": FOR[view.phase]}]
 	mouse_filter = Control.MOUSE_FILTER_IGNORE if _button.is_empty() else Control.MOUSE_FILTER_STOP
 	_fit()
@@ -61,6 +64,13 @@ static func faces(view: Dictionary, looks: Dictionary) -> Array:
 static func words(view: Dictionary, me: String) -> String:
 	var not_yet := _here(view).filter(func(player): return not view.players[player].ready)
 	return "" if not_yet.is_empty() or not_yet.has(me) else "Waiting for %s" % PlainList.of(not_yet)
+
+
+# The day starts without them after a minute.
+static func holding_up(view: Dictionary) -> String:
+	if view.awaited.is_empty():
+		return ""
+	return "Waiting a minute for %s to come back." % (PlainList.of(view.awaited) if view.awaited.size() <= MOST_NAMES else "%d people" % view.awaited.size())
 
 
 static func _here(view: Dictionary) -> Array:
@@ -91,8 +101,10 @@ func _light_up(is_on: bool) -> void:
 # In the corner, as big as what's in it: the faces, then the words or my button.
 func _fit() -> void:
 	var faces_size := _faces_size()
-	var under := _button_size() if not _button.is_empty() else _words_size()
-	size = Vector2(maxf(faces_size.x, under.x), faces_size.y + under.y + (GAP if faces_size.y > 0.0 and under.y > 0.0 else 0.0)).ceil()
+	var parts := [_size_of(_holding_up), faces_size, _button_size() if not _button.is_empty() else _size_of(_who)].filter(func(part): return part != Vector2.ZERO)
+	size = Vector2.ZERO
+	for part in parts:
+		size = Vector2(maxf(size.x, part.x), size.y + part.y + (GAP if size.y > 0.0 else 0.0)).ceil()
 	position = Vector2(MARGIN, get_viewport_rect().size.y - MARGIN - size.y)
 	queue_redraw()
 
@@ -105,8 +117,8 @@ func _faces_size() -> Vector2:
 	return Vector2(_faces.size() * (one + FACE_GAP) - FACE_GAP, one) * each
 
 
-func _words_size() -> Vector2:
-	return Vector2.ZERO if _who == "" else Brush.words_size(_who)
+static func _size_of(words: String) -> Vector2:
+	return Vector2.ZERO if words == "" else Brush.words_size(words)
 
 
 func _button_size() -> Vector2:
@@ -115,13 +127,18 @@ func _button_size() -> Vector2:
 
 func _draw() -> void:
 	var brush := Brush.new(self)
+	var top := 0.0
+	if _holding_up != "":
+		var held := _size_of(_holding_up)
+		brush.words(_holding_up, held / 2.0)
+		top = held.y + GAP
 	var x := 0.0
 	for one in _faces:
 		var face := Faces.of(one.look)
-		brush.picture(face, Vector2(x, 0.0), Color.WHITE if one.is_ready else NOT_YET)
+		brush.picture(face, Vector2(x, top), Color.WHITE if one.is_ready else NOT_YET)
 		if one.is_ready:
 			var tick := Icons.small("tick")
-			brush.picture(tick, Vector2(x, 0.0) + (face.get_size() - tick.get_size()) * brush.each)
+			brush.picture(tick, Vector2(x, top) + (face.get_size() - tick.get_size()) * brush.each)
 		x += (face.get_width() + FACE_GAP) * brush.each
 	if not _button.is_empty():
 		var box := _button_size()
@@ -129,4 +146,4 @@ func _draw() -> void:
 		brush.box(rect, Strip.HIGHLIGHT if _has_mouse else Brush.DARK)
 		brush.line(_button, rect.position + Vector2.ONE * PAD)
 	elif _who != "":
-		brush.words(_who, Vector2(_words_size().x / 2.0, size.y - _words_size().y / 2.0))
+		brush.words(_who, Vector2(_size_of(_who).x / 2.0, size.y - _size_of(_who).y / 2.0))

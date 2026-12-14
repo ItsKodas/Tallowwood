@@ -195,6 +195,16 @@ func test_a_file_that_will_not_open_loses_nothing(t):
 	t.eq(lines().map(func(l): return l.type), ["started", "did"], "written once it opens")
 
 
+func test_a_line_that_will_not_write_is_kept(t):
+	begin()
+	t.eq(notes.is_writing(), true, "fine")
+	notes._file = FileAccess.open(notes.path, FileAccess.READ)
+	ask("Alex", "pick", {"bed": "hill"})
+	t.eq([notes.is_writing(), lines("did").size()], [false, CREW.size()], "it says so")
+	ask("Jo", "answer_radio")
+	t.eq([notes.is_writing(), lines("did").size()], [true, CREW.size() + 2], "and both are there once it works, once each")
+
+
 # Carrying on and crashes.
 
 func test_carrying_on_keeps_the_days_before_it(t):
@@ -232,6 +242,15 @@ func test_carrying_on_without_the_old_file(t):
 		next_day()
 		finish_day()
 		has(t, page(), "Day 1 isn't in this file", lost)
+
+# Put here so a "Nobody else wanted another day" isn't taken for the whole story.
+func test_a_vote_without_everyone_says_so(t):
+	begin()
+	three_days()
+	notes.note_vote(1, 2, "no", false, world.state)
+	has(t, page(), "Someone had dropped out by then. A vote from anyone who wasn't there at the end isn't counted, even a yes.")
+	notes.note_vote(1, 3, "no", false, world.state)
+	lacks(t, page(), "dropped out by then", "everyone was there")
 
 # However the game dies, what was written before still makes a page.
 func test_a_broken_last_line_is_left_out(t):

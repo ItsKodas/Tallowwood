@@ -6,8 +6,12 @@ extends ChunkyPanel
 
 const WIDTH := 300.0
 
+# Whether that was the last day, as this card has it.
+var is_last := false
+
 
 func _init(view: Dictionary, on_close: Callable) -> void:
+	is_last = view.over
 	var night: Dictionary = view.last_night
 	var heading := Chunky.row([_picture("coin"), Chunky.label("$%d tonight" % night.takings, Chunky.TITLE)])
 	var rows := [heading]

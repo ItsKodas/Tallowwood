@@ -47,3 +47,13 @@ func test_the_button_is_there_until_i_press_it(t):
 	var view := crew([])
 	view.over = true
 	t.eq(ReadyNote.deed(view, "Sam"), {}, "the evening's over")
+
+func test_everyone_is_told_who_the_day_is_waiting_for(t):
+	var view := crew(["Sam", "Alex"], ["Jo"])
+	t.eq(ReadyNote.holding_up(view), "", "nobody")
+	view.awaited = ["Jo"]
+	t.eq(ReadyNote.holding_up(view), "Waiting a minute for Jo to come back.", "ready or not")
+	view.awaited = ["Jo", "Alex"]
+	t.eq(ReadyNote.holding_up(view), "Waiting a minute for Jo and Alex to come back.", "two")
+	view.awaited = ["Jo", "Alex", "Kit"]
+	t.eq(ReadyNote.holding_up(view), "Waiting a minute for 3 people to come back.", "more than fits")

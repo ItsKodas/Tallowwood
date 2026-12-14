@@ -40,6 +40,10 @@ func note_answered(player: String) -> void:
 	_have_answered[player] = true
 
 
+func has_answered(player: String) -> bool:
+	return _have_answered.has(player)
+
+
 # Someone who has gone doesn't hold it up and isn't counted, even if they'd answered. If they're back in time, they are.
 func has_voted(players: Array) -> bool:
 	return players.all(func(player): return _votes.has(player))

@@ -5,6 +5,7 @@ extends ChunkyPanel
 
 signal closed
 signal left
+signal finish_pressed
 
 const WIDTH := 400.0
 const LEAVE := "Leave the game? The others keep playing, and you can join again while %s is hosting."
@@ -13,12 +14,17 @@ const STOP := "Stop hosting? The game ends for everyone. You can carry on later 
 const STOP_EARLY := "Stop hosting? The game ends for everyone, and nothing's saved yet."
 const STOP_QUESTIONS := "Stop hosting? Anyone still writing answers would lose them."
 
+const FINISH := "Finish here? That's the evening done for everyone, after %s. A few questions next."
+
 var _music: Music
+var _can_finish := false
 var _body := Chunky.stack([], 10)
 
 
-func _init(music: Music) -> void:
+# can_finish is for the host, between two days.
+func _init(music: Music, can_finish := false) -> void:
 	_music = music
+	_can_finish = can_finish
 	super([_body], 18.0)
 	_body.custom_minimum_size.x = WIDTH
 	_show_first()
@@ -33,13 +39,19 @@ static func before_leaving(view: Dictionary) -> String:
 	return STOP_QUESTIONS if view.over else STOP % view.day
 
 
+static func before_finishing(view: Dictionary) -> String:
+	return FINISH % ("1 day" if view.day == 2 else "%d days" % (view.day - 1))
+
+
 func _show_first() -> void:
 	var can_leave := "Stop hosting" if Session.is_host() else "Leave"
+	var finish := [_button([{"icon": "ready"}, {"words": "Finish here"}], finish_pressed.emit)] if _can_finish else []
 	_show([
 		_button([{"icon": "flame"}, {"words": "Keep playing"}], closed.emit, true),
 		Chunky.row([Chunky.label("Music"), MusicRow.new(_music)], 12),
 		_button([{"key": "E"}, {"words": "How to play"}], _show_page.bind("How to play", KeysPicture)),
 		_button([{"icon": "radio"}, {"words": "Connections"}], _show_page.bind("Connections", Connections)),
+	] + finish + [
 		_button([{"icon": "ute"}, {"words": can_leave}], left.emit),
 	])
 

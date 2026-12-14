@@ -6,6 +6,8 @@ const SESSION := preload("res://net/session.gd")
 const DELAY_SECONDS := 0.15
 const LEAVES_AT := 60.0
 const COMES_BACK_AT := 90.0
+# For dropping out after the day. Long enough to be noticed, and well within the minute the pause waits.
+const AWAY_SECONDS := 12.0
 const SETTLE_SECONDS := 2.0
 const WAIT_FOR_OTHERS_SECONDS := 3.0
 const PRACTICE_FOR := 60.0
@@ -21,10 +23,14 @@ var _started_at := 0.0
 var _comes_back_at := INF
 var _finished_at := INF
 var _saved := false
+var _is_ready := false
+var _are_answers_in := false
+var _has_answerer_gone := false
 var _next_second := 1.0
 var _result := {
 	"names": [], "events": [], "accepted": 0, "refused": 0, "done": {}, "news": "", "upload": [],
 	"left_at": 0.0, "back_at": 0.0, "dropped_at": 0.0,
+	"was_held_up": false, "finished": [],
 	"practice_plates": 0, "asked": [], "votes": [], "private_words_heard": 0, "log": [], "page": "",
 }
 
@@ -71,6 +77,7 @@ func _use(session: Node) -> void:
 	session.event.connect(func(e): _result.events.append(e))
 	session.asked.connect(_on_asked)
 	session.vote_ended.connect(_on_vote_ended)
+	session.finished_changed.connect(func(who): _result.finished.append(who))
 	session.could_not_join.connect(func(why): printerr("ERROR: could not join: " + why))
 	session.lost_host.connect(func(): printerr("ERROR: lost the host") if _finished_at == INF else null)
 
@@ -129,15 +136,35 @@ func _on_joined(player: String, _position: Vector2, _facing: float) -> void:
 func _on_state_changed(view: Dictionary) -> void:
 	_view = view
 	if view.day > 1:
-		# Three days would take too long, so day 1 is the last.
-		if _options.role == "host" and _result.asked.is_empty():
-			_session.world.state.over = true
+		_after_the_day(view)
 		return
 	_note_dropouts(view)
 	if _options.role == "leaver" and view.phase == "dusk" and view.clock >= LEAVES_AT and _result.left_at == 0.0:
-		_vanish()
+		_vanish((COMES_BACK_AT - LEAVES_AT) / _options.speed.to_float())
 		return
 	_bot.act(view, _session.me, view.players[_session.me].badge, _ask)
+
+
+# Three days would take too long, so day 1 is the last, once whoever drops out in the pause is back.
+func _after_the_day(view: Dictionary) -> void:
+	var is_held_up: bool = _options.pauser != "" and view.awaited.has(_options.pauser)
+	_result.was_held_up = _result.was_held_up or is_held_up
+	if _result.asked.is_empty() and not view.over:
+		if _options.role == "pauser" and _result.names.size() == 1:
+			_vanish(AWAY_SECONDS)
+		elif _options.role != "pauser" and not _is_ready:
+			_is_ready = true
+			_ask("ready", {"phase": "pause"})
+		if _options.role == "host" and (_options.pauser == "" or (_result.was_held_up and not is_held_up)):
+			_session.world.state.over = true
+	if _options.answerer != "" and _are_answers_in:
+		_has_answerer_gone = _has_answerer_gone or not view.players[_options.answerer].connected
+		if _has_answerer_gone and view.players[_options.answerer].connected:
+			_finish_soon()
+
+
+func _finish_soon() -> void:
+	_finished_at = minf(_finished_at, _now() + SETTLE_SECONDS)
 
 
 func _ask(action: String, args: Dictionary) -> void:
@@ -165,7 +192,11 @@ func _on_asked(what: String) -> void:
 		_check(_session.answer_questions({
 			"remember": PRIVATE + _options.name, "depended_on": named, "what_they_did": PRIVATE + _options.name, "nothing_to_do": "a bit"}))
 	elif _result.asked.has(PrivateAnswers.QUESTIONS):
-		_finished_at = minf(_finished_at, _now() + SETTLE_SECONDS)
+		_are_answers_in = true
+		if _options.answerer == "" or _result.names.size() == 2 and _options.role == "answerer":
+			_finish_soon()
+		elif _options.role == "answerer":
+			_vanish(AWAY_SECONDS)
 
 
 # And that extra day is over at once too.
@@ -183,10 +214,10 @@ func _listen_for_private_words() -> void:
 
 
 # Like a cable pulled out: nothing more is sent or read, and nobody is told.
-func _vanish() -> void:
+func _vanish(seconds: float) -> void:
 	_session.set_process(false)
 	_result.left_at = _now()
-	_comes_back_at = _now() + (COMES_BACK_AT - LEAVES_AT) / _options.speed.to_float()
+	_comes_back_at = _now() + seconds
 
 
 func _come_back_when_its_time() -> void:

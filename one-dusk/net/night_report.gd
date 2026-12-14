@@ -20,6 +20,7 @@ const CHOICES := {
 	"lay_fire": "laid a fire", "light": "lit a fire", "feed": "fed a fire", "build": "built", "buy": "bought planks", "patch": "patched a tray",
 	"answer_radio": "answered the radio", "set_sign": "set the Sign", "park": "parked", "take_order": "took an order",
 }
+const NOT_COUNTED := "Someone had dropped out by then. A vote from anyone who wasn't there at the end isn't counted, even a yes."
 const NOT_WORK := ["ready"]
 
 
@@ -233,7 +234,8 @@ static func _vote(evening: Dictionary) -> Array:
 		return []
 	return ["ANOTHER DAY?", "  %d of the other %d said yes. %s" % [
 		evening.vote.others_yes, evening.vote.others_yes + evening.vote.others_no,
-		"You played one more." if evening.vote.another_day else "It took more than half of everyone, so you stopped there."]]
+		"You played one more." if evening.vote.another_day else "It took more than half of everyone, so you stopped there."]
+	] + ([] if evening.vote.others_yes + evening.vote.others_no + 1 >= evening.players.size() else ["  " + NOT_COUNTED])
 
 
 static func _players(evening: Dictionary) -> Array:

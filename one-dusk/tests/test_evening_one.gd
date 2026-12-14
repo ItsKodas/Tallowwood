@@ -182,7 +182,7 @@ func test_nobody_learns_how_anyone_voted(t):
 		t.ok(not str(heard[all[1]]).contains("yes"), "not in any message")
 		for session in all:
 			session.leave()
-	t.eq(told[0], [["asked", {"what": ""}], ["vote_ended", {"another_day": true}]], "only that their own went through, and the result")
+	t.eq(told[0], [["asked", {"what": "", "due": "another_day"}], ["vote_ended", {"another_day": true}]], "only that their own went through, and the result")
 	t.eq(told[1], told[0], "the same whatever Jo said")
 
 func test_leaving_without_voting_holds_nobody_up(t):
@@ -217,7 +217,8 @@ func test_coming_back_during_the_vote(t):
 		asked[all[i]].clear()
 		s.join_again(all[i], "Back")
 	s.run(0.6)
-	t.eq([asked[all[1]], asked[all[2]]], [[], ["another_day"]], "Alex's answer stands, and Jo is asked again")
+	t.eq([asked[all[1]], asked[all[2]]], [[""], ["another_day"]], "Alex's answer stands, and Jo is asked again")
+	t.eq(all[1].now_due, "another_day", "so Alex knows what they're waiting for")
 	all[2].answer_another_day(true)
 	all[0].answer_another_day(false)
 	s.wait_for(func(): return not ended[all[0]].is_empty())
@@ -331,7 +332,83 @@ func test_coming_back_for_the_questions(t):
 		asked[all[i]].clear()
 		s.join_again(all[i], "Back")
 	s.run(0.6)
-	t.eq([asked[all[1]], asked[all[2]]], [[], ["questions"]], "only Jo still has them to do")
+	t.eq([asked[all[1]], asked[all[2]]], [[""], ["questions"]], "only Jo still has them to do")
+	t.eq(all[1].now_due, "questions", "and Alex is told theirs are in")
+
+
+# Dropping out in the pause.
+
+func test_a_dropout_in_the_pause_holds_the_day_up_for_a_minute(t):
+	var all := lobby()
+	all[0].start_evening(1, CREW)
+	s.run(0.2)
+	all[0]._link.cut(all[0]._peer_of.Jo)
+	all[0]._lose_player("Jo", true)
+	for session in [all[0], all[1]]:
+		session.ask("ready", {"phase": "pause"})
+	s.run(1.0, [all[0], all[1]])
+	t.eq([all[0].world.state.phase, s._seen[all[1]].views.back().awaited], ["pause", ["Jo"]], "waiting, and everyone's told who for")
+	s.join_again(all[2], "Jo")
+	s.run(0.3)
+	t.eq([all[2].me, all[0].world.state.phase, s._seen[all[1]].views.back().awaited], ["Jo", "pause", []], "back in time")
+	all[2].ask("ready", {"phase": "pause"})
+	s.wait_for(func(): return all[0].world.state.phase == "prep")
+	t.eq(all[0].world.state.phase, "prep", "and on with it, all three")
+
+func test_leaving_in_the_pause_holds_nobody_up(t):
+	var all := lobby()
+	all[0].start_evening(1, CREW)
+	s.run(0.2)
+	all[2].leave()
+	for session in [all[0], all[1]]:
+		session.ask("ready", {"phase": "pause"})
+	s.run(0.5)
+	t.eq(all[0].world.state.phase, "prep", "Jo chose to go")
+
+
+# Finishing early.
+
+func test_the_host_can_finish_in_the_pause(t):
+	var all := lobby()
+	all[0].start_evening(1, CREW)
+	s.run(0.2)
+	t.eq(all[0].finish_here(), ERR_UNAVAILABLE, "not before day 1 is done")
+	play_days(all[0], 2)
+	t.eq(all[1].finish_here(), ERR_UNAVAILABLE, "only the host can")
+	t.eq(all[0].finish_here(), OK, "after two days")
+	s.wait_for(func(): return all.all(func(p): return p.now_asked == "questions"))
+	t.eq(all.map(func(p): return asked[p]), [["questions"], ["questions"], ["questions"]], "no vote, straight to the questions")
+	t.eq(all[0].finish_here(), ERR_UNAVAILABLE, "only once")
+	for session in all:
+		session.answer_questions(ANSWERS.merged({"depended_on": ""}, true))
+	s.run(0.5)
+	var text := NightLog.report(folder + "Sam/" + logs()[0])
+	t.ok(text.contains("2 days finished"), "the report says how many:\n" + text)
+
+func test_carrying_on_after_finishing_early_asks_the_questions(t):
+	var all := lobby()
+	all[0].start_evening(1, CREW)
+	s.run(0.2)
+	play_days(all[0], 2)
+	all[0].finish_here()
+	s.run(0.5)
+	for session in all:
+		session.leave()
+	all[0].host({"name": "Sam"}, s._port)
+	t.eq([all[0].saved_days()[0].day, all[0].saved_days()[0].over], [3, true], "saved as over")
+	asked[all[0]].clear()
+	all[0].carry_on(1, 3)
+	s.run(0.5)
+	t.eq(asked[all[0]], ["questions"], "the questions, and still no vote")
+
+func test_not_while_a_day_is_being_played(t):
+	var all := lobby()
+	all[0].start_evening(1, CREW)
+	play_days(all[0], 1)
+	for session in all:
+		session.ask("ready", {"phase": "pause"})
+	s.wait_for(func(): return all[0].world.state.phase == "prep")
+	t.eq(all[0].finish_here(), ERR_UNAVAILABLE, "in the prep")
 
 
 # The log and the saves.
@@ -426,3 +503,39 @@ func test_a_save_that_will_not_open_is_mentioned(t):
 	t.eq(sam.skipped_days, [{"evening": 1, "day": 2, "why": "broken"}, {"evening": 1, "day": 3, "why": "old version"}], "and the others are named")
 	sam.saved_days()
 	t.eq(sam.skipped_days.size(), 2, "not twice")
+
+func test_the_host_hears_when_the_evening_is_not_being_kept(t):
+	var sam: Node = s.hosting()
+	var told := []
+	sam.keeping_changed.connect(func(is_kept): told.append(is_kept))
+	sam.start_evening(1, {"Sam": "cook"})
+	s.run(0.1)
+	var blocked := folder + "Sam/evening_1_day_2.save.new"
+	DirAccess.make_dir_absolute(blocked)
+	play_days(sam, 1)
+	t.eq(told, [false], "as soon as a save fails")
+	s.run(6.0)
+	t.eq(told, [false], "said once, however often it's tried")
+	DirAccess.remove_absolute(blocked)
+	s.run(6.0)
+	t.eq(told, [false, true], "and once it's fine again")
+
+func test_the_host_hears_when_the_log_will_not_write(t):
+	var sam: Node = s.hosting()
+	var told := []
+	sam.keeping_changed.connect(func(is_kept): told.append(is_kept))
+	sam.start_evening(1, {"Sam": "cook"})
+	s.run(0.1)
+	t.eq(told, [], "nothing wrong yet")
+	sam._log._file = null
+	var aside: String = sam._log.path + ".aside"
+	DirAccess.rename_absolute(sam._log.path, aside)
+	DirAccess.make_dir_absolute(sam._log.path)
+	sam.ask("ready", {"phase": "pause"})
+	s.run(6.0)
+	t.eq(told, [false], "nothing can be written to it, said once")
+	DirAccess.remove_absolute(sam._log.path)
+	DirAccess.rename_absolute(aside, sam._log.path)
+	s.run(6.0)
+	t.eq(told, [false, true], "until it's opened again")
+	t.eq(log_lines("did").size(), 1, "and nothing's lost")

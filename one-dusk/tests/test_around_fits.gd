@@ -106,7 +106,7 @@ func _check_playing(t, size: String) -> void:
 	var players := {}
 	for player in LONGEST:
 		players[player] = {"badge": "cook", "holding": null, "ready": player == LONGEST[0], "connected": player != LONGEST[5]}
-	await playing("pause", LONGEST, LONGEST[0], {"last_night": long_night(), "day": 2, "money": 12345, "players": players})
+	await playing("pause", LONGEST, LONGEST[0], {"last_night": long_night(), "day": 2, "money": 12345, "players": players, "awaited": LONGEST.slice(4)})
 	around._invite.show_addresses(PcAddresses.sorted(ADDRESSES))
 	await frames(3)
 	t.eq(around.showing, "pause", size)
@@ -116,6 +116,7 @@ func _check_the_end(t, size: String) -> void:
 	for me in [LONGEST[0], LONGEST[5]]:
 		await playing("pause", LONGEST, me, {"last_night": long_night(), "day": 4, "over": true})
 		await press("Next")
+		Session.now_due = PrivateAnswers.ANOTHER_DAY
 		for what in [PrivateAnswers.ANOTHER_DAY, ""]:
 			Session.now_asked = what
 			Session.asked.emit(what)
@@ -126,6 +127,7 @@ func _check_the_end(t, size: String) -> void:
 			await frames(3)
 			check(t, "%s result" % size)
 			await press("Righto" if another_day else "Next")
+		Session.now_due = PrivateAnswers.QUESTIONS
 		Session.now_asked = PrivateAnswers.QUESTIONS
 		Session.asked.emit(PrivateAnswers.QUESTIONS)
 		await frames(3)
@@ -142,14 +144,17 @@ func _check_the_end(t, size: String) -> void:
 	be(LONGEST, LONGEST[0])
 	await playing("pause", LONGEST, LONGEST[0], {"last_night": long_night(), "day": 4, "over": true})
 	await press("Next")
-	Session.everyone_finished.emit()
-	await frames(3)
-	t.eq(around.showing, "all_done", size)
-	check(t, size + " all done")
+	for who in [Session.EVERYONE_HERE, Session.EVERYONE]:
+		Session.finished_changed.emit(who)
+		await frames(3)
+		t.eq(around.showing, "here_done" if who == Session.EVERYONE_HERE else "all_done", size)
+		check(t, "%s %s done" % [size, who])
 
 func _check_menu_and_notices(t, size: String) -> void:
 	await playing("dusk", LONGEST, LONGEST[0])
 	around.press_esc()
+	around._menu._can_finish = true
+	around._menu._show_first()
 	for page in ["", "How to play", "Connections"]:
 		if page != "":
 			await press(page)
