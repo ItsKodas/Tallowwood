@@ -3,6 +3,18 @@
 Every release of Dusk One, newest first. Everyone playing together needs the same version, and the title screen says which
 one you've got.
 
+## 0.3.0 (not out yet)
+
+- Real buildings, with floors, walls you can walk between, and doors that open by themselves. Roofs, windows and lights
+  come next.
+- Make planks, bricks and your own hammer at a workbench.
+- Draw a building first, for free. Drag to draw it one by one, Shift and drag for a line, or Ctrl + Shift and drag for an
+  area. Everyone sees the plan, and anyone can build it, a piece at a time.
+- The bench says what your plans still need, and makes it in one click.
+- Plan anything else from the build menu too, when you don't have what it takes yet.
+- Walls near you drop down when you're inside.
+- Saves from earlier versions still open. Once you've played one here, older versions can't open it.
+
 ## 0.2.0 (not out yet)
 
 - Paths join up with each other, and with the gravel beside the highway.
