@@ -146,8 +146,22 @@ func test_the_mountains_keep_their_real_shapes(t):
 	t.eq(picture.get_size(), Vector2i(Peaks.LENGTH, Peaks.HIGH), "size")
 	for spot in [[200, 94, "Tibrogargan's top"], [178, 100, "the dip beside it"], [161, 100, "its other top"], [229, 118, "its shoulder"],
 			[129, 146, "its steep side"], [262, 145, "its other side"], [715, 118, "Beerwah's top"], [693, 137, "Beerwah's step"], [671, 153, "Beerwah's left"],
-			[755, 149, "Beerwah's right"], [881, 138, "Coonowrin's top"], [877, 141, "its left side"], [885, 141, "its right side"], [462, 163, "the ranges"]]:
+			[755, 149, "Beerwah's right"], [881, 138, "Coonowrin's top"], [462, 163, "the ranges"]]:
 		t.ok(absf(_top_of(picture, spot[0]) - spot[1]) < 4.0, "%s, at %s" % [spot[2], _top_of(picture, spot[0])])
+
+# From side to side, measured on the photo at three heights.
+func test_coonowrin_is_as_thick_as_it_really_is(t):
+	var picture := Peaks.picture()
+	for level in [[142, 8], [148, 14], [154, 17]]:
+		var wide := 0
+		for x in range(860, 902):
+			wide += 1 if _top_of(picture, x) <= level[0] else 0
+		t.ok(absf(wide - level[1]) < 3.0, "%d down it's %d, not %d" % [level[0], level[1], wide])
+
+func test_no_mountain_shows_twice_at_once(t):
+	for window in [[1280, 720], [1366, 705], [1366, 768], [1600, 900], [1920, 1009], [1920, 1080], [2560, 1361], [2560, 1440], [3440, 1440]]:
+		var wide := ceili(float(window[0]) / TitleView.size_of_each(Vector2(window[0], window[1])))
+		t.ok(wide < Peaks.LENGTH, "%s shows %d of %d" % [window, wide, Peaks.LENGTH])
 
 func test_there_is_always_a_mountain_to_see(t):
 	var picture := Peaks.picture()
