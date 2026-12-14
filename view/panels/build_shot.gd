@@ -1,0 +1,37 @@
+class_name BuildShot
+extends SubViewport
+
+# A little picture of something to build, seen the way it'll stand on the land.
+
+const CELLS := Vector2i(46, 34)
+
+static var kept := {}
+
+
+# Made once and kept by whoever asked first, so it needs somewhere in the tree to be drawn.
+static func of(what: String, holder: Node) -> Texture2D:
+	if not kept.has(what) or not is_instance_valid(kept[what]):
+		kept[what] = BuildShot.new(what)
+		holder.add_child(kept[what])
+	return kept[what].get_texture()
+
+
+func _init(what: String) -> void:
+	own_world_3d = true
+	transparent_bg = true
+	size = CELLS
+	render_target_update_mode = SubViewport.UPDATE_ONCE
+	var shape := MeshInstance3D.new()
+	shape.mesh = BuildLook.mesh(what, 5 if what in BuildLook.JOINED else 0)
+	shape.material_override = Blocks.vivid()
+	var box := shape.mesh.get_aabb()
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.basis = Iso.camera_basis()
+	# As big as fits, whatever its shape.
+	var seen := Transform3D(camera.basis.inverse(), Vector3.ZERO) * box
+	camera.size = maxf(seen.size.y, seen.size.x * CELLS.y / CELLS.x) * 1.12
+	camera.position = box.get_center() + camera.basis.z * 20.0
+	for part in [shape, camera]:
+		add_child(part)
+	Stage.light_figure(self)

@@ -1,0 +1,53 @@
+class_name Guide
+extends Control
+
+# One line under the clock with the next thing worth doing, until the first driver has paid. It's worked out from the
+# land itself, so it's the same for everyone and right for anyone who joins late.
+
+const GAP := 8.0
+
+var _note := ChunkyButton.new([])
+
+
+func _init() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_note)
+
+
+# The next step, in parts as for Brush, or [] once there's nothing left to explain.
+static func next(state: Dictionary) -> Array:
+	var builds: Array = state.builds.values()
+	var storage := builds.filter(func(build): return build.has("slots"))
+	var signs := builds.filter(func(build): return build.has("sells"))
+	if state.money > 0:
+		return []
+	if storage.is_empty():
+		var wood: int = state.people.values().reduce(func(sum, person): return sum + Bag.count(person.bar, "wood"), 0)
+		if wood == 0:
+			return [{"key": "WASD"}, {"words": "Walk to a tree, then hold the mouse on it to cut it down"}]
+		if wood < Things.BUILDS.crate.cost.wood:
+			return [{"icon": "axe"}, {"words": "Cut down more trees: %d of %d wood for a crate" % [wood, Things.BUILDS.crate.cost.wood]}]
+		return [{"icon": "crate"}, {"words": "Build a crate"}, {"key": "E"}]
+	if builds.any(func(build): return build.left > 0):
+		return [{"icon": "hammer"}, {"words": "Finish what you're building"}]
+	if storage.all(func(build): return Bag.is_empty(build.slots)):
+		return [{"icon": "crate"}, {"words": "Put something in the crate"}, {"key": "F"}]
+	if signs.is_empty():
+		return [{"icon": "sign"}, {"words": "Build a sign beside the highway"}, {"key": "E"}]
+	if signs.all(func(build): return build.sells.is_empty()):
+		return [{"icon": "sign"}, {"words": "Choose what to sell at the sign"}, {"key": "F"}]
+	if Homestead.on_offer(state).is_empty():
+		return [{"icon": "crate"}, {"words": "Put what's on the sign in storage near it"}]
+	return [{"icon": "ute"}, {"words": "Keep gathering. Drivers will stop."}]
+
+
+func show_state(state: Dictionary, corner: Rect2) -> void:
+	var parts := next(state)
+	_note.visible = not parts.is_empty()
+	if _note.parts != parts:
+		_note.parts = parts
+	# Every time, because the window may have changed too.
+	_note.reset_size()
+	_note.position = Vector2(corner.position.x, corner.end.y + GAP)

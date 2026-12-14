@@ -1,0 +1,132 @@
+class_name Sparks
+extends RefCounted
+
+# Small moving things made of little cubes: flames, embers and chips. And the soft glow around a light.
+
+
+static func flames(width: float) -> CPUParticles3D:
+	var out := _cubes(26, 0.55, 0.26, width)
+	out.direction = Vector3.UP
+	out.spread = 8.0
+	out.initial_velocity_min = 0.9
+	out.initial_velocity_max = 1.9
+	out.color_ramp = _ramp([Color("fff3c4"), Color("fdd97a"), Color("f58f34"), Color("c4432b", 0.0)])
+	return out
+
+
+static func embers(width: float) -> CPUParticles3D:
+	var out := _cubes(7, 1.3, 0.07, width)
+	out.direction = Vector3.UP
+	out.spread = 25.0
+	out.initial_velocity_min = 0.5
+	out.initial_velocity_max = 1.1
+	out.color_ramp = _ramp([Color("fdd97a"), Color("f58f34"), Color("c4432b", 0.0)])
+	return out
+
+
+# Off whatever's just been hit, once.
+static func chips(color: Color) -> CPUParticles3D:
+	var out := _cubes(9, 0.5, 0.12, 0.12)
+	out.one_shot = true
+	out.explosiveness = 1.0
+	out.direction = Vector3.UP
+	out.spread = 60.0
+	out.gravity = Vector3.DOWN * 9.0
+	out.initial_velocity_min = 1.6
+	out.initial_velocity_max = 3.2
+	out.color = color
+	return out
+
+
+# One that stays put, for FirstLook. Particles take a few frames to turn up, so they can't be drawn right away.
+static func still() -> MultiMeshInstance3D:
+	var out := MultiMeshInstance3D.new()
+	out.multimesh = MultiMesh.new()
+	out.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	out.multimesh.use_colors = true
+	out.multimesh.use_custom_data = true
+	out.multimesh.mesh = _cube(0.2)
+	out.multimesh.instance_count = 1
+	out.multimesh.set_instance_color(0, Color.WHITE)
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return out
+
+
+# A round patch of light that faces the camera.
+static func glow(color: Color, size: float) -> MeshInstance3D:
+	var out := MeshInstance3D.new()
+	out.mesh = QuadMesh.new()
+	(out.mesh as QuadMesh).size = Vector2.ONE * size
+	out.material_override = Blocks.keep("glow %s" % color, _glowing.bind(color))
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return out
+
+
+static func _cubes(amount: int, seconds: float, size: float, width: float) -> CPUParticles3D:
+	var out := CPUParticles3D.new()
+	out.mesh = _cube(size)
+	out.amount = amount
+	out.lifetime = seconds
+	out.gravity = Vector3.ZERO
+	out.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	out.emission_box_extents = Vector3(width, 0.02, width)
+	out.scale_amount_curve = _curve(1.0, 0.25)
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.emitting = false
+	return out
+
+
+static func _cube(size: float) -> BoxMesh:
+	var out := BoxMesh.new()
+	out.size = Vector3.ONE * size
+	out.material = Blocks.keep("see-through", _see_through)
+	return out
+
+
+static func _glowing(color: Color) -> StandardMaterial3D:
+	var out := StandardMaterial3D.new()
+	out.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	out.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	out.albedo_texture = _round_fade()
+	out.albedo_color = color
+	out.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	out.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	return out
+
+
+static func _see_through() -> StandardMaterial3D:
+	var out := StandardMaterial3D.new()
+	out.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	out.vertex_color_use_as_albedo = true
+	out.vertex_color_is_srgb = true
+	return out
+
+
+static func _round_fade() -> GradientTexture2D:
+	var out := GradientTexture2D.new()
+	out.fill = GradientTexture2D.FILL_RADIAL
+	out.fill_from = Vector2(0.5, 0.5)
+	out.fill_to = Vector2(1.0, 0.5)
+	out.gradient = Gradient.new()
+	out.gradient.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	out.gradient.colors = PackedColorArray([Color.WHITE, Color(0.35, 0.35, 0.35), Color.BLACK])
+	return out
+
+
+static func _ramp(colors: Array) -> Gradient:
+	var out := Gradient.new()
+	var offsets := PackedFloat32Array()
+	for i in colors.size():
+		offsets.append(i / float(colors.size() - 1))
+	out.offsets = offsets
+	out.colors = PackedColorArray(colors)
+	return out
+
+
+static func _curve(from: float, to: float) -> Curve:
+	var out := Curve.new()
+	out.max_value = maxf(maxf(from, to), 1.0)
+	out.add_point(Vector2(0.0, from))
+	out.add_point(Vector2(1.0, to))
+	return out

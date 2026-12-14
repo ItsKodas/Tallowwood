@@ -1,0 +1,133 @@
+extends "res://tests/helper.gd"
+
+
+# Runs the road, with nobody asleep and no day ending.
+func drive(seconds: float) -> void:
+	for i in int(seconds / 0.05):
+		land.traffic.step(0.05)
+
+
+# A crate and a sign. Nobody else drives past unless they're added. Gives the crate's id.
+func open_up(sells: Array, stock: Dictionary) -> int:
+	start()
+	clear_land()
+	land.traffic._until_next = [1e9, 1e9]
+	var crate := build(SAM, "crate", Vector2i(24, 3))
+	give(SAM, stock)
+	land.request(SAM, "store_all", {"id": crate})
+	var sign := build(SAM, "sign", Vector2i(20, 1))
+	land.request(SAM, "paint", {"id": sign, "sells": sells})
+	return crate
+
+
+func test_nobody_stops_without_a_sign(t):
+	start()
+	land.traffic._until_next = [1e9, 1e9]
+	for i in 12:
+		land.traffic.add(true, "car", ["wood"])
+		drive(5.0)
+	t.eq(land.today.stopped, 0, "")
+
+
+func test_someone_stops_buys_and_leaves(t):
+	var crate := open_up(["wood"], {"wood": 10})
+	var car := land.traffic.add(true, "car", ["wood"])
+	car.many = 4
+	drive(60.0)
+	t.eq(land.state.money, 16, "four at 4 each")
+	t.eq(Bag.count(land.state.builds[crate].slots, "wood"), 6, "taken out of the crate")
+	t.eq(land.today.sold, {"wood": {"many": 4, "paid": 16}}, "")
+	t.eq([land.traffic.vehicles.size(), land.traffic.shoppers.size()], [0, 0], "and drove off")
+
+
+func test_only_for_what_is_on_the_sign_and_in_stock(t):
+	open_up(["wood", "stone"], {"stone": 3, "flowers": 5})
+	for wants in [["wood"], ["flowers"], ["gravel"]]:
+		land.traffic.add(true, "car", wants)
+		drive(40.0)
+		t.eq(land.today.stopped, 0, "nobody for %s" % wants[0])
+	land.traffic.add(true, "car", ["wood", "stone"])
+	drive(60.0)
+	t.eq(land.today.sold.keys(), ["stone"], "stone, though")
+
+
+func test_a_full_layby_means_they_drive_on(t):
+	open_up(["wood"], {"wood": 80})
+	for i in 7:
+		land.traffic.add(true, "car", ["wood"])
+		drive(1.6)
+	drive(120.0)
+	t.ok(land.today.no_space > 0, "%d had nowhere to stop" % land.today.no_space)
+	t.eq(land.today.stopped + land.today.no_space, 7, "everyone did one or the other")
+
+
+func test_walled_off_goods_are_not_sold(t):
+	open_up(["wood"], {"wood": 10})
+	for cell in Plot.cells(Rect2i(23, 2, 3, 3)):
+		if cell != Vector2i(24, 3):
+			grow(cell, "rock")
+	land.traffic.add(true, "car", ["wood"])
+	drive(60.0)
+	t.eq([land.state.money, land.today.no_way], [0, 1], "couldn't get to it")
+	t.eq(land.traffic.vehicles.size(), 0, "and left")
+
+
+func test_taking_the_storage_away_while_someone_shops(t):
+	var crate := open_up(["wood"], {"wood": 10})
+	land.traffic.add(true, "car", ["wood"])
+	while land.traffic.shoppers.is_empty():
+		drive(0.1)
+	land.change({"do": "build", "id": crate, "build": null})
+	drive(60.0)
+	t.eq([land.state.money, land.traffic.vehicles.size()], [0, 0], "they leave with nothing")
+
+
+# However busy it gets, nobody's stuck and no two park in one place.
+func test_a_busy_dusk(t):
+	var crate := open_up(["wood", "stone", "grass"], {"wood": 40})
+	var full := [{"item": "wood", "count": 20}, {"item": "stone", "count": 20}, {"item": "grass", "count": 20}, null]
+	land.traffic._until_next = [0.0, 0.0]
+	land.state.hour = 18.5
+	var most := 0
+	var is_apart := true
+	for i in 6000:
+		land.traffic.step(0.05)
+		most = maxi(most, land.traffic.vehicles.size())
+		if i % 400 == 0:
+			land._set_build(crate, {"slots": full.duplicate(true)})
+		var parked := land.traffic.vehicles.filter(func(one): return one.doing == Traffic.PARKED)
+		for a in parked:
+			for b in parked:
+				is_apart = is_apart and (a.id == b.id or absf(a.x - b.x) > (Traffic.LENGTHS[a.kind] + Traffic.LENGTHS[b.kind]) / 2.0 + 1.0)
+	t.ok(is_apart, "room between everyone parked")
+	t.ok(land.today.stopped >= 10 and land.today.stopped <= 45, "%d stopped in 5 hours of dusk, %d had no room" % [land.today.stopped, land.today.no_space])
+	t.ok(most < 24, "%d at once" % most)
+	land.traffic._until_next = [1e9, 1e9]
+	drive(120.0)
+	t.eq([land.traffic.vehicles.size(), land.traffic.shoppers.size()], [0, 0], "the road empties")
+
+
+func test_dusk_is_busiest(t):
+	var busiest := 0.0
+	for i in 81:
+		busiest = maxf(busiest, Day.traffic(6.0 + i * 0.25))
+	t.eq(Day.traffic(18.5), busiest, "")
+	var hours := [6.0, 12.5, 18.34, 24.0, 25.99]
+	t.eq(hours.map(Day.words), ["6:00 am", "12:30 pm", "6:15 pm", "12:00 am", "1:45 am"], "")
+
+
+# Wherever the sign is, the road keeps moving through a long dusk.
+func test_no_sign_jams_the_highway(t):
+	for x in Plot.SIZE.x - 1:
+		start()
+		clear_land()
+		land.stand(SAM, Vector2(clampi(x, 3, 40) + 0.5, 5.5))
+		var crate := build(SAM, "crate", Vector2i(clampi(x, 3, 40), 3))
+		land._set_build(crate, {"slots": [{"item": "wood", "count": 9999}, {"item": "stone", "count": 9999}, null, null]})
+		var sign: int = land.state.next_id
+		land.change({"do": "build", "id": sign, "build": {"what": "sign", "cell": Vector2i(x, 0), "turn": 0, "left": 0, "sells": ["wood", "stone"]}})
+		land.state.hour = 18.5
+		land.traffic._luck.seed = x
+		drive(600.0)
+		land.take_changes()
+		t.ok(land.traffic.vehicles.size() < 40, "a sign at %d: %d vehicles on the road" % [x, land.traffic.vehicles.size()])

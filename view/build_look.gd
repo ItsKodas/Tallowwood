@@ -1,0 +1,161 @@
+class_name BuildLook
+extends RefCounted
+
+# What can be built, as shapes. The middle of its cells is 0, 0 and its front faces the highway before it's turned.
+
+# Which neighbours a fence or a wall joins up with, as bits of a number.
+const JOINS := {Vector2i.RIGHT: 1, Vector2i.DOWN: 2, Vector2i.LEFT: 4, Vector2i.UP: 8}
+const JOINED := ["fence", "wall"]
+
+
+static func mesh(what: String, joins := 0) -> Mesh:
+	return Blocks.keep("build %s %d" % [what, joins], func(): return _make(what, joins).mesh())
+
+
+# Turned the way the build is, with its middle in the middle of its cells.
+static func standing(what: String, cell: Vector2i, turn: int) -> Transform3D:
+	var middle := Plot.middle(Rect2i(cell, Plot.size_of(what, turn)))
+	return Transform3D(Basis(Vector3.UP, -turn * PI / 2.0), Vector3(middle.x, 0.0, middle.y))
+
+
+# The room each slot's goods have.
+static func spaces(what: String) -> Array[AABB]:
+	var out: Array[AABB] = []
+	match what:
+		"crate":
+			for z in 2:
+				for x in 2:
+					out.append(AABB(Vector3(-0.38 + x * 0.39, 0.1, -0.38 + z * 0.39), Vector3(0.36, 0.62, 0.36)))
+		"wood_rack":
+			for x in 4:
+				out.append(AABB(Vector3(-0.88 + x * 0.445, 0.14, -0.36), Vector3(0.42, 1.0, 0.72)))
+		"bay":
+			for x in 4:
+				out.append(AABB(Vector3(-0.86 + x * 0.435, 0.02, -0.4), Vector3(0.42, 0.72, 0.76)))
+		"shelves":
+			for y in 4:
+				for x in 2:
+					out.append(AABB(Vector3(-0.88 + x * 0.9, 0.16 + y * 0.46, -0.3), Vector3(0.84, 0.34, 0.56)))
+	return out
+
+
+static func contents(what: String, slots: Array) -> Mesh:
+	var blocks := Blocks.new()
+	var room := spaces(what)
+	for i in slots.size():
+		if slots[i] != null:
+			GoodsLook.pile(blocks, slots[i].item, slots[i].count, room[i])
+	return blocks.mesh(Blocks.vivid())
+
+
+static func _make(what: String, joins: int) -> Blocks:
+	var blocks := Blocks.new()
+	match what:
+		"crate":
+			_crate(blocks)
+		"wood_rack":
+			for x in [-0.95, 0.95]:
+				for z in [-0.36, 0.36]:
+					blocks.box(Vector3(x, 0.6, z), Vector3(0.09, 1.2, 0.09), Paint.TIMBER)
+				blocks.box(Vector3(x, 1.14, 0.0), Vector3(0.07, 0.07, 0.7), Paint.TIMBER_SHADE)
+			for z in [-0.28, 0.28]:
+				blocks.box(Vector3(0.0, 0.08, z), Vector3(1.9, 0.1, 0.12), Paint.TIMBER)
+		"bay":
+			for y in 3:
+				blocks.box(Vector3(0.0, 0.14 + y * 0.26, 0.44), Vector3(1.94, 0.23, 0.1), Paint.TIMBER if y % 2 == 0 else Paint.TIMBER_SHADE)
+				for x in [-0.93, 0.93]:
+					blocks.box(Vector3(x, 0.14 + y * 0.26 - 0.05 * y, 0.02), Vector3(0.1, 0.23, 0.84), Paint.TIMBER_SHADE if y % 2 == 0 else Paint.TIMBER)
+		"shelves":
+			for x in [-0.94, 0.94]:
+				for z in [-0.34, 0.34]:
+					blocks.box(Vector3(x, 1.0, z), Vector3(0.08, 2.0, 0.08), Paint.TIMBER_SHADE)
+			for y in 5:
+				blocks.box(Vector3(0.0, 0.12 + y * 0.46, 0.0), Vector3(1.92, 0.06, 0.72), Paint.SLATS if y < 4 else Paint.SLATS_SHADE)
+			blocks.box(Vector3(0.0, 1.0, 0.36), Vector3(1.9, 1.9, 0.03), Paint.TIMBER)
+		"sign":
+			for x in [-0.7, 0.7]:
+				blocks.box(Vector3(x, 0.95, 0.06), Vector3(0.13, 1.9, 0.13), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 1.45, -0.04), Vector3(2.0, 0.96, 0.08), Paint.TIMBER_SHADE)
+			blocks.box(Vector3(0.0, 1.45, -0.09), Vector3(1.86, 0.82, 0.04), Paint.CHINA)
+			for x in 7:
+				blocks.lump(Vector3(-0.9 + x * 0.3, 1.97, -0.06), Vector3.ONE * 0.12, Blocks.lamp(Paint.LAMP), 5)
+		"swag":
+			blocks.box(Vector3(0.0, 0.08, 0.0), Vector3(0.82, 0.14, 1.84), Paint.CANVAS)
+			blocks.box(Vector3(0.0, 0.17, 0.22), Vector3(0.74, 0.08, 1.34), Paint.CANVAS.lightened(0.16))
+			blocks.box(Vector3(0.0, 0.2, -0.66), Vector3(0.56, 0.12, 0.32), Paint.CHINA)
+		"bed":
+			blocks.box(Vector3(0.0, 0.24, 0.0), Vector3(0.9, 0.16, 1.9), Paint.SLATS_SHADE)
+			for x in [-0.4, 0.4]:
+				for z in [-0.9, 0.9]:
+					blocks.box(Vector3(x, 0.3, z), Vector3(0.1, 0.6, 0.1), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 0.58, -0.93), Vector3(0.9, 0.5, 0.08), Paint.SLATS)
+			blocks.box(Vector3(0.0, 0.38, 0.0), Vector3(0.82, 0.14, 1.78), Paint.CHINA)
+			blocks.box(Vector3(0.0, 0.45, 0.28), Vector3(0.88, 0.1, 1.24), Paint.BLANKET)
+			blocks.box(Vector3(0.0, 0.5, -0.64), Vector3(0.6, 0.12, 0.34), Color.WHITE)
+		"gravel_path":
+			blocks.box(Vector3(0.0, 0.01, 0.0), Vector3(1.0, 0.03, 1.0), Color("b9a891"))
+			for i in 9:
+				var spot := Vector2(fposmod(i * 0.37, 0.9) - 0.45, fposmod(i * 0.61, 0.9) - 0.45)
+				blocks.box(Vector3(spot.x, 0.03, spot.y), Vector3(0.13, 0.02, 0.11), Paint.STONES[i % 3].lightened(0.12))
+		"stone_path":
+			for spot in [Vector4(-0.25, -0.24, 0.44, 0.42), Vector4(0.25, -0.27, 0.42, 0.38), Vector4(-0.27, 0.25, 0.38, 0.42), Vector4(0.22, 0.22, 0.48, 0.46)]:
+				blocks.box(Vector3(spot.x, 0.03, spot.y), Vector3(spot.z, 0.07, spot.w), Paint.STONES[1 if spot.x < 0.0 else 0])
+		"deck":
+			for i in 4:
+				blocks.box(Vector3(0.0, 0.05, -0.375 + i * 0.25), Vector3(1.0, 0.1, 0.22), Paint.SLATS if i % 2 == 0 else Paint.SLATS_SHADE)
+		"fence":
+			blocks.box(Vector3(0.0, 0.42, 0.0), Vector3(0.14, 0.84, 0.14), Paint.TIMBER)
+			_join(joins, func(middle: Vector3, size: Vector3) -> void:
+				for y in [0.34, 0.66]:
+					blocks.box(middle + Vector3.UP * y, size + Vector3(0.0, 0.09, 0.0), Paint.SLATS), 0.07)
+		"wall":
+			blocks.box(Vector3(0.0, 0.33, 0.0), Vector3(0.5, 0.66, 0.5), Paint.STONES[0])
+			blocks.box(Vector3(0.0, 0.69, 0.0), Vector3(0.56, 0.1, 0.56), Paint.STONES[1])
+			_join(joins, func(middle: Vector3, size: Vector3) -> void:
+				blocks.box(middle + Vector3.UP * 0.15, size + Vector3(0.0, 0.3, 0.0), Paint.STONES[2])
+				blocks.box(middle + Vector3.UP * 0.44, size + Vector3(0.0, 0.28, 0.0), Paint.STONES[1]), 0.36)
+		"campfire":
+			for i in 8:
+				var around := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8.0) * 0.36
+				blocks.lump(around + Vector3.UP * 0.08, Vector3(0.24, 0.2, 0.22), Paint.STONES[i % 3], 6)
+			for i in 3:
+				blocks.tube(Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 3.0) * 0.24 + Vector3.UP * 0.04, 0.46, 0.06, 0.05, Paint.BARK, 6, Basis(Vector3.UP, i * TAU / 3.0) * Basis(Vector3.RIGHT, 0.75))
+		"lantern":
+			blocks.box(Vector3(0.0, 0.9, 0.0), Vector3(0.13, 1.8, 0.13), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 1.72, -0.16), Vector3(0.09, 0.09, 0.4), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 1.48, -0.3), Vector3(0.22, 0.28, 0.22), Blocks.lamp(Paint.LAMP))
+			blocks.box(Vector3(0.0, 1.64, -0.3), Vector3(0.28, 0.06, 0.28), Paint.IRON)
+		"bench":
+			blocks.box(Vector3(0.0, 0.36, -0.06), Vector3(1.8, 0.08, 0.46), Paint.SLATS)
+			blocks.box(Vector3(0.0, 0.68, 0.2), Vector3(1.8, 0.26, 0.07), Paint.SLATS)
+			for x in [-0.76, 0.76]:
+				blocks.box(Vector3(x, 0.17, -0.04), Vector3(0.1, 0.34, 0.4), Paint.TIMBER)
+				blocks.box(Vector3(x, 0.5, 0.2), Vector3(0.1, 0.6, 0.08), Paint.TIMBER)
+		"planter":
+			blocks.box(Vector3(0.0, 0.18, 0.0), Vector3(0.9, 0.36, 0.6), Paint.SLATS_SHADE)
+			blocks.box(Vector3(0.0, 0.36, 0.0), Vector3(0.8, 0.04, 0.5), Paint.TIMBER_SHADE)
+			for i in 10:
+				var foot := Vector3(-0.34 + (i % 5) * 0.17, 0.36, -0.12 + (i / 5) * 0.24)
+				blocks.lump(foot + Vector3.UP * 0.07, Vector3(0.2, 0.14, 0.2), Paint.STALK, 5)
+				blocks.lump(foot + Vector3.UP * (0.2 + 0.06 * (i % 3)), Vector3.ONE * 0.15, Paint.FLOWERS[i % 4], 5)
+	return blocks
+
+
+static func _crate(blocks: Blocks) -> void:
+	blocks.box(Vector3(0.0, 0.05, 0.0), Vector3(0.84, 0.08, 0.84), Paint.SLATS_SHADE)
+	for y in 2:
+		for side in [-0.43, 0.43]:
+			blocks.box(Vector3(0.0, 0.18 + y * 0.24, side), Vector3(0.92, 0.19, 0.05), Paint.SLATS)
+			blocks.box(Vector3(side, 0.18 + y * 0.24, 0.0), Vector3(0.05, 0.19, 0.84), Paint.SLATS_SHADE)
+	for x in [-0.42, 0.42]:
+		for z in [-0.42, 0.42]:
+			blocks.box(Vector3(x, 0.28, z), Vector3(0.1, 0.56, 0.1), Paint.TIMBER)
+
+
+# On its own it runs along the x axis. part is given the middle and the size of each piece, flat on the ground.
+static func _join(joins: int, part: Callable, thick: float) -> void:
+	var sides := joins if joins != 0 else 5
+	for side: Vector2i in JOINS:
+		if sides & JOINS[side]:
+			var along := Vector3(side.x, 0.0, side.y)
+			part.call(along * 0.25, along.abs() * 0.5 + Vector3(thick, 0.0, thick) * (Vector3.ONE - along.abs()))

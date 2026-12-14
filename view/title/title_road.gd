@@ -1,0 +1,152 @@
+class_name TitleRoad
+extends SubViewport
+
+# The highway along the bottom of the title screen, with everyone driving home. Traffic keeps left, so the near lane
+# goes left across the screen. The world slides past the camera, as if we're driving along beside it. There's no
+# perspective, so everything on the ground moves by the same whole number of small pixels and the grass doesn't flicker.
+
+const LANES := [0.95, 2.65]
+const NEAR_LANE := 0
+# How fast the ground goes by, and how fast each lane does on top of or against that.
+const OUR_SPEED := 1.3
+const SPEEDS := [4.6, 2.9]
+const TILT := 0.38
+const AWAY := 13.0
+# How many units of the map the picture is from top to bottom.
+const HIGH := 5.53
+const LOOKS_AT := Vector3(0.0, 0.9, 0.5)
+const GROUND := Rect2(-60.0, -5.0, 120.0, 10.4)
+# The roadside starts again after this far.
+const STRETCH := 24.0
+# So the paint on the road never jumps. A whole number of stretches and dashes.
+const ROUND_AGAIN := 2400.0
+# As they look in this light, because blades this thin only ever catch it by accident.
+const TUFTS := [Color("4b6147"), Color("2c6b4d"), Color("6d7c50"), Color("32483f")]
+
+var traffic := TitleTraffic.new(SPEEDS)
+var gone := 0.0
+
+var _ground := ShaderMaterial.new()
+var _roadside := Node3D.new()
+var _camera := Camera3D.new()
+var _vehicles := {}
+var _lamps := 0.0
+
+
+func _init(light: Dictionary) -> void:
+	own_world_3d = true
+	transparent_bg = true
+	positional_shadow_atlas_size = 0
+	render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_lamps = light.lamps
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.size = HIGH
+	_camera.far = 60.0
+	_camera.basis = Basis.looking_at(Vector3(0.0, -sin(TILT), cos(TILT)))
+	_camera.position = LOOKS_AT + _camera.basis.z * AWAY
+	add_child(_camera)
+	TitleLight.add_to(self, light, Vector3(-0.75, 0.42, 0.5), Vector3(0.3, -0.5, 1.0), 2.1)
+	_add_ground()
+	_add_roadside()
+
+
+func show_size(cells: Vector2i) -> void:
+	size = cells
+	if traffic.lanes[NEAR_LANE].is_empty():
+		traffic.fill(width())
+	step(0.0)
+
+
+func parts() -> Array:
+	return get_children().filter(func(part): return part is VisualInstance3D or part is VehicleLook or part == _roadside)
+
+
+# How much of the road is showing.
+func width() -> float:
+	return HIGH * size.x / size.y
+
+
+# How many small pixels a unit of the map is.
+func each_unit() -> float:
+	return size.y / HIGH
+
+
+func step(seconds: float) -> void:
+	gone = fposmod(gone + OUR_SPEED * seconds, ROUND_AGAIN)
+	var snapped_gone := snappedf(gone, 1.0 / each_unit())
+	_ground.set_shader_parameter("gone", snapped_gone)
+	_roadside.position.x = fposmod(snapped_gone, STRETCH)
+	traffic.step(seconds, width())
+	var seen := {}
+	for lane in traffic.lanes.size():
+		for vehicle in traffic.lanes[lane]:
+			seen[vehicle.number] = true
+			if not _vehicles.has(vehicle.number):
+				_vehicles[vehicle.number] = _make(vehicle, lane)
+			var across := snappedf(vehicle.at - width() / 2.0, 1.0 / each_unit())
+			_vehicles[vehicle.number].position.x = across if lane == NEAR_LANE else -across
+	for number in _vehicles.keys():
+		if not seen.has(number):
+			_vehicles[number].queue_free()
+			_vehicles.erase(number)
+
+
+# Everyone shows the side with the windows on it. The far lane is the same thing in a mirror.
+func _make(vehicle: Dictionary, lane: int) -> VehicleLook:
+	var out := VehicleLook.new({"id": vehicle.id, "kind": vehicle.kind, "squares": TitleTraffic.LENGTHS[vehicle.kind], "col": false, "loose": false})
+	out.show_loose(false)
+	out.shine(_lamps)
+	out.position.z = LANES[lane]
+	out.scale.x = 1.0 if lane == NEAR_LANE else -1.0
+	add_child(out)
+	return out
+
+
+func _add_ground() -> void:
+	_ground.shader = preload("res://view/title/title_road.gdshader")
+	var colors := {"tar": "55505c", "paint": "fbf3e2", "gravel": "8c7d68", "grass": "3f8050", "dry_grass": "7fa05a"}
+	for part in colors:
+		_ground.set_shader_parameter(part, Color(colors[part]))
+	var plane := PlaneMesh.new()
+	plane.size = GROUND.size
+	plane.material = _ground
+	var node := MeshInstance3D.new()
+	node.mesh = plane
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.position = Vector3(GROUND.get_center().x, 0.0, GROUND.get_center().y)
+	add_child(node)
+
+
+# Grass along both verges and guide posts with red reflectors, in a stretch that's repeated.
+func _add_roadside() -> void:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 1
+	var grass := Blocks.new()
+	for i in 190:
+		_tuft(grass, Vector3(STRETCH * i / 190.0, 0.0, GROUND.end.y - luck.randf_range(0.0, 0.5)), luck, 1.0)
+	for i in 70:
+		_tuft(grass, Vector3(luck.randf() * STRETCH, 0.0, luck.randf_range(4.4, 5.1)), luck, 0.8)
+	for i in 60:
+		_tuft(grass, Vector3(luck.randf() * STRETCH, 0.0, luck.randf_range(-3.2, -0.7)), luck, 0.7)
+	var posts := Blocks.new()
+	for i in 4:
+		for side in [[-0.45, -0.07], [4.1, -0.07]]:
+			var foot := Vector3(STRETCH * (i + 0.5) / 4.0, 0.0, side[0])
+			posts.box(foot + Vector3.UP * 0.32, Vector3(0.1, 0.64, 0.1), Paint.POST)
+			posts.box(foot + Vector3(0.0, 0.52, side[1]), Vector3(0.1, 0.12, 0.04), Blocks.lamp(Color("d94a3d")))
+	var meshes := [grass.mesh(Blocks.bright()), posts.mesh()]
+	for i in range(-3, 3):
+		for mesh in meshes:
+			var node := MeshInstance3D.new()
+			node.mesh = mesh
+			node.position.x = i * STRETCH
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_roadside.add_child(node)
+	add_child(_roadside)
+
+
+static func _tuft(blocks: Blocks, spot: Vector3, luck: RandomNumberGenerator, size: float) -> void:
+	var color: Color = TUFTS[luck.randi() % TUFTS.size()]
+	for i in 3:
+		var lean := Basis(Vector3(luck.randf() - 0.5, 0.0, luck.randf() - 0.5).normalized(), 0.45)
+		blocks.tube(spot + Vector3(luck.randf() * 0.2, 0.0, luck.randf() * 0.2), luck.randf_range(0.2, 0.5) * size, 0.09, 0.01, color, 3, lean)

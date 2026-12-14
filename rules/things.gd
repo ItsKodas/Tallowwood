@@ -1,0 +1,89 @@
+class_name Things
+extends RefCounted
+
+# What everything is: goods, tools, what grows on the land, and what can be built. Names in here are never changed once
+# a save could have them.
+
+const AXE := "axe"
+const PICKAXE := "pickaxe"
+const SCYTHE := "scythe"
+const TOOLS := [AXE, PICKAXE, SCYTHE]
+const STACK := 20
+const BAR := 9
+
+# on_sign is what the highway reads. price is for one.
+const ITEMS := {
+	"axe": {"name": "Axe"},
+	"pickaxe": {"name": "Pickaxe"},
+	"scythe": {"name": "Scythe"},
+	"wood": {"name": "Wood", "on_sign": "Firewood", "price": 4},
+	"sticks": {"name": "Sticks", "on_sign": "Kindling", "price": 2},
+	"stone": {"name": "Stone", "on_sign": "Stone", "price": 5},
+	"gravel": {"name": "Gravel", "on_sign": "Gravel", "price": 3},
+	"grass": {"name": "Grass", "on_sign": "Cut grass", "price": 1},
+	"flowers": {"name": "Flowers", "on_sign": "Flowers", "price": 3},
+}
+const GOODS := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
+
+# tools are the ones that work on it, best first. is_solid means nobody walks through it.
+const WILD := {
+	"gum": {"name": "Gum tree", "tools": [AXE], "hits": 8, "gives": {"wood": 4, "sticks": 1}, "is_solid": true},
+	"wattle": {"name": "Wattle", "tools": [AXE], "hits": 5, "gives": {"wood": 2, "sticks": 2}, "is_solid": true},
+	"sapling": {"name": "Sapling", "tools": [AXE, SCYTHE], "hits": 1, "gives": {"sticks": 1}, "is_solid": false},
+	"log": {"name": "Fallen log", "tools": [AXE], "hits": 4, "gives": {"wood": 3}, "is_solid": true},
+	"bush": {"name": "Bush", "tools": [AXE, SCYTHE], "hits": 2, "gives": {"sticks": 2}, "is_solid": true},
+	"grass": {"name": "Long grass", "tools": [SCYTHE], "hits": 1, "gives": {"grass": 1}, "is_solid": false},
+	"weeds": {"name": "Weeds", "tools": [SCYTHE], "hits": 1, "gives": {"grass": 1}, "is_solid": false},
+	"flowers": {"name": "Wildflowers", "tools": [SCYTHE], "hits": 1, "gives": {"flowers": 1}, "is_solid": false},
+	"rock": {"name": "Rocks", "tools": [PICKAXE], "hits": 3, "gives": {"gravel": 2}, "is_solid": true},
+	"boulder": {"name": "Boulder", "tools": [PICKAXE], "hits": 8, "gives": {"stone": 3, "gravel": 2}, "is_solid": true},
+}
+
+const CATEGORIES := ["Storage", "Selling", "Sleeping", "Ground", "Fences", "Comforts"]
+# size is across and deep, before turning. hits is how much hammering it takes. slots and only are for storage.
+const BUILDS := {
+	"crate": {"name": "Crate", "in": "Storage", "cost": {"wood": 6}, "hits": 3, "size": Vector2i(1, 1), "slots": 4,
+		"about": "Four stacks of anything."},
+	"wood_rack": {"name": "Wood rack", "in": "Storage", "cost": {"wood": 4, "sticks": 4}, "hits": 3, "size": Vector2i(2, 1), "slots": 4,
+		"only": ["wood", "sticks"], "about": "Four stacks of wood or sticks."},
+	"bay": {"name": "Stone bay", "in": "Storage", "cost": {"wood": 4, "stone": 2}, "hits": 3, "size": Vector2i(2, 1), "slots": 4,
+		"only": ["stone", "gravel"], "about": "Four stacks of stone or gravel."},
+	"shelves": {"name": "Shelves", "in": "Storage", "cost": {"wood": 12, "sticks": 4}, "hits": 5, "size": Vector2i(2, 1), "slots": 8,
+		"about": "Eight stacks of anything."},
+	"sign": {"name": "Road sign", "in": "Selling", "cost": {"wood": 5, "sticks": 2}, "hits": 4, "size": Vector2i(2, 1), "by_road": true,
+		"about": "Says what you're selling, so drivers stop. Goes beside the highway."},
+	"swag": {"name": "Swag", "in": "Sleeping", "cost": {"grass": 8, "sticks": 2}, "hits": 2, "size": Vector2i(1, 2), "is_solid": false, "is_bed": true, "sore_until": Day.SORE_AFTER_SWAG,
+		"about": "A bedroll for one. Better than the ground."},
+	"bed": {"name": "Bed", "in": "Sleeping", "cost": {"wood": 8, "grass": 12}, "hits": 4, "size": Vector2i(1, 2), "is_bed": true,
+		"about": "A proper bed for one. Never a sore back."},
+	"gravel_path": {"name": "Gravel path", "in": "Ground", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
+		"about": "Nothing grows back on it."},
+	"stone_path": {"name": "Stone path", "in": "Ground", "cost": {"stone": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
+		"about": "Flat stones to walk on."},
+	"deck": {"name": "Timber deck", "in": "Ground", "cost": {"wood": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
+		"about": "Boards to walk on."},
+	"fence": {"name": "Rail fence", "in": "Fences", "cost": {"sticks": 2}, "hits": 1, "size": Vector2i(1, 1),
+		"about": "Two rails. Joins up with itself."},
+	"wall": {"name": "Stone wall", "in": "Fences", "cost": {"stone": 1, "gravel": 1}, "hits": 2, "size": Vector2i(1, 1),
+		"about": "Low and solid. Joins up with itself."},
+	"campfire": {"name": "Campfire", "in": "Comforts", "cost": {"stone": 3, "wood": 3}, "hits": 2, "size": Vector2i(1, 1),
+		"about": "Burns from dusk until morning."},
+	"lantern": {"name": "Lantern post", "in": "Comforts", "cost": {"wood": 2, "grass": 2}, "hits": 2, "size": Vector2i(1, 1),
+		"about": "Lights up after dark."},
+	"bench": {"name": "Bench", "in": "Comforts", "cost": {"wood": 3}, "hits": 2, "size": Vector2i(2, 1),
+		"about": "Somewhere to look at the road from."},
+	"planter": {"name": "Flower box", "in": "Comforts", "cost": {"wood": 2, "flowers": 4}, "hits": 2, "size": Vector2i(1, 1),
+		"about": "Your own wildflowers, kept."},
+}
+
+
+static func is_a_tool(item: String) -> bool:
+	return item in TOOLS
+
+
+static func is_solid_build(what: String) -> bool:
+	return BUILDS[what].get("is_solid", true)
+
+
+static func builds_in(category: String) -> Array:
+	return BUILDS.keys().filter(func(what): return BUILDS[what].in == category)

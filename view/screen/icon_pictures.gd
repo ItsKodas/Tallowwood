@@ -1,0 +1,310 @@
+class_name IconPictures
+extends RefCounted
+
+# Every icon, 11 by 11 chunky pixels, as text. A dot is see-through. Icons adds the dark edge.
+
+const SIZE := 11
+const COLORS := {
+	"k": Color("2a2438"), "w": Color("fff3d6"), "c": Color("f2d0a2"), "r": Color("d94a3d"), "R": Color("8f2a36"),
+	"g": Color("4fa75a"), "G": Color("2c6b4d"), "l": Color("a5c66b"), "o": Color("ef8a2c"), "y": Color("ffd45c"), "Y": Color("c98f2e"),
+	"b": Color("a5673d"), "B": Color("5c3524"), "t": Color("d9a074"), "s": Color("c3ccd6"), "S": Color("747f92"),
+	"p": Color("f0b48a"), "u": Color("5f9fe0"), "U": Color("2c4f96"),
+}
+const PICTURES := {
+	"axe": """
+......bb...
+...ss.bb...
+..swsbbss..
+.wssssbbss.
+.wsssbbsss.
+.wssSbbss..
+..wSbb.....
+....bb.....
+...bb......
+...bb......
+..bb.......""",
+	"pickaxe": """
+..ssssss...
+.sSSSswssb.
+.S...sbbss.
+.....bb.sss
+....bb...ss
+...bb....Ss
+...bb....Ss
+..bb.....Ss
+.bb.....SS.
+bb.........
+b..........""",
+	"scythe": """
+..sssssss..
+.swwwwwssb.
+ssSSSSSsbb.
+sS.....bb..
+S.....bb...
+.....bbb...
+....bb.b...
+...bb......
+..bb.......
+.bb........
+bb.........""",
+	"wood": """
+...........
+...bbbbb...
+..bttttbb..
+..btcctbb..
+..bttttbb..
+.bbbbbbbbb.
+bttttbttttb
+btcctbtcctb
+bttttbttttb
+.bbbb.bbbb.
+...........""",
+	"sticks": """
+.......b...
+.b....bb.b.
+.bb..bb.bb.
+..bb.b.bb..
+...bbtbb...
+..cccccc...
+...btbb....
+..bb.bbb...
+.bb..b.bb..
+bb..bb..bb.
+b...b....b.""",
+	"stone": """
+...........
+...sssss...
+..swwssss..
+.swwssssSs.
+.swsssssSS.
+.sssssssSS.
+.ssssssSSS.
+.SssssSSSS.
+..SSSSSSS..
+...........
+...........""",
+	"gravel": """
+...........
+.....ss....
+....swsS...
+....ssSS...
+..ss.SS.ss.
+.swsS..swsS
+.ssSS..ssSS
+..SS.ss.SS.
+.ss.swsSss.
+swsSssSSwsS
+.SS..SS.SS.""",
+	"grass": """
+.l.......l.
+.gl..l..lg.
+..g..g..g..
+..gl.g.lg..
+...glglg...
+...ggggg...
+...yyyyy...
+...gGgGg...
+..glGgGlg..
+..g.G.G.g..
+...........""",
+	"flowers": """
+..w.....y..
+.wyw...yoy.
+..w..r..y..
+..g.ryr.g..
+..g..r..g..
+...g.g.g...
+...ggggg...
+....ggg....
+...ccccc...
+....ggg....
+...g.g.g...""",
+	"crate": """
+...........
+.bbbbbbbbb.
+.btttttttb.
+.bbbbbbbbb.
+.btttttttb.
+.bbbbbbbbb.
+.btttttttb.
+.bbbbbbbbb.
+.btttttttb.
+.BBBBBBBBB.
+...........""",
+	"bed": """
+...........
+B..........
+Bwww.......
+Bwwwrrrrrr.
+Bwwrrrrrrrr
+Bccrrrrrrrr
+Bbbbbbbbbbb
+BBBBBBBBBBB
+B.........B
+B.........B
+...........""",
+	"path": """
+...........
+....ssss...
+...swsssS..
+....SSSS...
+.sss.......
+swssS.sss..
+sssSSsswsS.
+.SSS.ssssS.
+...sssSSS..
+..swssS....
+...SSS.....""",
+	"fence": """
+...........
+.b...b...b.
+.b...b...b.
+ttttttttttt
+.b...b...b.
+.b...b...b.
+ttttttttttt
+.b...b...b.
+.b...b...b.
+.B...B...B.
+...........""",
+	"hammer": """
+...........
+.sssss.....
+sssssssS...
+SSSSSSSS...
+...bb......
+....bb.....
+.....bb....
+......bb...
+.......bb..
+........bb.
+.........b.""",
+	"bin": """
+....SSS....
+.sssssssss.
+.SSSSSSSSS.
+...........
+..sssssss..
+..sSsSsSs..
+..sSsSsSs..
+..sSsSsSs..
+..sSsSsSs..
+..sSsSsSs..
+...sssss...""",
+	"cross": """
+...........
+.rr.....rr.
+.rrr...rrr.
+..rrr.rrr..
+...rrrrr...
+....rrr....
+...rrrrr...
+..rrr.rrr..
+.rrr...rrr.
+.rr.....rr.
+...........""",
+	"flame": """
+....o......
+....oo.....
+...ooo..o..
+..oooo.oo..
+..ooyooooo.
+.oooyyoooo.
+.ooyyyyyoo.
+.ooywwyyoo.
+.ooywwwyoo.
+..ooywyoo..
+...ooooo...""",
+	"plank": """
+........ttt
+......tttcc
+....tttccb.
+..tttccb...
+.tccbb..ttt
+.bb...tttcc
+....tttccb.
+..tttccb...
+.tccbb.....
+.bb........
+...........""",
+	"coin": """
+...yyyyy...
+..yyyyyyY..
+.yywwyyyyY.
+yywyyyyyyyY
+yywyyYYyyyY
+yyyyyYYyyyY
+yyyyyYYyyyY
+yyyyyyyyyyY
+.yyyyyyyYY.
+..yyyyyYY..
+...YYYYY...""",
+	"sign": """
+ywywywywywy
+wcccccccccw
+ycrrrrrrrcy
+wcccccccccw
+ycrrrrrcccy
+wcccccccccw
+ywywywywywy
+..S.....S..
+..S.....S..
+..S.....S..
+...........""",
+	"ute": """
+...........
+......uuu..
+.....uwwwu.
+.....uwwwu.
+.....uwwwuu
+UuuuuuuuuuU
+UuuuuuuuuuY
+UUUUUUUUUUU
+.sSs...sSs.
+..s.....s..
+...........""",
+	"note": """
+....wwwwwww
+....wwwwwww
+....w.....w
+....w.....w
+....w.....w
+....w.....w
+..www...www
+.wwww..wwww
+.wwww..wwww
+..ww....ww.
+...........""",
+	"note_off": """
+rr..wwwwwww
+rrr.wwwwwww
+.rrr......w
+..rrr.....w
+....rrr...w
+....wrrr..w
+..www.rrrww
+.wwww..rrrw
+.wwww...rrr
+..ww.....rr
+...........""",
+	"sun": """
+....y....
+.y..y..y.
+..ywwwy..
+..wyyyw..
+yywyyywyy
+..wyyyw..
+..ywwwy..
+.y..y..y.
+....y....""",
+	"moon": """
+...www...
+..www....
+.www.....
+.www.....
+.www.....
+.wwww...w
+..wwwwww.
+...wwww..
+.........""",
+}

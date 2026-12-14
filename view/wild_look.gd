@@ -1,0 +1,126 @@
+class_name WildLook
+extends RefCounted
+
+# What grows, and the rocks: a few shapes of each, and which one stands in which cell.
+
+const VARIANTS := 3
+const TRUNK := Color("ddcfba")
+const TRUNK_SHADE := Color("b59c86")
+const GUM_LEAVES := [Color("7d9c5a"), Color("94b269"), Color("6b8d52")]
+const WATTLE_LEAVES := [Color("6f9d57"), Color("86b065")]
+const BUSH_LEAVES := [Color("6a9250"), Color("86a85c"), Color("9db866")]
+const GRASS_BLADES := [Color("8fae55"), Color("a9bd62"), Color("74974c"), Color("c0b572")]
+const WEED_LEAVES := [Color("6f9a55"), Color("5a8650")]
+const THISTLE := Color("a65fb0")
+# These are too thin to have a dark line or a shadow.
+const FINE := ["grass", "weeds", "flowers"]
+# What goes thin when it covers me, and where its leaves are. See thin.gdshaderinc.
+const THINS := {"gum": {"low": 3.4, "high": 4.3, "wide": 1.9}, "wattle": {"low": 1.2, "high": 1.8, "wide": 1.3}}
+
+
+static func material(what: String) -> Material:
+	return Blocks.fine() if what in FINE else Blocks.tree(what) if THINS.has(what) else Blocks.matte()
+
+
+static func mesh(what: String, variant: int) -> Mesh:
+	return Blocks.keep("wild %s %d" % [what, variant], _make.bind(what, variant))
+
+
+# {variant, transform} for whatever stands in this cell. The same on every PC.
+static func standing(cell: Vector2i, what: String) -> Dictionary:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = hash(cell)
+	var loose := 0.1 if Things.WILD.get(what, {}).get("is_solid", true) else 0.22
+	var size := luck.randf_range(0.88, 1.14)
+	var turn := luck.randf() * TAU
+	var foot := Vector3(cell.x + 0.5 + luck.randf_range(-loose, loose), 0.0, cell.y + 0.5 + luck.randf_range(-loose, loose))
+	return {"variant": luck.randi() % VARIANTS, "transform": Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), foot)}
+
+
+static func _make(what: String, variant: int) -> Mesh:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = hash(what) + variant * 7919
+	var blocks := Blocks.new()
+	match what:
+		"gum":
+			_gum(blocks, luck)
+		"wattle":
+			_wattle(blocks, luck)
+		"sapling":
+			blocks.tube(Vector3.ZERO, 0.75, 0.045, 0.02, TRUNK_SHADE, 5)
+			for i in 3:
+				blocks.lump(Vector3(luck.randf_range(-0.12, 0.12), 0.5 + i * 0.17, luck.randf_range(-0.12, 0.12)), Vector3(0.34, 0.2, 0.34), GUM_LEAVES[i].lightened(0.1), 5)
+		"log":
+			_log(blocks, luck)
+		"bush":
+			for i in 4:
+				var spot := Vector3(luck.randf_range(-0.2, 0.2), 0.24 + i * 0.09, luck.randf_range(-0.2, 0.2))
+				blocks.lump(spot, Vector3(0.66, 0.48, 0.62) * luck.randf_range(0.8, 1.05), BUSH_LEAVES[i % 3])
+		"grass":
+			for i in 11:
+				_blade(blocks, luck, 0.36, luck.randf_range(0.28, 0.62), GRASS_BLADES[luck.randi() % GRASS_BLADES.size()])
+		"weeds":
+			for i in 7:
+				_blade(blocks, luck, 0.24, luck.randf_range(0.16, 0.34), WEED_LEAVES[i % 2], 0.09)
+			for i in 2:
+				var foot := Vector3(luck.randf_range(-0.2, 0.2), 0.0, luck.randf_range(-0.2, 0.2))
+				blocks.tube(foot, 0.5, 0.025, 0.02, WEED_LEAVES[0], 3)
+				blocks.lump(foot + Vector3.UP * 0.53, Vector3(0.13, 0.15, 0.13), THISTLE, 5)
+		"flowers":
+			for i in 4:
+				_blade(blocks, luck, 0.3, luck.randf_range(0.15, 0.3), GRASS_BLADES[2])
+			var color: Color = Paint.FLOWERS[variant % Paint.FLOWERS.size()]
+			for i in 6:
+				var foot := Vector3(luck.randf_range(-0.34, 0.34), 0.0, luck.randf_range(-0.34, 0.34))
+				var high := luck.randf_range(0.24, 0.42)
+				blocks.tube(foot, high, 0.02, 0.02, Paint.STALK, 3)
+				blocks.box(foot + Vector3.UP * high, Vector3(0.14, 0.06, 0.14), color)
+				blocks.box(foot + Vector3.UP * (high + 0.04), Vector3(0.06, 0.04, 0.06), Color("ef8a2c"))
+		"rock":
+			for i in 4:
+				var wide := luck.randf_range(0.26, 0.44)
+				blocks.lump(Vector3(luck.randf_range(-0.25, 0.25), wide * 0.28, luck.randf_range(-0.25, 0.25)), Vector3(wide, wide * 0.75, wide), Paint.STONES[i % 3], 6)
+		"boulder":
+			blocks.lump(Vector3(0.0, 0.36, 0.0), Vector3(1.06, 0.96, 0.96), Paint.STONES[0], 7)
+			blocks.lump(Vector3(0.14, 0.6, 0.08), Vector3(0.66, 0.6, 0.66), Paint.STONES[1], 6)
+			blocks.lump(Vector3(-0.36, 0.16, -0.26), Vector3(0.46, 0.4, 0.42), Paint.STONES[2], 6)
+			blocks.lump(Vector3(0.1, 0.83, 0.02), Vector3(0.4, 0.14, 0.34), BUSH_LEAVES[2], 6)
+	return blocks.mesh(material(what))
+
+
+# Tall and pale, with the leaves in clumps at the top and bark hanging at the foot.
+static func _gum(blocks: Blocks, luck: RandomNumberGenerator) -> void:
+	var lean := Basis(Vector3(luck.randf() - 0.5, 0.0, luck.randf() - 0.5).normalized(), 0.08)
+	var high := luck.randf_range(2.5, 3.1)
+	blocks.tube(Vector3.ZERO, 0.5, 0.24, 0.18, TRUNK_SHADE, 7, lean)
+	blocks.tube(Vector3.ZERO, high, 0.18, 0.11, TRUNK, 7, lean)
+	var fork := lean * Vector3.UP * (high - 0.1)
+	for i in 3:
+		var turn := Basis(Vector3.UP, i * TAU / 3.0 + luck.randf()) * Basis(Vector3.RIGHT, 0.5 + luck.randf() * 0.25)
+		blocks.tube(fork, 1.1, 0.08, 0.04, TRUNK_SHADE if i == 1 else TRUNK, 5, turn)
+		var tip := fork + turn * Vector3.UP * 1.1
+		blocks.lump(tip, Vector3(1.5, 0.8, 1.4), GUM_LEAVES[i])
+		blocks.lump(tip + Vector3(luck.randf() - 0.5, 0.42, luck.randf() - 0.5), Vector3(1.0, 0.62, 1.0), GUM_LEAVES[(i + 1) % 3].lightened(0.07))
+
+
+static func _wattle(blocks: Blocks, luck: RandomNumberGenerator) -> void:
+	blocks.tube(Vector3.ZERO, 1.1, 0.11, 0.07, TRUNK_SHADE.darkened(0.2), 6)
+	for i in 5:
+		var around := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 5.0 + luck.randf() * 0.6) * (0.36 if i < 4 else 0.0)
+		blocks.lump(around + Vector3.UP * (1.2 + (i % 3) * 0.28), Vector3(0.85, 0.62, 0.8), WATTLE_LEAVES[i % 2])
+	for i in 12:
+		var around := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0 + luck.randf() * 0.4) * luck.randf_range(0.5, 0.74)
+		blocks.lump(around + Vector3.UP * luck.randf_range(1.1, 1.95), Vector3.ONE * 0.2, Color("f4d03f") if i % 3 > 0 else Color("fdd97a"), 5)
+
+
+static func _log(blocks: Blocks, luck: RandomNumberGenerator) -> void:
+	var lying := Basis(Vector3.RIGHT, PI / 2.0)
+	blocks.tube(Vector3(0.0, 0.2, -0.62), 1.24, 0.2, 0.17, TRUNK_SHADE, 8, lying)
+	blocks.tube(Vector3(0.0, 0.2, -0.64), 1.28, 0.13, 0.1, Paint.CUT_WOOD, 8, lying)
+	blocks.tube(Vector3(0.05, 0.3, luck.randf_range(-0.2, 0.3)), 0.34, 0.06, 0.04, TRUNK_SHADE, 5, Basis(Vector3.BACK, -0.7))
+	blocks.lump(Vector3(-0.08, 0.38, 0.1), Vector3(0.2, 0.08, 0.5), BUSH_LEAVES[2], 5)
+
+
+static func _blade(blocks: Blocks, luck: RandomNumberGenerator, spread: float, high: float, color: Color, wide := 0.055) -> void:
+	var lean := Basis(Vector3(luck.randf() - 0.5, 0.0, luck.randf() - 0.5).normalized(), luck.randf_range(0.05, 0.5))
+	blocks.tube(Vector3(luck.randf_range(-spread, spread), 0.0, luck.randf_range(-spread, spread)), high, wide, 0.01, color, 3, lean)
