@@ -15,6 +15,8 @@ const NOTHING_SAVED := "Nothing's saved on this PC yet"
 
 var _view: TitleView
 var _buttons: Array[SignButton] = []
+var _credit: Control
+var _version: Control
 
 
 func _init(view: TitleView, can_load: bool) -> void:
@@ -25,8 +27,8 @@ func _init(view: TitleView, can_load: bool) -> void:
 	_add("Load", Opening.LOAD, "Carry on with saved land" if can_load else NOTHING_SAVED)
 	_add("Co-op", Opening.COOP, "Host for your friends, or join them")
 	_buttons[1].disabled = not can_load
-	_corner(CREDIT, Control.PRESET_BOTTOM_LEFT, Control.GROW_DIRECTION_END)
-	_corner("Plan Ahead, version %s" % Session.version, Control.PRESET_BOTTOM_RIGHT, Control.GROW_DIRECTION_BEGIN)
+	_credit = _corner(CREDIT, Control.PRESET_BOTTOM_LEFT, Control.GROW_DIRECTION_END)
+	_version = _corner("Plan Ahead, version %s" % Session.version, Control.PRESET_BOTTOM_RIGHT, Control.GROW_DIRECTION_BEGIN)
 
 
 func _ready() -> void:
@@ -35,6 +37,8 @@ func _ready() -> void:
 
 
 func _fit() -> void:
+	# There's only room for one in a small window. The next screen says the version too.
+	_version.visible = _credit.get_combined_minimum_size().x + _version.get_combined_minimum_size().x + MARGIN * 3.0 < size.x
 	var each := _view.unit()
 	var wide := SignButton.CELLS.x + BETWEEN
 	var left := roundi((_view.cells.x - wide * _buttons.size() + BETWEEN) / 2.0)
@@ -51,10 +55,11 @@ func _add(words: String, way: String, tip: String) -> void:
 	add_child(button)
 
 
-func _corner(words: String, corner: int, grows: int) -> void:
+func _corner(words: String, corner: int, grows: int) -> Control:
 	var label := Chunky.label(words, Brush.WORDS - 2, Brush.LIGHT)
 	label.is_edged = true
 	label.set_anchors_and_offsets_preset(corner, Control.PRESET_MODE_MINSIZE, MARGIN)
 	label.grow_horizontal = grows
 	label.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(label)
+	return label
