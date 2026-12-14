@@ -115,3 +115,28 @@ func test_everyone_can_see_who_is_on_an_order(t):
 	crew.show_looks(looks_of(["Sam"]))
 	t.eq([crew.taken(), crew.tickets().keys()], [[], [7]], "and Alex left")
 	finish(crew)
+
+# Someone new walks in from the road, and nobody sees them before that.
+func test_walking_in(t):
+	Session.me = "Sam"
+	var crew := Crew.new()
+	crew.enter(Session.START_PLACE.position, 0.0)
+	crew.walks_in = true
+	crew.show_looks(looks_of(["Alex", "Sam"]))
+	crew.hear("Alex", Session.START_PLACE.position, 0.0)
+	crew.step(FRAME)
+	t.ok(crew.spot.y > 12.0, "I start at the road")
+	t.ok(not crew.name_places().has("Alex"), "and Alex hasn't picked a spot, so isn't drawn")
+	for i in roundi(4.0 / FRAME):
+		crew.step(FRAME)
+	t.ok(crew.spot.y < Crew.STANDING_BEFORE, "then I'm in, at %s" % crew.spot)
+	finish(crew)
+
+# Where they are now isn't where they'll stand.
+func test_someone_still_walking_in_is_not_in_the_way(t):
+	var first := arrive("Sam", ["Sam", "Alex"], {})
+	var spot := first.spot
+	finish(first)
+	var second := arrive("Sam", ["Sam", "Alex"], {"Alex": Vector2(spot.x, Crew.WALKS_IN_FROM)})
+	t.eq(second.spot, spot, "the same spot")
+	finish(second)

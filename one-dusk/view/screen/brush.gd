@@ -2,7 +2,7 @@ class_name Brush
 extends RefCounted
 
 # Draws icons, keys, few words and boxes on whatever control made it, all in the same chunky pixels.
-# A line is a list of parts side by side: {icon}, {key} or {words}.
+# A line is a list of parts side by side: {icon}, {picture} for a texture from somewhere else, {key} or {words}.
 
 const WORDS := 15
 const DARK := PlainLook.DUSK
@@ -107,6 +107,8 @@ func line(parts: Array, corner: Vector2) -> void:
 		var rect := Rect2(Vector2(x, middle - size.y / 2.0).round(), size)
 		if part.has("icon"):
 			picture(Icons.texture(part.icon), rect.position)
+		elif part.has("picture"):
+			picture(part.picture, rect.position)
 		elif part.has("key"):
 			box(rect, LIGHT, DARK)
 			_on.draw_string(font(), _baseline(part.key, rect.get_center(), WORDS), part.key, HORIZONTAL_ALIGNMENT_LEFT, -1, WORDS, DARK)
@@ -124,6 +126,8 @@ static func _gap(part: Dictionary, parts: Array) -> float:
 func _part_size(part: Dictionary) -> Vector2:
 	if part.has("icon"):
 		return Icons.texture(part.icon).get_size() * each
+	if part.has("picture"):
+		return part.picture.get_size() * each
 	if part.has("key"):
 		return Vector2(maxf(KEY_HIGH, words_size(part.key).x + KEY_PAD), KEY_HIGH)
 	return words_size(part.words)

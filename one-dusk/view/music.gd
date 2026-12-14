@@ -1,6 +1,9 @@
 class_name Music
 extends Node
 
+# The volume, or whether it's muted.
+signal changed
+
 # The owner's music. One track at a time, picked by the phase, fading into the next when the phase changes.
 # Each track plays from its start and then loops from its own loop point. The volume is kept per PC.
 
@@ -129,6 +132,7 @@ func _on_state_changed(view: Dictionary) -> void:
 func _apply() -> void:
 	for voice in _voices:
 		voice.player.volume_db = _db(voice.fade)
+	changed.emit()
 
 
 func _db(fade: float) -> float:

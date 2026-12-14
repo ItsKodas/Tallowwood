@@ -33,13 +33,19 @@ static func has_vpn(found: Array[Dictionary]) -> bool:
 	return found.any(func(f): return f.from in [RADMIN, TAILSCALE])
 
 
-# What someone typed or pasted as a plain address, or "" if it isn't one. Only numbers are allowed, because
-# looking up a mistyped name freezes the window.
+# What someone typed or pasted as a plain address, or "" if it isn't one. It can be anywhere in a pasted message, if
+# it's the only one there. Only numbers are allowed, because looking up a mistyped name freezes the window.
 static func tidy(typed: String) -> String:
+	var whole := _tidy_one(typed)
+	var inside := Array(typed.replace("\n", " ").split(" ", false)).map(_tidy_one).filter(func(address): return address != "")
+	return whole if whole != "" or inside.size() != 1 else inside[0]
+
+
+static func _tidy_one(typed: String) -> String:
 	var address := typed
 	for mark in [" ", "\t", "\r", "\n", "\"", "'"]:
 		address = address.replace(mark, "")
-	address = address.trim_suffix(":%d" % Session.PORT).replace(",", ".").trim_suffix(".")
+	address = address.trim_suffix(":%d" % Session.PORT).rstrip(".,").replace(",", ".")
 	return address if _is_ipv4(address) else ""
 
 

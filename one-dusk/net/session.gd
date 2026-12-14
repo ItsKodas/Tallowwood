@@ -20,6 +20,10 @@ signal lost_host
 signal asked(what: String)
 # How the vote went, the same for everyone. Nobody is told how many said yes, or who.
 signal vote_ended(another_day: bool)
+# Who has picked which job, on every PC. Only in the lobby, so it also means that's where I am.
+signal jobs_changed(jobs: Dictionary)
+# The host's only, once: everyone who's here has answered the questions. Never how many have, or who hasn't.
+signal everyone_finished
 
 const PORT := 24680
 const MOST_PLAYERS := Tuning.MAX_CROWD_PLAYERS
@@ -51,6 +55,8 @@ var conditions := {}
 var world: World = null
 # What asked said last.
 var now_asked := ""
+# {player: badge} for whoever has picked a job in the lobby. See CrewJobs.
+var jobs := {}
 # The host's only: saved days that saved_days() couldn't offer, [{evening, day, why}]. why is "broken" or "old version".
 var skipped_days: Array[Dictionary] = []
 
@@ -78,12 +84,15 @@ var _has_news := false
 var _saved_day := 0
 var _unsaved := {}
 var _is_old_save_gone := false
+# What each player asked to do, whoever asked first coming first. jobs is worked out from it.
+var _wanted_jobs := {}
 # The evening's log, and what people say after the last day. null in the lobby and in practice.
 var _log: NightLog = null
 var _private: PrivateAnswers = null
 # What was due last time, and what each player has been told they're asked.
 var _last_due := ""
 var _told_asked := {}
+var _has_said_finished := false
 
 
 func _process(delta: float) -> void:
@@ -106,6 +115,8 @@ func host(look: Dictionary, port := PORT) -> Error:
 	var clean := Looks.clean(look)
 	_add_player(clean.name, Saves.token(folder), Link.HOST, clean)
 	_become(clean.name, START_PLACE.position, START_PLACE.facing)
+	if _link == link:
+		_share_jobs()
 	return OK
 
 
@@ -137,11 +148,12 @@ func leave() -> void:
 	_link = null
 	me = ""
 	looks = {}
+	jobs = {}
 	conditions = {}
 	_attendance = Attendance.new()
 	world = null
 	_join_seconds_left = 0.0
-	for list in [_places, _answers, _waits, _tokens, _peer_of, _strangers, _unsaved]:
+	for list in [_places, _answers, _waits, _tokens, _peer_of, _strangers, _unsaved, _wanted_jobs]:
 		list.clear()
 	_has_news = false
 	_saved_day = 0
@@ -149,6 +161,11 @@ func leave() -> void:
 
 func is_host() -> bool:
 	return me != "" and _peer_of.has(me)
+
+
+# Whoever is hosting is always first. "" before we know.
+func host_name() -> String:
+	return "" if looks.is_empty() else looks.keys()[0]
 
 
 func ask(action: String, args := {}) -> void:
@@ -169,6 +186,14 @@ func change_look(look: Dictionary) -> void:
 		_set_look(me, look)
 	elif me != "":
 		_link.send([Link.HOST], "look", {"look": Looks.clean(look)})
+
+
+# In the lobby, the card I'd like from CrewJobs.cards, or "" to give mine up. jobs_changed says how it went.
+func pick_job(badge: String) -> void:
+	if is_host():
+		_hear_job(me, badge)
+	elif me != "" and Messages.fits("job", {"job": badge}):
+		_link.send([Link.HOST], "job", {"job": badge})
 
 
 # My private yes or no, while now_asked is PrivateAnswers.ANOTHER_DAY. Only the first counts.
@@ -221,6 +246,18 @@ func step(seconds: float) -> void:
 
 
 # For the host.
+
+# In the lobby, gives a job to everyone who hasn't picked one.
+func share_out_jobs() -> void:
+	if is_host() and world == null:
+		_wanted_jobs = CrewJobs.fill_in(_wanted_jobs, looks.keys())
+		_share_jobs()
+
+
+# Where this evening's log is, or "" if there isn't one.
+func log_path() -> String:
+	return "" if _log == null else _log.path
+
 
 # Five minutes to try things, never saved or logged. The view says over once the time's up. Go on to the evening
 # with start_evening, then or sooner. badges as for start_evening.
@@ -385,6 +422,7 @@ func _start_log(earlier: String) -> void:
 	_private = PrivateAnswers.new()
 	_last_due = ""
 	_told_asked.clear()
+	_has_said_finished = false
 	_log = NightLog.new(folder, earlier)
 	_log.begin(world.state, _peer_of.find_key(Link.HOST), version)
 
@@ -409,8 +447,13 @@ func _ask_around() -> void:
 				_be_asked(what)
 			else:
 				_link.send([_peer_of[player]], "asked", {"what": what})
-	if _link == link and due == PrivateAnswers.ANOTHER_DAY and _private.has_voted(_people_here()):
+	if _link != link:
+		return
+	if due == PrivateAnswers.ANOTHER_DAY and _private.has_voted(_people_here()):
 		_end_vote()
+	elif due == PrivateAnswers.QUESTIONS and not _has_said_finished and _people_here().all(func(player): return _told_asked.get(player) == ""):
+		_has_said_finished = true
+		everyone_finished.emit()
 
 
 # Those who have gone don't count, whether or not they answered first.
@@ -477,13 +520,37 @@ func _welcome(player: String) -> void:
 
 
 func _share_looks() -> void:
+	var link := _link
 	_tell_everyone("looks", {"looks": looks})
 	looks_changed.emit(looks.duplicate(true))
+	if _link == link and world == null:
+		_share_jobs()
 
 
+# Someone else's color isn't there for the taking, so theirs stays as it was.
 func _set_look(player: String, look: Dictionary) -> void:
-	looks[player] = Looks.clean(look).merged({"name": player}, true)
+	var clean := Looks.clean(look)
+	if clean.color in _colors_but(player):
+		clean.color = looks[player].color
+	looks[player] = clean.merged({"name": player}, true)
 	_share_looks()
+
+
+func _colors_but(player: String) -> Array:
+	return looks.keys().filter(func(other): return other != player).map(func(other): return looks[other].color)
+
+
+func _hear_job(player: String, badge: String) -> void:
+	if world != null or (badge != "" and not CrewJobs.can_take(jobs, looks.keys(), player, badge)):
+		return
+	_wanted_jobs = CrewJobs.want(_wanted_jobs, player, badge)
+	_share_jobs()
+
+
+func _share_jobs() -> void:
+	jobs = CrewJobs.shared_out(_wanted_jobs, looks.keys())
+	_tell_everyone("jobs", {"jobs": jobs})
+	jobs_changed.emit(jobs.duplicate())
 
 
 func _meet(peer: int, hello: Dictionary) -> void:
@@ -525,6 +592,7 @@ func _let_into_lobby(peer: int, token: String, look: Dictionary) -> void:
 		_refuse(peer, FULL)
 		return
 	var player := _attendance.name_for(token, look.name)
+	look.color = Looks.free_color(look.color, _colors_but(player))
 	_add_player(player, token, peer, look)
 	_welcome(player)
 
@@ -561,7 +629,7 @@ func _drop_out(player: String) -> void:
 
 func _forget(player: String, dropped: bool) -> void:
 	_attendance.leave(_tokens[player], _places[player], dropped)
-	for list in [_tokens, _peer_of, _places, looks]:
+	for list in [_tokens, _peer_of, _places, looks, _wanted_jobs]:
 		list.erase(player)
 
 
@@ -732,6 +800,8 @@ func _hear_player(peer: int, kind: String, body: Dictionary) -> void:
 			_do_request(player, body)
 		"look":
 			_set_look(player, body.look)
+		"job":
+			_hear_job(player, body.job)
 		"heard":
 			_attendance.add_delay(_tokens[player], Time.get_ticks_msec() - body.at)
 			_attendance.set_fps(_tokens[player], body.fps)
@@ -773,6 +843,9 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 			_be_asked(body.what)
 		"vote_ended":
 			vote_ended.emit(body.another_day)
+		"jobs":
+			jobs = body.jobs
+			jobs_changed.emit(jobs.duplicate())
 
 
 # Places can overtake the welcome and the looks, so only believe them for people we know.

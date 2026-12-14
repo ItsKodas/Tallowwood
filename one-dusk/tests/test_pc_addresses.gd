@@ -31,3 +31,10 @@ func test_tidies_what_people_type_or_paste(t):
 	for typed in ["", "sam", "26.12.34", "26.12.34.560", "26,12,34,56,78", "http://26.12.34.56", "fe80::1"]:
 		t.eq(PcAddresses.tidy(typed), "", "not usable: " + typed)
 	t.eq(PcAddresses.tidy("26,12,34,56"), "26.12.34.56", "commas")
+
+# Friends may paste everything the host sent.
+func test_finds_the_address_in_a_pasted_message(t):
+	t.eq(PcAddresses.tidy(ConnectWords.invitation({"address": "26.12.34.56", "from": PcAddresses.RADMIN})), "26.12.34.56", "the message from Copy")
+	t.eq(PcAddresses.tidy("It's 26.12.34.56, mate"), "26.12.34.56", "in a sentence")
+	t.eq(PcAddresses.tidy("26.12.34.56 or 100.64.0.2"), "", "which one?")
+	t.eq(PcAddresses.tidy("version 1.2.3 of the game"), "", "none")

@@ -31,6 +31,9 @@ const KINDS := {
 	"another_day": {"from": [FROM_PLAYER], "fields": {"yes": TYPE_BOOL}, "most_bytes": 64, "per_second": 5},
 	"vote_ended": {"from": [FROM_HOST], "fields": {"another_day": TYPE_BOOL}, "most_bytes": 64},
 	"answers": {"from": [FROM_PLAYER], "fields": {"answers": TYPE_DICTIONARY}, "most_bytes": 4608, "per_second": 5},
+	# Only in the lobby. jobs says who has which badge, and job asks for one, or "" to give it up. See CrewJobs.
+	"job": {"from": [FROM_PLAYER], "fields": {"job": TYPE_STRING}, "most_bytes": 128, "per_second": 10},
+	"jobs": {"from": [FROM_HOST], "fields": {"jobs": TYPE_DICTIONARY}, "most_bytes": 2048},
 }
 const PLAIN_TYPES := [TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_VECTOR2, TYPE_VECTOR2I]
 

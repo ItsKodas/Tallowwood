@@ -11,6 +11,10 @@ const GET_OUT_SPEED := 7.0
 const FACING_CAMERA := -PI / 4.0
 # How long to wait to hear where the others are before picking a spot to start.
 const LOOK_AROUND_SECONDS := 1.0
+# Someone new walks in from here to where they'll stand.
+const WALKS_IN_FROM := 13.4
+# Anyone past this is still on their way in, or has gone for a wander.
+const STANDING_BEFORE := 9.0
 const RING := Color("fff3c4")
 const RING_EDGE := Color("2f2848")
 const RING_PARTS := 14
@@ -24,6 +28,8 @@ var keys := KeySwitch.new()
 var busy := ""
 # The diner whose order I'm doing, or 0.
 var ticket := 0
+# Whether I walk in from the road once I've picked a spot. Only until I'm somewhere.
+var walks_in := false
 
 var _people := {}
 var _walks := {}
@@ -39,6 +45,8 @@ var _colors := {}
 var _blocked := {}
 var _open := {}
 var _looking_around := 0.0
+# The spot I'm walking in to, or null.
+var _heading_for: Variant = null
 var _ring: MeshInstance3D
 
 
@@ -56,13 +64,20 @@ func _init() -> void:
 	show_view(NOTHING_IN_THE_WAY)
 
 
-# I go where Session says, which is my old place if I'm coming back.
-func enter(place: Vector2, my_facing: float) -> void:
+func clear() -> void:
 	for player in _people.keys():
 		_remove(player)
+	_ring.visible = false
+
+
+# I go where Session says, which is my old place if I'm coming back.
+func enter(place: Vector2, my_facing: float) -> void:
+	clear()
 	show_view(NOTHING_IN_THE_WAY)
 	spot = place
 	facing = my_facing
+	walks_in = false
+	_heading_for = null
 	_looking_around = LOOK_AROUND_SECONDS if place == Session.START_PLACE.position else 0.0
 
 
@@ -97,7 +112,9 @@ func show_view(view: Dictionary) -> void:
 
 func hear(player: String, place: Vector2, their_facing: float, their_busy := "", their_ticket := 0) -> void:
 	if player != Session.me and _walks.has(player):
-		_walks[player].hear(_now(), place, their_facing)
+		# Nobody's drawn until they've picked a spot.
+		if place != Session.START_PLACE.position:
+			_walks[player].hear(_now(), place, their_facing)
 		_heard[player] = place
 		_set_busy(player, their_busy)
 		_tickets[player] = their_ticket
@@ -174,9 +191,19 @@ func _walk(seconds: float) -> void:
 		return
 	var direction := Iso.map_direction(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
 	if direction == Vector2.ZERO:
+		_walk_in(seconds)
 		return
+	_heading_for = null
 	spot = Walking.step(spot, direction, seconds, _blocked)
 	facing = lerp_angle(facing, direction.angle(), 1.0 - exp(-TURN_SPEED * seconds))
+
+
+func _walk_in(seconds: float) -> void:
+	if _heading_for != null:
+		spot = spot.move_toward(_heading_for, Walking.SPEED * seconds)
+		facing = (_heading_for - spot).angle() if spot != _heading_for else FACING_CAMERA
+		if spot == _heading_for:
+			_heading_for = null
 
 
 func _look_around(seconds: float) -> void:
@@ -188,10 +215,13 @@ func _look_around(seconds: float) -> void:
 	var standing := {}
 	for player in _heard:
 		# The host keeps newcomers at the start place until they pick a spot.
-		if _heard[player] != Session.START_PLACE.position:
+		if _heard[player] != Session.START_PLACE.position and _heard[player].y < STANDING_BEFORE:
 			standing[player] = _heard[player]
 	spot = Walking.start_for(Session.me, _order, standing)
 	facing = FACING_CAMERA
+	if walks_in:
+		_heading_for = spot
+		spot = Vector2(spot.x, WALKS_IN_FROM)
 
 
 # Nobody says how far along they are. Everyone times it from when they first hear.

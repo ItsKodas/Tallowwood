@@ -240,7 +240,7 @@ func test_dropping_out_lets_go_of_everything(t):
 func test_the_music_button_can_still_be_clicked(t):
 	await play()
 	var button: IconButton = main.find_children("*", "MusicButton", true, false)[0]._open
-	var slider: Control = main.find_children("*", "MusicButton", true, false)[0]._panel
+	var slider: Control = main.find_children("*", "MusicButton", true, false)[0]._row
 	await click(button.get_global_rect().get_center())
 	t.ok(slider.visible, "it opens")
 	await finish()

@@ -6,8 +6,8 @@ $ErrorActionPreference = "Stop"
 $project = Split-Path $PSScriptRoot -Parent
 $settings = Join-Path $project "project.godot"
 $dist = Join-Path $project "dist"
-$name = "One Dusk connection test"
-$preset = "Connection test"
+$name = "One Dusk"
+$preset = "One Dusk"
 $openSeconds = 60
 $zipTries = 10
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -85,11 +85,11 @@ try {
     Invoke-Godot "Writing the guide" @("-s", "tools/guide_page.gd", "--", $guide)
     Assert-Made $guide "Writing the guide"
 
-    $zip = Join-Path $dist "One-Dusk-connection-test-$build.zip"
+    $zip = Join-Path $dist "One-Dusk-$build.zip"
     Compress-Folder $folder $zip
     Assert-Made $zip "Zipping"
     # Only one zip stays, so nobody sends an old one by mistake.
-    Get-ChildItem $dist -Filter "One-Dusk-connection-test-*.zip" | Where-Object { $_.FullName -ne $zip } | Remove-Item -Confirm:$false
+    Get-ChildItem $dist -Filter "One-Dusk-*.zip" | Where-Object { $_.FullName -ne $zip } | Remove-Item -Confirm:$false
     $isDone = $true
     Write-Host ("Done. Send this: {0} ({1:N1} MB)" -f $zip, ((Get-Item $zip).Length / 1MB))
 } catch {

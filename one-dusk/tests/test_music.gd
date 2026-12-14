@@ -219,16 +219,16 @@ func test_the_button_opens_and_works_the_music(t):
 	window.add_child(button)
 	await tree.process_frame
 	await tree.process_frame
-	var slider: HSlider = button._slider
-	t.ok(not button._panel.visible, "closed to begin with")
+	var slider: HSlider = button._row._slider
+	t.ok(not button._row.visible, "closed to begin with")
 	button._open.pressed.emit()
-	t.ok(button._panel.visible, "open")
+	t.ok(button._row.visible, "open")
 	slider.value = 1.0
 	t.near(music.volume, 1.0, "slider sets the volume")
-	button._mute.button_pressed = true
+	button._row._mute.button_pressed = true
 	t.ok(music.muted, "mute sets mute")
 	t.near(JSON.parse_string(FileAccess.get_file_as_string(music.settings_path)).volume, 1.0, "mute saved it")
-	for control in [button._open, slider, button._mute]:
+	for control in [button._open, slider, button._row._mute]:
 		t.eq(control.focus_mode, Control.FOCUS_NONE, "never takes focus")
 	t.eq(button.mouse_filter, Control.MOUSE_FILTER_IGNORE, "the gap around is not in the way")
 	t.near(button.get_global_rect().end.x, 1280.0 - MusicButton.MARGIN, "right edge")

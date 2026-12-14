@@ -20,7 +20,7 @@ const COLORS := [
 	"fbf3e2", "ded0bb", "b39d8c", "86705f", "5e4a45",
 	# The crew, in light and shade
 	"d94a3d", "8f2a36", "ef8a2c", "b45f28", "f4d03f", "b9932f", "4fa75a", "2c6b4d", "3f7fd1", "2c4f96",
-	"8d5bc1", "5a3a85", "ee8fb5", "b25f8c",
+	"8d5bc1", "5a3a85", "f5b3cb", "c987a6",
 ]
 const STEPS := 16
 # Eyes notice green most and red least.

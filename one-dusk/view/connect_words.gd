@@ -1,20 +1,24 @@
 class_name ConnectWords
 extends RefCounted
 
-# Everything the connection test says that depends on what happened.
+# Everything said about connecting: what went wrong and what to try, how good each connection is, and what to send friends.
 
 const GOOD_BELOW_MSEC := 100
 const OKAY_BELOW_MSEC := 200
 const PORT_IN_USE := "This PC can't host yet. Another copy of the game is probably still open. Close it, then press Host again. If that doesn't help, restart the PC."
 const BAD_ADDRESS := "That doesn't look like an address. It should be four numbers with dots between them, like 26.12.34.56. Ask the host to press Copy and send it to you."
 const NO_ADDRESS := "Type the address the host gave you first. It's four numbers with dots between them, like 26.12.34.56."
-const NO_NAME := "Type your name first, so the others know which box is you."
-const LOST_HOST := "The connection to the host was lost. Either someone's internet dropped out or the host closed the game. Wait a few seconds, then press Try again. If the host is still running, you'll get your old box back."
+const NO_NAME := "Type your name first, so the others know who you are."
+const LOST_HOST := "Lost the connection to the host. Wait a few seconds, then press Try again. If the host's game closed, ask them to press Carry on first. You'll be back where you were."
+const HOST_FINISHED := "The host has closed the game. Thanks for playing!"
 const NO_VPN := "Turn on your VPN (Radmin VPN or Tailscale) and the address will show up here. Until then, friends in other houses can't join."
+const TRYING := "Trying %s. This can take up to 10 seconds."
+const CANT_CARRY_ON := "That day won't open on this PC. Pick another, or press Host to start fresh."
 # The part of the guide for a host nobody can reach.
 const FIREWALL_HELP := "If you missed the firewall question"
 const NOBODY_YET := "Friends can't reach you? See \"%s\" in the guide." % FIREWALL_HELP
 const IN_THE_HOUSE := "Only for someone in the same house: %s"
+const INVITATION := "We're at the truck stop. Turn on %s, open One Dusk, paste %s beside Join, and press Join."
 
 
 static func rating(delay_msec: int) -> String:
@@ -25,6 +29,11 @@ static func rating(delay_msec: int) -> String:
 
 static func length(seconds: int) -> String:
 	return "%d s" % seconds if seconds < 60 else "%d min %d s" % [seconds / 60, seconds % 60]
+
+
+# What the Copy button copies, for a friend. address is one of PcAddresses.sorted().
+static func invitation(address: Dictionary) -> String:
+	return INVITATION % [address.from if address.from in [PcAddresses.RADMIN, PcAddresses.TAILSCALE] else "your VPN", address.address]
 
 
 # What went wrong and what to try. Anything unknown is shown as it came.
@@ -45,7 +54,7 @@ static func advice(why: String, address: String) -> String:
 
 # For the host to paste to whoever is keeping track.
 static func results(conditions: Dictionary, host: String, build: String, when: String) -> String:
-	var lines := ["One Dusk connection test, build %s, %s" % [build, when]]
+	var lines := ["One Dusk connections, build %s, %s" % [build, when]]
 	for player in conditions:
 		var theirs: Dictionary = conditions[player]
 		var lasted := "connected for " + length(theirs.seconds)

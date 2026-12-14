@@ -45,3 +45,29 @@ func test_second_sam_gets_a_number(t):
 	t.eq(Looks.unused_name("sam", ["Sam"]), "sam 2", "capitals don't tell people apart")
 	t.eq(Looks.unused_name("Sam 2", ["Sam", "Sam 2"]), "Sam 2 2", "typed a number")
 	t.eq(Looks.unused_name("Abcdefghijklmnop", ["Abcdefghijklmnop"]), "Abcdefghijklmn 2", "still 16 letters")
+
+# The first few are the easiest to tell apart from across the yard.
+func test_a_taken_color_becomes_a_free_one(t):
+	t.eq(Looks.free_color("red", []), "red", "nobody has it")
+	t.eq(Looks.free_color("red", ["blue", "green"]), "red", "still nobody")
+	var taken := []
+	for i in Looks.CHOICES.color.size():
+		taken.append(Looks.free_color("red", taken))
+	var all := taken.duplicate()
+	all.sort()
+	var known: Array = Looks.CHOICES.color.duplicate()
+	known.sort()
+	t.eq(all, known, "each color once")
+	t.ok(not "pink" in taken.slice(0, 6) and not "orange" in taken.slice(0, 6), "six reds don't end up in pink or orange")
+
+func test_shirts_look_different(t):
+	for one in PlainLook.PEOPLE:
+		for other in PlainLook.PEOPLE:
+			if one < other:
+				var a: Color = PlainLook.PEOPLE[one]
+				var b: Color = PlainLook.PEOPLE[other]
+				var apart := Vector3(a.r, a.g, a.b).distance_to(Vector3(b.r, b.g, b.b))
+				t.ok(apart > 0.25, "%s and %s: %.2f" % [one, other, apart])
+	t.ok(PlainLook.PEOPLE.pink.get_luminance() > PlainLook.PEOPLE.red.get_luminance() + 0.35, "pink is much paler than red")
+	for color in ["pink", "red"]:
+		t.ok(PlainLook.PEOPLE[color].to_html(false) in Palette.COLORS, "%s is in the picture's colors" % color)

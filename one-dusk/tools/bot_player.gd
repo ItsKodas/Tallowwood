@@ -10,6 +10,7 @@ const LOOKS := [
 	{"name": "Lee", "color": "purple", "hat": "cap"},
 ]
 const CLOSE_ENOUGH := 0.05
+const ANSWERS := {"remember": "", "depended_on": "", "what_they_did": "", "nothing_to_do": "no"}
 
 var bot := Bot.new()
 var session: Node = SESSION.new()
@@ -21,12 +22,14 @@ var _spot := Vector2.ZERO
 var _facing := 0.0
 var _path: Array = []
 var _face_to := Vector2.ZERO
+var _number: int
 var _asked: Array[String] = []
 # Whose order each of the others is doing.
 var _tickets := {}
 
 
 func _init(number: int) -> void:
+	_number = number
 	_look = LOOKS[number % LOOKS.size()]
 	_spot = Walking.START_SPOTS[(number + 1) % Walking.START_SPOTS.size()]
 
@@ -38,8 +41,14 @@ func _ready() -> void:
 	session.state_changed.connect(_on_state_changed)
 	session.answered.connect(_on_answered)
 	session.player_moved.connect(_on_player_moved)
+	session.asked.connect(_on_asked)
 	session.could_not_join.connect(func(why): push_error("%s couldn't join: %s" % [_look.name, why]))
 	session.join("127.0.0.1", _look)
+
+
+# Every second one says yes to another day, so with any number of bots it's up to you.
+static func votes_yes(number: int) -> bool:
+	return number % 2 == 0
 
 
 func _process(delta: float) -> void:
@@ -86,6 +95,14 @@ func _on_player_moved(player: String, _position: Vector2, _turned: float, _busy:
 func _on_answered(ok: bool, why: String) -> void:
 	if _asked.pop_front() == "answer_radio" and ok:
 		bot.hear(why)
+
+
+func _on_asked(what: String) -> void:
+	match what:
+		PrivateAnswers.ANOTHER_DAY:
+			session.answer_another_day(votes_yes(_number))
+		PrivateAnswers.QUESTIONS:
+			session.answer_questions(ANSWERS)
 
 
 func _walk(delta: float) -> void:

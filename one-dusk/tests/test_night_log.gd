@@ -392,3 +392,14 @@ func test_answering_twice_counts_once(t):
 	var text := page()
 	has(t, text, "Jo: 1")
 	lacks(t, text, "Kit: 1")
+
+func test_the_report_as_a_file_to_open(t):
+	var log_file := "user://test_report_%d.jsonl" % OS.get_process_id()
+	var file := FileAccess.open(log_file, FileAccess.WRITE)
+	file.store_line(JSON.stringify({"type": "started", "day": 1, "at": "19:00:00", "date": "2026-12-14", "evening": 1, "players": {"Sam": "cook"}, "owner": "Sam", "version": "1"}))
+	file.close()
+	var written := NightLog.write_report(log_file)
+	t.eq(written, log_file.trim_suffix(".jsonl") + ".txt", "beside the log, and Windows knows what opens it")
+	t.eq(FileAccess.get_file_as_string(written), NightLog.report(log_file), "the same page")
+	for one in [log_file, written]:
+		DirAccess.remove_absolute(one)

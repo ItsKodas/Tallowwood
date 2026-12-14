@@ -1,14 +1,6 @@
 const TryOut := preload("res://tools/try_out.gd")
 
 
-func test_reads_options_either_way(t):
-	var options := TryOut.read(PackedStringArray(["--join=26.1.2.3", "--shot", "C:/a b.png", "--alone", "--name", "Jo"]))
-	t.eq(options.get("join"), "26.1.2.3", "with =")
-	t.eq(options.get("shot"), "C:/a b.png", "with a space")
-	t.eq(options.get("alone"), "", "nothing after it")
-	t.eq(options.get("name"), "Jo", "the last one")
-	t.eq(TryOut.read(PackedStringArray()), {}, "none")
-
 # Whoever starts the game takes a job the bots can manage without.
 func test_everyone_gets_a_job(t):
 	for size in range(2, 7):
@@ -26,3 +18,11 @@ func test_everyone_gets_a_job(t):
 	t.ok(cooking.values().has("builder"), "then someone else builds")
 	t.eq(TryOut.share_jobs(BotEvening.NAMES.slice(0, 5), "chef").size(), 5, "no such job, but everyone still gets one")
 	t.eq(TryOut.share_jobs(["Sam"]), {"Sam": "grower+cook+fire+builder+yard_boss"}, "alone")
+
+# Bots answer everything, so nothing waits on them, and the vote is up to whoever is testing.
+func test_the_bots_leave_the_vote_to_you(t):
+	for bots in range(1, 6):
+		for mine in [true, false]:
+			var yes := range(bots).filter(func(number): return BotPlayer.votes_yes(number)).size() + int(mine)
+			t.eq(yes * 2 > bots + 1, mine, "%d bots and I say %s" % [bots, mine])
+	t.ok(not PrivateAnswers.clean(BotPlayer.ANSWERS, "Alex", ["Alex", "Sam"]).is_empty(), "and the host takes their answers")

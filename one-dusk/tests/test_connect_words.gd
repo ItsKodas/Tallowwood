@@ -17,7 +17,7 @@ func test_lengths_of_time(t):
 
 func test_results_as_plain_text(t):
 	t.eq(ConnectWords.results(CONDITIONS, "Sam", "7", "2026-12-14 19:30"), "\n".join([
-		"One Dusk connection test, build 7, 2026-12-14 19:30",
+		"One Dusk connections, build 7, 2026-12-14 19:30",
 		"Sam (host): 144 frames per second, connected for 10 min 4 s",
 		"Alex: 48 ms delay (good), 60 frames per second, connected for 10 min 4 s, dropped 2 times".replace("10 min 4 s", "9 min 50 s"),
 		"Jo: not connected now, last delay 120 ms (okay), was connected for 59 s, dropped 1 time",
@@ -52,5 +52,7 @@ func test_both_vpns_are_named(t):
 	for words in [ConnectWords.NO_VPN, ConnectWords.advice(Session.CANT_REACH, "26.1.2.3")]:
 		t.ok(words.contains("your VPN (Radmin VPN or Tailscale)"), words)
 
-func test_old_box_only_if_the_host_is_still_running(t):
-	t.ok(ConnectWords.LOST_HOST.ends_with("If the host is still running, you'll get your old box back."), "no false promise")
+func test_losing_the_host_says_what_to_do(t):
+	t.ok(ConnectWords.LOST_HOST.contains("press Try again"), "for me")
+	t.ok(ConnectWords.LOST_HOST.contains("press Carry on first"), "and for the host")
+	t.ok(ConnectWords.LOST_HOST.length() < 180, "in a few words")

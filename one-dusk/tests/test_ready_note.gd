@@ -14,14 +14,29 @@ func crew(ready: Array, away := []) -> Dictionary:
 	return view
 
 
-func test_it_says_who_is_ready(t):
-	t.eq(words(crew([])), "Nobody's ready yet.", "nobody")
-	t.eq(words(crew(["Alex"])), "Ready: Alex\nNot yet: Sam, Jo", "one")
-	t.eq(words(crew(["Alex", "Sam"])), "Ready: Sam, Alex\nNot yet: Jo", "two")
-	t.eq(words(crew(["Alex"], ["Jo"])), "Ready: Alex\nNot yet: Sam", "nobody's held up by someone who dropped out")
+func looks() -> Dictionary:
+	var out := {}
+	for player in ["Sam", "Alex", "Jo"]:
+		out[player] = Looks.clean({"name": player})
+	return out
 
-func test_alone_there_is_nobody_to_list(t):
-	t.eq(words(crew([], ["Alex", "Jo"])), "", "just the button")
+func ticks(view: Dictionary) -> Array:
+	return ReadyNote.faces(view, looks()).map(func(face): return [face.look.name, face.is_ready])
+
+
+func test_a_face_for_each_of_us_with_a_tick_for_ready(t):
+	t.eq(ticks(crew([])), [["Sam", false], ["Alex", false], ["Jo", false]], "nobody")
+	t.eq(ticks(crew(["Alex"])), [["Sam", false], ["Alex", true], ["Jo", false]], "one")
+	t.eq(ticks(crew(["Alex"], ["Jo"])), [["Sam", false], ["Alex", true]], "nobody's held up by someone who dropped out")
+
+func test_once_i_am_ready_it_says_who_is_not(t):
+	t.eq(words(crew(["Alex"])), "", "my button's there instead")
+	t.eq(words(crew(["Sam"])), "Waiting for Alex and Jo", "two")
+	t.eq(words(crew(["Sam", "Alex"])), "Waiting for Jo", "one")
+	t.eq(words(crew(["Sam", "Alex"], ["Jo"])), "", "not someone who dropped out")
+
+func test_alone_there_is_nobody_to_show(t):
+	t.eq([ticks(crew([], ["Alex", "Jo"])), words(crew([], ["Alex", "Jo"]))], [[], ""], "just the button")
 
 func test_the_button_is_there_until_i_press_it(t):
 	t.eq(ReadyNote.deed(crew([]), "Sam"), {"ask": "ready", "args": {"phase": "pause"}}, "the pause")

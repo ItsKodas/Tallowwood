@@ -102,6 +102,16 @@ func close() -> void:
 	_file = null
 
 
+# The same page as a text file beside the log, for opening. Gives its path, or "" if it couldn't be written.
+static func write_report(file_path: String) -> String:
+	var beside := file_path.trim_suffix(ENDING) + ".txt"
+	var file := FileAccess.open(beside, FileAccess.WRITE)
+	if file == null:
+		return ""
+	file.store_string(report(file_path))
+	return beside
+
+
 # One page for the owner, from the file at this path.
 static func report(file_path: String) -> String:
 	return NightReport.page(file_path)

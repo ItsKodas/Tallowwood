@@ -10,6 +10,8 @@ const CHOICES := {
 	"hat": ["none", "cap", "beanie", "bucket", "straw"],
 	"pronoun": ["they", "she", "he"],
 }
+# Which color to offer someone whose own is taken, the easiest to tell apart first.
+const CLEAREST_FIRST := ["blue", "yellow", "green", "white", "red", "purple", "orange", "pink"]
 # Characters nobody can see, as first and last codes: controls, joiners, text direction, blank fillers,
 # variation selectors, music and shorthand controls, and tags.
 const INVISIBLE := [
@@ -42,6 +44,11 @@ static func unused_name(wanted: String, taken: Array) -> String:
 		name = wanted.left(NAME_LETTERS - ending.length()).strip_edges() + ending
 		number += 1
 	return name
+
+
+# Nobody shares a shirt color, so two people never look the same. There are more colors than places in the crew.
+static func free_color(wanted: String, taken: Array) -> String:
+	return ([wanted] + CLEAREST_FIRST).filter(func(color): return not taken.has(color))[0]
 
 
 static func _clean_name(typed: Variant) -> String:

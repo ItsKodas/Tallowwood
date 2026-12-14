@@ -90,7 +90,7 @@ func seat_strip() -> void:
 
 
 func shows_how_to_walk() -> bool:
-	return not _has_walked and not _is_busy()
+	return not _has_walked and not _is_busy() and _main.keys.are_free()
 
 
 func _process(delta: float) -> void:

@@ -101,3 +101,14 @@ func test_i_still_have_a_shape_the_moment_i_am_moved(t):
 	main.crew.spot = Vector2(22.5, 13.5)
 	t.ok(main._guide._my_body().size.y < 200.0, "and not stretched across the yard: %s" % main._guide._my_body())
 	await finish()
+
+# A card that takes the keys is in front, and WASD types into it.
+func test_the_walking_hint_waits_for_the_keys(t):
+	await play()
+	var card := Control.new()
+	main.keys.take(card)
+	t.ok(not main._guide.shows_how_to_walk(), "not while a card has them")
+	main.keys.give_back(card)
+	t.ok(main._guide.shows_how_to_walk(), "then it's back")
+	card.free()
+	await finish()
