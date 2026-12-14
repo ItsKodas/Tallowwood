@@ -48,8 +48,8 @@ func _init() -> void:
 	add_child(_sky)
 	var pictures := {
 		"peaks": Peaks.picture(),
-		"far_pines": Pines.picture(STRIPS.far_pines.cells, 3, 8.0, 10.0, 0.2, 0.2, 5),
-		"pines": Pines.picture(STRIPS.pines.cells, 3, 16.0, 17.0, 0.34, 0.0, 9),
+		"far_pines": Pines.picture(STRIPS.far_pines.cells, 4, 8.0, 10.0, 0.2, 0.2, 0.15, 5),
+		"pines": Pines.picture(STRIPS.pines.cells, 3, 16.0, 17.0, 0.34, 0.0, 0.5, 9),
 	}
 	for name in STRIPS:
 		_strips[name] = _layer(ImageTexture.create_from_image(pictures[name]))
