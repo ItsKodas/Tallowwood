@@ -42,6 +42,12 @@ Each of you has your own craft, and the place only runs because all of you are d
 - *(15 December 2026)* E opens a build menu anywhere, with categories and small pictures. R turns what you're placing. Storage shows what's really in it.
 - *(15 December 2026)* Drivers only stop once a sign advertises what you're selling.
 - *(15 December 2026)* The day runs by itself, with no button to start it. Traffic changes through the day and peaks at dusk. You sleep to end the day, on the ground if there's no bed, and pass out if you stay up too long. The morning shows your profit.
+- *(15 December 2026)* Real buildings with insides: floors of wood or stone, thin walls on the edges of a tile, doors, windows that let light in, lamps, and a roof worked out from the floor. Inside, the outdoors is hidden. Drivers can walk in, and later there are stores and pubs where they browse, pay, sit, eat and tip. ([The design](superpowers/specs/2026-12-15-buildings-design.md).)
+- *(15 December 2026)* A workbench turns wood and stone into planks and bricks, which everything in a building is made of. It also makes a hammer for drawing buildings. Shift draws a line and Ctrl + Shift an area.
+- *(15 December 2026)* Buildings can be planned without having the materials. Everyone sees the plan, and anyone builds it when they can.
+- *(15 December 2026)* Things can be ordered from a phone or a phone book. They arrive on a pallet from another truck.
+- *(15 December 2026)* You can keep some of anything back from drivers, and make storage private. Paths join up with each other and the road.
+- *(15 December 2026)* Across the game, Shift and click means 10 and Ctrl + Shift and click 100. On your own, opening the menu pauses the game.
 - You create shops and run them with friends, or on your own with hired employees.
 - Day and night change many things, and there is a little weather.
 - Businesses grow along the lines of: farmers market (grow crops and sell), cafés, bakeries, service station (gas), fast food, small supermarket, restaurant (customers actually order, and you prep, cook and serve), and so on.

@@ -1,6 +1,6 @@
 # Buildings you can go inside
 
-**Status:** waiting for the owner's approval. Nothing here is built. Two reviewers have read it and one checked the fixes. Their points are in.
+**Status:** approved by the owner on 15 December 2026. Step 1 is being built, from [its plan](../plans/2026-12-15-buildings-step-1.md). Two reviewers have read it and one checked the fixes. Their points are in.
 
 **Why:** the owner wants real buildings with interiors now, so that shops and pubs can later be places drivers walk into,
 browse, pay, sit down and eat. It's part of step 3 (Our Place) in the [game plan](../../game-plan.md), and steps 6 and 8
