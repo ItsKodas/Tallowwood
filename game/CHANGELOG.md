@@ -18,7 +18,8 @@ The first release. It's an early look at the start of the game, so there's nothi
 
 1. Change `config/version` in `project.godot`. The last number goes up for fixes, and the middle one for anything new.
 2. Add what changed to the top of this list.
-3. Run the tests: `godot --headless --path . -s tests/run.gd`
-4. Export it: `godot --headless --path . --export-release "Dusk One" "dist/Dusk One.exe"`
-5. Make the license file: `godot --headless --path . -s tools/make_license.gd`
-6. Zip both from `dist`, and put the zip on a GitHub release tagged with the version, like `v0.1.0`.
+3. If this is a fresh copy, get it ready: `godot --headless --path . --import`
+4. Run the tests: `godot --headless --path . -s tests/run.gd`
+5. Make the license file, and the `dist` folder: `godot --headless --path . -s tools/make_license.gd`
+6. Export it: `godot --headless --path . --export-release "Dusk One" "dist/Dusk One.exe"`
+7. Zip both from `dist`, and put the zip on a GitHub release tagged with the version, like `v0.1.0`.

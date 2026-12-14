@@ -2,7 +2,7 @@ class_name Notice
 extends Control
 
 # One plain sentence or two over everything else, with up to two buttons. Enter presses the first, the orange one. It can have a
-# box to type in as well.
+# box to type in as well, and then Esc presses the last.
 
 const WIDTH := 460.0
 const SHADE := Color(0.13, 0.11, 0.18, 0.6)
@@ -67,8 +67,12 @@ func _input(event: InputEvent) -> void:
 	if not visible or not event is InputEventKey:
 		return
 	var is_enter: bool = event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]
-	if _field.visible and not is_enter and event.physical_keycode != KEY_ESCAPE:
+	var is_esc: bool = _field.visible and event.physical_keycode == KEY_ESCAPE
+	# Tab would move on to a box behind this one.
+	if _field.visible and not is_enter and not is_esc and event.physical_keycode != KEY_TAB:
 		return
 	get_viewport().set_input_as_handled()
 	if event.pressed and not event.echo and is_enter:
 		(_buttons.get_child(0) as ChunkyButton).pressed.emit()
+	elif event.pressed and not event.echo and is_esc:
+		(_buttons.get_child(-1) as ChunkyButton).pressed.emit()

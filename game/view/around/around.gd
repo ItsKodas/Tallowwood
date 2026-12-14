@@ -229,7 +229,10 @@ func _ask_password(address: String, look: Dictionary) -> void:
 			_ask_password(address, look)
 			return
 		Remembered.save(Session.folder, before.look, before.address, notice.typed(), before.port)
-		join(address, look, notice.typed()), "Back": func(): pass})
+		join(address, look, notice.typed()), "Back": func():
+		# There's nothing behind it after losing the host.
+		if showing != "opening":
+			open_way()})
 
 
 # way_in is a tidy code or address. Only an address needs the password.

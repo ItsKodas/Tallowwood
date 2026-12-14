@@ -47,7 +47,7 @@ const TOO_MANY := "Too many wrong tries. Wait a minute."
 # Wrong passwords from one house before it has to wait. The key in a code is far too long to guess.
 const MOST_WRONG := 5
 const WRONG_SECONDS := 60.0
-# From one house and still at the door. Any more are turned away, so one person can't take every connection.
+# From one house and still at the door. Any more are turned away, so one person can't easily take every connection.
 const MOST_AT_DOOR := 4
 
 # My name here, or "" until I'm in.
