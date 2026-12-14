@@ -1,7 +1,7 @@
 class_name Main
 extends Control
 
-# The game's scene. It passes on what Session says to the place, the people, the corner notes and my hands, and
+# The game's scene. It passes on what Session says to the place, the people, the corner, the guide and my hands, and
 # tells whoever listens when E is pressed at a station.
 
 signal use_pressed(station: String)
@@ -10,8 +10,7 @@ signal use_pressed(station: String)
 const TRY_OUT := "res://tools/try_out.gd"
 # The middle of the picture is this high up a person.
 const EYE_HEIGHT := 0.7
-# The camera stops following this close to the edges of the map. It stops early on the road side, which keeps
-# the radio and the shelves out from under the prompt.
+# The camera stops following this close to the edges of the map. It stops early on the road side.
 const FOLLOWS_WITHIN := Rect2(3.5, 2.5, 17.0, 8.8)
 
 var screen := PixelScreen.new()
@@ -20,7 +19,7 @@ var crew := Crew.new()
 # Anything that needs the keyboard, such as a box to type in, takes it here.
 var keys := crew.keys
 var hands := Hands.new(self)
-# Full size, on top of everything. Station panels go in here.
+# Full size, on top of everything. The strip of choices at a station goes in here.
 var panels := Control.new()
 # Where E would work now, or "".
 var station := ""
@@ -30,6 +29,8 @@ var reads_command_line := true
 
 var _overlay: Overlay
 var _hud := Hud.new()
+var _guide: Guide
+var _music_button: MusicButton
 
 
 func _ready() -> void:
@@ -38,10 +39,12 @@ func _ready() -> void:
 	screen.world.add_child(crew)
 	screen.world.add_child(WarmUp.new())
 	_overlay = Overlay.new(screen, place, crew)
+	_guide = Guide.new(self, _overlay)
 	var music := Music.new()
-	for layer in [screen, _overlay, _hud, music, MusicButton.new(music), panels, hands]:
+	_music_button = MusicButton.new(music)
+	for layer in [screen, _overlay, _guide, _hud, music, _music_button, panels, hands]:
 		add_child(layer)
-	for layer in [_overlay, _hud, panels]:
+	for layer in [_overlay, _guide, _hud, panels]:
 		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panels.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Session.joined.connect(_on_joined)
@@ -61,19 +64,27 @@ func _process(delta: float) -> void:
 	crew.step(delta)
 	station = place.station_near(Vector3(crew.spot.x, 0.0, crew.spot.y), crew.facing, Session.me)
 	place.highlight(station)
-	_overlay.prompt = _prompt()
-	_overlay.refusals = hands.refusals.showing()
-	_overlay.notes = _hud.covers()
-	_overlay.panel = Rect2() if hands.panel == null else hands.panel.get_global_rect()
 	_overlay.shows_names = Input.is_action_pressed("show_names")
 	var middle := crew.spot.clamp(FOLLOWS_WITHIN.position, FOLLOWS_WITHIN.end)
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
+	_guide.seat_strip()
+	_overlay.keep_clear = keep_clear()
 	if not place.sky.light.is_empty():
 		screen.show_light(place.sky.light)
 
 
 func _exit_tree() -> void:
 	Blocks.kept.clear()
+	Icons.kept.clear()
+	Brush.kept_font = null
+
+
+# What's always on the screen, the corner first, and an open strip.
+func keep_clear() -> Array:
+	var out := [_hud.covers(), _music_button.get_global_rect()]
+	if hands.panel != null:
+		out.append_array([hands.panel.covers(), hands.panel.explains()])
+	return out.slice(0, 2) + out.slice(2).filter(func(rect): return rect.has_area())
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -85,6 +96,7 @@ func _on_joined(_player: String, spot: Vector2, facing: float) -> void:
 	place.clear()
 	hands.reset()
 	_hud.clear()
+	_guide.clear()
 	crew.enter(spot, facing)
 
 
@@ -92,10 +104,5 @@ func _on_state_changed(view: Dictionary) -> void:
 	place.show_view(view)
 	crew.show_view(view)
 	_hud.show_view(view, Session.me)
+	_guide.show_view(view)
 	hands.show_view(view)
-
-
-func _prompt() -> String:
-	if hands.work.word != "":
-		return StationWords.working(hands.work.word)
-	return StationWords.prompt(station, place.view, Session.me) if station != "" and keys.are_free() else ""

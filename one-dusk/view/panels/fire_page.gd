@@ -31,6 +31,6 @@ static func _log_row(log: String, pot: String, left: int) -> Dictionary:
 # pots is {what the button says: pot}.
 static func _bundle_row(bundle: Dictionary, pots: Dictionary) -> Dictionary:
 	return {
-		"key": "fire:%d" % bundle.id, "name": FireWords.label(bundle), "detail": "Laid fire. " + FireWords.LAID_DOES[bundle.heat], "wide": pots.size() > 1,
+		"key": "fire:%d" % bundle.id, "name": FireWords.burns(bundle.heat), "detail": FireWords.laid(bundle), "wide": pots.size() > 1,
 		"buttons": pots.keys().map(func(text): return {"text": text, "do": {"ask": "light", "args": {"pot": pots[text], "fire": bundle.id}, "closes": true}}),
 	}

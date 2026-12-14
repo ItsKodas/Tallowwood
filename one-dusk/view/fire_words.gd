@@ -17,7 +17,6 @@ const LAID_DOES := {
 	"smoke": "Thick smoke. Slow, and the last to burn out.",
 }
 const NEARLY_OUT := "Nearly out."
-const NO_NAME := "No name on it"
 
 
 static func fire(fire: Dictionary) -> String:
@@ -31,8 +30,14 @@ static func is_nearly_out(fire: Dictionary) -> bool:
 	return fire.heat != "" and fire.seconds_left < Hearth.DYING_SECONDS
 
 
-static func label(bundle: Dictionary) -> String:
-	return NO_NAME if bundle.label == "" else bundle.label
+# "Tall flame", for telling fires apart.
+static func burns(heat: String) -> String:
+	return HEATS[heat].trim_suffix(".")
+
+
+# A fire on the rack. Bots leave notes on theirs.
+static func laid(bundle: Dictionary) -> String:
+	return ("" if bundle.label == "" else "Marked \"%s\". " % bundle.label) + LAID_DOES[bundle.heat]
 
 
 static func has_wood(view: Dictionary, heat: String) -> bool:

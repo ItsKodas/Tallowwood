@@ -20,6 +20,7 @@ var _old_folder := ""
 # Sam hosts alone, in the prep of day 1.
 func play(phase := "prep") -> void:
 	await tree.process_frame
+	tree.root.size = Vector2i(1280, 720)
 	_old_folder = Session.folder
 	Session.folder = _folder
 	DirAccess.make_dir_recursive_absolute(_folder)
@@ -90,25 +91,44 @@ func press(code: int, letter := 0) -> void:
 func press_e() -> void:
 	await press(KEY_E, "e".unicode_at(0))
 
-func click(at: Vector2) -> void:
+func click(at: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
 	for is_down in [true, false]:
 		var event := InputEventMouseButton.new()
-		event.button_index = MOUSE_BUTTON_LEFT
+		event.button_index = button
 		event.position = at
 		event.global_position = at
 		event.pressed = is_down
 		tree.root.push_input(event, true)
 	await settle()
 
-func click_button(text: String) -> bool:
-	for button in main.panels.find_children("*", "Button", true, false):
-		if button.text == text and button.is_visible_in_tree():
-			await click(button.get_global_rect().get_center())
-			return true
-	return false
+func point(at: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = at
+	event.global_position = at
+	tree.root.push_input(event, true)
+	await frames(1)
 
-func panel() -> StationPanel:
+# The middle of an icon on the strip.
+func icon_at(index: int) -> Vector2:
+	return strip().global_position + Strip.cell(index, Pixels.of(strip())).get_center()
+
+func find_icon(name: String) -> int:
+	return -1 if strip() == null else strip().items().find_custom(func(one): return one.name == name)
+
+# Clicks the icon with this name, with the right button for its second action.
+func choose(name: String, button := MOUSE_BUTTON_LEFT) -> bool:
+	if find_icon(name) < 0:
+		return false
+	await click(icon_at(find_icon(name)), button)
+	return true
+
+# Long enough after opening it for E to count.
+func wait_for_e() -> void:
+	strip()._settling = 0.0
+	await frames(1)
+
+func strip() -> Strip:
 	return main.hands.panel
 
 func title() -> String:
-	return "" if panel() == null else panel().title()
+	return "" if strip() == null else strip().title()

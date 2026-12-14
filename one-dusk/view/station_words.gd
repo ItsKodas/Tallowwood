@@ -1,7 +1,7 @@
 class_name StationWords
 extends RefCounted
 
-# What to show beside the station someone is at. Anything that can be used starts a line with "E: ".
+# What to say about the station someone is at. Anything that can be used starts a line with "E: ". Here shows the rest.
 
 const PLAIN := {
 	"chopping_board": "E: chop tomatoes",
@@ -13,13 +13,6 @@ const PLAIN := {
 }
 # From the least ripe to the most. The fruit's color says the same.
 const RIPENESS := ["Still green.", "Barely ripe.", "Ripe.", "Very ripe.", "As ripe as they get."]
-
-const WORKING := {"chop": "Chopping.", "plate": "Plating up.", "build": "Building.", "patch": "Fixing it."}
-
-
-# While timed work is going on.
-static func working(word: String) -> String:
-	return WORKING[word] + "\nWalk off or press Esc to stop"
 
 
 # me is whose hands to look in, if anyone's.

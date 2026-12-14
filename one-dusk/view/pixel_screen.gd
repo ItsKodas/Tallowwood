@@ -64,11 +64,6 @@ func on_screen(spot: Vector3) -> Vector2:
 	return position + _camera.unproject_position(spot) * SHRINK * _window_scale()
 
 
-# One small pixel of the picture, in the units text and panels are laid out in.
-func pixel() -> float:
-	return SHRINK * _window_scale()
-
-
 func show_light(light: Dictionary) -> void:
 	var backdrop := _backdrop.material_override as ShaderMaterial
 	for name in ["sky", "horizon", "stars"]:

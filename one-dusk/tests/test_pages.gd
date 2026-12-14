@@ -1,6 +1,6 @@
 extends "res://tests/pages_kit.gd"
 
-# What each panel offers. A page is what a panel shows: {title, lines, rows, box}, or {} to close it.
+# What each station offers. A page is what a strip shows: {title, lines, rows}, or {} to close it.
 
 
 func test_shelves(t):
@@ -83,7 +83,8 @@ func test_a_fire(t):
 	t.eq(offers(page), {"dry_gum": ["Put one on"], "dry_pine": ["Put one on"], "green_gum": [], "fire:60": ["Light it"], "fire:61": ["Light it"]}, "logs, then the rack")
 	t.eq(deed(page, "dry_pine", "Put one on"), {"ask": "feed", "args": {"pot": "meat", "log": "dry_pine"}}, "one log")
 	t.eq(deed(page, "fire:60", "Light it"), {"ask": "light", "args": {"pot": "meat", "fire": 60}, "closes": true}, "a laid fire")
-	t.ok(row(page, "fire:61").name != "", "one with no name still says something")
+	t.eq([row(page, "fire:60").name, row(page, "fire:61").name], ["Glowing coals", "Tall flame"], "told apart by how they burn")
+	t.ok(row(page, "fire:60").detail.contains("BEEF"), "a bot's note is in the longer words")
 
 func test_the_rack(t):
 	var view := view_in()
@@ -96,11 +97,11 @@ func test_the_rack(t):
 func test_laying_a_fire(t):
 	var view := view_in()
 	var page := WoodPage.page(view, "Sam")
-	t.eq(page.box.letters, Tuning.LABEL_LETTERS, "room for a name")
+	t.eq(page.rows.map(func(one): return one.name), ["Glowing coals", "Tall flame", "Thick smoke"], "told apart by how they burn")
 	var heats := []
 	for one in page.rows:
 		var todo: Dictionary = one.buttons[0].do
-		t.eq([todo.ask, todo.typed], ["lay_fire", "label"], "the name goes with it")
+		t.eq([todo.ask, todo.args.label], ["lay_fire", ""], "nothing to type")
 		heats.append(Kitchen._laid_heat(todo.args.logs))
 	t.eq(heats, Tuning.LAID_FIRE_WOOD.keys(), "every fire that can be laid")
 	view.wood.green_gum = 1

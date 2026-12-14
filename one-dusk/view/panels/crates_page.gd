@@ -46,7 +46,7 @@ static func _crate_row(crate: Dictionary, view: Dictionary, me: String) -> Dicti
 static func _planks_row(view: Dictionary) -> Dictionary:
 	var can_pay: bool = view.money >= Tuning.EXTRA_PLANKS_COST
 	return {
-		"key": "planks", "name": "%d extra planks" % Tuning.EXTRA_PLANKS,
-		"detail": "$%d, once a day." % Tuning.EXTRA_PLANKS_COST + ("" if can_pay else " We can't afford them yet."),
+		"key": "planks", "name": "%d planks for $%d" % [Tuning.EXTRA_PLANKS, Tuning.EXTRA_PLANKS_COST],
+		"detail": "Once a day." + ("" if can_pay else " We can't afford them yet."),
 		"buttons": [{"text": "Buy", "do": {"ask": "buy", "args": {"item": "planks"}}}] if can_pay else [],
 	}

@@ -1,22 +1,26 @@
 class_name Hands
 extends Node
 
-# Does what I ask for with E and the panels. It opens and closes the one panel, spends the time that timed work takes,
-# sends every request, and keeps what the host refused. Anything else on this PC that asks the host for something goes
-# through requests here too, or answers would get mixed up.
+# Does what I ask for with E and the strips of icons. It opens and closes the one strip, spends the time that timed work
+# takes, sends every request, and keeps what the host refused. Anything else on this PC that asks the host for something
+# goes through requests here too, or answers would get mixed up.
 
 # Two quick clicks on these mean two. On anything else, the second is an accident.
 const CAN_REPEAT := ["feed"]
-# Pushed this far by a vehicle or a bench, I'm not at the station any more.
-const PUSHED_AWAY := 0.5
+# This far from where I opened it, I've walked off, even if it's still within reach.
+const WALKED_OFF := 1.2
+const TASTE_SECONDS := 5.0
 
 var requests := Requests.new(Session.ask)
 var work := TimedWork.new()
 var refusals := Refusals.new()
-var panel: StationPanel = null
+# What the last thing I tasted was like.
+var tasted := Refusals.new(TASTE_SECONDS)
+var panel: Strip = null
 
 var _main: Main
-var _opened_at := Vector2.ZERO
+var _opened_at := ""
+var _opened_from := Vector2.ZERO
 
 
 func _init(main: Main) -> void:
@@ -27,13 +31,22 @@ func _init(main: Main) -> void:
 
 # E was pressed at this station.
 func use(station: String) -> void:
-	if work.word == "" and panel == null and _main.place.view.players.has(Session.me):
-		do(StationUse.at(station, _main.place.view, Session.me))
+	if work.word == "" and panel == null:
+		do(deed_at(station))
 
 
-# See StationUse and StationPanel for what's in a deed.
+# What E does at this station now.
+func deed_at(station: String) -> Dictionary:
+	var view := _main.place.view
+	return StationUse.at(station, view, Session.me) if view.get("players", {}).has(Session.me) else {}
+
+
+# See StationUse for what's in a deed. One from a strip can also have note, the words for a taste, and closes, which
+# closes the strip once the host has said yes.
 func do(deed: Dictionary) -> void:
-	if deed.has("say"):
+	if deed.has("note"):
+		taste(deed.note)
+	elif deed.has("say"):
 		refusals.say(deed.say)
 	elif deed.has("open"):
 		open(deed.open)
@@ -45,12 +58,17 @@ func do(deed: Dictionary) -> void:
 		_ask(deed)
 
 
-# page(view, me) gives the panel its words and buttons.
+func taste(words: String) -> void:
+	tasted.clear()
+	tasted.say(words)
+
+
+# page(view, me) says what there is to choose from. See StripItems.
 func open(page: Callable) -> void:
 	close()
-	panel = StationPanel.new(page)
-	_opened_at = _main.crew.spot
-	_main.keys.take(panel)
+	panel = Strip.new(page)
+	_opened_at = _main.station
+	_opened_from = _main.crew.spot
 	panel.chose.connect(do)
 	panel.closed.connect(close)
 	_main.panels.add_child(panel)
@@ -60,7 +78,6 @@ func open(page: Callable) -> void:
 func close() -> void:
 	if panel == null:
 		return
-	_main.keys.give_back(panel)
 	panel.hide()
 	panel.queue_free()
 	panel = null
@@ -69,8 +86,9 @@ func close() -> void:
 # Once a frame.
 func step(seconds: float) -> void:
 	refusals.step(seconds)
+	tasted.step(seconds)
 	work.step(seconds, _main.crew.spot)
-	if panel != null and _main.crew.spot.distance_to(_opened_at) > PUSHED_AWAY:
+	if panel != null and (_main.station != _opened_at or _main.crew.spot.distance_to(_opened_from) > WALKED_OFF):
 		close()
 
 
@@ -84,6 +102,7 @@ func reset() -> void:
 	close()
 	work.stop()
 	refusals.clear()
+	tasted.clear()
 	requests.forget()
 
 
@@ -99,13 +118,9 @@ func _ask(deed: Dictionary) -> void:
 	requests.ask(deed.ask, deed.args, _on_answer.bind(deed, 0 if panel == null else panel.get_instance_id()))
 
 
-# The panel it was asked from may have closed by now, or be another one.
+# The strip it was asked from may have closed by now, or be another one.
 func _on_answer(ok: bool, _why: String, deed: Dictionary, asked_from: int) -> void:
-	if not ok or panel == null or panel.get_instance_id() != asked_from:
-		return
-	if deed.has("typed"):
-		panel.clear_box()
-	if deed.get("closes", false):
+	if ok and deed.get("closes", false) and panel != null and panel.get_instance_id() == asked_from:
 		close()
 
 
