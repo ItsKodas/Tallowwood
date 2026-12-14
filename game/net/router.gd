@@ -27,7 +27,6 @@ const SOONEST_SECONDS := 10.0
 # Another PC here may be hosting too, so the next few ports are tried as well.
 const MOST_PORTS := 8
 const MOST_WAYS_OUT := 3
-const NAME := "Plan Ahead"
 const IS_TAKEN := [UPNP.UPNP_RESULT_CONFLICT_WITH_OTHER_MAPPING, UPNP.UPNP_RESULT_CONFLICT_WITH_OTHER_MECHANISM]
 
 var how := ""
@@ -165,10 +164,10 @@ func _work(local_port: int, old: Dictionary, finder: Callable) -> Dictionary:
 
 # Some routers only open a port for good, and don't always say that's why they refused.
 static func _open(gate: Object, outside: int, local_port: int) -> int:
-	var answer: int = gate.add_port_mapping(outside, local_port, NAME, "UDP", LEASE_SECONDS)
+	var answer: int = gate.add_port_mapping(outside, local_port, Brand.NAME, "UDP", LEASE_SECONDS)
 	if answer in [UPNP.UPNP_RESULT_SUCCESS, UPNP.UPNP_RESULT_NOT_AUTHORIZED] + IS_TAKEN:
 		return answer
-	return gate.add_port_mapping(outside, local_port, NAME, "UDP", 0)
+	return gate.add_port_mapping(outside, local_port, Brand.NAME, "UDP", 0)
 
 
 # Windows asks on one network only, which can be the wrong one if this PC is on several.

@@ -28,7 +28,7 @@ func _init(view: TitleView, can_load: bool) -> void:
 	_add("Co-op", Opening.COOP, "Host for your friends, or join them")
 	_buttons[1].disabled = not can_load
 	_credit = _corner(CREDIT, Control.PRESET_BOTTOM_LEFT, Control.GROW_DIRECTION_END)
-	_version = _corner("Plan Ahead, version %s" % Session.version, Control.PRESET_BOTTOM_RIGHT, Control.GROW_DIRECTION_BEGIN)
+	_version = _corner("%s, version %s" % [Brand.NAME, Session.version], Control.PRESET_BOTTOM_RIGHT, Control.GROW_DIRECTION_BEGIN)
 
 
 func _ready() -> void:

@@ -6,7 +6,9 @@ config_version=5
 
 [application]
 
-config/name="Plan Ahead"
+config/name="Dusk One"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/Plan Ahead"
 config/version="1"
 run/main_scene="res://view/main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")

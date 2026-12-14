@@ -3,9 +3,9 @@ extends RefCounted
 
 # The game's name, as a green highway sign. It's a picture in small pixels, one dot each.
 
-const WORDS := ["PLAN", "AHEAD"]
-const LETTER := Vector2i(20, 28)
-const THICK := 5.0
+const WORDS := Brand.SIGN
+const LETTER := Vector2i(24, 30)
+const THICK := 6.0
 const GAP := 5
 const PAD := Vector2i(15, 13)
 const LINE_GAP := 10
@@ -14,10 +14,12 @@ const WHITE := Color("fbf3e2")
 const EDGE := Color("17131f")
 # The old highway's route marker.
 const ROUTE := "1"
+const MARKER := Vector2i(19, 24)
 
 
 static func size() -> Vector2i:
-	return Vector2i(SignLetters.width(WORDS[1], LETTER, GAP), LETTER.y * 2 + LINE_GAP) + PAD * 2
+	var widest: int = WORDS.map(func(line): return SignLetters.width(line, LETTER, GAP)).max()
+	return Vector2i(widest, LETTER.y * 2 + LINE_GAP) + PAD * 2
 
 
 static func picture() -> Image:
@@ -26,7 +28,8 @@ static func picture() -> Image:
 	plate(out, Rect2i(Vector2i.ZERO, board), GREEN, WHITE, 2)
 	for line in WORDS.size():
 		SignLetters.write(out, WORDS[line], PAD + Vector2i(0, line * (LETTER.y + LINE_GAP)), LETTER, GAP, THICK, WHITE)
-	_route_marker(out, Rect2i(PAD.x + SignLetters.width(WORDS[0], LETTER, GAP) + 7, PAD.y, 19, 24))
+	# In the bottom corner, after the short line.
+	_route_marker(out, Rect2i(board - PAD - Vector2i(MARKER.x, (LETTER.y + MARKER.y) / 2), MARKER))
 	return out
 
 

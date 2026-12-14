@@ -1,4 +1,6 @@
-# Plan Ahead: The Game Plan
+# Dusk One: The Game Plan
+
+*Dusk One is the name for now, chosen on 15 December 2026, until you pick a proper one. It was called Plan Ahead before, and this folder still is. One Dusk was the prototype.*
 
 *Approved by the owner on 14 December 2026. One Dusk is built ([its plan](superpowers/plans/2026-12-14-one-dusk.md)). The real game starts with [Fresh Land](superpowers/plans/2026-12-15-fresh-land.md).*
 

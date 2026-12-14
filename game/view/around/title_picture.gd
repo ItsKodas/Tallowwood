@@ -3,7 +3,7 @@ extends Control
 
 # The sign from the title screen, small enough to sit over what there is to fill in.
 
-const WORDS := "PLAN AHEAD"
+const WORDS := Brand.SIGN[0] + " " + Brand.SIGN[1]
 const LETTER := Vector2i(9, 13)
 const THICK := 3.0
 const GAP := 2

@@ -24,10 +24,10 @@ const ROUTER_SHARED := "Friends in other houses probably can't join. Your intern
 const NO_PUBLIC_ADDRESS := "Can't find your public IP address. Check the internet's working."
 const TRYING := "Trying %s. This can take up to 10 seconds."
 # For a host nobody can reach.
-const FIREWALL_HELP := "search Windows for \"Allow an app through Windows Firewall\" and tick both boxes beside Plan Ahead"
+const FIREWALL_HELP := "search Windows for \"Allow an app through Windows Firewall\" and tick both boxes beside %s" % Brand.NAME
 const NOBODY_YET := "Friends can't reach you? On this PC, %s." % FIREWALL_HELP
 const IN_THE_HOUSE := "In the same house? Use %s"
-const INVITATION := "Come and help on the land. Open Plan Ahead, press Co-op, paste %s beside Join, and press Join."
+const INVITATION := "Come and help on the land. Open " + Brand.NAME + ", press Co-op, paste %s beside Join, and press Join."
 
 
 # How it went with the router, for the host.

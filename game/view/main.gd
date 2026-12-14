@@ -413,7 +413,7 @@ func _darken(seconds: float) -> void:
 # A second copy on one PC needs its own folder, because the host tells people apart by what's in it. Any other option is
 # for try_out.gd.
 func _start_from(options: Dictionary) -> void:
-	get_window().title = "Plan Ahead"
+	get_window().title = Brand.NAME
 	WindowSize.fit(get_window())
 	if options.has("copy"):
 		Session.folder = "user://copy_%d/" % options.copy.to_int()
