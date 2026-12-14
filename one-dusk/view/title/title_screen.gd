@@ -26,7 +26,7 @@ func _init(view: TitleView, can_load: bool) -> void:
 	_add("Co-op", Opening.COOP, "Host for your friends, or join them")
 	_buttons[1].disabled = not can_load
 	_corner(CREDIT, Control.PRESET_BOTTOM_LEFT, Control.GROW_DIRECTION_END)
-	_corner("Build %s" % Session.version, Control.PRESET_BOTTOM_RIGHT, Control.GROW_DIRECTION_BEGIN)
+	_corner("One Dusk, build %s" % Session.version, Control.PRESET_BOTTOM_RIGHT, Control.GROW_DIRECTION_BEGIN)
 
 
 func _ready() -> void:

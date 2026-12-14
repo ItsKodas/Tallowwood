@@ -95,11 +95,11 @@ Still can't get in? Check the VPN and address under "It didn't work".
 | "Can't reach" the host, and nobody has got in yet | The host does "If you missed the firewall question" first. If the host has another antivirus with its own firewall, allow the program there too. Don't turn it off. Then check the VPN and address, as in the next row. |
 | "Can't reach" the host, but others are in | Check that your VPN is on, shows our network, and lists the host's PC. Ask the host to press **Copy** and send the address again. Then press **Try again**. |
 | "Different versions" | Someone has an old zip. Everyone uses the newest one from the host. |
-| "They've already started" | The host has to stop, press **Host** again and wait for you. |
+| "They've already started" | The host has to stop, press **Co-op**, then **Host** again, and wait for you. |
 | The host's game closed or crashed | The host opens it again, presses **Load** and picks the latest day. Then everyone else presses **Try again**. |
 | The host sees no "Radmin VPN" address | Turn Radmin VPN on and wait a few seconds. The address shows up by itself. |
 | Radmin VPN says "Service not started" | Press the round button in Radmin VPN. |
-| "This PC can't host yet" | Another copy is still open. Close it and press **Host** again. |
+| "This PC can't host yet" | Another copy is still open. Close it, then press **Co-op** and **Host** again. |
 | Your delay is poor | Use a network cable instead of Wi-Fi if you can, and pause downloads and streaming. |
 | The program vanished, or your antivirus blocked it | Leave the antivirus on. Tell the host what it's called and what it said. |
 | Smart App Control blocked it | Leave it on and tell the host. |

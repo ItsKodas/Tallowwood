@@ -26,6 +26,32 @@ func test_co_op_hosts_or_joins(t):
 	t.ok(not main.keys.are_free(), "nobody walks about behind it")
 	await finish()
 
+func test_going_back_keeps_what_i_typed(t):
+	await start(Vector2i(1280, 720), true)
+	await press("New")
+	type_name("Priya")
+	await press("Back")
+	await press("Co-op")
+	t.eq(around.screen._name.text, "Priya", "my name")
+	around.screen._address.text = "26.1.2.3"
+	await key(KEY_ESCAPE)
+	await press("Co-op")
+	t.eq([around.screen._name.text, around.screen.address()], ["Priya", "26.1.2.3"], "and the address")
+	await finish()
+
+func test_the_menu_song_plays_until_the_day_starts(t):
+	await start(Vector2i(1280, 720), true)
+	t.eq(around._music.track, Music.MENU, "title")
+	await press("New")
+	type_name("Sam")
+	await press("Start")
+	t.eq(around._music.track, Music.MENU, "waiting for friends")
+	await press("Start day 1")
+	t.eq([around.showing, around._music.track], ["pause", Music.NIGHT], "the first night's planning")
+	around.open()
+	t.eq(around._music.track, Music.MENU, "and back")
+	await finish()
+
 func test_load_waits_until_something_is_saved(t):
 	await start(Vector2i(1280, 720), true)
 	t.ok(road_sign("Load").disabled, "nothing yet")
@@ -78,12 +104,15 @@ func test_the_stop_is_not_drawn_behind_the_title(t):
 	await finish()
 
 func test_small_pixels_stay_whole_in_every_window(t):
-	for window in {720: 3, 800: 3, 1080: 4, 1361: 5, 1440: 6, 2160: 9, 100: 1}.keys():
-		var each := TitleView.size_of_each(window)
-		t.eq(each, {720: 3, 800: 3, 1080: 4, 1361: 5, 1440: 6, 2160: 9, 100: 1}[window], "%d high" % window)
-		if window > 700:
-			var rows := ceili(float(window) / each)
-			t.ok(rows > TitleView.ROAD_HIGH + TitleSign.size().y, "%d high: room for the sign above the road" % window)
+	# The last few are half of a screen, with the guide open beside the game.
+	for window in [[1280, 720, 3], [1280, 800, 3], [1920, 1080, 4], [2560, 1361, 5], [2560, 1440, 6], [3840, 2160, 9], [100, 100, 1],
+			[960, 1010, 3], [1280, 1370, 4], [640, 720, 2]]:
+		var each := TitleView.size_of_each(Vector2(window[0], window[1]))
+		t.eq(each, window[2], "%s" % [window])
+		if window[0] > 600:
+			var rows := ceili(float(window[1]) / each)
+			t.ok(rows > TitleView.ROAD_HIGH + TitleSign.size().y, "%s: room for the sign above the road" % [window])
+			t.ok(window[0] / each >= SignButton.CELLS.x * 3 + TitleScreen.BETWEEN * 2, "%s: room for the buttons" % [window])
 
 func test_every_sign_has_letters_for_its_words(t):
 	for words in TitleSign.WORDS + ["NEW", "LOAD", "CO-OP", TitleSign.ROUTE]:
@@ -98,7 +127,37 @@ func test_a_long_row_joins_up_at_its_ends(t):
 	for spot in [1.0, 50.0, 99.0]:
 		var spots := TreeLine._ends(spot, 100.0, 2.0)
 		t.eq(spots.size(), 1 if spot == 50.0 else 2, "at %s" % spot)
-	t.ok(Peaks.ROW.all(func(peak): return Peaks.SHAPES.has(peak[0]) and peak[1] < Peaks.LENGTH), "every mountain has a shape and a place")
+
+# Summits and notches measured on the photo: across, and down.
+func test_the_mountains_keep_their_real_shapes(t):
+	var picture := Peaks.picture()
+	t.eq(picture.get_size(), Vector2i(Peaks.LENGTH, Peaks.HIGH), "size")
+	for spot in [[200, 94, "Tibrogargan's top"], [178, 100, "the dip beside it"], [161, 100, "its other top"], [229, 118, "its shoulder"],
+			[129, 146, "its steep side"], [262, 145, "its other side"], [715, 118, "Beerwah's top"], [693, 137, "Beerwah's step"], [671, 153, "Beerwah's left"],
+			[755, 149, "Beerwah's right"], [881, 138, "Coonowrin's top"], [875, 151, "its wall"], [462, 163, "the ranges"]]:
+		t.ok(absf(_top_of(picture, spot[0]) - spot[1]) < 4.0, "%s, at %s" % [spot[2], _top_of(picture, spot[0])])
+
+func test_there_is_always_a_mountain_to_see(t):
+	var wide := floori(1280.0 / TitleView.size_of_each(Vector2(1280, 720)))
+	var picture := Peaks.picture()
+	for gone in range(0, Peaks.LENGTH, 10):
+		var highest := 0
+		for column in wide:
+			var top := _top_of(picture, fposmod(gone + column, Peaks.LENGTH) / Peaks.SCALE)
+			highest = maxi(highest, roundi((Peaks.GROUND - top) * Peaks.SCALE))
+		t.ok(highest > TitleView.STRIPS.gums.cells.y + 10, "well above the trees after %d" % gone)
+
+func test_the_skyline_joins_up_at_its_ends(t):
+	var picture := Peaks.picture()
+	t.ok(absf(_top_of(picture, Peaks.ACROSS - 1.0) - _top_of(picture, 1.0)) < 4.0, "no step")
+
+# Where the sky stops, in the photo's pixels.
+func _top_of(picture: Image, x: float) -> float:
+	var column := mini(floori(x * Peaks.SCALE), Peaks.LENGTH - 1)
+	for row in picture.get_height():
+		if picture.get_pixel(column, row).a > 0.5:
+			return Peaks.TOP + row / Peaks.SCALE
+	return Peaks.GROUND
 
 
 # The traffic.

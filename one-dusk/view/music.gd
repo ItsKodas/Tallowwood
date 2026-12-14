@@ -13,10 +13,13 @@ const DEFAULT_VOLUME := 0.5
 const SILENT_DB := -80.0
 const SETTINGS_FILE := "user://music.json"
 const NIGHT := "night"
+# For the title screen, and everything before the first day.
+const MENU := "menu"
 # Which file each track is, and where in it the loop jumps back to (seconds).
 const TRACKS := {
 	"day": {"file": "res://music/day.ogg", "loop_offset": 116.540},
 	"dusk": {"file": "res://music/dusk-rush.ogg", "loop_offset": 36.870},
+	MENU: {"file": "res://music/menu.ogg", "loop_offset": 60.610},
 	NIGHT: {"file": "res://music/night.ogg", "loop_offset": 69.420},
 }
 
@@ -39,7 +42,7 @@ static func track_for(phase: String) -> String:
 func _ready() -> void:
 	load_settings()
 	Session.state_changed.connect(_on_state_changed)
-	play(NIGHT)
+	play(MENU)
 
 
 func _process(delta: float) -> void:

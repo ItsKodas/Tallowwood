@@ -619,14 +619,14 @@ func test_dusk_music_stops_with_the_dusk(t):
 	await started("prep")
 	t.eq(around._music.track, "day", "the prep")
 	around.open()
-	t.eq(around._music.track, Music.NIGHT, "back at the title")
+	t.eq(around._music.track, Music.MENU, "back at the title")
 	await press("Co-op")
 	await lobby()
 	await press("Practice first")
 	await until(func(): return around._music.track == "day")
 	await press("Back to the lobby")
 	await until(func(): return around.showing == "lobby")
-	t.eq(around._music.track, Music.NIGHT, "and back in the lobby")
+	t.eq(around._music.track, Music.MENU, "and back in the lobby")
 	await finish()
 
 func test_the_music_slider_opens_clear_of_the_card(t):

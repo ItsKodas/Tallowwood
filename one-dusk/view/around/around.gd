@@ -98,7 +98,7 @@ func _go_to(is_title: bool) -> void:
 	news.clear()
 	_main.empty()
 	_main.show_dusk()
-	_music.play(Music.NIGHT)
+	_music.play(Music.MENU)
 	refresh()
 
 
@@ -237,7 +237,7 @@ func _make_opening() -> Opening:
 	out.host_pressed.connect(_host)
 	out.join_pressed.connect(_join_typed_address)
 	out.carry_on_pressed.connect(_carry_on)
-	out.back_pressed.connect(open)
+	out.back_pressed.connect(_back_to_title)
 	_main.screen.world.add_child(out.person())
 	return out
 
@@ -282,6 +282,12 @@ func host(look: Dictionary) -> bool:
 		return true
 	_say(ConnectWords.PORT_IN_USE)
 	return false
+
+
+# What I typed is still there if I only pressed the wrong button.
+func _back_to_title() -> void:
+	_remember()
+	open()
 
 
 func _carry_on(evening: int, day: int) -> void:
@@ -404,7 +410,7 @@ func _on_jobs_changed(_jobs: Dictionary) -> void:
 		_questions = {}
 		_main.crew.walks_in = not Session.is_host()
 		_main.show_dusk()
-		_music.play(Music.NIGHT)
+		_music.play(Music.MENU)
 		for line in NewsWords.about_me(_asked_look, Session.looks[Session.me]):
 			news.say(line, ABOUT_ME_SECONDS)
 	refresh()

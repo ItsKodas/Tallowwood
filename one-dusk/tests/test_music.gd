@@ -45,30 +45,31 @@ func test_every_track_has_its_file_and_loop_point(t):
 	t.near(Music.TRACKS.day.loop_offset, 116.540, "day")
 	t.near(Music.TRACKS.dusk.loop_offset, 36.870, "dusk")
 	t.near(Music.TRACKS.night.loop_offset, 69.420, "night")
+	t.near(Music.TRACKS.menu.loop_offset, 60.610, "menu")
 
-func test_night_plays_before_any_view(t):
+func test_the_menu_song_plays_before_any_view(t):
 	var music := await make()
-	t.eq(music.track, "night", "night")
-	t.eq(music.sounding(), ["night"], "only night")
+	t.eq(music.track, "menu", "menu")
+	t.eq(music.sounding(), ["menu"], "only the menu song")
 	var player: AudioStreamPlayer = music._voices[0].player
 	t.ok(player.playing, "playing")
 	t.ok(player.stream.loop, "loops")
-	t.near(player.stream.loop_offset, 69.420, "loop point")
+	t.near(player.stream.loop_offset, 60.610, "loop point")
 	finish(music)
 
 func test_phase_changes_fade_from_one_track_to_the_next(t):
 	var music := await make()
 	settle(music)
-	t.near(music.fade_of("night"), 1.0, "night is full")
+	t.near(music.fade_of("menu"), 1.0, "the menu song is full")
 	Session.state_changed.emit({"phase": "prep"})
 	t.eq(music.track, "day", "day now")
-	t.eq(music.sounding(), ["night", "day"], "both while it fades")
+	t.eq(music.sounding(), ["menu", "day"], "both while it fades")
 	music.step(Music.FADE_SECONDS / 2.0)
 	t.near(music.fade_of("day"), 0.5, "half in")
-	t.near(music.fade_of("night"), 0.0, "night's fading part is not the live track")
+	t.near(music.fade_of("menu"), 0.0, "the menu song's fading part is not the live track")
 	t.near(music._voices[0].fade, 0.5, "half out")
 	music.step(Music.FADE_SECONDS / 2.0)
-	t.eq(music.sounding(), ["day"], "night is gone once silent")
+	t.eq(music.sounding(), ["day"], "the menu song is gone once silent")
 	finish(music)
 
 func test_the_same_track_does_not_start_again(t):
@@ -77,7 +78,7 @@ func test_the_same_track_does_not_start_again(t):
 	var player = music._voices[-1].player
 	Session.state_changed.emit({"phase": "practice"})
 	Session.state_changed.emit({"phase": "prep"})
-	t.eq(music.sounding(), ["night", "day"], "no third player")
+	t.eq(music.sounding(), ["menu", "day"], "no third player")
 	t.ok(music._voices[-1].player == player, "same player")
 	finish(music)
 
@@ -88,12 +89,12 @@ func test_changing_phase_in_the_middle_of_a_fade(t):
 	music.step(Music.FADE_SECONDS * 0.4)
 	Session.state_changed.emit({"phase": "dusk"})
 	t.eq(music.track, "dusk", "dusk")
-	t.eq(music.sounding(), ["night", "day", "dusk"], "all three for a moment")
+	t.eq(music.sounding(), ["menu", "day", "dusk"], "all three for a moment")
 	t.near(music._voices[1].fade, 0.4, "day starts fading out from where it was")
 	music.step(Music.FADE_SECONDS * 0.2)
 	t.near(music._voices[1].fade, 0.2, "day is quieter by the step")
 	music.step(Music.FADE_SECONDS * 0.5)
-	t.eq(music.sounding(), ["dusk"], "day and night are gone once silent")
+	t.eq(music.sounding(), ["dusk"], "day and the menu song are gone once silent")
 	settle(music)
 	t.eq(music.sounding(), ["dusk"], "only dusk is left")
 	t.near(music.fade_of("dusk"), 1.0, "and full")

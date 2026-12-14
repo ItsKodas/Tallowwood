@@ -158,7 +158,8 @@ func _build_days(days: Array, skipped: Array) -> Control:
 		rows.append(button)
 	for day in skipped.slice(0, MOST_SKIPPED):
 		rows.append(Chunky.label(SavedWords.skipped(day), Brush.WORDS, Chunky.FAINT))
-	rows.append(Chunky.paragraph("You host. The same friends join you as before.", WIDTH, Brush.WORDS, Chunky.FAINT))
+	if not days.is_empty():
+		rows.append(Chunky.paragraph("You host. The same friends join you as before.", WIDTH, Brush.WORDS, Chunky.FAINT))
 	rows.append(_back())
 	return Chunky.stack(rows, 10)
 
