@@ -987,7 +987,7 @@ func test_every_day_bots_play_can_be_carried_on(t):
 						refused.append([state.day, state.phase, state.clock]))
 			t.eq(refused, [], "evening %d, %d players" % [evening, players])
 			for day in mornings:
-				var save := {"version": sam.version, "saved_at": 5.0, "state": mornings[day], "looks": {}, "tokens": {}}
+				var save := {"version": sam.version, "saved_at": 5.0, "state": mornings[day], "looks": {}, "tokens": {}, "log": ""}
 				for player in crew:
 					save.looks[player] = Looks.clean({"name": player})
 					save.tokens[player] = Saves.token(FOLDER + player + "/")

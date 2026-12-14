@@ -15,6 +15,11 @@ signal player_moved(player: String, position: Vector2, facing: float, busy: Stri
 signal conditions_changed(conditions: Dictionary)
 signal could_not_join(why: String)
 signal lost_host
+# What I'm asked after the last day: PrivateAnswers.ANOTHER_DAY, PrivateAnswers.QUESTIONS, or "" once the host has my
+# answer. Only ever about me. Comes again after joining again, if I still haven't answered.
+signal asked(what: String)
+# How the vote went, the same for everyone. Nobody is told how many said yes, or who.
+signal vote_ended(another_day: bool)
 
 const PORT := 24680
 const MOST_PLAYERS := Tuning.MAX_CROWD_PLAYERS
@@ -25,7 +30,7 @@ const PLACE_SECONDS := 0.05
 const CONDITIONS_SECONDS := 1.0
 const SAVE_AGAIN_SECONDS := 5.0
 # What's in a save, before looking inside each part.
-const SAVE := {"version": "", "saved_at": 0.0, "state": {}, "looks": {}, "tokens": {}}
+const SAVE := {"version": "", "saved_at": 0.0, "state": {}, "looks": {}, "tokens": {}, "log": ""}
 const START_PLACE := {"position": Vector2(12.0, 7.0), "facing": 0.0, "busy": ""}
 const CANT_REACH := "Can't reach them."
 const OLD_VERSION := "You've got an older version. Ask for the new zip."
@@ -44,6 +49,10 @@ var looks := {}
 var conditions := {}
 # The host's only. null for everyone else, and before the evening starts.
 var world: World = null
+# What asked said last.
+var now_asked := ""
+# The host's only: saved days that saved_days() couldn't offer, [{evening, day, why}]. why is "broken" or "old version".
+var skipped_days: Array[Dictionary] = []
 
 # Where this PC keeps its token and saves. Two copies on one PC each need their own.
 var folder := "user://"
@@ -69,6 +78,12 @@ var _has_news := false
 var _saved_day := 0
 var _unsaved := {}
 var _is_old_save_gone := false
+# The evening's log, and what people say after the last day. null in the lobby and in practice.
+var _log: NightLog = null
+var _private: PrivateAnswers = null
+# What was due last time, and what each player has been told they're asked.
+var _last_due := ""
+var _told_asked := {}
 
 
 func _process(delta: float) -> void:
@@ -110,6 +125,13 @@ func join(address: String, look: Dictionary, port := PORT) -> Error:
 func leave() -> void:
 	if not _unsaved.is_empty():
 		_try_to_save()
+	if _log != null:
+		_log.close()
+	_log = null
+	_private = null
+	_last_due = ""
+	_told_asked.clear()
+	now_asked = ""
 	if _link != null:
 		_link.close()
 	_link = null
@@ -149,6 +171,31 @@ func change_look(look: Dictionary) -> void:
 		_link.send([Link.HOST], "look", {"look": Looks.clean(look)})
 
 
+# My private yes or no, while now_asked is PrivateAnswers.ANOTHER_DAY. Only the first counts.
+func answer_another_day(yes: bool) -> void:
+	if now_asked != PrivateAnswers.ANOTHER_DAY:
+		return
+	if is_host():
+		_hear_vote(me, yes)
+	else:
+		_link.send([Link.HOST], "another_day", {"yes": yes})
+
+
+# My private answers, like PrivateAnswers.ANSWERS, while now_asked is PrivateAnswers.QUESTIONS.
+# An error means they weren't sent. OK means they're on their way, and asked("") follows once the host has them.
+func answer_questions(answers: Dictionary) -> Error:
+	if now_asked != PrivateAnswers.QUESTIONS:
+		return ERR_UNAVAILABLE
+	var clean := PrivateAnswers.clean(answers, me, looks.keys())
+	if clean.is_empty():
+		return ERR_INVALID_PARAMETER
+	if is_host():
+		_hear_answers(me, clean)
+	else:
+		_link.send([Link.HOST], "answers", {"answers": clean})
+	return OK
+
+
 # Where I stand on the map (see Layout) and what I'm busy at (see Messages.BUSY), as often as you like.
 # Only the latest is sent.
 func move(position: Vector2, facing: float, busy := "") -> void:
@@ -175,35 +222,66 @@ func step(seconds: float) -> void:
 
 # For the host.
 
-# badges: {player: badge} for exactly the people in looks.
-func start_evening(evening: int, badges: Dictionary) -> Error:
+# Five minutes to try things, never saved or logged. The view says over once the time's up. Go on to the evening
+# with start_evening, then or sooner. badges as for start_evening.
+func start_practice(badges: Dictionary) -> Error:
 	if not is_host():
 		return ERR_UNAUTHORIZED
 	if world != null:
 		return ERR_ALREADY_IN_USE
-	if not Evenings.DAYS.has([evening, 1]) or not badges.has_all(looks.keys()) or badges.size() != looks.size():
+	var crew := _crew_with(badges)
+	if crew.is_empty():
 		return ERR_INVALID_PARAMETER
-	var crew := {}
-	for player in looks:
-		if typeof(badges[player]) != TYPE_STRING:
-			return ERR_INVALID_PARAMETER
-		crew[player] = badges[player]
+	world = World.start_practice(crew)
+	_has_news = true
+	return OK
+
+
+# From the lobby or from practice. badges: {player: badge} for exactly the people in looks.
+func start_evening(evening: int, badges: Dictionary) -> Error:
+	if not is_host():
+		return ERR_UNAUTHORIZED
+	if world != null and world.state.phase != "practice":
+		return ERR_ALREADY_IN_USE
+	var crew := _crew_with(badges)
+	if not Evenings.DAYS.has([evening, 1]) or crew.is_empty():
+		return ERR_INVALID_PARAMETER
 	world = World.start(evening, crew)
+	for player in crew:
+		world.set_connected(player, _peer_of[player] != 0)
+	_start_log("")
 	_has_news = true
 	_save_new_day(0.0)
 	return OK
 
 
+# {} if the badges don't match the people.
+func _crew_with(badges: Dictionary) -> Dictionary:
+	if not badges.has_all(looks.keys()) or badges.size() != looks.size():
+		return {}
+	var crew := {}
+	for player in looks:
+		if typeof(badges[player]) != TYPE_STRING:
+			return {}
+		crew[player] = badges[player]
+	return crew
+
+
 # Days this build can carry on from, latest first: {evening, day, over, players, saved_at}.
+# Any that are there but can't be opened end up in skipped_days.
 func saved_days() -> Array[Dictionary]:
 	var days: Array[Dictionary] = []
-	for evening_and_day in Evenings.DAYS:
+	skipped_days = []
+	# The questions after the fourth day come in a pause of their own.
+	for evening_and_day in Evenings.DAYS.keys() + [[1, Tuning.BONUS_DAY + 1], [2, Tuning.BONUS_DAY + 1]]:
 		var save := _load_day(evening_and_day[0], evening_and_day[1])
 		if not save.is_empty():
 			days.append({
 				"evening": save.state.evening, "day": save.state.day, "over": save.state.over,
 				"players": save.looks.keys(), "saved_at": save.saved_at,
 			})
+		elif Saves.is_there(_path(evening_and_day[0], evening_and_day[1])):
+			skipped_days.append({"evening": evening_and_day[0], "day": evening_and_day[1], "why": _why_skipped(evening_and_day[0], evening_and_day[1])})
 	days.sort_custom(func(a, b): return a.saved_at > b.saved_at)
 	return days
 
@@ -229,8 +307,12 @@ func _step_host(seconds: float) -> void:
 	_drop_strangers(seconds)
 	if world != null:
 		world.tick(seconds * test_speed)
+		if _log != null:
+			_log.watch(world.state)
 		_save_new_day(seconds)
 		_send_news(seconds)
+	if _link == link:
+		_ask_around()
 	if _link == link:
 		_give_answers()
 	if _link != link:
@@ -247,6 +329,8 @@ func _do_request(player: String, request: Dictionary) -> void:
 		_answer(player, false, NOT_STARTED)
 		return
 	var answer := world.request(player, request.action, request.args)
+	if answer.ok and _log != null:
+		_log.note_action(player, request.action, request.args, world.state)
 	_has_news = _has_news or answer.ok
 	_answer(player, answer.ok, answer.why)
 
@@ -290,6 +374,83 @@ func _send_conditions() -> void:
 
 func _tell_everyone(kind: String, body: Dictionary) -> void:
 	_link.send(_peer_of.values().filter(func(peer): return peer != Link.HOST and peer != 0), kind, body)
+
+
+# After the last day, kept between each player and the host's log.
+
+func _start_log(earlier: String) -> void:
+	_private = PrivateAnswers.new()
+	_last_due = ""
+	_told_asked.clear()
+	_log = NightLog.new(folder, earlier)
+	_log.begin(world.state, _peer_of.find_key(Link.HOST), version)
+
+
+func _ask_around() -> void:
+	if _private == null:
+		return
+	var due := _private.due(world.state)
+	if due != _last_due:
+		# The view that says it's over goes first, and the questions on the next step.
+		_last_due = due
+		_has_news = true
+		return
+	var link := _link
+	for player in _people_here():
+		if _link != link:
+			return
+		var what := _private.due_from(player, world.state)
+		if what != _told_asked.get(player, ""):
+			_told_asked[player] = what
+			if player == me:
+				_be_asked(what)
+			else:
+				_link.send([_peer_of[player]], "asked", {"what": what})
+	if _link == link and due == PrivateAnswers.ANOTHER_DAY and _private.has_voted(_people_here()):
+		_end_vote()
+
+
+# Those who have gone don't count, whether or not they answered first.
+func _end_vote() -> void:
+	var here := _people_here()
+	var yes := _private.yes_among(here)
+	var another_day := yes * 2 > here.size()
+	var mine := _private.said(me)
+	var others_yes := yes - (1 if mine == "yes" else 0)
+	_log.note_vote(others_yes, here.size() - 1 - others_yes, mine, another_day, world.state)
+	_private.is_vote_over = true
+	if another_day:
+		world.add_a_day()
+		# Saved again, so a crash doesn't bring the vote back.
+		_saved_day = 0
+		_unsaved = {}
+	_has_news = true
+	_tell_everyone("vote_ended", {"another_day": another_day})
+	vote_ended.emit(another_day)
+
+
+func _hear_vote(player: String, yes: bool) -> void:
+	if _private != null and _private.due_from(player, world.state) == PrivateAnswers.ANOTHER_DAY:
+		_private.vote(player, yes)
+
+
+func _hear_answers(player: String, given: Variant) -> void:
+	if _private == null or _private.due_from(player, world.state) != PrivateAnswers.QUESTIONS:
+		return
+	var answers := PrivateAnswers.clean(given, player, world.state.players.keys())
+	if answers.is_empty():
+		return
+	_private.note_answered(player)
+	_log.note_answers(player, answers, player == me, world.state)
+
+
+func _people_here() -> Array:
+	return _peer_of.keys().filter(func(player): return _peer_of[player] != 0)
+
+
+func _be_asked(what: String) -> void:
+	now_asked = what
+	asked.emit(what)
 
 
 # The crew, as the host keeps it.
@@ -347,6 +508,7 @@ func _let_back_in(peer: int, token: String) -> void:
 	_link.cut(_peer_of[player])
 	_attendance.arrive(token, player, player)
 	_peer_of[player] = peer
+	_told_asked.erase(player)
 	world.set_connected(player, true)
 	_welcome(player)
 
@@ -408,7 +570,7 @@ func _save_new_day(seconds: float) -> void:
 	if world.state.phase == "pause" and day != _saved_day and (_unsaved.is_empty() or _unsaved.state.day != day):
 		_unsaved = {
 			"version": version, "saved_at": Time.get_unix_time_from_system(),
-			"state": world.snapshot(), "looks": looks.duplicate(true), "tokens": _tokens.duplicate(),
+			"state": world.snapshot(), "looks": looks.duplicate(true), "tokens": _tokens.duplicate(), "log": _log.path.get_file(),
 		}
 		_waits.save = 0.0
 		_is_old_save_gone = false
@@ -432,7 +594,16 @@ func _try_to_save() -> void:
 
 func _load_day(evening: int, day: int) -> Dictionary:
 	var save := Saves.read(_path(evening, day))
-	return save if _is_usable(save, evening, day) else {}
+	if _is_usable(save, evening, day):
+		return save
+	if Saves.is_there(_path(evening, day)):
+		push_warning("Couldn't open the save for evening %d, day %d: %s" % [evening, day, _why_skipped(evening, day)])
+	return {}
+
+
+func _why_skipped(evening: int, day: int) -> String:
+	var saved_by: Variant = Saves.read(_path(evening, day)).get("version")
+	return "old version" if saved_by is String and saved_by != version else "broken"
 
 
 # Checked before any of it is used, so a broken save is never offered and never hides a good one.
@@ -466,6 +637,7 @@ func _give_back_characters(save: Dictionary) -> void:
 	for player in save.looks:
 		_add_player(player, save.tokens[player], here.get(save.tokens[player], 0), save.looks[player])
 		here.erase(save.tokens[player])
+	_start_log(save.log)
 	for peer in here.values():
 		_strangers[peer] = STRANGER_SECONDS
 		_refuse(peer, ALREADY_STARTED)
@@ -563,6 +735,10 @@ func _hear_player(peer: int, kind: String, body: Dictionary) -> void:
 		"place":
 			_places[player] = _tidy_place(body.position, body.facing, body.busy)
 			player_moved.emit(player, _places[player].position, _places[player].facing, _places[player].busy)
+		"another_day":
+			_hear_vote(player, body.yes)
+		"answers":
+			_hear_answers(player, body.answers)
 
 
 func _hear_host(kind: String, body: Dictionary) -> void:
@@ -590,6 +766,10 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 			_link.send([Link.HOST], "heard", {"at": body.at, "fps": _fps()})
 			conditions = body.conditions
 			conditions_changed.emit(conditions)
+		"asked":
+			_be_asked(body.what)
+		"vote_ended":
+			vote_ended.emit(body.another_day)
 
 
 # Places can overtake the welcome and the looks, so only believe them for people we know.

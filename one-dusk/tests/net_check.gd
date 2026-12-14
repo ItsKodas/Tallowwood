@@ -1,6 +1,7 @@
 extends SceneTree
 
-# Plays evening 1, day 1 with bots, each in its own copy of the game, over a slow connection:
+# Plays a minute of practice, then evening 1, day 1 with bots, each in its own copy of the game, over a slow connection.
+# Then they vote and answer the questions as if it were the last day:
 #   godot_console --headless --path one-dusk -s tests/net_check.gd -- --players 5 --speed 1
 # One of them vanishes at dusk + 60 s and is back at + 90 s. At speed 1 that's long enough to be dropped.
 
@@ -31,7 +32,7 @@ func _initialize() -> void:
 		printerr("--players goes from 2 to 6, and --speed is above 0")
 		quit(1)
 		return
-	var limit := (Tuning.PREP_SECONDS + Tuning.DUSK_SECONDS) / _speed + SPARE_SECONDS
+	var limit := (preload(PLAYER_SCRIPT).PRACTICE_FOR + Tuning.PREP_SECONDS + Tuning.DUSK_SECONDS) / _speed + SPARE_SECONDS
 	_deadline = _now() + limit
 	print("%d players at speed %s. This takes up to %d s." % [_players, _speed, limit])
 	for i in _players:
@@ -128,6 +129,7 @@ func _judge() -> void:
 		_compare(results[0], results[i], i)
 	_judge_return(results[0], results[LEAVER])
 	_judge_work(results)
+	_judge_private(results)
 	_report(results)
 	_judged = true
 
@@ -181,6 +183,31 @@ func _judge_work(results: Array[Dictionary]) -> void:
 	var heard := results.filter(func(r): return r.news != "").size()
 	if heard != 1:
 		_problems.append("%d people heard the radio news, not 1" % heard)
+
+
+func _judge_private(results: Array[Dictionary]) -> void:
+	var host := results[0]
+	if host.practice_plates == 0:
+		_problems.append("nobody served a plate in practice")
+	# Everyone but the leaver says yes, which isn't enough with two.
+	for result in results:
+		if result.votes != [_players > 2]:
+			_problems.append("%s heard the vote end as %s" % [result.names, result.votes])
+		if result.asked.filter(func(what): return what != "") != ["another_day", "questions"] or result.asked.back() != "":
+			_problems.append("%s was asked %s" % [result.names, result.asked])
+		if result.private_words_heard > 0:
+			_problems.append("%s was sent someone's answers" % result.names)
+	var answers: Array = host.log.filter(func(line): return line.type == "answers")
+	if answers.size() != _players or answers.filter(func(line): return line.owner).size() != 1:
+		_problems.append("the log has %d answers" % answers.size())
+	var logged: int = host.log.filter(func(line): return line.type == "did").size()
+	var accepted: int = results.reduce(func(sum, r): return sum + r.done.values().reduce(func(a, b): return a + b, 0), 0)
+	if logged < accepted or not host.log.any(func(line): return line.type == "served"):
+		_problems.append("the log has %d actions of at least %d" % [logged, accepted])
+	if not host.page.contains("1 day finished") or not host.page.contains(BotEvening.NAMES[_players - 1]):
+		_problems.append("the report is wrong:\n" + host.page)
+	print("Practice: %d plates. Logged %d actions, %d plates, %d answers." % [
+		host.practice_plates, logged, host.log.filter(func(line): return line.type == "served").size(), answers.size()])
 
 
 func _report(results: Array[Dictionary]) -> void:

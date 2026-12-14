@@ -1,7 +1,7 @@
 class_name Yard
 extends RefCounted
 
-const DUSK := ["dusk"]
+const SERVING := ["practice", "dusk"]
 const SIGN_LINES := {"SMOKED BEEF": "smoky", "HEARTY FEEDS": "hearty", "GOOD FOR KIDS": "mild", "FRESH SALAD": "light"}
 const BLANK_SIGN := {"line": "", "lit": false}
 const QUIET_BELL := {"hold_left": 0.0, "wait_left": 0.0, "held": []}
@@ -17,10 +17,10 @@ static func actions() -> Dictionary:
 	return {
 		"answer_radio": {"run": _answer_radio, "needs": {}, "phases": ["prep"]},
 		"set_sign": {"run": _set_sign, "needs": {"line": TYPE_STRING}, "phases": ["pause"]},
-		"park": {"run": _park, "needs": {"vehicle": TYPE_INT, "square": TYPE_INT}, "phases": DUSK},
-		"take_order": {"run": _take_order, "needs": {"diner": TYPE_INT}, "phases": DUSK},
-		"bell": {"run": _bell, "needs": {}, "phases": DUSK},
-		"serve": {"run": _serve, "needs": {"diner": TYPE_INT}, "phases": DUSK},
+		"park": {"run": _park, "needs": {"vehicle": TYPE_INT, "square": TYPE_INT}, "phases": SERVING},
+		"take_order": {"run": _take_order, "needs": {"diner": TYPE_INT}, "phases": SERVING},
+		"bell": {"run": _bell, "needs": {}, "phases": SERVING},
+		"serve": {"run": _serve, "needs": {"diner": TYPE_INT}, "phases": SERVING},
 	}
 
 
@@ -39,6 +39,14 @@ static func setup(world: World) -> void:
 # Planned again as the day starts, so the crowd fits whoever is here.
 static func morning(world: World) -> void:
 	_plan_day(world.state)
+
+
+static func practice(world: World) -> void:
+	var plan: Dictionary = Evenings.PRACTICE.duplicate(true)
+	world.state.forecast = NO_FORECAST.merged({"weather": plan.weather, "guess": plan.guess, "crowd": plan.guess.duplicate()}, true)
+	world.state.yard.coming = []
+	for i in plan.vehicles.size():
+		world.state.yard.coming.append(plan.vehicles[i].merged({"number": i, "col": false, "from_sign": false, "loose": true}))
 
 
 static func open(world: World) -> void:
@@ -71,7 +79,7 @@ static func night(world: World) -> void:
 
 
 static func step(world: World, seconds: float) -> void:
-	if world.state.phase != "dusk":
+	if not world.state.phase in SERVING:
 		return
 	_step_vehicles(world, seconds)
 	_step_diners(world, seconds)
@@ -149,6 +157,8 @@ static func _step_vehicles(world: World, seconds: float) -> void:
 	for vehicle in yard.vehicles.duplicate():
 		if vehicle.square > 0 and not _everyone_done(yard, vehicle.id):
 			continue
+		if vehicle.square == 0 and _is_practice(world):
+			continue
 		vehicle.seconds_left -= seconds
 		if vehicle.seconds_left > Tuning.TOLERANCE:
 			continue
@@ -210,7 +220,14 @@ static func _everyone_done(yard: Dictionary, vehicle: int) -> bool:
 	return yard.diners.all(func(d): return d.vehicle != vehicle or _is_done(d))
 
 
+# Nobody's in a hurry while we're learning.
+static func _is_practice(world: World) -> bool:
+	return world.state.phase == "practice"
+
+
 static func _step_diners(world: World, seconds: float) -> void:
+	if _is_practice(world):
+		return
 	for diner in world.state.yard.diners:
 		if _is_done(diner) or world.state.yard.bell.held.has(diner.id):
 			continue

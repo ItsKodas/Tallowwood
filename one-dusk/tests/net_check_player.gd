@@ -8,6 +8,9 @@ const LEAVES_AT := 60.0
 const COMES_BACK_AT := 90.0
 const SETTLE_SECONDS := 2.0
 const WAIT_FOR_OTHERS_SECONDS := 3.0
+const PRACTICE_FOR := 60.0
+# Starts everything anyone types, so it's easy to see whether it ever reached someone else.
+const PRIVATE := "private words from "
 
 var _options := {}
 var _session: Node
@@ -22,6 +25,7 @@ var _next_second := 1.0
 var _result := {
 	"names": [], "events": [], "accepted": 0, "refused": 0, "done": {}, "news": "", "upload": [],
 	"left_at": 0.0, "back_at": 0.0, "dropped_at": 0.0,
+	"practice_plates": 0, "asked": [], "votes": [], "private_words_heard": 0, "log": [], "page": "",
 }
 
 
@@ -41,6 +45,7 @@ func _process(delta: float) -> bool:
 		return false
 	_walk()
 	_start_when_everyone_is_here()
+	_go_on_from_practice()
 	_come_back_when_its_time()
 	_measure_upload(delta)
 	_finish()
@@ -64,6 +69,8 @@ func _use(session: Node) -> void:
 	session.state_changed.connect(_on_state_changed)
 	session.answered.connect(_on_answered)
 	session.event.connect(func(e): _result.events.append(e))
+	session.asked.connect(_on_asked)
+	session.vote_ended.connect(_on_vote_ended)
 	session.could_not_join.connect(func(why): printerr("ERROR: could not join: " + why))
 	session.lost_host.connect(func(): printerr("ERROR: lost the host") if _finished_at == INF else null)
 
@@ -97,10 +104,20 @@ func _walk() -> void:
 func _start_when_everyone_is_here() -> void:
 	if _options.role != "host" or _session.world != null or _session.looks.size() < _options.players.to_int():
 		return
+	_check(_session.start_practice(_badges()))
+
+
+func _go_on_from_practice() -> void:
+	if _options.role == "host" and _session.world != null and _session.world.state.phase == "practice" and _session.world.state.clock >= PRACTICE_FOR:
+		_result.practice_plates = _session.world.state.tonight.plates.size()
+		_check(_session.start_evening(1, _badges()))
+
+
+func _badges() -> Dictionary:
 	var badges := {}
 	for player in _session.looks:
 		badges[player] = Tuning.BADGES_BY_CREW[_session.looks.size()][badges.size()]
-	_check(_session.start_evening(1, badges))
+	return badges
 
 
 func _on_joined(player: String, _position: Vector2, _facing: float) -> void:
@@ -112,7 +129,9 @@ func _on_joined(player: String, _position: Vector2, _facing: float) -> void:
 func _on_state_changed(view: Dictionary) -> void:
 	_view = view
 	if view.day > 1:
-		_finished_at = minf(_finished_at, _now() + SETTLE_SECONDS)
+		# Three days would take too long, so day 1 is the last.
+		if _options.role == "host" and _result.asked.is_empty():
+			_session.world.state.over = true
 		return
 	_note_dropouts(view)
 	if _options.role == "leaver" and view.phase == "dusk" and view.clock >= LEAVES_AT and _result.left_at == 0.0:
@@ -129,11 +148,38 @@ func _ask(action: String, args: Dictionary) -> void:
 func _on_answered(ok: bool, why: String) -> void:
 	_result["accepted" if ok else "refused"] += 1
 	var action: String = _asked.pop_front()
-	if ok:
+	if ok and _view.phase != "practice":
 		_result.done[action] = _result.done.get(action, 0) + 1
 	if action == "answer_radio" and ok:
 		_result.news = why
 		_bot.hear(why)
+
+
+func _on_asked(what: String) -> void:
+	_result.asked.append(what)
+	if what == PrivateAnswers.ANOTHER_DAY:
+		_listen_for_private_words()
+		_session.answer_another_day(_options.role != "leaver")
+	elif what == PrivateAnswers.QUESTIONS:
+		var named: String = BotEvening.NAMES[1] if _options.name != BotEvening.NAMES[1] else ""
+		_check(_session.answer_questions({
+			"remember": PRIVATE + _options.name, "depended_on": named, "what_they_did": PRIVATE + _options.name, "nothing_to_do": "a bit"}))
+	elif _result.asked.has(PrivateAnswers.QUESTIONS):
+		_finished_at = minf(_finished_at, _now() + SETTLE_SECONDS)
+
+
+# And that extra day is over at once too.
+func _on_vote_ended(another_day: bool) -> void:
+	_result.votes.append(another_day)
+	if _options.role == "host" and another_day:
+		_session.world.state.over = true
+
+
+func _listen_for_private_words() -> void:
+	if _options.role != "host":
+		_session._link.arrived.connect(func(_peer, _kind, body):
+			if str(body).contains(PRIVATE):
+				_result.private_words_heard += 1)
 
 
 # Like a cable pulled out: nothing more is sent or read, and nobody is told.
@@ -170,6 +216,9 @@ func _measure_upload(delta: float) -> void:
 func _finish() -> void:
 	if _now() >= _finished_at and not _saved:
 		_saved = true
+		if _options.role == "host":
+			_result.log = NightReport.read(_session._log.path).lines
+			_result.page = NightLog.report(_session._log.path)
 		_result.merge({
 			"view": _view, "looks": _session.looks, "sent": _session._link.sent, "seconds": _now() - _started_at,
 		})
