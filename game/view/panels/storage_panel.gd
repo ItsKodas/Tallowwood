@@ -10,7 +10,15 @@ const HINT := "Click to move a stack, or right click for one. " + Clicks.HINT + 
 
 const PALLET_HINT := "Click a stack to take it, or right click for one. The pallet's gone once it's empty."
 
+# For a stockpile, which has far too many stacks to show.
+const WITH_BUILDING := "Benches in the building beside it use it, and so does anything nearby."
+const ON_ITS_OWN := "Benches nearby use it. Put one beside a building and the whole building does."
+
 var id: int
+# What it's a stockpile of, or "".
+var _heap := ""
+var _many := Chunky.label("", Chunky.TITLE)
+var _bar := WorkBar.new()
 var _slots: SlotRow
 var _is_pallet := false
 var _who := Chunky.label("")
@@ -22,6 +30,8 @@ func _init(build_id: int) -> void:
 	var build: Dictionary = Session.state.builds[id]
 	# A pallet only gets unpacked.
 	_is_pallet = Things.is_loose(build.what)
+	if Things.is_stockpile(build.what):
+		_heap = Things.BUILDS[build.what].only[0]
 	_slots = SlotRow.new(4)
 	_slots.fit_to(build.slots.size())
 	_slots.clicked.connect(func(slot, is_right):
@@ -29,20 +39,42 @@ func _init(build_id: int) -> void:
 		if stack != null:
 			Session.ask("fetch", {"id": id, "slot": slot, "many": Clicks.of_stack(stack.count, is_right)}))
 	_slots.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var put_matching := ChunkyButton.new([{"words": "Put in what matches"}, {"key": "F"}], func(): Session.ask("store_matching", {"id": id}), true)
-	put_matching.tooltip_text = "Everything you're carrying that's already in here"
+	var put_matching := ChunkyButton.new([{"words": "Put it all in" if _heap != "" else "Put in what matches"}, {"key": "F"}], func(): Session.ask("store_matching", {"id": id}), true)
+	put_matching.tooltip_text = "All the %s you're carrying" % Things.ITEMS[_heap].name.to_lower() if _heap != "" else "Everything you're carrying that's already in here"
 	var put_all := ChunkyButton.new([{"words": "Put everything in"}], func(): Session.ask("store_all", {"id": id}))
+	var take_one := ChunkyButton.new([{"words": "Take %d" % Things.STACK}], _take.bind(Things.STACK))
+	var take_lots := ChunkyButton.new([{"words": "Take all you can"}], _take.bind(Things.STACK * Things.BAR))
+	var shown: Control = _slots
+	var hint := PALLET_HINT if _is_pallet else HINT
+	var buttons := [put_matching, put_all]
+	# Nobody buys planks or bricks.
+	var sells := _heap == "" or _heap in Things.GOODS
+	if _heap != "":
+		_bar.custom_minimum_size = Vector2(300.0, 12.0)
+		shown = Chunky.stack([Chunky.row([ChunkyLine.new([{"icon": _heap}]), _many]), _bar], 6)
+		hint = ON_ITS_OWN if Homestead.building_beside(Session.state, Plot.area(build)).is_empty() else WITH_BUILDING
+		buttons = [put_matching, take_one, take_lots]
 	_who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_switch.pressed.connect(func(): Session.ask("private", {"id": id, "is_private": not _is_private()}))
 	var close := ChunkyButton.new([{"words": "Close"}, {"key": "E"}], func(): closed.emit())
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var all := ChunkyButton.new([{"words": "Take everything"}, {"key": "F"}], take_all, true)
-	var parts := [Chunky.label(Things.BUILDS[build.what].name, Chunky.TITLE), _slots, Chunky.paragraph(PALLET_HINT if _is_pallet else HINT, 300.0, Brush.WORDS - 1, Chunky.FAINT)]
-	super(parts + ([Chunky.row([all])] if _is_pallet else [Chunky.row([_who, _switch]), Chunky.row([put_matching, put_all])]) + [close])
-	for unused in [_who, _switch, put_matching, put_all] if _is_pallet else [all]:
+	var parts := [Chunky.label(Things.BUILDS[build.what].name, Chunky.TITLE), shown, Chunky.paragraph(hint, 300.0, Brush.WORDS - 1, Chunky.FAINT)]
+	super(parts + ([Chunky.row([all])] if _is_pallet else ([Chunky.row([_who, _switch])] if sells else []) + [Chunky.row(buttons)]) + [close])
+	var unuseds: Array = [_who, _switch, put_matching, put_all] if _is_pallet else [all]
+	unuseds += [take_one, take_lots, _many, _bar] if _heap == "" else [_slots, put_all] + ([] if sells else [_who, _switch])
+	for unused: Node in unuseds:
 		unused.queue_free()
 	refresh()
+
+
+func _take(many: int) -> void:
+	var slots: Array = Session.state.builds[id].slots
+	for slot in slots.size():
+		if slots[slot] != null:
+			Session.ask("fetch", {"id": id, "slot": slot, "many": many})
+			return
 
 
 func press_f() -> void:
@@ -65,8 +97,15 @@ func take_all() -> void:
 func refresh() -> void:
 	if not Session.state.builds.has(id):
 		return
-	_slots.slots = Session.state.builds[id].slots
+	var slots: Array = Session.state.builds[id].slots
+	if _heap == "":
+		_slots.slots = slots
+	else:
+		_many.text = "%d of %d" % [Bag.count(slots, _heap), slots.size() * Things.STACK]
+		_bar.share = float(Bag.count(slots, _heap)) / (slots.size() * Things.STACK)
 	if _is_pallet:
+		return
+	if _heap != "" and not _heap in Things.GOODS:
 		return
 	_who.text = "Private" if _is_private() else "Drivers can buy these"
 	_switch.parts = [{"words": "Let drivers buy" if _is_private() else "Make private"}]

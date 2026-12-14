@@ -101,7 +101,7 @@ const SIDES := ["front", "right", "back", "left"]
 # Any more than this and it says how many.
 const MOST_NAMED := 3
 const CATEGORIES := ["Storage", "Selling", "Sleeping", "Making", "Ground", "Fences", "Comforts"]
-# size is across and deep, before turning. hits is how much hammering it takes. slots and only are for storage.
+# is_stockpile is for a lot of one thing, which belongs to the building beside it. size is across and deep, before turning. hits is how much hammering it takes. slots and only are for storage.
 # is_loose is for goods on the ground: nobody builds it, it's gone once it's empty, and drivers leave it alone.
 const BUILDS := {
 	"pile": {"name": "Pile", "in": "", "cost": {}, "hits": 0, "size": Vector2i(1, 1), "slots": 1, "is_solid": false, "is_loose": true,
@@ -116,6 +116,16 @@ const BUILDS := {
 		"only": ["stone", "gravel"], "about": "Four stacks of stone or gravel."},
 	"shelves": {"name": "Shelves", "in": "Storage", "cost": {"wood": 12, "sticks": 4}, "hits": 5, "size": Vector2i(2, 1), "slots": 8, "sides": {"front": ANYONE},
 		"about": "Eight stacks of anything."},
+	"wood_stockpile": {"name": "Wood stockpile", "in": "Storage", "cost": {"wood": 8}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["wood"], "is_stockpile": true,
+		"about": "Holds 600. For the building beside it, and anything near."},
+	"planks_stockpile": {"name": "Plank stockpile", "in": "Storage", "cost": {"wood": 8}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["planks"], "is_stockpile": true,
+		"about": "Holds 600. For the building beside it, and anything near."},
+	"stone_stockpile": {"name": "Stone stockpile", "in": "Storage", "cost": {"wood": 8}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["stone"], "is_stockpile": true,
+		"about": "Holds 600. For the building beside it, and anything near."},
+	"bricks_stockpile": {"name": "Brick stockpile", "in": "Storage", "cost": {"wood": 8}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["bricks"], "is_stockpile": true,
+		"about": "Holds 600. For the building beside it, and anything near."},
+	"gravel_stockpile": {"name": "Gravel stockpile", "in": "Storage", "cost": {"wood": 8}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["gravel"], "is_stockpile": true,
+		"about": "Holds 600. For the building beside it, and anything near."},
 	"sign": {"name": "Road sign", "in": "Selling", "cost": {"wood": 5, "sticks": 2}, "hits": 4, "size": Vector2i(2, 1), "by_road": true,
 		"about": "Goes beside the highway, so drivers stop."},
 	"swag": {"name": "Swag", "in": "Sleeping", "cost": {"grass": 8, "sticks": 2}, "hits": 2, "size": Vector2i(1, 2), "is_solid": false, "is_bed": true, "sore_until": Day.SORE_AFTER_SWAG,
@@ -202,6 +212,10 @@ static func is_loose(what: String) -> bool:
 # Loose goods that are all picked up at once. A pallet's loose too, but it has to be opened.
 static func is_pile(what: String) -> bool:
 	return what == "pile"
+
+
+static func is_stockpile(what: String) -> bool:
+	return BUILDS[what].get("is_stockpile", false)
 
 
 # Whether it can go anywhere, at any angle, instead of lined up with the tiles. foot is the room it really takes up. Nothing

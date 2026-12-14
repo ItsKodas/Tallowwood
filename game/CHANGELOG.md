@@ -55,6 +55,10 @@ one you've got.
   back later, and the Yellow Pages says so.
 - Planting and picking by hand are as quick as you can click, and pointing at a crop says who planted it.
 - The ambulance only charges you once a day. Lettuces sell for $10 and tomatoes for $5.
+- Workbenches use all the storage in their building, however far across it is. Outside, they reach twice as far as before. The same
+  goes for building and crafting by hand, from where you're standing.
+- Stockpiles hold 600 of one thing: wood, planks, stone, bricks or gravel. They grow as they fill up. The building a stockpile
+  touches or is closest to can use it from anywhere inside, and so can anything nearby.
 - Ctrl and scroll zooms.
 - Trees come down faster and leave a stump, with the last of the wood in it. Chop that out before you build there.
 - Walls near you drop down when you're inside.

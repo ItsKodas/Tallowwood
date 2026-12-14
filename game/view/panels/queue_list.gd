@@ -35,7 +35,7 @@ func _init(title: String) -> void:
 	_ready_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ready_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var take := ChunkyButton.new([{"words": "Take"}], func(): Session.ask("collect", {"id": bench}), true)
-	take.tooltip_text = "Made, but there's no storage near with room"
+	take.tooltip_text = "Made, but there's no room in the storage it uses"
 	_ready_row = Chunky.row([_ready_words, take], 8)
 	_room = Chunky.stack([_none, _first, _rows], 4)
 	for part in [Chunky.label(title), _room, _ready_row]:

@@ -10,7 +10,11 @@ const REACH := 2.6
 # Where people are gets here a moment late.
 const REACH_SLACK := 0.9
 const BUILD_REACH := 8.0
-const USES_STORAGE_WITHIN := 8.0
+# Out in the open, storage this close gets used. In a closed-in building it's all of that building's, unless it's enormous.
+const USES_STORAGE_WITHIN := 16.0
+const USES_INDOORS_WITHIN := 30.0
+# How far from a building a stockpile can be and still go with it.
+const BESIDE := 6.0
 const SELLS_WITHIN := 10.0
 const MOST_GOODS := 3
 const MOST_KEPT := 999
@@ -70,6 +74,11 @@ const NOTHING_MATCHES := "You aren't carrying anything that's already in there."
 # orders: {id: order} is what's on its way: see Orders. soil: {cell: soil} is what's dug and growing: see Garden.
 # A build is {what, cell, turn, left, slots, sells, is_private}. left is how many more hits finish it. Drivers leave private
 # storage alone.
+# See _buildings_in.
+static var _buildings := []
+static var _buildings_of := {}
+static var _beside := {}
+
 var state := {}
 # The host's only: what today has come to so far.
 var today := {}
@@ -147,6 +156,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 					for cell in Plot.cells_of(change.build):
 						to.soil.erase(cell)
 		"piece":
+			_buildings_of = {}
 			var into: Dictionary = to.floors if Edges.is_cell(change.at) else to.walls
 			var place: Vector2i = Edges.cell_of(change.at) if Edges.is_cell(change.at) else change.at
 			if change.piece == null:
@@ -541,9 +551,48 @@ static func storage_near(in_state: Dictionary, spot: Vector2, within: float) -> 
 	return out
 
 
-# How many someone has to build with: their hotbar's, and the storage's close by.
+# The storage that gets used from a spot, nearest first. Indoors it's what's in the same building, the stockpiles that go with it,
+# and any other stockpile nearby.
+static func storage_for(in_state: Dictionary, spot: Vector2) -> Array:
+	var cell := Vector2i(spot.floor())
+	var around := _buildings_in(in_state).filter(func(building): return building.has(cell))
+	if around.is_empty():
+		return storage_near(in_state, spot, USES_STORAGE_WITHIN)
+	return storage_near(in_state, spot, USES_INDOORS_WITHIN).filter(func(id):
+		var build: Dictionary = in_state.builds[id]
+		if Things.is_stockpile(build.what) and (is_same(building_beside(in_state, Plot.area(build)), around[0]) or Plot.far_from(spot, Plot.area(build)) <= USES_STORAGE_WITHIN):
+			return true
+		return Plot.cells_of(build).any(func(one): return around[0].has(one)))
+
+
+# The building a stockpile here goes with: the one it's in, touching or closest to. {} if there isn't one.
+static func building_beside(in_state: Dictionary, area: Rect2i) -> Dictionary:
+	var all := _buildings_in(in_state)
+	if not _beside.has(area):
+		var closest := {}
+		var nearest := BESIDE
+		for building: Dictionary in all:
+			for cell in building:
+				var far := Plot.apart(area, Rect2i(cell, Vector2i.ONE))
+				if far < nearest or far == nearest and closest.is_empty():
+					nearest = far
+					closest = building
+		_beside[area] = closest
+	return _beside[area]
+
+
+# Roofs.buildings, kept until a floor or wall changes, because the menus ask for every item they show.
+static func _buildings_in(in_state: Dictionary) -> Array:
+	if not is_same(_buildings_of, in_state.floors):
+		_buildings_of = in_state.floors
+		_buildings = Roofs.buildings(in_state)
+		_beside = {}
+	return _buildings
+
+
+# How many someone has to build with: their hotbar's, and what's in the storage they can use.
 static func has_of(in_state: Dictionary, name: String, spot: Vector2, item: String) -> int:
-	return storage_near(in_state, spot, USES_STORAGE_WITHIN).reduce(
+	return storage_for(in_state, spot).reduce(
 		func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), Bag.count(in_state.people[name].bar, item))
 
 
@@ -749,9 +798,9 @@ func _store_all(name: String, id: int, only_matching: bool) -> String:
 	var bar: Array = state.people[name].bar.duplicate(true)
 	var slots: Array = build.slots.duplicate(true)
 	# Not what they're working with.
-	var goes_in := range(bar.size()).filter(func(i): return bar[i] != null and not Things.is_a_tool(bar[i].item) and takes(build.what, bar[i].item) and (not only_matching or Bag.count(build.slots, bar[i].item) > 0))
+	var goes_in := range(bar.size()).filter(func(i): return bar[i] != null and not Things.is_a_tool(bar[i].item) and takes(build.what, bar[i].item) and (not only_matching or Things.is_stockpile(build.what) or Bag.count(build.slots, bar[i].item) > 0))
 	if goes_in.is_empty():
-		return NOTHING_MATCHES if only_matching else NOTHING_TO_STORE
+		return NOTHING_MATCHES if only_matching and not Things.is_stockpile(build.what) else NOTHING_TO_STORE
 	var moved := 0
 	for i in goes_in:
 		moved += Bag.pour(bar, i, slots, bar[i].count)

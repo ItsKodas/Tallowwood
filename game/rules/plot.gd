@@ -107,6 +107,11 @@ static func far_from(spot: Vector2, rect: Rect2i) -> float:
 	return spot.distance_to(spot.clamp(Vector2(rect.position), Vector2(rect.end)))
 
 
+# How far between two things, or 0 if they touch.
+static func apart(one: Rect2i, other: Rect2i) -> float:
+	return Vector2(Vector2i.ZERO.max(other.position - one.end).max(one.position - other.end)).length()
+
+
 # Fresh land, the same every time for the same number. {cell: what}.
 static func grow(number: int) -> Dictionary:
 	var luck := RandomNumberGenerator.new()

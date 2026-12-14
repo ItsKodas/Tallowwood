@@ -10,6 +10,7 @@ const COLORS := {"radishes": Color("cf3a5a"), "lettuces": Color("7fae48"), "toma
 const ROOTED := ["strawberry_runners", "pineapple_tops"]
 const GLASS := Color("a9d3d8")
 const SOIL := Color("a08560")
+const GRAVEL := Color("b9a891")
 
 
 # Piles this many into a space, from the bottom up, with room left for a full stack. The front is towards z 0.
@@ -67,6 +68,46 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			for i in count:
 				var cell := Vector3(i % wide, i / (wide * deep), (i / wide) % deep)
 				_lump(blocks, item, space.position + (cell + Vector3(0.5, 0.5, 0.5)) * size, size, luck, i)
+
+
+# A stockpile, where each piece stands for a few of them. It fills up from the ground.
+const HEAP := 60
+const HEAP_WIDE := 2.76
+
+
+static func heap(blocks: Blocks, item: String, pieces: int) -> void:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = hash(item)
+	match item:
+		"wood":
+			var each := HEAP_WIDE / 10.0
+			for i in pieces:
+				_log(blocks, item, Vector3((i % 10 - 4.5) * each, 0.1 + (i / 10 + 0.5) * each * 0.94, -0.86 + luck.randf() * 0.08), 1.64, each)
+		"planks":
+			var wide := HEAP_WIDE / 4.0
+			for i in pieces:
+				var at := Vector3((i % 4 - 1.5) * wide, 0.15 + i / 4 * 0.1, luck.randf_range(-0.03, 0.03))
+				blocks.box(at, Vector3(wide - 0.05, 0.075, 1.66), [Paint.SLATS, Paint.CUT_WOOD, Paint.SLATS_SHADE][(i + i / 4) % 3])
+		"bricks":
+			var size := Vector3(HEAP_WIDE / 5.0, 0.4, 0.42)
+			for i in pieces:
+				var at := Vector3((i % 5 - 2) * size.x, 0.1 + i / 20 * size.y, (i / 5 % 4 - 1.5) * size.z)
+				for course in 2:
+					blocks.box(at + Vector3.UP * (course + 0.5) * size.y / 2.0, Vector3(size.x - 0.03 - course * 0.02, size.y / 2.0 - 0.015, size.z - 0.03), Paint.BRICKS[(i + i / 5 + course) % 3])
+		_:
+			# A mound, with each layer smaller than the one below.
+			var done := 0
+			for layer: Vector2i in [Vector2i(7, 4), Vector2i(6, 3), Vector2i(5, 2), Vector2i(4, 1)]:
+				var high := 0.16 + 0.3 * (4 - layer.y)
+				for i in mini(pieces - done, layer.x * layer.y):
+					var at := Vector3((i % layer.x - (layer.x - 1) / 2.0) * 0.39, high, (i / layer.x - (layer.y - 1) / 2.0) * 0.42)
+					if item == "gravel":
+						blocks.lump(at + Vector3.DOWN * 0.06, Vector3(0.62, 0.36, 0.66), GRAVEL.darkened(0.07 * (i % 2)), 7)
+						for j in 3:
+							blocks.box(at + Vector3(luck.randf_range(-0.16, 0.16), 0.11, luck.randf_range(-0.16, 0.16)), Vector3.ONE * 0.07, Paint.STONES[j].lightened(0.1))
+					else:
+						_lump(blocks, item, at, Vector3(0.44, 0.38, 0.46), luck, done + i)
+				done += mini(pieces - done, layer.x * layer.y)
 
 
 # One of something from the garden, about this big.

@@ -196,3 +196,105 @@ func test_everyone_gets_the_same_roof(t):
 		friend.floors[cell] = land.state.floors[INSIDE]
 	Homestead.apply(friend, change)
 	t.eq(friend.roofs, land.state.roofs, "")
+
+
+# A crate with this many planks in it.
+func crate(at: Vector2i, planks: int) -> int:
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": at, "turn": 0, "left": 0, "by": SAM, "slots": [{"item": "planks", "count": planks}, null, null, null]}})
+	return id
+
+
+func planks_from(spot: Vector2) -> int:
+	return Homestead.has_of(land.state, SAM, spot, "planks")
+
+
+func test_storage_goes_by_the_building(t):
+	begin()
+	room(Rect2i(4, 4, 20, 4))
+	crate(Vector2i(23, 5), 1)
+	crate(Vector2i(4, 9), 2)
+	t.eq(planks_from(Vector2(4.5, 6.5)), 1, "right across the building, and not what's just outside")
+	t.eq(planks_from(Vector2(4.5, 10.5)), 2, "outside it's how far it is")
+	t.eq(planks_from(Vector2(14.5, 9.5)), 3, "through a wall too")
+	for x in 10:
+		wall(Edges.between(Vector2i(x + 4, 5), Vector2i(x + 4, 6)))
+	land.change({"do": "piece", "at": Edges.between(Vector2i(12, 4), Vector2i(13, 4)), "piece": {"what": "timber_wall", "drew": SAM, "built": SAM}})
+	t.eq(planks_from(Vector2(4.5, 6.5)), 1, "another room's in the same building")
+	land.change({"do": "piece", "at": Edges.between(Vector2i(4, 6), Vector2i(3, 6)), "piece": null})
+	t.eq(planks_from(Vector2(4.5, 6.5)), 2, "not closed in any more, so it's how far it is again")
+
+
+func test_an_enormous_building_has_a_limit(t):
+	begin()
+	room(Rect2i(1, 4, 40, 4))
+	crate(Vector2i(40, 5), 1)
+	crate(Vector2i(25, 5), 2)
+	t.eq(planks_from(Vector2(1.5, 5.5)), 2, "")
+
+
+func test_a_bench_uses_its_building(t):
+	begin()
+	room(Rect2i(4, 4, 20, 4))
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "workbench", "cell": Vector2i(6, 4), "turn": 0, "left": 0, "by": SAM}})
+	var bench: int = land.state.next_id - 1
+	var inside := crate(Vector2i(23, 5), 0)
+	var outside := crate(Vector2i(6, 9), 0)
+	for one in [[inside, "wood"], [outside, "wood"]]:
+		land.set_build(one[0], {"slots": [{"item": one[1], "count": 3}, null, null, null]})
+	land.stand(SAM, Vector2(6.5, 6.0))
+	t.eq(land.request(SAM, "make", {"id": bench, "item": "planks", "many": 99}), "", "")
+	for i in 200:
+		land.making.step(0.05)
+	t.eq([Bag.count(land.state.builds[inside].slots, "wood"), Bag.count(land.state.builds[outside].slots, "wood")], [0, 3], "")
+	t.eq([Bag.count(land.state.builds[inside].slots, "planks"), Bag.count(land.state.builds[outside].slots, "planks")], [6, 0], "and what's made goes back there")
+
+
+func stockpile(at: Vector2i, many: int) -> int:
+	var id: int = land.state.next_id
+	var slots := Bag.empty(Things.BUILDS.planks_stockpile.slots)
+	Bag.put(slots, "planks", many)
+	land.change({"do": "build", "id": id, "build": {"what": "planks_stockpile", "cell": at, "turn": 0, "left": 0, "by": SAM, "slots": slots}})
+	return id
+
+
+func test_a_stockpile_goes_with_the_building_beside_it(t):
+	begin()
+	room(Rect2i(2, 4, 22, 4))
+	room(Rect2i(34, 4, 3, 3))
+	crate(Vector2i(24, 9), 1)
+	stockpile(Vector2i(24, 4), 500)
+	t.eq(planks_from(Vector2(2.5, 5.5)), 500, "touching, so it's used from the far end")
+	t.eq(planks_from(Vector2(35.5, 5.5)), 500, "nearby")
+	stockpile(Vector2i(31, 4), 600)
+	t.eq(planks_from(Vector2(2.5, 5.5)), 500, "that one goes with the other building")
+	t.eq([planks_from(Vector2(35.5, 5.5)), planks_from(Vector2(30.5, 12.5))], [1100, 1101], "")
+	t.eq(Homestead.building_beside(land.state, Rect2i(10, 20, 3, 2)), {}, "too far from any")
+	t.eq(Homestead.building_beside(land.state, Rect2i(10, 13, 3, 2)).size(), 88, "not touching, but the closest")
+
+
+func test_filling_a_stockpile(t):
+	begin(40)
+	give(SAM, {"stone": 5})
+	land.stand(SAM, Vector2(22.5, 4.5))
+	var id := stockpile(Vector2i(21, 6), 0)
+	t.eq(land.request(SAM, "store_matching", {"id": id}), "", "even when it's empty")
+	t.eq([Bag.count(land.state.builds[id].slots, "planks"), bar_count(SAM, "stone")], [40, 5], "")
+	t.eq(land.request(SAM, "store", {"id": id, "slot": land.state.people[SAM].bar.find_custom(func(one): return one != null and one.item == "stone"), "many": 5}), Homestead.WONT_TAKE, "only planks")
+	stockpile(Vector2i(21, 8), 0)
+	t.eq(land.request(SAM, "fetch", {"id": id, "slot": 0, "many": 180}), "", "")
+	t.eq(bar_count(SAM, "planks"), 40, "as much as there is")
+
+
+func test_what_a_bench_makes_goes_to_its_stockpile(t):
+	begin()
+	room(Rect2i(4, 4, 6, 4))
+	var inside := crate(Vector2i(8, 6), 1)
+	var pile := stockpile(Vector2i(10, 4), 0)
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "workbench", "cell": Vector2i(6, 4), "turn": 0, "left": 0, "by": SAM}})
+	give(SAM, {"wood": 3})
+	land.stand(SAM, Vector2(6.5, 6.0))
+	t.eq(land.request(SAM, "make", {"id": land.state.next_id - 1, "item": "planks", "many": 3}), "", "")
+	for i in 100:
+		land.making.step(0.05)
+	t.eq([Bag.count(land.state.builds[inside].slots, "planks"), Bag.count(land.state.builds[pile].slots, "planks")], [1, 6], "")

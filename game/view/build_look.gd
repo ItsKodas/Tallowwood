@@ -53,6 +53,10 @@ static func spaces(what: String) -> Array[AABB]:
 
 
 static func contents(what: String, slots: Array) -> Mesh:
+	if Things.is_stockpile(what):
+		var item: String = Things.BUILDS[what].only[0]
+		var most: int = Things.BUILDS[what].slots * Things.STACK
+		return heap(item, ceili(float(Bag.count(slots, item)) * GoodsLook.HEAP / most))
 	var blocks := Blocks.new()
 	var room := spaces(what)
 	for i in slots.size():
@@ -61,8 +65,18 @@ static func contents(what: String, slots: Array) -> Mesh:
 	return blocks.mesh(Blocks.vivid())
 
 
+static func heap(item: String, pieces: int) -> Mesh:
+	return Blocks.keep("heap %s %d" % [item, pieces], func():
+		var blocks := Blocks.new()
+		GoodsLook.heap(blocks, item, pieces)
+		return blocks.mesh(Blocks.vivid()))
+
+
 static func _make(what: String, joins: int) -> Blocks:
 	var blocks := Blocks.new()
+	if Things.is_stockpile(what):
+		_stockpile(blocks, Things.BUILDS[what].only[0])
+		return blocks
 	match what:
 		"pallet":
 			for x in [-0.9, 0.0, 0.9]:
@@ -189,6 +203,24 @@ static func _make(what: String, joins: int) -> Blocks:
 				blocks.lump(foot + Vector3.UP * 0.07, Vector3(0.2, 0.14, 0.2), Paint.STALK, 5)
 				blocks.lump(foot + Vector3.UP * (0.2 + 0.06 * (i % 3)), Vector3.ONE * 0.15, Paint.FLOWERS[i % 4], 5)
 	return blocks
+
+
+# Bearers to keep it off the ground, with posts to hold up what would roll, or low boards round what would spill.
+static func _stockpile(blocks: Blocks, item: String) -> void:
+	if item in ["stone", "gravel"]:
+		for z in [-0.92, 0.92]:
+			blocks.box(Vector3(0.0, 0.13, z), Vector3(2.94, 0.26, 0.1), Paint.TIMBER)
+		for x in [-1.42, 1.42]:
+			blocks.box(Vector3(x, 0.13, 0.0), Vector3(0.1, 0.26, 1.76), Paint.TIMBER_SHADE)
+		return
+	for x in [-1.1, 0.0, 1.1]:
+		blocks.box(Vector3(x, 0.05, 0.0), Vector3(0.16, 0.1, 1.8), Paint.TIMBER_SHADE)
+	for z in [-0.7, 0.7]:
+		blocks.box(Vector3(0.0, 0.05, z), Vector3(2.8, 0.08, 0.14), Paint.TIMBER)
+	if item == "wood":
+		for x in [-1.44, 1.44]:
+			for z in [-0.6, 0.6]:
+				blocks.box(Vector3(x, 0.85, z), Vector3(0.1, 1.7, 0.1), Paint.TIMBER)
 
 
 static func _crate(blocks: Blocks) -> void:

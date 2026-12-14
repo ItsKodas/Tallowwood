@@ -25,6 +25,13 @@ func _init(what: String) -> void:
 	shape.mesh = PieceLook.whole(what) if Things.PIECES.has(what) else BuildLook.mesh(what, 5 if what in BuildLook.JOINED else 0)
 	shape.material_override = Blocks.person()
 	var box := shape.mesh.get_aabb()
+	if Things.BUILDS.has(what) and Things.is_stockpile(what):
+		# They only differ by what's on them.
+		var heap := MeshInstance3D.new()
+		heap.mesh = BuildLook.heap(Things.BUILDS[what].only[0], GoodsLook.HEAP)
+		heap.material_override = Blocks.person()
+		add_child(heap)
+		box = box.merge(heap.mesh.get_aabb())
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.basis = Iso.camera_basis()

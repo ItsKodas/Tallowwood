@@ -729,6 +729,14 @@ func has_of(item: String) -> int:
 	return Homestead.has_of(Session.state, Session.me, _folks.spot, item)
 
 
+# What I'm putting down, and what'd use it if it's a stockpile.
+func name_to_place() -> String:
+	var out: String = Things.BUILDS[what].name
+	if not Things.is_stockpile(what) or _to.is_empty():
+		return out
+	return out + (" for this building" if not Homestead.building_beside(Session.state, Plot.area(_to)).is_empty() else " for what's nearby")
+
+
 # Why I can't start this planned build now, or "".
 func why_not_start(id: int, has := {}) -> String:
 	var want: Dictionary = Session.state.wanted.get(id, {})

@@ -26,12 +26,37 @@ const LEANS_HIGHEST := 1.5
 # Every tile of the closed-in building here, as {cell: true}, or {} if it isn't one. Rooms beside each other are one building, and
 # floor outside the walls, like a verandah, isn't part of it.
 static func building(state: Dictionary, cell: Vector2i) -> Dictionary:
-	var floor := spread(cell, func(_from, to): return state.floors.has(to)) if state.floors.has(cell) else {}
+	var closed := _closed_in(state, cell) if state.floors.has(cell) else {}
+	return spread(cell, func(_from, to): return closed.has(to)) if closed.has(cell) else {}
+
+
+# Every one of them on the land.
+static func buildings(state: Dictionary) -> Array:
+	var out := []
+	var seen := {}
+	for cell in state.floors:
+		if seen.has(cell):
+			continue
+		seen.merge(spread(cell, func(_from, to): return state.floors.has(to)))
+		var closed := _closed_in(state, cell)
+		while not closed.is_empty():
+			var one := spread(closed.keys()[0], func(_from, to): return closed.has(to))
+			out.append(one)
+			for done in one:
+				closed.erase(done)
+	return out
+
+
+# All the floor joined to this tile that the weather can't get to.
+static func _closed_in(state: Dictionary, cell: Vector2i) -> Dictionary:
+	var floor := spread(cell, func(_from, to): return state.floors.has(to))
 	var is_open := {}
 	for one in floor:
 		if not is_open.has(one) and Plot.SIDES.any(func(side): return not floor.has(one + side) and not state.walls.has(Edges.between(one, one + side))):
 			is_open.merge(spread(one, func(from, to): return floor.has(to) and not is_open.has(to) and not state.walls.has(Edges.between(from, to))))
-	return {} if not floor.has(cell) or is_open.has(cell) else spread(cell, func(_from, to): return floor.has(to) and not is_open.has(to))
+	for one in is_open:
+		floor.erase(one)
+	return floor
 
 
 # Every tile under the same stretch of roof as this one.

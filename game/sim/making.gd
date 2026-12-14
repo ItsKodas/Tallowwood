@@ -229,7 +229,7 @@ static func _who(name: String, id: int) -> Variant:
 	return name if id == 0 else id
 
 
-# The bench uses what's near it and not what's near them, because that's what its panel counts.
+# The bench uses what it can get to and not what they can, because that's what its panel counts.
 func _pockets(name: String, id: int) -> Pockets:
 	return Pockets.new(_home(), name, 0, null if id == 0 else Plot.middle_of(_home().state.builds[id]))
 
@@ -370,7 +370,7 @@ func _hand_over(name: String, who: Variant, item: String, many: int) -> int:
 	return left
 
 
-# By hand it goes where anything picked up does. From a bench it goes into storage near it.
+# By hand it goes where anything picked up does. From a bench it goes into the storage it uses.
 func _find_room(who: Variant) -> void:
 	var land := _home()
 	var work := _work(who)
@@ -381,9 +381,13 @@ func _find_room(who: Variant) -> void:
 		if over != work.ready:
 			pockets.keep()
 	else:
+		# Stockpiles first, so what they're for doesn't fill up the shelves.
+		var stores := Homestead.storage_for(land.state, Plot.middle_of(land.state.builds[who]))
+		var piles := stores.filter(func(id): return Things.is_stockpile(land.state.builds[id].what))
+		stores = piles + stores.filter(func(id): return not id in piles)
 		for item in work.ready:
 			var left: int = work.ready[item]
-			for id in Homestead.storage_near(land.state, Plot.middle_of(land.state.builds[who]), Homestead.USES_STORAGE_WITHIN):
+			for id in stores:
 				var build: Dictionary = land.state.builds[id]
 				if left == 0 or Things.is_loose(build.what) or not Homestead.takes(build.what, item):
 					continue

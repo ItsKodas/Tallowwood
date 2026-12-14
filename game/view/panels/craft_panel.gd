@@ -17,7 +17,7 @@ const PLANS_SHOWN := 2
 const MOST_SHOWN := 999
 # Counting what's in storage takes too long for every frame.
 const LOOKS_EVERY := 0.25
-const ABOUT := "Uses what you're carrying, then storage nearby. " + Clicks.HINT + "."
+const ABOUT := "Uses what you're carrying, then any storage in the same building, or nearby if you're outside. " + Clicks.HINT + "."
 const SMILES := 1.6
 const NO_BENCH := "Stand by a workbench to make planks and bricks."
 

@@ -679,12 +679,12 @@ func _what_now() -> Array:
 		return parts + [{"key": "Esc"}, {"words": "Stop"}]
 	if hands.mode == Hands.MOVING:
 		var why_not := hands.why_not_put() if state.builds.has(hands.moving) else ""
-		return [{"words": "Click where it goes" if why_not == "" else why_not}, {"key": "R"}, {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Put it back"}]
+		return [{"words": why_not if why_not != "" else "%s, click to put it down" % hands.name_to_place() if Things.is_stockpile(hands.what) else "Click where it goes"}, {"key": "R"}, {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Put it back"}]
 	if hands.mode == Hands.PLACING:
 		var why := hands.why_not()
 		if hands.would_plan():
 			why = "%s You can still plan it" % Carpentry.still_needs(Things.BUILDS[hands.what].cost, hands.has_of)
-		return [{"words": Things.BUILDS[hands.what].name if why == "" else why}, {"key": "R"}, {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Stop"}]
+		return [{"words": hands.name_to_place() if why == "" else why}, {"key": "R"}, {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Stop"}]
 	if hands.target.has("id") or hands.target.has("want") and hands.why_not_start(hands.target.want) == "":
 		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
 	if hands.target.has("piece") and hands.why_not_build(hands.target.piece) == "":
