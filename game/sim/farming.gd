@@ -7,6 +7,9 @@ const GROWING := "Something's growing there."
 const NO_HOE_HERE := "That's no good for digging."
 const NOTHING_TO_PICK := "It isn't ready to pick yet."
 
+# The ones a tool does, instead of a hand.
+const DIGS := ["till", "untill"]
+
 var _land: WeakRef
 
 
@@ -18,12 +21,14 @@ func _home() -> Homestead:
 	return _land.get_ref()
 
 
-# What someone would do to this tile with this in their hand: "till", "plant", "pick" or "". Picking takes nothing at all.
+# What someone would do to this tile with this in their hand: "till", "untill", "plant", "pick" or "". Picking takes nothing at all.
 static func job(state: Dictionary, cell: Vector2i, item: String) -> String:
 	if state.soil.has(cell):
 		var soil: Dictionary = state.soil[cell]
 		if Garden.is_ripe(soil, state.day):
 			return "pick"
+		if item == Things.PICKAXE:
+			return "" if Garden.is_planted(soil) else "untill"
 		return "plant" if not Garden.is_planted(soil) and Garden.crop_of(item) != "" else ""
 	return "till" if item == Things.HOE and why_not_till(state, cell) == "" else ""
 
@@ -57,7 +62,8 @@ func tend(name: String, cell: Vector2i, slot: int) -> String:
 		return NOTHING_TO_PICK if Garden.is_planted(land.state.soil.get(cell, {})) else why_not_till(land.state, cell)
 	if land.is_too_soon(name):
 		return ""
-	var soil := Garden.BARE.duplicate()
+	# Nothing there at all is grass again.
+	var soil: Variant = null if does == "untill" else Garden.BARE.duplicate()
 	var what := ""
 	var gives := {}
 	match does:
@@ -74,7 +80,7 @@ func tend(name: String, cell: Vector2i, slot: int) -> String:
 			land.today.gathered[what] = land.today.gathered.get(what, 0) + gives[what]
 			soil = Garden.picked(land.state.soil[cell], land.state.day)
 	land.change({"do": "soil", "cell": cell, "soil": soil})
-	if does != "till":
+	if not does in DIGS:
 		land.set_person(name, {"bar": bar})
 	land.change({"do": "tended", "by": name, "cell": cell, "does": does, "what": what, "gives": gives})
 	return ""

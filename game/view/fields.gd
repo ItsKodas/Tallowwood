@@ -54,7 +54,7 @@ func step(day: int) -> void:
 				var one: Dictionary = _soil[cell]
 				alike.get_or_add([one.what, Garden.stage(one, day) if Garden.is_planted(one) else 0], []).append(cell)
 		if not alike.is_empty():
-			_pieces[piece] = _make(alike)
+			_pieces[piece] = _make(alike, Plot.cells(Rect2i(piece * PIECE, Vector2i.ONE * PIECE)).filter(func(cell): return _soil.has(cell)))
 			add_child(_pieces[piece])
 	_changed.clear()
 
@@ -63,38 +63,48 @@ static func _piece_of(cell: Vector2i) -> Vector2i:
 	return Vector2i((Vector2(cell) / PIECE).floor())
 
 
-static func _make(alike: Dictionary) -> Node3D:
+# Every tile of soil is the same, with the plants on top.
+static func _make(alike: Dictionary, all: Array) -> Node3D:
 	var out := Node3D.new()
+	out.add_child(_many(ground(), all))
 	for key in alike:
-		var many := MultiMesh.new()
-		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.mesh = mesh(key[0], key[1])
-		many.instance_count = alike[key].size()
-		for i in alike[key].size():
-			var cell: Vector2i = alike[key][i]
-			many.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(cell.x + 0.5, 0.0, cell.y + 0.5)))
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = many
-		out.add_child(node)
+		if key[0] != "":
+			out.add_child(_many(mesh(key[0], key[1]), alike[key]))
 	return out
 
 
-# A tile of soil with this in it. what is "" for bare soil.
+static func _many(one: Mesh, cells: Array) -> MultiMeshInstance3D:
+	var out := MultiMeshInstance3D.new()
+	out.multimesh = MultiMesh.new()
+	out.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	out.multimesh.mesh = one
+	out.multimesh.instance_count = cells.size()
+	for i in cells.size():
+		out.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(cells[i].x + 0.5, 0.0, cells[i].y + 0.5)))
+	return out
+
+
+# A tile of soil. The rows run along the road, so tiles side by side make one long one.
+static func ground() -> Mesh:
+	return Blocks.keep("soil", func():
+		var blocks := Blocks.new()
+		blocks.box(Vector3(0.0, 0.015, 0.0), Vector3(1.0, 0.03, 1.0), SOIL.darkened(0.18))
+		for z in [-0.25, 0.25]:
+			blocks.box(Vector3(0.0, 0.04, z), Vector3(1.0, 0.05, 0.3), SOIL)
+			blocks.box(Vector3(0.0, 0.07, z), Vector3(1.0, 0.02, 0.16), SOIL.lightened(0.08))
+		return blocks.mesh())
+
+
+# What's growing in one tile.
 static func mesh(what: String, stage: int) -> Mesh:
 	return Blocks.keep("field %s %d" % [what, stage], _grow.bind(what, stage))
 
 
 static func _grow(what: String, stage: int) -> Mesh:
 	var blocks := Blocks.new()
-	# The rows run along the road, so tiles side by side make one long one.
-	blocks.box(Vector3(0.0, 0.02, 0.0), Vector3(1.0, 0.04, 1.0), SOIL.darkened(0.22))
-	for z in [-0.25, 0.25]:
-		blocks.box(Vector3(0.0, 0.055, z), Vector3(1.0, 0.07, 0.28), SOIL)
-		blocks.box(Vector3(0.0, 0.095, z), Vector3(1.0, 0.03, 0.14), SOIL.lightened(0.12))
-	if what != "":
-		for i in PLACES[what].size():
-			var at: Vector2 = PLACES[what][i]
-			_plant(blocks, what, stage, Vector3(at.x, 0.09, at.y), i)
+	for i in PLACES[what].size():
+		var at: Vector2 = PLACES[what][i]
+		_plant(blocks, what, stage, Vector3(at.x, 0.07, at.y), i)
 	return blocks.mesh(Blocks.vivid())
 
 

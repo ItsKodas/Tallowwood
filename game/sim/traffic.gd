@@ -6,7 +6,7 @@ extends RefCounted
 
 const KINDS := ["car", "car", "car", "ute", "ute", "caravan", "semi"]
 # In cells, as Highway draws them. A truck only comes with something that's been ordered.
-const LENGTHS := {"car": 3.0, "ute": 3.2, "caravan": 6.4, "semi": 8.0, "truck": 4.8}
+const LENGTHS := {"car": 3.0, "ute": 3.2, "caravan": 6.4, "semi": 8.0, "truck": 4.8, "ambulance": 4.0}
 # Vehicles come and go well past the edge of what anyone can see.
 const BEYOND := 34.0
 const CRUISE := 8.5
@@ -18,9 +18,9 @@ const GAP := 2.5
 const SPOTS := [0.0, 8.0, -8.0, 4.0, -4.0, 2.0, -2.0, 6.0, -6.0, 12.0, -12.0, 10.0, -10.0, 14.0, -14.0, 16.0, -16.0, 20.0, -20.0]
 # How far each takes to change lanes on the way in and out, and how far it rolls on straight before it stops. Long ones need
 # longer.
-const TURNS_IN := {"car": 6.5, "ute": 6.5, "caravan": 10.0, "semi": 12.0, "truck": 8.5}
-const ROLLS_ON := {"car": 1.5, "ute": 1.5, "caravan": 3.0, "semi": 4.0, "truck": 2.2}
-const TURNS_OUT := {"car": 6.0, "ute": 6.0, "caravan": 9.5, "semi": 12.0, "truck": 8.0}
+const TURNS_IN := {"car": 6.5, "ute": 6.5, "caravan": 10.0, "semi": 12.0, "truck": 8.5, "ambulance": 7.0}
+const ROLLS_ON := {"car": 1.5, "ute": 1.5, "caravan": 3.0, "semi": 4.0, "truck": 2.2, "ambulance": 1.6}
+const TURNS_OUT := {"car": 6.0, "ute": 6.0, "caravan": 9.5, "semi": 12.0, "truck": 8.0, "ambulance": 6.5}
 const STRAIGHT_OUT := 0.5
 # Nobody pulls out with someone this close behind, or this close in front, from bumper to bumper.
 const LOOKS_BACK := 18.5
@@ -40,7 +40,10 @@ const WALK := 2.1
 const SHOP_SECONDS := 1.4
 const DOOR := -0.5
 # How far the driver's door is in front of the middle.
-const DOORS := {"car": 0.0, "ute": 0.2, "caravan": 1.8, "semi": 2.4, "truck": 1.2}
+const DOORS := {"car": 0.0, "ute": 0.2, "caravan": 1.8, "semi": 2.4, "truck": 1.2, "ambulance": 1.0}
+
+# Nobody gets out of these to buy anything.
+const AT_WORK := ["truck", "ambulance"]
 
 const DRIVING := 0
 const PULLING_IN := 1
@@ -152,7 +155,7 @@ func _drive(vehicle: Dictionary, seconds: float) -> void:
 			if left <= 0.05:
 				vehicle.doing = PARKED
 				vehicle.speed = 0.0
-				if vehicle.kind != "truck":
+				if not vehicle.kind in AT_WORK:
 					_send_in(vehicle)
 				return
 		PARKED:
@@ -381,4 +384,5 @@ func packed() -> Dictionary:
 	var people := PackedFloat32Array()
 	for one in shoppers:
 		people.append_array(PackedFloat32Array([one.id, one.at.x, one.at.y, one.facing, Things.GOODS.find(one.carries)]))
+	people.append_array(_home().rescue.packed())
 	return {"vehicles": cars, "people": people}

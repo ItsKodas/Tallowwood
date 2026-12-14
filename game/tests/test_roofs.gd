@@ -119,6 +119,29 @@ func test_every_shape_of_floor(t):
 		t.eq(covered.size(), cells.size(), "all of %s and nothing else" % [rows])
 
 
+# An L has two gable ends, one on each wing, and none round the outside of its corner.
+func test_ridges_turn_the_corner(t):
+	var cells := {}
+	for rect in [Rect2i(0, 0, 9, 4), Rect2i(0, 0, 3, 8)]:
+		for cell in Plot.cells(rect):
+			cells[cell] = true
+	var shape := RoofLook._shape(cells, {"what": "gable", "of": "planks", "turn": 0})
+	var high := func(at: Vector2, off: Vector2) -> float: return shape.call(at, at + off)
+	for i in range(1, 8):
+		t.near(high.call(Vector2(0.0, i), Vector2(0.1, 0.1)), 0.0, "down the far side")
+		t.near(high.call(Vector2(i, 0.0), Vector2(0.1, 0.1)), 0.0, "along the back")
+	t.ok(high.call(Vector2(9.0, 2.0), Vector2(-0.1, 0.1)) > 0.5, "a gable on the end of one wing")
+	t.ok(high.call(Vector2(1.5, 8.0), Vector2(0.1, -0.1)) > 0.5, "and the other")
+	# A cross still has all four.
+	cells.clear()
+	for rect in [Rect2i(0, 3, 9, 3), Rect2i(3, 0, 3, 9)]:
+		for cell in Plot.cells(rect):
+			cells[cell] = true
+	shape = RoofLook._shape(cells, {"what": "gable", "of": "planks", "turn": 0})
+	for at in [Vector2(0.0, 4.5), Vector2(9.0, 4.5), Vector2(4.5, 0.0), Vector2(4.5, 9.0)]:
+		t.ok(shape.call(at, at + (Vector2(4.5, 4.5) - at) * 0.1) > 0.5, str(at))
+
+
 func test_windows_stop_people(t):
 	begin()
 	lay(Rect2i(22, 4, 3, 2))

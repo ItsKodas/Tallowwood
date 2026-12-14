@@ -110,6 +110,7 @@ func _row(item: String, price: int) -> Control:
 	var each := Chunky.label("$%d each" % price)
 	var box := KeepBox.new()
 	box.most = Things.STACK * Pages.STACKS
+	box.is_shared = false
 	_boxes[item] = box
 	var icon := ChunkyLine.new([{"icon": item}])
 	for part in [icon, each, box]:

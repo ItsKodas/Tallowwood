@@ -42,6 +42,8 @@ static func _shape(cells: Dictionary, look: Dictionary) -> Callable:
 	var shapes := rects.map(func(rect: Rect2i):
 		var axis := 0 if rect.size.x <= rect.size.y else 1
 		return {"room": Rect2(rect).grow(Roofs.EAVES), "low": Vector2(rect.position), "high": Vector2(rect.end), "axes": [0, 1] if look.what == "hip" else [axis if look.turn == 0 else 1 - axis]})
+	for one in shapes:
+		one.ends = _turns_at(one, shapes)
 	var widest: float = shapes.map(func(one): return one.axes.map(func(axis): return one.high[axis] - one.low[axis]).min()).max()
 	var slope := minf(Roofs.SLOPE, Roofs.HIGHEST / (widest / 2.0))
 	return func(at: Vector2, inside: Vector2) -> float:
@@ -51,8 +53,24 @@ static func _shape(cells: Dictionary, look: Dictionary) -> Callable:
 				var high := INF
 				for axis in one.axes:
 					high = minf(high, minf(at[axis] - one.low[axis], one.high[axis] - at[axis]))
+				for end in one.ends:
+					high = minf(high, (at[end.axis] - end.at) * end.way)
 				out = maxf(out, high)
 		return out * slope
+
+
+# The ends of one wing that run into the side of another, like at the corner of an L. Those slope up instead of ending in a wall,
+# so the ridges meet and turn the corner, and neither pokes out of the other's far side.
+static func _turns_at(one: Dictionary, shapes: Array) -> Array:
+	var out := []
+	if one.axes.size() > 1:
+		return out
+	var across: int = one.axes[0]
+	var along := 1 - across
+	for side in [{"of": "low", "way": 1.0}, {"of": "high", "way": -1.0}]:
+		if shapes.any(func(other): return other.axes == [along] and other[side.of][along] == one[side.of][along] and other.low[across] <= one.low[across] and other.high[across] >= one.high[across]):
+			out.append({"axis": along, "at": one[side.of][along], "way": side.way})
+	return out
 
 
 static func _sloping(top: Blocks, under: Blocks, cells: Dictionary, shape: Callable, color: Color, walls: Dictionary) -> void:

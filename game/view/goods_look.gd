@@ -8,7 +8,7 @@ const FULL := Things.STACK
 const COLORS := {"radishes": Color("cf3a5a"), "lettuces": Color("7fae48"), "tomatoes": Color("d8402f"), "strawberries": Color("d9324a"), "pumpkins": Color("e58a2e"), "pineapples": Color("d9a637")}
 # These are sold as little plants.
 const ROOTED := ["strawberry_runners", "pineapple_tops"]
-const SOIL := Color("6f4534")
+const SOIL := Color("a08560")
 
 
 # Piles this many into a space, from the bottom up, with room left for a full stack. The front is towards z 0.

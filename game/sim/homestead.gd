@@ -78,6 +78,7 @@ var carpentry: Carpentry
 var making: Making
 var orders: Orders
 var farming: Farming
+var rescue: Rescue
 
 var _changes: Array[Dictionary] = []
 var _spots := {}
@@ -117,10 +118,11 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	making = Making.new(self)
 	orders = Orders.new(self)
 	farming = Farming.new(self)
+	rescue = Rescue.new(self)
 
 
 static func _blank_day() -> Dictionary:
-	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0}
+	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0}
 
 
 # Changes the state on every PC. Some changes are only news, such as a hit or a sale, and alter nothing.
@@ -240,7 +242,7 @@ func take_changes() -> Array[Dictionary]:
 
 func arrive(name: String, look: Dictionary) -> void:
 	var person: Dictionary = state.people.get(name, {"bar": Bag.starting_bar(), "sore_until": 0.0}).duplicate(true)
-	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "here": true}, true)
+	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "out": {}, "here": true}, true)
 	var was_here: bool = state.people.get(name, {}).get("here", false)
 	change({"do": "person", "name": name, "person": person})
 	if state.hour >= Day.CAN_SLEEP_FROM and not name in today.get_or_add("been_here", []):
@@ -254,7 +256,8 @@ func arrive(name: String, look: Dictionary) -> void:
 func go_away(name: String) -> void:
 	if state.people.has(name) and state.people[name].here:
 		making.put_away(name)
-		set_person(name, {"here": false, "asleep": false, "bed": 0, "seat": {}})
+		rescue.forget(name)
+		set_person(name, {"here": false, "asleep": false, "bed": 0, "seat": {}, "out": {}})
 		change({"do": "went", "name": name})
 	_spots.erase(name)
 
@@ -292,7 +295,7 @@ static func swing_seconds(person: Dictionary, hour: float) -> float:
 func request(name: String, action: String, args: Dictionary) -> String:
 	if not state.people.has(name) or not _spots.has(name):
 		return NONSENSE
-	if state.people[name].asleep and action != "get_up":
+	if state.people[name].asleep and action != "get_up" or Rescue.is_out(state.people[name]):
 		return NONSENSE
 	match action:
 		"swing":
@@ -368,6 +371,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"get_up":
 			set_person(name, {"asleep": false, "bed": 0, "seat": {}})
 			return ""
+		"knocked":
+			return rescue.knock_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"sit":
 			return _sit(name, args.id, args.place) if _are(args, {"id": TYPE_INT, "place": TYPE_INT}) else NONSENSE
 	return NONSENSE
@@ -915,6 +920,7 @@ func tick(seconds: float) -> void:
 		change({"do": "clock", "hour": state.hour})
 	orders.step(seconds)
 	traffic.step(seconds)
+	rescue.step(seconds)
 	making.step(seconds)
 	_asleep_for = _asleep_for + seconds if people_here().all(func(name): return state.people[name].asleep) else 0.0
 	if state.hour >= Day.PASS_OUT or _asleep_for >= NIGHT_SECONDS:
@@ -973,6 +979,7 @@ func _is_behind(build: Dictionary, spot: Vector2) -> bool:
 
 func end_day() -> void:
 	traffic.clear()
+	rescue.clear()
 	orders.call_back()
 	_asleep_for = 0.0
 	making.finish_all()
@@ -994,7 +1001,7 @@ func end_day() -> void:
 	var stored_for := _look_after_the_absent()
 	_grow_overnight()
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
-	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0), "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
+	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0), "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
 	report.erase("been_here")
 	today = _blank_day()
 	today.been_here = people_here()

@@ -692,7 +692,7 @@ func _hear_player(peer: int, kind: String, body: Dictionary) -> void:
 			if not body.position.is_finite() or not is_finite(body.facing):
 				return
 			var place := {
-				"position": body.position.clamp(Vector2(0.0, -Plot.VERGE), Vector2(Plot.SIZE)), "facing": wrapf(body.facing, -PI, PI),
+				"position": body.position.clamp(Vector2(0.0, -Plot.WANDERS), Vector2(Plot.SIZE)), "facing": wrapf(body.facing, -PI, PI),
 				"held": body.held if body.held in _IN_HAND else "", "work": body.work if body.work in Messages.WORK else "",
 			}
 			_places[player] = place

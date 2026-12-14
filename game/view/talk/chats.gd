@@ -11,7 +11,28 @@ const CAST := {
 	"Marg": {"gender": "female", "skin": "ivory", "hair": "bun", "hair_color": "grey", "beard": "none", "hat": "none", "top": "flannel", "color": "purple", "pants": "jeans", "pants_color": "blue"},
 	"Priya": {"gender": "female", "skin": "brown", "hair": "ponytail", "hair_color": "black", "beard": "none", "hat": "none", "top": "hoodie", "color": "blue", "pants": "track", "pants_color": "charcoal"},
 	"Dougie": {"gender": "male", "skin": "sand", "hair": "buzz", "hair_color": "red", "beard": "mustache", "hat": "none", "top": "hivis", "color": "orange", "pants": "cargo", "pants_color": "khaki"},
+	"Shell": {"gender": "female", "skin": "bronze", "hair": "bun", "hair_color": "black", "beard": "none", "hat": "none", "top": "work", "color": "green", "pants": "cargo", "pants_color": "navy"},
+	"Davo": {"gender": "male", "skin": "ivory", "hair": "short", "hair_color": "blonde", "beard": "stubble", "hat": "cap", "top": "work", "color": "green", "pants": "cargo", "pants_color": "navy"},
 }
+
+# Who comes in the ambulance. Unlike the rest of these, they're really here.
+const CREW := ["Shell", "Davo"]
+# What they say, one or the other of them. {paid} is what it cost.
+const CALL_OUTS := [
+	[{"who": "Shell", "mood": "surprised", "says": "There you are. You had a bit of a lie down in front of a car."}, {"who": "Shell", "mood": "cheeky", "says": "Be careful next time, hey? Look both ways. {paid}"}],
+	[{"who": "Davo", "mood": "unsure", "says": "Easy, {me}. How many fingers? Good. They're all thumbs, but good."}, {"who": "Davo", "mood": "plain", "says": "Be careful next time. The road's for cars. {paid}"}],
+	[{"who": "Shell", "mood": "plain", "says": "Nothing broken. You've got a good thick head on you."}, {"who": "Shell", "mood": "happy", "says": "Be careful next time, so you get to keep it. {paid}"}],
+	[{"who": "Davo", "mood": "surprised", "says": "Mate. The car came off worse than you did. It's got a dent shaped like your bum."}, {"who": "Davo", "mood": "laugh", "says": "Be careful next time, all right? {paid}"}],
+	[{"who": "Shell", "mood": "unsure", "says": "Shh, take it slow. You're all right, {me}."}, {"who": "Shell", "mood": "plain", "says": "They come along here quicker than you'd think. Be careful next time. {paid}"}],
+	[{"who": "Davo", "mood": "thinking", "says": "Lucky there's a nice bit of grass here. Very soft. I've been lying on it."}, {"who": "Davo", "mood": "cheeky", "says": "Be careful next time, and let the car go first. {paid}"}],
+]
+const PAID := "It's $%d for the call-out."
+const FREE := "No charge for this one."
+
+
+static func call_out(which: int, paid: int) -> Array:
+	return CALL_OUTS[which % CALL_OUTS.size()].map(func(line): return line.merged({"says": line.says.replace("{paid}", PAID % paid if paid > 0 else FREE)}, true))
+
 
 # One for each on the wheel. I start it, looking like that.
 const BY_MOOD := {

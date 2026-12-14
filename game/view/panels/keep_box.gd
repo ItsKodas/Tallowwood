@@ -17,6 +17,8 @@ const HEARS_WITHIN := 2.0
 var many := 0
 # As high as it goes.
 var most := Homestead.MOST_KEPT
+# Everyone has the same number, so it goes back to theirs if they never hear mine. Otherwise it's only ever mine.
+var is_shared := true
 
 var _number := Chunky.label("0")
 var _way := 0
@@ -104,7 +106,7 @@ func _add(more: int) -> void:
 
 func _send() -> void:
 	_is_waiting = false
-	_until_heard = HEARS_WITHIN
+	_until_heard = HEARS_WITHIN if is_shared else 0.0
 	changed.emit(many)
 
 

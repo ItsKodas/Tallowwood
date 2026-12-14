@@ -179,6 +179,18 @@ YyyrrrrryyY
 YyyyyyyyyyY
 YwwwwwwwwwY
 .YYYYYYYYY.""",
+	"ambulance": """
+.....rb....
+wwwwwwwww..
+wwwrwwwuuu.
+wwrrrwwuccu
+wwwrwwwuccu
+wwwwwwwwwww
+rrrrrrrrrrr
+wwwwwwwwwwy
+SSSSSSSSSSS
+.sSs...sSs.
+..s.....s..""",
 	"truck": """
 ...........
 wwwwwww....

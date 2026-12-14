@@ -243,6 +243,11 @@ static func building_of(state: Dictionary, cell: Vector2i) -> Dictionary:
 	return out
 
 
+# Whether this is down at my knees, so I can see in over it. Doors stay up, so there's always a way out to be seen.
+static func comes_down(edge: Vector2i, what: String, building: Dictionary) -> bool:
+	return what != "door" and hides(edge, building)
+
+
 # Whether a wall has part of this building behind it, as the camera sees it. It looks from high x and low y.
 static func hides(edge: Vector2i, building: Dictionary) -> bool:
 	var both := Edges.sides(edge)
@@ -250,7 +255,7 @@ static func hides(edge: Vector2i, building: Dictionary) -> bool:
 
 
 func is_low(at: Vector2i) -> bool:
-	return Edges.is_edge(at) and hides(at, _my_building)
+	return Edges.is_edge(at) and comes_down(at, _state.walls[at].what if _state.walls.has(at) else _state.plans[at].what if _state.plans.has(at) else "", _my_building)
 
 
 # What could cover someone here, for Hiding.
@@ -275,7 +280,7 @@ func _fill() -> void:
 	for cell in _state.floors:
 		stands.get_or_add([_state.floors[cell].what, false, false, 0], []).append(PieceLook.standing(Edges.of_cell(cell)))
 	for edge in _state.walls:
-		stands.get_or_add([_state.walls[edge].what, hides(edge, _my_building), false, _joins(edge, _state.walls[edge].what)], []).append(PieceLook.standing(edge))
+		stands.get_or_add([_state.walls[edge].what, comes_down(edge, _state.walls[edge].what, _my_building), false, _joins(edge, _state.walls[edge].what)], []).append(PieceLook.standing(edge))
 	for at in _state.plans:
 		stands.get_or_add([_state.plans[at].what, is_low(at), true, _joins(at, _state.plans[at].what)], []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
 	for look in _drawn.keys() + stands.keys():
@@ -376,4 +381,4 @@ func _hang_doors() -> void:
 		_doors[edge].merge(PieceLook.hang(edge, _state.walls[edge].get("way", 0), joins), true)
 		_doors[edge].merge({"other": other, "is_heard": other == null or edge < other}, true)
 		_doors[edge].hinge.position = _doors[edge].at
-		_doors[edge].hinge.mesh = PieceLook.leaf(hides(edge, _my_building), joins != 0)
+		_doors[edge].hinge.mesh = PieceLook.leaf(false, joins != 0)

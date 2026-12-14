@@ -37,12 +37,14 @@ one you've got.
 - Two doors side by side make a double door, and path corners join up.
 - Buildings can have roofs. Close in the walls, get the hammer out, point at the building and press F to choose one. As you go
   in, the roof fades away and so does everything you can't see from there. Look out through windows and open doors.
+- L-shaped buildings get a roof that turns the corner.
+- You can walk onto the highway. If you're hit you'll be out cold until the ambulance comes, and it takes a little of your money.
 - Nobody can walk through a car. Drivers park where nobody's standing if they can, and otherwise you're nudged aside.
 - Hold Shift to walk instead of jogging.
 - P opens the Yellow Pages. Order seeds, plants, timber or stone, and a truck brings it on a pallet to the side of the road. It's
   one fee for the whole pallet, and more for express.
 - Grow things. Make a hoe at a workbench, dig some soil and plant it. Radishes take two days and pineapples take eight, and
-  drivers buy all of it.
+  drivers buy all of it. Swing a pickaxe at bare soil to let the grass grow back.
 - Windows: gaps in a wall over a ledge, which join up side by side.
 - Ctrl and scroll zooms.
 - Trees come down faster and leave a stump, with the last of the wood in it. Chop that out before you build there.

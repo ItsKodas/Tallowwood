@@ -35,8 +35,8 @@ func test_they_turn_smoothly(t):
 				last.turning = turning
 			last.turned = turned
 		highway.free()
-		# The delivery truck isn't a customer.
-		t.eq(land.today.stopped, 0 if kind == "truck" else 1, "the %s stopped" % kind)
+		# The delivery truck and the ambulance aren't customers.
+		t.eq(land.today.stopped, 0 if kind in Traffic.AT_WORK else 1, "the %s stopped" % kind)
 		t.ok(rad_to_deg(worst) < 15.0, "%s: turning never changes by more than %.1f degrees a second in a frame" % [kind, rad_to_deg(worst)])
 		t.ok(rad_to_deg(most) > 5.0 and rad_to_deg(most) < 35.0, "%s: %.0f degrees at most" % [kind, rad_to_deg(most)])
 

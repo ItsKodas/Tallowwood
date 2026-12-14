@@ -123,18 +123,18 @@ func before(spot: Vector2) -> Array:
 	return out
 
 
-# Everything on this side of the road that nobody can walk through: [{box, speed}], with speed towards x 0.
+# Everything on the road that nobody can walk through: [{id, box, speed}], with speed the way it's facing.
 func in_the_way() -> Array:
 	var out := []
 	for id in _vehicles:
 		var one: Dictionary = _vehicles[id]
-		if one.way > 0.0 or id == GUEST:
+		if id == GUEST:
 			continue
 		var long: float = VehicleLook.LONG[one.kind]
 		var back: float = VehicleLook.TOWS_FROM.get(one.kind, -long / 2.0)
-		out.append({"box": _box(one.look, back, long / 2.0), "speed": one.speed})
+		out.append({"id": id, "box": _box(one.look, back, long / 2.0), "speed": one.speed})
 		if one.look.trailer != null:
-			out.append({"box": _box(one.look.trailer, VehicleLook.TRAILER_BACK[one.kind], 0.0), "speed": one.speed})
+			out.append({"id": id, "box": _box(one.look.trailer, VehicleLook.TRAILER_BACK[one.kind], 0.0), "speed": one.speed})
 	return out
 
 
@@ -190,6 +190,8 @@ func _stranger(id: int) -> Person:
 		look[field] = Looks.CHOICES[field][luck.randi() % Looks.CHOICES[field].size()]
 	if look.gender == "female":
 		look.beard = "none"
+	if id >= Rescue.CREW_FROM:
+		look = Chats.CAST[Chats.CREW[id % Rescue.CREW]]
 	var out := Person.new()
 	out.wear(look)
 	add_child(out)

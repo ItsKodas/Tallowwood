@@ -26,6 +26,9 @@ const ROAD_HALF_AT := 10.0
 const ROAD_GONE_AT := 46.0
 # How much an engine going flat out past me bends up and down, as a share.
 const BENDS := 0.085
+# How far off someone on the road gets tooted at, and how long before the same car does it again.
+const TOOTS_FROM := 15.0
+const TOOTS_AGAIN := 5.0
 const BIG := ["semi", "truck"]
 # What calls out, when, and how many seconds between.
 const CALLS := [
@@ -47,6 +50,8 @@ var _strokes := {}
 var _until_call := {}
 var _doing := {}
 var _asleep := {}
+var _tooted := {}
+var _now := 0.0
 
 
 func _init(sounds: Sounds, folks: Folks, highway: Highway, houses: Houses, builds: Builds) -> void:
@@ -62,7 +67,7 @@ func _init(sounds: Sounds, folks: Folks, highway: Highway, houses: Houses, build
 
 
 func clear() -> void:
-	for list in [_steps, _until_stroke, _strokes, _doing, _asleep]:
+	for list in [_steps, _until_stroke, _strokes, _doing, _asleep, _tooted]:
 		list.clear()
 
 
@@ -89,10 +94,12 @@ func hear(news: Dictionary) -> void:
 					_sounds.play_at("timber", at, 1.0, 1.0 if news.what == "gum" else 1.25)
 		"tended":
 			var at := _middle(news.cell)
-			if news.does in ["till", "clear"]:
+			if news.does in Farming.DIGS + ["clear"]:
 				_sounds.play_at("step_gravel", at, 1.5, 0.62)
 			else:
 				_sounds.play_at("put_leafy", at, 1.0, 1.0 if news.does == "plant" else 1.2)
+		"knocked":
+			_sounds.play_at("thud", news.at)
 		"delivered":
 			if state.builds.has(news.id):
 				_sounds.play_at("stacked", _build_at(news.id), 1.0, 1.0, 0.3)
@@ -149,6 +156,7 @@ func hear(news: Dictionary) -> void:
 
 # Once a frame, while nothing's paused.
 func step(seconds: float, hour: float) -> void:
+	_now += seconds
 	_hear_boots()
 	_hear_work(seconds)
 	_hear_road()
@@ -238,7 +246,23 @@ func _hear_road() -> void:
 		if is_big or one.doing != Traffic.PARKED:
 			var pull := 0.45 + 0.55 * pace if one.doing != Traffic.LEAVING else 1.0
 			_sounds.keep("engine %d" % one.id, "engine_truck" if is_big else "engine_ute", loud * pull * (0.85 if is_big else 0.7), (0.62 + 0.45 * pace) * one.own * bend, one.at)
+		# It's switched off once it's there.
+		if one.kind == "ambulance" and one.doing == Traffic.PULLING_IN:
+			_sounds.keep("siren %d" % one.id, "siren", loud, bend, one.at)
+		_toot(one)
 		_sounds.keep("tyres %d" % one.id, "tyres", loud * pace * 0.6, (0.7 + 0.3 * pace) * bend, one.at)
+
+
+# Nobody stops for someone on the road, but they let them know.
+func _toot(one: Dictionary) -> void:
+	if one.speed < Rescue.HURTS_FROM or one.kind == "ambulance" or _now - _tooted.get(one.id, -TOOTS_AGAIN) < TOOTS_AGAIN:
+		return
+	for at: Vector2 in _folks.places().values():
+		var ahead: float = (at.x - one.at.x) * one.way
+		if at.y < Plot.ROAD_EDGE and absf(at.y - one.at.y) < 1.7 and ahead > 2.0 and ahead < TOOTS_FROM:
+			_tooted[one.id] = _now
+			_sounds.play_at("toot", one.at, 1.2, 0.72 if one.kind in BIG else one.own)
+			return
 
 
 func _hear_doors(one: Dictionary) -> void:

@@ -24,6 +24,9 @@ const RING_FROM := 0.6
 const RING_SECONDS := 0.12
 # On the ground, people lie across the screen, so it's plain they're lying down.
 const ACROSS := PI
+# How fast a car sends someone, and how long until another one could.
+const FLIES := 9.0
+const HIT_AGAIN := 1.0
 # How high each is, and how far in front of its middle they sit, so their knees are past the edge and not in it.
 const SEATS := {"bench": [0.28, 0.12], "log_bench": [0.29, 0.02], "stump": [0.285, 0.06]}
 # This close to a seat they sit, and they get up this far in front of it.
@@ -56,6 +59,7 @@ var _people := {}
 var _walks := {}
 var _looks := {}
 var _blocked := Obstacles.new()
+var _until_hit := 0.0
 var _is_blocked_old := true
 # Around whoever the mouse is on, and since when.
 var _ring: MeshInstance3D
@@ -136,7 +140,7 @@ func change(player: String) -> void:
 	if _looks.get(player) != person.look:
 		_looks[player] = person.look
 		_people[player].wear(person.look)
-	_people[player].lie(-1.0 if not person.asleep else BED_HEIGHTS.get(_bed_of(person).get("what", ""), 0.0))
+	_people[player].lie(0.0 if Rescue.is_out(person) else -1.0 if not person.asleep else BED_HEIGHTS.get(_bed_of(person).get("what", ""), 0.0))
 
 
 func hear(player: String, place: Dictionary) -> void:
@@ -223,7 +227,12 @@ func _meet(one: String, other: String) -> void:
 
 
 func is_asleep() -> bool:
-	return Session.is_in() and Session.state.people[Session.me].asleep
+	return Session.is_in() and (Session.state.people[Session.me].asleep or is_out())
+
+
+# Out cold, after walking in front of a car.
+func is_out() -> bool:
+	return Session.is_in() and Rescue.is_out(Session.state.people[Session.me])
 
 
 # {player: where to write their name} for everyone here, even outside while I'm in, so nobody gets lost.
@@ -294,7 +303,15 @@ func step(seconds: float) -> void:
 		var was := spot
 		_walk(minf(seconds, LONGEST_STEP))
 		if not is_seated() and shows_me:
-			spot = Walking.round_vehicles(was, spot, minf(seconds, LONGEST_STEP), vehicles.call(), blocked())
+			var on_road: Array = vehicles.call()
+			spot = Walking.round_vehicles(was, spot, minf(seconds, LONGEST_STEP), on_road, blocked())
+			_until_hit -= seconds
+			var hit := Walking.hit_by(spot, on_road) if _until_hit <= 0.0 else 0
+			if hit != 0:
+				_until_hit = HIT_AGAIN
+				Session.ask("knocked", {"id": hit})
+	elif is_out():
+		spot = spot.move_toward(Session.state.people[Session.me].out.at, FLIES * seconds)
 	Session.move(spot, facing, held, Messages.THINKS if is_thinking and work == "" else work)
 	_people[Session.me].manner.is_thinking = is_thinking and work == ""
 	_people[Session.me].carry(held, held_count)
@@ -316,9 +333,9 @@ func _put(player: String, place: Vector2, their_facing: float, seconds: float) -
 		place = Plot.middle_of(bed)
 		# Heads go at the end with the pillow.
 		their_facing = PI / 2.0 + bed.turn * PI / 2.0
-	elif person.asleep:
+	elif person.asleep or Rescue.is_out(person):
 		their_facing = ACROSS
-	if bed.is_empty() and not person.asleep and _sit(player, place, their_facing, seconds):
+	if bed.is_empty() and not person.asleep and not Rescue.is_out(person) and _sit(player, place, their_facing, seconds):
 		pass
 	else:
 		_people[player].stand_at(place, their_facing, seconds)

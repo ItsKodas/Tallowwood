@@ -11,6 +11,10 @@ const FAR_LANE := -5.95
 # Where drivers pull over, and how far out people can walk.
 const LAYBY := -1.75
 const VERGE := 2
+# How far out anyone who's playing can go, across the road to the other side. Customers stay on this one.
+const WANDERS := 8
+# Past this they're on the road itself.
+const ROAD_EDGE := -2.85
 # How far back from the front of something still counts as being in front of it.
 const ROUND_THE_END := 0.3
 # A sign has to be this close to the road.
@@ -30,6 +34,10 @@ static func is_land(cell: Vector2i) -> bool:
 
 static func can_walk_on(cell: Vector2i) -> bool:
 	return Rect2i(0, -VERGE, SIZE.x, SIZE.y + VERGE).has_point(cell)
+
+
+static func can_wander_to(cell: Vector2i) -> bool:
+	return Rect2i(0, -WANDERS, SIZE.x, SIZE.y + WANDERS).has_point(cell)
 
 
 # Turns go clockwise in quarters. The cell is always the corner nearest 0, 0.

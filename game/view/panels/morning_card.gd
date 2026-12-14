@@ -16,6 +16,8 @@ func _init(report: Dictionary, sore_until := 0.0) -> void:
 		rows.append(_line([{"icon": item}, {"words": "%d %s" % [line.many, Things.ITEMS[item].on_sign.to_lower()]}], "$%d" % line.paid))
 	if report.get("spent", 0) > 0:
 		rows.append(_line([{"icon": "book"}, {"words": "Orders"}], "-$%d" % report.spent))
+	if report.get("care", 0) > 0:
+		rows.append(_line([{"icon": "ambulance"}, {"words": "Ambulance"}], "-$%d" % report.care))
 	rows.append(_line([{"icon": "coin"}, {"words": "Profit"}], ("$%d" if report.profit >= 0 else "-$%d") % absi(report.profit), Chunky.TITLE))
 	for note in notes(report) + ([sore_words(sore_until)] if sore_until > Day.STARTS else []):
 		rows.append(Chunky.paragraph(note, WIDTH, Brush.WORDS - 1, Chunky.FAINT))

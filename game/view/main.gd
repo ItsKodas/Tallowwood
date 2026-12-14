@@ -4,6 +4,8 @@ extends Control
 # The game's scene. It passes on what Session says to the land and the people, and what's pressed to my hands.
 
 # Starts a game from the command line, for testing. Friends' copies don't have it.
+# To black when I'm hit, and back again.
+const OUT_SECONDS := Vector2(0.22, 2.2)
 const SECOND_CLICK_MSEC := 350
 const TRY_OUT := "res://tools/try_out.gd"
 const EYE_HEIGHT := 0.7
@@ -42,6 +44,10 @@ var _wild := WildLand.new()
 var _builds := Builds.new()
 var _houses := Houses.new()
 var _wishes := Wishes.new()
+# How dark it's gone since I was hit by a car, from 0 to 1.
+var _out := 0.0
+# Which call-out it's up to, so the paramedics don't repeat themselves.
+var _call_outs := randi() % 100
 var _fields := Fields.new()
 var _highway := Highway.new()
 var _hiding: Hiding
@@ -165,8 +171,8 @@ func _process(delta: float) -> void:
 	_overlay.pointer = _pointer
 	_guide.show_state(state, hud.corner())
 	_hear_hands()
-	_guide.visible = panel == null and talk == null and arrival == null
-	hud.visible = talk == null and arrival == null
+	_guide.visible = panel == null and talk == null and arrival == null and _out < 0.5
+	hud.visible = talk == null and arrival == null and _out < 0.5
 	if _wheel != null:
 		_wheel.point(_pointer)
 	_darken(delta)
@@ -286,6 +292,7 @@ func empty() -> void:
 	_overlay.clear()
 	_sky.clear()
 	_darkness = 0.0
+	_out = 0.0
 
 
 # What Session says.
@@ -317,7 +324,7 @@ func _on_changed(change: Dictionary) -> void:
 		"soil":
 			_fields.change(change.cell)
 		"tended":
-			if change.by != Session.me or change.does != "till":
+			if change.by != Session.me or not change.does in Farming.DIGS:
 				folks.reach_for(change.by)
 			if change.by == Session.me:
 				_float_goods(change.gives, Vector2(change.cell) + Vector2.ONE * 0.5)
@@ -326,6 +333,22 @@ func _on_changed(change: Dictionary) -> void:
 				around.news.say("%s ordered from %s for $%d" % [change.by, Pages.BUSINESSES[change.from].name, change.paid], 5.0)
 		"called_off":
 			around.news.say("The order from %s is off. $%d came back" % [Pages.BUSINESSES[change.from].name, change.paid], 5.0)
+		"knocked":
+			if change.by == Session.me:
+				end_talk()
+				close_panel()
+				close_wheel(false)
+				hands.stop()
+			else:
+				around.news.say("%s got hit by a car! An ambulance is coming" % change.by, 6.0, News.WARNING)
+		"came_round":
+			if change.paid > 0:
+				_overlay.float_up("coin", "-$%d" % change.paid, change.at)
+			if change.by == Session.me:
+				_call_outs += 1
+				start_talk(Chats.call_out(_call_outs, change.paid), false)
+			elif change.paid > 0:
+				around.news.say("%s is all right. The ambulance cost $%d" % [change.by, change.paid], 5.0)
 		"delivered":
 			around.news.say("%s has been. Click the pallet by the road to unpack it" % Pages.BUSINESSES[change.from].name, 8.0)
 		"put_off":
@@ -549,11 +572,12 @@ func close_wheel(is_picking: bool) -> void:
 	wheel.queue_free()
 
 
-func start_talk(lines: Array) -> void:
+func start_talk(lines: Array, is_practice := true) -> void:
 	end_talk()
 	close_panel()
 	hands.stop()
 	talk = Talk.new(Session.state.people[Session.me].look, Session.me, lines)
+	talk.is_practice = is_practice
 	talk.finished.connect(end_talk)
 	talk.spoke.connect(func(_who): _sounds.play("pencil"))
 	_sounds.play("open_up")
@@ -836,7 +860,8 @@ func _hear_key(event: InputEventKey) -> void:
 func _darken(seconds: float) -> void:
 	var is_night_over := Session.people_here().all(func(name): return Session.state.people[name].asleep)
 	_darkness = move_toward(_darkness, 1.0 if is_night_over else 0.0, seconds / DAWN_SECONDS)
-	_night.color.a = smoothstep(0.0, 1.0, _darkness)
+	_out = move_toward(_out, 1.0, seconds / OUT_SECONDS.x) if folks.is_out() else move_toward(_out, 0.0, seconds / OUT_SECONDS.y)
+	_night.color.a = maxf(smoothstep(0.0, 1.0, _darkness), smoothstep(0.0, 1.0, _out))
 
 
 # A second copy on one PC needs its own folder, because the host tells people apart by what's in it. Any other option is

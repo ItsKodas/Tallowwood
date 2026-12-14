@@ -1,14 +1,14 @@
 class_name VehicleLook
 extends Node3D
 
-# A semi, a delivery truck, a ute, a caravan or an ordinary car, facing along the road, with the middle of its length at 0. What's towed is on its
-# own, so it can swing round behind.
+# A semi, a delivery truck, an ambulance, a ute, a caravan or an ordinary car, facing along the road, with the middle of its
+# length at 0. What's towed is on its own, so it can swing round behind.
 
 # From bumper to bumper, where its wheels turn round, and for what tows, where the hitch and the middle of the trailer's
 # wheels are. All along x.
-const LONG := {"car": 1.9, "ute": 2.0, "caravan": 4.0, "semi": 5.0, "truck": 3.0}
-const FRONT_WHEELS := {"car": 0.58, "ute": 0.62, "caravan": 1.62, "semi": 2.14, "truck": 1.02}
-const BACK_WHEELS := {"car": -0.58, "ute": -0.62, "caravan": 0.38, "semi": 0.84, "truck": -0.86}
+const LONG := {"car": 1.9, "ute": 2.0, "caravan": 4.0, "semi": 5.0, "truck": 3.0, "ambulance": 2.5}
+const FRONT_WHEELS := {"car": 0.58, "ute": 0.62, "caravan": 1.62, "semi": 2.14, "truck": 1.02, "ambulance": 0.8}
+const BACK_WHEELS := {"car": -0.58, "ute": -0.62, "caravan": 0.38, "semi": 0.84, "truck": -0.86, "ambulance": -0.74}
 const HITCH := {"caravan": 0.0, "semi": 0.84}
 const TRAILER_WHEELS := {"caravan": -1.14, "semi": -1.86}
 
@@ -18,6 +18,7 @@ const TRAILER_BACK := {"caravan": -1.99, "semi": -3.35}
 
 const TYRE := Color("2f2530")
 const GLASS := Color("6a92bf")
+const SIREN_RED := Color("d8402f")
 const CHROME := Color("cbe0dc")
 const HEADLIGHT := Color("fff3c4")
 const CABS := [Color("c4432b"), Color("48669f"), Color("f2d0a2"), Color("b45f28"), Color("6d7c50"), Color("83929a")]
@@ -26,6 +27,7 @@ const CAB_NAMES := ["red", "blue", "cream", "orange", "green", "grey"]
 const COLS_CAB := Color("2c6b4d")
 const COLS_STRIPE := Color("f4c94f")
 const CURTAIN := [Color("ded0bb"), Color("96bcd0"), Color("c06c43")]
+const FLASHES: Array[Color] = [Color("ff3b30"), Color("3d6bff")]
 const BEAM_LENGTH := 4.5
 
 var kind: String
@@ -37,6 +39,8 @@ var _beam: MeshInstance3D
 var _light := SpotLight3D.new()
 var _board: MeshInstance3D
 var _time := 0.0
+var _flashers: Array[MeshInstance3D] = []
+var _flash: OmniLight3D
 
 
 func _init(vehicle: Dictionary) -> void:
@@ -58,6 +62,9 @@ func _init(vehicle: Dictionary) -> void:
 			_car(blocks, cab)
 		"truck":
 			_truck(blocks)
+		"ambulance":
+			_ambulance(blocks)
+			_add_flashers()
 	_body = blocks.node()
 	add_child(_body)
 	if HITCH.has(kind):
@@ -98,6 +105,15 @@ func shine(brightness: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if not _flashers.is_empty():
+		_time += delta
+		# Two quick ones on one side and then two on the other.
+		var beat := fposmod(_time * 2.2, 2.0)
+		var side := int(beat)
+		for i in 2:
+			_flashers[i].visible = side == i and fposmod(beat, 0.5) < 0.36
+		_flash.light_color = FLASHES[side]
+		_flash.visible = _flashers[side].visible
 	if _board.visible:
 		_time += delta
 		_board.rotation.x = -0.35 + sin(_time * 3.0) * 0.12
@@ -145,6 +161,40 @@ func _truck(blocks: Blocks) -> void:
 		blocks.box(Vector3(-0.48, 1.26, z * 1.02), Vector3(0.07, 0.34, 0.02), Paint.CHINA)
 	blocks.box(Vector3(-1.49, 0.5, 0.0), Vector3(0.03, 0.1, 0.8), Blocks.lamp(Color("d94a3d")))
 	_front(blocks, 1.48, 0.56, 0.68)
+
+
+# A white van with a red stripe, and yellow checks under it.
+func _ambulance(blocks: Blocks) -> void:
+	_wheels(blocks, [FRONT_WHEELS.ambulance, BACK_WHEELS.ambulance], 0.19)
+	blocks.box(Vector3(0.0, 0.32, 0.0), Vector3(2.4, 0.12, 0.7), TYRE.lightened(0.15))
+	blocks.box(Vector3(-0.3, 0.9, 0.0), Vector3(1.86, 1.06, 0.88), Paint.CHINA)
+	blocks.box(Vector3(0.94, 0.62, 0.0), Vector3(0.6, 0.5, 0.84), Paint.CHINA)
+	blocks.box(Vector3(0.76, 1.06, 0.0), Vector3(0.34, 0.42, 0.8), GLASS)
+	blocks.box(Vector3(0.72, 1.3, 0.0), Vector3(0.36, 0.09, 0.84), Paint.CHINA)
+	for z in [-1.0, 1.0]:
+		blocks.box(Vector3(-0.02, 0.84, z * 0.445), Vector3(2.42, 0.12, 0.02), SIREN_RED)
+		for i in 12:
+			blocks.box(Vector3(-1.12 + i * 0.2, 0.66 + 0.07 * (i % 2), z * 0.445), Vector3(0.2, 0.07, 0.02), COLS_STRIPE)
+		blocks.box(Vector3(0.36, 1.12, z * 0.445), Vector3(0.34, 0.26, 0.02), GLASS)
+		# A star of three bars, like the ones on real ambulances.
+		for turn in 3:
+			blocks.box(Vector3(-0.5, 1.16, z * 0.45), Vector3(0.09, 0.34, 0.02), Color("3d6bb0"), Basis(Vector3.BACK, turn * PI / 3.0))
+	blocks.box(Vector3(0.5, 1.46, 0.0), Vector3(0.2, 0.06, 0.72), TYRE)
+	blocks.box(Vector3(-1.24, 0.5, 0.0), Vector3(0.03, 0.1, 0.8), Blocks.lamp(SIREN_RED))
+	_front(blocks, 1.24, 0.54, 0.7)
+
+
+func _add_flashers() -> void:
+	for i in 2:
+		var lamp := Blocks.new()
+		lamp.box(Vector3(0.5, 1.54, 0.2 if i == 0 else -0.2), Vector3(0.18, 0.13, 0.3), Blocks.lamp(FLASHES[i]))
+		_flashers.append(lamp.node())
+		add_child(_flashers[i])
+	_flash = OmniLight3D.new()
+	_flash.position = Vector3(0.5, 1.9, 0.0)
+	_flash.omni_range = 5.0
+	_flash.light_energy = 2.5
+	add_child(_flash)
 
 
 # Measured from the hitch, like the caravan.

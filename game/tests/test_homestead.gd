@@ -308,7 +308,7 @@ func test_people_walk_round_things(t):
 	t.near(spot.x, 23.0 - Walking.ELBOW, "stopped at it")
 	for i in 400:
 		spot = Walking.step(spot, Vector2.UP, 0.05, blocked)
-	t.ok(spot.y > -2.0, "and not onto the highway")
+	t.ok(spot.y < -5.0 and spot.y >= -Plot.WANDERS, "across the highway, but no further (%.1f)" % spot.y)
 	t.ok(Walking.is_free(Walking.way_out(Vector2(23.5, 4.5), blocked), blocked), "nobody's stuck")
 
 

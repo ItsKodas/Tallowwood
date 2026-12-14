@@ -130,6 +130,17 @@ func test_the_number_stays_put_until_everyone_has_it(t):
 	box.free()
 
 
+# In the phone book nobody else has a number to put it back to.
+func test_a_number_thats_only_mine_stays(t):
+	var box := KeepBox.new()
+	box.is_shared = false
+	box._add(5)
+	for i in 100:
+		box._process(0.1)
+	t.eq(box.many, 5, "")
+	box.free()
+
+
 func test_kept_while_someone_is_walking_over(t):
 	open_up({"wood": 10})
 	land.traffic.add(true, "car", ["wood"])

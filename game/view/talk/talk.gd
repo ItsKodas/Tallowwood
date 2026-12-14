@@ -26,6 +26,8 @@ const RISES_IN := 0.22
 const LEANS := 12.0
 const PRACTICE := "Practice chat"
 
+# Nothing comes of it, and it says so.
+var is_practice := true
 var _left: Array = []
 var _line := {}
 var _shown := 0.0
@@ -129,7 +131,8 @@ func _draw_board() -> void:
 	brush.box(Rect2(at, tag), PlainLook.HIGHLIGHT, Brush.DARK)
 	brush.words(name, at + tag / 2.0, Brush.WORDS + 1, Brush.DARK)
 	# Nobody's really here yet, so it can't be mistaken for a sale.
-	brush.words(PRACTICE, Vector2(_board.size.x / 2.0, 15.0), Brush.WORDS - 1, PlainLook.FAINT)
+	if is_practice:
+		brush.words(PRACTICE, Vector2(_board.size.x / 2.0, 15.0), Brush.WORDS - 1, PlainLook.FAINT)
 	if not _line.has("says"):
 		return
 	var room := Vector2(OVERLAP + 16.0, 26.0)

@@ -51,6 +51,7 @@ const POINTS_AT_HIGHS := [3.4, 2.7, 2.1, 0.0]
 # E sits down on a seat this close.
 const SITS_WITHIN := 0.9
 const TOO_FAR_SECONDS := 1.5
+const DIG_IT_UP := "Something's growing there. To dig it up, get your hammer out and press X."
 const NEEDS_SOIL := "Seeds go in soil. Dig some with a hoe first."
 const CLEAR_PLAN := "Clear this plan"
 const SHOWS_SIDES_FOR := 2.0
@@ -573,7 +574,7 @@ func _step_working(seconds: float) -> void:
 		_swing = 1.0
 		_has_hit = false
 		_is_gathering = target.has("cell") or target.has("soil")
-		_folks.work = "hammer" if not _is_gathering else "" if target.has("soil") and tool != Things.HOE else tool
+		_folks.work = "hammer" if not _is_gathering else "" if target.has("soil") and not Farming.job(Session.state, target.soil, tool) in Farming.DIGS else tool
 	if _swing <= 0.0:
 		_folks.work = ""
 		return
@@ -983,11 +984,13 @@ func _explain() -> void:
 func _explain_soil() -> void:
 	var cell := Vector2i(_screen.on_ground(_pointer).floor())
 	var is_seed := Garden.crop_of(_folks.held) != ""
-	if _folks.held != Things.HOE and not is_seed or _just_hit.has(cell):
-		return
 	var soil: Dictionary = Session.state.soil.get(cell, {})
+	if _just_hit.has(cell) or _folks.held != Things.HOE and not is_seed and (_folks.held != Things.PICKAXE or soil.is_empty()):
+		return
 	if _why_not_touch({"what": "pile", "cell": cell, "turn": 0}) != "":
 		_say(CLOSER)
+	elif _folks.held == Things.PICKAXE:
+		_say(DIG_IT_UP)
 	elif Garden.is_planted(soil):
 		_say(Farming.NOTHING_TO_PICK)
 	elif is_seed:
@@ -1005,6 +1008,8 @@ func _tell_of_soil() -> String:
 	if soil.is_empty() or not _houses.can_point_at(cell):
 		return ""
 	if not Garden.is_planted(soil):
+		if _folks.held == Things.PICKAXE:
+			return "Let the grass grow back"
 		return "Click to plant" if target.get("soil") == cell and Garden.crop_of(_folks.held) != "" else ""
 	var days := Garden.days_left(soil, Session.state.day)
 	var when := "Ready to pick" if days == 0 else "Ready tomorrow" if days == 1 else "Ready in %d days" % days
@@ -1063,7 +1068,7 @@ func _cursor_for(movable: int, tool: String) -> String:
 	if id != 0 and not is_wild_first and _wall_in_front(Plot.area(Session.state.builds[id]), true) == null:
 		return "point" + ("" if _why_not_reach(Session.state.builds[id]) == "" else Cursors.OFF)
 	if target.has("soil"):
-		return Things.HOE if tool == Things.HOE and not Garden.is_planted(Session.state.soil.get(target.soil, {})) else "hand"
+		return tool if Farming.job(Session.state, target.soil, tool) in Farming.DIGS else "hand"
 	if wild == null:
 		return Cursors.ARROW
 	var tools: Array = Things.WILD[Session.state.wild[wild]].tools

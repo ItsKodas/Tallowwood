@@ -102,6 +102,9 @@ static func _walls_at(spot: Vector2, blocked: Obstacles) -> Array[Rect2]:
 static func round_vehicles(was: Vector2, spot: Vector2, seconds: float, vehicles: Array, blocked: Obstacles) -> Vector2:
 	for one in vehicles:
 		var box: Box = one.box
+		# On the road it's a hit, not a nudge. See hit_by().
+		if spot.y < Plot.ROAD_EDGE and one.speed >= Rescue.HURTS_FROM:
+			continue
 		if one.speed > 0.0:
 			var ahead: float = one.speed * NUDGES_AHEAD
 			var all := Box.of(box.middle + Vector2.from_angle(box.angle) * ahead / 2.0, box.half * 2.0 + Vector2(ahead, 0.0), box.angle)
@@ -123,6 +126,16 @@ static func round_vehicles(was: Vector2, spot: Vector2, seconds: float, vehicles
 	return spot
 
 
+# Whichever of Highway's vehicles just ran into someone out on the road, or 0.
+static func hit_by(spot: Vector2, vehicles: Array) -> int:
+	if spot.y >= Plot.ROAD_EDGE:
+		return 0
+	for one in vehicles:
+		if one.speed >= Rescue.HURTS_FROM and one.box.far_from(spot) < ELBOW:
+			return one.id
+	return 0
+
+
 static func is_free(spot: Vector2, blocked: Obstacles) -> bool:
 	return _is_free_of_tiles(spot, blocked) and not blocked.boxes.values().any(func(box): return box.far_from(spot) < ELBOW - CLOSE)
 
@@ -131,7 +144,7 @@ static func _is_free_of_tiles(spot: Vector2, blocked: Obstacles) -> bool:
 	var reach := ELBOW - CLOSE
 	for corner in [Vector2(-reach, -reach), Vector2(reach, -reach), Vector2(-reach, reach), Vector2(reach, reach)]:
 		var cell := Vector2i((spot + corner).floor())
-		if blocked.cells.has(cell) or not Plot.can_walk_on(cell):
+		if blocked.cells.has(cell) or not Plot.can_wander_to(cell):
 			return false
 	return _walls_at(spot, blocked).is_empty()
 
@@ -145,7 +158,7 @@ static func way_out(spot: Vector2, blocked: Obstacles) -> Vector2:
 	for walls in [blocked.edges, {}]:
 		for far in range(1, furthest):
 			var free := Plot.cells(Rect2i(home, Vector2i.ONE).grow(far)).map(func(cell): return Vector2(cell) + Vector2.ONE * 0.5).filter(
-				func(there): return is_free(there, blocked) and Edges.is_clear(spot, there, walls))
+				func(there): return Plot.can_walk_on(Vector2i(there.floor())) and is_free(there, blocked) and Edges.is_clear(spot, there, walls))
 			if not free.is_empty():
 				return free.reduce(func(best, there): return there if there.distance_to(spot) < best.distance_to(spot) else best)
 	return Plot.START
