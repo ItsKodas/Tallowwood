@@ -19,6 +19,7 @@ var hud := Hud.new()
 var title: TitleView = null
 var stage: Stage = null
 var around: Around
+var loading := Loading.new()
 # The build menu, some storage or the sign, if one's open.
 var panel: ChunkyPanel = null
 # Off in tests, so nothing starts by itself.
@@ -37,6 +38,9 @@ var _shots := Node.new()
 var _night := ColorRect.new()
 var _darkness := 0.0
 var _around_number := -1
+# Whether the land has ever been drawn, and whether it's being drawn for the first time now, behind the loading screen.
+var _has_drawn_land := false
+var _is_drawing_land := false
 var _pointer := Vector2.ZERO
 
 
@@ -55,7 +59,7 @@ func _ready() -> void:
 	var music := Music.new()
 	_music_button = MusicButton.new(music)
 	around = Around.new(self, music)
-	for layer in [screen, _overlay, _night, _guide, hud, _shots, music, _music_button, around]:
+	for layer in [screen, _overlay, _night, _guide, hud, _shots, music, _music_button, around, loading]:
 		add_child(layer)
 	Session.joined.connect(_on_joined)
 	Session.changed.connect(_on_changed)
@@ -77,6 +81,9 @@ func _process(delta: float) -> void:
 	screen.rests = not is_in
 	for layer in [screen, _overlay, _night, hud, _guide]:
 		layer.visible = is_in
+	if _is_drawing_land:
+		screen.rests = false
+		screen.visible = true
 	if not is_in:
 		return
 	var state := Session.state
@@ -129,8 +136,40 @@ func show_stage(is_up: bool) -> void:
 			stage.start()
 
 
+# Everything up to the title screen. The character's screen is drawn too, so nothing has to stop before there's land.
+func load_game(last: Callable) -> void:
+	loading.run("Getting ready", [
+		func():
+			show_title(true)
+			return Loading.one_by_one(title.parts()),
+		func():
+			show_title(false)
+			show_stage(true)
+			return Loading.one_by_one(stage.parts()),
+		show_stage.bind(false),
+	], last)
+
+
+# last is what starts or joins a game.
+func load_land(words: String, last: Callable) -> void:
+	if _has_drawn_land:
+		loading.run(words, [], last)
+		return
+	_is_drawing_land = true
+	loading.run(words, FirstLook.steps(screen, _sky, _wild, _builds, _highway, folks, hands), func():
+		_is_drawing_land = false
+		_has_drawn_land = true
+		empty()
+		last.call())
+
+
 # Whatever's held down may be let go of in another window, where nobody tells me.
 func _notification(what: int) -> void:
+	# The save and goodbye go first, because the router can take seconds to answer.
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		Session.leave()
+		if around.router != null and around.router.is_busy():
+			get_window().mode = Window.MODE_MINIMIZED
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and hands != null:
 		hands.press(false)
 
@@ -383,4 +422,4 @@ func _start_from(options: Dictionary) -> void:
 	if not options.is_empty() and ResourceLoader.exists(TRY_OUT):
 		add_child(load(TRY_OUT).new(self, options))
 	else:
-		around.open()
+		load_game(around.open)

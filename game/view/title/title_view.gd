@@ -89,6 +89,11 @@ static func size_of_each(window: Vector2) -> int:
 	return maxi(mini(floori(window.y / ROWS), floori(window.x / COLUMNS)), 1)
 
 
+# What's drawn first, one after the other.
+func parts() -> Array:
+	return get_children() + road.parts()
+
+
 # How big a small pixel is in the units everything on the screen is laid out in.
 func unit() -> float:
 	return each * get_viewport_rect().size.y / get_window().size.y

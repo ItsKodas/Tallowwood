@@ -38,29 +38,33 @@ static func chips(color: Color) -> CPUParticles3D:
 	return out
 
 
+# One that stays put, for FirstLook. Particles take a few frames to turn up, so they can't be drawn right away.
+static func still() -> MultiMeshInstance3D:
+	var out := MultiMeshInstance3D.new()
+	out.multimesh = MultiMesh.new()
+	out.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	out.multimesh.use_colors = true
+	out.multimesh.use_custom_data = true
+	out.multimesh.mesh = _cube(0.2)
+	out.multimesh.instance_count = 1
+	out.multimesh.set_instance_color(0, Color.WHITE)
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return out
+
+
 # A round patch of light that faces the camera.
 static func glow(color: Color, size: float) -> MeshInstance3D:
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	material.albedo_texture = Blocks.keep("glow", _round_fade)
-	material.albedo_color = color
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	var out := MeshInstance3D.new()
 	out.mesh = QuadMesh.new()
 	(out.mesh as QuadMesh).size = Vector2.ONE * size
-	out.material_override = material
+	out.material_override = Blocks.keep("glow %s" % color, _glowing.bind(color))
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return out
 
 
 static func _cubes(amount: int, seconds: float, size: float, width: float) -> CPUParticles3D:
-	var cube := BoxMesh.new()
-	cube.size = Vector3.ONE * size
-	cube.material = Blocks.keep("see-through", _see_through)
 	var out := CPUParticles3D.new()
-	out.mesh = cube
+	out.mesh = _cube(size)
 	out.amount = amount
 	out.lifetime = seconds
 	out.gravity = Vector3.ZERO
@@ -69,6 +73,24 @@ static func _cubes(amount: int, seconds: float, size: float, width: float) -> CP
 	out.scale_amount_curve = _curve(1.0, 0.25)
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.emitting = false
+	return out
+
+
+static func _cube(size: float) -> BoxMesh:
+	var out := BoxMesh.new()
+	out.size = Vector3.ONE * size
+	out.material = Blocks.keep("see-through", _see_through)
+	return out
+
+
+static func _glowing(color: Color) -> StandardMaterial3D:
+	var out := StandardMaterial3D.new()
+	out.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	out.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	out.albedo_texture = _round_fade()
+	out.albedo_color = color
+	out.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	out.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	return out
 
 

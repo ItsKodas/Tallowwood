@@ -7,9 +7,18 @@ const LOWEST_PORT := 1024
 const HIGHEST_PORT := 65535
 
 
+# Networks that only exist inside this PC, or aren't the house's.
+const NOT_THE_HOUSE := ["vethernet", "virtual", "vmware", "hyper-v", "wsl", "docker", "loopback", "zerotier"]
+
+
 # The ones that work for someone in the same house.
 static func at_home() -> Array:
-	return Array(IP.get_local_addresses()).filter(is_at_home)
+	var out := []
+	for network in IP.get_local_interfaces():
+		var name: String = network.friendly.to_lower()
+		if not NOT_THE_HOUSE.any(func(word): return name.contains(word)):
+			out.append_array(Array(network.addresses).filter(is_at_home))
+	return out
 
 
 static func is_at_home(address: String) -> bool:

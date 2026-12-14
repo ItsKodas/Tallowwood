@@ -16,7 +16,7 @@ const ON_YOUR_OWN := "On your own is fine. Friends can join any time"
 
 # Of the saves.
 const WIDTH := 400.0
-const PORT_WIDTH := 90.0
+const PORT_WIDTH := 120.0
 # In chunky pixels, from the right. That's clear of the music button in the corner.
 const MARGIN := 18
 # Latest first. There are never more than a handful that matter.

@@ -14,13 +14,13 @@ const LOST_HOST := "Lost the connection to the host. Wait a few seconds, then pr
 const HOST_FINISHED := "The host has closed the game. Thanks for playing!"
 # Once the router has answered, while playing. The first is the address.
 const JOIN_AT := "Friends can join at %s"
-const NOT_LET_IN := "Friends can't join yet. Press Esc, then Invite friends."
+const NOT_LET_IN := "Couldn't open your port. Press Esc, then Invite friends."
 const ASKING_ROUTER := "Asking your router to let friends in..."
 const ROUTER_OPEN := "Your router's letting friends in."
 # For a router that didn't. The port, then where to send it.
-const ROUTER_CLOSED := "Your router hasn't let friends in. On its settings page, turn on UPnP. Or forward port %d (UDP) to %s."
+const ROUTER_CLOSED := "Couldn't open your router by itself. On its settings page, turn on UPnP, or forward port %d (UDP) to %s. If you've already forwarded it, you're set."
 const THIS_PC := "this PC"
-const ROUTER_SHARED := "Friends in other houses probably can't join. Your internet provider shares this address between homes, or you have two routers. Ask your provider for a public IP address."
+const ROUTER_SHARED := "Friends in other houses probably can't join. Your internet provider shares this address between homes, or you have two routers. Ask your provider for a public IP address, or forward the port on both routers."
 const NO_PUBLIC_ADDRESS := "Can't find your public IP address. Check the internet's working."
 const TRYING := "Trying %s. This can take up to 10 seconds."
 # For a host nobody can reach.

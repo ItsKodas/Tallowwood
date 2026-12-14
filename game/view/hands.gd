@@ -82,6 +82,15 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand) -> void:
 		add_child(part)
 
 
+# For FirstLook: everything I ever draw over the land, all at once.
+func show_paints(are_shown: bool) -> void:
+	_ghost.mesh = BuildLook.mesh("crate") if are_shown else null
+	_edge.mesh = WildLook.mesh("gum", 0) if are_shown else null
+	for part in [_ghost, _mark, _edge]:
+		part.position = Vector3(_folks.spot.x, 0.0, _folks.spot.y) if are_shown else Vector3.ZERO
+		part.visible = are_shown
+
+
 func reset() -> void:
 	slot = 0
 	stop()

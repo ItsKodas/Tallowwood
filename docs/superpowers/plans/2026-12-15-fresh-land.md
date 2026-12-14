@@ -39,6 +39,7 @@ Nothing past this point is included: no food, shops, trades, staff, crops, weath
 - **Going home:** when the day ends, what anyone away was carrying goes into storage, so it's there for everyone. Their tools stay theirs.
 - **Saves** every two minutes, every morning and on leaving. The last three mornings are kept as well, and used if a save won't open.
 - **On your own** nothing opens to the network. Inviting friends, or hosting from Co-op, is what lets them in. The game then asks the router to open the port (UPnP, `net/router.gd`), shows the public IP address and port, and closes it again afterwards. If the router doesn't know its public address, `api.ipify.org` is asked for it.
+- **Loading** (`view/around/loading.gd`) covers launching and going into the land. The first time anything's drawn the graphics card has to get ready for it, so `view/first_look.gd` draws one of everything behind it, by day, dusk and night. Anything new that can turn up on the land belongs in there too.
 
 ## My calls, for the owner to change
 

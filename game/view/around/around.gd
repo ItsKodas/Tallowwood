@@ -170,10 +170,14 @@ func _host(save: Dictionary) -> void:
 		return
 	port = wanted
 	_remember()
+	_main.load_land("Growing the bush" if save.is_empty() else "Going home", _start.bind((screen as Opening).look(), save))
+
+
+func _start(look: Dictionary, save: Dictionary) -> void:
 	var with_friends: bool = _way == Opening.COOP or save.get("state", {}).get("people", {}).size() > 1
-	if with_friends and _way != Opening.COOP and not host((screen as Opening).look(), save):
+	if with_friends and _way != Opening.COOP and not host(look, save):
 		with_friends = false
-	if not Session.is_in() and not host((screen as Opening).look(), save, with_friends):
+	if not Session.is_in() and not host(look, save, with_friends):
 		notice.say(ConnectWords.PORT_IN_USE, {"OK": func(): pass})
 
 
@@ -213,7 +217,7 @@ func join(address: String, look: Dictionary) -> void:
 	_way = Opening.COOP
 	_address = address
 	_asked_look = look
-	_try_to_join()
+	_main.load_land("Finding your friends", _try_to_join)
 
 
 func _try_to_join() -> void:
@@ -263,6 +267,8 @@ func _on_changed(change: Dictionary) -> void:
 				news.say("%s is here." % change.name)
 		"went":
 			news.say("%s has gone." % change.name)
+			if router != null:
+				router.check_soon()
 		"no_way":
 			news.say("A driver can't get to your storage. Clear them a way in.")
 

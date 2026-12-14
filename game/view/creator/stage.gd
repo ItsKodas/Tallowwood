@@ -116,6 +116,11 @@ func _gui_input(event: InputEvent) -> void:
 			_is_dragging = false
 
 
+# What's drawn first, one after the other.
+func parts() -> Array:
+	return get_children().filter(func(part): return part is Control and part != _buttons) + _spinner.get_children()
+
+
 # For someone new, facing the way they always do at first.
 func start() -> void:
 	turning = 0.0

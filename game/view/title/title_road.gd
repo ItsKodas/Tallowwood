@@ -57,6 +57,10 @@ func show_size(cells: Vector2i) -> void:
 	step(0.0)
 
 
+func parts() -> Array:
+	return get_children().filter(func(part): return part is VisualInstance3D or part is VehicleLook or part == _roadside)
+
+
 # How much of the road is showing.
 func width() -> float:
 	return HIGH * size.x / size.y

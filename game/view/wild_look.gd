@@ -14,8 +14,8 @@ const WEED_LEAVES := [Color("6f9a55"), Color("5a8650")]
 const THISTLE := Color("a65fb0")
 # These are too thin to have a dark line or a shadow.
 const FINE := ["grass", "weeds", "flowers"]
-# What goes thin when it covers me: how tall, and how far its leaves reach. See thin.gdshaderinc.
-const THINS := {"gum": {"high": 3.1, "wide": 1.9}, "wattle": {"high": 1.7, "wide": 1.3}}
+# What goes thin when it covers me, and where its leaves are. See thin.gdshaderinc.
+const THINS := {"gum": {"low": 3.4, "high": 4.3, "wide": 1.9}, "wattle": {"low": 1.2, "high": 1.8, "wide": 1.3}}
 
 
 static func material(what: String) -> Material:

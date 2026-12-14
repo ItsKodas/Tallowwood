@@ -28,6 +28,7 @@ func _init(router: Router) -> void:
 func _ready() -> void:
 	if _router != null:
 		_router.changed.connect(_look)
+		_router.check_soon()
 	_look()
 
 
@@ -60,7 +61,7 @@ func _rows_for(is_open: bool, is_alone: bool) -> Array:
 		out.append({"address": PcAddresses.full(_router.address, _router.port)})
 	elif not is_asking:
 		out.append({"words": ConnectWords.NO_PUBLIC_ADDRESS, "color": PlainLook.RATINGS.poor})
-	out.append({"words": ConnectWords.about(_router), "color": Chunky.FAINT if is_asking or _router.how == Router.OPEN else PlainLook.RATINGS.poor})
+	out.append({"words": ConnectWords.about(_router), "color": Chunky.FAINT if is_asking or _router.how == Router.OPEN else PlainLook.RATINGS.okay})
 	if is_alone and _router.how == Router.OPEN:
 		out.append({"words": ConnectWords.NOBODY_YET, "color": Chunky.FAINT})
 	var at_home := [_router.here] if _router.here != "" else PcAddresses.at_home().slice(0, MOST_AT_HOME)

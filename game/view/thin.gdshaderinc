@@ -1,7 +1,8 @@
 // Treetops that cover me go thin, all of each one together, so there's never an edge cut through the leaves.
 uniform vec3 me = vec3(0.0, -1000.0, 0.0);
-// How tall these trees are, and how far from the middle of one its leaves can still cover me.
-uniform float high = 3.1;
+// How high the middles of the lowest and highest leaves are, and how far from the trunk they can still cover me.
+uniform float low = 3.4;
+uniform float high = 4.3;
 uniform float wide = 1.9;
 
 // Straight at the camera, which never turns. The same as Iso.camera_basis().z.
@@ -14,7 +15,7 @@ float covering(vec3 foot) {
 	vec3 from_me = foot - me;
 	vec3 across = from_me - TOWARDS * dot(from_me, TOWARDS);
 	vec3 rise = vec3(0.0, 1.0, 0.0) - TOWARDS * TOWARDS.y;
-	float at = clamp(-dot(across, rise) / dot(rise, rise), high * 0.6, high + 0.5);
+	float at = clamp(-dot(across, rise) / dot(rise, rise), low, high);
 	return (1.0 - smoothstep(wide * 0.58, wide, length(across + rise * at))) * smoothstep(0.0, 0.5, dot(from_me, TOWARDS));
 }
 

@@ -95,6 +95,51 @@ func test_another_pc_here_has_the_port(t) -> void:
 	router.free()
 
 
+func test_a_missed_search_changes_nothing(t) -> void:
+	var gate := Pretend.new()
+	var router := _with(gate)
+	router.want(24680)
+	_settle(router)
+	router.find = func(): return null
+	router._until_check = 0.0
+	_settle(router)
+	t.eq([router.how, router.address, gate.leases.size()], [Router.OPEN, HOME, 2], "it asked the same one")
+	gate.says_no = true
+	router._until_check = 0.0
+	_settle(router)
+	t.eq(router.how, Router.CLOSED, "")
+	router._exit_tree()
+	t.eq(gate.opened, {}, "but it's still closed in the end")
+	router.free()
+
+
+func test_a_router_that_will_not_open_it_twice(t) -> void:
+	var gate := Pretend.new()
+	var router := _with(gate)
+	router.want(24680)
+	_settle(router)
+	gate.taken = [24680]
+	router._until_check = 0.0
+	_settle(router)
+	t.eq([router.how, router.port, gate.opened], [Router.OPEN, 24680, {24680: 24680}], "")
+	router.free()
+
+
+func test_checking_soon(t) -> void:
+	var gate := Pretend.new()
+	var router := _with(gate)
+	router.want(24680)
+	_settle(router)
+	gate.address = "198.51.100.9"
+	router.check_soon()
+	_settle(router)
+	t.eq(router.address, HOME, "not straight after the last time")
+	router._process(Router.SOONEST_SECONDS + 1.0)
+	_settle(router)
+	t.eq(router.address, "198.51.100.9", "")
+	router.free()
+
+
 func test_changing_port(t) -> void:
 	var gate := Pretend.new()
 	var router := _with(gate)
