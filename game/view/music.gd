@@ -4,7 +4,7 @@ extends Node
 # The volume, or whether it's muted.
 signal changed
 
-# The owner's music. One track at a time, picked by the hour, fading into the next when it changes.
+# The owner's music. One track at a time, picked by the hour and whether there's anything for sale, fading into the next when it changes.
 # Each track plays from its start and then loops from its own loop point. The volume is kept per PC.
 
 const FADE_SECONDS := 3.0
@@ -15,12 +15,17 @@ const SETTINGS_FILE := "user://music.json"
 const NIGHT := "night"
 const DUSK_FROM := 17.0
 const NIGHT_FROM := 20.5
+# The rush, and a calmer one for when there's nothing to sell. Selling out for a moment doesn't change the song.
+const DUSK := "dusk"
+const CLOSED := "closed"
+const SETTLES := 15.0
 # For the title screen, and everything before playing.
 const MENU := "menu"
 # Which file each track is, and where in it the loop jumps back to (seconds).
 const TRACKS := {
 	"day": {"file": "res://music/day.ogg", "loop_offset": 116.540},
-	"dusk": {"file": "res://music/dusk-rush.ogg", "loop_offset": 36.870},
+	DUSK: {"file": "res://music/dusk-rush.ogg", "loop_offset": 36.870},
+	CLOSED: {"file": "res://music/dusk-closed.ogg", "loop_offset": 61.120},
 	MENU: {"file": "res://music/menu.ogg", "loop_offset": 60.610},
 	NIGHT: {"file": "res://music/night.ogg", "loop_offset": 69.420},
 }
@@ -33,17 +38,22 @@ var muted := false
 # The track that should be playing now.
 var track := ""
 
+# How long the other dusk song has been the right one.
+var _other_for := 0.0
+
 # One entry for each player still making sound: {"name", "player", "fade", "target"}.
 var _voices: Array[Dictionary] = []
 
 
-static func track_for(hour: float) -> String:
-	return "day" if hour < DUSK_FROM else "dusk" if hour < NIGHT_FROM else NIGHT
+static func track_for(state: Dictionary) -> String:
+	if state.hour >= DUSK_FROM and state.hour < NIGHT_FROM:
+		return CLOSED if Homestead.on_offer(state).is_empty() else DUSK
+	return "day" if state.hour < DUSK_FROM else NIGHT
 
 
 func _ready() -> void:
 	load_settings()
-	Session.joined.connect(func(_position, _facing): play(track_for(Session.state.hour)))
+	Session.joined.connect(func(_position, _facing): play(track_for(Session.state)))
 	Session.changed.connect(_on_changed)
 	play(MENU)
 
@@ -68,7 +78,15 @@ func fade_of(name: String) -> float:
 	return 0.0
 
 
+# Plays this, but only goes between the two dusk songs once it's been right for a while.
+func settle(name: String, seconds: float) -> void:
+	_other_for = _other_for + seconds if name != track and name in [DUSK, CLOSED] and track in [DUSK, CLOSED] else 0.0
+	if _other_for == 0.0 or _other_for >= SETTLES:
+		play(name)
+
+
 func play(name: String) -> void:
+	_other_for = 0.0
 	if name == track:
 		return
 	track = name
@@ -133,7 +151,7 @@ func load_settings() -> void:
 
 func _on_changed(change: Dictionary) -> void:
 	if change.do == "clock":
-		play(track_for(change.hour))
+		settle(track_for(Session.state), Homestead.CLOCK_SECONDS)
 
 
 func _apply() -> void:

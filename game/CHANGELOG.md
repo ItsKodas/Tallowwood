@@ -24,6 +24,7 @@ one you've got.
   E or Esc closes it.
 - Shift and click moves or adds 10 at once, and Ctrl + Shift and click 100.
 - On your own, the game pauses while the menu's open.
+- A new, calmer song at dusk when you've got nothing for sale.
 - Cars, caravans and trucks pull in and out smoothly, and leave each other room.
 
 ## 0.1.0 (15 December 2026)
