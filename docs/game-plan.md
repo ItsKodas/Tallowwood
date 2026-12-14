@@ -86,7 +86,7 @@ Your stop is on the **old highway**. Years ago the motorway opened and took the 
 **Getting it right**
 - It's a servo, not a gas station. Distances are in kilometers, traffic drives on the left and Christmas is in summer. The game's text uses Australian English.
 - No cartoon accents, real brands or crash gore.
-- **The Glass House Mountains stay on the skyline.** Beerwah and Tibrogargan are sacred to the Jinibara and Kabi Kabi peoples. You can't climb, mine or build on the mountains, we credit the peoples by name, and we don't retell or invent their stories. Since the game might be sold one day, we ask those communities before a public release uses the peaks in its title art.
+- **The Glass House Mountains stay on the skyline.** Beerwah and Tibrogargan are sacred to the Jinibara and Kabi Kabi peoples. You can't climb, mine or build on the mountains, we credit the peoples by name, and we don't retell or invent their stories. You chose on 15 December 2026 to keep the peaks in the title art of the first public release (0.1.0), without asking those communities first. Asking them is still worth doing before the game is sold.
 
 ### The first ten minutes
 

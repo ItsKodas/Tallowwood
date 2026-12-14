@@ -5,7 +5,7 @@ extends RefCounted
 # and Coonowrin on the right, the low hills between them and the ranges behind. Their shapes and places are the real
 # ones, so don't bend them to fit. Only the outlines come from the photo; the rest is painted here.
 # Beerwah and Tibrogargan are sacred to the Jinibara and Kabi Kabi peoples, so they're only ever on the skyline, and the
-# title screen credits the peoples by name. Before any public release uses this as its title art, ask those communities.
+# title screen credits the peoples by name.
 
 # Every place in here is in the photo's pixels, from its top left corner. This many small pixels are one of those.
 const SCALE := 0.55
