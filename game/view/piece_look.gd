@@ -25,8 +25,15 @@ const PAVING := [Color("a79c90"), Color("b6ab9e"), Color("988d83"), Color("ada19
 
 
 # joins is for a window or a door: 1 if there's another on its left, and 2 for its right, as it is before it's turned.
-static func mesh(what: String, is_low := false, joins := 0) -> Mesh:
-	return Blocks.keep("piece %s %s %d" % [what, is_low, joins], func(): return _make(what, LOW if is_low else HIGH, joins).mesh())
+# fades is for the walls between me and the room I've come into. The whole one goes a bit at a time as the low one comes.
+static func mesh(what: String, is_low := false, joins := 0, fades := false) -> Mesh:
+	return Blocks.keep("piece %s %s %d %s" % [what, is_low, joins, fades], func():
+		var out := _make(what, LOW if is_low else HIGH, joins).mesh(Blocks.matte() if not fades else Blocks.rising() if is_low else Blocks.falling())
+		if "glass" in what and not is_low:
+			var pane := Blocks.new().box(Vector3(0.0, (LEDGE + LINTEL) / 2.0, 0.0), Vector3(1.0, LINTEL - LEDGE, 0.02), Color.WHITE).mesh(Blocks.glass(fades))
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pane.surface_get_arrays(0))
+			out.surface_set_material(1, pane.surface_get_material(0))
+		return out)
 
 
 # For a little picture: a door with its leaf in.
@@ -90,11 +97,11 @@ static func _make(what: String, high: float, joins := 0) -> Blocks:
 			else:
 				_quoins(blocks, high)
 			blocks.box(Vector3(0.0, high, 0.0), Vector3(1.0 + THICK, 0.06, THICK + 0.06), _cap(what))
-		"timber_window", "stone_window":
+		"timber_window", "stone_window", "timber_glass_window", "stone_glass_window":
 			_courses(blocks, what, 0.0, minf(high, LEDGE), -0.5, 0.5)
 			for i in 2:
 				var side := -1.0 if i == 0 else 1.0
-				if what == "timber_window":
+				if "timber" in what:
 					var tall := high if joins & (1 << i) == 0 else minf(high, LEDGE)
 					blocks.box(Vector3(side * 0.5, tall / 2.0, 0.0), Vector3(POST, tall, POST), TRIM)
 				# Nothing stands between it and a window that it joins up with.
@@ -102,6 +109,13 @@ static func _make(what: String, high: float, joins := 0) -> Blocks:
 					_courses(blocks, what, LEDGE, HIGH, side * 0.5 - (0.0 if side < 0.0 else JAMB), side * 0.5 + (JAMB if side < 0.0 else 0.0))
 					blocks.box(Vector3(side * (0.5 - JAMB), (LEDGE + LINTEL) / 2.0, 0.0), Vector3(0.06, LINTEL - LEDGE, THICK + 0.03), _cap(what))
 			blocks.box(Vector3(0.0, minf(high, LEDGE), 0.0), Vector3(1.0 + (0.0 if joins == 3 else THICK / 2.0), 0.07, THICK + 0.16), Paint.SLATS)
+			if "glass" in what and not is_cut:
+				# Four panes, with bars between.
+				blocks.box(Vector3(0.0, (LEDGE + LINTEL) / 2.0, 0.0), Vector3(0.05, LINTEL - LEDGE, 0.06), _cap(what))
+				blocks.box(Vector3(0.0, (LEDGE + LINTEL) / 2.0, 0.0), Vector3(1.0, 0.05, 0.06), _cap(what))
+				for i in 2:
+					if joins & (1 << i) != 0:
+						blocks.box(Vector3(i - 0.5, (LEDGE + LINTEL) / 2.0, 0.0), Vector3(0.08, LINTEL - LEDGE, 0.08), _cap(what))
 			if not is_cut:
 				_courses(blocks, what, LINTEL, HIGH, -0.5, 0.5)
 				blocks.box(Vector3(0.0, LINTEL, 0.0), Vector3(1.0, 0.07, THICK + 0.03), _cap(what))

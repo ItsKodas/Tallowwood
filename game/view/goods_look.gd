@@ -8,6 +8,7 @@ const FULL := Things.STACK
 const COLORS := {"radishes": Color("cf3a5a"), "lettuces": Color("7fae48"), "tomatoes": Color("d8402f"), "strawberries": Color("d9324a"), "pumpkins": Color("e58a2e"), "pineapples": Color("d9a637")}
 # These are sold as little plants.
 const ROOTED := ["strawberry_runners", "pineapple_tops"]
+const GLASS := Color("a9d3d8")
 const SOIL := Color("a08560")
 
 
@@ -38,6 +39,14 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 				var off := Vector3((i % 2 + 0.5) / 2.0, 0.0, (i % 4 / 2 + 0.5) / 2.0)
 				var size := Vector3(across.x / 2.0, high, across.z / 2.0) - Vector3(0.025 if is_long else 0.05, 0.015, 0.05 if is_long else 0.025)
 				blocks.box(space.position + off * Vector3(across.x, 0.0, across.z) + Vector3.UP * (i / 4 + 0.5) * high, size, Paint.BRICKS[(i + i / 4) % 3])
+		"glass":
+			# Standing on edge with paper between, as glass travels.
+			var each := across.x / FULL
+			for i in count:
+				var at := space.position + Vector3((i + 0.5) * each, across.y * 0.46, across.z / 2.0)
+				blocks.box(at, Vector3(each * 0.6, across.y * 0.88, across.z * 0.9), GLASS if i % 2 == 0 else GLASS.darkened(0.18))
+			for z in [0.06, 0.94]:
+				blocks.box(space.position + Vector3(across.x * 0.5, across.y * 0.12, across.z * z), Vector3(across.x, across.y * 0.24, 0.05), Paint.SLATS)
 		"flowers":
 			var wide := clampi(roundi(sqrt(FULL * across.x / across.z)), 1, FULL)
 			var deep := ceili(float(FULL) / wide)

@@ -49,6 +49,13 @@ func _init() -> void:
 	add_child(holder)
 
 
+# The light that comes in at a window: {towards, color, sky, is_moon}. color and sky say how bright they are, too.
+func daylight() -> Dictionary:
+	if light.is_empty():
+		return {}
+	return {"towards": _sun.basis.z, "color": light.sun * light.sun_energy, "sky": light.ambient * light.ambient_energy * (1.0 - light.lamps), "is_moon": light.sun.b > light.sun.r}
+
+
 # As if there had never been an hour.
 func clear() -> void:
 	_shown = -1.0

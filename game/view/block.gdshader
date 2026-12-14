@@ -22,5 +22,5 @@ void fragment() {
 	}
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 1.0;
-	EMISSION = shine(COLOR);
+	EMISSION = shine(COLOR) + ALBEDO * bounced(spot);
 }

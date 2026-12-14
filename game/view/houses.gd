@@ -14,6 +14,10 @@ const DARKENS_IN := 0.55
 const LIGHTENS_IN := 0.7
 # An open door that's this far along doesn't stop anyone seeing past it.
 const WIDE_OPEN := 0.97
+# How much of the sun and of the sky comes in at each window, and as bright as it ever makes a room.
+const SUN_IN := 0.75
+const SKY_IN := 0.5
+const BRIGHTEST := 0.55
 const SWING_SPEED := 9.0
 # Closed by hand, a door stays shut until everyone's moved off, or someone's this close to the middle of it.
 const GOES_THROUGH := 0.5
@@ -48,8 +52,17 @@ var preview := {}:
 # [{cells, what, of, turn, node, top}]
 var _roofs := []
 # Where plants aren't drawn.
+var _sunbeams := Sunbeams.new()
+# The room I'm in, or have just left, until all of the dark has gone. The walls in front of it go and come back with its roof.
+var _opened := {}
+# [{edge, out}]
+var _openings := []
 var _indoors := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
 var _indoors_picture := ImageTexture.create_from_image(_indoors)
+
+
+func _init() -> void:
+	add_child(_sunbeams)
 
 
 func show_all(state: Dictionary) -> void:
@@ -68,7 +81,7 @@ func change() -> void:
 
 
 # Once a frame. people is where everyone is who could open a door.
-func step(seconds: float, me: Vector2, people: Array) -> void:
+func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
 	if _has_new_walls:
 		_has_new_walls = false
 		_show_indoors()
@@ -103,7 +116,10 @@ func step(seconds: float, me: Vector2, people: Array) -> void:
 		door.hinge.rotation.y = door.turn + door.opens * door.open
 	if shut > 0.0:
 		_look_out(me)
-	Blocks.cut_away(inside_picture, outlook, smoothstep(0.0, 1.0, shut))
+	var share := smoothstep(0.0, 1.0, shut)
+	Blocks.cut_away(inside_picture, outlook, share, _bounce(daylight) if share > 0.0 else Color.BLACK)
+	if not daylight.is_empty():
+		_sunbeams.show_sun(share, daylight.towards, daylight.is_moon)
 
 
 # Doors block less of the view the further open they are, from the side they open first.
@@ -125,6 +141,30 @@ func _look_out(me: Vector2) -> void:
 			ends[1] = ends[0].lerp(ends[1], 1.0 - door.open)
 			walls.append_array(ends)
 	outlook.look(me, walls)
+
+
+# How bright the room I'm in is from its windows and open doors. The ones that face the sun count for the most, and a big room
+# takes more of them.
+func _bounce(daylight: Dictionary) -> Color:
+	if daylight.is_empty():
+		return Color.BLACK
+	var out := Color.BLACK
+	for one in _openings:
+		var open: float = _doors[one.edge].open if _doors.has(one.edge) else 1.0
+		out += (daylight.color * maxf(daylight.towards.dot(one.out), 0.0) * SUN_IN + daylight.sky * SKY_IN) * open
+	out *= 1.0 / sqrt(_opened.size() + 1.0)
+	return out * minf(1.0, BRIGHTEST / maxf(maxf(out.r, maxf(out.g, out.b)), 0.001))
+
+
+# The windows and doors in the outside walls of the room I'm in.
+func _find_openings() -> void:
+	_openings = []
+	for edge in _state.walls:
+		var what: String = _state.walls[edge].what
+		var both := Edges.sides(edge)
+		if (what == "door" or what.ends_with("_window")) and _opened.has(both[0]) != _opened.has(both[1]):
+			var off: Vector2 = both[1] - both[0] if _opened.has(both[0]) else both[0] - both[1]
+			_openings.append({"edge": edge, "out": Vector3(off.x, 0.0, off.y)})
 
 
 func _show_indoors() -> void:
@@ -173,6 +213,9 @@ func _go_inside(seconds: float, me: Vector2) -> void:
 		shut = 0.0 if inside.is_empty() else 1.0
 	else:
 		shut = move_toward(shut, 0.0 if inside.is_empty() else 1.0, seconds / (LIGHTENS_IN if inside.is_empty() else DARKENS_IN))
+	if shut == 0.0 and not _opened.is_empty() and inside.is_empty():
+		_opened = {}
+		_is_old = true
 	if was != shut and (was == 1.0 or shut == 1.0):
 		_show_roofs()
 
@@ -185,6 +228,8 @@ func _change_sides() -> void:
 	# On the way out it stays as it was, until all of the dark has gone.
 	if inside.is_empty():
 		return
+	_opened = inside
+	_sunbeams.fill(inside)
 	var picture := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
 	for cell in inside:
 		picture.set_pixelv(cell, Color.WHITE)
@@ -270,19 +315,26 @@ func before(spot: Vector2) -> Array:
 				if _state.walls[edge].what == "door" and _doors.has(edge):
 					out.append([_doors[edge].hinge.mesh, _doors[edge].hinge.transform])
 	for roof in _roofs if inside.is_empty() else []:
-		if roof.node.visible and roof.cells.keys().any(func(cell): return Hiding.could_cover(Vector2(cell) + Vector2.ONE * 0.5, spot)):
+		if roof.cells.keys().any(func(cell): return Hiding.could_cover(Vector2(cell) + Vector2.ONE * 0.5, spot)):
 			out.append([roof.top, Transform3D.IDENTITY])
 	return out
 
 
 func _fill() -> void:
+	_find_openings()
 	var stands := {}
 	for cell in _state.floors:
-		stands.get_or_add([_state.floors[cell].what, false, false, 0], []).append(PieceLook.standing(Edges.of_cell(cell)))
+		stands.get_or_add([_state.floors[cell].what, false, false, 0, false], []).append(PieceLook.standing(Edges.of_cell(cell)))
 	for edge in _state.walls:
-		stands.get_or_add([_state.walls[edge].what, comes_down(edge, _state.walls[edge].what, _my_building), false, _joins(edge, _state.walls[edge].what)], []).append(PieceLook.standing(edge))
+		var what: String = _state.walls[edge].what
+		var joins := _joins(edge, what)
+		if comes_down(edge, what, _opened):
+			for is_low in [false, true]:
+				stands.get_or_add([what, is_low, false, joins, true], []).append(PieceLook.standing(edge))
+		else:
+			stands.get_or_add([what, comes_down(edge, what, _my_building), false, joins, false], []).append(PieceLook.standing(edge))
 	for at in _state.plans:
-		stands.get_or_add([_state.plans[at].what, is_low(at), true, _joins(at, _state.plans[at].what)], []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
+		stands.get_or_add([_state.plans[at].what, is_low(at), true, _joins(at, _state.plans[at].what), false], []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
 	for look in _drawn.keys() + stands.keys():
 		_put(look, stands.get(look, []))
 	_hang_doors()
@@ -324,10 +376,12 @@ func _put_roofs() -> void:
 	_show_roofs()
 
 
-# The one over my head goes once there's nothing left of it to see.
+# The one over my head is only there to keep the sun out, once there's nothing left of it to see.
 func _show_roofs() -> void:
 	for roof in _roofs:
-		roof.node.visible = shut < 1.0 or roof.is_preview or not roof.cells.keys().any(func(cell): return inside.has(cell))
+		var is_gone: bool = shut >= 1.0 and not roof.is_preview and roof.cells.keys().any(func(cell): return inside.has(cell))
+		for part in roof.node.get_children():
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if is_gone else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 func _make_roof(one: Dictionary) -> Dictionary:
@@ -346,7 +400,10 @@ func _put(look: Array, stands: Array) -> void:
 		var out := MultiMeshInstance3D.new()
 		out.multimesh = MultiMesh.new()
 		out.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		out.multimesh.mesh = PieceLook.mesh(look[0], look[1], look[3])
+		out.multimesh.mesh = PieceLook.mesh(look[0], look[1], look[3], look[4])
+		# The whole one still keeps the sun out when it can't be seen.
+		if look[4] and look[1]:
+			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if look[2]:
 			out.material_override = plan_paint()
 			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

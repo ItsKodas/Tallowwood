@@ -467,6 +467,18 @@ RRRRR.RRRRR
 rrrrr.rrrrr
 rrrrR.rrrrR
 RRRRR.RRRRR""",
+	"glass": """
+...........
+.bbbbbbbbb.
+.bsswbsssb.
+.bswsbsswb.
+.bwssbswsb.
+.bbbbbbbbb.
+.bsssbsswb.
+.bsswbswsb.
+.bswsbwssb.
+.bbbbbbbbb.
+...........""",
 	"plank": """
 ........ttt
 ......tttcc

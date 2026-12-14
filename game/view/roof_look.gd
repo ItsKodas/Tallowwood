@@ -25,7 +25,7 @@ static func make(cells: Dictionary, look: Dictionary, walls: Dictionary) -> Dict
 		_flat(top, under, cells, COLORS[look.of], walls)
 	else:
 		_sloping(top, under, cells, _shape(cells, look), COLORS[look.of], walls)
-	return {"top": top.mesh(Blocks.roof()), "under": under.mesh()}
+	return {"top": top.mesh(Blocks.roof()), "under": under.mesh(Blocks.eaves())}
 
 
 # Gives how high it is over a spot. The second spot says which square that's the corner of, because there can be a step between two.

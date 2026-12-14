@@ -5,6 +5,10 @@
 uniform sampler2D room : filter_nearest, repeat_disable, hint_default_black;
 // How far indoors I am, from 0 to 1.
 uniform float shut = 0.0;
+// 1 for a wall that goes as I come in, 2 for the low one that comes instead, and 0 for everything else.
+uniform int fades = 0;
+// How high up something is when it's over the room. It's lower for a roof, whose edges hang down past the walls.
+uniform float over_from = 1.95;
 
 // Straight at the camera, as in thin.gdshaderinc.
 const vec3 TO_CAMERA = vec3(0.6123724, 0.5, -0.6123724);
@@ -23,7 +27,7 @@ bool is_by_room(vec2 at, float within) {
 }
 
 bool is_over_room(vec3 spot) {
-	return spot.y > ROOM_HIGH && is_by_room(spot.xz, ROOM_EAVES);
+	return spot.y > over_from && is_by_room(spot.xz, ROOM_EAVES);
 }
 
 // Whether the room would be behind this, further along the way the camera looks.
@@ -44,14 +48,24 @@ bool covers_room(vec3 spot) {
 	return false;
 }
 
+// Daylight that's come in and bounced around the room, so one with more windows on the sunny side is brighter.
+uniform vec3 bounce = vec3(0.0);
+
+vec3 bounced(vec3 spot) {
+	return shut > 0.0 && spot.y < ROOM_HIGH && is_by_room(spot.xz, ROOM_WALLS) ? bounce * shut : vec3(0.0);
+}
+
 bool is_cut_away(vec3 spot, vec2 pixel) {
 	if (shut <= 0.0) {
-		return false;
+		return fades == 2;
 	}
 	ivec2 at = ivec2(mod(floor(pixel), 4.0));
 	int both = at.x ^ at.y;
 	float order = float((both & 1) * 8 + (at.y & 1) * 4 + ((both >> 1) & 1) * 2 + ((at.y >> 1) & 1));
 	float share = (order + 0.5) / 16.0;
+	if (fades > 0) {
+		return (share < shut) == (fades == 1);
+	}
 	if (share >= shut) {
 		return false;
 	}

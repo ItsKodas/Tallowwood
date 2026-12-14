@@ -6,6 +6,8 @@ render_mode diffuse_lambert, specular_disabled, cull_disabled, shadows_disabled;
 #include "block.gdshaderinc"
 #include "people.gdshaderinc"
 uniform vec3 middle;
+// Daylight in the room I'm in. See cutaway.gdshaderinc.
+uniform vec3 bounce = vec3(0.0);
 // How wide a face is, and how many pixels of that each drawing starts from.
 uniform float face_width = 0.25;
 uniform vec4 starts = vec4(0.0, 4.3, 7.2, 11.5);
@@ -59,5 +61,5 @@ void vertex() {
 void fragment() {
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 1.0;
-	EMISSION = shine(COLOR);
+	EMISSION = shine(COLOR) + ALBEDO * bounce;
 }

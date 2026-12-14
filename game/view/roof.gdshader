@@ -22,8 +22,8 @@ void vertex() {
 }
 
 void fragment() {
-	// Its shadow goes off the room all at once, while there's still enough of the roof to cover that up.
-	if (IN_SHADOW_PASS ? shut > 0.4 && is_over_room(spot) : is_cut_away(spot, FRAGCOORD.xy)) {
+	// It still keeps the sun off the room once it can't be seen.
+	if (!IN_SHADOW_PASS && is_cut_away(spot, FRAGCOORD.xy)) {
 		discard;
 	}
 	if (!IN_SHADOW_PASS && hidden_count > 0 && is_gone(floor(FRAGCOORD.xy) - start, gone_around(spot))) {

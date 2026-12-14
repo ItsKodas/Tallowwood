@@ -45,7 +45,10 @@ one you've got.
   one fee for the whole pallet, and more for express.
 - Grow things. Make a hoe at a workbench, dig some soil and plant it. Radishes take two days and pineapples take eight, and
   drivers buy all of it. Swing a pickaxe at bare soil to let the grass grow back.
-- Windows: gaps in a wall over a ledge, which join up side by side.
+- Windows: gaps in a wall over a ledge, which join up side by side. Order glass from the Yellow Pages for proper ones, and draw
+  them right over the gaps.
+- Daylight comes in. Sunbeams come through windows and open doors, move with the time of day and stop at whatever's in the way.
+  Rooms with windows on the sunny side are brighter, and the moon gets in too.
 - Ctrl and scroll zooms.
 - Trees come down faster and leave a stump, with the last of the wood in it. Chop that out before you build there.
 - Walls near you drop down when you're inside.

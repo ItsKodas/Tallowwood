@@ -30,6 +30,7 @@ const ITEMS := {
 	"flowers": {"name": "Flowers", "on_sign": "Flowers", "price": 3},
 	"planks": {"name": "Planks"},
 	"bricks": {"name": "Bricks"},
+	"glass": {"name": "Glass", "one": "pane of glass"},
 	"hoe": {"name": "Hoe"},
 	"radish_seeds": {"name": "Radish seeds"},
 	"lettuce_seeds": {"name": "Lettuce seeds"},
@@ -50,7 +51,7 @@ const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins"
 const GOODS := GATHERED + PRODUCE
 const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops"]
 # What can go in storage.
-const STORABLE := GOODS + ["planks", "bricks", HOE] + SEEDS
+const STORABLE := GOODS + ["planks", "bricks", "glass", HOE] + SEEDS
 
 # What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
 # plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.
@@ -164,6 +165,10 @@ const PIECES := {
 		"about": "A gap over a ledge. Ones side by side join up."},
 	"stone_window": {"name": "Stone window", "cost": {"bricks": 2}, "is_floor": false, "stops": true,
 		"about": "A gap over a ledge. Ones side by side join up."},
+	"timber_glass_window": {"name": "Timber glass window", "cost": {"planks": 2, "glass": 1}, "is_floor": false, "stops": true,
+		"about": "Lets the sun in. Order glass from the %s." % Pages.TITLE},
+	"stone_glass_window": {"name": "Stone glass window", "cost": {"bricks": 2, "glass": 1}, "is_floor": false, "stops": true,
+		"about": "Lets the sun in. Order glass from the %s." % Pages.TITLE},
 	"door": {"name": "Door", "cost": {"planks": 3}, "is_floor": false, "stops": false,
 		"about": "Opens by itself, or click to keep it open."},
 }
