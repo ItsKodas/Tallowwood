@@ -77,7 +77,7 @@ static func free_spot(others: Array) -> Vector2:
 
 
 # Session can mention me, or someone whose look hasn't arrived, if a message was lost while joining.
-func hear(player: String, spot: Vector2, facing: float) -> void:
+func hear(player: String, spot: Vector2, facing: float, _busy := "") -> void:
 	if player != Session.me and _walks.has(player):
 		_walks[player].hear(_now(), spot, facing)
 

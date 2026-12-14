@@ -51,6 +51,12 @@ func doing() -> Dictionary:
 	return _doing
 
 
+# What it's busy at for the others to see, one of Messages.BUSY.
+func busy() -> String:
+	var action: String = _doing.get("action", "")
+	return action if not _walking and action in Messages.BUSY else ""
+
+
 # Bot fills these in.
 
 func _plan_tonight(_ask: Callable) -> void:

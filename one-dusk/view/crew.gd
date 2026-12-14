@@ -18,6 +18,10 @@ const NOTHING_IN_THE_WAY := {"builds": [], "yard": {"vehicles": []}}
 
 var spot: Vector2 = Walking.START_SPOTS[0]
 var facing := FACING_CAMERA
+# Nobody walks while someone else has these.
+var keys := KeySwitch.new()
+# What I'm busy at, one of Messages.BUSY.
+var busy := ""
 
 var _people := {}
 var _walks := {}
@@ -25,6 +29,8 @@ var _walks := {}
 var _order := []
 # Where each of the others last said they were. They're drawn a little behind that.
 var _heard := {}
+# What everyone is busy at, and for how long as seen from here: {player: {word, seconds}}.
+var _jobs := {}
 var _blocked := {}
 var _open := {}
 var _looking_around := 0.0
@@ -78,12 +84,15 @@ func show_view(view: Dictionary) -> void:
 		if _people.has(player):
 			_show_hands(_people[player], view.players[player].holding, view)
 			_people[player].is_away = not view.players[player].connected
+			if _people[player].is_away:
+				_set_busy(player, "")
 
 
-func hear(player: String, place: Vector2, their_facing: float) -> void:
+func hear(player: String, place: Vector2, their_facing: float, their_busy := "") -> void:
 	if player != Session.me and _walks.has(player):
 		_walks[player].hear(_now(), place, their_facing)
 		_heard[player] = place
+		_set_busy(player, their_busy)
 
 
 # {player: where to write their name} for everyone who can be seen.
@@ -95,7 +104,28 @@ func name_places() -> Dictionary:
 	return out
 
 
+func above_me() -> Vector3:
+	return _people[Session.me].above_head() if _people.has(Session.me) else Vector3(spot.x, 0.0, spot.y)
+
+
+# Where to show how far along everyone's work is, from 0 to 1: {player: {at, share}}.
+func working() -> Dictionary:
+	var out := {}
+	for player in _jobs:
+		if _people[player].visible:
+			out[player] = {"at": _people[player].above_head(), "share": minf(_jobs[player].seconds / TimedWork.SECONDS[_jobs[player].word], 1.0)}
+	return out
+
+
+# Turns me towards a station, if it's in places.
+func face(station: String, places: Dictionary) -> void:
+	if places.has(station):
+		facing = (Vector2(places[station].get_center()) - spot).angle()
+
+
 func step(seconds: float) -> void:
+	for job in _jobs.values():
+		job.seconds += seconds
 	for player in _walks:
 		if player != Session.me and _walks[player].is_known():
 			var drawn: Dictionary = _walks[player].step(_now(), seconds)
@@ -106,7 +136,8 @@ func step(seconds: float) -> void:
 		_look_around(seconds)
 		return
 	_walk(minf(seconds, LONGEST_STEP))
-	Session.move(spot, facing)
+	_set_busy(Session.me, busy)
+	Session.move(spot, facing, busy)
 	_people[Session.me].stand_at(spot, facing, seconds)
 	_ring.visible = true
 	_ring.position = Vector3(spot.x, 0.0, spot.y)
@@ -115,6 +146,8 @@ func step(seconds: float) -> void:
 func _walk(seconds: float) -> void:
 	if Walking.is_stuck(spot, _blocked, _open):
 		spot = spot.move_toward(Walking.way_out(spot, _blocked, _open), GET_OUT_SPEED * seconds)
+		return
+	if not keys.are_free():
 		return
 	var direction := Iso.map_direction(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
 	if direction == Vector2.ZERO:
@@ -138,6 +171,15 @@ func _look_around(seconds: float) -> void:
 	facing = FACING_CAMERA
 
 
+# Nobody says how far along they are. Everyone times it from when they first hear.
+func _set_busy(player: String, word: String) -> void:
+	if not TimedWork.SECONDS.has(word):
+		_jobs.erase(player)
+	elif _jobs.get(player, {}).get("word") != word:
+		_jobs[player] = {"word": word, "seconds": 0.0}
+	_people[player].work(_jobs.get(player, {}).get("word", ""))
+
+
 static func _show_hands(person: Person, holding: Variant, view: Dictionary) -> void:
 	if holding == null:
 		person.hold(null, false, false)
@@ -152,6 +194,7 @@ func _remove(player: String) -> void:
 	_people.erase(player)
 	_walks.erase(player)
 	_heard.erase(player)
+	_jobs.erase(player)
 
 
 static func _now() -> float:

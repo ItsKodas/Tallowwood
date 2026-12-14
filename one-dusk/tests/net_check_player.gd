@@ -91,7 +91,7 @@ static func _now() -> float:
 
 func _walk() -> void:
 	var angle := fmod(_now() - _started_at, TAU)
-	_session.move(Vector2(12.0, 7.0) + Vector2.from_angle(angle) * 4.0, angle)
+	_session.move(Vector2(12.0, 7.0) + Vector2.from_angle(angle) * 4.0, angle, _bot.busy())
 
 
 func _start_when_everyone_is_here() -> void:

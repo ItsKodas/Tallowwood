@@ -10,7 +10,8 @@ signal state_changed(view: Dictionary)
 signal event(e: Dictionary)
 # Answers arrive in the order they were asked, each after the view that shows its result.
 signal answered(ok: bool, why: String)
-signal player_moved(player: String, position: Vector2, facing: float)
+# busy is one of Messages.BUSY.
+signal player_moved(player: String, position: Vector2, facing: float, busy: String)
 signal conditions_changed(conditions: Dictionary)
 signal could_not_join(why: String)
 signal lost_host
@@ -25,7 +26,7 @@ const CONDITIONS_SECONDS := 1.0
 const SAVE_AGAIN_SECONDS := 5.0
 # What's in a save, before looking inside each part.
 const SAVE := {"version": "", "saved_at": 0.0, "state": {}, "looks": {}, "tokens": {}}
-const START_PLACE := {"position": Vector2(12.0, 7.0), "facing": 0.0}
+const START_PLACE := {"position": Vector2(12.0, 7.0), "facing": 0.0, "busy": ""}
 const CANT_REACH := "Can't reach them."
 const OLD_VERSION := "You've got an older version. Ask for the new zip."
 const ALREADY_STARTED := "They've already started. Ask them to add you next time."
@@ -148,10 +149,11 @@ func change_look(look: Dictionary) -> void:
 		_link.send([Link.HOST], "look", {"look": Looks.clean(look)})
 
 
-# Where I stand on the map (see Layout), as often as you like. Only the latest is sent.
-func move(position: Vector2, facing: float) -> void:
+# Where I stand on the map (see Layout) and what I'm busy at (see Messages.BUSY), as often as you like.
+# Only the latest is sent.
+func move(position: Vector2, facing: float, busy := "") -> void:
 	if me != "":
-		_places[me] = _tidy_place(position, facing)
+		_places[me] = _tidy_place(position, facing, busy)
 
 
 # Called by _process. Tests call it to make time pass faster.
@@ -269,10 +271,13 @@ func _send_news(seconds: float) -> void:
 
 func _send_places() -> void:
 	var places := {}
+	var busy := {}
 	for player in _peer_of:
 		if _peer_of[player] != 0:
 			places[player] = Vector3(_places[player].position.x, _places[player].position.y, _places[player].facing)
-	_tell_everyone("places", {"places": places})
+			if _places[player].busy != "":
+				busy[player] = _places[player].busy
+	_tell_everyone("places", {"places": places, "busy": busy})
 
 
 func _send_conditions() -> void:
@@ -373,6 +378,7 @@ func _drop_strangers(seconds: float) -> void:
 
 
 func _lose_player(player: String, dropped: bool) -> void:
+	_places[player].busy = ""
 	if world == null:
 		_forget(player, dropped)
 		_share_looks()
@@ -555,8 +561,8 @@ func _hear_player(peer: int, kind: String, body: Dictionary) -> void:
 			_attendance.add_delay(_tokens[player], Time.get_ticks_msec() - body.at)
 			_attendance.set_fps(_tokens[player], body.fps)
 		"place":
-			_places[player] = _tidy_place(body.position, body.facing)
-			player_moved.emit(player, _places[player].position, _places[player].facing)
+			_places[player] = _tidy_place(body.position, body.facing, body.busy)
+			player_moved.emit(player, _places[player].position, _places[player].facing, _places[player].busy)
 
 
 func _hear_host(kind: String, body: Dictionary) -> void:
@@ -578,7 +584,7 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 		"answer":
 			_answer(me, body.ok, body.why)
 		"places":
-			_see_places(body.places)
+			_see_places(body.places, body.busy)
 		"conditions":
 			# The host times this reply.
 			_link.send([Link.HOST], "heard", {"at": body.at, "fps": _fps()})
@@ -587,17 +593,17 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 
 
 # Places can overtake the welcome and the looks, so only believe them for people we know.
-func _see_places(places: Dictionary) -> void:
+func _see_places(places: Dictionary, busy: Dictionary) -> void:
 	var link := _link
 	for player in places:
 		if _link == link and player != me and looks.has(player):
-			player_moved.emit(player, Vector2(places[player].x, places[player].y), places[player].z)
+			player_moved.emit(player, Vector2(places[player].x, places[player].y), places[player].z, busy.get(player, ""))
 
 
 func _become(player: String, position: Vector2, facing: float) -> void:
 	var link := _link
 	me = player
-	_places[me] = {"position": position, "facing": facing}
+	_places[me] = _tidy_place(position, facing, "")
 	joined.emit(player, position, facing)
 	if _link == link and is_host():
 		looks_changed.emit(looks.duplicate(true))
@@ -635,9 +641,10 @@ static func _fps() -> int:
 	return roundi(Engine.get_frames_per_second())
 
 
-static func _tidy_place(position: Vector2, facing: float) -> Dictionary:
+static func _tidy_place(position: Vector2, facing: float, busy: String) -> Dictionary:
 	var map := Vector2(Tuning.GRID_WIDTH, Tuning.GRID_HEIGHT)
 	return {
 		"position": position.clamp(Vector2.ZERO, map) if position.is_finite() else START_PLACE.position,
 		"facing": wrapf(facing, -PI, PI) if is_finite(facing) else 0.0,
+		"busy": busy if busy in Messages.BUSY else "",
 	}

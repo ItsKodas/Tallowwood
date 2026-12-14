@@ -106,7 +106,7 @@ func _get_ready(delta: float) -> void:
 	_pause_left -= delta
 	if _pause_left <= 0.0:
 		_pause_left = PAUSE_SECONDS
-		Session.ask("ready", {"phase": "pause"})
+		_main.hands.requests.ask("ready", {"phase": "pause"})
 
 
 func _say(what: String) -> void:
