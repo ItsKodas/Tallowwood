@@ -41,7 +41,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_walk(delta)
-	session.move(_spot, _facing)
+	session.move(_spot, _facing, bot.busy() if _path.is_empty() and not is_resting else "")
 
 
 func go_to(rect: Rect2, view: Dictionary) -> void:

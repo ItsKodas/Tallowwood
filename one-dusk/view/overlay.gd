@@ -1,7 +1,8 @@
 class_name Overlay
 extends Control
 
-# Everything written over the picture, at full size: the prompt, names, speech, the Sign and tonight's board.
+# Everything written over the picture, at full size: the prompt, names, speech, the Sign and tonight's board, how far
+# along people's work is, and what I've just been refused.
 # The prompt always sits in the bottom right corner, over the grass past the fence, where there's nothing to use.
 
 const PROMPT_SIZE := 20
@@ -16,9 +17,19 @@ const SPEECH_WIDTH := 230.0
 # In small pixels: how long a sign's tail is when it's right above its owner, and the gap left under that.
 const TAIL := 3
 const UNDER_TAIL := 1
+const REFUSAL_WIDTH := 380.0
+const REFUSAL_LIFT := 22.0
+# In small pixels.
+const WORK_BAR := Vector2(17.0, 5.0)
+const WORK_DONE := Color("fbb54a")
 
 var prompt := ""
 var shows_names := false
+var refusals: Array = []
+# Where the corner notes are. Signs and words keep off them.
+var notes := Rect2()
+# Where the open panel is, if there is one.
+var panel := Rect2()
 
 var _screen: PixelScreen
 var _place: Place
@@ -50,11 +61,14 @@ func _draw() -> void:
 	if _place.view.is_empty():
 		return
 	_taken.clear()
+	if notes.has_area():
+		_taken.append(notes)
 	_draw_boards()
+	_draw_work()
 	var bubbles := _place.yard.bubbles()
 	if prompt != "":
 		_taken.append(prompt_place(prompt, _font, size))
-		_draw_note(prompt, _taken[0], PROMPT_SIZE, INK, PAPER)
+		_draw_note(prompt, _taken.back(), PROMPT_SIZE, INK, PAPER)
 	var signs := bubbles.map(_sign_for)
 	var placed := SignPlaces.lay_out(signs, size, _taken)
 	for one in placed:
@@ -67,12 +81,39 @@ func _draw() -> void:
 	for one in placed:
 		if bubbles[one.index].says != "":
 			_draw_speech(bubbles[one.index].says, one.rect)
+	if not refusals.is_empty():
+		var rect := refusal_place(refusals, _screen.on_screen(_crew.above_me()), _font, size, notes, panel)
+		_draw_note("\n".join(refusals), rect, SPEECH_SIZE, PAPER, INK)
 
 
 # Static, so a test can check that it covers nothing.
 static func prompt_place(text: String, font: Font, screen: Vector2) -> Rect2:
 	var box := _words_size(text, font, PROMPT_SIZE, -1.0) + BOX_PAD * 2.0
 	return Rect2(screen - box - Vector2.ONE * PROMPT_MARGIN, box)
+
+
+# Above my head and above the bar that's there while I work, but beside the corner notes and the panel, not over them.
+static func refusal_place(words: Array, head: Vector2, font: Font, screen: Vector2, corner: Rect2, open_panel: Rect2) -> Rect2:
+	var box := _words_size("\n".join(words), font, SPEECH_SIZE, REFUSAL_WIDTH) + BOX_PAD * 2.0
+	var at := head - Vector2(box.x / 2.0, box.y + REFUSAL_LIFT)
+	if open_panel.has_area():
+		at.x = minf(at.x, open_panel.position.x - SignPlaces.GAP - box.x)
+	if at.x < corner.end.x + SignPlaces.GAP:
+		at.y = maxf(at.y, corner.end.y + SignPlaces.GAP)
+	return Rect2(at.clamp(Vector2.ONE * PROMPT_MARGIN, screen - box - Vector2.ONE * PROMPT_MARGIN), box)
+
+
+# A little bar over everyone who's in the middle of something.
+func _draw_work() -> void:
+	var working := _crew.working()
+	var pixel := _screen.pixel()
+	for player in working:
+		var rect := Rect2(_screen.on_screen(working[player].at).round() - Vector2(WORK_BAR.x / 2.0, WORK_BAR.y) * pixel, WORK_BAR * pixel)
+		draw_rect(rect, INK)
+		var room := rect.grow(-pixel)
+		draw_rect(room, PAPER)
+		draw_rect(Rect2(room.position, Vector2(roundf(room.size.x / pixel * working[player].share) * pixel, room.size.y)), WORK_DONE)
+		_taken.append(rect)
 
 
 func _sign_for(bubble: Dictionary) -> Dictionary:

@@ -7,6 +7,8 @@ extends RefCounted
 const FROM_HOST := "host"
 const FROM_PLAYER := "player"
 const MOST_DEPTH := 8
+# What someone can be busy at, besides nothing: the actions that take a while to do by hand.
+const BUSY := ["", "chop", "plate", "build", "patch"]
 const MOST_UNSQUEEZED_BYTES := 262144
 const SQUEEZED_HEADER_BYTES := 5
 const KINDS := {
@@ -15,13 +17,13 @@ const KINDS := {
 	"here": {"from": [FROM_PLAYER, FROM_HOST], "fields": {}, "most_bytes": 16, "per_second": 10},
 	"look": {"from": [FROM_PLAYER], "fields": {"look": TYPE_DICTIONARY}, "most_bytes": 512, "per_second": 10},
 	"request": {"from": [FROM_PLAYER], "fields": {"action": TYPE_STRING, "args": TYPE_DICTIONARY}, "most_bytes": 2048, "per_second": 10},
-	"place": {"from": [FROM_PLAYER], "fields": {"position": TYPE_VECTOR2, "facing": TYPE_FLOAT}, "most_bytes": 128, "per_second": 60, "latest_only": true},
+	"place": {"from": [FROM_PLAYER], "fields": {"position": TYPE_VECTOR2, "facing": TYPE_FLOAT, "busy": TYPE_STRING}, "most_bytes": 128, "per_second": 60, "latest_only": true},
 	"welcome": {"from": [FROM_HOST], "fields": {"player": TYPE_STRING, "position": TYPE_VECTOR2, "facing": TYPE_FLOAT}, "most_bytes": 512},
 	"looks": {"from": [FROM_HOST], "fields": {"looks": TYPE_DICTIONARY}, "most_bytes": 4096},
 	"view": {"from": [FROM_HOST], "fields": {"view": TYPE_DICTIONARY}, "most_bytes": 65536, "squeezed": true},
 	"events": {"from": [FROM_HOST], "fields": {"events": TYPE_ARRAY}, "most_bytes": 65536},
 	"answer": {"from": [FROM_HOST], "fields": {"ok": TYPE_BOOL, "why": TYPE_STRING}, "most_bytes": 1024},
-	"places": {"from": [FROM_HOST], "fields": {"places": TYPE_DICTIONARY}, "most_bytes": 1024, "latest_only": true},
+	"places": {"from": [FROM_HOST], "fields": {"places": TYPE_DICTIONARY, "busy": TYPE_DICTIONARY}, "most_bytes": 2048, "latest_only": true},
 	"conditions": {"from": [FROM_HOST], "fields": {"at": TYPE_INT, "conditions": TYPE_DICTIONARY}, "most_bytes": 4096},
 	"heard": {"from": [FROM_PLAYER], "fields": {"at": TYPE_INT, "fps": TYPE_INT}, "most_bytes": 64, "per_second": 10},
 	# After the last day. What anyone says in these goes no further than the host's log.

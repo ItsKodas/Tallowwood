@@ -13,7 +13,13 @@ const PLAIN := {
 }
 # From the least ripe to the most. The fruit's color says the same.
 const RIPENESS := ["Still green.", "Barely ripe.", "Ripe.", "Very ripe.", "As ripe as they get."]
-const FIRES := {"flame": "Tall flame.", "coals": "Glowing coals.", "smoke": "Thick smoke."}
+
+const WORKING := {"chop": "Chopping.", "plate": "Plating up.", "build": "Building.", "patch": "Fixing it."}
+
+
+# While timed work is going on.
+static func working(word: String) -> String:
+	return WORKING[word] + "\nWalk off or press Esc to stop"
 
 
 # me is whose hands to look in, if anyone's.
@@ -23,16 +29,18 @@ static func prompt(station: String, view: Dictionary, me := "") -> String:
 	if station.begins_with(Stations.CRATE):
 		var crate: Variant = view.crates.get(Stations.number_in(station))
 		return "" if crate == null else "E: pick up the %s" % crate.kind
+	var is_carrying_a_crate := FoodWords.held_crate(view, me) != null
 	match station:
 		"hill", "creek":
 			return _bed(station, view.beds[station])
+		"shelves":
+			return "E: put it on the shelves" if is_carrying_a_crate else PLAIN.shelves
 		"sauce_pot", "meat_pot":
-			var pot := station.trim_suffix("_pot")
-			return (view.pots[pot].says + "\nE: use the %s pot" % pot).strip_edges()
+			return _pot(station.trim_suffix("_pot"), view, is_carrying_a_crate)
 		"sauce_fire", "meat_fire":
 			var pot := station.trim_suffix("_fire")
 			var heat: String = view.pots[pot].fire.heat
-			return "E: light the %s fire" % pot if heat == "" else "%s\nE: feed the %s fire" % [FIRES[heat], pot]
+			return "E: light the %s fire" % pot if heat == "" else "%s\nE: feed the %s fire" % [FireWords.HEATS[heat], pot]
 		"radio":
 			return _radio(view)
 		"sign":
@@ -46,6 +54,15 @@ static func _bed(name: String, bed: Dictionary) -> String:
 	if bed.crates <= 0:
 		return "All picked"
 	return "%s\nE: pick %s tomatoes" % [RIPENESS[bed.ripeness - Tuning.RIPENESS_MIN], name]
+
+
+static func _pot(name: String, view: Dictionary, is_carrying_a_crate: bool) -> String:
+	var pot: Dictionary = view.pots[name]
+	if pot.crate != null and pot.says == Lines.CATCHING:
+		return pot.says + "\nE: stir it"
+	if pot.crate == null and is_carrying_a_crate:
+		return "E: put it in the %s pot" % name
+	return (pot.says + "\nE: use the %s pot" % name).strip_edges()
 
 
 static func _radio(view: Dictionary) -> String:

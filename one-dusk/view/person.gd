@@ -21,6 +21,13 @@ const CRATE_SPOT := Vector3(0.0, 1.42, 0.06)
 const PLATE_SPOT := Vector3(-0.3, 1.34, 0.22)
 # Above this many cells a second they're walking.
 const WALKING_FROM := 0.4
+# While chopping, what they hold goes down on the board in front of them.
+const ON_THE_BOARD := Vector3(0.0, 0.8, 0.68)
+const ARM_FORWARD := -1.25
+const LEAN := 0.16
+# How fast the arms go at each job, and how far.
+const BEAT := {"chop": 13.0, "plate": 6.0, "build": 8.0, "patch": 8.0}
+const REACH := {"chop": 0.4, "plate": 0.35, "build": 0.95, "patch": 0.95}
 
 # Dropped out: nodding off until they come back.
 var is_away := false
@@ -31,7 +38,10 @@ var _legs: Array[MeshInstance3D] = []
 var _arms: Array[MeshInstance3D] = []
 var _held := MeshInstance3D.new()
 var _steam := Sparks.steam()
+var _tool := MeshInstance3D.new()
 var _holding := ""
+var _work := ""
+var _beat := 0.0
 var _stride := 0.0
 var _walking := 0.0
 var _is_sitting := false
@@ -45,6 +55,8 @@ func _init() -> void:
 	for side in [-1.0, 1.0]:
 		_legs.append(_limb(Vector3(side * 0.12, HIP, 0.0)))
 		_arms.append(_limb(Vector3(side * 0.29, SHOULDER, 0.0)))
+	_tool.material_override = Blocks.person()
+	_arms[1].add_child(_tool)
 	_held.material_override = Blocks.person()
 	_body.add_child(_held)
 	_steam.position = Vector3.UP * 0.5
@@ -57,7 +69,7 @@ func wear(shirt: Color, hat: String) -> void:
 		arm.mesh = Blocks.keep("arm %s" % shirt, _make_arm.bind(shirt))
 	for leg in _legs:
 		leg.mesh = Blocks.keep("leg", _make_leg)
-	for part in [_torso, _held] + _arms + _legs:
+	for part in [_torso, _held, _tool] + _arms + _legs:
 		part.material_overlay = Blocks.covered(shirt)
 
 
@@ -70,11 +82,25 @@ func stand_at(spot: Vector2, facing: float, seconds: float) -> void:
 	_stride += moved * STRIDE
 	var is_walking := seconds > 0.0 and moved / seconds > WALKING_FROM
 	_walking = move_toward(_walking, 1.0 if is_walking else 0.0, seconds * 8.0)
+	_beat += seconds * BEAT.get(_work, 0.0)
 	_pose()
 
 
 func sit(is_sitting: bool) -> void:
 	_is_sitting = is_sitting
+
+
+# What they're busy at, one of Messages.BUSY.
+func work(word: String) -> void:
+	if word == _work:
+		return
+	_work = word
+	_beat = 0.0
+	_tool.mesh = null
+	if word == "chop":
+		_tool.mesh = Blocks.keep("knife", _make_knife)
+	elif word in ["build", "patch"]:
+		_tool.mesh = Blocks.keep("hammer", _make_hammer)
 
 
 # What's in their hands: a crate, a plate, or null. is_crate says which.
@@ -88,7 +114,7 @@ func hold(mesh: Mesh, is_crate: bool, is_hot: bool) -> void:
 
 # Where to write their name.
 func above_head() -> Vector3:
-	return position + Vector3.UP * (2.1 if _holding == "crate" else 1.38)
+	return position + Vector3.UP * (2.1 if _holding == "crate" and _work != "chop" else 1.38)
 
 
 func _pose() -> void:
@@ -104,6 +130,19 @@ func _pose() -> void:
 			arm.rotation.x = HANDS_UP
 	elif _holding == "plate":
 		_arms[0].rotation.x = PLATE_HAND
+	if _holding == "crate":
+		_held.position = ON_THE_BOARD if _work == "chop" else CRATE_SPOT
+	if _work != "" and not is_away:
+		_pose_at_work()
+
+
+# Leaning over it. One hand works while the other holds it steady. For a plate, both work in turn.
+func _pose_at_work() -> void:
+	var stroke: float = sin(_beat) * REACH[_work]
+	_torso.rotation.x = LEAN
+	_arms[1].rotation.x = ARM_FORWARD + stroke if _work == "plate" else ARM_FORWARD - absf(stroke)
+	if _holding != "crate" or _work == "chop":
+		_arms[0].rotation.x = ARM_FORWARD - stroke if _work == "plate" else ARM_FORWARD
 
 
 func _limb(joint: Vector3) -> MeshInstance3D:
@@ -124,6 +163,20 @@ static func _make_arm(shirt: Color) -> Mesh:
 	var blocks := Blocks.new()
 	blocks.box(Vector3(0.0, -0.09, 0.0), Vector3(0.14, 0.22, 0.18), shirt.darkened(0.1))
 	blocks.box(Vector3(0.0, -0.3, 0.0), Vector3(0.12, 0.22, 0.14), SKIN)
+	return blocks.mesh(Blocks.person())
+
+
+static func _make_knife() -> Mesh:
+	var blocks := Blocks.new()
+	blocks.box(Vector3(0.0, -0.46, 0.0), Vector3(0.08, 0.14, 0.08), BOOTS)
+	blocks.box(Vector3(0.0, -0.66, 0.05), Vector3(0.05, 0.3, 0.18), Carry.STEEL)
+	return blocks.mesh(Blocks.person())
+
+
+static func _make_hammer() -> Mesh:
+	var blocks := Blocks.new()
+	blocks.box(Vector3(0.0, -0.58, 0.0), Vector3(0.08, 0.4, 0.08), Carry.SLATS)
+	blocks.box(Vector3(0.0, -0.76, 0.04), Vector3(0.16, 0.16, 0.36), Carry.STEEL)
 	return blocks.mesh(Blocks.person())
 
 

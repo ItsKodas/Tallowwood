@@ -81,7 +81,7 @@ func _play_up_to_it(world: World) -> void:
 
 func _play_my_part(view: Dictionary) -> void:
 	if _has_played and _name != "carrying" and view.players.has(Session.me):
-		_my_bot.act(view, Session.me, view.players[Session.me].badge, func(action, args): Session.ask(action, args))
+		_my_bot.act(view, Session.me, view.players[Session.me].badge, func(action, args): _main.hands.requests.ask(action, args))
 
 
 func _fill_every_hand(world: World) -> void:

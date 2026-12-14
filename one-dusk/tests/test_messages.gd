@@ -92,6 +92,22 @@ func test_messages_have_size_limits(t):
 	t.ok(not Messages.fits("request", long), "the sender can tell")
 	t.ok(Messages.fits("request", {"action": "take", "args": {"crate": 1}}), "a normal one fits")
 
+func test_the_busiest_places_fit(t):
+	var longest: String = Messages.BUSY.reduce(func(a, b): return a if a.length() >= b.length() else b)
+	var mine := {"position": Vector2.ONE, "facing": 1.5, "busy": longest}
+	t.ok(Messages.fits("place", mine), "mine")
+	t.eq(Messages.open(Messages.pack("place", mine), Messages.FROM_PLAYER), mine, "arrives whole")
+	var all := {"places": {}, "busy": {}}
+	for i in Session.MOST_PLAYERS:
+		all.places["\U01F600".repeat(Looks.NAME_LETTERS - 1) + str(i)] = Vector3.ONE
+		all.busy["\U01F600".repeat(Looks.NAME_LETTERS - 1) + str(i)] = longest
+	t.eq(Messages.open(Messages.pack("places", all), Messages.FROM_HOST), all, "everyone's, at %d bytes" % Messages.pack("places", all).size())
+
+func test_a_place_needs_a_word_for_busy(t):
+	for busy in [null, 5, ["chop"], {"chop": 1}]:
+		t.eq(Messages.open(packed({"position": Vector2.ONE, "facing": 0.0, "busy": busy}, "place"), Messages.FROM_PLAYER), null, str(busy))
+	t.eq(Messages.open(packed({"position": Vector2.ONE, "facing": 0.0}, "place"), Messages.FROM_PLAYER), null, "missing")
+
 func test_players_cannot_send_what_only_the_host_sends(t):
 	for kind in ["welcome", "refused", "looks", "view", "events", "answer", "places", "conditions", "asked", "vote_ended"]:
 		t.eq(Messages.kind_of(PackedByteArray([Messages.KINDS.keys().find(kind)]), Messages.FROM_PLAYER), "", kind)

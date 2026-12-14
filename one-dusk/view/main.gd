@@ -1,8 +1,8 @@
 class_name Main
 extends Control
 
-# The game's scene. It passes on what Session says to the place and the people, and tells whoever listens
-# when E is pressed at a station. It never changes the world.
+# The game's scene. It passes on what Session says to the place, the people, the corner notes and my hands, and
+# tells whoever listens when E is pressed at a station.
 
 signal use_pressed(station: String)
 
@@ -17,6 +17,9 @@ const FOLLOWS_WITHIN := Rect2(3.5, 2.5, 17.0, 8.8)
 var screen := PixelScreen.new()
 var place := Place.new()
 var crew := Crew.new()
+# Anything that needs the keyboard, such as a box to type in, takes it here.
+var keys := crew.keys
+var hands := Hands.new(self)
 # Full size, on top of everything. Station panels go in here.
 var panels := Control.new()
 # Where E would work now, or "".
@@ -26,6 +29,7 @@ var station := ""
 var reads_command_line := true
 
 var _overlay: Overlay
+var _hud := Hud.new()
 
 
 func _ready() -> void:
@@ -34,9 +38,10 @@ func _ready() -> void:
 	screen.world.add_child(crew)
 	screen.world.add_child(WarmUp.new())
 	_overlay = Overlay.new(screen, place, crew)
-	for layer in [screen, _overlay, panels]:
+	var music := Music.new()
+	for layer in [screen, _overlay, _hud, music, MusicButton.new(music), panels, hands]:
 		add_child(layer)
-	for layer in [_overlay, panels]:
+	for layer in [_overlay, _hud, panels]:
 		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panels.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Session.joined.connect(_on_joined)
@@ -44,15 +49,22 @@ func _ready() -> void:
 	Session.state_changed.connect(_on_state_changed)
 	Session.event.connect(place.hear)
 	Session.player_moved.connect(crew.hear)
+	Session.lost_host.connect(hands.reset)
+	use_pressed.connect(hands.use)
 	if reads_command_line and ResourceLoader.exists(TRY_OUT):
 		add_child(load(TRY_OUT).new(self))
 
 
 func _process(delta: float) -> void:
+	hands.step(delta)
+	crew.busy = hands.work.word
 	crew.step(delta)
 	station = place.station_near(Vector3(crew.spot.x, 0.0, crew.spot.y), crew.facing, Session.me)
 	place.highlight(station)
-	_overlay.prompt = StationWords.prompt(station, place.view, Session.me) if station != "" else ""
+	_overlay.prompt = _prompt()
+	_overlay.refusals = hands.refusals.showing()
+	_overlay.notes = _hud.covers()
+	_overlay.panel = Rect2() if hands.panel == null else hands.panel.get_global_rect()
 	_overlay.shows_names = Input.is_action_pressed("show_names")
 	var middle := crew.spot.clamp(FOLLOWS_WITHIN.position, FOLLOWS_WITHIN.end)
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
@@ -65,15 +77,25 @@ func _exit_tree() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("use") and station != "":
+	if event.is_action_pressed("use") and station != "" and keys.are_free():
 		use_pressed.emit(station)
 
 
 func _on_joined(_player: String, spot: Vector2, facing: float) -> void:
 	place.clear()
+	hands.reset()
+	_hud.clear()
 	crew.enter(spot, facing)
 
 
 func _on_state_changed(view: Dictionary) -> void:
 	place.show_view(view)
 	crew.show_view(view)
+	_hud.show_view(view, Session.me)
+	hands.show_view(view)
+
+
+func _prompt() -> String:
+	if hands.work.word != "":
+		return StationWords.working(hands.work.word)
+	return StationWords.prompt(station, place.view, Session.me) if station != "" and keys.are_free() else ""
