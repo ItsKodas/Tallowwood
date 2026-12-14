@@ -14,9 +14,18 @@ const PICKS_UP := 2.6
 # How far off a sign can be read.
 const READS_FROM := 32.0
 const GAP := 2.5
-const SPOTS := [0.0, 8.0, -8.0, 16.0]
-# Bumper to bumper in the lay-by.
-const LAYBY_GAP := 4.0
+const SPOTS := [0.0, 8.0, -8.0, 4.0, -4.0, 12.0, -12.0, 16.0, -16.0]
+# How far each takes to change lanes on the way in and out, and how far it rolls on straight before it stops. Long ones need
+# longer.
+const TURNS_IN := {"car": 6.5, "ute": 6.5, "caravan": 9.0, "semi": 11.0}
+const ROLLS_ON := {"car": 1.5, "ute": 1.5, "caravan": 2.5, "semi": 3.5}
+const TURNS_OUT := {"car": 6.0, "ute": 6.0, "caravan": 8.5, "semi": 11.0}
+const STRAIGHT_OUT := 0.5
+# Nobody pulls out with someone this close behind, or this close in front.
+const LOOKS_BACK := 21.0
+const LOOKS_AHEAD := 9.0
+# This far through changing lanes, it's clear of whoever's parked.
+const CLEAR_AFTER := 0.62
 const IN_A_HURRY := 0.6
 const WANTS := 2
 const WALK := 2.1
@@ -93,8 +102,8 @@ func _drive(vehicle: Dictionary, seconds: float) -> void:
 			vehicle.speed = move_toward(vehicle.speed, minf(vehicle.cruise, _room_ahead(vehicle)), BRAKES * 2.0 * seconds)
 		PULLING_IN:
 			var left: float = vehicle.x - vehicle.spot
-			vehicle.speed = minf(vehicle.speed + PICKS_UP * seconds, minf(sqrt(2.0 * BRAKES * maxf(left, 0.0)) + 0.25, _room_ahead(vehicle)))
-			vehicle.y = lerpf(Plot.LAYBY, Plot.NEAR_LANE, smoothstep(2.0, 9.0, left))
+			var most := minf(minf(sqrt(2.0 * BRAKES * maxf(left, 0.0)) + 0.25, vehicle.cruise), _room_ahead(vehicle))
+			vehicle.speed = move_toward(vehicle.speed, most, (PICKS_UP if most > vehicle.speed else BRAKES * 2.0) * seconds)
 			if left <= 0.05:
 				vehicle.doing = PARKED
 				vehicle.speed = 0.0
@@ -106,17 +115,33 @@ func _drive(vehicle: Dictionary, seconds: float) -> void:
 			if vehicle.speed == 0.0 and not _can_pull_out(vehicle):
 				return
 			vehicle.speed = move_toward(vehicle.speed, minf(vehicle.cruise, _room_ahead(vehicle)), PICKS_UP * seconds)
-			vehicle.y = lerpf(Plot.LAYBY, Plot.NEAR_LANE, smoothstep(0.5, 6.0, vehicle.spot - vehicle.x))
-			if vehicle.spot - vehicle.x > 6.0:
+			if vehicle.spot - vehicle.x > STRAIGHT_OUT + TURNS_OUT[vehicle.kind]:
 				vehicle.doing = DRIVING
 	vehicle.x += vehicle.way * vehicle.speed * seconds
+	vehicle.y = across(vehicle.kind, vehicle.way, vehicle.doing, vehicle.spot, vehicle.x)
 
 
-# As fast as it can go without running into whoever's in front. Someone pulling out goes round anyone still at the side.
+# How far across the road something is, from how far along it's got. The same sum on every PC, so it's smooth however often
+# there's news.
+static func across(kind: String, way: float, doing: int, spot: float, x: float) -> float:
+	if way > 0.0:
+		return Plot.FAR_LANE
+	match doing:
+		PULLING_IN:
+			return lerpf(Plot.LAYBY, Plot.NEAR_LANE, smoothstep(ROLLS_ON[kind], ROLLS_ON[kind] + TURNS_IN[kind], x - spot))
+		PARKED:
+			return Plot.LAYBY
+		LEAVING:
+			return lerpf(Plot.LAYBY, Plot.NEAR_LANE, smoothstep(STRAIGHT_OUT, STRAIGHT_OUT + TURNS_OUT[kind], spot - x))
+	return Plot.NEAR_LANE
+
+
+# As fast as it can go without running into whoever's in front. Spots are only
+# picked where there's room to get in and out round anyone parked, so those don't count.
 func _room_ahead(vehicle: Dictionary) -> float:
 	var room := 99.0
 	for other in vehicles:
-		if other.id != vehicle.id and absf(other.y - vehicle.y) < 1.2 and not (vehicle.doing == LEAVING and _is_waiting(other)):
+		if other.id != vehicle.id and absf(other.y - vehicle.y) < 1.2 and not (vehicle.doing in [PULLING_IN, LEAVING] and _is_waiting(other) and other.doing != DRIVING):
 			var ahead: float = (other.x - vehicle.x) * vehicle.way
 			if ahead > 0.0:
 				room = minf(room, ahead - (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0)
@@ -130,7 +155,7 @@ static func _is_waiting(vehicle: Dictionary) -> bool:
 # Anyone else who's waiting to pull out lets the first one go.
 func _can_pull_out(vehicle: Dictionary) -> bool:
 	return vehicles.all(func(other):
-		return other.id == vehicle.id or other.way == 1 or _is_waiting(other) or other.x < vehicle.x - 9.0 or other.x > vehicle.x + 15.0)
+		return other.id == vehicle.id or other.way == 1 or _is_waiting(other) or other.x < vehicle.x - LOOKS_AHEAD or other.x > vehicle.x + LOOKS_BACK)
 
 
 func _think_about_stopping(vehicle: Dictionary) -> void:
@@ -145,7 +170,7 @@ func _think_about_stopping(vehicle: Dictionary) -> void:
 		return
 	for aside in SPOTS:
 		var spot := clampf(sign + aside, 4.0, Plot.SIZE.x - 4.0)
-		if vehicle.x - spot > 12.0 and vehicles.all(func(other): return _leaves_room(other, vehicle, spot)):
+		if vehicle.x - spot > maxf(12.0, ROLLS_ON[vehicle.kind] + TURNS_IN[vehicle.kind]) and vehicles.all(func(other): return _leaves_room(other, vehicle, spot)):
 			vehicle.merge({"doing": PULLING_IN, "spot": spot, "wants": wanted}, true)
 			return
 	_home().today.no_space += 1
@@ -153,7 +178,16 @@ func _think_about_stopping(vehicle: Dictionary) -> void:
 
 
 static func _leaves_room(other: Dictionary, vehicle: Dictionary, spot: float) -> bool:
-	return other.doing == DRIVING or absf(other.spot - spot) >= (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0 + LAYBY_GAP
+	if other.doing == DRIVING:
+		return true
+	var between: float = absf(other.spot - spot) - (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0
+	# Traffic goes towards 0 on this side. Whoever's further back has to get out round the one in front.
+	var behind: String = vehicle.kind if spot > other.spot else other.kind
+	var needs: float = STRAIGHT_OUT + TURNS_OUT[behind] * CLEAR_AFTER
+	if spot < other.spot:
+		# And I have to get in past them.
+		needs = maxf(needs, ROLLS_ON[vehicle.kind] + TURNS_IN[vehicle.kind] * CLEAR_AFTER)
+	return between >= needs
 
 
 # The middle of the nearest painted sign that's ahead and close enough to read, or null.
@@ -240,15 +274,15 @@ func _walk(shopper: Dictionary, seconds: float) -> void:
 		shopper.way.pop_front()
 
 
-const VEHICLE_FIELDS := 6
+const VEHICLE_FIELDS := 8
 const SHOPPER_FIELDS := 5
 
 
-# Small, because it's sent so often: vehicles as [id, kind, x, y, speed, way] and people as [id, x, y, facing, goods].
+# Small, because it's sent so often: vehicles as [id, kind, x, y, speed, way, doing, spot] and people as [id, x, y, facing, goods].
 func packed() -> Dictionary:
 	var cars := PackedFloat32Array()
 	for one in vehicles:
-		cars.append_array(PackedFloat32Array([one.id, LENGTHS.keys().find(one.kind), one.x, one.y, one.speed, one.way]))
+		cars.append_array(PackedFloat32Array([one.id, LENGTHS.keys().find(one.kind), one.x, one.y, one.speed, one.way, one.doing, one.spot]))
 	var people := PackedFloat32Array()
 	for one in shoppers:
 		people.append_array(PackedFloat32Array([one.id, one.at.x, one.at.y, one.facing, Things.GOODS.find(one.carries)]))

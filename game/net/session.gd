@@ -63,6 +63,8 @@ var folder := "user://"
 var version: String = ProjectSettings.get_setting("application/config/version")
 # For tests only.
 var test_speed := 1.0
+# While I'm in the menu. Time only stops if nobody else could be here.
+var wants_pause := false
 
 var _link: Link = null
 var _my_look := {}
@@ -150,6 +152,10 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 # For the host. Lets others join from now on.
 func open_up() -> Error:
 	return OK if _link.is_open() else _link.host(_port)
+
+
+func is_paused() -> bool:
+	return wants_pause and is_host() and not is_open()
 
 
 func is_open() -> bool:
@@ -262,7 +268,8 @@ func _step_host(seconds: float) -> void:
 	var link := _link
 	_drop_strangers(seconds)
 	var day: int = state.day
-	world.tick(seconds * test_speed)
+	if not is_paused():
+		world.tick(seconds * test_speed)
 	_tell_changes()
 	if _link != link:
 		return
@@ -475,9 +482,12 @@ static func _is_usable(found: Dictionary) -> bool:
 	if not types.keys().all(func(field): return typeof(found.get(field)) == types[field]) or found.format != SAVE_FORMAT:
 		return false
 	var land: Dictionary = found.state
+	var keeps: Variant = land.get("keeps", {})
+	if not keeps is Dictionary or not keeps.keys().all(func(item): return item in Things.GOODS and keeps[item] is int):
+		return false
 	return (found.today.has_all(["sold", "gathered"]) and land.has_all(["number", "day", "hour", "money", "wild", "dents", "builds", "next_id", "people", "report"])
 		and land.wild.values().all(func(what): return Things.WILD.has(what)) and land.builds.values().all(func(build): return Things.BUILDS.has(build.what))
-		and land.people.values().all(func(person): return _are_goods(person.bar)) and land.builds.values().all(func(build): return _are_goods(build.get("slots", [])))
+		and land.people.values().all(func(person): return _are_goods(person.bar)) and land.builds.values().all(func(build): return _are_goods(build.get("slots", [])) and build.get("is_private", false) is bool)
 		and found.places.has_all(land.people.keys()) and found.tokens.has_all(land.people.keys()))
 
 

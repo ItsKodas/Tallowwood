@@ -6,6 +6,8 @@ extends RefCounted
 # Which neighbours a fence or a wall joins up with, as bits of a number.
 const JOINS := {Vector2i.RIGHT: 1, Vector2i.DOWN: 2, Vector2i.LEFT: 4, Vector2i.UP: 8}
 const JOINED := ["fence", "wall"]
+# They join up with each other and the roadside. See ground.gdshader.
+const PATHS := ["gravel_path", "stone_path", "deck"]
 
 
 static func mesh(what: String, joins := 0) -> Mesh:

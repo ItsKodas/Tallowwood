@@ -1,6 +1,32 @@
 extends "res://tests/helper.gd"
 
 
+func test_moving_many_at_once(t):
+	start()
+	clear_land()
+	var crate := build(SAM, "crate", Vector2i(24, 3))
+	land._set_build(crate, {"slots": [{"item": "wood", "count": 6}, {"item": "stone", "count": 9}, {"item": "wood", "count": 20}, {"item": "wood", "count": 20}]})
+	t.eq(land.request(SAM, "fetch", {"id": crate, "slot": 0, "many": 10}), "", "")
+	t.eq([bar_count(SAM, "wood"), bar_count(SAM, "stone")], [10, 0], "ten, from two stacks")
+	land.request(SAM, "fetch", {"id": crate, "slot": 2, "many": 100})
+	t.eq([bar_count(SAM, "wood"), Bag.count(land.state.builds[crate].slots, "wood")], [46, 0], "all there is")
+	var slot: int = land.state.people[SAM].bar.find_custom(func(stack): return stack != null and stack.item == "wood")
+	land.request(SAM, "store", {"id": crate, "slot": slot, "many": 100})
+	t.eq([bar_count(SAM, "wood"), all_of("wood")], [0, 46], "and back, with none lost")
+
+
+func test_putting_in_only_what_matches(t):
+	start()
+	clear_land()
+	var crate := build(SAM, "crate", Vector2i(24, 3))
+	give(SAM, {"wood": 5, "stone": 4})
+	t.eq(land.request(SAM, "store_matching", {"id": crate}), Homestead.NOTHING_MATCHES, "it's empty")
+	land._set_build(crate, {"slots": [{"item": "wood", "count": 18}, null, null, null]})
+	t.eq(land.request(SAM, "store_matching", {"id": crate}), "", "")
+	t.eq([Bag.count(land.state.builds[crate].slots, "wood"), bar_count(SAM, "wood"), bar_count(SAM, "stone")], [23, 0, 4], "the wood, into a second stack too, and not the stone")
+	t.eq(land.request(SAM, "store_matching", {"id": crate}), Homestead.NOTHING_MATCHES, "none left")
+
+
 func test_new_land_is_wild_with_a_clearing(t):
 	for number in 20:
 		var wild := Plot.grow(number)

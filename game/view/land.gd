@@ -11,11 +11,18 @@ const POSTS_EVERY := 6.0
 const PEGS_EVERY := 11
 
 
+var _material := ShaderMaterial.new()
+# One dot for each cell, lit where there's a path.
+var _paths := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
+var _paths_picture := ImageTexture.create_from_image(_paths)
+
+
 func _init() -> void:
-	var material := ShaderMaterial.new()
+	var material := _material
 	material.shader = preload("res://view/ground.gdshader")
 	material.set_shader_parameter("grain", _noise(GRAIN_DOTS, 0.35))
 	material.set_shader_parameter("patches", _noise(GRAIN_DOTS, 0.02))
+	material.set_shader_parameter("paths", _paths_picture)
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2.ONE * PIECE
 	mesh.material = material
@@ -32,6 +39,14 @@ func _init() -> void:
 	_guide_posts(posts)
 	_pegs(posts)
 	add_child(posts.node())
+
+
+# paths is {cell: what}.
+func show_paths(paths: Dictionary) -> void:
+	_paths.fill(Color.BLACK)
+	for cell in paths:
+		_paths.set_pixelv(cell, Color.WHITE)
+	_paths_picture.update(_paths)
 
 
 static func _noise(dots: int, frequency: float) -> ImageTexture:

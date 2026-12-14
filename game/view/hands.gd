@@ -314,6 +314,19 @@ func _use_at_pointer() -> bool:
 	return true
 
 
+# Puts what's in my hand into the storage under the pointer, if there is one.
+func put_in_at_pointer() -> void:
+	var id := _build_at_pointer(func(build): return build.has("slots") and build.left <= 0)
+	if id == 0:
+		return
+	if Plot.far_from(_folks.spot, Plot.area(Session.state.builds[id])) > Homestead.REACH:
+		_say(CLOSER)
+	elif Session.my_bar()[slot] == null:
+		_say(Homestead.NOTHING_TO_STORE)
+	else:
+		Session.ask("store", {"id": id, "slot": slot, "many": Clicks.of_stack(Session.my_bar()[slot].count, false)})
+
+
 # Higher for what's closer to the camera, which looks from low y and high x.
 static func _nearness(at: Vector2) -> float:
 	return at.x - at.y

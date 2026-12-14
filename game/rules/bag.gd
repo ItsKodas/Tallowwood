@@ -79,6 +79,16 @@ static func pour(from: Array, slot: int, to: Array, many: int) -> int:
 	return moved
 
 
+# The same, then from other stacks of the same thing until there are enough.
+static func pour_like(from: Array, slot: int, to: Array, many: int) -> int:
+	var item: String = from[slot].item
+	var out := pour(from, slot, to, many)
+	for i in from.size():
+		if out < many and from[i] != null and from[i].item == item:
+			out += pour(from, i, to, many - out)
+	return out
+
+
 # Swaps two slots of a row, or tops up the second if they hold the same thing.
 static func shift(slots: Array, from: int, to: int) -> void:
 	if from == to or slots[from] == null:

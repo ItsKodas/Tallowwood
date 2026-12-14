@@ -3,6 +3,9 @@ extends Node3D
 
 # Everything that's been built, or is being built, with what's really in it.
 
+# Which cells have something to walk on: {cell: what}.
+signal paths_changed(paths: Dictionary)
+
 const POP_SECONDS := 0.25
 const FIRE_FROM := 17.0
 const FIRE_TO := 7.0
@@ -15,6 +18,7 @@ var _builds := {}
 var _drawn := {}
 # Fences and walls by where they stand: {cell: id}.
 var _joined := {}
+var _paths := {}
 
 
 func show_all(builds: Dictionary) -> void:
@@ -22,12 +26,15 @@ func show_all(builds: Dictionary) -> void:
 		one.node.queue_free()
 	_drawn.clear()
 	_joined.clear()
+	_paths.clear()
 	_builds = builds
 	for id in builds:
 		if builds[id].what in BuildLook.JOINED:
 			_joined[builds[id].cell] = id
 	for id in builds:
 		change(id)
+	# Again, for when there are none.
+	paths_changed.emit(_paths)
 
 
 # One has been put up, changed or taken away.
@@ -38,12 +45,17 @@ func change(id: int) -> void:
 			_drawn[id].node.queue_free()
 			_drawn.erase(id)
 			_joined.erase(before.cell)
+			if _paths.erase(before.cell):
+				paths_changed.emit(_paths)
 			_join_up_around(before)
 		return
 	var build: Dictionary = _builds[id]
 	if before.is_empty():
 		if build.what in BuildLook.JOINED:
 			_joined[build.cell] = id
+		if build.what in BuildLook.PATHS:
+			_paths[build.cell] = build.what
+			paths_changed.emit(_paths)
 		_drawn[id] = _make(build)
 		_join_up_around(build)
 	var one: Dictionary = _drawn[id]
@@ -138,7 +150,8 @@ func _show_progress(one: Dictionary) -> void:
 	var hits: int = Things.BUILDS[build.what].hits
 	var is_done: bool = build.left <= 0
 	one.joins = joins(build)
-	one.shape.mesh = BuildLook.mesh(build.what, one.joins)
+	# The ground has the gravel painted on it already.
+	one.shape.mesh = null if build.what == "gravel_path" else BuildLook.mesh(build.what, one.joins)
 	# Joined pieces already point the right way.
 	one.node.rotation.y = 0.0 if one.joins != 0 else -build.turn * PI / 2.0
 	one.shape.scale.y = 1.0 if is_done else lerpf(0.12, 0.8, 1.0 - float(build.left) / hits)

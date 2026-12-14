@@ -1,0 +1,59 @@
+extends "res://tests/helper.gd"
+
+# How vehicles look as they come in and go out, with news of them every tenth of a second.
+
+const FRAME := 1.0 / 60.0
+
+
+func test_they_turn_smoothly(t):
+	for kind in Traffic.LENGTHS:
+		start()
+		clear_land()
+		land.traffic._until_next = [1e9, 1e9]
+		var crate := build(SAM, "crate", Vector2i(24, 3))
+		land._set_build(crate, {"slots": [{"item": "wood", "count": 20}, null, null, null]})
+		var sign := build(SAM, "sign", Vector2i(20, 1))
+		land.request(SAM, "paint", {"id": sign, "sells": ["wood"]})
+		var vehicle := land.traffic.add(true, kind, ["wood"])
+		var highway := Highway.new()
+		var last := {}
+		var worst := 0.0
+		var most := 0.0
+		for frame in 60 * 60:
+			land.traffic.step(FRAME)
+			if frame % 6 == 0:
+				highway.hear(land.traffic.packed())
+			highway.step(FRAME, 0.0)
+			if not highway._vehicles.has(vehicle.id):
+				break
+			var turned := wrapf(highway._vehicles[vehicle.id].look.rotation.y - PI, -PI, PI)
+			most = maxf(most, absf(turned))
+			if last.has("turned"):
+				var turning: float = (turned - last.turned) / FRAME
+				if last.has("turning"):
+					worst = maxf(worst, absf(turning - last.turning))
+				last.turning = turning
+			last.turned = turned
+		highway.free()
+		t.eq(land.today.stopped, 1, "the %s stopped" % kind)
+		t.ok(rad_to_deg(worst) < 15.0, "%s: turning never changes by more than %.1f degrees a second in a frame" % [kind, rad_to_deg(worst)])
+		t.ok(rad_to_deg(most) > 5.0 and rad_to_deg(most) < 35.0, "%s: %.0f degrees at most" % [kind, rad_to_deg(most)])
+
+
+# News that comes half a second late doesn't carry it past its spot, so it never has to roll backwards.
+func test_late_news_never_makes_one_reverse(t):
+	start()
+	var highway := Highway.new()
+	var one := func(x, speed, doing): return {"vehicles": PackedFloat32Array([1, 0, x, Plot.LAYBY, speed, -1, doing, 20.0]), "people": PackedFloat32Array()}
+	highway.hear(one.call(21.0, 3.0, Traffic.PULLING_IN))
+	var last := 99.0
+	var is_backwards := false
+	for frame in 60:
+		if frame == 30:
+			highway.hear(one.call(20.0, 0.0, Traffic.PARKED))
+		highway.step(FRAME, 0.0)
+		var x: float = highway._vehicles[1].x
+		is_backwards = is_backwards or x > last + 0.001
+		last = x
+	highway.free()
+	t.ok(not is_backwards and last >= 19.95, "ends at %.2f" % last)

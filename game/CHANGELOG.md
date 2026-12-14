@@ -3,6 +3,17 @@
 Every release of Dusk One, newest first. Everyone playing together needs the same version, and the title screen says which
 one you've got.
 
+## 0.2.0 (not out yet)
+
+- Paths join up with each other, and with the gravel beside the highway.
+- At a sign, choose how many of each thing to keep. Drivers never take those.
+- Make any storage private, so drivers can't buy from it.
+- Click storage to open it, and right click to put in what's in your hand. F puts in everything that matches what's there.
+  E or Esc closes it.
+- Shift and click moves or adds 10 at once, and Ctrl + Shift and click 100.
+- On your own, the game pauses while the menu's open.
+- Cars, caravans and trucks pull in and out smoothly, and leave each other room.
+
 ## 0.1.0 (15 December 2026)
 
 The first release. It's an early look at the start of the game, so there's nothing to spend your money on yet.

@@ -33,12 +33,16 @@ static func next(state: Dictionary) -> Array:
 	if builds.any(func(build): return build.left > 0):
 		return [{"icon": "hammer"}, {"words": "Finish what you're building"}]
 	if storage.all(func(build): return Bag.is_empty(build.slots)):
-		return [{"icon": "crate"}, {"words": "Put something in the crate"}, {"key": "F"}]
+		return [{"icon": "crate"}, {"words": "Right click the crate to put in what's in your hand"}]
 	if signs.is_empty():
 		return [{"icon": "sign"}, {"words": "Build a sign beside the highway"}, {"key": "E"}]
 	if signs.all(func(build): return build.sells.is_empty()):
 		return [{"icon": "sign"}, {"words": "Choose what to sell at the sign"}, {"key": "F"}]
 	if Homestead.on_offer(state).is_empty():
+		if signs.any(func(sign): return sign.sells.any(func(item): return Homestead.stock_near(state, sign, item) > 0)):
+			return [{"icon": "sign"}, {"words": "Store more than you're keeping, or keep less at the sign"}, {"key": "F"}]
+		if signs.any(func(sign): return sign.sells.any(func(item): return Homestead.stock_near(state, sign, item, true) > 0)):
+			return [{"icon": "crate"}, {"words": "Click the storage near the sign and let drivers buy"}]
 		return [{"icon": "crate"}, {"words": "Put what's on the sign in storage near it"}]
 	return [{"icon": "ute"}, {"words": "Keep gathering. Drivers will stop."}]
 

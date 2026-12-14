@@ -11,6 +11,7 @@ const BUILD_REACH := 8.0
 const USES_STORAGE_WITHIN := 8.0
 const SELLS_WITHIN := 10.0
 const MOST_GOODS := 3
+const MOST_KEPT := 999
 const SWEEP := 5
 const SWING_SECONDS := 0.42
 const SORE_SWING_SECONDS := 0.6
@@ -45,10 +46,12 @@ const NONSENSE := "That didn't work."
 const FULL := "It's full."
 const WONT_TAKE := "That doesn't go in here."
 const NOTHING_TO_STORE := "Nothing to put in."
+const NOTHING_MATCHES := "You aren't carrying anything that's already in there."
 
 # Shared with everyone: {number, day, hour, money, wild: {cell: what}, dents: {cell: hits}, builds: {id: build}, next_id,
-# people: {name: {look, bar, sore_until, asleep, bed, here}}, report}.
-# A build is {what, cell, turn, left, slots, sells}. left is how many more hits finish it.
+# people: {name: {look, bar, sore_until, asleep, bed, here}}, report, keeps: {item: how many to hold back from drivers}}.
+# A build is {what, cell, turn, left, slots, sells, is_private}. left is how many more hits finish it. Drivers leave private
+# storage alone.
 var state := {}
 # The host's only: what today has come to so far.
 var today := {}
@@ -68,12 +71,14 @@ var _luck := RandomNumberGenerator.new()
 static func start(number: int) -> Homestead:
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": Plot.grow(number), "dents": {}, "builds": {}, "next_id": 1,
-		"people": {}, "report": {},
+		"people": {}, "report": {}, "keeps": {},
 	}, _blank_day())
 
 
 func _init(from: Dictionary, so_far: Dictionary) -> void:
 	state = from
+	# Saves from before 0.2.0 don't have it.
+	state.get_or_add("keeps", {})
 	today = so_far
 	_luck.randomize()
 	traffic = Traffic.new(self)
@@ -106,6 +111,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.hour = change.hour
 		"money":
 			to.money = change.money
+		"keep":
+			if change.many > 0:
+				to.keeps[change.item] = change.many
+			else:
+				to.keeps.erase(change.item)
 		"morning":
 			to.day = change.report.day + 1
 			to.hour = Day.STARTS
@@ -185,9 +195,15 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"fetch":
 			return _fetch(name, args.id, args.slot, args.many) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
 		"store_all":
-			return _store_all(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+			return _store_all(name, args.id, false) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"store_matching":
+			return _store_all(name, args.id, true) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"paint":
 			return _paint(name, args.id, args.sells) if _are(args, {"id": TYPE_INT, "sells": TYPE_ARRAY}) else NONSENSE
+		"private":
+			return _make_private(name, args.id, args.is_private) if _are(args, {"id": TYPE_INT, "is_private": TYPE_BOOL}) else NONSENSE
+		"keep":
+			return _keep(name, args.id, args.item, args.many) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING, "many": TYPE_INT}) else NONSENSE
 		"lie_down":
 			return _lie_down(name, args.bed) if _are(args, {"bed": TYPE_INT}) else NONSENSE
 		"get_up":
@@ -406,7 +422,7 @@ func _store(name: String, id: int, slot: int, many: int) -> String:
 	if not takes(build.what, bar[slot].item):
 		return WONT_TAKE
 	var slots: Array = build.slots.duplicate(true)
-	if Bag.pour(bar, slot, slots, many) == 0:
+	if Bag.pour_like(bar, slot, slots, many) == 0:
 		return FULL
 	_set_build(id, {"slots": slots})
 	_set_person(name, {"bar": bar})
@@ -421,23 +437,24 @@ func _fetch(name: String, id: int, slot: int, many: int) -> String:
 	if slot < 0 or slot >= slots.size() or slots[slot] == null or many < 1:
 		return GONE
 	var bar: Array = state.people[name].bar.duplicate(true)
-	if Bag.pour(slots, slot, bar, many) == 0:
+	if Bag.pour_like(slots, slot, bar, many) == 0:
 		return NO_ROOM
 	_set_build(id, {"slots": slots})
 	_set_person(name, {"bar": bar})
 	return ""
 
 
-func _store_all(name: String, id: int) -> String:
+# Everything that goes in, or only the kinds that are in there already.
+func _store_all(name: String, id: int, only_matching: bool) -> String:
 	var why := _why_not_storage(name, id)
 	if why != "":
 		return why
 	var build: Dictionary = state.builds[id]
 	var bar: Array = state.people[name].bar.duplicate(true)
 	var slots: Array = build.slots.duplicate(true)
-	var goes_in := range(bar.size()).filter(func(i): return bar[i] != null and takes(build.what, bar[i].item))
+	var goes_in := range(bar.size()).filter(func(i): return bar[i] != null and takes(build.what, bar[i].item) and (not only_matching or Bag.count(build.slots, bar[i].item) > 0))
 	if goes_in.is_empty():
-		return NOTHING_TO_STORE
+		return NOTHING_MATCHES if only_matching else NOTHING_TO_STORE
 	var moved := 0
 	for i in goes_in:
 		moved += Bag.pour(bar, i, slots, bar[i].count)
@@ -461,6 +478,27 @@ func _paint(name: String, id: int, sells: Array) -> String:
 	return ""
 
 
+func _make_private(name: String, id: int, is_private: bool) -> String:
+	if not state.builds.has(id) or not state.builds[id].has("slots") or state.builds[id].left > 0:
+		return GONE
+	if not _can_reach(name, state.builds[id]):
+		return TOO_FAR
+	_set_build(id, {"is_private": is_private})
+	return ""
+
+
+# The same for every sign, so two of them never disagree.
+func _keep(name: String, id: int, item: String, many: int) -> String:
+	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
+		return GONE
+	if not _can_reach(name, state.builds[id]):
+		return TOO_FAR
+	if not item in Things.GOODS or many < 0 or many > MOST_KEPT:
+		return NONSENSE
+	change({"do": "keep", "item": item, "many": many})
+	return ""
+
+
 func _can_reach(name: String, build: Dictionary) -> bool:
 	return Plot.far_from(_spots[name], Plot.area(build)) <= REACH + REACH_SLACK
 
@@ -469,26 +507,50 @@ func _set_build(id: int, fields: Dictionary) -> void:
 	change({"do": "build", "id": id, "build": state.builds[id].merged(fields, true)})
 
 
+# Storage near this sign that drivers can buy from, nearest first, or only the private ones.
+static func shelves_near(in_state: Dictionary, sign: Dictionary, private := false) -> Array:
+	return storage_near(in_state, Plot.middle(Plot.area(sign)), SELLS_WITHIN).filter(func(id): return in_state.builds[id].get("is_private", false) == private)
+
+
+# How many there are in it.
+static func stock_near(in_state: Dictionary, sign: Dictionary, item: String, private := false) -> int:
+	return shelves_near(in_state, sign, private).reduce(func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), 0)
+
+
 # What's really for sale from here: {item: [storage, nearest a sign first]}. Goods that are on a sign but nowhere near it
-# don't count.
+# don't count, and neither do the ones being kept.
 static func on_offer(in_state: Dictionary) -> Dictionary:
 	var out := {}
 	for build in in_state.builds.values():
 		if not build.has("sells") or build.left > 0:
 			continue
-		for id in storage_near(in_state, Plot.middle(Plot.area(build)), SELLS_WITHIN):
+		for id in shelves_near(in_state, build):
 			for item in build.sells:
-				if Bag.count(in_state.builds[id].slots, item) > 0 and not id in out.get(item, []):
+				if not id in out.get(item, []) and can_spare(in_state, item, id) > 0:
 					out.get_or_add(item, []).append(id)
 	return out
 
 
+# How many of this can go out of this storage and still leave enough near every sign that sells it. Nothing kept means all
+# of it, even if the sign changed while they were walking over.
+static func can_spare(in_state: Dictionary, item: String, id: int) -> int:
+	var here := Bag.count(in_state.builds[id].slots, item)
+	var kept: int = in_state.keeps.get(item, 0)
+	if kept == 0 or here == 0:
+		return here
+	var spare := []
+	for build in in_state.builds.values():
+		if item in build.get("sells", []) and build.left <= 0 and Plot.far_from(Plot.middle(Plot.area(build)), Plot.area(in_state.builds[id])) <= SELLS_WITHIN:
+			spare.append(stock_near(in_state, build, item) - kept)
+	return clampi(here - kept if spare.is_empty() else spare.min(), 0, here)
+
+
 # Someone off the road takes up to this many and pays. Gives how many they got.
 func sell(item: String, many: int, id: int, at: Vector2) -> int:
-	if not state.builds.has(id) or not state.builds[id].has("slots"):
+	if not state.builds.has(id) or not state.builds[id].has("slots") or state.builds[id].get("is_private", false):
 		return 0
 	var slots: Array = state.builds[id].slots.duplicate(true)
-	var got := Bag.take(slots, item, many)
+	var got := Bag.take(slots, item, mini(many, can_spare(state, item, id)))
 	if got == 0:
 		return 0
 	var paid: int = got * Things.ITEMS[item].price

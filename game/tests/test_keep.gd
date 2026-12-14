@@ -1,0 +1,161 @@
+extends "res://tests/helper.gd"
+
+# Holding some back from drivers.
+
+var crate := 0
+var sign := 0
+
+
+func open_up(stock: Dictionary) -> void:
+	start([SAM, JO])
+	clear_land()
+	land.traffic._until_next = [1e9, 1e9]
+	crate = build(SAM, "crate", Vector2i(24, 3))
+	give(SAM, stock)
+	land.request(SAM, "store_all", {"id": crate})
+	sign = build(SAM, "sign", Vector2i(20, 1))
+	land.request(SAM, "paint", {"id": sign, "sells": ["wood"]})
+
+
+func keep(many: int, item := "wood") -> String:
+	return land.request(SAM, "keep", {"id": sign, "item": item, "many": many})
+
+
+func drive(seconds: float) -> void:
+	for i in int(seconds / 0.05):
+		land.traffic.step(0.05)
+
+
+func test_drivers_leave_what_is_kept(t):
+	open_up({"wood": 10})
+	t.eq(keep(7), "", "")
+	for i in 3:
+		land.traffic.add(true, "car", ["wood"]).many = 5
+		drive(60.0)
+	t.eq(Bag.count(land.state.builds[crate].slots, "wood"), 7, "never below seven")
+	t.eq(land.state.money, 3 * Things.ITEMS.wood.price, "only the spare three were sold")
+	t.eq(land.today.stopped, 1, "nobody else stops for nothing")
+
+
+func test_keeping_as_many_as_there_are_sells_nothing(t):
+	open_up({"wood": 10})
+	keep(10)
+	t.eq(Homestead.on_offer(land.state), {}, "")
+	keep(9)
+	t.eq(Homestead.on_offer(land.state), {"wood": [crate]}, "one spare")
+	keep(0)
+	t.eq(land.state.keeps, {}, "none kept leaves nothing behind")
+
+
+func test_it_counts_everything_near_the_sign(t):
+	open_up({"wood": 10})
+	var other := build(SAM, "crate", Vector2i(25, 3))
+	land._set_build(other, {"slots": [{"item": "wood", "count": 6}, null, null, null]})
+	keep(12)
+	t.eq(land.sell("wood", 9, crate, Vector2.ZERO), 4, "16 in both, so four are spare")
+	t.eq(land.sell("wood", 9, other, Vector2.ZERO), 0, "and then none")
+
+
+func test_signs_that_share_storage(t):
+	open_up({"wood": 8})
+	land.stand(SAM, Vector2(18.0, 5.0))
+	var mine := build(SAM, "crate", Vector2i(16, 3))
+	land._set_build(mine, {"slots": [{"item": "wood", "count": 3}, null, null, null]})
+	land.stand(SAM, Vector2(33.0, 5.0))
+	var far := build(SAM, "crate", Vector2i(34, 3))
+	land._set_build(far, {"slots": [{"item": "wood", "count": 50}, null, null, null]})
+	land.stand(SAM, Vector2(28.5, 4.0))
+	var other := build(SAM, "sign", Vector2i(27, 1))
+	land.request(SAM, "paint", {"id": other, "sells": ["wood"]})
+	var near := func(id): return Homestead.stock_near(land.state, land.state.builds[id], "wood")
+	t.eq([near.call(sign), near.call(other)], [11, 58], "the crate in the middle is near both")
+	land.stand(SAM, Plot.START_SPOTS[0])
+	t.eq(keep(10), "", "")
+	t.eq(land.sell("wood", 9, crate, Vector2.ZERO), 1, "the first sign only has one spare")
+	t.eq(near.call(sign), 10, "")
+	t.eq(Homestead.on_offer(land.state), {"wood": [far]}, "so nobody walks to it for nothing")
+	land.request(SAM, "paint", {"id": sign, "sells": ["stone"]})
+	t.eq(Homestead.can_spare(land.state, "wood", crate), 7, "a sign that isn't selling wood doesn't hold it back")
+
+
+# The land's old number keeps coming while mine's on its way.
+func test_the_number_stays_put_until_everyone_has_it(t):
+	var box := KeepBox.new()
+	var sent := []
+	box.changed.connect(func(many): sent.append(many))
+	box._add(1)
+	box._add(1)
+	box._send()
+	box.show_many(0)
+	t.eq(box.many, 2, "old news")
+	box._add(1)
+	box._send()
+	box.show_many(2)
+	t.eq([box.many, sent], [3, [2, 3]], "news of the one before")
+	box.show_many(3)
+	box.show_many(7)
+	t.eq(box.many, 7, "heard, so a friend's change shows")
+	box._add(1)
+	box._send()
+	box.show_many(7)
+	box._process(KeepBox.HEARS_WITHIN + 0.1)
+	t.eq(box.many, 7, "never heard, so back to what everyone has")
+	box._way = 1
+	box.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	t.eq(box._way, 0, "losing the window lets go")
+	box.free()
+
+
+func test_kept_while_someone_is_walking_over(t):
+	open_up({"wood": 10})
+	land.traffic.add(true, "car", ["wood"])
+	while land.traffic.shoppers.is_empty():
+		drive(0.1)
+	keep(10)
+	drive(60.0)
+	t.eq([land.state.money, Bag.count(land.state.builds[crate].slots, "wood"), land.traffic.vehicles.size()], [0, 10, 0], "they leave with nothing")
+
+
+func test_private_storage_is_left_alone(t):
+	open_up({"wood": 10})
+	t.eq(land.request(SAM, "private", {"id": crate, "is_private": true}), "", "")
+	land.traffic.add(true, "car", ["wood"])
+	drive(40.0)
+	t.eq([land.today.stopped, land.sell("wood", 3, crate, Vector2.ZERO)], [0, 0], "nobody stops, and nothing's sold")
+	give(SAM, {"sticks": 4})
+	t.ok(Homestead.can_afford(land.state, SAM, Plot.START_SPOTS[0], "wood_rack"), "we can still build with it")
+	land.request(SAM, "private", {"id": crate, "is_private": false})
+	t.eq(Homestead.on_offer(land.state), {"wood": [crate]}, "for sale again")
+	t.eq(land.request(SAM, "private", {"id": sign, "is_private": true}), Homestead.GONE, "a sign isn't storage")
+	t.eq(land.request(SAM, "private", {"id": crate, "is_private": 1}), Homestead.NONSENSE, "")
+
+
+func test_made_private_while_someone_is_walking_over(t):
+	open_up({"wood": 10})
+	land.traffic.add(true, "car", ["wood"])
+	while land.traffic.shoppers.is_empty():
+		drive(0.1)
+	land.request(SAM, "private", {"id": crate, "is_private": true})
+	drive(60.0)
+	t.eq([land.state.money, land.traffic.vehicles.size()], [0, 0], "they leave with nothing")
+
+
+func test_nonsense_is_turned_down(t):
+	open_up({"wood": 10})
+	for bad in [[-1, "wood"], [Homestead.MOST_KEPT + 1, "wood"], [3, "axe"], [3, ""]]:
+		t.eq(keep(bad[0], bad[1]), Homestead.NONSENSE, str(bad))
+	t.eq(land.request(SAM, "keep", {"id": sign, "item": "wood", "many": "3"}), Homestead.NONSENSE, "words for a number")
+	t.eq(land.request(SAM, "keep", {"id": crate, "item": "wood", "many": 3}), Homestead.GONE, "a crate's not a sign")
+	land.stand(SAM, Vector2(40.0, 20.0))
+	t.eq(keep(3), Homestead.TOO_FAR, "")
+	t.eq(land.state.keeps, {}, "")
+
+
+func test_a_land_from_before_there_was_any_keeping(t):
+	open_up({"wood": 10})
+	var old := land.state.duplicate(true)
+	old.erase("keeps")
+	land = Homestead.new(old, land.today)
+	land.stand(SAM, Plot.START_SPOTS[0])
+	t.eq(Homestead.on_offer(land.state), {"wood": [crate]}, "sells the same as before")
+	t.eq(keep(4), "", "and can keep some now")

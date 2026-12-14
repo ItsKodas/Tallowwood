@@ -1,7 +1,8 @@
 class_name EscMenu
 extends ChunkyPanel
 
-# What Esc opens: keep playing, the music, the keys, the address for friends and the way out. The day goes on behind it.
+# What Esc opens: keep playing, the music, the keys, the address for friends and the way out. The day only goes on
+# behind it if friends could be here.
 
 signal closed
 signal left
@@ -9,7 +10,8 @@ signal left
 const WIDTH := 400.0
 const KEYS := [
 	["WASD", "Walk"], ["Mouse", "Use what's in your hand. Hold to keep going"], ["Space", "Use it on what's ahead of you"], ["1-9", "Pick from the hotbar, or use the wheel"],
-	["E", "Build"], ["R", "Turn what you're placing. Right click stops"], ["F", "Open storage, the sign or a bed"], ["Z", "Sleep, from 8:00 pm"],
+	["E", "Build, or close what's open"], ["R", "Turn what you're placing. Right click stops"], ["Click", "Open storage. Right click puts in what's in your hand"],
+	["F", "Put in storage what it already has. Use a sign or bed"], ["Shift", "Click for 10 at once, or Ctrl + Shift for 100"], ["Z", "Sleep, from 8:00 pm"],
 	["- +", "Zoom"], ["Tab", "Names"], ["F11", "Full screen and back. Alt + Enter does it too"],
 ]
 
@@ -32,6 +34,8 @@ func _show_first() -> void:
 		Chunky.row([Chunky.label("Music"), MusicRow.new(_music)], 12),
 		_button([{"words": "How to play"}], func(): _show_page("How to play", _keys())),
 	]
+	if Session.is_paused():
+		rows.push_front(Chunky.label("Paused", Chunky.TITLE))
 	if Session.is_host():
 		rows.append(_button([{"icon": "ute"}, {"words": "Invite friends"}], func(): _show_page("Invite friends", Invite.new(_router))))
 	rows.append(_button([{"words": "Save and leave" if Session.is_host() else "Leave"}], left.emit))

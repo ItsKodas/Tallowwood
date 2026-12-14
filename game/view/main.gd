@@ -50,7 +50,9 @@ func _ready() -> void:
 	theme = PlainLook.theme()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hands = Hands.new(folks, screen, _wild)
-	for part in [Land.new(), _wild, _builds, _highway, _sky, folks, hands]:
+	var land := Land.new()
+	_builds.paths_changed.connect(land.show_paths)
+	for part in [land, _wild, _builds, _highway, _sky, folks, hands]:
 		screen.world.add_child(part)
 	_overlay = Overlay.new(self)
 	_night.color = DARK
@@ -78,6 +80,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var is_in := Session.is_in()
+	Session.wants_pause = around.has_menu()
 	screen.rests = not is_in
 	for layer in [screen, _overlay, _night, hud, _guide]:
 		layer.visible = is_in
@@ -87,13 +90,14 @@ func _process(delta: float) -> void:
 	if not is_in:
 		return
 	var state := Session.state
-	hands.step(delta, _pointer, _has_mouse())
-	folks.step(delta)
-	_wild.step(delta, folks.spot)
-	_sky.show_hour(state.hour)
-	_sky.step(delta)
-	_builds.step(delta, fposmod(state.hour, 24.0), _sky.light.lamps, folks.spot)
-	_highway.step(delta, _sky.light.lamps)
+	if not Session.is_paused():
+		hands.step(delta, _pointer, _has_mouse())
+		folks.step(delta)
+		_wild.step(delta, folks.spot)
+		_sky.show_hour(state.hour)
+		_sky.step(delta)
+		_builds.step(delta, fposmod(state.hour, 24.0), _sky.light.lamps, folks.spot)
+		_highway.step(delta, _sky.light.lamps)
 	var middle := folks.spot
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
 	hud.show_state(state, Session.me, hands.slot)
@@ -223,7 +227,7 @@ func _on_changed(change: Dictionary) -> void:
 			hands.stop()
 			_sky.clear()
 			_darkness = 1.0
-	if panel != null and change.do in ["build", "person"]:
+	if panel != null and change.do in ["build", "person", "keep"]:
 		panel.refresh()
 
 
@@ -315,7 +319,9 @@ func _what_now() -> Array:
 		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
 	if panel == null and hands.usable() != 0:
 		var build: Dictionary = state.builds[hands.usable()]
-		return [{"key": "F"}, {"words": "Open" if build.has("slots") else "Choose what to sell" if build.has("sells") else "Sleep here"}]
+		if build.has("slots"):
+			return [{"words": "Click to open"}, {"key": "F"}, {"words": "Put in what matches"}]
+		return [{"key": "F"}, {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
 	return []
 
 
@@ -363,8 +369,10 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_LEFT:
 			hands.press(event.pressed)
 		MOUSE_BUTTON_RIGHT:
-			if event.pressed:
+			if event.pressed and hands.mode != "":
 				hands.stop()
+			elif event.pressed and panel == null and not folks.is_asleep():
+				hands.put_in_at_pointer()
 		MOUSE_BUTTON_WHEEL_UP:
 			if event.pressed:
 				hands.pick_slot(hands.slot - 1)
@@ -385,10 +393,15 @@ func _hear_key(event: InputEventKey) -> void:
 			else:
 				open_menu()
 		KEY_F:
-			if panel != null:
+			if panel is StoragePanel:
+				Session.ask("store_matching", {"id": panel.id})
+			elif panel != null:
 				close_panel()
 			elif hands.usable() != 0:
-				open_build(hands.usable())
+				if Session.state.builds[hands.usable()].has("slots"):
+					Session.ask("store_matching", {"id": hands.usable()})
+				else:
+					open_build(hands.usable())
 		KEY_R:
 			hands.turn_it()
 		KEY_Z:
