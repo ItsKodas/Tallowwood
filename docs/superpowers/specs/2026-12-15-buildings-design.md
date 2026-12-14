@@ -11,7 +11,7 @@ browse, pay, sit down and eat. It's part of step 3 (Our Place) in the [game plan
 1. A foundation, starting with wood and stone. Walls go on it, thinner than a tile, with several on different sides of one tile.
 2. Doors, windows that let light in, and interior lighting.
 3. A roof worked out from the floor. You pick its style, and it takes the materials it worked out.
-4. A hammer, made at a bench, that does all this. Shift builds in a line and Ctrl + Shift an area.
+4. A hammer that does all this. Everyone has one from the start, and no tools are made at a bench yet (changed after playing). Shift builds in a line and Ctrl + Shift an area.
 5. The bench makes planks and bricks, for everything. The hammer uses them as you build. (Chosen over carrying finished walls.)
 6. **Planning ahead, like RimWorld:** you can lay out a building without having the materials. Everyone sees the plan, and anyone builds it when they can.
 7. **A phone, or something like a phone book, to order things.** They arrive on a pallet from another truck.
@@ -40,11 +40,11 @@ Shops, registers, menus, seating, staff, locks, upstairs, verandas, courtyards, 
 - A **workbench** (10 wood, 2 stone, two tiles) goes in the E menu under a new heading, Making.
 - Click it to open it. One wood makes 2 **planks**, and 2 planks turn back into one wood. One stone makes 3 **bricks**. It's instant, and uses your hotbar, then storage within 8 tiles.
 - What you make goes in your hotbar, then nearby storage. It only makes what fits. Any crate or shelves hold planks and bricks. Drivers can't buy them yet.
-- It makes the **hammer** (2 wood, 1 stone), one for each person. The hammer gets its own place beside the hotbar, so it never takes one of your nine slots. B picks it up.
+- Everyone has a **hammer** from the start. It gets its own place beside the hotbar, so it never takes one of your nine slots. B picks it up.
 - For each building that's planned, it shows what's **still needed**, with a button to make it. It says how much wood and stone that uses first.
 
 ### Planning
-- With a hammer, the E menu has a **Building** heading. Each piece has a switch between timber and stone.
+- With the hammer out, the E menu shows only parts of buildings. Without it, it shows everything else. Each piece has a switch between timber and stone.
 - Pick a piece and lay it out anywhere on the land. **It costs nothing.** It appears as a pale outline that everyone sees, and it's saved with the land.
 - Click for one, or drag to paint, as paths do now. **Shift and drag makes a straight line. Ctrl + Shift and drag makes an area:** floors fill it, and walls go around its edge. The line above the hotbar has the same two as buttons, because Ctrl + Shift switches keyboard language on some PCs. A note by the mouse says how many pieces and what they'll need.
 - Walls, doors and windows snap to whichever edge of a tile the mouse is nearest. If you plan a door or window over a finished wall, the wall stays until the door goes up, and its materials come back then.
@@ -52,7 +52,7 @@ Shops, registers, menus, seating, staff, locks, upstairs, verandas, courtyards, 
 - Pointing at a plan says who drew it and what it needs. Anyone can change or remove one.
 
 ### Building
-- **Anyone can build a plan, hammer or not.** Hold the mouse on it, as you finish a crate today. Each hit takes the materials from your hotbar or nearby storage, and puts up one piece.
+- **Anyone can build a plan, with the hammer out or not.** Hold the mouse on it, as you finish a crate today. Each hit takes the materials from your hotbar or nearby storage, and puts up one piece.
 - Trees and rocks come first while you're holding an axe, pickaxe or scythe, so chopping never builds by accident.
 - If something's missing, it says what: "Needs 2 more planks." Nothing is taken until a piece goes up.
 - It sorts out the order: the floor before its walls, and the roof last.
@@ -119,8 +119,8 @@ They open by themselves for anyone, drivers included, and close behind them.
 - Drivers find their way through doors, and look again if something's built in front of them. With no way to the goods, they leave, and the morning report says so, as now.
 
 ### What to do next
-The line under the clock stops today after the first sale. It carries on: make a workbench, make a hammer, draw a floor and
-walls, build them, order glass, put a roof on. Plans nobody has built don't hold it up.
+The line under the clock stops today after the first sale. It carries on: draw a floor and walls, make a workbench and planks,
+build them, order glass, put a roof on. Plans nobody has built don't hold it up.
 
 ## How it's made
 
@@ -150,7 +150,7 @@ boxes with no use would disappoint.
 
 ## My calls, for the owner to change
 
-Every number above. Crafting is instant. Anyone can build a plan, but only someone with a hammer can draw a building. Doors have
+Every number above. Crafting is instant. Anyone can draw a building or build a plan. Doors have
 no locks. Lamps are always on. The whole building shows at once, not just your room. It's called "the phone book", because
 Yellow Pages is a real brand.
 
