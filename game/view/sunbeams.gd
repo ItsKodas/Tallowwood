@@ -6,8 +6,14 @@ extends MeshInstance3D
 const LOWEST := 0.1
 const APART := 0.045
 # All of the sheets together, seen from above, at its thickest, and how much of that moonlight gets.
-const THICKNESS := 0.34
+const THICKNESS := 0.17
 const BY_MOON := 0.3
+
+# Round each beam is a halo, out of more sheets that are lit as if they were a little to one side. This is how many go with each of the
+# others, how far aside they go, and how bright they are beside them.
+const HALOS := 2
+const HALO := 0.62
+const HALO_SHARE := 0.45
 
 var _paint := ShaderMaterial.new()
 var _cells := {}
@@ -19,18 +25,28 @@ func _init() -> void:
 	visible = false
 
 
-func fill(cells: Dictionary) -> void:
+func fill(cells: Dictionary, room: Texture2D) -> void:
+	_paint.set_shader_parameter("room", room)
 	if _cells == cells:
 		return
 	_cells = cells
 	var spots := PackedVector3Array()
 	var normals := PackedVector3Array()
+	var shares := PackedVector2Array()
+	var asides := PackedVector2Array()
 	var y := LOWEST
+	var count := 0
 	while y < PieceLook.HIGH:
-		for cell in cells:
-			for corner in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
-				spots.append(Vector3(cell.x + corner.x, y, cell.y + corner.y))
-				normals.append(Vector3.UP)
+		for i in HALOS + 1:
+			# Spread evenly round it, and closer together near the middle.
+			var aside := Vector2.ZERO if i == 0 else Vector2.from_angle(count * 2.39996) * HALO * fposmod(count * 0.618034, 1.0)
+			count += int(i > 0)
+			for cell in cells:
+				for corner in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
+					spots.append(Vector3(cell.x + corner.x, y, cell.y + corner.y))
+					normals.append(Vector3.UP)
+					shares.append(Vector2(1.0 if i == 0 else HALO_SHARE, float(i > 0)))
+					asides.append(aside)
 		y += APART
 	var out := ArrayMesh.new()
 	if not spots.is_empty():
@@ -38,6 +54,8 @@ func fill(cells: Dictionary) -> void:
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = spots
 		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_TEX_UV] = shares
+		arrays[Mesh.ARRAY_TEX_UV2] = asides
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		out.surface_set_material(0, _paint)
 	mesh = out

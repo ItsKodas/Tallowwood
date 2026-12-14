@@ -21,6 +21,11 @@ var rests := false:
 			rests = value
 			world.render_target_update_mode = SubViewport.UPDATE_DISABLED if value else SubViewport.UPDATE_ALWAYS
 
+# The walls in front of the room I'm in, in a world of their own, and the picture of them.
+var _walls := SubViewport.new()
+var _walls_camera := Camera3D.new()
+var _walls_picture := TextureRect.new()
+
 var _camera := Camera3D.new()
 var _finish := ColorRect.new()
 # The same as in indoors_only.gdshader.
@@ -48,6 +53,16 @@ func _init() -> void:
 	_dark.material_override.render_priority = Material.RENDER_PRIORITY_MAX
 	_dark.visible = false
 	_camera.add_child(_dark)
+	_walls.own_world_3d = true
+	_walls.transparent_bg = true
+	_walls.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_walls.positional_shadow_atlas_size = 0
+	_walls_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_walls_camera.far = FAR
+	_walls_camera.basis = _camera.basis
+	_walls.add_child(_walls_camera)
+	# In there, so it's drawn first.
+	world.add_child(_walls)
 	_add_flat_layers()
 	add_child(world)
 	texture = world.get_texture()
@@ -63,6 +78,7 @@ func look_at_spot(spot: Vector3) -> void:
 	var snapped := Iso.snap(spot, _each_unit)
 	_left_over = snapped.left_over
 	_camera.position = snapped.at + _camera.basis.z * CAMERA_AWAY
+	_walls_camera.position = _camera.position
 	var seen: Vector3 = _camera.basis.inverse() * snapped.at * _each_unit
 	var scrolled := Vector2(roundf(seen.x), roundf(seen.y))
 	_finish.material.set_shader_parameter("scrolled", scrolled)
@@ -85,6 +101,15 @@ func darken(inside: Texture2D, outlook: Outlook, shut: float, people: Array) -> 
 	paint.set_shader_parameter("outlook", outlook.picture)
 	paint.set_shader_parameter("eye", outlook.eye)
 	paint.set_shader_parameter("shut", shut)
+
+
+# walls is everything that's gone from in front of the room I'm in, and gone is how far, from 0 to 1.
+func show_through(walls: Node3D, gone: float) -> void:
+	if walls.get_parent() == null:
+		_walls.add_child(walls)
+	_walls_picture.visible = gone > 0.0
+	_walls_picture.material.set_shader_parameter("gone", gone)
+	_walls.render_target_update_mode = SubViewport.UPDATE_ALWAYS if gone > 0.0 and not rests else SubViewport.UPDATE_DISABLED
 
 
 # The spot this high up that's under a place in the window, on the map.
@@ -123,8 +148,11 @@ func _fit() -> void:
 	var window := get_window().size
 	var small := Vector2i((Vector2(window) / SHRINK).ceil()) + Vector2i.ONE * SPARE * 2
 	world.size = small.max(Vector2i.ONE * 16)
+	_walls.size = world.size
+	_walls_picture.size = world.size
 	_each_unit = Iso.pixels_per_unit(window.y / SHRINK, ZOOMS[_zoom])
 	_camera.size = world.size.y / _each_unit
+	_walls_camera.size = _camera.size
 	_finish.size = world.size
 
 
@@ -155,3 +183,10 @@ func _add_flat_layers() -> void:
 	_finish.material.shader = preload("res://view/finish.gdshader")
 	_finish.material.set_shader_parameter("nearest_color", Palette.kept_colors(Palette.GREENS))
 	layer.add_child(_finish)
+	_walls_picture.material = ShaderMaterial.new()
+	_walls_picture.material.shader = preload("res://view/walls_over.gdshader")
+	_walls_picture.texture = _walls.get_texture()
+	_walls_picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_walls_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_walls_picture.visible = false
+	layer.add_child(_walls_picture)

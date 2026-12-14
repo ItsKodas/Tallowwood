@@ -8,13 +8,16 @@ render_mode diffuse_lambert, specular_disabled;
 uniform float depth = 2.2;
 // Daylight in the room I'm in. See cutaway.gdshaderinc.
 uniform vec3 bounce = vec3(0.0);
+#include "sunglow.gdshaderinc"
+varying vec3 spot;
 
 void vertex() {
 	COLOR.rgb = pow(COLOR.rgb, vec3(depth));
+	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 1.0;
-	EMISSION = shine(COLOR) + ALBEDO * bounce;
+	EMISSION = shine(COLOR) + ALBEDO * (bounce + sunglow(spot));
 }

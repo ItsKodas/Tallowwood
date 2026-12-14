@@ -155,6 +155,7 @@ func _process(delta: float) -> void:
 		_highway.step(delta, _sky.light.lamps)
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
 		_wishes.visible = _houses.shut < 1.0
+		screen.show_through(_houses.seen_through, _houses.gone)
 		screen.darken(_houses.inside_picture, _houses.outlook, smoothstep(0.0, 1.0, _houses.shut), folks.places().values() + _highway.spots().filter(_houses.shows))
 		_hiding.step(delta, _in_the_open(folks.seen_spots()))
 		_sounds.ears = folks.spot if arrival == null else arrival.eye

@@ -28,26 +28,28 @@ static func matte() -> ShaderMaterial:
 	return keep("matte", _shaded.bind(preload("res://view/block.gdshader")))
 
 
-# For the walls between me and the room I'm in, on the way down and on the way up. See cutaway.gdshaderinc.
-static func falling() -> ShaderMaterial:
-	return keep("falling", _fading.bind(1))
+# For the walls between me and the room I'm in. See cutaway.gdshaderinc. A building with no roof has its own, because nothing else
+# there goes.
+static func falling(is_open := false) -> ShaderMaterial:
+	return keep("falling %s" % is_open, func():
+		var out := _shaded(preload("res://view/block.gdshader"))
+		out.set_shader_parameter("fades", true)
+		return out)
 
 
-static func rising() -> ShaderMaterial:
-	return keep("rising", _fading.bind(2))
+# What can still be seen of them.
+static func seen_through() -> ShaderMaterial:
+	return keep("seen through", func():
+		var out := ShaderMaterial.new()
+		out.shader = preload("res://view/seen_through.gdshader")
+		return out)
 
 
-static func _fading(fades: int) -> ShaderMaterial:
-	var out := _shaded(preload("res://view/block.gdshader"))
-	out.set_shader_parameter("fades", fades)
-	return out
-
-
-static func glass(fades := false) -> ShaderMaterial:
-	return keep("glass %s" % fades, func():
+static func glass(fades := false, is_open := false) -> ShaderMaterial:
+	return keep("glass %s %s" % [fades, is_open], func():
 		var out := ShaderMaterial.new()
 		out.shader = preload("res://view/glass.gdshader")
-		out.set_shader_parameter("fades", 1 if fades else 0)
+		out.set_shader_parameter("fades", fades)
 		return out)
 
 
@@ -117,7 +119,7 @@ static func bright() -> StandardMaterial3D:
 
 # How bright every lamp and window is, from 0 to 1.
 static func light_lamps(brightness: float) -> void:
-	for material in [matte(), falling(), rising(), vivid(), person(), people(), fine(), wild(), wild_fine(), roof(), eaves()] + WildLook.THINS.keys().map(tree):
+	for material in [matte(), falling(), falling(true), vivid(), person(), people(), fine(), wild(), wild_fine(), roof(), eaves()] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("lamps", brightness)
 
 
@@ -130,23 +132,34 @@ static func picked() -> ShaderMaterial:
 static func go_thin(people: Array) -> void:
 	var hidden := PackedVector4Array(people)
 	hidden.resize(Session.MOST_PLAYERS)
-	for material in [matte(), falling(), rising(), vivid(), picked(), wild(), roof(), eaves(), glass(), glass(true)] + WildLook.THINS.keys().map(tree):
+	for material in [matte(), falling(), falling(true), vivid(), picked(), wild(), roof(), eaves(), glass(), glass(true), glass(true, true)] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("hidden", hidden)
 		material.set_shader_parameter("hidden_count", mini(people.size(), Session.MOST_PLAYERS))
 
 
 # room has a white pixel for every tile of the building I'm in, and shut is how far in I am, from 0 to 1. See cutaway.gdshaderinc.
 # bounce is how much daylight there is all around it.
-static func cut_away(room: Texture2D, outlook: Outlook, shut: float, bounce := Color.BLACK) -> void:
-	for material in [matte(), falling(), rising(), vivid(), fine(), wild(), wild_fine(), roof(), eaves(), glass(), glass(true), Houses.plan_paint()] + WildLook.THINS.keys().map(tree):
+static func cut_away(room: Texture2D, outlook: Outlook, shut: float, bounce := Color.BLACK, beams := {}) -> void:
+	for material in [matte(), falling(), vivid(), fine(), wild(), wild_fine(), roof(), eaves(), glass(), glass(true), Houses.plan_paint()] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("room", room)
 		material.set_shader_parameter("outlook", outlook.picture)
 		material.set_shader_parameter("eye", outlook.eye)
 		material.set_shader_parameter("shut", shut)
 		material.set_shader_parameter("bounce", Vector3(bounce.r, bounce.g, bounce.b))
+		_shine_in(material, beams, 1.0)
 	for material in [person(), people(), kept.get("far face")]:
 		if material != null:
 			material.set_shader_parameter("bounce", Vector3(bounce.r, bounce.g, bounce.b) * shut)
+			_shine_in(material, beams, shut)
+
+
+# beams is {from, to, color} from Houses. See sunglow.gdshaderinc.
+static func _shine_in(material: ShaderMaterial, beams: Dictionary, share: float) -> void:
+	material.set_shader_parameter("beam_count", beams.get("to", []).size())
+	if not beams.is_empty():
+		material.set_shader_parameter("beams_from", beams.from)
+		material.set_shader_parameter("beams_to", beams.to)
+		material.set_shader_parameter("beam_color", Vector3(beams.color.r, beams.color.g, beams.color.b) * share)
 
 
 # floors has a white pixel for every tile that's walled in.

@@ -53,6 +53,26 @@ var preview := {}:
 var _roofs := []
 # Where plants aren't drawn.
 var _sunbeams := Sunbeams.new()
+# The walls that have gone so I can see in, for PixelScreen to draw faintly, and how far they've gone, from 0 to 1.
+var seen_through := Node3D.new()
+var gone := 0.0
+var _seen_through := {}
+# The same as _opened and shut, for a building with no roof.
+var _yard := {}
+var _yard_gone := 0.0
+# How much glow the sun leaves round where it lands.
+const GLOWS := 0.7
+const GLOWS_BY_MOON := 0.5
+const SUNNY_IN := 0.8
+# As many as sunglow.gdshaderinc has.
+const MOST_BEAMS := 12
+const WINDOW_MIDDLE := 1.2
+const DOOR_MIDDLE := 0.9
+const TREE_TOPS := 4.0
+const LOOKS_FOR_TALL_EVERY := 0.5
+# How high whatever stands on each tile of the room is.
+var _tall := {}
+var _until_tall := 0.0
 # The room I'm in, or have just left, until all of the dark has gone. The walls in front of it go and come back with its roof.
 var _opened := {}
 # [{edge, out}]
@@ -94,6 +114,7 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
 			var was := _my_building
 			_my_building = building_around(cell)
 			_is_old = _is_old or was != _my_building
+	_open_yard(seconds)
 	if _is_old:
 		_is_old = false
 		_fill()
@@ -117,9 +138,27 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
 	if shut > 0.0:
 		_look_out(me)
 	var share := smoothstep(0.0, 1.0, shut)
-	Blocks.cut_away(inside_picture, outlook, share, _bounce(daylight) if share > 0.0 else Color.BLACK)
+	Blocks.cut_away(inside_picture, outlook, share, _bounce(daylight) if share > 0.0 else Color.BLACK, _beams(daylight, seconds) if share > 0.0 else {})
+	_sunbeams.visible = share > 0.0
+	gone = maxf(share, smoothstep(0.0, 1.0, _yard_gone))
+	for paint in [Blocks.falling(true), Blocks.glass(true, true)]:
+		paint.set_shader_parameter("shut", smoothstep(0.0, 1.0, _yard_gone))
+	if gone > 0.0 and not daylight.is_empty():
+		var sun: Color = daylight.color
+		for part: Array in [["towards_sun", daylight.towards], ["sun", Vector3(sun.r, sun.g, sun.b)], ["sky", Vector3(daylight.sky.r, daylight.sky.g, daylight.sky.b)]]:
+			Blocks.seen_through().set_shader_parameter(part[0], part[1])
 	if not daylight.is_empty():
 		_sunbeams.show_sun(share, daylight.towards, daylight.is_moon)
+
+
+func _open_yard(seconds: float) -> void:
+	if not _my_building.is_empty() and _yard != _my_building:
+		_yard = _my_building
+		_is_old = true
+	_yard_gone = move_toward(_yard_gone, 0.0 if _my_building.is_empty() else 1.0, seconds / DARKENS_IN)
+	if _yard_gone == 0.0 and not _yard.is_empty():
+		_yard = {}
+		_is_old = true
 
 
 # Doors block less of the view the further open they are, from the side they open first.
@@ -154,6 +193,58 @@ func _bounce(daylight: Dictionary) -> Color:
 		out += (daylight.color * maxf(daylight.towards.dot(one.out), 0.0) * SUN_IN + daylight.sky * SKY_IN) * open
 	out *= 1.0 / sqrt(_opened.size() + 1.0)
 	return out * minf(1.0, BRIGHTEST / maxf(maxf(out.r, maxf(out.g, out.b)), 0.001))
+
+
+# Where the sun that comes in at each window and open door goes, from the middle of it to the floor or wall it lands on.
+func _beams(daylight: Dictionary, seconds: float) -> Dictionary:
+	var out := {"from": PackedVector4Array(), "to": PackedVector3Array(), "color": Color.BLACK}
+	if daylight.is_empty():
+		return {}
+	_until_tall -= seconds
+	if _until_tall <= 0.0:
+		_until_tall = LOOKS_FOR_TALL_EVERY
+		_find_tall()
+	out.color = daylight.color * (GLOWS_BY_MOON if daylight.is_moon else GLOWS)
+	for one in _openings:
+		var facing: float = daylight.towards.dot(one.out)
+		var is_door := _doors.has(one.edge)
+		var middle := Edges.middle(one.edge)
+		var from := Vector3(middle.x, DOOR_MIDDLE if is_door else WINDOW_MIDDLE, middle.y)
+		# It comes and goes gently as the shadow of a tree passes.
+		one.sunny = move_toward(one.get("sunny", 0.0), 1.0 if facing > 0.0 and _is_sunny(from, daylight.towards) else 0.0, seconds / SUNNY_IN)
+		var much: float = one.sunny * smoothstep(0.0, 0.35, facing) * (_doors[one.edge].open if is_door else 1.0)
+		if much > 0.01 and out.to.size() < MOST_BEAMS:
+			var to: Vector3 = from - one.out * 0.2
+			for i in 120:
+				var next: Vector3 = to - daylight.towards * 0.08
+				var cell := Vector2i(floori(next.x), floori(next.z))
+				if next.y < maxf(_tall.get(cell, 0.0), 0.06) or not _opened.has(cell):
+					break
+				to = next
+			out.from.append(Vector4(from.x, from.y, from.z, much))
+			out.to.append(to)
+	return out
+
+
+func _find_tall() -> void:
+	_tall = {}
+	for build in _state.get("builds", {}).values():
+		if build.left <= 0 and _opened.has(build.cell):
+			var high: float = BuildLook.mesh(build.what).get_aabb().end.y
+			for cell in Plot.cells_of(build):
+				_tall[cell] = maxf(_tall.get(cell, 0.0), high)
+
+
+# Whether there's no tree or roof between here and the sun. It's only roughly right, because the beams themselves go by its shadows.
+func _is_sunny(from: Vector3, towards: Vector3) -> bool:
+	for i in range(2, 40):
+		var at := from + towards * 0.3 * i
+		if at.y > TREE_TOPS:
+			return true
+		var cell := Vector2i(floori(at.x), floori(at.z))
+		if _state.get("wild", {}).get(cell, "") in ["gum", "wattle"] or at.y < PieceLook.HIGH and _state.get("roofs", {}).has(cell):
+			return false
+	return true
 
 
 # The windows and doors in the outside walls of the room I'm in.
@@ -229,7 +320,7 @@ func _change_sides() -> void:
 	if inside.is_empty():
 		return
 	_opened = inside
-	_sunbeams.fill(inside)
+	_sunbeams.fill(inside, inside_picture)
 	var picture := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
 	for cell in inside:
 		picture.set_pixelv(cell, Color.WHITE)
@@ -323,20 +414,24 @@ func before(spot: Vector2) -> Array:
 func _fill() -> void:
 	_find_openings()
 	var stands := {}
+	var ghosts := {}
 	for cell in _state.floors:
-		stands.get_or_add([_state.floors[cell].what, false, false, 0, false], []).append(PieceLook.standing(Edges.of_cell(cell)))
+		stands.get_or_add([_state.floors[cell].what, false, false, 0, PieceLook.STAYS], []).append(PieceLook.standing(Edges.of_cell(cell)))
 	for edge in _state.walls:
 		var what: String = _state.walls[edge].what
 		var joins := _joins(edge, what)
-		if comes_down(edge, what, _opened):
-			for is_low in [false, true]:
-				stands.get_or_add([what, is_low, false, joins, true], []).append(PieceLook.standing(edge))
-		else:
-			stands.get_or_add([what, comes_down(edge, what, _my_building), false, joins, false], []).append(PieceLook.standing(edge))
+		var fades := PieceLook.BY_ROOM if comes_down(edge, what, _opened) else PieceLook.BY_YARD if comes_down(edge, what, _yard) else PieceLook.STAYS
+		stands.get_or_add([what, false, false, joins, fades], []).append(PieceLook.standing(edge))
+		if fades != PieceLook.STAYS:
+			ghosts.get_or_add([what, joins], []).append(PieceLook.standing(edge))
 	for at in _state.plans:
-		stands.get_or_add([_state.plans[at].what, is_low(at), true, _joins(at, _state.plans[at].what), false], []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
+		stands.get_or_add([_state.plans[at].what, is_low(at), true, _joins(at, _state.plans[at].what), PieceLook.STAYS], []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
 	for look in _drawn.keys() + stands.keys():
 		_put(look, stands.get(look, []))
+	for look in _seen_through.keys() + ghosts.keys():
+		if not _seen_through.has(look):
+			_seen_through[look] = _many(PieceLook.seen_through(look[0], look[1]), seen_through)
+		_stand(_seen_through[look], ghosts.get(look, []))
 	_hang_doors()
 	_put_roofs()
 
@@ -397,19 +492,25 @@ func _make_roof(one: Dictionary) -> Dictionary:
 
 func _put(look: Array, stands: Array) -> void:
 	if not _drawn.has(look):
-		var out := MultiMeshInstance3D.new()
-		out.multimesh = MultiMesh.new()
-		out.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		out.multimesh.mesh = PieceLook.mesh(look[0], look[1], look[3], look[4])
-		# The whole one still keeps the sun out when it can't be seen.
-		if look[4] and look[1]:
-			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var out := _many(PieceLook.mesh(look[0], look[1], look[3], look[4]), self)
 		if look[2]:
 			out.material_override = plan_paint()
 			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(out)
 		_drawn[look] = out
-	var many: MultiMesh = _drawn[look].multimesh
+	_stand(_drawn[look], stands)
+
+
+static func _many(mesh: Mesh, on: Node3D) -> MultiMeshInstance3D:
+	var out := MultiMeshInstance3D.new()
+	out.multimesh = MultiMesh.new()
+	out.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	out.multimesh.mesh = mesh
+	on.add_child(out)
+	return out
+
+
+static func _stand(on: MultiMeshInstance3D, stands: Array) -> void:
+	var many := on.multimesh
 	many.instance_count = stands.size()
 	for i in stands.size():
 		many.set_instance_transform(i, stands[i])

@@ -25,15 +25,25 @@ const PAVING := [Color("a79c90"), Color("b6ab9e"), Color("988d83"), Color("ada19
 
 
 # joins is for a window or a door: 1 if there's another on its left, and 2 for its right, as it is before it's turned.
-# fades is for the walls between me and the room I've come into. The whole one goes a bit at a time as the low one comes.
-static func mesh(what: String, is_low := false, joins := 0, fades := false) -> Mesh:
-	return Blocks.keep("piece %s %s %d %s" % [what, is_low, joins, fades], func():
-		var out := _make(what, LOW if is_low else HIGH, joins).mesh(Blocks.matte() if not fades else Blocks.rising() if is_low else Blocks.falling())
+# fades is for the walls between me and wherever I've come into: one of these.
+const STAYS := 0
+const BY_ROOM := 1
+const BY_YARD := 2
+
+
+static func mesh(what: String, is_low := false, joins := 0, fades := STAYS) -> Mesh:
+	return Blocks.keep("piece %s %s %d %d" % [what, is_low, joins, fades], func():
+		var out := _make(what, LOW if is_low else HIGH, joins).mesh(Blocks.matte() if fades == STAYS else Blocks.falling(fades == BY_YARD))
 		if "glass" in what and not is_low:
-			var pane := Blocks.new().box(Vector3(0.0, (LEDGE + LINTEL) / 2.0, 0.0), Vector3(1.0, LINTEL - LEDGE, 0.02), Color.WHITE).mesh(Blocks.glass(fades))
+			var pane := Blocks.new().box(Vector3(0.0, (LEDGE + LINTEL) / 2.0, 0.0), Vector3(1.0, LINTEL - LEDGE, 0.02), Color.WHITE).mesh(Blocks.glass(fades != STAYS, fades == BY_YARD))
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pane.surface_get_arrays(0))
 			out.surface_set_material(1, pane.surface_get_material(0))
 		return out)
+
+
+# What's left of one that's gone.
+static func seen_through(what: String, joins: int) -> Mesh:
+	return Blocks.keep("piece seen through %s %d" % [what, joins], func(): return _make(what, HIGH, joins).mesh(Blocks.seen_through()))
 
 
 # For a little picture: a door with its leaf in.
