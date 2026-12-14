@@ -23,6 +23,8 @@ var around: Around
 var loading := Loading.new()
 var ui := UiSize.new()
 # The build menu, some storage or the sign, if one's open.
+var talk: Talk
+var _wheel: MoodWheel
 var panel: ChunkyPanel = null
 # Off in tests, so nothing starts by itself.
 var reads_command_line := true
@@ -81,7 +83,7 @@ func _ready() -> void:
 	hud.slot_clicked.connect(_on_slot_clicked)
 	hud.slot_dragged.connect(func(from, to): Session.ask("shift", {"from": from, "to": to}))
 	hud.sleep_pressed.connect(sleep)
-	hud.hammer_clicked.connect(hands.pick_hammer)
+	hud.hammer_clicked.connect(toggle_menu)
 	hud.shape_picked.connect(hands.pick_shape)
 	empty()
 	if reads_command_line:
@@ -106,6 +108,7 @@ func _process(delta: float) -> void:
 		_wild.step(delta)
 		_sky.show_hour(state.hour)
 		_sky.step(delta)
+		_builds.lifted = hands.moving
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.light.lamps, folks.spot)
 		_highway.step(delta, _sky.light.lamps)
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots())
@@ -119,12 +122,15 @@ func _process(delta: float) -> void:
 	hud.show_shapes(hands.mode, hands.what, hands.drafting.wants())
 	_overlay.note = hands.note
 	_overlay.pointer = _pointer
-	_guide.show_state(state, hud.corner(), hands.has_hammer_out)
-	_guide.visible = not panel is BuildMenu
+	_guide.show_state(state, hud.corner())
+	_guide.visible = not panel is BuildMenu and not panel is CraftPanel and talk == null
+	hud.visible = talk == null
+	if _wheel != null:
+		_wheel.point(_pointer)
 	_darken(delta)
-	# It's the other menu once my hammer's out, or put away.
-	if panel is BuildMenu and panel.with_hammer != hands.has_hammer_out:
-		open_menu()
+	# Picking something from the hotbar puts the hammer away.
+	if panel is BuildMenu and not hands.has_hammer_out:
+		close_panel()
 	_place_panel()
 
 
@@ -138,7 +144,7 @@ func _exit_tree() -> void:
 
 # The mouse means the land, not a panel or a menu.
 func _has_mouse() -> bool:
-	return panel == null and not around.has_menu() and around.showing == "" and not around.notice.visible
+	return panel == null and talk == null and _wheel == null and not around.has_menu() and around.showing == "" and not around.notice.visible
 
 
 func show_title(is_up: bool) -> void:
@@ -203,11 +209,14 @@ func _notification(what: int) -> void:
 			get_window().mode = Window.MODE_MINIMIZED
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and hands != null:
 		hands.press(false)
+		close_wheel(false)
 
 
 # Nobody here and nothing going on.
 func empty() -> void:
 	close_panel()
+	close_wheel(false)
+	end_talk()
 	hands.reset()
 	folks.clear()
 	_hiding.clear()
@@ -259,9 +268,13 @@ func _on_changed(change: Dictionary) -> void:
 		"tap":
 			folks.land(change.by)
 			_builds.tap(change.id)
-		"made":
-			if Session.state.builds.has(change.id):
+		"started":
+			if change.id == 0:
+				folks.reach_for(change.by)
+			elif Session.state.builds.has(change.id):
 				folks.craft(change.by, change.item, Plot.middle(Plot.area(Session.state.builds[change.id])))
+		"made":
+			_show_made(change)
 		"placed":
 			folks.reach_for(change.by)
 		"sale":
@@ -271,10 +284,12 @@ func _on_changed(change: Dictionary) -> void:
 			_float_goods(change.gives, Plot.middle(Plot.area(change)))
 		"morning":
 			close_panel()
+			close_wheel(false)
+			end_talk()
 			hands.stop()
 			_sky.clear()
 			_darkness = 1.0
-	if panel != null and change.do in ["build", "person", "keep", "plans", "piece"]:
+	if panel != null and change.do in ["build", "person", "keep", "plans", "piece", "work"]:
 		panel.refresh()
 
 
@@ -288,6 +303,16 @@ func _show_hit(hit: Dictionary) -> void:
 	_wild.chips(hit.cell, hit.what)
 	if hit.by == Session.me:
 		_float_goods(hit.gives, middle)
+
+
+func _show_made(made: Dictionary) -> void:
+	if made.who is int and Session.state.builds.has(made.who):
+		_overlay.float_up(made.item, "+%d" % made.many, Plot.middle(Plot.area(Session.state.builds[made.who])))
+	elif made.who is String and made.who == Session.me:
+		_overlay.float_up(made.item, "+%d" % made.many, folks.spot)
+	if made.is_last and made.by == Session.me and made.who is int:
+		var ready: int = Session.state.work.get(made.who, {}).get("ready", {}).get(made.item, 0)
+		around.news.say("Your %s %s" % [Things.ITEMS[made.item].name.to_lower(), "are at the workbench. There's no storage for them" if ready > 0 else "are in storage"], 4.0)
 
 
 func _float_goods(gives: Dictionary, at: Vector2) -> void:
@@ -312,25 +337,81 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.has("sells"):
 		_open(SignPanel.new(id))
 	elif Things.BUILDS[build.what].get("makes", false):
-		_open(BenchPanel.new(id))
+		open_crafting()
 	else:
 		Session.ask("lie_down", {"bed": id})
 
 
-func open_menu() -> void:
+func toggle_menu() -> void:
+	if panel is BuildMenu:
+		close_panel()
+	else:
+		open_menu()
+
+
+func toggle_crafting() -> void:
+	if panel == null or panel is BuildMenu:
+		open_crafting()
+	else:
+		close_panel()
+
+
+# What I can make here: by hand, and at a workbench if I'm beside one.
+func open_crafting() -> void:
 	hands.stop()
-	var menu := BuildMenu.new(_shots, hands.has_hammer_out, func(item): return Homestead.has_of(Session.state, Session.me, folks.spot, item))
+	var crafting := CraftPanel.new(folks, hands)
+	crafting.tool_pressed.connect(open_menu)
+	_open(crafting)
+
+
+# Conversations.
+
+func open_wheel() -> void:
+	hands.let_go()
+	_wheel = MoodWheel.new(Session.state.people[Session.me].look)
+	_wheel.picked.connect(func(mood): start_talk(Chats.BY_MOOD[mood]))
+	add_child(_wheel)
+	move_child(_wheel, around.get_index())
+
+
+func close_wheel(is_picking: bool) -> void:
+	if _wheel == null:
+		return
+	var wheel := _wheel
+	_wheel = null
+	if is_picking:
+		wheel.let_go()
+	wheel.queue_free()
+
+
+func start_talk(lines: Array) -> void:
+	end_talk()
+	close_panel()
+	hands.stop()
+	talk = Talk.new(Session.state.people[Session.me].look, Session.me, lines)
+	talk.finished.connect(end_talk)
+	add_child(talk)
+	move_child(talk, around.get_index())
+	folks.keys.take(talk)
+
+
+func end_talk() -> void:
+	if talk != null:
+		folks.keys.give_back(talk)
+		talk.queue_free()
+		talk = null
+
+
+# The hammer comes out with it, and stays out until something else is picked.
+func open_menu() -> void:
+	hands.pick_hammer()
+	var menu := BuildMenu.new(_shots, func(item): return Homestead.has_of(Session.state, Session.me, folks.spot, item))
 	menu.picked.connect(func(what):
 		close_panel()
 		hands.start_placing(what))
 	menu.piece_picked.connect(func(what):
 		close_panel()
 		hands.start_drawing(what))
-	menu.swap_pressed.connect(func():
-		if hands.has_hammer_out:
-			hands.pick_slot(hands.slot)
-		else:
-			hands.pick_hammer())
 	menu.take_down_pressed.connect(func():
 		close_panel()
 		hands.start_taking_down())
@@ -351,18 +432,22 @@ func close_panel() -> void:
 		panel = null
 
 
-# The build menu and the bench stay to the left, so there's land to look at, and someone sawing. Walking away from what's open closes it.
+# Building and crafting stay to the left, so there's land to look at. Walking away from storage or a sign closes it.
 func _place_panel() -> void:
 	if panel == null:
+		hud.make_way(0.0)
 		return
 	panel.reset_size()
 	var room := Vector2(size.x, hud.top_of_bar())
 	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO)
+	hud.make_way(panel.size.x + Hud.GAP if panel is BuildMenu else 0.0)
 	if panel is BuildMenu:
 		panel.position = Vector2(Hud.MARGIN, maxf(roundf((room.y - panel.tallest()) / 2.0), 0.0))
 		return
-	if panel is BenchPanel:
-		panel.position.x = Hud.MARGIN
+	# It grows downwards, so what's under the mouse never moves.
+	if panel is CraftPanel:
+		panel.position = Vector2(Hud.MARGIN, maxf(minf(hud.corner().end.y + Guide.GAP, room.y - panel.size.y), 0.0))
+		return
 	if Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
 
@@ -382,6 +467,9 @@ func _what_now() -> Array:
 		if other != hands.what:
 			parts += [{"key": "R"}, {"words": Things.PIECES[other].name.get_slice(" ", 0)}]
 		return parts + [{"key": "Esc"}, {"words": "Stop"}]
+	if hands.mode == Hands.MOVING:
+		var why_not := hands.why_not_put() if state.builds.has(hands.moving) else ""
+		return [{"words": "Click where it goes" if why_not == "" else why_not}, {"key": "R"}, {"words": "Turn"}, {"key": "Esc"}, {"words": "Put it back"}]
 	if hands.mode == Hands.PLACING:
 		var why := hands.why_not()
 		if hands.would_plan():
@@ -391,7 +479,7 @@ func _what_now() -> Array:
 		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
 	if hands.target.has("piece") and hands.why_not_build(hands.target.piece) == "":
 		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
-	if panel == null and hands.usable() != 0:
+	if panel == null and hands.usable() != 0 and not hands.has_hammer_out:
 		var build: Dictionary = state.builds[hands.usable()]
 		if Things.is_loose(build.what):
 			return [{"key": "F"}, {"words": "Pick up %s" % Things.some(build.slots[0].item, build.slots[0].count)}]
@@ -426,6 +514,8 @@ func _input(event: InputEvent) -> void:
 		_pointer = event.position
 	if event is InputEventMouseButton and event.pressed:
 		Clicks.remember()
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE and not event.pressed:
+		close_wheel(true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -458,11 +548,14 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 				pass
 			elif event.pressed and panel == null and not folks.is_asleep():
 				hands.put_in_at_pointer()
+		MOUSE_BUTTON_MIDDLE:
+			if event.pressed and _has_mouse() and not folks.is_asleep():
+				open_wheel()
 		MOUSE_BUTTON_WHEEL_UP:
-			if event.pressed:
+			if event.pressed and not panel is BuildMenu:
 				hands.pick_slot(hands.slot - 1)
 		MOUSE_BUTTON_WHEEL_DOWN:
-			if event.pressed:
+			if event.pressed and not panel is BuildMenu:
 				hands.pick_slot(hands.slot + 1)
 
 
@@ -473,10 +566,7 @@ func _hear_key(event: InputEventKey) -> void:
 		return
 	match event.physical_keycode:
 		KEY_E:
-			if panel != null:
-				close_panel()
-			else:
-				open_menu()
+			toggle_crafting()
 		KEY_F:
 			if panel is StoragePanel:
 				Session.ask("store_matching", {"id": panel.id})
@@ -490,7 +580,7 @@ func _hear_key(event: InputEventKey) -> void:
 		KEY_R:
 			hands.turn_it()
 		KEY_B:
-			hands.pick_hammer()
+			toggle_menu()
 		KEY_Z:
 			sleep()
 		KEY_MINUS, KEY_KP_SUBTRACT:

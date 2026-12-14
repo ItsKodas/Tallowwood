@@ -12,6 +12,7 @@ signal sleep_pressed
 signal shape_picked(shape: String)
 
 const MARGIN := 12.0
+const GAP := 8.0
 
 var bar := SlotRow.new(Things.BAR)
 var hammer := SlotRow.new(1)
@@ -24,6 +25,8 @@ var line := []:
 			_line.visible = not value.is_empty()
 
 var _clock := ChunkyButton.new([])
+# What I'm making by hand.
+var _making := ChunkyButton.new([])
 var _line := ChunkyButton.new([])
 var _sleep := ChunkyButton.new([{"icon": "bed"}, {"words": "Sleep"}, {"key": "Z"}], func(): sleep_pressed.emit())
 var _shapes: HBoxContainer
@@ -33,7 +36,7 @@ var _bottom: VBoxContainer
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for note in [_clock, _line]:
+	for note in [_clock, _line, _making]:
 		note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for part in [_line, _sleep]:
 		part.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -59,6 +62,7 @@ func _init() -> void:
 	_bottom.offset_top = -MARGIN
 	_clock.position = Vector2.ONE * MARGIN
 	add_child(_clock)
+	add_child(_making)
 	add_child(_bottom)
 
 
@@ -69,11 +73,28 @@ func show_state(state: Dictionary, me: String, slot: int, has_hammer_out: bool) 
 		_clock.parts = parts
 	# Every time, because the window may have changed too.
 	_clock.reset_size()
+	_show_making(state, me)
 	bar.slots = state.people[me].bar
 	bar.chosen = -1 if has_hammer_out else slot
 	hammer.slots = [{"item": Things.HAMMER, "count": 1}]
 	hammer.chosen = 0 if has_hammer_out else -1
 	_sleep.visible = state.hour >= Day.CAN_SLEEP_FROM and not state.people[me].asleep
+
+
+# Beside the clock, because it goes on wherever I walk.
+func _show_making(state: Dictionary, me: String) -> void:
+	var work: Dictionary = state.work.get(me, {})
+	_making.visible = not work.is_empty()
+	if work.is_empty():
+		return
+	var is_stuck: bool = not work.ready.is_empty()
+	var item: String = work.ready.keys()[0] if is_stuck else work.jobs[0].item
+	var words := "No room for your %s" % Things.ITEMS[item].name.to_lower() if is_stuck else "%d to come" % (work.jobs[0].many * Things.RECIPES[item].gives)
+	var parts := [{"icon": item}, {"words": words}]
+	if _making.parts != parts:
+		_making.parts = parts
+	_making.reset_size()
+	_making.position = Vector2(_clock.get_rect().end.x + GAP, MARGIN)
 
 
 # Ways to draw, while I'm drawing or clearing plans. A door goes in one at a time, and clearing has only one way to drag.
@@ -82,6 +103,11 @@ func show_shapes(mode: String, what: String, shape: String) -> void:
 	_shapes.get_child(1).visible = mode == Hands.DRAWING
 	for i in 3:
 		_shapes.get_child(i).is_main = shape == [Drafting.PAINT, Drafting.LINE, Drafting.AREA][i] or mode == Hands.TAKING_DOWN and i == 2 and shape == Drafting.LINE
+
+
+# Moves the clock over, so the build menu doesn't cover it.
+func make_way(x: float) -> void:
+	_clock.position.x = MARGIN + x
 
 
 # Where the corner is, so nothing else goes there.

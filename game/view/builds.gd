@@ -13,6 +13,9 @@ const ICON_SIZE := 0.56
 # Lamps that can light the ground at once, nearest me first. More than that and the rest only glow.
 const MOST_LIGHTS := 12
 
+# The one I'm moving, which is drawn where it's going instead.
+var lifted := 0
+
 var _builds := {}
 # {id: {node, shape, inside, build, joins, pop, lights}}
 var _drawn := {}
@@ -37,10 +40,11 @@ func show_all(builds: Dictionary) -> void:
 	paths_changed.emit(_paths)
 
 
-# One has been put up, changed or taken away.
+# One has been put up, moved, changed or taken away.
 func change(id: int) -> void:
 	var before: Dictionary = _drawn[id].build if _drawn.has(id) else {}
-	if not _builds.has(id):
+	var has_moved: bool = not before.is_empty() and _builds.has(id) and (_builds[id].cell != before.cell or _builds[id].turn != before.turn)
+	if not _builds.has(id) or has_moved:
 		if _drawn.has(id):
 			_drawn[id].node.queue_free()
 			_drawn.erase(id)
@@ -50,7 +54,9 @@ func change(id: int) -> void:
 			if before.what in BuildLook.PATHS and _paths.erase(before.cell):
 				paths_changed.emit(_paths)
 			_join_up_around(before)
-		return
+		if not has_moved:
+			return
+		before = {}
 	var build: Dictionary = _builds[id]
 	if before.is_empty():
 		if build.what in BuildLook.JOINED:
@@ -79,6 +85,8 @@ func tap(id: int) -> void:
 func step(seconds: float, hour: float, lamps: float, me: Vector2) -> void:
 	var is_fire_time := hour >= FIRE_FROM or hour < FIRE_TO
 	var lit := []
+	for id in _drawn:
+		_drawn[id].node.visible = id != lifted
 	for one in _drawn.values():
 		if one.pop > 0.0:
 			one.pop = maxf(one.pop - seconds, 0.0)

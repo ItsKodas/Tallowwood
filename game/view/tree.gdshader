@@ -4,6 +4,7 @@ render_mode diffuse_lambert, specular_disabled;
 // Like block.gdshader, for trees. Their leaves go first, and their trunks only right around someone.
 #include "block.gdshaderinc"
 #include "thin.gdshaderinc"
+#include "indoors.gdshaderinc"
 
 varying vec3 spot;
 varying flat vec2 start;
@@ -17,7 +18,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && hidden_count > 0 && is_gone(floor(FRAGCOORD.xy) - start, gone_here(COLOR.rgb, spot, all_over))) {
+	if (is_indoors(spot) || !IN_SHADOW_PASS && hidden_count > 0 && is_gone(floor(FRAGCOORD.xy) - start, gone_here(COLOR.rgb, spot, all_over))) {
 		discard;
 	}
 	ALBEDO = COLOR.rgb;

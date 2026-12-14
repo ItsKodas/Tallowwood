@@ -1,7 +1,7 @@
 class_name Overlay
 extends Control
 
-# Words right on the world: names, what I just got, what someone paid, and who's asleep.
+# Words right on the world: names, what I just got, what someone paid, what a workbench is making, and who's asleep.
 
 const RISE := 34.0
 const SECONDS := 1.5
@@ -10,6 +10,9 @@ const STACKED := 15.0
 const ZED_SECONDS := 1.6
 const NOTE_OFF := Vector2(18.0, 14.0)
 const NOTE_WIDTH := 300.0
+# Over a workbench.
+const BAR := Vector2(46.0, 5.0)
+const BENCH_HIGH := 2.0
 
 # For beside the pointer, or "".
 var note := ""
@@ -62,6 +65,7 @@ func _draw() -> void:
 			brush.words("z".repeat(zeds), at - Vector2(0.0, 26.0))
 		if shows_all and (player != Session.me or Input.is_action_pressed("show_names")):
 			brush.words(player, at - Vector2(0.0, 8.0), Brush.WORDS - 1, PlainLook.PEOPLE[person.look.color].lightened(0.35))
+	_draw_benches(brush)
 	for one in _floating:
 		var gone: float = 1.0 - one.left / SECONDS
 		var at := _main.screen.on_screen(Vector3(one.at.x, 1.0, one.at.y)) - Vector2(0.0, RISE * (1.0 - pow(1.0 - gone, 2.0)) + one.up)
@@ -71,3 +75,19 @@ func _draw() -> void:
 	if note != "":
 		var room := Brush.note_size(note, NOTE_WIDTH)
 		brush.note(note, Rect2((pointer + NOTE_OFF).min(size - room).round(), room))
+
+
+# What each one's making and how far along it is, or what's waiting to be taken away.
+func _draw_benches(brush: Brush) -> void:
+	for who in Session.state.work:
+		if not who is int or not Session.state.builds.has(who):
+			continue
+		var work: Dictionary = Session.state.work[who]
+		var middle := Plot.middle(Plot.area(Session.state.builds[who]))
+		var at := _main.screen.on_screen(Vector3(middle.x, BENCH_HIGH, middle.y))
+		var is_going := Making.is_going(Session.state, who)
+		var item: String = work.jobs[0].item if is_going else work.ready.keys()[0]
+		var parts := [{"icon": item}, {"words": str(work.jobs[0].many * Things.RECIPES[item].gives) if is_going else "%d ready" % work.ready[item]}]
+		brush.line(parts, (at - brush.line_size(parts) * Vector2(0.5, 1.0)).round())
+		if is_going:
+			WorkBar.paint(self, Rect2((at + Vector2(-BAR.x / 2.0, 3.0)).round(), BAR), Making.share(work))

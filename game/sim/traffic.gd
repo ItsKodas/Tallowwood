@@ -274,6 +274,13 @@ func _head_back(shopper: Dictionary) -> void:
 	shopper.is_stuck = way == null
 
 
+# Storage has gone somewhere else, so whoever's on the way to it goes there instead.
+func has_moved(id: int) -> void:
+	for shopper in shoppers:
+		if shopper.doing == "in" and shopper.from == id:
+			_look_again(shopper)
+
+
 # Something's been built across the way. Round it, if they can still get there.
 func _look_again(shopper: Dictionary) -> void:
 	var builds: Dictionary = _home().state.builds

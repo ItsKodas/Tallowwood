@@ -1,0 +1,304 @@
+class_name Making
+extends RefCounted
+
+# Crafting. What it takes goes in when it's asked for, and it's made one lot at a time while everyone does something else: by
+# hand wherever they are, or at a workbench that carries on alone. The host's only, apart from what's static.
+#
+# state.work is {who: {jobs: [{item, many, by}], ready: {item: many}, left}}. who is a person's name, for what they make by hand,
+# or a workbench's number. left is how many seconds the one being made now still takes. ready is what's made but has nowhere to go.
+
+const MOST_AT_ONCE := 1000
+# How many lots can be waiting, so neither is a place to hide goods.
+const BENCH_HOLDS := 100
+const HANDS_HOLD := 20
+# A bench stops with this many waiting to be taken away. Hands stop with any.
+const BENCH_PILES_UP := 40
+const LOOKS_FOR_ROOM_EVERY := 0.5
+
+const ENOUGH := "That's plenty to be going on with."
+const MADE_AT_BENCH := "That takes a workbench."
+
+var _land: WeakRef
+var _until_look := 0.0
+
+
+func _init(land: Homestead) -> void:
+	_land = weakref(land)
+
+
+func _home() -> Homestead:
+	return _land.get_ref()
+
+
+# What anyone can ask about it.
+
+static func is_by_hand(item: String) -> bool:
+	return Things.RECIPES[item].get("by_hand", false)
+
+
+static func job_for(state: Dictionary, who: Variant, item: String) -> Dictionary:
+	for job in state.work.get(who, {}).get("jobs", []):
+		if job.item == item:
+			return job
+	return {}
+
+
+# Whether it's getting on with it, and not waiting for room or for whoever's making it to come back.
+static func is_going(state: Dictionary, who: Variant) -> bool:
+	var work: Dictionary = state.work.get(who, {})
+	if work.is_empty() or work.jobs.is_empty() or who is String and not state.people[who].here:
+		return false
+	return not _is_full(who, work)
+
+
+static func _is_full(who: Variant, work: Dictionary) -> bool:
+	return total(work.ready) >= (1 if who is String else BENCH_PILES_UP)
+
+
+# How far along the one being made now is, from 0 to 1.
+static func share(work: Dictionary) -> float:
+	return 0.0 if work.jobs.is_empty() else clampf(1.0 - work.left / Things.RECIPES[work.jobs[0].item].seconds, 0.0, 1.0)
+
+
+static func total(goods: Dictionary) -> int:
+	return goods.values().reduce(func(sum, many): return sum + many, 0)
+
+
+# On everyone else's PC, so what they see keeps moving between the host's messages.
+static func run_down(state: Dictionary, seconds: float) -> void:
+	for who in state.work:
+		if is_going(state, who):
+			state.work[who].left = maxf(state.work[who].left - seconds, 0.0)
+
+
+static func is_sound(state: Dictionary) -> bool:
+	var work: Variant = state.get("work", {})
+	if not work is Dictionary:
+		return false
+	for who in work:
+		var one: Variant = work[who]
+		if not (who is String and state.people.has(who) or who is int and state.builds.has(who)) or not one is Dictionary:
+			return false
+		if not one.get("jobs") is Array or not one.get("ready") is Dictionary or not one.get("left") is float:
+			return false
+		if not one.jobs.all(func(job): return job is Dictionary and Things.RECIPES.has(job.get("item")) and job.get("many") is int and job.many > 0 and job.get("by") is String):
+			return false
+		if not one.ready.keys().all(func(item): return Things.ITEMS.has(item) and one.ready[item] is int):
+			return false
+	return true
+
+
+# What people ask for. id is the workbench's, or 0 for by hand. Each gives "" if it's done, or why not.
+
+# This many times over, or as many as there's goods for.
+func make(name: String, id: int, item: String, many: int) -> String:
+	var state := _home().state
+	if not Things.RECIPES.has(item) or many < 1 or many > MOST_AT_ONCE:
+		return Homestead.NONSENSE
+	if is_by_hand(item) != (id == 0):
+		return MADE_AT_BENCH if id == 0 else Homestead.NONSENSE
+	var off := _why_not_at(name, id)
+	if off != "":
+		return off
+	var recipe: Dictionary = Things.RECIPES[item]
+	var pockets := _pockets(name, id)
+	var enough: int = recipe.takes.keys().map(func(one): return pockets.count(one) / recipe.takes[one]).min()
+	if enough == 0:
+		return Carpentry.still_needs(recipe.takes, pockets.count)
+	var work := _work(_who(name, id))
+	var room: int = (HANDS_HOLD if id == 0 else BENCH_HOLDS) - work.jobs.reduce(func(sum, job): return sum + job.many, 0)
+	if room <= 0:
+		return ENOUGH
+	many = mini(many, mini(enough, room))
+	pockets.take(_times(recipe.takes, many))
+	if work.jobs.is_empty():
+		work.left = recipe.seconds
+	var same: Array = work.jobs.filter(func(job): return job.item == item)
+	if same.is_empty():
+		work.jobs.append({"item": item, "many": many, "by": name})
+	else:
+		same[0].merge({"many": same[0].many + many, "by": name}, true)
+	pockets.keep()
+	_put(_who(name, id), work)
+	_home().change({"do": "started", "by": name, "id": id, "item": item})
+	return ""
+
+
+# Gives back what went into the ones that aren't made yet.
+func stop(name: String, id: int, item: String) -> String:
+	var off := _why_not_at(name, id)
+	if off != "":
+		return off
+	var work := _work(_who(name, id))
+	var same: Array = work.jobs.filter(func(job): return job.item == item)
+	if same.is_empty():
+		return Homestead.GONE
+	var pockets := _pockets(name, id)
+	if not pockets.give(_times(Things.RECIPES[item].takes, same[0].many)):
+		return Homestead.NO_ROOM
+	var was_first: bool = work.jobs[0] == same[0]
+	work.jobs.erase(same[0])
+	if was_first:
+		work.left = _first_takes(work)
+	pockets.keep()
+	_put(_who(name, id), work)
+	return ""
+
+
+# Takes what's ready off a workbench, or as much as there's room for.
+func collect(name: String, id: int) -> String:
+	var off := _why_not_at(name, id)
+	if off != "":
+		return off
+	var work := _work(_who(name, id))
+	if work.ready.is_empty():
+		return Homestead.GONE
+	var pockets := _pockets(name, id)
+	var over := pockets.give_what_fits(work.ready)
+	if over == work.ready:
+		return Homestead.NO_ROOM
+	work.ready = over
+	pockets.keep()
+	_put(_who(name, id), work)
+	return ""
+
+
+func _why_not_at(name: String, id: int) -> String:
+	if id == 0:
+		return ""
+	var land := _home()
+	if not land.state.builds.has(id) or not Things.BUILDS[land.state.builds[id].what].get("makes", false) or land.state.builds[id].left > 0:
+		return Homestead.GONE
+	return land.why_not_reach(name, land.state.builds[id])
+
+
+static func _who(name: String, id: int) -> Variant:
+	return name if id == 0 else id
+
+
+# The bench uses what's near it and not what's near them, because that's what its panel counts.
+func _pockets(name: String, id: int) -> Pockets:
+	return Pockets.new(_home(), name, 0, null if id == 0 else Plot.middle(Plot.area(_home().state.builds[id])))
+
+
+# A copy to change, and _put puts it back.
+func _work(who: Variant) -> Dictionary:
+	return _home().state.work.get(who, {"jobs": [], "ready": {}, "left": 0.0}).duplicate(true)
+
+
+func _put(who: Variant, work: Dictionary) -> void:
+	_home().change({"do": "work", "who": who, "work": null if work.jobs.is_empty() and work.ready.is_empty() else work})
+
+
+static func _first_takes(work: Dictionary) -> float:
+	return 0.0 if work.jobs.is_empty() else Things.RECIPES[work.jobs[0].item].seconds
+
+
+static func _times(goods: Dictionary, many: int) -> Dictionary:
+	var out := {}
+	for item in goods:
+		out[item] = goods[item] * many
+	return out
+
+
+# Everything that's in there, made or not.
+func inside(who: Variant) -> Dictionary:
+	var work := _work(who)
+	var out: Dictionary = work.ready
+	for job in work.jobs:
+		var takes := _times(Things.RECIPES[job.item].takes, job.many)
+		for item in takes:
+			out[item] = out.get(item, 0) + takes[item]
+	return out
+
+
+func forget(who: Variant) -> void:
+	if _home().state.work.has(who):
+		_home().change({"do": "work", "who": who, "work": null})
+
+
+# Someone's leaving, so they take back what they were making things out of. If there's no room, it waits until they're back.
+func put_away(name: String) -> void:
+	var goods := inside(name)
+	var bar: Array = _home().state.people[name].bar.duplicate(true)
+	if goods.is_empty() or not Bag.fits(bar, goods):
+		return
+	for item in goods:
+		Bag.put(bar, item, goods[item])
+	forget(name)
+	_home().set_person(name, {"bar": bar})
+
+
+# Time.
+
+func step(seconds: float) -> void:
+	var state := _home().state
+	_until_look -= seconds
+	var is_looking := _until_look <= 0.0
+	if is_looking:
+		_until_look = LOOKS_FOR_ROOM_EVERY
+	for who in state.work.keys():
+		if is_looking and not state.work[who].ready.is_empty() and (who is int or state.people[who].here):
+			_find_room(who)
+		if not is_going(state, who):
+			continue
+		# Not sent to anyone, because their own runs down too.
+		var work: Dictionary = state.work[who]
+		work.left -= seconds
+		if work.left <= 0.0:
+			var each: float = Things.RECIPES[work.jobs[0].item].seconds
+			_finish(who, 1 + floori(-work.left / each))
+
+
+# The night's long enough for all of it.
+func finish_all() -> void:
+	for who in _home().state.work.keys():
+		while is_going(_home().state, who):
+			_finish(who, _home().state.work[who].jobs[0].many)
+
+
+# So many lots of the first job are done.
+func _finish(who: Variant, lots: int) -> void:
+	var work := _work(who)
+	var job: Dictionary = work.jobs[0]
+	var recipe: Dictionary = Things.RECIPES[job.item]
+	lots = mini(lots, job.many)
+	job.many -= lots
+	work.left += lots * recipe.seconds
+	var made: int = lots * recipe.gives
+	work.ready[job.item] = work.ready.get(job.item, 0) + made
+	if job.many == 0:
+		work.jobs.pop_front()
+		work.left = _first_takes(work)
+	_put(who, work)
+	_find_room(who)
+	_home().change({"do": "made", "who": who, "by": job.by, "item": job.item, "many": made, "is_last": job.many == 0})
+
+
+# By hand it goes where anything picked up does. From a bench it goes into storage near it.
+func _find_room(who: Variant) -> void:
+	var land := _home()
+	var work := _work(who)
+	var over := {}
+	if who is String:
+		var pockets := Pockets.new(land, who)
+		over = pockets.give_what_fits(work.ready)
+		if over != work.ready:
+			pockets.keep()
+	else:
+		for item in work.ready:
+			var left: int = work.ready[item]
+			for id in Homestead.storage_near(land.state, Plot.middle(Plot.area(land.state.builds[who])), Homestead.USES_STORAGE_WITHIN):
+				var build: Dictionary = land.state.builds[id]
+				if left == 0 or Things.is_loose(build.what) or not Homestead.takes(build.what, item):
+					continue
+				var slots: Array = build.slots.duplicate(true)
+				var still := Bag.put(slots, item, left)
+				if still != left:
+					land.set_build(id, {"slots": slots})
+					left = still
+			if left > 0:
+				over[item] = left
+	if over != work.ready:
+		work.ready = over
+		_put(who, work)

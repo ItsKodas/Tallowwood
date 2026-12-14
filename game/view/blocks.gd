@@ -45,6 +45,15 @@ static func fine() -> ShaderMaterial:
 	return keep("fine", _shaded.bind(preload("res://view/fine.gdshader")))
 
 
+# The same two for what grows or lies about on the land, which stops at walls. See indoors.gdshaderinc.
+static func wild() -> ShaderMaterial:
+	return keep("wild", _shaded.bind(preload("res://view/block.gdshader")))
+
+
+static func wild_fine() -> ShaderMaterial:
+	return keep("wild fine", _shaded.bind(preload("res://view/fine.gdshader")))
+
+
 # For things that shine by themselves, whatever the light.
 static func bright() -> StandardMaterial3D:
 	return keep("bright", _shining)
@@ -52,7 +61,7 @@ static func bright() -> StandardMaterial3D:
 
 # How bright every lamp and window is, from 0 to 1.
 static func light_lamps(brightness: float) -> void:
-	for material in [matte(), vivid(), person(), fine()] + WildLook.THINS.keys().map(tree):
+	for material in [matte(), vivid(), person(), fine(), wild(), wild_fine()] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("lamps", brightness)
 
 
@@ -65,9 +74,15 @@ static func picked() -> ShaderMaterial:
 static func go_thin(people: Array) -> void:
 	var hidden := PackedVector4Array(people)
 	hidden.resize(Session.MOST_PLAYERS)
-	for material in [matte(), vivid(), picked()] + WildLook.THINS.keys().map(tree):
+	for material in [matte(), vivid(), picked(), wild()] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("hidden", hidden)
 		material.set_shader_parameter("hidden_count", mini(people.size(), Session.MOST_PLAYERS))
+
+
+# floors has a white pixel for every tile that's walled in.
+static func keep_plants_out(floors: Texture2D) -> void:
+	for material in [wild(), wild_fine(), picked()] + WildLook.THINS.keys().map(tree):
+		material.set_shader_parameter("floors", floors)
 
 
 static func _shaded(shader: Shader, lift := 0.13) -> ShaderMaterial:

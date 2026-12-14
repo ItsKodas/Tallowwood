@@ -32,11 +32,14 @@ const GOODS := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
 # What can go in storage.
 const STORABLE := GOODS + ["planks", "bricks"]
 
-# What a workbench makes, and from what.
+# What can be made, from what, and how long each lot takes. The rest need a workbench. None of them is worth more on the sign
+# than what went into it.
 const RECIPES := {
-	"planks": {"takes": {"wood": 1}, "gives": 2},
-	"bricks": {"takes": {"stone": 1}, "gives": 3},
-	"wood": {"takes": {"planks": 2}, "gives": 1},
+	"sticks": {"takes": {"wood": 1}, "gives": 2, "seconds": 1.0, "by_hand": true},
+	"gravel": {"takes": {"stone": 2}, "gives": 3, "seconds": 2.0, "by_hand": true},
+	"planks": {"takes": {"wood": 1}, "gives": 2, "seconds": 1.5},
+	"bricks": {"takes": {"stone": 1}, "gives": 3, "seconds": 2.0},
+	"wood": {"takes": {"planks": 2}, "gives": 1, "seconds": 1.0},
 }
 
 # tools are the ones that work on it, best first. is_solid means nobody walks through it.
@@ -70,7 +73,7 @@ const BUILDS := {
 	"shelves": {"name": "Shelves", "in": "Storage", "cost": {"wood": 12, "sticks": 4}, "hits": 5, "size": Vector2i(2, 1), "slots": 8,
 		"about": "Eight stacks of anything."},
 	"sign": {"name": "Road sign", "in": "Selling", "cost": {"wood": 5, "sticks": 2}, "hits": 4, "size": Vector2i(2, 1), "by_road": true,
-		"about": "Says what you're selling, so drivers stop. Goes beside the highway."},
+		"about": "Goes beside the highway, so drivers stop."},
 	"swag": {"name": "Swag", "in": "Sleeping", "cost": {"grass": 8, "sticks": 2}, "hits": 2, "size": Vector2i(1, 2), "is_solid": false, "is_bed": true, "sore_until": Day.SORE_AFTER_SWAG,
 		"about": "A bedroll for one. Better than the ground."},
 	"bed": {"name": "Bed", "in": "Sleeping", "cost": {"wood": 8, "grass": 12}, "hits": 4, "size": Vector2i(1, 2), "is_bed": true,
@@ -108,7 +111,7 @@ const PIECES := {
 	"stone_wall": {"name": "Stone wall", "cost": {"bricks": 2}, "is_floor": false, "stops": true,
 		"about": "Solid, on any edge of a floor."},
 	"door": {"name": "Door", "cost": {"planks": 3}, "is_floor": false, "stops": false,
-		"about": "Opens by itself, for anyone. Can replace a wall."},
+		"about": "Opens by itself. Can replace a wall."},
 }
 
 

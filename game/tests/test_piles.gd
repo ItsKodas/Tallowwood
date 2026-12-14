@@ -93,4 +93,3 @@ func test_goods_on_the_ground_count_for_what_to_do_next(t):
 	t.ok("crate" in before, before)
 	drop(HERE, 20)
 	t.eq(says.call(), before)
-	t.ok("hammer away" in " ".join(Guide.next(land.state, true).filter(func(part): return part.has("words")).map(func(part): return part.words)), "not from the buildings menu")

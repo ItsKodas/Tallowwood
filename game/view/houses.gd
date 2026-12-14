@@ -17,21 +17,29 @@ var _is_old := false
 # The floor I'm standing on, and the building it's part of.
 var _my_cell := Vector2i(-99, -99)
 var _my_building := {}
+var _has_new_walls := false
+# Where plants aren't drawn.
+var _indoors := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
+var _indoors_picture := ImageTexture.create_from_image(_indoors)
 
 
 func show_all(state: Dictionary) -> void:
 	_state = state
 	_my_cell = Vector2i(-99, -99)
 	_my_building = {}
-	_is_old = true
+	change()
 
 
 func change() -> void:
 	_is_old = true
+	_has_new_walls = true
 
 
 # Once a frame. people is where everyone is who could open a door.
 func step(seconds: float, me: Vector2, people: Array) -> void:
+	if _has_new_walls:
+		_has_new_walls = false
+		_show_indoors()
 	var cell := Vector2i(me.floor())
 	if _is_old or cell != _my_cell:
 		_my_cell = cell
@@ -48,6 +56,24 @@ func step(seconds: float, me: Vector2, people: Array) -> void:
 		var wants := 1.0 if people.any(func(spot): return spot.distance_to(middle) < OPENS_WITHIN) else 0.0
 		door.open = lerpf(door.open, wants, 1.0 - exp(-SWING_SPEED * seconds))
 		door.hinge.rotation.y = door.turn + OPEN * door.open
+
+
+func _show_indoors() -> void:
+	_indoors.fill(Color.BLACK)
+	for cell in indoors(_state):
+		_indoors.set_pixelv(cell, Color.WHITE)
+	_indoors_picture.update(_indoors)
+	Blocks.keep_plants_out(_indoors_picture)
+
+
+# Every floor of a building that has a wall anywhere, as {cell: true}. Plants can hang over a bare floor.
+static func indoors(state: Dictionary) -> Dictionary:
+	var out := {}
+	for edge in state.walls:
+		for cell in Edges.sides(edge):
+			if not out.has(cell):
+				out.merge(building_of(state, cell))
+	return out
 
 
 # Every floor that joins up with this one, as {cell: true}, or {} if there isn't one here.

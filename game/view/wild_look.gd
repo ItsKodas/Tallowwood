@@ -21,7 +21,7 @@ const THINS := {"gum": {"low": 3.4, "high": 4.3, "wide": 1.9}, "wattle": {"low":
 
 
 static func material(what: String) -> Material:
-	return Blocks.fine() if what in FINE else Blocks.tree(what) if THINS.has(what) else Blocks.matte()
+	return Blocks.wild_fine() if what in FINE else Blocks.tree(what) if THINS.has(what) else Blocks.wild()
 
 
 static func mesh(what: String, variant: int) -> Mesh:
