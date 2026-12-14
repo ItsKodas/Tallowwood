@@ -311,9 +311,9 @@ func before(spot: Vector2) -> Array:
 		for side in [Vector2i.UP, Vector2i.LEFT]:
 			var edge: Vector2i = Edges.of_cell(cell) + side
 			if _state.walls.has(edge):
-				out.append([PieceLook.mesh(_state.walls[edge].what, is_low(edge), _joins(edge, _state.walls[edge].what)), PieceLook.standing(edge)])
+				out.append([PieceLook.mesh(_state.walls[edge].what, is_low(edge), _joins(edge, _state.walls[edge].what)), PieceLook.standing(edge), _state.walls[edge].what == "door"])
 				if _state.walls[edge].what == "door" and _doors.has(edge):
-					out.append([_doors[edge].hinge.mesh, _doors[edge].hinge.transform])
+					out.append([_doors[edge].hinge.mesh, _doors[edge].hinge.transform, true])
 	for roof in _roofs if inside.is_empty() else []:
 		if roof.cells.keys().any(func(cell): return Hiding.could_cover(Vector2(cell) + Vector2.ONE * 0.5, spot)):
 			out.append([roof.top, Transform3D.IDENTITY])

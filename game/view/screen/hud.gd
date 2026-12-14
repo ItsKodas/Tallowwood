@@ -81,6 +81,7 @@ func show_state(state: Dictionary, me: String, slot: int, has_hammer_out: bool) 
 	# Every time, because the window may have changed too.
 	_clock.reset_size()
 	_show_making(state, me)
+	_lift_pages()
 	bar.slots = state.people[me].bar
 	bar.chosen = -1 if has_hammer_out else slot
 	hammer.slots = [{"item": Things.HAMMER, "count": 1}]
@@ -94,6 +95,15 @@ func show_state(state: Dictionary, me: String, slot: int, has_hammer_out: bool) 
 		_sleep.parts = [{"icon": "bed"}, {"words": words}, {"key": "Z"}]
 	if _clock.is_main != is_late:
 		_clock.is_main = is_late
+
+
+# Over the end of the hotbar if the window's too narrow for both.
+func _lift_pages() -> void:
+	var ends := (size.x + bar.size.x + hammer.size.x + 14.0) / 2.0
+	var up := MARGIN + (bar.size.y + 8.0 if ends + 8.0 > size.x - MARGIN - _pages.size.x else 0.0)
+	if _pages.offset_bottom != -up:
+		_pages.offset_bottom = -up
+		_pages.offset_top = -up - _pages.size.y
 
 
 # Beside the clock, because it goes on wherever I walk.

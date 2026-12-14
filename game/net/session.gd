@@ -356,6 +356,9 @@ func _let_in(peer: int, token: String, look: Dictionary) -> String:
 	_peer_of[player] = peer
 	if not _places.has(player):
 		_places[player] = {"position": Plot.START_SPOTS[(_tokens.size() - 1) % Plot.START_SPOTS.size()], "facing": FACING_CAMERA}
+	# Nobody comes back in the middle of the road.
+	if _places[player].position.y < Plot.ROAD_EDGE:
+		_places[player].position.y = Rescue.LANDS
 	_places[player].merge({"held": "", "work": "", "position": Walking.way_out(_places[player].position, Plot.blocked(state))}, true)
 	world.arrive(player, look)
 	world.set_person(player, {"own_color": own if is_back else look.color})

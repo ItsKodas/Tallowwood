@@ -49,5 +49,7 @@ func _draw() -> void:
 	brush.picture(Icons.texture(_kind.icon), Vector2(PAD, PAD))
 	Brush.write(self, _kind.name, Vector2(_x(), PAD + Brush.line_up(Brush.WORDS + 2)), PagesPanel.INK, Brush.WORDS + 2)
 	var phone: String = _kind.phone
-	Brush.write(self, phone, Vector2(size.x - PAD - Brush.words_size(phone).x, PAD + Brush.line_up()), Color("b23a34"))
+	# The name matters more.
+	if _x() + Brush.words_size(_kind.name, -1.0, Brush.WORDS + 2).x + PAD < size.x - PAD - Brush.words_size(phone).x:
+		Brush.write(self, phone, Vector2(size.x - PAD - Brush.words_size(phone).x, PAD + Brush.line_up()), Color("b23a34"))
 	Brush.write(self, _kind.about, Vector2(_x(), _about_at() + Brush.line_up(ABOUT)), PagesPanel.FAINT_INK, ABOUT, size.x - _x() - PAD)

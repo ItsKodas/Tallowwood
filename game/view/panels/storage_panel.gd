@@ -54,9 +54,11 @@ func press_f() -> void:
 
 # As much as I've room for.
 func take_all() -> void:
-	for i in _slots.slots.size():
-		if _slots.slots[i] != null and Bag.room_for(Session.my_bar(), _slots.slots[i].item) > 0:
-			Session.ask("fetch", {"id": id, "slot": i, "many": Things.STACK})
+	var full := range(_slots.slots.size()).filter(func(i): return _slots.slots[i] != null)
+	var fits := full.filter(func(i): return Bag.room_for(Session.my_bar(), _slots.slots[i].item) > 0)
+	# If nothing fits, asking for one of them says why.
+	for i in full.slice(0, 1) if fits.is_empty() else fits:
+		Session.ask("fetch", {"id": id, "slot": i, "many": Things.STACK})
 
 
 # Someone may have just taken it down.

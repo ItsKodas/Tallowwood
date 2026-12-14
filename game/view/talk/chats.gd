@@ -28,10 +28,12 @@ const CALL_OUTS := [
 ]
 const PAID := "It's $%d for the call-out."
 const FREE := "No charge for this one."
+const ON_US := "Second time today, so this one's on us."
 
 
-static func call_out(which: int, paid: int) -> Array:
-	return CALL_OUTS[which % CALL_OUTS.size()].map(func(line): return line.merged({"says": line.says.replace("{paid}", PAID % paid if paid > 0 else FREE)}, true))
+static func call_out(which: int, paid: int, is_again := false) -> Array:
+	var bill := PAID % paid if paid > 0 else ON_US if is_again else FREE
+	return CALL_OUTS[which % CALL_OUTS.size()].map(func(line): return line.merged({"says": line.says.replace("{paid}", bill)}, true))
 
 
 # One for each on the wheel. I start it, looking like that.

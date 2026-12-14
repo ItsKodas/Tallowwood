@@ -45,6 +45,12 @@ func _ready() -> void:
 	_write()
 
 
+# Where it says how to go faster somewhere else.
+func hide_tips() -> void:
+	for part in get_children():
+		part.tooltip_text = ""
+
+
 # What everyone has it as. Not while I'm changing it, nor before they've heard what I changed it to.
 func show_many(wanted: int) -> void:
 	_theirs = wanted

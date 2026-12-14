@@ -241,6 +241,8 @@ func take_changes() -> Array[Dictionary]:
 # People.
 
 func arrive(name: String, look: Dictionary) -> void:
+	# They may be back before it was known that they'd gone, while they were out cold.
+	rescue.forget(name)
 	var person: Dictionary = state.people.get(name, {"bar": Bag.starting_bar(), "sore_until": 0.0}).duplicate(true)
 	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "out": {}, "here": true}, true)
 	var was_here: bool = state.people.get(name, {}).get("here", false)
@@ -301,9 +303,9 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"swing":
 			return _swing(name, args.slot, args.cells) if _are(args, {"slot": TYPE_INT, "cells": TYPE_ARRAY}) else NONSENSE
 		"tend":
-			return farming.tend(name, args.cell, args.slot) if _are(args, {"cell": TYPE_VECTOR2I, "slot": TYPE_INT}) else NONSENSE
+			return farming.tend(name, args.cell, args.slot, str(args.get("does", ""))) if _are(args, {"cell": TYPE_VECTOR2I, "slot": TYPE_INT}) else NONSENSE
 		"clear_soil":
-			return farming.clear(name, args.cell) if _are(args, {"cell": TYPE_VECTOR2I}) else NONSENSE
+			return farming.clear(name, args.cell, str(args.get("what", Farming.ANYTHING))) if _are(args, {"cell": TYPE_VECTOR2I}) else NONSENSE
 		"order":
 			return orders.order(name, args.from, args.goods, args.way) if _are(args, {"from": TYPE_STRING, "goods": TYPE_DICTIONARY, "way": TYPE_STRING}) else NONSENSE
 		"cancel_order":

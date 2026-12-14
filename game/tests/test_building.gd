@@ -416,3 +416,22 @@ func test_no_starting_through_a_wall(t):
 	land.request(SAM, "want", {"what": "crate", "cell": Vector2i(23, 4), "turn": 0})
 	raise("timber_wall", Edges.between(Vector2i(22, 4), Vector2i(23, 4)))
 	t.eq([land.request(SAM, "start", {"id": land.state.wanted.keys()[0]}), bar_count(SAM, "wood")], [Homestead.BEHIND_WALL, 20], "and nothing's spent")
+
+
+func test_glass_over_a_gap(t):
+	begin()
+	land.change({"do": "piece", "at": wall, "piece": {"what": "timber_window", "drew": SAM, "built": SAM}})
+	var bar := Bag.empty(Things.BAR)
+	Bag.put(bar, "planks", 2)
+	land.set_person(SAM, {"bar": bar})
+	t.eq(draw("timber_glass_window", wall), "", "right over the gap")
+	hit(wall)
+	t.eq(land.state.walls[wall].what, "timber_window", "not without glass")
+	bar = land.state.people[SAM].bar.duplicate(true)
+	Bag.put(bar, "glass", 1)
+	land.set_person(SAM, {"bar": bar})
+	for i in 6:
+		hit(wall)
+	t.eq(land.state.walls[wall].what, "timber_glass_window", "")
+	t.eq(Bag.count(land.state.people[SAM].bar, "glass"), 0, "that took the glass")
+	t.ok(Plot.blocked(land.state).edges.has(wall), "and nobody climbs through")

@@ -25,13 +25,16 @@ const STRAIGHT_OUT := 0.5
 # Nobody pulls out with someone this close behind, or this close in front, from bumper to bumper.
 const LOOKS_BACK := 18.5
 const LOOKS_AHEAD := 6.5
+# An ambulance goes as soon as there's half that, and everyone lets it in.
+const PUSHES_IN := 0.5
 # This far through changing lanes, it's clear of whoever's parked.
 const CLEAR_AFTER := 0.62
 const IN_A_HURRY := 0.6
 const HALF_WIDE := 0.75
 const ROOM_TO_STAND := 0.4
-# How many things they might stop for, out of what's gathered and again out of what's grown, so selling both never means
-# selling less of either.
+const ONTO_THE_GRASS := 0.6
+# How many things they might stop for, out of what's gathered and again out of what's grown. Each only buys one of them, so selling
+# both means more of them stop, not that they spend more.
 const WANTS := 2
 # How long a truck stands there before and after its pallet's down, and how far off it picks where to stop.
 const UNLOADS := Vector2(1.6, 1.4)
@@ -120,8 +123,9 @@ func _think_about_unloading(vehicle: Dictionary) -> void:
 		return
 	var orders := _home().orders
 	var spots := spots_for(vehicle, by)
+	var room := orders.room()
 	for spot in spots:
-		if not orders.place_by(spot).is_empty():
+		if not orders.place_by(spot, room).is_empty():
 			vehicle.merge({"doing": PULLING_IN, "spot": spot, "wait": UNLOADS.x}, true)
 			return
 	orders.put_off(vehicle.order, Orders.NO_PARKING if spots.is_empty() else Orders.NO_ROOM_FOR_IT)
@@ -192,7 +196,8 @@ static func across(kind: String, way: float, doing: int, spot: float, x: float) 
 func _room_ahead(vehicle: Dictionary) -> float:
 	var room := 99.0
 	for other in vehicles:
-		if other.id != vehicle.id and absf(other.y - vehicle.y) < 1.2 and not (vehicle.doing in [PULLING_IN, LEAVING] and _is_waiting(other) and other.doing != DRIVING):
+		var is_let_in: bool = other.kind == "ambulance" and other.doing == LEAVING and other.speed > 0.0 and vehicle.way < 0
+		if other.id != vehicle.id and (absf(other.y - vehicle.y) < 1.2 or is_let_in) and not (vehicle.doing in [PULLING_IN, LEAVING] and _is_waiting(other) and other.doing != DRIVING):
 			var ahead: float = (other.x - vehicle.x) * vehicle.way
 			if ahead > 0.0:
 				room = minf(room, ahead - (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0)
@@ -205,9 +210,10 @@ static func _is_waiting(vehicle: Dictionary) -> bool:
 
 # Anyone else who's waiting to pull out lets the first one go.
 func _can_pull_out(vehicle: Dictionary) -> bool:
+	var share := PUSHES_IN if vehicle.kind == "ambulance" else 1.0
 	return vehicles.all(func(other):
 		var halves: float = (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0
-		return other.id == vehicle.id or other.way == 1 or _is_waiting(other) or other.x < vehicle.x - LOOKS_AHEAD - halves or other.x > vehicle.x + LOOKS_BACK + halves)
+		return other.id == vehicle.id or other.way == 1 or _is_waiting(other) or other.x < vehicle.x - LOOKS_AHEAD * share - halves or other.x > vehicle.x + LOOKS_BACK * share + halves)
 
 
 static func _door_of(vehicle: Dictionary) -> Vector2:
@@ -243,9 +249,10 @@ func spots_for(vehicle: Dictionary, by: float) -> Array:
 	return out + last
 
 
+# Anywhere that it would nudge them from, which reaches a little onto the grass.
 func _has_someone_in_it(kind: String, spot: float) -> bool:
 	var half: float = LENGTHS[kind] / 2.0 + ROOM_TO_STAND
-	return _home().spots_here().any(func(at): return at.y < Plot.LAYBY + HALF_WIDE + ROOM_TO_STAND and at.x > spot - half and at.x < spot + half + ROLLS_ON[kind])
+	return _home().spots_here().any(func(at): return at.y < Plot.LAYBY + HALF_WIDE + ROOM_TO_STAND + ONTO_THE_GRASS and at.x > spot - half and at.x < spot + half + ROLLS_ON[kind])
 
 
 static func _leaves_room(other: Dictionary, vehicle: Dictionary, spot: float) -> bool:

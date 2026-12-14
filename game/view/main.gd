@@ -346,7 +346,7 @@ func _on_changed(change: Dictionary) -> void:
 				_overlay.float_up("coin", "-$%d" % change.paid, change.at)
 			if change.by == Session.me:
 				_call_outs += 1
-				start_talk(Chats.call_out(_call_outs, change.paid), false)
+				start_talk(Chats.call_out(_call_outs, change.paid, change.get("is_again", false)), false)
 			elif change.paid > 0:
 				around.news.say("%s is all right. The ambulance cost $%d" % [change.by, change.paid], 5.0)
 		"delivered":

@@ -9,6 +9,9 @@ const NOTHING_TO_PICK := "It isn't ready to pick yet."
 
 # The ones a tool does, instead of a hand.
 const DIGS := ["till", "untill"]
+const TOO_LATE := "Somebody got to that first."
+# For whoever doesn't say what they thought was growing.
+const ANYTHING := "anything"
 
 var _land: WeakRef
 
@@ -47,8 +50,8 @@ static func why_not_till(state: Dictionary, cell: Vector2i) -> String:
 	return Homestead.PLANNED if state.plans.has(Edges.of_cell(cell)) or Carpentry.is_wanted_in(state, {"what": "pile", "cell": cell, "turn": 0}) else ""
 
 
-# slot is what's in their hand.
-func tend(name: String, cell: Vector2i, slot: int) -> String:
+# slot is what's in their hand. meant is what they saw that they'd be doing, in case somebody else has been there since.
+func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 	var land := _home()
 	var bar: Array = land.state.people[name].bar.duplicate(true)
 	if slot < 0 or slot >= bar.size():
@@ -58,9 +61,12 @@ func tend(name: String, cell: Vector2i, slot: int) -> String:
 		return off
 	var item: String = "" if bar[slot] == null else bar[slot].item
 	var does := job(land.state, cell, item)
+	if meant != "" and does != meant:
+		return TOO_LATE
 	if does == "":
 		return NOTHING_TO_PICK if Garden.is_planted(land.state.soil.get(cell, {})) else why_not_till(land.state, cell)
-	if land.is_too_soon(name):
+	# Hands are as quick as whoever's clicking.
+	if does in DIGS and land.is_too_soon(name):
 		return ""
 	# Nothing there at all is grass again.
 	var soil: Variant = null if does == "untill" else Garden.BARE.duplicate()
@@ -69,7 +75,7 @@ func tend(name: String, cell: Vector2i, slot: int) -> String:
 	match does:
 		"plant":
 			what = Garden.crop_of(item)
-			soil = Garden.plant(what, land.state.day)
+			soil = Garden.plant(what, land.state.day, name)
 			Bag.take_from(bar, slot, 1)
 		"pick":
 			what = land.state.soil[cell].what
@@ -87,10 +93,12 @@ func tend(name: String, cell: Vector2i, slot: int) -> String:
 
 
 # Digs up what's growing here, or lets bare soil go back to grass. Seeds only come back on the day they went in.
-func clear(name: String, cell: Vector2i) -> String:
+func clear(name: String, cell: Vector2i, meant := ANYTHING) -> String:
 	var land := _home()
 	if not land.state.soil.has(cell):
 		return Homestead.GONE
+	if meant != ANYTHING and meant != land.state.soil[cell].what:
+		return TOO_LATE
 	var off := _why_not_at(name, cell, Homestead.BUILD_REACH)
 	if off != "":
 		return off

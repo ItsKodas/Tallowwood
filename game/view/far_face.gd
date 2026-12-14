@@ -55,6 +55,10 @@ const EYES := {
 	"glad": [["K K"], ["D D"], ["KK KK", ".. .."], [".K. .K.", "K.K K.K", "... ..."]],
 	"shut": [["D D"], ["D D"], [".. ..", "KK KK"], ["... ...", "KKK KKK", "... ..."]],
 }
+# The dark part of these is on the outside, so the two aren't close together. On a cheek that's turned this way it has to go to the
+# front, or they'd be looking behind them.
+const OUTWARDS := ["open", "bright", "half"]
+const SWAPS := 0.05
 const MOUTHS := {
 	"plain": [[], ["l"], ["LL"], ["LLL"]],
 	"smile": [[], ["L"], ["..l", "LL."], ["...L", "LLL."]],
@@ -117,7 +121,9 @@ static func _make(look: Dictionary, by: Vector3, how: Dictionary, eyes: String) 
 		for side in [-1, 1]:
 			for pair in [[BROWS[how.brows][size], BROWS_AT[size]], [EYES[eyes][size], EYES_AT[size]]]:
 				var rows: Array = pair[0].map(func(row): return row.split(" ")[0 if side < 0 else 1])
+				drawing.swaps = eyes in OUTWARDS and size in [1, 2]
 				drawing.add(rows, size, (EYE + Vector3(side * EYES_OUT[size], 0.0, 0.0)) * by, Vector3(side * 0.6, 0.0, 1.0), Vector2i(0, pair[1]), side)
+		drawing.swaps = false
 		drawing.add(NOSES[size], size, NOSE * by, Vector3.BACK, Vector2i.ZERO, 0)
 		var mouth: Array = MOUTHS[how.mouth][size]
 		drawing.add(mouth, size, MOUTH * by, Vector3.BACK, Vector2i(0, 1 - mouth.size() if size == 3 else 0), 0)
@@ -126,6 +132,8 @@ static func _make(look: Dictionary, by: Vector3, how: Dictionary, eyes: String) 
 
 # Rows of letters, as squares that far_face.gdshader puts on whole pixels.
 class _Drawing:
+	# Whether what's added next swaps its two columns over once it's turned to the side. far_face.gdshader does it.
+	var swaps := false
 	var _inks: Dictionary
 	var _spots := PackedVector3Array()
 	var _normals := PackedVector3Array()
@@ -155,7 +163,7 @@ class _Drawing:
 					_normals.append(normal.normalized())
 					_colors.append(_inks[line[column]])
 					_corners.append(corner + one)
-					_kinds.append(Vector2(size, 0.5 - side * 0.5))
+					_kinds.append(Vector2(size + (SWAPS if swaps else 0.0), 0.5 - side * 0.5))
 				_order.append_array([start, start + 1, start + 2, start, start + 2, start + 3])
 
 

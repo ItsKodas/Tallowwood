@@ -58,6 +58,8 @@ const SHOWS_SIDES_FOR := 2.0
 const CLOSER := "Walk a bit closer."
 const IM_THERE := "You're standing there."
 const LEAVE_BE_SECONDS := 0.5
+# Planting and picking by hand. Much quicker than a swing, so every click counts.
+const BY_HAND_SECONDS := 0.16
 # Plans come after trees and rocks while there's a tool for those in my hand.
 const AFTER_WILD := 100.0
 # Says that what I'm short of matters before whatever else is wrong, because it's the quickest to find out.
@@ -389,7 +391,7 @@ func usable() -> int:
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
 		var rank := [Things.is_pile(build.what), Plot.far_from(ahead, Plot.area(build))]
-		if can_use(build) and not is_seat(build) and rank[1] < Homestead.REACH and rank < least and _why_not_reach(build) == "":
+		if can_use(build) and not is_seat(build) and rank[1] < Homestead.REACH and rank < least and _houses.can_point_at(build.cell) and _why_not_reach(build) == "":
 			best = id
 			least = rank
 	return best
@@ -527,6 +529,10 @@ func _stop_working() -> void:
 	target = {}
 
 
+func _is_by_hand(tool: String) -> bool:
+	return target.has("soil") and not Farming.job(Session.state, target.soil, tool) in Farming.DIGS
+
+
 func _step_working(seconds: float) -> void:
 	var tool: String = _folks.held if Things.is_a_tool(_folks.held) else ""
 	var by_keys := Input.is_physical_key_pressed(KEY_SPACE) and _folks.keys.are_free()
@@ -574,11 +580,11 @@ func _step_working(seconds: float) -> void:
 		_swing = 1.0
 		_has_hit = false
 		_is_gathering = target.has("cell") or target.has("soil")
-		_folks.work = "hammer" if not _is_gathering else "" if target.has("soil") and not Farming.job(Session.state, target.soil, tool) in Farming.DIGS else tool
+		_folks.work = "hammer" if not _is_gathering else "" if _is_by_hand(tool) else tool
 	if _swing <= 0.0:
 		_folks.work = ""
 		return
-	_folks.pace = Homestead.swing_seconds(Session.state.people[Session.me], Session.state.hour)
+	_folks.pace = BY_HAND_SECONDS if _is_by_hand(tool) else Homestead.swing_seconds(Session.state.people[Session.me], Session.state.hour)
 	_folks.look_towards(_middle_of(target), seconds)
 	_swing -= seconds / _folks.pace
 	if not _has_hit and _swing <= 1.0 - HITS_AT:
@@ -594,7 +600,7 @@ func _step_working(seconds: float) -> void:
 			Session.ask("start", {"id": target.want})
 		elif target.has("soil"):
 			_just_hit[target.soil] = LEAVE_BE_SECONDS
-			Session.ask("tend", {"cell": target.soil, "slot": slot})
+			Session.ask("tend", {"cell": target.soil, "slot": slot, "does": Farming.job(Session.state, target.soil, _folks.held)})
 		else:
 			var cells := _swept(target.cell, tool)
 			for cell in cells:
@@ -1013,7 +1019,8 @@ func _tell_of_soil() -> String:
 		return "Click to plant" if target.get("soil") == cell and Garden.crop_of(_folks.held) != "" else ""
 	var days := Garden.days_left(soil, Session.state.day)
 	var when := "Ready to pick" if days == 0 else "Ready tomorrow" if days == 1 else "Ready in %d days" % days
-	return "%s\n%s" % [Things.ITEMS[soil.what].name, when]
+	var by: String = soil.get("by", "")
+	return "%s\n%s%s" % [Things.ITEMS[soil.what].name, when, "" if by in ["", Session.me] else "\nPlanted by %s" % by]
 
 
 # Corners around whatever I'm pointing at, so it's plain what a click would mean.
@@ -1387,7 +1394,7 @@ func _clear_soil() -> void:
 	_put_mark(Rect2i(cell, Vector2i.ONE), MARK if is_near else MARK_OFF)
 	note = CLOSER if not is_near else "Dig up the %s" % Things.ITEMS[soil.what].name.to_lower() if Garden.is_planted(soil) else "Let the grass grow back"
 	if _was_pressed:
-		Session.ask("clear_soil", {"cell": cell})
+		Session.ask("clear_soil", {"cell": cell, "what": soil.what})
 
 
 func _build_at_pointer(is_wanted: Callable, among: Dictionary = Session.state.builds) -> int:

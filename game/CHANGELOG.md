@@ -49,6 +49,10 @@ one you've got.
   them right over the gaps.
 - Daylight comes in. Sunbeams come through windows and open doors, move with the time of day and stop at whatever's in the way.
   Rooms with windows on the sunny side are brighter, and the moon gets in too.
+- Delivery trucks never put a pallet in a house, in a shut yard or across the front of your storage. If there's no room they come
+  back later, and the Yellow Pages says so.
+- Planting and picking by hand are as quick as you can click, and pointing at a crop says who planted it.
+- The ambulance only charges you once a day. Lettuces sell for $10 and tomatoes for $5.
 - Ctrl and scroll zooms.
 - Trees come down faster and leave a stump, with the last of the wood in it. Chop that out before you build there.
 - Walls near you drop down when you're inside.

@@ -7,20 +7,23 @@ extends RefCounted
 # pallet's on the ground, so nothing's lost if the day ends or the game's closed while the truck's on the road.
 
 const LOOKS_EVERY := 1.0
-# How many hours until it tries again.
+# How many hours until it tries again if there was nowhere to stop, or nowhere to put it down. After that it's once a morning.
 const COMES_BACK := 0.5
+const COMES_BACK_LATER := 2.0
 # How far from the truck a pallet can go: along the road, and back from it.
 const ALONG := 8
 const BACK := 5
+# Nearly always the first will do. Whoever's standing there is all that could be wrong with it.
+const MOST_TRIED := 12
 # Off the back of it.
 const BEHIND := 2.0
 
 const TOO_DEAR := "That's more than you have."
-const TOO_MUCH := "That's more than fits on one pallet."
-const TOO_MANY := "Wait for some of those to arrive first."
+const TOO_MUCH := "That's %d stacks. A pallet holds %d."
+const TOO_MANY := "Only %d orders can be on their way at once. Wait for one, or cancel one."
 const ON_ITS_WAY := "The truck's already on its way."
-const NO_PARKING := "The delivery truck couldn't find room to stop. It'll be back soon."
-const NO_ROOM_FOR_IT := "There was nowhere by the road to put a pallet down. Clear some space, and it'll be back soon."
+const NO_PARKING := "The delivery truck couldn't find room to stop. It'll come round again soon."
+const NO_ROOM_FOR_IT := "There was nowhere by the road to put a pallet down. Clear two tiles near the sign, and it'll try again later."
 
 var _land: WeakRef
 var _until_look := 0.0
@@ -54,9 +57,9 @@ func order(name: String, from: String, goods: Dictionary, way: String) -> String
 	if not goods.keys().all(func(item): return sells.has(item) and goods[item] is int and goods[item] > 0 and goods[item] <= Things.STACK * Pages.STACKS):
 		return Homestead.NONSENSE
 	if Pages.stacks(goods) > Pages.STACKS:
-		return TOO_MUCH
+		return TOO_MUCH % [Pages.stacks(goods), Pages.STACKS]
 	if land.state.orders.size() >= Pages.MOST_ORDERS:
-		return TOO_MANY
+		return TOO_MANY % Pages.MOST_ORDERS
 	var paid := Pages.price(from, goods) + Pages.fee(from, way)
 	if paid > land.state.money:
 		return TOO_DEAR
@@ -114,27 +117,79 @@ func call_back() -> void:
 
 func put_off(id: int, why: String) -> void:
 	var land := _home()
-	if land.state.orders.has(id):
-		_set_order(id, {"is_out": false, "due": Pages.soon(land.state, COMES_BACK)})
-		land.change({"do": "put_off", "why": why})
+	if not land.state.orders.has(id):
+		return
+	var tries: int = land.state.orders[id].get("tries", 0)
+	var is_full := why == NO_ROOM_FOR_IT
+	var due := Pages.first_thing(land.state) if is_full and tries > 0 else Pages.soon(land.state, COMES_BACK_LATER if is_full else COMES_BACK)
+	_set_order(id, {"is_out": false, "due": due, "tries": tries + int(is_full)})
+	land.change({"do": "put_off", "why": why})
 
 
 func _set_order(id: int, fields: Dictionary) -> void:
 	_home().change({"do": "order", "id": id, "order": _home().state.orders[id].merged(fields, true)})
 
 
-# Where a pallet could go if the truck stopped here, as a build, or {}.
-func place_by(x: float) -> Dictionary:
+# The tiles by the road with room on them that can be walked to, and whether each is out of the way of everything people use.
+# Found once for everywhere the truck could stop, because it means going through every build there is.
+func room() -> Dictionary:
+	var land := _home()
+	var state := land.state
+	var strip := Rect2i(0, 0, Plot.SIZE.x, BACK)
+	var out := {}
+	for cell in _walked_to(land.in_the_way()):
+		if strip.has_point(cell) and not (state.wild.has(cell) or state.soil.has(cell) or state.floors.has(cell) or state.roofs.has(cell) or state.plans.has(Edges.of_cell(cell))):
+			out[cell] = true
+	for build in state.builds.values() + state.wanted.values():
+		if Plot.area(build).position.y > BACK + 1:
+			continue
+		for cell in Plot.cells_of(build):
+			out.erase(cell)
+		for cell in Plot.access(build):
+			if out.has(cell):
+				out[cell] = false
+	for edge in state.walls:
+		if state.walls[edge].what == "door":
+			for cell in Edges.sides(edge):
+				if out.has(cell):
+					out[cell] = false
+	return out
+
+
+# Everywhere someone could walk to from the side of the road.
+static func _walked_to(blocked: Obstacles) -> Dictionary:
+	var out := {}
+	var next: Array[Vector2i] = []
+	for x in Plot.SIZE.x:
+		next.append(Vector2i(x, -1))
+		out[Vector2i(x, -1)] = true
+	while not next.is_empty():
+		var cell: Vector2i = next.pop_back()
+		for side in Plot.SIDES:
+			var beside: Vector2i = cell + side
+			if not out.has(beside) and Plot.is_land(beside) and blocked.is_open(cell, beside):
+				out[beside] = true
+				next.append(beside)
+	return out
+
+
+# Where a pallet could go if the truck stopped here, as a build, or {}. It only goes in somebody's way if there's nowhere else.
+func place_by(x: float, among := room()) -> Dictionary:
 	var land := _home()
 	var from := Vector2(x + BEHIND, 0.5)
 	var places := []
 	for cell in Plot.cells(Rect2i(floori(from.x) - ALONG, 0, ALONG * 2 + 1, BACK)):
+		if not among.has(cell):
+			continue
 		for turn in 2:
-			places.append({"what": "pallet", "cell": cell, "turn": turn})
-	places.sort_custom(func(a, b): return Plot.middle_of(a).distance_squared_to(from) < Plot.middle_of(b).distance_squared_to(from))
-	for place in places:
-		if not _is_planned(place) and Homestead.why_not_there(land.state, place, land.spots_here()) == "":
-			return place
+			var other: Vector2i = cell + [Vector2i.RIGHT, Vector2i.DOWN][turn]
+			if among.has(other) and not land.state.walls.has(Edges.between(cell, other)):
+				var place := {"what": "pallet", "cell": cell, "turn": turn}
+				places.append([not (among[cell] and among[other]), Plot.middle_of(place).distance_squared_to(from), place])
+	places.sort_custom(func(a, b): return a[1] < b[1] if a[0] == b[0] else b[0])
+	for one in places.slice(0, MOST_TRIED):
+		if not _is_planned(one[2]) and Homestead.why_not_there(land.state, one[2], land.spots_here()) == "":
+			return one[2]
 	return {}
 
 

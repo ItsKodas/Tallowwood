@@ -16,19 +16,19 @@ const STANDARD := "standard"
 const EXPRESS := "express"
 # days is how many mornings off, at that hour. hours is from when it's ordered, or first thing tomorrow if that's too late.
 const BUSINESSES := {
-	"seeds": {"name": "Dot's Seeds & Sprouts", "about": "If it grows, Dot's got it. If it doesn't, Dot wants to hear about it.", "phone": "5550 0142", "icon": "tomatoes",
+	"seeds": {"name": "Dot's Seeds & Sprouts", "short": "Dot's", "about": "If it grows, Dot's got it. If it doesn't, Dot wants to hear about it.", "phone": "5550 0142", "icon": "tomatoes",
 		"sells": {"radish_seeds": 1, "lettuce_seeds": 2, "tomato_seeds": 4, "strawberry_runners": 6, "pumpkin_seeds": 3, "pineapple_tops": 4},
 		"standard": {"days": 1, "hour": 8.0, "fee": 8}, "express": {"hours": 3.0, "fee": 20}},
-	"garden": {"name": "Marlene's Garden Supplies", "about": "Flowers by the armful, hay by the bale, and advice you didn't ask for.", "phone": "5550 0167", "icon": "flowers",
+	"garden": {"name": "Marlene's Garden Supplies", "short": "Marlene's", "about": "Flowers by the armful, grass by the bundle, and advice you didn't ask for.", "phone": "5550 0167", "icon": "flowers",
 		"sells": {"flowers": 5, "grass": 2},
 		"standard": {"days": 1, "hour": 9.0, "fee": 10}, "express": {"hours": 3.0, "fee": 25}},
-	"timber": {"name": "Gully Road Timber", "about": "Straight boards since 1961. Mostly straight.", "phone": "5550 0119", "icon": "planks",
+	"timber": {"name": "Gully Road Timber", "short": "Gully Road", "about": "Straight boards since 1961. Mostly straight.", "phone": "5550 0119", "icon": "planks",
 		"sells": {"wood": 6, "planks": 4},
 		"standard": {"days": 2, "hour": 10.0, "fee": 15}, "express": {"days": 1, "hour": 7.0, "fee": 35}},
-	"glass": {"name": "Bev's Glass & Glazing", "about": "Panes for every pain. We deliver slowly, over bumps.", "phone": "5550 0126", "icon": "glass",
+	"glass": {"name": "Bev's Glass & Glazing", "short": "Bev's", "about": "Panes for every pain. We deliver slowly, over bumps.", "phone": "5550 0126", "icon": "glass",
 		"sells": {"glass": 8},
 		"standard": {"days": 1, "hour": 10.0, "fee": 15}, "express": {"hours": 3.0, "fee": 35}},
-	"quarry": {"name": "Hollow Hill Quarry", "about": "Rocks, smaller rocks, and rocks with corners.", "phone": "5550 0183", "icon": "stone",
+	"quarry": {"name": "Hollow Hill Quarry", "short": "Hollow Hill", "about": "Rocks, smaller rocks, and rocks with corners.", "phone": "5550 0183", "icon": "stone",
 		"sells": {"stone": 8, "gravel": 5, "bricks": 4},
 		"standard": {"days": 2, "hour": 11.0, "fee": 20}, "express": {"days": 1, "hour": 7.5, "fee": 45}},
 }
@@ -49,10 +49,14 @@ static func due(state: Dictionary, from: String, way: String) -> float:
 	return soon(state, how.hours) if how.has("hours") else (state.day + how.days) * 24.0 + how.hour
 
 
+static func first_thing(state: Dictionary) -> float:
+	return (state.day + 1) * 24.0 + OPENS
+
+
 # This many hours from now, or first thing in the morning.
 static func soon(state: Dictionary, hours: float) -> float:
 	var at: float = state.hour + hours
-	return (state.day + 1) * 24.0 + OPENS if at >= SHUTS else state.day * 24.0 + maxf(at, OPENS)
+	return first_thing(state) if at >= SHUTS else state.day * 24.0 + maxf(at, OPENS)
 
 
 static func fee(from: String, way: String) -> int:

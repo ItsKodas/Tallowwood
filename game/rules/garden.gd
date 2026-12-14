@@ -1,7 +1,7 @@
 class_name Garden
 extends RefCounted
 
-# Soil and what's growing in it: state.soil is {cell: {what, planted, from, ready, left}}. what is a crop, or "" for bare soil.
+# Soil and what's growing in it: state.soil is {cell: {what, planted, from, ready, left, by}}. what is a crop, or "" for bare soil.
 # It grows by the day, from one morning to the next, so nothing has to be sent while it does. planted is the day it went in,
 # from is when this lot of it started, ready is when it can be picked, and left is how many more times.
 
@@ -31,8 +31,8 @@ static func stage(soil: Dictionary, day: int) -> int:
 	return 0 if day <= soil.planted else 1 if (day - soil.from) * 2 <= soil.ready - soil.from else 2
 
 
-static func plant(what: String, day: int) -> Dictionary:
-	return {"what": what, "planted": day, "from": day, "ready": day + Things.CROPS[what].days, "left": Things.CROPS[what].get("times", 1)}
+static func plant(what: String, day: int, by := "") -> Dictionary:
+	return {"what": what, "by": by, "planted": day, "from": day, "ready": day + Things.CROPS[what].days, "left": Things.CROPS[what].get("times", 1)}
 
 
 # What's there once it's been picked.

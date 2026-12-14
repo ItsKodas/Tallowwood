@@ -12,9 +12,10 @@ const FAINT_INK := Color("75551f")
 const LIST := 430.0
 const COMING := 290.0
 const PAGE := 600.0
-const ABOUT := "Order plenty at once, because it's one fee for the whole pallet. A truck brings it to the side of the road."
-# More than this many parts don't fit on one line.
-const MOST_ICONS := 8
+const ABOUT := "One fee covers a whole pallet, and a truck brings it to the road."
+# As many kinds of goods as fit on a card.
+const MOST_KINDS := 3
+const IN_BULK := "Hold + to go faster. " + Clicks.HINT + "."
 const SEEDS_NEED := "Dig soil with a hoe, which you make at a workbench. Then hold the seeds and click it."
 
 # Who I'm looking at, or "" for the list of everyone.
@@ -29,6 +30,9 @@ var _sum := Chunky.label("")
 var _why := Chunky.label("", Brush.WORDS - 1, Chunky.FAINT)
 var _order: ChunkyButton
 var _coming: VBoxContainer = null
+var _coming_list: ChunkyScroll = null
+# The order I've said I want to cancel, once.
+var _cancels := 0
 var _shown := []
 
 
@@ -49,7 +53,12 @@ func show_all() -> void:
 	ads.custom_minimum_size.x = LIST
 	_coming = Chunky.stack([], 6)
 	_coming.custom_minimum_size.x = COMING
-	var lists := Chunky.row([ads, _coming], 16)
+	_coming_list = ChunkyScroll.new(_coming)
+	_coming_list.custom_minimum_size.x = COMING + ChunkyScroll.ROOM + ChunkyScroll.BAR
+	_coming_list.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_coming_list.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var beside := Chunky.stack([Chunky.label("On its way", Brush.WORDS + 2, INK), _coming_list], 6)
+	var lists := Chunky.row([ads, beside], 16)
 	_page.add_child(Chunky.stack([_head(Pages.TITLE, _close_button()), Chunky.paragraph(ABOUT, LIST + COMING, Brush.WORDS - 1, FAINT_INK), lists], 10))
 	refresh()
 
@@ -99,6 +108,8 @@ func _clear() -> void:
 	_boxes = {}
 	_ways = {}
 	_coming = null
+	_coming_list = null
+	_cancels = 0
 	_shown = []
 	_sum = Chunky.label("")
 	_why = Chunky.label("", Brush.WORDS - 1, Chunky.FAINT)
@@ -111,6 +122,7 @@ func _row(item: String, price: int) -> Control:
 	var box := KeepBox.new()
 	box.most = Things.STACK * Pages.STACKS
 	box.is_shared = false
+	box.hide_tips()
 	_boxes[item] = box
 	var icon := ChunkyLine.new([{"icon": item}])
 	for part in [icon, each, box]:
@@ -124,8 +136,10 @@ static func about(item: String) -> String:
 	if what == "":
 		return "Drivers pay $%d" % Things.ITEMS[item].price if Things.ITEMS[item].has("price") else "For building with"
 	var crop: Dictionary = Things.CROPS[what]
-	var out := "%d days. Gives %s, $%d each" % [crop.days, Things.some(what, crop.gives), Things.ITEMS[what].price]
-	return out if not crop.has("again") else "%d days, then every %d. Gives %d, %d times, $%d each" % [crop.days, crop.again, crop.gives, crop.times, Things.ITEMS[what].price]
+	var pays := "Drivers pay $%d" % Things.ITEMS[what].price + (" each" if crop.gives > 1 else "")
+	if crop.has("again"):
+		return "Ready in %d days. Pick %d every %d days, %d times. %s" % [crop.days, crop.gives, crop.again, crop.times, pays]
+	return "Ready in %d days. Gives %s. %s" % [crop.days, Things.some(what, crop.gives), pays]
 
 
 func goods() -> Dictionary:
@@ -168,7 +182,7 @@ func _show_sum() -> void:
 	var stacks := Pages.stacks(wants)
 	var why := why_not(state, wants, total)
 	_sum.text = "Total $%d" % total if not wants.is_empty() else "Nothing picked yet"
-	_why.text = why if why != "" else "%d of %d stacks on the pallet. We have $%d" % [stacks, Pages.STACKS, state.money]
+	_why.text = why if why != "" else IN_BULK if wants.is_empty() else "%d of %d stacks on the pallet. We have $%d" % [stacks, Pages.STACKS, state.money]
 	_why.color = BuildRow.SHORT if why != "" else Chunky.FAINT
 	_order.disabled = why != "" or wants.is_empty()
 	_order.queue_redraw()
@@ -179,9 +193,9 @@ static func why_not(state: Dictionary, wants: Dictionary, total: int) -> String:
 	if wants.is_empty():
 		return ""
 	if Pages.stacks(wants) > Pages.STACKS:
-		return Orders.TOO_MUCH
+		return Orders.TOO_MUCH % [Pages.stacks(wants), Pages.STACKS]
 	if state.orders.size() >= Pages.MOST_ORDERS:
-		return Orders.TOO_MANY
+		return Orders.TOO_MANY % Pages.MOST_ORDERS
 	return "That's more than the $%d we have." % state.money if total > state.money else ""
 
 
@@ -194,35 +208,59 @@ func _show_coming() -> void:
 	var state := Session.state
 	var ids: Array = state.orders.keys()
 	ids.sort_custom(func(a, b): return state.orders[a].due < state.orders[b].due)
-	var now := ids.map(func(id): return [id, state.orders[id].is_out, _when(state.orders[id])])
+	var now := ids.map(func(id): return [id, state.orders[id].is_out, _when(state.orders[id]), id == _cancels])
+	_fit_coming()
 	if _shown == [now]:
 		return
 	_shown = [now]
 	for part in _coming.get_children():
 		_coming.remove_child(part)
 		part.queue_free()
-	_coming.add_child(Chunky.label("On its way", Brush.WORDS + 2, INK))
 	if ids.is_empty():
 		_coming.add_child(Chunky.paragraph("Nothing yet.", COMING, Brush.WORDS, FAINT_INK))
 	for id in ids:
-		var order: Dictionary = state.orders[id]
-		var parts := []
-		for item in order.goods:
-			parts.append_array([{"icon": item}, {"words": str(order.goods[item])}])
-		var words := Chunky.label(_when(order))
-		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var row := Chunky.row([words], 8)
-		if not order.is_out:
-			var off := ChunkyButton.new([{"words": "Cancel"}], func(): Session.ask("cancel_order", {"id": id}))
-			off.tooltip_text = "You get all $%d back" % order.paid
-			row.add_child(off)
-		var card := ChunkyPanel.new([ChunkyLine.new(parts.slice(0, MOST_ICONS)), row], 8.0, 4)
-		card.custom_minimum_size.x = COMING
-		_coming.add_child(card)
+		_coming.add_child(_card(id, state.orders[id]))
+
+
+func _card(id: int, order: Dictionary) -> Control:
+	var parts := []
+	for item in order.goods.keys().slice(0, MOST_KINDS):
+		parts.append_array([{"icon": item}, {"words": str(order.goods[item])}])
+	if order.goods.size() > MOST_KINDS:
+		parts.append({"words": "+%d more" % (order.goods.size() - MOST_KINDS)})
+	var goods := ChunkyLine.new(parts)
+	goods.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row := Chunky.row([goods], 8)
+	if not order.is_out:
+		# Anyone can, so it takes two clicks.
+		var is_sure := id == _cancels
+		var off := ChunkyButton.new([{"words": "Really?" if is_sure else "Cancel"}], func():
+			if is_sure:
+				Session.ask("cancel_order", {"id": id})
+			_cancels = 0 if is_sure else id, is_sure)
+		off.tooltip_text = "All $%d comes back" % order.paid
+		off.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(off)
+	var by: String = "" if order.by == Session.me else ", from %s" % order.by
+	var card := ChunkyPanel.new([Chunky.label(_when(order)), Chunky.label("%s, $%d" % [Pages.BUSINESSES[order.from].short, order.paid] + by, Brush.WORDS - 1, Chunky.FAINT), row], 8.0, 3)
+	card.custom_minimum_size.x = COMING
+	return card
+
+
+# There may be more of them than fit in a small window.
+func _fit_coming() -> void:
+	if not is_inside_tree():
+		return
+	var others := get_combined_minimum_size().y - _coming_list.get_combined_minimum_size().y
+	var beside: float = _coming_list.get_parent().get_parent().get_child(0).get_combined_minimum_size().y
+	var head: float = _coming_list.get_parent().get_child(0).get_combined_minimum_size().y + 6.0
+	# Beside the ads it's free. Past the end of them it makes the whole page taller.
+	_coming_list.at_most = maxf(beside - head, get_viewport_rect().size.y - Hud.MARGIN * 2.0 - others)
 
 
 static func _when(order: Dictionary) -> String:
+	if order.get("tries", 0) > 0 and not order.is_out:
+		return "No room by the road"
 	return "On the road" if order.is_out else _upper(Pages.when(Session.state, order.due))
 
 

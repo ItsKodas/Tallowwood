@@ -23,6 +23,9 @@ uniform float side_on = 0.05;
 const float BEHIND_EDGE = 0.035;
 const vec4 TO_CHEEK = vec4(0.0, 0.02, 0.05, 0.1);
 
+// How far round an eye has to be on this side before it looks to the front. See FarFace.OUTWARDS.
+const float LOOKS_FROM = 0.3;
+
 void vertex() {
 	// How many pixels a unit is. Up is down on some of what it draws to.
 	vec2 each = vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE * 0.5;
@@ -42,10 +45,14 @@ void vertex() {
 	float much = clamp(view_normal.z / 0.7, 0.0, 1.0);
 	vec2 corner = vec2(round(mix(UV2.y, UV.x, much)), UV.y);
 	if (abs(UV2.y - 0.5) > 0.1 && UV2.x > 0.5) {
+		float on_this_side = (UV2.y > 0.5 ? -1.0 : 1.0) * normalize((MODELVIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz).z;
+		bool is_swapped = fract(UV2.x) > 0.02 && on_this_side > LOOKS_FROM;
+		float dark = is_swapped ? 0.5 : 1.5;
 		// Eyes get narrower from both sides towards the second pixel out from the nose, which is the dark one.
-		float from_nose = (UV2.y > 0.5 ? 1.0 - UV.x : UV.x) - 1.5;
+		float from_nose = UV2.y > 0.5 ? 1.0 - UV.x : UV.x;
+		from_nose = (is_swapped ? 2.0 - from_nose : from_nose) - dark;
 		float squeezed = floor(abs(from_nose) * much + 0.5 + 0.001 * step(abs(from_nose), 0.6)) + 0.5;
-		from_nose = 1.5 + sign(from_nose) * max(min(squeezed, abs(from_nose)), 0.5);
+		from_nose = dark + sign(from_nose) * max(min(squeezed, abs(from_nose)), 0.5);
 		corner.x = UV2.y > 0.5 ? 1.0 - from_nose : from_nose;
 	}
 	vec4 deep = PROJECTION_MATRIX * vec4(here.xy, here.z + STANDS_OUT, 1.0);

@@ -17,6 +17,8 @@ const LANDS_WITHIN := 8
 # At least this long in the dark, and no longer than the other, however bad the traffic is.
 const SHORTEST := 3.2
 const LONGEST := 8.0
+# It's put where it was going after that, or this much later if somebody's in the way of it.
+const WAITS := 3.0
 const COMES_FROM := 24.0
 const HURRIES := 12.5
 const CLEAR_OF := 9.0
@@ -25,7 +27,7 @@ const STOPS_PAST := 3.0
 const STAYS := 6.5
 const WALK := 2.6
 const CREW := 2
-# Their share of the money, and the least and most that is. There's nothing to pay for anyone who's broke.
+# Their share of the money, and the least and most that is. There's nothing to pay for anyone who's broke, or who's paid today.
 const SHARE := 0.05
 const COSTS := Vector2i(5, 40)
 # Paramedics are numbered from here, two to an ambulance.
@@ -115,7 +117,7 @@ func step(seconds: float) -> void:
 		var car: Dictionary = {} if cars.is_empty() else cars[0]
 		match call.doing:
 			"coming":
-				if call.since >= LONGEST and not car.is_empty() and car.doing != Traffic.PARKED:
+				if call.since >= LONGEST and not car.is_empty() and car.doing != Traffic.PARKED and (call.since >= LONGEST + WAITS or _is_clear(car)):
 					car.merge({"x": car.spot, "y": Plot.LAYBY, "doing": Traffic.PARKED, "speed": 0.0}, true)
 				if call.since >= SHORTEST and (car.is_empty() or car.doing == Traffic.PARKED):
 					_bring_round(call)
@@ -125,6 +127,11 @@ func step(seconds: float) -> void:
 			"going":
 				_go_back(call, car, seconds)
 	calls = calls.filter(func(one): return one.doing != "gone")
+
+
+func _is_clear(car: Dictionary) -> bool:
+	return _home().traffic.vehicles.all(func(other):
+		return other.id == car.id or absf(other.y - Plot.LAYBY) > 1.5 or absf(other.x - car.spot) > (Traffic.LENGTHS[other.kind] + Traffic.LENGTHS[car.kind]) / 2.0)
 
 
 func _go_back(call: Dictionary, car: Dictionary, seconds: float) -> void:
@@ -154,12 +161,15 @@ func _bring_round(call: Dictionary) -> void:
 		for side in [Vector2(1.0, -0.35), Vector2(-1.0, -0.35)]:
 			var at: Vector2 = call.at + side
 			call.crew.append({"at": at if Walking.is_free(at, blocked) else call.at + side * 0.6, "facing": (-side).angle()})
-	var paid := cost(land.state.money)
+	var has_paid: Array = land.today.get_or_add("has_paid", [])
+	var is_again: bool = call.name in has_paid
+	var paid := 0 if is_again else cost(land.state.money)
 	if paid > 0:
+		has_paid.append(call.name)
 		land.today.care = land.today.get("care", 0) + paid
 		land.change({"do": "money", "money": land.state.money - paid})
 	land.set_person(call.name, {"out": {}})
-	land.change({"do": "came_round", "by": call.name, "paid": paid, "at": call.at})
+	land.change({"do": "came_round", "by": call.name, "paid": paid, "is_again": is_again, "at": call.at})
 
 
 # Whoever it was has gone, so there's nobody to wake up.

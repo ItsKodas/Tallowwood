@@ -17,7 +17,8 @@ const HEAD := 2
 const HIDDEN_FROM := 4
 const HIDDEN_UNTIL := 3
 
-# Each is called with a place on the map, and gives [[mesh, where it stands], ...] for what could cover someone there.
+# Each is called with a place on the map, and gives [[mesh, where it stands], ...] for what could cover someone there. A doorframe
+# has true as well, because it only ever covers a face, and that's enough.
 var _sources: Array[Callable] = []
 # {player: {"middle": Vector3, "is_hidden": bool, "share": float}}
 var _people := {}
@@ -78,6 +79,7 @@ func is_hidden(spots: Array, was_hidden: bool) -> bool:
 	var towards := Iso.camera_basis().z
 	var middle := middle_of(spots)
 	var covered := {}
+	var framed := {}
 	for source in _sources:
 		for one in source.call(Vector2(middle.x, middle.z)):
 			var shape: TriangleMesh = one[0].generate_triangle_mesh() if one[0] != null else null
@@ -85,9 +87,11 @@ func is_hidden(spots: Array, was_hidden: bool) -> bool:
 				continue
 			var inside: Transform3D = one[1].affine_inverse()
 			for i in spots.size():
-				if not covered.has(i) and not shape.intersect_ray(inside * spots[i], inside.basis * towards).is_empty():
+				if not (covered.has(i) and (one.size() < 3 or framed.has(i))) and not shape.intersect_ray(inside * spots[i], inside.basis * towards).is_empty():
 					covered[i] = true
-			if covered.size() == spots.size():
+					if one.size() > 2 and one[2] and i < HEAD:
+						framed[i] = true
+			if covered.size() == spots.size() or framed.size() == HEAD:
 				return true
 	var heads := range(HEAD).filter(func(i): return covered.has(i)).size()
 	if was_hidden:
