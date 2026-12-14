@@ -78,6 +78,25 @@ func test_every_screen_fits_every_window(t):
 		await _check_menu_and_notices(t, size)
 		await finish()
 
+# Half a screen, and as small as it goes.
+func test_the_character_screen_fits_small_windows(t):
+	for window in [Main.SMALLEST_WINDOW, Vector2i(800, 620), Vector2i(960, 620), Vector2i(1040, 620), Vector2i(1104, 620), Vector2i(960, 1010)]:
+		await start(window)
+		for page in ["Body", "Clothes"]:
+			await press(page)
+			check(t, "%s %s" % [window, page])
+		await finish()
+
+# Going to a big window and back leaves it as it was.
+func test_boxes_to_type_in_shrink_again(t):
+	await start()
+	var was: Vector2 = around.screen._side.size
+	for window in [Vector2i(960, 620), Vector2i(1920, 1017), Vector2i(1280, 720)]:
+		tree.root.size = window
+		await frames(6)
+	t.eq(around.screen._side.size, was, "the same again")
+	await finish()
+
 func _is_status_whole() -> bool:
 	var status: PixelLabel = around.screen._status
 	return Brush.words_size(status.text, -1.0, Brush.WORDS + 2).x <= status.size.x

@@ -6,12 +6,15 @@ extends Control
 
 var _edit: Control
 var _font_size: int
+# Never less than this, whatever the window.
+var _least: float
 
 
 func _init(edit: Control, font_size: int) -> void:
 	_edit = edit
 	_font_size = font_size
 	custom_minimum_size = edit.custom_minimum_size
+	_least = custom_minimum_size.y
 	edit.custom_minimum_size = Vector2.ZERO
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -32,7 +35,7 @@ func _notification(what: int) -> void:
 
 func _fit() -> void:
 	var scale_now := Brush.screen_scale()
-	custom_minimum_size.y = maxf(custom_minimum_size.y, ceilf(Brush.words_size("A", -1.0, _font_size).y))
+	custom_minimum_size.y = maxf(_least, ceilf(Brush.words_size("A", -1.0, _font_size).y))
 	_edit.add_theme_font_size_override("font_size", Brush.dot(_font_size) * PixelFont.DOTS)
 	_edit.add_theme_constant_override("caret_width", Brush.dot(_font_size))
 	_edit.scale = Vector2.ONE / scale_now

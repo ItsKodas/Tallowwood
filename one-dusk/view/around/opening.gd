@@ -16,8 +16,8 @@ const ON_YOUR_OWN := "On your own is fine. Friends can join until practice or da
 
 # Of the days, when it's a saved game.
 const WIDTH := 400.0
-# Clear of the music button in the corner.
-const MARGIN := 60
+# In chunky pixels, from the right. That's clear of the music button in the corner.
+const MARGIN := 18
 # Latest first. There are never more than a handful that matter.
 const MOST_DAYS := 5
 const MOST_SKIPPED := 3
@@ -46,7 +46,9 @@ func _init(stage: Stage, way: String, last_time: Dictionary, days: Array, skippe
 	_address.text = last_time.address
 	_address.placeholder_text = "Host's address"
 	if way == LOAD:
-		_stage.figure.wear(_last_look)
+		# Whoever I was on the latest day, which is who I'll be again.
+		var then: Dictionary = {} if days.is_empty() else days[0].get("my_look", {})
+		_stage.figure.wear(_last_look if then.is_empty() else then)
 		_side = _build_days(days, skipped)
 	else:
 		_creator = Creator.new(_stage.figure, _name, _last_look, _name.text == "", _build_join() if way == COOP else _build_start())
@@ -54,8 +56,6 @@ func _init(stage: Stage, way: String, last_time: Dictionary, days: Array, skippe
 	_side.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	_side.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_side.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_side.offset_left = -MARGIN
-	_side.offset_right = -MARGIN
 	add_child(_side)
 	var build := Chunky.label("Build %s" % Session.version, Brush.WORDS - 2)
 	build.is_edged = true
@@ -66,7 +66,8 @@ func _init(stage: Stage, way: String, last_time: Dictionary, days: Array, skippe
 
 func _ready() -> void:
 	_side.item_rect_changed.connect(_make_room)
-	_make_room()
+	get_window().size_changed.connect(_fit)
+	_fit()
 	if _name.text == "" and _name.is_visible_in_tree():
 		_name.grab_focus()
 
@@ -86,6 +87,13 @@ func look() -> Dictionary:
 
 func address() -> String:
 	return _address.text
+
+
+func _fit() -> void:
+	var margin := -MARGIN * Pixels.of(self)
+	_side.offset_left = margin
+	_side.offset_right = margin
+	_make_room()
 
 
 func _make_room() -> void:

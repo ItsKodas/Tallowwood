@@ -4,7 +4,9 @@ extends ChunkyPanel
 # Everything about me that can be chosen, beside the Stage where it shows. Whoever makes this adds the way on, along
 # the bottom.
 
+# How wide the words down the left are, and in chunky pixels when those are big.
 const LABEL := 92.0
+const LABEL_CELLS := 28.0
 const BODY := "Body"
 const CLOTHES := "Clothes"
 # What each choice is called under the mouse. Skins speak for themselves.
@@ -71,6 +73,7 @@ var _figure: Figure
 # {field: {choice: its button}}.
 var _buttons := {}
 var _pages := {}
+var _labels: Array[Control] = []
 var _tabs := {}
 # As big as the biggest page, so nothing jumps about between them.
 var _holder := MarginContainer.new()
@@ -134,6 +137,8 @@ static func words(text: String) -> Dictionary:
 
 # Once the buttons have had their turn.
 func _fit_pages() -> void:
+	for room in _labels:
+		room.custom_minimum_size.x = maxf(LABEL, LABEL_CELLS * Pixels.of(self))
 	await get_tree().process_frame
 	_holder.custom_minimum_size = Vector2.ZERO
 	for page in _pages.values():
@@ -189,7 +194,7 @@ func surprise() -> void:
 func _row(text: String, choices: Control) -> Control:
 	var room := MarginContainer.new()
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	room.custom_minimum_size.x = LABEL
+	_labels.append(room)
 	room.add_child(Chunky.label(text, Brush.AS_ICONS, Chunky.FAINT))
 	return Chunky.row([room, choices], 0)
 

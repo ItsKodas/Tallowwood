@@ -359,6 +359,7 @@ func _crew_with(badges: Dictionary) -> Dictionary:
 # Any that are there but can't be opened end up in skipped_days.
 func saved_days() -> Array[Dictionary]:
 	var days: Array[Dictionary] = []
+	var mine := Saves.token(folder)
 	skipped_days = []
 	# The questions after the fourth day come in a pause of their own.
 	for evening_and_day in Evenings.DAYS.keys() + [[1, Tuning.BONUS_DAY + 1], [2, Tuning.BONUS_DAY + 1]]:
@@ -366,7 +367,7 @@ func saved_days() -> Array[Dictionary]:
 		if not save.is_empty():
 			days.append({
 				"evening": save.state.evening, "day": save.state.day, "over": save.state.over,
-				"players": save.looks.keys(), "saved_at": save.saved_at,
+				"players": save.looks.keys(), "saved_at": save.saved_at, "my_look": save.looks.get(save.tokens.find_key(mine), {}),
 			})
 		elif Saves.is_there(_path(evening_and_day[0], evening_and_day[1])):
 			skipped_days.append({"evening": evening_and_day[0], "day": evening_and_day[1], "why": _why_skipped(evening_and_day[0], evening_and_day[1])})

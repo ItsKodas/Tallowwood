@@ -57,6 +57,38 @@ func test_going_back_keeps_who_i_made(t):
 	t.eq([around.screen.look().name, around.screen.look().hair], ["Sam", "long"], "still my hair")
 	await finish()
 
+# Letting go over another program tells us nothing.
+func test_turning_stops_once_the_button_is_up(t):
+	await start()
+	var stage := main.stage
+	for step in [[MOUSE_BUTTON_MASK_LEFT, true], [0, false], [0, false]]:
+		if step[1]:
+			var press_it := InputEventMouseButton.new()
+			press_it.button_index = MOUSE_BUTTON_LEFT
+			press_it.pressed = true
+			stage._gui_input(press_it)
+		var was := stage._turn
+		var move := InputEventMouseMotion.new()
+		move.relative = Vector2(50.0, 0.0)
+		move.button_mask = step[0]
+		stage._gui_input(move)
+		t.eq(stage._turn != was, step[1], "button down: %s" % step[1])
+	await finish()
+
+func test_loading_shows_who_i_was_then(t):
+	await start()
+	var then := Looks.clean({"name": "Sam", "gender": "female", "hair": "long"})
+	var days := [{"evening": 1, "day": 1, "over": false, "players": ["Sam"], "saved_at": 1.0e9, "my_look": then}]
+	around._swap("")
+	main.show_stage()
+	var opening := Opening.new(main.stage, Opening.LOAD, {"look": Looks.clean({"name": "Sam", "hair": "none"}), "address": ""}, days, [])
+	var expected := Figure.new()
+	expected.wear(then)
+	t.eq(main.stage.figure._parts.head.mesh.get_aabb(), expected._parts.head.mesh.get_aabb(), "her, not who I made last")
+	expected.free()
+	opening.free()
+	await finish()
+
 func test_what_goes_wrong_is_said_in_plain_words(t):
 	await start()
 	type_name("")

@@ -7,7 +7,6 @@ extends RefCounted
 const WORDS := 15
 const DARK := PlainLook.DUSK
 const LIGHT := PlainLook.CREAM
-const EDGE := 5
 const KEY_HIGH := 24.0
 const KEY_PAD := 14.0
 const BETWEEN := 5.0

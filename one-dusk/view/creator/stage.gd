@@ -66,7 +66,8 @@ func _init() -> void:
 	# Beerwah to one side of them and Coonowrin to the other.
 	_add_layer(Peaks.picture(), 50, 438)
 	_add_layer(Pines.picture(Vector2i(840, 44), 4, 8.0, 10.0, 0.2, 0.2, 0.15, 5), 14, 200)
-	_add_layer(Pines.picture(Vector2i(960, 53), 3, 16.0, 17.0, 0.34, 0.0, 0.5, 9), 0, 400)
+	# A row into the dirt, or the sky can show between them.
+	_add_layer(Pines.picture(Vector2i(960, 53), 3, 16.0, 17.0, 0.34, 0.0, 0.5, 9), -1, 400)
 	_add_layer(_dirt(), -LAND, 200)
 	_build_world()
 	_picture.texture = _world.get_texture()
@@ -108,7 +109,11 @@ func _gui_input(event: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_DOWN:
 				is_close = false
 	elif event is InputEventMouseMotion and _is_dragging:
-		_turn += event.relative.x * TURN_BY_DRAG
+		# The button can come up over another program.
+		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_turn += event.relative.x * TURN_BY_DRAG
+		else:
+			_is_dragging = false
 
 
 # For someone new, facing the way they always do at first.
