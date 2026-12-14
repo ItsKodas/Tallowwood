@@ -5,6 +5,13 @@ extends RefCounted
 const SIGN := {"what": "sign", "cell": Vector2i(22, 1), "turn": 0, "left": 0, "sells": ["wood"]}
 
 
+# Nothing can play outside the game itself.
+class Quiet extends Music:
+	func play(name: String) -> void:
+		_other_for = 0.0
+		track = name
+
+
 func land(hour: float, is_open: bool) -> Dictionary:
 	var crate := {"what": "crate", "cell": Vector2i(22, 4), "turn": 0, "left": 0, "slots": [{"item": "wood", "count": 5}, null, null, null] if is_open else Bag.empty(4)}
 	return {"hour": hour, "builds": {1: SIGN, 2: crate}, "keeps": {}}
@@ -18,8 +25,7 @@ func test_a_song_for_each_part_of_the_day(t):
 
 
 func test_dusk_waits_before_it_changes_its_mind(t):
-	var music := Music.new()
-	Engine.get_main_loop().root.add_child(music)
+	var music := Quiet.new()
 	music.play("dusk")
 	for i in 10:
 		music.settle("closed", 1.0)
