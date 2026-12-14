@@ -24,6 +24,9 @@ const FRESH_GRAVEL := Color("bf9f86")
 const SHIRTS := [Color("b1bab6"), Color("c0b572"), Color("9b8bb0"), Color("b39d8c"), Color("83929a"), Color("97985c")]
 const HATS := ["cap", "none", "straw", "none", "bucket", "none"]
 const DINER_SIZE := 0.92
+const MARK := Color("fbb54a")
+const MARK_EDGE := Color("2f2848")
+const MARK_PARTS := 14
 
 var _vehicles := {}
 var _diners := {}
@@ -32,10 +35,17 @@ var _built_shown := []
 var _has_seen_any := false
 var _lamps := 0.0
 var _time := 0.0
+var _mark := MeshInstance3D.new()
+# The diner whose order I'm doing, or 0.
+var _marked := 0
 
 
 func _init() -> void:
 	add_child(_built)
+	_mark.mesh = _ring()
+	_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mark.visible = false
+	add_child(_mark)
 
 
 func show_yard(view: Dictionary) -> void:
@@ -59,6 +69,11 @@ func hear(event: Dictionary) -> void:
 	diner.busy_until = _time + EATS_SECONDS
 	if is_served:
 		diner.person.hold(Carry.plate_mesh({"dish": event.dish, "splash": null}), false, false)
+
+
+# Puts a ring on the ground around one diner, or around nobody for 0.
+func mark(diner_id: int) -> void:
+	_marked = diner_id
 
 
 # Who is waiting at a bench: {vehicle id: [seats]}.
@@ -92,6 +107,18 @@ func _process(delta: float) -> void:
 		_step_diner(id, delta)
 	for id in _vehicles.keys():
 		_step_vehicle(id, delta)
+	_mark.visible = _diners.has(_marked) and _diners[_marked].is_out
+	if _mark.visible:
+		_mark.position = Vector3(_diners[_marked].at.x, 0.0, _diners[_marked].at.y)
+
+
+static func _ring() -> ArrayMesh:
+	var blocks := Blocks.new()
+	for i in MARK_PARTS:
+		var turn := Basis(Vector3.UP, i * TAU / MARK_PARTS)
+		blocks.box(turn * Vector3(0.0, 0.05, 0.62), Vector3(0.34, 0.03, 0.22), MARK_EDGE, turn)
+		blocks.box(turn * Vector3(0.0, 0.07, 0.6), Vector3(0.3, 0.03, 0.12), MARK, turn)
+	return blocks.mesh(Blocks.bright())
 
 
 # Vehicles.
@@ -164,6 +191,8 @@ func _show_diners(view: Dictionary) -> void:
 		here[diner.id] = true
 		if not _diners.has(diner.id):
 			_add_diner(diner, view)
+			_diners[diner.id].has_said = diner.says != ""
+		_diners[diner.id].says = diner.says
 		_diners[diner.id].picture = DinerSigns.of(diner, view)
 		if not StationWords.is_waiting(diner):
 			_finish_up(_diners[diner.id])
@@ -199,6 +228,7 @@ func _add_diner(diner: Dictionary, view: Dictionary) -> void:
 		"person": person, "vehicle": diner.vehicle, "door": door, "seat": seat, "spot": spot,
 		"at": door if _has_seen_any else spot, "is_out": not _has_seen_any, "is_done": false, "is_seated": false, "is_leaving": false, "picture": "",
 		"reaction": {"picture": "", "says": "", "until": 0.0}, "busy_until": 0.0,
+		"says": "", "has_said": false,
 	}
 
 
@@ -209,6 +239,10 @@ func _step_diner(id: int, delta: float) -> void:
 		if _vehicles.has(diner.vehicle) and _vehicles[diner.vehicle].still_for <= 0.2 and not diner.is_leaving:
 			return
 		diner.is_out = true
+	# They say their order once, out loud, as soon as they've given it.
+	if diner.says != "" and not diner.has_said and not diner.is_done:
+		diner.has_said = true
+		diner.reaction = {"picture": diner.picture, "says": diner.says, "until": _time + SPEECH_SECONDS}
 	var goes_back: bool = diner.is_done and _time >= diner.busy_until
 	var goal: Vector2 = diner.door if goes_back else diner.spot
 	if goes_back:

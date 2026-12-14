@@ -41,7 +41,11 @@ func test_dusk_jobs(t):
 	]
 	view.yard.diners = [{"id": 20, "vehicle": 8, "says": "", "bench": false, "patience": 60.0, "served": false}]
 	t.eq(goal_for(view, "yard_boss").ask, "park", "park the semi")
-	t.eq(goal_for(view, "builder").ask, "patch", "fix the board")
+	var builder := goal_for(view, "builder")
+	t.eq([builder.ask, builder.text.contains("board")], ["take_order", true], "E takes their order first: " + builder.text)
+	view.yard.orders = [20]
+	t.eq(goal_for(view, "builder").ask, "patch", "then fix the board")
+	view.yard.orders = []
 	view.yard.squares = 3
 	t.eq(goal_for(view, "yard_boss").ask, "take_order", "no room for it, so take an order")
 	view.yard.orders = [20]
@@ -71,6 +75,19 @@ func test_pots_and_fires(t):
 	view.pots.sauce.merge({"says": "", "fire": {"heat": "flame", "seconds_left": 5.0}}, true)
 	t.eq(goal_for(view, "fire").ask, "feed", "nearly out")
 
+func test_a_goal_says_where(t):
+	var view := busy_yard()
+	stock(view)
+	t.eq(goal_for(view, "yard_boss").station, "vehicle:9", "the one on the road")
+	add(view, 60, "tomato", "shelf")
+	t.eq(goal_for(view, "cook").station, "shelves", "where the tomatoes are")
+	view.crates[60].where = "ground"
+	t.eq(goal_for(view, "cook").station, "crate:60", "on the ground")
+	in_pot(view, 61, "meat")
+	t.eq(goal_for(view, "fire").station, "meat_fire", "the cold pot's fire")
+	give_plate(view, 80)
+	t.eq(Goals.goal(view, "Sam", {"ticket": 22}).station, "vehicle:8", "whoever the plate's for")
+
 func test_hands_come_first(t):
 	var view := view_in()
 	add(view, 41, "tomato", "held:Sam")
@@ -82,6 +99,47 @@ func test_hands_come_first(t):
 	view.board = ["roll", "salad"]
 	view.crates[41] = Food.make("tomato", "creek").merged({"id": 41, "where": "held:Sam", "good_until_day": 2}, true)
 	t.eq(goal_for(view, "grower").ask, "put", "kept whole for the salad")
+
+# What only this PC knows: the ticket I picked up, and what I'm in the middle of.
+func test_a_ticket_says_who_the_plate_is_for(t):
+	var view := busy_yard()
+	stock(view)
+	var goal := Goals.goal(view, "Sam", {"ticket": 22})
+	t.eq([goal.ask, goal.text.contains("passenger")], ["plate", true], "make it: " + goal.text)
+	t.ok(not goal.text.contains("parmy") and not goal.text.contains("roll"), "but not which dish")
+	give_plate(view, 80)
+	goal = Goals.goal(view, "Sam", {"ticket": 22})
+	t.eq([goal.ask, goal.args, goal.text.contains("passenger")], ["serve", {"diner": 22}, true], "take it out: " + goal.text)
+	t.ok(not Goals.goal(view, "Sam").text.contains("passenger"), "with no ticket it's anyone's")
+
+func test_the_goal_while_working_is_the_work(t):
+	var view := view_in()
+	add(view, 41, "tomato", "held:Sam")
+	var seen := []
+	for word in TimedWork.SECONDS:
+		var goal := Goals.goal(view, "Sam", {"busy": word})
+		check_text(t, goal, word)
+		t.ok(not seen.has(goal.text), "%s has its own words" % word)
+		t.ok(not goal.text.contains("Take those"), "and doesn't say to start again: " + goal.text)
+		seen.append(goal.text)
+
+func test_the_pause_ends_with_saying_ready(t):
+	var view := view_in("pause")
+	for badge in ["cook", "yard_boss", "grower"]:
+		t.ok(goal_for(view, badge).text.contains("ready"), "%s: %s" % [badge, goal_for(view, badge).text])
+	view.players.Sam.ready = true
+	t.ok(not goal_for(view, "cook").text.contains("say you're"), "I've said so: " + goal_for(view, "cook").text)
+
+func test_nothing_left_in_the_prep_means_ready(t):
+	var view := view_in()
+	view.forecast.heard_by = "Alex"
+	for wood in view.wood:
+		view.wood[wood] = 0
+	for bed in view.beds.values():
+		bed.crates = 0
+	t.eq(goal_for(view, "cook").ask, "ready", goal_for(view, "cook").text)
+	view.players.Sam.ready = true
+	t.ok(goal_for(view, "cook").ask != "ready", "only once")
 
 func test_helping_names_the_job(t):
 	var view := view_in()
@@ -128,6 +186,10 @@ func test_every_goal_can_be_done_right_now(t):
 			if goal.ask == "":
 				continue
 			seen[goal.ask] = true
+			var start := ReadyNote.deed(view, player) if goal.ask == "ready" else StationUse.at(goal.station, view, player)
+			var there := follow([start], view, player, 2 if goal.ask == "build" else 1).map(func(deed): return deed.get("ask", ""))
+			if not there.has(goal.ask):
+				t.ok(false, "%s in %s: '%s' can't be done at '%s', only %s" % [player, view.phase, goal.text, goal.station, there])
 			var copy := World.new()
 			copy.state = world.snapshot()
 			var answer := copy.request(player, goal.ask, goal.args)

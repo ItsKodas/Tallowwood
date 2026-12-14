@@ -5,7 +5,7 @@ const SERVED := {"type": "served", "diner": 7, "dish": "parmy", "result": "hit",
 
 func view(has_people: bool) -> Dictionary:
 	var vehicle := {"id": 3, "square": 2, "squares": 1, "kind": "ute", "col": false, "loose": false}
-	var diner := {"id": 7, "vehicle": 3, "bench": false, "served": false, "left": false, "patience": 60.0}
+	var diner := {"id": 7, "vehicle": 3, "bench": false, "served": false, "left": false, "patience": 60.0, "says": ""}
 	return {
 		"phase": "dusk" if has_people else "pause", "builds": [], "now": 0.0,
 		"yard": {"squares": 8, "orders": [], "bell": {"held": []}, "vehicles": [vehicle] if has_people else [], "diners": [diner] if has_people else []},
@@ -32,7 +32,7 @@ func test_the_last_diner_eats_and_goes_home(t):
 	run_for(yard, 40.0)
 	t.eq(yard.bubbles(), [], "gone")
 	var left := yard.get_children().filter(func(part): return not part.is_queued_for_deletion())
-	t.eq(left.size(), 1, "and their ute too, leaving only what's built")
+	t.eq(left.size(), 2, "and their ute too, leaving only what's built and the ring for my ticket")
 	finish(yard)
 
 func test_news_about_strangers_is_ignored(t):
@@ -50,7 +50,7 @@ func semi(square: int) -> Dictionary:
 	return {"id": 3, "square": square, "squares": 3, "kind": "semi", "col": false, "loose": false, "seconds_left": 60.0}
 
 func diner(id: int, vehicle: int, served := false) -> Dictionary:
-	return {"id": id, "vehicle": vehicle, "bench": true, "served": served, "patience": 60.0}
+	return {"id": id, "vehicle": vehicle, "bench": true, "served": served, "patience": 60.0, "says": ""}
 
 func busy_view(vehicles: Array, diners: Array, benches := []) -> Dictionary:
 	var out := view(true)
@@ -151,4 +151,41 @@ func test_signs_about_to_run_out_are_urgent(t):
 	yard.show_yard(busy_view([semi(5)], [diner(7, 3), hurried]))
 	yard._process(STEP)
 	t.eq(yard.bubbles().map(func(b): return b.urgent), [false, true], "only the second")
+	finish(yard)
+
+# They say it as soon as they're out where someone can hear it, and only the once.
+func test_a_diner_says_their_order_out_loud(t):
+	var yard := YardLook.new()
+	var asked := diner(7, 3).merged({"says": ""})
+	yard.show_yard(busy_view([semi(5)], [asked]))
+	yard._process(STEP)
+	t.eq(yard.bubbles().map(func(b): return b.says), [""], "nobody has asked")
+	asked.says = "Fill me up."
+	yard.show_yard(busy_view([semi(5)], [asked]))
+	run_for(yard, 0.5)
+	t.eq(yard.bubbles().map(func(b): return b.says), ["Fill me up."], "now they have")
+	run_for(yard, YardLook.SPEECH_SECONDS)
+	yard.show_yard(busy_view([semi(5)], [asked]))
+	run_for(yard, 0.5)
+	t.eq(yard.bubbles().map(func(b): return b.says), [""], "that's enough")
+	finish(yard)
+
+# I joined after they'd ordered.
+func test_old_orders_are_not_said_again(t):
+	var yard := YardLook.new()
+	yard.show_yard(busy_view([semi(5)], [diner(7, 3).merged({"says": "Fill me up."})]))
+	run_for(yard, 0.5)
+	t.eq(yard.bubbles().map(func(b): return b.says), [""], "it's on their ticket")
+	finish(yard)
+
+func test_my_ticket_marks_one_person(t):
+	var yard := YardLook.new()
+	yard.mark(8)
+	yard.show_yard(busy_view([semi(5)], [diner(7, 3), diner(8, 3)]))
+	yard._process(STEP)
+	t.ok(yard._mark.visible, "a ring")
+	t.eq(Vector2(yard._mark.position.x, yard._mark.position.z), yard._diners[8].at, "around their feet")
+	yard.mark(0)
+	yard._process(STEP)
+	t.ok(not yard._mark.visible, "put back")
 	finish(yard)

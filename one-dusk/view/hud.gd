@@ -32,14 +32,15 @@ func _init() -> void:
 	hide()
 
 
-func show_view(view: Dictionary, me: String) -> void:
+# mine is what only this PC knows. See Hands.mine().
+func show_view(view: Dictionary, me: String, mine := {}) -> void:
 	visible = view.players.has(me)
 	if not visible:
 		return
 	_when.text = when(view)
 	_money.text = "$%d" % view.money
 	_board.text = "Tonight: %s" % " and ".join(view.board)
-	var goal := Goals.goal(view, me)
+	var goal := Goals.goal(view, me, mine)
 	_who.text = goal.who
 	_goal.text = goal.text
 	var holding := FoodWords.holding(view, me)

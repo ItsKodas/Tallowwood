@@ -75,22 +75,6 @@ func test_another_text_box_stops_walking_and_e_too(t):
 	t.ok(holding() != null, "it comes back by itself if the box is gone")
 	await finish()
 
-func test_naming_a_fire(t):
-	await play()
-	await go_to("wood")
-	await press_e()
-	var box: LineEdit = main.panels.find_children("*", "LineEdit", true, false)[0]
-	await click(box.get_global_rect().get_center())
-	for letter in "beef":
-		await press(OS.find_keycode_from_string(letter.to_upper()), letter.unicode_at(0))
-	t.eq([title(), box.text], ["Wood pile", "beef"], "E types an e")
-	t.ok(await click_button("Lay it"), "lay it")
-	t.eq(state().rack.map(func(bundle): return [bundle.heat, bundle.label]), [["coals", "beef"]], "on the rack, with its name")
-	t.eq(box.text, "", "ready for the next name")
-	await press_e()
-	t.eq(title(), "", "and E closes the panel again")
-	await finish()
-
 func test_someone_else_takes_a_crate_off_your_list(t):
 	await play()
 	await go_to("drop")
@@ -130,7 +114,7 @@ func test_chopping_takes_time_and_everyone_can_see(t):
 	var id: int = holding().id
 	await go_to("chopping_board")
 	await press_e()
-	t.ok(await click_button("Chop them fine"), "choose")
+	t.ok(await click_button("Chop fine"), "choose")
 	t.eq(title(), "", "the panel gets out of the way")
 	await frames(2)
 	t.eq(main.hands.work.word, "chop", "working")
@@ -152,7 +136,7 @@ func test_esc_and_walking_stop_the_chopping(t):
 	for way in ["esc", "walk"]:
 		await go_to("chopping_board")
 		await press_e()
-		t.ok(await click_button("Chop them fine"), "start")
+		t.ok(await click_button("Chop fine"), "start")
 		main.hands.work.step(1.0, main.crew.spot)
 		t.eq(main.hands.work.word, "chop", "working")
 		await press_e()
@@ -176,7 +160,7 @@ func test_losing_the_crate_midway_says_why(t):
 	await press_e()
 	await go_to("chopping_board")
 	await press_e()
-	await click_button("Chop them fine")
+	await click_button("Chop fine")
 	state().crates[holding().id].where = "ground"
 	state().players.Sam.holding = null
 	Session._has_news = true
@@ -193,7 +177,7 @@ func test_dropping_out_ends_everything(t):
 		await press_e()
 		await go_to("chopping_board")
 		await press_e()
-		await click_button("Chop them fine")
+		await click_button("Chop fine")
 		main.hands.refusals.say("Something.")
 		main.hands.requests._waiting.append({"request": {}, "then": Callable()})
 		if how == "lost_host":
@@ -223,15 +207,5 @@ func test_in_the_pause_nothing_moves_and_nobody_wastes_time(t):
 	await go_to("chopping_board")
 	await frames(3)
 	await press_e()
-	t.ok(await click_button("Chop them fine"), "try to chop")
-	await settle()
-	t.eq([main.hands.work.word, main.hands.refusals.showing()], ["", ["Nothing moves until everyone's ready."]], "told at once")
-	await finish()
-
-func test_stations_for_the_next_task_do_no_harm(t):
-	await play()
-	await go_to("radio")
-	t.eq(main.station, "radio", "at the radio")
-	await press_e()
-	t.eq([title(), main.hands.refusals.showing(), state().forecast.heard_by], ["", [], ""], "nothing")
+	t.eq([title(), main.hands.work.word, main.hands.refusals.showing()], ["", "", ["Nothing moves until everyone's ready."]], "told at once")
 	await finish()

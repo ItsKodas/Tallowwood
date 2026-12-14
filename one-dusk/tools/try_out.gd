@@ -11,15 +11,12 @@ extends Node
 
 const DEFAULT_BOTS := 4
 const ALL_JOBS := "grower+cook+fire+builder+yard_boss"
-const PAUSE_SECONDS := 4.0
 
 var bots: Array[BotPlayer] = []
 var options := {}
 
 var _main: Main
 var _crew_size := 1
-var _pause_left := PAUSE_SECONDS
-var _view := {}
 var _notice := Notice.new()
 
 
@@ -61,7 +58,6 @@ func _ready() -> void:
 		DirAccess.make_dir_recursive_absolute(Session.folder)
 	Session.test_delay = options.get("delay", "0").to_float() / 1000.0
 	_main.panels.add_child(_notice)
-	Session.state_changed.connect(func(view): _view = view)
 	Session.could_not_join.connect(func(why): _say(why))
 	Session.lost_host.connect(func(): _say("Lost the host."))
 	if options.has("join"):
@@ -72,10 +68,9 @@ func _ready() -> void:
 		add_child(load("res://tools/shot.gd").new(self, _main))
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if Session.is_host() and Session.world == null and Session.looks.size() >= _crew_size:
 		Session.start_evening(options.get("evening", "1").to_int(), share_jobs(Session.looks.keys()))
-	_get_ready(delta)
 
 
 func _join() -> void:
@@ -96,17 +91,6 @@ func _host() -> void:
 
 func _look() -> Dictionary:
 	return {"name": options.get("name", "Sam"), "color": options.get("color", "red"), "hat": options.get("hat", "cap")}
-
-
-# There's no ready button yet, so the pause just takes a few seconds.
-func _get_ready(delta: float) -> void:
-	if _view.is_empty() or _view.phase != "pause" or _view.over or not _view.players.has(Session.me) or _view.players[Session.me].ready:
-		_pause_left = PAUSE_SECONDS
-		return
-	_pause_left -= delta
-	if _pause_left <= 0.0:
-		_pause_left = PAUSE_SECONDS
-		_main.hands.requests.ask("ready", {"phase": "pause"})
 
 
 func _say(what: String) -> void:

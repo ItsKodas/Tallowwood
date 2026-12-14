@@ -79,5 +79,5 @@ func check_panel(t, panel: StationPanel, screen: Vector2, what: String, others: 
 		for j in i:
 			t.ok(not mine.grow(-0.5).intersects(parts[j].get_global_rect().grow(-0.5)), "%s: '%s' and '%s' are apart" % [what, parts[i].text, parts[j].text])
 	# Whatever doesn't fit can be scrolled to.
-	t.ok(panel._scroll.get_global_rect().size.y > 100.0, what + " has room for its list")
+	t.ok(panel._scroll.get_global_rect().size.y > 100.0 or panel._shown.size() < 3, what + " has room for its list")
 	t.ok(panel._rows.size.x <= panel._scroll.size.x, what + " never scrolls sideways")

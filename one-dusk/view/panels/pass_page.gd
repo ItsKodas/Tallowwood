@@ -1,0 +1,79 @@
+class_name PassPage
+extends RefCounted
+
+# The pass once there's food to send out: plates, dishes to make, the bell, and the order tickets, oldest first.
+# ticket is the diner whose ticket I've picked up, or 0. Only this PC knows about it. Once I've got one, the others make
+# room for it, and its words stay in front of me.
+
+# The most things to choose from at once. The newest tickets wait their turn.
+const MOST_ROWS := 9
+const FEWEST_TICKETS := 2
+
+
+static func page(view: Dictionary, me: String, ticket: int) -> Dictionary:
+	if not Allowed.work(view):
+		return {}
+	var holding: Variant = view.players[me].holding
+	var orders: Array = view.yard.orders.map(func(id): return YardWords.find(view.yard.diners, id)).filter(func(diner): return diner != null)
+	var chosen: Variant = YardWords.find(orders, ticket)
+	var rows := []
+	if holding != null and holding.what == "plate":
+		rows.append_array(_in_hand(view.plates[holding.id], view.now))
+	if holding == null:
+		for dish in view.board:
+			rows.append(PlatePage.dish_row(view, dish, ticket))
+	if Allowed.now("bell", view):
+		rows.append(_bell(view.yard.bell))
+	var tickets := orders if chosen == null else [chosen]
+	var plates: Array = view.plates.values().filter(func(plate): return plate.where == "pass")
+	var room := MOST_ROWS - rows.size()
+	plates = plates.slice(0, room - mini(tickets.size(), FEWEST_TICKETS))
+	tickets = tickets.slice(0, room - plates.size())
+	rows = plates.map(_on_the_pass.bind(holding == null, view.now)) + rows
+	rows.append_array(tickets.map(_ticket.bind(view, ticket, holding != null and holding.what == "plate")))
+	var lines := []
+	if chosen != null:
+		lines.append("%s. %s" % [YardWords.heading(chosen, view), YardWords.order(chosen)])
+	elif orders.is_empty():
+		lines.append("No orders yet.")
+	return {"title": "The pass", "lines": lines, "rows": rows}
+
+
+static func _in_hand(plate: Dictionary, now: float) -> Array:
+	var key := "plate:%d" % plate.id
+	return [
+		{"key": key, "name": FoodWords.plate(plate, now), "detail": "In your hands.", "buttons": [
+			{"text": "Leave it", "icon": "put_down", "do": {"ask": "leave_plate", "args": {}, "closes": true}}, _taste(plate)]},
+		{"key": "scrap", "name": "Scrap it", "detail": "It's gone for good.", "buttons": [
+			{"text": "Scrap it", "icon": "scrap", "do": {"ask": "scrap_plate", "args": {"plate": plate.id}, "closes": true}}]},
+	]
+
+
+static func _on_the_pass(plate: Dictionary, has_free_hands: bool, now: float) -> Dictionary:
+	var buttons := [_taste(plate)]
+	if has_free_hands:
+		buttons.push_front({"text": "Take it", "icon": "plate", "do": {"ask": "take_plate", "args": {"plate": plate.id}, "closes": true}})
+	return {"key": "plate:%d" % plate.id, "name": FoodWords.plate(plate, now), "detail": "Ready to go out.", "buttons": buttons}
+
+
+# The host says how it tastes.
+static func _taste(plate: Dictionary) -> Dictionary:
+	return {"text": "Taste", "icon": "taste", "do": {"ask": "taste", "args": {"plate": plate.id}, "tells": true}}
+
+
+static func _bell(bell: Dictionary) -> Dictionary:
+	var detail := "Holds new orders for a minute, so the kitchen can catch up."
+	if bell.hold_left > 0.0:
+		detail = "Holding new orders. Ring it again to let them through."
+	elif bell.wait_left > 0.0:
+		detail = "Just rung. Give it a rest for a bit."
+	return {"key": "bell", "name": "The bell", "detail": detail, "buttons": [] if bell.wait_left > 0.0 else [{"text": "Ring it", "icon": "bell", "do": {"ask": "bell", "args": {}}}]}
+
+
+static func _ticket(diner: Dictionary, view: Dictionary, ticket: int, has_plate: bool) -> Dictionary:
+	var button := {"text": "Pick up", "icon": "ticket", "do": {"ticket": diner.id, "open": page.bind(diner.id)}}
+	if diner.id == ticket:
+		button = {"text": "Put back", "icon": "put_back", "do": {"ticket": 0, "open": page.bind(0)}}
+	elif has_plate:
+		button = {"text": "For them", "icon": "ticket", "do": {"ticket": diner.id, "closes": true}}
+	return {"key": "ticket:%d" % diner.id, "name": YardWords.heading(diner, view), "detail": YardWords.order(diner), "buttons": [button]}

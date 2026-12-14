@@ -1,10 +1,10 @@
 class_name Goals
 extends RefCounted
 
-# One thing worth doing right now, for the corner of the screen: {who, text, ask, args}.
+# One thing worth doing right now, for the screen: {who, text, ask, args, station}.
 # It looks at my hands, then my own job, then the pass, then everyone else's jobs. who says whose job it is.
 # ask and args are a request that would start it, so a test can check it's really possible. ask is "" if it's only talk.
-# It never says which choice is the best one.
+# station is where to do it, or "" if it could be anywhere. It never says which choice is the best one.
 
 const JOBS := {
 	"grower": "Grower", "cook": "Cook", "fire": "Fire", "builder": "Builder", "yard_boss": "Yard Boss",
@@ -17,35 +17,82 @@ const EVERYONE := "Everyone"
 const IN_HAND := "In your hands"
 const FIRES_IN_HAND := 2
 const ENOUGH_BENCHES := 3
+# While timed work is going on.
+const BUSY := {
+	"chop": "Stay at the board till they're chopped.", "plate": "Stay at the pass till it's plated.",
+	"build": "Stay there till it's built.", "patch": "Stay there till the board's fixed.",
+}
+const READY := "Nothing left to set up. Say you're ready for dusk, bottom left."
+# Where each request is made. The rest depends on what it's about.
+const PLACES := {
+	"set_board": "pass", "plate": "pass", "take_plate": "pass", "leave_plate": "pass", "set_sign": "sign", "put": "shelves",
+	"open_crock": "shelves", "chop": "chopping_board", "lay_fire": "wood", "build": Stations.BUILD_AREA, "answer_radio": "radio",
+}
 
 
-static func goal(view: Dictionary, me: String) -> Dictionary:
+# mine is what only this PC knows. See Hands.mine().
+static func goal(view: Dictionary, me: String, mine := {}) -> Dictionary:
 	if not view.players.has(me):
 		return {}
+	var out := _choose(view, me, mine)
+	out.station = _where(out, view)
+	return out
+
+
+static func _choose(view: Dictionary, me: String, mine: Dictionary) -> Dictionary:
 	if view.over:
 		return _goal(EVERYONE, "That's the evening done. Have a yarn about how it went.")
+	if mine.get("busy", "") != "":
+		return _goal(IN_HAND, BUSY[mine.busy])
 	var jobs := Array(view.players[me].badge.split("+")).filter(func(job): return JOBS.has(job))
 	if view.phase == "pause":
-		return _plan(view, jobs)
+		return _plan(view, me, jobs)
+	var ticket: Variant = YardWords.find(view.yard.diners, mine.get("ticket", 0))
 	if view.players[me].holding != null:
-		return _hands(view, me)
+		return _hands(view, me, ticket)
+	if ticket != null:
+		var for_them := _ticket(view, ticket)
+		if not for_them.is_empty():
+			return for_them
 	for job in jobs:
-		var mine := _job(job, view)
-		if not mine.is_empty():
-			return mine.merged({"who": JOBS[job]})
+		var todo := _job(job, view)
+		if not todo.is_empty():
+			return todo.merged({"who": JOBS[job]})
 	var plates := _plates(view)
 	if not plates.is_empty():
 		return plates
 	var helping := _others(jobs).map(func(job): return _job(job, view).merged({"who": HELPING[job]})).filter(func(todo): return todo.has("ask"))
 	for todo in helping.filter(func(one): return not one.is_for_later) + helping:
 		return todo
+	if not ReadyNote.deed(view, me).is_empty():
+		return _goal(EVERYONE, READY, "ready", {"phase": view.phase})
 	if not CratesPage.crates_at(view, "shelf").is_empty():
-		return _goal(HELPING.cook, "Taste what's on the shelves, and tell the others what you think.")
+		return _goal(HELPING.cook, "Taste what's on the shelves, and tell the others what you think.", "", {}, "shelves")
 	return _goal(EVERYONE, "Ask who could use a hand.")
 
 
-static func _goal(who: String, text: String, ask := "", args := {}) -> Dictionary:
-	return {"who": who, "text": text, "ask": ask, "args": args}
+static func _goal(who: String, text: String, ask := "", args := {}, station := "") -> Dictionary:
+	return {"who": who, "text": text, "ask": ask, "args": args, "station": station}
+
+
+static func _where(goal: Dictionary, view: Dictionary) -> String:
+	if goal.get("station", "") != "":
+		return goal.station
+	match goal.ask:
+		"pick":
+			return goal.args.bed
+		"load_pot", "pull_pot", "stir":
+			return goal.args.pot + "_pot"
+		"light", "feed":
+			return goal.args.pot + "_fire"
+		"park", "patch":
+			return Stations.VEHICLE + str(goal.args.vehicle)
+		"take_order", "serve":
+			return Stations.VEHICLE + str(YardWords.find(view.yard.diners, goal.args.diner).vehicle)
+		"take":
+			var where: String = view.crates[goal.args.crate].where
+			return {"shelf": "shelves", "road": "drop"}.get(where, Stations.CRATE + str(goal.args.crate))
+	return PLACES.get(goal.ask, "")
 
 
 # is_for_later is for what only helps later on. Helpers do everything else first.
@@ -60,12 +107,14 @@ static func _others(jobs: Array) -> Array:
 	return (all.slice(after) + all.slice(0, after)).filter(func(job): return not jobs.has(job))
 
 
-static func _plan(view: Dictionary, jobs: Array) -> Dictionary:
+static func _plan(view: Dictionary, me: String, jobs: Array) -> Dictionary:
+	if view.players[me].ready:
+		return _goal(EVERYONE, "You're ready. Talk over the plan while the others finish.")
 	if jobs.has("cook"):
-		return _goal(JOBS.cook, "Choose tonight's two dishes for the board.", "set_board", {"dishes": view.board})
+		return _goal(JOBS.cook, "Choose tonight's two dishes at the pass, then say you're ready, bottom left.", "set_board", {"dishes": view.board})
 	if jobs.has("yard_boss") and view.yard.sign.line == "":
-		return _goal(JOBS.yard_boss, "Choose what the Sign says tonight.", "set_sign", {"line": Yard.SIGN_LINES.keys()[0]})
-	return _goal(HELPING.cook, "Talk over which two dishes to put on the board.")
+		return _goal(JOBS.yard_boss, "Choose what the Sign says tonight, then say you're ready, bottom left.", "set_sign", {"line": Yard.SIGN_LINES.keys()[0]})
+	return _goal(EVERYONE, "Talk over the plan, then say you're ready, bottom left.", "ready", {"phase": view.phase})
 
 
 static func _job(job: String, view: Dictionary) -> Dictionary:
@@ -83,9 +132,12 @@ static func _job(job: String, view: Dictionary) -> Dictionary:
 
 # What to do with what I'm carrying.
 
-static func _hands(view: Dictionary, me: String) -> Dictionary:
+# ticket is the diner whose order I'm doing, or null.
+static func _hands(view: Dictionary, me: String, ticket: Variant) -> Dictionary:
 	var crate: Variant = FoodWords.held_crate(view, me)
 	if crate == null:
+		if ticket != null:
+			return _goal(IN_HAND, "Take that plate to %s." % YardWords.who(ticket, view), "serve", {"diner": ticket.id})
 		if view.phase == "dusk" and not view.yard.orders.is_empty():
 			return _goal(IN_HAND, "Take that plate to someone who's ordered.", "serve", {"diner": view.yard.orders[0]})
 		return _goal(IN_HAND, "Leave that plate on the pass.", "leave_plate")
@@ -99,33 +151,40 @@ static func _hands(view: Dictionary, me: String) -> Dictionary:
 	return _goal(IN_HAND, "Put the %s on the shelves, ready for when the pot's free." % FoodWords.name_of(crate), "put", {"spot": "shelf"})
 
 
+# {} if there's nothing to make it from yet.
+static func _ticket(view: Dictionary, ticket: Dictionary) -> Dictionary:
+	var who := YardWords.who(ticket, view)
+	var on_the_pass := _on_the_pass(view)
+	if not on_the_pass.is_empty():
+		return _goal(IN_HAND, "Take a plate from the pass, or make one, for %s." % who, "take_plate", {"plate": on_the_pass[0].id})
+	var plate := _something_to_make(view)
+	return {} if plate.is_empty() else _goal(IN_HAND, "Make a plate for %s at the pass." % who, "plate", plate)
+
+
 # The pass, which is everyone's once the orders come in.
 static func _plates(view: Dictionary) -> Dictionary:
 	if view.phase != "dusk" or view.yard.orders.is_empty():
 		return {}
-	var on_the_pass: Array = view.plates.values().filter(func(plate): return plate.where == "pass")
+	var on_the_pass := _on_the_pass(view)
 	if not on_the_pass.is_empty():
 		return _goal(EVERYONE, "Take a plate from the pass to someone who's ordered.", "take_plate", {"plate": on_the_pass[0].id})
 	if view.plates.size() >= view.yard.orders.size():
 		return {}
+	var plate := _something_to_make(view)
+	return {} if plate.is_empty() else _goal(EVERYONE, "Someone's hungry. Pick up a ticket at the pass.", "plate", plate)
+
+
+static func _on_the_pass(view: Dictionary) -> Array:
+	return view.plates.values().filter(func(plate): return plate.where == "pass")
+
+
+# What to ask for to make the first dish there's food for, or {}.
+static func _something_to_make(view: Dictionary) -> Dictionary:
 	for dish in view.board:
-		var parts := _parts_for(view, dish)
-		if not parts.is_empty():
-			return _goal(EVERYONE, "Someone's hungry. Make a plate at the pass.", "plate", {"dish": dish, "crates": parts})
+		var crates := PlatePage.first_crates(view, dish)
+		if not crates.is_empty():
+			return {"dish": dish, "crates": crates}
 	return {}
-
-
-# Three crates on the shelves that would make this dish, or [].
-static func _parts_for(view: Dictionary, dish: String) -> Array:
-	var shelf := CratesPage.crates_at(view, "shelf")
-	for kinds in Food.DISH_PARTS[dish]:
-		var choices: Array = kinds.map(func(kind): return shelf.filter(func(crate): return crate.kind == kind))
-		for a in choices[0]:
-			for b in choices[1]:
-				for c in choices[2]:
-					if Food.plate_matches(dish, [a, b, c], null):
-						return [a.id, b.id, c.id]
-	return []
 
 
 # Each job, most pressing first. {} if there's nothing to do for it.
@@ -189,6 +248,10 @@ static func _fire(view: Dictionary) -> Dictionary:
 static func _builder(view: Dictionary) -> Dictionary:
 	for vehicle in view.yard.vehicles:
 		if vehicle.loose and vehicle.square > 0:
+			# E sees to them first.
+			for diner in YardWords.together(vehicle.id, view):
+				if StationWords.is_waiting(diner) and not StationWords.is_in(diner, view):
+					return _todo("Take their order, then fix the loose board on the %s." % vehicle.kind, "take_order", {"diner": diner.id})
 			return _todo("Fix the loose tray board on the %s." % vehicle.kind, "patch", {"vehicle": vehicle.id})
 	for where in ["road", "ground"]:
 		for crate in CratesPage.crates_at(view, where):
@@ -203,7 +266,7 @@ static func _yard_boss(view: Dictionary) -> Dictionary:
 	if view.phase == "prep" and view.forecast.heard_by == "":
 		return _todo("Answer the radio. There's news about tonight.", "answer_radio")
 	for vehicle in view.yard.vehicles:
-		var square := _gap_for(vehicle, view.yard)
+		var square := PlaceSpots.first_gap(vehicle, view.yard)
 		if vehicle.square == 0 and square > 0:
 			return _todo("There's a %s on the road. Find it a park." % vehicle.kind, "park", {"vehicle": vehicle.id, "square": square})
 	for diner in view.yard.diners:
@@ -242,14 +305,6 @@ static func _for_the_pot(view: Dictionary, kind: String) -> Array:
 
 
 # The yard.
-
-# The first row of squares long enough, or 0.
-static func _gap_for(vehicle: Dictionary, yard: Dictionary) -> int:
-	for square in range(1, yard.squares - vehicle.squares + 2):
-		if yard.vehicles.all(func(other): return other.square == 0 or square >= other.square + other.squares or other.square >= square + vehicle.squares):
-			return square
-	return 0
-
 
 static func _bench_spot(view: Dictionary) -> Vector2i:
 	var area := Layout.BENCH_AREA

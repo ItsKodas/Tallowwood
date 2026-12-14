@@ -68,11 +68,33 @@ func test_the_host_explains_what_cannot_be_chopped(t):
 		t.eq(use("chopping_board", view).get("ask"), "chop", str(changes))
 		t.ok(not use("chopping_board", view).still.call(view, "Sam"), "so no time is spent on it")
 
-func test_the_next_tasks_stations_do_nothing(t):
-	var view := view_in("dusk")
-	view.yard.vehicles = [{"id": 7, "kind": "semi", "squares": 3, "col": false, "loose": true, "square": 1, "seconds_left": 30.0}]
-	for station in ["pass", "radio", "sign", "vehicle:7", Stations.BUILD_AREA, ""]:
-		t.eq(use(station, view), {}, station)
+func test_the_pass_is_for_the_board_until_dusk(t):
+	for phase in ["pause", "prep"]:
+		t.eq(opens(use("pass", view_in(phase)), view_in(phase)), "Tonight's board", phase)
+		t.eq(StationWords.prompt("pass", view_in(phase), "Sam"), "E: change tonight's board", phase)
+	for phase in ["practice", "dusk"]:
+		t.eq(opens(use("pass", view_in(phase)), view_in(phase)), "The pass", phase)
+
+# Anyone can still look things over and plan.
+func test_the_pause_is_for_planning(t):
+	var view := view_in("pause")
+	add(view, 40, "bread", "shelf")
+	t.eq(opens(use("sign", view), view), "The Sign", "the Sign")
+	t.eq(offers(use("shelves", view).open.call(view, "Sam")), {"crate:40": ["Taste"]}, "a taste, but nothing can be picked up")
+	for station in ["hill", "creek", "chopping_board", "sauce_pot", "meat_fire", "wood", "drop", Stations.BUILD_AREA]:
+		t.eq(use(station, view), {"say": "Nothing moves until everyone's ready."}, station)
+		t.ok(not StationWords.prompt(station, view, "Sam").contains("E: "), station + " offers nothing")
+	t.eq(StationWords.prompt("hill", view, "Sam"), "Barely ripe.", "but you can see how ripe they'll be")
+	view.over = true
+	for station in ["sign", "pass", "hill", "shelves"]:
+		t.eq(use(station, view), {"say": "That's the evening done."}, station)
+		t.ok(not StationWords.prompt(station, view, "Sam").contains("E: "), station + " offers nothing once it's over")
+
+func test_planks_that_are_gone_are_not_offered(t):
+	var view := view_in()
+	t.eq(StationWords.prompt("drop", view, "Sam"), "E: buy planks", "nothing else there")
+	view.today.planks_bought = true
+	t.ok(not StationWords.prompt("drop", view, "Sam").contains("E: "), StationWords.prompt("drop", view, "Sam"))
 
 func test_the_prompt_says_what_e_does(t):
 	var view := view_in()

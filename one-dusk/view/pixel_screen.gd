@@ -64,6 +64,15 @@ func on_screen(spot: Vector3) -> Vector2:
 	return position + _camera.unproject_position(spot) * SHRINK * _window_scale()
 
 
+# The other way: the spot on the ground under a place in the window, on the map.
+func on_ground(at: Vector2) -> Vector2:
+	var seen := (at - position) / (SHRINK * _window_scale())
+	var from := _camera.project_ray_origin(seen)
+	var towards := _camera.project_ray_normal(seen)
+	var ground := from - towards * from.y / towards.y
+	return Vector2(ground.x, ground.z)
+
+
 # One small pixel of the picture, in the units text and panels are laid out in.
 func pixel() -> float:
 	return SHRINK * _window_scale()

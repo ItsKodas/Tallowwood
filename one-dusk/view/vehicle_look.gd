@@ -8,6 +8,8 @@ const GLASS := Color("6a92bf")
 const CHROME := Color("cbe0dc")
 const HEADLIGHT := Color("fff3c4")
 const CABS := [Color("c4432b"), Color("48669f"), Color("f2d0a2"), Color("b45f28"), Color("6d7c50"), Color("83929a")]
+# What people call them, in the same order.
+const CAB_NAMES := ["red", "blue", "cream", "orange", "green", "grey"]
 const COLS_CAB := Color("2c6b4d")
 const COLS_STRIPE := Color("f4c94f")
 const CURTAIN := [Color("ded0bb"), Color("96bcd0"), Color("c06c43")]
