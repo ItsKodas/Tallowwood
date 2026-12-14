@@ -52,15 +52,16 @@ func deed_at(station: String) -> Dictionary:
 	return StationUse.at(station, view, Session.me, mine()) if view.get("players", {}).has(Session.me) else {}
 
 
-# What I'm up to that the view doesn't say: {ticket, busy, at_bench, taken}. at_bench is for someone who's at a vehicle's
-# station only because its people are sitting at a bench near them. taken is whose tickets the others have.
+# What I'm up to that the view doesn't say: {ticket, busy, at_bench, others, due}. at_bench is for someone who's at a
+# vehicle's station only because its people are sitting at a bench near them. others is what everyone else is up to, as
+# in Crew.others(). due is what there is to answer, if anything.
 func mine() -> Dictionary:
 	var at: Variant = Stations.places(_main.place.view).get(_main.station) if not _main.place.view.is_empty() else null
 	var spot := _main.crew.spot
 	var is_beside: bool = at != null and spot.distance_to(spot.clamp(at.position, at.end)) <= Stations.REACH
 	return {
 		"ticket": ticket, "busy": work.word, "at_bench": _main.station.begins_with(Stations.VEHICLE) and not is_beside,
-		"taken": _main.crew.taken(),
+		"others": _main.crew.others(), "due": Session.now_due,
 	}
 
 

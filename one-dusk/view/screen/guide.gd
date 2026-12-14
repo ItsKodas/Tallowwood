@@ -24,6 +24,7 @@ var _goal := {}
 # What the goal was worked out from, besides the view. See Hands.mine().
 var _mine := {}
 var _goal_words := GoalWords.new()
+var _memory := GoalMemory.new()
 var _arrows := {}
 var _time := 0.0
 # Where I was first, or null before I'm anywhere.
@@ -42,7 +43,7 @@ func _init(main: Main, overlay: Overlay) -> void:
 
 func show_view(view: Dictionary) -> void:
 	_mine = _main.hands.mine()
-	_goal = Goals.goal(view, Session.me, _mine)
+	_goal = _memory.goal(view, Session.me, _mine)
 	if not _goal.is_empty():
 		_goal_words.hear(_goal.text)
 
@@ -50,6 +51,7 @@ func show_view(view: Dictionary) -> void:
 func clear() -> void:
 	_goal = {}
 	_goal_words.forget()
+	_memory.forget()
 	_started_at = null
 
 

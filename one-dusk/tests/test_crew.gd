@@ -1,5 +1,6 @@
 const NAMES := ["Sam", "Alex", "Jo", "Kit", "Robin", "Lee", "Ash", "Max", "Nic", "Pat"]
 const FRAME := 1.0 / 60.0
+const IDLE := {"ticket": 0, "busy": "", "at": ""}
 
 
 func looks_of(names: Array) -> Dictionary:
@@ -99,7 +100,7 @@ func test_people_come_and_go(t):
 # For the ticket on the strip, and the ring around whoever's waiting for it.
 func test_everyone_can_see_who_is_on_an_order(t):
 	var crew := arrive("Sam", ["Sam", "Jo", "Alex"], {"Jo": Vector2(12.5, 7.0), "Alex": Vector2(14.5, 7.0)})
-	t.eq([crew.tickets(), crew.taken()], [{}, []], "nobody yet")
+	t.eq([crew.tickets(), crew.others().values()], [{}, [IDLE, IDLE]], "nobody yet")
 	crew.ticket = 7
 	crew.step(FRAME)
 	crew.hear("Jo", Vector2(12.5, 7.0), 0.0, "", 9)
@@ -107,13 +108,24 @@ func test_everyone_can_see_who_is_on_an_order(t):
 	t.eq(crew.tickets().keys(), [7, 9], "two orders")
 	t.eq(crew.tickets()[7].map(func(one): return one.name), ["Sam", "Alex"], "two people on one")
 	t.eq(crew.tickets()[9][0].color, PlainLook.PEOPLE[Looks.clean({"name": "Jo"}).color], "in Jo's shirt color")
-	t.eq(crew.taken(), [9, 7], "the others' are taken")
+	t.eq(crew.others(), {"Jo": IDLE.merged({"ticket": 9}, true), "Alex": {"ticket": 7, "busy": "plate", "at": ""}}, "what the others are up to")
 	var view := World.start(1, {"Sam": "cook", "Jo": "grower", "Alex": "fire"}).view_for_players()
 	view.players.Jo.connected = false
 	crew.show_view(view)
-	t.eq(crew.taken(), [7], "Jo dropped out")
+	t.eq(crew.others().Jo, IDLE, "Jo dropped out")
 	crew.show_looks(looks_of(["Sam"]))
-	t.eq([crew.taken(), crew.tickets().keys()], [[], [7]], "and Alex left")
+	t.eq([crew.others(), crew.tickets().keys()], [{}, [7]], "and Alex left")
+	finish(crew)
+
+func test_i_can_tell_which_truck_someone_is_fixing(t):
+	var crew := arrive("Sam", ["Sam", "Jo"], {"Jo": Vector2(12.5, 7.0)})
+	var view := World.start(1, {"Sam": "cook", "Jo": "builder"}).view_for_players()
+	for i in 2:
+		view.yard.vehicles.append({"id": 7 + i, "kind": "ute", "squares": 1, "col": false, "loose": true, "square": 1 + i * 3, "seconds_left": 30.0})
+	var place: Rect2 = Stations.places(view)["vehicle:8"]
+	crew.hear("Jo", place.get_center() + Vector2(0.0, 1.0), 0.0, "patch")
+	crew.show_view(view)
+	t.eq(crew.others().Jo.at, "vehicle:8", "the nearest one")
 	finish(crew)
 
 # Someone new walks in from the road, and nobody sees them before that.

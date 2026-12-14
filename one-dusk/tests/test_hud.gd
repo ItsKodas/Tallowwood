@@ -38,3 +38,14 @@ func test_it_stays_small_and_in_the_corner(t):
 	hud.show_view(view, "Nobody")
 	t.ok(not hud.visible, "nothing for someone who isn't playing")
 	hud.free()
+
+# After the lobby, this is all that says which job I picked.
+func test_my_job_is_beside_the_day(t):
+	var view := view_in()
+	t.eq(Hud.jobs(view, "Sam"), ["cook"], "mine")
+	view.players.Sam.badge = "grower+fire+builder"
+	t.eq(Hud.jobs(view, "Sam"), ["grower", "fire", "builder"], "all of mine")
+	view.players.Sam.badge = CrewJobs.EVERYTHING
+	t.eq(Hud.jobs(view, "Sam"), [], "on my own, every job's mine")
+	for job in Goals.JOBS:
+		t.ok(IconPictures.SMALL.has(LobbyWords.ICONS[job]), "a small %s" % LobbyWords.ICONS[job])

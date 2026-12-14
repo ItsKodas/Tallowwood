@@ -96,5 +96,5 @@ static func _radio(view: Dictionary, me: String) -> Dictionary:
 	if not Allowed.now("answer_radio", view):
 		return {"say": "Only static."}
 	if not view.forecast.heard_by in ["", me]:
-		return {"say": "%s caught the news. Ask them." % view.forecast.heard_by}
+		return {"say": "%s's heard tonight's news." % view.forecast.heard_by}
 	return {"ask": "answer_radio", "args": {}, "hear": RadioPage.page}

@@ -788,6 +788,53 @@ www....
 www...w
 .wwwww.
 ..www..""",
+	"tomato": """
+...G.....
+..gGgrr..
+.rrgrrrr.
+rrwrrrrrr
+rwrrrrrrR
+rrrrrrrrR
+.rrrrrRR.
+..rrRRR..""",
+	"spoon": """
+.....ttt.
+....tccct
+....tccct
+....ttct.
+...bbtt..
+..bb.....
+.bb......
+bb.......
+b........""",
+	"flame": """
+...o.....
+...oo..o.
+..ooo.oo.
+.ooyooooo
+.oyyyyoo.
+ooywwyyo.
+ooywwwyo.
+.ooywyoo.
+..ooooo..""",
+	"hammer": """
+.ssss....
+sssssS...
+SSSSSS...
+...bb....
+....bb...
+.....bb..
+......bb.
+.......b.""",
+	"park": """
+.uuuuuuu.
+uuwwwwuuu
+uuwuuwwuu
+uuwuuwwuu
+uuwwwwuuu
+uuwuuuuuu
+uuwuuuuuu
+.uuuuuuu.""",
 	"coin": """
 ..yyy..
 .ywyyY.

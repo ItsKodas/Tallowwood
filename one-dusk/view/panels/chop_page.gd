@@ -13,7 +13,7 @@ static func page(view: Dictionary, me: String) -> Dictionary:
 	if not _is_choppable(FoodWords.held_crate(view, me)):
 		return {}
 	var rows := Food.CUTS.map(func(style): return {
-		"key": style, "name": "", "detail": WAYS[style][1],
+		"key": style, "name": "", "detail": WAYS[style][1], "at_once": true,
 		"buttons": [{"text": WAYS[style][0], "icon": "chop_" + style, "do": {"ask": "chop", "args": {"style": style}, "still": can_chop, "closes": true}}],
 	})
 	return {"title": "Chopping board", "lines": ["Chopped tomatoes can't go in a salad."], "rows": rows}

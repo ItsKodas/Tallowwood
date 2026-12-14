@@ -19,6 +19,22 @@ static func dropped_and_back(before: Dictionary, after: Dictionary) -> Array:
 	return changed.map(func(player): return "%s's back." % player if after[player].connected else "%s dropped out. They can come back any time." % player)
 
 
+# Only whoever answered the radio knows what it said. The two people it could matter to hear that there's news, while it
+# can still change what they do. before and after are views.
+static func heard_the_news(before: Dictionary, after: Dictionary, me: String) -> Array:
+	var who: String = after.forecast.heard_by
+	if before.is_empty() or before.forecast.heard_by != "" or who in ["", me] or not after.players.has(me):
+		return []
+	var jobs: PackedStringArray = after.players[me].badge.split("+")
+	var out := []
+	if jobs.has("cook") and Allowed.now("set_board", after):
+		out.append("%s's heard tonight's news. You can still change the board." % who)
+	var meat: Dictionary = after.pots.meat
+	if jobs.has("fire") and (meat.crate == null or meat.fire.heat == ""):
+		out.append("%s's heard tonight's news. It might change your fire." % who)
+	return out
+
+
 # asked is the look I came with, and given is the one I got.
 static func about_me(asked: Dictionary, given: Dictionary) -> Array:
 	var out := []

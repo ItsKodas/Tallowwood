@@ -384,6 +384,8 @@ func _on_jobs_changed(_jobs: Dictionary) -> void:
 func _on_state_changed(view: Dictionary) -> void:
 	for line in NewsWords.dropped_and_back(_view.get("players", {}), view.players):
 		news.say(line)
+	for line in NewsWords.heard_the_news(_view, view, Session.me):
+		news.say(line, ABOUT_ME_SECONDS)
 	_view = view
 	if not view.over:
 		_questions = {}

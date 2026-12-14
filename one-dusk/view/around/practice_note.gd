@@ -1,11 +1,11 @@
 class_name PracticeNote
 extends Control
 
-# In the bottom right corner during practice: the host's way on to day 1 whenever they like, or back to the lobby. Once the time's up it's
-# the next thing to do, and everyone else is told who they're waiting for.
+# In the bottom right corner during practice: the host's way on to day 1 whenever they like, or back to the lobby. Once
+# the time's up, day 1 is the next thing to do, and everyone else is told who they're waiting for.
 
 const MARGIN := 12.0
-const ONCE := "Just practice! Nothing counts. Have a go at everything."
+const ONCE := "Just practice! Nothing counts. Have a go at your job."
 
 var _start := ChunkyButton.new([{"icon": "ready"}, {"words": "Start day 1"}], _go_on)
 var _back := ChunkyButton.new([{"words": "Back to the lobby"}], Session.back_to_lobby)

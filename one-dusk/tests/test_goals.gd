@@ -9,6 +9,21 @@ func goal_for(view: Dictionary, badge: String) -> Dictionary:
 	view.players.Sam.badge = badge
 	return Goals.goal(view, "Sam")
 
+# What one of the others is up to.
+func on(ticket: int, busy := "", at := "") -> Dictionary:
+	return {"ticket": ticket, "busy": busy, "at": at}
+
+# Nothing for anyone to do, at dusk with more people still to come. The others have every job between them.
+func quiet(phase := "dusk") -> Dictionary:
+	var view := view_in(phase)
+	view.players.Alex.badge = CrewJobs.EVERYTHING
+	view.forecast.heard_by = "Alex"
+	for wood in view.wood:
+		view.wood[wood] = 0
+	for bed in view.beds.values():
+		bed.crates = 0
+	return view
+
 func check_text(t, goal: Dictionary, what: String) -> void:
 	t.ok(goal.text.length() > 10 and goal.text.ends_with("."), what + " says something: " + goal.text)
 	var words: PackedStringArray = goal.text.to_lower().trim_suffix(".").replace(",", "").split(" ")
@@ -71,8 +86,10 @@ func test_pots_and_fires(t):
 	view.pots.sauce.merge({"fire": {"heat": "flame", "seconds_left": 60.0}, "says": Lines.CATCHING}, true)
 	t.eq(goal_for(view, "cook").ask, "stir", "catching")
 	view.pots.sauce.says = Lines.BOILED_DOWN
+	view.crates[41].merge({"cooked": true, "kg": Tuning.MIN_KG, "hot_until": view.now + 120.0}, true)
 	t.eq(goal_for(view, "cook").ask, "pull_pot", "boiled down")
 	view.pots.sauce.merge({"says": "", "fire": {"heat": "flame", "seconds_left": 5.0}}, true)
+	view.crates[41].kg = 3.0
 	t.eq(goal_for(view, "fire").ask, "feed", "nearly out")
 
 func test_a_goal_says_where(t):
@@ -91,11 +108,13 @@ func test_a_goal_says_where(t):
 func test_hands_come_first(t):
 	var view := view_in()
 	add(view, 41, "tomato", "held:Sam")
+	view.players.Alex.badge = "cook"
 	t.eq(goal_for(view, "grower").ask, "chop", "whole tomatoes")
 	view.crates[41].cut = "fine"
-	t.eq(goal_for(view, "grower").ask, "load_pot", "chopped ones")
+	t.eq(goal_for(view, "grower").ask, "put", "the pot's for the Cook to fill")
+	t.eq(goal_for(view, "cook").ask, "load_pot", "chopped ones")
 	in_pot(view, 42, "sauce")
-	t.eq(goal_for(view, "grower").ask, "put", "the pot's busy")
+	t.eq(goal_for(view, "cook").ask, "put", "the pot's busy")
 	view.board = ["roll", "salad"]
 	view.crates[41] = Food.make("tomato", "creek").merged({"id": 41, "where": "held:Sam", "good_until_day": 2}, true)
 	t.eq(goal_for(view, "grower").ask, "put", "kept whole for the salad")
@@ -128,7 +147,7 @@ func test_the_pause_ends_with_saying_ready(t):
 	for badge in ["cook", "yard_boss", "grower"]:
 		t.ok(goal_for(view, badge).text.contains("ready"), "%s: %s" % [badge, goal_for(view, badge).text])
 	view.players.Sam.ready = true
-	t.ok(not goal_for(view, "cook").text.contains("say you're"), "I've said so: " + goal_for(view, "cook").text)
+	t.eq(goal_for(view, "cook").text, "You're ready. Waiting for the others.", "I've said so")
 
 func test_nothing_left_in_the_prep_means_ready(t):
 	var view := view_in()
@@ -145,6 +164,7 @@ func test_helping_names_the_job(t):
 	var view := view_in()
 	view.forecast.heard_by = "Alex"
 	add(view, 42, "bread", "road")
+	view.players.Alex.badge = "builder"
 	view.beds.hill.crates = 0
 	view.beds.creek.crates = 0
 	var goal := goal_for(view, "grower")
@@ -204,10 +224,19 @@ func test_every_goal_can_be_done_right_now(t):
 func test_an_order_someone_is_on_is_not_for_me(t):
 	var view := busy_yard()
 	view.wood.planks = 0
+	view.players.Jo = view.players.Alex.merged({"badge": CrewJobs.EVERYTHING}, true)
 	stock(view)
+	view.crates[45].hot_until = 50.0
 	t.eq(goal_for(view, "cook").ask, "plate", "two orders")
-	t.eq(Goals.goal(view, "Sam", {"taken": [21]}).ask, "plate", "one's still going")
-	t.ok(Goals.goal(view, "Sam", {"taken": [21, 22]}).ask != "plate", "nobody's hungry that isn't being seen to")
+	t.eq(Goals.goal(view, "Sam", {"others": {"Alex": on(21)}}).ask, "plate", "one's still going")
+	t.ok(Goals.goal(view, "Sam", {"others": {"Alex": on(21), "Jo": on(22)}}).ask != "plate", "nobody's hungry that isn't being seen to")
+	t.ok(Goals.goal(view, "Sam", {"others": {"Alex": on(21), "Jo": on(0, "plate")}}).ask != "plate", "or making a plate without a ticket")
+	give_plate(view, 80, "held:Alex")
+	t.eq(Goals.goal(view, "Sam", {"others": {"Alex": on(21)}}).ask, "plate", "Alex's plate is for the one with the ticket")
+	t.ok(Goals.goal(view, "Sam", {"others": {"Alex": on(0), "Jo": on(22)}}).ask != "plate", "and with no ticket, it's for whoever's left")
+	give_plate(view, 81)
+	t.eq(Goals.goal(view, "Sam", {"others": {"Alex": on(21)}}).args, {"diner": 22}, "my plate goes to the other one")
+	t.eq(Goals.goal(view, "Sam", {"others": {"Alex": on(21), "Jo": on(22)}}).ask, "leave_plate", "and to the pass if they're both being seen to")
 
 func test_practice_has_goals_like_dusk(t):
 	var view := busy_yard()
@@ -219,3 +248,142 @@ func test_practice_has_goals_like_dusk(t):
 	view.over = true
 	t.ok(goal_for(view, "cook").text.contains("practice"), "and it's not the evening that's done: " + goal_for(view, "cook").text)
 	t.ok(StationUse.at("pass", view, "Sam").say.contains("practice"), "E says so too")
+
+# Cooked food goes cold partway through dusk, and the screen never used to say so.
+func test_food_that_is_going_cold_wants_warming_up(t):
+	for one in [["cook", "tomato", "sauce"], ["fire", "beef", "meat"]]:
+		var view := quiet()
+		add(view, 41, one[1], "shelf", {"cooked": true, "kg": 2.0, "portions": 2, "hot_until": view.now + 5.0})
+		add(view, 42, one[1], "shelf", {"cooked": true, "kg": 2.0, "portions": 6, "hot_until": view.now - 30.0})
+		var goal := goal_for(view, one[0])
+		t.eq([goal.ask, goal.args, goal.station], ["take", {"crate": 42}, "shelves"], "the fullest one: " + goal.text)
+		t.ok(goal.text.contains("cold") and goal.text.contains("Warm it up."), goal.text)
+		t.ok(goal_for(view, "yard_boss").ask != "take", "which one, and whether to, isn't for helpers: " + goal_for(view, "yard_boss").text)
+		view.players.Sam.holding = {"what": "crate", "id": 42}
+		view.crates[42].where = "held:Sam"
+		t.eq([goal_for(view, one[0]).ask, goal_for(view, one[0]).args], ["load_pot", {"pot": one[2]}], "back in the pot: " + goal_for(view, one[0]).text)
+		t.eq(goal_for(view, "yard_boss").ask, "put", "anyone else puts it back")
+		view.players.Sam.holding = null
+		t.ok(goal_for(view, one[0]).ask != "take", "someone else has it")
+		view.crates[42].where = "shelf"
+		view.crates[41].hot_until = view.now + 100.0
+		t.ok(goal_for(view, one[0]).ask != "take", "the other one's hot")
+		view.crates[41].hot_until = 0.0
+		view.clock = Tuning.ARRIVAL_SECONDS + 1.0
+		t.ok(goal_for(view, one[0]).ask != "take", "nobody left to feed")
+		view.phase = "prep"
+		view.clock = 0.0
+		t.ok(goal_for(view, one[0]).ask != "take", "too early")
+
+# It's boiled down already, so the pot says so from the moment it goes back in.
+func test_nobody_takes_it_out_before_it_is_hot_again(t):
+	for one in [["cook", "sauce", Lines.BOILED_DOWN], ["fire", "meat", Lines.SMOKY_ENOUGH], ["fire", "meat", ""]]:
+		var view := quiet()
+		in_pot(view, 41, one[1], {"cooked": true, "kg": 2.0, "hot_until": view.now - 5.0})
+		view.pots[one[1]].merge({"says": one[2], "fire": {"heat": "coals", "seconds_left": 60.0}}, true)
+		t.ok(goal_for(view, one[0]).ask != "pull_pot", "%s is still cold: %s" % [one[1], goal_for(view, one[0]).text])
+		view.crates[41].hot_until = view.now + 120.0
+		t.eq(goal_for(view, one[0]).ask, "pull_pot", "now it's hot: " + goal_for(view, one[0]).text)
+		view.pots[one[1]].fire = {"heat": "", "seconds_left": 0.0}
+		t.eq(goal_for(view, one[0]).ask, "pull_pot", "and it doesn't want another fire")
+
+func test_the_words_say_when_it_is_not_my_job(t):
+	var view := quiet()
+	in_pot(view, 41, "sauce")
+	view.pots.sauce.merge({"says": Lines.CATCHING, "fire": {"heat": "flame", "seconds_left": 60.0}}, true)
+	view.players.Alex.badge = "cook"
+	t.eq(goal_for(view, "cook").text, "The sauce is catching. Give it a stir.", "mine")
+	t.eq(goal_for(view, "fire").text, "Helping the Cook: the sauce is catching. Give it a stir.", "the Cook's")
+
+# Everything there is to choose stays with whoever has the job.
+func test_helpers_never_get_someone_elses_choice(t):
+	for phase in ["prep", "dusk"]:
+		for day in [1, 3]:
+			for have in ["nothing", "raw", "cooked"]:
+				for badge in Goals.JOBS:
+					var view := view_in(phase, day)
+					for i in Goals.JOBS.size():
+						view.players["Player %d" % i] = view.players.Alex.merged({"badge": Goals.JOBS.keys()[i]}, true)
+					add(view, 43, "bread", "road")
+					if have != "nothing":
+						for kind in ["tomato", "beef"]:
+							add(view, 41 if kind == "tomato" else 42, kind, "shelf", {"cooked": have == "cooked"})
+					var goal := goal_for(view, badge)
+					if goal.who in Goals.HELPING.values():
+						t.ok(goal.ask in ["take", "patch", "park", "take_order", "feed", "stir"], "%s in %s: %s" % [badge, phase, goal.text])
+						t.ok(goal.ask != "take" or goal.text.contains("carry"), goal.text)
+
+func test_a_job_nobody_here_has_is_everyones(t):
+	var view := view_in()
+	view.forecast.heard_by = "Alex"
+	view.players.Alex.badge = CrewJobs.EVERYTHING
+	t.ok(goal_for(view, "yard_boss").ask != "pick", "Alex picks: " + goal_for(view, "yard_boss").text)
+	view.players.Alex.connected = false
+	t.eq(goal_for(view, "yard_boss").ask, "pick", "Alex dropped out")
+	t.eq(goal_for(view, "yard_boss").text, "Filling in for the Grower: pick tomatoes for tonight's parmy.", "and it says so")
+	add(view, 41, "tomato", "held:Sam")
+	t.eq(goal_for(view, "yard_boss").ask, "chop", "all the way through")
+
+func test_not_what_someone_is_already_doing(t):
+	var view := view_in("dusk")
+	for wood in ["dry_gum", "dry_pine", "green_gum"]:
+		view.wood[wood] = 0
+	t.eq(goal_for(view, "builder").ask, "build", "a bench")
+	t.ok(Goals.goal(view, "Sam", {"others": {"Alex": on(0, "build")}}).ask != "build", "Alex is building")
+	view.yard.vehicles = [vehicle(7, "semi", 1, {"loose": true}), vehicle(8, "ute", 4, {"loose": true})]
+	t.eq(goal_for(view, "builder").args, {"vehicle": 7}, "the first one")
+	t.eq(Goals.goal(view, "Sam", {"others": {"Alex": on(0, "patch", "vehicle:7")}}).args, {"vehicle": 8}, "Alex is on that one")
+
+# People talk about each other's work because they want to, and that's what the evening's for.
+func test_nothing_asks_anyone_to_talk(t):
+	var view := quiet()
+	t.eq(goal_for(view, "cook").text, "Nothing needs doing just now.", "nothing at all")
+	add(view, 43, "pickle", "shelf")
+	var goal := goal_for(view, "cook")
+	t.eq([goal.text, Icons.for_goal(goal.merged({"station": "shelves"}), view)], ["Taste what's on the shelves.", "taste"], "something to taste")
+	t.eq(goal_for(view_in("pause"), "fire").text, "Press Enter when you're ready.", "the pause")
+	view.over = true
+	view.merge({"evening": 1, "day": 3, "last_day": 3}, true)
+	t.eq(goal_for(view, "cook").text, "That's day 3 done.", "there's a vote to come")
+	t.eq(Goals.goal(view, "Sam", {"due": PrivateAnswers.QUESTIONS}).text, "That's the evening done. A few questions next.", "no more days")
+	view.last_day = 0
+	t.eq(goal_for(view, "cook").text, "That's the evening done. A few questions next.", "the host finished early")
+
+func test_the_bell_gets_a_mention_when_orders_pile_up(t):
+	var view := quiet()
+	view.yard.vehicles = [vehicle(7, "semi", 1), vehicle(8, "ute", 4), vehicle(9, "ute", 5)]
+	view.yard.diners = [diner(20, 7), diner(21, 8), diner(22, 9)]
+	view.yard.orders = [20, 21]
+	t.ok(goal_for(view, "cook").ask != "bell", "two's fine")
+	view.yard.orders = [20, 21, 22]
+	var goal := goal_for(view, "cook")
+	t.eq([goal.ask, goal.station], ["bell", "pass"], goal.text)
+	t.eq(goal.text, "3 orders are waiting. The bell at the pass holds any new ones for a minute.", "what it does")
+	t.ok(goal_for(view, "fire").ask != "bell", "it's the Cook's")
+	view.yard.bell.wait_left = 20.0
+	t.ok(goal_for(view, "cook").ask != "bell", "it's just been rung")
+	view.yard.bell.wait_left = 0.0
+	view.clock = Tuning.ARRIVAL_SECONDS + 1.0
+	t.ok(goal_for(view, "cook").ask != "bell", "there's nobody new to hold")
+
+func test_it_says_what_is_still_cooking(t):
+	var view := quiet("prep")
+	t.eq(goal_for(view, "cook").text, Goals.READY, "nothing is")
+	in_pot(view, 41, "sauce", {"cooked": true, "kg": 3.0, "hot_until": view.now + 100.0})
+	view.pots.sauce.fire = {"heat": "coals", "seconds_left": 100.0}
+	var goal := goal_for(view, "cook")
+	t.eq([goal.ask, goal.text], ["ready", "The sauce is still cooking. Press Enter if you're happy to start."], "the sauce")
+	in_pot(view, 42, "meat", {"cooked": true, "kg": 3.0, "hot_until": view.now + 100.0})
+	view.pots.meat.fire = {"heat": "coals", "seconds_left": 100.0}
+	t.eq(goal_for(view, "cook").text, "The sauce and the beef are still cooking. Press Enter if you're happy to start.", "both")
+	view.beds.hill.crates = 2
+	view.crates.clear()
+	for pot in view.pots.values():
+		pot.crate = null
+	t.eq(goal_for(view, "fire").text, "Nothing else for you to set up. Press Enter if you're happy to start.", "the Grower hasn't picked anything yet")
+	goal = goal_for(view, "cook")
+	t.eq([goal.ask, goal.text], ["", "The sauce is waiting on the Grower's tomatoes."], "so the Cook isn't done")
+	add(view, 43, "tomato", "held:Alex")
+	t.eq(goal_for(view, "cook").text, "The sauce is waiting on the Grower's tomatoes.", "they're on their way")
+	view.crates[43].merge({"where": "shelf", "cooked": true}, true)
+	t.ok(goal_for(view, "cook").ask == "ready", "there's sauce: " + goal_for(view, "cook").text)

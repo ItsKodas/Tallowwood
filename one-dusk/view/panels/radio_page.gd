@@ -5,4 +5,4 @@ extends RefCounted
 
 
 static func page(_view: Dictionary, _me: String, news: String) -> Dictionary:
-	return {"title": "The radio", "lines": Array(news.split("\n")) + ["Only you heard that. Tell the others."], "rows": [], "speech": true}
+	return {"title": "The radio", "lines": Array(news.split("\n")) + ["Only you heard that."], "rows": [], "speech": true}

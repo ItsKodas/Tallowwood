@@ -22,3 +22,20 @@ func test_what_changed_about_me(t):
 	t.eq(NewsWords.about_me(asked, asked), [], "nothing")
 	t.eq(NewsWords.about_me(asked, asked.merged({"color": "blue"}, true)), ["Someone's in red already, so you're in blue."], "color")
 	t.eq(NewsWords.about_me(asked, asked.merged({"name": "Sam 2"}, true)), ["There's a Sam here already, so you're Sam 2."], "name")
+
+# A fact for the two people it could matter to, while it still can. What to do about it is theirs.
+func test_the_news_matters_to_the_cook_and_fire(t):
+	var view := World.start(1, {"Sam": "cook", "Jo": "fire", "Kit": "yard_boss", "Alex": "builder"}).view_for_players()
+	view.phase = "prep"
+	var after := view.duplicate(true)
+	after.forecast.heard_by = "Kit"
+	t.eq(NewsWords.heard_the_news(view, after, "Sam"), ["Kit's heard tonight's news. You can still change the board."], "the Cook")
+	t.eq(NewsWords.heard_the_news(view, after, "Jo"), ["Kit's heard tonight's news. It might change your fire."], "Fire")
+	t.eq(NewsWords.heard_the_news(view, after, "Alex"), [], "nothing for the Builder")
+	t.eq(NewsWords.heard_the_news(view, after, "Kit"), [], "or for Kit")
+	t.eq(NewsWords.heard_the_news(after, after, "Sam"), [], "only once")
+	t.eq(NewsWords.heard_the_news({}, after, "Sam"), [], "and not on the way back in")
+	after.pots.meat.merge({"crate": 41, "fire": {"heat": "smoke", "seconds_left": 100.0}}, true)
+	t.eq(NewsWords.heard_the_news(view, after, "Jo"), [], "too late for the beef")
+	after.forecast.heard_by = "Jo"
+	t.eq(NewsWords.heard_the_news(view, after, "Jo"), [], "Jo heard it")

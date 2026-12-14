@@ -60,3 +60,15 @@ func test_every_kitchen_page_names_things_in_a_few_words(t):
 func test_a_row_can_say_more_about_itself(t):
 	var one: Dictionary = items(page_of([row_of([button("Make it", "plate")], "parmy", "Parmy, big").merged({"label": "Make a parmy, big", "group": "dishes", "makes": true})]))[0]
 	t.eq([one.name, one.detail, one.group, one.makes, one.is_on, one.at_once], ["Make a parmy, big", "Enough for 8 plates.", "dishes", true, false, false], "its own words, whole")
+
+# Choosing well takes the forecast, and what fine and chunky do.
+func test_the_board_and_the_chopping_say_it_all_straight_away(t):
+	var view := view_in("pause")
+	var board := BoardPage.page(view, "Sam")
+	for one in items(board, view):
+		t.ok(one.at_once, "%s doesn't wait for me to rest on it" % one.name)
+	t.ok(StripItems.explain(board, items(board, view)[0]).contains(ForecastWords.lines(view)[0]), "and the forecast comes with it")
+	view.phase = "prep"
+	add(view, 41, "tomato", "held:Sam")
+	for one in items(ChopPage.page(view, "Sam"), view):
+		t.ok(one.at_once, "%s too" % one.name)

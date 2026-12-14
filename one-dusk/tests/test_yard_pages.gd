@@ -158,13 +158,14 @@ func test_the_radio_says_its_news(t):
 	var view := view_in()
 	var news: String = Evenings.DAYS[[1, 1]].radio
 	t.ok(all_words(RadioPage.page(view, "Sam", news)).contains(news.get_slice("\n", 1)), "all of it")
+	t.eq(RadioPage.page(view, "Sam", news).lines.back(), "Only you heard that.", "what to do about it is up to me")
 	var answer := StationUse.at("radio", view, "Sam")
 	t.eq([answer.ask, answer.hear], ["answer_radio", RadioPage.page], "E answers it, and then it talks")
 	view.forecast.heard_by = "Sam"
 	t.eq(StationUse.at("radio", view, "Sam").get("ask"), "answer_radio", "I can hear it again")
 	t.eq(StationWords.prompt("radio", view, "Sam"), "E: hear the news again", "and it says so")
 	view.forecast.heard_by = "Alex"
-	t.ok(StationUse.at("radio", view, "Sam").say.contains("Alex"), "ask Alex")
+	t.eq(StationUse.at("radio", view, "Sam").say, "Alex's heard tonight's news.", "Alex got there first")
 	t.ok(StationUse.at("radio", view_in("dusk"), "Sam").has("say"), "only static at dusk")
 
 func test_building(t):

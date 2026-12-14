@@ -1,7 +1,7 @@
 class_name Hud
 extends Control
 
-# The top corner: how far along the day is, which day, money, and tonight's two dishes.
+# The top corner: how far along the day is, which day, my job, money, and tonight's two dishes.
 
 const CORNER := Vector2(12.0, 6.0)
 const GAP := 10.0
@@ -17,6 +17,7 @@ const GONE := Color("ffd45c")
 const MARK_COLOR := Color("ef8a2c")
 
 var _view := {}
+var _my_jobs := []
 
 
 func _init() -> void:
@@ -29,11 +30,18 @@ func _init() -> void:
 func show_view(view: Dictionary, me: String) -> void:
 	visible = view.players.has(me)
 	_view = view
+	_my_jobs = jobs(view, me)
 	queue_redraw()
 
 
 func clear() -> void:
 	hide()
+
+
+# None on my own, when every job's mine.
+static func jobs(view: Dictionary, me: String) -> Array:
+	var badge: String = view.players.get(me, {}).get("badge", "")
+	return [] if badge == CrewJobs.EVERYTHING else Array(badge.split("+", false))
 
 
 # How much of the day has gone, from 0 to 1. Practice has a clock of its own.
@@ -66,6 +74,9 @@ func _line(brush: Brush) -> Vector2:
 		x += _words("Practice", x, middle, brush) + GAP
 	elif not _view.over:
 		x += _words("Day %d" % _view.day, x, middle, brush) + GAP
+	for job in _my_jobs:
+		x += _picture(LobbyWords.ICONS[job], x, middle, each, brush) + SMALL_GAP
+	x += GAP - SMALL_GAP if not _my_jobs.is_empty() else 0.0
 	x += _picture("coin", x, middle, each, brush) + SMALL_GAP
 	x += _words(str(_view.money), x, middle, brush) + GAP
 	for dish in _view.board:

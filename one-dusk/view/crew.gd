@@ -42,6 +42,8 @@ var _jobs := {}
 # Whose order everyone is doing: {player: diner}.
 var _tickets := {}
 var _colors := {}
+# Where every vehicle is: {station: Rect2}.
+var _vehicles := {}
 var _blocked := {}
 var _open := {}
 var _looking_around := 0.0
@@ -101,6 +103,11 @@ func show_view(view: Dictionary) -> void:
 	if blocked != _blocked:
 		_blocked = blocked
 		_open = Walking.open_ground(blocked)
+	_vehicles = {}
+	if view.has("players"):
+		var places := Stations.places(view)
+		for station in places.keys().filter(func(one): return one.begins_with(Stations.VEHICLE)):
+			_vehicles[station] = places[station]
 	for player in view.get("players", {}):
 		if _people.has(player):
 			_show_hands(_people[player], view.players[player].holding, view)
@@ -129,9 +136,26 @@ func tickets() -> Dictionary:
 	return out
 
 
-# The diners whose orders the others are doing.
-func taken() -> Array:
-	return _order.filter(func(player): return player != Session.me and _tickets.get(player, 0) != 0).map(func(player): return _tickets[player])
+# What each of the others is up to: {player: {ticket, busy, at}}. ticket is the diner whose order they're doing, or 0. at is
+# the vehicle they're fixing, as a station, or "".
+func others() -> Dictionary:
+	var out := {}
+	for player in _order.filter(func(one): return one != Session.me):
+		var word: String = _jobs.get(player, {}).get("word", "")
+		out[player] = {"ticket": _tickets.get(player, 0), "busy": word, "at": _vehicle_near(_heard[player]) if word == "patch" and _heard.has(player) else ""}
+	return out
+
+
+func _vehicle_near(place: Vector2) -> String:
+	var best := ""
+	for station in _vehicles:
+		if best == "" or _far_from(place, _vehicles[station]) < _far_from(place, _vehicles[best]):
+			best = station
+	return best
+
+
+static func _far_from(place: Vector2, rect: Rect2) -> float:
+	return place.distance_to(place.clamp(rect.position, rect.end))
 
 
 # {player: where to write their name} for everyone who can be seen.
