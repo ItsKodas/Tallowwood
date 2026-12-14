@@ -5,7 +5,7 @@ extends Node
 signal changed
 
 # The owner's music. One track at a time, picked by the hour and whether there's anything for sale, fading into the next when it changes.
-# Each track plays from its start and then loops from its own loop point. The volume is kept per PC.
+# Each track plays from its start and then loops from its own loop point, or has a rest and starts again. The volume is kept per PC.
 
 const FADE_SECONDS := 3.0
 const DEFAULT_VOLUME := 0.5
@@ -21,11 +21,12 @@ const CLOSED := "closed"
 const SETTLES := 15.0
 # For the title screen, and everything before playing.
 const MENU := "menu"
-# Which file each track is, and where in it the loop jumps back to (seconds).
+# Which file each track is, and where in it the loop jumps back to (seconds). One with a rest plays right to its end, and
+# again after that many quiet seconds.
 const TRACKS := {
 	"day": {"file": "res://music/day.ogg", "loop_offset": 116.540},
 	DUSK: {"file": "res://music/dusk-rush.ogg", "loop_offset": 36.870},
-	CLOSED: {"file": "res://music/dusk-closed.ogg", "loop_offset": 61.120},
+	CLOSED: {"file": "res://music/dusk-closed.ogg", "rest": 8.0},
 	MENU: {"file": "res://music/menu.ogg", "loop_offset": 60.610},
 	NIGHT: {"file": "res://music/night.ogg", "loop_offset": 69.420},
 }
@@ -97,6 +98,8 @@ func play(name: String) -> void:
 	player.volume_db = SILENT_DB
 	add_child(player)
 	player.play()
+	if TRACKS[name].has("rest"):
+		player.finished.connect(func(): player.create_tween().tween_callback(player.play).set_delay(TRACKS[name].rest))
 	_voices.append({"name": name, "player": player, "fade": 0.0, "target": 1.0})
 
 
@@ -166,6 +169,6 @@ func _db(fade: float) -> float:
 
 func _stream(name: String) -> AudioStream:
 	var stream: AudioStreamOggVorbis = load(TRACKS[name].file)
-	stream.loop = true
-	stream.loop_offset = TRACKS[name].loop_offset
+	stream.loop = TRACKS[name].has("loop_offset")
+	stream.loop_offset = TRACKS[name].get("loop_offset", 0.0)
 	return stream

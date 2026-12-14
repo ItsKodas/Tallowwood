@@ -24,6 +24,8 @@ static func standing(what: String, cell: Vector2i, turn: int) -> Transform3D:
 static func spaces(what: String) -> Array[AABB]:
 	var out: Array[AABB] = []
 	match what:
+		"pile":
+			out.append(AABB(Vector3(-0.36, 0.0, -0.36), Vector3(0.72, 0.6, 0.72)))
 		"crate":
 			for z in 2:
 				for x in 2:

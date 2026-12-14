@@ -5,7 +5,8 @@ extends RefCounted
 # gets packed(), a few times a second.
 
 const KINDS := ["car", "car", "car", "ute", "ute", "caravan", "semi"]
-const LENGTHS := {"car": 2, "ute": 2, "caravan": 4, "semi": 5}
+# In cells, as Highway draws them.
+const LENGTHS := {"car": 3.0, "ute": 3.2, "caravan": 6.4, "semi": 8.0}
 # Vehicles come and go well past the edge of what anyone can see.
 const BEYOND := 34.0
 const CRUISE := 8.5
@@ -17,13 +18,13 @@ const GAP := 2.5
 const SPOTS := [0.0, 8.0, -8.0, 4.0, -4.0, 12.0, -12.0, 16.0, -16.0]
 # How far each takes to change lanes on the way in and out, and how far it rolls on straight before it stops. Long ones need
 # longer.
-const TURNS_IN := {"car": 6.5, "ute": 6.5, "caravan": 9.0, "semi": 11.0}
-const ROLLS_ON := {"car": 1.5, "ute": 1.5, "caravan": 2.5, "semi": 3.5}
-const TURNS_OUT := {"car": 6.0, "ute": 6.0, "caravan": 8.5, "semi": 11.0}
+const TURNS_IN := {"car": 6.5, "ute": 6.5, "caravan": 10.0, "semi": 12.0}
+const ROLLS_ON := {"car": 1.5, "ute": 1.5, "caravan": 3.0, "semi": 4.0}
+const TURNS_OUT := {"car": 6.0, "ute": 6.0, "caravan": 9.5, "semi": 12.0}
 const STRAIGHT_OUT := 0.5
-# Nobody pulls out with someone this close behind, or this close in front.
-const LOOKS_BACK := 21.0
-const LOOKS_AHEAD := 9.0
+# Nobody pulls out with someone this close behind, or this close in front, from bumper to bumper.
+const LOOKS_BACK := 18.5
+const LOOKS_AHEAD := 6.5
 # This far through changing lanes, it's clear of whoever's parked.
 const CLEAR_AFTER := 0.62
 const IN_A_HURRY := 0.6
@@ -31,6 +32,8 @@ const WANTS := 2
 const WALK := 2.1
 const SHOP_SECONDS := 1.4
 const DOOR := -0.5
+# How far the driver's door is in front of the middle.
+const DOORS := {"car": 0.0, "ute": 0.2, "caravan": 1.8, "semi": 2.4}
 
 const DRIVING := 0
 const PULLING_IN := 1
@@ -155,7 +158,12 @@ static func _is_waiting(vehicle: Dictionary) -> bool:
 # Anyone else who's waiting to pull out lets the first one go.
 func _can_pull_out(vehicle: Dictionary) -> bool:
 	return vehicles.all(func(other):
-		return other.id == vehicle.id or other.way == 1 or _is_waiting(other) or other.x < vehicle.x - LOOKS_AHEAD or other.x > vehicle.x + LOOKS_BACK)
+		var halves: float = (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0
+		return other.id == vehicle.id or other.way == 1 or _is_waiting(other) or other.x < vehicle.x - LOOKS_AHEAD - halves or other.x > vehicle.x + LOOKS_BACK + halves)
+
+
+static func _door_of(vehicle: Dictionary) -> Vector2:
+	return Vector2(vehicle.spot - DOORS[vehicle.kind], DOOR)
 
 
 func _think_about_stopping(vehicle: Dictionary) -> void:
@@ -204,7 +212,7 @@ func _sign_ahead(vehicle: Dictionary) -> Variant:
 func _send_in(vehicle: Dictionary) -> void:
 	_home().today.stopped += 1
 	var shopper := {
-		"id": vehicle.id, "at": Vector2(vehicle.spot, DOOR), "facing": PI / 2.0, "way": [], "doing": "in", "item": "", "many": vehicle.many,
+		"id": vehicle.id, "at": _door_of(vehicle), "facing": PI / 2.0, "way": [], "doing": "in", "item": "", "many": vehicle.many,
 		"from": 0, "wait": 0.6, "carries": "",
 	}
 	shoppers.append(shopper)
@@ -260,7 +268,7 @@ func _car_of(shopper: Dictionary) -> Dictionary:
 # Whatever's been built in the way since, they get back to their car.
 func _head_back(shopper: Dictionary) -> void:
 	shopper.doing = "back"
-	var door := Vector2i(Vector2(_car_of(shopper).spot, DOOR).floor())
+	var door := Vector2i(_door_of(_car_of(shopper)).floor())
 	var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {door: true}, _home().in_the_way())
 	shopper.way = [door] if way == null else way
 	shopper.is_stuck = way == null

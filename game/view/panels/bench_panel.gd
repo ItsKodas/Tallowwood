@@ -32,10 +32,10 @@ func _row(item: String) -> Control:
 	var out := {"has": Chunky.label("", Brush.WORDS - 1, Chunky.FAINT), "button": ChunkyButton.new([{"words": "Make"}])}
 	out.button.pressed.connect(func(): Session.ask("make", {"id": id, "item": item, "many": Clicks.at_press()}))
 	out.button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	out.button.tooltip_text = Clicks.HINT if item != Things.HAMMER else "One each"
+	out.button.tooltip_text = Clicks.HINT
 	var goods: Array = recipe.takes.keys().map(func(one): return Things.some(one, recipe.takes[one]))
-	var makes := "a hammer" if item == Things.HAMMER else Things.some(item, recipe.gives)
-	var words := Chunky.stack([Chunky.label(Things.ITEMS[item].name if item != Things.HAMMER else "Hammer"), Chunky.label("%s makes %s" % [" and ".join(goods), makes], Brush.WORDS - 1, Chunky.FAINT)], 0)
+	var makes := Things.some(item, recipe.gives)
+	var words := Chunky.stack([Chunky.label(Things.ITEMS[item].name), Chunky.label("%s make %s" % [" and ".join(goods), makes], Brush.WORDS - 1, Chunky.FAINT)], 0)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	out.has.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var icon := ChunkyLine.new([{"icon": item}])
@@ -59,7 +59,7 @@ func _show_needs() -> void:
 		has[item] = _has(item)
 	if _last_needs == [plans, has]:
 		return
-	_last_needs = [plans, has]
+	_last_needs = [plans, has.duplicate()]
 	for row in _needs.get_children():
 		_needs.remove_child(row)
 		row.queue_free()
@@ -69,12 +69,14 @@ func _show_needs() -> void:
 		var uses := []
 		for item in plan.needs:
 			var short: int = plan.needs[item] - has.get(item, 0)
+			# The next plan can't count on the same ones.
+			has[item] = maxi(-short, 0)
 			if short > 0:
 				lots[item] = ceili(float(short) / Things.RECIPES[item].gives)
 				for from in Things.RECIPES[item].takes:
 					uses.append(Things.some(from, Things.RECIPES[item].takes[from] * lots[item]))
 		var words := Chunky.stack([
-			Chunky.label("Building plan, %d by %d" % [plan.size.x, plan.size.y]),
+			Chunky.label("%s's plan, %d by %d" % [Things.names(plan.drew), plan.size.x, plan.size.y]),
 			Chunky.label("Still needs %s. %s" % [" and ".join(goods), "You have enough" if lots.is_empty() else "Uses %s" % " and ".join(uses)], Brush.WORDS - 1, Chunky.FAINT)], 0)
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var button := ChunkyButton.new([{"words": "Make it all"}], func():
@@ -91,9 +93,4 @@ func refresh() -> void:
 		return
 	_show_needs()
 	for item in _rows:
-		if item == Things.HAMMER:
-			var has_one: bool = Session.state.people[Session.me].get("has_hammer", false)
-			_rows[item].has.text = "You have one" if has_one else ""
-			_rows[item].button.visible = not has_one
-		else:
-			_rows[item].has.text = "%d here" % _has(item)
+		_rows[item].has.text = "%d here" % _has(item)

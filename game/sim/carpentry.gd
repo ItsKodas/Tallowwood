@@ -11,15 +11,13 @@ const MOST_AT_ONCE := 60
 # What can be in the way of a build that's only planned, because it can be cleared up before it's started.
 const CAN_WAIT := ["", Homestead.CLEAR_IT, Homestead.SOMEONE_THERE]
 
-const NEEDS_HAMMER := "You need a hammer for that. Make one at a workbench."
 const FLOOR_FIRST := "Lay a floor there first."
 const NO_FIRES := "Campfires stay outside."
 const ON_A_FLOOR := "There's a floor there already."
 const WALLS_FIRST := "Take its walls down first."
 const MOVE_IT_FIRST := "Move what's on it first."
 const ALREADY := "That's already there."
-const HAS_HAMMER := "You have a hammer already."
-const MOST_MADE := 999
+const MOST_MADE := 1000
 const TOO_MANY := "That's as much as one person can plan. Build some of it first."
 
 var _land: WeakRef
@@ -45,14 +43,6 @@ func make(name: String, id: int, item: String, many: int) -> String:
 		return off
 	var recipe: Dictionary = Things.RECIPES[item]
 	var pockets := Pockets.new(land, name, 0, Plot.middle(Plot.area(land.state.builds[id])))
-	if item == Things.HAMMER:
-		if land.state.people[name].get("has_hammer", false):
-			return HAS_HAMMER
-		if not pockets.take(recipe.takes):
-			return still_needs(recipe.takes, pockets.count)
-		pockets.keep()
-		land.set_person(name, {"has_hammer": true})
-		return ""
 	var left: int = recipe.takes.keys().map(func(one): return pockets.count(one) / recipe.takes[one]).min()
 	if left == 0:
 		return still_needs(recipe.takes, pockets.count)
@@ -70,6 +60,7 @@ func make(name: String, id: int, item: String, many: int) -> String:
 	if made == 0:
 		return Homestead.NO_ROOM
 	pockets.keep()
+	land.change({"do": "made", "by": name, "id": id, "item": item})
 	return ""
 
 
@@ -86,16 +77,12 @@ func plan(name: String, what: String, from: Vector2i, to: Vector2i, is_area: boo
 	var state := _home().state
 	if not Things.PIECES.has(what):
 		return Homestead.NONSENSE
-	if not state.people[name].get("has_hammer", false):
-		return NEEDS_HAMMER
 	return _plan_all(name, what, Pieces.laid(what, from, to, is_area))
 
 
 func plan_these(name: String, what: String, places: Array) -> String:
 	if not Things.PIECES.has(what) or places.size() > MOST_AT_ONCE or not places.all(func(at): return at is Vector2i and Pieces.goes_at(what, at)):
 		return Homestead.NONSENSE
-	if not _home().state.people[name].get("has_hammer", false):
-		return NEEDS_HAMMER
 	return _plan_all(name, what, places)
 
 
@@ -138,7 +125,7 @@ static func wanted_in(state: Dictionary, low: Vector2i, high: Vector2i) -> Array
 # Plans something from the build menu, for whoever has the goods later.
 func want(name: String, what: String, cell: Vector2i, turn: int) -> String:
 	var land := _home()
-	if not Things.BUILDS.has(what) or turn < 0 or turn > 3:
+	if not Things.BUILDS.has(what) or Things.is_loose(what) or turn < 0 or turn > 3:
 		return Homestead.NONSENSE
 	var rect := Rect2i(cell, Plot.size_of(what, turn))
 	if Plot.far_from(land.spot_of(name), rect) > Homestead.BUILD_REACH + Homestead.REACH_SLACK:
@@ -183,7 +170,7 @@ func unwant(_name: String, id: int) -> String:
 	return ""
 
 
-# Each building with plans left, the biggest first: {pieces, size, needs: {item: many}}. Tiles that touch are one building.
+# Each building with plans left, the biggest first: {pieces, size, drew: [names], needs: {item: many}}. Tiles that touch are one building.
 static func still_needed(state: Dictionary) -> Array:
 	var tiles := {}
 	for cell in state.floors:
@@ -196,7 +183,7 @@ static func still_needed(state: Dictionary) -> Array:
 	for at in state.plans:
 		var first := _tile_of(at, tiles)
 		if not of.has(first):
-			var one := {"pieces": 0, "size": Vector2i.ZERO, "needs": {}}
+			var one := {"pieces": 0, "size": Vector2i.ZERO, "drew": [], "needs": {}}
 			var around := Rect2i(first, Vector2i.ONE)
 			of[first] = one
 			var next := [first]
@@ -211,6 +198,8 @@ static func still_needed(state: Dictionary) -> Array:
 			out.append(one)
 		var building: Dictionary = of[first]
 		building.pieces += 1
+		if not state.plans[at].by in building.drew:
+			building.drew.append(state.plans[at].by)
 		var cost: Dictionary = Things.PIECES[state.plans[at].what].cost
 		for item in cost:
 			building.needs[item] = building.needs.get(item, 0) + cost[item]
@@ -393,7 +382,7 @@ static func drop_bad_plans(land: Dictionary) -> void:
 
 
 static func _is_a_want(want: Variant) -> bool:
-	return (want is Dictionary and want.get("what") is String and Things.BUILDS.has(want.what) and want.get("cell") is Vector2i and want.get("turn") is int
+	return (want is Dictionary and want.get("what") is String and Things.BUILDS.has(want.what) and not Things.is_loose(want.what) and want.get("cell") is Vector2i and want.get("turn") is int
 		and want.turn == clampi(want.turn, 0, 3) and Plot.cells(Plot.area(want)).all(Plot.is_land) and want.get("by") is String)
 
 

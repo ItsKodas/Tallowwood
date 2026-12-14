@@ -7,12 +7,22 @@ one you've got.
 
 - Real buildings, with floors, walls you can walk between, and doors that open by themselves. Roofs, windows and lights
   come next.
-- Make planks, bricks and your own hammer at a workbench.
+- Make planks and bricks at a workbench. Everyone has a hammer, and B takes it out.
 - Draw a building first, for free. Drag to draw it one by one, Shift and drag for a line, or Ctrl + Shift and drag for an
   area. Everyone sees the plan, and anyone can build it, a piece at a time.
 - The bench says what your plans still need, and makes it in one click.
 - Plan anything else from the build menu too, when you don't have what it takes yet.
 - Walls near you drop down when you're inside.
+- The build menu is two menus now: parts of buildings with your hammer out, and everything else without it.
+- Put what you're carrying on the ground with a right click, in piles. Click one to pick it up. Building uses piles close
+  by, and drivers leave them alone.
+- New animations for walking, carrying, and using every tool.
+- Cars, caravans and trucks are as long as they should be, and trailers swing round behind.
+- Finer ground, and gum trees with a few streaks of old bark.
+- Boxes have a woven look and let a little of the world through.
+- Choose how big words and panels are, from Esc or the music note. They start smaller than before on big screens.
+- Ctrl and click is 10 at once, Shift and click 100, and both 1,000.
+- The calm dusk song plays right to its end, instead of looping off the beat.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.
 
 ## 0.2.0 (not out yet)
@@ -22,7 +32,6 @@ one you've got.
 - Make any storage private, so drivers can't buy from it.
 - Click storage to open it, and right click to put in what's in your hand. F puts in everything that matches what's there.
   E or Esc closes it.
-- Shift and click moves or adds 10 at once, and Ctrl + Shift and click 100.
 - On your own, the game pauses while the menu's open.
 - A new, calmer song at dusk when you've got nothing for sale.
 - Cars, caravans and trucks pull in and out smoothly, and leave each other room.

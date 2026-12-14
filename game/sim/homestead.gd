@@ -47,10 +47,11 @@ const NONSENSE := "That didn't work."
 const FULL := "It's full."
 const WONT_TAKE := "That doesn't go in here."
 const NOTHING_TO_STORE := "Nothing to put in."
+const KEEP_TOOLS := "Tools stay with you."
 const NOTHING_MATCHES := "You aren't carrying anything that's already in there."
 
 # Shared with everyone: {number, day, hour, money, wild: {cell: what}, dents: {cell: hits}, builds: {id: build}, next_id,
-# people: {name: {look, bar, sore_until, asleep, bed, here, has_hammer}}, report, keeps: {item: how many to hold back from drivers}}.
+# people: {name: {look, bar, sore_until, asleep, bed, here}}, report, keeps: {item: how many to hold back from drivers}}.
 # floors: {cell: piece} and walls: {edge: piece} are what buildings are made of. A piece is {what, drew, built}, and an edge is
 # named as in Edges. plans: {at: {what, by}} are pieces that are only drawn so far.
 # wanted: {id: {what, cell, turn, by}} are builds that are only planned so far, numbered along with the real ones.
@@ -241,6 +242,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return _store(name, args.id, args.slot, args.many) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
 		"fetch":
 			return _fetch(name, args.id, args.slot, args.many) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
+		"drop":
+			return _drop(name, args.cell, args.slot, args.many) if _are(args, {"cell": TYPE_VECTOR2I, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
 		"store_all":
 			return _store_all(name, args.id, false) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"store_matching":
@@ -365,7 +368,8 @@ static func why_not_here(in_state: Dictionary, what: String, cell: Vector2i, tur
 		return BY_THE_ROAD
 	if cells.any(func(one): return in_state.wild.has(one)):
 		return CLEAR_IT
-	if in_state.builds.values().any(func(build): return Plot.area(build).intersects(rect)):
+	# Goods can sit on a path.
+	if in_state.builds.values().any(func(build): return Plot.area(build).intersects(rect) and not (Things.is_loose(what) and Things.BUILDS[build.what].in == "Ground")):
 		return NOT_CLEAR
 	if cells.any(func(one): return in_state.floors.has(one)):
 		if what == "campfire":
@@ -380,10 +384,10 @@ static func why_not_here(in_state: Dictionary, what: String, cell: Vector2i, tur
 
 
 static func has_storage(in_state: Dictionary) -> bool:
-	return in_state.builds.values().any(func(build): return build.has("slots") and build.left <= 0)
+	return in_state.builds.values().any(func(build): return build.has("slots") and build.left <= 0 and not Things.is_loose(build.what))
 
 
-# The finished storage this close to a spot, nearest first.
+# The finished storage this close to a spot, nearest first, and any piles.
 static func storage_near(in_state: Dictionary, spot: Vector2, within: float) -> Array:
 	var far := {}
 	for id in in_state.builds:
@@ -409,7 +413,7 @@ static func can_afford(in_state: Dictionary, name: String, spot: Vector2, what: 
 
 
 func _place(name: String, what: String, cell: Vector2i, turn: int) -> String:
-	if not Things.BUILDS.has(what) or turn < 0 or turn > 3:
+	if not Things.BUILDS.has(what) or Things.is_loose(what) or turn < 0 or turn > 3:
 		return NONSENSE
 	if Plot.far_from(_spots[name], Rect2i(cell, Plot.size_of(what, turn))) > BUILD_REACH + REACH_SLACK:
 		return TOO_FAR
@@ -447,6 +451,8 @@ func _take_down(name: String, id: int) -> String:
 	var build: Dictionary = state.builds[id]
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
 		return TOO_FAR
+	if Things.is_loose(build.what):
+		return _fetch(name, id, 0, Things.STACK)
 	if build.has("slots") and not Bag.is_empty(build.slots):
 		return NOT_EMPTY
 	if state.people.values().any(func(person): return person.bed == id):
@@ -514,6 +520,27 @@ func _fetch(name: String, id: int, slot: int, many: int) -> String:
 	return ""
 
 
+# Puts some of a stack down on the ground, as a pile of its own.
+func _drop(name: String, cell: Vector2i, slot: int, many: int) -> String:
+	var bar: Array = state.people[name].bar.duplicate(true)
+	if slot < 0 or slot >= bar.size() or bar[slot] == null or many < 1:
+		return NONSENSE
+	if not takes("pile", bar[slot].item):
+		return KEEP_TOOLS
+	var why := why_not_here(state, "pile", cell, 0, [])
+	if why == "":
+		why = why_not_reach(name, {"what": "pile", "cell": cell, "turn": 0})
+	if why != "":
+		return why
+	var slots := Bag.empty(1)
+	Bag.pour(bar, slot, slots, many)
+	var id: int = state.next_id
+	change({"do": "build", "id": id, "build": {"what": "pile", "cell": cell, "turn": 0, "left": 0, "slots": slots}})
+	set_person(name, {"bar": bar})
+	change({"do": "placed", "by": name, "id": id})
+	return ""
+
+
 # Everything that goes in, or only the kinds that are in there already.
 func _store_all(name: String, id: int, only_matching: bool) -> String:
 	var why := _why_not_storage(name, id)
@@ -550,7 +577,7 @@ func _paint(name: String, id: int, sells: Array) -> String:
 
 
 func _make_private(name: String, id: int, is_private: bool) -> String:
-	if not state.builds.has(id) or not state.builds[id].has("slots") or state.builds[id].left > 0:
+	if not state.builds.has(id) or not state.builds[id].has("slots") or Things.is_loose(state.builds[id].what) or state.builds[id].left > 0:
 		return GONE
 	var off := why_not_reach(name, state.builds[id])
 	if off != "":
@@ -585,12 +612,15 @@ static func is_clear_to(spot: Vector2, rect: Rect2i, around: Obstacles) -> bool:
 
 
 func set_build(id: int, fields: Dictionary) -> void:
-	change({"do": "build", "id": id, "build": state.builds[id].merged(fields, true)})
+	var build: Dictionary = state.builds[id].merged(fields, true)
+	var is_gone := Things.is_loose(build.what) and Bag.is_empty(build.slots)
+	change({"do": "build", "id": id, "build": null if is_gone else build})
 
 
 # Storage near this sign that drivers can buy from, nearest first, or only the private ones.
 static func shelves_near(in_state: Dictionary, sign: Dictionary, private := false) -> Array:
-	return storage_near(in_state, Plot.middle(Plot.area(sign)), SELLS_WITHIN).filter(func(id): return in_state.builds[id].get("is_private", false) == private)
+	return storage_near(in_state, Plot.middle(Plot.area(sign)), SELLS_WITHIN).filter(
+		func(id): return in_state.builds[id].get("is_private", false) == private and not Things.is_loose(in_state.builds[id].what))
 
 
 # How many there are in it.
@@ -640,7 +670,7 @@ static func can_spare(in_state: Dictionary, item: String, id: int) -> int:
 
 # Someone off the road takes up to this many and pays. Gives how many they got.
 func sell(item: String, many: int, id: int, at: Vector2) -> int:
-	if not state.builds.has(id) or not state.builds[id].has("slots") or state.builds[id].get("is_private", false):
+	if not state.builds.has(id) or not state.builds[id].has("slots") or state.builds[id].get("is_private", false) or Things.is_loose(state.builds[id].what):
 		return 0
 	var slots: Array = state.builds[id].slots.duplicate(true)
 	var got := Bag.take(slots, item, mini(many, can_spare(state, item, id)))
@@ -734,7 +764,7 @@ func _look_after_the_absent() -> Array:
 		var bar: Array = person.bar.duplicate(true)
 		for id in state.builds:
 			var build: Dictionary = state.builds[id]
-			if not build.has("slots") or build.left > 0:
+			if not build.has("slots") or build.left > 0 or Things.is_loose(build.what):
 				continue
 			var slots: Array = build.slots.duplicate(true)
 			for i in bar.size():
@@ -755,7 +785,7 @@ func _grow_overnight() -> void:
 		for cell in Plot.cells(Rect2i(floor, Vector2i.ONE).grow(1)):
 			taken[cell] = true
 	for build in state.builds.values():
-		for cell in Plot.cells(Plot.area(build).grow(GROWS_AWAY_FROM_BUILDS)):
+		for cell in Plot.cells(Plot.area(build).grow(0 if Things.is_loose(build.what) else GROWS_AWAY_FROM_BUILDS)):
 			taken[cell] = true
 	for spot in _spots.values():
 		for cell in Plot.cells(Rect2i(Vector2i(spot.floor()), Vector2i.ONE).grow(1)):

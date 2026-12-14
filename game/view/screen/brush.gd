@@ -24,8 +24,15 @@ const CAPITALS := 0.714
 # Fewer screen pixels to a dot than this can't be read.
 const SMALLEST_DOT := 2
 
-# Made once. Main lets go of it when the game closes.
+# How solid a dark box is.
+const SEE_THROUGH := 0.86
+const DARK_ENOUGH := 0.16
+# How many flecks wide a box's texture is before it starts again.
+const GRAIN := 32
+
+# Made once. Main lets go of them when the game closes.
 static var kept_font: Font
+static var kept_grains := {}
 
 # How big a chunky pixel is.
 var each := 3.0
@@ -121,9 +128,42 @@ func words(text: String, at: Vector2, font_size := WORDS, color := LIGHT) -> voi
 func box(rect: Rect2, fill := DARK, line := LIGHT) -> void:
 	var corner := snapped_on(_on, rect.position)
 	rect = Rect2(corner, snapped_on(_on, rect.end) - corner)
-	_on.draw_rect(rect.grow_individual(-each, 0.0, -each, 0.0), line)
-	_on.draw_rect(rect.grow_individual(0.0, -each, 0.0, -each), line)
-	_on.draw_rect(rect.grow(-each), fill)
+	var inside := rect.grow(-each)
+	for edge in [Rect2(inside.position.x, rect.position.y, inside.size.x, each), Rect2(inside.position.x, inside.end.y, inside.size.x, each),
+		Rect2(rect.position.x, inside.position.y, each, inside.size.y), Rect2(inside.end.x, inside.position.y, each, inside.size.y)]:
+		_on.draw_rect(edge, line)
+	# The world shows through the dark ones a little. Words are only ever on something this dark or quite solid.
+	_on.draw_rect(inside, Color(fill, SEE_THROUGH) if fill.get_luminance() < DARK_ENOUGH else fill)
+	if fill != LIGHT and inside.size.x > 0.0 and inside.size.y > 0.0:
+		_weave(inside)
+
+
+# Flecks of lighter and darker over the whole of it, one chunky pixel each.
+func _weave(rect: Rect2) -> void:
+	var scale := screen_scale()
+	var grain := _grain(maxi(roundi(each * scale), 1))
+	_on.draw_set_transform(rect.position, 0.0, Vector2.ONE / scale)
+	_on.draw_texture_rect(grain, Rect2(Vector2.ZERO, rect.size * scale), true)
+	_on.draw_set_transform(Vector2.ZERO)
+
+
+# The flecks, at this many screen pixels each.
+static func _grain(big: int) -> Texture2D:
+	if not kept_grains.has(big):
+		var luck := RandomNumberGenerator.new()
+		luck.seed = 4
+		var image := Image.create_empty(GRAIN, GRAIN, false, Image.FORMAT_RGBA8)
+		for y in GRAIN:
+			for x in GRAIN:
+				var roll := luck.randf()
+				# Every other one, like the ground's, so it looks woven and not dusty.
+				if (x + y) % 2 == 0 and roll < 0.34:
+					image.set_pixel(x, y, Color(LIGHT, 0.055))
+				elif (x + y) % 2 == 1 and roll < 0.2:
+					image.set_pixel(x, y, Color(0.0, 0.0, 0.0, 0.16))
+		image.resize(GRAIN * big, GRAIN * big, Image.INTERPOLATE_NEAREST)
+		kept_grains[big] = ImageTexture.create_from_image(image)
+	return kept_grains[big]
 
 
 # Several lines of words in a box.

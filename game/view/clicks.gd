@@ -1,18 +1,16 @@
 class_name Clicks
 extends RefCounted
 
-# How many a click means, the same everywhere: Shift for 10, and Ctrl + Shift for 100.
+# How many a click means, the same everywhere: Ctrl for 10, Shift for 100, and both for 1,000.
 
 static var _at_press := 1
 
-const HINT := "Shift for 10, Ctrl + Shift for 100"
+const HINT := "Ctrl for 10, Shift for 100, both for 1,000"
 
 
 # 1 with neither held.
 static func times() -> int:
-	if not Input.is_key_pressed(KEY_SHIFT):
-		return 1
-	return 100 if Input.is_key_pressed(KEY_CTRL) else 10
+	return (10 if Input.is_key_pressed(KEY_CTRL) else 1) * (100 if Input.is_key_pressed(KEY_SHIFT) else 1)
 
 
 # Moving goods waits for the button to come up, but it's what was held as it went down that counts.

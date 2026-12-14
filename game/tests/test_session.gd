@@ -320,7 +320,7 @@ func test_broken_buildings_are_never_offered(t):
 func test_joining_while_someone_draws(t):
 	var sam := hosting()
 	var al := joining("Al")
-	sam.world.set_person("Sam", {"has_hammer": true, "bar": [{"item": "planks", "count": 20}, null, null, null, null, null, null, null, null]})
+	sam.world.set_person("Sam", {"bar": [{"item": "planks", "count": 20}, null, null, null, null, null, null, null, null]})
 	sam.world.take_changes()
 	var jo := pc("Jo")
 	jo.join("127.0.0.1", {"name": "Jo"}, _port, Door.CODE, sam._door.key)

@@ -8,6 +8,7 @@ const TURN_SPEED := 14.0
 const LONGEST_STEP := 0.1
 # How fast someone is moved off a spot that something now stands on.
 const GET_OUT_SPEED := 7.0
+const CRAFT_SECONDS := 1.4
 const RING := Color("fff3c4")
 const RING_EDGE := Color("2f2848")
 const RING_PARTS := 14
@@ -96,6 +97,26 @@ func hear(player: String, place: Dictionary) -> void:
 		_walks[player].hear(_now(), place.position, place.facing)
 		_people[player].carry(place.held, 6)
 		_people[player].work(place.work, Homestead.swing_seconds(Session.state.people[player], Session.state.hour))
+
+
+# Their swing landed, on every PC at once.
+func land(player: String) -> void:
+	if player != Session.me and _people.has(player):
+		_people[player].land()
+
+
+# They bend down to what they just put there or picked up.
+func reach_for(player: String) -> void:
+	if _people.has(player):
+		_people[player].reach_for()
+
+
+func craft(player: String, item: String, at: Vector2) -> void:
+	if not _people.has(player):
+		return
+	if player == Session.me:
+		facing = (at - spot).angle()
+	_people[player].craft("saw" if item == "planks" else "hammer", CRAFT_SECONDS)
 
 
 func is_asleep() -> bool:

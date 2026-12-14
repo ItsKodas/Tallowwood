@@ -8,7 +8,7 @@ const AXE := "axe"
 const PICKAXE := "pickaxe"
 const SCYTHE := "scythe"
 const TOOLS := [AXE, PICKAXE, SCYTHE]
-# Made at a workbench. Everyone has at most one, and it has a place of its own, so it's never in a hotbar or storage.
+# Everyone has one. It has a place of its own, so it's never in a hotbar or storage.
 const HAMMER := "hammer"
 const STACK := 20
 const BAR := 9
@@ -37,7 +37,6 @@ const RECIPES := {
 	"planks": {"takes": {"wood": 1}, "gives": 2},
 	"bricks": {"takes": {"stone": 1}, "gives": 3},
 	"wood": {"takes": {"planks": 2}, "gives": 1},
-	"hammer": {"takes": {"wood": 2, "stone": 1}, "gives": 1},
 }
 
 # tools are the ones that work on it, best first. is_solid means nobody walks through it.
@@ -54,9 +53,14 @@ const WILD := {
 	"boulder": {"name": "Boulder", "tools": [PICKAXE], "hits": 8, "gives": {"stone": 3, "gravel": 2}, "is_solid": true},
 }
 
+# Any more than this and it says how many.
+const MOST_NAMED := 3
 const CATEGORIES := ["Storage", "Selling", "Sleeping", "Making", "Ground", "Fences", "Comforts"]
 # size is across and deep, before turning. hits is how much hammering it takes. slots and only are for storage.
+# is_loose is for goods on the ground: nobody builds it, it's gone once it's empty, and drivers leave it alone.
 const BUILDS := {
+	"pile": {"name": "Pile", "in": "", "cost": {}, "hits": 0, "size": Vector2i(1, 1), "slots": 1, "is_solid": false, "is_loose": true,
+		"about": "One stack, on the ground."},
 	"crate": {"name": "Crate", "in": "Storage", "cost": {"wood": 6}, "hits": 3, "size": Vector2i(1, 1), "slots": 4,
 		"about": "Four stacks of anything."},
 	"wood_rack": {"name": "Wood rack", "in": "Storage", "cost": {"wood": 4, "sticks": 4}, "hits": 3, "size": Vector2i(2, 1), "slots": 4,
@@ -72,7 +76,7 @@ const BUILDS := {
 	"bed": {"name": "Bed", "in": "Sleeping", "cost": {"wood": 8, "grass": 12}, "hits": 4, "size": Vector2i(1, 2), "is_bed": true,
 		"about": "A proper bed for one. Never a sore back."},
 	"workbench": {"name": "Workbench", "in": "Making", "cost": {"wood": 10, "stone": 2}, "hits": 4, "size": Vector2i(2, 1), "makes": true,
-		"about": "Makes planks, bricks, and a hammer for real buildings."},
+		"about": "Makes planks and bricks, for real buildings."},
 	"gravel_path": {"name": "Gravel path", "in": "Ground", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Joins up with any path and the roadside."},
 	"stone_path": {"name": "Stone path", "in": "Ground", "cost": {"stone": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
@@ -114,12 +118,23 @@ static func some(item: String, many: int, between := "") -> String:
 	return "%d %s%s" % [many, between, words.trim_suffix("s") if many == 1 and item != "grass" else words]
 
 
+# "Koda", "Koda and Sam" or "Koda, Sam, Jo and 2 more".
+static func names(list: Array) -> String:
+	if list.size() > MOST_NAMED:
+		return "%s and %d more" % [", ".join(list.slice(0, MOST_NAMED)), list.size() - MOST_NAMED]
+	return list[0] if list.size() == 1 else "%s and %s" % [", ".join(list.slice(0, -1)), list[-1]]
+
+
 static func is_a_tool(item: String) -> bool:
 	return item in TOOLS
 
 
 static func is_solid_build(what: String) -> bool:
 	return BUILDS[what].get("is_solid", true)
+
+
+static func is_loose(what: String) -> bool:
+	return BUILDS[what].get("is_loose", false)
 
 
 static func builds_in(category: String) -> Array:

@@ -45,4 +45,4 @@ func test_dusk_waits_before_it_changes_its_mind(t):
 func test_every_song_is_there(t):
 	for name in Music.TRACKS:
 		var stream: AudioStream = load(Music.TRACKS[name].file)
-		t.ok(stream != null and stream.get_length() > Music.TRACKS[name].loop_offset + 20.0, name)
+		t.ok(stream != null and stream.get_length() > Music.TRACKS[name].get("loop_offset", 0.0) + 20.0, name)

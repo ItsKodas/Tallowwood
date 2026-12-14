@@ -93,7 +93,7 @@ func step(seconds: float) -> void:
 
 # Everyone shows the side with the windows on it. The far lane is the same thing in a mirror.
 func _make(vehicle: Dictionary, lane: int) -> VehicleLook:
-	var out := VehicleLook.new({"id": vehicle.id, "kind": vehicle.kind, "squares": TitleTraffic.LENGTHS[vehicle.kind], "col": false, "loose": false})
+	var out := VehicleLook.new({"id": vehicle.id, "kind": vehicle.kind, "col": false, "loose": false})
 	out.show_loose(false)
 	out.shine(_lamps)
 	out.position.z = LANES[lane]

@@ -39,10 +39,10 @@ func _fit() -> void:
 	queue_redraw()
 
 
-# Anyone with a hammer can draw a piece of a building, whatever it takes to put up.
+# Anyone can draw a piece of a building, whatever it takes to put up.
 func refresh() -> void:
 	var cost: Dictionary = _kind().cost
-	_can = _has.call(Things.HAMMER) > 0 if Things.PIECES.has(_what) else cost.keys().all(func(item): return _has.call(item) >= cost[item])
+	_can = Things.PIECES.has(_what) or cost.keys().all(func(item): return _has.call(item) >= cost[item])
 	queue_redraw()
 
 

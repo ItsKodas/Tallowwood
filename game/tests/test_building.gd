@@ -13,7 +13,7 @@ func begin(names := [SAM, JO]) -> void:
 	start(names)
 	clear_land()
 	for name in names:
-		land.set_person(name, {"has_hammer": true, "bar": Bag.empty(Things.BAR)})
+		land.set_person(name, {"bar": Bag.empty(Things.BAR)})
 	land.take_changes()
 
 
@@ -38,10 +38,8 @@ func fill_bar(name: String) -> void:
 	land.set_person(name, {"bar": range(Things.BAR).map(func(_i): return {"item": "flowers", "count": Things.STACK})})
 
 
-func test_planning_is_free_and_needs_a_hammer(t):
+func test_planning_is_free(t):
 	begin()
-	land.set_person(JO, {"has_hammer": false})
-	t.eq(draw("timber_floor", here, here, false, JO), Carpentry.NEEDS_HAMMER, "")
 	t.eq(draw("timber_floor", here), "", "with nothing at all")
 	t.eq(land.state.plans, {here: {"what": "timber_floor", "by": SAM}}, "")
 	t.eq(draw("timber_floor", here), Carpentry.ALREADY, "")
@@ -51,7 +49,7 @@ func test_planning_is_free_and_needs_a_hammer(t):
 	grow(CELL, "")
 	t.eq(hit(here, JO), "Needs 1 more brick.", "")
 	give(JO, {"bricks": 1})
-	t.eq(hit(here, JO), "", "anyone can build it, hammer or not")
+	t.eq(hit(here, JO), "", "anyone can build it")
 	t.eq([land.state.floors, land.state.plans], [{CELL: {"what": "stone_floor", "drew": SAM, "built": JO}}, {}], "")
 
 
@@ -333,8 +331,33 @@ func test_still_needed(t):
 	draw("stone_floor", here + Vector2i(20, 0))
 	var needs := Carpentry.still_needed(land.state)
 	t.eq(needs.map(func(one): return [one.pieces, one.size, one.needs]), [[52, Vector2i(6, 5), {"planks": 75}], [1, Vector2i.ONE, {"bricks": 1}]], "")
+	t.eq(needs.map(func(one): return one.drew), [[SAM], [SAM]], "")
 	raise("timber_floor", here)
 	t.eq(Carpentry.still_needed(land.state)[0].needs, {"planks": 74}, "")
+
+
+func test_the_guide_gets_to_a_door(t):
+	begin()
+	land.change({"do": "money", "money": 5})
+	var says := func(): return " ".join(Guide.next(land.state).filter(func(part): return part.has("words")).map(func(part): return part.words))
+	draw("timber_floor", here)
+	give(SAM, {"wood": 3})
+	t.ok("Build a workbench" in says.call(), says.call())
+	var bench := build(SAM, "workbench", CELL + Vector2i(4, 4))
+	t.ok(bench != 0, "")
+	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
+	t.ok("Make planks at the workbench" in says.call(), says.call())
+	give(SAM, {"planks": 9})
+	t.ok("hold the mouse on a plan" in says.call(), says.call())
+	raise("timber_floor", here)
+	raise("timber_wall", wall)
+	t.ok(says.call().begins_with("Draw a door") or "hammer" in says.call(), says.call())
+	raise("door", wall)
+	t.eq(Guide.next(land.state), [], "")
+
+
+func test_names(t):
+	t.eq([["A"], ["A", "B"], ["A", "B", "C"], ["A", "B", "C", "D", "E"]].map(Things.names), ["A", "A and B", "A, B and C", "A, B, C and 2 more"], "")
 
 
 func test_the_morning_says_who_built(t):
@@ -345,7 +368,7 @@ func test_the_morning_says_who_built(t):
 	t.eq([hit(here), hit(here + Vector2i(2, 0))], ["", ""], "")
 	t.eq([land.today.drew, land.today.built], [{JO: 1, SAM: 1}, {SAM: 2}], "")
 	t.eq(Carpentry.makers(land.state, here), {"drew": [JO, SAM], "built": [SAM]}, "")
-	t.ok("Buildings: Sam put up 2. Drawn by Jo and Sam." in MorningCard.notes({"stopped": 0, "no_space": 0, "no_way": 0, "gathered": {}, "passed_out": []}.merged(land.today, true)), "")
+	t.ok("Built 2 parts of buildings: Sam." in MorningCard.notes({"stopped": 0, "no_space": 0, "no_way": 0, "gathered": {}, "passed_out": []}.merged(land.today, true)), "")
 
 
 func test_a_save_with_a_building(t):

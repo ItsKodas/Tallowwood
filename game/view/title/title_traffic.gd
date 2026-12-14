@@ -6,7 +6,7 @@ extends RefCounted
 
 # Roughly how often each one turns up.
 const KINDS := ["car", "semi", "car", "ute", "car", "semi", "caravan", "ute"]
-const LENGTHS := {"semi": 3.0, "ute": 1.1, "caravan": 2.1, "car": 1.1}
+const LENGTHS := VehicleLook.LONG
 # How far past each end of the screen they go, so nobody appears or vanishes in view. Headlights reach that far.
 const BEYOND := 8.0
 const CLOSEST := 1.4

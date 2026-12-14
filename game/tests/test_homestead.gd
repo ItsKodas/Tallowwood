@@ -154,7 +154,7 @@ func test_building_uses_storage_close_by(t):
 
 
 func test_taking_down_gives_it_all_back(t):
-	for what in Things.BUILDS:
+	for what in Things.BUILDS.keys().filter(func(one): return not Things.is_loose(one)):
 		start()
 		clear_land()
 		var id := build(SAM, what, Vector2i(24, 2))

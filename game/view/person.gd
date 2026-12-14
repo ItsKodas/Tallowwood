@@ -1,78 +1,98 @@
 class_name Person
 extends Node3D
 
-# Someone dressed the way they picked, who walks, swings tools, carries goods and lies down.
+# Someone who walks, swings tools, carries goods and lies down. Their hands reach for what they hold and their feet for the
+# ground, so arms and legs bend by themselves. See Moves for what each swing looks like, and PersonLook for the parts.
 
-const BOOTS := Color("3d1f26")
-const EYES := Color("2f2848")
-const STRAW := Color("ecca72")
-const NAVY := Color("40508a")
-const SHINY := Color("f2f5ee")
-const BUCKET := Color("b9bba0")
-# From the hips to the neck, as in Blocks.loft.
-const TORSO := {
-	"male": [[0.48, 0.215, 0.155], [0.62, 0.215, 0.155], [0.8, 0.255, 0.17], [0.87, 0.245, 0.15], [0.92, 0.16, 0.12]],
-	"female": [[0.48, 0.2, 0.15], [0.58, 0.16, 0.13], [0.74, 0.2, 0.17], [0.85, 0.2, 0.14], [0.9, 0.13, 0.11]],
-}
-const HIPS := {"male": [0.22, 0.16], "female": [0.225, 0.165]}
-const SHOULDERS := {"male": 0.3, "female": 0.245}
-# The land's light and paint turn colors deeper. This undoes most of that for skin and hair, so people look like they did
-# when they were made.
-const LIGHTER := 0.62
-# Less for shirts, which have to stay the colors people know each other by.
-const SHIRT_LIGHTER := 0.75
 const HIP := 0.42
 const SHOULDER := 0.84
-const HEAD := 1.06
-const STRIDE := 9.0
-const SWING := 0.65
-# What's carried, in front of them.
-const IN_HAND := Vector3(0.0, 0.66, 0.3)
-const HOLDING := -1.2
-const TOOL_READY := -0.75
+const FEET_APART := 0.12
+# How far their legs get through a step for each cell they walk, in radians.
+const STRIDE := 5.7
+const STEP := 0.27
+# Their arms bend to swing, because they're always in a bit of a hurry.
+const ARMS_SWING := Vector3(0.0, 0.09, 0.26)
+const STEP_HIGH := 0.12
+const ELBOWS := Vector3(0.75, -0.5, -0.6)
+# What's carried, in front of them, with a hand under each side.
+const IN_HAND := Vector3(0.0, 0.66, 0.29)
+const UNDER := Vector3(0.19, -0.12, 0.02)
 const LYING_LOW := 0.16
+const LIES_DOWN_IN := 0.45
 # Above this many cells a second they're walking.
 const WALKING_FROM := 0.4
+# How quickly they get into a pose. Faster in a swing, or it would look soft.
+const SETTLES := 13.0
+const SWINGS := 60.0
+const REACHES_FOR := 0.34
+const BREATHES := 2.1
+const CRAFT_PACE := 0.5
+
 var _body := Node3D.new()
+# Everything from the hips up, which is what bends.
+var _chest := Node3D.new()
 var _torso := MeshInstance3D.new()
-var _legs: Array[MeshInstance3D] = []
-var _arms: Array[MeshInstance3D] = []
+# The neck, which the head turns on.
+var _neck := Node3D.new()
+var _head := MeshInstance3D.new()
+# The right first.
+var _arms: Array[Limb] = []
+var _legs: Array[Limb] = []
 var _held := MeshInstance3D.new()
 var _tool := MeshInstance3D.new()
+var _shoulders := 0.3
 var _holding := ""
 var _work := ""
 # How far through a swing, from 0 to 1, and how long one takes.
 var _swing := 0.0
 var _pace := 0.4
+# What they're doing at a bench, and for how much longer.
+var _craft := ""
+var _craft_left := 0.0
 var _stride := 0.0
 var _walking := 0.0
 var _lies := -1.0
+var _lying := 0.0
+var _reaching := 0.0
+var _time := randf() * 10.0
+# As in Moves, with where each hand and foot is, and how much the left hand is on the tool.
+var _pose := {}
 
 
 func _init() -> void:
 	# Hidden until we know where they are.
 	visible = false
 	add_child(_body)
-	_body.add_child(_torso)
-	for side in [-1.0, 1.0]:
-		_legs.append(_limb(Vector3(side * 0.12, HIP, 0.0)))
-		_arms.append(_limb(Vector3(side * 0.29, SHOULDER, 0.0)))
-	_tool.material_override = Blocks.person()
-	_arms[1].add_child(_tool)
-	_held.material_override = Blocks.person()
-	_body.add_child(_held)
+	_body.add_child(_chest)
+	_chest.position.y = HIP
+	for part in [_torso, _neck, _tool, _held]:
+		_chest.add_child(part)
+	_neck.add_child(_head)
+	_torso.position.y = -HIP
+	_neck.position.y = PersonLook.NECK - HIP
+	_head.position.y = -PersonLook.NECK
+	for i in 2:
+		_arms.append(Limb.new(_chest, PersonLook.UPPER_ARM, PersonLook.LOWER_ARM))
+		_legs.append(Limb.new(_body, PersonLook.THIGH, PersonLook.SHIN))
+	for part in [_torso, _head, _held, _tool] + _limb_parts():
+		part.material_overlay = Blocks.covered()
+
+
+func _limb_parts() -> Array:
+	return [_arms[0].upper, _arms[0].lower, _arms[1].upper, _arms[1].lower, _legs[0].upper, _legs[0].lower, _legs[1].upper, _legs[1].lower]
 
 
 # look is from Looks. Strangers have shirts of their own.
 func wear(look: Dictionary, shirt: Variant = null) -> void:
-	var color: Color = _lighter(PlainLook.PEOPLE[look.color], SHIRT_LIGHTER) if shirt == null else shirt
-	_torso.mesh = Blocks.keep("torso %s %s" % [look.values(), color], _make_torso.bind(look, color))
+	var parts := PersonLook.body(look, shirt)
+	_torso.mesh = parts.chest
+	_head.mesh = parts.head
+	_shoulders = parts.shoulders
 	for i in 2:
-		_arms[i].position.x = [-1.0, 1.0][i] * SHOULDERS[look.gender]
-		_arms[i].mesh = Blocks.keep("arm %s" % [[look.gender, look.skin, look.top, color]], _make_arm.bind(look, color))
-		_legs[i].mesh = Blocks.keep("leg %s" % [[i, look.gender, look.skin, look.pants, look.pants_color]], _make_leg.bind(look, [-1.0, 1.0][i]))
-	for part in [_torso, _held, _tool] + _arms + _legs:
-		part.material_overlay = Blocks.covered()
+		_arms[i].upper.mesh = parts.arm
+		_arms[i].lower.mesh = parts.hand
+		_legs[i].upper.mesh = parts.legs[i]
+		_legs[i].lower.mesh = parts.feet[i]
 
 
 # The map's y is z here. Facing is an angle on the map.
@@ -82,33 +102,71 @@ func stand_at(spot: Vector2, facing: float, seconds: float) -> void:
 	position = Vector3(spot.x, 0.0, spot.y)
 	_body.rotation.y = PI / 2.0 - facing
 	_stride += moved * STRIDE
+	_time += seconds
 	var is_walking := seconds > 0.0 and moved / seconds > WALKING_FROM
-	_walking = move_toward(_walking, 1.0 if is_walking else 0.0, seconds * 8.0)
+	_walking = move_toward(_walking, 1.0 if is_walking else 0.0, seconds * 7.0)
 	_swing = fposmod(_swing + seconds / _pace, 1.0) if _work != "" else 0.0
-	_pose()
+	if _craft_left > 0.0:
+		_craft_left -= seconds
+		if _craft_left <= 0.0 or is_walking:
+			_craft_left = 0.0
+			_start("")
+	_reaching = maxf(_reaching - seconds, 0.0)
+	_lying = move_toward(_lying, 1.0 if _lies >= 0.0 else 0.0, seconds / LIES_DOWN_IN)
+	_take_pose(seconds)
 
 
 # One of Messages.WORK, over and over until it's "". pace is how long each swing takes.
 func work(word: String, pace := 0.4) -> void:
 	_pace = pace
+	if _craft_left > 0.0 and word == "":
+		return
+	_craft_left = 0.0
+	_start(word)
+
+
+# A moment at a bench, with a saw or a hammer. More of the same carries on.
+func craft(word: String, seconds: float) -> void:
+	_pace = CRAFT_PACE
+	_craft_left = seconds
+	_start(word)
+
+
+func _start(word: String) -> void:
 	if word != _work:
 		_work = word
 		_swing = 0.0
 		_show_tool()
 
 
+# Their swing just landed, so it looks like it, whatever the connection's like.
+func land() -> void:
+	if _work != "":
+		_swing = Moves.LANDS
+
+
+# Bends down to put something there, or pick it up.
+func reach_for() -> void:
+	_reaching = REACHES_FOR
+
+
 # What's in their hands, from Things.ITEMS, or "".
 func carry(item: String, count := 1) -> void:
+	var is_new := item != _holding
 	_holding = item
-	_held.mesh = null
-	if item != "" and not _is_tool(item):
-		_held.mesh = Blocks.keep("held %s %d" % [item, count], _make_handful.bind(item, count))
-		_held.position = IN_HAND
+	_held.mesh = PersonLook.handful(item, count) if item != "" and not _is_tool(item) else null
 	_show_tool()
+	# It comes up from beside them instead of out of nowhere.
+	if is_new and item != "" and not _pose.is_empty():
+		_pose.at = Vector3(-0.3, 0.42, -0.08)
+		_pose.lift = -0.22
 
 
 # On their back this high off the ground, or up again for less than 0.
 func lie(high: float) -> void:
+	# Whoever's asleep as I arrive is lying down already.
+	if high >= 0.0 and not visible:
+		_lying = 1.0
 	_lies = high
 
 
@@ -121,221 +179,100 @@ static func _is_tool(item: String) -> bool:
 	return Things.is_a_tool(item) or item == Things.HAMMER
 
 
+func _in_use() -> String:
+	return _work if _work != "" else _holding if _is_tool(_holding) else ""
+
+
 func _show_tool() -> void:
-	var tool := _work if _work != "" else _holding if _is_tool(_holding) else ""
-	_tool.mesh = Blocks.keep("tool " + tool, _make_tool.bind(tool)) if tool != "" else null
+	var tool := _in_use()
+	_tool.mesh = PersonLook.tool(tool) if tool != "" else null
 	_held.visible = _work == ""
 
 
-func _pose() -> void:
-	var swing := sin(_stride) * SWING * _walking
-	_torso.rotation = Vector3.ZERO
-	_body.rotation.x = 0.0
-	_body.position = Vector3(0.0, absf(cos(_stride)) * 0.05 * _walking, 0.0)
+# Goes some of the way from how they are to how they should be.
+func _take_pose(seconds: float) -> void:
+	var wanted := _wanted_pose()
+	if _pose.is_empty() or seconds <= 0.0:
+		_pose = wanted
+	else:
+		_pose = Moves.between(_pose, wanted, 1.0 - exp(-(SWINGS if _work != "" else SETTLES) * seconds))
+	_show_pose()
+
+
+func _wanted_pose() -> Dictionary:
+	var out := Moves.swinging(_work, _swing) if _work != "" else Moves.resting(_in_use())
+	var step := sin(_stride) * _walking
+	var bob := absf(cos(_stride)) * _walking
+	var breath := sin(_time * BREATHES) * (1.0 - _walking)
+	out.lift = bob * 0.045
+	out.grip = 1.0 if _work in Moves.TWO_HANDED else 0.0
+	out.feet = [Vector3(-FEET_APART, 0.0, 0.0), Vector3(FEET_APART, 0.0, 0.0)]
 	for i in 2:
-		var side := 1.0 if i == 0 else -1.0
-		_legs[i].rotation.x = swing * side
-		_arms[i].rotation = Vector3(-swing * side, 0.0, 0.0)
-	if _lies >= 0.0:
-		# Their feet stay towards where they faced, with their middle where they stand.
-		_body.rotation.x = -PI / 2.0
-		_body.position = Vector3(0.0, _lies + LYING_LOW, 0.0) + Vector3(sin(_body.rotation.y), 0.0, cos(_body.rotation.y)) * 0.6
-		_tool.visible = false
-		return
-	_tool.visible = true
+		# One foot goes back along the ground while the other swings through the air.
+		var phase := _stride + PI * i
+		out.feet[i] += Vector3(0.0, maxf(cos(phase), 0.0) * STEP_HIGH, sin(phase) * STEP) * _walking
 	if _work != "":
-		_pose_at_work()
-	elif _held.mesh != null:
-		for arm in _arms:
-			arm.rotation.x = HOLDING
-	elif _tool.mesh != null:
-		_arms[1].rotation.x = TOOL_READY
-
-
-# Up, down hard, and back. The scythe goes round instead.
-func _pose_at_work() -> void:
-	var up := smoothstep(0.0, 0.35, _swing) * (1.0 - smoothstep(0.35, 0.52, _swing))
-	if _work == "scythe":
-		_body.rotation.y += lerpf(0.9, -0.9, smoothstep(0.2, 0.55, _swing)) * (1.0 - smoothstep(0.75, 1.0, _swing)) + 0.9 * smoothstep(0.75, 1.0, _swing)
-		for arm in _arms:
-			arm.rotation.x = -0.95
-		return
-	_torso.rotation.x = 0.2 * (1.0 - up)
-	_arms[1].rotation.x = lerpf(-0.95, -2.8, up)
-	_arms[0].rotation.x = lerpf(-0.95, -2.8, up) if _work != "hammer" else -0.9
-
-
-static func _make_handful(item: String, count: int) -> Mesh:
-	var blocks := Blocks.new()
-	GoodsLook.pile(blocks, item, mini(count, 6), AABB(Vector3(-0.26, -0.1, -0.14), Vector3(0.52, 0.8, 0.34)))
-	return blocks.mesh(Blocks.person())
-
-
-# Held along the arm, with the working end past the hand and its edge facing down when it lands.
-static func _make_tool(tool: String) -> Mesh:
-	var blocks := Blocks.new()
-	var long := 0.4 if tool == "hammer" else 0.62
-	blocks.box(Vector3(0.0, -0.36 - long / 2.0, 0.0), Vector3(0.075, long, 0.075), Paint.SLATS)
-	var end := -0.36 - long
-	match tool:
-		"hammer":
-			blocks.box(Vector3(0.0, end, -0.02), Vector3(0.15, 0.15, 0.34), Paint.STEEL)
-		"axe":
-			blocks.box(Vector3(0.0, end + 0.06, -0.1), Vector3(0.07, 0.2, 0.26), Paint.STEEL)
-			blocks.box(Vector3(0.0, end + 0.06, -0.24), Vector3(0.05, 0.28, 0.08), Paint.CHINA)
-			blocks.box(Vector3(0.0, end + 0.06, 0.05), Vector3(0.09, 0.14, 0.1), Paint.BLANKET)
-		"pickaxe":
-			for side in [-1.0, 1.0]:
-				blocks.box(Vector3(0.0, end + 0.08, side * 0.16), Vector3(0.08, 0.1, 0.24), Paint.STEEL, Basis(Vector3.RIGHT, side * 0.25))
-				blocks.box(Vector3(0.0, end + 0.14, side * 0.32), Vector3(0.06, 0.07, 0.14), Paint.CHINA, Basis(Vector3.RIGHT, side * 0.55))
-		"scythe":
-			blocks.box(Vector3(-0.2, end + 0.02, -0.03), Vector3(0.42, 0.11, 0.05), Paint.STEEL)
-			blocks.box(Vector3(-0.5, end + 0.08, -0.03), Vector3(0.26, 0.08, 0.05), Paint.CHINA, Basis(Vector3.BACK, -0.45))
-	return blocks.mesh(Blocks.person())
-
-
-func _limb(joint: Vector3) -> MeshInstance3D:
-	var out := MeshInstance3D.new()
-	out.position = joint
-	_body.add_child(out)
+		out.feet[0] += Vector3(-0.04, 0.0, -0.13) * (1.0 - _walking)
+		out.feet[1] += Vector3(0.03, 0.0, 0.11) * (1.0 - _walking)
+	else:
+		out.lean += 0.07 * _walking
+		# The shoulders go the other way to the hips.
+		out.twist += step * 0.16
+		out.at += Vector3(0.0, bob * 0.02 + breath * 0.008, 0.0)
+		if _in_use() != "scythe":
+			out.at += _arm_swing(-step)
+	if not out.has("left"):
+		out.left = Vector3(0.31, 0.46 + breath * 0.008, 0.04) + _arm_swing(step)
+	if _held.mesh != null and _work == "":
+		var under := IN_HAND + Vector3(0.0, bob * 0.02 + breath * 0.01, 0.0)
+		out.at = under + UNDER * Vector3(-1.0, 1.0, 1.0)
+		out.left = under + UNDER
+		out.lean -= 0.06
+		out.twist *= 0.4
+	if _reaching > 0.0:
+		var down := sin(_reaching / REACHES_FOR * PI)
+		out.lean += 0.5 * down
+		out.drop += 0.1 * down
+		out.left = out.left.lerp(Vector3(0.12, 0.5, 0.36), down)
+		if _in_use() == "":
+			out.at = out.at.lerp(Vector3(-0.12, 0.5, 0.36), down)
+	# Their eyes stay on what they're doing.
+	out.nod = -out.lean * 0.55
+	out.look = -out.twist * 0.75
 	return out
 
 
-static func _lighter(color: Color, by := LIGHTER) -> Color:
-	return Color(pow(color.r, by), pow(color.g, by), pow(color.b, by))
+# From 1 all the way forward to -1 all the way back.
+func _arm_swing(far: float) -> Vector3:
+	return Vector3(0.0, ARMS_SWING.y * (_walking + maxf(far, 0.0)), ARMS_SWING.z * far + 0.06 * _walking)
 
 
-static func _make_leg(look: Dictionary, side: float) -> Mesh:
-	var blocks := Blocks.new()
-	var pants := _lighter(PlainLook.PANTS[look.pants_color])
-	var wide := 0.19 if look.gender == "male" else 0.17
-	if look.pants == "shorts":
-		blocks.box(Vector3(0.0, -0.08, 0.0), Vector3(wide + 0.02, 0.18, 0.23), pants)
-		blocks.box(Vector3(0.0, -0.24, 0.0), Vector3(wide - 0.03, 0.18, 0.17), _lighter(PlainLook.SKINS[look.skin]))
-	else:
-		blocks.box(Vector3(0.0, -0.16, 0.0), Vector3(wide, 0.34, 0.22), pants)
-	match look.pants:
-		"cargo":
-			blocks.box(Vector3(side * wide / 2.0, -0.15, 0.0), Vector3(0.05, 0.13, 0.15), pants.darkened(0.2))
-		"track":
-			blocks.box(Vector3(side * wide / 2.0, -0.15, 0.0), Vector3(0.03, 0.32, 0.07), Paint.CHINA)
-	blocks.box(Vector3(0.0, -0.36, 0.03), Vector3(wide + 0.01, 0.12, 0.3), BOOTS)
-	return blocks.mesh(Blocks.person())
-
-
-static func _make_arm(look: Dictionary, shirt: Color) -> Mesh:
-	var blocks := Blocks.new()
-	var skin := _lighter(PlainLook.SKINS[look.skin])
-	var wide := 0.14 if look.gender == "male" else 0.115
-	var is_bare: bool = look.top == "singlet"
-	blocks.box(Vector3(0.0, -0.09, 0.0), Vector3(wide, 0.22, wide + 0.04), skin if is_bare else shirt.darkened(0.1))
-	if look.top in ["work", "tee"] or is_bare:
-		blocks.box(Vector3(0.0, -0.3, 0.0), Vector3(wide - 0.02, 0.22, wide), skin)
-	else:
-		blocks.box(Vector3(0.0, -0.265, 0.0), Vector3(wide - 0.01, 0.15, wide + 0.02), NAVY if look.top == "hivis" else shirt.darkened(0.2))
-		blocks.box(Vector3(0.0, -0.37, 0.0), Vector3(wide - 0.03, 0.08, wide - 0.01), skin)
-	if look.top == "hivis":
-		blocks.box(Vector3(0.0, -0.22, 0.0), Vector3(wide + 0.01, 0.05, wide + 0.05), SHINY)
-	return blocks.mesh(Blocks.person())
-
-
-static func _make_torso(look: Dictionary, shirt: Color) -> Mesh:
-	var blocks := Blocks.new()
-	var skin := _lighter(PlainLook.SKINS[look.skin])
-	var pants := _lighter(PlainLook.PANTS[look.pants_color])
-	var rings: Array = TORSO[look.gender]
-	var hips: Array = HIPS[look.gender]
-	blocks.loft([[0.38, hips[0], hips[1]], [0.5, hips[0], hips[1]]], pants)
-	_dress(blocks, look, rings, shirt, skin)
-	if look.pants == "overalls":
-		for face in [1.0, -1.0]:
-			blocks.box(Vector3(0.0, 0.62, face * 0.155), Vector3(0.25, 0.28, 0.05), pants)
-			for side in [-1.0, 1.0]:
-				blocks.box(Vector3(side * 0.095, 0.82, face * 0.145), Vector3(0.055, 0.16, 0.06), pants)
-	blocks.box(Vector3(0.0, HEAD, 0.0), Vector3(0.36, 0.32, 0.34) if look.gender == "male" else Vector3(0.33, 0.31, 0.33), skin)
-	for side in [-0.09, 0.09]:
-		blocks.box(Vector3(side, HEAD + 0.02, 0.17), Vector3(0.07, 0.1, 0.03), EYES)
-	var hair := _lighter(PlainLook.hair(look))
-	match look.beard:
-		"full":
-			blocks.box(Vector3(0.0, HEAD - 0.13, 0.04), Vector3(0.38, 0.13, 0.32), hair)
-		"stubble":
-			blocks.box(Vector3(0.0, HEAD - 0.13, 0.03), Vector3(0.365, 0.09, 0.31), skin.lerp(hair, 0.4))
-		"mustache":
-			blocks.box(Vector3(0.0, HEAD - 0.065, 0.18), Vector3(0.18, 0.045, 0.04), hair)
-	_hair(blocks, look.hair, hair, look.hat != "none")
-	_hat(blocks, look.hat, shirt)
-	return blocks.mesh(Blocks.person())
-
-
-static func _dress(blocks: Blocks, look: Dictionary, rings: Array, shirt: Color, skin: Color) -> void:
-	var band := func(from: float, to: float, color: Color) -> void: blocks.loft([Figure.ring_at(rings, from, 0.006), Figure.ring_at(rings, to, 0.006)], color)
-	blocks.loft(rings, shirt)
-	match look.top:
-		"work":
-			blocks.box(Vector3(0.1, 0.76, 0.165), Vector3(0.1, 0.08, 0.03), Paint.CHINA)
-		"tee":
-			band.call(0.69, 0.76, Paint.CHINA)
-		"singlet":
-			blocks.loft([Figure.ring_at(rings, 0.81, 0.008)] + rings.filter(func(ring): return ring[0] > 0.81).map(func(ring): return Figure.ring_at(rings, ring[0], 0.008)), skin)
-			for side in [-0.11, 0.11]:
-				blocks.box(Vector3(side, 0.86, 0.0), Vector3(0.06, 0.12, 0.33), shirt)
-		"flannel":
-			for at in [0.53, 0.65, 0.77]:
-				band.call(at, at + 0.045, shirt.darkened(0.35))
-			for side in [-0.09, 0.09]:
-				blocks.box(Vector3(side, 0.68, 0.0), Vector3(0.04, 0.4, 0.345), shirt.darkened(0.35))
-		"hivis":
-			band.call(0.49, 0.68, NAVY)
-			for at in [0.54, 0.65]:
-				blocks.loft([Figure.ring_at(rings, at, 0.012), Figure.ring_at(rings, at + 0.05, 0.012)], SHINY)
-			for side in [-0.11, 0.11]:
-				blocks.box(Vector3(side, 0.79, 0.0), Vector3(0.05, 0.2, 0.35), SHINY)
-		"hoodie":
-			blocks.box(Vector3(0.0, 0.9, -0.13), Vector3(0.3, 0.13, 0.14), shirt.darkened(0.25))
-			band.call(0.48, 0.53, shirt.darkened(0.25))
-			blocks.box(Vector3(0.0, 0.6, 0.15), Vector3(0.2, 0.09, 0.04), shirt.darkened(0.2))
-
-
-# Under a hat only what hangs below it shows.
-static func _hair(blocks: Blocks, hair: String, color: Color, under_hat: bool) -> void:
-	var top := HEAD + 0.16
-	if hair == "none":
-		return
-	var low := {"buzz": HEAD + 0.08, "short": HEAD + 0.04}.get(hair, HEAD - 0.02) as float
-	blocks.box(Vector3(0.0, (low - 0.08 + top) / 2.0, -0.16), Vector3(0.39, top - low + 0.08, 0.08), color)
-	if not under_hat:
-		blocks.box(Vector3(0.0, top + (0.0 if hair == "buzz" else 0.01), -0.01 if hair == "buzz" else -0.02), Vector3(0.38, 0.07, 0.36) if hair == "buzz" else Vector3(0.39, 0.1, 0.38), color)
-	match hair:
-		"curly":
-			for side in [-1.0, 1.0]:
-				blocks.lump(Vector3(side * 0.19, HEAD + 0.06, -0.06), Vector3(0.14, 0.24, 0.26), color, 6)
-			if not under_hat:
-				blocks.lump(Vector3(0.0, top + 0.05, -0.02), Vector3(0.46, 0.22, 0.42), color, 8)
-		"ponytail":
-			blocks.box(Vector3(0.0, HEAD - 0.07, -0.25), Vector3(0.13, 0.34, 0.12), color)
-		"long":
-			blocks.box(Vector3(0.0, HEAD - 0.1, -0.18), Vector3(0.4, 0.4, 0.1), color)
-			for side in [-1.0, 1.0]:
-				blocks.box(Vector3(side * 0.185, HEAD - 0.04, -0.04), Vector3(0.06, 0.36, 0.2), color)
-		"bun":
-			blocks.lump(Vector3(0.0, HEAD + 0.02 if under_hat else top + 0.13, -0.24 if under_hat else -0.07), Vector3(0.2, 0.18, 0.2), color, 7)
-
-
-static func _hat(blocks: Blocks, hat: String, shirt: Color) -> void:
-	var top := HEAD + 0.16
-	match hat:
-		"cap":
-			blocks.box(Vector3(0.0, top + 0.06, -0.02), Vector3(0.4, 0.16, 0.38), shirt.darkened(0.25))
-			blocks.box(Vector3(0.0, top + 0.01, 0.28), Vector3(0.36, 0.05, 0.26), shirt.darkened(0.25))
-		"beanie":
-			blocks.lump(Vector3(0.0, top + 0.07, 0.0), Vector3(0.46, 0.32, 0.44), shirt.darkened(0.2), 8)
-			blocks.box(Vector3(0.0, top - 0.01, 0.0), Vector3(0.41, 0.09, 0.39), Paint.CHINA)
-			blocks.lump(Vector3(0.0, top + 0.27, 0.0), Vector3(0.16, 0.16, 0.16), Paint.CHINA, 6)
-		"bucket":
-			blocks.tube(Vector3(0.0, top - 0.03, 0.0), 0.1, 0.36, 0.25, BUCKET, 10)
-			blocks.tube(Vector3(0.0, top + 0.07, 0.0), 0.15, 0.24, 0.2, BUCKET, 10)
-		"straw":
-			blocks.tube(Vector3(0.0, top - 0.02, 0.0), 0.05, 0.46, 0.44, STRAW, 12)
-			blocks.tube(Vector3(0.0, top + 0.03, 0.0), 0.08, 0.25, 0.25, Color("8f2a36"), 10)
-			blocks.tube(Vector3(0.0, top + 0.1, 0.0), 0.12, 0.24, 0.18, STRAW, 10)
+func _show_pose() -> void:
+	var up := smoothstep(0.0, 1.0, _lying)
+	var facing := _body.rotation.y
+	_body.rotation = Vector3(-PI / 2.0 * up, facing, 0.0)
+	# Their feet stay towards where they faced, with their middle where they stand.
+	_body.position = (Vector3(0.0, maxf(_lies, 0.0) + LYING_LOW, 0.0) + Vector3(sin(facing), 0.0, cos(facing)) * 0.6) * up
+	_tool.visible = _lying == 0.0
+	_held.visible = _lying == 0.0 and _work == ""
+	var hips := Vector3(0.0, HIP + maxf(_pose.lift, 0.0) - _pose.drop, 0.0)
+	_chest.position = hips
+	_chest.rotation = Vector3(_pose.lean, _pose.twist, 0.0)
+	_neck.rotation = Vector3(_pose.nod, _pose.look, 0.0)
+	# The chest's own spots are measured from the hips.
+	var low := Vector3.DOWN * HIP
+	var along: Vector3 = _pose.along.normalized()
+	var edge: Vector3 = (_pose.edge - along * _pose.edge.dot(along)).normalized()
+	var right: Vector3 = _pose.at + low
+	var left: Vector3 = _pose.left + low
+	var is_two_handed: bool = _in_use() in Moves.TWO_HANDED and _work != ""
+	var butt: Vector3 = right - along * (Moves.BUTT if is_two_handed else _pose.slide)
+	_tool.transform = Transform3D(Basis(along.cross(edge), along, edge), butt)
+	if is_two_handed:
+		left = left.lerp(right, _pose.grip)
+		right = butt + along * _pose.slide
+	_held.position = IN_HAND + low + Vector3.UP * minf(_pose.lift, 0.0)
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		_arms[i].reach(Vector3(side * _shoulders, SHOULDER, 0.0) + low, [right, left][i], ELBOWS * Vector3(side, 1.0, 1.0))
+		_legs[i].reach(hips + Vector3(side * FEET_APART, 0.0, 0.0), _pose.feet[i], Vector3(side * 0.15, 0.0, 1.0))

@@ -44,7 +44,6 @@ func _init() -> void:
 	bar.dragged.connect(func(from, to): slot_dragged.emit(from, to))
 	hammer.keys = ["B"]
 	hammer.fit_to(1)
-	hammer.visible = false
 	hammer.clicked.connect(func(_slot, _is_right): hammer_clicked.emit())
 	_shapes = Chunky.row([
 		ChunkyButton.new([{"words": "One by one"}], func(): shape_picked.emit(Drafting.PAINT)),
@@ -72,7 +71,6 @@ func show_state(state: Dictionary, me: String, slot: int, has_hammer_out: bool) 
 	_clock.reset_size()
 	bar.slots = state.people[me].bar
 	bar.chosen = -1 if has_hammer_out else slot
-	hammer.visible = state.people[me].get("has_hammer", false)
 	hammer.slots = [{"item": Things.HAMMER, "count": 1}]
 	hammer.chosen = 0 if has_hammer_out else -1
 	_sleep.visible = state.hour >= Day.CAN_SLEEP_FROM and not state.people[me].asleep

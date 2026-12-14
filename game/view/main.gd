@@ -20,6 +20,7 @@ var title: TitleView = null
 var stage: Stage = null
 var around: Around
 var loading := Loading.new()
+var ui := UiSize.new()
 # The build menu, some storage or the sign, if one's open.
 var panel: ChunkyPanel = null
 # Off in tests, so nothing starts by itself.
@@ -61,9 +62,9 @@ func _ready() -> void:
 	_night.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_night.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var music := Music.new()
-	_music_button = MusicButton.new(music)
+	_music_button = MusicButton.new(music, ui)
 	around = Around.new(self, music)
-	for layer in [screen, _overlay, _night, _guide, hud, _shots, music, _music_button, around, loading, FullScreen.new()]:
+	for layer in [ui, screen, _overlay, _night, _guide, hud, _shots, music, _music_button, around, loading, FullScreen.new()]:
 		add_child(layer)
 	Session.joined.connect(_on_joined)
 	Session.changed.connect(_on_changed)
@@ -76,7 +77,7 @@ func _ready() -> void:
 	hud.slot_dragged.connect(func(from, to): Session.ask("shift", {"from": from, "to": to}))
 	hud.sleep_pressed.connect(sleep)
 	hud.hammer_clicked.connect(hands.pick_hammer)
-	hud.shape_picked.connect(func(shape): hands.drafting.shape = shape)
+	hud.shape_picked.connect(hands.pick_shape)
 	empty()
 	if reads_command_line:
 		_start_from(Options.read(OS.get_cmdline_user_args()))
@@ -123,6 +124,7 @@ func _exit_tree() -> void:
 	Icons.kept.clear()
 	BuildShot.kept.clear()
 	Brush.kept_font = null
+	Brush.kept_grains.clear()
 
 
 # The mouse means the land, not a panel or a menu.
@@ -232,16 +234,23 @@ func _on_changed(change: Dictionary) -> void:
 		"wanted":
 			_wishes.change(change.id)
 		"piece_removed":
+			folks.reach_for(change.by)
 			_float_goods(change.gives, Edges.middle(change.at))
 		"person":
 			folks.change(change.name)
 		"hit":
 			_show_hit(change)
 		"tap":
+			folks.land(change.by)
 			_builds.tap(change.id)
+		"made":
+			folks.craft(change.by, change.item, Plot.middle(Plot.area(Session.state.builds[change.id])))
+		"placed":
+			folks.reach_for(change.by)
 		"sale":
 			_overlay.float_up("coin", "+$%d" % change.paid, change.at)
 		"removed":
+			folks.reach_for(change.by)
 			_float_goods(change.gives, Plot.middle(Plot.area(change)))
 		"morning":
 			close_panel()
@@ -253,6 +262,7 @@ func _on_changed(change: Dictionary) -> void:
 
 
 func _show_hit(hit: Dictionary) -> void:
+	folks.land(hit.by)
 	var middle := Vector2(hit.cell) + Vector2.ONE * 0.5
 	if hit.is_last:
 		_wild.fall(hit.cell, hit.what, middle - _spot_of(hit.by))
@@ -277,7 +287,9 @@ func _spot_of(player: String) -> Vector2:
 
 func open_build(id: int) -> void:
 	var build: Dictionary = Session.state.builds[id]
-	if build.has("slots"):
+	if Things.is_loose(build.what):
+		Session.ask("fetch", {"id": id, "slot": 0, "many": Clicks.of_stack(Things.STACK, false)})
+	elif build.has("slots"):
 		_open(StoragePanel.new(id))
 	elif build.has("sells"):
 		_open(SignPanel.new(id))
@@ -289,18 +301,12 @@ func open_build(id: int) -> void:
 
 func open_menu() -> void:
 	hands.stop()
-	if hands.has_hammer_out:
-		BuildMenu.category = BuildMenu.BUILDING
-	var menu := BuildMenu.new(_shots, func(item): return int(Session.state.people[Session.me].get("has_hammer", false)) if item == Things.HAMMER else Homestead.has_of(Session.state, Session.me, folks.spot, item))
+	var menu := BuildMenu.new(_shots, hands.has_hammer_out, func(item): return Homestead.has_of(Session.state, Session.me, folks.spot, item))
 	menu.picked.connect(func(what):
 		close_panel()
 		hands.start_placing(what))
 	menu.piece_picked.connect(func(what):
-		if not Session.state.people[Session.me].get("has_hammer", false):
-			around.news.say(Carpentry.NEEDS_HAMMER, 2.5)
-			return
 		close_panel()
-		hands.pick_hammer()
 		hands.start_drawing(what))
 	menu.take_down_pressed.connect(func():
 		close_panel()
@@ -361,11 +367,15 @@ func _what_now() -> Array:
 		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
 	if panel == null and hands.usable() != 0:
 		var build: Dictionary = state.builds[hands.usable()]
+		if Things.is_loose(build.what):
+			return [{"key": "F"}, {"words": "Pick up %s" % Things.some(build.slots[0].item, build.slots[0].count)}]
 		if build.has("slots"):
 			return [{"words": "Click to open"}, {"key": "F"}, {"words": "Put in what matches"}]
 		if Things.BUILDS[build.what].get("makes", false):
 			return [{"words": "Click to open"}]
 		return [{"key": "F"}, {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
+	if panel == null and hands.can_put_down():
+		return [{"words": "Right click the ground to put it down"}]
 	return []
 
 
@@ -444,17 +454,17 @@ func _hear_key(event: InputEventKey) -> void:
 			elif panel != null:
 				close_panel()
 			elif hands.usable() != 0:
-				if Session.state.builds[hands.usable()].has("slots"):
+				if Session.state.builds[hands.usable()].has("slots") and not Things.is_loose(Session.state.builds[hands.usable()].what):
 					Session.ask("store_matching", {"id": hands.usable()})
 				else:
 					open_build(hands.usable())
 		KEY_R:
 			hands.turn_it()
 		KEY_B:
-			if Session.state.people[Session.me].get("has_hammer", false):
-				hands.pick_hammer()
-			else:
-				around.news.say(Carpentry.NEEDS_HAMMER, 2.5)
+			hands.pick_hammer()
+			# It's the other menu now.
+			if panel is BuildMenu:
+				open_menu()
 		KEY_Z:
 			sleep()
 		KEY_MINUS, KEY_KP_SUBTRACT:

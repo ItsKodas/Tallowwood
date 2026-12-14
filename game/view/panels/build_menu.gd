@@ -2,6 +2,7 @@ class_name BuildMenu
 extends ChunkyPanel
 
 # What E opens: every kind of thing to build, with a picture of each, what it costs and how much of that I have.
+# There are two. With my hammer out it's the parts of a building, and without it's everything else.
 
 signal picked(what: String)
 signal piece_picked(what: String)
@@ -12,29 +13,30 @@ const WIDTH := 470.0
 const ROOM := 14.0
 const GAP := 10
 const ROW_GAP := 6
-const TAB_ICONS := {"Storage": "crate", "Selling": "sign", "Sleeping": "bed", "Making": "hammer", "Building": "house", "Ground": "path", "Fences": "fence", "Comforts": "flame"}
+const TAB_ICONS := {"Storage": "crate", "Selling": "sign", "Sleeping": "bed", "Making": "hammer", "Ground": "path", "Fences": "fence", "Comforts": "flame"}
 
-# Real buildings, which are drawn first and built later. They aren't a category of Things.BUILDS.
-const BUILDING := "Building"
-const TABS := ["Storage", "Selling", "Sleeping", "Making", BUILDING, "Ground", "Fences", "Comforts"]
+# The parts of a building, which are drawn first and built later. They aren't in Things.BUILDS.
+const PIECES := {"Timber": ["timber_floor", "timber_wall", "door"], "Stone": ["stone_floor", "stone_wall", "door"]}
+const PIECE_ICONS := {"Timber": "planks", "Stone": "bricks"}
 const ABOUT := "Draw it first, for free. Then anyone can build it."
-const NO_HAMMER := "Make a hammer at a workbench first."
 
-# The one I had open last time.
-static var category: String = TABS[0]
-static var is_stone := false
+# The ones I had open last time.
+static var category: String = Things.CATEGORIES[0]
+static var kind := "Timber"
 
 # Keeps the pictures, so they're only drawn once.
 var _shots: Node
 var _has: Callable
+var _with_hammer: bool
 var _tabs := Chunky.row([], 4)
 var _title := Chunky.label("", Chunky.TITLE)
 var _rows := Chunky.stack([], ROW_GAP)
 
 
 # has says how many of something I can build with.
-func _init(shots: Node, has: Callable) -> void:
+func _init(shots: Node, with_hammer: bool, has: Callable) -> void:
 	_shots = shots
+	_with_hammer = with_hammer
 	_has = has
 	var close := ChunkyButton.new([{"words": "Close"}, {"key": "E"}], func(): closed.emit())
 	var take_down := ChunkyButton.new([{"icon": "bin"}, {"words": "Take something down"}], func(): take_down_pressed.emit())
@@ -43,11 +45,15 @@ func _init(shots: Node, has: Callable) -> void:
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	super([_tabs, _title, _rows, Chunky.row([take_down, space, close])], ROOM, GAP)
 	custom_minimum_size.x = WIDTH
-	for name in TABS:
-		var tab := ChunkyButton.new([{"icon": TAB_ICONS[name]}], _open.bind(name))
+	for name in _names():
+		var tab := ChunkyButton.new([{"icon": PIECE_ICONS[name]}, {"words": name}] if with_hammer else [{"icon": TAB_ICONS[name]}], _open.bind(name))
 		tab.tooltip_text = name
 		_tabs.add_child(tab)
-	_open(category)
+	_open(kind if with_hammer else category)
+
+
+func _names() -> Array:
+	return PIECES.keys() if _with_hammer else Things.CATEGORIES
 
 
 # What I have may have changed.
@@ -71,29 +77,18 @@ func tallest() -> float:
 
 
 func _open(name: String) -> void:
-	category = name
-	_title.text = name
+	if _with_hammer:
+		kind = name
+	else:
+		category = name
+	_title.text = "%s buildings" % name if _with_hammer else name
 	for i in _tabs.get_child_count():
-		_tabs.get_child(i).is_main = TABS[i] == name
+		_tabs.get_child(i).is_main = _names()[i] == name
 	for row in _rows.get_children():
 		_rows.remove_child(row)
 		row.queue_free()
-	if name == BUILDING:
-		_show_pieces()
-	for what in Things.builds_in(name):
-		_rows.add_child(BuildRow.new(what, BuildShot.of(what, _shots), _has, func(): picked.emit(what)))
+	if _with_hammer:
+		_rows.add_child(Chunky.label(ABOUT, Brush.WORDS - 1, Chunky.FAINT))
+	for what in PIECES[name] if _with_hammer else Things.builds_in(name):
+		_rows.add_child(BuildRow.new(what, BuildShot.of(what, _shots), _has, func(): (piece_picked if _with_hammer else picked).emit(what)))
 	reset_size()
-
-
-# Shorter than the longest tab, so the panel never has to grow for it.
-func _show_pieces() -> void:
-	var has_hammer: bool = _has.call(Things.HAMMER) > 0
-	var space := Control.new()
-	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var kinds := [false, true].map(func(stone):
-		return ChunkyButton.new([{"icon": "bricks" if stone else "planks"}, {"words": "Stone" if stone else "Timber"}], func():
-			is_stone = stone
-			_open(BUILDING), is_stone == stone))
-	_rows.add_child(Chunky.row([Chunky.label(ABOUT if has_hammer else NO_HAMMER, Brush.WORDS - 1, Chunky.FAINT if has_hammer else BuildRow.SHORT), space] + kinds, 4))
-	for what in ["stone_floor", "stone_wall", "door"] if is_stone else ["timber_floor", "timber_wall", "door"]:
-		_rows.add_child(BuildRow.new(what, BuildShot.of(what, _shots), _has, func(): piece_picked.emit(what)))

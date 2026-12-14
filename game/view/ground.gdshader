@@ -1,18 +1,21 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 
-// The ground, painted as it's drawn, a few dots to a cell: short grass, paths, the gravel where drivers pull over, and the
+// The ground, painted as it's drawn, in dots as small as everything else's: short grass, paths, the gravel where drivers pull over, and the
 // highway. Its edges match Plot.
 uniform sampler2D grain : filter_nearest, repeat_enable;
 uniform sampler2D patches : filter_linear, repeat_enable;
 // One dot for each cell, lit where there's a path.
 uniform sampler2D paths : filter_nearest, repeat_disable, hint_default_black;
 
-const float DOTS = 7.0;
+// How many dots the grain has across.
+const float GRAIN = 224.0;
 const float TILE = 32.0;
 const float ROAD_FROM = -7.0;
 const float ROAD_TO = -2.9;
 const float ROAD_MIDDLE = -4.95;
+// How far out from the middle the lines along the edges are.
+const float LINE_AT = 1.7;
 const float GRAVEL_TO = -0.35;
 
 const vec3 GRASS[4] = vec3[4](vec3(0.33, 0.48, 0.27), vec3(0.43, 0.57, 0.30), vec3(0.49, 0.62, 0.31), vec3(0.60, 0.68, 0.36));
@@ -28,6 +31,8 @@ const float FILLS = 0.56;
 const float ROUNDS = 0.3;
 
 varying vec2 spot;
+// How many dots to a cell, so each is one small pixel high and two across, however close the camera is.
+varying flat float dots;
 
 // A path in the front row carries on down to the roadside.
 bool is_path(ivec2 cell) {
@@ -59,20 +64,22 @@ bool on_path(vec2 at, float speck) {
 
 void vertex() {
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	dots = max(round(abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5 * sqrt(0.5)), 4.0);
 }
 
 void fragment() {
-	vec2 at = (floor(spot * DOTS) + 0.5) / DOTS;
-	float speck = texture(grain, at / TILE).r;
+	// Off the lines between dots, or they would flicker as the camera moves.
+	vec2 dot_at = floor(spot * dots + 0.125) + 0.5;
+	vec2 at = dot_at / dots;
+	float speck = texture(grain, dot_at / GRAIN).r;
 	float patch = texture(patches, at / TILE / 1.7).r;
 	float wet = texture(patches, at / TILE / 0.6 + vec2(0.31, 0.77)).r;
 	float edge = (speck - 0.5) * 0.5;
 	vec3 color;
 	if (at.y > ROAD_FROM + edge * 0.5 && at.y < ROAD_TO + edge * 0.5) {
 		color = TAR[int(speck * 2.99)];
-		bool is_edge_line = abs(at.y - ROAD_FROM - 0.35) < 0.08 || abs(at.y - ROAD_TO + 0.35) < 0.08;
-		bool is_middle = abs(at.y - ROAD_MIDDLE) < 0.08 && mod(at.x, 3.0) < 1.6;
-		if (is_edge_line || is_middle) {
+		float from_middle = abs(at.y - ROAD_MIDDLE);
+		if (abs(from_middle - LINE_AT) < 0.08 || from_middle < 0.08 && mod(at.x, 3.0) < 1.6) {
 			color = LINES;
 		}
 	} else if (at.y > ROAD_FROM - 0.6 + edge && at.y < GRAVEL_TO + edge * 1.6 + (patch - 0.5) * 1.4 || on_path(at, speck) && at.y > ROAD_TO) {

@@ -62,7 +62,7 @@ func give_what_fits(goods: Dictionary) -> Dictionary:
 	for item in goods:
 		var left := Bag.put(_bar, item, goods[item])
 		for id in _stores:
-			if left > 0 and Homestead.takes(_land.state.builds[id].what, item):
+			if left > 0 and not Things.is_loose(_land.state.builds[id].what) and Homestead.takes(_land.state.builds[id].what, item):
 				left = Bag.put(_stores[id], item, left)
 		if left > 0:
 			over[item] = left

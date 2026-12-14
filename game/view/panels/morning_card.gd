@@ -39,7 +39,7 @@ static func notes(report: Dictionary) -> Array:
 		out.append("Gathered %s." % ", ".join(gathered))
 	var built: Dictionary = report.get("built", {})
 	if not built.is_empty():
-		out.append("Buildings: %s. Drawn by %s." % [", ".join(built.keys().map(func(name): return "%s put up %d" % [name, built[name]])), " and ".join(report.drew.keys())])
+		out.append("Built %d parts of buildings: %s." % [built.values().reduce(func(sum, many): return sum + many, 0), Things.names(built.keys())])
 	if not report.passed_out.is_empty():
 		out.append("%s stayed up too late and passed out." % " and ".join(report.passed_out))
 	if not report.get("stored_for", []).is_empty():

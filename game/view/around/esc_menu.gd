@@ -1,7 +1,7 @@
 class_name EscMenu
 extends ChunkyPanel
 
-# What Esc opens: keep playing, the music, the keys, the address for friends and the way out. The day only goes on
+# What Esc opens: keep playing, the music, how big it all is, the keys, the address for friends and the way out. The day only goes on
 # behind it if friends could be here.
 
 signal closed
@@ -10,18 +10,20 @@ signal left
 const WIDTH := 400.0
 const KEYS := [
 	["WASD", "Walk"], ["Mouse", "Use what's in your hand. Hold to keep going"], ["Space", "Use it on what's ahead of you"], ["1-9", "Pick from the hotbar, or use the wheel"],
-	["E", "Build, or close what's open"], ["R", "Turn what you're placing. Right click stops"], ["B", "Take out your hammer, to draw and build"], ["Click", "Open storage. Right click puts in what's in your hand"],
-	["F", "Put in storage what it already has. Use a sign or bed"], ["Shift", "Click for 10 at once, or Ctrl + Shift for 100. Drag to draw a line or an area"], ["Z", "Sleep, from 8:00 pm"],
+	["E", "Build, or close what's open"], ["R", "Turn what you're placing. Right click stops"], ["B", "Take out your hammer, to draw and build"], ["Click", "Open storage, or pick up a pile"], ["Right click", "Put what's in your hand in storage, or on the ground"],
+	["F", "Put in storage what it already has. Use a sign or bed"], ["Ctrl", "Click for 10 at once, Shift for 100, or both for 1,000"], ["Shift", "Drag to draw a line, or Ctrl + Shift for an area"], ["Z", "Sleep, from 8:00 pm"],
 	["- +", "Zoom"], ["Tab", "Names"], ["F11", "Full screen and back. Alt + Enter does it too"],
 ]
 
 var _music: Music
+var _ui: UiSize
 var _router: Router
 var _body := Chunky.stack([], 10)
 
 
-func _init(music: Music, router: Router) -> void:
+func _init(music: Music, ui: UiSize, router: Router) -> void:
 	_music = music
+	_ui = ui
 	_router = router
 	super([_body], 18.0)
 	_body.custom_minimum_size.x = WIDTH
@@ -32,6 +34,7 @@ func _show_first() -> void:
 	var rows := [
 		_button([{"icon": "flame"}, {"words": "Keep playing"}], closed.emit, true),
 		Chunky.row([Chunky.label("Music"), MusicRow.new(_music)], 12),
+		Chunky.row([Chunky.label("UI size"), SizeRow.new(_ui)], 12),
 		_button([{"words": "How to play"}], func(): _show_page("How to play", _keys())),
 	]
 	if Session.is_paused():

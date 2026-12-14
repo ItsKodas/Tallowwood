@@ -44,8 +44,10 @@ func change(id: int) -> void:
 		if _drawn.has(id):
 			_drawn[id].node.queue_free()
 			_drawn.erase(id)
-			_joined.erase(before.cell)
-			if _paths.erase(before.cell):
+			# A pile can sit on a path, which stays.
+			if before.what in BuildLook.JOINED:
+				_joined.erase(before.cell)
+			if before.what in BuildLook.PATHS and _paths.erase(before.cell):
 				paths_changed.emit(_paths)
 			_join_up_around(before)
 		return

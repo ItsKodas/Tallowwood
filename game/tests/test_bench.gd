@@ -1,6 +1,6 @@
 extends "res://tests/helper.gd"
 
-# The workbench: planks, bricks and hammers.
+# The workbench: planks and bricks.
 
 var bench := 0
 
@@ -41,14 +41,10 @@ func test_it_only_makes_what_fits(t):
 	t.eq([make("planks"), has("wood")], [Homestead.NO_ROOM, 20], "")
 
 
-func test_one_hammer_each(t):
+func test_nobody_makes_tools(t):
 	begin({"wood": 8, "stone": 4})
-	t.eq([make("hammer", 5), land.state.people[SAM].has_hammer, has("wood"), has("stone")], ["", true, 6, 3], "only ever one")
-	t.eq(make("hammer"), Carpentry.HAS_HAMMER, "")
-	t.eq(make("hammer", 1, JO), "Needs 2 more wood.", "Jo has nothing")
-	land.go_away(SAM)
-	land.arrive(SAM, Looks.clean({"name": SAM}))
-	t.ok(land.state.people[SAM].has_hammer, "still there after coming back")
+	for item in [Things.HAMMER] + Things.TOOLS:
+		t.eq(make(item), Homestead.NONSENSE, "")
 
 
 func test_making_uses_storage_nearby(t):
@@ -85,7 +81,7 @@ func test_drivers_never_buy_planks(t):
 
 func test_bench_nonsense(t):
 	begin({"wood": 5})
-	for ask in [["igloo", 1], ["wood", 0], ["planks", -4], ["planks", 1000]]:
+	for ask in [["igloo", 1], ["wood", 0], ["planks", -4], ["planks", 1001]]:
 		t.eq(make(ask[0], ask[1]), Homestead.NONSENSE, str(ask))
 	var crate := build(SAM, "crate", Vector2i(21, 6))
 	t.eq(land.request(SAM, "make", {"id": crate, "item": "planks", "many": 1}), Homestead.GONE, "a crate makes nothing")

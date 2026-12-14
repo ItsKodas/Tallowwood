@@ -8,10 +8,8 @@ const SETTLE_SECONDS := 0.15
 # Further than this off and it's quicker to jump.
 const JUMP := 6.0
 const IN_HAND := Vector3(0.0, 0.62, 0.36)
-# From the front wheels to the back ones, as a share of how long it is.
-const WHEELS := 0.62
 
-# {id: {look, kind, x, to_x, speed, way, doing, spot, back}}. back is where its back wheels are.
+# {id: {look, kind, x, to_x, speed, way, doing, spot, back, tail}}. back is where its back wheels are, and tail its trailer's.
 var _vehicles := {}
 # {id: {person, walk, carries}}
 var _shoppers := {}
@@ -34,7 +32,7 @@ func hear(traffic: Dictionary) -> void:
 		var id := int(fields[0])
 		here[id] = true
 		if not _vehicles.has(id):
-			_vehicles[id] = {"look": _make(id, Traffic.LENGTHS.keys()[int(fields[1])], fields[5]), "kind": Traffic.LENGTHS.keys()[int(fields[1])], "x": fields[2], "back": null}
+			_vehicles[id] = {"look": _make(id, Traffic.LENGTHS.keys()[int(fields[1])], fields[5]), "kind": Traffic.LENGTHS.keys()[int(fields[1])], "x": fields[2], "back": null, "tail": null}
 		var one: Dictionary = _vehicles[id]
 		one.merge({"to_x": fields[2], "speed": fields[4], "way": fields[5], "doing": int(fields[6]), "spot": fields[7]}, true)
 	_forget(_vehicles, here, "look")
@@ -63,6 +61,7 @@ func step(seconds: float, lamps: float) -> void:
 		else:
 			one.x = one.to_x
 			one.back = null
+			one.tail = null
 		# News that's late mustn't carry it past where it's stopping.
 		if one.doing == Traffic.PULLING_IN:
 			one.to_x = maxf(one.to_x, one.spot)
@@ -76,14 +75,23 @@ func step(seconds: float, lamps: float) -> void:
 
 # The front wheels go where they're steered and the back ones are pulled along behind, so it only turns as it rolls.
 static func _steer(one: Dictionary) -> void:
-	var apart: float = Traffic.LENGTHS[one.kind] * WHEELS
-	var ahead := Vector2(one.way * apart / 2.0, 0.0)
-	var front := Vector2(one.x, Traffic.across(one.kind, one.way, one.doing, one.spot, one.x)) + ahead
-	var back: Vector2 = front - ahead * 2.0 if one.back == null else one.back
-	one.back = front + (back - front).normalized() * apart
-	var middle: Vector2 = (front + one.back) / 2.0
+	var wheels: float = VehicleLook.FRONT_WHEELS[one.kind] * SCALE
+	var ahead := Vector2(one.way, 0.0)
+	var front := Vector2(one.x, Traffic.across(one.kind, one.way, one.doing, one.spot, one.x)) + ahead * wheels
+	one.back = _pulled(one.back, front, ahead, wheels - VehicleLook.BACK_WHEELS[one.kind] * SCALE)
+	var along: Vector2 = (front - one.back).normalized()
+	var middle: Vector2 = front - along * wheels
 	one.look.position = Vector3(middle.x, 0.0, middle.y)
-	one.look.rotation.y = -(front - one.back).angle()
+	one.look.rotation.y = -along.angle()
+	if one.look.trailer != null:
+		var hitch: Vector2 = middle + along * VehicleLook.HITCH[one.kind] * SCALE
+		one.tail = _pulled(one.tail, hitch, ahead, (VehicleLook.HITCH[one.kind] - VehicleLook.TRAILER_WHEELS[one.kind]) * SCALE)
+		one.look.trailer.rotation.y = -along.angle_to(hitch - one.tail)
+
+
+# Where something that was here ends up, this far behind what's pulling it.
+static func _pulled(from: Variant, by: Vector2, ahead: Vector2, apart: float) -> Vector2:
+	return by - ahead * apart if from == null else by + (from - by).normalized() * apart
 
 
 func spots() -> Array:
@@ -96,7 +104,7 @@ func above(id: int) -> Variant:
 
 
 func _make(id: int, kind: String, _way: float) -> VehicleLook:
-	var out := VehicleLook.new({"id": id, "kind": kind, "squares": {"semi": 3, "caravan": 2}.get(kind, 1), "col": false})
+	var out := VehicleLook.new({"id": id, "kind": kind, "col": false})
 	out.show_loose(false)
 	out.scale = Vector3.ONE * SCALE
 	add_child(out)
