@@ -100,7 +100,8 @@ func test_everyone_starts_apart_and_on_open_ground(t):
 	var blocked := Walking.blocked_cells(view_with())
 	var open := Walking.open_ground(blocked)
 	var taken := []
-	for i in Session.MOST_PLAYERS:
+	t.ok(Walking.START_SPOTS.size() >= 10, "room for ten")
+	for i in Walking.START_SPOTS.size():
 		var spot := Walking.free_start(taken)
 		t.ok(not Walking.is_stuck(spot, blocked, open), "person %d can move" % (i + 1))
 		t.ok(taken.all(func(other): return other.distance_to(spot) >= 1.0), "person %d has room" % (i + 1))

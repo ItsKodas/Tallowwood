@@ -44,3 +44,72 @@ func test_news_about_strangers_is_ignored(t):
 	yard.hear({"type": "drove_on", "vehicle": 99})
 	t.eq(yard.bubbles(), [], "nothing to show")
 	finish(yard)
+
+
+func semi(square: int) -> Dictionary:
+	return {"id": 3, "square": square, "squares": 3, "kind": "semi", "col": false, "loose": false, "seconds_left": 60.0}
+
+func diner(id: int, vehicle: int, served := false) -> Dictionary:
+	return {"id": id, "vehicle": vehicle, "bench": true, "served": served, "patience": 60.0}
+
+func busy_view(vehicles: Array, diners: Array, benches := []) -> Dictionary:
+	var out := view(true)
+	out.yard.vehicles = vehicles
+	out.yard.diners = diners
+	out.builds = benches.map(func(cell): return {"what": "bench", "cell": cell})
+	return out
+
+# However long it waited on the road first.
+func test_nobody_gets_out_before_their_vehicle_is_parked(t):
+	for waited in [0.0, 1.0, 8.0]:
+		var yard := YardLook.new()
+		yard.show_yard(busy_view([semi(0)], []))
+		run_for(yard, waited)
+		yard.show_yard(busy_view([semi(5)], [diner(7, 3)]))
+		var person: Person = yard._diners[7].person
+		var steps := 0
+		while not person.visible and steps < 400:
+			yard._process(STEP)
+			steps += 1
+		var vehicle: Dictionary = yard._vehicles[3]
+		var away := Vector2(vehicle.node.position.x, vehicle.node.position.z).distance_to(vehicle.goal)
+		t.ok(person.visible, "they do get out")
+		t.ok(away < 0.05, "after %.0f s on the road, they got out with the semi %.2f away" % [waited, away])
+		finish(yard)
+
+# R29: a seat is free again once its diner is done, even though they're still here.
+func test_a_seat_is_free_once_its_diner_is_done(t):
+	var bench := Vector2i(8, 9)
+	var first := []
+	for i in Tuning.BENCH_SEATS:
+		first.append(diner(10 + i, 3))
+	var yard := YardLook.new()
+	yard.show_yard(busy_view([semi(5)], first, [bench]))
+	run_for(yard, 1.0)
+	t.ok(first.all(func(d): return yard._diners[d.id].person._is_sitting), "the bench is full")
+
+	for d in first:
+		d.served = true
+	yard.show_yard(busy_view([semi(5)], first, [bench]))
+	run_for(yard, 0.2)
+	for d in first:
+		yard.hear(SERVED.merged({"diner": d.id}, true))
+	run_for(yard, 2.0)
+	t.ok(first.all(func(d): return yard._diners[d.id].person._is_sitting), "they eat sitting down")
+	run_for(yard, 10.0)
+	for d in first:
+		var shown: Dictionary = yard._diners[d.id]
+		t.ok(not shown.person._is_sitting and shown.at.distance_to(shown.door) < 0.1, "then %d waits by the semi" % d.id)
+
+	var ute := {"id": 4, "square": 10, "squares": 1, "kind": "ute", "col": false, "loose": false}
+	yard.show_yard(busy_view([semi(5), ute], first + [diner(20, 4)], [bench]))
+	run_for(yard, 20.0)
+	t.ok(yard._diners[20].person._is_sitting, "the next one gets a seat")
+	finish(yard)
+
+func test_arriving_after_someone_has_eaten(t):
+	var yard := YardLook.new()
+	yard.show_yard(busy_view([semi(5)], [diner(7, 3, true)], [Vector2i(8, 9)]))
+	run_for(yard, 1.0)
+	t.ok(not yard._diners[7].person._is_sitting, "they don't take a seat")
+	finish(yard)

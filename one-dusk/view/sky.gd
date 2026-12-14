@@ -6,17 +6,19 @@ extends Node3D
 const FRONT_ANGLE := -0.6
 const BEHIND_ANGLE := 1.3
 const SHADOW_DISTANCE := 75.0
+const CLEAR := "clear"
 const FILL_SHARE := 0.6
 # The sun moves in small steps, or the edges of shadows would never be still.
 const SUN_STEP_HOURS := 0.025
 
 var light := {}
+# Tonight's.
+var weather := CLEAR
 
 var _sun := DirectionalLight3D.new()
 # A weak light from beside the camera, so the sides facing us are never black.
 var _fill := DirectionalLight3D.new()
 var _environment := Environment.new()
-var _weather := "clear"
 var _shown := -1.0
 var _target := DayLight.FIRST_MORNING
 
@@ -39,17 +41,25 @@ func _init() -> void:
 	add_child(holder)
 
 
-# Once the evening is over the view stops saying what the weather is, so it stays as it was.
+# As if no view had ever come.
+func clear() -> void:
+	weather = CLEAR
+	_shown = -1.0
+	_target = DayLight.FIRST_MORNING
+
+
+# In the pause the forecast is already tomorrow's, so tonight's weather stays until the next prep.
 func show_hour(view: Dictionary) -> void:
 	_target = DayLight.hour(view)
-	_weather = view.forecast.get("weather", _weather)
+	if view.phase != "pause":
+		weather = view.forecast.get("weather", weather)
 	if _shown < 0.0:
 		_shown = _target
 
 
 func step(seconds: float) -> void:
 	_shown = _target if _shown < 0.0 else DayLight.toward(_shown, _target, seconds)
-	light = DayLight.at(_shown, _weather)
+	light = DayLight.at(_shown, weather)
 	_sun.light_color = light.sun
 	_sun.light_energy = light.sun_energy
 	_sun.visible = light.sun_energy > 0.01
@@ -57,7 +67,7 @@ func step(seconds: float) -> void:
 	_fill.light_energy = light.ambient_energy * FILL_SHARE
 	_environment.ambient_light_color = light.ambient
 	_environment.ambient_light_energy = light.ambient_energy
-	_point_sun(DayLight.at(snappedf(_shown, SUN_STEP_HOURS), _weather))
+	_point_sun(DayLight.at(snappedf(_shown, SUN_STEP_HOURS), weather))
 	Blocks.light_lamps(light.lamps)
 
 

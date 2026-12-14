@@ -95,7 +95,9 @@ func _show_vehicles(view: Dictionary) -> void:
 		if not _vehicles.has(vehicle.id):
 			_add_vehicle(vehicle, middle)
 		var shown: Dictionary = _vehicles[vehicle.id]
-		shown.goal = middle
+		if shown.goal != middle:
+			shown.goal = middle
+			shown.still_for = 0.0
 		shown.is_parked = vehicle.square > 0
 		shown.picture = DinerSigns.of_vehicle(vehicle)
 		shown.node.show_loose(vehicle.loose)
@@ -154,11 +156,20 @@ func _show_diners(view: Dictionary) -> void:
 		if not _diners.has(diner.id):
 			_add_diner(diner, view)
 		_diners[diner.id].picture = DinerSigns.of(diner, view)
+		if not StationWords.is_waiting(diner):
+			_finish_up(_diners[diner.id])
 	for id in _diners:
 		if not here.has(id) and not _diners[id].is_leaving:
+			_finish_up(_diners[id])
 			_diners[id].is_leaving = true
-			_diners[id].busy_until = maxf(_diners[id].busy_until, _time + WAITS_FOR_NEWS_SECONDS)
 			_diners[id].picture = ""
+
+
+# Once they've eaten or given up, they wait by their vehicle, and someone else can have their seat (R29).
+func _finish_up(diner: Dictionary) -> void:
+	if not diner.is_done:
+		diner.is_done = true
+		diner.busy_until = maxf(diner.busy_until, _time + WAITS_FOR_NEWS_SECONDS)
 
 
 func _add_diner(diner: Dictionary, view: Dictionary) -> void:
@@ -171,13 +182,13 @@ func _add_diner(diner: Dictionary, view: Dictionary) -> void:
 	var rect := YardSpots.vehicle_rect(vehicle, view.yard.vehicles)
 	var door := YardSpots.beside(rect, together.find(diner.id))
 	var seat := YardSpots.NO_SEAT
-	if diner.bench:
+	if diner.bench and StationWords.is_waiting(diner):
 		var benches: Array = view.builds.filter(func(b): return b.what == "bench").map(func(b): return b.cell)
-		seat = YardSpots.free_seat(benches, _diners.values().filter(func(d): return not d.is_leaving).map(func(d): return d.seat))
+		seat = YardSpots.free_seat(benches, _diners.values().filter(func(d): return not d.is_done).map(func(d): return d.seat))
 	var spot := door if seat == YardSpots.NO_SEAT else YardSpots.seat_spot(seat)
 	_diners[diner.id] = {
 		"person": person, "vehicle": diner.vehicle, "door": door, "seat": seat, "spot": spot,
-		"at": door if _has_seen_any else spot, "is_out": not _has_seen_any, "is_leaving": false, "picture": "",
+		"at": door if _has_seen_any else spot, "is_out": not _has_seen_any, "is_done": false, "is_leaving": false, "picture": "",
 		"reaction": {"picture": "", "says": "", "until": 0.0}, "busy_until": 0.0,
 	}
 
@@ -189,16 +200,16 @@ func _step_diner(id: int, delta: float) -> void:
 		if _vehicles.has(diner.vehicle) and _vehicles[diner.vehicle].still_for <= 0.2 and not diner.is_leaving:
 			return
 		diner.is_out = true
-	var goes_home: bool = diner.is_leaving and _time >= diner.busy_until
-	var goal: Vector2 = diner.door if goes_home else diner.spot
-	if goes_home and diner.at.distance_to(goal) < 0.05:
+	var goes_back: bool = diner.is_done and _time >= diner.busy_until
+	var goal: Vector2 = diner.door if goes_back else diner.spot
+	if goes_back and diner.is_leaving and diner.at.distance_to(goal) < 0.05:
 		diner.person.queue_free()
 		_diners.erase(id)
 		return
 	var ahead: Vector2 = goal - diner.at
 	var is_there := ahead.length() < 0.02
 	diner.at = diner.at.move_toward(goal, WALK_SPEED * delta)
-	var is_seated: bool = is_there and diner.seat != YardSpots.NO_SEAT and not goes_home
+	var is_seated: bool = is_there and diner.seat != YardSpots.NO_SEAT and not goes_back
 	var facing := -PI / 2.0 if is_there else ahead.angle()
 	diner.person.sit(is_seated)
 	diner.person.stand_at(diner.at, YardSpots.seat_facing(diner.seat) if is_seated else facing, delta)

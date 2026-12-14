@@ -21,6 +21,9 @@ var panels := Control.new()
 # Where E would work now, or "".
 var station := ""
 
+# Off in tests, so nothing starts by itself.
+var reads_command_line := true
+
 var _overlay: Overlay
 
 
@@ -40,7 +43,7 @@ func _ready() -> void:
 	Session.state_changed.connect(_on_state_changed)
 	Session.event.connect(place.hear)
 	Session.player_moved.connect(crew.hear)
-	if ResourceLoader.exists(TRY_OUT):
+	if reads_command_line and ResourceLoader.exists(TRY_OUT):
 		add_child(load(TRY_OUT).new(self))
 
 
@@ -66,6 +69,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_joined(_player: String, spot: Vector2, facing: float) -> void:
+	place.clear()
 	crew.enter(spot, facing)
 
 

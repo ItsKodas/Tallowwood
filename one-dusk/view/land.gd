@@ -24,10 +24,12 @@ const TREES := [
 
 var _painted := ShaderMaterial.new()
 var _blades := Node3D.new()
+# Its own, so the land always looks the same and nobody else's random numbers change.
+var _luck := RandomNumberGenerator.new()
 
 
 func _init() -> void:
-	seed(7)
+	_luck.seed = 25851619
 	_painted.shader = preload("res://view/ground.gdshader")
 	_painted.set_shader_parameter("painting", ImageTexture.create_from_image(GroundPainting.paint()))
 	_painted.set_shader_parameter("corner", GroundPainting.CORNER)
@@ -81,34 +83,34 @@ func _without_shadow(blocks: Blocks) -> MeshInstance3D:
 
 
 func _tree(blocks: Blocks, foot: Vector3, size: float) -> void:
-	var lean := Basis(Vector3(randf() - 0.5, 0.0, randf() - 0.5).normalized(), 0.12)
+	var lean := Basis(Vector3(_luck.randf() - 0.5, 0.0, _luck.randf() - 0.5).normalized(), 0.12)
 	blocks.tube(foot, 2.0 * size, 0.2 * size, 0.13 * size, TRUNK, 6, lean)
 	var fork := foot + lean * Vector3.UP * 1.9 * size
 	for i in 3:
-		var turn := Basis(Vector3.UP, i * TAU / 3.0 + randf()) * Basis(Vector3.RIGHT, 0.55 + randf() * 0.25)
+		var turn := Basis(Vector3.UP, i * TAU / 3.0 + _luck.randf()) * Basis(Vector3.RIGHT, 0.55 + _luck.randf() * 0.25)
 		blocks.tube(fork, 1.5 * size, 0.1 * size, 0.05 * size, TRUNK_SHADE if i == 1 else TRUNK, 5, turn)
 		var tip := fork + turn * Vector3.UP * 1.5 * size
 		blocks.lump(tip, Vector3(1.9, 0.85, 1.7) * size, LEAVES[i])
-		blocks.lump(tip + Vector3(randf() - 0.5, 0.45, randf() - 0.5) * size, Vector3(1.2, 0.7, 1.2) * size, LEAVES[(i + 1) % 3].lightened(0.06))
+		blocks.lump(tip + Vector3(_luck.randf() - 0.5, 0.45, _luck.randf() - 0.5) * size, Vector3(1.2, 0.7, 1.2) * size, LEAVES[(i + 1) % 3].lightened(0.06))
 
 
 # Clumps of dry grass, thick along the far edge so the land doesn't end in a straight line.
 func _tufts(blocks: Blocks) -> void:
 	for i in 150:
-		var spot := Vector2(randf_range(-14.0, 42.0), randf_range(-12.0, 21.5))
+		var spot := Vector2(_luck.randf_range(-14.0, 42.0), _luck.randf_range(-12.0, 21.5))
 		var is_in_the_yard := Rect2(-0.4, -0.4, 24.8, 19.4).has_point(spot)
 		var is_shed := Rect2(-8.0, 9.0, 6.0, 6.0).has_point(spot)
 		if not is_in_the_yard and not is_shed and not (spot.y > 15.0 and spot.y < 19.0):
 			_tuft(blocks, spot)
 	for i in 170:
-		_tuft(blocks, Vector2(-15.5 + i * 0.35, 21.4 + randf_range(-0.5, 0.45)))
+		_tuft(blocks, Vector2(-15.5 + i * 0.35, 21.4 + _luck.randf_range(-0.5, 0.45)))
 
 
 func _tuft(blocks: Blocks, spot: Vector2) -> void:
-	var color: Color = TUFTS.pick_random()
+	var color: Color = TUFTS[_luck.randi() % TUFTS.size()]
 	for i in 3:
-		var lean := Basis(Vector3(randf() - 0.5, 0.0, randf() - 0.5).normalized(), 0.45)
-		blocks.tube(Vector3(spot.x + randf() * 0.2, 0.0, spot.y + randf() * 0.2), randf_range(0.2, 0.5), 0.09, 0.01, color, 3, lean)
+		var lean := Basis(Vector3(_luck.randf() - 0.5, 0.0, _luck.randf() - 0.5).normalized(), 0.45)
+		blocks.tube(Vector3(spot.x + _luck.randf() * 0.2, 0.0, spot.y + _luck.randf() * 0.2), _luck.randf_range(0.2, 0.5), 0.09, 0.01, color, 3, lean)
 
 
 func _creek(blocks: Blocks, reeds: Blocks) -> void:

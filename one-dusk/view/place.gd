@@ -38,10 +38,20 @@ func _init() -> void:
 		add_child(light)
 
 
+# Forgets the last game, ready for another.
+func clear() -> void:
+	view = {}
+	yard.queue_free()
+	yard = YardLook.new()
+	add_child(yard)
+	sky.clear()
+	_land.set_wet(false)
+
+
 func show_view(new_view: Dictionary) -> void:
 	view = new_view
 	sky.show_hour(view)
-	_land.set_wet(view.forecast.get("weather", "") == "storm")
+	_land.set_wet(sky.weather == "storm")
 	_garden.show_beds(view.beds)
 	_stores.show_stores(view)
 	_roadside.show_roadside(view)

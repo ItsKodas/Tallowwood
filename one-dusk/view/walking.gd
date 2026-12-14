@@ -12,6 +12,7 @@ const LONGEST_STEP := 0.3
 const SIDES := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 const START_SPOTS := [
 	Vector2(12.5, 7.0), Vector2(14.0, 7.0), Vector2(12.5, 5.5), Vector2(15.5, 7.0), Vector2(14.0, 8.4), Vector2(12.5, 8.4),
+	Vector2(15.5, 8.4), Vector2(17.0, 7.0), Vector2(17.0, 8.4), Vector2(18.5, 7.0),
 ]
 const ROOM_EACH := 1.0
 
@@ -84,6 +85,18 @@ static func way_out(spot: Vector2, blocked: Dictionary, open: Dictionary) -> Vec
 		if there.distance_squared_to(spot) < nearest.distance_squared_to(spot):
 			nearest = there
 	return nearest
+
+
+# Where I should start. standing says where everyone who has picked a spot is. The rest pick in the crew's
+# order, so people arriving together all come to the same answer on their own PCs.
+static func start_for(me: String, crew: Array, standing: Dictionary) -> Vector2:
+	var taken := standing.values()
+	for player in crew:
+		if player == me:
+			break
+		if not standing.has(player):
+			taken.append(free_start(taken))
+	return free_start(taken)
 
 
 # The first spot with nobody on it.
