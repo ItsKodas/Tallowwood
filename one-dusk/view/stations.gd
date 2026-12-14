@@ -10,24 +10,35 @@ const VEHICLE := "vehicle:"
 const CRATE := "crate:"
 # How much further away something can be and still win, because you're looking at it.
 const FACING_COUNTS := 0.5
+# With a plate in hand, anyone to give it to comes before everything else within reach.
+const PLATE_COUNTS := 10.0
+const SEAT_SIZE := 0.4
 # Crates put on the ground by hand have no place of their own, so they go beside the shelves.
 const PILE := Rect2(18.4, 1.1, 1.8, 1.8)
 const PILE_ROW := 3
 
 
 # The nearest one within reach, or "". Facing is an angle on the map, as in Session.move.
-static func near(spot: Vector2, facing: float, view: Dictionary) -> String:
+# seated is {vehicle id: [seats]}, as in YardLook.seated. A diner at a bench stands for their vehicle.
+static func near(spot: Vector2, facing: float, view: Dictionary, seated := {}, has_plate := false) -> String:
 	var best := ""
 	var best_score := INF
 	var all := places(view)
-	for name in all:
-		var rect: Rect2 = all[name]
+	var tries := all.keys().map(func(name): return [name, all[name]])
+	for id in seated:
+		for seat in seated[id]:
+			tries.append([VEHICLE + str(id), Rect2(YardSpots.seat_spot(seat), Vector2.ZERO).grow(SEAT_SIZE / 2.0)])
+	for one in tries:
+		var name: String = one[0]
+		var rect: Rect2 = one[1]
 		var closest := spot.clamp(rect.position, rect.end)
 		var distance := spot.distance_to(closest)
 		if distance > REACH:
 			continue
 		var looking_away := (1.0 - cos(angle_difference(facing, (closest - spot).angle()))) if distance > 0.0 else 0.0
 		var score := distance + FACING_COUNTS * looking_away
+		if has_plate and name.begins_with(VEHICLE):
+			score -= PLATE_COUNTS
 		if score < best_score:
 			best = name
 			best_score = score

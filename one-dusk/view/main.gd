@@ -10,8 +10,9 @@ signal use_pressed(station: String)
 const TRY_OUT := "res://tools/try_out.gd"
 # The middle of the picture is this high up a person.
 const EYE_HEIGHT := 0.7
-# The camera stops following this close to the edges of the map.
-const FOLLOWS_WITHIN := Rect2(3.5, 2.5, 17.0, 11.5)
+# The camera stops following this close to the edges of the map. It stops early on the road side, which keeps
+# the radio and the shelves out from under the prompt.
+const FOLLOWS_WITHIN := Rect2(3.5, 2.5, 17.0, 8.8)
 
 var screen := PixelScreen.new()
 var place := Place.new()
@@ -49,7 +50,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	crew.step(delta)
-	station = place.station_near(Vector3(crew.spot.x, 0.0, crew.spot.y), crew.facing)
+	station = place.station_near(Vector3(crew.spot.x, 0.0, crew.spot.y), crew.facing, Session.me)
 	place.highlight(station)
 	_overlay.prompt = StationWords.prompt(station, place.view, Session.me) if station != "" else ""
 	_overlay.shows_names = Input.is_action_pressed("show_names")

@@ -61,19 +61,28 @@ func hear(event: Dictionary) -> void:
 		diner.person.hold(Carry.plate_mesh({"dish": event.dish, "splash": null}), false, false)
 
 
-# Pictures and words to put over people and vehicles: [{at, picture, says}].
+# Who is waiting at a bench: {vehicle id: [seats]}.
+func seated() -> Dictionary:
+	var out := {}
+	for diner in _diners.values():
+		if diner.is_seated and not diner.is_done:
+			out.get_or_add(diner.vehicle, []).append(diner.seat)
+	return out
+
+
+# Pictures and words to put over people and vehicles: [{at, picture, says, urgent}]. Urgent means about to leave.
 func bubbles() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for vehicle in _vehicles.values():
 		if vehicle.picture != "" and not vehicle.is_leaving:
-			out.append({"at": vehicle.node.position + Vector3.UP * (1.9 if vehicle.node.kind == "semi" else 1.4), "picture": vehicle.picture, "says": ""})
+			out.append({"at": vehicle.node.position + Vector3.UP * (1.9 if vehicle.node.kind == "semi" else 1.4), "picture": vehicle.picture, "says": "", "urgent": vehicle.picture.ends_with("_soon")})
 	for diner in _diners.values():
 		if not diner.person.visible:
 			continue
 		var is_reacting: bool = diner.reaction.until > _time
 		var picture: String = diner.reaction.picture if is_reacting else diner.picture
 		if picture != "":
-			out.append({"at": diner.person.above_head(), "picture": picture, "says": diner.reaction.says if is_reacting else ""})
+			out.append({"at": diner.person.above_head(), "picture": picture, "says": diner.reaction.says if is_reacting else "", "urgent": picture.ends_with("_soon")})
 	return out
 
 
@@ -188,7 +197,7 @@ func _add_diner(diner: Dictionary, view: Dictionary) -> void:
 	var spot := door if seat == YardSpots.NO_SEAT else YardSpots.seat_spot(seat)
 	_diners[diner.id] = {
 		"person": person, "vehicle": diner.vehicle, "door": door, "seat": seat, "spot": spot,
-		"at": door if _has_seen_any else spot, "is_out": not _has_seen_any, "is_done": false, "is_leaving": false, "picture": "",
+		"at": door if _has_seen_any else spot, "is_out": not _has_seen_any, "is_done": false, "is_seated": false, "is_leaving": false, "picture": "",
 		"reaction": {"picture": "", "says": "", "until": 0.0}, "busy_until": 0.0,
 	}
 
@@ -202,6 +211,9 @@ func _step_diner(id: int, delta: float) -> void:
 		diner.is_out = true
 	var goes_back: bool = diner.is_done and _time >= diner.busy_until
 	var goal: Vector2 = diner.door if goes_back else diner.spot
+	if goes_back:
+		# Finished eating, so they don't look like crew bringing food.
+		diner.person.hold(null, false, false)
 	if goes_back and diner.is_leaving and diner.at.distance_to(goal) < 0.05:
 		diner.person.queue_free()
 		_diners.erase(id)
@@ -209,10 +221,10 @@ func _step_diner(id: int, delta: float) -> void:
 	var ahead: Vector2 = goal - diner.at
 	var is_there := ahead.length() < 0.02
 	diner.at = diner.at.move_toward(goal, WALK_SPEED * delta)
-	var is_seated: bool = is_there and diner.seat != YardSpots.NO_SEAT and not goes_back
+	diner.is_seated = is_there and diner.seat != YardSpots.NO_SEAT and not goes_back
 	var facing := -PI / 2.0 if is_there else ahead.angle()
-	diner.person.sit(is_seated)
-	diner.person.stand_at(diner.at, YardSpots.seat_facing(diner.seat) if is_seated else facing, delta)
+	diner.person.sit(diner.is_seated)
+	diner.person.stand_at(diner.at, YardSpots.seat_facing(diner.seat) if diner.is_seated else facing, delta)
 
 
 # Benches and parking.

@@ -12,6 +12,7 @@ const FACING_CAMERA := -PI / 4.0
 # How long to wait to hear where the others are before picking a spot to start.
 const LOOK_AROUND_SECONDS := 1.0
 const RING := Color("fff3c4")
+const RING_EDGE := Color("2f2848")
 const RING_PARTS := 14
 const NOTHING_IN_THE_WAY := {"builds": [], "yard": {"vehicles": []}}
 
@@ -34,9 +35,11 @@ func _init() -> void:
 	var ring := Blocks.new()
 	for i in RING_PARTS:
 		var turn := Basis(Vector3.UP, i * TAU / RING_PARTS)
+		ring.box(turn * Vector3(0.0, 0.02, 0.55), Vector3(0.28, 0.02, 0.15), RING_EDGE, turn)
 		ring.box(turn * Vector3(0.0, 0.03, 0.5), Vector3(0.24, 0.02, 0.09), RING, turn)
 	_ring = ring.node(Blocks.bright())
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring.material_overlay = Blocks.covered(RING)
 	_ring.visible = false
 	add_child(_ring)
 	show_view(NOTHING_IN_THE_WAY)

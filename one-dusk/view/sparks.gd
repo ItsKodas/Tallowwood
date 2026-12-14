@@ -35,6 +35,18 @@ static func smoke(width: float) -> CPUParticles3D:
 	return out
 
 
+# From a pot that's catching. Darker and thinner than a smoky fire, so the two can't be mixed up.
+static func burning() -> CPUParticles3D:
+	var out := _cubes(12, 1.5, 0.34, 0.3)
+	out.direction = Vector3(0.12, 1.0, -0.05)
+	out.spread = 12.0
+	out.initial_velocity_min = 0.7
+	out.initial_velocity_max = 1.1
+	out.scale_amount_curve = _curve(0.5, 1.3)
+	out.color_ramp = _ramp([Color("2f2530", 0.95), Color("40375f", 0.85), Color("40375f", 0.0)])
+	return out
+
+
 static func steam() -> CPUParticles3D:
 	var out := _cubes(5, 1.0, 0.15, 0.16)
 	out.direction = Vector3.UP

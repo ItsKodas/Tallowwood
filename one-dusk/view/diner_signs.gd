@@ -60,18 +60,14 @@ static func of_vehicle(vehicle: Dictionary) -> String:
 	return "loose" if vehicle.loose else ""
 
 
-# In a white bubble with a tail.
+# In a white bubble. Overlay draws the tail, because a sign isn't always right above its owner.
 static func texture(picture: String) -> ImageTexture:
 	var rows: Array = PICTURES[picture]
-	var image := Image.create_empty(WIDTH + 4, rows.size() + 7, false, Image.FORMAT_RGBA8)
+	var image := Image.create_empty(WIDTH + 4, rows.size() + 4, false, Image.FORMAT_RGBA8)
 	var bubble := Rect2i(1, 1, WIDTH + 2, rows.size() + 2)
 	image.fill_rect(bubble.grow_individual(1, 0, 1, 0), INK["#"])
 	image.fill_rect(bubble.grow_individual(0, 1, 0, 1), INK["#"])
 	image.fill_rect(bubble, Carry.CHINA)
-	var tail := Vector2i(image.get_width() / 2, rows.size() + 3)
-	for i in 3:
-		image.fill_rect(Rect2i(tail.x - 2 + i, tail.y + i, 5 - i * 2, 1), INK["#"])
-		image.fill_rect(Rect2i(tail.x - 1 + i, tail.y + i, maxi(3 - i * 2, 0), 1), Carry.CHINA)
 	for y in rows.size():
 		for x in WIDTH:
 			if rows[y][x] != ".":

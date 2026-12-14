@@ -2,7 +2,7 @@ class_name Overlay
 extends Control
 
 # Everything written over the picture, at full size: the prompt, names, speech, the Sign and tonight's board.
-# The prompt always sits at the bottom, where it can't cover the thing it's about.
+# The prompt always sits in the bottom right corner, over the grass past the fence, where there's nothing to use.
 
 const PROMPT_SIZE := 20
 const NAME_SIZE := 18
@@ -10,10 +10,12 @@ const SPEECH_SIZE := 17
 const INK := Color("2f2848")
 const PAPER := Color("fbf3e2")
 const OUTLINE := Color("17131f")
-const MARGIN := 10.0
-const PROMPT_FROM_BOTTOM := 36.0
+const PROMPT_MARGIN := 6.0
 const BOX_PAD := Vector2(12.0, 6.0)
 const SPEECH_WIDTH := 230.0
+# In small pixels: how long a sign's tail is when it's right above its owner, and the gap left under that.
+const TAIL := 3
+const UNDER_TAIL := 1
 
 var prompt := ""
 var shows_names := false
@@ -50,62 +52,82 @@ func _draw() -> void:
 	_taken.clear()
 	_draw_boards()
 	var bubbles := _place.yard.bubbles()
-	for bubble in bubbles:
-		_draw_picture(bubble)
 	if prompt != "":
-		_draw_prompt()
+		_taken.append(prompt_place(prompt, _font, size))
+		_draw_note(prompt, _taken[0], PROMPT_SIZE, INK, PAPER)
+	var signs := bubbles.map(_sign_for)
+	var placed := SignPlaces.lay_out(signs, size, _taken)
+	for one in placed:
+		_draw_sign(_textures[bubbles[one.index].picture], one.rect, signs[one.index].head)
+		_taken.append(one.rect)
 	if shows_names:
 		var places := _crew.name_places()
 		for player in places:
 			_draw_name(player, _screen.on_screen(places[player]))
-	for bubble in bubbles:
-		if bubble.says != "":
-			_draw_speech(bubble.says, _screen.on_screen(bubble.at) - Vector2(0.0, 15.0 * _screen.pixel()))
+	for one in placed:
+		if bubbles[one.index].says != "":
+			_draw_speech(bubbles[one.index].says, one.rect)
 
 
-func _draw_picture(bubble: Dictionary) -> void:
-	var texture: ImageTexture = _textures[bubble.picture]
-	var size_shown := Vector2(texture.get_size()) * _screen.pixel()
-	var at := _screen.on_screen(bubble.at) - Vector2(size_shown.x / 2.0, size_shown.y)
-	draw_texture_rect(texture, Rect2(at.round(), size_shown), false)
+# Static, so a test can check that it covers nothing.
+static func prompt_place(text: String, font: Font, screen: Vector2) -> Rect2:
+	var box := _words_size(text, font, PROMPT_SIZE, -1.0) + BOX_PAD * 2.0
+	return Rect2(screen - box - Vector2.ONE * PROMPT_MARGIN, box)
+
+
+func _sign_for(bubble: Dictionary) -> Dictionary:
+	var sign_size: Vector2 = _textures[bubble.picture].get_size() + Vector2(0.0, TAIL - 1 + UNDER_TAIL)
+	return {"head": _screen.on_screen(bubble.at).round(), "size": sign_size * _screen.pixel(), "urgent": bubble.urgent}
+
+
+func _draw_sign(texture: ImageTexture, rect: Rect2, head: Vector2) -> void:
+	var pixel := _screen.pixel()
+	draw_texture_rect(texture, Rect2(rect.position, Vector2(texture.get_size()) * pixel), false)
+	# The tail starts in the bubble's bottom edge and narrows to a point over its owner.
+	var top := texture.get_height() - 1
+	var owner_at := (head - rect.position) / pixel
+	var from := clampf(floorf(owner_at.x), 4.0, texture.get_width() - 5.0)
+	var rows := maxi(roundi(owner_at.y) - UNDER_TAIL - top, TAIL)
+	for row in rows:
+		var along := row / float(rows - 1)
+		var middle := roundf(lerpf(from, floorf(owner_at.x), along))
+		var next := roundf(lerpf(from, floorf(owner_at.x), minf((row + 1) / float(rows - 1), 1.0)))
+		var half := roundf(lerpf(2.0, 0.0, along))
+		var left := minf(middle, next) - half
+		var width := absf(next - middle) + half * 2.0 + 1.0
+		draw_rect(Rect2(rect.position + Vector2(left, top + row) * pixel, Vector2(width, 1.0) * pixel), INK)
+		if half > 0.0:
+			draw_rect(Rect2(rect.position + Vector2(left + 1.0, top + row) * pixel, Vector2(width - 2.0, 1.0) * pixel), Carry.CHINA)
 
 
 func _draw_name(text: String, at: Vector2) -> void:
 	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x
-	var rect := _find_room(Rect2(at - Vector2(width / 2.0, NAME_SIZE + 4.0), Vector2(width, NAME_SIZE + 4.0)))
+	var rect := SignPlaces.find_room(Rect2(at - Vector2(width / 2.0, NAME_SIZE + 4.0), Vector2(width, NAME_SIZE + 4.0)), _taken, size)
+	_taken.append(rect)
 	var line := rect.position + Vector2(0.0, NAME_SIZE)
 	draw_string_outline(_font, line, text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, 8, OUTLINE)
 	draw_string(_font, line, text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, PAPER)
 
 
-func _draw_speech(text: String, at: Vector2) -> void:
-	_draw_note(text, at, SPEECH_SIZE, SPEECH_WIDTH, PAPER, INK)
+# Just above the speaker's sign, or beside it near the top of the screen.
+func _draw_speech(text: String, sign_rect: Rect2) -> void:
+	var box := _words_size(text, _font, SPEECH_SIZE, SPEECH_WIDTH) + BOX_PAD * 2.0
+	var at := Vector2(sign_rect.get_center().x - box.x / 2.0, sign_rect.position.y - box.y - SignPlaces.GAP)
+	var rect := SignPlaces.nearest_free(Rect2(at, box), _taken, size)
+	_taken.append(rect)
+	_draw_note(text, rect, SPEECH_SIZE, PAPER, INK)
 
 
-func _draw_prompt() -> void:
-	_draw_note(prompt, Vector2(size.x / 2.0, size.y - PROMPT_FROM_BOTTOM), PROMPT_SIZE, -1.0, INK, PAPER)
-
-
-# Words in a box, with the middle of its bottom edge here.
-func _draw_note(text: String, at: Vector2, font_size: int, most_width: float, paper: Color, ink: Color) -> void:
-	var words := _font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, most_width, font_size)
-	var box := words + BOX_PAD * 2.0
-	var rect := _find_room(Rect2(at - Vector2(box.x / 2.0, box.y), box))
+# Words in a box.
+func _draw_note(text: String, rect: Rect2, font_size: int, paper: Color, ink: Color) -> void:
 	draw_rect(rect.grow(2.0), ink)
 	draw_rect(rect, paper)
-	draw_multiline_string(_font, rect.position + BOX_PAD + Vector2(0.0, _font.get_ascent(font_size)), text, HORIZONTAL_ALIGNMENT_CENTER, words.x, font_size, -1, ink)
+	var start := rect.position + BOX_PAD + Vector2(0.0, _font.get_ascent(font_size))
+	draw_multiline_string(_font, start, text, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - BOX_PAD.x * 2.0, font_size, -1, ink)
 
 
-# Keeps words on the screen and off each other, by moving up past whatever is there already.
-func _find_room(rect: Rect2) -> Rect2:
-	rect.position = rect.position.clamp(Vector2.ONE * MARGIN, (size - rect.size - Vector2.ONE * MARGIN).max(Vector2.ONE * MARGIN))
-	for other in _taken.size():
-		var hit := _taken.find_custom(func(taken): return taken.intersects(rect))
-		if hit < 0:
-			break
-		rect.position.y = _taken[hit].position.y - rect.size.y - 4.0
-	_taken.append(rect)
-	return rect
+static func _words_size(text: String, font: Font, font_size: int, most_width: float) -> Vector2:
+	return font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, most_width, font_size)
 
 
 # The Sign and tonight's board, written in line with the boards they're on.

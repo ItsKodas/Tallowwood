@@ -65,16 +65,25 @@ func hear(event: Dictionary) -> void:
 
 
 # The station someone standing here would use, or "". Facing is an angle on the map, and settles close calls.
-func station_near(spot: Vector3, facing := 0.0) -> String:
-	return "" if view.is_empty() else Stations.near(Vector2(spot.x, spot.z), facing, view)
+# me is whose hands to look in, if anyone's: with a plate in them, a seated diner comes before a pot or a fire.
+func station_near(spot: Vector3, facing := 0.0, me := "") -> String:
+	if view.is_empty():
+		return ""
+	return Stations.near(Vector2(spot.x, spot.z), facing, view, yard.seated(), StationWords.is_carrying_a_plate(view, me))
 
 
-# Puts corners around one station, or none.
+# Puts corners around one station, or none. A vehicle's benches get them too, if its people are sitting there.
 func highlight(station: String) -> void:
 	var places := Stations.places(view) if station != "" else {}
 	if station == Stations.BUILD_AREA:
 		places[station] = Rect2(Layout.BENCH_AREA)
-	_marker.surround(places.get(station, Rect2()))
+	var rects := [places[station]] if places.has(station) else []
+	if station.begins_with(Stations.VEHICLE):
+		for seat in yard.seated().get(Stations.number_in(station), []):
+			var bench := Rect2(seat.x, seat.y, 1.0, 1.0)
+			if not rects.has(bench):
+				rects.append(bench)
+	_marker.surround(rects)
 
 
 func _process(delta: float) -> void:

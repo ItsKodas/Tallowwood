@@ -96,3 +96,38 @@ func test_tonights_weather_stays_until_the_next_prep(t):
 		t.eq(place._land._painted.get_shader_parameter("wet"), 1.0 if step[2] else 0.0, "wet ground in " + when)
 	place.free()
 	Blocks.kept.clear()
+
+func test_serving_a_seated_diner_where_they_sit(t):
+	var main: Main = await open()
+	Session.me = "Sam"
+	Session.joined.emit("Sam", Vector2(10.5, 9.2), -PI / 2.0)
+	Session.looks_changed.emit({"Sam": Looks.clean({"name": "Sam"})})
+	var view := view_with(SEMI)
+	view.builds = [{"what": "bench", "cell": Vector2i(11, 9)}]
+	view.yard.diners = [{"id": 20, "vehicle": 3, "says": "", "bench": true, "patience": 60.0, "served": false}]
+	view.yard.orders = [20]
+	Session.state_changed.emit(view)
+	for i in 3:
+		await tree.process_frame
+	t.eq(main.station, "meat_pot", "empty hands")
+	view.players["Sam"].holding = {"what": "plate", "id": 50}
+	Session.state_changed.emit(view)
+	for i in 3:
+		await tree.process_frame
+	t.eq(main.station, "vehicle:3", "with a plate")
+	t.eq(main._overlay.prompt, "E: serve them", "and it says so")
+	t.eq(main.place.station_near(Vector3(10.5, 0.0, 9.2), -PI / 2.0), "meat_pot", "the old way of asking still works")
+	close(main)
+	Blocks.kept.clear()
+
+func test_a_pot_that_is_catching_smokes(t):
+	await tree.process_frame
+	var hearth := Hearth.new("sauce")
+	tree.root.add_child(hearth)
+	var pot := {"fire": {"heat": "flame", "seconds_left": 60.0}, "crate": null, "lid": false, "stirred_until": 0.0, "says": ""}
+	for says in [["", false], [Lines.CATCHING, true], [Lines.BOILED_DOWN, false]]:
+		pot.says = says[0]
+		hearth.show_pot(pot, {}, 0.0)
+		t.eq(hearth._puff.emitting, says[1], "says '%s'" % says[0])
+	hearth.free()
+	Blocks.kept.clear()

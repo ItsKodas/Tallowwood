@@ -45,6 +45,7 @@ func _init() -> void:
 	for side in [-1.0, 1.0]:
 		_legs.append(_limb(Vector3(side * 0.12, HIP, 0.0)))
 		_arms.append(_limb(Vector3(side * 0.29, SHOULDER, 0.0)))
+	_held.material_override = Blocks.person()
 	_body.add_child(_held)
 	_steam.position = Vector3.UP * 0.5
 	_held.add_child(_steam)
@@ -56,6 +57,8 @@ func wear(shirt: Color, hat: String) -> void:
 		arm.mesh = Blocks.keep("arm %s" % shirt, _make_arm.bind(shirt))
 	for leg in _legs:
 		leg.mesh = Blocks.keep("leg", _make_leg)
+	for part in [_torso, _held] + _arms + _legs:
+		part.material_overlay = Blocks.covered(shirt)
 
 
 # The map's y is z here. Facing is an angle on the map.
@@ -114,14 +117,14 @@ static func _make_leg() -> Mesh:
 	var blocks := Blocks.new()
 	blocks.box(Vector3(0.0, -0.16, 0.0), Vector3(0.19, 0.34, 0.22), PANTS)
 	blocks.box(Vector3(0.0, -0.36, 0.03), Vector3(0.2, 0.12, 0.3), BOOTS)
-	return blocks.mesh(Blocks.vivid())
+	return blocks.mesh(Blocks.person())
 
 
 static func _make_arm(shirt: Color) -> Mesh:
 	var blocks := Blocks.new()
 	blocks.box(Vector3(0.0, -0.09, 0.0), Vector3(0.14, 0.22, 0.18), shirt.darkened(0.1))
 	blocks.box(Vector3(0.0, -0.3, 0.0), Vector3(0.12, 0.22, 0.14), SKIN)
-	return blocks.mesh(Blocks.vivid())
+	return blocks.mesh(Blocks.person())
 
 
 static func _make_torso(shirt: Color, hat: String) -> Mesh:
@@ -132,7 +135,7 @@ static func _make_torso(shirt: Color, hat: String) -> Mesh:
 	for side in [-0.09, 0.09]:
 		blocks.box(Vector3(side, HEAD + 0.02, 0.17), Vector3(0.07, 0.1, 0.03), EYES)
 	_hat(blocks, hat, shirt)
-	return blocks.mesh(Blocks.vivid())
+	return blocks.mesh(Blocks.person())
 
 
 static func _hat(blocks: Blocks, hat: String, shirt: Color) -> void:

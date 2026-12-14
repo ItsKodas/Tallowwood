@@ -69,14 +69,14 @@ func test_words_for_every_station(t):
 	var view := view_with({"phase": "prep"})
 	for name in Layout.STATIONS.keys() + [Stations.BUILD_AREA]:
 		t.ok(StationWords.prompt(name, view) != "", name)
-	t.eq(StationWords.prompt("creek", view), "E: pick creek tomatoes", "creek")
+	t.ok(StationWords.prompt("creek", view).ends_with("\nE: pick creek tomatoes"), "creek")
 	t.eq(StationWords.prompt("", view), "", "nowhere")
 
 func test_words_follow_what_is_going_on(t):
 	var view := view_with({"phase": "prep"})
 	t.eq(StationWords.prompt("sauce_fire", view), "E: light the sauce fire", "out")
 	view.pots.sauce.fire.heat = "flame"
-	t.eq(StationWords.prompt("sauce_fire", view), "E: feed the sauce fire", "burning")
+	t.ok(StationWords.prompt("sauce_fire", view).ends_with("\nE: feed the sauce fire"), "burning")
 	view.pots.meat.says = Lines.SMOKY_ENOUGH
 	t.eq(StationWords.prompt("meat_pot", view), "Smoky enough.\nE: use the meat pot", "what the pot says")
 	view.beds.hill.crates = 0
@@ -102,3 +102,52 @@ func test_words_for_vehicles(t):
 	t.eq(StationWords.prompt("vehicle:9", view), "E: fix their tray board", "loose board")
 	t.eq(StationWords.prompt("vehicle:99", view), "", "already gone")
 	t.eq(StationWords.prompt("crate:99", view), "", "already taken")
+
+func has_number(words: String) -> bool:
+	return range(10).any(func(digit): return words.contains(str(digit)))
+
+func test_beds_say_how_ripe_they_are(t):
+	var view := view_with()
+	var seen := []
+	for ripeness in range(Tuning.RIPENESS_MIN, Tuning.RIPENESS_MAX + 1):
+		view.beds.hill.ripeness = ripeness
+		var words := StationWords.prompt("hill", view)
+		t.ok(not has_number(words), "no numbers in '%s'" % words)
+		t.ok(not seen.has(words), "'%s' isn't used twice" % words)
+		seen.append(words)
+	t.eq(seen[0], "Still green.\nE: pick hill tomatoes", "the least ripe")
+
+func test_fires_say_what_kind_they_are(t):
+	var view := view_with()
+	var seen := []
+	for heat in Tuning.FIRE_SECONDS_PER_KG:
+		view.pots.meat.fire = {"heat": heat, "seconds_left": 60.0}
+		var words := StationWords.prompt("meat_fire", view)
+		t.ok(words.to_lower().contains(heat), "'%s' uses the word %s" % [words, heat])
+		t.ok(not has_number(words), "no numbers in '%s'" % words)
+		t.ok(not seen.has(words), "'%s' isn't used twice" % words)
+		seen.append(words)
+
+
+# Vehicle 8's diner sits at a bench right by the meat pot, far from the vehicle.
+const SEAT := Vector3i(11, 9, 0)
+const BY_THE_BENCH := Vector2(10.7, 9.7)
+
+func bench_view() -> Dictionary:
+	var view := with_vehicles([vehicle(8, 4, "caravan", 2)], [diner(20, 8)])
+	view.builds = [{"what": "bench", "cell": Vector2i(11, 9)}]
+	return view
+
+func test_a_seated_diner_stands_for_their_vehicle(t):
+	var view := bench_view()
+	t.eq(Stations.near(BY_THE_BENCH, 0.0, view, {8: [SEAT]}), "vehicle:8", "beside them")
+	t.eq(Stations.near(BY_THE_BENCH, 0.0, view), "meat_pot", "nobody sitting there")
+	t.eq(Stations.near(Vector2(10.4, 6.5), DOWN, view, {8: [SEAT]}), "meat_pot", "too far to reach")
+
+func test_a_plate_in_hand_means_the_diner_and_not_the_pot(t):
+	var view := bench_view()
+	var by_the_pot := Vector2(10.5, 9.2)
+	t.eq(Stations.near(by_the_pot, UP, view, {8: [SEAT]}), "meat_pot", "empty hands, looking at the pot")
+	t.eq(Stations.near(by_the_pot, UP, view, {8: [SEAT]}, true), "vehicle:8", "with a plate")
+	t.eq(Stations.near(by_the_pot, UP, view, {}, true), "meat_pot", "nobody to give it to")
+	t.eq(Stations.near(Vector2(6.5, 13.4), DOWN, view, {8: [SEAT]}, true), "vehicle:8", "at their vehicle")

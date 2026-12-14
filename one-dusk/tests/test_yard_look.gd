@@ -113,3 +113,42 @@ func test_arriving_after_someone_has_eaten(t):
 	run_for(yard, 1.0)
 	t.ok(not yard._diners[7].person._is_sitting, "they don't take a seat")
 	finish(yard)
+
+func test_seated_diners_are_listed_by_vehicle(t):
+	var bench := Vector2i(8, 9)
+	var diners := [diner(10, 3), diner(11, 3)]
+	var yard := YardLook.new()
+	yard.show_yard(busy_view([semi(5)], [], [bench]))
+	yard.show_yard(busy_view([semi(5)], diners, [bench]))
+	yard._process(STEP)
+	t.eq(yard.seated(), {}, "still walking over")
+	run_for(yard, 20.0)
+	t.eq(yard.seated(), {3: [Vector3i(8, 9, 0), Vector3i(8, 9, 1)]}, "both sitting")
+	diners[0].served = true
+	yard.show_yard(busy_view([semi(5)], diners, [bench]))
+	yard._process(STEP)
+	t.eq(yard.seated(), {3: [Vector3i(8, 9, 1)]}, "one is eating")
+	finish(yard)
+
+# With a plate in hand they'd look like crew bringing food.
+func test_hands_are_empty_after_eating(t):
+	var yard := YardLook.new()
+	yard.show_yard(busy_view([semi(5)], [diner(7, 3)], [Vector2i(8, 9)]))
+	run_for(yard, 0.5)
+	yard.show_yard(busy_view([semi(5)], [diner(7, 3, true)], [Vector2i(8, 9)]))
+	yard.hear(SERVED)
+	run_for(yard, YardLook.EATS_SECONDS - 0.5)
+	t.eq(yard._diners[7].person._holding, "plate", "eating")
+	run_for(yard, 1.0)
+	t.eq(yard._diners[7].person._holding, "", "finished, and still here")
+	t.ok(yard._diners[7].person._held.mesh == null, "nothing to see in them either")
+	finish(yard)
+
+func test_signs_about_to_run_out_are_urgent(t):
+	var yard := YardLook.new()
+	var hurried := diner(8, 3)
+	hurried.patience = 10.0
+	yard.show_yard(busy_view([semi(5)], [diner(7, 3), hurried]))
+	yard._process(STEP)
+	t.eq(yard.bubbles().map(func(b): return b.urgent), [false, true], "only the second")
+	finish(yard)

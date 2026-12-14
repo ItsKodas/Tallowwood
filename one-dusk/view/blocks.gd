@@ -7,6 +7,8 @@ extends RefCounted
 # Materials and meshes that many things share, by name. Main empties it on the way out.
 static var kept := {}
 
+const VIVID := 0.62
+
 var _points := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
@@ -23,9 +25,19 @@ static func matte() -> ShaderMaterial:
 	return keep("matte", _shaded.bind(preload("res://view/block.gdshader")))
 
 
-# For people and what they carry, so they stand out even with the light behind them.
+# For food, plates and anything else people carry, so it stands out even with the light behind it.
 static func vivid() -> ShaderMaterial:
-	return keep("vivid", _shaded.bind(preload("res://view/block.gdshader"), 0.62))
+	return keep("vivid", _shaded.bind(preload("res://view/block.gdshader"), VIVID))
+
+
+# For people, and for what's in their hands. It looks the same as vivid.
+static func person() -> ShaderMaterial:
+	return keep("person", _shaded.bind(preload("res://view/person.gdshader"), VIVID))
+
+
+# Goes over a person, to show the parts of them that something covers.
+static func covered(shirt: Color) -> ShaderMaterial:
+	return keep("covered %s" % shirt, _covered.bind(shirt))
 
 
 # For grass, wires and bulbs: too thin to have a dark line drawn around them.
@@ -40,7 +52,7 @@ static func bright() -> StandardMaterial3D:
 
 # How bright every lamp and window is, from 0 to 1.
 static func light_lamps(brightness: float) -> void:
-	for material in [matte(), vivid(), fine()]:
+	for material in [matte(), vivid(), person(), fine()]:
 		material.set_shader_parameter("lamps", brightness)
 
 
@@ -48,6 +60,15 @@ static func _shaded(shader: Shader, lift := 0.13) -> ShaderMaterial:
 	var out := ShaderMaterial.new()
 	out.shader = shader
 	out.set_shader_parameter("lift", lift)
+	return out
+
+
+static func _covered(shirt: Color) -> ShaderMaterial:
+	var out := ShaderMaterial.new()
+	out.shader = preload("res://view/covered.gdshader")
+	out.set_shader_parameter("shirt", shirt)
+	# After the dark outlines and before fire and smoke.
+	out.render_priority = Material.RENDER_PRIORITY_MIN + 1
 	return out
 
 

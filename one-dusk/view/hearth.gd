@@ -31,6 +31,7 @@ var _flames := Sparks.flames(0.42)
 var _embers := Sparks.embers(0.45)
 var _smoke := Sparks.smoke(0.3)
 var _steam := Sparks.steam()
+var _puff := Sparks.burning()
 var _glow := Sparks.glow(Color.BLACK, 1.0)
 var _light := OmniLight3D.new()
 var _food := MeshInstance3D.new()
@@ -65,6 +66,8 @@ func _init(pot: String) -> void:
 	_steam.amount = 8
 	_steam.emission_box_extents = Vector3(0.3, 0.02, 0.3)
 	add_child(_steam)
+	_puff.position = _steam.position
+	add_child(_puff)
 
 
 func show_pot(pot: Dictionary, crates: Dictionary, now: float) -> void:
@@ -90,6 +93,7 @@ func show_pot(pot: Dictionary, crates: Dictionary, now: float) -> void:
 	_lid.rotation.x = 0.0 if pot.lid else -1.1
 	_spoon.visible = crate != null and not pot.lid
 	_spoon.rotation.y = now * 5.0 if pot.stirred_until > now else 0.0
+	_puff.emitting = pot.says == Lines.CATCHING
 	_steam.emitting = crate != null and not pot.lid and Carry.is_hot(crate, now)
 
 
