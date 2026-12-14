@@ -472,6 +472,37 @@ func test_every_save_keeps_its_own_me(t):
 	t.eq(pc("Jo").look_in(all[0]), {}, "someone else's PC isn't anyone there")
 
 
+func test_whoever_comes_back_looks_the_same(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	var before: Dictionary = sam.state.people.Jo.look.duplicate()
+	jo.leave()
+	run(0.5)
+	jo.join("127.0.0.1", {"name": "Bruce", "gender": "female", "hat": "cap" if before.hat != "cap" else "straw"}, _port, Door.CODE, sam._door.key)
+	run(1.0)
+	t.eq([sam.state.people.keys(), sam.state.people.Jo.look, sam.state.people.Jo.here], [["Sam", "Jo"], before, true], "")
+
+
+func test_going_on_from_an_earlier_morning(t):
+	var sam := hosting()
+	sam.save()
+	sam._keep_morning()
+	sam.save()
+	sam.leave()
+	t.eq(sam.saves().map(func(save): return save.is_earlier), [false], "")
+	var path: String = sam.saves()[0].path
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("not a save")
+	file.close()
+	var found: Dictionary = sam.saves()[0]
+	t.ok(found.is_earlier, "the list says so")
+	t.ok(sam.rename_save(found, "Dusty's"), "")
+	var kept := Array(DirAccess.get_files_at(sam.folder + "earlier/")).filter(func(one): return "_unopened_" in one)
+	t.eq(kept.map(func(one): return FileAccess.get_file_as_string(sam.folder + "earlier/" + one)), ["not a save"], "what couldn't be opened is still there")
+	t.ok(sam.delete_save(sam.saves()[0]), "")
+	t.eq(DirAccess.get_files_at(sam.folder + "earlier/").size(), 0, "and goes with the save")
+
+
 func test_renaming_a_save(t):
 	var sam := hosting()
 	sam.leave()

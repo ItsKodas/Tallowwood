@@ -37,7 +37,7 @@ static func notes(report: Dictionary) -> Array:
 	if report.no_space > 0:
 		out.append("%d wanted to, but there was nowhere left to park." % report.no_space)
 	if report.no_way > 0:
-		out.append("%d couldn't get to the storage. Clear them a way in." % report.no_way)
+		out.append("%d couldn't get to the storage. Clear its green side, or turn it around." % report.no_way)
 	var gathered: Array = report.gathered.keys().map(func(item): return "%d %s" % [report.gathered[item], Things.ITEMS[item].name.to_lower()])
 	if not gathered.is_empty():
 		out.append("Gathered %s." % ", ".join(gathered))

@@ -4,10 +4,11 @@ extends VBoxContainer
 # What's being made, and under it what's next, two to a line. Any of it can go sooner, or be called off. Anything that's made and has
 # nowhere to go is under it, to take away.
 
-const WIDTH := 244.0
+const WIDTH := 236.0
 
 # The workbench, or 0 for what I'm making by hand.
 var bench := 0
+var is_by_hand := false
 
 var _none := Chunky.label("Nothing yet", Brush.WORDS - 1, Chunky.FAINT)
 var _first := Chunky.stack([], 2)
@@ -16,6 +17,7 @@ var _rows := GridContainer.new()
 var _jobs: Array[Control] = []
 var _ready_words := Chunky.paragraph("", WIDTH - 80.0, Brush.WORDS - 1)
 var _ready_row: Control
+var _room: VBoxContainer
 var _shown := []
 var _bar: WorkBar = null
 
@@ -31,8 +33,20 @@ func _init(title: String) -> void:
 	var take := ChunkyButton.new([{"words": "Take"}], func(): Session.ask("collect", {"id": bench}), true)
 	take.tooltip_text = "Made, but there's no storage near with room"
 	_ready_row = Chunky.row([_ready_words, take], 8)
-	for part in [Chunky.label(title), _none, _first, _rows, _ready_row]:
+	_room = Chunky.stack([_none, _first, _rows], 4)
+	for part in [Chunky.label(title), _room, _ready_row]:
 		add_child(part)
+
+
+func _ready() -> void:
+	get_window().size_changed.connect(_fit)
+	_fit()
+
+
+# What's by hand always has the room it could need, so the bench's queue under it stays where it is.
+func _fit() -> void:
+	if is_by_hand:
+		_room.custom_minimum_size.y = IconButton.ROOM * Pixels.of(self) * (1 + ceili((Making.HAND_JOBS - 1) / 2.0)) + WorkBar.HIGH + 5.0
 
 
 func _process(_delta: float) -> void:

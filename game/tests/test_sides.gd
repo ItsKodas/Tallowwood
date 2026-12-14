@@ -48,6 +48,16 @@ func test_nobody_reaches_in_through_the_back(t):
 		t.eq(land.request(SAM, "store", {"id": id, "slot": 0, "many": 1}), at[1], str(at[0]))
 
 
+func test_building_it_from_any_side(t):
+	start([SAM])
+	clear_land()
+	var id := build(SAM, "shelves", Vector2i(20, 10))
+	land.state.builds[id].left = 2
+	land.stand(SAM, Vector2(21, 12.2))
+	t.eq(land.request(SAM, "hammer", {"id": id}), "", "from behind")
+	t.eq(land.state.builds[id].left, 1, "")
+
+
 func test_customers_come_to_the_front(t):
 	var around := Obstacles.new()
 	var shelves := {"what": "shelves", "cell": Vector2i(10, 10), "turn": 0}

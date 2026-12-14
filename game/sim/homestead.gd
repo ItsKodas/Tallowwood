@@ -380,7 +380,7 @@ func _hammer(name: String, id: int) -> String:
 	var build: Dictionary = state.builds[id]
 	if build.left <= 0:
 		return ""
-	var off := why_not_reach(name, build)
+	var off := why_not_touch(name, build)
 	if off != "":
 		return off
 	if is_too_soon(name):
@@ -687,10 +687,14 @@ func _keep(name: String, id: int, item: String, many: int) -> String:
 
 
 func why_not_reach(name: String, build: Dictionary) -> String:
+	var why := why_not_touch(name, build)
+	return FROM_FRONT if why == "" and not Plot.is_at_side(_spots[name], build, REACH_SLACK) else why
+
+
+# The same for building it, which any side will do for.
+func why_not_touch(name: String, build: Dictionary) -> String:
 	if Plot.far_from(_spots[name], Plot.area(build)) > REACH + REACH_SLACK:
 		return TOO_FAR
-	if not Plot.is_at_side(_spots[name], build, REACH_SLACK):
-		return FROM_FRONT
 	return "" if is_clear_to(_spots[name], Plot.area(build), in_the_way()) else BEHIND_WALL
 
 

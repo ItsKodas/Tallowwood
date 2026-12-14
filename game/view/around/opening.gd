@@ -168,8 +168,8 @@ func _show_saves(saves: Array, from: int) -> void:
 	_wear(saves[from] if from < saves.size() else {})
 	for save in saves.slice(from, from + MOST_SAVES):
 		var when := SavedWords.when(save.saved_at, Time.get_unix_time_from_system(), zone)
-		var button := SaveButton.new(Session.name_of(save), "Day %d, $%d. Played %s" % [save.state.day, save.state.money, when], Session.look_in(save), is_same(save, saves[0]))
-		button.tooltip_text = "With %s" % ", ".join(save.state.people.keys())
+		var button := SaveButton.new(Session.name_of(save), "Day %d, $%d. %s" % [save.state.day, save.state.money, "An earlier morning" if save.is_earlier else when.left(1).to_upper() + when.substr(1)], Session.look_in(save), is_same(save, saves[0]))
+		button.tooltip_text = ("The last save can't be opened, so this is from before it. " if save.is_earlier else "") + "With %s" % ", ".join(save.state.people.keys())
 		button.pressed.connect(carry_on_pressed.emit.bind(save))
 		button.pointed_at.connect(_wear.bind(save))
 		var rename := ChunkyButton.new([{"icon": "pencil"}], rename_pressed.emit.bind(save))

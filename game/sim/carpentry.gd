@@ -111,7 +111,7 @@ func start(name: String, id: int) -> String:
 		# Someone else has just started it.
 		return ""
 	var want: Dictionary = land.state.wanted[id]
-	var off := land.why_not_reach(name, want)
+	var off := land.why_not_touch(name, want)
 	if off != "":
 		return off
 	var pockets := Pockets.new(land, name)

@@ -248,6 +248,15 @@ func usable() -> int:
 	return best
 
 
+# When there's nothing to use from here, it might only be that I'm behind it.
+func point_out_front() -> void:
+	for build in Session.state.builds.values():
+		if can_use(build) and _why_not_reach(build) == Homestead.FROM_FRONT:
+			_say(Homestead.FROM_FRONT)
+			_point_out_sides(build, Homestead.FROM_FRONT)
+			return
+
+
 # The finished workbench that's close enough to use, or 0.
 func bench_beside() -> int:
 	var best := 0
@@ -264,10 +273,13 @@ func bench_beside() -> int:
 
 
 func _why_not_reach(build: Dictionary) -> String:
+	var why := _why_not_touch(build)
+	return Homestead.FROM_FRONT if why == "" and not Plot.is_at_side(_folks.spot, build) else why
+
+
+func _why_not_touch(build: Dictionary) -> String:
 	if Plot.far_from(_folks.spot, Plot.area(build)) > Homestead.REACH:
 		return CLOSER
-	if not Plot.is_at_side(_folks.spot, build):
-		return Homestead.FROM_FRONT
 	return "" if Homestead.is_clear_to(_folks.spot, Plot.area(build), _folks.blocked()) else Homestead.BEHIND_WALL
 
 
@@ -399,7 +411,7 @@ func _pick(aim: Vector2, tool: String, only_ahead: bool) -> Dictionary:
 	var best_score := INF
 	for id in Session.state.builds if not _is_gathering else {}:
 		var build: Dictionary = Session.state.builds[id]
-		if build.left > 0 and _why_not_reach(build) == "":
+		if build.left > 0 and _why_not_touch(build) == "":
 			var score := _score(Plot.middle(Plot.area(build)), BUILD_HEIGHT, ahead, only_ahead)
 			if score < best_score:
 				best_score = score
@@ -499,7 +511,7 @@ func why_not_start(id: int, has := {}) -> String:
 	var want: Dictionary = Session.state.wanted.get(id, {})
 	if want.is_empty():
 		return Homestead.GONE
-	var off := _why_not_reach(want)
+	var off := _why_not_touch(want)
 	if off != "":
 		return off
 	var short := Carpentry.still_needs(Things.BUILDS[want.what].cost, _counted.bind(has))

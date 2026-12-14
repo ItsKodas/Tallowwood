@@ -635,6 +635,8 @@ func _hear_key(event: InputEventKey) -> void:
 					Session.ask("store_matching", {"id": hands.usable()})
 				else:
 					open_build(hands.usable(), Things.STACK)
+			else:
+				hands.point_out_front()
 		KEY_R:
 			hands.turn_it()
 		KEY_B:

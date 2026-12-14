@@ -37,6 +37,7 @@ const OPENS := [1, 2]
 static var _IN_HAND: Array = Things.ITEMS.keys() + [Things.HAMMER]
 # The last few mornings of each land are kept here too, in case an evening goes wrong.
 const EARLIER := "earlier/"
+const UNOPENED := "_unopened_"
 # In there: mornings from before buildings, where a game from back then won't find them.
 const OLDER := "older/"
 const MORNINGS_KEPT := 3
@@ -144,6 +145,7 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 		_tokens = save.tokens
 		_places = save.places
 		_save_path = save.path
+		_keep_unopened(save)
 		if save.get("format", SAVE_FORMAT) < SAVE_FORMAT:
 			_put_mornings_away()
 		for name in world.state.people:
@@ -340,6 +342,9 @@ static func places_from(numbers: PackedFloat32Array, people: Array) -> Dictionar
 func _let_in(peer: int, token: String, look: Dictionary) -> String:
 	var before: Variant = _tokens.find_key(token)
 	var player: String = Looks.unused_name(look.name, state.people.keys()) if before == null else before
+	# Whoever comes back is who they were here, whatever they've made somewhere else since.
+	if state.people.has(player):
+		look = Looks.clean(state.people[player].look)
 	if _peer_of.has(player):
 		_link.cut(_peer_of[player])
 	var colors := people_here().filter(func(name): return name != player).map(func(name): return state.people[name].look.color)
@@ -474,6 +479,14 @@ func _earlier(name: String) -> Dictionary:
 	return best
 
 
+# Going on from an earlier morning writes over the save that couldn't be opened. It might be from a newer version, or someone might
+# still mend it, so there's a copy.
+func _keep_unopened(save: Dictionary) -> void:
+	if save.get("is_earlier", false) and FileAccess.file_exists(save.path):
+		DirAccess.make_dir_recursive_absolute(folder + EARLIER)
+		DirAccess.copy_absolute(save.path, folder + EARLIER + save.path.get_file().trim_suffix(SAVE_END) + UNOPENED + "%d" % Time.get_unix_time_from_system() + SAVE_END)
+
+
 # Everything that can be carried on, the latest first. Each is what host() takes.
 func saves() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -486,10 +499,11 @@ func saves() -> Array[Dictionary]:
 		if not name.ends_with(SAVE_END):
 			continue
 		var found := Saves.read(folder + name)
-		if not _is_usable(found):
+		var is_earlier := not _is_usable(found)
+		if is_earlier:
 			found = _earlier(name)
 		if not found.is_empty():
-			out.append(found.merged({"path": folder + name}))
+			out.append(found.merged({"path": folder + name, "is_earlier": is_earlier}))
 		else:
 			skipped += 1
 	out.sort_custom(func(a, b): return a.saved_at > b.saved_at)
@@ -515,6 +529,8 @@ func rename_save(save: Dictionary, typed: String) -> bool:
 		return false
 	var renamed := save.duplicate(true)
 	renamed.erase("path")
+	renamed.erase("is_earlier")
+	_keep_unopened(save)
 	renamed.state.place_name = name
 	return Saves.write(save.path, renamed) == OK
 
@@ -526,6 +542,9 @@ func delete_save(save: Dictionary) -> bool:
 	var name: String = save.path.get_file()
 	# The mornings first. If one's stuck, the save's still there to try again.
 	var files := _mornings(name, EARLIER).map(func(file): return EARLIER + file) + _mornings(name, EARLIER + OLDER).map(func(file): return EARLIER + OLDER + file)
+	for file in DirAccess.get_files_at(folder + EARLIER) if DirAccess.dir_exists_absolute(folder + EARLIER) else PackedStringArray():
+		if file.begins_with(name.trim_suffix(SAVE_END) + UNOPENED):
+			files.append(EARLIER + file)
 	for file in files + [name + Saves.NEW, name]:
 		if FileAccess.file_exists(folder + file) and DirAccess.remove_absolute(folder + file) != OK:
 			return false

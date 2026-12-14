@@ -7,13 +7,14 @@ extends ChunkyPanel
 signal closed
 signal tool_pressed
 
-const ME := Vector2(144.0, 330.0)
+const ME := Vector2(132.0, 330.0)
 const FIRST_TURN := 0.35
 
 const WIDTH := 298.0
 # Beside the button.
 const PLAN_WORDS := 170.0
 const PLANS_SHOWN := 2
+const MOST_SHOWN := 999
 # Counting what's in storage takes too long for every frame.
 const LOOKS_EVERY := 0.25
 const ABOUT := "Uses what you're carrying, then storage nearby. " + Clicks.HINT + "."
@@ -46,6 +47,7 @@ func _init(folks: Folks, hands: Hands) -> void:
 	_bench_part = Chunky.stack([Chunky.label("At the workbench")], 6)
 	for item in Things.RECIPES:
 		(by_hand if Making.is_by_hand(item) else _bench_part).add_child(_row(item))
+	_my_queue.is_by_hand = true
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var crafts := Chunky.stack([title, Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), by_hand, _no_bench, _bench_part])
 	var queues := Chunky.stack([close, _my_queue, _bench_queue], 14)
@@ -81,6 +83,8 @@ func _row(item: String) -> Control:
 		"button": ChunkyButton.new([{"words": "Make"}], func(): Session.ask("make", {"id": _at(item), "item": item, "many": Clicks.at_press()})),
 	}
 	out.button.tooltip_text = Clicks.HINT
+	# As wide as it gets, so the button never slides out from under the mouse.
+	out.has.at_least = Brush.words_size("%d+ here" % MOST_SHOWN, -1.0, Brush.WORDS - 1).x
 	var goods: Array = recipe.takes.keys().map(func(one): return Things.some(one, recipe.takes[one]))
 	var makes := Things.some(item, recipe.gives)
 	var words := Chunky.stack([Chunky.label(Things.ITEMS[item].name), Chunky.label("%s %s %s" % [" and ".join(goods), "makes" if recipe.takes.values() == [1] else "make", makes], Brush.WORDS - 1, Chunky.FAINT)], 0)
@@ -89,7 +93,7 @@ func _row(item: String) -> Control:
 	for part in [icon, out.has, out.button]:
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_rows[item] = out
-	var row := Chunky.row([icon, words, out.has, out.button], 10)
+	var row := Chunky.row([icon, words, out.has, out.button], 6)
 	row.custom_minimum_size.x = WIDTH
 	return row
 
@@ -134,7 +138,8 @@ func refresh() -> void:
 		var is_at_bench := not Making.is_by_hand(item)
 		if is_at_bench and _bench == 0:
 			continue
-		_rows[item].has.text = "%d here" % _has(item, is_at_bench)
+		var has := _has(item, is_at_bench)
+		_rows[item].has.text = "%d here" % has if has <= MOST_SHOWN else "%d+ here" % MOST_SHOWN
 	if _bench != 0:
 		_show_needs()
 

@@ -207,23 +207,25 @@ func _rename(save: Dictionary) -> void:
 		if Looks.tidy(notice.typed(), Homestead.PLACE_LETTERS) == "":
 			_rename(save)
 		elif Session.rename_save(save, notice.typed()):
+			_keep_typed()
 			_swap("opening")
 		else:
 			notice.say(CANT_RENAME, {"OK": func(): pass}), "Back": func(): pass})
 
 
-# Enter keeps it.
+# Enter and Esc keep it.
 func _delete(save: Dictionary) -> void:
 	var name := Session.name_of(save)
 	var called := name if name != "" else "this save"
 	notice.say(DELETE % [called, save.state.day, save.state.money], {"Keep it": func(): pass, "Delete": func():
 		var is_gone := Session.delete_save(save)
+		_keep_typed()
 		if Session.saves().is_empty() and Session.skipped == 0:
 			open()
 		else:
 			_swap("opening")
 		if not is_gone:
-			notice.say(CANT_DELETE, {"OK": func(): pass})})
+			notice.say(CANT_DELETE, {"OK": func(): pass})}, 0)
 
 
 func _start(look: Dictionary, save: Dictionary) -> void:
@@ -243,6 +245,12 @@ func host(look: Dictionary, save := {}, is_open := true) -> bool:
 
 # What I typed is still there if I only pressed the wrong button. A blank name or half an address doesn't replace a good one.
 func _back_to_title() -> void:
+	_keep_typed()
+	open()
+
+
+# What's in the boxes, for when the page is made again. Nothing that's empty or wrong.
+func _keep_typed() -> void:
 	var before := Remembered.read(Session.folder)
 	var look := (screen as Opening).look()
 	if look.name == "":
@@ -251,7 +259,6 @@ func _back_to_title() -> void:
 	var tidy := JoinCode.tidy(typed)
 	var typed_port := (screen as Opening).port().strip_edges()
 	Remembered.save(Session.folder, look, tidy if tidy != "" or typed == "" else before.address, before.password, typed_port if PcAddresses.port_from(typed_port) != 0 else before.port)
-	open()
 
 
 func _join_typed_address() -> void:
@@ -381,7 +388,7 @@ func _on_changed(change: Dictionary) -> void:
 			if not Session.is_host():
 				news.say("This place is called %s now." % change.name)
 		"no_way":
-			news.say("A driver can't get to your storage. Clear them a way in.", News.SECONDS, News.WARNING)
+			news.say("A driver can't get to your storage. Clear its green side, or turn it around.", News.SECONDS, News.WARNING)
 
 
 # The Invite friends page says it all already.
