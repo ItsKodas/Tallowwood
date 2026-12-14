@@ -8,7 +8,7 @@ const FILE := "connection_test.cfg"
 const PART := "last_time"
 
 
-# {look, address}. The first time there's no name, and something to wear is picked for them.
+# {look, address, port}. The first time there's no name, and something to wear is picked for them.
 static func read(folder: String) -> Dictionary:
 	var file := ConfigFile.new()
 	file.load(folder + FILE)
@@ -19,14 +19,15 @@ static func read(folder: String) -> Dictionary:
 			look[field] = kept
 	var name: Variant = file.get_value(PART, "name", "")
 	look.name = Looks.clean({"name": name}).name if name is String and name.strip_edges() != "" else ""
-	return {"look": look, "address": str(file.get_value(PART, "address", ""))}
+	return {"look": look, "address": str(file.get_value(PART, "address", "")), "port": str(file.get_value(PART, "port", ""))}
 
 
-static func save(folder: String, look: Dictionary, address: String) -> void:
+static func save(folder: String, look: Dictionary, address: String, port: String) -> void:
 	var file := ConfigFile.new()
 	for field in look:
 		file.set_value(PART, field, look[field])
 	file.set_value(PART, "address", address)
+	file.set_value(PART, "port", port)
 	file.save(folder + FILE)
 
 

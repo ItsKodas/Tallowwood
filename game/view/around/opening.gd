@@ -16,6 +16,7 @@ const ON_YOUR_OWN := "On your own is fine. Friends can join any time"
 
 # Of the saves.
 const WIDTH := 400.0
+const PORT_WIDTH := 90.0
 # In chunky pixels, from the right. That's clear of the music button in the corner.
 const MARGIN := 18
 # Latest first. There are never more than a handful that matter.
@@ -24,6 +25,7 @@ const MOST_SAVES := 6
 var _stage: Stage
 var _name := LineEdit.new()
 var _address := LineEdit.new()
+var _port := LineEdit.new()
 # null for a saved game, where I'm whoever I was.
 var _creator: Creator = null
 var _last_look: Dictionary
@@ -45,6 +47,9 @@ func _init(stage: Stage, way: String, last_time: Dictionary, saves: Array, skipp
 	_name.placeholder_text = "Your name"
 	_address.text = last_time.address
 	_address.placeholder_text = "Host's address"
+	_port.text = last_time.port
+	_port.placeholder_text = str(Session.PORT)
+	_port.max_length = str(PcAddresses.HIGHEST_PORT).length()
 	if way == LOAD:
 		_stage.figure.wear(_last_look)
 		_side = _build_saves(saves, skipped)
@@ -90,6 +95,11 @@ func address() -> String:
 	return _address.text
 
 
+# What I typed for the port to host on.
+func port() -> String:
+	return _port.text
+
+
 func _fit() -> void:
 	var margin := -MARGIN * Pixels.of(self)
 	_side.offset_left = margin
@@ -117,7 +127,15 @@ func _build_join() -> Control:
 	_show_next_step()
 	var box := Chunky.field(_address, 0.0, Brush.AS_ICONS)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	return Chunky.row([_host, box, _join, _back()])
+	return Chunky.stack([Chunky.row([_host, _port_row(), _back()]), Chunky.row([box, _join])])
+
+
+func _port_row() -> Control:
+	var box := Chunky.field(_port, PORT_WIDTH)
+	box.tooltip_text = "Where your router lets friends in. The usual one is fine"
+	var words := Chunky.label("Port")
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return Chunky.row([words, box])
 
 
 func _build_saves(saves: Array, skipped: int) -> Control:
@@ -136,6 +154,7 @@ func _build_saves(saves: Array, skipped: int) -> Control:
 		rows.append(Chunky.paragraph("%d more can't be opened. They're damaged or from another version." % skipped, WIDTH, Brush.WORDS, Chunky.FAINT))
 	if not saves.is_empty():
 		rows.append(Chunky.paragraph("You host. Friends can join once you press Esc, then Invite friends.", WIDTH, Brush.WORDS, Chunky.FAINT))
+		rows.append(_port_row())
 	var back := ChunkyButton.new([{"words": "Back"}], back_pressed.emit)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	rows.append(back)
@@ -159,6 +178,6 @@ func _show_next_step() -> void:
 # The boxes that aren't on this screen would be left over.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
-		for box in [_name, _address]:
+		for box in [_name, _address, _port]:
 			if is_instance_valid(box) and box.get_parent() == null:
 				box.free()

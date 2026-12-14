@@ -17,8 +17,9 @@ var news := News.new()
 # "title", "opening", "morning" or "", and what it's made of.
 var showing := ""
 var screen: Control = null
-# Tests host on their own port.
+# The one I host on.
 var port := Session.PORT
+var router: Router = null
 
 var _main: Main
 var _music: Music
@@ -39,6 +40,10 @@ func _init(main: Main, music: Music) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(news)
 	add_child(notice)
+	if main.uses_router:
+		router = Router.new()
+		router.changed.connect(_on_router_changed)
+		add_child(router)
 	notice.visibility_changed.connect(func(): _main.folks.keys.take(notice) if notice.visible else _main.folks.keys.give_back(notice))
 	Session.joined.connect(_on_joined)
 	Session.changed.connect(_on_changed)
@@ -78,7 +83,7 @@ func press_esc() -> void:
 	elif showing == "morning":
 		_swap("")
 	elif Session.is_in() and not notice.visible:
-		_menu = EscMenu.new(_music)
+		_menu = EscMenu.new(_music, router)
 		_menu.closed.connect(close_menu)
 		_menu.left.connect(open)
 		add_child(_menu)
@@ -129,6 +134,8 @@ func _make(wanted: String) -> Control:
 
 
 func _process(delta: float) -> void:
+	if router != null:
+		router.want(Session.port() if Session.is_open() else 0)
 	if not Session.is_host():
 		_is_stuck = false
 	elif _is_stuck:
@@ -157,6 +164,11 @@ func _process(delta: float) -> void:
 func _host(save: Dictionary) -> void:
 	if not _knows_who_i_am():
 		return
+	var wanted := PcAddresses.port_from((screen as Opening).port())
+	if wanted == 0:
+		notice.say(ConnectWords.BAD_PORT, {"OK": func(): pass})
+		return
+	port = wanted
 	_remember()
 	var with_friends: bool = _way == Opening.COOP or save.get("state", {}).get("people", {}).size() > 1
 	if with_friends and _way != Opening.COOP and not host((screen as Opening).look(), save):
@@ -179,7 +191,8 @@ func _back_to_title() -> void:
 		look.name = before.look.name
 	var typed := (screen as Opening).address().strip_edges()
 	var tidy := PcAddresses.tidy(typed)
-	Remembered.save(Session.folder, look, tidy if tidy != "" or typed == "" else before.address)
+	var typed_port := (screen as Opening).port().strip_edges()
+	Remembered.save(Session.folder, look, tidy if tidy != "" or typed == "" else before.address, typed_port if PcAddresses.port_from(typed_port) != 0 else before.port)
 	open()
 
 
@@ -195,6 +208,7 @@ func _join_typed_address() -> void:
 	join(tidy, (screen as Opening).look())
 
 
+# address is tidy.
 func join(address: String, look: Dictionary) -> void:
 	_way = Opening.COOP
 	_address = address
@@ -204,7 +218,8 @@ func join(address: String, look: Dictionary) -> void:
 
 func _try_to_join() -> void:
 	notice.say(ConnectWords.TRYING % _address, {"Cancel": open_way})
-	if Session.join(_address, _asked_look, port) != OK:
+	var parts := PcAddresses.parts(_address)
+	if Session.join(parts.address, _asked_look, parts.port) != OK:
 		notice.say(ConnectWords.advice(Session.CANT_REACH, _address), {"Try again": _try_to_join, "Back": open_way})
 
 
@@ -218,7 +233,7 @@ func _knows_who_i_am() -> bool:
 func _remember() -> void:
 	var typed := (screen as Opening).address()
 	var tidy := PcAddresses.tidy(typed)
-	Remembered.save(Session.folder, (screen as Opening).look(), tidy if tidy != "" else typed.strip_edges())
+	Remembered.save(Session.folder, (screen as Opening).look(), tidy if tidy != "" else typed.strip_edges(), (screen as Opening).port().strip_edges())
 
 
 # What Session says.
@@ -235,8 +250,8 @@ func _on_joined(_position: Vector2, _facing: float) -> void:
 		news.say(ConnectWords.NOT_OPEN, SOON * 2.0)
 		_is_stuck = true
 		_until_open = OPEN_AGAIN_SECONDS
-	if Session.is_open():
-		news.say("Friends can join any time. Press Esc, then Invite friends.", SOON * 2.0)
+	if Session.is_open() and router != null:
+		news.say(ConnectWords.ASKING_ROUTER, SOON)
 
 
 func _on_changed(change: Dictionary) -> void:
@@ -250,6 +265,16 @@ func _on_changed(change: Dictionary) -> void:
 			news.say("%s has gone." % change.name)
 		"no_way":
 			news.say("A driver can't get to your storage. Clear them a way in.")
+
+
+# The Invite friends page says it all already.
+func _on_router_changed() -> void:
+	if not Session.is_open() or has_menu():
+		return
+	if router.how == Router.OPEN and router.address != "":
+		news.say(ConnectWords.JOIN_AT % PcAddresses.full(router.address, router.port), SOON * 2.0)
+	elif router.how in [Router.CLOSED, Router.SHARED]:
+		news.say(ConnectWords.NOT_LET_IN, SOON * 2.0)
 
 
 func _on_keeping_changed(is_kept: bool) -> void:

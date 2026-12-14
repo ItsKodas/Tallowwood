@@ -368,7 +368,7 @@ After each evening, ask each person separately: "Who did tonight depend on?" The
 - **Names are recorded but hidden** until the bonus day, so the game isn't prompting you to talk about each other. The regular doesn't use anyone's name until then either.
 - **The second evening starts fresh** on the same land, with different crowds and radio news that are about as hard.
 - **Bread comes ready-made,** since the baking job is only needed with six. We add that job only if a sixth person joins.
-- **Joining from home:** Steam isn't ready for this test, so one of you hosts and everyone installs a small free app that links your PCs. I'll pick one and write simple steps for your friends.
+- **Joining from home:** Steam isn't ready for this test, so one of you hosts. The game asks their router to let friends in (UPnP), then shows their public IP address and port for friends to type. You chose this over a VPN on 15 December 2026. If a router can't do it, the port has to be opened on its settings page.
 - **Characters:** a close-up figure you can turn around. Pick Male or Female, skin, hair, a beard, a hat, a shirt, pants and their colors. Nothing is locked to a gender. Body shapes, faces and more clothes come in step 3.
 - **Controls:** the keyboard walks, one key does most things, and the mouse handles menus and placing.
 

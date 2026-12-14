@@ -1,0 +1,188 @@
+class_name Router
+extends Node
+
+# Asks this home's router to let friends in, which is called UPnP, and finds the address they type. Some routers can't or
+# won't, so how says how it went. Asking takes seconds, so it's done on a thread.
+
+signal changed
+
+# Still asking for the first time.
+const TRYING := "trying"
+const OPEN := "open"
+# No router answered, or it said no. Someone has to open the port on its settings page.
+const CLOSED := "closed"
+# The router has no address of its own on the internet, so opening it isn't enough.
+const SHARED := "shared"
+
+# Plain text with this home's address, for when the router doesn't know it. Nothing is sent but the question.
+const ASK_WEB := "https://api.ipify.org"
+const WEB_SECONDS := 8.0
+# If the game ever stops without saying so, the router closes the port by itself after this long.
+const LEASE_SECONDS := 7200
+# Routers get restarted, and addresses change.
+const CHECK_SECONDS := 600.0
+const TRY_AGAIN_SECONDS := 30.0
+# Another PC here may be hosting too, so the next few ports are tried as well.
+const MOST_PORTS := 8
+const MOST_WAYS_OUT := 3
+const NAME := "Plan Ahead"
+
+var how := ""
+# "" until it's known.
+var address := ""
+# What friends type after the address. Nearly always the one I asked for.
+var port := 0
+# This PC's address at home, or "" if the router didn't say.
+var here := ""
+# Finds the router's UPNPDevice, or null. Tests have their own.
+var find := _find
+var web := ASK_WEB
+
+var _wanted := 0
+# The port on this PC that _thread or the last answer is about.
+var _asked := 0
+# The router and the port it has open now, if any.
+var _gate: Object = null
+var _held := 0
+var _thread: Thread = null
+var _until_check := 0.0
+var _request: HTTPRequest = null
+var _from_web := ""
+var _until_web := 0.0
+
+
+func _init() -> void:
+	# Godot complains if the first of a kind is made on a thread.
+	UPNP.new()
+	UPNPDevice.new()
+
+
+# Called as often as you like. The port on this PC friends should reach, or 0 for none any more.
+func want(local_port: int) -> void:
+	_wanted = local_port
+
+
+func _process(delta: float) -> void:
+	_until_check -= delta
+	_until_web -= delta
+	if _thread != null:
+		if not _thread.is_alive():
+			_take(_thread.wait_to_finish())
+	elif _wanted != _asked or (_wanted != 0 and _until_check <= 0.0):
+		_ask()
+
+
+func _exit_tree() -> void:
+	if _thread != null:
+		_take(_thread.wait_to_finish())
+	if _held != 0:
+		_gate.delete_port_mapping(_held, "UDP")
+		_held = 0
+
+
+func _ask() -> void:
+	if _wanted != _asked:
+		_say(TRYING if _wanted != 0 else "", "", _wanted)
+	var old := {"gate": _gate, "held": _held, "is_same": _wanted == _asked}
+	_asked = _wanted
+	_thread = Thread.new()
+	_thread.start(_work.bind(_asked, old, find))
+
+
+func _take(answer: Dictionary) -> void:
+	_thread = null
+	_gate = answer.gate
+	_held = answer.held
+	here = answer.here
+	if _asked == 0 or _asked != _wanted:
+		return
+	_until_check = CHECK_SECONDS if _held != 0 else TRY_AGAIN_SECONDS
+	var is_mine := is_public(answer.address)
+	if not is_mine:
+		_ask_web()
+	var result := CLOSED if _held == 0 else SHARED if answer.address != "" and not is_mine else OPEN
+	_say(result, answer.address if is_mine else _from_web, _held if _held != 0 else _asked)
+
+
+func _say(new_how: String, new_address: String, new_port: int) -> void:
+	if [how, address, port] != [new_how, new_address, new_port]:
+		how = new_how
+		address = new_address
+		port = new_port
+		changed.emit()
+
+
+# On the thread. Nothing here touches anything of the game's.
+static func _work(local_port: int, old: Dictionary, finder: Callable) -> Dictionary:
+	var out := {"gate": null, "held": 0, "address": "", "here": ""}
+	if old.held != 0 and not old.is_same:
+		old.gate.delete_port_mapping(old.held, "UDP")
+	if local_port == 0:
+		return out
+	out.gate = finder.call()
+	if out.gate == null:
+		return out
+	out.address = out.gate.query_external_address()
+	out.here = out.gate.get_igd_our_addr()
+	# Asking for the one it already has only makes it last longer.
+	var from: int = old.held if old.is_same and old.held != 0 else local_port
+	for outside in range(from, mini(from + MOST_PORTS, 65536)):
+		var answer := _open(out.gate, outside, local_port)
+		if answer == UPNP.UPNP_RESULT_SUCCESS:
+			out.held = outside
+		if answer != UPNP.UPNP_RESULT_CONFLICT_WITH_OTHER_MAPPING:
+			break
+	return out
+
+
+# Some routers only open a port for good, and don't always say that's why they refused.
+static func _open(gate: Object, outside: int, local_port: int) -> int:
+	var answer: int = gate.add_port_mapping(outside, local_port, NAME, "UDP", LEASE_SECONDS)
+	if answer in [UPNP.UPNP_RESULT_SUCCESS, UPNP.UPNP_RESULT_CONFLICT_WITH_OTHER_MAPPING, UPNP.UPNP_RESULT_NOT_AUTHORIZED]:
+		return answer
+	return gate.add_port_mapping(outside, local_port, NAME, "UDP", 0)
+
+
+# Windows asks on one network only, which can be the wrong one if this PC is on several.
+static func _find() -> Object:
+	for way_out in [""] + PcAddresses.at_home().slice(0, MOST_WAYS_OUT):
+		var looking := UPNP.new()
+		looking.discover_multicast_if = way_out
+		looking.discover()
+		var gate := looking.get_gateway()
+		if gate != null and gate.is_valid_gateway():
+			return gate
+	return null
+
+
+# Whether anyone on the internet could have an address like this, rather than only a home or a provider's own network.
+static func is_public(ip: String) -> bool:
+	if not PcAddresses.is_ipv4(ip):
+		return false
+	var first := ip.get_slice(".", 0).to_int()
+	var second := ip.get_slice(".", 1).to_int()
+	return not (first in [0, 10, 127] or first >= 224 or (first == 100 and second >= 64 and second <= 127) or (first == 169 and second == 254)
+		or (first == 172 and second >= 16 and second <= 31) or (first == 192 and second == 168))
+
+
+func _ask_web() -> void:
+	if web == "" or _until_web > 0.0 or not is_inside_tree():
+		return
+	if _request == null:
+		_request = HTTPRequest.new()
+		_request.timeout = WEB_SECONDS
+		_request.body_size_limit = 100
+		_request.request_completed.connect(_on_web_answer)
+		add_child(_request)
+	if _request.request(web) == OK:
+		_until_web = CHECK_SECONDS
+
+
+func _on_web_answer(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	var told := body.get_string_from_ascii().strip_edges()
+	if result == HTTPRequest.RESULT_SUCCESS and code == 200 and is_public(told):
+		_from_web = told
+		if how in [CLOSED, SHARED] or (how == OPEN and address == ""):
+			_say(how, told, port)
+	else:
+		_until_web = TRY_AGAIN_SECONDS

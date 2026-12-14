@@ -23,6 +23,8 @@ var around: Around
 var panel: ChunkyPanel = null
 # Off in tests, so nothing starts by itself.
 var reads_command_line := true
+# Off in tests, so they never open anything on a real router.
+var uses_router := true
 
 var _wild := WildLand.new()
 var _builds := Builds.new()

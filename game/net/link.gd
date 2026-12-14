@@ -4,7 +4,7 @@ extends RefCounted
 # The connection between PCs. It carries Messages, notices who has gone quiet, and cuts off
 # anyone who breaks the limits. Session decides what the messages mean.
 # It uses ENetConnection because ENetMultiplayerPeer closes everything after one failed send, and Windows
-# refuses to send while a VPN or Wi-Fi reconnects.
+# refuses to send while Wi-Fi reconnects.
 
 signal opened(peer: int)
 # on_purpose is true if they said they were leaving.

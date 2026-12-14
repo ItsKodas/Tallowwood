@@ -4,7 +4,7 @@ extends RefCounted
 # What the game was started with, after "--" on the command line.
 
 
-# {"join": "26.1.2.3", "alone": ""} from "--join=26.1.2.3 --alone" or "--join 26.1.2.3 --alone".
+# {"join": "127.0.0.1", "alone": ""} from "--join=127.0.0.1 --alone" or "--join 127.0.0.1 --alone".
 static func read(words: PackedStringArray) -> Dictionary:
 	var out := {}
 	var waiting := ""

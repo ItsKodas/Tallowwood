@@ -14,11 +14,13 @@ const KEYS := [
 ]
 
 var _music: Music
+var _router: Router
 var _body := Chunky.stack([], 10)
 
 
-func _init(music: Music) -> void:
+func _init(music: Music, router: Router) -> void:
 	_music = music
+	_router = router
 	super([_body], 18.0)
 	_body.custom_minimum_size.x = WIDTH
 	_show_first()
@@ -31,7 +33,7 @@ func _show_first() -> void:
 		_button([{"words": "How to play"}], func(): _show_page("How to play", _keys())),
 	]
 	if Session.is_host():
-		rows.append(_button([{"icon": "ute"}, {"words": "Invite friends"}], func(): _show_page("Invite friends", Invite.new())))
+		rows.append(_button([{"icon": "ute"}, {"words": "Invite friends"}], func(): _show_page("Invite friends", Invite.new(_router))))
 	rows.append(_button([{"words": "Save and leave" if Session.is_host() else "Leave"}], left.emit))
 	_show(rows)
 

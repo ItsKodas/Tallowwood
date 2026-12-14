@@ -141,6 +141,11 @@ func is_open() -> bool:
 	return is_host() and _link.is_open()
 
 
+# The one on this PC that friends come in by.
+func port() -> int:
+	return _port
+
+
 # An error means the address can't be used at all. Otherwise joined or could_not_join follows.
 func join(address: String, look: Dictionary, port := PORT) -> Error:
 	leave()
