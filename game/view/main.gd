@@ -98,6 +98,8 @@ func _process(delta: float) -> void:
 		_sky.step(delta)
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.light.lamps, folks.spot)
 		_highway.step(delta, _sky.light.lamps)
+	else:
+		hands.let_go()
 	var middle := folks.spot
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
 	hud.show_state(state, Session.me, hands.slot)
@@ -344,6 +346,8 @@ func sleep() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		_pointer = event.position
+	if event is InputEventMouseButton and event.pressed:
+		Clicks.remember()
 
 
 func _unhandled_input(event: InputEvent) -> void:

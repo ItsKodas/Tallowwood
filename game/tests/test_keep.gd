@@ -78,6 +78,30 @@ func test_signs_that_share_storage(t):
 	t.eq(Homestead.can_spare(land.state, "wood", crate), 7, "a sign that isn't selling wood doesn't hold it back")
 
 
+# on_offer counts everything at once, and can_spare one crate at a time.
+func test_what_is_on_offer_is_what_can_be_spared(t):
+	start()
+	clear_land()
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 11
+	for round in 60:
+		land.state.builds.clear()
+		for id in range(1, 13):
+			var one := {"what": "crate", "cell": Vector2i(luck.randi_range(5, 38), luck.randi_range(0, 9)), "turn": 0, "left": 0}
+			if id < 5:
+				one.merge({"what": "sign", "sells": [["wood"], ["wood", "stone"], ["stone"], []][luck.randi() % 4]}, true)
+			else:
+				one.merge({"slots": [{"item": ["wood", "stone"][luck.randi() % 2], "count": luck.randi_range(1, 20)}, null, null, null], "is_private": luck.randf() < 0.2})
+			land.state.builds[id] = one
+		land.state.keeps = [{}, {"wood": 15}, {"wood": 30, "stone": 8}][round % 3]
+		var offer := Homestead.on_offer(land.state)
+		for item in ["wood", "stone"]:
+			var signs: Array = land.state.builds.values().filter(func(one): return item in one.get("sells", []))
+			for id in range(5, 13):
+				var is_near := signs.any(func(sign): return id in Homestead.shelves_near(land.state, sign))
+				t.eq(id in offer.get(item, []), is_near and Homestead.can_spare(land.state, item, id) > 0, "round %d, %s, crate %d" % [round, item, id])
+
+
 # The land's old number keeps coming while mine's on its way.
 func test_the_number_stays_put_until_everyone_has_it(t):
 	var box := KeepBox.new()

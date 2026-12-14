@@ -131,6 +131,12 @@ func press(is_down: bool) -> void:
 	_was_pressed = _was_pressed or is_down
 
 
+# The button came up somewhere that nobody told me about.
+func let_go() -> void:
+	_is_pressed = false
+	_was_pressed = false
+
+
 # The thing I'd use from here, or 0: storage, a painted sign or a bed, whichever is closest.
 func usable() -> int:
 	var best := 0

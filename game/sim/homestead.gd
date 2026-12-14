@@ -520,14 +520,26 @@ static func stock_near(in_state: Dictionary, sign: Dictionary, item: String, pri
 # What's really for sale from here: {item: [storage, nearest a sign first]}. Goods that are on a sign but nowhere near it
 # don't count, and neither do the ones being kept.
 static func on_offer(in_state: Dictionary) -> Dictionary:
-	var out := {}
+	# {item: {storage: how many the strictest sign near it can spare}}. Counted once for each sign, because it's asked often.
+	var spare := {}
 	for build in in_state.builds.values():
-		if not build.has("sells") or build.left > 0:
+		if not build.has("sells") or build.left > 0 or build.sells.is_empty():
 			continue
-		for id in shelves_near(in_state, build):
-			for item in build.sells:
-				if not id in out.get(item, []) and can_spare(in_state, item, id) > 0:
-					out.get_or_add(item, []).append(id)
+		var shelves := shelves_near(in_state, build)
+		for item in build.sells:
+			var here := {}
+			for id in shelves:
+				here[id] = Bag.count(in_state.builds[id].slots, item)
+			var left: int = here.values().reduce(func(sum, many): return sum + many, 0) - in_state.keeps.get(item, 0)
+			for id in here:
+				if here[id] > 0:
+					var so_far: Dictionary = spare.get_or_add(item, {})
+					so_far[id] = mini(so_far.get(id, left), left)
+	var out := {}
+	for item in spare:
+		var ids: Array = spare[item].keys().filter(func(id): return spare[item][id] > 0)
+		if not ids.is_empty():
+			out[item] = ids
 	return out
 
 
