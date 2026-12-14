@@ -4,6 +4,8 @@ extends RefCounted
 # The only world, on the host's PC. People ask for things with request(), and everything that happens is a change that goes
 # through apply(), here and on everyone else's PC, so all the copies stay the same.
 
+# The longest name a place can have.
+const PLACE_LETTERS := 24
 const REACH := 2.6
 # Where people are gets here a moment late.
 const REACH_SLACK := 0.9
@@ -84,7 +86,7 @@ var _in_the_way: Obstacles = null
 static func start(number: int) -> Homestead:
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": Plot.grow(number), "dents": {}, "builds": {}, "next_id": 1,
-		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "work": {}, "is_closed": false,
+		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "work": {}, "is_closed": false, "place_name": "",
 	}, _blank_day())
 
 
@@ -94,6 +96,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	for field in ["keeps", "floors", "walls", "plans", "wanted", "work"]:
 		state.get_or_add(field, {})
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
+	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
 	Carpentry.drop_bad_plans(state)
 	Making.drop_bad_work(state)
 	today = so_far
@@ -162,6 +165,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.keeps.erase(change.item)
 		"shop":
 			to.is_closed = change.is_closed
+		"called":
+			to.place_name = change.name
 		"morning":
 			to.day = change.report.day + 1
 			to.hour = Day.STARTS

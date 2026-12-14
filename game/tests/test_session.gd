@@ -457,3 +457,52 @@ func test_join_codes(t):
 			if code[i] != "-" and code[i] != letter and JoinCode.read(code.left(i) + letter + code.substr(i + 1)) != {}:
 				missed += 1
 	t.ok(missed < 10, "%d of 620 slips weren't noticed" % missed)
+
+
+func test_every_save_keeps_its_own_me(t):
+	var sam := hosting()
+	sam.leave()
+	sam.host({"name": "Sammy", "gender": "female", "hat": "straw"}, {}, _port)
+	sam.name_place("  Sammy's\tStop ")
+	sam.leave()
+	var all: Array = sam.saves()
+	t.eq(all.map(func(save): return sam.look_in(save).name), ["Sammy", "Sam"], "")
+	t.eq([sam.look_in(all[0]).hat, sam.look_in(all[1]).hat], ["straw", "none"], "")
+	t.eq(all.map(func(save): return sam.name_of(save)), ["Sammy'sStop", ""], "")
+	t.eq(pc("Jo").look_in(all[0]), {}, "someone else's PC isn't anyone there")
+
+
+func test_renaming_a_save(t):
+	var sam := hosting()
+	sam.leave()
+	var before: Dictionary = sam.saves()[0]
+	t.eq([sam.rename_save(before, " \u200b "), sam.rename_save(before, "The Big Pineapple Stop By The Road")], [false, true], "")
+	var after: Dictionary = sam.saves()[0]
+	t.eq([sam.name_of(after), after.saved_at, after.path, after.state.people], ["The Big Pineapple Stop B", before.saved_at, before.path, before.state.people], "")
+	sam.host({"name": "Sam"}, after, _port)
+	t.eq([sam.state.place_name, sam.rename_save(after, "No"), sam.delete_save(after)], ["The Big Pineapple Stop B", false, false], "not while it's being played")
+
+
+func test_deleting_a_save_takes_all_of_it(t):
+	var sam := hosting()
+	sam.save()
+	sam._keep_morning()
+	sam.leave()
+	sam.host({"name": "Sam"}, {}, _port)
+	sam.save()
+	sam._keep_morning()
+	sam.leave()
+	var all: Array = sam.saves()
+	t.eq([all.size(), sam.delete_save(all[1])], [2, true], "")
+	t.eq(sam.saves().map(func(save): return save.path), [all[0].path], "only that one")
+	t.eq(Array(DirAccess.get_files_at(sam.folder + "earlier/")).filter(func(file): return file.begins_with(all[1].path.get_file().trim_suffix(".save"))), [], "its mornings too, or it'd come back")
+	t.eq(DirAccess.get_files_at(sam.folder + "earlier/").size(), 1, "")
+
+
+func test_friends_hear_what_its_called(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	t.eq([jo.name_place("Mine"), jo.state.place_name], [false, ""], "only whoever's hosting names it")
+	sam.name_place("Dusty's")
+	run(0.5)
+	t.eq(jo.state.place_name, "Dusty's", "")

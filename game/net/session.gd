@@ -496,6 +496,52 @@ func saves() -> Array[Dictionary]:
 	return out
 
 
+# What I look like in a save, or {} if this PC has never played it.
+func look_in(save: Dictionary) -> Dictionary:
+	var name: Variant = save.get("tokens", {}).find_key(Saves.token(folder))
+	var look: Variant = save.state.people.get(name, {}).get("look") if name != null else null
+	return Looks.clean(look) if look is Dictionary else {}
+
+
+# What a save is called is what the place is called. "" if nobody's named it yet.
+static func name_of(save: Dictionary) -> String:
+	return Looks.tidy(save.state.get("place_name"), Homestead.PLACE_LETTERS)
+
+
+# Nothing else about it changes, not even when it was saved. False if it couldn't be kept.
+func rename_save(save: Dictionary, typed: String) -> bool:
+	var name := Looks.tidy(typed, Homestead.PLACE_LETTERS)
+	if name == "" or save.path == _save_path:
+		return false
+	var renamed := save.duplicate(true)
+	renamed.erase("path")
+	renamed.state.place_name = name
+	return Saves.write(save.path, renamed) == OK
+
+
+# All of it, with every morning kept, so there's no getting it back. False if some of it is still there.
+func delete_save(save: Dictionary) -> bool:
+	if save.path == _save_path:
+		return false
+	var name: String = save.path.get_file()
+	# The mornings first. If one's stuck, the save's still there to try again.
+	var files := _mornings(name, EARLIER).map(func(file): return EARLIER + file) + _mornings(name, EARLIER + OLDER).map(func(file): return EARLIER + OLDER + file)
+	for file in files + [name + Saves.NEW, name]:
+		if FileAccess.file_exists(folder + file) and DirAccess.remove_absolute(folder + file) != OK:
+			return false
+	return true
+
+
+# For the host. False if that's no name at all.
+func name_place(typed: String) -> bool:
+	var name := Looks.tidy(typed, Homestead.PLACE_LETTERS)
+	if name == "" or not is_host():
+		return false
+	world.change({"do": "called", "name": name})
+	save()
+	return true
+
+
 # Checked before any of it is used, so a broken save is never offered.
 static func _is_usable(found: Dictionary) -> bool:
 	var types := {"format": TYPE_INT, "saved_at": TYPE_FLOAT, "state": TYPE_DICTIONARY, "today": TYPE_DICTIONARY, "tokens": TYPE_DICTIONARY, "places": TYPE_DICTIONARY}

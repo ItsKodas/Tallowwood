@@ -22,6 +22,37 @@ func test_every_tool_has_its_moves(t):
 		t.ok(word == "" or Moves.SWINGS.has(word), word)
 
 
+# A foot on the ground stays there while they go over it, and never goes under it.
+func test_feet_stay_put(t):
+	for speed in [1.2, 2.4, 3.6]:
+		var long := Gait.long(speed)
+		var down := Gait.down_for(speed)
+		var last := Gait.foot(0.0, speed)
+		for i in range(1, 400):
+			var phase := i / 400.0
+			var now := Gait.foot(phase, speed)
+			t.ok(now.y >= 0.0 and absf(now.z - last.z) < 0.02 and absf(now.toes - last.toes) < 0.05, "no jumps at %s, %s" % [speed, phase])
+			if phase < down:
+				t.ok(is_equal_approx(now.z + phase * long, Gait.foot(0.0, speed).z), "it slid at %s" % phase)
+			last = now
+
+
+func test_a_step_is_heard_as_it_lands(t):
+	var one := Person.new()
+	one.wear(Looks.clean({}))
+	var x := 0.0
+	var last := 0
+	for i in 240:
+		x += Walking.SPEED / 60.0
+		one.stand_at(Vector2(x, 0.0), 0.0, 1.0 / 60.0)
+		if one.steps() != last:
+			t.eq(one.steps(), last + 1, "")
+			t.ok(minf(fposmod(one._phase, 0.5), 0.5) < 0.05, "just landed")
+			last = one.steps()
+	t.ok(last >= 16 and last <= 20, "about four and a half a second, not %d in four" % last)
+	one.free()
+
+
 # Hands reach what they hold, and feet stay near the ground, whatever's going on.
 func test_limbs_stay_whole(t):
 	var one := Person.new()

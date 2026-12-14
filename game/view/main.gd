@@ -105,7 +105,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var is_in := Session.is_in()
-	Session.wants_pause = around.has_menu()
+	Session.wants_pause = around.has_menu() or around.arrival != null
 	screen.rests = not is_in
 	for layer in [screen, _overlay, _tiredness, _night, hud, _guide]:
 		layer.visible = is_in
@@ -117,7 +117,11 @@ func _process(delta: float) -> void:
 			title.sound(_sounds)
 		return
 	var state := Session.state
-	if not Session.is_paused():
+	var arrival := around.arrival
+	if arrival != null:
+		arrival.step(delta)
+		arrival.show_box(not around.has_menu())
+	if not Session.is_paused() or arrival != null and not around.has_menu():
 		hands.step(delta, _pointer, _has_mouse())
 		folks.step(delta)
 		_wild.step(delta)
@@ -131,12 +135,12 @@ func _process(delta: float) -> void:
 		_highway.step(delta, _sky.light.lamps)
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots())
 		_hiding.step(delta, folks.seen_spots())
-		_sounds.ears = folks.spot
+		_sounds.ears = folks.spot if arrival == null else arrival.eye
 		_land_sounds.step(delta, state.hour)
 		_tiredness.step(delta, state.hour, folks.is_asleep())
 	else:
 		hands.let_go()
-	var middle := folks.spot
+	var middle := folks.spot if arrival == null else arrival.eye
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
 	hud.show_state(state, Session.me, hands.slot, hands.has_hammer_out)
 	hud.line = _what_now()
@@ -145,8 +149,8 @@ func _process(delta: float) -> void:
 	_overlay.pointer = _pointer
 	_guide.show_state(state, hud.corner())
 	_hear_hands()
-	_guide.visible = not panel is BuildMenu and not panel is CraftPanel and talk == null
-	hud.visible = talk == null
+	_guide.visible = not panel is BuildMenu and not panel is CraftPanel and talk == null and arrival == null
+	hud.visible = talk == null and arrival == null
 	if _wheel != null:
 		_wheel.point(_pointer)
 	_darken(delta)
@@ -174,7 +178,15 @@ func _exit_tree() -> void:
 
 # The mouse means the land, not a panel or a menu.
 func _has_mouse() -> bool:
-	return panel == null and talk == null and _wheel == null and not around.has_menu() and around.showing == "" and not around.notice.visible
+	return panel == null and talk == null and around.arrival == null and _wheel == null and not around.has_menu() and around.showing == "" and not around.notice.visible
+
+
+func highway() -> Highway:
+	return _highway
+
+
+func sounds() -> Sounds:
+	return _sounds
 
 
 func show_title(is_up: bool) -> void:
@@ -271,6 +283,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 	_houses.show_all(state)
 	_wishes.show_all(state.wanted)
 	folks.enter(spot, facing)
+	around.arrive()
 
 
 func _on_changed(change: Dictionary) -> void:

@@ -41,7 +41,9 @@ func _show_first() -> void:
 		_button([{"words": "How to play"}], func(): _show_page("How to play", _keys())),
 	]
 	if Session.is_paused():
-		rows.push_front(Chunky.label("Paused", Chunky.TITLE))
+		rows.push_front(Chunky.label("Paused", Brush.WORDS, Chunky.FAINT))
+	if Session.state.place_name != "":
+		rows.push_front(Chunky.label(Session.state.place_name, Chunky.TITLE))
 	if Session.is_host():
 		rows.append(_button([{"icon": "ute"}, {"words": "Invite friends"}], func(): _show_page("Invite friends", Invite.new(_router))))
 	rows.append(_button([{"words": "Save and leave" if Session.is_host() else "Leave"}], left.emit))

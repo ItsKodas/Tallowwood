@@ -3,6 +3,10 @@ extends Control
 
 # Everything around playing: the title screen, what comes after it, the card each morning, the Esc menu, notices and news.
 
+const RENAME := "What do you want to call it?"
+const DELETE := "Delete %s? It's on day %d with $%d. Once it's gone you can't get it back."
+const CANT_RENAME := "That couldn't be saved. The disk might be full."
+const CANT_DELETE := "Some of it is still there. Try again in a moment."
 const STRUGGLING := "Connection's struggling."
 const NOT_KEPT := "The game can't save on this PC. Check the disk isn't full. It'll keep trying."
 const HURRYING := "%s asleep, so the night's going faster."
@@ -12,6 +16,11 @@ const A_MOMENT := 0.3
 const SOON := 8.0
 const OPEN_AGAIN_SECONDS := 5.0
 
+# My first minute on new land, or null once it's over.
+var arrival: Arrival = null
+# Off for tests that can't wait.
+var arrives := true
+var _is_new := false
 var notice := Notice.new()
 var news := News.new()
 # "title", "opening", "morning" or "", and what it's made of.
@@ -69,6 +78,7 @@ func open_way(way := _way) -> void:
 
 func _leave_for(wanted: String) -> void:
 	close_menu()
+	_stop_arriving()
 	Session.leave()
 	news.clear()
 	_main.empty()
@@ -131,6 +141,8 @@ func _make(wanted: String) -> Control:
 			out.host_pressed.connect(func(): _host({}))
 			out.join_pressed.connect(_join_typed_address)
 			out.carry_on_pressed.connect(_host)
+			out.rename_pressed.connect(_rename)
+			out.delete_pressed.connect(_delete)
 			out.back_pressed.connect(_back_to_title)
 			return out
 		"morning":
@@ -169,8 +181,12 @@ func _process(delta: float) -> void:
 # Hosting and joining.
 
 func _host(save: Dictionary) -> void:
-	if not _knows_who_i_am():
-		return
+	# Every save keeps its own me. What I typed and picked last is only for places I haven't been.
+	var look := Session.look_in(save) if not save.is_empty() else {}
+	if look.is_empty():
+		if not _knows_who_i_am():
+			return
+		look = (screen as Opening).look()
 	var wanted := PcAddresses.port_from((screen as Opening).port())
 	if wanted == 0:
 		notice.say(ConnectWords.BAD_PORT, {"OK": func(): pass})
@@ -181,7 +197,31 @@ func _host(save: Dictionary) -> void:
 		notice.say(ConnectWords.PORT_IN_USE, {"OK": func(): pass})
 		return
 	_remember()
-	_main.load_land("Growing the bush" if save.is_empty() else "Going home", _start.bind((screen as Opening).look(), save))
+	_main.load_land("Growing the bush" if save.is_empty() else "Going home", _start.bind(look, save))
+
+
+func _rename(save: Dictionary) -> void:
+	notice.ask(RENAME, Session.name_of(save), Homestead.PLACE_LETTERS, {"Rename": func():
+		if Looks.tidy(notice.typed(), Homestead.PLACE_LETTERS) == "":
+			_rename(save)
+		elif Session.rename_save(save, notice.typed()):
+			_swap("opening")
+		else:
+			notice.say(CANT_RENAME, {"OK": func(): pass}), "Back": func(): pass})
+
+
+# Enter keeps it.
+func _delete(save: Dictionary) -> void:
+	var name := Session.name_of(save)
+	var called := name if name != "" else "this save"
+	notice.say(DELETE % [called, save.state.day, save.state.money], {"Keep it": func(): pass, "Delete": func():
+		var is_gone := Session.delete_save(save)
+		if Session.saves().is_empty() and Session.skipped == 0:
+			open()
+		else:
+			_swap("opening")
+		if not is_gone:
+			notice.say(CANT_DELETE, {"OK": func(): pass})})
 
 
 func _start(look: Dictionary, save: Dictionary) -> void:
@@ -195,6 +235,7 @@ func _start(look: Dictionary, save: Dictionary) -> void:
 # False if this PC can't.
 func host(look: Dictionary, save := {}, is_open := true) -> bool:
 	_asked_look = look
+	_is_new = save.is_empty()
 	return Session.host(look, save, port, is_open) == OK
 
 
@@ -296,6 +337,31 @@ func _on_joined(_position: Vector2, _facing: float) -> void:
 		_until_open = OPEN_AGAIN_SECONDS
 	if Session.is_open() and router != null:
 		news.say(ConnectWords.ASKING_ROUTER, SOON)
+	if not Session.is_host() and Session.state.place_name != "":
+		news.say("Welcome to %s" % Session.state.place_name)
+
+
+# Once the land's there, if nobody's named it yet. Whatever's news waits until it's over.
+func arrive() -> void:
+	if not arrives or not Session.is_host() or Session.state.place_name != "":
+		return
+	arrival = Arrival.new(_main.folks, _main.highway(), _main.sounds(), _is_new)
+	arrival.finished.connect(_stop_arriving)
+	add_child(arrival)
+	move_child(arrival, 0)
+	_main.folks.keys.take(arrival)
+	news.hide()
+	news.set_process(false)
+
+
+func _stop_arriving() -> void:
+	if arrival == null:
+		return
+	_main.folks.keys.give_back(arrival)
+	arrival.queue_free()
+	arrival = null
+	news.show()
+	news.set_process(true)
 
 
 func _on_changed(change: Dictionary) -> void:
@@ -309,6 +375,9 @@ func _on_changed(change: Dictionary) -> void:
 			news.say("%s has gone." % change.name, News.SECONDS, News.WENT)
 			if router != null:
 				router.check_soon()
+		"called":
+			if not Session.is_host():
+				news.say("This place is called %s now." % change.name)
 		"no_way":
 			news.say("A driver can't get to your storage. Clear them a way in.", News.SECONDS, News.WARNING)
 

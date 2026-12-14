@@ -9,6 +9,9 @@ const SETTLE_SECONDS := 0.15
 const JUMP := 6.0
 const IN_HAND := Vector3(0.0, 0.62, 0.36)
 
+# Higher than any vehicle the host sends. It's a red ute with a swag in the back.
+const GUEST := 1000002
+
 # {id: {look, kind, x, to_x, speed, way, doing, spot, back, tail}}. back is where its back wheels are, and tail its trailer's.
 var _vehicles := {}
 # {id: {person, walk, carries}}
@@ -49,6 +52,18 @@ func hear(traffic: Dictionary) -> void:
 			one.carries = int(fields[4])
 			one.person.carry("" if one.carries < 0 else Things.GOODS[one.carries], 4)
 	_forget(_shoppers, here, "person")
+
+
+# Someone who isn't traffic, such as whoever drops me off. Whoever adds them sets their speed and what they're doing.
+func add_guest(kind: String, x: float, spot: float) -> Dictionary:
+	_vehicles[GUEST] = {"look": _make(GUEST, kind, -1.0), "kind": kind, "x": x, "to_x": x, "back": null, "tail": null, "speed": 0.0, "way": -1.0, "doing": Traffic.PULLING_IN, "spot": spot}
+	return _vehicles[GUEST]
+
+
+func drop_guest() -> void:
+	if _vehicles.has(GUEST):
+		_vehicles[GUEST].look.queue_free()
+		_vehicles.erase(GUEST)
 
 
 func step(seconds: float, lamps: float) -> void:
@@ -152,6 +167,6 @@ func _stranger(id: int) -> Person:
 
 static func _forget(list: Dictionary, here: Dictionary, node: String) -> void:
 	for id in list.keys():
-		if not here.has(id):
+		if not here.has(id) and id != GUEST:
 			list[id][node].queue_free()
 			list.erase(id)

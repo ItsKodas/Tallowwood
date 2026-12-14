@@ -27,8 +27,9 @@ const NECK := 0.92
 # From the shoulder to the elbow to the middle of the hand, and from the hip to the knee to the ground.
 const UPPER_ARM := 0.2
 const LOWER_ARM := 0.22
-const THIGH := 0.2
-const SHIN := 0.22
+# The shin goes to the ankle, and the boot turns on that.
+const THIGH := 0.17
+const SHIN := 0.15
 
 
 static func body(look: Dictionary, shirt: Variant) -> Dictionary:
@@ -39,10 +40,10 @@ static func body(look: Dictionary, shirt: Variant) -> Dictionary:
 		"chest": Blocks.keep("chest %s" % [arm + leg], _make_torso.bind(look, color)),
 		"head": Blocks.keep("head %s %s" % [look.values(), color], _make_head.bind(look, color)),
 		"arm": Blocks.keep("arm %s" % [arm], _make_arm.bind(look, color)), "hand": Blocks.keep("hand %s" % [arm], _make_hand.bind(look, color)),
-		"legs": [], "feet": [], "shoulders": SHOULDERS[look.gender]}
+		"legs": [], "shins": [], "boot": Blocks.keep("boot %s" % look.gender, _make_boot.bind(look)), "shoulders": SHOULDERS[look.gender]}
 	for side in [-1.0, 1.0]:
 		out.legs.append(Blocks.keep("leg %s %s" % [leg, side], _make_leg.bind(look, side)))
-		out.feet.append(Blocks.keep("foot %s %s" % [leg, side], _make_foot.bind(look, side)))
+		out.shins.append(Blocks.keep("shin %s %s" % [leg, side], _make_shin.bind(look, side)))
 	return out
 
 
@@ -98,7 +99,7 @@ static func _make_leg(look: Dictionary, side: float) -> Mesh:
 	var blocks := Blocks.new()
 	var pants := _lighter(PlainLook.PANTS[look.pants_color])
 	var wide := 0.19 if look.gender == "male" else 0.17
-	blocks.box(Vector3(0.0, -0.1, 0.0), Vector3(wide + (0.02 if look.pants == "shorts" else 0.0), 0.24, 0.22), pants)
+	blocks.box(Vector3(0.0, -0.085, 0.0), Vector3(wide + (0.02 if look.pants == "shorts" else 0.0), 0.21, 0.22), pants)
 	if look.pants == "cargo":
 		blocks.box(Vector3(side * wide / 2.0, -0.13, 0.0), Vector3(0.05, 0.13, 0.15), pants.darkened(0.2))
 	elif look.pants == "track":
@@ -106,17 +107,24 @@ static func _make_leg(look: Dictionary, side: float) -> Mesh:
 	return blocks.mesh(Blocks.person())
 
 
-static func _make_foot(look: Dictionary, side: float) -> Mesh:
+static func _make_shin(look: Dictionary, side: float) -> Mesh:
 	var blocks := Blocks.new()
 	var pants := _lighter(PlainLook.PANTS[look.pants_color])
 	var wide := 0.19 if look.gender == "male" else 0.17
 	if look.pants == "shorts":
-		blocks.box(Vector3(0.0, -0.06, 0.0), Vector3(wide - 0.03, 0.16, 0.16), _lighter(PlainLook.SKINS[look.skin]))
+		blocks.box(Vector3(0.0, -0.07, 0.0), Vector3(wide - 0.03, 0.18, 0.16), _lighter(PlainLook.SKINS[look.skin]))
 	else:
-		blocks.box(Vector3(0.0, -0.06, 0.0), Vector3(wide - 0.005, 0.16, 0.2), pants)
+		blocks.box(Vector3(0.0, -0.07, 0.0), Vector3(wide - 0.005, 0.18, 0.2), pants)
 	if look.pants == "track":
-		blocks.box(Vector3(side * wide / 2.0, -0.06, 0.0), Vector3(0.03, 0.15, 0.07), Paint.CHINA)
-	blocks.box(Vector3(0.0, -SHIN + 0.06, 0.03), Vector3(wide + 0.01, 0.12, 0.3), BOOTS)
+		blocks.box(Vector3(side * wide / 2.0, -0.07, 0.0), Vector3(0.03, 0.17, 0.07), Paint.CHINA)
+	return blocks.mesh(Blocks.person())
+
+
+# From the ankle.
+static func _make_boot(look: Dictionary) -> Mesh:
+	var blocks := Blocks.new()
+	var wide := 0.2 if look.gender == "male" else 0.18
+	blocks.box(Vector3(0.0, 0.06 - Gait.ANKLE, 0.03), Vector3(wide, 0.12, 0.3), BOOTS)
 	return blocks.mesh(Blocks.person())
 
 

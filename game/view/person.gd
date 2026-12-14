@@ -7,12 +7,6 @@ extends Node3D
 const HIP := 0.42
 const SHOULDER := 0.84
 const FEET_APART := 0.12
-# How far their legs get through a step for each cell they walk, in radians.
-const STRIDE := 5.7
-const STEP := 0.27
-# Their arms bend to swing, because they're always in a bit of a hurry.
-const ARMS_SWING := Vector3(0.0, 0.09, 0.26)
-const STEP_HIGH := 0.12
 const ELBOWS := Vector3(0.75, -0.5, -0.6)
 # What's carried, in front of them, with a hand under each side.
 const IN_HAND := Vector3(0.0, 0.66, 0.29)
@@ -21,6 +15,14 @@ const LYING_LOW := 0.16
 const LIES_DOWN_IN := 0.45
 # Above this many cells a second they're walking.
 const WALKING_FROM := 0.4
+const GETS_GOING := 8.0
+# How quickly they're thought to change speed, and how far they lean into it, back from it, and into a turn.
+const CHANGES_SPEED := 9.0
+const LEANS_INTO := 0.05
+const BANKS := 0.0065
+const BANKS_MOST := 0.13
+# How much a hand with a tool in it swings.
+const WITH_TOOL := 0.55
 # How quickly they get into a pose. Faster in a swing, or it would look soft.
 const SETTLES := 13.0
 const SWINGS := 60.0
@@ -38,6 +40,7 @@ var _head := MeshInstance3D.new()
 # The right first.
 var _arms: Array[Limb] = []
 var _legs: Array[Limb] = []
+var _boots: Array[MeshInstance3D] = []
 var _held := MeshInstance3D.new()
 var _tool := MeshInstance3D.new()
 var _shoulders := 0.3
@@ -49,8 +52,14 @@ var _pace := 0.4
 # What they're doing at a bench, and for how much longer.
 var _craft := ""
 var _craft_left := 0.0
-var _stride := 0.0
+# As in Gait, and how many times a foot has landed.
+var _phase := 0.0
+var _landed := 0
 var _walking := 0.0
+var _speed := 0.0
+# How much faster they're going than they were, and how far over they are in a turn.
+var _push := 0.0
+var _bank := 0.0
 var _lies := -1.0
 var _lying := 0.0
 var _reaching := 0.0
@@ -74,6 +83,8 @@ func _init() -> void:
 	for i in 2:
 		_arms.append(Limb.new(_chest, PersonLook.UPPER_ARM, PersonLook.LOWER_ARM))
 		_legs.append(Limb.new(_body, PersonLook.THIGH, PersonLook.SHIN))
+		_boots.append(MeshInstance3D.new())
+		_body.add_child(_boots[i])
 
 
 # look is from Looks. Strangers have shirts of their own.
@@ -86,7 +97,8 @@ func wear(look: Dictionary, shirt: Variant = null) -> void:
 		_arms[i].upper.mesh = parts.arm
 		_arms[i].lower.mesh = parts.hand
 		_legs[i].upper.mesh = parts.legs[i]
-		_legs[i].lower.mesh = parts.feet[i]
+		_legs[i].lower.mesh = parts.shins[i]
+		_boots[i].mesh = parts.boot
 
 
 # The map's y is z here. Facing is an angle on the map.
@@ -94,11 +106,11 @@ func stand_at(spot: Vector2, facing: float, seconds: float) -> void:
 	var moved := Vector2(position.x, position.z).distance_to(spot) if visible else 0.0
 	visible = true
 	position = Vector3(spot.x, 0.0, spot.y)
+	var turned := angle_difference(_body.rotation.y, PI / 2.0 - facing)
 	_body.rotation.y = PI / 2.0 - facing
-	_stride += moved * STRIDE
 	_time += seconds
 	var is_walking := seconds > 0.0 and moved / seconds > WALKING_FROM
-	_walking = move_toward(_walking, 1.0 if is_walking else 0.0, seconds * 7.0)
+	_walk(moved, turned, is_walking, seconds)
 	_swing = fposmod(_swing + seconds / _pace, 1.0) if _work != "" else 0.0
 	if _craft_left > 0.0:
 		_craft_left -= seconds
@@ -108,6 +120,25 @@ func stand_at(spot: Vector2, facing: float, seconds: float) -> void:
 	_reaching = maxf(_reaching - seconds, 0.0)
 	_lying = move_toward(_lying, 1.0 if _lies >= 0.0 else 0.0, seconds / LIES_DOWN_IN)
 	_take_pose(seconds)
+
+
+func _walk(moved: float, turned: float, is_walking: bool, seconds: float) -> void:
+	if seconds <= 0.0:
+		return
+	var now := moved / seconds if is_walking else 0.0
+	var soon := 1.0 - exp(-CHANGES_SPEED * seconds)
+	# The right foot's the first to go.
+	if is_walking and _walking == 0.0:
+		_speed = maxf(now * 0.5, Gait.STROLLS)
+		_phase = Gait.down_for(_speed)
+	_push = now - _speed
+	_speed = lerpf(_speed, now, soon)
+	_bank = lerpf(_bank, clampf(-turned / seconds * now * BANKS, -BANKS_MOST, BANKS_MOST), soon)
+	_walking = move_toward(_walking, 1.0 if is_walking else 0.0, seconds * GETS_GOING)
+	var was := floori(_phase * 2.0)
+	_phase += moved / Gait.long(_speed) if is_walking else 0.0
+	_landed += floori(_phase * 2.0) - was
+	_phase = fposmod(_phase, 1.0)
 
 
 # One of Messages.WORK, over and over until it's "". pace is how long each swing takes.
@@ -171,7 +202,7 @@ func spots() -> Array:
 
 # How many steps they've taken.
 func steps() -> int:
-	return floori(_stride / PI)
+	return _landed
 
 
 # Where to write their name.
@@ -208,34 +239,22 @@ func _wanted_pose() -> Dictionary:
 	if _lies >= 0.0:
 		return Moves.resting("").merged({"lift": 0.0, "grip": 0.0, "left": Vector3(0.31, 0.46, 0.04), "feet": [Vector3(-FEET_APART, 0.0, 0.0), Vector3(FEET_APART, 0.0, 0.0)], "nod": 0.0, "look": 0.0})
 	var out := Moves.swinging(_work, _swing) if _work != "" else Moves.resting(_in_use())
-	var step := sin(_stride) * _walking
-	var bob := absf(cos(_stride)) * _walking
 	var breath := sin(_time * BREATHES) * (1.0 - _walking)
-	out.lift = bob * 0.045
+	out.lift = 0.0
 	out.grip = 1.0 if _work in Moves.TWO_HANDED else 0.0
 	out.feet = [Vector3(-FEET_APART, 0.0, 0.0), Vector3(FEET_APART, 0.0, 0.0)]
-	for i in 2:
-		# One foot goes back along the ground while the other swings through the air.
-		var phase := _stride + PI * i
-		out.feet[i] += Vector3(0.0, maxf(cos(phase), 0.0) * STEP_HIGH, sin(phase) * STEP) * _walking
 	if _work != "":
-		out.feet[0] += Vector3(-0.04, 0.0, -0.13) * (1.0 - _walking)
-		out.feet[1] += Vector3(0.03, 0.0, 0.11) * (1.0 - _walking)
+		out.feet[0] += Vector3(-0.04, 0.0, -0.13)
+		out.feet[1] += Vector3(0.03, 0.0, 0.11)
 	else:
-		out.lean += 0.07 * _walking
-		# The shoulders go the other way to the hips.
-		out.twist += step * 0.16
-		out.at += Vector3(0.0, bob * 0.02 + breath * 0.008, 0.0)
-		if _in_use() != "scythe":
-			out.at += _arm_swing(-step)
+		out.at += Vector3(0.0, breath * 0.008, 0.0)
 	if not out.has("left"):
-		out.left = Vector3(0.31, 0.46 + breath * 0.008, 0.04) + _arm_swing(step)
+		out.left = Vector3(0.31, 0.46 + breath * 0.008, 0.04)
 	if _held.mesh != null and _work == "":
-		var under := IN_HAND + Vector3(0.0, bob * 0.02 + breath * 0.01, 0.0)
+		var under := IN_HAND + Vector3(0.0, breath * 0.01, 0.0)
 		out.at = under + UNDER * Vector3(-1.0, 1.0, 1.0)
 		out.left = under + UNDER
 		out.lean -= 0.06
-		out.twist *= 0.4
 	if _reaching > 0.0:
 		var down := sin(_reaching / REACHES_FOR * PI)
 		out.lean += 0.5 * down
@@ -243,18 +262,47 @@ func _wanted_pose() -> Dictionary:
 		out.left = out.left.lerp(Vector3(0.12, 0.5, 0.36), down)
 		if _in_use() == "":
 			out.at = out.at.lerp(Vector3(-0.12, 0.5, 0.36), down)
-	# Their eyes stay on what they're doing.
-	out.nod = -out.lean * 0.55
-	out.look = -out.twist * 0.75
 	return out
 
 
-# From 1 all the way forward to -1 all the way back.
-func _arm_swing(far: float) -> Vector3:
-	return Vector3(0.0, ARMS_SWING.y * (_walking + maxf(far, 0.0)), ARMS_SWING.z * far + 0.06 * _walking)
+# The walk goes on top of the pose, because that's only got to bit by bit and steps are too quick for it.
+func _with_steps(pose: Dictionary) -> Dictionary:
+	var out := pose.duplicate()
+	out.hips = Vector3(0.0, out.lift if out.lift > 0.0 else 0.0, 0.0)
+	out.roll = 0.0
+	out.soles = out.feet.map(func(foot): return {"x": foot.x, "z": foot.z, "y": foot.y, "toes": 0.0})
+	if _walking > 0.0:
+		_add_steps(out, smoothstep(0.0, 1.0, _walking))
+	# Their eyes stay on what they're doing.
+	if _lies < 0.0:
+		out.nod = -out.lean * 0.55
+		out.look = -out.twist * 0.75
+	return out
+
+
+func _add_steps(out: Dictionary, much: float) -> void:
+	var body := Gait.body(_phase, _speed)
+	var is_carrying: bool = _held.mesh != null and _work == ""
+	for i in 2:
+		var sole := Gait.foot(_phase + 0.5 * i, _speed)
+		var was: Dictionary = out.soles[i]
+		var x := lerpf(Gait.APART.x, Gait.APART.y, Gait.pace(_speed)) * (-1.0 if i == 0 else 1.0)
+		out.soles[i] = {"x": lerpf(was.x, x, much), "z": lerpf(was.z, sole.z, much), "y": lerpf(was.y, sole.y, much), "toes": sole.toes * much}
+	out.hips += Vector3(body.left, body.up, 0.0) * much
+	out.roll = (body.roll + _bank) * much
+	if _work != "":
+		return
+	out.lean += (body.lean + clampf(_push * LEANS_INTO, -0.16, 0.16)) * much * (0.4 if is_carrying else 1.0)
+	out.twist += body.twist * much * (0.3 if is_carrying else 1.0)
+	if is_carrying:
+		return
+	if _in_use() != "scythe":
+		out.at += Gait.hand(body.arm, _speed) * much * (WITH_TOOL if _in_use() != "" else 1.0)
+	out.left += Gait.hand(-body.arm, _speed) * Vector3(-1.0, 1.0, 1.0) * much
 
 
 func _show_pose() -> void:
+	var pose := _with_steps(_pose)
 	var up := smoothstep(0.0, 1.0, _lying)
 	var facing := _body.rotation.y
 	_body.rotation = Vector3(-PI / 2.0 * up, facing, 0.0)
@@ -262,24 +310,28 @@ func _show_pose() -> void:
 	_body.position = (Vector3(0.0, maxf(_lies, 0.0) + LYING_LOW, 0.0) + Vector3(sin(facing), 0.0, cos(facing)) * 0.6) * up
 	_tool.visible = _lying == 0.0
 	_held.visible = _lying == 0.0 and _work == ""
-	var hips := Vector3(0.0, HIP + maxf(_pose.lift, 0.0) - _pose.drop, 0.0)
+	var hips: Vector3 = pose.hips + Vector3.UP * (HIP - pose.drop)
 	_chest.position = hips
-	_chest.rotation = Vector3(_pose.lean, _pose.twist, 0.0)
-	_neck.rotation = Vector3(_pose.nod, _pose.look, 0.0)
+	_chest.rotation = Vector3(pose.lean, pose.twist, pose.roll)
+	_neck.rotation = Vector3(pose.nod, pose.look, -pose.roll * 0.7)
 	# The chest's own spots are measured from the hips.
 	var low := Vector3.DOWN * HIP
-	var along: Vector3 = _pose.along.normalized()
-	var edge: Vector3 = (_pose.edge - along * _pose.edge.dot(along)).normalized()
-	var right: Vector3 = _pose.at + low
-	var left: Vector3 = _pose.left + low
+	var along: Vector3 = pose.along.normalized()
+	var edge: Vector3 = (pose.edge - along * pose.edge.dot(along)).normalized()
+	var right: Vector3 = pose.at + low
+	var left: Vector3 = pose.left + low
 	var is_two_handed: bool = _in_use() in Moves.TWO_HANDED and _work != ""
-	var butt: Vector3 = right - along * (Moves.BUTT if is_two_handed else _pose.slide)
+	var butt: Vector3 = right - along * (Moves.BUTT if is_two_handed else pose.slide)
 	_tool.transform = Transform3D(Basis(along.cross(edge), along, edge), butt)
 	if is_two_handed:
-		left = left.lerp(right, _pose.grip)
-		right = butt + along * _pose.slide
-	_held.position = IN_HAND + low + Vector3.UP * minf(_pose.lift, 0.0)
+		left = left.lerp(right, pose.grip)
+		right = butt + along * pose.slide
+	_held.position = IN_HAND + low + Vector3.UP * minf(pose.lift, 0.0)
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		_arms[i].reach(Vector3(side * _shoulders, SHOULDER, 0.0) + low, [right, left][i], ELBOWS * Vector3(side, 1.0, 1.0))
-		_legs[i].reach(hips + Vector3(side * FEET_APART, 0.0, 0.0), _pose.feet[i], Vector3(side * 0.15, 0.0, 1.0))
+		var sole: Dictionary = pose.soles[i]
+		var ankle := Gait.ankle(sole)
+		var at := Vector3(sole.x, ankle.x, ankle.y)
+		_legs[i].reach(hips + Vector3(side * FEET_APART, 0.0, 0.0), at, Vector3(side * 0.15, 0.0, 1.0))
+		_boots[i].transform = Transform3D(Basis(Vector3.RIGHT, -sole.toes), at)

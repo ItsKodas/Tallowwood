@@ -26,6 +26,10 @@ var held_count := 1
 var work := ""
 var pace := Homestead.SWING_SECONDS
 
+# Off while I'm still on my way here, and while there's nothing for me to do.
+var shows_me := true
+var shows_ring := true
+
 var _people := {}
 var _walks := {}
 var _looks := {}
@@ -187,7 +191,8 @@ func step(seconds: float) -> void:
 	_people[Session.me].carry(held, held_count)
 	_people[Session.me].work(work, pace)
 	_put(Session.me, spot, facing, seconds)
-	_ring.visible = not is_asleep()
+	_people[Session.me].visible = shows_me
+	_ring.visible = shows_ring and not is_asleep()
 	_ring.position = Vector3(spot.x, 0.0, spot.y)
 
 

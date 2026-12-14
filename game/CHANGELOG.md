@@ -5,6 +5,9 @@ one you've got.
 
 ## 0.3.0 (not out yet)
 
+- New land starts with a ute dropping you off beside the highway, and then you name the place.
+- Saves are called what your place is called. Rename or delete them from Load, and see who you are in each one.
+- Each save keeps its own character, instead of taking on whoever you made last.
 - Real buildings, with floors, walls you can walk between, and doors that open by themselves. Roofs, windows and lights
   come next.
 - B builds. One menu has everything you can put on the land, and your hammer comes out with it. Everyone has one.
@@ -25,6 +28,7 @@ one you've got.
   expression and try one of the first few chats.
 - You're warned when it's late and you're about to pass out.
 - Alerts bounce up above the hotbar with a flash, and their color says what kind they are.
+- Footsteps are quieter, and sound like boots on grass, gravel, boards and stone.
 - New animations for walking, carrying, and using every tool.
 - Plants stop at your walls instead of poking through.
 - Cars, caravans and trucks are as long as they should be, and trailers swing round behind.
