@@ -19,6 +19,8 @@ const SHOULDERS := {"male": 0.3, "female": 0.245}
 # The yard's light and paint turn colors deeper. This undoes most of that for skin and hair, so people look like they did
 # when they were made.
 const LIGHTER := 0.62
+# Less for shirts, which have to stay the colors people know each other by.
+const SHIRT_LIGHTER := 0.75
 const HIP := 0.42
 const SHOULDER := 0.84
 const HEAD := 1.06
@@ -76,7 +78,7 @@ func _init() -> void:
 
 # look is from Looks. Strangers have shirts of their own.
 func wear(look: Dictionary, shirt: Variant = null) -> void:
-	var color: Color = PlainLook.PEOPLE[look.color] if shirt == null else shirt
+	var color: Color = _lighter(PlainLook.PEOPLE[look.color], SHIRT_LIGHTER) if shirt == null else shirt
 	_torso.mesh = Blocks.keep("torso %s %s" % [look.values(), color], _make_torso.bind(look, color))
 	for i in 2:
 		_arms[i].position.x = [-1.0, 1.0][i] * SHOULDERS[look.gender]
@@ -165,8 +167,8 @@ func _limb(joint: Vector3) -> MeshInstance3D:
 	return out
 
 
-static func _lighter(color: Color) -> Color:
-	return Color(pow(color.r, LIGHTER), pow(color.g, LIGHTER), pow(color.b, LIGHTER))
+static func _lighter(color: Color, by := LIGHTER) -> Color:
+	return Color(pow(color.r, by), pow(color.g, by), pow(color.b, by))
 
 
 static func _make_leg(look: Dictionary, side: float) -> Mesh:
@@ -233,7 +235,7 @@ static func _make_torso(look: Dictionary, shirt: Color) -> Mesh:
 	blocks.box(Vector3(0.0, HEAD, 0.0), Vector3(0.36, 0.32, 0.34) if look.gender == "male" else Vector3(0.33, 0.31, 0.33), skin)
 	for side in [-0.09, 0.09]:
 		blocks.box(Vector3(side, HEAD + 0.02, 0.17), Vector3(0.07, 0.1, 0.03), EYES)
-	var hair := _lighter(PlainLook.HAIR[look.hair_color])
+	var hair := _lighter(PlainLook.hair(look))
 	match look.beard:
 		"full":
 			blocks.box(Vector3(0.0, HEAD - 0.13, 0.04), Vector3(0.38, 0.13, 0.32), hair)

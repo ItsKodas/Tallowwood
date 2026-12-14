@@ -87,7 +87,7 @@ func _draw_person(player: String, at: Vector2, width: float, brush: Brush) -> vo
 	brush.picture(Faces.of(Session.looks[player]), at)
 	var high := _face_high(brush)
 	var name := Brush.trimmed("You" if player == Session.me else player, width - high - FACE_GAP)
-	Brush.write_edged(self, name, at + Vector2(high + FACE_GAP, (high + Brush.capital()) / 2.0), Brush.LIGHT)
+	Brush.write(self, name, at + Vector2(high + FACE_GAP, (high + Brush.capital()) / 2.0), Brush.DARK if is_main else Brush.LIGHT)
 
 
 func _draw_job(job: String, at: Vector2, brush: Brush) -> void:
@@ -95,6 +95,6 @@ func _draw_job(job: String, at: Vector2, brush: Brush) -> void:
 	brush.picture(icon, at)
 	var x := at.x + icon.get_width() * brush.each + BETWEEN
 	var width := _job_width() - (x - at.x)
-	var writes := Brush.write_edged if is_main else Brush.write
-	writes.call(self, Goals.JOBS[job], Vector2(x, at.y + Brush.line_up()), Brush.LIGHT, Brush.WORDS, width)
-	writes.call(self, LobbyWords.FOR[job], Vector2(x, at.y + Brush.words_size("A").y + Brush.line_up(Brush.WORDS - 1)), Brush.LIGHT if is_main else Chunky.FAINT, Brush.WORDS - 1, width)
+	var ink := Brush.DARK if is_main else Brush.LIGHT
+	Brush.write(self, Goals.JOBS[job], Vector2(x, at.y + Brush.line_up()), ink, Brush.WORDS, width)
+	Brush.write(self, LobbyWords.FOR[job], Vector2(x, at.y + Brush.words_size("A").y + Brush.line_up(Brush.WORDS - 1)), ink if is_main else Chunky.FAINT, Brush.WORDS - 1, width)

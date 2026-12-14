@@ -22,7 +22,8 @@ const LINE := Color("e8dcc0")
 const GRAVEL := Color("a98a78")
 const FRESH_GRAVEL := Color("bf9f86")
 const SHIRTS := [Color("b1bab6"), Color("c0b572"), Color("9b8bb0"), Color("b39d8c"), Color("83929a"), Color("97985c")]
-const HATS := ["cap", "none", "straw", "none", "bucket", "none"]
+# Straw hats show up from furthest away, so they're only for whoever is playing.
+const HATS := ["cap", "none", "beanie", "none", "bucket", "none"]
 # How far along the choices each next stranger is, so they don't all change together.
 const STRIDES := {"skin": 5, "hair": 2, "hair_color": 3, "beard": 3, "top": 1, "pants": 3, "pants_color": 5}
 const LONGER := ["long", "ponytail", "bun", "curly", "short"]

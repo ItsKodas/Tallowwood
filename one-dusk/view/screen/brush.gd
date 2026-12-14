@@ -109,9 +109,12 @@ func picture(texture: Texture2D, corner: Vector2, tint := Color.WHITE) -> void:
 	_on.draw_texture_rect(texture, Rect2(snapped_on(_on, corner), texture.get_size() * each), false, tint)
 
 
-# In the middle of at, with a dark edge, so they can sit right on the world.
+# In the middle of at, with a dark edge, so they can sit right on the world. Dark words are for orange, and need none.
 func words(text: String, at: Vector2, font_size := WORDS, color := LIGHT) -> void:
-	write_edged(_on, text, _baseline(text, at, font_size), color, font_size)
+	if color == DARK:
+		write(_on, text, _baseline(text, at, font_size), color, font_size)
+	else:
+		write_edged(_on, text, _baseline(text, at, font_size), color, font_size)
 
 
 # With its corners nicked, like something made of chunky pixels.
@@ -163,7 +166,7 @@ func line_size(parts: Array) -> Vector2:
 	return out
 
 
-func line(parts: Array, corner: Vector2) -> void:
+func line(parts: Array, corner: Vector2, ink := LIGHT) -> void:
 	var middle := corner.y + line_size(parts).y / 2.0
 	var x := corner.x
 	for part in parts:
@@ -178,7 +181,7 @@ func line(parts: Array, corner: Vector2) -> void:
 			box(rect, LIGHT, DARK)
 			write(_on, part.key, _baseline(part.key, rect.get_center(), WORDS), DARK)
 		else:
-			words(part.words, rect.get_center(), part.get("size", WORDS))
+			words(part.words, rect.get_center(), part.get("size", WORDS), ink)
 		x += size.x
 
 

@@ -46,6 +46,18 @@ func test_hair_goes_with_the_gender_until_its_picked(t):
 	t.eq(around.screen.look().gender, "male", "that's not for the dice")
 	await finish()
 
+# The look I'm given at first can have a beard nobody asked for.
+func test_a_beard_stays_only_if_i_picked_it(t):
+	await start()
+	around.screen._creator.look.beard = "full"
+	await press("Female")
+	t.eq(around.screen.look().beard, "none", "not hers")
+	await press("Moustache")
+	await press("Male")
+	await press("Female")
+	t.eq(around.screen.look().beard, "mustache", "mine")
+	await finish()
+
 func test_going_back_keeps_who_i_made(t):
 	await start()
 	type_name("Sam")

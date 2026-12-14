@@ -72,7 +72,7 @@ static func of(look: Dictionary) -> ImageTexture:
 	elif look.beard == "mustache":
 		rows[HAT_ROWS + 3] = rows[HAT_ROWS + 3].replace("ttttttttt", "tttbbbttt")
 	var key := "face %s" % [[look.color, look.hat, look.skin, look.hair, look.hair_color, look.beard]]
-	return _kept(key, "\n".join(rows), look.color, {"t": _clear(PlainLook.SKINS[look.skin]), "b": _clear(PlainLook.HAIR[look.hair_color])})
+	return _kept(key, "\n".join(rows), look.color, {"t": _clear(PlainLook.SKINS[look.skin]), "b": _clear(PlainLook.hair(look))})
 
 
 # Eyes and edges are dark, so the darkest colors need to be a little lighter to show against them.

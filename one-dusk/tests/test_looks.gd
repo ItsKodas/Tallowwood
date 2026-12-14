@@ -99,3 +99,9 @@ func test_everything_can_be_worn(t):
 	figure.free()
 	Blocks.kept.clear()
 	Icons.kept.clear()
+
+func test_hair_stands_out_from_dark_faces(t):
+	for skin in PlainLook.SKINS.keys().filter(func(skin): return PlainLook.SKINS[skin].get_luminance() < PlainLook.DARK_FACE):
+		for hair_color in PlainLook.HAIR:
+			var apart := absf(PlainLook.hair({"skin": skin, "hair_color": hair_color}).get_luminance() - PlainLook.SKINS[skin].get_luminance())
+			t.ok(apart > PlainLook.HAIR_STANDS_OUT - 0.01, "%s hair, %s skin: %.2f" % [hair_color, skin, apart])

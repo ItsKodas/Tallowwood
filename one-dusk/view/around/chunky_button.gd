@@ -46,11 +46,12 @@ func _fit() -> void:
 func _draw() -> void:
 	var brush := Brush.new(self)
 	var fill := Strip.HIGHLIGHT if is_main or button_pressed and toggle_mode else Brush.DARK
+	var is_lit := fill == Strip.HIGHLIGHT
 	if is_hovered() and not disabled:
-		fill = fill.lightened(0.2) if fill == Strip.HIGHLIGHT else LIT
+		fill = fill.lightened(0.2) if is_lit else LIT
 	self_modulate = CANT if disabled else Color.WHITE
 	brush.box(Rect2(Vector2.ZERO, size), fill)
-	brush.line(parts, ((size - brush.line_size(parts)) / 2.0).round())
+	brush.line(parts, ((size - brush.line_size(parts)) / 2.0).round(), Brush.DARK if is_lit else Brush.LIGHT)
 
 
 func _make_custom_tooltip(for_text: String) -> Object:

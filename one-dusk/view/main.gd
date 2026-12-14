@@ -10,8 +10,8 @@ signal use_pressed(station: String)
 const TRY_OUT := "res://tools/try_out.gd"
 # The middle of the picture is this high up a person.
 const EYE_HEIGHT := 0.7
-# Any smaller and the character screen doesn't fit. Half of a small laptop's screen does.
-const SMALLEST_WINDOW := Vector2i(680, 620)
+# Any smaller and the character screen doesn't fit.
+const SMALLEST_WINDOW := Vector2i(740, 620)
 # The camera stops following this close to the edges of the map. It stops early on the road side.
 const FOLLOWS_WITHIN := Rect2(3.5, 2.5, 17.0, 8.8)
 
@@ -52,6 +52,8 @@ var _warm_up := WarmUp.new()
 
 func _ready() -> void:
 	get_window().min_size = SMALLEST_WINDOW
+	# Everything on it, or letters and pictures go blurry.
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	theme = PlainLook.theme()
 	screen.world.add_child(place)
 	screen.world.add_child(crew)

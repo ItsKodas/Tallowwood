@@ -160,6 +160,6 @@ func _draw() -> void:
 		var box := _button_size()
 		var rect := Rect2(Vector2(0.0, size.y - box.y), box)
 		brush.box(rect, Strip.HIGHLIGHT if _has_mouse else Brush.DARK)
-		brush.line(_button, rect.position + Vector2.ONE * PAD)
+		brush.line(_button, rect.position + Vector2.ONE * PAD, Brush.DARK if _has_mouse else Brush.LIGHT)
 	elif _who != "":
 		brush.words(_who, Vector2(_size_of(_who).x / 2.0, size.y - _size_of(_who).y / 2.0))

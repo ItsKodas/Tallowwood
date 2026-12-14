@@ -15,7 +15,7 @@ const FACE := {"high": 0.98, "middle": 1.5}
 # How much of WHOLE is below their feet, for when it has to show more to fit them in.
 const UNDER := 0.173
 # How many units of the map they need from side to side.
-const WIDE := 1.2
+const WIDE := 1.4
 const FIRST_TURN := 0.45
 const ARROW := """
 ....WW.

@@ -271,7 +271,7 @@ static func _arm(look: Dictionary) -> Mesh:
 static func head(look: Dictionary) -> Mesh:
 	var blocks := Blocks.new()
 	var skin: Color = PlainLook.SKINS[look.skin]
-	var hair: Color = PlainLook.HAIR[look.hair_color]
+	var hair: Color = PlainLook.hair(look)
 	var is_man: bool = look.gender == "male"
 	if is_man:
 		blocks.loft([[0.0, 0.078, 0.07, 0, 0.034], [0.035, 0.114, 0.11, 0, 0.016], [0.11, 0.13, 0.134], [0.21, 0.134, 0.14], [0.27, 0.12, 0.128], [0.3, 0.08, 0.09]], skin)

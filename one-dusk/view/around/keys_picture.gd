@@ -10,7 +10,7 @@ const WORDS_AT := 124.0
 const WIDTH := 400.0
 # Under WASD, which is two rows high.
 const REST := [
-	[["E"], "Use what's in front of you"], [["1", "2", "3"], "Pick an icon. Clicking works too"], [["R"], "An icon's second use, if it has one"],
+	[["E"], "Use what's in front of you"], [["1", "2", "3"], "Pick an icon. Clicking works too"], [["R"], "An icon's second use"],
 	[["Tab"], "See everyone's names"], [["Enter"], "I'm ready"], [["Esc"], "Stop, or open this menu"],
 ]
 

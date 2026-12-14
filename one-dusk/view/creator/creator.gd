@@ -78,6 +78,7 @@ var _tabs := {}
 # As big as the biggest page, so nothing jumps about between them.
 var _holder := MarginContainer.new()
 var _has_picked_hair := false
+var _has_picked_beard := false
 # Each is {picture, part, page, always, shown}: what it always has on, and what it had on when it was last drawn.
 var _shots: Array[Dictionary] = []
 
@@ -87,6 +88,7 @@ var _shots: Array[Dictionary] = []
 func _init(figure: Figure, name_field: LineEdit, starts_as: Dictionary, is_new: bool, ends: Control) -> void:
 	_figure = figure
 	_has_picked_hair = not is_new
+	_has_picked_beard = not is_new
 	look = starts_as.duplicate()
 	look.erase("name")
 	_pages = {
@@ -120,7 +122,7 @@ func _init(figure: Figure, name_field: LineEdit, starts_as: Dictionary, is_new: 
 		_row("", Chunky.row(_tabs.values() + [dice], 5)),
 		_holder,
 		ends,
-	], 14)], 16.0)
+	], 12)], 16.0)
 	show_page(BODY)
 	show_look()
 
@@ -177,16 +179,23 @@ func _draw_shots() -> void:
 
 func _choose(field: String, choice: String) -> void:
 	look[field] = choice
-	if field == "hair":
-		_has_picked_hair = true
-	elif field == "gender" and not _has_picked_hair:
-		look.hair = Looks.FIRST_HAIR[choice]
+	match field:
+		"hair":
+			_has_picked_hair = true
+		"beard":
+			_has_picked_beard = true
+		"gender":
+			if not _has_picked_hair:
+				look.hair = Looks.FIRST_HAIR[choice]
+			if not _has_picked_beard:
+				look.beard = "none"
 	show_look()
 
 
 # Everything but the gender.
 func surprise() -> void:
 	_has_picked_hair = true
+	_has_picked_beard = true
 	look = Looks.surprise(look.gender)
 	show_look()
 
@@ -222,9 +231,9 @@ func _pick_shots(field: String, part: String, always: Dictionary) -> Control:
 
 
 static func _swatch(color: Color) -> Texture2D:
-	var out := Image.create_empty(11, 9, false, Image.FORMAT_RGBA8)
+	var out := Image.create_empty(9, 7, false, Image.FORMAT_RGBA8)
 	out.fill(color)
-	out.fill_rect(Rect2i(0, 7, 11, 2), color.darkened(0.18))
+	out.fill_rect(Rect2i(0, 5, 9, 2), color.darkened(0.18))
 	return ImageTexture.create_from_image(out)
 
 
