@@ -38,7 +38,8 @@ func _ready() -> void:
 	screen.world.add_child(crew)
 	screen.world.add_child(WarmUp.new())
 	_overlay = Overlay.new(screen, place, crew)
-	for layer in [screen, _overlay, _hud, panels, hands]:
+	var music := Music.new()
+	for layer in [screen, _overlay, _hud, music, MusicButton.new(music), panels, hands]:
 		add_child(layer)
 	for layer in [_overlay, _hud, panels]:
 		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
