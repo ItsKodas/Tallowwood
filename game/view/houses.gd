@@ -96,7 +96,7 @@ func _put(look: Array, stands: Array) -> void:
 		out.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		out.multimesh.mesh = PieceLook.mesh(look[0], look[1])
 		if look[2]:
-			out.material_override = Blocks.keep("plan", _plan_paint)
+			out.material_override = plan_paint()
 			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(out)
 		_drawn[look] = out
@@ -106,10 +106,11 @@ func _put(look: Array, stands: Array) -> void:
 		many.set_instance_transform(i, stands[i])
 
 
-static func _plan_paint() -> ShaderMaterial:
-	var out := ShaderMaterial.new()
-	out.shader = preload("res://view/plan.gdshader")
-	return out
+static func plan_paint() -> ShaderMaterial:
+	return Blocks.keep("plan", func():
+		var out := ShaderMaterial.new()
+		out.shader = preload("res://view/plan.gdshader")
+		return out)
 
 
 func _hang_doors() -> void:

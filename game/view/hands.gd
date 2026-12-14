@@ -26,6 +26,7 @@ const MARK_OFF := Color("ff8a75")
 const HEIGHTS := {"gum": 3.6, "wattle": 1.9, "boulder": 0.9, "bush": 0.7, "sapling": 0.8}
 const BUILD_HEIGHT := 0.9
 const TOO_FAR_SECONDS := 1.5
+const CLEAR_PLAN := "Clear this plan"
 const CLOSER := "Walk a bit closer."
 const IM_THERE := "You're standing there."
 const LEAVE_BE_SECONDS := 0.5
@@ -41,7 +42,8 @@ var mode := ""
 # While placing or drawing.
 var what := ""
 var turn := 0
-# The wild cell, the build or the plan I'd hit now: {"cell"}, {"id"} or {"piece"}, or {}.
+# The wild cell, the build or the plan I'd hit now: {"cell"}, {"id"}, {"piece"} or
+# {"want"}, or {}.
 var target := {}
 # A few words for beside the pointer, or "".
 var note := ""
@@ -62,8 +64,11 @@ var _last_placed := Vector2i(-99, -99)
 var _quiet_for := {}
 # Cells I've just finished off, that the host hasn't told me about yet: {cell: seconds to leave them be}.
 var _just_hit := {}
-# The same for plans.
+# The same for plans, and for planned builds by their number.
 var _just_built := {}
+# What I last said about a finished building, and what it was about.
+var _told := ""
+var _told_of := []
 var _ghost := MeshInstance3D.new()
 var _mark := MeshInstance3D.new()
 # Drawn around the plant or rock I'd hit.
@@ -268,7 +273,7 @@ func _step_working(seconds: float) -> void:
 	_show_mark()
 	if has_hammer_out:
 		_tell_of_piece()
-	var why := why_not_build(target.piece) if target.has("piece") and _swing <= 0.0 else ""
+	var why := "" if _swing > 0.0 else why_not_build(target.piece) if target.has("piece") else why_not_start(target.want) if target.has("want") else ""
 	if _was_pressed and target.is_empty():
 		_explain(aim)
 	elif why != "" and _was_pressed:
@@ -291,6 +296,9 @@ func _step_working(seconds: float) -> void:
 		elif target.has("piece"):
 			_just_built[Carpentry.first_for(Session.state, target.piece)] = LEAVE_BE_SECONDS
 			Session.ask("build_piece", {"at": target.piece})
+		elif target.has("want"):
+			_just_built[target.want] = LEAVE_BE_SECONDS
+			Session.ask("start", {"id": target.want})
 		else:
 			var cells := _swept(target.cell, tool)
 			for cell in cells:
@@ -314,6 +322,20 @@ func _pick(aim: Vector2, tool: String, only_ahead: bool) -> Dictionary:
 			if score < best_score:
 				best_score = score
 				best = {"id": id}
+	var wish := 0 if only_ahead or Session.state.wanted.is_empty() else wish_at_pointer()
+	for id in Session.state.wanted:
+		var area := Plot.area(Session.state.wanted[id])
+		if _just_built.has(id) or Plot.far_from(me, area) > Homestead.REACH:
+			continue
+		var why := why_not_start(id)
+		if id != wish and why != "":
+			continue
+		var score := _score(Plot.middle(area), 0.0, ahead, true) + (AFTER_WILD if tool != "" else 0.0)
+		if id == wish:
+			score = -9.0 if why == "" or tool == "" else AFTER_WILD * 2.0
+		if score < best_score:
+			best_score = score
+			best = {"want": id}
 	if not Session.state.plans.is_empty():
 		var meant: Variant = null if only_ahead else piece_at_pointer(true)
 		var has := {}
@@ -360,8 +382,29 @@ func why_not_build(at: Vector2i, has := {}) -> String:
 	var why := Carpentry.why_not(Session.state, piece, at, _folks.spots() + [_folks.spot])
 	if why != "":
 		return IM_THERE if why == Homestead.SOMEONE_THERE and Carpentry.why_not(Session.state, piece, at, [_folks.spot]) == why else why
-	return Carpentry.still_needs(Things.PIECES[piece].cost, func(item):
-		return has.get_or_add(item, Homestead.has_of(Session.state, Session.me, _folks.spot, item)))
+	return Carpentry.still_needs(Things.PIECES[piece].cost, func(item): return has[item] if has.has(item) else has.get_or_add(item, has_of(item)))
+
+
+func has_of(item: String) -> int:
+	return Homestead.has_of(Session.state, Session.me, _folks.spot, item)
+
+
+# Why I can't start this planned build now, or "".
+func why_not_start(id: int) -> String:
+	var want: Dictionary = Session.state.wanted.get(id, {})
+	if want.is_empty():
+		return Homestead.GONE
+	if Plot.far_from(_folks.spot, Plot.area(want)) > Homestead.REACH:
+		return CLOSER
+	var why := Homestead.why_not_here(Session.state, want.what, want.cell, want.turn, _folks.spots() + [_folks.spot])
+	if why == Homestead.SOMEONE_THERE and Homestead.why_not_here(Session.state, want.what, want.cell, want.turn, [_folks.spot]) == why:
+		return IM_THERE
+	return why if why != "" else Carpentry.still_needs(Things.BUILDS[want.what].cost, has_of)
+
+
+# The planned build under the pointer, or 0.
+func wish_at_pointer() -> int:
+	return _build_at_pointer(func(_build): return true, Session.state.wanted)
 
 
 # The piece of a building under the pointer, or null: the closest wall to the camera, or else the floor there.
@@ -426,6 +469,8 @@ func _swept(cell: Vector2i, tool: String) -> Array:
 func _middle_of(one: Dictionary) -> Vector2:
 	if one.has("piece"):
 		return Edges.middle(one.piece)
+	if one.has("want"):
+		return Plot.middle(Plot.area(Session.state.wanted[one.want])) if Session.state.wanted.has(one.want) else _folks.spot
 	if one.has("id"):
 		return Plot.middle(Plot.area(Session.state.builds[one.id])) if Session.state.builds.has(one.id) else _folks.spot
 	return Vector2(one.cell) + Vector2.ONE * 0.5
@@ -505,6 +550,10 @@ func _show_mark() -> void:
 	if target.has("piece"):
 		_mark_piece(target.piece, MARK if why_not_build(target.piece) == "" else MARK_OFF)
 		return
+	if target.has("want"):
+		if Session.state.wanted.has(target.want):
+			_put_mark(Plot.area(Session.state.wanted[target.want]), MARK if why_not_start(target.want) == "" else MARK_OFF)
+		return
 	var drawn := _wild.drawn_at(target.cell) if target.has("cell") else {}
 	if not drawn.is_empty():
 		_edge.visible = true
@@ -534,15 +583,28 @@ func _mark_piece(at: Vector2i, color: Color) -> void:
 # Who drew what's under the pointer, and who built it.
 func _tell_of_piece() -> void:
 	var at: Variant = piece_at_pointer()
+	var wish := wish_at_pointer()
+	if wish != 0:
+		var want: Dictionary = Session.state.wanted[wish]
+		note = _plan_note(Things.BUILDS[want.what], want.by)
+		return
 	if at == null:
 		return
 	if Session.state.plans.has(at):
 		var plan: Dictionary = Session.state.plans[at]
-		var cost: Dictionary = Things.PIECES[plan.what].cost
-		note = "%s, drawn by %s. Takes %s" % [Things.PIECES[plan.what].name, plan.by, ", ".join(cost.keys().map(func(item): return Things.some(item, cost[item])))]
-	else:
-		var piece := Carpentry.piece_at(Session.state, at)
-		note = "%s, by %s" % [Things.PIECES[piece.what].name, piece.built] if piece.drew == piece.built else "%s, drawn by %s, built by %s" % [Things.PIECES[piece.what].name, piece.drew, piece.built]
+		note = _plan_note(Things.PIECES[plan.what], plan.by)
+		return
+	# Looked up again only when there's more or less of it, because it goes through the whole building.
+	var now := [at, Session.state.floors.size(), Session.state.walls.size()]
+	if now != _told_of:
+		_told_of = now
+		var makers := Carpentry.makers(Session.state, at)
+		_told = "Drawn by %s\nBuilt by %s" % [" and ".join(makers.drew), " and ".join(makers.built)]
+	note = _told
+
+
+static func _plan_note(kind: Dictionary, by: String) -> String:
+	return "%s, drawn by %s\nTakes %s" % [kind.name, by, ", ".join(kind.cost.keys().map(func(item): return Things.some(item, kind.cost[item])))]
 
 
 func _put_mark(rect: Rect2i, color: Color) -> void:
@@ -560,7 +622,12 @@ func _step_placing() -> void:
 	var ground := _screen.on_ground(_pointer)
 	_cell = Vector2i((ground - Vector2(size - Vector2i.ONE) / 2.0).floor())
 	_why = why_not()
+	var is_plan := would_plan()
+	if is_plan:
+		_why = ""
+		note = "Plan it for later"
 	_ghost.visible = true
+	_ghost.material_override = Houses.plan_paint() if is_plan else _ghost_paint
 	_ghost.mesh = BuildLook.mesh(what, 0)
 	_ghost.transform = BuildLook.standing(what, _cell, turn)
 	_ghost.position.y = 0.04
@@ -570,7 +637,7 @@ func _step_placing() -> void:
 	if _was_pressed or _is_pressed and keeps_placing() and _cell != _last_placed:
 		if _why == "":
 			_last_placed = _cell
-			Session.ask("place", {"what": what, "cell": _cell, "turn": turn})
+			Session.ask("want" if is_plan else "place", {"what": what, "cell": _cell, "turn": turn})
 			if not keeps_placing():
 				stop()
 		elif _was_pressed:
@@ -578,14 +645,21 @@ func _step_placing() -> void:
 
 
 func why_not() -> String:
-	if not Homestead.can_afford(Session.state, Session.me, _folks.spot, what):
-		return Homestead.NOT_ENOUGH
 	if Plot.far_from(_folks.spot, Rect2i(_cell, Plot.size_of(what, turn))) > Homestead.BUILD_REACH:
 		return Homestead.TOO_FAR
 	var why := Homestead.why_not_here(Session.state, what, _cell, turn, _folks.spots())
 	if why == Homestead.SOMEONE_THERE and Homestead.why_not_here(Session.state, what, _cell, turn, [_folks.spot]) == why:
 		return IM_THERE
+	if why == "" and not Homestead.can_afford(Session.state, Session.me, _folks.spot, what):
+		return Homestead.NOT_ENOUGH
 	return why
+
+
+# Whether a click here only plans it, because I don't have what it takes yet.
+func would_plan() -> bool:
+	var rect := Rect2i(_cell, Plot.size_of(what, turn))
+	return (not Homestead.can_afford(Session.state, Session.me, _folks.spot, what) and Plot.far_from(_folks.spot, rect) <= Homestead.BUILD_REACH
+		and Homestead.why_not_here(Session.state, what, _cell, turn, []) in Carpentry.CAN_WAIT and not Carpentry.is_wanted_in(Session.state, rect))
 
 
 # Paths and fences go down one after another while the button's held.
@@ -610,6 +684,13 @@ func _step_taking_down() -> void:
 		note = drafting.note
 		_put_mark(drafting.clears, MARK)
 		return
+	var wish := wish_at_pointer()
+	if wish != 0:
+		_put_mark(Plot.area(Session.state.wanted[wish]), MARK)
+		note = CLEAR_PLAN
+		if _was_pressed:
+			Session.ask("unwant", {"id": wish})
+		return
 	var found := _build_at_pointer(func(_build): return true)
 	if found == 0 or _wall_in_front(Plot.area(Session.state.builds[found])) != null:
 		_take_piece()
@@ -628,22 +709,22 @@ func _take_piece() -> void:
 	var is_plan: bool = Session.state.plans.has(at)
 	var is_near: bool = is_plan or Pieces.far_from(_folks.spot, at) <= Homestead.BUILD_REACH
 	_mark_piece(at, MARK if is_near else MARK_OFF)
-	note = ("Clear this plan" if is_plan else Things.PIECES[Carpentry.piece_at(Session.state, at).what].name) if is_near else CLOSER
+	note = (CLEAR_PLAN if is_plan else Things.PIECES[Carpentry.piece_at(Session.state, at).what].name) if is_near else CLOSER
 	if _was_pressed and is_plan:
 		Session.ask("unplan", {"from": at, "to": at})
 	elif _was_pressed:
 		Session.ask("take_piece", {"at": at})
 
 
-func _build_at_pointer(is_wanted: Callable) -> int:
+func _build_at_pointer(is_wanted: Callable, among: Dictionary = Session.state.builds) -> int:
 	var cell := Vector2i(_screen.on_ground(_pointer).floor())
 	var best := 0
 	var nearest := POINTS_WITHIN
-	for id in Session.state.builds:
-		if not is_wanted.call(Session.state.builds[id]):
+	for id in among:
+		if not is_wanted.call(among[id]):
 			continue
-		var area := Plot.area(Session.state.builds[id])
-		var off := 0.3 if area.has_point(cell) else _off_pointer(Plot.middle(area), BUILD_HEIGHT if Things.is_solid_build(Session.state.builds[id].what) else 0.1)
+		var area := Plot.area(among[id])
+		var off := 0.3 if area.has_point(cell) else _off_pointer(Plot.middle(area), BUILD_HEIGHT if Things.is_solid_build(among[id].what) else 0.1)
 		if off < nearest:
 			nearest = off
 			best = id

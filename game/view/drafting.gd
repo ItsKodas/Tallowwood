@@ -89,7 +89,7 @@ func clear(spot: Vector2, was_pressed: bool, is_pressed: bool) -> void:
 	clears = Rect2i(start.min(cell), (start - cell).abs() + Vector2i.ONE)
 	var low := clears.position * 2
 	var high := clears.end * 2
-	var many: int = Session.state.plans.keys().filter(func(at): return at == at.clamp(low, high)).size()
+	var many: int = Session.state.plans.keys().filter(func(at): return at == at.clamp(low, high)).size() + Carpentry.wanted_in(Session.state, low, high).size()
 	note = "Clear %d %s" % [many, "plan" if many == 1 else "plans"]
 	if _from != null and not is_pressed:
 		if many > 0:

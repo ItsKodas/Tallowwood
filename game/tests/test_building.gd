@@ -260,7 +260,7 @@ func test_goods_are_never_lost_or_made(t):
 		var at := here + Vector2i(luck.randi_range(-4, 4), luck.randi_range(-4, 4))
 		var what: String = Things.PIECES.keys()[luck.randi() % Things.PIECES.size()]
 		land._time += 0.3
-		match luck.randi() % 9:
+		match luck.randi() % 11:
 			0, 1, 2:
 				draw(what, at, at + Vector2i(luck.randi_range(-4, 4), luck.randi_range(-4, 4)), luck.randf() < 0.3, name)
 			3, 4, 5:
@@ -273,6 +273,11 @@ func test_goods_are_never_lost_or_made(t):
 				land.request(name, "take_piece", {"at": at})
 			7:
 				land.request(name, ["store", "fetch"][luck.randi() % 2], {"id": crate, "slot": luck.randi_range(0, 8), "many": luck.randi_range(1, 20)})
+			9:
+				land.request(name, "want", {"what": ["gravel_path", "crate"][luck.randi() % 2], "cell": Edges.cell_of(at), "turn": 0})
+			10:
+				if not land.state.wanted.is_empty():
+					land.request(name, "start", {"id": land.state.wanted.keys()[0]})
 			8:
 				land.request(name, "place", {"what": "gravel_path", "cell": Edges.cell_of(at), "turn": 0})
 		if worth() != before:
@@ -284,6 +289,63 @@ func test_goods_are_never_lost_or_made(t):
 	t.ok(copy == land.state, "and everyone sees the same")
 
 
+func test_planning_a_crate(t):
+	begin()
+	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
+	grow(CELL, "gum")
+	t.eq(land.request(SAM, "want", {"what": "crate", "cell": CELL, "turn": 0}), "", "on a tree, with nothing")
+	t.eq(land.request(JO, "want", {"what": "bed", "cell": CELL, "turn": 1}), Homestead.NOT_CLEAR, "one plan at a time")
+	var id: int = land.state.wanted.keys()[0]
+	t.eq(land.request(SAM, "start", {"id": id}), "Needs %d more wood." % Things.BUILDS.crate.cost.wood, "")
+	give(SAM, {"wood": 20})
+	land._time += 1.0
+	t.eq(land.request(SAM, "start", {"id": id}), Homestead.CLEAR_IT, "")
+	t.eq(bar_count(SAM, "wood"), 20, "nothing spent")
+	grow(CELL, "")
+	land._time += 1.0
+	t.eq(land.request(SAM, "start", {"id": id}), "", "")
+	t.eq([land.state.wanted, land.state.builds.size(), bar_count(SAM, "wood")], [{}, 1, 20 - Things.BUILDS.crate.cost.wood], "")
+	land.request(JO, "want", {"what": "bed", "cell": CELL + Vector2i(0, 3), "turn": 0})
+	land.request(JO, "unplan", {"from": Edges.of_cell(CELL), "to": Edges.of_cell(CELL + Vector2i(3, 6))})
+	t.eq(land.state.wanted, {}, "cleared along with the rest")
+
+
+func test_two_people_start_one_crate(t):
+	begin()
+	for name in [SAM, JO]:
+		land.set_person(name, {"bar": Bag.empty(Things.BAR)})
+		give(name, {"wood": 20})
+	land.request(SAM, "want", {"what": "crate", "cell": CELL, "turn": 0})
+	var id: int = land.state.wanted.keys()[0]
+	land._time += 1.0
+	t.eq([land.request(SAM, "start", {"id": id}), land.request(JO, "start", {"id": id})], ["", ""], "")
+	t.eq([bar_count(SAM, "wood") + bar_count(JO, "wood"), land.state.builds.size()], [40 - Things.BUILDS.crate.cost.wood, 1], "paid for once")
+
+
+func test_still_needed(t):
+	begin()
+	var far := here + Vector2i(10, 8)
+	draw("timber_floor", here, far, true)
+	draw("timber_wall", here, far, true)
+	draw("door", here + Vector2i(2, -1))
+	draw("stone_floor", here + Vector2i(20, 0))
+	var needs := Carpentry.still_needed(land.state)
+	t.eq(needs.map(func(one): return [one.pieces, one.size, one.needs]), [[52, Vector2i(6, 5), {"planks": 75}], [1, Vector2i.ONE, {"bricks": 1}]], "")
+	raise("timber_floor", here)
+	t.eq(Carpentry.still_needed(land.state)[0].needs, {"planks": 74}, "")
+
+
+func test_the_morning_says_who_built(t):
+	begin()
+	give(SAM, {"planks": 2})
+	draw("timber_floor", here, here, false, JO)
+	draw("timber_floor", here + Vector2i(2, 0))
+	t.eq([hit(here), hit(here + Vector2i(2, 0))], ["", ""], "")
+	t.eq([land.today.drew, land.today.built], [{JO: 1, SAM: 1}, {SAM: 2}], "")
+	t.eq(Carpentry.makers(land.state, here), {"drew": [JO, SAM], "built": [SAM]}, "")
+	t.ok("Buildings: Sam put up 2. Drawn by Jo and Sam." in MorningCard.notes({"stopped": 0, "no_space": 0, "no_way": 0, "gathered": {}, "passed_out": []}.merged(land.today, true)), "")
+
+
 func test_a_save_with_a_building(t):
 	begin()
 	raise("timber_floor", here)
@@ -293,5 +355,5 @@ func test_a_save_with_a_building(t):
 	t.ok(Carpentry.is_sound(kept.state) and Homestead.new(kept.state, kept.today).state == land.state, "")
 	t.ok(Carpentry.is_sound({}), "nor is one from before there were any a problem")
 	for broken in [{"floors": []}, {"floors": {CELL: {"what": "timber_wall", "drew": "", "built": ""}}}, {"floors": {CELL: 3}}, {"walls": {here: land.state.walls[wall]}},
-		{"walls": {"x": land.state.walls[wall]}}, {"walls": {wall: {"what": "window", "drew": "", "built": ""}}}, {"plans": {wall: {"what": "door"}}}, {"plans": {Vector2i(-40, 3): {"what": "door", "by": SAM}}}]:
+		{"walls": {"x": land.state.walls[wall]}}, {"walls": {wall: {"what": "window", "drew": "", "built": ""}}}, {"plans": {wall: {"what": "door"}}}, {"wanted": {1: {"what": "igloo", "cell": CELL, "turn": 0, "by": SAM}}}, {"wanted": {1: {"what": "crate", "cell": Vector2i(-4, 0), "turn": 0, "by": SAM}}}, {"plans": {Vector2i(-40, 3): {"what": "door", "by": SAM}}}]:
 		t.ok(not Carpentry.is_sound(broken), str(broken))

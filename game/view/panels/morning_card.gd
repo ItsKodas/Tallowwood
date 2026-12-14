@@ -37,6 +37,9 @@ static func notes(report: Dictionary) -> Array:
 	var gathered: Array = report.gathered.keys().map(func(item): return "%d %s" % [report.gathered[item], Things.ITEMS[item].name.to_lower()])
 	if not gathered.is_empty():
 		out.append("Gathered %s." % ", ".join(gathered))
+	var built: Dictionary = report.get("built", {})
+	if not built.is_empty():
+		out.append("Buildings: %s. Drawn by %s." % [", ".join(built.keys().map(func(name): return "%s put up %d" % [name, built[name]])), " and ".join(report.drew.keys())])
 	if not report.passed_out.is_empty():
 		out.append("%s stayed up too late and passed out." % " and ".join(report.passed_out))
 	if not report.get("stored_for", []).is_empty():

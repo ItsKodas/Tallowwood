@@ -30,6 +30,7 @@ var uses_router := true
 var _wild := WildLand.new()
 var _builds := Builds.new()
 var _houses := Houses.new()
+var _wishes := Wishes.new()
 var _highway := Highway.new()
 var _sky := SkyLight.new()
 var _overlay: Overlay
@@ -53,7 +54,7 @@ func _ready() -> void:
 	hands = Hands.new(folks, screen, _wild, _houses)
 	var land := Land.new()
 	_builds.paths_changed.connect(land.show_paths)
-	for part in [land, _wild, _builds, _houses, _highway, _sky, folks, hands]:
+	for part in [land, _wild, _builds, _houses, _wishes, _highway, _sky, folks, hands]:
 		screen.world.add_child(part)
 	_overlay = Overlay.new(self)
 	_night.color = DARK
@@ -209,6 +210,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 	_wild.show_all(state.wild)
 	_builds.show_all(state.builds)
 	_houses.show_all(state)
+	_wishes.show_all(state.wanted)
 	folks.enter(spot, facing)
 
 
@@ -227,6 +229,8 @@ func _on_changed(change: Dictionary) -> void:
 			folks.ground_changed()
 		"plans":
 			_houses.change()
+		"wanted":
+			_wishes.change(change.id)
 		"piece_removed":
 			_float_goods(change.gives, Edges.middle(change.at))
 		"person":
@@ -244,7 +248,7 @@ func _on_changed(change: Dictionary) -> void:
 			hands.stop()
 			_sky.clear()
 			_darkness = 1.0
-	if panel != null and change.do in ["build", "person", "keep"]:
+	if panel != null and change.do in ["build", "person", "keep", "plans", "piece"]:
 		panel.refresh()
 
 
@@ -348,8 +352,10 @@ func _what_now() -> Array:
 		return parts + [{"key": "Esc"}, {"words": "Stop"}]
 	if hands.mode == Hands.PLACING:
 		var why := hands.why_not()
+		if hands.would_plan():
+			why = "%s You can still plan it" % Carpentry.still_needs(Things.BUILDS[hands.what].cost, hands.has_of)
 		return [{"words": Things.BUILDS[hands.what].name if why == "" else why}, {"key": "R"}, {"words": "Turn"}, {"key": "Esc"}, {"words": "Stop"}]
-	if hands.target.has("id"):
+	if hands.target.has("id") or hands.target.has("want") and hands.why_not_start(hands.target.want) == "":
 		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
 	if hands.target.has("piece") and hands.why_not_build(hands.target.piece) == "":
 		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]

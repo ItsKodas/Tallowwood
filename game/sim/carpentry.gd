@@ -5,6 +5,9 @@ extends RefCounted
 # apart from what's static, which is the same everywhere. See Edges for how places are named.
 
 const MOST_PLANNED := 2000
+const MOST_WANTED := 300
+# What can be in the way of a build that's only planned, because it can be cleared up before it's started.
+const CAN_WAIT := ["", Homestead.CLEAR_IT, Homestead.SOMEONE_THERE]
 
 const NEEDS_HAMMER := "You need a hammer for that. Make one at a workbench."
 const FLOOR_FIRST := "Lay a floor there first."
@@ -104,7 +107,118 @@ func unplan(name: String, from: Vector2i, to: Vector2i) -> String:
 	var gone: Array = _home().state.plans.keys().filter(func(at): return at == at.clamp(low, high))
 	if not gone.is_empty():
 		_home().change({"do": "plans", "what": "", "by": name, "list": gone})
+	for id in wanted_in(_home().state, low, high):
+		_home().change({"do": "wanted", "id": id, "want": null})
 	return ""
+
+
+# The planned builds that are all inside this, which is named as for unplan.
+static func wanted_in(state: Dictionary, low: Vector2i, high: Vector2i) -> Array:
+	return state.wanted.keys().filter(func(id):
+		var area := Plot.area(state.wanted[id])
+		var from := Edges.of_cell(area.position)
+		var to := Edges.of_cell(area.end - Vector2i.ONE)
+		return from == from.clamp(low, high) and to == to.clamp(low, high))
+
+
+# Plans something from the build menu, for whoever has the goods later.
+func want(name: String, what: String, cell: Vector2i, turn: int) -> String:
+	var land := _home()
+	if not Things.BUILDS.has(what) or turn < 0 or turn > 3:
+		return Homestead.NONSENSE
+	var rect := Rect2i(cell, Plot.size_of(what, turn))
+	if Plot.far_from(land.spot_of(name), rect) > Homestead.BUILD_REACH + Homestead.REACH_SLACK:
+		return Homestead.TOO_FAR
+	var why := Homestead.why_not_here(land.state, what, cell, turn, [])
+	if not why in CAN_WAIT:
+		return why
+	if is_wanted_in(land.state, rect):
+		return Homestead.NOT_CLEAR
+	if land.state.wanted.values().filter(func(one): return one.by == name).size() >= MOST_WANTED:
+		return TOO_MANY
+	land.change({"do": "wanted", "id": land.state.next_id, "want": {"what": what, "cell": cell, "turn": turn, "by": name}})
+	return ""
+
+
+static func is_wanted_in(state: Dictionary, rect: Rect2i) -> bool:
+	return state.wanted.values().any(func(one): return Plot.area(one).intersects(rect))
+
+
+# The first hit pays for it, and then it's like anything else that's being built.
+func start(name: String, id: int) -> String:
+	var land := _home()
+	if not land.state.wanted.has(id):
+		# Someone else has just started it.
+		return ""
+	var want: Dictionary = land.state.wanted[id]
+	if Plot.far_from(land.spot_of(name), Plot.area(want)) > Homestead.REACH + Homestead.REACH_SLACK:
+		return Homestead.TOO_FAR
+	var pockets := Pockets.new(land, name)
+	var cost: Dictionary = Things.BUILDS[want.what].cost
+	if not pockets.take(cost):
+		return still_needs(cost, pockets.count)
+	if land.is_too_soon(name):
+		return ""
+	return land.request(name, "place", {"what": want.what, "cell": want.cell, "turn": want.turn})
+
+
+func unwant(_name: String, id: int) -> String:
+	if _home().state.wanted.has(id):
+		_home().change({"do": "wanted", "id": id, "want": null})
+	return ""
+
+
+# Each building with plans left, the biggest first: {pieces, size, needs: {item: many}}. Tiles that touch are one building.
+static func still_needed(state: Dictionary) -> Array:
+	var tiles := {}
+	for cell in state.floors:
+		tiles[cell] = true
+	for at in state.plans:
+		if Edges.is_cell(at):
+			tiles[Edges.cell_of(at)] = true
+	var of := {}
+	var out := []
+	for at in state.plans:
+		var first := _tile_of(at, tiles)
+		if not of.has(first):
+			var one := {"pieces": 0, "size": Vector2i.ZERO, "needs": {}}
+			var around := Rect2i(first, Vector2i.ONE)
+			of[first] = one
+			var next := [first]
+			while not next.is_empty():
+				var cell: Vector2i = next.pop_back()
+				around = around.merge(Rect2i(cell, Vector2i.ONE))
+				for side in Plot.SIDES:
+					if tiles.has(cell + side) and not of.has(cell + side):
+						of[cell + side] = one
+						next.append(cell + side)
+			one.size = around.size
+			out.append(one)
+		var building: Dictionary = of[first]
+		building.pieces += 1
+		var cost: Dictionary = Things.PIECES[state.plans[at].what].cost
+		for item in cost:
+			building.needs[item] = building.needs.get(item, 0) + cost[item]
+	out.sort_custom(func(a, b): return a.pieces > b.pieces)
+	return out
+
+
+static func _tile_of(at: Vector2i, tiles: Dictionary) -> Vector2i:
+	if Edges.is_cell(at):
+		return Edges.cell_of(at)
+	var both := Edges.sides(at)
+	return both[0] if tiles.has(both[0]) else both[1]
+
+
+# Who drew and who built all of the building that's here: {drew: [names], built: [names]}.
+static func makers(state: Dictionary, at: Vector2i) -> Dictionary:
+	var out := {"drew": [], "built": []}
+	for cell in Houses.building_of(state, _tile_of(at, state.floors)):
+		for piece in [state.floors[cell]] + Edges.around(cell).filter(func(edge): return state.walls.has(edge)).map(func(edge): return state.walls[edge]):
+			for field in out:
+				if not piece[field] in out[field]:
+					out[field].append(piece[field])
+	return out
 
 
 # One hit puts up one piece.
@@ -144,6 +258,9 @@ func build(name: String, at: Vector2i) -> String:
 				land.change({"do": "build", "id": id, "build": null})
 	pockets.keep()
 	land.change({"do": "piece", "at": at, "piece": {"what": plan.what, "drew": plan.by, "built": name}})
+	for credit in [["drew", plan.by], ["built", name]]:
+		var so_far: Dictionary = land.today.get_or_add(credit[0], {})
+		so_far[credit[1]] = so_far.get(credit[1], 0) + 1
 	return ""
 
 
@@ -233,17 +350,24 @@ static func still_needs(cost: Dictionary, has: Callable) -> String:
 
 # Whether what a save says about buildings makes sense.
 static func is_sound(land: Dictionary) -> bool:
-	for field in ["floors", "walls", "plans"]:
+	for field in ["floors", "walls", "plans", "wanted"]:
 		if not land.get(field, {}) is Dictionary:
 			return false
 	for cell in land.get("floors", {}):
 		if not cell is Vector2i or not _is_a_piece(land.floors[cell], Edges.of_cell(cell), ["drew", "built"]):
 			return false
+	if not land.get("wanted", {}).keys().all(func(id): return id is int and _is_a_want(land.wanted[id])):
+		return false
 	for field in ["walls", "plans"]:
 		for at in land.get(field, {}):
 			if not at is Vector2i or field == "walls" and Edges.is_cell(at) or not _is_a_piece(land[field][at], at, ["drew", "built"] if field == "walls" else ["by"]):
 				return false
 	return true
+
+
+static func _is_a_want(want: Variant) -> bool:
+	return (want is Dictionary and want.get("what") is String and Things.BUILDS.has(want.what) and want.get("cell") is Vector2i and want.get("turn") is int
+		and want.turn == clampi(want.turn, 0, 3) and Plot.cells(Plot.area(want)).all(Plot.is_land) and want.get("by") is String)
 
 
 static func _is_a_piece(piece: Variant, at: Vector2i, names: Array) -> bool:

@@ -53,6 +53,7 @@ const NOTHING_MATCHES := "You aren't carrying anything that's already in there."
 # people: {name: {look, bar, sore_until, asleep, bed, here, has_hammer}}, report, keeps: {item: how many to hold back from drivers}}.
 # floors: {cell: piece} and walls: {edge: piece} are what buildings are made of. A piece is {what, drew, built}, and an edge is
 # named as in Edges. plans: {at: {what, by}} are pieces that are only drawn so far.
+# wanted: {id: {what, cell, turn, by}} are builds that are only planned so far, numbered along with the real ones.
 # A build is {what, cell, turn, left, slots, sells, is_private}. left is how many more hits finish it. Drivers leave private
 # storage alone.
 var state := {}
@@ -77,14 +78,14 @@ var _in_the_way: Obstacles = null
 static func start(number: int) -> Homestead:
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": Plot.grow(number), "dents": {}, "builds": {}, "next_id": 1,
-		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {},
+		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {},
 	}, _blank_day())
 
 
 func _init(from: Dictionary, so_far: Dictionary) -> void:
 	state = from
 	# Older saves don't have them.
-	for field in ["keeps", "floors", "walls", "plans"]:
+	for field in ["keeps", "floors", "walls", "plans", "wanted"]:
 		state.get_or_add(field, {})
 	today = so_far
 	_luck.randomize()
@@ -93,7 +94,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 
 
 static func _blank_day() -> Dictionary:
-	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0}
+	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drew": {}, "built": {}}
 
 
 # Changes the state on every PC. Some changes are only news, such as a hit or a sale, and alter nothing.
@@ -127,6 +128,12 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 					to.plans.erase(at)
 				else:
 					to.plans[at] = {"what": change.what, "by": change.by}
+		"wanted":
+			if change.want == null:
+				to.wanted.erase(change.id)
+			else:
+				to.wanted[change.id] = change.want
+				to.next_id = maxi(to.next_id, change.id + 1)
 		"person":
 			to.people[change.name] = change.person
 		"clock":
@@ -253,6 +260,12 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return carpentry.build(name, args.at) if _are(args, {"at": TYPE_VECTOR2I}) else NONSENSE
 		"take_piece":
 			return carpentry.take_down(name, args.at) if _are(args, {"at": TYPE_VECTOR2I}) else NONSENSE
+		"want":
+			return carpentry.want(name, args.what, args.cell, args.turn) if _are(args, {"what": TYPE_STRING, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
+		"start":
+			return carpentry.start(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"unwant":
+			return carpentry.unwant(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"lie_down":
 			return _lie_down(name, args.bed) if _are(args, {"bed": TYPE_INT}) else NONSENSE
 		"get_up":
@@ -410,6 +423,10 @@ func _place(name: String, what: String, cell: Vector2i, turn: int) -> String:
 		build.sells = []
 	var id: int = state.next_id
 	change({"do": "build", "id": id, "build": build})
+	var rect := Plot.area(build)
+	for planned in state.wanted.keys():
+		if Plot.area(state.wanted[planned]).intersects(rect):
+			change({"do": "wanted", "id": planned, "want": null})
 	change({"do": "placed", "by": name, "id": id})
 	return ""
 
