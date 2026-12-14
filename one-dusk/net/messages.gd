@@ -24,6 +24,11 @@ const KINDS := {
 	"places": {"from": [FROM_HOST], "fields": {"places": TYPE_DICTIONARY}, "most_bytes": 1024, "latest_only": true},
 	"conditions": {"from": [FROM_HOST], "fields": {"at": TYPE_INT, "conditions": TYPE_DICTIONARY}, "most_bytes": 4096},
 	"heard": {"from": [FROM_PLAYER], "fields": {"at": TYPE_INT, "fps": TYPE_INT}, "most_bytes": 64, "per_second": 10},
+	# After the last day. What anyone says in these goes no further than the host's log.
+	"asked": {"from": [FROM_HOST], "fields": {"what": TYPE_STRING}, "most_bytes": 128},
+	"another_day": {"from": [FROM_PLAYER], "fields": {"yes": TYPE_BOOL}, "most_bytes": 64, "per_second": 5},
+	"vote_ended": {"from": [FROM_HOST], "fields": {"another_day": TYPE_BOOL}, "most_bytes": 64},
+	"answers": {"from": [FROM_PLAYER], "fields": {"answers": TYPE_DICTIONARY}, "most_bytes": 4608, "per_second": 5},
 }
 const PLAIN_TYPES := [TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_VECTOR2, TYPE_VECTOR2I]
 

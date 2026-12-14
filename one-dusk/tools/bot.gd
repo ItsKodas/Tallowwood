@@ -120,7 +120,7 @@ func _thoughts() -> Array[Callable]:
 	if _cant_leave("meat"):
 		return [_mind_meat, _tend_meat_fire]
 	var out: Array[Callable] = []
-	if _view.phase == "dusk":
+	if _is_serving():
 		_add(out, "yard_boss", [_park])
 		_add(out, "cook", [_mind_sauce])
 		_add(out, "fire", [_mind_meat, _tend_meat_fire, _tend_sauce_fire])
@@ -389,7 +389,7 @@ func _mind_cooked(pot: String) -> Dictionary:
 
 
 func _is_serving() -> bool:
-	return _view.phase == "dusk"
+	return _view.phase in Yard.SERVING
 
 
 # The id of a crate on the shelf or in my hands, or 0.

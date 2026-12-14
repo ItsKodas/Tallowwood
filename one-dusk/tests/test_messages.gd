@@ -93,9 +93,9 @@ func test_messages_have_size_limits(t):
 	t.ok(Messages.fits("request", {"action": "take", "args": {"crate": 1}}), "a normal one fits")
 
 func test_players_cannot_send_what_only_the_host_sends(t):
-	for kind in ["welcome", "refused", "looks", "view", "events", "answer", "places", "conditions"]:
+	for kind in ["welcome", "refused", "looks", "view", "events", "answer", "places", "conditions", "asked", "vote_ended"]:
 		t.eq(Messages.kind_of(PackedByteArray([Messages.KINDS.keys().find(kind)]), Messages.FROM_PLAYER), "", kind)
-	for kind in ["hello", "look", "request", "place", "heard"]:
+	for kind in ["hello", "look", "request", "place", "heard", "another_day", "answers"]:
 		t.eq(Messages.kind_of(PackedByteArray([Messages.KINDS.keys().find(kind)]), Messages.FROM_HOST), "", kind)
 	t.eq(Messages.kind_of(PackedByteArray(), Messages.FROM_PLAYER), "", "empty")
 	t.eq(Messages.kind_of(PackedByteArray([250]), Messages.FROM_PLAYER), "", "unknown")
@@ -105,6 +105,12 @@ func test_everything_a_player_sends_has_a_rate(t):
 		t.ok(Messages.KINDS[kind].most_bytes > 0, kind + " size")
 		if Messages.FROM_PLAYER in Messages.KINDS[kind].from:
 			t.ok(Messages.KINDS[kind].per_second > 0, kind + " rate")
+
+func test_the_longest_answers_fit(t):
+	var long := "\U01F600".repeat(PrivateAnswers.MOST_LETTERS + 50)
+	var friend := "\U01F600".repeat(Looks.NAME_LETTERS)
+	var answers := PrivateAnswers.clean({"remember": long, "depended_on": friend, "what_they_did": long, "nothing_to_do": "a bit"}, "Sam", ["Sam", friend])
+	t.ok(Messages.fits("answers", {"answers": answers}), "%d bytes" % Messages.pack("answers", {"answers": answers}).size())
 
 func test_a_view_that_unpacks_too_big_is_refused(t):
 	var bomb := PackedByteArray()
