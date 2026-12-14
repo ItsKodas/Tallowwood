@@ -30,13 +30,15 @@ Nothing past this point is included: no food, shops, trades, staff, crops, weath
 - **The land** is 44 by 34 cells and different in every save. The road runs along the near edge, so it crosses the bottom right of the screen. (Straight across would mean turning the view, so land no longer lines up with the pixels.) There's a small clearing to start in.
 - **One host runs the only world** (`sim/homestead.gd`). Everything that changes goes through `apply(state, change)`, on every PC. Joining sends the whole state once, then only changes, so anyone can join or leave at any time.
 - **Hands:** the left mouse button uses what's held on whatever is in that direction, and keeps going while it's held down. 1 to 9 or the wheel picks from the hotbar. F uses what's close: storage, the sign, a bed.
-- **Yields:** nothing is ever lost. If there's no room in the hotbar, the last hit doesn't land and the game says so.
+- **Yields:** nothing is ever lost. If there's no room in the hotbar, the last hit doesn't land and the game says so. Until there's storage you can carry one stack of each good, so the wood for a crate always fits.
 - **Building:** placing takes the materials and leaves a frame. Hammering finishes it, and friends can help. Materials come from your hotbar, then from storage within 8 cells. Taking something down gives everything back.
 - **Storage** draws one piece for each thing in it, up to 20 to a stack.
-- **Selling:** a sign goes within 3 cells of the road and lists up to three goods. A driver who wants one stops only if it's in storage within 10 cells of the sign. They walk to that storage, take it and pay.
-- **The day:** an hour is a real minute. It starts at 6:00 am, traffic is busiest from 5:00 to 7:30 pm, you can sleep from 8:00 pm, and you pass out at 2:00 am. The night ends once everyone here is asleep, so nobody waits past 2:00 am. A swag or bed means a good night. On the ground you're sore until noon and work slower. After passing out, you're sore all day.
-- **Overnight** some grass, weeds and flowers grow back, and the odd sapling, never close to anything built.
-- **Saves** every two minutes, every morning and on leaving.
+- **Selling:** a sign goes within 3 cells of the road and lists up to three goods. A driver who wants one stops only if it's in storage within 10 cells of the sign. They walk to that storage, take it and pay. Each buys 40% more for every extra friend playing, so more hands earn more.
+- **The day:** an hour is a real minute. It starts at 6:00 am, traffic is busiest from 5:00 to 7:30 pm, you can sleep from 8:00 pm, and you pass out at 3:00 am. The night ends once everyone here is asleep. Once half are, the clock runs six times faster, so nobody lies there long. A bed means a good night. In a swag you're sore until 8:00 am and on the ground until noon, and you work slower while you are. After passing out, you're sore all day.
+- **Overnight** some grass, weeds and flowers grow back, never close to anything built. Trees, and a few rocks, come back too, but only well away from the road.
+- **Going home:** when the day ends, what anyone away was carrying goes into storage, so it's there for everyone. Their tools stay theirs.
+- **Saves** every two minutes, every morning and on leaving. The last three mornings are kept as well, and used if a save won't open.
+- **On your own** nothing opens to the network. Inviting friends, or hosting from Co-op, is what lets them in.
 
 ## My calls, for the owner to change
 
@@ -44,4 +46,4 @@ Prices, how fast a day goes, the list of things to build, and that money has not
 
 ## Tests that matter
 
-Every yield fits or nothing happens. Materials are never lost or doubled, including when two people act at once. Nobody stops without a sign and stock. Everyone's copy of the state matches the host's. A save carries on exactly. The night ends with everyone asleep, or at 2:00 am, even if someone has dropped out. Nobody can be built in.
+Every yield fits or nothing happens. Materials are never lost or doubled, including when two people act at once. Nobody stops without a sign and stock. Everyone's copy of the state matches the host's. A save carries on exactly. The night ends with everyone asleep, or at 3:00 am, even if someone has dropped out. Nobody can be built in.

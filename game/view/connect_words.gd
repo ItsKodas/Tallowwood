@@ -12,9 +12,9 @@ const LOST_HOST := "Lost the connection to the host. Wait a few seconds, then pr
 const HOST_FINISHED := "The host has closed the game. Thanks for playing!"
 const NO_VPN := "Turn on your VPN (Radmin VPN or Tailscale) and the address will show up here. Until then, friends in other houses can't join."
 const TRYING := "Trying %s. This can take up to 10 seconds."
-# The part of the guide for a host nobody can reach.
-const FIREWALL_HELP := "If you missed the firewall question"
-const NOBODY_YET := "Friends can't reach you? See \"%s\" in the guide." % FIREWALL_HELP
+# For a host nobody can reach.
+const FIREWALL_HELP := "search Windows for \"Allow an app through Windows Firewall\" and tick both boxes beside Plan Ahead"
+const NOBODY_YET := "Friends can't reach you? On this PC, %s." % FIREWALL_HELP
 const IN_THE_HOUSE := "Only for someone in the same house: %s"
 const INVITATION := "Come and help on the land. Turn on %s, open Plan Ahead, press Co-op, paste %s beside Join, and press Join."
 
@@ -29,7 +29,7 @@ static func invitation(address: Dictionary) -> String:
 static func advice(why: String, address: String) -> String:
 	match why:
 		Session.CANT_REACH:
-			return "Can't reach %s. Check that the host's game is open and waiting for you. If nobody has got in yet, ask the host to do \"%s\" in the guide. If others are in, check that your VPN (Radmin VPN or Tailscale) is on and shows the same network as the host's, and that the address is right." % [address, FIREWALL_HELP]
+			return "Can't reach %s. Check that the host is playing and has pressed Esc, then Invite friends. If nobody has got in yet, ask the host to %s. If others are in, check that your VPN (Radmin VPN or Tailscale) is on and shows the same network as the host's, and that the address is right." % [address, FIREWALL_HELP]
 		Session.OLD_VERSION:
 			return "You and the host have different versions. Ask the host for the zip they're using, unzip it, and open that one instead."
 		Session.FULL:
