@@ -32,9 +32,9 @@ func test_further_is_quieter(t):
 
 
 func test_the_bush_by_the_hour(t):
-	t.eq([LandSounds.bush_at(12.0).crickets, LandSounds.bush_at(12.0).cicadas], [0.0, 1.0], "")
-	t.eq([LandSounds.bush_at(22.0).crickets, LandSounds.bush_at(22.0).cicadas], [1.0, 0.0], "")
-	t.eq(LandSounds.bush_at(2.0).crickets, 1.0, "after midnight too")
+	t.eq([LandSounds.bush_at(12.0).crickets, LandSounds.bush_at(12.0).cicadas], [0.0, 2.0], "")
+	t.eq([LandSounds.bush_at(22.0).crickets, LandSounds.bush_at(22.0).cicadas], [2.0, 0.0], "")
+	t.eq(LandSounds.bush_at(2.0).crickets, 2.0, "after midnight too")
 	t.eq([23.0, 2.0, 12.0].map(func(hour): return LandSounds.is_between(hour, 20.0, 4.5)), [true, true, false], "")
 
 
@@ -47,3 +47,15 @@ func test_underfoot(t):
 	t.eq(LandSounds.underfoot(land.state, at), "step_gravel", "")
 	land.change({"do": "piece", "at": Edges.of_cell(Vector2i(23, 5)), "piece": {"what": "timber_floor", "drew": SAM, "built": SAM}})
 	t.eq(LandSounds.underfoot(land.state, at), "step_boards", "")
+
+
+func test_the_top_of_the_slider_is_only_a_bit_more(t):
+	var sounds := Sounds.new()
+	var heard := []
+	for at in [0.0, 0.25, 0.5, 1.0]:
+		sounds.volume = at
+		heard.append(sounds.bus_gain())
+	t.eq(heard, [0.0, 0.25, 1.0, Sounds.MOST_GAIN], "")
+	sounds.muted = true
+	t.eq(sounds.bus_gain(), 0.0, "muted")
+	sounds.free()

@@ -172,6 +172,8 @@ func _process(delta: float) -> void:
 		var asleep: Array = Session.people_here().filter(func(name): return Session.state.people[name].asleep)
 		news.say(HURRYING % ("%s's" % asleep[0] if asleep.size() == 1 else "%d of you are" % asleep.size()), A_MOMENT)
 	news.over = _main.hud.top_of_bar() if Session.is_in() and _main.hud.is_visible_in_tree() else size.y - News.MARGIN
+	if _main.talk != null:
+		news.over = _main.talk.top_of_board()
 	for card in [screen, _menu]:
 		if card is ChunkyPanel:
 			card.reset_size()

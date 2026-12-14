@@ -20,6 +20,9 @@ const HEAVIEST := 0.15
 const SHUT := 0.36
 const DARK := Color(0.07, 0.04, 0.12)
 const BANDS := 7
+const COLUMNS := 96
+const AT_CORNERS := 0.35
+const LOWER := 0.6
 
 var _told := 0.0
 var _lids := 0.0
@@ -54,13 +57,27 @@ func step(seconds: float, hour: float, is_asleep: bool) -> void:
 		queue_redraw()
 
 
-# In bands, like the rest of the game's shading.
+# In bands, like the rest of the game's shading. Each lid hangs lowest in the middle, and goes in steps.
 func _draw() -> void:
 	if _lids <= 0.0:
 		return
 	var deep := size.y * _lids * 2.0
-	var band := maxf(roundf(deep / BANDS), 1.0)
-	for i in BANDS:
-		var color := Color(DARK, 1.0 - pow(float(i + 1) / (BANDS + 1), 1.4))
-		draw_rect(Rect2(0.0, i * band, size.x, band), color)
-		draw_rect(Rect2(0.0, size.y - (i + 1) * band, size.x, band), color)
+	var step := Pixels.of(self) * 2.0
+	var band := deep / BANDS
+	var color := Color(DARK, 1.0)
+	for i in COLUMNS:
+		var x := floorf(size.x * i / COLUMNS)
+		var wide := floorf(size.x * (i + 1) / COLUMNS) - x
+		var droops := hangs((i + 0.5) / COLUMNS)
+		for part in BANDS:
+			color.a = 1.0 - pow(float(part + 1) / (BANDS + 1), 1.4)
+			var from := 0.0 if part == 0 else roundf(band * part * droops / step) * step
+			var to := roundf(band * (part + 1) * droops / step) * step
+			draw_rect(Rect2(x, from, wide, to - from), color)
+			# The bottom one barely moves, as they do.
+			draw_rect(Rect2(x, size.y - to * LOWER, wide, (to - from) * LOWER), color)
+
+
+# How far down the top lid comes here, from 0 to 1 across the window, as a share of its middle.
+static func hangs(across: float) -> float:
+	return lerpf(AT_CORNERS, 1.0, sqrt(sin(clampf(across, 0.0, 1.0) * PI)))

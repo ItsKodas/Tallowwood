@@ -2,11 +2,11 @@ class_name SideMarks
 extends Node3D
 
 # The tiles beside something where people stand to use it, while it's being placed or moved. Green is for everyone and blue is
-# only for whoever works here. A tile's red if nobody could stand there. Something that's only used from some sides has an
-# arrow pointing in at each.
+# only for whoever works here. A tile's grey if something's on it, which is fine, but nobody can use it from there. Something
+# that's only used from some sides has an arrow pointing in at each.
 
 const COLORS := {Things.ANYONE: Color("4fa75a"), Things.US: Color("3f7fd1")}
-const NO_ROOM := Color("d94a3d")
+const NO_ROOM := Color("776794")
 const EDGE := Color("fff3c4")
 const ARROW := Color("17131f")
 const FILL := 0.9

@@ -15,7 +15,7 @@ one you've got.
   carries on while you do something else. Each queue can be put in a different order, and you get back what you cancel.
 - E shows your character too, with what you're wearing and the tool in your hand. Drag to turn around.
 - Placing something shows where you stand to use it. Green tiles are for everyone, blue ones are only for you and your
-  friends, and red ones are blocked. Shelves and stone bays are only used from the front, by drivers too.
+  friends, and grey ones have something in the way. Shelves and stone bays are only used from the front, by drivers too.
 - With your hammer out, click anything you've built to move it, apart from floors, walls and doors. It keeps what's in it and whatever it was doing.
 - Draw a building first, for free. Drag to draw it one by one, Shift and drag for a line, or Ctrl + Shift and drag for an
   area. Everyone sees the plan, and anyone can build it, a piece at a time.

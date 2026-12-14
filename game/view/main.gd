@@ -149,7 +149,7 @@ func _process(delta: float) -> void:
 	_overlay.pointer = _pointer
 	_guide.show_state(state, hud.corner())
 	_hear_hands()
-	_guide.visible = not panel is BuildMenu and not panel is CraftPanel and talk == null and arrival == null
+	_guide.visible = panel == null and talk == null and arrival == null
 	hud.visible = talk == null and arrival == null
 	if _wheel != null:
 		_wheel.point(_pointer)
@@ -502,9 +502,9 @@ func _place_panel() -> void:
 	if panel is BuildMenu:
 		panel.position = Vector2(Hud.MARGIN, maxf(roundf((room.y - panel.tallest()) / 2.0), 0.0))
 		return
-	# It grows downwards, so what's under the mouse never moves.
+	# Always from the same place, and it only grows downwards, so what's under the mouse never moves.
 	if panel is CraftPanel:
-		panel.position = Vector2(Hud.MARGIN, maxf(minf(hud.corner().end.y + Guide.GAP, room.y - panel.size.y), 0.0))
+		panel.position = Vector2(Hud.MARGIN, hud.corner().end.y + Guide.GAP)
 		return
 	if Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()

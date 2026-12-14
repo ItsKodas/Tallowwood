@@ -17,6 +17,11 @@ var wraps_at := -1.0
 var side := HORIZONTAL_ALIGNMENT_LEFT
 # With a dark edge, for words right on the world.
 var is_edged := false
+# Never narrower than this, so what's beside a few of them lines up.
+var at_least := 0.0:
+	set(value):
+		at_least = value
+		fit()
 # Ends in dots if there isn't room, and never asks for any.
 var can_trim := false:
 	set(value):
@@ -42,7 +47,7 @@ func _ready() -> void:
 
 func fit() -> void:
 	var wanted := Brush.words_size(text, maxf(wraps_at, size.x) if wraps_at > 0.0 else wraps_at, font_size).ceil()
-	custom_minimum_size = Vector2(0.0 if can_trim else maxf(wanted.x, wraps_at), wanted.y)
+	custom_minimum_size = Vector2(at_least if can_trim else maxf(maxf(wanted.x, wraps_at), at_least), wanted.y)
 	queue_redraw()
 
 
@@ -57,3 +62,7 @@ func _draw() -> void:
 		writes.call(self, text, Vector2(0.0, Brush.line_up(font_size)), color, font_size, size.x, side)
 	else:
 		writes.call(self, Brush.trimmed(text, size.x, font_size) if can_trim else text, Vector2(0.0, (size.y + Brush.capital(font_size)) / 2.0), color, font_size)
+
+
+func _make_custom_tooltip(for_text: String) -> Object:
+	return Brush.tip(for_text)

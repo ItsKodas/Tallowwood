@@ -7,10 +7,10 @@ extends ChunkyPanel
 signal closed
 signal tool_pressed
 
-const ME := Vector2(176.0, 330.0)
+const ME := Vector2(144.0, 330.0)
 const FIRST_TURN := 0.35
 
-const WIDTH := 330.0
+const WIDTH := 298.0
 # Beside the button.
 const PLAN_WORDS := 170.0
 const PLANS_SHOWN := 2
@@ -49,7 +49,7 @@ func _init(folks: Folks, hands: Hands) -> void:
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var crafts := Chunky.stack([title, Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), by_hand, _no_bench, _bench_part])
 	var queues := Chunky.stack([close, _my_queue, _bench_queue], 14)
-	super([Chunky.row([Chunky.stack([_myself(), _needs], 12), crafts, queues], 20)])
+	super([Chunky.row([Chunky.stack([_myself(), _needs], 12), crafts, queues], 8)])
 	refresh()
 
 
@@ -67,9 +67,9 @@ func _myself() -> Control:
 		add_child(shot, false, Node.INTERNAL_MODE_FRONT)
 		shot.show_look(look)
 		worn.append(WearSlot.new(one[0], null if is_empty else shot.get_texture(), "Work boots" if one[2] == "" else Creator.NAMES[one[2]][look[one[2]]]))
-	var tool := WearSlot.new("Tool hand", Icons.texture(Things.HAMMER), "Hammer. B builds with it", "B")
+	var tool := WearSlot.new("Hammer", Icons.texture(Things.HAMMER), "Take out your hammer. B does it too", "B")
 	tool.pressed.connect(func(): tool_pressed.emit())
-	var out := Chunky.row([Chunky.stack(worn, 6), _me, Chunky.stack([tool], 6)], 4)
+	var out := Chunky.row([Chunky.stack(worn, 6), _me, Chunky.stack([tool], 6)], 0)
 	out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	return out
 

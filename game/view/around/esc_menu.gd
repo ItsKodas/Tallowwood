@@ -8,9 +8,10 @@ signal closed
 signal left
 
 const WIDTH := 400.0
+const KEY_WORDS := 270.0
 const KEYS := [
 	["WASD", "Walk"], ["Mouse", "Use what's in your hand. Hold to keep going"], ["Space", "Use it on what's ahead of you"], ["1-9", "Pick from the hotbar, or use the wheel"],
-	["B", "Build, with your hammer"], ["E", "Craft, or close what's open"], ["R", "Turn what you're placing. Right click stops"], ["Click", "Open storage, or pick up a pile"], ["Click", "With your hammer out, move something"], ["Middle click", "Hold it to pick an expression, and try a chat"], ["Right click", "Put what's in your hand in storage, or on the ground"],
+	["B", "Build, with your hammer"], ["E", "Craft and see your character, or close what's open"], ["R", "Turn what you're placing. Right click stops"], ["Click", "Open storage, or pick up a pile. Move things with your hammer"], ["Middle click", "Hold it to pick an expression, and try a chat"], ["Right click", "Put what's in your hand in storage, or on the ground"],
 	["F", "Put in storage what it already has. Use a sign or bed"], ["Ctrl", "Click for 10 at once, Shift for 100, or both for 1,000"], ["Shift", "Drag to draw a line, or Ctrl + Shift for an area"], ["Z", "Sleep, from 8:00 pm"],
 	["- +", "Zoom"], ["Tab", "Names"], ["F11", "Full screen and back. Alt + Enter does it too"],
 ]
@@ -35,9 +36,9 @@ func _init(music: Music, sounds: Sounds, ui: UiSize, router: Router) -> void:
 func _show_first() -> void:
 	var rows := [
 		_button([{"icon": "flame"}, {"words": "Keep playing"}], closed.emit, true),
-		Chunky.row([Chunky.label("Music"), MusicRow.new(_music)], 12),
-		Chunky.row([Chunky.label("Sounds"), MusicRow.new(_sounds)], 12),
-		Chunky.row([Chunky.label("UI size"), SizeRow.new(_ui)], 12),
+		Chunky.row([SizeRow.named("Music"), MusicRow.new(_music)], 12),
+		Chunky.row([SizeRow.named("Sounds"), MusicRow.new(_sounds)], 12),
+		Chunky.row([SizeRow.named("UI size"), SizeRow.new(_ui)], 12),
 		_button([{"words": "How to play"}], func(): _show_page("How to play", _keys())),
 	]
 	if Session.is_paused():
@@ -58,7 +59,18 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 static func _keys() -> Control:
-	return Chunky.stack(KEYS.map(func(row): return ChunkyLine.new([{"key": row[0]}, {"words": row[1]}])), 8)
+	# Two to a page's width, or it's taller than a small window.
+	var half := ceili(KEYS.size() / 2.0)
+	return Chunky.row([KEYS.slice(0, half), KEYS.slice(half)].map(func(some):
+		var out := Chunky.stack(some.map(func(row): return Chunky.row([_key(row[0]), Chunky.paragraph(row[1], KEY_WORDS, Brush.WORDS - 1)], 10)), 8)
+		out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		return out), 24)
+
+
+static func _key(words: String) -> Control:
+	var out := ChunkyLine.new([{"key": words}])
+	out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	return out
 
 
 func _show_page(title: String, page: Control) -> void:

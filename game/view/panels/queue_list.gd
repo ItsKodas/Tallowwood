@@ -1,7 +1,7 @@
 class_name QueueList
 extends VBoxContainer
 
-# What's being made and what's next, first at the top. Any of it can go sooner, or be called off. Anything that's made and has
+# What's being made, and under it what's next, two to a line. Any of it can go sooner, or be called off. Anything that's made and has
 # nowhere to go is under it, to take away.
 
 const WIDTH := 244.0
@@ -10,7 +10,10 @@ const WIDTH := 244.0
 var bench := 0
 
 var _none := Chunky.label("Nothing yet", Brush.WORDS - 1, Chunky.FAINT)
-var _rows := Chunky.stack([], 2)
+var _first := Chunky.stack([], 2)
+var _rows := GridContainer.new()
+# Every job's own row, in order.
+var _jobs: Array[Control] = []
 var _ready_words := Chunky.paragraph("", WIDTH - 80.0, Brush.WORDS - 1)
 var _ready_row: Control
 var _shown := []
@@ -19,13 +22,16 @@ var _bar: WorkBar = null
 
 func _init(title: String) -> void:
 	add_theme_constant_override("separation", 4)
+	_rows.columns = 2
+	_rows.add_theme_constant_override("h_separation", 4)
+	_rows.add_theme_constant_override("v_separation", 2)
 	custom_minimum_size.x = WIDTH
 	_ready_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ready_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var take := ChunkyButton.new([{"words": "Take"}], func(): Session.ask("collect", {"id": bench}), true)
 	take.tooltip_text = "Made, but there's no storage near with room"
 	_ready_row = Chunky.row([_ready_words, take], 8)
-	for part in [Chunky.label(title), _none, _rows, _ready_row]:
+	for part in [Chunky.label(title), _none, _first, _rows, _ready_row]:
 		add_child(part)
 
 
@@ -53,22 +59,27 @@ func refresh() -> void:
 	var is_same := now.map(func(job): return job[0]) == _shown.map(func(job): return job[0])
 	_shown = now
 	if not is_same:
-		for row in _rows.get_children():
-			_rows.remove_child(row)
+		for row in _jobs:
+			row.get_parent().remove_child(row)
 			row.queue_free()
+		_jobs.clear()
 		_bar = null
 		for i in jobs.size():
-			_rows.add_child(_row(i, jobs[i].item))
+			_jobs.append(_row(i, jobs[i].item))
+			(_first if i == 0 else _rows).add_child(_jobs[i])
 	for i in jobs.size():
-		var words: PixelLabel = _rows.get_child(i).get_meta("words")
-		words.text = Things.some(jobs[i].item, jobs[i].many * Things.RECIPES[jobs[i].item].gives)
-		_rows.get_child(i).tooltip_text = "%s asked for these" % jobs[i].by
+		var words: PixelLabel = _jobs[i].get_meta("words")
+		var many: int = jobs[i].many * Things.RECIPES[jobs[i].item].gives
+		# There's only room for the number beside the rest, and the picture says what they are.
+		words.text = Things.some(jobs[i].item, many) if i == 0 else str(many)
+		words.tooltip_text = "%s, for %s" % [Things.some(jobs[i].item, many), jobs[i].by]
 
 
 func _row(at: int, item: String) -> Control:
 	var icon := ChunkyLine.new([{"icon": item}])
 	var words := Chunky.label("", Brush.WORDS - 1)
-	words.can_trim = true
+	words.can_trim = at == 0
+	words.mouse_filter = Control.MOUSE_FILTER_STOP
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sooner := IconButton.new("up")
 	sooner.tooltip_text = "Make these sooner"
@@ -79,11 +90,12 @@ func _row(at: int, item: String) -> Control:
 	cancel.pressed.connect(func(): Session.ask("stop_making", {"id": bench, "at": at, "item": item}))
 	for part in [icon, words]:
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var row := Chunky.row([icon, words, sooner, cancel], 4)
+	var row := Chunky.row([icon, words, sooner, cancel], 4 if at == 0 else 1)
 	var out: Control = row
 	if at == 0:
 		_bar = WorkBar.new()
 		out = Chunky.stack([row, _bar], 1)
-	out.mouse_filter = Control.MOUSE_FILTER_STOP
+	else:
+		row.custom_minimum_size.x = (WIDTH - 4.0) / 2.0
 	out.set_meta("words", words)
 	return out

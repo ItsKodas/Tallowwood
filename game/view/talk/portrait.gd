@@ -73,3 +73,7 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and _is_dragging:
 		_is_dragging = event.button_mask & MOUSE_BUTTON_MASK_LEFT != 0
 		figure.rotation.y += event.relative.x * TURN_BY_DRAG
+
+
+func _make_custom_tooltip(for_text: String) -> Object:
+	return Brush.tip(for_text)

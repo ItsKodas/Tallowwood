@@ -134,7 +134,7 @@ func _add_ground() -> void:
 	add_child(node)
 
 
-# Grass along both verges and guide posts with red reflectors, in a stretch that's repeated.
+# Grass along both verges and guide posts with reflectors, in a stretch that's repeated.
 func _add_roadside() -> void:
 	var luck := RandomNumberGenerator.new()
 	luck.seed = 1
@@ -154,8 +154,9 @@ func _add_roadside() -> void:
 			var foot := Vector3(STRETCH * (i + 0.5) / 4.0, 0.0, z)
 			posts.box(foot + Vector3.UP * 0.32, Vector3(0.1, 0.64, 0.1), Paint.POST)
 			# They face the drivers, so from here there's only the edge of each.
+			# Red on their left and white on their right, whichever way they're going.
 			for x in [-0.06, 0.06]:
-				posts.box(foot + Vector3(x, 0.52, 0.0), Vector3(0.04, 0.13, 0.09), Blocks.lamp(Color("d94a3d")))
+				posts.box(foot + Vector3(x, 0.52, 0.0), Vector3(0.04, 0.13, 0.09), Blocks.lamp(Color("d94a3d") if (x < 0.0) == (z < 0.0) else Color("fbf3e2")))
 	for i in 3:
 		var foot := Vector3(STRETCH * (i + 0.2) / 3.0, 0.0, TitleTrains.TRACK + 0.62)
 		posts.box(foot + Vector3.UP * 1.1, Vector3(0.1, 2.2, 0.1), MAST)

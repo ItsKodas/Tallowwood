@@ -4,6 +4,7 @@ extends HBoxContainer
 # How big words and panels are, with a button each way. Only the mouse works it.
 
 const WIDTH := 46.0
+const NAME_WIDTH := 58.0
 
 var _ui: UiSize
 var _smaller := ChunkyButton.new([{"words": "-"}], func(): _ui.step(-1))
@@ -31,3 +32,10 @@ func _look() -> void:
 	_now.text = "%d%%" % _ui.percent()
 	_smaller.disabled = not _ui.can_step(-1)
 	_bigger.disabled = not _ui.can_step(1)
+
+
+# What a row is for, as wide as the others, so everything beside them lines up.
+static func named(words: String) -> PixelLabel:
+	var out := Chunky.label(words)
+	out.at_least = NAME_WIDTH
+	return out

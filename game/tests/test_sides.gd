@@ -55,3 +55,15 @@ func test_customers_come_to_the_front(t):
 	for x in [10, 11]:
 		around.cells[Vector2i(x, 9)] = true
 	t.eq(Plot.beside(shelves, around), {}, "there's no other way to it")
+
+
+func test_something_in_the_way_never_stops_it_going_there(t):
+	start([SAM])
+	clear_land()
+	land.set_person(SAM, {"bar": [{"item": "wood", "count": 60}, {"item": "sticks", "count": 20}] + Bag.empty(7)})
+	land.change({"do": "wild", "cell": Vector2i(20, 9), "what": "gum"})
+	land.stand(SAM, Vector2(22.5, 8.5))
+	t.eq(land.request(SAM, "place", {"what": "shelves", "cell": Vector2i(20, 10), "turn": 0}), "", "a tree in front of half of it")
+	t.eq(land.request(SAM, "place", {"what": "crate", "cell": Vector2i(21, 9), "turn": 0}), "", "and a crate in front of the rest")
+	t.ok(land.request(SAM, "place", {"what": "crate", "cell": Vector2i(20, 10), "turn": 0}) != "", "but never on top of it")
+	t.eq(Plot.beside(land.state.builds.values()[0], land.in_the_way()), {}, "nobody can get to it")

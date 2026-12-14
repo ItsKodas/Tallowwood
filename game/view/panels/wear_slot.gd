@@ -1,7 +1,8 @@
 class_name WearSlot
 extends BaseButton
 
-# One thing I'm wearing or holding, with what it's called underneath. Empty ones are only a word.
+# One thing I'm wearing or have with me, with what it's called underneath. Empty ones are only a word. Only one with a key does
+# anything when it's pressed.
 
 const CELLS := Vector2i(25, 25)
 const BELOW := 16.0
@@ -16,6 +17,7 @@ func _init(caption: String, picture: Texture2D, tip: String, key := "") -> void:
 	_picture = picture
 	_key = key
 	tooltip_text = tip
+	disabled = key == ""
 	focus_mode = Control.FOCUS_NONE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	for changed in [mouse_entered, mouse_exited, resized]:
@@ -37,7 +39,8 @@ func _draw() -> void:
 	var brush := Brush.new(self)
 	var box := Vector2(CELLS) * brush.each
 	var rect := Rect2(Vector2((size.x - box.x) / 2.0, 0.0), box)
-	brush.box(rect, ChunkyButton.LIT if is_hovered() else PlainLook.FIELD, Brush.LIGHT if is_hovered() else PlainLook.FAINT.darkened(0.35))
+	var is_lit := is_hovered() and not disabled
+	brush.box(rect, ChunkyButton.LIT if is_lit else PlainLook.FIELD, Brush.LIGHT if is_lit else PlainLook.FAINT.darkened(0.35))
 	if _picture != null:
 		brush.picture(_picture, rect.get_center() - _picture.get_size() * brush.each / 2.0)
 	if _key != "":

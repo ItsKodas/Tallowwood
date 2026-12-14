@@ -12,6 +12,7 @@ signal turned
 const MARGIN := 12.0
 const FACE := Vector2(214.0, 262.0)
 const BOARD_HIGH := 148.0
+const TAG_HIGH := 26.0
 const MOST_WIDE := 1120.0
 # How much of them is in front of the board's ends.
 const OVERLAP := 34.0
@@ -21,6 +22,7 @@ const WORDS := Brush.WORDS + 4
 const QUIET := Color(0.56, 0.53, 0.66)
 const RISES_IN := 0.22
 const LEANS := 12.0
+const PRACTICE := "Practice chat"
 
 var _left: Array = []
 var _line := {}
@@ -109,6 +111,11 @@ func _place() -> void:
 	_choices.size.x = _board.size.x - (OVERLAP + 14.0) * 2.0
 
 
+# With whoever's name is on it.
+func top_of_board() -> float:
+	return _board.position.y - TAG_HIGH
+
+
 func _draw_board() -> void:
 	var brush := Brush.new(_board)
 	brush.box(Rect2(Vector2.ZERO, _board.size))
@@ -118,6 +125,8 @@ func _draw_board() -> void:
 	var at := Vector2(_board.size.x - tag.x - OVERLAP if is_mine else OVERLAP, -tag.y * 0.62)
 	brush.box(Rect2(at, tag), PlainLook.HIGHLIGHT, Brush.DARK)
 	brush.words(name, at + tag / 2.0, Brush.WORDS + 1, Brush.DARK)
+	# Nobody's really here yet, so it can't be mistaken for a sale.
+	brush.words(PRACTICE, Vector2(_board.size.x / 2.0, 12.0), Brush.WORDS - 1, PlainLook.FAINT)
 	if not _line.has("says"):
 		return
 	var room := Vector2(OVERLAP + 16.0, 26.0)

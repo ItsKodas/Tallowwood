@@ -26,6 +26,7 @@ const HALF_AT := 7.0
 const GONE_AT := 34.0
 # Each one a little higher or lower.
 const UNEVEN := 0.04
+const MOST_GAIN := 1.6
 const LOOPS_FADE := 3.5
 
 # The one that's playing, for whatever has no other way to ask.
@@ -177,10 +178,15 @@ func _place(player: AudioStreamPlayer2D, at: Variant) -> void:
 	player.position = Vector2(clampf(spot.x, -middle.x, middle.x * 3.0), middle.y)
 
 
+# The middle of the slider is how they were made. They're already close to as loud as a PC goes, so the top isn't much more.
+func bus_gain() -> float:
+	return gain() * 4.0 if volume <= 0.5 or muted else lerpf(1.0, MOST_GAIN, (volume - 0.5) * 2.0)
+
+
 func _apply() -> void:
 	var bus := AudioServer.get_bus_index(BUS)
 	if bus >= 0:
-		AudioServer.set_bus_volume_db(bus, to_db(gain() * 4.0))
+		AudioServer.set_bus_volume_db(bus, to_db(bus_gain()))
 		AudioServer.set_bus_mute(bus, gain() == 0.0)
 	super()
 

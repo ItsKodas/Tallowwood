@@ -12,6 +12,10 @@ const MOWN := ["grass", "weeds", "flowers"]
 const BROKEN := ["rock", "boulder"]
 # What's heard while each of these is made, and how many seconds apart.
 const MAKING := {"planks": ["saw", 0.62], "bricks": ["chisel", 0.48], "wood": ["mallet", 0.55], "sticks": ["break_stick", 0.8], "gravel": ["crush", 0.62]}
+# After this many of those in a row they're quieter, and further apart.
+const LOUD_STROKES := 5
+const QUIET_STROKE := 0.4
+const QUIET_EVERY := 1.7
 const ON_PATHS := {"gravel_path": "step_gravel", "stone_path": "step_stone", "deck": "step_boards", "timber_floor": "step_boards", "stone_floor": "step_stone"}
 # The sum of these is how much quieter other people's boots are, so a crowd isn't a stampede.
 const MY_BOOTS := 0.75
@@ -39,6 +43,7 @@ var _houses: Houses
 var _luck := RandomNumberGenerator.new()
 var _steps := {}
 var _until_stroke := {}
+var _strokes := {}
 var _until_call := {}
 var _doing := {}
 var _asleep := {}
@@ -57,7 +62,7 @@ func _init(sounds: Sounds, folks: Folks, highway: Highway, houses: Houses, build
 
 
 func clear() -> void:
-	for list in [_steps, _until_stroke, _doing, _asleep]:
+	for list in [_steps, _until_stroke, _strokes, _doing, _asleep]:
 		list.clear()
 
 
@@ -116,7 +121,7 @@ func hear(news: Dictionary) -> void:
 			if news.name != Session.me:
 				_sounds.play("knock")
 		"went":
-			_sounds.play("door_close", 0.7)
+			_sounds.play("car_door", 0.5)
 		"person":
 			var is_asleep: bool = state.people[news.name].asleep
 			if _asleep.get(news.name, is_asleep) != is_asleep and _folks.places().has(news.name):
@@ -174,6 +179,7 @@ func _hear_work(seconds: float) -> void:
 	for who in _until_stroke.keys():
 		if not state.work.has(who):
 			_until_stroke.erase(who)
+			_strokes.erase(who)
 	for who in state.work:
 		if not Making.is_going(state, who):
 			continue
@@ -183,7 +189,12 @@ func _hear_work(seconds: float) -> void:
 			continue
 		var how: Array = MAKING.get(state.work[who].jobs[0].item, ["mallet", 0.6])
 		_until_stroke[who] = how[1] * _luck.randf_range(0.85, 1.2)
-		_sounds.play_at(how[0], at, 0.9)
+		# Once everyone's heard it start, it's only there if you listen for it.
+		_strokes[who] = _strokes.get(who, 0) + 1
+		var is_settled: bool = _strokes[who] > LOUD_STROKES
+		if is_settled:
+			_until_stroke[who] *= QUIET_EVERY
+		_sounds.play_at(how[0], at, 0.9 * (QUIET_STROKE if is_settled else 1.0))
 
 
 func _work_at(who: Variant) -> Variant:
@@ -210,7 +221,7 @@ func _hear_road() -> void:
 		var is_big: bool = one.kind in BIG
 		# Big ones sit there ticking over. Everyone else turns theirs off.
 		if is_big or one.doing != Traffic.PARKED:
-			var pull := 0.75 + 0.25 * pace if one.doing != Traffic.LEAVING else 1.0
+			var pull := 0.45 + 0.55 * pace if one.doing != Traffic.LEAVING else 1.0
 			_sounds.keep("engine %d" % one.id, "engine_truck" if is_big else "engine_ute", loud * pull * (0.85 if is_big else 0.7), (0.62 + 0.45 * pace) * one.own * bend, one.at)
 		_sounds.keep("tyres %d" % one.id, "tyres", loud * pace * 0.6, (0.7 + 0.3 * pace) * bend, one.at)
 
@@ -243,7 +254,7 @@ func _hear_bush(seconds: float, hour: float) -> void:
 
 static func bush_at(hour: float) -> Dictionary:
 	var evening := smoothstep(17.5, 19.5, hour) if hour > 12.0 else 1.0 - smoothstep(4.5, 6.0, hour)
-	return {"leaves": 1.0, "crickets": evening, "cicadas": smoothstep(8.5, 11.5, hour) * (1.0 - smoothstep(18.0, 19.3, hour))}
+	return {"leaves": 1.0, "crickets": evening * 2.0, "cicadas": smoothstep(8.5, 11.5, hour) * (1.0 - smoothstep(18.0, 19.3, hour)) * 2.0}
 
 
 # Also from before midnight to after it.

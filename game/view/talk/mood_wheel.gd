@@ -6,8 +6,8 @@ extends Control
 signal picked(mood: String)
 signal pointed(mood: String)
 
-const ACROSS := Vector2(232.0, 168.0)
-const CELL := Vector2(96.0, 92.0)
+const ACROSS := Vector2(244.0, 184.0)
+const CELL := Vector2(104.0, 108.0)
 # This near the middle picks nothing.
 const NOTHING_WITHIN := 46.0
 const BIGGER := 1.16
@@ -59,7 +59,7 @@ func _draw() -> void:
 		var rect := Rect2(middle - cell / 2.0, cell)
 		brush.box(rect, PlainLook.HIGHLIGHT if is_chosen else Brush.DARK, Brush.DARK if is_chosen else Brush.LIGHT)
 		var texture: Texture2D = _shots[mood].get_texture()
-		var each := maxf(floorf((cell.y - 30.0) * Brush.screen_scale() / texture.get_height()), 1.0) / Brush.screen_scale()
+		var each := maxf(floorf((cell.y - 26.0) * Brush.screen_scale() / texture.get_height()), 1.0) / Brush.screen_scale()
 		var seen := texture.get_size() * each
 		draw_texture_rect(texture, Rect2(Brush.snapped_on(self, Vector2(middle.x - seen.x / 2.0, rect.position.y + 6.0)), seen), false)
 		brush.words(Moods.ALL[mood].name, Vector2(middle.x, rect.end.y - 12.0), Brush.WORDS - 1, Brush.DARK if is_chosen else Brush.LIGHT)
