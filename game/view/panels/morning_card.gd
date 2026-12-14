@@ -8,13 +8,14 @@ signal closed
 const WIDTH := 380.0
 
 
-func _init(report: Dictionary) -> void:
+# sore_until is when my back stops hurting.
+func _init(report: Dictionary, sore_until := 0.0) -> void:
 	var rows := [Chunky.label("Day %d is done" % report.day, Chunky.TITLE)]
 	for item in report.sold:
 		var line: Dictionary = report.sold[item]
 		rows.append(_line([{"icon": item}, {"words": "%d %s" % [line.many, Things.ITEMS[item].on_sign.to_lower()]}], "$%d" % line.paid))
 	rows.append(_line([{"icon": "coin"}, {"words": "Profit"}], "$%d" % report.profit, Chunky.TITLE))
-	for note in notes(report):
+	for note in notes(report) + ([sore_words(sore_until)] if sore_until > Day.STARTS else []):
 		rows.append(Chunky.paragraph(note, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
 	var go := ChunkyButton.new([{"icon": "sun"}, {"words": "Start day %d" % (report.day + 1)}], func(): closed.emit(), true)
 	go.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -37,10 +38,16 @@ static func notes(report: Dictionary) -> Array:
 	if not gathered.is_empty():
 		out.append("Gathered %s." % ", ".join(gathered))
 	if not report.passed_out.is_empty():
-		out.append("%s stayed up too late and passed out. Sore backs work slower today." % " and ".join(report.passed_out))
+		out.append("%s stayed up too late and passed out." % " and ".join(report.passed_out))
 	if not report.get("stored_for", []).is_empty():
 		out.append("%s went home, so what they carried is in storage." % " and ".join(report.stored_for))
 	return out
+
+
+static func sore_words(until: float) -> String:
+	if until >= Day.SORE_ALL_DAY:
+		return "Your back's sore all day, so your tools are slower."
+	return "Your back's sore until %s, so your tools are slower. A bed fixes that." % Day.words(until)
 
 
 static func _line(parts: Array, amount: String, size_of_words := Brush.WORDS) -> Control:

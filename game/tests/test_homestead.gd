@@ -222,7 +222,7 @@ func test_the_night_ends_when_everyone_sleeps(t):
 
 
 func test_a_bed_is_better(t):
-	start([SAM, JO])
+	start([SAM, JO, "Al"])
 	clear_land()
 	var id := build(SAM, "bed", Vector2i(24, 5))
 	land.state.hour = 21.0
@@ -231,7 +231,7 @@ func test_a_bed_is_better(t):
 	land.state.hour = Day.PASS_OUT - 0.001
 	land.tick(1.0)
 	t.eq([land.state.people[SAM].sore_until, land.state.people[JO].sore_until], [0.0, Day.SORE_ALL_DAY], "Jo passed out")
-	t.eq(land.state.report.passed_out, [JO], "")
+	t.eq(land.state.report.passed_out, [JO, "Al"], "")
 
 
 func test_land_grows_back_away_from_what_is_built(t):
@@ -286,6 +286,10 @@ func test_the_hotbar_never_locks_before_the_first_crate(t):
 		for hit in Things.WILD.log.hits:
 			swing(SAM, 0, [cells[0]])
 	t.eq(bar_count(SAM, "wood"), 6, "still room for wood")
+	grow(cells[0], "gum")
+	for hit in Things.WILD.gum.hits:
+		swing(SAM, 0, [cells[0]])
+	t.eq(bar_count(SAM, "wood"), 10, "and for a whole tree, sticks and all")
 	grow(cells[0], "")
 	var crate := build(SAM, "crate", Vector2i(24, 6))
 	t.ok(crate != 0, "so there can be a crate")
@@ -354,3 +358,12 @@ func test_leaving_and_coming_back_late_is_still_staying_up(t):
 	land.tick(0.1)
 	t.eq(land.state.report.passed_out, [SAM, JO, "Al"], "")
 	t.eq(land.state.people["Di"].sore_until, 0.0, "and sleeping's never worse")
+
+
+func test_nobody_is_sore_for_a_night_the_others_hurried(t):
+	start([SAM, JO])
+	land.state.hour = Day.PASS_OUT - 0.05
+	land.request(SAM, "lie_down", {"bed": 0})
+	land.tick(1.0)
+	t.eq(land.state.report.passed_out, [JO], "")
+	t.eq([land.state.people[SAM].sore_until, land.state.people[JO].sore_until], [Day.SORE_AFTER_GROUND, 0.0], "")

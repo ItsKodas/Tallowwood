@@ -23,6 +23,7 @@ const NIGHT_SECONDS := 2.2
 const HURRY := 6.0
 # Places something may come up each night. Trees and rocks only do at the back, so what's cleared by the road stays clear.
 const GROWS_BACK := 40
+const MORE_EACH := 0.4
 const TREES_GROW_BEYOND := 12
 const GROWS_AWAY_FROM_BUILDS := 2
 const SAPLING_GROWS := 0.5
@@ -241,7 +242,9 @@ func _hit(name: String, cell: Vector2i, is_first: bool) -> String:
 	var bar: Array = state.people[name].bar.duplicate(true)
 	if not Bag.fits(bar, kind.gives):
 		return NO_ROOM
-	if not has_storage(state) and kind.gives.keys().any(func(item): return Bag.count(bar, item) + kind.gives[item] > Things.STACK):
+	# Things that only give sticks stop at half, because every tree gives some too.
+	var most := Things.STACK if kind.gives.keys() != ["sticks"] else Things.STACK / 2
+	if not has_storage(state) and kind.gives.keys().any(func(item): return Bag.count(bar, item) + kind.gives[item] > most):
 		return ONE_STACK
 	for item in kind.gives:
 		Bag.put(bar, item, kind.gives[item])
@@ -540,6 +543,7 @@ func end_day() -> void:
 	traffic.clear()
 	_asleep_for = 0.0
 	var passed_out := []
+	var is_rushed := is_hurrying(state)
 	for name in people_here():
 		var person: Dictionary = state.people[name]
 		var is_out: bool = not person.asleep and not _came_late.has(name)
@@ -548,7 +552,8 @@ func end_day() -> void:
 		var sore := Day.SORE_ALL_DAY if is_out else 0.0 if not person.asleep else Day.SORE_AFTER_GROUND
 		if state.builds.has(person.bed):
 			sore = Things.BUILDS[state.builds[person.bed].what].get("sore_until", 0.0)
-		if _came_late.has(name):
+		# Nor does anyone who was rushed, because the others went to bed.
+		if _came_late.has(name) or is_out and is_rushed:
 			sore = 0.0
 		_set_person(name, {"asleep": false, "bed": 0, "sore_until": sore})
 	_came_late.clear()
@@ -600,16 +605,22 @@ func _grow_overnight() -> void:
 	for cell in state.wild.keys():
 		if state.wild[cell] == "sapling" and not taken.has(cell) and _luck.randf() < SAPLING_GROWS:
 			change({"do": "wild", "cell": cell, "what": "gum" if _luck.randf() < 0.6 else "wattle"})
-	for i in GROWS_BACK:
+	for i in roundi(GROWS_BACK * more_hands()):
 		var cell := Vector2i(_luck.randi_range(0, Plot.SIZE.x - 1), _luck.randi_range(0, Plot.SIZE.y - 1))
 		if not taken.has(cell) and not state.wild.has(cell):
 			change({"do": "wild", "cell": cell, "what": _what_comes_up(cell, _luck.randf())})
 
 
+# How much more comes up and is bought with more friends here, so there's enough for all of them.
+func more_hands() -> float:
+	return 1.0 + MORE_EACH * maxi(people_here().size() - 1, 0)
+
+
 static func _what_comes_up(cell: Vector2i, roll: float) -> String:
-	if cell.y >= TREES_GROW_BEYOND and roll < 0.4:
-		return "sapling" if roll < 0.32 else "rock" if roll < 0.38 else "boulder"
-	return "grass" if roll < 0.7 else "weeds" if roll < 0.85 else "flowers"
+	if cell.y >= TREES_GROW_BEYOND and roll < 0.7:
+		return "sapling" if roll < 0.6 else "rock" if roll < 0.67 else "boulder"
+	var small := fmod(roll * 7.0, 1.0)
+	return "grass" if small < 0.55 else "weeds" if small < 0.8 else "flowers"
 
 
 # Everything a save needs. Vehicles and whoever's shopping just drive on.

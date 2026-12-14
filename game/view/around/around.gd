@@ -5,6 +5,7 @@ extends Control
 
 const STRUGGLING := "Connection's struggling."
 const NOT_KEPT := "The game can't save on this PC. Check the disk isn't full. It'll keep trying."
+const HURRYING := "%s asleep, so the night's going faster."
 const KEPT_AGAIN := "Saving's working again."
 # For a line that stays up as long as it's said again.
 const A_MOMENT := 0.3
@@ -117,7 +118,7 @@ func _make(wanted: String) -> Control:
 			out.back_pressed.connect(_back_to_title)
 			return out
 		"morning":
-			var card := MorningCard.new(Session.state.report)
+			var card := MorningCard.new(Session.state.report, Session.state.people[Session.me].sore_until)
 			card.closed.connect(_swap.bind(""))
 			return card
 	return null
@@ -128,6 +129,9 @@ func _process(_delta: float) -> void:
 		news.say(STRUGGLING, A_MOMENT)
 	if not _is_kept and Session.is_in():
 		news.say(NOT_KEPT, A_MOMENT)
+	if Session.is_in() and Homestead.is_hurrying(Session.state) and not Session.state.people[Session.me].asleep:
+		var asleep: Array = Session.people_here().filter(func(name): return Session.state.people[name].asleep)
+		news.say(HURRYING % ("%s's" % asleep[0] if asleep.size() == 1 else "%d of you are" % asleep.size()), A_MOMENT)
 	news.beside = _main.hud.corner().end.x if Session.is_in() else 0.0
 	for card in [screen, _menu]:
 		if card is ChunkyPanel:
