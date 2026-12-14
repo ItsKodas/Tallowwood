@@ -137,7 +137,8 @@ func test_cancelling_as_many_as_there_is_room_for(t):
 func test_what_the_absent_were_making_is_for_everyone(t):
 	begin({"stone": 40})
 	make("gravel", 20)
-	rack()
+	for x in [30, 33, 36]:
+		land.change({"do": "build", "id": land.state.next_id, "build": {"what": "shelves", "cell": Vector2i(x, 12), "turn": 0, "left": 0, "slots": Bag.empty(8)}})
 	land.set_person(SAM, {"bar": range(Things.BAR).map(func(_i): return {"item": "flowers", "count": Things.STACK})})
 	land.go_away(SAM)
 	t.ok(land.state.work.has(SAM), "they'd no room to take it with them")

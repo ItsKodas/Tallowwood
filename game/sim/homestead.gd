@@ -862,7 +862,8 @@ func _look_after_the_absent() -> Array:
 					Bag.pour(bar, i, slots, bar[i].count)
 			if slots != build.slots:
 				set_build(id, {"slots": slots})
-		if bar != person.bar or making.store_for(name):
+		var were_making := making.store_for(name)
+		if bar != person.bar or were_making:
 			out.append(name)
 		if bar != person.bar or person.sore_until > 0.0:
 			set_person(name, {"bar": bar, "sore_until": 0.0})
