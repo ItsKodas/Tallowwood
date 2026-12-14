@@ -337,7 +337,11 @@ func _show_mark() -> void:
 		_edge.visible = true
 		_edge.mesh = drawn.mesh
 		_edge.transform = drawn.stands
-		_edge.material_override.set_shader_parameter("me", Vector3(_folks.spot.x, 0.7, _folks.spot.y))
+		# Only trees go thin. Nothing else has a height to speak of.
+		var thins: Dictionary = WildLook.THINS.get(Session.state.wild.get(target.cell, ""), {})
+		_edge.material_override.set_shader_parameter("me", Vector3(_folks.spot.x, 0.7, _folks.spot.y) if not thins.is_empty() else Vector3.DOWN * 1000.0)
+		for field in thins:
+			_edge.material_override.set_shader_parameter(field, thins[field])
 		return
 	var rect := Plot.area(Session.state.builds[target.id]) if target.has("id") and Session.state.builds.has(target.id) else Rect2i(target.get("cell", Vector2i.ZERO), Vector2i.ONE)
 	_put_mark(rect, MARK)

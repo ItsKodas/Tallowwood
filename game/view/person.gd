@@ -72,7 +72,7 @@ func wear(look: Dictionary, shirt: Variant = null) -> void:
 		_arms[i].mesh = Blocks.keep("arm %s" % [[look.gender, look.skin, look.top, color]], _make_arm.bind(look, color))
 		_legs[i].mesh = Blocks.keep("leg %s" % [[i, look.gender, look.skin, look.pants, look.pants_color]], _make_leg.bind(look, [-1.0, 1.0][i]))
 	for part in [_torso, _held, _tool] + _arms + _legs:
-		part.material_overlay = Blocks.covered(color)
+		part.material_overlay = Blocks.covered()
 
 
 # The map's y is z here. Facing is an angle on the map.

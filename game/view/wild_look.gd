@@ -14,11 +14,12 @@ const WEED_LEAVES := [Color("6f9a55"), Color("5a8650")]
 const THISTLE := Color("a65fb0")
 # These are too thin to have a dark line or a shadow.
 const FINE := ["grass", "weeds", "flowers"]
-const TREES := ["gum", "wattle", "bush"]
+# What goes thin when it covers me: how tall, and how far its leaves reach. See thin.gdshaderinc.
+const THINS := {"gum": {"high": 3.1, "wide": 1.9}, "wattle": {"high": 1.7, "wide": 1.3}}
 
 
 static func material(what: String) -> Material:
-	return Blocks.fine() if what in FINE else Blocks.tree() if what in TREES else Blocks.matte()
+	return Blocks.fine() if what in FINE else Blocks.tree(what) if THINS.has(what) else Blocks.matte()
 
 
 static func mesh(what: String, variant: int) -> Mesh:

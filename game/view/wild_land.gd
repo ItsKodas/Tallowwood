@@ -111,7 +111,8 @@ func chips(cell: Vector2i, what: String) -> void:
 
 func step(seconds: float, me: Vector2) -> void:
 	_remake()
-	Blocks.tree().set_shader_parameter("me", Vector3(me.x, 0.7, me.y))
+	for what in WildLook.THINS:
+		Blocks.tree(what).set_shader_parameter("me", Vector3(me.x, 0.7, me.y))
 	for cell in _shaking.keys():
 		_shaking[cell] -= seconds
 		var left: float = maxf(_shaking[cell], 0.0) / SHAKE_SECONDS

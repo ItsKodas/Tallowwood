@@ -1,23 +1,23 @@
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, depth_test_inverted, shadows_disabled, fog_disabled;
+render_mode diffuse_lambert, specular_disabled, blend_mix, depth_draw_always, shadows_disabled;
 stencil_mode read, compare_not_equal, 1;
 
-// Someone behind a pot, a tree or a truck: every other pixel, in the color of their shirt.
-uniform vec3 shirt : source_color;
+// Someone behind a tree, a crate or a truck: their own colors, in shade, over whatever covers them.
+uniform float lift = 0.13;
+uniform vec3 shade : source_color = vec3(0.17, 0.27, 0.25);
+uniform float shaded = 0.42;
 
-// The pattern is stuck to the ground, so it doesn't crawl when the camera moves.
-varying flat vec2 ground;
+// Far enough towards the camera to be in front of anything, and the same for every part, so they still cover each other.
+const float NEARER = 9.0;
 
 void vertex() {
-	vec4 middle = PROJECTION_MATRIX * VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
-	ground = round((middle.xy / middle.w * 0.5 + 0.5) * VIEWPORT_SIZE);
+	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
+	POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0) + vec4(0.0, 0.0, NEARER, 0.0));
 }
 
 void fragment() {
-	vec2 at = floor(FRAGCOORD.xy) - ground;
-	if (mod(at.x + at.y, 2.0) > 0.5) {
-		discard;
-	}
-	ALBEDO = shirt;
+	ALBEDO = mix(COLOR.rgb, shade, shaded);
 	ALPHA = 1.0;
+	ROUGHNESS = 1.0;
+	EMISSION = ALBEDO * lift;
 }

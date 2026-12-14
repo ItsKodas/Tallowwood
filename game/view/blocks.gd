@@ -36,13 +36,13 @@ static func person() -> ShaderMaterial:
 
 
 # Goes over a person, to show the parts of them that something covers.
-static func covered(shirt: Color) -> ShaderMaterial:
-	return keep("covered %s" % shirt, _covered.bind(shirt))
+static func covered() -> ShaderMaterial:
+	return keep("covered", _covered)
 
 
-# For trees and bushes. Leaves between me and the camera are left out.
-static func tree() -> ShaderMaterial:
-	return keep("tree", _shaded.bind(preload("res://view/tree.gdshader")))
+# For trees, whose tops go thin when they cover me. what is one of WildLook.THINS.
+static func tree(what: String) -> ShaderMaterial:
+	return keep("tree " + what, _tree.bind(what))
 
 
 # For grass, wires and bulbs: too thin to have a dark line drawn around them.
@@ -57,7 +57,7 @@ static func bright() -> StandardMaterial3D:
 
 # How bright every lamp and window is, from 0 to 1.
 static func light_lamps(brightness: float) -> void:
-	for material in [matte(), vivid(), person(), fine(), tree()]:
+	for material in [matte(), vivid(), person(), fine()] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("lamps", brightness)
 
 
@@ -68,10 +68,15 @@ static func _shaded(shader: Shader, lift := 0.13) -> ShaderMaterial:
 	return out
 
 
-static func _covered(shirt: Color) -> ShaderMaterial:
-	var out := ShaderMaterial.new()
-	out.shader = preload("res://view/covered.gdshader")
-	out.set_shader_parameter("shirt", shirt)
+static func _tree(what: String) -> ShaderMaterial:
+	var out := _shaded(preload("res://view/tree.gdshader"))
+	for field in WildLook.THINS[what]:
+		out.set_shader_parameter(field, WildLook.THINS[what][field])
+	return out
+
+
+static func _covered() -> ShaderMaterial:
+	var out := _shaded(preload("res://view/covered.gdshader"), VIVID)
 	# After the dark outlines and before fire and smoke.
 	out.render_priority = Material.RENDER_PRIORITY_MIN + 1
 	return out
