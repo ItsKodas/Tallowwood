@@ -13,13 +13,19 @@ const MOST_LIGHTS := 12
 var _builds := {}
 # {id: {node, shape, inside, build, joins, pop, lights}}
 var _drawn := {}
+# Fences and walls by where they stand: {cell: id}.
+var _joined := {}
 
 
 func show_all(builds: Dictionary) -> void:
 	for one in _drawn.values():
 		one.node.queue_free()
 	_drawn.clear()
+	_joined.clear()
 	_builds = builds
+	for id in builds:
+		if builds[id].what in BuildLook.JOINED:
+			_joined[builds[id].cell] = id
 	for id in builds:
 		change(id)
 
@@ -31,10 +37,13 @@ func change(id: int) -> void:
 		if _drawn.has(id):
 			_drawn[id].node.queue_free()
 			_drawn.erase(id)
+			_joined.erase(before.cell)
 			_join_up_around(before)
 		return
 	var build: Dictionary = _builds[id]
 	if before.is_empty():
+		if build.what in BuildLook.JOINED:
+			_joined[build.cell] = id
 		_drawn[id] = _make(build)
 		_join_up_around(build)
 	var one: Dictionary = _drawn[id]
@@ -80,11 +89,11 @@ static func _far(one: Dictionary, me: Vector2) -> float:
 
 
 # Which of its neighbours it meets: JOINS added up, as seen from the build before it's turned.
-static func joins(builds: Dictionary, build: Dictionary) -> int:
+func joins(build: Dictionary) -> int:
 	var out := 0
 	if build.what in BuildLook.JOINED:
 		for side in BuildLook.JOINS:
-			if builds.values().any(func(other): return other.what == build.what and other.cell == build.cell + side):
+			if _joined.has(build.cell + side) and _builds[_joined[build.cell + side]].what == build.what:
 				out += BuildLook.JOINS[side]
 	return out
 
@@ -93,7 +102,7 @@ func _make(build: Dictionary) -> Dictionary:
 	var node := Node3D.new()
 	var shape := MeshInstance3D.new()
 	var inside := MeshInstance3D.new()
-	var stakes := _stakes(build).node()
+	var stakes := _stakes(build).node() if Things.BUILDS[build.what].hits > 0 else MeshInstance3D.new()
 	node.transform = BuildLook.standing(build.what, build.cell, build.turn)
 	for part in [shape, inside, stakes]:
 		node.add_child(part)
@@ -128,7 +137,7 @@ func _show_progress(one: Dictionary) -> void:
 	var build: Dictionary = one.build
 	var hits: int = Things.BUILDS[build.what].hits
 	var is_done: bool = build.left <= 0
-	one.joins = joins(_builds, build)
+	one.joins = joins(build)
 	one.shape.mesh = BuildLook.mesh(build.what, one.joins)
 	# Joined pieces already point the right way.
 	one.node.rotation.y = 0.0 if one.joins != 0 else -build.turn * PI / 2.0
@@ -140,9 +149,10 @@ func _show_progress(one: Dictionary) -> void:
 func _join_up_around(build: Dictionary) -> void:
 	if not build.what in BuildLook.JOINED:
 		return
-	for one in _drawn.values():
-		if one.build.what == build.what and (one.build.cell - build.cell).length_squared() == 1:
-			_show_progress(one)
+	for side in BuildLook.JOINS:
+		var beside: int = _joined.get(build.cell + side, 0)
+		if _drawn.has(beside) and _drawn[beside].build.what == build.what:
+			_show_progress(_drawn[beside])
 
 
 # String round the corners, so it's plain that it isn't finished.

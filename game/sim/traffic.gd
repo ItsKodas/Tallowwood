@@ -19,6 +19,8 @@ const SPOTS := [0.0, 8.0, -8.0, 16.0]
 const LAYBY_GAP := 4.0
 const IN_A_HURRY := 0.6
 const WANTS := 2
+# How much more each driver buys for every friend who's here, so more hands earn more.
+const MORE_EACH := 0.4
 const WALK := 2.1
 const SHOP_SECONDS := 1.4
 const DOOR := -0.5
@@ -78,7 +80,7 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 	var vehicle := {
 		"id": _next_id, "kind": kind if kind != "" else KINDS[_luck.randi() % KINDS.size()], "x": Plot.SIZE.x + BEYOND if near else -BEYOND,
 		"y": Plot.NEAR_LANE if near else Plot.FAR_LANE, "way": -1 if near else 1, "speed": CRUISE, "cruise": CRUISE * _luck.randf_range(0.85, 1.1),
-		"doing": DRIVING, "spot": 0.0, "wants": wanted, "many": _luck.randi_range(2, 6),
+		"doing": DRIVING, "spot": 0.0, "wants": wanted, "many": roundi(_luck.randi_range(2, 6) * (1.0 + MORE_EACH * (_home().people_here().size() - 1))),
 	}
 	_next_id += 1
 	vehicles.append(vehicle)

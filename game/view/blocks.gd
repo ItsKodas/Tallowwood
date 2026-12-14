@@ -25,7 +25,7 @@ static func matte() -> ShaderMaterial:
 	return keep("matte", _shaded.bind(preload("res://view/block.gdshader")))
 
 
-# For food, plates and anything else people carry, so it stands out even with the light behind it.
+# For goods and anything else people carry, so it stands out even with the light behind it.
 static func vivid() -> ShaderMaterial:
 	return keep("vivid", _shaded.bind(preload("res://view/block.gdshader"), VIVID))
 
@@ -147,7 +147,7 @@ static func _round(ring: Array, at: Vector3) -> Array:
 		func(spot): return middle + Vector3(spot.x * ring[1], 0.0, spot.y * ring[2]))
 
 
-# A rounded lump: leaves, food, hats.
+# A rounded lump: leaves, stones, hats.
 func lump(middle: Vector3, size: Vector3, color: Color, sides := 7) -> Blocks:
 	var rings := [[-0.5, 0.45], [-0.2, 0.95], [0.18, 0.9], [0.5, 0.4]]
 	for ring in 3:

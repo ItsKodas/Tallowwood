@@ -6,7 +6,6 @@ extends RefCounted
 const TOKEN_FILE := "token"
 const TOKEN_BYTES := 16
 const NEW := ".new"
-const OLD := ".old"
 const LENGTH_BYTES := 4
 
 
@@ -44,22 +43,6 @@ static func read(path: String) -> Dictionary:
 		return {}
 	var what: Variant = FileAccess.open(whole, FileAccess.READ).get_var()
 	return what if typeof(what) == TYPE_DICTIONARY else {}
-
-
-# Whether or not it can be read.
-static func is_there(path: String) -> bool:
-	return FileAccess.file_exists(path) or FileAccess.file_exists(path + NEW)
-
-
-# Keeps a file but stops offering it.
-static func set_aside(path: String) -> Error:
-	keep_only_copy(path)
-	var error := OK
-	if FileAccess.file_exists(path + NEW):
-		error = DirAccess.remove_absolute(path + NEW)
-	if error == OK and FileAccess.file_exists(path):
-		error = DirAccess.rename_absolute(path, path + OLD)
-	return error
 
 
 # store_var writes how long the rest is, then the rest.

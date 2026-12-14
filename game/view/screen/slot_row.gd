@@ -94,11 +94,13 @@ func _draw() -> void:
 	for i in slots.size():
 		var rect := rect_of(i)
 		brush.box(rect, ChunkyButton.LIT if i == _under else Brush.DARK, PlainLook.HIGHLIGHT if i == chosen else Brush.LIGHT if i == _under else PlainLook.FAINT.darkened(0.35))
+		if slots[i] != null:
+			brush.picture(Icons.texture(slots[i].item), rect.position + Vector2.ONE * (CELL - ICON) / 2.0 * brush.each)
+		# On top, so a picture never hides part of it.
 		if has_numbers:
 			brush.words(str(i + 1), rect.position + Vector2(4.0, 5.0) * brush.each, Brush.WORDS - 4, Chunky.FAINT)
 		if slots[i] == null:
 			continue
-		brush.picture(Icons.texture(slots[i].item), rect.position + Vector2.ONE * (CELL - ICON) / 2.0 * brush.each)
 		if not Things.is_a_tool(slots[i].item):
 			var text := str(slots[i].count)
 			var wide := Brush.words_size(text).x

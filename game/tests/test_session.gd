@@ -41,10 +41,13 @@ func pc(owner: String) -> Node:
 	session.folder = FOLDER + owner + "/"
 	DirAccess.make_dir_recursive_absolute(session.folder)
 	_sessions.append(session)
-	var seen := {"why": [], "lost": 0, "answers": [], "traffic": 0}
+	var seen := {"why": [], "lost": 0, "answers": [], "traffic": 0, "places": {}, "was_on_purpose": null}
 	_seen[session] = seen
 	session.could_not_join.connect(func(why): seen.why.append(why))
-	session.lost_host.connect(func(_was_on_purpose): seen.lost += 1)
+	session.lost_host.connect(func(was_on_purpose):
+		seen.lost += 1
+		seen.was_on_purpose = was_on_purpose)
+	session.player_moved.connect(func(player, place): seen.places[player] = place)
 	session.answered.connect(func(_action, why): seen.answers.append(why))
 	session.traffic_moved.connect(func(_traffic): seen.traffic += 1)
 	return session
@@ -99,7 +102,7 @@ func test_a_friend_can_do_everything_the_host_can(t):
 	var cell := Vector2i(spot.floor()) + Vector2i(0, 2)
 	set_up(sam, cell, "wattle")
 	jo.move(spot, 0.0, "axe", "axe")
-	for i in 3:
+	for i in Things.WILD.wattle.hits:
 		run(0.5)
 		jo.ask("swing", {"slot": 0, "cells": [cell]})
 	run(0.6)
@@ -136,7 +139,7 @@ func test_a_save_is_everyones(t):
 	sam.world.change({"do": "money", "money": 123})
 	sam.leave()
 	run(1.0)
-	t.eq([_seen[jo].lost, jo.is_in()], [1, false], "Jo hears that Sam's gone")
+	t.eq([_seen[jo].lost, _seen[jo].was_on_purpose, jo.is_in()], [1, true, false], "Jo hears that Sam's gone")
 	var saves: Array = sam.saves()
 	t.eq([saves.size(), saves[0].state.money], [1, 123], "")
 	t.eq(sam.host({"name": "Sam"}, saves[0], _port), OK, "")
@@ -172,3 +175,56 @@ func test_broken_saves_are_never_offered(t):
 	file.store_string("not a save")
 	file.close()
 	t.eq([sam.saves().size(), sam.skipped], [1, 1], "")
+
+
+func test_everyone_sees_where_the_others_are(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	var al := joining("Al")
+	al.move(Vector2(12.5, 7.25), 1.5, "stone", "pickaxe")
+	jo.move(Vector2(30.0, 3.0), -1.0, "", "")
+	run(0.5)
+	for session in [sam, jo]:
+		t.eq(_seen[session].places["Al"], {"position": Vector2(12.5, 7.25), "facing": 1.5, "held": "stone", "work": "pickaxe"}, "")
+	t.eq(_seen[al].places["Jo"], {"position": Vector2(30.0, 3.0), "facing": -1.0, "held": "", "work": ""}, "")
+	t.eq(SESSION.places_from(PackedFloat32Array([7, 1, 1, 0, -1, 0]), ["Sam"]), {}, "nobody I haven't heard of")
+
+
+func test_alone_needs_no_connection(t):
+	t.expect_error("Couldn't create an ENet host")
+	var other := hosting("Other")
+	var sam := pc("Sam")
+	t.ok(sam.host({"name": "Sam"}, {}, _port) != OK, "the port's taken")
+	t.eq(sam.host({"name": "Sam"}, {}, _port, false), OK, "but that's nothing to someone alone")
+	sam.state.hour = 10.0
+	run(1.0)
+	t.ok(sam.state.hour > 10.0 and sam.is_in() and not sam.is_open(), "the day goes on")
+	t.ok(sam.open_up() != OK, "")
+	other.leave()
+	run(0.2)
+	t.eq([sam.open_up(), sam.is_open()], [OK, true], "until there's room")
+	var jo := joining("Jo")
+	t.eq(jo.me, "Jo", "and then friends can join")
+
+
+func test_a_broken_save_goes_back_to_this_morning(t):
+	var sam := hosting()
+	for i in 5:
+		sam.world.change({"do": "money", "money": 100 * (i + 1)})
+		sam.state.hour = Day.PASS_OUT
+		run(0.1)
+	var path: String = sam._save_path
+	sam.leave()
+	t.eq(DirAccess.get_files_at(sam.folder + SESSION.EARLIER).size(), SESSION.MORNINGS_KEPT, "the last few")
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("broken")
+	file.close()
+	var saves: Array = sam.saves()
+	t.eq([saves.size(), sam.skipped, saves[0].state.day, saves[0].state.money, saves[0].path], [1, 0, 6, 500, path], "")
+
+
+func test_a_save_with_things_from_a_later_version_is_left_alone(t):
+	var sam := hosting()
+	sam.world._set_person("Sam", {"bar": [{"item": "pie", "count": 1}, null, null, null, null, null, null, null, null]})
+	sam.leave()
+	t.eq([sam.saves().size(), sam.skipped], [0, 1], "")

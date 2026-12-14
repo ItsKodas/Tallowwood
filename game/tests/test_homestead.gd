@@ -45,7 +45,7 @@ func test_a_full_hotbar_leaves_it_standing(t):
 	clear_land()
 	give(SAM, {"stone": 20 * 5, "wood": 17})
 	grow(Vector2i(22, 5), "gum")
-	for i in 4:
+	for i in Things.WILD.gum.hits - 1:
 		swing(SAM, 0, [Vector2i(22, 5)])
 	t.eq(swing(SAM, 0, [Vector2i(22, 5)]), Homestead.NO_ROOM, "no room for the sticks")
 	t.ok(land.state.wild.has(Vector2i(22, 5)), "so it stays")
@@ -224,7 +224,7 @@ func test_the_night_ends_when_everyone_sleeps(t):
 func test_a_bed_is_better(t):
 	start([SAM, JO])
 	clear_land()
-	var id := build(SAM, "swag", Vector2i(24, 5))
+	var id := build(SAM, "bed", Vector2i(24, 5))
 	land.state.hour = 21.0
 	t.eq(land.request(SAM, "lie_down", {"bed": id}), "", "")
 	t.eq(land.request(JO, "lie_down", {"bed": id}), Homestead.TAKEN, "one each")
@@ -266,3 +266,76 @@ func test_people_walk_round_things(t):
 		spot = Walking.step(spot, Vector2.UP, 0.05, blocked)
 	t.ok(spot.y > -2.0, "and not onto the highway")
 	t.ok(Walking.is_free(Walking.way_out(Vector2(23.5, 4.5), blocked), blocked), "nobody's stuck")
+
+
+# Grass and all, six kinds of goods have the six free slots to themselves until there's somewhere to put them.
+func test_the_hotbar_never_locks_before_the_first_crate(t):
+	start()
+	clear_land()
+	var cells := [Vector2i(22, 5), Vector2i(23, 5), Vector2i(21, 5)]
+	var by := {"grass": 2, "flowers": 2, "boulder": 1, "rock": 1, "bush": 0}
+	for i in 60:
+		for what in by:
+			grow(cells[0], what)
+			for hit in Things.WILD[what].hits:
+				swing(SAM, by[what], [cells[0]])
+	grow(cells[0], "grass")
+	t.eq(swing(SAM, 2, [cells[0]]), Homestead.ONE_STACK, "enough grass")
+	for i in 2:
+		grow(cells[0], "log")
+		for hit in Things.WILD.log.hits:
+			swing(SAM, 0, [cells[0]])
+	t.eq(bar_count(SAM, "wood"), 6, "still room for wood")
+	grow(cells[0], "")
+	var crate := build(SAM, "crate", Vector2i(24, 6))
+	t.ok(crate != 0, "so there can be a crate")
+	land.request(SAM, "store_all", {"id": crate})
+	grow(cells[0], "grass")
+	t.eq(swing(SAM, 2, [cells[0]]), "", "and then there's more")
+
+
+func test_the_night_hurries_once_half_are_asleep(t):
+	start([SAM, JO, "Al"])
+	land.state.hour = 21.0
+	land.request(SAM, "lie_down", {"bed": 0})
+	land.tick(6.0)
+	t.near(land.state.hour, 21.1, "one of three")
+	land.request(JO, "lie_down", {"bed": 0})
+	land.tick(6.0)
+	t.near(land.state.hour, 21.1 + 0.1 * Homestead.HURRY, "two of three")
+
+
+func test_coming_late_or_going_early_is_not_staying_up(t):
+	start([SAM, JO, "Al"])
+	clear_land()
+	var crate := build(SAM, "crate", Vector2i(24, 6))
+	give(JO, {"stone": 30})
+	land._set_person(JO, {"sore_until": 12.0})
+	land.go_away(JO)
+	land.state.hour = Day.PASS_OUT - 0.5
+	land.arrive("Di", Looks.clean({"name": "Di"}))
+	land.stand("Di", Plot.START)
+	land.tick(60.0)
+	t.eq(land.state.report.passed_out, [SAM, "Al"], "Di only just came, and Jo went home")
+	t.eq([land.state.people["Di"].sore_until, land.state.people[JO].sore_until], [0.0, 0.0], "")
+	t.eq([bar_count(JO, "stone"), Bag.count(land.state.builds[crate].slots, "stone")], [0, 30], "Jo's stone is there for everyone")
+	t.eq([bar_count(JO, "axe"), land.state.report.stored_for], [1, [JO]], "but not the tools")
+
+
+func test_news_of_who_comes_and_goes(t):
+	start()
+	land.arrive(JO, Looks.clean({"name": JO}))
+	land.go_away(JO)
+	land.go_away(JO)
+	var news := land.take_changes().filter(func(one): return one.do in ["came", "went"])
+	t.eq(news.map(func(one): return [one.do, one.name]), [["came", JO], ["went", JO]], "once each")
+
+
+func test_trees_come_back_only_at_the_back(t):
+	start()
+	clear_land()
+	for i in 40:
+		land._grow_overnight()
+	var tall: Array = land.state.wild.keys().filter(func(cell): return land.state.wild[cell] in ["gum", "wattle", "sapling", "rock", "boulder"])
+	t.ok(tall.size() > 100, "%d of them" % tall.size())
+	t.ok(tall.all(func(cell): return cell.y >= Homestead.TREES_GROW_BEYOND), "away from the road")

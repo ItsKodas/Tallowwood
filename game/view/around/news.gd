@@ -9,7 +9,7 @@ const TOP := 12.0
 const GAP := 4.0
 const WIDEST := 460.0
 
-# Under this, such as the radio's note.
+# Under this, such as the clock.
 var under := 0.0
 # How far the corner reaches from the left. Both can't be wide in a small window.
 var beside := 0.0

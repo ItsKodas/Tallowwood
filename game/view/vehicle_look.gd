@@ -151,7 +151,7 @@ func _front(blocks: Blocks, x: float, height: float, width: float) -> void:
 		blocks.box(Vector3(x, height + 0.02, z * width * 0.8), Vector3(0.05, 0.14, 0.15), Blocks.lamp(HEADLIGHT))
 
 
-# A plank hanging off the tray on the kitchen side.
+# A plank hanging off the tray on the near side.
 func _loose_board() -> Blocks:
 	var blocks := Blocks.new()
 	blocks.box(Vector3(0.0, -0.18, -0.06), Vector3(0.62, 0.46, 0.06), Color("e5ae7c"))

@@ -21,11 +21,15 @@ const CLOCK_SECONDS := 1.0
 const NIGHT_SECONDS := 2.2
 # With at least half asleep, the clock goes this much faster, so nobody lies there waiting for long.
 const HURRY := 6.0
-const GROWS_BACK := 16
+# Places something may come up each night. Trees and rocks only do at the back, so what's cleared by the road stays clear.
+const GROWS_BACK := 40
+const TREES_GROW_BEYOND := 12
 const GROWS_AWAY_FROM_BUILDS := 2
-const SAPLING_GROWS := 0.3
+const SAPLING_GROWS := 0.5
 
 const TOO_FAR := "That's too far away."
+# Until there's storage, one stack of each, so there's always room for the wood a crate takes.
+const ONE_STACK := "That's all you can carry of that for now. Build a crate to keep it in."
 const NO_ROOM := "No room in your hotbar. Put some things in storage."
 const NOT_CLEAR := "Something's in the way."
 const CLEAR_IT := "Clear the land there first."
@@ -235,6 +239,8 @@ func _hit(name: String, cell: Vector2i, is_first: bool) -> String:
 	var bar: Array = state.people[name].bar.duplicate(true)
 	if not Bag.fits(bar, kind.gives):
 		return NO_ROOM
+	if not has_storage(state) and kind.gives.keys().any(func(item): return Bag.count(bar, item) + kind.gives[item] > Things.STACK):
+		return ONE_STACK
 	for item in kind.gives:
 		Bag.put(bar, item, kind.gives[item])
 		today.gathered[item] = today.gathered.get(item, 0) + kind.gives[item]
@@ -274,6 +280,10 @@ static func why_not_here(in_state: Dictionary, what: String, cell: Vector2i, tur
 	if Things.is_solid_build(what) and spots.any(func(spot): return Plot.far_from(spot, rect) < Walking.ELBOW):
 		return SOMEONE_THERE
 	return ""
+
+
+static func has_storage(in_state: Dictionary) -> bool:
+	return in_state.builds.values().any(func(build): return build.has("slots") and build.left <= 0)
 
 
 # The finished storage this close to a spot, nearest first.
@@ -533,7 +543,9 @@ func end_day() -> void:
 		var is_out: bool = not person.asleep and not _came_late.has(name)
 		if is_out:
 			passed_out.append(name)
-		var sore := Day.SORE_ALL_DAY if is_out else 0.0 if person.bed != 0 or not person.asleep else Day.SORE_AFTER_GROUND
+		var sore := Day.SORE_ALL_DAY if is_out else 0.0 if not person.asleep else Day.SORE_AFTER_GROUND
+		if state.builds.has(person.bed):
+			sore = Things.BUILDS[state.builds[person.bed].what].get("sore_until", 0.0)
 		_set_person(name, {"asleep": false, "bed": 0, "sore_until": sore})
 	_came_late.clear()
 	var stored_for := _look_after_the_absent()
@@ -584,8 +596,13 @@ func _grow_overnight() -> void:
 	for i in GROWS_BACK:
 		var cell := Vector2i(_luck.randi_range(0, Plot.SIZE.x - 1), _luck.randi_range(0, Plot.SIZE.y - 1))
 		if not taken.has(cell) and not state.wild.has(cell):
-			var roll := _luck.randf()
-			change({"do": "wild", "cell": cell, "what": "grass" if roll < 0.5 else "weeds" if roll < 0.75 else "flowers" if roll < 0.9 else "sapling"})
+			change({"do": "wild", "cell": cell, "what": _what_comes_up(cell, _luck.randf())})
+
+
+static func _what_comes_up(cell: Vector2i, roll: float) -> String:
+	if cell.y >= TREES_GROW_BEYOND and roll < 0.4:
+		return "sapling" if roll < 0.32 else "rock" if roll < 0.38 else "boulder"
+	return "grass" if roll < 0.7 else "weeds" if roll < 0.85 else "flowers"
 
 
 # Everything a save needs. Vehicles and whoever's shopping just drive on.

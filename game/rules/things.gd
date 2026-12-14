@@ -27,16 +27,16 @@ const GOODS := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
 
 # tools are the ones that work on it, best first. is_solid means nobody walks through it.
 const WILD := {
-	"gum": {"name": "Gum tree", "tools": [AXE], "hits": 5, "gives": {"wood": 4, "sticks": 1}, "is_solid": true},
-	"wattle": {"name": "Wattle", "tools": [AXE], "hits": 3, "gives": {"wood": 2, "sticks": 2}, "is_solid": true},
+	"gum": {"name": "Gum tree", "tools": [AXE], "hits": 8, "gives": {"wood": 4, "sticks": 1}, "is_solid": true},
+	"wattle": {"name": "Wattle", "tools": [AXE], "hits": 5, "gives": {"wood": 2, "sticks": 2}, "is_solid": true},
 	"sapling": {"name": "Sapling", "tools": [AXE, SCYTHE], "hits": 1, "gives": {"sticks": 1}, "is_solid": false},
-	"log": {"name": "Fallen log", "tools": [AXE], "hits": 3, "gives": {"wood": 3}, "is_solid": true},
+	"log": {"name": "Fallen log", "tools": [AXE], "hits": 4, "gives": {"wood": 3}, "is_solid": true},
 	"bush": {"name": "Bush", "tools": [AXE, SCYTHE], "hits": 2, "gives": {"sticks": 2}, "is_solid": true},
 	"grass": {"name": "Long grass", "tools": [SCYTHE], "hits": 1, "gives": {"grass": 1}, "is_solid": false},
 	"weeds": {"name": "Weeds", "tools": [SCYTHE], "hits": 1, "gives": {"grass": 1}, "is_solid": false},
 	"flowers": {"name": "Wildflowers", "tools": [SCYTHE], "hits": 1, "gives": {"flowers": 1}, "is_solid": false},
-	"rock": {"name": "Rocks", "tools": [PICKAXE], "hits": 2, "gives": {"gravel": 2}, "is_solid": true},
-	"boulder": {"name": "Boulder", "tools": [PICKAXE], "hits": 5, "gives": {"stone": 3, "gravel": 2}, "is_solid": true},
+	"rock": {"name": "Rocks", "tools": [PICKAXE], "hits": 3, "gives": {"gravel": 2}, "is_solid": true},
+	"boulder": {"name": "Boulder", "tools": [PICKAXE], "hits": 8, "gives": {"stone": 3, "gravel": 2}, "is_solid": true},
 }
 
 const CATEGORIES := ["Storage", "Selling", "Sleeping", "Ground", "Fences", "Comforts"]
@@ -52,10 +52,10 @@ const BUILDS := {
 		"about": "Eight stacks of anything."},
 	"sign": {"name": "Road sign", "in": "Selling", "cost": {"wood": 5, "sticks": 2}, "hits": 4, "size": Vector2i(2, 1), "by_road": true,
 		"about": "Says what you're selling, so drivers stop. Goes beside the highway."},
-	"swag": {"name": "Swag", "in": "Sleeping", "cost": {"grass": 8, "sticks": 2}, "hits": 2, "size": Vector2i(1, 2), "is_solid": false, "is_bed": true,
-		"about": "A bedroll for one. No sore back."},
+	"swag": {"name": "Swag", "in": "Sleeping", "cost": {"grass": 8, "sticks": 2}, "hits": 2, "size": Vector2i(1, 2), "is_solid": false, "is_bed": true, "sore_until": Day.SORE_AFTER_SWAG,
+		"about": "A bedroll for one. Better than the ground."},
 	"bed": {"name": "Bed", "in": "Sleeping", "cost": {"wood": 8, "grass": 12}, "hits": 4, "size": Vector2i(1, 2), "is_bed": true,
-		"about": "A proper bed for one. No sore back."},
+		"about": "A proper bed for one. Never a sore back."},
 	"gravel_path": {"name": "Gravel path", "in": "Ground", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Nothing grows back on it."},
 	"stone_path": {"name": "Stone path", "in": "Ground", "cost": {"stone": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,

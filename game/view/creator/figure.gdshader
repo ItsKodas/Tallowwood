@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 
-// People up close. Colors come out much nearer to how they were written than on the yard's blocks, or skin and hair
+// People up close. Colors come out much nearer to how they were written than on the land's blocks, or skin and hair
 // would all turn red.
 uniform float depth = 1.2;
 uniform float lift = 0.05;

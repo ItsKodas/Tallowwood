@@ -25,7 +25,10 @@ func _init(build_id: int) -> void:
 	refresh()
 
 
+# Someone may have just taken it down.
 func refresh() -> void:
+	if not Session.state.builds.has(id):
+		return
 	_slots.slots = Session.state.builds[id].slots
 
 

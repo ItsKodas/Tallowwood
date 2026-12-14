@@ -3,7 +3,7 @@ extends RefCounted
 
 # The light on every part of the title screen: the last of the sun from one side, and a little from beside the camera.
 
-# Less orange than the sun in the yard, or everything green would come out brown.
+# Less orange than the sun on the land, or everything green would come out brown.
 const SUN_WARMTH := 0.55
 const FILL := 1.3
 

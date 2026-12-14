@@ -16,7 +16,7 @@ const TORSO := {
 }
 const HIPS := {"male": [0.22, 0.16], "female": [0.225, 0.165]}
 const SHOULDERS := {"male": 0.3, "female": 0.245}
-# The yard's light and paint turn colors deeper. This undoes most of that for skin and hair, so people look like they did
+# The land's light and paint turn colors deeper. This undoes most of that for skin and hair, so people look like they did
 # when they were made.
 const LIGHTER := 0.62
 # Less for shirts, which have to stay the colors people know each other by.

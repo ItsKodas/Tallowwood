@@ -60,7 +60,8 @@ func _draw() -> void:
 	var x := tile.end.x + PAD * 2.0
 	var kind: Dictionary = Things.BUILDS[_what]
 	Brush.write(self, kind.name, Vector2(x, PAD + 2.0 + Brush.line_up(Brush.WORDS + 2)), Brush.LIGHT if _can else Chunky.FAINT, Brush.WORDS + 2)
-	Brush.write(self, kind.about, Vector2(x, PAD + 26.0 + Brush.line_up(ABOUT)), Chunky.FAINT, ABOUT, size.x - x - PAD)
+	var below := PAD + 4.0 + Brush.words_size(kind.name, -1.0, Brush.WORDS + 2).y
+	Brush.write(self, kind.about, Vector2(x, below + Brush.line_up(ABOUT)), Chunky.FAINT, ABOUT, size.x - x - PAD)
 	_draw_cost(kind.cost, each)
 
 

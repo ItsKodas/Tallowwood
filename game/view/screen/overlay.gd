@@ -5,7 +5,8 @@ extends Control
 
 const RISE := 34.0
 const SECONDS := 1.5
-const STACKED := 20.0
+# In chunky pixels, so pictures never cover each other.
+const STACKED := 15.0
 const ZED_SECONDS := 1.6
 
 var _main: Main
@@ -28,7 +29,7 @@ func clear() -> void:
 # "+4" beside a picture, going up from a spot on the map.
 func float_up(icon: String, text: String, at: Vector2) -> void:
 	var same := _floating.filter(func(one): return one.at.distance_to(at) < 1.0 and one.left > SECONDS * 0.6)
-	_floating.append({"icon": icon, "text": text, "at": at, "left": SECONDS, "up": same.size() * STACKED})
+	_floating.append({"icon": icon, "text": text, "at": at, "left": SECONDS, "up": same.size() * STACKED * Pixels.of(self)})
 
 
 func _process(delta: float) -> void:

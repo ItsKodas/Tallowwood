@@ -24,6 +24,8 @@ const MARK_OFF := Color("ff8a75")
 const HEIGHTS := {"gum": 3.6, "wattle": 1.9, "boulder": 0.9, "bush": 0.7, "sapling": 0.8}
 const BUILD_HEIGHT := 0.9
 const TOO_FAR_SECONDS := 1.5
+const CLOSER := "Walk a bit closer."
+const IM_THERE := "You're standing there."
 const LEAVE_BE_SECONDS := 0.5
 
 # Which slot of the hotbar is in my hand.
@@ -37,6 +39,7 @@ var target := {}
 
 var _folks: Folks
 var _screen: PixelScreen
+var _wild: WildLand
 var _pointer := Vector2.ZERO
 var _is_pressed := false
 var _was_pressed := false
@@ -50,12 +53,15 @@ var _quiet_for := {}
 var _just_hit := {}
 var _ghost := MeshInstance3D.new()
 var _mark := MeshInstance3D.new()
+# Drawn around the plant or rock I'd hit.
+var _edge := MeshInstance3D.new()
 var _ghost_paint := ShaderMaterial.new()
 var _mark_paint := StandardMaterial3D.new()
 
 
-func _init(folks: Folks, screen: PixelScreen) -> void:
+func _init(folks: Folks, screen: PixelScreen, wild: WildLand) -> void:
 	_folks = folks
+	_wild = wild
 	_screen = screen
 	_ghost_paint.shader = preload("res://view/ghost.gdshader")
 	_mark_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -67,7 +73,9 @@ func _init(folks: Folks, screen: PixelScreen) -> void:
 	_mark.mesh = corners.mesh()
 	_mark.material_override = _mark_paint
 	_ghost.material_override = _ghost_paint
-	for part in [_ghost, _mark]:
+	_edge.material_override = ShaderMaterial.new()
+	_edge.material_override.shader = preload("res://view/picked.gdshader")
+	for part in [_ghost, _mark, _edge]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.visible = false
 		add_child(part)
@@ -146,6 +154,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	_folks.held_count = 1 if in_hand == null else in_hand.count
 	_pointer = pointer
 	_mark.visible = false
+	_edge.visible = false
 	if not is_free or _folks.is_asleep():
 		_is_pressed = false
 		_was_pressed = false
@@ -176,6 +185,9 @@ func _step_working(seconds: float) -> void:
 	var tool: String = _folks.held if Things.is_a_tool(_folks.held) else ""
 	var by_keys := Input.is_physical_key_pressed(KEY_SPACE) and _folks.keys.are_free()
 	var aim := _folks.spot + Vector2.from_angle(_folks.facing) * 1.2 if by_keys and not _is_pressed else _screen.on_ground(_pointer)
+	if _was_pressed and _use_at_pointer():
+		_stop_working()
+		return
 	if _swing <= 0.0:
 		target = _pick(aim, tool, by_keys and not _is_pressed)
 	_show_mark()
@@ -271,17 +283,21 @@ func _middle_of(one: Dictionary) -> Vector2:
 	return Vector2(one.cell) + Vector2.ONE * 0.5
 
 
-# Clicked on nothing I can hit. If there's something there, say what it needs, or open it.
+# Opens what's right under the pointer, if it's something to use. True if there was something.
+func _use_at_pointer() -> bool:
+	var id := _build_at_pointer(func(build): return can_use(build))
+	if id == 0:
+		return false
+	_is_pressed = false
+	if Plot.far_from(_folks.spot, Plot.area(Session.state.builds[id])) <= Homestead.REACH:
+		opened.emit(id)
+	else:
+		_say(CLOSER)
+	return true
+
+
+# Clicked on nothing I can hit. If there's something there, say what it needs.
 func _explain(aim: Vector2) -> void:
-	for id in Session.state.builds:
-		var build: Dictionary = Session.state.builds[id]
-		if can_use(build) and (Plot.area(build).has_point(Vector2i(aim.floor())) or _off_pointer(Plot.middle(Plot.area(build)), BUILD_HEIGHT) < POINTS_WITHIN):
-			if Plot.far_from(_folks.spot, Plot.area(build)) <= Homestead.REACH:
-				opened.emit(id)
-			else:
-				_say("Walk a bit closer.")
-			_is_pressed = false
-			return
 	var best: Variant = null
 	var nearest := POINTS_WITHIN
 	for cell in Plot.cells(Rect2i(Vector2i(aim.floor()), Vector2i.ONE).grow(4)):
@@ -294,13 +310,19 @@ func _explain(aim: Vector2) -> void:
 		return
 	var kind: Dictionary = Things.WILD[Session.state.wild[best]]
 	if Plot.far_from(_folks.spot, Rect2i(best, Vector2i.ONE)) > Homestead.REACH:
-		_say("Walk a bit closer.")
+		_say(CLOSER)
 	else:
 		_say("%s: use the %s." % [kind.name, Things.ITEMS[kind.tools[0]].name.to_lower()])
 
 
 func _show_mark() -> void:
 	if target.is_empty():
+		return
+	var drawn := _wild.drawn_at(target.cell) if target.has("cell") else {}
+	if not drawn.is_empty():
+		_edge.visible = true
+		_edge.mesh = drawn.mesh
+		_edge.transform = drawn.stands
 		return
 	var rect := Plot.area(Session.state.builds[target.id]) if target.has("id") and Session.state.builds.has(target.id) else Rect2i(target.get("cell", Vector2i.ZERO), Vector2i.ONE)
 	_put_mark(rect, MARK)
@@ -343,7 +365,10 @@ func why_not() -> String:
 		return Homestead.NOT_ENOUGH
 	if Plot.far_from(_folks.spot, Rect2i(_cell, Plot.size_of(what, turn))) > Homestead.BUILD_REACH:
 		return Homestead.TOO_FAR
-	return Homestead.why_not_here(Session.state, what, _cell, turn, _folks.spots())
+	var why := Homestead.why_not_here(Session.state, what, _cell, turn, _folks.spots())
+	if why == Homestead.SOMEONE_THERE and Homestead.why_not_here(Session.state, what, _cell, turn, [_folks.spot]) == why:
+		return IM_THERE
+	return why
 
 
 # Paths and fences go down one after another while the button's held.
@@ -354,7 +379,7 @@ func keeps_placing() -> bool:
 # Taking down.
 
 func _step_taking_down() -> void:
-	var found := _build_at_pointer()
+	var found := _build_at_pointer(func(_build): return true)
 	if found == 0:
 		return
 	var build: Dictionary = Session.state.builds[found]
@@ -364,11 +389,13 @@ func _step_taking_down() -> void:
 		Session.ask("take_down", {"id": found})
 
 
-func _build_at_pointer() -> int:
+func _build_at_pointer(is_wanted: Callable) -> int:
 	var cell := Vector2i(_screen.on_ground(_pointer).floor())
 	var best := 0
 	var nearest := POINTS_WITHIN
 	for id in Session.state.builds:
+		if not is_wanted.call(Session.state.builds[id]):
+			continue
 		var area := Plot.area(Session.state.builds[id])
 		var off := 0.3 if area.has_point(cell) else _off_pointer(Plot.middle(area), BUILD_HEIGHT if Things.is_solid_build(Session.state.builds[id].what) else 0.1)
 		if off < nearest:

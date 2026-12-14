@@ -24,7 +24,10 @@ func _init(build_id: int) -> void:
 	refresh()
 
 
+# Someone may have just taken it down.
 func refresh() -> void:
+	if not Session.state.builds.has(id):
+		return
 	var state := Session.state
 	var near := Homestead.storage_near(state, Plot.middle(Plot.area(state.builds[id])), Homestead.SELLS_WITHIN)
 	for item in _rows:

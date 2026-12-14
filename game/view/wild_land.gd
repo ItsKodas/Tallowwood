@@ -15,6 +15,7 @@ const THINGS_OFF_THE_ROAD := 8
 
 var _wild := {}
 var _pieces := {}
+var _around := []
 var _changed := {}
 # Where each thing is drawn: {cell: {"many": MultiMesh, "number": int, "stands": Transform3D}}
 var _drawn := {}
@@ -36,6 +37,9 @@ func show_all(wild: Dictionary) -> void:
 
 # The bush around my land, the same for the same number.
 func grow_around(number: int) -> void:
+	for piece in _around:
+		piece.queue_free()
+	_around.clear()
 	var luck := RandomNumberGenerator.new()
 	luck.seed = number
 	var around := {}
@@ -57,7 +61,15 @@ func grow_around(number: int) -> void:
 	for cell in around:
 		pieces.get_or_add(_piece_of(cell), {})[cell] = around[cell]
 	for cells in pieces.values():
-		add_child(_make(cells, {}))
+		_around.append(_make(cells, {}))
+		add_child(_around.back())
+
+
+# What's drawn here, to draw something over it: {mesh, stands}, or {}.
+func drawn_at(cell: Vector2i) -> Dictionary:
+	if not _drawn.has(cell):
+		return {}
+	return {"mesh": _drawn[cell].many.mesh, "stands": _drawn[cell].many.get_instance_transform(_drawn[cell].number)}
 
 
 func change(cell: Vector2i) -> void:

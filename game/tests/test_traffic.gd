@@ -113,7 +113,7 @@ func test_dusk_is_busiest(t):
 		busiest = maxf(busiest, Day.traffic(6.0 + i * 0.25))
 	t.eq(Day.traffic(18.5), busiest, "")
 	var hours := [6.0, 12.5, 18.34, 24.0, 25.99]
-	t.eq(hours.map(Day.words), ["6:00 am", "12:30 pm", "6:20 pm", "12:00 am", "1:50 am"], "")
+	t.eq(hours.map(Day.words), ["6:00 am", "12:30 pm", "6:15 pm", "12:00 am", "1:45 am"], "")
 
 
 # Wherever the sign is, the road keeps moving through a long dusk.

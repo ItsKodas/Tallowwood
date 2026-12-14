@@ -5,7 +5,6 @@ extends RefCounted
 
 const SIZE := Vector2i(44, 34)
 const ROAD_FROM := -7.0
-const ROAD_TO := -2.9
 # Traffic keeps left, so this side's goes towards x 0.
 const NEAR_LANE := -3.95
 const FAR_LANE := -5.95

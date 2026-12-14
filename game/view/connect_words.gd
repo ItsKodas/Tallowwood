@@ -12,7 +12,6 @@ const LOST_HOST := "Lost the connection to the host. Wait a few seconds, then pr
 const HOST_FINISHED := "The host has closed the game. Thanks for playing!"
 const NO_VPN := "Turn on your VPN (Radmin VPN or Tailscale) and the address will show up here. Until then, friends in other houses can't join."
 const TRYING := "Trying %s. This can take up to 10 seconds."
-const CANT_CARRY_ON := "That one won't open on this PC. Pick another, or go back and start a new one."
 # The part of the guide for a host nobody can reach.
 const FIREWALL_HELP := "If you missed the firewall question"
 const NOBODY_YET := "Friends can't reach you? See \"%s\" in the guide." % FIREWALL_HELP

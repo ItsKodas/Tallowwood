@@ -50,10 +50,11 @@ func _init() -> void:
 
 func show_state(state: Dictionary, me: String, slot: int) -> void:
 	var is_dark: bool = state.hour >= Day.CAN_SLEEP_FROM or state.hour < 5.0
-	var parts := [{"icon": "moon" if is_dark else "sun"}, {"words": "Day %d" % state.day}, {"words": Day.words(state.hour)}, {"icon": "coin"}, {"words": "$%d" % state.money}]
+	var parts := [{"icon": "moon" if is_dark else "sun"}, {"words": "Day %d, %s" % [state.day, Day.words(state.hour)]}, {"icon": "coin"}, {"words": "$%d" % state.money}]
 	if _clock.parts != parts:
 		_clock.parts = parts
-		_clock.reset_size()
+	# Every time, because the window may have changed too.
+	_clock.reset_size()
 	bar.slots = state.people[me].bar
 	bar.chosen = slot
 	_sleep.visible = state.hour >= Day.CAN_SLEEP_FROM and not state.people[me].asleep

@@ -43,7 +43,7 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	theme = PlainLook.theme()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hands = Hands.new(folks, screen)
+	hands = Hands.new(folks, screen, _wild)
 	for part in [Land.new(), _wild, _builds, _highway, _sky, folks, hands]:
 		screen.world.add_child(part)
 	_overlay = Overlay.new(self)
@@ -125,6 +125,12 @@ func show_stage(is_up: bool) -> void:
 		stage.visible = is_up
 		if is_up:
 			stage.start()
+
+
+# Whatever's held down may be let go of in another window, where nobody tells me.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and hands != null:
+		hands.press(false)
 
 
 # Nobody here and nothing going on.

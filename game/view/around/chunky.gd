@@ -1,7 +1,7 @@
 class_name Chunky
 extends RefCounted
 
-# Words, boxes to type in and rows of things, in the same look as the icons, for the screens around an evening.
+# Words, boxes to type in and rows of things, in the same look as the icons, for the screens around playing.
 
 const TITLE := 20
 const FAINT := Color("cdbfd2")

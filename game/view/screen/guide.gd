@@ -25,8 +25,10 @@ static func next(state: Dictionary) -> Array:
 		return []
 	if storage.is_empty():
 		var wood: int = state.people.values().reduce(func(sum, person): return sum + Bag.count(person.bar, "wood"), 0)
+		if wood == 0:
+			return [{"key": "WASD"}, {"words": "Walk to a tree, then hold the mouse on it to cut it down"}]
 		if wood < Things.BUILDS.crate.cost.wood:
-			return [{"icon": "axe"}, {"words": "Cut down some trees"}]
+			return [{"icon": "axe"}, {"words": "Cut down more trees: %d of %d wood for a crate" % [wood, Things.BUILDS.crate.cost.wood]}]
 		return [{"icon": "crate"}, {"words": "Build a crate"}, {"key": "E"}]
 	if builds.any(func(build): return build.left > 0):
 		return [{"icon": "hammer"}, {"words": "Finish what you're building"}]
@@ -46,5 +48,6 @@ func show_state(state: Dictionary, corner: Rect2) -> void:
 	_note.visible = not parts.is_empty()
 	if _note.parts != parts:
 		_note.parts = parts
-		_note.reset_size()
+	# Every time, because the window may have changed too.
+	_note.reset_size()
 	_note.position = Vector2(corner.position.x, corner.end.y + GAP)
