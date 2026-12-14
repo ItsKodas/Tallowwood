@@ -60,6 +60,16 @@ const DAYS := {
 	},
 }
 
+# Before evening 1. Six diners, so even six players can serve one each, and nobody smoky or light,
+# because the board is parmy and roll and the beef isn't smoked.
+const PRACTICE := {
+	"weather": "clear", "guess": {"smoky": 0, "hearty": 3, "mild": 3, "light": 0},
+	"vehicles": [
+		{"kind": "caravan", "squares": 2, "wants": ["mild", "hearty", "mild"], "arrives": 0.0},
+		{"kind": "caravan", "squares": 2, "wants": ["hearty", "mild", "hearty"], "arrives": 30.0},
+	],
+}
+
 
 static func day(evening: int, day_number: int, players: int) -> Dictionary:
 	var data: Dictionary = DAYS[[evening, day_number]]

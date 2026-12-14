@@ -19,6 +19,9 @@ var crew := Crew.new()
 # Anything that needs the keyboard, such as a box to type in, takes it here.
 var keys := crew.keys
 var hands := Hands.new(self)
+# Choosing a spot with the mouse.
+var placing := Placing.new(self)
+var ready_note := ReadyNote.new(func(deed): hands.do(deed))
 # Full size, on top of everything. The strip of choices at a station goes in here.
 var panels := Control.new()
 # Where E would work now, or "".
@@ -29,6 +32,8 @@ var reads_command_line := true
 
 var _overlay: Overlay
 var _hud := Hud.new()
+var _radio_note := RadioNote.new()
+var _ticket_note := TicketNote.new(_hud)
 var _guide: Guide
 var _music_button: MusicButton
 
@@ -37,14 +42,15 @@ func _ready() -> void:
 	theme = PlainLook.theme()
 	screen.world.add_child(place)
 	screen.world.add_child(crew)
+	screen.world.add_child(placing.outline)
 	screen.world.add_child(WarmUp.new())
 	_overlay = Overlay.new(screen, place, crew)
 	_guide = Guide.new(self, _overlay)
 	var music := Music.new()
 	_music_button = MusicButton.new(music)
-	for layer in [screen, _overlay, _guide, _hud, music, _music_button, panels, hands]:
+	for layer in [screen, _overlay, _hud, _radio_note, _ticket_note, placing, ready_note, _guide, music, _music_button, panels, hands]:
 		add_child(layer)
-	for layer in [_overlay, _guide, _hud, panels]:
+	for layer in [_overlay, _guide, _hud, _radio_note, _ticket_note, placing, panels]:
 		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panels.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Session.joined.connect(_on_joined)
@@ -61,11 +67,17 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	hands.step(delta)
 	crew.busy = hands.work.word
+	crew.ticket = hands.ticket
+	_ticket_note.show_ticket(place.view, hands.ticket)
 	crew.step(delta)
 	station = place.station_near(Vector3(crew.spot.x, 0.0, crew.spot.y), crew.facing, Session.me)
 	place.highlight(station)
+	place.yard.mark(crew.tickets())
+	if hands.panel != null:
+		hands.panel.tickets = crew.tickets()
 	_overlay.shows_names = Input.is_action_pressed("show_names")
-	var middle := crew.spot.clamp(FOLLOWS_WITHIN.position, FOLLOWS_WITHIN.end)
+	placing.step(delta)
+	var middle := placing.looks_at(crew.spot).clamp(FOLLOWS_WITHIN.position, FOLLOWS_WITHIN.end)
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
 	_guide.seat_strip()
 	_overlay.keep_clear = keep_clear()
@@ -79,12 +91,16 @@ func _exit_tree() -> void:
 	Brush.kept_font = null
 
 
-# What's always on the screen, the corner first, and an open strip.
+# Where everything along the edges of the screen is.
+func edges() -> Array:
+	var out := [_hud.covers(), _music_button.get_global_rect(), _radio_note.covers(), _ticket_note.covers(), ready_note.covers()]
+	return out.filter(func(rect): return rect.has_area())
+
+
+# The same, and an open strip.
 func keep_clear() -> Array:
-	var out := [_hud.covers(), _music_button.get_global_rect()]
-	if hands.panel != null:
-		out.append_array([hands.panel.covers(), hands.panel.explains()])
-	return out.slice(0, 2) + out.slice(2).filter(func(rect): return rect.has_area())
+	var strip := [] if hands.panel == null else [hands.panel.covers(), hands.panel.explains()]
+	return edges() + strip.filter(func(rect): return rect.has_area())
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -97,12 +113,17 @@ func _on_joined(_player: String, spot: Vector2, facing: float) -> void:
 	hands.reset()
 	_hud.clear()
 	_guide.clear()
+	_radio_note.hide()
+	_ticket_note.hide()
+	ready_note.hide()
 	crew.enter(spot, facing)
 
 
 func _on_state_changed(view: Dictionary) -> void:
 	place.show_view(view)
 	crew.show_view(view)
-	_hud.show_view(view, Session.me)
-	_guide.show_view(view)
 	hands.show_view(view)
+	_hud.show_view(view, Session.me)
+	_radio_note.show_view(view)
+	ready_note.show_view(view, Session.me)
+	_guide.show_view(view)

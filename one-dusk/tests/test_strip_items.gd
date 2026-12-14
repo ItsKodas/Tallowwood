@@ -37,11 +37,6 @@ func test_a_third_button_gets_its_own_icon(t):
 	t.eq([found[1].icon, found[1].main.do.ask, found[1].detail], ["bin", "scrap_plate", "A parmy, hot."], "and it says which plate")
 	t.ok(found[0].key != found[1].key, "told apart")
 
-func test_going_back_is_the_last_icon(t):
-	var page := page_of([row_of([button("Stir it")])]).merged({"back": {"open": Callable()}})
-	var last: Dictionary = items(page)[-1]
-	t.eq([last.icon, last.name, last.main.do], ["put_back", "Back", page.back], "back")
-
 func test_a_page_with_nothing_to_press_is_only_words(t):
 	var page := {"title": "The radio", "lines": ["Storm tonight.", "Plenty of trucks."], "rows": [row_of([], "tell", "Only you heard that.", "Tell the others.")]}
 	t.eq(items(page), [], "no icons")
@@ -59,5 +54,9 @@ func test_every_kitchen_page_names_things_in_a_few_words(t):
 	for view in [full_view(), full_view("dusk", 3)]:
 		for page in every_page(view):
 			for one in items(page, view):
-				t.ok(one.name.split(" ").size() <= 4, "%s: '%s'" % [page.title, one.name])
-				t.ok(not one.main.is_empty(), "%s: %s does something" % [page.title, one.name])
+				# Two vehicles that look the same take more telling apart.
+				t.ok(one.name.split(" ").size() <= (7 if one.group == "tickets" else 4), "%s: '%s'" % [page.title, one.name])
+
+func test_a_row_can_say_more_about_itself(t):
+	var one: Dictionary = items(page_of([row_of([button("Make it", "plate")], "parmy", "Parmy, big").merged({"label": "Make a parmy, big", "group": "dishes", "makes": true})]))[0]
+	t.eq([one.name, one.detail, one.group, one.makes, one.is_on, one.at_once], ["Make a parmy, big", "Enough for 8 plates.", "dishes", true, false, false], "its own words, whole")

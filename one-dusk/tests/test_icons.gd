@@ -46,8 +46,10 @@ func test_the_choice_made_shows_in_the_icon(t):
 	t.eq(Icons.for_ask("pick", {"bed": "creek"}), "creek_tomato", "which bed")
 	t.eq([Icons.for_ask("lid", {"on": true}), Icons.for_ask("lid", {"on": false})], ["lid", "lid_off"], "on or off")
 
-func test_a_goal_never_says_how_to_chop(t):
-	t.eq(Icons.for_goal({"ask": "chop", "args": {"style": "fine"}}, view_in()), "knife", "that's up to them")
+func test_a_goal_never_shows_which_choice_to_make(t):
+	t.eq(Icons.for_goal({"ask": "chop", "args": {"style": "fine"}}, view_in()), "knife", "how to chop is up to them")
+	t.eq(Icons.for_goal({"ask": "feed", "args": {"pot": "meat", "log": "dry_pine"}}, view_in()), "logs", "and what to burn")
+	t.eq(Icons.for_goal({"ask": "plate", "args": {"dish": "parmy", "crates": []}}, view_in()), "plate", "and what to make")
 	t.eq(Icons.for_goal({"ask": "pick", "args": {"bed": "hill"}}, view_in()), "tomato", "but it says what to pick")
 
 func test_a_button_with_no_icon_goes_by_what_it_asks(t):
@@ -63,7 +65,7 @@ func test_a_row_shows_the_thing_itself(t):
 	for page in every_page(view):
 		for row in page.rows:
 			var icon := Icons.for_row(row, view)
-			t.ok(IconPictures.PICTURES.has(icon), "%s in %s" % [row.key, page.title])
+			t.ok(IconPictures.PICTURES.has(icon.get_slice("/", 0)), "%s in %s" % [row.key, page.title])
 			t.ok(icon != Icons.UNKNOWN, "%s in %s is known" % [row.key, page.title])
 			if row.key.begins_with("crate:"):
 				seen[icon] = true
@@ -112,3 +114,18 @@ func test_taking_the_lid_off_looks_different(t):
 	var off := {"text": "Lid off", "icon": "lid", "do": {"ask": "lid", "args": {"pot": "sauce", "on": false}}}
 	t.eq(Icons.for_button(off), "lid_off", "even from a page that calls both of them lid")
 	t.eq(Icons.for_row({"key": "lid", "name": "", "detail": "", "buttons": [off]}, view_in()), "lid_off", "and on the strip")
+
+# So a ticket matches what's parked in the yard.
+func test_a_vehicle_is_painted_like_the_real_one(t):
+	var shows := func(vehicle: Dictionary, color: Color) -> bool:
+		var image := Icons.texture(Icons.for_vehicle(vehicle)).get_image()
+		for x in image.get_width():
+			for y in image.get_height():
+				if image.get_pixel(x, y).is_equal_approx(color):
+					return true
+		return false
+	for id in VehicleLook.CABS.size():
+		for kind in Icons.PAINT:
+			t.ok(shows.call({"id": id, "kind": kind, "col": false}, VehicleLook.CABS[id]), "a %s %s" % [VehicleLook.CAB_NAMES[id], kind])
+	t.ok(shows.call({"id": 1, "kind": "semi", "col": true}, VehicleLook.COLS_CAB), "Col's")
+	t.eq(Icons.picture("ute/3"), "ute/3", "it's a name like any other")

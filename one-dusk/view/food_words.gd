@@ -52,7 +52,7 @@ static func holding(view: Dictionary, me: String) -> String:
 	if held.what == "crate" and view.crates.has(held.id):
 		return _capital(looks(view.crates[held.id], view.now))
 	if held.what == "plate" and view.plates.has(held.id):
-		return _plate(view.plates[held.id], view.now)
+		return plate(view.plates[held.id], view.now)
 	return ""
 
 
@@ -65,7 +65,7 @@ static func sentence(words: String) -> String:
 	return _capital(words) + "."
 
 
-static func _plate(plate: Dictionary, now: float) -> String:
+static func plate(plate: Dictionary, now: float) -> String:
 	var out: String = "A " + plate.dish
 	if plate.splash != null:
 		out += " with pickle"

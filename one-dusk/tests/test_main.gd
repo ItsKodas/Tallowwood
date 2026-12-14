@@ -115,7 +115,7 @@ func test_serving_a_seated_diner_where_they_sit(t):
 	for i in 3:
 		await tree.process_frame
 	t.eq(main.station, "vehicle:3", "with a plate")
-	t.eq(main._guide.here().icon, "", "E does nothing for them yet, so it isn't offered")
+	t.eq(main._guide.here().icon, "hand_over", "and it says so")
 	t.eq(main.place.station_near(Vector3(10.5, 0.0, 9.2), -PI / 2.0), "meat_pot", "the old way of asking still works")
 	close(main)
 	Blocks.kept.clear()

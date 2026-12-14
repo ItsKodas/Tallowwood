@@ -16,7 +16,6 @@ const PEOPLE := {
 }
 const SMALL := 16
 const NORMAL := 20
-const BIG := 26
 const TITLE := 40
 
 

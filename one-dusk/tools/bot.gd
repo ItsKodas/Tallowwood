@@ -11,6 +11,8 @@ const BOARD_TO_POT_SECONDS := 20.0
 const LEND_A_HAND_SECONDS := 5.0
 const PLATE_SHOWS_SECONDS := 15.0
 const LEFT_ON_THE_ROAD_SECONDS := 40.0
+# Someone else is doing it, but they're cutting it fine.
+const HELP_BELOW_SECONDS := 20.0
 const HEATED_SECONDS := 50.0
 const REHEAT_BELOW_SECONDS := 15.0
 const WARM_UP_FROM := Tuning.PREP_SECONDS - 35.0
@@ -35,6 +37,8 @@ var ignores_radio := false
 var plain := ""
 # "fine", "chunky" or "whole" for all the sauce, to see what choosing is worth.
 var always_cuts := ""
+# The diners whose orders others say they're doing. Over the network they arrive with where everyone is.
+var taken := []
 
 var _order_number := {}
 var _done_this_pause := {}
@@ -47,6 +51,14 @@ var _plated_for := 0
 # The radio's answer. Call this if it arrives later, as it does over the network.
 func hear(news: String) -> void:
 	_news = BotMenu.changes_in(news)
+
+
+# The diner whose order I'm doing, or 0.
+func ticket() -> int:
+	var diner: int = _doing.get("diner", _doing.get("args", {}).get("diner", 0) if _doing.get("action", "") == "serve" else 0)
+	if diner == 0 and _view.get("players", {}).has(_me) and StationWords.is_carrying_a_plate(_view, _me):
+		diner = _plated_for
+	return diner if _view.get("yard", {}).get("orders", []).has(diner) else 0
 
 
 # Planning.
@@ -120,7 +132,7 @@ func _thoughts() -> Array[Callable]:
 	if _cant_leave("meat"):
 		return [_mind_meat, _tend_meat_fire]
 	var out: Array[Callable] = []
-	if _view.phase == "dusk":
+	if _is_serving():
 		_add(out, "yard_boss", [_park])
 		_add(out, "cook", [_mind_sauce])
 		_add(out, "fire", [_mind_meat, _tend_meat_fire, _tend_sauce_fire])
@@ -195,7 +207,11 @@ func _should_hand_over() -> bool:
 
 
 func _waiting_for(dish: String) -> Array:
-	return _ordered().filter(func(d): return BotMenu.would_do(_view, dish, _want_of(d)))
+	return _ordered().filter(func(d): return BotMenu.would_do(_view, dish, _want_of(d)) and not _is_taken(d))
+
+
+func _is_taken(diner: Dictionary) -> bool:
+	return taken.has(diner.id) and diner.patience > HELP_BELOW_SECONDS
 
 
 func _carry() -> Dictionary:
@@ -389,7 +405,7 @@ func _mind_cooked(pot: String) -> Dictionary:
 
 
 func _is_serving() -> bool:
-	return _view.phase == "dusk"
+	return _view.phase in Yard.SERVING
 
 
 # The id of a crate on the shelf or in my hands, or 0.
@@ -692,7 +708,8 @@ func _without_a_plate() -> Array:
 		var want := _want_of(diner)
 		var covered: Array = made.keys().filter(func(dish): return made[dish] > 0 and BotMenu.would_do(_view, dish, want))
 		if covered.is_empty():
-			out.append(diner)
+			if not _is_taken(diner):
+				out.append(diner)
 		else:
 			made[covered[0]] -= 1
 	return out

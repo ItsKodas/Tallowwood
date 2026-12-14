@@ -5,7 +5,7 @@ const WORKING := ["practice", "prep", "dusk"]
 const PLANNING := ["pause", "prep"]
 const NONSENSE := "That didn't make sense. Give it another go."
 const CREDIT := ["by", "parts_by", "saved_by"]
-const PHASE_SECONDS := {"prep": Tuning.PREP_SECONDS, "dusk": Tuning.DUSK_SECONDS}
+const PHASE_SECONDS := {"practice": Tuning.PRACTICE_SECONDS, "prep": Tuning.PREP_SECONDS, "dusk": Tuning.DUSK_SECONDS}
 
 var state: Dictionary
 var _events: Array[Dictionary] = []
@@ -23,6 +23,15 @@ static func start(evening: int, players: Dictionary, removed_job := "") -> World
 	Kitchen.setup(world)
 	Yard.setup(world)
 	Building.setup(world)
+	return world
+
+
+# Five minutes that don't count. When it's over, throw this world away and start the real one.
+static func start_practice(players: Dictionary) -> World:
+	var world := start(1, players)
+	Kitchen.practice(world)
+	Yard.practice(world)
+	world.state.phase = "practice"
 	return world
 
 
@@ -169,10 +178,16 @@ func put_down(player: String, position: Vector2) -> void:
 func tick(seconds: float) -> void:
 	_move_on_if_everyone_is_ready()
 	var left := seconds
-	while left > 0.0 and state.phase in WORKING:
+	while left > 0.0 and state.phase in WORKING and not state.over:
 		var step := minf(minf(left, Tuning.STEP_SECONDS), _phase_seconds() - state.clock)
 		_step(step)
 		left -= step
+
+
+# One more day after the last one (R7).
+func add_a_day() -> void:
+	state.last_day = state.day
+	state.over = false
 
 
 func new_id() -> int:
@@ -210,6 +225,8 @@ func _try(player: String, action: Variant, args: Variant) -> Variant:
 	var plain: Variant = _untyped(args)
 	if found.is_empty() or not _has_args(plain, found.needs):
 		return NONSENSE
+	if state.over and state.phase == "practice":
+		return "That's practice done."
 	if not state.phase in found.phases:
 		return _wrong_phase()
 	return found.run.call(self, player, plain)
@@ -291,6 +308,8 @@ func _end_phase() -> void:
 		"dusk":
 			_end_day()
 			_enter("pause")
+		"practice":
+			state.over = true
 
 
 func _enter(phase: String) -> void:

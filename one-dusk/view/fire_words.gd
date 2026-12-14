@@ -10,6 +10,8 @@ const LOG_DOES := {
 	"dry_pine": "A tall flame. Cooks fast, but sauce catches if nobody stirs it.",
 	"green_gum": "Thick smoke. Cooks slowly, and meat takes on the taste.",
 }
+# A laid fire, by what it burns like.
+const LAID_NAMES := {"coals": "Coals", "flame": "Tall flame", "smoke": "Smoke"}
 const LAID := {"coals": "Four dry gum", "flame": "Four dry pine", "smoke": "Two dry pine, two green gum"}
 const LAID_DOES := {
 	"coals": "Glowing coals, and plenty of them. Steady heat.",
@@ -28,16 +30,6 @@ static func fire(fire: Dictionary) -> String:
 # It's drawn sinking from the same moment.
 static func is_nearly_out(fire: Dictionary) -> bool:
 	return fire.heat != "" and fire.seconds_left < Hearth.DYING_SECONDS
-
-
-# "Tall flame", for telling fires apart.
-static func burns(heat: String) -> String:
-	return HEATS[heat].trim_suffix(".")
-
-
-# A fire on the rack. Bots leave notes on theirs.
-static func laid(bundle: Dictionary) -> String:
-	return ("" if bundle.label == "" else "Marked \"%s\". " % bundle.label) + LAID_DOES[bundle.heat]
 
 
 static func has_wood(view: Dictionary, heat: String) -> bool:

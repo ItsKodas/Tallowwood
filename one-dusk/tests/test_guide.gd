@@ -41,6 +41,31 @@ func test_a_new_game_forgets_the_goal(t):
 	t.eq([main._guide.arrow_station(), main._guide.goal_words()], ["", ""], "nothing until there's a view")
 	await finish()
 
+# Nothing else on the screen says how.
+func test_it_says_how_to_walk_until_i_have(t):
+	await play()
+	t.ok(main._guide.shows_how_to_walk(), "I haven't moved yet")
+	main.crew.spot += Vector2(Guide.WALKED, 0.0)
+	await frames(3)
+	t.ok(not main._guide.shows_how_to_walk(), "now I know")
+	main.crew.spot -= Vector2(Guide.WALKED, 0.0)
+	await frames(3)
+	t.ok(not main._guide.shows_how_to_walk(), "and it doesn't come back")
+	await finish()
+
+# The mouse could be anywhere, or off the window. I'm looking at myself, having just pressed E.
+func test_placing_is_explained_above_me(t):
+	await play()
+	main.crew.spot = Vector2(15.5, 10.5)
+	await frames(3)
+	main.hands.do(BuildPage.page(main.place.view, "Sam").rows[0].buttons[0].do)
+	await frames(30)
+	t.ok(main.placing.is_open(), "choosing a spot")
+	var head: Vector2 = main._guide._head()
+	var near: Array = main._guide._taken.filter(func(rect): return rect.has_area() and rect.end.y <= head.y and rect.end.y > head.y - 80.0 and absf(rect.get_center().x - head.x) < 4.0)
+	t.eq(near.size(), 2, "what to click, and how to leave it, right over my head: %s from %s" % [main._guide._taken, head])
+	await finish()
+
 # A busy dusk: signs, speech, a strip or a key, the arrow, a taste and a refusal, all drawn at once.
 func test_nothing_drawn_covers_anything_else(t):
 	await play()
@@ -51,7 +76,7 @@ func test_nothing_drawn_covers_anything_else(t):
 			Session._has_news = true
 			await frames(4)
 			await press_e()
-		main.hands.taste("Very savoury, quite rich, a bit sweet, a hint of bitter.")
+		main.hands.tell("Very savoury, quite rich, a bit sweet, a hint of bitter.")
 		main.hands.refusals.say("Those won't burn together. Use four dry gum, four dry pine, or two dry pine and two green gum.")
 		await frames(3)
 		var taken: Array = main._guide._taken.filter(func(rect): return rect.has_area())

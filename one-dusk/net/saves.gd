@@ -46,6 +46,11 @@ static func read(path: String) -> Dictionary:
 	return what if typeof(what) == TYPE_DICTIONARY else {}
 
 
+# Whether or not it can be read.
+static func is_there(path: String) -> bool:
+	return FileAccess.file_exists(path) or FileAccess.file_exists(path + NEW)
+
+
 # Keeps a file but stops offering it.
 static func set_aside(path: String) -> Error:
 	keep_only_copy(path)

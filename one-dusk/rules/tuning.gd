@@ -93,12 +93,16 @@ const WORD_VERY := 4.5
 
 # Days and clock.
 const LAST_DAY := 3
+const PRACTICE_SECONDS := 300.0
 const PREP_SECONDS := 150.0
 const DUSK_SECONDS := 240.0
 const ARRIVAL_SECONDS := 170.0
 const ROAD_WAIT_SECONDS := 40.0
 const LEAVE_AFTER_SECONDS := 45.0
 const DINER_WAIT_SECONDS := 90.0
+
+# The evening's log. Going this long without doing anything counts as waiting around.
+const IDLE_SECONDS := 30.0
 
 # Yard and builds.
 const YARD_SQUARES := 8

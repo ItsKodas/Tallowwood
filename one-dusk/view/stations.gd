@@ -10,7 +10,7 @@ const VEHICLE := "vehicle:"
 const CRATE := "crate:"
 # How much further away something can be and still win, because you're looking at it.
 const FACING_COUNTS := 0.5
-# With a plate in hand, anyone to give it to comes before everything else within reach.
+# With a plate in hand, anyone still waiting for food comes before everything else within reach.
 const PLATE_COUNTS := 10.0
 const SEAT_SIZE := 0.4
 # Crates put on the ground by hand have no place of their own, so they go beside the shelves.
@@ -37,12 +37,16 @@ static func near(spot: Vector2, facing: float, view: Dictionary, seated := {}, h
 			continue
 		var looking_away := (1.0 - cos(angle_difference(facing, (closest - spot).angle()))) if distance > 0.0 else 0.0
 		var score := distance + FACING_COUNTS * looking_away
-		if has_plate and name.begins_with(VEHICLE):
+		if has_plate and name.begins_with(VEHICLE) and _is_anyone_hungry(number_in(name), view):
 			score -= PLATE_COUNTS
 		if score < best_score:
 			best = name
 			best_score = score
 	return BUILD_AREA if best == "" and Rect2(Layout.BENCH_AREA).has_point(spot) else best
+
+
+static func _is_anyone_hungry(vehicle_id: int, view: Dictionary) -> bool:
+	return view.yard.diners.any(func(diner): return diner.vehicle == vehicle_id and StationWords.is_waiting(diner))
 
 
 # Everything with a place on the map: {name: Rect2}.

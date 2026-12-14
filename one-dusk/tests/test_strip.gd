@@ -34,10 +34,10 @@ func chosen() -> String:
 
 func test_the_pot_is_four_icons_and_a_key_does_one(t):
 	await open_pot()
-	t.eq([title(), names(), chosen()], ["Sauce pot", ["Stir it", "Put the lid on", "Take it out", "Taste it"], "Stir it"], "open, on the first")
+	t.eq([title(), names(), chosen()], ["Sauce pot", ["Stir it", "Lid on", "Take it out", "Taste it"], "Stir it"], "open, on the first")
 	await press(KEY_2)
 	t.ok(state().pots.sauce.lid, "2 is the lid")
-	t.eq([title(), chosen()], ["Sauce pot", "Take the lid off"], "still open, and still on the lid")
+	t.eq([title(), chosen()], ["Sauce pot", "Lid off"], "still open, and still on the lid")
 	await press(KEY_9)
 	t.eq(title(), "Sauce pot", "there's no 9")
 	await press(KEY_2)
@@ -48,7 +48,7 @@ func test_the_pot_is_four_icons_and_a_key_does_one(t):
 func test_e_does_the_highlighted_one(t):
 	await open_pot()
 	await wheel(MOUSE_BUTTON_WHEEL_DOWN)
-	t.eq(chosen(), "Put the lid on", "the wheel moves it")
+	t.eq(chosen(), "Lid on", "the wheel moves it")
 	await wait_for_e()
 	await press_e()
 	t.ok(state().pots.sauce.lid, "E does that one")
@@ -113,12 +113,12 @@ func test_the_second_action(t):
 	await wheel(MOUSE_BUTTON_WHEEL_DOWN)
 	await press(KEY_R)
 	var chicken := FoodWords.taste(Food.make("chicken"))
-	t.eq([main.hands.tasted.showing(), holding(), title()], [[chicken], null, "Shelves"], "R tastes it")
+	t.eq([main.hands.told.showing(), holding(), title()], [[chicken], null, "Shelves"], "R tastes it")
 	await point(icon_at(2))
 	await click(icon_at(2), MOUSE_BUTTON_RIGHT)
-	t.eq(main.hands.tasted.showing(), [FoodWords.taste(Food.make("cheese"))], "so does a right click, and only the last taste shows")
-	main.hands.step(Hands.TASTE_SECONDS + 0.1)
-	t.eq(main.hands.tasted.showing(), [], "for a few seconds")
+	t.eq(main.hands.told.showing(), [FoodWords.taste(Food.make("cheese"))], "so does a right click, and only the last taste shows")
+	main.hands.step(Hands.TOLD_SECONDS + 0.1)
+	t.eq(main.hands.told.showing(), [], "for a few seconds")
 	t.ok(await choose("Bread"), "a click")
 	t.eq(state().crates[holding().id].kind, "bread", "picks it up")
 	t.eq(title(), "", "closed")
@@ -157,14 +157,14 @@ func test_laying_a_fire_is_one_press(t):
 	await play()
 	await go_to("wood")
 	await press_e()
-	t.eq(names(), ["Glowing coals", "Tall flame", "Thick smoke"], "three fires")
+	t.eq(names(), ["Coals", "Tall flame", "Smoke"], "three fires")
 	t.eq(main.panels.find_children("*", "LineEdit", true, false), [], "nothing to type in")
 	await press(KEY_3)
 	t.eq(state().rack.map(func(bundle): return [bundle.heat, bundle.label]), [["smoke", ""]], "laid")
 	await press(KEY_ESCAPE)
 	await go_to("rack")
 	await press_e()
-	t.eq([names(), strip().highlighted().icon], [["Thick smoke"], "smoke"], "the rack shows what it burns like")
+	t.eq([names(), strip().highlighted().icon], [["Smoke"], "smoke"], "the rack shows what it burns like")
 	await press(KEY_R)
 	t.eq([state().pots.meat.fire.heat, title()], ["smoke", ""], "R puts it under the meat")
 	await finish()
@@ -203,3 +203,27 @@ func test_a_page_that_is_only_words(t):
 	await press_e()
 	t.eq(title(), "", "E closes it")
 	await finish()
+
+# It can still be picked up, but not by accident.
+func test_a_ticket_someone_is_on_says_who(t):
+	await tree.process_frame
+	Session.me = "Sam"
+	var view := busy_yard()
+	var mine := Strip.new(PassPage.page.bind(0))
+	tree.root.add_child(mine)
+	mine.tickets = {21: [{"name": "Jo", "color": Color.BLUE}]}
+	mine.show_view(view, "Sam")
+	t.eq(mine.highlighted().key, "ticket:22", "it starts on the one nobody's doing")
+	t.eq(mine._explain().contains("is on it"), false, mine._explain())
+	mine.go_to("ticket:21")
+	t.ok(mine._explain().contains("Jo is on it."), mine._explain())
+	mine.tickets = {21: [{"name": "Sam", "color": Color.RED}]}
+	t.ok(not mine._explain().contains("is on it"), "I know about me")
+	mine.free()
+	mine = Strip.new(PassPage.page.bind(0))
+	tree.root.add_child(mine)
+	mine.tickets = {21: [{"name": "Jo", "color": Color.BLUE}], 22: [{"name": "Kit", "color": Color.RED}]}
+	mine.show_view(view, "Sam")
+	t.eq(mine.highlighted().key, "ticket:21", "with one each, it starts on a ticket all the same")
+	mine.free()
+	Session.me = ""

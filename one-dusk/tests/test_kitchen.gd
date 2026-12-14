@@ -814,12 +814,12 @@ func test_nothing_moves_in_the_pause(t):
 	for action in tries:
 		refused(t, w, "Sam", action, tries[action], why, action)
 
-func test_practice_runs_with_no_timer(t):
+func test_pots_cook_in_practice(t):
 	var w := prep()
 	w.state.phase = "practice"
 	hill_in_pot(w)
-	w.tick(600.0)
-	t.eq(w.state.phase, "practice", "still practice"); t.near(w.state.now, 600.0, "time passes"); t.near(potted(w).kg, 2.0, "cooks")
+	w.tick(200.0)
+	t.eq(w.state.phase, "practice", "still practice"); t.near(w.state.now, 200.0, "time passes"); t.near(potted(w).kg, 2.0, "cooks")
 	refused(t, w, "Sam", "set_board", {"dishes": ["roll", "salad"]}, "Not just now.", "board")
 
 func test_ready_refusals(t):

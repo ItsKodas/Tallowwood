@@ -18,18 +18,18 @@ static func page(view: Dictionary, me: String, pot: String) -> Dictionary:
 		lines.append(inside.says)
 	var rows := []
 	if not inside.lid and inside.fire.heat != "":
-		rows.append(_row("stir", "Stir it", "Keeps it from catching on a flame, for a little while.", {"ask": "stir", "args": {"pot": pot}}))
+		rows.append(_row("stir", "spoon", "Stir it", "Keeps it from catching on a flame, for a little while.", {"ask": "stir", "args": {"pot": pot}}))
 	if inside.lid:
-		rows.append(_row("lid", "Take the lid off", "It starts cooking down again.", {"ask": "lid", "args": {"pot": pot, "on": false}}))
+		rows.append(_row("lid", "lid", "Lid off", "It starts cooking down again.", {"ask": "lid", "args": {"pot": pot, "on": false}}))
 	else:
-		rows.append(_row("lid", "Put the lid on", "Keeps it hot, and stops it cooking down, burning or taking smoke.", {"ask": "lid", "args": {"pot": pot, "on": true}}))
+		rows.append(_row("lid", "lid", "Lid on", "Keeps it hot, and stops it cooking down, burning or taking smoke.", {"ask": "lid", "args": {"pot": pot, "on": true}}))
 	if view.players[me].holding == null:
-		rows.append(_row("pull", "Take it out", "All of it, to carry. It can come back later to warm up.", {"ask": "pull_pot", "args": {"pot": pot}, "closes": true}))
+		rows.append(_row("pull", "pick_up", "Take it out", "All of it, to carry. It can come back later to warm up.", {"ask": "pull_pot", "args": {"pot": pot}, "closes": true}))
 	else:
-		lines.append("Your hands are full, so you can't take it out.")
-	rows.append(_row("taste", "Taste it", "", {"note": FoodWords.taste(crate)}))
+		lines.append("Your hands are full.")
+	rows.append(_row("taste", "taste", "Taste it", "", {"note": FoodWords.taste(crate)}))
 	return {"title": "%s pot" % pot.capitalize(), "lines": lines, "rows": rows}
 
 
-static func _row(key: String, text: String, detail: String, deed: Dictionary) -> Dictionary:
-	return {"key": key, "name": "", "detail": detail, "buttons": [{"text": text, "do": deed}]}
+static func _row(key: String, icon: String, text: String, detail: String, deed: Dictionary) -> Dictionary:
+	return {"key": key, "name": "", "detail": detail, "buttons": [{"text": text, "icon": icon, "do": deed}]}

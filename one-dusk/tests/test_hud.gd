@@ -15,7 +15,12 @@ func test_the_sun_moves_along_the_day(t):
 	t.near(at("prep", Tuning.PREP_SECONDS), Hud.DUSK_STARTS, "dusk starts at the mark")
 	t.near(at("dusk", 0.0), Hud.DUSK_STARTS, "from either side")
 	t.near(at("dusk", Tuning.DUSK_SECONDS), 1.0, "the end")
-	t.ok(at("practice", 10.0) < Hud.DUSK_STARTS, "practice is in the day")
+
+# Practice has its own clock, and the sun goes right along it.
+func test_practice_has_its_own_track(t):
+	t.near(at("practice", 0.0), 0.0, "the start")
+	t.near(at("practice", Tuning.PRACTICE_SECONDS / 2.0), 0.5, "halfway")
+	t.near(at("practice", Tuning.PRACTICE_SECONDS), 1.0, "the end")
 
 func test_it_stays_small_and_in_the_corner(t):
 	await tree.process_frame

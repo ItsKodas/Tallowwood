@@ -78,6 +78,19 @@ static func morning(world: World) -> void:
 	wood.planks += Tuning.MORNING_PLANKS
 
 
+# A normal morning's goods, and some of everything already on the shelf. The cooked ones stay hot the whole time,
+# so nobody has to wait for the pots to serve a plate.
+static func practice(world: World) -> void:
+	morning(world)
+	world.state.board = ["parmy", "roll"]
+	for kind in ["chicken", "cheese", "bread"]:
+		add_crate(world, Food.make(kind), "shelf")
+	for raw in [Food.make("tomato", "hill", world.state.beds.hill.ripeness), Food.make("beef")]:
+		var cooked := Food.cook(raw, "coals", (raw.kg - Tuning.MIN_KG) * Tuning.FIRE_SECONDS_PER_KG.coals)
+		cooked.hot_until = Tuning.PRACTICE_SECONDS
+		add_crate(world, cooked, "shelf")
+
+
 static func night(world: World) -> void:
 	var state := world.state
 	_ripen_beds(state)

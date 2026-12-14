@@ -67,16 +67,17 @@ func pc(owner: String) -> Node:
 	var session := SESSION.new()
 	session.folder = FOLDER + owner + "/"
 	_sessions.append(session)
-	var seen := {"joined": [], "looks": [], "views": [], "events": [], "answers": [], "moves": [], "busy": [], "conditions": [], "could_not_join": [], "lost_host": 0}
+	var seen := {"joined": [], "looks": [], "views": [], "events": [], "answers": [], "moves": [], "busy": [], "tickets": [], "conditions": [], "could_not_join": [], "lost_host": 0}
 	_seen[session] = seen
 	session.joined.connect(func(player, position, facing): seen.joined.append([player, position, facing]))
 	session.looks_changed.connect(func(looks): seen.looks.append(looks))
 	session.state_changed.connect(func(view): seen.views.append(view))
 	session.event.connect(func(e): seen.events.append(e))
 	session.answered.connect(func(ok, why): seen.answers.append([ok, why]))
-	session.player_moved.connect(func(player, position, facing, busy):
+	session.player_moved.connect(func(player, position, facing, busy, ticket):
 		seen.moves.append([player, position, facing])
-		seen.busy.append([player, busy]))
+		seen.busy.append([player, busy])
+		seen.tickets.append([player, ticket]))
 	session.conditions_changed.connect(func(conditions): seen.conditions.append(conditions))
 	session.could_not_join.connect(func(why): seen.could_not_join.append(why))
 	session.lost_host.connect(func(): seen.lost_host += 1)
@@ -274,22 +275,48 @@ func test_someone_who_drops_out_stops_being_busy(t):
 	t.eq(_seen[all[2]].busy.filter(func(b): return b[0] == "Alex" and b[1] != ""), [], "nor once they're back")
 	t.eq(again.me, "Alex", "back")
 
+func ticket_seen(session: Node, player: String) -> Variant:
+	var heard: Array = _seen[session].tickets.filter(func(one): return one[0] == player)
+	return null if heard.is_empty() else heard.back()[1]
+
+func test_everyone_sees_whose_order_everyone_is_on(t):
+	var all := [hosting(), joining("Alex"), joining("Jo")]
+	all[0].move(Vector2(4.0, 5.0), 0.0, "plate", 3)
+	all[1].move(Vector2(9.0, 9.0), 0.0, "", 7)
+	all[2].move(Vector2(7.0, 9.0), 0.0)
+	t.ok(wait_for(func(): return ticket_seen(all[2], "Alex") == 7 and ticket_seen(all[2], "Sam") == 3 and ticket_seen(all[0], "Alex") == 7), "the host and the others")
+	t.eq(ticket_seen(all[0], "Jo"), 0, "nobody's")
+	all[1].move(Vector2(9.0, 9.0), 0.0)
+	t.ok(wait_for(func(): return ticket_seen(all[2], "Alex") == 0 and ticket_seen(all[0], "Alex") == 0), "and when it's done with")
+	all[1]._places.Alex.ticket = -5
+	_seen[all[0]].tickets.clear()
+	run(0.5)
+	t.eq(ticket_seen(all[0], "Alex"), 0, "nonsense is nobody's")
+
+func test_someone_who_drops_out_lets_go_of_their_ticket(t):
+	var all := playing()
+	all[1].move(Vector2(6.0, 7.0), 1.0, "", 7)
+	wait_for(func(): return ticket_seen(all[0], "Alex") == 7)
+	all[1].leave()
+	wait_for(func(): return not all[0].world.state.players.Alex.connected, [all[0], all[2]])
+	t.eq(all[0]._places.Alex.ticket, 0, "noted as nobody's")
+
 func test_a_lost_welcome_shows_no_ghosts(t):
 	var host := fake_host()
 	var alex := pc("Alex")
 	alex.join("127.0.0.1", {"name": "Alex"}, _port)
 	t.ok(serve(host, 1.0), "connected")
 	var places := {"Sam": Vector3(1, 2, 0), "Alex": Vector3(3, 4, 0), "Jo": Vector3(5, 6, 0)}
-	tell(host, "places", {"places": places, "busy": {"Sam": "chop"}})
+	tell(host, "places", {"places": places, "busy": {"Sam": "chop"}, "tickets": {"Sam": 4}})
 	t.eq(_seen[alex].moves, [], "before the welcome")
 	tell(host, "welcome", {"player": "Alex", "position": Vector2(3, 4), "facing": 0.0})
-	tell(host, "places", {"places": places, "busy": {"Sam": "chop"}})
+	tell(host, "places", {"places": places, "busy": {"Sam": "chop"}, "tickets": {"Sam": 4}})
 	t.eq(alex.me, "Alex", "welcome")
 	t.eq(_seen[alex].moves, [], "before the looks")
 	tell(host, "looks", {"looks": {"Sam": Looks.clean({"name": "Sam"}), "Alex": Looks.clean({"name": "Alex"})}})
-	tell(host, "places", {"places": places, "busy": {"Sam": "chop"}})
+	tell(host, "places", {"places": places, "busy": {"Sam": "chop"}, "tickets": {"Sam": 4}})
 	t.eq(_seen[alex].moves, [["Sam", Vector2(1, 2), 0.0]], "not me, and not Jo, whose look isn't here yet")
-	t.eq(_seen[alex].busy, [["Sam", "chop"]], "and what Sam is busy at")
+	t.eq([_seen[alex].busy, _seen[alex].tickets], [[["Sam", "chop"]], [["Sam", 4]]], "and what Sam is busy at, and whose order")
 	host.destroy()
 
 func test_wrong_version_refused(t):
@@ -725,7 +752,7 @@ func test_strangers_get_nothing_and_are_cut_off(t):
 	var peer := stranger()
 	send(peer, Messages.pack("request", {"action": "pick", "args": {"bed": "hill"}}))
 	send(peer, Messages.pack("look", {"look": {"name": "Sam"}}))
-	send(peer, Messages.pack("place", {"position": Vector2.ONE, "facing": 0.0, "busy": ""}))
+	send(peer, Messages.pack("place", {"position": Vector2.ONE, "facing": 0.0, "busy": "", "ticket": 0}))
 	var heard := listen(peer, 4.0)
 	t.ok(heard.all(func(m): return m[0] == "here"), "only heartbeats: %s" % [heard.map(func(m): return m[0])])
 	t.eq(all[0].world.state.beds.hill.crates, Tuning.HILL_BED_CRATES, "nothing picked")
@@ -987,7 +1014,7 @@ func test_every_day_bots_play_can_be_carried_on(t):
 						refused.append([state.day, state.phase, state.clock]))
 			t.eq(refused, [], "evening %d, %d players" % [evening, players])
 			for day in mornings:
-				var save := {"version": sam.version, "saved_at": 5.0, "state": mornings[day], "looks": {}, "tokens": {}}
+				var save := {"version": sam.version, "saved_at": 5.0, "state": mornings[day], "looks": {}, "tokens": {}, "log": ""}
 				for player in crew:
 					save.looks[player] = Looks.clean({"name": player})
 					save.tokens[player] = Saves.token(FOLDER + player + "/")

@@ -31,6 +31,10 @@ const STATIONS := {
 	"sauce_pot": "spoon", "meat_pot": "spoon", "sauce_fire": "logs", "meat_fire": "logs", "rack": "light", "wood": "logs",
 	"pass": "plate", "radio": "radio", "sign": "sign", Stations.BUILD_AREA: "hammer",
 }
+# What gets painted in a vehicle's own colors, light and shade.
+const PAINT := {"ute": ["u", "U"], "caravan": ["o", "o"], "semi": ["u", "U"]}
+const CURTAIN := ["r", "R"]
+const COLS := "col"
 # For a row that's only words. The first one in its name wins.
 const IN_A_NAME := ["sauce", "cooked beef", "beef", "chicken", "cheese", "bread", "pickle", "tomato", "driver", "passenger"]
 
@@ -41,7 +45,7 @@ static var kept := {}
 # The picture for a name, or "".
 static func picture(name: String) -> String:
 	var found: String = ALSO.get(name, name)
-	return found if IconPictures.PICTURES.has(found) else ""
+	return found if IconPictures.PICTURES.has(found.get_slice("/", 0)) else ""
 
 
 static func for_ask(ask: String, args := {}) -> String:
@@ -71,6 +75,9 @@ static func for_row(row: Dictionary, view: Dictionary) -> String:
 			about = _first(view.rack.filter(func(bundle): return bundle.id == Stations.number_in(row.key)).map(func(bundle): return bundle.heat))
 		"plate":
 			about = view.plates.get(Stations.number_in(row.key), {"dish": "plate"}).dish
+		"ticket":
+			var diner: Variant = YardWords.find(view.yard.diners, Stations.number_in(row.key))
+			about = "ticket" if diner == null else for_vehicle(YardWords.vehicle_of(diner, view))
 	var in_its_name := _first(IN_A_NAME.filter(func(word): return row.get("name", "").to_lower().contains(word)))
 	var buttons: Array = row.get("buttons", [])
 	if row.get("name", "") == "" and not buttons.is_empty():
@@ -84,6 +91,11 @@ static func for_crate(crate: Dictionary) -> String:
 	if crate.cut != "":
 		return "chop_" + crate.cut
 	return "creek_tomato" if crate.bed == "creek" else crate.kind
+
+
+# In the same paint as it has in the yard: "ute/3", which texture() knows how to make.
+static func for_vehicle(vehicle: Dictionary) -> String:
+	return "%s/%s" % [vehicle.kind, COLS if vehicle.col else str(vehicle.id)]
 
 
 static func for_station(station: String, view: Dictionary) -> String:
@@ -103,23 +115,24 @@ static func for_deed(deed: Dictionary, station: String, view: Dictionary) -> Str
 	return _first([picture(deed.get("icon", "")), _for_a_crate(deed, view), for_ask(deed.get("ask", ""), deed.get("args", {})), for_station(station, view)])
 
 
-# How to chop is for whoever's chopping to choose, so a goal shows the knife.
+# How to chop, what to burn and what to plate up are for whoever's doing it to choose, so a goal doesn't show those.
 static func for_goal(goal: Dictionary, view: Dictionary) -> String:
 	var ask: String = goal.get("ask", "")
-	return _first([picture(goal.get("icon", "")), _for_a_crate(goal, view), for_ask(ask, {} if ask == "chop" else goal.get("args", {})), for_station(goal.get("station", ""), view), UNKNOWN])
+	return _first([picture(goal.get("icon", "")), _for_a_crate(goal, view), for_ask(ask, {} if ask in ["chop", "feed", "plate"] else goal.get("args", {})), for_station(goal.get("station", ""), view), UNKNOWN])
 
 
 # With its dark edge, one pixel bigger all round.
 static func texture(name: String) -> ImageTexture:
-	return _kept(name, IconPictures.PICTURES[name])
+	var kind := name.get_slice("/", 0)
+	return _kept(name, IconPictures.PICTURES[kind], {} if kind == name else _paint(kind, name.get_slice("/", 1)))
 
 
 static func small(name: String) -> ImageTexture:
 	return _kept("small " + name, IconPictures.SMALL[name])
 
 
-# Also for anything else drawn as text, such as the arrow.
-static func make(rows: PackedStringArray) -> ImageTexture:
+# Also for anything else drawn as text, such as the arrow. paint is {letter: color} for any that aren't their usual color.
+static func make(rows: PackedStringArray, paint := {}) -> ImageTexture:
 	var size := Vector2i(rows[0].length(), rows.size())
 	var image := Image.create_empty(size.x + 2, size.y + 2, false, Image.FORMAT_RGBA8)
 	for y in size.y:
@@ -130,14 +143,24 @@ static func make(rows: PackedStringArray) -> ImageTexture:
 	for y in size.y:
 		for x in size.x:
 			if rows[y][x] != ".":
-				image.set_pixel(x + 1, y + 1, IconPictures.COLORS[rows[y][x]])
+				image.set_pixel(x + 1, y + 1, paint.get(rows[y][x], IconPictures.COLORS[rows[y][x]]))
 	return ImageTexture.create_from_image(image)
 
 
-static func _kept(key: String, text: String) -> ImageTexture:
+static func _kept(key: String, text: String, paint := {}) -> ImageTexture:
 	if not kept.has(key):
-		kept[key] = make(text.strip_edges().split("\n"))
+		kept[key] = make(text.strip_edges().split("\n"), paint)
 	return kept[key]
+
+
+static func _paint(kind: String, id: String) -> Dictionary:
+	var cab: Color = VehicleLook.COLS_CAB if id == COLS else VehicleLook.CABS[id.to_int() % VehicleLook.CABS.size()]
+	var out := {PAINT[kind][1]: cab.darkened(0.3)}
+	out[PAINT[kind][0]] = cab
+	if kind == "semi":
+		var curtain: Color = VehicleLook.CURTAIN[(0 if id == COLS else id.to_int()) % VehicleLook.CURTAIN.size()]
+		out.merge({CURTAIN[0]: curtain, CURTAIN[1]: curtain.darkened(0.3)})
+	return out
 
 
 static func _for_a_crate(what: Dictionary, view: Dictionary) -> String:

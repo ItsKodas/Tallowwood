@@ -13,8 +13,14 @@ signal closed
 const PER_ROW := 9
 # In chunky pixels.
 const CELL := 16.0
-const EDGE := 3.0
+const EDGE := 2.0
 const NUMBER_SIZE := 11.0
+# Between groups.
+const APART := 5.0
+# These have a line to themselves.
+const OWN_LINE := ["tickets"]
+const MORE_ROOM := 10.0
+const SHIRT := 3.0
 const HIGHLIGHT := Color("ef8a2c")
 const JUST_DONE := Color("ffd45c")
 const CANT := Color(1.0, 1.0, 1.0, 0.35)
@@ -22,10 +28,17 @@ const GAP := 4.0
 const WIDEST_WORDS := 330.0
 # A double press on E opens it and no more, so nobody buys planks by accident.
 const SETTLE_SECONDS := 0.25
+# What R does needs saying for these.
+const NEEDS_WORDS := ["swap"]
+# For a page that's only words.
+const CLOSES := [{"key": "E"}, {"words": "Righto"}]
 # How long to stay on one before it's explained.
 const REST_SECONDS := 0.8
 const DONE_SECONDS := 0.15
 const MOUSE_MOVED := 2.0
+
+# Who is doing each order now, as in Crew.tickets().
+var tickets := {}
 
 var _page: Callable
 var _showing := {}
@@ -37,6 +50,8 @@ var _resting := 0.0
 var _done := 0.0
 var _mouse := Vector2.ZERO
 var _explains := Rect2()
+# Where whoever's talking is.
+var _speaker := 0.0
 
 
 func _init(page: Callable) -> void:
@@ -70,21 +85,35 @@ func show_view(view: Dictionary, me: String) -> void:
 		_follow(StripItems.from(page, view))
 
 
+# Moves the highlight to this key, if it's there.
+func go_to(key: String) -> void:
+	var index := _items.find_custom(func(one): return one.key == key)
+	if index >= 0:
+		_highlight(index)
+
+
 func close() -> void:
 	closed.emit()
+
+
+# The room for each icon.
+func cells() -> Array[Rect2]:
+	return _laid_out().cells
 
 
 # Once a frame. above is the spot to sit over, and clear is what to keep off.
 func sit(above: Vector2, clear: Array, screen: Vector2) -> void:
 	var each := Pixels.of(self)
-	size = box_size(_items.size(), each)
+	size = _laid_out().size
 	var under := _under(each)
 	var whole := Vector2(maxf(size.x, under.x), size.y + under.y)
 	if _items.is_empty():
-		whole = Brush.note_size(StripItems.words(_showing), WIDEST_WORDS)
-		size = whole
-	var rect := SignPlaces.nearest_free(Rect2(above - Vector2(whole.x / 2.0, whole.y + GAP), whole), clear, screen)
+		size = Brush.note_size(StripItems.words(_showing), WIDEST_WORDS)
+		whole = Vector2(size.x, size.y + under.y + Brush.TAIL * each)
+	# A little more room, because it ends up on a whole pixel.
+	var rect := SignPlaces.nearest_free(Rect2(above - Vector2(whole.x / 2.0, whole.y + GAP), whole), clear.map(func(one): return one.grow(1.0)), screen)
 	position = Vector2(rect.get_center().x - size.x / 2.0, rect.position.y).round()
+	_speaker = above.x
 	_explains = _place_words(rect, clear, screen)
 	queue_redraw()
 
@@ -93,7 +122,8 @@ func sit(above: Vector2, clear: Array, screen: Vector2) -> void:
 func covers() -> Rect2:
 	var under := _under(Pixels.of(self))
 	var wide := maxf(size.x, under.x)
-	return Rect2(global_position - Vector2((wide - size.x) / 2.0, 0.0), Vector2(wide, size.y + under.y))
+	var tail := Brush.TAIL * Pixels.of(self) if _items.is_empty() else 0.0
+	return Rect2(global_position - Vector2((wide - size.x) / 2.0, 0.0), Vector2(wide, size.y + under.y + tail))
 
 
 # The longer words, if they're showing.
@@ -101,14 +131,30 @@ func explains() -> Rect2:
 	return _explains
 
 
-# How big the row of icons is. each is how big a chunky pixel is.
-static func box_size(count: int, each: float) -> Vector2:
-	return Vector2(mini(count, PER_ROW) * CELL + EDGE, ceilf(count / float(PER_ROW)) * CELL + EDGE) * each
-
-
-# The room for one icon.
-static func cell(index: int, each: float) -> Rect2:
-	return Rect2((Vector2(index % PER_ROW, index / PER_ROW) * CELL + Vector2.ONE * 2.0) * each, Vector2.ONE * (CELL - 1.0) * each)
+# {size, cells, more}: how big the box is, the room for each icon in it, and where each sign for more goes:
+# {at, words}. more is {group: how many didn't fit}, and each is how big a chunky pixel is.
+static func lay_out(items: Array, more: Dictionary, each: float) -> Dictionary:
+	var rooms: Array[Rect2] = []
+	var signs := []
+	var at := Vector2.ONE * EDGE
+	var wide := 0.0
+	var in_line := 0
+	for i in items.size():
+		var group: String = items[i].group
+		if i > 0 and (in_line == PER_ROW or group != items[i - 1].group):
+			if in_line == PER_ROW or group in OWN_LINE or items[i - 1].group in OWN_LINE:
+				at = Vector2(EDGE, at.y + CELL)
+				in_line = 0
+			else:
+				at.x += APART
+		rooms.append(Rect2(at * each, Vector2.ONE * (CELL - 1.0) * each))
+		at.x += CELL
+		in_line += 1
+		if more.get(group, 0) > 0 and (i == items.size() - 1 or items[i + 1].group != group):
+			signs.append({"at": (at + Vector2(MORE_ROOM, CELL) / 2.0) * each, "words": "+%d" % more[group]})
+			at.x += MORE_ROOM
+		wide = maxf(wide, at.x)
+	return {"size": Vector2(wide + 1.0, at.y + CELL + 1.0) * each, "cells": rooms, "more": signs}
 
 
 func _process(delta: float) -> void:
@@ -160,8 +206,7 @@ func _press(code: Key) -> bool:
 func _gui_input(event: InputEvent) -> void:
 	if not event is InputEventMouse:
 		return
-	var each := Pixels.of(self)
-	var index := range(_items.size()).find_custom(func(i): return cell(i, each).grow(each / 2.0).has_point(event.position))
+	var index := cells().find_custom(func(room): return room.grow(Pixels.of(self) / 2.0).has_point(event.position))
 	if index < 0:
 		return
 	if event is InputEventMouseMotion and event.global_position.distance_to(_mouse) > MOUSE_MOVED:
@@ -205,16 +250,45 @@ func _follow(now: Array[Dictionary]) -> void:
 		return
 	_chosen = clampi(_chosen, 0, maxi(now.size() - 1, 0))
 	if is_new:
-		_chosen = maxi(now.find_custom(func(one): return not one.main.is_empty()), 0)
+		_chosen = _first(now)
 	_settling = SETTLE_SECONDS
 	_resting = 0.0
+
+
+# Where to start: in the group the page says, on something nobody's doing yet. Or else the first that does anything.
+func _first(items: Array[Dictionary]) -> int:
+	var group: String = _showing.get("start", "")
+	var wanted := [func(one): return one.group == group and _others_on(one).is_empty(), func(one): return one.group == group, func(_one): return true]
+	for is_wanted in wanted:
+		var found := items.find_custom(func(one): return not one.main.is_empty() and is_wanted.call(one))
+		if found >= 0:
+			return found
+	return 0
+
+
+# Who is on this ticket, if it is one.
+func _on_it(item: Dictionary) -> Array:
+	return tickets.get(Stations.number_in(item.key), []) if item.key.begins_with("ticket:") else []
+
+
+func _others_on(item: Dictionary) -> Array:
+	return _on_it(item).filter(func(one): return one.name != Session.me)
+
+
+func _explain() -> String:
+	var others := _others_on(highlighted()).map(func(one): return "%s is on it." % one.name)
+	return "\n".join([StripItems.explain(_showing, highlighted())] + others).strip_edges()
+
+
+func _laid_out() -> Dictionary:
+	return lay_out(_items, _showing.get("more", {}), Pixels.of(self))
 
 
 # What's written under the icons: what E does, the name, and the second action.
 func _label() -> Array:
 	var one := highlighted()
 	if one.is_empty():
-		return []
+		return CLOSES
 	if one.main.is_empty():
 		return [{"words": one.name}]
 	var first: Dictionary = one.main
@@ -223,37 +297,43 @@ func _label() -> Array:
 	# Two ways of doing the same sort of thing, such as under which pot, need words to tell them apart.
 	if first.icon == one.second.icon:
 		return [{"key": "E"}, {"words": first.text}, {"key": "R"}, {"words": one.second.text}]
-	return [{"key": "E"}, {"icon": first.icon}, {"words": one.name}, {"key": "R"}, {"icon": one.second.icon}]
+	var does := [] if first.icon == one.icon else [{"icon": first.icon}]
+	var also := [{"icon": one.second.icon}] + ([{"words": one.second.text}] if one.second.icon in NEEDS_WORDS else [])
+	return [{"key": "E"}] + does + [{"words": one.name}, {"key": "R"}] + also
 
 
 func _under(each: float) -> Vector2:
-	return Vector2.ZERO if _items.is_empty() else Vector2(0.0, GAP) + Brush.new(self).line_size(_label())
+	return Vector2(0.0, GAP) + Brush.new(self).line_size(_label())
 
 
 # Over the icons if there's room, or under their name.
 func _place_words(rect: Rect2, clear: Array, screen: Vector2) -> Rect2:
-	if _items.is_empty() or _resting < REST_SECONDS:
+	if _items.is_empty() or (_resting < REST_SECONDS and not highlighted().at_once):
 		return Rect2()
-	var text := StripItems.explain(_showing, highlighted())
+	var text := _explain()
 	if text == "":
 		return Rect2()
 	var box := Brush.note_size(text, WIDEST_WORDS)
 	var over := Rect2(Vector2(rect.get_center().x - box.x / 2.0, rect.position.y - box.y - GAP), box)
-	return SignPlaces.nearest_free(over, clear + [rect], screen)
+	return SignPlaces.nearest_free(over, clear + [rect], screen, true)
 
 
 func _draw() -> void:
 	var brush := Brush.new(self)
 	if _items.is_empty():
-		brush.note(StripItems.words(_showing), Rect2(Vector2.ZERO, size))
+		_draw_words(brush)
 		return
+	var laid_out := _laid_out()
 	brush.box(Rect2(Vector2.ZERO, size))
+	for sign in laid_out.more:
+		brush.words(sign.words, sign.at)
 	for i in _items.size():
-		var room := cell(i, brush.each)
+		var room: Rect2 = laid_out.cells[i]
 		if i == _chosen:
 			draw_rect(room, JUST_DONE if _done > 0.0 else HIGHLIGHT)
 		var texture := Icons.texture(_items[i].icon)
-		brush.picture(texture, room.get_center() - texture.get_size() * brush.each / 2.0, CANT if _items[i].main.is_empty() else Color.WHITE)
+		brush.picture(texture, room.get_center() - texture.get_size() * brush.each / 2.0, CANT if _items[i].main.is_empty() and not _items[i].is_on else Color.WHITE)
+		_draw_marks(brush, _items[i], room)
 		if i < PER_ROW:
 			# As big as the icons around it, whatever the window.
 			var number := str(i + 1)
@@ -262,4 +342,28 @@ func _draw() -> void:
 	var label := _label()
 	brush.line(label, Vector2((size.x - brush.line_size(label).x) / 2.0, size.y + GAP))
 	if _explains.has_area():
-		brush.note(StripItems.explain(_showing, highlighted()), Rect2(_explains.position - global_position, _explains.size))
+		brush.note(_explain(), Rect2(_explains.position - global_position, _explains.size))
+
+
+func _draw_words(brush: Brush) -> void:
+	var words := StripItems.words(_showing)
+	var tail := 0.0
+	if _showing.get("speech", false):
+		brush.speech(words, Rect2(Vector2.ZERO, size), _speaker - global_position.x)
+		tail = Brush.TAIL * brush.each
+	else:
+		brush.note(words, Rect2(Vector2.ZERO, size))
+	brush.line(CLOSES, Vector2((size.x - brush.line_size(CLOSES).x) / 2.0, size.y + GAP + tail))
+
+
+# In the corner of an icon: a plus for something to make, a tick for what's chosen now, and the shirts of whoever's on it.
+func _draw_marks(brush: Brush, item: Dictionary, room: Rect2) -> void:
+	var each := brush.each
+	for mark in (["plus"] if item.makes else []) + (["tick"] if item.is_on else []):
+		var texture := Icons.small(mark)
+		brush.picture(texture, room.end - texture.get_size() * each + Vector2.ONE * each)
+	var people := _on_it(item)
+	for i in people.size():
+		var shirt := Rect2(room.end - Vector2((SHIRT + 1.0) * (i + 1), SHIRT + 1.0) * each, Vector2.ONE * SHIRT * each)
+		draw_rect(shirt.grow(each), Brush.DARK)
+		draw_rect(shirt, people[i].color)

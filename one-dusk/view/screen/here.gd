@@ -9,11 +9,11 @@ const NOTHING := {"icon": "", "words": "", "is_warning": false}
 const WARNINGS := {Lines.CATCHING: "Catching!"}
 
 
-# deed is what E does here, from StationUse.
-static func at(station: String, deed: Dictionary, view: Dictionary, me: String) -> Dictionary:
+# deed is what E does here, from StationUse. mine is what only this PC knows. See Hands.mine().
+static func at(station: String, deed: Dictionary, view: Dictionary, me: String, mine := {}) -> Dictionary:
 	if station == "":
 		return NOTHING
-	var all := Array(StationWords.prompt(station, view, me).split("\n", false))
+	var all := Array(StationWords.prompt(station, view, me, mine).split("\n", false))
 	var lines := all.filter(func(line): return not line.begins_with("E: "))
 	var warning: Array = lines.filter(func(line): return WARNINGS.has(line))
 	return {

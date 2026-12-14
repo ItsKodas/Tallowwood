@@ -46,14 +46,17 @@ static func find_room(rect: Rect2, taken: Array, screen: Vector2) -> Rect2:
 	return home
 
 
-# Right where it was asked for, or the nearest spot touching whatever is in the way.
-static func nearest_free(rect: Rect2, taken: Array, screen: Vector2) -> Rect2:
+# Right where it was asked for, or the nearest spot touching whatever is in the way. Signs never go below something,
+# because their tails point down. Words can.
+static func nearest_free(rect: Rect2, taken: Array, screen: Vector2, can_go_below := false) -> Rect2:
 	var home := _pull_in(rect, screen)
 	var across := [home.position.x]
 	var up := [home.position.y]
 	for used: Rect2 in taken:
 		across.append_array([used.position.x - home.size.x - GAP, used.end.x + GAP])
 		up.append(used.position.y - home.size.y - GAP)
+		if can_go_below:
+			up.append(used.end.y + GAP)
 	var best := home
 	var best_cost := INF
 	for x in across:

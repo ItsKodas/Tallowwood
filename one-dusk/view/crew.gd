@@ -22,6 +22,8 @@ var facing := FACING_CAMERA
 var keys := KeySwitch.new()
 # What I'm busy at, one of Messages.BUSY.
 var busy := ""
+# The diner whose order I'm doing, or 0.
+var ticket := 0
 
 var _people := {}
 var _walks := {}
@@ -31,6 +33,9 @@ var _order := []
 var _heard := {}
 # What everyone is busy at, and for how long as seen from here: {player: {word, seconds}}.
 var _jobs := {}
+# Whose order everyone is doing: {player: diner}.
+var _tickets := {}
+var _colors := {}
 var _blocked := {}
 var _open := {}
 var _looking_around := 0.0
@@ -71,7 +76,8 @@ func show_looks(looks: Dictionary) -> void:
 			_people[player] = Person.new()
 			_walks[player] = SmoothWalk.new()
 			add_child(_people[player])
-		_people[player].wear(PlainLook.PEOPLE[looks[player].color], looks[player].hat)
+		_colors[player] = PlainLook.PEOPLE[looks[player].color]
+		_people[player].wear(_colors[player], looks[player].hat)
 
 
 # What's in the way, what everyone is holding, and who has dropped out.
@@ -86,13 +92,29 @@ func show_view(view: Dictionary) -> void:
 			_people[player].is_away = not view.players[player].connected
 			if _people[player].is_away:
 				_set_busy(player, "")
+				_tickets.erase(player)
 
 
-func hear(player: String, place: Vector2, their_facing: float, their_busy := "") -> void:
+func hear(player: String, place: Vector2, their_facing: float, their_busy := "", their_ticket := 0) -> void:
 	if player != Session.me and _walks.has(player):
 		_walks[player].hear(_now(), place, their_facing)
 		_heard[player] = place
 		_set_busy(player, their_busy)
+		_tickets[player] = their_ticket
+
+
+# Who is doing each order right now: {diner: [{name, color}]}. The color is their shirt.
+func tickets() -> Dictionary:
+	var out := {}
+	for player in _order:
+		if _tickets.get(player, 0) != 0:
+			out.get_or_add(_tickets[player], []).append({"name": player, "color": _colors[player]})
+	return out
+
+
+# The diners whose orders the others are doing.
+func taken() -> Array:
+	return _order.filter(func(player): return player != Session.me and _tickets.get(player, 0) != 0).map(func(player): return _tickets[player])
 
 
 # {player: where to write their name} for everyone who can be seen.
@@ -137,7 +159,8 @@ func step(seconds: float) -> void:
 		return
 	_walk(minf(seconds, LONGEST_STEP))
 	_set_busy(Session.me, busy)
-	Session.move(spot, facing, busy)
+	_tickets[Session.me] = ticket
+	Session.move(spot, facing, busy, ticket)
 	_people[Session.me].stand_at(spot, facing, seconds)
 	_ring.visible = true
 	_ring.position = Vector3(spot.x, 0.0, spot.y)
@@ -195,6 +218,7 @@ func _remove(player: String) -> void:
 	_walks.erase(player)
 	_heard.erase(player)
 	_jobs.erase(player)
+	_tickets.erase(player)
 
 
 static func _now() -> float:

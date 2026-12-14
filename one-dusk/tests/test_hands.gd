@@ -57,7 +57,7 @@ func test_chopping_takes_time_and_everyone_can_see(t):
 	var id: int = holding().id
 	await go_to("chopping_board")
 	await press_e()
-	t.ok(await choose("Chop them fine"), "choose")
+	t.ok(await choose("Chop fine"), "choose")
 	t.eq(title(), "", "the strip gets out of the way")
 	await frames(2)
 	t.eq(main.hands.work.word, "chop", "working")
@@ -79,7 +79,7 @@ func test_esc_and_walking_stop_the_chopping(t):
 	for way in ["esc", "walk"]:
 		await go_to("chopping_board")
 		await press_e()
-		t.ok(await choose("Chop them fine"), "start")
+		t.ok(await choose("Chop fine"), "start")
 		main.hands.work.step(1.0, main.crew.spot)
 		t.eq(main.hands.work.word, "chop", "working")
 		await press_e()
@@ -103,7 +103,7 @@ func test_losing_the_crate_midway_says_why(t):
 	await press_e()
 	await go_to("chopping_board")
 	await press_e()
-	await choose("Chop them fine")
+	await choose("Chop fine")
 	state().crates[holding().id].where = "ground"
 	state().players.Sam.holding = null
 	Session._has_news = true
@@ -120,7 +120,7 @@ func test_dropping_out_ends_everything(t):
 		await press_e()
 		await go_to("chopping_board")
 		await press_e()
-		await choose("Chop them fine")
+		await choose("Chop fine")
 		main.hands.refusals.say("Something.")
 		main.hands.requests._waiting.append({"request": {}, "then": Callable()})
 		if how == "lost_host":
@@ -149,15 +149,5 @@ func test_in_the_pause_nothing_moves_and_nobody_wastes_time(t):
 	await go_to("chopping_board")
 	await frames(3)
 	await press_e()
-	t.ok(await choose("Chop them fine"), "try to chop")
-	await settle()
-	t.eq([main.hands.work.word, main.hands.refusals.showing()], ["", ["Nothing moves until everyone's ready."]], "told at once")
-	await finish()
-
-func test_stations_for_the_next_task_do_no_harm(t):
-	await play()
-	await go_to("radio")
-	t.eq(main.station, "radio", "at the radio")
-	await press_e()
-	t.eq([title(), main.hands.refusals.showing(), state().forecast.heard_by], ["", [], ""], "nothing")
+	t.eq([title(), main.hands.work.word, main.hands.refusals.showing()], ["", "", ["Nothing moves until everyone's ready."]], "told at once")
 	await finish()

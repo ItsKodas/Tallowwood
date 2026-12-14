@@ -7,15 +7,15 @@ extends RefCounted
 
 static func shelves(view: Dictionary, me: String) -> Dictionary:
 	var rows := crates_at(view, "shelf").map(_crate_row.bind(view, me))
-	if view.day >= Tuning.PICKLE_CROCK_DAY and view.crock.crates > 0:
-		rows.append({"key": "crock", "name": "The pickle crock", "detail": "Ready at last. Makes one crate.", "buttons": [{"text": "Open it", "do": {"ask": "open_crock", "args": {}}}]})
+	if Allowed.now("open_crock", view) and view.day >= Tuning.PICKLE_CROCK_DAY and view.crock.crates > 0:
+		rows.append({"key": "crock", "name": "The pickle crock", "detail": "Ready at last. Makes one crate.", "buttons": [{"text": "Open it", "icon": "pickle", "do": {"ask": "open_crock", "args": {}}}]})
 	return {} if rows.is_empty() else {"title": "Shelves", "lines": _hands(view, me), "rows": rows}
 
 
 static func deliveries(view: Dictionary, me: String) -> Dictionary:
 	var rows := crates_at(view, "road").map(_crate_row.bind(view, me))
-	if not view.today.planks_bought:
-		rows.append(_planks_row(view))
+	if Allowed.now("buy", view) and not view.today.planks_bought:
+		rows.append(planks_row(view))
 	return {} if rows.is_empty() else {"title": "Deliveries", "lines": _hands(view, me), "rows": rows}
 
 
@@ -27,7 +27,7 @@ static func crates_at(view: Dictionary, where: String) -> Array:
 
 
 static func _hands(view: Dictionary, me: String) -> Array:
-	return [] if view.players[me].holding == null else ["Your hands are full, so you can only taste."]
+	return [] if view.players[me].holding == null else ["Your hands are full."]
 
 
 static func _crate_row(crate: Dictionary, view: Dictionary, me: String) -> Dictionary:
@@ -37,16 +37,17 @@ static func _crate_row(crate: Dictionary, view: Dictionary, me: String) -> Dicti
 		detail.push_front(FoodWords.sentence(", ".join(looks.slice(1))))
 	if crate.good_until_day <= view.day:
 		detail.append("Goes off tonight.")
-	var buttons := [{"text": "Taste", "do": {"note": FoodWords.taste(crate)}}]
-	if view.players[me].holding == null:
-		buttons.push_front({"text": "Pick up", "do": {"ask": "take", "args": {"crate": crate.id}, "closes": true}})
+	var buttons := [{"text": "Taste", "icon": "taste", "do": {"note": FoodWords.taste(crate)}}]
+	if Allowed.now("take", view) and view.players[me].holding == null:
+		buttons.push_front({"text": "Pick up", "icon": "pick_up", "do": {"ask": "take", "args": {"crate": crate.id}, "closes": true}})
 	return {"key": "crate:%d" % crate.id, "name": FoodWords.sentence(looks[0]).trim_suffix("."), "detail": " ".join(detail), "buttons": buttons}
 
 
-static func _planks_row(view: Dictionary) -> Dictionary:
+# Also on the building panel, where you find out you're short.
+static func planks_row(view: Dictionary) -> Dictionary:
 	var can_pay: bool = view.money >= Tuning.EXTRA_PLANKS_COST
 	return {
-		"key": "planks", "name": "%d planks for $%d" % [Tuning.EXTRA_PLANKS, Tuning.EXTRA_PLANKS_COST],
-		"detail": "Once a day." + ("" if can_pay else " We can't afford them yet."),
-		"buttons": [{"text": "Buy", "do": {"ask": "buy", "args": {"item": "planks"}}}] if can_pay else [],
+		"key": "planks", "name": "%d extra planks" % Tuning.EXTRA_PLANKS, "label": "%d planks for $%d" % [Tuning.EXTRA_PLANKS, Tuning.EXTRA_PLANKS_COST],
+		"detail": "$%d, once a day." % Tuning.EXTRA_PLANKS_COST + ("" if can_pay else " We can't afford them yet."),
+		"buttons": [{"text": "Buy", "icon": "money", "do": {"ask": "buy", "args": {"item": "planks"}}}] if can_pay else [],
 	}

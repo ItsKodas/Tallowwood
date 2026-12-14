@@ -6,7 +6,7 @@ extends RefCounted
 
 const HEIGHTS := {
 	"hill": 1.5, "creek": 1.3, "chopping_board": 1.1, "sauce_pot": 1.5, "meat_pot": 1.7, "sauce_fire": 0.8, "meat_fire": 0.8,
-	"rack": 1.1, "shelves": 1.2, "pass": 1.1, "wood": 0.9, "radio": 1.7, "sign": 2.7, "drop": 0.8, Stations.BUILD_AREA: 0.6,
+	"rack": 1.1, "shelves": 1.2, "pass": 2.1, "wood": 0.9, "radio": 1.7, "sign": 2.7, "drop": 0.8, Stations.BUILD_AREA: 0.6,
 }
 # Done at the vehicle itself, wherever its people are.
 const AT_THE_VEHICLE := ["park", "patch"]
@@ -16,10 +16,9 @@ const SEAT_HEIGHT := 1.6
 const CRATE_HEIGHT := 0.6
 
 
-# Where the arrow points for a goal. null if it's nowhere in particular.
+# Where the arrow points for a goal. null if it's nowhere in particular, or has gone.
 static func above_goal(goal: Dictionary, view: Dictionary, seated: Dictionary, me: Vector2) -> Variant:
-	var station := AskPlaces.station_for(goal, view)
-	return null if station == "" else above(station, view, {} if goal.get("ask", "") in AT_THE_VEHICLE else seated, me)
+	return null if goal.station == "" else above(goal.station, view, {} if goal.get("ask", "") in AT_THE_VEHICLE else seated, me)
 
 
 # seated is {vehicle id: [seats]}, as in YardLook.seated. null if the station has gone.

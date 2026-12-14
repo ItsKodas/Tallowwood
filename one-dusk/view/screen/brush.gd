@@ -14,6 +14,9 @@ const BETWEEN := 5.0
 # Before another key, so what each one does stays together.
 const BEFORE_KEY := 16.0
 const PAD := Vector2(11.0, 7.0)
+const SPOKEN := Color("fff3d6")
+# How far a speech bubble's tail hangs under it, in chunky pixels.
+const TAIL := 3.0
 
 # Made once. Main lets go of it when the game closes.
 static var kept_font: FontVariation
@@ -65,10 +68,21 @@ func note(text: String, rect: Rect2, fill := DARK, ink := LIGHT, line := LIGHT) 
 	note_words(text, rect, ink)
 
 
+# Someone's words. The tail hangs down from the bottom edge, as near to x as it can.
+func speech(text: String, rect: Rect2, x: float) -> void:
+	note(text, rect, SPOKEN, DARK, DARK)
+	var at := roundf(clampf(x, rect.position.x + each * 5.0, rect.end.x - each * 5.0))
+	for i in 3:
+		var half := each * (2.5 - i)
+		_on.draw_rect(Rect2(at - half - each, rect.end.y - each + i * each, (half + each) * 2.0, each), DARK)
+		_on.draw_rect(Rect2(at - half, rect.end.y - each + i * each, half * 2.0, each), SPOKEN)
+	_on.draw_rect(Rect2(at - each / 2.0, rect.end.y + each * 2.0, each, each), DARK)
+
+
 # The same without the box.
-func note_words(text: String, rect: Rect2, ink := LIGHT) -> void:
+func note_words(text: String, rect: Rect2, ink := LIGHT, side := HORIZONTAL_ALIGNMENT_CENTER) -> void:
 	var start := rect.position + PAD + Vector2(0.0, font().get_ascent(WORDS))
-	_on.draw_multiline_string(font(), start, text, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - PAD.x * 2.0, WORDS, -1, ink)
+	_on.draw_multiline_string(font(), start, text, side, rect.size.x - PAD.x * 2.0, WORDS, -1, ink)
 
 
 static func note_size(text: String, most_width: float) -> Vector2:

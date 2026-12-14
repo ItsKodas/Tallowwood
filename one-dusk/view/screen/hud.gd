@@ -36,8 +36,10 @@ func clear() -> void:
 	hide()
 
 
-# How much of the day has gone, from 0 to 1.
+# How much of the day has gone, from 0 to 1. Practice has a clock of its own.
 static func day_gone(view: Dictionary) -> float:
+	if view.phase == "practice":
+		return clampf(view.clock / Tuning.PRACTICE_SECONDS, 0.0, 1.0)
 	return clampf((DayLight.hour(view) - DayLight.PREP[0]) / (DayLight.DUSK[1] - DayLight.PREP[0]), 0.0, 1.0)
 
 
@@ -60,7 +62,9 @@ func _line(brush: Brush) -> Vector2:
 		_draw_track(brush, track)
 	var x := track.end.x + GAP
 	# The evening's over once there's no next day.
-	if not _view.over:
+	if _view.phase == "practice":
+		x += _words("Practice", x, middle, brush) + GAP
+	elif not _view.over:
 		x += _words("Day %d" % _view.day, x, middle, brush) + GAP
 	x += _picture("coin", x, middle, each, brush) + SMALL_GAP
 	x += _words(str(_view.money), x, middle, brush) + GAP
@@ -73,7 +77,9 @@ func _line(brush: Brush) -> Vector2:
 func _draw_track(brush: Brush, track: Rect2) -> void:
 	var each := brush.each
 	var room := track.grow(-each)
-	var dusk_at := roundf(room.size.x / each * DUSK_STARTS) * each
+	# It's never dusk in practice.
+	var has_dusk: bool = _view.phase != "practice"
+	var dusk_at := roundf(room.size.x / each * (DUSK_STARTS if has_dusk else 1.0)) * each
 	brush.box(track)
 	draw_rect(Rect2(room.position, Vector2(dusk_at, room.size.y)), DAY)
 	draw_rect(room.grow_side(SIDE_LEFT, -dusk_at), DUSK)
@@ -81,8 +87,9 @@ func _draw_track(brush: Brush, track: Rect2) -> void:
 	var gone := 0.0 if is_night else roundf(room.size.x / each * day_gone(_view)) * each
 	draw_rect(Rect2(room.position, Vector2(gone, room.size.y)), GONE)
 	var mark := Rect2(Vector2(room.position.x + dusk_at, track.get_center().y - MARK.y * each / 2.0), MARK * each)
-	draw_rect(mark.grow(each), Brush.DARK)
-	draw_rect(mark, MARK_COLOR)
+	if has_dusk:
+		draw_rect(mark.grow(each), Brush.DARK)
+		draw_rect(mark, MARK_COLOR)
 	var picture := Icons.small("moon" if is_night else "sun")
 	var size := picture.get_size() * each
 	var at := clampf(room.position.x + gone - size.x / 2.0, CORNER.x - each, track.end.x - size.x + each)

@@ -46,7 +46,7 @@ func show_roadside(view: Dictionary) -> void:
 	_face.visible = not is_lit
 	for part in [_face_lit, _bulbs, _light, _glow]:
 		part.visible = is_lit
-	_calling.visible = view.phase == "prep" and view.forecast.heard_by == ""
+	_calling.visible = RadioNote.is_calling(view)
 
 
 # Rings spread out of the radio until someone answers it.

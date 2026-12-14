@@ -90,3 +90,37 @@ func test_bots_say_what_they_are_busy_at(t):
 	BotEvening.play(2, 4, func(bot): bots.append(bot), look)
 	for word in Messages.BUSY:
 		t.ok(said.has(word), "someone was seen at '%s'" % word)
+
+# One of them says whose order they're doing, all the way to the table.
+func test_bots_say_whose_order_they_are_doing(t):
+	var bots: Array[Bot] = []
+	var seen := {"walking": 0, "carrying": 0}
+	var look := func(world: World):
+		for bot in bots:
+			var order := bot.ticket()
+			if bot.doing().get("action", "") == "plate" and world.state.yard.orders.has(bot.doing().diner) and order != bot.doing().diner:
+				t.ok(false, "plating for %d, and says %d" % [bot.doing().diner, order])
+			if order != 0 and not world.state.yard.diners.any(func(one): return one.id == order):
+				t.ok(false, "%d isn't here" % order)
+			if order != 0 and world.state.players[bot._me].holding != null:
+				seen.carrying += 1
+			elif order != 0 and bot._walking:
+				seen.walking += 1
+	BotEvening.play(1, 5, func(bot): bots.append(bot), look)
+	t.ok(seen.walking > 0 and seen.carrying > 0, "on the way to make it, and on the way out: %s" % seen)
+
+# Until they're nearly fed up, and then anyone helps.
+func test_bots_leave_an_order_that_someone_else_is_doing(t):
+	var bots: Array[Bot] = []
+	var seen := {}
+	var look := func(world: World):
+		var theirs: Array = world.state.yard.diners.filter(func(one): return one.id % 2 == 1)
+		for bot in bots:
+			bot.taken = theirs.map(func(one): return one.id)
+			if bot.ticket() != 0:
+				seen[bot.ticket()] = true
+			for one in theirs:
+				if one.id == bot.ticket() and one.patience > Bot.HELP_BELOW_SECONDS:
+					t.ok(false, "%s is on someone else's order, with %d seconds left" % [bot._me, one.patience])
+	BotEvening.play(1, 5, func(bot): bots.append(bot), look)
+	t.ok(seen.keys().any(func(id): return id % 2 == 0), "they do the rest")

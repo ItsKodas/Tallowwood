@@ -22,6 +22,8 @@ var _facing := 0.0
 var _path: Array = []
 var _face_to := Vector2.ZERO
 var _asked: Array[String] = []
+# Whose order each of the others is doing.
+var _tickets := {}
 
 
 func _init(number: int) -> void:
@@ -35,13 +37,14 @@ func _ready() -> void:
 	add_child(session)
 	session.state_changed.connect(_on_state_changed)
 	session.answered.connect(_on_answered)
+	session.player_moved.connect(_on_player_moved)
 	session.could_not_join.connect(func(why): push_error("%s couldn't join: %s" % [_look.name, why]))
 	session.join("127.0.0.1", _look)
 
 
 func _process(delta: float) -> void:
 	_walk(delta)
-	session.move(_spot, _facing, bot.busy() if _path.is_empty() and not is_resting else "")
+	session.move(_spot, _facing, bot.busy() if _path.is_empty() and not is_resting else "", 0 if is_resting else bot.ticket())
 
 
 func go_to(rect: Rect2, view: Dictionary) -> void:
@@ -73,6 +76,11 @@ func _on_state_changed(view: Dictionary) -> void:
 func _ask(action: String, args: Dictionary) -> void:
 	_asked.append(action)
 	session.ask(action, args)
+
+
+func _on_player_moved(player: String, _position: Vector2, _turned: float, _busy: String, ticket: int) -> void:
+	_tickets[player] = ticket
+	bot.taken = _tickets.values().filter(func(diner): return diner != 0)
 
 
 func _on_answered(ok: bool, why: String) -> void:

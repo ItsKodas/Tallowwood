@@ -77,7 +77,7 @@ func test_words_follow_what_is_going_on(t):
 	t.eq(StationWords.prompt("sauce_fire", view), "E: light the sauce fire", "out")
 	view.pots.sauce.fire.heat = "flame"
 	t.ok(StationWords.prompt("sauce_fire", view).ends_with("\nE: feed the sauce fire"), "burning")
-	view.pots.meat.says = Lines.SMOKY_ENOUGH
+	view.pots.meat.merge({"says": Lines.SMOKY_ENOUGH, "crate": 50}, true)
 	t.eq(StationWords.prompt("meat_pot", view), "Smoky enough.\nE: use the meat pot", "what the pot says")
 	view.beds.hill.crates = 0
 	t.eq(StationWords.prompt("hill", view), "All picked", "nothing to press")
@@ -90,7 +90,7 @@ func test_words_for_vehicles(t):
 	t.eq(StationWords.prompt("vehicle:7", view), "E: park the semi", "waiting")
 	t.eq(StationWords.prompt("vehicle:8", view), "E: take an order", "nobody has asked them")
 	view.yard.orders = [20]
-	t.eq(StationWords.prompt("vehicle:8", view), "E: serve them", "ordered")
+	t.ok(not StationWords.prompt("vehicle:8", view).contains("E: "), "ordered, and there's no plate in my hands")
 	view.yard.vehicles[1].loose = true
 	t.eq(StationWords.prompt("vehicle:8", view, "Sam"), "E: fix their tray board", "empty hands")
 	view.players.Sam.holding = {"what": "plate", "id": 50}
@@ -107,7 +107,7 @@ func has_number(words: String) -> bool:
 	return range(10).any(func(digit): return words.contains(str(digit)))
 
 func test_beds_say_how_ripe_they_are(t):
-	var view := view_with()
+	var view := view_with({"phase": "prep"})
 	var seen := []
 	for ripeness in range(Tuning.RIPENESS_MIN, Tuning.RIPENESS_MAX + 1):
 		view.beds.hill.ripeness = ripeness
@@ -118,7 +118,7 @@ func test_beds_say_how_ripe_they_are(t):
 	t.eq(seen[0], "Still green.\nE: pick hill tomatoes", "the least ripe")
 
 func test_fires_say_what_kind_they_are(t):
-	var view := view_with()
+	var view := view_with({"phase": "prep"})
 	var seen := []
 	for heat in Tuning.FIRE_SECONDS_PER_KG:
 		view.pots.meat.fire = {"heat": heat, "seconds_left": 60.0}
@@ -151,3 +151,13 @@ func test_a_plate_in_hand_means_the_diner_and_not_the_pot(t):
 	t.eq(Stations.near(by_the_pot, UP, view, {8: [SEAT]}, true), "vehicle:8", "with a plate")
 	t.eq(Stations.near(by_the_pot, UP, view, {}, true), "meat_pot", "nobody to give it to")
 	t.eq(Stations.near(Vector2(6.5, 13.4), DOWN, view, {8: [SEAT]}, true), "vehicle:8", "at their vehicle")
+
+# Someone served stays by their vehicle, and shouldn't draw a plate away from someone who's still hungry.
+func test_a_plate_goes_to_whoever_is_still_waiting(t):
+	var view := with_vehicles([vehicle(7, 1), vehicle(8, 4, "ute", 1)], [diner(20, 7), diner(21, 8)])
+	var between := Vector2(4.9, 13.4)
+	t.eq(Stations.near(between, DOWN, view, {}, true), "vehicle:7", "both are waiting, and this one's nearer")
+	view.yard.diners[0].served = true
+	t.eq(Stations.near(between, DOWN, view, {}, true), "vehicle:8", "that one has eaten")
+	view.yard.diners[1].patience = 0.0
+	t.eq(Stations.near(between, DOWN, view, {}, true), "vehicle:7", "nobody's waiting, so it's back to the nearest")

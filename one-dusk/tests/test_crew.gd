@@ -95,3 +95,23 @@ func test_people_come_and_go(t):
 	crew.step(FRAME)
 	t.eq(crew.name_places().keys(), ["Sam"], "late news about Jo is ignored")
 	finish(crew)
+
+# For the ticket on the strip, and the ring around whoever's waiting for it.
+func test_everyone_can_see_who_is_on_an_order(t):
+	var crew := arrive("Sam", ["Sam", "Jo", "Alex"], {"Jo": Vector2(12.5, 7.0), "Alex": Vector2(14.5, 7.0)})
+	t.eq([crew.tickets(), crew.taken()], [{}, []], "nobody yet")
+	crew.ticket = 7
+	crew.step(FRAME)
+	crew.hear("Jo", Vector2(12.5, 7.0), 0.0, "", 9)
+	crew.hear("Alex", Vector2(14.5, 7.0), 0.0, "plate", 7)
+	t.eq(crew.tickets().keys(), [7, 9], "two orders")
+	t.eq(crew.tickets()[7].map(func(one): return one.name), ["Sam", "Alex"], "two people on one")
+	t.eq(crew.tickets()[9][0].color, PlainLook.PEOPLE[Looks.clean({"name": "Jo"}).color], "in Jo's shirt color")
+	t.eq(crew.taken(), [9, 7], "the others' are taken")
+	var view := World.start(1, {"Sam": "cook", "Jo": "grower", "Alex": "fire"}).view_for_players()
+	view.players.Jo.connected = false
+	crew.show_view(view)
+	t.eq(crew.taken(), [7], "Jo dropped out")
+	crew.show_looks(looks_of(["Sam"]))
+	t.eq([crew.taken(), crew.tickets().keys()], [[], [7]], "and Alex left")
+	finish(crew)

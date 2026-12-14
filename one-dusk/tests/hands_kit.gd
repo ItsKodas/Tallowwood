@@ -110,7 +110,7 @@ func point(at: Vector2) -> void:
 
 # The middle of an icon on the strip.
 func icon_at(index: int) -> Vector2:
-	return strip().global_position + Strip.cell(index, Pixels.of(strip())).get_center()
+	return strip().global_position + strip().cells()[index].get_center()
 
 func find_icon(name: String) -> int:
 	return -1 if strip() == null else strip().items().find_custom(func(one): return one.name == name)

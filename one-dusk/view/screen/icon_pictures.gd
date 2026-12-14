@@ -754,6 +754,22 @@ rrr.wwwwwww
 }
 # Smaller ones for the top corner, in the same chunky pixels.
 const SMALL := {
+	"plus": """
+.www.
+.wgw.
+wwgww
+wgggw
+wwgww
+.wgw.
+.www.""",
+	"tick": """
+.....ww
+....wgw
+ww.wggw
+wgwggw.
+wggggw.
+.wggw..
+..ww...""",
 	"sun": """
 ....y....
 .y.....y.
