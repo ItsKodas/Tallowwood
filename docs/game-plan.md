@@ -404,6 +404,8 @@ The setting is crowded. The originality critic found no game with our full mix, 
 |---|---|---|
 | **Highway Service Station** (due 2027) | The closest pitch: "Four jobs, one service station", for up to four friends | Its store page doesn't mention farming, regulars, or jobs that feed each other. It does have ordering, shelving and a roller grill |
 | **Travellers Rest** | The closest to play: chop, farm, cook and host guests in co-op | A fantasy tavern with no road and one business |
+| **PlateUp!** | The closest to play at dusk: an overhead co-op kitchen, customers in waves, get ready then serve, and a short menu you choose. Friends who try One Dusk will probably say so | One restaurant, where ours is a whole place with a road, a garden and drivers who come back. We keep pictures of the dish and draining timers off the order tickets |
+| **Good Pizza, Great Pizza**, **VA-11 Hall-A**, **Potion Craft** | Customers hint at what they want and you work it out | In ours, friends with different jobs each make part of what that driver gets |
 | **Rest Area Simulator** | Co-op roadside businesses bought one by one | Stock is bought, not grown, and no regulars are advertised |
 | **Road Diner Simulator** (due 2027) | A co-op truckers' diner with returning guests, where you also choose how much traffic to take | Kitchen only |
 | **Farm to Table** | Grow, cook and serve, with a farmers' market and hired staff | Solo, on an island |
