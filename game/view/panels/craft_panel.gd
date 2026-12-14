@@ -59,6 +59,8 @@ func _init(folks: Folks, hands: Hands) -> void:
 func _myself() -> Control:
 	var look: Dictionary = Session.state.people[Session.me].look
 	_me.can_turn = true
+	# Their elbows go behind the boxes beside them.
+	_me.show_behind_parent = true
 	_me.mouse_filter = Control.MOUSE_FILTER_STOP
 	_me.tooltip_text = "Drag to turn around"
 	_me.wear(look)

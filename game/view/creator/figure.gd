@@ -73,7 +73,8 @@ func _init() -> void:
 	for part in ["body", "head", "left", "right"]:
 		_parts[part] = MeshInstance3D.new()
 		add_child(_parts[part])
-	_parts.right.add_child(_tool)
+	# The one on the left of the picture is their right.
+	_parts.left.add_child(_tool)
 
 
 func wear(look: Dictionary) -> void:

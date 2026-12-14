@@ -131,6 +131,8 @@ func my_bar() -> Array:
 # needs no connection at all.
 func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 	leave()
+	if not keep_unopened(save):
+		return ERR_FILE_CANT_WRITE
 	var link := _new_link()
 	var error := link.host(port) if is_open else OK
 	if error != OK:
@@ -145,7 +147,6 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 		_tokens = save.tokens
 		_places = save.places
 		_save_path = save.path
-		_keep_unopened(save)
 		if save.get("format", SAVE_FORMAT) < SAVE_FORMAT:
 			_put_mornings_away()
 		for name in world.state.people:
@@ -343,20 +344,38 @@ func _let_in(peer: int, token: String, look: Dictionary) -> String:
 	var before: Variant = _tokens.find_key(token)
 	var player: String = Looks.unused_name(look.name, state.people.keys()) if before == null else before
 	# Whoever comes back is who they were here, whatever they've made somewhere else since.
-	if state.people.has(player):
+	var is_back: bool = state.people.has(player)
+	if is_back:
 		look = Looks.clean(state.people[player].look)
 	if _peer_of.has(player):
 		_link.cut(_peer_of[player])
-	var colors := people_here().filter(func(name): return name != player).map(func(name): return state.people[name].look.color)
-	look.merge({"name": player, "color": Looks.free_color(look.color, colors)}, true)
+	# Their own color, even if somebody here has taken it since and they're going without it for now.
+	var own: String = state.people[player].get("own_color", look.color) if is_back else look.color
+	look.merge({"name": player, "color": _free_color(player, own, is_back)}, true)
 	_tokens[player] = token
 	_peer_of[player] = peer
 	if not _places.has(player):
 		_places[player] = {"position": Plot.START_SPOTS[(_tokens.size() - 1) % Plot.START_SPOTS.size()], "facing": FACING_CAMERA}
 	_places[player].merge({"held": "", "work": "", "position": Walking.way_out(_places[player].position, Plot.blocked(state))}, true)
 	world.arrive(player, look)
+	world.set_person(player, {"own_color": own if is_back else look.color})
 	world.stand(player, _places[player].position)
 	return player
+
+
+# Someone new leaves the colors of everyone who's ever been here alone, for when they're back, until that's all of them.
+func _free_color(player: String, wanted: String, is_back: bool) -> String:
+	var others: Array = state.people.keys().filter(func(name): return name != player)
+	var here := people_here()
+	var color_of := func(name): return state.people[name].look.color
+	var own_of := func(name): return state.people[name].get("own_color", state.people[name].look.color)
+	var taken: Array = others.filter(func(name): return name in here).map(color_of)
+	if not is_back:
+		var kept: Array = taken + others.map(own_of)
+		var color := Looks.free_color(wanted, kept)
+		if not color in kept:
+			return color
+	return Looks.free_color(wanted, taken)
 
 
 func _meet(peer: int, hello: Dictionary) -> void:
@@ -481,10 +500,17 @@ func _earlier(name: String) -> Dictionary:
 
 # Going on from an earlier morning writes over the save that couldn't be opened. It might be from a newer version, or someone might
 # still mend it, so there's a copy.
-func _keep_unopened(save: Dictionary) -> void:
+# False if there couldn't be, and then nothing may write over it. Only the first time does anything.
+func keep_unopened(save: Dictionary) -> bool:
 	if save.get("is_earlier", false) and FileAccess.file_exists(save.path):
 		DirAccess.make_dir_recursive_absolute(folder + EARLIER)
-		DirAccess.copy_absolute(save.path, folder + EARLIER + save.path.get_file().trim_suffix(SAVE_END) + UNOPENED + "%d" % Time.get_unix_time_from_system() + SAVE_END)
+		if not DirAccess.dir_exists_absolute(folder + EARLIER):
+			return false
+		var error := DirAccess.copy_absolute(save.path, folder + EARLIER + save.path.get_file().trim_suffix(SAVE_END) + UNOPENED + "%d" % Time.get_unix_time_from_system() + SAVE_END)
+		if error != OK:
+			return false
+		save.is_earlier = false
+	return true
 
 
 # Everything that can be carried on, the latest first. Each is what host() takes.
@@ -530,7 +556,8 @@ func rename_save(save: Dictionary, typed: String) -> bool:
 	var renamed := save.duplicate(true)
 	renamed.erase("path")
 	renamed.erase("is_earlier")
-	_keep_unopened(save)
+	if not keep_unopened(save):
+		return false
 	renamed.state.place_name = name
 	return Saves.write(save.path, renamed) == OK
 

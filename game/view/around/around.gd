@@ -5,6 +5,7 @@ extends Control
 
 const RENAME := "What do you want to call it?"
 const DELETE := "Delete %s? It's on day %d with $%d. Once it's gone you can't get it back."
+const CANT_KEEP := "This carries on from an earlier morning, which writes over the save that can't be opened. There has to be a copy of that one first, and it couldn't be made. Is the disk full?"
 const CANT_RENAME := "That couldn't be saved. The disk might be full."
 const CANT_DELETE := "Some of it is still there. Try again in a moment."
 const STRUGGLING := "Connection's struggling."
@@ -194,6 +195,9 @@ func _host(save: Dictionary) -> void:
 		notice.say(ConnectWords.BAD_PORT, {"OK": func(): pass})
 		return
 	port = wanted
+	if not Session.keep_unopened(save):
+		notice.say(CANT_KEEP, {"OK": func(): pass})
+		return
 	# Better to hear it now than after all the loading.
 	if save.is_empty() and _way == Opening.COOP and not Session.can_host(port):
 		notice.say(ConnectWords.PORT_IN_USE, {"OK": func(): pass})
@@ -308,6 +312,12 @@ func _try_to_join() -> void:
 		_on_could_not_join(Session.CANT_REACH)
 
 
+# From what I came as. The color doesn't count, because that can be someone else's already.
+func _looks_different() -> bool:
+	var now: Dictionary = Session.state.people[Session.me].look
+	return Looks.clean(_asked_look).keys().any(func(field): return not field in ["name", "color"] and _asked_look.get(field, now[field]) != now[field])
+
+
 # Trying the same wrong thing again won't help.
 func _on_could_not_join(why: String) -> void:
 	var again := {"Try again": _try_to_join}
@@ -339,6 +349,8 @@ func _on_joined(_position: Vector2, _facing: float) -> void:
 	_swap("")
 	if Session.me != _asked_look.name:
 		news.say("You're %s here." % Session.me, SOON)
+	elif Session.is_in() and not Session.is_host() and _looks_different():
+		news.say("You look how you did last time you were here.", SOON)
 	var has_friends: bool = _way != Opening.COOP and Session.state.people.size() > 1
 	if Session.is_host() and has_friends and not Session.is_open():
 		news.say(ConnectWords.NOT_OPEN, SOON * 2.0, News.ERROR)

@@ -79,7 +79,7 @@ static func _make_tool(what: String) -> Mesh:
 				blocks.box(Vector3(0.0, long - 0.1, side * 0.32), Vector3(0.06, 0.07, 0.14), Paint.CHINA, Basis(Vector3.RIGHT, side * 0.55))
 		"scythe":
 			# The grip for the right hand, and a blade out to the left.
-			blocks.box(Vector3(-0.02, 0.42, -0.07), Vector3(0.06, 0.06, 0.12), Paint.TIMBER)
+			blocks.box(Vector3(-0.02, 0.34, -0.07), Vector3(0.06, 0.06, 0.12), Paint.TIMBER)
 			blocks.box(Vector3(0.2, long - 0.02, 0.0), Vector3(0.42, 0.1, 0.05), Paint.STEEL)
 			blocks.box(Vector3(0.5, long - 0.07, 0.0), Vector3(0.26, 0.07, 0.05), Paint.CHINA, Basis(Vector3.BACK, -0.35))
 	return blocks.mesh(Blocks.person())

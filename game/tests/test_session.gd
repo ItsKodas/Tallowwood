@@ -483,6 +483,45 @@ func test_whoever_comes_back_looks_the_same(t):
 	t.eq([sam.state.people.keys(), sam.state.people.Jo.look, sam.state.people.Jo.here], [["Sam", "Jo"], before, true], "")
 
 
+func test_nobody_loses_their_color_to_someone_new(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	var color: String = sam.state.people.Jo.look.color
+	jo.leave()
+	run(0.5)
+	var bo := pc("Bo")
+	bo.join("127.0.0.1", {"name": "Bo", "color": color}, _port, Door.CODE, sam._door.key)
+	run(1.0)
+	t.ok(sam.state.people.Bo.look.color != color, "it's still Jo's")
+	# An older save can have the two of them in the same one.
+	sam.state.people.Bo.look.color = color
+	let_in(jo, "Jo")
+	t.ok(sam.state.people.Jo.look.color != color, "not while Bo's in it")
+	jo.leave()
+	bo.leave()
+	run(0.5)
+	let_in(jo, "Jo")
+	t.eq(sam.state.people.Jo.look.color, color, "and back again after")
+
+
+func test_no_copy_no_writing_over(t):
+	var sam := hosting()
+	sam.save()
+	sam._keep_morning()
+	sam.leave()
+	var path: String = sam.saves()[0].path
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("not a save")
+	file.close()
+	var found: Dictionary = sam.saves()[0]
+	# Nothing can be put in a folder that's really a file.
+	DirAccess.rename_absolute(sam.folder + "earlier", sam.folder + "elsewhere")
+	FileAccess.open(sam.folder + "earlier", FileAccess.WRITE).close()
+	t.eq([sam.rename_save(found, "Dusty's"), sam.host({"name": "Sam"}, found, _port) == OK], [false, false], "")
+	t.eq(FileAccess.get_file_as_string(path), "not a save", "")
+	DirAccess.remove_absolute(sam.folder + "earlier")
+
+
 func test_going_on_from_an_earlier_morning(t):
 	var sam := hosting()
 	sam.save()

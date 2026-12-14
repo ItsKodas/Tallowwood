@@ -5,6 +5,10 @@ extends VBoxContainer
 # nowhere to go is under it, to take away.
 
 const WIDTH := 236.0
+# In chunky pixels: a button, and the picture of what it is.
+const BUTTON := 12.0
+const PICTURE := 13.0
+const MOST_DIGITS := "300"
 
 # The workbench, or 0 for what I'm making by hand.
 var bench := 0
@@ -43,10 +47,14 @@ func _ready() -> void:
 	_fit()
 
 
-# What's by hand always has the room it could need, so the bench's queue under it stays where it is.
+# As wide as two full rows beside each other, so nothing moves when there are. What's by hand has the height it could need too, and
+# the bench's queue under it stays where it is.
 func _fit() -> void:
+	var each := Pixels.of(self)
+	var row := (PICTURE + BUTTON * 2.0) * each + Brush.words_size(MOST_DIGITS, -1.0, Brush.WORDS - 1).x + 5.0
+	custom_minimum_size.x = ceilf(maxf(WIDTH, row * 2.0 + 4.0))
 	if is_by_hand:
-		_room.custom_minimum_size.y = IconButton.ROOM * Pixels.of(self) * (1 + ceili((Making.HAND_JOBS - 1) / 2.0)) + WorkBar.HIGH + 5.0
+		_room.custom_minimum_size.y = maxf(BUTTON, PICTURE) * each * (1 + ceili((Making.HAND_JOBS - 1) / 2.0)) + WorkBar.HIGH + 5.0
 
 
 func _process(_delta: float) -> void:
@@ -95,11 +103,11 @@ func _row(at: int, item: String) -> Control:
 	words.can_trim = at == 0
 	words.mouse_filter = Control.MOUSE_FILTER_STOP
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var sooner := IconButton.new("up")
+	var sooner := IconButton.new("up", BUTTON)
 	sooner.tooltip_text = "Make these sooner"
 	sooner.visible = at > 0
 	sooner.pressed.connect(func(): Session.ask("make_sooner", {"id": bench, "at": at, "item": item}))
-	var cancel := IconButton.new("cross")
+	var cancel := IconButton.new("cross", BUTTON)
 	cancel.tooltip_text = "Cancel. You get back what isn't made yet"
 	cancel.pressed.connect(func(): Session.ask("stop_making", {"id": bench, "at": at, "item": item}))
 	for part in [icon, words]:
@@ -110,6 +118,7 @@ func _row(at: int, item: String) -> Control:
 		_bar = WorkBar.new()
 		out = Chunky.stack([row, _bar], 1)
 	else:
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.custom_minimum_size.x = (WIDTH - 4.0) / 2.0
 	out.set_meta("words", words)
 	return out

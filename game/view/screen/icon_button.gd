@@ -7,13 +7,15 @@ extends BaseButton
 # In chunky pixels.
 const ROOM := 15.0
 
+var _room: float
 var picture := "":
 	set(value):
 		picture = value
 		queue_redraw()
 
 
-func _init(shows: String) -> void:
+func _init(shows: String, room := ROOM) -> void:
+	_room = room
 	picture = shows
 	focus_mode = Control.FOCUS_NONE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -28,7 +30,7 @@ func _ready() -> void:
 
 
 func _fit() -> void:
-	custom_minimum_size = Vector2.ONE * ROOM * Pixels.of(self)
+	custom_minimum_size = Vector2.ONE * _room * Pixels.of(self)
 	queue_redraw()
 
 

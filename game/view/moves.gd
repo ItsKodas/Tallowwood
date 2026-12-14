@@ -26,16 +26,16 @@ const SWINGS := {
 	# Up over the right shoulder, and straight down with all their weight.
 	"pickaxe": {
 		0.2: {"lean": -0.16, "twist": -0.42, "drop": 0.0, "at": Vector3(-0.14, 0.92, 0.24), "along": Vector3(-0.4, 0.8, -0.45), "edge": Vector3(0.0, 0.68, 0.72), "slide": 0.46},
-		0.45: {"lean": 0.55, "twist": 0.08, "drop": 0.12, "at": Vector3(0.02, 0.58, 0.3), "along": Vector3(-0.04, 0.02, 1.0), "edge": Vector3(0.0, -1.0, 0.02), "slide": 0.26, "fast": 3.4},
-		0.58: {"lean": 0.6, "twist": 0.08, "drop": 0.14, "at": Vector3(0.02, 0.55, 0.3), "along": Vector3(-0.04, -0.04, 1.0), "edge": Vector3(0.0, -1.0, -0.04), "slide": 0.26},
+		0.45: {"lean": 0.55, "twist": 0.08, "drop": 0.12, "at": Vector3(0.0, 0.6, 0.2), "along": Vector3(-0.04, 0.02, 1.0), "edge": Vector3(0.0, -1.0, 0.02), "slide": 0.26, "fast": 3.4},
+		0.58: {"lean": 0.6, "twist": 0.08, "drop": 0.14, "at": Vector3(0.0, 0.57, 0.2), "along": Vector3(-0.04, -0.04, 1.0), "edge": Vector3(0.0, -1.0, -0.04), "slide": 0.26},
 		0.8: {"lean": 0.2, "twist": -0.05, "drop": 0.05, "at": Vector3(0.0, 0.74, 0.26), "along": Vector3(-0.1, 0.5, 0.85), "edge": Vector3(0.0, -0.85, 0.5), "slide": 0.36},
 	},
 	# Low and flat from the right to the left, turning from the waist, then back a little higher.
 	"scythe": {
-		0.14: {"lean": 0.16, "twist": -0.95, "drop": 0.04, "at": Vector3(0.1, 0.72, 0.18), "along": Vector3(-0.25, -0.6, 0.76), "edge": Vector3(-0.05, -0.76, -0.6), "slide": 0.42},
-		0.45: {"lean": 0.24, "twist": 0.45, "drop": 0.08, "at": Vector3(0.1, 0.7, 0.2), "along": Vector3(-0.2, -0.64, 0.74), "edge": Vector3(-0.05, -0.74, -0.64), "slide": 0.42, "fast": 1.8},
-		0.6: {"lean": 0.2, "twist": 0.85, "drop": 0.06, "at": Vector3(0.1, 0.72, 0.2), "along": Vector3(-0.15, -0.6, 0.78), "edge": Vector3(0.05, -0.78, -0.6), "slide": 0.42},
-		0.85: {"lean": 0.1, "twist": -0.25, "drop": 0.02, "at": Vector3(0.1, 0.78, 0.18), "along": Vector3(-0.25, -0.45, 0.85), "edge": Vector3(-0.05, -0.85, -0.45), "slide": 0.42},
+		0.14: {"lean": 0.16, "twist": -0.95, "drop": 0.04, "at": Vector3(0.03, 0.72, 0.08), "along": Vector3(-0.25, -0.6, 0.76), "edge": Vector3(-0.05, -0.76, -0.6), "slide": 0.34},
+		0.45: {"lean": 0.24, "twist": 0.45, "drop": 0.08, "at": Vector3(0.03, 0.7, 0.10), "along": Vector3(-0.2, -0.64, 0.74), "edge": Vector3(-0.05, -0.74, -0.64), "slide": 0.34, "fast": 1.8},
+		0.6: {"lean": 0.2, "twist": 0.85, "drop": 0.06, "at": Vector3(0.03, 0.72, 0.10), "along": Vector3(-0.15, -0.6, 0.78), "edge": Vector3(0.05, -0.78, -0.6), "slide": 0.34},
+		0.85: {"lean": 0.1, "twist": -0.25, "drop": 0.02, "at": Vector3(0.03, 0.78, 0.08), "along": Vector3(-0.25, -0.45, 0.85), "edge": Vector3(-0.05, -0.85, -0.45), "slide": 0.34},
 	},
 	# One hand. The left steadies what's being hit, and gets out of the way a little.
 	"hammer": {
