@@ -7,7 +7,7 @@ extends BaseButton
 const LETTER := Vector2i(11, 12)
 const THICK := 3.0
 const GAP := 3
-# All three are as wide as the longest one needs.
+# All of them are as wide as the longest one needs.
 const CELLS := Vector2i(83, 22)
 const LIT := Color("f4d03f")
 const CANT := [Color("3c4756"), Color("83929a")]

@@ -122,6 +122,7 @@ func _make(wanted: String) -> Control:
 		"title":
 			var title := TitleScreen.new(_main.title, not Session.saves().is_empty() or Session.skipped > 0)
 			title.chosen.connect(open_way)
+			title.exit_pressed.connect(_main.close_game)
 			return title
 		"opening":
 			var out := Opening.new(_main.stage, _way, Remembered.read(Session.folder), Session.saves(), Session.skipped)

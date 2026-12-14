@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 
-// The highway on the title screen, its gravel shoulders and the grass on both sides, going by underneath.
+// The highway on the title screen, its gravel shoulders and the grass on both sides, going by underneath, with the railway further back.
 uniform float gone = 0.0; // how far it has gone, in units of the map
 uniform float far_edge = 3.6; // the near edge of the tar is at 0
 uniform vec3 tar : source_color = vec3(0.3);
@@ -9,6 +9,9 @@ uniform vec3 paint : source_color = vec3(0.9);
 uniform vec3 gravel : source_color = vec3(0.6);
 uniform vec3 grass : source_color = vec3(0.4);
 uniform vec3 dry_grass : source_color = vec3(0.6);
+uniform float track = 4.85; // the middle of the railway
+uniform vec3 sleeper : source_color = vec3(0.3);
+uniform vec3 rail : source_color = vec3(0.7);
 varying vec2 spot;
 
 float hash(vec2 p) {
@@ -40,6 +43,16 @@ void fragment() {
 		bool is_edge = abs(abs(at.y - far_edge * 0.5) - far_edge * 0.5 + 0.2) < 0.06;
 		bool is_middle = abs(at.y - far_edge * 0.5) < 0.06 && mod(at.x, 3.0) < 1.5;
 		color = is_edge || is_middle ? paint : color;
+	}
+	float off = abs(at.y - track);
+	if (off < 0.42 + rough * 0.16) {
+		color = gravel * (0.62 + 0.4 * noise(at * 12.0));
+		if (off < 0.34 && mod(at.x, 0.5) < 0.2) {
+			color = sleeper;
+		}
+		if (abs(off - 0.2) < 0.065) {
+			color = rail;
+		}
 	}
 	ALBEDO = color;
 	ROUGHNESS = 1.0;

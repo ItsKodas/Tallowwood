@@ -1,7 +1,7 @@
 class_name TitleRoad
 extends SubViewport
 
-# The highway along the bottom of the title screen, with everyone driving home. Traffic keeps left, so the near lane
+# The highway along the bottom of the title screen, with everyone driving home, and the railway behind it. Traffic keeps left, so the near lane
 # goes left across the screen. The world slides past the camera, as if we're driving along beside it. There's no
 # perspective, so everything on the ground moves by the same whole number of small pixels and the grass doesn't flicker.
 
@@ -13,17 +13,20 @@ const SPEEDS := [4.6, 2.9]
 const TILT := 0.38
 const AWAY := 13.0
 # How many units of the map the picture is from top to bottom.
-const HIGH := 5.53
-const LOOKS_AT := Vector3(0.0, 0.9, 0.5)
-const GROUND := Rect2(-60.0, -5.0, 120.0, 10.4)
+const HIGH := 5.81
+const LOOKS_AT := Vector3(0.0, 1.05, 0.5)
+const GROUND := Rect2(-60.0, -5.0, 120.0, 11.0)
 # The roadside starts again after this far.
 const STRETCH := 24.0
 # So the paint on the road never jumps. A whole number of stretches and dashes.
 const ROUND_AGAIN := 2400.0
+const WIRE := 1.98
+const MAST := Color("5b5666")
 # As they look in this light, because blades this thin only ever catch it by accident.
 const TUFTS := [Color("4b6147"), Color("2c6b4d"), Color("6d7c50"), Color("32483f")]
 
 var traffic := TitleTraffic.new(SPEEDS)
+var trains := TitleTrains.new()
 var gone := 0.0
 
 var _ground := ShaderMaterial.new()
@@ -48,6 +51,8 @@ func _init(light: Dictionary) -> void:
 	TitleLight.add_to(self, light, Vector3(-0.75, 0.42, 0.5), Vector3(0.3, -0.5, 1.0), 2.1)
 	_add_ground()
 	_add_roadside()
+	_add_wires()
+	add_child(trains)
 
 
 func show_size(cells: Vector2i) -> void:
@@ -58,7 +63,7 @@ func show_size(cells: Vector2i) -> void:
 
 
 func parts() -> Array:
-	return get_children().filter(func(part): return part is VisualInstance3D or part is VehicleLook or part == _roadside)
+	return get_children().filter(func(part): return part is VisualInstance3D or part is VehicleLook or part in [_roadside, trains])
 
 
 # How much of the road is showing.
@@ -76,6 +81,7 @@ func step(seconds: float) -> void:
 	var snapped_gone := snappedf(gone, 1.0 / each_unit())
 	_ground.set_shader_parameter("gone", snapped_gone)
 	_roadside.position.x = fposmod(snapped_gone, STRETCH)
+	trains.step(seconds, width(), each_unit())
 	traffic.step(seconds, width())
 	var seen := {}
 	for lane in traffic.lanes.size():
@@ -102,9 +108,20 @@ func _make(vehicle: Dictionary, lane: int) -> VehicleLook:
 	return out
 
 
+# What the commuter trains run on.
+func _add_wires() -> void:
+	var wires := Blocks.new()
+	for high in [WIRE, WIRE + 0.2]:
+		wires.box(Vector3(0.0, high, TitleTrains.TRACK), Vector3(GROUND.size.x, 0.035, 0.035), MAST)
+	var node := wires.node(Blocks.fine())
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+
 func _add_ground() -> void:
 	_ground.shader = preload("res://view/title/title_road.gdshader")
-	var colors := {"tar": "55505c", "paint": "fbf3e2", "gravel": "8c7d68", "grass": "3f8050", "dry_grass": "7fa05a"}
+	var colors := {"tar": "55505c", "paint": "fbf3e2", "gravel": "8c7d68", "grass": "3f8050", "dry_grass": "7fa05a", "sleeper": "5a4440", "rail": "c0b3b4"}
+	_ground.set_shader_parameter("track", TitleTrains.TRACK)
 	for part in colors:
 		_ground.set_shader_parameter(part, Color(colors[part]))
 	var plane := PlaneMesh.new()
@@ -125,7 +142,10 @@ func _add_roadside() -> void:
 	for i in 190:
 		_tuft(grass, Vector3(STRETCH * i / 190.0, 0.0, GROUND.end.y - luck.randf_range(0.0, 0.5)), luck, 1.0)
 	for i in 70:
-		_tuft(grass, Vector3(luck.randf() * STRETCH, 0.0, luck.randf_range(4.4, 5.1)), luck, 0.8)
+		_tuft(grass, Vector3(luck.randf() * STRETCH, 0.0, luck.randf_range(3.85, 4.25)), luck, 0.8)
+	# Thick in front of the railway, so only the tops of the wheels show.
+	for i in 420:
+		_tuft(grass, Vector3(STRETCH * i / 420.0, 0.0, luck.randf_range(4.15, 4.5)), luck, 1.05)
 	for i in 60:
 		_tuft(grass, Vector3(luck.randf() * STRETCH, 0.0, luck.randf_range(-3.2, -0.7)), luck, 0.7)
 	var posts := Blocks.new()
@@ -134,6 +154,11 @@ func _add_roadside() -> void:
 			var foot := Vector3(STRETCH * (i + 0.5) / 4.0, 0.0, side[0])
 			posts.box(foot + Vector3.UP * 0.32, Vector3(0.1, 0.64, 0.1), Paint.POST)
 			posts.box(foot + Vector3(0.0, 0.52, side[1]), Vector3(0.1, 0.12, 0.04), Blocks.lamp(Color("d94a3d")))
+	for i in 3:
+		var foot := Vector3(STRETCH * (i + 0.2) / 3.0, 0.0, TitleTrains.TRACK + 0.62)
+		posts.box(foot + Vector3.UP * 1.1, Vector3(0.1, 2.2, 0.1), MAST)
+		for high in [WIRE + 0.04, WIRE + 0.24]:
+			posts.box(foot + Vector3(0.0, high, -0.34), Vector3(0.06, 0.05, 0.66), MAST)
 	var meshes := [grass.mesh(Blocks.bright()), posts.mesh()]
 	for i in range(-3, 3):
 		for mesh in meshes:

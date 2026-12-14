@@ -1,9 +1,10 @@
 class_name TitleScreen
 extends Control
 
-# The first thing anyone sees: New, Load and Co-op along the bottom. The picture behind them is TitleView.
+# The first thing anyone sees: New, Load, Co-op and Exit along the bottom. The picture behind them is TitleView.
 
 signal chosen(way: String)
+signal exit_pressed
 
 # In small pixels of the picture behind.
 const BETWEEN := 8
@@ -23,9 +24,10 @@ func _init(view: TitleView, can_load: bool) -> void:
 	_view = view
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_add("New", Opening.NEW, "Start on fresh land")
-	_add("Load", Opening.LOAD, "Carry on with saved land" if can_load else NOTHING_SAVED)
-	_add("Co-op", Opening.COOP, "Host for your friends, or join them")
+	_add("New", chosen.emit.bind(Opening.NEW), "Start on fresh land")
+	_add("Load", chosen.emit.bind(Opening.LOAD), "Carry on with saved land" if can_load else NOTHING_SAVED)
+	_add("Co-op", chosen.emit.bind(Opening.COOP), "Host for your friends, or join them")
+	_add("Exit", exit_pressed.emit, "Close the game")
 	_buttons[1].disabled = not can_load
 	_credit = _corner(CREDIT, Control.PRESET_BOTTOM_LEFT, Control.GROW_DIRECTION_END)
 	_version = _corner("%s, version %s" % [Brand.NAME, Session.version], Control.PRESET_BOTTOM_RIGHT, Control.GROW_DIRECTION_BEGIN)
@@ -48,8 +50,8 @@ func _fit() -> void:
 		_buttons[i].queue_redraw()
 
 
-func _add(words: String, way: String, tip: String) -> void:
-	var button := SignButton.new(words, chosen.emit.bind(way))
+func _add(words: String, on_press: Callable, tip: String) -> void:
+	var button := SignButton.new(words, on_press)
 	button.tooltip_text = tip
 	_buttons.append(button)
 	add_child(button)

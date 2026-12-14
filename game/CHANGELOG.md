@@ -22,6 +22,8 @@ one you've got.
 - Boxes have a woven look and let a little of the world through.
 - Choose how big words and panels are, from Esc or the music note. They start smaller than before on big screens.
 - Ctrl and click is 10 at once, Shift and click 100, and both 1,000.
+- A railway behind the highway on the title screen, with a commuter train going by and sometimes freight. There's an Exit
+  button there too.
 - The calm dusk song plays right to its end, instead of looping off the beat.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.
 

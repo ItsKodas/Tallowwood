@@ -179,6 +179,12 @@ func load_land(words: String, last: Callable) -> void:
 		last.call())
 
 
+# The same as closing the window, which nothing hears about when the game quits by itself.
+func close_game() -> void:
+	get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	get_tree().quit()
+
+
 # Whatever's held down may be let go of in another window, where nobody tells me.
 func _notification(what: int) -> void:
 	# The save and goodbye go first, because the router can take seconds to answer.

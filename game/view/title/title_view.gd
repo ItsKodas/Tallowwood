@@ -9,11 +9,11 @@ signal fitted
 
 const ROWS := 240.0
 # And never fewer across, or the buttons wouldn't fit.
-const COLUMNS := 275.0
+const COLUMNS := 366.0
 const HOUR := 18.0
 # Everything up and down is in small pixels from the bottom.
 const LAND := 72
-const ROAD_HIGH := 118
+const ROAD_HIGH := 124
 # How far down the middle of the sign is.
 const SIGN_DOWN := 0.36
 # Small pixels a second.
@@ -56,9 +56,10 @@ func _init() -> void:
 	_sign.texture = ImageTexture.create_from_image(TitleSign.picture())
 	_sign.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sign.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	add_child(_sign)
 	road = TitleRoad.new(_light)
 	_road_layer = _live_layer(road)
+	# In front, because in a short window the wires come up to it.
+	add_child(_sign)
 	for child in get_children():
 		if child is Control:
 			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
