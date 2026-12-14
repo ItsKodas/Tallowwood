@@ -20,6 +20,10 @@ static func remember() -> void:
 	_at_press = times()
 
 
+static func at_press() -> int:
+	return _at_press
+
+
 # For moving goods. A plain click takes the whole stack, and the right button takes one.
 static func of_stack(count: int, is_right: bool) -> int:
 	return _at_press if _at_press > 1 or is_right else count

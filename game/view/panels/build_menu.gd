@@ -11,7 +11,7 @@ const WIDTH := 470.0
 const ROOM := 14.0
 const GAP := 10
 const ROW_GAP := 6
-const TAB_ICONS := {"Storage": "crate", "Selling": "sign", "Sleeping": "bed", "Ground": "path", "Fences": "fence", "Comforts": "flame"}
+const TAB_ICONS := {"Storage": "crate", "Selling": "sign", "Sleeping": "bed", "Making": "hammer", "Ground": "path", "Fences": "fence", "Comforts": "flame"}
 
 # The one I had open last time.
 static var category: String = Things.CATEGORIES[0]

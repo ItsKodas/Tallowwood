@@ -73,6 +73,7 @@ func _ready() -> void:
 	hud.slot_clicked.connect(_on_slot_clicked)
 	hud.slot_dragged.connect(func(from, to): Session.ask("shift", {"from": from, "to": to}))
 	hud.sleep_pressed.connect(sleep)
+	hud.hammer_clicked.connect(hands.pick_hammer)
 	empty()
 	if reads_command_line:
 		_start_from(Options.read(OS.get_cmdline_user_args()))
@@ -102,7 +103,7 @@ func _process(delta: float) -> void:
 		hands.let_go()
 	var middle := folks.spot
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
-	hud.show_state(state, Session.me, hands.slot)
+	hud.show_state(state, Session.me, hands.slot, hands.has_hammer_out)
 	hud.line = _what_now()
 	_guide.show_state(state, hud.corner())
 	_guide.visible = not panel is BuildMenu
@@ -262,6 +263,8 @@ func open_build(id: int) -> void:
 		_open(StoragePanel.new(id))
 	elif build.has("sells"):
 		_open(SignPanel.new(id))
+	elif Things.BUILDS[build.what].get("makes", false):
+		_open(BenchPanel.new(id))
 	else:
 		Session.ask("lie_down", {"bed": id})
 
@@ -323,6 +326,8 @@ func _what_now() -> Array:
 		var build: Dictionary = state.builds[hands.usable()]
 		if build.has("slots"):
 			return [{"words": "Click to open"}, {"key": "F"}, {"words": "Put in what matches"}]
+		if Things.BUILDS[build.what].get("makes", false):
+			return [{"words": "Click to open"}]
 		return [{"key": "F"}, {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
 	return []
 
@@ -408,6 +413,11 @@ func _hear_key(event: InputEventKey) -> void:
 					open_build(hands.usable())
 		KEY_R:
 			hands.turn_it()
+		KEY_H:
+			if Session.state.people[Session.me].get("has_hammer", false):
+				hands.pick_hammer()
+			else:
+				around.news.say(Carpentry.NEEDS_HAMMER, 2.5)
 		KEY_Z:
 			sleep()
 		KEY_MINUS, KEY_KP_SUBTRACT:

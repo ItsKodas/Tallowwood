@@ -50,7 +50,7 @@ const NOTHING_TO_STORE := "Nothing to put in."
 const NOTHING_MATCHES := "You aren't carrying anything that's already in there."
 
 # Shared with everyone: {number, day, hour, money, wild: {cell: what}, dents: {cell: hits}, builds: {id: build}, next_id,
-# people: {name: {look, bar, sore_until, asleep, bed, here}}, report, keeps: {item: how many to hold back from drivers}}.
+# people: {name: {look, bar, sore_until, asleep, bed, here, has_hammer}}, report, keeps: {item: how many to hold back from drivers}}.
 # floors: {cell: piece} and walls: {edge: piece} are what buildings are made of. A piece is {what, drew, built}, and an edge is
 # named as in Edges. plans: {at: {what, by}} are pieces that are only drawn so far.
 # A build is {what, cell, turn, left, slots, sells, is_private}. left is how many more hits finish it. Drivers leave private
@@ -243,6 +243,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return _make_private(name, args.id, args.is_private) if _are(args, {"id": TYPE_INT, "is_private": TYPE_BOOL}) else NONSENSE
 		"keep":
 			return _keep(name, args.id, args.item, args.many) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING, "many": TYPE_INT}) else NONSENSE
+		"make":
+			return carpentry.make(name, args.id, args.item, args.many) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING, "many": TYPE_INT}) else NONSENSE
 		"plan":
 			return carpentry.plan(name, args.what, args.from, args.to, args.is_area) if _are(args, {"what": TYPE_STRING, "from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I, "is_area": TYPE_BOOL}) else NONSENSE
 		"unplan":
@@ -327,7 +329,7 @@ func _hammer(name: String, id: int) -> String:
 	var build: Dictionary = state.builds[id]
 	if build.left <= 0:
 		return ""
-	var off := _why_not_reach(name, build)
+	var off := why_not_reach(name, build)
 	if off != "":
 		return off
 	if is_too_soon(name):
@@ -451,7 +453,7 @@ func _shift(name: String, from: int, to: int) -> String:
 func _why_not_storage(name: String, id: int) -> String:
 	if not state.builds.has(id) or not state.builds[id].has("slots") or state.builds[id].left > 0:
 		return GONE
-	return _why_not_reach(name, state.builds[id])
+	return why_not_reach(name, state.builds[id])
 
 
 # Whether this kind of storage is for this.
@@ -516,7 +518,7 @@ func _store_all(name: String, id: int, only_matching: bool) -> String:
 func _paint(name: String, id: int, sells: Array) -> String:
 	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
 		return GONE
-	var off := _why_not_reach(name, state.builds[id])
+	var off := why_not_reach(name, state.builds[id])
 	if off != "":
 		return off
 	var clean := []
@@ -530,7 +532,7 @@ func _paint(name: String, id: int, sells: Array) -> String:
 func _make_private(name: String, id: int, is_private: bool) -> String:
 	if not state.builds.has(id) or not state.builds[id].has("slots") or state.builds[id].left > 0:
 		return GONE
-	var off := _why_not_reach(name, state.builds[id])
+	var off := why_not_reach(name, state.builds[id])
 	if off != "":
 		return off
 	set_build(id, {"is_private": is_private})
@@ -541,7 +543,7 @@ func _make_private(name: String, id: int, is_private: bool) -> String:
 func _keep(name: String, id: int, item: String, many: int) -> String:
 	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
 		return GONE
-	var off := _why_not_reach(name, state.builds[id])
+	var off := why_not_reach(name, state.builds[id])
 	if off != "":
 		return off
 	if not item in Things.GOODS or many < 0 or many > MOST_KEPT:
@@ -550,7 +552,7 @@ func _keep(name: String, id: int, item: String, many: int) -> String:
 	return ""
 
 
-func _why_not_reach(name: String, build: Dictionary) -> String:
+func why_not_reach(name: String, build: Dictionary) -> String:
 	if Plot.far_from(_spots[name], Plot.area(build)) > REACH + REACH_SLACK:
 		return TOO_FAR
 	return "" if is_clear_to(_spots[name], Plot.area(build), in_the_way()) else BEHIND_WALL
@@ -664,7 +666,7 @@ func _lie_down(name: String, bed: int) -> String:
 	if bed != 0:
 		if not state.builds.has(bed) or not Things.BUILDS[state.builds[bed].what].get("is_bed", false) or state.builds[bed].left > 0:
 			return GONE
-		var off := _why_not_reach(name, state.builds[bed])
+		var off := why_not_reach(name, state.builds[bed])
 		if off != "":
 			return off
 		if state.people.values().any(func(person): return person.bed == bed):

@@ -101,7 +101,7 @@ func work(word: String, pace := 0.4) -> void:
 func carry(item: String, count := 1) -> void:
 	_holding = item
 	_held.mesh = null
-	if item != "" and not Things.is_a_tool(item):
+	if item != "" and not _is_tool(item):
 		_held.mesh = Blocks.keep("held %s %d" % [item, count], _make_handful.bind(item, count))
 		_held.position = IN_HAND
 	_show_tool()
@@ -117,8 +117,12 @@ func above_head() -> Vector3:
 	return position + Vector3.UP * (1.38 if _lies < 0.0 else _lies + 0.5)
 
 
+static func _is_tool(item: String) -> bool:
+	return Things.is_a_tool(item) or item == Things.HAMMER
+
+
 func _show_tool() -> void:
-	var tool := _work if _work != "" else _holding if Things.is_a_tool(_holding) else ""
+	var tool := _work if _work != "" else _holding if _is_tool(_holding) else ""
 	_tool.mesh = Blocks.keep("tool " + tool, _make_tool.bind(tool)) if tool != "" else null
 	_held.visible = _work == ""
 

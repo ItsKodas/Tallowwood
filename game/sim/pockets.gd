@@ -35,6 +35,17 @@ func take(goods: Dictionary) -> bool:
 	return true
 
 
+# Swaps one lot of goods for another.
+func swap(takes: Dictionary, gives: Dictionary) -> bool:
+	var bar := _bar.duplicate(true)
+	var stores := _stores.duplicate(true)
+	if take(takes) and give_what_fits(gives).is_empty():
+		return true
+	_bar = bar
+	_stores = stores
+	return false
+
+
 func give(goods: Dictionary) -> bool:
 	var bar := _bar.duplicate(true)
 	var stores := _stores.duplicate(true)

@@ -14,6 +14,7 @@ const SLATS_SHADE := Color("a87c54")
 const BARK := Color("a5704a")
 const CUT_WOOD := Color("f2d0a2")
 const STONES := [Color("9b938c"), Color("b3a89c"), Color("83807f")]
+const BRICKS := [Color("b5583f"), Color("c46a4c"), Color("9c4836")]
 const HAY := Color("c9c06a")
 const ROPE := Color("f2d0a2")
 const CANVAS := Color("6d7c50")

@@ -33,6 +33,8 @@ const MOST_CHANGES_AT_ONCE := 100
 # 2 has buildings in it. Both open here, but a game from before buildings must never open a 2.
 const SAVE_FORMAT := 2
 const OPENS := [1, 2]
+# Everything anyone can be seen holding.
+static var _IN_HAND: Array = Things.ITEMS.keys() + [Things.HAMMER]
 # The last few mornings of each land are kept here too, in case an evening goes wrong.
 const EARLIER := "earlier/"
 # In there: mornings from before buildings, where a game from back then won't find them.
@@ -314,7 +316,7 @@ func _places_here() -> PackedFloat32Array:
 	for player in _peer_of:
 		var place: Dictionary = _places[player]
 		out.append_array([
-			state.people.keys().find(player), place.position.x, place.position.y, place.facing, Things.ITEMS.keys().find(place.held), Messages.WORK.find(place.work),
+			state.people.keys().find(player), place.position.x, place.position.y, place.facing, _IN_HAND.find(place.held), Messages.WORK.find(place.work),
 		])
 	return out
 
@@ -329,7 +331,7 @@ static func places_from(numbers: PackedFloat32Array, people: Array) -> Dictionar
 		var held := int(numbers[at + 4])
 		out[people[who]] = {
 			"position": Vector2(numbers[at + 1], numbers[at + 2]), "facing": numbers[at + 3],
-			"held": "" if held < 0 else Things.ITEMS.keys()[held], "work": Messages.WORK[int(numbers[at + 5])],
+			"held": "" if held < 0 else _IN_HAND[held], "work": Messages.WORK[int(numbers[at + 5])],
 		}
 	return out
 
@@ -592,7 +594,7 @@ func _hear_player(peer: int, kind: String, body: Dictionary) -> void:
 				return
 			var place := {
 				"position": body.position.clamp(Vector2(0.0, -Plot.VERGE), Vector2(Plot.SIZE)), "facing": wrapf(body.facing, -PI, PI),
-				"held": body.held if Things.ITEMS.has(body.held) else "", "work": body.work if body.work in Messages.WORK else "",
+				"held": body.held if body.held in _IN_HAND else "", "work": body.work if body.work in Messages.WORK else "",
 			}
 			_places[player] = place
 			world.stand(player, place.position)

@@ -29,8 +29,9 @@ const CLOSER := "Walk a bit closer."
 const IM_THERE := "You're standing there."
 const LEAVE_BE_SECONDS := 0.5
 
-# Which slot of the hotbar is in my hand.
+# Which slot of the hotbar is in my hand, unless the hammer is.
 var slot := 0
+var has_hammer_out := false
 var mode := ""
 # While placing.
 var what := ""
@@ -93,6 +94,7 @@ func show_paints(are_shown: bool) -> void:
 
 func reset() -> void:
 	slot = 0
+	has_hammer_out = false
 	stop()
 
 
@@ -118,7 +120,13 @@ func start_taking_down() -> void:
 
 func pick_slot(number: int) -> void:
 	slot = posmod(number, Things.BAR)
+	has_hammer_out = false
 	stop()
+
+
+func pick_hammer() -> void:
+	stop()
+	has_hammer_out = Session.state.people[Session.me].get("has_hammer", false)
 
 
 func turn_it() -> void:
@@ -151,7 +159,7 @@ func usable() -> int:
 
 
 static func can_use(build: Dictionary) -> bool:
-	return build.left <= 0 and (build.has("slots") or build.has("sells") or Things.BUILDS[build.what].get("is_bed", false))
+	return build.left <= 0 and (build.has("slots") or build.has("sells") or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
 
 
 # Once a frame. pointer is where the mouse is in the window, and is_free is false while a panel or a box has it.
@@ -165,7 +173,8 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		if _just_hit[cell] <= 0.0:
 			_just_hit.erase(cell)
 	var bar := Session.my_bar()
-	var in_hand: Variant = bar[slot]
+	has_hammer_out = has_hammer_out and Session.state.people[Session.me].get("has_hammer", false)
+	var in_hand: Variant = {"item": Things.HAMMER, "count": 1} if has_hammer_out else bar[slot]
 	_folks.held = "" if in_hand == null else in_hand.item
 	_folks.held_count = 1 if in_hand == null else in_hand.count
 	_pointer = pointer
@@ -327,7 +336,7 @@ func put_in_at_pointer() -> void:
 		return
 	if Plot.far_from(_folks.spot, Plot.area(Session.state.builds[id])) > Homestead.REACH:
 		_say(CLOSER)
-	elif Session.my_bar()[slot] == null:
+	elif has_hammer_out or Session.my_bar()[slot] == null:
 		_say(Homestead.NOTHING_TO_STORE)
 	else:
 		Session.ask("store", {"id": id, "slot": slot, "many": Clicks.of_stack(Session.my_bar()[slot].count, false)})

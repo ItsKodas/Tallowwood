@@ -215,6 +215,30 @@ SSSSSSSS...
 .ooywwwyoo.
 ..ooywyoo..
 ...ooooo...""",
+	"planks": """
+...........
+...........
+..cccccccc.
+.ctttttttb.
+cccccccctb.
+tttttttbbb.
+cccccccccc.
+ctttttttttb
+tttttttttbb
+bbbbbbbbbb.
+...........""",
+	"bricks": """
+...........
+...........
+..rrrrrr...
+..rrrrrR...
+..RRRRRR...
+rrrrr.rrrrr
+rrrrR.rrrrR
+RRRRR.RRRRR
+rrrrr.rrrrr
+rrrrR.rrrrR
+RRRRR.RRRRR""",
 	"plank": """
 ........ttt
 ......tttcc

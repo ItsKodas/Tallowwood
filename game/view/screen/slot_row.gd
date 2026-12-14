@@ -23,7 +23,8 @@ var chosen := -1:
 		if chosen != value:
 			chosen = value
 			queue_redraw()
-var has_numbers := false
+# What picks each one, written in its corner, or none.
+var keys := []
 
 var _columns: int
 var _pressed := -1
@@ -85,7 +86,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _look_at(slot: int) -> void:
 	_under = slot
-	tooltip_text = "" if slot == -1 or slots[slot] == null else Things.ITEMS[slots[slot].item].name
+	tooltip_text = "" if slot == -1 or slots[slot] == null else "Hammer" if slots[slot].item == Things.HAMMER else Things.ITEMS[slots[slot].item].name
 	queue_redraw()
 
 
@@ -97,11 +98,11 @@ func _draw() -> void:
 		if slots[i] != null:
 			brush.picture(Icons.texture(slots[i].item), rect.position + Vector2.ONE * (CELL - ICON) / 2.0 * brush.each)
 		# On top, so a picture never hides part of it.
-		if has_numbers:
-			brush.words(str(i + 1), rect.position + Vector2(4.0, 5.0) * brush.each, Brush.WORDS - 4, Chunky.FAINT)
+		if i < keys.size():
+			brush.words(keys[i], rect.position + Vector2(4.0, 5.0) * brush.each, Brush.WORDS - 4, Chunky.FAINT)
 		if slots[i] == null:
 			continue
-		if not Things.is_a_tool(slots[i].item):
+		if not Things.is_a_tool(slots[i].item) and slots[i].item != Things.HAMMER:
 			var text := str(slots[i].count)
 			var wide := Brush.words_size(text).x
 			brush.words(text, rect.end - Vector2(wide / 2.0 + brush.each * 1.5, brush.each * 4.0))

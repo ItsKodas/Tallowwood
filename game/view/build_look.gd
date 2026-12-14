@@ -94,6 +94,19 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.0, 0.38, 0.0), Vector3(0.82, 0.14, 1.78), Paint.CHINA)
 			blocks.box(Vector3(0.0, 0.45, 0.28), Vector3(0.88, 0.1, 1.24), Paint.BLANKET)
 			blocks.box(Vector3(0.0, 0.5, -0.64), Vector3(0.6, 0.12, 0.34), Color.WHITE)
+		"workbench":
+			for x in [-0.84, 0.84]:
+				for z in [-0.3, 0.3]:
+					blocks.box(Vector3(x, 0.34, z), Vector3(0.12, 0.68, 0.12), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 0.2, 0.0), Vector3(1.7, 0.06, 0.6), Paint.TIMBER_SHADE)
+			for i in 3:
+				blocks.box(Vector3(0.0, 0.73, -0.26 + i * 0.26), Vector3(1.92, 0.1, 0.24), Paint.SLATS if i % 2 == 0 else Paint.SLATS_SHADE)
+			# A vice at one end, a plank half sawn, and a saw.
+			blocks.box(Vector3(-0.82, 0.86, -0.3), Vector3(0.22, 0.2, 0.12), Paint.IRON)
+			blocks.box(Vector3(-0.82, 0.84, -0.46), Vector3(0.07, 0.07, 0.2), Paint.STEEL)
+			blocks.box(Vector3(0.28, 0.81, 0.06), Vector3(1.0, 0.06, 0.2), Paint.CUT_WOOD)
+			blocks.box(Vector3(0.1, 0.9, 0.08), Vector3(0.03, 0.16, 0.46), Paint.STEEL)
+			blocks.box(Vector3(0.1, 0.96, -0.2), Vector3(0.07, 0.16, 0.14), Paint.BLANKET)
 		"gravel_path":
 			blocks.box(Vector3(0.0, 0.01, 0.0), Vector3(1.0, 0.03, 1.0), Color("b9a891"))
 			for i in 9:

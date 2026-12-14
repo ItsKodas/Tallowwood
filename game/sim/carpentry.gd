@@ -13,6 +13,8 @@ const ON_A_FLOOR := "There's a floor there already."
 const WALLS_FIRST := "Take its walls down first."
 const MOVE_IT_FIRST := "Move what's on it first."
 const ALREADY := "That's already there."
+const HAS_HAMMER := "You have a hammer already."
+const MOST_MADE := 999
 const TOO_MANY := "That's as much as one person can plan. Build some of it first."
 
 var _land: WeakRef
@@ -24,6 +26,53 @@ func _init(land: Homestead) -> void:
 
 func _home() -> Homestead:
 	return _land.get_ref()
+
+
+# Makes this many times over at a workbench, or as many as there's goods and room for.
+func make(name: String, id: int, item: String, many: int) -> String:
+	var land := _home()
+	if not Things.RECIPES.has(item) or many < 1 or many > MOST_MADE:
+		return Homestead.NONSENSE
+	if not land.state.builds.has(id) or not Things.BUILDS[land.state.builds[id].what].get("makes", false) or land.state.builds[id].left > 0:
+		return Homestead.GONE
+	var off := land.why_not_reach(name, land.state.builds[id])
+	if off != "":
+		return off
+	var recipe: Dictionary = Things.RECIPES[item]
+	var pockets := Pockets.new(land, name)
+	if item == Things.HAMMER:
+		if land.state.people[name].get("has_hammer", false):
+			return HAS_HAMMER
+		if not pockets.take(recipe.takes):
+			return still_needs(recipe.takes, pockets.count)
+		pockets.keep()
+		land.set_person(name, {"has_hammer": true})
+		return ""
+	var left: int = recipe.takes.keys().map(func(one): return pockets.count(one) / recipe.takes[one]).min()
+	if left == 0:
+		return still_needs(recipe.takes, pockets.count)
+	left = mini(left, many)
+	var made := 0
+	# All at once if it fits, or in smaller and smaller lots until there's no more room.
+	var lot := left
+	while lot > 0 and left > 0:
+		lot = mini(lot, left)
+		if pockets.swap(_times(recipe.takes, lot), {item: recipe.gives * lot}):
+			made += lot
+			left -= lot
+		else:
+			lot /= 2
+	if made == 0:
+		return Homestead.NO_ROOM
+	pockets.keep()
+	return ""
+
+
+static func _times(goods: Dictionary, many: int) -> Dictionary:
+	var out := {}
+	for item in goods:
+		out[item] = goods[item] * many
+	return out
 
 
 # What people ask for, after Homestead.request has looked at it. Each gives "" if it's done, or why not.

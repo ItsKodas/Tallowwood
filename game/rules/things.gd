@@ -8,6 +8,8 @@ const AXE := "axe"
 const PICKAXE := "pickaxe"
 const SCYTHE := "scythe"
 const TOOLS := [AXE, PICKAXE, SCYTHE]
+# Made at a workbench. Everyone has at most one, and it has a place of its own, so it's never in a hotbar or storage.
+const HAMMER := "hammer"
 const STACK := 20
 const BAR := 9
 
@@ -30,6 +32,14 @@ const GOODS := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
 # What can go in storage.
 const STORABLE := GOODS + ["planks", "bricks"]
 
+# What a workbench makes, and from what.
+const RECIPES := {
+	"planks": {"takes": {"wood": 1}, "gives": 2},
+	"bricks": {"takes": {"stone": 1}, "gives": 3},
+	"wood": {"takes": {"planks": 2}, "gives": 1},
+	"hammer": {"takes": {"wood": 2, "stone": 1}, "gives": 1},
+}
+
 # tools are the ones that work on it, best first. is_solid means nobody walks through it.
 const WILD := {
 	"gum": {"name": "Gum tree", "tools": [AXE], "hits": 8, "gives": {"wood": 4, "sticks": 1}, "is_solid": true},
@@ -44,7 +54,7 @@ const WILD := {
 	"boulder": {"name": "Boulder", "tools": [PICKAXE], "hits": 8, "gives": {"stone": 3, "gravel": 2}, "is_solid": true},
 }
 
-const CATEGORIES := ["Storage", "Selling", "Sleeping", "Ground", "Fences", "Comforts"]
+const CATEGORIES := ["Storage", "Selling", "Sleeping", "Making", "Ground", "Fences", "Comforts"]
 # size is across and deep, before turning. hits is how much hammering it takes. slots and only are for storage.
 const BUILDS := {
 	"crate": {"name": "Crate", "in": "Storage", "cost": {"wood": 6}, "hits": 3, "size": Vector2i(1, 1), "slots": 4,
@@ -61,6 +71,8 @@ const BUILDS := {
 		"about": "A bedroll for one. Better than the ground."},
 	"bed": {"name": "Bed", "in": "Sleeping", "cost": {"wood": 8, "grass": 12}, "hits": 4, "size": Vector2i(1, 2), "is_bed": true,
 		"about": "A proper bed for one. Never a sore back."},
+	"workbench": {"name": "Workbench", "in": "Making", "cost": {"wood": 10, "stone": 2}, "hits": 4, "size": Vector2i(2, 1), "makes": true,
+		"about": "Makes planks, bricks, and a hammer for real buildings."},
 	"gravel_path": {"name": "Gravel path", "in": "Ground", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Joins up with any path and the roadside."},
 	"stone_path": {"name": "Stone path", "in": "Ground", "cost": {"stone": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,

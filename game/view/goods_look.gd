@@ -19,6 +19,20 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			for i in count:
 				var at := space.position + Vector3((i % wide + 0.5) * across.x / wide, (i / wide + 0.5) * each, luck.randf() * 0.04)
 				_log(blocks, item, at, across.z - 0.05, each)
+		"planks":
+			# Flat, two across, with a little air between.
+			var thick := across.y / (FULL / 2.0)
+			for i in count:
+				var at := space.position + Vector3((i % 2 + 0.5) * across.x / 2.0, (i / 2 + 0.5) * thick, across.z / 2.0)
+				blocks.box(at, Vector3(across.x / 2.0 - 0.02, minf(thick, 0.1) * 0.8, across.z - luck.randf() * 0.05), [Paint.SLATS, Paint.CUT_WOOD, Paint.SLATS_SHADE][(i + i / 2) % 3])
+		"bricks":
+			# Five courses of four, each turned from the one below.
+			var high := minf(across.y / 5.0, 0.13)
+			for i in count:
+				var is_long := i / 4 % 2 == 0
+				var off := Vector3((i % 2 + 0.5) / 2.0, 0.0, (i % 4 / 2 + 0.5) / 2.0)
+				var size := Vector3(across.x / 2.0, high, across.z / 2.0) - Vector3(0.025 if is_long else 0.05, 0.015, 0.05 if is_long else 0.025)
+				blocks.box(space.position + off * Vector3(across.x, 0.0, across.z) + Vector3.UP * (i / 4 + 0.5) * high, size, Paint.BRICKS[(i + i / 4) % 3])
 		"flowers":
 			var wide := clampi(roundi(sqrt(FULL * across.x / across.z)), 1, FULL)
 			var deep := ceili(float(FULL) / wide)
