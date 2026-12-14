@@ -39,7 +39,7 @@ func _init(shots: Node, has: Callable) -> void:
 	_shots = shots
 	_has = has
 	var close := ChunkyButton.new([{"words": "Close"}, {"key": "B"}], func(): closed.emit())
-	var take_down := ChunkyButton.new([{"icon": "bin"}, {"words": "Take down"}, {"key": "V"}], func(): take_down_pressed.emit())
+	var take_down := ChunkyButton.new([{"icon": "bin"}, {"words": "Take down"}, {"key": "X"}], func(): take_down_pressed.emit())
 	take_down.tooltip_text = "You get everything back"
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL

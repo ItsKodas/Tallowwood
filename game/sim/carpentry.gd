@@ -77,9 +77,15 @@ func hold_door(name: String, at: Vector2i, is_open: bool) -> String:
 		return Homestead.GONE
 	if Pieces.far_from(land.spot_of(name), at) > Homestead.REACH + Homestead.REACH_SLACK:
 		return Homestead.TOO_FAR
-	if land.state.walls[at].get("is_open", false) != is_open:
-		land.change({"do": "door", "at": at, "is_open": is_open})
+	for one in [at, other_door(land.state, at)]:
+		if one != null and land.state.walls[one].get("is_open", false) != is_open:
+			land.change({"do": "door", "at": one, "is_open": is_open})
 	return ""
+
+
+# The other half of a double door that's up, or null.
+static func other_door(state: Dictionary, at: Vector2i) -> Variant:
+	return Pieces.other_door(at, func(edge): return state.walls.get(edge, {}).get("what", "") == "door")
 
 
 # Puts a roof over the whole building here, or swaps the one it has. Only what's new has to be paid for.
@@ -99,7 +105,7 @@ func roof(name: String, at: Vector2i, what: String, of: String, turn: int) -> St
 	if not pockets.give(cost.gives):
 		return Homestead.NO_ROOM
 	pockets.keep()
-	land.change({"do": "roof", "at": at, "what": what, "of": of, "turn": turn, "by": name, "gives": cost.gives})
+	land.change({"do": "roof", "at": at, "cells": cells.keys(), "what": what, "of": of, "turn": turn, "by": name, "gives": cost.gives})
 	return ""
 
 
@@ -115,7 +121,7 @@ func unroof(name: String, at: Vector2i) -> String:
 	if not pockets.give(gives):
 		return Homestead.NO_ROOM
 	pockets.keep()
-	land.change({"do": "unroof", "at": at, "by": name, "gives": gives})
+	land.change({"do": "unroof", "at": at, "cells": cells.keys(), "by": name, "gives": gives})
 	return ""
 
 
@@ -285,6 +291,13 @@ func build(name: String, at: Vector2i) -> String:
 				land.change({"do": "build", "id": id, "build": null})
 	pockets.keep()
 	land.change({"do": "piece", "at": at, "piece": {"what": plan.what, "drew": plan.by, "built": name}.merged({"way": plan.way} if plan.has("way") else {})})
+	# Both halves of a double door open the same way, which is the way the last one does.
+	var other: Variant = other_door(land.state, at) if plan.what == "door" else null
+	if other != null:
+		var half: Dictionary = land.state.walls[other]
+		var way: int = half.get("way", 0)
+		if (way ^ int(plan.get("way", 0))) & 1 == 1:
+			land.change({"do": "piece", "at": other, "piece": half.merged({"way": way ^ 1}, true)})
 	for credit in [["drew", plan.by], ["built", name]]:
 		var so_far: Dictionary = land.today.get_or_add(credit[0], {})
 		so_far[credit[1]] = so_far.get(credit[1], 0) + 1

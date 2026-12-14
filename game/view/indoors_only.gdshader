@@ -10,6 +10,21 @@ uniform float dip = 0.0;
 // The walls stand this far over the edge.
 const float WALLS = 0.19;
 
+// Everyone who's in sight, all of them down to their feet, and how far round each.
+uniform vec2 people[16];
+uniform int how_many = 0;
+const float ROUND_THEM = 0.45;
+const float FEET = 0.05;
+
+bool is_someone(vec3 at) {
+	for (int i = 0; i < how_many; i++) {
+		if (at.y > FEET && distance(at.xz, people[i]) < ROUND_THEM) {
+			return true;
+		}
+	}
+	return false;
+}
+
 bool is_tile(vec2 at) {
 	ivec2 cell = ivec2(floor(at));
 	return all(greaterThanEqual(cell, ivec2(0))) && all(lessThan(cell, textureSize(inside, 0))) && texelFetch(inside, cell, 0).r > 0.5;
@@ -23,8 +38,9 @@ void fragment() {
 	float light = 1.0 - dip;
 	if (is_inside > 0.5) {
 		vec4 seen = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depths, SCREEN_UV).x * 2.0 - 1.0, 1.0);
-		vec2 at = (INV_VIEW_MATRIX * vec4(seen.xyz / seen.w, 1.0)).xz;
-		if (!is_tile(at + vec2(WALLS)) && !is_tile(at - vec2(WALLS)) && !is_tile(at + vec2(WALLS, -WALLS)) && !is_tile(at + vec2(-WALLS, WALLS))) {
+		vec3 spot = (INV_VIEW_MATRIX * vec4(seen.xyz / seen.w, 1.0)).xyz;
+		vec2 at = spot.xz;
+		if (!is_tile(at + vec2(WALLS)) && !is_tile(at - vec2(WALLS)) && !is_tile(at + vec2(WALLS, -WALLS)) && !is_tile(at + vec2(-WALLS, WALLS)) && !is_someone(spot)) {
 			light = 0.0;
 		}
 	}

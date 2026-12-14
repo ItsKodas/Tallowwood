@@ -82,13 +82,16 @@ func step(seconds: float, me: Vector2, people: Array) -> void:
 		var middle := Edges.middle(edge)
 		var near: float = people.reduce(func(least, spot): return minf(least, spot.distance_to(middle)), INF)
 		var is_held: bool = _state.walls.get(edge, {}).get("is_open", false)
+		# Both halves of a double door open for anyone coming to either.
+		if door.other != null:
+			near = people.reduce(func(least, spot): return minf(least, spot.distance_to(Edges.middle(door.other))), near)
 		door.stays_shut = (door.stays_shut or door.is_held and not is_held) and not is_held and near < OPENS_WITHIN and near > GOES_THROUGH
 		door.is_held = is_held
 		var wants := 1.0 if is_held or near < OPENS_WITHIN and not door.stays_shut else 0.0
 		var was: float = door.open
 		door.open = lerpf(door.open, wants, 1.0 - exp(-SWING_SPEED * seconds))
 		# It's heard as it starts to open, and as it meets the frame again.
-		if wants == 1.0 and was <= SHUT_AT and door.open > SHUT_AT or wants == 0.0 and was > SHUT_AT and door.open <= SHUT_AT:
+		if door.is_heard and (wants == 1.0 and was <= SHUT_AT and door.open > SHUT_AT or wants == 0.0 and was > SHUT_AT and door.open <= SHUT_AT):
 			door_moved.emit(middle, wants == 1.0)
 		door.hinge.rotation.y = door.turn + door.opens * door.open
 
@@ -133,7 +136,8 @@ func _go_inside(seconds: float, me: Vector2) -> void:
 	if not _has_come:
 		_has_come = true
 		_change_sides()
-	elif _goes_to.hash() != inside.hash():
+	# Not by their hashes, which go by the order they were found in.
+	elif _goes_to != inside:
 		dip = minf(dip + seconds / DIPS_IN, 1.0)
 		if dip == 1.0:
 			_change_sides()
@@ -177,12 +181,13 @@ func mesh_at(at: Vector2i) -> Mesh:
 	return PieceLook.mesh(one.what, is_low(at), _joins(at, one.what))
 
 
-# A finished window joins up with finished ones, and a planned one with those too.
+# A finished window or door joins up with finished ones, and a planned one with those too.
 func _joins(at: Vector2i, what: String) -> int:
-	if not what.ends_with("_window"):
+	if not what.ends_with("_window") and what != "door":
 		return 0
 	var is_plan: bool = _state.plans.has(at)
-	return PieceLook.joins(at, func(edge): return _state.plans[edge].what if is_plan and _state.plans.has(edge) else _state.walls.get(edge, {}).get("what", ""))
+	var look_at := func(edge): return _state.plans[edge].what if is_plan and _state.plans.has(edge) else _state.walls.get(edge, {}).get("what", "")
+	return PieceLook.door_joins(at, look_at) if what == "door" else PieceLook.joins(at, look_at)
 
 
 static func building_of(state: Dictionary, cell: Vector2i) -> Dictionary:
@@ -265,11 +270,10 @@ func _put_roofs() -> void:
 		wanted.append(look.merged({"cells": cells, "is_preview": false}))
 	if not preview.is_empty():
 		wanted.append(preview.merged({"is_preview": true}))
-	var walls: int = _state.walls.hash()
 	var old := _roofs
 	_roofs = []
 	for one in wanted:
-		one.walls = walls
+		one.walls = RoofLook.stones(one.cells, _state.walls)
 		var same := old.filter(func(was): return one.keys().all(func(field): return was[field] == one[field]))
 		if same.is_empty():
 			_roofs.append(one.merged(_make_roof(one)))
@@ -331,7 +335,10 @@ func _hang_doors() -> void:
 		if not _doors.has(edge):
 			_doors[edge] = {"hinge": MeshInstance3D.new(), "open": 0.0, "is_held": false, "stays_shut": false}
 			add_child(_doors[edge].hinge)
-		_doors[edge].merge(PieceLook.hang(edge, _state.walls[edge].get("way", 0)), true)
+		var joins := _joins(edge, "door")
+		var other: Variant = Carpentry.other_door(_state, edge)
+		_doors[edge].merge(PieceLook.hang(edge, _state.walls[edge].get("way", 0), joins), true)
+		_doors[edge].merge({"other": other, "is_heard": other == null or edge < other}, true)
 		_doors[edge].hinge.position = _doors[edge].at
 		_doors[edge].hinge.visible = _is_drawn(edge)
-		_doors[edge].hinge.mesh = PieceLook.leaf(hides(edge, _my_building))
+		_doors[edge].hinge.mesh = PieceLook.leaf(hides(edge, _my_building), joins != 0)

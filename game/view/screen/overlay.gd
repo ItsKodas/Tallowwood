@@ -10,6 +10,8 @@ const STACKED := 15.0
 const ZED_SECONDS := 1.6
 const NOTE_OFF := Vector2(18.0, 14.0)
 const NOTE_WIDTH := 300.0
+# The names of friends outside stay this far in from the edges.
+const KEEPS_IN := Vector2(60.0, 24.0)
 # Over a workbench.
 const BAR := Vector2(46.0, 5.0)
 const BENCH_HIGH := 2.0
@@ -63,6 +65,8 @@ func _draw() -> void:
 		if person.asleep:
 			var zeds := 1 + int(_time / ZED_SECONDS * 3.0) % 3
 			brush.words("z".repeat(zeds), at - Vector2(0.0, 26.0))
+		if _main.is_indoors() and player != Session.me and not _main.can_see(Vector2(places[player].x, places[player].z)):
+			at = at.clamp(KEEPS_IN, Vector2(size.x, _main.hud.top_of_bar()) - KEEPS_IN)
 		if shows_all and (player != Session.me or Input.is_action_pressed("show_names")):
 			brush.words(player, at - Vector2(0.0, 8.0), Brush.WORDS - 1, PlainLook.PEOPLE[person.look.color].lightened(0.35))
 	_draw_benches(brush)

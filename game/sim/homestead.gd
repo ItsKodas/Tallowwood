@@ -150,10 +150,10 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 					if change.get("way", 0) != 0:
 						to.plans[at].way = change.way
 		"roof":
-			for cell in Roofs.building(to, change.at):
+			for cell in change.cells:
 				to.roofs[cell] = {"what": change.what, "of": change.of, "turn": change.turn, "by": change.by}
 		"unroof":
-			for cell in Roofs.under(to, change.at):
+			for cell in change.cells:
 				to.roofs.erase(cell)
 		"door":
 			if to.walls.has(change.at):

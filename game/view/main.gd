@@ -144,7 +144,7 @@ func _process(delta: float) -> void:
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots())
 		_wild.visible = _houses.inside.is_empty()
 		_wishes.visible = _wild.visible
-		screen.darken(_houses.inside_picture, not _houses.inside.is_empty(), _houses.dip)
+		screen.darken(_houses.inside_picture, is_indoors(), _houses.dip, folks.places().values() + _highway.spots().filter(can_see) if is_indoors() else [])
 		_hiding.step(delta, _in_the_open(folks.seen_spots()))
 		_sounds.ears = folks.spot if arrival == null else arrival.eye
 		_land_sounds.step(delta, state.hour)
@@ -296,6 +296,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 	_signs_are_old = true
 	_land_sounds.clear()
 	_houses.show_all(state)
+	hands.pieces_changed()
 	_wishes.show_all(state.wanted)
 	folks.enter(spot, facing)
 	around.arrive()
@@ -315,6 +316,7 @@ func _on_changed(change: Dictionary) -> void:
 				close_panel()
 		"piece":
 			_houses.change()
+			hands.pieces_changed()
 			folks.ground_changed()
 		"plans":
 			_houses.change()
@@ -447,6 +449,10 @@ func _toggle_roofs() -> bool:
 # Not under a roof, or outside while I'm in.
 func can_see(at: Vector2) -> bool:
 	return _houses.can_point_at(Vector2i(at.floor()))
+
+
+func is_indoors() -> bool:
+	return not _houses.inside.is_empty()
 
 
 # Someone under a roof isn't looked for, or trees and walls would go thin for nothing.
@@ -599,7 +605,7 @@ func _what_now() -> Array:
 	if folks.is_seated() and hands.mode == "" and panel == null:
 		return [{"words": "Walk to get up"}, {"key": "E"}, {"words": "Craft"}]
 	if hands.mode == Hands.TAKING_DOWN:
-		return [{"words": "Click what to take down. You get everything back."}, {"key": "V"}, {"words": "Stop"}]
+		return [{"words": "Click what to take down. You get everything back."}, {"key": "X"}, {"words": "Stop"}]
 	if hands.mode == Hands.DRAWING:
 		var other := Hands.other_kind(hands.what)
 		var parts := [{"words": Things.PIECES[hands.what].name}]
@@ -634,9 +640,9 @@ func _what_now() -> Array:
 	if panel is RoofPanel:
 		return []
 	if hands.house_at_pointer() != null:
-		return [{"key": "F" if hands.bench_beside() != 0 else "E"}, {"words": "Choose a roof"}, {"words": "Right click something to move it"}]
+		return [{"key": "F"}, {"words": "Choose a roof"}, {"key": "X"}, {"words": "Take things down"}]
 	if hands.has_hammer_out:
-		return [{"words": "Right click something to move it"}, {"key": "V"}, {"words": "Take things down"}]
+		return [{"words": "Right click something to move it"}, {"key": "X"}, {"words": "Take things down"}]
 	if panel == null and hands.can_put_down() and not hands.has_put_down:
 		return [{"words": "Right click the ground to put it down"}]
 	return []
@@ -742,11 +748,15 @@ func _hear_key(event: InputEventKey) -> void:
 		return
 	match event.physical_keycode:
 		KEY_E:
-			if hands.bench_beside() != 0 and not panel is RoofPanel or not _toggle_roofs():
+			# What's right beside me comes first. F always does the roof.
+			var is_beside := hands.bench_beside() != 0 or hands.seat_beside() != 0
+			if is_beside and not panel is RoofPanel or not _toggle_roofs():
 				toggle_crafting()
 		KEY_F:
 			if panel is StoragePanel:
 				Session.ask("store_matching", {"id": panel.id})
+			elif not panel is RoofPanel and _toggle_roofs():
+				pass
 			elif panel != null and not (panel is BuildMenu and hands.usable() != 0):
 				close_panel()
 			elif hands.usable() != 0:
@@ -754,8 +764,6 @@ func _hear_key(event: InputEventKey) -> void:
 					Session.ask("store_matching", {"id": hands.usable()})
 				else:
 					open_build(hands.usable(), Things.STACK)
-			elif _toggle_roofs():
-				pass
 			else:
 				hands.point_out_front()
 		KEY_R:
@@ -768,7 +776,7 @@ func _hear_key(event: InputEventKey) -> void:
 				hands.toggle_grid()
 		KEY_B:
 			toggle_menu()
-		KEY_V:
+		KEY_X:
 			toggle_taking_down()
 		KEY_Z:
 			sleep()

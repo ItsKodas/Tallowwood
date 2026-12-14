@@ -123,7 +123,16 @@ static func _end_wall(under: Blocks, a: Vector2, b: Vector2, high_a: float, high
 			under.face(corners, Vector3(out.x, 0.0, out.y), colors[row % 2])
 
 
+# Which of the walls round these are stone. It's all that a roof needs to know of them.
+static func stones(cells: Dictionary, walls: Dictionary) -> Array:
+	return _rim(cells).map(func(edge): return _is_stone(walls, edge.at))
+
+
 static func _is_stone(walls: Dictionary, at: Vector2i) -> bool:
+	# A door's the same as the wall beside it.
+	if walls.get(at, {}).get("what", "") == "door":
+		var along := Vector2i(0, 2) if at.x & 1 == 0 else Vector2i(2, 0)
+		return [-2, -1, 1, 2].any(func(i): return "stone" in walls.get(at + along * i, {}).get("what", ""))
 	return "stone" in walls.get(at, {}).get("what", "")
 
 

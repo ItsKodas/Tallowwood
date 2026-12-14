@@ -52,14 +52,17 @@ bool on_path(vec2 at, float speck) {
 	vec2 edge = 0.5 - abs(off);
 	bool across = is_path(cell + ivec2(side.x, 0));
 	bool along = is_path(cell + ivec2(0, side.y));
+	float filled = FILLS + (speck - 0.5) * 0.2;
 	if (!is_path(cell)) {
-		return across && along && edge.x + edge.y < FILLS + (speck - 0.5) * 0.2;
+		return across && along && edge.x + edge.y < filled;
 	}
 	float nibble = speck * NIBBLE;
 	if (!across && !along && !is_path(cell + side) && edge.x + edge.y < ROUNDS) {
 		return false;
 	}
-	return (across || edge.x > nibble) && (along || edge.y > nibble);
+	// Where the corner beside it is filled in there's nothing to nibble, or grass would show along the join.
+	bool turns = is_path(cell + side);
+	return (across || edge.x > nibble || turns && edge.y < filled) && (along || edge.y > nibble || turns && edge.x < filled);
 }
 
 void vertex() {

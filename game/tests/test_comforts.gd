@@ -171,3 +171,30 @@ func test_doors(t):
 	land.stand(JO, Vector2(35, 20))
 	t.eq(land.request(JO, "door", {"at": at, "is_open": true}), Homestead.TOO_FAR, "")
 	t.eq(land.request(SAM, "door", {"at": at + Vector2i(2, 0), "is_open": true}), Homestead.GONE, "")
+
+
+func test_double_doors(t):
+	begin()
+	give(SAM, {"planks": 12})
+	var edges: Array = range(4).map(func(i): return Edges.between(Vector2i(22 + i, 4), Vector2i(22 + i, 5)))
+	var is_door := func(count): return func(edge): return edge in edges.slice(0, count)
+	t.eq(edges.map(func(edge): return Pieces.other_door(edge, is_door.call(4))), [edges[1], edges[0], edges[3], edges[2]], "two and two")
+	t.eq(Pieces.other_door(edges[2], is_door.call(3)), null, "the third's on its own")
+	for i in 3:
+		land.state.floors[Vector2i(22 + i, 5)] = {"what": "timber_floor", "drew": SAM, "built": SAM}
+	for i in 2:
+		t.eq(land.request(SAM, "plan_these", {"what": "door", "places": [edges[i]], "way": i * 3}), "", "")
+		land._time += 1.0
+		t.eq(land.carpentry.build(SAM, edges[i]), "", "")
+	t.eq([land.state.walls[edges[0]].way & 1, land.state.walls[edges[1]].way & 1], [1, 1], "both go the way of the last one")
+	t.eq(land.request(JO, "door", {"at": edges[1], "is_open": true}), "", "")
+	t.eq(edges.slice(0, 2).map(func(edge): return land.state.walls[edge].is_open), [true, true], "one click opens both")
+	t.eq(edges.slice(0, 2).map(func(edge): return PieceLook.door_joins(edge, func(at): return land.state.walls.get(at, {}).get("what", ""))), [2, 1], "")
+	t.ok(Carpentry.is_sound(land.state), "")
+	for along in [0, 1]:
+		var pair := [Edges.between(Vector2i(10, 10), Vector2i(10, 11)), Edges.between(Vector2i(11, 10), Vector2i(11, 11))] if along == 0 else [Edges.between(Vector2i(10, 10), Vector2i(11, 10)), Edges.between(Vector2i(10, 11), Vector2i(11, 11))]
+		var hangs := pair.map(func(edge): return PieceLook.hang(edge, 0, PieceLook.door_joins(edge, func(at): return "door" if at in pair else "")))
+		var middle := (Edges.middle(pair[0]) + Edges.middle(pair[1])) / 2.0
+		t.ok(hangs.all(func(hang): return Vector2(hang.at.x, hang.at.z).distance_to(middle) > 0.85), "hinges on the outside")
+		var ends := hangs.map(func(hang): return hang.at + Vector3.RIGHT.rotated(Vector3.UP, hang.turn + hang.opens))
+		t.ok(signf(ends[0].z - middle.y) == signf(ends[1].z - middle.y) if along == 0 else signf(ends[0].x - middle.x) == signf(ends[1].x - middle.x), "both the same way")

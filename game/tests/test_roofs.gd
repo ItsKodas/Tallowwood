@@ -125,3 +125,43 @@ func test_windows_stop_people(t):
 	var at := Edges.between(INSIDE, INSIDE + Vector2i.DOWN)
 	wall(at, "timber_window")
 	t.ok(not land.in_the_way().is_open(INSIDE, INSIDE + Vector2i.DOWN) or Plot.blocked(land.state).edges.has(at), "nobody climbs through")
+
+
+func test_going_in_and_out(t):
+	begin(10)
+	room(Rect2i(22, 4, 3, 2))
+	wall(Edges.between(Vector2i(23, 3), Vector2i(23, 4)), "door")
+	t.eq(put_on(), "", "")
+	var houses := Houses.new()
+	houses.show_all(land.state)
+	var stand := func(spot: Vector2) -> Array:
+		for i in 20:
+			houses.step(0.05, spot, [spot])
+		return [houses.inside.size(), houses.dip]
+	t.eq(stand.call(Vector2(23.5, 2.5)), [0, 0.0], "outside")
+	t.eq(stand.call(Vector2(23.5, 4.5)), [6, 0.0], "in through the door")
+	t.eq([houses.shows(Vector2(23.5, 2.5)), houses.can_point_at(Vector2i(23, 2)), houses.can_point_at(INSIDE)], [false, false, true], "only the inside is there")
+	houses.step(0.05, Vector2(24.5, 5.5), [])
+	houses.change()
+	houses.step(0.05, Vector2(24.5, 5.5), [])
+	t.eq(houses.dip, 0.0, "it doesn't go dark because someone built something")
+	t.eq(stand.call(Vector2(23.5, 2.5)), [0, 0.0], "and out again")
+	var roof: Node3D = houses._roofs[0].node
+	wall(Vector2i(60, 41))
+	houses.change()
+	stand.call(Vector2(23.5, 2.5))
+	t.ok(houses._roofs[0].node == roof, "a wall somewhere else doesn't make the roof again")
+	houses.free()
+
+
+func test_everyone_gets_the_same_roof(t):
+	begin(10)
+	room(Rect2i(22, 4, 3, 2))
+	var friend: Dictionary = land.state.duplicate(true)
+	t.eq(put_on(), "", "")
+	var change: Dictionary = land.take_changes().filter(func(one): return one.do == "roof")[0]
+	# Someone who's just joined already has the room that was built onto it after.
+	for cell in [Vector2i(25, 4), Vector2i(25, 5)]:
+		friend.floors[cell] = land.state.floors[INSIDE]
+	Homestead.apply(friend, change)
+	t.eq(friend.roofs, land.state.roofs, "")

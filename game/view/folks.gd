@@ -224,11 +224,11 @@ func is_asleep() -> bool:
 	return Session.is_in() and Session.state.people[Session.me].asleep
 
 
-# {player: where to write their name} for everyone who can be seen.
+# {player: where to write their name} for everyone here, even outside while I'm in, so nobody gets lost.
 func name_places() -> Dictionary:
 	var out := {}
 	for player in _people:
-		if _people[player].visible:
+		if _people[player].visible or _sliding.has(player):
 			out[player] = _people[player].above_head()
 	return out
 

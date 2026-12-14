@@ -15,6 +15,17 @@ static func is_on_land(at: Vector2i) -> bool:
 	return Edges.is_edge(at) and Edges.sides(at).any(Plot.is_land)
 
 
+# Doors next to each other go in twos, counted from the start of the row. is_door says whether there's one at an edge. This is
+# the other one of the two, or null.
+static func other_door(at: Vector2i, is_door: Callable) -> Variant:
+	var along := Vector2i(0, 2) if at.x & 1 == 0 else Vector2i(2, 0)
+	var before := 0
+	while is_door.call(at - along * (before + 1)):
+		before += 1
+	var other := at - along if before % 2 == 1 else at + along
+	return other if is_door.call(other) else null
+
+
 static func far_from(spot: Vector2, at: Vector2i) -> float:
 	if Edges.is_cell(at):
 		return Plot.far_from(spot, Rect2i(Edges.cell_of(at), Vector2i.ONE))

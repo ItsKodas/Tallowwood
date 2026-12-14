@@ -181,14 +181,28 @@ func _show(places: Array) -> void:
 		_preview.multimesh.set_instance_transform(i, PieceLook.standing(places[i]).translated(LIFTED))
 
 
+# Whether the door I'm placing would be half of a double one. See PieceLook.door_joins().
+func _door_joins() -> int:
+	if _shown.is_empty():
+		return 0
+	var state := Session.state
+	return PieceLook.door_joins(_shown[0], func(edge): return "door" if edge == _shown[0] else state.plans.get(edge, state.walls.get(edge, {})).get("what", ""))
+
+
+# Half of a double door can only open one way or the other.
+func turn_door() -> void:
+	way = (way + 1) % Carpentry.WAYS if _door_joins() == 0 else way ^ 1
+
+
 func _show_swing() -> void:
 	var is_door := _what == "door" and not _shown.is_empty()
 	_leaf.visible = is_door
 	_swing.visible = is_door
 	if not is_door:
 		return
-	var hang := PieceLook.hang(_shown[0], way)
-	_leaf.mesh = PieceLook.leaf()
+	var joins := _door_joins()
+	var hang := PieceLook.hang(_shown[0], way, joins)
+	_leaf.mesh = PieceLook.leaf(false, joins != 0)
 	_leaf.transform = Transform3D(Basis(Vector3.UP, hang.turn + hang.opens), hang.at + LIFTED)
 	_swing.mesh = _fan(hang.opens)
 	_swing.transform = Transform3D(Basis(Vector3.UP, hang.turn), hang.at + FAN_OVER)

@@ -20,7 +20,7 @@ one you've got.
   friends, and grey ones have something in the way. Shelves and stone bays are only used from the front, by drivers too.
 - With your hammer out, right click anything you've built to move it, apart from floors, walls and doors. It keeps what's in
   it and whatever it was doing. The build menu can stay open while you do.
-- V takes things down.
+- X takes things down.
 - Sit on benches: click one, or press E beside it. Walk to get up.
 - New log benches and stump seats, for around a campfire.
 - Benches, campfires, lanterns and flower boxes can go anywhere, at any angle. Hold R and slide the

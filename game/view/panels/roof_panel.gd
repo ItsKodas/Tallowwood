@@ -6,6 +6,7 @@ extends ChunkyPanel
 signal closed
 
 const WIDTH := 250.0
+const OPENED_UP := "There's a gap in the walls. Close it to change the roof, or take the roof off."
 
 # A tile of the building.
 var at: Vector2i
@@ -14,6 +15,8 @@ var _houses: Houses
 var _has: Callable
 var _look := {"what": "gable", "of": "planks", "turn": 0}
 var _designs := {}
+# Everything that's only there while it can have a roof.
+var _choices := []
 var _covers := {}
 var _about := Chunky.paragraph(" ", WIDTH, Brush.WORDS - 1, Chunky.FAINT)
 var _cost := Chunky.label("")
@@ -38,7 +41,9 @@ func _init(cell: Vector2i, houses: Houses, has: Callable) -> void:
 	_put_on.pressed.connect(func(): Session.ask("roof", {"at": at}.merged(_look)))
 	_take_off.pressed.connect(func(): Session.ask("unroof", {"at": at}))
 	var close := ChunkyButton.new([{"words": "Close"}, {"key": "E"}], func(): closed.emit())
-	super([Chunky.label("Choose a roof", Chunky.TITLE), Chunky.row(designs.slice(0, 2)), Chunky.row(designs.slice(2)), _about, Chunky.row(_covers.values()), _turn, _cost, Chunky.row([_put_on, close]), _take_off])
+	var rows := [Chunky.row(designs.slice(0, 2)), Chunky.row(designs.slice(2)), Chunky.row(_covers.values())]
+	_choices = rows + [_turn, _cost, _put_on]
+	super([Chunky.label("Choose a roof", Chunky.TITLE), rows[0], rows[1], _about, rows[2], _turn, _cost, Chunky.row([_put_on, close]), _take_off])
 	refresh()
 
 
@@ -58,19 +63,34 @@ func _pick(change: Dictionary) -> void:
 # Someone may have just knocked a wall out.
 func refresh() -> void:
 	var cells := Roofs.building(Session.state, at)
-	if cells.is_empty():
+	var has_roof: bool = Session.state.roofs.has(at)
+	if cells.is_empty() and not has_roof:
 		closed.emit()
+		return
+	# With a wall out, all that can be done is take it off.
+	for part in _choices:
+		part.visible = not cells.is_empty()
+	_take_off.visible = has_roof
+	if cells.is_empty():
+		_houses.preview = {}
+		_about.text = OPENED_UP
 		return
 	for what in _designs:
 		_designs[what].is_main = what == _look.what
 	for of in _covers:
 		_covers[of].is_main = of == _look.of
 	_about.text = Roofs.DESIGNS[_look.what].about
+	var others := {}
+	for cell in cells:
+		if Session.state.roofs.has(cell) and Session.state.roofs[cell].by != Session.me:
+			others[Session.state.roofs[cell].by] = true
+	if not others.is_empty():
+		_about.text += " It takes the place of the roof %s put on." % " and ".join(others.keys())
 	_turn.visible = Roofs.DESIGNS[_look.what].turns > 1
 	var cost := Roofs.cost(Session.state, cells, _look.of)
 	var short := Carpentry.still_needs(cost.needs, _has)
 	var is_same: bool = cells.keys().all(func(cell): return _look.keys().all(func(field): return Session.state.roofs.get(cell, {}).get(field) == _look[field]))
-	_cost.text = "That's the one it has" if is_same else short if short != "" else "Takes %s" % Things.some(_look.of, cost.needs[_look.of]) if cost.needs.has(_look.of) else "Nothing more to pay"
+	var takes: int = cost.needs.get(_look.of, 0)
+	_cost.text = "That's the one it has" if is_same else "Nothing more to pay" if takes == 0 else "Takes %s. You have %d" % [Things.some(_look.of, takes), _has.call(_look.of)]
 	_put_on.disabled = is_same or short != ""
-	_take_off.visible = Session.state.roofs.has(at)
 	_houses.preview = _look.merged({"cells": cells})

@@ -92,7 +92,6 @@ var _screen: PixelScreen
 var _wild: WildLand
 var _houses: Houses
 var is_spinning := false
-var _closed_for := []
 var _closed := {}
 var _spins_at := Vector2.ZERO
 var _spins_from := 0
@@ -252,7 +251,7 @@ func pick_hammer() -> void:
 func turn_it() -> void:
 	if mode == DRAWING:
 		if what == "door":
-			drafting.way = (drafting.way + 1) % Carpentry.WAYS
+			drafting.turn_door()
 		what = other_kind(what)
 		return
 	turn = posmod(turn + 1, 4)
@@ -743,10 +742,12 @@ func piece_at_pointer(only_plans := false, only_walls := false, only_built := fa
 	return best
 
 
-# A tile of the closed-in building under the pointer, or null. With its roof on, that's what gets pointed at.
+# A tile of the building under the pointer that's closed in or has a roof, or null. With its roof on, that's what gets pointed at.
 func house_at_pointer() -> Variant:
-	if not has_hammer_out or not mode in ["", DRAWING] or _folks.is_asleep():
-		return null
+	return _house_under_pointer() if has_hammer_out and mode in ["", DRAWING] and not _folks.is_asleep() else null
+
+
+func _house_under_pointer() -> Variant:
 	var wall: Variant = piece_at_pointer(false, true, true)
 	var cells := [] if wall == null else Array(Edges.sides(wall))
 	for high in POINTS_AT_HIGHS:
@@ -754,18 +755,20 @@ func house_at_pointer() -> Variant:
 		if high == 0.0 or Session.state.roofs.has(cell):
 			cells.append(cell)
 	for cell in cells:
-		if Session.state.floors.has(cell) and not _closed_in(cell).is_empty():
+		if Session.state.floors.has(cell) and (Session.state.roofs.has(cell) or not _closed_in(cell).is_empty()):
 			return cell
 	return null
 
 
 # Worked out again only when a piece has changed, because it goes through the whole building.
 func _closed_in(cell: Vector2i) -> Dictionary:
-	var now := [cell, Session.state.floors.size(), Session.state.walls.size()]
-	if now != _closed_for:
-		_closed_for = now
-		_closed = Roofs.building(Session.state, cell)
-	return _closed
+	if not _closed.has(cell):
+		_closed[cell] = Roofs.building(Session.state, cell)
+	return _closed[cell]
+
+
+func pieces_changed() -> void:
+	_closed.clear()
 
 
 func _is_on_wall(at: Vector2i) -> bool:
@@ -1265,6 +1268,10 @@ func _step_taking_down() -> void:
 		if _was_pressed:
 			Session.ask("unwant", {"id": wish})
 		return
+	var roof: Variant = _house_under_pointer() if _houses.inside.is_empty() and piece_at_pointer(false, true) == null else null
+	if roof != null and Session.state.roofs.has(roof):
+		_take_roof(roof)
+		return
 	var found := _build_at_pointer(func(_build): return true)
 	if found == 0 or _wall_in_front(Plot.area(Session.state.builds[found])) != null:
 		_take_piece()
@@ -1274,6 +1281,19 @@ func _step_taking_down() -> void:
 	_put_mark_on(build, MARK if is_near else MARK_OFF)
 	if _was_pressed:
 		Session.ask("take_down", {"id": found})
+
+
+# The whole of it comes off at once, and everything in it comes back.
+func _take_roof(at: Vector2i) -> void:
+	var cells := Roofs.under(Session.state, at)
+	var rect := Rect2i(at, Vector2i.ONE)
+	for cell in cells:
+		rect = rect.merge(Rect2i(cell, Vector2i.ONE))
+	var is_near := cells.keys().any(func(cell): return Plot.far_from(_folks.spot, Rect2i(cell, Vector2i.ONE)) <= Homestead.BUILD_REACH)
+	_put_mark(rect, MARK if is_near else MARK_OFF)
+	note = "Take the roof off" if is_near else CLOSER
+	if _was_pressed:
+		Session.ask("unroof", {"at": at})
 
 
 func _take_piece() -> void:

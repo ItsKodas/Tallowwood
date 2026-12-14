@@ -23,6 +23,8 @@ var rests := false:
 
 var _camera := Camera3D.new()
 var _finish := ColorRect.new()
+# The same as in indoors_only.gdshader.
+const MOST_PEOPLE := 16
 # Over everything else in the world. It's only there when it's needed.
 var _dark := _outline()
 var _each_unit := 20.0
@@ -70,10 +72,13 @@ func look_at_spot(spot: Vector3) -> void:
 
 
 # For being inside a building. See indoors_only.gdshader.
-func darken(inside: Texture2D, is_inside: bool, dip: float) -> void:
+# people is where everyone is who I can see, so nobody's cut in half in the doorway.
+func darken(inside: Texture2D, is_inside: bool, dip: float, people: Array) -> void:
 	_dark.visible = is_inside or dip > 0.0
 	var paint: ShaderMaterial = _dark.material_override
 	paint.set_shader_parameter("inside", inside)
+	paint.set_shader_parameter("people", PackedVector2Array(people.slice(0, MOST_PEOPLE)))
+	paint.set_shader_parameter("how_many", mini(people.size(), MOST_PEOPLE))
 	paint.set_shader_parameter("is_inside", 1.0 if is_inside else 0.0)
 	paint.set_shader_parameter("dip", smoothstep(0.0, 1.0, dip))
 
