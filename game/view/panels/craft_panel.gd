@@ -7,7 +7,7 @@ extends ChunkyPanel
 signal closed
 signal tool_pressed
 
-const ME := Vector2(132.0, 330.0)
+const ME := Vector2(128.0, 330.0)
 const FIRST_TURN := 0.35
 
 const WIDTH := 298.0
