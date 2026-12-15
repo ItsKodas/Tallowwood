@@ -80,8 +80,6 @@ var moves_mouse := true
 var _pointer := Vector2.ZERO
 # The traveller I'm chatting with, or 0.
 var _chat_id := 0
-# Whether the talk going on is a phone call, so the phone comes back after it.
-var _back_to_phone := false
 # When a right click last stopped what I was placing. Another one straight after doesn't mean anything else.
 var _stopped_at := -SECOND_CLICK_MSEC
 
@@ -468,7 +466,8 @@ func _on_changed(change: Dictionary) -> void:
 		"call":
 			if change.by == Session.me:
 				start_talk(change.lines, false, RestTalk.look_of(change.id))
-				_back_to_phone = true
+				# Finishing the call puts me back on the phone, after the talk has gone. Being called away doesn't.
+				talk.finished.connect(func(): toggle_phone(PhonePanel.CONTACTS))
 		"contact":
 			if change.by == Session.me and not change.contact.is_empty():
 				around.news.say("%s's number is in your phone." % RestTalk.name_of(change.id), 5.0)
@@ -714,7 +713,6 @@ func close_wheel(is_picking: bool) -> void:
 
 # other is how a traveller looks, and chat_id who they are.
 func start_talk(lines: Array, is_practice := true, other := {}, chat_id := 0) -> void:
-	_back_to_phone = false
 	map.close()
 	end_talk()
 	close_panel()
@@ -745,10 +743,6 @@ func start_talk(lines: Array, is_practice := true, other := {}, chat_id := 0) ->
 
 
 func end_talk() -> void:
-	# A phone call puts me back where I was on the phone.
-	if _back_to_phone:
-		_back_to_phone = false
-		toggle_phone(PhonePanel.CONTACTS)
 	if _chat_id != 0:
 		Session.ask("chat_over", {"id": _chat_id})
 		_chat_id = 0

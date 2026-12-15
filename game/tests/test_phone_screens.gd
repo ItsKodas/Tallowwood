@@ -191,3 +191,36 @@ func put(what: String, cell: Vector2i) -> int:
 	var id: int = land.state.next_id
 	land.change({"do": "build", "id": id, "build": {"what": what, "cell": cell, "turn": 0, "left": 0, "by": SAM}})
 	return id
+
+
+# Finishing a call puts the phone back, but a call cut short by leaving or the morning doesn't.
+func test_phone_back_after_a_call(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	in_session()
+	var main: Main = load("res://view/main.tscn").instantiate()
+	main.reads_command_line = false
+	main.uses_router = false
+	main.moves_mouse = false
+	main.settings_path = "user://test_view.cfg"
+	await tree.process_frame
+	tree.root.add_child(main)
+	main.around.arrives = false
+	main._on_joined(Plot.START, 0.0)
+	for frame in 2:
+		await tree.process_frame
+	var call := {"do": "call", "by": SAM, "id": 500, "lines": Phone.call_lines("yes", 500)}
+	Session.changed.emit(call)
+	await tree.process_frame
+	t.ok(main.talk != null, "the call shows")
+	main.talk.finished.emit()
+	await tree.process_frame
+	t.ok(main.panel is PhonePanel and main.panel.app == PhonePanel.CONTACTS, "back on Contacts after")
+	main.close_panel()
+	Session.changed.emit(call)
+	await tree.process_frame
+	main.end_talk()
+	await tree.process_frame
+	t.eq(main.panel, null, "not when the call was cut short")
+	main.free()
+	DirAccess.remove_absolute("user://test_view.cfg")
+	leave_session()
