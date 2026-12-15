@@ -32,6 +32,8 @@ const NIGHT_SECONDS := 2.2
 const FACES_FIRE := 5.0
 # With at least half asleep (or before 8 pm, everyone), the clock goes this much faster, so nobody lies there waiting for long.
 const HURRY := 6.0
+# How much faster the rest of the day goes once everyone here has gone to bed early: 6 am to 8 pm is about half a minute.
+const FAST_FORWARD := 30.0
 # Places something may come up each night. Trees and rocks only do at the back, so what's cleared by the road stays clear.
 const GROWS_BACK := 40
 const MORE_EACH := 0.4
@@ -1119,7 +1121,7 @@ func tick(seconds: float) -> void:
 	_time += seconds
 	if people_here().is_empty():
 		return
-	state.hour += seconds / Day.SECONDS_AN_HOUR * (HURRY if is_hurrying(state) else 1.0)
+	state.hour += seconds / Day.SECONDS_AN_HOUR * (FAST_FORWARD if is_fast_forward(state) else HURRY if is_hurrying(state) else 1.0)
 	_until_clock -= seconds
 	if _until_clock <= 0.0:
 		_until_clock = CLOCK_SECONDS
@@ -1130,13 +1132,21 @@ func tick(seconds: float) -> void:
 	staff.step(seconds)
 	rescue.step(seconds)
 	making.step(seconds)
-	_asleep_for = _asleep_for + seconds if people_here().all(func(name): return state.people[name].asleep) else 0.0
+	# An early night still has the rest of the day to get through, going by fast, so days can't be skipped for free.
+	var is_night: bool = state.hour >= Day.CAN_SLEEP_FROM
+	_asleep_for = _asleep_for + seconds if is_night and people_here().all(func(name): return state.people[name].asleep) else 0.0
 	if state.hour >= Day.PASS_OUT or _asleep_for >= NIGHT_SECONDS:
 		end_day()
 
 
 # Whether the night's going by faster, because at least half of everyone here is asleep. Before the evening it takes all of
 # them, so one early night doesn't cut short anyone else's day.
+# Whether everyone here went to bed before the evening, so the rest of the day is going by fast.
+static func is_fast_forward(in_state: Dictionary) -> bool:
+	var here: Array = in_state.people.values().filter(func(person): return person.here)
+	return in_state.hour < Day.CAN_SLEEP_FROM and not here.is_empty() and here.all(func(person): return person.asleep)
+
+
 static func is_hurrying(in_state: Dictionary) -> bool:
 	var here: Array = in_state.people.values().filter(func(person): return person.here)
 	var asleep := here.filter(func(person): return person.asleep).size()

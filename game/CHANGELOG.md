@@ -96,7 +96,8 @@ one you've got.
 - Each counter shows OPEN or CLOSED over it, using the same test drivers do. Hovering a counter or menu board says why
   it's closed: switched off, nothing on the menu, no counter near the board, or the counter's front walled in.
 - You can go to sleep any time to end the day early. Before 8 pm the day only moves on once everyone here is asleep, so
-  one early night doesn't rush anyone else's afternoon. Friends who are still up are told who's turned in, and the Sleep
+  one early night doesn't rush anyone else's afternoon. Then the rest of the day goes by fast, about half a minute from
+  first thing, before the night. Friends who are still up are told who's turned in, and the Sleep
   button shows before 8 pm once someone has.
 - Going to sleep asks first, whether you press Z, click Sleep or click a bed. Press Z again, or Sleep, to go to sleep.
 - Placing anything with a front, like a bench, sign, fridge, lantern or barbecue, shows a pale arrow pointing out of the

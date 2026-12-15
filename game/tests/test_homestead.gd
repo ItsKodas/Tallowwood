@@ -259,7 +259,25 @@ func test_an_early_night_waits_for_everyone(t):
 	t.eq(land.request(JO, "lie_down", {"bed": 0}), "", "")
 	t.ok(Homestead.is_hurrying(land.state), "")
 	land.tick(Homestead.NIGHT_SECONDS + 0.1)
-	t.eq(land.state.day, 2, "the rest of the day's skipped")
+	t.eq(land.state.day, 1, "the rest of the day isn't skipped")
+	t.near(land.state.hour, 14.0 + (Homestead.NIGHT_SECONDS + 0.1) / Day.SECONDS_AN_HOUR * Homestead.FAST_FORWARD, "it goes by fast")
+	var seconds := 0
+	while land.state.day == 1 and seconds < 60:
+		land.tick(1.0)
+		seconds += 1
+	t.eq(land.state.day, 2, "then it's morning")
+	t.ok(seconds >= 9 and seconds <= 13, "after the evening and a night, not straight away: %d" % seconds)
+
+
+func test_an_early_night_alone_goes_by_fast(t):
+	start([SAM])
+	land.state.hour = 6.0
+	land.request(SAM, "lie_down", {"bed": 0})
+	var seconds := 0
+	while land.state.day == 1 and seconds < 100:
+		land.tick(1.0)
+		seconds += 1
+	t.ok(seconds >= 28 and seconds <= 32, "about half a minute from first thing: %d" % seconds)
 
 
 func test_the_night_ends_when_everyone_sleeps(t):

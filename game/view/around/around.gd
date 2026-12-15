@@ -11,7 +11,7 @@ const CANT_DELETE := "Some of it is still there. Try again in a moment."
 const STRUGGLING := "Connection's struggling."
 const NOT_KEPT := "The game can't save on this PC. Check the disk isn't full. It'll keep trying."
 const HURRYING := "%s asleep, so the night's going faster."
-const EARLY_NIGHT := "%s turned in early. The day ends once everyone here is asleep."
+const EARLY_NIGHT := "%s turned in early. Once everyone here is asleep, the rest of the day goes by fast."
 const KEPT_AGAIN := "Saving's working again."
 # For a line that stays up as long as it's said again.
 const A_MOMENT := 0.3
