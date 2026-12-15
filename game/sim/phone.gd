@@ -18,8 +18,6 @@ const NOT_A_CONTACT := "That number's not in your phone."
 # Ringing back: about two in three say yes, and they turn up within this many hours.
 const SAYS_YES := 2.0 / 3.0
 const COMES_WITHIN := Vector2(0.25, 2.0)
-# Anyone who'd come in the dusk rush comes within this many hours after it instead.
-const AFTER_THE_RUSH := 0.5
 # None of these use up the day's call.
 const NOBODY_PICKS_UP := "Nobody picks up."
 const CLOSED := "Give us a ring when you're open."
@@ -200,10 +198,10 @@ func ring(name: String, id: int) -> String:
 	var says := answer
 	if answer == "yes":
 		var due: float = Pages.now(state) + _luck.randf_range(COMES_WITHIN.x, COMES_WITHIN.y)
-		# The dusk rush is for travellers, so they come after it.
+		# The dusk rush is for travellers, so they come after it, as spread out as they would have been.
 		var hour := fposmod(due, 24.0)
 		if hour >= Traffic.BUSY.x and hour < Traffic.BUSY.y:
-			due += Traffic.BUSY.y - hour + _luck.randf_range(0.0, AFTER_THE_RUSH)
+			due += Traffic.BUSY.y - Traffic.BUSY.x
 			says = "later"
 		calls.coming[id] = due
 	home.change({"do": "phone", "phone": calls})

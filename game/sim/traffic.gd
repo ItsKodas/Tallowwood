@@ -859,8 +859,10 @@ func _find_seat(shopper: Dictionary) -> bool:
 	var state := _home().state
 	var blocked := _home().in_the_way()
 	var free := _free_good_seats()
-	# Someone we rang leaves the last good seat for a traveller, who might stay for a chat.
-	if shopper.get("rung", false) and free.size() < 2:
+	# Someone we rang leaves the last good seat for a traveller, who might stay for a chat. One of us sitting doesn't count,
+	# so they'll still sit by whoever rang them.
+	var ours: int = _home().state.people.values().filter(func(person): return not person.get("seat", {}).is_empty()).size()
+	if shopper.get("rung", false) and free.size() + ours < 2:
 		return false
 	var seats := free.filter(func(seat): return seat.at.distance_to(shopper.at) <= WALKS_TO_SIT)
 	var scores := {}
