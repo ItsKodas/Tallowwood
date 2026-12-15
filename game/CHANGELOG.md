@@ -95,6 +95,8 @@ one you've got.
 - Fixed: low sun came through a serving window as a thin, glaring line. Its awning keeps the direct sun out now.
 - Each counter shows OPEN or CLOSED over it, using the same test drivers do. Hovering a counter or menu board says why
   it's closed: switched off, nothing on the menu, no counter near the board, or the counter's front walled in.
+- Placing a seat shows an arrow for each place to sit, pointing the way you'll face. Seats with no back face the nearest
+  fire, or the side you sit down from, so they get an arrow each way when there's no fire near.
 - Whatever you carry sits neatly in your arms, centred, with logs and planks across them. A few of something used to
   bunch up on one side and stick out.
 - You can go to sleep any time to end the day early. Before 8 pm the day only moves on once everyone here is asleep, so

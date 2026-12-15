@@ -13,6 +13,7 @@ func test_partway_meets_the_whole_turns(t):
 	for turn in 4:
 		t.ok(Iso.camera_basis_at(turn).is_equal_approx(Iso.camera_basis(turn)), "turn %d" % turn)
 	var half := Iso.camera_basis_at(0.5)
+	t.ok(not half.is_equal_approx(Iso.camera_basis(0)) and not half.is_equal_approx(Iso.camera_basis(1)), "between the two")
 	t.ok(half.z.y > 0.0 and is_equal_approx(half.z.dot(Vector3.UP), Iso.camera_basis(0).z.dot(Vector3.UP)), "the same slope halfway")
 
 

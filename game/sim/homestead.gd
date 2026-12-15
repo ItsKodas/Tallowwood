@@ -1190,11 +1190,17 @@ func _sit(name: String, id: int, place: int) -> String:
 
 # Whether the closest fire is behind this. Without one, whether whoever's about to sit there is.
 func _is_behind(build: Dictionary, spot: Vector2) -> bool:
+	var fire: Variant = nearest_fire(state, build)
+	var to: Vector2 = fire if fire != null else spot
+	return (to - Plot.middle_of(build)).dot(Vector2.UP.rotated(Plot.angle_of(build))) < 0.0
+
+
+# Where the closest finished fire is that a seat without a back would face, or null.
+static func nearest_fire(in_state: Dictionary, build: Dictionary) -> Variant:
 	var middle := Plot.middle_of(build)
-	var fires: Array = state.builds.values().filter(func(one): return one.what == "campfire" and one.left <= 0).map(func(one): return Plot.middle_of(one)).filter(
+	var fires: Array = in_state.builds.values().filter(func(one): return one.what == "campfire" and one.left <= 0).map(func(one): return Plot.middle_of(one)).filter(
 		func(at): return at.distance_to(middle) < FACES_FIRE)
-	var to: Vector2 = fires.reduce(func(best, at): return at if at.distance_to(middle) < best.distance_to(middle) else best) if not fires.is_empty() else spot
-	return (to - middle).dot(Vector2.UP.rotated(Plot.angle_of(build))) < 0.0
+	return fires.reduce(func(best, at): return at if at.distance_to(middle) < best.distance_to(middle) else best) if not fires.is_empty() else null
 
 
 func end_day() -> void:

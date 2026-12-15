@@ -92,6 +92,7 @@ func turn_to(turn: int) -> void:
 
 # The camera partway round, in quarter turns, while everything else stays at Iso.turn. turn_to finishes it.
 func glide(turns: float) -> void:
+	Iso.camera_turns = turns
 	_camera.basis = Iso.camera_basis_at(turns)
 	_walls_camera.basis = _camera.basis
 	# For what goes thin or is cut away in front of me. See thin.gdshaderinc.

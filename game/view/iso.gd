@@ -13,6 +13,8 @@ const UP := Vector2(-1.0, 1.0) / sqrt(2.0)
 
 # Quarter turns of the camera about the vertical, 0 to 3. RIGHT and UP above are the turn 0 directions.
 static var turn := 0
+# Where the camera really is, in quarter turns, which is partway between two while it glides round.
+static var camera_turns := 0.0
 
 
 # Which way is right and up the screen on the map, at a turn (-1 is the current one).

@@ -144,20 +144,31 @@ func test_map_closes_when_i_am_needed(t):
 		t.ok(not main.hands.is_on_map, "building in the world again after %s" % need)
 		undo[need].call()
 		await tree.process_frame
-	# Turning glides round, partway between for a while, and a second press while it's going does nothing.
+	# Turning glides round, partway between for a while, and a second press while it's going turns on again after.
 	var camera: Camera3D = main.screen._camera
 	main.turn_camera(1)
 	main.turn_camera(1)
 	var was_between := false
-	for frame in 300:
+	var seen_turns := []
+	for frame in 600:
 		await tree.process_frame
 		was_between = was_between or not (camera.basis.is_equal_approx(Iso.camera_basis_at(0)) or camera.basis.is_equal_approx(Iso.camera_basis_at(1)))
+		if seen_turns.is_empty() or seen_turns[-1] != Iso.turn:
+			seen_turns.append(Iso.turn)
 		if not main._is_turning:
 			break
 	t.ok(was_between, "partway round on the way")
-	t.eq(Iso.turn, 1, "one quarter turn")
-	t.ok(camera.basis.is_equal_approx(Iso.camera_basis(1)), "and the whole way there")
-	t.eq(ViewSettings.load_turn(main.settings_path), 1, "kept for next time")
+	t.eq(seen_turns, [0, 1, 2], "a quarter turn at a time")
+	t.ok(camera.basis.is_equal_approx(Iso.camera_basis(2)), "and the whole way there")
+	t.eq(ViewSettings.load_turn(main.settings_path), 2, "kept for next time")
+	main.turn_camera(-1)
+	main.turn_camera(-1)
+	main.turn_camera(-1)
+	for frame in 900:
+		await tree.process_frame
+		if not main._is_turning:
+			break
+	t.eq(Iso.turn, 3, "the other way, round past 0")
 	main.free()
 	DirAccess.remove_absolute("user://test_view.cfg")
 	Session.state = was[0]

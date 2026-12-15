@@ -25,6 +25,8 @@ const ARROW_WIDE := 0.8
 const ARROW_STEM := 0.28
 const NUDGES := 0.06
 const NUDGE_SPEED := 5.0
+# How far from a seat its arrow is, on the side you sit down from.
+const SEAT_ARROW := 0.75
 
 var _tiles := MeshInstance3D.new()
 var _arrows: Array[MeshInstance3D] = []
@@ -51,8 +53,9 @@ func _init() -> void:
 func show_for(build: Dictionary, blocked: Obstacles, seconds := 0.0) -> void:
 	_left = seconds
 	var tiles := tiles_for(build, blocked)
-	visible = not tiles.is_empty() or Things.has_front(build.what)
-	var now := [build.what, build.cell, build.turn, build.get("at"), build.get("angle"), build.get("is_private", false), tiles]
+	var arrows := arrows_for(build)
+	visible = not tiles.is_empty() or not arrows.is_empty()
+	var now := [build.what, build.cell, build.turn, build.get("at"), build.get("angle"), build.get("is_private", false), tiles, arrows]
 	if now == _shown:
 		return
 	_shown = now
@@ -60,7 +63,7 @@ func show_for(build: Dictionary, blocked: Obstacles, seconds := 0.0) -> void:
 	for arrow in _arrows:
 		arrow.queue_free()
 	_arrows.clear()
-	for one in arrows_for(build):
+	for one in arrows:
 		_add_arrow(one.at, one.way, one.color)
 
 
@@ -89,8 +92,11 @@ static func _counter_marks(build: Dictionary) -> Dictionary:
 	return out
 
 
-# Arrows pointing in at the sides it's used from, or one pointing out of its front: [{at, way, color}], on the ground.
-static func arrows_for(build: Dictionary) -> Array:
+# Arrows pointing in at the sides it's used from, or one pointing out of its front, or the way each seat faces:
+# [{at, way, color}], on the ground.
+static func arrows_for(build: Dictionary, state := Session.state) -> Array:
+	if Things.BUILDS[build.what].has("seats"):
+		return _seat_arrows(build, state)
 	var out := []
 	var sides := Things.sides_of(build)
 	if sides.is_empty() or sides.size() == Things.SIDES.size():
@@ -103,6 +109,22 @@ static func arrows_for(build: Dictionary) -> Array:
 	for side in sides:
 		var way := Vector2(Plot.side_way(side, build.turn))
 		out.append({"at": Plot.middle(area) + way * (Vector2(area.size).dot(way.abs()) / 2.0 + 0.5), "way": -way, "color": ARROW})
+	return out
+
+
+# Behind each seat, pointing the way whoever sits there will face. A seat with no back faces the nearest fire, and with
+# none it faces either way, so there's an arrow each way.
+static func _seat_arrows(build: Dictionary, state: Dictionary) -> Array:
+	var kind: Dictionary = Things.BUILDS[build.what]
+	var turns := [false]
+	if not kind.get("has_back", false) and not kind.has("turned"):
+		var fire: Variant = Homestead.nearest_fire(state, build) if state.has("builds") else null
+		turns = [false, true] if fire == null else [(fire - Plot.middle_of(build)).dot(Vector2.UP.rotated(Plot.angle_of(build))) < 0.0]
+	var out := []
+	for place in kind.seats.size():
+		for is_turned in turns:
+			var seat := Plot.seat(build, place, is_turned)
+			out.append({"at": Plot.off_seat(build, seat, SEAT_ARROW), "way": Vector2.from_angle(seat.facing), "color": FRONT})
 	return out
 
 
@@ -180,9 +202,14 @@ static func _add(tool: SurfaceTool, box: Rect2, color: Color) -> void:
 
 
 # What the colors mean, for whatever this is. "" if nobody uses it.
-static func words(build: Dictionary) -> String:
+static func words(build: Dictionary, state := Session.state) -> String:
 	if build.what == "counter":
 		return "Customers line up on the green, and you serve from the blue"
+	if Things.BUILDS[build.what].has("seats"):
+		var arrows := arrows_for(build, state)
+		if arrows.size() > Things.BUILDS[build.what].seats.size():
+			return "You face the side you sit down from, or a fire if there's one near. The pale arrows show both ways"
+		return "The pale arrows show which way you'll face"
 	var sides := Things.sides_of(build)
 	var faces := Things.has_front(build.what) and (sides.is_empty() or sides.size() == Things.SIDES.size())
 	var uses := _uses(sides)

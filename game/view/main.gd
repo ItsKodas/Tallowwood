@@ -73,6 +73,8 @@ var _is_drawing_land := false
 # Which way this PC likes the camera, kept between games. Loading puts the camera back to this.
 var _wanted_turn := 0
 var _is_turning := false
+# Presses while it's gliding, to go on with after: + left, - right.
+var _turns_waiting := 0
 # Off for tests, so they leave the real one alone.
 var moves_mouse := true
 var _pointer := Vector2.ZERO
@@ -1160,18 +1162,22 @@ func _hear_map_mouse(event: InputEventMouseButton) -> void:
 
 # Quarter turns, 1 for the left arrow. The last picture is held for a moment first, and what's in the way is looked at again.
 func turn_camera(by: int) -> void:
-	if _is_turning or _is_drawing_land:
+	if _is_drawing_land:
+		return
+	if _is_turning:
+		_turns_waiting = clampi(_turns_waiting + by, -2, 2)
 		return
 	_is_turning = true
 	var was := Iso.turn
 	var gone := 0.0
-	# Everything else that goes by the turn changes halfway, when the view is nearer the new one.
+	# Everything else that goes by the turn (walking, what's cut away, which way people face) changes halfway, when the
+	# view is nearer the new one.
 	while gone < TURN_SECONDS:
 		await get_tree().process_frame
-		# Loading lays everything out for one turn, so it goes back to it.
-		if _is_drawing_land:
-			screen.turn_to(was)
+		# Loading lays everything out for one turn itself, and puts the wanted one back after.
+		if _is_drawing_land or not is_inside_tree():
 			_is_turning = false
+			_turns_waiting = 0
 			return
 		gone += get_process_delta_time()
 		var much := smoothstep(0.0, 1.0, minf(gone / TURN_SECONDS, 1.0))
@@ -1183,9 +1189,12 @@ func turn_camera(by: int) -> void:
 	_wanted_turn = posmod(was + by, 4)
 	screen.turn_to(_wanted_turn)
 	_look_at_middle()
-	_hiding.clear()
 	ViewSettings.save_turn(_wanted_turn, settings_path)
 	_is_turning = false
+	if _turns_waiting != 0:
+		var next := signi(_turns_waiting)
+		_turns_waiting -= next
+		turn_camera(next)
 
 
 func _look_at_middle() -> void:
