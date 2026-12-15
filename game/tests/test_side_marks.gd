@@ -8,7 +8,7 @@ func test_front_words(t):
 	t.eq(SideMarks.words({"what": "fridge", "turn": 0}), "Anyone can use it from any side. The pale arrow points out the front", "a fridge")
 	t.eq(SideMarks.words({"what": "bed", "turn": 0}), "You can use it from any side. The pale arrow points out the head end", "a bed")
 	t.eq(SideMarks.words({"what": "counter", "turn": 0}), "Customers line up on the green, and you serve from the blue", "a counter")
-	t.eq(SideMarks.words({"what": "stump", "turn": 0, "cell": Vector2i(5, 5)}, {"builds": {}}), "You face the side you sit down from, or a fire if there's one near. The pale arrows show both ways", "a stump has no front")
+	t.eq(SideMarks.words({"what": "stump", "turn": 0, "cell": Vector2i(5, 5)}, {"builds": {}}), "You face the side you sit down from, or a lit fire if there's one near. The pale arrows show both ways", "a stump has no front")
 
 
 func test_front_matches_the_seats(t):

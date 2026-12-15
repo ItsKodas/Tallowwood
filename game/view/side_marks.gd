@@ -112,14 +112,14 @@ static func arrows_for(build: Dictionary, state := Session.state) -> Array:
 	return out
 
 
-# Behind each seat, pointing the way whoever sits there will face. A seat with no back faces the nearest fire, and with
+# Where you stand to sit on each seat, pointing the way you'll face. A seat with no back faces the nearest fire, and with
 # none it faces either way, so there's an arrow each way.
 static func _seat_arrows(build: Dictionary, state: Dictionary) -> Array:
 	var kind: Dictionary = Things.BUILDS[build.what]
 	var turns := [false]
 	if not kind.get("has_back", false) and not kind.has("turned"):
 		var fire: Variant = Homestead.nearest_fire(state, build) if state.has("builds") else null
-		turns = [false, true] if fire == null else [(fire - Plot.middle_of(build)).dot(Vector2.UP.rotated(Plot.angle_of(build))) < 0.0]
+		turns = [false, true] if fire == null else [Homestead.is_behind_of(build, fire)]
 	var out := []
 	for place in kind.seats.size():
 		for is_turned in turns:
@@ -208,7 +208,7 @@ static func words(build: Dictionary, state := Session.state) -> String:
 	if Things.BUILDS[build.what].has("seats"):
 		var arrows := arrows_for(build, state)
 		if arrows.size() > Things.BUILDS[build.what].seats.size():
-			return "You face the side you sit down from, or a fire if there's one near. The pale arrows show both ways"
+			return "You face the side you sit down from, or a lit fire if there's one near. The pale arrows show both ways"
 		return "The pale arrows show which way you'll face"
 	var sides := Things.sides_of(build)
 	var faces := Things.has_front(build.what) and (sides.is_empty() or sides.size() == Things.SIDES.size())

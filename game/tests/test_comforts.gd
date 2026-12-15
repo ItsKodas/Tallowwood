@@ -56,6 +56,28 @@ func test_logs_face_the_fire(t):
 	t.ok(Vector2.from_angle(seat.facing).dot(Vector2(0, 1)) > 0.99, "")
 
 
+# The arrows placing a seat shows are the way people really sit on it, at any angle, with a fire or without.
+func test_seat_arrows_are_how_people_sit(t):
+	begin()
+	for angle in [0.0, 30.0, 135.0, 250.0]:
+		for has_fire in [false, true]:
+			clear_land()
+			for id in land.state.builds.keys():
+				land.state.builds.erase(id)
+			var log := put(Plot.anywhere("log_bench", Vector2(23.0, 5.5), angle))
+			if has_fire:
+				on_tile("campfire", Vector2i(Vector2(23.0, 5.5) + Vector2(1.0, 1.5).rotated(deg_to_rad(angle))))
+			var arrows := SideMarks.arrows_for(land.state.builds[log], land.state)
+			for side in [-1.0, 1.0]:
+				land.stand(SAM, Vector2(23.0, 5.5) + Vector2.UP.rotated(deg_to_rad(angle)) * side * 1.2)
+				land.request(SAM, "sit", {"id": log, "place": 0})
+				var seat := Plot.seat(land.state.builds[log], 0, land.state.people[SAM].seat.is_turned)
+				var way := Vector2.from_angle(seat.facing)
+				t.ok(arrows.any(func(arrow): return arrow.way.is_equal_approx(way)), "an arrow shows how Sam sits at %d, fire %s, from %d" % [angle, has_fire, side])
+				land.request(SAM, "get_up", {})
+			t.eq(arrows.size(), 2 if has_fire else 4, "one way with a fire, both without")
+
+
 func test_anything_goes_on_a_path(t):
 	begin()
 	give(SAM, {"wood": 30, "gravel": 9, "sticks": 9})

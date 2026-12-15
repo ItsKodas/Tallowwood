@@ -1191,8 +1191,12 @@ func _sit(name: String, id: int, place: int) -> String:
 # Whether the closest fire is behind this. Without one, whether whoever's about to sit there is.
 func _is_behind(build: Dictionary, spot: Vector2) -> bool:
 	var fire: Variant = nearest_fire(state, build)
-	var to: Vector2 = fire if fire != null else spot
-	return (to - Plot.middle_of(build)).dot(Vector2.UP.rotated(Plot.angle_of(build))) < 0.0
+	return is_behind_of(build, fire if fire != null else spot)
+
+
+# Whether this is behind a seat, so whoever sits there turns round to face it.
+static func is_behind_of(build: Dictionary, spot: Vector2) -> bool:
+	return (spot - Plot.middle_of(build)).dot(Vector2.UP.rotated(Plot.angle_of(build))) < 0.0
 
 
 # Where the closest finished fire is that a seat without a back would face, or null.
