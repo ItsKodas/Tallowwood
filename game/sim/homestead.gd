@@ -30,7 +30,7 @@ const CLOCK_SECONDS := 1.0
 const NIGHT_SECONDS := 2.2
 # With no back to it, people sit facing a fire that's this close.
 const FACES_FIRE := 5.0
-# With at least half asleep, the clock goes this much faster, so nobody lies there waiting for long.
+# With at least half asleep (or before 8 pm, everyone), the clock goes this much faster, so nobody lies there waiting for long.
 const HURRY := 6.0
 # Places something may come up each night. Trees and rocks only do at the back, so what's cleared by the road stays clear.
 const GROWS_BACK := 40

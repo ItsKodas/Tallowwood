@@ -87,7 +87,8 @@ one you've got.
 - Fixed: a door beside a wall swung through it. It now stops just short.
 - Fixed: low sun came through a serving window as a thin, glaring line. Its awning keeps the direct sun out now.
 - You can go to sleep any time to end the day early. Before 8 pm the day only moves on once everyone here is asleep, so
-  one early night doesn't rush anyone else's afternoon.
+  one early night doesn't rush anyone else's afternoon. Friends who are still up are told who's turned in, and the Sleep
+  button shows before 8 pm once someone has.
 - Going to sleep asks first, whether you press Z, click Sleep or click a bed. Press Z again, or Sleep, to go to sleep.
 - Placing anything with a front, like a bench, sign, fridge, lantern or barbecue, shows a pale arrow pointing out of the
   front. For a bed or swag it points out the head end.

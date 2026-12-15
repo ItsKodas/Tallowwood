@@ -11,7 +11,7 @@ const WIDTH := 300.0
 const TOGETHER := "Once half of everyone here is asleep, the night goes faster. Once everyone is, it's morning. You can get up again with Z."
 const ALONE := "Morning comes once you're asleep."
 const EARLY_TOGETHER := "It's early, so the day only ends once everyone here is asleep. You can get up again with Z."
-const EARLY_ALONE := "It's early. The rest of today goes by, and morning comes once you're asleep."
+const EARLY_ALONE := "It's early. The rest of today is skipped, and morning comes once you're asleep."
 const GROUND := " Sleeping on the ground leaves you sore until noon."
 
 # Which bed, or 0 for the ground where I am.
