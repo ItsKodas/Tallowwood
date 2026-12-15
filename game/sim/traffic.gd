@@ -622,7 +622,8 @@ func _think_about_stopping(vehicle: Dictionary) -> void:
 	var wanted: Array = vehicle.wants.filter(func(item): return offer.has(item))
 	# They've made up their mind, one way or the other.
 	vehicle.wants = []
-	if wanted.is_empty():
+	# Someone we rang said they'd come, so they do, even with nothing on the sign for them.
+	if wanted.is_empty() and not vehicle.get("rung", false):
 		return
 	var spots := spots_for(vehicle, sign)
 	if not spots.is_empty():
@@ -688,7 +689,7 @@ func _send_in(vehicle: Dictionary) -> void:
 		_to_apply(shopper, vehicle.applying)
 	elif vehicle.has("hungry_for"):
 		_join_queue(shopper, vehicle)
-	elif shopper.rests:
+	elif shopper.rests or (shopper.rung and vehicle.wants.is_empty()):
 		if not _find_seat(shopper):
 			_head_back(shopper)
 	else:

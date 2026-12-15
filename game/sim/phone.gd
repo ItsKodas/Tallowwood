@@ -12,7 +12,7 @@ const MOST_CONTACTS := 12
 
 const FULL := "Your phone's full."
 const ONE_A_DAY := "One new number a day."
-const NOT_TALKING := "You're not talking to them."
+const NOT_TALKING := "Someone else is having that chat."
 const NOT_A_CONTACT := "That number's not in your phone."
 
 # Ringing back: about two in three say yes, and they turn up within this many hours.
@@ -21,13 +21,13 @@ const COMES_WITHIN := Vector2(0.25, 2.0)
 # None of these use up the day's call.
 const NOBODY_PICKS_UP := "Nobody picks up."
 const CLOSED := "Give us a ring when you're open."
-const HERE := "They're here now."
+const HERE := "Already here."
 const ON_THE_WAY := "Already on the way."
 const SAID_NO := "Already said no today."
 const RANG := "You've already rung someone today."
 const NO_SIGN := "Put up a Help Wanted sign first."
 const AT_THE_SIGN := "Someone's already at the sign. Try after."
-const WORKS_HERE := "They already work here."
+const WORKS_HERE := "Already works here."
 
 const ASK := "Got a number I can ring?"
 const GIVES := "Course. Here you go."
@@ -178,6 +178,9 @@ func ring(name: String, id: int) -> String:
 	var state := home.state
 	if not book_of(state, name).has(id):
 		return NOT_A_CONTACT
+	# Staff come for their shift. Ringing them as well would bring two of the same person.
+	if state.get("staff", {}).values().any(func(one): return one.get("look") == id):
+		return WORKS_HERE
 	if not Pages.is_delivering(state):
 		return NOBODY_PICKS_UP
 	if state.is_closed:

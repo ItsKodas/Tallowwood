@@ -5,7 +5,7 @@ extends VBoxContainer
 
 signal back
 
-const EMPTY := "No numbers yet. Have a chat with someone at the rest area, then ask for their number."
+const EMPTY := "No numbers yet. Have a chat with someone at the rest area, then ask for a number."
 const ABOUT := "One call a day to ask someone over. Offering work doesn't count."
 const KINDS := {"car": "a car", "ute": "a ute", "caravan": "a caravan", "semi": "a semi"}
 
@@ -66,10 +66,10 @@ func show_one(who: int) -> void:
 	var name := RestTalk.name_of(who)
 	add_child(PhonePanel.head(name, go_back))
 	add_child(Chunky.row([StaffFaceBig.new(Faces.of(RestTalk.look_of(who))), PhonePanel.words("Drives %s.%s" % [KINDS.get(book[who].kind, "a car"), " Works here." if _works_here(who) else ""], Brush.WORDS, Brush.LIGHT, PhonePanel.SCREEN_WIDTH - 90.0)], 12))
-	ring_button = ChunkyButton.new([{"words": "Ring: come by"}], func(): Session.ask("ring", {"id": who}), true)
-	ring_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	add_child(ring_button)
 	if not _works_here(who):
+		ring_button = ChunkyButton.new([{"words": "Ring: come by"}], func(): Session.ask("ring", {"id": who}), true)
+		ring_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		add_child(ring_button)
 		var why := Phone.why_no_work(Session.state, who)
 		work_button = ChunkyButton.new([{"words": "Ring: offer work"}], func(): Session.ask("offer_work", {"id": who}))
 		work_button.disabled = why != ""

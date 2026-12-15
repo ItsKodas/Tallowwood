@@ -286,3 +286,36 @@ func test_takings_today(t):
 	land.state.day += 1
 	land.change({"do": "sale", "item": "radishes", "many": 1, "paid": 5, "at": Vector2.ZERO})
 	t.eq(land.state.takings, {"day": land.state.day, "paid": 5}, "a new day starts again")
+
+
+func test_a_yes_pulls_in_with_nothing_wanted(t):
+	with_numbers()
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "sign", "cell": Vector2i(20, 0), "turn": 0, "left": 0, "sells": ["wood"]}})
+	var car := land.traffic.call_in(DEB, "ute")
+	car.wants = ["strawberries"]
+	var came := false
+	for i in 1200:
+		drive(0.05)
+		if land.traffic.shoppers.any(func(one): return one.id == DEB):
+			came = true
+			break
+	t.ok(came, "stops even though nothing on the sign is wanted")
+
+
+func test_no_ringing_your_own_staff(t):
+	with_numbers()
+	land.state.staff = {"Deb": {"look": DEB, "job": "counter", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
+	land.phone.says_yes = 1.0
+	t.eq(land.request(SAM, "ring", {"id": DEB}), Phone.WORKS_HERE, "")
+	t.eq(calls(), [], "no call")
+
+
+func test_no_they_or_them(t):
+	var said := [Phone.FULL, Phone.ONE_A_DAY, Phone.NOT_TALKING, Phone.NOT_A_CONTACT, Phone.NOBODY_PICKS_UP, Phone.CLOSED, Phone.HERE, Phone.ON_THE_WAY,
+		Phone.SAID_NO, Phone.RANG, Phone.NO_SIGN, Phone.AT_THE_SIGN, Phone.WORKS_HERE, Phone.ASK, Phone.GIVES, Phone.BYE, ContactsApp.EMPTY, ContactsApp.ABOUT,
+		BusinessApp.NOBODY, BusinessApp.WAGES]
+	for answer in ["yes", "no"]:
+		said.append_array(Phone.call_lines(answer, DEB).map(func(line): return line.get("says", "")))
+	var bad := RegEx.create_from_string("(?i)\\b(he|she|him|her|his|hers|they|them|their|theirs|they're|they'll|they've)\\b")
+	for words in said:
+		t.ok(bad.search(words) == null, "no he, she, they or them in: " + words)
