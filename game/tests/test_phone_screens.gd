@@ -226,6 +226,8 @@ func test_phone_back_after_a_call(t):
 	Session.changed.emit({"do": "drove_by", "by": SAM, "id": 500})
 	Session.changed.emit({"do": "drove_by", "by": "Jo", "id": 501})
 	t.eq(main.around.news.showing().filter(func(words): return words.contains("drove by")), [Phone.DROVE_BY % RestTalk.name_of(500)], "whoever rang hears they drove by")
+	Session.changed.emit({"do": "drove_by", "by": SAM, "id": 501, "why": "park"})
+	t.eq(main.around.news.showing().filter(func(words): return words.contains("Nowhere to park")), [Phone.DROVE_BY_PARK % RestTalk.name_of(501)], "and when there was nowhere to park")
 	main.free()
 	DirAccess.remove_absolute("user://test_view.cfg")
 	leave_session()

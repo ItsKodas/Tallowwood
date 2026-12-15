@@ -24,6 +24,8 @@ const CLOSED := "Give us a ring when you're open."
 const HERE := "Already here."
 # To whoever rang, when someone who said yes found nowhere to sit and nothing to buy.
 const DROVE_BY := "%s drove by. Nowhere to sit."
+# To whoever rang, when someone who said yes found nowhere to park.
+const DROVE_BY_PARK := "%s drove by. Nowhere to park."
 const ON_THE_WAY := "Already on the way."
 const SAID_NO := "Already said no today."
 const RANG := "You've already rung someone today."
@@ -228,7 +230,7 @@ func offer_work(name: String, id: int) -> String:
 		return why
 	if not state.get("applicant", {}).is_empty() or home.traffic.vehicles.any(func(one): return one.has("applying")):
 		return AT_THE_SIGN
-	home.staff.send_applicant(sign, id, book_of(state, name)[id].kind)
+	home.staff.send_applicant(sign, id, book_of(state, name)[id].kind, name)
 	home.change({"do": "call", "by": name, "id": id, "lines": call_lines("work", id)})
 	return ""
 

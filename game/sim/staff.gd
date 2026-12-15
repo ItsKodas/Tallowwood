@@ -392,12 +392,14 @@ func _applicants(seconds: float) -> void:
 	send_applicant(sign)
 
 
-# Someone coming to ask for work: a stranger who saw the sign, or a local we rang.
-func send_applicant(sign: int, id := 0, kind := "car") -> Dictionary:
+# Someone coming to ask for work: a stranger who saw the sign, or a local we rang. by is whoever rang them.
+func send_applicant(sign: int, id := 0, kind := "car", by := "") -> Dictionary:
 	var car := _home().traffic.add(true, kind)
 	car.merge({"applying": sign, "rests": false, "wants": []}, true)
 	if id != 0:
 		car.id = id
+	if by != "":
+		car.by = by
 	return car
 
 

@@ -315,7 +315,7 @@ func test_no_ringing_your_own_staff(t):
 
 func test_no_they_or_them(t):
 	var said := [Phone.FULL, Phone.ONE_A_DAY, Phone.NOT_TALKING, Phone.NOT_A_CONTACT, Phone.NOBODY_PICKS_UP, Phone.CLOSED, Phone.HERE, Phone.ON_THE_WAY,
-		Phone.SAID_NO, Phone.RANG, Phone.DROVE_BY, Phone.NO_SIGN, Phone.AT_THE_SIGN, Phone.WORKS_HERE, Phone.ASK, Phone.GIVES, Phone.BYE, ContactsApp.EMPTY, ContactsApp.ABOUT,
+		Phone.SAID_NO, Phone.RANG, Phone.DROVE_BY, Phone.DROVE_BY_PARK, Phone.NO_SIGN, Phone.AT_THE_SIGN, Phone.WORKS_HERE, Phone.ASK, Phone.GIVES, Phone.BYE, ContactsApp.EMPTY, ContactsApp.ABOUT,
 		BusinessApp.NOBODY, BusinessApp.WAGES]
 	for answer in ["yes", "later", "no", "work"]:
 		said.append_array(Phone.call_lines(answer, DEB).map(func(line): return line.get("says", "")))
@@ -441,3 +441,42 @@ func test_drove_by_after_the_night(t):
 	for i in 1200:
 		drive(0.05)
 	t.eq(drove_by(), [], "nobody to tell about someone nobody rang")
+
+
+# A wood sign with wood to sell, one parking bay with a car in it, and something built behind the whole strip, so there's
+# nowhere left to park.
+func nowhere_to_park() -> void:
+	with_numbers()
+	var bay: int = land.state.next_id
+	land.change({"do": "build", "id": bay, "build": {"what": "parking_bay", "cell": Vector2i(30, -2), "turn": 1, "left": 0}})
+	land.traffic.vehicles.append({"id": 77, "kind": "car", "x": 31.0, "y": Plot.LAYBY, "way": -1, "speed": 0.0, "cruise": 0.0,
+		"doing": Traffic.PARKED, "spot": 31.0, "bay": bay, "wants": [], "many": 1})
+	for x in range(0, Plot.SIZE.x):
+		var crate := put("crate", Vector2i(x, 1))
+		if x >= 18 and x <= 23:
+			land.set_build(crate, {"slots": [{"item": "wood", "count": 20}, null, null, null]})
+	put("sign", Vector2i(20, 0), {"sells": ["wood"]})
+
+
+func test_rung_hears_theres_nowhere_to_park(t):
+	nowhere_to_park()
+	t.ok(Homestead.on_offer(land.state).has("wood"), "wood on the sign")
+	rang_deb()
+	var car := land.traffic.call_in(DEB, "ute", SAM)
+	car.wants = ["wood"]
+	for i in 1200:
+		drive(0.05)
+	t.eq(car.doing, Traffic.DRIVING, "drove on by")
+	t.ok(not land.traffic.shoppers.any(func(one): return one.id == DEB), "nobody got out")
+	t.eq(drove_by(), [{"do": "drove_by", "by": SAM, "id": DEB, "why": "park"}], "and Sam hears there was nowhere to park, once")
+
+
+func test_offered_work_and_nowhere_to_park(t):
+	nowhere_to_park()
+	put("help_wanted", Vector2i(18, 7))
+	t.eq(land.request(SAM, "offer_work", {"id": DEB}), "", "")
+	land._changes.clear()
+	for i in 1200:
+		drive(0.05)
+	t.eq(land.state.get("applicant", {}), {}, "never got to the sign")
+	t.eq(drove_by(), [{"do": "drove_by", "by": SAM, "id": DEB, "why": "park"}], "and Sam hears there was nowhere to park")

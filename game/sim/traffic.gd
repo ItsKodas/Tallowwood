@@ -154,6 +154,8 @@ func _think_about_work(vehicle: Dictionary) -> void:
 	var places := places_for(vehicle, Vector2(at, 0.0), at)
 	if places.is_empty():
 		vehicle.passes = true
+		# Whoever rang them about the job hears why they never came.
+		_drove_by(vehicle, "park")
 		return
 	_pull_in(vehicle, places[0])
 
@@ -679,6 +681,8 @@ func _think_about_stopping(vehicle: Dictionary) -> void:
 		return
 	_home().today.no_space += 1
 	_home().change({"do": "drove_on", "id": vehicle.id})
+	if vehicle.get("rung", false):
+		_drove_by(vehicle, "park")
 	_make_room()
 
 
@@ -979,13 +983,17 @@ func _free_good_seats() -> Array:
 	return Rest.seats(state).filter(func(seat): return not taken.has([seat.id, seat.place]) and Rest.score(state, seat.at, state.hour) >= Rest.GOOD)
 
 
-# Whoever rang them hears they came by and couldn't stop. Once.
-func _drove_by(vehicle: Dictionary) -> void:
+# Whoever rang them hears they came by and couldn't stop. Once. why is "park" when there was nowhere to park, and otherwise
+# there was nowhere to sit and nothing they wanted.
+func _drove_by(vehicle: Dictionary, why := "") -> void:
 	if vehicle.get("told", false):
 		return
 	vehicle.told = true
 	if vehicle.get("by", "") != "":
-		_home().change({"do": "drove_by", "by": vehicle.by, "id": vehicle.id})
+		var news := {"do": "drove_by", "by": vehicle.by, "id": vehicle.id}
+		if why != "":
+			news.why = why
+		_home().change(news)
 
 
 # Whether someone we rang may sit down. They leave the last good seat for a traveller, who might stay for a chat. One of us
