@@ -74,6 +74,11 @@ one you've got.
   say something to you first.
 - Some travellers come back another day, in the same car, to tell you how it turned out.
 - A picnic table that seats four, a pond with reeds, and string lights between two posts.
+- A kitchen. Make garden salads, salad sandwiches, pumpkin and tomato wraps and fruit cups at a prep table, from what you
+  grow and from bread and wraps you order from Kerr's Fruit & Veg in the Yellow Pages. They go in a fridge nearby.
+- Put a counter out with a menu board beside it, and hungry drivers pull in, line up and order, mostly around breakfast,
+  lunch and tea. Take a plate from the fridge, stand behind the counter and press F to serve. They eat at your best seat,
+  or by their car. Nobody waits forever, and the food goes off overnight.
 - The morning card says when travellers liked what someone built.
 - A donation box, for visitors who liked their stop. Click it to empty it, and read any notes.
 - A barbecue and a birdbath to build. Press G by a seat to keep it just for us.

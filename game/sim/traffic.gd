@@ -75,6 +75,12 @@ const LEAVING := 3
 
 # {id, kind, x, y, way, speed, cruise, doing, spot, wants, many}
 var _until_remark := RestTalk.REMARKS_EVERY * 0.3
+var _until_hungry := 20.0
+# Hungry drivers an hour at mealtimes, and in between while it's light.
+const HUNGRY_AT_MEALS := 3.0
+const HUNGRY_BETWEEN := 0.8
+const MEALS := [Vector2(7.0, 9.0), Vector2(12.0, 14.0), Vector2(17.0, 19.0)]
+const GIVES_UP := ["Can't wait all day, sorry.", "Too slow, mate. Next time.", "I'll grab something in town."]
 var vehicles: Array[Dictionary] = []
 # {id, at, facing, way, doing, item, many, from, wait, carries}, with the same id as their vehicle. doing is "in",
 # "shopping", "back" or "gone". is_stuck means there's no way back, so they go straight through.
@@ -117,12 +123,197 @@ func step(seconds: float) -> void:
 		if shopper.get("chatting", "") != "" and not _home().state.people.get(shopper.chatting, {}).get("here", false):
 			chat_over(shopper.chatting, shopper.id)
 	_remark_to_neighbours(seconds)
+	_send_hungry(seconds)
+	_queues(seconds)
 	_until_check -= seconds
 	if _until_check <= 0.0:
 		_until_check = CHECKS_EVERY
 		var is_open := _has_rest_board() and not _free_good_seats().is_empty()
 		if _home().state.get("rest_open", false) != is_open:
 			_home().change({"do": "rest_open", "is": is_open})
+
+
+# The kitchen's customers.
+
+static func hungry_an_hour(hour: float) -> float:
+	if MEALS.any(func(meal): return hour >= meal.x and hour < meal.y):
+		return HUNGRY_AT_MEALS
+	return HUNGRY_BETWEEN if hour >= 6.0 and hour < 21.0 else 0.0
+
+
+func _send_hungry(seconds: float) -> void:
+	_until_hungry -= seconds
+	if _until_hungry > 0.0:
+		return
+	var home := _home()
+	var many := hungry_an_hour(home.state.hour) * home.more_hands()
+	_until_hungry = Day.SECONDS_AN_HOUR / maxf(many, 0.5) * _luck.randf_range(0.6, 1.4)
+	if many > 0.0 and _open_counters().size() > 0:
+		add_hungry()
+
+
+func add_hungry(wants := []) -> Dictionary:
+	var vehicle := add(true, "car")
+	var dishes := Dishes.ALL.duplicate()
+	dishes.shuffle()
+	vehicle.merge({"wants": [], "rests": false, "hungry": wants if not wants.is_empty() else dishes.slice(0, Dishes.WANTS)}, true)
+	return vehicle
+
+
+# {counter: menu} for counters with something on an open board.
+func _open_counters() -> Dictionary:
+	var state := _home().state
+	var out := {}
+	for id in state.builds:
+		if state.builds[id].what == "counter" and state.builds[id].left <= 0:
+			var menu := Dishes.menu_at(state, id)
+			if not menu.is_empty():
+				out[id] = menu
+	return out
+
+
+func _in_queue(counter: int) -> Array:
+	var out := shoppers.filter(func(one): return one.get("counter", 0) == counter and one.doing in ["to_queue", "queued"])
+	out.sort_custom(func(a, b): return a.joined < b.joined)
+	return out
+
+
+# Whether to pull in for something to eat: something they want on a menu, room in the queue, and not too many already.
+func _think_about_eating(vehicle: Dictionary) -> void:
+	var state := _home().state
+	for id in _open_counters():
+		var at: float = Plot.middle_of(state.builds[id]).x
+		if not (vehicle.x > at and vehicle.x - at < READS_FROM):
+			continue
+		var menu: Array = _open_counters()[id]
+		if not vehicle.hungry.any(func(dish): return dish in menu):
+			continue
+		vehicle.hungry_for = id
+		var parked := vehicles.filter(func(one): return one.has("hungry_for") and one.doing != DRIVING).size()
+		if parked >= Dishes.MOST_PARKED or _in_queue(id).size() >= Dishes.QUEUE:
+			vehicle.erase("hungry_for")
+			vehicle.hungry = []
+			return
+		var spots := spots_for(vehicle, at)
+		if spots.is_empty():
+			vehicle.erase("hungry_for")
+			_home().today.no_space += 1
+			vehicle.hungry = []
+			return
+		vehicle.merge({"doing": PULLING_IN, "spot": spots[0]}, true)
+		return
+
+
+var _joined := 0
+
+
+func _join_queue(shopper: Dictionary, vehicle: Dictionary) -> void:
+	var counter: int = vehicle.hungry_for
+	if not _home().state.builds.has(counter):
+		_head_back(shopper)
+		return
+	_joined += 1
+	var place := _in_queue(counter).size()
+	var seat_too := 0.0 if _free_good_seats().is_empty() else Dishes.PATIENCE_SEAT
+	shopper.merge({"counter": counter, "hungry": vehicle.hungry, "joined": _joined, "doing": "to_queue", "patience": Dishes.PATIENCE + place * Dishes.PATIENCE_BACK + seat_too, "goal": Vector2i(-99, -99)}, true)
+
+
+# Everyone in each queue moves up, and the one at the front orders.
+func _queues(seconds: float) -> void:
+	var home := _home()
+	var state := home.state
+	var done := {}
+	for id in state.builds:
+		if state.builds[id].get("waiting", 0) > 0 and _in_queue(id).is_empty():
+			home.set_build(id, {"waiting": 0})
+	for shopper in shoppers:
+		if not shopper.doing in ["to_queue", "queued"] or done.has(shopper.counter):
+			continue
+		var counter: int = shopper.counter
+		done[counter] = true
+		if not state.builds.has(counter):
+			for one in _in_queue(counter):
+				_give_up(one, "")
+			continue
+		var line := _in_queue(counter)
+		var spots := Dishes.queue_spots(state.builds[counter])
+		for i in line.size():
+			var one: Dictionary = line[i]
+			one.patience -= seconds
+			if one.patience <= 0.0:
+				_give_up(one, GIVES_UP[_luck.randi() % GIVES_UP.size()])
+				continue
+			var goal := Vector2i(spots[mini(i, spots.size() - 1)].floor())
+			if one.goal != goal:
+				one.goal = goal
+				var way: Variant = Plot.way(Vector2i(one.at.floor()), {goal: true}, home.in_the_way())
+				one.way = [goal] if way == null else way
+				one.doing = "to_queue"
+			elif one.way.is_empty():
+				one.doing = "queued"
+				one.facing = (Plot.middle_of(state.builds[counter]) - one.at).angle()
+		line = _in_queue(counter)
+		if state.builds[counter].get("waiting", 0) != line.size():
+			home.set_build(counter, {"waiting": line.size()})
+		if line.is_empty():
+			continue
+		var front: Dictionary = line[0]
+		var build: Dictionary = state.builds[counter]
+		if front.doing == "queued" and build.get("ticket") == null and not front.has("ordered"):
+			var menu := Dishes.menu_at(state, counter)
+			var wanted: Array = front.hungry.filter(func(dish): return dish in menu)
+			if wanted.is_empty():
+				_give_up(front, "Nothing I'm after. Never mind.")
+				continue
+			front.ordered = wanted[_luck.randi() % wanted.size()]
+			home.set_build(counter, {"ticket": {"id": front.id, "dish": front.ordered}, "served_by": ""})
+			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and Dishes.is_behind(build, home.spot_of(one)))
+			if not is_served:
+				home.change({"do": "bell", "id": counter, "at": Plot.middle_of(build)})
+
+
+func _give_up(shopper: Dictionary, words: String) -> void:
+	var home := _home()
+	if home.state.builds.has(shopper.get("counter", 0)):
+		var ticket: Variant = home.state.builds[shopper.counter].get("ticket")
+		if ticket != null and ticket.id == shopper.id:
+			home.set_build(shopper.counter, {"ticket": null})
+	shopper.erase("counter")
+	if words != "":
+		home.change({"do": "says", "id": shopper.id, "words": words})
+	home.today.gave_up = home.today.get("gave_up", 0) + 1
+	_head_back(shopper)
+
+
+# Served, so off to eat it somewhere nice, or by the car.
+func served(id: int) -> void:
+	for shopper in shoppers:
+		if shopper.id == id:
+			shopper.erase("counter")
+			shopper.carries = shopper.get("ordered", "")
+			if not _find_any_seat(shopper):
+				shopper.doing = "to_eat"
+				var door := Vector2i(_door_of(_car_of(shopper)).floor())
+				var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {door: true}, _home().in_the_way())
+				shopper.way = [door] if way == null else way
+			return
+
+
+# The best free seat, anywhere they can walk to, indoors too, since they've come for the food.
+func _find_any_seat(shopper: Dictionary) -> bool:
+	var state := _home().state
+	var taken := _taken_seats()
+	var seats := Rest.seats(state, true).filter(func(seat): return not taken.has([seat.id, seat.place]) and seat.at.distance_to(shopper.at) <= WALKS_TO_SIT)
+	var scores := {}
+	for seat in seats:
+		scores[seat] = Rest.score(state, seat.at, state.hour)
+	seats.sort_custom(func(a, b): return scores[a] > scores[b])
+	for seat in seats:
+		var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {Vector2i(seat.front.floor()): true}, _home().in_the_way())
+		if way != null:
+			shopper.merge({"way": way, "seat": seat, "doing": "to_seat", "eats": true}, true)
+			return true
+	return false
 
 
 # Someone wants a chat with a visitor who's sitting down. Gives why not, or "".
@@ -269,6 +460,8 @@ func _drive(vehicle: Dictionary, seconds: float) -> void:
 				_think_about_resting(vehicle)
 			elif not vehicle.wants.is_empty():
 				_think_about_stopping(vehicle)
+			elif not vehicle.get("hungry", []).is_empty() and not vehicle.has("hungry_for"):
+				_think_about_eating(vehicle)
 			vehicle.speed = move_toward(vehicle.speed, minf(vehicle.cruise, _room_ahead(vehicle)), BRAKES * 2.0 * seconds)
 		PULLING_IN:
 			var left: float = vehicle.x - vehicle.spot
@@ -405,7 +598,9 @@ func _send_in(vehicle: Dictionary) -> void:
 		"from": 0, "wait": 0.6, "carries": "", "rests": vehicle.get("is_resting", false), "seat": {}, "sat": 0.0,
 	}
 	shoppers.append(shopper)
-	if shopper.rests:
+	if vehicle.has("hungry_for"):
+		_join_queue(shopper, vehicle)
+	elif shopper.rests:
 		if not _find_seat(shopper):
 			_head_back(shopper)
 	else:
@@ -455,6 +650,12 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 				_head_back(shopper)
 		"to_seat":
 			_sit_down(shopper)
+		"to_eat":
+			shopper.doing = "eating"
+			shopper.wait = _luck.randf_range(Dishes.EATS_FOR.x, Dishes.EATS_FOR.y)
+		"eating":
+			shopper.carries = ""
+			_head_back(shopper)
 		"sitting":
 			_get_up(shopper)
 		"back":
@@ -558,7 +759,8 @@ func _find_seat(shopper: Dictionary) -> bool:
 
 
 func _sit_down(shopper: Dictionary) -> void:
-	shopper.merge({"doing": "sitting", "at": shopper.seat.at, "facing": shopper.seat.facing, "wait": _luck.randf_range(SITS_FOR.x, SITS_FOR.y), "sat": 0.0}, true)
+	var sits_for := Dishes.EATS_FOR if shopper.get("eats", false) else SITS_FOR
+	shopper.merge({"doing": "sitting", "at": shopper.seat.at, "facing": shopper.seat.facing, "wait": _luck.randf_range(sits_for.x, sits_for.y), "sat": 0.0}, true)
 	shopper.story = _luck.randf() < RestTalk.STORY_CHANCE
 	_seats_changed()
 
@@ -683,6 +885,18 @@ func _walk(shopper: Dictionary, seconds: float) -> void:
 		shopper.way.pop_front()
 
 
+# What someone's carrying, as a number: goods as they're listed, then dishes from DISHES_FROM, or -1 for nothing.
+const DISHES_FROM := 100
+
+
+static func carry_code(item: String) -> int:
+	return DISHES_FROM + Dishes.ALL.find(item) if Dishes.is_dish(item) else Things.GOODS.find(item)
+
+
+static func carried(code: int) -> String:
+	return "" if code < 0 else Dishes.ALL[code - DISHES_FROM] if code >= DISHES_FROM else Things.GOODS[code]
+
+
 const VEHICLE_FIELDS := 8
 const SHOPPER_FIELDS := 6
 
@@ -695,6 +909,6 @@ func packed() -> Dictionary:
 		cars.append_array(PackedFloat32Array([one.id, LENGTHS.keys().find(one.kind), one.x, one.y, one.speed, one.way, one.doing, one.spot]))
 	var people := PackedFloat32Array()
 	for one in shoppers:
-		people.append_array(PackedFloat32Array([one.id, one.at.x, one.at.y, one.facing, Things.GOODS.find(one.carries), one.seat.high if one.doing == "sitting" else -1.0]))
+		people.append_array(PackedFloat32Array([one.id, one.at.x, one.at.y, one.facing, carry_code(one.carries), one.seat.high if one.doing == "sitting" else -1.0]))
 	people.append_array(_home().rescue.packed())
 	return {"vehicles": cars, "people": people}

@@ -53,7 +53,7 @@ func hear(traffic: Dictionary) -> void:
 		one.walk.hear(_time, Vector2(fields[1], fields[2]), fields[3])
 		if one.carries != int(fields[4]):
 			one.carries = int(fields[4])
-			one.person.carry("" if one.carries < 0 else Things.GOODS[one.carries], 4)
+			one.person.carry(Traffic.carried(one.carries), 1 if one.carries >= Traffic.DISHES_FROM else 4)
 		one.person.sit(fields[5])
 		one.sits = fields[5] >= 0.0
 	_forget(_shoppers, here, "person")

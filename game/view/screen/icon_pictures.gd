@@ -11,6 +11,78 @@ const COLORS := {
 	"p": Color("f0b48a"), "u": Color("5f9fe0"), "U": Color("2c4f96"),
 }
 const PICTURES := {
+	"loaves": """
+...........
+...........
+....bbbb...
+..bbttttb..
+.bttcttctb.
+.btttttttb.
+.bttttttttb
+.bctttttttb
+.bbbbbbbbbb
+...........
+...........""",
+	"wraps": """
+...........
+.SSSSSSSS..
+.SwwwwwwS..
+.SwccccwS..
+.SwcpcpwS..
+.SwccccwS..
+.SwwwwwwS..
+.SyYyYyYS..
+.SSSSSSSS..
+...........
+...........""",
+	"garden_salad": """
+...........
+...g.r.l...
+..glrglgr..
+.lgrlgwlgl.
+.wglgrlgrw.
+.swwwwwwws.
+..swwwwws..
+...sssss...
+...........
+...........
+...........""",
+	"salad_sandwich": """
+...........
+...........
+..tttttttt.
+.tcccccccct
+.gglgglgggl
+.rrrrrrrrr.
+.gglgglggl.
+.tcccccccct
+..tttttttt.
+...........
+...........""",
+	"pumpkin_wrap": """
+...........
+.....cc....
+....cccc...
+...cwccoc..
+..ccwcoocc.
+..cwccoggc.
+..cccocgcc.
+...ccccrc..
+....cccc...
+.....cc....
+...........""",
+	"fruit_cup": """
+...........
+..r.y.r.y..
+.rryyrryyr.
+.uuuuuuuuu.
+.uwrryyrru.
+..uryyrryu.
+..uyrryyru.
+...uuuuuu..
+....uuuu...
+...........
+...........""",
 	"hoe": """
 ...sssss...
 ..sSSSSbbb.

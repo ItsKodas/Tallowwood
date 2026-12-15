@@ -1,0 +1,57 @@
+class_name MenuPanel
+extends ChunkyPanel
+
+# A menu board: which dishes we sell at the counter it's in front of, and whether we're open.
+
+signal closed
+
+const WIDTH := 520.0
+const ABOUT := "Hungry drivers each want two of these, and stop if either is on an open menu. Staff never change it."
+const NO_COUNTER := "This needs to be within four tiles of a counter's front."
+
+var id: int
+var _rows := {}
+var _open := Chunky.label("")
+var _switch := ChunkyButton.new([])
+var _where := Chunky.label("", Brush.WORDS - 1, Chunky.FAINT)
+
+
+func _init(build_id: int) -> void:
+	id = build_id
+	var list := Chunky.stack([], 6)
+	for dish in Dishes.ALL:
+		_rows[dish] = ChunkyButton.new([], _toggle.bind(dish))
+		_rows[dish].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list.add_child(_rows[dish])
+	_switch.pressed.connect(func(): Session.ask("menu", {"id": id, "menu": Session.state.builds[id].get("menu", []), "is_open": not Session.state.builds[id].get("is_open", false)}))
+	var close := ChunkyButton.new([{"words": "Done"}, {"key": "E"}], func(): closed.emit())
+	close.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var title := Chunky.label("What's on the menu?", Chunky.TITLE)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_open.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	super([Chunky.row([title, _open, _switch], 10), Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), list, _where, close])
+	refresh()
+
+
+func refresh() -> void:
+	if not Session.state.builds.has(id):
+		closed.emit()
+		return
+	var board: Dictionary = Session.state.builds[id]
+	var menu: Array = board.get("menu", [])
+	for dish in Dishes.ALL:
+		_rows[dish].parts = [{"icon": dish}, {"words": "%s, $%d (%s)" % [Things.ITEMS[dish].name, Dishes.price(dish), "on the menu" if dish in menu else "not today"]}]
+		_rows[dish].is_main = dish in menu
+	var is_open: bool = board.get("is_open", false)
+	_open.text = "OPEN" if is_open else "CLOSED"
+	_switch.parts = [{"words": "Close" if is_open else "Open up"}]
+	_where.text = NO_COUNTER if Dishes.counter_for(Session.state, board) == 0 else ""
+
+
+func _toggle(dish: String) -> void:
+	var menu: Array = Session.state.builds[id].get("menu", []).duplicate()
+	if dish in menu:
+		menu.erase(dish)
+	else:
+		menu.append(dish)
+	Session.ask("menu", {"id": id, "menu": menu, "is_open": Session.state.builds[id].get("is_open", false)})

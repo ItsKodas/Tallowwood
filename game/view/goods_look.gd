@@ -8,6 +8,8 @@ const FULL := Things.STACK
 const COLORS := {"radishes": Color("cf3a5a"), "lettuces": Color("7fae48"), "tomatoes": Color("d8402f"), "strawberries": Color("d9324a"), "pumpkins": Color("e58a2e"), "pineapples": Color("d9a637")}
 # These are sold as little plants.
 const ROOTED := ["strawberry_runners", "pineapple_tops"]
+const DISH_COLORS := {"garden_salad": [Color("7fae48"), Color("8fc058")], "salad_sandwich": [Color("e3b878"), Color("d9a868")],
+	"pumpkin_wrap": [Color("f2d8a8"), Color("e8c890")], "fruit_cup": [Color("e8507a"), Color("f2c84a")]}
 const GLASS := Color("a9d3d8")
 const SOIL := Color("a08560")
 const GRAVEL := Color("b9a891")
@@ -161,7 +163,20 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 			blocks.box(at + Vector3.FORWARD * size.z * 0.26, size * Vector3(0.5, 0.45, 0.05), COLORS[crop])
 			blocks.box(at + Vector3.UP * size.y * 0.47, size * Vector3(0.5, 0.04, 0.3), COLORS[crop])
 		return
+	if Dishes.is_dish(item):
+		# On a white plate.
+		blocks.box(at + Vector3.DOWN * size.y * 0.35, size * Vector3(0.95, 0.12, 0.95), Paint.CHINA)
+		blocks.lump(at + Vector3.DOWN * size.y * 0.1, size * Vector3(0.7, 0.36, 0.7), DISH_COLORS[item][number % 2], 6)
+		return
 	match item:
+		"loaves":
+			blocks.lump(at, size * Vector3(0.9, 0.6, 0.6), Color("c98a4a"), 6)
+			blocks.box(at + Vector3.UP * size.y * 0.2, size * Vector3(0.6, 0.12, 0.4), Color("e0b070"))
+			return
+		"wraps":
+			blocks.box(at, size * Vector3(0.9, 0.3, 0.9), Paint.CHINA)
+			blocks.box(at + Vector3.UP * size.y * 0.16, size * Vector3(0.6, 0.04, 0.6), Color("f2d8a8"))
+			return
 		"grass":
 			# A sheaf, tied in the middle.
 			blocks.lump(at, size * Vector3(1.0, 0.95, 1.0), Paint.HAY.darkened(0.12 * (number % 2)), 6)

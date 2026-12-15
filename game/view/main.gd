@@ -420,6 +420,12 @@ func _on_changed(change: Dictionary) -> void:
 			var head: Variant = _highway.above(change.id)
 			if change.by != Session.me and head != null and folks.spot.distance_to(Vector2(head.x, head.z)) <= RestTalk.HEARS_WITHIN:
 				_overlay.say_over(change.by if change.is_me else change.id, change.words)
+		"prepping":
+			if change.name == Session.me and change.get("why", "") != "":
+				around.news.say(change.why, 5.0, News.WARNING)
+		"made_dish":
+			if change.by == Session.me:
+				_overlay.float_up(change.dish, "+%d" % change.many, Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot)
 		"emptied":
 			var box: Vector2 = Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot
 			if change.money > 0:
@@ -441,7 +447,7 @@ func _on_changed(change: Dictionary) -> void:
 			_darkness = 1.0
 	if change.do in ["build", "wild"]:
 		_houses.look_in_front()
-	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money"]:
+	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping"]:
 		panel.refresh()
 
 
@@ -484,6 +490,8 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	var build: Dictionary = Session.state.builds[id]
 	if Things.is_pile(build.what):
 		Session.ask("fetch", {"id": id, "slot": 0, "many": many})
+	elif build.what == "fridge" and not Session.state.people[Session.me].get("plates", []).is_empty() and many == Things.STACK:
+		Session.ask("put_plates", {"id": id})
 	elif build.has("slots"):
 		_open(StoragePanel.new(id))
 	elif build.has("sells"):
@@ -494,6 +502,12 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		sit_on(id, true)
 	elif build.what == "donation_box":
 		Session.ask("empty_box", {"id": id})
+	elif build.what == "prep_table":
+		_open(PrepPanel.new(id))
+	elif build.what == "menu_board":
+		_open(MenuPanel.new(id))
+	elif build.what == "counter":
+		Session.ask("serve", {"id": id})
 	else:
 		if panel is BuildMenu:
 			close_panel()
@@ -765,6 +779,21 @@ func _what_now() -> Array:
 			return [{"words": "Click to open"}, {"key": "F"}, {"words": "Put it all in" if Things.is_stockpile(build.what) else "Put in what matches"}]
 		if Things.BUILDS[build.what].get("makes", false):
 			return [{"words": "Click to open"}]
+		if build.what == "fridge":
+			var plates: Array = state.people[Session.me].get("plates", [])
+			return [{"words": "Click to take a plate"}] + ([{"key": "F"}, {"words": "Put the plates back"}] if not plates.is_empty() else [])
+		if build.what == "prep_table":
+			return [{"words": "Click to make food"}]
+		if build.what == "menu_board":
+			return [{"words": "Click to choose the menu"}]
+		if build.what == "counter":
+			var ticket: Variant = build.get("ticket")
+			if not Dishes.is_behind(build, folks.spot):
+				return [{"words": "Stand behind it to serve"}]
+			if ticket == null:
+				return [{"words": "Nobody's waiting"}]
+			var has_it: bool = ticket.dish in state.people[Session.me].get("plates", [])
+			return [{"key": "F"}, {"words": "Serve the %s" % Things.ITEMS[ticket.dish].one}] if has_it else [{"words": "They want a %s. It's in the fridge" % Things.ITEMS[ticket.dish].one}]
 		if build.what == "donation_box":
 			return [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
 		return [{"key": "F"}, {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
@@ -895,7 +924,9 @@ func _hear_key(event: InputEventKey) -> void:
 			elif panel != null and not (panel is BuildMenu and hands.usable() != 0):
 				close_panel()
 			elif hands.usable() != 0:
-				if Session.state.builds[hands.usable()].has("slots") and not Things.is_loose(Session.state.builds[hands.usable()].what):
+				if Session.state.builds[hands.usable()].what == "fridge":
+					open_build(hands.usable(), Things.STACK)
+				elif Session.state.builds[hands.usable()].has("slots") and not Things.is_loose(Session.state.builds[hands.usable()].what):
 					Session.ask("store_matching", {"id": hands.usable()})
 				else:
 					open_build(hands.usable(), Things.STACK)

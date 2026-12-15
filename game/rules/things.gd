@@ -44,6 +44,12 @@ const ITEMS := {
 	"strawberries": {"name": "Strawberries", "one": "strawberry", "on_sign": "Strawberries", "price": 4},
 	"pumpkins": {"name": "Pumpkins", "on_sign": "Pumpkins", "price": 15, "bulk": 3},
 	"pineapples": {"name": "Pineapples", "on_sign": "Pineapples", "price": 20, "bulk": 3},
+	"loaves": {"name": "Loaves of bread", "one": "loaf of bread"},
+	"wraps": {"name": "Packs of wraps", "one": "pack of wraps"},
+	"garden_salad": {"name": "Garden salads", "one": "garden salad", "price": 8},
+	"salad_sandwich": {"name": "Salad sandwiches", "one": "salad sandwich", "price": 7},
+	"pumpkin_wrap": {"name": "Pumpkin and tomato wraps", "one": "pumpkin and tomato wrap", "price": 8},
+	"fruit_cup": {"name": "Fruit cups", "one": "fruit cup", "price": 9},
 }
 const GATHERED := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
 const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins", "pineapples"]
@@ -51,7 +57,7 @@ const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins"
 const GOODS := GATHERED + PRODUCE
 const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops"]
 # What can go in storage.
-const STORABLE := GOODS + ["planks", "bricks", "glass", HOE] + SEEDS
+const STORABLE := GOODS + ["planks", "bricks", "glass", HOE] + SEEDS + ["loaves", "wraps"]
 
 # What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
 # plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.
@@ -100,7 +106,7 @@ const SIDES := ["front", "right", "back", "left"]
 
 # Any more than this and it says how many.
 const MOST_NAMED := 3
-const CATEGORIES := ["Storage", "Selling", "Sleeping", "Making", "Ground", "Fences", "Comforts"]
+const CATEGORIES := ["Storage", "Selling", "Kitchen", "Sleeping", "Making", "Ground", "Fences", "Comforts"]
 # is_stockpile is for a lot of one thing, which belongs to the building beside it. size is across and deep, before turning. hits is how much hammering it takes. slots and only are for storage.
 # is_loose is for goods on the ground: nobody builds it, it's gone once it's empty, and drivers leave it alone.
 const BUILDS := {
@@ -128,6 +134,14 @@ const BUILDS := {
 		"about": "600 gravel, for the building beside it and anything near."},
 	"sign": {"name": "Road sign", "in": "Selling", "cost": {"wood": 5, "sticks": 2}, "hits": 4, "size": Vector2i(2, 1), "by_road": true,
 		"about": "Goes beside the highway, so drivers stop."},
+	"prep_table": {"name": "Prep table", "in": "Kitchen", "cost": {"planks": 6, "wood": 2}, "hits": 3, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.7),
+		"about": "Make salads, sandwiches, wraps and fruit cups from what you grow. Stand at it while it's made."},
+	"fridge": {"name": "Fridge", "in": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 4, "only": Dishes.ALL,
+		"about": "Keeps what's made until tonight. Everything made goes off overnight."},
+	"counter": {"name": "Counter", "in": "Kitchen", "cost": {"planks": 4}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.6),
+		"about": "Customers queue at the front. Stand behind it to serve."},
+	"menu_board": {"name": "Menu board", "in": "Kitchen", "cost": {"wood": 2, "planks": 2}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3),
+		"about": "Goes near a counter's front. Click it to choose what's for sale, and to open or close."},
 	"swag": {"name": "Swag", "in": "Sleeping", "cost": {"grass": 8, "sticks": 2}, "hits": 2, "size": Vector2i(1, 2), "is_solid": false, "is_bed": true, "sore_until": Day.SORE_AFTER_SWAG,
 		"about": "A bedroll for one. Better than the ground."},
 	"bed": {"name": "Bed", "in": "Sleeping", "cost": {"wood": 8, "grass": 12}, "hits": 4, "size": Vector2i(1, 2), "is_bed": true,

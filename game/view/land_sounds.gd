@@ -137,6 +137,10 @@ func hear(news: Dictionary) -> void:
 		"sale":
 			# The money's everyone's, so everyone hears it, wherever they are.
 			_sounds.play_at("ca_ching", news.at, 1.0, 1.0, 0.4)
+		"bell":
+			_sounds.play_at("bell", news.at, 1.0, 1.0, 0.5)
+		"made_dish":
+			_sounds.play_at("stacked", news.get("at", Vector2.ZERO))
 		"emptied":
 			if news.money > 0:
 				_sounds.play("ca_ching")

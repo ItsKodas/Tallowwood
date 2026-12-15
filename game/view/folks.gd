@@ -170,7 +170,8 @@ func change(player: String) -> void:
 func hear(player: String, place: Dictionary) -> void:
 	if player != Session.me and _people.has(player):
 		_walks[player].hear(_now(), place.position, place.facing)
-		_people[player].carry(place.held, 6)
+		var plates: Array = Session.state.people[player].get("plates", [])
+		_people[player].carry(plates[0] if place.held == "" and not plates.is_empty() else place.held, plates.size() if place.held == "" and not plates.is_empty() else 6)
 		_people[player].manner.is_thinking = place.work == Messages.THINKS
 		_people[player].work("" if place.work == Messages.THINKS else place.work, Homestead.swing_seconds(Session.state.people[player], Session.state.hour))
 
@@ -338,7 +339,11 @@ func step(seconds: float) -> void:
 		spot = spot.move_toward(Session.state.people[Session.me].out.at, FLIES * seconds)
 	Session.move(spot, facing, held, Messages.THINKS if is_thinking and work == "" else work)
 	_people[Session.me].manner.is_thinking = is_thinking and work == ""
-	_people[Session.me].carry(held, held_count)
+	var plates: Array = Session.state.people[Session.me].get("plates", [])
+	if held == "" and not plates.is_empty():
+		_people[Session.me].carry(plates[0], plates.size())
+	else:
+		_people[Session.me].carry(held, held_count)
 	_people[Session.me].work(work, pace)
 	_put(Session.me, spot, facing, seconds)
 	_people[Session.me].visible = shows_me

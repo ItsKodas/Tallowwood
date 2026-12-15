@@ -57,6 +57,10 @@ static func spaces(what: String) -> Array[AABB]:
 		"bay":
 			for x in 4:
 				out.append(AABB(Vector3(-0.86 + x * 0.435, 0.02, -0.4), Vector3(0.42, 0.72, 0.76)))
+		"fridge":
+			for y in 2:
+				for x in 2:
+					out.append(AABB(Vector3(-0.82 + x * 0.84, 0.3 + y * 0.62, -0.26), Vector3(0.78, 0.4, 0.5)))
 		"shelves":
 			for y in 4:
 				for x in 2:
@@ -194,6 +198,37 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.0, 0.04, 0.0), Vector3(0.3, 0.08, 0.3), Paint.STONES[2])
 			blocks.lump(Vector3(0.0, 0.54, 0.0), Vector3(0.48, 0.1, 0.48), Paint.STONES[0], 8)
 			blocks.lump(Vector3(0.0, 0.59, 0.0), Vector3(0.36, 0.02, 0.36), Color("7fb0c4"), 8)
+		"prep_table":
+			blocks.box(Vector3(0.0, 0.86, 0.0), Vector3(1.86, 0.08, 0.72), Paint.STEEL)
+			blocks.box(Vector3(0.0, 0.3, 0.0), Vector3(1.76, 0.04, 0.64), Paint.SLATS_SHADE)
+			for x in [-0.86, 0.86]:
+				for z in [-0.3, 0.3]:
+					blocks.box(Vector3(x, 0.42, z), Vector3(0.07, 0.84, 0.07), Paint.IRON)
+			blocks.box(Vector3(-0.45, 0.92, 0.04), Vector3(0.6, 0.04, 0.4), Paint.CUT_WOOD)
+			blocks.box(Vector3(0.45, 0.96, 0.0), Vector3(0.3, 0.1, 0.3), Paint.CHINA)
+		"fridge":
+			# A display fridge, open at the front so you can see what's left.
+			var white := Color("e8eef0")
+			blocks.box(Vector3(0.0, 0.08, 0.0), Vector3(1.8, 0.16, 0.7), Paint.IRON)
+			blocks.box(Vector3(0.0, 1.62, 0.0), Vector3(1.8, 0.2, 0.7), white)
+			blocks.box(Vector3(0.0, 0.86, 0.31), Vector3(1.8, 1.56, 0.08), white)
+			for x in [-0.87, 0.0, 0.87]:
+				blocks.box(Vector3(x, 0.86, 0.0), Vector3(0.06 if x == 0.0 else 0.08, 1.56, 0.7), white)
+			for y in [0.27, 0.89]:
+				blocks.box(Vector3(0.0, y, 0.0), Vector3(1.74, 0.03, 0.62), Color("a9d3d8"))
+			blocks.box(Vector3(0.0, 1.62, -0.36), Vector3(1.5, 0.1, 0.02), Color("5f9fe0"))
+		"counter":
+			blocks.box(Vector3(0.0, 0.5, 0.0), Vector3(0.96, 1.0, 0.56), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 1.03, 0.0), Vector3(1.0, 0.06, 0.66), Paint.SLATS)
+			blocks.box(Vector3(0.0, 0.5, -0.29), Vector3(0.84, 0.86, 0.02), Paint.TIMBER_SHADE)
+			blocks.box(Vector3(0.3, 1.1, 0.12), Vector3(0.14, 0.1, 0.1), Paint.STEEL)
+		"menu_board":
+			# An A-frame, chalk on black.
+			for z in [-0.12, 0.12]:
+				blocks.box(Vector3(0.0, 0.46, z), Vector3(0.62, 0.88, 0.04), Paint.TIMBER, Basis(Vector3.RIGHT, 0.2 if z > 0.0 else -0.2))
+			blocks.box(Vector3(0.0, 0.5, -0.15), Vector3(0.5, 0.6, 0.02), Color("2f3a33"), Basis(Vector3.RIGHT, -0.2))
+			for i in 4:
+				blocks.box(Vector3(-0.06 + (i % 2) * 0.08, 0.68 - i * 0.12, -0.18 + i * 0.024), Vector3(0.3 - (i % 2) * 0.1, 0.03, 0.01), Paint.CHINA, Basis(Vector3.RIGHT, -0.2))
 		"picnic_table":
 			blocks.box(Vector3(0.0, 0.72, 0.0), Vector3(1.8, 0.06, 0.8), Paint.SLATS)
 			for z in [-0.62, 0.62]:

@@ -47,6 +47,8 @@ static func notes(report: Dictionary) -> Array:
 		out.append("%d wanted to, but there was nowhere left to park." % report.no_space)
 	if report.no_way > 0:
 		out.append("%d couldn't get to the storage. Clear its green side, or turn it around." % report.no_way)
+	if report.get("spoiled", 0) > 0:
+		out.append("%d %s went off overnight and got thrown out." % [report.spoiled, "dish" if report.spoiled == 1 else "dishes"])
 	var praised: Dictionary = report.get("praised", {})
 	if not praised.is_empty():
 		out.append("Travellers had nice things to say about what %s built." % Things.names(praised.keys()))

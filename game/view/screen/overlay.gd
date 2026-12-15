@@ -28,6 +28,7 @@ var _time := 0.0
 var _sayings := {}
 const SAYS_FOR := 5.0
 const SAYS_WIDTH := 220.0
+const COUNTER_NEAR := 7.0
 
 
 func _init(main: Main) -> void:
@@ -84,6 +85,7 @@ func _draw() -> void:
 		if shows_all and (player != Session.me or Input.is_action_pressed("show_names")):
 			brush.words(player, at - Vector2(0.0, 8.0), Brush.WORDS - 1, PlainLook.PEOPLE[person.look.color].lightened(0.35))
 	_draw_benches(brush)
+	_draw_counters(brush)
 	for id in _sayings:
 		var head: Variant = _main.above_speaker(id)
 		if head == null:
@@ -103,6 +105,33 @@ func _draw() -> void:
 
 
 # What each one's making and how far along it is, or what's waiting to be taken away.
+# A ticket pinned at each counter with someone waiting, and a line at the top while I'm away from it.
+func _draw_counters(brush: Brush) -> void:
+	var waiting := 0
+	var is_near := false
+	for id in Session.state.builds:
+		var build: Dictionary = Session.state.builds[id]
+		if build.what != "counter" or build.get("waiting", 0) <= 0 and build.get("ticket") == null:
+			continue
+		var middle := Plot.middle_of(build)
+		waiting += build.get("waiting", 0)
+		is_near = is_near or middle.distance_to(_main.folks.spot) < COUNTER_NEAR
+		var ticket: Variant = build.get("ticket")
+		if ticket != null and _main.can_see(middle):
+			var at := _main.screen.on_screen(Vector3(middle.x, 1.5, middle.y))
+			var parts := [{"icon": ticket.dish}, {"words": Things.ITEMS[ticket.dish].one}]
+			var room := brush.line_size(parts) + Vector2(16.0, 10.0)
+			var corner := (at - room * Vector2(0.5, 1.0)).round()
+			brush.box(Rect2(corner, room), Color("f4ecd8"), Color("8a6a4a"))
+			brush.line(parts, corner + Vector2(8.0, 5.0), Brush.DARK)
+	if waiting > 0 and not is_near:
+		var words := [{"words": "%d waiting at the counter" % waiting}]
+		var room := brush.line_size(words) + Vector2(20.0, 12.0)
+		var corner := Vector2(((size.x - room.x) / 2.0), Hud.MARGIN).round()
+		brush.box(Rect2(corner, room))
+		brush.line(words, corner + Vector2(10.0, 6.0))
+
+
 func _draw_benches(brush: Brush) -> void:
 	for who in Session.state.work:
 		if not who is int or not Session.state.builds.has(who):
