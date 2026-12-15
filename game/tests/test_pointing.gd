@@ -241,3 +241,32 @@ func test_pointing_odd_cases(t):
 	Blocks.thin = []
 	t.eq(wrong, [], "the one meant")
 	await _end(tree, main, started[2])
+
+
+# A parking bay on the roadside strip is picked where its lines are painted, nearer the road than its tiles, from any side,
+# and never the bay beside it.
+func test_pointing_at_a_bay_on_the_strip(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var cell := Vector2i(20, -2)
+	var wrong := []
+	var ids := _put(land, {cell: {"what": "parking_bay", "turn": 1}, cell + Vector2i(7, 0): {"what": "parking_bay", "turn": 1}})
+	await tree.process_frame
+	var bay: Dictionary = land.state.builds[ids[cell]]
+	t.ok(Parking.is_on_strip(bay), "on the strip")
+	var lines := Parking.drawn_rect(bay)
+	for turn in 4:
+		main.screen.turn_to(turn)
+		await tree.process_frame
+		for x in [0.05, 0.5, 0.95]:
+			for y in [0.2, 0.5, 0.8]:
+				var spot := lines.position + lines.size * Vector2(x, y)
+				if _pick(main, Vector3(spot.x, 0.0, spot.y)) != ids[cell]:
+					wrong.append("%.2f, %.2f, turned %d" % [spot.x, spot.y, turn])
+				# By what's drawn there, not only by being the nearest.
+				elif main.hands._build_seen_at_pointer(func(_build): return true) != ids[cell]:
+					wrong.append("not seen at %.2f, %.2f, turned %d" % [spot.x, spot.y, turn])
+	t.eq(wrong, [], "the bay, wherever its lines are")
+	await _end(tree, main, started[2])
