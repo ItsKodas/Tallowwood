@@ -146,6 +146,11 @@ one you've got.
 - When something completely hides you or a friend, it clears around you. Nobody shows through rocks and crates any more.
 - Tibrogargan's rock runs into the trees at its foot instead of stopping dead.
 - The calm dusk song plays right to its end, instead of looping off the beat.
+- Radios. Build one or order one, and set it down anywhere. Press F to turn it on, pick from ten radio stations or the game's
+  own music, and set the volume.
+- Everyone hears the same thing, as long as they're near it. The music fades down beside a radio.
+- There's a Radio slider in the options.
+- With no internet, a radio plays static.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.
 
 ## 0.2.0 (not out yet)
