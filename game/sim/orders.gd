@@ -24,6 +24,7 @@ const TOO_MANY := "Only %d orders can be on their way at once. Wait for one, or 
 const ON_ITS_WAY := "The truck's already on its way."
 const NO_PARKING := "The delivery truck couldn't find room to stop. It'll come round again soon."
 const NO_ROOM_FOR_IT := "There was nowhere by the road to put a pallet down. Clear two tiles near the sign, and it'll try again later."
+const NO_ROOM_BY_BAY := "There was nowhere beside the delivery bay to put a pallet down. Clear two tiles beside it, and it'll try again later."
 
 var _land: WeakRef
 var _until_look := 0.0
@@ -120,7 +121,7 @@ func put_off(id: int, why: String) -> void:
 	if not land.state.orders.has(id):
 		return
 	var tries: int = land.state.orders[id].get("tries", 0)
-	var is_full := why == NO_ROOM_FOR_IT
+	var is_full := why == NO_ROOM_FOR_IT or why == NO_ROOM_BY_BAY
 	var due := Pages.first_thing(land.state) if is_full and tries > 0 else Pages.soon(land.state, COMES_BACK_LATER if is_full else COMES_BACK)
 	_set_order(id, {"is_out": false, "due": due, "tries": tries + int(is_full)})
 	land.change({"do": "put_off", "why": why})
@@ -133,11 +134,14 @@ func _set_order(id: int, fields: Dictionary) -> void:
 # The tiles by the road with room on them that can be walked to, and whether each is out of the way of everything people use.
 # Found once for everywhere the truck could stop, because it means going through every build there is.
 func room() -> Dictionary:
-	var land := _home()
-	var state := land.state
+	return room_in(_home().state)
+
+
+# The same, for any state, so a bay being placed can say whether a pallet would fit beside it.
+static func room_in(state: Dictionary) -> Dictionary:
 	var strip := Rect2i(0, 0, Plot.SIZE.x, BACK)
 	var out := {}
-	for cell in _walked_to(land.in_the_way()):
+	for cell in _walked_to(Plot.blocked(state)):
 		if strip.has_point(cell) and not (state.wild.has(cell) or state.soil.has(cell) or state.floors.has(cell) or state.roofs.has(cell) or state.plans.has(Edges.of_cell(cell))):
 			out[cell] = true
 	for build in state.builds.values() + state.wanted.values():
@@ -176,6 +180,16 @@ static func _walked_to(blocked: Obstacles) -> Dictionary:
 # Where a pallet could go if the truck stopped here, as a build, or {}. It only goes in somebody's way if there's nowhere else.
 func place_by(x: float, among := room()) -> Dictionary:
 	var land := _home()
+	return place_in(land.state, x, among, land.spots_here(), land.in_the_way())
+
+
+# Whether a truck in this bay would have somewhere to put its pallet, nobody standing anywhere.
+static func has_pallet_room(state: Dictionary, bay: Dictionary) -> bool:
+	return not place_in(state, Parking.spot_of(bay), room_in(state), []).is_empty()
+
+
+# The same, for any state, with whoever's standing where. blocked is what nobody can walk through, if it's known already.
+static func place_in(state: Dictionary, x: float, among: Dictionary, spots: Array, blocked: Obstacles = null) -> Dictionary:
 	var from := Vector2(x + BEHIND, 0.5)
 	var places := []
 	for cell in Plot.cells(Rect2i(floori(from.x) - ALONG, 0, ALONG * 2 + 1, BACK)):
@@ -183,13 +197,14 @@ func place_by(x: float, among := room()) -> Dictionary:
 			continue
 		for turn in 2:
 			var other: Vector2i = cell + [Vector2i.RIGHT, Vector2i.DOWN][turn]
-			if among.has(other) and not land.state.walls.has(Edges.between(cell, other)):
+			if among.has(other) and not state.walls.has(Edges.between(cell, other)):
 				var place := {"what": "pallet", "cell": cell, "turn": turn}
 				places.append([not (among[cell] and among[other]), Plot.middle_of(place).distance_squared_to(from), place])
 	places.sort_custom(func(a, b): return a[1] < b[1] if a[0] == b[0] else b[0])
-	var blocked := land.in_the_way()
+	if blocked == null:
+		blocked = Plot.blocked(state)
 	for one in places.slice(0, MOST_TRIED):
-		if not _is_planned(one[2]) and Homestead.why_not_there(land.state, one[2], land.spots_here()) == "" and _leaves_a_way(one[2], blocked):
+		if not _is_planned(state, one[2]) and Homestead.why_not_there(state, one[2], spots) == "" and _leaves_a_way(one[2], blocked):
 			return one[2]
 	return {}
 
@@ -215,8 +230,7 @@ static func _leaves_a_way(place: Dictionary, blocked: Obstacles) -> bool:
 	return false
 
 
-func _is_planned(place: Dictionary) -> bool:
-	var state := _home().state
+static func _is_planned(state: Dictionary, place: Dictionary) -> bool:
 	return Carpentry.is_wanted_in(state, place) or Plot.cells_of(place).any(func(cell): return state.plans.has(Edges.of_cell(cell)))
 
 

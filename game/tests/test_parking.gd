@@ -312,3 +312,74 @@ func test_bays_turn_smoothly(t):
 		t.ok(kind == "truck" or parked_at >= 0.0 and rad_to_deg(parked_at) < 8.0, "%s: parked %.0f degrees crooked" % [kind, rad_to_deg(parked_at)])
 		t.ok(rad_to_deg(worst) < 15.0, "%s: turning never changes by more than %.1f degrees a second in a frame" % [kind, rad_to_deg(worst)])
 		t.ok(rad_to_deg(most) < 35.0, "%s: %.0f degrees at most" % [kind, rad_to_deg(most)])
+
+
+# Deliveries.
+
+# Orders something and runs the morning it comes. Gives every change on the way.
+func deliver(seconds := 60.0) -> Array:
+	land.traffic._until_next = [1e9, 1e9]
+	land.state.money = 500
+	land.state.hour = 10.0
+	land.request(SAM, "order", {"from": "seeds", "goods": {"radish_seeds": 10}, "way": Pages.STANDARD})
+	land.state.day += 1
+	land.state.hour = 8.1
+	var changes := []
+	for i in int(seconds / 0.05):
+		land.orders.step(0.05)
+		land.traffic.step(0.05)
+		changes.append_array(land.take_changes())
+	return changes
+
+
+func pallets() -> Array:
+	return land.state.builds.values().filter(func(one): return one.what == "pallet")
+
+
+func put_offs(changes: Array) -> Array:
+	return changes.filter(func(one): return one.do == "put_off").map(func(one): return one.why)
+
+
+func test_the_truck_uses_the_delivery_bay(t):
+	start()
+	clear_land()
+	put_bay("parking_bay", 12)
+	var bay := put_bay("parking_bay", 34, "deliveries")
+	var used := false
+	land.traffic._until_next = [1e9, 1e9]
+	land.state.money = 500
+	land.state.hour = 10.0
+	land.request(SAM, "order", {"from": "seeds", "goods": {"radish_seeds": 10}, "way": Pages.STANDARD})
+	land.state.day += 1
+	land.state.hour = 8.1
+	for i in 1200:
+		land.orders.step(0.05)
+		land.traffic.step(0.05)
+		used = used or land.traffic.vehicles.any(func(one): return one.kind == "truck" and one.bay == bay)
+	t.ok(used, "the truck went to the delivery bay")
+	t.eq(pallets().size(), 1, "and left a pallet")
+	if pallets().size() == 1:
+		var x: float = Plot.middle_of(pallets()[0]).x
+		t.ok(absf(x - Parking.spot_of(land.state.builds[bay])) <= Orders.ALONG + Orders.BEHIND, "beside it, at %.1f" % x)
+
+
+func test_the_truck_waits_when_bays_are_full(t):
+	start()
+	clear_land()
+	var bay := put_bay("parking_bay", 30, "deliveries")
+	land.traffic.vehicles.append({"id": 77, "kind": "car", "x": 33.5, "y": Plot.LAYBY, "way": -1, "speed": 0.0, "cruise": 0.0,
+		"doing": Traffic.PARKED, "spot": 33.5, "bay": bay, "wants": [], "many": 1})
+	for x in range(0, Plot.SIZE.x):
+		put("crate", Vector2i(x, 1))
+	t.eq(put_offs(deliver()), [Orders.NO_PARKING], "nowhere to stop, rather than nowhere to put it")
+
+
+func test_no_room_by_the_bay(t):
+	start()
+	clear_land()
+	var bay := put_bay("parking_bay", 30, "deliveries")
+	for x in range(0, Plot.SIZE.x):
+		for y in Orders.BACK:
+			put("crate", Vector2i(x, y))
+	t.ok(not Orders.has_pallet_room(land.state, land.state.builds[bay]), "")
+	t.eq(put_offs(deliver()), [Orders.NO_ROOM_BY_BAY], "")

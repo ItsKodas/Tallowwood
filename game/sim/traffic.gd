@@ -501,6 +501,9 @@ func send_truck(order: int) -> void:
 func _think_about_unloading(vehicle: Dictionary) -> void:
 	var sign: Variant = _sign_ahead(vehicle, false)
 	var by: float = Plot.START.x if sign == null else sign
+	if not Parking.usable(_home().state, vehicle.kind).is_empty():
+		_think_about_a_bay(vehicle, by)
+		return
 	if vehicle.x - by > PICKS_FROM:
 		return
 	var orders := _home().orders
@@ -511,6 +514,24 @@ func _think_about_unloading(vehicle: Dictionary) -> void:
 			vehicle.merge({"doing": PULLING_IN, "spot": spot, "wait": UNLOADS.x}, true)
 			return
 	orders.put_off(vehicle.order, Orders.NO_PARKING if spots.is_empty() else Orders.NO_ROOM_FOR_IT)
+	vehicle.erase("order")
+
+
+# With bays it could use, a delivery bay first, then any bay it fits, then the strip, wherever there's room for the pallet.
+func _think_about_a_bay(vehicle: Dictionary, by: float) -> void:
+	if not _can_decide(vehicle, by):
+		return
+	var orders := _home().orders
+	var room := orders.room()
+	var places := places_for(vehicle, Vector2(by, 0.0))
+	var bay_had_no_room := false
+	for place: Dictionary in places:
+		if not orders.place_by(place.spot, room).is_empty():
+			_pull_in(vehicle, place, {"wait": UNLOADS.x})
+			return
+		bay_had_no_room = bay_had_no_room or place.bay != 0
+	var why := Orders.NO_ROOM_BY_BAY if bay_had_no_room else Orders.NO_PARKING if places.is_empty() else Orders.NO_ROOM_FOR_IT
+	orders.put_off(vehicle.order, why)
 	vehicle.erase("order")
 
 
