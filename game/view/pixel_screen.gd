@@ -159,6 +159,12 @@ func on_ground(at: Vector2) -> Vector2:
 	return Vector2(ground.x, ground.z)
 
 
+# The line from the camera through a place in the window: [from, towards].
+func line_through(at: Vector2) -> Array:
+	var seen := (at - position) / (SHRINK * _window_scale())
+	return [_camera.project_ray_origin(seen), _camera.project_ray_normal(seen)]
+
+
 # One step closer or further, if there is one.
 func zoom(closer: int) -> void:
 	_zoom = clampi(_zoom - closer, 0, ZOOMS.size() - 1)

@@ -54,6 +54,9 @@ const FROGS_TO := 5.0
 # Visitors this close to a barbecue are cooking on it.
 const COOKS_WITHIN := 3.5
 const TUCKS_IN := 0.5
+# From thin.gdshaderinc: how far round someone hidden it's all gone, and where it's all there again.
+const THIN_CLEAR := 0.75
+const THIN_WHOLE := 2.3
 
 var _builds := {}
 # {id: {node, shape, inside, build, joins, pop, lights}}
@@ -61,12 +64,15 @@ var _drawn := {}
 # Fences and walls by where they stand: {cell: id}.
 var _joined := {}
 var _paths := {}
+# Which drawn builds stand on each cell, for finding what's under the pointer: {cell: {id: true}}.
+var _cells := {}
 
 
 func show_all(builds: Dictionary) -> void:
 	for one in _drawn.values():
 		one.node.queue_free()
 	_drawn.clear()
+	_cells.clear()
 	_joined.clear()
 	_paths.clear()
 	_builds = builds
@@ -87,6 +93,7 @@ func change(id: int) -> void:
 		if _drawn.has(id):
 			_drawn[id].node.queue_free()
 			_drawn.erase(id)
+			_index(id, before, false)
 			# A pile can sit on a path, which stays.
 			if before.what in BuildLook.JOINED:
 				_joined.erase(before.cell)
@@ -104,6 +111,7 @@ func change(id: int) -> void:
 			_paths[build.cell] = build.what
 			paths_changed.emit(_paths)
 		_drawn[id] = _make(build)
+		_index(id, build, true)
 		_join_up_around(build)
 	var one: Dictionary = _drawn[id]
 	one.build = build
@@ -114,6 +122,86 @@ func change(id: int) -> void:
 		one.pop = POP_SECONDS
 	if before.is_empty() or before.get("slots") != build.get("slots"):
 		one.inside.mesh = BuildLook.contents(build.what, build.slots) if build.has("slots") else null
+
+
+# Every drawn build the line from the camera meets, as [id, how far], for those standing within near of where the line
+# comes down between the ground and up. Parts gone thin around someone hidden are seen through.
+func met_along(from: Vector3, towards: Vector3, up: float, near: float) -> Array:
+	var met := []
+	if towards.y >= 0.0:
+		return met
+	var low := from - towards * from.y / towards.y
+	var high := from - towards * (from.y - up) / towards.y
+	var ids := {}
+	var steps := ceili(Vector2(high.x - low.x, high.z - low.z).length() / 0.5) + 1
+	var reach := ceili(near)
+	for i in steps + 1:
+		var on := low.lerp(high, float(i) / steps)
+		var cell := Vector2i(floori(on.x), floori(on.z))
+		for x in range(-reach, reach + 1):
+			for y in range(-reach, reach + 1):
+				for id in _cells.get(cell + Vector2i(x, y), {}):
+					ids[id] = true
+	for id in ids:
+		var far := hit(id, from, towards)
+		if far < INF:
+			met.append([id, far])
+	return met
+
+
+# How far along the line from the camera it first meets this build as drawn, goods and stakes too, or INF.
+func hit(id: int, from: Vector3, towards: Vector3) -> float:
+	if not _drawn.has(id) or not _drawn[id].node.is_visible_in_tree():
+		return INF
+	var one: Dictionary = _drawn[id]
+	var best := INF
+	for part in [one.shape, one.inside, one.stakes]:
+		if not part is MeshInstance3D or part.mesh == null or not part.is_visible_in_tree():
+			continue
+		# The mesh keeps these itself, until it changes.
+		var triangles: TriangleMesh = part.mesh.generate_triangle_mesh()
+		if triangles == null:
+			continue
+		var into: Transform3D = part.global_transform.affine_inverse()
+		var met := triangles.intersect_ray(into * from, into.basis * towards)
+		if met.is_empty():
+			continue
+		var spot: Vector3 = part.global_transform * (met.position as Vector3)
+		if not is_thin_at(spot, -towards.normalized()):
+			best = minf(best, spot.distance_to(from))
+	# Gravel's painted on the ground, so it's wherever the line comes down on its tile.
+	if one.build.what == "gravel_path":
+		var ground := from - towards * from.y / towards.y
+		if Rect2(Plot.area(one.build)).has_point(Vector2(ground.x, ground.z)):
+			best = minf(best, ground.distance_to(from))
+	return best
+
+
+# Whether this spot's mostly gone, because it would hide someone. The same as gone_around() in thin.gdshaderinc.
+static func is_thin_at(spot: Vector3, to_camera: Vector3) -> bool:
+	var gone := 0.0
+	for hidden: Vector4 in Blocks.thin:
+		var from_them := spot - Vector3(hidden.x, hidden.y, hidden.z)
+		var nearer := from_them.dot(to_camera)
+		var far := (from_them - to_camera * nearer).length()
+		gone = maxf(gone, hidden.w * smoothstep(0.2, 0.5, nearer) * (1.0 - smoothstep(THIN_CLEAR, THIN_WHOLE, far)))
+	return gone * smoothstep(0.12, 0.4, spot.y) > 0.5
+
+
+func on_cell(cell: Vector2i) -> Array:
+	return _cells.get(cell, {}).keys()
+
+
+func _index(id: int, build: Dictionary, is_in: bool) -> void:
+	for cell in Plot.cells(Plot.area(build)):
+		if is_in:
+			if not _cells.has(cell):
+				_cells[cell] = {}
+			_cells[cell][id] = true
+		elif _cells.has(cell):
+			_cells[cell].erase(id)
+			if _cells[cell].is_empty():
+				_cells.erase(cell)
 
 
 # What each sign says: what's for sale, what's sold out and whether we're open.

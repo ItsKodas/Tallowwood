@@ -28,6 +28,9 @@ one you've got.
 - With your hammer out, right click anything you've built to move it, apart from floors, walls and doors. It keeps what's in
   it and whatever it was doing. The build menu can stay open while you do.
 - X takes things down.
+- Clicking picks exactly what's drawn under the mouse. A path, floor tile or patch of grass beside something is never
+  mistaken for it, the front of two things in a line is the one you get, and tall things like lantern posts can be
+  clicked by their tops. Whatever's gone see-through around someone can be clicked through.
 - Sit on benches: click one, or press E beside it. Walk to get up.
 - New log benches and stump seats, for around a campfire.
 - Benches, campfires, lanterns and flower boxes can go anywhere, at any angle. Hold R and slide the

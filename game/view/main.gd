@@ -90,6 +90,9 @@ func _ready() -> void:
 	theme = PlainLook.theme()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hands = Hands.new(folks, screen, _wild, _houses)
+	hands.line_of = screen.line_through
+	hands.stands_on = _builds.on_cell
+	hands.meets = func(from: Vector3, towards: Vector3) -> Array: return _builds.met_along(from, towards, Hands.PICKS_UP_TO, Hands.PICKS_NEAR)
 	var land := Land.new()
 	_builds.paths_changed.connect(land.show_paths)
 	for part in [land, _wild, _fields, _builds, _houses, _wishes, _highway, _sky, folks, hands]:

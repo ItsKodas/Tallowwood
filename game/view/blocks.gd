@@ -6,6 +6,8 @@ extends RefCounted
 
 # Materials and meshes that many things share, by name. Main empties it on the way out.
 static var kept := {}
+# Who's hidden, as go_thin() was last told: [Vector4(middle, how hidden)].
+static var thin := []
 
 const VIVID := 0.62
 const PEOPLE_LIFT := 0.24
@@ -137,6 +139,7 @@ static func picked() -> ShaderMaterial:
 
 # people are who something hides: the middle of each, and how hidden they are. See thin.gdshaderinc.
 static func go_thin(people: Array) -> void:
+	thin = people.duplicate()
 	var hidden := PackedVector4Array(people)
 	hidden.resize(Session.MOST_PLAYERS)
 	for material in [matte(), falling(), falling(true), vivid(), picked(), wild(), roof(), eaves(), glass(), glass(true), glass(true, true)] + WildLook.THINS.keys().map(tree):

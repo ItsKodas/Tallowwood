@@ -38,6 +38,12 @@ const HEIGHTS := {"gum": 3.6, "wattle": 1.9, "boulder": 0.9, "bush": 0.7, "sapli
 const BUILD_HEIGHT := 0.9
 # How much nearer the pointer a path has to be than what's on it.
 const UNDER_THINGS := 0.2
+# How far off a build's picture the pointer can be and still pick it, in tiles, and at least this many pixels.
+const PICTURE_GRACE := 0.08
+const LEAST_GRACE := 3.0
+# Nothing's taller than this, or reaches further than this many cells off its own.
+const PICKS_UP_TO := 3.0
+const PICKS_NEAR := 1.0
 # Corners go this much further out than something that isn't lined up with the tiles.
 const ROUND_IT := 0.2
 # Spinning something that can go anywhere, with R held, goes this many degrees at a time. Every 45 it catches, and takes this
@@ -96,6 +102,15 @@ var cursor := Cursors.ARROW
 var drafting: Drafting
 # Where the pointer is on the ground: the 3D view's, or the map's while I'm building from it.
 var ground_under: Callable
+# What the line through each place was found to meet this frame: {pointer: [[id, far, is_ground]]}.
+var _hits := {}
+var _hits_frame := -1
+# From the view: the line from the camera through a place in the window, [from, towards], or [] with no view.
+var line_of := func(_pointer: Vector2) -> Array: return []
+# From the view: every build such a line meets as drawn, near where it comes down: [[id, how far]].
+var meets := func(_from: Vector3, _towards: Vector3) -> Array: return []
+# From the view: every drawn build standing on a cell.
+var stands_on := func(_cell: Vector2i) -> Array: return []
 # While it's set, whatever I place is a plan, from any distance.
 var is_on_map := false
 
@@ -799,8 +814,24 @@ func why_not_start(id: int, has := {}) -> String:
 
 
 # The planned build under the pointer, or 0.
+# In the world a plan is only where it's marked out, so a tile beside one is never taken for it.
 func wish_at_pointer() -> int:
-	return _build_at_pointer(func(_build): return true, Session.state.wanted)
+	if is_on_map:
+		return _build_at_pointer(func(_build): return true, Session.state.wanted)
+	var cell := Vector2i(_ground(_pointer).floor())
+	# Something standing in front hides the ground behind it, though not a pile the plan's waiting on, or what's on the plan.
+	var met: Variant = _met_along(_pointer)
+	if met != null and met.any(func(one): return one[2] == 0 and _hides_ground(one[0], cell)):
+		return 0
+	for id in Session.state.wanted:
+		if Plot.area(Session.state.wanted[id]).has_point(cell) and _houses.can_point_at(cell):
+			return id
+	return 0
+
+
+func _hides_ground(id: int, cell: Vector2i) -> bool:
+	var build: Dictionary = Session.state.builds.get(id, {})
+	return not build.is_empty() and not Things.is_loose(build.what) and not Plot.area(build).has_point(cell)
 
 
 # The piece of a building under the pointer, or null: the closest wall to the camera, or else the floor there. A see-through wall
@@ -1487,6 +1518,10 @@ func _clear_soil() -> void:
 
 
 func _build_at_pointer(is_wanted: Callable, among: Dictionary = Session.state.builds) -> int:
+	if not is_on_map and is_same(among, Session.state.builds):
+		var seen := _build_seen_at_pointer(is_wanted)
+		if seen >= 0:
+			return seen
 	var ground := _ground(_pointer)
 	var cell := Vector2i(ground.floor())
 	var best := 0
@@ -1503,6 +1538,69 @@ func _build_at_pointer(is_wanted: Callable, among: Dictionary = Session.state.bu
 			nearest = off
 			best = id
 	return best
+
+
+# The build drawn under the pointer: the first the line from the camera meets, so a tile beside something is never mistaken
+# for it, and what's in front stands in the way of what's behind. Paths only if nothing standing is met. Missing
+# everything, a few pixels' grace, then whatever stands on the ground there. 0 if there's nothing, or -1 with no view.
+func _build_seen_at_pointer(is_wanted: Callable) -> int:
+	var seen := _build_on_line(is_wanted, _pointer)
+	# Something unwanted in the way is still in the way.
+	if seen != 0 or not _met_along(_pointer).is_empty():
+		return seen
+	var grace := maxf(PICTURE_GRACE * _screen.unit(), LEAST_GRACE)
+	for nudge in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		seen = _build_on_line(is_wanted, _pointer + nudge * grace)
+		if seen != 0:
+			return seen
+	var cell := Vector2i(_ground(_pointer).floor())
+	var best := [0, 0]
+	for id in stands_on.call(cell):
+		var build: Dictionary = Session.state.builds.get(id, {})
+		if not build.is_empty() and is_wanted.call(build) and _houses.can_point_at(cell):
+			best[1 if Things.BUILDS[build.what].in == "Ground" else 0] = id
+	return best[0] if best[0] != 0 else best[1]
+
+
+func _build_on_line(is_wanted: Callable, pointer: Vector2) -> int:
+	var met: Variant = _met_along(pointer)
+	if met == null:
+		return -1
+	# Whatever's standing nearest is all that can be meant; behind it can't be seen.
+	var standing := [0, INF]
+	var path := [0, INF]
+	for one: Array in met:
+		var build: Dictionary = Session.state.builds.get(one[0], {})
+		if build.is_empty():
+			continue
+		if one[2] == 0:
+			if one[1] < standing[1]:
+				standing = [one[0], one[1]]
+		elif one[1] < path[1] and is_wanted.call(build):
+			path = [one[0], one[1]]
+	if standing[0] != 0:
+		return standing[0] if is_wanted.call(Session.state.builds[standing[0]]) else 0
+	return path[0]
+
+
+# Every build the line from the camera through here meets, as [id, how far, 1 if it's a path], or null with no view.
+# Worked out once a frame for each place, because it's asked for several times.
+func _met_along(pointer: Vector2) -> Variant:
+	if _hits_frame != Engine.get_process_frames():
+		_hits_frame = Engine.get_process_frames()
+		_hits.clear()
+	if _hits.has(pointer):
+		return _hits[pointer]
+	var line: Array = line_of.call(pointer)
+	if line.is_empty():
+		return null
+	var met := []
+	for one: Array in meets.call(line[0], line[1]):
+		var build: Dictionary = Session.state.builds.get(one[0], {})
+		if not build.is_empty() and _houses.can_point_at(Vector2i(Plot.middle_of(build).floor())):
+			met.append([one[0], one[1], 1 if Things.BUILDS[build.what].in == "Ground" else 0])
+	_hits[pointer] = met
+	return met
 
 
 # Not the same thing over and over while the button's held.
