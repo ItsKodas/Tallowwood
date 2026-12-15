@@ -27,7 +27,7 @@ func _init(view: TitleView, can_load: bool) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_add("New", chosen.emit.bind(Opening.NEW), "Start on fresh land")
 	_add("Load", chosen.emit.bind(Opening.LOAD), "Carry on with saved land" if can_load else NOTHING_SAVED)
-	_add("Co-op", chosen.emit.bind(Opening.COOP), "Host for your friends, or join them")
+	_add("Co-op", chosen.emit.bind(Opening.COOP), "Host for your friends, or join a friend's game")
 	_exit = SignButton.new("Exit", exit_pressed.emit, SignButton.SMALL)
 	_exit.tooltip_text = "Close the game"
 	add_child(_exit)

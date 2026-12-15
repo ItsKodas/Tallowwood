@@ -45,7 +45,7 @@ const SAVE_START := "land_"
 const SAVE_END := ".save"
 const FACING_CAMERA := -PI / 4.0
 
-const CANT_REACH := "Can't reach them."
+const CANT_REACH := "Can't reach the host."
 const OLD_VERSION := "You've got an older version. Ask for the new zip."
 const FULL := "There's no room. Ten is the most."
 const SAME_PC := "This PC is already hosting."

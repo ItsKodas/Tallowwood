@@ -94,3 +94,13 @@ func test_a_menu_board_belongs_to_the_nearest_counter(t):
 	var far := put("menu_board", Vector2i(35, 7), {"menu": ["fruit_cup"], "is_open": true})
 	t.eq(Dishes.counter_for(land.state, land.state.builds[far]), 0, "too far from any")
 	t.eq(Dishes.menu_at(land.state, counter), ["garden_salad"], "")
+
+
+func test_no_customers_through_a_wall(t):
+	kitchen()
+	var edge := Edges.between(Vector2i(23, 8), Vector2i(23, 7))
+	t.eq(Dishes.queue_spots(land.state.builds[counter])[0].floor(), Vector2(23, 7), "the queue starts just in front")
+	land.change({"do": "piece", "at": edge, "piece": {"what": "timber_wall", "drew": SAM, "built": SAM}})
+	t.ok(not Dishes.has_open_front(land.state, land.state.builds[counter]), "a wall's in the way")
+	land.change({"do": "piece", "at": edge, "piece": {"what": "serving_window", "drew": SAM, "built": SAM}})
+	t.ok(Dishes.has_open_front(land.state, land.state.builds[counter]), "a serving window isn't")

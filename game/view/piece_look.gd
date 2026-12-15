@@ -203,4 +203,11 @@ static func door_joins(edge: Vector2i, at: Callable) -> int:
 # Which of the windows beside this one it joins up with. at is a function that gives what's at an edge, or "".
 static func joins(edge: Vector2i, at: Callable) -> int:
 	var along := Vector2i(0, -2) if edge.x & 1 == 0 else Vector2i(2, 0)
-	return (1 if at.call(edge - along).ends_with("_window") else 0) + (2 if at.call(edge + along).ends_with("_window") else 0)
+	var is_hatch := what_at_is_hatch(at.call(edge))
+	var joins_up := func(other: String): return other.ends_with("_window") and what_at_is_hatch(other) == is_hatch
+	return (1 if joins_up.call(at.call(edge - along)) else 0) + (2 if joins_up.call(at.call(edge + along)) else 0)
+
+
+# Serving windows only join up with each other, since their shelf is higher than a window's.
+static func what_at_is_hatch(what: String) -> bool:
+	return what == "serving_window"

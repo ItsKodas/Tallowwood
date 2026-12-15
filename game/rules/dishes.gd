@@ -65,6 +65,16 @@ static func behind(counter: Dictionary) -> Vector2:
 	return Plot.middle_of(counter) - Vector2.from_angle(Plot.angle_of(counter) - PI / 2.0) * 0.85
 
 
+# Nothing between the counter and its queue but open air or a serving window. Not a wall, and not a door.
+static func has_open_front(state: Dictionary, counter: Dictionary) -> bool:
+	var inside := Vector2i(Plot.middle_of(counter).floor())
+	var outside := Vector2i(queue_spots(counter)[0].floor())
+	if (outside - inside).length_squared() != 1:
+		return true
+	var wall: Dictionary = state.get("walls", {}).get(Edges.between(inside, outside), {})
+	return wall.is_empty() or wall.what == "serving_window"
+
+
 static func is_behind(counter: Dictionary, spot: Vector2) -> bool:
 	return spot.distance_to(behind(counter)) < 0.6
 

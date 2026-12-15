@@ -44,6 +44,7 @@ func _init() -> void:
 func show_for(build: Dictionary, blocked: Obstacles, seconds := 0.0) -> void:
 	_left = seconds
 	var is_counter: bool = build.what == "counter"
+	var front_shut := is_counter and not Dishes.has_open_front(Session.state, build)
 	var access := _counter_marks(build) if is_counter else Plot.access(build)
 	visible = not access.is_empty()
 	var shut := {}
@@ -51,7 +52,9 @@ func show_for(build: Dictionary, blocked: Obstacles, seconds := 0.0) -> void:
 		# A counter's customers can be served through a serving window.
 		if not Plot.can_walk_on(cell) or blocked.is_taken(cell) or not is_counter and blocked.edges.has(Edges.between(cell, Plot.next_to(build, cell))):
 			shut[cell] = true
-	var now := [build.what, build.cell, build.turn, build.get("is_private", false), shut]
+		elif front_shut and access[cell] == Things.ANYONE:
+			shut[cell] = true
+	var now := [build.what, build.cell, build.turn, build.get("at"), build.get("angle"), build.get("is_private", false), shut]
 	if now == _shown:
 		return
 	_shown = now
@@ -148,6 +151,8 @@ static func _add(tool: SurfaceTool, box: Rect2, color: Color) -> void:
 
 # What the colors mean, for whatever this is. "" if nobody uses it.
 static func words(build: Dictionary) -> String:
+	if build.what == "counter":
+		return "Customers line up on the green, and you serve from the blue"
 	var sides := Things.sides_of(build)
 	if sides.is_empty():
 		return ""

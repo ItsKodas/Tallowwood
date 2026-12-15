@@ -218,7 +218,7 @@ func _open_counters() -> Dictionary:
 	var state := _home().state
 	var out := {}
 	for id in state.builds:
-		if state.builds[id].what == "counter" and state.builds[id].left <= 0:
+		if state.builds[id].what == "counter" and state.builds[id].left <= 0 and Dishes.has_open_front(state, state.builds[id]):
 			var menu := Dishes.menu_at(state, id)
 			if not menu.is_empty():
 				out[id] = menu
@@ -322,7 +322,7 @@ func _queues(seconds: float) -> void:
 			front.ordered = wanted[_luck.randi() % wanted.size()]
 			home.set_build(counter, {"ticket": {"id": front.id, "dish": front.ordered}, "served_by": ""})
 			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and Dishes.is_behind(build, home.spot_of(one))) \
-				or home.staff.walkers.any(func(one): return Dishes.is_behind(build, one.at)) and _has_nearby(build, front.ordered)
+				or (home.staff.walkers.any(func(one): return Dishes.is_behind(build, one.at)) and _has_nearby(build, front.ordered))
 			if not is_served:
 				home.change({"do": "bell", "id": counter, "at": Plot.middle_of(build)})
 
@@ -330,6 +330,8 @@ func _queues(seconds: float) -> void:
 # Whether staff could fetch this for the counter. If not, the bell rings for one of us.
 func _has_nearby(counter: Dictionary, dish: String) -> bool:
 	var state := _home().state
+	if _home().staff.walkers.any(func(one): return one.carries == dish):
+		return true
 	return state.builds.values().any(func(build): return build.what == "fridge" and Bag.count(build.slots, dish) > 0 and Plot.middle_of(build).distance_to(Plot.middle_of(counter)) < Staff.LOOKS_WITHIN)
 
 
@@ -758,6 +760,7 @@ func _check_seat(shopper: Dictionary) -> void:
 	if not is_gone and not is_ours:
 		return
 	var was_sitting: bool = shopper.doing == "sitting"
+	_chat_gone(shopper)
 	shopper.seat = {}
 	shopper.doing = "up"
 	if was_sitting:
@@ -869,10 +872,7 @@ func _get_up(shopper: Dictionary) -> void:
 	var state := _home().state
 	shopper.seat = {}
 	shopper.doing = "up"
-	# Off they go, so whoever was chatting knows.
-	if shopper.get("chatting", "") != "":
-		_home().change({"do": "chat_gone", "by": shopper.chatting, "id": shopper.id})
-		shopper.chatting = ""
+	_chat_gone(shopper)
 	# They've eaten it.
 	if shopper.get("eats", false):
 		shopper.carries = ""
@@ -948,11 +948,19 @@ func _car_of(shopper: Dictionary) -> Dictionary:
 
 # Whatever's been built in the way since, they get back to their car.
 func _head_back(shopper: Dictionary) -> void:
+	_chat_gone(shopper)
 	shopper.doing = "back"
 	var door := Vector2i(_door_of(_car_of(shopper)).floor())
 	var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {door: true}, _home().in_the_way())
 	shopper.way = [door] if way == null else way
 	shopper.is_stuck = way == null
+
+
+# Off they go, so whoever was chatting with them knows.
+func _chat_gone(shopper: Dictionary) -> void:
+	if shopper.get("chatting", "") != "":
+		_home().change({"do": "chat_gone", "by": shopper.chatting, "id": shopper.id})
+		shopper.chatting = ""
 
 
 # Storage has gone somewhere else, so whoever's on the way to it goes there instead.
