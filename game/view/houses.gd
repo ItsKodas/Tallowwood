@@ -239,7 +239,9 @@ func _bounce(daylight: Dictionary) -> Color:
 	var out := Color.BLACK
 	for one in _openings:
 		var open: float = _doors[one.edge].open if _doors.has(one.edge) else 1.0
-		out += (daylight.color * maxf(daylight.towards.dot(one.out), 0.0) * SUN_IN + daylight.sky * SKY_IN) * open
+		# A serving window's shaded, so only its sky counts.
+		var sun_in := 0.0 if _state.walls.get(one.edge, {}).get("what", "") == "serving_window" else SUN_IN
+		out += (daylight.color * maxf(daylight.towards.dot(one.out), 0.0) * sun_in + daylight.sky * SKY_IN) * open
 	out *= 1.0 / sqrt(_opened.size() + 1.0)
 	return out * minf(1.0, BRIGHTEST / maxf(maxf(out.r, maxf(out.g, out.b)), 0.001))
 
