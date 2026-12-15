@@ -1,0 +1,139 @@
+extends "res://tests/kitchen_land.gd"
+
+# The phone's rules on the host: swapping numbers, ringing people back and offering them work.
+
+
+func drive_all(seconds: float) -> void:
+	for i in int(seconds / 0.05):
+		land.traffic.step(0.05)
+		land.kitchen.step(0.05)
+		land.staff.step(0.05)
+
+
+# A kitchen with a REST AREA sign and a bench, and someone sitting on it. Sam and Jo are both beside them.
+func sat_visitor() -> Dictionary:
+	kitchen([SAM, JO])
+	land.state.hour = 21.0
+	land._spots[SAM] = Plot.START_SPOTS[0]
+	var sign := build(SAM, "sign", Vector2i(20, 1))
+	land.request(SAM, "rest_board", {"id": sign, "is_up": true})
+	build(SAM, "bench", Vector2i(22, 6))
+	build(SAM, "campfire", Vector2i(22, 8))
+	land.traffic.add(true, "car").rests = true
+	for i in 200:
+		drive(0.5)
+		if land.traffic.shoppers.any(func(one): return one.doing == "sitting"):
+			break
+	var one: Dictionary = land.traffic.shoppers.filter(func(one): return one.doing == "sitting")[0]
+	land._spots[SAM] = one.at + Vector2(1.0, 0.5)
+	land._spots[JO] = one.at + Vector2(-1.0, 0.5)
+	return one
+
+
+func last_chat() -> Dictionary:
+	return land._changes.filter(func(change): return change.do == "chat").back()
+
+
+func offers_swap(chat: Dictionary) -> bool:
+	return chat.lines.back().get("choices", []).any(func(choice): return choice.get("does", "") == "swap")
+
+
+# A traveller nobody has talked to, in the book of name.
+func fill_book(name: String, many: int) -> void:
+	for i in many:
+		land.phone.add_contact(name, 1000 + i, "car", false)
+
+
+func test_a_chat_ends_with_a_swap(t):
+	var one := sat_visitor()
+	land._changes.clear()
+	t.eq(land.request(SAM, "chat", {"id": one.id}), "", "")
+	t.ok(offers_swap(last_chat()), "the last thing I can say is to ask for a number")
+	t.eq(land.request(SAM, "swap_numbers", {"id": one.id}), "", "")
+	t.eq(land.state.contacts[SAM], {one.id: {"kind": land.traffic._car_of(one).kind, "day": land.state.day}}, "in my phone, with what they drive")
+
+
+func test_only_the_chatter_gets_it(t):
+	var one := sat_visitor()
+	land.request(SAM, "chat", {"id": one.id})
+	t.eq(land.request(JO, "swap_numbers", {"id": one.id}), Phone.NOT_TALKING, "Jo was only listening")
+	land.request(SAM, "swap_numbers", {"id": one.id})
+	t.eq(land.state.contacts.get(JO, {}), {}, "")
+
+
+func test_one_new_number_a_day(t):
+	var one := sat_visitor()
+	land.request(SAM, "chat", {"id": one.id})
+	land.request(SAM, "swap_numbers", {"id": one.id})
+	land.request(SAM, "chat_over", {"id": one.id})
+	land.state.contacts[SAM].erase(one.id)
+	land._changes.clear()
+	land.request(SAM, "chat", {"id": one.id})
+	t.ok(not offers_swap(last_chat()), "no swap the second time today")
+	t.eq(land.request(SAM, "swap_numbers", {"id": one.id}), Phone.ONE_A_DAY, "")
+	t.ok(Phone.can_swap(land.state, JO, one.id), "Jo still can")
+
+
+func test_twelve_at_most(t):
+	var one := sat_visitor()
+	fill_book(SAM, Phone.MOST_CONTACTS)
+	land._changes.clear()
+	land.request(SAM, "chat", {"id": one.id})
+	t.ok(not offers_swap(last_chat()), "")
+	t.eq(land.request(SAM, "swap_numbers", {"id": one.id}), Phone.FULL, "")
+	t.eq(Phone.MOST_CONTACTS, 12, "")
+
+
+func test_a_new_day_clears_the_limits(t):
+	var one := sat_visitor()
+	land.request(SAM, "chat", {"id": one.id})
+	land.request(SAM, "swap_numbers", {"id": one.id})
+	land.state.contacts[SAM].erase(one.id)
+	land.state.day += 1
+	t.ok(Phone.can_swap(land.state, SAM, one.id), "")
+	t.eq(land.request(SAM, "swap_numbers", {"id": one.id}), "", "still talking, a new day")
+
+
+func applicant() -> Dictionary:
+	land.staff._until_applicant = 0.0
+	for i in 600:
+		drive_all(0.5)
+		if not land.state.get("applicant", {}).is_empty():
+			return land.state.applicant
+	return {}
+
+
+func test_hiring_adds_a_contact(t):
+	var one := sat_visitor()
+	land.request(SAM, "chat", {"id": one.id})
+	land.request(SAM, "swap_numbers", {"id": one.id})
+	land.request(SAM, "chat_over", {"id": one.id})
+	land.state.hour = 12.0
+	put("help_wanted", Vector2i(18, 7))
+	var app := applicant()
+	land._spots[SAM] = land.traffic.shopper(app.id).at
+	t.eq(land.request(SAM, "hire", {"id": app.id}), "", "")
+	t.ok(land.state.contacts[SAM].has(app.id), "whoever I hire is in my phone, as well as today's number")
+	t.eq(land.state.contacts.get(JO, {}), {}, "not in Jo's")
+
+
+func test_dropping_a_contact(t):
+	start()
+	fill_book(SAM, 2)
+	t.eq(land.request(SAM, "drop_contact", {"id": 1000}), "", "")
+	t.eq(land.state.contacts[SAM].keys(), [1001], "")
+	t.eq(land.request(SAM, "drop_contact", {"id": 5}), Phone.NOT_A_CONTACT, "")
+
+
+func test_old_and_bad_saves_load(t):
+	var old := Homestead.start(7).state
+	old.erase("contacts")
+	old.erase("phone")
+	var land_back := Homestead.new(old, {})
+	t.eq([land_back.state.contacts, Phone.today(land_back.state).rang], [{}, {}], "an old save starts with empty phones")
+	var bad := Homestead.start(7).state
+	bad.contacts = {SAM: {"x": {"kind": "car", "day": 1}, 4: {"day": 1}, 5: {"kind": "car", "day": 2}}, JO: "junk", 3: {}}
+	bad.phone = "junk"
+	land_back = Homestead.new(bad, {})
+	t.eq(land_back.state.contacts, {SAM: {5: {"kind": "car", "day": 2}}}, "only good ones are kept")
+	t.eq(Phone.today(land_back.state).swapped, {}, "")

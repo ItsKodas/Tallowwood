@@ -410,7 +410,7 @@ func chat(name: String, id: int) -> String:
 	shopper.chatting = name
 	# They don't leave while someone's talking to them, for a good while anyway.
 	shopper.wait = maxf(shopper.wait, RestTalk.LONGEST_CHAT)
-	home.change({"do": "chat", "by": name, "id": id, "lines": said.lines, "topic": said.topic, "near": near, "is_back": is_back,
+	home.change({"do": "chat", "by": name, "id": id, "lines": home.phone.with_swap(name, id, said.lines), "topic": said.topic, "near": near, "is_back": is_back,
 		"regular": {"topic": said.topic, "day": home.state.day, "kind": kind, "heard_by": near} if not is_back and RestTalk.goes_on(said.topic) else {}})
 	return ""
 

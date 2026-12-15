@@ -432,6 +432,9 @@ func hire(by: String, id: int) -> String:
 	var start := floori(state.hour)
 	home.change({"do": "staff", "name": name, "by": by, "is_new": true, "staff": {"look": id, "job": job, "post": posts[0] if not posts.is_empty() else 0, "start": start, "end": (start + LONGEST) % 24, "worked": 0.0}})
 	home.change({"do": "applicant", "applicant": {}})
+	# Whoever hired them has their number now.
+	if Phone.book_of(state, by).size() < Phone.MOST_CONTACTS:
+		home.phone.add_contact(by, id, home.traffic._car_of(shopper).get("kind", "car"), false)
 	# They get started straight away, and their car stays where it is.
 	home.traffic.take_on(shopper, name)
 	walkers.append({"name": name, "id": id, "at": shopper.at, "facing": shopper.facing, "way": [], "doing": "to_post", "carries": "", "wait": 0.8, "seen": 0})
