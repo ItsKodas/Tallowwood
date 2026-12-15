@@ -66,6 +66,7 @@ static func _make_handful(item: String, count: int) -> Mesh:
 	var piece := Vector3(0.13, 0.13, 0.13)
 	var is_deep := false
 	var most := 3
+	var is_one_row := false
 	match item:
 		"wood", "sticks":
 			piece = Vector3(0.44, 0.11, 0.11) if item == "wood" else Vector3(0.44, 0.06, 0.07)
@@ -80,16 +81,22 @@ static func _make_handful(item: String, count: int) -> Mesh:
 		"glass":
 			piece = Vector3(0.36, 0.22, 0.035)
 			is_deep = true
-			most = MOST_HELD
+			is_one_row = true
 		"flowers":
 			piece = Vector3(0.07, 0.24, 0.07)
-			most = MOST_HELD
+			is_one_row = true
+		"pumpkins", "pineapples", "lettuces":
+			piece = Vector3(0.19, 0.17, 0.19)
+			most = 2
+			many = mini(many, 4)
 		_:
+			# A stack of plates, no higher than the chest.
 			if Dishes.is_dish(item):
 				piece = Vector3(0.22, 0.08, 0.22)
 				most = 1
+				many = mini(many, 3)
 	var number := 0
-	var rows := held_rows(many, most)
+	var rows := [many] if is_one_row else held_rows(many, most)
 	var middle: float = BACK + (rows.max() * piece.z if is_deep else piece.z) / 2.0
 	for row in rows.size():
 		var wide: int = rows[row]

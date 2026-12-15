@@ -20,17 +20,11 @@ var rests := false:
 		if rests != value:
 			rests = value
 			_set_updating()
-# The map covers it, so it isn't drawn. Apart from holds, so turning the camera can't undo it.
+# The map covers it, so it isn't drawn. Apart from rests, so nothing else can undo it.
 var is_covered := false:
 	set(value):
 		if is_covered != value:
 			is_covered = value
-			_set_updating()
-# The last picture stays up while this is true, as the world isn't drawn. For the moment before the camera turns.
-var holds := false:
-	set(value):
-		if holds != value:
-			holds = value
 			_set_updating()
 
 # The walls in front of the room I'm in, in a world of their own, and the picture of them.
@@ -85,23 +79,28 @@ func _ready() -> void:
 
 
 func _set_updating() -> void:
-	world.render_target_update_mode = SubViewport.UPDATE_DISABLED if rests or holds or is_covered else SubViewport.UPDATE_ALWAYS
+	world.render_target_update_mode = SubViewport.UPDATE_DISABLED if rests or is_covered else SubViewport.UPDATE_ALWAYS
 
 
 # Which way the camera looks, in quarter turns about the vertical. It's only this PC's view: nothing in the world turns.
 func turn_to(turn: int) -> void:
 	Iso.turn = posmod(turn, 4)
-	_camera.basis = Iso.camera_basis()
-	_walls_camera.basis = _camera.basis
-	# For what goes thin or is cut away in front of me. See thin.gdshaderinc.
-	RenderingServer.global_shader_parameter_set("to_camera", _camera.basis.z)
+	glide(Iso.turn)
 	if is_inside_tree():
 		_fit()
 
 
+# The camera partway round, in quarter turns, while everything else stays at Iso.turn. turn_to finishes it.
+func glide(turns: float) -> void:
+	_camera.basis = Iso.camera_basis_at(turns)
+	_walls_camera.basis = _camera.basis
+	# For what goes thin or is cut away in front of me. See thin.gdshaderinc.
+	RenderingServer.global_shader_parameter_set("to_camera", _camera.basis.z)
+
+
 # Once a frame, with the spot to have in the middle.
 func look_at_spot(spot: Vector3) -> void:
-	var snapped := Iso.snap(spot, _each_unit)
+	var snapped := Iso.snap(spot, _each_unit, _camera.basis)
 	_left_over = snapped.left_over
 	_camera.position = snapped.at + _camera.basis.z * CAMERA_AWAY
 	_walls_camera.position = _camera.position

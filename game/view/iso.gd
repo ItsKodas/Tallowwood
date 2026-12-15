@@ -29,7 +29,12 @@ static func _angle(at_turn: int) -> float:
 
 
 static func camera_basis(at_turn := -1) -> Basis:
-	var ahead := up(at_turn)
+	return camera_basis_at(turn if at_turn < 0 else at_turn)
+
+
+# Partway round, while the camera glides from one turn to the next.
+static func camera_basis_at(turns: float) -> Basis:
+	var ahead := UP.rotated(turns * PI / 2.0)
 	return Basis.looking_at(Vector3(ahead.x * cos(SLOPE), -sin(SLOPE), ahead.y * cos(SLOPE)))
 
 
@@ -62,8 +67,7 @@ static func pixels_per_unit(screen_height: int, view_height := VIEW_HEIGHT) -> f
 
 
 # The nearest place the camera can look at without anything shimmering, and what's left over, in pixels right and down.
-static func snap(spot: Vector3, each_unit: float) -> Dictionary:
-	var camera := camera_basis()
+static func snap(spot: Vector3, each_unit: float, camera := camera_basis()) -> Dictionary:
 	var seen := camera.inverse() * spot * each_unit
 	var whole := Vector3(roundf(seen.x), roundf(seen.y), seen.z)
 	return {"at": camera * (whole / each_unit), "left_over": Vector2(seen.x - whole.x, whole.y - seen.y)}

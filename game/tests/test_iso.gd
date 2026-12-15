@@ -9,6 +9,13 @@ func test_turn_zero_is_unchanged(t):
 	t.ok(Iso.right().is_equal_approx(Iso.RIGHT) and Iso.up().is_equal_approx(Iso.UP), "same directions")
 
 
+func test_partway_meets_the_whole_turns(t):
+	for turn in 4:
+		t.ok(Iso.camera_basis_at(turn).is_equal_approx(Iso.camera_basis(turn)), "turn %d" % turn)
+	var half := Iso.camera_basis_at(0.5)
+	t.ok(half.z.y > 0.0 and is_equal_approx(half.z.dot(Vector3.UP), Iso.camera_basis(0).z.dot(Vector3.UP)), "the same slope halfway")
+
+
 func test_four_turns_come_back(t):
 	for turn in 4:
 		t.ok(absf(Iso.up(turn).dot(Iso.up((turn + 1) % 4))) < 0.0001, "square turn %d" % turn)

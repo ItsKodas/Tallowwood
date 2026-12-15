@@ -108,10 +108,14 @@ func test_armful_rows(t):
 
 # Whatever's held, and however many, it's centred between the hands and no wider than the arms can hold it.
 func test_armfuls_sit_between_the_hands(t):
-	for item in ["wood", "sticks", "planks", "bricks", "stone", "glass", "flowers", "loaves", "radish_seeds", "tomatoes", "garden_salad"]:
+	for item in Things.ITEMS:
+		if Person._is_tool(item) or item == Things.HOE:
+			continue
 		for count in [1, 2, 3, 6, 20]:
 			var box := PersonLook._make_handful(item, count).get_aabb()
 			var middle := box.get_center()
 			t.ok(absf(middle.x) < 0.03, "%s x%d centred across: %.3f" % [item, count, middle.x])
 			t.ok(box.size.x <= 0.52 and box.size.z <= 0.36, "%s x%d fits the arms: %s" % [item, count, box.size])
 			t.ok(box.position.y >= PersonLook.BOTTOM - 0.01, "%s x%d sits on the hands" % [item, count])
+			t.ok(box.size.y > 0.03, "%s x%d can be seen" % [item, count])
+			t.ok(box.end.y <= PersonLook.BOTTOM + 0.42, "%s x%d stays below the face: %.2f" % [item, count, box.end.y])

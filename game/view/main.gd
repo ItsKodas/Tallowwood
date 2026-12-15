@@ -12,8 +12,8 @@ const EYE_HEIGHT := 0.7
 # Any smaller and the character screen doesn't fit.
 const SMALLEST_WINDOW := Vector2i(740, 620)
 const DAWN_SECONDS := 1.6
-# How long the last picture stays up before the camera turns, so the change isn't a flicker.
-const TURN_SECONDS := 0.2
+# How long the camera takes to glide a quarter turn round.
+const TURN_SECONDS := 0.4
 const DARK := Color("17131f")
 
 var screen := PixelScreen.new()
@@ -197,8 +197,7 @@ func _process(delta: float) -> void:
 		_tiredness.step(delta, state.hour, folks.is_asleep())
 	else:
 		hands.let_go()
-	var middle := folks.spot if arrival == null else arrival.eye
-	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
+	_look_at_middle()
 	hud.show_state(state, Session.me, hands.slot, hands.has_hammer_out)
 	hud.line = _what_now()
 	hud.show_shapes(hands.mode, hands.what, hands.drafting.wants())
@@ -1164,22 +1163,35 @@ func turn_camera(by: int) -> void:
 	if _is_turning or _is_drawing_land:
 		return
 	_is_turning = true
-	screen.holds = true
-	await get_tree().create_timer(TURN_SECONDS).timeout
-	# Loading lays everything out for one turn, so it's left alone.
-	if _is_drawing_land:
-		screen.holds = false
-		_is_turning = false
-		return
-	_wanted_turn = posmod(_wanted_turn + by, 4)
+	var was := Iso.turn
+	var gone := 0.0
+	# Everything else that goes by the turn changes halfway, when the view is nearer the new one.
+	while gone < TURN_SECONDS:
+		await get_tree().process_frame
+		# Loading lays everything out for one turn, so it goes back to it.
+		if _is_drawing_land:
+			screen.turn_to(was)
+			_is_turning = false
+			return
+		gone += get_process_delta_time()
+		var much := smoothstep(0.0, 1.0, minf(gone / TURN_SECONDS, 1.0))
+		if much >= 0.5 and Iso.turn == was:
+			Iso.turn = posmod(was + by, 4)
+			_hiding.clear()
+		screen.glide(was + by * much)
+		_look_at_middle()
+	_wanted_turn = posmod(was + by, 4)
 	screen.turn_to(_wanted_turn)
+	_look_at_middle()
+	_hiding.clear()
+	ViewSettings.save_turn(_wanted_turn, settings_path)
+	_is_turning = false
+
+
+func _look_at_middle() -> void:
 	var arrival := around.arrival
 	var middle := folks.spot if arrival == null else arrival.eye
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
-	_hiding.clear()
-	ViewSettings.save_turn(_wanted_turn, settings_path)
-	screen.holds = false
-	_is_turning = false
 
 
 # Dark once everyone's asleep, then light again in the morning.

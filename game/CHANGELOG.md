@@ -9,7 +9,7 @@ one you've got.
   buildings, walls, doors and floors from there, with R to turn and Shift to place freely, the same as on foot. Right click
   one of your own plans on the map to clear it. Walk over to clear anyone else's. Building, moving and taking things down
   still need you there.
-- The left and right arrows turn the camera a quarter turn, and it stays turned next time. The arrows don't walk any more.
+- The left and right arrows glide the camera round a quarter turn, and it stays turned next time. The arrows don't walk any more.
   WASD does.
 - Plans made from the map can be any distance away.
 - New land starts with a ute dropping you off beside the highway, and then you name the place.
