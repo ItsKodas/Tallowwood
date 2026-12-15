@@ -157,6 +157,7 @@ func _process(delta: float) -> void:
 			_builds.show_signs(state)
 		_builds.lifted = hands.moving
 		_builds.tucked_in = folks.tucked_in()
+		_builds.cooking = Builds.cooked_on(Session.state, _highway.sitting())
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.light.lamps, folks.spot)
 		_highway.step(delta, _sky.light.lamps)
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
@@ -426,7 +427,10 @@ func _on_changed(change: Dictionary) -> void:
 			if change.staff.is_empty():
 				around.news.say("%s isn't working here any more." % change.name, 5.0)
 			elif change.get("is_new", false):
-				around.news.say("%s works here now. Click the Help Wanted sign to set their job and hours." % change.name, 6.0)
+				around.news.say("%s works here now. Click the Help Wanted sign to set the job and hours." % change.name, 6.0)
+		"chat_gone":
+			if change.by == Session.me and _chat_id == change.id:
+				end_talk()
 		"prepping":
 			if change.name == Session.me and change.get("why", "") != "":
 				around.news.say(change.why, 5.0, News.WARNING)
@@ -829,7 +833,7 @@ func _what_now() -> Array:
 			if ticket == null:
 				return [{"words": "Nobody's waiting"}]
 			var has_it: bool = ticket.dish in state.people[Session.me].get("plates", [])
-			return [{"key": "F"}, {"words": "Serve the %s" % Things.ITEMS[ticket.dish].one}] if has_it else [{"words": "They want a %s. It's in the fridge" % Things.ITEMS[ticket.dish].one}]
+			return [{"key": "F"}, {"words": "Serve the %s" % Things.ITEMS[ticket.dish].one}] if has_it else [{"words": "Wants a %s. It's in the fridge" % Things.ITEMS[ticket.dish].one}]
 		if build.what == "donation_box":
 			return [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
 		return [{"key": "F"}, {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]

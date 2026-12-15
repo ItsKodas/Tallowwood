@@ -43,11 +43,13 @@ func _init() -> void:
 # Every frame it's wanted, or for a moment.
 func show_for(build: Dictionary, blocked: Obstacles, seconds := 0.0) -> void:
 	_left = seconds
-	var access := Plot.access(build)
+	var is_counter: bool = build.what == "counter"
+	var access := _counter_marks(build) if is_counter else Plot.access(build)
 	visible = not access.is_empty()
 	var shut := {}
 	for cell in access:
-		if not Plot.can_walk_on(cell) or blocked.is_taken(cell) or blocked.edges.has(Edges.between(cell, Plot.next_to(build, cell))):
+		# A counter's customers can be served through a serving window.
+		if not Plot.can_walk_on(cell) or blocked.is_taken(cell) or not is_counter and blocked.edges.has(Edges.between(cell, Plot.next_to(build, cell))):
 			shut[cell] = true
 	var now := [build.what, build.cell, build.turn, build.get("is_private", false), shut]
 	if now == _shown:
@@ -55,6 +57,15 @@ func show_for(build: Dictionary, blocked: Obstacles, seconds := 0.0) -> void:
 	_shown = now
 	_draw_tiles(access, shut)
 	_draw_arrows(build, access)
+
+
+# Where a counter's queue goes, green, and where whoever serves stands, blue.
+static func _counter_marks(build: Dictionary) -> Dictionary:
+	var out := {}
+	for spot in Dishes.queue_spots(build):
+		out[Vector2i(spot.floor())] = Things.ANYONE
+	out[Vector2i(Dishes.behind(build).floor())] = Things.US
+	return out
 
 
 func step(seconds: float) -> void:

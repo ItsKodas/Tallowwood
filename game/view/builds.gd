@@ -43,6 +43,16 @@ var sees := func(_at: Vector2, _reach := 0.0) -> bool: return true
 var lifted := 0
 # The beds someone's asleep in, and how long the covers take to come up.
 var tucked_in := []
+# Barbecues someone's cooking on.
+var cooking := []
+var _time := 0.0
+# When birds come to a birdbath, and frogs sit out on a pond.
+const BIRDS_FROM := 6.0
+const BIRDS_TO := 10.0
+const FROGS_FROM := 19.0
+const FROGS_TO := 5.0
+# Visitors this close to a barbecue are cooking on it.
+const COOKS_WITHIN := 3.5
 const TUCKS_IN := 0.5
 
 var _builds := {}
@@ -142,6 +152,25 @@ func step(seconds: float, hour: float, lamps: float, me: Vector2) -> void:
 			one.tucked = move_toward(one.tucked, 1.0 if id in tucked_in else 0.0, seconds / TUCKS_IN)
 			one.covers.visible = one.tucked > 0.0
 			one.covers.scale = Vector3(1.0, 1.0, maxf(smoothstep(0.0, 1.0, one.tucked), 0.01))
+	_time += seconds
+	var is_morning := hour >= BIRDS_FROM and hour < BIRDS_TO
+	var is_night := hour >= FROGS_FROM or hour < FROGS_TO
+	for one in _drawn.values():
+		if one.has("frog"):
+			one.frog.visible = is_night and one.build.left <= 0
+		if one.has("birds"):
+			for i in one.birds.size():
+				var bird: MeshInstance3D = one.birds[i]
+				bird.visible = is_morning and one.build.left <= 0
+				# Hop now and then, and dip down for a drink.
+				var beat: float = _time * 0.7 + i * 2.3
+				var hop := maxf(sin(beat * 2.1), 0.0)
+				bird.position.y = 0.58 + (pow(hop, 8.0) * 0.05)
+				bird.rotation.x = -0.5 * pow(maxf(sin(beat * 0.9), 0.0), 6.0)
+				bird.rotation.y = bird.get_meta("y") + sin(beat * 0.37) * 0.5
+	for id in _drawn:
+		if _drawn[id].has("smoke"):
+			_drawn[id].smoke.emitting = id in cooking and _drawn[id].build.left <= 0
 	for one in _drawn.values():
 		if one.pop > 0.0:
 			one.pop = maxf(one.pop - seconds, 0.0)
@@ -159,6 +188,16 @@ func step(seconds: float, hour: float, lamps: float, me: Vector2) -> void:
 	lit.sort_custom(func(a, b): return _far(a, me) < _far(b, me))
 	for one in lit.slice(0, MOST_LIGHTS):
 		one.light.visible = true
+
+
+# The barbecues with a visitor sitting near.
+static func cooked_on(state: Dictionary, sitters: Array) -> Array:
+	var out := []
+	for id in state.builds:
+		var build: Dictionary = state.builds[id]
+		if build.what == "bbq" and build.left <= 0 and sitters.any(func(at): return at.distance_to(Plot.middle_of(build)) < COOKS_WITHIN):
+			out.append(id)
+	return out
 
 
 static func _far(one: Dictionary, me: Vector2) -> float:
@@ -208,6 +247,30 @@ func _make(build: Dictionary) -> Dictionary:
 	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "light": null, "glow": null, "fires": [], "faces": [], "says": []}
 	if build.what in ["campfire", "lantern", "string_lights"]:
 		_add_light(out)
+	if build.what == "birdbath":
+		out.birds = []
+		for i in 2:
+			var bird := MeshInstance3D.new()
+			bird.mesh = BuildLook.bird(["lorikeet", "miner"][i])
+			var round_it := Vector2.from_angle(i * PI + 0.6) * 0.21
+			bird.position = Vector3(round_it.x, 0.58, round_it.y)
+			bird.rotation.y = atan2(round_it.x, round_it.y)
+			bird.set_meta("y", bird.rotation.y)
+			# A bit bigger than life, or they'd be a few dots.
+			bird.scale = Vector3.ONE * 1.7
+			bird.visible = false
+			node.add_child(bird)
+			out.birds.append(bird)
+	if build.what == "pond":
+		out.frog = MeshInstance3D.new()
+		out.frog.mesh = BuildLook.frog()
+		out.frog.position = Vector3(-0.3, 0.08, -0.2)
+		out.frog.visible = false
+		node.add_child(out.frog)
+	if build.what == "bbq":
+		out.smoke = Sparks.smoke(0.2)
+		out.smoke.position = Vector3.UP * 0.72
+		node.add_child(out.smoke)
 	if Things.BUILDS[build.what].get("is_bed", false):
 		out.covers = MeshInstance3D.new()
 		out.covers.mesh = BuildLook.covers(build.what)

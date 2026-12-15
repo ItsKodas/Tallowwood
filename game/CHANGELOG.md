@@ -79,6 +79,10 @@ one you've got.
 - Put a counter out with a menu board beside it, and hungry drivers pull in, line up and order, mostly around breakfast,
   lunch and tea. Take a plate from the fridge, stand behind the counter and press F to serve. They eat at your best seat,
   or by their car. Nobody waits forever, and the food goes off overnight.
+- A serving window for any wall: put a counter just inside it, facing out, and serve through it. Placing a counter shows
+  where the queue lines up in green and where you stand to serve in blue.
+- Barbecues smoke and sizzle while visitors sit near them. Lorikeets and noisy miners come to the birdbath in the
+  morning, and a frog sits out on the pond at night.
 - Put up a Help Wanted sign, and now and then someone who stops waits by it asking for work. Click them to have a talk, and
   hire them if you like. Two can work here at once.
 - Staff serve at a counter, fetching plates from the fridge, or make whatever's running low on the menu at a prep table,

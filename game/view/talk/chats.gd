@@ -57,12 +57,12 @@ const BY_MOOD := {
 	"laugh": [
 		{"who": ME, "mood": "laugh", "says": "Sorry. It's the caravan. Is it meant to lean like that?"},
 		{"who": "Marg", "mood": "cheeky", "says": "That's my husband's parking, love. The caravan's doing its best."},
-		{"who": "Marg", "mood": "laugh", "says": "Forty-one years, and he still says the ground's crooked!"},
-		{"who": ME, "mood": "happy", "says": "I've got some gravel, if he'd like it straighter."},
-		{"who": "Marg", "mood": "happy", "says": "Give me three. I'll tell him it was his idea."},
+		{"who": "Marg", "mood": "laugh", "says": "Forty-one years, and Kev still says the ground's crooked!"},
+		{"who": ME, "mood": "happy", "says": "I've got some gravel, if Kev would like it straighter."},
+		{"who": "Marg", "mood": "happy", "says": "Give me three. I'll say it was Kev's idea."},
 	],
 	"cheeky": [
-		{"who": ME, "mood": "cheeky", "says": "That's a very clean ute for someone who says he works outside."},
+		{"who": ME, "mood": "cheeky", "says": "That's a very clean ute for someone who works outside."},
 		{"who": "Dougie", "mood": "surprised", "says": "Clean? There's mud on that! Round the back. Near the bottom."},
 		{"who": ME, "mood": "thinking", "says": "Looks like chocolate milk to me."},
 		{"who": "Dougie", "mood": "unsure", "says": "It's been a long day, all right? Iced choc's a food group."},

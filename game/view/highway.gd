@@ -155,6 +155,11 @@ func sitter_id(person: Person) -> int:
 	return 0
 
 
+# Where the visitors sitting down are.
+func sitting() -> Array:
+	return _shoppers.values().filter(func(one): return one.get("sits", false)).map(func(one): return Vector2(one.person.position.x, one.person.position.z))
+
+
 func everyone() -> Array:
 	return _shoppers.values().map(func(one): return one.person)
 

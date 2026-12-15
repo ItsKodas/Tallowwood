@@ -7,8 +7,8 @@ signal closed
 signal pick(name: String)
 
 const WIDTH := 600.0
-const ABOUT := "They come by car for their hours and get $%d an hour from the shared money at the end of each day. They make way for any of us. Anyone can hire or let go, two at most."
-const NOBODY := "Nobody works here yet. While this sign's up, now and then someone who stops asks for work. Click them to have a talk."
+const ABOUT := "Staff come by car for the hours set here, and get $%d an hour from the shared money at the end of each day. Staff make way for any of us. Anyone can hire or let go, two at most."
+const NOBODY := "Nobody works here yet. While this sign's up, now and then someone who stops asks for work. Click whoever's asking to have a talk."
 const JOB_NAMES := {"counter": "Serving at a counter", "prep": "Making food at a prep table"}
 
 var _list := Chunky.stack([], 14)
@@ -49,7 +49,7 @@ func _row(name: String, one: Dictionary) -> Control:
 	var other: String = "prep" if one.job == "counter" else "counter"
 	var job := ChunkyButton.new([{"words": JOB_NAMES[one.job]}], func(): Session.ask("staff_set", {"name": name, "fields": {"job": other}}))
 	var post: Dictionary = Session.state.builds.get(one.post, {})
-	var where := ChunkyButton.new([{"words": "Show me where" if post.is_empty() else "Move them"}], func(): pick.emit(name), post.is_empty())
+	var where := ChunkyButton.new([{"words": "Show me where" if post.is_empty() else "Move"}], func(): pick.emit(name), post.is_empty())
 	var go := ChunkyButton.new([{"words": "Let go"}], func(): Session.ask("let_go", {"name": name}))
 	var long := Staff.hours_of(one)
 	# Earlier or later moves the whole shift, and shorter or longer moves when it ends.

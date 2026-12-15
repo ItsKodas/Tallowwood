@@ -28,10 +28,10 @@ const LOOKS_WITHIN := 14.0
 const WALK := 2.1
 
 const FULL := "There's two working here already."
-const NOBODY := "They've gone."
+const NOBODY := "Nobody's there now."
 const TOO_LONG := "Eight hours a day at most."
 const WRONG_POST := "That's not somewhere for that job."
-const LEFT_UNPAID := "%s left this morning. There wasn't $%d to pay them."
+const LEFT_UNPAID := "%s left this morning. Wages came to $%d and there wasn't enough."
 
 # {name, id, at, facing, way, doing, carries, wait, seen}: the staff who are here now.
 var walkers: Array[Dictionary] = []
@@ -472,7 +472,7 @@ func set_up(by: String, name: String, fields: Dictionary) -> String:
 		if fields.job != one.job:
 			one.post = 0
 		one.job = fields.job
-	if fields.has("post"):
+	if fields.has("post") and fields.post is int:
 		var post: Dictionary = state.builds.get(fields.post, {})
 		if post.is_empty() or post.what != POSTS[one.job]:
 			return WRONG_POST

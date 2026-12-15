@@ -322,9 +322,15 @@ func _queues(seconds: float) -> void:
 			front.ordered = wanted[_luck.randi() % wanted.size()]
 			home.set_build(counter, {"ticket": {"id": front.id, "dish": front.ordered}, "served_by": ""})
 			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and Dishes.is_behind(build, home.spot_of(one))) \
-				or home.staff.walkers.any(func(one): return Dishes.is_behind(build, one.at))
+				or home.staff.walkers.any(func(one): return Dishes.is_behind(build, one.at)) and _has_nearby(build, front.ordered)
 			if not is_served:
 				home.change({"do": "bell", "id": counter, "at": Plot.middle_of(build)})
+
+
+# Whether staff could fetch this for the counter. If not, the bell rings for one of us.
+func _has_nearby(counter: Dictionary, dish: String) -> bool:
+	var state := _home().state
+	return state.builds.values().any(func(build): return build.what == "fridge" and Bag.count(build.slots, dish) > 0 and Plot.middle_of(build).distance_to(Plot.middle_of(counter)) < Staff.LOOKS_WITHIN)
 
 
 func _give_up(shopper: Dictionary, words: String) -> void:
@@ -384,7 +390,7 @@ func chat(name: String, id: int) -> String:
 		return Homestead.TOO_FAR
 	if shopper.doing == "applying":
 		shopper.chatting = name
-		shopper.wait = maxf(shopper.wait, 1e6)
+		shopper.wait = maxf(shopper.wait, RestTalk.LONGEST_CHAT)
 		home.change({"do": "chat", "by": name, "id": id, "lines": RestTalk.fill(home.staff.interview(id), {"{me}": name, "{name}": RestTalk.name_of(id)}, RestTalk.name_of(id)), "topic": "", "near": [], "is_back": false, "regular": {}})
 		return ""
 	var near := _listeners(shopper.at)
@@ -757,7 +763,21 @@ func _check_seat(shopper: Dictionary) -> void:
 	if was_sitting:
 		shopper.at = seat.front
 		_seats_changed()
-	if was_sitting or not _find_seat(shopper):
+	if was_sitting and not shopper.get("eats", false):
+		_head_back(shopper)
+	else:
+		_seat_again(shopper)
+
+
+# Somewhere else to sit. Anyone eating has their food by the car if there's nowhere.
+func _seat_again(shopper: Dictionary) -> void:
+	if shopper.get("eats", false):
+		if not _find_any_seat(shopper):
+			shopper.doing = "to_eat"
+			var door := Vector2i(_door_of(_car_of(shopper)).floor())
+			var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {door: true}, _home().in_the_way())
+			shopper.way = [door] if way == null else way
+	elif not _find_seat(shopper):
 		_head_back(shopper)
 
 
@@ -849,6 +869,10 @@ func _get_up(shopper: Dictionary) -> void:
 	var state := _home().state
 	shopper.seat = {}
 	shopper.doing = "up"
+	# Off they go, so whoever was chatting knows.
+	if shopper.get("chatting", "") != "":
+		_home().change({"do": "chat_gone", "by": shopper.chatting, "id": shopper.id})
+		shopper.chatting = ""
 	# They've eaten it.
 	if shopper.get("eats", false):
 		shopper.carries = ""
@@ -939,8 +963,7 @@ func has_moved(id: int) -> void:
 		# On the way to a seat that's moved: somewhere else, or home.
 		elif shopper.doing == "to_seat" and shopper.seat.get("id", 0) == id:
 			shopper.seat = {}
-			if not _find_seat(shopper):
-				_head_back(shopper)
+			_seat_again(shopper)
 
 
 # Something's been built across the way. Round it, if they can still get there.

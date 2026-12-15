@@ -52,18 +52,21 @@ func prep(name: String, id: int, dish: String) -> String:
 	var off := "" if is_staff else home.why_not_reach(name, table)
 	if off != "":
 		return off
+	var in_the_way := ""
 	for other in state.get("prepping", {}).keys():
 		if other != name and state.prepping[other].id == id:
-			# Staff make way for us.
 			if is_staff or not state.get("staff", {}).has(other):
 				return SOMEONE_THERE
-			_stop(other, "")
+			in_the_way = other
 	var recipe: Dictionary = Dishes.RECIPES[dish]
 	var pockets := Pockets.new(home, name, 0, Plot.middle_of(table))
 	if not recipe.takes.keys().all(func(item): return pockets.count(item) >= recipe.takes[item]):
 		return Carpentry.still_needs(recipe.takes, pockets.count)
 	if fridge_room(state, table, dish) < recipe.gives:
 		return Dishes.NO_FRIDGE
+	# Staff make way for us, once we can really start.
+	if in_the_way != "":
+		_stop(in_the_way, "")
 	var seconds := Dishes.PREP_SECONDS * (Dishes.STAFF_SLOWER if is_staff else 1.0)
 	home.change({"do": "prepping", "name": name, "job": {"id": id, "dish": dish, "left": seconds, "of": seconds}})
 	return ""

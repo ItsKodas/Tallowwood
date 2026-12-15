@@ -22,6 +22,39 @@ static func covers(what: String) -> Mesh:
 		return blocks.mesh())
 
 
+# A little bird for the birdbath, facing -z with its feet at 0: a rainbow lorikeet or a noisy miner.
+static func bird(kind: String) -> Mesh:
+	return Blocks.keep("bird %s" % kind, func():
+		var blocks := Blocks.new()
+		if kind == "lorikeet":
+			blocks.box(Vector3(0.0, 0.06, 0.0), Vector3(0.07, 0.07, 0.11), Color("3f9a3a"))
+			blocks.box(Vector3(0.0, 0.065, -0.04), Vector3(0.072, 0.05, 0.04), Color("f08a24"))
+			blocks.box(Vector3(0.0, 0.11, -0.05), Vector3(0.06, 0.055, 0.055), Color("3d5fc4"))
+			blocks.box(Vector3(0.0, 0.1, -0.09), Vector3(0.025, 0.025, 0.03), Color("e0322b"))
+			blocks.box(Vector3(0.0, 0.055, 0.09), Vector3(0.03, 0.02, 0.09), Color("5fae3c"))
+		else:
+			blocks.box(Vector3(0.0, 0.06, 0.0), Vector3(0.07, 0.07, 0.11), Color("a9a9a4"))
+			blocks.box(Vector3(0.0, 0.11, -0.05), Vector3(0.06, 0.055, 0.055), Color("b8b8b2"))
+			blocks.box(Vector3(0.0, 0.13, -0.05), Vector3(0.062, 0.02, 0.05), Color("2c2c2c"))
+			blocks.box(Vector3(0.0, 0.11, -0.07), Vector3(0.064, 0.015, 0.02), Color("f2c230"))
+			blocks.box(Vector3(0.0, 0.1, -0.09), Vector3(0.02, 0.02, 0.03), Color("f2c230"))
+			blocks.box(Vector3(0.0, 0.055, 0.09), Vector3(0.035, 0.02, 0.09), Color("8e8e8a"))
+		for x in [-0.015, 0.015]:
+			blocks.box(Vector3(x, 0.012, 0.0), Vector3(0.008, 0.025, 0.008), Color("5a4a3a"))
+		return blocks.mesh())
+
+
+# A green tree frog, for the pond at night.
+static func frog() -> Mesh:
+	return Blocks.keep("frog", func():
+		var blocks := Blocks.new()
+		blocks.lump(Vector3(0.0, 0.03, 0.0), Vector3(0.08, 0.05, 0.1), Color("6cbf4a"), 6)
+		for x in [-0.025, 0.025]:
+			blocks.box(Vector3(x, 0.06, -0.035), Vector3(0.02, 0.02, 0.02), Color("e8c84a"))
+			blocks.box(Vector3(x * 1.6, 0.012, -0.03), Vector3(0.02, 0.012, 0.03), Color("5aa83c"))
+		return blocks.mesh())
+
+
 static func mesh(what: String, joins := 0) -> Mesh:
 	return Blocks.keep("build %s %d" % [what, joins], func(): return _make(what, joins).mesh())
 

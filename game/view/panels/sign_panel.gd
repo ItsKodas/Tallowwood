@@ -7,7 +7,7 @@ extends ChunkyPanel
 signal closed
 
 const WIDTH := 540.0
-const ABOUT := "Pick up to three. Drivers only stop for what's on the sign and in storage near it. They never take what you keep, which is the same at every sign."
+const ABOUT := "Pick up to three. Drivers only stop for what's on the sign and in storage near it. Drivers never take what you keep, which is the same at every sign."
 
 var id: int
 var _rows := {}

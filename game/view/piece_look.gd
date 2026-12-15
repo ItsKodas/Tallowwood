@@ -11,6 +11,9 @@ const THICK := Edges.THIN * 2.0
 # Where a window starts and stops, and what's left of the wall beside it. The ledge is as high as a counter.
 const LEDGE := 0.72
 const LINTEL := 1.5
+# A serving window's shelf is at counter height.
+const HATCH_LEDGE := 1.02
+const HATCH_LINTEL := 1.62
 const JAMB := 0.12
 const DOOR_WIDE := 0.8
 # Not quite to the middle, so the two halves don't touch.
@@ -128,6 +131,20 @@ static func _make(what: String, high: float, joins := 0) -> Blocks:
 				_courses(blocks, what, LINTEL, HIGH, -0.5, 0.5)
 				blocks.box(Vector3(0.0, LINTEL, 0.0), Vector3(1.0, 0.07, THICK + 0.03), _cap(what))
 				blocks.box(Vector3(0.0, HIGH, 0.0), Vector3(1.0 + THICK, 0.06, THICK + 0.02), _cap(what))
+		"serving_window":
+			# Weatherboards up to counter height, a wide shelf, and the hatch propped open on both sides.
+			_courses(blocks, "timber_wall", 0.0, minf(high, HATCH_LEDGE), -0.5, 0.5)
+			for i in 2:
+				var side := -1.0 if i == 0 else 1.0
+				var tall := high if joins & (1 << i) == 0 else minf(high, HATCH_LEDGE)
+				blocks.box(Vector3(side * 0.5, tall / 2.0, 0.0), Vector3(POST, tall, POST), TRIM)
+			blocks.box(Vector3(0.0, minf(high, HATCH_LEDGE), 0.0), Vector3(1.0, 0.06, THICK + 0.4), Paint.SLATS)
+			if not is_cut:
+				_courses(blocks, "timber_wall", HATCH_LINTEL, HIGH, -0.5, 0.5)
+				blocks.box(Vector3(0.0, HATCH_LINTEL, 0.0), Vector3(1.0, 0.07, THICK + 0.03), TRIM)
+				blocks.box(Vector3(0.0, HIGH, 0.0), Vector3(1.0 + THICK, 0.06, THICK + 0.02), TRIM)
+				for z in [-1.0, 1.0]:
+					blocks.box(Vector3(0.0, HATCH_LINTEL + 0.06, z * 0.24), Vector3(0.98, 0.04, 0.42), BOARDS[0], Basis(Vector3.RIGHT, -z * 0.35))
 		"door":
 			for i in 2:
 				if joins & (1 << i) == 0:

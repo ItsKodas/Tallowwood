@@ -141,7 +141,7 @@ const BUILDS := {
 	"counter": {"name": "Counter", "in": "Kitchen", "cost": {"planks": 4}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.6),
 		"about": "Customers queue at the front. Stand behind it to serve."},
 	"help_wanted": {"name": "Help Wanted sign", "in": "Kitchen", "cost": {"wood": 2, "planks": 1}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3),
-		"about": "Now and then someone who stops asks for work. Click it to see who works here, their jobs and their hours."},
+		"about": "Now and then someone who stops asks for work. Click it to see who works here, each job and the hours."},
 	"menu_board": {"name": "Menu board", "in": "Kitchen", "cost": {"wood": 2, "planks": 2}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3),
 		"about": "Goes near a counter's front. Click it to choose what's for sale, and to open or close."},
 	"swag": {"name": "Swag", "in": "Sleeping", "cost": {"grass": 8, "sticks": 2}, "hits": 2, "size": Vector2i(1, 2), "is_solid": false, "is_bed": true, "sore_until": Day.SORE_AFTER_SWAG,
@@ -184,7 +184,7 @@ const BUILDS := {
 		"about": "Water for the birds. They come in the morning."},
 	"donation_box": {"name": "Donation box", "in": "Comforts", "cost": {"wood": 4}, "hits": 2, "size": Vector2i(1, 1),
 		"foot": Vector2(0.36, 0.36),
-		"about": "Visitors who liked their stop leave a few coins. Click it to empty it."},
+		"about": "Visitors who liked the stop leave a few coins. Click it to empty it."},
 	# Two on each side, facing the table. across is how far each seat is from the middle, turned which way it faces.
 	"picnic_table": {"name": "Picnic table", "in": "Comforts", "cost": {"wood": 6}, "hits": 3, "size": Vector2i(2, 2), "foot": Vector2(1.8, 0.8),
 		"seats": [-0.45, 0.45, -0.45, 0.45], "across": [0.62, 0.62, -0.62, -0.62], "turned": [false, false, true, true], "has_back": true,
@@ -214,6 +214,8 @@ const PIECES := {
 		"about": "Lets the sun in. Order glass from the %s." % Pages.TITLE},
 	"stone_glass_window": {"name": "Stone glass window", "cost": {"bricks": 2, "glass": 1}, "is_floor": false, "stops": true,
 		"about": "Lets the sun in. Order glass from the %s." % Pages.TITLE},
+	"serving_window": {"name": "Serving window", "cost": {"planks": 3}, "is_floor": false, "stops": true,
+		"about": "A hatch to serve food through. Put a counter just inside it, with its front facing out."},
 	"door": {"name": "Door", "cost": {"planks": 3}, "is_floor": false, "stops": false,
 		"about": "Opens by itself, or click to keep it open."},
 }

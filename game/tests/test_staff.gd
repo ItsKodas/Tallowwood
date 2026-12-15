@@ -207,10 +207,22 @@ func test_no_bell_while_staff_serve(t):
 	sign_up()
 	hired()
 	land._spots[SAM] = Vector2(30.0, 3.0)
+	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
 	drive_all(20.0)
-	land.traffic.add_hungry(["garden_salad", "fruit_cup"])
+	land.traffic.add_hungry(["garden_salad"])
 	drive_all(60.0)
 	t.ok(not land._changes.any(func(one): return one.do == "bell"), "")
+
+
+func test_bell_when_staff_have_nothing_to_fetch(t):
+	kitchen()
+	sign_up()
+	hired()
+	land._spots[SAM] = Vector2(30.0, 3.0)
+	drive_all(20.0)
+	land.traffic.add_hungry(["garden_salad"])
+	drive_all(60.0)
+	t.ok(land._changes.any(func(one): return one.do == "bell"), "")
 
 
 func test_a_reload_clears_the_counter(t):

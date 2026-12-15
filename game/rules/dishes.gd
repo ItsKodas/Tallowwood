@@ -29,7 +29,7 @@ const MOST_PARKED := 4
 # Each wants this many of the dishes, and stops if any's on the menu.
 const WANTS := 2
 # How near the prep table someone has to stay.
-const STAYS_WITHIN := Homestead.REACH + Homestead.REACH_SLACK
+const STAYS_WITHIN := Homestead.REACH + Homestead.REACH_SLACK + 0.5
 
 const RAN_OUT := "Something it needs was used up."
 const NO_FRIDGE := "Nowhere to keep it. Put a fridge near the table, with room in it."

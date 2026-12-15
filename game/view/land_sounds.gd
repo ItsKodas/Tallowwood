@@ -177,6 +177,36 @@ func step(seconds: float, hour: float) -> void:
 					fire = at
 	if fire != null:
 		_sounds.keep("fire", "fire", _sounds.loudness(fire), 1.0, fire)
+	_hear_water(seconds, hour)
+	var grill: Variant = null
+	for id in Builds.cooked_on(Session.state, _highway.sitting()):
+		var at := Plot.middle_of(Session.state.builds[id])
+		if grill == null or at.distance_squared_to(_sounds.ears) < grill.distance_squared_to(_sounds.ears):
+			grill = at
+	if grill != null:
+		_sounds.keep("sizzle", "sizzle", _sounds.loudness(grill) * 0.7, 1.0, grill)
+
+
+var _until_water := 3.0
+
+
+# Frogs in a pond at night, and birds chattering at a birdbath in the morning, from the nearest one.
+func _hear_water(seconds: float, hour: float) -> void:
+	_until_water -= seconds
+	if _until_water > 0.0:
+		return
+	_until_water = _luck.randf_range(3.0, 9.0)
+	var is_night := hour >= Builds.FROGS_FROM or hour < Builds.FROGS_TO
+	var is_morning := hour >= Builds.BIRDS_FROM and hour < Builds.BIRDS_TO
+	var what := "pond" if is_night else "birdbath" if is_morning else ""
+	var near: Variant = null
+	for build in Session.state.builds.values():
+		if build.what == what and build.left <= 0:
+			var at := Plot.middle_of(build)
+			if near == null or at.distance_squared_to(_sounds.ears) < near.distance_squared_to(_sounds.ears):
+				near = at
+	if near != null:
+		_sounds.play_at("marsh_frog" if what == "pond" else "chirp", near)
 
 
 func _hear_boots() -> void:
