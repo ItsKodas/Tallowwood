@@ -77,14 +77,26 @@ static func hls(stream: StationStream, url: String) -> void:
 				_rest(stream, LIST_AGAIN_MSEC)
 				continue
 			new_piece_at = Time.get_ticks_msec()
-		var bytes := _fetch(reader, waiting.pop_front(), stream)
-		var adts := TsDemux.demux(bytes)
+		var adts := piece_adts(waiting.pop_front(), func(piece: String) -> PackedByteArray: return _fetch(reader, piece, stream))
 		if adts.is_empty():
 			return
 		for frame: Dictionary in Adts.frames(adts):
 			_give_aac(stream, decoder, frame)
 			if stream.is_stopping():
 				return
+
+
+# The ADTS bytes of one HLS piece, fetched with fetch.call(url) -> PackedByteArray (empty when it failed). A piece
+# that fails (no answer, cut short, or no sound in it) is tried once more, so one bad fetch doesn't cost a retry wait.
+# Empty if both tries fail.
+static func piece_adts(url: String, fetch: Callable) -> PackedByteArray:
+	var adts := PackedByteArray()
+	for _try in 2:
+		var bytes: PackedByteArray = fetch.call(url)
+		adts = TsDemux.demux(bytes)
+		if not adts.is_empty():
+			break
+	return adts
 
 
 # SBS stations: an endless ICY stream of ADTS AAC.

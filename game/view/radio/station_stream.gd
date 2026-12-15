@@ -8,7 +8,8 @@ extends RefCounted
 # The sound is kept as a queue of chunks, oldest first, holding at most KEEP seconds: a ring buffer that never
 # copies a sample while the lock is held. Positions count frames from the start of the stream.
 
-# Seconds of sound kept at most; a reader further behind jumps forward to the oldest kept.
+# Seconds of sound kept at most; a reader further behind jumps forward to the oldest kept. A reader back from a
+# pause of FRESH_MSEC or more jumps to the furthest reader still pulling instead.
 const KEEP := 8.0
 # A reader that hasn't pulled for this long doesn't hold the stream back.
 const FRESH_MSEC := 2000
@@ -127,7 +128,12 @@ func pull(reader: int, frames: int) -> PackedVector2Array:
 	var now := Time.get_ticks_msec()
 	_lock.lock()
 	if _at.has(reader):
-		var at: int = maxi(_at[reader], _oldest())
+		var at: int = _at[reader]
+		var pulled: int = _pulled[reader]
+		if now - pulled >= FRESH_MSEC:
+			# Back from a pause: in step with the others again, so two radios on one station never echo.
+			at = _furthest_fresh(now, reader)
+		at = maxi(at, _oldest())
 		if at < _written:
 			var i := _starts.bsearch(at, false) - 1
 			while out.size() < frames and i < _chunks.size():
@@ -199,6 +205,17 @@ func _oldest() -> int:
 	return _starts[0] if not _starts.is_empty() else _written
 
 
+# Holding the lock. Where the furthest reader that pulled lately is, leaving one out; else the furthest any got.
+func _furthest_fresh(now: int, leaving_out: int) -> int:
+	var furthest := -1
+	for reader: int in _at:
+		var pulled: int = _pulled[reader]
+		if reader != leaving_out and now - pulled < FRESH_MSEC:
+			var at: int = _at[reader]
+			furthest = maxi(furthest, at)
+	return furthest if furthest >= 0 else _mark
+
+
 # Holding the lock. From the slowest reader that pulled lately, or else from the furthest any reader got.
 func _ahead_frames(now: int) -> int:
 	var base := -1
@@ -214,7 +231,9 @@ func _ahead_frames(now: int) -> int:
 
 func _run() -> void:
 	while not is_stopping():
-		_source.call(self)
+		# No source (a station that isn't streamed) fails at once, quietly.
+		if _source.is_valid():
+			_source.call(self)
 		if is_stopping():
 			return
 		_lock.lock()
