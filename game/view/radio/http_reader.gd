@@ -14,6 +14,8 @@ const POLL_MSEC := 20
 # The time (Time.get_ticks_msec()) after which reading gives up. Set by open, and can be moved by the caller.
 var deadline := 0
 var url := ""
+# The headers of the final answer (lowercase names).
+var headers := {}
 
 var _tcp: StreamPeerTCP
 var _tls: StreamPeerTLS
@@ -75,9 +77,9 @@ func open(address: String, deadline_msec: int, is_stopping := Callable()) -> int
 			close()
 			return why
 		var code: int = head.code
+		var sent: Dictionary = head.headers
 		if code in [301, 302, 303, 307, 308]:
-			var headers: Dictionary = head.headers
-			var where: String = headers.get("location", "")
+			var where: String = sent.get("location", "")
 			close()
 			if where == "":
 				return ERR_FILE_BAD_PATH
@@ -87,6 +89,7 @@ func open(address: String, deadline_msec: int, is_stopping := Callable()) -> int
 			close()
 			return ERR_FILE_BAD_PATH
 		url = target
+		headers = sent
 		_done = false
 		return OK
 	close()
@@ -103,15 +106,14 @@ func read(most: int, is_stopping := Callable()) -> PackedByteArray:
 		if _out_of_time(is_stopping):
 			_done = true
 			break
-		if not _poll():
-			# The other end closed: take what it sent first.
-			var last := _available(most)
-			if last.is_empty():
-				_done = true
-			return last
+		# Take what has come first, and only then ask whether the connection is still up, so the last bytes
+		# before the end are not lost.
 		var got := _available(most)
 		if not got.is_empty():
 			return got
+		if not _poll():
+			_done = true
+			break
 		OS.delay_msec(POLL_MSEC)
 	return PackedByteArray()
 
@@ -205,17 +207,12 @@ func _read_head(is_stopping: Callable) -> Dictionary:
 			return parse_head(got.slice(0, end + 2).get_string_from_ascii())
 		if _out_of_time(is_stopping):
 			break
-		if not _poll():
-			got.append_array(_available(MAX_HEAD))
-			var last := _find_end(got)
-			if last >= 0:
-				_held = got.slice(last + 4)
-				return parse_head(got.slice(0, last + 2).get_string_from_ascii())
-			break
 		var more := _available(MAX_HEAD - got.size())
-		if more.is_empty():
-			OS.delay_msec(POLL_MSEC)
 		got.append_array(more)
+		if more.is_empty():
+			if not _poll():
+				break
+			OS.delay_msec(POLL_MSEC)
 	_done = true
 	return {}
 
@@ -227,16 +224,22 @@ func _find_end(bytes: PackedByteArray) -> int:
 	return -1
 
 
-# Whether the connection is still up.
+# Whether the connection is still up. With TLS, the TLS stream is the one to ask: it looks after its own socket.
 func _poll() -> bool:
-	_tcp.poll()
 	if _tls != null:
 		_tls.poll()
 		return _tls.get_status() == StreamPeerTLS.STATUS_CONNECTED
+	_tcp.poll()
 	return _tcp.get_status() == StreamPeerTCP.STATUS_CONNECTED
 
 
+# What has come, up to "most" bytes. Nothing once the connection is down (asking then would only print errors).
 func _available(most: int) -> PackedByteArray:
+	if _peer == null:
+		return PackedByteArray()
+	var up := _tls.get_status() == StreamPeerTLS.STATUS_CONNECTED if _tls != null else _tcp.get_status() == StreamPeerTCP.STATUS_CONNECTED
+	if not up:
+		return PackedByteArray()
 	var count := mini(_peer.get_available_bytes(), most)
 	if count <= 0:
 		return PackedByteArray()
