@@ -85,6 +85,8 @@ one you've got.
   morning, and a frog sits out on the pond at night.
 - Fixed: the room lit up bright while the roof chooser was open over a roof you'd just put on.
 - Fixed: a door beside a wall swung through it. It now stops just short.
+- Placing anything with a front, like a bench, sign, fridge or barbecue, shows an arrow pointing out of the front.
+  The arrows also show on top of the coloured tiles now, where before they were hidden underneath.
 - Fixed: the menu board stood upside down, as a V instead of an A.
 - Put up a Help Wanted sign, and now and then someone who stops waits by it asking for work. Click them to have a talk, and
   hire them if you like. Two can work here at once.

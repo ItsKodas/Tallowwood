@@ -3,7 +3,7 @@ extends Node3D
 
 # The tiles beside something where people stand to use it, while it's being placed or moved. Green is for everyone and blue is
 # only for whoever works here. A tile's grey if something's on it, which is fine, but nobody can use it from there. Something
-# that's only used from some sides has an arrow pointing in at each.
+# that's only used from some sides has an arrow pointing in at each. Anything else with a front has one pointing out from it.
 
 const COLORS := {Things.ANYONE: Color("4fa75a"), Things.US: Color("3f7fd1")}
 const NO_ROOM := Color("776794")
@@ -30,10 +30,15 @@ var _shown := []
 var _time := 0.0
 var _left := 0.0
 var _paint := make_paint(false)
+# Arrows go over the tiles they're on.
+var _arrow_paint := make_paint(false)
 
 
 func _init() -> void:
 	_paint.next_pass = make_paint(true)
+	_arrow_paint.render_priority = 1
+	_arrow_paint.next_pass = make_paint(true)
+	_arrow_paint.next_pass.render_priority = 1
 	_tiles.material_override = _paint
 	_tiles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_tiles)
@@ -46,7 +51,7 @@ func show_for(build: Dictionary, blocked: Obstacles, seconds := 0.0) -> void:
 	var is_counter: bool = build.what == "counter"
 	var front_shut := is_counter and not Dishes.has_open_front(Session.state, build)
 	var access := _counter_marks(build) if is_counter else Plot.access(build)
-	visible = not access.is_empty()
+	visible = not access.is_empty() or Things.has_front(build.what)
 	var shut := {}
 	for cell in access:
 		# A counter's customers can be served through a serving window.
@@ -110,22 +115,29 @@ func _draw_arrows(build: Dictionary, access: Dictionary) -> void:
 		arrow.queue_free()
 	_arrows.clear()
 	var sides := Things.sides_of(build)
-	if sides.size() == Things.SIDES.size():
+	if sides.is_empty() or sides.size() == Things.SIDES.size():
+		if Things.has_front(build.what):
+			var front := Vector2.UP.rotated(Plot.angle_of(build))
+			var deep: float = Things.BUILDS[build.what].foot.y if build.has("at") else Vector2(Plot.area(build).size).dot(front.abs())
+			_add_arrow(Plot.middle_of(build) + front * (deep / 2.0 + 0.5), front)
 		return
 	var area := Plot.area(build)
 	for side in sides:
 		var out := Vector2(Plot.side_way(side, build.turn))
-		var at := Plot.middle(area) + out * (Vector2(area.size).dot(out.abs()) / 2.0 + 0.5)
-		var arrow := MeshInstance3D.new()
-		arrow.mesh = _arrow(-out, ARROW)
-		arrow.material_override = _paint
-		arrow.sorting_offset = 1.0
-		arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		arrow.set_meta("at", Vector3(at.x, 0.02, at.y))
-		arrow.set_meta("way", Vector3(-out.x, 0.0, -out.y))
-		arrow.position = arrow.get_meta("at")
-		add_child(arrow)
-		_arrows.append(arrow)
+		_add_arrow(Plot.middle(area) + out * (Vector2(area.size).dot(out.abs()) / 2.0 + 0.5), -out)
+
+
+func _add_arrow(at: Vector2, way: Vector2) -> void:
+	var arrow := MeshInstance3D.new()
+	arrow.mesh = _arrow(way, ARROW)
+	arrow.material_override = _arrow_paint
+	arrow.sorting_offset = 1.0
+	arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	arrow.set_meta("at", Vector3(at.x, 0.02, at.y))
+	arrow.set_meta("way", Vector3(way.x, 0.0, way.y))
+	arrow.position = arrow.get_meta("at")
+	add_child(arrow)
+	_arrows.append(arrow)
 
 
 static func _arrow(way: Vector2, color: Color) -> Mesh:
@@ -154,6 +166,14 @@ static func words(build: Dictionary) -> String:
 	if build.what == "counter":
 		return "Customers line up on the green, and you serve from the blue"
 	var sides := Things.sides_of(build)
+	var faces := Things.has_front(build.what) and (sides.is_empty() or sides.size() == Things.SIDES.size())
+	var uses := _uses(sides)
+	if not faces:
+		return uses
+	return "The arrow points out the front" if uses == "" else uses + ". The arrow points out the front"
+
+
+static func _uses(sides: Dictionary) -> String:
 	if sides.is_empty():
 		return ""
 	var is_round := sides.size() == Things.SIDES.size()
