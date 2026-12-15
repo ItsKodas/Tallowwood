@@ -11,6 +11,20 @@ const LC := 1
 
 # Gives [{raw, rate_index, channels}], skipping junk between frames. A frame cut off at the end is left out.
 static func frames(data: PackedByteArray) -> Array:
+	return _scan(data).frames
+
+
+# Like frames, but also gives the bytes after the last whole frame ("left"), to put in front of the next bytes of a
+# stream that keeps coming.
+static func cut(data: PackedByteArray) -> Dictionary:
+	var found := _scan(data)
+	var end: int = found.end
+	return {"frames": found.frames, "left": data.slice(end)}
+
+
+# Gives {frames, end}: end is where the first byte not used yet is (the start of a cut-off frame, or of the last few
+# bytes that could still become a header).
+static func _scan(data: PackedByteArray) -> Dictionary:
 	var list := []
 	var at := 0
 	while at + 7 <= data.size():
@@ -30,11 +44,25 @@ static func frames(data: PackedByteArray) -> Array:
 			at += 1
 			continue
 		if next > data.size():
+			# Cut off at the end, unless a real header follows, which would make this one a false alarm.
+			if _header_after(data, at + 1):
+				at += 1
+				continue
 			break
 		if profile == LC and blocks == 1:
 			list.append({"raw": data.slice(at + head, next), "rate_index": rate_index, "channels": channels})
 		at = next
-	return list
+	return {"frames": list, "end": at}
+
+
+# Whether a header that could be real starts anywhere from "from" on.
+static func _header_after(data: PackedByteArray, from: int) -> bool:
+	for at in range(from, data.size() - 6):
+		if _is_header(data, at):
+			var length := ((data[at + 3] & 3) << 11) | (data[at + 4] << 3) | (data[at + 5] >> 5)
+			if length > 9 and ((data[at + 2] >> 2) & 15) < RATES.size():
+				return true
+	return false
 
 
 # The 12 sync bits, and layer 0 (which also keeps MP3 headers out).
