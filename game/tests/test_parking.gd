@@ -172,3 +172,143 @@ func test_cant_take_up_a_bay_in_use(t):
 	t.eq(land.request(SAM, "move", {"id": bay, "cell": Vector2i(4, -2), "turn": 1}), Parking.PARKED_THERE, "")
 	land.traffic.vehicles.clear()
 	t.eq(land.request(SAM, "take_down", {"id": bay}), "", "gone, so it can come up")
+
+
+# Drivers and bays.
+
+const FRAME := 1.0 / 60.0
+
+
+# Drives until this one has parked, or gives up. Whether it parked.
+func until_parked(car: Dictionary, seconds := 30.0) -> bool:
+	for i in int(seconds / 0.05):
+		land.traffic.step(0.05)
+		if car.doing == Traffic.PARKED:
+			return true
+	return false
+
+
+func test_cars_park_in_a_bay_not_by_the_sign(t):
+	open_up(["wood"], {"wood": 10})
+	var bay := put_bay("parking_bay", 30)
+	var car := land.traffic.add(true, "car", ["wood"])
+	t.ok(until_parked(car), "it parked")
+	t.eq([car.bay, car.spot], [bay, Parking.spot_of(land.state.builds[bay])], "in the bay")
+
+
+func test_closed_and_delivery_bays_leave_customers_alone(t):
+	for parks in ["closed", "deliveries"]:
+		open_up(["wood"], {"wood": 10})
+		put_bay("parking_bay", 30, parks)
+		var car := land.traffic.add(true, "car", ["wood"])
+		t.ok(until_parked(car), "%s: it parked" % parks)
+		t.eq(car.bay, 0, "%s: not in the bay" % parks)
+		t.ok(absf(car.spot - 20.5) <= 20.0, "%s: by the sign, as before" % parks)
+
+
+func test_overflow_keeps_off_nice_spots(t):
+	open_up(["wood"], {"wood": 40})
+	build(SAM, "bench", Vector2i(26, 1))
+	land.stand(SAM, Vector2(36.0, 0.5))
+	var bay := put_bay("parking_bay", 34)
+	var first := land.traffic.add(true, "car", ["wood"])
+	t.ok(until_parked(first), "the first one parked")
+	t.eq(first.bay, bay, "in the bay")
+	var second := land.traffic.add(true, "car", ["wood"])
+	drive(14.0)
+	t.ok(second.doing != Traffic.DRIVING or land.today.no_space > 0, "it stopped or drove on")
+	if second.doing != Traffic.DRIVING:
+		t.eq(second.bay, 0, "on the strip")
+		t.ok(Parking.is_clear_behind(land.state, second.spot, "car"), "nothing built behind it at %.1f" % second.spot)
+
+
+func test_cars_leave_long_bays_for_rigs(t):
+	open_up(["wood"], {"wood": 10})
+	put_bay("long_bay", 22)
+	var short := put_bay("parking_bay", 34)
+	var car := land.traffic.add(true, "car", ["wood"])
+	t.ok(until_parked(car), "")
+	t.eq(car.bay, short, "the parking bay, though the long one's nearer")
+
+
+func test_far_bays_are_reached(t):
+	open_up(["wood"], {"wood": 10})
+	var bay := put_bay("parking_bay", 37)
+	var car := land.traffic.add(true, "car", ["wood"])
+	t.ok(until_parked(car), "")
+	t.eq(car.bay, bay, "past the sign's reading distance, but still used")
+
+
+# Cars in bays side by side never touch, going in, parked, or coming out.
+func test_neighbouring_bays_never_touch(t):
+	open_up(["wood"], {"wood": 200})
+	for x in [10, 17, 24, 31]:
+		put_bay("parking_bay", x)
+	var most := 0
+	var touched := ""
+	for i in 12:
+		land.traffic.add(true, "car", ["wood"])
+		for step in 40:
+			land.traffic.step(0.05)
+			var cars := land.traffic.vehicles.filter(func(one): return one.doing != Traffic.DRIVING)
+			most = maxi(most, cars.filter(func(one): return one.bay != 0).size())
+			for a in cars.size():
+				for b in range(a + 1, cars.size()):
+					if touched == "" and box_of(cars[a]).overlaps(box_of(cars[b])):
+						touched = "%.1f and %.1f" % [cars[a].x, cars[b].x]
+	t.ok(most >= 3, "%d in bays at once" % most)
+	t.eq(touched, "", "nobody touched")
+
+
+func box_of(car: Dictionary) -> Box:
+	var y := Traffic.across(car.kind, car.way, car.doing, car.spot, car.x, car.bay != 0)
+	var ahead := Traffic.across(car.kind, car.way, car.doing, car.spot, car.x + 0.1, car.bay != 0)
+	return Box.of(Vector2(car.x, y), Vector2(Traffic.LENGTHS[car.kind], Traffic.HALF_WIDE * 2.0), atan2(ahead - y, 0.1))
+
+
+func test_bays_turn_smoothly(t):
+	for kind in ["car", "ute", "truck", "caravan", "semi"]:
+		start()
+		clear_land()
+		land.traffic._until_next = [1e9, 1e9]
+		var crate := build(SAM, "crate", Vector2i(24, 3))
+		land.set_build(crate, {"slots": [{"item": "wood", "count": 20}, null, null, null]})
+		var sign := build(SAM, "sign", Vector2i(20, 1))
+		land.request(SAM, "paint", {"id": sign, "sells": ["wood"]})
+		var bay := put_bay("long_bay", 26, "anyone")
+		var vehicle := land.traffic.add(true, kind, ["wood"] if kind != "truck" else [])
+		if kind == "truck":
+			vehicle.wants = ["wood"]
+		var highway := Highway.new()
+		var last := {}
+		var worst := 0.0
+		var most := 0.0
+		var was_in := false
+		var parked_for := 0
+		var parked_at := -1.0
+		for frame in 60 * 60:
+			land.traffic.step(FRAME)
+			was_in = was_in or vehicle.get("bay", 0) == bay
+			if frame % 6 == 0:
+				highway.hear(land.traffic.packed())
+			highway.step(FRAME, 0.0)
+			if not highway._vehicles.has(vehicle.id):
+				break
+			var turned := wrapf(highway._vehicles[vehicle.id].look.rotation.y - PI, -PI, PI)
+			most = maxf(most, absf(turned))
+			if last.has("turned"):
+				var turning: float = (turned - last.turned) / FRAME
+				if last.has("turning"):
+					worst = maxf(worst, absf(turning - last.turning))
+				last.turning = turning
+			last.turned = turned
+			# How straight it's drawn once it's stood still a second.
+			parked_for = parked_for + 1 if vehicle.doing == Traffic.PARKED else 0
+			if parked_for == 60:
+				parked_at = absf(turned)
+		highway.free()
+		t.ok(was_in, "the %s used the bay" % kind)
+		# The delivery truck doesn't stay.
+		t.ok(kind == "truck" or parked_at >= 0.0 and rad_to_deg(parked_at) < 8.0, "%s: parked %.0f degrees crooked" % [kind, rad_to_deg(parked_at)])
+		t.ok(rad_to_deg(worst) < 15.0, "%s: turning never changes by more than %.1f degrees a second in a frame" % [kind, rad_to_deg(worst)])
+		t.ok(rad_to_deg(most) < 35.0, "%s: %.0f degrees at most" % [kind, rad_to_deg(most)])

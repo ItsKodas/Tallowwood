@@ -6,6 +6,8 @@ extends Node3D
 const SCALE := 1.6
 const WIDE := Traffic.HALF_WIDE * 2.0
 const SETTLE_SECONDS := 0.15
+# How long a car parked in a bay takes to straighten up.
+const STRAIGHTENS := 1.2
 # Further than this off and it's quicker to jump.
 const JUMP := 6.0
 const IN_HAND := Vector3(0.0, 0.62, 0.36)
@@ -40,7 +42,7 @@ func hear(traffic: Dictionary) -> void:
 		if not _vehicles.has(id):
 			_vehicles[id] = {"look": _make(id, Traffic.LENGTHS.keys()[int(fields[1])], fields[5]), "kind": Traffic.LENGTHS.keys()[int(fields[1])], "x": fields[2], "back": null, "tail": null}
 		var one: Dictionary = _vehicles[id]
-		one.merge({"to_x": fields[2], "speed": fields[4], "way": fields[5], "doing": int(fields[6]), "spot": fields[7]}, true)
+		one.merge({"to_x": fields[2], "speed": fields[4], "way": fields[5], "doing": int(fields[6]), "spot": fields[7], "bay": int(fields[8])}, true)
 	_forget(_vehicles, here, "look")
 	here = {}
 	for from in range(0, traffic.people.size(), Traffic.SHOPPER_FIELDS):
@@ -61,7 +63,7 @@ func hear(traffic: Dictionary) -> void:
 
 # Someone who isn't traffic, such as whoever drops me off. Whoever adds them sets their speed and what they're doing.
 func add_guest(kind: String, x: float, spot: float) -> Dictionary:
-	_vehicles[GUEST] = {"look": _make(GUEST, kind, -1.0), "kind": kind, "x": x, "to_x": x, "back": null, "tail": null, "speed": 0.0, "way": -1.0, "doing": Traffic.PULLING_IN, "spot": spot}
+	_vehicles[GUEST] = {"look": _make(GUEST, kind, -1.0), "kind": kind, "x": x, "to_x": x, "back": null, "tail": null, "speed": 0.0, "way": -1.0, "doing": Traffic.PULLING_IN, "spot": spot, "bay": 0}
 	return _vehicles[GUEST]
 
 
@@ -86,7 +88,7 @@ func step(seconds: float, lamps: float) -> void:
 		if one.doing == Traffic.PULLING_IN:
 			one.to_x = maxf(one.to_x, one.spot)
 			one.x = maxf(one.x, one.spot)
-		_steer(one)
+		_steer(one, seconds)
 		one.look.shine(lamps)
 		one.look.visible = sees.call(Vector2(one.look.position.x, one.look.position.z), VehicleLook.LONG[one.kind] * SCALE / 2.0)
 	for one in _shoppers.values():
@@ -95,12 +97,21 @@ func step(seconds: float, lamps: float) -> void:
 		one.person.visible = sees.call(drawn.position)
 
 
-# The front wheels go where they're steered and the back ones are pulled along behind, so it only turns as it rolls.
-static func _steer(one: Dictionary) -> void:
+# The front wheels go where they're steered and the back ones are pulled along behind, so it only turns as it rolls. Once
+# it's parked in a bay, it straightens up, the way a driver nudges into line, since a bay's too short to roll straight.
+static func _steer(one: Dictionary, seconds := 0.0) -> void:
 	var wheels: float = VehicleLook.FRONT_WHEELS[one.kind] * SCALE
 	var ahead := Vector2(one.way, 0.0)
-	var front := Vector2(one.x, Traffic.across(one.kind, one.way, one.doing, one.spot, one.x)) + ahead * wheels
-	one.back = _pulled(one.back, front, ahead, wheels - VehicleLook.BACK_WHEELS[one.kind] * SCALE)
+	var front := Vector2(one.x, Traffic.across(one.kind, one.way, one.doing, one.spot, one.x, one.get("bay", 0) != 0)) + ahead * wheels
+	var apart: float = wheels - VehicleLook.BACK_WHEELS[one.kind] * SCALE
+	one.back = _pulled(one.back, front, ahead, apart)
+	if one.doing != Traffic.PARKED or one.get("bay", 0) == 0:
+		one.erase("parked")
+	else:
+		# Eased in and out, so it never jerks.
+		var parked: Dictionary = one.get_or_add("parked", {"from": one.back - front, "for": 0.0})
+		parked.for += seconds
+		one.back = front + (parked.from as Vector2).slerp(-ahead * apart, smoothstep(0.0, STRAIGHTENS, parked.for))
 	var along: Vector2 = (front - one.back).normalized()
 	var middle: Vector2 = front - along * wheels
 	one.look.position = Vector3(middle.x, 0.0, middle.y)

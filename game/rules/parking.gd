@@ -51,7 +51,10 @@ static func setting(build: Dictionary) -> String:
 	return build.get("parks", "anyone")
 
 
+# Caravans and semis only ever use long bays, even where one might just squeeze into a parking bay.
 static func fits(what: String, kind: String) -> bool:
+	if kind in BIG_RIGS and what != "long_bay":
+		return false
 	var long: float = Traffic.LENGTHS[kind]
 	return long <= length_of(what) - SPARE
 
@@ -141,12 +144,13 @@ static func capacity(state: Dictionary) -> int:
 	return parked.size()
 
 
-# The sign drivers read first: the furthest along the road, since they come from that end. Or where everyone first came in.
+# The painted sign drivers read first: the furthest along the road, since they come from that end. Or where everyone first
+# came in.
 static func _sign_x(state: Dictionary) -> float:
 	var out := Plot.START.x
 	var found := false
 	for build: Dictionary in state.builds.values():
-		if build.has("sells") and build.get("left", 1) <= 0:
+		if build.has("sells") and build.get("left", 1) <= 0 and not build.sells.is_empty():
 			var at := Plot.middle(Plot.area(build)).x
 			if not found or at > out:
 				out = at

@@ -195,7 +195,7 @@ const BUILDS := {
 	"string_lights": {"name": "String lights", "in": "Comforts", "cost": {"wood": 2, "grass": 4}, "hits": 2, "size": Vector2i(3, 1), "foot": Vector2(0.02, 0.02),
 		"about": "A row of little lights between two posts. They glow from dusk."},
 	# Where drivers park. See Parking. size is across and deep, so turned a quarter they run along the road.
-	"parking_bay": {"name": "Parking bay", "in": "Parking", "cost": {"gravel": 6}, "hits": 0, "size": Vector2i(2, 6), "is_solid": false,
+	"parking_bay": {"name": "Parking bay", "in": "Parking", "cost": {"gravel": 6}, "hits": 0, "size": Vector2i(2, 7), "is_solid": false,
 		"about": "One car, ute or delivery truck. Goes beside the road."},
 	"long_bay": {"name": "Long bay", "in": "Parking", "cost": {"gravel": 12}, "hits": 0, "size": Vector2i(2, 12), "is_solid": false,
 		"about": "Room for a caravan or a semi. Goes beside the road."},
