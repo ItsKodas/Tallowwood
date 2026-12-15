@@ -45,7 +45,7 @@ func test_they_turn_smoothly(t):
 func test_late_news_never_makes_one_reverse(t):
 	start()
 	var highway := Highway.new()
-	var one := func(x, speed, doing): return {"vehicles": PackedFloat32Array([1, 0, x, Plot.LAYBY, speed, -1, doing, 20.0]), "people": PackedFloat32Array()}
+	var one := func(x, speed, doing): return {"vehicles": PackedFloat32Array([1, 0, x, Plot.LAYBY, speed, -1, doing, 20.0, 0.0]), "people": PackedFloat32Array()}
 	highway.hear(one.call(21.0, 3.0, Traffic.PULLING_IN))
 	var last := 99.0
 	var is_backwards := false

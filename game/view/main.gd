@@ -138,6 +138,7 @@ func _ready() -> void:
 	Session.player_moved.connect(folks.hear)
 	Session.traffic_moved.connect(_highway.hear)
 	folks.vehicles = _highway.in_the_way
+	hands.bays_in_use = _highway.bays_in_use
 	hands.said.connect(func(text):
 		around.news.say(text, 2.5, News.WARNING)
 		_sounds.play("cant"))
@@ -586,6 +587,8 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		_open(PrepPanel.new(id))
 	elif build.what == "menu_board":
 		_open(MenuPanel.new(id))
+	elif Parking.is_bay(build.what):
+		_open(ParkingPanel.new(id))
 	elif build.what == "counter":
 		Session.ask("serve", {"id": id})
 	elif build.what == "help_wanted":
@@ -928,6 +931,8 @@ func _what_now() -> Array:
 				return [{"words": "Open. Nobody's waiting" if shut == "" else shut}]
 			var has_it: bool = ticket.dish in state.people[Session.me].get("plates", [])
 			return [{"key": "F"}, {"words": "Serve the %s" % Things.ITEMS[ticket.dish].one}] if has_it else [{"words": "Wants a %s. It's in the fridge" % Things.ITEMS[ticket.dish].one}]
+		if Parking.is_bay(build.what):
+			return [{"words": "Click to choose who parks here"}]
 		if build.what == "donation_box":
 			return [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
 		if build.what == "wireless":

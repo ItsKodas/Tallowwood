@@ -107,7 +107,7 @@ const SIDES := ["front", "right", "back", "left"]
 
 # Any more than this and it says how many.
 const MOST_NAMED := 3
-const CATEGORIES := ["Storage", "Selling", "Kitchen", "Sleeping", "Making", "Ground", "Fences", "Comforts"]
+const CATEGORIES := ["Storage", "Selling", "Kitchen", "Sleeping", "Making", "Ground", "Fences", "Comforts", "Parking"]
 # is_stockpile is for a lot of one thing, which belongs to the building beside it. size is across and deep, before turning. hits is how much hammering it takes. slots and only are for storage.
 # is_loose is for goods on the ground: nobody builds it, it's gone once it's empty, and drivers leave it alone.
 const BUILDS := {
@@ -198,6 +198,11 @@ const BUILDS := {
 	# Only the posts are in the way, and they're at the ends, so nothing is.
 	"string_lights": {"name": "String lights", "in": "Comforts", "cost": {"wood": 2, "grass": 4}, "hits": 2, "size": Vector2i(3, 1), "foot": Vector2(0.02, 0.02),
 		"about": "A row of little lights between two posts. They glow from dusk."},
+	# Where drivers park. See Parking. size is across and deep, so turned a quarter they run along the road.
+	"parking_bay": {"name": "Parking bay", "in": "Parking", "cost": {"gravel": 6}, "hits": 0, "size": Vector2i(2, 7), "is_solid": false,
+		"about": "One car, ute or delivery truck. Goes beside the road."},
+	"long_bay": {"name": "Long bay", "in": "Parking", "cost": {"gravel": 12}, "hits": 0, "size": Vector2i(2, 12), "is_solid": false,
+		"about": "Room for a caravan or a semi. Goes beside the road."},
 }
 
 # What buildings are made of. Floors go on tiles and the rest on the edges of one. stops means nobody gets through it.
@@ -275,8 +280,11 @@ static func can_go_anywhere(what: String) -> bool:
 	return BUILDS[what].has("foot")
 
 
-# Whether two things can be on the same tile: a path, and whatever's on it.
+# Whether two things can be on the same tile: a path, and whatever's on it. Never parking.
 static func can_share(one: String, other: String) -> bool:
+	# Cars drive over parking, so nothing else goes on it, not even a path.
+	if BUILDS[one].in == "Parking" or BUILDS[other].in == "Parking":
+		return false
 	return (BUILDS[one].in == "Ground") != (BUILDS[other].in == "Ground")
 
 
