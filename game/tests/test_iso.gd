@@ -31,3 +31,13 @@ func test_snap_is_crisp_every_turn(t):
 		var seen := Iso.camera_basis(turn).inverse() * at * 20.0
 		t.ok(absf(seen.x - roundf(seen.x)) < 0.001 and absf(seen.y - roundf(seen.y)) < 0.001, "whole pixel at turn %d" % turn)
 	Iso.turn = 0
+
+
+# What's worked out at turn 0 and turned with the camera lands where the turned camera would have it.
+func test_ways_turn_with_the_camera(t):
+	for turn in 4:
+		Iso.turn = turn
+		t.ok(Vector2(Iso.nearer()).is_equal_approx(-Iso.up() * sqrt(2.0)), "towards the camera at turn %d" % turn)
+		t.ok(Vector2(Iso.way(Vector2i.RIGHT)).is_equal_approx(Vector2.RIGHT.rotated(turn * PI / 2.0)), "a step at turn %d" % turn)
+		t.ok(Iso.turned(Iso.camera_basis(0).z).is_equal_approx(Iso.camera_basis().z), "a way in the world at turn %d" % turn)
+	Iso.turn = 0

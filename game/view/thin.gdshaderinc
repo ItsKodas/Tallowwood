@@ -9,8 +9,7 @@ uniform float low = 0.0;
 uniform float high = 0.0;
 uniform float wide = 0.0;
 
-// Straight at the camera, which never turns. The same as Iso.camera_basis().z.
-const vec3 TOWARDS = vec3(0.6123724, 0.5, -0.6123724);
+#include "to_camera.gdshaderinc"
 // How far from the middle of them it's all gone, and where it's all there again.
 const float CLEAR = 0.75;
 const float WHOLE = 2.3;
@@ -24,8 +23,8 @@ float gone_around(vec3 spot) {
 	float out_of = 0.0;
 	for (int i = 0; i < hidden_count; i++) {
 		vec3 from_them = spot - hidden[i].xyz;
-		float nearer = dot(from_them, TOWARDS);
-		float far = length(from_them - TOWARDS * nearer);
+		float nearer = dot(from_them, to_camera);
+		float far = length(from_them - to_camera * nearer);
 		out_of = max(out_of, hidden[i].w * smoothstep(0.2, 0.5, nearer) * (1.0 - smoothstep(CLEAR, WHOLE, far)));
 	}
 	return out_of * smoothstep(0.12, 0.4, spot.y);
@@ -37,10 +36,10 @@ float gone_from_tree(vec3 foot) {
 	if (wide > 0.0) {
 		for (int i = 0; i < hidden_count; i++) {
 			vec3 from_them = foot - hidden[i].xyz;
-			vec3 across = from_them - TOWARDS * dot(from_them, TOWARDS);
-			vec3 rise = vec3(0.0, 1.0, 0.0) - TOWARDS * TOWARDS.y;
+			vec3 across = from_them - to_camera * dot(from_them, to_camera);
+			vec3 rise = vec3(0.0, 1.0, 0.0) - to_camera * to_camera.y;
 			float at = clamp(-dot(across, rise) / dot(rise, rise), low, high);
-			float covers = (1.0 - smoothstep(wide * 0.58, wide, length(across + rise * at))) * smoothstep(0.0, 0.5, dot(from_them, TOWARDS));
+			float covers = (1.0 - smoothstep(wide * 0.58, wide, length(across + rise * at))) * smoothstep(0.0, 0.5, dot(from_them, to_camera));
 			out_of = max(out_of, hidden[i].w * covers * TREE_SHARE);
 		}
 	}

@@ -41,6 +41,55 @@ func test_everything_that_could_cover_someone_is_looked_at(t):
 	t.ok(cells.size() < 90, "%d cells" % cells.size())
 
 
+# A person and the trees round them, turned about the plot's middle in step with the camera.
+func _turned(at: Vector2, turn: int) -> Vector2:
+	var middle := Vector2(Plot.SIZE) / 2.0
+	return (at - middle).rotated(turn * PI / 2.0) + middle
+
+
+func _turned_cell(cell: Vector2i, turn: int) -> Vector2i:
+	return Vector2i(_turned(Vector2(cell) + Vector2.ONE * 0.5, turn).floor())
+
+
+func test_every_turn_hides_like_the_first(t):
+	var trees: Array[Vector2] = []
+	for x in range(-6, 13, 2):
+		for y in range(-13, 7, 2):
+			trees.append(HERE + Vector2(x, y) * 0.9)
+	var gum := WildLook.mesh("gum", 0)
+	Iso.turn = 0
+	var first := trees.map(func(tree): return Hiding.could_cover(tree, HERE))
+	var first_cells := Hiding.cells_before(HERE)
+	var first_hidden := trees.map(func(tree): return _is_hidden_by(gum, _at(tree)))
+	t.ok(first.count(true) > 5 and first.count(false) > 5, "some trees could cover and some couldn't")
+	t.ok(first_hidden.has(true), "a tree hides them")
+	for turn in range(1, 4):
+		Iso.turn = turn
+		var person := _turned(HERE, turn)
+		var hiding := Hiding.new([] as Array[Callable])
+		for i in trees.size():
+			var tree := _turned(trees[i], turn)
+			t.eq(Hiding.could_cover(tree, person), first[i], "turn %d, tree %s" % [turn, trees[i] - HERE])
+			var stands := Transform3D(Basis(Vector3.UP, -turn * PI / 2.0), Vector3(tree.x, 0.0, tree.y))
+			hiding._sources = [func(_spot): return [[gum, stands]]] as Array[Callable]
+			t.eq(hiding.is_hidden(Hiding.spots_on(person), false), first_hidden[i], "hidden at turn %d, tree %s" % [turn, trees[i] - HERE])
+		var cells := Hiding.cells_before(person)
+		cells.sort()
+		var want := first_cells.map(func(cell): return _turned_cell(cell, turn))
+		want.sort()
+		t.eq(cells, want, "the cells looked at, turn %d" % turn)
+	Iso.turn = 0
+
+
+# Whatever's nearer the camera is picked first, whichever way it looks.
+func test_what_is_nearer_follows_the_turn(t):
+	for turn in 4:
+		Iso.turn = turn
+		t.ok(Hands._nearness(HERE - Iso.up()) > Hands._nearness(HERE), "turn %d" % turn)
+		t.near(Hands._nearness(HERE + Iso.right()), Hands._nearness(HERE - Iso.right()), "across the screen is level, turn %d" % turn)
+	Iso.turn = 0
+
+
 func test_it_clears_bit_by_bit_and_forgets_whoever_left(t):
 	var wall := BoxMesh.new()
 	wall.size = Vector3.ONE * 4.0

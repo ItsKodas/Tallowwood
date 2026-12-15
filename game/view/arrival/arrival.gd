@@ -20,7 +20,7 @@ const FOLLOWS := 2.2
 # So I stand clear above the box that asks for the name.
 const UP_A_BIT := 3.4
 const LOOK_SECONDS := 3.6
-# Which way I look, and from when.
+# Which way I look, and from when. Round the land, and last at the camera as it is at turn 0.
 const LOOKS := {0.0: 0.75, 1.0: 2.3, 2.1: 1.2, 3.1: -0.785}
 const NAMED_SECONDS := 3.2
 const LEAVES_SECONDS := 0.5
@@ -146,7 +146,7 @@ func step(seconds: float) -> void:
 			var towards := 0.0
 			for from in LOOKS:
 				if _since >= from:
-					towards = LOOKS[from]
+					towards = _look(from)
 			_folks.facing = lerp_angle(_folks.facing, towards, 1.0 - exp(-6.0 * seconds))
 			if _since > LOOK_SECONDS:
 				_begin(NAMING)
@@ -217,12 +217,17 @@ func _let_go() -> void:
 	_folks.shows_me = true
 
 
+# The land stays where it is, but the last look turns with the camera, so it's still at us.
+static func _look(from: float) -> float:
+	return LOOKS[from] + (Iso.turn * PI / 2.0 if from == LOOKS.keys()[-1] else 0.0)
+
+
 # Straight to the name.
 func skip() -> void:
 	if doing in [DRIVING, OUT, LOOKING]:
 		_let_go()
 		_folks.spot = _way[-1]
-		_folks.facing = LOOKS.values()[-1]
+		_folks.facing = _look(LOOKS.keys()[-1])
 		eye = _folks.spot
 		_begin(NAMING)
 		_ask()

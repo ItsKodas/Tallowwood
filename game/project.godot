@@ -68,6 +68,13 @@ show_names={
 ]
 }
 
+[shader_globals]
+
+to_camera={
+"type": "vec3",
+"value": Vector3(0.6123724, 0.5, -0.6123724)
+}
+
 [rendering]
 
 shader_compiler/shader_cache/enabled=false

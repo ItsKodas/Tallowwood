@@ -22,7 +22,8 @@ const RING_PARTS := 14
 # It opens out as it comes up.
 const RING_FROM := 0.6
 const RING_SECONDS := 0.12
-# On the ground, people lie across the screen, so it's plain they're lying down.
+# On the ground, people lie across the screen, so it's plain they're lying down. This is at turn 0, and it turns with the
+# camera.
 const ACROSS := PI
 # How fast a car sends someone, and how long until another one could.
 const FLIES := 9.0
@@ -366,7 +367,7 @@ func _put(player: String, place: Vector2, their_facing: float, seconds: float) -
 		# Heads go at the end with the pillow.
 		their_facing = PI / 2.0 + bed.turn * PI / 2.0
 	elif person.asleep or Rescue.is_out(person):
-		their_facing = ACROSS
+		their_facing = ACROSS + Iso.turn * PI / 2.0
 	if bed.is_empty() and not person.asleep and not Rescue.is_out(person) and _sit(player, place, their_facing, seconds):
 		pass
 	else:

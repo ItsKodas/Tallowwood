@@ -78,6 +78,7 @@ var _seen_through := {}
 var covers := Callable()
 var _covered := []
 var _has_new_covers := false
+var _turn := Iso.turn
 var _ghosts := []
 # The same as _opened and shut, for a building with no roof.
 var _yard := {}
@@ -121,6 +122,11 @@ func change() -> void:
 
 # Once a frame. people is where everyone is who could open a door.
 func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
+	# Which walls are in front changes when the camera turns.
+	if _turn != Iso.turn:
+		_turn = Iso.turn
+		_is_old = true
+		_has_new_covers = true
 	if _has_new_walls:
 		_has_new_walls = false
 		_show_indoors()
@@ -186,8 +192,8 @@ func _cover() -> void:
 		for cell in Edges.sides(edge):
 			if not _opened.has(cell) and not _yard.has(cell):
 				for i in IN_FRONT:
-					for off in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.UP]:
-						cells[cell + Vector2i(i, -i) + off] = true
+					for off in [Vector2i.ZERO, Iso.way(Vector2i.RIGHT), Iso.way(Vector2i.UP)]:
+						cells[cell + Iso.nearer() * i + off] = true
 	for part: Array in covers.call(cells):
 		var one := MeshInstance3D.new()
 		one.mesh = part[0]
@@ -462,10 +468,10 @@ static func clears(edge: Vector2i, what: String, building: Dictionary) -> bool:
 	return what != "door" and hides(edge, building)
 
 
-# Whether a wall has part of this building behind it, as the camera sees it. It looks from high x and low y.
+# Whether a wall has part of this building behind it, as the camera sees it: on its side away from the camera.
 static func hides(edge: Vector2i, building: Dictionary) -> bool:
 	var both := Edges.sides(edge)
-	return building.has(both[0] if edge.x & 1 == 0 else both[1])
+	return building.has(both[0] if Vector2(both[0] - both[1]).dot(Iso.up()) > 0.0 else both[1])
 
 
 func is_clear(at: Vector2i) -> bool:
@@ -476,8 +482,8 @@ func is_clear(at: Vector2i) -> bool:
 func before(spot: Vector2) -> Array:
 	var out := []
 	for cell in Hiding.cells_before(spot):
-		# The other two sides belong to the next tiles along.
-		for side in [Vector2i.UP, Vector2i.LEFT]:
+		# The other two sides belong to the next tiles along. They turn with the camera, so it finds the same walls every way round.
+		for side in [Iso.way(Vector2i.UP), Iso.way(Vector2i.LEFT)]:
 			var edge: Vector2i = Edges.of_cell(cell) + side
 			if _state.walls.has(edge) and not is_clear(edge):
 				out.append([PieceLook.mesh(_state.walls[edge].what, _joins(edge, _state.walls[edge].what)), PieceLook.standing(edge), _state.walls[edge].what == "door"])

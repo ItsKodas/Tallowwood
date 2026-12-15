@@ -164,3 +164,21 @@ func test_not_between_two_things_at_a_corner(t):
 	put("crate", Vector2i(20, 10))
 	put("crate", Vector2i(21, 11))
 	t.ok(not land.in_the_way().is_open_any(Vector2i(20, 11), Vector2i(21, 10)), "nobody squeezes through")
+
+
+# The walls between the camera and a room come down. At turn 0 the camera looks from high x and low y.
+const NEAR_SIDES := [[Vector2i.RIGHT, Vector2i.UP], [Vector2i.DOWN, Vector2i.RIGHT], [Vector2i.LEFT, Vector2i.DOWN], [Vector2i.UP, Vector2i.LEFT]]
+
+
+func test_the_near_walls_fade_at_every_turn(t):
+	var room := Rect2i(10, 10, 3, 3)
+	var building := {}
+	for cell in Plot.cells(room):
+		building[cell] = true
+	for turn in 4:
+		Iso.turn = turn
+		for cell in Plot.cells(room):
+			for side in Plot.SIDES:
+				if not room.has_point(cell + side):
+					t.eq(Houses.hides(Edges.between(cell, cell + side), building), side in NEAR_SIDES[turn], "turn %d, %s side of %s" % [turn, side, cell])
+	Iso.turn = 0

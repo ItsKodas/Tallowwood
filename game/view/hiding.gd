@@ -110,8 +110,12 @@ static func could_cover(here: Vector2, there: Vector2, aside := ASIDE) -> bool:
 static func cells_before(there: Vector2) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var far := REACH * sqrt(0.5) + ASIDE
-	for x in range(floori(there.x - ASIDE), ceili(there.x + far)):
-		for y in range(floori(there.y - far), ceili(there.y + ASIDE)):
+	# From a little behind them to as far as anything reaches, on the camera's side.
+	var nearer := Iso.nearer()
+	var xs := [there.x - ASIDE, there.x + far] if nearer.x > 0 else [there.x - far, there.x + ASIDE]
+	var ys := [there.y - ASIDE, there.y + far] if nearer.y > 0 else [there.y - far, there.y + ASIDE]
+	for x in range(floori(xs[0]), ceili(xs[1])):
+		for y in range(floori(ys[0]), ceili(ys[1])):
 			if could_cover(Vector2(x + 0.5, y + 0.5), there):
 				out.append(Vector2i(x, y))
 	return out

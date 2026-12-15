@@ -33,6 +33,24 @@ static func camera_basis(at_turn := -1) -> Basis:
 	return Basis.looking_at(Vector3(ahead.x * cos(SLOPE), -sin(SLOPE), ahead.y * cos(SLOPE)))
 
 
+# A whole step on the map as it is at turn 0, turned with the camera, so it stays the same way round on the screen.
+static func way(at_turn0: Vector2i, at_turn := -1) -> Vector2i:
+	var out := at_turn0
+	for i in posmod(turn if at_turn < 0 else at_turn, 4):
+		out = Vector2i(-out.y, out.x)
+	return out
+
+
+# One diagonal step towards the camera: (1, -1) at turn 0, which looks from high x and low y.
+static func nearer(at_turn := -1) -> Vector2i:
+	return way(Vector2i(1, -1), at_turn)
+
+
+# A way in the world as it is at turn 0, turned with the camera.
+static func turned(at_turn0: Vector3, at_turn := -1) -> Vector3:
+	return Basis(Vector3.UP, -_angle(at_turn)) * at_turn0
+
+
 # From keys or a stick, where y points down the screen, to a direction on the map.
 static func map_direction(keys: Vector2) -> Vector2:
 	return right() * keys.x - up() * keys.y

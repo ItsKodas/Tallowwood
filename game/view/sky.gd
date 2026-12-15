@@ -7,6 +7,8 @@ const FRONT_ANGLE := -0.6
 const BEHIND_ANGLE := 1.3
 const SHADOW_DISTANCE := 75.0
 const FILL_SHARE := 0.6
+# Where the light from beside the camera comes from, at turn 0.
+const FILL_FROM := Vector3(-0.25, -0.45, 1.0)
 # Under so many trees it needs more light from the sky than the open country on the title screen, most of all at night.
 const SKY_BY_DAY := 1.75
 const SKY_BY_NIGHT := 3.4
@@ -24,7 +26,8 @@ const SUN_STEP_HOURS := 0.025
 var light := {}
 
 var _sun := DirectionalLight3D.new()
-# A weak light from beside the camera, so the sides facing us are never black.
+# A weak light from beside the camera, so the sides facing us are never black. It turns with the camera, though the sun
+# doesn't.
 var _fill := DirectionalLight3D.new()
 var _environment := Environment.new()
 var _shown := -1.0
@@ -42,7 +45,7 @@ func _init() -> void:
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	var holder := WorldEnvironment.new()
 	holder.environment = _environment
-	_fill.basis = Basis.looking_at(Vector3(-0.25, -0.45, 1.0))
+	_fill.basis = Basis.looking_at(FILL_FROM)
 	_fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(_sun)
 	add_child(_fill)
@@ -73,6 +76,7 @@ func step(seconds: float) -> void:
 	_sun.light_color = light.sun
 	_sun.light_energy = light.sun_energy * SUN_BOOST
 	_sun.visible = light.sun_energy > 0.01
+	_fill.basis = Basis.looking_at(Iso.turned(FILL_FROM))
 	_fill.light_color = light.ambient
 	_fill.light_energy = light.ambient_energy * FILL_SHARE
 	_environment.ambient_light_color = light.ambient.lerp(Color.WHITE, PALER)
@@ -90,6 +94,7 @@ static func _light_at(hour: float) -> Dictionary:
 	return DayLight.at(hour)
 
 
+# The sun stays put in the world whichever way the camera's turned, so it goes by turn 0.
 func _point_sun(by: Dictionary) -> void:
 	var around := lerpf(FRONT_ANGLE, BEHIND_ANGLE, by.sun_side)
 	var along := -Iso.RIGHT * cos(around) + Iso.UP * sin(around)

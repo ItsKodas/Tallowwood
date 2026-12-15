@@ -46,7 +46,6 @@ func _init() -> void:
 	world.positional_shadow_atlas_size = 0
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_camera.far = FAR
-	_camera.basis = Iso.camera_basis()
 	world.add_child(_camera)
 	_camera.add_child(_outline())
 	_dark.material_override.shader = preload("res://view/indoors_only.gdshader")
@@ -59,18 +58,29 @@ func _init() -> void:
 	_walls.positional_shadow_atlas_size = 0
 	_walls_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_walls_camera.far = FAR
-	_walls_camera.basis = _camera.basis
 	_walls.add_child(_walls_camera)
 	# In there, so it's drawn first.
 	world.add_child(_walls)
 	_add_flat_layers()
 	add_child(world)
 	texture = world.get_texture()
+	turn_to(Iso.turn)
 
 
 func _ready() -> void:
 	get_window().size_changed.connect(_fit)
 	_fit()
+
+
+# Which way the camera looks, in quarter turns about the vertical. It's only this PC's view: nothing in the world turns.
+func turn_to(turn: int) -> void:
+	Iso.turn = posmod(turn, 4)
+	_camera.basis = Iso.camera_basis()
+	_walls_camera.basis = _camera.basis
+	# For what goes thin or is cut away in front of me. See thin.gdshaderinc.
+	RenderingServer.global_shader_parameter_set("to_camera", _camera.basis.z)
+	if is_inside_tree():
+		_fit()
 
 
 # Once a frame, with the spot to have in the middle.

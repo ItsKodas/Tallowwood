@@ -30,7 +30,11 @@ static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, fields: Fi
 		builds.step(0.0, hour, sky.light.lamps, Plot.START)
 		highway.step(0.0, sky.light.lamps)
 	var parts := [wild, builds, houses, highway, folks, hands]
+	# It's all laid out for the camera at turn 0, and turned back afterwards.
+	var kept := [Iso.turn]
 	var out := [func():
+		kept[0] = Iso.turn
+		screen.turn_to(0)
 		for part in parts:
 			part.visible = false
 		screen.look_at_spot(Vector3(Plot.START.x, 0.0, Plot.START.y))
@@ -81,7 +85,8 @@ static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, fields: Fi
 		houses.show_all({"floors": {}, "walls": {}, "plans": {}, "roofs": {}})
 		houses.step(0.0, Plot.START, [])
 		fields.show_all({}, 1)
-		wild.show_all({}))
+		wild.show_all({})
+		screen.turn_to(kept[0]))
 	return out
 
 

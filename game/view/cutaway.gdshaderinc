@@ -10,8 +10,7 @@ uniform bool fades = false;
 // How high up something is when it's over the room. It's lower for a roof, whose edges hang down past the walls.
 uniform float over_from = 1.95;
 
-// Straight at the camera, as in thin.gdshaderinc.
-const vec3 TO_CAMERA = vec3(0.6123724, 0.5, -0.6123724);
+#include "to_camera.gdshaderinc"
 // As high as the walls go, how far they stand over the edge, and how far a roof does.
 const float ROOM_HIGH = 1.95;
 const float ROOM_WALLS = 0.27;
@@ -38,10 +37,10 @@ bool covers_room(vec3 spot) {
 	if (spot.y < 0.08 || is_by_room(spot.xz, ROOM_WALLS)) {
 		return false;
 	}
-	float from = max(spot.y - ROOM_HIGH, 0.0) / TO_CAMERA.y;
-	float to = spot.y / TO_CAMERA.y;
+	float from = max(spot.y - ROOM_HIGH, 0.0) / to_camera.y;
+	float to = spot.y / to_camera.y;
 	for (int i = 0; i < 9; i++) {
-		if (is_room((spot - TO_CAMERA * mix(from, to, (float(i) + 0.5) / 9.0)).xz)) {
+		if (is_room((spot - to_camera * mix(from, to, (float(i) + 0.5) / 9.0)).xz)) {
 			return true;
 		}
 	}

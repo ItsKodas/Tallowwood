@@ -986,9 +986,10 @@ func _is_full_for(build: Dictionary) -> bool:
 	return (has_hammer_out or stack == null or build.slots[0].item != stack.item or build.slots[0].count >= Things.STACK)
 
 
-# Higher for what's closer to the camera, which looks from low y and high x.
+# Higher for what's closer to the camera. At turn 0 it looks from low y and high x.
 static func _nearness(at: Vector2) -> float:
-	return at.x - at.y
+	var nearer := Iso.nearer()
+	return at.x * nearer.x + at.y * nearer.y
 
 
 # The cell of the plant or rock under the pointer, or null.
