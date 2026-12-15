@@ -875,19 +875,22 @@ func sleep() -> void:
 		ask_to_sleep(0)
 
 
+# Whatever I'm doing carries on unless I say yes, in case it was a mistake.
 func ask_to_sleep(bed: int) -> void:
-	hands.stop()
-	# Too early, and the host says so.
-	if Session.state.hour < Day.CAN_SLEEP_FROM:
+	var state := Session.state
+	# Too early, or someone's in that bed, and the host says so.
+	if state.hour < Day.CAN_SLEEP_FROM or bed != 0 and state.people.values().any(func(person): return person.get("bed", 0) == bed):
 		Session.ask("lie_down", {"bed": bed})
 		return
 	var asking := SleepPanel.new(bed)
 	_open(asking)
 	asking.sure.connect(_go_to_sleep)
+	asking.taken.connect(func(): around.news.say(Homestead.TAKEN, 4.0))
 
 
 func _go_to_sleep(bed: int) -> void:
 	close_panel()
+	hands.stop()
 	Session.ask("lie_down", {"bed": bed})
 
 
@@ -917,6 +920,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if _picking_post != "":
 			_picking_post = ""
+		elif panel is SleepPanel:
+			close_panel()
 		elif hands.mode != "" and not around.has_menu():
 			hands.stop()
 		elif panel != null:

@@ -5,9 +5,12 @@ extends ChunkyPanel
 
 signal closed
 signal sure(bed: int)
+signal taken
 
 const WIDTH := 300.0
-const ABOUT := "Once half of everyone here is asleep, the night goes faster. You can get up again with Z."
+const TOGETHER := "Once half of everyone here is asleep, the night goes faster. Once everyone is, it's morning. You can get up again with Z."
+const ALONE := "Morning comes once you're asleep."
+const GROUND := " Sleeping on the ground leaves you sore until noon."
 
 # Which bed, or 0 for the ground where I am.
 var bed: int
@@ -19,7 +22,9 @@ func _init(bed_id: int) -> void:
 	yes.is_main = true
 	var no := ChunkyButton.new([{"words": "Not yet"}, {"key": "Esc"}], func(): closed.emit())
 	var title := "Go to sleep in this bed?" if bed != 0 else "Go to sleep here?"
-	super([Chunky.label(title, Chunky.TITLE), Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), Chunky.row([yes, no], 10)])
+	var is_alone: bool = Session.state.people.values().filter(func(person): return person.here).size() <= 1
+	var about := (ALONE if is_alone else TOGETHER) + (GROUND if bed == 0 else "")
+	super([Chunky.label(title, Chunky.TITLE), Chunky.paragraph(about, WIDTH, Brush.WORDS - 1, Chunky.FAINT), Chunky.row([yes, no], 10)])
 
 
 # Nothing to ask once I'm asleep, or the bed's gone or someone else is in it.
@@ -27,4 +32,6 @@ func refresh() -> void:
 	var state := Session.state
 	var is_gone: bool = bed != 0 and (not state.builds.has(bed) or state.people.keys().any(func(one): return one != Session.me and state.people[one].get("bed", 0) == bed))
 	if state.people[Session.me].asleep or is_gone:
+		if is_gone and state.builds.has(bed):
+			taken.emit()
 		closed.emit()
