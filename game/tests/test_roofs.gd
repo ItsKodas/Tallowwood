@@ -340,3 +340,13 @@ func test_walking_along_the_middle_of_a_double_door(t):
 			houses.step(0.05, spot, [spot])
 	t.eq(houses.inside.size(), 0, "and out")
 	houses.free()
+
+
+func test_a_bench_outside_fills_its_stockpile_first(t):
+	begin()
+	var shelves := crate(Vector2i(23, 7), 0)
+	stockpile(Vector2i(27, 4), 0)
+	var order := Homestead.storage_for(land.state, Vector2(23.5, 5.5), true)
+	t.eq(Things.is_stockpile(land.state.builds[order[0]].what), true, "the stockpile, though the crate is nearer: %s" % [order])
+	t.ok(order.has(shelves), "and the crate after it")
+

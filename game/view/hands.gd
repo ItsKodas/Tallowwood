@@ -816,7 +816,8 @@ func _is_on_wall(at: Vector2i, by_outline: bool) -> bool:
 		return true
 	if not by_outline or not _is_on_part(at, Rect2(-0.5, 0.0, 1.0, PieceLook.HIGH)):
 		return false
-	return Session.state.walls[at].what.ends_with("_window") or not _is_on_part(at, Rect2(-0.5 + OUTLINE, 0.0, 1.0 - OUTLINE * 2.0, PieceLook.HIGH - OUTLINE))
+	# Only the frame, so the glass can be seen through to what's behind it.
+	return not _is_on_part(at, Rect2(-0.5 + OUTLINE, 0.0, 1.0 - OUTLINE * 2.0, PieceLook.HIGH - OUTLINE))
 
 
 # part is along the wall from its middle, and up.

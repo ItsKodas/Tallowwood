@@ -122,6 +122,10 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Making.drop_bad_work(state)
 	Orders.drop_bad_orders(state)
 	Farming.drop_bad_soil(state)
+	# Stockpiles from before they started out private.
+	for build in state.builds.values():
+		if Things.BUILDS.has(build.what) and Things.is_stockpile(build.what) and not build.has("is_private"):
+			build.is_private = true
 	today = so_far
 	_luck.randomize()
 	traffic = Traffic.new(self)
@@ -568,8 +572,10 @@ static func storage_for(in_state: Dictionary, spot: Vector2, is_bench := false) 
 		var shut_in := _building_of(in_state, build)
 		var is_pile := Things.is_stockpile(build.what)
 		if mine.is_empty():
-			if not is_pile or shut_in.is_empty():
+			if is_pile and shut_in.is_empty():
 				kinds[0].append(id)
+			elif not is_pile:
+				kinds[1].append(id)
 		elif is_pile and buildings_beside(in_state, area).any(func(one): return is_same(one, mine)):
 			kinds[0].append(id)
 		elif is_same(shut_in, mine):

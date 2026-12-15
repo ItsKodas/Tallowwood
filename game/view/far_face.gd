@@ -64,7 +64,7 @@ const MOUTHS := {
 	"plain": [[], ["l"], ["LL"], ["LLL"]],
 	# Just up at one corner, for when nothing much is happening.
 	"slight": [[], ["l"], ["..l", "LL."], ["...l", "LLL."]],
-	"smile": [[], ["L"], ["..l", "LL."], ["...L", "LLL."]],
+	"smile": [[], ["L"], ["l..l", ".LL."], ["l...l", ".LLL."]],
 	"grin": [[], ["L"], ["L..L", ".LL."], ["L...L", ".LLL."]],
 	"tongue": [[], ["L"], ["LLT"], ["LLL", "..T"]],
 	"grit": [[], ["W"], ["WWW"], ["WWW", "MMM"]],
@@ -80,9 +80,10 @@ const DARK_SKIN := 0.42
 # A drop of sweat running down, and how far it's got.
 const DROP := [[], [], ["S"], ["S", "S"]]
 const DROPS := 3
-# How far over the middle of the eye the bottom row of each is.
+# How far over the middle of the eye the bottom row of each is, for eyes as tall as EYE_ROWS. Taller ones go further down.
 const BROWS_AT := [0, 0, 1, 2]
-const EYES_AT := [0, 0, -2, -2]
+const EYES_AT := [0, 0, -1, -1]
+const EYE_ROWS := [1, 1, 2, 3]
 const SWEAT := Color("d9f2f5")
 const TONGUE := Color("e07a78")
 
@@ -125,7 +126,8 @@ static func _make(look: Dictionary, by: Vector3, how: Dictionary, eyes: String) 
 			for pair in [[BROWS[how.brows][size], BROWS_AT[size]], [EYES[eyes][size], EYES_AT[size]]]:
 				var rows: Array = pair[0].map(func(row): return row.split(" ")[0 if side < 0 else 1])
 				drawing.swaps = eyes in OUTWARDS and size in [1, 2]
-				drawing.add(rows, size, (EYE + Vector3(side * EYES_OUT[size], 0.0, 0.0)) * by, Vector3(side * 0.6, 0.0, 1.0), Vector2i(0, pair[1]), side)
+				var lower: int = maxi(rows.size() - EYE_ROWS[size], 0) if pair[0] == EYES[eyes][size] else 0
+				drawing.add(rows, size, (EYE + Vector3(side * EYES_OUT[size], 0.0, 0.0)) * by, Vector3(side * 0.6, 0.0, 1.0), Vector2i(0, pair[1] - lower), side)
 		drawing.swaps = false
 		drawing.add(NOSES[size], size, NOSE * by, Vector3.BACK, Vector2i.ZERO, 0)
 		var mouth: Array = MOUTHS[how.mouth][size]

@@ -284,6 +284,9 @@ func _beams(daylight: Dictionary, seconds: float, me: Vector2) -> Dictionary:
 func _is_walled(from: Vector2i, to: Vector2i) -> bool:
 	if from == to or not _opened.has(from):
 		return false
+	# Across a corner, by either way round it.
+	if from.x != to.x and from.y != to.y:
+		return [Vector2i(to.x, from.y), Vector2i(from.x, to.y)].any(func(by): return _is_walled(from, by) or _is_walled(by, to))
 	var edge := Edges.between(from, to)
 	var what: String = _state.walls.get(edge, {}).get("what", "")
 	return what != "" and not what.ends_with("_window") and (not _doors.has(edge) or _doors[edge].open < 0.5)
