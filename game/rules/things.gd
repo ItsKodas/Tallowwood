@@ -31,6 +31,7 @@ const ITEMS := {
 	"planks": {"name": "Planks"},
 	"bricks": {"name": "Bricks"},
 	"glass": {"name": "Glass", "one": "pane of glass"},
+	"wireless": {"name": "Radio", "stack": 1},
 	"hoe": {"name": "Hoe"},
 	"radish_seeds": {"name": "Radish seeds"},
 	"lettuce_seeds": {"name": "Lettuce seeds"},
@@ -57,7 +58,7 @@ const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins"
 const GOODS := GATHERED + PRODUCE
 const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops"]
 # What can go in storage.
-const STORABLE := GOODS + ["planks", "bricks", "glass", HOE] + SEEDS + ["loaves", "wraps"]
+const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", HOE] + SEEDS + ["loaves", "wraps"]
 
 # What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
 # plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.
@@ -182,6 +183,9 @@ const BUILDS := {
 	"birdbath": {"name": "Birdbath", "in": "Comforts", "cost": {"stone": 3}, "hits": 2, "size": Vector2i(1, 1),
 		"foot": Vector2(0.5, 0.5),
 		"about": "Water for the birds. They come in the morning."},
+	# item is what it is in someone's hands: taking it down gives that one back, and it can be set down from there without building.
+	"wireless": {"name": "Radio", "in": "Comforts", "cost": {"planks": 4, "glass": 1}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.5), "item": "wireless",
+		"about": "Plays the stations on the dial. Click it to tune in."},
 	"donation_box": {"name": "Donation box", "in": "Comforts", "cost": {"wood": 4}, "hits": 2, "size": Vector2i(1, 1),
 		"foot": Vector2(0.36, 0.36),
 		"about": "Visitors who liked the stop leave a few coins. Click it to empty it."},

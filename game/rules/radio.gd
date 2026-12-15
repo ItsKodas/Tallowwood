@@ -52,3 +52,16 @@ static func station(key: String) -> Dictionary:
 static func name_of(key: String) -> String:
 	var name: String = station(key).get("name", "")
 	return name
+
+
+# What a radio build plays: {is_on, station, volume}. Anything missing, of the wrong type or off the dial is the default, and a
+# volume outside 0..MOST_VOLUME is brought back into it.
+static func fields(build: Dictionary) -> Dictionary:
+	var on: Variant = build.get("is_on")
+	var key: Variant = build.get("station")
+	var loud: Variant = build.get("volume")
+	return {
+		"is_on": on if on is bool else false,
+		"station": key if key is String and key in KEYS else FIRST,
+		"volume": clampi(loud, 0, MOST_VOLUME) if loud is int else VOLUME,
+	}

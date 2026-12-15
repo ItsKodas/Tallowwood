@@ -1050,7 +1050,7 @@ func _is_full_for(build: Dictionary) -> bool:
 	var stack: Variant = Session.my_bar()[slot]
 	if not Things.is_pile(build.what):
 		return Things.is_loose(build.what)
-	return (has_hammer_out or stack == null or build.slots[0].item != stack.item or build.slots[0].count >= Things.STACK)
+	return (has_hammer_out or stack == null or build.slots[0].item != stack.item or build.slots[0].count >= Bag.stack_of(stack.item))
 
 
 # Higher for what's closer to the camera. At turn 0 it looks from low y and high x.

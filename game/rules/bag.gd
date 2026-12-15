@@ -18,7 +18,7 @@ static func starting_bar() -> Array:
 
 
 static func stack_of(item: String) -> int:
-	return 1 if Things.is_a_tool(item) else Things.STACK
+	return 1 if Things.is_a_tool(item) else Things.ITEMS[item].get("stack", Things.STACK)
 
 
 static func count(slots: Array, item: String) -> int:

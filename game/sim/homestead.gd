@@ -125,6 +125,9 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Carpentry.drop_bad_plans(state)
 	Making.drop_bad_work(state)
 	Orders.drop_bad_orders(state)
+	for build in state.builds.values():
+		if build.get("what") == "wireless":
+			build.merge(RadioDial.fields(build), true)
 	Farming.drop_bad_soil(state)
 	# Visitors don't last past a save.
 	state.visitors_on = {}
@@ -373,6 +376,10 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return _hammer(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"place":
 			return _place(name, where(args.what, args)) if _are(args, {"what": TYPE_STRING, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
+		"set_down":
+			return _set_down(name, args.slot, args) if _are(args, {"slot": TYPE_INT, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
+		"tune":
+			return _tune(name, args.id, args.is_on, args.station, args.volume) if _are(args, {"id": TYPE_INT, "is_on": TYPE_BOOL, "station": TYPE_STRING, "volume": TYPE_INT}) else NONSENSE
 		"move":
 			return _move(name, args.id, args) if _are(args, {"id": TYPE_INT, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"take_down":
@@ -735,13 +742,58 @@ func _place(name: String, build: Dictionary) -> String:
 		build.sells = []
 	if what == "donation_box":
 		build.merge({"coins": 0, "notes": []})
+	if what == "wireless":
+		build.merge(RadioDial.fields({}))
 	build.by = name
+	_put_up(name, build)
+	return ""
+
+
+func _put_up(name: String, build: Dictionary) -> void:
 	var id: int = state.next_id
 	change({"do": "build", "id": id, "build": build})
 	for planned in state.wanted.keys():
 		if Plot.is_clash(build, state.wanted[planned]):
 			change({"do": "wanted", "id": planned, "want": null})
 	change({"do": "placed", "by": name, "id": id})
+
+
+# Sets down something carried that is a build in itself, finished, without paying for it.
+func _set_down(name: String, slot: int, args: Dictionary) -> String:
+	var bar: Array = state.people[name].bar.duplicate(true)
+	if slot < 0 or slot >= bar.size() or bar[slot] == null:
+		return NONSENSE
+	var item: String = bar[slot].item
+	var made := Things.BUILDS.keys().filter(func(one: String) -> bool: return Things.BUILDS[one].get("item", "") == item)
+	if made.is_empty():
+		return NONSENSE
+	var build := where(made[0], args)
+	if build.is_empty() or Things.is_loose(build.what):
+		return NONSENSE
+	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
+		return TOO_FAR
+	var why := why_not_there(state, build, spots_here())
+	if why != "":
+		return why
+	Bag.take(bar, item, 1)
+	set_person(name, {"bar": bar})
+	build.left = 0
+	if build.what == "wireless":
+		build.merge(RadioDial.fields({}))
+	build.by = name
+	_put_up(name, build)
+	return ""
+
+
+func _tune(name: String, id: int, is_on: bool, station: String, volume: int) -> String:
+	if not state.builds.has(id) or state.builds[id].what != "wireless" or state.builds[id].left > 0:
+		return GONE
+	if not station in RadioDial.KEYS or volume < 0 or volume > RadioDial.MOST_VOLUME:
+		return NONSENSE
+	var why := why_not_reach(name, state.builds[id])
+	if why != "":
+		return why
+	set_build(id, {"is_on": is_on, "station": station, "volume": volume, "tuned_by": name})
 	return ""
 
 
@@ -802,7 +854,7 @@ static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: A
 	return why
 
 
-# Everything it cost comes back, and whatever was being made on it.
+# Everything it cost comes back (or the one thing it is, for a radio), and whatever was being made on it.
 func _take_down(name: String, id: int) -> String:
 	if not state.builds.has(id):
 		return GONE
@@ -816,7 +868,8 @@ func _take_down(name: String, id: int) -> String:
 	var used := why_not_touch_seat(state, id)
 	if used != "":
 		return used
-	var cost: Dictionary = Things.BUILDS[build.what].cost.duplicate()
+	var kind: Dictionary = Things.BUILDS[build.what]
+	var cost: Dictionary = {kind.item: 1} if kind.has("item") else kind.cost.duplicate()
 	var inside := making.inside(id)
 	for item in inside:
 		cost[item] = cost.get(item, 0) + inside[item]

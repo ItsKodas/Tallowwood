@@ -28,6 +28,9 @@ const BUSINESSES := {
 	"glass": {"name": "Bev's Glass & Glazing", "short": "Bev's", "about": "Panes for every pain. We deliver slowly, over bumps.", "phone": "5550 0126", "icon": "glass",
 		"sells": {"glass": 8},
 		"standard": {"days": 1, "hour": 10.0, "fee": 15}, "express": {"hours": 3.0, "fee": 35}},
+	"radio": {"name": "Ray's Radio & Repairs", "short": "Ray's", "about": "Ray's fixed every set in the district. Mostly by turning them off and on.", "phone": "5550 0174", "icon": "wireless",
+		"sells": {"wireless": 40},
+		"standard": {"days": 1, "hour": 10.0, "fee": 15}, "express": {"hours": 3.0, "fee": 35}},
 	"veg": {"name": "Kerr's Fruit & Veg", "short": "Kerr's", "about": "Fresh every morning. Well, most mornings.", "phone": "5550 0151", "icon": "lettuces",
 		"sells": {"radishes": 10, "lettuces": 20, "tomatoes": 10, "strawberries": 8, "pumpkins": 30, "pineapples": 40, "loaves": 4, "wraps": 4},
 		"standard": {"days": 1, "hour": 8.0, "fee": 10}, "express": {"hours": 3.0, "fee": 25}},
@@ -72,7 +75,7 @@ static func price(from: String, goods: Dictionary) -> int:
 
 # How much of a pallet it takes.
 static func stacks(goods: Dictionary) -> int:
-	return goods.keys().reduce(func(sum, item): return sum + ceili(goods[item] / float(Things.STACK)), 0)
+	return goods.keys().reduce(func(sum, item): return sum + ceili(goods[item] / float(Bag.stack_of(item))), 0)
 
 
 # "today, about 2:00 pm", "tomorrow, about 8:00 am" or "in 2 days".

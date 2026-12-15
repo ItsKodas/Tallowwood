@@ -177,8 +177,10 @@ func test_taking_down_gives_it_all_back(t):
 		var id := build(SAM, what, Vector2i(24, 2))
 		t.ok(id > 0, "%s went up" % what)
 		t.eq(land.request(SAM, "take_down", {"id": id}), "", what)
-		for item in Things.BUILDS[what].cost:
-			t.eq(all_of(item), Things.BUILDS[what].cost[item], "%s back from the %s" % [item, what])
+		# What is carried as itself comes back as that, not as what it cost.
+		var back: Dictionary = {Things.BUILDS[what].item: 1} if Things.BUILDS[what].has("item") else Things.BUILDS[what].cost
+		for item in back:
+			t.eq(all_of(item), back[item], "%s back from the %s" % [item, what])
 
 
 func test_storage_with_things_in_it_stays(t):

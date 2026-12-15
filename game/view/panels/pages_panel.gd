@@ -120,7 +120,7 @@ func _row(item: String, price: int) -> Control:
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var each := Chunky.label("$%d each" % price)
 	var box := KeepBox.new()
-	box.most = Things.STACK * Pages.STACKS
+	box.most = Bag.stack_of(item) * Pages.STACKS
 	box.is_shared = false
 	box.hide_tips()
 	_boxes[item] = box
@@ -134,7 +134,7 @@ func _row(item: String, price: int) -> Control:
 static func about(item: String) -> String:
 	var what := Garden.crop_of(item)
 	if what == "":
-		return "Drivers pay $%d" % Things.ITEMS[item].price if Things.ITEMS[item].has("price") else "For building with"
+		return "Drivers pay $%d" % Things.ITEMS[item].price if Things.ITEMS[item].has("price") else ("Plays the radio. Set it down anywhere" if item == "wireless" else "For building with")
 	var crop: Dictionary = Things.CROPS[what]
 	var pays := "Drivers pay $%d" % Things.ITEMS[what].price + (" each" if crop.gives > 1 else "")
 	if crop.has("again"):
