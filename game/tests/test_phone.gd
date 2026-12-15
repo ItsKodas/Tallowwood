@@ -297,12 +297,12 @@ func test_a_yes_pulls_in_with_nothing_wanted(t):
 	var car := land.traffic.call_in(DEB, "ute")
 	car.wants = ["strawberries"]
 	var came := false
-	for i in 1200:
+	for i in 2400:
 		drive(0.05)
-		if land.traffic.shoppers.any(func(one): return one.id == DEB):
+		if land.traffic.shoppers.any(func(one): return one.id == DEB and one.doing in ["to_seat", "sitting"]):
 			came = true
 			break
-	t.ok(came, "stops even though nothing on the sign is wanted")
+	t.ok(came, "stops for a seat even though nothing on the sign is wanted")
 
 
 func test_no_ringing_your_own_staff(t):
@@ -384,4 +384,19 @@ func test_no_seat_and_nothing_wanted_drives_on(t):
 	for i in 1200:
 		drive(0.05)
 		stopped = stopped or car.doing != Traffic.DRIVING or land.traffic.shoppers.any(func(one): return one.id == DEB)
-	t.ok(not stopped, "drove on by")
+	t.ok(not stopped and car.x < 20.0, "drove on by: %s" % car.x)
+
+
+# Seats taken while they were parking are no reason to get out either.
+func test_no_getting_out_when_the_seats_went(t):
+	sat_visitor()
+	build(SAM, "bench", Vector2i(24, 5))
+	t.ok(land.traffic._rung_may_sit(), "seats enough at the sign")
+	for seat in land.traffic._free_good_seats():
+		land.traffic.shoppers.append({"id": -1, "seat": seat, "doing": "sitting"})
+	var car := land.traffic.call_in(DEB, "ute")
+	car.wants = []
+	car.merge({"doing": Traffic.PARKED, "spot": 24.0}, true)
+	land.traffic._send_in(car)
+	t.ok(not land.traffic.shoppers.any(func(one): return one.id == DEB), "nobody gets out")
+	t.eq(car.doing, Traffic.LEAVING, "and off they go")

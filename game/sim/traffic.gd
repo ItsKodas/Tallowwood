@@ -684,12 +684,19 @@ func _send_in(vehicle: Dictionary) -> void:
 		"id": vehicle.id, "at": _door_of(vehicle), "facing": PI / 2.0, "way": [], "doing": "in", "item": "", "many": vehicle.many,
 		"from": 0, "wait": 0.6, "carries": "", "rests": vehicle.get("is_resting", false), "seat": {}, "sat": 0.0, "rung": vehicle.get("rung", false),
 	}
+	# Someone we rang who came only to sit stays in the car if there's no seat they can get to now.
+	if shopper.rung and vehicle.wants.is_empty() and not vehicle.has("applying") and not _find_seat(shopper):
+		_home().today.stopped -= 1
+		vehicle.merge({"doing": LEAVING, "passes": true}, true)
+		return
 	shoppers.append(shopper)
 	if vehicle.has("applying"):
 		_to_apply(shopper, vehicle.applying)
 	elif vehicle.has("hungry_for"):
 		_join_queue(shopper, vehicle)
-	elif shopper.rests or (shopper.rung and vehicle.wants.is_empty()):
+	elif shopper.rung and vehicle.wants.is_empty():
+		pass
+	elif shopper.rests:
 		if not _find_seat(shopper):
 			_head_back(shopper)
 	else:
