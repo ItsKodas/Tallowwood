@@ -38,12 +38,13 @@ const SOIL := Color("7f3d2d")
 const CROP := Color("a9bd62")
 const WATER := Color("48669f")
 const GLASS := Color("96bcd0")
-const GROUND := {"timber_floor": Color("c79a6b"), "stone_floor": Color("b3a89c"), "gravel_path": GRAVEL, "stone_path": Color("9b938c"),
-	"deck": Color("a87550")}
+# What it's made of, from Paint, so they look the same as in the world.
+const GROUND := {"timber_floor": Paint.SLATS, "stone_floor": Paint.STONES[1], "gravel_path": GRAVEL, "stone_path": Paint.STONES[0],
+	"deck": Paint.TIMBER}
 # What can be cleared: a colour and how far across, in tiles.
-const WILD := {"gum": [Color("32483f"), 0.84], "wattle": [Color("4b6147"), 0.7], "sapling": [Color("6d7c50"), 0.4],
-	"log": [Color("86705f"), 0.6], "gum_stump": [Color("86705f"), 0.4], "wattle_stump": [Color("86705f"), 0.4],
-	"bush": [Color("4b6147"), 0.5], "rock": [Color("a39c94"), 0.3], "boulder": [Color("83929a"), 0.7]}
+const WILD := {"gum": [Color("32483f"), 0.84], "wattle": [Color("4b6147"), 0.7], "sapling": [Paint.STALK, 0.4],
+	"log": [Paint.BARK, 0.6], "gum_stump": [Paint.BARK, 0.4], "wattle_stump": [Paint.BARK, 0.4],
+	"bush": [Color("4b6147"), 0.5], "rock": [Paint.STONES[0], 0.3], "boulder": [Paint.STONES[2], 0.7]}
 # By build-menu category.
 const KINDS := {"Storage": Color("c06c43"), "Selling": Color("fbb54a"), "Kitchen": Color("6a92bf"), "Sleeping": Color("8d5bc1"),
 	"Making": Color("e8662c"), "Fences": Color("ded0bb"), "Comforts": Color("cf7a78"), "": Color("b39d8c")}

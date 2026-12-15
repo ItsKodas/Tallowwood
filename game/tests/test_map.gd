@@ -74,3 +74,24 @@ func test_tiles_stay_whole(t):
 		t.ok(corner.is_equal_approx(corner.round()), "whole pixels at zoom %d: %s" % [step, corner])
 		map.zoom(1, Vector2(611.3, 402.7))
 	map.free()
+
+
+# A friend under a roof, or out of my sight while I'm indoors, isn't drawn in 3D but is still on the map.
+func test_hidden_people_are_on_the_map(t):
+	var land := Homestead.start(7)
+	land.arrive("Jo", Looks.clean({"name": "Jo"}))
+	var was_state := Session.state
+	var was_me := Session.me
+	Session.state = land.state
+	Session.me = "Sam"
+	var folks := Folks.new()
+	folks.sees = func(_at: Vector2) -> bool: return false
+	folks.change("Jo")
+	t.eq(folks.all_places(), {}, "nowhere until Jo's been heard")
+	folks.hear("Jo", {"position": Vector2(20.5, 7.5), "facing": 0.0, "held": "", "work": ""})
+	folks.step(0.1)
+	t.ok(not folks.places().has("Jo"), "not seen in 3D")
+	t.eq(folks.all_places(), {"Jo": Vector2(20.5, 7.5)}, "but on the map")
+	folks.free()
+	Session.state = was_state
+	Session.me = was_me

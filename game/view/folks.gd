@@ -288,6 +288,17 @@ func places() -> Dictionary:
 	return out
 
 
+# {player: where they are} for everyone who's here, seen or not, for the map. Others count once they've been heard.
+func all_places() -> Dictionary:
+	var out := {}
+	for player in _people:
+		if player == Session.me:
+			out[player] = spot
+		elif _walks[player].is_known():
+			out[player] = Vector2(_people[player].position.x, _people[player].position.z)
+	return out
+
+
 # {player: {at, steps}}, for hearing them walk.
 func steps() -> Dictionary:
 	var out := places()

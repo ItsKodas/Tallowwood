@@ -96,7 +96,7 @@ func _ready() -> void:
 	var outside := func(before: Callable) -> Callable: return func(spot): return [] if is_indoors() else before.call(spot)
 	_hiding = Hiding.new([outside.call(_wild.before), _builds.before, _houses.before, outside.call(_highway.before)])
 	_overlay = Overlay.new(self)
-	map.places = folks.places
+	map.places = folks.all_places
 	map.shots = _shots
 	map.closed.connect(func():
 		folks.keys.give_back(map)
