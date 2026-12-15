@@ -22,6 +22,8 @@ const HALF_WIDE := 0.885
 const POST := THICK + 0.04
 const DOOR_HIGH := 1.55
 const DOOR_OPENS := 1.75
+# Not quite square, when a wall meets the hinge end on the side it swings to, so it stops short of the wall.
+const DOOR_OPENS_BY_WALL := 1.38
 const BOARDS := [Color("d8b489"), Color("cfa97c")]
 const TRIM := Color("f3e4c8")
 const PAVING := [Color("a79c90"), Color("b6ab9e"), Color("988d83"), Color("ada193")]
@@ -82,6 +84,19 @@ static func hang(edge: Vector2i, way: int, joins := 0) -> Dictionary:
 	var is_far := way & 2 != 0 if joins == 0 else joins == 1
 	return {"at": stands * Vector3(DOOR_WIDE / 2.0 * (1.0 if is_far else -1.0), 0.0, 0.0), "turn": stands.basis.get_euler().y + (PI if is_far else 0.0),
 		"opens": DOOR_OPENS * (1.0 if (way & 1 != 0) != is_far else -1.0)}
+
+
+# The edge that meets a hung door's hinge end, on the side it swings to.
+static func beside_hinge(hung: Dictionary) -> Vector2i:
+	var corner: Vector3 = hung.at + Basis(Vector3.UP, hung.turn) * Vector3(DOOR_WIDE / 2.0 - 0.5, 0.0, 0.0)
+	var swings: Vector3 = Basis(Vector3.UP, hung.turn + signf(hung.opens) * PI / 2.0) * Vector3.RIGHT
+	var middle := corner + swings * 0.5
+	return Edges.nearest(Vector2(middle.x, middle.z))
+
+
+# How far a door goes round, given whatever's at the edge beside its hinge.
+static func opens_beside(hung: Dictionary, beside: String) -> float:
+	return hung.opens if beside == "" else signf(hung.opens) * DOOR_OPENS_BY_WALL
 
 
 static func standing(at: Vector2i) -> Transform3D:

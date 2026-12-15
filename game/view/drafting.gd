@@ -202,6 +202,8 @@ func _show_swing() -> void:
 		return
 	var joins := _door_joins()
 	var hang := PieceLook.hang(_shown[0], way, joins)
+	var beside := PieceLook.beside_hinge(hang)
+	hang.opens = PieceLook.opens_beside(hang, Session.state.plans.get(beside, Session.state.walls.get(beside, {})).get("what", ""))
 	_leaf.mesh = PieceLook.leaf(joins != 0)
 	_leaf.transform = Transform3D(Basis(Vector3.UP, hang.turn + hang.opens), hang.at + LIFTED)
 	_swing.mesh = _fan(hang.opens)

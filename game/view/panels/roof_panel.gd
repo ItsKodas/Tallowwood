@@ -93,4 +93,5 @@ func refresh() -> void:
 	var takes: int = cost.needs.get(_look.of, 0)
 	_cost.text = "That's the one it has" if is_same else "Nothing more to pay" if takes == 0 else "Takes %s. You have %d" % [Things.some(_look.of, takes), _has.call(_look.of)]
 	_put_on.disabled = is_same or short != ""
-	_houses.preview = _look.merged({"cells": cells})
+	# What's already on there shows as it is.
+	_houses.preview = {} if is_same else _look.merged({"cells": cells})

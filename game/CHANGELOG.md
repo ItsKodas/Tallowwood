@@ -83,6 +83,9 @@ one you've got.
   where the queue lines up in green and where you stand to serve in blue.
 - Barbecues smoke and sizzle while visitors sit near them. Lorikeets and noisy miners come to the birdbath in the
   morning, and a frog sits out on the pond at night.
+- Fixed: the room lit up bright while the roof chooser was open over a roof you'd just put on.
+- Fixed: a door beside a wall swung through it. It now stops just short.
+- Fixed: the menu board stood upside down, as a V instead of an A.
 - Put up a Help Wanted sign, and now and then someone who stops waits by it asking for work. Click them to have a talk, and
   hire them if you like. Two can work here at once.
 - Staff serve at a counter, fetching plates from the fridge, or make whatever's running low on the menu at a prep table,

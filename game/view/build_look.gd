@@ -264,10 +264,11 @@ static func _make(what: String, joins: int) -> Blocks:
 		"menu_board":
 			# An A-frame, chalk on black.
 			for z in [-0.12, 0.12]:
-				blocks.box(Vector3(0.0, 0.46, z), Vector3(0.62, 0.88, 0.04), Paint.TIMBER, Basis(Vector3.RIGHT, 0.2 if z > 0.0 else -0.2))
-			blocks.box(Vector3(0.0, 0.5, -0.15), Vector3(0.5, 0.6, 0.02), Color("2f3a33"), Basis(Vector3.RIGHT, -0.2))
+				blocks.box(Vector3(0.0, 0.46, z), Vector3(0.62, 0.88, 0.04), Paint.TIMBER, Basis(Vector3.RIGHT, -0.2 if z > 0.0 else 0.2))
+			# The two sides lean in to meet at the top, and the board's on the front one.
+			blocks.box(Vector3(0.0, 0.5, -0.142), Vector3(0.5, 0.6, 0.02), Color("2f3a33"), Basis(Vector3.RIGHT, 0.2))
 			for i in 4:
-				blocks.box(Vector3(-0.06 + (i % 2) * 0.08, 0.68 - i * 0.12, -0.18 + i * 0.024), Vector3(0.3 - (i % 2) * 0.1, 0.03, 0.01), Paint.CHINA, Basis(Vector3.RIGHT, -0.2))
+				blocks.box(Vector3(-0.06 + (i % 2) * 0.08, 0.68 - i * 0.12, -0.12 - i * 0.024), Vector3(0.3 - (i % 2) * 0.1, 0.03, 0.01), Paint.CHINA, Basis(Vector3.RIGHT, 0.2))
 		"picnic_table":
 			blocks.box(Vector3(0.0, 0.72, 0.0), Vector3(1.8, 0.06, 0.8), Paint.SLATS)
 			for z in [-0.62, 0.62]:

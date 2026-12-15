@@ -517,8 +517,6 @@ func _put_roofs() -> void:
 		var look := {"what": roofs[cell].what, "of": roofs[cell].of, "turn": roofs[cell].turn}
 		var cells := Roofs.spread(cell, func(_from, to): return roofs.has(to) and look.keys().all(func(field): return roofs[to][field] == look[field]))
 		done.merge(cells)
-		if not preview.is_empty() and preview.cells.has(cell):
-			continue
 		wanted.append(look.merged({"cells": cells, "is_preview": false}))
 	if not preview.is_empty():
 		wanted.append(preview.merged({"is_preview": true}))
@@ -545,8 +543,12 @@ func _put_roofs() -> void:
 func _show_roofs() -> void:
 	for roof in _roofs:
 		var is_gone: bool = shut >= 1.0 and not roof.is_preview and roof.cells.keys().any(func(cell): return inside.has(cell))
+		# One that's being swapped for another still keeps the sun off what's under it.
+		var is_swapped: bool = not roof.is_preview and not preview.is_empty() and roof.cells.keys().any(func(cell): return preview.cells.has(cell))
+		# A plan has holes in it, so it'd let the sun in.
+		var is_plan: bool = roof.is_preview and roof.cells.has(_my_cell)
 		for part in roof.node.get_children():
-			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if is_gone else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if is_plan else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if is_gone or is_swapped else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 func _make_roof(one: Dictionary) -> Dictionary:
@@ -606,7 +608,9 @@ func _hang_doors() -> void:
 			add_child(_doors[edge].hinge)
 		var joins := _joins(edge, "door")
 		var other: Variant = Carpentry.other_door(_state, edge)
-		_doors[edge].merge(PieceLook.hang(edge, _state.walls[edge].get("way", 0), joins), true)
+		var hung := PieceLook.hang(edge, _state.walls[edge].get("way", 0), joins)
+		hung.opens = PieceLook.opens_beside(hung, _state.walls.get(PieceLook.beside_hinge(hung), {}).get("what", ""))
+		_doors[edge].merge(hung, true)
 		_doors[edge].merge({"other": other, "is_heard": other == null or edge < other}, true)
 		_doors[edge].hinge.position = _doors[edge].at
 		_doors[edge].hinge.mesh = PieceLook.leaf(joins != 0)
