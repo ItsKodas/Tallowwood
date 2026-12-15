@@ -435,3 +435,14 @@ func test_glass_over_a_gap(t):
 	t.eq(land.state.walls[wall].what, "timber_glass_window", "")
 	t.eq(Bag.count(land.state.people[SAM].bar, "glass"), 0, "that took the glass")
 	t.ok(Plot.blocked(land.state).edges.has(wall), "and nobody climbs through")
+
+
+# A plan costs nothing and is only a mark, so it can be made from across the map. Building it still needs me there.
+func test_plans_from_anywhere(t):
+	begin()
+	land.stand(SAM, Vector2(2, 2))
+	var far := {"what": "bench", "cell": Vector2i(40, 30), "turn": 0}
+	t.eq(land.request(SAM, "want", far), "", "from the other corner")
+	t.eq(land.state.wanted.values().map(func(one): return [one.what, one.cell, one.by]), [["bench", Vector2i(40, 30), SAM]], "it's planned")
+	give(SAM, Things.BUILDS.bench.cost)
+	t.eq(land.request(SAM, "place", {"what": "bench", "cell": Vector2i(40, 27), "turn": 0}), Homestead.TOO_FAR, "but not built from there")

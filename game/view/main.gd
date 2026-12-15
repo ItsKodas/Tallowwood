@@ -98,8 +98,13 @@ func _ready() -> void:
 	_overlay = Overlay.new(self)
 	map.places = folks.all_places
 	map.shots = _shots
+	map.hands = hands
+	map.clicked.connect(_hear_map_mouse)
 	map.closed.connect(func():
 		folks.keys.give_back(map)
+		hands.let_go()
+		hands.ground_under = screen.on_ground
+		hands.is_on_map = false
 		_sounds.play("shut"))
 	_night.color = DARK
 	_night.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -148,9 +153,10 @@ func _process(delta: float) -> void:
 	if _is_drawing_land:
 		screen.rests = false
 		screen.visible = true
-	_cursors.show_one(hands.cursor if is_in and _has_mouse() and get_viewport().gui_get_hovered_control() == null else Cursors.ARROW)
-	if not is_in:
+	_cursors.show_one(hands.cursor if is_in and _hands_free() and get_viewport().gui_get_hovered_control() in [null, map] else Cursors.ARROW)
+	if not is_in or _needs_me():
 		map.close()
+	if not is_in:
 		if title != null and title.visible:
 			title.sound(_sounds)
 		return
@@ -160,7 +166,7 @@ func _process(delta: float) -> void:
 		arrival.step(delta)
 		arrival.show_box(not around.has_menu())
 	if not Session.is_paused() or arrival != null and not around.has_menu():
-		hands.step(delta, _pointer, _has_mouse())
+		hands.step(delta, _pointer, _hands_free())
 		folks.point_at(hands.person_at_pointer(folks.everyone() + _highway.everyone()) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
 		folks.is_thinking = panel is CraftPanel
 		folks.step(delta)
@@ -193,6 +199,8 @@ func _process(delta: float) -> void:
 	hud.show_shapes(hands.mode, hands.what, hands.drafting.wants())
 	_overlay.note = hands.note
 	_overlay.pointer = _pointer
+	map.note = hands.note
+	map.pointer = _pointer
 	_guide.show_state(state, hud.corner())
 	_hear_hands()
 	_guide.visible = panel == null and talk == null and arrival == null and _out < 0.5 and not map.visible
@@ -224,7 +232,17 @@ func _exit_tree() -> void:
 
 # The mouse means the land, not a panel, a menu or the map.
 func _has_mouse() -> bool:
-	return not map.visible and (panel == null or panel is BuildMenu and not _is_over_panel()) and talk == null and around.arrival == null and _wheel == null and not around.has_menu() and around.showing == "" and not around.notice.visible
+	return not map.visible and _hands_free()
+
+
+# The mouse is for my hands, on the land or on the map.
+func _hands_free() -> bool:
+	return (panel == null or panel is BuildMenu and not _is_over_panel()) and talk == null and around.arrival == null and _wheel == null and not around.has_menu() and around.showing == "" and not around.notice.visible
+
+
+# Something's happened to me, or someone wants me, so the map gets out of the way.
+func _needs_me() -> bool:
+	return map.visible and (folks.is_asleep() or talk != null or around.showing != "" or around.arrival != null or around.notice.visible)
 
 
 func _is_over_panel() -> bool:
@@ -678,6 +696,7 @@ func close_wheel(is_picking: bool) -> void:
 
 # other is how a traveller looks, and chat_id who they are.
 func start_talk(lines: Array, is_practice := true, other := {}, chat_id := 0) -> void:
+	map.close()
 	end_talk()
 	close_panel()
 	hands.stop()
@@ -713,6 +732,9 @@ func end_talk() -> void:
 
 
 func toggle_taking_down() -> void:
+	if map.visible:
+		hands.walk_over()
+		return
 	if hands.mode == Hands.TAKING_DOWN:
 		hands.stop()
 		return
@@ -788,7 +810,7 @@ func _what_now() -> Array:
 		var here := Session.people_here()
 		var asleep := here.filter(func(name): return state.people[name].asleep).size()
 		return [{"words": "%d of %d asleep" % [asleep, here.size()] if here.size() > 1 else "Good night"}, {"key": "Z"}, {"words": "Get up"}]
-	if folks.is_seated() and hands.mode == "" and panel == null:
+	if folks.is_seated() and hands.mode == "" and panel == null and not map.visible:
 		return [{"words": "Walk to get up"}, {"key": "E"}, {"words": "Craft"}]
 	if hands.mode == Hands.TAKING_DOWN:
 		return [{"words": "Click what to take down. You get everything back."}, {"key": "X"}, {"words": "Stop"}]
@@ -806,8 +828,12 @@ func _what_now() -> Array:
 	if hands.mode == Hands.PLACING:
 		var why := hands.why_not()
 		if hands.would_plan():
-			why = "%s You can still plan it" % Carpentry.still_needs(Things.BUILDS[hands.what].cost, hands.has_of)
+			var short := Carpentry.still_needs(Things.BUILDS[hands.what].cost, hands.has_of)
+			why = "%s You can still plan it" % short if short != "" else "%s, as a plan" % hands.name_to_place()
 		return [{"words": hands.name_to_place() if why == "" else why}, {"key": "R"}, {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Stop"}]
+	# Only plans are made from the map, so nothing else is offered there.
+	if map.visible:
+		return [{"words": "Right click a plan to clear it"}, {"key": "B"}, {"words": "Plan something"}]
 	if hands.target.has("id") or hands.target.has("want") and hands.why_not_start(hands.target.want) == "":
 		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
 	if hands.target.has("piece") and hands.why_not_build(hands.target.piece) == "":
@@ -937,7 +963,10 @@ func _stop_spinning() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		if map.visible:
+		# Placing from the map stops first, and the map closes with the next one.
+		if map.visible and hands.mode != "":
+			hands.stop()
+		elif map.visible:
 			map.close()
 		elif _picking_post != "":
 			_picking_post = ""
@@ -955,7 +984,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		_hear_mouse(event)
 	elif event is InputEventKey and event.pressed and not event.echo and map.visible:
-		_hear_map_key(event)
+		if folks.keys.are_free_but(map):
+			_hear_map_key(event)
 	elif event is InputEventKey and event.pressed and not event.echo and folks.keys.are_free():
 		_hear_key(event)
 
@@ -1063,27 +1093,62 @@ func _hear_key(event: InputEventKey) -> void:
 				hands.pick_slot(number)
 
 
-# While the map's open, WASD looks around it, so only these do anything. The hotbar still works.
+# While the map's open, WASD looks around it, so only these do anything. The hotbar still works, and so does placing.
 func _hear_map_key(event: InputEventKey) -> void:
 	match event.physical_keycode:
 		KEY_M:
 			toggle_map()
 		KEY_B:
 			toggle_menu()
+		KEY_R:
+			hands.start_spinning()
+		KEY_SHIFT:
+			if hands.can_tilt():
+				hands.toggle_grid()
 		_:
 			var number: int = event.physical_keycode - KEY_1
 			if number >= 0 and number < Things.BAR:
 				hands.pick_slot(number)
 
 
-# I stand still while it's open.
+# I stand still while it's open. Placing carries on from it, as a plan, but moving and taking down need me there.
 func toggle_map() -> void:
 	if map.visible:
 		map.close()
 	elif Session.is_in():
+		if hands.mode in [Hands.MOVING, Hands.TAKING_DOWN]:
+			hands.stop()
+		hands.let_go()
 		map.open(folks.spot)
+		hands.ground_under = map.on_ground
+		hands.is_on_map = true
 		folks.keys.take(map)
 		_sounds.play("open_up")
+
+
+# Clicks on the map go to my hands, at where they are on the map. Right clicks stop placing, or clear a plan.
+func _hear_map_mouse(event: InputEventMouseButton) -> void:
+	if not Session.is_in() or around.has_menu() or around.notice.visible or not _hands_free():
+		return
+	var spot := map.on_ground(_pointer)
+	match event.button_index:
+		MOUSE_BUTTON_LEFT:
+			if not event.pressed or hands.mode in [Hands.PLACING, Hands.DRAWING]:
+				hands.press(event.pressed)
+			elif MapView.is_on_something(Session.state, spot):
+				hands.walk_over()
+		MOUSE_BUTTON_RIGHT:
+			if not event.pressed:
+				return
+			if hands.mode != "":
+				hands.stop()
+				_stopped_at = Time.get_ticks_msec()
+			elif Time.get_ticks_msec() - _stopped_at < SECOND_CLICK_MSEC:
+				pass
+			elif map.clear_plan_at(_pointer):
+				_sounds.play("tick")
+			elif MapView.is_on_something(Session.state, spot):
+				hands.walk_over()
 
 
 # Quarter turns, 1 for the left arrow. The last picture is held for a moment first, and what's in the way is looked at again.

@@ -123,6 +123,11 @@ func is_dragging() -> bool:
 	return _from != null
 
 
+# Where the pieces I'm drawing would go now, for the map to draw them too.
+func shown() -> Array:
+	return _shown
+
+
 func _place(spot: Vector2, on: Variant, drag: String) -> Vector2i:
 	if Things.PIECES[_what].is_floor or drag == AREA:
 		return Edges.of_cell(Vector2i(spot.floor()))

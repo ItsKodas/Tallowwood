@@ -19,3 +19,8 @@ func give_back(who: Object) -> void:
 func are_free() -> bool:
 	_takers.assign(_takers.filter(is_instance_id_valid))
 	return _takers.is_empty()
+
+
+# Nobody but this one has taken it.
+func are_free_but(who: Object) -> bool:
+	return are_free() or _takers == [who.get_instance_id()]

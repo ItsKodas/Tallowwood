@@ -50,23 +50,34 @@ func _init() -> void:
 # Every frame it's wanted, or for a moment.
 func show_for(build: Dictionary, blocked: Obstacles, seconds := 0.0) -> void:
 	_left = seconds
-	var is_counter: bool = build.what == "counter"
-	var front_shut := is_counter and not Dishes.has_open_front(Session.state, build)
-	var access := _counter_marks(build) if is_counter else Plot.access(build)
-	visible = not access.is_empty() or Things.has_front(build.what)
-	var shut := {}
-	for cell in access:
-		# A counter's customers can be served through a serving window.
-		if not Plot.can_walk_on(cell) or blocked.is_taken(cell) or not is_counter and blocked.edges.has(Edges.between(cell, Plot.next_to(build, cell))):
-			shut[cell] = true
-		elif front_shut and access[cell] == Things.ANYONE:
-			shut[cell] = true
-	var now := [build.what, build.cell, build.turn, build.get("at"), build.get("angle"), build.get("is_private", false), shut]
+	var tiles := tiles_for(build, blocked)
+	visible = not tiles.is_empty() or Things.has_front(build.what)
+	var now := [build.what, build.cell, build.turn, build.get("at"), build.get("angle"), build.get("is_private", false), tiles]
 	if now == _shown:
 		return
 	_shown = now
-	_draw_tiles(access, shut)
-	_draw_arrows(build, access)
+	_draw_tiles(tiles)
+	for arrow in _arrows:
+		arrow.queue_free()
+	_arrows.clear()
+	for one in arrows_for(build):
+		_add_arrow(one.at, one.way, one.color)
+
+
+# The tiles to stand on to use it, and the colour of each: {cell: color}. The map draws them flat from this too.
+static func tiles_for(build: Dictionary, blocked: Obstacles) -> Dictionary:
+	var is_counter: bool = build.what == "counter"
+	var front_shut := is_counter and not Dishes.has_open_front(Session.state, build)
+	var access := _counter_marks(build) if is_counter else Plot.access(build)
+	var out := {}
+	for cell in access:
+		out[cell] = COLORS[access[cell]]
+		# A counter's customers can be served through a serving window.
+		if not Plot.can_walk_on(cell) or blocked.is_taken(cell) or not is_counter and blocked.edges.has(Edges.between(cell, Plot.next_to(build, cell))):
+			out[cell] = NO_ROOM
+		elif front_shut and access[cell] == Things.ANYONE:
+			out[cell] = NO_ROOM
+	return out
 
 
 # Where a counter's queue goes, green, and where whoever serves stands, blue.
@@ -75,6 +86,23 @@ static func _counter_marks(build: Dictionary) -> Dictionary:
 	for spot in Dishes.queue_spots(build):
 		out[Vector2i(spot.floor())] = Things.ANYONE
 	out[Vector2i(Dishes.behind(build).floor())] = Things.US
+	return out
+
+
+# Arrows pointing in at the sides it's used from, or one pointing out of its front: [{at, way, color}], on the ground.
+static func arrows_for(build: Dictionary) -> Array:
+	var out := []
+	var sides := Things.sides_of(build)
+	if sides.is_empty() or sides.size() == Things.SIDES.size():
+		if Things.has_front(build.what):
+			var front := Vector2.UP.rotated(Plot.angle_of(build))
+			var deep: float = Things.BUILDS[build.what].foot.y if build.has("at") else Vector2(Plot.area(build).size).dot(front.abs())
+			out.append({"at": Plot.middle_of(build) + front * (deep / 2.0 + 0.5), "way": front, "color": FRONT})
+		return out
+	var area := Plot.area(build)
+	for side in sides:
+		var way := Vector2(Plot.side_way(side, build.turn))
+		out.append({"at": Plot.middle(area) + way * (Vector2(area.size).dot(way.abs()) / 2.0 + 0.5), "way": -way, "color": ARROW})
 	return out
 
 
@@ -99,34 +127,16 @@ static func make_paint(is_through: bool) -> StandardMaterial3D:
 	return out
 
 
-func _draw_tiles(access: Dictionary, shut: Dictionary) -> void:
+func _draw_tiles(tiles: Dictionary) -> void:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for cell in access:
-		var color: Color = NO_ROOM if shut.has(cell) else COLORS[access[cell]]
+	for cell in tiles:
 		var box := Rect2(Vector2(cell), Vector2.ONE).grow(-INSET)
-		_add(tool, box, Color(color, FILL))
+		_add(tool, box, Color(tiles[cell], FILL))
 		for edge in [Rect2(box.position, Vector2(box.size.x, THICK)), Rect2(box.position + Vector2(0.0, box.size.y - THICK), Vector2(box.size.x, THICK)),
 				Rect2(box.position + Vector2(0.0, THICK), Vector2(THICK, box.size.y - THICK * 2.0)), Rect2(box.position + Vector2(box.size.x - THICK, THICK), Vector2(THICK, box.size.y - THICK * 2.0))]:
 			_add(tool, edge, Color(EDGE, LINE))
 	_tiles.mesh = tool.commit()
-
-
-func _draw_arrows(build: Dictionary, access: Dictionary) -> void:
-	for arrow in _arrows:
-		arrow.queue_free()
-	_arrows.clear()
-	var sides := Things.sides_of(build)
-	if sides.is_empty() or sides.size() == Things.SIDES.size():
-		if Things.has_front(build.what):
-			var front := Vector2.UP.rotated(Plot.angle_of(build))
-			var deep: float = Things.BUILDS[build.what].foot.y if build.has("at") else Vector2(Plot.area(build).size).dot(front.abs())
-			_add_arrow(Plot.middle_of(build) + front * (deep / 2.0 + 0.5), front, FRONT)
-		return
-	var area := Plot.area(build)
-	for side in sides:
-		var out := Vector2(Plot.side_way(side, build.turn))
-		_add_arrow(Plot.middle(area) + out * (Vector2(area.size).dot(out.abs()) / 2.0 + 0.5), -out)
 
 
 func _add_arrow(at: Vector2, way: Vector2, color := ARROW) -> void:
@@ -143,18 +153,24 @@ func _add_arrow(at: Vector2, way: Vector2, color := ARROW) -> void:
 
 
 static func _arrow(way: Vector2, color: Color) -> Mesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var outline := arrow_shape(way)
+	# The head, and the stem as two triangles.
+	for i in [0, 1, 6, 2, 5, 3, 3, 5, 4]:
+		tool.set_color(color)
+		tool.add_vertex(Vector3(outline[i].x, HIGH, outline[i].y))
+	return tool.commit()
+
+
+# Round the edge of an arrow pointing this way, with its middle at 0, 0, in units of the ground. The point comes first.
+static func arrow_shape(way: Vector2) -> PackedVector2Array:
 	var across := way.orthogonal()
 	var tip := way * ARROW_LONG / 2.0
 	var neck := tip - way * ARROW_HEAD
 	var tail := -tip
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for spot in [tip, neck + across * ARROW_WIDE / 2.0, neck - across * ARROW_WIDE / 2.0,
-			neck + across * ARROW_STEM / 2.0, neck - across * ARROW_STEM / 2.0, tail + across * ARROW_STEM / 2.0,
-			tail + across * ARROW_STEM / 2.0, neck - across * ARROW_STEM / 2.0, tail - across * ARROW_STEM / 2.0]:
-		tool.set_color(color)
-		tool.add_vertex(Vector3(spot.x, HIGH, spot.y))
-	return tool.commit()
+	return PackedVector2Array([tip, neck + across * ARROW_WIDE / 2.0, neck + across * ARROW_STEM / 2.0, tail + across * ARROW_STEM / 2.0,
+		tail - across * ARROW_STEM / 2.0, neck - across * ARROW_STEM / 2.0, neck - across * ARROW_WIDE / 2.0])
 
 
 static func _add(tool: SurfaceTool, box: Rect2, color: Color) -> void:

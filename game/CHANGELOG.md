@@ -5,6 +5,12 @@ one you've got.
 
 ## 0.3.0 (not out yet)
 
+- M opens a map of the whole place from above. Zoom with the wheel and look around with WASD. Press B on it to plan
+  buildings, walls, doors and floors from there, with R to turn and Shift to place freely, the same as on foot. Right click
+  a plan on the map to clear it. Building, moving and taking things down still need you there.
+- The left and right arrows turn the camera a quarter turn, and it stays turned next time. The arrows don't walk any more.
+  WASD does.
+- Plans can be placed from any distance.
 - New land starts with a ute dropping you off beside the highway, and then you name the place.
 - Saves are called what your place is called. Rename or delete them from Load, and see who you are in each one.
 - Each save keeps its own character, instead of taking on whoever you made last. Friends who come back look how they did.

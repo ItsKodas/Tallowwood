@@ -95,3 +95,70 @@ func test_hidden_people_are_on_the_map(t):
 	folks.free()
 	Session.state = was_state
 	Session.me = was_me
+
+
+# Falling asleep, a chat or the morning card all need me, so the map gets out of the way.
+func test_map_closes_when_i_am_needed(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var land := Homestead.start(7)
+	land.arrive("Sam", Looks.clean({"name": "Sam"}))
+	land.take_changes()
+	var was := [Session.state, Session.me, Session.world]
+	Session.state = land.state
+	Session.me = "Sam"
+	Session.world = land
+	var main: Main = load("res://view/main.tscn").instantiate()
+	main.reads_command_line = false
+	main.uses_router = false
+	main.moves_mouse = false
+	# The tree only gets going after the first frame.
+	await tree.process_frame
+	tree.root.add_child(main)
+	main.around.arrives = false
+	main._on_joined(Plot.START, 0.0)
+	for frame in 2:
+		await tree.process_frame
+	var needs := {
+		"falling asleep": func(): land.state.people.Sam.asleep = true,
+		"a chat": func(): main.start_talk(Chats.BY_MOOD.values()[0]),
+		"the morning card": func():
+			land.end_day()
+			for change in land.take_changes():
+				Session.changed.emit(change),
+	}
+	var undo := {
+		"falling asleep": func(): land.state.people.Sam.asleep = false,
+		"a chat": main.end_talk,
+		"the morning card": main.around.press_esc,
+	}
+	for need in needs:
+		main.toggle_map()
+		await tree.process_frame
+		t.ok(main.map.visible, "open before %s" % need)
+		t.ok(main.hands.is_on_map, "building from it before %s" % need)
+		needs[need].call()
+		for frame in 2:
+			await tree.process_frame
+		t.ok(not main.map.visible, "closed by %s" % need)
+		t.ok(not main.hands.is_on_map, "building in the world again after %s" % need)
+		undo[need].call()
+		await tree.process_frame
+	main.free()
+	Session.state = was[0]
+	Session.me = was[1]
+	Session.world = was[2]
+
+
+# A right click on the map clears the plan it's on: a planned build first, then a wall whose line it's on, then a floor.
+func test_finding_a_plan_on_the_map(t):
+	var cell := Vector2i(10, 10)
+	var wall := Edges.between(cell, cell + Vector2i.RIGHT)
+	var state := {"wanted": {5: {"what": "bench", "cell": Vector2i(20, 20), "turn": 0, "by": "Sam"}},
+		"plans": {Edges.of_cell(cell): {"what": "timber_floor", "by": "Jo"}, wall: {"what": "timber_wall", "by": "Jo"}},
+		"wild": {}, "floors": {}, "soil": {}, "walls": {}, "builds": {}}
+	t.eq(MapView.plan_at(state, Vector2(21.5, 20.5)), {"want": 5}, "the bench's second tile")
+	t.eq(MapView.plan_at(state, Vector2(10.95, 10.5)), {"piece": wall}, "on the wall's line")
+	t.eq(MapView.plan_at(state, Vector2(10.4, 10.5)), {"piece": Edges.of_cell(cell)}, "the floor, away from the wall")
+	t.eq(MapView.plan_at(state, Vector2(30.5, 30.5)), {}, "nothing")
+	t.ok(MapView.is_on_something(state, Vector2(10.4, 10.5)), "a plan is something")
+	t.ok(not MapView.is_on_something(state, Vector2(30.5, 30.5)), "grass isn't")

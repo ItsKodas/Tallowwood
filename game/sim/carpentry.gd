@@ -151,13 +151,12 @@ static func wanted_in(state: Dictionary, low: Vector2i, high: Vector2i) -> Array
 		return from == from.clamp(low, high) and to == to.clamp(low, high))
 
 
-# Plans something from the build menu, for whoever has the goods later.
+# Plans something from the build menu, for whoever has the goods later. From anywhere, even across the map: a plan costs
+# nothing and is only a mark, and building it still needs someone there.
 func want(name: String, build: Dictionary) -> String:
 	var land := _home()
 	if build.is_empty() or Things.is_loose(build.what):
 		return Homestead.NONSENSE
-	if Plot.far_from(land.spot_of(name), Plot.area(build)) > Homestead.BUILD_REACH + Homestead.REACH_SLACK:
-		return Homestead.TOO_FAR
 	var why := Homestead.why_not_there(land.state, build, [])
 	if not why in CAN_WAIT:
 		return why

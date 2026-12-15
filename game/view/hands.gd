@@ -68,6 +68,8 @@ const AFTER_WILD := 100.0
 const PICKING := "picking"
 # How far in front of what the pointer is on a wall could stand and still be under it.
 const WALLS_WITHIN := 3
+# From the map, only plans can be made. Everything else needs me there.
+const WALK_OVER := "Walk over to do that"
 
 # Which slot of the hotbar is in my hand, unless the hammer is.
 var slot := 0
@@ -92,6 +94,10 @@ var note := ""
 # What the mouse should look like, from Cursors.
 var cursor := Cursors.ARROW
 var drafting: Drafting
+# Where the pointer is on the ground: the 3D view's, or the map's while I'm building from it.
+var ground_under: Callable
+# While it's set, whatever I place is a plan, from any distance.
+var is_on_map := false
 
 var _folks: Folks
 var _screen: PixelScreen
@@ -143,6 +149,7 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	_wild = wild
 	_houses = houses
 	_screen = screen
+	ground_under = screen.on_ground
 	_ghost_paint.shader = preload("res://view/ghost.gdshader")
 	_mark_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var corners := Blocks.new()
@@ -177,6 +184,11 @@ func show_paints(are_shown: bool) -> void:
 	for part in [_ghost, _mark, _edge]:
 		part.position = Vector3(_folks.spot.x, 0.0, _folks.spot.y) if are_shown else Vector3.ZERO
 		part.visible = are_shown
+
+
+# Where the pointer, or wherever it was, is on the ground.
+func _ground(pointer: Vector2) -> Vector2:
+	return ground_under.call(pointer)
 
 
 func reset() -> void:
@@ -216,9 +228,9 @@ func start_moving(id: int) -> void:
 		turn = build.angle / 90
 		tilt = build.angle % 90
 		is_off_grid = true
-	_held_by = (build.at if build.has("at") else Vector2(build.cell)) - _screen.on_ground(_pointer)
+	_held_by = (build.at if build.has("at") else Vector2(build.cell)) - _ground(_pointer)
 	if is_off_grid and Things.can_go_anywhere(what):
-		_held_by = Plot.middle_of(build) - _screen.on_ground(_pointer)
+		_held_by = Plot.middle_of(build) - _ground(_pointer)
 	_is_dragging = true
 	_took_hold_at = _pointer
 
@@ -352,6 +364,9 @@ func press(is_down: bool) -> void:
 
 # The right button, with the hammer out: takes hold of what's under the pointer, or puts down what I've got hold of.
 func grab() -> void:
+	if is_on_map:
+		walk_over()
+		return
 	if mode == MOVING:
 		_was_pressed = true
 		return
@@ -471,7 +486,7 @@ func seat_beside() -> int:
 
 # Which part of a seat is closest to the mouse, or to me.
 func place_on(id: int, is_by_mouse: bool) -> int:
-	var at := _screen.on_ground(_pointer) if is_by_mouse else _folks.spot
+	var at := _ground(_pointer) if is_by_mouse else _folks.spot
 	var build: Dictionary = Session.state.builds[id]
 	var places := range(Things.BUILDS[build.what].seats.size())
 	return places.reduce(func(best, one): return one if Plot.seat(build, one, false).at.distance_to(at) < Plot.seat(build, best, false).at.distance_to(at) else best)
@@ -510,6 +525,9 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		drafting.stop()
 		_stop_working()
 		return
+	if is_on_map and not mode in [PLACING, DRAWING]:
+		_step_on_map()
+		return
 	match mode:
 		PLACING:
 			_stop_working()
@@ -532,6 +550,21 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	_was_pressed = false
 
 
+# Only plans are made from the map, so a click on anything else says so.
+func _step_on_map() -> void:
+	_ghost.visible = false
+	_stop_working()
+	if mode != "":
+		stop()
+	if _was_pressed:
+		walk_over()
+	_was_pressed = false
+
+
+func walk_over() -> void:
+	_say(WALK_OVER)
+
+
 # Working.
 
 func _stop_working() -> void:
@@ -547,7 +580,7 @@ func _is_by_hand(tool: String) -> bool:
 func _step_working(seconds: float) -> void:
 	var tool: String = _folks.held if Things.is_a_tool(_folks.held) else ""
 	var by_keys := Input.is_physical_key_pressed(KEY_SPACE) and _folks.keys.are_free()
-	var aim := _folks.spot + Vector2.from_angle(_folks.facing) * 1.2 if by_keys and not _is_pressed else _screen.on_ground(_pointer)
+	var aim := _folks.spot + Vector2.from_angle(_folks.facing) * 1.2 if by_keys and not _is_pressed else _ground(_pointer)
 	if _was_pressed or not _is_pressed and not by_keys:
 		_is_gathering = false
 	if _swing <= 0.0:
@@ -658,7 +691,7 @@ func _pick(aim: Vector2, tool: String, only_ahead: bool) -> Dictionary:
 func _pick_soil(ahead: Vector2, only_ahead: bool) -> Dictionary:
 	if has_hammer_out:
 		return {}
-	var cell := Vector2i((ahead if only_ahead else _screen.on_ground(_pointer)).floor())
+	var cell := Vector2i((ahead if only_ahead else _ground(_pointer)).floor())
 	if _just_hit.has(cell) or Farming.job(Session.state, cell, _folks.held) == "" or _why_not_touch({"what": "pile", "cell": cell, "turn": 0}) != "":
 		return {}
 	# Something standing right under the pointer comes first.
@@ -774,7 +807,7 @@ func wish_at_pointer() -> int:
 # only counts low down, so I can click what's behind it, unless by_outline: then its posts, top and windows count too.
 func piece_at_pointer(only_plans := false, only_walls := false, only_built := false, by_outline := false) -> Variant:
 	var state := Session.state
-	var ground := _screen.on_ground(_pointer)
+	var ground := _ground(_pointer)
 	var here := Edges.of_cell(Vector2i(ground.floor()))
 	var best: Variant = null
 	for at in Plot.cells(Rect2i(here, Vector2i.ONE).grow(WALLS_WITHIN * 2)):
@@ -791,7 +824,7 @@ func piece_at_pointer(only_plans := false, only_walls := false, only_built := fa
 
 # A tile of the building under the pointer that's closed in or has a roof, or null. With its roof on, that's what gets pointed at.
 func house_at_pointer() -> Variant:
-	return _house_under_pointer() if has_hammer_out and mode in ["", DRAWING] and not _folks.is_asleep() else null
+	return _house_under_pointer() if has_hammer_out and mode in ["", DRAWING] and not _folks.is_asleep() and not is_on_map else null
 
 
 func _house_under_pointer() -> Variant:
@@ -935,7 +968,7 @@ func _put_down() -> void:
 		if not has_hammer_out and Session.my_bar()[slot] != null:
 			_say(Homestead.KEEP_TOOLS)
 		return
-	var at := _screen.on_ground(_pointer)
+	var at := _ground(_pointer)
 	var here := Vector2i(at.floor())
 	var places := Plot.cells(Rect2i(here, Vector2i.ONE).grow(1))
 	places.sort_custom(func(a, b): return _off_middle(a, at) < _off_middle(b, at))
@@ -961,6 +994,9 @@ func _why_not_down(cell: Vector2i) -> String:
 
 # Puts what's in my hand into the storage or onto the pile under the pointer, or down on the ground.
 func put_in_at_pointer() -> void:
+	if is_on_map:
+		walk_over()
+		return
 	var id := _build_at_pointer(func(build): return build.has("slots") and build.left <= 0)
 	if id == 0 or _is_full_for(Session.state.builds[id]):
 		_put_down()
@@ -994,7 +1030,7 @@ static func _nearness(at: Vector2) -> float:
 
 # The cell of the plant or rock under the pointer, or null.
 func _wild_at_pointer() -> Variant:
-	var aim := _screen.on_ground(_pointer)
+	var aim := _ground(_pointer)
 	var best: Variant = null
 	var nearest := POINTS_WITHIN
 	for cell in Plot.cells(Rect2i(Vector2i(aim.floor()), Vector2i.ONE).grow(4)):
@@ -1020,7 +1056,7 @@ func _explain() -> void:
 
 
 func _explain_soil() -> void:
-	var cell := Vector2i(_screen.on_ground(_pointer).floor())
+	var cell := Vector2i(_ground(_pointer).floor())
 	var is_seed := Garden.crop_of(_folks.held) != ""
 	var soil: Dictionary = Session.state.soil.get(cell, {})
 	if _just_hit.has(cell) or _folks.held != Things.HOE and not is_seed and (_folks.held != Things.PICKAXE or soil.is_empty()):
@@ -1041,7 +1077,7 @@ func _explain_soil() -> void:
 
 # What's growing under the pointer and when it's ready, or "".
 func _tell_of_soil() -> String:
-	var cell := Vector2i(_screen.on_ground(_pointer).floor())
+	var cell := Vector2i(_ground(_pointer).floor())
 	var soil: Dictionary = Session.state.soil.get(cell, {})
 	if soil.is_empty() or not _houses.can_point_at(cell):
 		return ""
@@ -1208,7 +1244,7 @@ func _step_placing() -> void:
 	if is_spinning:
 		_spin(_screen.size.y)
 	var size := Plot.size_of(what, turn)
-	var ground := _screen.on_ground(_spins_at if is_spinning else _pointer)
+	var ground := _ground(_spins_at if is_spinning else _pointer)
 	_cell = Vector2i((ground - Vector2(size - Vector2i.ONE) / 2.0).floor())
 	_to = _place_for(ground, _cell)
 	_why = why_not()
@@ -1235,6 +1271,13 @@ func _step_placing() -> void:
 			_say(_why)
 
 
+# What I'm placing, for the map to draw flat: {build, is_ok, blocked}, or {} if there's nothing to show.
+func ghost() -> Dictionary:
+	if mode != PLACING or _to.is_empty() or not _ghost.visible:
+		return {}
+	return {"build": _to, "is_ok": _why == "", "blocked": _folks.blocked()}
+
+
 func _show_sides(build: Dictionary) -> void:
 	_sides.show_for(build, _around_moving() if moving != 0 else _folks.blocked())
 	note = "\n".join([note, SideMarks.words(build)].filter(func(words): return words != ""))
@@ -1253,6 +1296,8 @@ func _around_moving() -> Obstacles:
 
 
 func why_not() -> String:
+	if is_on_map:
+		return _why_not_plan()
 	if Plot.far_from(_folks.spot, Plot.area(_to)) > Homestead.BUILD_REACH:
 		return Homestead.TOO_FAR
 	var why := Homestead.why_not_there(Session.state, _to, _folks.spots())
@@ -1263,8 +1308,18 @@ func why_not() -> String:
 	return why
 
 
-# Whether a click here only plans it, because I don't have what it takes yet.
+# From the map, only whether a plan fits here. Anyone standing there, or a tree, can wait.
+func _why_not_plan() -> String:
+	var why := Homestead.why_not_there(Session.state, _to, [])
+	if not why in Carpentry.CAN_WAIT:
+		return why
+	return Homestead.NOT_CLEAR if Carpentry.is_wanted_in(Session.state, _to) else ""
+
+
+# Whether a click here only plans it, because I don't have what it takes yet, or because it's from the map.
 func would_plan() -> bool:
+	if is_on_map:
+		return _why_not_plan() == ""
 	return (not Homestead.can_afford(Session.state, Session.me, _folks.spot, what) and Plot.far_from(_folks.spot, Plot.area(_to)) <= Homestead.BUILD_REACH
 		and Homestead.why_not_there(Session.state, _to, []) in Carpentry.CAN_WAIT and not Carpentry.is_wanted_in(Session.state, _to))
 
@@ -1311,7 +1366,7 @@ func _step_moving() -> void:
 	var build: Dictionary = Session.state.builds[moving]
 	if is_spinning:
 		_spin(_screen.size.y)
-	var at := _screen.on_ground(_spins_at if is_spinning else _pointer) + _held_by
+	var at := _ground(_spins_at if is_spinning else _pointer) + _held_by
 	_cell = Vector2i(at.round())
 	_to = _place_for(at, _cell)
 	_why = why_not_put()
@@ -1354,7 +1409,9 @@ func why_not_put() -> String:
 func _step_drawing() -> void:
 	# The button may have come up over the hotbar, where I'd never hear of it.
 	var is_down := _is_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	drafting.draw(what, _screen.on_ground(_pointer), piece_at_pointer(false, true, false, true) if what == "door" else null, _was_pressed, is_down)
+	# On the map a door goes in the nearest wall, because walls there are only lines.
+	var on: Variant = piece_at_pointer(false, true, false, true) if what == "door" and not is_on_map else null
+	drafting.draw(what, _ground(_pointer), on, _was_pressed, is_down)
 	note = drafting.note
 
 
@@ -1362,7 +1419,7 @@ func _step_drawing() -> void:
 
 func _step_taking_down() -> void:
 	if drafting.is_dragging() or drafting.wants() != Drafting.PAINT:
-		drafting.clear(_screen.on_ground(_pointer), _was_pressed, _is_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+		drafting.clear(_ground(_pointer), _was_pressed, _is_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 		note = drafting.note
 		_put_mark(drafting.clears, MARK)
 		return
@@ -1418,7 +1475,7 @@ func _take_piece() -> void:
 
 # Back to grass, or back to bare soil if something's growing in it.
 func _clear_soil() -> void:
-	var cell := Vector2i(_screen.on_ground(_pointer).floor())
+	var cell := Vector2i(_ground(_pointer).floor())
 	if not Session.state.soil.has(cell) or not _houses.can_point_at(cell):
 		return
 	var soil: Dictionary = Session.state.soil[cell]
@@ -1430,7 +1487,7 @@ func _clear_soil() -> void:
 
 
 func _build_at_pointer(is_wanted: Callable, among: Dictionary = Session.state.builds) -> int:
-	var ground := _screen.on_ground(_pointer)
+	var ground := _ground(_pointer)
 	var cell := Vector2i(ground.floor())
 	var best := 0
 	var nearest := POINTS_WITHIN
