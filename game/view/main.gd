@@ -828,13 +828,14 @@ func _what_now() -> Array:
 		if build.what == "prep_table":
 			return [{"words": "Click to make food"}]
 		if build.what == "menu_board":
-			return [{"words": "Click to choose the menu"}]
+			var why: String = Dishes.why_closed(state, build)
+			return [{"words": ("Open. " if why == "" else why + ". ") + "Click to choose the menu"}]
 		if build.what == "counter":
 			var ticket: Variant = build.get("ticket")
 			if not Dishes.is_behind(build, folks.spot):
 				return [{"words": "Stand behind it to serve"}]
 			if ticket == null:
-				return [{"words": "Nobody's waiting"}]
+				return [{"words": "Nobody's waiting" if not Dishes.menu_at(state, hands.usable()).is_empty() else "Closed. Open up at a menu board"}]
 			var has_it: bool = ticket.dish in state.people[Session.me].get("plates", [])
 			return [{"key": "F"}, {"words": "Serve the %s" % Things.ITEMS[ticket.dish].one}] if has_it else [{"words": "Wants a %s. It's in the fridge" % Things.ITEMS[ticket.dish].one}]
 		if build.what == "donation_box":

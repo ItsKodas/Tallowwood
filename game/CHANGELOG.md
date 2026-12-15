@@ -86,6 +86,8 @@ one you've got.
 - Fixed: the room lit up bright while the roof chooser was open over a roof you'd just put on.
 - Fixed: a door beside a wall swung through it. It now stops just short.
 - Fixed: low sun came through a serving window as a thin, glaring line. Its awning keeps the direct sun out now.
+- Menu boards show OPEN or CLOSED over them. Hovering says why one's closed (switched off, nothing on the menu, or no
+  counter near it), and a counter with no open menu says "Closed. Open up at a menu board".
 - You can go to sleep any time to end the day early. Before 8 pm the day only moves on once everyone here is asleep, so
   one early night doesn't rush anyone else's afternoon. Friends who are still up are told who's turned in, and the Sleep
   button shows before 8 pm once someone has.

@@ -93,6 +93,17 @@ static func counter_for(state: Dictionary, board: Dictionary) -> int:
 	return best
 
 
+# Why a menu board isn't selling anything, or "" when it is.
+static func why_closed(state: Dictionary, board: Dictionary) -> String:
+	if not board.get("is_open", false):
+		return "Closed"
+	if board.get("menu", []).is_empty():
+		return "Closed: nothing's on the menu"
+	if counter_for(state, board) == 0:
+		return "Closed: no counter near it"
+	return ""
+
+
 # What's on sale at a counter: whatever's ticked on open boards for it.
 static func menu_at(state: Dictionary, counter: int) -> Array:
 	var out := []

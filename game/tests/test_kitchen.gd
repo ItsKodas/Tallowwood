@@ -104,3 +104,14 @@ func test_no_customers_through_a_wall(t):
 	t.ok(not Dishes.has_open_front(land.state, land.state.builds[counter]), "a wall's in the way")
 	land.change({"do": "piece", "at": edge, "piece": {"what": "serving_window", "drew": SAM, "built": SAM}})
 	t.ok(Dishes.has_open_front(land.state, land.state.builds[counter]), "a serving window isn't")
+
+
+func test_why_a_board_is_closed(t):
+	var state := {"builds": {1: {"what": "menu_board", "left": 0, "cell": Vector2i(10, 10), "turn": 0, "menu": [], "is_open": false}}}
+	t.eq(Dishes.why_closed(state, state.builds[1]), "Closed", "switched off")
+	state.builds[1].is_open = true
+	t.eq(Dishes.why_closed(state, state.builds[1]), "Closed: nothing's on the menu", "")
+	state.builds[1].menu = ["garden_salad"]
+	t.eq(Dishes.why_closed(state, state.builds[1]), "Closed: no counter near it", "")
+	state.builds[2] = {"what": "counter", "left": 0, "cell": Vector2i(10, 12), "turn": 0}
+	t.eq(Dishes.why_closed(state, state.builds[1]), "", "open")
