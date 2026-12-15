@@ -255,16 +255,17 @@ static func is_stockpile(what: String) -> bool:
 	return BUILDS[what].get("is_stockpile", false)
 
 
-# Whether it can go anywhere, at any angle, instead of lined up with the tiles. foot is the room it really takes up. Nothing
-# that drivers use can, so there's always a tile to stand on beside it.
-# Things that look different from the front, so it matters which way they're turned. The rest look much the same any way round.
-const FACES := ["sign", "fridge", "help_wanted", "menu_board", "counter", "prep_table", "workbench", "bed", "swag", "wood_rack", "bench",
-	"log_bench", "bbq", "donation_box"]
+# Things that look different from the front, so it matters which way they're turned. The rest look much the same any way round,
+# or face whatever's near, like a log bench round a fire. A counter's queue already shows its front.
+const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "lantern"]
 
 
 static func has_front(what: String) -> bool:
 	return what in FACES
 
+
+# Whether it can go anywhere, at any angle, instead of lined up with the tiles. foot is the room it really takes up. Nothing
+# that drivers use can, so there's always a tile to stand on beside it.
 
 static func can_go_anywhere(what: String) -> bool:
 	return BUILDS[what].has("foot")

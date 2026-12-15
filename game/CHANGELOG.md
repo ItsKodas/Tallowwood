@@ -85,7 +85,9 @@ one you've got.
   morning, and a frog sits out on the pond at night.
 - Fixed: the room lit up bright while the roof chooser was open over a roof you'd just put on.
 - Fixed: a door beside a wall swung through it. It now stops just short.
-- Placing anything with a front, like a bench, sign, fridge or barbecue, shows an arrow pointing out of the front.
+- Going to sleep asks first, whether you press Z, click Sleep or click a bed. Press Z again, or Sleep, to go to sleep.
+- Placing anything with a front, like a bench, sign, fridge, lantern or barbecue, shows a pale arrow pointing out of the
+  front. For a bed or swag it points out the head end.
   The arrows also show on top of the coloured tiles now, where before they were hidden underneath.
 - Fixed: the menu board stood upside down, as a V instead of an A.
 - Put up a Help Wanted sign, and now and then someone who stops waits by it asking for work. Click them to have a talk, and

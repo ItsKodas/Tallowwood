@@ -9,6 +9,8 @@ const COLORS := {Things.ANYONE: Color("4fa75a"), Things.US: Color("3f7fd1")}
 const NO_ROOM := Color("776794")
 const EDGE := Color("fff3c4")
 const ARROW := Color("17131f")
+# Pointing out of the front, so it can't be taken for one pointing in at where to stand.
+const FRONT := Color("fff3c4")
 const FILL := 0.9
 const LINE := 0.9
 # How much of it shows through whatever it's behind.
@@ -119,7 +121,7 @@ func _draw_arrows(build: Dictionary, access: Dictionary) -> void:
 		if Things.has_front(build.what):
 			var front := Vector2.UP.rotated(Plot.angle_of(build))
 			var deep: float = Things.BUILDS[build.what].foot.y if build.has("at") else Vector2(Plot.area(build).size).dot(front.abs())
-			_add_arrow(Plot.middle_of(build) + front * (deep / 2.0 + 0.5), front)
+			_add_arrow(Plot.middle_of(build) + front * (deep / 2.0 + 0.5), front, FRONT)
 		return
 	var area := Plot.area(build)
 	for side in sides:
@@ -127,9 +129,9 @@ func _draw_arrows(build: Dictionary, access: Dictionary) -> void:
 		_add_arrow(Plot.middle(area) + out * (Vector2(area.size).dot(out.abs()) / 2.0 + 0.5), -out)
 
 
-func _add_arrow(at: Vector2, way: Vector2) -> void:
+func _add_arrow(at: Vector2, way: Vector2, color := ARROW) -> void:
 	var arrow := MeshInstance3D.new()
-	arrow.mesh = _arrow(way, ARROW)
+	arrow.mesh = _arrow(way, color)
 	arrow.material_override = _arrow_paint
 	arrow.sorting_offset = 1.0
 	arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -170,7 +172,8 @@ static func words(build: Dictionary) -> String:
 	var uses := _uses(sides)
 	if not faces:
 		return uses
-	return "The arrow points out the front" if uses == "" else uses + ". The arrow points out the front"
+	var points := "The pale arrow points out the head end" if Things.BUILDS[build.what].get("is_bed", false) else "The pale arrow points out the front"
+	return points if uses == "" else uses + ". " + points
 
 
 static func _uses(sides: Dictionary) -> String:

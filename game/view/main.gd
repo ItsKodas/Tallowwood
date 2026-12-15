@@ -522,9 +522,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == "help_wanted":
 		_open_staff()
 	else:
-		if panel is BuildMenu:
-			close_panel()
-		Session.ask("lie_down", {"bed": id})
+		ask_to_sleep(id)
 
 
 func sit_on(id: int, is_by_mouse: bool) -> void:
@@ -757,6 +755,11 @@ func _place_panel() -> void:
 		return
 	if panel is PagesPanel:
 		return
+	# Asking about a bed stops once it's gone or I've walked off.
+	if panel is SleepPanel:
+		if panel.bed != 0 and (not Session.state.builds.has(panel.bed) or Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.bed])) > Homestead.REACH + 0.4):
+			close_panel()
+		return
 	if Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
 
@@ -864,10 +867,28 @@ func _on_slot_clicked(slot: int, is_right: bool) -> void:
 		hands.pick_slot(slot)
 
 
+# Z or the Sleep button. Pressed again while it's asking, it means yes.
 func sleep() -> void:
-	close_panel()
+	if panel is SleepPanel:
+		_go_to_sleep(panel.bed)
+	else:
+		ask_to_sleep(0)
+
+
+func ask_to_sleep(bed: int) -> void:
 	hands.stop()
-	Session.ask("lie_down", {"bed": 0})
+	# Too early, and the host says so.
+	if Session.state.hour < Day.CAN_SLEEP_FROM:
+		Session.ask("lie_down", {"bed": bed})
+		return
+	var asking := SleepPanel.new(bed)
+	_open(asking)
+	asking.sure.connect(_go_to_sleep)
+
+
+func _go_to_sleep(bed: int) -> void:
+	close_panel()
+	Session.ask("lie_down", {"bed": bed})
 
 
 # Wherever the mouse is, even over a panel.
