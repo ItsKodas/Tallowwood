@@ -92,6 +92,7 @@ var making: Making
 var kitchen: Kitchen
 var staff: Staff
 var orders: Orders
+var phone: Phone
 var farming: Farming
 var rescue: Rescue
 
@@ -128,6 +129,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	for build in state.builds.values():
 		if build.get("what") == "wireless":
 			build.merge(RadioDial.fields(build), true)
+	Phone.drop_bad(state)
 	Farming.drop_bad_soil(state)
 	# Visitors don't last past a save.
 	state.visitors_on = {}
@@ -150,6 +152,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	kitchen = Kitchen.new(self)
 	staff = Staff.new(self)
 	orders = Orders.new(self)
+	phone = Phone.new(self)
 	farming = Farming.new(self)
 	rescue = Rescue.new(self)
 
@@ -247,6 +250,18 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("staff", {})[change.name] = change.staff
 		"applicant":
 			to.applicant = change.applicant
+		"sale":
+			# Today's takings so far, for the phone. The host has more in today.
+			var takings: Dictionary = to.get("takings", {})
+			to.takings = {"day": to.day, "paid": (takings.get("paid", 0) if takings.get("day", -1) == to.day else 0) + change.paid}
+		"contact":
+			var book: Dictionary = to.get_or_add("contacts", {}).get_or_add(change.by, {})
+			if change.contact.is_empty():
+				book.erase(change.id)
+			else:
+				book[change.id] = change.contact
+		"phone":
+			to.phone = change.phone
 		"prepping":
 			if change.job.is_empty():
 				to.get_or_add("prepping", {}).erase(change.name)
@@ -408,6 +423,14 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return kitchen.prep(name, args.id, args.dish) if _are(args, {"id": TYPE_INT, "dish": TYPE_STRING}) else NONSENSE
 		"hire":
 			return staff.hire(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"swap_numbers":
+			return phone.swap(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"drop_contact":
+			return phone.drop(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"ring":
+			return phone.ring(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"offer_work":
+			return phone.offer_work(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"let_go":
 			return staff.let_go(name, args.name) if _are(args, {"name": TYPE_STRING}) else NONSENSE
 		"staff_set":
@@ -1183,6 +1206,7 @@ func tick(seconds: float) -> void:
 	traffic.step(seconds)
 	kitchen.step(seconds)
 	staff.step(seconds)
+	phone.step(seconds)
 	rescue.step(seconds)
 	making.step(seconds)
 	# An early night still has the rest of the day to get through, going by fast, so days can't be skipped for free.

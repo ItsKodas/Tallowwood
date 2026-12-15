@@ -5,6 +5,15 @@ one you've got.
 
 ## 0.3.0 (not out yet)
 
+- A phone replaces the Yellow Pages. P opens it where you left it. Its Delivery app orders from the same people as before,
+  and they answer when you ring.
+- The Business app shows the money, whether you're open, what's been taken today and yesterday's profit. It's where you set
+  each person's job and hours now. E on the Help Wanted sign opens it.
+- At the end of a chat at the rest area, ask for someone's number. One new number a day each, and 12 at most.
+- Contacts: ring someone to come by. Each of you gets one call a day, and the answer isn't always yes. Nobody you ring
+  comes in the dusk rush, and they leave the last good seat for a traveller. With nothing to buy and nowhere to sit, they
+  drive on by, and whoever rang hears about it. Or offer them work, and
+  they'll come to the Help Wanted sign to talk about it.
 - M opens a map of the whole place from above. Zoom with the wheel and look around with WASD. Press B on it to plan
   buildings, walls, doors and floors from there, with R to turn and Shift to place freely, the same as on foot. Right click
   one of your own plans on the map to clear it. Walk over to clear anyone else's. Building, moving and taking things down

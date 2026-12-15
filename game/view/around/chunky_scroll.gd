@@ -12,6 +12,9 @@ var at_most := INF:
 			at_most = value
 			_fit()
 
+# Always at_most tall, however little is in it.
+var fills := false
+
 var _list: Control
 var _held := MarginContainer.new()
 
@@ -47,4 +50,4 @@ func is_long() -> bool:
 
 func _fit() -> void:
 	_held.add_theme_constant_override("margin_right", ROOM if is_long() else 0)
-	custom_minimum_size.y = minf(_list.get_combined_minimum_size().y, at_most)
+	custom_minimum_size.y = at_most if fills and is_finite(at_most) else minf(_list.get_combined_minimum_size().y, at_most)

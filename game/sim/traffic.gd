@@ -410,7 +410,7 @@ func chat(name: String, id: int) -> String:
 	shopper.chatting = name
 	# They don't leave while someone's talking to them, for a good while anyway.
 	shopper.wait = maxf(shopper.wait, RestTalk.LONGEST_CHAT)
-	home.change({"do": "chat", "by": name, "id": id, "lines": said.lines, "topic": said.topic, "near": near, "is_back": is_back,
+	home.change({"do": "chat", "by": name, "id": id, "lines": home.phone.with_swap(name, id, said.lines), "topic": said.topic, "near": near, "is_back": is_back,
 		"regular": {"topic": said.topic, "day": home.state.day, "kind": kind, "heard_by": near} if not is_back and RestTalk.goes_on(said.topic) else {}})
 	return ""
 
@@ -456,9 +456,7 @@ func _home() -> Homestead:
 func add(near: bool, kind := "", wants := []) -> Dictionary:
 	var wanted := wants.duplicate()
 	if wants.is_empty() and near and _luck.randf() > IN_A_HURRY:
-		for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
-			for i in WANTS:
-				wanted.insert(_luck.randi() % (wanted.size() + 1), goods.pop_at(_luck.randi() % goods.size()))
+		wanted = _pick_wants()
 	var rests := near and kind == "" and wanted.is_empty() and _luck.randf() < _rest_chance(_home().state.hour)
 	var vehicle := {
 		"rests": rests, "id": _next_id, "kind": kind if kind != "" else KINDS[_luck.randi() % KINDS.size()], "x": Plot.SIZE.x + BEYOND if near else -BEYOND,
@@ -469,6 +467,23 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 	if rests and _luck.randf() < RestTalk.COMES_BACK:
 		_bring_back(vehicle)
 	vehicles.append(vehicle)
+	return vehicle
+
+
+# A few of what's gathered and what's grown, in no order.
+func _pick_wants() -> Array:
+	var wanted := []
+	for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
+		for i in WANTS:
+			wanted.insert(_luck.randi() % (wanted.size() + 1), goods.pop_at(_luck.randi() % goods.size()))
+	return wanted
+
+
+# Someone we rang, in what they drive. They're not in a hurry: they shop, then sit down if there's somewhere good.
+# by is whoever rang them.
+func call_in(id: int, kind: String, by := "") -> Dictionary:
+	var vehicle := add(true, kind, _pick_wants())
+	vehicle.merge({"id": id, "rung": true, "by": by}, true)
 	return vehicle
 
 
@@ -608,7 +623,10 @@ func _think_about_stopping(vehicle: Dictionary) -> void:
 	var wanted: Array = vehicle.wants.filter(func(item): return offer.has(item))
 	# They've made up their mind, one way or the other.
 	vehicle.wants = []
-	if wanted.is_empty():
+	# Someone we rang said they'd come, so they do, even with nothing on the sign for them, if there's a seat for them.
+	if wanted.is_empty() and not (vehicle.get("rung", false) and _rung_may_sit()):
+		if vehicle.get("rung", false):
+			_drove_by(vehicle)
 		return
 	var spots := spots_for(vehicle, sign)
 	if not spots.is_empty():
@@ -667,13 +685,21 @@ func _send_in(vehicle: Dictionary) -> void:
 	_home().today.stopped += 1
 	var shopper := {
 		"id": vehicle.id, "at": _door_of(vehicle), "facing": PI / 2.0, "way": [], "doing": "in", "item": "", "many": vehicle.many,
-		"from": 0, "wait": 0.6, "carries": "", "rests": vehicle.get("is_resting", false), "seat": {}, "sat": 0.0,
+		"from": 0, "wait": 0.6, "carries": "", "rests": vehicle.get("is_resting", false), "seat": {}, "sat": 0.0, "rung": vehicle.get("rung", false),
 	}
+	# Someone we rang who came only to sit stays in the car if there's no seat they can get to now.
+	if shopper.rung and vehicle.wants.is_empty() and not vehicle.has("applying") and not _find_seat(shopper):
+		_home().today.stopped -= 1
+		vehicle.merge({"doing": LEAVING, "passes": true}, true)
+		_drove_by(vehicle)
+		return
 	shoppers.append(shopper)
 	if vehicle.has("applying"):
 		_to_apply(shopper, vehicle.applying)
 	elif vehicle.has("hungry_for"):
 		_join_queue(shopper, vehicle)
+	elif shopper.rung and vehicle.wants.is_empty():
+		pass
 	elif shopper.rests:
 		if not _find_seat(shopper):
 			_head_back(shopper)
@@ -720,7 +746,7 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 		"shopping":
 			if _home().sell(shopper.item, maxi(shopper.many / Things.ITEMS[shopper.item].get("bulk", 1), 1), shopper.from, shopper.at) > 0:
 				shopper.carries = shopper.item
-			if shopper.rests or _luck.randf() >= SITS_AFTER or not _find_seat(shopper):
+			if shopper.rests or (not shopper.get("rung", false) and _luck.randf() >= SITS_AFTER) or not _find_seat(shopper):
 				_head_back(shopper)
 		"to_seat":
 			_sit_down(shopper)
@@ -839,10 +865,29 @@ func _free_good_seats() -> Array:
 	return Rest.seats(state).filter(func(seat): return not taken.has([seat.id, seat.place]) and Rest.score(state, seat.at, state.hour) >= Rest.GOOD)
 
 
+# Whoever rang them hears they came by and couldn't stop. Once.
+func _drove_by(vehicle: Dictionary) -> void:
+	if vehicle.get("told", false):
+		return
+	vehicle.told = true
+	if vehicle.get("by", "") != "":
+		_home().change({"do": "drove_by", "by": vehicle.by, "id": vehicle.id})
+
+
+# Whether someone we rang may sit down. They leave the last good seat for a traveller, who might stay for a chat. One of us
+# sitting doesn't count, so they'll still sit by whoever rang them.
+func _rung_may_sit() -> bool:
+	var free := _free_good_seats().size()
+	var ours: int = _home().state.people.values().filter(func(person): return not person.get("seat", {}).is_empty()).size()
+	return free > 0 and free + ours >= 2
+
+
 # Off to the best free seat at a good spot that they can walk to. Whether there was one.
 func _find_seat(shopper: Dictionary) -> bool:
 	var state := _home().state
 	var blocked := _home().in_the_way()
+	if shopper.get("rung", false) and not _rung_may_sit():
+		return false
 	var seats := _free_good_seats().filter(func(seat): return seat.at.distance_to(shopper.at) <= WALKS_TO_SIT)
 	var scores := {}
 	for seat in seats:

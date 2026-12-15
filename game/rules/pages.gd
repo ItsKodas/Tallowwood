@@ -1,11 +1,11 @@
 class_name Pages
 extends RefCounted
 
-# The phone book: who sells what, and how long they take to bring it. Everything costs more than drivers pay for it, so it
+# Who brings deliveries: who sells what, and how long they take to bring it. Everything costs more than drivers pay for it, so it
 # only pays to buy what can be grown or built with. The fee's the same however much is ordered, up to a pallet.
 
 # Only ever written here, because it may need another name one day.
-const TITLE := "Yellow Pages"
+const TITLE := "Delivery"
 const STACKS := 8
 const MOST_ORDERS := 6
 # Trucks come between these.
@@ -16,25 +16,25 @@ const STANDARD := "standard"
 const EXPRESS := "express"
 # days is how many mornings off, at that hour. hours is from when it's ordered, or first thing tomorrow if that's too late.
 const BUSINESSES := {
-	"seeds": {"name": "Dot's Seeds & Sprouts", "short": "Dot's", "about": "If it grows, Dot's got it. If it doesn't, Dot wants to hear about it.", "phone": "5550 0142", "icon": "tomatoes",
+	"seeds": {"name": "Dot's Seeds & Sprouts", "short": "Dot's", "about": "If it grows, Dot's got it. If it doesn't, Dot wants to hear about it.", "phone": "5550 0142", "righto": "Lovely. They'll be on the truck.", "icon": "tomatoes",
 		"sells": {"radish_seeds": 1, "lettuce_seeds": 2, "tomato_seeds": 4, "strawberry_runners": 6, "pumpkin_seeds": 3, "pineapple_tops": 4},
 		"standard": {"days": 1, "hour": 8.0, "fee": 8}, "express": {"hours": 3.0, "fee": 20}},
-	"garden": {"name": "Marlene's Garden Supplies", "short": "Marlene's", "about": "Flowers by the armful, grass by the bundle, and advice you didn't ask for.", "phone": "5550 0167", "icon": "flowers",
+	"garden": {"name": "Marlene's Garden Supplies", "short": "Marlene's", "about": "Flowers by the armful, grass by the bundle, and advice you didn't ask for.", "phone": "5550 0167", "righto": "Righto. I'll pick you out some nice ones.", "icon": "flowers",
 		"sells": {"flowers": 5, "grass": 2},
 		"standard": {"days": 1, "hour": 9.0, "fee": 10}, "express": {"hours": 3.0, "fee": 25}},
-	"timber": {"name": "Gully Road Timber", "short": "Gully Road", "about": "Straight boards since 1961. Mostly straight.", "phone": "5550 0119", "icon": "planks",
+	"timber": {"name": "Gully Road Timber", "short": "Gully Road", "about": "Straight boards since 1961. Mostly straight.", "phone": "5550 0119", "righto": "Done. Straightest we've got.", "icon": "planks",
 		"sells": {"wood": 6, "planks": 4},
 		"standard": {"days": 2, "hour": 10.0, "fee": 15}, "express": {"days": 1, "hour": 7.0, "fee": 35}},
-	"glass": {"name": "Bev's Glass & Glazing", "short": "Bev's", "about": "Panes for every pain. We deliver slowly, over bumps.", "phone": "5550 0126", "icon": "glass",
+	"glass": {"name": "Bev's Glass & Glazing", "short": "Bev's", "about": "Panes for every pain. We deliver slowly, over bumps.", "phone": "5550 0126", "righto": "Righto. We'll pack it in plenty of straw.", "icon": "glass",
 		"sells": {"glass": 8},
 		"standard": {"days": 1, "hour": 10.0, "fee": 15}, "express": {"hours": 3.0, "fee": 35}},
-	"radio": {"name": "Ray's Radio & Repairs", "short": "Ray's", "about": "Ray's fixed every set in the district. Mostly by turning them off and on.", "phone": "5550 0174", "icon": "wireless",
+	"radio": {"name": "Ray's Radio & Repairs", "short": "Ray's", "about": "Ray's fixed every set in the district. Mostly by turning them off and on.", "phone": "5550 0174", "righto": "Righto. It'll come tuned and ready to go.", "icon": "wireless",
 		"sells": {"wireless": 40},
 		"standard": {"days": 1, "hour": 10.0, "fee": 15}, "express": {"hours": 3.0, "fee": 35}},
-	"veg": {"name": "Kerr's Fruit & Veg", "short": "Kerr's", "about": "Fresh every morning. Well, most mornings.", "phone": "5550 0151", "icon": "lettuces",
+	"veg": {"name": "Kerr's Fruit & Veg", "short": "Kerr's", "about": "Fresh every morning. Well, most mornings.", "phone": "5550 0151", "righto": "No worries. Fresh as we can get it.", "icon": "lettuces",
 		"sells": {"radishes": 10, "lettuces": 20, "tomatoes": 10, "strawberries": 8, "pumpkins": 30, "pineapples": 40, "loaves": 4, "wraps": 4},
 		"standard": {"days": 1, "hour": 8.0, "fee": 10}, "express": {"hours": 3.0, "fee": 25}},
-	"quarry": {"name": "Hollow Hill Quarry", "short": "Hollow Hill", "about": "Rocks, smaller rocks, and rocks with corners.", "phone": "5550 0183", "icon": "stone",
+	"quarry": {"name": "Hollow Hill Quarry", "short": "Hollow Hill", "about": "Rocks, smaller rocks, and rocks with corners.", "phone": "5550 0183", "righto": "Rocks are on the way.", "icon": "stone",
 		"sells": {"stone": 8, "gravel": 5, "bricks": 4},
 		"standard": {"days": 2, "hour": 11.0, "fee": 20}, "express": {"days": 1, "hour": 7.5, "fee": 45}},
 }

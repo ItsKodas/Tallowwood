@@ -23,6 +23,8 @@ const STILL_GOING := 0.5
 
 # They sit on top of this, such as the hotbar.
 var over := 0.0
+# They go to the right of this, such as the phone, or in the middle with 0.
+var beside := 0.0
 
 # The newest is last, and lowest. {text, kind, left, age, since, up}: up is how far its bottom is above over.
 var _lines: Array[Dictionary] = []
@@ -67,7 +69,12 @@ static func flash(age: float) -> float:
 
 
 func _size_of(line: Dictionary) -> Vector2:
-	return Brush.note_size(line.text, minf(WIDEST, size.x - (MARGIN + Brush.PAD.x) * 2.0))
+	return Brush.note_size(line.text, minf(WIDEST, size.x - beside - (MARGIN + Brush.PAD.x) * 2.0))
+
+
+# Where a line this big starts across.
+func left_of(box: Vector2) -> float:
+	return beside + MARGIN + (size.x - beside - MARGIN * 2.0 - box.x) / 2.0 if beside > 0.0 else (size.x - box.x) / 2.0
 
 
 func _process(delta: float) -> void:
@@ -94,7 +101,7 @@ func _draw() -> void:
 	var brush := Brush.new(self)
 	for line in _lines:
 		var box := _size_of(line)
-		var at := Vector2((size.x - box.x) / 2.0, over - line.up - box.y + bounce(line.age)).round()
+		var at := Vector2(left_of(box), over - line.up - box.y + bounce(line.age)).round()
 		var color: Color = COLORS[line.kind]
 		var fill := Brush.DARK.lerp(color, flash(line.age))
 		brush.note(line.text, Rect2(at, box), fill, Brush.DARK if fill.get_luminance() > 0.4 else Brush.LIGHT, color)

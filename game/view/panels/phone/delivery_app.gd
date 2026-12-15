@@ -1,17 +1,15 @@
-class_name PagesPanel
-extends ChunkyPanel
+class_name DeliveryApp
+extends VBoxContainer
 
-# The phone book: everyone I can order from, then what one of them sells and how soon it can come. What's on its way is beside
-# the list. Nothing's paid until the order's placed.
+# Ringing the people who bring things: everyone I can order from, then what one of them sells and how soon it can come.
+# What's on its way is at the top. Nothing's paid until the order's placed.
 
-signal closed
+signal back
 
 const PAPER := Color("f2cb4b")
 const INK := Color("3a2a1e")
 const FAINT_INK := Color("75551f")
-const LIST := 430.0
-const COMING := 290.0
-const PAGE := 600.0
+const WIDTH := PhonePanel.SCREEN_WIDTH
 const ABOUT := "One fee covers a whole pallet, and a truck brings it to the road."
 # As many kinds of goods as fit on a card.
 const MOST_KINDS := 3
@@ -22,44 +20,42 @@ const SEEDS_NEED := "Dig soil with a hoe, which you make at a workbench. Then ho
 var from := ""
 var way := Pages.STANDARD
 
-var _page := Chunky.stack([], 0)
 # {item: KeepBox}
 var _boxes := {}
 var _ways := {}
-var _sum := Chunky.label("")
-var _why := Chunky.label("", Brush.WORDS - 1, Chunky.FAINT)
+# Only while one of them is open.
+var _sum: PixelLabel = null
+var _why: PixelLabel = null
 var _order: ChunkyButton
 var _coming: VBoxContainer = null
-var _coming_list: ChunkyScroll = null
 # The order I've said I want to cancel, once.
 var _cancels := 0
 var _shown := []
 
 
 func _init() -> void:
-	super([_page], 18.0)
-	fill = PAPER
-	line = INK
+	add_theme_constant_override("separation", 10)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	show_all()
 
 
-# Everyone in the book.
+func go_back() -> void:
+	if from == "":
+		back.emit()
+	else:
+		show_all()
+
+
+# Everyone I can ring.
 func show_all() -> void:
 	from = ""
 	_clear()
-	var ads := Chunky.stack([], 8)
-	for who in Pages.BUSINESSES:
-		ads.add_child(BusinessRow.new(who, show_one.bind(who)))
-	ads.custom_minimum_size.x = LIST
 	_coming = Chunky.stack([], 6)
-	_coming.custom_minimum_size.x = COMING
-	_coming_list = ChunkyScroll.new(_coming)
-	_coming_list.custom_minimum_size.x = COMING + ChunkyScroll.ROOM + ChunkyScroll.BAR
-	_coming_list.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_coming_list.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var beside := Chunky.stack([Chunky.label("On its way", Brush.WORDS + 2, INK), _coming_list], 6)
-	var lists := Chunky.row([ads, beside], 16)
-	_page.add_child(Chunky.stack([_head(Pages.TITLE, _close_button()), Chunky.paragraph(ABOUT, LIST + COMING, Brush.WORDS - 1, FAINT_INK), lists], 10))
+	add_child(PhonePanel.head(Pages.TITLE, go_back))
+	add_child(_coming)
+	add_child(PhonePanel.words(ABOUT))
+	for who in Pages.BUSINESSES:
+		add_child(BusinessRow.new(who, show_one.bind(who)))
 	refresh()
 
 
@@ -69,65 +65,52 @@ func show_one(who: String) -> void:
 	way = Pages.STANDARD
 	_clear()
 	var kind: Dictionary = Pages.BUSINESSES[who]
-	var back := ChunkyButton.new([{"words": "Back"}], show_all)
-	var list := Chunky.stack([], 8)
+	add_child(PhonePanel.head(kind.short, go_back))
+	add_child(PhonePanel.words(kind.about))
+	if who == "seeds":
+		add_child(PhonePanel.words(SEEDS_NEED))
 	for item in kind.sells:
-		list.add_child(_row(item, kind.sells[item]))
+		add_child(_row(item, kind.sells[item]))
 	for how in [Pages.STANDARD, Pages.EXPRESS]:
 		_ways[how] = ChunkyButton.new([], func():
 			way = how
 			_shown = [])
-	_order = ChunkyButton.new([{"words": "Place order"}], _place, true)
-	var sums := Chunky.stack([_sum, _why], 2)
-	sums.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_order.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var rows := [list, Chunky.row([_ways.standard, _ways.express], 8), Chunky.row([sums, _order], 12)]
-	if who == "seeds":
-		rows.insert(1, Chunky.paragraph(SEEDS_NEED, PAGE, Brush.WORDS - 1, Chunky.FAINT))
-	var body := ChunkyPanel.new(rows, 14.0, 12)
-	body.custom_minimum_size.x = PAGE
-	_page.add_child(Chunky.stack([_head(kind.name, Chunky.row([back, _close_button()], 8)), Chunky.paragraph(kind.about, PAGE, Brush.WORDS - 1, FAINT_INK), body], 10))
+		_ways[how].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		add_child(_ways[how])
+	_sum = Chunky.label("")
+	_why = PhonePanel.words("")
+	_order = ChunkyButton.new([{"words": "Ring and order"}], _place, true)
+	_order.size_flags_horizontal = Control.SIZE_SHRINK_END
+	add_child(Chunky.stack([_sum, _why], 2))
+	add_child(_order)
 	refresh()
 
 
-func _close_button() -> ChunkyButton:
-	return ChunkyButton.new([{"words": "Close"}, {"key": "P"}], func(): closed.emit())
-
-
-static func _head(words: String, buttons: Control) -> Control:
-	var title := Chunky.label(words, Chunky.TITLE + 4, INK)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return Chunky.row([title, buttons], 12)
-
-
 func _clear() -> void:
-	for part in _page.get_children():
-		_page.remove_child(part)
+	for part in get_children():
+		remove_child(part)
 		part.queue_free()
 	_boxes = {}
 	_ways = {}
 	_coming = null
-	_coming_list = null
 	_cancels = 0
 	_shown = []
-	_sum = Chunky.label("")
-	_why = Chunky.label("", Brush.WORDS - 1, Chunky.FAINT)
+	_sum = null
+	_why = null
 
 
 func _row(item: String, price: int) -> Control:
-	var words := Chunky.stack([Chunky.label(Things.ITEMS[item].name), Chunky.label(about(item), Brush.WORDS - 1, Chunky.FAINT)], 0)
+	var words := Chunky.stack([Chunky.label(Things.ITEMS[item].name), Chunky.label("$%d each" % price, Brush.WORDS - 1, Chunky.FAINT)], 0)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var each := Chunky.label("$%d each" % price)
 	var box := KeepBox.new()
 	box.most = Bag.stack_of(item) * Pages.STACKS
 	box.is_shared = false
 	box.hide_tips()
 	_boxes[item] = box
 	var icon := ChunkyLine.new([{"icon": item}])
-	for part in [icon, each, box]:
+	for part in [icon, words, box]:
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return Chunky.row([icon, words, each, box], 12)
+	return Chunky.stack([Chunky.row([icon, words, box], 8), PhonePanel.words(about(item), Brush.WORDS - 2)], 2)
 
 
 # What's worth knowing about something before buying it.
@@ -150,13 +133,6 @@ func goods() -> Dictionary:
 	return out
 
 
-func _process(_delta: float) -> void:
-	if not Session.is_in():
-		return
-	refresh()
-
-
-# Time goes by while it's open, so it looks again every frame and only writes what's different.
 func refresh() -> void:
 	if not Session.is_in():
 		return
@@ -176,7 +152,8 @@ func _show_sum() -> void:
 	_shown = now
 	for i in 2:
 		var how: String = _ways.keys()[i]
-		_ways[how].parts = [{"words": "%s $%d, %s" % [how.capitalize(), Pages.fee(from, how), whens[i]]}]
+		# Without the "about", so the whole of it fits on a phone.
+		_ways[how].parts = [{"words": "%s $%d, %s" % [how.capitalize(), Pages.fee(from, how), whens[i].replace("about ", "")]}]
 		_ways[how].is_main = how == way
 	var total := Pages.price(from, wants) + Pages.fee(from, way)
 	var stacks := Pages.stacks(wants)
@@ -209,7 +186,6 @@ func _show_coming() -> void:
 	var ids: Array = state.orders.keys()
 	ids.sort_custom(func(a, b): return state.orders[a].due < state.orders[b].due)
 	var now := ids.map(func(id): return [id, state.orders[id].is_out, _when(state.orders[id]), id == _cancels])
-	_fit_coming()
 	if _shown == [now]:
 		return
 	_shown = [now]
@@ -217,7 +193,8 @@ func _show_coming() -> void:
 		_coming.remove_child(part)
 		part.queue_free()
 	if ids.is_empty():
-		_coming.add_child(Chunky.paragraph("Nothing yet.", COMING, Brush.WORDS, FAINT_INK))
+		return
+	_coming.add_child(Chunky.label("On its way", Brush.WORDS + 2))
 	for id in ids:
 		_coming.add_child(_card(id, state.orders[id]))
 
@@ -227,7 +204,7 @@ func _card(id: int, order: Dictionary) -> Control:
 	for item in order.goods.keys().slice(0, MOST_KINDS):
 		parts.append_array([{"icon": item}, {"words": str(order.goods[item])}])
 	if order.goods.size() > MOST_KINDS:
-		parts.append({"words": "+%d more" % (order.goods.size() - MOST_KINDS)})
+		parts.append({"words": "+%d" % (order.goods.size() - MOST_KINDS)})
 	var goods := ChunkyLine.new(parts)
 	goods.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var row := Chunky.row([goods], 8)
@@ -242,20 +219,8 @@ func _card(id: int, order: Dictionary) -> Control:
 		off.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(off)
 	var by: String = "" if order.by == Session.me else ", from %s" % order.by
-	var card := ChunkyPanel.new([Chunky.label(_when(order)), Chunky.label("%s, $%d" % [Pages.BUSINESSES[order.from].short, order.paid] + by, Brush.WORDS - 1, Chunky.FAINT), row], 8.0, 3)
-	card.custom_minimum_size.x = COMING
+	var card := ChunkyPanel.new([Chunky.label(_when(order)), PhonePanel.words("%s, $%d" % [Pages.BUSINESSES[order.from].short, order.paid] + by, Brush.WORDS - 1, Chunky.FAINT, WIDTH - 20.0), row], 8.0, 3)
 	return card
-
-
-# There may be more of them than fit in a small window.
-func _fit_coming() -> void:
-	if not is_inside_tree():
-		return
-	var others := get_combined_minimum_size().y - _coming_list.get_combined_minimum_size().y
-	var beside: float = _coming_list.get_parent().get_parent().get_child(0).get_combined_minimum_size().y
-	var head: float = _coming_list.get_parent().get_child(0).get_combined_minimum_size().y + 6.0
-	# Beside the ads it's free. Past the end of them it makes the whole page taller.
-	_coming_list.at_most = maxf(beside - head, get_viewport_rect().size.y - Hud.MARGIN * 2.0 - others)
 
 
 static func _when(order: Dictionary) -> String:
