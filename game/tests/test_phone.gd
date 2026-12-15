@@ -288,8 +288,11 @@ func test_takings_today(t):
 	t.eq(land.state.takings, {"day": land.state.day, "paid": 5}, "a new day starts again")
 
 
+# Someone we rang stops for a seat even with nothing on the sign for them.
 func test_a_yes_pulls_in_with_nothing_wanted(t):
-	with_numbers()
+	sat_visitor()
+	build(SAM, "bench", Vector2i(24, 5))
+	land.phone.add_contact(SAM, DEB, "ute", false)
 	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "sign", "cell": Vector2i(20, 0), "turn": 0, "left": 0, "sells": ["wood"]}})
 	var car := land.traffic.call_in(DEB, "ute")
 	car.wants = ["strawberries"]
@@ -369,3 +372,16 @@ func test_rung_leave_a_seat_free(t):
 	traveller.seat = {}
 	rung.seat = {}
 	t.ok(land.traffic._find_seat(rung), "not when one of us has the other seat")
+
+
+# With nothing to buy and nowhere to sit, there's no point stopping.
+func test_no_seat_and_nothing_wanted_drives_on(t):
+	with_numbers()
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "sign", "cell": Vector2i(20, 0), "turn": 0, "left": 0, "sells": ["wood"]}})
+	var car := land.traffic.call_in(DEB, "ute")
+	car.wants = ["strawberries"]
+	var stopped := false
+	for i in 1200:
+		drive(0.05)
+		stopped = stopped or car.doing != Traffic.DRIVING or land.traffic.shoppers.any(func(one): return one.id == DEB)
+	t.ok(not stopped, "drove on by")

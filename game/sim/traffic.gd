@@ -622,8 +622,8 @@ func _think_about_stopping(vehicle: Dictionary) -> void:
 	var wanted: Array = vehicle.wants.filter(func(item): return offer.has(item))
 	# They've made up their mind, one way or the other.
 	vehicle.wants = []
-	# Someone we rang said they'd come, so they do, even with nothing on the sign for them.
-	if wanted.is_empty() and not vehicle.get("rung", false):
+	# Someone we rang said they'd come, so they do, even with nothing on the sign for them, if there's a seat for them.
+	if wanted.is_empty() and not (vehicle.get("rung", false) and _rung_may_sit()):
 		return
 	var spots := spots_for(vehicle, sign)
 	if not spots.is_empty():
@@ -854,17 +854,21 @@ func _free_good_seats() -> Array:
 	return Rest.seats(state).filter(func(seat): return not taken.has([seat.id, seat.place]) and Rest.score(state, seat.at, state.hour) >= Rest.GOOD)
 
 
+# Whether someone we rang may sit down. They leave the last good seat for a traveller, who might stay for a chat. One of us
+# sitting doesn't count, so they'll still sit by whoever rang them.
+func _rung_may_sit() -> bool:
+	var free := _free_good_seats().size()
+	var ours: int = _home().state.people.values().filter(func(person): return not person.get("seat", {}).is_empty()).size()
+	return free > 0 and free + ours >= 2
+
+
 # Off to the best free seat at a good spot that they can walk to. Whether there was one.
 func _find_seat(shopper: Dictionary) -> bool:
 	var state := _home().state
 	var blocked := _home().in_the_way()
-	var free := _free_good_seats()
-	# Someone we rang leaves the last good seat for a traveller, who might stay for a chat. One of us sitting doesn't count,
-	# so they'll still sit by whoever rang them.
-	var ours: int = _home().state.people.values().filter(func(person): return not person.get("seat", {}).is_empty()).size()
-	if shopper.get("rung", false) and free.size() + ours < 2:
+	if shopper.get("rung", false) and not _rung_may_sit():
 		return false
-	var seats := free.filter(func(seat): return seat.at.distance_to(shopper.at) <= WALKS_TO_SIT)
+	var seats := _free_good_seats().filter(func(seat): return seat.at.distance_to(shopper.at) <= WALKS_TO_SIT)
 	var scores := {}
 	for seat in seats:
 		scores[seat] = Rest.score(state, seat.at, state.hour)
