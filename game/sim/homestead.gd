@@ -15,6 +15,8 @@ const USES_STORAGE_WITHIN := 16.0
 const USES_INDOORS_WITHIN := 30.0
 # How far from a building a stockpile can be and still go with it.
 const BESIDE := 6.0
+# Someone indoors can still use what's this close, through the walls, like before there were buildings.
+const PEOPLE_REACH := 8.0
 const SELLS_WITHIN := 10.0
 const MOST_GOODS := 3
 const MOST_KEPT := 999
@@ -505,7 +507,7 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	if is_anywhere:
 		if _is_through_wall(in_state, Plot.box_of(build), cells):
 			return NOT_CLEAR
-	elif cells.size() > 1 and cells.slice(1).any(func(one): return in_state.walls.has(Edges.between(cells[0], one))):
+	elif cells.any(func(one): return Plot.SIDES.any(func(side): return cells.has(one + side) and in_state.walls.has(Edges.between(one, one + side)))):
 		return NOT_CLEAR
 	# Last of all, because it can wait while it's only planned.
 	if not in_the_way.is_empty():
@@ -551,32 +553,57 @@ static func storage_near(in_state: Dictionary, spot: Vector2, within: float) -> 
 	return out
 
 
-# The storage that gets used from a spot, nearest first. Indoors it's what's in the same building, the stockpiles that go with it,
-# and any other stockpile nearby.
-static func storage_for(in_state: Dictionary, spot: Vector2) -> Array:
+# The storage that gets used from a spot, best first. Out in the open it's whatever's near. Indoors it's the stockpiles that go
+# with the building, then the rest of what's in it, then stockpiles nearby that aren't shut in another building. Someone who
+# isn't a bench can use whatever's close through the walls as well, so closing in a house doesn't cut them off.
+static func storage_for(in_state: Dictionary, spot: Vector2, is_bench := false) -> Array:
 	var cell := Vector2i(spot.floor())
 	var around := _buildings_in(in_state).filter(func(building): return building.has(cell))
-	if around.is_empty():
-		return storage_near(in_state, spot, USES_STORAGE_WITHIN)
-	return storage_near(in_state, spot, USES_INDOORS_WITHIN).filter(func(id):
+	var mine: Dictionary = {} if around.is_empty() else around[0]
+	var kinds := [[], [], [], []]
+	for id in storage_near(in_state, spot, USES_STORAGE_WITHIN if mine.is_empty() else USES_INDOORS_WITHIN):
 		var build: Dictionary = in_state.builds[id]
-		if Things.is_stockpile(build.what) and (is_same(building_beside(in_state, Plot.area(build)), around[0]) or Plot.far_from(spot, Plot.area(build)) <= USES_STORAGE_WITHIN):
-			return true
-		return Plot.cells_of(build).any(func(one): return around[0].has(one)))
+		var area := Plot.area(build)
+		var far := Plot.far_from(spot, area)
+		var shut_in := _building_of(in_state, build)
+		var is_pile := Things.is_stockpile(build.what)
+		if mine.is_empty():
+			if not is_pile or shut_in.is_empty():
+				kinds[0].append(id)
+		elif is_pile and buildings_beside(in_state, area).any(func(one): return is_same(one, mine)):
+			kinds[0].append(id)
+		elif is_same(shut_in, mine):
+			kinds[1].append(id)
+		elif is_pile and shut_in.is_empty() and far <= USES_STORAGE_WITHIN:
+			kinds[2].append(id)
+		elif not is_bench and far <= PEOPLE_REACH:
+			kinds[3].append(id)
+	return kinds[0] + kinds[1] + kinds[2] + kinds[3]
 
 
-# The building a stockpile here goes with: the one it's in, touching or closest to. {} if there isn't one.
-static func building_beside(in_state: Dictionary, area: Rect2i) -> Dictionary:
+# The closed-in building something's in, or {}.
+static func _building_of(in_state: Dictionary, build: Dictionary) -> Dictionary:
+	var cells := Plot.cells_of(build)
+	for building: Dictionary in _buildings_in(in_state):
+		if cells.any(func(one): return building.has(one)):
+			return building
+	return {}
+
+
+# The buildings a stockpile here goes with: the one it's in, or else whichever it's touching or closest to, or all of them that are
+# as close. [] if there aren't any.
+static func buildings_beside(in_state: Dictionary, area: Rect2i) -> Array:
 	var all := _buildings_in(in_state)
 	if not _beside.has(area):
-		var closest := {}
+		var closest := []
 		var nearest := BESIDE
 		for building: Dictionary in all:
-			for cell in building:
-				var far := Plot.apart(area, Rect2i(cell, Vector2i.ONE))
-				if far < nearest or far == nearest and closest.is_empty():
-					nearest = far
-					closest = building
+			var far: float = building.keys().reduce(func(least, one): return minf(least, Plot.apart(area, Rect2i(one, Vector2i.ONE))), INF)
+			if far < nearest - 0.001:
+				nearest = far
+				closest = [building]
+			elif absf(far - nearest) <= 0.001:
+				closest.append(building)
 		_beside[area] = closest
 	return _beside[area]
 
@@ -591,8 +618,8 @@ static func _buildings_in(in_state: Dictionary) -> Array:
 
 
 # How many someone has to build with: their hotbar's, and what's in the storage they can use.
-static func has_of(in_state: Dictionary, name: String, spot: Vector2, item: String) -> int:
-	return storage_for(in_state, spot).reduce(
+static func has_of(in_state: Dictionary, name: String, spot: Vector2, item: String, is_bench := false) -> int:
+	return storage_for(in_state, spot, is_bench).reduce(
 		func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), Bag.count(in_state.people[name].bar, item))
 
 
@@ -616,6 +643,9 @@ func _place(name: String, build: Dictionary) -> String:
 	build.left = Things.BUILDS[what].hits
 	if Things.BUILDS[what].has("slots"):
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
+	# They're for building with, so drivers leave them alone until someone says otherwise.
+	if Things.is_stockpile(what):
+		build.is_private = true
 	if what == "sign":
 		build.sells = []
 	var id: int = state.next_id
@@ -756,6 +786,9 @@ func _fetch(name: String, id: int, slot: int, many: int) -> String:
 	if why != "":
 		return why
 	var slots: Array = state.builds[id].slots.duplicate(true)
+	# Two people taking from a stockpile at once shouldn't both ask for the same stack.
+	if Things.is_stockpile(state.builds[id].what) and slot >= 0 and slot < slots.size() and slots[slot] == null:
+		slot = slots.find_custom(func(one): return one != null)
 	if slot < 0 or slot >= slots.size() or slots[slot] == null or many < 1:
 		return GONE
 	var bar: Array = state.people[name].bar.duplicate(true)

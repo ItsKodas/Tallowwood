@@ -148,6 +148,17 @@ static func _far(one: Dictionary, me: Vector2) -> float:
 	return Vector2(one.node.position.x, one.node.position.z).distance_squared_to(me)
 
 
+# What's drawn on any of these, {cell: true}, as [[mesh, transform]].
+func shapes_on(cells: Dictionary) -> Array:
+	var out := []
+	for one in _drawn.values():
+		if one.shape.mesh != null and Plot.cells_of(one.build).any(func(cell): return cells.has(cell)):
+			out.append([one.shape.mesh, one.node.transform * one.shape.transform])
+			if one.inside.visible and one.inside.mesh != null:
+				out.append([one.inside.mesh, one.node.transform])
+	return out
+
+
 # What could cover someone here, for Hiding.
 func before(spot: Vector2) -> Array:
 	var out := []

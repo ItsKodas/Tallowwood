@@ -118,3 +118,19 @@ func test_two_people_on_the_same_crop(t):
 	t.eq(land.request(SAM, "clear_soil", {"cell": cell, "what": "radishes"}), "", "")
 	t.eq(land.request(JO, "clear_soil", {"cell": cell, "what": "radishes"}), Farming.TOO_LATE, "it's still soil")
 	t.ok(land.state.soil.has(cell), "")
+
+
+func test_not_in_the_only_gap_in_the_fence(t):
+	for wide in [1, 2]:
+		for row in [0, 1]:
+			open_up()
+			for x in Plot.SIZE.x:
+				if x < 20 or x >= 20 + wide:
+					put("fence", Vector2i(x, row))
+			for stop in range(16, 26):
+				var place := land.orders.place_by(stop)
+				if not place.is_empty():
+					var id: int = land.state.next_id
+					land.change({"do": "build", "id": id, "build": place.merged({"left": 0, "slots": Bag.empty(8)})})
+					t.ok(Orders._walked_to(land.in_the_way()).has(Vector2i(20, 10)), "a gap %d wide at %d, stopping at %d: %s" % [wide, row, stop, place])
+					land.change({"do": "build", "id": id, "build": null})

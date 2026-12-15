@@ -381,10 +381,8 @@ func _find_room(who: Variant) -> void:
 		if over != work.ready:
 			pockets.keep()
 	else:
-		# Stockpiles first, so what they're for doesn't fill up the shelves.
-		var stores := Homestead.storage_for(land.state, Plot.middle_of(land.state.builds[who]))
-		var piles := stores.filter(func(id): return Things.is_stockpile(land.state.builds[id].what))
-		stores = piles + stores.filter(func(id): return not id in piles)
+		# Its own stockpiles come first, so what they're for doesn't fill up the shelves.
+		var stores := Homestead.storage_for(land.state, Plot.middle_of(land.state.builds[who]), true)
 		for item in work.ready:
 			var left: int = work.ready[item]
 			for id in stores:

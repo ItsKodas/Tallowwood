@@ -187,10 +187,32 @@ func place_by(x: float, among := room()) -> Dictionary:
 				var place := {"what": "pallet", "cell": cell, "turn": turn}
 				places.append([not (among[cell] and among[other]), Plot.middle_of(place).distance_squared_to(from), place])
 	places.sort_custom(func(a, b): return a[1] < b[1] if a[0] == b[0] else b[0])
+	var blocked := land.in_the_way()
 	for one in places.slice(0, MOST_TRIED):
-		if not _is_planned(one[2]) and Homestead.why_not_there(land.state, one[2], land.spots_here()) == "":
+		if not _is_planned(one[2]) and Homestead.why_not_there(land.state, one[2], land.spots_here()) == "" and _leaves_a_way(one[2], blocked):
 			return one[2]
 	return {}
+
+
+# Whether everywhere beside a pallet here can still be walked to. It could be put in the only gap in a fence.
+static func _leaves_a_way(place: Dictionary, blocked: Obstacles) -> bool:
+	var taken := Plot.cells_of(place)
+	var beside := {}
+	for cell in taken:
+		for side in Plot.SIDES:
+			if not cell + side in taken and Plot.can_walk_on(cell + side) and blocked.is_open(cell, cell + side):
+				beside[cell + side] = true
+	if beside.size() < 2:
+		return true
+	var can := func(from, to): return not to in taken and Plot.can_walk_on(to) and blocked.is_open(from, to)
+	# Nearly always there's a way right round it, so that's looked for first.
+	var close := Plot.area(place).grow(2)
+	for reaches in [Roofs.spread(beside.keys()[0], func(from, to): return close.has_point(to) and can.call(from, to)), null]:
+		if reaches == null:
+			reaches = Roofs.spread(beside.keys()[0], can)
+		if beside.keys().all(func(cell): return reaches.has(cell)):
+			return true
+	return false
 
 
 func _is_planned(place: Dictionary) -> bool:

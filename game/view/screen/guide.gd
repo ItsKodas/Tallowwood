@@ -40,7 +40,7 @@ static func next(state: Dictionary) -> Array:
 	if builds.any(func(build): return build.left > 0):
 		return [{"icon": "hammer"}, {"words": "Finish what you're building"}]
 	if storage.all(func(build): return Bag.is_empty(build.slots)):
-		return [{"icon": "crate"}, {"words": "Pick what to store below, then right click the crate"}]
+		return [{"icon": "crate"}, {"words": "Pick what to store below, then right click your storage"}]
 	if signs.is_empty():
 		return [{"icon": "sign"}] + _build("a sign beside the highway")
 	if signs.all(func(build): return build.sells.is_empty()):

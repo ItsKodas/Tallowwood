@@ -76,6 +76,16 @@ func drawn_at(cell: Vector2i) -> Dictionary:
 	return {"mesh": _drawn[cell].many.mesh, "stands": _drawn[cell].many.get_instance_transform(_drawn[cell].number)}
 
 
+# What's drawn on any of these, {cell: true}, as [[mesh, transform]].
+func shapes_on(cells: Dictionary) -> Array:
+	var out := []
+	for cell in cells:
+		var one: Dictionary = _drawn.get(cell, _drawn_around.get(cell, {}))
+		if not one.is_empty():
+			out.append([one.many.mesh, one.many.get_instance_transform(one.number) if one.has("number") else one.stands])
+	return out
+
+
 # What could cover someone here, for Hiding.
 func before(spot: Vector2) -> Array:
 	var out := []

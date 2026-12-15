@@ -50,15 +50,21 @@ one you've got.
 - Daylight comes in. Sunbeams come through windows and open doors, move with the time of day, stop at whatever's in the way
   and leave a glow along them and round wherever they land.
   Rooms with windows on the sunny side are brighter, and the moon gets in too.
-- The walls between you and the room you're in no longer drop. They go see-through, so you can still tell where they are.
+- The walls between you and the room you're in no longer drop. They go see-through, so you can still tell where they are, and
+  never over whatever's standing in front of them. You can still point at them to take them down.
+  A long row of windows doesn't burn white, and the glow stops at the walls inside.
 - Delivery trucks never put a pallet in a house, in a shut yard or across the front of your storage. If there's no room they come
   back later, and the Yellow Pages says so.
 - Planting and picking by hand are as quick as you can click, and pointing at a crop says who planted it.
 - The ambulance only charges you once a day. Lettuces sell for $10 and tomatoes for $5.
 - Workbenches use all the storage in their building, however far across it is. Outside, they reach twice as far as before. The same
-  goes for building and crafting by hand, from where you're standing.
+  goes for building and crafting by hand, and you can still reach anything just outside.
 - Stockpiles hold 600 of one thing: wood, planks, stone, bricks or gravel. They grow as they fill up. The building a stockpile
-  touches or is closest to can use it from anywhere inside, and so can anything nearby.
+  touches or is closest to can use it from anywhere inside, and so can anything nearby. Drivers leave them alone unless you say.
+  What a bench makes goes to its own building's stockpiles first.
+- A pallet is never dropped in the only gap in your fence.
+- Everyone looks a little happier when nothing much is happening.
+- You can walk right up to a lantern post, under the lamp.
 - Ctrl and scroll zooms.
 - Trees come down faster and leave a stump, with the last of the wood in it. Chop that out before you build there.
 - Walls near you drop down when you're inside.

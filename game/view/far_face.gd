@@ -17,9 +17,9 @@ const MIDDLE := Vector3(0.0, 0.11, 0.13)
 const FACE_WIDTH := 0.262
 
 const FACES := {
-	"plain": {"brows": "flat", "eyes": "open", "mouth": "plain"},
-	"left": {"brows": "flat", "eyes": "left", "mouth": "plain"},
-	"right": {"brows": "flat", "eyes": "right", "mouth": "plain"},
+	"plain": {"brows": "flat", "eyes": "open", "mouth": "slight"},
+	"left": {"brows": "flat", "eyes": "left", "mouth": "slight"},
+	"right": {"brows": "flat", "eyes": "right", "mouth": "slight"},
 	"smile": {"brows": "flat", "eyes": "open", "mouth": "smile"},
 	"beam": {"brows": "flat", "eyes": "glad", "mouth": "grin"},
 	"focus": {"brows": "low", "eyes": "open", "mouth": "plain"},
@@ -44,11 +44,12 @@ const BROWS := {
 	"cocked": [[], [], ["BB ..", ".. BB"], ["BBB ...", "... BBB"]],
 }
 const EYES := {
-	"open": [["K K"], ["KW WK"], ["DD DD", "KW WK"], ["EEE EEE", "WKW WKW", "... ..."]],
+	# Two rows tall where there's room, or they look sulky.
+	"open": [["K K"], ["KW WK"], ["DD DD", "KW WK", "KW WK"], ["EEE EEE", "WKW WKW", "WKW WKW"]],
 	# The same, where the skin's so dark that plain dark ones would be lost.
-	"bright": [["W W"], ["KW WK"], ["DD DD", "KW WK"], ["EEE EEE", "WKW WKW", "... ..."]],
-	"left": [["K K"], ["KW KW"], ["DD DD", "KW KW"], ["EEE EEE", "KWW KWW", "... ..."]],
-	"right": [["K K"], ["WK WK"], ["DD DD", "WK WK"], ["EEE EEE", "WWK WWK", "... ..."]],
+	"bright": [["W W"], ["KW WK"], ["DD DD", "KW WK", "KW WK"], ["EEE EEE", "WKW WKW", "WKW WKW"]],
+	"left": [["K K"], ["KW KW"], ["DD DD", "KW KW", "KW KW"], ["EEE EEE", "KWW KWW", "KWW KWW"]],
+	"right": [["K K"], ["WK WK"], ["DD DD", "WK WK", "WK WK"], ["EEE EEE", "WWK WWK", "WWK WWK"]],
 	"up": [["K K"], ["WK WK"], ["WK WK", "WW WW"], ["EEE EEE", "WWK WWK", "WWW WWW"]],
 	"half": [["K K"], ["KW WK"], ["EE EE", "KD DK"], ["DDD DDD", "EEE EEE", "DKW WKD"]],
 	"squint": [["K K"], ["WK KW"], [".. ..", "WK KW"], ["... ...", "EEE EEE", "WKW WKW"]],
@@ -61,6 +62,8 @@ const OUTWARDS := ["open", "bright", "half"]
 const SWAPS := 0.05
 const MOUTHS := {
 	"plain": [[], ["l"], ["LL"], ["LLL"]],
+	# Just up at one corner, for when nothing much is happening.
+	"slight": [[], ["l"], ["..l", "LL."], ["...l", "LLL."]],
 	"smile": [[], ["L"], ["..l", "LL."], ["...L", "LLL."]],
 	"grin": [[], ["L"], ["L..L", ".LL."], ["L...L", ".LLL."]],
 	"tongue": [[], ["L"], ["LLT"], ["LLL", "..T"]],
@@ -79,7 +82,7 @@ const DROP := [[], [], ["S"], ["S", "S"]]
 const DROPS := 3
 # How far over the middle of the eye the bottom row of each is.
 const BROWS_AT := [0, 0, 1, 2]
-const EYES_AT := [0, 0, -1, -1]
+const EYES_AT := [0, 0, -2, -2]
 const SWEAT := Color("d9f2f5")
 const TONGUE := Color("e07a78")
 

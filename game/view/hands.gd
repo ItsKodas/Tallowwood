@@ -13,6 +13,8 @@ const DRAGS_FROM := 18.0
 const NOT_A_TREE := {"low": 0.0, "high": 0.0, "wide": 0.0}
 const PLACING := "placing"
 const TAKING_DOWN := "taking down"
+# How wide the part of a see-through wall that can be pointed at is, round its edge.
+const OUTLINE := 0.16
 const DRAWING := "drawing"
 const MOVING := "moving"
 # How near the pointer has to be to something to mean it, in units of the map.
@@ -734,7 +736,7 @@ func name_to_place() -> String:
 	var out: String = Things.BUILDS[what].name
 	if not Things.is_stockpile(what) or _to.is_empty():
 		return out
-	return out + (" for this building" if not Homestead.building_beside(Session.state, Plot.area(_to)).is_empty() else " for what's nearby")
+	return out + (" for this building" if not Homestead.buildings_beside(Session.state, Plot.area(_to)).is_empty() else " for what's nearby")
 
 
 # Why I can't start this planned build now, or "".
@@ -759,8 +761,9 @@ func wish_at_pointer() -> int:
 	return _build_at_pointer(func(_build): return true, Session.state.wanted)
 
 
-# The piece of a building under the pointer, or null: the closest wall to the camera, or else the floor there.
-func piece_at_pointer(only_plans := false, only_walls := false, only_built := false) -> Variant:
+# The piece of a building under the pointer, or null: the closest wall to the camera, or else the floor there. A see-through wall
+# only counts low down, so I can click what's behind it, unless by_outline: then its posts, top and windows count too.
+func piece_at_pointer(only_plans := false, only_walls := false, only_built := false, by_outline := false) -> Variant:
 	var state := Session.state
 	var ground := _screen.on_ground(_pointer)
 	var here := Edges.of_cell(Vector2i(ground.floor()))
@@ -770,7 +773,7 @@ func piece_at_pointer(only_plans := false, only_walls := false, only_built := fa
 			continue
 		if not _houses.can_point_at_wall(at):
 			continue
-		if (best == null or _nearness(Edges.middle(at)) > _nearness(Edges.middle(best))) and _is_on_wall(at):
+		if (best == null or _nearness(Edges.middle(at)) > _nearness(Edges.middle(best))) and _is_on_wall(at, by_outline):
 			best = at
 	if best == null and not only_walls and _houses.can_point_at(Edges.cell_of(here)) and (state.plans.has(here) or not only_plans and state.floors.has(Edges.cell_of(here))):
 		return here
@@ -806,11 +809,21 @@ func pieces_changed() -> void:
 	_closed.clear()
 
 
-func _is_on_wall(at: Vector2i) -> bool:
+func _is_on_wall(at: Vector2i, by_outline: bool) -> bool:
+	if not _houses.is_clear(at) or Session.state.plans.has(at):
+		return _is_on_part(at, Rect2(-0.5, 0.0, 1.0, PieceLook.HIGH))
+	if _is_on_part(at, Rect2(-0.5, 0.0, 1.0, PieceLook.LOW)):
+		return true
+	if not by_outline or not _is_on_part(at, Rect2(-0.5, 0.0, 1.0, PieceLook.HIGH)):
+		return false
+	return Session.state.walls[at].what.ends_with("_window") or not _is_on_part(at, Rect2(-0.5 + OUTLINE, 0.0, 1.0 - OUTLINE * 2.0, PieceLook.HIGH - OUTLINE))
+
+
+# part is along the wall from its middle, and up.
+func _is_on_part(at: Vector2i, part: Rect2) -> bool:
 	var stands := PieceLook.standing(at)
-	var high := PieceLook.LOW if _houses.is_low(at) else PieceLook.HIGH
-	var corners := PackedVector2Array([Vector3(-0.5, 0.0, 0.0), Vector3(-0.5, high, 0.0), Vector3(0.5, high, 0.0), Vector3(0.5, 0.0, 0.0)].map(
-		func(corner): return _screen.on_screen(stands * corner)))
+	var corners := PackedVector2Array([part.position, Vector2(part.position.x, part.end.y), part.end, Vector2(part.end.x, part.position.y)].map(
+		func(corner): return _screen.on_screen(stands * Vector3(corner.x, corner.y, 0.0))))
 	return Geometry2D.is_point_in_polygon(_pointer, corners)
 
 
@@ -1134,7 +1147,7 @@ func _show_edge_of(thins: Dictionary) -> void:
 
 # Who drew what's under the pointer, and who built it.
 func _tell_of_piece() -> void:
-	var at: Variant = piece_at_pointer()
+	var at: Variant = piece_at_pointer(false, false, false, true)
 	var wish := wish_at_pointer()
 	if wish != 0:
 		var want: Dictionary = Session.state.wanted[wish]
@@ -1330,7 +1343,7 @@ func why_not_put() -> String:
 func _step_drawing() -> void:
 	# The button may have come up over the hotbar, where I'd never hear of it.
 	var is_down := _is_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	drafting.draw(what, _screen.on_ground(_pointer), piece_at_pointer(false, true) if what == "door" else null, _was_pressed, is_down)
+	drafting.draw(what, _screen.on_ground(_pointer), piece_at_pointer(false, true, false, true) if what == "door" else null, _was_pressed, is_down)
 	note = drafting.note
 
 
@@ -1378,7 +1391,7 @@ func _take_roof(at: Vector2i) -> void:
 
 
 func _take_piece() -> void:
-	var at: Variant = piece_at_pointer()
+	var at: Variant = piece_at_pointer(false, false, false, true)
 	if at == null:
 		_clear_soil()
 		return

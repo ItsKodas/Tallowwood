@@ -17,7 +17,7 @@ const PLANS_SHOWN := 2
 const MOST_SHOWN := 999
 # Counting what's in storage takes too long for every frame.
 const LOOKS_EVERY := 0.25
-const ABOUT := "Uses what you're carrying, then any storage in the same building, or nearby if you're outside. " + Clicks.HINT + "."
+const ABOUT := "Uses what you're carrying, then storage in the same building and its stockpiles, or nearby if you're outside. " + Clicks.HINT + "."
 const SMILES := 1.6
 const NO_BENCH := "Stand by a workbench to make planks and bricks."
 
@@ -129,7 +129,7 @@ func _process(delta: float) -> void:
 
 # What I can make it out of here, which is what the host uses too.
 func _has(item: String, is_at_bench: bool) -> int:
-	return Homestead.has_of(Session.state, Session.me, Plot.middle(Plot.area(Session.state.builds[_bench])) if is_at_bench else _folks.spot, item)
+	return Homestead.has_of(Session.state, Session.me, Plot.middle(Plot.area(Session.state.builds[_bench])) if is_at_bench else _folks.spot, item, is_at_bench)
 
 
 func refresh() -> void:

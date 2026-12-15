@@ -52,7 +52,7 @@ func _init(build_id: int) -> void:
 	if _heap != "":
 		_bar.custom_minimum_size = Vector2(300.0, 12.0)
 		shown = Chunky.stack([Chunky.row([ChunkyLine.new([{"icon": _heap}]), _many]), _bar], 6)
-		hint = ON_ITS_OWN if Homestead.building_beside(Session.state, Plot.area(build)).is_empty() else WITH_BUILDING
+		hint = ON_ITS_OWN if Homestead.buildings_beside(Session.state, Plot.area(build)).is_empty() else WITH_BUILDING
 		buttons = [put_matching, take_one, take_lots]
 	_who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_who.size_flags_vertical = Control.SIZE_SHRINK_CENTER

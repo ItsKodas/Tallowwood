@@ -16,7 +16,7 @@ func _init(land: Homestead, name: String, without := 0, spot: Variant = null) ->
 	_land = land
 	_name = name
 	_bar = land.state.people[name].bar.duplicate(true)
-	for id in Homestead.storage_for(land.state, land.spot_of(name) if spot == null else spot):
+	for id in Homestead.storage_for(land.state, land.spot_of(name) if spot == null else spot, spot != null):
 		if id != without:
 			_stores[id] = land.state.builds[id].slots.duplicate(true)
 

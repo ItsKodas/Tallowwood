@@ -5,6 +5,7 @@ extends RefCounted
 # has to stop for it later. Main empties it all again afterwards.
 
 const NOON := 12.0
+const MORNING := 9.0
 # Fires are lit while the sun's still up.
 const DUSK := 18.0
 const NIGHT := 21.0
@@ -54,6 +55,20 @@ static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, fields: Fi
 		folks.visible = true
 		hands.visible = true
 		hands.show_paints(true))
+	# Indoors, for the sunbeams, the see-through walls and the dark outside.
+	out.append(func():
+		light.call(MORNING)
+		houses.show_all(_room())
+		# Long enough for the walls nearest to have gone see-through, or they wouldn't be drawn.
+		for i in 2:
+			houses.step(Houses.DARKENS_IN, Vector2(Plot.START) + Vector2.ONE * 0.5, [], sky.daylight())
+		screen.show_through(houses.seen_through, 1.0)
+		screen.darken(houses.inside_picture, houses.outlook, 1.0, []))
+	out.append(func():
+		houses.show_all(_house())
+		houses.step(0.0, Plot.START, [])
+		screen.show_through(houses.seen_through, 0.0)
+		screen.darken(houses.inside_picture, houses.outlook, 0.0, []))
 	for hour in [DUSK, NIGHT]:
 		out.append(func():
 			light.call(hour)
@@ -91,6 +106,19 @@ static func _house() -> Dictionary:
 			out.walls[Edges.between(cell + along, cell + along + Vector2i.UP)] = {"what": what}
 			out.walls[Edges.between(cell + along, cell + along + Vector2i.DOWN)] = {"what": what}
 			out.plans[Edges.between(cell + Vector2i(out.plans.size(), 2), cell + Vector2i(out.plans.size(), 3))] = {"what": what}
+	return out
+
+
+# A little closed-in one with a roof on, and a wall, a door and windows on every side.
+static func _room() -> Dictionary:
+	var out := {"floors": {}, "walls": {}, "plans": {}, "roofs": {}}
+	var tiles := Rect2i(Vector2i(Plot.START) - Vector2i.ONE, Vector2i.ONE * 3)
+	for cell in Plot.cells(tiles):
+		out.floors[cell] = {"what": "timber_floor"}
+		out.roofs[cell] = {"what": "gable", "of": "planks", "turn": 0}
+		for side in Plot.SIDES:
+			if not tiles.has_point(cell + side):
+				out.walls[Edges.between(cell, cell + side)] = {"what": ["timber_wall", "door", "timber_glass_window"][out.walls.size() % 3]}
 	return out
 
 

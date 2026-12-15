@@ -205,8 +205,9 @@ func crate(at: Vector2i, planks: int) -> int:
 	return id
 
 
+# What a bench here could use.
 func planks_from(spot: Vector2) -> int:
-	return Homestead.has_of(land.state, SAM, spot, "planks")
+	return Homestead.has_of(land.state, SAM, spot, "planks", true)
 
 
 func test_storage_goes_by_the_building(t):
@@ -215,6 +216,7 @@ func test_storage_goes_by_the_building(t):
 	crate(Vector2i(23, 5), 1)
 	crate(Vector2i(4, 9), 2)
 	t.eq(planks_from(Vector2(4.5, 6.5)), 1, "right across the building, and not what's just outside")
+	t.eq(Homestead.has_of(land.state, SAM, Vector2(4.5, 6.5), "planks"), 3, "but someone standing there can reach out for it")
 	t.eq(planks_from(Vector2(4.5, 10.5)), 2, "outside it's how far it is")
 	t.eq(planks_from(Vector2(14.5, 9.5)), 3, "through a wall too")
 	for x in 10:
@@ -269,8 +271,8 @@ func test_a_stockpile_goes_with_the_building_beside_it(t):
 	stockpile(Vector2i(31, 4), 600)
 	t.eq(planks_from(Vector2(2.5, 5.5)), 500, "that one goes with the other building")
 	t.eq([planks_from(Vector2(35.5, 5.5)), planks_from(Vector2(30.5, 12.5))], [1100, 1101], "")
-	t.eq(Homestead.building_beside(land.state, Rect2i(10, 20, 3, 2)), {}, "too far from any")
-	t.eq(Homestead.building_beside(land.state, Rect2i(10, 13, 3, 2)).size(), 88, "not touching, but the closest")
+	t.eq(Homestead.buildings_beside(land.state, Rect2i(10, 20, 3, 2)), [], "too far from any")
+	t.eq(Homestead.buildings_beside(land.state, Rect2i(10, 13, 3, 2)).map(func(one): return one.size()), [88], "not touching, but the closest")
 
 
 func test_filling_a_stockpile(t):
@@ -282,7 +284,7 @@ func test_filling_a_stockpile(t):
 	t.eq([Bag.count(land.state.builds[id].slots, "planks"), bar_count(SAM, "stone")], [40, 5], "")
 	t.eq(land.request(SAM, "store", {"id": id, "slot": land.state.people[SAM].bar.find_custom(func(one): return one != null and one.item == "stone"), "many": 5}), Homestead.WONT_TAKE, "only planks")
 	stockpile(Vector2i(21, 8), 0)
-	t.eq(land.request(SAM, "fetch", {"id": id, "slot": 0, "many": 180}), "", "")
+	t.eq(land.request(SAM, "fetch", {"id": id, "slot": 29, "many": 180}), "", "any stack will do")
 	t.eq(bar_count(SAM, "planks"), 40, "as much as there is")
 
 
@@ -298,3 +300,43 @@ func test_what_a_bench_makes_goes_to_its_stockpile(t):
 	for i in 100:
 		land.making.step(0.05)
 	t.eq([Bag.count(land.state.builds[inside].slots, "planks"), Bag.count(land.state.builds[pile].slots, "planks")], [1, 6], "")
+
+
+func test_a_stockpile_goes_through_no_wall(t):
+	begin()
+	room(Rect2i(20, 4, 4, 4))
+	for turn in 4:
+		var size := Plot.size_of("wood_stockpile", turn)
+		for cell in [Vector2i(23, 5), Vector2i(20 - size.x + 1, 5), Vector2i(21, 3), Vector2i(21, 7)]:
+			t.eq(Homestead.why_not_there(land.state, {"what": "wood_stockpile", "cell": cell, "turn": turn}, []), Homestead.NOT_CLEAR, "turned %d at %s" % [turn, cell])
+
+
+func test_shared_by_two_buildings_and_shut_in_one(t):
+	begin()
+	room(Rect2i(2, 4, 5, 4))
+	room(Rect2i(10, 4, 5, 4))
+	room(Rect2i(2, 12, 5, 4))
+	stockpile(Vector2i(7, 4), 7)
+	t.eq([planks_from(Vector2(2.5, 5.5)), planks_from(Vector2(14.5, 5.5))], [7, 7], "halfway between, so it's for both")
+	stockpile(Vector2i(3, 13), 100)
+	t.eq([planks_from(Vector2(2.5, 5.5)), planks_from(Vector2(3.5, 14.5))], [7, 107], "one shut inside a building is only for that one, and the one outside is near enough")
+	t.eq(planks_from(Vector2(4.5, 10.5)), 7, "and not for anyone outside it")
+
+
+func test_walking_along_the_middle_of_a_double_door(t):
+	begin(10)
+	room(Rect2i(22, 4, 3, 2))
+	for x in [22, 23]:
+		wall(Edges.between(Vector2i(x, 3), Vector2i(x, 4)), "door")
+	t.eq(put_on(), "", "")
+	var houses := Houses.new()
+	houses.show_all(land.state)
+	for spot in [Vector2(23.0, 2.0), Vector2(23.0, 3.4), Vector2(23.0, 4.1), Vector2(23.0, 4.6)]:
+		for i in 10:
+			houses.step(0.05, spot, [spot])
+	t.eq(houses.inside.size(), 6, "in")
+	for spot in [Vector2(23.0, 4.1), Vector2(23.0, 3.9), Vector2(23.0, 2.5)]:
+		for i in 10:
+			houses.step(0.05, spot, [spot])
+	t.eq(houses.inside.size(), 0, "and out")
+	houses.free()

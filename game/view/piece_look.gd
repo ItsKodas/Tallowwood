@@ -5,7 +5,7 @@ extends RefCounted
 # towards z 0 and below, before it's turned.
 
 const HIGH := 1.9
-# Walls between me and a room come up to here.
+# How far up a see-through wall still gets in the way of the mouse.
 const LOW := 0.42
 const THICK := Edges.THIN * 2.0
 # Where a window starts and stops, and what's left of the wall beside it. The ledge is as high as a counter.
@@ -31,10 +31,10 @@ const BY_ROOM := 1
 const BY_YARD := 2
 
 
-static func mesh(what: String, is_low := false, joins := 0, fades := STAYS) -> Mesh:
-	return Blocks.keep("piece %s %s %d %d" % [what, is_low, joins, fades], func():
-		var out := _make(what, LOW if is_low else HIGH, joins).mesh(Blocks.matte() if fades == STAYS else Blocks.falling(fades == BY_YARD))
-		if "glass" in what and not is_low:
+static func mesh(what: String, joins := 0, fades := STAYS) -> Mesh:
+	return Blocks.keep("piece %s %d %d" % [what, joins, fades], func():
+		var out := _make(what, HIGH, joins).mesh(Blocks.matte() if fades == STAYS else Blocks.falling(fades == BY_YARD))
+		if "glass" in what:
 			var pane := Blocks.new().box(Vector3(0.0, (LEDGE + LINTEL) / 2.0, 0.0), Vector3(1.0, LINTEL - LEDGE, 0.02), Color.WHITE).mesh(Blocks.glass(fades != STAYS, fades == BY_YARD))
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pane.surface_get_arrays(0))
 			out.surface_set_material(1, pane.surface_get_material(0))
@@ -60,16 +60,14 @@ static func whole(what: String) -> Mesh:
 
 
 # The part of a door that swings, with its hinge at 0, 0. Half of a double door goes all the way to the middle of it.
-static func leaf(is_low := false, is_half := false) -> Mesh:
-	return Blocks.keep("leaf %s %s" % [is_low, is_half], func():
+static func leaf(is_half := false) -> Mesh:
+	return Blocks.keep("leaf %s" % is_half, func():
 		var blocks := Blocks.new()
 		var wide := HALF_WIDE if is_half else DOOR_WIDE
-		var high := minf(DOOR_HIGH, LOW) if is_low else DOOR_HIGH
-		blocks.box(Vector3(wide / 2.0, high / 2.0 + 0.02, 0.0), Vector3(wide, high, 0.07), Paint.BLANKET)
-		if not is_low:
-			for y in [0.42, 1.12]:
-				blocks.box(Vector3(wide / 2.0, y, 0.0), Vector3(wide - 0.24, 0.46, 0.09), Paint.BLANKET.darkened(0.18))
-			blocks.box(Vector3(wide - 0.1, 0.78, 0.0), Vector3(0.07, 0.07, 0.17), Paint.LAMP)
+		blocks.box(Vector3(wide / 2.0, DOOR_HIGH / 2.0 + 0.02, 0.0), Vector3(wide, DOOR_HIGH, 0.07), Paint.BLANKET)
+		for y in [0.42, 1.12]:
+			blocks.box(Vector3(wide / 2.0, y, 0.0), Vector3(wide - 0.24, 0.46, 0.09), Paint.BLANKET.darkened(0.18))
+		blocks.box(Vector3(wide - 0.1, 0.78, 0.0), Vector3(0.07, 0.07, 0.17), Paint.LAMP)
 		return blocks.mesh())
 
 

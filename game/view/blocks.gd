@@ -45,6 +45,13 @@ static func seen_through() -> ShaderMaterial:
 		return out)
 
 
+static func hole() -> ShaderMaterial:
+	return keep("hole", func():
+		var out := ShaderMaterial.new()
+		out.shader = preload("res://view/hole.gdshader")
+		return out)
+
+
 static func glass(fades := false, is_open := false) -> ShaderMaterial:
 	return keep("glass %s %s" % [fades, is_open], func():
 		var out := ShaderMaterial.new()

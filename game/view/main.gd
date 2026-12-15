@@ -93,6 +93,7 @@ func _ready() -> void:
 	around = Around.new(self, music, _sounds)
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.on_screen
+	_houses.covers = func(cells): return _builds.shapes_on(cells) + _wild.shapes_on(cells)
 	for layer in [_sounds, ui, screen, _overlay, _tiredness, _night, _guide, hud, _shots, music, _music_button, around, loading, FullScreen.new(), _cursors]:
 		add_child(layer)
 	Session.joined.connect(_on_joined)
@@ -417,6 +418,8 @@ func _on_changed(change: Dictionary) -> void:
 			hands.stop()
 			_sky.clear()
 			_darkness = 1.0
+	if change.do in ["build", "wild"]:
+		_houses.look_in_front()
 	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money"]:
 		panel.refresh()
 
@@ -679,7 +682,7 @@ func _what_now() -> Array:
 		return parts + [{"key": "Esc"}, {"words": "Stop"}]
 	if hands.mode == Hands.MOVING:
 		var why_not := hands.why_not_put() if state.builds.has(hands.moving) else ""
-		return [{"words": why_not if why_not != "" else "%s, click to put it down" % hands.name_to_place() if Things.is_stockpile(hands.what) else "Click where it goes"}, {"key": "R"}, {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Put it back"}]
+		return [{"words": "Click where it goes" if why_not == "" else why_not}, {"key": "R"}, {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Put it back"}]
 	if hands.mode == Hands.PLACING:
 		var why := hands.why_not()
 		if hands.would_plan():
@@ -698,7 +701,7 @@ func _what_now() -> Array:
 		if Things.is_pile(build.what):
 			return [{"key": "F"}, {"words": "Pick up %s" % Things.some(build.slots[0].item, build.slots[0].count)}]
 		if build.has("slots"):
-			return [{"words": "Click to open"}, {"key": "F"}, {"words": "Put in what matches"}]
+			return [{"words": "Click to open"}, {"key": "F"}, {"words": "Put it all in" if Things.is_stockpile(build.what) else "Put in what matches"}]
 		if Things.BUILDS[build.what].get("makes", false):
 			return [{"words": "Click to open"}]
 		return [{"key": "F"}, {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
