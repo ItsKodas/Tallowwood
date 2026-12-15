@@ -41,3 +41,32 @@ func test_ways_turn_with_the_camera(t):
 		t.ok(Vector2(Iso.way(Vector2i.RIGHT)).is_equal_approx(Vector2.RIGHT.rotated(turn * PI / 2.0)), "a step at turn %d" % turn)
 		t.ok(Iso.turned(Iso.camera_basis(0).z).is_equal_approx(Iso.camera_basis().z), "a way in the world at turn %d" % turn)
 	Iso.turn = 0
+
+
+func test_arrows_no_longer_walk(t):
+	for action in ["move_left", "move_right", "move_up", "move_down"]:
+		t.ok(InputMap.has_action(action), "%s exists" % action)
+		for event in InputMap.action_get_events(action):
+			if event is InputEventKey:
+				t.ok(event.physical_keycode not in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN], "%s has no arrow" % action)
+		t.ok(not InputMap.action_get_events(action).is_empty(), "%s still has a letter" % action)
+
+
+func test_turn_is_remembered(t):
+	var file := "user://test_view.cfg"
+	DirAccess.remove_absolute(file)
+	t.eq(ViewSettings.load_turn(file), 0, "missing file")
+	ViewSettings.save_turn(3, file)
+	t.eq(ViewSettings.load_turn(file), 3, "kept")
+	ViewSettings.save_turn(-1, file)
+	t.eq(ViewSettings.load_turn(file), 3, "stored with posmod")
+	ViewSettings.save_turn(6, file)
+	t.eq(ViewSettings.load_turn(file), 2, "wraps")
+	var bad := ConfigFile.new()
+	bad.set_value("view", "turn", 9)
+	bad.save(file)
+	t.eq(ViewSettings.load_turn(file), 0, "out of range")
+	bad.set_value("view", "turn", "left")
+	bad.save(file)
+	t.eq(ViewSettings.load_turn(file), 0, "wrong type")
+	DirAccess.remove_absolute(file)

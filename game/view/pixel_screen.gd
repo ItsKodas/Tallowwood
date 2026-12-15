@@ -19,7 +19,13 @@ var rests := false:
 	set(value):
 		if rests != value:
 			rests = value
-			world.render_target_update_mode = SubViewport.UPDATE_DISABLED if value else SubViewport.UPDATE_ALWAYS
+			_set_updating()
+# The last picture stays up while this is true, as the world isn't drawn. For the moment before the camera turns.
+var holds := false:
+	set(value):
+		if holds != value:
+			holds = value
+			_set_updating()
 
 # The walls in front of the room I'm in, in a world of their own, and the picture of them.
 var _walls := SubViewport.new()
@@ -70,6 +76,10 @@ func _init() -> void:
 func _ready() -> void:
 	get_window().size_changed.connect(_fit)
 	_fit()
+
+
+func _set_updating() -> void:
+	world.render_target_update_mode = SubViewport.UPDATE_DISABLED if rests or holds else SubViewport.UPDATE_ALWAYS
 
 
 # Which way the camera looks, in quarter turns about the vertical. It's only this PC's view: nothing in the world turns.

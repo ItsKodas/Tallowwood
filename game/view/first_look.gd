@@ -13,7 +13,7 @@ const NIGHT := 21.0
 const ACROSS := 6
 
 
-static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, fields: Fields, builds: Builds, houses: Houses, highway: Highway, folks: Folks, hands: Hands) -> Array:
+static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, fields: Fields, builds: Builds, houses: Houses, highway: Highway, folks: Folks, hands: Hands, wanted_turn := Callable()) -> Array:
 	var corner := Vector2i(Plot.START) - Vector2i.ONE * 3
 	var plants := {}
 	var built := {}
@@ -30,10 +30,11 @@ static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, fields: Fi
 		builds.step(0.0, hour, sky.light.lamps, Plot.START)
 		highway.step(0.0, sky.light.lamps)
 	var parts := [wild, builds, houses, highway, folks, hands]
-	# It's all laid out for the camera at turn 0, and turned back afterwards.
+	# It's all laid out for the camera at turn 0, and turned back afterwards to what the player wanted, which isn't
+	# always what it was when this began, if loading was cut short before.
 	var kept := [Iso.turn]
 	var out := [func():
-		kept[0] = Iso.turn
+		kept[0] = wanted_turn.call() if wanted_turn.is_valid() else Iso.turn
 		screen.turn_to(0)
 		for part in parts:
 			part.visible = false

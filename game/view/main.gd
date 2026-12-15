@@ -12,6 +12,8 @@ const EYE_HEIGHT := 0.7
 # Any smaller and the character screen doesn't fit.
 const SMALLEST_WINDOW := Vector2i(740, 620)
 const DAWN_SECONDS := 1.6
+# How long the last picture stays up before the camera turns, so the change isn't a flicker.
+const TURN_SECONDS := 0.2
 const DARK := Color("17131f")
 
 var screen := PixelScreen.new()
@@ -64,6 +66,9 @@ var _around_number := -1
 # Whether the land has ever been drawn, and whether it's being drawn for the first time now, behind the loading screen.
 var _has_drawn_land := false
 var _is_drawing_land := false
+# Which way this PC likes the camera, kept between games. Loading puts the camera back to this.
+var _wanted_turn := 0
+var _is_turning := false
 # Off for tests, so they leave the real one alone.
 var moves_mouse := true
 var _pointer := Vector2.ZERO
@@ -100,6 +105,9 @@ func _ready() -> void:
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + _wild.shapes_on(cells)
 	for layer in [_sounds, ui, screen, _overlay, _tiredness, _night, _guide, hud, _shots, music, _music_button, around, loading, FullScreen.new(), _cursors]:
 		add_child(layer)
+	# Before the world's first frame, whether I host or join.
+	_wanted_turn = ViewSettings.load_turn()
+	screen.turn_to(_wanted_turn)
 	Session.joined.connect(_on_joined)
 	Session.changed.connect(_on_changed)
 	Session.answered.connect(func(_action, why): hands.hear_answer(why))
@@ -263,7 +271,7 @@ func load_land(words: String, last: Callable) -> void:
 		loading.run(words, [], last)
 		return
 	_is_drawing_land = true
-	loading.run(words, FirstLook.steps(screen, _sky, _wild, _fields, _builds, _houses, _highway, folks, hands), func():
+	loading.run(words, FirstLook.steps(screen, _sky, _wild, _fields, _builds, _houses, _highway, folks, hands, func(): return _wanted_turn), func():
 		_is_drawing_land = false
 		_has_drawn_land = true
 		empty()
@@ -1026,6 +1034,10 @@ func _hear_key(event: InputEventKey) -> void:
 			toggle_taking_down()
 		KEY_Z:
 			sleep()
+		KEY_LEFT:
+			turn_camera(1)
+		KEY_RIGHT:
+			turn_camera(-1)
 		KEY_MINUS, KEY_KP_SUBTRACT:
 			screen.zoom(-1)
 		KEY_EQUAL, KEY_KP_ADD:
@@ -1034,6 +1046,29 @@ func _hear_key(event: InputEventKey) -> void:
 			var number: int = event.physical_keycode - KEY_1
 			if number >= 0 and number < Things.BAR:
 				hands.pick_slot(number)
+
+
+# Quarter turns, 1 for the left arrow. The last picture is held for a moment first, and what's in the way is looked at again.
+func turn_camera(by: int) -> void:
+	if _is_turning or _is_drawing_land:
+		return
+	_is_turning = true
+	screen.holds = true
+	await get_tree().create_timer(TURN_SECONDS).timeout
+	# Loading lays everything out for one turn, so it's left alone.
+	if _is_drawing_land:
+		screen.holds = false
+		_is_turning = false
+		return
+	_wanted_turn = posmod(_wanted_turn + by, 4)
+	screen.turn_to(_wanted_turn)
+	var arrival := around.arrival
+	var middle := folks.spot if arrival == null else arrival.eye
+	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
+	_hiding.clear()
+	ViewSettings.save_turn(_wanted_turn)
+	screen.holds = false
+	_is_turning = false
 
 
 # Dark once everyone's asleep, then light again in the morning.
