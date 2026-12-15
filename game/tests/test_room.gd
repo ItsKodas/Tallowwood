@@ -134,3 +134,16 @@ func test_not_in_the_only_gap_in_the_fence(t):
 					land.change({"do": "build", "id": id, "build": place.merged({"left": 0, "slots": Bag.empty(8)})})
 					t.ok(Orders._walked_to(land.in_the_way()).has(Vector2i(20, 10)), "a gap %d wide at %d, stopping at %d: %s" % [wide, row, stop, place])
 					land.change({"do": "build", "id": id, "build": null})
+
+
+func test_keeping_to_a_path(t):
+	open_up()
+	for x in range(5, 16):
+		put("gravel_path", Vector2i(x, 6))
+		put("gravel_path", Vector2i(x, 20))
+	var way: Array = Plot.way(Vector2i(5, 5), {Vector2i(15, 5): true}, land.in_the_way())
+	t.ok(way.filter(func(cell): return cell.y == 6).size() >= 10, "along the path just beside: %s" % [way])
+	t.eq(way.filter(func(cell): return cell.y == 20).size(), 0, "but not one that's miles out of the way")
+	var straight: Array = Plot.way(Vector2i(5, 30), {Vector2i(15, 30): true}, land.in_the_way())
+	t.eq(straight.size(), 10, "and straight there where there aren't any")
+

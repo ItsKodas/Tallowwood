@@ -13,6 +13,8 @@ var boxes := {}
 # they can't get across.
 var covered := {}
 var shut := {}
+# The tiles with a path built on them, which people would rather walk along.
+var paths := {}
 
 
 # What each box keeps people out of, kept because it's slow to work out and they hardly ever move.

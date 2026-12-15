@@ -171,6 +171,9 @@ static func blocked(state: Dictionary) -> Obstacles:
 		elif Things.is_solid_build(build.what):
 			for cell in cells(area(build)):
 				out.cells[cell] = true
+		elif Things.BUILDS[build.what].in == "Ground" and build.left <= 0:
+			for cell in cells(area(build)):
+				out.paths[cell] = true
 	for edge in state.walls:
 		if Things.PIECES[state.walls[edge].what].stops:
 			out.edges[edge] = true
@@ -179,10 +182,18 @@ static func blocked(state: Dictionary) -> Obstacles:
 	return out
 
 
-# The shortest way between two cells, without the first. goals are the cells that will do. null if there's no way.
+# What a step costs onto a path, and anywhere else. Someone will go half as far again to keep to a path.
+const ON_PATH := 2
+const OFF_PATH := 3
+
+
+# The best way between two cells, without the first: the shortest, unless there's a path that's not much further. goals are
+# the cells that will do. null if there's no way.
 static func way(from: Vector2i, goals: Dictionary, in_the_way: Obstacles) -> Variant:
 	if goals.has(from):
 		return []
+	if not in_the_way.paths.is_empty():
+		return _along_paths(from, goals, in_the_way)
 	var came := {from: from}
 	var next: Array[Vector2i] = [from]
 	while not next.is_empty():
@@ -197,6 +208,34 @@ static func way(from: Vector2i, goals: Dictionary, in_the_way: Obstacles) -> Var
 					return _back_along(came, beside, from)
 				after.append(beside)
 		next = after
+	return null
+
+
+# The same as way, with each step costing what it does, cheapest first. A step's never free, so no list grows while it's read.
+static func _along_paths(from: Vector2i, goals: Dictionary, in_the_way: Obstacles) -> Variant:
+	var came := {from: from}
+	var costs := {from: 0}
+	var by_cost: Array[Array] = [[from]]
+	var cost := 0
+	while cost < by_cost.size():
+		for cell: Vector2i in by_cost[cost]:
+			if costs[cell] != cost:
+				continue
+			if goals.has(cell):
+				return _back_along(came, cell, from)
+			for side in SIDES:
+				var beside: Vector2i = cell + side
+				if not in_the_way.is_open(cell, beside) or not can_walk_on(beside):
+					continue
+				var to := cost + (ON_PATH if in_the_way.paths.has(beside) else OFF_PATH)
+				if costs.has(beside) and costs[beside] <= to:
+					continue
+				costs[beside] = to
+				came[beside] = cell
+				while by_cost.size() <= to:
+					by_cost.append([])
+				by_cost[to].append(beside)
+		cost += 1
 	return null
 
 

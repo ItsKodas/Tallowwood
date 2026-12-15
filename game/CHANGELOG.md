@@ -65,6 +65,7 @@ one you've got.
 - A pallet is never dropped in the only gap in your fence.
 - Everyone looks a little happier when nothing much is happening.
 - You can walk right up to a lantern post, under the lamp.
+- Drivers keep to your paths when one goes their way.
 - Ctrl and scroll zooms.
 - Trees come down faster and leave a stump, with the last of the wood in it. Chop that out before you build there.
 - Walls near you drop down when you're inside.
