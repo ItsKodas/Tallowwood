@@ -24,6 +24,10 @@ var _main: Main
 # {text, icon, at, left, up}
 var _floating: Array[Dictionary] = []
 var _time := 0.0
+# What visitors are saying: {id: {words, left}}.
+var _sayings := {}
+const SAYS_FOR := 5.0
+const SAYS_WIDTH := 220.0
 
 
 func _init(main: Main) -> void:
@@ -35,6 +39,12 @@ func _init(main: Main) -> void:
 
 func clear() -> void:
 	_floating.clear()
+	_sayings.clear()
+
+
+# A speech bubble over a visitor, for a few seconds.
+func say_over(id: int, words: String) -> void:
+	_sayings[id] = {"words": words, "left": SAYS_FOR}
 
 
 # "+4" beside a picture, going up from a spot on the map.
@@ -48,6 +58,10 @@ func _process(delta: float) -> void:
 	for one in _floating:
 		one.left -= delta
 	_floating = _floating.filter(func(one): return one.left > 0.0)
+	for id in _sayings.keys():
+		_sayings[id].left -= delta
+		if _sayings[id].left <= 0.0:
+			_sayings.erase(id)
 	queue_redraw()
 
 
@@ -70,6 +84,13 @@ func _draw() -> void:
 		if shows_all and (player != Session.me or Input.is_action_pressed("show_names")):
 			brush.words(player, at - Vector2(0.0, 8.0), Brush.WORDS - 1, PlainLook.PEOPLE[person.look.color].lightened(0.35))
 	_draw_benches(brush)
+	for id in _sayings:
+		var head: Variant = _main.above_visitor(id)
+		if head == null:
+			continue
+		var tip := _main.screen.on_screen(head)
+		var room := Brush.note_size(_sayings[id].words, SAYS_WIDTH)
+		brush.speech(_sayings[id].words, Rect2((tip - Vector2(room.x / 2.0, room.y + 18.0)).round(), room), tip.x)
 	for one in _floating:
 		var gone: float = 1.0 - one.left / SECONDS
 		var at := _main.screen.on_screen(Vector3(one.at.x, 1.0, one.at.y)) - Vector2(0.0, RISE * (1.0 - pow(1.0 - gone, 2.0)) + one.up)

@@ -51,6 +51,16 @@ func is_taken(cell: Vector2i) -> bool:
 	return cells.has(cell) or covered.has(cell)
 
 
+# Whether someone can go from one tile to one beside it, across a corner too. Across a corner, both ways round it have to be
+# open, so nobody squeezes between two things or clips the end of a wall.
+func is_open_any(from: Vector2i, to: Vector2i) -> bool:
+	if from.x == to.x or from.y == to.y:
+		return is_open(from, to)
+	var one := Vector2i(to.x, from.y)
+	var other := Vector2i(from.x, to.y)
+	return is_open(from, one) and is_open(one, to) and is_open(from, other) and is_open(other, to)
+
+
 # Whether someone can go straight from one tile to the next.
 func is_open(from: Vector2i, to: Vector2i) -> bool:
 	if cells.has(to):

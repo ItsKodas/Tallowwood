@@ -169,6 +169,27 @@ static func _make(what: String, joins: int) -> Blocks:
 				blocks.lump(around + Vector3.UP * 0.08, Vector3(0.24, 0.2, 0.22), Paint.STONES[i % 3], 6)
 			for i in 3:
 				blocks.tube(Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 3.0) * 0.24 + Vector3.UP * 0.04, 0.46, 0.06, 0.05, Paint.BARK, 6, Basis(Vector3.UP, i * TAU / 3.0) * Basis(Vector3.RIGHT, 0.75))
+		"bbq":
+			# A brick stand with a black hotplate, and a shelf of planks at the side.
+			for x in [-0.32, 0.32]:
+				blocks.box(Vector3(x, 0.3, 0.0), Vector3(0.18, 0.6, 0.52), Paint.BRICKS[0 if x < 0.0 else 1])
+			blocks.box(Vector3(0.0, 0.18, 0.0), Vector3(0.48, 0.36, 0.46), Paint.BRICKS[2])
+			blocks.box(Vector3(0.0, 0.64, 0.0), Vector3(0.86, 0.06, 0.58), Color("3a3533"))
+			blocks.box(Vector3(0.0, 0.68, -0.27), Vector3(0.86, 0.06, 0.04), Paint.IRON)
+			blocks.box(Vector3(0.0, 0.42, 0.0), Vector3(0.48, 0.04, 0.46), Paint.SLATS)
+		"birdbath":
+			blocks.tube(Vector3(0.0, 0.0, 0.0), 0.5, 0.08, 0.06, Paint.STONES[1], 6)
+			blocks.box(Vector3(0.0, 0.04, 0.0), Vector3(0.3, 0.08, 0.3), Paint.STONES[2])
+			blocks.lump(Vector3(0.0, 0.54, 0.0), Vector3(0.48, 0.1, 0.48), Paint.STONES[0], 8)
+			blocks.lump(Vector3(0.0, 0.59, 0.0), Vector3(0.36, 0.02, 0.36), Color("7fb0c4"), 8)
+		"donation_box":
+			# A post with a box on top and a slot, and a hand-painted sign.
+			blocks.box(Vector3(0.0, 0.4, 0.0), Vector3(0.12, 0.8, 0.12), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 0.9, 0.0), Vector3(0.34, 0.24, 0.28), Paint.SLATS)
+			blocks.box(Vector3(0.0, 1.03, 0.0), Vector3(0.18, 0.02, 0.04), Color("3a3533"))
+			blocks.box(Vector3(0.0, 0.9, -0.15), Vector3(0.26, 0.14, 0.02), Paint.CHINA)
+			blocks.box(Vector3(-0.06, 0.92, -0.165), Vector3(0.1, 0.02, 0.01), Paint.BLANKET)
+			blocks.box(Vector3(0.04, 0.88, -0.165), Vector3(0.12, 0.02, 0.01), Paint.BLANKET)
 		"lantern":
 			blocks.box(Vector3(0.0, 0.9, 0.0), Vector3(0.13, 1.8, 0.13), Paint.TIMBER)
 			blocks.box(Vector3(0.0, 1.72, -0.16), Vector3(0.09, 0.09, 0.4), Paint.TIMBER)

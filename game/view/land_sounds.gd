@@ -137,6 +137,9 @@ func hear(news: Dictionary) -> void:
 		"sale":
 			# The money's everyone's, so everyone hears it, wherever they are.
 			_sounds.play_at("ca_ching", news.at, 1.0, 1.0, 0.4)
+		"emptied":
+			if news.money > 0:
+				_sounds.play("ca_ching")
 		"shop":
 			_sounds.play("sign")
 		"came":

@@ -28,6 +28,14 @@ const CLOSED := {"color": Color("b23a34"), "edge": Color("f4ecd8"), "rows": [
 	"w...w...w.w...w.w...w.w",
 	".ww.www..w..ww..www.ww.",
 ]}
+# Hung under a sign while visitors can stop for a rest. Blue and white, like the real ones.
+const REST_AREA := {"color": Color("2b4f8f"), "edge": Color("f4ecd8"), "rows": [
+	"ww..www..ww.www.....w..ww..www..w.",
+	"w.w.w...w....w.....w.w.w.w.w...w.w",
+	"ww..ww...w...w.....www.ww..ww..www",
+	"w.w.w.....w..w.....w.w.w.w.w...w.w",
+	"w.w.www.ww...w.....w.w.w.w.www.w.w",
+]}
 
 # The one I'm moving, which is drawn where it's going instead.
 # Whether what's at a spot is drawn. See Houses.shows().
@@ -102,7 +110,7 @@ func show_signs(state: Dictionary) -> void:
 		if not one.build.has("sells"):
 			continue
 		var gone: Array = one.build.sells.filter(func(item): return Homestead.is_sold_out(state, one.build, item))
-		var says := [one.build.sells.duplicate(), gone, state.is_closed, one.build.left > 0]
+		var says := [one.build.sells.duplicate(), gone, state.is_closed, one.build.left > 0, one.build.get("rests", false) and state.get("rest_open", false)]
 		if one.says != says:
 			one.says = says
 			_paint_sign(one)
@@ -260,6 +268,15 @@ func _paint_sign(one: Dictionary) -> void:
 	var is_unfinished: bool = one.says[3]
 	if is_unfinished:
 		return
+	if one.says[4]:
+		var rest := MeshInstance3D.new()
+		rest.mesh = QuadMesh.new()
+		rest.mesh.size = Vector2(1.38, 0.3)
+		rest.material_override = Blocks.keep("sign rest area", _plate_paint.bind(REST_AREA))
+		rest.rotation.y = PI
+		rest.position = Vector3(0.0, 0.34, -0.1)
+		one.node.add_child(rest)
+		one.faces.append(rest)
 	var plate := MeshInstance3D.new()
 	plate.mesh = QuadMesh.new()
 	plate.mesh.size = Vector2(1.96, 0.75) if one.says[2] else Vector2(1.18, 0.45)

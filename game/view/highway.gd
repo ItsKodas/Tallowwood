@@ -54,6 +54,7 @@ func hear(traffic: Dictionary) -> void:
 		if one.carries != int(fields[4]):
 			one.carries = int(fields[4])
 			one.person.carry("" if one.carries < 0 else Things.GOODS[one.carries], 4)
+		one.person.sit(fields[5])
 	_forget(_shoppers, here, "person")
 
 

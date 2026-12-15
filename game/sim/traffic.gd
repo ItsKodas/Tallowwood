@@ -47,6 +47,26 @@ const DOORS := {"car": 0.0, "ute": 0.2, "caravan": 1.8, "semi": 2.4, "truck": 1.
 
 # Nobody gets out of these to buy anything.
 const AT_WORK := ["truck", "ambulance"]
+# How likely someone driving past is to want a rest, by day, in the busiest time, and late. Late is when there's a fire going
+# and little else to do.
+const RESTS := {"day": 0.12, "busy": 0.08, "late": 0.5}
+const BUSY := Vector2(17.0, 20.0)
+const LATE := Vector2(20.0, 5.0)
+# How many can be parked just to rest at once, in the busy time and otherwise.
+const RESTING := {"busy": 1, "other": 2}
+# How long a visitor sits, how far they'll walk to a seat, and how often they say something as they go.
+const SITS_FOR := Vector2(30.0, 90.0)
+const WALKS_TO_SIT := 22.0
+const SPEAKS := 0.25
+# Someone who's just shopped may sit a while, and someone who came to rest may buy something.
+const SITS_AFTER := 0.2
+const SHOPS_AFTER := 0.3
+# A donation box this close to the seat gets coins, from someone who liked it. One box only.
+const DONATES_WITHIN := 12.0
+const DONATES := Vector2i(1, 5)
+const NOTE_CHANCE := 0.15
+const NOTES := ["Thanks for the fire.", "Lovely spot. Keep it up.", "Best stop between here and Brisbane.", "For the flowers.", "Ta. Needed that.", "From a tired truckie. Cheers.", "The kids loved the birdbath.", "Coming back this way Friday."]
+const CHECKS_EVERY := 1.0
 
 const DRIVING := 0
 const PULLING_IN := 1
@@ -63,6 +83,7 @@ var _land: WeakRef
 var _next_id := 1
 var _until_next := [1.0, 2.5]
 var _luck := RandomNumberGenerator.new()
+var _until_check := 0.0
 
 
 func _init(land: Homestead) -> void:
@@ -73,6 +94,7 @@ func _init(land: Homestead) -> void:
 func clear() -> void:
 	vehicles.clear()
 	shoppers.clear()
+	_seats_changed()
 
 
 func step(seconds: float) -> void:
@@ -87,6 +109,12 @@ func step(seconds: float) -> void:
 	for shopper in shoppers:
 		_shop(shopper, seconds)
 	shoppers = shoppers.filter(func(one): return one.doing != "gone")
+	_until_check -= seconds
+	if _until_check <= 0.0:
+		_until_check = CHECKS_EVERY
+		var is_open := _has_rest_board() and not _free_good_seats().is_empty()
+		if _home().state.get("rest_open", false) != is_open:
+			_home().change({"do": "rest_open", "is": is_open})
 
 
 func _home() -> Homestead:
@@ -100,8 +128,9 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 		for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
 			for i in WANTS:
 				wanted.insert(_luck.randi() % (wanted.size() + 1), goods.pop_at(_luck.randi() % goods.size()))
+	var rests := near and kind == "" and wanted.is_empty() and _luck.randf() < _rest_chance(_home().state.hour)
 	var vehicle := {
-		"id": _next_id, "kind": kind if kind != "" else KINDS[_luck.randi() % KINDS.size()], "x": Plot.SIZE.x + BEYOND if near else -BEYOND,
+		"rests": rests, "id": _next_id, "kind": kind if kind != "" else KINDS[_luck.randi() % KINDS.size()], "x": Plot.SIZE.x + BEYOND if near else -BEYOND,
 		"y": Plot.NEAR_LANE if near else Plot.FAR_LANE, "way": -1 if near else 1, "speed": CRUISE, "cruise": CRUISE * _luck.randf_range(0.85, 1.1),
 		"doing": DRIVING, "spot": 0.0, "wants": wanted, "many": roundi(_luck.randi_range(2, 6) * _home().more_hands()),
 	}
@@ -149,7 +178,9 @@ func _drive(vehicle: Dictionary, seconds: float) -> void:
 		DRIVING:
 			if vehicle.has("order"):
 				_think_about_unloading(vehicle)
-			if not vehicle.wants.is_empty():
+			if vehicle.get("rests", false):
+				_think_about_resting(vehicle)
+			elif not vehicle.wants.is_empty():
 				_think_about_stopping(vehicle)
 			vehicle.speed = move_toward(vehicle.speed, minf(vehicle.cruise, _room_ahead(vehicle)), BRAKES * 2.0 * seconds)
 		PULLING_IN:
@@ -236,6 +267,7 @@ func _think_about_stopping(vehicle: Dictionary) -> void:
 		return
 	_home().today.no_space += 1
 	_home().change({"do": "drove_on", "id": vehicle.id})
+	_make_room()
 
 
 # Where it could pull over near here, best first. Anywhere that someone's standing comes last, and they get nudged along.
@@ -283,10 +315,14 @@ func _send_in(vehicle: Dictionary) -> void:
 	_home().today.stopped += 1
 	var shopper := {
 		"id": vehicle.id, "at": _door_of(vehicle), "facing": PI / 2.0, "way": [], "doing": "in", "item": "", "many": vehicle.many,
-		"from": 0, "wait": 0.6, "carries": "",
+		"from": 0, "wait": 0.6, "carries": "", "rests": vehicle.get("is_resting", false), "seat": {}, "sat": 0.0,
 	}
 	shoppers.append(shopper)
-	_find_goods(shopper, vehicle.wants)
+	if shopper.rests:
+		if not _find_seat(shopper):
+			_head_back(shopper)
+	else:
+		_find_goods(shopper, vehicle.wants)
 	# Once is enough, so they don't stop again further along.
 	vehicle.wants = []
 
@@ -309,6 +345,9 @@ func _find_goods(shopper: Dictionary, wants: Array) -> void:
 
 
 func _shop(shopper: Dictionary, seconds: float) -> void:
+	_check_seat(shopper)
+	if shopper.doing == "sitting":
+		shopper.sat += seconds
 	if shopper.wait > 0.0:
 		shopper.wait -= seconds
 		return
@@ -325,10 +364,187 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 		"shopping":
 			if _home().sell(shopper.item, maxi(shopper.many / Things.ITEMS[shopper.item].get("bulk", 1), 1), shopper.from, shopper.at) > 0:
 				shopper.carries = shopper.item
-			_head_back(shopper)
+			if shopper.rests or _luck.randf() >= SITS_AFTER or not _find_seat(shopper):
+				_head_back(shopper)
+		"to_seat":
+			_sit_down(shopper)
+		"sitting":
+			_get_up(shopper)
 		"back":
 			shopper.doing = "gone"
 			_car_of(shopper).doing = LEAVING
+
+
+# Someone who's sitting, or on the way to a seat, whose seat has gone or been taken by one of us.
+func _check_seat(shopper: Dictionary) -> void:
+	if not shopper.doing in ["to_seat", "sitting"]:
+		return
+	var seat: Dictionary = shopper.seat
+	var state := _home().state
+	var is_gone: bool = not state.builds.has(seat.id) or state.builds[seat.id].get("is_private", false)
+	var is_ours: bool = state.people.values().any(func(person): return person.get("seat", {}).get("id", 0) == seat.id and person.seat.place == seat.place)
+	if not is_gone and not is_ours:
+		return
+	var was_sitting: bool = shopper.doing == "sitting"
+	shopper.seat = {}
+	shopper.doing = "up"
+	if was_sitting:
+		shopper.at = seat.front
+		_seats_changed()
+	if was_sitting or not _find_seat(shopper):
+		_head_back(shopper)
+
+
+func _rest_chance(hour: float) -> float:
+	if hour >= LATE.x or hour < LATE.y:
+		return RESTS.late
+	return RESTS.busy if hour >= BUSY.x and hour < BUSY.y else RESTS.day
+
+
+# A sign with the REST AREA board up that's ahead and close enough to read, or null.
+func _rest_sign_ahead(vehicle: Dictionary) -> Variant:
+	for build in _home().state.builds.values():
+		if build.has("sells") and build.left <= 0 and build.get("rests", false):
+			var at := Plot.middle(Plot.area(build)).x
+			if vehicle.x > at and vehicle.x - at < READS_FROM:
+				return at
+	return null
+
+
+func _has_rest_board() -> bool:
+	return _home().state.builds.values().any(func(build): return build.has("sells") and build.left <= 0 and build.get("rests", false))
+
+
+# Whether to pull in for a rest. Only with room left for a semi, and not too many at once.
+func _think_about_resting(vehicle: Dictionary) -> void:
+	var sign: Variant = _rest_sign_ahead(vehicle)
+	if sign == null:
+		return
+	vehicle.rests = false
+	if not _home().state.get("rest_open", false):
+		return
+	var hour: float = _home().state.hour
+	var most: int = RESTING.busy if hour >= BUSY.x and hour < BUSY.y else RESTING.other
+	if vehicles.filter(func(one): return one.get("is_resting", false) and one.doing != DRIVING).size() >= most:
+		return
+	var spots := spots_for(vehicle, sign)
+	if spots.size() < 2:
+		return
+	vehicle.merge({"doing": PULLING_IN, "spot": spots[0], "is_resting": true}, true)
+
+
+# Every seat place that's someone's, ours or a visitor's: {[id, place]: true}.
+func _taken_seats() -> Dictionary:
+	var out := {}
+	for person in _home().state.people.values():
+		var seat: Dictionary = person.get("seat", {})
+		if not seat.is_empty():
+			out[[seat.id, seat.place]] = true
+	for one in shoppers:
+		if not one.get("seat", {}).is_empty():
+			out[[one.seat.id, one.seat.place]] = true
+	return out
+
+
+func _free_good_seats() -> Array:
+	var state := _home().state
+	var taken := _taken_seats()
+	return Rest.seats(state).filter(func(seat): return not taken.has([seat.id, seat.place]) and Rest.score(state, seat.at, state.hour) >= Rest.GOOD)
+
+
+# Off to the best free seat at a good spot that they can walk to. Whether there was one.
+func _find_seat(shopper: Dictionary) -> bool:
+	var state := _home().state
+	var blocked := _home().in_the_way()
+	var seats := _free_good_seats().filter(func(seat): return seat.at.distance_to(shopper.at) <= WALKS_TO_SIT)
+	var scores := {}
+	for seat in seats:
+		scores[seat] = Rest.score(state, seat.at, state.hour)
+	seats.sort_custom(func(a, b): return scores[a] > scores[b])
+	for seat in seats:
+		var front := Vector2i(seat.front.floor())
+		var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {front: true}, blocked)
+		if way != null:
+			shopper.merge({"way": way, "seat": seat, "doing": "to_seat"}, true)
+			return true
+	return false
+
+
+func _sit_down(shopper: Dictionary) -> void:
+	shopper.merge({"doing": "sitting", "at": shopper.seat.at, "facing": shopper.seat.facing, "wait": _luck.randf_range(SITS_FOR.x, SITS_FOR.y), "sat": 0.0}, true)
+	_seats_changed()
+
+
+# Time to go: maybe a word about the place and a few coins in the box, then maybe a look at what's for sale.
+func _get_up(shopper: Dictionary) -> void:
+	var seat: Dictionary = shopper.seat
+	var state := _home().state
+	shopper.seat = {}
+	shopper.doing = "up"
+	shopper.at = seat.front
+	_seats_changed()
+	var is_good := Rest.score(state, seat.at, state.hour) >= Rest.GOOD
+	if _luck.randf() < SPEAKS:
+		var words := Rest.remark(state, seat.at, state.hour, _luck)
+		if words != "":
+			_home().change({"do": "says", "id": shopper.id, "words": words})
+			var best: Array = Rest.around(state, seat.at, state.hour)
+			if is_good and not best.is_empty() and best[0].id >= 0 and state.builds.has(best[0].id) and state.builds[best[0].id].get("by", "") != "":
+				var by: String = state.builds[best[0].id].by
+				_home().today.get_or_add("praised", {})[by] = _home().today.get_or_add("praised", {}).get(by, 0) + 1
+	if is_good:
+		_donate(seat.at)
+	if shopper.rests and _luck.randf() < SHOPS_AFTER:
+		var wanted := []
+		for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
+			wanted.append(goods.pick_random())
+		shopper.doing = "in"
+		_find_goods(shopper, wanted)
+		if shopper.doing == "in":
+			return
+	_head_back(shopper)
+
+
+func _donate(at: Vector2) -> void:
+	var state := _home().state
+	var nearest := DONATES_WITHIN
+	var box := -1
+	for id in state.builds:
+		var build: Dictionary = state.builds[id]
+		if build.what == "donation_box" and build.left <= 0 and Plot.far_from(at, Plot.area(build)) <= nearest:
+			nearest = Plot.far_from(at, Plot.area(build))
+			box = id
+	if box < 0:
+		return
+	var notes: Array = state.builds[box].get("notes", []).duplicate()
+	if _luck.randf() < NOTE_CHANCE and notes.size() < 5:
+		notes.append(NOTES[_luck.randi() % NOTES.size()])
+	_home().set_build(box, {"coins": state.builds[box].get("coins", 0) + _luck.randi_range(DONATES.x, DONATES.y), "notes": notes})
+
+
+# Someone's about to drive on for want of parking, so whoever's been resting longest gets up.
+func _make_room() -> void:
+	var longest: Dictionary = {}
+	for one in shoppers:
+		if one.rests and one.doing == "sitting" and (longest.is_empty() or one.sat > longest.sat):
+			longest = one
+	if not longest.is_empty():
+		longest.wait = 0.0
+
+
+# Whether a visitor's sitting on it.
+func is_sat_on(id: int) -> bool:
+	return shoppers.any(func(one): return one.doing == "sitting" and one.seat.id == id)
+
+
+# Everyone knows where visitors are sitting, so nobody takes their seat or moves it from under them.
+func _seats_changed() -> void:
+	var on := {}
+	for one in shoppers:
+		if one.doing == "sitting":
+			on.get_or_add(one.seat.id, []).append(one.seat.place)
+	if _home().state.get("visitors_on", {}) != on:
+		_home().change({"do": "visitors_on", "on": on})
 
 
 func _car_of(shopper: Dictionary) -> Dictionary:
@@ -367,7 +583,7 @@ func _look_again(shopper: Dictionary) -> void:
 
 func _walk(shopper: Dictionary, seconds: float) -> void:
 	var here := Vector2i(shopper.at.floor())
-	if not shopper.get("is_stuck", false) and here != shopper.way[0] and not _home().in_the_way().is_open(here, shopper.way[0]):
+	if not shopper.get("is_stuck", false) and here != shopper.way[0] and not _home().in_the_way().is_open_any(here, shopper.way[0]):
 		_look_again(shopper)
 		if shopper.way.is_empty():
 			return
@@ -380,16 +596,17 @@ func _walk(shopper: Dictionary, seconds: float) -> void:
 
 
 const VEHICLE_FIELDS := 8
-const SHOPPER_FIELDS := 5
+const SHOPPER_FIELDS := 6
 
 
-# Small, because it's sent so often: vehicles as [id, kind, x, y, speed, way, doing, spot] and people as [id, x, y, facing, goods].
+# Small, because it's sent so often: vehicles as [id, kind, x, y, speed, way, doing, spot] and people as [id, x, y, facing, goods,
+# high], with high how high they're sitting, or -1 when they're standing.
 func packed() -> Dictionary:
 	var cars := PackedFloat32Array()
 	for one in vehicles:
 		cars.append_array(PackedFloat32Array([one.id, LENGTHS.keys().find(one.kind), one.x, one.y, one.speed, one.way, one.doing, one.spot]))
 	var people := PackedFloat32Array()
 	for one in shoppers:
-		people.append_array(PackedFloat32Array([one.id, one.at.x, one.at.y, one.facing, Things.GOODS.find(one.carries)]))
+		people.append_array(PackedFloat32Array([one.id, one.at.x, one.at.y, one.facing, Things.GOODS.find(one.carries), one.seat.high if one.doing == "sitting" else -1.0]))
 	people.append_array(_home().rescue.packed())
 	return {"vehicles": cars, "people": people}

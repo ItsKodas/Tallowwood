@@ -16,6 +16,8 @@ var _keeps := {}
 # Whether we're open, at the top right.
 var _open := Chunky.label("")
 var _switch := ChunkyButton.new([])
+var _rest := ChunkyButton.new([])
+var _rest_words := Chunky.label("")
 
 
 func _init(build_id: int) -> void:
@@ -32,10 +34,13 @@ func _init(build_id: int) -> void:
 	var close := ChunkyButton.new([{"words": "Done"}, {"key": "E"}], func(): closed.emit())
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_switch.pressed.connect(func(): Session.ask("open_up", {"id": id, "is_closed": not Session.state.is_closed}))
+	_rest.pressed.connect(func(): Session.ask("rest_board", {"id": id, "is_up": not Session.state.builds[id].get("rests", false)}))
+	_rest_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rest_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var title := Chunky.label("What are we selling?", Chunky.TITLE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_open.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	super([Chunky.row([title, _open, _switch], 10), Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), _list, close])
+	super([Chunky.row([title, _open, _switch], 10), Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), _list, Chunky.row([_rest_words, _rest], 10), close])
 	refresh()
 
 
@@ -55,6 +60,9 @@ func refresh() -> void:
 		return
 	var state := Session.state
 	_open.text = "We're closed" if state.is_closed else "We're open"
+	var rests: bool = state.builds[id].get("rests", false)
+	_rest_words.text = ("REST AREA is up. It shows while there's a free seat somewhere nice." if state.get("rest_open", false) else "REST AREA is up, but nobody's stopping. Make somewhere nice to sit.") if rests else "Hang a REST AREA board, and drivers stop to sit by your fire."
+	_rest.parts = [{"words": "Take it down" if rests else "Hang it up"}]
 	_switch.parts = [{"words": "Open up" if state.is_closed else "Close up"}]
 	_switch.is_main = state.is_closed
 	for item in _rows:

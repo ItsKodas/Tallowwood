@@ -64,6 +64,7 @@ const NONSENSE := "That didn't work."
 const FULL := "It's full."
 const WONT_TAKE := "That doesn't go in here."
 const NOTHING_TO_STORE := "Nothing to put in."
+const EMPTY_BOX := "Nothing in it yet."
 const KEEP_TOOLS := "Tools stay with you."
 const NOTHING_MATCHES := "You aren't carrying anything that's already in there."
 
@@ -122,6 +123,9 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Making.drop_bad_work(state)
 	Orders.drop_bad_orders(state)
 	Farming.drop_bad_soil(state)
+	# Visitors don't last past a save.
+	state.visitors_on = {}
+	state.rest_open = false
 	# Stockpiles from before they started out private.
 	for build in state.builds.values():
 		if Things.BUILDS.has(build.what) and Things.is_stockpile(build.what) and not build.has("is_private"):
@@ -218,6 +222,10 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.hour = change.hour
 		"money":
 			to.money = change.money
+		"visitors_on":
+			to.visitors_on = change.on
+		"rest_open":
+			to.rest_open = change.is
 		"keep":
 			if change.many > 0:
 				to.keeps[change.item] = change.many
@@ -348,6 +356,10 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return _store_all(name, args.id, true) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"paint":
 			return _paint(name, args.id, args.sells) if _are(args, {"id": TYPE_INT, "sells": TYPE_ARRAY}) else NONSENSE
+		"rest_board":
+			return _rest_board(name, args.id, args.is_up) if _are(args, {"id": TYPE_INT, "is_up": TYPE_BOOL}) else NONSENSE
+		"empty_box":
+			return _empty_box(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"private":
 			return _make_private(name, args.id, args.is_private) if _are(args, {"id": TYPE_INT, "is_private": TYPE_BOOL}) else NONSENSE
 		"open_up":
@@ -654,6 +666,9 @@ func _place(name: String, build: Dictionary) -> String:
 		build.is_private = true
 	if what == "sign":
 		build.sells = []
+	if what == "donation_box":
+		build.merge({"coins": 0, "notes": []})
+	build.by = name
 	var id: int = state.next_id
 	change({"do": "build", "id": id, "build": build})
 	for planned in state.wanted.keys():
@@ -701,6 +716,8 @@ static func same_place(one: Dictionary, other: Dictionary) -> bool:
 static func why_not_touch_seat(in_state: Dictionary, id: int) -> String:
 	if in_state.people.values().any(func(person): return person.bed == id):
 		return TAKEN
+	if in_state.get("visitors_on", {}).has(id):
+		return SITTING
 	return SITTING if in_state.people.values().any(func(person): return person.get("seat", {}).get("id", 0) == id) else ""
 
 
@@ -864,8 +881,36 @@ func _paint(name: String, id: int, sells: Array) -> String:
 	return ""
 
 
+# The REST AREA board under a sign.
+func _rest_board(name: String, id: int, is_up: bool) -> String:
+	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
+		return GONE
+	var off := why_not_reach(name, state.builds[id])
+	if off != "":
+		return off
+	set_build(id, {"rests": is_up})
+	return ""
+
+
+func _empty_box(name: String, id: int) -> String:
+	if not state.builds.has(id) or state.builds[id].what != "donation_box" or state.builds[id].left > 0:
+		return GONE
+	var off := why_not_reach(name, state.builds[id])
+	if off != "":
+		return off
+	var build: Dictionary = state.builds[id]
+	var coins: int = build.get("coins", 0)
+	if coins <= 0 and build.get("notes", []).is_empty():
+		return EMPTY_BOX
+	change({"do": "emptied", "by": name, "id": id, "money": coins, "notes": build.get("notes", [])})
+	set_build(id, {"coins": 0, "notes": []})
+	if coins > 0:
+		change({"do": "money", "money": state.money + coins})
+	return ""
+
+
 func _make_private(name: String, id: int, is_private: bool) -> String:
-	if not state.builds.has(id) or not state.builds[id].has("slots") or Things.is_loose(state.builds[id].what) or state.builds[id].left > 0:
+	if not state.builds.has(id) or not (state.builds[id].has("slots") or Things.BUILDS[state.builds[id].what].has("seats")) or Things.is_loose(state.builds[id].what) or state.builds[id].left > 0:
 		return GONE
 	var off := why_not_reach(name, state.builds[id])
 	if off != "":
@@ -1049,6 +1094,7 @@ func _sit(name: String, id: int, place: int) -> String:
 		return off
 	var kind: Dictionary = Things.BUILDS[build.what]
 	var taken: Array = state.people.keys().filter(func(one): return one != name and state.people[one].get("seat", {}).get("id", 0) == id).map(func(one): return state.people[one].seat.place)
+	taken += state.get("visitors_on", {}).get(id, [])
 	var free := range(kind.seats.size()).filter(func(one): return not one in taken)
 	if free.is_empty():
 		return NO_SEATS

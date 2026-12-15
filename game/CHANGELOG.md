@@ -65,7 +65,12 @@ one you've got.
 - A pallet is never dropped in the only gap in your fence.
 - Everyone looks a little happier when nothing much is happening.
 - You can walk right up to a lantern post, under the lamp.
-- Drivers keep to your paths when one goes their way.
+- Drivers keep to your paths when one goes their way, and walk across corners instead of in steps.
+- The rest area. Hang a REST AREA board under your sign, and drivers pull in to sit somewhere nice: by a fire and lights after
+  dark, flowers, water and shade by day. Different things count, not lots of one thing. Some say what they think as they go,
+  about what you built and who built it, or what's missing. Most come late in the evening, and they never take your seat.
+- A donation box, for visitors who liked their stop. Click it to empty it, and read any notes.
+- A barbecue and a birdbath to build. Any seat can be just for us.
 - Ctrl and scroll zooms.
 - Trees come down faster and leave a stump, with the last of the wood in it. Chop that out before you build there.
 - Walls near you drop down when you're inside.

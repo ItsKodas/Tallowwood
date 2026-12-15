@@ -435,7 +435,7 @@ func _why_not_touch(build: Dictionary) -> String:
 
 
 static func can_use(build: Dictionary) -> bool:
-	return build.left <= 0 and (is_seat(build) or build.has("slots") or build.has("sells") or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
+	return build.left <= 0 and (is_seat(build) or build.has("slots") or build.has("sells") or build.what == "donation_box" or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
 
 
 static func is_seat(build: Dictionary) -> bool:

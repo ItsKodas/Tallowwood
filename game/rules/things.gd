@@ -160,6 +160,15 @@ const BUILDS := {
 	"planter": {"name": "Flower box", "in": "Comforts", "cost": {"wood": 2, "flowers": 4}, "hits": 2, "size": Vector2i(1, 1),
 		"foot": Vector2(0.9, 0.6),
 		"about": "Your own wildflowers, kept."},
+	"bbq": {"name": "Barbecue", "in": "Comforts", "cost": {"bricks": 6, "planks": 2}, "hits": 3, "size": Vector2i(1, 1),
+		"foot": Vector2(0.86, 0.6),
+		"about": "Brick, with a hotplate. Visitors cook on it."},
+	"birdbath": {"name": "Birdbath", "in": "Comforts", "cost": {"stone": 3}, "hits": 2, "size": Vector2i(1, 1),
+		"foot": Vector2(0.5, 0.5),
+		"about": "Water for the birds. They come in the morning."},
+	"donation_box": {"name": "Donation box", "in": "Comforts", "cost": {"wood": 4}, "hits": 2, "size": Vector2i(1, 1),
+		"foot": Vector2(0.36, 0.36),
+		"about": "Visitors who liked their stop leave a few coins. Click it to empty it."},
 }
 
 # What buildings are made of. Floors go on tiles and the rest on the edges of one. stops means nobody gets through it.

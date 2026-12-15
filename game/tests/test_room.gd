@@ -142,8 +142,25 @@ func test_keeping_to_a_path(t):
 		put("gravel_path", Vector2i(x, 6))
 		put("gravel_path", Vector2i(x, 20))
 	var way: Array = Plot.way(Vector2i(5, 5), {Vector2i(15, 5): true}, land.in_the_way())
-	t.ok(way.filter(func(cell): return cell.y == 6).size() >= 10, "along the path just beside: %s" % [way])
+	t.ok(way.filter(func(cell): return cell.y == 6).size() >= 8, "along the path just beside: %s" % [way])
 	t.eq(way.filter(func(cell): return cell.y == 20).size(), 0, "but not one that's miles out of the way")
 	var straight: Array = Plot.way(Vector2i(5, 30), {Vector2i(15, 30): true}, land.in_the_way())
 	t.eq(straight.size(), 10, "and straight there where there aren't any")
+	t.eq(Plot.way(Vector2i(5, 24), {Vector2i(9, 28): true}, land.in_the_way()).size(), 4, "across the corners, not in steps")
 
+
+
+func test_round_a_lamp_post_close(t):
+	open_up()
+	put("lantern", Vector2i(20, 10))
+	var blocked := land.in_the_way()
+	t.ok(not blocked.cells.has(Vector2i(20, 10)), "not the whole tile")
+	t.ok(Walking.is_free(Vector2(20.5, 10.3), blocked) == false, "the post is in the way")
+	t.ok(Walking.is_free(Vector2(20.5, 10.85), blocked), "but right beside it isn't")
+
+
+func test_not_between_two_things_at_a_corner(t):
+	open_up()
+	put("crate", Vector2i(20, 10))
+	put("crate", Vector2i(21, 11))
+	t.ok(not land.in_the_way().is_open_any(Vector2i(20, 11), Vector2i(21, 10)), "nobody squeezes through")

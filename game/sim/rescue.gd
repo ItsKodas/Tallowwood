@@ -193,5 +193,5 @@ func packed() -> PackedFloat32Array:
 	for call in calls:
 		for i in call.crew.size():
 			var one: Dictionary = call.crew[i]
-			out.append_array(PackedFloat32Array([CREW_FROM + call.car * CREW + i, one.at.x, one.at.y, one.facing, -1]))
+			out.append_array(PackedFloat32Array([CREW_FROM + call.car * CREW + i, one.at.x, one.at.y, one.facing, -1, -1]))
 	return out

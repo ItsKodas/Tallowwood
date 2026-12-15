@@ -373,7 +373,7 @@ func _on_changed(change: Dictionary) -> void:
 			folks.ground_changed()
 		"plans":
 			_houses.change()
-		"keep":
+		"keep", "rest_open":
 			_signs_are_old = true
 		"shop":
 			_signs_are_old = true
@@ -408,6 +408,17 @@ func _on_changed(change: Dictionary) -> void:
 		"sale":
 			_overlay.float_up("coin", "+$%d" % change.paid, change.at)
 			folks.please_near(change.at)
+		"says":
+			_overlay.say_over(change.id, change.words)
+		"emptied":
+			var box: Vector2 = Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot
+			if change.money > 0:
+				_overlay.float_up("coin", "+$%d" % change.money, box)
+			if change.by == Session.me:
+				for note in change.notes:
+					around.news.say("A note in the box: \"%s\"" % note, 8.0)
+			elif change.money > 0:
+				around.news.say("%s emptied the donation box: $%d" % [change.by, change.money], 5.0)
 		"removed":
 			folks.reach_for(change.by)
 			_float_goods(change.gives, Plot.middle_of(change))
@@ -471,6 +482,8 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		open_crafting()
 	elif Hands.is_seat(build):
 		sit_on(id, true)
+	elif build.what == "donation_box":
+		Session.ask("empty_box", {"id": id})
 	else:
 		if panel is BuildMenu:
 			close_panel()
@@ -504,6 +517,11 @@ func _toggle_roofs() -> bool:
 # Not under a roof, or outside while I'm in.
 func can_see(at: Vector2) -> bool:
 	return _houses.can_point_at(Vector2i(at.floor()))
+
+
+# Where to write over a visitor, or null once they've gone.
+func above_visitor(id: int) -> Variant:
+	return _highway.above(id)
 
 
 func is_indoors() -> bool:
@@ -704,6 +722,8 @@ func _what_now() -> Array:
 			return [{"words": "Click to open"}, {"key": "F"}, {"words": "Put it all in" if Things.is_stockpile(build.what) else "Put in what matches"}]
 		if Things.BUILDS[build.what].get("makes", false):
 			return [{"words": "Click to open"}]
+		if build.what == "donation_box":
+			return [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
 		return [{"key": "F"}, {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
 	if panel is RoofPanel:
 		return []
