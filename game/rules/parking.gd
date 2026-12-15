@@ -18,6 +18,11 @@ const BEHIND_ROWS := 3
 # A vehicle fits a bay with this much to spare.
 const SPARE := 0.15
 
+const NOT_BOTH := "Bays go on the roadside or the land, not both"
+const ROADSIDE_ONLY := "Roadside only for now. Driveways come next"
+const PARKED_THERE := "Someone's parked there"
+const LONG_ONLY := "Big rigs is for long bays"
+
 
 static func is_bay(what: String) -> bool:
 	return what in BAYS
@@ -30,6 +35,16 @@ static func length_of(what: String) -> float:
 
 static func is_on_strip(build: Dictionary) -> bool:
 	return STRIP.encloses(Plot.area(build))
+
+
+# Why a bay can't go here, or "" if it's on the strip. The rest of what's in the way is checked as for anything else.
+static func why_not_put(build: Dictionary) -> String:
+	var area := Plot.area(build)
+	if area.position.y >= 0:
+		return ROADSIDE_ONLY
+	if area.end.y > 0:
+		return NOT_BOTH
+	return "" if STRIP.encloses(area) else Homestead.NOT_CLEAR
 
 
 static func setting(build: Dictionary) -> String:

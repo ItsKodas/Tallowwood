@@ -630,6 +630,11 @@ func spots_for(vehicle: Dictionary, by: float) -> Array:
 	return out + last
 
 
+# Whether a vehicle is heading for this bay, parked in it, or pulling out of it.
+func is_parked_in(bay: int) -> bool:
+	return vehicles.any(func(one: Dictionary) -> bool: return one.get("bay", 0) == bay)
+
+
 # Anywhere that it would nudge them from, which reaches a little onto the grass.
 func _has_someone_in_it(kind: String, spot: float) -> bool:
 	var half: float = LENGTHS[kind] / 2.0 + ROOM_TO_STAND

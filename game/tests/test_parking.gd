@@ -133,3 +133,42 @@ func test_count_changes_with_the_first_bay(t):
 	t.eq(Parking.count_words(land.state, bay), "Parks 1 (was %d)" % was, "the crates take the overflow away")
 	var id := put_bay("parking_bay", 30)
 	t.eq(Parking.count_words(land.state, land.state.builds[id], id), "Parks 1", "moving it where it is changes nothing")
+
+
+# Placing them, and saying who they're for.
+
+func test_a_bay_goes_on_the_strip(t):
+	start()
+	clear_land()
+	land.stand(SAM, Vector2(13.0, 0.5))
+	t.ok(build(SAM, "parking_bay", Vector2i(10, -2), 1) != 0, "along the road")
+	t.eq(Homestead.why_not_here(land.state, "parking_bay", Vector2i(4, -2), 0, []), Parking.NOT_BOTH, "turned across it")
+	t.eq(Homestead.why_not_here(land.state, "parking_bay", Vector2i(4, 4), 1, []), Parking.ROADSIDE_ONLY, "on the land")
+	t.eq(Homestead.why_not_here(land.state, "crate", Vector2i(4, -1), 0, []), Homestead.NOT_CLEAR, "nothing else goes there")
+	t.eq(Homestead.why_not_here(land.state, "parking_bay", Vector2i(12, -2), 1, []), Homestead.NOT_CLEAR, "nor on another bay")
+
+
+func test_setting_a_bay(t):
+	start()
+	var bay := put_bay("parking_bay", 10)
+	t.eq(land.request(SAM, "parking", {"id": bay, "parks": "closed"}), "", "")
+	t.eq(land.state.builds[bay].parks, "closed", "")
+	t.eq(land.request(SAM, "parking", {"id": bay, "parks": "valet"}), Homestead.NONSENSE, "no such setting")
+	t.eq(land.request(SAM, "parking", {"id": bay, "parks": "big_rigs"}), Parking.LONG_ONLY, "big rigs need a long bay")
+	var crate := put("crate", Vector2i(20, 3))
+	t.eq(land.request(SAM, "parking", {"id": crate, "parks": "closed"}), Homestead.NONSENSE, "only bays")
+	var long := put_bay("long_bay", 24)
+	t.eq(land.request(SAM, "parking", {"id": long, "parks": "big_rigs"}), "", "")
+
+
+func test_cant_take_up_a_bay_in_use(t):
+	start()
+	land.stand(SAM, Vector2(13.0, 0.5))
+	var bay := put_bay("parking_bay", 10)
+	var car := land.traffic.add(true, "car")
+	car.bay = bay
+	t.ok(land.traffic.is_parked_in(bay), "")
+	t.eq(land.request(SAM, "take_down", {"id": bay}), Parking.PARKED_THERE, "")
+	t.eq(land.request(SAM, "move", {"id": bay, "cell": Vector2i(4, -2), "turn": 1}), Parking.PARKED_THERE, "")
+	land.traffic.vehicles.clear()
+	t.eq(land.request(SAM, "take_down", {"id": bay}), "", "gone, so it can come up")
