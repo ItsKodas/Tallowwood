@@ -127,6 +127,15 @@ static func _pulled(from: Variant, by: Vector2, ahead: Vector2, apart: float) ->
 	return by - ahead * apart if from == null else by + (from - by).normalized() * apart
 
 
+# {bay id: true} for every bay a car's heading for, parked in or pulling out of.
+func bays_in_use() -> Dictionary:
+	var out := {}
+	for one: Dictionary in _vehicles.values():
+		if one.get("bay", 0) != 0:
+			out[one.bay] = true
+	return out
+
+
 # What could cover someone here, for Hiding.
 func before(spot: Vector2) -> Array:
 	var out := []

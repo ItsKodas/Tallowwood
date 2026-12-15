@@ -11,6 +11,18 @@ const COLORS := {
 	"p": Color("f0b48a"), "u": Color("5f9fe0"), "U": Color("2c4f96"),
 }
 const PICTURES := {
+	"parking": """
+...........
+.UUUUUUUUU.
+.UuuuuuuuU.
+.UuwwwwuuU.
+.UuwuuwwuU.
+.UuwuuwwuU.
+.UuwwwwuuU.
+.UuwuuuuuU.
+.UuwuuuuuU.
+.UUUUUUUUU.
+...........""",
 	"loaves": """
 ...........
 ...........

@@ -96,6 +96,8 @@ var cursor := Cursors.ARROW
 var drafting: Drafting
 # Where the pointer is on the ground: the 3D view's, or the map's while I'm building from it.
 var ground_under: Callable
+# {bay id: true} for every bay a car's in or heading for, from the traffic news.
+var bays_in_use := func() -> Dictionary: return {}
 # While it's set, whatever I place is a plan, from any distance.
 var is_on_map := false
 
@@ -459,7 +461,7 @@ func _why_not_touch(build: Dictionary) -> String:
 
 
 static func can_use(build: Dictionary) -> bool:
-	return build.left <= 0 and (is_seat(build) or build.has("slots") or build.has("sells") or build.what in ["donation_box", "prep_table", "menu_board", "counter", "help_wanted"] or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
+	return build.left <= 0 and (is_seat(build) or build.has("slots") or build.has("sells") or build.what in ["donation_box", "prep_table", "menu_board", "counter", "help_wanted"] or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
 
 
 static func is_seat(build: Dictionary) -> bool:
@@ -1280,7 +1282,7 @@ func ghost() -> Dictionary:
 
 func _show_sides(build: Dictionary) -> void:
 	_sides.show_for(build, _around_moving() if moving != 0 else _folks.blocked())
-	note = "\n".join([note, SideMarks.words(build)].filter(func(words): return words != ""))
+	note = "\n".join([note, SideMarks.words(build, Session.state, moving)].filter(func(words): return words != ""))
 
 
 # What's in the way once the thing I'm holding is out of it.
@@ -1326,7 +1328,7 @@ func would_plan() -> bool:
 
 # Paths and fences go down one after another while the button's held.
 func keeps_placing() -> bool:
-	return Things.BUILDS[what].in in ["Ground", "Fences"]
+	return Things.BUILDS[what].in in ["Ground", "Fences", "Parking"]
 
 
 # Moving.
@@ -1342,6 +1344,8 @@ func _movable_at_pointer() -> int:
 func _why_not_hold(id: int) -> String:
 	if Plot.far_from(_folks.spot, Plot.area(Session.state.builds[id])) > Homestead.BUILD_REACH:
 		return CLOSER
+	if bays_in_use.call().has(id):
+		return Parking.PARKED_THERE
 	return Homestead.why_not_touch_seat(Session.state, id)
 
 
@@ -1440,8 +1444,11 @@ func _step_taking_down() -> void:
 		return
 	var build: Dictionary = Session.state.builds[found]
 	var is_near := Plot.far_from(_folks.spot, Plot.area(build)) <= Homestead.BUILD_REACH
-	_put_mark_on(build, MARK if is_near else MARK_OFF)
-	if _was_pressed:
+	var is_parked: bool = bays_in_use.call().has(found)
+	_put_mark_on(build, MARK if is_near and not is_parked else MARK_OFF)
+	if is_parked:
+		note = Parking.PARKED_THERE
+	elif _was_pressed:
 		Session.ask("take_down", {"id": found})
 
 
@@ -1495,6 +1502,9 @@ func _build_at_pointer(is_wanted: Callable, among: Dictionary = Session.state.bu
 		if not is_wanted.call(among[id]) or not _houses.can_point_at(Vector2i(Plot.middle_of(among[id]).floor())):
 			continue
 		var is_on: bool = Plot.box_of(among[id]).far_from(ground) < ROUND_IT / 2.0 if among[id].has("at") else Plot.area(among[id]).has_point(cell)
+		# A bay on the strip is drawn nearer the road than its cells.
+		if Parking.is_bay(among[id].what):
+			is_on = Parking.drawn_rect(among[id]).has_point(ground)
 		var off := 0.3 if is_on else _off_pointer(Plot.middle_of(among[id]), BUILD_HEIGHT if Things.is_solid_build(among[id].what) else 0.1)
 		# What's on a path comes before the path.
 		if Things.BUILDS[among[id].what].in == "Ground":

@@ -22,6 +22,9 @@ const NOT_BOTH := "Bays go on the roadside or the land, not both"
 const ROADSIDE_ONLY := "Roadside only for now. Driveways come next"
 const PARKED_THERE := "Someone's parked there"
 const LONG_ONLY := "Big rigs is for long bays"
+const NO_PALLET := "No room for a pallet"
+# How wide a bay's painted lines are, across.
+const DRAWN_WIDE := 1.7
 
 
 static func is_bay(what: String) -> bool:
@@ -93,6 +96,20 @@ static func _order(build: Dictionary, kind: String) -> Array:
 # Where a car parked in it stands, along the road.
 static func spot_of(build: Dictionary) -> float:
 	return Plot.middle(Plot.area(build)).x
+
+
+# Where a car parked in it stands. On the strip that's where cars have always pulled over, a little nearer the road than the
+# middle of its tiles, so the bay is drawn there too.
+static func drawn_middle(build: Dictionary) -> Vector2:
+	return Vector2(spot_of(build), Plot.LAYBY) if is_on_strip(build) else Plot.middle_of(build)
+
+
+# The painted lines, flat.
+static func drawn_rect(build: Dictionary) -> Rect2:
+	var area := Rect2(Plot.area(build))
+	if not is_on_strip(build):
+		return area
+	return Rect2(area.position.x + 0.05, Plot.LAYBY - DRAWN_WIDE / 2.0, area.size.x - 0.1, DRAWN_WIDE)
 
 
 # Which way a car parked in it faces. On the strip it's the way the traffic goes, whichever way the bay's turned.

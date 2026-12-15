@@ -383,3 +383,48 @@ func test_no_room_by_the_bay(t):
 			put("crate", Vector2i(x, y))
 	t.ok(not Orders.has_pallet_room(land.state, land.state.builds[bay]), "")
 	t.eq(put_offs(deliver()), [Orders.NO_ROOM_BY_BAY], "")
+
+
+# What everyone sees.
+
+func test_news_says_which_bay(t):
+	open_up(["wood"], {"wood": 10})
+	var bay := put_bay("parking_bay", 30)
+	var car := land.traffic.add(true, "car", ["wood"])
+	until_parked(car)
+	var news: PackedFloat32Array = land.traffic.packed().vehicles
+	t.eq(news.size() % 9, 0, "nine numbers each")
+	t.eq(int(news[8]), bay, "the ninth is the bay")
+
+
+func test_placing_a_bay_shows_its_nose_and_way_in(t):
+	start()
+	clear_land()
+	var bay := {"what": "parking_bay", "cell": Vector2i(30, -2), "turn": 1}
+	var arrows := SideMarks.arrows_for(bay, land.state)
+	t.eq(arrows.size(), 1, "one arrow")
+	t.eq(arrows[0].way, Vector2.LEFT, "pointing the way the car faces")
+	t.eq(arrows[0].at, Vector2(33.5, Plot.LAYBY), "in the middle of where it parks")
+	var tiles := SideMarks.tiles_for(bay, Obstacles.new())
+	t.eq(tiles.size(), 7, "the lane beside it")
+	t.ok(tiles.keys().all(func(cell): return cell.y == -4 and tiles[cell] == SideMarks.COLORS[Things.ANYONE]), "green, where cars come in")
+	t.eq(SideMarks.words(bay, land.state), "Parallel. Anyone. " + Parking.count_words(land.state, bay), "")
+	t.ok(Parking.count_words(land.state, bay).contains("(was %d)" % Parking.capacity(land.state)), "with what it was")
+
+
+func test_building_near_the_road_shows_the_count(t):
+	start()
+	clear_land()
+	put_bay("parking_bay", 30)
+	t.ok(SideMarks.words({"what": "crate", "cell": Vector2i(10, 1), "turn": 0}, land.state).contains("Parks"), "by the road")
+	t.ok(not SideMarks.words({"what": "crate", "cell": Vector2i(10, 6), "turn": 0}, land.state).contains("Parks"), "not further back")
+
+
+func test_a_delivery_bay_says_when_theres_no_room(t):
+	start()
+	clear_land()
+	var bay := put_bay("parking_bay", 30, "deliveries")
+	for x in range(0, Plot.SIZE.x):
+		for y in Orders.BACK:
+			put("crate", Vector2i(x, y))
+	t.ok(SideMarks.words(land.state.builds[bay], land.state, bay).contains(Parking.NO_PALLET), "")

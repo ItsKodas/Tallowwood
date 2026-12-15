@@ -6,6 +6,9 @@ extends RefCounted
 # Which neighbours a fence or a wall joins up with, as bits of a number.
 const JOINS := {Vector2i.RIGHT: 1, Vector2i.DOWN: 2, Vector2i.LEFT: 4, Vector2i.UP: 8}
 const JOINED := ["fence", "wall"]
+# A bay's packed gravel, and the cream paint of its lines.
+const BAY_GRAVEL := Color("a49684")
+const BAY_LINE := Color("ece3cf")
 # They join up with each other and the roadside. See ground.gdshader.
 const PATHS := ["gravel_path", "stone_path", "deck"]
 
@@ -66,6 +69,10 @@ static func standing(what: String, cell: Vector2i, turn: int) -> Transform3D:
 
 
 static func standing_at(build: Dictionary) -> Transform3D:
+	# A bay on the strip lies where cars stop, always with its painted edge towards the road.
+	if Parking.is_bay(build.what) and build.has("cell") and Parking.is_on_strip(build):
+		var at := Parking.drawn_middle(build)
+		return Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(at.x, 0.0, at.y))
 	var middle := Plot.middle_of(build)
 	return Transform3D(Basis(Vector3.UP, -Plot.angle_of(build)), Vector3(middle.x, 0.0, middle.y))
 
@@ -121,12 +128,26 @@ static func heap(item: String, pieces: int) -> Mesh:
 		return blocks.mesh(Blocks.vivid()))
 
 
+# Packed gravel with painted lines across both ends and along the road side, which is -x.
+static func _bay(blocks: Blocks, long: float) -> void:
+	var wide := Parking.DRAWN_WIDE
+	blocks.box(Vector3(0.0, 0.01, 0.0), Vector3(wide, 0.02, long - 0.1), BAY_GRAVEL)
+	for i in 7 * int(long):
+		var spot := Vector2(fposmod(i * 0.37, wide - 0.2) - wide / 2.0 + 0.1, fposmod(i * 0.61, long - 0.3) - long / 2.0 + 0.15)
+		blocks.box(Vector3(spot.x, 0.025, spot.y), Vector3(0.12, 0.01, 0.1), Paint.STONES[i % 3])
+	for end in [-1.0, 1.0]:
+		blocks.box(Vector3(0.0, 0.03, end * (long / 2.0 - 0.12)), Vector3(wide, 0.01, 0.1), BAY_LINE)
+	blocks.box(Vector3(-wide / 2.0 + 0.05, 0.03, 0.0), Vector3(0.1, 0.01, long - 0.24), BAY_LINE)
+
+
 static func _make(what: String, joins: int) -> Blocks:
 	var blocks := Blocks.new()
 	if Things.is_stockpile(what):
 		_stockpile(blocks, Things.BUILDS[what].only[0])
 		return blocks
 	match what:
+		"parking_bay", "long_bay":
+			_bay(blocks, Things.BUILDS[what].size.y)
 		"pallet":
 			for x in [-0.9, 0.0, 0.9]:
 				blocks.box(Vector3(x, 0.06, 0.0), Vector3(0.14, 0.12, 0.9), Paint.SLATS_SHADE)

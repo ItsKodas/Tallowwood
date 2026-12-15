@@ -27,6 +27,8 @@ const NUDGES := 0.06
 const NUDGE_SPEED := 5.0
 # How far from a seat its arrow is, on the side you sit down from.
 const SEAT_ARROW := 0.75
+# The near lane's row, where cars come from to pull into a bay on the strip.
+const ENTRY_ROW := -4
 
 var _tiles := MeshInstance3D.new()
 var _arrows: Array[MeshInstance3D] = []
@@ -69,6 +71,8 @@ func show_for(build: Dictionary, blocked: Obstacles, seconds := 0.0) -> void:
 
 # The tiles to stand on to use it, and the colour of each: {cell: color}. The map draws them flat from this too.
 static func tiles_for(build: Dictionary, blocked: Obstacles) -> Dictionary:
+	if Parking.is_bay(build.what):
+		return _bay_marks(build)
 	var is_counter: bool = build.what == "counter"
 	var front_shut := is_counter and not Dishes.has_open_front(Session.state, build)
 	var access := _counter_marks(build) if is_counter else Plot.access(build)
@@ -80,6 +84,16 @@ static func tiles_for(build: Dictionary, blocked: Obstacles) -> Dictionary:
 			out[cell] = NO_ROOM
 		elif front_shut and access[cell] == Things.ANYONE:
 			out[cell] = NO_ROOM
+	return out
+
+
+# Where cars come in to a bay on the strip: the near lane beside it, green.
+static func _bay_marks(build: Dictionary) -> Dictionary:
+	var out := {}
+	if Parking.is_on_strip(build):
+		var area := Plot.area(build)
+		for x in range(area.position.x, area.end.x):
+			out[Vector2i(x, ENTRY_ROW)] = COLORS[Things.ANYONE]
 	return out
 
 
@@ -95,6 +109,8 @@ static func _counter_marks(build: Dictionary) -> Dictionary:
 # Arrows pointing in at the sides it's used from, or one pointing out of its front, or the way each seat faces:
 # [{at, way, color}], on the ground.
 static func arrows_for(build: Dictionary, state := Session.state) -> Array:
+	if Parking.is_bay(build.what):
+		return [{"at": Parking.drawn_middle(build), "way": Parking.nose(build), "color": FRONT}]
 	if Things.BUILDS[build.what].has("seats"):
 		return _seat_arrows(build, state)
 	var out := []
@@ -201,8 +217,32 @@ static func _add(tool: SurfaceTool, box: Rect2, color: Color) -> void:
 		tool.add_vertex(Vector3(spot.x, HIGH, spot.y))
 
 
-# What the colors mean, for whatever this is. "" if nobody uses it.
-static func words(build: Dictionary, state := Session.state) -> String:
+# What the colors mean, for whatever this is. "" if nobody uses it. Once there's parking, anything near the road also says how
+# many can park tonight. id is the build if it's being moved.
+static func words(build: Dictionary, state := Session.state, id := 0) -> String:
+	if Parking.is_bay(build.what):
+		return _bay_words(build, state, id)
+	var out := _words(build, state)
+	if not build.has("cell") or not state.has("builds"):
+		return out
+	var is_by_road := Plot.cells_of(build).any(func(cell: Vector2i) -> bool: return cell.y >= 0 and cell.y < Parking.BEHIND_ROWS)
+	if is_by_road and not Parking.usable(state, "car").is_empty():
+		out = ". ".join([out, Parking.count_words(state, build, id)].filter(func(one: String) -> bool: return one != ""))
+	return out
+
+
+# "Parallel. Anyone. Parks 6 (was 10)".
+static func _bay_words(build: Dictionary, state: Dictionary, id: int) -> String:
+	if not Parking.is_on_strip(build):
+		return ""
+	var out := [Parking.kind_words(build), Parking.NAMES[Parking.setting(build)]]
+	if Parking.setting(build) == "deliveries" and not Orders.has_pallet_room(state, build):
+		out.append(Parking.NO_PALLET)
+	out.append(Parking.count_words(state, build, id))
+	return ". ".join(out)
+
+
+static func _words(build: Dictionary, state: Dictionary) -> String:
 	if build.what == "counter":
 		return "Customers line up on the green, and you serve from the blue"
 	if Things.BUILDS[build.what].has("seats"):
