@@ -623,6 +623,18 @@ rrr.wwwwwww
 wwww...rrr.
 wwww....rrr
 .ww......rr""",
+	"wireless": """
+.........S.
+........S..
+.......S...
+.ttttttttt.
+.bbbbbbbbb.
+.BwwwBcwcB.
+.BbbbBoooB.
+.BwwwBcwcB.
+.BbbbBcBcB.
+.BBBBBBBBB.
+..k.....k..""",
 	"sun": """
 ....y....
 .y..y..y.

@@ -56,6 +56,10 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			for i in count:
 				var at := space.position + Vector3((i % wide + 0.5) * across.x / wide, 0.0, (i / wide + 0.5) * across.z / deep)
 				_flower(blocks, at, minf(across.y, 0.4) * luck.randf_range(0.75, 1.0), i)
+		"wireless":
+			# One to a slot, aerial down, as big as fits but no bigger than itself.
+			var fits := minf(minf(across.x / RADIO_FOLDED.x, across.y / RADIO_FOLDED.y), across.z / RADIO_FOLDED.z)
+			radio(blocks, space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5), minf(fits * 0.92, 1.0), true)
 		Things.HOE:
 			var foot := space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5)
 			var long := minf(across.y, 0.9)
@@ -70,6 +74,46 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			for i in count:
 				var cell := Vector3(i % wide, i / (wide * deep), (i / wide) % deep)
 				_lump(blocks, item, space.position + (cell + Vector3(0.5, 0.5, 0.5)) * size, size, luck, i)
+
+
+# A wireless: a walnut case, a cream speaker grille on the right as you face it, a round dial on the left and a short aerial.
+# Its feet are at foot, it's by times as big, and its front faces -z before it's turned. Folded, the aerial lies along the top.
+# DIAL is the middle of the dial's window at full size, where the light goes. RADIO_FOLDED is how big it is folded, at full size.
+const DIAL := Vector3(0.15, 0.255, -0.173)
+const RADIO_FOLDED := Vector3(0.62, 0.47, 0.36)
+const RADIO_DARK := Color("3a3533")
+# Dark walnut, like the old sets.
+const RADIO_WOOD := Color("7a5744")
+
+
+static func radio(blocks: Blocks, foot: Vector3, by := 1.0, is_folded := false, turn := Basis.IDENTITY) -> void:
+	var put := func(middle: Vector3, size: Vector3, color: Color) -> void:
+		blocks.box(foot + turn * (middle * by), size * by, color, turn)
+	# Facing out of the front.
+	var out := turn * Basis(Vector3.RIGHT, -PI / 2.0)
+	var disc := func(middle: Vector3, thick: float, radius: float, color: Color, sides: int) -> void:
+		blocks.tube(foot + turn * (middle * by), thick * by, radius * by, radius * by, color, sides, out)
+	put.call(Vector3(0.0, 0.02, 0.0), Vector3(0.54, 0.04, 0.26), RADIO_DARK)
+	put.call(Vector3(0.0, 0.22, 0.0), Vector3(0.6, 0.36, 0.3), RADIO_WOOD)
+	put.call(Vector3(0.0, 0.415, 0.0), Vector3(0.62, 0.03, 0.32), Paint.SLATS)
+	# The grille, with slats across.
+	put.call(Vector3(-0.13, 0.22, -0.155), Vector3(0.26, 0.26, 0.02), Paint.CHINA)
+	for i in 4:
+		put.call(Vector3(-0.13, 0.13 + i * 0.06, -0.166), Vector3(0.24, 0.02, 0.01), Paint.SLATS_SHADE)
+	# The dial: a dark rim, a cream face, a dark window across it for the light and a red needle.
+	disc.call(Vector3(DIAL.x, DIAL.y, -0.15), 0.015, 0.1, RADIO_DARK, 10)
+	disc.call(Vector3(DIAL.x, DIAL.y, -0.15), 0.02, 0.082, Paint.CUT_WOOD.lightened(0.3), 10)
+	put.call(DIAL, Vector3(0.14, 0.045, 0.006), RADIO_DARK)
+	put.call(Vector3(DIAL.x + 0.01, DIAL.y, -0.181), Vector3(0.014, 0.1, 0.004), Paint.BLANKET)
+	# Two knobs under it.
+	for x in [0.09, 0.21]:
+		disc.call(Vector3(x, 0.095, -0.15), 0.03, 0.026, RADIO_DARK, 8)
+	if is_folded:
+		blocks.tube(foot + turn * (Vector3(-0.2, 0.445, 0.1) * by), 0.4 * by, 0.018 * by, 0.018 * by, Paint.STEEL, 5, turn * Basis(Vector3.BACK, -PI / 2.0))
+	else:
+		var lean := turn * Basis(Vector3.BACK, -0.35)
+		blocks.tube(foot + turn * (Vector3(0.2, 0.43, 0.08) * by), 0.22 * by, 0.02 * by, 0.014 * by, Paint.STEEL, 5, lean)
+		blocks.box(foot + turn * (Vector3(0.2, 0.43, 0.08) * by) + lean * (Vector3.UP * 0.225 * by), Vector3.ONE * 0.035 * by, Paint.STEEL, lean)
 
 
 # A stockpile, where each piece stands for a few of them. It fills up from the ground.

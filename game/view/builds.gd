@@ -115,6 +115,11 @@ func change(id: int) -> void:
 		_join_up_around(build)
 	var one: Dictionary = _drawn[id]
 	one.build = build
+	# A radio's dial is lit while it plays.
+	if one.has("dial"):
+		var dial: MeshInstance3D = one.dial
+		var is_on: bool = RadioDial.fields(build).is_on
+		dial.visible = is_on and build.left <= 0
 	if before.has("slots") and before.slots != build.get("slots"):
 		_say_moved(before.slots, build)
 	if before.is_empty() or before.left != build.left:
@@ -355,6 +360,11 @@ func _make(build: Dictionary) -> Dictionary:
 		out.frog.position = Vector3(-0.3, 0.08, -0.2)
 		out.frog.visible = false
 		node.add_child(out.frog)
+	if build.what == "wireless":
+		out.dial = MeshInstance3D.new()
+		out.dial.mesh = BuildLook.dial_light()
+		out.dial.visible = false
+		node.add_child(out.dial)
 	if build.what == "bbq":
 		out.smoke = Sparks.smoke(0.2)
 		out.smoke.position = Vector3.UP * 0.72

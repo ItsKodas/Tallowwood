@@ -54,6 +54,7 @@ static func handful(item: String, count: int) -> Mesh:
 const BOTTOM := -0.1
 const BACK := -0.13
 const MOST_HELD := 6
+const HELD_RADIO := 0.5
 
 
 static func _make_handful(item: String, count: int) -> Mesh:
@@ -85,6 +86,11 @@ static func _make_handful(item: String, count: int) -> Mesh:
 		"flowers":
 			piece = Vector3(0.07, 0.24, 0.07)
 			is_one_row = true
+		"wireless":
+			# Held out front, half size, aerial down.
+			piece = GoodsLook.RADIO_FOLDED * HELD_RADIO
+			most = 1
+			many = 1
 		"pumpkins", "pineapples", "lettuces":
 			piece = Vector3(0.19, 0.17, 0.19)
 			most = 2
@@ -112,6 +118,8 @@ static func _make_handful(item: String, count: int) -> Mesh:
 					blocks.box(at, piece - Vector3(0.012, 0.012, 0.012), Paint.BRICKS[(number + row) % 3])
 				"glass":
 					blocks.box(at, piece - Vector3(0.0, 0.0, 0.012), GoodsLook.GLASS if number % 2 == 0 else GoodsLook.GLASS.darkened(0.18))
+				"wireless":
+					GoodsLook.radio(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_RADIO, true, Basis(Vector3.UP, PI))
 				"flowers":
 					GoodsLook._flower(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.03 * (number % 2)), piece.y * luck.randf_range(0.8, 1.0), number)
 				_:

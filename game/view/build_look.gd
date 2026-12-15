@@ -55,6 +55,17 @@ static func frog() -> Mesh:
 		return blocks.mesh())
 
 
+# The thin light across a radio's dial while it plays, shining whatever the light. See GoodsLook.radio().
+const DIAL_LIGHT := Color("ffa63d")
+
+
+static func dial_light() -> Mesh:
+	return Blocks.keep("dial light", func():
+		var blocks := Blocks.new()
+		blocks.box(GoodsLook.DIAL + Vector3(0.0, 0.0, -0.002), Vector3(0.144, 0.05, 0.008), DIAL_LIGHT)
+		return blocks.mesh(Blocks.bright()))
+
+
 static func mesh(what: String, joins := 0) -> Mesh:
 	return Blocks.keep("build %s %d" % [what, joins], func(): return _make(what, joins).mesh())
 
@@ -328,6 +339,8 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.tube(Vector3(0.0, 0.26, 0.0), 0.015, 0.19, 0.19, Paint.CUT_WOOD, 8)
 			blocks.tube(Vector3(0.0, 0.275, 0.0), 0.008, 0.1, 0.1, Paint.BARK.lightened(0.15), 8)
 			blocks.tube(Vector3(0.0, 0.283, 0.0), 0.006, 0.06, 0.06, Paint.CUT_WOOD, 8)
+		"wireless":
+			GoodsLook.radio(blocks, Vector3.ZERO)
 		"planter":
 			blocks.box(Vector3(0.0, 0.18, 0.0), Vector3(0.9, 0.36, 0.6), Paint.SLATS_SHADE)
 			blocks.box(Vector3(0.0, 0.36, 0.0), Vector3(0.8, 0.04, 0.5), Paint.TIMBER_SHADE)
