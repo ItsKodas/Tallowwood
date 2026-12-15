@@ -10,7 +10,7 @@ one you've got.
   a plan on the map to clear it. Building, moving and taking things down still need you there.
 - The left and right arrows turn the camera a quarter turn, and it stays turned next time. The arrows don't walk any more.
   WASD does.
-- Plans can be placed from any distance.
+- Plans made from the map can be any distance away.
 - New land starts with a ute dropping you off beside the highway, and then you name the place.
 - Saves are called what your place is called. Rename or delete them from Load, and see who you are in each one.
 - Each save keeps its own character, instead of taking on whoever you made last. Friends who come back look how they did.

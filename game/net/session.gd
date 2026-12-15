@@ -459,6 +459,9 @@ func _drop_strangers(seconds: float) -> void:
 # Saving.
 
 func save() -> void:
+	# A host always has a path. Without one, it'd be written beside the game as ".new".
+	if _save_path == "":
+		return
 	var what := world.saved()
 	what.merge({
 		"format": SAVE_FORMAT, "saved_at": Time.get_unix_time_from_system(), "tokens": _tokens.duplicate(), "places": _places.duplicate(true),

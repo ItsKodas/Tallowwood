@@ -576,3 +576,17 @@ func test_friends_hear_what_its_called(t):
 	sam.name_place("Dusty's")
 	run(0.5)
 	t.eq(jo.state.place_name, "Dusty's", "")
+
+
+# A host always has somewhere to save. Without one, nothing is written, not even beside the game.
+func test_no_save_without_a_place_for_it(t):
+	var sam := pc("Sam")
+	var land := Homestead.start(7)
+	land.arrive("Sam", Looks.clean({"name": "Sam"}))
+	sam.world = land
+	sam.state = land.state
+	sam.me = "Sam"
+	sam.save()
+	sam.leave()
+	for path in [Saves.NEW, "res://" + Saves.NEW, sam.folder + Saves.NEW]:
+		t.ok(not FileAccess.file_exists(path), "nothing at %s" % path)

@@ -162,3 +162,53 @@ func test_finding_a_plan_on_the_map(t):
 	t.eq(MapView.plan_at(state, Vector2(30.5, 30.5)), {}, "nothing")
 	t.ok(MapView.is_on_something(state, Vector2(10.4, 10.5)), "a plan is something")
 	t.ok(not MapView.is_on_something(state, Vector2(30.5, 30.5)), "grass isn't")
+
+
+# From the map, whatever's placed is only ever a plan: in reach or not, and with what it takes or without.
+func test_from_the_map_it_is_always_a_plan(t):
+	var land := Homestead.start(7)
+	land.arrive("Sam", Looks.clean({"name": "Sam"}))
+	for cell in land.state.wild.keys():
+		land.change({"do": "wild", "cell": cell, "what": ""})
+	var bar: Array = land.state.people.Sam.bar.duplicate(true)
+	Bag.put(bar, "wood", 40)
+	land.set_person("Sam", {"bar": bar})
+	land.take_changes()
+	var was := [Session.state, Session.me, Session.world]
+	Session.state = land.state
+	Session.me = "Sam"
+	Session.world = land
+	var asked := []
+	var hear := func(action, _why): asked.append(action)
+	Session.answered.connect(hear)
+	var folks := Folks.new()
+	land.stand("Sam", folks.spot)
+	var parts := [PixelScreen.new(), WildLand.new(), Houses.new()]
+	var hands := Hands.new(folks, parts[0], parts[1], parts[2])
+	var under := [folks.spot + Vector2(2.5, 0.5)]
+	hands.ground_under = func(_pointer: Vector2) -> Vector2: return under[0]
+	hands.pick_hammer()
+	hands.start_placing("crate")
+	hands.step(0.1, Vector2.ZERO, true)
+	t.ok(hands.why_not() == "" and not hands.would_plan(), "in the world, in reach and with the wood, it'd be built")
+	hands.is_on_map = true
+	for spot in [under[0], Vector2(40.5, 30.5)]:
+		under[0] = spot
+		hands.start_placing("crate")
+		hands.step(0.1, Vector2.ZERO, true)
+		t.ok(hands.would_plan(), "a plan at %s" % spot)
+		t.eq(hands.why_not(), "", "nothing against it at %s" % spot)
+		hands.press(true)
+		hands.step(0.1, Vector2.ZERO, true)
+		hands.press(false)
+	t.eq(asked, ["want", "want"], "only ever asked for plans")
+	t.eq([land.state.wanted.size(), land.state.builds.size()], [2, 0], "two plans and nothing built")
+	t.eq(Homestead.has_of(land.state, "Sam", folks.spot, "wood"), 40, "nothing spent")
+	Session.answered.disconnect(hear)
+	hands.free()
+	folks.free()
+	for part in parts:
+		part.free()
+	Session.state = was[0]
+	Session.me = was[1]
+	Session.world = was[2]

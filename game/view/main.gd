@@ -1105,6 +1105,9 @@ func _hear_map_key(event: InputEventKey) -> void:
 		KEY_SHIFT:
 			if hands.can_tilt():
 				hands.toggle_grid()
+		# Taking down, and roofs and using things, need me there.
+		KEY_X, KEY_F:
+			hands.walk_over()
 		_:
 			var number: int = event.physical_keycode - KEY_1
 			if number >= 0 and number < Things.BAR:
