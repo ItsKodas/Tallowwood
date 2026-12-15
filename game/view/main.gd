@@ -142,7 +142,7 @@ func _ready() -> void:
 	hud.slot_dragged.connect(func(from, to): Session.ask("shift", {"from": from, "to": to}))
 	hud.sleep_pressed.connect(sleep)
 	hud.hammer_clicked.connect(toggle_menu)
-	hud.pages_pressed.connect(toggle_pages)
+	hud.pages_pressed.connect(toggle_phone)
 	hud.shape_picked.connect(hands.pick_shape)
 	empty()
 	if reads_command_line:
@@ -378,8 +378,11 @@ func _on_changed(change: Dictionary) -> void:
 			if change.by == Session.me:
 				_float_goods(change.gives, Vector2(change.cell) + Vector2.ONE * 0.5)
 		"ordered":
+			var business: Dictionary = Pages.BUSINESSES[change.from]
 			if change.by != Session.me:
-				around.news.say("%s ordered from %s for $%d" % [change.by, Pages.BUSINESSES[change.from].name, change.paid], 5.0)
+				around.news.say("%s ordered from %s for $%d" % [change.by, business.name, change.paid], 5.0)
+			else:
+				around.news.say("%s: %s" % [business.short, business.righto], 5.0)
 		"called_off":
 			around.news.say("The order from %s is off. $%d came back" % [Pages.BUSINESSES[change.from].name, change.paid], 5.0)
 		"knocked":
@@ -644,12 +647,15 @@ func _pick_post() -> void:
 		_sounds.play("tick")
 
 
-func toggle_pages() -> void:
-	if panel is PagesPanel:
+# P opens it where I left it. app opens it at that app, or goes to it if it's open.
+func toggle_phone(app := "") -> void:
+	if panel is PhonePanel and app != "" and panel.app != app:
+		panel.show_app(app)
+	elif panel is PhonePanel:
 		close_panel()
 	elif not folks.is_asleep():
 		hands.stop()
-		_open(PagesPanel.new())
+		_open(PhonePanel.new(app if app != "" else PhonePanel.last_app))
 
 
 func toggle_menu() -> void:
@@ -785,8 +791,10 @@ func _place_panel() -> void:
 	if panel == null:
 		hud.make_way(0.0)
 		return
-	panel.reset_size()
 	var room := Vector2(size.x, hud.top_of_bar())
+	if panel is PhonePanel:
+		panel.room = room - Vector2.ONE * Hud.MARGIN
+	panel.reset_size()
 	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO)
 	hud.make_way(panel.size.x + Hud.GAP if panel is BuildMenu else 0.0)
 	if panel is BuildMenu:
@@ -798,7 +806,7 @@ func _place_panel() -> void:
 		if panel is RoofPanel and Plot.far_from(folks.spot, Rect2i(panel.at, Vector2i.ONE)) > Homestead.BUILD_REACH * 2.0:
 			close_panel()
 		return
-	if panel is PagesPanel:
+	if panel is PhonePanel:
 		return
 	# Asking about a bed stops once it's gone or I've walked off.
 	if panel is SleepPanel:
@@ -1080,7 +1088,7 @@ func _hear_key(event: InputEventKey) -> void:
 		KEY_M:
 			toggle_map()
 		KEY_P:
-			toggle_pages()
+			toggle_phone()
 		KEY_X:
 			toggle_taking_down()
 		KEY_Z:

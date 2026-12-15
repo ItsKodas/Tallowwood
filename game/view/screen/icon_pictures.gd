@@ -239,6 +239,42 @@ oooYoooYooY
 ....YyY....
 .....b.....
 ....b.b....""",
+	"phone": """
+...........
+...kkkkk...
+..kSSSSSk..
+..kSuuuSk..
+..kSuuuSk..
+..kSuuuSk..
+..kSuuuSk..
+..kSSSSSk..
+..kSSwSSk..
+..kSSSSSk..
+...kkkkk...""",
+	"shop": """
+...........
+rwrwrwrwrwr
+rwrwrwrwrwr
+.RRRRRRRRR.
+.ttttttttt.
+.tuutttBBt.
+.tuutttBBt.
+.ttttttBBt.
+.ttttttBBt.
+.BBBBBBBBB.
+...........""",
+	"contacts": """
+...........
+.SSSSSSSSS.
+.SwwwwwwwS.
+.SwwBBBwwS.
+.SwwpppwwS.
+.SwwpppwwS.
+.SwwwpwwwS.
+.SwuuuuuwS.
+.SuuuuuuuS.
+.SSSSSSSSS.
+...........""",
 	"book": """
 .yyyyyyyyy.
 YyyyyyyyyyY
