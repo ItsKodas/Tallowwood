@@ -1120,7 +1120,7 @@ static func is_clear_to(spot: Vector2, rect: Rect2i, around: Obstacles) -> bool:
 	return [spot.clamp(inside.position, inside.end), Plot.middle(rect)].any(func(to): return Edges.is_clear(spot, to, around.edges))
 
 
-# Who may park in a bay. Anyone who's here can change it, and later the phone will ask the same.
+# Who may park in a bay. Anyone who's here can change it, from the bay's panel.
 func set_parking(name: String, id: int, parks: String) -> String:
 	if not state.builds.has(id) or not Parking.is_bay(state.builds[id].what) or not parks in Parking.SETTINGS:
 		return NONSENSE
