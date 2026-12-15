@@ -414,9 +414,10 @@ func test_game_music_follows_the_track(t):
 	t.eq(heard.sound.stream.resource_path, Music.TRACKS[Music.NIGHT].file, "now the night track")
 	t.ok(heard.sound.playing and absf(heard.sound.get_playback_position() - 12.0) < 0.1, "where the night track is: %.2f" % heard.sound.get_playback_position())
 	# Knocked out of step (say a slow frame held its start up), it's put back, but not straight after it was started.
-	heard.sound.play(30.0)
+	var knocked := night.get_playback_position() + 0.3
+	heard.sound.play(knocked)
 	radios.step(STEP, NEAR)
-	t.ok(absf(heard.sound.get_playback_position() - 30.0) < 0.1, "left alone just after it started")
+	t.ok(absf(heard.sound.get_playback_position() - knocked) < 0.05, "left alone just after it started")
 	await tree.create_timer(Radios.STEP_AGAIN_MSEC / 1000.0 + 0.1).timeout
 	radios.step(STEP, NEAR)
 	t.ok(absf(heard.sound.get_playback_position() - night.get_playback_position()) < 0.1, "back in step: %.2f" % heard.sound.get_playback_position())
@@ -430,6 +431,35 @@ func test_game_music_follows_the_track(t):
 	radios.step(STEP, NEAR)
 	t.ok(heard.sound.playing and heard.sound.get_playback_position() < 0.1, "from the start again with it")
 	t.eq(made.size(), 0, "nothing streamed")
+	_finish(radios, made, was)
+	music.free()
+
+
+# At a loop point one of the two has jumped back to the loop offset a moment before the other, so for a moment they read
+# far apart. The radio is left to wrap by itself, not restarted.
+func test_game_music_left_alone_at_the_loop(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var music := Music.new()
+	tree.root.add_child(music)
+	music.play("day")
+	var day := _voice(music, "day")
+	var length := day.stream.get_length()
+	var loop_offset: float = Music.TRACKS["day"].loop_offset
+	day.play(length - 0.5)
+	var was := _with({1: radio("game")})
+	var made := []
+	var radios: Radios = await _radios(tree, made, music)
+	radios.step(STEP, NEAR)
+	var heard: Radios.Heard = radios._players[1]
+	t.ok(absf(heard.sound.get_playback_position() - (length - 0.5)) < 0.1, "near the end with the music")
+	await tree.create_timer(Radios.STEP_AGAIN_MSEC / 1000.0 + 0.1).timeout
+	# The music has wrapped; the radio is a few milliseconds from doing the same.
+	day.play(loop_offset + 0.002)
+	heard.sound.play(length - 0.004)
+	var stepped: int = heard.stepped_at
+	radios.step(STEP, NEAR)
+	t.eq(heard.stepped_at, stepped, "not put back in step")
+	t.ok(heard.sound.get_playback_position() > length - 0.1, "still at the end, to wrap by itself: %.3f" % heard.sound.get_playback_position())
 	_finish(radios, made, was)
 	music.free()
 

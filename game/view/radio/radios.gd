@@ -21,6 +21,9 @@ const STATIC_SECONDS := 1.5
 # (msec). A radio's player only starts on the next physics step, so a slow frame can leave it a little behind.
 const IN_STEP := 0.04
 const STEP_AGAIN_MSEC := 1000
+# Further apart than this is a loop point, where one has jumped back to the loop offset a moment before the other: it is
+# left to wrap by itself.
+const AT_THE_LOOP := 1.0
 # The small speaker: bass and treble cut, a little soft distortion, a squeeze, and a ceiling. Tuned by ear.
 const HIGH_PASS_HZ := 300.0
 const LOW_PASS_HZ := 4000.0
@@ -424,9 +427,11 @@ func _play_track(radio: Heard) -> void:
 	elif not radio.sound.playing:
 		radio.sound.play(at)
 		radio.stepped_at = now
-	elif absf(radio.sound.get_playback_position() - at) > IN_STEP and now - radio.stepped_at >= STEP_AGAIN_MSEC:
-		radio.sound.play(at)
-		radio.stepped_at = now
+	else:
+		var apart := absf(radio.sound.get_playback_position() - at)
+		if apart > IN_STEP and apart < AT_THE_LOOP and now - radio.stepped_at >= STEP_AGAIN_MSEC:
+			radio.sound.play(at)
+			radio.stepped_at = now
 
 
 # Lets go of the stream or track, and goes quiet.
