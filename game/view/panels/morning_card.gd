@@ -47,6 +47,8 @@ static func notes(report: Dictionary) -> Array:
 		out.append("%d wanted to, but there was nowhere left to park." % report.no_space)
 	if report.no_way > 0:
 		out.append("%d couldn't get to the storage. Clear its green side, or turn it around." % report.no_way)
+	if report.get("drove_on", 0) > 0:
+		out.append("%d hungry %s drove on because the counter was too busy." % [report.drove_on, "driver" if report.drove_on == 1 else "drivers"])
 	if report.get("wages", 0) > 0:
 		out.append("Wages came to $%d." % report.wages)
 	for line in report.get("staff_left", []):

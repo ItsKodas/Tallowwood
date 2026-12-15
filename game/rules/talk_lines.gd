@@ -137,7 +137,7 @@ const TOPICS := [
 			{"mood": "sad", "says": "What happened to it?", "then": [
 				{"who": "them", "mood": "sad", "says": "Motorway opened. The traffic went over the hill overnight. Like turning off a tap."},
 				{"who": "them", "mood": "plain", "says": "The boss hung on two years. Then the pumps came out and the sign came down."},
-				{"who": "them", "mood": "happy", "says": "So when I saw a new sign on this road, I told Bev to pull over. Had to see it."},
+				{"who": "them", "mood": "happy", "says": "So when I saw a new sign on this road, I told Gwen to pull over. Had to see it."},
 				{"who": "me", "choices": [
 					{"mood": "happy", "says": "I'm glad you did.", "then": [
 						{"who": "them", "mood": "happy", "says": "Me too. Keep it going, {me}. This road's been quiet long enough."},
@@ -431,7 +431,7 @@ const REMARKS := [
 	{"id": "r_company", "when": {"night": true}, "says": "Nice to see a face. The radio's been my only company since Gin Gin.", "mood": "sad"},
 	{"id": "r_morning_tired", "when": {"hour": [5, 9]}, "says": "Is it too early to be this tired?", "mood": "unsure"},
 	{"id": "r_up_early", "when": {"kind": ["ute"], "hour": [4, 8]}, "says": "You're up early. Or late. I can't tell anymore.", "mood": "thinking"},
-	{"id": "r_three_oclock", "when": {"hour": [14, 16]}, "says": "Three o'clock. That time of day I'd swap the car for a nap.", "mood": "unsure"},
+	{"id": "r_three_oclock", "when": {"hour": [15, 16]}, "says": "Three o'clock. That time of day I'd swap the car for a nap.", "mood": "unsure"},
 	{"id": "r_orange", "when": {"hour": [17, 19]}, "says": "Love this time of day. Everything goes orange for a bit.", "mood": "happy"},
 	{"id": "r_slow_songs", "when": {"hour": [20, 23]}, "says": "Getting late. The radio's down to slow songs and ads for tyres.", "mood": "plain"},
 	{"id": "r_fire_phone", "when": {"night": true, "has": ["campfire"]}, "says": "Funny. Ten minutes by a fire and I haven't looked at my phone once.", "mood": "thinking"},
@@ -491,7 +491,7 @@ const AGAIN := [
 	{"id": "a_servo", "after": "t_story_servo", "lines": [
 		{"who": "them", "mood": "happy", "says": "Brought something this time. A photo of the old servo. Look, that's me in the terrible shorts."},
 		{"who": "me", "mood": "laugh", "says": "Those are terrible shorts."},
-		{"who": "them", "mood": "laugh", "says": "Bev says the shorts should've been burned years ago."},
+		{"who": "them", "mood": "laugh", "says": "Gwen says the shorts should've been burned years ago."},
 		{"who": "them", "mood": "thinking", "says": "Look at that queue, though. Right out to the road. You could have that one day."},
 		{"who": "me", "choices": [
 			{"mood": "happy", "says": "We'll get there.", "then": [
@@ -536,7 +536,7 @@ const AGAIN := [
 				{"who": "them", "mood": "plain", "says": "Didn't. The neighbour likes the company. Big Red lives over there now."},
 			]},
 			{"mood": "cheeky", "says": "Sounds like Big Red's winning.", "then": [
-				{"who": "them", "mood": "unsure", "says": "Big Red's always winning. I'm just the bloke with the bucket."},
+				{"who": "them", "mood": "unsure", "says": "Big Red's always winning. I'm just the one with the bucket."},
 			]},
 		]},
 	]},

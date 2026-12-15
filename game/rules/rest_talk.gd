@@ -20,8 +20,10 @@ const REMARKS_WITHIN := 3.5
 const REMARKS_EVERY := 150.0
 # A traveller with more to tell may be back another day, in the same car.
 const COMES_BACK := 0.3
-const TALKING := "Someone's already talking to them."
-const NOT_SITTING := "They're not sitting down."
+const TALKING := "Someone's already having a chat."
+const NOT_SITTING := "Nobody's sitting there."
+# A chat nobody's carrying on ends after this long, so the visitor can go.
+const LONGEST_CHAT := 180.0
 const THEM := "them"
 
 

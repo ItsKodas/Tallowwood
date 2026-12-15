@@ -9,7 +9,7 @@ extends RefCounted
 # paid. state.applicant is whoever's waiting by the Help Wanted sign: {id, name, sign}, or nothing.
 
 const MOST := 2
-const WAGE := 8
+const WAGE := 6
 const LONGEST := 8
 const JOBS := ["counter", "prep"]
 const POSTS := {"counter": "counter", "prep": "prep_table"}
@@ -21,8 +21,9 @@ const APPLIES_EVERY := Vector2(60.0, 150.0)
 const APPLIES_FROM := Vector2(7.0, 18.0)
 # A little slower than any of us at the counter.
 const SERVES_AFTER := 2.5
-# They make more when the fridge has fewer than this of something on the menu.
-const LOW := 3
+# They make more when the fridge has less than half a lot of something on the menu, and not after the last meal.
+const LOW := 0.5
+const MAKES_UNTIL := 19.0
 const LOOKS_WITHIN := 14.0
 const WALK := 2.1
 
@@ -130,6 +131,8 @@ func _go_home(walker: Dictionary) -> void:
 	_put_back(walker)
 	walker.doing = "home"
 	var cars := home.traffic.vehicles.filter(func(one): return one.get("staff", "") == walker.name and one.doing == Traffic.PARKED)
+	for car in cars:
+		car.passes = true
 	if cars.is_empty():
 		walker.doing = "gone"
 		return
@@ -193,7 +196,7 @@ func _is_player_at(one: Dictionary, post: Dictionary) -> bool:
 		var at := home.spot_of(name)
 		if one.job == "counter" and Dishes.is_behind(post, at):
 			return true
-		if one.job == "prep" and Plot.far_from(at, Plot.area(post)) < Dishes.STAYS_WITHIN - 0.4:
+		if one.job == "prep" and home.state.get("prepping", {}).get(name, {}).get("id", 0) == one.post:
 			return true
 	return false
 
@@ -307,7 +310,7 @@ func _put_back(walker: Dictionary) -> void:
 func _prep(walker: Dictionary, id: int, table: Dictionary) -> void:
 	var home := _home()
 	walker.wait = 1.0
-	if home.state.get("prepping", {}).has(walker.name):
+	if home.state.get("prepping", {}).has(walker.name) or home.state.hour >= MAKES_UNTIL:
 		return
 	var dish := wanted_dish(home, walker.name, table)
 	if dish != "":
@@ -331,7 +334,7 @@ static func wanted_dish(home: Homestead, name: String, table: Dictionary) -> Str
 	var pockets := Pockets.new(home, name, 0, Plot.middle_of(table))
 	for dish in menu:
 		var recipe: Dictionary = Dishes.RECIPES[dish]
-		if have[dish] < LOW and Kitchen.fridge_room(state, table, dish) >= recipe.gives and recipe.takes.keys().all(func(item): return pockets.count(item) >= recipe.takes[item]):
+		if have[dish] < recipe.gives * LOW and Kitchen.fridge_room(state, table, dish) >= recipe.gives and recipe.takes.keys().all(func(item): return pockets.count(item) >= recipe.takes[item]):
 			return dish
 	return ""
 
@@ -440,7 +443,7 @@ func _name_for(wanted: String) -> String:
 	var state := _home().state
 	var name := wanted
 	var i := 2
-	while state.people.has(name) or state.get("staff", {}).has(name):
+	while state.people.has(name) or state.get("staff", {}).has(name) or state.get("prepping", {}).has(name):
 		name = "%s %d" % [wanted, i]
 		i += 1
 	return name

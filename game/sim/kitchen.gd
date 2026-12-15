@@ -52,8 +52,12 @@ func prep(name: String, id: int, dish: String) -> String:
 	var off := "" if is_staff else home.why_not_reach(name, table)
 	if off != "":
 		return off
-	if state.get("prepping", {}).values().any(func(job): return job.id == id) and not state.get("prepping", {}).get(name, {}).get("id", 0) == id:
-		return SOMEONE_THERE
+	for other in state.get("prepping", {}).keys():
+		if other != name and state.prepping[other].id == id:
+			# Staff make way for us.
+			if is_staff or not state.get("staff", {}).has(other):
+				return SOMEONE_THERE
+			_stop(other, "")
 	var recipe: Dictionary = Dishes.RECIPES[dish]
 	var pockets := Pockets.new(home, name, 0, Plot.middle_of(table))
 	if not recipe.takes.keys().all(func(item): return pockets.count(item) >= recipe.takes[item]):
@@ -80,7 +84,10 @@ func _finish(name: String, job: Dictionary) -> void:
 	var table: Dictionary = home.state.builds[job.id]
 	var recipe: Dictionary = Dishes.RECIPES[job.dish]
 	var pockets := Pockets.new(home, name, 0, Plot.middle_of(table))
-	if not pockets.take(recipe.takes) or fridge_room(home.state, table, job.dish) < recipe.gives:
+	if not pockets.take(recipe.takes):
+		_stop(name, Dishes.RAN_OUT)
+		return
+	if fridge_room(home.state, table, job.dish) < recipe.gives:
 		_stop(name, Dishes.NO_FRIDGE)
 		return
 	pockets.keep()
@@ -92,7 +99,7 @@ func _finish(name: String, job: Dictionary) -> void:
 		if left == 0:
 			break
 	home.change({"do": "prepping", "name": name, "job": {}, "why": ""})
-	home.change({"do": "made_dish", "by": name, "id": job.id, "dish": job.dish, "many": recipe.gives})
+	home.change({"do": "made_dish", "by": name, "id": job.id, "dish": job.dish, "many": recipe.gives, "at": Plot.middle_of(table)})
 
 
 # The fridges a table puts what it makes in, nearest first.
@@ -206,10 +213,6 @@ func spoil() -> int:
 			home.set_build(id, {"slots": slots})
 		if build.get("ticket") != null:
 			home.set_build(id, {"ticket": null})
-	for walker in home.staff.walkers:
-		if Dishes.is_dish(walker.carries):
-			thrown += 1
-			walker.carries = ""
 	for name in home.state.people:
 		var plates: Array = home.state.people[name].get("plates", [])
 		if not plates.is_empty():

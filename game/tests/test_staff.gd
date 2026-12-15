@@ -136,10 +136,10 @@ func test_wages_at_the_end_of_the_day(t):
 	var name := hired()
 	land.state.staff[name].worked = 3.0
 	land.change({"do": "money", "money": 100})
-	t.eq(land.staff.pay(), {"paid": 24, "left": []}, "")
-	t.eq(land.state.money, 76, "")
+	t.eq(land.staff.pay(), {"paid": 3 * Staff.WAGE, "left": []}, "")
+	t.eq(land.state.money, 100 - 3 * Staff.WAGE, "")
 	land.state.staff[name].worked = 3.0
-	land.change({"do": "money", "money": 10})
+	land.change({"do": "money", "money": 3 * Staff.WAGE - 1})
 	t.eq(land.staff.pay().left.size(), 1, "can't pay, so they go")
 	t.eq(land.state.get("staff", {}), {}, "")
 
@@ -162,3 +162,60 @@ func test_let_go(t):
 	t.eq(land.state.get("staff", {}), {}, "")
 	drive_all(30.0)
 	t.eq(land.staff.walkers.size(), 0, "")
+
+
+func test_turned_down_they_go_and_dont_come_back(t):
+	kitchen()
+	sign_up()
+	var app := applicant()
+	var shopper := land.traffic.shopper(app.id)
+	shopper.wait = 0.0
+	drive_all(60.0)
+	t.eq(land.state.get("applicant", {}), {}, "gave up waiting")
+	land.staff._until_applicant = 1e9
+	drive_all(60.0)
+	t.ok(land.traffic.shopper(app.id).is_empty(), "and didn't come back")
+
+
+func test_hired_car_stops_applying(t):
+	kitchen()
+	sign_up()
+	hired()
+	t.ok(not land.traffic.vehicles.any(func(one): return one.has("applying")), "")
+
+
+func test_we_take_over_the_prep_table(t):
+	kitchen()
+	sign_up()
+	var name := hired()
+	land.request(SAM, "staff_set", {"name": name, "fields": {"job": "prep", "post": table}})
+	land._spots[SAM] = Vector2(30.0, 3.0)
+	var crate := put("crate", Vector2i(19, 9))
+	land.set_build(crate, {"slots": [{"item": "lettuces", "count": 8}, {"item": "tomatoes", "count": 8}, {"item": "radishes", "count": 8}, null]})
+	for i in 60:
+		drive_all(0.5)
+		if land.state.prepping.has(name):
+			break
+	t.ok(land.state.prepping.has(name), "they're making some")
+	land._spots[SAM] = Vector2(21.0, 8.6)
+	t.eq(land.request(SAM, "prep", {"id": table, "dish": "garden_salad"}), "", "we come first")
+	t.ok(not land.state.prepping.has(name), "")
+
+
+func test_no_bell_while_staff_serve(t):
+	kitchen()
+	sign_up()
+	hired()
+	land._spots[SAM] = Vector2(30.0, 3.0)
+	drive_all(20.0)
+	land.traffic.add_hungry(["garden_salad", "fruit_cup"])
+	drive_all(60.0)
+	t.ok(not land._changes.any(func(one): return one.do == "bell"), "")
+
+
+func test_a_reload_clears_the_counter(t):
+	kitchen()
+	land.set_build(counter, {"ticket": {"id": 5, "dish": "garden_salad"}, "waiting": 2, "served_by": SAM})
+	var save := land.saved()
+	land = Homestead.new(save.state, save.today)
+	t.eq([land.state.builds[counter].get("ticket"), land.state.builds[counter].get("waiting", 0)], [null, 0], "")

@@ -476,6 +476,9 @@ func _bedtime(player: String, place: Vector2, seconds: float) -> bool:
 			spot = up
 			facing = out_to
 		_sliding[player] = {"at": going.at, "facing": going.facing}
+		# Back to bed already, while they were getting out.
+		if Session.state.people[player].asleep:
+			change.call_deferred(player)
 		return false
 	return true
 
@@ -564,7 +567,7 @@ func _walk(seconds: float) -> void:
 
 func _remove(player: String) -> void:
 	_people[player].queue_free()
-	for list in [_people, _walks, _looks, _sliding]:
+	for list in [_people, _walks, _looks, _sliding, _bedding]:
 		list.erase(player)
 
 

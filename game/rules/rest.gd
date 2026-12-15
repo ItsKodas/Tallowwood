@@ -155,7 +155,7 @@ const PRAISE := {
 const PRAISE_BY := {
 	"campfire": ["{by} built the fire? Tell {by} it's a beauty.", "Good fire. Thank {by} for me."],
 	"lantern": ["{by} put the lanterns up? Good thinking."],
-	"string_lights": ["{by} hung those lights? Tell {by} they're lovely."],
+	"string_lights": ["{by} hung those lights? Tell {by} the lights are lovely."],
 	"planter": ["{by} planted those flowers? Green thumbs."],
 	"birdbath": ["{by} made the birdbath? The birds say thanks."],
 	"pond": ["{by} dug that pond? Worth every shovel."],

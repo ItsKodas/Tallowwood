@@ -80,7 +80,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_up = move_toward(_up, 1.0, delta / RISES_IN)
-	_idle = _idle + delta if _choices.visible else 0.0
+	# Nobody's clicked for a while, whatever's on.
+	_idle += delta
 	if waits_for > 0.0 and _idle > waits_for:
 		_idle = -INF
 		finished.emit()
@@ -173,6 +174,7 @@ func _write(text: String, letters: int, at: Vector2, width: float) -> void:
 
 # Finishes what's being said, or goes on to what's next.
 func go_on() -> void:
+	_idle = 0.0
 	if _is_writing():
 		_shown = _line.says.length()
 		_last_letters = int(_shown)
@@ -212,6 +214,7 @@ func line_now() -> Dictionary:
 
 
 func _pick(choice: Dictionary) -> void:
+	_idle = 0.0
 	if choice.has("does"):
 		chose.emit(choice.does)
 	_left = [{"who": Chats.ME, "mood": choice.mood, "says": choice.says}] + choice.then + _left

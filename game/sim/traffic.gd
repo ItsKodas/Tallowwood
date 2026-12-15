@@ -181,6 +181,8 @@ func take_on(one: Dictionary, name: String) -> void:
 	for car in vehicles:
 		if car.id == one.id:
 			car.staff = name
+			car.erase("applying")
+			car.passes = true
 	shoppers = shoppers.filter(func(other): return other.doing != "gone")
 
 
@@ -241,9 +243,10 @@ func _think_about_eating(vehicle: Dictionary) -> void:
 			continue
 		vehicle.hungry_for = id
 		var parked := vehicles.filter(func(one): return one.has("hungry_for") and one.doing != DRIVING).size()
-		if parked >= Dishes.MOST_PARKED or _in_queue(id).size() >= Dishes.QUEUE:
+		if parked >= roundi(Dishes.MOST_PARKED * _home().more_hands()) or _in_queue(id).size() >= Dishes.QUEUE:
 			vehicle.erase("hungry_for")
 			vehicle.hungry = []
+			_home().today.drove_on = _home().today.get("drove_on", 0) + 1
 			return
 		var spots := spots_for(vehicle, at)
 		if spots.is_empty():
@@ -318,7 +321,8 @@ func _queues(seconds: float) -> void:
 				continue
 			front.ordered = wanted[_luck.randi() % wanted.size()]
 			home.set_build(counter, {"ticket": {"id": front.id, "dish": front.ordered}, "served_by": ""})
-			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and Dishes.is_behind(build, home.spot_of(one)))
+			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and Dishes.is_behind(build, home.spot_of(one))) \
+				or home.staff.walkers.any(func(one): return Dishes.is_behind(build, one.at))
 			if not is_served:
 				home.change({"do": "bell", "id": counter, "at": Plot.middle_of(build)})
 
@@ -328,7 +332,7 @@ func _give_up(shopper: Dictionary, words: String) -> void:
 	if home.state.builds.has(shopper.get("counter", 0)):
 		var ticket: Variant = home.state.builds[shopper.counter].get("ticket")
 		if ticket != null and ticket.id == shopper.id:
-			home.set_build(shopper.counter, {"ticket": null})
+			home.set_build(shopper.counter, {"ticket": null, "served_by": ""})
 	shopper.erase("counter")
 	if words != "":
 		home.change({"do": "says", "id": shopper.id, "words": words})
@@ -390,17 +394,18 @@ func chat(name: String, id: int) -> String:
 	var tells_story: bool = shopper.get("story", false) and home.today.get("stories", 0) < RestTalk.STORIES_A_DAY
 	var kind: String = _car_of(shopper).kind
 	var regular: Dictionary = home.state.get("regulars", {}).get(id, {})
-	var said := {} if regular.is_empty() or regular.day >= home.state.day else RestTalk.again(home.state, shopper.at, kind, id, name, regular.topic, _luck)
+	# Only to whoever heard the first part.
+	var said := {} if regular.is_empty() or regular.day >= home.state.day or not name in regular.get("heard_by", [name]) else RestTalk.again(home.state, shopper.at, kind, id, name, regular.topic, _luck)
 	var is_back := not said.is_empty()
 	if not is_back:
 		said = RestTalk.chat(home.state, shopper.at, kind, id, name, heard, tells_story, _luck)
 	if said.is_story:
 		home.today.stories = home.today.get("stories", 0) + 1
 	shopper.chatting = name
-	# They don't leave while someone's talking to them.
-	shopper.wait = maxf(shopper.wait, 1e6)
+	# They don't leave while someone's talking to them, for a good while anyway.
+	shopper.wait = maxf(shopper.wait, RestTalk.LONGEST_CHAT)
 	home.change({"do": "chat", "by": name, "id": id, "lines": said.lines, "topic": said.topic, "near": near, "is_back": is_back,
-		"regular": {"topic": said.topic, "day": home.state.day, "kind": kind} if not is_back and RestTalk.goes_on(said.topic) else {}})
+		"regular": {"topic": said.topic, "day": home.state.day, "kind": kind, "heard_by": near} if not is_back and RestTalk.goes_on(said.topic) else {}})
 	return ""
 
 
@@ -732,6 +737,8 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 		"back":
 			shopper.doing = "gone"
 			_car_of(shopper).doing = LEAVING
+			# Once is enough, so they don't pull in again further along.
+			_car_of(shopper).passes = true
 
 
 # Someone who's sitting, or on the way to a seat, whose seat has gone or been taken by one of us.
@@ -842,6 +849,9 @@ func _get_up(shopper: Dictionary) -> void:
 	var state := _home().state
 	shopper.seat = {}
 	shopper.doing = "up"
+	# They've eaten it.
+	if shopper.get("eats", false):
+		shopper.carries = ""
 	shopper.at = seat.front
 	_seats_changed()
 	var is_good := Rest.score(state, seat.at, state.hour) >= Rest.GOOD
@@ -887,7 +897,7 @@ func _donate(at: Vector2) -> void:
 func _make_room() -> void:
 	var longest: Dictionary = {}
 	for one in shoppers:
-		if one.rests and one.doing == "sitting" and (longest.is_empty() or one.sat > longest.sat):
+		if one.rests and one.doing == "sitting" and one.get("chatting", "") == "" and (longest.is_empty() or one.sat > longest.sat):
 			longest = one
 	if not longest.is_empty():
 		longest.wait = 0.0
@@ -926,6 +936,11 @@ func has_moved(id: int) -> void:
 	for shopper in shoppers:
 		if shopper.doing == "in" and shopper.from == id:
 			_look_again(shopper)
+		# On the way to a seat that's moved: somewhere else, or home.
+		elif shopper.doing == "to_seat" and shopper.seat.get("id", 0) == id:
+			shopper.seat = {}
+			if not _find_seat(shopper):
+				_head_back(shopper)
 
 
 # Something's been built across the way. Round it, if they can still get there.

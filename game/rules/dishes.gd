@@ -23,14 +23,15 @@ const MENU_WITHIN := 4.0
 const PATIENCE := 90.0
 const PATIENCE_BACK := 25.0
 const PATIENCE_SEAT := 30.0
-const EATS_FOR := Vector2(50.0, 70.0)
+const EATS_FOR := Vector2(30.0, 45.0)
 # Hungry drivers at once, so the sign's customers still find room.
-const MOST_PARKED := 3
+const MOST_PARKED := 4
 # Each wants this many of the dishes, and stops if any's on the menu.
 const WANTS := 2
 # How near the prep table someone has to stay.
-const STAYS_WITHIN := 1.6
+const STAYS_WITHIN := Homestead.REACH + Homestead.REACH_SLACK
 
+const RAN_OUT := "Something it needs was used up."
 const NO_FRIDGE := "Nowhere to keep it. Put a fridge near the table, with room in it."
 const MOVED_AWAY := "You walked away from the table."
 const NOT_ON_MENU := "Nobody wants that today."

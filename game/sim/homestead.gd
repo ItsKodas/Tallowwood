@@ -128,6 +128,12 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# Visitors don't last past a save.
 	state.visitors_on = {}
 	state.rest_open = false
+	# Nor do customers, whoever was applying for work, or a lot half made.
+	state.applicant = {}
+	state.prepping = {}
+	for build in state.builds.values():
+		for field in ["ticket", "waiting", "served_by"]:
+			build.erase(field)
 	# Stockpiles from before they started out private.
 	for build in state.builds.values():
 		if Things.BUILDS.has(build.what) and Things.is_stockpile(build.what) and not build.has("is_private"):
@@ -416,6 +422,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			# A line of a chat, for friends nearby to see.
 			if not _are(args, {"id": TYPE_INT, "words": TYPE_STRING, "is_me": TYPE_BOOL}):
 				return NONSENSE
+			if traffic.shopper(args.id).get("chatting", "") != name:
+				return ""
 			change({"do": "chat_line", "by": name, "id": args.id, "words": args.words.left(200), "is_me": args.is_me})
 			return ""
 		"private":
@@ -977,6 +985,8 @@ func _make_private(name: String, id: int, is_private: bool) -> String:
 	var off := why_not_reach(name, state.builds[id])
 	if off != "":
 		return off
+	if is_private and traffic.shoppers.any(func(one): return one.get("chatting", "") != "" and one.get("seat", {}).get("id", 0) == id):
+		return RestTalk.TALKING
 	set_build(id, {"is_private": is_private})
 	return ""
 

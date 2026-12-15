@@ -144,7 +144,7 @@ func test_a_chat_by_the_fire(t):
 	t.ok(not "{me}" in str(lines) and not "{name}" in str(lines), "names all put in")
 	t.ok(lines.all(func(line): return line.who in [Chats.ME, RestTalk.name_of(one.id)]), "it's the two of us")
 	t.eq(land.request(JO, "chat", {"id": one.id}), RestTalk.TALKING, "one at a time")
-	t.ok(one.wait > 1000.0, "they don't leave mid-chat")
+	t.ok(one.wait >= RestTalk.LONGEST_CHAT, "they stay for the chat")
 	t.eq(land.state.heard.get(JO, []), [heard[0].topic], "Jo was listening")
 	land.request(SAM, "chat_over", {"id": one.id})
 	t.ok(one.wait < 30.0 and one.chatting == "", "and then they finish up")

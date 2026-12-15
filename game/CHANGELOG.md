@@ -83,8 +83,8 @@ one you've got.
   hire them if you like. Two can work here at once.
 - Staff serve at a counter, fetching plates from the fridge, or make whatever's running low on the menu at a prep table,
   a bit slower than you. They step aside when one of you comes over. Click the sign to change their job, show them where,
-  set their hours, or let them go. They're paid $8 an hour from the shared money at the end of the day, and leave if
-  there isn't enough.
+  set their hours, or let them go. They're paid $6 an hour from the shared money at the end of the day, and leave if
+  there isn't enough. The morning card says what wages came to, and how many hungry drivers drove on when it was busy.
 - The morning card says when travellers liked what someone built.
 - A donation box, for visitors who liked their stop. Click it to empty it, and read any notes.
 - A barbecue and a birdbath to build. Press G by a seat to keep it just for us.
