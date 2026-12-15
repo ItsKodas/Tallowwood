@@ -104,6 +104,57 @@ func test_reader_gives_up_when_told(t):
 	server.stop()
 
 
+# The head and the start of the body can come in one read of 16 KB or more (a whole TLS record, as the ABC's server
+# sends), and the head must still be found in it.
+func test_reader_takes_a_big_first_read(t):
+	var server := TCPServer.new()
+	t.eq(server.listen(0, "127.0.0.1"), OK, "listening")
+	var port := server.get_local_port()
+	var body := PackedByteArray()
+	body.resize(40000)
+	for i in body.size():
+		body[i] = i % 251
+	var reader := HttpReader.new()
+	var result := {"code": -1, "body": PackedByteArray()}
+	var thread := Thread.new()
+	thread.start(func() -> void:
+		result.code = reader.open("http://127.0.0.1:%d/piece.ts" % port, Time.get_ticks_msec() + 5000)
+		var got := PackedByteArray()
+		while result.code == OK and not reader.is_done():
+			got.append_array(reader.read(16384))
+		result.body = got)
+	var started := Time.get_ticks_msec()
+	var peer: StreamPeerTCP = null
+	var asked := PackedByteArray()
+	while Time.get_ticks_msec() - started < 3000:
+		if peer == null and server.is_connection_available():
+			peer = server.take_connection()
+		if peer != null:
+			peer.poll()
+			var waiting := peer.get_available_bytes()
+			if waiting > 0:
+				var part: Array = peer.get_partial_data(waiting)
+				var bytes: PackedByteArray = part[1]
+				asked.append_array(bytes)
+			if asked.get_string_from_ascii().contains("\r\n\r\n"):
+				# The whole answer in one write, so the reader's first read is a full 16 KB.
+				var head := "HTTP/1.0 200 OK\r\nContent-Length: %d\r\n\r\n" % body.size()
+				peer.put_data(head.to_ascii_buffer() + body)
+				break
+		OS.delay_msec(5)
+	OS.delay_msec(200)
+	if peer != null:
+		peer.disconnect_from_host()
+	thread.wait_to_finish()
+	t.eq(result.code, OK, "opened")
+	t.eq(reader.headers.get("content-length", ""), str(body.size()), "head read")
+	var got: PackedByteArray = result.body
+	t.eq(got.size(), body.size(), "the whole body")
+	t.ok(got == body, "the same bytes")
+	reader.close()
+	server.stop()
+
+
 func test_mp3_cut(t):
 	var header := PackedByteArray([0xFF, 0xFB, 0x90, 0x00])
 	var frame := header.duplicate()

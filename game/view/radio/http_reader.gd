@@ -200,12 +200,13 @@ func _lookup(host: String, is_stopping: Callable) -> String:
 func _read_head(is_stopping: Callable) -> Dictionary:
 	var got := PackedByteArray()
 	_done = false
-	while got.size() < MAX_HEAD:
+	while true:
+		# Looked for before the size limit: one read can bring the head and the body's start, up to MAX_HEAD bytes.
 		var end := _find_end(got)
 		if end >= 0:
 			_held = got.slice(end + 4)
 			return parse_head(got.slice(0, end + 2).get_string_from_ascii())
-		if _out_of_time(is_stopping):
+		if got.size() >= MAX_HEAD or _out_of_time(is_stopping):
 			break
 		var more := _available(MAX_HEAD - got.size())
 		got.append_array(more)
