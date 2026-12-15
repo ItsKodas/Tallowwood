@@ -145,7 +145,7 @@ one you've got.
 - The calm dusk song plays right to its end, instead of looping off the beat.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.
 - Parking, in the build menu. Lay parking bays and long bays beside the road, and drivers take the smallest free bay that's
-  theirs, nearest what they came for, instead of stopping wherever. Long bays keep room for caravans and semis.
+  for them, nearest what they came for, instead of stopping wherever. Customers leave the bays beside a delivery bay free. Long bays keep room for caravans and semis.
 - Click a bay to choose who parks there: anyone, big rigs (long bays only), deliveries or nobody. Delivery trucks use a
   delivery bay and drop the pallet beside it.
 - Once you have a bay, drivers only stop by the road elsewhere when the bays are full, and never right in front of

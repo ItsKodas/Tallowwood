@@ -25,8 +25,8 @@ const STRAIGHT_OUT := 0.5
 # Into and out of a parking bay it's slower and tighter than anywhere along the road, so a car fits beside the next bay's.
 # The sharpest it turns stays under 35 degrees. See test_parking.gd.
 const BAY_ROLLS_ON := 0.8
-const BAY_TURNS_IN := 5.0
-const BAY_TURNS_OUT := 5.4
+const BAY_TURNS_IN := 4.8
+const BAY_TURNS_OUT := 5.3
 # With bays they could use, drivers make up their mind about stopping this far before the land starts, so they can reach a
 # bay at the far end.
 const DECIDES_BEFORE := 14.0
@@ -151,7 +151,7 @@ func _think_about_work(vehicle: Dictionary) -> void:
 		return
 	if not _can_decide(vehicle, at):
 		return
-	var places := places_for(vehicle, Vector2(at, 0.0))
+	var places := places_for(vehicle, Vector2(at, 0.0), at)
 	if places.is_empty():
 		vehicle.passes = true
 		return
@@ -254,7 +254,7 @@ func _think_about_eating(vehicle: Dictionary) -> void:
 			vehicle.hungry = []
 			_home().today.drove_on = _home().today.get("drove_on", 0) + 1
 			return
-		var places := places_for(vehicle, Plot.middle_of(state.builds[id]))
+		var places := places_for(vehicle, Plot.middle_of(state.builds[id]), at)
 		if places.is_empty():
 			vehicle.erase("hungry_for")
 			_home().today.no_space += 1
@@ -523,13 +523,13 @@ func _think_about_a_bay(vehicle: Dictionary, by: float) -> void:
 		return
 	var orders := _home().orders
 	var room := orders.room()
-	var places := places_for(vehicle, Vector2(by, 0.0))
+	var places := places_for(vehicle, Vector2(by, 0.0), by)
 	var bay_had_no_room := false
 	for place: Dictionary in places:
 		if not orders.place_by(place.spot, room).is_empty():
 			_pull_in(vehicle, place, {"wait": UNLOADS.x})
 			return
-		bay_had_no_room = bay_had_no_room or place.bay != 0
+		bay_had_no_room = bay_had_no_room or place.bay != 0 and Parking.setting(_home().state.builds[place.bay]) == "deliveries"
 	var why := Orders.NO_ROOM_BY_BAY if bay_had_no_room else Orders.NO_PARKING if places.is_empty() else Orders.NO_ROOM_FOR_IT
 	orders.put_off(vehicle.order, why)
 	vehicle.erase("order")
@@ -655,7 +655,7 @@ func _think_about_stopping(vehicle: Dictionary) -> void:
 	vehicle.wants = []
 	if wanted.is_empty():
 		return
-	var places := places_for(vehicle, _target(wanted, sign))
+	var places := places_for(vehicle, _target(wanted, sign), sign)
 	if not places.is_empty():
 		_pull_in(vehicle, places[0], {"wants": wanted})
 		return
@@ -674,25 +674,26 @@ func _can_decide(vehicle: Dictionary, at: float) -> bool:
 	return vehicle.x < Plot.SIZE.x + DECIDES_BEFORE and not Parking.usable(_home().state, vehicle.kind).is_empty()
 
 
-# Where it could stop, best first, as {spot, bay}, with bay 0 for the strip. near is what it came for. With bays it could use,
-# the free ones come first, smallest and then nearest, and then only places on the strip with nothing built behind. With none,
-# the strip as it's always been.
-func places_for(vehicle: Dictionary, near: Vector2) -> Array:
+# Where it could stop, best first, as {spot, bay}, with bay 0 for the strip. near is what it came for, and the strip is tried
+# round by, as it always has been. With bays it could use, the free ones come first, smallest and then nearest what it came
+# for, and then only places on the strip with nothing built behind. Nobody but a delivery truck takes a bay that would leave a
+# free delivery bay too tight for the truck.
+func places_for(vehicle: Dictionary, near: Vector2, by: float) -> Array:
 	var state := _home().state
 	var bays := Parking.usable(state, vehicle.kind)
 	if bays.is_empty():
-		return spots_for(vehicle, near.x).map(func(spot: float) -> Dictionary: return {"spot": spot, "bay": 0})
+		return spots_for(vehicle, by).map(func(spot: float) -> Dictionary: return {"spot": spot, "bay": 0})
 	var free := []
 	for id in bays:
 		var bay: Dictionary = state.builds[id]
 		var spot := Parking.spot_of(bay)
 		if is_parked_in(id) or vehicle.x - spot <= maxf(12.0, BAY_ROLLS_ON + BAY_TURNS_IN):
 			continue
-		if vehicles.all(func(other: Dictionary) -> bool: return _leaves_room(other, vehicle, spot, true)):
+		if vehicles.all(func(other: Dictionary) -> bool: return _leaves_room(other, vehicle, spot, true)) and not Parking.shuts_out_deliveries(state, vehicle.kind, spot, vehicles):
 			free.append([Parking._order(bay, vehicle.kind) + [Vector2(spot, Plot.LAYBY).distance_to(near)], {"spot": spot, "bay": id}])
 	free.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var out := free.map(func(one: Array) -> Dictionary: return one[1])
-	for spot: float in spots_for(vehicle, near.x):
+	for spot: float in spots_for(vehicle, by):
 		if Parking.is_clear_behind(state, spot, vehicle.kind):
 			out.append({"spot": spot, "bay": 0})
 	return out
@@ -703,14 +704,18 @@ func _pull_in(vehicle: Dictionary, place: Dictionary, extra := {}) -> void:
 	vehicle.merge(extra, true)
 
 
-# What someone who wants these came for: the storage that has the first of them, or else the sign.
+# What someone who wants these came for: the storage nearest the sign that has the first of them, or else the sign.
 func _target(wanted: Array, sign: float) -> Vector2:
 	var state := _home().state
 	var offer := Homestead.on_offer(state)
 	for item in wanted:
-		var ids: Array = offer.get(item, [])
-		if not ids.is_empty():
-			return Plot.middle_of(state.builds[ids[0]])
+		var out: Variant = null
+		for id: int in offer.get(item, []):
+			var at := Plot.middle_of(state.builds[id])
+			if out == null or absf(at.x - sign) < absf((out as Vector2).x - sign):
+				out = at
+		if out != null:
+			return out
 	return Vector2(sign, 0.0)
 
 
@@ -720,6 +725,9 @@ func spots_for(vehicle: Dictionary, by: float) -> Array:
 	var last := []
 	for aside in SPOTS:
 		var spot := clampf(by + aside, 4.0, Plot.SIZE.x - 4.0)
+		# Nobody stops over a bay, even one that isn't theirs.
+		if vehicle.kind != "ambulance" and Parking.is_over_a_bay(_home().state, spot, vehicle.kind):
+			continue
 		if not (spot in out or spot in last) and vehicle.x - spot > maxf(12.0, ROLLS_ON[vehicle.kind] + TURNS_IN[vehicle.kind]) and vehicles.all(func(other): return _leaves_room(other, vehicle, spot)):
 			(last if _has_someone_in_it(vehicle.kind, spot) else out).append(spot)
 	return out + last
@@ -747,7 +755,8 @@ static func _leaves_room(other: Dictionary, vehicle: Dictionary, spot: float, in
 	if spot < other.spot:
 		# And I have to get in past them.
 		needs = maxf(needs, rolls_on(vehicle.kind, in_bay) + turns_in(vehicle.kind, in_bay) * CLEAR_AFTER)
-	return between >= needs
+	# A hair under, so two bays end to end aren't lost to rounding.
+	return between >= needs - 0.001
 
 
 # The middle of the nearest painted sign that's ahead and close enough to read, or any sign at all, or null.
@@ -916,7 +925,9 @@ func _think_about_resting(vehicle: Dictionary) -> void:
 	if vehicles.filter(func(one): return one.get("is_resting", false) and one.doing != DRIVING).size() >= most:
 		return
 	var seats := _free_good_seats()
-	var places := places_for(vehicle, Vector2(sign, 0.0) if seats.is_empty() else seats[0].at)
+	# The good seat nearest the sign is what they'll head for.
+	seats.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absf(a.at.x - sign) < absf(b.at.x - sign))
+	var places := places_for(vehicle, Vector2(sign, 0.0) if seats.is_empty() else seats[0].at, sign)
 	# Only with room left for someone else.
 	if places.size() < 2:
 		return

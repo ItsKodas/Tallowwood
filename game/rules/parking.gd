@@ -124,29 +124,56 @@ static func kind_words(_build: Dictionary) -> String:
 # Whether a car that found the bays full could stop on the strip here: nothing built just behind it, and no bay under it.
 # Ground like paths doesn't count, and neither do loose goods.
 static func is_clear_behind(state: Dictionary, x: float, kind: String) -> bool:
+	if is_over_a_bay(state, x, kind):
+		return false
 	var half: float = Traffic.LENGTHS[kind] / 2.0
 	for build: Dictionary in state.builds.values():
 		var what: String = build.what
 		var group: String = Things.BUILDS[what].in
-		if is_bay(what):
-			var area := Plot.area(build)
-			if is_on_strip(build) and area.position.x < x + half and area.end.x > x - half:
-				return false
-		elif group != "Ground" and not Things.is_loose(what):
+		if not is_bay(what) and group != "Ground" and not Things.is_loose(what):
 			for cell in Plot.cells_of(build):
 				if cell.y >= 0 and cell.y < BEHIND_ROWS and cell.x + 1 > x - half and cell.x < x + half:
 					return false
 	return true
 
 
-# How many cars can park tonight: one in each bay a car can use, and then as many on the strip as traffic would really fit,
-# round the sign, keeping to the overflow rule once there are bays.
+# Whether stopping on the strip here would put it over a bay, whoever the bay is for.
+static func is_over_a_bay(state: Dictionary, x: float, kind: String) -> bool:
+	var half: float = Traffic.LENGTHS[kind] / 2.0
+	for build: Dictionary in state.builds.values():
+		if is_bay(build.what) and build.has("cell") and is_on_strip(build):
+			var area := Plot.area(build)
+			if area.position.x < x + half and area.end.x > x - half:
+				return true
+	return false
+
+
+# Whether parking this at spot would leave a free delivery bay too tight for the truck to get in or out. parked is everyone
+# stopped already, as traffic has them.
+static func shuts_out_deliveries(state: Dictionary, kind: String, spot: float, parked: Array) -> bool:
+	if kind == "truck":
+		return false
+	var here := {"kind": kind, "doing": Traffic.PARKED, "spot": spot, "bay": 1}
+	var truck := {"kind": "truck"}
+	for id in usable(state, "truck"):
+		var bay: Dictionary = state.builds[id]
+		if setting(bay) != "deliveries" or parked.any(func(one: Dictionary) -> bool: return one.get("bay", 0) == id):
+			continue
+		if not Traffic._leaves_room(here, truck, spot_of(bay), true):
+			return true
+	return false
+
+
+# How many cars can park tonight: one in each bay a car could really get into, with the ones before it parked, and then as
+# many on the strip as traffic would really fit, round the sign, keeping to the overflow rule once there are bays.
 static func capacity(state: Dictionary) -> int:
 	var bays := usable(state, "car")
+	var car := {"kind": "car"}
 	var parked: Array[Dictionary] = []
 	for id in bays:
-		parked.append({"kind": "car", "doing": Traffic.PARKED, "spot": spot_of(state.builds[id]), "bay": id})
-	var car := {"kind": "car"}
+		var spot := spot_of(state.builds[id])
+		if parked.all(func(other: Dictionary) -> bool: return Traffic._leaves_room(other, car, spot, true)) and not shuts_out_deliveries(state, "car", spot, parked):
+			parked.append({"kind": "car", "doing": Traffic.PARKED, "spot": spot, "bay": id})
 	var by := _sign_x(state)
 	var tried := []
 	for aside: float in Traffic.SPOTS:
@@ -154,7 +181,7 @@ static func capacity(state: Dictionary) -> int:
 		if spot in tried:
 			continue
 		tried.append(spot)
-		if not bays.is_empty() and not is_clear_behind(state, spot, "car"):
+		if is_over_a_bay(state, spot, "car") or not bays.is_empty() and not is_clear_behind(state, spot, "car"):
 			continue
 		if parked.all(func(other: Dictionary) -> bool: return Traffic._leaves_room(other, car, spot)):
 			parked.append({"kind": "car", "doing": Traffic.PARKED, "spot": spot, "bay": 0})

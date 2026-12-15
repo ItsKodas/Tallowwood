@@ -428,3 +428,53 @@ func test_a_delivery_bay_says_when_theres_no_room(t):
 		for y in Orders.BACK:
 			put("crate", Vector2i(x, y))
 	t.ok(SideMarks.words(land.state.builds[bay], land.state, bay).contains(Parking.NO_PALLET), "")
+
+
+# From the final review.
+
+func test_with_no_bays_cars_still_stop_by_the_sign(t):
+	start()
+	clear_land()
+	land.traffic._until_next = [1e9, 1e9]
+	var crate := put("crate", Vector2i(30, 3))
+	land.set_build(crate, {"slots": [{"item": "wood", "count": 20}, null, null, null]})
+	var sign := put("sign", Vector2i(21, 1), 0, {"sells": ["wood"]})
+	var by: float = Plot.middle(Plot.area(land.state.builds[sign])).x
+	var car := land.traffic.add(true, "car", ["wood"])
+	until_parked(car)
+	t.ok(absf(car.spot - by) < absf(car.spot - 30.5), "by the sign at %.1f, not the crate: %.1f" % [by, car.spot])
+
+
+func test_nobody_parks_over_a_closed_bay(t):
+	open_up(["wood"], {"wood": 50})
+	var closed := put_bay("parking_bay", 17, "closed")
+	var area := Rect2(Plot.area(land.state.builds[closed]))
+	for kind in ["car", "semi", "car"]:
+		var one := land.traffic.add(true, kind, ["wood"])
+		until_parked(one)
+		var half: float = Traffic.LENGTHS[kind] / 2.0
+		t.ok(one.spot + half <= area.position.x or one.spot - half >= area.end.x, "the %s kept off it: %.1f" % [kind, one.spot])
+
+
+func test_utes_park_side_by_side(t):
+	open_up(["wood"], {"wood": 200})
+	for x in [10, 17, 24, 31]:
+		put_bay("parking_bay", x)
+	var most := 0
+	for i in 8:
+		land.traffic.add(true, "ute", ["wood"])
+		for step in 40:
+			land.traffic.step(0.05)
+			most = maxi(most, land.traffic.vehicles.filter(func(one): return one.bay != 0 and one.doing == Traffic.PARKED).size())
+	t.ok(most >= 3, "%d utes in bays at once" % most)
+
+
+func test_customers_leave_room_for_the_delivery_truck(t):
+	open_up(["wood"], {"wood": 50})
+	var deliveries := put_bay("parking_bay", 24, "deliveries")
+	var beside := put_bay("parking_bay", 31)
+	var car := land.traffic.add(true, "car", ["wood"])
+	until_parked(car)
+	t.ok(car.bay != beside, "not in the bay that would shut the truck out")
+	var truck := {"id": 99, "kind": "truck", "x": 60.0, "way": -1, "doing": Traffic.DRIVING}
+	t.ok(land.traffic.places_for(truck, Vector2(27.5, 0.0), 27.5).any(func(one): return one.bay == deliveries), "the delivery bay's still free for it")

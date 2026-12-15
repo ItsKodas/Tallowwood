@@ -6,7 +6,7 @@ extends ChunkyPanel
 signal closed
 
 const WIDTH := 420.0
-const ABOUT := "Drivers take the smallest free bay that's theirs, nearest what they came for. With every bay full, they stop by the road where nothing's built close behind."
+const ABOUT := "Each driver takes the smallest free bay that fits, nearest what's wanted. With every bay full, drivers stop by the road where nothing's built close behind."
 
 var id: int
 var _rows := {}
