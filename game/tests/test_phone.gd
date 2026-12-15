@@ -314,8 +314,45 @@ func test_no_they_or_them(t):
 	var said := [Phone.FULL, Phone.ONE_A_DAY, Phone.NOT_TALKING, Phone.NOT_A_CONTACT, Phone.NOBODY_PICKS_UP, Phone.CLOSED, Phone.HERE, Phone.ON_THE_WAY,
 		Phone.SAID_NO, Phone.RANG, Phone.NO_SIGN, Phone.AT_THE_SIGN, Phone.WORKS_HERE, Phone.ASK, Phone.GIVES, Phone.BYE, ContactsApp.EMPTY, ContactsApp.ABOUT,
 		BusinessApp.NOBODY, BusinessApp.WAGES]
-	for answer in ["yes", "no"]:
+	for answer in ["yes", "later", "no", "work"]:
 		said.append_array(Phone.call_lines(answer, DEB).map(func(line): return line.get("says", "")))
 	var bad := RegEx.create_from_string("(?i)\\b(he|she|him|her|his|hers|they|them|their|theirs|they're|they'll|they've)\\b")
 	for words in said:
 		t.ok(bad.search(words) == null, "no he, she, they or them in: " + words)
+
+
+# The dusk rush is for travellers. Someone rung then comes after it, and says so.
+func test_a_yes_comes_after_the_rush(t):
+	for i in 20:
+		with_numbers()
+		land.state.hour = 17.0
+		land.phone.says_yes = 1.0
+		land.phone._luck.seed = i
+		t.eq(land.request(SAM, "ring", {"id": DEB}), "", "")
+		var due: float = land.state.phone.coming[DEB]
+		t.ok(due >= Pages.now(land.state) and fposmod(due, 24.0) >= Traffic.BUSY.y, "after the rush: %s" % fposmod(due, 24.0))
+		t.eq(calls()[0].lines, Phone.call_lines("later", DEB), "and says so")
+	with_numbers()
+	land.state.hour = 10.0
+	land.phone.says_yes = 1.0
+	land.request(SAM, "ring", {"id": DEB})
+	t.ok(fposmod(land.state.phone.coming[DEB], 24.0) < 12.0, "in the morning, within two hours as before")
+
+
+# Someone rung only sits down if there's still a good seat left for a traveller.
+func test_rung_leave_a_seat_free(t):
+	sat_visitor()
+	build(SAM, "bench", Vector2i(24, 5))
+	var free: Array = land.traffic._free_good_seats()
+	t.ok(free.size() >= 2, "room to try: %d" % free.size())
+	for i in free.size() - 1:
+		land.state.people[SAM if i == 0 else JO].seat = free[i]
+	if free.size() > 3:
+		for seat in free.slice(2, free.size() - 1):
+			land.traffic.shoppers.append({"id": -1, "seat": seat, "doing": "sitting"})
+	t.eq(land.traffic._free_good_seats().size(), 1, "one left")
+	var near := Vector2(26.5, 3.5)
+	var rung := {"id": 9001, "at": near, "rung": true, "seat": {}, "way": [], "doing": "shopping"}
+	var passing := {"id": 9002, "at": near, "seat": {}, "way": [], "doing": "shopping"}
+	t.ok(not land.traffic._find_seat(rung), "not the last seat for someone rung")
+	t.ok(land.traffic._find_seat(passing), "but a traveller can have it")

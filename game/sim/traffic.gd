@@ -858,7 +858,11 @@ func _free_good_seats() -> Array:
 func _find_seat(shopper: Dictionary) -> bool:
 	var state := _home().state
 	var blocked := _home().in_the_way()
-	var seats := _free_good_seats().filter(func(seat): return seat.at.distance_to(shopper.at) <= WALKS_TO_SIT)
+	var free := _free_good_seats()
+	# Someone we rang leaves the last good seat for a traveller, who might stay for a chat.
+	if shopper.get("rung", false) and free.size() < 2:
+		return false
+	var seats := free.filter(func(seat): return seat.at.distance_to(shopper.at) <= WALKS_TO_SIT)
 	var scores := {}
 	for seat in seats:
 		scores[seat] = Rest.score(state, seat.at, state.hour)

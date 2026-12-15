@@ -18,6 +18,8 @@ const NOT_A_CONTACT := "That number's not in your phone."
 # Ringing back: about two in three say yes, and they turn up within this many hours.
 const SAYS_YES := 2.0 / 3.0
 const COMES_WITHIN := Vector2(0.25, 2.0)
+# Anyone who'd come in the dusk rush comes within this many hours after it instead.
+const AFTER_THE_RUSH := 0.5
 # None of these use up the day's call.
 const NOBODY_PICKS_UP := "Nobody picks up."
 const CLOSED := "Give us a ring when you're open."
@@ -142,9 +144,10 @@ static func drop_bad(state: Dictionary) -> void:
 
 static func call_lines(answer: String, id: int) -> Array:
 	var them := RestTalk.name_of(id)
-	var asks: String = {"yes": "G'day, %s. Fancy dropping in today?", "no": "G'day, %s. Fancy dropping in today?", "work": "G'day, %s. Got some work going, if you're keen."}[answer] % them
+	var asks: String = {"yes": "G'day, %s. Fancy dropping in today?", "later": "G'day, %s. Fancy dropping in today?", "no": "G'day, %s. Fancy dropping in today?", "work": "G'day, %s. Got some work going, if you're keen."}[answer] % them
 	var says: Array = {
 		"yes": ["happy", "Yeah, I could do with a feed. See you in a bit."],
+		"later": ["happy", "Not in the rush, mate. I'll come by after eight."],
 		"no": ["plain", "Can't today, sorry. Try us another time."],
 		"work": ["happy", "Work? Too right. I'll come by the sign."],
 	}[answer]
@@ -194,10 +197,17 @@ func ring(name: String, id: int) -> String:
 	var answer := "yes" if _luck.randf() < says_yes else "no"
 	calls.rang[name] = id
 	calls.answers[id] = answer
+	var says := answer
 	if answer == "yes":
-		calls.coming[id] = Pages.now(state) + _luck.randf_range(COMES_WITHIN.x, COMES_WITHIN.y)
+		var due: float = Pages.now(state) + _luck.randf_range(COMES_WITHIN.x, COMES_WITHIN.y)
+		# The dusk rush is for travellers, so they come after it.
+		var hour := fposmod(due, 24.0)
+		if hour >= Traffic.BUSY.x and hour < Traffic.BUSY.y:
+			due += Traffic.BUSY.y - hour + _luck.randf_range(0.0, AFTER_THE_RUSH)
+			says = "later"
+		calls.coming[id] = due
 	home.change({"do": "phone", "phone": calls})
-	home.change({"do": "call", "by": name, "id": id, "lines": call_lines(answer, id)})
+	home.change({"do": "call", "by": name, "id": id, "lines": call_lines(says, id)})
 	return ""
 
 
