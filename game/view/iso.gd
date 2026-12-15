@@ -11,14 +11,31 @@ const VIEW_HEIGHT := 12.0
 const RIGHT := Vector2(-1.0, -1.0) / sqrt(2.0)
 const UP := Vector2(-1.0, 1.0) / sqrt(2.0)
 
+# Quarter turns of the camera about the vertical, 0 to 3. RIGHT and UP above are the turn 0 directions.
+static var turn := 0
 
-static func camera_basis() -> Basis:
-	return Basis.looking_at(Vector3(UP.x * cos(SLOPE), -sin(SLOPE), UP.y * cos(SLOPE)))
+
+# Which way is right and up the screen on the map, at a turn (-1 is the current one).
+static func right(at_turn := -1) -> Vector2:
+	return RIGHT.rotated(_angle(at_turn))
+
+
+static func up(at_turn := -1) -> Vector2:
+	return UP.rotated(_angle(at_turn))
+
+
+static func _angle(at_turn: int) -> float:
+	return (turn if at_turn < 0 else at_turn) * PI / 2.0
+
+
+static func camera_basis(at_turn := -1) -> Basis:
+	var ahead := up(at_turn)
+	return Basis.looking_at(Vector3(ahead.x * cos(SLOPE), -sin(SLOPE), ahead.y * cos(SLOPE)))
 
 
 # From keys or a stick, where y points down the screen, to a direction on the map.
 static func map_direction(keys: Vector2) -> Vector2:
-	return RIGHT * keys.x - UP * keys.y
+	return right() * keys.x - up() * keys.y
 
 
 # Chosen so each cell is a whole number of pixels, and straight edges look the same all the way along.

@@ -102,8 +102,8 @@ func is_hidden(spots: Array, was_hidden: bool) -> bool:
 # Whether something standing here could cover someone there.
 static func could_cover(here: Vector2, there: Vector2, aside := ASIDE) -> bool:
 	var from_them := here - there
-	var ahead := from_them.dot(-Iso.UP)
-	return ahead > -aside and ahead < REACH and absf(from_them.dot(Iso.RIGHT)) < aside
+	var ahead := from_them.dot(-Iso.up())
+	return ahead > -aside and ahead < REACH and absf(from_them.dot(Iso.right())) < aside
 
 
 # Every cell where something could cover someone there.
