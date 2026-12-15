@@ -44,12 +44,12 @@ const BROWS := {
 	"cocked": [[], [], ["BB ..", ".. BB"], ["BBB ...", "... BBB"]],
 }
 const EYES := {
-	# Two rows tall where there's room, or they look sulky.
-	"open": [["K K"], ["KW WK"], ["DD DD", "KW WK", "KW WK"], ["EEE EEE", "WKW WKW", "WKW WKW"]],
+	# Two rows tall up close, or they look sulky. Further off that's too big for the face.
+	"open": [["K K"], ["KW WK"], ["DD DD", "KW WK"], ["EEE EEE", "WKW WKW", "WKW WKW"]],
 	# The same, where the skin's so dark that plain dark ones would be lost.
-	"bright": [["W W"], ["KW WK"], ["DD DD", "KW WK", "KW WK"], ["EEE EEE", "WKW WKW", "WKW WKW"]],
-	"left": [["K K"], ["KW KW"], ["DD DD", "KW KW", "KW KW"], ["EEE EEE", "KWW KWW", "KWW KWW"]],
-	"right": [["K K"], ["WK WK"], ["DD DD", "WK WK", "WK WK"], ["EEE EEE", "WWK WWK", "WWK WWK"]],
+	"bright": [["W W"], ["KW WK"], ["DD DD", "KW WK"], ["EEE EEE", "WKW WKW", "WKW WKW"]],
+	"left": [["K K"], ["KW KW"], ["DD DD", "KW KW"], ["EEE EEE", "KWW KWW", "KWW KWW"]],
+	"right": [["K K"], ["WK WK"], ["DD DD", "WK WK"], ["EEE EEE", "WWK WWK", "WWK WWK"]],
 	"up": [["K K"], ["WK WK"], ["WK WK", "WW WW"], ["EEE EEE", "WWK WWK", "WWW WWW"]],
 	"half": [["K K"], ["KW WK"], ["EE EE", "KD DK"], ["DDD DDD", "EEE EEE", "DKW WKD"]],
 	"squint": [["K K"], ["WK KW"], [".. ..", "WK KW"], ["... ...", "EEE EEE", "WKW WKW"]],
@@ -63,7 +63,7 @@ const SWAPS := 0.05
 const MOUTHS := {
 	"plain": [[], ["l"], ["LL"], ["LLL"]],
 	# Just up at one corner, for when nothing much is happening.
-	"slight": [[], ["l"], ["..l", "LL."], ["...l", "LLL."]],
+	"slight": [[], ["l"], ["LLl"], ["...l", "LLL."]],
 	"smile": [[], ["L"], ["l..l", ".LL."], ["l...l", ".LLL."]],
 	"grin": [[], ["L"], ["L..L", ".LL."], ["L...L", ".LLL."]],
 	"tongue": [[], ["L"], ["LLT"], ["LLL", "..T"]],
