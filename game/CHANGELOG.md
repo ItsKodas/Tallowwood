@@ -161,13 +161,13 @@ one you've got.
   next. The music fades down beside a radio.
 - There's a Radio slider in the options.
 - With no internet, a radio plays static.
-- Saves from earlier versions still open. Once you've played one here, older versions can't open it.
 - Parking, in the build menu. Lay parking bays and long bays beside the road, and drivers take the smallest free bay that's
   for them, nearest what they came for, instead of stopping wherever. Customers leave the bays beside a delivery bay free. Long bays keep room for caravans and semis.
 - Click a bay to choose who parks there: anyone, big rigs (long bays only), deliveries or nobody. Delivery trucks use a
   delivery bay and drop the pallet beside it.
 - Once you have a bay, drivers only stop by the road elsewhere when the bays are full, and never right in front of
   something you've built. Placing a bay shows which way the car will face, where it pulls in from, and how many can park.
+- Saves from earlier versions still open. Once you've played one here, older versions can't open it.
 
 ## 0.2.0 (not out yet)
 
