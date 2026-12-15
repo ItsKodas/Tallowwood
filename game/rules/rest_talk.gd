@@ -18,6 +18,8 @@ const STORY_CHANCE := 0.35
 # One may speak first to someone sitting this near and doing nothing, at most this often.
 const REMARKS_WITHIN := 3.5
 const REMARKS_EVERY := 150.0
+# A traveller with more to tell may be back another day, in the same car.
+const COMES_BACK := 0.3
 const TALKING := "Someone's already talking to them."
 const NOT_SITTING := "They're not sitting down."
 const THEM := "them"
@@ -69,6 +71,22 @@ static func chat(state: Dictionary, at: Vector2, kind: String, id: int, me: Stri
 	var lines: Array = _one_of(TalkLines.OPENINGS.filter(fit), luck).lines + topic.get("lines", []) + _one_of(TalkLines.GOODBYES.filter(fit), luck).lines
 	var place: String = state.get("place_name", "")
 	return {"lines": fill(lines, {"{me}": me, "{name}": name_of(id), "{place}": place if place != "" else "this place"}, name_of(id)), "topic": topic.get("id", ""), "is_story": topic.get("story", false)}
+
+
+# Picking up where we left off with someone who's been before: {lines, topic}, or {} if there's nothing to pick up.
+static func again(state: Dictionary, at: Vector2, kind: String, id: int, me: String, after: String, luck: RandomNumberGenerator) -> Dictionary:
+	var follows := TalkLines.AGAIN.filter(func(one): return one.after == after)
+	if follows.is_empty():
+		return {}
+	var fit := func(piece: Dictionary) -> bool: return fits(piece.get("when", {}), state, at, kind)
+	var lines: Array = follows[0].lines + _one_of(TalkLines.GOODBYES.filter(fit), luck).lines
+	var place: String = state.get("place_name", "")
+	return {"lines": fill(lines, {"{me}": me, "{name}": name_of(id), "{place}": place if place != "" else "this place"}, name_of(id)), "topic": follows[0].id, "is_story": false}
+
+
+# Whether a topic has more to it next time.
+static func goes_on(topic: String) -> bool:
+	return TalkLines.AGAIN.any(func(one): return one.after == topic)
 
 
 # Something to say to someone sitting nearby, or "".

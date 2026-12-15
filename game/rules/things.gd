@@ -169,6 +169,15 @@ const BUILDS := {
 	"donation_box": {"name": "Donation box", "in": "Comforts", "cost": {"wood": 4}, "hits": 2, "size": Vector2i(1, 1),
 		"foot": Vector2(0.36, 0.36),
 		"about": "Visitors who liked their stop leave a few coins. Click it to empty it."},
+	# Two on each side, facing the table. across is how far each seat is from the middle, turned which way it faces.
+	"picnic_table": {"name": "Picnic table", "in": "Comforts", "cost": {"wood": 6}, "hits": 3, "size": Vector2i(2, 2), "foot": Vector2(1.8, 0.8),
+		"seats": [-0.45, 0.45, -0.45, 0.45], "across": [0.62, 0.62, -0.62, -0.62], "turned": [false, false, true, true], "has_back": true,
+		"about": "Seats four, two on each side. The classic."},
+	"pond": {"name": "Pond", "in": "Comforts", "cost": {"stone": 4, "gravel": 4}, "hits": 3, "size": Vector2i(2, 2), "foot": Vector2(1.7, 1.7),
+		"about": "Reeds, and frogs at night."},
+	# Only the posts are in the way, and they're at the ends, so nothing is.
+	"string_lights": {"name": "String lights", "in": "Comforts", "cost": {"wood": 2, "grass": 4}, "hits": 2, "size": Vector2i(3, 1), "foot": Vector2(0.02, 0.02),
+		"about": "A row of little lights between two posts. They glow from dusk."},
 }
 
 # What buildings are made of. Floors go on tiles and the rest on the edges of one. stops means nobody gets through it.

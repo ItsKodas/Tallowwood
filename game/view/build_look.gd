@@ -194,6 +194,31 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.0, 0.04, 0.0), Vector3(0.3, 0.08, 0.3), Paint.STONES[2])
 			blocks.lump(Vector3(0.0, 0.54, 0.0), Vector3(0.48, 0.1, 0.48), Paint.STONES[0], 8)
 			blocks.lump(Vector3(0.0, 0.59, 0.0), Vector3(0.36, 0.02, 0.36), Color("7fb0c4"), 8)
+		"picnic_table":
+			blocks.box(Vector3(0.0, 0.72, 0.0), Vector3(1.8, 0.06, 0.8), Paint.SLATS)
+			for z in [-0.62, 0.62]:
+				blocks.box(Vector3(0.0, 0.3, z), Vector3(1.8, 0.05, 0.28), Paint.SLATS_SHADE)
+			for x in [-0.7, 0.7]:
+				blocks.box(Vector3(x, 0.36, 0.0), Vector3(0.08, 0.72, 0.6), Paint.TIMBER)
+				blocks.box(Vector3(x, 0.24, 0.0), Vector3(0.08, 0.06, 1.5), Paint.TIMBER_SHADE)
+		"pond":
+			blocks.lump(Vector3(0.0, 0.03, 0.0), Vector3(1.62, 0.04, 1.5), Color("4f86a0"), 10)
+			blocks.lump(Vector3(-0.15, 0.04, 0.1), Vector3(1.1, 0.03, 0.9), Color("5f99b2"), 9)
+			for i in 12:
+				var round_it := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0) * Vector3(0.82, 1.0, 0.76)
+				blocks.lump(round_it + Vector3.UP * 0.06, Vector3(0.3, 0.14, 0.26), Paint.STONES[i % 3], 6)
+			for i in 6:
+				blocks.box(Vector3(0.48 + (i % 3) * 0.07, 0.25 + (i % 2) * 0.08, -0.4 + i * 0.04), Vector3(0.03, 0.5 + (i % 2) * 0.16, 0.03), Paint.STALK)
+			blocks.lump(Vector3(-0.3, 0.06, -0.2), Vector3(0.2, 0.02, 0.18), Color("6ea84e"), 7)
+		"string_lights":
+			for x in [-1.38, 1.38]:
+				blocks.box(Vector3(x, 1.0, 0.0), Vector3(0.1, 2.0, 0.1), Paint.TIMBER)
+			for i in 11:
+				var x := -1.3 + i * 0.26
+				var sag := 1.9 - 0.22 * (1.0 - pow(x / 1.3, 2.0))
+				blocks.box(Vector3(x, sag + 0.03, 0.0), Vector3(0.27, 0.015, 0.015), Color("2b2622"))
+				if i % 2 == 1 or i == 0:
+					blocks.lump(Vector3(x, sag - 0.05, 0.0), Vector3.ONE * 0.08, Blocks.lamp(Paint.FLOWERS[i % 4].lerp(Paint.LAMP, 0.5)), 5)
 		"donation_box":
 			# A post with a box on top and a slot, and a hand-painted sign.
 			blocks.box(Vector3(0.0, 0.4, 0.0), Vector3(0.12, 0.8, 0.12), Paint.TIMBER)

@@ -86,8 +86,17 @@ static func is_clash(one: Dictionary, other: Dictionary) -> bool:
 # Where someone sits: {at, facing}. With no back to it, they can face either way.
 static func seat(build: Dictionary, place: int, is_turned: bool) -> Dictionary:
 	var angle := angle_of(build)
-	var along: float = Things.BUILDS[build.what].seats[place]
-	return {"at": middle_of(build) + Vector2(along, 0.0).rotated(angle), "facing": wrapf(angle - PI / 2.0 + (PI if is_turned else 0.0), -PI, PI)}
+	var kind: Dictionary = Things.BUILDS[build.what]
+	var along: float = kind.seats[place]
+	var across: float = kind.across[place] if kind.has("across") else 0.0
+	if kind.has("turned"):
+		is_turned = kind.turned[place]
+	return {"at": middle_of(build) + Vector2(along, across).rotated(angle), "facing": wrapf(angle - PI / 2.0 + (PI if is_turned else 0.0), -PI, PI)}
+
+
+# Where someone stands to sit there and gets up again: in front of most seats, but behind one at a table.
+static func off_seat(build: Dictionary, seat: Dictionary, far: float) -> Vector2:
+	return seat.at + Vector2.from_angle(seat.facing) * far * (-1.0 if Things.BUILDS[build.what].has("across") else 1.0)
 
 
 static func cells(rect: Rect2i) -> Array[Vector2i]:

@@ -90,6 +90,8 @@ var _until_check := 0.0
 func _init(land: Homestead) -> void:
 	_land = weakref(land)
 	_luck.randomize()
+	# Numbered from somewhere new each time, so nobody new turns up with a face from last time. Under the ambulance crew's.
+	_next_id = 1 + _luck.randi() % 1500000
 
 
 func clear() -> void:
@@ -139,13 +141,19 @@ func chat(name: String, id: int) -> String:
 	for one in near:
 		heard.append_array(home.state.get_or_add("heard", {}).get(one, []))
 	var tells_story: bool = shopper.get("story", false) and home.today.get("stories", 0) < RestTalk.STORIES_A_DAY
-	var said := RestTalk.chat(home.state, shopper.at, _car_of(shopper).kind, id, name, heard, tells_story, _luck)
+	var kind: String = _car_of(shopper).kind
+	var regular: Dictionary = home.state.get("regulars", {}).get(id, {})
+	var said := {} if regular.is_empty() or regular.day >= home.state.day else RestTalk.again(home.state, shopper.at, kind, id, name, regular.topic, _luck)
+	var is_back := not said.is_empty()
+	if not is_back:
+		said = RestTalk.chat(home.state, shopper.at, kind, id, name, heard, tells_story, _luck)
 	if said.is_story:
 		home.today.stories = home.today.get("stories", 0) + 1
 	shopper.chatting = name
 	# They don't leave while someone's talking to them.
 	shopper.wait = maxf(shopper.wait, 1e6)
-	home.change({"do": "chat", "by": name, "id": id, "lines": said.lines, "topic": said.topic, "near": near})
+	home.change({"do": "chat", "by": name, "id": id, "lines": said.lines, "topic": said.topic, "near": near, "is_back": is_back,
+		"regular": {"topic": said.topic, "day": home.state.day, "kind": kind} if not is_back and RestTalk.goes_on(said.topic) else {}})
 	return ""
 
 
@@ -200,8 +208,22 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 		"doing": DRIVING, "spot": 0.0, "wants": wanted, "many": roundi(_luck.randi_range(2, 6) * _home().more_hands()),
 	}
 	_next_id += 1
+	if rests and _luck.randf() < RestTalk.COMES_BACK:
+		_bring_back(vehicle)
 	vehicles.append(vehicle)
 	return vehicle
+
+
+# Someone we talked to on another day, back in the same car.
+func _bring_back(vehicle: Dictionary) -> void:
+	var home := _home()
+	var regulars: Dictionary = home.state.get("regulars", {})
+	var ready := regulars.keys().filter(func(id): return regulars[id].day < home.state.day and not vehicles.any(func(one): return one.id == id))
+	if ready.is_empty():
+		return
+	var id: int = ready.pick_random()
+	vehicle.id = id
+	vehicle.kind = regulars[id].kind
 
 
 # With something that was ordered.

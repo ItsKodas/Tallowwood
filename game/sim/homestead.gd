@@ -227,6 +227,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 		"rest_open":
 			to.rest_open = change.is
 		"chat":
+			# They'll be back with more, or they've told us the rest.
+			if change.get("is_back", false):
+				to.get_or_add("regulars", {}).erase(change.id)
+			elif not change.get("regular", {}).is_empty():
+				to.get_or_add("regulars", {})[change.id] = change.regular
 			# Everyone listening has heard it now, so it doesn't come round again.
 			if change.topic != "":
 				for one in change.near:

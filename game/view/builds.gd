@@ -206,7 +206,7 @@ func _make(build: Dictionary) -> Dictionary:
 	for part in [shape, inside, stakes]:
 		node.add_child(part)
 	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "light": null, "glow": null, "fires": [], "faces": [], "says": []}
-	if build.what in ["campfire", "lantern"]:
+	if build.what in ["campfire", "lantern", "string_lights"]:
 		_add_light(out)
 	if Things.BUILDS[build.what].get("is_bed", false):
 		out.covers = MeshInstance3D.new()
@@ -221,7 +221,7 @@ func _make(build: Dictionary) -> Dictionary:
 
 func _add_light(one: Dictionary) -> void:
 	var is_fire: bool = one.build.what == "campfire"
-	var at := Vector3(0.0, 0.5, 0.0) if is_fire else Vector3(0.0, 1.45, -0.3)
+	var at := Vector3(0.0, 0.5, 0.0) if is_fire else Vector3(0.0, 1.7, 0.0) if one.build.what == "string_lights" else Vector3(0.0, 1.45, -0.3)
 	one.light = OmniLight3D.new()
 	one.light.light_color = Color("ffb060")
 	one.light.omni_range = 6.0

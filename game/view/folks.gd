@@ -28,7 +28,7 @@ const ACROSS := PI
 const FLIES := 9.0
 const HIT_AGAIN := 1.0
 # How high each is, and how far in front of its middle they sit, so their knees are past the edge and not in it.
-const SEATS := {"bench": [0.28, 0.12], "log_bench": [0.29, 0.02], "stump": [0.285, 0.06]}
+const SEATS := Rest.SITS
 # This close to a seat they sit, and they get up this far in front of it.
 const SITS_FROM := 0.5
 const IN_FRONT := 0.72
@@ -527,7 +527,7 @@ func _take_seat() -> void:
 	var seat := seat_of(Session.me)
 	_holds_on = true
 	facing = seat.facing
-	var front: Vector2 = seat.at + Vector2.from_angle(seat.facing) * IN_FRONT
+	var front: Vector2 = Plot.off_seat(Session.state.builds[Session.state.people[Session.me].seat.id], seat, IN_FRONT)
 	if Walking.is_free(front, blocked()) and Edges.is_clear(seat.at, front, blocked().edges):
 		spot = front
 

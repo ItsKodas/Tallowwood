@@ -187,3 +187,33 @@ func test_every_piece_is_written_right(t):
 func test_the_same_traveller_looks_the_same(t):
 	t.eq(RestTalk.look_of(1234), RestTalk.look_of(1234), "")
 	t.eq(RestTalk.name_of(1234), RestTalk.name_of(1234), "")
+
+
+func test_a_picnic_table_seats_two_each_side_facing_in(t):
+	start()
+	clear_land()
+	put("picnic_table", Vector2i(22, 6))
+	var seats := Rest.seats(land.state)
+	t.eq(seats.size(), 4, "")
+	var middle := Vector2(23.0, 7.0)
+	for seat in seats:
+		t.ok(Vector2.from_angle(seat.facing).dot(middle - seat.at) > 0.0, "facing the table")
+		t.ok(seat.front.distance_to(middle) > seat.at.distance_to(middle), "and they get on from behind")
+
+
+func test_someone_comes_back_with_more(t):
+	var one := sat_visitor()
+	land.state.regulars = {one.id: {"topic": "t_story_wedding", "day": land.state.day - 1, "kind": "car"}}
+	land._changes.clear()
+	t.eq(land.request(SAM, "chat", {"id": one.id}), "", "")
+	var said: Dictionary = land._changes.filter(func(change): return change.do == "chat")[0]
+	t.eq([said.topic, said.is_back], ["a_wedding", true], "picks up where we left off")
+	t.eq(land.state.regulars, {}, "and that's the end of it")
+
+
+func test_who_comes_back(t):
+	start()
+	land.state.regulars = {77: {"topic": "t_story_wedding", "day": land.state.day - 1, "kind": "caravan"}}
+	var car := {"id": 5, "kind": "car"}
+	land.traffic._bring_back(car)
+	t.eq(car, {"id": 77, "kind": "caravan"}, "same face, same car")

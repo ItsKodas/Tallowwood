@@ -91,7 +91,7 @@ static func seats(in_state: Dictionary, indoors_too := false) -> Array:
 			var seat := Plot.seat(build, place, is_turned if not kind.has("turned") else kind.turned[place])
 			var high: Array = SITS.get(build.what, [0.3, 0.0])
 			seat.at += Vector2.from_angle(seat.facing) * high[1]
-			seat.merge({"id": id, "place": place, "high": high[0], "front": seat.at + Vector2.from_angle(seat.facing) * IN_FRONT})
+			seat.merge({"id": id, "place": place, "high": high[0], "front": Plot.off_seat(build, seat, IN_FRONT)})
 			out.append(seat)
 	return out
 

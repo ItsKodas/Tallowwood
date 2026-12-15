@@ -72,6 +72,9 @@ one you've got.
 - Click a traveller who's sitting down for a chat. Friends nearby see what's said in bubbles. Every traveller has their own
   face and name, a few have a proper story, and nobody tells you the same story twice. Sit near one and they might
   say something to you first.
+- Some travellers come back another day, in the same car, to tell you how it turned out.
+- A picnic table that seats four, a pond with reeds, and string lights between two posts.
+- The morning card says when travellers liked what someone built.
 - A donation box, for visitors who liked their stop. Click it to empty it, and read any notes.
 - A barbecue and a birdbath to build. Press G by a seat to keep it just for us.
 - Getting into bed: walk round to the side, sit on the edge, swing your legs up and lie back, and the covers come up.
