@@ -171,6 +171,9 @@ func _process(delta: float) -> void:
 	if not is_in or _needs_me():
 		map.close()
 	if not is_in:
+		# However I left (the host may have gone), no radio plays or streams.
+		if not _radios.is_quiet():
+			_radios.stop_all()
 		if title != null and title.visible:
 			title.sound(_sounds)
 		return

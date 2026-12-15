@@ -22,6 +22,12 @@ static func tone(stream: StationStream) -> void:
 		stream.give(sound, sound, RATE)
 
 
+# A station that never answers: it stays tuning until stopped.
+static func dead_air(stream: StationStream) -> void:
+	while not stream.is_stopping():
+		OS.delay_msec(10)
+
+
 static func wait_for(check: Callable, most_msec: int) -> bool:
 	var until := Time.get_ticks_msec() + most_msec
 	while Time.get_ticks_msec() < until:
@@ -185,8 +191,8 @@ func test_never_more_than_three(t):
 	_finish(radios, made, was)
 
 
-func test_leaving_stops_everything(t):
-	var tree: SceneTree = Engine.get_main_loop()
+# The whole scene as it's played, on fake streams. Gives [land, main, was, made].
+func _scene(tree: SceneTree) -> Array:
 	var land := Homestead.start(7)
 	land.arrive(SAM, Looks.clean({"name": SAM}))
 	land.stand(SAM, Plot.START)
@@ -210,14 +216,38 @@ func test_leaving_stops_everything(t):
 		var stream := StationStream.new(tone)
 		made.append(stream)
 		return stream
+	return [land, main, was, made]
+
+
+func _end_scene(tree: SceneTree, main: Main, was: Array) -> void:
+	main.queue_free()
+	await tree.process_frame
+	Session.state = was[0]
+	Session.me = was[1]
+	Session.world = was[2]
+
+
+# A radio beside me, playing (streaming, for Triple J). Gives its id.
+func _playing_beside(t, land: Homestead, main: Main, station := "triplej", across := Vector2i(1, 0)) -> int:
 	var id: int = land.state.next_id
-	land.change({"do": "build", "id": id, "build": radio("triplej", true, 10, Vector2i(Plot.START.floor()) + Vector2i(1, 0)).merged({"by": SAM})})
+	land.change({"do": "build", "id": id, "build": radio(station, true, 10, Vector2i(Plot.START.floor()) + across).merged({"by": SAM})})
 	for change in land.take_changes():
 		Session.changed.emit(change)
 	for i in 12:
 		main._radios.step(STEP, Plot.START)
-	t.eq(main._radios.streams(), ["triplej"], "playing beside me")
-	t.eq(main._radios.heard(), [id], "")
+	if station == "triplej":
+		t.eq(main._radios.streams(), ["triplej"], "playing beside me")
+	t.ok(main._radios.heard().has(id), "heard")
+	return id
+
+
+func test_leaving_stops_everything(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _scene(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var made: Array = started[3]
+	_playing_beside(t, land, main)
 	await tree.process_frame
 	main.around.open()
 	t.eq(main._radios.streams(), [], "nothing streams after leaving")
@@ -226,11 +256,32 @@ func test_leaving_stops_everything(t):
 	t.eq(made.size(), 1, "")
 	for stream: StationStream in made:
 		t.ok(stream.is_finished() and not stream._thread.is_started(), "the thread is joined")
-	main.queue_free()
+	await _end_scene(tree, main, started[2])
+
+
+# The host goes: Session leaves and says so, and the notice waits for me. Nothing plays or streams meanwhile.
+func test_losing_the_host_stops_everything(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _scene(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var made: Array = started[3]
+	_playing_beside(t, land, main)
+	var game := _playing_beside(t, land, main, "game", Vector2i(-1, 0))
+	t.eq(main._radios.heard().size(), 2, "both radios heard")
+	t.ok(main._radios.music.duck < 1.0, "the music is down")
+	Session.leave()
+	Session.lost_host.emit(false)
 	await tree.process_frame
-	Session.state = was[0]
-	Session.me = was[1]
-	Session.world = was[2]
+	await tree.process_frame
+	t.eq(main._radios.streams(), [], "nothing streams")
+	t.eq(main._radios.heard(), [], "nothing plays, not even game music: %s" % game)
+	t.eq(main._radios.ending(), 0, "nothing left to join")
+	t.eq(main._radios.music.duck, 1.0, "the music comes back up")
+	for stream: StationStream in made:
+		t.ok(not stream._thread.is_started(), "the thread is joined")
+	t.ok(main._radios.is_quiet(), "")
+	await _end_scene(tree, main, started[2])
 
 
 func test_joiner_hears_what_is_on(t):
@@ -249,6 +300,8 @@ func test_joiner_hears_what_is_on(t):
 func test_duck(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var music := Music.new()
+	tree.root.add_child(music)
+	music.play("day")
 	var was := _with({})
 	var made := []
 	var radios: Radios = await _radios(tree, made, music)
@@ -266,16 +319,95 @@ func test_duck(t):
 	radios.step(STEP, NEAR)
 	t.near(radios.duck(), 1.0, "Radio slider at 0")
 	t.eq(radios.streams(), [], "")
-	# The music's own voices.
+	radios.volume.set_volume(Volume.DEFAULT_VOLUME)
+	# A radio that only crackles, on a station that never answers, barely lets the music down.
+	radios.make_stream = func(_key: String) -> StationStream:
+		var stream := StationStream.new(dead_air)
+		made.append(stream)
+		return stream
+	Session.state.builds[1].station = "jazz"
+	_steps(radios, 1.5, NEAR)
+	t.eq(radios.status_of(1), "tuning", "")
+	t.near(radios.duck(), 1.0 - Radios.STATIC_LOUD, "as loud as its static")
+	_finish(radios, made, was)
+	music.free()
+
+
+# The music eases down for a radio and back up, rather than jumping.
+func test_music_eases_down(t):
+	var music := Music.new()
 	var player := AudioStreamPlayer.new()
 	music.volume = 1.0
 	music.muted = false
 	music._voices.append({"name": "day", "player": player, "fade": 1.0, "target": 1.0})
-	music.duck = 0.5
+	music.duck = 0.25
 	music.step(0.0)
-	t.near(player.volume_db, linear_to_db(0.5), "a voice's volume includes duck")
+	t.near(player.volume_db, 0.0, "not at once")
+	music.step(Music.DUCK_FADE / 2.0)
+	t.ok(music.duck_now < 1.0 and music.duck_now > 0.25, "on the way down: %s" % music.duck_now)
+	t.near(player.volume_db, linear_to_db(music.duck_now), "a voice's volume includes it")
+	music.step(Music.DUCK_FADE)
+	t.near(player.volume_db, linear_to_db(0.25), "then all the way")
+	music.duck = 1.0
+	music.step(Music.DUCK_FADE / 4.0)
+	t.ok(music.duck_now < 1.0, "back up gently too")
 	music._voices.clear()
 	player.free()
+	music.free()
+
+
+# Three stations in earshot: the quietest is held back and plays soft static until it's one of the two loudest.
+func test_held_back_crackles(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var was := _with({1: radio("triplej"), 2: radio("doublej", true, 10, CELL + Vector2i(1, 0)), 3: radio("jazz", true, 10, CELL + Vector2i(0, 6))})
+	var made := []
+	var radios: Radios = await _radios(tree, made)
+	_steps(radios, 1.2, NEAR)
+	t.eq(radios.streams(), ["doublej", "triplej"], "the two loudest")
+	t.eq(radios.status_of(3), "static", "")
+	t.eq(radios.listening(3), "", "no stream for it")
+	t.ok(wait_for(func() -> bool: radios.step(0.0, NEAR); return radios.status_of(1) == "playing" and radios.status_of(2) == "playing", 2000), "the two come through")
+	radios.step(0.0, NEAR)
+	var held: Radios.Heard = radios._players[3]
+	t.ok(held.crackle.playing, "it crackles")
+	t.ok(not (radios._players[1] as Radios.Heard).crackle.playing, "the others don't")
+	_finish(radios, made, was)
+
+
+# One Radio bus, however many times Radios comes and goes.
+func test_one_radio_bus(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var was := _with({})
+	var made := []
+	var first: Radios = await _radios(tree, made)
+	var second: Radios = await _radios(tree, made)
+	var named := range(AudioServer.bus_count).filter(func(i: int) -> bool: return AudioServer.get_bus_name(i) == Radios.BUS)
+	t.eq(named.size(), 1, "")
+	t.eq(AudioServer.get_bus_send(named[0]), &"Master", "")
+	t.near(AudioServer.get_bus_volume_db(named[0]), RadioDial.BUS_DB, "")
+	second.free()
+	_finish(first, made, was)
+
+
+# A radio on Game music plays the track the music plays, and changes with it, from the new track's start.
+func test_game_music_follows_the_track(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var music := Music.new()
+	tree.root.add_child(music)
+	music.play("day")
+	var was := _with({1: radio("game")})
+	var made := []
+	var radios: Radios = await _radios(tree, made, music)
+	radios.step(STEP, NEAR)
+	var heard: Radios.Heard = radios._players[1]
+	t.ok(heard.sound.stream != null and heard.sound.stream == music.current_stream(), "the day track")
+	t.eq(heard.sound.stream.resource_path, Music.TRACKS["day"].file, "")
+	t.ok(heard.sound.playing, "")
+	music.play("night")
+	radios.step(STEP, NEAR)
+	t.eq(heard.sound.stream.resource_path, Music.TRACKS[Music.NIGHT].file, "now the night track")
+	t.ok(heard.sound.playing and heard.sound.get_playback_position() < 1.0, "from its start")
+	t.eq(made.size(), 0, "nothing streamed")
 	_finish(radios, made, was)
 	music.free()
 

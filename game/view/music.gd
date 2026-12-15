@@ -5,6 +5,8 @@ extends Volume
 # Each track plays from its start and then loops from its own loop point, or has a rest and starts again. The volume is kept per PC.
 
 const FADE_SECONDS := 3.0
+# Seconds to go all the way down for a radio, or back up.
+const DUCK_FADE := 1.0
 const SETTINGS_FILE := "user://music.json"
 const NIGHT := "night"
 const DUSK_FROM := 17.0
@@ -28,8 +30,9 @@ const TRACKS := {
 # The track that should be playing now.
 var track := ""
 
-# How far the music is let down while a radio is loud where I stand. Radios says.
+# How far the music is let down while a radio is loud where I stand. Radios says, and the music eases there.
 var duck := 1.0
+var duck_now := 1.0
 
 # How long the other dusk song has been the right one.
 var _other_for := 0.0
@@ -101,17 +104,21 @@ func play(name: String) -> void:
 
 # The track the time of day calls for, for a radio on Game music to play from its start. null before there is one.
 func current_stream() -> AudioStream:
-	return _stream(track) if TRACKS.has(track) else null
+	for voice in _voices:
+		if voice.name == track and voice.target > 0.0:
+			return voice.player.stream
+	return null
 
 
 func step(seconds: float) -> void:
+	duck_now = move_toward(duck_now, duck, seconds / DUCK_FADE)
 	for voice in _voices.duplicate():
 		voice.fade = move_toward(voice.fade, voice.target, seconds / FADE_SECONDS)
 		if voice.target == 0.0 and voice.fade == 0.0:
 			_voices.erase(voice)
 			voice.player.queue_free()
 		else:
-			voice.player.volume_db = to_db(voice.fade * gain() * duck)
+			voice.player.volume_db = to_db(voice.fade * gain() * duck_now)
 
 
 func _on_changed(change: Dictionary) -> void:
@@ -121,7 +128,7 @@ func _on_changed(change: Dictionary) -> void:
 
 func _apply() -> void:
 	for voice in _voices:
-		voice.player.volume_db = to_db(voice.fade * gain() * duck)
+		voice.player.volume_db = to_db(voice.fade * gain() * duck_now)
 	super()
 
 

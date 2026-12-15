@@ -146,12 +146,7 @@ func step(seconds: float, ears: Vector2) -> void:
 	var heard := _heard(ears)
 	_wanted = choose(heard, _playing())
 	_keep_streams(seconds)
-	_keep_players(heard)
-	var loudest := 0.0
-	for one: Dictionary in heard:
-		var loud: float = one.loud
-		loudest = maxf(loudest, loud)
-	_duck = maxf(1.0 - loudest, RadioDial.DUCK_LEAST)
+	_duck = maxf(1.0 - _keep_players(heard), RadioDial.DUCK_LEAST)
 	if music != null:
 		music.duck = _duck
 
@@ -173,13 +168,19 @@ func stop_all() -> void:
 		music.duck = 1.0
 
 
-# How much the background music is left at: 1 minus the loudest radio heard, never below DUCK_LEAST.
+# How much the background music is let down to: 1 minus the loudest radio heard, never below DUCK_LEAST. A radio that
+# only crackles counts as loud as its static. The music eases towards this.
 func duck() -> float:
 	return _duck
 
 
+# Nothing streaming, waiting, playing or left to join, so stop_all has nothing to do.
+func is_quiet() -> bool:
+	return _live.is_empty() and _ending.is_empty() and _players.is_empty() and _waits.is_empty()
+
+
 # "off", "tuning", "playing", "no_signal" (the station isn't answering and the sound has run out), or "static" (on,
-# but two louder stations have this PC's streams, so it plays nothing).
+# but two louder stations have this PC's streams, so it plays soft static until it's one of the two loudest).
 func status_of(id: int) -> String:
 	var builds: Dictionary = Session.state.get("builds", {})
 	var build: Dictionary = builds.get(id, {})
@@ -320,13 +321,15 @@ func _join_finished() -> void:
 			_ending.erase(stream)
 
 
-func _keep_players(heard: Array) -> void:
+# Gives how loud the loudest of them sounds: a radio that only crackles counts as loud as its static.
+func _keep_players(heard: Array) -> float:
 	var here := {}
 	for one: Dictionary in heard:
 		here[one.id] = one
 	for id: int in _players.keys():
 		if not here.has(id):
 			_drop(id)
+	var loudest := 0.0
 	for one: Dictionary in heard:
 		var id: int = one.id
 		var key: String = one.station
@@ -350,9 +353,9 @@ func _keep_players(heard: Array) -> void:
 			_fill(radio)
 			crackles = _status(radio) in ["tuning", "no_signal"]
 		else:
-			# Waiting a moment before streaming crackles; a station that lost its place plays nothing.
+			# Waiting a moment before streaming, or held back by two louder stations: soft static.
 			_detach(radio)
-			crackles = key in _wanted
+			crackles = true
 		_place(radio.sound, at)
 		_place(radio.crackle, at)
 		radio.sound.volume_db = Volume.to_db(loud)
@@ -361,6 +364,9 @@ func _keep_players(heard: Array) -> void:
 			radio.crackle.play(randf() * STATIC_SECONDS)
 		elif not crackles and radio.crackle.playing:
 			radio.crackle.stop()
+		var sounds := loud * STATIC_LOUD if crackles else loud if radio.sound.stream != null else 0.0
+		loudest = maxf(loudest, sounds)
+	return loudest
 
 
 # The stream's own word, except that "no_signal" waits until what the player holds has run out.
