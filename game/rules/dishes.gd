@@ -93,14 +93,32 @@ static func counter_for(state: Dictionary, board: Dictionary) -> int:
 	return best
 
 
+const FRONT_SHUT := "Closed: the counter's front is walled in"
+
+
 # Why a menu board isn't selling anything, or "" when it is.
 static func why_closed(state: Dictionary, board: Dictionary) -> String:
 	if not board.get("is_open", false):
-		return "Closed"
+		return "Closed: switched off"
 	if board.get("menu", []).is_empty():
 		return "Closed: nothing's on the menu"
-	if counter_for(state, board) == 0:
+	var counter := counter_for(state, board)
+	if counter == 0:
 		return "Closed: no counter near it"
+	if not has_open_front(state, state.builds[counter]):
+		return FRONT_SHUT
+	return ""
+
+
+# Why nobody can order at a counter, or "" when they can. The same test drivers use.
+static func why_counter_closed(state: Dictionary, id: int) -> String:
+	var counter: Dictionary = state.builds[id]
+	if counter.left > 0:
+		return "Closed: not finished"
+	if not has_open_front(state, counter):
+		return FRONT_SHUT
+	if menu_at(state, id).is_empty():
+		return "Closed. Open up at a menu board"
 	return ""
 
 

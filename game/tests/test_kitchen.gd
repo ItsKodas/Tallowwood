@@ -107,11 +107,14 @@ func test_no_customers_through_a_wall(t):
 
 
 func test_why_a_board_is_closed(t):
-	var state := {"builds": {1: {"what": "menu_board", "left": 0, "cell": Vector2i(10, 10), "turn": 0, "menu": [], "is_open": false}}}
-	t.eq(Dishes.why_closed(state, state.builds[1]), "Closed", "switched off")
+	var state := {"walls": {}, "builds": {1: {"what": "menu_board", "left": 0, "cell": Vector2i(10, 10), "turn": 0, "menu": [], "is_open": false}}}
+	t.eq(Dishes.why_closed(state, state.builds[1]), "Closed: switched off", "")
 	state.builds[1].is_open = true
 	t.eq(Dishes.why_closed(state, state.builds[1]), "Closed: nothing's on the menu", "")
 	state.builds[1].menu = ["garden_salad"]
 	t.eq(Dishes.why_closed(state, state.builds[1]), "Closed: no counter near it", "")
 	state.builds[2] = {"what": "counter", "left": 0, "cell": Vector2i(10, 12), "turn": 0}
 	t.eq(Dishes.why_closed(state, state.builds[1]), "", "open")
+	t.eq(Dishes.why_counter_closed(state, 2), "", "the counter's open too")
+	state.builds[1].is_open = false
+	t.eq(Dishes.why_counter_closed(state, 2), "Closed. Open up at a menu board", "")

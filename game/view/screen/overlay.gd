@@ -15,8 +15,8 @@ const KEEPS_IN := Vector2(60.0, 24.0)
 # Over a workbench.
 const BAR := Vector2(46.0, 5.0)
 const BENCH_HIGH := 2.0
-# Over a menu board.
-const BOARD_HIGH := 1.2
+# Over a counter, where its order goes.
+const OPEN_HIGH := 1.5
 const BOARD_OPEN := Color("3f7d46")
 const BOARD_CLOSED := Color("b23a34")
 
@@ -74,6 +74,8 @@ func _draw() -> void:
 	if not Session.is_in():
 		return
 	var brush := Brush.new(self)
+	# Under names, so they're never hidden.
+	_draw_open(brush)
 	var places := _main.folks.name_places()
 	var shows_all := Session.people_here().size() > 1 or Input.is_action_pressed("show_names")
 	for player in places:
@@ -89,7 +91,6 @@ func _draw() -> void:
 		if shows_all and (player != Session.me or Input.is_action_pressed("show_names")):
 			brush.words(player, at - Vector2(0.0, 8.0), Brush.WORDS - 1, PlainLook.PEOPLE[person.look.color].lightened(0.35))
 	_draw_benches(brush)
-	_draw_boards(brush)
 	_draw_counters(brush)
 	for id in _sayings:
 		var head: Variant = _main.above_speaker(id)
@@ -137,19 +138,19 @@ func _draw_counters(brush: Brush) -> void:
 		brush.line(words, corner + Vector2(10.0, 6.0))
 
 
-# OPEN or CLOSED over each menu board, the same colours as the shop sign's.
-func _draw_boards(brush: Brush) -> void:
+# OPEN or CLOSED over each counter, the same colours as the shop sign's. Not while it shows an order.
+func _draw_open(brush: Brush) -> void:
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
-		if build.what != "menu_board" or build.left > 0:
+		if build.what != "counter" or build.left > 0 or build.get("ticket") != null:
 			continue
 		var middle := Plot.middle_of(build)
 		if not _main.can_see(middle):
 			continue
-		var is_open := Dishes.why_closed(Session.state, build) == ""
+		var is_open := Dishes.why_counter_closed(Session.state, id) == ""
 		var words := [{"words": "OPEN" if is_open else "CLOSED"}]
 		var room := brush.line_size(words) + Vector2(12.0, 8.0)
-		var corner := (_main.screen.on_screen(Vector3(middle.x, BOARD_HIGH, middle.y)) - room * Vector2(0.5, 1.0)).round()
+		var corner := (_main.screen.on_screen(Vector3(middle.x, OPEN_HIGH, middle.y)) - room * Vector2(0.5, 1.0)).round()
 		brush.box(Rect2(corner, room), BOARD_OPEN if is_open else BOARD_CLOSED, Color("f4ecd8"))
 		brush.line(words, corner + Vector2(6.0, 4.0))
 

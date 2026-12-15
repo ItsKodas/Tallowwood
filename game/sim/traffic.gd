@@ -218,10 +218,8 @@ func _open_counters() -> Dictionary:
 	var state := _home().state
 	var out := {}
 	for id in state.builds:
-		if state.builds[id].what == "counter" and state.builds[id].left <= 0 and Dishes.has_open_front(state, state.builds[id]):
-			var menu := Dishes.menu_at(state, id)
-			if not menu.is_empty():
-				out[id] = menu
+		if state.builds[id].what == "counter" and Dishes.why_counter_closed(state, id) == "":
+			out[id] = Dishes.menu_at(state, id)
 	return out
 
 
