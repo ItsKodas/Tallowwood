@@ -61,6 +61,8 @@ func show_app(which: String) -> void:
 	match app:
 		DELIVERY:
 			_shown = DeliveryApp.new()
+		CONTACTS:
+			_shown = ContactsApp.new()
 		BUSINESS:
 			var business := BusinessApp.new()
 			business.pick.connect(func(name): pick.emit(name))
@@ -80,6 +82,10 @@ func delivery() -> DeliveryApp:
 
 func business() -> BusinessApp:
 	return _shown as BusinessApp
+
+
+func contacts() -> ContactsApp:
+	return _shown as ContactsApp
 
 
 func _home_screen() -> Control:

@@ -73,6 +73,58 @@ func test_every_screen_fits(t):
 	land.state.takings = {"day": land.state.day, "paid": 98765}
 	await Engine.get_main_loop().process_frame
 	fits(t, phone, "business with two staff")
+	phone.show_app(PhonePanel.CONTACTS)
+	await Engine.get_main_loop().process_frame
+	fits(t, phone, "contacts with nobody")
+	for i in Phone.MOST_CONTACTS:
+		land.phone.add_contact(SAM, 300 + i, "caravan", false)
+	await Engine.get_main_loop().process_frame
+	fits(t, phone, "twelve contacts")
+	land.state.staff.Narelle.look = 300
+	phone.contacts().show_one(300)
+	await Engine.get_main_loop().process_frame
+	fits(t, phone, "one contact")
+	phone.free()
+	leave_session()
+
+
+func test_contact_buttons_ask(t):
+	in_session()
+	land.phone.add_contact(SAM, 300, "ute", false)
+	put("help_wanted", Vector2i(18, 7))
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.CONTACTS))
+	var asked := []
+	var hear := func(action, _why): asked.append(action)
+	Session.answered.connect(hear)
+	var app := phone.contacts()
+	app.show_one(300)
+	app.ring_button.pressed.emit()
+	app.show_one(300)
+	app.work_button.pressed.emit()
+	app.show_one(300)
+	app.drop_button.pressed.emit()
+	t.eq(asked, ["ring", "offer_work"], "a ring, an offer, and nothing yet for one click on Delete")
+	t.ok(land.state.contacts[SAM].has(300), "still there")
+	app.drop_button.pressed.emit()
+	t.eq(asked.back(), "drop_contact", "the second click deletes")
+	t.eq(land.state.contacts[SAM], {}, "")
+	Session.answered.disconnect(hear)
+	phone.free()
+	leave_session()
+
+
+func test_offer_work_greyed(t):
+	in_session()
+	land.phone.add_contact(SAM, 300, "ute", false)
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.CONTACTS))
+	phone.contacts().show_one(300)
+	await Engine.get_main_loop().process_frame
+	t.ok(phone.contacts().work_button.disabled, "no sign, so no offering work")
+	t.eq(phone.contacts().work_why.text, Phone.NO_SIGN, "and it says why")
+	land.state.staff = {"Narelle": {"look": 300, "job": "counter", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
+	phone.contacts().show_one(300)
+	await Engine.get_main_loop().process_frame
+	t.eq(phone.contacts().work_button, null, "nobody offers work to someone who works here")
 	phone.free()
 	leave_session()
 
@@ -133,3 +185,9 @@ func test_no_yellow_pages_left(t):
 			if file.ends_with(".gd") and "Yellow Pages" in FileAccess.get_file_as_string(folder.path_join(file)):
 				found.append(file)
 	t.eq(found, [], "")
+
+
+func put(what: String, cell: Vector2i) -> int:
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": what, "cell": cell, "turn": 0, "left": 0, "by": SAM}})
+	return id

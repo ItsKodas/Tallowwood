@@ -204,20 +204,29 @@ func offer_work(name: String, id: int) -> String:
 	var state := home.state
 	if not book_of(state, name).has(id):
 		return NOT_A_CONTACT
-	if state.get("staff", {}).values().any(func(one): return one.get("look") == id):
-		return WORKS_HERE
-	if state.get("staff", {}).size() >= Staff.MOST:
-		return Staff.FULL
+	var why := why_no_work(state, id)
+	if why != "":
+		return why
 	var sign := home.staff._sign()
-	if sign == 0:
-		return NO_SIGN
-	var why := _why_not_now(name, id)
+	why = _why_not_now(name, id)
 	if why != "":
 		return why
 	if not state.get("applicant", {}).is_empty() or home.traffic.vehicles.any(func(one): return one.has("applying")):
 		return AT_THE_SIGN
 	home.staff.send_applicant(sign, id, book_of(state, name)[id].kind)
 	home.change({"do": "call", "by": name, "id": id, "lines": call_lines("work", id)})
+	return ""
+
+
+# Why work can't be offered to them whatever the time, or "". The phone greys it out for these.
+static func why_no_work(state: Dictionary, id: int) -> String:
+	var staff: Dictionary = state.get("staff", {})
+	if staff.values().any(func(one): return one.get("look") == id):
+		return WORKS_HERE
+	if staff.size() >= Staff.MOST:
+		return Staff.FULL
+	if not state.builds.values().any(func(build): return build.what == "help_wanted" and build.left <= 0):
+		return NO_SIGN
 	return ""
 
 
