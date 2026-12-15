@@ -44,6 +44,8 @@ var _asked_look := {}
 var _is_kept := true
 # Only while friends are expected and can't get in yet.
 var _is_stuck := false
+# How many were asleep early last frame, so the notice comes once each time someone more turns in.
+var _early_asleep := 0
 var _until_open := 0.0
 
 
@@ -174,8 +176,10 @@ func _process(delta: float) -> void:
 		var asleep: Array = Session.people_here().filter(func(name): return Session.state.people[name].asleep)
 		if Homestead.is_hurrying(Session.state):
 			news.say(HURRYING % ("%s's" % asleep[0] if asleep.size() == 1 else "%d of you are" % asleep.size()), A_MOMENT)
-		elif not asleep.is_empty() and Session.state.hour < Day.CAN_SLEEP_FROM:
-			news.say(EARLY_NIGHT % ("%s has" % asleep[0] if asleep.size() == 1 else "%d of you have" % asleep.size()), A_MOMENT)
+		var early: int = asleep.size() if Session.state.hour < Day.CAN_SLEEP_FROM else 0
+		if early > _early_asleep and not Homestead.is_hurrying(Session.state):
+			news.say(EARLY_NIGHT % ("%s has" % asleep[0] if early == 1 else "%d of you have" % early))
+		_early_asleep = early
 	news.over = _main.hud.top_of_bar() if Session.is_in() and _main.hud.is_visible_in_tree() else size.y - News.MARGIN
 	if _main.talk != null:
 		news.over = _main.talk.top_of_board()
