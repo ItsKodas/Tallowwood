@@ -42,8 +42,9 @@ func _init(build_id: int) -> void:
 	var put_matching := ChunkyButton.new([{"words": "Put it all in" if _heap != "" else "Put in what matches"}, {"key": "F"}], func(): Session.ask("store_matching", {"id": id}), true)
 	put_matching.tooltip_text = "All the %s you're carrying" % Things.ITEMS[_heap].name.to_lower() if _heap != "" else "Everything you're carrying that's already in here"
 	var put_all := ChunkyButton.new([{"words": "Put everything in"}], func(): Session.ask("store_all", {"id": id}))
-	var take_one := ChunkyButton.new([{"words": "Take %d" % Things.STACK}], _take.bind(Things.STACK))
-	var take_lots := ChunkyButton.new([{"words": "Take all you can"}], _take.bind(Things.STACK * Things.BAR))
+	var stack := Bag.stack_of(_heap)
+	var take_one := ChunkyButton.new([{"words": "Take %d" % stack}], _take.bind(stack))
+	var take_lots := ChunkyButton.new([{"words": "Take all you can"}], _take.bind(most_in(Things.BAR, _heap)))
 	var shown: Control = _slots
 	var hint := PALLET_HINT if _is_pallet else HINT
 	var buttons := [put_matching, put_all]
@@ -69,6 +70,11 @@ func _init(build_id: int) -> void:
 	refresh()
 
 
+# How many of item a storage with this many slots holds.
+static func most_in(slots: int, item: String) -> int:
+	return slots * Bag.stack_of(item)
+
+
 func _take(many: int) -> void:
 	var slots: Array = Session.state.builds[id].slots
 	for slot in slots.size():
@@ -90,7 +96,8 @@ func take_all() -> void:
 	var fits := full.filter(func(i): return Bag.room_for(Session.my_bar(), _slots.slots[i].item) > 0)
 	# If nothing fits, asking for one of them says why.
 	for i in full.slice(0, 1) if fits.is_empty() else fits:
-		Session.ask("fetch", {"id": id, "slot": i, "many": Things.STACK})
+		var item: String = _slots.slots[i].item
+		Session.ask("fetch", {"id": id, "slot": i, "many": Bag.stack_of(item)})
 
 
 # Someone may have just taken it down.
@@ -101,8 +108,9 @@ func refresh() -> void:
 	if _heap == "":
 		_slots.slots = slots
 	else:
-		_many.text = "%d of %d" % [Bag.count(slots, _heap), slots.size() * Things.STACK]
-		_bar.share = float(Bag.count(slots, _heap)) / (slots.size() * Things.STACK)
+		var most := most_in(slots.size(), _heap)
+		_many.text = "%d of %d" % [Bag.count(slots, _heap), most]
+		_bar.share = float(Bag.count(slots, _heap)) / most
 	if _is_pallet:
 		return
 	if _heap != "" and not _heap in Things.GOODS:

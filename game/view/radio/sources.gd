@@ -61,7 +61,8 @@ static func hls(stream: StationStream, url: String) -> void:
 			var text := _fetch(reader, variant, stream)
 			if text.is_empty():
 				return
-			var media := Hls.parse_media(text.get_string_from_utf8(), variant)
+			# The pieces are beside where the list came from, after any redirect.
+			var media := Hls.parse_media(text.get_string_from_utf8(), reader.url)
 			var first: int = media.sequence
 			var pieces: Array = media.pieces
 			# At the start, or when the list has moved past the next piece (it waited too long), start near the edge.

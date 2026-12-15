@@ -57,6 +57,8 @@ const TUCKS_IN := 0.5
 # From thin.gdshaderinc: how far round someone hidden it's all gone, and where it's all there again.
 const THIN_CLEAR := 0.75
 const THIN_WHOLE := 2.3
+# How much of a radio's case may have gone see-through before its dial light goes out.
+const DIAL_GONE := 0.1
 
 var _builds := {}
 # {id: {node, shape, inside, build, joins, pop, lights}}
@@ -115,11 +117,8 @@ func change(id: int) -> void:
 		_join_up_around(build)
 	var one: Dictionary = _drawn[id]
 	one.build = build
-	# A radio's dial is lit while it plays.
 	if one.has("dial"):
-		var dial: MeshInstance3D = one.dial
-		var is_on: bool = RadioDial.fields(build).is_on
-		dial.visible = is_on and build.left <= 0
+		_light_dial(one)
 	if before.has("slots") and before.slots != build.get("slots"):
 		_say_moved(before.slots, build)
 	if before.is_empty() or before.left != build.left:
@@ -182,15 +181,39 @@ func hit(id: int, from: Vector3, towards: Vector3) -> float:
 	return best
 
 
-# Whether this spot's mostly gone, because it would hide someone. The same as gone_around() in thin.gdshaderinc.
+# Whether this spot's mostly gone, because it would hide someone.
 static func is_thin_at(spot: Vector3, to_camera: Vector3) -> bool:
+	return gone_at(spot, to_camera) > 0.5
+
+
+# How much of whatever is at this spot has gone, from 0 to 1, because it would hide someone. The same as gone_around()
+# in thin.gdshaderinc.
+static func gone_at(spot: Vector3, to_camera: Vector3) -> float:
 	var gone := 0.0
 	for hidden: Vector4 in Blocks.thin:
 		var from_them := spot - Vector3(hidden.x, hidden.y, hidden.z)
 		var nearer := from_them.dot(to_camera)
 		var far := (from_them - to_camera * nearer).length()
 		gone = maxf(gone, hidden.w * smoothstep(0.2, 0.5, nearer) * (1.0 - smoothstep(THIN_CLEAR, THIN_WHOLE, far)))
-	return gone * smoothstep(0.12, 0.4, spot.y) > 0.5
+	return gone * smoothstep(0.12, 0.4, spot.y)
+
+
+# Lights each radio's dial while it plays. See _light_dial.
+func light_dials() -> void:
+	for one: Dictionary in _drawn.values():
+		if one.has("dial"):
+			_light_dial(one)
+
+
+# A radio's dial is lit while it plays, but goes out while the case around it is going see-through: the light shines by
+# itself and doesn't thin with it.
+func _light_dial(one: Dictionary) -> void:
+	var dial: MeshInstance3D = one.dial
+	var build: Dictionary = one.build
+	var node: Node3D = one.node
+	var is_on: bool = RadioDial.fields(build).is_on
+	var left: int = build.left
+	dial.visible = is_on and left <= 0 and gone_at(node.transform * GoodsLook.DIAL, Iso.camera_basis().z) < DIAL_GONE
 
 
 func on_cell(cell: Vector2i) -> Array:
@@ -261,6 +284,7 @@ func step(seconds: float, hour: float, lamps: float, me: Vector2) -> void:
 				bird.position.y = 0.58 + (pow(hop, 8.0) * 0.05)
 				bird.rotation.x = -0.5 * pow(maxf(sin(beat * 0.9), 0.0), 6.0)
 				bird.rotation.y = bird.get_meta("y") + sin(beat * 0.37) * 0.5
+	light_dials()
 	for id in _drawn:
 		if _drawn[id].has("smoke"):
 			_drawn[id].smoke.emitting = id in cooking and _drawn[id].build.left <= 0
@@ -363,6 +387,7 @@ func _make(build: Dictionary) -> Dictionary:
 	if build.what == "wireless":
 		out.dial = MeshInstance3D.new()
 		out.dial.mesh = BuildLook.dial_light()
+		out.dial.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		out.dial.visible = false
 		node.add_child(out.dial)
 	if build.what == "bbq":

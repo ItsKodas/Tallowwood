@@ -17,6 +17,10 @@ const FILL_AHEAD := 0.5
 const STATIC_LOUD := 0.12
 const STATIC_RATE := 22050
 const STATIC_SECONDS := 1.5
+# Seconds a radio on Game music may be apart from the music behind before it's put back in step, and how often at most
+# (msec). A radio's player only starts on the next physics step, so a slow frame can leave it a little behind.
+const IN_STEP := 0.04
+const STEP_AGAIN_MSEC := 1000
 # The small speaker: bass and treble cut, a little soft distortion, a squeeze, and a ceiling. Tuned by ear.
 const HIGH_PASS_HZ := 300.0
 const LOW_PASS_HZ := 4000.0
@@ -61,6 +65,8 @@ class Heard:
 	var track: AudioStream = null
 	# Until when (Time.get_ticks_msec()) the player still has the station's own sound to play.
 	var sounding_until := 0
+	# When (Time.get_ticks_msec()) Game music was last started or put back in step.
+	var stepped_at := 0
 
 
 func _init(with_music: Music = null, radio_volume: RadioVolume = null) -> void:
@@ -402,16 +408,25 @@ func _fill(radio: Heard) -> void:
 		radio.sounding_until = Time.get_ticks_msec() + int(1000.0 * (held + real) / rate)
 
 
-# Game music: the track the time of day calls for, from its start.
+# Game music: the track the time of day calls for, at the same place as the music playing behind, so the two are heard
+# as one. Quiet while the music rests between plays.
 func _play_track(radio: Heard) -> void:
 	var track: AudioStream = music.current_stream() if music != null else null
+	var at: float = music.current_position() if music != null else -1.0
 	if track != radio.track:
 		radio.track = track
 		radio.sound.stream = track
-		if track != null:
-			radio.sound.play()
-	elif track != null and not radio.sound.playing:
-		radio.sound.play()
+	if track == null:
+		return
+	var now := Time.get_ticks_msec()
+	if at < 0.0:
+		radio.sound.stop()
+	elif not radio.sound.playing:
+		radio.sound.play(at)
+		radio.stepped_at = now
+	elif absf(radio.sound.get_playback_position() - at) > IN_STEP and now - radio.stepped_at >= STEP_AGAIN_MSEC:
+		radio.sound.play(at)
+		radio.stepped_at = now
 
 
 # Lets go of the stream or track, and goes quiet.

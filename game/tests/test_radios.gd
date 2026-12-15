@@ -389,12 +389,15 @@ func test_one_radio_bus(t):
 	_finish(first, made, was)
 
 
-# A radio on Game music plays the track the music plays, and changes with it, from the new track's start.
+# A radio on Game music plays the track the music plays, in step with it, and changes with it, so the two are never
+# heard apart.
 func test_game_music_follows_the_track(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var music := Music.new()
 	tree.root.add_child(music)
 	music.play("day")
+	var day := _voice(music, "day")
+	day.play(40.0)
 	var was := _with({1: radio("game")})
 	var made := []
 	var radios: Radios = await _radios(tree, made, music)
@@ -403,13 +406,39 @@ func test_game_music_follows_the_track(t):
 	t.ok(heard.sound.stream != null and heard.sound.stream == music.current_stream(), "the day track")
 	t.eq(heard.sound.stream.resource_path, Music.TRACKS["day"].file, "")
 	t.ok(heard.sound.playing, "")
+	t.ok(absf(heard.sound.get_playback_position() - day.get_playback_position()) < 0.1, "in step with the music: %.2f and %.2f" % [heard.sound.get_playback_position(), day.get_playback_position()])
 	music.play("night")
+	var night := _voice(music, Music.NIGHT)
+	night.play(12.0)
 	radios.step(STEP, NEAR)
 	t.eq(heard.sound.stream.resource_path, Music.TRACKS[Music.NIGHT].file, "now the night track")
-	t.ok(heard.sound.playing and heard.sound.get_playback_position() < 1.0, "from its start")
+	t.ok(heard.sound.playing and absf(heard.sound.get_playback_position() - 12.0) < 0.1, "where the night track is: %.2f" % heard.sound.get_playback_position())
+	# Knocked out of step (say a slow frame held its start up), it's put back, but not straight after it was started.
+	heard.sound.play(30.0)
+	radios.step(STEP, NEAR)
+	t.ok(absf(heard.sound.get_playback_position() - 30.0) < 0.1, "left alone just after it started")
+	await tree.create_timer(Radios.STEP_AGAIN_MSEC / 1000.0 + 0.1).timeout
+	radios.step(STEP, NEAR)
+	t.ok(absf(heard.sound.get_playback_position() - night.get_playback_position()) < 0.1, "back in step: %.2f" % heard.sound.get_playback_position())
+	# The calm dusk song rests between plays, and so does the radio.
+	music.play(Music.CLOSED)
+	var closed := _voice(music, Music.CLOSED)
+	closed.stop()
+	radios.step(STEP, NEAR)
+	t.ok(not heard.sound.playing, "quiet while the music rests")
+	closed.play()
+	radios.step(STEP, NEAR)
+	t.ok(heard.sound.playing and heard.sound.get_playback_position() < 0.1, "from the start again with it")
 	t.eq(made.size(), 0, "nothing streamed")
 	_finish(radios, made, was)
 	music.free()
+
+
+func _voice(music: Music, name: String) -> AudioStreamPlayer:
+	for voice in music._voices:
+		if voice.name == name and voice.target > 0.0:
+			return voice.player
+	return null
 
 
 func test_radio_volume_row(t):

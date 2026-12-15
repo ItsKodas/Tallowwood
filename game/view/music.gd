@@ -102,11 +102,23 @@ func play(name: String) -> void:
 	_voices.append({"name": name, "player": player, "fade": 0.0, "target": 1.0})
 
 
-# The track the time of day calls for, for a radio on Game music to play from its start. null before there is one.
+# The track the time of day calls for, for a radio on Game music to play in step with it. null before there is one.
 func current_stream() -> AudioStream:
+	var player := _current_player()
+	return player.stream if player != null else null
+
+
+# Where that track is playing (seconds), for a radio to start at the same place. -1 while it rests between plays, or
+# before there is one.
+func current_position() -> float:
+	var player := _current_player()
+	return player.get_playback_position() if player != null and player.playing else -1.0
+
+
+func _current_player() -> AudioStreamPlayer:
 	for voice in _voices:
 		if voice.name == track and voice.target > 0.0:
-			return voice.player.stream
+			return voice.player
 	return null
 
 

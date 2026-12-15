@@ -42,6 +42,18 @@ func test_playlists(t):
 	t.eq(pieces[2], "https://other.test/a3.ts", "already absolute")
 
 
+func test_absolute_urls(t):
+	t.eq(Hls.absolute("//cdn.example/x.ts", "https://a.example/p/list.m3u8"), "https://cdn.example/x.ts", "same scheme, other host")
+	t.eq(Hls.absolute("//cdn.example/x.ts", "http://a.example/p/list.m3u8"), "http://cdn.example/x.ts", "plain too")
+	t.eq(Hls.absolute("x.m3u8", "https://a.example"), "https://a.example/x.m3u8", "against a bare host")
+	t.eq(Hls.absolute("x.m3u8", "https://a.example?k=1"), "https://a.example/x.m3u8", "a bare host with a query")
+	t.eq(Hls.absolute("/x.m3u8", "https://a.example"), "https://a.example/x.m3u8", "from the root of a bare host")
+	t.eq(Hls.absolute("/x.m3u8", "https://a.example?k=1"), "https://a.example/x.m3u8", "from the root of a bare host with a query")
+	t.eq(Hls.absolute("/x.m3u8", "https://a.example/p/q/list.m3u8?k=1"), "https://a.example/x.m3u8", "from the root")
+	t.eq(Hls.absolute("x.ts", "https://a.example/p/q/list.m3u8?k=/1"), "https://a.example/p/q/x.ts", "beside it, a slash in the query")
+	t.eq(Hls.absolute("x.ts", "https://a.example/"), "https://a.example/x.ts", "")
+
+
 # One 188-byte TS packet: the payload goes at the end behind stuffing in the adaptation field when it is short.
 func ts_packet(pid: int, start: bool, payload: PackedByteArray) -> PackedByteArray:
 	var p := PackedByteArray([0x47, (0x40 if start else 0) | (pid >> 8), pid & 255])
@@ -155,6 +167,106 @@ func test_reader_takes_a_big_first_read(t):
 	server.stop()
 
 
+# The end of a head is looked for only from where the last look stopped, less the three bytes that could start it.
+func test_head_end_looked_for_in_new_bytes(t):
+	var head := "HTTP/1.0 200 OK\r\nA: b\r\n\r\nbody".to_ascii_buffer()
+	var end := 21
+	t.eq(HttpReader.find_end(head, 0), end, "")
+	t.eq(HttpReader.find_end(head, end), end, "from its start")
+	t.eq(HttpReader.find_end(head, end + 1), -1, "not looked for again before from")
+	t.eq(HttpReader.find_end(head.slice(0, end + 3), 0), -1, "not there yet")
+
+
+# A head that comes in pieces, split inside its blank line, is still found.
+func test_reader_takes_a_head_in_pieces(t):
+	var server := TCPServer.new()
+	t.eq(server.listen(0, "127.0.0.1"), OK, "listening")
+	var port := server.get_local_port()
+	var reader := HttpReader.new()
+	var result := {"code": -1, "body": PackedByteArray()}
+	var thread := Thread.new()
+	thread.start(func() -> void:
+		result.code = reader.open("http://127.0.0.1:%d/x" % port, Time.get_ticks_msec() + 5000)
+		var got := PackedByteArray()
+		while result.code == OK and not reader.is_done():
+			got.append_array(reader.read(100))
+		result.body = got)
+	var started := Time.get_ticks_msec()
+	var peer: StreamPeerTCP = null
+	while peer == null and Time.get_ticks_msec() - started < 3000:
+		if server.is_connection_available():
+			peer = server.take_connection()
+		OS.delay_msec(5)
+	if peer != null:
+		for piece in ["HTTP/1.0 200 OK\r\nContent-", "Length: 3\r\n\r", "\nabc"]:
+			peer.put_data(piece.to_ascii_buffer())
+			OS.delay_msec(80)
+		peer.disconnect_from_host()
+	thread.wait_to_finish()
+	server.stop()
+	t.eq(result.code, OK, "opened")
+	t.eq(reader.headers.get("content-length", ""), "3", "")
+	t.eq(result.body, "abc".to_ascii_buffer(), "")
+
+
+# A media list that was moved by a redirect: its pieces are found beside where it went, not where it was asked for.
+func test_hls_pieces_beside_a_moved_list(t):
+	var server := TCPServer.new()
+	t.eq(server.listen(0, "127.0.0.1"), OK, "listening")
+	var port := server.get_local_port()
+	var answers := {
+		"/m.m3u8": ["200 OK", "", "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS=\"mp4a.40.2\"\nv/list.m3u8\n"],
+		"/v/list.m3u8": ["302 Found", "Location: /moved/list.m3u8\r\n", ""],
+		"/moved/list.m3u8": ["200 OK", "", "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:1\n#EXTINF:2,\np1.ts\n"],
+	}
+	var stream := StationStream.new(RadioSources.hls.bind("http://127.0.0.1:%d/m.m3u8" % port))
+	stream.retry_seconds = 30.0
+	stream.start()
+	var asked := _serve(server, answers, func(paths: Array) -> bool: return paths.any(func(path: String) -> bool: return path.ends_with("p1.ts")), 5000)
+	stream.stop()
+	var until := Time.get_ticks_msec() + 3000
+	while not stream.is_finished() and Time.get_ticks_msec() < until:
+		OS.delay_msec(5)
+	t.ok(stream.is_finished(), "finished")
+	stream.join()
+	server.stop()
+	t.ok("/moved/p1.ts" in asked, "the piece beside the moved list: %s" % [asked])
+	t.ok(not "/v/p1.ts" in asked, "")
+
+
+# Answers each connection to the server by the path it asks for, from answers {path: [status, more head lines, body]}
+# (404 for any other), one at a time, until done.call(paths asked so far) or most_msec pass. Gives the paths asked.
+func _serve(server: TCPServer, answers: Dictionary, done: Callable, most_msec: int) -> Array:
+	var asked := []
+	var started := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - started < most_msec and not done.call(asked):
+		if not server.is_connection_available():
+			OS.delay_msec(5)
+			continue
+		var peer := server.take_connection()
+		var request := PackedByteArray()
+		while Time.get_ticks_msec() - started < most_msec and not request.get_string_from_ascii().contains("\r\n\r\n"):
+			peer.poll()
+			var waiting := peer.get_available_bytes()
+			if waiting > 0:
+				var part: Array = peer.get_partial_data(waiting)
+				var bytes: PackedByteArray = part[1]
+				request.append_array(bytes)
+			else:
+				OS.delay_msec(5)
+		var path := request.get_string_from_ascii().get_slice(" ", 1)
+		asked.append(path)
+		var answer: Array = answers.get(path, ["404 Not Found", "", ""])
+		var status: String = answer[0]
+		var more: String = answer[1]
+		var body: String = answer[2]
+		var head := "HTTP/1.0 %s\r\n%sContent-Length: %d\r\n\r\n" % [status, more, body.to_utf8_buffer().size()]
+		peer.put_data((head + body).to_utf8_buffer())
+		OS.delay_msec(20)
+		peer.disconnect_from_host()
+	return asked
+
+
 func test_mp3_cut(t):
 	var header := PackedByteArray([0xFF, 0xFB, 0x90, 0x00])
 	var frame := header.duplicate()
@@ -191,12 +303,74 @@ func test_adts_cut(t):
 	var again := Adts.cut(got.left + data.slice(end + third / 2, end + third))
 	t.eq(again.frames.size(), 1, "the third")
 	t.eq(again.left.size(), 0, "nothing left")
-	# A false header claiming more than there is must not hide the real frames after it.
-	var fake := PackedByteArray([0xFF, 0xF1, 0x50, 0x43, 0xFF, 0xE0, 0x00, 0x11, 0x11])
+	# A false header claiming more than there is (4000 bytes) is held while it could still be a frame cut off, and once
+	# the rest of the bytes come it is seen to be false and the real frames after it come out.
+	var fake := PackedByteArray([0xFF, 0xF1, 0x50, 0x41, 0xF4, 0x1F, 0x00, 0x11, 0x11])
 	var mixed := Adts.cut(fake + data.slice(0, end))
-	t.eq(mixed.frames.size(), 2, "real frames after a false header")
-	t.eq(mixed.left.size(), 0, "nothing left")
-	t.eq(Adts.frames(fake + data.slice(0, end)).size(), 2, "frames skips it too")
+	t.eq(mixed.frames.size(), 0, "held while it could be a frame cut off")
+	t.eq(mixed.left.size(), fake.size() + end, "all of it left")
+	var rest := Adts.cut(mixed.left + data.slice(end))
+	t.eq(rest.frames.size(), Adts.frames(data).size(), "every real frame by the second call")
+	t.eq(rest.left.size(), 0, "nothing left")
+	t.eq(Adts.frames(fake + data.slice(0, end)).size(), 2, "frames skips it at once")
+
+
+# Bytes coming in pieces of any size give every frame that the whole bytes give.
+func test_adts_cut_in_pieces(t):
+	for name in ["tone_lc44", "tone_lc24"]:
+		var data := FileAccess.get_file_as_bytes("res://tests/radio_fixtures/%s.aac" % name)
+		var whole := Adts.frames(data).size()
+		var luck := RandomNumberGenerator.new()
+		luck.seed = 7
+		var counts := []
+		for trial in 20:
+			counts.append(_pieces(data, luck, func(bytes: PackedByteArray) -> Dictionary: return Adts.cut(bytes)))
+		t.ok(counts.all(func(got: int) -> bool: return got == whole), "%s: %d each time, got %s" % [name, whole, counts])
+
+
+func test_mp3_cut_in_pieces(t):
+	var data := _mp3_stream(60)
+	var whole: Array = Mp3Frames.cut(data).frames
+	t.eq(whole.size(), 60, "the whole bytes give every frame")
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 7
+	var counts := []
+	for trial in 20:
+		counts.append(_pieces(data, luck, func(bytes: PackedByteArray) -> Dictionary: return Mp3Frames.cut(bytes)))
+	t.ok(counts.all(func(got: int) -> bool: return got == 60), "60 each time, got %s" % [counts])
+
+
+# How many frames cut.call() gives when data comes in pieces of 100 to 1500 bytes, each led by what was left before.
+func _pieces(data: PackedByteArray, luck: RandomNumberGenerator, cut: Callable) -> int:
+	var left := PackedByteArray()
+	var got := 0
+	var at := 0
+	while at < data.size():
+		var n := luck.randi_range(100, 1500)
+		left.append_array(data.slice(at, at + n))
+		at += n
+		var out: Dictionary = cut.call(left)
+		left = out.left
+		var frames: Array = out.frames
+		got += frames.size()
+	return got
+
+
+# MP3 frames (128 kbit/s, 44.1 kHz, so 417 or 418 bytes) full of bytes that are often 0xFF or a sync's second byte, so
+# a cut-off frame's tail often holds something that looks like a header.
+func _mp3_stream(count: int) -> PackedByteArray:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 3
+	var out := PackedByteArray()
+	for i in count:
+		var pad := i % 3 == 0
+		var frame := PackedByteArray([0xFF, 0xFB, 0x92 if pad else 0x90, 0x00])
+		var size := 418 if pad else 417
+		while frame.size() < size:
+			var pick := luck.randi_range(0, 7)
+			frame.append([0xFF, 0xFB, 0x90, 0xFF][pick] if pick < 4 else luck.randi_range(0, 255))
+		out.append_array(frame)
+	return out
 
 
 func _adts_length(data: PackedByteArray, at: int) -> int:

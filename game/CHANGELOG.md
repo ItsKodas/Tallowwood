@@ -148,7 +148,8 @@ one you've got.
 - The calm dusk song plays right to its end, instead of looping off the beat.
 - Radios. Build one or order one, and set it down anywhere. Press F to turn it on, pick from ten radio stations or the game's
   own music, and set the volume.
-- Everyone hears the same thing, as long as they're near it. The music fades down beside a radio.
+- Everyone near a radio hears the same station, though a live one can be a few seconds apart from one computer to the
+  next. The music fades down beside a radio.
 - There's a Radio slider in the options.
 - With no internet, a radio plays static.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.

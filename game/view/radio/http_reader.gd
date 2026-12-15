@@ -199,10 +199,13 @@ func _lookup(host: String, is_stopping: Callable) -> String:
 # Reads up to the end of the head; what came after it is kept for read. Empty if it never came.
 func _read_head(is_stopping: Callable) -> Dictionary:
 	var got := PackedByteArray()
+	# Where to look for the end from: only what is new, and the three bytes before it that could start the end.
+	var looked_to := 0
 	_done = false
 	while true:
 		# Looked for before the size limit: one read can bring the head and the body's start, up to MAX_HEAD bytes.
-		var end := _find_end(got)
+		var end := find_end(got, maxi(looked_to - 3, 0))
+		looked_to = got.size()
 		if end >= 0:
 			_held = got.slice(end + 4)
 			return parse_head(got.slice(0, end + 2).get_string_from_ascii())
@@ -218,8 +221,9 @@ func _read_head(is_stopping: Callable) -> Dictionary:
 	return {}
 
 
-func _find_end(bytes: PackedByteArray) -> int:
-	for i in range(0, bytes.size() - 3):
+# Where the blank line after a head ("\r\n\r\n") starts, looking from "from" on, or -1.
+static func find_end(bytes: PackedByteArray, from: int) -> int:
+	for i in range(from, bytes.size() - 3):
 		if bytes[i] == 13 and bytes[i + 1] == 10 and bytes[i + 2] == 13 and bytes[i + 3] == 10:
 			return i
 	return -1

@@ -11,20 +11,22 @@ const LC := 1
 
 # Gives [{raw, rate_index, channels}], skipping junk between frames. A frame cut off at the end is left out.
 static func frames(data: PackedByteArray) -> Array:
-	return _scan(data).frames
+	return _scan(data, false).frames
 
 
 # Like frames, but also gives the bytes after the last whole frame ("left"), to put in front of the next bytes of a
-# stream that keeps coming.
+# stream that keeps coming. A frame cut off at the end is always kept in left, even when something like a header
+# comes after its start: the next call, with more bytes, finds out whether it was a real frame.
 static func cut(data: PackedByteArray) -> Dictionary:
-	var found := _scan(data)
+	var found := _scan(data, true)
 	var end: int = found.end
 	return {"frames": found.frames, "left": data.slice(end)}
 
 
 # Gives {frames, end}: end is where the first byte not used yet is (the start of a cut-off frame, or of the last few
-# bytes that could still become a header).
-static func _scan(data: PackedByteArray) -> Dictionary:
+# bytes that could still become a header). is_streaming keeps a cut-off frame for the next call; otherwise one is
+# taken as false when a header that could be real comes after its start, as nothing more will come.
+static func _scan(data: PackedByteArray, is_streaming: bool) -> Dictionary:
 	var list := []
 	var at := 0
 	while at + 7 <= data.size():
@@ -44,7 +46,11 @@ static func _scan(data: PackedByteArray) -> Dictionary:
 			at += 1
 			continue
 		if next > data.size():
-			# Cut off at the end, unless a real header follows, which would make this one a false alarm.
+			# Cut off at the end. Streaming, it waits for the rest: it is at most 8191 bytes (the length field is 13
+			# bits), and the next call sees whether a header follows it. Otherwise a real header after it makes this
+			# one a false alarm.
+			if is_streaming:
+				break
 			if _header_after(data, at + 1):
 				at += 1
 				continue

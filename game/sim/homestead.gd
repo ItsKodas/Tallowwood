@@ -775,7 +775,7 @@ func _set_down(name: String, slot: int, args: Dictionary) -> String:
 	var why := why_not_there(state, build, spots_here())
 	if why != "":
 		return why
-	Bag.take(bar, item, 1)
+	Bag.take_from(bar, slot, 1)
 	set_person(name, {"bar": bar})
 	build.left = 0
 	if build.what == "wireless":

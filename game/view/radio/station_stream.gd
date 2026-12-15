@@ -5,8 +5,9 @@ extends RefCounted
 # and hands sound over with give; players on the main thread take it out with pull, each reader at its own place.
 # Nothing here waits on the thread except join, and join is only called once is_finished() is true (or at quit).
 #
-# The sound is kept as a queue of chunks, oldest first, holding at most KEEP seconds: a ring buffer that never
-# copies a sample while the lock is held. Positions count frames from the start of the stream.
+# The sound is kept as a queue of chunks, oldest first, holding at most KEEP seconds. Giving adds a whole chunk to the
+# queue without copying its samples under the lock; pulling copies out what one player asks for (a fraction of a
+# second) while it holds the lock. Positions count frames from the start of the stream.
 
 # Seconds of sound kept at most; a reader further behind jumps forward to the oldest kept. A reader back from a
 # pause of FRESH_MSEC or more jumps to the furthest reader still pulling instead.

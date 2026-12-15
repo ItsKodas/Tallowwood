@@ -45,14 +45,19 @@ static func absolute(url: String, base_url: String) -> String:
 	if url.begins_with("http://") or url.begins_with("https://"):
 		return url
 	var scheme_end := base_url.find("://") + 3
-	var path_start := base_url.find("/", scheme_end)
-	var origin := base_url if path_start < 0 else base_url.substr(0, path_start)
 	if url.begins_with("//"):
-		return base_url.substr(0, scheme_end - 2) + url.substr(2)
+		# Another host, the same scheme: "https:" and then the URL.
+		return base_url.substr(0, scheme_end - 2) + url
+	# The address without its query, so a slash in the query isn't taken for a folder.
+	var plain := base_url.get_slice("?", 0).get_slice("#", 0)
+	var path_start := plain.find("/", scheme_end)
+	var origin := plain if path_start < 0 else plain.substr(0, path_start)
 	if url.begins_with("/"):
 		return origin + url
-	var folder := base_url.get_slice("?", 0)
-	return folder.substr(0, maxi(folder.rfind("/"), scheme_end - 1) + 1) + url
+	# A bare host has the root as its folder.
+	if path_start < 0:
+		return origin + "/" + url
+	return plain.substr(0, plain.rfind("/") + 1) + url
 
 
 static func _next_url(lines: PackedStringArray, from: int) -> String:

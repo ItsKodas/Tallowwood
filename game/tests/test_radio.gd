@@ -100,6 +100,19 @@ func test_set_down(t):
 	t.eq(set_down(0, HERE, SAM, {"at": Vector2(26.4, 7.3), "angle": 400}), Homestead.NONSENSE, "")
 
 
+# The radio set down is the one in the slot asked for, not another one further along.
+func test_set_down_takes_from_its_own_slot(t):
+	begin()
+	var bar: Array = Bag.empty(Things.BAR)
+	bar[2] = {"item": "wireless", "count": 1}
+	bar[7] = {"item": "wireless", "count": 1}
+	land.set_person(SAM, {"bar": bar})
+	t.eq(set_down(2), "", "")
+	var now: Array = land.state.people[SAM].bar
+	t.eq(now[2], null, "slot 2 empty")
+	t.eq(now[7], {"item": "wireless", "count": 1}, "slot 7 keeps its radio")
+
+
 func on_a_crate() -> int:
 	var id: int = land.state.next_id
 	land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": HERE + Vector2i(0, 3), "turn": 0, "left": 0, "slots": Bag.empty(4)}})

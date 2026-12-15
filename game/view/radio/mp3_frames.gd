@@ -8,7 +8,8 @@ const RATES := [44100, 48000, 32000]
 
 
 # Gives {frames: Array[PackedByteArray], left}: left is what comes after the last whole frame, to put in front of
-# the next bytes of the stream. Junk between frames is skipped.
+# the next bytes of the stream. Junk between frames is skipped. A frame cut off at the end is always kept in left,
+# even when something like a header comes after its start: the next call, with more bytes, finds out whether it was real.
 static func cut(data: PackedByteArray) -> Dictionary:
 	var frames: Array[PackedByteArray] = []
 	var at := 0
@@ -21,11 +22,9 @@ static func cut(data: PackedByteArray) -> Dictionary:
 		if next + 2 <= data.size() and not _is_sync(data, next):
 			at += 1
 			continue
+		# Cut off at the end: it waits for the rest. It is at most 1441 bytes (320 kbit/s at 32 kHz, padded), and the
+		# next call sees whether a header follows it.
 		if next > data.size():
-			# Cut off at the end, unless another header follows, which would make this one a false alarm.
-			if _header_after(data, at + 1):
-				at += 1
-				continue
 			break
 		frames.append(data.slice(at, next))
 		at = next
@@ -57,9 +56,3 @@ static func _length(data: PackedByteArray, at: int) -> int:
 static func _is_sync(data: PackedByteArray, at: int) -> bool:
 	return data[at] == 0xFF and (data[at + 1] & 0xE0) == 0xE0
 
-
-static func _header_after(data: PackedByteArray, from: int) -> bool:
-	for at in range(from, data.size() - 3):
-		if _length(data, at) > 0:
-			return true
-	return false
