@@ -1139,14 +1139,14 @@ func tick(seconds: float) -> void:
 		end_day()
 
 
-# Whether the night's going by faster, because at least half of everyone here is asleep. Before the evening it takes all of
-# them, so one early night doesn't cut short anyone else's day.
 # Whether everyone here went to bed before the evening, so the rest of the day is going by fast.
 static func is_fast_forward(in_state: Dictionary) -> bool:
 	var here: Array = in_state.people.values().filter(func(person): return person.here)
 	return in_state.hour < Day.CAN_SLEEP_FROM and not here.is_empty() and here.all(func(person): return person.asleep)
 
 
+# Whether the night's going by faster, because at least half of everyone here is asleep. Before the evening it takes all of
+# them, so one early night doesn't cut short anyone else's day.
 static func is_hurrying(in_state: Dictionary) -> bool:
 	var here: Array = in_state.people.values().filter(func(person): return person.here)
 	var asleep := here.filter(func(person): return person.asleep).size()

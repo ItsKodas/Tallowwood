@@ -93,3 +93,25 @@ func test_goods_on_the_ground_count_for_what_to_do_next(t):
 	t.ok("crate" in before, before)
 	drop(HERE, 20)
 	t.eq(says.call(), before)
+
+
+# An armful is a neat heap, never more to a row than fits.
+func test_armful_rows(t):
+	t.eq(PersonLook.held_rows(1, 3), [1], "")
+	t.eq(PersonLook.held_rows(2, 3), [2], "two side by side")
+	t.eq(PersonLook.held_rows(3, 3), [2, 1], "")
+	t.eq(PersonLook.held_rows(6, 3), [3, 2, 1], "")
+	t.eq(PersonLook.held_rows(6, 2), [2, 2, 2], "")
+	t.eq(PersonLook.held_rows(4, 1), [1, 1, 1, 1], "plates stack")
+	t.eq(PersonLook.held_rows(4, 6), [3, 1], "")
+
+
+# Whatever's held, and however many, it's centred between the hands and no wider than the arms can hold it.
+func test_armfuls_sit_between_the_hands(t):
+	for item in ["wood", "sticks", "planks", "bricks", "stone", "glass", "flowers", "loaves", "radish_seeds", "tomatoes", "garden_salad"]:
+		for count in [1, 2, 3, 6, 20]:
+			var box := PersonLook._make_handful(item, count).get_aabb()
+			var middle := box.get_center()
+			t.ok(absf(middle.x) < 0.03, "%s x%d centred across: %.3f" % [item, count, middle.x])
+			t.ok(box.size.x <= 0.52 and box.size.z <= 0.36, "%s x%d fits the arms: %s" % [item, count, box.size])
+			t.ok(box.position.y >= PersonLook.BOTTOM - 0.01, "%s x%d sits on the hands" % [item, count])

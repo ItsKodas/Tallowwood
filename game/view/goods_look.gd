@@ -134,12 +134,12 @@ static func _grown(blocks: Blocks, item: String, at: Vector3, size: Vector3, num
 			blocks.box(top, size * Vector3(0.45, 0.08, 0.45), Paint.STALK)
 
 
-static func _log(blocks: Blocks, item: String, at: Vector3, long: float, thick: float) -> void:
-	var lying := Basis(Vector3.RIGHT, PI / 2.0)
+# From at, towards z unless it's lying some other way.
+static func _log(blocks: Blocks, item: String, at: Vector3, long: float, thick: float, lying := Basis(Vector3.RIGHT, PI / 2.0)) -> void:
 	var radius := thick * (0.5 if item == "wood" else 0.28)
 	blocks.tube(at, long, radius, radius, Paint.BARK if item == "wood" else Paint.TIMBER, 6, lying)
 	if item == "wood":
-		blocks.tube(at + Vector3.FORWARD * 0.015, long + 0.03, radius * 0.7, radius * 0.7, Paint.CUT_WOOD, 6, lying)
+		blocks.tube(at - lying * Vector3.UP * 0.015, long + 0.03, radius * 0.7, radius * 0.7, Paint.CUT_WOOD, 6, lying)
 
 
 static func _flower(blocks: Blocks, foot: Vector3, high: float, number: int) -> void:

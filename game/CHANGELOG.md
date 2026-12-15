@@ -95,9 +95,11 @@ one you've got.
 - Fixed: low sun came through a serving window as a thin, glaring line. Its awning keeps the direct sun out now.
 - Each counter shows OPEN or CLOSED over it, using the same test drivers do. Hovering a counter or menu board says why
   it's closed: switched off, nothing on the menu, no counter near the board, or the counter's front walled in.
+- Whatever you carry sits neatly in your arms, centred, with logs and planks across them. A few of something used to
+  bunch up on one side and stick out.
 - You can go to sleep any time to end the day early. Before 8 pm the day only moves on once everyone here is asleep, so
-  one early night doesn't rush anyone else's afternoon. Then the rest of the day goes by fast, about half a minute from
-  first thing, before the night. Friends who are still up are told who's turned in, and the Sleep
+  one early night doesn't rush anyone else's afternoon. Once everyone here is asleep, the rest of the day goes by fast:
+  about half a minute from 6 am to 8 pm, then the night. Friends who are still up are told who's turned in, and the Sleep
   button shows before 8 pm once someone has.
 - Going to sleep asks first, whether you press Z, click Sleep or click a bed. Press Z again, or Sleep, to go to sleep.
 - Placing anything with a front, like a bench, sign, fridge, lantern or barbecue, shows a pale arrow pointing out of the
