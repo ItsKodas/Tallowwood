@@ -226,6 +226,13 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.visitors_on = change.on
 		"rest_open":
 			to.rest_open = change.is
+		"chat":
+			# Everyone listening has heard it now, so it doesn't come round again.
+			if change.topic != "":
+				for one in change.near:
+					var heard: Array = to.get_or_add("heard", {}).get_or_add(one, [])
+					if not change.topic in heard:
+						heard.append(change.topic)
 		"keep":
 			if change.many > 0:
 				to.keeps[change.item] = change.many
@@ -360,6 +367,18 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return _rest_board(name, args.id, args.is_up) if _are(args, {"id": TYPE_INT, "is_up": TYPE_BOOL}) else NONSENSE
 		"empty_box":
 			return _empty_box(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"chat":
+			return traffic.chat(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"chat_over":
+			if _are(args, {"id": TYPE_INT}):
+				traffic.chat_over(name, args.id)
+			return ""
+		"said":
+			# A line of a chat, for friends nearby to see.
+			if not _are(args, {"id": TYPE_INT, "words": TYPE_STRING, "is_me": TYPE_BOOL}):
+				return NONSENSE
+			change({"do": "chat_line", "by": name, "id": args.id, "words": args.words.left(200), "is_me": args.is_me})
+			return ""
 		"private":
 			return _make_private(name, args.id, args.is_private) if _are(args, {"id": TYPE_INT, "is_private": TYPE_BOOL}) else NONSENSE
 		"open_up":

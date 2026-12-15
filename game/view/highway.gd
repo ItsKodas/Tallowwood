@@ -55,6 +55,7 @@ func hear(traffic: Dictionary) -> void:
 			one.carries = int(fields[4])
 			one.person.carry("" if one.carries < 0 else Things.GOODS[one.carries], 4)
 		one.person.sit(fields[5])
+		one.sits = fields[5] >= 0.0
 	_forget(_shoppers, here, "person")
 
 
@@ -146,6 +147,14 @@ func _box(part: Node3D, from: float, to: float) -> Box:
 	return Box.of(Vector2(middle.x, middle.z), Vector2((to - from) * SCALE, WIDE), Vector2(along.x, along.z).angle())
 
 
+# The visitor this is, if they're sitting down, or 0.
+func sitter_id(person: Person) -> int:
+	for id in _shoppers:
+		if _shoppers[id].person == person and _shoppers[id].get("sits", false):
+			return id
+	return 0
+
+
 func everyone() -> Array:
 	return _shoppers.values().map(func(one): return one.person)
 
@@ -184,13 +193,7 @@ func _make(id: int, kind: String, _way: float) -> VehicleLook:
 
 
 func _stranger(id: int) -> Person:
-	var luck := RandomNumberGenerator.new()
-	luck.seed = id
-	var look := {}
-	for field in Looks.CHOICES:
-		look[field] = Looks.CHOICES[field][luck.randi() % Looks.CHOICES[field].size()]
-	if look.gender == "female":
-		look.beard = "none"
+	var look := RestTalk.look_of(id)
 	if id >= Rescue.CREW_FROM:
 		look = Chats.CAST[Chats.CREW[id % Rescue.CREW]]
 	var out := Person.new()

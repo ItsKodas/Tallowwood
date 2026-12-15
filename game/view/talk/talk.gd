@@ -28,6 +28,9 @@ const PRACTICE := "Practice chat"
 
 # Nothing comes of it, and it says so.
 var is_practice := true
+# How long to wait for me to pick something before it ends by itself, or 0 for as long as it takes.
+var waits_for := 0.0
+var _idle := 0.0
 var _left: Array = []
 var _line := {}
 var _shown := 0.0
@@ -42,7 +45,8 @@ var _names := {}
 
 
 # my look and name, and lines as in Chats.
-func _init(look: Dictionary, name: String, lines: Array) -> void:
+# other is how whoever I'm talking to looks, if they're not in Chats.CAST.
+func _init(look: Dictionary, name: String, lines: Array, other := {}) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_left = lines.duplicate()
@@ -54,7 +58,7 @@ func _init(look: Dictionary, name: String, lines: Array) -> void:
 	_board.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_board.draw.connect(_draw_board)
 	# Turned a little towards each other.
-	for one in [[_other, Chats.CAST[_other].merged({"name": _other}), 0.42], [Chats.ME, look, -0.42]]:
+	for one in [[_other, (other if not other.is_empty() else Chats.CAST[_other]).merged({"name": _other}), 0.42], [Chats.ME, look, -0.42]]:
 		var portrait := Portrait.new(Portrait.BUST, FACE, one[2])
 		portrait.size = FACE
 		add_child(portrait)
@@ -74,6 +78,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_up = move_toward(_up, 1.0, delta / RISES_IN)
+	_idle = _idle + delta if _choices.visible else 0.0
+	if waits_for > 0.0 and _idle > waits_for:
+		_idle = -INF
+		finished.emit()
 	if _line.has("says") and _shown < _line.says.length():
 		_pause -= delta
 		if _pause <= 0.0:
@@ -194,6 +202,11 @@ func _next() -> void:
 		_line.says = _line.says.replace("{me}", _names[Chats.ME])
 		_people[_line.who].figure.feel(_line.mood)
 	turned.emit()
+
+
+# What's being said now: {who, mood, says}, or {who, choices}.
+func line_now() -> Dictionary:
+	return _line
 
 
 func _pick(choice: Dictionary) -> void:

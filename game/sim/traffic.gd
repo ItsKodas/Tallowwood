@@ -74,6 +74,7 @@ const PARKED := 2
 const LEAVING := 3
 
 # {id, kind, x, y, way, speed, cruise, doing, spot, wants, many}
+var _until_remark := RestTalk.REMARKS_EVERY * 0.3
 var vehicles: Array[Dictionary] = []
 # {id, at, facing, way, doing, item, many, from, wait, carries}, with the same id as their vehicle. doing is "in",
 # "shopping", "back" or "gone". is_stuck means there's no way back, so they go straight through.
@@ -109,12 +110,76 @@ func step(seconds: float) -> void:
 	for shopper in shoppers:
 		_shop(shopper, seconds)
 	shoppers = shoppers.filter(func(one): return one.doing != "gone")
+	for shopper in shoppers:
+		# Whoever was talking to them went home.
+		if shopper.get("chatting", "") != "" and not _home().state.people.get(shopper.chatting, {}).get("here", false):
+			chat_over(shopper.chatting, shopper.id)
+	_remark_to_neighbours(seconds)
 	_until_check -= seconds
 	if _until_check <= 0.0:
 		_until_check = CHECKS_EVERY
 		var is_open := _has_rest_board() and not _free_good_seats().is_empty()
 		if _home().state.get("rest_open", false) != is_open:
 			_home().change({"do": "rest_open", "is": is_open})
+
+
+# Someone wants a chat with a visitor who's sitting down. Gives why not, or "".
+func chat(name: String, id: int) -> String:
+	var home := _home()
+	var found := shoppers.filter(func(one): return one.id == id)
+	if found.is_empty() or found[0].doing != "sitting":
+		return RestTalk.NOT_SITTING
+	var shopper: Dictionary = found[0]
+	if shopper.get("chatting", "") != "":
+		return RestTalk.TALKING
+	if home._spots.get(name, Vector2.INF).distance_to(shopper.at) > RestTalk.CHATS_WITHIN:
+		return Homestead.TOO_FAR
+	var near := _listeners(shopper.at)
+	var heard := []
+	for one in near:
+		heard.append_array(home.state.get_or_add("heard", {}).get(one, []))
+	var tells_story: bool = shopper.get("story", false) and home.today.get("stories", 0) < RestTalk.STORIES_A_DAY
+	var said := RestTalk.chat(home.state, shopper.at, _car_of(shopper).kind, id, name, heard, tells_story, _luck)
+	if said.is_story:
+		home.today.stories = home.today.get("stories", 0) + 1
+	shopper.chatting = name
+	# They don't leave while someone's talking to them.
+	shopper.wait = maxf(shopper.wait, 1e6)
+	home.change({"do": "chat", "by": name, "id": id, "lines": said.lines, "topic": said.topic, "near": near})
+	return ""
+
+
+# Done talking, so they finish their tea and go.
+func chat_over(name: String, id: int) -> void:
+	for shopper in shoppers:
+		if shopper.id == id and shopper.get("chatting", "") == name:
+			shopper.chatting = ""
+			shopper.wait = minf(shopper.wait, _luck.randf_range(8.0, 20.0))
+
+
+# Who's near enough to hear.
+func _listeners(at: Vector2) -> Array:
+	var home := _home()
+	return home.state.people.keys().filter(func(one): return home.state.people[one].here and home._spots.get(one, Vector2.INF).distance_to(at) <= RestTalk.HEARS_WITHIN)
+
+
+# Now and then a visitor says something to one of us sitting nearby.
+func _remark_to_neighbours(seconds: float) -> void:
+	_until_remark -= seconds
+	if _until_remark > 0.0:
+		return
+	var home := _home()
+	for shopper in shoppers:
+		if shopper.doing != "sitting" or shopper.get("chatting", "") != "":
+			continue
+		for one in home.state.people:
+			var person: Dictionary = home.state.people[one]
+			if person.here and not person.get("seat", {}).is_empty() and home._spots.get(one, Vector2.INF).distance_to(shopper.at) <= RestTalk.REMARKS_WITHIN:
+				var words := RestTalk.remark(home.state, shopper.at, _car_of(shopper).kind, _luck)
+				if words != "":
+					_until_remark = RestTalk.REMARKS_EVERY
+					home.change({"do": "says", "id": shopper.id, "words": words})
+					return
 
 
 func _home() -> Homestead:
@@ -472,6 +537,7 @@ func _find_seat(shopper: Dictionary) -> bool:
 
 func _sit_down(shopper: Dictionary) -> void:
 	shopper.merge({"doing": "sitting", "at": shopper.seat.at, "facing": shopper.seat.facing, "wait": _luck.randf_range(SITS_FOR.x, SITS_FOR.y), "sat": 0.0}, true)
+	shopper.story = _luck.randf() < RestTalk.STORY_CHANCE
 	_seats_changed()
 
 

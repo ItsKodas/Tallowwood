@@ -1,0 +1,108 @@
+class_name RestTalk
+extends RefCounted
+
+# Chatting with travellers at the rest area: who they are, and what they say, put together from the pieces in TalkLines.
+
+# What travellers are called. A traveller's look and name come from their id, so everyone sees the same person.
+const NAMES := {
+	"male": ["Barry", "Col", "Darren", "Ray", "Trev", "Mick", "Gaz", "Neville", "Luke", "Hamish", "Tuan", "Raj", "Stavros", "Wayne", "Rob"],
+	"female": ["Bev", "Deb", "Narelle", "Tash", "Kylie", "Joy", "Fiona", "Lin", "Sonia", "Rhonda", "Mel", "Anh", "Carmel", "Jodie", "Gail"],
+}
+# How near I have to be to start, how near friends hear it, and how long they wait for an answer.
+const CHATS_WITHIN := 2.6
+const HEARS_WITHIN := 8.0
+const WAITS_FOR := 45.0
+# Only one or two a day have a proper story.
+const STORIES_A_DAY := 2
+const STORY_CHANCE := 0.35
+# One may speak first to someone sitting this near and doing nothing, at most this often.
+const REMARKS_WITHIN := 3.5
+const REMARKS_EVERY := 150.0
+const TALKING := "Someone's already talking to them."
+const NOT_SITTING := "They're not sitting down."
+const THEM := "them"
+
+
+static func look_of(id: int) -> Dictionary:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = id
+	var look := {}
+	for field in Looks.CHOICES:
+		look[field] = Looks.CHOICES[field][luck.randi() % Looks.CHOICES[field].size()]
+	if look.gender == "female":
+		look.beard = "none"
+	return look
+
+
+static func name_of(id: int) -> String:
+	var names: Array = NAMES.get(look_of(id).gender, NAMES.male)
+	return names[(id * 7 + 3) % names.size()]
+
+
+# Whether a piece fits here and now. at is where they're sitting and kind what they drive.
+static func fits(when: Dictionary, state: Dictionary, at: Vector2, kind: String) -> bool:
+	var hour := fposmod(state.hour, 24.0)
+	if when.has("night") and Rest.is_night(hour) != when.night:
+		return false
+	if when.has("kind") and not kind in when.kind:
+		return false
+	if when.has("hour") and (hour < when.hour[0] or hour >= when.hour[1]):
+		return false
+	if when.has("has"):
+		var here := Rest.around(state, at, state.hour).map(func(one): return one.kind)
+		if not when.has.all(func(what): return what in here):
+			return false
+	return true
+
+
+# A whole chat: {lines, topic}. heard is every topic anyone listening has heard already.
+static func chat(state: Dictionary, at: Vector2, kind: String, id: int, me: String, heard: Array, tells_story: bool, luck: RandomNumberGenerator) -> Dictionary:
+	var fit := func(piece: Dictionary) -> bool: return fits(piece.get("when", {}), state, at, kind)
+	var topics := TalkLines.TOPICS.filter(fit)
+	var fresh := topics.filter(func(one): return not one.id in heard)
+	var stories := fresh.filter(func(one): return one.story)
+	var small := fresh.filter(func(one): return not one.story)
+	# A story never comes back just to fill a gap.
+	if small.is_empty():
+		small = topics.filter(func(one): return not one.story)
+	var topic: Dictionary = stories.pick_random() if tells_story and not stories.is_empty() else small.pick_random() if not small.is_empty() else {}
+	var lines: Array = _one_of(TalkLines.OPENINGS.filter(fit), luck).lines + topic.get("lines", []) + _one_of(TalkLines.GOODBYES.filter(fit), luck).lines
+	var place: String = state.get("place_name", "")
+	return {"lines": fill(lines, {"{me}": me, "{name}": name_of(id), "{place}": place if place != "" else "this place"}, name_of(id)), "topic": topic.get("id", ""), "is_story": topic.get("story", false)}
+
+
+# Something to say to someone sitting nearby, or "".
+static func remark(state: Dictionary, at: Vector2, kind: String, luck: RandomNumberGenerator) -> String:
+	var fitting := TalkLines.REMARKS.filter(func(one): return fits(one.get("when", {}), state, at, kind))
+	return "" if fitting.is_empty() else fitting[luck.randi() % fitting.size()].says
+
+
+# Pieces that say when they fit count twice, so a fire gets talked about when there is one.
+static func _one_of(pieces: Array, luck: RandomNumberGenerator) -> Dictionary:
+	var weighted := []
+	for piece in pieces:
+		weighted.append(piece)
+		if not piece.get("when", {}).is_empty():
+			weighted.append(piece)
+	return {"lines": []} if weighted.is_empty() else weighted[luck.randi() % weighted.size()]
+
+
+# The lines with names put in, and "them" turned into who they are.
+static func fill(lines: Array, words: Dictionary, them: String) -> Array:
+	var out := []
+	for line: Dictionary in lines:
+		var one := line.duplicate()
+		if one.get("who", "") == THEM:
+			one.who = them
+		if one.has("says"):
+			one.says = _put_in(one.says, words)
+		if one.has("choices"):
+			one.choices = one.choices.map(func(choice): return choice.merged({"says": _put_in(choice.says, words), "then": fill(choice.get("then", []), words, them)}, true))
+		out.append(one)
+	return out
+
+
+static func _put_in(text: String, words: Dictionary) -> String:
+	for word in words:
+		text = text.replace(word, words[word])
+	return text

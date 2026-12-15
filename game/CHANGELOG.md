@@ -69,6 +69,9 @@ one you've got.
 - The rest area. Hang a REST AREA board under your sign, and drivers pull in to sit somewhere nice: by a fire and lights after
   dark, flowers, water and shade by day. Different things count, not lots of one thing. Some say what they think as they go,
   about what you built and who built it, or what's missing. Most come late in the evening, and they never take your seat.
+- Click a traveller who's sitting down for a chat. Friends nearby see what's said in bubbles. Every traveller has their own
+  face and name, a few have a proper story, and nobody tells you the same story twice. Sit near one and they might
+  say something to you first.
 - A donation box, for visitors who liked their stop. Click it to empty it, and read any notes.
 - A barbecue and a birdbath to build. Press G by a seat to keep it just for us.
 - Getting into bed: walk round to the side, sit on the edge, swing your legs up and lie back, and the covers come up.

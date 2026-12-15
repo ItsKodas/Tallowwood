@@ -65,6 +65,8 @@ var _is_drawing_land := false
 # Off for tests, so they leave the real one alone.
 var moves_mouse := true
 var _pointer := Vector2.ZERO
+# The traveller I'm chatting with, or 0.
+var _chat_id := 0
 # When a right click last stopped what I was placing. Another one straight after doesn't mean anything else.
 var _stopped_at := -SECOND_CLICK_MSEC
 
@@ -411,6 +413,13 @@ func _on_changed(change: Dictionary) -> void:
 			folks.please_near(change.at)
 		"says":
 			_overlay.say_over(change.id, change.words)
+		"chat":
+			if change.by == Session.me:
+				start_talk(change.lines, false, RestTalk.look_of(change.id), change.id)
+		"chat_line":
+			var head: Variant = _highway.above(change.id)
+			if change.by != Session.me and head != null and folks.spot.distance_to(Vector2(head.x, head.z)) <= RestTalk.HEARS_WITHIN:
+				_overlay.say_over(change.by if change.is_me else change.id, change.words)
 		"emptied":
 			var box: Vector2 = Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot
 			if change.money > 0:
@@ -520,9 +529,21 @@ func can_see(at: Vector2) -> bool:
 	return _houses.can_point_at(Vector2i(at.floor()))
 
 
-# Where to write over a visitor, or null once they've gone.
-func above_visitor(id: int) -> Variant:
-	return _highway.above(id)
+# Where to write over a visitor, or a friend by name, or null once they've gone.
+func above_speaker(who: Variant) -> Variant:
+	return _highway.above(who) if who is int else folks.name_places().get(who)
+
+
+# The traveller sitting down under the mouse, if I'm near enough to chat, or 0. far is set when they're too far.
+func _chat_with(far := []) -> int:
+	if panel != null or talk != null or hands.mode != "" or hands.has_hammer_out or not _has_mouse() or folks.is_asleep():
+		return 0
+	var person := hands.person_at_pointer(_highway.everyone())
+	var id := _highway.sitter_id(person) if person != null else 0
+	if id != 0 and folks.spot.distance_to(Vector2(person.position.x, person.position.z)) > RestTalk.CHATS_WITHIN:
+		far.append(id)
+		return 0
+	return id
 
 
 func is_indoors() -> bool:
@@ -595,12 +616,23 @@ func close_wheel(is_picking: bool) -> void:
 	wheel.queue_free()
 
 
-func start_talk(lines: Array, is_practice := true) -> void:
+# other is how a traveller looks, and chat_id who they are.
+func start_talk(lines: Array, is_practice := true, other := {}, chat_id := 0) -> void:
 	end_talk()
 	close_panel()
 	hands.stop()
-	talk = Talk.new(Session.state.people[Session.me].look, Session.me, lines)
+	talk = Talk.new(Session.state.people[Session.me].look, Session.me, lines, other)
 	talk.is_practice = is_practice
+	_chat_id = chat_id
+	if chat_id != 0:
+		talk.waits_for = RestTalk.WAITS_FOR
+		var say_it := func():
+			var line: Dictionary = talk.line_now()
+			if line.has("says"):
+				Session.ask("said", {"id": chat_id, "words": line.says, "is_me": line.who == Chats.ME})
+		talk.turned.connect(say_it)
+		# The first line came before anyone was listening.
+		say_it.call()
 	talk.finished.connect(end_talk)
 	talk.spoke.connect(func(_who): _sounds.play("pencil"))
 	_sounds.play("open_up")
@@ -610,6 +642,9 @@ func start_talk(lines: Array, is_practice := true) -> void:
 
 
 func end_talk() -> void:
+	if _chat_id != 0:
+		Session.ask("chat_over", {"id": _chat_id})
+		_chat_id = 0
 	if talk != null:
 		folks.keys.give_back(talk)
 		talk.queue_free()
@@ -711,6 +746,12 @@ func _what_now() -> Array:
 		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
 	if hands.target.has("piece") and hands.why_not_build(hands.target.piece) == "":
 		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
+	var far := []
+	var chat := _chat_with(far)
+	if chat != 0:
+		return [{"words": "Click to chat with %s" % RestTalk.name_of(chat)}]
+	if not far.is_empty():
+		return [{"words": "Go closer to chat with %s" % RestTalk.name_of(far[0])}]
 	if panel == null and hands.seat_beside() != 0:
 		var is_ours: bool = state.builds[hands.seat_beside()].get("is_private", false)
 		return [{"key": "E"}, {"words": "Sit down"}, {"key": "G"}, {"words": "Let visitors sit here" if is_ours else "Keep it just for us"}]
@@ -806,6 +847,10 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 		return
 	match event.button_index:
 		MOUSE_BUTTON_LEFT:
+			var chat := _chat_with() if event.pressed else 0
+			if chat != 0:
+				Session.ask("chat", {"id": chat})
+				return
 			hands.press(event.pressed)
 		MOUSE_BUTTON_RIGHT:
 			if event.pressed and hands.mode == Hands.MOVING:

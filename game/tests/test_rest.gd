@@ -122,3 +122,68 @@ func test_a_remark_is_about_what_is_there(t):
 		said[Rest.remark(land.state, at, 21.0, luck)] = true
 	t.ok(said.keys().all(func(words): return words in Rest.PRAISE.campfire or "Sam" in words), "about the fire, or who built it: %s" % [said.keys()])
 	t.ok(said.keys().any(func(words): return "Sam" in words), "sometimes by name")
+
+
+func sat_visitor() -> Dictionary:
+	rest_stop()
+	resting()
+	drive(40.0)
+	land._spots[SAM] = visitor().at + Vector2(1.0, 0.5)
+	land._spots[JO] = visitor().at + Vector2(-1.0, 0.5)
+	return visitor()
+
+
+func test_a_chat_by_the_fire(t):
+	var one := sat_visitor()
+	land._changes.clear()
+	t.eq(land.request(SAM, "chat", {"id": one.id}), "", "")
+	var heard := land._changes.filter(func(change): return change.do == "chat")
+	t.eq(heard.size(), 1, "")
+	var lines: Array = heard[0].lines
+	t.ok(lines.size() >= 4, "an opening, a topic and a goodbye: %d lines" % lines.size())
+	t.ok(not "{me}" in str(lines) and not "{name}" in str(lines), "names all put in")
+	t.ok(lines.all(func(line): return line.who in [Chats.ME, RestTalk.name_of(one.id)]), "it's the two of us")
+	t.eq(land.request(JO, "chat", {"id": one.id}), RestTalk.TALKING, "one at a time")
+	t.ok(one.wait > 1000.0, "they don't leave mid-chat")
+	t.eq(land.state.heard.get(JO, []), [heard[0].topic], "Jo was listening")
+	land.request(SAM, "chat_over", {"id": one.id})
+	t.ok(one.wait < 30.0 and one.chatting == "", "and then they finish up")
+
+
+func test_too_far_to_chat(t):
+	var one := sat_visitor()
+	land._spots[SAM] = one.at + Vector2(5.0, 0.0)
+	t.eq(land.request(SAM, "chat", {"id": one.id}), Homestead.TOO_FAR, "")
+
+
+func test_nothing_heard_twice_while_there_is_more(t):
+	var one := sat_visitor()
+	var at: Vector2 = one.at
+	var luck := RandomNumberGenerator.new()
+	var heard := []
+	var fitting := TalkLines.TOPICS.filter(func(one): return RestTalk.fits(one.get("when", {}), land.state, at, "car"))
+	for i in fitting.size():
+		var said := RestTalk.chat(land.state, one.at, "car", one.id, SAM, heard, true, luck)
+		t.ok(not said.topic in heard, "%s is new" % said.topic)
+		heard.append(said.topic)
+
+
+func test_every_piece_is_written_right(t):
+	var moods := ["plain", "happy", "laugh", "cheeky", "surprised", "thinking", "unsure", "sad", "angry"]
+	var check := func(lines: Array, check: Callable) -> bool:
+		for line in lines:
+			if line.has("choices"):
+				if not line.choices.all(func(one): return one.mood in moods and check.call(one.get("then", []), check)):
+					return false
+			elif not (line.who in ["me", "them"] and line.mood in moods and line.says.length() < 120):
+				return false
+		return true
+	for piece in TalkLines.OPENINGS + TalkLines.TOPICS + TalkLines.GOODBYES + TalkLines.AGAIN:
+		t.ok(check.call(piece.lines, check), piece.id)
+	for piece in TalkLines.REMARKS:
+		t.ok(piece.mood in moods and piece.says.length() < 120, piece.id)
+
+
+func test_the_same_traveller_looks_the_same(t):
+	t.eq(RestTalk.look_of(1234), RestTalk.look_of(1234), "")
+	t.eq(RestTalk.name_of(1234), RestTalk.name_of(1234), "")

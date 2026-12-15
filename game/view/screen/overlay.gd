@@ -43,7 +43,7 @@ func clear() -> void:
 
 
 # A speech bubble over a visitor, for a few seconds.
-func say_over(id: int, words: String) -> void:
+func say_over(id: Variant, words: String) -> void:
 	_sayings[id] = {"words": words, "left": SAYS_FOR}
 
 
@@ -85,7 +85,7 @@ func _draw() -> void:
 			brush.words(player, at - Vector2(0.0, 8.0), Brush.WORDS - 1, PlainLook.PEOPLE[person.look.color].lightened(0.35))
 	_draw_benches(brush)
 	for id in _sayings:
-		var head: Variant = _main.above_visitor(id)
+		var head: Variant = _main.above_speaker(id)
 		if head == null:
 			continue
 		var tip := _main.screen.on_screen(head)
