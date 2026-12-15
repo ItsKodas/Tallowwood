@@ -99,6 +99,14 @@ static func opens_beside(hung: Dictionary, beside: String) -> float:
 	return hung.opens if beside == "" else signf(hung.opens) * DOOR_OPENS_BY_WALL
 
 
+# Fills a serving window's opening, for its shadow.
+static func hatch_shade() -> Mesh:
+	return Blocks.keep("hatch shade", func():
+		var blocks := Blocks.new()
+		blocks.box(Vector3(0.0, (HATCH_LEDGE + HATCH_LINTEL) / 2.0, 0.0), Vector3(1.0, HATCH_LINTEL - HATCH_LEDGE + 0.04, 0.04), TRIM)
+		return blocks.mesh())
+
+
 static func standing(at: Vector2i) -> Transform3D:
 	var middle := Edges.middle(at)
 	return Transform3D(Basis(Vector3.UP, PI / 2.0 if Edges.is_edge(at) and at.x & 1 == 0 else 0.0), Vector3(middle.x, 0.0, middle.y))

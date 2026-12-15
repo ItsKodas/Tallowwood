@@ -85,6 +85,7 @@ one you've got.
   morning, and a frog sits out on the pond at night.
 - Fixed: the room lit up bright while the roof chooser was open over a roof you'd just put on.
 - Fixed: a door beside a wall swung through it. It now stops just short.
+- Fixed: low sun came through a serving window as a thin, glaring line. Its awning keeps the direct sun out now.
 - Going to sleep asks first, whether you press Z, click Sleep or click a bed. Press Z again, or Sleep, to go to sleep.
 - Placing anything with a front, like a bench, sign, fridge, lantern or barbecue, shows a pale arrow pointing out of the
   front. For a bed or swag it points out the head end.

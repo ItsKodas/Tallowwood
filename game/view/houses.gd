@@ -94,8 +94,14 @@ var _indoors := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT
 var _indoors_picture := ImageTexture.create_from_image(_indoors)
 
 
+# What keeps the sun out of a serving window: its awning would, in a real one. Only its shadow is there.
+var _shades: MultiMeshInstance3D
+
+
 func _init() -> void:
 	add_child(_sunbeams)
+	_shades = _many(PieceLook.hatch_shade(), self)
+	_shades.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
 func show_all(state: Dictionary) -> void:
@@ -251,6 +257,9 @@ func _beams(daylight: Dictionary, seconds: float, me: Vector2) -> Dictionary:
 	var found := []
 	var crowd := 0.0
 	for one in _openings:
+		# Shaded, so only the sky comes in.
+		if _state.walls.get(one.edge, {}).get("what", "") == "serving_window":
+			continue
 		var facing: float = daylight.towards.dot(one.out)
 		var is_door := _doors.has(one.edge)
 		var middle := Edges.middle(one.edge)
@@ -494,6 +503,7 @@ func _fill() -> void:
 		if fades != PieceLook.STAYS:
 			ghosts.get_or_add([what, joins], []).append(PieceLook.standing(edge))
 			_ghosts.append(edge)
+	_stand(_shades, _state.walls.keys().filter(func(edge): return _state.walls[edge].what == "serving_window").map(PieceLook.standing))
 	for at in _state.plans:
 		stands.get_or_add([_state.plans[at].what, true, _joins(at, _state.plans[at].what), PieceLook.STAYS], []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
 	for look in _drawn.keys() + stands.keys():
