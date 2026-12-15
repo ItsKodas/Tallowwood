@@ -39,6 +39,8 @@ var _in_hands := []
 var _cursors := Cursors.new()
 var _tiredness := Tiredness.new()
 var panel: ChunkyPanel = null
+# The plan of the whole place from above. Hidden until M.
+var map := MapView.new()
 # Off in tests, so nothing starts by itself.
 var reads_command_line := true
 # Off in tests, so they never open anything on a real router.
@@ -94,6 +96,11 @@ func _ready() -> void:
 	var outside := func(before: Callable) -> Callable: return func(spot): return [] if is_indoors() else before.call(spot)
 	_hiding = Hiding.new([outside.call(_wild.before), _builds.before, _houses.before, outside.call(_highway.before)])
 	_overlay = Overlay.new(self)
+	map.places = folks.places
+	map.shots = _shots
+	map.closed.connect(func():
+		folks.keys.give_back(map)
+		_sounds.play("shut"))
 	_night.color = DARK
 	_night.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_night.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -103,7 +110,7 @@ func _ready() -> void:
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + _wild.shapes_on(cells)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, _night, _guide, hud, _shots, music, _music_button, around, loading, FullScreen.new(), _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _music_button, around, loading, FullScreen.new(), _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn()
@@ -143,6 +150,7 @@ func _process(delta: float) -> void:
 		screen.visible = true
 	_cursors.show_one(hands.cursor if is_in and _has_mouse() and get_viewport().gui_get_hovered_control() == null else Cursors.ARROW)
 	if not is_in:
+		map.close()
 		if title != null and title.visible:
 			title.sound(_sounds)
 		return
@@ -187,7 +195,7 @@ func _process(delta: float) -> void:
 	_overlay.pointer = _pointer
 	_guide.show_state(state, hud.corner())
 	_hear_hands()
-	_guide.visible = panel == null and talk == null and arrival == null and _out < 0.5
+	_guide.visible = panel == null and talk == null and arrival == null and _out < 0.5 and not map.visible
 	hud.visible = talk == null and arrival == null and _out < 0.5
 	if _wheel != null:
 		_wheel.point(_pointer)
@@ -214,9 +222,9 @@ func _exit_tree() -> void:
 	Brush.kept_grains.clear()
 
 
-# The mouse means the land, not a panel or a menu.
+# The mouse means the land, not a panel, a menu or the map.
 func _has_mouse() -> bool:
-	return (panel == null or panel is BuildMenu and not _is_over_panel()) and talk == null and around.arrival == null and _wheel == null and not around.has_menu() and around.showing == "" and not around.notice.visible
+	return not map.visible and (panel == null or panel is BuildMenu and not _is_over_panel()) and talk == null and around.arrival == null and _wheel == null and not around.has_menu() and around.showing == "" and not around.notice.visible
 
 
 func _is_over_panel() -> bool:
@@ -298,6 +306,7 @@ func _notification(what: int) -> void:
 
 # Nobody here and nothing going on.
 func empty() -> void:
+	map.close()
 	close_panel()
 	close_wheel(false)
 	end_talk()
@@ -928,7 +937,9 @@ func _stop_spinning() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		if _picking_post != "":
+		if map.visible:
+			map.close()
+		elif _picking_post != "":
 			_picking_post = ""
 		elif panel is SleepPanel:
 			close_panel()
@@ -943,6 +954,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		_hear_mouse(event)
+	elif event is InputEventKey and event.pressed and not event.echo and map.visible:
+		_hear_map_key(event)
 	elif event is InputEventKey and event.pressed and not event.echo and folks.keys.are_free():
 		_hear_key(event)
 
@@ -1028,6 +1041,8 @@ func _hear_key(event: InputEventKey) -> void:
 				Session.ask("private", {"id": seat, "is_private": not Session.state.builds[seat].get("is_private", false)})
 		KEY_B:
 			toggle_menu()
+		KEY_M:
+			toggle_map()
 		KEY_P:
 			toggle_pages()
 		KEY_X:
@@ -1046,6 +1061,29 @@ func _hear_key(event: InputEventKey) -> void:
 			var number: int = event.physical_keycode - KEY_1
 			if number >= 0 and number < Things.BAR:
 				hands.pick_slot(number)
+
+
+# While the map's open, WASD looks around it, so only these do anything. The hotbar still works.
+func _hear_map_key(event: InputEventKey) -> void:
+	match event.physical_keycode:
+		KEY_M:
+			toggle_map()
+		KEY_B:
+			toggle_menu()
+		_:
+			var number: int = event.physical_keycode - KEY_1
+			if number >= 0 and number < Things.BAR:
+				hands.pick_slot(number)
+
+
+# I stand still while it's open.
+func toggle_map() -> void:
+	if map.visible:
+		map.close()
+	elif Session.is_in():
+		map.open(folks.spot)
+		folks.keys.take(map)
+		_sounds.play("open_up")
 
 
 # Quarter turns, 1 for the left arrow. The last picture is held for a moment first, and what's in the way is looked at again.
