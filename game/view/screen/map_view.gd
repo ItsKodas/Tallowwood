@@ -283,9 +283,10 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
-# Clears the plan under the pointer, whoever drew it, as taking things down does in the world. Gives whether there was one.
+# Clears my own plan under the pointer. Someone else's needs walking over to, so nobody's plans vanish from across the
+# plot. Gives whether there was one of mine.
 func clear_plan_at(pointer: Vector2) -> bool:
-	var plan := plan_at(Session.state, on_ground(pointer))
+	var plan := plan_at(Session.state, on_ground(pointer), Session.me)
 	if plan.has("want"):
 		Session.ask("unwant", {"id": plan.want})
 	elif plan.has("piece"):
@@ -294,16 +295,17 @@ func clear_plan_at(pointer: Vector2) -> bool:
 
 
 # The plan at this spot on the ground: {"want": id}, {"piece": at}, or {}. A planned build comes first, then a planned wall
-# whose line it's on, then a planned floor.
-static func plan_at(state: Dictionary, spot: Vector2) -> Dictionary:
+# whose line it's on, then a planned floor. Given a name, only that person's plans count.
+static func plan_at(state: Dictionary, spot: Vector2, by := "") -> Dictionary:
+	var counts := func(plan: Dictionary) -> bool: return by == "" or plan.get("by", "") == by
 	for id in state.wanted:
-		if _is_on(state.wanted[id], spot):
+		if _is_on(state.wanted[id], spot) and counts.call(state.wanted[id]):
 			return {"want": id}
 	var edge := Edges.nearest(spot)
-	if state.plans.has(edge) and _off_line(edge, spot) < ON_A_LINE:
+	if state.plans.has(edge) and _off_line(edge, spot) < ON_A_LINE and counts.call(state.plans[edge]):
 		return {"piece": edge}
 	var here := Edges.of_cell(Vector2i(spot.floor()))
-	return {"piece": here} if state.plans.has(here) else {}
+	return {"piece": here} if state.plans.has(here) and counts.call(state.plans[here]) else {}
 
 
 # Whether there's anything at all here that a click could have been meant for, built or growing.

@@ -7,7 +7,7 @@ one you've got.
 
 - M opens a map of the whole place from above. Zoom with the wheel and look around with WASD. Press B on it to plan
   buildings, walls, doors and floors from there, with R to turn and Shift to place freely, the same as on foot. Right click
-  a plan on the map to clear it. Building, moving and taking things down still need you there.
+  one of your own plans on the map to clear it. Anyone else's needs you to walk over. Building, moving and taking things down still need you there.
 - The left and right arrows turn the camera a quarter turn, and it stays turned next time. The arrows don't walk any more.
   WASD does.
 - Plans made from the map can be any distance away.

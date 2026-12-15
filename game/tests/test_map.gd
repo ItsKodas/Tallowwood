@@ -161,6 +161,12 @@ func test_finding_a_plan_on_the_map(t):
 	t.eq(MapView.plan_at(state, Vector2(10.95, 10.5)), {"piece": wall}, "on the wall's line")
 	t.eq(MapView.plan_at(state, Vector2(10.4, 10.5)), {"piece": Edges.of_cell(cell)}, "the floor, away from the wall")
 	t.eq(MapView.plan_at(state, Vector2(30.5, 30.5)), {}, "nothing")
+	t.eq(MapView.plan_at(state, Vector2(21.5, 20.5), "Jo"), {}, "Sam's bench isn't Jo's")
+	t.eq(MapView.plan_at(state, Vector2(10.95, 10.5), "Sam"), {}, "Jo's wall isn't Sam's")
+	t.eq(MapView.plan_at(state, Vector2(10.95, 10.5), "Jo"), {"piece": wall}, "Jo's own wall")
+	state.wanted[6] = {"what": "bench", "cell": Vector2i(10, 10), "turn": 0, "by": "Sam"}
+	t.eq(MapView.plan_at(state, Vector2(10.4, 10.5), "Jo"), {"piece": Edges.of_cell(cell)}, "Jo's floor under Sam's bench")
+	state.wanted.erase(6)
 	t.ok(MapView.is_on_something(state, Vector2(10.4, 10.5)), "a plan is something")
 	t.ok(not MapView.is_on_something(state, Vector2(30.5, 30.5)), "grass isn't")
 
