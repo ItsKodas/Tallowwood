@@ -102,6 +102,7 @@ func _init(land: Homestead) -> void:
 
 func clear() -> void:
 	vehicles.clear()
+	_home().staff.clear()
 	shoppers.clear()
 	_seats_changed()
 
@@ -131,6 +132,56 @@ func step(seconds: float) -> void:
 		var is_open := _has_rest_board() and not _free_good_seats().is_empty()
 		if _home().state.get("rest_open", false) != is_open:
 			_home().change({"do": "rest_open", "is": is_open})
+
+
+# Staff and people after work.
+
+func _think_about_work(vehicle: Dictionary) -> void:
+	var at: Variant = _home().staff.parks_by(vehicle)
+	if at == null:
+		vehicle.passes = true
+		return
+	if not (vehicle.x > at and vehicle.x - at < READS_FROM):
+		return
+	var spots := spots_for(vehicle, at)
+	if spots.is_empty():
+		vehicle.passes = true
+		return
+	vehicle.merge({"doing": PULLING_IN, "spot": spots[0]}, true)
+
+
+func _to_apply(shopper: Dictionary, sign: int) -> void:
+	var state := _home().state
+	shopper.sign = sign
+	if not state.builds.has(sign):
+		_head_back(shopper)
+		return
+	var blocked := _home().in_the_way()
+	var way: Variant = Plot.way(Vector2i(shopper.at.floor()), Staff.round_about(state.builds[sign], blocked), blocked)
+	if way == null:
+		_head_back(shopper)
+		return
+	shopper.merge({"way": way, "doing": "to_apply"}, true)
+
+
+func shopper(id: int) -> Dictionary:
+	for one in shoppers:
+		if one.id == id:
+			return one
+	return {}
+
+
+func head_back(one: Dictionary) -> void:
+	_head_back(one)
+
+
+# Hired, so they're staff now, and their car stays parked for the day.
+func take_on(one: Dictionary, name: String) -> void:
+	one.doing = "gone"
+	for car in vehicles:
+		if car.id == one.id:
+			car.staff = name
+	shoppers = shoppers.filter(func(other): return other.doing != "gone")
 
 
 # The kitchen's customers.
@@ -320,13 +371,18 @@ func _find_any_seat(shopper: Dictionary) -> bool:
 func chat(name: String, id: int) -> String:
 	var home := _home()
 	var found := shoppers.filter(func(one): return one.id == id)
-	if found.is_empty() or found[0].doing != "sitting":
+	if found.is_empty() or not found[0].doing in ["sitting", "applying"]:
 		return RestTalk.NOT_SITTING
 	var shopper: Dictionary = found[0]
 	if shopper.get("chatting", "") != "":
 		return RestTalk.TALKING
 	if home._spots.get(name, Vector2.INF).distance_to(shopper.at) > RestTalk.CHATS_WITHIN:
 		return Homestead.TOO_FAR
+	if shopper.doing == "applying":
+		shopper.chatting = name
+		shopper.wait = maxf(shopper.wait, 1e6)
+		home.change({"do": "chat", "by": name, "id": id, "lines": RestTalk.fill(home.staff.interview(id), {"{me}": name, "{name}": RestTalk.name_of(id)}, RestTalk.name_of(id)), "topic": "", "near": [], "is_back": false, "regular": {}})
+		return ""
 	var near := _listeners(shopper.at)
 	var heard := []
 	for one in near:
@@ -460,6 +516,8 @@ func _drive(vehicle: Dictionary, seconds: float) -> void:
 				_think_about_resting(vehicle)
 			elif not vehicle.wants.is_empty():
 				_think_about_stopping(vehicle)
+			elif (vehicle.has("staff") or vehicle.has("applying")) and not vehicle.has("passes"):
+				_think_about_work(vehicle)
 			elif not vehicle.get("hungry", []).is_empty() and not vehicle.has("hungry_for"):
 				_think_about_eating(vehicle)
 			vehicle.speed = move_toward(vehicle.speed, minf(vehicle.cruise, _room_ahead(vehicle)), BRAKES * 2.0 * seconds)
@@ -592,13 +650,18 @@ func _sign_ahead(vehicle: Dictionary, is_read := true) -> Variant:
 
 
 func _send_in(vehicle: Dictionary) -> void:
+	if vehicle.has("staff"):
+		_home().staff.arrived(vehicle)
+		return
 	_home().today.stopped += 1
 	var shopper := {
 		"id": vehicle.id, "at": _door_of(vehicle), "facing": PI / 2.0, "way": [], "doing": "in", "item": "", "many": vehicle.many,
 		"from": 0, "wait": 0.6, "carries": "", "rests": vehicle.get("is_resting", false), "seat": {}, "sat": 0.0,
 	}
 	shoppers.append(shopper)
-	if vehicle.has("hungry_for"):
+	if vehicle.has("applying"):
+		_to_apply(shopper, vehicle.applying)
+	elif vehicle.has("hungry_for"):
 		_join_queue(shopper, vehicle)
 	elif shopper.rests:
 		if not _find_seat(shopper):
@@ -650,6 +713,14 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 				_head_back(shopper)
 		"to_seat":
 			_sit_down(shopper)
+		"to_apply":
+			shopper.doing = "applying"
+			shopper.wait = Staff.WAITS
+			if _home().state.builds.has(shopper.sign):
+				shopper.facing = (Plot.middle_of(_home().state.builds[shopper.sign]) - shopper.at).angle()
+			_home().staff.waiting(shopper, shopper.sign)
+		"applying":
+			_head_back(shopper)
 		"to_eat":
 			shopper.doing = "eating"
 			shopper.wait = _luck.randf_range(Dishes.EATS_FOR.x, Dishes.EATS_FOR.y)
@@ -911,4 +982,5 @@ func packed() -> Dictionary:
 	for one in shoppers:
 		people.append_array(PackedFloat32Array([one.id, one.at.x, one.at.y, one.facing, carry_code(one.carries), one.seat.high if one.doing == "sitting" else -1.0]))
 	people.append_array(_home().rescue.packed())
+	people.append_array(_home().staff.packed())
 	return {"vehicles": cars, "people": people}

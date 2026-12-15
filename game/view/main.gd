@@ -26,6 +26,8 @@ var loading := Loading.new()
 var ui := UiSize.new()
 # The build menu, some storage or the sign, if one's open.
 var talk: Talk
+# Who I'm choosing a counter or prep table for, from the staff screen.
+var _picking_post := ""
 var _wheel: MoodWheel
 var _signs_are_old := false
 var _sounds := Sounds.new()
@@ -420,6 +422,11 @@ func _on_changed(change: Dictionary) -> void:
 			var head: Variant = _highway.above(change.id)
 			if change.by != Session.me and head != null and folks.spot.distance_to(Vector2(head.x, head.z)) <= RestTalk.HEARS_WITHIN:
 				_overlay.say_over(change.by if change.is_me else change.id, change.words)
+		"staff":
+			if change.staff.is_empty():
+				around.news.say("%s isn't working here any more." % change.name, 5.0)
+			elif change.get("is_new", false):
+				around.news.say("%s works here now. Click the Help Wanted sign to set their job and hours." % change.name, 6.0)
 		"prepping":
 			if change.name == Session.me and change.get("why", "") != "":
 				around.news.say(change.why, 5.0, News.WARNING)
@@ -447,7 +454,7 @@ func _on_changed(change: Dictionary) -> void:
 			_darkness = 1.0
 	if change.do in ["build", "wild"]:
 		_houses.look_in_front()
-	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping"]:
+	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "staff"]:
 		panel.refresh()
 
 
@@ -508,6 +515,8 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		_open(MenuPanel.new(id))
 	elif build.what == "counter":
 		Session.ask("serve", {"id": id})
+	elif build.what == "help_wanted":
+		_open_staff()
 	else:
 		if panel is BuildMenu:
 			close_panel()
@@ -572,6 +581,24 @@ func _in_the_open(people: Dictionary) -> Dictionary:
 		if _houses.can_point_at(Vector2i(floori(middle.x), floori(middle.z))) or player == Session.me:
 			out[player] = people[player]
 	return out
+
+
+# Hired help: who, what and when.
+func _open_staff() -> void:
+	var staff := StaffPanel.new()
+	staff.pick.connect(func(name):
+		close_panel()
+		_picking_post = name)
+	_open(staff)
+
+
+func _pick_post() -> void:
+	var one: Dictionary = Session.state.get("staff", {}).get(_picking_post, {})
+	var id := hands.build_at_pointer([Staff.POSTS[one.job]]) if not one.is_empty() else 0
+	if id != 0:
+		Session.ask("staff_set", {"name": _picking_post, "fields": {"post": id}})
+		_picking_post = ""
+		_sounds.play("tick")
 
 
 func toggle_pages() -> void:
@@ -645,6 +672,7 @@ func start_talk(lines: Array, is_practice := true, other := {}, chat_id := 0) ->
 			if line.has("says"):
 				Session.ask("said", {"id": chat_id, "words": line.says, "is_me": line.who == Chats.ME})
 		talk.turned.connect(say_it)
+		talk.chose.connect(func(does): if does == "hire": Session.ask("hire", {"id": chat_id}))
 		# The first line came before anyone was listening.
 		say_it.call()
 	talk.finished.connect(end_talk)
@@ -760,8 +788,16 @@ func _what_now() -> Array:
 		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
 	if hands.target.has("piece") and hands.why_not_build(hands.target.piece) == "":
 		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
+	if _picking_post != "":
+		var one: Dictionary = Session.state.get("staff", {}).get(_picking_post, {})
+		if one.is_empty():
+			_picking_post = ""
+		else:
+			return [{"words": "Click the %s %s will work at" % ["counter" if one.job == "counter" else "prep table", _picking_post]}, {"key": "Esc"}, {"words": "Cancel"}]
 	var far := []
 	var chat := _chat_with(far)
+	if chat != 0 and chat == Session.state.get("applicant", {}).get("id", 0):
+		return [{"words": "Click to talk to %s about work" % RestTalk.name_of(chat)}]
 	if chat != 0:
 		return [{"words": "Click to chat with %s" % RestTalk.name_of(chat)}]
 	if not far.is_empty():
@@ -854,7 +890,9 @@ func _stop_spinning() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		if hands.mode != "" and not around.has_menu():
+		if _picking_post != "":
+			_picking_post = ""
+		elif hands.mode != "" and not around.has_menu():
 			hands.stop()
 		elif panel != null:
 			close_panel()
@@ -876,6 +914,9 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 		return
 	match event.button_index:
 		MOUSE_BUTTON_LEFT:
+			if _picking_post != "" and event.pressed:
+				_pick_post()
+				return
 			var chat := _chat_with() if event.pressed else 0
 			if chat != 0:
 				Session.ask("chat", {"id": chat})

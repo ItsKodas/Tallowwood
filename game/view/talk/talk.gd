@@ -8,6 +8,8 @@ signal finished
 # A letter or two more was written, and who's saying it.
 signal spoke(who: String)
 signal turned
+# A choice that does something, as well as being said.
+signal chose(does: String)
 
 const MARGIN := 12.0
 const FACE := Vector2(214.0, 262.0)
@@ -210,6 +212,8 @@ func line_now() -> Dictionary:
 
 
 func _pick(choice: Dictionary) -> void:
+	if choice.has("does"):
+		chose.emit(choice.does)
 	_left = [{"who": Chats.ME, "mood": choice.mood, "says": choice.says}] + choice.then + _left
 	_next()
 

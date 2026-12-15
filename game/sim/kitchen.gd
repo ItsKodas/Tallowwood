@@ -24,12 +24,21 @@ func step(seconds: float) -> void:
 	for name in home.state.get("prepping", {}).keys():
 		var job: Dictionary = home.state.prepping[name]
 		var table: Dictionary = home.state.builds.get(job.id, {})
-		if table.is_empty() or not home.state.people.get(name, {}).get("here", false) or Plot.far_from(home.spot_of(name), Plot.area(table)) > Dishes.STAYS_WITHIN:
+		var at: Variant = _where(name)
+		if table.is_empty() or at == null or Plot.far_from(at, Plot.area(table)) > Dishes.STAYS_WITHIN:
 			_stop(name, Dishes.MOVED_AWAY)
 			continue
 		job.left -= seconds
 		if job.left <= 0.0:
 			_finish(name, job)
+
+
+# Where someone is, staff too, or null when they're not here.
+func _where(name: String) -> Variant:
+	var home := _home()
+	if home.state.get("staff", {}).has(name):
+		return home.staff.spot_of(name)
+	return home.spot_of(name) if home.state.people.get(name, {}).get("here", false) else null
 
 
 # Start making a lot of something at a prep table.
@@ -39,7 +48,8 @@ func prep(name: String, id: int, dish: String) -> String:
 	if not Dishes.is_dish(dish) or not state.builds.has(id) or state.builds[id].what != "prep_table" or state.builds[id].left > 0:
 		return Homestead.NONSENSE
 	var table: Dictionary = state.builds[id]
-	var off := home.why_not_reach(name, table)
+	var is_staff: bool = state.get("staff", {}).has(name)
+	var off := "" if is_staff else home.why_not_reach(name, table)
 	if off != "":
 		return off
 	if state.get("prepping", {}).values().any(func(job): return job.id == id) and not state.get("prepping", {}).get(name, {}).get("id", 0) == id:
@@ -50,7 +60,7 @@ func prep(name: String, id: int, dish: String) -> String:
 		return Carpentry.still_needs(recipe.takes, pockets.count)
 	if fridge_room(state, table, dish) < recipe.gives:
 		return Dishes.NO_FRIDGE
-	var seconds := Dishes.PREP_SECONDS * (Dishes.STAFF_SLOWER if state.get("staff", {}).has(name) else 1.0)
+	var seconds := Dishes.PREP_SECONDS * (Dishes.STAFF_SLOWER if is_staff else 1.0)
 	home.change({"do": "prepping", "name": name, "job": {"id": id, "dish": dish, "left": seconds, "of": seconds}})
 	return ""
 
@@ -73,10 +83,11 @@ func _finish(name: String, job: Dictionary) -> void:
 	if not pockets.take(recipe.takes) or fridge_room(home.state, table, job.dish) < recipe.gives:
 		_stop(name, Dishes.NO_FRIDGE)
 		return
-	for id in _fridges(home.state, table):
+	pockets.keep()
+	var left: int = recipe.gives
+	for id in fridges(home.state, table):
 		var slots: Array = home.state.builds[id].slots.duplicate(true)
-		var left := Bag.put(slots, job.dish, recipe.gives)
-		pockets.keep()
+		left = Bag.put(slots, job.dish, left)
 		home.set_build(id, {"slots": slots})
 		if left == 0:
 			break
@@ -85,12 +96,12 @@ func _finish(name: String, job: Dictionary) -> void:
 
 
 # The fridges a table puts what it makes in, nearest first.
-static func _fridges(state: Dictionary, table: Dictionary) -> Array:
+static func fridges(state: Dictionary, table: Dictionary) -> Array:
 	return Homestead.storage_for(state, Plot.middle_of(table), true).filter(func(id): return state.builds[id].what == "fridge")
 
 
 static func fridge_room(state: Dictionary, table: Dictionary, dish: String) -> int:
-	return _fridges(state, table).reduce(func(sum, id): return sum + Bag.room_for(state.builds[id].slots, dish), 0)
+	return fridges(state, table).reduce(func(sum, id): return sum + Bag.room_for(state.builds[id].slots, dish), 0)
 
 
 # A plate from the fridge into my hands.
@@ -150,6 +161,15 @@ func serve(name: String, id: int) -> String:
 		return Dishes.NO_PLATE
 	plates.erase(dish)
 	home.set_person(name, {"plates": plates})
+	hand_over(name, id, dish)
+	return ""
+
+
+# Paid for and on its way to a seat. Staff come here straight from the fridge.
+func hand_over(name: String, id: int, dish: String) -> void:
+	var home := _home()
+	var state := home.state
+	var counter: Dictionary = state.builds[id]
 	var paid := Dishes.price(dish)
 	var line: Dictionary = home.today.sold.get_or_add(dish, {"many": 0, "paid": 0})
 	line.many += 1
@@ -159,7 +179,6 @@ func serve(name: String, id: int) -> String:
 	home.change({"do": "money", "money": state.money + paid})
 	home.change({"do": "sale", "item": dish, "many": 1, "paid": paid, "at": Plot.middle_of(counter), "by": name})
 	home.traffic.served(who)
-	return ""
 
 
 # A menu board's dishes, and whether it's open.
@@ -187,6 +206,10 @@ func spoil() -> int:
 			home.set_build(id, {"slots": slots})
 		if build.get("ticket") != null:
 			home.set_build(id, {"ticket": null})
+	for walker in home.staff.walkers:
+		if Dishes.is_dish(walker.carries):
+			thrown += 1
+			walker.carries = ""
 	for name in home.state.people:
 		var plates: Array = home.state.people[name].get("plates", [])
 		if not plates.is_empty():

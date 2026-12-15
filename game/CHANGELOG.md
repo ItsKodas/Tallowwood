@@ -79,6 +79,12 @@ one you've got.
 - Put a counter out with a menu board beside it, and hungry drivers pull in, line up and order, mostly around breakfast,
   lunch and tea. Take a plate from the fridge, stand behind the counter and press F to serve. They eat at your best seat,
   or by their car. Nobody waits forever, and the food goes off overnight.
+- Put up a Help Wanted sign, and now and then someone who stops waits by it asking for work. Click them to have a talk, and
+  hire them if you like. Two can work here at once.
+- Staff serve at a counter, fetching plates from the fridge, or make whatever's running low on the menu at a prep table,
+  a bit slower than you. They step aside when one of you comes over. Click the sign to change their job, show them where,
+  set their hours, or let them go. They're paid $8 an hour from the shared money at the end of the day, and leave if
+  there isn't enough.
 - The morning card says when travellers liked what someone built.
 - A donation box, for visitors who liked their stop. Click it to empty it, and read any notes.
 - A barbecue and a birdbath to build. Press G by a seat to keep it just for us.

@@ -89,6 +89,7 @@ var traffic: Traffic
 var carpentry: Carpentry
 var making: Making
 var kitchen: Kitchen
+var staff: Staff
 var orders: Orders
 var farming: Farming
 var rescue: Rescue
@@ -137,6 +138,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	carpentry = Carpentry.new(self)
 	making = Making.new(self)
 	kitchen = Kitchen.new(self)
+	staff = Staff.new(self)
 	orders = Orders.new(self)
 	farming = Farming.new(self)
 	rescue = Rescue.new(self)
@@ -228,6 +230,13 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.visitors_on = change.on
 		"rest_open":
 			to.rest_open = change.is
+		"staff":
+			if change.staff.is_empty():
+				to.get_or_add("staff", {}).erase(change.name)
+			else:
+				to.get_or_add("staff", {})[change.name] = change.staff
+		"applicant":
+			to.applicant = change.applicant
 		"prepping":
 			if change.job.is_empty():
 				to.get_or_add("prepping", {}).erase(change.name)
@@ -383,6 +392,12 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return traffic.chat(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"prep":
 			return kitchen.prep(name, args.id, args.dish) if _are(args, {"id": TYPE_INT, "dish": TYPE_STRING}) else NONSENSE
+		"hire":
+			return staff.hire(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"let_go":
+			return staff.let_go(name, args.name) if _are(args, {"name": TYPE_STRING}) else NONSENSE
+		"staff_set":
+			return staff.set_up(name, args.name, args.fields) if _are(args, {"name": TYPE_STRING, "fields": TYPE_DICTIONARY}) else NONSENSE
 		"stop_prep":
 			return kitchen.stop(name)
 		"take_plate":
@@ -1103,6 +1118,7 @@ func tick(seconds: float) -> void:
 	orders.step(seconds)
 	traffic.step(seconds)
 	kitchen.step(seconds)
+	staff.step(seconds)
 	rescue.step(seconds)
 	making.step(seconds)
 	_asleep_for = _asleep_for + seconds if people_here().all(func(name): return state.people[name].asleep) else 0.0
@@ -1163,11 +1179,13 @@ func _is_behind(build: Dictionary, spot: Vector2) -> bool:
 
 func end_day() -> void:
 	traffic.clear()
+	staff.clear()
 	rescue.clear()
 	orders.call_back()
 	_asleep_for = 0.0
 	making.finish_all()
 	var spoiled := kitchen.spoil()
+	var wages := staff.pay()
 	var passed_out := []
 	var is_rushed := is_hurrying(state)
 	for name in people_here():
@@ -1186,7 +1204,7 @@ func end_day() -> void:
 	var stored_for := _look_after_the_absent()
 	_grow_overnight()
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
-	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0), "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed, "spoiled": spoiled})
+	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed, "spoiled": spoiled})
 	report.erase("been_here")
 	today = _blank_day()
 	today.been_here = people_here()

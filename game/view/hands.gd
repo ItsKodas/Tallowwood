@@ -367,6 +367,15 @@ func is_dragging() -> bool:
 
 
 # Whoever's under the pointer, the closest to the camera, or null.
+# A finished build of one of these kinds under the mouse, or 0.
+func build_at_pointer(whats: Array) -> int:
+	for id in Session.state.builds:
+		var build: Dictionary = Session.state.builds[id]
+		if build.what in whats and build.left <= 0 and Plot.area(build).grow(0.3).has_point(_pointer):
+			return id
+	return 0
+
+
 func person_at_pointer(people: Array) -> Person:
 	var best: Person = null
 	for person: Person in people:
@@ -435,7 +444,7 @@ func _why_not_touch(build: Dictionary) -> String:
 
 
 static func can_use(build: Dictionary) -> bool:
-	return build.left <= 0 and (is_seat(build) or build.has("slots") or build.has("sells") or build.what in ["donation_box", "prep_table", "menu_board", "counter"] or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
+	return build.left <= 0 and (is_seat(build) or build.has("slots") or build.has("sells") or build.what in ["donation_box", "prep_table", "menu_board", "counter", "help_wanted"] or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
 
 
 static func is_seat(build: Dictionary) -> bool:

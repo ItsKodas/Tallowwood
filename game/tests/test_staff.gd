@@ -1,0 +1,164 @@
+extends "res://tests/kitchen_land.gd"
+
+
+func drive_all(seconds: float) -> void:
+	for i in int(seconds / 0.05):
+		land.traffic.step(0.05)
+		land.kitchen.step(0.05)
+		land.staff.step(0.05)
+
+
+func sign_up() -> int:
+	return put("help_wanted", Vector2i(18, 7))
+
+
+# Someone pulls in, waits by the sign and asks.
+func applicant() -> Dictionary:
+	land.staff._until_applicant = 0.0
+	for i in 600:
+		drive_all(0.5)
+		if not land.state.get("applicant", {}).is_empty():
+			return land.state.applicant
+	return {}
+
+
+func test_someone_asks_for_work(t):
+	kitchen()
+	sign_up()
+	var app := applicant()
+	t.ok(not app.is_empty(), "someone's waiting by the sign")
+	t.ok(land._changes.any(func(one): return one.do == "says" and one.words == Staff.ASKS), "and asks")
+	land._spots[SAM] = land.traffic.shopper(app.id).at
+	t.eq(land.request(SAM, "chat", {"id": app.id}), "", "talk to them")
+	var lines: Array = land._changes.filter(func(one): return one.do == "chat").back().lines
+	t.ok(lines.back().choices.any(func(choice): return choice.get("does", "") == "hire"), "with a Hire choice")
+
+
+func test_nobody_asks_without_a_sign(t):
+	kitchen()
+	land.staff._until_applicant = 0.0
+	drive_all(60.0)
+	t.eq(land.state.get("applicant", {}), {}, "")
+
+
+func hired() -> String:
+	var app := applicant()
+	land._spots[SAM] = land.traffic.shopper(app.id).at
+	t_hire = land.request(SAM, "hire", {"id": app.id})
+	return land.state.staff.keys()[0] if not land.state.get("staff", {}).is_empty() else ""
+
+
+var t_hire := ""
+
+
+func test_hiring_puts_them_at_the_counter(t):
+	kitchen()
+	sign_up()
+	var name := hired()
+	t.eq(t_hire, "", "")
+	var one: Dictionary = land.state.staff[name]
+	t.eq([one.job, one.post, Staff.hours_of(one)], ["counter", counter, 8], "at the counter for eight hours")
+	t.eq(land.state.applicant, {}, "nobody waiting now")
+	land._spots[SAM] = Vector2(30.0, 3.0)
+	drive_all(20.0)
+	t.ok(Dishes.is_behind(land.state.builds[counter], land.staff.spot_of(name)), "behind it: %s" % [land.staff.spot_of(name)])
+
+
+func test_staff_serve_from_the_fridge(t):
+	kitchen()
+	sign_up()
+	var name := hired()
+	land._spots[SAM] = Vector2(30.0, 3.0)
+	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
+	drive_all(20.0)
+	var money: int = land.state.money
+	land.traffic.add_hungry(["garden_salad", "fruit_cup"])
+	drive_all(90.0)
+	t.eq(land.state.money, money + 8, "they served it")
+	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 4, "")
+	t.eq(land.state.builds[counter].served_by, name, "")
+
+
+func test_players_come_first(t):
+	kitchen()
+	sign_up()
+	var name := hired()
+	land._spots[SAM] = Vector2(30.0, 3.0)
+	drive_all(20.0)
+	land._spots[SAM] = Dishes.behind(land.state.builds[counter])
+	drive_all(10.0)
+	t.ok(not Dishes.is_behind(land.state.builds[counter], land.staff.spot_of(name)), "stepped aside")
+	land._spots[SAM] = Vector2(30.0, 3.0)
+	drive_all(15.0)
+	t.ok(Dishes.is_behind(land.state.builds[counter], land.staff.spot_of(name)), "and back again")
+
+
+func test_staff_make_whats_low(t):
+	kitchen()
+	sign_up()
+	var name := hired()
+	land._spots[SAM] = Vector2(30.0, 3.0)
+	land.request(SAM, "staff_set", {"name": name, "fields": {"job": "prep"}})
+	t.eq(land.request(SAM, "staff_set", {"name": name, "fields": {"post": counter}}), Staff.WRONG_POST, "")
+	t.eq(land.request(SAM, "staff_set", {"name": name, "fields": {"post": table}}), "", "")
+	# What they make with is in the crate by the table.
+	var crate := put("crate", Vector2i(19, 9))
+	land.set_build(crate, {"slots": [{"item": "lettuces", "count": 4}, {"item": "tomatoes", "count": 4}, {"item": "radishes", "count": 4}, null]})
+	drive_all(40.0)
+	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 5, "a lot of salads, slower than us")
+	t.eq(Bag.count(land.state.builds[crate].slots, "lettuces"), 3, "")
+
+
+func test_hours(t):
+	kitchen()
+	sign_up()
+	var name := hired()
+	t.eq(land.request(SAM, "staff_set", {"name": name, "fields": {"start": 6, "end": 18}}), Staff.TOO_LONG, "")
+	t.eq(land.request(SAM, "staff_set", {"name": name, "fields": {"start": 22, "end": 4}}), "", "overnight is fine")
+	t.ok(Staff.is_on(land.state.staff[name], 23.5) and Staff.is_on(land.state.staff[name], 2.0) and not Staff.is_on(land.state.staff[name], 12.0), "")
+
+
+func test_they_go_home_after_their_hours(t):
+	kitchen()
+	sign_up()
+	var name := hired()
+	land._spots[SAM] = Vector2(30.0, 3.0)
+	drive_all(10.0)
+	land.state.hour = float(land.state.staff[name].end) + 0.5
+	drive_all(40.0)
+	t.eq(land.staff.walkers.size(), 0, "gone home")
+	t.ok(not land.traffic.vehicles.any(func(one): return one.get("staff", "") == name and one.doing == Traffic.PARKED), "their car left")
+
+
+func test_wages_at_the_end_of_the_day(t):
+	kitchen()
+	sign_up()
+	var name := hired()
+	land.state.staff[name].worked = 3.0
+	land.change({"do": "money", "money": 100})
+	t.eq(land.staff.pay(), {"paid": 24, "left": []}, "")
+	t.eq(land.state.money, 76, "")
+	land.state.staff[name].worked = 3.0
+	land.change({"do": "money", "money": 10})
+	t.eq(land.staff.pay().left.size(), 1, "can't pay, so they go")
+	t.eq(land.state.get("staff", {}), {}, "")
+
+
+func test_two_at_most(t):
+	kitchen()
+	sign_up()
+	hired()
+	land.change({"do": "staff", "name": "Other", "staff": {"look": 5, "job": "prep", "post": 0, "start": 8, "end": 16, "worked": 0.0}})
+	land.staff._until_applicant = 0.0
+	drive_all(60.0)
+	t.eq(land.state.get("applicant", {}), {}, "nobody else asks")
+
+
+func test_let_go(t):
+	kitchen()
+	sign_up()
+	var name := hired()
+	t.eq(land.request(SAM, "let_go", {"name": name}), "", "")
+	t.eq(land.state.get("staff", {}), {}, "")
+	drive_all(30.0)
+	t.eq(land.staff.walkers.size(), 0, "")

@@ -15,7 +15,8 @@ var _stores := {}
 func _init(land: Homestead, name: String, without := 0, spot: Variant = null) -> void:
 	_land = land
 	_name = name
-	_bar = land.state.people[name].bar.duplicate(true)
+	# Staff have no hotbar.
+	_bar = land.state.people[name].bar.duplicate(true) if land.state.people.has(name) else []
 	for id in Homestead.storage_for(land.state, land.spot_of(name) if spot == null else spot, spot != null):
 		if id != without:
 			_stores[id] = land.state.builds[id].slots.duplicate(true)
@@ -68,7 +69,7 @@ func reach_everywhere() -> void:
 
 
 func keep() -> void:
-	if _bar != _land.state.people[_name].bar:
+	if _land.state.people.has(_name) and _bar != _land.state.people[_name].bar:
 		_land.set_person(_name, {"bar": _bar})
 	for id in _stores:
 		if _stores[id] != _land.state.builds[id].slots:

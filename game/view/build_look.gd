@@ -222,6 +222,12 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.0, 1.03, 0.0), Vector3(1.0, 0.06, 0.66), Paint.SLATS)
 			blocks.box(Vector3(0.0, 0.5, -0.29), Vector3(0.84, 0.86, 0.02), Paint.TIMBER_SHADE)
 			blocks.box(Vector3(0.3, 1.1, 0.12), Vector3(0.14, 0.1, 0.1), Paint.STEEL)
+		"help_wanted":
+			blocks.box(Vector3(0.0, 0.55, 0.0), Vector3(0.08, 1.1, 0.08), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 1.0, -0.06), Vector3(0.6, 0.4, 0.04), Paint.CHINA)
+			blocks.box(Vector3(0.0, 1.0, -0.085), Vector3(0.5, 0.3, 0.01), Color("c8402f"))
+			for i in 2:
+				blocks.box(Vector3(0.0, 1.06 - i * 0.12, -0.092), Vector3(0.38 - i * 0.1, 0.05, 0.01), Paint.CHINA)
 		"menu_board":
 			# An A-frame, chalk on black.
 			for z in [-0.12, 0.12]:
