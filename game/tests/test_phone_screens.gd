@@ -58,6 +58,8 @@ func test_every_screen_fits(t):
 		land.state.orders[100 + i] = {"from": Pages.BUSINESSES.keys()[i], "goods": {"stone": 3, "gravel": 2, "bricks": 1, "glass": 4}, "paid": 99, "by": "Somebody Long", "due": 300.0, "is_out": false}
 	var phone: PhonePanel = await shown(PhonePanel.new())
 	fits(t, phone, "home")
+	var home_size := phone.get_combined_minimum_size()
+	t.ok(home_size.y > home_size.x * 1.25, "an upright handset, even with little on it: %s" % home_size)
 	phone.show_app(PhonePanel.DELIVERY)
 	await Engine.get_main_loop().process_frame
 	fits(t, phone, "the delivery list, with six orders coming")

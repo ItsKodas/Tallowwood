@@ -18,6 +18,8 @@ const APPS := {
 	CONTACTS: {"name": "Contacts", "icon": "contacts"},
 }
 const SCREEN_WIDTH := 330.0
+# How tall the glass gets when there's room.
+const TALLEST := 460.0
 const BODY := Color("26222e")
 const EDGE := Color("6b6178")
 const GLASS := Color("1e2a3a")
@@ -126,7 +128,9 @@ func screen_width() -> float:
 # As tall as it can be in room, and no taller: the screen scrolls past that.
 func fit(within: Vector2) -> void:
 	var others := get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
-	_scroll.at_most = maxf(within.y - others, 80.0)
+	# The glass is the same height on every app, so it's always an upright handset.
+	_scroll.fills = true
+	_scroll.at_most = clampf(within.y - others, 80.0, TALLEST)
 
 
 func _process(_delta: float) -> void:
