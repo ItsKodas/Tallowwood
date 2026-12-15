@@ -480,9 +480,10 @@ func _pick_wants() -> Array:
 
 
 # Someone we rang, in what they drive. They're not in a hurry: they shop, then sit down if there's somewhere good.
-func call_in(id: int, kind: String) -> Dictionary:
+# by is whoever rang them.
+func call_in(id: int, kind: String, by := "") -> Dictionary:
 	var vehicle := add(true, kind, _pick_wants())
-	vehicle.merge({"id": id, "rung": true}, true)
+	vehicle.merge({"id": id, "rung": true, "by": by}, true)
 	return vehicle
 
 
@@ -869,9 +870,8 @@ func _drove_by(vehicle: Dictionary) -> void:
 	if vehicle.get("told", false):
 		return
 	vehicle.told = true
-	var name := _home().phone.caller_of(vehicle.id)
-	if name != "":
-		_home().change({"do": "drove_by", "by": name, "id": vehicle.id})
+	if vehicle.get("by", "") != "":
+		_home().change({"do": "drove_by", "by": vehicle.by, "id": vehicle.id})
 
 
 # Whether someone we rang may sit down. They leave the last good seat for a traveller, who might stay for a chat. One of us

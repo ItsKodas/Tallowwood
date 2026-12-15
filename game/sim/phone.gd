@@ -55,7 +55,8 @@ static func today(state: Dictionary) -> Dictionary:
 	var phone: Dictionary = state.get("phone", {})
 	if phone.get("day", -1) == state.day:
 		return phone
-	return {"day": state.day, "swapped": {}, "rang": {}, "answers": {}, "coming": phone.get("coming", {})}
+	# Whoever's still to come is still coming, and still knows who rang.
+	return {"day": state.day, "swapped": {}, "rang": {}, "answers": {}, "coming": phone.get("coming", {}), "callers": phone.get("callers", {})}
 
 
 static func book_of(state: Dictionary, name: String) -> Dictionary:
@@ -130,11 +131,11 @@ static func drop_bad(state: Dictionary) -> void:
 					good.get_or_add(name, {})[id] = {"kind": one.kind, "day": one.day}
 	state.contacts = good
 	var phone: Variant = state.get("phone", {})
-	var calls := {"day": -1, "swapped": {}, "rang": {}, "answers": {}, "coming": {}}
+	var calls := {"day": -1, "swapped": {}, "rang": {}, "answers": {}, "coming": {}, "callers": {}}
 	if phone is Dictionary:
 		if phone.get("day") is int:
 			calls.day = phone.day
-		for field in ["swapped", "rang", "answers", "coming"]:
+		for field in ["swapped", "rang", "answers", "coming", "callers"]:
 			if phone.get(field) is Dictionary:
 				calls[field] = phone[field]
 	state.phone = calls
@@ -152,15 +153,6 @@ static func call_lines(answer: String, id: int) -> Array:
 		"work": ["happy", "Work? Too right. I'll come by the sign."],
 	}[answer]
 	return [{"who": Chats.ME, "mood": "happy", "says": asks}, {"who": them, "mood": says[0], "says": says[1]}]
-
-
-# Who rang them today, or "".
-func caller_of(id: int) -> String:
-	var rang: Dictionary = today(_home().state).rang
-	for name in rang:
-		if rang[name] == id:
-			return name
-	return ""
 
 
 # Whether they're here now, on the road or walking about.
@@ -215,6 +207,7 @@ func ring(name: String, id: int) -> String:
 			due += Traffic.BUSY.y - Traffic.BUSY.x
 			says = "later"
 		calls.coming[id] = due
+		calls.get_or_add("callers", {})[id] = name
 	home.change({"do": "phone", "phone": calls})
 	home.change({"do": "call", "by": name, "id": id, "lines": call_lines(says, id)})
 	return ""
@@ -263,8 +256,10 @@ func step(_seconds: float) -> void:
 	calls = calls.duplicate(true)
 	for id in due:
 		calls.coming.erase(id)
+		var by: String = calls.get("callers", {}).get(id, "")
+		calls.get("callers", {}).erase(id)
 		if not _is_here(id):
-			home.traffic.call_in(id, _kind_of(state, id))
+			home.traffic.call_in(id, _kind_of(state, id), by)
 	home.change({"do": "phone", "phone": calls})
 
 

@@ -391,7 +391,7 @@ func test_no_seat_and_nothing_wanted_drives_on(t):
 	with_numbers()
 	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "sign", "cell": Vector2i(20, 0), "turn": 0, "left": 0, "sells": ["wood"]}})
 	rang_deb()
-	var car := land.traffic.call_in(DEB, "ute")
+	var car := land.traffic.call_in(DEB, "ute", SAM)
 	car.wants = ["strawberries"]
 	var stopped := false
 	for i in 1200:
@@ -410,10 +410,34 @@ func test_no_getting_out_when_the_seats_went(t):
 		land.traffic.shoppers.append({"id": -1, "seat": seat, "doing": "sitting"})
 	land.phone.add_contact(SAM, DEB, "ute", false)
 	rang_deb()
-	var car := land.traffic.call_in(DEB, "ute")
+	var car := land.traffic.call_in(DEB, "ute", SAM)
 	car.wants = []
 	car.merge({"doing": Traffic.PARKED, "spot": 24.0}, true)
 	land.traffic._send_in(car)
 	t.ok(not land.traffic.shoppers.any(func(one): return one.id == DEB), "nobody gets out")
 	t.eq(car.doing, Traffic.LEAVING, "and off they go")
 	t.eq(drove_by(), [{"do": "drove_by", "by": SAM, "id": DEB}], "and Sam hears about it")
+
+
+# Rung late, here after the night, and still the one who rang hears about it.
+func test_drove_by_after_the_night(t):
+	with_numbers()
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "sign", "cell": Vector2i(20, 0), "turn": 0, "left": 0, "sells": ["wood"]}})
+	land.phone.says_yes = 1.0
+	land.state.hour = 20.9
+	land.request(SAM, "ring", {"id": DEB})
+	land.state.day += 1
+	land.state.hour = 7.0
+	land._changes.clear()
+	land.phone.step(1.0)
+	var car: Dictionary = on_road(DEB)[0]
+	car.wants = ["strawberries"]
+	for i in 1200:
+		drive(0.05)
+	t.eq(drove_by(), [{"do": "drove_by", "by": SAM, "id": DEB}], "")
+	var stranger := land.traffic.add(true, "car", ["strawberries"])
+	stranger.rung = true
+	land._changes.clear()
+	for i in 1200:
+		drive(0.05)
+	t.eq(drove_by(), [], "nobody to tell about someone nobody rang")
