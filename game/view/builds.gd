@@ -41,6 +41,9 @@ const REST_AREA := {"color": Color("2b4f8f"), "edge": Color("f4ecd8"), "rows": [
 # Whether what's at a spot is drawn. See Houses.shows().
 var sees := func(_at: Vector2, _reach := 0.0) -> bool: return true
 var lifted := 0
+# The beds someone's asleep in, and how long the covers take to come up.
+var tucked_in := []
+const TUCKS_IN := 0.5
 
 var _builds := {}
 # {id: {node, shape, inside, build, joins, pop, lights}}
@@ -133,6 +136,12 @@ func step(seconds: float, hour: float, lamps: float, me: Vector2) -> void:
 	var lit := []
 	for id in _drawn:
 		_drawn[id].node.visible = id != lifted and sees.call(Plot.middle_of(_drawn[id].build), 0.8)
+	for id in _drawn:
+		var one: Dictionary = _drawn[id]
+		if one.has("covers"):
+			one.tucked = move_toward(one.tucked, 1.0 if id in tucked_in else 0.0, seconds / TUCKS_IN)
+			one.covers.visible = one.tucked > 0.0
+			one.covers.scale = Vector3(1.0, 1.0, maxf(smoothstep(0.0, 1.0, one.tucked), 0.01))
 	for one in _drawn.values():
 		if one.pop > 0.0:
 			one.pop = maxf(one.pop - seconds, 0.0)
@@ -199,6 +208,13 @@ func _make(build: Dictionary) -> Dictionary:
 	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "light": null, "glow": null, "fires": [], "faces": [], "says": []}
 	if build.what in ["campfire", "lantern"]:
 		_add_light(out)
+	if Things.BUILDS[build.what].get("is_bed", false):
+		out.covers = MeshInstance3D.new()
+		out.covers.mesh = BuildLook.covers(build.what)
+		out.covers.position = Vector3(0.0, 0.0, 0.92)
+		out.covers.visible = false
+		out.tucked = 0.0
+		node.add_child(out.covers)
 	add_child(node)
 	return out
 

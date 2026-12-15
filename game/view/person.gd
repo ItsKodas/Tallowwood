@@ -235,13 +235,19 @@ func carry(item: String, count := 1) -> void:
 
 
 # On their back this high off the ground, or up again for less than 0.
-func lie(high: float) -> void:
+# is_quiet is for getting in and out of bed, which has its own moves.
+func lie(high: float, is_quiet := false) -> void:
 	# Whoever's asleep as I arrive is lying down already.
 	if high >= 0.0 and not visible:
 		_lying = 1.0
-	if high < 0.0 and _lies >= 0.0:
+	if high < 0.0 and _lies >= 0.0 and not is_quiet:
 		manner.then("stretch")
 	_lies = high
+
+
+# How far over they are: 0 up, 1 flat.
+func lying() -> float:
+	return _lying
 
 
 # On something this high, or up again for less than 0.

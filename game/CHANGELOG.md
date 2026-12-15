@@ -70,7 +70,9 @@ one you've got.
   dark, flowers, water and shade by day. Different things count, not lots of one thing. Some say what they think as they go,
   about what you built and who built it, or what's missing. Most come late in the evening, and they never take your seat.
 - A donation box, for visitors who liked their stop. Click it to empty it, and read any notes.
-- A barbecue and a birdbath to build. Any seat can be just for us.
+- A barbecue and a birdbath to build. Press G by a seat to keep it just for us.
+- Getting into bed: walk round to the side, sit on the edge, swing your legs up and lie back, and the covers come up.
+  Getting up is the same backwards.
 - Ctrl and scroll zooms.
 - Trees come down faster and leave a stump, with the last of the wood in it. Chop that out before you build there.
 - Walls near you drop down when you're inside.

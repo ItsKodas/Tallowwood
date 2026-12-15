@@ -152,6 +152,7 @@ func _process(delta: float) -> void:
 			_signs_are_old = false
 			_builds.show_signs(state)
 		_builds.lifted = hands.moving
+		_builds.tucked_in = folks.tucked_in()
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.light.lamps, folks.spot)
 		_highway.step(delta, _sky.light.lamps)
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
@@ -711,7 +712,8 @@ func _what_now() -> Array:
 	if hands.target.has("piece") and hands.why_not_build(hands.target.piece) == "":
 		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
 	if panel == null and hands.seat_beside() != 0:
-		return [{"key": "E"}, {"words": "Sit down"}]
+		var is_ours: bool = state.builds[hands.seat_beside()].get("is_private", false)
+		return [{"key": "E"}, {"words": "Sit down"}, {"key": "G"}, {"words": "Let visitors sit here" if is_ours else "Keep it just for us"}]
 	if panel == null and hands.usable() != 0 and not hands.has_hammer_out:
 		var build: Dictionary = state.builds[hands.usable()]
 		if build.what == "pallet":
@@ -862,6 +864,11 @@ func _hear_key(event: InputEventKey) -> void:
 		KEY_SHIFT:
 			if hands.can_tilt():
 				hands.toggle_grid()
+		KEY_G:
+			# Whether visitors may sit there.
+			var seat := hands.seat_beside()
+			if seat != 0 and panel == null:
+				Session.ask("private", {"id": seat, "is_private": not Session.state.builds[seat].get("is_private", false)})
 		KEY_B:
 			toggle_menu()
 		KEY_P:
@@ -882,7 +889,7 @@ func _hear_key(event: InputEventKey) -> void:
 
 # Dark once everyone's asleep, then light again in the morning.
 func _darken(seconds: float) -> void:
-	var is_night_over := Session.people_here().all(func(name): return Session.state.people[name].asleep)
+	var is_night_over := Session.people_here().all(func(name): return Session.state.people[name].asleep) and not folks.is_getting_into_bed()
 	_darkness = move_toward(_darkness, 1.0 if is_night_over else 0.0, seconds / DAWN_SECONDS)
 	_out = move_toward(_out, 1.0, seconds / OUT_SECONDS.x) if folks.is_out() else move_toward(_out, 0.0, seconds / OUT_SECONDS.y)
 	_night.color.a = maxf(smoothstep(0.0, 1.0, _darkness), smoothstep(0.0, 1.0, _out))

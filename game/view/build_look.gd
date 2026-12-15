@@ -10,6 +10,18 @@ const JOINED := ["fence", "wall"]
 const PATHS := ["gravel_path", "stone_path", "deck"]
 
 
+# Pulled up over whoever's asleep in it, from the foot. Its z is 0 at the foot and goes back towards the pillow.
+static func covers(what: String) -> Mesh:
+	return Blocks.keep("covers %s" % what, func():
+		var blocks := Blocks.new()
+		if what == "swag":
+			blocks.box(Vector3(0.0, 0.3, -0.5), Vector3(0.8, 0.14, 1.0), Paint.CANVAS.lightened(0.08))
+		else:
+			blocks.box(Vector3(0.0, 0.58, -0.5), Vector3(0.9, 0.14, 1.0), Paint.BLANKET)
+			blocks.box(Vector3(0.0, 0.62, -0.98), Vector3(0.9, 0.07, 0.1), Paint.CHINA)
+		return blocks.mesh())
+
+
 static func mesh(what: String, joins := 0) -> Mesh:
 	return Blocks.keep("build %s %d" % [what, joins], func(): return _make(what, joins).mesh())
 
