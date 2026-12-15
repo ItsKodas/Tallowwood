@@ -45,6 +45,8 @@ var map := MapView.new()
 var reads_command_line := true
 # Off in tests, so they never open anything on a real router.
 var uses_router := true
+# Where the camera's turn is kept. Tests point it somewhere else.
+var settings_path := ViewSettings.SETTINGS_FILE
 
 var _wild := WildLand.new()
 var _builds := Builds.new()
@@ -105,6 +107,7 @@ func _ready() -> void:
 		hands.let_go()
 		hands.ground_under = screen.on_ground
 		hands.is_on_map = false
+		screen.is_covered = false
 		_sounds.play("shut"))
 	_night.color = DARK
 	_night.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -118,7 +121,7 @@ func _ready() -> void:
 	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _music_button, around, loading, FullScreen.new(), _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
-	_wanted_turn = ViewSettings.load_turn()
+	_wanted_turn = ViewSettings.load_turn(settings_path)
 	screen.turn_to(_wanted_turn)
 	Session.joined.connect(_on_joined)
 	Session.changed.connect(_on_changed)
@@ -148,6 +151,8 @@ func _process(delta: float) -> void:
 	var is_in := Session.is_in()
 	Session.wants_pause = around.has_menu() or around.arrival != null
 	screen.rests = not is_in
+	# The game goes on under the map, only the drawing stops. It starts again the frame the map goes, before it is drawn.
+	screen.is_covered = map.visible
 	for layer in [screen, _overlay, _tiredness, _night, hud, _guide]:
 		layer.visible = is_in
 	if _is_drawing_land:
@@ -747,7 +752,7 @@ func toggle_taking_down() -> void:
 # The hammer comes out with it, and stays out until something else is picked.
 func open_menu() -> void:
 	hands.pick_hammer()
-	var menu := BuildMenu.new(_shots, func(item): return Homestead.has_of(Session.state, Session.me, folks.spot, item))
+	var menu := BuildMenu.new(_shots, func(item): return Homestead.has_of(Session.state, Session.me, folks.spot, item), hands.is_on_map)
 	menu.picked.connect(func(what):
 		close_panel()
 		hands.start_placing(what))
@@ -1172,7 +1177,7 @@ func turn_camera(by: int) -> void:
 	var middle := folks.spot if arrival == null else arrival.eye
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
 	_hiding.clear()
-	ViewSettings.save_turn(_wanted_turn)
+	ViewSettings.save_turn(_wanted_turn, settings_path)
 	screen.holds = false
 	_is_turning = false
 

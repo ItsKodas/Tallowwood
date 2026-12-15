@@ -21,6 +21,7 @@ const TAB_ICONS := {"Buildings": "house", "Storage": "crate", "Selling": "sign",
 # The parts of a building are drawn first and built later. They aren't in Things.BUILDS.
 const DRAWN := "Draw it first, for free. Then anyone can build it."
 const PUT_DOWN := "Choose where it goes, then hold the mouse on it to build it."
+const PLAN_IT := "Click to plan it. Plans from the map can be anywhere."
 
 # The one I had open last time.
 static var category: String = Things.CATEGORIES[0]
@@ -28,6 +29,8 @@ static var category: String = Things.CATEGORIES[0]
 # Keeps the pictures, so they're only drawn once.
 var _shots: Node
 var _has: Callable
+# On the map, things are only planned.
+var _is_planning := false
 var _tabs := Chunky.row([], 4)
 var _title := Chunky.label("", Chunky.TITLE)
 var _about := Chunky.label("", Brush.WORDS - 1, Chunky.FAINT)
@@ -36,8 +39,9 @@ var _list := ChunkyScroll.new(_rows)
 
 
 # has says how many of something I can build with.
-func _init(shots: Node, has: Callable) -> void:
+func _init(shots: Node, has: Callable, is_planning := false) -> void:
 	_shots = shots
+	_is_planning = is_planning
 	_has = has
 	var close := ChunkyButton.new([{"words": "Close"}, {"key": "B"}], func(): closed.emit())
 	var take_down := ChunkyButton.new([{"icon": "bin"}, {"words": "Take down"}, {"key": "X"}], func(): take_down_pressed.emit())
@@ -106,7 +110,7 @@ func _open(name: String) -> void:
 		_list.scroll_vertical = 0
 	category = name
 	_title.text = name
-	_about.text = DRAWN if name == BUILDINGS else PUT_DOWN
+	_about.text = DRAWN if name == BUILDINGS else PLAN_IT if _is_planning else PUT_DOWN
 	for i in _tabs.get_child_count():
 		_tabs.get_child(i).is_main = _names()[i] == name
 	for row in _rows.get_children():

@@ -137,8 +137,16 @@ static func key_size(scale: float) -> Vector2:
 
 
 # The hotbar along the bottom stays usable, so the map keeps above it.
+# The line of hints above it too, which would hide the road and my dot.
 static func bar_height(scale: float) -> float:
-	return SlotRow.CELL * _chunky(scale) + Hud.GAP * scale
+	return SlotRow.CELL * _chunky(scale) + Hud.GAP * scale + hint_height(scale) + Hud.GAP * scale
+
+
+# One line of words in a note, as key_size works it out, in window pixels.
+static func hint_height(scale: float) -> float:
+	var dot := maxi(roundi(Brush.WORDS * Brush.CAPITALS / PixelFont.TALL * scale), Brush.SMALLEST_DOT)
+	var words := Brush.font().get_multiline_string_size("A", HORIZONTAL_ALIGNMENT_LEFT, -1, dot * PixelFont.DOTS)
+	return ceilf(words.y + Brush.PAD.y * 2.0 * scale) + 2.0
 
 
 # Window pixels to a chunky pixel, as Pixels has it.

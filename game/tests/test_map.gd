@@ -111,6 +111,7 @@ func test_map_closes_when_i_am_needed(t):
 	main.reads_command_line = false
 	main.uses_router = false
 	main.moves_mouse = false
+	main.settings_path = "user://test_view.cfg"
 	# The tree only gets going after the first frame.
 	await tree.process_frame
 	tree.root.add_child(main)

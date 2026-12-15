@@ -20,6 +20,12 @@ var rests := false:
 		if rests != value:
 			rests = value
 			_set_updating()
+# The map covers it, so it isn't drawn. Apart from holds, so turning the camera can't undo it.
+var is_covered := false:
+	set(value):
+		if is_covered != value:
+			is_covered = value
+			_set_updating()
 # The last picture stays up while this is true, as the world isn't drawn. For the moment before the camera turns.
 var holds := false:
 	set(value):
@@ -79,7 +85,7 @@ func _ready() -> void:
 
 
 func _set_updating() -> void:
-	world.render_target_update_mode = SubViewport.UPDATE_DISABLED if rests or holds else SubViewport.UPDATE_ALWAYS
+	world.render_target_update_mode = SubViewport.UPDATE_DISABLED if rests or holds or is_covered else SubViewport.UPDATE_ALWAYS
 
 
 # Which way the camera looks, in quarter turns about the vertical. It's only this PC's view: nothing in the world turns.
@@ -129,7 +135,7 @@ func show_through(walls: Node3D, gone: float) -> void:
 		_walls.add_child(walls)
 	_walls_picture.visible = gone > 0.0
 	_walls_picture.material.set_shader_parameter("gone", gone)
-	_walls.render_target_update_mode = SubViewport.UPDATE_ALWAYS if gone > 0.0 and not rests else SubViewport.UPDATE_DISABLED
+	_walls.render_target_update_mode = SubViewport.UPDATE_ALWAYS if gone > 0.0 and not rests and not is_covered else SubViewport.UPDATE_DISABLED
 
 
 # The spot this high up that's under a place in the window, on the map.
