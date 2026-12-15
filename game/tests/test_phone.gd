@@ -137,3 +137,142 @@ func test_old_and_bad_saves_load(t):
 	land_back = Homestead.new(bad, {})
 	t.eq(land_back.state.contacts, {SAM: {5: {"kind": "car", "day": 2}}}, "only good ones are kept")
 	t.eq(Phone.today(land_back.state).swapped, {}, "")
+
+
+# Ringing back and offering work.
+
+const DEB := 500
+const COL := 501
+
+
+# Daytime, with Deb and Col in Sam's phone and Deb in Jo's too.
+func with_numbers() -> void:
+	kitchen([SAM, JO])
+	land.state.hour = 10.0
+	land.phone.add_contact(SAM, DEB, "ute", false)
+	land.phone.add_contact(SAM, COL, "car", false)
+	land.phone.add_contact(JO, DEB, "ute", false)
+	land._changes.clear()
+
+
+func on_road(id: int) -> Array:
+	return land.traffic.vehicles.filter(func(one): return one.id == id)
+
+
+func step_phone(hours: float) -> void:
+	for i in int(hours * 60.0):
+		land.state.hour += 1.0 / 60.0
+		land.phone.step(1.0)
+
+
+func calls() -> Array:
+	return land._changes.filter(func(change): return change.do == "call")
+
+
+func test_ringing_brings_them_back(t):
+	with_numbers()
+	land.phone.says_yes = 1.0
+	t.eq(land.request(SAM, "ring", {"id": DEB}), "", "")
+	t.eq(calls().size(), 1, "a call")
+	t.eq([calls()[0].by, calls()[0].id], [SAM, DEB], "between Sam and Deb")
+	t.eq(calls()[0].lines, Phone.call_lines("yes", DEB), "and a yes")
+	t.ok(land.state.phone.coming.has(DEB), "on the way")
+	t.eq(on_road(DEB), [], "not straight away")
+	step_phone(Phone.COMES_WITHIN.y)
+	t.eq(on_road(DEB).size(), 1, "here within two hours")
+	t.eq([on_road(DEB)[0].kind, on_road(DEB)[0].get("rung", false), on_road(DEB)[0].wants.is_empty()], ["ute", true, false], "in the ute, after something")
+	t.ok(not land.state.phone.coming.has(DEB), "and not still coming")
+
+
+func test_a_no_uses_the_call(t):
+	with_numbers()
+	land.phone.says_yes = 0.0
+	t.eq(land.request(SAM, "ring", {"id": DEB}), "", "")
+	t.eq(calls()[0].lines, Phone.call_lines("no", DEB), "")
+	t.ok(not land.state.phone.coming.has(DEB), "")
+	t.eq(land.request(SAM, "ring", {"id": COL}), Phone.RANG, "")
+
+
+func test_one_ring_a_day(t):
+	with_numbers()
+	land.phone.says_yes = 1.0
+	land.request(SAM, "ring", {"id": DEB})
+	t.eq(land.request(SAM, "ring", {"id": COL}), Phone.RANG, "")
+	land.state.day += 1
+	t.eq(land.request(SAM, "ring", {"id": COL}), "", "the next day")
+
+
+func test_one_local_one_answer_a_day(t):
+	with_numbers()
+	land.phone.says_yes = 1.0
+	land.request(SAM, "ring", {"id": DEB})
+	t.eq(land.request(JO, "ring", {"id": DEB}), Phone.ON_THE_WAY, "")
+	put("help_wanted", Vector2i(18, 7))
+	t.eq(land.request(JO, "offer_work", {"id": DEB}), Phone.ON_THE_WAY, "")
+	t.eq(calls().size(), 1, "one call")
+	land.state.day += 1
+	land.state.phone.coming.clear()
+	land.phone.says_yes = 0.0
+	land.request(SAM, "ring", {"id": DEB})
+	t.eq(land.request(JO, "ring", {"id": DEB}), Phone.SAID_NO, "")
+	t.eq(land.request(JO, "ring", {"id": 77}), Phone.NOT_A_CONTACT, "")
+
+
+func test_what_uses_nothing_up(t):
+	with_numbers()
+	land.state.hour = 22.0
+	t.eq(land.request(SAM, "ring", {"id": DEB}), Phone.NOBODY_PICKS_UP, "")
+	land.state.hour = 6.5
+	t.eq(land.request(SAM, "ring", {"id": DEB}), Phone.NOBODY_PICKS_UP, "")
+	land.state.hour = 10.0
+	land.state.is_closed = true
+	t.eq(land.request(SAM, "ring", {"id": DEB}), Phone.CLOSED, "")
+	land.state.is_closed = false
+	t.eq(calls(), [], "no calls")
+	t.eq(land.request(SAM, "ring", {"id": DEB}), "", "and the day's call is still there")
+
+
+func test_no_ringing_someone_already_here(t):
+	with_numbers()
+	land.traffic.add(true, "ute").id = DEB
+	t.eq(land.request(SAM, "ring", {"id": DEB}), Phone.HERE, "")
+	put("help_wanted", Vector2i(18, 7))
+	t.eq(land.request(SAM, "offer_work", {"id": DEB}), Phone.HERE, "")
+
+
+func test_coming_survives_the_night(t):
+	with_numbers()
+	land.phone.says_yes = 1.0
+	land.state.hour = 20.9
+	land.request(SAM, "ring", {"id": DEB})
+	land.state.phone.coming[DEB] = Pages.now(land.state) + 2.0
+	land.state.day += 1
+	land.state.hour = 7.0
+	land.phone.step(1.0)
+	t.eq(on_road(DEB).size(), 1, "they come in the morning")
+
+
+func test_offering_work(t):
+	with_numbers()
+	t.eq(land.request(SAM, "offer_work", {"id": DEB}), Phone.NO_SIGN, "")
+	var sign := put("help_wanted", Vector2i(18, 7))
+	t.eq(land.request(SAM, "offer_work", {"id": DEB}), "", "")
+	t.eq(calls()[0].lines, Phone.call_lines("work", DEB), "")
+	t.eq([on_road(DEB).size(), on_road(DEB)[0].get("applying", 0), on_road(DEB)[0].kind], [1, sign, "ute"], "on the way to the sign")
+	t.eq(land.request(SAM, "ring", {"id": COL}), "", "it doesn't use up the day's call")
+	for i in 600:
+		drive_all(0.5)
+		if not land.state.get("applicant", {}).is_empty():
+			break
+	t.eq(land.state.applicant.get("id", 0), DEB, "waiting at the sign")
+	land._spots[SAM] = land.traffic.shopper(DEB).at
+	t.eq(land.request(SAM, "hire", {"id": DEB}), "", "and hired as now")
+
+
+func test_offering_work_waits_its_turn(t):
+	with_numbers()
+	put("help_wanted", Vector2i(18, 7))
+	land.staff.send_applicant(land.staff._sign())
+	t.eq(land.request(SAM, "offer_work", {"id": DEB}), Phone.AT_THE_SIGN, "")
+	land.state.staff = {"A": {}, "B": {}}
+	t.eq(land.request(SAM, "offer_work", {"id": DEB}), Staff.FULL, "")

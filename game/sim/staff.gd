@@ -389,8 +389,16 @@ func _applicants(seconds: float) -> void:
 	if _until_applicant > 0.0:
 		return
 	_until_applicant = _luck.randf_range(APPLIES_EVERY.x, APPLIES_EVERY.y)
-	var car := home.traffic.add(true, "car")
+	send_applicant(sign)
+
+
+# Someone coming to ask for work: a stranger who saw the sign, or a local we rang.
+func send_applicant(sign: int, id := 0, kind := "car") -> Dictionary:
+	var car := _home().traffic.add(true, kind)
 	car.merge({"applying": sign, "rests": false, "wants": []}, true)
+	if id != 0:
+		car.id = id
+	return car
 
 
 # They're by the sign now.

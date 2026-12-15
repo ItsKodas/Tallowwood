@@ -456,9 +456,7 @@ func _home() -> Homestead:
 func add(near: bool, kind := "", wants := []) -> Dictionary:
 	var wanted := wants.duplicate()
 	if wants.is_empty() and near and _luck.randf() > IN_A_HURRY:
-		for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
-			for i in WANTS:
-				wanted.insert(_luck.randi() % (wanted.size() + 1), goods.pop_at(_luck.randi() % goods.size()))
+		wanted = _pick_wants()
 	var rests := near and kind == "" and wanted.is_empty() and _luck.randf() < _rest_chance(_home().state.hour)
 	var vehicle := {
 		"rests": rests, "id": _next_id, "kind": kind if kind != "" else KINDS[_luck.randi() % KINDS.size()], "x": Plot.SIZE.x + BEYOND if near else -BEYOND,
@@ -469,6 +467,22 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 	if rests and _luck.randf() < RestTalk.COMES_BACK:
 		_bring_back(vehicle)
 	vehicles.append(vehicle)
+	return vehicle
+
+
+# A few of what's gathered and what's grown, in no order.
+func _pick_wants() -> Array:
+	var wanted := []
+	for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
+		for i in WANTS:
+			wanted.insert(_luck.randi() % (wanted.size() + 1), goods.pop_at(_luck.randi() % goods.size()))
+	return wanted
+
+
+# Someone we rang, in what they drive. They're not in a hurry: they shop, then sit down if there's somewhere good.
+func call_in(id: int, kind: String) -> Dictionary:
+	var vehicle := add(true, kind, _pick_wants())
+	vehicle.merge({"id": id, "rung": true}, true)
 	return vehicle
 
 
@@ -667,7 +681,7 @@ func _send_in(vehicle: Dictionary) -> void:
 	_home().today.stopped += 1
 	var shopper := {
 		"id": vehicle.id, "at": _door_of(vehicle), "facing": PI / 2.0, "way": [], "doing": "in", "item": "", "many": vehicle.many,
-		"from": 0, "wait": 0.6, "carries": "", "rests": vehicle.get("is_resting", false), "seat": {}, "sat": 0.0,
+		"from": 0, "wait": 0.6, "carries": "", "rests": vehicle.get("is_resting", false), "seat": {}, "sat": 0.0, "rung": vehicle.get("rung", false),
 	}
 	shoppers.append(shopper)
 	if vehicle.has("applying"):
@@ -720,7 +734,7 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 		"shopping":
 			if _home().sell(shopper.item, maxi(shopper.many / Things.ITEMS[shopper.item].get("bulk", 1), 1), shopper.from, shopper.at) > 0:
 				shopper.carries = shopper.item
-			if shopper.rests or _luck.randf() >= SITS_AFTER or not _find_seat(shopper):
+			if shopper.rests or (not shopper.get("rung", false) and _luck.randf() >= SITS_AFTER) or not _find_seat(shopper):
 				_head_back(shopper)
 		"to_seat":
 			_sit_down(shopper)

@@ -416,6 +416,10 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return phone.swap(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"drop_contact":
 			return phone.drop(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"ring":
+			return phone.ring(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"offer_work":
+			return phone.offer_work(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"let_go":
 			return staff.let_go(name, args.name) if _are(args, {"name": TYPE_STRING}) else NONSENSE
 		"staff_set":
@@ -1145,6 +1149,7 @@ func tick(seconds: float) -> void:
 	traffic.step(seconds)
 	kitchen.step(seconds)
 	staff.step(seconds)
+	phone.step(seconds)
 	rescue.step(seconds)
 	making.step(seconds)
 	# An early night still has the rest of the day to get through, going by fast, so days can't be skipped for free.
