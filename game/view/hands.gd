@@ -297,7 +297,8 @@ func _hold_middle() -> void:
 
 
 func can_tilt() -> bool:
-	return mode in [PLACING, MOVING] and Things.can_go_anywhere(what)
+	var down := sets_down()
+	return mode in [PLACING, MOVING] and Things.can_go_anywhere(what) or down != "" and Things.can_go_anywhere(down)
 
 
 # R went down. What can go anywhere follows the mouse round until it comes up, and the rest just turns.
@@ -474,7 +475,7 @@ func _why_not_touch(build: Dictionary) -> String:
 
 
 static func can_use(build: Dictionary) -> bool:
-	return build.left <= 0 and (is_seat(build) or build.has("slots") or build.has("sells") or build.what in ["donation_box", "prep_table", "menu_board", "counter", "help_wanted"] or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
+	return build.left <= 0 and (is_seat(build) or build.has("slots") or build.has("sells") or build.what in ["donation_box", "prep_table", "menu_board", "counter", "help_wanted", "wireless"] or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
 
 
 static func is_seat(build: Dictionary) -> bool:
@@ -561,7 +562,12 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 			_step_taking_down()
 			cursor = "bin"
 		_:
-			_step_working(seconds)
+			var down := sets_down()
+			if down != "":
+				_step_setting_down(down, seconds)
+			else:
+				_stop_setting_down()
+				_step_working(seconds)
 	_was_pressed = false
 
 
@@ -1272,17 +1278,35 @@ func _put_mark(rect: Rect2i, color: Color) -> void:
 # Placing.
 
 func _step_placing() -> void:
+	_follow_pointer()
+	_why = why_not()
+	var is_plan := would_plan()
+	if is_plan:
+		_why = ""
+		note = "Plan it for later"
+	_show_ghost(is_plan)
+	if _was_pressed or _is_pressed and keeps_placing() and _cell != _last_placed:
+		if _why == "":
+			_last_placed = _cell
+			Session.ask("want" if is_plan else "place", _to)
+			if not keeps_placing():
+				stop()
+		elif _was_pressed:
+			_say(_why)
+
+
+# Where what I'm placing would go, under the pointer, as _to.
+func _follow_pointer() -> void:
 	if is_spinning:
 		_spin(_screen.size.y)
 	var size := Plot.size_of(what, turn)
 	var ground := _ground(_spins_at if is_spinning else _pointer)
 	_cell = Vector2i((ground - Vector2(size - Vector2i.ONE) / 2.0).floor())
 	_to = _place_for(ground, _cell)
-	_why = why_not()
-	var is_plan := would_plan()
-	if is_plan:
-		_why = ""
-		note = "Plan it for later"
+
+
+# Pale where it can go, red where it can't, with the sides it's used from.
+func _show_ghost(is_plan := false) -> void:
 	_ghost.visible = true
 	_ghost.material_override = Houses.plan_paint() if is_plan else _ghost_paint
 	_ghost.mesh = BuildLook.mesh(what, 0)
@@ -1292,14 +1316,6 @@ func _step_placing() -> void:
 	_ghost_paint.set_shader_parameter("amount", CAN if _why == "" else CANT)
 	_put_mark_on(_to, MARK if _why == "" else MARK_OFF)
 	_show_sides(_to)
-	if _was_pressed or _is_pressed and keeps_placing() and _cell != _last_placed:
-		if _why == "":
-			_last_placed = _cell
-			Session.ask("want" if is_plan else "place", _to)
-			if not keeps_placing():
-				stop()
-		elif _was_pressed:
-			_say(_why)
 
 
 # What I'm placing, for the map to draw flat: {build, is_ok, blocked}, or {} if there's nothing to show.
@@ -1329,13 +1345,19 @@ func _around_moving() -> Obstacles:
 func why_not() -> String:
 	if is_on_map:
 		return _why_not_plan()
+	var why := _why_not_there()
+	if why == "" and not Homestead.can_afford(Session.state, Session.me, _folks.spot, what):
+		return Homestead.NOT_ENOUGH
+	return why
+
+
+# Whether it fits where it'd go, from here, whatever it costs.
+func _why_not_there() -> String:
 	if Plot.far_from(_folks.spot, Plot.area(_to)) > Homestead.BUILD_REACH:
 		return Homestead.TOO_FAR
 	var why := Homestead.why_not_there(Session.state, _to, _folks.spots())
 	if why == Homestead.SOMEONE_THERE and Homestead.why_not_there(Session.state, _to, [_folks.spot]) == why:
 		return IM_THERE
-	if why == "" and not Homestead.can_afford(Session.state, Session.me, _folks.spot, what):
-		return Homestead.NOT_ENOUGH
 	return why
 
 
@@ -1358,6 +1380,71 @@ func would_plan() -> bool:
 # Paths and fences go down one after another while the button's held.
 func keeps_placing() -> bool:
 	return Things.BUILDS[what].in in ["Ground", "Fences"]
+
+
+# Setting down.
+
+# The build that what's in my hand is, so it goes down as it is, or "". Only while I'm not doing anything else, and never
+# from the map.
+func sets_down() -> String:
+	if mode != "" or has_hammer_out or is_on_map or not Session.is_in():
+		return ""
+	var stack: Variant = Session.my_bar()[slot]
+	if stack == null:
+		return ""
+	var item: String = stack.item
+	return build_of(item)
+
+
+# The build that's made by setting this down, or "".
+static func build_of(item: String) -> String:
+	for one: String in Things.BUILDS:
+		if Things.BUILDS[one].get("item", "") == item:
+			return one
+	return ""
+
+
+# Whether its outline is following the pointer now.
+func is_setting_down() -> bool:
+	return sets_down() != "" and _ghost.visible
+
+
+# It's made already, so it costs nothing and is never only a plan.
+func why_not_set_down() -> String:
+	return "" if _to.is_empty() else _why_not_there()
+
+
+# Like placing, but a click sets down what's in my hand. Something to use, or a door, under the pointer is used instead, as
+# it is with anything else in my hand.
+func _step_setting_down(down: String, seconds: float) -> void:
+	if what != down:
+		what = down
+		if not Things.can_go_anywhere(what):
+			tilt = 0
+	var use := _build_at_pointer(can_use)
+	if use != 0 and _wall_in_front(Plot.area(Session.state.builds[use]), true) == null or _door_at_pointer() != null:
+		_ghost.visible = false
+		_to = {}
+		_step_working(seconds)
+		return
+	_stop_working()
+	_follow_pointer()
+	_why = why_not_set_down()
+	_show_ghost()
+	cursor = "hand" + ("" if _why == "" else Cursors.OFF)
+	if not _was_pressed:
+		return
+	if _why == "":
+		Session.ask("set_down", _to.merged({"slot": slot}))
+	else:
+		_say(_why)
+
+
+func _stop_setting_down() -> void:
+	if mode == "" and what != "":
+		what = ""
+		_to = {}
+		_ghost.visible = false
 
 
 # Moving.

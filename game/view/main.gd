@@ -565,6 +565,8 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		Session.ask("serve", {"id": id})
 	elif build.what == "help_wanted":
 		_open_staff()
+	elif build.what == "wireless":
+		_open(RadioPanel.new(id))
 	else:
 		ask_to_sleep(id)
 
@@ -861,6 +863,10 @@ func _what_now() -> Array:
 		return [{"words": "Click to chat with %s" % RestTalk.name_of(chat)}]
 	if not far.is_empty():
 		return [{"words": "Go closer to chat with %s" % RestTalk.name_of(far[0])}]
+	# Something made already, in my hand, that goes down as it is.
+	if hands.is_setting_down():
+		var why := hands.why_not_set_down()
+		return [{"words": "Click to set it down" if why == "" else why}, {"key": "R"}, {"words": "Turn"}] + _tilts()
 	if panel == null and hands.seat_beside() != 0:
 		var is_ours: bool = state.builds[hands.seat_beside()].get("is_private", false)
 		return [{"key": "E"}, {"words": "Sit down"}, {"key": "G"}, {"words": "Let visitors sit here" if is_ours else "Keep it just for us"}]
@@ -893,6 +899,8 @@ func _what_now() -> Array:
 			return [{"key": "F"}, {"words": "Serve the %s" % Things.ITEMS[ticket.dish].one}] if has_it else [{"words": "Wants a %s. It's in the fridge" % Things.ITEMS[ticket.dish].one}]
 		if build.what == "donation_box":
 			return [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
+		if build.what == "wireless":
+			return [{"key": "F"}, {"words": "Tune the radio"}]
 		return [{"key": "F"}, {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
 	if panel is RoofPanel:
 		return []
