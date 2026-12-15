@@ -118,3 +118,9 @@ func test_why_a_board_is_closed(t):
 	t.eq(Dishes.why_counter_closed(state, 2), "", "the counter's open too")
 	state.builds[1].is_open = false
 	t.eq(Dishes.why_counter_closed(state, 2), "Closed. Open up at a menu board", "")
+	state.builds[1].is_open = true
+	var inside := Vector2i(Plot.middle_of(state.builds[2]).floor())
+	var outside := Vector2i(Dishes.queue_spots(state.builds[2])[0].floor())
+	state.walls[Edges.between(inside, outside)] = {"what": "timber_wall"}
+	t.eq(Dishes.why_counter_closed(state, 2), Dishes.FRONT_SHUT, "walled in")
+	t.eq(Dishes.why_closed(state, state.builds[1]), Dishes.FRONT_SHUT, "the board says so too")

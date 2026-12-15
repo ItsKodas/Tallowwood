@@ -832,11 +832,11 @@ func _what_now() -> Array:
 			return [{"words": ("Open. " if why == "" else why + ". ") + "Click to choose the menu"}]
 		if build.what == "counter":
 			var ticket: Variant = build.get("ticket")
+			var shut: String = Dishes.why_counter_closed(state, hands.usable())
 			if not Dishes.is_behind(build, folks.spot):
-				return [{"words": "Stand behind it to serve"}]
+				return [{"words": "Stand behind it to serve" if shut == "" else shut}]
 			if ticket == null:
-				var why: String = Dishes.why_counter_closed(state, hands.usable())
-				return [{"words": "Open. Nobody's waiting" if why == "" else why}]
+				return [{"words": "Open. Nobody's waiting" if shut == "" else shut}]
 			var has_it: bool = ticket.dish in state.people[Session.me].get("plates", [])
 			return [{"key": "F"}, {"words": "Serve the %s" % Things.ITEMS[ticket.dish].one}] if has_it else [{"words": "Wants a %s. It's in the fridge" % Things.ITEMS[ticket.dish].one}]
 		if build.what == "donation_box":
