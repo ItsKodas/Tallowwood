@@ -144,6 +144,12 @@ one you've got.
 - Tibrogargan's rock runs into the trees at its foot instead of stopping dead.
 - The calm dusk song plays right to its end, instead of looping off the beat.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.
+- Parking, in the build menu. Lay parking bays and long bays beside the road, and drivers take the smallest free bay that's
+  theirs, nearest what they came for, instead of stopping wherever. Long bays keep room for caravans and semis.
+- Click a bay to choose who parks there: anyone, big rigs (long bays only), deliveries or nobody. Delivery trucks use a
+  delivery bay and drop the pallet beside it.
+- Once you have a bay, drivers only stop by the road elsewhere when the bays are full, and never right in front of
+  something you've built. Placing a bay shows which way the car will face, where it pulls in from, and how many can park.
 
 ## 0.2.0 (not out yet)
 
