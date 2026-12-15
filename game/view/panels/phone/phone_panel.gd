@@ -61,6 +61,10 @@ func show_app(which: String) -> void:
 	match app:
 		DELIVERY:
 			_shown = DeliveryApp.new()
+		BUSINESS:
+			var business := BusinessApp.new()
+			business.pick.connect(func(name): pick.emit(name))
+			_shown = business
 		_:
 			_shown = _home_screen()
 	if _shown.has_signal("back"):
@@ -72,6 +76,10 @@ func show_app(which: String) -> void:
 
 func delivery() -> DeliveryApp:
 	return _shown as DeliveryApp
+
+
+func business() -> BusinessApp:
+	return _shown as BusinessApp
 
 
 func _home_screen() -> Control:

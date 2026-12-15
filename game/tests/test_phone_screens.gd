@@ -65,6 +65,29 @@ func test_every_screen_fits(t):
 		phone.delivery().show_one(who)
 		await Engine.get_main_loop().process_frame
 		fits(t, phone, who)
+	phone.show_app(PhonePanel.BUSINESS)
+	await Engine.get_main_loop().process_frame
+	fits(t, phone, "business with nobody")
+	land.state.staff = {"Narelle": {"look": 7, "job": "counter", "post": 0, "start": 9, "end": 17, "worked": 0.0}, "Stavros": {"look": 8, "job": "prep", "post": 0, "start": 22, "end": 6, "worked": 0.0}}
+	land.state.report = {"day": 1, "profit": -1234}
+	land.state.takings = {"day": land.state.day, "paid": 98765}
+	await Engine.get_main_loop().process_frame
+	fits(t, phone, "business with two staff")
+	phone.free()
+	leave_session()
+
+
+func test_business_sets_staff(t):
+	in_session()
+	land.state.staff = {"Narelle": {"look": 7, "job": "counter", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.BUSINESS))
+	var asked := []
+	var hear := func(action, _why): asked.append(action)
+	Session.answered.connect(hear)
+	phone.business().job_button("Narelle").pressed.emit()
+	Session.answered.disconnect(hear)
+	t.eq(asked, ["staff_set"], "")
+	t.eq(land.state.staff.Narelle.job, "prep", "swapped to the other job")
 	phone.free()
 	leave_session()
 

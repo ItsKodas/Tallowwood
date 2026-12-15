@@ -247,6 +247,10 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("staff", {})[change.name] = change.staff
 		"applicant":
 			to.applicant = change.applicant
+		"sale":
+			# Today's takings so far, for the phone. The host has more in today.
+			var takings: Dictionary = to.get("takings", {})
+			to.takings = {"day": to.day, "paid": (takings.get("paid", 0) if takings.get("day", -1) == to.day else 0) + change.paid}
 		"contact":
 			var book: Dictionary = to.get_or_add("contacts", {}).get_or_add(change.by, {})
 			if change.contact.is_empty():

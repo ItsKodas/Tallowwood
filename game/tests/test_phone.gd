@@ -276,3 +276,13 @@ func test_offering_work_waits_its_turn(t):
 	t.eq(land.request(SAM, "offer_work", {"id": DEB}), Phone.AT_THE_SIGN, "")
 	land.state.staff = {"A": {}, "B": {}}
 	t.eq(land.request(SAM, "offer_work", {"id": DEB}), Staff.FULL, "")
+
+
+func test_takings_today(t):
+	start()
+	land.change({"do": "sale", "item": "radishes", "many": 1, "paid": 5, "at": Vector2.ZERO})
+	land.change({"do": "sale", "item": "radishes", "many": 2, "paid": 10, "at": Vector2.ZERO})
+	t.eq(land.state.takings, {"day": land.state.day, "paid": 15}, "")
+	land.state.day += 1
+	land.change({"do": "sale", "item": "radishes", "many": 1, "paid": 5, "at": Vector2.ZERO})
+	t.eq(land.state.takings, {"day": land.state.day, "paid": 5}, "a new day starts again")

@@ -564,7 +564,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == "counter":
 		Session.ask("serve", {"id": id})
 	elif build.what == "help_wanted":
-		_open_staff()
+		toggle_phone(PhonePanel.BUSINESS)
 	else:
 		ask_to_sleep(id)
 
@@ -630,14 +630,6 @@ func _in_the_open(people: Dictionary) -> Dictionary:
 
 
 # Hired help: who, what and when.
-func _open_staff() -> void:
-	var staff := StaffPanel.new()
-	staff.pick.connect(func(name):
-		close_panel()
-		_picking_post = name)
-	_open(staff)
-
-
 func _pick_post() -> void:
 	var one: Dictionary = Session.state.get("staff", {}).get(_picking_post, {})
 	var id := hands.build_at_pointer([Staff.POSTS[one.job]]) if not one.is_empty() else 0
@@ -655,7 +647,12 @@ func toggle_phone(app := "") -> void:
 		close_panel()
 	elif not folks.is_asleep():
 		hands.stop()
-		_open(PhonePanel.new(app if app != "" else PhonePanel.last_app))
+		var phone := PhonePanel.new(app if app != "" else PhonePanel.last_app)
+		# Choosing where someone on staff works.
+		phone.pick.connect(func(name):
+			close_panel()
+			_picking_post = name)
+		_open(phone)
 
 
 func toggle_menu() -> void:
