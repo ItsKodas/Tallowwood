@@ -1,7 +1,7 @@
 class_name EscMenu
 extends ChunkyPanel
 
-# What Esc opens: keep playing, the music, how big it all is, the keys, the address for friends and the way out. The day only goes on
+# What Esc opens: keep playing, the music, sounds and radio, how big it all is, the keys, the address for friends and the way out. The day only goes on
 # behind it if friends could be here.
 
 signal closed
@@ -12,20 +12,22 @@ const KEY_WORDS := 270.0
 const KEYS := [
 	["WASD", "Jog. Hold Shift to walk"], ["Mouse", "Use what's in your hand. Hold to keep going"], ["Space", "Use it on what's ahead of you"], ["1-9", "Pick from the hotbar, or use the wheel"],
 	["B", "Build, with your hammer"], ["X", "Take things down, or stop"], ["E", "Craft and see your character, close what's open, or sit on a bench beside you"], ["R", "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Shift puts them off the grid"], ["Click", "Open storage, or pick up a pile"], ["Middle click", "Hold it to pick an expression, and try a chat"], ["Right click", "Put what's in your hand in storage, or on the ground. Move things with your hammer"],
-	["F", "Put in storage what it already has. Use a sign or bed"], ["Ctrl", "Click for 10 at once, Shift for 100, or both for 1,000"], ["Shift", "Drag to draw a line, or Ctrl + Shift for an area"], ["Z", "Sleep, from 8:00 pm"], ["P", "Order things from the %s" % Pages.TITLE],
+	["F", "Put in storage what it already has. Use a sign, bed or radio"], ["Ctrl", "Click for 10 at once, Shift for 100, or both for 1,000"], ["Shift", "Drag to draw a line, or Ctrl + Shift for an area"], ["Z", "Sleep, from 8:00 pm"], ["P", "Order things from the %s" % Pages.TITLE],
 	["- +", "Zoom. Ctrl + scroll does it too"], ["Tab", "Names"], ["F11", "Full screen and back. Alt + Enter does it too"],
 ]
 
 var _music: Music
 var _sounds: Sounds
+var _radio: RadioVolume
 var _ui: UiSize
 var _router: Router
 var _body := Chunky.stack([], 10)
 
 
-func _init(music: Music, sounds: Sounds, ui: UiSize, router: Router) -> void:
+func _init(music: Music, sounds: Sounds, radio: RadioVolume, ui: UiSize, router: Router) -> void:
 	_music = music
 	_sounds = sounds
+	_radio = radio
 	_ui = ui
 	_router = router
 	super([_body], 18.0)
@@ -38,6 +40,7 @@ func _show_first() -> void:
 		_button([{"icon": "flame"}, {"words": "Keep playing"}], closed.emit, true),
 		Chunky.row([SizeRow.named("Music"), MusicRow.new(_music)], 12),
 		Chunky.row([SizeRow.named("Sounds"), MusicRow.new(_sounds)], 12),
+		Chunky.row([SizeRow.named("Radio"), MusicRow.new(_radio)], 12),
 		Chunky.row([SizeRow.named("UI size"), SizeRow.new(_ui)], 12),
 		_button([{"words": "How to play"}], func(): _show_page("How to play", _keys())),
 	]

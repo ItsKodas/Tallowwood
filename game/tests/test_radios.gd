@@ -1,0 +1,359 @@
+extends RefCounted
+
+# Hearing radios: which stations stream, for how long, and how loud. Every stream here is fed by a fake source on
+# this computer, so nothing goes on the network.
+
+const SAM := "Sam"
+const SMALLEST := Vector2i(1090, 617)
+const CELL := Vector2i(10, 10)
+# A tile from the radio's middle, and well out of earshot.
+const NEAR := Vector2(10.5, 11.5)
+const FAR := Vector2(30.5, 11.5)
+const RATE := 24000
+const STEP := 0.1
+
+
+# A steady tone, as fast as the stream takes it, until stopped.
+static func tone(stream: StationStream) -> void:
+	var sound := PackedFloat32Array()
+	sound.resize(1024)
+	sound.fill(0.25)
+	while not stream.is_stopping():
+		stream.give(sound, sound, RATE)
+
+
+static func wait_for(check: Callable, most_msec: int) -> bool:
+	var until := Time.get_ticks_msec() + most_msec
+	while Time.get_ticks_msec() < until:
+		if check.call():
+			return true
+		OS.delay_msec(5)
+	return check.call()
+
+
+static func radio(station := "triplej", is_on := true, volume := 10, cell := CELL) -> Dictionary:
+	return {"what": "wireless", "cell": cell, "turn": 0, "left": 0, "is_on": is_on, "station": station, "volume": volume}
+
+
+# A Radios in the tree, on fake streams, with the Radio slider where it's as made. made gets every stream it starts.
+func _radios(tree: SceneTree, made: Array, music: Music = null) -> Radios:
+	var heard := RadioVolume.new()
+	heard.settings_path = "user://test_radio.json"
+	heard.volume = Volume.DEFAULT_VOLUME
+	var out := Radios.new(music, heard)
+	out.make_stream = func(_key: String) -> StationStream:
+		var stream := StationStream.new(tone)
+		made.append(stream)
+		return stream
+	await tree.process_frame
+	tree.root.add_child(out)
+	await tree.process_frame
+	return out
+
+
+func _steps(radios: Radios, seconds: float, ears: Vector2) -> void:
+	for i in roundi(seconds / STEP):
+		radios.step(STEP, ears)
+
+
+func _finish(radios: Radios, made: Array, was: Dictionary) -> void:
+	radios.stop_all()
+	radios.free()
+	for stream: StationStream in made:
+		stream.stop()
+		wait_for(stream.is_finished, 2000)
+		stream.join()
+	Session.state = was
+
+
+func _with(builds: Dictionary) -> Dictionary:
+	var was := Session.state
+	Session.state = {"builds": builds}
+	return was
+
+
+func test_loudness(t):
+	t.eq([0.0, 2.0, 12.0, 20.0].map(Radios.loudness), [1.0, 1.0, 0.0, 0.0], "")
+	var middle := Radios.loudness(7.0)
+	t.ok(middle > 0.0 and middle < 1.0, "between at 7: %s" % middle)
+	t.ok(Radios.loudness(4.0) > middle and middle > Radios.loudness(10.0), "quieter further off")
+
+
+func test_choose_two_loudest(t):
+	var heard := [{"id": 1, "station": "a", "loud": 0.9}, {"id": 2, "station": "b", "loud": 0.2}, {"id": 3, "station": "c", "loud": 0.6},
+		{"id": 4, "station": "d", "loud": 0.4}, {"id": 5, "station": "game", "loud": 1.0}]
+	t.eq(Radios.choose(heard, []), ["a", "c"], "the two loudest, game music not counted")
+	t.eq(Radios.choose(heard + [{"id": 6, "station": "c", "loud": 0.5}], []), ["a", "c"], "two radios on one station count once")
+	var two := [{"id": 1, "station": "a", "loud": 0.3}, {"id": 2, "station": "a", "loud": 0.3}, {"id": 3, "station": "b", "loud": 0.5}]
+	t.eq(Radios.choose(two, []), ["b", "a"], "not added together")
+	t.eq(Radios.choose([{"id": 1, "station": "a", "loud": 0.0}, {"id": 2, "station": "b", "loud": 0.1}], []), ["b"], "a radio at 0 is never chosen")
+	t.eq(Radios.choose([], ["a"]), [], "nothing heard")
+
+
+func test_choose_holds_on(t):
+	var heard := [{"id": 1, "station": "a", "loud": 0.9}, {"id": 2, "station": "c", "loud": 0.5}]
+	t.eq(Radios.choose(heard + [{"id": 3, "station": "e", "loud": 0.6}], ["a", "c"]), ["a", "c"], "1.2 times as loud doesn't take its place")
+	t.eq(Radios.choose(heard + [{"id": 3, "station": "e", "loud": 0.65}], ["a", "c"]), ["a", "e"], "1.3 times does")
+	t.eq(Radios.choose(heard + [{"id": 3, "station": "e", "loud": 0.6}], []), ["a", "e"], "nothing playing yet, so the louder")
+	t.eq(Radios.choose(heard + [{"id": 3, "station": "e", "loud": 0.6}], ["a", "c", "x"]), ["a", "c"], "")
+
+
+func test_streams_follow_the_listener(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var was := _with({1: radio()})
+	var made := []
+	var radios: Radios = await _radios(tree, made)
+	_steps(radios, 1.2, NEAR)
+	t.eq(radios.streams(), ["triplej"], "in earshot")
+	t.eq(radios.heard(), [1], "with a player")
+	_steps(radios, 9.9, FAR)
+	t.eq(radios.streams(), ["triplej"], "kept 9.9 s after walking away")
+	t.eq(radios.heard(), [], "nothing playing out of earshot")
+	_steps(radios, 0.2, FAR)
+	t.eq(radios.streams(), [], "stopped by 10.1 s")
+	t.ok(wait_for(func() -> bool: radios.step(0.0, FAR); return radios.ending() == 0, 2000), "the thread is joined")
+	Session.state.builds[1].is_on = false
+	_steps(radios, 2.0, NEAR)
+	t.eq(radios.streams(), [], "a radio that's off never streams")
+	t.eq(radios.status_of(1), "off", "")
+	Session.state.builds[1] = radio("triplej", true, 10)
+	Session.state.builds[1].left = 1
+	_steps(radios, 2.0, NEAR)
+	t.eq(radios.streams(), [], "nor one still being built")
+	t.eq(made.size(), 1, "one stream started in all")
+	_finish(radios, made, was)
+
+
+func test_retune_and_take_down(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var was := _with({1: radio()})
+	var made := []
+	var radios: Radios = await _radios(tree, made)
+	_steps(radios, 1.2, NEAR)
+	t.eq(radios.listening(1), "triplej", "")
+	Session.state.builds[1].station = "doublej"
+	_steps(radios, 0.5, NEAR)
+	t.eq(radios.listening(1), "", "waiting a moment before the new station")
+	t.eq(radios.status_of(1), "tuning", "")
+	_steps(radios, 0.7, NEAR)
+	t.eq(radios.listening(1), "doublej", "the player is on the new stream")
+	t.eq(radios.streams(), ["doublej", "triplej"], "the old one lingers")
+	_steps(radios, 10.0, NEAR)
+	t.eq(radios.streams(), ["doublej"], "then stops")
+	Session.state.builds[1].station = "game"
+	radios.step(STEP, NEAR)
+	t.eq(radios.status_of(1), "playing", "game music is never waiting")
+	Session.state.builds.erase(1)
+	radios.step(STEP, NEAR)
+	t.eq(radios.heard(), [], "taking it down removes its player at once")
+	t.eq(radios.status_of(1), "off", "")
+	_finish(radios, made, was)
+
+
+func test_dial_turning_opens_nothing(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var was := _with({1: radio()})
+	var made := []
+	var radios: Radios = await _radios(tree, made)
+	_steps(radios, 1.2, NEAR)
+	t.eq(made.size(), 1, "the first station")
+	var most := 0
+	for key: String in RadioDial.KEYS.slice(1) + ["sunshine"]:
+		Session.state.builds[1].station = key
+		_steps(radios, 0.2, NEAR)
+		most = maxi(most, radios.streams().size())
+	_steps(radios, 2.0, NEAR)
+	t.eq(made.size(), 2, "only the station it stopped on opened")
+	t.ok(most <= RadioDial.MOST_STREAMS + 1, "never more than three alive: %d" % most)
+	t.eq(radios.listening(1), "sunshine", "")
+	_finish(radios, made, was)
+
+
+# Three stations in earshot one after another: the oldest lingering one makes way.
+func test_never_more_than_three(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var was := _with({1: radio("triplej"), 2: radio("doublej", true, 10, CELL + Vector2i(1, 0))})
+	var made := []
+	var radios: Radios = await _radios(tree, made)
+	_steps(radios, 1.2, NEAR)
+	t.eq(radios.streams(), ["doublej", "triplej"], "two at once")
+	for key: String in ["jazz", "country", "classic"]:
+		Session.state.builds[2].station = key
+		_steps(radios, 1.2, NEAR)
+		t.ok(radios.streams().size() <= RadioDial.MOST_STREAMS + 1, "%s: %s" % [key, radios.streams()])
+	t.eq(radios.streams(), ["classic", "country", "triplej"], "the oldest lingering made way")
+	_finish(radios, made, was)
+
+
+func test_leaving_stops_everything(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var land := Homestead.start(7)
+	land.arrive(SAM, Looks.clean({"name": SAM}))
+	land.stand(SAM, Plot.START)
+	land.take_changes()
+	var was := [Session.state, Session.me, Session.world]
+	Session.state = land.state
+	Session.me = SAM
+	Session.world = land
+	var main: Main = load("res://view/main.tscn").instantiate()
+	main.reads_command_line = false
+	main.uses_router = false
+	main.moves_mouse = false
+	main.settings_path = "user://test_view.cfg"
+	await tree.process_frame
+	tree.root.add_child(main)
+	main.around.arrives = false
+	main._on_joined(Plot.START, 0.0)
+	await tree.process_frame
+	var made := []
+	main._radios.make_stream = func(_key: String) -> StationStream:
+		var stream := StationStream.new(tone)
+		made.append(stream)
+		return stream
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": radio("triplej", true, 10, Vector2i(Plot.START.floor()) + Vector2i(1, 0)).merged({"by": SAM})})
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	for i in 12:
+		main._radios.step(STEP, Plot.START)
+	t.eq(main._radios.streams(), ["triplej"], "playing beside me")
+	t.eq(main._radios.heard(), [id], "")
+	await tree.process_frame
+	main.around.open()
+	t.eq(main._radios.streams(), [], "nothing streams after leaving")
+	t.eq(main._radios.heard(), [], "nothing plays")
+	t.eq(main._radios.ending(), 0, "nothing left to join")
+	t.eq(made.size(), 1, "")
+	for stream: StationStream in made:
+		t.ok(stream.is_finished() and not stream._thread.is_started(), "the thread is joined")
+	main.queue_free()
+	await tree.process_frame
+	Session.state = was[0]
+	Session.me = was[1]
+	Session.world = was[2]
+
+
+func test_joiner_hears_what_is_on(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var was := _with({4: radio("jazz")})
+	var made := []
+	var radios: Radios = await _radios(tree, made)
+	radios.step(0.016, NEAR)
+	t.eq(radios.wanted(), ["jazz"], "wanted from the first frame")
+	t.eq(radios.status_of(4), "tuning", "")
+	_steps(radios, 1.1, NEAR)
+	t.eq(radios.streams(), ["jazz"], "and streamed a second later")
+	_finish(radios, made, was)
+
+
+func test_duck(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var music := Music.new()
+	var was := _with({})
+	var made := []
+	var radios: Radios = await _radios(tree, made, music)
+	radios.step(STEP, NEAR)
+	t.near(radios.duck(), 1.0, "no radio")
+	Session.state.builds[1] = radio("game", true, 10)
+	radios.step(STEP, NEAR)
+	t.near(radios.duck(), RadioDial.DUCK_LEAST, "full loudness, knob 10")
+	t.near(music.duck, RadioDial.DUCK_LEAST, "the music is told")
+	Session.state.builds[1].volume = 2
+	radios.step(STEP, NEAR)
+	t.near(radios.duck(), 0.8, "knob 2")
+	Session.state.builds[1].volume = 10
+	radios.volume.set_volume(0.0)
+	radios.step(STEP, NEAR)
+	t.near(radios.duck(), 1.0, "Radio slider at 0")
+	t.eq(radios.streams(), [], "")
+	# The music's own voices.
+	var player := AudioStreamPlayer.new()
+	music.volume = 1.0
+	music.muted = false
+	music._voices.append({"name": "day", "player": player, "fade": 1.0, "target": 1.0})
+	music.duck = 0.5
+	music.step(0.0)
+	t.near(player.volume_db, linear_to_db(0.5), "a voice's volume includes duck")
+	music._voices.clear()
+	player.free()
+	_finish(radios, made, was)
+	music.free()
+
+
+func test_radio_volume_row(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var plain := RadioVolume.new()
+	t.eq(plain.settings_path, "user://radio.json", "its own file")
+	plain.free()
+	var path := "user://test_radio_volume.json"
+	var saved := RadioVolume.new()
+	saved.settings_path = path
+	saved.set_volume(0.3)
+	saved.set_muted(true)
+	saved.save_settings()
+	var loaded := RadioVolume.new()
+	loaded.settings_path = path
+	loaded.load_settings()
+	t.near(loaded.volume, 0.3, "saved and loaded")
+	t.eq(loaded.muted, true, "")
+	DirAccess.remove_absolute(path)
+	saved.free()
+	loaded.free()
+	# The options, in the whole scene, in the smallest window.
+	var land := Homestead.start(7)
+	land.arrive(SAM, Looks.clean({"name": SAM}))
+	land.stand(SAM, Plot.START)
+	land.take_changes()
+	var was := [Session.state, Session.me, Session.world]
+	Session.state = land.state
+	Session.me = SAM
+	Session.world = land
+	var main: Main = load("res://view/main.tscn").instantiate()
+	main.reads_command_line = false
+	main.uses_router = false
+	main.moves_mouse = false
+	main.settings_path = "user://test_view.cfg"
+	await tree.process_frame
+	tree.root.add_child(main)
+	main.around.arrives = false
+	main._on_joined(Plot.START, 0.0)
+	var window := main.get_window()
+	var size_was := window.size
+	window.size = SMALLEST
+	await tree.process_frame
+	# As Esc opens it. (Pressing Esc itself asks a link whether friends could be here, and tests have none.)
+	var menu := EscMenu.new(main.around._music, main._sounds, main._radios.volume, main.ui, null)
+	main.around.add_child(menu)
+	await tree.process_frame
+	await tree.process_frame
+	t.ok(_words(menu).has("Radio"), "the Esc menu has a Radio row: %s" % [_words(menu)])
+	var room := Rect2(Vector2.ZERO, main.get_viewport_rect().size)
+	t.ok(room.encloses(menu.get_global_rect()), "the Esc menu fits: %s in %s" % [menu.get_global_rect(), room])
+	menu._show_page("How to play", EscMenu._keys())
+	await tree.process_frame
+	await tree.process_frame
+	t.ok(room.encloses(menu.get_global_rect()), "How to play fits: %s in %s" % [menu.get_global_rect(), room])
+	t.ok(_words(menu).any(func(words: String) -> bool: return words.contains("radio")), "F mentions a radio")
+	menu.queue_free()
+	var button: MusicButton = main._music_button
+	button._toggle()
+	await tree.process_frame
+	await tree.process_frame
+	t.ok(_words(button).has("Radio"), "the corner note has a Radio row: %s" % [_words(button)])
+	t.ok(room.encloses(button._row.get_global_rect()), "and fits: %s" % button._row.get_global_rect())
+	button._toggle()
+	window.size = size_was
+	main.queue_free()
+	await tree.process_frame
+	Session.state = was[0]
+	Session.me = was[1]
+	Session.world = was[2]
+
+
+func _words(under: Node) -> Array:
+	var out := []
+	for child in under.get_children():
+		if child is PixelLabel:
+			out.append(child.text)
+		out += _words(child)
+	return out

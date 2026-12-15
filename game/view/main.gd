@@ -34,6 +34,8 @@ var _wheel: MoodWheel
 var _signs_are_old := false
 var _sounds := Sounds.new()
 var _land_sounds: LandSounds
+# The radios I hear, and how loud I like them.
+var _radios: Radios
 # The slot I'm on, whether the hammer's out, and what I'm moving.
 var _in_hands := []
 var _cursors := Cursors.new()
@@ -118,12 +120,14 @@ func _ready() -> void:
 	_night.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_night.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var music := Music.new()
-	_music_button = MusicButton.new(music, _sounds, ui)
-	around = Around.new(self, music, _sounds)
+	_radios = Radios.new(music, RadioVolume.new())
+	_radios.on_screen = screen.on_screen
+	_music_button = MusicButton.new(music, _sounds, _radios.volume, ui)
+	around = Around.new(self, music, _sounds, _radios.volume)
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + _wild.shapes_on(cells)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _music_button, around, loading, FullScreen.new(), _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _radios, _music_button, around, loading, FullScreen.new(), _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
@@ -202,6 +206,8 @@ func _process(delta: float) -> void:
 		_tiredness.step(delta, state.hour, folks.is_asleep())
 	else:
 		hands.let_go()
+	# A radio plays on while the game waits behind the Esc menu.
+	_radios.step(delta, _sounds.ears)
 	_look_at_middle()
 	hud.show_state(state, Session.me, hands.slot, hands.has_hammer_out)
 	hud.line = _what_now()
@@ -324,6 +330,7 @@ func _notification(what: int) -> void:
 	# The save and goodbye go first, because the router can take seconds to answer.
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		Session.leave()
+		_radios.stop_all()
 		if around.router != null and around.router.is_busy():
 			get_window().mode = Window.MODE_MINIMIZED
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and hands != null:
@@ -331,8 +338,9 @@ func _notification(what: int) -> void:
 		close_wheel(false)
 
 
-# Nobody here and nothing going on.
+# Nobody here and nothing going on. Leaving the land comes here, so no radio streams after it.
 func empty() -> void:
+	_radios.stop_all()
 	map.close()
 	close_panel()
 	close_wheel(false)
@@ -566,7 +574,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == "help_wanted":
 		_open_staff()
 	elif build.what == "wireless":
-		_open(RadioPanel.new(id))
+		_open(RadioPanel.new(id, _radios.status_of))
 	else:
 		ask_to_sleep(id)
 

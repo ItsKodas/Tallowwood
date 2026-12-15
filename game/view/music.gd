@@ -28,6 +28,9 @@ const TRACKS := {
 # The track that should be playing now.
 var track := ""
 
+# How far the music is let down while a radio is loud where I stand. Radios says.
+var duck := 1.0
+
 # How long the other dusk song has been the right one.
 var _other_for := 0.0
 
@@ -96,6 +99,11 @@ func play(name: String) -> void:
 	_voices.append({"name": name, "player": player, "fade": 0.0, "target": 1.0})
 
 
+# The track the time of day calls for, for a radio on Game music to play from its start. null before there is one.
+func current_stream() -> AudioStream:
+	return _stream(track) if TRACKS.has(track) else null
+
+
 func step(seconds: float) -> void:
 	for voice in _voices.duplicate():
 		voice.fade = move_toward(voice.fade, voice.target, seconds / FADE_SECONDS)
@@ -103,7 +111,7 @@ func step(seconds: float) -> void:
 			_voices.erase(voice)
 			voice.player.queue_free()
 		else:
-			voice.player.volume_db = to_db(voice.fade * gain())
+			voice.player.volume_db = to_db(voice.fade * gain() * duck)
 
 
 func _on_changed(change: Dictionary) -> void:
@@ -113,7 +121,7 @@ func _on_changed(change: Dictionary) -> void:
 
 func _apply() -> void:
 	for voice in _voices:
-		voice.player.volume_db = to_db(voice.fade * gain())
+		voice.player.volume_db = to_db(voice.fade * gain() * duck)
 	super()
 
 

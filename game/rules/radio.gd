@@ -38,6 +38,8 @@ const RETRY := 15.0
 const DUCK_LEAST := 0.25
 # A station already streaming keeps its place unless another is louder by more than this (25%).
 const KEEPS_BY := 1.25
+# The Radio bus's fixed gain, so a radio at full volume up close peaks below the bell and the cash register.
+const BUS_DB := 6.0
 
 
 # The station's own entry ({key, name, kind, url}), or an empty one for a key that isn't on the dial.
