@@ -86,7 +86,7 @@ func show_state(state: Dictionary, me: String, slot: int, has_hammer_out: bool) 
 	bar.chosen = -1 if has_hammer_out else slot
 	hammer.slots = [{"item": Things.HAMMER, "count": 1}]
 	hammer.chosen = 0 if has_hammer_out else -1
-	_sleep.visible = state.hour >= Day.CAN_SLEEP_FROM and not state.people[me].asleep
+	_sleep.visible = not state.people[me].asleep
 	# Orange once it matters.
 	var is_late: bool = state.hour >= Tiredness.FROM and _sleep.visible
 	var words := "Sleep before 3 am" if is_late else "Sleep"

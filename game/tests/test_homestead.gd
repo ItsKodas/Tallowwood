@@ -251,9 +251,19 @@ func test_everyone_sees_the_same(t):
 	t.ok(copy == land.state, "after a whole day")
 
 
+func test_an_early_night_waits_for_everyone(t):
+	start([SAM, JO])
+	land.state.hour = 14.0
+	t.eq(land.request(SAM, "lie_down", {"bed": 0}), "", "any time")
+	t.ok(not Homestead.is_hurrying(land.state), "Jo's afternoon isn't cut short")
+	t.eq(land.request(JO, "lie_down", {"bed": 0}), "", "")
+	t.ok(Homestead.is_hurrying(land.state), "")
+	land.tick(Homestead.NIGHT_SECONDS + 0.1)
+	t.eq(land.state.day, 2, "the rest of the day's skipped")
+
+
 func test_the_night_ends_when_everyone_sleeps(t):
 	start([SAM, JO])
-	t.eq(land.request(SAM, "lie_down", {"bed": 0}), Homestead.TOO_EARLY, "not in the morning")
 	land.state.hour = 20.5
 	land.request(SAM, "lie_down", {"bed": 0})
 	land.tick(0.1)

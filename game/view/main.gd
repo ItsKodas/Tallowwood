@@ -878,8 +878,8 @@ func sleep() -> void:
 # Whatever I'm doing carries on unless I say yes, in case it was a mistake.
 func ask_to_sleep(bed: int) -> void:
 	var state := Session.state
-	# Too early, or someone's in that bed, and the host says so.
-	if state.hour < Day.CAN_SLEEP_FROM or bed != 0 and state.people.values().any(func(person): return person.get("bed", 0) == bed):
+	# Someone's in that bed, and the host says so.
+	if bed != 0 and state.people.values().any(func(person): return person.get("bed", 0) == bed):
 		Session.ask("lie_down", {"bed": bed})
 		return
 	var asking := SleepPanel.new(bed)

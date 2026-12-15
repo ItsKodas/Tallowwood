@@ -52,7 +52,6 @@ const SOMEONE_THERE := "Someone's standing there."
 const NOT_ENOUGH := "You don't have enough to build that."
 const BY_THE_ROAD := "A sign goes right beside the highway."
 const NOT_EMPTY := "Empty it first."
-const TOO_EARLY := "It's too early to sleep. Try after 8:00 pm."
 const FINISH_IT := "Finish building it first."
 const DUG := "That's dug for planting. Put it somewhere else."
 const PLANNED := "Something's planned there."
@@ -1136,16 +1135,17 @@ func tick(seconds: float) -> void:
 		end_day()
 
 
-# Whether the night's going by faster, because at least half of everyone here is asleep.
+# Whether the night's going by faster, because at least half of everyone here is asleep. Before the evening it takes all of
+# them, so one early night doesn't cut short anyone else's day.
 static func is_hurrying(in_state: Dictionary) -> bool:
 	var here: Array = in_state.people.values().filter(func(person): return person.here)
 	var asleep := here.filter(func(person): return person.asleep).size()
+	if in_state.hour < Day.CAN_SLEEP_FROM:
+		return asleep > 0 and asleep == here.size()
 	return asleep > 0 and asleep * 2 >= here.size()
 
 
 func _lie_down(name: String, bed: int) -> String:
-	if state.hour < Day.CAN_SLEEP_FROM:
-		return TOO_EARLY
 	if bed != 0:
 		if not state.builds.has(bed) or not Things.BUILDS[state.builds[bed].what].get("is_bed", false) or state.builds[bed].left > 0:
 			return GONE
