@@ -83,7 +83,12 @@ func _exit_tree() -> void:
 
 
 func _process(_delta: float) -> void:
-	_no_signal.visible = _status_of.call(id) == NO_SIGNAL
+	_show(_no_signal, _status_of.call(id) == NO_SIGNAL)
+
+
+# Faint lines keep their room while they're hidden, so the panel never grows under the mouse.
+static func _show(line: PixelLabel, is_shown: bool) -> void:
+	line.modulate.a = 1.0 if is_shown else 0.0
 
 
 # Someone may have just taken it down, or tuned it.
@@ -100,9 +105,9 @@ func refresh() -> void:
 	_softer.disabled = loud <= 0
 	_louder.disabled = loud >= RadioDial.MOST_VOLUME
 	var by: String = Session.state.builds[id].get("tuned_by", "")
-	_tuned_by.text = "Tuned by %s" % by if by != "" else ""
-	_tuned_by.visible = by != ""
-	_no_signal.visible = _status_of.call(id) == NO_SIGNAL
+	_tuned_by.text = "Tuned by %s" % by
+	_show(_tuned_by, by != "")
+	_show(_no_signal, _status_of.call(id) == NO_SIGNAL)
 
 
 func _turn_dial(by: int) -> void:

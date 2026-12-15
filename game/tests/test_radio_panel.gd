@@ -136,8 +136,8 @@ func test_panel_tunes(t):
 	panel._switch.pressed.emit()
 	_tell(land)
 	t.eq([land.state.builds[id].is_on, land.state.builds[id].station, land.state.builds[id].volume], [false, "game", 9], "Off keeps the rest")
-	t.ok(panel._tuned_by.visible and panel._tuned_by.text == "Tuned by Sam", "who tuned it last: %s" % panel._tuned_by.text)
-	t.ok(not panel._no_signal.visible, "nothing says there's no signal yet")
+	t.ok(panel._tuned_by.modulate.a == 1.0 and panel._tuned_by.text == "Tuned by Sam", "who tuned it last: %s" % panel._tuned_by.text)
+	t.eq(panel._no_signal.modulate.a, 0.0, "nothing says there's no signal yet")
 	land.change({"do": "build", "id": id, "build": null})
 	_tell(land)
 	t.eq(main.panel, null, "it closes once the radio's gone")
@@ -193,9 +193,21 @@ func test_panel_fits(t):
 	var main: Main = started[1]
 	var window := main.get_window()
 	var was := window.size
-	var id := _radio(land, BESIDE, {"tuned_by": "Wilhelmina-Rose"})
-	main.open_build(id)
+	var id := _radio(land)
+	var status := [""]
+	main._open(RadioPanel.new(id, func(_id: int) -> String: return status[0]))
 	var panel: RadioPanel = main.panel
+	await tree.process_frame
+	await tree.process_frame
+	var untuned := panel.size
+	# Neither who tuned it nor the signal going makes it grow, so nothing jumps under the mouse.
+	land.set_build(id, {"tuned_by": "Wilhelmina-Rose"})
+	_tell(land)
+	status[0] = "no_signal"
+	await tree.process_frame
+	await tree.process_frame
+	t.eq(panel._no_signal.modulate.a, 1.0, "No signal shows")
+	t.eq(panel.size, untuned, "the same size with who tuned it and No signal")
 	for size in [Vector2i(1280, 720), SMALLEST]:
 		window.size = size
 		var widths := []
@@ -216,6 +228,13 @@ func test_panel_fits(t):
 			widths.append(room.size.x)
 		t.eq(widths[1], widths[0], "the panel stays as wide whatever the station")
 		t.eq(widths[2], widths[0], "")
+		var with_it := panel.size
+		status[0] = ""
+		await tree.process_frame
+		await tree.process_frame
+		t.eq(panel._no_signal.modulate.a, 0.0, "")
+		t.eq(panel.size, with_it, "the same size without No signal on %dx%d" % [size.x, size.y])
+		status[0] = "no_signal"
 	window.size = was
 	await _end(tree, main, started[2])
 
@@ -298,4 +317,73 @@ func test_setting_down_needs_no_planks(t):
 	_tell(land)
 	t.eq(land.state.wanted.size(), 0, "no plan")
 	t.eq(land.state.builds.values().filter(func(build: Dictionary) -> bool: return build.what == "wireless").size(), 1, "set down")
+	await _end(tree, main, started[2])
+
+
+func _asked(into: Array) -> Callable:
+	return func(action: String, _why: String) -> void: into.append(action)
+
+
+func _unbuilt(land: Homestead, cell: Vector2i) -> int:
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": cell, "turn": 0, "left": 3, "by": SAM, "slots": Bag.empty(Things.BUILDS.crate.slots)}})
+	_tell(land)
+	return id
+
+
+# The click that sets it down does nothing else, even with the button held a little: no swing at something nearby that's
+# still going up.
+func test_a_set_down_click_does_nothing_else(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var crate := _unbuilt(land, Vector2i(23, 5))
+	_hold(land, "wireless")
+	main.hands.pick_slot(0)
+	await tree.process_frame
+	var asked := []
+	var hear := _asked(asked)
+	Session.answered.connect(hear)
+	main._pointer = main.screen.on_screen(_tile(FREE))
+	main.hands.press(true)
+	for i in 4:
+		main.hands.step(0.016, main._pointer, true)
+		_tell(land)
+	main.hands.press(false)
+	for i in 60:
+		main.hands.step(0.05, main._pointer, true)
+		_tell(land)
+	Session.answered.disconnect(hear)
+	t.eq(asked, ["set_down"], "only set down")
+	t.eq(land.state.builds[crate].left, 3, "the crate wasn't hammered")
+	await _end(tree, main, started[2])
+
+
+# With a radio in hand, what's still going up is built as it is with anything else in my hand.
+func test_holding_a_radio_still_builds(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var crate := _unbuilt(land, BESIDE)
+	_hold(land, "wireless")
+	main.hands.pick_slot(0)
+	await tree.process_frame
+	var asked := []
+	var hear := _asked(asked)
+	Session.answered.connect(hear)
+	main._pointer = main.screen.on_screen(_middle_of(main._builds._drawn[crate].shape))
+	main.hands.step(0.016, main._pointer, true)
+	t.ok(not main.hands._ghost.visible, "no outline over it")
+	main.hands.press(true)
+	for i in 40:
+		main.hands.step(0.05, main._pointer, true)
+		_tell(land)
+	main.hands.press(false)
+	main.hands.step(0.05, main._pointer, true)
+	Session.answered.disconnect(hear)
+	t.ok("hammer" in asked and not "set_down" in asked, "hammered it: %s" % [asked])
+	t.ok(not land.state.builds.has(crate) or land.state.builds[crate].left < 3, "it went up")
+	t.eq(Session.my_bar()[0], {"item": "wireless", "count": 1}, "still in my hands")
 	await _end(tree, main, started[2])

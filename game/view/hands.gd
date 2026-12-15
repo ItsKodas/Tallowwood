@@ -1421,8 +1421,7 @@ func _step_setting_down(down: String, seconds: float) -> void:
 		what = down
 		if not Things.can_go_anywhere(what):
 			tilt = 0
-	var use := _build_at_pointer(can_use)
-	if use != 0 and _wall_in_front(Plot.area(Session.state.builds[use]), true) == null or _door_at_pointer() != null:
+	if _is_working_instead():
 		_ghost.visible = false
 		_to = {}
 		_step_working(seconds)
@@ -1436,8 +1435,19 @@ func _step_setting_down(down: String, seconds: float) -> void:
 		return
 	if _why == "":
 		Session.ask("set_down", _to.merged({"slot": slot}))
+		# The button may still be down once my hands are empty, and that mustn't go on to build something.
+		_is_pressed = false
 	else:
 		_say(_why)
+
+
+# What I'd do with anything else in my hand comes first: something to use or a door under the pointer, something still going
+# up or a plan, Space, or a swing that's already going.
+func _is_working_instead() -> bool:
+	if _swing > 0.0 or Input.is_physical_key_pressed(KEY_SPACE) and _folks.keys.are_free() or _door_at_pointer() != null or _is_on_unbuilt():
+		return true
+	var use := _build_at_pointer(can_use)
+	return use != 0 and _wall_in_front(Plot.area(Session.state.builds[use]), true) == null
 
 
 func _stop_setting_down() -> void:
