@@ -468,6 +468,9 @@ func _on_changed(change: Dictionary) -> void:
 				start_talk(change.lines, false, RestTalk.look_of(change.id))
 				# Finishing the call puts me back on the phone, after the talk has gone. Being called away doesn't.
 				talk.finished.connect(func(): toggle_phone(PhonePanel.CONTACTS))
+		"drove_by":
+			if change.by == Session.me:
+				around.news.say(Phone.DROVE_BY % RestTalk.name_of(change.id), 5.0)
 		"contact":
 			if change.by == Session.me and not change.contact.is_empty():
 				around.news.say("%s's number is in your phone." % RestTalk.name_of(change.id), 5.0)

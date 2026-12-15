@@ -624,6 +624,8 @@ func _think_about_stopping(vehicle: Dictionary) -> void:
 	vehicle.wants = []
 	# Someone we rang said they'd come, so they do, even with nothing on the sign for them, if there's a seat for them.
 	if wanted.is_empty() and not (vehicle.get("rung", false) and _rung_may_sit()):
+		if vehicle.get("rung", false):
+			_drove_by(vehicle)
 		return
 	var spots := spots_for(vehicle, sign)
 	if not spots.is_empty():
@@ -688,6 +690,7 @@ func _send_in(vehicle: Dictionary) -> void:
 	if shopper.rung and vehicle.wants.is_empty() and not vehicle.has("applying") and not _find_seat(shopper):
 		_home().today.stopped -= 1
 		vehicle.merge({"doing": LEAVING, "passes": true}, true)
+		_drove_by(vehicle)
 		return
 	shoppers.append(shopper)
 	if vehicle.has("applying"):
@@ -859,6 +862,16 @@ func _free_good_seats() -> Array:
 	var state := _home().state
 	var taken := _taken_seats()
 	return Rest.seats(state).filter(func(seat): return not taken.has([seat.id, seat.place]) and Rest.score(state, seat.at, state.hour) >= Rest.GOOD)
+
+
+# Whoever rang them hears they came by and couldn't stop. Once.
+func _drove_by(vehicle: Dictionary) -> void:
+	if vehicle.get("told", false):
+		return
+	vehicle.told = true
+	var name := _home().phone.caller_of(vehicle.id)
+	if name != "":
+		_home().change({"do": "drove_by", "by": name, "id": vehicle.id})
 
 
 # Whether someone we rang may sit down. They leave the last good seat for a traveller, who might stay for a chat. One of us

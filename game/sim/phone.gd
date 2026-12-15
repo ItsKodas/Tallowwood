@@ -22,6 +22,8 @@ const COMES_WITHIN := Vector2(0.25, 2.0)
 const NOBODY_PICKS_UP := "Nobody picks up."
 const CLOSED := "Give us a ring when you're open."
 const HERE := "Already here."
+# To whoever rang, when someone who said yes found nowhere to sit and nothing to buy.
+const DROVE_BY := "%s drove by. Nowhere to sit."
 const ON_THE_WAY := "Already on the way."
 const SAID_NO := "Already said no today."
 const RANG := "You've already rung someone today."
@@ -150,6 +152,15 @@ static func call_lines(answer: String, id: int) -> Array:
 		"work": ["happy", "Work? Too right. I'll come by the sign."],
 	}[answer]
 	return [{"who": Chats.ME, "mood": "happy", "says": asks}, {"who": them, "mood": says[0], "says": says[1]}]
+
+
+# Who rang them today, or "".
+func caller_of(id: int) -> String:
+	var rang: Dictionary = today(_home().state).rang
+	for name in rang:
+		if rang[name] == id:
+			return name
+	return ""
 
 
 # Whether they're here now, on the road or walking about.

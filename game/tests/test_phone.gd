@@ -315,7 +315,7 @@ func test_no_ringing_your_own_staff(t):
 
 func test_no_they_or_them(t):
 	var said := [Phone.FULL, Phone.ONE_A_DAY, Phone.NOT_TALKING, Phone.NOT_A_CONTACT, Phone.NOBODY_PICKS_UP, Phone.CLOSED, Phone.HERE, Phone.ON_THE_WAY,
-		Phone.SAID_NO, Phone.RANG, Phone.NO_SIGN, Phone.AT_THE_SIGN, Phone.WORKS_HERE, Phone.ASK, Phone.GIVES, Phone.BYE, ContactsApp.EMPTY, ContactsApp.ABOUT,
+		Phone.SAID_NO, Phone.RANG, Phone.DROVE_BY, Phone.NO_SIGN, Phone.AT_THE_SIGN, Phone.WORKS_HERE, Phone.ASK, Phone.GIVES, Phone.BYE, ContactsApp.EMPTY, ContactsApp.ABOUT,
 		BusinessApp.NOBODY, BusinessApp.WAGES]
 	for answer in ["yes", "later", "no", "work"]:
 		said.append_array(Phone.call_lines(answer, DEB).map(func(line): return line.get("says", "")))
@@ -374,10 +374,23 @@ func test_rung_leave_a_seat_free(t):
 	t.ok(land.traffic._find_seat(rung), "not when one of us has the other seat")
 
 
+# Sam rang Deb today, and Deb said yes.
+func rang_deb() -> void:
+	land.state.hour = 10.0
+	land.phone.says_yes = 1.0
+	land.request(SAM, "ring", {"id": DEB})
+	land._changes.clear()
+
+
+func drove_by() -> Array:
+	return land._changes.filter(func(change): return change.do == "drove_by")
+
+
 # With nothing to buy and nowhere to sit, there's no point stopping.
 func test_no_seat_and_nothing_wanted_drives_on(t):
 	with_numbers()
 	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "sign", "cell": Vector2i(20, 0), "turn": 0, "left": 0, "sells": ["wood"]}})
+	rang_deb()
 	var car := land.traffic.call_in(DEB, "ute")
 	car.wants = ["strawberries"]
 	var stopped := false
@@ -385,6 +398,7 @@ func test_no_seat_and_nothing_wanted_drives_on(t):
 		drive(0.05)
 		stopped = stopped or car.doing != Traffic.DRIVING or land.traffic.shoppers.any(func(one): return one.id == DEB)
 	t.ok(not stopped and car.x < 20.0, "drove on by: %s" % car.x)
+	t.eq(drove_by(), [{"do": "drove_by", "by": SAM, "id": DEB}], "and Sam hears about it, once")
 
 
 # Seats taken while they were parking are no reason to get out either.
@@ -394,9 +408,12 @@ func test_no_getting_out_when_the_seats_went(t):
 	t.ok(land.traffic._rung_may_sit(), "seats enough at the sign")
 	for seat in land.traffic._free_good_seats():
 		land.traffic.shoppers.append({"id": -1, "seat": seat, "doing": "sitting"})
+	land.phone.add_contact(SAM, DEB, "ute", false)
+	rang_deb()
 	var car := land.traffic.call_in(DEB, "ute")
 	car.wants = []
 	car.merge({"doing": Traffic.PARKED, "spot": 24.0}, true)
 	land.traffic._send_in(car)
 	t.ok(not land.traffic.shoppers.any(func(one): return one.id == DEB), "nobody gets out")
 	t.eq(car.doing, Traffic.LEAVING, "and off they go")
+	t.eq(drove_by(), [{"do": "drove_by", "by": SAM, "id": DEB}], "and Sam hears about it")
