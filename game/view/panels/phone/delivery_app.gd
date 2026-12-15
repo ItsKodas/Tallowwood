@@ -23,8 +23,9 @@ var way := Pages.STANDARD
 # {item: KeepBox}
 var _boxes := {}
 var _ways := {}
-var _sum := Chunky.label("")
-var _why := PhonePanel.words("")
+# Only while one of them is open.
+var _sum: PixelLabel = null
+var _why: PixelLabel = null
 var _order: ChunkyButton
 var _coming: VBoxContainer = null
 # The order I've said I want to cancel, once.
@@ -76,6 +77,8 @@ func show_one(who: String) -> void:
 			_shown = [])
 		_ways[how].size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		add_child(_ways[how])
+	_sum = Chunky.label("")
+	_why = PhonePanel.words("")
 	_order = ChunkyButton.new([{"words": "Ring and order"}], _place, true)
 	_order.size_flags_horizontal = Control.SIZE_SHRINK_END
 	add_child(Chunky.stack([_sum, _why], 2))
@@ -92,8 +95,8 @@ func _clear() -> void:
 	_coming = null
 	_cancels = 0
 	_shown = []
-	_sum = Chunky.label("")
-	_why = PhonePanel.words("")
+	_sum = null
+	_why = null
 
 
 func _row(item: String, price: int) -> Control:
