@@ -234,6 +234,7 @@ func _process(delta: float) -> void:
 	# A radio plays on while the game waits behind the Esc menu.
 	_radios.step(delta, _sounds.ears)
 	_look_at_middle()
+	_show_night()
 	hud.show_state(state, Session.me, hands.slot, hands.has_hammer_out)
 	hud.line = _what_now()
 	hud.show_shapes(hands.mode, hands.what, hands.drafting.wants())
@@ -1272,9 +1273,22 @@ func turn_camera(by: int) -> void:
 
 
 func _look_at_middle() -> void:
-	var arrival := around.arrival
-	var middle := folks.spot if arrival == null else arrival.eye
+	var middle := _middle()
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
+
+
+# Where the camera looks, on the ground.
+func _middle() -> Vector2:
+	var arrival := around.arrival
+	return folks.spot if arrival == null else arrival.eye
+
+
+# The lights nearest the middle of the screen, and the sky's light the night took, for every shader. See night.gdshaderinc.
+func _show_night() -> void:
+	var middle := _middle()
+	LampList.show(LampList.nearest(_builds.lights(), Vector3(middle.x, 0.0, middle.y)))
+	var taken := _sky.taken()
+	RenderingServer.global_shader_parameter_set("indoor_night", Vector3(taken.r, taken.g, taken.b))
 
 
 # Dark once everyone's asleep, then light again in the morning.

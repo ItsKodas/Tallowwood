@@ -5,6 +5,7 @@ render_mode diffuse_lambert, specular_disabled, cull_disabled;
 #include "block.gdshaderinc"
 #include "thin.gdshaderinc"
 #include "cutaway.gdshaderinc"
+#include "night.gdshaderinc"
 
 // How many rows there are in a tile, and how many shingles along each.
 const float ROWS = 3.0;
@@ -36,5 +37,5 @@ void fragment() {
 	float edge = step(0.72, fract(down));
 	ALBEDO = COLOR.rgb * mix(0.86, 1.14, shade) * mix(1.0, 0.62, edge) * (fract(across) < 0.12 ? 0.8 : 1.0);
 	ROUGHNESS = 1.0;
-	EMISSION = shine(vec4(ALBEDO, COLOR.a));
+	EMISSION = shine(vec4(ALBEDO, COLOR.a)) + ALBEDO * (lamplight(spot, FRAGCOORD.xy + ground_scroll) + night_back(spot));
 }

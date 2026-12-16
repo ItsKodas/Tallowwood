@@ -11,6 +11,7 @@ uniform sampler2D paths : filter_nearest, repeat_disable, hint_default_black;
 uniform sampler2D dug : filter_nearest, repeat_disable, hint_default_black;
 // How soaked it is after rain, from 0 to 1. Soaked ground is darker.
 uniform float soaked = 0.0;
+#include "night.gdshaderinc"
 
 // How many dots the grain has across.
 const float GRAIN = 224.0;
@@ -42,6 +43,8 @@ const float FILLS = 0.56;
 const float ROUNDS = 0.3;
 
 varying vec2 spot;
+// How high it is, for the light at night.
+varying float level;
 // How many dots to a cell, so each is one small pixel high and two across, however close the camera is.
 varying flat float dots;
 
@@ -109,6 +112,7 @@ float from_dug(vec2 at) {
 
 void vertex() {
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	level = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 	dots = max(round(abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5 * sqrt(0.5)), 4.0);
 }
 
@@ -152,4 +156,6 @@ void fragment() {
 	}
 	ALBEDO = pow(color * (1.0 - SOAKED_DARKER * soaked), vec3(2.2));
 	ROUGHNESS = 1.0;
+	vec3 here = vec3(at.x, level, at.y);
+	EMISSION = ALBEDO * (lamplight(here, FRAGCOORD.xy + ground_scroll) + night_back(here));
 }

@@ -9,6 +9,7 @@ uniform float depth = 2.2;
 // Daylight in the room I'm in. See cutaway.gdshaderinc.
 uniform vec3 bounce = vec3(0.0);
 #include "sunglow.gdshaderinc"
+#include "night.gdshaderinc"
 varying vec3 spot;
 
 void vertex() {
@@ -19,5 +20,5 @@ void vertex() {
 void fragment() {
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 1.0;
-	EMISSION = shine(COLOR) + ALBEDO * (bounce + sunglow(spot));
+	EMISSION = shine(COLOR) + ALBEDO * (bounce + sunglow(spot)) + ALBEDO * (lamplight(spot, FRAGCOORD.xy + ground_scroll) + night_back(spot));
 }

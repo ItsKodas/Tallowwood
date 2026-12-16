@@ -113,6 +113,8 @@ func look_at_spot(spot: Vector3) -> void:
 	var scrolled := Vector2(roundf(seen.x), roundf(seen.y))
 	for layer in [_rain.material, _finish.material]:
 		layer.set_shader_parameter("scrolled", scrolled)
+	# The same for the light at night, on every surface. See night.gdshaderinc.
+	RenderingServer.global_shader_parameter_set("ground_scroll", Vector2(scrolled.x, -scrolled.y))
 	var each := SHRINK * _window_scale()
 	position = -(Vector2.ONE * SPARE + _left_over) * each
 	size = Vector2(world.size) * each

@@ -98,8 +98,10 @@ func step(seconds: float) -> void:
 	_fill.light_energy = fill_for(light, night_brightness)
 	_environment.ambient_light_color = light.ambient.lerp(Color.WHITE, PALER)
 	_environment.ambient_light_energy = ambient_for(light, night_brightness)
-	var by_day := light.duplicate()
-	by_day.dark = 0.0
+	# The light as it was before nights got dark, rain and all, which is what a room had then.
+	var undarkened := _light_at(_shown)
+	undarkened.dark = 0.0
+	var by_day := dim(undarkened, wet)
 	var was := _sky_light(ambient_for(by_day), fill_for(by_day))
 	var now := _sky_light(_environment.ambient_light_energy, _fill.light_energy)
 	_taken = Color(was.r - now.r, was.g - now.g, was.b - now.b, 1.0)
@@ -146,10 +148,11 @@ func dark() -> float:
 	return light.get("dark", 0.0)
 
 
-# The sky's light and the fill, added up as colour times energy.
+# The sky's light and the fill, added up as colour times energy. The colours are made linear first, as the renderer does, or
+# what's given back under a roof would be brighter than what was taken.
 func _sky_light(sky_energy: float, fill_energy: float) -> Color:
-	var sky: Color = (light.ambient as Color).lerp(Color.WHITE, PALER) * sky_energy
-	var fill: Color = (light.ambient as Color) * fill_energy
+	var sky: Color = (light.ambient as Color).lerp(Color.WHITE, PALER).srgb_to_linear() * sky_energy
+	var fill: Color = (light.ambient as Color).srgb_to_linear() * fill_energy
 	return Color(sky.r + fill.r, sky.g + fill.g, sky.b + fill.b, 1.0)
 
 
