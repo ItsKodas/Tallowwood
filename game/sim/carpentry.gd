@@ -155,7 +155,8 @@ static func wanted_in(state: Dictionary, low: Vector2i, high: Vector2i) -> Array
 # nothing and is only a mark, and building it still needs someone there.
 func want(name: String, build: Dictionary) -> String:
 	var land := _home()
-	if build.is_empty() or Things.is_loose(build.what):
+	# A plan never goes on a table or a ledge.
+	if build.is_empty() or Things.is_loose(build.what) or Tops.rides(build):
 		return Homestead.NONSENSE
 	var why := Homestead.why_not_there(land.state, build, [])
 	if not why in CAN_WAIT:
@@ -277,6 +278,12 @@ func build(name: String, at: Vector2i) -> String:
 			if Things.BUILDS[state.builds[id].what].in == "Ground":
 				back = Things.BUILDS[state.builds[id].what].cost.duplicate()
 	var old := piece_at(state, at)
+	# A radio on the ledge comes to whoever swaps the window, unless the new one has a ledge just as high.
+	var riders: Array[int] = []
+	if Edges.is_edge(at) and not old.is_empty() and Tops.LEDGES.get(old.what, -1.0) != Tops.LEDGES.get(plan.what, -2.0):
+		riders = Tops.riders_at(state, at)
+	if not riders.is_empty():
+		back["wireless"] = riders.size()
 	if not old.is_empty():
 		for item in Things.PIECES[old.what].cost:
 			back[item] = back.get(item, 0) + Things.PIECES[old.what].cost[item]
@@ -288,6 +295,8 @@ func build(name: String, at: Vector2i) -> String:
 		for id in _builds_on(state, Edges.cell_of(at)):
 			if Things.BUILDS[state.builds[id].what].in == "Ground":
 				land.change({"do": "build", "id": id, "build": null})
+	for id in riders:
+		land.change({"do": "build", "id": id, "build": null})
 	pockets.keep()
 	land.change({"do": "piece", "at": at, "piece": {"what": plan.what, "drew": plan.by, "built": name}.merged({"way": plan.way} if plan.has("way") else {})})
 	# Both halves of a double door open the same way, which is the way the last one does.
@@ -303,7 +312,7 @@ func build(name: String, at: Vector2i) -> String:
 	return ""
 
 
-# Everything it cost comes back.
+# Everything it cost comes back, after any radio on its ledge.
 func take_down(name: String, at: Vector2i) -> String:
 	var land := _home()
 	var piece := piece_at(land.state, at)
@@ -321,7 +330,11 @@ func take_down(name: String, at: Vector2i) -> String:
 			if land.state.walls.has(Edges.between(cell, cell + side)) and not land.state.floors.has(cell + side):
 				return WALLS_FIRST
 	var pockets := Pockets.new(land, name)
-	var cost: Dictionary = Things.PIECES[piece.what].cost
+	var riders: Array[int] = []
+	if Edges.is_edge(at):
+		riders = Tops.riders_at(land.state, at)
+	var cost: Dictionary = {} if riders.is_empty() else {"wireless": riders.size()}
+	cost.merge(Things.PIECES[piece.what].cost)
 	var back := cost.duplicate()
 	if not pockets.give(cost):
 		# Someone shut in with their hands full still has to get out, even if it's wasted.
@@ -333,6 +346,8 @@ func take_down(name: String, at: Vector2i) -> String:
 			back[item] -= lost[item]
 			if back[item] == 0:
 				back.erase(item)
+	for id in riders:
+		land.change({"do": "build", "id": id, "build": null})
 	land.change({"do": "piece", "at": at, "piece": null})
 	pockets.keep()
 	land.change({"do": "piece_removed", "by": name, "at": at, "gives": back})
@@ -346,8 +361,9 @@ func _is_shut_in(name: String) -> bool:
 	return Plot.way(Vector2i(_home().spot_of(name).floor()), road, _home().in_the_way()) == null
 
 
+# Not what's up on a table or a ledge.
 static func _builds_on(state: Dictionary, cell: Vector2i) -> Array:
-	return state.builds.keys().filter(func(id): return cell in Plot.cells_of(state.builds[id]))
+	return state.builds.keys().filter(func(id): return not Tops.rides(state.builds[id]) and cell in Plot.cells_of(state.builds[id]))
 
 
 # The finished piece here, or {}.
@@ -380,7 +396,7 @@ static func why_not(state: Dictionary, what: String, at: Vector2i, spots: Array)
 	var both := Edges.sides(at)
 	if not both.any(func(cell): return state.floors.has(cell)):
 		return FLOOR_FIRST
-	if state.builds.values().any(func(one): return Plot.box_of(one).overlaps(Box.of_rect(Edges.rect(at))) if one.has("at") else both.all(func(cell): return Plot.area(one).has_point(cell))):
+	if state.builds.values().any(func(one): return not Tops.rides(one) and (Plot.box_of(one).overlaps(Box.of_rect(Edges.rect(at))) if one.has("at") else both.all(func(cell): return Plot.area(one).has_point(cell)))):
 		return Homestead.NOT_CLEAR
 	if Things.PIECES[what].stops and spots.any(func(spot): return Edges.rect(at).grow(Walking.ELBOW - Walking.CLOSE * 2.0).has_point(spot)):
 		return Homestead.SOMEONE_THERE
@@ -421,7 +437,7 @@ static func drop_bad_plans(land: Dictionary) -> void:
 
 
 static func _is_a_want(want: Variant) -> bool:
-	return (want is Dictionary and want.get("what") is String and Things.BUILDS.has(want.what) and not Things.is_loose(want.what) and want.get("cell") is Vector2i and want.get("turn") is int
+	return (want is Dictionary and not Tops.rides(want) and want.get("what") is String and Things.BUILDS.has(want.what) and not Things.is_loose(want.what) and want.get("cell") is Vector2i and want.get("turn") is int
 		and want.turn == clampi(want.turn, 0, 3) and want.get("by") is String
 		and (not want.has("at") or not Homestead.where(want.what, want).is_empty()) and Plot.cells_of(want).all(Plot.is_land))
 
