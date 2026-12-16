@@ -93,21 +93,27 @@ const RECIPES := {
 	"watering_can": {"takes": {"planks": 2, "stone": 1}, "gives": 1, "seconds": 3.0},
 }
 
-# tools are the ones that work on it, best first. is_solid means nobody walks through it. leaves is what's still
-# there once it's down, and that has to go too before anything's built there.
+# tools are the ones that work on it, best first. leaves is what's still there once it's down, and that has to go too
+# before anything's built there. is_solid keeps travellers and staff off its whole tile. People only bump into its body:
+# anywhere within round of its foot, or of a line long through it. Rocks lie to one side, at a spot for each shape. A bush slows them to slows of their speed
+# instead. See WildBody.
 const WILD := {
-	"gum": {"name": "Gum tree", "tools": [AXE], "hits": 6, "gives": {"wood": 3, "sticks": 1}, "is_solid": true, "leaves": "gum_stump"},
-	"gum_stump": {"name": "Stump", "tools": [AXE], "hits": 2, "gives": {"wood": 1}, "is_solid": true},
-	"wattle": {"name": "Wattle", "tools": [AXE], "hits": 3, "gives": {"wood": 1, "sticks": 2}, "is_solid": true, "leaves": "wattle_stump"},
-	"wattle_stump": {"name": "Stump", "tools": [AXE], "hits": 2, "gives": {"wood": 1}, "is_solid": true},
+	"gum": {"name": "Gum tree", "tools": [AXE], "hits": 6, "gives": {"wood": 3, "sticks": 1}, "is_solid": true, "leaves": "gum_stump",
+		"body": {"round": 0.2}},
+	"gum_stump": {"name": "Stump", "tools": [AXE], "hits": 2, "gives": {"wood": 1}, "is_solid": true, "body": {"round": 0.24}},
+	"wattle": {"name": "Wattle", "tools": [AXE], "hits": 3, "gives": {"wood": 1, "sticks": 2}, "is_solid": true, "leaves": "wattle_stump",
+		"body": {"round": 0.1}},
+	"wattle_stump": {"name": "Stump", "tools": [AXE], "hits": 2, "gives": {"wood": 1}, "is_solid": true, "body": {"round": 0.15}},
 	"sapling": {"name": "Sapling", "tools": [AXE, SCYTHE], "hits": 1, "gives": {"sticks": 1}, "is_solid": false},
-	"log": {"name": "Fallen log", "tools": [AXE], "hits": 4, "gives": {"wood": 3}, "is_solid": true},
-	"bush": {"name": "Bush", "tools": [AXE, SCYTHE], "hits": 2, "gives": {"sticks": 2}, "is_solid": true},
+	"log": {"name": "Fallen log", "tools": [AXE], "hits": 4, "gives": {"wood": 3}, "is_solid": true, "body": {"round": 0.2, "long": 0.84}},
+	"bush": {"name": "Bush", "tools": [AXE, SCYTHE], "hits": 2, "gives": {"sticks": 2}, "is_solid": true, "slows": 0.5},
 	"grass": {"name": "Long grass", "tools": [SCYTHE], "hits": 1, "gives": {"grass": 1}, "is_solid": false},
 	"weeds": {"name": "Weeds", "tools": [SCYTHE], "hits": 1, "gives": {"grass": 1}, "is_solid": false},
 	"flowers": {"name": "Wildflowers", "tools": [SCYTHE], "hits": 1, "gives": {"flowers": 1}, "is_solid": false},
-	"rock": {"name": "Rocks", "tools": [PICKAXE], "hits": 3, "gives": {"gravel": 2}, "is_solid": true},
-	"boulder": {"name": "Boulder", "tools": [PICKAXE], "hits": 8, "gives": {"stone": 3, "gravel": 2}, "is_solid": true},
+	"rock": {"name": "Rocks", "tools": [PICKAXE], "hits": 3, "gives": {"gravel": 2}, "is_solid": true, "body": {"round": 0.21, "long": 0.28,
+		"at": [Vector2(-0.2, 0.04), Vector2(0.05, 0.05), Vector2(-0.05, 0.01)]}},
+	"boulder": {"name": "Boulder", "tools": [PICKAXE], "hits": 8, "gives": {"stone": 3, "gravel": 2}, "is_solid": true, "body": {"round": 0.42,
+		"at": [Vector2(-0.04, -0.02), Vector2(-0.04, -0.02), Vector2(-0.04, -0.02)]}},
 }
 
 # Who can use something from a side of it. Anyone includes customers, and us is whoever works here.
