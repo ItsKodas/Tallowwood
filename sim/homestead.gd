@@ -133,6 +133,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	for build in state.builds.values():
 		if build.get("what") == "wireless":
 			build.merge(RadioDial.fields(build), true)
+	Tops.drop_bad(state)
 	Phone.drop_bad(state)
 	Farming.drop_bad_soil(state)
 	Parking.drop_bad_marks(state)
@@ -186,8 +187,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			else:
 				to.builds[change.id] = change.build
 				to.next_id = maxi(to.next_id, change.id + 1)
-				# It goes on top of any soil there.
-				if not to.soil.is_empty():
+				# It goes on top of any soil there, unless it's up on a table or a ledge.
+				if not to.soil.is_empty() and not Tops.rides(change.build):
 					for cell in Plot.cells_of(change.build):
 						to.soil.erase(cell)
 		"piece":
@@ -630,6 +631,8 @@ static func why_not_here(in_state: Dictionary, what: String, cell: Vector2i, tur
 
 # The same, for a build that might not be lined up with the tiles.
 static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array, moving := 0) -> String:
+	if Tops.rides(build):
+		return why_not_on(in_state, build, moving)
 	var what: String = build.what
 	var is_anywhere := build.has("at")
 	if is_anywhere and not Plot.box_of(build).corners().all(func(corner): return Plot.is_land(Vector2i(corner.floor()))):
@@ -650,8 +653,8 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	for one in cells:
 		if in_state.soil.has(one) and (Things.is_loose(what) or Garden.is_planted(in_state.soil[one])):
 			return Farming.GROWING if Garden.is_planted(in_state.soil[one]) else DUG
-	# Anything can go on a path.
-	var others: Array = in_state.builds.keys().filter(func(id): return id != moving).map(func(id): return in_state.builds[id])
+	# Anything can go on a path. What's on a table or a ledge is never in the way.
+	var others: Array = in_state.builds.keys().filter(func(id): return id != moving and not Tops.rides(in_state.builds[id])).map(func(id): return in_state.builds[id])
 	var in_the_way := others.filter(func(other): return Plot.is_clash(build, other))
 	var is_only_piles: bool = not Things.is_loose(what) and in_the_way.all(func(other): return Things.is_loose(other.what))
 	if not in_the_way.is_empty() and not is_only_piles:
@@ -674,14 +677,42 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	return ""
 
 
+# The same, for something on a table or a window ledge.
+static func why_not_on(in_state: Dictionary, build: Dictionary, moving := 0) -> String:
+	if build.has("on"):
+		if not in_state.builds.has(build.on):
+			return GONE
+		var table: Dictionary = in_state.builds[build.on]
+		if not Tops.TOPS.has(table.what):
+			return NONSENSE
+		if table.left > 0:
+			return FINISH_IT
+		var top := Tops.top_box(table)
+		var box := Plot.box_of(build)
+		if box.corners().any(func(corner): return top.far_from(corner) > Box.SLACK):
+			return Tops.OVER_EDGE
+		if Tops.riders_on(in_state, build.on).any(func(id): return id != moving and Plot.box_of(in_state.builds[id]).overlaps(box)):
+			return NOT_CLEAR
+		return ""
+	var piece: Dictionary = in_state.walls.get(build.ledge, {})
+	if not Tops.LEDGES.has(piece.get("what", "")):
+		return Tops.NO_LEDGE
+	return NOT_CLEAR if Tops.riders_at(in_state, build.ledge).any(func(id): return id != moving) else ""
+
+
 static func _is_through_wall(in_state: Dictionary, box: Box, cells: Array[Vector2i]) -> bool:
 	return cells.any(func(cell): return Edges.around(cell).any(func(edge):
 		return in_state.walls.has(edge) and box.overlaps(Box.of_rect(Edges.rect(edge)))))
 
 
-# Where someone wants something, as a build, or {} if it makes no sense. at and angle are only for what can go anywhere.
+# Where someone wants something, as a build, or {} if it makes no sense. at and angle are only for what can go anywhere. on (a
+# table's id) or ledge (a wall edge) as well are for a radio up on one.
 static func where(what: String, args: Dictionary) -> Dictionary:
 	if not Things.BUILDS.has(what) or args.turn < 0 or args.turn > 3:
+		return {}
+	var is_on := args.has("on")
+	var is_ledge := args.has("ledge")
+	if (is_on or is_ledge) and (is_on and is_ledge or not what in Tops.RIDERS or not args.has("at")):
 		return {}
 	if not args.has("at"):
 		return {"what": what, "cell": args.cell, "turn": args.turn}
@@ -689,6 +720,10 @@ static func where(what: String, args: Dictionary) -> Dictionary:
 		return {}
 	if not Plot.is_land(Vector2i(args.at.clamp(-Vector2.ONE, Vector2(Plot.SIZE)).floor())):
 		return {}
+	if is_on:
+		return Tops.riding(what, {"on": args.on, "at": args.at}, args.angle) if args.on is int else {}
+	if is_ledge:
+		return Tops.riding(what, {"ledge": args.ledge}, args.angle) if args.ledge is Vector2i and Edges.is_edge(args.ledge) else {}
 	return Plot.anywhere(what, args.at, args.angle)
 
 
@@ -819,7 +854,8 @@ func _place(name: String, build: Dictionary) -> String:
 func _put_up(name: String, build: Dictionary) -> void:
 	var id: int = state.next_id
 	change({"do": "build", "id": id, "build": build})
-	for planned in state.wanted.keys():
+	# Something up on a table or a ledge is in no plan's way.
+	for planned in ([] if Tops.rides(build) else state.wanted.keys()):
 		if Plot.is_clash(build, state.wanted[planned]):
 			change({"do": "wanted", "id": planned, "want": null})
 	change({"do": "placed", "by": name, "id": id})
@@ -888,16 +924,21 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 	if same_place(build, to):
 		return ""
 	var moved := build.duplicate()
-	moved.erase("at")
-	moved.erase("angle")
-	change({"do": "build", "id": id, "build": moved.merged(to, true)})
+	for field in ["at", "angle", "on", "ledge"]:
+		moved.erase(field)
+	moved.merge(to, true)
+	change({"do": "build", "id": id, "build": moved})
+	# Whatever's on a table goes with it.
+	if Tops.TOPS.has(build.what):
+		for rider in Tops.riders_on(state, id):
+			change({"do": "build", "id": rider, "build": state.builds[rider].merged(Tops.carried(state.builds[rider], build, moved), true)})
 	traffic.has_moved(id)
 	change({"do": "placed", "by": name, "id": id})
 	return ""
 
 
 static func same_place(one: Dictionary, other: Dictionary) -> bool:
-	return ["cell", "turn", "at", "angle"].all(func(field): return one.get(field) == other.get(field))
+	return ["cell", "turn", "at", "angle", "on", "ledge"].all(func(field): return one.get(field) == other.get(field))
 
 
 # Whoever's in bed or sitting there, if anyone is.
@@ -918,12 +959,13 @@ static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: A
 	if used != "":
 		return used
 	var why := why_not_there(in_state, to, spots, id)
-	if why == "" and Carpentry.is_wanted_in(in_state, to):
+	if why == "" and not Tops.rides(to) and Carpentry.is_wanted_in(in_state, to):
 		return PLANNED
 	return why
 
 
-# Everything it cost comes back (or the one thing it is, for a radio), and whatever was being made on it.
+# Everything it cost comes back (or the one thing it is, for a radio), and whatever was being made on it. Any radios on a table
+# come first.
 func _take_down(name: String, id: int) -> String:
 	if not state.builds.has(id):
 		return GONE
@@ -940,7 +982,13 @@ func _take_down(name: String, id: int) -> String:
 	if used != "":
 		return used
 	var kind: Dictionary = Things.BUILDS[build.what]
-	var cost: Dictionary = {kind.item: 1} if kind.has("item") else kind.cost.duplicate()
+	var riders: Array[int] = []
+	if Tops.TOPS.has(build.what):
+		riders = Tops.riders_on(state, id)
+	var cost: Dictionary = {} if riders.is_empty() else {"wireless": riders.size()}
+	var own: Dictionary = {kind.item: 1} if kind.has("item") else kind.cost
+	for item in own:
+		cost[item] = cost.get(item, 0) + own[item]
 	var inside := making.inside(id)
 	for item in inside:
 		cost[item] = cost.get(item, 0) + inside[item]
@@ -948,6 +996,8 @@ func _take_down(name: String, id: int) -> String:
 	if not pockets.give(cost):
 		return no_room()
 	making.forget(id)
+	for rider in riders:
+		change({"do": "build", "id": rider, "build": null})
 	change({"do": "build", "id": id, "build": null})
 	pockets.keep()
 	var gone := {"do": "removed", "by": name, "cell": build.cell, "what": build.what, "turn": build.turn, "gives": cost}
@@ -1229,7 +1279,14 @@ func why_not_reach(name: String, build: Dictionary) -> String:
 func why_not_touch(name: String, build: Dictionary) -> String:
 	if Plot.far_from(_spots[name], Plot.area(build)) > REACH + REACH_SLACK:
 		return TOO_FAR
-	return "" if is_clear_to(_spots[name], Plot.area(build), in_the_way()) else BEHIND_WALL
+	return "" if is_clear_to_build(_spots[name], build, in_the_way()) else BEHIND_WALL
+
+
+# A radio on a window ledge sits in the wall, so it's reached from either side of it.
+static func is_clear_to_build(spot: Vector2, build: Dictionary, around: Obstacles) -> bool:
+	if build.has("ledge"):
+		return Edges.is_clear(spot, build.at, around.edges)
+	return is_clear_to(spot, Plot.area(build), around)
 
 
 # Whether someone can get their hands on this without going through a wall: the nearest part of it, or its middle.
@@ -1501,6 +1558,9 @@ func _grow_overnight() -> void:
 		for cell in Plot.cells(Rect2i(floor, Vector2i.ONE).grow(1)):
 			taken[cell] = true
 	for build in state.builds.values():
+		# Up on a table or a ledge, it's what it's on that keeps the land clear.
+		if Tops.rides(build):
+			continue
 		for mine in Plot.cells_of(build):
 			for cell in Plot.cells(Rect2i(mine, Vector2i.ONE).grow(0 if Things.is_loose(build.what) else GROWS_AWAY_FROM_BUILDS)):
 				taken[cell] = true

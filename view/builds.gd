@@ -358,7 +358,7 @@ func _make(build: Dictionary) -> Dictionary:
 	var shape := MeshInstance3D.new()
 	var inside := MeshInstance3D.new()
 	var stakes := _stakes(build).node() if Things.BUILDS[build.what].hits > 0 else MeshInstance3D.new()
-	node.transform = BuildLook.standing_at(build)
+	node.transform = BuildLook.standing_at(build, Tops.high_of(Session.state, build))
 	for part in [shape, inside, stakes]:
 		node.add_child(part)
 	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "light": null, "glow": null, "fires": [], "faces": [], "says": []}

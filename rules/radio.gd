@@ -23,9 +23,14 @@ const KEYS := ["triplej", "doublej", "unearthed", "classic", "classic2", "jazz",
 const FIRST := "triplej"
 const VOLUME := 6
 const MOST_VOLUME := 10
-# Heard within this many tiles, and at its loudest within LOUDEST_WITHIN.
-const HEARD_WITHIN := 12.0
+# At its loudest within this many tiles.
 const LOUDEST_WITHIN := 2.0
+# How far a radio carries, in tiles, at volume 1 and at MOST_VOLUME, on a straight line between. 0 isn't heard.
+const NEAREST_REACH := 6.0
+const FURTHEST_REACH := 40.0
+# Clear out to this share of its reach, then more and more muffled and echoey, and the game music comes back by
+# degrees, all of it at the edge.
+const CLEAR_UNTIL := 0.5
 # Live streams one PC keeps at once (game music doesn't count).
 const MOST_STREAMS := 2
 # Seconds a stream keeps going after nothing in earshot wants it.
@@ -34,8 +39,6 @@ const LINGER := 10.0
 const AHEAD := 4.0
 # Seconds between tries at a station that didn't answer.
 const RETRY := 15.0
-# The background music never fades below this share while a radio is loud.
-const DUCK_LEAST := 0.25
 # A station already streaming keeps its place unless another is louder by more than this (25%).
 const KEEPS_BY := 1.25
 # The Radio bus's fixed gain, so a radio at full volume up close peaks below the bell and the cash register.
@@ -48,6 +51,13 @@ static func station(key: String) -> Dictionary:
 		if one.key == key:
 			return one
 	return {}
+
+
+# How many tiles a radio at this volume is heard out to.
+static func reach(volume: int) -> float:
+	if volume <= 0:
+		return 0.0
+	return lerpf(NEAREST_REACH, FURTHEST_REACH, (volume - 1) / 9.0)
 
 
 # The name players see, or "" for a key that isn't on the dial.

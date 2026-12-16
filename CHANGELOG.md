@@ -3,7 +3,7 @@
 Every release of Dusk One, newest first. Everyone playing together needs the same version, and the title screen says which
 one you've got.
 
-## 0.3.0 (not out yet)
+## 0.3.0 (16 December 2026)
 
 - A backpack. What doesn't fit in your hotbar goes in it, so chopping, picking and taking from storage keep going.
   Crafting and building use what's in it too, and "Put everything in" empties it into storage. Everyone starts with a
@@ -166,7 +166,13 @@ one you've got.
 - Radios. Build one, or order one from Ray's on your phone, and set it down anywhere. Press F to turn it on, pick from ten
   radio stations or the game's own music, and set the volume.
 - Everyone near a radio hears the same station, though a live one can be a few seconds apart from one computer to the
-  next. The music fades down beside a radio.
+  next. The game's own music fades out near a radio that's on, and back in as you walk away.
+- Put a radio on a picnic table, prep table, counter or crate, or on the ledge of a serving window or open window. It
+  moves with its table, and whoever takes the table or window down gets the radio back.
+- The radio's panel looks like a radio: turn the knobs to tune and set the volume, flick it on or off, or click any
+  station in the list.
+- The louder a radio, the further it carries, right across the land at full volume. Far off it sounds muffled, with an
+  echo, and you can tell which side it's on.
 - There's a Radio slider in the options.
 - With no internet, a radio plays static.
 - Parking, in the build menu. Lay parking bays and long bays beside the road, and drivers take the smallest free bay that's
@@ -191,7 +197,7 @@ one you've got.
   Esc or Z again stops on the way. If someone gets in first, you go on to the next free one.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.
 
-## 0.2.0 (not out yet)
+## 0.2.0 (came out with 0.3.0)
 
 - Paths join up with each other, and with the gravel beside the highway.
 - At a sign, choose how many of each thing to keep. Drivers never take those.
