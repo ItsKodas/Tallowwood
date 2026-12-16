@@ -23,6 +23,7 @@ one you've got.
 - Discord shows you playing Dusk One: on the title screen, playing solo, or playing with friends and how many of
   10. Once your game's open to friends, they can press Join on you in Discord, or you can invite them from a chat, and
   it takes them straight in. Turn it off in the Esc menu.
+- Popups along the bottom go behind an open backpack, crafting, radio or other panel, instead of over it.
 
 ## 0.4.0 (16 December 2026)
 

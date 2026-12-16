@@ -62,6 +62,13 @@ var _discord_since := 0
 var _until_discord := 0.0
 
 
+# News goes just under me, beside the panels, which go in between: an open panel covers it, and notices and the Esc
+# menu go over both.
+func _ready() -> void:
+	get_parent().add_child(news)
+	get_parent().move_child(news, get_index())
+
+
 func _init(main: Main, music: Music, sounds: Sounds, radio: RadioVolume, night: NightBrightness) -> void:
 	_main = main
 	_music = music
@@ -70,7 +77,6 @@ func _init(main: Main, music: Music, sounds: Sounds, radio: RadioVolume, night: 
 	_night = night
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(news)
 	console = Console.new(_can_open_console)
 	add_child(console)
 	add_child(notice)
