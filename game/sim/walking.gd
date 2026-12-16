@@ -14,10 +14,15 @@ const NUDGE_SPEED := 3.4
 const NUDGES_AHEAD := 0.5
 # However long the window froze, nobody gets further than this in one go. Less than a cell, so nothing can be jumped.
 const LONGEST_STEP := 0.3
+# Clipping a corner by no more than this, someone walking straight at it goes round it. They look this far ahead to see
+# it, and try this many ways round.
+const SLIP := 0.2
+const SLIP_LOOKS := 0.02
+const SLIP_STEPS := 5
 
 
 static func step(spot: Vector2, direction: Vector2, seconds: float, blocked: Obstacles, speed := SPEED) -> Vector2:
-	var move := _through_door(spot, (direction * speed * seconds).limit_length(LONGEST_STEP), blocked)
+	var move := _through_door(spot, (direction * speed * blocked.slowing(spot) * seconds).limit_length(LONGEST_STEP), blocked)
 	var before := spot
 	for axis in [Vector2.AXIS_X, Vector2.AXIS_Y]:
 		var next := spot
@@ -26,27 +31,67 @@ static func step(spot: Vector2, direction: Vector2, seconds: float, blocked: Obs
 			spot = next
 		elif move[axis] != 0.0:
 			spot = _up_against(spot, next, axis, blocked)
-	if blocked.boxes.is_empty():
+	spot = _slip(spot, before, move, blocked)
+	var bodies := _bodies_near(spot, blocked)
+	if bodies.is_empty():
 		return spot
-	var out := _round_boxes(spot, blocked)
+	var out := _round(spot, bodies, blocked)
 	return out if is_free(out, blocked) else before
 
 
-# Out of anything at an angle, straight away from the side of it, so people slide along.
-static func _round_boxes(spot: Vector2, blocked: Obstacles) -> Vector2:
+# Whatever's round or at an angle near a spot: [Box, round] for each.
+static func _bodies_near(spot: Vector2, blocked: Obstacles) -> Array:
+	var out := blocked.bodies_near(spot)
+	for box: Box in blocked.boxes.values():
+		out.append([box, 0.0])
+	return out
+
+
+# Out of anything round or at an angle, straight away from the side of it, so people slide along and round it.
+static func _round(spot: Vector2, bodies: Array, blocked: Obstacles) -> Vector2:
 	for again in 3:
 		var is_clear := true
-		for box: Box in blocked.boxes.values():
-			var nearest := box.nearest(spot)
+		for body in bodies:
+			var nearest: Vector2 = body[0].nearest(spot)
 			var far := spot.distance_to(nearest)
-			if far < ELBOW and far > 0.0:
-				var out := nearest + (spot - nearest) / far * (ELBOW + CLOSE)
+			var reach: float = body[1] + ELBOW
+			if far < reach and far > 0.0:
+				var out := nearest + (spot - nearest) / far * (reach + CLOSE)
 				if not _is_free_of_tiles(out, blocked):
 					return spot
 				spot = out
 				is_clear = false
 		if is_clear:
 			break
+	return spot
+
+
+# Walking straight at the very corner of something lined up with the tiles, or the end of a wall, goes round it instead of
+# stopping dead: sideways, the shorter way, as far as it'd have gone ahead.
+static func _slip(spot: Vector2, before: Vector2, move: Vector2, blocked: Obstacles) -> Vector2:
+	var ahead := Vector2.AXIS_X if absf(move.x) >= absf(move.y) else Vector2.AXIS_Y
+	var side := 1 - ahead
+	if move[ahead] == 0.0 or absf(move[side]) > absf(move[ahead]) * 0.5 or absf(spot[ahead] - before[ahead]) > absf(move[ahead]) * 0.5:
+		return spot
+	var forward := spot
+	forward[ahead] += signf(move[ahead]) * maxf(absf(move[ahead]), SLIP_LOOKS)
+	if _is_free_of_tiles(forward, blocked):
+		return spot
+	for far in range(1, SLIP_STEPS + 1):
+		var by := SLIP * far / SLIP_STEPS
+		var ways := []
+		for way in [-1.0, 1.0]:
+			var there := forward
+			there[side] += way * by
+			if _is_free_of_tiles(there, blocked):
+				ways.append(way)
+		# Square on, it could go either way, so it doesn't.
+		if ways.size() == 1:
+			var out := spot
+			out[side] += ways[0] * minf(by, move.length())
+			return out if _is_free_of_tiles(out, blocked) else spot
+		if ways.size() == 2:
+			return spot
 	return spot
 
 
@@ -137,7 +182,7 @@ static func hit_by(spot: Vector2, vehicles: Array) -> int:
 
 
 static func is_free(spot: Vector2, blocked: Obstacles) -> bool:
-	return _is_free_of_tiles(spot, blocked) and not blocked.boxes.values().any(func(box): return box.far_from(spot) < ELBOW - CLOSE)
+	return _is_free_of_tiles(spot, blocked) and not _bodies_near(spot, blocked).any(func(body): return body[0].far_from(spot) < body[1] + ELBOW - CLOSE)
 
 
 static func _is_free_of_tiles(spot: Vector2, blocked: Obstacles) -> bool:
@@ -153,6 +198,10 @@ static func _is_free_of_tiles(spot: Vector2, blocked: Obstacles) -> bool:
 static func way_out(spot: Vector2, blocked: Obstacles) -> Vector2:
 	if is_free(spot, blocked):
 		return spot
+	# Just inside something round, like the stump left by a tree they were up against: the shortest way out of it.
+	var pushed := _round(spot, _bodies_near(spot, blocked), blocked)
+	if pushed != spot and is_free(pushed, blocked) and Plot.can_walk_on(Vector2i(pushed.floor())) and Edges.is_clear(spot, pushed, blocked.edges):
+		return pushed
 	var home := Vector2i(spot.floor())
 	var furthest := 12
 	for walls in [blocked.edges, {}]:
