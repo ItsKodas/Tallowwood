@@ -937,7 +937,7 @@ func _take_down(name: String, id: int) -> String:
 		cost[item] = cost.get(item, 0) + inside[item]
 	var pockets := Pockets.new(self, name, id)
 	if not pockets.give(cost):
-		return NO_ROOM
+		return no_room()
 	making.forget(id)
 	change({"do": "build", "id": id, "build": null})
 	pockets.keep()
@@ -1009,7 +1009,7 @@ func _carry_send(name: String, list: String, slot: int, item: String) -> String:
 # slots if the new one's smaller.
 func _wear_pack(name: String, list: String, slot: int, item: String) -> String:
 	var carry := carried(name)
-	if not item in Things.PACKS or not _is_there(carry, list, slot, item):
+	if not item in Things.PACKS or not _is_there(carry, list, slot, item) or carry[list][slot].count != 1:
 		return NONSENSE
 	carry[list][slot] = {"item": carry.back, "count": 1}
 	var size := Carry.slots_of(item)
@@ -1075,7 +1075,7 @@ func _fetch(name: String, id: int, slot: int, many: int) -> String:
 		return GONE
 	var bar := carried(name)
 	if Carry.pour_like_in(slots, slot, bar, many) == 0:
-		return NO_ROOM
+		return no_room()
 	if Things.is_loose(state.builds[id].what):
 		change({"do": "placed", "by": name, "id": id})
 	set_build(id, {"slots": slots})

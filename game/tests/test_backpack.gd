@@ -153,9 +153,21 @@ func test_leaving_mid_craft_hands_back_into_the_backpack(t):
 	give(SAM, {"wood": 5})
 	land.request(SAM, "make", {"id": 0, "item": "sticks", "many": 5})
 	fill_bar(SAM)
+	var inside := land.making.inside(SAM)
+	var wood: int = pack_count(SAM, "wood") + inside.get("wood", 0)
+	var sticks: int = pack_count(SAM, "sticks") + inside.get("sticks", 0)
+	t.ok(not inside.is_empty(), "it was mid-craft")
 	land.go_away(SAM)
 	t.ok(not land.state.work.has(SAM), "there was room in the backpack")
-	t.ok(pack_count(SAM, "wood") + pack_count(SAM, "sticks") > 0, "")
+	t.eq([pack_count(SAM, "wood"), pack_count(SAM, "sticks")], [wood, sticks], "all of it, in the backpack")
+
+
+func test_taking_down_spills_into_the_backpack(t):
+	open_up()
+	var crate := build(SAM, "crate", Vector2i(24, 3))
+	fill_bar(SAM)
+	t.eq(land.request(SAM, "take_down", {"id": crate}), "", "")
+	t.eq(pack_count(SAM, "wood"), Things.BUILDS.crate.cost.wood, "")
 
 
 func test_an_absent_backpack_goes_into_storage_overnight(t):
@@ -174,10 +186,21 @@ func test_an_old_save_loads_with_backpacks(t):
 	for one in save.state.people.values():
 		one.erase("back")
 		one.erase("pack")
+	t.ok(Session._is_usable({"format": Session.SAVE_FORMAT, "saved_at": 0.0, "state": save.state, "today": save.today, "places": {SAM: {}, JO: {}}, "tokens": {SAM: "a", JO: "b"}}), "the save opens")
 	land = Homestead.new(save.state, save.today)
 	for name in [SAM, JO]:
 		t.eq([land.state.people[name].back, land.state.people[name].pack.size()], ["small_pack", 8], name)
 	t.eq(bar_count(SAM, "wood"), 4, "")
+
+
+func test_an_odd_backpack_in_a_save_loses_nothing(t):
+	open_up([SAM, JO])
+	var save: Dictionary = bytes_to_var(var_to_bytes(land.saved()))
+	save.state.people[SAM].back = "nonsense"
+	save.state.people[SAM].pack = range(20).map(func(_i): return {"item": "stone", "count": 3})
+	land = Homestead.new(save.state, save.today)
+	t.eq([land.state.people[SAM].back, land.state.people[SAM].pack.size(), pack_count(SAM, "stone")], ["small_pack", 20, 60], "")
+	t.eq(Carry.room_in(land.state.people[SAM]), 8, "only the first eight can be filled")
 
 
 func test_hints_count_the_backpack(t):

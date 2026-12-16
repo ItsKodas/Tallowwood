@@ -109,7 +109,7 @@ func clear(name: String, cell: Vector2i, meant := ANYTHING) -> String:
 		gives[Things.CROPS[soil.what].seed] = 1
 		var pockets := Pockets.new(land, name)
 		if not pockets.give(gives):
-			return Homestead.NO_ROOM
+			return _home().no_room()
 		pockets.keep()
 	land.change({"do": "soil", "cell": cell, "soil": Garden.BARE.duplicate() if Garden.is_planted(soil) else null})
 	land.change({"do": "tended", "by": name, "cell": cell, "does": "clear", "what": soil.what, "gives": gives})

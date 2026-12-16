@@ -24,6 +24,12 @@ func _init(caption: String, picture: Texture2D, tip: String, key := "") -> void:
 		changed.connect(queue_redraw)
 
 
+func show_picture(picture: Texture2D, tip: String) -> void:
+	_picture = picture
+	tooltip_text = tip
+	queue_redraw()
+
+
 func _ready() -> void:
 	get_window().size_changed.connect(_fit)
 	_fit()

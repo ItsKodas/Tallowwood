@@ -185,7 +185,7 @@ func stop(name: String, id: int, at: int, item: String) -> String:
 	while lots > 0 and not pockets.give(_times(Things.RECIPES[item].takes, lots), id != 0):
 		lots -= 1
 	if lots == 0:
-		return Homestead.NO_ROOM
+		return _home().no_room()
 	work.jobs[at].many -= lots
 	var is_gone: bool = work.jobs[at].many == 0
 	if is_gone:
@@ -209,7 +209,7 @@ func collect(name: String, id: int) -> String:
 	var pockets := _pockets(name, id)
 	var over := pockets.give_what_fits(work.ready)
 	if over == work.ready:
-		return Homestead.NO_ROOM
+		return _home().no_room()
 	work.ready = over
 	pockets.keep()
 	_put(_who(name, id), work)

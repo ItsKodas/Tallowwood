@@ -103,7 +103,7 @@ func roof(name: String, at: Vector2i, what: String, of: String, turn: int) -> St
 	if not pockets.take(cost.needs):
 		return still_needs(cost.needs, pockets.count)
 	if not pockets.give(cost.gives):
-		return Homestead.NO_ROOM
+		return _home().no_room()
 	pockets.keep()
 	land.change({"do": "roof", "at": at, "cells": cells.keys(), "what": what, "of": of, "turn": turn, "by": name, "gives": cost.gives})
 	return ""
@@ -119,7 +119,7 @@ func unroof(name: String, at: Vector2i) -> String:
 	var gives := Roofs.worth(land.state, cells)
 	var pockets := Pockets.new(land, name)
 	if not pockets.give(gives):
-		return Homestead.NO_ROOM
+		return _home().no_room()
 	pockets.keep()
 	land.change({"do": "unroof", "at": at, "cells": cells.keys(), "by": name, "gives": gives})
 	return ""
@@ -281,7 +281,7 @@ func build(name: String, at: Vector2i) -> String:
 		for item in Things.PIECES[old.what].cost:
 			back[item] = back.get(item, 0) + Things.PIECES[old.what].cost[item]
 	if not pockets.give(back):
-		return Homestead.NO_ROOM
+		return _home().no_room()
 	if land.is_too_soon(name):
 		return ""
 	if Edges.is_cell(at):
@@ -326,7 +326,7 @@ func take_down(name: String, at: Vector2i) -> String:
 	if not pockets.give(cost):
 		# Someone shut in with their hands full still has to get out, even if it's wasted.
 		if Edges.is_cell(at) or not _is_shut_in(name):
-			return Homestead.NO_ROOM
+			return _home().no_room()
 		pockets.reach_everywhere()
 		var lost := pockets.give_what_fits(cost)
 		for item in lost:

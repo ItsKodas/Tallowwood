@@ -48,6 +48,7 @@ Each of you has your own craft, and the place only runs because all of you are d
 - *(15 December 2026)* Things can be ordered from a phone or a phone book. They arrive on a pallet from another truck.
 - *(15 December 2026)* You can keep some of anything back from drivers, and make storage private. Paths join up with each other and the road.
 - *(15 December 2026)* Across the game, Shift and click means 10 and Ctrl + Shift and click 100. On your own, opening the menu pauses the game.
+- *(16 December 2026)* What you gather goes in your hotbar, then in a backpack you wear, kept separate from the hotbar. Bigger backpacks hold more. E shows your character and backpack in the middle of the screen, C opens crafting, and B opens building. Things drag between hotbar and backpack, and Ctrl and click sends a stack across. ([The design](superpowers/specs/2026-12-16-backpack-design.md).)
 - You create shops and run them with friends, or on your own with hired employees.
 - Day and night change many things, and there is a little weather.
 - Businesses grow along the lines of: farmers market (grow crops and sell), cafés, bakeries, service station (gas), fast food, small supermarket, restaurant (customers actually order, and you prep, cook and serve), and so on.

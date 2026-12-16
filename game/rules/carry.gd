@@ -25,6 +25,19 @@ static func room_in(person: Dictionary) -> int:
 	return mini(slots_of(person.back), person.pack.size())
 
 
+# The slot of one list where some of this would go first, or -1 if there's no room: a stack of the same thing, then an empty slot.
+static func landing(person: Dictionary, list: String, item: String) -> int:
+	var slots: Array = person[list]
+	var end: int = slots.size() if list == "bar" else room_in(person)
+	for i in end:
+		if slots[i] != null and slots[i].item == item and slots[i].count < Bag.stack_of(item):
+			return i
+	for i in end:
+		if slots[i] == null:
+			return i
+	return -1
+
+
 # How many more of something would go in.
 static func room_for(person: Dictionary, item: String) -> int:
 	return Bag.room_for(person.bar, item) + Bag.room_for(person.pack.slice(0, room_in(person)), item)

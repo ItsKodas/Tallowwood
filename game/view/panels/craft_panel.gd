@@ -1,14 +1,10 @@
 class_name CraftPanel
 extends ChunkyPanel
 
-# What E opens: me, with what I'm wearing and what's in my tool hand, and what I can make. That's by hand, and at the workbench if
-# I'm beside one. Beside those is the queue for each, and it's all made while I do something else.
+# What C opens: what I can make. That's by hand, and at the workbench if I'm beside one, with what the biggest unfinished
+# plans still need. Beside those is the queue for each, and it's all made while I do something else.
 
 signal closed
-signal tool_pressed
-
-const ME := Vector2(128.0, 330.0)
-const FIRST_TURN := 0.35
 
 const WIDTH := 298.0
 # Beside the button.
@@ -17,8 +13,7 @@ const PLANS_SHOWN := 2
 const MOST_SHOWN := 999
 # Counting what's in storage takes too long for every frame.
 const LOOKS_EVERY := 0.25
-const ABOUT := "Uses what you're carrying, then storage in the same building and its stockpiles, or nearby if you're outside. " + Clicks.HINT + "."
-const SMILES := 1.6
+const ABOUT := "Uses what's in your backpack and hotbar, then storage in the same building and its stockpiles, or nearby if you're outside. " + Clicks.HINT + "."
 const NO_BENCH := "Stand by a workbench to make planks and bricks."
 
 var _folks: Folks
@@ -34,10 +29,6 @@ var _bench_queue := QueueList.new("At the workbench")
 var _needs := Chunky.stack([], 6)
 var _last_needs := []
 var _until_look := 0.0
-var _me := Portrait.new(Portrait.WHOLE, ME, FIRST_TURN)
-var _in_hand := ""
-# Pleased with what I just picked, for this much longer.
-var _smiles := 0.0
 
 
 func _init(folks: Folks, hands: Hands) -> void:
@@ -45,40 +36,17 @@ func _init(folks: Folks, hands: Hands) -> void:
 	_hands = hands
 	var title := Chunky.label("Crafting", Chunky.TITLE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var close := ChunkyButton.new([{"words": "Close"}, {"key": "E"}], func(): closed.emit())
+	var close := ChunkyButton.new([{"words": "Close"}, {"key": "C"}], func(): closed.emit())
 	var by_hand := Chunky.stack([Chunky.label("By hand")], 6)
 	_bench_part = Chunky.stack([Chunky.label("At the workbench")], 6)
 	for item in Things.RECIPES:
 		(by_hand if Making.is_by_hand(item) else _bench_part).add_child(_row(item))
 	_my_queue.is_by_hand = true
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
-	var crafts := Chunky.stack([title, Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), by_hand, _no_bench, _bench_part])
+	var crafts := Chunky.stack([title, Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), by_hand, _no_bench, _bench_part, _needs])
 	var queues := Chunky.stack([close, _my_queue, _bench_queue], 14)
-	super([Chunky.row([Chunky.stack([_myself(), _needs], 12), crafts, queues], 8)])
+	super([Chunky.row([crafts, queues], 8)])
 	refresh()
-
-
-# Nothing here can be swapped yet. These are where clothes and tools of the trade will go.
-func _myself() -> Control:
-	var look: Dictionary = Session.state.people[Session.me].look
-	_me.can_turn = true
-	# Their elbows go behind the boxes beside them.
-	_me.show_behind_parent = true
-	_me.mouse_filter = Control.MOUSE_FILTER_STOP
-	_me.tooltip_text = "Drag to turn around"
-	_me.wear(look)
-	var worn := []
-	for one in [["Hat", "head", "hat"], ["Shirt", "top", "top"], ["Pants", "pants", "pants"], ["Boots", "boots", ""]]:
-		var is_empty: bool = look.get(one[2], "") == "none"
-		var shot := LookShot.new(one[1])
-		add_child(shot, false, Node.INTERNAL_MODE_FRONT)
-		shot.show_look(look)
-		worn.append(WearSlot.new(one[0], null if is_empty else shot.get_texture(), "Work boots" if one[2] == "" else Creator.NAMES[one[2]][look[one[2]]]))
-	var tool := WearSlot.new("Hammer", Icons.texture(Things.HAMMER), "Take out your hammer. B does it too", "B")
-	tool.pressed.connect(func(): tool_pressed.emit())
-	var out := Chunky.row([Chunky.stack(worn, 6), _me, Chunky.stack([tool], 6)], 0)
-	out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	return out
 
 
 func _row(item: String) -> Control:
@@ -86,7 +54,6 @@ func _row(item: String) -> Control:
 	var out := {
 		"has": Chunky.label("", Brush.WORDS - 1, Chunky.FAINT),
 		"button": ChunkyButton.new([{"words": "Make"}], func():
-			_smiles = SMILES
 			Session.ask("make", {"id": _at(item), "item": item, "many": Clicks.at_press()})),
 	}
 	out.button.tooltip_text = Clicks.HINT
@@ -115,12 +82,6 @@ func _who(item: String) -> Variant:
 
 
 func _process(delta: float) -> void:
-	var holds := _folks.held if Person._is_tool(_folks.held) else ""
-	if holds != _in_hand:
-		_in_hand = holds
-		_me.figure.carry(holds)
-	_smiles -= delta
-	_me.figure.pull("happy" if _smiles > 0.0 else "thinking")
 	_until_look -= delta
 	if _until_look <= 0.0:
 		_until_look = LOOKS_EVERY
