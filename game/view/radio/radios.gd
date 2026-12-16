@@ -27,22 +27,32 @@ const STEP_AGAIN_MSEC := 1000
 # Further apart than this is a loop point, where one has jumped back to the loop offset a moment before the other: it is
 # left to wrap by itself.
 const AT_THE_LOOP := 1.0
-# The small speaker: bass and treble cut, a little soft distortion, a squeeze, and a ceiling. Tuned by ear.
-const HIGH_PASS_HZ := 300.0
-const LOW_PASS_HZ := 4000.0
-const DRIVE := 0.25
+# The small speaker, a cheap one in a box: a narrow band, a bump in the middle, soft overdrive, a squeeze, and a ceiling.
+# Tuned by ear.
+const HIGH_PASS_HZ := 500.0
+const LOW_PASS_HZ := 3000.0
+# AudioEffectEQ6 band 3 is 1 kHz.
+const MID_HZ_BAND := 3
+const MID_BUMP_DB := 4.0
+const DRIVE := 0.55
+const DRIVE_MODE := AudioEffectDistortion.MODE_OVERDRIVE
 const SQUEEZE_DB := -16.0
 const SQUEEZE_RATIO := 4.0
 const CEILING_DB := -21.0
-# Far off: more of the treble gone, and an echo. Tuned by ear.
-const FAR_LOW_PASS_HZ := 1200.0
-const ECHO_ROOM := 0.8
-const ECHO_DAMPING := 0.5
-const ECHO_WET := 0.4
-const ECHO_DRY := 0.75
-const ECHO_PREDELAY_MSEC := 90.0
-# A radio straight out to one side is this much quieter in the far ear (dB): a slight sense of which way it is.
-const EAR_GAP_DB := 3.0
+# Far off: most of the treble gone, a big wet room, and one soft slap back off something far away, like music across a
+# paddock. Tuned by ear.
+const FAR_LOW_PASS_HZ := 600.0
+const ECHO_ROOM := 0.95
+const ECHO_DAMPING := 0.3
+const ECHO_WET := 0.7
+const ECHO_DRY := 0.4
+const ECHO_PREDELAY_MSEC := 150.0
+const SLAP_MSEC := 280.0
+const SLAP_DB := -8.0
+const SLAP_FEEDBACK_DB := -20.0
+const SLAP_LOW_PASS_HZ := 2000.0
+# A radio straight out to one side is this much quieter in the far ear (dB), so it sounds like it's coming from a spot.
+const EAR_GAP_DB := 9.0
 # Nearer than this (tiles), a radio is on top of me and sounds centred.
 const ON_TOP := 0.05
 
@@ -105,19 +115,29 @@ func _exit_tree() -> void:
 # The Radio and Radio far buses, each made once, sending to Master. Their gain is fixed so a radio up close stays below
 # the bell.
 static func make_buses() -> void:
-	_make_bus(BUS, LOW_PASS_HZ, null)
+	_make_bus(BUS, LOW_PASS_HZ, [])
 	var echo := AudioEffectReverb.new()
 	echo.room_size = ECHO_ROOM
 	echo.damping = ECHO_DAMPING
 	echo.wet = ECHO_WET
 	echo.dry = ECHO_DRY
 	echo.predelay_msec = ECHO_PREDELAY_MSEC
-	_make_bus(FAR_BUS, FAR_LOW_PASS_HZ, echo)
+	var slap := AudioEffectDelay.new()
+	slap.tap1_active = true
+	slap.tap1_delay_ms = SLAP_MSEC
+	slap.tap1_level_db = SLAP_DB
+	slap.tap1_pan = 0.0
+	slap.tap2_active = false
+	slap.feedback_active = true
+	slap.feedback_delay_ms = SLAP_MSEC
+	slap.feedback_level_db = SLAP_FEEDBACK_DB
+	slap.feedback_lowpass = SLAP_LOW_PASS_HZ
+	_make_bus(FAR_BUS, FAR_LOW_PASS_HZ, [slap, echo])
 
 
-# The small speaker: bass and treble cut at high_cut_hz, a little soft distortion, a squeeze, the echo if there is one,
-# and a ceiling.
-static func _make_bus(named: String, high_cut_hz: float, echo: AudioEffect) -> void:
+# The small speaker: bass and treble cut at high_cut_hz, a bump in the middle, soft overdrive, a squeeze, the echoes if
+# there are any, and a ceiling.
+static func _make_bus(named: String, high_cut_hz: float, echoes: Array[AudioEffect]) -> void:
 	var bus := AudioServer.get_bus_index(named)
 	if bus < 0:
 		AudioServer.add_bus()
@@ -127,17 +147,18 @@ static func _make_bus(named: String, high_cut_hz: float, echo: AudioEffect) -> v
 		low_cut.cutoff_hz = HIGH_PASS_HZ
 		var high_cut := AudioEffectLowPassFilter.new()
 		high_cut.cutoff_hz = high_cut_hz
+		var mid := AudioEffectEQ6.new()
+		mid.set_band_gain_db(MID_HZ_BAND, MID_BUMP_DB)
 		var drive := AudioEffectDistortion.new()
-		drive.mode = AudioEffectDistortion.MODE_ATAN
+		drive.mode = DRIVE_MODE
 		drive.drive = DRIVE
 		var squeeze := AudioEffectCompressor.new()
 		squeeze.threshold = SQUEEZE_DB
 		squeeze.ratio = SQUEEZE_RATIO
 		var ceiling := AudioEffectHardLimiter.new()
 		ceiling.ceiling_db = CEILING_DB
-		var chain: Array[AudioEffect] = [low_cut, high_cut, drive, squeeze]
-		if echo != null:
-			chain.append(echo)
+		var chain: Array[AudioEffect] = [low_cut, high_cut, mid, drive, squeeze]
+		chain.append_array(echoes)
 		chain.append(ceiling)
 		for effect in chain:
 			AudioServer.add_bus_effect(bus, effect)

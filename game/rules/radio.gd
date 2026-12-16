@@ -24,13 +24,13 @@ const FIRST := "triplej"
 const VOLUME := 6
 const MOST_VOLUME := 10
 # At its loudest within this many tiles.
-const LOUDEST_WITHIN := 2.0
+const LOUDEST_WITHIN := 1.0
 # How far a radio carries, in tiles, at volume 1 and at MOST_VOLUME, on a straight line between. 0 isn't heard.
 const NEAREST_REACH := 6.0
 const FURTHEST_REACH := 40.0
 # Clear out to this share of its reach, then more and more muffled and echoey, and the game music comes back by
 # degrees, all of it at the edge.
-const CLEAR_UNTIL := 0.5
+const CLEAR_UNTIL := 0.3
 # Live streams one PC keeps at once (game music doesn't count).
 const MOST_STREAMS := 2
 # Seconds a stream keeps going after nothing in earshot wants it.

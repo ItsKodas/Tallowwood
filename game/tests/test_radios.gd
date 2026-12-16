@@ -81,9 +81,9 @@ func _with(builds: Dictionary) -> Dictionary:
 func test_loudness(t):
 	t.eq([RadioDial.reach(0), RadioDial.reach(1), RadioDial.reach(10)], [0.0, 6.0, 40.0], "")
 	t.ok(absf(RadioDial.reach(6) - 24.889) < 0.01 and RadioDial.reach(3) < RadioDial.reach(4), "a straight line")
-	t.eq([Radios.loudness(2.0, 40.0), Radios.loudness(40.0, 40.0), Radios.loudness(30.0, 24.889), Radios.loudness(1.0, 0.0)], [1.0, 0.0, 0.0, 0.0], "")
+	t.eq([Radios.loudness(1.0, 40.0), Radios.loudness(40.0, 40.0), Radios.loudness(30.0, 24.889), Radios.loudness(1.0, 0.0)], [1.0, 0.0, 0.0, 0.0], "")
 	t.ok(Radios.loudness(39.0, 40.0) > 0.0, "cranked, heard right across the land")
-	t.near(Radios.loudness(30.5, 40.0), 0.4375, "three-quarters out, still well heard")
+	t.near(Radios.loudness(30.25, 40.0), 0.4375, "three-quarters out, still well heard")
 	t.ok(absf(Radios.loudness(38.0, 40.0) - 0.1) < 0.005, "near the edge, about 0.1: %s" % Radios.loudness(38.0, 40.0))
 	var middle := Radios.loudness(12.0, 24.889)
 	t.ok(middle > 0.0 and middle < 1.0, "between at 12, knob 6: %s" % middle)
@@ -91,8 +91,8 @@ func test_loudness(t):
 
 
 func test_distance_mix(t):
-	t.eq([Radios.distance_mix(10.0, 40.0), Radios.distance_mix(20.0, 40.0), Radios.distance_mix(40.0, 40.0)], [0.0, 0.0, 1.0], "")
-	t.near(Radios.distance_mix(30.0, 40.0), 0.5, "")
+	t.eq([Radios.distance_mix(10.0, 40.0), Radios.distance_mix(12.0, 40.0), Radios.distance_mix(40.0, 40.0)], [0.0, 0.0, 1.0], "clear out to 30% of the reach")
+	t.near(Radios.distance_mix(26.0, 40.0), 0.5, "")
 	t.ok(Radios.clear_and_far(0.0).is_equal_approx(Vector2(1, 0)) and Radios.clear_and_far(1.0).is_equal_approx(Vector2(0, 1)), "")
 	t.near(Radios.clear_and_far(0.5).x, sqrt(0.5), "equal power")
 
@@ -327,17 +327,17 @@ func test_duck(t):
 	music.step(Music.DUCK_FADE * 1.5)
 	t.eq(music._current_player().volume_db, Volume.SILENT_DB, "silent")
 	t.ok(music.current_position() >= 0.0, "but still playing, so a radio on Game music keeps its place")
-	radios.step(STEP, m + Vector2(30.0, 0.0))
+	radios.step(STEP, m + Vector2(26.0, 0.0))
 	t.near(radios.duck(), 0.5, "halfway through the muffled part, halfway back")
 	t.near(music.duck, 0.5, "the music is told")
 	radios.step(STEP, m + Vector2(41.0, 0.0))
 	t.near(radios.duck(), 1.0, "out of earshot, the music's all back")
-	# A quiet radio 5 tiles from me, more muffled than the loud one 30 tiles off: the clearest decides.
-	Session.state.builds[2] = radio("game", true, 1, CELL + Vector2i(25, 0))
+	# A quiet radio 5 tiles from me, more muffled than the loud one 26 tiles off: the clearest decides.
+	Session.state.builds[2] = radio("game", true, 1, CELL + Vector2i(21, 0))
 	var other := Plot.middle_of(Session.state.builds[2])
-	t.near(other.distance_to(m + Vector2(30.0, 0.0)), 5.0, "")
-	t.near(Radios.distance_mix(5.0, RadioDial.reach(1)), 0.741, "")
-	radios.step(STEP, m + Vector2(30.0, 0.0))
+	t.near(other.distance_to(m + Vector2(26.0, 0.0)), 5.0, "")
+	t.near(Radios.distance_mix(5.0, RadioDial.reach(1)), 0.857, "")
+	radios.step(STEP, m + Vector2(26.0, 0.0))
 	t.near(radios.duck(), 0.5, "the clearer one decides")
 	Session.state.builds.erase(2)
 	Session.state.builds[1].is_on = false
@@ -384,9 +384,9 @@ func test_two_players_per_radio(t):
 	t.near(heard.sound.volume_db, Volume.to_db(Radios.loudness(1.0, 40.0) * radios.volume.level()), "all clear up close")
 	t.near(heard.far.volume_db, Volume.to_db(0.0), "clear up close")
 	var m := Plot.middle_of(Session.state.builds[1])
-	radios.step(STEP, m + Vector2(30.0, 0.0))
-	var loud := Radios.loudness(30.0, 40.0) * radios.volume.level()
-	t.near(heard.sound.volume_db, Volume.to_db(loud * sqrt(0.5)), "half and half 30 tiles off")
+	radios.step(STEP, m + Vector2(26.0, 0.0))
+	var loud := Radios.loudness(26.0, 40.0) * radios.volume.level()
+	t.near(heard.sound.volume_db, Volume.to_db(loud * sqrt(0.5)), "half and half 26 tiles off")
 	t.near(heard.far.volume_db, Volume.to_db(loud * sqrt(0.5)), "")
 	t.ok(heard.far.playing and heard.far_playback != null and heard.playback != null, "both fed from the one stream")
 	t.ok(heard.sound.position.is_equal_approx(heard.far.position), "both in the one place")
@@ -407,7 +407,7 @@ func test_gentle(t):
 	var gap := func(side: float) -> float:
 		var g: Vector2 = Radios.ears(side)
 		return linear_to_db(minf(g.x, g.y) / maxf(g.x, g.y))
-	t.ok(absf(gap.call(1.0) + Radios.EAR_GAP_DB) < 0.01, "3 dB, straight out to the side: %s" % gap.call(1.0))
+	t.ok(absf(gap.call(1.0) + Radios.EAR_GAP_DB) < 0.01, "EAR_GAP_DB, straight out to the side: %s" % gap.call(1.0))
 	t.near(Radios.ears(0.0).x, Radios.ears(0.0).y, "")
 	t.ok(Radios.ears(-1.0).x > Radios.ears(-1.0).y, "left is louder on the left")
 	t.ok([-1.0, -0.5, 0.5, 1.0].all(func(side: float) -> bool: return gap.call(side) >= -Radios.EAR_GAP_DB - 0.01), "never more")
@@ -441,8 +441,8 @@ func test_far_cranked_radio_counts(t):
 	var was := _with({1: radio("triplej", true, 10, CELL + Vector2i(20, 1)), 2: radio("doublej", true, 2), 3: radio("jazz", true, 6, CELL + Vector2i(10, 1))})
 	var made := []
 	var radios: Radios = await _radios(tree, made)
-	t.near(Radios.loudness(20.0, 40.0), 0.776, "")
-	t.near(Radios.loudness(10.0, RadioDial.reach(6)) * 0.6, 0.527, "")
+	t.near(Radios.loudness(20.0, 40.0), 0.763, "")
+	t.near(Radios.loudness(10.0, RadioDial.reach(6)) * 0.6, 0.515, "")
 	_steps(radios, 1.2, NEAR)
 	t.eq(radios.streams(), ["jazz", "triplej"], "the two loudest where I am, by the new loudness")
 	t.eq(radios.status_of(2), "static", "")
@@ -509,6 +509,13 @@ func test_two_radio_buses(t):
 	t.near((low_pass[0] as AudioEffectLowPassFilter).cutoff_hz, Radios.FAR_LOW_PASS_HZ, "treble rolled away")
 	t.ok(effects.any(func(effect: AudioEffect) -> bool: return effect is AudioEffectReverb), "an echo")
 	t.ok(effects[-1] is AudioEffectHardLimiter and effects[-2] is AudioEffectReverb, "the echo before the ceiling")
+	t.ok(effects.any(func(effect: AudioEffect) -> bool: return effect is AudioEffectDelay and is_equal_approx((effect as AudioEffectDelay).tap1_delay_ms, Radios.SLAP_MSEC)), "a slap back off something far away")
+	var clear := AudioServer.get_bus_index(Radios.BUS)
+	var near_effects := range(AudioServer.get_bus_effect_count(clear)).map(func(i: int) -> AudioEffect: return AudioServer.get_bus_effect(clear, i))
+	var band: Array = near_effects.filter(func(effect: AudioEffect) -> bool: return effect is AudioEffectHighPassFilter or effect is AudioEffectLowPassFilter).map(func(effect: AudioEffectFilter) -> float: return effect.cutoff_hz)
+	t.eq(band, [Radios.HIGH_PASS_HZ, Radios.LOW_PASS_HZ], "a cheap speaker's narrow band")
+	t.ok(near_effects.any(func(effect: AudioEffect) -> bool: return effect is AudioEffectEQ6) and near_effects.any(func(effect: AudioEffect) -> bool: return effect is AudioEffectDistortion and (effect as AudioEffectDistortion).mode == Radios.DRIVE_MODE), "a mid bump and soft overdrive")
+	t.ok(not near_effects.any(func(effect: AudioEffect) -> bool: return effect is AudioEffectReverb or effect is AudioEffectDelay), "no echo up close")
 	second.free()
 	_finish(first, made, was)
 
