@@ -1469,14 +1469,14 @@ func set_night_brightness(brightness: float) -> void:
 		_sky.step(0.0)
 
 
-# The lights that can show on screen, nearest the middle first, with the pools grown as the night closes in. See DUSK_SHARE.
+# The nearest lights that can show on screen, with the pools grown as the night closes in. See DUSK_SHARE.
 func lights_shown() -> Array:
 	var middle := _middle()
 	var share := lerpf(DUSK_SHARE, 1.0, _sky.dark())
-	var seen := LampList.in_view(_builds.lights(), Vector3(middle.x, EYE_HEIGHT, middle.y), screen.camera_facing(), screen.half_seen())
-	for light in seen:
+	var lights := _builds.lights()
+	for light in lights:
 		light["color"] *= share
-	return LampList.nearest(seen, Vector3(middle.x, 0.0, middle.y))
+	return LampList.shown(lights, Vector3(middle.x, EYE_HEIGHT, middle.y), screen.camera_facing(), screen.half_seen())
 
 
 # The lights nearest the middle of the screen, and the sky's light the night took, for every shader. See night.gdshaderinc.

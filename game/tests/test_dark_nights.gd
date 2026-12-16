@@ -221,6 +221,31 @@ func test_only_lights_that_can_show_are_listed(t):
 	t.eq(LampList.in_view([behind], Vector3.ZERO, Basis.IDENTITY, Vector2(5, 3)).size(), 1, "straight along the camera's line")
 
 
+# More than MOST lights can show: a long line of them straight ahead of a camera looking along -z, so all are on screen,
+# and a few beside it, nearer but just off the side. Walking sideways brings those on screen one by one. No listed light's
+# share may jump as they come in.
+func test_lights_coming_on_screen_dont_make_others_pop(t):
+	var lights := []
+	for i in 60:
+		lights.append({"at": Vector3(0, 0, -10.0 - i), "reach": 1.0, "color": Color(1, 1, 1)})
+	for k in 5:
+		lights.append({"at": Vector3(7.5 + k, 0, 0), "reach": 1.0, "color": Color(1, 1, 1)})
+	var half_seen := Vector2(5, 3)
+	var was := {}
+	var biggest := 0.0
+	for step in 61:
+		var middle := Vector3(step * 0.05, 0, 0)
+		var shares := {}
+		for light in LampList.shown(lights, middle, Basis.IDENTITY, half_seen):
+			shares[light["at"]] = light["share"]
+		for at in shares:
+			if was.has(at):
+				biggest = maxf(biggest, absf(shares[at] - was[at]))
+		was = shares
+	t.ok(LampList.in_view(lights, Vector3(3, 0, 0), Basis.IDENTITY, half_seen).size() > LampList.MOST, "more than the most can show")
+	t.ok(biggest < 0.1, "the biggest change in a share for a small step sideways: %f" % biggest)
+
+
 func test_with_room_for_all_none_fade(t):
 	for light in LampList.nearest(_lights_along(3), Vector3.ZERO, 48):
 		t.eq(light["share"], 1.0, "full share")

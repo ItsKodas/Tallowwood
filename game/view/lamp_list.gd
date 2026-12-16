@@ -25,6 +25,14 @@ static func in_view(lights: Array, middle: Vector3, camera: Basis, half_seen: Ve
 	return out
 
 
+# The lights to hand over: the nearest, then of those only the ones that can show. middle is the spot the camera looks at,
+# and they're ranked by how far they are from the ground under it. Ranked first, every share comes from all the lit lights
+# and moves smoothly as I walk. Left out first, a light coming in past the screen's edge would move the cutoff at once,
+# and the lights near it would pop.
+static func shown(lights: Array, middle: Vector3, camera: Basis, half_seen: Vector2) -> Array:
+	return in_view(nearest(lights, Vector3(middle.x, 0.0, middle.z)), middle, camera, half_seen)
+
+
 # At most `most` lights, nearest first. Each gets a share from 0 to 1: the ones close to the cutoff fade toward 0.
 static func nearest(lights: Array, middle: Vector3, most := MOST) -> Array:
 	var ranked := []
