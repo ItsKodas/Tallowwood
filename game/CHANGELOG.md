@@ -9,6 +9,9 @@ one you've got.
   song you picked.
 - Radios sound rougher up close, like a little radio in a box. They're easier to place by ear, and much more muffled
   and echoey far off.
+- The host has a console: the key left of 1 opens and closes it. Tab fills in what you're typing. Type help for what it can
+  do. weather clear, showers, rain or storm sets the weather for everyone until the next morning, and weather auto gives
+  the day its own weather back.
 
 ## 0.3.0 (16 December 2026)
 
@@ -200,9 +203,6 @@ one you've got.
 - The music changes with the weather and the time of day, with songs for first light, the day, the dusk rush, a quiet
   evening, the night, rain, storms and the sun coming back out.
 - Ten new songs.
-- The host has a console: the key left of 1 opens and closes it. Tab fills in what you're typing. Type help for what it can
-  do. weather clear, showers, rain or storm sets the weather for everyone until the next morning, and weather auto gives
-  the day its own weather back.
 - Z with a free bed or swag close by walks you over to it and puts you to bed, in a proper bed if there's one near. Moving,
   Esc or Z again stops on the way. If someone gets in first, you go on to the next free one.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.
