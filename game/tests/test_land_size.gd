@@ -2,6 +2,7 @@ extends "res://tests/helper.gd"
 
 # The land is 88 by 68 since 0.4.2. Whatever's on it has to fit in what someone who joins is sent.
 
+const SIDES_ROUND: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
 const TEN := ["Sam", "Jo", "Di", "Al", "Bo", "Cy", "Ed", "Flo", "Gus", "Hal"]
 
 
@@ -54,3 +55,35 @@ func test_the_start_moved_with_the_land(t):
 	t.eq(Water.STARTER_CELL, Vector2i(17, 4) + Vector2i(by), "")
 	t.eq(Plot.START_SPOTS[0], Plot.START, "")
 	t.eq(Plot.START_SPOTS[9], Vector2(22.5, 2.2) + by, "")
+
+
+# Bigger land makes a search for somewhere nobody can get to slow, so it's only done once while nothing changes.
+func test_no_way_is_only_looked_for_once(t):
+	start()
+	land.state.wild = {}
+	var blocked := Plot.blocked(land.state)
+	var shut_in := Vector2i(Plot.START) + Vector2i(6, 3)
+	for side in SIDES_ROUND:
+		blocked.cells[shut_in + side] = true
+	t.eq(Plot.way(Vector2i(Plot.START), {shut_in: true}, blocked), null, "walled in")
+	var first := Time.get_ticks_usec()
+	t.eq(Plot.way(Vector2i(Plot.START), {shut_in: true}, blocked), null, "still")
+	t.ok(Time.get_ticks_usec() - first < 2000, "and quick the second time: %d us" % (Time.get_ticks_usec() - first))
+	t.eq(Plot.way(Vector2i(Plot.START), {}, blocked), null, "nowhere to go is nowhere")
+	blocked.cells.erase(shut_in + Vector2i.LEFT)
+	t.ok(Plot.way(Vector2i(Plot.START), {shut_in: true}, blocked) != null, "a way in once it's opened up")
+
+
+# Whatever was looked for before, every answer is what a fresh search gives.
+func test_remembered_answers_are_right(t):
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 5
+	for land_number in [11, 12]:
+		var state := Homestead.start(land_number).state
+		var blocked := Plot.blocked(state)
+		for i in 40:
+			var from := Vector2i(luck.randi_range(0, Plot.SIZE.x - 1), luck.randi_range(-2, Plot.SIZE.y - 1))
+			var goal := Vector2i(luck.randi_range(0, Plot.SIZE.x - 1), luck.randi_range(-2, Plot.SIZE.y - 1))
+			var answer: Variant = Plot.way(from, {goal: true}, blocked)
+			var fresh: Variant = Plot.way(from, {goal: true}, Plot.blocked(state))
+			t.eq(answer == null, fresh == null, "%s to %s on land %d" % [from, goal, land_number])

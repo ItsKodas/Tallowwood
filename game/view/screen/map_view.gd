@@ -33,6 +33,8 @@ const DASH := Vector2(1.6, 3.0)
 const NO_PARKING_FROM := -2.6
 
 const BACK := Color("17131f")
+# What changes the ground and what grows on it, as Homestead.apply has them.
+const UNDER_CHANGES := ["wild", "build", "piece", "soil", "garden", "morning"]
 const GRASS := Color(0.43, 0.57, 0.30)
 # Every other tile, so each one can be counted.
 const GRASS_ALT := Color(0.40, 0.535, 0.28)
@@ -99,6 +101,15 @@ var _is_dragging := false
 var _until_redraw := 0.0
 # Whether what I was placing was drawn last frame, so it's gone as soon as I stop.
 var _was_placing := false
+# The ground and what grows on it are most of the drawing, so they're drawn on their own behind the rest, only again when
+# they change, the map zooms or the window changes. Panning slides them. Off for a map that draws itself some other way.
+var draws_under := true
+var _under: Control = null
+var _under_origin := Vector2.ZERO
+var _under_drawn := []
+var _is_under_stale := true
+# What the drawing goes on: this, or _under while it's drawn.
+var _canvas: CanvasItem = self
 
 
 func _init() -> void:
@@ -110,6 +121,13 @@ func _init() -> void:
 
 func _ready() -> void:
 	Session.changed.connect(_on_changed)
+	if draws_under:
+		_under = Control.new()
+		_under.show_behind_parent = true
+		_under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_under.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_under.draw.connect(_draw_under)
+		add_child(_under)
 
 
 # The tile size, the room for the map and where the key goes, in window pixels. scale is window pixels to a unit, or the
@@ -187,6 +205,7 @@ func open(me: Vector2) -> void:
 	_scale = Brush.screen_scale()
 	fit_to(get_window().size, me, _scale)
 	_is_dragging = false
+	_is_under_stale = true
 	visible = true
 	queue_redraw()
 
@@ -236,7 +255,9 @@ func _keep_in() -> void:
 	_origin += shift
 
 
-func _on_changed(_change: Dictionary) -> void:
+func _on_changed(change: Dictionary) -> void:
+	if change.get("do") in UNDER_CHANGES:
+		_is_under_stale = true
 	if visible:
 		queue_redraw()
 
@@ -338,9 +359,7 @@ func _draw() -> void:
 		return
 	var state := Session.state
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / _scale)
-	draw_rect(Rect2(Vector2.ZERO, Vector2(window)), BACK)
-	_draw_ground(state)
-	_draw_wild(state.wild)
+	_keep_under()
 	_draw_road()
 	_draw_no_parking(state.get("no_parking", {}))
 	for id in state.builds:
@@ -357,15 +376,39 @@ func _draw() -> void:
 		Brush.new(self).note(note, Rect2((pointer + Overlay.NOTE_OFF).min(size - room).round(), room))
 
 
+# The ground under everything is only drawn again when it's out of date, and otherwise slid to where the map is now.
+func _keep_under() -> void:
+	if _is_under_stale or _under_drawn != [tile, _scale, window]:
+		_under.queue_redraw()
+	_under.position = (_origin - _under_origin) / _scale
+
+
+func _draw_under() -> void:
+	_is_under_stale = false
+	_under_drawn = [tile, _scale, window]
+	_under_origin = _origin
+	_under.position = Vector2.ZERO
+	if not Session.is_in():
+		return
+	_canvas = _under
+	_under.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / _scale)
+	# Wide enough to still fill the window wherever it's slid.
+	_under.draw_rect(Rect2(-Vector2(window) * 2.0, Vector2(window) * 5.0), BACK)
+	_draw_ground(Session.state)
+	_draw_wild(Session.state.wild)
+	_canvas = self
+
+
 # A rectangle of ground, filled to whole pixels.
 func _fill(rect: Rect2, color: Color) -> void:
 	var corner := to_window(rect.end).round()
-	draw_rect(Rect2(corner, to_window(rect.position).round() - corner), color)
+	_canvas.draw_rect(Rect2(corner, to_window(rect.position).round() - corner), color)
 
 
-func _draw_ground(state: Dictionary) -> void:
+# shown is the tiles that can be seen, if not all of them.
+func _draw_ground(state: Dictionary, shown := Rect2i(Vector2i.ZERO, Plot.SIZE)) -> void:
 	_fill(AREA, GRASS)
-	for cell in Plot.cells(Rect2i(Vector2i.ZERO, Plot.SIZE)):
+	for cell in Plot.cells(shown.intersection(Rect2i(Vector2i.ZERO, Plot.SIZE))):
 		if (cell.x + cell.y) % 2 == 1:
 			_fill(Rect2(Vector2(cell), Vector2.ONE), GRASS_ALT)
 	for cell in state.soil:
@@ -384,17 +427,20 @@ static func _is_ground(what: String) -> bool:
 	return Things.BUILDS[what].in == "Ground" and GROUND.has(what)
 
 
-func _draw_wild(wild: Dictionary) -> void:
-	for cell in wild:
+func _draw_wild(wild: Dictionary, shown := Rect2i()) -> void:
+	var cells: Array = Plot.cells(shown.intersection(Rect2i(Vector2i.ZERO, Plot.SIZE))) if shown.has_area() else wild.keys()
+	for cell in cells:
+		if not wild.has(cell):
+			continue
 		var dot: Array = WILD.get(wild[cell], [])
 		if dot.is_empty():
 			continue
 		var across := maxf(roundf(dot[1] * tile), 2.0)
 		var middle := to_window(Vector2(cell) + Vector2.ONE * 0.5).round()
 		if across < 5.0:
-			draw_rect(Rect2(middle - Vector2.ONE * floorf(across / 2.0), Vector2.ONE * across), dot[0])
+			_canvas.draw_rect(Rect2(middle - Vector2.ONE * floorf(across / 2.0), Vector2.ONE * across), dot[0])
 		else:
-			draw_circle(middle, across / 2.0, dot[0], true, -1.0, false)
+			_canvas.draw_circle(middle, across / 2.0, dot[0], true, -1.0, false)
 
 
 func _draw_road() -> void:

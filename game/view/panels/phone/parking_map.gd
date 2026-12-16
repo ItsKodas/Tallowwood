@@ -30,6 +30,8 @@ var view := Rect2(0, -8, WIDE, 28)
 
 func _init() -> void:
 	super()
+	# It's small, and it only draws what's shown.
+	draws_under = false
 	visible = true
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	clip_contents = true
@@ -111,11 +113,14 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]:
 		# Drawn as the camera sees it, so x goes up to the left.
 		var way := 1.0 if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_LEFT] else -1.0
+		var was := view.position.x
 		look_along(view.get_center().x + way * SLIDES)
 		hover = to_ground(event.position * _scale)
 		if _drag_from >= 0:
 			_drag_to = column(hover.x)
-		accept_event()
+		# At the end of the road, the wheel scrolls the phone instead.
+		if view.position.x != was:
+			accept_event()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var ground := to_ground(event.position * _scale)
 		if event.pressed:
@@ -150,8 +155,9 @@ func _draw() -> void:
 	var state := Session.state
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / _scale)
 	draw_rect(Rect2(Vector2.ZERO, Vector2(window)), BACK)
-	_draw_ground(state)
-	_draw_wild(state.wild)
+	var shown := Rect2i(view.position.floor(), view.size.ceil()).grow(1)
+	_draw_ground(state, shown)
+	_draw_wild(state.wild, shown)
 	_draw_road()
 	for x: int in path_ends:
 		_fill(Rect2(x, NO_PARKING_FROM, 1.0, GRAVEL_TO - NO_PARKING_FROM), Color(KEPT_CLEAR, 0.45))

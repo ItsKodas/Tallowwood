@@ -215,6 +215,12 @@ const CORNERS: Array[Vector2i] = [Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 
 static func way(from: Vector2i, goals: Dictionary, in_the_way: Obstacles) -> Variant:
 	if goals.has(from):
 		return []
+	if goals.is_empty():
+		return null
+	# Somewhere already looked all round without finding these, so there's no way to them.
+	var known: Variant = in_the_way.explored_from(from)
+	if known != null and not goals.keys().any(func(goal): return known.has(goal)):
+		return null
 	var came := {from: from}
 	var costs := {from: 0}
 	var by_cost: Array[Array] = [[from]]
@@ -240,6 +246,7 @@ static func way(from: Vector2i, goals: Dictionary, in_the_way: Obstacles) -> Var
 					by_cost.append([])
 				by_cost[to].append(beside)
 		cost += 1
+	in_the_way.explored(came)
 	return null
 
 
