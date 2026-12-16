@@ -25,24 +25,25 @@ const MUSIC_SALT := 40213
 const MENU := "menu"
 # Which file each song is, and where in it the loop jumps back to (seconds). One with a rest plays right to its end, and
 # again after that many quiet seconds. Seasons are for songs that only play in some seasons (none yet).
+# title is the name players see on the radio.
 const SONGS := {
-	"day": {"file": "res://music/day.ogg", "loop_offset": 116.540, "seasons": []},
-	CLOSED: {"file": "res://music/dusk-closed.ogg", "rest": 8.0, "seasons": []},
-	MENU: {"file": "res://music/menu.ogg", "loop_offset": 60.610, "seasons": []},
-	NIGHT: {"file": "res://music/night.ogg", "loop_offset": 69.420, "seasons": []},
-	"first-light": {"file": "res://music/first-light.ogg", "loop_offset": 56.84, "seasons": []},
-	"sunny-dusty-roadside": {"file": "res://music/sunny-dusty-roadside.ogg", "loop_offset": 28.72, "seasons": []},
-	"lazy-afternoon": {"file": "res://music/lazy-afternoon.ogg", "loop_offset": 57.60, "seasons": []},
-	"golden-hour-peace": {"file": "res://music/golden-hour-peace.ogg", "loop_offset": 83.20, "seasons": []},
-	"2am-truck-stop": {"file": "res://music/2am-truck-stop.ogg", "loop_offset": 97.56, "seasons": []},
-	"light-rain": {"file": "res://music/light-rain.ogg", "loop_offset": 40.02, "seasons": []},
-	"wet-weather": {"file": "res://music/wet-weather.ogg", "loop_offset": 65.66, "seasons": []},
-	"storms-rolling-in": {"file": "res://music/storms-rolling-in.ogg", "loop_offset": 48.56, "seasons": []},
-	"sun-breaking-through": {"file": "res://music/sun-breaking-through.ogg", "loop_offset": 33.32, "seasons": []},
-	"crowded-truck-stop": {"file": "res://music/crowded-truck-stop.ogg", "loop_offset": 58.030, "seasons": []},
-	"trucks-pulling-in": {"file": "res://music/trucks-pulling-in.ogg", "loop_offset": 95.650, "seasons": []},
-	"headlights-at-dusk": {"file": "res://music/headlights-at-dusk.ogg", "loop_offset": 51.650, "seasons": []},
-	"busy-roadhouse-at-dusk": {"file": "res://music/busy-roadhouse-at-dusk.ogg", "loop_offset": 69.090, "seasons": []},
+	"day": {"title": "Open Road", "file": "res://music/day.ogg", "loop_offset": 116.540, "seasons": []},
+	CLOSED: {"title": "Last Orders", "file": "res://music/dusk-closed.ogg", "rest": 8.0, "seasons": []},
+	MENU: {"title": "Dusk One", "file": "res://music/menu.ogg", "loop_offset": 60.610, "seasons": []},
+	NIGHT: {"title": "Night Shift", "file": "res://music/night.ogg", "loop_offset": 69.420, "seasons": []},
+	"first-light": {"title": "First Light", "file": "res://music/first-light.ogg", "loop_offset": 56.84, "seasons": []},
+	"sunny-dusty-roadside": {"title": "Red Dust", "file": "res://music/sunny-dusty-roadside.ogg", "loop_offset": 28.72, "seasons": []},
+	"lazy-afternoon": {"title": "Smoko", "file": "res://music/lazy-afternoon.ogg", "loop_offset": 57.60, "seasons": []},
+	"golden-hour-peace": {"title": "Golden Hour", "file": "res://music/golden-hour-peace.ogg", "loop_offset": 83.20, "seasons": []},
+	"2am-truck-stop": {"title": "Small Hours", "file": "res://music/2am-truck-stop.ogg", "loop_offset": 97.56, "seasons": []},
+	"light-rain": {"title": "Drizzle", "file": "res://music/light-rain.ogg", "loop_offset": 40.02, "seasons": []},
+	"wet-weather": {"title": "Wet Season", "file": "res://music/wet-weather.ogg", "loop_offset": 65.66, "seasons": []},
+	"storms-rolling-in": {"title": "Storm Front", "file": "res://music/storms-rolling-in.ogg", "loop_offset": 48.56, "seasons": []},
+	"sun-breaking-through": {"title": "Clearing Up", "file": "res://music/sun-breaking-through.ogg", "loop_offset": 33.32, "seasons": []},
+	"crowded-truck-stop": {"title": "Full House", "file": "res://music/crowded-truck-stop.ogg", "loop_offset": 58.030, "seasons": []},
+	"trucks-pulling-in": {"title": "Air Brakes", "file": "res://music/trucks-pulling-in.ogg", "loop_offset": 95.650, "seasons": []},
+	"headlights-at-dusk": {"title": "Headlights", "file": "res://music/headlights-at-dusk.ogg", "loop_offset": 51.650, "seasons": []},
+	"busy-roadhouse-at-dusk": {"title": "Rush Hour", "file": "res://music/busy-roadhouse-at-dusk.ogg", "loop_offset": 69.090, "seasons": []},
 }
 # Which songs are in which mood. A song can be in more than one.
 const MOODS := {

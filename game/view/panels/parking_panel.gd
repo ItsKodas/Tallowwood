@@ -23,7 +23,7 @@ func _init(build_id: int) -> void:
 		_rows[setting] = ChunkyButton.new([{"words": Parking.NAMES[setting]}], func(): Session.ask("parking", {"id": id, "parks": setting}))
 		_rows[setting].size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		list.add_child(_rows[setting])
-	var close := ChunkyButton.new([{"words": "Done"}, {"key": "E"}], func(): closed.emit())
+	var close := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit())
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	super([Chunky.label("Who parks here?", Chunky.TITLE), _kind, Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), list, _room, close])
 	refresh()

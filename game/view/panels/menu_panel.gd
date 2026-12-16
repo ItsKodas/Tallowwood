@@ -24,7 +24,7 @@ func _init(build_id: int) -> void:
 		_rows[dish].size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		list.add_child(_rows[dish])
 	_switch.pressed.connect(func(): Session.ask("menu", {"id": id, "menu": Session.state.builds[id].get("menu", []), "is_open": not Session.state.builds[id].get("is_open", false)}))
-	var close := ChunkyButton.new([{"words": "Done"}, {"key": "E"}], func(): closed.emit())
+	var close := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit())
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var title := Chunky.label("What's on the menu?", Chunky.TITLE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL

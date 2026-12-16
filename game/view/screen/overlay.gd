@@ -77,8 +77,8 @@ func _draw() -> void:
 	# Under names, so they're never hidden.
 	_draw_open(brush)
 	var places := _main.folks.name_places()
-	# Tab in the host's console fills in what's typed instead.
-	var asks_names := Input.is_action_pressed("show_names") and not _main.around.console.visible
+	# N typed into the host's console, or any box, is only a letter.
+	var asks_names := Input.is_action_pressed("show_names") and not _main.around.console.visible and not get_viewport().gui_get_focus_owner() is LineEdit
 	var shows_all := Session.people_here().size() > 1 or asks_names
 	for player in places:
 		var at := _main.screen.on_screen(places[player])

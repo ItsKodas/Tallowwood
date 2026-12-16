@@ -31,7 +31,7 @@ func _init(build_id: int) -> void:
 		var make := ChunkyButton.new([{"icon": dish}, {"words": "Make"}], func(): Session.ask("prep", {"id": id, "dish": dish}))
 		make.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		list.add_child(Chunky.row([words, make], 12))
-	var close := ChunkyButton.new([{"words": "Done"}, {"key": "E"}], func(): closed.emit())
+	var close := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit())
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_bar.custom_minimum_size = Vector2(WIDTH * 0.5, 18.0)
 	_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER

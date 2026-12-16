@@ -1030,7 +1030,7 @@ func _what_now() -> Array:
 		return [{"words": "Click to set it down" if why == "" else why}, {"key": "R"}, {"words": "Turn"}] + _tilts()
 	if panel == null and hands.seat_beside() != 0:
 		var is_ours: bool = state.builds[hands.seat_beside()].get("is_private", false)
-		return [{"key": "E"}, {"words": "Sit down"}, {"key": "I"}, {"words": "Backpack"}, {"key": "G"}, {"words": "Let visitors sit here" if is_ours else "Keep it just for us"}]
+		return [{"key": "F"}, {"words": "Sit down"}, {"key": "Tab"}, {"words": "Backpack"}, {"key": "G"}, {"words": "Let visitors sit here" if is_ours else "Keep it just for us"}]
 	if panel == null and hands.usable() != 0 and not hands.has_hammer_out:
 		var build: Dictionary = state.builds[hands.usable()]
 		if build.what == "pallet":
@@ -1286,23 +1286,22 @@ func _hear_key(event: InputEventKey) -> void:
 			Session.ask("get_up")
 		return
 	# Any key but turning and zooming the picture, or Ctrl, Shift and Alt by themselves, stops me going to bed. Z only does that.
-	var is_looking := event.physical_keycode in [KEY_LEFT, KEY_RIGHT, KEY_MINUS, KEY_KP_SUBTRACT, KEY_EQUAL, KEY_KP_ADD, KEY_CTRL, KEY_SHIFT, KEY_ALT, KEY_META]
+	var is_looking := event.physical_keycode in [KEY_Q, KEY_E, KEY_MINUS, KEY_KP_SUBTRACT, KEY_EQUAL, KEY_KP_ADD, KEY_CTRL, KEY_SHIFT, KEY_ALT, KEY_META]
 	if _to_bed != null and not is_looking:
 		_to_bed = null
 		if event.physical_keycode == KEY_Z:
 			return
 	match event.physical_keycode:
-		KEY_E:
-			# A seat right beside me comes first. F always does the roof.
-			if hands.seat_beside() != 0 and not panel is RoofPanel or not _toggle_roofs():
-				toggle_character()
+		KEY_TAB, KEY_I:
+			toggle_character(false)
 		KEY_C:
 			toggle_crafting()
-		KEY_I:
-			toggle_character(false)
 		KEY_F:
+			# A seat right beside me comes first: it's only beside me when there's nothing closer to use.
 			if panel is StoragePanel:
 				panel.press_f()
+			elif (panel == null or panel is BuildMenu) and hands.mode == "" and not folks.is_seated() and hands.seat_beside() != 0:
+				sit_on(hands.seat_beside(), false)
 			elif not panel is RoofPanel and _toggle_roofs():
 				pass
 			elif panel != null and not (panel is BuildMenu and hands.usable() != 0):
@@ -1339,10 +1338,10 @@ func _hear_key(event: InputEventKey) -> void:
 			toggle_taking_down()
 		KEY_Z:
 			sleep()
-		KEY_LEFT:
-			turn_camera(1)
-		KEY_RIGHT:
+		KEY_Q:
 			turn_camera(-1)
+		KEY_E:
+			turn_camera(1)
 		KEY_MINUS, KEY_KP_SUBTRACT:
 			screen.zoom(-1)
 		KEY_EQUAL, KEY_KP_ADD:
@@ -1414,7 +1413,7 @@ func _hear_map_mouse(event: InputEventMouseButton) -> void:
 				hands.walk_over()
 
 
-# Quarter turns, 1 for the left arrow. The last picture is held for a moment first, and what's in the way is looked at again.
+# Quarter turns, 1 for E. The last picture is held for a moment first, and what's in the way is looked at again.
 func turn_camera(by: int) -> void:
 	if _is_drawing_land:
 		return

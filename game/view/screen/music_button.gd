@@ -2,7 +2,7 @@ class_name MusicButton
 extends VBoxContainer
 
 # A small note in the top right corner. It opens the volumes and how big everything is. Only the mouse works it, so
-# it never takes WASD or E, and never the keyboard focus.
+# it never takes WASD, Tab or E, and never the keyboard focus.
 
 const MARGIN := 6
 

@@ -394,7 +394,7 @@ func test_panel_skips_songs(t):
 	_tell(land)
 	await tree.process_frame
 	t.eq([panel._songs.modulate.a, panel._back.disabled, panel._forward.disabled], [1.0, false, false], "on Game music")
-	t.eq(panel._song.text, "Day", "the song the music plays behind")
+	t.eq(panel._song.text, "Open Road", "the song the music plays behind")
 	t.ok(panel._back.focus_mode == Control.FOCUS_NONE and panel._forward.focus_mode == Control.FOCUS_NONE, "walking keys still work")
 	panel._forward.pressed.emit()
 	_tell(land)
@@ -428,7 +428,7 @@ func test_panel_skips_songs(t):
 	t.eq(panel._song.text, RadioDial.song_name(songs[2]), "")
 	land.set_build(id, {"track": "night", "tuned_by": JO})
 	_tell(land)
-	t.eq([panel._song.text, panel._tuned_by.text], ["Night", "Tuned by Jo"], "someone else's skip shows")
+	t.eq([panel._song.text, panel._tuned_by.text], ["Night Shift", "Tuned by Jo"], "someone else's skip shows")
 	panel._switch.pressed.emit()
 	_tell(land)
 	await tree.process_frame

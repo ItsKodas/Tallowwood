@@ -150,7 +150,7 @@ func _draw_board() -> void:
 	# The whole of it is laid out first, so a word never starts on one line and jumps to the next.
 	_write(_line.says, int(_shown), room, _board.size.x - room.x * 2.0)
 	if not _is_writing():
-		var parts := [{"key": "E"}, {"words": "Next" if not _left.is_empty() else "See ya"}]
+		var parts := [{"key": "F"}, {"words": "Next" if not _left.is_empty() else "See ya"}]
 		var small := brush.line_size(parts)
 		brush.line(parts, _board.size - small - Vector2(OVERLAP + 6.0, 12.0))
 
@@ -230,7 +230,7 @@ func _gui_input(event: InputEvent) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.pressed or event.echo:
 		return
-	if event.physical_keycode in [KEY_E, KEY_SPACE, KEY_F]:
+	if event.physical_keycode in [KEY_SPACE, KEY_F]:
 		go_on()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel"):

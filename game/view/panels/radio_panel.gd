@@ -80,7 +80,7 @@ func _init(build_id: int, status_of := func(_id: int) -> String: return "", song
 	_tuned_by.can_trim = true
 	_tuned_by.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tuned_by.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var close := ChunkyButton.new([{"words": "Done"}, {"key": "E"}], func() -> void: closed.emit())
+	var close := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func() -> void: closed.emit())
 	super([Chunky.row([Grille.new(), _window, _controls()], 12), list, Chunky.row([_tuned_by, close], 10)])
 	fill = GoodsLook.RADIO_WOOD
 	line = Paint.SLATS

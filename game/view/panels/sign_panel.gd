@@ -31,7 +31,7 @@ func _init(build_id: int) -> void:
 		var words := Chunky.label("Keep")
 		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		list.add_child(Chunky.row([_rows[item], words, _keeps[item]], 8))
-	var close := ChunkyButton.new([{"words": "Done"}, {"key": "E"}], func(): closed.emit())
+	var close := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit())
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_switch.pressed.connect(func(): Session.ask("open_up", {"id": id, "is_closed": not Session.state.is_closed}))
 	_rest.pressed.connect(func(): Session.ask("rest_board", {"id": id, "is_up": not Session.state.builds[id].get("rests", false)}))

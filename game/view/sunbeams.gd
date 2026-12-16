@@ -6,7 +6,7 @@ extends MultiMeshInstance3D
 const LOWEST := 0.1
 const APART := 0.045
 # All of the sheets together, seen from above, at its thickest, and how much of that moonlight gets.
-const THICKNESS := 0.17
+const THICKNESS := 0.08
 const BY_MOON := 0.3
 
 # Round each beam is a halo, out of more sheets that are lit as if they were a little to one side. This is how many go with each of the
