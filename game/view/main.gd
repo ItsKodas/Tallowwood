@@ -84,6 +84,8 @@ var _pointer := Vector2.ZERO
 var _chat_id := 0
 # When a right click last stopped what I was placing. Another one straight after doesn't mean anything else.
 var _stopped_at := -SECOND_CLICK_MSEC
+# On my way to bed after Z, or null.
+var _to_bed: ToBed = null
 
 
 func _ready() -> void:
@@ -172,6 +174,7 @@ func _process(delta: float) -> void:
 	if not is_in or _needs_me():
 		map.close()
 	if not is_in:
+		_to_bed = null
 		# However I left (the host may have gone), no radio plays or streams.
 		if not _radios.is_quiet():
 			_radios.stop_all()
@@ -187,6 +190,7 @@ func _process(delta: float) -> void:
 		hands.step(delta, _pointer, _hands_free())
 		folks.point_at(hands.person_at_pointer(folks.everyone() + _highway.everyone()) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
 		folks.is_thinking = panel is CraftPanel
+		_walk_to_bed(delta)
 		folks.step(delta)
 		_wild.step(delta)
 		_fields.step(state.day)
@@ -840,9 +844,12 @@ func _place_panel() -> void:
 		return
 	if panel is PhonePanel:
 		return
-	# Asking about a bed stops once it's gone or I've walked off.
+	# Asking about a bed stops once it's gone or I've walked off. One I'd walk over to is out of reach already.
 	if panel is SleepPanel:
-		if panel.bed != 0 and (not Session.state.builds.has(panel.bed) or Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.bed])) > Homestead.REACH + 0.4):
+		var is_gone: bool = panel.bed != 0 and not Session.state.builds.has(panel.bed)
+		if is_gone or panel.is_over_there and folks.spot.distance_to(panel.asked_at) > 1.0:
+			close_panel()
+		elif panel.bed != 0 and not panel.is_over_there and Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.bed])) > Homestead.REACH + 0.4:
 			close_panel()
 		return
 	if Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
@@ -856,6 +863,8 @@ func _what_now() -> Array:
 		var here := Session.people_here()
 		var asleep := here.filter(func(name): return state.people[name].asleep).size()
 		return [{"words": "%d of %d asleep" % [asleep, here.size()] if here.size() > 1 else "Good night"}, {"key": "Z"}, {"words": "Get up"}]
+	if _to_bed != null:
+		return [{"words": "Going to bed"}, {"key": "Esc"}, {"words": "Stop"}]
 	if folks.is_seated() and hands.mode == "" and panel == null and not map.visible:
 		return [{"words": "Walk to get up"}, {"key": "E"}, {"words": "Craft"}]
 	if hands.mode == Hands.TAKING_DOWN:
@@ -966,9 +975,11 @@ func _on_slot_clicked(slot: int, is_right: bool) -> void:
 		hands.pick_slot(slot)
 
 
-# Z or the Sleep button. Pressed again while it's asking, it means yes.
+# Z or the Sleep button. Pressed again while it's asking, it means yes, and on my way to bed it means stop.
 func sleep() -> void:
-	if panel is SleepPanel:
+	if _to_bed != null:
+		_to_bed = null
+	elif panel is SleepPanel:
 		_go_to_sleep(panel.bed)
 	else:
 		ask_to_sleep(0)
@@ -981,8 +992,12 @@ func ask_to_sleep(bed: int) -> void:
 	if bed != 0 and state.people.values().any(func(person): return person.get("bed", 0) == bed):
 		Session.ask("lie_down", {"bed": bed})
 		return
-	var asking := SleepPanel.new(bed)
+	# Z with a bed nearby means that bed.
+	var found := ToBed.nearest(state, folks.spot, folks.blocked()) if bed == 0 else {}
+	var asking := SleepPanel.new(found.get("bed", bed), folks.spot if not found.is_empty() else null)
 	_open(asking)
+	if not found.is_empty():
+		hands.point_out(found.bed)
 	asking.sure.connect(_go_to_sleep)
 	asking.taken.connect(func(): around.news.say(Homestead.TAKEN, 4.0))
 
@@ -990,7 +1005,64 @@ func ask_to_sleep(bed: int) -> void:
 func _go_to_sleep(bed: int) -> void:
 	close_panel()
 	hands.stop()
+	if bed != 0 and Session.state.builds.has(bed) and hands.why_not_reach(Session.state.builds[bed]) != "":
+		_head_for_bed([], bed)
+		return
 	Session.ask("lie_down", {"bed": bed})
+
+
+# Off to the bed I said yes to, or else the nearest free one, unless there isn't one any more.
+func _head_for_bed(skip: Array, wanted := 0, says_taken := true) -> void:
+	var found := ToBed.nearest(Session.state, folks.spot, folks.blocked(), skip, wanted) if wanted != 0 else {}
+	if found.is_empty():
+		found = ToBed.nearest(Session.state, folks.spot, folks.blocked(), skip)
+	if found.is_empty():
+		_to_bed = null
+		if says_taken:
+			around.news.say(Homestead.TAKEN, 4.0)
+		return
+	folks.get_up()
+	_to_bed = ToBed.new(found)
+	_to_bed.skip = skip
+
+
+# A step nearer my bed, once a frame. Anything I do myself stops it, and so does anything that happens to me.
+func _walk_to_bed(seconds: float) -> void:
+	if _to_bed == null:
+		return
+	var me: Dictionary = Session.state.people[Session.me]
+	var is_moving := Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO
+	if me.asleep or Rescue.is_out(me) or not folks.keys.are_free() or is_moving or panel != null or map.visible:
+		_to_bed = null
+		return
+	# Someone got in first, even as I got there, or it's gone or been moved.
+	if not ToBed.is_free_bed(Session.state, _to_bed.bed):
+		# The host says so already, if I'd asked for it.
+		var says_taken: bool = Session.state.builds.has(_to_bed.bed) and not _to_bed.has_asked
+		_head_for_bed(_to_bed.skip + [_to_bed.bed], 0, says_taken)
+		return
+	if _to_bed.has_moved(Session.state):
+		_head_for_bed(_to_bed.skip, _to_bed.bed, false)
+		return
+	if not _to_bed.is_there():
+		var step := minf(seconds, Folks.LONGEST_STEP)
+		var was := folks.spot
+		folks.spot = Walking.round_vehicles(was, _to_bed.step(was, step, folks.blocked()), step, folks.vehicles.call(), folks.blocked())
+		folks.facing = lerp_angle(folks.facing, _to_bed.facing, 1.0 - exp(-Folks.TURN_SPEED * seconds))
+	# There, even if I was beside it already. Then the host lets me in, or someone else was first, or it's taking too long.
+	if _to_bed.is_there() and not _to_bed.has_asked:
+		_to_bed.has_asked = true
+		Session.ask("lie_down", {"bed": _to_bed.bed})
+	elif _to_bed.is_there():
+		_to_bed.waited += seconds
+		if _to_bed.waited > ToBed.WAITS:
+			_to_bed = null
+	elif _to_bed.is_stuck() and not _to_bed.has_looked_again:
+		_head_for_bed(_to_bed.skip, _to_bed.bed, false)
+		if _to_bed != null:
+			_to_bed.has_looked_again = true
+	elif _to_bed.is_stuck():
+		_to_bed = null
 
 
 # Wherever the mouse is, even over a panel.
@@ -1018,7 +1090,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		# Placing from the map stops first, and the map closes with the next one.
-		if map.visible and hands.mode != "":
+		if _to_bed != null:
+			_to_bed = null
+		elif map.visible and hands.mode != "":
 			hands.stop()
 		elif map.visible:
 			map.close()
@@ -1045,6 +1119,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _hear_mouse(event: InputEventMouseButton) -> void:
+	# Doing something else instead of going to bed.
+	if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+		_to_bed = null
 	if event.ctrl_pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		if event.pressed:
 			screen.zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
@@ -1088,6 +1165,12 @@ func _hear_key(event: InputEventKey) -> void:
 		if event.physical_keycode == KEY_Z:
 			Session.ask("get_up")
 		return
+	# Any key but turning and zooming the picture, or Ctrl, Shift and Alt by themselves, stops me going to bed. Z only does that.
+	var is_looking := event.physical_keycode in [KEY_LEFT, KEY_RIGHT, KEY_MINUS, KEY_KP_SUBTRACT, KEY_EQUAL, KEY_KP_ADD, KEY_CTRL, KEY_SHIFT, KEY_ALT, KEY_META]
+	if _to_bed != null and not is_looking:
+		_to_bed = null
+		if event.physical_keycode == KEY_Z:
+			return
 	match event.physical_keycode:
 		KEY_E:
 			# What's right beside me comes first. F always does the roof.

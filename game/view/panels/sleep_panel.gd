@@ -16,14 +16,19 @@ const GROUND := " Sleeping on the ground leaves you sore until noon."
 
 # Which bed, or 0 for the ground where I am.
 var bed: int
+# A bed I'd walk over to, and where I was when I asked.
+var is_over_there := false
+var asked_at := Vector2.ZERO
 
 
-func _init(bed_id: int) -> void:
+func _init(bed_id: int, walks_from: Variant = null) -> void:
 	bed = bed_id
+	is_over_there = walks_from != null
+	asked_at = walks_from if is_over_there else Vector2.ZERO
 	var yes := ChunkyButton.new([{"icon": "bed"}, {"words": "Sleep"}, {"key": "Z"}], func(): sure.emit(bed))
 	yes.is_main = true
 	var no := ChunkyButton.new([{"words": "Not yet"}, {"key": "Esc"}], func(): closed.emit())
-	var title := "Go to sleep in this bed?" if bed != 0 else "Go to sleep here?"
+	var title := "Sleep in that bed?" if is_over_there else "Go to sleep in this bed?" if bed != 0 else "Go to sleep here?"
 	var is_alone: bool = Session.state.people.values().filter(func(person): return person.here).size() <= 1
 	var is_early: bool = Session.state.hour < Day.CAN_SLEEP_FROM
 	var about := (EARLY_ALONE if is_early and is_alone else EARLY_TOGETHER if is_early else ALONE if is_alone else TOGETHER) + (GROUND if bed == 0 else "")
