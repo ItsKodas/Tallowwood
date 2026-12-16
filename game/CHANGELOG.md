@@ -19,7 +19,8 @@ one you've got.
   do. weather clear, showers, rain or storm sets the weather for everyone until the next morning, and weather auto gives
   the day its own weather back.
 - Two more console commands for the host: time sets the clock for everyone (time dusk, time 9, time 1 for 1 am), and
-  give puts things in your bag (give planks 50, or give planks for a stack). Sunbeams through doors and windows are softer.
+  give puts things in your bag (give planks 50, or give planks for a stack). Sunbeams through doors and windows are softer,
+  and fade away when you look from the sun's side, where they used to glare.
 - A service bell, in the build menu's Kitchen tab, for 2 planks. Put it on the ground, a table, a crate or a window ledge
   and it works like a counter: customers queue at its front and you serve from behind it. In a window it faces out, so the
   queue's outside. It rings when someone's waiting.
