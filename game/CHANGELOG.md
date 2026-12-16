@@ -166,9 +166,17 @@ one you've got.
 - Radios. Build one, or order one from Ray's on your phone, and set it down anywhere. Press F to turn it on, pick from ten
   radio stations or the game's own music, and set the volume.
 - Everyone near a radio hears the same station, though a live one can be a few seconds apart from one computer to the
-  next. The game's own music fades out while you can hear a radio that's on.
+  next. The game's own music fades out near a radio that's on, and back in as you walk away.
 - There's a Radio slider in the options.
 - With no internet, a radio plays static.
+- Put a radio on a picnic table, prep table, counter or crate, or on the ledge of a serving window or an open window. It
+  goes where the table goes, and taking the table or window down gives you the radio back.
+- A radio's panel looks like the radio. Twist the tuning and volume knobs, or click a station.
+- The louder a radio's turned up, the further it carries, right across the land at full volume. Far off it sounds muffled
+  and echoey, and up close it sounds like a little radio in a box.
+- You can hear which side a radio's on.
+- On the game's own music, skip back and forth through the songs with < and >. Everyone near the radio hears the song you
+  picked.
 - Parking, in the build menu. Lay parking bays and long bays beside the road, and drivers take the smallest free bay that's
   for them, nearest what they came for, instead of stopping wherever. Customers leave the bays beside a delivery bay free. Long bays keep room for caravans and semis.
 - Click a bay to choose who parks there: anyone, big rigs (long bays only), deliveries or nobody. Delivery trucks use a
