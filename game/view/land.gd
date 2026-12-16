@@ -15,6 +15,9 @@ var _material := ShaderMaterial.new()
 # One dot for each cell, lit where there's a path.
 var _paths := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
 var _paths_picture := ImageTexture.create_from_image(_paths)
+# The same for dug soil.
+var _dug := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
+var _dug_picture := ImageTexture.create_from_image(_dug)
 
 
 func _init() -> void:
@@ -23,6 +26,7 @@ func _init() -> void:
 	material.set_shader_parameter("grain", _noise(GRAIN_DOTS, 0.35))
 	material.set_shader_parameter("patches", _noise(GRAIN_DOTS, 0.02))
 	material.set_shader_parameter("paths", _paths_picture)
+	material.set_shader_parameter("dug", _dug_picture)
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2.ONE * PIECE
 	mesh.material = material
@@ -47,6 +51,15 @@ func show_paths(paths: Dictionary) -> void:
 	for cell in paths:
 		_paths.set_pixelv(cell, Color.WHITE)
 	_paths_picture.update(_paths)
+
+
+# soil is {cell: what's in it}, as Fields has it.
+func show_dug(soil: Dictionary) -> void:
+	_dug.fill(Color.BLACK)
+	for cell in soil:
+		if Rect2i(Vector2i.ZERO, Plot.SIZE).has_point(cell):
+			_dug.set_pixelv(cell, Color.WHITE)
+	_dug_picture.update(_dug)
 
 
 static func _noise(dots: int, frequency: float) -> ImageTexture:

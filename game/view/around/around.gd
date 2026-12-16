@@ -185,6 +185,8 @@ func _process(delta: float) -> void:
 	news.over = _main.hud.top_of_bar() if Session.is_in() and _main.hud.is_visible_in_tree() else size.y - News.MARGIN
 	if _main.talk != null:
 		news.over = _main.talk.top_of_board()
+	# Not over the phone's Close button.
+	news.beside = _main.panel.get_global_rect().end.x - news.get_global_rect().position.x if _main.panel is PhonePanel else 0.0
 	for card in [screen, _menu]:
 		if card is ChunkyPanel:
 			card.reset_size()

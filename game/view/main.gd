@@ -97,6 +97,7 @@ func _ready() -> void:
 	hands.meets = func(from: Vector3, towards: Vector3) -> Array: return _builds.met_along(from, towards, Hands.PICKS_UP_TO, Hands.PICKS_NEAR)
 	var land := Land.new()
 	_builds.paths_changed.connect(land.show_paths)
+	_fields.dug.connect(land.show_dug)
 	for part in [land, _wild, _fields, _builds, _houses, _wishes, _highway, _sky, folks, hands]:
 		screen.world.add_child(part)
 	for part in [folks, _builds, _highway]:
@@ -138,6 +139,7 @@ func _ready() -> void:
 	Session.player_moved.connect(folks.hear)
 	Session.traffic_moved.connect(_highway.hear)
 	folks.vehicles = _highway.in_the_way
+	hands.bays_in_use = _highway.bays_in_use
 	hands.said.connect(func(text):
 		around.news.say(text, 2.5, News.WARNING)
 		_sounds.play("cant"))
@@ -149,7 +151,7 @@ func _ready() -> void:
 	hud.slot_dragged.connect(func(from, to): Session.ask("shift", {"from": from, "to": to}))
 	hud.sleep_pressed.connect(sleep)
 	hud.hammer_clicked.connect(toggle_menu)
-	hud.pages_pressed.connect(toggle_pages)
+	hud.pages_pressed.connect(toggle_phone)
 	hud.shape_picked.connect(hands.pick_shape)
 	empty()
 	if reads_command_line:
@@ -392,8 +394,11 @@ func _on_changed(change: Dictionary) -> void:
 			if change.by == Session.me:
 				_float_goods(change.gives, Vector2(change.cell) + Vector2.ONE * 0.5)
 		"ordered":
+			var business: Dictionary = Pages.BUSINESSES[change.from]
 			if change.by != Session.me:
-				around.news.say("%s ordered from %s for $%d" % [change.by, Pages.BUSINESSES[change.from].name, change.paid], 5.0)
+				around.news.say("%s ordered from %s for $%d" % [change.by, business.name, change.paid], 5.0)
+			else:
+				around.news.say("%s: %s" % [business.short, business.righto], 5.0)
 		"called_off":
 			around.news.say("The order from %s is off. $%d came back" % [Pages.BUSINESSES[change.from].name, change.paid], 5.0)
 		"knocked":
@@ -474,6 +479,18 @@ func _on_changed(change: Dictionary) -> void:
 		"chat":
 			if change.by == Session.me:
 				start_talk(change.lines, false, RestTalk.look_of(change.id), change.id)
+		"call":
+			if change.by == Session.me:
+				start_talk(change.lines, false, RestTalk.look_of(change.id))
+				# Finishing the call puts me back on the phone, after the talk has gone. Being called away doesn't.
+				talk.finished.connect(func(): toggle_phone(PhonePanel.CONTACTS))
+		"drove_by":
+			if change.by == Session.me:
+				var words := Phone.DROVE_BY_PARK if change.get("why", "") == "park" else Phone.DROVE_BY
+				around.news.say(words % RestTalk.name_of(change.id), 5.0)
+		"contact":
+			if change.by == Session.me and not change.contact.is_empty():
+				around.news.say("%s's number is in your phone." % RestTalk.name_of(change.id), 5.0)
 		"chat_line":
 			var head: Variant = _highway.above(change.id)
 			if change.by != Session.me and head != null and folks.spot.distance_to(Vector2(head.x, head.z)) <= RestTalk.HEARS_WITHIN:
@@ -572,10 +589,12 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		_open(PrepPanel.new(id))
 	elif build.what == "menu_board":
 		_open(MenuPanel.new(id))
+	elif Parking.is_bay(build.what):
+		_open(ParkingPanel.new(id))
 	elif build.what == "counter":
 		Session.ask("serve", {"id": id})
 	elif build.what == "help_wanted":
-		_open_staff()
+		toggle_phone(PhonePanel.BUSINESS)
 	elif build.what == "wireless":
 		_open(RadioPanel.new(id, _radios.status_of))
 	else:
@@ -643,14 +662,6 @@ func _in_the_open(people: Dictionary) -> Dictionary:
 
 
 # Hired help: who, what and when.
-func _open_staff() -> void:
-	var staff := StaffPanel.new()
-	staff.pick.connect(func(name):
-		close_panel()
-		_picking_post = name)
-	_open(staff)
-
-
 func _pick_post() -> void:
 	var one: Dictionary = Session.state.get("staff", {}).get(_picking_post, {})
 	var id := hands.build_at_pointer([Staff.POSTS[one.job]]) if not one.is_empty() else 0
@@ -660,12 +671,20 @@ func _pick_post() -> void:
 		_sounds.play("tick")
 
 
-func toggle_pages() -> void:
-	if panel is PagesPanel:
+# P opens it where I left it. app opens it at that app, or goes to it if it's open.
+func toggle_phone(app := "") -> void:
+	if panel is PhonePanel and app != "" and panel.app != app:
+		panel.show_app(app)
+	elif panel is PhonePanel:
 		close_panel()
 	elif not folks.is_asleep():
 		hands.stop()
-		_open(PagesPanel.new())
+		var phone := PhonePanel.new(app if app != "" else PhonePanel.last_app)
+		# Choosing where someone on staff works.
+		phone.pick.connect(func(name):
+			close_panel()
+			_picking_post = name)
+		_open(phone)
 
 
 func toggle_menu() -> void:
@@ -732,7 +751,11 @@ func start_talk(lines: Array, is_practice := true, other := {}, chat_id := 0) ->
 			if line.has("says"):
 				Session.ask("said", {"id": chat_id, "words": line.says, "is_me": line.who == Chats.ME})
 		talk.turned.connect(say_it)
-		talk.chose.connect(func(does): if does == "hire": Session.ask("hire", {"id": chat_id}))
+		talk.chose.connect(func(does):
+			if does == "hire":
+				Session.ask("hire", {"id": chat_id})
+			elif does == "swap":
+				Session.ask("swap_numbers", {"id": chat_id}))
 		# The first line came before anyone was listening.
 		say_it.call()
 	talk.finished.connect(end_talk)
@@ -801,8 +824,10 @@ func _place_panel() -> void:
 	if panel == null:
 		hud.make_way(0.0)
 		return
-	panel.reset_size()
 	var room := Vector2(size.x, hud.top_of_bar())
+	if panel is PhonePanel:
+		panel.room = room - Vector2.ONE * Hud.MARGIN
+	panel.reset_size()
 	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO)
 	hud.make_way(panel.size.x + Hud.GAP if panel is BuildMenu else 0.0)
 	if panel is BuildMenu:
@@ -814,7 +839,7 @@ func _place_panel() -> void:
 		if panel is RoofPanel and Plot.far_from(folks.spot, Rect2i(panel.at, Vector2i.ONE)) > Homestead.BUILD_REACH * 2.0:
 			close_panel()
 		return
-	if panel is PagesPanel:
+	if panel is PhonePanel:
 		return
 	# Asking about a bed stops once it's gone or I've walked off.
 	if panel is SleepPanel:
@@ -908,6 +933,8 @@ func _what_now() -> Array:
 				return [{"words": "Open. Nobody's waiting" if shut == "" else shut}]
 			var has_it: bool = ticket.dish in state.people[Session.me].get("plates", [])
 			return [{"key": "F"}, {"words": "Serve the %s" % Things.ITEMS[ticket.dish].one}] if has_it else [{"words": "Wants a %s. It's in the fridge" % Things.ITEMS[ticket.dish].one}]
+		if Parking.is_bay(build.what):
+			return [{"words": "Click to choose who parks here"}]
 		if build.what == "donation_box":
 			return [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
 		if build.what == "wireless":
@@ -1102,7 +1129,7 @@ func _hear_key(event: InputEventKey) -> void:
 		KEY_M:
 			toggle_map()
 		KEY_P:
-			toggle_pages()
+			toggle_phone()
 		KEY_X:
 			toggle_taking_down()
 		KEY_Z:

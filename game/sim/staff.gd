@@ -389,8 +389,18 @@ func _applicants(seconds: float) -> void:
 	if _until_applicant > 0.0:
 		return
 	_until_applicant = _luck.randf_range(APPLIES_EVERY.x, APPLIES_EVERY.y)
-	var car := home.traffic.add(true, "car")
+	send_applicant(sign)
+
+
+# Someone coming to ask for work: a stranger who saw the sign, or a local we rang. by is whoever rang them.
+func send_applicant(sign: int, id := 0, kind := "car", by := "") -> Dictionary:
+	var car := _home().traffic.add(true, kind)
 	car.merge({"applying": sign, "rests": false, "wants": []}, true)
+	if id != 0:
+		car.id = id
+	if by != "":
+		car.by = by
+	return car
 
 
 # They're by the sign now.
@@ -432,6 +442,9 @@ func hire(by: String, id: int) -> String:
 	var start := floori(state.hour)
 	home.change({"do": "staff", "name": name, "by": by, "is_new": true, "staff": {"look": id, "job": job, "post": posts[0] if not posts.is_empty() else 0, "start": start, "end": (start + LONGEST) % 24, "worked": 0.0}})
 	home.change({"do": "applicant", "applicant": {}})
+	# Whoever hired them has their number now.
+	if Phone.book_of(state, by).size() < Phone.MOST_CONTACTS:
+		home.phone.add_contact(by, id, home.traffic._car_of(shopper).get("kind", "car"), false)
 	# They get started straight away, and their car stays where it is.
 	home.traffic.take_on(shopper, name)
 	walkers.append({"name": name, "id": id, "at": shopper.at, "facing": shopper.facing, "way": [], "doing": "to_post", "carries": "", "wait": 0.8, "seen": 0})

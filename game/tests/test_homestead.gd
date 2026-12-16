@@ -174,7 +174,8 @@ func test_taking_down_gives_it_all_back(t):
 	for what in Things.BUILDS.keys().filter(func(one): return not Things.is_loose(one)):
 		start()
 		clear_land()
-		var id := build(SAM, what, Vector2i(24, 2))
+		# Bays only go on the roadside strip, running along the road.
+		var id := build(SAM, what, Vector2i(20, -2), 1) if Parking.is_bay(what) else build(SAM, what, Vector2i(24, 2))
 		t.ok(id > 0, "%s went up" % what)
 		t.eq(land.request(SAM, "take_down", {"id": id}), "", what)
 		# What is carried as itself comes back as that, not as what it cost.

@@ -11,6 +11,18 @@ const COLORS := {
 	"p": Color("f0b48a"), "u": Color("5f9fe0"), "U": Color("2c4f96"),
 }
 const PICTURES := {
+	"parking": """
+...........
+.UUUUUUUUU.
+.UuuuuuuuU.
+.UuwwwwuuU.
+.UuwuuwwuU.
+.UuwuuwwuU.
+.UuwwwwuuU.
+.UuwuuuuuU.
+.UuwuuuuuU.
+.UUUUUUUUU.
+...........""",
 	"loaves": """
 ...........
 ...........
@@ -239,6 +251,42 @@ oooYoooYooY
 ....YyY....
 .....b.....
 ....b.b....""",
+	"phone": """
+...........
+...kkkkk...
+..kSSSSSk..
+..kSuuuSk..
+..kSuuuSk..
+..kSuuuSk..
+..kSuuuSk..
+..kSSSSSk..
+..kSSwSSk..
+..kSSSSSk..
+...kkkkk...""",
+	"shop": """
+...........
+rwrwrwrwrwr
+rwrwrwrwrwr
+.RRRRRRRRR.
+.ttttttttt.
+.tuutttBBt.
+.tuutttBBt.
+.ttttttBBt.
+.ttttttBBt.
+.BBBBBBBBB.
+...........""",
+	"contacts": """
+...........
+.SSSSSSSSS.
+.SwwwwwwwS.
+.SwwBBBwwS.
+.SwwpppwwS.
+.SwwpppwwS.
+.SwwwpwwwS.
+.SwuuuuuwS.
+.SuuuuuuuS.
+.SSSSSSSSS.
+...........""",
 	"book": """
 .yyyyyyyyy.
 YyyyyyyyyyY

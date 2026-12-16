@@ -30,7 +30,7 @@ var _clock := ChunkyButton.new([])
 var _making := ChunkyButton.new([])
 var _line := ChunkyButton.new([])
 var _sleep := ChunkyButton.new([{"icon": "bed"}, {"words": "Sleep"}, {"key": "Z"}], func(): sleep_pressed.emit())
-var _pages := ChunkyButton.new([{"icon": "book"}, {"words": Pages.TITLE}, {"key": "P"}], func(): pages_pressed.emit())
+var _pages := ChunkyButton.new([{"icon": "phone"}, {"words": "Phone"}, {"key": "P"}], func(): pages_pressed.emit())
 var _shapes: HBoxContainer
 var _bottom: VBoxContainer
 

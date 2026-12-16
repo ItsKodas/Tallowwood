@@ -5,6 +5,16 @@ one you've got.
 
 ## 0.3.0 (not out yet)
 
+- A phone. P opens it on whichever app you had last. Order seeds, plants, timber or stone from the Delivery app, and a truck
+  brings it on a pallet to the side of the road. It's one fee for the whole pallet, and more for express. The shop answers
+  when you order.
+- The Business app shows the money, whether you're open, what's been taken today and yesterday's profit. It's where you set
+  each person's job and hours. Click the Help Wanted sign, or press F beside it, to open it.
+- At the end of a chat at the rest area, ask for someone's number. One new number a day each, and 12 at most.
+- Contacts: ring someone to come by. Each of you gets one call a day, and the answer isn't always yes. Nobody you ring
+  comes in the dusk rush, or takes the last good seat from a traveller. Anyone you rang who finds nowhere to park, or
+  nothing to buy and nowhere to sit, drives on by, and whoever rang hears about it. Or offer someone work, and that person
+  comes to the Help Wanted sign to talk about it.
 - M opens a map of the whole place from above. Zoom with the wheel and look around with WASD. Press B on it to plan
   buildings, walls, doors and floors from there, with R to turn and Shift to place freely, the same as on foot. Right click
   one of your own plans on the map to clear it. Walk over to clear anyone else's. Building, moving and taking things down
@@ -51,12 +61,12 @@ one you've got.
 - You can walk onto the highway. If you're hit you'll be out cold until the ambulance comes, and it takes a little of your money.
 - Nobody can walk through a car. Drivers park where nobody's standing if they can, and otherwise you're nudged aside.
 - Hold Shift to walk instead of jogging.
-- P opens the Yellow Pages. Order seeds, plants, timber or stone, and a truck brings it on a pallet to the side of the road. It's
-  one fee for the whole pallet, and more for express.
 - Grow things. Make a hoe at a workbench, dig some soil and plant it. Radishes take two days and pineapples take eight, and
   drivers buy all of it. Swing a pickaxe at bare soil to let the grass grow back.
-- Windows: gaps in a wall over a ledge, which join up side by side. Order glass from the Yellow Pages for proper ones, and draw
-  them right over the gaps.
+- Dug soil looks dug: lumpy rows with clods, light along the tops and shade in the furrows, and a ragged edge of loose
+  earth into the grass instead of a straight line.
+- Windows: gaps in a wall over a ledge, which join up side by side. Order glass from Bev's in the Delivery app for proper
+  ones, and draw them right over the gaps.
 - Daylight comes in. Sunbeams come through windows and open doors, move with the time of day, stop at whatever's in the way
   and leave a glow along them and round wherever they land.
   Rooms with windows on the sunny side are brighter, and the moon gets in too.
@@ -64,7 +74,7 @@ one you've got.
   never over whatever's standing in front of them. You can still point at them to take them down.
   A long row of windows doesn't burn white, and the glow stops at the walls inside.
 - Delivery trucks never put a pallet in a house, in a shut yard or across the front of your storage. If there's no room they come
-  back later, and the Yellow Pages says so.
+  back later, and you're told why.
 - Planting and picking by hand are as quick as you can click, and pointing at a crop says who planted it.
 - The ambulance only charges you once a day. Lettuces sell for $10 and tomatoes for $5.
 - Workbenches use all the storage in their building, however far across it is. Outside, they reach twice as far as before. The same
@@ -85,7 +95,7 @@ one you've got.
 - Some travellers come back another day, in the same car, to tell you how it turned out.
 - A picnic table that seats four, a pond with reeds, and string lights between two posts.
 - A kitchen. Make garden salads, salad sandwiches, pumpkin and tomato wraps and fruit cups at a prep table, from what you
-  grow and from bread and wraps you order from Kerr's Fruit & Veg in the Yellow Pages. They go in a fridge nearby.
+  grow and from bread and wraps you order from Kerr's Fruit & Veg in the Delivery app. They go in a fridge nearby.
 - Put a counter out with a menu board beside it, and hungry drivers pull in, line up and order, mostly around breakfast,
   lunch and tea. Take a plate from the fridge, stand behind the counter and press F to serve. They eat at your best seat,
   or by their car. Nobody waits forever, and the food goes off overnight.
@@ -114,9 +124,9 @@ one you've got.
 - Put up a Help Wanted sign, and now and then someone who stops waits by it asking for work. Click them to have a talk, and
   hire them if you like. Two can work here at once.
 - Staff serve at a counter, fetching plates from the fridge, or make whatever's running low on the menu at a prep table,
-  a bit slower than you. They step aside when one of you comes over. Click the sign to change their job, show them where,
-  set their hours, or let them go. They're paid $6 an hour from the shared money at the end of the day, and leave if
-  there isn't enough. The morning card says what wages came to, and how many hungry drivers drove on when it was busy.
+  a bit slower than you. Staff step aside when one of you comes over. In the Business app, change someone's job, show where
+  to work, set the hours, or let someone go. Wages are $6 an hour from the shared money at the end of the day, and staff
+  leave if there isn't enough. The morning card says what wages came to, and how many hungry drivers drove on when it was busy.
 - The morning card says when travellers liked what someone built.
 - A donation box, for visitors who liked their stop. Click it to empty it, and read any notes.
 - A barbecue and a birdbath to build. Press G by a seat to keep it just for us.
@@ -146,12 +156,18 @@ one you've got.
 - When something completely hides you or a friend, it clears around you. Nobody shows through rocks and crates any more.
 - Tibrogargan's rock runs into the trees at its foot instead of stopping dead.
 - The calm dusk song plays right to its end, instead of looping off the beat.
-- Radios. Build one or order one, and set it down anywhere. Press F to turn it on, pick from ten radio stations or the game's
-  own music, and set the volume.
+- Radios. Build one, or order one from Ray's on your phone, and set it down anywhere. Press F to turn it on, pick from ten
+  radio stations or the game's own music, and set the volume.
 - Everyone near a radio hears the same station, though a live one can be a few seconds apart from one computer to the
   next. The game's own music fades out while you can hear a radio that's on.
 - There's a Radio slider in the options.
 - With no internet, a radio plays static.
+- Parking, in the build menu. Lay parking bays and long bays beside the road, and drivers take the smallest free bay that's
+  for them, nearest what they came for, instead of stopping wherever. Customers leave the bays beside a delivery bay free. Long bays keep room for caravans and semis.
+- Click a bay to choose who parks there: anyone, big rigs (long bays only), deliveries or nobody. Delivery trucks use a
+  delivery bay and drop the pallet beside it.
+- Once you have a bay, drivers only stop by the road elsewhere when the bays are full, and never right in front of
+  something you've built. Placing a bay shows which way the car will face, where it pulls in from, and how many can park.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.
 
 ## 0.2.0 (not out yet)

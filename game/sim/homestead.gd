@@ -92,6 +92,7 @@ var making: Making
 var kitchen: Kitchen
 var staff: Staff
 var orders: Orders
+var phone: Phone
 var farming: Farming
 var rescue: Rescue
 
@@ -128,6 +129,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	for build in state.builds.values():
 		if build.get("what") == "wireless":
 			build.merge(RadioDial.fields(build), true)
+	Phone.drop_bad(state)
 	Farming.drop_bad_soil(state)
 	# Visitors don't last past a save.
 	state.visitors_on = {}
@@ -150,6 +152,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	kitchen = Kitchen.new(self)
 	staff = Staff.new(self)
 	orders = Orders.new(self)
+	phone = Phone.new(self)
 	farming = Farming.new(self)
 	rescue = Rescue.new(self)
 
@@ -247,6 +250,18 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("staff", {})[change.name] = change.staff
 		"applicant":
 			to.applicant = change.applicant
+		"sale":
+			# Today's takings so far, for the phone. The host has more in today.
+			var takings: Dictionary = to.get("takings", {})
+			to.takings = {"day": to.day, "paid": (takings.get("paid", 0) if takings.get("day", -1) == to.day else 0) + change.paid}
+		"contact":
+			var book: Dictionary = to.get_or_add("contacts", {}).get_or_add(change.by, {})
+			if change.contact.is_empty():
+				book.erase(change.id)
+			else:
+				book[change.id] = change.contact
+		"phone":
+			to.phone = change.phone
 		"prepping":
 			if change.job.is_empty():
 				to.get_or_add("prepping", {}).erase(change.name)
@@ -408,6 +423,14 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return kitchen.prep(name, args.id, args.dish) if _are(args, {"id": TYPE_INT, "dish": TYPE_STRING}) else NONSENSE
 		"hire":
 			return staff.hire(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"swap_numbers":
+			return phone.swap(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"drop_contact":
+			return phone.drop(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"ring":
+			return phone.ring(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"offer_work":
+			return phone.offer_work(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"let_go":
 			return staff.let_go(name, args.name) if _are(args, {"name": TYPE_STRING}) else NONSENSE
 		"staff_set":
@@ -420,6 +443,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return kitchen.put_plates(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"serve":
 			return kitchen.serve(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"parking":
+			return set_parking(name, args.id, args.parks) if _are(args, {"id": TYPE_INT, "parks": TYPE_STRING}) else NONSENSE
 		"menu":
 			return kitchen.set_menu(name, args.id, args.menu, args.is_open) if _are(args, {"id": TYPE_INT, "menu": TYPE_ARRAY, "is_open": TYPE_BOOL}) else NONSENSE
 		"chat_over":
@@ -573,7 +598,12 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	if is_anywhere and not Plot.box_of(build).corners().all(func(corner): return Plot.is_land(Vector2i(corner.floor()))):
 		return NOT_CLEAR
 	var cells := Plot.cells_of(build)
-	if not cells.all(Plot.is_land):
+	# Bays are the one thing that goes on the roadside strip rather than the land.
+	if Parking.is_bay(what):
+		var why := Parking.why_not_put(build)
+		if why != "":
+			return why
+	elif not cells.all(Plot.is_land):
 		return NOT_CLEAR
 	if Things.BUILDS[what].get("by_road", false) and Plot.area(build).position.y >= Plot.BY_ROAD:
 		return BY_THE_ROAD
@@ -813,6 +843,8 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 		return NONSENSE
 	if [build, to].any(func(one): return Plot.far_from(_spots[name], Plot.area(one)) > BUILD_REACH + REACH_SLACK):
 		return TOO_FAR
+	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
+		return Parking.PARKED_THERE
 	var why := why_not_move(state, id, to, spots_here())
 	if why != "":
 		return why
@@ -861,6 +893,8 @@ func _take_down(name: String, id: int) -> String:
 	var build: Dictionary = state.builds[id]
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
 		return TOO_FAR
+	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
+		return Parking.PARKED_THERE
 	if Things.is_pile(build.what):
 		return _fetch(name, id, 0, Things.STACK)
 	if build.has("slots") and not Bag.is_empty(build.slots):
@@ -1086,6 +1120,17 @@ static func is_clear_to(spot: Vector2, rect: Rect2i, around: Obstacles) -> bool:
 	return [spot.clamp(inside.position, inside.end), Plot.middle(rect)].any(func(to): return Edges.is_clear(spot, to, around.edges))
 
 
+# Who may park in a bay. Anyone who's here can change it, from the bay's panel.
+func set_parking(name: String, id: int, parks: String) -> String:
+	if not state.builds.has(id) or not Parking.is_bay(state.builds[id].what) or not parks in Parking.SETTINGS:
+		return NONSENSE
+	if parks == "big_rigs" and state.builds[id].what != "long_bay":
+		return Parking.LONG_ONLY
+	set_build(id, {"parks": parks})
+	change({"do": "parking", "by": name, "id": id})
+	return ""
+
+
 func set_build(id: int, fields: Dictionary) -> void:
 	var build: Dictionary = state.builds[id].merged(fields, true)
 	var is_gone := Things.is_loose(build.what) and Bag.is_empty(build.slots)
@@ -1183,6 +1228,7 @@ func tick(seconds: float) -> void:
 	traffic.step(seconds)
 	kitchen.step(seconds)
 	staff.step(seconds)
+	phone.step(seconds)
 	rescue.step(seconds)
 	making.step(seconds)
 	# An early night still has the rest of the day to get through, going by fast, so days can't be skipped for free.

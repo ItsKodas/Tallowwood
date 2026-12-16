@@ -49,7 +49,9 @@ const WILD := {"gum": [Color("32483f"), 0.84], "wattle": [Color("4b6147"), 0.7],
 	"bush": [Color("4b6147"), 0.5], "rock": [Paint.STONES[0], 0.3], "boulder": [Paint.STONES[2], 0.7]}
 # By build-menu category.
 const KINDS := {"Storage": Color("c06c43"), "Selling": Color("fbb54a"), "Kitchen": Color("6a92bf"), "Sleeping": Color("8d5bc1"),
-	"Making": Color("e8662c"), "Fences": Color("ded0bb"), "Comforts": Color("cf7a78"), "": Color("b39d8c")}
+	"Making": Color("e8662c"), "Fences": Color("ded0bb"), "Comforts": Color("cf7a78"), "Parking": Color("8a7f74"), "": Color("b39d8c")}
+# A bay's arrow says who it's for. A closed one is hatched over too.
+const PARKS := {"anyone": PlainLook.CREAM, "big_rigs": Color("fbb54a"), "deliveries": Color("6a92bf"), "closed": Color("8a7f74")}
 const INK := PlainLook.DUSK
 const FRONT := PlainLook.CREAM
 # The same pale blue as plans in the world.
@@ -410,6 +412,9 @@ func _draw_build(build: Dictionary, is_plan: bool) -> void:
 		if is_plan:
 			_fill(Rect2(Plot.area(build)), Color(GROUND[build.what].lerp(PLAN, PLAN_SHARE), 0.7))
 		return
+	if Parking.is_bay(build.what):
+		_draw_bay(build, is_plan)
+		return
 	var corners := _corners(build)
 	var color: Color = WATER if build.what == "pond" else KINDS.get(Things.BUILDS[build.what].in, KINDS[""])
 	var line := INK
@@ -427,6 +432,28 @@ func _draw_build(build: Dictionary, is_plan: bool) -> void:
 		draw_line(to_window(edge), to_window(edge + ahead * 0.3), PLAN if is_plan else FRONT, maxf(roundf(tile / 6.0), 2.0))
 	if not is_plan:
 		_draw_picture(build.what, corners)
+
+
+# Its painted lines, where cars stop, with an arrow the way they face.
+func _draw_bay(build: Dictionary, is_plan: bool) -> void:
+	var rect := Parking.drawn_rect(build)
+	var corners := PackedVector2Array()
+	for corner in [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]:
+		corners.append(to_window(corner).round())
+	var color: Color = KINDS["Parking"]
+	var line := INK
+	if is_plan:
+		color = Color(color.lerp(PLAN, PLAN_SHARE), 0.7)
+		line = PLAN
+	draw_colored_polygon(corners, color)
+	if not is_plan and (build.get("left", 0) > 0 or Parking.setting(build) == "closed"):
+		_hatch(corners)
+	draw_polyline(corners + PackedVector2Array([corners[0]]), line, 1.0)
+	var points := PackedVector2Array()
+	for point in SideMarks.arrow_shape(Parking.nose(build)):
+		points.append(to_window(Parking.drawn_middle(build) + point))
+	draw_colored_polygon(points, PLAN if is_plan else PARKS[Parking.setting(build)])
+	draw_polyline(points + PackedVector2Array([points[0]]), INK, 1.0)
 
 
 func _box_of(build: Dictionary) -> Box:
