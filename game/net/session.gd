@@ -239,13 +239,17 @@ func leave() -> void:
 		list.clear()
 
 
-func ask(action: String, args := {}) -> void:
+# False if it couldn't be asked at all, so no answer will come.
+func ask(action: String, args := {}) -> bool:
 	if not is_in():
-		return
+		return false
 	if is_host():
 		answered.emit(action, world.request(me, action, args))
 	elif Messages.fits("request", {"action": action, "args": args}):
 		_link.send([Link.HOST], "request", {"action": action, "args": args})
+	else:
+		return false
+	return true
 
 
 # Where I stand, what's in my hand, and what I'm busy with. Only the latest is sent.

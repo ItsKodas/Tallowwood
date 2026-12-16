@@ -980,8 +980,9 @@ func _carry_move(name: String, from_list: String, from: int, to_list: String, to
 		return NONSENSE
 	if is_top_up:
 		var moved := mini(Bag.stack_of(item) - other.count, a[from].count)
+		# Onto a full stack: nothing to do, so it goes back.
 		if moved <= 0:
-			return ""
+			return NONSENSE
 		b[to] = {"item": item, "count": other.count + moved}
 		Bag.take_from(a, from, moved)
 	else:

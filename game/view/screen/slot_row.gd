@@ -21,7 +21,11 @@ const ICON := 13
 var slots := []:
 	set(value):
 		if slots != value:
+			var is_resized: bool = value.size() != slots.size()
 			slots = value
+			# A bigger backpack, worn while it's open.
+			if is_resized:
+				_fit()
 			queue_redraw()
 # The one in my hand, or -1.
 var chosen := -1:
@@ -111,7 +115,8 @@ func _gui_input(event: InputEvent) -> void:
 			ctrl_clicked.emit(slot)
 		elif slot != -1 and slot == _pressed:
 			clicked.emit(slot, event.button_index == MOUSE_BUTTON_RIGHT)
-		elif slot != -1 and _pressed != -1:
+		# Rows that drag with the mouse move things through that instead.
+		elif slot != -1 and _pressed != -1 and not drag_started.has_connections():
 			dragged.emit(_pressed, slot)
 		_pressed = -1
 	queue_redraw()

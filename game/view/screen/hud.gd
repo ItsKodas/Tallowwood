@@ -7,7 +7,6 @@ extends Control
 signal slot_clicked(slot: int, is_right: bool)
 signal hammer_clicked
 signal pages_pressed
-signal slot_dragged(from: int, to: int)
 signal sleep_pressed
 # The way drawing goes: see Drafting.
 signal shape_picked(shape: String)
@@ -46,7 +45,6 @@ func _init() -> void:
 	bar.keys = range(1, Things.BAR + 1).map(func(number): return str(number))
 	bar.fit_to(Things.BAR)
 	bar.clicked.connect(func(slot, is_right): slot_clicked.emit(slot, is_right))
-	bar.dragged.connect(func(from, to): slot_dragged.emit(from, to))
 	hammer.keys = ["B"]
 	hammer.fit_to(1)
 	hammer.clicked.connect(func(_slot, _is_right): hammer_clicked.emit())

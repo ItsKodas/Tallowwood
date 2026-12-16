@@ -23,7 +23,8 @@ var hud := Hud.new()
 # Stacks being dragged between my hotbar and backpack.
 var drag := SlotDrag.new()
 # A drop the host has said yes to, and its change hasn't come yet.
-var _drop_waits := false
+# Drops and Ctrl + clicks asked of the host and not answered yet. Answers come in the order asked, so the last one is the drop on screen.
+var _drop_asks := 0
 # The picture behind the title screen, and the one behind the opening. null until they're first needed.
 var title: TitleView = null
 var stage: Stage = null
@@ -153,7 +154,6 @@ func _ready() -> void:
 		_sounds.play("boobook", 2.5))
 	hands.opened.connect(open_build)
 	hud.slot_clicked.connect(_on_slot_clicked)
-	hud.slot_dragged.connect(func(from, to): Session.ask("shift", {"from": from, "to": to}))
 	hud.bar.drag_started.connect(func(slot): drag.start("bar", hud.bar, slot))
 	hud.bar.ctrl_clicked.connect(func(slot):
 		if panel is CharacterPanel:
@@ -162,6 +162,7 @@ func _ready() -> void:
 			_on_slot_clicked(slot, false))
 	drag.targets = [{"list": "bar", "row": hud.bar}]
 	drag.dropped.connect(_on_dropped)
+	drag.gave_up.connect(func(): _drop_asks = 0)
 	hud.sleep_pressed.connect(sleep)
 	hud.hammer_clicked.connect(toggle_menu)
 	hud.pages_pressed.connect(toggle_phone)
@@ -361,6 +362,9 @@ func empty() -> void:
 	_radios.stop_all()
 	map.close()
 	close_panel()
+	drag.settle()
+	drag.targets = [{"list": "bar", "row": hud.bar}]
+	_drop_asks = 0
 	close_wheel(false)
 	end_talk()
 	hands.reset()
@@ -395,9 +399,8 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 
 func _on_changed(change: Dictionary) -> void:
 	_land_sounds.hear(change)
-	if _drop_waits and change.do == "person" and change.name == Session.me:
-		_drop_waits = false
-		drag.settle()
+	if drag.waits and change.do == "person" and change.name == Session.me:
+		drag.settle_after_glide()
 	match change.do:
 		"wild":
 			_wild.change(change.cell)
@@ -717,7 +720,7 @@ func toggle_character(sits := true) -> void:
 		if seat != 0:
 			sit_on(seat, false)
 			return
-	if panel == null or panel is BuildMenu or panel is CraftPanel and not sits:
+	if panel == null or panel is BuildMenu or not sits and not panel is CharacterPanel:
 		open_character()
 	else:
 		close_panel()
@@ -749,23 +752,26 @@ func open_crafting() -> void:
 
 # Let go over a slot: the host's asked, and the picture waits there until it says how it went.
 func _on_dropped(from_list: String, from: int, to_list: String, to: int, item: String) -> void:
-	_drop_waits = false
-	if to_list == "back":
-		Session.ask("wear_pack", {"list": from_list, "slot": from, "item": item})
-	else:
-		Session.ask("carry_move", {"from_list": from_list, "from": from, "to_list": to_list, "to": to, "item": item})
+	_drop_asks += 1
+	var is_asked := Session.ask("wear_pack", {"list": from_list, "slot": from, "item": item}) if to_list == "back" else Session.ask("carry_move", {"from_list": from_list, "from": from, "to_list": to_list, "to": to, "item": item})
+	if not is_asked:
+		_drop_asks -= 1
+		drag.refuse()
 
 
 func _hear_drop(action: String, why: String) -> void:
-	if not action in ["carry_move", "wear_pack"] or drag.state == "" or drag.state == "dragging":
+	if not action in ["carry_move", "wear_pack", "carry_send"] or _drop_asks == 0:
+		return
+	_drop_asks -= 1
+	if _drop_asks > 0 or not drag.state in ["gliding", "held"]:
 		return
 	if why != "":
 		drag.refuse()
 	# The host's own changes are already here.
 	elif Session.is_host():
-		drag.settle()
+		drag.settle_after_glide()
 	else:
-		_drop_waits = true
+		drag.wait_for_change()
 
 
 # Ctrl + click on the character screen: the stack flies to the other list.
@@ -774,12 +780,17 @@ func _send_across(list: String, slot: int) -> void:
 	var from: SlotRow = hud.bar if list == "bar" else me.pack_row
 	var to: SlotRow = me.pack_row if list == "bar" else hud.bar
 	var stack: Variant = from.slots[slot]
-	if stack == null:
+	# One picture at a time: the last one goes, and only the newest answer is acted on.
+	if stack == null or drag.state == "dragging":
 		return
+	drag.settle()
 	var lands := Carry.landing(Session.state.people[Session.me], "pack" if list == "bar" else "bar", stack.item)
 	if lands != -1:
-		drag.fly(from.global_rect_of(slot), to.global_rect_of(lands), stack.item)
-	Session.ask("carry_send", {"list": list, "slot": slot, "item": stack.item})
+		drag.send(list, from, slot, to, lands)
+	_drop_asks += 1
+	if not Session.ask("carry_send", {"list": list, "slot": slot, "item": stack.item}):
+		_drop_asks -= 1
+		drag.refuse()
 
 
 # Conversations.
@@ -978,7 +989,7 @@ func _what_now() -> Array:
 		return [{"words": "Click to set it down" if why == "" else why}, {"key": "R"}, {"words": "Turn"}] + _tilts()
 	if panel == null and hands.seat_beside() != 0:
 		var is_ours: bool = state.builds[hands.seat_beside()].get("is_private", false)
-		return [{"key": "E"}, {"words": "Sit down"}, {"key": "G"}, {"words": "Let visitors sit here" if is_ours else "Keep it just for us"}]
+		return [{"key": "E"}, {"words": "Sit down"}, {"key": "I"}, {"words": "Backpack"}, {"key": "G"}, {"words": "Let visitors sit here" if is_ours else "Keep it just for us"}]
 	if panel == null and hands.usable() != 0 and not hands.has_hammer_out:
 		var build: Dictionary = state.builds[hands.usable()]
 		if build.what == "pallet":

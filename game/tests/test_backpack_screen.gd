@@ -116,6 +116,10 @@ func test_ctrl_click_sends_across(t):
 	me.pack_row.ctrl_clicked.emit(0)
 	_tell(land)
 	t.eq(Bag.count(land.state.people[SAM].bar, "gravel"), 3, "from the backpack to the hotbar")
+	t.eq([main.drag.state, main.hud.bar.faded], ["gliding", 2], "flying there, on the host too")
+	main.hud.bar.ctrl_clicked.emit(0)
+	t.eq([Bag.count(land.state.people[SAM].pack, "wood"), main.hud.bar.faded], [12, -1], "a quick second one goes too, and the first picture's gone")
+	await tree.create_timer(SlotDrag.GLIDE * 3.0).timeout
 	main.hud.bar.ctrl_clicked.emit(0)
 	_tell(land)
 	t.eq(Bag.count(land.state.people[SAM].pack, "wood"), 12, "and back")
@@ -135,7 +139,9 @@ func test_dragging_settles_where_it_is_dropped(t):
 	main.drag.let_go(me.pack_row.global_rect_of(5).get_center())
 	_tell(land)
 	t.eq(land.state.people[SAM].pack[5], {"item": "stone", "count": 4}, "the host moved it")
-	t.eq([main.drag.state, main.hud.bar.faded], ["", -1], "and the picture's gone, on the host")
+	t.eq([main.drag.state, main.hud.bar.faded, me.pack_row.faded], ["gliding", -1, 5], "it lands, over the slot that already has it")
+	await tree.create_timer(SlotDrag.GLIDE * 2.0).timeout
+	t.eq([main.drag.state, me.pack_row.faded], ["", -1], "and then it's gone, on the host")
 	main.drag.start("pack", me.pack_row, 5)
 	main.drag.let_go(Vector2(-50.0, -50.0))
 	t.eq(main.drag.state, "gliding", "dropped nowhere, it goes home")
@@ -187,4 +193,119 @@ func test_storage_takes_from_the_backpack(t):
 	main.panel.pack_row.clicked.emit(0, false)
 	_tell(land)
 	t.eq(Bag.count(land.state.builds[id].slots, "gravel"), 3, "clicked in from the backpack")
+	await _end(tree, main, started[2])
+
+
+func test_a_bigger_pack_worn_while_its_open_makes_room(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	main.get_window().size = SMALLEST
+	main.open_character()
+	await _frames(tree, 3)
+	var me: CharacterPanel = main.panel
+	land.set_person(SAM, {"back": "hiking_pack", "pack": land.state.people[SAM].pack + Bag.empty(8)})
+	_tell(land)
+	await _frames(tree, 4)
+	var grid := me.pack_row.get_global_rect()
+	t.eq(me.pack_row.slots.size(), 16, "")
+	for label in me.find_children("*", "PixelLabel", true, false):
+		t.ok(not label.get_global_rect().intersects(grid), "%s is clear of the slots" % label.text)
+	t.ok(Rect2(Vector2.ZERO, Vector2(main.size.x, main.hud.top_of_bar())).encloses(me.get_global_rect()), "and it still fits")
+	t.eq(me.title.text, "Hiking pack 2/16", "")
+	await _end(tree, main, started[2])
+
+
+# As if I'd joined someone else's game: the answer comes first, then the change at the host's next step.
+func _held_on_a_client(main: Main, me: CharacterPanel) -> void:
+	main.drag.start("bar", main.hud.bar, 1)
+	main.drag._glide(me.pack_row.global_rect_of(5).get_center(), "held")
+	main._drop_asks = 1
+	Session.world = null
+	main._hear_drop("carry_move", "")
+
+
+func test_on_a_joined_client_it_waits_for_the_change(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	main.open_character()
+	await _frames(tree, 3)
+	var me: CharacterPanel = main.panel
+	_held_on_a_client(main, me)
+	t.eq([main.drag.state != "", main.drag.waits, main.hud.bar.faded], [true, true, 1], "answered, still held")
+	main.drag.start("pack", me.pack_row, 0)
+	t.eq([main.hud.bar.faded, me.pack_row.faded], [1, -1], "nothing else picked up meanwhile")
+	land.request(SAM, "carry_move", {"from_list": "bar", "from": 1, "to_list": "pack", "to": 5, "item": "stone"})
+	_tell(land)
+	await tree.create_timer(SlotDrag.GLIDE * 2.0).timeout
+	t.eq([main.drag.state, main.drag.waits, main.hud.bar.faded], ["", false, -1], "the change came, so it's gone")
+	main.drag.start("pack", me.pack_row, 0)
+	t.eq(main.drag.state, "dragging", "and the next one's fine")
+	main.drag.settle()
+	_held_on_a_client(main, me)
+	await tree.create_timer(SlotDrag.WAIT + 0.3).timeout
+	t.eq([main.drag.state, main.hud.bar.faded], ["", -1], "no change ever came, and it goes anyway")
+	Session.world = land
+	await _end(tree, main, started[2])
+
+
+func test_onto_a_full_stack_it_goes_home(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var bar: Array = land.state.people[SAM].bar.duplicate(true)
+	bar[2] = {"item": "wood", "count": Bag.stack_of("wood")}
+	land.set_person(SAM, {"bar": bar})
+	_tell(land)
+	await _frames(tree)
+	main.drag.start("bar", main.hud.bar, 0)
+	main.drag.let_go(main.hud.bar.global_rect_of(2).get_center())
+	t.eq([main.drag.state, land.state.people[SAM].bar[0].count], ["gliding", 12], "")
+	await tree.create_timer(SlotDrag.GLIDE * 2.0).timeout
+	t.eq([main.drag.state, main.hud.bar.faded], ["", -1], "")
+	await _end(tree, main, started[2])
+
+
+func test_not_onto_the_spare_slots(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	land.set_person(SAM, {"pack": land.state.people[SAM].pack + Bag.empty(4)})
+	_tell(land)
+	main.open_character()
+	await _frames(tree, 3)
+	var me: CharacterPanel = main.panel
+	main.drag.start("bar", main.hud.bar, 0)
+	t.eq(main.drag.target_at(me.pack_row.global_rect_of(10).get_center()), {}, "past the small backpack's eight")
+	t.eq(main.drag.target_at(me.pack_row.global_rect_of(7).get_center()).get("slot"), 7, "")
+	main.drag.settle()
+	main.empty()
+	t.eq([main.drag.state, main._drop_asks, main.drag.targets.size()], ["", 0, 1], "leaving clears it all")
+	await _end(tree, main, started[2])
+
+
+func test_a_lost_answer_doesnt_jam_it(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	main.open_character()
+	await _frames(tree, 3)
+	var me: CharacterPanel = main.panel
+	main.drag.start("bar", main.hud.bar, 1)
+	main._drop_asks = 1
+	Session.world = null
+	main.drag._glide(me.pack_row.global_rect_of(5).get_center(), "held")
+	main.drag._give_up_later()
+	await tree.create_timer(SlotDrag.GIVE_UP + 0.3).timeout
+	t.eq([main.drag.state, main._drop_asks, main.hud.bar.faded], ["", 0, -1], "")
+	Session.world = land
+	main.drag.start("bar", main.hud.bar, 1)
+	t.eq(main.drag.state, "dragging", "the next one works")
+	main.drag.settle()
 	await _end(tree, main, started[2])

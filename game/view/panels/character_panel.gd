@@ -12,6 +12,8 @@ const COLUMNS := 4
 
 var pack_row := SlotRow.new(COLUMNS)
 var back_slot: WearSlot
+# Which backpack, and how full: so the box beside me and the slots here don't both just say Backpack.
+var title := Chunky.label("", Chunky.TITLE)
 
 var _folks: Folks
 var _me := Portrait.new(Portrait.WHOLE, ME, FIRST_TURN)
@@ -27,9 +29,8 @@ func _init(folks: Folks) -> void:
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var crafting := ChunkyButton.new([{"words": "Crafting"}, {"key": "C"}], func(): crafting_pressed.emit())
 	crafting.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var title := Chunky.label("Backpack", Chunky.TITLE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var hint := Chunky.paragraph("Drag things around. Ctrl + click sends a stack to your hotbar or backpack.", 190.0, Brush.WORDS - 1, Chunky.FAINT)
+	var hint := Chunky.paragraph("Drag things around. Hold Ctrl and click a stack to send it across.", 190.0, Brush.WORDS - 1, Chunky.FAINT)
 	var pack := Chunky.stack([Chunky.row([title, close], 10), pack_row, hint, crafting], 10)
 	super([Chunky.row([_myself(), pack], 16)])
 	refresh()
@@ -51,6 +52,7 @@ func _myself() -> Control:
 		shot.show_look(look)
 		worn.append(WearSlot.new(one[0], null if is_empty else shot.get_texture(), "Work boots" if one[2] == "" else Creator.NAMES[one[2]][look[one[2]]]))
 	back_slot = WearSlot.new("Backpack", null, "")
+	back_slot.cells = Vector2i(29, 29)
 	var out := Chunky.row([Chunky.stack(worn, 6), _me, Chunky.stack([back_slot], 6)], 0)
 	out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	return out
@@ -71,6 +73,11 @@ func refresh() -> void:
 	pack_row.slots = me.get("pack", [])
 	pack_row.usable = Carry.room_in(Carry.copy(me))
 	var back: String = me.get("back", "")
+	if Things.ITEMS.has(back):
+		var used: int = pack_row.slots.size() - pack_row.slots.count(null)
+		var words := "%s %d/%d" % [Things.ITEMS[back].name, used, pack_row.usable]
+		if title.text != words:
+			title.text = words
 	if back != _back and Things.ITEMS.has(back):
 		_back = back
-		back_slot.show_picture(Icons.texture(back), "%s, %d slots. Drag another backpack here to swap" % [Things.ITEMS[back].name, Carry.slots_of(back)])
+		back_slot.show_picture(Icons.texture(back), "%s, %d slots. Drag another backpack here to swap" % [Things.ITEMS[back].name, Carry.slots_of(back)], 2.0)
