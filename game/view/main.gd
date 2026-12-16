@@ -1329,9 +1329,9 @@ func _hear_key(event: InputEventKey) -> void:
 		KEY_Z:
 			sleep()
 		KEY_Q:
-			turn_camera(1)
-		KEY_E:
 			turn_camera(-1)
+		KEY_E:
+			turn_camera(1)
 		KEY_MINUS, KEY_KP_SUBTRACT:
 			screen.zoom(-1)
 		KEY_EQUAL, KEY_KP_ADD:
@@ -1403,7 +1403,7 @@ func _hear_map_mouse(event: InputEventMouseButton) -> void:
 				hands.walk_over()
 
 
-# Quarter turns, 1 for Q. The last picture is held for a moment first, and what's in the way is looked at again.
+# Quarter turns, 1 for E. The last picture is held for a moment first, and what's in the way is looked at again.
 func turn_camera(by: int) -> void:
 	if _is_drawing_land:
 		return

@@ -3,6 +3,10 @@
 Every release of Dusk One, newest first. Everyone playing together needs the same version, and the title screen says which
 one you've got.
 
+## 0.4.1 (not out yet)
+
+- Q and E turn the view the other way round.
+
 ## 0.4.0 (16 December 2026)
 
 - Four new songs for the dusk rush, busier and a little tense: Full House, Air Brakes, Headlights and Rush Hour. The
