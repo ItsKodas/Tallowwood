@@ -901,7 +901,7 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 
 
 static func same_place(one: Dictionary, other: Dictionary) -> bool:
-	return ["cell", "turn", "at", "angle"].all(func(field): return one.get(field) == other.get(field))
+	return ["cell", "turn", "at", "angle", "on", "ledge"].all(func(field): return one.get(field) == other.get(field))
 
 
 # Whoever's in bed or sitting there, if anyone is.
@@ -1430,6 +1430,9 @@ func _grow_overnight() -> void:
 		for cell in Plot.cells(Rect2i(floor, Vector2i.ONE).grow(1)):
 			taken[cell] = true
 	for build in state.builds.values():
+		# Up on a table or a ledge, it's what it's on that keeps the land clear.
+		if Tops.rides(build):
+			continue
 		for mine in Plot.cells_of(build):
 			for cell in Plot.cells(Rect2i(mine, Vector2i.ONE).grow(0 if Things.is_loose(build.what) else GROWS_AWAY_FROM_BUILDS)):
 				taken[cell] = true

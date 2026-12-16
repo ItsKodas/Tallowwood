@@ -295,6 +295,14 @@ func test_old_saves(t):
 	odd.call(103, {"ledge": "W"})
 	odd.call(104, {"ledge": Vector2i(53, 18)})
 	odd.call(105, {"on": on_table})
+	# No at, so it can't be anywhere but the ground.
+	builds[106] = {"what": "wireless", "cell": Vector2i(30, 5), "turn": 0, "left": 0, "on": T}
+	# A table and a ledge both: it keeps its table.
+	saved.state.walls[W3] = {"what": "timber_window", "drew": SAM, "built": SAM}
+	odd.call(107, {"on": T, "ledge": W3})
+	# A ledge holds one, the first.
+	odd.call(108, {"ledge": W})
+	odd.call(109, {"ledge": W3})
 	builds[bench].on = T
 	builds[bench].ledge = W
 	# Since saved, the timber window was walled in.
@@ -304,7 +312,64 @@ func test_old_saves(t):
 	var back := Homestead.new(saved.state, saved.today)
 	var now: Dictionary = back.state.builds
 	t.ok(not Tops.rides(now[ground]) and now[ground].cell == Vector2i(28, 12), "a radio on the ground stays there")
-	for id in [100, 101, 102, 103, 104, 105, on_w2, bench]:
+	for id in [100, 101, 102, 103, 104, 105, 106, on_w2, bench]:
 		t.ok(not Tops.rides(now[id]), "%d is on the ground now" % id)
 	t.eq([now[on_table].on, now[on_window].ledge], [T, W], "the rest keep theirs")
+	t.eq([now[107].get("on"), now[107].has("ledge")], [T, false], "a table and a ledge: the table")
+	t.eq([now[108].has("ledge"), now[109].get("ledge")], [false, W3], "W was taken; W3 is free, since 107 let it go")
 	t.eq(back.state.wanted.keys(), [201], "a planned radio on a top is dropped")
+
+
+# A room with one window and nobody's hands free: the window comes out so they can get out, and its radio is left on the floor
+# inside rather than lost.
+func test_shut_in_with_full_hands(t):
+	begin()
+	var inside := Vector2i(30, 20)
+	piece(Edges.of_cell(inside), "timber_floor")
+	var window := Edges.between(inside + Vector2i.UP, inside)
+	for edge in Edges.around(inside):
+		piece(edge, "timber_window" if edge == window else "timber_wall")
+	land.stand(SAM, Vector2(30.5, 20.5))
+	var radio := on_ledge(window)
+	t.ok(radio != 0, "")
+	t.eq(land.request(SAM, "tune", {"id": radio, "is_on": true, "station": "country", "volume": 8}), "", "")
+	full_hands()
+	land.take_changes()
+	t.eq(land.request(SAM, "take_piece", {"at": window}), "", "")
+	t.ok(not land.state.walls.has(window), "out they get")
+	var now: Dictionary = land.state.builds.get(radio, {})
+	t.eq([now.get("at"), now.has("ledge"), now.get("station"), now.get("volume"), now.get("cell")], [Vector2(30.5, 20.4), false, "country", 8, inside], "on the floor just inside, still tuned")
+	t.eq(bar_count(SAM, "wireless"), 0, "")
+	var news := land.take_changes().filter(func(one): return one.do == "placed")
+	t.eq(news.map(func(one): return one.id), [radio], "")
+
+
+func test_digging_beside_a_ledge(t):
+	begin()
+	var inside := Vector2i(30, 20)
+	piece(Edges.of_cell(inside), "timber_floor")
+	var window := Edges.between(inside, inside + Vector2i.DOWN)
+	piece(window, "timber_window")
+	land.stand(SAM, Vector2(30.5, 22.0))
+	var radio := on_ledge(window)
+	t.ok(radio != 0, "")
+	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
+	give(SAM, {Things.HOE: 1})
+	land._time += 1.0
+	t.eq(land.request(SAM, "tend", {"cell": inside + Vector2i.DOWN, "slot": 0}), "", "it only hangs over the ground")
+	t.ok(land.state.soil.has(inside + Vector2i.DOWN) and land.state.builds.has(radio), "")
+
+
+func test_the_kitchen_still_works(t):
+	var kitchen = load("res://tests/kitchen_land.gd").new()
+	kitchen.kitchen()
+	var on := func(table: int, at: Vector2) -> void:
+		kitchen.land.change({"do": "build", "id": kitchen.land.state.next_id, "build": Tops.riding("wireless", {"on": table, "at": at}, 0).merged({"left": 0}).merged(RadioDial.fields({}))})
+	on.call(kitchen.table, Vector2(21.5, 9.5))
+	on.call(kitchen.counter, Vector2(23.5, 8.5))
+	t.eq(kitchen.land.request(SAM, "prep", {"id": kitchen.table, "dish": "garden_salad"}), "", "the cook still preps")
+	kitchen.land.state.people[SAM].plates = ["garden_salad"]
+	kitchen.land.traffic.add_hungry(["garden_salad"])
+	kitchen.drive(60.0)
+	kitchen.land._spots[SAM] = Dishes.behind(kitchen.land.state.builds[kitchen.counter])
+	t.eq(kitchen.land.request(SAM, "serve", {"id": kitchen.counter}), "", "staff still serve")

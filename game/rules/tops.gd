@@ -97,9 +97,13 @@ static func riders_at(state: Dictionary, edge: Vector2i) -> Array[int]:
 
 
 # For a save: anything that says it's on something that isn't there, or isn't a top or a ledge, is on the ground. Only a
-# radio rides, and it always has at and angle. One that says both keeps its table.
+# radio rides, and it always has at and angle. One that says both keeps its table. A ledge holds one, the first.
 static func drop_bad(state: Dictionary) -> void:
-	for build: Dictionary in state.builds.values():
+	var ledges := {}
+	var ids: Array = state.builds.keys()
+	ids.sort()
+	for id in ids:
+		var build: Dictionary = state.builds[id]
 		if not build.get("what") in RIDERS or not build.has("at"):
 			build.erase("on")
 			build.erase("ledge")
@@ -110,5 +114,7 @@ static func drop_bad(state: Dictionary) -> void:
 				build.erase("on")
 		if build.has("ledge"):
 			var edge: Variant = build.ledge
-			if not edge is Vector2i or not LEDGES.has(state.walls.get(edge, {}).get("what")) or build.has("on"):
+			if not edge is Vector2i or not LEDGES.has(state.walls.get(edge, {}).get("what")) or build.has("on") or ledges.has(edge):
 				build.erase("ledge")
+			else:
+				ledges[edge] = true

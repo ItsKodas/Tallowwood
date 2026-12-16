@@ -10,6 +10,8 @@ const MOST_WANTED := 300
 const MOST_AT_ONCE := 60
 # A door opens to either side, from either end.
 const WAYS := 4
+# How far from the wall a radio off a window ledge is put down, when it can't be carried.
+const INSIDE := 0.4
 # What can be in the way of a build that's only planned, because it can be cleared up before it's started.
 const CAN_WAIT := ["", Homestead.CLEAR_IT, Homestead.PICK_IT_UP, Homestead.SOMEONE_THERE]
 
@@ -336,6 +338,8 @@ func take_down(name: String, at: Vector2i) -> String:
 	var cost: Dictionary = {} if riders.is_empty() else {"wireless": riders.size()}
 	cost.merge(Things.PIECES[piece.what].cost)
 	var back := cost.duplicate()
+	# Radios that don't fit stay, on the floor on this side of where the window was.
+	var set_down: Array[int] = []
 	if not pockets.give(cost):
 		# Someone shut in with their hands full still has to get out, even if it's wasted.
 		if Edges.is_cell(at) or not _is_shut_in(name):
@@ -346,12 +350,29 @@ func take_down(name: String, at: Vector2i) -> String:
 			back[item] -= lost[item]
 			if back[item] == 0:
 				back.erase(item)
+		set_down = riders.slice(riders.size() - lost.get("wireless", 0))
 	for id in riders:
-		land.change({"do": "build", "id": id, "build": null})
+		if id in set_down:
+			_set_down_inside(name, id, at)
+		else:
+			land.change({"do": "build", "id": id, "build": null})
 	land.change({"do": "piece", "at": at, "piece": null})
 	pockets.keep()
 	land.change({"do": "piece_removed", "by": name, "at": at, "gives": back})
 	return ""
+
+
+# A radio off a ledge, put on the ground just inside, on the side of the wall someone is.
+func _set_down_inside(name: String, id: int, edge: Vector2i) -> void:
+	var land := _home()
+	var spot := land.spot_of(name)
+	var middle := Edges.middle(edge)
+	var mine: Vector2 = Edges.sides(edge).map(func(cell): return Vector2(cell) + Vector2.ONE * 0.5).reduce(func(best, one): return one if spot.distance_to(one) < spot.distance_to(best) else best)
+	var radio: Dictionary = land.state.builds[id].duplicate()
+	radio.erase("ledge")
+	radio.merge(Plot.anywhere(radio.what, middle + (mine - middle).normalized() * INSIDE, radio.angle), true)
+	land.change({"do": "build", "id": id, "build": radio})
+	land.change({"do": "placed", "by": name, "id": id})
 
 
 func _is_shut_in(name: String) -> bool:
