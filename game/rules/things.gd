@@ -15,6 +15,9 @@ const HOE := "hoe"
 const HAMMER := "hammer"
 const STACK := 20
 const BAR := 9
+# What you can wear on your back, smallest first. Everyone starts with the first. slots is how many it holds.
+const PACKS := ["small_pack", "day_pack", "hiking_pack"]
+const STARTING_PACK := "small_pack"
 
 # on_sign is what the highway reads. price is for one. one is what a single one's called, where leaving off the s won't do.
 # bulk is how many times fewer of them anyone buys at once.
@@ -33,6 +36,9 @@ const ITEMS := {
 	"glass": {"name": "Glass", "one": "pane of glass"},
 	"wireless": {"name": "Radio", "stack": 1},
 	"hoe": {"name": "Hoe"},
+	"small_pack": {"name": "Small backpack", "stack": 1, "slots": 8},
+	"day_pack": {"name": "Day pack", "stack": 1, "slots": 12},
+	"hiking_pack": {"name": "Hiking pack", "stack": 1, "slots": 16},
 	"radish_seeds": {"name": "Radish seeds"},
 	"lettuce_seeds": {"name": "Lettuce seeds"},
 	"tomato_seeds": {"name": "Tomato seeds"},
@@ -58,7 +64,7 @@ const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins"
 const GOODS := GATHERED + PRODUCE
 const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops"]
 # What can go in storage.
-const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", HOE] + SEEDS + ["loaves", "wraps"]
+const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", HOE] + SEEDS + ["loaves", "wraps"] + PACKS
 
 # What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
 # plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.

@@ -46,7 +46,8 @@ const BEHIND_WALL := "There's a wall in the way."
 const FROM_FRONT := "You can only use that from the front."
 # Until there's storage, one stack of each, so there's always room for the wood a crate takes.
 const ONE_STACK := "That's all you can carry of that for now. Build a crate to keep it in."
-const NO_ROOM := "No room in your hotbar. Put some things in storage."
+const NO_ROOM := "No room in your hotbar or backpack. Put some things in storage."
+const NO_ROOM_YET := "No room in your hotbar or backpack. Build a crate to keep things in."
 const NOT_CLEAR := "Something's in the way."
 const PICK_IT_UP := "Pick up what's on the ground there first."
 const CLEAR_IT := "Clear the land there first."
@@ -68,6 +69,9 @@ const NOTHING_TO_STORE := "Nothing to put in."
 const EMPTY_BOX := "Nothing in it yet."
 const KEEP_TOOLS := "Tools stay with you."
 const NOTHING_MATCHES := "You aren't carrying anything that's already in there."
+const NO_ROOM_THERE := "There's no room for it there."
+const WONT_FIT := "Your things won't fit in a smaller pack."
+const LISTS := ["bar", "pack"]
 
 # Shared with everyone: {number, day, hour, money, wild: {cell: what}, dents: {cell: hits}, builds: {id: build}, next_id,
 # people: {name: {look, bar, sore_until, asleep, bed, here}}, report, keeps: {item: how many to hold back from drivers}}.
@@ -145,6 +149,9 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	for build in state.builds.values():
 		if Things.BUILDS.has(build.what) and Things.is_stockpile(build.what) and not build.has("is_private"):
 			build.is_private = true
+	# Everyone from before backpacks gets one.
+	for person in state.people.values():
+		Carry.fill_in(person)
 	today = so_far
 	_luck.randomize()
 	traffic = Traffic.new(self)
@@ -328,6 +335,7 @@ func arrive(name: String, look: Dictionary) -> void:
 	# They may be back before it was known that they'd gone, while they were out cold.
 	rescue.forget(name)
 	var person: Dictionary = state.people.get(name, {"bar": Bag.starting_bar(), "sore_until": 0.0}).duplicate(true)
+	Carry.fill_in(person)
 	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "out": {}, "here": true}, true)
 	var was_here: bool = state.people.get(name, {}).get("here", false)
 	change({"do": "person", "name": name, "person": person})
@@ -372,6 +380,20 @@ func set_person(name: String, fields: Dictionary) -> void:
 	change({"do": "person", "name": name, "person": state.people[name].merged(fields, true)})
 
 
+# What someone carries, from a working copy made by Carry.copy.
+func set_carried(name: String, carried: Dictionary) -> void:
+	set_person(name, {"bar": carried.bar, "pack": carried.pack})
+
+
+func carried(name: String) -> Dictionary:
+	return Carry.copy(state.people[name])
+
+
+# Before anyone's built storage, there's nowhere to put things down.
+func no_room() -> String:
+	return NO_ROOM if has_storage(state) else NO_ROOM_YET
+
+
 static func swing_seconds(person: Dictionary, hour: float) -> float:
 	return SORE_SWING_SECONDS if hour < person.sore_until else SWING_SECONDS
 
@@ -408,8 +430,14 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return _take_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"shift":
 			return _shift(name, args.from, args.to) if _are(args, {"from": TYPE_INT, "to": TYPE_INT}) else NONSENSE
+		"carry_move":
+			return _carry_move(name, args.from_list, args.from, args.to_list, args.to, args.item) if _are(args, {"from_list": TYPE_STRING, "from": TYPE_INT, "to_list": TYPE_STRING, "to": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
+		"carry_send":
+			return _carry_send(name, args.list, args.slot, args.item) if _are(args, {"list": TYPE_STRING, "slot": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
+		"wear_pack":
+			return _wear_pack(name, args.list, args.slot, args.item) if _are(args, {"list": TYPE_STRING, "slot": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
 		"store":
-			return _store(name, args.id, args.slot, args.many) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
+			return _store(name, args.id, args.slot, args.many, str(args.get("list", "bar"))) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
 		"fetch":
 			return _fetch(name, args.id, args.slot, args.many) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
 		"drop":
@@ -562,18 +590,18 @@ func _hit(name: String, cell: Vector2i, is_first: bool) -> String:
 		change({"do": "dent", "cell": cell, "hits": hits})
 		change({"do": "hit", "by": name, "cell": cell, "what": what, "is_last": false, "is_first": is_first, "gives": {}})
 		return ""
-	var bar: Array = state.people[name].bar.duplicate(true)
-	if not Bag.fits(bar, kind.gives):
-		return NO_ROOM
+	var bar := carried(name)
+	if not Carry.fits(bar, kind.gives):
+		return no_room()
 	# Things that only give sticks stop at half, because every tree gives some too.
 	var most := Things.STACK if kind.gives.keys() != ["sticks"] else Things.STACK / 2
-	if not has_storage(state) and kind.gives.keys().any(func(item): return Bag.count(bar, item) + kind.gives[item] > most):
+	if not has_storage(state) and kind.gives.keys().any(func(item): return Carry.count(bar, item) + kind.gives[item] > most):
 		return ONE_STACK
 	for item in kind.gives:
-		Bag.put(bar, item, kind.gives[item])
+		Carry.put(bar, item, kind.gives[item])
 		today.gathered[item] = today.gathered.get(item, 0) + kind.gives[item]
 	change({"do": "wild", "cell": cell, "what": kind.get("leaves", "")})
-	set_person(name, {"bar": bar})
+	set_carried(name, bar)
 	change({"do": "hit", "by": name, "cell": cell, "what": what, "is_last": true, "is_first": is_first, "gives": kind.gives})
 	return ""
 
@@ -751,7 +779,7 @@ static func _buildings_in(in_state: Dictionary) -> Array:
 # How many someone has to build with: their hotbar's, and what's in the storage they can use.
 static func has_of(in_state: Dictionary, name: String, spot: Vector2, item: String, is_bench := false) -> int:
 	return storage_for(in_state, spot, is_bench).reduce(
-		func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), Bag.count(in_state.people[name].bar, item))
+		func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), Carry.count(in_state.people[name], item))
 
 
 static func can_afford(in_state: Dictionary, name: String, spot: Vector2, what: String) -> bool:
@@ -918,7 +946,7 @@ func _take_down(name: String, id: int) -> String:
 		cost[item] = cost.get(item, 0) + inside[item]
 	var pockets := Pockets.new(self, name, id)
 	if not pockets.give(cost):
-		return NO_ROOM
+		return no_room()
 	making.forget(id)
 	change({"do": "build", "id": id, "build": null})
 	pockets.keep()
@@ -938,6 +966,77 @@ func _shift(name: String, from: int, to: int) -> String:
 	return ""
 
 
+# The stack in a slot of what someone carries, if it's what they saw there. Counts aren't checked, because gathering keeps
+# topping stacks up.
+static func _is_there(carry: Dictionary, list: String, slot: int, item: String) -> bool:
+	return list in LISTS and slot >= 0 and slot < carry[list].size() and carry[list][slot] != null and carry[list][slot].item == item
+
+
+# Swaps two slots, in the hotbar or backpack, or tops up the second if they hold the same thing.
+func _carry_move(name: String, from_list: String, from: int, to_list: String, to: int, item: String) -> String:
+	var carry := carried(name)
+	if not _is_there(carry, from_list, from, item) or not to_list in LISTS or to < 0 or to >= carry[to_list].size():
+		return NONSENSE
+	var ends := {"bar": carry.bar.size(), "pack": Carry.room_in(carry)}
+	var a: Array = carry[from_list]
+	var b: Array = carry[to_list]
+	if from_list == to_list and from == to:
+		return ""
+	var other: Variant = b[to]
+	var is_top_up: bool = other != null and other.item == item
+	# Slots past the backpack can only be emptied.
+	if to >= ends[to_list] or from >= ends[from_list] and other != null and not is_top_up:
+		return NONSENSE
+	if is_top_up:
+		var moved := mini(Bag.stack_of(item) - other.count, a[from].count)
+		# Onto a full stack: nothing to do, so it goes back.
+		if moved <= 0:
+			return NONSENSE
+		b[to] = {"item": item, "count": other.count + moved}
+		Bag.take_from(a, from, moved)
+	else:
+		b[to] = a[from]
+		a[from] = other
+	set_carried(name, carry)
+	return ""
+
+
+# From the hotbar to the backpack, or back: onto stacks of the same thing, then empty slots. What doesn't fit stays.
+func _carry_send(name: String, list: String, slot: int, item: String) -> String:
+	var carry := carried(name)
+	if not _is_there(carry, list, slot, item):
+		return NONSENSE
+	var many: int = carry[list][slot].count
+	var moved := many - Carry.put_in(carry, "pack" if list == "bar" else "bar", item, many)
+	if moved == 0:
+		return NO_ROOM_THERE
+	Bag.take_from(carry[list], slot, moved)
+	set_carried(name, carry)
+	return ""
+
+
+# Puts on a backpack from a slot, and the old one goes where it came from. What's inside stays, packed into the first
+# slots if the new one's smaller.
+func _wear_pack(name: String, list: String, slot: int, item: String) -> String:
+	var carry := carried(name)
+	if not item in Things.PACKS or not _is_there(carry, list, slot, item) or carry[list][slot].count != 1:
+		return NONSENSE
+	carry[list][slot] = {"item": carry.back, "count": 1}
+	var size := Carry.slots_of(item)
+	var pack: Array = carry.pack
+	var filled := range(pack.size()).filter(func(i): return pack[i] != null)
+	if filled.size() > size:
+		return WONT_FIT
+	if filled.is_empty() or filled.max() < size:
+		pack = pack.slice(0, maxi(size, 0))
+	else:
+		pack = filled.map(func(i): return pack[i])
+	while pack.size() < size:
+		pack.append(null)
+	set_person(name, {"bar": carry.bar, "pack": pack, "back": item})
+	return ""
+
+
 func _why_not_storage(name: String, id: int) -> String:
 	if not state.builds.has(id) or not state.builds[id].has("slots") or state.builds[id].left > 0:
 		return GONE
@@ -949,11 +1048,14 @@ static func takes(what: String, item: String) -> bool:
 	return item in Things.BUILDS[what].get("only", Things.STORABLE)
 
 
-func _store(name: String, id: int, slot: int, many: int) -> String:
+func _store(name: String, id: int, slot: int, many: int, list := "bar") -> String:
 	var why := _why_not_storage(name, id)
 	if why != "":
 		return why
-	var bar: Array = state.people[name].bar.duplicate(true)
+	if not list in ["bar", "pack"]:
+		return NONSENSE
+	var carry := carried(name)
+	var bar: Array = carry[list]
 	if slot < 0 or slot >= bar.size() or bar[slot] == null or many < 1:
 		return NONSENSE
 	var build: Dictionary = state.builds[id]
@@ -963,7 +1065,7 @@ func _store(name: String, id: int, slot: int, many: int) -> String:
 	if Bag.pour_like(bar, slot, slots, many) == 0:
 		return FULL
 	set_build(id, {"slots": slots})
-	set_person(name, {"bar": bar})
+	set_carried(name, carry)
 	return ""
 
 
@@ -981,13 +1083,13 @@ func _fetch(name: String, id: int, slot: int, many: int) -> String:
 		slot = slots.find_custom(func(one): return one != null)
 	if slot < 0 or slot >= slots.size() or slots[slot] == null or many < 1:
 		return GONE
-	var bar: Array = state.people[name].bar.duplicate(true)
-	if Bag.pour_like(slots, slot, bar, many) == 0:
-		return NO_ROOM
+	var bar := carried(name)
+	if Carry.pour_like_in(slots, slot, bar, many) == 0:
+		return no_room()
 	if Things.is_loose(state.builds[id].what):
 		change({"do": "placed", "by": name, "id": id})
 	set_build(id, {"slots": slots})
-	set_person(name, {"bar": bar})
+	set_carried(name, bar)
 	return ""
 
 
@@ -1018,20 +1120,27 @@ func _store_all(name: String, id: int, only_matching: bool) -> String:
 	if why != "":
 		return why
 	var build: Dictionary = state.builds[id]
-	var bar: Array = state.people[name].bar.duplicate(true)
+	var carry := carried(name)
 	var slots: Array = build.slots.duplicate(true)
-	# Not what they're working with.
-	var goes_in := range(bar.size()).filter(func(i): return bar[i] != null and not Things.is_a_tool(bar[i].item) and takes(build.what, bar[i].item) and (not only_matching or Things.is_stockpile(build.what) or Bag.count(build.slots, bar[i].item) > 0))
-	if goes_in.is_empty():
-		return NOTHING_MATCHES if only_matching and not Things.is_stockpile(build.what) else NOTHING_TO_STORE
+	var found := false
 	var moved := 0
-	for i in goes_in:
-		moved += Bag.pour(bar, i, slots, bar[i].count)
+	for bar in [carry.bar, carry.pack]:
+		var goes_in := range(bar.size()).filter(func(i): return bar[i] != null and not stays_on_you(bar[i].item) and takes(build.what, bar[i].item) and (not only_matching or Things.is_stockpile(build.what) or Bag.count(build.slots, bar[i].item) > 0))
+		found = found or not goes_in.is_empty()
+		for i in goes_in:
+			moved += Bag.pour(bar, i, slots, bar[i].count)
+	if not found:
+		return NOTHING_MATCHES if only_matching and not Things.is_stockpile(build.what) else NOTHING_TO_STORE
 	if moved == 0:
 		return FULL
 	set_build(id, {"slots": slots})
-	set_person(name, {"bar": bar})
+	set_carried(name, carry)
 	return ""
+
+
+# What "Put everything in" and the overnight tidy-up leave with someone: what they're working with, and backpacks.
+static func stays_on_you(item: String) -> bool:
+	return Things.is_a_tool(item) or item in Things.PACKS
 
 
 func _paint(name: String, id: int, sells: Array) -> String:
@@ -1365,22 +1474,24 @@ func _look_after_the_absent() -> Array:
 		var person: Dictionary = state.people[name]
 		if person.here:
 			continue
-		var bar: Array = person.bar.duplicate(true)
+		var carry := carried(name)
 		for id in state.builds:
 			var build: Dictionary = state.builds[id]
 			if not build.has("slots") or build.left > 0 or Things.is_loose(build.what):
 				continue
 			var slots: Array = build.slots.duplicate(true)
-			for i in bar.size():
-				if bar[i] != null and not Things.is_a_tool(bar[i].item) and takes(build.what, bar[i].item):
-					Bag.pour(bar, i, slots, bar[i].count)
+			for bar in [carry.bar, carry.pack]:
+				for i in bar.size():
+					if bar[i] != null and not stays_on_you(bar[i].item) and takes(build.what, bar[i].item):
+						Bag.pour(bar, i, slots, bar[i].count)
 			if slots != build.slots:
 				set_build(id, {"slots": slots})
 		var were_making := making.store_for(name)
-		if bar != person.bar or were_making:
+		var has_changed: bool = carry.bar != person.bar or carry.pack != person.pack
+		if has_changed or were_making:
 			out.append(name)
-		if bar != person.bar or person.sore_until > 0.0:
-			set_person(name, {"bar": bar, "sore_until": 0.0})
+		if has_changed or person.sore_until > 0.0:
+			set_person(name, {"bar": carry.bar, "pack": carry.pack, "sore_until": 0.0})
 	return out
 
 

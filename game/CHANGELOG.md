@@ -5,6 +5,13 @@ one you've got.
 
 ## 0.3.0 (not out yet)
 
+- A backpack. What doesn't fit in your hotbar goes in it, so chopping, picking and taking from storage keep going.
+  Crafting and building use what's in it too, and "Put everything in" empties it into storage. Everyone starts with a
+  small one, and Col's Camping & Disposals in the phone sells bigger ones. Drag a new one onto your Backpack slot to swap.
+- E shows your character and backpack, in the middle of the screen. Drag things between your backpack and hotbar, and
+  they follow the mouse and settle where you drop them. Ctrl + click sends a stack straight across.
+- C opens crafting on its own, by hand or at a workbench beside you. E still sits you down beside a bench, and I always
+  shows your character.
 - A phone. P opens it on whichever app you had last. Order seeds, plants, timber or stone from the Delivery app, and a truck
   brings it on a pallet to the side of the road. It's one fee for the whole pallet, and more for express. The shop answers
   when you order.

@@ -20,6 +20,11 @@ var screen := PixelScreen.new()
 var folks := Folks.new()
 var hands: Hands
 var hud := Hud.new()
+# Stacks being dragged between my hotbar and backpack.
+var drag := SlotDrag.new()
+# A drop the host has said yes to, and its change hasn't come yet.
+# Drops and Ctrl + clicks asked of the host and not answered yet. Answers come in the order asked, so the last one is the drop on screen.
+var _drop_asks := 0
 # The picture behind the title screen, and the one behind the opening. null until they're first needed.
 var title: TitleView = null
 var stage: Stage = null
@@ -136,14 +141,16 @@ func _ready() -> void:
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + _wild.shapes_on(cells)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _radios, _music_button, around, loading, FullScreen.new(), _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _radios, _music_button, around, drag, loading, FullScreen.new(), _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
 	screen.turn_to(_wanted_turn)
 	Session.joined.connect(_on_joined)
 	Session.changed.connect(_on_changed)
-	Session.answered.connect(func(_action, why): hands.hear_answer(why))
+	Session.answered.connect(func(action, why):
+		_hear_drop(action, why)
+		hands.hear_answer(why))
 	Session.player_moved.connect(folks.hear)
 	Session.traffic_moved.connect(_highway.hear)
 	folks.vehicles = _highway.in_the_way
@@ -156,7 +163,15 @@ func _ready() -> void:
 		_sounds.play("boobook", 2.5))
 	hands.opened.connect(open_build)
 	hud.slot_clicked.connect(_on_slot_clicked)
-	hud.slot_dragged.connect(func(from, to): Session.ask("shift", {"from": from, "to": to}))
+	hud.bar.drag_started.connect(func(slot): drag.start("bar", hud.bar, slot))
+	hud.bar.ctrl_clicked.connect(func(slot):
+		if panel is CharacterPanel:
+			_send_across("bar", slot)
+		else:
+			_on_slot_clicked(slot, false))
+	drag.targets = [{"list": "bar", "row": hud.bar}]
+	drag.dropped.connect(_on_dropped)
+	drag.gave_up.connect(func(): _drop_asks = 0)
 	hud.sleep_pressed.connect(sleep)
 	hud.hammer_clicked.connect(toggle_menu)
 	hud.pages_pressed.connect(toggle_phone)
@@ -365,6 +380,9 @@ func empty() -> void:
 	_radios.stop_all()
 	map.close()
 	close_panel()
+	drag.settle()
+	drag.targets = [{"list": "bar", "row": hud.bar}]
+	_drop_asks = 0
 	close_wheel(false)
 	end_talk()
 	hands.reset()
@@ -401,6 +419,8 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 
 func _on_changed(change: Dictionary) -> void:
 	_land_sounds.hear(change)
+	if drag.waits and change.do == "person" and change.name == Session.me:
+		drag.settle_after_glide()
 	match change.do:
 		"wild":
 			_wild.change(change.cell)
@@ -716,24 +736,84 @@ func toggle_menu() -> void:
 		open_menu()
 
 
-func toggle_crafting() -> void:
-	if (panel == null or panel is BuildMenu) and hands.mode == "" and not folks.is_seated():
+# E: sits me down beside a seat, and otherwise shows me and my backpack. With something open, it closes it.
+func toggle_character(sits := true) -> void:
+	if sits and (panel == null or panel is BuildMenu) and hands.mode == "" and not folks.is_seated():
 		var seat := hands.seat_beside()
 		if seat != 0:
 			sit_on(seat, false)
 			return
-	if panel == null or panel is BuildMenu:
-		open_crafting()
+	if panel == null or panel is BuildMenu or not sits and not panel is CharacterPanel:
+		open_character()
 	else:
 		close_panel()
+
+
+func open_character() -> void:
+	hands.stop()
+	var me := CharacterPanel.new(folks)
+	me.crafting_pressed.connect(open_crafting)
+	me.pack_row.drag_started.connect(func(slot): drag.start("pack", me.pack_row, slot))
+	me.pack_row.ctrl_clicked.connect(func(slot): _send_across("pack", slot))
+	_open(me)
+	drag.targets = [{"list": "bar", "row": hud.bar}, {"list": "pack", "row": me.pack_row}, {"list": "back", "slot": me.back_slot}]
+
+
+# C, or the button on the character screen.
+func toggle_crafting() -> void:
+	if panel is CraftPanel:
+		close_panel()
+	else:
+		open_crafting()
 
 
 # What I can make here: by hand, and at a workbench if I'm beside one.
 func open_crafting() -> void:
 	hands.stop()
-	var crafting := CraftPanel.new(folks, hands)
-	crafting.tool_pressed.connect(open_menu)
-	_open(crafting)
+	_open(CraftPanel.new(folks, hands))
+
+
+# Let go over a slot: the host's asked, and the picture waits there until it says how it went.
+func _on_dropped(from_list: String, from: int, to_list: String, to: int, item: String) -> void:
+	_drop_asks += 1
+	var is_asked := Session.ask("wear_pack", {"list": from_list, "slot": from, "item": item}) if to_list == "back" else Session.ask("carry_move", {"from_list": from_list, "from": from, "to_list": to_list, "to": to, "item": item})
+	if not is_asked:
+		_drop_asks -= 1
+		drag.refuse()
+
+
+func _hear_drop(action: String, why: String) -> void:
+	if not action in ["carry_move", "wear_pack", "carry_send"] or _drop_asks == 0:
+		return
+	_drop_asks -= 1
+	if _drop_asks > 0 or not drag.state in ["gliding", "held"]:
+		return
+	if why != "":
+		drag.refuse()
+	# The host's own changes are already here.
+	elif Session.is_host():
+		drag.settle_after_glide()
+	else:
+		drag.wait_for_change()
+
+
+# Ctrl + click on the character screen: the stack flies to the other list.
+func _send_across(list: String, slot: int) -> void:
+	var me := panel as CharacterPanel
+	var from: SlotRow = hud.bar if list == "bar" else me.pack_row
+	var to: SlotRow = me.pack_row if list == "bar" else hud.bar
+	var stack: Variant = from.slots[slot]
+	# One picture at a time: the last one goes, and only the newest answer is acted on.
+	if stack == null or drag.state == "dragging":
+		return
+	drag.settle()
+	var lands := Carry.landing(Session.state.people[Session.me], "pack" if list == "bar" else "bar", stack.item)
+	if lands != -1:
+		drag.send(list, from, slot, to, lands)
+	_drop_asks += 1
+	if not Session.ask("carry_send", {"list": list, "slot": slot, "item": stack.item}):
+		_drop_asks -= 1
+		drag.refuse()
 
 
 # Conversations.
@@ -835,6 +915,9 @@ func _open(with: ChunkyPanel) -> void:
 
 
 func close_panel() -> void:
+	if panel is CharacterPanel:
+		drag.settle()
+		drag.targets = [{"list": "bar", "row": hud.bar}]
 	if panel != null:
 		_sounds.play("store_close" if panel is StoragePanel else "shut")
 		panel.queue_free()
@@ -854,6 +937,8 @@ func _place_panel() -> void:
 	hud.make_way(panel.size.x + Hud.GAP if panel is BuildMenu else 0.0)
 	if panel is BuildMenu:
 		panel.position = Vector2(Hud.MARGIN, maxf(roundf((room.y - panel.tallest()) / 2.0), Hud.MARGIN))
+		return
+	if panel is CharacterPanel:
 		return
 	# Always from the same place, and it only grows downwards, so what's under the mouse never moves.
 	if panel is CraftPanel or panel is RoofPanel:
@@ -880,7 +965,7 @@ func _what_now() -> Array:
 		var asleep := here.filter(func(name): return state.people[name].asleep).size()
 		return [{"words": "%d of %d asleep" % [asleep, here.size()] if here.size() > 1 else "Good night"}, {"key": "Z"}, {"words": "Get up"}]
 	if folks.is_seated() and hands.mode == "" and panel == null and not map.visible:
-		return [{"words": "Walk to get up"}, {"key": "E"}, {"words": "Craft"}]
+		return [{"words": "Walk to get up"}, {"key": "C"}, {"words": "Craft"}]
 	if hands.mode == Hands.TAKING_DOWN:
 		return [{"words": "Click what to take down. You get everything back."}, {"key": "X"}, {"words": "Stop"}]
 	if hands.mode == Hands.DRAWING:
@@ -927,7 +1012,7 @@ func _what_now() -> Array:
 		return [{"words": "Click to set it down" if why == "" else why}, {"key": "R"}, {"words": "Turn"}] + _tilts()
 	if panel == null and hands.seat_beside() != 0:
 		var is_ours: bool = state.builds[hands.seat_beside()].get("is_private", false)
-		return [{"key": "E"}, {"words": "Sit down"}, {"key": "G"}, {"words": "Let visitors sit here" if is_ours else "Keep it just for us"}]
+		return [{"key": "E"}, {"words": "Sit down"}, {"key": "I"}, {"words": "Backpack"}, {"key": "G"}, {"words": "Let visitors sit here" if is_ours else "Keep it just for us"}]
 	if panel == null and hands.usable() != 0 and not hands.has_hammer_out:
 		var build: Dictionary = state.builds[hands.usable()]
 		if build.what == "pallet":
@@ -1113,10 +1198,13 @@ func _hear_key(event: InputEventKey) -> void:
 		return
 	match event.physical_keycode:
 		KEY_E:
-			# What's right beside me comes first. F always does the roof.
-			var is_beside := hands.bench_beside() != 0 or hands.seat_beside() != 0
-			if is_beside and not panel is RoofPanel or not _toggle_roofs():
-				toggle_crafting()
+			# A seat right beside me comes first. F always does the roof.
+			if hands.seat_beside() != 0 and not panel is RoofPanel or not _toggle_roofs():
+				toggle_character()
+		KEY_C:
+			toggle_crafting()
+		KEY_I:
+			toggle_character(false)
 		KEY_F:
 			if panel is StoragePanel:
 				panel.press_f()

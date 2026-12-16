@@ -185,7 +185,7 @@ func stop(name: String, id: int, at: int, item: String) -> String:
 	while lots > 0 and not pockets.give(_times(Things.RECIPES[item].takes, lots), id != 0):
 		lots -= 1
 	if lots == 0:
-		return Homestead.NO_ROOM
+		return _home().no_room()
 	work.jobs[at].many -= lots
 	var is_gone: bool = work.jobs[at].many == 0
 	if is_gone:
@@ -209,7 +209,7 @@ func collect(name: String, id: int) -> String:
 	var pockets := _pockets(name, id)
 	var over := pockets.give_what_fits(work.ready)
 	if over == work.ready:
-		return Homestead.NO_ROOM
+		return _home().no_room()
 	work.ready = over
 	pockets.keep()
 	_put(_who(name, id), work)
@@ -273,13 +273,13 @@ func forget(who: Variant) -> void:
 # Someone's leaving, so they take back what they were making things out of. If there's no room, it waits until they're back.
 func put_away(name: String) -> void:
 	var goods := inside(name)
-	var bar: Array = _home().state.people[name].bar.duplicate(true)
-	if goods.is_empty() or not Bag.fits(bar, goods):
+	var bar := _home().carried(name)
+	if goods.is_empty() or not Carry.fits(bar, goods):
 		return
 	for item in goods:
-		Bag.put(bar, item, goods[item])
+		Carry.put(bar, item, goods[item])
 	forget(name)
-	_home().set_person(name, {"bar": bar})
+	_home().set_carried(name, bar)
 
 
 # They're still away when the day ends, so what they were making things out of goes into storage for everyone, where there's room.
@@ -363,10 +363,10 @@ func _hand_over(name: String, who: Variant, item: String, many: int) -> int:
 		return many
 	if not land.has_spot(name) or land.spot_of(name).distance_to(Plot.middle_of(land.state.builds[who])) > Homestead.USES_STORAGE_WITHIN:
 		return many
-	var bar: Array = land.state.people[name].bar.duplicate(true)
-	var left := Bag.put(bar, item, many)
+	var bar := land.carried(name)
+	var left := Carry.put(bar, item, many)
 	if left != many:
-		land.set_person(name, {"bar": bar})
+		land.set_carried(name, bar)
 	return left
 
 
