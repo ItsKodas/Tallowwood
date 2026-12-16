@@ -34,8 +34,10 @@ func raise(what: String, at: Vector2i) -> void:
 	land.change({"do": "piece", "at": at, "piece": {"what": what, "drew": SAM, "built": SAM}})
 
 
+# Hands full: the hotbar and the backpack.
 func fill_bar(name: String) -> void:
 	land.set_person(name, {"bar": range(Things.BAR).map(func(_i): return {"item": "flowers", "count": Things.STACK})})
+	fill_pack(name)
 
 
 func test_planning_is_free(t):

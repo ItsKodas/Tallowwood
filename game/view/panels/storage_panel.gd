@@ -44,7 +44,7 @@ func _init(build_id: int) -> void:
 	var put_all := ChunkyButton.new([{"words": "Put everything in"}], func(): Session.ask("store_all", {"id": id}))
 	var stack := Bag.stack_of(_heap)
 	var take_one := ChunkyButton.new([{"words": "Take %d" % stack}], _take.bind(stack))
-	var take_lots := ChunkyButton.new([{"words": "Take all you can"}], _take.bind(most_in(Things.BAR, _heap)))
+	var take_lots := ChunkyButton.new([{"words": "Take all you can"}], _take.bind(most_in(Things.BAR + Carry.room_in(Session.state.people[Session.me]), _heap)))
 	var shown: Control = _slots
 	var hint := PALLET_HINT if _is_pallet else HINT
 	var buttons := [put_matching, put_all]
@@ -93,7 +93,7 @@ func press_f() -> void:
 # As much as I've room for.
 func take_all() -> void:
 	var full := range(_slots.slots.size()).filter(func(i): return _slots.slots[i] != null)
-	var fits := full.filter(func(i): return Bag.room_for(Session.my_bar(), _slots.slots[i].item) > 0)
+	var fits := full.filter(func(i): return Carry.room_for(Session.state.people[Session.me], _slots.slots[i].item) > 0)
 	# If nothing fits, asking for one of them says why.
 	for i in full.slice(0, 1) if fits.is_empty() else fits:
 		var item: String = _slots.slots[i].item

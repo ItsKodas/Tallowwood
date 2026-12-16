@@ -87,10 +87,11 @@ func test_a_full_hotbar_leaves_it_standing(t):
 	start()
 	clear_land()
 	give(SAM, {"stone": 20 * 5, "wood": 17})
+	fill_pack(SAM)
 	grow(Vector2i(22, 5), "gum")
 	for i in Things.WILD.gum.hits - 1:
 		swing(SAM, 0, [Vector2i(22, 5)])
-	t.eq(swing(SAM, 0, [Vector2i(22, 5)]), Homestead.NO_ROOM, "no room for the sticks")
+	t.eq(swing(SAM, 0, [Vector2i(22, 5)]), Homestead.NO_ROOM_YET, "no room for the sticks")
 	t.ok(land.state.wild.has(Vector2i(22, 5)), "so it stays")
 	t.eq(bar_count(SAM, "wood"), 17, "and none of it was taken")
 

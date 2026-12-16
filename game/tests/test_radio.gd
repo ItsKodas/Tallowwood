@@ -123,6 +123,7 @@ func test_take_down_with_full_hands(t):
 	begin()
 	var id: int = put()
 	land.set_person(SAM, {"bar": range(Things.BAR).map(func(_i): return {"item": "flowers", "count": Things.STACK})})
+	fill_pack(SAM)
 	t.eq(land.request(SAM, "take_down", {"id": id}), Homestead.NO_ROOM, "")
 	t.eq(land.state.builds.has(id), true, "the radio stays")
 	var crate: int = on_a_crate()

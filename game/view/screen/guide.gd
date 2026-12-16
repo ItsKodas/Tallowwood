@@ -92,7 +92,7 @@ static func _short_of(state: Dictionary) -> String:
 static func _everything(state: Dictionary) -> Array:
 	var out := []
 	for person in state.people.values():
-		out.append_array(person.bar)
+		out.append_array(person.bar + person.get("pack", []))
 	for build in state.builds.values():
 		if build.has("slots"):
 			out.append_array(build.slots)

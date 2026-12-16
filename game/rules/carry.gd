@@ -1,0 +1,106 @@
+class_name Carry
+extends RefCounted
+
+# What someone carries: their hotbar, then the backpack they're wearing. Everything that gives someone goods, takes them or
+# counts them goes through here, so the two always work the same way. person is someone, or a working copy with bar, pack and
+# back. What changes goods changes person.bar and person.pack in place. Nothing here ever loses or makes goods.
+
+
+static func slots_of(back: String) -> int:
+	return Things.ITEMS.get(back, {}).get("slots", 0)
+
+
+# For someone from an older save, or new. A backpack longer than it should be is kept as it is, so nothing in it is lost.
+static func fill_in(person: Dictionary) -> void:
+	if not person.get("back") is String or not person.back in Things.PACKS:
+		person.back = Things.STARTING_PACK
+	if not person.get("pack") is Array:
+		person.pack = []
+	while person.pack.size() < slots_of(person.back):
+		person.pack.append(null)
+
+
+# The backpack slots that can be filled. Any past them can only be emptied.
+static func room_in(person: Dictionary) -> int:
+	return mini(slots_of(person.back), person.pack.size())
+
+
+# How many more of something would go in.
+static func room_for(person: Dictionary, item: String) -> int:
+	return Bag.room_for(person.bar, item) + Bag.room_for(person.pack.slice(0, room_in(person)), item)
+
+
+static func everything(person: Dictionary) -> Array:
+	return person.bar + person.get("pack", [])
+
+
+static func count(person: Dictionary, item: String) -> int:
+	return Bag.count(everything(person), item)
+
+
+# First onto stacks of the same thing, in the hotbar and then the backpack. Then into empty hotbar slots, then empty backpack
+# slots. Gives back how many didn't fit.
+static func put(person: Dictionary, item: String, many: int) -> int:
+	return _put_in_rows([person.bar, person.pack], [person.bar.size(), room_in(person)], item, many)
+
+
+# Only into one of them: "bar" or "pack".
+static func put_in(person: Dictionary, list: String, item: String, many: int) -> int:
+	return _put_in_rows([person[list]], [person.bar.size() if list == "bar" else room_in(person)], item, many)
+
+
+# ends is how many slots of each row can be filled.
+static func _put_in_rows(rows: Array, ends: Array, item: String, many: int) -> int:
+	for wants_started in [true, false]:
+		for r in rows.size():
+			var slots: Array = rows[r]
+			for i in ends[r]:
+				if many <= 0:
+					return 0
+				if (slots[i] != null) != wants_started or (wants_started and slots[i].item != item):
+					continue
+				var already: int = slots[i].count if wants_started else 0
+				var moved := mini(Bag.stack_of(item) - already, many)
+				if moved > 0:
+					slots[i] = {"item": item, "count": already + moved}
+					many -= moved
+	return many
+
+
+# True if all of goods, {item: count}, fits at once.
+static func fits(person: Dictionary, goods: Dictionary) -> bool:
+	var trial := copy(person)
+	for item in goods:
+		if put(trial, item, goods[item]) > 0:
+			return false
+	return true
+
+
+# From the backpack first, so what's in hand goes last. Says how many it got.
+static func take(person: Dictionary, item: String, many: int) -> int:
+	var taken := Bag.take(person.pack, item, many)
+	return taken + Bag.take(person.bar, item, many - taken)
+
+
+# Moves up to this many from a slot of storage into what someone carries, and says how many went.
+static func pour_in(from: Array, slot: int, person: Dictionary, many: int) -> int:
+	var wanted := mini(from[slot].count, many)
+	var moved := wanted - put(person, from[slot].item, wanted)
+	if moved > 0:
+		Bag.take_from(from, slot, moved)
+	return moved
+
+
+# The same, then from other stacks of the same thing until there are enough.
+static func pour_like_in(from: Array, slot: int, person: Dictionary, many: int) -> int:
+	var item: String = from[slot].item
+	var out := pour_in(from, slot, person, many)
+	for i in from.size():
+		if out < many and from[i] != null and from[i].item == item:
+			out += pour_in(from, i, person, many - out)
+	return out
+
+
+# A copy that's safe to change, for working out a request before it's kept. Without a backpack, nothing goes in one.
+static func copy(person: Dictionary) -> Dictionary:
+	return {"bar": person.bar.duplicate(true), "pack": person.get("pack", []).duplicate(true), "back": person.get("back", "")}

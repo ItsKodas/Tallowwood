@@ -53,7 +53,8 @@ static func why_not_till(state: Dictionary, cell: Vector2i) -> String:
 # slot is what's in their hand. meant is what they saw that they'd be doing, in case somebody else has been there since.
 func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 	var land := _home()
-	var bar: Array = land.state.people[name].bar.duplicate(true)
+	var carry := land.carried(name)
+	var bar: Array = carry.bar
 	if slot < 0 or slot >= bar.size():
 		return Homestead.NONSENSE
 	var off := _why_not_at(name, cell)
@@ -80,14 +81,14 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 		"pick":
 			what = land.state.soil[cell].what
 			gives = {what: Things.CROPS[what].gives}
-			if not Bag.fits(bar, gives):
-				return Homestead.NO_ROOM
-			Bag.put(bar, what, gives[what])
+			if not Carry.fits(carry, gives):
+				return land.no_room()
+			Carry.put(carry, what, gives[what])
 			land.today.gathered[what] = land.today.gathered.get(what, 0) + gives[what]
 			soil = Garden.picked(land.state.soil[cell], land.state.day)
 	land.change({"do": "soil", "cell": cell, "soil": soil})
 	if not does in DIGS:
-		land.set_person(name, {"bar": bar})
+		land.set_carried(name, carry)
 	land.change({"do": "tended", "by": name, "cell": cell, "does": does, "what": what, "gives": gives})
 	return ""
 

@@ -273,13 +273,13 @@ func forget(who: Variant) -> void:
 # Someone's leaving, so they take back what they were making things out of. If there's no room, it waits until they're back.
 func put_away(name: String) -> void:
 	var goods := inside(name)
-	var bar: Array = _home().state.people[name].bar.duplicate(true)
-	if goods.is_empty() or not Bag.fits(bar, goods):
+	var bar := _home().carried(name)
+	if goods.is_empty() or not Carry.fits(bar, goods):
 		return
 	for item in goods:
-		Bag.put(bar, item, goods[item])
+		Carry.put(bar, item, goods[item])
 	forget(name)
-	_home().set_person(name, {"bar": bar})
+	_home().set_carried(name, bar)
 
 
 # They're still away when the day ends, so what they were making things out of goes into storage for everyone, where there's room.
@@ -363,10 +363,10 @@ func _hand_over(name: String, who: Variant, item: String, many: int) -> int:
 		return many
 	if not land.has_spot(name) or land.spot_of(name).distance_to(Plot.middle_of(land.state.builds[who])) > Homestead.USES_STORAGE_WITHIN:
 		return many
-	var bar: Array = land.state.people[name].bar.duplicate(true)
-	var left := Bag.put(bar, item, many)
+	var bar := land.carried(name)
+	var left := Carry.put(bar, item, many)
 	if left != many:
-		land.set_person(name, {"bar": bar})
+		land.set_carried(name, bar)
 	return left
 
 

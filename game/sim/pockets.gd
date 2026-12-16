@@ -1,12 +1,13 @@
 class_name Pockets
 extends RefCounted
 
-# Everything someone has to use: their hotbar, then the storage they can use, nearest first. It's a working copy, so nothing
+# Everything someone has to use: what they carry, then the storage they can use, nearest first. It's a working copy, so nothing
 # happens until keep(), and taking or giving either all works or changes nothing.
 
 var _land: Homestead
 var _name: String
-var _bar: Array
+# What they carry, a working copy made by Carry.copy, or empty for staff.
+var _bar: Dictionary
 # {id: slots}, in order.
 var _stores := {}
 
@@ -16,28 +17,28 @@ func _init(land: Homestead, name: String, without := 0, spot: Variant = null) ->
 	_land = land
 	_name = name
 	# Staff have no hotbar.
-	_bar = land.state.people[name].bar.duplicate(true) if land.state.people.has(name) else []
+	_bar = Carry.copy(land.state.people[name] if land.state.people.has(name) else {"bar": []})
 	for id in Homestead.storage_for(land.state, land.spot_of(name) if spot == null else spot, spot != null):
 		if id != without:
 			_stores[id] = land.state.builds[id].slots.duplicate(true)
 
 
 func count(item: String) -> int:
-	return _stores.values().reduce(func(sum, slots): return sum + Bag.count(slots, item), Bag.count(_bar, item))
+	return _stores.values().reduce(func(sum, slots): return sum + Bag.count(slots, item), Carry.count(_bar, item))
 
 
 func take(goods: Dictionary) -> bool:
 	if not goods.keys().all(func(item): return count(item) >= goods[item]):
 		return false
 	for item in goods:
-		var owed: int = goods[item] - Bag.take(_bar, item, goods[item])
+		var owed: int = goods[item] - Carry.take(_bar, item, goods[item])
 		for slots in _stores.values():
 			owed -= Bag.take(slots, item, owed)
 	return true
 
 
 func give(goods: Dictionary, storage_first := false) -> bool:
-	var bar := _bar.duplicate(true)
+	var bar := Carry.copy(_bar)
 	var stores := _stores.duplicate(true)
 	if give_what_fits(goods, storage_first).is_empty():
 		return true
@@ -50,12 +51,12 @@ func give(goods: Dictionary, storage_first := false) -> bool:
 func give_what_fits(goods: Dictionary, storage_first := false) -> Dictionary:
 	var over := {}
 	for item in goods:
-		var left: int = goods[item] if storage_first else Bag.put(_bar, item, goods[item])
+		var left: int = goods[item] if storage_first else Carry.put(_bar, item, goods[item])
 		for id in _stores:
 			if left > 0 and not Things.is_loose(_land.state.builds[id].what) and Homestead.takes(_land.state.builds[id].what, item):
 				left = Bag.put(_stores[id], item, left)
 		if left > 0 and storage_first:
-			left = Bag.put(_bar, item, left)
+			left = Carry.put(_bar, item, left)
 		if left > 0:
 			over[item] = left
 	return over
@@ -69,8 +70,8 @@ func reach_everywhere() -> void:
 
 
 func keep() -> void:
-	if _land.state.people.has(_name) and _bar != _land.state.people[_name].bar:
-		_land.set_person(_name, {"bar": _bar})
+	if _land.state.people.has(_name) and (_bar.bar != _land.state.people[_name].bar or _bar.pack != _land.state.people[_name].pack):
+		_land.set_carried(_name, _bar)
 	for id in _stores:
 		if _stores[id] != _land.state.builds[id].slots:
 			_land.set_build(id, {"slots": _stores[id]})
