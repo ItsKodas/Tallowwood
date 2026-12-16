@@ -52,6 +52,7 @@ void fragment() {
 	if (rain <= 0.0) {
 		discard;
 	}
-	ALBEDO = RAIN;
+	// The same color as when it was laid over the finished picture: 3D colors are made lighter on the way out.
+	ALBEDO = pow(RAIN, vec3(2.2));
 	ALPHA = rain;
 }

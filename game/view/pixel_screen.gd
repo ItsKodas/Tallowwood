@@ -34,7 +34,7 @@ var _walls_picture := TextureRect.new()
 
 var _camera := Camera3D.new()
 # Rain, over everything else in the world, and lightning. Both are under the finish, so they're in the game's few colors too.
-var _rain := _outline()
+var _rain := _over_all(preload("res://view/rainfall.gdshader"), Material.RENDER_PRIORITY_MAX)
 var _flash := ColorRect.new()
 var _finish := ColorRect.new()
 var _each_unit := 20.0
@@ -52,9 +52,8 @@ func _init() -> void:
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_camera.far = FAR
 	world.add_child(_camera)
-	_camera.add_child(_outline())
-	_rain.material_override.shader = preload("res://view/rainfall.gdshader")
-	_rain.material_override.render_priority = Material.RENDER_PRIORITY_MAX
+	# Before anything see-through, so fire and lamplight glow over the lines.
+	_camera.add_child(_over_all(preload("res://view/outline.gdshader"), Material.RENDER_PRIORITY_MIN))
 	_rain.visible = false
 	_camera.add_child(_rain)
 	_walls.own_world_3d = true
@@ -198,13 +197,13 @@ func _window_scale() -> float:
 	return get_viewport_rect().size.y / get_window().size.y
 
 
-func _outline() -> MeshInstance3D:
+# Covers the whole picture, in front of the camera. priority says when it's drawn, among everything else that's see-through.
+func _over_all(shader: Shader, priority: int) -> MeshInstance3D:
 	var out := MeshInstance3D.new()
 	out.mesh = QuadMesh.new()
 	var material := ShaderMaterial.new()
-	material.shader = preload("res://view/outline.gdshader")
-	# Before anything see-through, so fire and lamplight glow over the lines.
-	material.render_priority = Material.RENDER_PRIORITY_MIN
+	material.shader = shader
+	material.render_priority = priority
 	out.material_override = material
 	out.extra_cull_margin = 16384.0
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

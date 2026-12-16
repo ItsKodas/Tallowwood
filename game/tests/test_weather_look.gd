@@ -235,6 +235,8 @@ func test_rain_kept_off_the_room(t):
 	var paint: ShaderMaterial = screen._rain.material_override
 	t.eq([paint.get_shader_parameter("room"), paint.get_shader_parameter("shut")], [room, 0.6], "")
 	t.eq(paint.shader, preload("res://view/rainfall.gdshader"), "")
+	t.ok(screen._rain.get_parent() == screen._camera and paint.render_priority == Material.RENDER_PRIORITY_MAX, "over everything in the world, so it can see what's under it")
+	t.ok(screen._flash.get_index() < screen._finish.get_index() and screen._flash.get_parent() == screen._finish.get_parent(), "lightning's under the finish")
 	t.ok(not screen._rain.visible, "dry")
 	screen.rain(0.4, 1.0)
 	t.ok(screen._rain.visible and paint.get_shader_parameter("strength") == 0.4, "raining")
