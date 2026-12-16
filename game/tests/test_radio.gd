@@ -53,7 +53,10 @@ func test_songs(t):
 	var by_name := names.duplicate()
 	by_name.sort()
 	t.eq(names, by_name, "in the order of their names")
-	t.eq([RadioDial.song_name(Music.NIGHT), RadioDial.song_name("2am-truck-stop"), RadioDial.song_name("nope")], ["Night", "2am truck stop", ""], "")
+	var titles := names.duplicate()
+	for name in titles:
+		t.ok(name != "" and titles.count(name) == 1 and name.length() <= 12, "short and its own: %s" % name)
+	t.eq([RadioDial.song_name(Music.NIGHT), RadioDial.song_name("2am-truck-stop"), RadioDial.song_name("nope")], ["Night Shift", "Small Hours", ""], "")
 
 
 func skip(id: int, track: Variant, who := SAM, station := "game") -> String:

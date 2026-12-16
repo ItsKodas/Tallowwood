@@ -40,7 +40,7 @@ func _init(cell: Vector2i, houses: Houses, has: Callable) -> void:
 	_turn.pressed.connect(turn_it)
 	_put_on.pressed.connect(func(): Session.ask("roof", {"at": at}.merged(_look)))
 	_take_off.pressed.connect(func(): Session.ask("unroof", {"at": at}))
-	var close := ChunkyButton.new([{"words": "Close"}, {"key": "E"}], func(): closed.emit())
+	var close := ChunkyButton.new([{"words": "Close"}, {"key": "Esc"}], func(): closed.emit())
 	var rows := [Chunky.row(designs.slice(0, 2)), Chunky.row(designs.slice(2)), Chunky.row(_covers.values())]
 	_choices = rows + [_turn, _cost, _put_on]
 	super([Chunky.label("Choose a roof", Chunky.TITLE), rows[0], rows[1], _about, rows[2], _turn, _cost, Chunky.row([_put_on, close]), _take_off])

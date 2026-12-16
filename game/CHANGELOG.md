@@ -3,10 +3,10 @@
 Every release of Dusk One, newest first. Everyone playing together needs the same version, and the title screen says which
 one you've got.
 
-## 0.3.1 (not out yet)
+## 0.4.0 (16 December 2026)
 
-- Four new songs for the dusk rush, busier and a little tense: Crowded truck stop, Trucks pulling in, Headlights at dusk
-  and Busy roadhouse at dusk. The two bouncy old ones are gone.
+- Four new songs for the dusk rush, busier and a little tense: Full House, Air Brakes, Headlights and Rush Hour. The
+  two bouncy old ones are gone.
 - On the game's own music, skip back and forth through the songs on a radio with < and >. Everyone near it hears the
   song you picked.
 - Radios sound rougher up close, like a little radio in a box. They're easier to place by ear, and much more muffled
@@ -21,6 +21,9 @@ one you've got.
 - Two more console commands for the host: time sets the clock for everyone (time dusk, time 9, time 1 for 1 am), and
   give puts things in your bag (give planks 50, or give planks for a stack). Sunbeams through doors and windows are softer,
   and fade away when you look from the sun's side, where they used to glare.
+- New keys: Tab opens your backpack (I still does), F sits you on a bench as well as using things, and Q and E
+  turn the view in place of the arrow keys. Hold N to see names. Panels close with Esc.
+- Every song has a short name on the radio, such as Open Road, Smoko, Storm Front and Rush Hour.
 - A service bell, in the build menu's Kitchen tab, for 2 planks. Put it on the ground, a table, a crate or a window ledge
   and it works like a counter: customers queue at its front and you serve from behind it. In a window it faces out, so the
   queue's outside. It rings when someone's waiting.

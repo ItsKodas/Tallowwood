@@ -63,21 +63,31 @@ func _frames(tree: SceneTree, many := 2) -> void:
 		await tree.process_frame
 
 
-func test_e_c_and_i(t):
+func test_tab_c_i_q_and_e(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var started: Array = await _start(tree)
 	var main: Main = started[1]
-	_key(main, KEY_E)
+	_key(main, KEY_TAB)
 	await _frames(tree)
-	t.ok(main.panel is CharacterPanel, "E shows me")
+	t.ok(main.panel is CharacterPanel, "Tab shows me")
 	var room := Vector2(main.size.x, main.hud.top_of_bar())
 	t.ok(main.panel.get_rect().get_center().distance_to(room / 2.0) <= 2.0, "in the middle: %s in %s" % [main.panel.get_rect(), room])
 	_key(main, KEY_C)
 	await _frames(tree)
 	t.ok(main.panel is CraftPanel, "C crafts")
-	_key(main, KEY_E)
+	_key(main, KEY_TAB)
 	await _frames(tree)
-	t.eq(main.panel, null, "E closes it")
+	t.ok(main.panel is CharacterPanel, "Tab goes back to me")
+	_key(main, KEY_TAB)
+	await _frames(tree)
+	t.eq(main.panel, null, "and Tab again closes it")
+	var turn := Iso.turn
+	_key(main, KEY_E)
+	await tree.create_timer(1.5).timeout
+	t.ok(Iso.turn != turn and main.panel == null, "E turns the view")
+	_key(main, KEY_Q)
+	await tree.create_timer(1.5).timeout
+	t.eq(Iso.turn, turn, "and Q turns it back")
 	_key(main, KEY_I)
 	await _frames(tree)
 	t.ok(main.panel is CharacterPanel, "and I shows me")
@@ -308,4 +318,20 @@ func test_a_lost_answer_doesnt_jam_it(t):
 	main.drag.start("bar", main.hud.bar, 1)
 	t.eq(main.drag.state, "dragging", "the next one works")
 	main.drag.settle()
+	await _end(tree, main, started[2])
+
+
+func test_f_sits_on_a_bench_beside_me(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": Plot.anywhere("bench", Plot.START + Vector2(0.9, 0.0), 0).merged({"left": 0})})
+	await _frames(tree)
+	t.eq(main.hands.seat_beside(), id, "beside me")
+	t.eq(main._what_now().slice(0, 4), [{"key": "F"}, {"words": "Sit down"}, {"key": "Tab"}, {"words": "Backpack"}], "the hint says so")
+	_key(main, KEY_F)
+	await _frames(tree, 4)
+	t.eq(land.state.people[SAM].get("seat", {}).get("id", 0), id, "F sits me down")
 	await _end(tree, main, started[2])
