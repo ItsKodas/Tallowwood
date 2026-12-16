@@ -2,7 +2,8 @@ class_name Obstacles
 extends RefCounted
 
 # What nobody can walk through: whole tiles, the walls between them, and things that aren't lined up with the tiles. Doors
-# open, so they're only here for helping people through.
+# open, so they're only here for helping people through. What grows is in the way of a whole tile for travellers and
+# staff, but people only bump into its body. See WildBody.
 
 var cells := {}
 var edges := {}
@@ -15,6 +16,8 @@ var covered := {}
 var shut := {}
 # The tiles with a path built on them, which people would rather walk along.
 var paths := {}
+# {cell: what} for the trees, rocks and the rest that grow on their own tiles and keep travellers and staff off them.
+var grown := {}
 
 
 # What each box keeps people out of, kept because it's slow to work out and they hardly ever move.
@@ -48,7 +51,7 @@ static func _keeps_out_of(box: Box) -> Array:
 
 
 func is_taken(cell: Vector2i) -> bool:
-	return cells.has(cell) or covered.has(cell)
+	return cells.has(cell) or covered.has(cell) or grown.has(cell)
 
 
 # Whether someone can go from one tile to one beside it, across a corner too. Across a corner, both ways round it have to be
@@ -63,7 +66,40 @@ func is_open_any(from: Vector2i, to: Vector2i) -> bool:
 
 # Whether someone can go straight from one tile to the next.
 func is_open(from: Vector2i, to: Vector2i) -> bool:
-	if cells.has(to):
+	if cells.has(to) or grown.has(to):
 		return false
 	var edge := Edges.between(from, to)
 	return not edges.has(edge) and not shut.has(edge)
+
+
+# [Box, round] for each thing that's grown near a spot that someone could bump into from there.
+func bodies_near(spot: Vector2) -> Array:
+	var out := []
+	if grown.is_empty():
+		return out
+	var home := Vector2i(spot.floor())
+	for x in range(home.x - 1, home.x + 2):
+		for y in range(home.y - 1, home.y + 2):
+			var cell := Vector2i(x, y)
+			if grown.has(cell):
+				var body := WildBody.of(cell, grown[cell])
+				if not body.is_empty():
+					out.append(body)
+	return out
+
+
+# How much of their speed someone has left, pushing through a bush or not.
+func slowing(spot: Vector2) -> float:
+	var out := 1.0
+	if grown.is_empty():
+		return out
+	var home := Vector2i(spot.floor())
+	for x in range(home.x - 1, home.x + 2):
+		for y in range(home.y - 1, home.y + 2):
+			var cell := Vector2i(x, y)
+			var slows: float = Things.WILD.get(grown.get(cell, ""), {}).get("slows", 1.0)
+			if slows < out:
+				var placed := WildBody.placed(cell, grown[cell])
+				if spot.distance_to(placed.foot) < WildBody.SLOW_REACH * placed.size:
+					out = slows
+	return out

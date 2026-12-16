@@ -448,3 +448,22 @@ func test_plans_from_anywhere(t):
 	t.eq(land.state.wanted.values().map(func(one): return [one.what, one.cell, one.by]), [["bench", Vector2i(40, 30), SAM]], "it's planned")
 	give(SAM, Things.BUILDS.bench.cost)
 	t.eq(land.request(SAM, "place", {"what": "bench", "cell": Vector2i(40, 27), "turn": 0}), Homestead.TOO_FAR, "but not built from there")
+
+
+func test_holding_f_carries_on_close_by_but_not_through_walls(t):
+	begin()
+	land.stand(SAM, Vector2(22.5, 4.5))
+	var crate := 70
+	var far := 71
+	for each in [[crate, Vector2i(27, 4)], [far, Vector2i(34, 4)]]:
+		land.change({"do": "build", "id": each[0], "build": {"what": "crate", "cell": each[1], "turn": 0, "left": 0, "slots": [{"item": "wood", "count": 1}, null, null, null]}})
+	give(SAM, {"wood": 5})
+	t.eq(land.request(SAM, "store_matching", {"id": crate}), Homestead.TOO_FAR, "out of reach to start with")
+	t.eq(land.request(SAM, "store_matching_near", {"id": far}), Homestead.TOO_FAR, "too far to carry on to")
+	var between := Edges.between(Vector2i(24, 4), Vector2i(25, 4))
+	raise("timber_wall", between)
+	t.eq(land.request(SAM, "store_matching_near", {"id": crate}), Homestead.TOO_FAR, "not through a wall")
+	raise("door", between)
+	t.eq(land.request(SAM, "store_matching_near", {"id": crate}), "", "through a door")
+	t.eq(Bag.count(land.state.builds[crate].slots, "wood"), 6, "")
+	t.eq(land.request(SAM, "store_matching_near", {"id": crate}), Homestead.NOTHING_MATCHES, "and only what matches")

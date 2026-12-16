@@ -1596,6 +1596,7 @@ func _around_moving() -> Obstacles:
 	var out := Obstacles.new()
 	out.edges = all.edges
 	out.covered = all.covered
+	out.grown = all.grown
 	out.cells = all.cells.duplicate()
 	for cell in Plot.cells(Plot.area(Session.state.builds[moving])):
 		out.cells.erase(cell)
