@@ -41,14 +41,16 @@ const ECHO_DAMPING := 0.5
 const ECHO_WET := 0.4
 const ECHO_DRY := 0.75
 const ECHO_PREDELAY_MSEC := 90.0
+# A radio straight out to one side is this much quieter in the far ear (dB): a slight sense of which way it is.
+const EAR_GAP_DB := 3.0
+# Nearer than this (tiles), a radio is on top of me and sounds centred.
+const ON_TOP := 0.05
 
 # The static's sound, made once.
 static var _hiss: AudioStreamWAV = null
 
 # Makes a station's stream from its key. Tests give fake sources here, so nothing goes on the network.
 var make_stream: Callable = func(key: String) -> StationStream: return StationStream.new(RadioSources.for_station(key))
-# Where a place is on the screen, for left and right. Main says.
-var on_screen := Callable()
 # My Radio slider, and the music that fades down while a radio is loud and plays on radios tuned to Game music.
 var volume: RadioVolume
 var music: Music
@@ -156,6 +158,35 @@ static func loudness(far: float, reach: float) -> float:
 # How far off a radio sounds: 0 (clear) out to CLEAR_UNTIL of its reach, 1 (all distant) at the edge, smooth between.
 static func distance_mix(far: float, reach: float) -> float:
 	return smoothstep(RadioDial.CLEAR_UNTIL * reach, reach, far)
+
+
+# Which side of me a radio is on, from -1 (straight out to my left) to 1 (straight out to my right), right being the
+# camera's right as it's turned. Straight ahead, behind, or on top of me is 0.
+static func side_of(ears: Vector2, at: Vector2, right: Vector2) -> float:
+	var off := at - ears
+	if off.length() < ON_TOP:
+		return 0.0
+	return clampf(off.normalized().dot(right.normalized()), -1.0, 1.0)
+
+
+# The (left, right) gains Godot gives a 2D player at side * spread() of the screen's width off its middle, with
+# panning_strength 1: pan = offset * 2d_panning_strength * 0.5, left 0.5 - pan, right 0.5 + pan. (Measured in Godot 4.8,
+# with a steady tone on a captured bus: it matches to the fourth place.)
+static func ears(side: float) -> Vector2:
+	var pan := clampf(side, -1.0, 1.0) * spread() * _panning() * 0.5
+	return Vector2(0.5 - pan, 0.5 + pan)
+
+
+# How far off the screen's middle, as a share of its width, puts the far ear EAR_GAP_DB down for a radio straight out to
+# one side.
+static func spread() -> float:
+	var k := db_to_linear(-EAR_GAP_DB)
+	return 0.5 * (1.0 - k) / (1.0 + k) / (_panning() * 0.5)
+
+
+static func _panning() -> float:
+	var strength: float = ProjectSettings.get_setting("audio/general/2d_panning_strength", 0.5)
+	return maxf(strength, 0.01)
 
 
 # How much of a radio goes to the clear player (x) and the far one (y), so it's as loud all the way across.
@@ -300,7 +331,8 @@ static func _is_radio(build: Dictionary) -> bool:
 	return build.get("what", "") == "wireless" and left <= 0
 
 
-# Every radio that's on and loud enough to hear: {"id", "station", "loud", "mix", "at"}, mix being its distance_mix.
+# Every radio that's on and loud enough to hear: {"id", "station", "loud", "mix", "side"}, mix being its distance_mix
+# and side its side_of me.
 func _heard(ears: Vector2) -> Array:
 	var out := []
 	var personal := volume.level()
@@ -317,7 +349,7 @@ func _heard(ears: Vector2) -> Array:
 		var reach := RadioDial.reach(knob)
 		var loud := loudness(far, reach) * knob / float(RadioDial.MOST_VOLUME) * personal
 		if is_on and loud > 0.0:
-			out.append({"id": id, "station": tune.station, "loud": loud, "mix": distance_mix(far, reach), "at": at})
+			out.append({"id": id, "station": tune.station, "loud": loud, "mix": distance_mix(far, reach), "side": side_of(ears, at, Iso.right())})
 	return out
 
 
@@ -395,7 +427,7 @@ func _keep_players(heard: Array) -> void:
 		var key: String = one.station
 		var loud: float = one.loud
 		var mix: float = one.mix
-		var at: Vector2 = one.at
+		var side: float = one.side
 		if not _players.has(id):
 			_players[id] = _new_heard()
 		var radio: Heard = _players[id]
@@ -418,7 +450,7 @@ func _keep_players(heard: Array) -> void:
 			_detach(radio)
 			crackles = true
 		for player: AudioStreamPlayer2D in [radio.sound, radio.far, radio.crackle]:
-			_place(player, at)
+			_place(player, side)
 		var share := clear_and_far(mix)
 		radio.sound.volume_db = Volume.to_db(loud * share.x)
 		radio.far.volume_db = Volume.to_db(loud * share.y)
@@ -541,16 +573,15 @@ func _player(bus: String) -> AudioStreamPlayer2D:
 	out.bus = bus
 	out.max_distance = 100000.0
 	out.attenuation = 0.0
-	out.panning_strength = 0.7
+	out.panning_strength = 1.0
 	add_child(out)
 	return out
 
 
-# Left or right, as Sounds places things.
-func _place(player: AudioStreamPlayer2D, at: Vector2) -> void:
-	var middle := get_viewport().get_visible_rect().size / 2.0
-	var spot: Vector2 = on_screen.call(Vector3(at.x, 0.0, at.y)) if on_screen.is_valid() else middle
-	player.position = Vector2(clampf(spot.x, -middle.x, middle.x * 3.0), middle.y)
+# Left or right of the screen's middle by which side of me it's on, gently: see ears.
+func _place(player: AudioStreamPlayer2D, side: float) -> void:
+	var screen := get_viewport().get_visible_rect().size
+	player.position = Vector2(screen.x / 2.0 + side * spread() * screen.x, screen.y / 2.0)
 
 
 # Soft hiss that swells and fades, with the odd crackle, going round and round.

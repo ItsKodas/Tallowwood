@@ -393,6 +393,48 @@ func test_two_players_per_radio(t):
 	_finish(radios, made, was)
 
 
+func test_side_of(t):
+	var e := Vector2(10.5, 11.5)
+	t.near(Radios.side_of(e, e + Iso.right(0) * 5.0, Iso.right(0)), 1.0, "to my right")
+	t.near(Radios.side_of(e, e - Iso.right(0) * 5.0, Iso.right(0)), -1.0, "")
+	t.near(Radios.side_of(e, e + Iso.up(0) * 5.0, Iso.right(0)), 0.0, "straight ahead is centred")
+	t.near(Radios.side_of(e, e - Iso.up(0) * 5.0, Iso.right(0)), 0.0, "and behind")
+	t.near(Radios.side_of(e, e, Iso.right(0)), 0.0, "on top of me")
+	t.near(Radios.side_of(e, e + Iso.right(0) * 5.0, Iso.right(1)), 0.0, "turning the camera turns the side")
+
+
+func test_gentle(t):
+	var gap := func(side: float) -> float:
+		var g: Vector2 = Radios.ears(side)
+		return linear_to_db(minf(g.x, g.y) / maxf(g.x, g.y))
+	t.ok(absf(gap.call(1.0) + Radios.EAR_GAP_DB) < 0.01, "3 dB, straight out to the side: %s" % gap.call(1.0))
+	t.near(Radios.ears(0.0).x, Radios.ears(0.0).y, "")
+	t.ok(Radios.ears(-1.0).x > Radios.ears(-1.0).y, "left is louder on the left")
+	t.ok([-1.0, -0.5, 0.5, 1.0].all(func(side: float) -> bool: return gap.call(side) >= -Radios.EAR_GAP_DB - 0.01), "never more")
+
+
+# Both of a radio's players go where Godot pans them by the side it's on, and its static too.
+func test_players_placed_by_side(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var was := _with({1: radio("triplej", true, 10)})
+	var made := []
+	var radios: Radios = await _radios(tree, made)
+	var m := Plot.middle_of(Session.state.builds[1])
+	var screen := radios.get_viewport().get_visible_rect().size
+	radios.step(STEP, m - Iso.right() * 5.0)
+	var heard: Radios.Heard = radios._players[1]
+	var right := screen.x / 2.0 + Radios.spread() * screen.x
+	for player: AudioStreamPlayer2D in [heard.sound, heard.far, heard.crackle]:
+		t.ok(absf(player.position.x - right) < 0.5, "out to my right: %.1f, %.1f" % [player.position.x, right])
+		t.near(player.panning_strength, 1.0, "")
+	radios.step(STEP, m - Iso.up() * 5.0)
+	for player: AudioStreamPlayer2D in [heard.sound, heard.far]:
+		t.ok(absf(player.position.x - screen.x / 2.0) < 0.5, "straight ahead is the middle: %.1f" % player.position.x)
+	radios.step(STEP, m + Iso.right() * 5.0)
+	t.ok(heard.sound.position.x < screen.x / 2.0, "out to my left")
+	_finish(radios, made, was)
+
+
 # A turned-up radio far off is louder than a turned-down one close by, so it gets the stream.
 func test_far_cranked_radio_counts(t):
 	var tree: SceneTree = Engine.get_main_loop()
