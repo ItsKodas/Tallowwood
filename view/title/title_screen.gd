@@ -13,12 +13,20 @@ const BUTTONS_FROM_BOTTOM := 12
 const MARGIN := 5
 const CREDIT := "The Glass House Mountains are on the Country of the Jinibara and Kabi Kabi peoples."
 const NOTHING_SAVED := "Nothing's saved on this PC yet"
+const NEWER := "%s %s is out. Get it"
+const NEWER_TIP := "Opens the download page in your web browser"
+
+# Only the real game asks GitHub whether there's a newer one. Tests set what opens a page.
+static var asks_for_updates := OS.has_feature("template")
+static var opener := func(page: String): OS.shell_open(page)
 
 var _view: TitleView
 var _buttons: Array[SignButton] = []
 var _exit: SignButton
 var _credit: Control
 var _version: Control
+# Up in the top corner, once there's a newer version out.
+var newer: ChunkyButton = null
 
 
 func _init(view: TitleView, can_load: bool) -> void:
@@ -39,6 +47,19 @@ func _init(view: TitleView, can_load: bool) -> void:
 func _ready() -> void:
 	_view.fitted.connect(_fit)
 	_fit()
+	if asks_for_updates:
+		var updates := Updates.new(Session.version)
+		updates.found.connect(show_newer)
+		add_child(updates)
+
+
+func show_newer(version: String, page: String) -> void:
+	if newer != null:
+		return
+	newer = ChunkyButton.new([{"words": NEWER % [Brand.NAME, version]}], func(): opener.call(page), true)
+	newer.tooltip_text = NEWER_TIP
+	add_child(newer)
+	_fit()
 
 
 func _fit() -> void:
@@ -49,6 +70,8 @@ func _fit() -> void:
 	for i in _buttons.size():
 		_put(_buttons[i], left + wide * i)
 	_put(_exit, _view.cells.x - MARGIN - _exit.cells.x)
+	if newer != null:
+		newer.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, MARGIN * _view.unit())
 
 
 # This far across, with its foot in line with all the others.

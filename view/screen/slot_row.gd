@@ -7,8 +7,9 @@ extends Control
 signal clicked(slot: int, is_right: bool)
 signal dragged(from: int, to: int)
 signal drag_started(slot: int)
-# Only if anything's listening. Otherwise a Ctrl + click is a click.
-signal ctrl_clicked(slot: int)
+# Shift or Ctrl + click, to send a stack straight across. Only if anything's listening: otherwise it's a click, where
+# Shift and Ctrl say how many.
+signal quick_clicked(slot: int)
 
 # How far the mouse moves with the button down before it's a drag, in chunky pixels.
 const DRAG_AFTER := 3.0
@@ -122,8 +123,8 @@ func _gui_input(event: InputEvent) -> void:
 		_pressed = slot
 		_pressed_at = event.position
 	else:
-		if slot != -1 and slot == _pressed and event.ctrl_pressed and event.button_index == MOUSE_BUTTON_LEFT and ctrl_clicked.has_connections():
-			ctrl_clicked.emit(slot)
+		if slot != -1 and slot == _pressed and (event.shift_pressed or event.ctrl_pressed) and event.button_index == MOUSE_BUTTON_LEFT and quick_clicked.has_connections():
+			quick_clicked.emit(slot)
 		elif slot != -1 and slot == _pressed:
 			clicked.emit(slot, event.button_index == MOUSE_BUTTON_RIGHT)
 		# Rows that drag with the mouse move things through that instead.

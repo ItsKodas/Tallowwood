@@ -124,14 +124,14 @@ func test_ctrl_click_sends_across(t):
 	main.open_character()
 	await _frames(tree)
 	var me: CharacterPanel = main.panel
-	me.pack_row.ctrl_clicked.emit(0)
+	me.pack_row.quick_clicked.emit(0)
 	_tell(land)
 	t.eq(Bag.count(land.state.people[SAM].bar, "gravel"), 3, "from the backpack to the hotbar")
 	t.eq([main.drag.state, main.hud.bar.faded], ["gliding", 2], "flying there, on the host too")
-	main.hud.bar.ctrl_clicked.emit(0)
+	main.hud.bar.quick_clicked.emit(0)
 	t.eq([Bag.count(land.state.people[SAM].pack, "wood"), main.hud.bar.faded], [12, -1], "a quick second one goes too, and the first picture's gone")
 	await tree.create_timer(SlotDrag.GLIDE * 3.0).timeout
-	main.hud.bar.ctrl_clicked.emit(0)
+	main.hud.bar.quick_clicked.emit(0)
 	_tell(land)
 	t.eq(Bag.count(land.state.people[SAM].pack, "wood"), 12, "and back")
 	await _end(tree, main, started[2])
@@ -336,3 +336,24 @@ func test_f_sits_on_a_bench_beside_me(t):
 	await _frames(tree, 4)
 	t.eq(land.state.people[SAM].get("seat", {}).get("id", 0), id, "F sits me down")
 	await _end(tree, main, started[2])
+
+
+func test_shift_or_ctrl_click_sends_it_across(t):
+	var row := SlotRow.new(4)
+	Engine.get_main_loop().root.add_child(row)
+	row.slots = [{"item": "wood", "count": 3}]
+	var sent := []
+	var clicks := []
+	row.quick_clicked.connect(func(slot): sent.append(slot))
+	row.clicked.connect(func(slot, is_right): clicks.append(slot))
+	for held in [["shift"], ["ctrl"], []]:
+		for down in [true, false]:
+			var event := InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = down
+			event.position = row.rect_of(0).get_center()
+			event.shift_pressed = "shift" in held
+			event.ctrl_pressed = "ctrl" in held
+			row._gui_input(event)
+	t.eq([sent, clicks], [[0, 0], [0]], "Shift and Ctrl send it, a plain click's a click")
+	row.free()

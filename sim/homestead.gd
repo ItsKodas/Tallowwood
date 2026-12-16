@@ -158,6 +158,13 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	for build in state.builds.values():
 		if Things.BUILDS.has(build.what) and Things.is_stockpile(build.what) and not build.has("is_private"):
 			build.is_private = true
+	# Stockpiles of what drivers buy all started out private, so they never sold. They go on sale once, and any made private
+	# after that stay private.
+	if state.get("piles_sell") != true:
+		for build in state.builds.values():
+			if Things.BUILDS.has(build.what) and Things.is_stockpile(build.what) and Things.sells_from(build.what):
+				build.is_private = false
+		state.piles_sell = true
 	# Everyone from before backpacks gets one, and from before watering cans, no water.
 	for person in state.people.values():
 		Carry.fill_in(person)
@@ -827,9 +834,10 @@ static func storage_near(in_state: Dictionary, spot: Vector2, within: float) -> 
 	return out
 
 
-# The storage that gets used from a spot, best first. Out in the open it's whatever's near. Indoors it's the stockpiles that go
-# with the building, then the rest of what's in it, then stockpiles nearby that aren't shut in another building. Someone who
-# isn't a bench can use whatever's close through the walls as well, so closing in a house doesn't cut them off.
+# The storage that gets used from a spot, best first. Out in the open it's whatever's near, but for stockpiles shut in a
+# building. Indoors it's the stockpiles that go with the building, then the rest of what's in it, then stockpiles nearby that
+# aren't shut in another building. Someone who isn't a bench can use whatever's close through the walls as well, so closing in
+# a house doesn't cut them off.
 static func storage_for(in_state: Dictionary, spot: Vector2, is_bench := false) -> Array:
 	var cell := Vector2i(spot.floor())
 	var around := _buildings_in(in_state).filter(func(building): return building.has(cell))
@@ -846,6 +854,8 @@ static func storage_for(in_state: Dictionary, spot: Vector2, is_bench := false) 
 				kinds[0].append(id)
 			elif not is_pile:
 				kinds[1].append(id)
+			elif not is_bench and far <= PEOPLE_REACH:
+				kinds[3].append(id)
 		elif is_pile and buildings_beside(in_state, area).any(func(one): return is_same(one, mine)):
 			kinds[0].append(id)
 		elif is_same(shut_in, mine):
@@ -919,9 +929,10 @@ func _place(name: String, build: Dictionary) -> String:
 	build.left = Things.BUILDS[what].hits
 	if Things.BUILDS[what].has("slots"):
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
-	# They're for building with, so drivers leave them alone until someone says otherwise.
+	# Planks and bricks are for building with, so drivers leave them alone. A stockpile of what goes on the sign sells like any
+	# storage until someone makes it private.
 	if Things.is_stockpile(what):
-		build.is_private = true
+		build.is_private = not Things.sells_from(what)
 	if what == "sign":
 		build.sells = []
 	if what == "donation_box":
