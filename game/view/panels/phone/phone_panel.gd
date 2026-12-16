@@ -11,11 +11,13 @@ const HOME := ""
 const DELIVERY := "delivery"
 const BUSINESS := "business"
 const CONTACTS := "contacts"
+const PARKING := "parking"
 # In the order they're on the home screen.
 const APPS := {
 	DELIVERY: {"name": "Delivery", "icon": "truck"},
 	BUSINESS: {"name": "Business", "icon": "shop"},
 	CONTACTS: {"name": "Contacts", "icon": "contacts"},
+	PARKING: {"name": "Parking", "icon": "parking"},
 }
 const SCREEN_WIDTH := 330.0
 # How tall the glass gets when there's room.
@@ -65,6 +67,8 @@ func show_app(which: String) -> void:
 			_shown = DeliveryApp.new()
 		CONTACTS:
 			_shown = ContactsApp.new()
+		PARKING:
+			_shown = ParkingApp.new()
 		BUSINESS:
 			var business := BusinessApp.new()
 			business.pick.connect(func(name): pick.emit(name))
@@ -88,6 +92,10 @@ func business() -> BusinessApp:
 
 func contacts() -> ContactsApp:
 	return _shown as ContactsApp
+
+
+func parking() -> ParkingApp:
+	return _shown as ParkingApp
 
 
 func _home_screen() -> Control:
