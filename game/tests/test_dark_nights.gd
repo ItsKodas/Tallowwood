@@ -142,10 +142,12 @@ func test_night_brightness_is_kept(t):
 	loaded.settings_path = path
 	loaded.load_settings()
 	t.eq(loaded.volume, 0.8, "the brightness comes back")
-	t.eq(NightBrightness.new().settings_path, "user://night.json", "it has a file of its own")
+	var fresh := NightBrightness.new()
+	t.eq(fresh.settings_path, "user://night.json", "it has a file of its own")
 	DirAccess.remove_absolute(path)
 	saved.free()
 	loaded.free()
+	fresh.free()
 
 
 func test_the_night_slider_tip_is_pixel_text(t):
@@ -306,7 +308,7 @@ func test_string_lights_lie_along_the_string(t):
 	builds.step(0.1, 23.0, 1.0, Vector2.ZERO)
 	var lights := builds.lights()
 	t.eq(lights.size(), 3, "three")
-	var ends: Array = [builds._drawn[2].node.transform * Vector3(-1.38, 1.7, 0.0), builds._drawn[2].node.transform * Vector3(1.38, 1.7, 0.0)]
+	var ends: Array = [builds._drawn[2].node.transform * Vector3(-1.38, Builds.STRING_HIGH, 0.0), builds._drawn[2].node.transform * Vector3(1.38, Builds.STRING_HIGH, 0.0)]
 	var middle: Vector3 = (ends[0] + ends[1]) / 2.0
 	t.ok(lights[1]["at"].distance_to(middle) < 0.1, "one in the middle")
 	t.ok(lights[0]["at"].distance_to(ends[0]) < lights[2]["at"].distance_to(ends[0]), "ordered from one end")
