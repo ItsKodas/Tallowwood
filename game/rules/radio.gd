@@ -45,6 +45,10 @@ const KEEPS_BY := 1.25
 const BUS_DB := 6.0
 
 
+# Game music's songs, to skip through on a radio: every song the game has, in the order of their names. Made once.
+static var _songs: Array[String] = []
+
+
 # The station's own entry ({key, name, kind, url}), or an empty one for a key that isn't on the dial.
 static func station(key: String) -> Dictionary:
 	for one: Dictionary in STATIONS:
@@ -66,14 +70,38 @@ static func name_of(key: String) -> String:
 	return name
 
 
-# What a radio build plays: {is_on, station, volume}. Anything missing, of the wrong type or off the dial is the default, and a
-# volume outside 0..MOST_VOLUME is brought back into it.
+# What a radio build plays: {is_on, station, volume, track}. Anything missing, of the wrong type or off the dial is the
+# default, and a volume outside 0..MOST_VOLUME is brought back into it. track is the song picked on Game music, or "" to
+# play in step with the music behind (as every radio from before songs could be picked does).
 static func fields(build: Dictionary) -> Dictionary:
 	var on: Variant = build.get("is_on")
 	var key: Variant = build.get("station")
 	var loud: Variant = build.get("volume")
+	var song: Variant = build.get("track")
 	return {
 		"is_on": on if on is bool else false,
 		"station": key if key is String and key in KEYS else FIRST,
 		"volume": clampi(loud, 0, MOST_VOLUME) if loud is int else VOLUME,
+		"track": song if is_song(song) else "",
 	}
+
+
+# Every song the game's music has, in the order of their names, the same on every PC.
+static func songs() -> Array[String]:
+	if _songs.is_empty():
+		_songs.assign(Music.SONGS.keys())
+		_songs.sort_custom(func(a: String, b: String) -> bool: return song_name(a) < song_name(b))
+	return _songs
+
+
+static func is_song(key: Variant) -> bool:
+	return key is String and Music.SONGS.has(key)
+
+
+# The name players see, from its file: "dusk-rush.ogg" is "Dusk rush". "" for a song the game doesn't have.
+static func song_name(key: String) -> String:
+	if not Music.SONGS.has(key):
+		return ""
+	var file: String = Music.SONGS[key].file
+	var words := file.get_file().get_basename().replace("-", " ").replace("_", " ")
+	return words.left(1).to_upper() + words.substr(1)

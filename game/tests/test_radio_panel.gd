@@ -376,6 +376,66 @@ func test_panel_keeps_quick_presses(t):
 	await _end(tree, main, started[2])
 
 
+# On Game music the window shows the song, and < and > go back and on through every song, round from the last to the
+# first. Quick presses all land, and someone else's skip shows straight away.
+func test_panel_skips_songs(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var id := _radio(land, BESIDE, {"is_on": true})
+	var behind := ["day"]
+	main._open(RadioPanel.new(id, func(_id: int) -> String: return "", func(_id: int) -> String: return behind[0] if land.state.builds[id].get("track", "") == "" else land.state.builds[id].track))
+	var panel: RadioPanel = main.panel
+	await tree.process_frame
+	var songs := RadioDial.songs()
+	t.eq([panel._songs.modulate.a, panel._back.disabled], [0.0, true], "no songs on a live station")
+	land.set_build(id, {"station": "game"})
+	_tell(land)
+	await tree.process_frame
+	t.eq([panel._songs.modulate.a, panel._back.disabled, panel._forward.disabled], [1.0, false, false], "on Game music")
+	t.eq(panel._song.text, "Day", "the song the music plays behind")
+	t.ok(panel._back.focus_mode == Control.FOCUS_NONE and panel._forward.focus_mode == Control.FOCUS_NONE, "walking keys still work")
+	panel._forward.pressed.emit()
+	_tell(land)
+	var after_day: String = songs[songs.find("day") + 1]
+	t.eq([land.state.builds[id].track, land.state.builds[id].tuned_by], [after_day, SAM], "on from the music's song")
+	t.eq(panel._song.text, RadioDial.song_name(after_day), "")
+	panel._back.pressed.emit()
+	panel._back.pressed.emit()
+	_tell(land)
+	t.eq(land.state.builds[id].track, songs[songs.find("day") - 1], "back twice")
+	land.set_build(id, {"track": songs[0]})
+	_tell(land)
+	panel._back.pressed.emit()
+	_tell(land)
+	t.eq(land.state.builds[id].track, songs[-1], "back from the first goes round to the last")
+	panel._forward.pressed.emit()
+	_tell(land)
+	t.eq(land.state.builds[id].track, songs[0], "and on from the last to the first")
+	# Two quick presses before the host answers: the second goes on from the first.
+	var before: Dictionary = land.state.builds[id].duplicate(true)
+	panel._forward.pressed.emit()
+	var first := land.take_changes()
+	land.state.builds[id] = before.duplicate(true)
+	panel._forward.pressed.emit()
+	var second := land.take_changes()
+	t.eq(land.state.builds[id].track, songs[2], "the second press goes on from the first")
+	land.state.builds[id] = before.duplicate(true)
+	for change in first + second:
+		Homestead.apply(land.state, change)
+		Session.changed.emit(change)
+	t.eq(panel._song.text, RadioDial.song_name(songs[2]), "")
+	land.set_build(id, {"track": "night", "tuned_by": JO})
+	_tell(land)
+	t.eq([panel._song.text, panel._tuned_by.text], ["Night", "Tuned by Jo"], "someone else's skip shows")
+	panel._switch.pressed.emit()
+	_tell(land)
+	await tree.process_frame
+	t.eq([panel._songs.modulate.a, panel._forward.disabled], [0.0, true], "off, the window's dark")
+	await _end(tree, main, started[2])
+
+
 # The longest names fit on one line in the smallest window, and in one that's resized after it opens. Nothing changes
 # its size, so nothing jumps under the mouse.
 func test_panel_fits(t):
@@ -387,7 +447,8 @@ func test_panel_fits(t):
 	var was := window.size
 	var id := _radio(land)
 	var status := [""]
-	main._open(RadioPanel.new(id, func(_id: int) -> String: return status[0]))
+	var longest: String = RadioDial.songs().reduce(func(a: String, b: String) -> String: return b if Brush.words_size(RadioDial.song_name(b), -1.0, Brush.WORDS).x > Brush.words_size(RadioDial.song_name(a), -1.0, Brush.WORDS).x else a)
+	main._open(RadioPanel.new(id, func(_id: int) -> String: return status[0], func(_id: int) -> String: return longest))
 	var panel: RadioPanel = main.panel
 	await tree.process_frame
 	await tree.process_frame
@@ -415,15 +476,19 @@ func test_panel_fits(t):
 				var room: Rect2 = panel.get_global_rect()
 				var at := "%s %s on %dx%d" % [key, "on" if is_on else "off", size.x, size.y]
 				t.ok(Rect2(Vector2.ZERO, main.get_viewport_rect().size).encloses(room), "inside the window: %s in %s, %s" % [room, main.get_viewport_rect().size, at])
-				for part: Control in panel._stations + [panel._tuning, panel._volume, panel._switch, panel._window]:
+				for part: Control in panel._stations + [panel._tuning, panel._volume, panel._switch, panel._window, panel._back, panel._forward]:
 					t.ok(room.encloses(part.get_global_rect()), "%s is inside, %s" % [part, at])
+				for part: Control in [panel._back, panel._song, panel._forward]:
+					t.ok(panel._window.get_global_rect().encloses(part.get_global_rect()), "%s in the radio's window, %s" % [part, at])
+				if key == "game" and is_on:
+					t.eq([panel._song.text, panel._songs.modulate.a], [RadioDial.song_name(longest), 1.0], "the longest song's name shows")
 				for label: PixelLabel in _labels(panel):
 					if not label.is_visible_in_tree() or label.modulate.a == 0.0:
 						continue
 					t.ok(room.encloses(label.get_global_rect()), "%s is inside, %s" % [label.text, at])
 					if not label.can_trim:
 						t.ok(Brush.words_size(label.text, -1.0, label.font_size).x <= label.size.x + 0.5, "%s on one line, %s" % [label.text, at])
-				for button: ChunkyButton in panel._stations + [panel._switch]:
+				for button: ChunkyButton in panel._stations + [panel._switch, panel._back, panel._forward]:
 					t.ok(button.size.x + 0.5 >= button.custom_minimum_size.x, "%s has room, %s" % [button.parts, at])
 				widths.append(room.size)
 		for i in widths.size():

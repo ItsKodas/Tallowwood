@@ -520,6 +520,49 @@ func test_two_radio_buses(t):
 	_finish(first, made, was)
 
 
+# A song picked on a radio plays from the top and round again, whatever the music behind plays. Someone joining later
+# hears the same song. Back to none, it's in step with the music again.
+func test_picked_song(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var music := Music.new()
+	tree.root.add_child(music)
+	music.play("day")
+	_voice(music, "day").play(40.0)
+	var was := _with({1: radio("game").merged({"track": "night"})})
+	var made := []
+	var radios: Radios = await _radios(tree, made, music)
+	radios.step(STEP, NEAR)
+	var heard: Radios.Heard = radios._players[1]
+	t.eq(heard.sound.stream.resource_path, Music.SONGS[Music.NIGHT].file, "the song picked, not the day's")
+	t.ok(heard.sound.playing and heard.sound.get_playback_position() < 0.2, "from the top: %.2f" % heard.sound.get_playback_position())
+	t.ok(heard.far.stream == heard.sound.stream and heard.far.playing, "on both players")
+	t.ok((heard.sound.stream as AudioStreamOggVorbis).loop, "round again")
+	t.eq(radios.song_of(1), "night", "")
+	heard.sound.play(30.0)
+	heard.far.play(30.0)
+	radios.step(STEP, NEAR)
+	t.ok(heard.sound.get_playback_position() > 29.0, "left to play on")
+	var joiner: Radios = await _radios(tree, made, music)
+	joiner.step(STEP, NEAR)
+	t.eq((joiner._players[1] as Radios.Heard).sound.stream.resource_path, Music.SONGS[Music.NIGHT].file, "someone joining hears it too")
+	joiner.free()
+	# One with a rest between plays starts again straight away.
+	Session.state.builds[1].track = Music.CLOSED
+	radios.step(STEP, NEAR)
+	t.eq(heard.sound.stream.resource_path, Music.SONGS[Music.CLOSED].file, "another song")
+	t.ok(heard.sound.get_playback_position() < 0.2, "from its top")
+	heard.sound.stop()
+	radios.step(STEP, NEAR)
+	t.ok(heard.sound.playing and heard.far.playing, "round again with no rest")
+	Session.state.builds[1].track = ""
+	radios.step(STEP, NEAR)
+	t.ok(heard.sound.stream == music.current_stream(), "none picked: the music's song")
+	t.ok(absf(heard.sound.get_playback_position() - music.current_position()) < 0.1, "in step with it")
+	t.eq(radios.song_of(1), "day", "")
+	_finish(radios, made, was)
+	music.free()
+
+
 # A radio on Game music plays the track the music plays, in step with it, and changes with it, so the two are never
 # heard apart.
 func test_game_music_follows_the_track(t):

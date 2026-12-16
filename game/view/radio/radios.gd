@@ -91,6 +91,8 @@ class Heard:
 	var playback: AudioStreamGeneratorPlayback = null
 	var far_playback: AudioStreamGeneratorPlayback = null
 	var track: AudioStream = null
+	# The song picked on Game music, or "" to play in step with the music behind.
+	var chosen := ""
 	# Until when (Time.get_ticks_msec()) the player still has the station's own sound to play.
 	var sounding_until := 0
 	# When (Time.get_ticks_msec()) Game music was last started or put back in step.
@@ -312,6 +314,15 @@ func status_of(id: int) -> String:
 	return "tuning" if key in _wanted else "static"
 
 
+# The song a radio on Game music plays: the one picked on it, or else the one playing behind. "" for none.
+func song_of(id: int) -> String:
+	var builds: Dictionary = Session.state.get("builds", {})
+	var picked: String = RadioDial.fields(builds.get(id, {})).track
+	if picked != "":
+		return picked
+	return music.track if music != null and RadioDial.is_song(music.track) else ""
+
+
 # The stations streaming now, lingering ones too. For tests.
 func streams() -> Array:
 	var out := _live.keys()
@@ -352,8 +363,8 @@ static func _is_radio(build: Dictionary) -> bool:
 	return build.get("what", "") == "wireless" and left <= 0
 
 
-# Every radio that's on and loud enough to hear: {"id", "station", "loud", "mix", "side"}, mix being its distance_mix
-# and side its side_of me.
+# Every radio that's on and loud enough to hear: {"id", "station", "track", "loud", "mix", "side"}, mix being its
+# distance_mix and side its side_of me.
 func _heard(ears: Vector2) -> Array:
 	var out := []
 	var personal := volume.level()
@@ -370,7 +381,7 @@ func _heard(ears: Vector2) -> Array:
 		var reach := RadioDial.reach(knob)
 		var loud := loudness(far, reach) * knob / float(RadioDial.MOST_VOLUME) * personal
 		if is_on and loud > 0.0:
-			out.append({"id": id, "station": tune.station, "loud": loud, "mix": distance_mix(far, reach), "side": side_of(ears, at, Iso.right())})
+			out.append({"id": id, "station": tune.station, "track": tune.track, "loud": loud, "mix": distance_mix(far, reach), "side": side_of(ears, at, Iso.right())})
 	return out
 
 
@@ -457,7 +468,14 @@ func _keep_players(heard: Array) -> void:
 			radio.key = key
 		var crackles := false
 		if key == "game":
-			_play_track(radio)
+			var song: String = one.track
+			if song != radio.chosen:
+				_detach(radio)
+				radio.chosen = song
+			if song == "":
+				_play_track(radio)
+			else:
+				_play_song(radio, song)
 		elif key in _wanted and _live.has(key):
 			var stream: StationStream = _live[key].stream
 			if radio.stream != stream:
@@ -548,6 +566,19 @@ func _play_track(radio: Heard) -> void:
 			radio.stepped_at = now
 
 
+# A song picked on Game music: from the top when it's picked or first heard here, round and round, on both players.
+# One with a rest between plays starts again straight away.
+func _play_song(radio: Heard, song: String) -> void:
+	var track := Music.song_stream(song)
+	if track != radio.track:
+		radio.track = track
+		radio.sound.stream = track
+		radio.far.stream = track
+		_play_both(radio, 0.0)
+	elif not radio.sound.playing or not radio.far.playing:
+		_play_both(radio, 0.0)
+
+
 func _play_both(radio: Heard, at: float) -> void:
 	radio.sound.play(at)
 	radio.far.play(at)
@@ -565,6 +596,7 @@ func _detach(radio: Heard) -> void:
 	radio.playback = null
 	radio.far_playback = null
 	radio.track = null
+	radio.chosen = ""
 	radio.sounding_until = 0
 	for player: AudioStreamPlayer2D in [radio.sound, radio.far]:
 		player.stop()
@@ -599,7 +631,7 @@ func _player(bus: String) -> AudioStreamPlayer2D:
 	return out
 
 
-# Left or right of the screen's middle by which side of me it's on, gently: see ears.
+# Left or right of the screen's middle by which side of me it's on: see ears.
 func _place(player: AudioStreamPlayer2D, side: float) -> void:
 	var screen := get_viewport().get_visible_rect().size
 	player.position = Vector2(screen.x / 2.0 + side * spread() * screen.x, screen.y / 2.0)

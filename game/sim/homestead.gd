@@ -424,7 +424,7 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"set_down":
 			return _set_down(name, args.slot, args) if _are(args, {"slot": TYPE_INT, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"tune":
-			return _tune(name, args.id, args.is_on, args.station, args.volume) if _are(args, {"id": TYPE_INT, "is_on": TYPE_BOOL, "station": TYPE_STRING, "volume": TYPE_INT}) else NONSENSE
+			return _tune(name, args.id, args.is_on, args.station, args.volume, args.get("track")) if _are(args, {"id": TYPE_INT, "is_on": TYPE_BOOL, "station": TYPE_STRING, "volume": TYPE_INT}) else NONSENSE
 		"move":
 			return _move(name, args.id, args) if _are(args, {"id": TYPE_INT, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"take_down":
@@ -888,15 +888,22 @@ func _set_down(name: String, slot: int, args: Dictionary) -> String:
 	return ""
 
 
-func _tune(name: String, id: int, is_on: bool, station: String, volume: int) -> String:
+# track, if given, is the song picked on Game music, or "" to play in step with the music behind. Without it the radio
+# keeps the song it has. Tuning away from Game music lets go of the song.
+func _tune(name: String, id: int, is_on: bool, station: String, volume: int, track: Variant = null) -> String:
 	if not state.builds.has(id) or state.builds[id].what != "wireless" or state.builds[id].left > 0:
 		return GONE
 	if not station in RadioDial.KEYS or volume < 0 or volume > RadioDial.MOST_VOLUME:
 		return NONSENSE
+	if track != null and not (track is String and (track == "" or RadioDial.is_song(track))):
+		return NONSENSE
 	var why := why_not_reach(name, state.builds[id])
 	if why != "":
 		return why
-	set_build(id, {"is_on": is_on, "station": station, "volume": volume, "tuned_by": name})
+	var song: String = track if track != null else RadioDial.fields(state.builds[id]).track
+	if station != "game":
+		song = ""
+	set_build(id, {"is_on": is_on, "station": station, "volume": volume, "track": song, "tuned_by": name})
 	return ""
 
 

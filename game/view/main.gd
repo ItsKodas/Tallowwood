@@ -641,7 +641,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == "help_wanted":
 		toggle_phone(PhonePanel.BUSINESS)
 	elif build.what == "wireless":
-		_open(RadioPanel.new(id, _radios.status_of))
+		_open(RadioPanel.new(id, _radios.status_of, _radios.song_of))
 	else:
 		ask_to_sleep(id)
 
