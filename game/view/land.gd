@@ -45,6 +45,11 @@ func _init() -> void:
 	add_child(posts.node())
 
 
+# How soaked the ground is after rain, from 0 to 1.
+func soak(amount: float) -> void:
+	_material.set_shader_parameter("soaked", amount)
+
+
 # paths is {cell: what}.
 func show_paths(paths: Dictionary) -> void:
 	_paths.fill(Color.BLACK)

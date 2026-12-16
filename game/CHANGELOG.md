@@ -173,6 +173,13 @@ one you've got.
   tonight, who marked each stretch, and when a delivery truck or big rig has nowhere to stop. Marks are painted on the road
   as a yellow line, and show on the M map too.
 - Nobody parks across a path that comes down to the road. A wide path or boardwalk only keeps its middle clear.
+- Weather comes and goes: mostly fine days, with showers, wet days and now and then an afternoon storm. It's the same
+  weather for everyone playing together.
+- Rain and storms you can see and hear. The sky greys over, the ground goes dark and wet and dries out after, the lamps
+  come on in a storm, and lightning flashes before the thunder. It's all quieter indoors.
+- The music changes with the weather and the time of day, with songs for first light, the day, the dusk rush, a quiet
+  evening, the night, rain, storms and the sun coming back out.
+- Ten new songs.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.
 
 ## 0.2.0 (not out yet)

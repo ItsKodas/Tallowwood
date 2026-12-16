@@ -33,6 +33,10 @@ var _walls_camera := Camera3D.new()
 var _walls_picture := TextureRect.new()
 
 var _camera := Camera3D.new()
+# Rain and lightning, under the finish so they're in the game's few colors too.
+var _rain := ColorRect.new()
+var _raining := 0.0
+var _flash := 0.0
 var _finish := ColorRect.new()
 # The same as in indoors_only.gdshader.
 const MOST_PEOPLE := 16
@@ -107,7 +111,8 @@ func look_at_spot(spot: Vector3) -> void:
 	_walls_camera.position = _camera.position
 	var seen: Vector3 = _camera.basis.inverse() * snapped.at * _each_unit
 	var scrolled := Vector2(roundf(seen.x), roundf(seen.y))
-	_finish.material.set_shader_parameter("scrolled", scrolled)
+	for layer in [_rain.material, _finish.material]:
+		layer.set_shader_parameter("scrolled", scrolled)
 	var each := SHRINK * _window_scale()
 	position = -(Vector2.ONE * SPARE + _left_over) * each
 	size = Vector2(world.size) * each
@@ -136,6 +141,21 @@ func show_through(walls: Node3D, gone: float) -> void:
 	_walls_picture.visible = gone > 0.0
 	_walls_picture.material.set_shader_parameter("gone", gone)
 	_walls.render_target_update_mode = SubViewport.UPDATE_ALWAYS if gone > 0.0 and not rests and not is_covered else SubViewport.UPDATE_DISABLED
+
+
+# amount is how much rain shows, from 0 to 1, and density how many streaks fall.
+func rain(amount: float, density: float) -> void:
+	_raining = amount
+	_rain.material.set_shader_parameter("strength", amount)
+	_rain.material.set_shader_parameter("density", density)
+	_rain.visible = _raining > 0.0 or _flash > 0.0
+
+
+# How bright a flash of lightning is, from 0 to 1.
+func lightning(flash: float) -> void:
+	_flash = flash
+	_rain.material.set_shader_parameter("flash", flash)
+	_rain.visible = _raining > 0.0 or _flash > 0.0
 
 
 # The spot this high up that's under a place in the window, on the map.
@@ -186,6 +206,8 @@ func _fit() -> void:
 	_camera.size = world.size.y / _each_unit
 	_walls_camera.size = _camera.size
 	_finish.size = world.size
+	_rain.size = world.size
+	_rain.material.set_shader_parameter("pixels", Vector2(world.size))
 
 
 # The window stretches text and panels with its height, so real pixels are a fraction of a unit here.
@@ -214,6 +236,11 @@ func _add_flat_layers() -> void:
 	_finish.material = ShaderMaterial.new()
 	_finish.material.shader = preload("res://view/finish.gdshader")
 	_finish.material.set_shader_parameter("nearest_color", Palette.kept_colors(Palette.GREENS))
+	_rain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rain.material = ShaderMaterial.new()
+	_rain.material.shader = preload("res://view/rain.gdshader")
+	_rain.visible = false
+	layer.add_child(_rain)
 	layer.add_child(_finish)
 	_walls_picture.material = ShaderMaterial.new()
 	_walls_picture.material.shader = preload("res://view/walls_over.gdshader")

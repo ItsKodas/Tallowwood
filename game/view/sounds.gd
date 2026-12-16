@@ -1,8 +1,9 @@
 class_name Sounds
 extends Volume
 
-# Plays every sound that isn't music. They're all made by sounds/make-sounds.py in the project's folder, and most have several
-# takes, so nothing's heard the same twice running. LandSounds says what happens where.
+# Plays every sound that isn't music. They're all made by sounds/make-sounds.py in the project's folder, apart from the rain,
+# wind and thunder, which sounds/rain-sounds.py makes. Most have several takes, so nothing's heard the same twice running.
+# LandSounds says what happens where.
 
 const SETTINGS_FILE := "user://sounds.json"
 const BUS := "Sounds"
@@ -15,8 +16,9 @@ const TAKES := {
 	"saw": 8, "mallet": 5, "chisel": 6, "break_stick": 6, "crush": 6, "stacked": 3, "air_brake": 3, "car_door": 4, "train_horn": 2,
 	"marsh_frog": 3, "banjo_frog": 3, "boobook": 2, "whipbird": 2,
 	"tick": 6, "press": 5, "back": 4, "open_up": 4, "shut": 4, "cant": 3, "pencil": 6, "rub_out": 3, "knock": 3, "toot": 4, "thud": 3,
+	"thunder": 3,
 }
-const LOOPS := ["engine_ute", "engine_truck", "tyres", "siren", "train", "freight", "fire", "leaves", "crickets", "cicadas", "sizzle"]
+const LOOPS := ["engine_ute", "engine_truck", "tyres", "siren", "train", "freight", "fire", "leaves", "crickets", "cicadas", "sizzle", "rain_light", "rain_heavy", "wind"]
 # At once. Past this, the oldest makes way.
 const MOST := 28
 # The same thing from lots of places in one moment is one sound.

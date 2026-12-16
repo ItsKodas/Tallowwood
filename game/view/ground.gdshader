@@ -9,6 +9,8 @@ uniform sampler2D patches : filter_linear, repeat_enable;
 uniform sampler2D paths : filter_nearest, repeat_disable, hint_default_black;
 // The same for soil that's been dug. The rows are drawn on top by Fields.
 uniform sampler2D dug : filter_nearest, repeat_disable, hint_default_black;
+// How soaked it is after rain, from 0 to 1. Soaked ground is darker.
+uniform float soaked = 0.0;
 
 // How many dots the grain has across.
 const float GRAIN = 224.0;
@@ -26,6 +28,7 @@ const vec3 SOIL = vec3(0.58, 0.52, 0.36);
 const vec3 GRAVEL[3] = vec3[3](vec3(0.70, 0.60, 0.50), vec3(0.76, 0.67, 0.56), vec3(0.83, 0.75, 0.64));
 const vec3 TAR[3] = vec3[3](vec3(0.46, 0.44, 0.49), vec3(0.43, 0.41, 0.46), vec3(0.49, 0.47, 0.52));
 const vec3 LINES = vec3(0.91, 0.86, 0.75);
+const float SOAKED_DARKER = 0.2;
 // Dug soil: the bottom of the furrows, damp down the middle of them, and crumbs.
 const vec3 DUG = vec3(0.54, 0.45, 0.32);
 const vec3 DAMP = vec3(0.43, 0.35, 0.25);
@@ -147,6 +150,6 @@ void fragment() {
 			color = SOIL;
 		}
 	}
-	ALBEDO = pow(color, vec3(2.2));
+	ALBEDO = pow(color * (1.0 - SOAKED_DARKER * soaked), vec3(2.2));
 	ROUGHNESS = 1.0;
 }

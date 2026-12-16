@@ -63,6 +63,12 @@ var _highway := Highway.new()
 var _no_parking := NoParkingLook.new()
 var _hiding: Hiding
 var _sky := SkyLight.new()
+var _land := Land.new()
+# The rain, chased in real time. Its lightning is this PC's own luck.
+var _weather := WeatherView.new()
+var _weather_luck := RandomNumberGenerator.new()
+# How far indoors I am, from 0 to 1, as of the last frame.
+var _shut := 0.0
 var _overlay: Overlay
 var _guide := Guide.new()
 var _music_button: MusicButton
@@ -96,10 +102,11 @@ func _ready() -> void:
 	hands.line_of = screen.line_through
 	hands.stands_on = _builds.on_cell
 	hands.meets = func(from: Vector3, towards: Vector3) -> Array: return _builds.met_along(from, towards, Hands.PICKS_UP_TO, Hands.PICKS_NEAR)
-	var land := Land.new()
-	_builds.paths_changed.connect(land.show_paths)
-	_fields.dug.connect(land.show_dug)
-	for part in [land, _wild, _fields, _builds, _houses, _wishes, _highway, _no_parking, _sky, folks, hands]:
+	_builds.paths_changed.connect(_land.show_paths)
+	_fields.dug.connect(_land.show_dug)
+	_weather_luck.randomize()
+	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut)))
+	for part in [_land, _wild, _fields, _builds, _houses, _wishes, _highway, _no_parking, _sky, folks, hands]:
 		screen.world.add_child(part)
 	for part in [folks, _builds, _highway]:
 		part.sees = _houses.shows
@@ -192,26 +199,35 @@ func _process(delta: float) -> void:
 		folks.step(delta)
 		_wild.step(delta)
 		_fields.step(state.day)
+		_weather.step(state, delta, _weather_luck)
+		_sky.wet = maxf(_weather.wet, _weather.cloud)
+		_sky.storm = _weather.storm
 		_sky.show_hour(state.hour)
 		_sky.step(delta)
+		_land.soak(_weather.ground)
 		if _signs_are_old:
 			_signs_are_old = false
 			_builds.show_signs(state)
 		_builds.lifted = hands.moving
 		_builds.tucked_in = folks.tucked_in()
 		_builds.cooking = Builds.cooked_on(Session.state, _highway.sitting())
-		_builds.step(delta, fposmod(state.hour, 24.0), _sky.light.lamps, folks.spot)
-		_highway.step(delta, _sky.light.lamps)
+		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot)
+		_highway.step(delta, _sky.lamps())
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
 		_wishes.visible = _houses.shut < 1.0
 		screen.show_through(_houses.seen_through, _houses.gone)
-		screen.darken(_houses.inside_picture, _houses.outlook, smoothstep(0.0, 1.0, _houses.shut), folks.places().values() + _highway.spots().filter(_houses.shows))
+		_shut = smoothstep(0.0, 1.0, _houses.shut)
+		screen.darken(_houses.inside_picture, _houses.outlook, _shut, folks.places().values() + _highway.spots().filter(_houses.shows))
+		screen.rain(WeatherView.rain_shown(_weather.wet, _weather.heavy, _shut), WeatherView.rain_density(_weather.heavy))
+		screen.lightning(WeatherView.flash_shown(_weather.flash, _weather.storm, _shut))
 		_hiding.step(delta, _in_the_open(folks.seen_spots()))
 		_sounds.ears = folks.spot if arrival == null else arrival.eye
-		_land_sounds.step(delta, state.hour)
+		_land_sounds.step(delta, state.hour, _weather, _shut)
 		_tiredness.step(delta, state.hour, folks.is_asleep())
 	else:
 		hands.let_go()
+		# A flash never hangs on the screen while the game waits.
+		screen.lightning(0.0)
 	# A radio plays on while the game waits behind the Esc menu.
 	_radios.step(delta, _sounds.ears)
 	_look_at_middle()
@@ -357,6 +373,7 @@ func empty() -> void:
 	_highway.clear()
 	_overlay.clear()
 	_sky.clear()
+	_weather.clear()
 	_darkness = 0.0
 	_out = 0.0
 
@@ -531,6 +548,7 @@ func _on_changed(change: Dictionary) -> void:
 			end_talk()
 			hands.stop()
 			_sky.clear()
+			_weather.clear()
 			_darkness = 1.0
 	if change.do in ["build", "wild"]:
 		_houses.look_in_front()
