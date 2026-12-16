@@ -78,13 +78,14 @@ func test_rain_waters_and_fills(t) -> void:
 	var nearly := tank(Vector2i(18, 10), 98)
 	var roofed := tank(Vector2i(14, 14), 10)
 	land.state.roofs[Vector2i(14, 14)] = {}
-	crop(Vector2i(14, 14))
+	land.state.roofs[Vector2i(16, 14)] = {}
+	crop(Vector2i(16, 14))
 	land.end_day()
 	t.eq([land.state.soil[TILE].dry, land.state.soil[TILE].ready], [0, ready])
 	t.eq(water_of(low), mini(10 + gain, 100))
 	t.eq(water_of(nearly), 100)
 	t.eq(water_of(roofed), 10, "under a roof")
-	t.eq(land.state.soil[Vector2i(14, 14)].dry, 1, "so is the crop there")
+	t.eq(land.state.soil[Vector2i(16, 14)].dry, 1, "so is the crop there")
 
 
 func test_a_late_tank_counts_rain_after_it(t) -> void:
@@ -193,9 +194,9 @@ func test_sprinklers_skip_and_share(t) -> void:
 	# Two overlapping sprinklers.
 	on_a("clear")
 	put("sprinkler", Vector2i(20, 10))
-	put("sprinkler", Vector2i(22, 10))
+	put("sprinkler", Vector2i(23, 10))
 	var cells := {}
-	for centre in [Vector2i(20, 10), Vector2i(22, 10)]:
+	for centre in [Vector2i(20, 10), Vector2i(23, 10)]:
 		for offset in Water.SPRINKLES:
 			cells[centre + offset] = true
 	for cell in cells:
@@ -241,3 +242,32 @@ func test_one_change_for_the_garden(t) -> void:
 		Homestead.apply(copy, one)
 	t.ok(copy.soil == land.state.soil, "same soil")
 	t.eq(copy.builds[id].water, water_of(id))
+
+
+func test_sprinklers_read_the_morning_after(t) -> void:
+	on_a("clear")
+	var day: int = land.state.day
+	put("sprinkler", Vector2i(20, 10))
+	var id := tank(Vector2i(24, 10), 50)
+	# Ripe tomorrow without a drink: nothing to water.
+	crop(Vector2i(20, 9), "", 1)
+	land.state.soil[Vector2i(20, 9)].watered = day
+	# Dry and due tomorrow: waits a day, so it's growing tomorrow and gets watered.
+	crop(Vector2i(19, 10), "", 1)
+	# Dies tonight.
+	crop(Vector2i(21, 10))
+	land.state.soil[Vector2i(21, 10)].dry = Water.DIES_AT - 1
+	land.end_day()
+	t.eq(land.state.soil[Vector2i(20, 9)].watered, day, "ripe tomorrow gets none")
+	var waiting: Dictionary = land.state.soil[Vector2i(19, 10)]
+	t.eq([waiting.ready, waiting.watered], [day + 2, day + 1], "waited, then watered")
+	t.ok(Garden.is_dead(land.state.soil[Vector2i(21, 10)]), "died")
+	t.ok(land.state.soil[Vector2i(21, 10)].watered < day + 1, "and gets nothing")
+	t.eq(water_of(id), 49, "only the one drink")
+
+
+func test_an_unfinished_tank_gains_nothing(t) -> void:
+	on_a("showers")
+	var id := tank(Vector2i(14, 10), 5, {"left": 2})
+	land.end_day()
+	t.eq(water_of(id), 5)

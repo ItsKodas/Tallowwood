@@ -213,7 +213,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.soil[cell] = change.soil[cell]
 			for id: int in change.tanks:
 				if to.builds.has(id):
-					to.builds[id].water = change.tanks[id]
+					to.builds[id] = to.builds[id].merged({"water": change.tanks[id]}, true)
 		"order":
 			if change.order == null:
 				to.orders.erase(change.id)
