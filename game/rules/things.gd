@@ -35,6 +35,7 @@ const ITEMS := {
 	"bricks": {"name": "Bricks"},
 	"glass": {"name": "Glass", "one": "pane of glass"},
 	"wireless": {"name": "Radio", "stack": 1},
+	"bell": {"name": "Service bell", "stack": 1},
 	"hoe": {"name": "Hoe"},
 	"small_pack": {"name": "Small backpack", "stack": 1, "slots": 8},
 	"day_pack": {"name": "Day pack", "stack": 1, "slots": 12},
@@ -64,7 +65,7 @@ const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins"
 const GOODS := GATHERED + PRODUCE
 const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops"]
 # What can go in storage.
-const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", HOE] + SEEDS + ["loaves", "wraps"] + PACKS
+const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE] + SEEDS + ["loaves", "wraps"] + PACKS
 
 # What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
 # plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.
@@ -147,6 +148,9 @@ const BUILDS := {
 		"about": "Keeps what's made until tonight. Everything made goes off overnight."},
 	"counter": {"name": "Counter", "in": "Kitchen", "cost": {"planks": 4}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.6),
 		"about": "Customers queue at the front. Stand behind it to serve."},
+	# Anywhere a radio goes, and it makes that somewhere to serve from. Taking it down gives the bell back.
+	"bell": {"name": "Service bell", "in": "Kitchen", "cost": {"planks": 2}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.3, 0.3), "item": "bell",
+		"about": "Makes anywhere a counter: a table, a crate or a window ledge. Customers queue at the front."},
 	"help_wanted": {"name": "Help Wanted sign", "in": "Kitchen", "cost": {"wood": 2, "planks": 1}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3),
 		"about": "Now and then someone who stops asks for work. Click it to see who works here, each job and the hours."},
 	"menu_board": {"name": "Menu board", "in": "Kitchen", "cost": {"wood": 2, "planks": 2}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3),

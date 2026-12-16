@@ -971,8 +971,8 @@ static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: A
 	return why
 
 
-# Everything it cost comes back (or the one thing it is, for a radio), and whatever was being made on it. Any radios on a table
-# come first.
+# Everything it cost comes back (or the one thing it is, for a radio or a bell), and whatever was being made on it. Anything
+# riding on a table comes first.
 func _take_down(name: String, id: int) -> String:
 	if not state.builds.has(id):
 		return GONE
@@ -992,7 +992,7 @@ func _take_down(name: String, id: int) -> String:
 	var riders: Array[int] = []
 	if Tops.TOPS.has(build.what):
 		riders = Tops.riders_on(state, id)
-	var cost: Dictionary = {} if riders.is_empty() else {"wireless": riders.size()}
+	var cost := Tops.given_back(state, riders)
 	var own: Dictionary = {kind.item: 1} if kind.has("item") else kind.cost
 	for item in own:
 		cost[item] = cost.get(item, 0) + own[item]

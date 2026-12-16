@@ -10,7 +10,7 @@ const MOST_WANTED := 300
 const MOST_AT_ONCE := 60
 # A door opens to either side, from either end.
 const WAYS := 4
-# How far from the wall a radio off a window ledge is put down, when it can't be carried.
+# How far from the wall a radio or bell off a window ledge is put down, when it can't be carried.
 const INSIDE := 0.4
 # What can be in the way of a build that's only planned, because it can be cleared up before it's started.
 const CAN_WAIT := ["", Homestead.CLEAR_IT, Homestead.PICK_IT_UP, Homestead.SOMEONE_THERE]
@@ -280,12 +280,11 @@ func build(name: String, at: Vector2i) -> String:
 			if Things.BUILDS[state.builds[id].what].in == "Ground":
 				back = Things.BUILDS[state.builds[id].what].cost.duplicate()
 	var old := piece_at(state, at)
-	# A radio on the ledge comes to whoever swaps the window, unless the new one has a ledge just as high.
+	# A radio or bell on the ledge comes to whoever swaps the window, unless the new one has a ledge just as high.
 	var riders: Array[int] = []
 	if Edges.is_edge(at) and not old.is_empty() and Tops.LEDGES.get(old.what, -1.0) != Tops.LEDGES.get(plan.what, -2.0):
 		riders = Tops.riders_at(state, at)
-	if not riders.is_empty():
-		back["wireless"] = riders.size()
+	back.merge(Tops.given_back(state, riders))
 	if not old.is_empty():
 		for item in Things.PIECES[old.what].cost:
 			back[item] = back.get(item, 0) + Things.PIECES[old.what].cost[item]
@@ -314,7 +313,7 @@ func build(name: String, at: Vector2i) -> String:
 	return ""
 
 
-# Everything it cost comes back, after any radio on its ledge.
+# Everything it cost comes back, after any radio or bell on its ledge.
 func take_down(name: String, at: Vector2i) -> String:
 	var land := _home()
 	var piece := piece_at(land.state, at)
@@ -335,10 +334,10 @@ func take_down(name: String, at: Vector2i) -> String:
 	var riders: Array[int] = []
 	if Edges.is_edge(at):
 		riders = Tops.riders_at(land.state, at)
-	var cost: Dictionary = {} if riders.is_empty() else {"wireless": riders.size()}
+	var cost := Tops.given_back(land.state, riders)
 	cost.merge(Things.PIECES[piece.what].cost)
 	var back := cost.duplicate()
-	# Radios that don't fit stay, on the floor on this side of where the window was.
+	# Radios and bells that don't fit stay, on the floor on this side of where the window was.
 	var set_down: Array[int] = []
 	if not pockets.give(cost):
 		# Someone shut in with their hands full still has to get out, even if it's wasted.
@@ -350,7 +349,13 @@ func take_down(name: String, at: Vector2i) -> String:
 			back[item] -= lost[item]
 			if back[item] == 0:
 				back.erase(item)
-		set_down = riders.slice(riders.size() - lost.get("wireless", 0))
+		# The last of each kind are the ones that didn't fit.
+		var short := lost.duplicate()
+		for i in range(riders.size() - 1, -1, -1):
+			var item: String = Things.BUILDS[land.state.builds[riders[i]].what].item
+			if short.get(item, 0) > 0:
+				short[item] -= 1
+				set_down.append(riders[i])
 	for id in riders:
 		if id in set_down:
 			_set_down_inside(name, id, at)
@@ -362,7 +367,7 @@ func take_down(name: String, at: Vector2i) -> String:
 	return ""
 
 
-# A radio off a ledge, put on the ground just inside, on the side of the wall someone is.
+# A radio or bell off a ledge, put on the ground just inside, on the side of the wall someone is.
 func _set_down_inside(name: String, id: int, edge: Vector2i) -> void:
 	var land := _home()
 	var spot := land.spot_of(name)
