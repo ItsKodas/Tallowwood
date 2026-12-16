@@ -14,10 +14,39 @@ func test_which_is_newer(t):
 func test_reading_what_github_says(t):
 	var said := {"tag_name": "v0.4.2", "html_url": PAGE, "name": "Tallowwood 0.4.2"}
 	t.eq(Updates.read_release(JSON.stringify(said).to_utf8_buffer()), {"version": "0.4.2", "page": PAGE})
-	t.eq(Updates.read_release(JSON.stringify(said.merged({"html_url": "https://example.com/v0.4.2"}, true)).to_utf8_buffer()), {}, "only our own pages open")
+	t.eq(Updates.read_release(JSON.stringify(said.merged({"html_url": "https://example.com/v0.4.2"}, true)).to_utf8_buffer()).page, PAGE, "the page is ours, whatever it says")
+	for tag in ["v0.4.2/../../evil", "v0.4.2\\..\\x", "v0.4.2-beta", "v0.4.2?x=1"]:
+		t.eq(Updates.read_release(JSON.stringify(said.merged({"tag_name": tag}, true)).to_utf8_buffer()), {}, tag)
 	t.eq(Updates.read_release(JSON.stringify(said.merged({"tag_name": "latest"}, true)).to_utf8_buffer()), {}, "a version's numbers")
 	t.eq(Updates.read_release("<html>".to_utf8_buffer()), {}, "")
 	t.eq(Updates.read_release(JSON.stringify({"message": "Not Found"}).to_utf8_buffer()), {}, "no releases yet")
+
+
+func test_asked_again_when_there_was_no_answer(t):
+	var was := [Updates.latest, Updates._asked]
+	Updates.latest = {}
+	# Cut off by leaving the title before it came.
+	var updates := Updates.new("0.4.1")
+	Updates._asked = true
+	updates._request = HTTPRequest.new()
+	updates.add_child(updates._request)
+	updates._exit_tree()
+	t.eq([Updates._asked, updates._request], [false, null], "left before it came")
+	# Couldn't get through at all.
+	Updates._asked = true
+	updates._request = HTTPRequest.new()
+	updates.add_child(updates._request)
+	updates._on_answer(HTTPRequest.RESULT_CANT_CONNECT, 0, PackedStringArray(), PackedByteArray())
+	t.eq(Updates._asked, false, "no internet")
+	# Any real answer counts, so GitHub isn't asked over and over.
+	Updates._asked = true
+	updates._request = HTTPRequest.new()
+	updates.add_child(updates._request)
+	updates._on_answer(HTTPRequest.RESULT_SUCCESS, 403, PackedStringArray(), PackedByteArray())
+	t.eq([Updates._asked, Updates.latest], [true, {}], "too many asks today")
+	updates.free()
+	Updates.latest = was[0]
+	Updates._asked = was[1]
 
 
 func test_only_the_real_game_asks(t):
@@ -76,8 +105,7 @@ func test_the_title_says_so_and_opens_the_page(t):
 			t.ok(not other.is_visible_in_tree() or not other.get_global_rect().intersects(box), "%s: clear of %s" % [size, other])
 		newer.pressed.emit()
 		t.eq(opened, [PAGE], "%s: the button opens the page" % size)
-		title.newer.queue_free()
-		title.newer = null
+		# The same one stays as the window changes size.
 	root.size = was[0]
 	root.content_scale_size = was[1]
 	TitleScreen.opener = was[2]

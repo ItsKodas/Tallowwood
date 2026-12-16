@@ -7,11 +7,13 @@ extends Node
 signal found(version: String, page: String)
 
 const LATEST := "https://api.github.com/repos/ItsKodas/Tallowwood/releases/latest"
-# Pages that can be opened from it, so nothing else ever is.
-const OURS := "https://github.com/ItsKodas/"
+# The page that's opened, made here from the version, so nothing GitHub says can open anything else.
+const PAGE := "https://github.com/ItsKodas/Tallowwood/releases/tag/v%s"
 const SECONDS := 10.0
+const MOST_BYTES := 256 * 1024
 
-# What GitHub said this run, {version, page}, so going back to the title doesn't ask again.
+# What GitHub said this run, {version, page}, so going back to the title doesn't ask again. Any answer at all counts as
+# asked; no answer, or leaving the title before it came, means asking again next time.
 static var latest := {}
 static var _asked := false
 
@@ -32,15 +34,32 @@ func _ready() -> void:
 	_asked = true
 	_request = HTTPRequest.new()
 	_request.timeout = SECONDS
+	_request.body_size_limit = MOST_BYTES
 	_request.request_completed.connect(_on_answer)
 	add_child(_request)
 	if _request.request(LATEST, ["Accept: application/vnd.github+json", "User-Agent: Tallowwood"]) != OK:
+		_give_up()
+
+
+func _exit_tree() -> void:
+	if _request != null:
+		_give_up()
+
+
+func _give_up() -> void:
+	_asked = false
+	if _request != null:
 		_request.queue_free()
+		_request = null
 
 
 func _on_answer(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS:
+		_give_up()
+		return
 	_request.queue_free()
-	if result == HTTPRequest.RESULT_SUCCESS and code == 200:
+	_request = null
+	if code == 200:
 		latest = read_release(body)
 		_tell()
 
@@ -56,13 +75,12 @@ static func read_release(body: PackedByteArray) -> Dictionary:
 	if json.parse(body.get_string_from_utf8()) != OK:
 		return {}
 	var said: Variant = json.data
-	if not said is Dictionary or not said.get("tag_name") is String or not said.get("html_url") is String:
+	if not said is Dictionary or not said.get("tag_name") is String:
 		return {}
-	var page: String = said.html_url
 	var version: String = said.tag_name.trim_prefix("v")
-	if not page.begins_with(OURS) or numbers_of(version).is_empty():
+	if numbers_of(version).is_empty() or version.contains("-"):
 		return {}
-	return {"version": version, "page": page}
+	return {"version": version, "page": PAGE % version}
 
 
 # "0.4.2" against "0.4.1": only the numbers count, so a test build of 0.4.1 is the same as 0.4.1.

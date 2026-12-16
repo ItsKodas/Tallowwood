@@ -58,8 +58,8 @@ func show_newer(version: String, page: String) -> void:
 		return
 	newer = ChunkyButton.new([{"words": NEWER % [Brand.NAME, version]}], func(): opener.call(page), true)
 	newer.tooltip_text = NEWER_TIP
-	newer.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, MARGIN * _view.unit())
 	add_child(newer)
+	_fit()
 
 
 func _fit() -> void:
@@ -70,6 +70,8 @@ func _fit() -> void:
 	for i in _buttons.size():
 		_put(_buttons[i], left + wide * i)
 	_put(_exit, _view.cells.x - MARGIN - _exit.cells.x)
+	if newer != null:
+		newer.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, MARGIN * _view.unit())
 
 
 # This far across, with its foot in line with all the others.
