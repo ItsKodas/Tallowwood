@@ -140,8 +140,9 @@ func test_stuck_when_something_is_in_the_way(t):
 			blocked.cells[Vector2i(x, y)] = true
 	blocked.cells.erase(Vector2i(FAR_BED))
 	# It slides along the wall as far as that gets it nearer, then it's stuck.
-	for i in 200:
-		if walk.is_stuck():
-			break
+	var seconds := 0.0
+	while not walk.is_stuck() and seconds < 10.0:
 		spot = walk.step(spot, 0.05, blocked)
-	t.ok(walk.is_stuck() and not walk.is_there(), "")
+		seconds += 0.05
+	t.ok(walk.is_stuck() and not walk.is_there() and seconds < 6.0, "stuck after %.2f s" % seconds)
+	t.ok(spot.x <= 24.0 - Walking.ELBOW + 0.01, "against the wall")
