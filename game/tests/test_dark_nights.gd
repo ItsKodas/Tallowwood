@@ -137,3 +137,92 @@ func test_packed_where_the_shader_reads(t):
 	t.eq(image.get_pixel(0, 0), Color(2, 1, 3, 5), "where and how far")
 	t.eq(image.get_pixel(0, 1), Color(1, 0.5, 0.25, 0), "the colour")
 	t.eq(image.get_pixel(1, 0), Color(0, 0, 0, 0), "unused columns are empty")
+
+
+# A lantern, a string of lights and a campfire, all finished, on their own tiles.
+func _lit_builds() -> Builds:
+	var builds := Builds.new()
+	builds.show_all({
+		1: {"what": "lantern", "cell": Vector2i(20, 4), "turn": 0, "left": 0},
+		2: {"what": "string_lights", "cell": Vector2i(24, 4), "turn": 1, "left": 0},
+		3: {"what": "campfire", "cell": Vector2i(28, 4), "turn": 0, "left": 0},
+	})
+	await _in_tree(builds)
+	return builds
+
+
+# A fire's flames can only be lit once it's in the tree.
+func _in_tree(builds: Builds) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	tree.root.add_child.call_deferred(builds)
+	await tree.process_frame
+
+
+func test_lit_lights_are_listed(t):
+	var builds: Builds = await _lit_builds()
+	builds.step(0.1, 23.0, 1.0, Vector2.ZERO)
+	t.eq(builds.lights().size(), 5, "one lantern, three along the string, one fire")
+	builds.free()
+
+
+func test_unlit_lights_are_not(t):
+	var builds: Builds = await _lit_builds()
+	builds.step(0.1, 12.0, 0.0, Vector2.ZERO)
+	t.eq(builds.lights().size(), 0, "nothing lit at noon")
+	builds.free()
+
+
+func test_no_engine_lights_on_lanterns(t):
+	var builds: Builds = await _lit_builds()
+	builds.step(0.1, 23.0, 1.0, Vector2.ZERO)
+	var found := []
+	var todo: Array = [builds]
+	while not todo.is_empty():
+		var one: Node = todo.pop_back()
+		if one is OmniLight3D:
+			found.append(one)
+		todo.append_array(one.get_children())
+	t.eq(found.size(), 0, "no engine lights")
+	builds.free()
+
+
+func test_a_lantern_reaches_twice_as_far(t):
+	var builds := Builds.new()
+	builds.show_all({1: {"what": "lantern", "cell": Vector2i(20, 4), "turn": 0, "left": 0}})
+	builds.step(0.1, 23.0, 1.0, Vector2.ZERO)
+	var lights := builds.lights()
+	t.eq(lights.size(), 1, "one lantern")
+	t.eq(lights[0]["reach"], 5.0, "reach")
+	t.ok(lights[0]["at"].y > 1.0, "up at the lamp, not on the ground")
+	builds.free()
+
+
+func test_string_lights_lie_along_the_string(t):
+	var builds := Builds.new()
+	builds.show_all({2: {"what": "string_lights", "cell": Vector2i(24, 4), "turn": 0, "left": 0}})
+	builds.step(0.1, 23.0, 1.0, Vector2.ZERO)
+	var lights := builds.lights()
+	t.eq(lights.size(), 3, "three")
+	var ends: Array = [builds._drawn[2].node.transform * Vector3(-1.38, 1.7, 0.0), builds._drawn[2].node.transform * Vector3(1.38, 1.7, 0.0)]
+	var middle: Vector3 = (ends[0] + ends[1]) / 2.0
+	t.ok(lights[1]["at"].distance_to(middle) < 0.1, "one in the middle")
+	t.ok(lights[0]["at"].distance_to(ends[0]) < lights[2]["at"].distance_to(ends[0]), "ordered from one end")
+	t.ok(absf(lights[0]["at"].distance_to(middle) - 0.69) < 0.1, "a quarter point")
+	for light in lights:
+		t.eq(light["reach"], 2.6, "reach")
+	builds.free()
+
+
+func test_the_fire_flickers_in_steps(t):
+	var builds := Builds.new()
+	builds.show_all({3: {"what": "campfire", "cell": Vector2i(28, 4), "turn": 0, "left": 0}})
+	await _in_tree(builds)
+	var seen := {}
+	for i in 100:
+		builds.step(0.05, 23.0, 1.0, Vector2.ZERO)
+		var reach: float = builds.lights()[0]["reach"]
+		t.ok(reach >= 6.0 * 0.92 - 0.001 and reach <= 6.0 * 1.08 + 0.001, "within 8%%: %f" % reach)
+		seen[reach] = true
+	t.ok(seen.size() > 1, "it does change")
+	t.ok(seen.size() < 40, "but is held between changes: %d" % seen.size())
+	builds.free()

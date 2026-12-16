@@ -65,7 +65,7 @@ static func still() -> MultiMeshInstance3D:
 	return out
 
 
-# A round patch of light that faces the camera.
+# A round patch of light that faces the camera, in three hard rings. It draws over everything, treetops too.
 static func glow(color: Color, size: float) -> MeshInstance3D:
 	var out := MeshInstance3D.new()
 	out.mesh = QuadMesh.new()
@@ -104,6 +104,9 @@ static func _glowing(color: Color) -> StandardMaterial3D:
 	out.albedo_color = color
 	out.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	out.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	out.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	out.no_depth_test = true
+	out.render_priority = 10
 	return out
 
 
@@ -116,15 +119,16 @@ static func _see_through() -> StandardMaterial3D:
 	return out
 
 
-static func _round_fade() -> GradientTexture2D:
-	var out := GradientTexture2D.new()
-	out.fill = GradientTexture2D.FILL_RADIAL
-	out.fill_from = Vector2(0.5, 0.5)
-	out.fill_to = Vector2(1.0, 0.5)
-	out.gradient = Gradient.new()
-	out.gradient.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
-	out.gradient.colors = PackedColorArray([Color.WHITE, Color(0.35, 0.35, 0.35), Color.BLACK])
-	return out
+# Three hard rings, bright in the middle and none at the edge, with nothing blurred between them.
+static func _round_fade() -> ImageTexture:
+	var wide := 48
+	var image := Image.create(wide, wide, false, Image.FORMAT_RGB8)
+	for y in wide:
+		for x in wide:
+			var away := Vector2(x + 0.5 - wide / 2.0, y + 0.5 - wide / 2.0).length() / (wide / 2.0)
+			var shade := 1.0 if away < 0.3 else 0.5 if away < 0.6 else 0.2 if away < 0.95 else 0.0
+			image.set_pixel(x, y, Color(shade, shade, shade))
+	return ImageTexture.create_from_image(image)
 
 
 static func _ramp(colors: Array) -> Gradient:
