@@ -341,6 +341,91 @@ func test_storage_open_carries_on_too(t):
 	await _end(tree, main, started[2])
 
 
+func test_walking_off_stops_carrying_on(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	_crate(land, main)
+	var stone := _storage_at(land, Vector2i(Plot.START.floor()) + Vector2i(0, 4), "stone")
+	await tree.process_frame
+	_f(main, true)
+	_hold(main, Main.HOLD_F_SECONDS + 0.1)
+	_tell(land)
+	t.eq(main.f_hold.get("id"), stone, "")
+	main.folks.spot += Vector2(0.0, 1.0)
+	_hold(main, Main.HOLD_F_SECONDS + 0.1)
+	_tell(land)
+	t.eq([main.f_hold, Bag.count(land.state.builds[stone].slots, "stone")], [{}, 1], "it stops, with nothing put in")
+	await _end(tree, main, started[2])
+
+
+func test_storage_taken_down_on_the_way_is_passed_over(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	_crate(land, main)
+	var start := Vector2i(Plot.START.floor())
+	var stone := _storage_at(land, start + Vector2i(0, 4), "stone")
+	var more_stone := _storage_at(land, start + Vector2i(0, -5), "stone")
+	await tree.process_frame
+	_f(main, true)
+	_hold(main, Main.HOLD_F_SECONDS + 0.1)
+	_tell(land)
+	t.eq(main.f_hold.get("id"), stone, "")
+	land.change({"do": "build", "id": stone, "build": null})
+	_tell(land)
+	_hold(main, 0.05)
+	t.eq(main.f_hold.get("id"), more_stone, "on to the next one")
+	_hold(main, Main.HOLD_F_SECONDS + 0.1)
+	_tell(land)
+	t.eq(Bag.count(land.state.builds[more_stone].slots, "stone"), 5, "")
+	await _end(tree, main, started[2])
+
+
+func test_a_stockpile_takes_all_of_its_kind(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var first := _crate(land, main)
+	land.set_build(first, {"slots": [{"item": "flowers", "count": 1}, null, null, null]})
+	_tell(land)
+	var pile := _storage_at(land, Vector2i(Plot.START.floor()) + Vector2i(0, 4), "", "wood_stockpile")
+	await tree.process_frame
+	_f(main, true)
+	_hold(main, Main.HOLD_F_SECONDS + 0.1)
+	_tell(land)
+	t.eq(main.f_hold.get("id"), pile, "an empty wood stockpile still counts")
+	_hold(main, Main.HOLD_F_SECONDS + 0.1)
+	_tell(land)
+	t.eq([Bag.count(land.state.builds[pile].slots, "wood"), _carrying(land, "wood")], [12, 0], "")
+	await _end(tree, main, started[2])
+
+
+func test_a_late_answer_still_picks_the_right_next_one(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var first := _crate(land, main)
+	var start := Vector2i(Plot.START.floor())
+	var wood := _storage_at(land, start + Vector2i(0, 4), "wood")
+	var stone := _storage_at(land, start + Vector2i(0, -5), "stone")
+	await tree.process_frame
+	var before: Array = main.around.news.showing()
+	_f(main, true)
+	# The host's answers don't get here until the end.
+	_hold(main, Main.HOLD_F_SECONDS + 0.1)
+	t.eq(main.f_hold.get("id"), stone, "past the wood one, as the wood's already gone in")
+	_hold(main, Main.HOLD_F_SECONDS + 0.1)
+	_tell(land)
+	t.eq([_wood(land, first), _wood(land, wood), Bag.count(land.state.builds[stone].slots, "stone")], [14, 1, 5], "")
+	t.eq(main.around.news.showing(), before, "and nothing to say")
+	await _end(tree, main, started[2])
+
+
 func _begin(tree: SceneTree) -> Array:
 	var land := Homestead.start(7)
 	land.arrive(SAM, Looks.clean({"name": SAM}))

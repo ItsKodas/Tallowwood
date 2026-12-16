@@ -9,6 +9,8 @@ const OUT_SECONDS := Vector2(0.22, 2.2)
 const SECOND_CLICK_MSEC := 350
 # Holding F this long at storage puts things in. Letting go sooner opens it, or closes it if it's open.
 const HOLD_F_SECONDS := 0.5
+# Moving further than this calls off carrying on to storage nearby, which is all measured from where I stood.
+const F_HOLD_MOVES := 0.3
 const TRY_OUT := "res://tools/try_out.gd"
 const EYE_HEIGHT := 0.7
 # Any smaller and the character screen doesn't fit.
@@ -168,6 +170,9 @@ func _ready() -> void:
 	Session.joined.connect(_on_joined)
 	Session.changed.connect(_on_changed)
 	Session.answered.connect(func(action, why):
+		# Carrying on to storage nearby goes by what I'll have left, which can be a moment out. Nothing to say if it was.
+		if action == "store_matching_near" and why in [Homestead.NOTHING_MATCHES, Homestead.NOTHING_TO_STORE, Homestead.FULL]:
+			return
 		_hear_drop(action, why)
 		hands.hear_answer(why))
 	Session.player_moved.connect(folks.hear)
@@ -1458,7 +1463,13 @@ func _keep_holding_f(delta: float) -> void:
 	if f_hold.is_empty():
 		return
 	if not _is_f_still_at():
+		var was := f_hold
 		_call_off_f()
+		# Storage taken down or walled off on the way: on to the next, if I'm still standing there holding it.
+		if was.has("done") and _is_still_holding_here(was):
+			var next := next_storage_near(was.carry, was.done + [was.id])
+			if next != -1:
+				f_hold = was.merged({"id": next, "held": 0.0, "done": was.done + [was.id]}, true)
 		return
 	var id: int = f_hold.id
 	f_hold.held += minf(delta, 0.1)
@@ -1483,7 +1494,8 @@ func _keep_holding_f(delta: float) -> void:
 		# Nothing anywhere: the storage I'm at says why.
 		StoragePanel.put_away(id)
 	if next != -1:
-		f_hold = {"id": next, "held": 0.0, "in_panel": was.in_panel, "done": done, "carry": after if not after.is_empty() else carry, "first": was.get("first", id)}
+		f_hold = {"id": next, "held": 0.0, "in_panel": was.in_panel, "done": done, "carry": after if not after.is_empty() else carry, "first": was.get("first", id),
+				"spot": was.get("spot", folks.spot)}
 
 
 # The closest storage that holding F carries on to, that'd take some of what I'm carrying, or -1.
@@ -1508,11 +1520,17 @@ func _is_f_still_at() -> bool:
 	if not (Session.is_in() and Session.state.builds.has(id) and folks.keys.are_free()):
 		return false
 	if f_hold.has("done"):
-		var is_open_still: bool = (panel is StoragePanel and panel.id == f_hold.first) if f_hold.in_panel else (panel == null or panel is BuildMenu)
-		return is_open_still and Homestead.is_near_storage(folks.spot, Session.state.builds[id], folks.blocked())
+		return _is_still_holding_here(f_hold) and Homestead.is_near_storage(folks.spot, Session.state.builds[id], folks.blocked())
 	if f_hold.in_panel:
 		return panel is StoragePanel and panel.id == id
 	return (panel == null or panel is BuildMenu) and hands.usable() == id
+
+
+# Carrying on to storage nearby, from where I started it, with the same storage open or none.
+func _is_still_holding_here(held: Dictionary) -> bool:
+	if not (Session.is_in() and folks.keys.are_free()) or folks.spot.distance_to(held.spot) > F_HOLD_MOVES:
+		return false
+	return (panel is StoragePanel and panel.id == held.first) if held.in_panel else (panel == null or panel is BuildMenu)
 
 
 func _call_off_f() -> void:
