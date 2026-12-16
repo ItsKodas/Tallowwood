@@ -223,12 +223,12 @@ func add_hungry(wants := []) -> Dictionary:
 	return vehicle
 
 
-# {counter: menu} for counters with something on an open board.
+# {counter: menu} for counters and bells with something on an open board.
 func _open_counters() -> Dictionary:
 	var state := _home().state
 	var out := {}
 	for id in state.builds:
-		if state.builds[id].what == "counter" and Dishes.why_counter_closed(state, id) == "":
+		if Dishes.is_serving_spot(state, state.builds[id]) and Dishes.why_counter_closed(state, id) == "":
 			out[id] = Dishes.menu_at(state, id)
 	return out
 
@@ -293,12 +293,13 @@ func _queues(seconds: float) -> void:
 			continue
 		var counter: int = shopper.counter
 		done[counter] = true
-		if not state.builds.has(counter):
+		# Gone, or a bell that's been put on a counter, which serves by itself.
+		if not state.builds.has(counter) or not Dishes.is_serving_spot(state, state.builds[counter]):
 			for one in _in_queue(counter):
 				_give_up(one, "")
 			continue
 		var line := _in_queue(counter)
-		var spots := Dishes.queue_spots(state.builds[counter])
+		var spots := Dishes.queue_spots(state, state.builds[counter])
 		for i in line.size():
 			var one: Dictionary = line[i]
 			one.patience -= seconds
@@ -329,8 +330,8 @@ func _queues(seconds: float) -> void:
 				continue
 			front.ordered = wanted[_luck.randi() % wanted.size()]
 			home.set_build(counter, {"ticket": {"id": front.id, "dish": front.ordered}, "served_by": ""})
-			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and Dishes.is_behind(build, home.spot_of(one))) \
-				or (home.staff.walkers.any(func(one): return Dishes.is_behind(build, one.at)) and _has_nearby(build, front.ordered))
+			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and Dishes.is_behind(state, build, home.spot_of(one))) \
+				or (home.staff.walkers.any(func(one): return Dishes.is_behind(state, build, one.at)) and _has_nearby(build, front.ordered))
 			if not is_served:
 				home.change({"do": "bell", "id": counter, "at": Plot.middle_of(build)})
 

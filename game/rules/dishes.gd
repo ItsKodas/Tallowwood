@@ -1,7 +1,8 @@
 class_name Dishes
 extends RefCounted
 
-# The kitchen: cold food made at a prep table from what we grow, kept in a fridge, and sold at a counter to hungry drivers.
+# The kitchen: cold food made at a prep table from what we grow, kept in a fridge, and sold at a counter or a service bell
+# to hungry drivers.
 # Each dish earns about twice what its crops would at the sign, so none wins.
 
 const RECIPES := {
@@ -16,7 +17,7 @@ const PREP_SECONDS := 8.0
 const STAFF_SLOWER := 1.5
 # Plates are carried by hand, not in a bag.
 const PLATES := 2
-# The queue goes straight out from a counter's front.
+# The queue goes straight out from a counter's or bell's front.
 const QUEUE := 5
 const MENU_WITHIN := 4.0
 # Seconds at the front before they give up, and more for each place further back, and when there's somewhere good to sit.
@@ -39,6 +40,7 @@ const HANDS_FULL := "Your hands are full. Two plates at most."
 const NO_PLATE := "You need it on a plate in your hands. Take it from the fridge."
 const NOBODY_ORDERED := "Nobody's ordered that."
 const NOT_BEHIND := "Stand behind the counter to serve."
+const NOT_BEHIND_BELL := "Stand behind the bell to serve."
 const BEATEN := "%s got there first."
 const NOTHING_WAITING := "Nobody's waiting."
 
@@ -51,42 +53,169 @@ static func price(dish: String) -> int:
 	return Things.ITEMS[dish].price
 
 
-# Where customers stand: straight out from the counter's front, nearest first.
-static func queue_spots(counter: Dictionary) -> Array:
+# Somewhere to serve from: a counter, or a bell anywhere but on a counter, which already serves. Unfinished ones too.
+static func is_serving_spot(state: Dictionary, build: Dictionary) -> bool:
+	if build.what == "counter":
+		return true
+	return build.what == "bell" and state.builds.get(build.get("on", 0), {}).get("what", "") != "counter"
+
+
+# The finished serving spots.
+static func serving_spots(state: Dictionary) -> Array:
+	return state.builds.keys().filter(func(id): return state.builds[id].left <= 0 and is_serving_spot(state, state.builds[id]))
+
+
+# The serving spot a build stands for: itself, or the counter a bell's on. 0 for anything else.
+static func spot_for(state: Dictionary, id: int) -> int:
+	var build: Dictionary = state.builds.get(id, {})
+	if build.is_empty():
+		return 0
+	if is_serving_spot(state, build):
+		return id
+	return build.on if build.what == "bell" and build.get("on") is int else 0
+
+
+# Which way its front faces. A bell on a window ledge is turned to face out when it's put there (faced).
+static func _out_of(spot: Dictionary) -> Vector2:
+	return Vector2.from_angle(Plot.angle_of(spot) - PI / 2.0)
+
+
+# Where customers stand: straight out from the front, nearest first. A bell's line starts on the first tile clear of
+# what it stands on.
+static func queue_spots(state: Dictionary, spot: Dictionary) -> Array:
 	var out := []
-	var out_from := Vector2.from_angle(Plot.angle_of(counter) - PI / 2.0)
+	var out_from := _out_of(spot)
+	var is_bell: bool = spot.what == "bell"
+	var first := _stand(state, spot, out_from, FRONT_GAP) if is_bell else Vector2.ZERO
 	for i in QUEUE:
-		out.append(Plot.middle_of(counter) + out_from * (0.95 + i * 0.75))
+		out.append(first + out_from * i * 0.75 if is_bell else Plot.middle_of(spot) + out_from * (0.95 + i * 0.75))
 	return out
 
 
 # Where whoever's serving stands.
-static func behind(counter: Dictionary) -> Vector2:
-	return Plot.middle_of(counter) - Vector2.from_angle(Plot.angle_of(counter) - PI / 2.0) * 0.85
+static func behind(state: Dictionary, spot: Dictionary) -> Vector2:
+	if spot.what == "bell":
+		return _stand(state, spot, -_out_of(spot), BACK_GAP)
+	return Plot.middle_of(spot) - _out_of(spot) * 0.85
 
 
-# Nothing between the counter and its queue but open air or a serving window. Not a wall, and not a door.
+# How far past what a bell stands on its queue starts and its server stands, as a counter's are past the counter.
+const FRONT_GAP := 0.65
+const BACK_GAP := 0.55
+
+
+# The middle of the first tile this way from a bell, past what it stands on by gap, that's clear of it: somewhere anyone
+# can stand and walk to.
+static func _stand(state: Dictionary, bell: Dictionary, way: Vector2, gap: float) -> Vector2:
+	var under := _under(state, bell)
+	var from: Vector2 = Plot.middle_of(bell)
+	var far := _out_through(under, from, way) + gap
+	var first := Vector2.INF
+	for i in 12:
+		var middle := Vector2(Vector2i((from + way * far).floor())) + Vector2.ONE * 0.5
+		if first == Vector2.INF:
+			first = middle
+		if under.far_from(middle) >= Walking.ELBOW + 0.05:
+			return middle
+		far += 0.25
+	return first
+
+
+# What a bell stands on: the wall its window's in, its table, or the ground under itself.
+static func _under(state: Dictionary, bell: Dictionary) -> Box:
+	if bell.has("ledge"):
+		return Box.of_rect(Edges.rect(bell.ledge))
+	var table: Dictionary = state.builds.get(bell.get("on", 0), {})
+	return Plot.box_of(table if Tops.TOPS.has(table.get("what", "")) else bell)
+
+
+# How far a line goes from inside a box to its edge.
+static func _out_through(box: Box, from: Vector2, way: Vector2) -> float:
+	var at := (from - box.middle).rotated(-box.angle)
+	var along := way.rotated(-box.angle)
+	var out := INF
+	for axis in 2:
+		if not is_zero_approx(along[axis]):
+			out = minf(out, (signf(along[axis]) * box.half[axis] - at[axis]) / along[axis])
+	return maxf(out, 0.0) if out != INF else 0.0
+
+
+# Nothing between the counter and its queue but open air or a serving window. Not a wall, and not a door. A bell's first
+# spot also has to be somewhere to stand, with nothing built on it, and on a ledge the window is the opening.
 static func has_open_front(state: Dictionary, counter: Dictionary) -> bool:
+	if counter.what == "bell":
+		return _bell_has_open_front(state, counter)
 	var inside := Vector2i(Plot.middle_of(counter).floor())
-	var outside := Vector2i(queue_spots(counter)[0].floor())
+	var outside := Vector2i(queue_spots(state, counter)[0].floor())
 	if (outside - inside).length_squared() != 1:
 		return true
 	var wall: Dictionary = state.get("walls", {}).get(Edges.between(inside, outside), {})
 	return wall.is_empty() or wall.what == "serving_window"
 
 
-static func is_behind(counter: Dictionary, spot: Vector2) -> bool:
-	return spot.distance_to(behind(counter)) < 0.6
+static func _bell_has_open_front(state: Dictionary, bell: Dictionary) -> bool:
+	var first: Vector2 = queue_spots(state, bell)[0]
+	if not Plot.can_walk_on(Vector2i(first.floor())):
+		return false
+	for id in state.builds:
+		var other: Dictionary = state.builds[id]
+		if not Tops.rides(other) and Things.is_solid_build(other.what) and Plot.box_of(other).far_from(first) < Walking.ELBOW:
+			return false
+	return bell.has("ledge") or _is_open_between(state, Plot.middle_of(bell), first)
 
 
-# The counter a menu board is for: the nearest whose front is close enough, or 0.
+# Whether a straight line crosses no wall but a serving window. Across a corner, either way round will do.
+static func _is_open_between(state: Dictionary, from: Vector2, to: Vector2) -> bool:
+	var open := func(one: Vector2i, other: Vector2i) -> bool:
+		var wall: Dictionary = state.get("walls", {}).get(Edges.between(one, other), {})
+		return wall.is_empty() or wall.what == "serving_window"
+	var cell := Vector2i(from.floor())
+	var steps := ceili(from.distance_to(to) / 0.05)
+	for i in range(1, steps + 1):
+		var next := Vector2i(from.lerp(to, float(i) / steps).floor())
+		if next == cell:
+			continue
+		if (next - cell).length_squared() == 1:
+			if not open.call(cell, next):
+				return false
+		else:
+			var one := Vector2i(next.x, cell.y)
+			var other := Vector2i(cell.x, next.y)
+			if not (open.call(cell, one) and open.call(one, next) or open.call(cell, other) and open.call(other, next)):
+				return false
+		cell = next
+	return true
+
+
+static func is_behind(state: Dictionary, counter: Dictionary, spot: Vector2) -> bool:
+	return spot.distance_to(behind(state, counter)) < 0.6
+
+
+# A bell on a window ledge faces out of the building: away from the side with a floor, or else from the side with a roof.
+# With nothing to tell them apart it stays as it's turned. Anything else comes back as it is.
+static func faced(state: Dictionary, build: Dictionary) -> Dictionary:
+	if build.get("what") != "bell" or not build.get("ledge") is Vector2i:
+		return build
+	var both := Edges.sides(build.ledge)
+	var inside := -1
+	for field in ["floors", "roofs"]:
+		var has: Array = both.map(func(cell): return state.get(field, {}).has(cell))
+		if inside < 0 and has[0] != has[1]:
+			inside = 0 if has[0] else 1
+	if inside < 0:
+		return build
+	var out := Vector2(both[1 - inside] - both[inside])
+	return build.merged({"angle": posmod(roundi(rad_to_deg(out.angle() + PI / 2.0)), 360)}, true)
+
+
+# The serving spot a menu board is for: the nearest whose front is close enough, or 0.
 static func counter_for(state: Dictionary, board: Dictionary) -> int:
 	var best := 0
 	var least := MENU_WITHIN
 	for id in state.builds:
 		var build: Dictionary = state.builds[id]
-		if build.what == "counter" and build.left <= 0:
-			var far: float = queue_spots(build)[0].distance_to(Plot.middle_of(board))
+		if build.left <= 0 and is_serving_spot(state, build):
+			var far: float = queue_spots(state, build)[0].distance_to(Plot.middle_of(board))
 			if far <= least:
 				best = id
 				least = far
@@ -94,6 +223,7 @@ static func counter_for(state: Dictionary, board: Dictionary) -> int:
 
 
 const FRONT_SHUT := "Closed: the counter's front is walled in"
+const BELL_FRONT_SHUT := "Closed: nowhere to queue in front"
 
 
 # Why a menu board isn't selling anything, or "" when it is.
@@ -104,25 +234,29 @@ static func why_closed(state: Dictionary, board: Dictionary) -> String:
 		return "Closed: nothing's on the menu"
 	var counter := counter_for(state, board)
 	if counter == 0:
-		return "Closed: no counter near it"
+		return "Closed: no counter or bell near it"
 	if not has_open_front(state, state.builds[counter]):
-		return FRONT_SHUT
+		return _front_shut(state.builds[counter])
 	return ""
 
 
-# Why nobody can order at a counter, or "" when they can. The same test drivers use.
+# Why nobody can order at a counter or bell, or "" when they can. The same test drivers use.
 static func why_counter_closed(state: Dictionary, id: int) -> String:
 	var counter: Dictionary = state.builds[id]
 	if counter.left > 0:
 		return "Closed: not finished"
 	if not has_open_front(state, counter):
-		return FRONT_SHUT
+		return _front_shut(counter)
 	if menu_at(state, id).is_empty():
 		return "Closed. Open up at a menu board"
 	return ""
 
 
-# What's on sale at a counter: whatever's ticked on open boards for it.
+static func _front_shut(spot: Dictionary) -> String:
+	return BELL_FRONT_SHUT if spot.what == "bell" else FRONT_SHUT
+
+
+# What's on sale at a counter or bell: whatever's ticked on open boards for it.
 static func menu_at(state: Dictionary, counter: int) -> Array:
 	var out := []
 	for id in state.builds:

@@ -12,7 +12,8 @@ const MOST := 2
 const WAGE := 6
 const LONGEST := 8
 const JOBS := ["counter", "prep"]
-const POSTS := {"counter": "counter", "prep": "prep_table"}
+# What each job is done at. A counter job's post is any serving spot (Dishes.is_serving_spot).
+const POSTS := {"counter": ["counter", "bell"], "prep": ["prep_table"]}
 const ASKS := "Any work going?"
 const ASKS_EVERY := 25.0
 # Two game hours, then they try somewhere else.
@@ -52,6 +53,11 @@ func _home() -> Homestead:
 
 func clear() -> void:
 	walkers.clear()
+
+
+# Whether someone with this job can work there: a prep table, or anywhere to serve from.
+static func is_post_for(state: Dictionary, job: String, post: Dictionary) -> bool:
+	return Dishes.is_serving_spot(state, post) if job == "counter" else post.what in POSTS[job]
 
 
 static func is_on(one: Dictionary, hour: float) -> bool:
@@ -162,7 +168,7 @@ func _work(walker: Dictionary, seconds: float) -> void:
 		_take_plate(walker)
 		return
 	var post: Dictionary = state.builds.get(one.post, {})
-	if post.is_empty() or post.left > 0 or post.what != POSTS[one.job]:
+	if post.is_empty() or post.left > 0 or not is_post_for(_home().state, one.job, post):
 		walker.doing = "idle"
 		walker.wait = 2.0
 		return
@@ -194,7 +200,7 @@ func _is_player_at(one: Dictionary, post: Dictionary) -> bool:
 		if not home.state.people[name].get("here", false):
 			continue
 		var at := home.spot_of(name)
-		if one.job == "counter" and Dishes.is_behind(post, at):
+		if one.job == "counter" and Dishes.is_behind(home.state, post, at):
 			return true
 		if one.job == "prep" and home.state.get("prepping", {}).get(name, {}).get("id", 0) == one.post:
 			return true
@@ -203,7 +209,7 @@ func _is_player_at(one: Dictionary, post: Dictionary) -> bool:
 
 func _spot_at(walker: Dictionary, one: Dictionary, post: Dictionary) -> Vector2:
 	if one.job == "counter":
-		return Vector2(Vector2i(Dishes.behind(post).floor())) + Vector2.ONE * 0.5
+		return Vector2(Vector2i(Dishes.behind(_home().state, post).floor())) + Vector2.ONE * 0.5
 	var cells := round_about(post, _home().in_the_way()).keys()
 	if cells.is_empty():
 		return walker.at
@@ -322,7 +328,7 @@ static func wanted_dish(home: Homestead, name: String, table: Dictionary) -> Str
 	var state := home.state
 	var menu := []
 	for id in state.builds:
-		if state.builds[id].what == "counter":
+		if Dishes.is_serving_spot(state, state.builds[id]):
 			for dish in Dishes.menu_at(state, id):
 				if not dish in menu:
 					menu.append(dish)
@@ -433,7 +439,7 @@ func hire(by: String, id: int) -> String:
 	if shopper.is_empty():
 		return NOBODY
 	var name := _name_for(app.name)
-	var counters: Array = state.builds.keys().filter(func(one): return state.builds[one].what == "counter" and state.builds[one].left <= 0)
+	var counters: Array = Dishes.serving_spots(state)
 	var tables: Array = state.builds.keys().filter(func(one): return state.builds[one].what == "prep_table" and state.builds[one].left <= 0)
 	var at_counters: Array = state.get("staff", {}).values().filter(func(one): return one.job == "counter").map(func(one): return one.post)
 	var free: Array = counters.filter(func(one): return not one in at_counters)
@@ -487,7 +493,7 @@ func set_up(by: String, name: String, fields: Dictionary) -> String:
 		one.job = fields.job
 	if fields.has("post") and fields.post is int:
 		var post: Dictionary = state.builds.get(fields.post, {})
-		if post.is_empty() or post.what != POSTS[one.job]:
+		if post.is_empty() or not is_post_for(state, one.job, post):
 			return WRONG_POST
 		one.post = fields.post
 	for hour in ["start", "end"]:

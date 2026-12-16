@@ -373,5 +373,5 @@ func test_the_kitchen_still_works(t):
 	kitchen.land.state.people[SAM].plates = ["garden_salad"]
 	kitchen.land.traffic.add_hungry(["garden_salad"])
 	kitchen.drive(60.0)
-	kitchen.land._spots[SAM] = Dishes.behind(kitchen.land.state.builds[kitchen.counter])
+	kitchen.land._spots[SAM] = Dishes.behind(kitchen.land.state, kitchen.land.state.builds[kitchen.counter])
 	t.eq(kitchen.land.request(SAM, "serve", {"id": kitchen.counter}), "", "staff still serve")

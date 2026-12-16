@@ -420,7 +420,7 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"hammer":
 			return _hammer(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"place":
-			return _place(name, where(args.what, args)) if _are(args, {"what": TYPE_STRING, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
+			return _place(name, Dishes.faced(state, where(args.what, args))) if _are(args, {"what": TYPE_STRING, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"set_down":
 			return _set_down(name, args.slot, args) if _are(args, {"slot": TYPE_INT, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"tune":
@@ -706,7 +706,8 @@ static func _is_through_wall(in_state: Dictionary, box: Box, cells: Array[Vector
 
 
 # Where someone wants something, as a build, or {} if it makes no sense. at and angle are only for what can go anywhere. on (a
-# table's id) or ledge (a wall edge) as well are for a radio up on one.
+# table's id) or ledge (a wall edge) as well are for a radio or bell up on one. A bell on a ledge is faced out after
+# (Dishes.faced), since which way is out depends on the land.
 static func where(what: String, args: Dictionary) -> Dictionary:
 	if not Things.BUILDS.has(what) or args.turn < 0 or args.turn > 3:
 		return {}
@@ -870,7 +871,7 @@ func _set_down(name: String, slot: int, args: Dictionary) -> String:
 	var made := Things.BUILDS.keys().filter(func(one: String) -> bool: return Things.BUILDS[one].get("item", "") == item)
 	if made.is_empty():
 		return NONSENSE
-	var build := where(made[0], args)
+	var build := Dishes.faced(state, where(made[0], args))
 	if build.is_empty() or Things.is_loose(build.what):
 		return NONSENSE
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
@@ -918,7 +919,7 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 	if not state.builds.has(id):
 		return GONE
 	var build: Dictionary = state.builds[id]
-	var to := where(build.what, args)
+	var to := Dishes.faced(state, where(build.what, args))
 	if to.is_empty():
 		return NONSENSE
 	if [build, to].any(func(one): return Plot.far_from(_spots[name], Plot.area(one)) > BUILD_REACH + REACH_SLACK):

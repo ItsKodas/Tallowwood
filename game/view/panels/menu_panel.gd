@@ -1,13 +1,13 @@
 class_name MenuPanel
 extends ChunkyPanel
 
-# A menu board: which dishes we sell at the counter it's in front of, and whether we're open.
+# A menu board: which dishes we sell at the counter or bell it's in front of, and whether we're open.
 
 signal closed
 
 const WIDTH := 520.0
 const ABOUT := "Hungry drivers each want two of these, and stop if either is on an open menu. Staff never change it."
-const NO_COUNTER := "This needs to be within four tiles of a counter's front."
+const NO_COUNTER := "Put this within four tiles of a counter's or bell's front."
 
 var id: int
 var _rows := {}

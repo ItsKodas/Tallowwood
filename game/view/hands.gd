@@ -490,7 +490,7 @@ func _why_not_touch(build: Dictionary) -> String:
 
 
 static func can_use(build: Dictionary) -> bool:
-	return build.left <= 0 and (is_seat(build) or build.has("slots") or build.has("sells") or build.what in ["donation_box", "prep_table", "menu_board", "counter", "help_wanted", "wireless"] or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
+	return build.left <= 0 and (is_seat(build) or build.has("slots") or build.has("sells") or build.what in ["donation_box", "prep_table", "menu_board", "counter", "bell", "help_wanted", "wireless"] or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
 
 
 static func is_seat(build: Dictionary) -> bool:
@@ -1346,7 +1346,8 @@ func _ride_top_under(pointer: Vector2) -> void:
 	if top.is_empty():
 		return
 	var at: Vector2 = top.at
-	_to = Tops.riding(what, top.merged({"at": at.snappedf(0.05)}, true), turn * 90 + tilt)
+	# A bell on a ledge faces out, as the host will have it.
+	_to = Dishes.faced(Session.state, Tops.riding(what, top.merged({"at": at.snappedf(0.05)}, true), turn * 90 + tilt))
 	_cell = _to.cell
 
 
