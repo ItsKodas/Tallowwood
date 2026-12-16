@@ -6,6 +6,9 @@ extends RefCounted
 const GROWING := "Something's growing there."
 const NO_HOE_HERE := "That's no good for digging."
 const NOTHING_TO_PICK := "It isn't ready to pick yet."
+# How a dead crop's cleared, as the hammer's take-down does it.
+const CLEAR_DEAD := "To clear it, get your hammer out and press X"
+const DEAD := "It's dead. " + CLEAR_DEAD + "."
 
 # The ones a tool does, instead of a hand.
 const DIGS := ["till", "untill"]
@@ -24,12 +27,17 @@ func _home() -> Homestead:
 	return _land.get_ref()
 
 
-# What someone would do to this tile with this in their hand: "till", "untill", "plant", "pick" or "". Picking takes nothing at all.
+# What someone would do to this tile with this in their hand: "till", "untill", "plant", "pick", "water" or "". Picking takes
+# nothing at all.
 static func job(state: Dictionary, cell: Vector2i, item: String) -> String:
 	if state.soil.has(cell):
 		var soil: Dictionary = state.soil[cell]
 		if Garden.is_ripe(soil, state.day):
 			return "pick"
+		if Garden.is_dead(soil):
+			return ""
+		if item == Things.WATERING_CAN:
+			return "water" if Water.needs_water(state, cell) else ""
 		if item == Things.PICKAXE:
 			return "" if Garden.is_planted(soil) else "untill"
 		return "plant" if not Garden.is_planted(soil) and Garden.crop_of(item) != "" else ""
@@ -65,6 +73,10 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 	var does := job(land.state, cell, item)
 	if meant != "" and does != meant:
 		return TOO_LATE
+	if does == "" and Garden.is_dead(land.state.soil.get(cell, {})):
+		return DEAD
+	if does == "" and item == Things.WATERING_CAN:
+		return Watering.NOTHING_TO_WATER
 	if does == "":
 		return NOTHING_TO_PICK if Garden.is_planted(land.state.soil.get(cell, {})) else why_not_till(land.state, cell)
 	# Hands are as quick as whoever's clicking.
@@ -74,6 +86,7 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 	var soil: Variant = null if does == "untill" else Garden.BARE.duplicate()
 	var what := ""
 	var gives := {}
+	var water: int = land.state.people[name].get("water", 0)
 	match does:
 		"plant":
 			what = Garden.crop_of(item)
@@ -87,8 +100,16 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 			Carry.put(carry, what, gives[what])
 			land.today.gathered[what] = land.today.gathered.get(what, 0) + gives[what]
 			soil = Garden.picked(land.state.soil[cell], land.state.day)
+		"water":
+			if water <= 0:
+				return Watering.CAN_EMPTY
+			what = land.state.soil[cell].what
+			soil = land.state.soil[cell].duplicate()
+			soil.watered = land.state.day
 	land.change({"do": "soil", "cell": cell, "soil": soil})
-	if not does in DIGS:
+	if does == "water":
+		land.set_person(name, Watering.after_watering(land.state.people[name], 1))
+	elif not does in DIGS:
 		land.set_carried(name, carry)
 	land.change({"do": "tended", "by": name, "cell": cell, "does": does, "what": what, "gives": gives})
 	return ""
@@ -132,3 +153,5 @@ static func drop_bad_soil(state: Dictionary) -> void:
 	for cell in state.soil.keys():
 		if not cell is Vector2i or not Plot.is_land(cell) or not Garden.is_soil(state.soil[cell]):
 			state.soil.erase(cell)
+		else:
+			Garden.fill_in(state.soil[cell], state.day)

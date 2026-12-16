@@ -110,6 +110,7 @@ func test_map_closes_when_i_am_needed(t):
 	var main: Main = load("res://view/main.tscn").instantiate()
 	main.reads_command_line = false
 	main.uses_router = false
+	main.uses_discord = false
 	main.moves_mouse = false
 	main.settings_path = "user://test_view.cfg"
 	# The tree only gets going after the first frame.
@@ -235,7 +236,8 @@ func test_from_the_map_it_is_always_a_plan(t):
 		hands.step(0.1, Vector2.ZERO, true)
 		hands.press(false)
 	t.eq(asked, ["want", "want"], "only ever asked for plans")
-	t.eq([land.state.wanted.size(), land.state.builds.size()], [2, 0], "two plans and nothing built")
+	var built: Array = land.state.builds.values().filter(func(one: Dictionary) -> bool: return not one.get("is_gift", false))
+	t.eq([land.state.wanted.size(), built.size()], [2, 0], "two plans and nothing built")
 	t.eq(Homestead.has_of(land.state, "Sam", folks.spot, "wood"), 40, "nothing spent")
 	Session.answered.disconnect(hear)
 	hands.free()

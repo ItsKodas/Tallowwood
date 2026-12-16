@@ -1,7 +1,34 @@
 # Versions
 
-Every release of Dusk One, newest first. Everyone playing together needs the same version, and the title screen says which
-one you've got.
+Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
+version, and the title screen says which one you've got.
+
+## 0.4.1 (not out yet)
+
+- The game is called Tallowwood now. It has new sunset letters on the title screen, a string of lights that come on
+  one by one while it loads, and a new icon: a gum tree against the sun going down. Your saves carry on as they were.
+  The program is called Tallowwood.exe now, so the first time you host, Windows may ask again to let it through the
+  firewall.
+- Q and E turn the view the other way round.
+- Crops need water. Watered soil looks dark and dry soil looks pale, so anyone can see what needs doing. A crop left dry
+  waits a day or two, then wilts, and after a week without water it dies. Rain waters everything out in the open. While
+  whoever planted it is away, a dry crop only waits. Clear a dead one with your hammer out and X.
+- A watering can, made at a workbench. Click soil to water it, or hold Shift and drag along a row up to 5 tiles off. It
+  holds enough for 10 tiles. Fill it at a rainwater tank or a pond, and right click or F tips tank water back into a tank.
+  Pond water can't go in a tank. Everyone nearby hears the water.
+- New land comes with a full rainwater tank near where the ute drops you off, and older saves get one too. Build more
+  in the new Garden part of the build menu. A new tank starts empty, and rain fills it. Taking one down, the first one
+  too, gives back what it cost.
+- Sprinklers water the 12 tiles around them each morning, from a tank within 8 tiles. With no water nearby, they say why.
+  Placing one, or pointing at one, marks the tiles it waters and the tanks it can draw from.
+- Nights are properly dark in the bush now. Lanterns, string lights and campfires throw big warm pools of light in rings,
+  and glow over the treetops so you can find your way back. People and what you work with still show, and a Night slider
+  in the options makes nights lighter or darker.
+- Discord shows you playing Tallowwood: on the title screen, playing solo, or playing with friends and how many of
+  10. Once your game's open to friends, they can press Join on you in Discord, or you can invite them from a chat, and
+  it takes them straight in. Turn it off in the Esc menu.
+- Popups along the bottom go behind an open backpack, crafting, radio or other panel, instead of over it.
+- The morning card names salads, sandwiches, wraps and fruit cups sold at the counter, instead of a blank.
 
 ## 0.4.0 (16 December 2026)
 
@@ -261,5 +288,5 @@ The first release. It's an early look at the start of the game, so there's nothi
 3. If this is a fresh copy, get it ready: `godot --headless --path . --import`
 4. Run the tests: `godot --headless --path . -s tests/run.gd`
 5. Make the license file, and the `dist` folder: `godot --headless --path . -s tools/make_license.gd`
-6. Export it: `godot --headless --path . --export-release "Dusk One" "dist/Dusk One.exe"`
+6. Export it: `godot --headless --path . --export-release "Tallowwood" "dist/Tallowwood.exe"`
 7. Zip both from `dist`, and put the zip on a GitHub release tagged with the version, like `v0.1.0`.

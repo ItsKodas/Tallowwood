@@ -17,6 +17,11 @@ const KEPT_AGAIN := "Saving's working again."
 const A_MOMENT := 0.3
 const SOON := 8.0
 const OPEN_AGAIN_SECONDS := 5.0
+const DISCORD_SECONDS := 1.0
+const LEAVE_TO_JOIN := "Leave to join a friend?"
+const CLOSES_FOR_ALL := " This closes the game for everyone here."
+const NAME_FIRST := "Choose a name, then press Join."
+const BAD_DISCORD_JOIN := "That Join didn't work. Ask your friend to invite you again."
 
 # My first minute on new land, or null once it's over.
 var arrival: Arrival = null
@@ -37,6 +42,7 @@ var _main: Main
 var _music: Music
 var _sounds: Sounds
 var _radio: RadioVolume
+var _night: NightBrightness
 var _menu: EscMenu = null
 var _way := Opening.COOP
 # What I joined with, a tidy code or address, and the password for an address.
@@ -49,16 +55,34 @@ var _is_stuck := false
 # How many were asleep early last frame, so the notice comes once each time someone more turns in.
 var _early_asleep := 0
 var _until_open := 0.0
+# A Join from Discord, kept until there's a moment to act on it.
+var _held_join := ""
+var _discord_where := ""
+var _discord_since := 0
+var _until_discord := 0.0
 
 
-func _init(main: Main, music: Music, sounds: Sounds, radio: RadioVolume) -> void:
+# News goes just under me, beside the panels, which go in between: an open panel covers it, and notices and the Esc
+# menu go over both.
+func _ready() -> void:
+	get_parent().add_child(news)
+	get_parent().move_child(news, get_index())
+
+
+# Never put beside me, so it goes with me.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(news) and news.get_parent() == null:
+		news.free()
+
+
+func _init(main: Main, music: Music, sounds: Sounds, radio: RadioVolume, night: NightBrightness) -> void:
 	_main = main
 	_music = music
 	_sounds = sounds
 	_radio = radio
+	_night = night
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(news)
 	console = Console.new(_can_open_console)
 	add_child(console)
 	add_child(notice)
@@ -116,7 +140,7 @@ func press_esc() -> void:
 	elif Session.is_in() and not notice.visible:
 		# Before the menu asks whether it's paused.
 		Session.wants_pause = true
-		_menu = EscMenu.new(_music, _sounds, _radio, _main.ui, router)
+		_menu = EscMenu.new(_music, _sounds, _radio, _night, _main.ui, router, _main.discord, _main.settings_path)
 		_menu.closed.connect(close_menu)
 		_menu.left.connect(open)
 		add_child(_menu)
@@ -171,6 +195,11 @@ func _make(wanted: String) -> Control:
 
 
 func _process(delta: float) -> void:
+	_until_discord -= delta
+	if _until_discord <= 0.0 and _main.discord != null:
+		_until_discord = DISCORD_SECONDS
+		_main.discord.show_now(discord_now())
+	_act_on_join()
 	if router != null:
 		router.want(Session.port() if Session.is_open() else 0)
 	if not Session.is_host():
@@ -447,3 +476,59 @@ func _on_lost_host(was_on_purpose: bool) -> void:
 	close_menu()
 	_main.close_panel()
 	notice.say(ConnectWords.HOST_FINISHED if was_on_purpose else ConnectWords.LOST_HOST, {"Try again": _try_to_join, "Back": open_way})
+
+
+# Discord: what it shows, and Join.
+
+# For DiscordWire.activity_for. The time on it starts when this changes between the title, solo and with friends.
+func discord_now() -> Dictionary:
+	var where := DiscordWire.where_for(Session.is_in(), showing in ["title", "opening"], Session.is_host(), Session.is_open())
+	if where != _discord_where:
+		_discord_where = where
+		_discord_since = int(Time.get_unix_time_from_system())
+	var out := {"where": where, "since": _discord_since}
+	if where != DiscordWire.TITLE:
+		out.day = Session.state.day
+		out.here = Session.people_here().size()
+		out.party = Session.party()
+	if where == DiscordWire.FRIENDS and Session.is_host() and router != null and router.address != "":
+		out.code = Session.join_code(router.address, router.port)
+	return out
+
+
+func on_discord_join(secret: String) -> void:
+	_held_join = secret
+	_act_on_join()
+
+
+# Not while loading, arriving, asking something or on the morning card: it waits for the title or the game.
+func _act_on_join() -> void:
+	if _held_join == "" or notice.visible or _main.loading.visible or arrival != null:
+		return
+	var code := _held_join
+	if showing in ["title", "opening"]:
+		_held_join = ""
+		_join_from_discord(code)
+	elif Session.is_in() and showing == "":
+		_held_join = ""
+		var words := LEAVE_TO_JOIN + (CLOSES_FOR_ALL if Session.is_host() and Session.people_here().size() > 1 else "")
+		notice.say(words, {"Leave and join": func():
+			open()
+			_join_from_discord(code), "Stay": func(): pass})
+
+
+# Straight in as who I am on the screen, or was last time, or the Co-op screen with the code in if I've never had a name.
+# A character half made on the screen stays as it is.
+func _join_from_discord(code: String) -> void:
+	var tidy := JoinCode.tidy(code)
+	if JoinCode.read(tidy).is_empty():
+		notice.say(BAD_DISCORD_JOIN, {"OK": func(): pass})
+		return
+	var look: Dictionary = (screen as Opening).look() if screen is Opening else Remembered.read(Session.folder).look
+	if look.name != "":
+		join(tidy, look)
+		return
+	if not (screen is Opening and _way == Opening.COOP):
+		open_way(Opening.COOP)
+	(screen as Opening).set_address(tidy)
+	notice.say(NAME_FIRST, {"OK": func(): pass})

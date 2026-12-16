@@ -6,6 +6,7 @@ render_mode diffuse_lambert, specular_disabled;
 #include "thin.gdshaderinc"
 #include "indoors.gdshaderinc"
 #include "cutaway.gdshaderinc"
+#include "night.gdshaderinc"
 
 varying vec3 spot;
 varying flat vec2 start;
@@ -22,5 +23,5 @@ void fragment() {
 	}
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 1.0;
-	EMISSION = shine(COLOR) + ALBEDO * bounced(spot);
+	EMISSION = shine(COLOR) + ALBEDO * bounced(spot) + ALBEDO * night_light(spot, FRAGCOORD.xy + ground_scroll);
 }

@@ -6,7 +6,7 @@ config_version=5
 
 [application]
 
-config/name="Dusk One"
+config/name="Tallowwood"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/Plan Ahead"
 config/version="0.4.0"
@@ -17,7 +17,8 @@ boot_splash/show_image=true
 boot_splash/image="res://view/splash.png"
 boot_splash/stretch_mode=0
 boot_splash/use_filter=false
-config/icon="res://view/icon.svg"
+config/icon="res://view/icon.png"
+config/windows_native_icon="res://view/icon.ico"
 
 [autoload]
 
@@ -69,6 +70,31 @@ show_names={
 to_camera={
 "type": "vec3",
 "value": Vector3(0.6123724, 0.5, -0.6123724)
+}
+
+lamp_list={
+"type": "sampler2D",
+"value": ""
+}
+lamp_count={
+"type": "int",
+"value": 0
+}
+roofed={
+"type": "sampler2D",
+"value": ""
+}
+indoor_night={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+night_floor={
+"type": "float",
+"value": 0.0
+}
+ground_scroll={
+"type": "vec2",
+"value": Vector2(0, 0)
 }
 
 [rendering]

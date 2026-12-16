@@ -175,7 +175,11 @@ func test_storms_are_darker(t):
 		var dim := SkyLight.dim(clear, 1.0)
 		if SkyLight.ambient_for(clear) > 0.0:
 			lit += 1
-			t.ok(SkyLight.ambient_for(dim) < SkyLight.ambient_for(clear), "at %.2f: %f < %f" % [hour, SkyLight.ambient_for(dim), SkyLight.ambient_for(clear)])
+			# Rain dims the sky by day; once it's fully dark the night is as dark as it gets, rain or not.
+			if clear.dark < 1.0:
+				t.ok(SkyLight.ambient_for(dim) < SkyLight.ambient_for(clear), "at %.2f: %f < %f" % [hour, SkyLight.ambient_for(dim), SkyLight.ambient_for(clear)])
+			else:
+				t.ok(absf(SkyLight.ambient_for(dim) - SkyLight.ambient_for(clear)) < 0.01, "a rainy night is as dark as a clear one at %.2f" % hour)
 		t.eq(dim.lamps, clear.lamps, "the hour's own lamps at %.2f" % hour)
 		t.eq(SkyLight.dim(clear, 0.0), clear, "dry is unchanged at %.2f" % hour)
 		hour += 0.25

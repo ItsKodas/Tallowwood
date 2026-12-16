@@ -24,6 +24,19 @@ func test_everything_i_can_hit_or_make_has_a_sound(t):
 		t.ok(Things.BUILDS[what].in != "Ground" or Things.is_loose(what) or LandSounds.ON_PATHS.has(what), what)
 
 
+func test_water_is_heard(t):
+	t.ok(LandSounds.SPLASH in Sounds.LOOPS, "a sound that's there")
+	var state := {"builds": {7: {"what": "tank", "cell": Vector2i(10, 10), "turn": 0, "left": 0}}}
+	var one := LandSounds.splash_of(state, {"do": "tended", "by": SAM, "cell": Vector2i(3, 4), "does": "water", "what": "radishes", "gives": {}})
+	t.eq(one, {"at": Vector2(3.5, 4.5), "seconds": LandSounds.SPLASH_SECONDS}, "a tile watered")
+	t.eq(LandSounds.splash_of(state, {"do": "tended", "by": SAM, "cell": Vector2i(3, 4), "does": "plant", "what": "radishes", "gives": {}}), {}, "not planting")
+	var row := LandSounds.splash_of(state, {"do": "watered", "by": SAM, "cells": [Vector2i(3, 4), Vector2i(4, 4), Vector2i(5, 4)]})
+	t.eq(row.at, Vector2(4.5, 4.5), "the middle of a row")
+	t.ok(row.seconds > one.seconds, "and longer")
+	t.eq(LandSounds.splash_of(state, {"do": "poured", "by": SAM, "id": 7}), {"at": Vector2(11.0, 11.0), "seconds": LandSounds.SPLASH_SECONDS}, "at a tank")
+	t.eq(LandSounds.splash_of(state, {"do": "poured", "by": SAM, "id": 8}), {}, "not one that's gone")
+
+
 func test_further_is_quieter(t):
 	var loud := [0.0, 3.0, 7.0, 15.0, 30.0, 34.0, 100.0].map(Sounds.fades)
 	for i in loud.size() - 1:

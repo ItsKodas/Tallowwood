@@ -7,10 +7,12 @@ uniform sampler2D grain : filter_nearest, repeat_enable;
 uniform sampler2D patches : filter_linear, repeat_enable;
 // One dot for each cell, lit where there's a path.
 uniform sampler2D paths : filter_nearest, repeat_disable, hint_default_black;
-// The same for soil that's been dug. The rows are drawn on top by Fields.
+// The same for soil that's been dug, in red. The rows are drawn on top by Fields. Green is how it looks today, as Fields.WET
+// and Fields.DRY: full where it's watered, half where a crop wants water, and none where it's as it always is.
 uniform sampler2D dug : filter_nearest, repeat_disable, hint_default_black;
 // How soaked it is after rain, from 0 to 1. Soaked ground is darker.
 uniform float soaked = 0.0;
+#include "night.gdshaderinc"
 
 // How many dots the grain has across.
 const float GRAIN = 224.0;
@@ -33,6 +35,10 @@ const float SOAKED_DARKER = 0.2;
 const vec3 DUG = vec3(0.54, 0.45, 0.32);
 const vec3 DAMP = vec3(0.43, 0.35, 0.25);
 const vec3 CRUMBS = vec3(0.66, 0.56, 0.42);
+// Wet earth is darker and a little richer, and dry earth paler and dustier, by as much as Fields makes its rows.
+const float WET_DARKER = 0.26;
+const float DRY_PALER = 0.16;
+const vec3 DUST = vec3(0.804, 0.733, 0.596);
 // How far the loose earth around it reaches into the grass, in cells, at most.
 const float SPILL = 0.32;
 
@@ -42,6 +48,8 @@ const float FILLS = 0.56;
 const float ROUNDS = 0.3;
 
 varying vec2 spot;
+// How high it is, for the light at night.
+varying float level;
 // How many dots to a cell, so each is one small pixel high and two across, however close the camera is.
 varying flat float dots;
 
@@ -109,6 +117,7 @@ float from_dug(vec2 at) {
 
 void vertex() {
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	level = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 	dots = max(round(abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5 * sqrt(0.5)), 4.0);
 }
 
@@ -127,6 +136,13 @@ void fragment() {
 		// each side, so the furrows are on the cell's edges and down its middle.
 		float furrow = abs(fract(at.y * 2.0) - 0.5) * 2.0;
 		color = speck > 0.62 ? CRUMBS : furrow > 0.8 - (speck - 0.5) * 0.3 ? DAMP : DUG;
+		float looks = texelFetch(dug, ivec2(floor(at)), 0).g;
+		if (looks > 0.75) {
+			color *= 1.0 - WET_DARKER;
+			color = mix(vec3(dot(color, vec3(0.299, 0.587, 0.114))), color, 1.12);
+		} else if (looks > 0.25) {
+			color = mix(mix(color, DUST, DRY_PALER * 2.0), vec3(1.0), DRY_PALER * 0.5);
+		}
 	} else if (at.y > ROAD_FROM + edge * 0.5 && at.y < ROAD_TO + edge * 0.5) {
 		color = TAR[int(speck * 2.99)];
 		float from_middle = abs(at.y - ROAD_MIDDLE);
@@ -152,4 +168,6 @@ void fragment() {
 	}
 	ALBEDO = pow(color * (1.0 - SOAKED_DARKER * soaked), vec3(2.2));
 	ROUGHNESS = 1.0;
+	vec3 here = vec3(at.x, level, at.y);
+	EMISSION = ALBEDO * night_light(here, FRAGCOORD.xy + ground_scroll);
 }

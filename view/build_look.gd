@@ -9,6 +9,8 @@ const JOINED := ["fence", "wall"]
 # A bay's packed gravel, and the cream paint of its lines.
 const BAY_GRAVEL := Color("a49684")
 const BAY_LINE := Color("ece3cf")
+# What people work at, which stays readable at night. See Blocks.work().
+const WORK := ["counter", "prep_table", "workbench", "fridge"]
 # They join up with each other and the roadside. See ground.gdshader.
 const PATHS := ["gravel_path", "stone_path", "deck"]
 
@@ -70,7 +72,7 @@ static func dial_light() -> Mesh:
 
 
 static func mesh(what: String, joins := 0) -> Mesh:
-	return Blocks.keep("build %s %d" % [what, joins], func(): return _make(what, joins).mesh())
+	return Blocks.keep("build %s %d" % [what, joins], func(): return _make(what, joins).mesh(Blocks.work() if what in WORK else Blocks.matte()))
 
 
 # Turned the way the build is, with its middle in the middle of its cells.
@@ -363,6 +365,16 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.tube(Vector3(0.0, 0.283, 0.0), 0.006, 0.06, 0.06, Paint.CUT_WOOD, 8)
 		"wireless":
 			GoodsLook.radio(blocks, Vector3.ZERO)
+		"tank":
+			_tank(blocks)
+		"sprinkler":
+			# A pipe up from a stone footing, with a brass head that turns and an arm that flicks the water round.
+			blocks.lump(Vector3(0.0, 0.05, 0.0), Vector3(0.3, 0.1, 0.28), Paint.STONES[1], 6)
+			blocks.tube(Vector3(0.0, 0.06, 0.0), 0.38, 0.032, 0.032, Paint.IRON, 6)
+			blocks.tube(Vector3(0.0, 0.43, 0.0), 0.08, 0.065, 0.05, BRASS, 6)
+			blocks.box(Vector3(0.06, 0.54, 0.0), Vector3(0.24, 0.035, 0.035), BRASS.darkened(0.25), Basis(Vector3.BACK, 0.3))
+			blocks.box(Vector3(0.17, 0.585, 0.0), Vector3(0.05, 0.05, 0.05), Paint.STEEL)
+			blocks.box(Vector3(0.0, 0.53, 0.0), Vector3(0.04, 0.06, 0.04), Paint.IRON)
 		"bell":
 			GoodsLook.bell(blocks, Vector3.ZERO)
 		"planter":
@@ -391,6 +403,58 @@ static func _stockpile(blocks: Blocks, item: String) -> void:
 		for x in [-1.44, 1.44]:
 			for z in [-0.6, 0.6]:
 				blocks.box(Vector3(x, 0.85, z), Vector3(0.1, 1.7, 0.1), Paint.TIMBER)
+
+
+# A round corrugated tank on a low stand of bricks and boards, with a tap and a level strip up the front. The water in the strip
+# is drawn by tank_level, as it changes.
+const TANK_RADIUS := 0.85
+const TANK_FROM := 0.24
+const TANK_HIGH := 1.4
+const TANK_RINGS := 20
+const TANK_SIDES := 14
+# The strip runs from here up to here, just out from the front of the tank.
+const LEVEL_FROM := TANK_FROM + 0.1
+const LEVEL_TO := TANK_FROM + TANK_HIGH - 0.12
+const LEVEL_Z := -0.855
+const LEVEL_WATER := Color("5f9fe0")
+const BRASS := Color("c9a24a")
+
+
+static func _tank(blocks: Blocks) -> void:
+	for x in [-0.62, 0.62]:
+		for z in [-0.62, 0.62]:
+			blocks.box(Vector3(x, 0.08, z), Vector3(0.3, 0.16, 0.3), Paint.BRICKS[(1 if x < 0.0 else 0) + (1 if z < 0.0 else 0)])
+	for i in 5:
+		blocks.box(Vector3(0.0, 0.2, -0.76 + i * 0.38), Vector3(1.9, 0.08, 0.34), Paint.SLATS if i % 2 == 0 else Paint.SLATS_SHADE)
+	# Ridges all the way up, light and dark, like corrugated iron.
+	var each := TANK_HIGH / TANK_RINGS
+	for i in TANK_RINGS:
+		var radius := TANK_RADIUS + (0.0 if i % 2 == 0 else 0.015)
+		blocks.tube(Vector3(0.0, TANK_FROM + i * each, 0.0), each, radius, radius, Paint.STEEL if i % 2 == 0 else Paint.STEEL.darkened(0.14), TANK_SIDES)
+	# A low cone of a lid, and the strainer where the rain goes in.
+	blocks.tube(Vector3(0.0, TANK_FROM + TANK_HIGH, 0.0), 0.2, TANK_RADIUS + 0.03, 0.16, Paint.STEEL.darkened(0.1), TANK_SIDES)
+	blocks.tube(Vector3(0.0, TANK_FROM + TANK_HIGH + 0.2, 0.0), 0.06, 0.18, 0.18, Paint.IRON, 8)
+	blocks.tube(Vector3(0.0, TANK_FROM + TANK_HIGH + 0.26, 0.0), 0.01, 0.14, 0.14, Paint.STEEL.darkened(0.35), 8)
+	# The tap, low on the front, with a brass handle.
+	blocks.box(Vector3(0.42, TANK_FROM + 0.12, -0.8), Vector3(0.06, 0.06, 0.16), Paint.IRON)
+	blocks.box(Vector3(0.42, TANK_FROM + 0.08, -0.87), Vector3(0.06, 0.1, 0.05), Paint.IRON)
+	blocks.box(Vector3(0.42, TANK_FROM + 0.17, -0.84), Vector3(0.12, 0.03, 0.03), BRASS)
+	# The level strip: a dark slot with a pale frame, empty until there's water in it.
+	blocks.box(Vector3(0.0, (LEVEL_FROM + LEVEL_TO) / 2.0, LEVEL_Z + 0.015), Vector3(0.21, LEVEL_TO - LEVEL_FROM + 0.06, 0.03), Paint.CHINA)
+	blocks.box(Vector3(0.0, (LEVEL_FROM + LEVEL_TO) / 2.0, LEVEL_Z), Vector3(0.15, LEVEL_TO - LEVEL_FROM, 0.03), Color("3a3533"))
+
+
+# The water up the level strip, as high as the tank is full, or null when it's dry.
+static func tank_level(water: int) -> Mesh:
+	var high := roundf(clampf(float(water) / Water.TANK_HOLDS, 0.0, 1.0) * 100.0) / 100.0
+	if high <= 0.0:
+		return null
+	return Blocks.keep("tank level %d" % roundi(high * 100.0), func():
+		var blocks := Blocks.new()
+		var up := (LEVEL_TO - LEVEL_FROM) * high
+		blocks.box(Vector3(0.0, LEVEL_FROM + up / 2.0, LEVEL_Z - 0.006), Vector3(0.12, up, 0.03), LEVEL_WATER)
+		blocks.box(Vector3(0.0, LEVEL_FROM + up - 0.015, LEVEL_Z - 0.01), Vector3(0.12, 0.03, 0.03), LEVEL_WATER.lightened(0.35))
+		return blocks.mesh())
 
 
 static func _crate(blocks: Blocks) -> void:
