@@ -156,7 +156,8 @@ func step(seconds: float, ears: Vector2) -> void:
 	_wanted = choose(heard, _playing())
 	_keep_streams(seconds)
 	_keep_players(heard)
-	_duck = 0.0 if heard.any(func(one: Dictionary) -> bool: return one.loud >= RadioDial.MUTES_FROM) else 1.0
+	var needs := RadioDial.UNMUTES_BELOW if _duck == 0.0 else RadioDial.MUTES_FROM
+	_duck = 0.0 if heard.any(func(one: Dictionary) -> bool: return one.loud >= needs) else 1.0
 	if music != null:
 		music.duck = _duck
 
@@ -331,15 +332,13 @@ func _join_finished() -> void:
 			_ending.erase(stream)
 
 
-# Gives how loud the loudest of them sounds: a radio that only crackles counts as loud as its static.
-func _keep_players(heard: Array) -> float:
+func _keep_players(heard: Array) -> void:
 	var here := {}
 	for one: Dictionary in heard:
 		here[one.id] = one
 	for id: int in _players.keys():
 		if not here.has(id):
 			_drop(id)
-	var loudest := 0.0
 	for one: Dictionary in heard:
 		var id: int = one.id
 		var key: String = one.station
@@ -374,9 +373,6 @@ func _keep_players(heard: Array) -> float:
 			radio.crackle.play(randf() * STATIC_SECONDS)
 		elif not crackles and radio.crackle.playing:
 			radio.crackle.stop()
-		var sounds := loud * STATIC_LOUD if crackles else loud if radio.sound.stream != null else 0.0
-		loudest = maxf(loudest, sounds)
-	return loudest
 
 
 # The stream's own word, except that "no_signal" waits until what the player holds has run out.

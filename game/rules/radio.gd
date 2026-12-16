@@ -37,6 +37,8 @@ const RETRY := 15.0
 # A radio that's on turns the game's own music off once it's at least this loud where I am: within about 10 tiles at full
 # volume, nearer when it's turned down.
 const MUTES_FROM := 0.05
+# Once it's off, the music only comes back below this, so walking along the edge of earshot doesn't keep fading it in and out.
+const UNMUTES_BELOW := 0.02
 # A station already streaming keeps its place unless another is louder by more than this (25%).
 const KEEPS_BY := 1.25
 # The Radio bus's fixed gain, so a radio at full volume up close peaks below the bell and the cash register.

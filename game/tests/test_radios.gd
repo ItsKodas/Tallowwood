@@ -311,10 +311,33 @@ func test_duck(t):
 	radios.step(STEP, NEAR)
 	t.near(radios.duck(), 0.0, "full loudness, knob 10: the music goes off")
 	t.near(music.duck, 0.0, "the music is told")
-	radios.step(STEP, NEAR + Vector2(11.0, 0.0))
+	music.step(Music.DUCK_FADE * 1.5)
+	t.eq(music._current_player().volume_db, Volume.SILENT_DB, "silent")
+	t.ok(music.current_position() >= 0.0, "but still playing, so a radio on Game music keeps its place")
+	radios.step(STEP, Plot.middle_of(Session.state.builds[1]) + Vector2(11.5, 0.0))
 	t.near(radios.duck(), 1.0, "out of earshot, the music's back")
-	radios.step(STEP, NEAR + Vector2(8.0, 0.0))
+	radios.step(STEP, Plot.middle_of(Session.state.builds[1]) + Vector2(8.0, 0.0))
 	t.near(radios.duck(), 0.0, "still clearly heard 8 tiles away")
+	# Along the edge of earshot it stays as it was, rather than fading in and out.
+	var at := Plot.middle_of(Session.state.builds[1])
+	var edge := at + Vector2(10.9, 0.0)
+	var there := Radios.loudness(10.9)
+	t.ok(there > RadioDial.UNMUTES_BELOW and there < RadioDial.MUTES_FROM, "10.9 tiles is in between: %s" % there)
+	radios.step(STEP, at + Vector2(8.0, 0.0))
+	radios.step(STEP, edge)
+	t.near(radios.duck(), 0.0, "walking out to the edge, still off")
+	radios.step(STEP, at + Vector2(11.5, 0.0))
+	t.near(radios.duck(), 1.0, "past it, back on")
+	radios.step(STEP, edge)
+	t.near(radios.duck(), 1.0, "walking back in to the edge, still on")
+	Session.state.builds[1].is_on = false
+	radios.step(STEP, NEAR)
+	t.near(radios.duck(), 1.0, "switched off, back on")
+	Session.state.builds[1].is_on = true
+	Session.state.builds[1].left = 2
+	radios.step(STEP, NEAR)
+	t.near(radios.duck(), 1.0, "a radio still being built doesn't count")
+	Session.state.builds[1].left = 0
 	Session.state.builds[1].volume = 2
 	radios.step(STEP, NEAR)
 	t.near(radios.duck(), 0.0, "turned down low, close by, still off")
