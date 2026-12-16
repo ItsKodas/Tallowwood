@@ -4,33 +4,76 @@ extends Control
 # The game's scene. It passes on what Session says to the land and the people, and what's pressed to my hands.
 
 # Starts a game from the command line, for testing. Friends' copies don't have it.
+# To black when I'm hit, and back again.
+const OUT_SECONDS := Vector2(0.22, 2.2)
+const SECOND_CLICK_MSEC := 350
 const TRY_OUT := "res://tools/try_out.gd"
 const EYE_HEIGHT := 0.7
 # Any smaller and the character screen doesn't fit.
 const SMALLEST_WINDOW := Vector2i(740, 620)
 const DAWN_SECONDS := 1.6
+# How long the camera takes to glide a quarter turn round.
+const TURN_SECONDS := 0.4
 const DARK := Color("17131f")
 
 var screen := PixelScreen.new()
 var folks := Folks.new()
 var hands: Hands
 var hud := Hud.new()
+# Stacks being dragged between my hotbar and backpack.
+var drag := SlotDrag.new()
+# A drop the host has said yes to, and its change hasn't come yet.
+# Drops and Ctrl + clicks asked of the host and not answered yet. Answers come in the order asked, so the last one is the drop on screen.
+var _drop_asks := 0
 # The picture behind the title screen, and the one behind the opening. null until they're first needed.
 var title: TitleView = null
 var stage: Stage = null
 var around: Around
 var loading := Loading.new()
+var ui := UiSize.new()
 # The build menu, some storage or the sign, if one's open.
+var talk: Talk
+# Who I'm choosing a counter or prep table for, from the staff screen.
+var _picking_post := ""
+var _wheel: MoodWheel
+var _signs_are_old := false
+var _sounds := Sounds.new()
+var _land_sounds: LandSounds
+# The radios I hear, and how loud I like them.
+var _radios: Radios
+# The slot I'm on, whether the hammer's out, and what I'm moving.
+var _in_hands := []
+var _cursors := Cursors.new()
+var _tiredness := Tiredness.new()
 var panel: ChunkyPanel = null
+# The plan of the whole place from above. Hidden until M.
+var map := MapView.new()
 # Off in tests, so nothing starts by itself.
 var reads_command_line := true
 # Off in tests, so they never open anything on a real router.
 var uses_router := true
+# Where the camera's turn is kept. Tests point it somewhere else.
+var settings_path := ViewSettings.SETTINGS_FILE
 
 var _wild := WildLand.new()
 var _builds := Builds.new()
+var _houses := Houses.new()
+var _wishes := Wishes.new()
+# How dark it's gone since I was hit by a car, from 0 to 1.
+var _out := 0.0
+# Which call-out it's up to, so the paramedics don't repeat themselves.
+var _call_outs := randi() % 100
+var _fields := Fields.new()
 var _highway := Highway.new()
+var _no_parking := NoParkingLook.new()
+var _hiding: Hiding
 var _sky := SkyLight.new()
+var _land := Land.new()
+# The rain, chased in real time. Its lightning is this PC's own luck.
+var _weather := WeatherView.new()
+var _weather_luck := RandomNumberGenerator.new()
+# How far indoors I am, from 0 to 1, as of the last frame.
+var _shut := 0.0
 var _overlay: Overlay
 var _guide := Guide.new()
 var _music_button: MusicButton
@@ -41,7 +84,20 @@ var _around_number := -1
 # Whether the land has ever been drawn, and whether it's being drawn for the first time now, behind the loading screen.
 var _has_drawn_land := false
 var _is_drawing_land := false
+# Which way this PC likes the camera, kept between games. Loading puts the camera back to this.
+var _wanted_turn := 0
+var _is_turning := false
+# Presses while it's gliding, to go on with after: + left, - right.
+var _turns_waiting := 0
+# Off for tests, so they leave the real one alone.
+var moves_mouse := true
 var _pointer := Vector2.ZERO
+# The traveller I'm chatting with, or 0.
+var _chat_id := 0
+# When a right click last stopped what I was placing. Another one straight after doesn't mean anything else.
+var _stopped_at := -SECOND_CLICK_MSEC
+# On my way to bed after Z, or null.
+var _to_bed: ToBed = null
 
 
 func _ready() -> void:
@@ -49,28 +105,79 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	theme = PlainLook.theme()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hands = Hands.new(folks, screen, _wild)
-	for part in [Land.new(), _wild, _builds, _highway, _sky, folks, hands]:
+	hands = Hands.new(folks, screen, _wild, _houses)
+	hands.line_of = screen.line_through
+	hands.stands_on = _builds.on_cell
+	hands.meets = func(from: Vector3, towards: Vector3) -> Array: return _builds.met_along(from, towards, Hands.PICKS_UP_TO, Hands.PICKS_NEAR)
+	_builds.paths_changed.connect(_land.show_paths)
+	_fields.dug.connect(_land.show_dug)
+	_weather_luck.randomize()
+	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut)))
+	for part in [_land, _wild, _fields, _builds, _houses, _wishes, _highway, _no_parking, _sky, folks, hands]:
 		screen.world.add_child(part)
+	for part in [folks, _builds, _highway]:
+		part.sees = _houses.shows
+	# From indoors, what's outside never covers anyone. See cutaway.gdshaderinc.
+	var outside := func(before: Callable) -> Callable: return func(spot): return [] if is_indoors() else before.call(spot)
+	_hiding = Hiding.new([outside.call(_wild.before), _builds.before, _houses.before, outside.call(_highway.before)])
 	_overlay = Overlay.new(self)
+	map.places = folks.all_places
+	map.shots = _shots
+	map.hands = hands
+	map.clicked.connect(_hear_map_mouse)
+	map.closed.connect(func():
+		folks.keys.give_back(map)
+		hands.let_go()
+		hands.ground_under = screen.on_ground
+		hands.is_on_map = false
+		screen.is_covered = false
+		_sounds.play("shut"))
 	_night.color = DARK
 	_night.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_night.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var music := Music.new()
-	_music_button = MusicButton.new(music)
-	around = Around.new(self, music)
-	for layer in [screen, _overlay, _night, _guide, hud, _shots, music, _music_button, around, loading, FullScreen.new()]:
+	_radios = Radios.new(music, RadioVolume.new())
+	_radios.on_screen = screen.on_screen
+	_music_button = MusicButton.new(music, _sounds, _radios.volume, ui)
+	around = Around.new(self, music, _sounds, _radios.volume)
+	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
+	_sounds.on_screen = screen.on_screen
+	_houses.covers = func(cells): return _builds.shapes_on(cells) + _wild.shapes_on(cells)
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _radios, _music_button, around, drag, loading, FullScreen.new(), _cursors]:
 		add_child(layer)
+	# Before the world's first frame, whether I host or join.
+	_wanted_turn = ViewSettings.load_turn(settings_path)
+	screen.turn_to(_wanted_turn)
 	Session.joined.connect(_on_joined)
 	Session.changed.connect(_on_changed)
-	Session.answered.connect(func(_action, why): hands.hear_answer(why))
+	Session.answered.connect(func(action, why):
+		_hear_drop(action, why)
+		hands.hear_answer(why))
 	Session.player_moved.connect(folks.hear)
 	Session.traffic_moved.connect(_highway.hear)
-	hands.said.connect(func(text): around.news.say(text, 2.5))
+	folks.vehicles = _highway.in_the_way
+	hands.bays_in_use = _highway.bays_in_use
+	hands.said.connect(func(text):
+		around.news.say(text, 2.5, News.WARNING)
+		_sounds.play("cant"))
+	_tiredness.warned.connect(func(words):
+		around.news.say(words, 9.0, News.WARNING)
+		_sounds.play("boobook", 2.5))
 	hands.opened.connect(open_build)
 	hud.slot_clicked.connect(_on_slot_clicked)
-	hud.slot_dragged.connect(func(from, to): Session.ask("shift", {"from": from, "to": to}))
+	hud.bar.drag_started.connect(func(slot): drag.start("bar", hud.bar, slot))
+	hud.bar.ctrl_clicked.connect(func(slot):
+		if panel is CharacterPanel:
+			_send_across("bar", slot)
+		else:
+			_on_slot_clicked(slot, false))
+	drag.targets = [{"list": "bar", "row": hud.bar}]
+	drag.dropped.connect(_on_dropped)
+	drag.gave_up.connect(func(): _drop_asks = 0)
 	hud.sleep_pressed.connect(sleep)
+	hud.hammer_clicked.connect(toggle_menu)
+	hud.pages_pressed.connect(toggle_phone)
+	hud.shape_picked.connect(hands.pick_shape)
 	empty()
 	if reads_command_line:
 		_start_from(Options.read(OS.get_cmdline_user_args()))
@@ -78,30 +185,97 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var is_in := Session.is_in()
+	Session.wants_pause = around.has_menu() or around.arrival != null
 	screen.rests = not is_in
-	for layer in [screen, _overlay, _night, hud, _guide]:
+	# The game goes on under the map, only the drawing stops. It starts again the frame the map goes, before it is drawn.
+	screen.is_covered = map.visible
+	for layer in [screen, _overlay, _tiredness, _night, hud, _guide]:
 		layer.visible = is_in
 	if _is_drawing_land:
 		screen.rests = false
 		screen.visible = true
+	_cursors.show_one(hands.cursor if is_in and _hands_free() and get_viewport().gui_get_hovered_control() in [null, map] else Cursors.ARROW)
+	if not is_in or _needs_me():
+		map.close()
 	if not is_in:
+		_to_bed = null
+		# However I left (the host may have gone), no radio plays or streams.
+		if not _radios.is_quiet():
+			_radios.stop_all()
+		if title != null and title.visible:
+			title.sound(_sounds)
 		return
 	var state := Session.state
-	hands.step(delta, _pointer, _has_mouse())
-	folks.step(delta)
-	_wild.step(delta, folks.spot)
-	_sky.show_hour(state.hour)
-	_sky.step(delta)
-	_builds.step(delta, fposmod(state.hour, 24.0), _sky.light.lamps, folks.spot)
-	_highway.step(delta, _sky.light.lamps)
-	var middle := folks.spot
-	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
-	hud.show_state(state, Session.me, hands.slot)
+	var arrival := around.arrival
+	if arrival != null:
+		arrival.step(delta)
+		arrival.show_box(not around.has_menu())
+	if not Session.is_paused() or arrival != null and not around.has_menu():
+		hands.step(delta, _pointer, _hands_free())
+		folks.point_at(hands.person_at_pointer(folks.everyone() + _highway.everyone()) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
+		folks.is_thinking = panel is CraftPanel
+		_walk_to_bed(delta)
+		folks.step(delta)
+		_wild.step(delta)
+		_fields.step(state.day)
+		_weather.step(state, delta, _weather_luck)
+		_sky.wet = maxf(_weather.wet, _weather.cloud)
+		_sky.storm = _weather.storm
+		_sky.show_hour(state.hour)
+		_sky.step(delta)
+		_land.soak(_weather.ground)
+		if _signs_are_old:
+			_signs_are_old = false
+			_builds.show_signs(state)
+		_builds.lifted = hands.moving
+		_builds.tucked_in = folks.tucked_in()
+		_builds.cooking = Builds.cooked_on(Session.state, _highway.sitting())
+		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot)
+		_highway.step(delta, _sky.lamps())
+		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
+		_wishes.visible = _houses.shut < 1.0
+		screen.show_through(_houses.seen_through, _houses.gone)
+		_shut = smoothstep(0.0, 1.0, _houses.shut)
+		screen.darken(_houses.inside_picture, _houses.outlook, _shut, folks.places().values() + _highway.spots().filter(_houses.shows))
+		screen.rain(WeatherView.rain_shown(_weather.wet, _weather.heavy, _shut), WeatherView.rain_density(_weather.heavy))
+		screen.lightning(WeatherView.flash_shown(_weather.flash, _weather.storm, _shut))
+		_hiding.step(delta, _in_the_open(folks.seen_spots()))
+		_sounds.ears = folks.spot if arrival == null else arrival.eye
+		_land_sounds.step(delta, state.hour, _weather, _shut)
+		_tiredness.step(delta, state.hour, folks.is_asleep())
+	else:
+		hands.let_go()
+		# A flash never hangs on the screen while the game waits.
+		screen.lightning(0.0)
+	# A radio plays on while the game waits behind the Esc menu.
+	_radios.step(delta, _sounds.ears)
+	_look_at_middle()
+	hud.show_state(state, Session.me, hands.slot, hands.has_hammer_out)
 	hud.line = _what_now()
+	hud.show_shapes(hands.mode, hands.what, hands.drafting.wants())
+	_overlay.note = hands.note
+	_overlay.pointer = _pointer
+	map.note = hands.note
+	map.pointer = _pointer
 	_guide.show_state(state, hud.corner())
-	_guide.visible = not panel is BuildMenu
+	_hear_hands()
+	_guide.visible = panel == null and talk == null and arrival == null and _out < 0.5 and not map.visible
+	hud.visible = talk == null and arrival == null and _out < 0.5
+	if _wheel != null:
+		_wheel.point(_pointer)
 	_darken(delta)
+	# Picking something from the hotbar puts the hammer away.
+	if panel is BuildMenu and not hands.has_hammer_out:
+		close_panel()
 	_place_panel()
+
+
+# Picking something else from the hotbar, and taking hold of something.
+func _hear_hands() -> void:
+	var now := [hands.slot, hands.has_hammer_out, hands.moving]
+	if now != _in_hands and not _in_hands.is_empty():
+		_sounds.play("lifted" if hands.moving != 0 and hands.moving != _in_hands[2] else "tick")
+	_in_hands = now
 
 
 func _exit_tree() -> void:
@@ -109,11 +283,34 @@ func _exit_tree() -> void:
 	Icons.kept.clear()
 	BuildShot.kept.clear()
 	Brush.kept_font = null
+	Brush.kept_grains.clear()
 
 
-# The mouse means the land, not a panel or a menu.
+# The mouse means the land, not a panel, a menu or the map.
 func _has_mouse() -> bool:
-	return panel == null and not around.has_menu() and around.showing == "" and not around.notice.visible
+	return not map.visible and _hands_free()
+
+
+# The mouse is for my hands, on the land or on the map.
+func _hands_free() -> bool:
+	return (panel == null or panel is BuildMenu and not _is_over_panel()) and talk == null and around.arrival == null and _wheel == null and not around.has_menu() and around.showing == "" and not around.notice.visible
+
+
+# Something's happened to me, or someone wants me, so the map gets out of the way.
+func _needs_me() -> bool:
+	return map.visible and (folks.is_asleep() or talk != null or around.showing != "" or around.arrival != null or around.notice.visible)
+
+
+func _is_over_panel() -> bool:
+	return panel.get_global_rect().has_point(_pointer) and not hands.is_dragging()
+
+
+func highway() -> Highway:
+	return _highway
+
+
+func sounds() -> Sounds:
+	return _sounds
 
 
 func show_title(is_up: bool) -> void:
@@ -156,11 +353,17 @@ func load_land(words: String, last: Callable) -> void:
 		loading.run(words, [], last)
 		return
 	_is_drawing_land = true
-	loading.run(words, FirstLook.steps(screen, _sky, _wild, _builds, _highway, folks, hands), func():
+	loading.run(words, FirstLook.steps(screen, _sky, _wild, _fields, _builds, _houses, _highway, folks, hands, func(): return _wanted_turn), func():
 		_is_drawing_land = false
 		_has_drawn_land = true
 		empty()
 		last.call())
+
+
+# The same as closing the window, which nothing hears about when the game quits by itself.
+func close_game() -> void:
+	get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	get_tree().quit()
 
 
 # Whatever's held down may be let go of in another window, where nobody tells me.
@@ -168,21 +371,33 @@ func _notification(what: int) -> void:
 	# The save and goodbye go first, because the router can take seconds to answer.
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		Session.leave()
+		_radios.stop_all()
 		if around.router != null and around.router.is_busy():
 			get_window().mode = Window.MODE_MINIMIZED
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and hands != null:
 		hands.press(false)
+		close_wheel(false)
 
 
-# Nobody here and nothing going on.
+# Nobody here and nothing going on. Leaving the land comes here, so no radio streams after it.
 func empty() -> void:
+	_radios.stop_all()
+	map.close()
 	close_panel()
+	drag.settle()
+	drag.targets = [{"list": "bar", "row": hud.bar}]
+	_drop_asks = 0
+	close_wheel(false)
+	end_talk()
 	hands.reset()
 	folks.clear()
+	_hiding.clear()
 	_highway.clear()
 	_overlay.clear()
 	_sky.clear()
+	_weather.clear()
 	_darkness = 0.0
+	_out = 0.0
 
 
 # What Session says.
@@ -194,40 +409,179 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 		_around_number = state.number
 		_wild.grow_around(state.number)
 	_wild.show_all(state.wild)
+	_fields.show_all(state.soil, state.day)
 	_builds.show_all(state.builds)
+	_signs_are_old = true
+	_land_sounds.clear()
+	_houses.show_all(state)
+	hands.pieces_changed()
+	_wishes.show_all(state.wanted)
+	_no_parking.show_marks(state.get("no_parking", {}))
 	folks.enter(spot, facing)
+	around.arrive()
 
 
 func _on_changed(change: Dictionary) -> void:
+	_land_sounds.hear(change)
+	if drag.waits and change.do == "person" and change.name == Session.me:
+		drag.settle_after_glide()
 	match change.do:
 		"wild":
 			_wild.change(change.cell)
 			folks.ground_changed()
+		"soil":
+			_fields.change(change.cell)
+		"tended":
+			if change.by != Session.me or not change.does in Farming.DIGS:
+				folks.reach_for(change.by)
+			if change.by == Session.me:
+				_float_goods(change.gives, Vector2(change.cell) + Vector2.ONE * 0.5)
+		"ordered":
+			var business: Dictionary = Pages.BUSINESSES[change.from]
+			if change.by != Session.me:
+				around.news.say("%s ordered from %s for $%d" % [change.by, business.name, change.paid], 5.0)
+			else:
+				around.news.say("%s: %s" % [business.short, business.righto], 5.0)
+		"called_off":
+			around.news.say("The order from %s is off. $%d came back" % [Pages.BUSINESSES[change.from].name, change.paid], 5.0)
+		"knocked":
+			if change.by == Session.me:
+				end_talk()
+				close_panel()
+				close_wheel(false)
+				hands.stop()
+			else:
+				around.news.say("%s got hit by a car! An ambulance is coming" % change.by, 6.0, News.WARNING)
+		"came_round":
+			if change.paid > 0:
+				_overlay.float_up("coin", "-$%d" % change.paid, change.at)
+			if change.by == Session.me:
+				_call_outs += 1
+				start_talk(Chats.call_out(_call_outs, change.paid, change.get("is_again", false)), false)
+			elif change.paid > 0:
+				around.news.say("%s is all right. The ambulance cost $%d" % [change.by, change.paid], 5.0)
+		"delivered":
+			around.news.say("%s has been. Click the pallet by the road to unpack it" % Pages.BUSINESSES[change.from].name, 8.0)
+		"put_off":
+			around.news.say(change.why, 8.0, News.WARNING)
+		"no_parking":
+			_no_parking.show_marks(Session.state.no_parking)
 		"build":
+			# It goes on top of any soil there.
+			if change.build != null:
+				for cell in Plot.cells_of(change.build):
+					_fields.change(cell)
 			_builds.change(change.id)
+			_signs_are_old = true
 			folks.ground_changed()
 			if panel != null and panel.get("id") == change.id and change.build == null:
 				close_panel()
+		"piece":
+			_houses.change()
+			if Edges.is_cell(change.at):
+				_fields.change(Edges.cell_of(change.at))
+			hands.pieces_changed()
+			folks.ground_changed()
+		"plans":
+			_houses.change()
+		"keep", "rest_open":
+			_signs_are_old = true
+		"shop":
+			_signs_are_old = true
+			if change.by != Session.me:
+				around.news.say("%s %s the store" % [change.by, "closed" if change.is_closed else "opened"], 4.0)
+		"wanted":
+			_wishes.change(change.id)
+		"roof", "unroof":
+			_houses.change()
+			folks.reach_for(change.by)
+			_float_goods(change.gives, Vector2(change.at) + Vector2.ONE * 0.5)
+		"piece_removed":
+			folks.reach_for(change.by)
+			_float_goods(change.gives, Edges.middle(change.at))
 		"person":
 			folks.change(change.name)
 		"hit":
 			_show_hit(change)
 		"tap":
+			folks.land(change.by)
 			_builds.tap(change.id)
+		"started":
+			if change.id == 0:
+				folks.reach_for(change.by)
+			elif Session.state.builds.has(change.id):
+				folks.craft(change.by, change.item, Plot.middle_of(Session.state.builds[change.id]))
+		"made":
+			_show_made(change)
+			folks.please(change.who)
+		"placed":
+			folks.reach_for(change.by)
 		"sale":
 			_overlay.float_up("coin", "+$%d" % change.paid, change.at)
+			folks.please_near(change.at)
+		"says":
+			_overlay.say_over(change.id, change.words)
+		"chat":
+			if change.by == Session.me:
+				start_talk(change.lines, false, RestTalk.look_of(change.id), change.id)
+		"call":
+			if change.by == Session.me:
+				start_talk(change.lines, false, RestTalk.look_of(change.id))
+				# Finishing the call puts me back on the phone, after the talk has gone. Being called away doesn't.
+				talk.finished.connect(func(): toggle_phone(PhonePanel.CONTACTS))
+		"drove_by":
+			if change.by == Session.me:
+				var words := Phone.DROVE_BY_PARK if change.get("why", "") == "park" else Phone.DROVE_BY
+				around.news.say(words % RestTalk.name_of(change.id), 5.0)
+		"contact":
+			if change.by == Session.me and not change.contact.is_empty():
+				around.news.say("%s's number is in your phone." % RestTalk.name_of(change.id), 5.0)
+		"chat_line":
+			var head: Variant = _highway.above(change.id)
+			if change.by != Session.me and head != null and folks.spot.distance_to(Vector2(head.x, head.z)) <= RestTalk.HEARS_WITHIN:
+				_overlay.say_over(change.by if change.is_me else change.id, change.words)
+		"staff":
+			if change.staff.is_empty():
+				around.news.say("%s isn't working here any more." % change.name, 5.0)
+			elif change.get("is_new", false):
+				around.news.say("%s works here now. Click the Help Wanted sign to set the job and hours." % change.name, 6.0)
+		"chat_gone":
+			if change.by == Session.me and _chat_id == change.id:
+				end_talk()
+		"prepping":
+			if change.name == Session.me and change.get("why", "") != "":
+				around.news.say(change.why, 5.0, News.WARNING)
+		"made_dish":
+			if change.by == Session.me:
+				_overlay.float_up(change.dish, "+%d" % change.many, Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot)
+		"emptied":
+			var box: Vector2 = Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot
+			if change.money > 0:
+				_overlay.float_up("coin", "+$%d" % change.money, box)
+			if change.by == Session.me:
+				for note in change.notes:
+					around.news.say("A note in the box: \"%s\"" % note, 8.0)
+			elif change.money > 0:
+				around.news.say("%s emptied the donation box: $%d" % [change.by, change.money], 5.0)
 		"removed":
-			_float_goods(change.gives, Plot.middle(Plot.area(change)))
+			folks.reach_for(change.by)
+			_float_goods(change.gives, Plot.middle_of(change))
 		"morning":
 			close_panel()
+			close_wheel(false)
+			end_talk()
 			hands.stop()
 			_sky.clear()
+			_weather.clear()
 			_darkness = 1.0
-	if panel != null and change.do in ["build", "person"]:
+	if change.do in ["build", "wild"]:
+		_houses.look_in_front()
+	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "staff"]:
 		panel.refresh()
 
 
 func _show_hit(hit: Dictionary) -> void:
+	folks.land(hit.by)
 	var middle := Vector2(hit.cell) + Vector2.ONE * 0.5
 	if hit.is_last:
 		_wild.fall(hit.cell, hit.what, middle - _spot_of(hit.by))
@@ -236,6 +590,16 @@ func _show_hit(hit: Dictionary) -> void:
 	_wild.chips(hit.cell, hit.what)
 	if hit.by == Session.me:
 		_float_goods(hit.gives, middle)
+
+
+func _show_made(made: Dictionary) -> void:
+	if made.who is int and Session.state.builds.has(made.who):
+		_overlay.float_up(made.item, "+%d" % made.many, Plot.middle_of(Session.state.builds[made.who]))
+	elif made.who is String and made.who == Session.me:
+		_overlay.float_up(made.item, "+%d" % made.many, folks.spot)
+	if made.is_last and made.by == Session.me and made.who is int:
+		var ready: int = Session.state.work.get(made.who, {}).get("ready", {}).get(made.item, 0)
+		around.news.say("Your %s %s" % [Things.ITEMS[made.item].name.to_lower(), "are at the workbench. There's no storage for them" if ready > 0 else "are in storage"], 4.0, News.WARNING if ready > 0 else News.INFO)
 
 
 func _float_goods(gives: Dictionary, at: Vector2) -> void:
@@ -250,25 +614,298 @@ func _spot_of(player: String) -> Vector2:
 
 # Panels.
 
-func open_build(id: int) -> void:
+# many is how much of a pile to pick up.
+func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	var build: Dictionary = Session.state.builds[id]
-	if build.has("slots"):
+	if Things.is_pile(build.what):
+		Session.ask("fetch", {"id": id, "slot": 0, "many": many})
+	elif build.what == "fridge" and not Session.state.people[Session.me].get("plates", []).is_empty() and many == Things.STACK:
+		Session.ask("put_plates", {"id": id})
+	elif build.has("slots"):
 		_open(StoragePanel.new(id))
 	elif build.has("sells"):
 		_open(SignPanel.new(id))
+	elif Things.BUILDS[build.what].get("makes", false):
+		open_crafting()
+	elif Hands.is_seat(build):
+		sit_on(id, true)
+	elif build.what == "donation_box":
+		Session.ask("empty_box", {"id": id})
+	elif build.what == "prep_table":
+		_open(PrepPanel.new(id))
+	elif build.what == "menu_board":
+		_open(MenuPanel.new(id))
+	elif Parking.is_bay(build.what):
+		_open(ParkingPanel.new(id))
+	elif build.what == "counter":
+		Session.ask("serve", {"id": id})
+	elif build.what == "help_wanted":
+		toggle_phone(PhonePanel.BUSINESS)
+	elif build.what == "wireless":
+		_open(RadioPanel.new(id, _radios.status_of))
 	else:
-		Session.ask("lie_down", {"bed": id})
+		ask_to_sleep(id)
 
 
-func open_menu() -> void:
+func sit_on(id: int, is_by_mouse: bool) -> void:
+	if panel is BuildMenu:
+		close_panel()
+	Session.ask("sit", {"id": id, "place": hands.place_on(id, is_by_mouse)})
+
+
+# For the building under the pointer.
+func open_roofs(at: Vector2i) -> void:
 	hands.stop()
-	var menu := BuildMenu.new(_shots, func(item): return Homestead.has_of(Session.state, Session.me, folks.spot, item))
+	_open(RoofPanel.new(at, _houses, hands.has_of))
+
+
+# Opens or shuts it, if the hammer's out and there's a building to choose one for. Gives whether it did anything.
+func _toggle_roofs() -> bool:
+	if panel is RoofPanel:
+		close_panel()
+		return true
+	var at: Variant = hands.house_at_pointer() if panel == null or panel is BuildMenu else null
+	if at == null:
+		return false
+	open_roofs(at)
+	return true
+
+
+# Not under a roof, or outside while I'm in.
+func can_see(at: Vector2) -> bool:
+	return _houses.can_point_at(Vector2i(at.floor()))
+
+
+# Where to write over a visitor, or a friend by name, or null once they've gone.
+func above_speaker(who: Variant) -> Variant:
+	return _highway.above(who) if who is int else folks.name_places().get(who)
+
+
+# The traveller sitting down under the mouse, if I'm near enough to chat, or 0. far is set when they're too far.
+func _chat_with(far := []) -> int:
+	if panel != null or talk != null or hands.mode != "" or hands.has_hammer_out or not _has_mouse() or folks.is_asleep():
+		return 0
+	var person := hands.person_at_pointer(_highway.everyone())
+	var id := _highway.sitter_id(person) if person != null else 0
+	if id != 0 and folks.spot.distance_to(Vector2(person.position.x, person.position.z)) > RestTalk.CHATS_WITHIN:
+		far.append(id)
+		return 0
+	return id
+
+
+func is_indoors() -> bool:
+	return not _houses.inside.is_empty()
+
+
+# Someone under a roof isn't looked for, or trees and walls would go thin for nothing.
+func _in_the_open(people: Dictionary) -> Dictionary:
+	var out := {}
+	for player in people:
+		var middle := Hiding.middle_of(people[player])
+		if _houses.can_point_at(Vector2i(floori(middle.x), floori(middle.z))) or player == Session.me:
+			out[player] = people[player]
+	return out
+
+
+# Hired help: who, what and when.
+func _pick_post() -> void:
+	var one: Dictionary = Session.state.get("staff", {}).get(_picking_post, {})
+	var id := hands.build_at_pointer([Staff.POSTS[one.job]]) if not one.is_empty() else 0
+	if id != 0:
+		Session.ask("staff_set", {"name": _picking_post, "fields": {"post": id}})
+		_picking_post = ""
+		_sounds.play("tick")
+
+
+# P opens it where I left it. app opens it at that app, or goes to it if it's open.
+func toggle_phone(app := "") -> void:
+	if panel is PhonePanel and app != "" and panel.app != app:
+		panel.show_app(app)
+	elif panel is PhonePanel:
+		close_panel()
+	elif not folks.is_asleep():
+		hands.stop()
+		var phone := PhonePanel.new(app if app != "" else PhonePanel.last_app)
+		# Choosing where someone on staff works.
+		phone.pick.connect(func(name):
+			close_panel()
+			_picking_post = name)
+		_open(phone)
+
+
+func toggle_menu() -> void:
+	if panel is BuildMenu:
+		close_panel()
+	else:
+		open_menu()
+
+
+# E: sits me down beside a seat, and otherwise shows me and my backpack. With something open, it closes it.
+func toggle_character(sits := true) -> void:
+	if sits and (panel == null or panel is BuildMenu) and hands.mode == "" and not folks.is_seated():
+		var seat := hands.seat_beside()
+		if seat != 0:
+			sit_on(seat, false)
+			return
+	if panel == null or panel is BuildMenu or not sits and not panel is CharacterPanel:
+		open_character()
+	else:
+		close_panel()
+
+
+func open_character() -> void:
+	hands.stop()
+	var me := CharacterPanel.new(folks)
+	me.crafting_pressed.connect(open_crafting)
+	me.pack_row.drag_started.connect(func(slot): drag.start("pack", me.pack_row, slot))
+	me.pack_row.ctrl_clicked.connect(func(slot): _send_across("pack", slot))
+	_open(me)
+	drag.targets = [{"list": "bar", "row": hud.bar}, {"list": "pack", "row": me.pack_row}, {"list": "back", "slot": me.back_slot}]
+
+
+# C, or the button on the character screen.
+func toggle_crafting() -> void:
+	if panel is CraftPanel:
+		close_panel()
+	else:
+		open_crafting()
+
+
+# What I can make here: by hand, and at a workbench if I'm beside one.
+func open_crafting() -> void:
+	hands.stop()
+	_open(CraftPanel.new(folks, hands))
+
+
+# Let go over a slot: the host's asked, and the picture waits there until it says how it went.
+func _on_dropped(from_list: String, from: int, to_list: String, to: int, item: String) -> void:
+	_drop_asks += 1
+	var is_asked := Session.ask("wear_pack", {"list": from_list, "slot": from, "item": item}) if to_list == "back" else Session.ask("carry_move", {"from_list": from_list, "from": from, "to_list": to_list, "to": to, "item": item})
+	if not is_asked:
+		_drop_asks -= 1
+		drag.refuse()
+
+
+func _hear_drop(action: String, why: String) -> void:
+	if not action in ["carry_move", "wear_pack", "carry_send"] or _drop_asks == 0:
+		return
+	_drop_asks -= 1
+	if _drop_asks > 0 or not drag.state in ["gliding", "held"]:
+		return
+	if why != "":
+		drag.refuse()
+	# The host's own changes are already here.
+	elif Session.is_host():
+		drag.settle_after_glide()
+	else:
+		drag.wait_for_change()
+
+
+# Ctrl + click on the character screen: the stack flies to the other list.
+func _send_across(list: String, slot: int) -> void:
+	var me := panel as CharacterPanel
+	var from: SlotRow = hud.bar if list == "bar" else me.pack_row
+	var to: SlotRow = me.pack_row if list == "bar" else hud.bar
+	var stack: Variant = from.slots[slot]
+	# One picture at a time: the last one goes, and only the newest answer is acted on.
+	if stack == null or drag.state == "dragging":
+		return
+	drag.settle()
+	var lands := Carry.landing(Session.state.people[Session.me], "pack" if list == "bar" else "bar", stack.item)
+	if lands != -1:
+		drag.send(list, from, slot, to, lands)
+	_drop_asks += 1
+	if not Session.ask("carry_send", {"list": list, "slot": slot, "item": stack.item}):
+		_drop_asks -= 1
+		drag.refuse()
+
+
+# Conversations.
+
+func open_wheel() -> void:
+	hands.let_go()
+	_wheel = MoodWheel.new(Session.state.people[Session.me].look)
+	_wheel.pointed.connect(func(_mood): _sounds.play("tick"))
+	_wheel.picked.connect(func(mood): start_talk(Chats.BY_MOOD[mood]))
+	add_child(_wheel)
+	move_child(_wheel, around.get_index())
+
+
+func close_wheel(is_picking: bool) -> void:
+	if _wheel == null:
+		return
+	var wheel := _wheel
+	_wheel = null
+	if is_picking:
+		wheel.let_go()
+	wheel.queue_free()
+
+
+# other is how a traveller looks, and chat_id who they are.
+func start_talk(lines: Array, is_practice := true, other := {}, chat_id := 0) -> void:
+	map.close()
+	end_talk()
+	close_panel()
+	hands.stop()
+	talk = Talk.new(Session.state.people[Session.me].look, Session.me, lines, other)
+	talk.is_practice = is_practice
+	_chat_id = chat_id
+	if chat_id != 0:
+		talk.waits_for = RestTalk.WAITS_FOR
+		var say_it := func():
+			var line: Dictionary = talk.line_now()
+			if line.has("says"):
+				Session.ask("said", {"id": chat_id, "words": line.says, "is_me": line.who == Chats.ME})
+		talk.turned.connect(say_it)
+		talk.chose.connect(func(does):
+			if does == "hire":
+				Session.ask("hire", {"id": chat_id})
+			elif does == "swap":
+				Session.ask("swap_numbers", {"id": chat_id}))
+		# The first line came before anyone was listening.
+		say_it.call()
+	talk.finished.connect(end_talk)
+	talk.spoke.connect(func(_who): _sounds.play("pencil"))
+	_sounds.play("open_up")
+	add_child(talk)
+	move_child(talk, around.get_index())
+	folks.keys.take(talk)
+
+
+func end_talk() -> void:
+	if _chat_id != 0:
+		Session.ask("chat_over", {"id": _chat_id})
+		_chat_id = 0
+	if talk != null:
+		folks.keys.give_back(talk)
+		talk.queue_free()
+		talk = null
+
+
+func toggle_taking_down() -> void:
+	if map.visible:
+		hands.walk_over()
+		return
+	if hands.mode == Hands.TAKING_DOWN:
+		hands.stop()
+		return
+	if panel != null and not panel is BuildMenu:
+		close_panel()
+	hands.pick_hammer()
+	hands.start_taking_down()
+
+
+# The hammer comes out with it, and stays out until something else is picked.
+func open_menu() -> void:
+	hands.pick_hammer()
+	var menu := BuildMenu.new(_shots, func(item): return Homestead.has_of(Session.state, Session.me, folks.spot, item), hands.is_on_map)
 	menu.picked.connect(func(what):
 		close_panel()
 		hands.start_placing(what))
-	menu.take_down_pressed.connect(func():
+	menu.piece_picked.connect(func(what):
 		close_panel()
-		hands.start_taking_down())
+		hands.start_drawing(what))
+	menu.take_down_pressed.connect(toggle_taking_down)
 	_open(menu)
 
 
@@ -276,26 +913,54 @@ func _open(with: ChunkyPanel) -> void:
 	close_panel()
 	panel = with
 	panel.connect("closed", close_panel)
+	_sounds.play("store_open" if panel is StoragePanel else "sign" if panel is SignPanel else "open_up")
 	add_child(panel)
 	move_child(panel, around.get_index())
 
 
 func close_panel() -> void:
+	if panel is CharacterPanel:
+		drag.settle()
+		drag.targets = [{"list": "bar", "row": hud.bar}]
 	if panel != null:
+		_sounds.play("store_close" if panel is StoragePanel else "shut")
 		panel.queue_free()
 		panel = null
 
 
-# The build menu stays to the left, so there's land to look at. Walking away from what's open closes it.
+# Building and crafting stay to the left, so there's land to look at. Walking away from storage or a sign closes it.
 func _place_panel() -> void:
 	if panel == null:
+		hud.make_way(0.0)
 		return
-	panel.reset_size()
 	var room := Vector2(size.x, hud.top_of_bar())
+	if panel is PhonePanel:
+		panel.room = room - Vector2.ONE * Hud.MARGIN
+	panel.reset_size()
 	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO)
+	hud.make_way(panel.size.x + Hud.GAP if panel is BuildMenu else 0.0)
 	if panel is BuildMenu:
-		panel.position = Vector2(Hud.MARGIN, maxf(roundf((room.y - panel.tallest()) / 2.0), 0.0))
-	elif Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
+		panel.position = Vector2(Hud.MARGIN, maxf(roundf((room.y - panel.tallest()) / 2.0), Hud.MARGIN))
+		return
+	if panel is CharacterPanel:
+		return
+	# Always from the same place, and it only grows downwards, so what's under the mouse never moves.
+	if panel is CraftPanel or panel is RoofPanel:
+		panel.position = Vector2(Hud.MARGIN, hud.corner().end.y + Guide.GAP)
+		if panel is RoofPanel and Plot.far_from(folks.spot, Rect2i(panel.at, Vector2i.ONE)) > Homestead.BUILD_REACH * 2.0:
+			close_panel()
+		return
+	if panel is PhonePanel:
+		return
+	# Asking about a bed stops once it's gone or I've walked off. One I'd walk over to is out of reach already.
+	if panel is SleepPanel:
+		var is_gone: bool = panel.bed != 0 and not Session.state.builds.has(panel.bed)
+		if is_gone or panel.is_over_there and folks.spot.distance_to(panel.asked_at) > 1.0:
+			close_panel()
+		elif panel.bed != 0 and not panel.is_over_there and Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.bed])) > Homestead.REACH + 0.4:
+			close_panel()
+		return
+	if Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
 
 
@@ -306,17 +971,107 @@ func _what_now() -> Array:
 		var here := Session.people_here()
 		var asleep := here.filter(func(name): return state.people[name].asleep).size()
 		return [{"words": "%d of %d asleep" % [asleep, here.size()] if here.size() > 1 else "Good night"}, {"key": "Z"}, {"words": "Get up"}]
+	if _to_bed != null:
+		return [{"words": "Going to bed"}, {"key": "Esc"}, {"words": "Stop"}]
+	if folks.is_seated() and hands.mode == "" and panel == null and not map.visible:
+		return [{"words": "Walk to get up"}, {"key": "C"}, {"words": "Craft"}]
 	if hands.mode == Hands.TAKING_DOWN:
-		return [{"words": "Click what to take down. You get everything back."}, {"key": "Esc"}, {"words": "Stop"}]
+		return [{"words": "Click what to take down. You get everything back."}, {"key": "X"}, {"words": "Stop"}]
+	if hands.mode == Hands.DRAWING:
+		var other := Hands.other_kind(hands.what)
+		var parts := [{"words": Things.PIECES[hands.what].name}]
+		if hands.what == "door":
+			parts += [{"key": "R"}, {"words": "Opens another way"}]
+		if other != hands.what:
+			parts += [{"key": "R"}, {"words": Things.PIECES[other].name.get_slice(" ", 0)}]
+		return parts + [{"key": "Esc"}, {"words": "Stop"}]
+	if hands.mode == Hands.MOVING:
+		var why_not := hands.why_not_put() if state.builds.has(hands.moving) else ""
+		return [{"words": "Click where it goes" if why_not == "" else why_not}, {"key": "R"}, {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Put it back"}]
 	if hands.mode == Hands.PLACING:
 		var why := hands.why_not()
-		return [{"words": Things.BUILDS[hands.what].name if why == "" else why}, {"key": "R"}, {"words": "Turn"}, {"key": "Esc"}, {"words": "Stop"}]
-	if hands.target.has("id"):
+		if hands.would_plan():
+			var short := Carpentry.still_needs(Things.BUILDS[hands.what].cost, hands.has_of)
+			why = "%s You can still plan it" % short if short != "" else "%s, as a plan" % hands.name_to_place()
+		return [{"words": hands.name_to_place() if why == "" else why}, {"key": "R"}, {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Stop"}]
+	# Only plans are made from the map, so nothing else is offered there.
+	if map.visible:
+		return [{"words": "Right click a plan to clear it"}, {"key": "B"}, {"words": "Plan something"}]
+	if hands.target.has("id") or hands.target.has("want") and hands.why_not_start(hands.target.want) == "":
 		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
-	if panel == null and hands.usable() != 0:
+	if hands.target.has("piece") and hands.why_not_build(hands.target.piece) == "":
+		return [{"icon": "hammer"}, {"words": "Hold the mouse button to build it"}]
+	if _picking_post != "":
+		var one: Dictionary = Session.state.get("staff", {}).get(_picking_post, {})
+		if one.is_empty():
+			_picking_post = ""
+		else:
+			return [{"words": "Click the %s %s will work at" % ["counter" if one.job == "counter" else "prep table", _picking_post]}, {"key": "Esc"}, {"words": "Cancel"}]
+	var far := []
+	var chat := _chat_with(far)
+	if chat != 0 and chat == Session.state.get("applicant", {}).get("id", 0):
+		return [{"words": "Click to talk to %s about work" % RestTalk.name_of(chat)}]
+	if chat != 0:
+		return [{"words": "Click to chat with %s" % RestTalk.name_of(chat)}]
+	if not far.is_empty():
+		return [{"words": "Go closer to chat with %s" % RestTalk.name_of(far[0])}]
+	# Something made already, in my hand, that goes down as it is.
+	if hands.is_setting_down():
+		var why := hands.why_not_set_down()
+		return [{"words": "Click to set it down" if why == "" else why}, {"key": "R"}, {"words": "Turn"}] + _tilts()
+	if panel == null and hands.seat_beside() != 0:
+		var is_ours: bool = state.builds[hands.seat_beside()].get("is_private", false)
+		return [{"key": "E"}, {"words": "Sit down"}, {"key": "I"}, {"words": "Backpack"}, {"key": "G"}, {"words": "Let visitors sit here" if is_ours else "Keep it just for us"}]
+	if panel == null and hands.usable() != 0 and not hands.has_hammer_out:
 		var build: Dictionary = state.builds[hands.usable()]
-		return [{"key": "F"}, {"words": "Open" if build.has("slots") else "Choose what to sell" if build.has("sells") else "Sleep here"}]
+		if build.what == "pallet":
+			return [{"words": "Click to unpack"}]
+		if Things.is_pile(build.what):
+			return [{"key": "F"}, {"words": "Pick up %s" % Things.some(build.slots[0].item, build.slots[0].count)}]
+		if build.has("slots"):
+			return [{"words": "Click to open"}, {"key": "F"}, {"words": "Put it all in" if Things.is_stockpile(build.what) else "Put in what matches"}]
+		if Things.BUILDS[build.what].get("makes", false):
+			return [{"words": "Click to open"}]
+		if build.what == "fridge":
+			var plates: Array = state.people[Session.me].get("plates", [])
+			return [{"words": "Click to take a plate"}] + ([{"key": "F"}, {"words": "Put the plates back"}] if not plates.is_empty() else [])
+		if build.what == "prep_table":
+			return [{"words": "Click to make food"}]
+		if build.what == "menu_board":
+			var why: String = Dishes.why_closed(state, build)
+			return [{"words": ("Open. " if why == "" else why + ". ") + "Click to choose the menu"}]
+		if build.what == "counter":
+			var ticket: Variant = build.get("ticket")
+			var shut: String = Dishes.why_counter_closed(state, hands.usable())
+			if not Dishes.is_behind(build, folks.spot):
+				return [{"words": "Stand behind it to serve" if shut == "" else shut}]
+			if ticket == null:
+				return [{"words": "Open. Nobody's waiting" if shut == "" else shut}]
+			var has_it: bool = ticket.dish in state.people[Session.me].get("plates", [])
+			return [{"key": "F"}, {"words": "Serve the %s" % Things.ITEMS[ticket.dish].one}] if has_it else [{"words": "Wants a %s. It's in the fridge" % Things.ITEMS[ticket.dish].one}]
+		if Parking.is_bay(build.what):
+			return [{"words": "Click to choose who parks here"}]
+		if build.what == "donation_box":
+			return [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
+		if build.what == "wireless":
+			return [{"key": "F"}, {"words": "Tune the radio"}]
+		return [{"key": "F"}, {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
+	if panel is RoofPanel:
+		return []
+	if hands.house_at_pointer() != null:
+		return [{"key": "F"}, {"words": "Choose a roof"}, {"key": "X"}, {"words": "Take things down"}]
+	if hands.has_hammer_out:
+		return [{"words": "Right click something to move it"}, {"key": "X"}, {"words": "Take things down"}]
+	if panel == null and hands.can_put_down() and not hands.has_put_down:
+		return [{"words": "Right click the ground to put it down"}]
 	return []
+
+
+# For what can go anywhere.
+func _tilts() -> Array:
+	if not hands.can_tilt():
+		return []
+	return [{"words": "or hold it to spin"}, {"key": "Shift"}, {"words": "Line it up" if hands.is_off_grid else "Place freely"}]
 
 
 # What's pressed.
@@ -328,25 +1083,135 @@ func _on_slot_clicked(slot: int, is_right: bool) -> void:
 		hands.pick_slot(slot)
 
 
+# Z or the Sleep button. Pressed again while it's asking, it means yes, and on my way to bed it means stop.
 func sleep() -> void:
+	if _to_bed != null:
+		_to_bed = null
+	elif panel is SleepPanel:
+		_go_to_sleep(panel.bed)
+	else:
+		ask_to_sleep(0)
+
+
+# Whatever I'm doing carries on unless I say yes, in case it was a mistake.
+func ask_to_sleep(bed: int) -> void:
+	var state := Session.state
+	# Someone's in that bed, and the host says so.
+	if bed != 0 and state.people.values().any(func(person): return person.get("bed", 0) == bed):
+		Session.ask("lie_down", {"bed": bed})
+		return
+	# Z with a bed nearby means that bed.
+	var found := ToBed.nearest(state, folks.spot, folks.blocked()) if bed == 0 else {}
+	var asking := SleepPanel.new(found.get("bed", bed), folks.spot if not found.is_empty() else null)
+	_open(asking)
+	if not found.is_empty():
+		hands.point_out(found.bed)
+	asking.sure.connect(_go_to_sleep)
+	asking.taken.connect(func(): around.news.say(Homestead.TAKEN, 4.0))
+
+
+func _go_to_sleep(bed: int) -> void:
 	close_panel()
 	hands.stop()
-	Session.ask("lie_down", {"bed": 0})
+	if bed != 0 and Session.state.builds.has(bed) and hands.why_not_reach(Session.state.builds[bed]) != "":
+		_head_for_bed([], bed)
+		return
+	Session.ask("lie_down", {"bed": bed})
+
+
+# Off to the bed I said yes to, or else the nearest free one, unless there isn't one any more.
+func _head_for_bed(skip: Array, wanted := 0, says_taken := true) -> void:
+	var found := ToBed.nearest(Session.state, folks.spot, folks.blocked(), skip, wanted) if wanted != 0 else {}
+	if found.is_empty():
+		found = ToBed.nearest(Session.state, folks.spot, folks.blocked(), skip)
+	if found.is_empty():
+		_to_bed = null
+		if says_taken:
+			around.news.say(Homestead.TAKEN, 4.0)
+		return
+	folks.get_up()
+	_to_bed = ToBed.new(found)
+	_to_bed.skip = skip
+
+
+# A step nearer my bed, once a frame. Anything I do myself stops it, and so does anything that happens to me.
+func _walk_to_bed(seconds: float) -> void:
+	if _to_bed == null:
+		return
+	var me: Dictionary = Session.state.people[Session.me]
+	var is_moving := Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO
+	if me.asleep or Rescue.is_out(me) or not folks.keys.are_free() or is_moving or panel != null or map.visible:
+		_to_bed = null
+		return
+	# Someone got in first, even as I got there, or it's gone or been moved.
+	if not ToBed.is_free_bed(Session.state, _to_bed.bed):
+		# The host says so already, if I'd asked for it.
+		var says_taken: bool = Session.state.builds.has(_to_bed.bed) and not _to_bed.has_asked
+		_head_for_bed(_to_bed.skip + [_to_bed.bed], 0, says_taken)
+		return
+	if _to_bed.has_moved(Session.state):
+		_head_for_bed(_to_bed.skip, _to_bed.bed, false)
+		return
+	if not _to_bed.is_there():
+		var step := minf(seconds, Folks.LONGEST_STEP)
+		var was := folks.spot
+		folks.spot = Walking.round_vehicles(was, _to_bed.step(was, step, folks.blocked()), step, folks.vehicles.call(), folks.blocked())
+		folks.facing = lerp_angle(folks.facing, _to_bed.facing, 1.0 - exp(-Folks.TURN_SPEED * seconds))
+	# There, even if I was beside it already. Then the host lets me in, or someone else was first, or it's taking too long.
+	if _to_bed.is_there() and not _to_bed.has_asked:
+		_to_bed.has_asked = true
+		Session.ask("lie_down", {"bed": _to_bed.bed})
+	elif _to_bed.is_there():
+		_to_bed.waited += seconds
+		if _to_bed.waited > ToBed.WAITS:
+			_to_bed = null
+	elif _to_bed.is_stuck() and not _to_bed.has_looked_again:
+		_head_for_bed(_to_bed.skip, _to_bed.bed, false)
+		if _to_bed != null:
+			_to_bed.has_looked_again = true
+	elif _to_bed.is_stuck():
+		_to_bed = null
 
 
 # Wherever the mouse is, even over a panel.
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		_pointer = event.position
+	if event is InputEventKey and event.physical_keycode == KEY_R and not event.pressed:
+		_stop_spinning()
+	if event is InputEventMouseButton and event.pressed:
+		Clicks.remember()
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE and not event.pressed:
+		close_wheel(true)
+
+
+# The mouse goes back to what it was holding, or that would jump to wherever it's got to.
+func _stop_spinning() -> void:
+	var back: Variant = hands.stop_spinning()
+	if back != null:
+		_pointer = back
+		if moves_mouse:
+			get_viewport().warp_mouse(back)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		if panel != null:
+		# Placing from the map stops first, and the map closes with the next one.
+		if _to_bed != null:
+			_to_bed = null
+		elif map.visible and hands.mode != "":
+			hands.stop()
+		elif map.visible:
+			map.close()
+		elif _picking_post != "":
+			_picking_post = ""
+		elif panel is SleepPanel:
 			close_panel()
 		elif hands.mode != "" and not around.has_menu():
 			hands.stop()
+		elif panel != null:
+			close_panel()
 		else:
 			around.press_esc()
 		return
@@ -354,22 +1219,52 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		_hear_mouse(event)
+	elif event is InputEventKey and event.pressed and not event.echo and map.visible:
+		if folks.keys.are_free_but(map):
+			_hear_map_key(event)
 	elif event is InputEventKey and event.pressed and not event.echo and folks.keys.are_free():
 		_hear_key(event)
 
 
 func _hear_mouse(event: InputEventMouseButton) -> void:
+	# Doing something else instead of going to bed.
+	if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+		_to_bed = null
+	if event.ctrl_pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if event.pressed:
+			screen.zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+		return
 	match event.button_index:
 		MOUSE_BUTTON_LEFT:
+			if _picking_post != "" and event.pressed:
+				_pick_post()
+				return
+			var chat := _chat_with() if event.pressed else 0
+			if chat != 0:
+				Session.ask("chat", {"id": chat})
+				return
 			hands.press(event.pressed)
 		MOUSE_BUTTON_RIGHT:
-			if event.pressed:
+			if event.pressed and hands.mode == Hands.MOVING:
+				hands.grab()
+				_stopped_at = Time.get_ticks_msec()
+			elif event.pressed and hands.mode != "":
 				hands.stop()
+				_stopped_at = Time.get_ticks_msec()
+			elif event.pressed and Time.get_ticks_msec() - _stopped_at < SECOND_CLICK_MSEC:
+				pass
+			elif event.pressed and hands.has_hammer_out and _has_mouse() and not folks.is_asleep():
+				hands.grab()
+			elif event.pressed and panel == null and not folks.is_asleep():
+				hands.put_in_at_pointer()
+		MOUSE_BUTTON_MIDDLE:
+			if event.pressed and panel == null and _has_mouse() and not folks.is_asleep():
+				open_wheel()
 		MOUSE_BUTTON_WHEEL_UP:
-			if event.pressed:
+			if event.pressed and not panel is BuildMenu:
 				hands.pick_slot(hands.slot - 1)
 		MOUSE_BUTTON_WHEEL_DOWN:
-			if event.pressed:
+			if event.pressed and not panel is BuildMenu:
 				hands.pick_slot(hands.slot + 1)
 
 
@@ -378,21 +1273,64 @@ func _hear_key(event: InputEventKey) -> void:
 		if event.physical_keycode == KEY_Z:
 			Session.ask("get_up")
 		return
+	# Any key but turning and zooming the picture, or Ctrl, Shift and Alt by themselves, stops me going to bed. Z only does that.
+	var is_looking := event.physical_keycode in [KEY_LEFT, KEY_RIGHT, KEY_MINUS, KEY_KP_SUBTRACT, KEY_EQUAL, KEY_KP_ADD, KEY_CTRL, KEY_SHIFT, KEY_ALT, KEY_META]
+	if _to_bed != null and not is_looking:
+		_to_bed = null
+		if event.physical_keycode == KEY_Z:
+			return
 	match event.physical_keycode:
 		KEY_E:
-			if panel != null:
-				close_panel()
-			else:
-				open_menu()
+			# A seat right beside me comes first. F always does the roof.
+			if hands.seat_beside() != 0 and not panel is RoofPanel or not _toggle_roofs():
+				toggle_character()
+		KEY_C:
+			toggle_crafting()
+		KEY_I:
+			toggle_character(false)
 		KEY_F:
-			if panel != null:
+			if panel is StoragePanel:
+				panel.press_f()
+			elif not panel is RoofPanel and _toggle_roofs():
+				pass
+			elif panel != null and not (panel is BuildMenu and hands.usable() != 0):
 				close_panel()
 			elif hands.usable() != 0:
-				open_build(hands.usable())
+				if Session.state.builds[hands.usable()].what == "fridge":
+					open_build(hands.usable(), Things.STACK)
+				elif Session.state.builds[hands.usable()].has("slots") and not Things.is_loose(Session.state.builds[hands.usable()].what):
+					Session.ask("store_matching", {"id": hands.usable()})
+				else:
+					open_build(hands.usable(), Things.STACK)
+			else:
+				hands.point_out_front()
 		KEY_R:
-			hands.turn_it()
+			if panel is RoofPanel:
+				panel.turn_it()
+			else:
+				hands.start_spinning()
+		KEY_SHIFT:
+			if hands.can_tilt():
+				hands.toggle_grid()
+		KEY_G:
+			# Whether visitors may sit there.
+			var seat := hands.seat_beside()
+			if seat != 0 and panel == null:
+				Session.ask("private", {"id": seat, "is_private": not Session.state.builds[seat].get("is_private", false)})
+		KEY_B:
+			toggle_menu()
+		KEY_M:
+			toggle_map()
+		KEY_P:
+			toggle_phone()
+		KEY_X:
+			toggle_taking_down()
 		KEY_Z:
 			sleep()
+		KEY_LEFT:
+			turn_camera(1)
+		KEY_RIGHT:
+			turn_camera(-1)
 		KEY_MINUS, KEY_KP_SUBTRACT:
 			screen.zoom(-1)
 		KEY_EQUAL, KEY_KP_ADD:
@@ -403,11 +1341,116 @@ func _hear_key(event: InputEventKey) -> void:
 				hands.pick_slot(number)
 
 
+# While the map's open, WASD looks around it, so only these do anything. The hotbar still works, and so does placing.
+func _hear_map_key(event: InputEventKey) -> void:
+	match event.physical_keycode:
+		KEY_M:
+			toggle_map()
+		KEY_B:
+			toggle_menu()
+		KEY_R:
+			hands.start_spinning()
+		KEY_SHIFT:
+			if hands.can_tilt():
+				hands.toggle_grid()
+		# Taking down, and roofs and using things, need me there.
+		KEY_X, KEY_F:
+			hands.walk_over()
+		_:
+			var number: int = event.physical_keycode - KEY_1
+			if number >= 0 and number < Things.BAR:
+				hands.pick_slot(number)
+
+
+# I stand still while it's open. Placing carries on from it, as a plan, but moving and taking down need me there.
+func toggle_map() -> void:
+	if map.visible:
+		map.close()
+	elif Session.is_in():
+		if hands.mode in [Hands.MOVING, Hands.TAKING_DOWN]:
+			hands.stop()
+		hands.let_go()
+		map.open(folks.spot)
+		hands.ground_under = map.on_ground
+		hands.is_on_map = true
+		folks.keys.take(map)
+		_sounds.play("open_up")
+
+
+# Clicks on the map go to my hands, at where they are on the map. Right clicks stop placing, or clear a plan.
+func _hear_map_mouse(event: InputEventMouseButton) -> void:
+	if not Session.is_in() or around.has_menu() or around.notice.visible or not _hands_free():
+		return
+	var spot := map.on_ground(_pointer)
+	match event.button_index:
+		MOUSE_BUTTON_LEFT:
+			if not event.pressed or hands.mode in [Hands.PLACING, Hands.DRAWING]:
+				hands.press(event.pressed)
+			elif MapView.is_on_something(Session.state, spot):
+				hands.walk_over()
+		MOUSE_BUTTON_RIGHT:
+			if not event.pressed:
+				return
+			if hands.mode != "":
+				hands.stop()
+				_stopped_at = Time.get_ticks_msec()
+			elif Time.get_ticks_msec() - _stopped_at < SECOND_CLICK_MSEC:
+				pass
+			elif map.clear_plan_at(_pointer):
+				_sounds.play("tick")
+			elif MapView.is_on_something(Session.state, spot):
+				hands.walk_over()
+
+
+# Quarter turns, 1 for the left arrow. The last picture is held for a moment first, and what's in the way is looked at again.
+func turn_camera(by: int) -> void:
+	if _is_drawing_land:
+		return
+	if _is_turning:
+		_turns_waiting = clampi(_turns_waiting + by, -2, 2)
+		return
+	_is_turning = true
+	var was := Iso.turn
+	var gone := 0.0
+	# Everything else that goes by the turn (walking, what's cut away, which way people face) changes halfway, when the
+	# view is nearer the new one.
+	while gone < TURN_SECONDS:
+		await get_tree().process_frame
+		# Loading lays everything out for one turn itself, and puts the wanted one back after.
+		if _is_drawing_land or not is_inside_tree():
+			_is_turning = false
+			_turns_waiting = 0
+			return
+		gone += get_process_delta_time()
+		var much := smoothstep(0.0, 1.0, minf(gone / TURN_SECONDS, 1.0))
+		if much >= 0.5 and Iso.turn == was:
+			Iso.turn = posmod(was + by, 4)
+			_hiding.clear()
+		screen.glide(was + by * much)
+		_look_at_middle()
+	_wanted_turn = posmod(was + by, 4)
+	screen.turn_to(_wanted_turn)
+	_look_at_middle()
+	ViewSettings.save_turn(_wanted_turn, settings_path)
+	_is_turning = false
+	if _turns_waiting != 0:
+		var next := signi(_turns_waiting)
+		_turns_waiting -= next
+		turn_camera(next)
+
+
+func _look_at_middle() -> void:
+	var arrival := around.arrival
+	var middle := folks.spot if arrival == null else arrival.eye
+	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
+
+
 # Dark once everyone's asleep, then light again in the morning.
 func _darken(seconds: float) -> void:
-	var is_night_over := Session.people_here().all(func(name): return Session.state.people[name].asleep)
+	var is_night_over := Session.people_here().all(func(name): return Session.state.people[name].asleep) and not folks.is_getting_into_bed()
 	_darkness = move_toward(_darkness, 1.0 if is_night_over else 0.0, seconds / DAWN_SECONDS)
-	_night.color.a = smoothstep(0.0, 1.0, _darkness)
+	_out = move_toward(_out, 1.0, seconds / OUT_SECONDS.x) if folks.is_out() else move_toward(_out, 0.0, seconds / OUT_SECONDS.y)
+	_night.color.a = maxf(smoothstep(0.0, 1.0, _darkness), smoothstep(0.0, 1.0, _out))
 
 
 # A second copy on one PC needs its own folder, because the host tells people apart by what's in it. Any other option is

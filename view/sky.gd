@@ -7,6 +7,8 @@ const FRONT_ANGLE := -0.6
 const BEHIND_ANGLE := 1.3
 const SHADOW_DISTANCE := 75.0
 const FILL_SHARE := 0.6
+# Where the light from beside the camera comes from, at turn 0.
+const FILL_FROM := Vector3(-0.25, -0.45, 1.0)
 # Under so many trees it needs more light from the sky than the open country on the title screen, most of all at night.
 const SKY_BY_DAY := 1.75
 const SKY_BY_NIGHT := 3.4
@@ -20,11 +22,22 @@ const LOWEST_SUN := 26.0
 const EARLY := {0.0: 0.0, 5.0: 6.2, 6.0: 7.2, 9.0: 9.0}
 # The sun moves in small steps, or the edges of shadows would never be still.
 const SUN_STEP_HOURS := 0.025
+# What rain and cloud take away, and the grey they turn things.
+const WET_SUN := 0.75
+const WET_SKY := 0.35
+const WET_GREY := Color("8a9098")
+const WET_GREYS := 0.5
+# How far the lamps come on in a storm, even at noon.
+const STORM_LAMPS := 0.6
 
 var light := {}
+# From WeatherView, each frame: how wet and grey it is, and how stormy.
+var wet := 0.0
+var storm := 0.0
 
 var _sun := DirectionalLight3D.new()
-# A weak light from beside the camera, so the sides facing us are never black.
+# A weak light from beside the camera, so the sides facing us are never black. It turns with the camera, though the sun
+# doesn't.
 var _fill := DirectionalLight3D.new()
 var _environment := Environment.new()
 var _shown := -1.0
@@ -42,11 +55,18 @@ func _init() -> void:
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	var holder := WorldEnvironment.new()
 	holder.environment = _environment
-	_fill.basis = Basis.looking_at(Vector3(-0.25, -0.45, 1.0))
+	_fill.basis = Basis.looking_at(FILL_FROM)
 	_fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(_sun)
 	add_child(_fill)
 	add_child(holder)
+
+
+# The light that comes in at a window: {towards, color, sky, is_moon}. color and sky say how bright they are, too.
+func daylight() -> Dictionary:
+	if light.is_empty():
+		return {}
+	return {"towards": _sun.basis.z, "color": light.sun * light.sun_energy, "sky": light.ambient * light.ambient_energy * (1.0 - light.lamps), "is_moon": light.sun.b > light.sun.r}
 
 
 # As if there had never been an hour.
@@ -62,16 +82,38 @@ func show_hour(hour: float) -> void:
 
 func step(seconds: float) -> void:
 	_shown = _target if _shown < 0.0 else DayLight.toward(_shown, _target, seconds)
-	light = _light_at(_shown)
+	light = dim(_light_at(_shown), wet)
 	_sun.light_color = light.sun
 	_sun.light_energy = light.sun_energy * SUN_BOOST
 	_sun.visible = light.sun_energy > 0.01
+	# It glides round with the camera.
+	_fill.basis = Basis.looking_at(Basis(Vector3.UP, -Iso.camera_turns * PI / 2.0) * FILL_FROM)
 	_fill.light_color = light.ambient
 	_fill.light_energy = light.ambient_energy * FILL_SHARE
 	_environment.ambient_light_color = light.ambient.lerp(Color.WHITE, PALER)
-	_environment.ambient_light_energy = light.ambient_energy * lerpf(SKY_BY_DAY, SKY_BY_NIGHT, light.lamps) * lerpf(BETWEEN_LIGHTS, 1.0, clampf(light.sun_energy / 0.3, 0.0, 1.0))
+	_environment.ambient_light_energy = ambient_for(light)
 	_point_sun(_light_at(snappedf(_shown, SUN_STEP_HOURS)))
-	Blocks.light_lamps(light.lamps)
+	Blocks.light_lamps(lamps())
+
+
+# How bright the light from the sky is, all round.
+static func ambient_for(by: Dictionary) -> float:
+	return by.ambient_energy * lerpf(SKY_BY_DAY, SKY_BY_NIGHT, by.lamps) * lerpf(BETWEEN_LIGHTS, 1.0, clampf(by.sun_energy / 0.3, 0.0, 1.0))
+
+
+# The same light under rain and cloud: a weaker sun, a duller sky, and both greyer. The lamps go by the hour.
+static func dim(by: Dictionary, wet_by: float) -> Dictionary:
+	var out := by.duplicate()
+	out.sun_energy = by.sun_energy * (1.0 - WET_SUN * wet_by)
+	out.ambient_energy = by.ambient_energy * (1.0 - WET_SKY * wet_by)
+	out.sun = (by.sun as Color).lerp(WET_GREY, WET_GREYS * wet_by)
+	out.ambient = (by.ambient as Color).lerp(WET_GREY, WET_GREYS * wet_by)
+	return out
+
+
+# How far the lamps are on: by the hour, or for a storm.
+func lamps() -> float:
+	return maxf(light.get("lamps", 0.0), STORM_LAMPS * storm)
 
 
 static func _light_at(hour: float) -> Dictionary:
@@ -83,6 +125,7 @@ static func _light_at(hour: float) -> Dictionary:
 	return DayLight.at(hour)
 
 
+# The sun stays put in the world whichever way the camera's turned, so it goes by turn 0.
 func _point_sun(by: Dictionary) -> void:
 	var around := lerpf(FRONT_ANGLE, BEHIND_ANGLE, by.sun_side)
 	var along := -Iso.RIGHT * cos(around) + Iso.UP * sin(around)

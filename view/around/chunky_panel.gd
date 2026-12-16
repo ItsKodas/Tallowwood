@@ -26,3 +26,7 @@ func _draw() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSFORM_CHANGED:
 		queue_redraw()
+
+
+func _make_custom_tooltip(for_text: String) -> Object:
+	return Brush.tip(for_text)

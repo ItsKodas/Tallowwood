@@ -1,11 +1,40 @@
 extends "res://tests/helper.gd"
 
 
+func test_moving_many_at_once(t):
+	start()
+	clear_land()
+	var crate := build(SAM, "crate", Vector2i(24, 3))
+	land.set_build(crate, {"slots": [{"item": "wood", "count": 6}, {"item": "stone", "count": 9}, {"item": "wood", "count": 20}, {"item": "wood", "count": 20}]})
+	t.eq(land.request(SAM, "fetch", {"id": crate, "slot": 0, "many": 10}), "", "")
+	t.eq([bar_count(SAM, "wood"), bar_count(SAM, "stone")], [10, 0], "ten, from two stacks")
+	land.request(SAM, "fetch", {"id": crate, "slot": 2, "many": 100})
+	t.eq([bar_count(SAM, "wood"), Bag.count(land.state.builds[crate].slots, "wood")], [46, 0], "all there is")
+	var slot: int = land.state.people[SAM].bar.find_custom(func(stack): return stack != null and stack.item == "wood")
+	land.request(SAM, "store", {"id": crate, "slot": slot, "many": 100})
+	t.eq([bar_count(SAM, "wood"), all_of("wood")], [0, 46], "and back, with none lost")
+
+
+func test_putting_in_only_what_matches(t):
+	start()
+	clear_land()
+	var crate := build(SAM, "crate", Vector2i(24, 3))
+	give(SAM, {"wood": 5, "stone": 4})
+	t.eq(land.request(SAM, "store_matching", {"id": crate}), Homestead.NOTHING_MATCHES, "it's empty")
+	land.set_build(crate, {"slots": [{"item": "wood", "count": 18}, null, null, null]})
+	t.eq(land.request(SAM, "store_matching", {"id": crate}), "", "")
+	t.eq([Bag.count(land.state.builds[crate].slots, "wood"), bar_count(SAM, "wood"), bar_count(SAM, "stone")], [23, 0, 4], "the wood, into a second stack too, and not the stone")
+	t.eq(land.request(SAM, "store_matching", {"id": crate}), Homestead.NOTHING_MATCHES, "none left")
+
+
 func test_new_land_is_wild_with_a_clearing(t):
 	for number in 20:
 		var wild := Plot.grow(number)
 		t.ok(wild.size() > 700, "%d things" % wild.size())
 		for what in Things.WILD:
+			if Things.WILD.values().any(func(kind): return kind.get("leaves", "") == what):
+				t.ok(not what in wild.values(), "nothing's been cut down yet")
+				continue
 			t.ok(wild.values().count(what) >= 3, "%d has %d %s" % [number, wild.values().count(what), what])
 		for spot in Plot.START_SPOTS:
 			t.ok(not wild.has(Vector2i(spot.floor())), "somewhere to stand")
@@ -22,7 +51,7 @@ func test_tools_only_work_on_what_they_are_for(t):
 			grow(Vector2i(22, 5), what)
 			for i in Things.WILD[what].hits:
 				swing(SAM, slot, [Vector2i(22, 5)])
-			t.eq(land.state.wild.has(Vector2i(22, 5)), slot != by[what], "%s with the %s" % [what, Things.TOOLS[slot]])
+			t.eq(land.state.wild.get(Vector2i(22, 5), "") == what, slot != by[what], "%s with the %s" % [what, Things.TOOLS[slot]])
 
 
 func test_clearing_gives_what_it_says(t):
@@ -35,19 +64,34 @@ func test_clearing_gives_what_it_says(t):
 			swing(SAM, slot, [Vector2i(22, 5)])
 			t.ok(land.state.wild.has(Vector2i(22, 5)), "%s still stands" % what)
 		t.eq(swing(SAM, slot, [Vector2i(22, 5)]), "", what)
-		t.ok(not land.state.wild.has(Vector2i(22, 5)), "%s is gone" % what)
+		t.eq(land.state.wild.get(Vector2i(22, 5), ""), Things.WILD[what].get("leaves", ""), "%s is gone" % what)
 		for item in Things.WILD[what].gives:
 			t.eq(bar_count(SAM, item), Things.WILD[what].gives[item], "%s from %s" % [item, what])
+
+
+func test_a_tree_leaves_a_stump(t):
+	start()
+	clear_land()
+	var cell := Vector2i(22, 5)
+	grow(cell, "gum")
+	for i in Things.WILD.gum.hits:
+		swing(SAM, 0, [cell])
+	t.eq([land.state.wild[cell], land.state.dents.has(cell)], ["gum_stump", false], "")
+	t.eq(Homestead.why_not_here(land.state, "crate", cell, 0, []), Homestead.CLEAR_IT, "it's still in the way")
+	for i in Things.WILD.gum_stump.hits:
+		swing(SAM, 0, [cell])
+	t.eq([land.state.wild.has(cell), bar_count(SAM, "wood"), bar_count(SAM, "sticks")], [false, 4, 1], "as much as a tree ever gave")
 
 
 func test_a_full_hotbar_leaves_it_standing(t):
 	start()
 	clear_land()
 	give(SAM, {"stone": 20 * 5, "wood": 17})
+	fill_pack(SAM)
 	grow(Vector2i(22, 5), "gum")
 	for i in Things.WILD.gum.hits - 1:
 		swing(SAM, 0, [Vector2i(22, 5)])
-	t.eq(swing(SAM, 0, [Vector2i(22, 5)]), Homestead.NO_ROOM, "no room for the sticks")
+	t.eq(swing(SAM, 0, [Vector2i(22, 5)]), Homestead.NO_ROOM_YET, "no room for the sticks")
 	t.ok(land.state.wild.has(Vector2i(22, 5)), "so it stays")
 	t.eq(bar_count(SAM, "wood"), 17, "and none of it was taken")
 
@@ -81,7 +125,7 @@ func test_two_people_cannot_both_have_the_same_tree(t):
 	for i in 4:
 		for name in [SAM, JO]:
 			swing(name, 0, [Vector2i(22, 5)])
-	t.eq(bar_count(SAM, "wood") + bar_count(JO, "wood"), 2, "one lot of wood")
+	t.eq(bar_count(SAM, "wood") + bar_count(JO, "wood"), 2, "one lot of wood, with the stump's")
 
 
 func test_building_takes_the_materials_and_then_the_work(t):
@@ -128,14 +172,17 @@ func test_building_uses_storage_close_by(t):
 
 
 func test_taking_down_gives_it_all_back(t):
-	for what in Things.BUILDS:
+	for what in Things.BUILDS.keys().filter(func(one): return not Things.is_loose(one)):
 		start()
 		clear_land()
-		var id := build(SAM, what, Vector2i(24, 2))
+		# Bays only go on the roadside strip, running along the road.
+		var id := build(SAM, what, Vector2i(20, -2), 1) if Parking.is_bay(what) else build(SAM, what, Vector2i(24, 2))
 		t.ok(id > 0, "%s went up" % what)
 		t.eq(land.request(SAM, "take_down", {"id": id}), "", what)
-		for item in Things.BUILDS[what].cost:
-			t.eq(all_of(item), Things.BUILDS[what].cost[item], "%s back from the %s" % [item, what])
+		# What is carried as itself comes back as that, not as what it cost.
+		var back: Dictionary = {Things.BUILDS[what].item: 1} if Things.BUILDS[what].has("item") else Things.BUILDS[what].cost
+		for item in back:
+			t.eq(all_of(item), back[item], "%s back from the %s" % [item, what])
 
 
 func test_storage_with_things_in_it_stays(t):
@@ -208,9 +255,37 @@ func test_everyone_sees_the_same(t):
 	t.ok(copy == land.state, "after a whole day")
 
 
+func test_an_early_night_waits_for_everyone(t):
+	start([SAM, JO])
+	land.state.hour = 14.0
+	t.eq(land.request(SAM, "lie_down", {"bed": 0}), "", "any time")
+	t.ok(not Homestead.is_hurrying(land.state), "Jo's afternoon isn't cut short")
+	t.eq(land.request(JO, "lie_down", {"bed": 0}), "", "")
+	t.ok(Homestead.is_hurrying(land.state), "")
+	land.tick(Homestead.NIGHT_SECONDS + 0.1)
+	t.eq(land.state.day, 1, "the rest of the day isn't skipped")
+	t.near(land.state.hour, 14.0 + (Homestead.NIGHT_SECONDS + 0.1) / Day.SECONDS_AN_HOUR * Homestead.FAST_FORWARD, "it goes by fast")
+	var seconds := 0
+	while land.state.day == 1 and seconds < 60:
+		land.tick(1.0)
+		seconds += 1
+	t.eq(land.state.day, 2, "then it's morning")
+	t.ok(seconds >= 9 and seconds <= 13, "after the evening and a night, not straight away: %d" % seconds)
+
+
+func test_an_early_night_alone_goes_by_fast(t):
+	start([SAM])
+	land.state.hour = 6.0
+	land.request(SAM, "lie_down", {"bed": 0})
+	var seconds := 0
+	while land.state.day == 1 and seconds < 100:
+		land.tick(1.0)
+		seconds += 1
+	t.ok(seconds >= 28 and seconds <= 32, "about half a minute from first thing: %d" % seconds)
+
+
 func test_the_night_ends_when_everyone_sleeps(t):
 	start([SAM, JO])
-	t.eq(land.request(SAM, "lie_down", {"bed": 0}), Homestead.TOO_EARLY, "not in the morning")
 	land.state.hour = 20.5
 	land.request(SAM, "lie_down", {"bed": 0})
 	land.tick(0.1)
@@ -257,14 +332,15 @@ func test_a_save_carries_on_exactly(t):
 
 
 func test_people_walk_round_things(t):
-	var blocked := {Vector2i(23, 4): true}
+	var blocked := Obstacles.new()
+	blocked.cells[Vector2i(23, 4)] = true
 	var spot := Vector2(22.5, 4.5)
 	for i in 200:
 		spot = Walking.step(spot, Vector2.RIGHT, 0.05, blocked)
 	t.near(spot.x, 23.0 - Walking.ELBOW, "stopped at it")
 	for i in 400:
 		spot = Walking.step(spot, Vector2.UP, 0.05, blocked)
-	t.ok(spot.y > -2.0, "and not onto the highway")
+	t.ok(spot.y < -5.0 and spot.y >= -Plot.WANDERS, "across the highway, but no further (%.1f)" % spot.y)
 	t.ok(Walking.is_free(Walking.way_out(Vector2(23.5, 4.5), blocked), blocked), "nobody's stuck")
 
 
@@ -287,7 +363,7 @@ func test_the_hotbar_never_locks_before_the_first_crate(t):
 			swing(SAM, 0, [cells[0]])
 	t.eq(bar_count(SAM, "wood"), 6, "still room for wood")
 	grow(cells[0], "gum")
-	for hit in Things.WILD.gum.hits:
+	for hit in Things.WILD.gum.hits + Things.WILD.gum_stump.hits:
 		swing(SAM, 0, [cells[0]])
 	t.eq(bar_count(SAM, "wood"), 10, "and for a whole tree, sticks and all")
 	grow(cells[0], "")
@@ -314,7 +390,7 @@ func test_coming_late_or_going_early_is_not_staying_up(t):
 	clear_land()
 	var crate := build(SAM, "crate", Vector2i(24, 6))
 	give(JO, {"stone": 30})
-	land._set_person(JO, {"sore_until": 12.0})
+	land.set_person(JO, {"sore_until": 12.0})
 	land.go_away(JO)
 	land.state.hour = Day.PASS_OUT - 0.5
 	land.arrive("Di", Looks.clean({"name": "Di"}))

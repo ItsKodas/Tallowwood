@@ -1,0 +1,40 @@
+shader_type spatial;
+render_mode diffuse_lambert, specular_disabled, cull_disabled;
+
+// Shingles or tiles, in rows that go down the slope. It goes thin around anyone it hides, like block.gdshader.
+#include "block.gdshaderinc"
+#include "thin.gdshaderinc"
+#include "cutaway.gdshaderinc"
+
+// How many rows there are in a tile, and how many shingles along each.
+const float ROWS = 3.0;
+const float ALONG = 2.5;
+
+varying vec3 spot;
+varying vec3 slope;
+varying flat vec2 start;
+
+void vertex() {
+	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
+	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	slope = NORMAL;
+	start = pattern_start(PROJECTION_MATRIX * VIEW_MATRIX, VIEWPORT_SIZE);
+}
+
+void fragment() {
+	// It still keeps the sun off the room once it can't be seen.
+	if (!IN_SHADOW_PASS && is_cut_away(spot, FRAGCOORD.xy)) {
+		discard;
+	}
+	if (!IN_SHADOW_PASS && hidden_count > 0 && is_gone(floor(FRAGCOORD.xy) - start, gone_around(spot))) {
+		discard;
+	}
+	bool is_along_x = abs(slope.x) > abs(slope.z);
+	float down = (is_along_x ? spot.x * sign(slope.x) : spot.z * (slope.z < 0.0 ? -1.0 : 1.0)) * ROWS;
+	float across = (is_along_x ? spot.z : spot.x) * ALONG + 0.5 * mod(floor(down), 2.0);
+	float shade = fract(sin(dot(vec2(floor(down), floor(across)), vec2(12.9898, 78.233))) * 43758.5453);
+	float edge = step(0.72, fract(down));
+	ALBEDO = COLOR.rgb * mix(0.86, 1.14, shade) * mix(1.0, 0.62, edge) * (fract(across) < 0.12 ? 0.8 : 1.0);
+	ROUGHNESS = 1.0;
+	EMISSION = shine(vec4(ALBEDO, COLOR.a));
+}

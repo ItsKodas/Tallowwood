@@ -1,14 +1,14 @@
 class_name MusicRow
 extends HBoxContainer
 
-# The volume and a mute. Only the mouse works it, so it never takes WASD or E.
+# The volume and a mute, for the music or the sounds. Only the mouse works it, so it never takes WASD or E.
 
-var _music: Music
+var _music: Volume
 var _slider := ChunkySlider.new()
-var _mute := IconButton.new("note_off")
+var _mute := IconButton.new("note")
 
 
-func _init(music: Music) -> void:
+func _init(music: Volume) -> void:
 	_music = music
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", 6)
@@ -34,6 +34,8 @@ func _look() -> void:
 	_slider.set_value_no_signal(_music.volume)
 	_slider.queue_redraw()
 	_mute.set_pressed_no_signal(_music.muted)
+	_mute.picture = "note_off" if _music.muted else "note"
+	_mute.tooltip_text = "Unmute" if _music.muted else "Mute"
 	_mute.queue_redraw()
 
 

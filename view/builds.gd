@@ -3,58 +3,253 @@ extends Node3D
 
 # Everything that's been built, or is being built, with what's really in it.
 
+# Which cells have something to walk on: {cell: what}.
+signal paths_changed(paths: Dictionary)
+# Something went into one, or came out.
+signal goods_moved(at: Vector2, item: String)
+
 const POP_SECONDS := 0.25
 const FIRE_FROM := 17.0
 const FIRE_TO := 7.0
 const ICON_SIZE := 0.56
 # Lamps that can light the ground at once, nearest me first. More than that and the rest only glow.
 const MOST_LIGHTS := 12
+const OPEN := {"color": Color("3f7d46"), "edge": Color("f4ecd8"), "rows": [
+	".w..ww..www.w.w",
+	"w.w.w.w.w...www",
+	"w.w.ww..ww..www",
+	"w.w.w...w...www",
+	".w..w...www.w.w",
+]}
+const CLOSED := {"color": Color("b23a34"), "edge": Color("f4ecd8"), "rows": [
+	".ww.w....w...ww.www.ww.",
+	"w...w...w.w.w...w...w.w",
+	"w...w...w.w..w..ww..w.w",
+	"w...w...w.w...w.w...w.w",
+	".ww.www..w..ww..www.ww.",
+]}
+# Hung under a sign while visitors can stop for a rest. Blue and white, like the real ones.
+const REST_AREA := {"color": Color("2b4f8f"), "edge": Color("f4ecd8"), "rows": [
+	"ww..www..ww.www.....w..ww..www..w.",
+	"w.w.w...w....w.....w.w.w.w.w...w.w",
+	"ww..ww...w...w.....www.ww..ww..www",
+	"w.w.w.....w..w.....w.w.w.w.w...w.w",
+	"w.w.www.ww...w.....w.w.w.w.www.w.w",
+]}
+
+# The one I'm moving, which is drawn where it's going instead.
+# Whether what's at a spot is drawn. See Houses.shows().
+var sees := func(_at: Vector2, _reach := 0.0) -> bool: return true
+var lifted := 0
+# The beds someone's asleep in, and how long the covers take to come up.
+var tucked_in := []
+# Barbecues someone's cooking on.
+var cooking := []
+var _time := 0.0
+# When birds come to a birdbath, and frogs sit out on a pond.
+const BIRDS_FROM := 6.0
+const BIRDS_TO := 10.0
+const FROGS_FROM := 19.0
+const FROGS_TO := 5.0
+# Visitors this close to a barbecue are cooking on it.
+const COOKS_WITHIN := 3.5
+const TUCKS_IN := 0.5
+# From thin.gdshaderinc: how far round someone hidden it's all gone, and where it's all there again.
+const THIN_CLEAR := 0.75
+const THIN_WHOLE := 2.3
+# How much of a radio's case may have gone see-through before its dial light goes out.
+const DIAL_GONE := 0.1
 
 var _builds := {}
 # {id: {node, shape, inside, build, joins, pop, lights}}
 var _drawn := {}
 # Fences and walls by where they stand: {cell: id}.
 var _joined := {}
+var _paths := {}
+# Which drawn builds stand on each cell, for finding what's under the pointer: {cell: {id: true}}.
+var _cells := {}
 
 
 func show_all(builds: Dictionary) -> void:
 	for one in _drawn.values():
 		one.node.queue_free()
 	_drawn.clear()
+	_cells.clear()
 	_joined.clear()
+	_paths.clear()
 	_builds = builds
 	for id in builds:
 		if builds[id].what in BuildLook.JOINED:
 			_joined[builds[id].cell] = id
 	for id in builds:
 		change(id)
+	# Again, for when there are none.
+	paths_changed.emit(_paths)
 
 
-# One has been put up, changed or taken away.
+# One has been put up, moved, changed or taken away.
 func change(id: int) -> void:
 	var before: Dictionary = _drawn[id].build if _drawn.has(id) else {}
-	if not _builds.has(id):
+	var has_moved: bool = not before.is_empty() and _builds.has(id) and not Homestead.same_place(_builds[id], before)
+	if not _builds.has(id) or has_moved:
 		if _drawn.has(id):
 			_drawn[id].node.queue_free()
 			_drawn.erase(id)
-			_joined.erase(before.cell)
+			_index(id, before, false)
+			# A pile can sit on a path, which stays.
+			if before.what in BuildLook.JOINED:
+				_joined.erase(before.cell)
+			if before.what in BuildLook.PATHS and _paths.erase(before.cell):
+				paths_changed.emit(_paths)
 			_join_up_around(before)
-		return
+		if not has_moved:
+			return
+		before = {}
 	var build: Dictionary = _builds[id]
 	if before.is_empty():
 		if build.what in BuildLook.JOINED:
 			_joined[build.cell] = id
+		if build.what in BuildLook.PATHS:
+			_paths[build.cell] = build.what
+			paths_changed.emit(_paths)
 		_drawn[id] = _make(build)
+		_index(id, build, true)
 		_join_up_around(build)
 	var one: Dictionary = _drawn[id]
 	one.build = build
+	if one.has("dial"):
+		_light_dial(one)
+	if before.has("slots") and before.slots != build.get("slots"):
+		_say_moved(before.slots, build)
 	if before.is_empty() or before.left != build.left:
 		_show_progress(one)
 		one.pop = POP_SECONDS
 	if before.is_empty() or before.get("slots") != build.get("slots"):
 		one.inside.mesh = BuildLook.contents(build.what, build.slots) if build.has("slots") else null
-	if build.has("sells") and (before.is_empty() or before.sells != build.sells):
-		_paint_sign(one)
+
+
+# Every drawn build the line from the camera meets, as [id, how far], for those standing within near of where the line
+# comes down between the ground and up. Parts gone thin around someone hidden are seen through.
+func met_along(from: Vector3, towards: Vector3, up: float, near: float) -> Array:
+	var met := []
+	if towards.y >= 0.0:
+		return met
+	var low := from - towards * from.y / towards.y
+	var high := from - towards * (from.y - up) / towards.y
+	var ids := {}
+	var steps := ceili(Vector2(high.x - low.x, high.z - low.z).length() / 0.5) + 1
+	var reach := ceili(near)
+	for i in steps + 1:
+		var on := low.lerp(high, float(i) / steps)
+		var cell := Vector2i(floori(on.x), floori(on.z))
+		for x in range(-reach, reach + 1):
+			for y in range(-reach, reach + 1):
+				for id in _cells.get(cell + Vector2i(x, y), {}):
+					ids[id] = true
+	for id in ids:
+		var far := hit(id, from, towards)
+		if far < INF:
+			met.append([id, far])
+	return met
+
+
+# How far along the line from the camera it first meets this build as drawn, goods and stakes too, or INF.
+func hit(id: int, from: Vector3, towards: Vector3) -> float:
+	if not _drawn.has(id) or not _drawn[id].node.is_visible_in_tree():
+		return INF
+	var one: Dictionary = _drawn[id]
+	var best := INF
+	for part in [one.shape, one.inside, one.stakes]:
+		if not part is MeshInstance3D or part.mesh == null or not part.is_visible_in_tree():
+			continue
+		# The mesh keeps these itself, until it changes.
+		var triangles: TriangleMesh = part.mesh.generate_triangle_mesh()
+		if triangles == null:
+			continue
+		var into: Transform3D = part.global_transform.affine_inverse()
+		var met := triangles.intersect_ray(into * from, into.basis * towards)
+		if met.is_empty():
+			continue
+		var spot: Vector3 = part.global_transform * (met.position as Vector3)
+		if not is_thin_at(spot, -towards.normalized()):
+			best = minf(best, spot.distance_to(from))
+	# Gravel's painted on the ground, so it's wherever the line comes down on its tile.
+	if one.build.what == "gravel_path":
+		var ground := from - towards * from.y / towards.y
+		if Rect2(Plot.area(one.build)).has_point(Vector2(ground.x, ground.z)):
+			best = minf(best, ground.distance_to(from))
+	return best
+
+
+# Whether this spot's mostly gone, because it would hide someone.
+static func is_thin_at(spot: Vector3, to_camera: Vector3) -> bool:
+	return gone_at(spot, to_camera) > 0.5
+
+
+# How much of whatever is at this spot has gone, from 0 to 1, because it would hide someone. The same as gone_around()
+# in thin.gdshaderinc.
+static func gone_at(spot: Vector3, to_camera: Vector3) -> float:
+	var gone := 0.0
+	for hidden: Vector4 in Blocks.thin:
+		var from_them := spot - Vector3(hidden.x, hidden.y, hidden.z)
+		var nearer := from_them.dot(to_camera)
+		var far := (from_them - to_camera * nearer).length()
+		gone = maxf(gone, hidden.w * smoothstep(0.2, 0.5, nearer) * (1.0 - smoothstep(THIN_CLEAR, THIN_WHOLE, far)))
+	return gone * smoothstep(0.12, 0.4, spot.y)
+
+
+# Lights each radio's dial while it plays. See _light_dial.
+func light_dials() -> void:
+	for one: Dictionary in _drawn.values():
+		if one.has("dial"):
+			_light_dial(one)
+
+
+# A radio's dial is lit while it plays, but goes out while the case around it is going see-through: the light shines by
+# itself and doesn't thin with it.
+func _light_dial(one: Dictionary) -> void:
+	var dial: MeshInstance3D = one.dial
+	var build: Dictionary = one.build
+	var node: Node3D = one.node
+	var is_on: bool = RadioDial.fields(build).is_on
+	var left: int = build.left
+	dial.visible = is_on and left <= 0 and gone_at(node.transform * GoodsLook.DIAL, Iso.camera_basis().z) < DIAL_GONE
+
+
+func on_cell(cell: Vector2i) -> Array:
+	return _cells.get(cell, {}).keys()
+
+
+func _index(id: int, build: Dictionary, is_in: bool) -> void:
+	for cell in Plot.cells(Plot.area(build)):
+		if is_in:
+			if not _cells.has(cell):
+				_cells[cell] = {}
+			_cells[cell][id] = true
+		elif _cells.has(cell):
+			_cells[cell].erase(id)
+			if _cells[cell].is_empty():
+				_cells.erase(cell)
+
+
+# What each sign says: what's for sale, what's sold out and whether we're open.
+func show_signs(state: Dictionary) -> void:
+	for id in _drawn:
+		var one: Dictionary = _drawn[id]
+		if not one.build.has("sells"):
+			continue
+		var gone: Array = one.build.sells.filter(func(item): return Homestead.is_sold_out(state, one.build, item))
+		var says := [one.build.sells.duplicate(), gone, state.is_closed, one.build.left > 0, one.build.get("rests", false) and state.get("rest_open", false)]
+		if one.says != says:
+			one.says = says
+			_paint_sign(one)
+
+
+func _say_moved(before: Array, build: Dictionary) -> void:
+	for slot in before + build.slots:
+		if slot != null and Bag.count(before, slot.item) != Bag.count(build.slots, slot.item):
+			goods_moved.emit(Plot.middle_of(build), slot.item)
+			return
 
 
 func tap(id: int) -> void:
@@ -65,6 +260,34 @@ func tap(id: int) -> void:
 func step(seconds: float, hour: float, lamps: float, me: Vector2) -> void:
 	var is_fire_time := hour >= FIRE_FROM or hour < FIRE_TO
 	var lit := []
+	for id in _drawn:
+		_drawn[id].node.visible = id != lifted and sees.call(Plot.middle_of(_drawn[id].build), 0.8)
+	for id in _drawn:
+		var one: Dictionary = _drawn[id]
+		if one.has("covers"):
+			one.tucked = move_toward(one.tucked, 1.0 if id in tucked_in else 0.0, seconds / TUCKS_IN)
+			one.covers.visible = one.tucked > 0.0
+			one.covers.scale = Vector3(1.0, 1.0, maxf(smoothstep(0.0, 1.0, one.tucked), 0.01))
+	_time += seconds
+	var is_morning := hour >= BIRDS_FROM and hour < BIRDS_TO
+	var is_night := hour >= FROGS_FROM or hour < FROGS_TO
+	for one in _drawn.values():
+		if one.has("frog"):
+			one.frog.visible = is_night and one.build.left <= 0
+		if one.has("birds"):
+			for i in one.birds.size():
+				var bird: MeshInstance3D = one.birds[i]
+				bird.visible = is_morning and one.build.left <= 0
+				# Hop now and then, and dip down for a drink.
+				var beat: float = _time * 0.7 + i * 2.3
+				var hop := maxf(sin(beat * 2.1), 0.0)
+				bird.position.y = 0.58 + (pow(hop, 8.0) * 0.05)
+				bird.rotation.x = -0.5 * pow(maxf(sin(beat * 0.9), 0.0), 6.0)
+				bird.rotation.y = bird.get_meta("y") + sin(beat * 0.37) * 0.5
+	light_dials()
+	for id in _drawn:
+		if _drawn[id].has("smoke"):
+			_drawn[id].smoke.emitting = id in cooking and _drawn[id].build.left <= 0
 	for one in _drawn.values():
 		if one.pop > 0.0:
 			one.pop = maxf(one.pop - seconds, 0.0)
@@ -84,8 +307,40 @@ func step(seconds: float, hour: float, lamps: float, me: Vector2) -> void:
 		one.light.visible = true
 
 
+# The barbecues with a visitor sitting near.
+static func cooked_on(state: Dictionary, sitters: Array) -> Array:
+	var out := []
+	for id in state.builds:
+		var build: Dictionary = state.builds[id]
+		if build.what == "bbq" and build.left <= 0 and sitters.any(func(at): return at.distance_to(Plot.middle_of(build)) < COOKS_WITHIN):
+			out.append(id)
+	return out
+
+
 static func _far(one: Dictionary, me: Vector2) -> float:
 	return Vector2(one.node.position.x, one.node.position.z).distance_squared_to(me)
+
+
+# What's drawn on any of these, {cell: true}, as [[mesh, transform]].
+func shapes_on(cells: Dictionary) -> Array:
+	var out := []
+	for one in _drawn.values():
+		if one.shape.mesh != null and Plot.cells_of(one.build).any(func(cell): return cells.has(cell)):
+			out.append([one.shape.mesh, one.node.transform * one.shape.transform])
+			if one.inside.visible and one.inside.mesh != null:
+				out.append([one.inside.mesh, one.node.transform])
+	return out
+
+
+# What could cover someone here, for Hiding.
+func before(spot: Vector2) -> Array:
+	var out := []
+	for one in _drawn.values():
+		if Hiding.could_cover(Vector2(one.node.position.x, one.node.position.z), spot):
+			out.append([one.shape.mesh, one.node.transform * one.shape.transform])
+			if one.inside.visible:
+				out.append([one.inside.mesh, one.node.transform])
+	return out
 
 
 # Which of its neighbours it meets: JOINS added up, as seen from the build before it's turned.
@@ -103,19 +358,56 @@ func _make(build: Dictionary) -> Dictionary:
 	var shape := MeshInstance3D.new()
 	var inside := MeshInstance3D.new()
 	var stakes := _stakes(build).node() if Things.BUILDS[build.what].hits > 0 else MeshInstance3D.new()
-	node.transform = BuildLook.standing(build.what, build.cell, build.turn)
+	node.transform = BuildLook.standing_at(build)
 	for part in [shape, inside, stakes]:
 		node.add_child(part)
-	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "light": null, "glow": null, "fires": [], "faces": []}
-	if build.what in ["campfire", "lantern"]:
+	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "light": null, "glow": null, "fires": [], "faces": [], "says": []}
+	if build.what in ["campfire", "lantern", "string_lights"]:
 		_add_light(out)
+	if build.what == "birdbath":
+		out.birds = []
+		for i in 2:
+			var bird := MeshInstance3D.new()
+			bird.mesh = BuildLook.bird(["lorikeet", "miner"][i])
+			var round_it := Vector2.from_angle(i * PI + 0.6) * 0.21
+			bird.position = Vector3(round_it.x, 0.58, round_it.y)
+			bird.rotation.y = atan2(round_it.x, round_it.y)
+			bird.set_meta("y", bird.rotation.y)
+			# A bit bigger than life, or they'd be a few dots.
+			bird.scale = Vector3.ONE * 1.7
+			bird.visible = false
+			node.add_child(bird)
+			out.birds.append(bird)
+	if build.what == "pond":
+		out.frog = MeshInstance3D.new()
+		out.frog.mesh = BuildLook.frog()
+		out.frog.position = Vector3(-0.3, 0.08, -0.2)
+		out.frog.visible = false
+		node.add_child(out.frog)
+	if build.what == "wireless":
+		out.dial = MeshInstance3D.new()
+		out.dial.mesh = BuildLook.dial_light()
+		out.dial.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.dial.visible = false
+		node.add_child(out.dial)
+	if build.what == "bbq":
+		out.smoke = Sparks.smoke(0.2)
+		out.smoke.position = Vector3.UP * 0.72
+		node.add_child(out.smoke)
+	if Things.BUILDS[build.what].get("is_bed", false):
+		out.covers = MeshInstance3D.new()
+		out.covers.mesh = BuildLook.covers(build.what)
+		out.covers.position = Vector3(0.0, 0.0, 0.92)
+		out.covers.visible = false
+		out.tucked = 0.0
+		node.add_child(out.covers)
 	add_child(node)
 	return out
 
 
 func _add_light(one: Dictionary) -> void:
 	var is_fire: bool = one.build.what == "campfire"
-	var at := Vector3(0.0, 0.5, 0.0) if is_fire else Vector3(0.0, 1.45, -0.3)
+	var at := Vector3(0.0, 0.5, 0.0) if is_fire else Vector3(0.0, 1.7, 0.0) if one.build.what == "string_lights" else Vector3(0.0, 1.45, -0.3)
 	one.light = OmniLight3D.new()
 	one.light.light_color = Color("ffb060")
 	one.light.omni_range = 6.0
@@ -138,9 +430,10 @@ func _show_progress(one: Dictionary) -> void:
 	var hits: int = Things.BUILDS[build.what].hits
 	var is_done: bool = build.left <= 0
 	one.joins = joins(build)
-	one.shape.mesh = BuildLook.mesh(build.what, one.joins)
+	# The ground has the gravel painted on it already.
+	one.shape.mesh = null if build.what == "gravel_path" else BuildLook.mesh(build.what, one.joins)
 	# Joined pieces already point the right way.
-	one.node.rotation.y = 0.0 if one.joins != 0 else -build.turn * PI / 2.0
+	one.node.rotation.y = 0.0 if one.joins != 0 else -Plot.angle_of(build)
 	one.shape.scale.y = 1.0 if is_done else lerpf(0.12, 0.8, 1.0 - float(build.left) / hits)
 	one.stakes.visible = not is_done
 	one.inside.visible = is_done
@@ -168,17 +461,39 @@ static func _stakes(build: Dictionary) -> Blocks:
 	return out
 
 
-# A picture of each thing that's for sale.
+# A picture of each thing that's for sale, struck through if there's none left. Closed goes right across all of them.
 func _paint_sign(one: Dictionary) -> void:
 	for face in one.faces:
 		face.queue_free()
 	one.faces = []
-	var sells: Array = one.build.sells
+	var sells: Array = one.says[0]
+	var is_unfinished: bool = one.says[3]
+	if is_unfinished:
+		return
+	if one.says[4]:
+		var rest := MeshInstance3D.new()
+		rest.mesh = QuadMesh.new()
+		rest.mesh.size = Vector2(1.38, 0.3)
+		rest.material_override = Blocks.keep("sign rest area", _plate_paint.bind(REST_AREA))
+		rest.rotation.y = PI
+		rest.position = Vector3(0.0, 0.34, -0.1)
+		one.node.add_child(rest)
+		one.faces.append(rest)
+	var plate := MeshInstance3D.new()
+	plate.mesh = QuadMesh.new()
+	plate.mesh.size = Vector2(1.96, 0.75) if one.says[2] else Vector2(1.18, 0.45)
+	plate.material_override = Blocks.keep("sign closed", _plate_paint.bind(CLOSED)) if one.says[2] else Blocks.keep("sign open", _plate_paint.bind(OPEN))
+	plate.rotation.y = PI
+	plate.position = Vector3(0.0, 1.45, -0.16) if one.says[2] else Vector3(0.0, 0.72, -0.1)
+	one.node.add_child(plate)
+	one.faces.append(plate)
+	if one.says[2]:
+		return
 	for i in sells.size():
 		var face := MeshInstance3D.new()
 		face.mesh = QuadMesh.new()
 		face.mesh.size = Vector2.ONE * ICON_SIZE
-		face.material_override = Blocks.keep("sign " + sells[i], _sign_paint.bind(sells[i]))
+		face.material_override = Blocks.keep("sign %s %s" % [sells[i], sells[i] in one.says[1]], _sign_paint.bind(sells[i], sells[i] in one.says[1]))
 		# A quad faces +z. The road's the other way.
 		face.rotation.y = PI
 		face.position = Vector3(((sells.size() - 1) / 2.0 - i) * 0.6, 1.45, -0.13)
@@ -186,9 +501,26 @@ func _paint_sign(one: Dictionary) -> void:
 		one.faces.append(face)
 
 
-static func _sign_paint(item: String) -> StandardMaterial3D:
+static func _sign_paint(item: String, is_gone: bool) -> StandardMaterial3D:
+	return _flat(Icons.struck(item) if is_gone else Icons.texture(item))
+
+
+# w is the writing and everything else is the plate.
+static func _plate_paint(plate: Dictionary) -> StandardMaterial3D:
+	var rows: Array = plate.rows
+	var image := Image.create_empty(rows[0].length() + 4, rows.size() + 4, false, Image.FORMAT_RGBA8)
+	image.fill(plate.edge)
+	image.fill_rect(Rect2i(Vector2i.ONE, image.get_size() - Vector2i.ONE * 2), plate.color)
+	for y in rows.size():
+		for x in rows[y].length():
+			if rows[y][x] == "w":
+				image.set_pixel(x + 2, y + 2, Paint.CHINA)
+	return _flat(ImageTexture.create_from_image(image))
+
+
+static func _flat(picture: Texture2D) -> StandardMaterial3D:
 	var out := StandardMaterial3D.new()
-	out.albedo_texture = Icons.texture(item)
+	out.albedo_texture = picture
 	out.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	out.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

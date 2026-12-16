@@ -1,0 +1,510 @@
+class_name Radios
+extends Node
+
+# The radios this PC hears. Each frame step lists the radios on the land, works out how loud each is where I stand, picks
+# which stations to stream, starts and stops their streams, and moves each stream's sound into the players of the radios
+# tuned to it. Every radio plays through the Radio bus, which makes it sound like a small speaker.
+#
+# Each StationStream started is kept here until its thread is joined: a stream whose thread is still running mustn't
+# be let go of. A stopped stream waits in _ending until it has finished, and is joined in step, or at once in stop_all.
+
+const BUS := "Radio"
+# Seconds a station has to be wanted before its stream starts, so turning the dial past stations opens nothing.
+const WANTED_FOR := 1.0
+# Seconds of sound a player holds ahead of what it's playing.
+const FILL_AHEAD := 0.5
+# The static: as loud as the radio would be, times this, and how it's made.
+const STATIC_LOUD := 0.12
+const STATIC_RATE := 22050
+const STATIC_SECONDS := 1.5
+# Seconds a radio on Game music may be apart from the music behind before it's put back in step, and how often at most
+# (msec). A radio's player only starts on the next physics step, so a slow frame can leave it a little behind.
+const IN_STEP := 0.04
+const STEP_AGAIN_MSEC := 1000
+# Further apart than this is a loop point, where one has jumped back to the loop offset a moment before the other: it is
+# left to wrap by itself.
+const AT_THE_LOOP := 1.0
+# The small speaker: bass and treble cut, a little soft distortion, a squeeze, and a ceiling. Tuned by ear.
+const HIGH_PASS_HZ := 300.0
+const LOW_PASS_HZ := 4000.0
+const DRIVE := 0.25
+const SQUEEZE_DB := -16.0
+const SQUEEZE_RATIO := 4.0
+const CEILING_DB := -21.0
+
+# The static's sound, made once.
+static var _hiss: AudioStreamWAV = null
+
+# Makes a station's stream from its key. Tests give fake sources here, so nothing goes on the network.
+var make_stream: Callable = func(key: String) -> StationStream: return StationStream.new(RadioSources.for_station(key))
+# Where a place is on the screen, for left and right. Main says.
+var on_screen := Callable()
+# My Radio slider, and the music that fades down while a radio is loud and plays on radios tuned to Game music.
+var volume: RadioVolume
+var music: Music
+
+# Station key -> {"stream": StationStream, "idle": seconds since nothing chose it, 0 while chosen}.
+var _live := {}
+# Stopped and not yet joined.
+var _ending: Array[StationStream] = []
+# Station key -> seconds it has been wanted without a stream yet.
+var _waits := {}
+# The stations chosen this frame, loudest first.
+var _wanted: Array = []
+# Build id -> Heard, for each radio that's on and loud enough to hear.
+var _players := {}
+var _duck := 1.0
+
+
+# One radio being heard: its station, its player and static, and where it reads its stream.
+class Heard:
+	var key := ""
+	var sound: AudioStreamPlayer2D
+	var crackle: AudioStreamPlayer2D
+	var stream: StationStream = null
+	var reader := 0
+	var rate := 0
+	var playback: AudioStreamGeneratorPlayback = null
+	var track: AudioStream = null
+	# Until when (Time.get_ticks_msec()) the player still has the station's own sound to play.
+	var sounding_until := 0
+	# When (Time.get_ticks_msec()) Game music was last started or put back in step.
+	var stepped_at := 0
+
+
+func _init(with_music: Music = null, radio_volume: RadioVolume = null) -> void:
+	music = with_music
+	volume = radio_volume if radio_volume != null else RadioVolume.new()
+	add_child(volume)
+
+
+func _enter_tree() -> void:
+	make_bus()
+
+
+# Every thread is stopped and joined before this goes.
+func _exit_tree() -> void:
+	stop_all()
+
+
+# The Radio bus, made once, sending to Master. Its gain is fixed so a radio up close stays below the bell.
+static func make_bus() -> void:
+	var bus := AudioServer.get_bus_index(BUS)
+	if bus < 0:
+		AudioServer.add_bus()
+		bus = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bus, BUS)
+		var low_cut := AudioEffectHighPassFilter.new()
+		low_cut.cutoff_hz = HIGH_PASS_HZ
+		var high_cut := AudioEffectLowPassFilter.new()
+		high_cut.cutoff_hz = LOW_PASS_HZ
+		var drive := AudioEffectDistortion.new()
+		drive.mode = AudioEffectDistortion.MODE_ATAN
+		drive.drive = DRIVE
+		var squeeze := AudioEffectCompressor.new()
+		squeeze.threshold = SQUEEZE_DB
+		squeeze.ratio = SQUEEZE_RATIO
+		var ceiling := AudioEffectHardLimiter.new()
+		ceiling.ceiling_db = CEILING_DB
+		for effect: AudioEffect in [low_cut, high_cut, drive, squeeze, ceiling]:
+			AudioServer.add_bus_effect(bus, effect)
+	AudioServer.set_bus_send(bus, "Master")
+	AudioServer.set_bus_volume_db(bus, RadioDial.BUS_DB)
+
+
+# 1 within LOUDEST_WITHIN tiles, nothing from HEARD_WITHIN on, and smooth between.
+static func loudness(far: float) -> float:
+	return 1.0 - smoothstep(RadioDial.LOUDEST_WITHIN, RadioDial.HEARD_WITHIN, far)
+
+
+# The live stations to stream, loudest first, at most MOST_STREAMS. heard is [{"id", "station", "loud"}], playing the
+# stations streaming now (not lingering). A station counts as loud as its loudest radio. Game music and radios at 0
+# never count. One already playing keeps its place unless another is louder by more than KEEPS_BY.
+static func choose(heard: Array, playing: Array) -> Array:
+	var loudest := {}
+	for one: Dictionary in heard:
+		var key: String = one.station
+		var loud: float = one.loud
+		if key == "game" or loud <= 0.0:
+			continue
+		var before: float = loudest.get(key, 0.0)
+		loudest[key] = maxf(before, loud)
+	var held := {}
+	for key: String in loudest:
+		var loud: float = loudest[key]
+		held[key] = loud * RadioDial.KEEPS_BY if key in playing else loud
+	var keys: Array = loudest.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool:
+		var first: float = held[a]
+		var second: float = held[b]
+		if first != second:
+			return first > second
+		if (a in playing) != (b in playing):
+			return a in playing
+		return a < b)
+	var out := keys.slice(0, RadioDial.MOST_STREAMS)
+	out.sort_custom(func(a: String, b: String) -> bool:
+		var first: float = loudest[a]
+		var second: float = loudest[b]
+		return first > second if first != second else a < b)
+	return out
+
+
+func step(seconds: float, ears: Vector2) -> void:
+	_join_finished()
+	var heard := _heard(ears)
+	_wanted = choose(heard, _playing())
+	_keep_streams(seconds)
+	_duck = maxf(1.0 - _keep_players(heard), RadioDial.DUCK_LEAST)
+	if music != null:
+		music.duck = _duck
+
+
+# Sets every stream's stop flag, then joins them all. Nothing plays after.
+func stop_all() -> void:
+	for key: String in _live.keys():
+		_stop(key)
+	for id: int in _players.keys():
+		_drop(id)
+	for stream in _ending:
+		stream.join()
+	_ending.clear()
+	_waits.clear()
+	_wanted = []
+	_duck = 1.0
+	# At quit the music may already be gone.
+	if is_instance_valid(music):
+		music.duck = 1.0
+
+
+# How much the background music is let down to: 1 minus the loudest radio heard, never below DUCK_LEAST. A radio that
+# only crackles counts as loud as its static. The music eases towards this.
+func duck() -> float:
+	return _duck
+
+
+# Nothing streaming, waiting, playing or left to join, so stop_all has nothing to do.
+func is_quiet() -> bool:
+	return _live.is_empty() and _ending.is_empty() and _players.is_empty() and _waits.is_empty()
+
+
+# "off", "tuning", "playing", "no_signal" (the station isn't answering and the sound has run out), or "static" (on,
+# but two louder stations have this PC's streams, so it plays soft static until it's one of the two loudest).
+func status_of(id: int) -> String:
+	var builds: Dictionary = Session.state.get("builds", {})
+	var build: Dictionary = builds.get(id, {})
+	if not _is_radio(build):
+		return "off"
+	var tune := RadioDial.fields(build)
+	var is_on: bool = tune.is_on
+	var key: String = tune.station
+	if not is_on:
+		return "off"
+	if key == "game":
+		return "playing"
+	if key in _wanted and _live.has(key):
+		var stream: StationStream = _live[key].stream
+		var radio: Heard = _players.get(id)
+		return _status(radio) if radio != null and radio.stream == stream else stream.status()
+	return "tuning" if key in _wanted else "static"
+
+
+# The stations streaming now, lingering ones too. For tests.
+func streams() -> Array:
+	var out := _live.keys()
+	out.sort()
+	return out
+
+
+# The radios with a player. For tests.
+func heard() -> Array:
+	var out := _players.keys()
+	out.sort()
+	return out
+
+
+# The station whose stream this radio's player reads, or "". For tests.
+func listening(id: int) -> String:
+	var radio: Heard = _players.get(id)
+	if radio == null or radio.stream == null:
+		return ""
+	for key: String in _live:
+		if _live[key].stream == radio.stream:
+			return key
+	return ""
+
+
+# The stations chosen in the last step. For tests.
+func wanted() -> Array:
+	return _wanted.duplicate()
+
+
+# Streams stopped and not yet joined. For tests.
+func ending() -> int:
+	return _ending.size()
+
+
+static func _is_radio(build: Dictionary) -> bool:
+	var left: int = build.get("left", 0)
+	return build.get("what", "") == "wireless" and left <= 0
+
+
+# Every radio that's on and loud enough to hear: {"id", "station", "loud", "at"}.
+func _heard(ears: Vector2) -> Array:
+	var out := []
+	var personal := volume.level()
+	var builds: Dictionary = Session.state.get("builds", {})
+	for id: int in builds:
+		var build: Dictionary = builds[id]
+		if not _is_radio(build):
+			continue
+		var tune := RadioDial.fields(build)
+		var is_on: bool = tune.is_on
+		var knob: int = tune.volume
+		var at := Plot.middle_of(build)
+		var loud := loudness(ears.distance_to(at)) * knob / float(RadioDial.MOST_VOLUME) * personal
+		if is_on and loud > 0.0:
+			out.append({"id": id, "station": tune.station, "loud": loud, "at": at})
+	return out
+
+
+func _playing() -> Array:
+	return _live.keys().filter(func(key: String) -> bool: return _live[key].idle == 0.0)
+
+
+func _keep_streams(seconds: float) -> void:
+	for key: String in _waits.keys():
+		if not key in _wanted:
+			_waits.erase(key)
+	for key: String in _live.keys():
+		var one: Dictionary = _live[key]
+		if key in _wanted:
+			one.idle = 0.0
+			continue
+		var idle: float = one.idle
+		one.idle = idle + seconds
+		if idle + seconds >= RadioDial.LINGER:
+			_stop(key)
+	for key: String in _wanted:
+		if _live.has(key):
+			continue
+		var waited: float = _waits.get(key, 0.0)
+		_waits[key] = waited + seconds
+		if waited + seconds >= WANTED_FOR:
+			_start(key)
+
+
+# Never more than MOST_STREAMS + 1 at once: the one that has lingered longest makes way.
+func _start(key: String) -> void:
+	while _live.size() >= RadioDial.MOST_STREAMS + 1:
+		var oldest := ""
+		var longest := 0.0
+		for other: String in _live:
+			var idle: float = _live[other].idle
+			if idle > longest:
+				oldest = other
+				longest = idle
+		if oldest == "":
+			break
+		_stop(oldest)
+	var stream: StationStream = make_stream.call(key)
+	stream.start()
+	_live[key] = {"stream": stream, "idle": 0.0}
+	_waits.erase(key)
+
+
+func _stop(key: String) -> void:
+	var stream: StationStream = _live[key].stream
+	_live.erase(key)
+	stream.stop()
+	_ending.append(stream)
+	for radio: Heard in _players.values():
+		if radio.stream == stream:
+			_detach(radio)
+
+
+func _join_finished() -> void:
+	for stream in _ending.duplicate():
+		if stream.is_finished():
+			stream.join()
+			_ending.erase(stream)
+
+
+# Gives how loud the loudest of them sounds: a radio that only crackles counts as loud as its static.
+func _keep_players(heard: Array) -> float:
+	var here := {}
+	for one: Dictionary in heard:
+		here[one.id] = one
+	for id: int in _players.keys():
+		if not here.has(id):
+			_drop(id)
+	var loudest := 0.0
+	for one: Dictionary in heard:
+		var id: int = one.id
+		var key: String = one.station
+		var loud: float = one.loud
+		var at: Vector2 = one.at
+		if not _players.has(id):
+			_players[id] = _new_heard()
+		var radio: Heard = _players[id]
+		if radio.key != key:
+			_detach(radio)
+			radio.key = key
+		var crackles := false
+		if key == "game":
+			_play_track(radio)
+		elif key in _wanted and _live.has(key):
+			var stream: StationStream = _live[key].stream
+			if radio.stream != stream:
+				_detach(radio)
+				radio.stream = stream
+				radio.reader = stream.add_reader()
+			_fill(radio)
+			crackles = _status(radio) in ["tuning", "no_signal"]
+		else:
+			# Waiting a moment before streaming, or held back by two louder stations: soft static.
+			_detach(radio)
+			crackles = true
+		_place(radio.sound, at)
+		_place(radio.crackle, at)
+		radio.sound.volume_db = Volume.to_db(loud)
+		radio.crackle.volume_db = Volume.to_db(loud * STATIC_LOUD)
+		if crackles and not radio.crackle.playing:
+			radio.crackle.play(randf() * STATIC_SECONDS)
+		elif not crackles and radio.crackle.playing:
+			radio.crackle.stop()
+		var sounds := loud * STATIC_LOUD if crackles else loud if radio.sound.stream != null else 0.0
+		loudest = maxf(loudest, sounds)
+	return loudest
+
+
+# The stream's own word, except that "no_signal" waits until what the player holds has run out.
+func _status(radio: Heard) -> String:
+	var now := radio.stream.status()
+	return "playing" if now == "no_signal" and Time.get_ticks_msec() < radio.sounding_until else now
+
+
+# Tops the player up to FILL_AHEAD seconds from the stream. A player is made afresh whenever the stream's rate changes.
+func _fill(radio: Heard) -> void:
+	var rate := radio.stream.rate()
+	if rate <= 0:
+		return
+	if rate != radio.rate:
+		var generator := AudioStreamGenerator.new()
+		generator.mix_rate = rate
+		generator.buffer_length = FILL_AHEAD
+		radio.sound.stream = generator
+		radio.sound.play()
+		radio.playback = radio.sound.get_stream_playback() as AudioStreamGeneratorPlayback
+		radio.rate = rate
+	if radio.playback == null:
+		return
+	var room := radio.playback.get_frames_available()
+	if room <= 0:
+		return
+	var sound := radio.stream.pull(radio.reader, room)
+	radio.playback.push_buffer(sound)
+	# What hasn't come yet is silence at the end.
+	var real := sound.size() - sound.count(Vector2.ZERO)
+	if real > 0:
+		var held := maxi(int(FILL_AHEAD * rate) - room, 0)
+		radio.sounding_until = Time.get_ticks_msec() + int(1000.0 * (held + real) / rate)
+
+
+# Game music: the track the time of day calls for, at the same place as the music playing behind, so the two are heard
+# as one. Quiet while the music rests between plays.
+func _play_track(radio: Heard) -> void:
+	var track: AudioStream = music.current_stream() if music != null else null
+	var at: float = music.current_position() if music != null else -1.0
+	if track != radio.track:
+		radio.track = track
+		radio.sound.stream = track
+	if track == null:
+		return
+	var now := Time.get_ticks_msec()
+	if at < 0.0:
+		radio.sound.stop()
+	elif not radio.sound.playing:
+		radio.sound.play(at)
+		radio.stepped_at = now
+	else:
+		var apart := absf(radio.sound.get_playback_position() - at)
+		if apart > IN_STEP and apart < AT_THE_LOOP and now - radio.stepped_at >= STEP_AGAIN_MSEC:
+			radio.sound.play(at)
+			radio.stepped_at = now
+
+
+# Lets go of the stream or track, and goes quiet.
+func _detach(radio: Heard) -> void:
+	if radio.stream == null and radio.track == null and radio.sound.stream == null:
+		return
+	if radio.stream != null:
+		radio.stream.drop_reader(radio.reader)
+	radio.stream = null
+	radio.reader = 0
+	radio.rate = 0
+	radio.playback = null
+	radio.track = null
+	radio.sounding_until = 0
+	radio.sound.stop()
+	radio.sound.stream = null
+
+
+func _drop(id: int) -> void:
+	var radio: Heard = _players[id]
+	_detach(radio)
+	radio.sound.queue_free()
+	radio.crackle.queue_free()
+	_players.erase(id)
+
+
+func _new_heard() -> Heard:
+	var radio := Heard.new()
+	radio.sound = _player()
+	radio.crackle = _player()
+	radio.crackle.stream = _static()
+	return radio
+
+
+func _player() -> AudioStreamPlayer2D:
+	var out := AudioStreamPlayer2D.new()
+	out.bus = BUS
+	out.max_distance = 100000.0
+	out.attenuation = 0.0
+	out.panning_strength = 0.7
+	add_child(out)
+	return out
+
+
+# Left or right, as Sounds places things.
+func _place(player: AudioStreamPlayer2D, at: Vector2) -> void:
+	var middle := get_viewport().get_visible_rect().size / 2.0
+	var spot: Vector2 = on_screen.call(Vector3(at.x, 0.0, at.y)) if on_screen.is_valid() else middle
+	player.position = Vector2(clampf(spot.x, -middle.x, middle.x * 3.0), middle.y)
+
+
+# Soft hiss that swells and fades, with the odd crackle, going round and round.
+static func _static() -> AudioStreamWAV:
+	if _hiss != null:
+		return _hiss
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 1949
+	var frames := int(STATIC_SECONDS * STATIC_RATE)
+	var data := PackedByteArray()
+	data.resize(frames * 2)
+	var soft := 0.0
+	for i in frames:
+		soft = lerpf(soft, luck.randf_range(-1.0, 1.0), 0.35)
+		# Three whole swells to a loop, so it goes round without a seam.
+		var swell := 0.75 + 0.25 * sin(TAU * 3.0 * i / frames)
+		var pop := luck.randf_range(-1.0, 1.0) if luck.randf() < 0.0004 else 0.0
+		data.encode_s16(i * 2, int(clampf(soft * 0.5 * swell + pop * 0.6, -1.0, 1.0) * 32767.0))
+	_hiss = AudioStreamWAV.new()
+	_hiss.format = AudioStreamWAV.FORMAT_16_BITS
+	_hiss.mix_rate = STATIC_RATE
+	_hiss.stereo = false
+	_hiss.data = data
+	_hiss.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	_hiss.loop_begin = 0
+	_hiss.loop_end = frames
+	return _hiss

@@ -4,18 +4,18 @@ extends RefCounted
 # Everything said about connecting: what went wrong and what to try, and what to send friends.
 
 const PORT_IN_USE := "This PC can't host yet. Another copy of the game is probably still open. Close it, then try again. If that doesn't help, restart the PC."
-const NOT_OPEN := "Friends can't join yet. Another copy of the game is probably still open on this PC. Close it and they can."
+const NOT_OPEN := "Friends can't join yet. Another copy of the game is probably still open on this PC. Close it and friends can."
 const OPEN_NOW := "Friends can join now."
 const BAD_WAY_IN := "That doesn't look like a join code or an IP address. Ask the host to press Copy and send it to you."
 const NO_WAY_IN := "Paste the join code the host gave you first."
-const ASK_PASSWORD := "What's the host's password? It's on their Invite friends page, under the IP address."
+const ASK_PASSWORD := "What's the host's password? It's on the host's Invite friends page, under the IP address."
 const SHORT_PASSWORD := "Use at least %d letters or numbers." % Door.SHORTEST
 const PASSWORD_IS_FOR := "The password is for joining by IP address. If you change it, old join codes stop working too."
 const PASSWORD_CHANGED := "Done. Old join codes don't work any more, so send the new one."
 const PRESS_CHANGE := "Press Change to use this password."
 const BAD_PORT := "The port has to be a number from %d to %d. Leave it empty for the usual one, %d." % [PcAddresses.LOWEST_PORT, PcAddresses.HIGHEST_PORT, Session.PORT]
 const NO_NAME := "Type your name first, so the others know who you are."
-const LOST_HOST := "Lost the connection to the host. Wait a few seconds, then press Try again. If their game closed, ask them to press Load and carry on first."
+const LOST_HOST := "Lost the connection to the host. Wait a few seconds, then press Try again. If the host's game closed, ask the host to press Load and carry on first."
 const HOST_FINISHED := "The host has closed the game. Thanks for playing!"
 # Once the router has answered, while playing.
 const CAN_JOIN := "Friends can join. Press Esc, then Invite friends."
@@ -51,13 +51,13 @@ static func advice(why: String, way_in: String) -> String:
 	var is_code := not JoinCode.read(way_in).is_empty()
 	match why:
 		Session.CANT_REACH:
-			return "Can't reach %s. Check %s, and that the host is playing. Ask them to press Esc, then Invite friends, and see whether their router's letting friends in. If it is and nobody can join, ask them to %s. In the same house, use the other code it shows." % ["them" if is_code else way_in, "it's their newest code" if is_code else "the address", FIREWALL_HELP]
+			return "Can't reach %s. Check %s, and that the host is playing. Ask the host to press Esc, then Invite friends, and see whether the host's router is letting friends in. If it is and nobody can join, ask the host to %s. In the same house, use the other code it shows." % ["the host" if is_code else way_in, "it's the host's newest code" if is_code else "the address", FIREWALL_HELP]
 		Session.OLD_VERSION:
-			return "You and the host have different versions. Ask the host for the zip they're using, unzip it, and open that one instead."
+			return "You and the host have different versions. Ask the host for the zip the host is using, unzip it, and open that one instead."
 		Session.FULL:
 			return "There's no room, because ten is the most. Once someone leaves, press Try again."
 		Session.WRONG:
-			return "That join code doesn't work any more. Ask the host for their new one." if is_code else "That isn't the host's password. Check it with them, or ask for a join code instead."
+			return "That join code doesn't work any more. Ask the host for a new one." if is_code else "That isn't the host's password. Check it with the host, or ask for a join code instead."
 		Session.TOO_MANY:
 			return "Too many wrong tries. Wait a minute, then press Try again."
 		Session.SAME_PC:

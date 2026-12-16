@@ -34,5 +34,15 @@ The Glass House Mountains are on the Country of the Jinibara and Kabi Kabi peopl
 
 ## Rights
 
-All rights reserved for now. You're welcome to play it and read the code, but please ask before using any of it. Godot has its
-own license, in `GODOT-LICENSE.txt` with each release.
+All rights reserved for now, apart from the two files under `view/radio/` that carry a Mozilla Public License 2.0 notice
+(`aac.gd` and `aac_tables.gd`), which stay under that license. You're welcome to play it and read the code, but please ask
+before using any of the rest. Godot has its own license, in `GODOT-LICENSE.txt` with each release.
+
+## Credits
+
+The radio's AAC decoder is ported to GDScript from the AAC decoder in [Symphonia](https://github.com/pdeljanov/Symphonia),
+by The Project Symphonia Developers, with code first written for the NihAV project by Kostya Shishkov. It is under the Mozilla
+Public License 2.0, at https://mozilla.org/MPL/2.0/. Its source is in this repo, in `view/radio/`.
+
+The radio plays Triple J, Double J, Triple J Unearthed, ABC Classic, ABC Classic 2, ABC Jazz and ABC Country, SBS Chill and
+SBS PopAsia, and 104.9 Sunshine FM, over the internet. Those streams belong to the stations, not to Dusk One.

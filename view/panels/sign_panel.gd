@@ -1,27 +1,57 @@
 class_name SignPanel
 extends ChunkyPanel
 
-# Choosing what the road sign says. Each thing shows its price and how many are in storage near enough to sell.
+# Choosing what the road sign says, and how many of each thing drivers have to leave for us. Each shows its price and how
+# many are in storage near enough to sell.
 
 signal closed
 
-const WIDTH := 400.0
-const ABOUT := "Pick up to three. Drivers only stop for what's on the sign and in storage near it."
+const WIDTH := 540.0
+const ABOUT := "Pick up to three. Drivers only stop for what's on the sign and in storage near it. Drivers never take what you keep, which is the same at every sign."
 
 var id: int
 var _rows := {}
+var _list: ChunkyScroll
+var _keeps := {}
+# Whether we're open, at the top right.
+var _open := Chunky.label("")
+var _switch := ChunkyButton.new([])
+var _rest := ChunkyButton.new([])
+var _rest_words := Chunky.label("")
 
 
 func _init(build_id: int) -> void:
 	id = build_id
 	var list := Chunky.stack([], 6)
+	_list = ChunkyScroll.new(list)
 	for item in Things.GOODS:
 		_rows[item] = GoodsRow.new(item, _toggle.bind(item))
-		list.add_child(_rows[item])
-	var close := ChunkyButton.new([{"words": "Done"}, {"key": "F"}], func(): closed.emit())
+		_keeps[item] = KeepBox.new()
+		_keeps[item].changed.connect(func(many): Session.ask("keep", {"id": id, "item": item, "many": many}))
+		var words := Chunky.label("Keep")
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		list.add_child(Chunky.row([_rows[item], words, _keeps[item]], 8))
+	var close := ChunkyButton.new([{"words": "Done"}, {"key": "E"}], func(): closed.emit())
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
-	super([Chunky.label("What are we selling?", Chunky.TITLE), Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), list, close])
+	_switch.pressed.connect(func(): Session.ask("open_up", {"id": id, "is_closed": not Session.state.is_closed}))
+	_rest.pressed.connect(func(): Session.ask("rest_board", {"id": id, "is_up": not Session.state.builds[id].get("rests", false)}))
+	_rest_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rest_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var title := Chunky.label("What are we selling?", Chunky.TITLE)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_open.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	super([Chunky.row([title, _open, _switch], 10), Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), _list, Chunky.row([_rest_words, _rest], 10), close])
 	refresh()
+
+
+func _ready() -> void:
+	get_window().size_changed.connect(_fit)
+	_fit.call_deferred()
+
+
+# There's more to sell than fits in a small window.
+func _fit() -> void:
+	_list.at_most = maxf(get_viewport_rect().size.y - Hud.MARGIN * 2.0 - (get_combined_minimum_size().y - _list.get_combined_minimum_size().y), 100.0)
 
 
 # Someone may have just taken it down.
@@ -29,10 +59,17 @@ func refresh() -> void:
 	if not Session.state.builds.has(id):
 		return
 	var state := Session.state
-	var near := Homestead.storage_near(state, Plot.middle(Plot.area(state.builds[id])), Homestead.SELLS_WITHIN)
+	_open.text = "We're closed" if state.is_closed else "We're open"
+	var rests: bool = state.builds[id].get("rests", false)
+	_rest_words.text = ("REST AREA is up. It shows while there's a free seat somewhere nice." if state.get("rest_open", false) else "REST AREA is up, but nobody's stopping. Make somewhere nice to sit.") if rests else "Hang a REST AREA board, and drivers stop to sit by your fire."
+	_rest.parts = [{"words": "Take it down" if rests else "Hang it up"}]
+	_switch.parts = [{"words": "Open up" if state.is_closed else "Close up"}]
+	_switch.is_main = state.is_closed
 	for item in _rows:
-		var stock: int = near.reduce(func(sum, one): return sum + Bag.count(state.builds[one].slots, item), 0)
-		_rows[item].stock = stock
+		_rows[item].stock = Homestead.stock_near(state, state.builds[id], item)
+		_rows[item].is_private = Homestead.stock_near(state, state.builds[id], item, true) > 0
+		_rows[item].kept = state.keeps.get(item, 0)
+		_keeps[item].show_many(_rows[item].kept)
 		_rows[item].is_on = item in state.builds[id].sells
 		_rows[item].queue_redraw()
 

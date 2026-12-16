@@ -3,15 +3,26 @@ extends Control
 
 # Everything around playing: the title screen, what comes after it, the card each morning, the Esc menu, notices and news.
 
+const RENAME := "What do you want to call it?"
+const DELETE := "Delete %s? It's on day %d with $%d. Once it's gone you can't get it back."
+const CANT_KEEP := "This carries on from an earlier morning, which writes over the save that can't be opened. There has to be a copy of that one first, and it couldn't be made. Is the disk full?"
+const CANT_RENAME := "That couldn't be saved. The disk might be full."
+const CANT_DELETE := "Some of it is still there. Try again in a moment."
 const STRUGGLING := "Connection's struggling."
 const NOT_KEPT := "The game can't save on this PC. Check the disk isn't full. It'll keep trying."
 const HURRYING := "%s asleep, so the night's going faster."
+const EARLY_NIGHT := "%s turned in early. Once everyone here is asleep, the rest of the day goes by fast."
 const KEPT_AGAIN := "Saving's working again."
 # For a line that stays up as long as it's said again.
 const A_MOMENT := 0.3
 const SOON := 8.0
 const OPEN_AGAIN_SECONDS := 5.0
 
+# My first minute on new land, or null once it's over.
+var arrival: Arrival = null
+# Off for tests that can't wait.
+var arrives := true
+var _is_new := false
 var notice := Notice.new()
 var news := News.new()
 # "title", "opening", "morning" or "", and what it's made of.
@@ -23,6 +34,8 @@ var router: Router = null
 
 var _main: Main
 var _music: Music
+var _sounds: Sounds
+var _radio: RadioVolume
 var _menu: EscMenu = null
 var _way := Opening.COOP
 # What I joined with, a tidy code or address, and the password for an address.
@@ -32,12 +45,16 @@ var _asked_look := {}
 var _is_kept := true
 # Only while friends are expected and can't get in yet.
 var _is_stuck := false
+# How many were asleep early last frame, so the notice comes once each time someone more turns in.
+var _early_asleep := 0
 var _until_open := 0.0
 
 
-func _init(main: Main, music: Music) -> void:
+func _init(main: Main, music: Music, sounds: Sounds, radio: RadioVolume) -> void:
 	_main = main
 	_music = music
+	_sounds = sounds
+	_radio = radio
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(news)
@@ -67,6 +84,7 @@ func open_way(way := _way) -> void:
 
 func _leave_for(wanted: String) -> void:
 	close_menu()
+	_stop_arriving()
 	Session.leave()
 	news.clear()
 	_main.empty()
@@ -85,7 +103,9 @@ func press_esc() -> void:
 	elif showing == "morning":
 		_swap("")
 	elif Session.is_in() and not notice.visible:
-		_menu = EscMenu.new(_music, router)
+		# Before the menu asks whether it's paused.
+		Session.wants_pause = true
+		_menu = EscMenu.new(_music, _sounds, _radio, _main.ui, router)
 		_menu.closed.connect(close_menu)
 		_menu.left.connect(open)
 		add_child(_menu)
@@ -120,12 +140,15 @@ func _make(wanted: String) -> Control:
 		"title":
 			var title := TitleScreen.new(_main.title, not Session.saves().is_empty() or Session.skipped > 0)
 			title.chosen.connect(open_way)
+			title.exit_pressed.connect(_main.close_game)
 			return title
 		"opening":
 			var out := Opening.new(_main.stage, _way, Remembered.read(Session.folder), Session.saves(), Session.skipped)
 			out.host_pressed.connect(func(): _host({}))
 			out.join_pressed.connect(_join_typed_address)
 			out.carry_on_pressed.connect(_host)
+			out.rename_pressed.connect(_rename)
+			out.delete_pressed.connect(_delete)
 			out.back_pressed.connect(_back_to_title)
 			return out
 		"morning":
@@ -148,13 +171,22 @@ func _process(delta: float) -> void:
 				_is_stuck = false
 				news.say(ConnectWords.OPEN_NOW, SOON)
 	if Session.is_struggling():
-		news.say(STRUGGLING, A_MOMENT)
+		news.say(STRUGGLING, A_MOMENT, News.ERROR)
 	if not _is_kept and Session.is_in():
-		news.say(NOT_KEPT, A_MOMENT)
-	if Session.is_in() and Homestead.is_hurrying(Session.state) and not Session.state.people[Session.me].asleep:
+		news.say(NOT_KEPT, A_MOMENT, News.ERROR)
+	if Session.is_in() and not Session.state.people[Session.me].asleep:
 		var asleep: Array = Session.people_here().filter(func(name): return Session.state.people[name].asleep)
-		news.say(HURRYING % ("%s's" % asleep[0] if asleep.size() == 1 else "%d of you are" % asleep.size()), A_MOMENT)
-	news.beside = _main.hud.corner().end.x if Session.is_in() else 0.0
+		if Homestead.is_hurrying(Session.state):
+			news.say(HURRYING % ("%s's" % asleep[0] if asleep.size() == 1 else "%d of you are" % asleep.size()), A_MOMENT)
+		var early: int = asleep.size() if Session.state.hour < Day.CAN_SLEEP_FROM else 0
+		if early > _early_asleep and not Homestead.is_hurrying(Session.state):
+			news.say(EARLY_NIGHT % ("%s has" % asleep[0] if early == 1 else "%d of you have" % early))
+		_early_asleep = early
+	news.over = _main.hud.top_of_bar() if Session.is_in() and _main.hud.is_visible_in_tree() else size.y - News.MARGIN
+	if _main.talk != null:
+		news.over = _main.talk.top_of_board()
+	# Not over the phone's Close button.
+	news.beside = _main.panel.get_global_rect().end.x - news.get_global_rect().position.x if _main.panel is PhonePanel else 0.0
 	for card in [screen, _menu]:
 		if card is ChunkyPanel:
 			card.reset_size()
@@ -164,19 +196,52 @@ func _process(delta: float) -> void:
 # Hosting and joining.
 
 func _host(save: Dictionary) -> void:
-	if not _knows_who_i_am():
-		return
+	# Every save keeps its own me. What I typed and picked last is only for places I haven't been.
+	var look := Session.look_in(save) if not save.is_empty() else {}
+	if look.is_empty():
+		if not _knows_who_i_am():
+			return
+		look = (screen as Opening).look()
 	var wanted := PcAddresses.port_from((screen as Opening).port())
 	if wanted == 0:
 		notice.say(ConnectWords.BAD_PORT, {"OK": func(): pass})
 		return
 	port = wanted
+	if not Session.keep_unopened(save):
+		notice.say(CANT_KEEP, {"OK": func(): pass})
+		return
 	# Better to hear it now than after all the loading.
 	if save.is_empty() and _way == Opening.COOP and not Session.can_host(port):
 		notice.say(ConnectWords.PORT_IN_USE, {"OK": func(): pass})
 		return
 	_remember()
-	_main.load_land("Growing the bush" if save.is_empty() else "Going home", _start.bind((screen as Opening).look(), save))
+	_main.load_land("Growing the bush" if save.is_empty() else "Going home", _start.bind(look, save))
+
+
+func _rename(save: Dictionary) -> void:
+	notice.ask(RENAME, Session.name_of(save), Homestead.PLACE_LETTERS, {"Rename": func():
+		if Looks.tidy(notice.typed(), Homestead.PLACE_LETTERS) == "":
+			_rename(save)
+		elif Session.rename_save(save, notice.typed()):
+			_keep_typed()
+			_swap("opening")
+		else:
+			notice.say(CANT_RENAME, {"OK": func(): pass}), "Back": func(): pass})
+
+
+# Enter and Esc keep it.
+func _delete(save: Dictionary) -> void:
+	var name := Session.name_of(save)
+	var called := name if name != "" else "this save"
+	notice.say(DELETE % [called, save.state.day, save.state.money], {"Keep it": func(): pass, "Delete": func():
+		var is_gone := Session.delete_save(save)
+		_keep_typed()
+		if Session.saves().is_empty() and Session.skipped == 0:
+			open()
+		else:
+			_swap("opening")
+		if not is_gone:
+			notice.say(CANT_DELETE, {"OK": func(): pass})}, 0)
 
 
 func _start(look: Dictionary, save: Dictionary) -> void:
@@ -190,11 +255,18 @@ func _start(look: Dictionary, save: Dictionary) -> void:
 # False if this PC can't.
 func host(look: Dictionary, save := {}, is_open := true) -> bool:
 	_asked_look = look
+	_is_new = save.is_empty()
 	return Session.host(look, save, port, is_open) == OK
 
 
 # What I typed is still there if I only pressed the wrong button. A blank name or half an address doesn't replace a good one.
 func _back_to_title() -> void:
+	_keep_typed()
+	open()
+
+
+# What's in the boxes, for when the page is made again. Nothing that's empty or wrong.
+func _keep_typed() -> void:
 	var before := Remembered.read(Session.folder)
 	var look := (screen as Opening).look()
 	if look.name == "":
@@ -203,7 +275,6 @@ func _back_to_title() -> void:
 	var tidy := JoinCode.tidy(typed)
 	var typed_port := (screen as Opening).port().strip_edges()
 	Remembered.save(Session.folder, look, tidy if tidy != "" or typed == "" else before.address, before.password, typed_port if PcAddresses.port_from(typed_port) != 0 else before.port)
-	open()
 
 
 func _join_typed_address() -> void:
@@ -253,6 +324,12 @@ func _try_to_join() -> void:
 		_on_could_not_join(Session.CANT_REACH)
 
 
+# From what I came as. The color doesn't count, because that can be someone else's already.
+func _looks_different() -> bool:
+	var now: Dictionary = Session.state.people[Session.me].look
+	return Looks.clean(_asked_look).keys().any(func(field): return not field in ["name", "color"] and _asked_look.get(field, now[field]) != now[field])
+
+
 # Trying the same wrong thing again won't help.
 func _on_could_not_join(why: String) -> void:
 	var again := {"Try again": _try_to_join}
@@ -284,13 +361,40 @@ func _on_joined(_position: Vector2, _facing: float) -> void:
 	_swap("")
 	if Session.me != _asked_look.name:
 		news.say("You're %s here." % Session.me, SOON)
+	elif Session.is_in() and not Session.is_host() and _looks_different():
+		news.say("You look how you did last time you were here.", SOON)
 	var has_friends: bool = _way != Opening.COOP and Session.state.people.size() > 1
 	if Session.is_host() and has_friends and not Session.is_open():
-		news.say(ConnectWords.NOT_OPEN, SOON * 2.0)
+		news.say(ConnectWords.NOT_OPEN, SOON * 2.0, News.ERROR)
 		_is_stuck = true
 		_until_open = OPEN_AGAIN_SECONDS
 	if Session.is_open() and router != null:
 		news.say(ConnectWords.ASKING_ROUTER, SOON)
+	if not Session.is_host() and Session.state.place_name != "":
+		news.say("Welcome to %s" % Session.state.place_name)
+
+
+# Once the land's there, if nobody's named it yet. Whatever's news waits until it's over.
+func arrive() -> void:
+	if not arrives or not Session.is_host() or Session.state.place_name != "":
+		return
+	arrival = Arrival.new(_main.folks, _main.highway(), _main.sounds(), _is_new)
+	arrival.finished.connect(_stop_arriving)
+	add_child(arrival)
+	move_child(arrival, 0)
+	_main.folks.keys.take(arrival)
+	news.hide()
+	news.set_process(false)
+
+
+func _stop_arriving() -> void:
+	if arrival == null:
+		return
+	_main.folks.keys.give_back(arrival)
+	arrival.queue_free()
+	arrival = null
+	news.show()
+	news.set_process(true)
 
 
 func _on_changed(change: Dictionary) -> void:
@@ -299,13 +403,16 @@ func _on_changed(change: Dictionary) -> void:
 			_swap("morning")
 		"came":
 			if change.name != Session.me:
-				news.say("%s is here." % change.name)
+				news.say("%s is here." % change.name, News.SECONDS, News.CAME)
 		"went":
-			news.say("%s has gone." % change.name)
+			news.say("%s has gone." % change.name, News.SECONDS, News.WENT)
 			if router != null:
 				router.check_soon()
+		"called":
+			if not Session.is_host():
+				news.say("This place is called %s now." % change.name)
 		"no_way":
-			news.say("A driver can't get to your storage. Clear them a way in.")
+			news.say("A driver can't get to your storage. Clear its green side, or turn it around.", News.SECONDS, News.WARNING)
 
 
 # The Invite friends page says it all already.
@@ -315,7 +422,7 @@ func _on_router_changed() -> void:
 	if router.how == Router.OPEN and router.address != "":
 		news.say(ConnectWords.CAN_JOIN, SOON * 2.0)
 	elif router.how in [Router.CLOSED, Router.SHARED]:
-		news.say(ConnectWords.NOT_LET_IN, SOON * 2.0)
+		news.say(ConnectWords.NOT_LET_IN, SOON * 2.0, News.ERROR)
 
 
 func _on_keeping_changed(is_kept: bool) -> void:

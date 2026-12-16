@@ -94,7 +94,7 @@ func test_a_busy_dusk(t):
 		land.traffic.step(0.05)
 		most = maxi(most, land.traffic.vehicles.size())
 		if i % 400 == 0:
-			land._set_build(crate, {"slots": full.duplicate(true)})
+			land.set_build(crate, {"slots": full.duplicate(true)})
 		var parked := land.traffic.vehicles.filter(func(one): return one.doing == Traffic.PARKED)
 		for a in parked:
 			for b in parked:
@@ -123,7 +123,7 @@ func test_no_sign_jams_the_highway(t):
 		clear_land()
 		land.stand(SAM, Vector2(clampi(x, 3, 40) + 0.5, 5.5))
 		var crate := build(SAM, "crate", Vector2i(clampi(x, 3, 40), 3))
-		land._set_build(crate, {"slots": [{"item": "wood", "count": 9999}, {"item": "stone", "count": 9999}, null, null]})
+		land.set_build(crate, {"slots": [{"item": "wood", "count": 9999}, {"item": "stone", "count": 9999}, null, null]})
 		var sign: int = land.state.next_id
 		land.change({"do": "build", "id": sign, "build": {"what": "sign", "cell": Vector2i(x, 0), "turn": 0, "left": 0, "sells": ["wood", "stone"]}})
 		land.state.hour = 18.5
@@ -131,3 +131,53 @@ func test_no_sign_jams_the_highway(t):
 		drive(600.0)
 		land.take_changes()
 		t.ok(land.traffic.vehicles.size() < 40, "a sign at %d: %d vehicles on the road" % [x, land.traffic.vehicles.size()])
+
+
+func test_drivers_park_somewhere_nobody_is_standing(t):
+	open_up(["wood"], {"wood": 80})
+	land.stand(SAM, Vector2(21.0, -1.5))
+	var car := land.traffic.add(true, "car", ["wood"])
+	drive(12.0)
+	t.ok(car.doing >= Traffic.PULLING_IN and absf(car.spot - 21.0) > Traffic.LENGTHS.car / 2.0 + Walking.ELBOW, "parked at %s" % car.spot)
+	# With someone everywhere, they still stop.
+	land.traffic.clear()
+	for i in 22:
+		land.state.people["P%d" % i] = land.state.people[SAM].duplicate(true)
+		land.stand("P%d" % i, Vector2(i * 2.0 + 1.0, -1.5))
+	var other := land.traffic.add(true, "car", ["wood"])
+	drive(12.0)
+	t.ok(other.doing >= Traffic.PULLING_IN, "")
+
+
+func test_nobody_walks_through_a_vehicle(t):
+	start()
+	clear_land()
+	var blocked := land.in_the_way()
+	var parked := {"box": Box.of(Vector2(20.0, Plot.LAYBY), Vector2(3.0, Highway.WIDE), PI), "speed": 0.0}
+	for turn in 32:
+		var direction := Vector2.from_angle(turn * TAU / 32.0)
+		var spot := Vector2(20.0, -0.5) - direction * 3.0
+		spot.y = maxf(spot.y, -1.7)
+		if parked.box.far_from(spot) < Walking.ELBOW:
+			continue
+		for i in 120:
+			var was := spot
+			spot = Walking.round_vehicles(was, Walking.step(was, direction, 1.0 / 60.0, blocked), 1.0 / 60.0, [parked], blocked)
+			t.ok(parked.box.far_from(spot) >= Walking.ELBOW - 0.01, "walked in from %d to %s" % [turn, spot])
+			t.ok(was.distance_to(spot) < 0.15, "thrown from %s to %s" % [was, spot])
+
+
+func test_a_vehicle_pulling_in_nudges_people_aside(t):
+	start()
+	clear_land()
+	var blocked := land.in_the_way()
+	for speed in [1.0, 4.0, 8.0]:
+		var spot := Vector2(20.0, -1.7)
+		var x := 30.0
+		while x > 14.0:
+			x -= speed / 60.0
+			var was := spot
+			spot = Walking.round_vehicles(was, was, 1.0 / 60.0, [{"box": Box.of(Vector2(x, Plot.LAYBY), Vector2(3.0, Highway.WIDE), PI), "speed": speed}], blocked)
+			t.ok(Box.of(Vector2(x, Plot.LAYBY), Vector2(3.0, Highway.WIDE), PI).far_from(spot) > 0.0, "run over at %s" % speed)
+			t.ok(was.distance_to(spot) < 0.1, "gently")
+		t.ok(spot.y > -1.0 and spot.y < 0.2 and is_equal_approx(spot.x, 20.0), "ended up at %s" % spot)

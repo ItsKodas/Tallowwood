@@ -3,7 +3,7 @@ extends RefCounted
 
 # Letters for road signs, worked out from simple shapes so the same ones come in any size. Only the ones our signs use.
 
-const LETTERS := "ACDEHKLNOPSUW1-"
+const LETTERS := "ACDEHIKLNOPSTUWX1-"
 
 
 # One letter in a box, with lines this thick. All in small pixels.
@@ -64,6 +64,13 @@ static func _has_ink(letter: String, at: Vector2, size: Vector2, thick: float) -
 			return (is_top or is_middle or is_bottom or is_side) and _is_in_round(at, Rect2(Vector2.ZERO, size), thick * 1.25, 1.0)
 		"U":
 			return is_left and at.y < size.y / 2.0 or is_right and at.y < size.y / 2.0 or at.y >= size.y / 2.0 and _is_on_the_loop(at, size, thick, 1.0)
+		"T":
+			return is_top or absf(at.x - size.x / 2.0) < thick / 2.0
+		"I":
+			return absf(at.x - size.x / 2.0) < thick / 2.0 or (is_top or is_bottom) and absf(at.x - size.x / 2.0) < thick * 1.2
+		"X":
+			var slope := (size.x - thick) * at.y / size.y + thick / 2.0
+			return minf(absf(at.x - slope), absf(size.x - at.x - slope)) < thick * 0.6
 		"1":
 			return absf(at.x - size.x / 2.0) < thick / 2.0 or is_bottom or at.y < thick * 1.5 and at.x < size.x / 2.0 and at.x > size.x / 2.0 - thick * 1.5
 		"-":

@@ -7,6 +7,8 @@ extends Control
 signal host_pressed
 signal join_pressed
 signal carry_on_pressed(save: Dictionary)
+signal rename_pressed(save: Dictionary)
+signal delete_pressed(save: Dictionary)
 signal back_pressed
 
 const NEW := "new"
@@ -19,18 +21,19 @@ const WIDTH := 400.0
 const PORT_WIDTH := 120.0
 # In chunky pixels, from the right. That's clear of the music button in the corner.
 const MARGIN := 18
-# Latest first. There are never more than a handful that matter.
-const MOST_SAVES := 6
+# At once. There are buttons for the rest.
+const MOST_SAVES := 4
 
 var _stage: Stage
 var _name := LineEdit.new()
 var _address := LineEdit.new()
 var _port := LineEdit.new()
-# null for a saved game, where I'm whoever I was.
+# null for a saved game, where I'm whoever I was there.
 var _creator: Creator = null
 var _last_look: Dictionary
 # Everything there is to fill in and press, down the right.
 var _side: Control
+var _list: VBoxContainer
 var _build: PixelLabel
 var _host: ChunkyButton
 var _join: ChunkyButton
@@ -51,7 +54,6 @@ func _init(stage: Stage, way: String, last_time: Dictionary, saves: Array, skipp
 	_port.placeholder_text = str(Session.PORT)
 	_port.max_length = str(PcAddresses.HIGHEST_PORT).length()
 	if way == LOAD:
-		_stage.figure.wear(_last_look)
 		_side = _build_saves(saves, skipped)
 	else:
 		_creator = Creator.new(_stage.figure, _name, _last_look, _name.text == "", _build_join() if way == COOP else _build_start())
@@ -144,23 +146,49 @@ func _build_saves(saves: Array, skipped: int) -> Control:
 	if _name.text == "":
 		rows.append(Chunky.field(_name, WIDTH))
 	rows.append(Chunky.label("Carry on with", Chunky.TITLE))
-	var zone: int = Time.get_time_zone_from_system().bias
-	for save in saves.slice(0, MOST_SAVES):
-		var when := SavedWords.when(save.saved_at, Time.get_unix_time_from_system(), zone)
-		var button := ChunkyButton.new([{"words": "Day %d, $%d  (%s)" % [save.state.day, save.state.money, when]}], carry_on_pressed.emit.bind(save), save == saves[0])
-		button.tooltip_text = "With %s" % ", ".join(save.state.people.keys())
-		rows.append(button)
+	_list = Chunky.stack([], 8)
+	rows.append(_list)
+	_show_saves(saves, 0)
 	if skipped > 0:
 		rows.append(Chunky.paragraph("%d more can't be opened. They're damaged or from another version." % skipped, WIDTH, Brush.WORDS, Chunky.FAINT))
 	if not saves.is_empty():
 		rows.append(Chunky.paragraph("You host. Friends can join once you press Esc, then Invite friends.", WIDTH, Brush.WORDS, Chunky.FAINT))
-		rows.append(_port_row())
-	var back := ChunkyButton.new([{"words": "Back"}], back_pressed.emit)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	rows.append(back)
+	rows.append(_back() if saves.is_empty() else Chunky.row([_port_row(), _back()], 16))
 	var sign_picture := TitlePicture.new()
 	sign_picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	return Chunky.stack([sign_picture, ChunkyPanel.new(rows, 16.0)], 16)
+
+
+# Latest first, starting from this one.
+func _show_saves(saves: Array, from: int) -> void:
+	for row in _list.get_children():
+		_list.remove_child(row)
+		row.queue_free()
+	var zone: int = Time.get_time_zone_from_system().bias
+	_wear(saves[from] if from < saves.size() else {})
+	for save in saves.slice(from, from + MOST_SAVES):
+		var when := SavedWords.when(save.saved_at, Time.get_unix_time_from_system(), zone)
+		var button := SaveButton.new(Session.name_of(save), "Day %d, $%d. %s" % [save.state.day, save.state.money, "An earlier morning" if save.is_earlier else when.left(1).to_upper() + when.substr(1)], Session.look_in(save), is_same(save, saves[0]))
+		button.tooltip_text = ("The last save can't be opened, so this is from before it. " if save.is_earlier else "") + "With %s" % ", ".join(save.state.people.keys())
+		button.pressed.connect(carry_on_pressed.emit.bind(save))
+		button.pointed_at.connect(_wear.bind(save))
+		var rename := ChunkyButton.new([{"icon": "pencil"}], rename_pressed.emit.bind(save))
+		rename.tooltip_text = "Rename"
+		var delete := ChunkyButton.new([{"icon": "bin"}], delete_pressed.emit.bind(save))
+		delete.tooltip_text = "Delete"
+		_list.add_child(Chunky.row([button, rename, delete], 6))
+	if saves.size() > MOST_SAVES:
+		var newer := ChunkyButton.new([{"words": "Newer"}], func(): _show_saves.call_deferred(saves, from - MOST_SAVES))
+		newer.disabled = from == 0
+		var older := ChunkyButton.new([{"words": "Older"}], func(): _show_saves.call_deferred(saves, from + MOST_SAVES))
+		older.disabled = from + MOST_SAVES >= saves.size()
+		_list.add_child(Chunky.row([newer, older]))
+
+
+# Beside the saves stands whoever I am in the one I'm pointing at.
+func _wear(save: Dictionary) -> void:
+	var look := {} if save.is_empty() else Session.look_in(save)
+	_stage.figure.wear(_last_look if look.is_empty() else look)
 
 
 func _back() -> ChunkyButton:

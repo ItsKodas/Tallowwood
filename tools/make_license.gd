@@ -17,5 +17,6 @@ func _init() -> void:
 	var licenses := Engine.get_license_info()
 	for name in licenses:
 		out.store_string("\n----- %s -----\n\n%s\n" % [name, licenses[name]])
+	out.store_string("\n----- Dusk One also includes -----\n\nThe radio's AAC decoder is under the Mozilla Public License 2.0. It is ported from the AAC decoder in Symphonia, by The Project Symphonia Developers, with code first written for NihAV by Kostya Shishkov. Its source is in the public Dusk One repo, in game/view/radio/. The license is at https://mozilla.org/MPL/2.0/\n")
 	out.close()
 	quit()

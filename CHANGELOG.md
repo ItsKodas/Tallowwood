@@ -3,6 +3,205 @@
 Every release of Dusk One, newest first. Everyone playing together needs the same version, and the title screen says which
 one you've got.
 
+## 0.3.0 (not out yet)
+
+- A backpack. What doesn't fit in your hotbar goes in it, so chopping, picking and taking from storage keep going.
+  Crafting and building use what's in it too, and "Put everything in" empties it into storage. Everyone starts with a
+  small one, and Col's Camping & Disposals in the phone sells bigger ones. Drag a new one onto your Backpack slot to swap.
+- E shows your character and backpack, in the middle of the screen. Drag things between your backpack and hotbar, and
+  they follow the mouse and settle where you drop them. Ctrl + click sends a stack straight across.
+- C opens crafting on its own, by hand or at a workbench beside you. E still sits you down beside a bench, and I always
+  shows your character.
+- A phone. P opens it on whichever app you had last. Order seeds, plants, timber or stone from the Delivery app, and a truck
+  brings it on a pallet to the side of the road. It's one fee for the whole pallet, and more for express. The shop answers
+  when you order.
+- The Business app shows the money, whether you're open, what's been taken today and yesterday's profit. It's where you set
+  each person's job and hours. Click the Help Wanted sign, or press F beside it, to open it.
+- At the end of a chat at the rest area, ask for someone's number. One new number a day each, and 12 at most.
+- Contacts: ring someone to come by. Each of you gets one call a day, and the answer isn't always yes. Nobody you ring
+  comes in the dusk rush, or takes the last good seat from a traveller. Anyone you rang who finds nowhere to park, or
+  nothing to buy and nowhere to sit, drives on by, and whoever rang hears about it. Or offer someone work, and that person
+  comes to the Help Wanted sign to talk about it.
+- M opens a map of the whole place from above. Zoom with the wheel and look around with WASD. Press B on it to plan
+  buildings, walls, doors and floors from there, with R to turn and Shift to place freely, the same as on foot. Right click
+  one of your own plans on the map to clear it. Walk over to clear anyone else's. Building, moving and taking things down
+  still need you there.
+- The left and right arrows glide the camera round a quarter turn, and it stays turned next time. The arrows don't walk any more.
+  WASD does.
+- Plans made from the map can be any distance away.
+- New land starts with a ute dropping you off beside the highway, and then you name the place.
+- Saves are called what your place is called. Rename or delete them from Load, and see who you are in each one.
+- Each save keeps its own character, instead of taking on whoever you made last. Friends who come back look how they did.
+- Everyone on the land is the character they made, down to their smile, instead of a plainer one. They blink, look
+  around, stretch, think while they craft, and need a breather after a lot of chopping or mining.
+- Real buildings, with floors, walls you can walk between, and doors that open by themselves. Roofs, windows and lights
+  come next.
+- B builds. One menu has everything you can put on the land, and your hammer comes out with it. Everyone has one.
+- E crafts. Make sticks and gravel by hand anywhere, or planks and bricks beside a workbench. It takes a moment, and it
+  carries on while you do something else. Each queue can be put in a different order, and you get back what you cancel.
+- E shows your character too, with what you're wearing and the tool in your hand. Drag to turn around.
+- Placing something shows where you stand to use it. Green tiles are for everyone, blue ones are only for you and your
+  friends, and grey ones have something in the way. Shelves and stone bays are only used from the front, by drivers too.
+- With your hammer out, right click anything you've built to move it, apart from floors, walls and doors. It keeps what's in
+  it and whatever it was doing. The build menu can stay open while you do.
+- X takes things down.
+- Clicking picks exactly what's drawn under the mouse. A path, floor tile or patch of grass beside something is never
+  mistaken for it, the front of two things in a line is the one you get, and tall things like lantern posts can be
+  clicked by their tops. Whatever's gone see-through around someone can be clicked through.
+- Sit on benches: click one, or press E beside it. Walk to get up.
+- New log benches and stump seats, for around a campfire.
+- Benches, campfires, lanterns and flower boxes can go anywhere, at any angle. Hold R and slide the
+  mouse to spin them, tap R to square them up, and press Shift to take them off the grid.
+- Beds, workbenches and storage work with your hammer out too. Using one closes the build menu.
+- Anything can go on top of a path, and a path can go under anything.
+- The mouse changes with what it's on: a hand for what you can use, or the tool something needs. Corners show what you're
+  pointing at, and people only have a ring around them while the mouse is on them.
+- Draw a building first, for free. Drag to draw it one by one, Shift and drag for a line, or Ctrl + Shift and drag for an
+  area. Everyone sees the plan, and anyone can build it, a piece at a time.
+- The bench says what your plans still need, and makes it in one click.
+- Plan anything else from the build menu too, when you don't have what it takes yet.
+- Doors show which way they open before you draw one, and R changes it. Click a door to keep it open, and again to shut it.
+- Two doors side by side make a double door, and path corners join up.
+- Buildings can have roofs. Close in the walls, get the hammer out, point at the building and press F to choose one. As you go
+  in, the roof fades away and so does everything you can't see from there. Look out through windows and open doors.
+- L-shaped buildings get a roof that turns the corner.
+- You can walk onto the highway. If you're hit you'll be out cold until the ambulance comes, and it takes a little of your money.
+- Nobody can walk through a car. Drivers park where nobody's standing if they can, and otherwise you're nudged aside.
+- Hold Shift to walk instead of jogging.
+- Grow things. Make a hoe at a workbench, dig some soil and plant it. Radishes take two days and pineapples take eight, and
+  drivers buy all of it. Swing a pickaxe at bare soil to let the grass grow back.
+- Dug soil looks dug: lumpy rows with clods, light along the tops and shade in the furrows, and a ragged edge of loose
+  earth into the grass instead of a straight line.
+- Windows: gaps in a wall over a ledge, which join up side by side. Order glass from Bev's in the Delivery app for proper
+  ones, and draw them right over the gaps.
+- Daylight comes in. Sunbeams come through windows and open doors, move with the time of day, stop at whatever's in the way
+  and leave a glow along them and round wherever they land.
+  Rooms with windows on the sunny side are brighter, and the moon gets in too.
+- The walls between you and the room you're in no longer drop. They go see-through, so you can still tell where they are, and
+  never over whatever's standing in front of them. You can still point at them to take them down.
+  A long row of windows doesn't burn white, and the glow stops at the walls inside.
+- Delivery trucks never put a pallet in a house, in a shut yard or across the front of your storage. If there's no room they come
+  back later, and you're told why.
+- Planting and picking by hand are as quick as you can click, and pointing at a crop says who planted it.
+- The ambulance only charges you once a day. Lettuces sell for $10 and tomatoes for $5.
+- Workbenches use all the storage in their building, however far across it is. Outside, they reach twice as far as before. The same
+  goes for building and crafting by hand, and you can still reach anything just outside.
+- Stockpiles hold 600 of one thing: wood, planks, stone, bricks or gravel. They grow as they fill up. The building a stockpile
+  touches or is closest to can use it from anywhere inside, and so can anything nearby. Drivers leave them alone unless you say.
+  What a bench makes goes to its own building's stockpiles first.
+- A pallet is never dropped in the only gap in your fence.
+- Everyone looks a little happier when nothing much is happening.
+- You can walk right up to a lantern post, under the lamp.
+- Drivers keep to your paths when one goes their way, and walk across corners instead of in steps.
+- The rest area. Hang a REST AREA board under your sign, and drivers pull in to sit somewhere nice: by a fire and lights after
+  dark, flowers, water and shade by day. Different things count, not lots of one thing. Some say what they think as they go,
+  about what you built and who built it, or what's missing. Most come late in the evening, and they never take your seat.
+- Click a traveller who's sitting down for a chat. Friends nearby see what's said in bubbles. Every traveller has their own
+  face and name, a few have a proper story, and nobody tells you the same story twice. Sit near one and they might
+  say something to you first.
+- Some travellers come back another day, in the same car, to tell you how it turned out.
+- A picnic table that seats four, a pond with reeds, and string lights between two posts.
+- A kitchen. Make garden salads, salad sandwiches, pumpkin and tomato wraps and fruit cups at a prep table, from what you
+  grow and from bread and wraps you order from Kerr's Fruit & Veg in the Delivery app. They go in a fridge nearby.
+- Put a counter out with a menu board beside it, and hungry drivers pull in, line up and order, mostly around breakfast,
+  lunch and tea. Take a plate from the fridge, stand behind the counter and press F to serve. They eat at your best seat,
+  or by their car. Nobody waits forever, and the food goes off overnight.
+- A serving window for any wall: put a counter just inside it, facing out, and serve through it. Placing a counter shows
+  where the queue lines up in green and where you stand to serve in blue.
+- Barbecues smoke and sizzle while visitors sit near them. Lorikeets and noisy miners come to the birdbath in the
+  morning, and a frog sits out on the pond at night.
+- Fixed: the room lit up bright while the roof chooser was open over a roof you'd just put on.
+- Fixed: a door beside a wall swung through it. It now stops just short.
+- Fixed: low sun came through a serving window as a thin, glaring line. Its awning keeps the direct sun out now.
+- Each counter shows OPEN or CLOSED over it, using the same test drivers do. Hovering a counter or menu board says why
+  it's closed: switched off, nothing on the menu, no counter near the board, or the counter's front walled in.
+- Placing a seat shows an arrow for each place to sit, pointing the way you'll face. Seats with no back face the nearest
+  fire, or the side you sit down from, so they get an arrow each way when there's no fire near.
+- Whatever you carry sits neatly in your arms, centred, with logs and planks across them. A few of something used to
+  bunch up on one side and stick out.
+- You can go to sleep any time to end the day early. Before 8 pm the day only moves on once everyone here is asleep, so
+  one early night doesn't rush anyone else's afternoon. Once everyone here is asleep, the rest of the day goes by fast:
+  about half a minute from 6 am to 8 pm, then the night. Friends who are still up are told who's turned in, and the Sleep
+  button shows before 8 pm once someone has.
+- Going to sleep asks first, whether you press Z, click Sleep or click a bed. Press Z again, or Sleep, to go to sleep.
+- Placing anything with a front, like a bench, sign, fridge, lantern or barbecue, shows a pale arrow pointing out of the
+  front. For a bed or swag it points out the head end.
+  The arrows also show on top of the coloured tiles now, where before they were hidden underneath.
+- Fixed: the menu board stood upside down, as a V instead of an A.
+- Put up a Help Wanted sign, and now and then someone who stops waits by it asking for work. Click them to have a talk, and
+  hire them if you like. Two can work here at once.
+- Staff serve at a counter, fetching plates from the fridge, or make whatever's running low on the menu at a prep table,
+  a bit slower than you. Staff step aside when one of you comes over. In the Business app, change someone's job, show where
+  to work, set the hours, or let someone go. Wages are $6 an hour from the shared money at the end of the day, and staff
+  leave if there isn't enough. The morning card says what wages came to, and how many hungry drivers drove on when it was busy.
+- The morning card says when travellers liked what someone built.
+- A donation box, for visitors who liked their stop. Click it to empty it, and read any notes.
+- A barbecue and a birdbath to build. Press G by a seat to keep it just for us.
+- Getting into bed: walk round to the side, sit on the edge, swing your legs up and lie back, and the covers come up.
+  Getting up is the same backwards.
+- Ctrl and scroll zooms.
+- Trees come down faster and leave a stump, with the last of the wood in it. Chop that out before you build there.
+- Walls near you drop down when you're inside.
+- Put what you're carrying on the ground with a right click, in piles. Click one to pick it up. Building uses piles close
+  by, and drivers leave them alone.
+- Open or close the whole store at any sign. What's sold out is struck off it.
+- Sounds for nearly everything, all made for this game. They have their own volume, beside the music's.
+- People have expressions, and can talk to you at the bottom of the screen. Hold the middle mouse button to pick an
+  expression and try one of the first few chats.
+- You're warned when it's late and you're about to pass out.
+- Alerts bounce up above the hotbar with a flash, and their color says what kind they are.
+- Footsteps are quieter, and sound like boots on grass, gravel, boards and stone.
+- New animations for walking, carrying, and using every tool.
+- Plants stop at your walls instead of poking through.
+- Cars, caravans and trucks are as long as they should be, and trailers swing round behind.
+- Finer ground, and gum trees with a few streaks of old bark.
+- Boxes have a woven look and let a little of the world through.
+- Choose how big words and panels are, from Esc or the music note. They start smaller than before on big screens.
+- Ctrl and click is 10 at once, Shift and click 100, and both 1,000.
+- A railway behind the highway on the title screen, with a commuter train going by and sometimes freight. There's a small
+  Exit button in the corner too.
+- When something completely hides you or a friend, it clears around you. Nobody shows through rocks and crates any more.
+- Tibrogargan's rock runs into the trees at its foot instead of stopping dead.
+- The calm dusk song plays right to its end, instead of looping off the beat.
+- Radios. Build one, or order one from Ray's on your phone, and set it down anywhere. Press F to turn it on, pick from ten
+  radio stations or the game's own music, and set the volume.
+- Everyone near a radio hears the same station, though a live one can be a few seconds apart from one computer to the
+  next. The music fades down beside a radio.
+- There's a Radio slider in the options.
+- With no internet, a radio plays static.
+- Parking, in the build menu. Lay parking bays and long bays beside the road, and drivers take the smallest free bay that's
+  for them, nearest what they came for, instead of stopping wherever. Customers leave the bays beside a delivery bay free. Long bays keep room for caravans and semis.
+- Click a bay to choose who parks there: anyone, big rigs (long bays only), deliveries or nobody. Delivery trucks use a
+  delivery bay and drop the pallet beside it.
+- Once you have a bay, drivers only stop by the road elsewhere when the bays are full, and never right in front of
+  something you've built. Placing a bay shows which way the car will face, where it pulls in from, and how many can park.
+- A Parking app on the phone shows the road and the front of the land from above. Click a bay to choose who parks there.
+  Drag along the road to mark it No parking, and nobody stops there. Drag over a mark to clear it. It says how many can park
+  tonight, who marked each stretch, and when a delivery truck or big rig has nowhere to stop. Marks are painted on the road
+  as a yellow line, and show on the M map too.
+- Nobody parks across a path that comes down to the road. A wide path or boardwalk only keeps its middle clear.
+- Weather comes and goes: mostly fine days, with showers, wet days and now and then an afternoon storm. It's the same
+  weather for everyone playing together.
+- Rain and storms you can see and hear. The sky greys over, the ground goes dark and wet and dries out after, the lamps
+  come on in a storm, and lightning flashes before the thunder. It's all quieter indoors.
+- The music changes with the weather and the time of day, with songs for first light, the day, the dusk rush, a quiet
+  evening, the night, rain, storms and the sun coming back out.
+- Ten new songs.
+- Z with a free bed or swag close by walks you over to it and puts you to bed, in a proper bed if there's one near. Moving,
+  Esc or Z again stops on the way. If someone gets in first, you go on to the next free one.
+- Saves from earlier versions still open. Once you've played one here, older versions can't open it.
+
+## 0.2.0 (not out yet)
+
+- Paths join up with each other, and with the gravel beside the highway.
+- At a sign, choose how many of each thing to keep. Drivers never take those.
+- Make any storage private, so drivers can't buy from it.
+- Click storage to open it, and right click to put in what's in your hand. F puts in everything that matches what's there.
+  E or Esc closes it.
+- On your own, the game pauses while the menu's open.
+- A new, calmer song at dusk when you've got nothing for sale.
+- Cars, caravans and trucks pull in and out smoothly, and leave each other room.
+
 ## 0.1.0 (15 December 2026)
 
 The first release. It's an early look at the start of the game, so there's nothing to spend your money on yet.

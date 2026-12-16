@@ -1,0 +1,163 @@
+class_name Rest
+extends RefCounted
+
+# What makes a good place to sit, for drivers who stop for a rest. A seat outdoors is as good as what's around it: a fire and
+# lights after dark, flowers, water and shade by day. Different things count, not lots of one thing, so people build a place
+# and not a row of campfires. There's no score on the screen; people say what they think as they go.
+
+# How far something counts from a seat, and how close a tree has to be for shade.
+const WITHIN := 6.0
+const SHADE_WITHIN := 2.0
+# Worth this much is a good spot.
+const GOOD := 1.0
+# The first of a kind counts in full, a second a little, and any more not at all.
+const COUNTS := [1.0, 0.3]
+# What each is worth, by day and after dark.
+const WORTH := {
+	"campfire": Vector2(0.3, 1.0),
+	"lantern": Vector2(0.0, 0.6),
+	"string_lights": Vector2(0.1, 0.6),
+	"planter": Vector2(0.6, 0.1),
+	"birdbath": Vector2(0.6, 0.1),
+	"pond": Vector2(0.7, 0.4),
+	"bbq": Vector2(0.5, 0.5),
+	"flowers": Vector2(0.25, 0.0),
+	"shade": Vector2(0.4, 0.0),
+}
+const SHADY := ["gum", "wattle"]
+# Height above the ground and how far forward of the seat's line someone sits on each. Folks uses these too.
+const SITS := {"bench": [0.28, 0.12], "log_bench": [0.29, 0.02], "stump": [0.285, 0.06], "picnic_table": [0.3, 0.0]}
+# How far in front of a seat someone stands before sitting down.
+const IN_FRONT := 0.72
+# Nobody turns round to face a fire further off than this.
+const FACES_FIRE := 5.0
+
+
+static func is_night(hour: float) -> bool:
+	return hour >= 19.0 or hour < 6.0
+
+
+static func is_outdoors(in_state: Dictionary, cell: Vector2i) -> bool:
+	return not in_state.floors.has(cell)
+
+
+# What counts around a spot, best first: [{kind, id, worth}]. id is the build's, or -1 for something wild.
+static func around(in_state: Dictionary, at: Vector2, hour: float) -> Array:
+	var side := 1 if is_night(hour) else 0
+	var found := {}
+	for id in in_state.builds:
+		var build: Dictionary = in_state.builds[id]
+		if WORTH.has(build.what) and build.left <= 0 and Plot.far_from(at, Plot.area(build)) <= WITHIN and is_outdoors(in_state, build.cell):
+			found.get_or_add(build.what, []).append([Plot.far_from(at, Plot.area(build)), id])
+	var cell := Vector2i(at.floor())
+	for x in range(cell.x - int(WITHIN), cell.x + int(WITHIN) + 1):
+		for y in range(cell.y - int(WITHIN), cell.y + int(WITHIN) + 1):
+			var one := Vector2i(x, y)
+			var what: String = in_state.wild.get(one, "")
+			var far := Plot.far_from(at, Rect2i(one, Vector2i.ONE))
+			if what == "flowers" and far <= WITHIN:
+				found.get_or_add("flowers", []).append([far, -1])
+			elif what in SHADY and far <= SHADE_WITHIN:
+				found.get_or_add("shade", []).append([far, -1])
+	var out := []
+	for kind in found:
+		var list: Array = found[kind]
+		list.sort_custom(func(a, b): return a[0] < b[0])
+		for i in mini(list.size(), COUNTS.size()):
+			var worth: float = WORTH[kind][side] * COUNTS[i]
+			if worth > 0.0:
+				out.append({"kind": kind, "id": list[i][1], "worth": worth})
+	out.sort_custom(func(a, b): return a.worth > b.worth)
+	return out
+
+
+static func score(in_state: Dictionary, at: Vector2, hour: float) -> float:
+	return around(in_state, at, hour).reduce(func(sum, one): return sum + one.worth, 0.0)
+
+
+# Every place to sit that visitors may use: [{id, place, at, facing, front}], with front the spot to walk to first. Only
+# outdoor ones unless indoors_too, and none that are just for us.
+static func seats(in_state: Dictionary, indoors_too := false) -> Array:
+	var out := []
+	for id in in_state.builds:
+		var build: Dictionary = in_state.builds[id]
+		var kind: Dictionary = Things.BUILDS.get(build.what, {})
+		if not kind.has("seats") or build.left > 0 or build.get("is_private", false):
+			continue
+		if not indoors_too and not is_outdoors(in_state, build.cell):
+			continue
+		var is_turned := is_turned_for(in_state, build)
+		for place in kind.seats.size():
+			var seat := Plot.seat(build, place, is_turned if not kind.has("turned") else kind.turned[place])
+			var high: Array = SITS.get(build.what, [0.3, 0.0])
+			seat.at += Vector2.from_angle(seat.facing) * high[1]
+			seat.merge({"id": id, "place": place, "high": high[0], "front": Plot.off_seat(build, seat, IN_FRONT)})
+			out.append(seat)
+	return out
+
+
+# Whether a seat with no back is sat on facing the other way, to face the nearest fire.
+static func is_turned_for(in_state: Dictionary, build: Dictionary) -> bool:
+	if Things.BUILDS[build.what].get("has_back", false):
+		return false
+	var middle := Plot.middle_of(build)
+	var nearest := FACES_FIRE
+	var to: Variant = null
+	for other in in_state.builds.values():
+		if other.what == "campfire" and other.left <= 0 and Plot.middle_of(other).distance_to(middle) < nearest:
+			nearest = Plot.middle_of(other).distance_to(middle)
+			to = Plot.middle_of(other)
+	return to != null and (to - middle).dot(Vector2.UP.rotated(Plot.angle_of(build))) < 0.0
+
+
+# What someone says as they leave a seat here, or "". Something good about a real thing that's there, or a hint at what's
+# missing, never about something that isn't.
+static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomNumberGenerator) -> String:
+	var found := around(in_state, at, hour)
+	var worth: float = found.reduce(func(sum, one): return sum + one.worth, 0.0)
+	if worth >= GOOD:
+		var best: Dictionary = found[0]
+		var lines: Array = PRAISE.get(best.kind, [])
+		if lines.is_empty():
+			return ""
+		var by: String = in_state.builds[best.id].get("by", "") if best.id >= 0 and in_state.builds.has(best.id) else ""
+		if by != "" and luck.randf() < 0.5 and PRAISE_BY.has(best.kind):
+			return PRAISE_BY[best.kind][luck.randi() % PRAISE_BY[best.kind].size()].replace("{by}", by)
+		return lines[luck.randi() % lines.size()]
+	var kinds := found.map(func(one): return one.kind)
+	var hints := []
+	if is_night(hour):
+		if not "lantern" in kinds and not "string_lights" in kinds and not "campfire" in kinds:
+			hints.append("Bit dark out here, isn't it?")
+		if not "campfire" in kinds:
+			hints.append("Cold one tonight. A fire'd go down well.")
+	else:
+		if not "planter" in kinds and not "flowers" in kinds:
+			hints.append("Nice enough spot. Could do with a bit of colour.")
+		if not "shade" in kinds:
+			hints.append("Sun's a bit fierce on this seat.")
+		if not "birdbath" in kinds and not "pond" in kinds:
+			hints.append("Bit of water about would be nice. For the birds.")
+	return "" if hints.is_empty() else hints[luck.randi() % hints.size()]
+
+
+const PRAISE := {
+	"campfire": ["Haven't sat at a proper fire in years.", "Nothing beats a fire on a night like this.", "Smells like camping. Takes me back."],
+	"lantern": ["Nice bit of light out here. Feels safe.", "Good lanterns. You can see where you're putting your feet."],
+	"string_lights": ["Those little lights. Lovely, that.", "Looks like a party out here with those lights up."],
+	"planter": ["Who put the flowers there? Lovely.", "The flowers are a nice touch. Someone cares."],
+	"birdbath": ["Saw a willy wagtail in your birdbath. Made my day.", "The birds love that birdbath. So do I."],
+	"pond": ["Could listen to those frogs all night.", "The pond's beautiful. Real reeds and everything."],
+	"bbq": ["Love a barbie at a rest stop.", "A barbecue! Proper rest stop, this."],
+	"flowers": ["All the wildflowers out. Pretty spot.", "You left the wildflowers. Good on you."],
+	"shade": ["Good bit of shade under that tree.", "Lovely and cool under the gums."],
+}
+const PRAISE_BY := {
+	"campfire": ["{by} built the fire? Tell {by} it's a beauty.", "Good fire. Thank {by} for me."],
+	"lantern": ["{by} put the lanterns up? Good thinking."],
+	"string_lights": ["{by} hung those lights? Tell {by} the lights are lovely."],
+	"planter": ["{by} planted those flowers? Green thumbs."],
+	"birdbath": ["{by} made the birdbath? The birds say thanks."],
+	"pond": ["{by} dug that pond? Worth every shovel."],
+	"bbq": ["{by} built the barbie? Legend."],
+}

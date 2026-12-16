@@ -5,12 +5,17 @@ extends Control
 # do right now.
 
 signal slot_clicked(slot: int, is_right: bool)
-signal slot_dragged(from: int, to: int)
+signal hammer_clicked
+signal pages_pressed
 signal sleep_pressed
+# The way drawing goes: see Drafting.
+signal shape_picked(shape: String)
 
 const MARGIN := 12.0
+const GAP := 8.0
 
 var bar := SlotRow.new(Things.BAR)
+var hammer := SlotRow.new(1)
 # A line of parts for Brush above the hotbar, or [].
 var line := []:
 	set(value):
@@ -20,44 +25,113 @@ var line := []:
 			_line.visible = not value.is_empty()
 
 var _clock := ChunkyButton.new([])
+# What I'm making by hand.
+var _making := ChunkyButton.new([])
 var _line := ChunkyButton.new([])
 var _sleep := ChunkyButton.new([{"icon": "bed"}, {"words": "Sleep"}, {"key": "Z"}], func(): sleep_pressed.emit())
+var _pages := ChunkyButton.new([{"icon": "phone"}, {"words": "Phone"}, {"key": "P"}], func(): pages_pressed.emit())
+var _shapes: HBoxContainer
 var _bottom: VBoxContainer
 
 
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for note in [_clock, _line]:
+	for note in [_clock, _line, _making]:
 		note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for part in [_line, _sleep]:
 		part.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		part.visible = false
-	bar.has_numbers = true
+	bar.keys = range(1, Things.BAR + 1).map(func(number): return str(number))
 	bar.fit_to(Things.BAR)
 	bar.clicked.connect(func(slot, is_right): slot_clicked.emit(slot, is_right))
-	bar.dragged.connect(func(from, to): slot_dragged.emit(from, to))
-	_bottom = Chunky.stack([_sleep, _line, bar], 8)
+	hammer.keys = ["B"]
+	hammer.fit_to(1)
+	hammer.clicked.connect(func(_slot, _is_right): hammer_clicked.emit())
+	_shapes = Chunky.row([
+		ChunkyButton.new([{"words": "One by one"}], func(): shape_picked.emit(Drafting.PAINT)),
+		ChunkyButton.new([{"key": "Shift"}, {"words": "Line"}], func(): shape_picked.emit(Drafting.LINE)),
+		ChunkyButton.new([{"key": "Ctrl + Shift"}, {"words": "Area"}], func(): shape_picked.emit(Drafting.AREA))], 6)
+	_shapes.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_shapes.visible = false
+	_bottom = Chunky.stack([_sleep, _shapes, _line, Chunky.row([bar, hammer], 14)], 8)
 	_bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_bottom.offset_bottom = -MARGIN
 	_bottom.offset_top = -MARGIN
 	_clock.position = Vector2.ONE * MARGIN
+	_pages.tooltip_text = "Order things in, and see what's on its way"
+	_pages.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, int(MARGIN))
+	_pages.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_pages.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_clock)
+	add_child(_pages)
+	add_child(_making)
 	add_child(_bottom)
 
 
-func show_state(state: Dictionary, me: String, slot: int) -> void:
+func show_state(state: Dictionary, me: String, slot: int, has_hammer_out: bool) -> void:
 	var is_dark: bool = state.hour >= Day.CAN_SLEEP_FROM or state.hour < 5.0
 	var parts := [{"icon": "moon" if is_dark else "sun"}, {"words": "Day %d, %s" % [state.day, Day.words(state.hour)]}, {"icon": "coin"}, {"words": "$%d" % state.money}]
 	if _clock.parts != parts:
 		_clock.parts = parts
 	# Every time, because the window may have changed too.
 	_clock.reset_size()
+	_show_making(state, me)
+	_lift_pages()
 	bar.slots = state.people[me].bar
-	bar.chosen = slot
-	_sleep.visible = state.hour >= Day.CAN_SLEEP_FROM and not state.people[me].asleep
+	bar.chosen = -1 if has_hammer_out else slot
+	hammer.slots = [{"item": Things.HAMMER, "count": 1}]
+	hammer.chosen = 0 if has_hammer_out else -1
+	# Before the evening only once someone else has turned in. Z and beds work any time.
+	_sleep.visible = not state.people[me].asleep and (state.hour >= Day.CAN_SLEEP_FROM or state.people.values().any(func(person): return person.here and person.asleep))
+	# Orange once it matters.
+	var is_late: bool = state.hour >= Tiredness.FROM and _sleep.visible
+	var words := "Sleep before 3 am" if is_late else "Sleep"
+	if _sleep.is_main != is_late or _sleep.parts[1].words != words:
+		_sleep.is_main = is_late
+		_sleep.parts = [{"icon": "bed"}, {"words": words}, {"key": "Z"}]
+	if _clock.is_main != is_late:
+		_clock.is_main = is_late
+
+
+# Over the end of the hotbar if the window's too narrow for both.
+func _lift_pages() -> void:
+	var ends := (size.x + bar.size.x + hammer.size.x + 14.0) / 2.0
+	var up := MARGIN + (bar.size.y + 8.0 if ends + 8.0 > size.x - MARGIN - _pages.size.x else 0.0)
+	if _pages.offset_bottom != -up:
+		_pages.offset_bottom = -up
+		_pages.offset_top = -up - _pages.size.y
+
+
+# Beside the clock, because it goes on wherever I walk.
+func _show_making(state: Dictionary, me: String) -> void:
+	var work: Dictionary = state.work.get(me, {})
+	_making.visible = not work.is_empty()
+	if work.is_empty():
+		return
+	var is_stuck: bool = not work.ready.is_empty()
+	var item: String = work.ready.keys()[0] if is_stuck else work.jobs[0].item
+	var words := "No room for your %s" % Things.ITEMS[item].name.to_lower() if is_stuck else "%d to come" % (work.jobs[0].many * Things.RECIPES[item].gives)
+	var parts := [{"icon": item}, {"words": words}]
+	if _making.parts != parts:
+		_making.parts = parts
+	_making.reset_size()
+	_making.position = Vector2(_clock.get_rect().end.x + GAP, MARGIN)
+
+
+# Ways to draw, while I'm drawing or clearing plans. A door goes in one at a time, and clearing has only one way to drag.
+func show_shapes(mode: String, what: String, shape: String) -> void:
+	_shapes.visible = mode == Hands.DRAWING and what != "door" or mode == Hands.TAKING_DOWN and not Session.state.plans.is_empty()
+	_shapes.get_child(1).visible = mode == Hands.DRAWING
+	for i in 3:
+		_shapes.get_child(i).is_main = shape == [Drafting.PAINT, Drafting.LINE, Drafting.AREA][i] or mode == Hands.TAKING_DOWN and i == 2 and shape == Drafting.LINE
+
+
+# Moves the clock over, so the build menu doesn't cover it.
+func make_way(x: float) -> void:
+	_clock.position.x = MARGIN + x
 
 
 # Where the corner is, so nothing else goes there.

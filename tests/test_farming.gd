@@ -1,0 +1,94 @@
+extends "res://tests/helper.gd"
+
+# Digging, planting and picking, and letting the grass grow back.
+
+const HERE := Vector2i(22, 5)
+
+
+func open_up() -> void:
+	start([SAM, JO])
+	clear_land()
+	land.stand(SAM, Vector2(22.5, 4.0))
+
+
+func tend(slot: int, cell := HERE) -> String:
+	land._time += 1.0
+	return land.request(SAM, "tend", {"cell": cell, "slot": slot})
+
+
+func slot_of(item: String) -> int:
+	var bar: Array = land.state.people[SAM].bar
+	for i in bar.size():
+		if bar[i] != null and bar[i].item == item:
+			return i
+	return -1
+
+
+func test_from_grass_to_dinner(t):
+	open_up()
+	give(SAM, {"hoe": 1, "radish_seeds": 1})
+	t.eq(tend(slot_of("radish_seeds")), "", "seeds do nothing on grass")
+	t.ok(not land.state.soil.has(HERE), "so there's no soil yet")
+	t.eq(tend(slot_of("hoe")), "", "dug")
+	t.eq(tend(slot_of("radish_seeds")), "", "planted")
+	t.eq(bar_count(SAM, "radish_seeds"), 0, "the seed's gone in")
+	t.eq(tend(slot_of("hoe")), Farming.NOTHING_TO_PICK, "a hoe won't hurt it")
+	land.state.day += Things.CROPS.radishes.days
+	t.eq(tend(slot_of("hoe")), "", "picked")
+	t.eq([bar_count(SAM, "radishes"), land.state.soil[HERE]], [1, Garden.BARE], "and the soil's ready for more")
+
+
+func test_a_pickaxe_lets_the_grass_back(t):
+	open_up()
+	give(SAM, {"hoe": 1, "radish_seeds": 1})
+	tend(slot_of("hoe"))
+	t.eq(tend(slot_of("pickaxe")), "", "")
+	t.ok(not land.state.soil.has(HERE), "it's grass again")
+	tend(slot_of("hoe"))
+	tend(slot_of("radish_seeds"))
+	tend(slot_of("pickaxe"))
+	t.eq(land.state.soil[HERE].what, "radishes", "never what's growing")
+
+
+func test_strawberries_come_again(t):
+	open_up()
+	var soil := Garden.plant("strawberries", 1)
+	var picked := 0
+	for day in range(1, 60):
+		if Garden.is_ripe(soil, day):
+			soil = Garden.picked(soil, day)
+			picked += 1
+	t.eq([picked, soil], [Things.CROPS.strawberries.times, Garden.BARE], "then they're done")
+
+
+# Seeds have to be worth buying, but never a way to make money without growing anything.
+func test_what_they_earn(t):
+	for what in Things.CROPS:
+		var crop: Dictionary = Things.CROPS[what]
+		var cost: int = Pages.BUSINESSES.seeds.sells[crop.seed]
+		var times: int = crop.get("times", 1)
+		var days: int = crop.days + crop.get("again", 0) * (times - 1)
+		var a_day: float = float(Things.ITEMS[what].price * crop.gives * times - cost) / days
+		t.ok(a_day >= 1.8 and a_day <= 3.5, "%s earn $%.2f a day for each tile" % [what, a_day])
+
+
+func test_digging_where_you_cant(t):
+	open_up()
+	give(SAM, {"hoe": 1})
+	grow(HERE, "rock")
+	t.eq(tend(slot_of("hoe")), Homestead.CLEAR_IT, "")
+	t.eq(tend(slot_of("hoe"), Vector2i(40, 20)), Homestead.TOO_FAR, "")
+	t.eq(tend(99), Homestead.NONSENSE, "")
+
+
+func test_old_and_broken_saves(t):
+	open_up()
+	var save: Dictionary = bytes_to_var(var_to_bytes(land.saved()))
+	save.state.erase("soil")
+	save.state.erase("orders")
+	land = Homestead.new(save.state, save.today)
+	t.eq([land.state.soil, land.state.orders], [{}, {}], "from before there were any")
+	save.state.soil = {HERE: {"what": "bananas"}, Vector2i(-9, 3): Garden.BARE, "x": 3, Vector2i(3, 3): Garden.plant("pumpkins", 2)}
+	save.state.orders = {3: {"from": "nobody"}, "y": 1}
+	land = Homestead.new(save.state, save.today)
+	t.eq([land.state.soil.keys(), land.state.orders], [[Vector2i(3, 3)], {}], "only what makes sense is kept")

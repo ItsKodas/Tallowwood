@@ -1,21 +1,22 @@
 class_name MusicButton
 extends VBoxContainer
 
-# A small note in the top right corner. It opens a volume slider and a mute. Only the mouse works it, so
+# A small note in the top right corner. It opens the volumes and how big everything is. Only the mouse works it, so
 # it never takes WASD or E, and never the keyboard focus.
 
 const MARGIN := 6
 
 var _music: Music
 var _open := IconButton.new("note")
-var _row: MusicRow
+var _row: ChunkyPanel
 
 
-func _init(music: Music) -> void:
+func _init(music: Music, sounds: Sounds, radio: RadioVolume, ui: UiSize) -> void:
 	_music = music
-	_row = MusicRow.new(music)
+	_row = ChunkyPanel.new([Chunky.row([SizeRow.named("Music"), MusicRow.new(music)], 12), Chunky.row([SizeRow.named("Sounds"), MusicRow.new(sounds)], 12),
+		Chunky.row([SizeRow.named("Radio"), MusicRow.new(radio)], 12), Chunky.row([SizeRow.named("UI size"), SizeRow.new(ui)], 12)], 12.0)
 	_row.visible = false
-	_open.tooltip_text = "Music"
+	_open.tooltip_text = "Music, sounds, radio and UI size"
 	_open.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_open.pressed.connect(_toggle)
 	for child in [_open, _row]:

@@ -29,7 +29,7 @@ func give(name: String, goods: Dictionary) -> void:
 	var bar: Array = land.state.people[name].bar.duplicate(true)
 	for item in goods:
 		Bag.put(bar, item, goods[item])
-	land._set_person(name, {"bar": bar})
+	land.set_person(name, {"bar": bar})
 
 
 func swing(name: String, slot: int, cells: Array) -> String:
@@ -49,6 +49,25 @@ func build(name: String, what: String, cell: Vector2i, turn := 0) -> int:
 	return id
 
 
+func pack_count(name: String, item: String) -> int:
+	return Bag.count(land.state.people[name].pack, item)
+
+
+# Every slot of the hotbar taken, by stacks nobody gathers.
+func fill_bar(name: String) -> void:
+	var bar := Bag.empty(Things.BAR)
+	for i in Things.BAR:
+		bar[i] = {"item": "bricks", "count": Things.STACK}
+	land.set_person(name, {"bar": bar})
+
+
+func fill_pack(name: String) -> void:
+	var pack := Bag.empty(Carry.slots_of(land.state.people[name].back))
+	for i in pack.size():
+		pack[i] = {"item": "planks", "count": Things.STACK}
+	land.set_person(name, {"pack": pack})
+
+
 func bar_count(name: String, item: String) -> int:
 	return Bag.count(land.state.people[name].bar, item)
 
@@ -57,7 +76,7 @@ func bar_count(name: String, item: String) -> int:
 func all_of(item: String) -> int:
 	var sum := 0
 	for person in land.state.people.values():
-		sum += Bag.count(person.bar, item)
+		sum += Carry.count(person, item)
 	for one in land.state.builds.values():
 		sum += Bag.count(one.get("slots", []), item)
 	return sum

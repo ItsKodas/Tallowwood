@@ -86,7 +86,7 @@ func set_up(host: Node, cell: Vector2i, what: String) -> void:
 func test_someone_joins_midway_and_sees_the_same(t):
 	var sam := hosting()
 	set_up(sam, Vector2i(24, 3), "")
-	sam.world._set_person("Sam", {"bar": [{"item": "wood", "count": 20}, null, null, null, null, null, null, null, null]})
+	sam.world.set_person("Sam", {"bar": [{"item": "wood", "count": 20}, null, null, null, null, null, null, null, null]})
 	sam.move(Plot.START, 0.0, "", "")
 	sam.ask("place", {"what": "crate", "cell": Vector2i(24, 3), "turn": 1})
 	run(2.0)
@@ -107,7 +107,7 @@ func test_a_friend_can_do_everything_the_host_can(t):
 	var cell := Vector2i(spot.floor()) + Vector2i(0, 2)
 	set_up(sam, cell, "wattle")
 	jo.move(spot, 0.0, "axe", "axe")
-	for i in Things.WILD.wattle.hits:
+	for i in Things.WILD.wattle.hits + Things.WILD.wattle_stump.hits:
 		run(0.5)
 		jo.ask("swing", {"slot": 0, "cells": [cell]})
 	run(0.6)
@@ -122,7 +122,7 @@ func test_a_friend_can_do_everything_the_host_can(t):
 func test_leaving_and_coming_back(t):
 	var sam := hosting()
 	var jo := joining("Jo")
-	sam.world._set_person("Jo", {"bar": [{"item": "stone", "count": 7}, null, null, null, null, null, null, null, null]})
+	sam.world.set_person("Jo", {"bar": [{"item": "stone", "count": 7}, null, null, null, null, null, null, null, null]})
 	sam.state.hour = 21.0
 	sam.ask("lie_down", {"bed": 0})
 	run(0.3)
@@ -137,10 +137,47 @@ func test_leaving_and_coming_back(t):
 	t.ok(other.me != "Jo" and other.me != "", "someone else called Jo is %s" % other.me)
 
 
+func test_a_friend_keeps_some_back_and_it_is_saved(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	var spot: Vector2 = jo._places["Jo"].position
+	jo.move(spot, 0.0, "", "")
+	sam.world.change({"do": "build", "id": 50, "build": {"what": "sign", "cell": Vector2i(spot.floor()) + Vector2i(0, -2), "turn": 0, "left": 0, "sells": ["wood"]}})
+	run(0.5)
+	jo.ask("keep", {"id": 50, "item": "wood", "many": 12})
+	run(0.5)
+	t.eq([sam.state.keeps, jo.state.keeps], [{"wood": 12}, {"wood": 12}], "the same for both")
+	sam.leave()
+	var save: Dictionary = sam.saves()[0]
+	t.eq(sam.host({"name": "Sam"}, save, _port), OK, "")
+	t.eq(sam.state.keeps, {"wood": 12}, "and still there next time")
+	sam.leave()
+	save.state.erase("keeps")
+	t.eq(sam.host({"name": "Sam"}, save, _port), OK, "an older save opens")
+	t.eq(sam.state.keeps, {}, "with nothing kept")
+
+
+func test_the_menu_only_stops_time_when_alone(t):
+	var sam := hosting()
+	sam.wants_pause = true
+	var hour: float = sam.state.hour
+	run(2.0)
+	t.ok(sam.state.hour > hour, "friends could be here, so the day goes on")
+	sam.leave()
+	t.eq(sam.host({"name": "Sam"}, {}, _port, false), OK, "")
+	sam.wants_pause = true
+	hour = sam.state.hour
+	run(2.0)
+	t.eq([sam.is_paused(), sam.state.hour], [true, hour], "alone, it stops")
+	sam.wants_pause = false
+	run(2.0)
+	t.ok(sam.state.hour > hour, "and goes on again")
+
+
 func test_a_save_is_everyones(t):
 	var sam := hosting()
 	var jo := joining("Jo")
-	sam.world._set_person("Jo", {"bar": [{"item": "wood", "count": 9}, null, null, null, null, null, null, null, null]})
+	sam.world.set_person("Jo", {"bar": [{"item": "wood", "count": 9}, null, null, null, null, null, null, null, null]})
 	sam.world.change({"do": "money", "money": 123})
 	sam.leave()
 	run(1.0)
@@ -228,9 +265,79 @@ func test_a_broken_save_goes_back_to_this_morning(t):
 
 func test_a_save_with_things_from_a_later_version_is_left_alone(t):
 	var sam := hosting()
-	sam.world._set_person("Sam", {"bar": [{"item": "pie", "count": 1}, null, null, null, null, null, null, null, null]})
+	sam.world.set_person("Sam", {"bar": [{"item": "pie", "count": 1}, null, null, null, null, null, null, null, null]})
 	sam.leave()
 	t.eq([sam.saves().size(), sam.skipped], [0, 1], "")
+
+
+# What a game from before buildings would offer to carry on.
+func _old_saves(sam: Node, main: String) -> Array:
+	var out := []
+	for path in [main] + Array(DirAccess.get_files_at(sam.folder + SESSION.EARLIER)).map(func(file): return sam.folder + SESSION.EARLIER + file):
+		var found := Saves.read(path)
+		if found.get("format", 0) == 1:
+			out.append(path)
+	return out
+
+
+func test_saves_from_before_buildings(t):
+	var sam := hosting()
+	for i in 3:
+		sam.state.hour = Day.PASS_OUT
+		run(0.1)
+	var path: String = sam._save_path
+	sam.leave()
+	# As an older game would have left them.
+	for one in [path] + Array(DirAccess.get_files_at(sam.folder + SESSION.EARLIER)).map(func(file): return sam.folder + SESSION.EARLIER + file):
+		var old := Saves.read(one)
+		old.format = 1
+		for field in ["floors", "walls", "plans", "keeps"]:
+			old.state.erase(field)
+		Saves.write(one, old)
+	t.eq(_old_saves(sam, path).size(), 4, "that one could open them all")
+	var saves: Array = sam.saves()
+	t.eq([saves.size(), saves[0].state.day], [1, 4], "and so can this")
+	sam.host({"name": "Sam"}, saves[0], _port)
+	t.eq([sam.state.floors, sam.state.plans], [{}, {}], "")
+	sam.leave()
+	t.eq(_old_saves(sam, path), [], "but not any more")
+	t.eq(Saves.read(path).format, 2, "")
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("broken")
+	file.close()
+	saves = sam.saves()
+	t.eq([saves.size(), saves[0].state.day], [1, 4], "this one still finds the mornings")
+
+
+func test_broken_buildings_are_never_offered(t):
+	var sam := hosting()
+	sam.world.change({"do": "piece", "at": Vector2i(41, 11), "piece": {"what": "igloo", "drew": "Sam", "built": "Sam"}})
+	sam.leave()
+	t.eq([sam.saves().size(), sam.skipped], [0, 1], "")
+
+
+# Someone draws a lot while a friend is on the way in, and another friend drops out.
+func test_joining_while_someone_draws(t):
+	var sam := hosting()
+	var al := joining("Al")
+	sam.world.set_person("Sam", {"bar": [{"item": "planks", "count": 20}, null, null, null, null, null, null, null, null]})
+	sam.world.take_changes()
+	var jo := pc("Jo")
+	jo.join("127.0.0.1", {"name": "Jo"}, _port, Door.CODE, sam._door.key)
+	for i in 30:
+		sam.ask("plan", {"what": "timber_floor", "from": Vector2i(1 + i * 2, 1), "to": Vector2i(1 + i * 2, 67), "is_area": true})
+		if i == 12:
+			al.leave()
+		run(0.05)
+	var at := Edges.of_cell(Vector2i(22, 5))
+	sam.world.change({"do": "wild", "cell": Vector2i(22, 5), "what": ""})
+	sam.ask("build_piece", {"at": at})
+	sam.ask("unplan", {"from": Vector2i(1, 1), "to": Vector2i(9, 9)})
+	run(1.0)
+	t.ok(jo.is_in(), "Jo got in")
+	t.eq([sam.state.floors.size(), sam.state.plans.size()], [1, 30 * 34 - 1 - 25], "")
+	for field in ["floors", "walls", "plans", "wild", "people"]:
+		t.ok(jo.state[field] == sam.state[field], "%s is the same" % field)
 
 
 func _try_password(friend: Node, password: String) -> Array:
@@ -350,3 +457,136 @@ func test_join_codes(t):
 			if code[i] != "-" and code[i] != letter and JoinCode.read(code.left(i) + letter + code.substr(i + 1)) != {}:
 				missed += 1
 	t.ok(missed < 10, "%d of 620 slips weren't noticed" % missed)
+
+
+func test_every_save_keeps_its_own_me(t):
+	var sam := hosting()
+	sam.leave()
+	sam.host({"name": "Sammy", "gender": "female", "hat": "straw"}, {}, _port)
+	sam.name_place("  Sammy's\tStop ")
+	sam.leave()
+	var all: Array = sam.saves()
+	t.eq(all.map(func(save): return sam.look_in(save).name), ["Sammy", "Sam"], "")
+	t.eq([sam.look_in(all[0]).hat, sam.look_in(all[1]).hat], ["straw", "none"], "")
+	t.eq(all.map(func(save): return sam.name_of(save)), ["Sammy'sStop", ""], "")
+	t.eq(pc("Jo").look_in(all[0]), {}, "someone else's PC isn't anyone there")
+
+
+func test_whoever_comes_back_looks_the_same(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	var before: Dictionary = sam.state.people.Jo.look.duplicate()
+	jo.leave()
+	run(0.5)
+	jo.join("127.0.0.1", {"name": "Bruce", "gender": "female", "hat": "cap" if before.hat != "cap" else "straw"}, _port, Door.CODE, sam._door.key)
+	run(1.0)
+	t.eq([sam.state.people.keys(), sam.state.people.Jo.look, sam.state.people.Jo.here], [["Sam", "Jo"], before, true], "")
+
+
+func test_nobody_loses_their_color_to_someone_new(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	var color: String = sam.state.people.Jo.look.color
+	jo.leave()
+	run(0.5)
+	var bo := pc("Bo")
+	bo.join("127.0.0.1", {"name": "Bo", "color": color}, _port, Door.CODE, sam._door.key)
+	run(1.0)
+	t.ok(sam.state.people.Bo.look.color != color, "it's still Jo's")
+	# An older save can have the two of them in the same one.
+	sam.state.people.Bo.look.color = color
+	let_in(jo, "Jo")
+	t.ok(sam.state.people.Jo.look.color != color, "not while Bo's in it")
+	jo.leave()
+	bo.leave()
+	run(0.5)
+	let_in(jo, "Jo")
+	t.eq(sam.state.people.Jo.look.color, color, "and back again after")
+
+
+func test_no_copy_no_writing_over(t):
+	var sam := hosting()
+	sam.save()
+	sam._keep_morning()
+	sam.leave()
+	var path: String = sam.saves()[0].path
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("not a save")
+	file.close()
+	var found: Dictionary = sam.saves()[0]
+	# Nothing can be put in a folder that's really a file.
+	DirAccess.rename_absolute(sam.folder + "earlier", sam.folder + "elsewhere")
+	FileAccess.open(sam.folder + "earlier", FileAccess.WRITE).close()
+	t.eq([sam.rename_save(found, "Dusty's"), sam.host({"name": "Sam"}, found, _port) == OK], [false, false], "")
+	t.eq(FileAccess.get_file_as_string(path), "not a save", "")
+	DirAccess.remove_absolute(sam.folder + "earlier")
+
+
+func test_going_on_from_an_earlier_morning(t):
+	var sam := hosting()
+	sam.save()
+	sam._keep_morning()
+	sam.save()
+	sam.leave()
+	t.eq(sam.saves().map(func(save): return save.is_earlier), [false], "")
+	var path: String = sam.saves()[0].path
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("not a save")
+	file.close()
+	var found: Dictionary = sam.saves()[0]
+	t.ok(found.is_earlier, "the list says so")
+	t.ok(sam.rename_save(found, "Dusty's"), "")
+	var kept := Array(DirAccess.get_files_at(sam.folder + "earlier/")).filter(func(one): return "_unopened_" in one)
+	t.eq(kept.map(func(one): return FileAccess.get_file_as_string(sam.folder + "earlier/" + one)), ["not a save"], "what couldn't be opened is still there")
+	t.ok(sam.delete_save(sam.saves()[0]), "")
+	t.eq(DirAccess.get_files_at(sam.folder + "earlier/").size(), 0, "and goes with the save")
+
+
+func test_renaming_a_save(t):
+	var sam := hosting()
+	sam.leave()
+	var before: Dictionary = sam.saves()[0]
+	t.eq([sam.rename_save(before, " \u200b "), sam.rename_save(before, "The Big Pineapple Stop By The Road")], [false, true], "")
+	var after: Dictionary = sam.saves()[0]
+	t.eq([sam.name_of(after), after.saved_at, after.path, after.state.people], ["The Big Pineapple Stop B", before.saved_at, before.path, before.state.people], "")
+	sam.host({"name": "Sam"}, after, _port)
+	t.eq([sam.state.place_name, sam.rename_save(after, "No"), sam.delete_save(after)], ["The Big Pineapple Stop B", false, false], "not while it's being played")
+
+
+func test_deleting_a_save_takes_all_of_it(t):
+	var sam := hosting()
+	sam.save()
+	sam._keep_morning()
+	sam.leave()
+	sam.host({"name": "Sam"}, {}, _port)
+	sam.save()
+	sam._keep_morning()
+	sam.leave()
+	var all: Array = sam.saves()
+	t.eq([all.size(), sam.delete_save(all[1])], [2, true], "")
+	t.eq(sam.saves().map(func(save): return save.path), [all[0].path], "only that one")
+	t.eq(Array(DirAccess.get_files_at(sam.folder + "earlier/")).filter(func(file): return file.begins_with(all[1].path.get_file().trim_suffix(".save"))), [], "its mornings too, or it'd come back")
+	t.eq(DirAccess.get_files_at(sam.folder + "earlier/").size(), 1, "")
+
+
+func test_friends_hear_what_its_called(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	t.eq([jo.name_place("Mine"), jo.state.place_name], [false, ""], "only whoever's hosting names it")
+	sam.name_place("Dusty's")
+	run(0.5)
+	t.eq(jo.state.place_name, "Dusty's", "")
+
+
+# A host always has somewhere to save. Without one, nothing is written, not even beside the game.
+func test_no_save_without_a_place_for_it(t):
+	var sam := pc("Sam")
+	var land := Homestead.start(7)
+	land.arrive("Sam", Looks.clean({"name": "Sam"}))
+	sam.world = land
+	sam.state = land.state
+	sam.me = "Sam"
+	sam.save()
+	sam.leave()
+	for path in [Saves.NEW, "res://" + Saves.NEW, sam.folder + Saves.NEW]:
+		t.ok(not FileAccess.file_exists(path), "nothing at %s" % path)

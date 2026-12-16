@@ -1,0 +1,133 @@
+class_name Farming
+extends RefCounted
+
+# Hoeing, planting and picking. The host's only, apart from what's static.
+
+const GROWING := "Something's growing there."
+const NO_HOE_HERE := "That's no good for digging."
+const NOTHING_TO_PICK := "It isn't ready to pick yet."
+
+# The ones a tool does, instead of a hand.
+const DIGS := ["till", "untill"]
+const TOO_LATE := "Somebody got to that first."
+# For whoever doesn't say what they thought was growing.
+const ANYTHING := "anything"
+
+var _land: WeakRef
+
+
+func _init(land: Homestead) -> void:
+	_land = weakref(land)
+
+
+func _home() -> Homestead:
+	return _land.get_ref()
+
+
+# What someone would do to this tile with this in their hand: "till", "untill", "plant", "pick" or "". Picking takes nothing at all.
+static func job(state: Dictionary, cell: Vector2i, item: String) -> String:
+	if state.soil.has(cell):
+		var soil: Dictionary = state.soil[cell]
+		if Garden.is_ripe(soil, state.day):
+			return "pick"
+		if item == Things.PICKAXE:
+			return "" if Garden.is_planted(soil) else "untill"
+		return "plant" if not Garden.is_planted(soil) and Garden.crop_of(item) != "" else ""
+	return "till" if item == Things.HOE and why_not_till(state, cell) == "" else ""
+
+
+static func why_not_till(state: Dictionary, cell: Vector2i) -> String:
+	if not Plot.is_land(cell):
+		return NO_HOE_HERE
+	if state.soil.has(cell):
+		return GROWING if Garden.is_planted(state.soil[cell]) else ""
+	if state.wild.has(cell):
+		return Homestead.CLEAR_IT
+	if state.floors.has(cell):
+		return NO_HOE_HERE
+	if state.builds.values().any(func(build): return cell in Plot.cells_of(build)):
+		return Homestead.NOT_CLEAR
+	return Homestead.PLANNED if state.plans.has(Edges.of_cell(cell)) or Carpentry.is_wanted_in(state, {"what": "pile", "cell": cell, "turn": 0}) else ""
+
+
+# slot is what's in their hand. meant is what they saw that they'd be doing, in case somebody else has been there since.
+func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
+	var land := _home()
+	var carry := land.carried(name)
+	var bar: Array = carry.bar
+	if slot < 0 or slot >= bar.size():
+		return Homestead.NONSENSE
+	var off := _why_not_at(name, cell)
+	if off != "":
+		return off
+	var item: String = "" if bar[slot] == null else bar[slot].item
+	var does := job(land.state, cell, item)
+	if meant != "" and does != meant:
+		return TOO_LATE
+	if does == "":
+		return NOTHING_TO_PICK if Garden.is_planted(land.state.soil.get(cell, {})) else why_not_till(land.state, cell)
+	# Hands are as quick as whoever's clicking.
+	if does in DIGS and land.is_too_soon(name):
+		return ""
+	# Nothing there at all is grass again.
+	var soil: Variant = null if does == "untill" else Garden.BARE.duplicate()
+	var what := ""
+	var gives := {}
+	match does:
+		"plant":
+			what = Garden.crop_of(item)
+			soil = Garden.plant(what, land.state.day, name)
+			Bag.take_from(bar, slot, 1)
+		"pick":
+			what = land.state.soil[cell].what
+			gives = {what: Things.CROPS[what].gives}
+			if not Carry.fits(carry, gives):
+				return land.no_room()
+			Carry.put(carry, what, gives[what])
+			land.today.gathered[what] = land.today.gathered.get(what, 0) + gives[what]
+			soil = Garden.picked(land.state.soil[cell], land.state.day)
+	land.change({"do": "soil", "cell": cell, "soil": soil})
+	if not does in DIGS:
+		land.set_carried(name, carry)
+	land.change({"do": "tended", "by": name, "cell": cell, "does": does, "what": what, "gives": gives})
+	return ""
+
+
+# Digs up what's growing here, or lets bare soil go back to grass. Seeds only come back on the day they went in.
+func clear(name: String, cell: Vector2i, meant := ANYTHING) -> String:
+	var land := _home()
+	if not land.state.soil.has(cell):
+		return Homestead.GONE
+	if meant != ANYTHING and meant != land.state.soil[cell].what:
+		return TOO_LATE
+	var off := _why_not_at(name, cell, Homestead.BUILD_REACH)
+	if off != "":
+		return off
+	var soil: Dictionary = land.state.soil[cell]
+	var gives := {}
+	if Garden.is_planted(soil) and soil.planted == land.state.day:
+		gives[Things.CROPS[soil.what].seed] = 1
+		var pockets := Pockets.new(land, name)
+		if not pockets.give(gives):
+			return _home().no_room()
+		pockets.keep()
+	land.change({"do": "soil", "cell": cell, "soil": Garden.BARE.duplicate() if Garden.is_planted(soil) else null})
+	land.change({"do": "tended", "by": name, "cell": cell, "does": "clear", "what": soil.what, "gives": gives})
+	return ""
+
+
+func _why_not_at(name: String, cell: Vector2i, within := Homestead.REACH) -> String:
+	var land := _home()
+	var rect := Rect2i(cell, Vector2i.ONE)
+	if not Plot.is_land(cell) or Plot.far_from(land.spot_of(name), rect) > within + Homestead.REACH_SLACK:
+		return Homestead.TOO_FAR
+	return "" if Homestead.is_clear_to(land.spot_of(name), rect, land.in_the_way()) else Homestead.BEHIND_WALL
+
+
+# Anything in a save that doesn't make sense is dropped, so it's never a reason not to open it.
+static func drop_bad_soil(state: Dictionary) -> void:
+	if not state.soil is Dictionary:
+		state.soil = {}
+	for cell in state.soil.keys():
+		if not cell is Vector2i or not Plot.is_land(cell) or not Garden.is_soil(state.soil[cell]):
+			state.soil.erase(cell)

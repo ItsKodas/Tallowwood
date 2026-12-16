@@ -1,0 +1,121 @@
+class_name Hiding
+extends RefCounted
+
+# Finds out who can't be seen because something's in the way, so that whatever it is goes thin around them. Someone who's
+# only partly covered stays that way. It looks along a few straight lines from each person to the camera.
+
+# One person is looked for at a time, so a crowd takes no longer than one.
+const LOOKS_EVERY := 0.1
+const CLEARS_IN := 0.25
+# How far towards the camera something can be and still cover anyone, and how far to the side. Trees are the tallest.
+const REACH := 10.5
+const ASIDE := 2.6
+# On someone standing: how far to the right on the screen, and how high. Their head's first.
+const STANDING := [Vector2(-0.11, 1.22), Vector2(0.11, 1.22), Vector2(-0.16, 0.82), Vector2(0.16, 0.82), Vector2(0.0, 0.42)]
+const HEAD := 2
+# How many of those have to be covered before anything goes thin. It stays thin until fewer than this many are.
+const HIDDEN_FROM := 4
+const HIDDEN_UNTIL := 3
+
+# Each is called with a place on the map, and gives [[mesh, where it stands], ...] for what could cover someone there. A doorframe
+# has true as well, because it only ever covers a face, and that's enough.
+var _sources: Array[Callable] = []
+# {player: {"middle": Vector3, "is_hidden": bool, "share": float}}
+var _people := {}
+var _turn := 0
+var _wait := 0.0
+
+
+func _init(sources: Array[Callable]) -> void:
+	_sources = sources
+
+
+func clear() -> void:
+	_people.clear()
+	Blocks.go_thin([])
+
+
+# people is {player: where their spots are, from spots_on()}.
+func step(seconds: float, people: Dictionary) -> void:
+	for player in _people.keys():
+		if not people.has(player):
+			_people.erase(player)
+	_wait -= seconds
+	var names := people.keys()
+	# Whoever's new is looked for straight away.
+	for player in names:
+		if not _people.has(player):
+			_people[player] = {"middle": Vector3.ZERO, "is_hidden": false, "share": 0.0}
+			_people[player].is_hidden = is_hidden(people[player], false)
+			_people[player].share = 1.0 if _people[player].is_hidden else 0.0
+	if _wait <= 0.0 and not names.is_empty():
+		_wait = LOOKS_EVERY / names.size()
+		_turn = (_turn + 1) % names.size()
+		var one: Dictionary = _people[names[_turn]]
+		one.is_hidden = is_hidden(people[names[_turn]], one.is_hidden)
+	var hidden := []
+	for player in names:
+		var one: Dictionary = _people[player]
+		one.middle = middle_of(people[player])
+		one.share = move_toward(one.share, 1.0 if one.is_hidden else 0.0, seconds / CLEARS_IN)
+		if one.share > 0.0:
+			hidden.append(Vector4(one.middle.x, one.middle.y, one.middle.z, one.share))
+	Blocks.go_thin(hidden)
+
+
+# The spots on someone to look for. If they're lying down, high is how far up that is, and they lie across the screen.
+static func spots_on(place: Vector2, high := -1.0) -> Array:
+	var right := Iso.camera_basis().x
+	return STANDING.map(func(spot: Vector2):
+		var foot := Vector3(place.x, 0.0, place.y)
+		return foot + right * spot.x + Vector3.UP * spot.y if high < 0.0 else foot + right * (spot.y - 0.7) + Vector3.UP * (high + 0.2))
+
+
+static func middle_of(spots: Array) -> Vector3:
+	return spots.reduce(func(sum, spot): return sum + spot, Vector3.ZERO) / spots.size()
+
+
+func is_hidden(spots: Array, was_hidden: bool) -> bool:
+	var towards := Iso.camera_basis().z
+	var middle := middle_of(spots)
+	var covered := {}
+	var framed := {}
+	for source in _sources:
+		for one in source.call(Vector2(middle.x, middle.z)):
+			var shape: TriangleMesh = one[0].generate_triangle_mesh() if one[0] != null else null
+			if shape == null:
+				continue
+			var inside: Transform3D = one[1].affine_inverse()
+			for i in spots.size():
+				if not (covered.has(i) and (one.size() < 3 or framed.has(i))) and not shape.intersect_ray(inside * spots[i], inside.basis * towards).is_empty():
+					covered[i] = true
+					if one.size() > 2 and one[2] and i < HEAD:
+						framed[i] = true
+			if covered.size() == spots.size() or framed.size() == HEAD:
+				return true
+	var heads := range(HEAD).filter(func(i): return covered.has(i)).size()
+	if was_hidden:
+		return heads > 0 and covered.size() >= HIDDEN_UNTIL
+	return heads == HEAD and covered.size() >= HIDDEN_FROM
+
+
+# Whether something standing here could cover someone there.
+static func could_cover(here: Vector2, there: Vector2, aside := ASIDE) -> bool:
+	var from_them := here - there
+	var ahead := from_them.dot(-Iso.up())
+	return ahead > -aside and ahead < REACH and absf(from_them.dot(Iso.right())) < aside
+
+
+# Every cell where something could cover someone there.
+static func cells_before(there: Vector2) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var far := REACH * sqrt(0.5) + ASIDE
+	# From a little behind them to as far as anything reaches, on the camera's side.
+	var nearer := Iso.nearer()
+	var xs := [there.x - ASIDE, there.x + far] if nearer.x > 0 else [there.x - far, there.x + ASIDE]
+	var ys := [there.y - ASIDE, there.y + far] if nearer.y > 0 else [there.y - far, there.y + ASIDE]
+	for x in range(floori(xs[0]), ceili(xs[1])):
+		for y in range(floori(ys[0]), ceili(ys[1])):
+			if could_cover(Vector2(x + 0.5, y + 0.5), there):
+				out.append(Vector2i(x, y))
+	return out

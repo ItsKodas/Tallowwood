@@ -1,0 +1,227 @@
+class_name Kitchen
+extends RefCounted
+
+# Making food, carrying plates and serving it, on the host. Customers are in Traffic.
+#
+# state.prepping is {name: {id, dish, left, of}}: who's at a prep table, making what, with how many seconds to go out of how
+# many. A person's plates are what's in their hands. A counter's ticket is {id, dish}: who's at the front and what they want.
+
+const SOMEONE_THERE := "Someone's using it."
+
+var _land: WeakRef
+
+
+func _init(land: Homestead) -> void:
+	_land = weakref(land)
+
+
+func _home() -> Homestead:
+	return _land.get_ref()
+
+
+func step(seconds: float) -> void:
+	var home := _home()
+	for name in home.state.get("prepping", {}).keys():
+		var job: Dictionary = home.state.prepping[name]
+		var table: Dictionary = home.state.builds.get(job.id, {})
+		var at: Variant = _where(name)
+		if table.is_empty() or at == null or Plot.far_from(at, Plot.area(table)) > Dishes.STAYS_WITHIN:
+			_stop(name, Dishes.MOVED_AWAY)
+			continue
+		job.left -= seconds
+		if job.left <= 0.0:
+			_finish(name, job)
+
+
+# Where someone is, staff too, or null when they're not here.
+func _where(name: String) -> Variant:
+	var home := _home()
+	if home.state.get("staff", {}).has(name):
+		return home.staff.spot_of(name)
+	return home.spot_of(name) if home.state.people.get(name, {}).get("here", false) else null
+
+
+# Start making a lot of something at a prep table.
+func prep(name: String, id: int, dish: String) -> String:
+	var home := _home()
+	var state := home.state
+	if not Dishes.is_dish(dish) or not state.builds.has(id) or state.builds[id].what != "prep_table" or state.builds[id].left > 0:
+		return Homestead.NONSENSE
+	var table: Dictionary = state.builds[id]
+	var is_staff: bool = state.get("staff", {}).has(name)
+	var off := "" if is_staff else home.why_not_reach(name, table)
+	if off != "":
+		return off
+	var in_the_way := ""
+	for other in state.get("prepping", {}).keys():
+		if other != name and state.prepping[other].id == id:
+			if is_staff or not state.get("staff", {}).has(other):
+				return SOMEONE_THERE
+			in_the_way = other
+	var recipe: Dictionary = Dishes.RECIPES[dish]
+	var pockets := Pockets.new(home, name, 0, Plot.middle_of(table))
+	if not recipe.takes.keys().all(func(item): return pockets.count(item) >= recipe.takes[item]):
+		return Carpentry.still_needs(recipe.takes, pockets.count)
+	if fridge_room(state, table, dish) < recipe.gives:
+		return Dishes.NO_FRIDGE
+	# Staff make way for us, once we can really start.
+	if in_the_way != "":
+		_stop(in_the_way, "")
+	var seconds := Dishes.PREP_SECONDS * (Dishes.STAFF_SLOWER if is_staff else 1.0)
+	home.change({"do": "prepping", "name": name, "job": {"id": id, "dish": dish, "left": seconds, "of": seconds}})
+	return ""
+
+
+func stop(name: String) -> String:
+	if _home().state.get("prepping", {}).has(name):
+		_stop(name, "")
+	return ""
+
+
+func _stop(name: String, why: String) -> void:
+	_home().change({"do": "prepping", "name": name, "job": {}, "why": why})
+
+
+func _finish(name: String, job: Dictionary) -> void:
+	var home := _home()
+	var table: Dictionary = home.state.builds[job.id]
+	var recipe: Dictionary = Dishes.RECIPES[job.dish]
+	var pockets := Pockets.new(home, name, 0, Plot.middle_of(table))
+	if not pockets.take(recipe.takes):
+		_stop(name, Dishes.RAN_OUT)
+		return
+	if fridge_room(home.state, table, job.dish) < recipe.gives:
+		_stop(name, Dishes.NO_FRIDGE)
+		return
+	pockets.keep()
+	var left: int = recipe.gives
+	for id in fridges(home.state, table):
+		var slots: Array = home.state.builds[id].slots.duplicate(true)
+		left = Bag.put(slots, job.dish, left)
+		home.set_build(id, {"slots": slots})
+		if left == 0:
+			break
+	home.change({"do": "prepping", "name": name, "job": {}, "why": ""})
+	home.change({"do": "made_dish", "by": name, "id": job.id, "dish": job.dish, "many": recipe.gives, "at": Plot.middle_of(table)})
+
+
+# The fridges a table puts what it makes in, nearest first.
+static func fridges(state: Dictionary, table: Dictionary) -> Array:
+	return Homestead.storage_for(state, Plot.middle_of(table), true).filter(func(id): return state.builds[id].what == "fridge")
+
+
+static func fridge_room(state: Dictionary, table: Dictionary, dish: String) -> int:
+	return fridges(state, table).reduce(func(sum, id): return sum + Bag.room_for(state.builds[id].slots, dish), 0)
+
+
+# A plate from the fridge into my hands.
+func take_plate(name: String, id: int, dish: String) -> String:
+	var home := _home()
+	var state := home.state
+	if not state.builds.has(id) or state.builds[id].what != "fridge" or not Dishes.is_dish(dish):
+		return Homestead.NONSENSE
+	var off := home.why_not_reach(name, state.builds[id])
+	if off != "":
+		return off
+	var plates: Array = state.people[name].get("plates", [])
+	if plates.size() >= Dishes.PLATES:
+		return Dishes.HANDS_FULL
+	var slots: Array = state.builds[id].slots.duplicate(true)
+	if Bag.take(slots, dish, 1) == 0:
+		return Homestead.GONE
+	home.set_build(id, {"slots": slots})
+	home.set_person(name, {"plates": plates + [dish]})
+	return ""
+
+
+# Whatever's in my hands back in the fridge.
+func put_plates(name: String, id: int) -> String:
+	var home := _home()
+	var state := home.state
+	if not state.builds.has(id) or state.builds[id].what != "fridge":
+		return Homestead.NONSENSE
+	var off := home.why_not_reach(name, state.builds[id])
+	if off != "":
+		return off
+	var slots: Array = state.builds[id].slots.duplicate(true)
+	var kept := []
+	for dish in state.people[name].get("plates", []):
+		if Bag.put(slots, dish, 1) > 0:
+			kept.append(dish)
+	home.set_build(id, {"slots": slots})
+	home.set_person(name, {"plates": kept})
+	return ""
+
+
+# Handing over what the one at the front ordered.
+func serve(name: String, id: int) -> String:
+	var home := _home()
+	var state := home.state
+	if not state.builds.has(id) or state.builds[id].what != "counter":
+		return Homestead.NONSENSE
+	var counter: Dictionary = state.builds[id]
+	if not Dishes.is_behind(counter, home.spot_of(name)):
+		return Dishes.NOT_BEHIND
+	if counter.get("ticket") == null:
+		var by: String = counter.get("served_by", "")
+		return Dishes.BEATEN % by if by != "" and by != name else Dishes.NOTHING_WAITING
+	var dish: String = counter.ticket.dish
+	var plates: Array = state.people[name].get("plates", []).duplicate()
+	if not dish in plates:
+		return Dishes.NO_PLATE
+	plates.erase(dish)
+	home.set_person(name, {"plates": plates})
+	hand_over(name, id, dish)
+	return ""
+
+
+# Paid for and on its way to a seat. Staff come here straight from the fridge.
+func hand_over(name: String, id: int, dish: String) -> void:
+	var home := _home()
+	var state := home.state
+	var counter: Dictionary = state.builds[id]
+	var paid := Dishes.price(dish)
+	var line: Dictionary = home.today.sold.get_or_add(dish, {"many": 0, "paid": 0})
+	line.many += 1
+	line.paid += paid
+	var who: int = counter.ticket.id
+	home.set_build(id, {"ticket": null, "served_by": name})
+	home.change({"do": "money", "money": state.money + paid})
+	home.change({"do": "sale", "item": dish, "many": 1, "paid": paid, "at": Plot.middle_of(counter), "by": name})
+	home.traffic.served(who)
+
+
+# A menu board's dishes, and whether it's open.
+func set_menu(name: String, id: int, menu: Array, is_open: bool) -> String:
+	var home := _home()
+	if not home.state.builds.has(id) or home.state.builds[id].what != "menu_board":
+		return Homestead.NONSENSE
+	if not menu.all(func(dish): return dish is String and Dishes.is_dish(dish)):
+		return Homestead.NONSENSE
+	home.set_build(id, {"menu": menu, "is_open": is_open})
+	home.change({"do": "menu", "by": name, "id": id})
+	return ""
+
+
+# Overnight everything made goes off. Gives how many.
+func spoil() -> int:
+	var home := _home()
+	var thrown := 0
+	for id in home.state.builds:
+		var build: Dictionary = home.state.builds[id]
+		if build.has("slots") and build.slots.any(func(slot): return slot != null and Dishes.is_dish(slot.item)):
+			var slots: Array = build.slots.duplicate(true)
+			for dish in Dishes.ALL:
+				thrown += Bag.take(slots, dish, Things.STACK * slots.size())
+			home.set_build(id, {"slots": slots})
+		if build.get("ticket") != null:
+			home.set_build(id, {"ticket": null})
+	for name in home.state.people:
+		var plates: Array = home.state.people[name].get("plates", [])
+		if not plates.is_empty():
+			thrown += plates.size()
+			home.set_person(name, {"plates": []})
+	if not home.state.get("prepping", {}).is_empty():
+		for name in home.state.prepping.keys():
+			_stop(name, "")
+	return thrown

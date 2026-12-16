@@ -159,12 +159,12 @@ func _add_buttons() -> void:
 	var turns := []
 	for way in [-1.0, 1.0]:
 		var button := ChunkyButton.new([{"picture": Creator.drawn(ARROW, way > 0.0)}])
-		button.tooltip_text = "Turn around. You can drag them too"
+		button.tooltip_text = "Turn around. You can drag to turn as well"
 		button.button_down.connect(func(): turning = way)
 		button.button_up.connect(func(): turning = 0.0)
 		turns.append(button)
 	var closer := ChunkyButton.new([{"picture": Creator.drawn(GLASS)}], func(): is_close = not is_close)
-	closer.tooltip_text = "Closer, or all of them"
+	closer.tooltip_text = "Closer, or the whole figure"
 	_buttons = Chunky.row([turns[0], closer, turns[1]], 10)
 	_buttons.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_buttons.grow_horizontal = Control.GROW_DIRECTION_BOTH

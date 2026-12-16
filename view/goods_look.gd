@@ -4,6 +4,15 @@ extends RefCounted
 # Goods you can count: a pile has exactly as many pieces in it as there are.
 
 const FULL := Things.STACK
+# What's grown.
+const COLORS := {"radishes": Color("cf3a5a"), "lettuces": Color("7fae48"), "tomatoes": Color("d8402f"), "strawberries": Color("d9324a"), "pumpkins": Color("e58a2e"), "pineapples": Color("d9a637")}
+# These are sold as little plants.
+const ROOTED := ["strawberry_runners", "pineapple_tops"]
+const DISH_COLORS := {"garden_salad": [Color("7fae48"), Color("8fc058")], "salad_sandwich": [Color("e3b878"), Color("d9a868")],
+	"pumpkin_wrap": [Color("f2d8a8"), Color("e8c890")], "fruit_cup": [Color("e8507a"), Color("f2c84a")]}
+const GLASS := Color("a9d3d8")
+const SOIL := Color("a08560")
+const GRAVEL := Color("b9a891")
 
 
 # Piles this many into a space, from the bottom up, with room left for a full stack. The front is towards z 0.
@@ -19,12 +28,43 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			for i in count:
 				var at := space.position + Vector3((i % wide + 0.5) * across.x / wide, (i / wide + 0.5) * each, luck.randf() * 0.04)
 				_log(blocks, item, at, across.z - 0.05, each)
+		"planks":
+			# Flat, two across, with a little air between.
+			var thick := across.y / (FULL / 2.0)
+			for i in count:
+				var at := space.position + Vector3((i % 2 + 0.5) * across.x / 2.0, (i / 2 + 0.5) * thick, across.z / 2.0)
+				blocks.box(at, Vector3(across.x / 2.0 - 0.02, minf(thick, 0.1) * 0.8, across.z - luck.randf() * 0.05), [Paint.SLATS, Paint.CUT_WOOD, Paint.SLATS_SHADE][(i + i / 2) % 3])
+		"bricks":
+			# Five courses of four, each turned from the one below.
+			var high := minf(across.y / 5.0, 0.13)
+			for i in count:
+				var is_long := i / 4 % 2 == 0
+				var off := Vector3((i % 2 + 0.5) / 2.0, 0.0, (i % 4 / 2 + 0.5) / 2.0)
+				var size := Vector3(across.x / 2.0, high, across.z / 2.0) - Vector3(0.025 if is_long else 0.05, 0.015, 0.05 if is_long else 0.025)
+				blocks.box(space.position + off * Vector3(across.x, 0.0, across.z) + Vector3.UP * (i / 4 + 0.5) * high, size, Paint.BRICKS[(i + i / 4) % 3])
+		"glass":
+			# Standing on edge with paper between, as glass travels.
+			var each := across.x / FULL
+			for i in count:
+				var at := space.position + Vector3((i + 0.5) * each, across.y * 0.46, across.z / 2.0)
+				blocks.box(at, Vector3(each * 0.6, across.y * 0.88, across.z * 0.9), GLASS if i % 2 == 0 else GLASS.darkened(0.18))
+			for z in [0.06, 0.94]:
+				blocks.box(space.position + Vector3(across.x * 0.5, across.y * 0.12, across.z * z), Vector3(across.x, across.y * 0.24, 0.05), Paint.SLATS)
 		"flowers":
 			var wide := clampi(roundi(sqrt(FULL * across.x / across.z)), 1, FULL)
 			var deep := ceili(float(FULL) / wide)
 			for i in count:
 				var at := space.position + Vector3((i % wide + 0.5) * across.x / wide, 0.0, (i / wide + 0.5) * across.z / deep)
 				_flower(blocks, at, minf(across.y, 0.4) * luck.randf_range(0.75, 1.0), i)
+		"wireless":
+			# One to a slot, aerial down, as big as fits but no bigger than itself.
+			var fits := minf(minf(across.x / RADIO_FOLDED.x, across.y / RADIO_FOLDED.y), across.z / RADIO_FOLDED.z)
+			radio(blocks, space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5), minf(fits * 0.92, 1.0), true)
+		Things.HOE:
+			var foot := space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5)
+			var long := minf(across.y, 0.9)
+			blocks.box(foot + Vector3.UP * long / 2.0, Vector3(0.06, long, 0.06), Paint.SLATS)
+			blocks.box(foot + Vector3(0.0, long - 0.04, -0.1), Vector3(0.24, 0.07, 0.2), Paint.STEEL)
 		_:
 			var each := pow(across.x * across.y * across.z / FULL, 1.0 / 3.0)
 			var wide := maxi(roundi(across.x / each), 1)
@@ -36,12 +76,114 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 				_lump(blocks, item, space.position + (cell + Vector3(0.5, 0.5, 0.5)) * size, size, luck, i)
 
 
-static func _log(blocks: Blocks, item: String, at: Vector3, long: float, thick: float) -> void:
-	var lying := Basis(Vector3.RIGHT, PI / 2.0)
+# A wireless: a walnut case, a cream speaker grille on the right as you face it, a round dial on the left and a short aerial.
+# Its feet are at foot, it's by times as big, and its front faces -z before it's turned. Folded, the aerial lies along the top.
+# DIAL is the middle of the dial's window at full size, where the light goes. RADIO_FOLDED is how big it is folded, at full size.
+const DIAL := Vector3(0.15, 0.255, -0.173)
+const RADIO_FOLDED := Vector3(0.62, 0.47, 0.36)
+const RADIO_DARK := Color("3a3533")
+# Dark walnut, like the old sets.
+const RADIO_WOOD := Color("7a5744")
+
+
+static func radio(blocks: Blocks, foot: Vector3, by := 1.0, is_folded := false, turn := Basis.IDENTITY) -> void:
+	var put := func(middle: Vector3, size: Vector3, color: Color) -> void:
+		blocks.box(foot + turn * (middle * by), size * by, color, turn)
+	# Facing out of the front.
+	var out := turn * Basis(Vector3.RIGHT, -PI / 2.0)
+	var disc := func(middle: Vector3, thick: float, radius: float, color: Color, sides: int) -> void:
+		blocks.tube(foot + turn * (middle * by), thick * by, radius * by, radius * by, color, sides, out)
+	put.call(Vector3(0.0, 0.02, 0.0), Vector3(0.54, 0.04, 0.26), RADIO_DARK)
+	put.call(Vector3(0.0, 0.22, 0.0), Vector3(0.6, 0.36, 0.3), RADIO_WOOD)
+	put.call(Vector3(0.0, 0.415, 0.0), Vector3(0.62, 0.03, 0.32), Paint.SLATS)
+	# The grille, with slats across.
+	put.call(Vector3(-0.13, 0.22, -0.155), Vector3(0.26, 0.26, 0.02), Paint.CHINA)
+	for i in 4:
+		put.call(Vector3(-0.13, 0.13 + i * 0.06, -0.166), Vector3(0.24, 0.02, 0.01), Paint.SLATS_SHADE)
+	# The dial: a dark rim, a cream face, a dark window across it for the light and a red needle.
+	disc.call(Vector3(DIAL.x, DIAL.y, -0.15), 0.015, 0.1, RADIO_DARK, 10)
+	disc.call(Vector3(DIAL.x, DIAL.y, -0.15), 0.02, 0.082, Paint.CUT_WOOD.lightened(0.3), 10)
+	put.call(DIAL, Vector3(0.14, 0.045, 0.006), RADIO_DARK)
+	put.call(Vector3(DIAL.x + 0.01, DIAL.y, -0.181), Vector3(0.014, 0.1, 0.004), Paint.BLANKET)
+	# Two knobs under it.
+	for x in [0.09, 0.21]:
+		disc.call(Vector3(x, 0.095, -0.15), 0.03, 0.026, RADIO_DARK, 8)
+	if is_folded:
+		blocks.tube(foot + turn * (Vector3(-0.2, 0.445, 0.1) * by), 0.4 * by, 0.018 * by, 0.018 * by, Paint.STEEL, 5, turn * Basis(Vector3.BACK, -PI / 2.0))
+	else:
+		var lean := turn * Basis(Vector3.BACK, -0.35)
+		blocks.tube(foot + turn * (Vector3(0.2, 0.43, 0.08) * by), 0.22 * by, 0.02 * by, 0.014 * by, Paint.STEEL, 5, lean)
+		blocks.box(foot + turn * (Vector3(0.2, 0.43, 0.08) * by) + lean * (Vector3.UP * 0.225 * by), Vector3.ONE * 0.035 * by, Paint.STEEL, lean)
+
+
+# A stockpile, where each piece stands for a few of them. It fills up from the ground.
+const HEAP := 60
+const HEAP_WIDE := 2.76
+
+
+static func heap(blocks: Blocks, item: String, pieces: int) -> void:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = hash(item)
+	match item:
+		"wood":
+			var each := HEAP_WIDE / 10.0
+			for i in pieces:
+				_log(blocks, item, Vector3((i % 10 - 4.5) * each, 0.1 + (i / 10 + 0.5) * each * 0.94, -0.86 + luck.randf() * 0.08), 1.64, each)
+		"planks":
+			var wide := HEAP_WIDE / 4.0
+			for i in pieces:
+				var at := Vector3((i % 4 - 1.5) * wide, 0.15 + i / 4 * 0.1, luck.randf_range(-0.03, 0.03))
+				blocks.box(at, Vector3(wide - 0.05, 0.075, 1.66), [Paint.SLATS, Paint.CUT_WOOD, Paint.SLATS_SHADE][(i + i / 4) % 3])
+		"bricks":
+			var size := Vector3(HEAP_WIDE / 5.0, 0.4, 0.42)
+			for i in pieces:
+				var at := Vector3((i % 5 - 2) * size.x, 0.1 + i / 20 * size.y, (i / 5 % 4 - 1.5) * size.z)
+				for course in 2:
+					blocks.box(at + Vector3.UP * (course + 0.5) * size.y / 2.0, Vector3(size.x - 0.03 - course * 0.02, size.y / 2.0 - 0.015, size.z - 0.03), Paint.BRICKS[(i + i / 5 + course) % 3])
+		_:
+			# A mound, with each layer smaller than the one below.
+			var done := 0
+			for layer: Vector2i in [Vector2i(7, 4), Vector2i(6, 3), Vector2i(5, 2), Vector2i(4, 1)]:
+				var high := 0.16 + 0.3 * (4 - layer.y)
+				for i in mini(pieces - done, layer.x * layer.y):
+					var at := Vector3((i % layer.x - (layer.x - 1) / 2.0) * 0.39, high, (i / layer.x - (layer.y - 1) / 2.0) * 0.42)
+					if item == "gravel":
+						blocks.lump(at + Vector3.DOWN * 0.06, Vector3(0.62, 0.36, 0.66), GRAVEL.darkened(0.07 * (i % 2)), 7)
+						for j in 3:
+							blocks.box(at + Vector3(luck.randf_range(-0.16, 0.16), 0.11, luck.randf_range(-0.16, 0.16)), Vector3.ONE * 0.07, Paint.STONES[j].lightened(0.1))
+					else:
+						_lump(blocks, item, at, Vector3(0.44, 0.38, 0.46), luck, done + i)
+				done += mini(pieces - done, layer.x * layer.y)
+
+
+# One of something from the garden, about this big.
+static func _grown(blocks: Blocks, item: String, at: Vector3, size: Vector3, number: int) -> void:
+	var color: Color = COLORS[item].lightened(0.1 * (number % 2))
+	var top := at + Vector3.UP * size.y * 0.42
+	match item:
+		"lettuces":
+			blocks.lump(at, size, color, 7)
+			blocks.lump(at + Vector3.UP * size.y * 0.25, size * Vector3(0.6, 0.6, 0.6), color.lightened(0.25), 5)
+		"pumpkins":
+			blocks.lump(at, size * Vector3(1.0, 0.85, 1.0), color, 8)
+			blocks.box(top, size * Vector3(0.14, 0.2, 0.14), Paint.STALK)
+		"pineapples":
+			blocks.lump(at + Vector3.DOWN * size.y * 0.1, size * Vector3(0.7, 0.85, 0.7), color, 6)
+			blocks.tube(at + Vector3.UP * size.y * 0.25, size.y * 0.35, size.x * 0.12, size.x * 0.32, Paint.STALK, 5)
+		"radishes":
+			blocks.lump(at, size * Vector3(0.75, 0.75, 0.75), color, 6)
+			blocks.box(top, size * Vector3(0.3, 0.3, 0.15), Paint.STALK)
+		_:
+			blocks.lump(at, size * 0.9, color, 6)
+			blocks.box(top, size * Vector3(0.45, 0.08, 0.45), Paint.STALK)
+
+
+# From at, towards z unless it's lying some other way.
+static func _log(blocks: Blocks, item: String, at: Vector3, long: float, thick: float, lying := Basis(Vector3.RIGHT, PI / 2.0)) -> void:
 	var radius := thick * (0.5 if item == "wood" else 0.28)
 	blocks.tube(at, long, radius, radius, Paint.BARK if item == "wood" else Paint.TIMBER, 6, lying)
 	if item == "wood":
-		blocks.tube(at + Vector3.FORWARD * 0.015, long + 0.03, radius * 0.7, radius * 0.7, Paint.CUT_WOOD, 6, lying)
+		blocks.tube(at - lying * Vector3.UP * 0.015, long + 0.03, radius * 0.7, radius * 0.7, Paint.CUT_WOOD, 6, lying)
 
 
 static func _flower(blocks: Blocks, foot: Vector3, high: float, number: int) -> void:
@@ -51,7 +193,34 @@ static func _flower(blocks: Blocks, foot: Vector3, high: float, number: int) -> 
 
 static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck: RandomNumberGenerator, number: int) -> void:
 	var off := Vector3(luck.randf_range(-0.1, 0.1), 0.0, luck.randf_range(-0.1, 0.1)) * size
+	if COLORS.has(item):
+		_grown(blocks, item, at, size, number)
+		return
+	if item in Things.SEEDS:
+		var crop := Garden.crop_of(item)
+		if item in ROOTED:
+			blocks.lump(at, size * Vector3(0.7, 0.9, 0.7), Paint.STALK.lightened(0.1 * (number % 2)), 5)
+			blocks.box(at + Vector3.DOWN * size.y * 0.35, size * Vector3(0.4, 0.3, 0.4), SOIL)
+		else:
+			# A packet, with what it'll be on the front.
+			blocks.box(at, size * Vector3(0.82, 0.92, 0.5), Paint.CHINA if number % 2 == 0 else Paint.CUT_WOOD)
+			blocks.box(at + Vector3.FORWARD * size.z * 0.26, size * Vector3(0.5, 0.45, 0.05), COLORS[crop])
+			blocks.box(at + Vector3.UP * size.y * 0.47, size * Vector3(0.5, 0.04, 0.3), COLORS[crop])
+		return
+	if Dishes.is_dish(item):
+		# On a white plate.
+		blocks.box(at + Vector3.DOWN * size.y * 0.35, size * Vector3(0.95, 0.12, 0.95), Paint.CHINA)
+		blocks.lump(at + Vector3.DOWN * size.y * 0.1, size * Vector3(0.7, 0.36, 0.7), DISH_COLORS[item][number % 2], 6)
+		return
 	match item:
+		"loaves":
+			blocks.lump(at, size * Vector3(0.9, 0.6, 0.6), Color("c98a4a"), 6)
+			blocks.box(at + Vector3.UP * size.y * 0.2, size * Vector3(0.6, 0.12, 0.4), Color("e0b070"))
+			return
+		"wraps":
+			blocks.box(at, size * Vector3(0.9, 0.3, 0.9), Paint.CHINA)
+			blocks.box(at + Vector3.UP * size.y * 0.16, size * Vector3(0.6, 0.04, 0.6), Color("f2d8a8"))
+			return
 		"grass":
 			# A sheaf, tied in the middle.
 			blocks.lump(at, size * Vector3(1.0, 0.95, 1.0), Paint.HAY.darkened(0.12 * (number % 2)), 6)

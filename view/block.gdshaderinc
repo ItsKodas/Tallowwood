@@ -3,12 +3,6 @@ uniform float lamps = 0.0;
 // Nothing people use is ever quite black, however dark it gets.
 uniform float lift = 0.13;
 
-void vertex() {
-	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
-}
-
-void fragment() {
-	ALBEDO = COLOR.rgb;
-	ROUGHNESS = 1.0;
-	EMISSION = COLOR.rgb * (lift + (1.0 - COLOR.a) * lamps * 1.4);
+vec3 shine(vec4 color) {
+	return color.rgb * (lift + (1.0 - color.a) * lamps * 1.4);
 }

@@ -5,6 +5,8 @@ extends RefCounted
 
 const VARIANTS := 3
 const TRUNK := Color("ddcfba")
+# Two browns, for what's still peeling off a gum.
+const OLD_BARK := [Color("8e5634"), Color("a8734c")]
 const TRUNK_SHADE := Color("b59c86")
 const GUM_LEAVES := [Color("7d9c5a"), Color("94b269"), Color("6b8d52")]
 const WATTLE_LEAVES := [Color("6f9d57"), Color("86b065")]
@@ -19,7 +21,7 @@ const THINS := {"gum": {"low": 3.4, "high": 4.3, "wide": 1.9}, "wattle": {"low":
 
 
 static func material(what: String) -> Material:
-	return Blocks.fine() if what in FINE else Blocks.tree(what) if THINS.has(what) else Blocks.matte()
+	return Blocks.wild_fine() if what in FINE else Blocks.tree(what) if THINS.has(what) else Blocks.wild()
 
 
 static func mesh(what: String, variant: int) -> Mesh:
@@ -46,6 +48,10 @@ static func _make(what: String, variant: int) -> Mesh:
 			_gum(blocks, luck)
 		"wattle":
 			_wattle(blocks, luck)
+		"gum_stump":
+			_stump(blocks, luck, 0.23, 0.32, TRUNK)
+		"wattle_stump":
+			_stump(blocks, luck, 0.14, 0.24, TRUNK_SHADE.darkened(0.2))
 		"sapling":
 			blocks.tube(Vector3.ZERO, 0.75, 0.045, 0.02, TRUNK_SHADE, 5)
 			for i in 3:
@@ -92,8 +98,9 @@ static func _make(what: String, variant: int) -> Mesh:
 static func _gum(blocks: Blocks, luck: RandomNumberGenerator) -> void:
 	var lean := Basis(Vector3(luck.randf() - 0.5, 0.0, luck.randf() - 0.5).normalized(), 0.08)
 	var high := luck.randf_range(2.5, 3.1)
-	blocks.tube(Vector3.ZERO, 0.5, 0.24, 0.18, TRUNK_SHADE, 7, lean)
+	blocks.tube(Vector3.ZERO, 0.45, 0.25, 0.175, TRUNK, 7, lean)
 	blocks.tube(Vector3.ZERO, high, 0.18, 0.11, TRUNK, 7, lean)
+	_old_bark(blocks, luck, lean, high)
 	var fork := lean * Vector3.UP * (high - 0.1)
 	for i in 3:
 		var turn := Basis(Vector3.UP, i * TAU / 3.0 + luck.randf()) * Basis(Vector3.RIGHT, 0.5 + luck.randf() * 0.25)
@@ -101,6 +108,20 @@ static func _gum(blocks: Blocks, luck: RandomNumberGenerator) -> void:
 		var tip := fork + turn * Vector3.UP * 1.1
 		blocks.lump(tip, Vector3(1.5, 0.8, 1.4), GUM_LEAVES[i])
 		blocks.lump(tip + Vector3(luck.randf() - 0.5, 0.42, luck.randf() - 0.5), Vector3(1.0, 0.62, 1.0), GUM_LEAVES[(i + 1) % 3].lightened(0.07))
+
+
+# What hasn't peeled off yet: a few streaks up the trunk, each as long as it likes, thin at the top. Some trees hardly have any.
+static func _old_bark(blocks: Blocks, luck: RandomNumberGenerator, lean: Basis, high: float) -> void:
+	var around := luck.randf() * TAU
+	for i in luck.randi_range(1, 4):
+		around += luck.randf_range(0.9, 1.9)
+		var out := Vector3.FORWARD.rotated(Vector3.UP, around)
+		var long := luck.randf_range(0.35, 1.5)
+		# Tipped in as much as the trunk narrows.
+		var tip := Basis(out.cross(Vector3.UP), -0.07 / high - 0.02)
+		var wide := luck.randf_range(0.05, 0.085)
+		blocks.tube(lean * (out * 0.145), long, wide, 0.015, OLD_BARK[i % 2], 5, lean * tip)
+		blocks.tube(lean * (out * 0.19), 0.3, wide * 0.9, 0.02, OLD_BARK[i % 2], 5, lean * Basis(out.cross(Vector3.UP), 0.22))
 
 
 static func _wattle(blocks: Blocks, luck: RandomNumberGenerator) -> void:
@@ -111,6 +132,18 @@ static func _wattle(blocks: Blocks, luck: RandomNumberGenerator) -> void:
 	for i in 12:
 		var around := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0 + luck.randf() * 0.4) * luck.randf_range(0.5, 0.74)
 		blocks.lump(around + Vector3.UP * luck.randf_range(1.1, 1.95), Vector3.ONE * 0.2, Color("f4d03f") if i % 3 > 0 else Color("fdd97a"), 5)
+
+
+# Cut straight across, with a splinter where the last of it tore, and its roots.
+static func _stump(blocks: Blocks, luck: RandomNumberGenerator, wide: float, high: float, bark: Color) -> void:
+	blocks.tube(Vector3.ZERO, high, wide * 1.25, wide, bark, 8)
+	blocks.tube(Vector3.UP * high, 0.015, wide * 0.84, wide * 0.84, Paint.CUT_WOOD, 8)
+	blocks.tube(Vector3.UP * (high + 0.015), 0.008, wide * 0.45, wide * 0.45, Paint.CUT_WOOD.darkened(0.2), 8)
+	var turned := luck.randf() * TAU
+	blocks.tube(Vector3.FORWARD.rotated(Vector3.UP, turned) * wide * 0.8 + Vector3.UP * (high - 0.02), 0.1, 0.05, 0.01, Paint.CUT_WOOD, 4)
+	for i in 4:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, turned + i * TAU / 4.0 + luck.randf_range(-0.4, 0.4))
+		blocks.tube(out * wide * 0.8 + Vector3.UP * 0.09, wide * 0.95, 0.06, 0.02, bark.darkened(0.12), 5, Basis(Quaternion(Vector3.UP, (out - Vector3.UP * 0.3).normalized())))
 
 
 static func _log(blocks: Blocks, luck: RandomNumberGenerator) -> void:

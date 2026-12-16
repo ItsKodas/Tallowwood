@@ -4,13 +4,22 @@ extends RefCounted
 # The only world, on the host's PC. People ask for things with request(), and everything that happens is a change that goes
 # through apply(), here and on everyone else's PC, so all the copies stay the same.
 
+# The longest name a place can have.
+const PLACE_LETTERS := 24
 const REACH := 2.6
 # Where people are gets here a moment late.
 const REACH_SLACK := 0.9
 const BUILD_REACH := 8.0
-const USES_STORAGE_WITHIN := 8.0
+# Out in the open, storage this close gets used. In a closed-in building it's all of that building's, unless it's enormous.
+const USES_STORAGE_WITHIN := 16.0
+const USES_INDOORS_WITHIN := 30.0
+# How far from a building a stockpile can be and still go with it.
+const BESIDE := 6.0
+# Someone indoors can still use what's this close, through the walls, like before there were buildings.
+const PEOPLE_REACH := 8.0
 const SELLS_WITHIN := 10.0
 const MOST_GOODS := 3
+const MOST_KEPT := 999
 const SWEEP := 5
 const SWING_SECONDS := 0.42
 const SORE_SWING_SECONDS := 0.6
@@ -19,8 +28,12 @@ const SWING_SLACK := 0.14
 const CLOCK_SECONDS := 1.0
 # Everyone lies there this long before the night goes by.
 const NIGHT_SECONDS := 2.2
-# With at least half asleep, the clock goes this much faster, so nobody lies there waiting for long.
+# With no back to it, people sit facing a fire that's this close.
+const FACES_FIRE := 5.0
+# With at least half asleep (or before 8 pm, everyone), the clock goes this much faster, so nobody lies there waiting for long.
 const HURRY := 6.0
+# How much faster the rest of the day goes once everyone here has gone to bed early: 6 am to 8 pm is about half a minute.
+const FAST_FORWARD := 30.0
 # Places something may come up each night. Trees and rocks only do at the back, so what's cleared by the road stays clear.
 const GROWS_BACK := 40
 const MORE_EACH := 0.4
@@ -29,30 +42,63 @@ const GROWS_AWAY_FROM_BUILDS := 2
 const SAPLING_GROWS := 0.5
 
 const TOO_FAR := "That's too far away."
+const BEHIND_WALL := "There's a wall in the way."
+const FROM_FRONT := "You can only use that from the front."
 # Until there's storage, one stack of each, so there's always room for the wood a crate takes.
 const ONE_STACK := "That's all you can carry of that for now. Build a crate to keep it in."
-const NO_ROOM := "No room in your hotbar. Put some things in storage."
+const NO_ROOM := "No room in your hotbar or backpack. Put some things in storage."
+const NO_ROOM_YET := "No room in your hotbar or backpack. Build a crate to keep things in."
 const NOT_CLEAR := "Something's in the way."
+const PICK_IT_UP := "Pick up what's on the ground there first."
 const CLEAR_IT := "Clear the land there first."
 const SOMEONE_THERE := "Someone's standing there."
 const NOT_ENOUGH := "You don't have enough to build that."
 const BY_THE_ROAD := "A sign goes right beside the highway."
 const NOT_EMPTY := "Empty it first."
-const TOO_EARLY := "It's too early to sleep. Try after 8:00 pm."
+const FINISH_IT := "Finish building it first."
+const DUG := "That's dug for planting. Put it somewhere else."
+const PLANNED := "Something's planned there."
 const TAKEN := "Someone's already in it."
+const SITTING := "Someone's sitting on it."
+const NO_SEATS := "There's no room left to sit."
 const GONE := "It's not there any more."
 const NONSENSE := "That didn't work."
 const FULL := "It's full."
 const WONT_TAKE := "That doesn't go in here."
 const NOTHING_TO_STORE := "Nothing to put in."
+const EMPTY_BOX := "Nothing in it yet."
+const KEEP_TOOLS := "Tools stay with you."
+const NOTHING_MATCHES := "You aren't carrying anything that's already in there."
+const NO_ROOM_THERE := "There's no room for it there."
+const WONT_FIT := "Your things won't fit in a smaller pack."
+const LISTS := ["bar", "pack"]
 
 # Shared with everyone: {number, day, hour, money, wild: {cell: what}, dents: {cell: hits}, builds: {id: build}, next_id,
-# people: {name: {look, bar, sore_until, asleep, bed, here}}, report}.
-# A build is {what, cell, turn, left, slots, sells}. left is how many more hits finish it.
+# people: {name: {look, bar, sore_until, asleep, bed, here}}, report, keeps: {item: how many to hold back from drivers}}.
+# floors: {cell: piece} and walls: {edge: piece} are what buildings are made of. A piece is {what, drew, built}, and an edge is
+# named as in Edges. plans: {at: {what, by}} are pieces that are only drawn so far.
+# work is what's being made, by hand or at a workbench: see Making.
+# wanted: {id: {what, cell, turn, by}} are builds that are only planned so far, numbered along with the real ones.
+# orders: {id: order} is what's on its way: see Orders. soil: {cell: soil} is what's dug and growing: see Garden.
+# A build is {what, cell, turn, left, slots, sells, is_private}. left is how many more hits finish it. Drivers leave private
+# storage alone.
+# See _buildings_in.
+static var _buildings := []
+static var _buildings_of := {}
+static var _beside := {}
+
 var state := {}
 # The host's only: what today has come to so far.
 var today := {}
 var traffic: Traffic
+var carpentry: Carpentry
+var making: Making
+var kitchen: Kitchen
+var staff: Staff
+var orders: Orders
+var phone: Phone
+var farming: Farming
+var rescue: Rescue
 
 var _changes: Array[Dictionary] = []
 var _spots := {}
@@ -63,24 +109,64 @@ var _asleep_for := 0.0
 # Who came after bedtime, and hadn't been here earlier in the day. They never wake up sore.
 var _came_late := {}
 var _luck := RandomNumberGenerator.new()
+# null when it needs working out again.
+var _in_the_way: Obstacles = null
 
 
 static func start(number: int) -> Homestead:
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": Plot.grow(number), "dents": {}, "builds": {}, "next_id": 1,
-		"people": {}, "report": {},
+		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "is_closed": false, "place_name": "",
 	}, _blank_day())
 
 
 func _init(from: Dictionary, so_far: Dictionary) -> void:
 	state = from
+	# Older saves don't have them.
+	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking"]:
+		state.get_or_add(field, {})
+	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
+	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
+	Carpentry.drop_bad_plans(state)
+	Making.drop_bad_work(state)
+	Orders.drop_bad_orders(state)
+	for build in state.builds.values():
+		if build.get("what") == "wireless":
+			build.merge(RadioDial.fields(build), true)
+	Phone.drop_bad(state)
+	Farming.drop_bad_soil(state)
+	Parking.drop_bad_marks(state)
+	# Visitors don't last past a save.
+	state.visitors_on = {}
+	state.rest_open = false
+	# Nor do customers, whoever was applying for work, or a lot half made.
+	state.applicant = {}
+	state.prepping = {}
+	for build in state.builds.values():
+		for field in ["ticket", "waiting", "served_by"]:
+			build.erase(field)
+	# Stockpiles from before they started out private.
+	for build in state.builds.values():
+		if Things.BUILDS.has(build.what) and Things.is_stockpile(build.what) and not build.has("is_private"):
+			build.is_private = true
+	# Everyone from before backpacks gets one.
+	for person in state.people.values():
+		Carry.fill_in(person)
 	today = so_far
 	_luck.randomize()
 	traffic = Traffic.new(self)
+	carpentry = Carpentry.new(self)
+	making = Making.new(self)
+	kitchen = Kitchen.new(self)
+	staff = Staff.new(self)
+	orders = Orders.new(self)
+	phone = Phone.new(self)
+	farming = Farming.new(self)
+	rescue = Rescue.new(self)
 
 
 static func _blank_day() -> Dictionary:
-	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0}
+	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0}
 
 
 # Changes the state on every PC. Some changes are only news, such as a hit or a sale, and alter nothing.
@@ -100,12 +186,122 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			else:
 				to.builds[change.id] = change.build
 				to.next_id = maxi(to.next_id, change.id + 1)
+				# It goes on top of any soil there.
+				if not to.soil.is_empty():
+					for cell in Plot.cells_of(change.build):
+						to.soil.erase(cell)
+		"piece":
+			_buildings_of = {}
+			var into: Dictionary = to.floors if Edges.is_cell(change.at) else to.walls
+			var place: Vector2i = Edges.cell_of(change.at) if Edges.is_cell(change.at) else change.at
+			if change.piece == null:
+				into.erase(place)
+			else:
+				into[place] = change.piece
+				to.plans.erase(change.at)
+				if Edges.is_cell(change.at):
+					to.soil.erase(place)
+		"soil":
+			if change.soil == null:
+				to.soil.erase(change.cell)
+			else:
+				to.soil[change.cell] = change.soil
+		"order":
+			if change.order == null:
+				to.orders.erase(change.id)
+			else:
+				to.orders[change.id] = change.order
+				to.next_id = maxi(to.next_id, change.id + 1)
+		"plans":
+			for at in change.list:
+				if change.what == "":
+					to.plans.erase(at)
+				else:
+					to.plans[at] = {"what": change.what, "by": change.by}
+					# Only doors have one.
+					if change.get("way", 0) != 0:
+						to.plans[at].way = change.way
+		"roof":
+			for cell in change.cells:
+				to.roofs[cell] = {"what": change.what, "of": change.of, "turn": change.turn, "by": change.by}
+		"unroof":
+			for cell in change.cells:
+				to.roofs.erase(cell)
+		"door":
+			if to.walls.has(change.at):
+				to.walls[change.at].is_open = change.is_open
+		"wanted":
+			if change.want == null:
+				to.wanted.erase(change.id)
+			else:
+				to.wanted[change.id] = change.want
+				to.next_id = maxi(to.next_id, change.id + 1)
+		"work":
+			if change.work == null:
+				to.work.erase(change.who)
+			else:
+				to.work[change.who] = change.work
 		"person":
 			to.people[change.name] = change.person
 		"clock":
 			to.hour = change.hour
 		"money":
 			to.money = change.money
+		"visitors_on":
+			to.visitors_on = change.on
+		"rest_open":
+			to.rest_open = change.is
+		"staff":
+			if change.staff.is_empty():
+				to.get_or_add("staff", {}).erase(change.name)
+			else:
+				to.get_or_add("staff", {})[change.name] = change.staff
+		"applicant":
+			to.applicant = change.applicant
+		"sale":
+			# Today's takings so far, for the phone. The host has more in today.
+			var takings: Dictionary = to.get("takings", {})
+			to.takings = {"day": to.day, "paid": (takings.get("paid", 0) if takings.get("day", -1) == to.day else 0) + change.paid}
+		"contact":
+			var book: Dictionary = to.get_or_add("contacts", {}).get_or_add(change.by, {})
+			if change.contact.is_empty():
+				book.erase(change.id)
+			else:
+				book[change.id] = change.contact
+		"phone":
+			to.phone = change.phone
+		"prepping":
+			if change.job.is_empty():
+				to.get_or_add("prepping", {}).erase(change.name)
+			else:
+				to.get_or_add("prepping", {})[change.name] = change.job
+		"chat":
+			# They'll be back with more, or they've told us the rest.
+			if change.get("is_back", false):
+				to.get_or_add("regulars", {}).erase(change.id)
+			elif not change.get("regular", {}).is_empty():
+				to.get_or_add("regulars", {})[change.id] = change.regular
+			# Everyone listening has heard it now, so it doesn't come round again.
+			if change.topic != "":
+				for one in change.near:
+					var heard: Array = to.get_or_add("heard", {}).get_or_add(one, [])
+					if not change.topic in heard:
+						heard.append(change.topic)
+		"no_parking":
+			for x in Parking.columns(change.from, change.to):
+				if change.is_on:
+					to.no_parking[x] = change.by
+				else:
+					to.no_parking.erase(x)
+		"keep":
+			if change.many > 0:
+				to.keeps[change.item] = change.many
+			else:
+				to.keeps.erase(change.item)
+		"shop":
+			to.is_closed = change.is_closed
+		"called":
+			to.place_name = change.name
 		"morning":
 			to.day = change.report.day + 1
 			to.hour = Day.STARTS
@@ -114,8 +310,17 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 
 func change(what: Dictionary) -> void:
 	apply(state, what)
+	if what.do in ["wild", "build", "piece"]:
+		_in_the_way = null
 	# Copied, so nothing that happens later alters what's waiting to be sent.
 	_changes.append(what.duplicate(true))
+
+
+# What nobody can walk through now.
+func in_the_way() -> Obstacles:
+	if _in_the_way == null:
+		_in_the_way = Plot.blocked(state)
+	return _in_the_way
 
 
 func take_changes() -> Array[Dictionary]:
@@ -127,8 +332,11 @@ func take_changes() -> Array[Dictionary]:
 # People.
 
 func arrive(name: String, look: Dictionary) -> void:
+	# They may be back before it was known that they'd gone, while they were out cold.
+	rescue.forget(name)
 	var person: Dictionary = state.people.get(name, {"bar": Bag.starting_bar(), "sore_until": 0.0}).duplicate(true)
-	person.merge({"look": look, "asleep": false, "bed": 0, "here": true}, true)
+	Carry.fill_in(person)
+	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "out": {}, "here": true}, true)
 	var was_here: bool = state.people.get(name, {}).get("here", false)
 	change({"do": "person", "name": name, "person": person})
 	if state.hour >= Day.CAN_SLEEP_FROM and not name in today.get_or_add("been_here", []):
@@ -141,7 +349,9 @@ func arrive(name: String, look: Dictionary) -> void:
 
 func go_away(name: String) -> void:
 	if state.people.has(name) and state.people[name].here:
-		_set_person(name, {"here": false, "asleep": false, "bed": 0})
+		making.put_away(name)
+		rescue.forget(name)
+		set_person(name, {"here": false, "asleep": false, "bed": 0, "seat": {}, "out": {}})
 		change({"do": "went", "name": name})
 	_spots.erase(name)
 
@@ -150,12 +360,38 @@ func stand(name: String, spot: Vector2) -> void:
 	_spots[name] = spot
 
 
+func spot_of(name: String) -> Vector2:
+	return _spots[name]
+
+
+func has_spot(name: String) -> bool:
+	return _spots.has(name)
+
+
+func spots_here() -> Array:
+	return people_here().filter(func(one): return _spots.has(one)).map(func(one): return _spots[one])
+
+
 func people_here() -> Array:
 	return state.people.keys().filter(func(name): return state.people[name].here)
 
 
-func _set_person(name: String, fields: Dictionary) -> void:
+func set_person(name: String, fields: Dictionary) -> void:
 	change({"do": "person", "name": name, "person": state.people[name].merged(fields, true)})
+
+
+# What someone carries, from a working copy made by Carry.copy.
+func set_carried(name: String, carried: Dictionary) -> void:
+	set_person(name, {"bar": carried.bar, "pack": carried.pack})
+
+
+func carried(name: String) -> Dictionary:
+	return Carry.copy(state.people[name])
+
+
+# Before anyone's built storage, there's nowhere to put things down.
+func no_room() -> String:
+	return NO_ROOM if has_storage(state) else NO_ROOM_YET
 
 
 static func swing_seconds(person: Dictionary, hour: float) -> float:
@@ -167,32 +403,144 @@ static func swing_seconds(person: Dictionary, hour: float) -> float:
 func request(name: String, action: String, args: Dictionary) -> String:
 	if not state.people.has(name) or not _spots.has(name):
 		return NONSENSE
-	if state.people[name].asleep and action != "get_up":
+	if state.people[name].asleep and action != "get_up" or Rescue.is_out(state.people[name]):
 		return NONSENSE
 	match action:
 		"swing":
 			return _swing(name, args.slot, args.cells) if _are(args, {"slot": TYPE_INT, "cells": TYPE_ARRAY}) else NONSENSE
+		"tend":
+			return farming.tend(name, args.cell, args.slot, str(args.get("does", ""))) if _are(args, {"cell": TYPE_VECTOR2I, "slot": TYPE_INT}) else NONSENSE
+		"clear_soil":
+			return farming.clear(name, args.cell, str(args.get("what", Farming.ANYTHING))) if _are(args, {"cell": TYPE_VECTOR2I}) else NONSENSE
+		"order":
+			return orders.order(name, args.from, args.goods, args.way) if _are(args, {"from": TYPE_STRING, "goods": TYPE_DICTIONARY, "way": TYPE_STRING}) else NONSENSE
+		"cancel_order":
+			return orders.cancel(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"hammer":
 			return _hammer(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"place":
-			return _place(name, args.what, args.cell, args.turn) if _are(args, {"what": TYPE_STRING, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
+			return _place(name, where(args.what, args)) if _are(args, {"what": TYPE_STRING, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
+		"set_down":
+			return _set_down(name, args.slot, args) if _are(args, {"slot": TYPE_INT, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
+		"tune":
+			return _tune(name, args.id, args.is_on, args.station, args.volume) if _are(args, {"id": TYPE_INT, "is_on": TYPE_BOOL, "station": TYPE_STRING, "volume": TYPE_INT}) else NONSENSE
+		"move":
+			return _move(name, args.id, args) if _are(args, {"id": TYPE_INT, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"take_down":
 			return _take_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"shift":
 			return _shift(name, args.from, args.to) if _are(args, {"from": TYPE_INT, "to": TYPE_INT}) else NONSENSE
+		"carry_move":
+			return _carry_move(name, args.from_list, args.from, args.to_list, args.to, args.item) if _are(args, {"from_list": TYPE_STRING, "from": TYPE_INT, "to_list": TYPE_STRING, "to": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
+		"carry_send":
+			return _carry_send(name, args.list, args.slot, args.item) if _are(args, {"list": TYPE_STRING, "slot": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
+		"wear_pack":
+			return _wear_pack(name, args.list, args.slot, args.item) if _are(args, {"list": TYPE_STRING, "slot": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
 		"store":
-			return _store(name, args.id, args.slot, args.many) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
+			return _store(name, args.id, args.slot, args.many, str(args.get("list", "bar"))) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
 		"fetch":
 			return _fetch(name, args.id, args.slot, args.many) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
+		"drop":
+			return _drop(name, args.cell, args.slot, args.many) if _are(args, {"cell": TYPE_VECTOR2I, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
 		"store_all":
-			return _store_all(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+			return _store_all(name, args.id, false) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"store_matching":
+			return _store_all(name, args.id, true) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"paint":
 			return _paint(name, args.id, args.sells) if _are(args, {"id": TYPE_INT, "sells": TYPE_ARRAY}) else NONSENSE
+		"rest_board":
+			return _rest_board(name, args.id, args.is_up) if _are(args, {"id": TYPE_INT, "is_up": TYPE_BOOL}) else NONSENSE
+		"empty_box":
+			return _empty_box(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"chat":
+			return traffic.chat(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"prep":
+			return kitchen.prep(name, args.id, args.dish) if _are(args, {"id": TYPE_INT, "dish": TYPE_STRING}) else NONSENSE
+		"hire":
+			return staff.hire(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"swap_numbers":
+			return phone.swap(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"drop_contact":
+			return phone.drop(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"ring":
+			return phone.ring(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"offer_work":
+			return phone.offer_work(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"let_go":
+			return staff.let_go(name, args.name) if _are(args, {"name": TYPE_STRING}) else NONSENSE
+		"staff_set":
+			return staff.set_up(name, args.name, args.fields) if _are(args, {"name": TYPE_STRING, "fields": TYPE_DICTIONARY}) else NONSENSE
+		"stop_prep":
+			return kitchen.stop(name)
+		"take_plate":
+			return kitchen.take_plate(name, args.id, args.dish) if _are(args, {"id": TYPE_INT, "dish": TYPE_STRING}) else NONSENSE
+		"put_plates":
+			return kitchen.put_plates(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"serve":
+			return kitchen.serve(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"parking":
+			return set_parking(name, args.id, args.parks) if _are(args, {"id": TYPE_INT, "parks": TYPE_STRING}) else NONSENSE
+		"no_parking":
+			return set_no_parking(name, args.from, args.to, args.is_on) if _are(args, {"from": TYPE_INT, "to": TYPE_INT, "is_on": TYPE_BOOL}) else NONSENSE
+		"menu":
+			return kitchen.set_menu(name, args.id, args.menu, args.is_open) if _are(args, {"id": TYPE_INT, "menu": TYPE_ARRAY, "is_open": TYPE_BOOL}) else NONSENSE
+		"chat_over":
+			if _are(args, {"id": TYPE_INT}):
+				traffic.chat_over(name, args.id)
+			return ""
+		"said":
+			# A line of a chat, for friends nearby to see.
+			if not _are(args, {"id": TYPE_INT, "words": TYPE_STRING, "is_me": TYPE_BOOL}):
+				return NONSENSE
+			if traffic.shopper(args.id).get("chatting", "") != name:
+				return ""
+			change({"do": "chat_line", "by": name, "id": args.id, "words": args.words.left(200), "is_me": args.is_me})
+			return ""
+		"private":
+			return _make_private(name, args.id, args.is_private) if _are(args, {"id": TYPE_INT, "is_private": TYPE_BOOL}) else NONSENSE
+		"open_up":
+			return _open_up(name, args.id, args.is_closed) if _are(args, {"id": TYPE_INT, "is_closed": TYPE_BOOL}) else NONSENSE
+		"keep":
+			return _keep(name, args.id, args.item, args.many) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING, "many": TYPE_INT}) else NONSENSE
+		"make":
+			return making.make(name, args.id, args.item, args.many) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING, "many": TYPE_INT}) else NONSENSE
+		"stop_making":
+			return making.stop(name, args.id, args.at, args.item) if _are(args, {"id": TYPE_INT, "at": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
+		"make_sooner":
+			return making.sooner(name, args.id, args.at, args.item) if _are(args, {"id": TYPE_INT, "at": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
+		"collect":
+			return making.collect(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"plan":
+			return carpentry.plan(name, args.what, args.from, args.to, args.is_area) if _are(args, {"what": TYPE_STRING, "from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I, "is_area": TYPE_BOOL}) else NONSENSE
+		"plan_these":
+			return carpentry.plan_these(name, args.what, args.places, args.get("way", 0)) if _are(args, {"what": TYPE_STRING, "places": TYPE_ARRAY}) else NONSENSE
+		"roof":
+			return carpentry.roof(name, args.at, args.what, args.of, args.turn) if _are(args, {"at": TYPE_VECTOR2I, "what": TYPE_STRING, "of": TYPE_STRING, "turn": TYPE_INT}) else NONSENSE
+		"unroof":
+			return carpentry.unroof(name, args.at) if _are(args, {"at": TYPE_VECTOR2I}) else NONSENSE
+		"door":
+			return carpentry.hold_door(name, args.at, args.is_open) if _are(args, {"at": TYPE_VECTOR2I, "is_open": TYPE_BOOL}) else NONSENSE
+		"unplan":
+			return carpentry.unplan(name, args.from, args.to) if _are(args, {"from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I}) else NONSENSE
+		"build_piece":
+			return carpentry.build(name, args.at) if _are(args, {"at": TYPE_VECTOR2I}) else NONSENSE
+		"take_piece":
+			return carpentry.take_down(name, args.at) if _are(args, {"at": TYPE_VECTOR2I}) else NONSENSE
+		"want":
+			return carpentry.want(name, where(args.what, args)) if _are(args, {"what": TYPE_STRING, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
+		"start":
+			return carpentry.start(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"unwant":
+			return carpentry.unwant(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"lie_down":
 			return _lie_down(name, args.bed) if _are(args, {"bed": TYPE_INT}) else NONSENSE
 		"get_up":
-			_set_person(name, {"asleep": false, "bed": 0})
+			set_person(name, {"asleep": false, "bed": 0, "seat": {}})
 			return ""
+		"knocked":
+			return rescue.knock_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"sit":
+			return _sit(name, args.id, args.place) if _are(args, {"id": TYPE_INT, "place": TYPE_INT}) else NONSENSE
 	return NONSENSE
 
 
@@ -200,7 +548,7 @@ static func _are(args: Dictionary, types: Dictionary) -> bool:
 	return types.keys().all(func(field): return typeof(args.get(field)) == types[field])
 
 
-func _is_too_soon(name: String) -> bool:
+func is_too_soon(name: String) -> bool:
 	if _time - _swung.get(name, -1.0) < swing_seconds(state.people[name], state.hour) - SWING_SLACK:
 		return true
 	_swung[name] = _time
@@ -215,7 +563,7 @@ func _swing(name: String, slot: int, cells: Array) -> String:
 	var most := SWEEP if tool == Things.SCYTHE else 1
 	if cells.is_empty() or cells.size() > most or not cells.all(func(cell): return cell is Vector2i):
 		return NONSENSE
-	if _is_too_soon(name):
+	if is_too_soon(name):
 		return ""
 	var why := ""
 	var is_first := true
@@ -224,6 +572,9 @@ func _swing(name: String, slot: int, cells: Array) -> String:
 			continue
 		if Plot.far_from(_spots[name], Rect2i(cell, Vector2i.ONE)) > REACH + REACH_SLACK:
 			why = TOO_FAR
+			continue
+		if not is_clear_to(_spots[name], Rect2i(cell, Vector2i.ONE), in_the_way()):
+			why = BEHIND_WALL
 			continue
 		var said := _hit(name, cell, is_first)
 		is_first = false
@@ -239,18 +590,18 @@ func _hit(name: String, cell: Vector2i, is_first: bool) -> String:
 		change({"do": "dent", "cell": cell, "hits": hits})
 		change({"do": "hit", "by": name, "cell": cell, "what": what, "is_last": false, "is_first": is_first, "gives": {}})
 		return ""
-	var bar: Array = state.people[name].bar.duplicate(true)
-	if not Bag.fits(bar, kind.gives):
-		return NO_ROOM
+	var bar := carried(name)
+	if not Carry.fits(bar, kind.gives):
+		return no_room()
 	# Things that only give sticks stop at half, because every tree gives some too.
 	var most := Things.STACK if kind.gives.keys() != ["sticks"] else Things.STACK / 2
-	if not has_storage(state) and kind.gives.keys().any(func(item): return Bag.count(bar, item) + kind.gives[item] > most):
+	if not has_storage(state) and kind.gives.keys().any(func(item): return Carry.count(bar, item) + kind.gives[item] > most):
 		return ONE_STACK
 	for item in kind.gives:
-		Bag.put(bar, item, kind.gives[item])
+		Carry.put(bar, item, kind.gives[item])
 		today.gathered[item] = today.gathered.get(item, 0) + kind.gives[item]
-	change({"do": "wild", "cell": cell, "what": ""})
-	_set_person(name, {"bar": bar})
+	change({"do": "wild", "cell": cell, "what": kind.get("leaves", "")})
+	set_carried(name, bar)
 	change({"do": "hit", "by": name, "cell": cell, "what": what, "is_last": true, "is_first": is_first, "gives": kind.gives})
 	return ""
 
@@ -261,37 +612,91 @@ func _hammer(name: String, id: int) -> String:
 	var build: Dictionary = state.builds[id]
 	if build.left <= 0:
 		return ""
-	if not _can_reach(name, build):
-		return TOO_FAR
-	if _is_too_soon(name):
+	var off := why_not_touch(name, build)
+	if off != "":
+		return off
+	if is_too_soon(name):
 		return ""
-	_set_build(id, {"left": build.left - 1})
+	set_build(id, {"left": build.left - 1})
 	change({"do": "tap", "by": name, "id": id, "is_last": build.left == 1})
 	return ""
 
 
-# Why this can't go here, or "". For the host, and for showing it before anyone asks.
-static func why_not_here(in_state: Dictionary, what: String, cell: Vector2i, turn: int, spots: Array) -> String:
-	var rect := Rect2i(cell, Plot.size_of(what, turn))
-	var cells := Plot.cells(rect)
-	if not cells.all(Plot.is_land):
+# Why this can't go here, or "". For the host, and for showing it before anyone asks. moving is which build it is, if it's up
+# already.
+static func why_not_here(in_state: Dictionary, what: String, cell: Vector2i, turn: int, spots: Array, moving := 0) -> String:
+	return why_not_there(in_state, {"what": what, "cell": cell, "turn": turn}, spots, moving)
+
+
+# The same, for a build that might not be lined up with the tiles.
+static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array, moving := 0) -> String:
+	var what: String = build.what
+	var is_anywhere := build.has("at")
+	if is_anywhere and not Plot.box_of(build).corners().all(func(corner): return Plot.is_land(Vector2i(corner.floor()))):
 		return NOT_CLEAR
-	if Things.BUILDS[what].get("by_road", false) and rect.position.y >= Plot.BY_ROAD:
+	var cells := Plot.cells_of(build)
+	# Bays are the one thing that goes on the roadside strip rather than the land.
+	if Parking.is_bay(what):
+		var why := Parking.why_not_put(build)
+		if why != "":
+			return why
+	elif not cells.all(Plot.is_land):
+		return NOT_CLEAR
+	if Things.BUILDS[what].get("by_road", false) and Plot.area(build).position.y >= Plot.BY_ROAD:
 		return BY_THE_ROAD
 	if cells.any(func(one): return in_state.wild.has(one)):
 		return CLEAR_IT
-	if in_state.builds.values().any(func(build): return Plot.area(build).intersects(rect)):
+	# Bare soil can be built over, but nothing's put down on it, or planting would be a mess.
+	for one in cells:
+		if in_state.soil.has(one) and (Things.is_loose(what) or Garden.is_planted(in_state.soil[one])):
+			return Farming.GROWING if Garden.is_planted(in_state.soil[one]) else DUG
+	# Anything can go on a path.
+	var others: Array = in_state.builds.keys().filter(func(id): return id != moving).map(func(id): return in_state.builds[id])
+	var in_the_way := others.filter(func(other): return Plot.is_clash(build, other))
+	var is_only_piles: bool = not Things.is_loose(what) and in_the_way.all(func(other): return Things.is_loose(other.what))
+	if not in_the_way.is_empty() and not is_only_piles:
 		return NOT_CLEAR
-	if Things.is_solid_build(what) and spots.any(func(spot): return Plot.far_from(spot, rect) < Walking.ELBOW):
+	if cells.any(func(one): return in_state.floors.has(one)):
+		if what == "campfire":
+			return Carpentry.NO_FIRES
+		if Things.BUILDS[what].in == "Ground":
+			return Carpentry.ON_A_FLOOR
+	if is_anywhere:
+		if _is_through_wall(in_state, Plot.box_of(build), cells):
+			return NOT_CLEAR
+	elif cells.any(func(one): return Plot.SIDES.any(func(side): return cells.has(one + side) and in_state.walls.has(Edges.between(one, one + side)))):
+		return NOT_CLEAR
+	# Last of all, because it can wait while it's only planned.
+	if not in_the_way.is_empty():
+		return PICK_IT_UP
+	if Things.is_solid_build(what) and spots.any(func(spot): return Plot.box_of(build).far_from(spot) < Walking.ELBOW):
 		return SOMEONE_THERE
 	return ""
 
 
+static func _is_through_wall(in_state: Dictionary, box: Box, cells: Array[Vector2i]) -> bool:
+	return cells.any(func(cell): return Edges.around(cell).any(func(edge):
+		return in_state.walls.has(edge) and box.overlaps(Box.of_rect(Edges.rect(edge)))))
+
+
+# Where someone wants something, as a build, or {} if it makes no sense. at and angle are only for what can go anywhere.
+static func where(what: String, args: Dictionary) -> Dictionary:
+	if not Things.BUILDS.has(what) or args.turn < 0 or args.turn > 3:
+		return {}
+	if not args.has("at"):
+		return {"what": what, "cell": args.cell, "turn": args.turn}
+	if not args.at is Vector2 or not args.at.is_finite() or not args.get("angle") is int or args.angle < 0 or args.angle >= 360 or not Things.can_go_anywhere(what):
+		return {}
+	if not Plot.is_land(Vector2i(args.at.clamp(-Vector2.ONE, Vector2(Plot.SIZE)).floor())):
+		return {}
+	return Plot.anywhere(what, args.at, args.angle)
+
+
 static func has_storage(in_state: Dictionary) -> bool:
-	return in_state.builds.values().any(func(build): return build.has("slots") and build.left <= 0)
+	return in_state.builds.values().any(func(build): return build.has("slots") and build.left <= 0 and not Things.is_loose(build.what))
 
 
-# The finished storage this close to a spot, nearest first.
+# The finished storage this close to a spot, nearest first, and any piles.
 static func storage_near(in_state: Dictionary, spot: Vector2, within: float) -> Array:
 	var far := {}
 	for id in in_state.builds:
@@ -305,10 +710,76 @@ static func storage_near(in_state: Dictionary, spot: Vector2, within: float) -> 
 	return out
 
 
-# How many someone has to build with: their hotbar's, and the storage's close by.
-static func has_of(in_state: Dictionary, name: String, spot: Vector2, item: String) -> int:
-	return storage_near(in_state, spot, USES_STORAGE_WITHIN).reduce(
-		func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), Bag.count(in_state.people[name].bar, item))
+# The storage that gets used from a spot, best first. Out in the open it's whatever's near. Indoors it's the stockpiles that go
+# with the building, then the rest of what's in it, then stockpiles nearby that aren't shut in another building. Someone who
+# isn't a bench can use whatever's close through the walls as well, so closing in a house doesn't cut them off.
+static func storage_for(in_state: Dictionary, spot: Vector2, is_bench := false) -> Array:
+	var cell := Vector2i(spot.floor())
+	var around := _buildings_in(in_state).filter(func(building): return building.has(cell))
+	var mine: Dictionary = {} if around.is_empty() else around[0]
+	var kinds := [[], [], [], []]
+	for id in storage_near(in_state, spot, USES_STORAGE_WITHIN if mine.is_empty() else USES_INDOORS_WITHIN):
+		var build: Dictionary = in_state.builds[id]
+		var area := Plot.area(build)
+		var far := Plot.far_from(spot, area)
+		var shut_in := _building_of(in_state, build)
+		var is_pile := Things.is_stockpile(build.what)
+		if mine.is_empty():
+			if is_pile and shut_in.is_empty():
+				kinds[0].append(id)
+			elif not is_pile:
+				kinds[1].append(id)
+		elif is_pile and buildings_beside(in_state, area).any(func(one): return is_same(one, mine)):
+			kinds[0].append(id)
+		elif is_same(shut_in, mine):
+			kinds[1].append(id)
+		elif is_pile and shut_in.is_empty() and far <= USES_STORAGE_WITHIN:
+			kinds[2].append(id)
+		elif not is_bench and far <= PEOPLE_REACH:
+			kinds[3].append(id)
+	return kinds[0] + kinds[1] + kinds[2] + kinds[3]
+
+
+# The closed-in building something's in, or {}.
+static func _building_of(in_state: Dictionary, build: Dictionary) -> Dictionary:
+	var cells := Plot.cells_of(build)
+	for building: Dictionary in _buildings_in(in_state):
+		if cells.any(func(one): return building.has(one)):
+			return building
+	return {}
+
+
+# The buildings a stockpile here goes with: the one it's in, or else whichever it's touching or closest to, or all of them that are
+# as close. [] if there aren't any.
+static func buildings_beside(in_state: Dictionary, area: Rect2i) -> Array:
+	var all := _buildings_in(in_state)
+	if not _beside.has(area):
+		var closest := []
+		var nearest := BESIDE
+		for building: Dictionary in all:
+			var far: float = building.keys().reduce(func(least, one): return minf(least, Plot.apart(area, Rect2i(one, Vector2i.ONE))), INF)
+			if far < nearest - 0.001:
+				nearest = far
+				closest = [building]
+			elif absf(far - nearest) <= 0.001:
+				closest.append(building)
+		_beside[area] = closest
+	return _beside[area]
+
+
+# Roofs.buildings, kept until a floor or wall changes, because the menus ask for every item they show.
+static func _buildings_in(in_state: Dictionary) -> Array:
+	if not is_same(_buildings_of, in_state.floors):
+		_buildings_of = in_state.floors
+		_buildings = Roofs.buildings(in_state)
+		_beside = {}
+	return _buildings
+
+
+# How many someone has to build with: their hotbar's, and what's in the storage they can use.
+static func has_of(in_state: Dictionary, name: String, spot: Vector2, item: String, is_bench := false) -> int:
+	return storage_for(in_state, spot, is_bench).reduce(
+		func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), Carry.count(in_state.people[name], item))
 
 
 static func can_afford(in_state: Dictionary, name: String, spot: Vector2, what: String) -> bool:
@@ -316,62 +787,173 @@ static func can_afford(in_state: Dictionary, name: String, spot: Vector2, what: 
 	return cost.keys().all(func(item): return has_of(in_state, name, spot, item) >= cost[item])
 
 
-func _place(name: String, what: String, cell: Vector2i, turn: int) -> String:
-	if not Things.BUILDS.has(what) or turn < 0 or turn > 3:
+func _place(name: String, build: Dictionary) -> String:
+	if build.is_empty() or Things.is_loose(build.what):
 		return NONSENSE
-	if Plot.far_from(_spots[name], Rect2i(cell, Plot.size_of(what, turn))) > BUILD_REACH + REACH_SLACK:
+	var what: String = build.what
+	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
 		return TOO_FAR
-	var why := why_not_here(state, what, cell, turn, people_here().filter(func(one): return _spots.has(one)).map(func(one): return _spots[one]))
+	var why := why_not_there(state, build, spots_here())
 	if why != "":
 		return why
 	if not can_afford(state, name, _spots[name], what):
 		return NOT_ENOUGH
 	_pay(name, Things.BUILDS[what].cost)
-	var build := {"what": what, "cell": cell, "turn": turn, "left": Things.BUILDS[what].hits}
+	build.left = Things.BUILDS[what].hits
 	if Things.BUILDS[what].has("slots"):
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
+	# They're for building with, so drivers leave them alone until someone says otherwise.
+	if Things.is_stockpile(what):
+		build.is_private = true
 	if what == "sign":
 		build.sells = []
+	if what == "donation_box":
+		build.merge({"coins": 0, "notes": []})
+	if what == "wireless":
+		build.merge(RadioDial.fields({}))
+	build.by = name
+	_put_up(name, build)
+	return ""
+
+
+func _put_up(name: String, build: Dictionary) -> void:
 	var id: int = state.next_id
 	change({"do": "build", "id": id, "build": build})
+	for planned in state.wanted.keys():
+		if Plot.is_clash(build, state.wanted[planned]):
+			change({"do": "wanted", "id": planned, "want": null})
 	change({"do": "placed", "by": name, "id": id})
+
+
+# Sets down something carried that is a build in itself, finished, without paying for it.
+func _set_down(name: String, slot: int, args: Dictionary) -> String:
+	var bar: Array = state.people[name].bar.duplicate(true)
+	if slot < 0 or slot >= bar.size() or bar[slot] == null:
+		return NONSENSE
+	var item: String = bar[slot].item
+	var made := Things.BUILDS.keys().filter(func(one: String) -> bool: return Things.BUILDS[one].get("item", "") == item)
+	if made.is_empty():
+		return NONSENSE
+	var build := where(made[0], args)
+	if build.is_empty() or Things.is_loose(build.what):
+		return NONSENSE
+	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
+		return TOO_FAR
+	var why := why_not_there(state, build, spots_here())
+	if why != "":
+		return why
+	Bag.take_from(bar, slot, 1)
+	set_person(name, {"bar": bar})
+	build.left = 0
+	if build.what == "wireless":
+		build.merge(RadioDial.fields({}))
+	build.by = name
+	_put_up(name, build)
+	return ""
+
+
+func _tune(name: String, id: int, is_on: bool, station: String, volume: int) -> String:
+	if not state.builds.has(id) or state.builds[id].what != "wireless" or state.builds[id].left > 0:
+		return GONE
+	if not station in RadioDial.KEYS or volume < 0 or volume > RadioDial.MOST_VOLUME:
+		return NONSENSE
+	var why := why_not_reach(name, state.builds[id])
+	if why != "":
+		return why
+	set_build(id, {"is_on": is_on, "station": station, "volume": volume, "tuned_by": name})
 	return ""
 
 
 func _pay(name: String, cost: Dictionary) -> void:
-	var bar: Array = state.people[name].bar.duplicate(true)
-	var owed := {}
-	for item in cost:
-		owed[item] = cost[item] - Bag.take(bar, item, cost[item])
-	_set_person(name, {"bar": bar})
-	for id in storage_near(state, _spots[name], USES_STORAGE_WITHIN):
-		var slots: Array = state.builds[id].slots.duplicate(true)
-		for item in owed:
-			owed[item] -= Bag.take(slots, item, owed[item])
-		if slots != state.builds[id].slots:
-			_set_build(id, {"slots": slots})
+	var pockets := Pockets.new(self, name)
+	pockets.take(cost)
+	pockets.keep()
 
 
-# Everything it cost comes back.
+# Only where it is changes, so it keeps what's in it, what it sells and what's being made on it.
+func _move(name: String, id: int, args: Dictionary) -> String:
+	if not state.builds.has(id):
+		return GONE
+	var build: Dictionary = state.builds[id]
+	var to := where(build.what, args)
+	if to.is_empty():
+		return NONSENSE
+	if [build, to].any(func(one): return Plot.far_from(_spots[name], Plot.area(one)) > BUILD_REACH + REACH_SLACK):
+		return TOO_FAR
+	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
+		return Parking.PARKED_THERE
+	var why := why_not_move(state, id, to, spots_here())
+	if why != "":
+		return why
+	if same_place(build, to):
+		return ""
+	var moved := build.duplicate()
+	moved.erase("at")
+	moved.erase("angle")
+	change({"do": "build", "id": id, "build": moved.merged(to, true)})
+	traffic.has_moved(id)
+	change({"do": "placed", "by": name, "id": id})
+	return ""
+
+
+static func same_place(one: Dictionary, other: Dictionary) -> bool:
+	return ["cell", "turn", "at", "angle"].all(func(field): return one.get(field) == other.get(field))
+
+
+# Whoever's in bed or sitting there, if anyone is.
+static func why_not_touch_seat(in_state: Dictionary, id: int) -> String:
+	if in_state.people.values().any(func(person): return person.bed == id):
+		return TAKEN
+	if in_state.get("visitors_on", {}).has(id):
+		return SITTING
+	return SITTING if in_state.people.values().any(func(person): return person.get("seat", {}).get("id", 0) == id) else ""
+
+
+# to is where, from where().
+static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: Array) -> String:
+	var build: Dictionary = in_state.builds[id]
+	if build.left > 0:
+		return FINISH_IT
+	var used := why_not_touch_seat(in_state, id)
+	if used != "":
+		return used
+	var why := why_not_there(in_state, to, spots, id)
+	if why == "" and Carpentry.is_wanted_in(in_state, to):
+		return PLANNED
+	return why
+
+
+# Everything it cost comes back (or the one thing it is, for a radio), and whatever was being made on it.
 func _take_down(name: String, id: int) -> String:
 	if not state.builds.has(id):
 		return GONE
 	var build: Dictionary = state.builds[id]
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
 		return TOO_FAR
+	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
+		return Parking.PARKED_THERE
+	if Things.is_pile(build.what):
+		return _fetch(name, id, 0, Things.STACK)
 	if build.has("slots") and not Bag.is_empty(build.slots):
 		return NOT_EMPTY
-	if state.people.values().any(func(person): return person.bed == id):
-		return TAKEN
-	var bar: Array = state.people[name].bar.duplicate(true)
-	var cost: Dictionary = Things.BUILDS[build.what].cost
-	if not Bag.fits(bar, cost):
-		return NO_ROOM
-	for item in cost:
-		Bag.put(bar, item, cost[item])
+	var used := why_not_touch_seat(state, id)
+	if used != "":
+		return used
+	var kind: Dictionary = Things.BUILDS[build.what]
+	var cost: Dictionary = {kind.item: 1} if kind.has("item") else kind.cost.duplicate()
+	var inside := making.inside(id)
+	for item in inside:
+		cost[item] = cost.get(item, 0) + inside[item]
+	var pockets := Pockets.new(self, name, id)
+	if not pockets.give(cost):
+		return no_room()
+	making.forget(id)
 	change({"do": "build", "id": id, "build": null})
-	_set_person(name, {"bar": bar})
-	change({"do": "removed", "by": name, "cell": build.cell, "what": build.what, "turn": build.turn, "gives": cost})
+	pockets.keep()
+	var gone := {"do": "removed", "by": name, "cell": build.cell, "what": build.what, "turn": build.turn, "gives": cost}
+	if build.has("at"):
+		gone.merge({"at": build.at, "angle": build.angle})
+	change(gone)
 	return ""
 
 
@@ -380,36 +962,110 @@ func _shift(name: String, from: int, to: int) -> String:
 	if from < 0 or to < 0 or from >= bar.size() or to >= bar.size():
 		return NONSENSE
 	Bag.shift(bar, from, to)
-	_set_person(name, {"bar": bar})
+	set_person(name, {"bar": bar})
+	return ""
+
+
+# The stack in a slot of what someone carries, if it's what they saw there. Counts aren't checked, because gathering keeps
+# topping stacks up.
+static func _is_there(carry: Dictionary, list: String, slot: int, item: String) -> bool:
+	return list in LISTS and slot >= 0 and slot < carry[list].size() and carry[list][slot] != null and carry[list][slot].item == item
+
+
+# Swaps two slots, in the hotbar or backpack, or tops up the second if they hold the same thing.
+func _carry_move(name: String, from_list: String, from: int, to_list: String, to: int, item: String) -> String:
+	var carry := carried(name)
+	if not _is_there(carry, from_list, from, item) or not to_list in LISTS or to < 0 or to >= carry[to_list].size():
+		return NONSENSE
+	var ends := {"bar": carry.bar.size(), "pack": Carry.room_in(carry)}
+	var a: Array = carry[from_list]
+	var b: Array = carry[to_list]
+	if from_list == to_list and from == to:
+		return ""
+	var other: Variant = b[to]
+	var is_top_up: bool = other != null and other.item == item
+	# Slots past the backpack can only be emptied.
+	if to >= ends[to_list] or from >= ends[from_list] and other != null and not is_top_up:
+		return NONSENSE
+	if is_top_up:
+		var moved := mini(Bag.stack_of(item) - other.count, a[from].count)
+		# Onto a full stack: nothing to do, so it goes back.
+		if moved <= 0:
+			return NONSENSE
+		b[to] = {"item": item, "count": other.count + moved}
+		Bag.take_from(a, from, moved)
+	else:
+		b[to] = a[from]
+		a[from] = other
+	set_carried(name, carry)
+	return ""
+
+
+# From the hotbar to the backpack, or back: onto stacks of the same thing, then empty slots. What doesn't fit stays.
+func _carry_send(name: String, list: String, slot: int, item: String) -> String:
+	var carry := carried(name)
+	if not _is_there(carry, list, slot, item):
+		return NONSENSE
+	var many: int = carry[list][slot].count
+	var moved := many - Carry.put_in(carry, "pack" if list == "bar" else "bar", item, many)
+	if moved == 0:
+		return NO_ROOM_THERE
+	Bag.take_from(carry[list], slot, moved)
+	set_carried(name, carry)
+	return ""
+
+
+# Puts on a backpack from a slot, and the old one goes where it came from. What's inside stays, packed into the first
+# slots if the new one's smaller.
+func _wear_pack(name: String, list: String, slot: int, item: String) -> String:
+	var carry := carried(name)
+	if not item in Things.PACKS or not _is_there(carry, list, slot, item) or carry[list][slot].count != 1:
+		return NONSENSE
+	carry[list][slot] = {"item": carry.back, "count": 1}
+	var size := Carry.slots_of(item)
+	var pack: Array = carry.pack
+	var filled := range(pack.size()).filter(func(i): return pack[i] != null)
+	if filled.size() > size:
+		return WONT_FIT
+	if filled.is_empty() or filled.max() < size:
+		pack = pack.slice(0, maxi(size, 0))
+	else:
+		pack = filled.map(func(i): return pack[i])
+	while pack.size() < size:
+		pack.append(null)
+	set_person(name, {"bar": carry.bar, "pack": pack, "back": item})
 	return ""
 
 
 func _why_not_storage(name: String, id: int) -> String:
 	if not state.builds.has(id) or not state.builds[id].has("slots") or state.builds[id].left > 0:
 		return GONE
-	return "" if _can_reach(name, state.builds[id]) else TOO_FAR
+	return why_not_reach(name, state.builds[id])
 
 
 # Whether this kind of storage is for this.
 static func takes(what: String, item: String) -> bool:
-	return item in Things.BUILDS[what].get("only", Things.GOODS)
+	return item in Things.BUILDS[what].get("only", Things.STORABLE)
 
 
-func _store(name: String, id: int, slot: int, many: int) -> String:
+func _store(name: String, id: int, slot: int, many: int, list := "bar") -> String:
 	var why := _why_not_storage(name, id)
 	if why != "":
 		return why
-	var bar: Array = state.people[name].bar.duplicate(true)
+	if not list in ["bar", "pack"]:
+		return NONSENSE
+	var carry := carried(name)
+	var bar: Array = carry[list]
 	if slot < 0 or slot >= bar.size() or bar[slot] == null or many < 1:
 		return NONSENSE
 	var build: Dictionary = state.builds[id]
 	if not takes(build.what, bar[slot].item):
 		return WONT_TAKE
 	var slots: Array = build.slots.duplicate(true)
-	if Bag.pour(bar, slot, slots, many) == 0:
+	if Bag.pour_like(bar, slot, slots, many) == 0:
 		return FULL
-	_set_build(id, {"slots": slots})
-	_set_person(name, {"bar": bar})
+	set_build(id, {"slots": slots})
+	set_carried(name, carry)
 	return ""
 
 
@@ -417,82 +1073,264 @@ func _fetch(name: String, id: int, slot: int, many: int) -> String:
 	var why := _why_not_storage(name, id)
 	if why != "":
 		return why
+	# Food comes out a plate at a time, into your hands.
+	if state.builds[id].what == "fridge":
+		var slots_now: Array = state.builds[id].slots
+		return kitchen.take_plate(name, id, slots_now[slot].item) if slot >= 0 and slot < slots_now.size() and slots_now[slot] != null else GONE
 	var slots: Array = state.builds[id].slots.duplicate(true)
+	# Two people taking from a stockpile at once shouldn't both ask for the same stack.
+	if Things.is_stockpile(state.builds[id].what) and slot >= 0 and slot < slots.size() and slots[slot] == null:
+		slot = slots.find_custom(func(one): return one != null)
 	if slot < 0 or slot >= slots.size() or slots[slot] == null or many < 1:
 		return GONE
-	var bar: Array = state.people[name].bar.duplicate(true)
-	if Bag.pour(slots, slot, bar, many) == 0:
-		return NO_ROOM
-	_set_build(id, {"slots": slots})
-	_set_person(name, {"bar": bar})
+	var bar := carried(name)
+	if Carry.pour_like_in(slots, slot, bar, many) == 0:
+		return no_room()
+	if Things.is_loose(state.builds[id].what):
+		change({"do": "placed", "by": name, "id": id})
+	set_build(id, {"slots": slots})
+	set_carried(name, bar)
 	return ""
 
 
-func _store_all(name: String, id: int) -> String:
+# Puts some of a stack down on the ground, as a pile of its own.
+func _drop(name: String, cell: Vector2i, slot: int, many: int) -> String:
+	var bar: Array = state.people[name].bar.duplicate(true)
+	if slot < 0 or slot >= bar.size() or bar[slot] == null or many < 1:
+		return NONSENSE
+	if not takes("pile", bar[slot].item):
+		return KEEP_TOOLS
+	var why := why_not_here(state, "pile", cell, 0, [])
+	if why == "":
+		why = why_not_reach(name, {"what": "pile", "cell": cell, "turn": 0})
+	if why != "":
+		return why
+	var slots := Bag.empty(1)
+	Bag.pour(bar, slot, slots, many)
+	var id: int = state.next_id
+	change({"do": "build", "id": id, "build": {"what": "pile", "cell": cell, "turn": 0, "left": 0, "slots": slots}})
+	set_person(name, {"bar": bar})
+	change({"do": "placed", "by": name, "id": id})
+	return ""
+
+
+# Everything that goes in, or only the kinds that are in there already.
+func _store_all(name: String, id: int, only_matching: bool) -> String:
 	var why := _why_not_storage(name, id)
 	if why != "":
 		return why
 	var build: Dictionary = state.builds[id]
-	var bar: Array = state.people[name].bar.duplicate(true)
+	var carry := carried(name)
 	var slots: Array = build.slots.duplicate(true)
-	var goes_in := range(bar.size()).filter(func(i): return bar[i] != null and takes(build.what, bar[i].item))
-	if goes_in.is_empty():
-		return NOTHING_TO_STORE
+	var found := false
 	var moved := 0
-	for i in goes_in:
-		moved += Bag.pour(bar, i, slots, bar[i].count)
+	for bar in [carry.bar, carry.pack]:
+		var goes_in := range(bar.size()).filter(func(i): return bar[i] != null and not stays_on_you(bar[i].item) and takes(build.what, bar[i].item) and (not only_matching or Things.is_stockpile(build.what) or Bag.count(build.slots, bar[i].item) > 0))
+		found = found or not goes_in.is_empty()
+		for i in goes_in:
+			moved += Bag.pour(bar, i, slots, bar[i].count)
+	if not found:
+		return NOTHING_MATCHES if only_matching and not Things.is_stockpile(build.what) else NOTHING_TO_STORE
 	if moved == 0:
 		return FULL
-	_set_build(id, {"slots": slots})
-	_set_person(name, {"bar": bar})
+	set_build(id, {"slots": slots})
+	set_carried(name, carry)
 	return ""
+
+
+# What "Put everything in" and the overnight tidy-up leave with someone: what they're working with, and backpacks.
+static func stays_on_you(item: String) -> bool:
+	return Things.is_a_tool(item) or item in Things.PACKS
 
 
 func _paint(name: String, id: int, sells: Array) -> String:
 	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
 		return GONE
-	if not _can_reach(name, state.builds[id]):
-		return TOO_FAR
+	var off := why_not_reach(name, state.builds[id])
+	if off != "":
+		return off
 	var clean := []
 	for item in sells:
 		if item in Things.GOODS and not item in clean and clean.size() < MOST_GOODS:
 			clean.append(item)
-	_set_build(id, {"sells": clean})
+	set_build(id, {"sells": clean})
 	return ""
 
 
-func _can_reach(name: String, build: Dictionary) -> bool:
-	return Plot.far_from(_spots[name], Plot.area(build)) <= REACH + REACH_SLACK
+# The REST AREA board under a sign.
+func _rest_board(name: String, id: int, is_up: bool) -> String:
+	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
+		return GONE
+	var off := why_not_reach(name, state.builds[id])
+	if off != "":
+		return off
+	set_build(id, {"rests": is_up})
+	return ""
 
 
-func _set_build(id: int, fields: Dictionary) -> void:
-	change({"do": "build", "id": id, "build": state.builds[id].merged(fields, true)})
+func _empty_box(name: String, id: int) -> String:
+	if not state.builds.has(id) or state.builds[id].what != "donation_box" or state.builds[id].left > 0:
+		return GONE
+	var off := why_not_reach(name, state.builds[id])
+	if off != "":
+		return off
+	var build: Dictionary = state.builds[id]
+	var coins: int = build.get("coins", 0)
+	if coins <= 0 and build.get("notes", []).is_empty():
+		return EMPTY_BOX
+	change({"do": "emptied", "by": name, "id": id, "money": coins, "notes": build.get("notes", [])})
+	set_build(id, {"coins": 0, "notes": []})
+	if coins > 0:
+		change({"do": "money", "money": state.money + coins})
+	return ""
+
+
+func _make_private(name: String, id: int, is_private: bool) -> String:
+	if not state.builds.has(id) or not (state.builds[id].has("slots") or Things.BUILDS[state.builds[id].what].has("seats")) or Things.is_loose(state.builds[id].what) or state.builds[id].left > 0:
+		return GONE
+	var off := why_not_reach(name, state.builds[id])
+	if off != "":
+		return off
+	if is_private and traffic.shoppers.any(func(one): return one.get("chatting", "") != "" and one.get("seat", {}).get("id", 0) == id):
+		return RestTalk.TALKING
+	set_build(id, {"is_private": is_private})
+	return ""
+
+
+# The whole place, whichever sign it's done at. Drivers who are already walking over still get what they came for.
+func _open_up(name: String, id: int, is_closed: bool) -> String:
+	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
+		return GONE
+	var off := why_not_reach(name, state.builds[id])
+	if off == "" and is_closed != state.is_closed:
+		change({"do": "shop", "by": name, "is_closed": is_closed})
+	return off
+
+
+# The same for every sign, so two of them never disagree.
+func _keep(name: String, id: int, item: String, many: int) -> String:
+	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
+		return GONE
+	var off := why_not_reach(name, state.builds[id])
+	if off != "":
+		return off
+	if not item in Things.GOODS or many < 0 or many > MOST_KEPT:
+		return NONSENSE
+	change({"do": "keep", "item": item, "many": many})
+	return ""
+
+
+func why_not_reach(name: String, build: Dictionary) -> String:
+	var why := why_not_touch(name, build)
+	return FROM_FRONT if why == "" and not Plot.is_at_side(_spots[name], build, REACH_SLACK) else why
+
+
+# The same for building it, which any side will do for.
+func why_not_touch(name: String, build: Dictionary) -> String:
+	if Plot.far_from(_spots[name], Plot.area(build)) > REACH + REACH_SLACK:
+		return TOO_FAR
+	return "" if is_clear_to(_spots[name], Plot.area(build), in_the_way()) else BEHIND_WALL
+
+
+# Whether someone can get their hands on this without going through a wall: the nearest part of it, or its middle.
+static func is_clear_to(spot: Vector2, rect: Rect2i, around: Obstacles) -> bool:
+	var inside := Rect2(rect).grow(-0.2)
+	return [spot.clamp(inside.position, inside.end), Plot.middle(rect)].any(func(to): return Edges.is_clear(spot, to, around.edges))
+
+
+# Who may park in a bay. Anyone who's here can change it, from the bay's panel.
+func set_parking(name: String, id: int, parks: String) -> String:
+	if not state.builds.has(id) or not Parking.is_bay(state.builds[id].what) or not parks in Parking.SETTINGS:
+		return NONSENSE
+	if parks == "big_rigs" and state.builds[id].what != "long_bay":
+		return Parking.LONG_ONLY
+	set_build(id, {"parks": parks})
+	change({"do": "parking", "by": name, "id": id})
+	return ""
+
+
+# Marks a stretch of the roadside No parking, or clears it. Anyone who's here can, from the phone.
+func set_no_parking(name: String, from: int, to: int, is_on: bool) -> String:
+	if from < 0 or to < 0 or from >= Plot.SIZE.x or to >= Plot.SIZE.x:
+		return NONSENSE
+	change({"do": "no_parking", "by": name, "from": mini(from, to), "to": maxi(from, to), "is_on": is_on})
+	return ""
+
+
+func set_build(id: int, fields: Dictionary) -> void:
+	var build: Dictionary = state.builds[id].merged(fields, true)
+	var is_gone := Things.is_loose(build.what) and Bag.is_empty(build.slots)
+	change({"do": "build", "id": id, "build": null if is_gone else build})
+
+
+# Storage near this sign that drivers can buy from, nearest first, or only the private ones.
+static func shelves_near(in_state: Dictionary, sign: Dictionary, private := false) -> Array:
+	return storage_near(in_state, Plot.middle_of(sign), SELLS_WITHIN).filter(
+		func(id): return in_state.builds[id].get("is_private", false) == private and not Things.is_loose(in_state.builds[id].what))
+
+
+# How many there are in it.
+static func stock_near(in_state: Dictionary, sign: Dictionary, item: String, private := false) -> int:
+	return shelves_near(in_state, sign, private).reduce(func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), 0)
+
+
+# Whether drivers can't get this here, because there's none near the sign or the rest is being kept.
+static func is_sold_out(in_state: Dictionary, sign: Dictionary, item: String) -> bool:
+	return stock_near(in_state, sign, item) <= in_state.keeps.get(item, 0)
 
 
 # What's really for sale from here: {item: [storage, nearest a sign first]}. Goods that are on a sign but nowhere near it
-# don't count.
+# don't count, and neither do the ones being kept. There's nothing while the store's closed.
 static func on_offer(in_state: Dictionary) -> Dictionary:
-	var out := {}
+	if in_state.get("is_closed", false):
+		return {}
+	# {item: {storage: how many the strictest sign near it can spare}}. Counted once for each sign, because it's asked often.
+	var spare := {}
 	for build in in_state.builds.values():
-		if not build.has("sells") or build.left > 0:
+		if not build.has("sells") or build.left > 0 or build.sells.is_empty():
 			continue
-		for id in storage_near(in_state, Plot.middle(Plot.area(build)), SELLS_WITHIN):
-			for item in build.sells:
-				if Bag.count(in_state.builds[id].slots, item) > 0 and not id in out.get(item, []):
-					out.get_or_add(item, []).append(id)
+		var shelves := shelves_near(in_state, build)
+		for item in build.sells:
+			var here := {}
+			for id in shelves:
+				here[id] = Bag.count(in_state.builds[id].slots, item)
+			var left: int = here.values().reduce(func(sum, many): return sum + many, 0) - in_state.keeps.get(item, 0)
+			for id in here:
+				if here[id] > 0:
+					var so_far: Dictionary = spare.get_or_add(item, {})
+					so_far[id] = mini(so_far.get(id, left), left)
+	var out := {}
+	for item in spare:
+		var ids: Array = spare[item].keys().filter(func(id): return spare[item][id] > 0)
+		if not ids.is_empty():
+			out[item] = ids
 	return out
+
+
+# How many of this can go out of this storage and still leave enough near every sign that sells it. Nothing kept means all
+# of it, even if the sign changed while they were walking over.
+static func can_spare(in_state: Dictionary, item: String, id: int) -> int:
+	var here := Bag.count(in_state.builds[id].slots, item)
+	var kept: int = in_state.keeps.get(item, 0)
+	if kept == 0 or here == 0:
+		return here
+	var spare := []
+	for build in in_state.builds.values():
+		if item in build.get("sells", []) and build.left <= 0 and Plot.far_from(Plot.middle_of(build), Plot.area(in_state.builds[id])) <= SELLS_WITHIN:
+			spare.append(stock_near(in_state, build, item) - kept)
+	return clampi(here - kept if spare.is_empty() else spare.min(), 0, here)
 
 
 # Someone off the road takes up to this many and pays. Gives how many they got.
 func sell(item: String, many: int, id: int, at: Vector2) -> int:
-	if not state.builds.has(id) or not state.builds[id].has("slots"):
+	if not state.builds.has(id) or not state.builds[id].has("slots") or state.builds[id].get("is_private", false) or Things.is_loose(state.builds[id].what):
 		return 0
 	var slots: Array = state.builds[id].slots.duplicate(true)
-	var got := Bag.take(slots, item, many)
+	var got := Bag.take(slots, item, mini(many, can_spare(state, item, id)))
 	if got == 0:
 		return 0
 	var paid: int = got * Things.ITEMS[item].price
-	_set_build(id, {"slots": slots})
+	set_build(id, {"slots": slots})
 	change({"do": "money", "money": state.money + paid})
 	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at})
 	var line: Dictionary = today.sold.get_or_add(item, {"many": 0, "paid": 0})
@@ -507,41 +1345,102 @@ func tick(seconds: float) -> void:
 	_time += seconds
 	if people_here().is_empty():
 		return
-	state.hour += seconds / Day.SECONDS_AN_HOUR * (HURRY if is_hurrying(state) else 1.0)
+	state.hour += seconds / Day.SECONDS_AN_HOUR * (FAST_FORWARD if is_fast_forward(state) else HURRY if is_hurrying(state) else 1.0)
 	_until_clock -= seconds
 	if _until_clock <= 0.0:
 		_until_clock = CLOCK_SECONDS
 		change({"do": "clock", "hour": state.hour})
+	orders.step(seconds)
 	traffic.step(seconds)
-	_asleep_for = _asleep_for + seconds if people_here().all(func(name): return state.people[name].asleep) else 0.0
+	kitchen.step(seconds)
+	staff.step(seconds)
+	phone.step(seconds)
+	rescue.step(seconds)
+	making.step(seconds)
+	# An early night still has the rest of the day to get through, going by fast, so days can't be skipped for free.
+	var is_night: bool = state.hour >= Day.CAN_SLEEP_FROM
+	_asleep_for = _asleep_for + seconds if is_night and people_here().all(func(name): return state.people[name].asleep) else 0.0
 	if state.hour >= Day.PASS_OUT or _asleep_for >= NIGHT_SECONDS:
 		end_day()
 
 
-# Whether the night's going by faster, because at least half of everyone here is asleep.
+# Whether everyone here went to bed before the evening, so the rest of the day is going by fast.
+static func is_fast_forward(in_state: Dictionary) -> bool:
+	var here: Array = in_state.people.values().filter(func(person): return person.here)
+	return in_state.hour < Day.CAN_SLEEP_FROM and not here.is_empty() and here.all(func(person): return person.asleep)
+
+
+# Whether the night's going by faster, because at least half of everyone here is asleep. Before the evening it takes all of
+# them, so one early night doesn't cut short anyone else's day.
 static func is_hurrying(in_state: Dictionary) -> bool:
 	var here: Array = in_state.people.values().filter(func(person): return person.here)
 	var asleep := here.filter(func(person): return person.asleep).size()
+	if in_state.hour < Day.CAN_SLEEP_FROM:
+		return asleep > 0 and asleep == here.size()
 	return asleep > 0 and asleep * 2 >= here.size()
 
 
 func _lie_down(name: String, bed: int) -> String:
-	if state.hour < Day.CAN_SLEEP_FROM:
-		return TOO_EARLY
 	if bed != 0:
 		if not state.builds.has(bed) or not Things.BUILDS[state.builds[bed].what].get("is_bed", false) or state.builds[bed].left > 0:
 			return GONE
-		if not _can_reach(name, state.builds[bed]):
-			return TOO_FAR
+		var off := why_not_reach(name, state.builds[bed])
+		if off != "":
+			return off
 		if state.people.values().any(func(person): return person.bed == bed):
 			return TAKEN
-	_set_person(name, {"asleep": true, "bed": bed})
+	set_person(name, {"asleep": true, "bed": bed, "seat": {}})
 	return ""
+
+
+# seat is {id, place, is_turned}: what they're on, which part of it, and whether they face the back of it.
+func _sit(name: String, id: int, place: int) -> String:
+	if not state.builds.has(id) or not Things.BUILDS[state.builds[id].what].has("seats") or state.builds[id].left > 0:
+		return GONE
+	var build: Dictionary = state.builds[id]
+	var off := why_not_reach(name, build)
+	if off != "":
+		return off
+	var kind: Dictionary = Things.BUILDS[build.what]
+	var taken: Array = state.people.keys().filter(func(one): return one != name and state.people[one].get("seat", {}).get("id", 0) == id).map(func(one): return state.people[one].seat.place)
+	taken += state.get("visitors_on", {}).get(id, [])
+	var free := range(kind.seats.size()).filter(func(one): return not one in taken)
+	if free.is_empty():
+		return NO_SEATS
+	if not place in free:
+		place = free[0]
+	set_person(name, {"seat": {"id": id, "place": place, "is_turned": not kind.get("has_back", false) and _is_behind(build, _spots[name])}})
+	return ""
+
+
+# Whether the closest fire is behind this. Without one, whether whoever's about to sit there is.
+func _is_behind(build: Dictionary, spot: Vector2) -> bool:
+	var fire: Variant = nearest_fire(state, build)
+	return is_behind_of(build, fire if fire != null else spot)
+
+
+# Whether this is behind a seat, so whoever sits there turns round to face it.
+static func is_behind_of(build: Dictionary, spot: Vector2) -> bool:
+	return (spot - Plot.middle_of(build)).dot(Vector2.UP.rotated(Plot.angle_of(build))) < 0.0
+
+
+# Where the closest finished fire is that a seat without a back would face, or null.
+static func nearest_fire(in_state: Dictionary, build: Dictionary) -> Variant:
+	var middle := Plot.middle_of(build)
+	var fires: Array = in_state.builds.values().filter(func(one): return one.what == "campfire" and one.left <= 0).map(func(one): return Plot.middle_of(one)).filter(
+		func(at): return at.distance_to(middle) < FACES_FIRE)
+	return fires.reduce(func(best, at): return at if at.distance_to(middle) < best.distance_to(middle) else best) if not fires.is_empty() else null
 
 
 func end_day() -> void:
 	traffic.clear()
+	staff.clear()
+	rescue.clear()
+	orders.call_back()
 	_asleep_for = 0.0
+	making.finish_all()
+	var spoiled := kitchen.spoil()
+	var wages := staff.pay()
 	var passed_out := []
 	var is_rushed := is_hurrying(state)
 	for name in people_here():
@@ -555,12 +1454,12 @@ func end_day() -> void:
 		# Nor does anyone who was rushed, because the others went to bed.
 		if _came_late.has(name) or is_out and is_rushed:
 			sore = 0.0
-		_set_person(name, {"asleep": false, "bed": 0, "sore_until": sore})
+		set_person(name, {"asleep": false, "bed": 0, "sore_until": sore})
 	_came_late.clear()
 	var stored_for := _look_after_the_absent()
 	_grow_overnight()
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
-	var report := today.merged({"day": state.day, "profit": earned, "passed_out": passed_out, "stored_for": stored_for})
+	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed, "spoiled": spoiled})
 	report.erase("been_here")
 	today = _blank_day()
 	today.been_here = people_here()
@@ -575,29 +1474,38 @@ func _look_after_the_absent() -> Array:
 		var person: Dictionary = state.people[name]
 		if person.here:
 			continue
-		var bar: Array = person.bar.duplicate(true)
+		var carry := carried(name)
 		for id in state.builds:
 			var build: Dictionary = state.builds[id]
-			if not build.has("slots") or build.left > 0:
+			if not build.has("slots") or build.left > 0 or Things.is_loose(build.what):
 				continue
 			var slots: Array = build.slots.duplicate(true)
-			for i in bar.size():
-				if bar[i] != null and takes(build.what, bar[i].item):
-					Bag.pour(bar, i, slots, bar[i].count)
+			for bar in [carry.bar, carry.pack]:
+				for i in bar.size():
+					if bar[i] != null and not stays_on_you(bar[i].item) and takes(build.what, bar[i].item):
+						Bag.pour(bar, i, slots, bar[i].count)
 			if slots != build.slots:
-				_set_build(id, {"slots": slots})
-		if bar != person.bar:
+				set_build(id, {"slots": slots})
+		var were_making := making.store_for(name)
+		var has_changed: bool = carry.bar != person.bar or carry.pack != person.pack
+		if has_changed or were_making:
 			out.append(name)
-		if bar != person.bar or person.sore_until > 0.0:
-			_set_person(name, {"bar": bar, "sore_until": 0.0})
+		if has_changed or person.sore_until > 0.0:
+			set_person(name, {"bar": carry.bar, "pack": carry.pack, "sore_until": 0.0})
 	return out
 
 
 func _grow_overnight() -> void:
-	var taken := Plot.blocked(state)
-	for build in state.builds.values():
-		for cell in Plot.cells(Plot.area(build).grow(GROWS_AWAY_FROM_BUILDS)):
+	var taken := in_the_way().cells.duplicate()
+	for floor in state.floors:
+		for cell in Plot.cells(Rect2i(floor, Vector2i.ONE).grow(1)):
 			taken[cell] = true
+	for build in state.builds.values():
+		for mine in Plot.cells_of(build):
+			for cell in Plot.cells(Rect2i(mine, Vector2i.ONE).grow(0 if Things.is_loose(build.what) else GROWS_AWAY_FROM_BUILDS)):
+				taken[cell] = true
+	for cell in state.soil:
+		taken[cell] = true
 	for spot in _spots.values():
 		for cell in Plot.cells(Rect2i(Vector2i(spot.floor()), Vector2i.ONE).grow(1)):
 			taken[cell] = true

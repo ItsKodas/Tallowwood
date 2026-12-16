@@ -1,0 +1,80 @@
+extends RefCounted
+
+const STEPS := 48
+# Further than this in one step of a swing and it'd look like a jump.
+const FURTHEST := 0.35
+
+
+func test_swings_go_round_without_a_jump(t):
+	for work in Moves.SWINGS:
+		var last := Moves.swinging(work, (STEPS - 1.0) / STEPS)
+		for i in STEPS:
+			var now := Moves.swinging(work, float(i) / STEPS)
+			t.ok(now.at.distance_to(last.at) < FURTHEST and absf(now.lean - last.lean) < FURTHEST, "%s at %d" % [work, i])
+			last = now
+
+
+func test_every_tool_has_its_moves(t):
+	for tool in Things.TOOLS + [Things.HAMMER]:
+		t.ok(Moves.SWINGS.has(tool) and Moves.AT_REST.has(tool), tool)
+		t.ok(Moves.SWINGS[tool].has(Moves.LANDS), "%s lands when the work's done" % tool)
+	for word in Messages.WORK:
+		t.ok(word in ["", Messages.THINKS] or Moves.SWINGS.has(word), word)
+
+
+# A foot on the ground stays there while they go over it, and never goes under it.
+func test_feet_stay_put(t):
+	for speed in [1.2, 2.4, 3.6]:
+		var long := Gait.long(speed)
+		var down := Gait.down_for(speed)
+		var last := Gait.foot(0.0, speed)
+		for i in range(1, 400):
+			var phase := i / 400.0
+			var now := Gait.foot(phase, speed)
+			t.ok(now.y >= 0.0 and absf(now.z - last.z) < 0.02 and absf(now.toes - last.toes) < 0.05, "no jumps at %s, %s" % [speed, phase])
+			if phase < down:
+				t.ok(is_equal_approx(now.z + phase * long, Gait.foot(0.0, speed).z), "it slid at %s" % phase)
+			last = now
+
+
+func test_a_step_is_heard_as_it_lands(t):
+	var one := Person.new()
+	one.wear(Looks.clean({}))
+	var x := 0.0
+	var last := 0
+	for i in 240:
+		x += Walking.SPEED / 60.0
+		one.stand_at(Vector2(x, 0.0), 0.0, 1.0 / 60.0)
+		if one.steps() != last:
+			t.eq(one.steps(), last + 1, "")
+			t.ok(minf(fposmod(one._phase, 0.5), 0.5) < 0.05, "just landed")
+			last = one.steps()
+	t.ok(last >= 16 and last <= 20, "about four and a half a second, not %d in four" % last)
+	one.free()
+
+
+# Hands reach what they hold, and feet stay near the ground, whatever's going on.
+func test_limbs_stay_whole(t):
+	var one := Person.new()
+	one.wear(Looks.clean({}))
+	var spot := Vector2.ZERO
+	for doing in [["", ""], ["axe", ""], ["wood", ""], ["axe", "axe"], ["pickaxe", "pickaxe"], ["scythe", "scythe"], ["hammer", "hammer"], ["", "hammer"]]:
+		one.carry(doing[0])
+		one.work(doing[1])
+		for i in 60:
+			spot.x += 0.06 if i < 30 else 0.0
+			one.stand_at(spot, 0.3, 1.0 / 60.0)
+			for limb in one._arms + one._legs:
+				var basis: Basis = limb.lower.transform.basis
+				t.ok(basis.is_finite() and basis.determinant() > 0.5 and basis.y.length() <= Limb.STRETCH + 0.01, str(doing))
+	one.craft("saw", 0.5)
+	one.work("")
+	t.eq(one._work, "saw", "what comes in about them doesn't stop them")
+	for i in 40:
+		one.stand_at(spot, 0.3, 1.0 / 60.0)
+	t.eq(one._work, "", "")
+	one.lie(0.4)
+	for i in 60:
+		one.stand_at(spot, 0.3, 1.0 / 60.0)
+	t.eq([one._lying, one._tool.visible], [1.0, false], "")
+	one.free()

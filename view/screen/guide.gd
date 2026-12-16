@@ -1,12 +1,17 @@
 class_name Guide
 extends Control
 
-# One line under the clock with the next thing worth doing, until the first driver has paid. It's worked out from the
+# One line under the clock with the next thing worth doing, until the first driver has paid,
+# and then until there's a building. It's worked out from the
 # land itself, so it's the same for everyone and right for anyone who joins late.
 
 const GAP := 8.0
+# With a lot planned and a lot stored, it takes too long to work out every frame.
+const LOOKS_EVERY := 0.25
 
 var _note := ChunkyButton.new([])
+var _parts := []
+var _looked_at := -INF
 
 
 func _init() -> void:
@@ -19,35 +24,96 @@ func _init() -> void:
 # The next step, in parts as for Brush, or [] once there's nothing left to explain.
 static func next(state: Dictionary) -> Array:
 	var builds: Array = state.builds.values()
-	var storage := builds.filter(func(build): return build.has("slots"))
+	var storage := builds.filter(func(build): return build.has("slots") and not Things.is_loose(build.what))
 	var signs := builds.filter(func(build): return build.has("sells"))
+	if state.is_closed and not signs.is_empty():
+		return [{"icon": "sign"}, {"words": "We're closed, so nobody will stop. Open up at the sign"}]
 	if state.money > 0:
-		return []
+		return _next_building(state)
 	if storage.is_empty():
-		var wood: int = state.people.values().reduce(func(sum, person): return sum + Bag.count(person.bar, "wood"), 0)
+		var wood := Bag.count(_everything(state), "wood")
 		if wood == 0:
 			return [{"key": "WASD"}, {"words": "Walk to a tree, then hold the mouse on it to cut it down"}]
 		if wood < Things.BUILDS.crate.cost.wood:
 			return [{"icon": "axe"}, {"words": "Cut down more trees: %d of %d wood for a crate" % [wood, Things.BUILDS.crate.cost.wood]}]
-		return [{"icon": "crate"}, {"words": "Build a crate"}, {"key": "E"}]
+		return [{"icon": "crate"}] + _build("a crate")
 	if builds.any(func(build): return build.left > 0):
 		return [{"icon": "hammer"}, {"words": "Finish what you're building"}]
 	if storage.all(func(build): return Bag.is_empty(build.slots)):
-		return [{"icon": "crate"}, {"words": "Put something in the crate"}, {"key": "F"}]
+		return [{"icon": "crate"}, {"words": "Pick what to store below, then right click your storage"}]
 	if signs.is_empty():
-		return [{"icon": "sign"}, {"words": "Build a sign beside the highway"}, {"key": "E"}]
+		return [{"icon": "sign"}] + _build("a sign beside the highway")
 	if signs.all(func(build): return build.sells.is_empty()):
 		return [{"icon": "sign"}, {"words": "Choose what to sell at the sign"}, {"key": "F"}]
 	if Homestead.on_offer(state).is_empty():
+		if signs.any(func(sign): return sign.sells.any(func(item): return Homestead.stock_near(state, sign, item) > 0)):
+			return [{"icon": "sign"}, {"words": "Store more than you're keeping, or keep less at the sign"}, {"key": "F"}]
+		if signs.any(func(sign): return sign.sells.any(func(item): return Homestead.stock_near(state, sign, item, true) > 0)):
+			return [{"icon": "crate"}, {"words": "Click the storage near the sign and let drivers buy"}]
 		return [{"icon": "crate"}, {"words": "Put what's on the sign in storage near it"}]
 	return [{"icon": "ute"}, {"words": "Keep gathering. Drivers will stop."}]
 
 
+static func _next_building(state: Dictionary) -> Array:
+	var has_door: bool = state.walls.values().any(func(piece): return piece.what == "door")
+	if has_door and not state.floors.is_empty():
+		return []
+	if not state.plans.is_empty():
+		var short := _short_of(state)
+		if short != "":
+			if not state.builds.values().any(func(build): return Things.BUILDS[build.what].get("makes", false)):
+				return [{"icon": short}] + _build("a workbench, to make %s for what's drawn" % Things.ITEMS[short].name.to_lower())
+			if state.work.values().any(func(work): return work.jobs.any(func(job): return job.item == short)):
+				return [{"icon": short}, {"words": "%s are being made. Gather more while you wait" % Things.ITEMS[short].name}]
+			return [{"icon": short}, {"words": "Stand by the workbench and make %s, for what's drawn" % Things.ITEMS[short].name.to_lower()}, {"key": "C"}]
+		return [{"icon": "hammer"}, {"words": "Hold the mouse on a plan to build it, floors first"}]
+	if not state.walls.is_empty() and not state.floors.is_empty():
+		return [{"icon": "house"}, {"words": "Draw a door in a wall"}, {"key": "B"}]
+	return [{"icon": "house"}, {"words": "Draw a floor, walls and a door"}, {"key": "B"}]
+
+
+# What has to be made before any of the plans can go up, or "".
+static func _short_of(state: Dictionary) -> String:
+	var kinds := {}
+	for plan in state.plans.values():
+		kinds[plan.what] = true
+	var all := _everything(state)
+	var short := ""
+	for what in kinds:
+		var cost: Dictionary = Things.PIECES[what].cost
+		var lacks: Array = cost.keys().filter(func(item): return Bag.count(all, item) < cost[item])
+		if lacks.is_empty():
+			return ""
+		short = lacks[0]
+	return short
+
+
+# Every stack that anyone's carrying, or that's stored or on the ground.
+static func _everything(state: Dictionary) -> Array:
+	var out := []
+	for person in state.people.values():
+		out.append_array(person.bar + person.get("pack", []))
+	for build in state.builds.values():
+		if build.has("slots"):
+			out.append_array(build.slots)
+	for work in state.work.values():
+		for item in work.ready:
+			out.append({"item": item, "count": work.ready[item]})
+	return out
+
+
+static func _build(what: String) -> Array:
+	return [{"words": "Build %s" % what}, {"key": "B"}]
+
+
 func show_state(state: Dictionary, corner: Rect2) -> void:
-	var parts := next(state)
-	_note.visible = not parts.is_empty()
-	if _note.parts != parts:
-		_note.parts = parts
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _looked_at > LOOKS_EVERY:
+		_looked_at = now
+		_parts = next(state)
+	_note.visible = not _parts.is_empty()
+	if _note.parts != _parts:
+		_note.parts = _parts
 	# Every time, because the window may have changed too.
 	_note.reset_size()
 	_note.position = Vector2(corner.position.x, corner.end.y + GAP)

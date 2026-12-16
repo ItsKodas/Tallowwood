@@ -11,11 +11,22 @@ const POSTS_EVERY := 6.0
 const PEGS_EVERY := 11
 
 
+var _material := ShaderMaterial.new()
+# One dot for each cell, lit where there's a path.
+var _paths := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
+var _paths_picture := ImageTexture.create_from_image(_paths)
+# The same for dug soil.
+var _dug := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
+var _dug_picture := ImageTexture.create_from_image(_dug)
+
+
 func _init() -> void:
-	var material := ShaderMaterial.new()
+	var material := _material
 	material.shader = preload("res://view/ground.gdshader")
 	material.set_shader_parameter("grain", _noise(GRAIN_DOTS, 0.35))
 	material.set_shader_parameter("patches", _noise(GRAIN_DOTS, 0.02))
+	material.set_shader_parameter("paths", _paths_picture)
+	material.set_shader_parameter("dug", _dug_picture)
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2.ONE * PIECE
 	mesh.material = material
@@ -34,6 +45,28 @@ func _init() -> void:
 	add_child(posts.node())
 
 
+# How soaked the ground is after rain, from 0 to 1.
+func soak(amount: float) -> void:
+	_material.set_shader_parameter("soaked", amount)
+
+
+# paths is {cell: what}.
+func show_paths(paths: Dictionary) -> void:
+	_paths.fill(Color.BLACK)
+	for cell in paths:
+		_paths.set_pixelv(cell, Color.WHITE)
+	_paths_picture.update(_paths)
+
+
+# soil is {cell: what's in it}, as Fields has it.
+func show_dug(soil: Dictionary) -> void:
+	_dug.fill(Color.BLACK)
+	for cell in soil:
+		if Rect2i(Vector2i.ZERO, Plot.SIZE).has_point(cell):
+			_dug.set_pixelv(cell, Color.WHITE)
+	_dug_picture.update(_dug)
+
+
 static func _noise(dots: int, frequency: float) -> ImageTexture:
 	var noise := FastNoiseLite.new()
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
@@ -46,8 +79,10 @@ func _guide_posts(blocks: Blocks) -> void:
 	var x := -AROUND
 	while x < Plot.SIZE.x + AROUND:
 		var foot := Vector3(x, 0.0, Plot.ROAD_FROM - 0.8)
-		blocks.box(foot + Vector3.UP * 0.4, Vector3(0.13, 0.8, 0.08), Paint.POST)
-		blocks.box(foot + Vector3(0.0, 0.64, -0.05), Vector3(0.11, 0.13, 0.04), Blocks.lamp(Color("d94a3d")))
+		blocks.box(foot + Vector3.UP * 0.4, Vector3(0.08, 0.8, 0.13), Paint.POST)
+		# Red for whoever's coming along this side, and white for the other way.
+		blocks.box(foot + Vector3(0.05, 0.64, 0.0), Vector3(0.04, 0.15, 0.11), Blocks.lamp(Color("d94a3d")))
+		blocks.box(foot + Vector3(-0.05, 0.64, 0.0), Vector3(0.04, 0.15, 0.11), Blocks.lamp(Color("f4ecd8")))
 		x += POSTS_EVERY
 
 

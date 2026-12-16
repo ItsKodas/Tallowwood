@@ -79,6 +79,14 @@ static func free_color(wanted: String, taken: Array) -> String:
 static func _clean_name(typed: Variant) -> String:
 	if typeof(typed) != TYPE_STRING:
 		return NO_NAME
+	var name := tidy(typed, NAME_LETTERS)
+	return NO_NAME if name == "" else name
+
+
+# What someone typed, without anything nobody can see and no longer than this. "" if that leaves nothing.
+static func tidy(typed: Variant, longest: int) -> String:
+	if typeof(typed) != TYPE_STRING:
+		return ""
 	var name := ""
 	for letter in typed:
 		var code: int = letter.unicode_at(0)
@@ -86,8 +94,7 @@ static func _clean_name(typed: Variant) -> String:
 			name += " "
 		elif not _is_in(code, INVISIBLE):
 			name += letter
-	name = name.strip_edges().left(NAME_LETTERS).strip_edges()
-	return NO_NAME if name == "" else name
+	return name.strip_edges().left(longest).strip_edges()
 
 
 static func _is_in(code: int, ranges: Array) -> bool:

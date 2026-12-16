@@ -18,7 +18,11 @@ static func starting_bar() -> Array:
 
 
 static func stack_of(item: String) -> int:
-	return 1 if Things.is_a_tool(item) else Things.STACK
+	if Things.is_a_tool(item):
+		return 1
+	var about: Dictionary = Things.ITEMS.get(item, {})
+	var most: int = about.get("stack", Things.STACK)
+	return most
 
 
 static func count(slots: Array, item: String) -> int:
@@ -46,6 +50,11 @@ static func put(slots: Array, item: String, many: int) -> int:
 
 
 # True if all of goods, {item: count}, fits at once.
+# How many more of something would go in.
+static func room_for(slots: Array, item: String) -> int:
+	return slots.reduce(func(sum, slot): return sum + (stack_of(item) if slot == null else stack_of(item) - slot.count if slot.item == item else 0), 0)
+
+
 static func fits(slots: Array, goods: Dictionary) -> bool:
 	var trial := slots.duplicate(true)
 	for item in goods:
@@ -77,6 +86,16 @@ static func pour(from: Array, slot: int, to: Array, many: int) -> int:
 	if moved > 0:
 		take_from(from, slot, moved)
 	return moved
+
+
+# The same, then from other stacks of the same thing until there are enough.
+static func pour_like(from: Array, slot: int, to: Array, many: int) -> int:
+	var item: String = from[slot].item
+	var out := pour(from, slot, to, many)
+	for i in from.size():
+		if out < many and from[i] != null and from[i].item == item:
+			out += pour(from, i, to, many - out)
+	return out
 
 
 # Swaps two slots of a row, or tops up the second if they hold the same thing.

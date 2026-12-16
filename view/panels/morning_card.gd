@@ -14,7 +14,13 @@ func _init(report: Dictionary, sore_until := 0.0) -> void:
 	for item in report.sold:
 		var line: Dictionary = report.sold[item]
 		rows.append(_line([{"icon": item}, {"words": "%d %s" % [line.many, Things.ITEMS[item].on_sign.to_lower()]}], "$%d" % line.paid))
-	rows.append(_line([{"icon": "coin"}, {"words": "Profit"}], "$%d" % report.profit, Chunky.TITLE))
+	# More can come back for what was called off than was spent.
+	var spent: int = report.get("spent", 0)
+	if spent != 0:
+		rows.append(_line([{"icon": "phone"}, {"words": "Orders" if spent > 0 else "Orders cancelled"}], ("-$%d" if spent > 0 else "$%d") % absi(spent)))
+	if report.get("care", 0) > 0:
+		rows.append(_line([{"icon": "ambulance"}, {"words": "Ambulance"}], "-$%d" % report.care))
+	rows.append(_line([{"icon": "coin"}, {"words": "Profit"}], ("$%d" if report.profit >= 0 else "-$%d") % absi(report.profit), Chunky.TITLE))
 	for note in notes(report) + ([sore_words(sore_until)] if sore_until > Day.STARTS else []):
 		rows.append(Chunky.paragraph(note, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
 	var go := ChunkyButton.new([{"icon": "sun"}, {"words": "Start day %d" % (report.day + 1)}], func(): closed.emit(), true)
@@ -26,21 +32,42 @@ func _init(report: Dictionary, sore_until := 0.0) -> void:
 # Whatever else is worth knowing, most useful first.
 static func notes(report: Dictionary) -> Array:
 	var out := []
-	if report.stopped == 0:
+	var ripe: Dictionary = report.get("ripe", {})
+	if not ripe.is_empty():
+		out.append("Ready to pick: %s." % ", ".join(ripe.keys().map(func(what): return "%s on %d %s" % [Things.ITEMS[what].name.to_lower(), ripe[what], "tile" if ripe[what] == 1 else "tiles"])))
+	if report.get("is_closed", false):
+		out.append("The store's closed, so nobody will stop. Open up at the sign.")
+	if report.stopped == 0 and report.get("is_closed", false):
+		pass
+	elif report.stopped == 0:
 		out.append("Nobody stopped. Drivers need a sign by the highway, and what's on it in storage nearby.")
 	else:
 		out.append("%d %s stopped." % [report.stopped, "driver" if report.stopped == 1 else "drivers"])
 	if report.no_space > 0:
 		out.append("%d wanted to, but there was nowhere left to park." % report.no_space)
 	if report.no_way > 0:
-		out.append("%d couldn't get to the storage. Clear them a way in." % report.no_way)
+		out.append("%d couldn't get to the storage. Clear its green side, or turn it around." % report.no_way)
+	if report.get("drove_on", 0) > 0:
+		out.append("%d hungry %s drove on because the counter was too busy." % [report.drove_on, "driver" if report.drove_on == 1 else "drivers"])
+	if report.get("wages", 0) > 0:
+		out.append("Wages came to $%d." % report.wages)
+	for line in report.get("staff_left", []):
+		out.append(line)
+	if report.get("spoiled", 0) > 0:
+		out.append("%d %s went off overnight and got thrown out." % [report.spoiled, "dish" if report.spoiled == 1 else "dishes"])
+	var praised: Dictionary = report.get("praised", {})
+	if not praised.is_empty():
+		out.append("Travellers had nice things to say about what %s built." % Things.names(praised.keys()))
 	var gathered: Array = report.gathered.keys().map(func(item): return "%d %s" % [report.gathered[item], Things.ITEMS[item].name.to_lower()])
 	if not gathered.is_empty():
 		out.append("Gathered %s." % ", ".join(gathered))
+	var built: Dictionary = report.get("built", {})
+	if not built.is_empty():
+		out.append("Built %d parts of buildings: %s." % [built.values().reduce(func(sum, many): return sum + many, 0), Things.names(built.keys())])
 	if not report.passed_out.is_empty():
 		out.append("%s stayed up too late and passed out." % " and ".join(report.passed_out))
 	if not report.get("stored_for", []).is_empty():
-		out.append("%s went home, so what they carried is in storage." % " and ".join(report.stored_for))
+		out.append("%s went home. Everything left behind is in storage." % " and ".join(report.stored_for))
 	return out
 
 

@@ -158,6 +158,9 @@ func _run_test(path: String, script: GDScript, test_name: String) -> void:
 	_time_limit.now_on(label)
 	var checker := Checker.new()
 	var instance = script.new()
+	# What one test leaves behind must not reach the next.
+	Iso.turn = 0
+	root.get_node("Session").wants_pause = false
 	_catcher.take()
 	await instance.call(test_name, checker)
 	var errors := checker.unexpected(_catcher.take())

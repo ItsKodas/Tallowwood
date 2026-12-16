@@ -6,8 +6,13 @@ extends RefCounted
 
 # Materials and meshes that many things share, by name. Main empties it on the way out.
 static var kept := {}
+# Who's hidden, as go_thin() was last told: [Vector4(middle, how hidden)].
+static var thin := []
 
 const VIVID := 0.62
+const PEOPLE_LIFT := 0.24
+const PEOPLE_SUNLIT := 0.2
+const PEOPLE_DEPTH := 1.3
 
 var _points := PackedVector3Array()
 var _normals := PackedVector3Array()
@@ -25,22 +30,64 @@ static func matte() -> ShaderMaterial:
 	return keep("matte", _shaded.bind(preload("res://view/block.gdshader")))
 
 
+# For the walls between me and the room I'm in. See cutaway.gdshaderinc. A building with no roof has its own, because nothing else
+# there goes.
+static func falling(is_open := false) -> ShaderMaterial:
+	return keep("falling %s" % is_open, func():
+		var out := _shaded(preload("res://view/block.gdshader"))
+		out.set_shader_parameter("fades", true)
+		return out)
+
+
+# What can still be seen of them.
+static func seen_through() -> ShaderMaterial:
+	return keep("seen through", func():
+		var out := ShaderMaterial.new()
+		out.shader = preload("res://view/seen_through.gdshader")
+		return out)
+
+
+static func hole() -> ShaderMaterial:
+	return keep("hole", func():
+		var out := ShaderMaterial.new()
+		out.shader = preload("res://view/hole.gdshader")
+		return out)
+
+
+static func glass(fades := false, is_open := false) -> ShaderMaterial:
+	return keep("glass %s %s" % [fades, is_open], func():
+		var out := ShaderMaterial.new()
+		out.shader = preload("res://view/glass.gdshader")
+		out.set_shader_parameter("fades", fades)
+		return out)
+
+
 # For goods and anything else people carry, so it stands out even with the light behind it.
 static func vivid() -> ShaderMaterial:
 	return keep("vivid", _shaded.bind(preload("res://view/block.gdshader"), VIVID))
 
 
-# For people, and for what's in their hands. It looks the same as vivid.
+# For people, and for what's in their hands. It looks the same as vivid, but it never goes thin.
 static func person() -> ShaderMaterial:
 	return keep("person", _shaded.bind(preload("res://view/person.gdshader"), VIVID))
 
 
-# Goes over a person, to show the parts of them that something covers.
-static func covered() -> ShaderMaterial:
-	return keep("covered", _covered)
+# The same for skin, hair and clothes, whose colors come out much nearer to how they were picked.
+static func people() -> ShaderMaterial:
+	return keep("people", func():
+		var out := _shaded(preload("res://view/person.gdshader"), PEOPLE_LIFT)
+		out.set_shader_parameter("depth", PEOPLE_DEPTH)
+		soften(out)
+		return out)
 
 
-# For trees, whose tops go thin when they cover me. what is one of WildLook.THINS.
+static func soften(material: ShaderMaterial) -> void:
+	material.set_shader_parameter("lift", PEOPLE_LIFT)
+	material.set_shader_parameter("softly", 0.75)
+	material.set_shader_parameter("sunlit", PEOPLE_SUNLIT)
+
+
+# For trees, whose leaves go thinner than their trunks. what is one of WildLook.THINS.
 static func tree(what: String) -> ShaderMaterial:
 	return keep("tree " + what, _tree.bind(what))
 
@@ -50,6 +97,30 @@ static func fine() -> ShaderMaterial:
 	return keep("fine", _shaded.bind(preload("res://view/fine.gdshader")))
 
 
+# The same two for what grows or lies about on the land, which stops at walls. See indoors.gdshaderinc.
+static func wild() -> ShaderMaterial:
+	return keep("wild", _shaded.bind(preload("res://view/block.gdshader")))
+
+
+static func wild_fine() -> ShaderMaterial:
+	return keep("wild fine", _shaded.bind(preload("res://view/fine.gdshader")))
+
+
+static func roof() -> ShaderMaterial:
+	return keep("roof", _hanging.bind(preload("res://view/roof.gdshader")))
+
+
+# The ends and edges of one.
+static func eaves() -> ShaderMaterial:
+	return keep("eaves", _hanging.bind(preload("res://view/block.gdshader")))
+
+
+static func _hanging(shader: Shader) -> ShaderMaterial:
+	var out := _shaded(shader)
+	out.set_shader_parameter("over_from", 1.4)
+	return out
+
+
 # For things that shine by themselves, whatever the light.
 static func bright() -> StandardMaterial3D:
 	return keep("bright", _shining)
@@ -57,8 +128,54 @@ static func bright() -> StandardMaterial3D:
 
 # How bright every lamp and window is, from 0 to 1.
 static func light_lamps(brightness: float) -> void:
-	for material in [matte(), vivid(), person(), fine()] + WildLook.THINS.keys().map(tree):
+	for material in [matte(), falling(), falling(true), vivid(), person(), people(), fine(), wild(), wild_fine(), roof(), eaves()] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("lamps", brightness)
+
+
+# The pale edge around what my tool would hit.
+static func picked() -> ShaderMaterial:
+	return keep("picked", _shaded.bind(preload("res://view/picked.gdshader")))
+
+
+# people are who something hides: the middle of each, and how hidden they are. See thin.gdshaderinc.
+static func go_thin(people: Array) -> void:
+	thin = people.duplicate()
+	var hidden := PackedVector4Array(people)
+	hidden.resize(Session.MOST_PLAYERS)
+	for material in [matte(), falling(), falling(true), vivid(), picked(), wild(), roof(), eaves(), glass(), glass(true), glass(true, true)] + WildLook.THINS.keys().map(tree):
+		material.set_shader_parameter("hidden", hidden)
+		material.set_shader_parameter("hidden_count", mini(people.size(), Session.MOST_PLAYERS))
+
+
+# room has a white pixel for every tile of the building I'm in, and shut is how far in I am, from 0 to 1. See cutaway.gdshaderinc.
+# bounce is how much daylight there is all around it.
+static func cut_away(room: Texture2D, outlook: Outlook, shut: float, bounce := Color.BLACK, beams := {}) -> void:
+	for material in [matte(), falling(), vivid(), fine(), wild(), wild_fine(), roof(), eaves(), glass(), glass(true), Houses.plan_paint()] + WildLook.THINS.keys().map(tree):
+		material.set_shader_parameter("room", room)
+		material.set_shader_parameter("outlook", outlook.picture)
+		material.set_shader_parameter("eye", outlook.eye)
+		material.set_shader_parameter("shut", shut)
+		material.set_shader_parameter("bounce", Vector3(bounce.r, bounce.g, bounce.b))
+		_shine_in(material, beams, 1.0)
+	for material in [person(), people(), kept.get("far face")]:
+		if material != null:
+			material.set_shader_parameter("bounce", Vector3(bounce.r, bounce.g, bounce.b) * shut)
+			_shine_in(material, beams, shut)
+
+
+# beams is {from, to, color} from Houses. See sunglow.gdshaderinc.
+static func _shine_in(material: ShaderMaterial, beams: Dictionary, share: float) -> void:
+	material.set_shader_parameter("beam_count", beams.get("to", []).size())
+	if not beams.is_empty():
+		material.set_shader_parameter("beams_from", beams.from)
+		material.set_shader_parameter("beams_to", beams.to)
+		material.set_shader_parameter("beam_color", Vector3(beams.color.r, beams.color.g, beams.color.b) * share)
+
+
+# floors has a white pixel for every tile that's walled in.
+static func keep_plants_out(floors: Texture2D) -> void:
+	for material in [wild(), wild_fine(), picked()] + WildLook.THINS.keys().map(tree):
+		material.set_shader_parameter("floors", floors)
 
 
 static func _shaded(shader: Shader, lift := 0.13) -> ShaderMaterial:
@@ -72,13 +189,6 @@ static func _tree(what: String) -> ShaderMaterial:
 	var out := _shaded(preload("res://view/tree.gdshader"))
 	for field in WildLook.THINS[what]:
 		out.set_shader_parameter(field, WildLook.THINS[what][field])
-	return out
-
-
-static func _covered() -> ShaderMaterial:
-	var out := _shaded(preload("res://view/covered.gdshader"), VIVID)
-	# After the dark outlines and before fire and smoke.
-	out.render_priority = Material.RENDER_PRIORITY_MIN + 1
 	return out
 
 
@@ -107,6 +217,12 @@ func box(middle: Vector3, size: Vector3, color: Color, turn := Basis.IDENTITY) -
 			for corner in [a + b, a - b, -a - b, -a + b]:
 				corners.append(middle + turn * ((out + corner) * half))
 			_flat(corners, turn * out, color)
+	return self
+
+
+# One flat side of something, with its corners in order round the edge.
+func face(corners: Array, normal: Vector3, color: Color) -> Blocks:
+	_flat(corners, normal, color)
 	return self
 
 
@@ -171,10 +287,15 @@ func lump(middle: Vector3, size: Vector3, color: Color, sides := 7) -> Blocks:
 	return self
 
 
-func mesh(material: Material = matte()) -> ArrayMesh:
+# by makes it that much bigger each way.
+func mesh(material: Material = matte(), by := Vector3.ONE) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	if _points.is_empty():
 		return out
+	if by != Vector3.ONE:
+		for i in _points.size():
+			_points[i] *= by
+			_normals[i] = (_normals[i] / by).normalized()
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _points

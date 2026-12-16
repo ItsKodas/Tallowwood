@@ -1,0 +1,634 @@
+class_name Houses
+extends Node3D
+
+# Draws floors, walls and doors, and the plans for them. There can be thousands, so each look is drawn all in one go, and
+# only doors are separate. Walls between me and the room I'm in go see-through.
+
+signal door_moved(at: Vector2, is_opening: bool)
+
+const OPENS_WITHIN := 0.95
+# This close to the edge of a tile still counts as either side of it.
+const DOORWAY := 0.15
+const CORNERS: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+# How many seconds it takes for what's outside to go dark, and to come back.
+const DARKENS_IN := 0.55
+const LIGHTENS_IN := 0.7
+# An open door that's this far along doesn't stop anyone seeing past it.
+const WIDE_OPEN := 0.97
+# How much of the sun and of the sky comes in at each window, and as bright as it ever makes a room.
+const SUN_IN := 0.75
+const SKY_IN := 0.5
+const BRIGHTEST := 0.55
+const SWING_SPEED := 9.0
+# How much glow the sun leaves round where it lands.
+const GLOWS := 0.7
+const GLOWS_BY_MOON := 0.5
+const SUNNY_IN := 0.8
+# As many as sunglow.gdshaderinc has.
+const MOST_BEAMS := 12
+const WINDOW_MIDDLE := 1.2
+const DOOR_MIDDLE := 0.9
+const TREE_TOPS := 4.0
+const LOOKS_FOR_TALL_EVERY := 0.5
+# How much dimmer each beam gets with more of them, so a row of windows doesn't burn out.
+const CROWDS := 0.35
+# Past the most there can be, the furthest fade out over this far.
+const FADES_OVER := 2.0
+# How many tiles out something can be and still be in front of a wall.
+const IN_FRONT := 5
+# Closed by hand, a door stays shut until everyone's moved off, or someone's this close to the middle of it.
+const GOES_THROUGH := 0.5
+const SHUT_AT := 0.06
+
+var _state := {}
+# {what: MultiMeshInstance3D}, where a look is [piece, whether it's planned, joins, fades].
+var _drawn := {}
+# {edge: {hinge, at, turn, opens, open, way, is_held, stays_shut}}
+var _doors := {}
+var _is_old := false
+# The floor I'm standing on, and the building it's part of.
+var _my_cell := Vector2i(-99, -99)
+var _my_building := {}
+var _has_new_walls := false
+# The roofed building I'm in, or {} outdoors. Everything that can't be seen from in there fades to black, and shut is how far
+# that's got, from 0 to 1.
+var inside := {}
+var shut := 0.0
+var outlook := Outlook.new()
+# Every wall that can't be seen through. null when it needs working out again.
+var _opaque: Variant = null
+var inside_picture := ImageTexture.create_from_image(Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8))
+var _goes_to := {}
+var _has_come := false
+# The roof someone's choosing: {cells, what, of, turn}, or {}.
+var preview := {}:
+	set(value):
+		if preview != value:
+			preview = value
+			_is_old = true
+# [{cells, what, of, turn, node, top}]
+var _roofs := []
+# Where plants aren't drawn.
+var _sunbeams := Sunbeams.new()
+# The walls that have gone so I can see in, for PixelScreen to draw faintly, and how far they've gone, from 0 to 1.
+var seen_through := Node3D.new()
+var gone := 0.0
+var _seen_through := {}
+# Whatever's in front of those, so they aren't drawn over it. covers gives [[mesh, transform]] for a lot of tiles, and Main sets it.
+var covers := Callable()
+var _covered := []
+var _has_new_covers := false
+var _turn := Iso.turn
+var _ghosts := []
+# The same as _opened and shut, for a building with no roof.
+var _yard := {}
+var _yard_gone := 0.0
+# How high whatever stands on each tile of the room is.
+var _tall := {}
+var _until_tall := 0.0
+var _dimmed := 1.0
+# The room I'm in, or have just left, until all of the dark has gone. The walls in front of it go and come back with its roof.
+var _opened := {}
+# [{edge, out}]
+var _openings := []
+var _indoors := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
+var _indoors_picture := ImageTexture.create_from_image(_indoors)
+
+
+# What keeps the sun out of a serving window: its awning would, in a real one. Only its shadow is there.
+var _shades: MultiMeshInstance3D
+
+
+func _init() -> void:
+	add_child(_sunbeams)
+	_shades = _many(PieceLook.hatch_shade(), self)
+	_shades.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
+
+func show_all(state: Dictionary) -> void:
+	_state = state
+	_has_come = false
+	preview = {}
+	_my_cell = Vector2i(-99, -99)
+	_my_building = {}
+	change()
+
+
+func change() -> void:
+	_is_old = true
+	_has_new_walls = true
+	_opaque = null
+
+
+# Once a frame. people is where everyone is who could open a door.
+func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
+	# Which walls are in front changes when the camera turns.
+	if _turn != Iso.turn:
+		_turn = Iso.turn
+		_is_old = true
+		_has_new_covers = true
+	if _has_new_walls:
+		_has_new_walls = false
+		_show_indoors()
+		_goes_to = Roofs.under(_state, Vector2i(me.floor()))
+	_go_inside(seconds, me)
+	var cell := Vector2i(me.floor())
+	if _is_old or cell != _my_cell:
+		_my_cell = cell
+		if _is_old or not _my_building.has(cell):
+			var was := _my_building
+			_my_building = building_around(cell)
+			_is_old = _is_old or was != _my_building
+	_open_yard(seconds)
+	if _is_old:
+		_is_old = false
+		_fill()
+	for edge in _doors:
+		var door: Dictionary = _doors[edge]
+		var middle := Edges.middle(edge)
+		var near: float = people.reduce(func(least, spot): return minf(least, spot.distance_to(middle)), INF)
+		var is_held: bool = _state.walls.get(edge, {}).get("is_open", false)
+		# Both halves of a double door open for anyone coming to either.
+		if door.other != null:
+			near = people.reduce(func(least, spot): return minf(least, spot.distance_to(Edges.middle(door.other))), near)
+		door.stays_shut = (door.stays_shut or door.is_held and not is_held) and not is_held and near < OPENS_WITHIN and near > GOES_THROUGH
+		door.is_held = is_held
+		var wants := 1.0 if is_held or near < OPENS_WITHIN and not door.stays_shut else 0.0
+		var was: float = door.open
+		door.open = lerpf(door.open, wants, 1.0 - exp(-SWING_SPEED * seconds))
+		# It's heard as it starts to open, and as it meets the frame again.
+		if door.is_heard and (wants == 1.0 and was <= SHUT_AT and door.open > SHUT_AT or wants == 0.0 and was > SHUT_AT and door.open <= SHUT_AT):
+			door_moved.emit(middle, wants == 1.0)
+		door.hinge.rotation.y = door.turn + door.opens * door.open
+	if shut > 0.0:
+		_look_out(me)
+	var share := smoothstep(0.0, 1.0, shut)
+	Blocks.cut_away(inside_picture, outlook, share, _bounce(daylight) if share > 0.0 else Color.BLACK, _beams(daylight, seconds, me) if share > 0.0 else {})
+	_sunbeams.visible = share > 0.0
+	gone = maxf(share, smoothstep(0.0, 1.0, _yard_gone))
+	for paint in [Blocks.falling(true), Blocks.glass(true, true)]:
+		paint.set_shader_parameter("shut", smoothstep(0.0, 1.0, _yard_gone))
+	if gone > 0.0 and not daylight.is_empty():
+		var sun: Color = daylight.color
+		for part: Array in [["towards_sun", daylight.towards], ["sun", Vector3(sun.r, sun.g, sun.b)], ["sky", Vector3(daylight.sky.r, daylight.sky.g, daylight.sky.b)]]:
+			Blocks.seen_through().set_shader_parameter(part[0], part[1])
+	if not daylight.is_empty():
+		_sunbeams.show_sun(share * _dimmed, daylight.towards, daylight.is_moon)
+
+
+# Something's come, gone or moved outside.
+func look_in_front() -> void:
+	_has_new_covers = true
+
+
+func _cover() -> void:
+	for one in _covered:
+		one.queue_free()
+	_covered = []
+	if not covers.is_valid():
+		return
+	var cells := {}
+	for edge in _ghosts:
+		for cell in Edges.sides(edge):
+			if not _opened.has(cell) and not _yard.has(cell):
+				for i in IN_FRONT:
+					for off in [Vector2i.ZERO, Iso.way(Vector2i.RIGHT), Iso.way(Vector2i.UP)]:
+						cells[cell + Iso.nearer() * i + off] = true
+	for part: Array in covers.call(cells):
+		var one := MeshInstance3D.new()
+		one.mesh = part[0]
+		one.transform = part[1]
+		one.material_override = Blocks.hole()
+		seen_through.add_child(one)
+		_covered.append(one)
+
+
+func _open_yard(seconds: float) -> void:
+	if not _my_building.is_empty() and _yard != _my_building:
+		_yard = _my_building
+		_is_old = true
+	if _has_new_covers and gone > 0.0:
+		_has_new_covers = false
+		_cover()
+	_yard_gone = move_toward(_yard_gone, 0.0 if _my_building.is_empty() else 1.0, seconds / DARKENS_IN)
+	if _yard_gone == 0.0 and not _yard.is_empty():
+		_yard = {}
+		_is_old = true
+
+
+# Doors block less of the view the further open they are, from the side they open first.
+func _look_out(me: Vector2) -> void:
+	if _opaque == null:
+		_opaque = PackedVector2Array()
+		for edge in _state.walls:
+			var what: String = _state.walls[edge].what
+			if what != "door" and not what.ends_with("_window"):
+				_opaque.append_array(Outlook.ends(edge))
+	var walls: PackedVector2Array = _opaque.duplicate()
+	for edge in _doors:
+		var door: Dictionary = _doors[edge]
+		if door.open < WIDE_OPEN:
+			var ends := Outlook.ends(edge)
+			var hinge := Vector2(door.at.x, door.at.z)
+			if ends[0].distance_squared_to(hinge) > ends[1].distance_squared_to(hinge):
+				ends.reverse()
+			ends[1] = ends[0].lerp(ends[1], 1.0 - door.open)
+			walls.append_array(ends)
+	outlook.look(me, walls)
+
+
+# How bright the room I'm in is from its windows and open doors. The ones that face the sun count for the most, and a big room
+# takes more of them.
+func _bounce(daylight: Dictionary) -> Color:
+	if daylight.is_empty():
+		return Color.BLACK
+	var out := Color.BLACK
+	for one in _openings:
+		var open: float = _doors[one.edge].open if _doors.has(one.edge) else 1.0
+		# A serving window's shaded, so only its sky counts.
+		var sun_in := 0.0 if _state.walls.get(one.edge, {}).get("what", "") == "serving_window" else SUN_IN
+		out += (daylight.color * maxf(daylight.towards.dot(one.out), 0.0) * sun_in + daylight.sky * SKY_IN) * open
+	out *= 1.0 / sqrt(_opened.size() + 1.0)
+	return out * minf(1.0, BRIGHTEST / maxf(maxf(out.r, maxf(out.g, out.b)), 0.001))
+
+
+# Where the sun that comes in at each window and open door goes, from the middle of it to the floor or wall it lands on.
+func _beams(daylight: Dictionary, seconds: float, me: Vector2) -> Dictionary:
+	var out := {"from": PackedVector4Array(), "to": PackedVector3Array(), "color": Color.BLACK}
+	if daylight.is_empty():
+		return {}
+	_until_tall -= seconds
+	if _until_tall <= 0.0:
+		_until_tall = LOOKS_FOR_TALL_EVERY
+		_find_tall()
+	out.color = daylight.color * (GLOWS_BY_MOON if daylight.is_moon else GLOWS)
+	var found := []
+	var crowd := 0.0
+	for one in _openings:
+		# Shaded, so only the sky comes in.
+		if _state.walls.get(one.edge, {}).get("what", "") == "serving_window":
+			continue
+		var facing: float = daylight.towards.dot(one.out)
+		var is_door := _doors.has(one.edge)
+		var middle := Edges.middle(one.edge)
+		var from := Vector3(middle.x, DOOR_MIDDLE if is_door else WINDOW_MIDDLE, middle.y)
+		# It comes and goes gently as the shadow of a tree passes.
+		one.sunny = move_toward(one.get("sunny", 0.0), 1.0 if facing > 0.0 and _is_sunny(from, daylight.towards) else 0.0, seconds / SUNNY_IN)
+		var much: float = one.sunny * smoothstep(0.0, 0.35, facing) * (_doors[one.edge].open if is_door else 1.0)
+		crowd += much
+		if much > 0.01:
+			found.append({"one": one, "from": from, "much": much, "far": middle.distance_to(me)})
+	_dimmed = 1.0 / sqrt(1.0 + maxf(crowd - 1.0, 0.0) * CROWDS)
+	var furthest := INF
+	if found.size() > MOST_BEAMS:
+		found.sort_custom(func(a, b): return a.far < b.far)
+		furthest = found[MOST_BEAMS].far
+	for beam in found.slice(0, MOST_BEAMS):
+		var from: Vector3 = beam.from
+		var one: Dictionary = beam.one
+		var to: Vector3 = from - one.out * 0.2
+		for i in 120:
+			var next: Vector3 = to - daylight.towards * 0.08
+			var cell := Vector2i(floori(next.x), floori(next.z))
+			if next.y < maxf(_tall.get(cell, 0.0), 0.06) or not _opened.has(cell) or _is_walled(Vector2i(floori(to.x), floori(to.z)), cell):
+				break
+			to = next
+		out.from.append(Vector4(from.x, from.y, from.z, beam.much * _dimmed * smoothstep(0.0, FADES_OVER, furthest - beam.far)))
+		out.to.append(to)
+	return out
+
+
+func _is_walled(from: Vector2i, to: Vector2i) -> bool:
+	if from == to or not _opened.has(from):
+		return false
+	# Across a corner, by either way round it.
+	if from.x != to.x and from.y != to.y:
+		return [Vector2i(to.x, from.y), Vector2i(from.x, to.y)].any(func(by): return _is_walled(from, by) or _is_walled(by, to))
+	var edge := Edges.between(from, to)
+	var what: String = _state.walls.get(edge, {}).get("what", "")
+	return what != "" and not what.ends_with("_window") and (not _doors.has(edge) or _doors[edge].open < 0.5)
+
+
+func _find_tall() -> void:
+	_tall = {}
+	for build in _state.get("builds", {}).values():
+		if build.left <= 0 and _opened.has(build.cell):
+			var high: float = BuildLook.mesh(build.what).get_aabb().end.y
+			for cell in Plot.cells_of(build):
+				_tall[cell] = maxf(_tall.get(cell, 0.0), high)
+
+
+# Whether there's no tree or roof between here and the sun. It's only roughly right, because the beams themselves go by its shadows.
+func _is_sunny(from: Vector3, towards: Vector3) -> bool:
+	for i in range(2, 40):
+		var at := from + towards * 0.3 * i
+		if at.y > TREE_TOPS:
+			return true
+		var cell := Vector2i(floori(at.x), floori(at.z))
+		if _state.get("wild", {}).get(cell, "") in ["gum", "wattle"] or at.y < PieceLook.HIGH and _state.get("roofs", {}).has(cell):
+			return false
+	return true
+
+
+# The windows and doors in the outside walls of the room I'm in.
+func _find_openings() -> void:
+	_openings = []
+	for edge in _state.walls:
+		var what: String = _state.walls[edge].what
+		var both := Edges.sides(edge)
+		if (what == "door" or what.ends_with("_window")) and _opened.has(both[0]) != _opened.has(both[1]):
+			var off: Vector2 = both[1] - both[0] if _opened.has(both[0]) else both[0] - both[1]
+			_openings.append({"edge": edge, "out": Vector3(off.x, 0.0, off.y)})
+
+
+func _show_indoors() -> void:
+	_indoors.fill(Color.BLACK)
+	for cell in indoors(_state):
+		_indoors.set_pixelv(cell, Color.WHITE)
+	_indoors_picture.update(_indoors)
+	Blocks.keep_plants_out(_indoors_picture)
+
+
+# Every floor of a building that has a wall anywhere, as {cell: true}. Plants can hang over a bare floor.
+static func indoors(state: Dictionary) -> Dictionary:
+	var out := {}
+	for edge in state.walls:
+		for cell in Edges.sides(edge):
+			if not out.has(cell):
+				out.merge(building_of(state, cell))
+	return out
+
+
+# Every floor that joins up with this one, as {cell: true}, or {} if there isn't one here.
+# The part of a building whose walls come down so I can see in: all of it, unless there's a roof on.
+func building_around(cell: Vector2i) -> Dictionary:
+	if not inside.is_empty():
+		return inside
+	var out := building_of(_state, cell)
+	for roofed in _state.get("roofs", {}):
+		out.erase(roofed)
+	return out
+
+
+# In the doorway it stays as it was, or it'd go back and forth.
+func _go_inside(seconds: float, me: Vector2) -> void:
+	var cell := Vector2i(me.floor())
+	var roofs: Dictionary = _state.get("roofs", {})
+	var is_roofed := roofs.has(cell)
+	# Only an edge with a roof on one side of it, or they'd never be in after walking along the middle of a double door.
+	if not _has_come or CORNERS.all(func(way): return roofs.has(Vector2i((me + way * DOORWAY).floor())) == is_roofed):
+		if is_roofed and not _goes_to.has(cell) or not is_roofed and not _goes_to.is_empty():
+			_goes_to = Roofs.under(_state, cell)
+	# Not by their hashes, which go by the order they were found in.
+	if not _has_come or _goes_to != inside:
+		_change_sides()
+	var was := shut
+	if not _has_come:
+		_has_come = true
+		shut = 0.0 if inside.is_empty() else 1.0
+	else:
+		shut = move_toward(shut, 0.0 if inside.is_empty() else 1.0, seconds / (LIGHTENS_IN if inside.is_empty() else DARKENS_IN))
+	if shut == 0.0 and not _opened.is_empty() and inside.is_empty():
+		_opened = {}
+		_is_old = true
+	if was != shut and (was == 1.0 or shut == 1.0):
+		_show_roofs()
+
+
+func _change_sides() -> void:
+	inside = _goes_to
+	_is_old = true
+	_my_cell = Vector2i(-99, -99)
+	_my_building = {}
+	# On the way out it stays as it was, until all of the dark has gone.
+	if inside.is_empty():
+		return
+	_opened = inside
+	_sunbeams.fill(inside, inside_picture)
+	var picture := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
+	for cell in inside:
+		picture.set_pixelv(cell, Color.WHITE)
+	inside_picture.update(picture)
+
+
+# Whether any of what's here is drawn. Outdoors everything is, though a roof might be in the way. reach is how far it goes from
+# the middle.
+func shows(at: Vector2, reach := 0.25) -> bool:
+	if shut < 0.5 or CORNERS.any(func(way): return inside.has(Vector2i((at + way * DOORWAY).floor()))):
+		return true
+	return outlook.sees(at, reach)
+
+
+# Whether I could point at what's on this tile: not under a roof that's on, or out of sight while I'm in.
+func can_point_at(cell: Vector2i) -> bool:
+	return inside.has(cell) or not _state.get("roofs", {}).has(cell) and (inside.is_empty() or outlook.sees(Vector2(cell) + Vector2.ONE * 0.5, 0.3))
+
+
+# With a roof on, only the walls that face the camera can be pointed at.
+func can_point_at_wall(edge: Vector2i) -> bool:
+	var both := Edges.sides(edge)
+	if not inside.is_empty():
+		return both.any(func(cell): return inside.has(cell))
+	var roofs: Dictionary = _state.get("roofs", {})
+	var is_roofed := both.map(func(cell): return roofs.has(cell))
+	return is_roofed == [false, false] or is_roofed != [true, true] and hides(edge, roofs)
+
+
+func mesh_at(at: Vector2i) -> Mesh:
+	var one: Dictionary = _state.plans[at] if _state.plans.has(at) else _state.walls[at]
+	return PieceLook.mesh(one.what, _joins(at, one.what))
+
+
+# A finished window or door joins up with finished ones, and a planned one with those too.
+func _joins(at: Vector2i, what: String) -> int:
+	if not what.ends_with("_window") and what != "door":
+		return 0
+	var is_plan: bool = _state.plans.has(at)
+	var look_at := func(edge): return _state.plans[edge].what if is_plan and _state.plans.has(edge) else _state.walls.get(edge, {}).get("what", "")
+	return PieceLook.door_joins(at, look_at) if what == "door" else PieceLook.joins(at, look_at)
+
+
+static func building_of(state: Dictionary, cell: Vector2i) -> Dictionary:
+	var floors: Dictionary = state.get("floors", {})
+	if not floors.has(cell):
+		return {}
+	var out := {cell: true}
+	var next := [cell]
+	while not next.is_empty():
+		var one: Vector2i = next.pop_back()
+		for side in Plot.SIDES:
+			if floors.has(one + side) and not out.has(one + side):
+				out[one + side] = true
+				next.append(one + side)
+	return out
+
+
+# Whether this goes see-through, so I can see in past it. Doors don't, so there's always a way out to be seen.
+static func clears(edge: Vector2i, what: String, building: Dictionary) -> bool:
+	return what != "door" and hides(edge, building)
+
+
+# Whether a wall has part of this building behind it, as the camera sees it: on its side away from the camera.
+static func hides(edge: Vector2i, building: Dictionary) -> bool:
+	var both := Edges.sides(edge)
+	return building.has(both[0] if Vector2(both[0] - both[1]).dot(Iso.up()) > 0.0 else both[1])
+
+
+func is_clear(at: Vector2i) -> bool:
+	return _state.walls.has(at) and clears(at, _state.walls[at].what, _my_building)
+
+
+# What could cover someone here, for Hiding.
+func before(spot: Vector2) -> Array:
+	var out := []
+	for cell in Hiding.cells_before(spot):
+		# The other two sides belong to the next tiles along. They turn with the camera, so it finds the same walls every way round.
+		for side in [Iso.way(Vector2i.UP), Iso.way(Vector2i.LEFT)]:
+			var edge: Vector2i = Edges.of_cell(cell) + side
+			if _state.walls.has(edge) and not is_clear(edge):
+				out.append([PieceLook.mesh(_state.walls[edge].what, _joins(edge, _state.walls[edge].what)), PieceLook.standing(edge), _state.walls[edge].what == "door"])
+				if _state.walls[edge].what == "door" and _doors.has(edge):
+					out.append([_doors[edge].hinge.mesh, _doors[edge].hinge.transform, true])
+	for roof in _roofs if inside.is_empty() else []:
+		if roof.cells.keys().any(func(cell): return Hiding.could_cover(Vector2(cell) + Vector2.ONE * 0.5, spot)):
+			out.append([roof.top, Transform3D.IDENTITY])
+	return out
+
+
+func _fill() -> void:
+	_find_openings()
+	var stands := {}
+	var ghosts := {}
+	_ghosts = []
+	_has_new_covers = true
+	for cell in _state.floors:
+		stands.get_or_add([_state.floors[cell].what, false, 0, PieceLook.STAYS], []).append(PieceLook.standing(Edges.of_cell(cell)))
+	for edge in _state.walls:
+		var what: String = _state.walls[edge].what
+		var joins := _joins(edge, what)
+		var fades := PieceLook.BY_ROOM if clears(edge, what, _opened) else PieceLook.BY_YARD if clears(edge, what, _yard) else PieceLook.STAYS
+		stands.get_or_add([what, false, joins, fades], []).append(PieceLook.standing(edge))
+		if fades != PieceLook.STAYS:
+			ghosts.get_or_add([what, joins], []).append(PieceLook.standing(edge))
+			_ghosts.append(edge)
+	_stand(_shades, _state.walls.keys().filter(func(edge): return _state.walls[edge].what == "serving_window").map(PieceLook.standing))
+	for at in _state.plans:
+		stands.get_or_add([_state.plans[at].what, true, _joins(at, _state.plans[at].what), PieceLook.STAYS], []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
+	for look in _drawn.keys() + stands.keys():
+		_put(look, stands.get(look, []))
+	for look in _seen_through.keys() + ghosts.keys():
+		if not _seen_through.has(look):
+			_seen_through[look] = _many(PieceLook.seen_through(look[0], look[1]), seen_through)
+		_stand(_seen_through[look], ghosts.get(look, []))
+	_hang_doors()
+	_put_roofs()
+
+
+# One for each stretch that's all the same. They're only made again when they've changed.
+func _put_roofs() -> void:
+	var roofs: Dictionary = _state.get("roofs", {})
+	var wanted := []
+	var done := {}
+	for cell in roofs:
+		if done.has(cell):
+			continue
+		var look := {"what": roofs[cell].what, "of": roofs[cell].of, "turn": roofs[cell].turn}
+		var cells := Roofs.spread(cell, func(_from, to): return roofs.has(to) and look.keys().all(func(field): return roofs[to][field] == look[field]))
+		done.merge(cells)
+		wanted.append(look.merged({"cells": cells, "is_preview": false}))
+	if not preview.is_empty():
+		wanted.append(preview.merged({"is_preview": true}))
+	var old := _roofs
+	_roofs = []
+	for one in wanted:
+		one.walls = RoofLook.stones(one.cells, _state.walls)
+		var same := old.filter(func(was): return one.keys().all(func(field): return was[field] == one[field]))
+		if same.is_empty():
+			_roofs.append(one.merged(_make_roof(one)))
+		else:
+			_roofs.append(same[0])
+			old.erase(same[0])
+		# From inside, one that's being chosen only shows as a plan, or it'd be in the way.
+		var last: Dictionary = _roofs.back()
+		for part in last.node.get_children():
+			part.material_override = plan_paint() if last.is_preview and last.cells.has(_my_cell) else null
+	for one in old:
+		one.node.queue_free()
+	_show_roofs()
+
+
+# The one over my head is only there to keep the sun out, once there's nothing left of it to see.
+func _show_roofs() -> void:
+	for roof in _roofs:
+		var is_gone: bool = shut >= 1.0 and not roof.is_preview and roof.cells.keys().any(func(cell): return inside.has(cell))
+		# One that's being swapped for another still keeps the sun off what's under it.
+		var is_swapped: bool = not roof.is_preview and not preview.is_empty() and roof.cells.keys().any(func(cell): return preview.cells.has(cell))
+		# A plan has holes in it, so it'd let the sun in.
+		var is_plan: bool = roof.is_preview and roof.cells.has(_my_cell)
+		for part in roof.node.get_children():
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if is_plan else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if is_gone or is_swapped else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+func _make_roof(one: Dictionary) -> Dictionary:
+	var made := RoofLook.make(one.cells, one, _state.walls)
+	var node := Node3D.new()
+	for mesh in [made.top, made.under]:
+		var part := MeshInstance3D.new()
+		part.mesh = mesh
+		node.add_child(part)
+	add_child(node)
+	return {"node": node, "top": made.top}
+
+
+func _put(look: Array, stands: Array) -> void:
+	if not _drawn.has(look):
+		var out := _many(PieceLook.mesh(look[0], look[2], look[3]), self)
+		if look[1]:
+			out.material_override = plan_paint()
+			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_drawn[look] = out
+	_stand(_drawn[look], stands)
+
+
+static func _many(mesh: Mesh, on: Node3D) -> MultiMeshInstance3D:
+	var out := MultiMeshInstance3D.new()
+	out.multimesh = MultiMesh.new()
+	out.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	out.multimesh.mesh = mesh
+	on.add_child(out)
+	return out
+
+
+static func _stand(on: MultiMeshInstance3D, stands: Array) -> void:
+	var many := on.multimesh
+	many.instance_count = stands.size()
+	for i in stands.size():
+		many.set_instance_transform(i, stands[i])
+
+
+static func plan_paint() -> ShaderMaterial:
+	return Blocks.keep("plan", func():
+		var out := ShaderMaterial.new()
+		out.shader = preload("res://view/plan.gdshader")
+		return out)
+
+
+func _hang_doors() -> void:
+	for edge in _doors.keys():
+		if _state.walls.get(edge, {}).get("what", "") != "door":
+			_doors[edge].hinge.queue_free()
+			_doors.erase(edge)
+	for edge in _state.walls:
+		if _state.walls[edge].what != "door":
+			continue
+		if not _doors.has(edge):
+			_doors[edge] = {"hinge": MeshInstance3D.new(), "open": 0.0, "is_held": false, "stays_shut": false}
+			add_child(_doors[edge].hinge)
+		var joins := _joins(edge, "door")
+		var other: Variant = Carpentry.other_door(_state, edge)
+		var hung := PieceLook.hang(edge, _state.walls[edge].get("way", 0), joins)
+		hung.opens = PieceLook.opens_beside(hung, _state.walls.get(PieceLook.beside_hinge(hung), {}).get("what", ""))
+		_doors[edge].merge(hung, true)
+		_doors[edge].merge({"other": other, "is_heard": other == null or edge < other}, true)
+		_doors[edge].hinge.position = _doors[edge].at
+		_doors[edge].hinge.mesh = PieceLook.leaf(joins != 0)

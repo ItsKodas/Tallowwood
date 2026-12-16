@@ -1,0 +1,529 @@
+class_name Staff
+extends RefCounted
+
+# The people we've hired, on the host. Staff repeat and players respond: they take orders at a counter or make what's on the
+# menu at a prep table, and step aside when one of us comes over.
+#
+# state.staff is {name: {look, job, post, start, end, worked}}. look is the id their face comes from, job is "counter" or
+# "prep", post the build they work at (0 for nowhere yet), start and end whole hours, and worked the hours since they were last
+# paid. state.applicant is whoever's waiting by the Help Wanted sign: {id, name, sign}, or nothing.
+
+const MOST := 2
+const WAGE := 6
+const LONGEST := 8
+const JOBS := ["counter", "prep"]
+const POSTS := {"counter": "counter", "prep": "prep_table"}
+const ASKS := "Any work going?"
+const ASKS_EVERY := 25.0
+# Two game hours, then they try somewhere else.
+const WAITS := 120.0
+const APPLIES_EVERY := Vector2(60.0, 150.0)
+const APPLIES_FROM := Vector2(7.0, 18.0)
+# A little slower than any of us at the counter.
+const SERVES_AFTER := 2.5
+# They make more when the fridge has less than half a lot of something on the menu, and not after the last meal.
+const LOW := 0.5
+const MAKES_UNTIL := 19.0
+const LOOKS_WITHIN := 14.0
+const WALK := 2.1
+
+const FULL := "There's two working here already."
+const NOBODY := "Nobody's there now."
+const TOO_LONG := "Eight hours a day at most."
+const WRONG_POST := "That's not somewhere for that job."
+const LEFT_UNPAID := "%s left this morning. Wages came to $%d and there wasn't enough."
+
+# {name, id, at, facing, way, doing, carries, wait, seen}: the staff who are here now.
+var walkers: Array[Dictionary] = []
+var _until_applicant := 40.0
+var _until_ask := 0.0
+var _luck := RandomNumberGenerator.new()
+var _land: WeakRef
+
+
+func _init(land: Homestead) -> void:
+	_land = weakref(land)
+	_luck.randomize()
+
+
+func _home() -> Homestead:
+	return _land.get_ref()
+
+
+func clear() -> void:
+	walkers.clear()
+
+
+static func is_on(one: Dictionary, hour: float) -> bool:
+	return fposmod(hour - one.start, 24.0) < hours_of(one)
+
+
+static func hours_of(one: Dictionary) -> int:
+	var long := posmod(int(one.end) - int(one.start), 24)
+	return LONGEST if long == 0 else long
+
+
+func walker_of(name: String) -> Dictionary:
+	for walker in walkers:
+		if walker.name == name:
+			return walker
+	return {}
+
+
+# Where a staff member is, or null when they're not here.
+func spot_of(name: String) -> Variant:
+	var walker := walker_of(name)
+	return null if walker.is_empty() else walker.at
+
+
+func step(seconds: float) -> void:
+	var home := _home()
+	var state := home.state
+	_applicants(seconds)
+	for name in state.get("staff", {}):
+		var one: Dictionary = state.staff[name]
+		var walker := walker_of(name)
+		var on := is_on(one, state.hour)
+		if on and not walker.is_empty():
+			one.worked = one.get("worked", 0.0) + seconds / Day.SECONDS_AN_HOUR
+		if on and walker.is_empty() and not _is_coming(name):
+			_send_for(name, one)
+		elif not on and not walker.is_empty() and walker.doing != "home":
+			_go_home(walker)
+	for walker in walkers:
+		_work(walker, seconds)
+	walkers = walkers.filter(func(one): return one.doing != "gone")
+
+
+# Their car, on its way.
+func _is_coming(name: String) -> bool:
+	return _home().traffic.vehicles.any(func(one): return one.get("staff", "") == name)
+
+
+func _send_for(name: String, one: Dictionary) -> void:
+	var car := _home().traffic.add(true, "car")
+	car.merge({"id": one.look, "staff": name, "rests": false, "wants": []}, true)
+
+
+# Near where they'll park: their post, the sign, or the middle.
+func parks_by(vehicle: Dictionary) -> Variant:
+	var state := _home().state
+	if vehicle.has("applying"):
+		return Plot.middle_of(state.builds[vehicle.applying]).x if state.builds.has(vehicle.applying) else null
+	var one: Dictionary = state.get("staff", {}).get(vehicle.staff, {})
+	if one.is_empty():
+		return null
+	if state.builds.has(one.post):
+		return Plot.middle_of(state.builds[one.post]).x
+	var sign := _sign()
+	return Plot.middle_of(state.builds[sign]).x if sign != 0 else Plot.SIZE.x / 2.0
+
+
+# Out of the car and off to work.
+func arrived(vehicle: Dictionary) -> void:
+	walkers.append({"name": vehicle.staff, "id": vehicle.id, "at": Traffic._door_of(vehicle), "facing": PI / 2.0, "way": [], "doing": "to_post", "carries": "", "wait": 0.6, "seen": 0})
+
+
+func _go_home(walker: Dictionary) -> void:
+	var home := _home()
+	if home.state.get("prepping", {}).has(walker.name):
+		home.kitchen.stop(walker.name)
+	_put_back(walker)
+	walker.doing = "home"
+	var cars := home.traffic.vehicles.filter(func(one): return one.get("staff", "") == walker.name and one.doing == Traffic.PARKED)
+	for car in cars:
+		car.passes = true
+	if cars.is_empty():
+		walker.doing = "gone"
+		return
+	_go_to(walker, Traffic._door_of(cars[0]))
+
+
+func _work(walker: Dictionary, seconds: float) -> void:
+	if walker.wait > 0.0:
+		walker.wait -= seconds
+		return
+	if not walker.way.is_empty():
+		_walk(walker, seconds)
+		return
+	var state := _home().state
+	if walker.doing == "home":
+		for car in _home().traffic.vehicles:
+			if car.get("staff", "") == walker.name and car.doing == Traffic.PARKED:
+				car.doing = Traffic.LEAVING
+				car.erase("staff")
+		walker.doing = "gone"
+		return
+	var one: Dictionary = state.get("staff", {}).get(walker.name, {})
+	if one.is_empty():
+		_go_home(walker)
+		return
+	if walker.doing == "fetching":
+		_take_plate(walker)
+		return
+	var post: Dictionary = state.builds.get(one.post, {})
+	if post.is_empty() or post.left > 0 or post.what != POSTS[one.job]:
+		walker.doing = "idle"
+		walker.wait = 2.0
+		return
+	var spot := _spot_at(walker, one, post)
+	if _is_player_at(one, post):
+		if state.get("prepping", {}).has(walker.name):
+			_home().kitchen.stop(walker.name)
+		if walker.doing != "aside":
+			walker.doing = "aside"
+			_go_to(walker, _aside(spot, post))
+		walker.wait = 1.0
+		return
+	if walker.at.distance_to(spot) > 0.3:
+		walker.doing = "to_post"
+		_go_to(walker, spot)
+		return
+	walker.doing = "at_post"
+	walker.facing = (Plot.middle_of(post) - walker.at).angle()
+	if one.job == "counter":
+		_counter(walker, one.post, post)
+	else:
+		_prep(walker, one.post, post)
+
+
+# Players come first.
+func _is_player_at(one: Dictionary, post: Dictionary) -> bool:
+	var home := _home()
+	for name in home.state.people:
+		if not home.state.people[name].get("here", false):
+			continue
+		var at := home.spot_of(name)
+		if one.job == "counter" and Dishes.is_behind(post, at):
+			return true
+		if one.job == "prep" and home.state.get("prepping", {}).get(name, {}).get("id", 0) == one.post:
+			return true
+	return false
+
+
+func _spot_at(walker: Dictionary, one: Dictionary, post: Dictionary) -> Vector2:
+	if one.job == "counter":
+		return Vector2(Vector2i(Dishes.behind(post).floor())) + Vector2.ONE * 0.5
+	var cells := round_about(post, _home().in_the_way()).keys()
+	if cells.is_empty():
+		return walker.at
+	cells.sort_custom(func(a, b): return walker.at.distance_to(Vector2(a)) < walker.at.distance_to(Vector2(b)))
+	return Vector2(cells[0]) + Vector2.ONE * 0.5
+
+
+# The cells beside a build anyone can stand on: {cell: true}.
+static func round_about(build: Dictionary, blocked: Obstacles) -> Dictionary:
+	var out := {}
+	var rect := Plot.area(build)
+	for cell in Plot.cells(rect.grow(1)):
+		var inside := Vector2i(clampi(cell.x, rect.position.x, rect.end.x - 1), clampi(cell.y, rect.position.y, rect.end.y - 1))
+		if not rect.has_point(cell) and (cell - inside).length_squared() == 1 and Plot.can_walk_on(cell) and not blocked.is_taken(cell):
+			out[cell] = true
+	return out
+
+
+# Somewhere just off to the side, out of the way.
+func _aside(spot: Vector2, post: Dictionary) -> Vector2:
+	var blocked := _home().in_the_way()
+	var cell := Vector2i(spot.floor())
+	for off in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+		var next: Vector2i = cell + off * 2
+		var middle := Vector2(next) + Vector2.ONE * 0.5
+		if Plot.can_walk_on(next) and not blocked.is_taken(next) and Plot.far_from(middle, Plot.area(post)) > 1.0:
+			return middle
+	return spot
+
+
+func _counter(walker: Dictionary, id: int, counter: Dictionary) -> void:
+	var home := _home()
+	var ticket: Variant = counter.get("ticket")
+	if walker.carries != "":
+		if ticket != null and ticket.dish == walker.carries:
+			home.kitchen.hand_over(walker.name, id, walker.carries)
+			walker.carries = ""
+		else:
+			_put_back(walker)
+		walker.wait = 0.5
+		return
+	if ticket == null:
+		walker.wait = 0.5
+		return
+	# They take a moment to see it.
+	if walker.seen != ticket.id:
+		walker.seen = ticket.id
+		walker.wait = SERVES_AFTER
+		return
+	var fridge := _fridge_with(counter, ticket.dish, walker.at)
+	if fridge.is_empty():
+		walker.wait = 2.0
+		return
+	walker.doing = "fetching"
+	walker.fridge = fridge.id
+	walker.dish = ticket.dish
+	walker.way = fridge.way
+
+
+# The nearest fridge with this in it that they can walk to: {id, way}.
+func _fridge_with(counter: Dictionary, dish: String, from: Vector2) -> Dictionary:
+	var state := _home().state
+	var blocked := _home().in_the_way()
+	var ids: Array = state.builds.keys().filter(func(id): return state.builds[id].what == "fridge" and Bag.count(state.builds[id].slots, dish) > 0 and Plot.middle_of(state.builds[id]).distance_to(Plot.middle_of(counter)) < LOOKS_WITHIN)
+	ids.sort_custom(func(a, b): return Plot.middle_of(state.builds[a]).distance_to(from) < Plot.middle_of(state.builds[b]).distance_to(from))
+	for id in ids:
+		var goals := Plot.beside(state.builds[id], blocked)
+		if goals.has(Vector2i(from.floor())):
+			return {"id": id, "way": []}
+		var way: Variant = Plot.way(Vector2i(from.floor()), goals, blocked)
+		if way != null:
+			return {"id": id, "way": way}
+	return {}
+
+
+func _take_plate(walker: Dictionary) -> void:
+	var home := _home()
+	walker.doing = "to_post"
+	var fridge: Dictionary = home.state.builds.get(walker.fridge, {})
+	if fridge.is_empty():
+		return
+	walker.facing = (Plot.middle_of(fridge) - walker.at).angle()
+	var slots: Array = fridge.slots.duplicate(true)
+	if Bag.take(slots, walker.dish, 1) == 1:
+		home.set_build(walker.fridge, {"slots": slots})
+		walker.carries = walker.dish
+		walker.from = walker.fridge
+	walker.wait = 0.6
+
+
+# Back where it came from, if there's room, as if it hadn't been taken.
+func _put_back(walker: Dictionary) -> void:
+	if walker.carries == "":
+		return
+	var home := _home()
+	var fridge: Dictionary = home.state.builds.get(walker.get("from", 0), {})
+	if not fridge.is_empty():
+		var slots: Array = fridge.slots.duplicate(true)
+		if Bag.put(slots, walker.carries, 1) == 0:
+			home.set_build(walker.from, {"slots": slots})
+	walker.carries = ""
+
+
+func _prep(walker: Dictionary, id: int, table: Dictionary) -> void:
+	var home := _home()
+	walker.wait = 1.0
+	if home.state.get("prepping", {}).has(walker.name) or home.state.hour >= MAKES_UNTIL:
+		return
+	var dish := wanted_dish(home, walker.name, table)
+	if dish != "":
+		home.kitchen.prep(walker.name, id, dish)
+
+
+# What's on a menu and running low in this table's fridges, that there's enough to make. The lowest first.
+static func wanted_dish(home: Homestead, name: String, table: Dictionary) -> String:
+	var state := home.state
+	var menu := []
+	for id in state.builds:
+		if state.builds[id].what == "counter":
+			for dish in Dishes.menu_at(state, id):
+				if not dish in menu:
+					menu.append(dish)
+	var fridges := Kitchen.fridges(state, table)
+	var have := {}
+	for dish in menu:
+		have[dish] = fridges.reduce(func(sum, id): return sum + Bag.count(state.builds[id].slots, dish), 0)
+	menu.sort_custom(func(a, b): return have[a] < have[b])
+	var pockets := Pockets.new(home, name, 0, Plot.middle_of(table))
+	for dish in menu:
+		var recipe: Dictionary = Dishes.RECIPES[dish]
+		if have[dish] < recipe.gives * LOW and Kitchen.fridge_room(state, table, dish) >= recipe.gives and recipe.takes.keys().all(func(item): return pockets.count(item) >= recipe.takes[item]):
+			return dish
+	return ""
+
+
+func _go_to(walker: Dictionary, spot: Vector2) -> void:
+	var goal := Vector2i(spot.floor())
+	var way: Variant = Plot.way(Vector2i(walker.at.floor()), {goal: true}, _home().in_the_way())
+	walker.way = [goal] if way == null else way
+
+
+func _walk(walker: Dictionary, seconds: float) -> void:
+	var to: Vector2 = Vector2(walker.way[0]) + Vector2.ONE * 0.5
+	if walker.at.distance_to(to) > 0.02:
+		walker.facing = (to - walker.at).angle()
+	walker.at = walker.at.move_toward(to, WALK * seconds)
+	if walker.at.distance_to(to) <= 0.02:
+		walker.way.pop_front()
+
+
+# Applying for work.
+
+func _sign() -> int:
+	var state := _home().state
+	for id in state.builds:
+		if state.builds[id].what == "help_wanted" and state.builds[id].left <= 0:
+			return id
+	return 0
+
+
+func _applicants(seconds: float) -> void:
+	var home := _home()
+	var state := home.state
+	var app: Dictionary = state.get("applicant", {})
+	if not app.is_empty():
+		var shopper := home.traffic.shopper(app.id)
+		if shopper.is_empty() or shopper.doing != "applying" or not state.builds.has(app.sign):
+			if not shopper.is_empty() and shopper.doing == "applying":
+				home.traffic.head_back(shopper)
+			home.change({"do": "applicant", "applicant": {}})
+		elif shopper.get("chatting", "") == "":
+			_until_ask -= seconds
+			if _until_ask <= 0.0:
+				_until_ask = ASKS_EVERY
+				home.change({"do": "says", "id": app.id, "words": ASKS})
+		return
+	var sign := _sign()
+	if sign == 0 or state.get("staff", {}).size() >= MOST or state.hour < APPLIES_FROM.x or state.hour >= APPLIES_FROM.y:
+		return
+	if home.traffic.vehicles.any(func(one): return one.has("applying")):
+		return
+	_until_applicant -= seconds
+	if _until_applicant > 0.0:
+		return
+	_until_applicant = _luck.randf_range(APPLIES_EVERY.x, APPLIES_EVERY.y)
+	send_applicant(sign)
+
+
+# Someone coming to ask for work: a stranger who saw the sign, or a local we rang. by is whoever rang them.
+func send_applicant(sign: int, id := 0, kind := "car", by := "") -> Dictionary:
+	var car := _home().traffic.add(true, kind)
+	car.merge({"applying": sign, "rests": false, "wants": []}, true)
+	if id != 0:
+		car.id = id
+	if by != "":
+		car.by = by
+	return car
+
+
+# They're by the sign now.
+func waiting(shopper: Dictionary, sign: int) -> void:
+	_until_ask = 0.0
+	_home().change({"do": "applicant", "applicant": {"id": shopper.id, "name": RestTalk.name_of(shopper.id), "sign": sign}})
+
+
+func interview(id: int) -> Array:
+	return [
+		{"who": "them", "mood": "happy", "says": "G'day. Saw your sign. I'm {name}."},
+		{"who": "them", "mood": "plain", "says": "I can take orders at a counter or make food at a prep table. It'd be $%d an hour, paid at the end of the day." % WAGE},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "You're hired. Can you start now?", "does": "hire", "then": [
+				{"who": "them", "mood": "happy", "says": "Too right. Show me where."}]},
+			{"mood": "plain", "says": "Not right now, sorry.", "then": [
+				{"who": "them", "mood": "plain", "says": "No worries. Good luck with the place."}]}]},
+	]
+
+
+func hire(by: String, id: int) -> String:
+	var home := _home()
+	var state := home.state
+	var app: Dictionary = state.get("applicant", {})
+	if app.is_empty() or app.id != id:
+		return NOBODY
+	if state.get("staff", {}).size() >= MOST:
+		return FULL
+	var shopper := home.traffic.shopper(id)
+	if shopper.is_empty():
+		return NOBODY
+	var name := _name_for(app.name)
+	var counters: Array = state.builds.keys().filter(func(one): return state.builds[one].what == "counter" and state.builds[one].left <= 0)
+	var tables: Array = state.builds.keys().filter(func(one): return state.builds[one].what == "prep_table" and state.builds[one].left <= 0)
+	var at_counters: Array = state.get("staff", {}).values().filter(func(one): return one.job == "counter").map(func(one): return one.post)
+	var free: Array = counters.filter(func(one): return not one in at_counters)
+	var job := "counter" if not free.is_empty() or tables.is_empty() else "prep"
+	var posts: Array = (free if not free.is_empty() else counters) if job == "counter" else tables
+	var start := floori(state.hour)
+	home.change({"do": "staff", "name": name, "by": by, "is_new": true, "staff": {"look": id, "job": job, "post": posts[0] if not posts.is_empty() else 0, "start": start, "end": (start + LONGEST) % 24, "worked": 0.0}})
+	home.change({"do": "applicant", "applicant": {}})
+	# Whoever hired them has their number now.
+	if Phone.book_of(state, by).size() < Phone.MOST_CONTACTS:
+		home.phone.add_contact(by, id, home.traffic._car_of(shopper).get("kind", "car"), false)
+	# They get started straight away, and their car stays where it is.
+	home.traffic.take_on(shopper, name)
+	walkers.append({"name": name, "id": id, "at": shopper.at, "facing": shopper.facing, "way": [], "doing": "to_post", "carries": "", "wait": 0.8, "seen": 0})
+	return ""
+
+
+# A name nobody here has already.
+func _name_for(wanted: String) -> String:
+	var state := _home().state
+	var name := wanted
+	var i := 2
+	while state.people.has(name) or state.get("staff", {}).has(name) or state.get("prepping", {}).has(name):
+		name = "%s %d" % [wanted, i]
+		i += 1
+	return name
+
+
+func let_go(by: String, name: String) -> String:
+	var home := _home()
+	if not home.state.get("staff", {}).has(name):
+		return NOBODY
+	home.change({"do": "staff", "name": name, "by": by, "staff": {}})
+	if home.state.get("prepping", {}).has(name):
+		home.kitchen.stop(name)
+	return ""
+
+
+# Changing someone's job, where they work or their hours.
+func set_up(by: String, name: String, fields: Dictionary) -> String:
+	var home := _home()
+	var state := home.state
+	if not state.get("staff", {}).has(name):
+		return NOBODY
+	var one: Dictionary = state.staff[name].duplicate()
+	if fields.has("job"):
+		if not fields.job in JOBS:
+			return Homestead.NONSENSE
+		if fields.job != one.job:
+			one.post = 0
+		one.job = fields.job
+	if fields.has("post") and fields.post is int:
+		var post: Dictionary = state.builds.get(fields.post, {})
+		if post.is_empty() or post.what != POSTS[one.job]:
+			return WRONG_POST
+		one.post = fields.post
+	for hour in ["start", "end"]:
+		if fields.has(hour):
+			if not fields[hour] is int or fields[hour] < 0 or fields[hour] > 23:
+				return Homestead.NONSENSE
+			one[hour] = fields[hour]
+	if posmod(one.end - one.start, 24) > LONGEST or one.end == one.start:
+		return TOO_LONG
+	home.change({"do": "staff", "name": name, "by": by, "staff": one})
+	return ""
+
+
+# At the end of the day: what they worked, from the shared wallet. Whoever can't be paid goes. {paid, left: [names]}
+func pay() -> Dictionary:
+	var home := _home()
+	var state := home.state
+	var paid := 0
+	var left := []
+	var money: int = state.money
+	for name in state.get("staff", {}).keys():
+		var owed := roundi(state.staff[name].get("worked", 0.0) * WAGE)
+		if owed <= money:
+			money -= owed
+			paid += owed
+			state.staff[name].worked = 0.0
+		else:
+			left.append(LEFT_UNPAID % [name, owed])
+			home.change({"do": "staff", "name": name, "staff": {}})
+	if paid > 0:
+		home.change({"do": "money", "money": money})
+	return {"paid": paid, "left": left}
+
+
+func packed() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for one in walkers:
+		out.append_array(PackedFloat32Array([one.id, one.at.x, one.at.y, one.facing, Traffic.carry_code(one.carries), -1.0]))
+	return out

@@ -7,11 +7,20 @@ extends RefCounted
 const AXE := "axe"
 const PICKAXE := "pickaxe"
 const SCYTHE := "scythe"
+# Everyone starts with these.
 const TOOLS := [AXE, PICKAXE, SCYTHE]
+# One that's made, so it can be put away as well.
+const HOE := "hoe"
+# Everyone has one. It has a place of its own, so it's never in a hotbar or storage.
+const HAMMER := "hammer"
 const STACK := 20
 const BAR := 9
+# What you can wear on your back, smallest first. Everyone starts with the first. slots is how many it holds.
+const PACKS := ["small_pack", "day_pack", "hiking_pack"]
+const STARTING_PACK := "small_pack"
 
-# on_sign is what the highway reads. price is for one.
+# on_sign is what the highway reads. price is for one. one is what a single one's called, where leaving off the s won't do.
+# bulk is how many times fewer of them anyone buys at once.
 const ITEMS := {
 	"axe": {"name": "Axe"},
 	"pickaxe": {"name": "Pickaxe"},
@@ -22,13 +31,70 @@ const ITEMS := {
 	"gravel": {"name": "Gravel", "on_sign": "Gravel", "price": 3},
 	"grass": {"name": "Grass", "on_sign": "Cut grass", "price": 1},
 	"flowers": {"name": "Flowers", "on_sign": "Flowers", "price": 3},
+	"planks": {"name": "Planks"},
+	"bricks": {"name": "Bricks"},
+	"glass": {"name": "Glass", "one": "pane of glass"},
+	"wireless": {"name": "Radio", "stack": 1},
+	"hoe": {"name": "Hoe"},
+	"small_pack": {"name": "Small backpack", "stack": 1, "slots": 8},
+	"day_pack": {"name": "Day pack", "stack": 1, "slots": 12},
+	"hiking_pack": {"name": "Hiking pack", "stack": 1, "slots": 16},
+	"radish_seeds": {"name": "Radish seeds"},
+	"lettuce_seeds": {"name": "Lettuce seeds"},
+	"tomato_seeds": {"name": "Tomato seeds"},
+	"strawberry_runners": {"name": "Strawberry runners"},
+	"pumpkin_seeds": {"name": "Pumpkin seeds"},
+	"pineapple_tops": {"name": "Pineapple tops"},
+	"radishes": {"name": "Radishes", "one": "radish", "on_sign": "Radishes", "price": 5},
+	"lettuces": {"name": "Lettuces", "on_sign": "Lettuces", "price": 10, "bulk": 2},
+	"tomatoes": {"name": "Tomatoes", "one": "tomato", "on_sign": "Tomatoes", "price": 5},
+	"strawberries": {"name": "Strawberries", "one": "strawberry", "on_sign": "Strawberries", "price": 4},
+	"pumpkins": {"name": "Pumpkins", "on_sign": "Pumpkins", "price": 15, "bulk": 3},
+	"pineapples": {"name": "Pineapples", "on_sign": "Pineapples", "price": 20, "bulk": 3},
+	"loaves": {"name": "Loaves of bread", "one": "loaf of bread"},
+	"wraps": {"name": "Packs of wraps", "one": "pack of wraps"},
+	"garden_salad": {"name": "Garden salads", "one": "garden salad", "price": 8},
+	"salad_sandwich": {"name": "Salad sandwiches", "one": "salad sandwich", "price": 7},
+	"pumpkin_wrap": {"name": "Pumpkin and tomato wraps", "one": "pumpkin and tomato wrap", "price": 8},
+	"fruit_cup": {"name": "Fruit cups", "one": "fruit cup", "price": 9},
 }
-const GOODS := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
+const GATHERED := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
+const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins", "pineapples"]
+# What can go on the sign.
+const GOODS := GATHERED + PRODUCE
+const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops"]
+# What can go in storage.
+const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", HOE] + SEEDS + ["loaves", "wraps"] + PACKS
 
-# tools are the ones that work on it, best first. is_solid means nobody walks through it.
+# What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
+# plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.
+const CROPS := {
+	"radishes": {"seed": "radish_seeds", "days": 2, "gives": 1},
+	"lettuces": {"seed": "lettuce_seeds", "days": 3, "gives": 1},
+	"tomatoes": {"seed": "tomato_seeds", "days": 4, "gives": 3},
+	"strawberries": {"seed": "strawberry_runners", "days": 4, "gives": 2, "again": 2, "times": 4},
+	"pumpkins": {"seed": "pumpkin_seeds", "days": 6, "gives": 1},
+	"pineapples": {"seed": "pineapple_tops", "days": 8, "gives": 1},
+}
+
+# What can be made, from what, and how long each lot takes. The rest need a workbench. None of them is worth more on the sign
+# than what went into it.
+const RECIPES := {
+	"sticks": {"takes": {"wood": 1}, "gives": 2, "seconds": 1.0, "by_hand": true},
+	"gravel": {"takes": {"stone": 2}, "gives": 3, "seconds": 2.0, "by_hand": true},
+	"planks": {"takes": {"wood": 1}, "gives": 2, "seconds": 1.5},
+	"bricks": {"takes": {"stone": 1}, "gives": 3, "seconds": 2.0},
+	"wood": {"takes": {"planks": 2}, "gives": 1, "seconds": 1.0},
+	"hoe": {"takes": {"wood": 2, "stone": 1}, "gives": 1, "seconds": 3.0},
+}
+
+# tools are the ones that work on it, best first. is_solid means nobody walks through it. leaves is what's still
+# there once it's down, and that has to go too before anything's built there.
 const WILD := {
-	"gum": {"name": "Gum tree", "tools": [AXE], "hits": 8, "gives": {"wood": 4, "sticks": 1}, "is_solid": true},
-	"wattle": {"name": "Wattle", "tools": [AXE], "hits": 5, "gives": {"wood": 2, "sticks": 2}, "is_solid": true},
+	"gum": {"name": "Gum tree", "tools": [AXE], "hits": 6, "gives": {"wood": 3, "sticks": 1}, "is_solid": true, "leaves": "gum_stump"},
+	"gum_stump": {"name": "Stump", "tools": [AXE], "hits": 2, "gives": {"wood": 1}, "is_solid": true},
+	"wattle": {"name": "Wattle", "tools": [AXE], "hits": 3, "gives": {"wood": 1, "sticks": 2}, "is_solid": true, "leaves": "wattle_stump"},
+	"wattle_stump": {"name": "Stump", "tools": [AXE], "hits": 2, "gives": {"wood": 1}, "is_solid": true},
 	"sapling": {"name": "Sapling", "tools": [AXE, SCYTHE], "hits": 1, "gives": {"sticks": 1}, "is_solid": false},
 	"log": {"name": "Fallen log", "tools": [AXE], "hits": 4, "gives": {"wood": 3}, "is_solid": true},
 	"bush": {"name": "Bush", "tools": [AXE, SCYTHE], "hits": 2, "gives": {"sticks": 2}, "is_solid": true},
@@ -39,50 +105,210 @@ const WILD := {
 	"boulder": {"name": "Boulder", "tools": [PICKAXE], "hits": 8, "gives": {"stone": 3, "gravel": 2}, "is_solid": true},
 }
 
-const CATEGORIES := ["Storage", "Selling", "Sleeping", "Ground", "Fences", "Comforts"]
-# size is across and deep, before turning. hits is how much hammering it takes. slots and only are for storage.
+# Who can use something from a side of it. Anyone includes customers, and us is whoever works here.
+const ANYONE := "anyone"
+const US := "us"
+# Going round with the clock from the front, as it stands before it's turned.
+const SIDES := ["front", "right", "back", "left"]
+
+# Any more than this and it says how many.
+const MOST_NAMED := 3
+const CATEGORIES := ["Storage", "Selling", "Kitchen", "Sleeping", "Making", "Ground", "Fences", "Comforts", "Parking"]
+# is_stockpile is for a lot of one thing, which belongs to the building beside it. size is across and deep, before turning. hits is how much hammering it takes. slots and only are for storage.
+# is_loose is for goods on the ground: nobody builds it, it's gone once it's empty, and drivers leave it alone.
 const BUILDS := {
+	"pile": {"name": "Pile", "in": "", "cost": {}, "hits": 0, "size": Vector2i(1, 1), "slots": 1, "is_solid": false, "is_loose": true,
+		"about": "One stack, on the ground."},
+	"pallet": {"name": "Pallet", "in": "", "cost": {}, "hits": 0, "size": Vector2i(2, 1), "slots": 8, "is_loose": true, "only": [],
+		"about": "Whatever the truck brought."},
 	"crate": {"name": "Crate", "in": "Storage", "cost": {"wood": 6}, "hits": 3, "size": Vector2i(1, 1), "slots": 4,
 		"about": "Four stacks of anything."},
 	"wood_rack": {"name": "Wood rack", "in": "Storage", "cost": {"wood": 4, "sticks": 4}, "hits": 3, "size": Vector2i(2, 1), "slots": 4,
 		"only": ["wood", "sticks"], "about": "Four stacks of wood or sticks."},
-	"bay": {"name": "Stone bay", "in": "Storage", "cost": {"wood": 4, "stone": 2}, "hits": 3, "size": Vector2i(2, 1), "slots": 4,
+	"bay": {"name": "Stone bay", "in": "Storage", "cost": {"wood": 4, "stone": 2}, "hits": 3, "size": Vector2i(2, 1), "slots": 4, "sides": {"front": ANYONE},
 		"only": ["stone", "gravel"], "about": "Four stacks of stone or gravel."},
-	"shelves": {"name": "Shelves", "in": "Storage", "cost": {"wood": 12, "sticks": 4}, "hits": 5, "size": Vector2i(2, 1), "slots": 8,
+	"shelves": {"name": "Shelves", "in": "Storage", "cost": {"wood": 12, "sticks": 4}, "hits": 5, "size": Vector2i(2, 1), "slots": 8, "sides": {"front": ANYONE},
 		"about": "Eight stacks of anything."},
+	"wood_stockpile": {"name": "Wood stockpile", "in": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["wood"], "is_stockpile": true,
+		"about": "600 wood, for the building beside it and anything near."},
+	"planks_stockpile": {"name": "Plank stockpile", "in": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["planks"], "is_stockpile": true,
+		"about": "600 planks, for the building beside it and anything near."},
+	"stone_stockpile": {"name": "Stone stockpile", "in": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["stone"], "is_stockpile": true,
+		"about": "600 stone, for the building beside it and anything near."},
+	"bricks_stockpile": {"name": "Brick stockpile", "in": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["bricks"], "is_stockpile": true,
+		"about": "600 bricks, for the building beside it and anything near."},
+	"gravel_stockpile": {"name": "Gravel stockpile", "in": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["gravel"], "is_stockpile": true,
+		"about": "600 gravel, for the building beside it and anything near."},
 	"sign": {"name": "Road sign", "in": "Selling", "cost": {"wood": 5, "sticks": 2}, "hits": 4, "size": Vector2i(2, 1), "by_road": true,
-		"about": "Says what you're selling, so drivers stop. Goes beside the highway."},
+		"about": "Goes beside the highway, so drivers stop."},
+	"prep_table": {"name": "Prep table", "in": "Kitchen", "cost": {"planks": 6, "wood": 2}, "hits": 3, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.7),
+		"about": "Make salads, sandwiches, wraps and fruit cups from what you grow. Stand at it while it's made."},
+	"fridge": {"name": "Fridge", "in": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 4, "only": Dishes.ALL,
+		"about": "Keeps what's made until tonight. Everything made goes off overnight."},
+	"counter": {"name": "Counter", "in": "Kitchen", "cost": {"planks": 4}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.6),
+		"about": "Customers queue at the front. Stand behind it to serve."},
+	"help_wanted": {"name": "Help Wanted sign", "in": "Kitchen", "cost": {"wood": 2, "planks": 1}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3),
+		"about": "Now and then someone who stops asks for work. Click it to see who works here, each job and the hours."},
+	"menu_board": {"name": "Menu board", "in": "Kitchen", "cost": {"wood": 2, "planks": 2}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3),
+		"about": "Goes near a counter's front. Click it to choose what's for sale, and to open or close."},
 	"swag": {"name": "Swag", "in": "Sleeping", "cost": {"grass": 8, "sticks": 2}, "hits": 2, "size": Vector2i(1, 2), "is_solid": false, "is_bed": true, "sore_until": Day.SORE_AFTER_SWAG,
 		"about": "A bedroll for one. Better than the ground."},
 	"bed": {"name": "Bed", "in": "Sleeping", "cost": {"wood": 8, "grass": 12}, "hits": 4, "size": Vector2i(1, 2), "is_bed": true,
 		"about": "A proper bed for one. Never a sore back."},
+	"workbench": {"name": "Workbench", "in": "Making", "cost": {"wood": 10, "stone": 2}, "hits": 4, "size": Vector2i(2, 1), "makes": true,
+		"about": "Makes planks and bricks, for real buildings."},
 	"gravel_path": {"name": "Gravel path", "in": "Ground", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
-		"about": "Nothing grows back on it."},
+		"about": "Joins up with any path and the roadside."},
 	"stone_path": {"name": "Stone path", "in": "Ground", "cost": {"stone": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
-		"about": "Flat stones to walk on."},
-	"deck": {"name": "Timber deck", "in": "Ground", "cost": {"wood": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
-		"about": "Boards to walk on."},
+		"about": "Flat stones. Joins up with any path."},
+	"deck": {"name": "Boardwalk", "in": "Ground", "cost": {"wood": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
+		"about": "Boards. Joins up with any path."},
 	"fence": {"name": "Rail fence", "in": "Fences", "cost": {"sticks": 2}, "hits": 1, "size": Vector2i(1, 1),
 		"about": "Two rails. Joins up with itself."},
-	"wall": {"name": "Stone wall", "in": "Fences", "cost": {"stone": 1, "gravel": 1}, "hits": 2, "size": Vector2i(1, 1),
+	"wall": {"name": "Low stone wall", "in": "Fences", "cost": {"stone": 1, "gravel": 1}, "hits": 2, "size": Vector2i(1, 1),
 		"about": "Low and solid. Joins up with itself."},
 	"campfire": {"name": "Campfire", "in": "Comforts", "cost": {"stone": 3, "wood": 3}, "hits": 2, "size": Vector2i(1, 1),
+		"foot": Vector2(0.8, 0.8),
 		"about": "Burns from dusk until morning."},
 	"lantern": {"name": "Lantern post", "in": "Comforts", "cost": {"wood": 2, "grass": 2}, "hits": 2, "size": Vector2i(1, 1),
+		# Only the post's in the way. The lamp hangs out over whoever's walking past.
+		"foot": Vector2(0.14, 0.14),
 		"about": "Lights up after dark."},
-	"bench": {"name": "Bench", "in": "Comforts", "cost": {"wood": 3}, "hits": 2, "size": Vector2i(2, 1),
+	"bench": {"name": "Park bench", "in": "Comforts", "cost": {"wood": 3}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.56), "seats": [-0.44, 0.44], "has_back": true,
 		"about": "Somewhere to look at the road from."},
+	"log_bench": {"name": "Log bench", "in": "Comforts", "cost": {"wood": 2}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.48), "seats": [-0.44, 0.44],
+		"about": "Half a log, for around a fire. Room for two."},
+	"stump": {"name": "Stump seat", "in": "Comforts", "cost": {"wood": 1}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.5), "seats": [0.0],
+		"about": "Pull one up to the fire."},
 	"planter": {"name": "Flower box", "in": "Comforts", "cost": {"wood": 2, "flowers": 4}, "hits": 2, "size": Vector2i(1, 1),
+		"foot": Vector2(0.9, 0.6),
 		"about": "Your own wildflowers, kept."},
+	"bbq": {"name": "Barbecue", "in": "Comforts", "cost": {"bricks": 6, "planks": 2}, "hits": 3, "size": Vector2i(1, 1),
+		"foot": Vector2(0.86, 0.6),
+		"about": "Brick, with a hotplate. Visitors cook on it."},
+	"birdbath": {"name": "Birdbath", "in": "Comforts", "cost": {"stone": 3}, "hits": 2, "size": Vector2i(1, 1),
+		"foot": Vector2(0.5, 0.5),
+		"about": "Water for the birds. They come in the morning."},
+	# item is what it is in someone's hands: taking it down gives that one back, and it can be set down from there without building.
+	"wireless": {"name": "Radio", "in": "Comforts", "cost": {"planks": 4, "glass": 1}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.5), "item": "wireless",
+		"about": "Plays the stations on the dial. Click it to tune in."},
+	"donation_box": {"name": "Donation box", "in": "Comforts", "cost": {"wood": 4}, "hits": 2, "size": Vector2i(1, 1),
+		"foot": Vector2(0.36, 0.36),
+		"about": "Visitors who liked the stop leave a few coins. Click it to empty it."},
+	# Two on each side, facing the table. across is how far each seat is from the middle, turned which way it faces.
+	"picnic_table": {"name": "Picnic table", "in": "Comforts", "cost": {"wood": 6}, "hits": 3, "size": Vector2i(2, 2), "foot": Vector2(1.8, 0.8),
+		"seats": [-0.45, 0.45, -0.45, 0.45], "across": [0.62, 0.62, -0.62, -0.62], "turned": [false, false, true, true], "has_back": true,
+		"about": "Seats four, two on each side. The classic."},
+	"pond": {"name": "Pond", "in": "Comforts", "cost": {"stone": 4, "gravel": 4}, "hits": 3, "size": Vector2i(2, 2), "foot": Vector2(1.7, 1.7),
+		"about": "Reeds, and frogs at night."},
+	# Only the posts are in the way, and they're at the ends, so nothing is.
+	"string_lights": {"name": "String lights", "in": "Comforts", "cost": {"wood": 2, "grass": 4}, "hits": 2, "size": Vector2i(3, 1), "foot": Vector2(0.02, 0.02),
+		"about": "A row of little lights between two posts. They glow from dusk."},
+	# Where drivers park. See Parking. size is across and deep, so turned a quarter they run along the road.
+	"parking_bay": {"name": "Parking bay", "in": "Parking", "cost": {"gravel": 6}, "hits": 0, "size": Vector2i(2, 7), "is_solid": false,
+		"about": "One car, ute or delivery truck. Goes beside the road."},
+	"long_bay": {"name": "Long bay", "in": "Parking", "cost": {"gravel": 12}, "hits": 0, "size": Vector2i(2, 12), "is_solid": false,
+		"about": "Room for a caravan or a semi. Goes beside the road."},
+}
+
+# What buildings are made of. Floors go on tiles and the rest on the edges of one. stops means nobody gets through it.
+const PIECES := {
+	"timber_floor": {"name": "Timber floor", "cost": {"planks": 1}, "is_floor": true, "stops": false,
+		"about": "Boards to build on. Goes on clear land."},
+	"stone_floor": {"name": "Stone floor", "cost": {"bricks": 1}, "is_floor": true, "stops": false,
+		"about": "Paving to build on. Goes on clear land."},
+	"timber_wall": {"name": "Timber wall", "cost": {"planks": 2}, "is_floor": false, "stops": true,
+		"about": "Weatherboards, on any edge of a floor."},
+	"stone_wall": {"name": "Stone wall", "cost": {"bricks": 2}, "is_floor": false, "stops": true,
+		"about": "Solid, on any edge of a floor."},
+	"timber_window": {"name": "Timber window", "cost": {"planks": 2}, "is_floor": false, "stops": true,
+		"about": "A gap over a ledge. Ones side by side join up."},
+	"stone_window": {"name": "Stone window", "cost": {"bricks": 2}, "is_floor": false, "stops": true,
+		"about": "A gap over a ledge. Ones side by side join up."},
+	"timber_glass_window": {"name": "Timber glass window", "cost": {"planks": 2, "glass": 1}, "is_floor": false, "stops": true,
+		"about": "Lets the sun in. Order glass on your phone."},
+	"stone_glass_window": {"name": "Stone glass window", "cost": {"bricks": 2, "glass": 1}, "is_floor": false, "stops": true,
+		"about": "Lets the sun in. Order glass on your phone."},
+	"serving_window": {"name": "Serving window", "cost": {"planks": 3}, "is_floor": false, "stops": true,
+		"about": "A hatch to serve food through. Put a counter just inside it, with its front facing out."},
+	"door": {"name": "Door", "cost": {"planks": 3}, "is_floor": false, "stops": false,
+		"about": "Opens by itself, or click to keep it open."},
 }
 
 
+# "2 planks", or "1 more plank" with "more " between.
+static func some(item: String, many: int, between := "") -> String:
+	var words: String = ITEMS[item].name.to_lower()
+	return "%d %s%s" % [many, between, ITEMS[item].get("one", words.trim_suffix("s")) if many == 1 and item != "grass" else words]
+
+
+# "Koda", "Koda and Sam" or "Koda, Sam, Jo and 2 more".
+static func names(list: Array) -> String:
+	if list.size() > MOST_NAMED:
+		return "%s and %d more" % [", ".join(list.slice(0, MOST_NAMED)), list.size() - MOST_NAMED]
+	return list[0] if list.size() == 1 else "%s and %s" % [", ".join(list.slice(0, -1)), list[-1]]
+
+
 static func is_a_tool(item: String) -> bool:
-	return item in TOOLS
+	return item in TOOLS or item == HOE
 
 
 static func is_solid_build(what: String) -> bool:
 	return BUILDS[what].get("is_solid", true)
+
+
+static func is_loose(what: String) -> bool:
+	return BUILDS[what].get("is_loose", false)
+
+
+# Loose goods that are all picked up at once. A pallet's loose too, but it has to be opened.
+static func is_pile(what: String) -> bool:
+	return what == "pile"
+
+
+static func is_stockpile(what: String) -> bool:
+	return BUILDS[what].get("is_stockpile", false)
+
+
+# Things that look different from the front, so it matters which way they're turned. The rest look much the same any way round,
+# or face whatever's near, like a log bench round a fire. A counter's queue already shows its front.
+const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "lantern"]
+
+
+static func has_front(what: String) -> bool:
+	return what in FACES
+
+
+# Whether it can go anywhere, at any angle, instead of lined up with the tiles. foot is the room it really takes up. Nothing
+# that drivers use can, so there's always a tile to stand on beside it.
+
+static func can_go_anywhere(what: String) -> bool:
+	return BUILDS[what].has("foot")
+
+
+# Whether two things can be on the same tile: a path, and whatever's on it. Never parking.
+static func can_share(one: String, other: String) -> bool:
+	# Cars drive over parking, so nothing else goes on it, not even a path.
+	if BUILDS[one].in == "Parking" or BUILDS[other].in == "Parking":
+		return false
+	return (BUILDS[one].in == "Ground") != (BUILDS[other].in == "Ground")
+
+
+# {side: who} for every side it's used from, or {} for what nobody uses. Customers leave private storage alone. Anything that
+# doesn't say is used from all the way round.
+static func sides_of(build: Dictionary) -> Dictionary:
+	var kind: Dictionary = BUILDS[build.what]
+	var who := ANYONE if kind.has("slots") else US if kind.has("makes") or kind.has("is_bed") or build.what == "sign" else ""
+	if who == "" or is_loose(build.what):
+		return {}
+	var out: Dictionary = kind.get("sides", {}).duplicate()
+	if out.is_empty():
+		for side in SIDES:
+			out[side] = who
+	if build.get("is_private", false):
+		for side in out:
+			out[side] = US
+	return out
 
 
 static func builds_in(category: String) -> Array:

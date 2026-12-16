@@ -9,11 +9,11 @@ signal fitted
 
 const ROWS := 240.0
 # And never fewer across, or the buttons wouldn't fit.
-const COLUMNS := 275.0
+const COLUMNS := 366.0
 const HOUR := 18.0
 # Everything up and down is in small pixels from the bottom.
 const LAND := 72
-const ROAD_HIGH := 118
+const ROAD_HIGH := 124
 # How far down the middle of the sign is.
 const SIGN_DOWN := 0.36
 # Small pixels a second.
@@ -26,6 +26,7 @@ const STRIPS := {
 }
 
 # How many pixels of the window one small pixel is across.
+var _has_blown := false
 var each := 3
 # The window in small pixels.
 var cells := Vector2i(427, 240)
@@ -56,12 +57,29 @@ func _init() -> void:
 	_sign.texture = ImageTexture.create_from_image(TitleSign.picture())
 	_sign.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sign.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	add_child(_sign)
 	road = TitleRoad.new(_light)
 	_road_layer = _live_layer(road)
+	# In front, because in a short window the wires come up to it.
+	add_child(_sign)
 	for child in get_children():
 		if child is Control:
 			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+# We're driving along with the window down, so there's the road, and whatever train's beside us.
+func sound(sounds: Sounds) -> void:
+	sounds.keep("title tyres", "tyres", 0.12, 0.85)
+	sounds.keep("title engine", "engine_ute", 0.14, 0.85)
+	var near := road.trains.nearness(road.width())
+	if road.trains.going != "":
+		var is_freight := road.trains.going == TitleTrains.FREIGHT
+		sounds.keep("title " + road.trains.going, "freight" if is_freight else "train", near * 0.9)
+		# The long ones blow for the crossing.
+		if is_freight and not _has_blown:
+			sounds.play("train_horn")
+		_has_blown = is_freight
+	else:
+		_has_blown = false
 
 
 func _ready() -> void:

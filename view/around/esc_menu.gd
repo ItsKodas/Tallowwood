@@ -1,25 +1,34 @@
 class_name EscMenu
 extends ChunkyPanel
 
-# What Esc opens: keep playing, the music, the keys, the address for friends and the way out. The day goes on behind it.
+# What Esc opens: keep playing, the music, sounds and radio, how big it all is, the keys, the address for friends and the way out. The day only goes on
+# behind it if friends could be here.
 
 signal closed
 signal left
 
 const WIDTH := 400.0
+const KEY_WORDS := 270.0
 const KEYS := [
-	["WASD", "Walk"], ["Mouse", "Use what's in your hand. Hold to keep going"], ["Space", "Use it on what's ahead of you"], ["1-9", "Pick from the hotbar, or use the wheel"],
-	["E", "Build"], ["R", "Turn what you're placing. Right click stops"], ["F", "Open storage, the sign or a bed"], ["Z", "Sleep, from 8:00 pm"],
-	["- +", "Zoom"], ["Tab", "Names"], ["F11", "Full screen and back. Alt + Enter does it too"],
+	["WASD", "Jog. Hold Shift to walk"], ["Mouse", "Use what's in your hand. Hold to keep going"], ["Space", "Use it on what's ahead of you"], ["1-9", "Pick from the hotbar, or use the wheel"],
+	["B", "Build, with your hammer"], ["X", "Take things down, or stop"], ["E", "See your character and backpack, close what's open, or sit on a bench beside you. I always shows your character and backpack"], ["C", "Craft, by hand or at a workbench beside you"], ["R", "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Shift puts them off the grid"], ["Click", "Open storage, or pick up a pile"], ["Middle click", "Hold it to pick an expression, and try a chat"], ["Right click", "Put what's in your hand in storage, or on the ground. Move things with your hammer"],
+	["F", "Put in storage what it already has. Use a sign, bed or radio"], ["Ctrl", "Click for 10 at once, Shift for 100, or both for 1,000"], ["Shift", "Drag to draw a line, or Ctrl + Shift for an area"], ["Z", "Sleep, from 8:00 pm"], ["P", "Your phone: order deliveries, run the business, ring people"],
+	["- +", "Zoom. Ctrl + scroll does it too"], ["Tab", "Names"], ["F11", "Full screen and back. Alt + Enter does it too"],
 ]
 
 var _music: Music
+var _sounds: Sounds
+var _radio: RadioVolume
+var _ui: UiSize
 var _router: Router
 var _body := Chunky.stack([], 10)
 
 
-func _init(music: Music, router: Router) -> void:
+func _init(music: Music, sounds: Sounds, radio: RadioVolume, ui: UiSize, router: Router) -> void:
 	_music = music
+	_sounds = sounds
+	_radio = radio
+	_ui = ui
 	_router = router
 	super([_body], 18.0)
 	_body.custom_minimum_size.x = WIDTH
@@ -29,9 +38,16 @@ func _init(music: Music, router: Router) -> void:
 func _show_first() -> void:
 	var rows := [
 		_button([{"icon": "flame"}, {"words": "Keep playing"}], closed.emit, true),
-		Chunky.row([Chunky.label("Music"), MusicRow.new(_music)], 12),
+		Chunky.row([SizeRow.named("Music"), MusicRow.new(_music)], 12),
+		Chunky.row([SizeRow.named("Sounds"), MusicRow.new(_sounds)], 12),
+		Chunky.row([SizeRow.named("Radio"), MusicRow.new(_radio)], 12),
+		Chunky.row([SizeRow.named("UI size"), SizeRow.new(_ui)], 12),
 		_button([{"words": "How to play"}], func(): _show_page("How to play", _keys())),
 	]
+	if Session.is_paused():
+		rows.push_front(Chunky.label("Paused", Brush.WORDS, Chunky.FAINT))
+	if Session.state.place_name != "":
+		rows.push_front(Chunky.label(Session.state.place_name, Chunky.TITLE))
 	if Session.is_host():
 		rows.append(_button([{"icon": "ute"}, {"words": "Invite friends"}], func(): _show_page("Invite friends", Invite.new(_router))))
 	rows.append(_button([{"words": "Save and leave" if Session.is_host() else "Leave"}], left.emit))
@@ -46,7 +62,18 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 static func _keys() -> Control:
-	return Chunky.stack(KEYS.map(func(row): return ChunkyLine.new([{"key": row[0]}, {"words": row[1]}])), 8)
+	# Two to a page's width, or it's taller than a small window.
+	var half := ceili(KEYS.size() / 2.0)
+	return Chunky.row([KEYS.slice(0, half), KEYS.slice(half)].map(func(some):
+		var out := Chunky.stack(some.map(func(row): return Chunky.row([_key(row[0]), Chunky.paragraph(row[1], KEY_WORDS, Brush.WORDS - 1)], 10)), 8)
+		out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		return out), 24)
+
+
+static func _key(words: String) -> Control:
+	var out := ChunkyLine.new([{"key": words}])
+	out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	return out
 
 
 func _show_page(title: String, page: Control) -> void:

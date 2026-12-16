@@ -1,10 +1,24 @@
 class_name VehicleLook
 extends Node3D
 
-# A semi, a ute, a caravan or an ordinary car, facing along the road. The middle of it is the middle of its squares.
+# A semi, a delivery truck, an ambulance, a ute, a caravan or an ordinary car, facing along the road, with the middle of its
+# length at 0. What's towed is on its own, so it can swing round behind.
+
+# From bumper to bumper, where its wheels turn round, and for what tows, where the hitch and the middle of the trailer's
+# wheels are. All along x.
+const LONG := {"car": 1.9, "ute": 2.0, "caravan": 4.0, "semi": 5.0, "truck": 3.0, "ambulance": 2.5}
+const FRONT_WHEELS := {"car": 0.58, "ute": 0.62, "caravan": 1.62, "semi": 2.14, "truck": 1.02, "ambulance": 0.8}
+const BACK_WHEELS := {"car": -0.58, "ute": -0.62, "caravan": 0.38, "semi": 0.84, "truck": -0.86, "ambulance": -0.74}
+const HITCH := {"caravan": 0.0, "semi": 0.84}
+const TRAILER_WHEELS := {"caravan": -1.14, "semi": -1.86}
+
+# For what tows: where the back of the front half is, and where the back of the trailer is from its hitch.
+const TOWS_FROM := {"caravan": 0.0, "semi": 0.7}
+const TRAILER_BACK := {"caravan": -1.99, "semi": -3.35}
 
 const TYRE := Color("2f2530")
 const GLASS := Color("6a92bf")
+const SIREN_RED := Color("d8402f")
 const CHROME := Color("cbe0dc")
 const HEADLIGHT := Color("fff3c4")
 const CABS := [Color("c4432b"), Color("48669f"), Color("f2d0a2"), Color("b45f28"), Color("6d7c50"), Color("83929a")]
@@ -13,31 +27,50 @@ const CAB_NAMES := ["red", "blue", "cream", "orange", "green", "grey"]
 const COLS_CAB := Color("2c6b4d")
 const COLS_STRIPE := Color("f4c94f")
 const CURTAIN := [Color("ded0bb"), Color("96bcd0"), Color("c06c43")]
+const FLASHES: Array[Color] = [Color("ff3b30"), Color("3d6bff")]
 const BEAM_LENGTH := 4.5
 
 var kind: String
+# What it's towing, which turns round the hitch, or null.
+var trailer: Node3D
 
+var _body: MeshInstance3D
 var _beam: MeshInstance3D
 var _light := SpotLight3D.new()
 var _board: MeshInstance3D
 var _time := 0.0
+var _flashers: Array[MeshInstance3D] = []
+var _flash: OmniLight3D
 
 
 func _init(vehicle: Dictionary) -> void:
 	kind = vehicle.kind
-	var length: float = vehicle.squares
+	var length: float = LONG[kind]
 	var cab: Color = COLS_CAB if vehicle.col else CABS[vehicle.id % CABS.size()]
 	var blocks := Blocks.new()
+	var towed := Blocks.new()
 	match kind:
 		"semi":
-			_semi(blocks, cab, CURTAIN[vehicle.id % CURTAIN.size()], vehicle.col)
+			_prime_mover(blocks, cab, vehicle.col)
+			_semi_trailer(towed, CURTAIN[vehicle.id % CURTAIN.size()])
 		"ute":
 			_ute(blocks, 0.0, cab, vehicle.id % 2 == 0)
 		"caravan":
-			_caravan(blocks, cab)
+			_ute(blocks, 1.0, cab, false)
+			_caravan(towed, cab)
 		"car":
 			_car(blocks, cab)
-	add_child(blocks.node())
+		"truck":
+			_truck(blocks)
+		"ambulance":
+			_ambulance(blocks)
+			_add_flashers()
+	_body = blocks.node()
+	add_child(_body)
+	if HITCH.has(kind):
+		trailer = towed.node()
+		trailer.position.x = HITCH[kind]
+		add_child(trailer)
 	_board = _loose_board().node()
 	_board.position = Vector3(-length / 2.0 + 0.35, 0.62 if kind != "semi" else 0.55, -0.5)
 	add_child(_board)
@@ -50,6 +83,11 @@ func _init(vehicle: Dictionary) -> void:
 	_light.spot_angle = 32.0
 	_light.light_color = HEADLIGHT
 	add_child(_light)
+
+
+# Everything solid that it's made of.
+func shapes() -> Array:
+	return [_body] if trailer == null else [_body, trailer]
 
 
 func show_loose(is_loose: bool) -> void:
@@ -67,73 +105,159 @@ func shine(brightness: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if not _flashers.is_empty():
+		_time += delta
+		# Two quick ones on one side and then two on the other.
+		var beat := fposmod(_time * 2.2, 2.0)
+		var side := int(beat)
+		for i in 2:
+			_flashers[i].visible = side == i and fposmod(beat, 0.5) < 0.36
+		_flash.light_color = FLASHES[side]
+		_flash.visible = _flashers[side].visible
 	if _board.visible:
 		_time += delta
 		_board.rotation.x = -0.35 + sin(_time * 3.0) * 0.12
 
 
-func _semi(blocks: Blocks, cab: Color, curtain: Color, is_col: bool) -> void:
-	_wheels(blocks, [-1.2, -0.85, 0.2, 1.15], 0.2)
-	blocks.box(Vector3(-0.42, 0.42, 0.0), Vector3(2.12, 0.14, 0.84), TYRE.lightened(0.15))
-	blocks.box(Vector3(-0.46, 1.08, 0.0), Vector3(2.0, 1.18, 0.86), curtain)
-	for i in 6:
-		blocks.box(Vector3(-1.3 + i * 0.335, 1.08, 0.0), Vector3(0.04, 1.14, 0.9), curtain.darkened(0.18))
-	blocks.box(Vector3(-0.46, 1.69, 0.0), Vector3(2.04, 0.06, 0.9), Paint.POST)
-	for i in 4:
-		blocks.box(Vector3(-1.3 + i * 0.56, 0.5, -0.46), Vector3(0.1, 0.07, 0.04), Blocks.lamp(Color("f58f34")))
-	blocks.box(Vector3(0.83, 0.92, 0.0), Vector3(0.52, 1.04, 0.84), cab)
-	blocks.box(Vector3(1.28, 0.66, 0.0), Vector3(0.42, 0.52, 0.7), cab)
-	blocks.box(Vector3(1.1, 1.16, 0.0), Vector3(0.04, 0.34, 0.7), GLASS)
-	blocks.box(Vector3(0.9, 1.16, -0.43), Vector3(0.28, 0.32, 0.03), GLASS)
-	blocks.box(Vector3(0.83, 1.5, 0.0), Vector3(0.46, 0.14, 0.78), cab.lightened(0.15))
+func _prime_mover(blocks: Blocks, cab: Color, is_col: bool) -> void:
+	_wheels(blocks, [FRONT_WHEELS.semi, 1.02, 0.66], 0.21)
+	blocks.box(Vector3(1.45, 0.38, 0.0), Vector3(1.96, 0.14, 0.5), TYRE.lightened(0.15))
+	# The cab with its sleeper behind, and a long bonnet.
+	blocks.box(Vector3(1.5, 0.94, 0.0), Vector3(0.74, 1.06, 0.84), cab)
+	blocks.box(Vector3(2.16, 0.68, 0.0), Vector3(0.6, 0.52, 0.62), cab)
+	for z in [-0.36, 0.36]:
+		blocks.box(Vector3(2.14, 0.5, z), Vector3(0.54, 0.16, 0.16), cab.darkened(0.12))
+	blocks.box(Vector3(1.88, 1.16, 0.0), Vector3(0.04, 0.34, 0.72), GLASS)
+	blocks.box(Vector3(1.68, 1.16, -0.43), Vector3(0.3, 0.32, 0.03), GLASS)
+	blocks.box(Vector3(1.9, 1.38, 0.0), Vector3(0.14, 0.05, 0.8), cab.darkened(0.15))
+	blocks.box(Vector3(1.46, 1.52, 0.0), Vector3(0.6, 0.14, 0.78), cab.lightened(0.15))
+	for z in [-0.47, 0.47]:
+		blocks.box(Vector3(1.6, 0.36, z * 0.86), Vector3(0.4, 0.2, 0.12), CHROME)
 	for z in [-0.38, 0.38]:
-		blocks.box(Vector3(0.6, 1.3, z), Vector3(0.09, 1.1, 0.09), CHROME)
-	_front(blocks, 1.5, 0.6, 0.72)
+		blocks.box(Vector3(1.1, 1.14, z), Vector3(0.09, 1.3, 0.09), CHROME)
+	_front(blocks, 2.46, 0.62, 0.68)
 	if is_col:
-		blocks.box(Vector3(0.84, 0.82, -0.43), Vector3(0.5, 0.1, 0.03), COLS_STRIPE)
-		blocks.box(Vector3(1.28, 0.82, -0.36), Vector3(0.42, 0.1, 0.03), COLS_STRIPE)
-		blocks.box(Vector3(0.83, 1.64, 0.0), Vector3(0.1, 0.14, 0.7), COLS_STRIPE)
-		blocks.tube(Vector3(0.75, 1.5, -0.3), 1.0, 0.025, 0.02, Paint.POST, 4)
+		blocks.box(Vector3(1.5, 0.82, -0.43), Vector3(0.74, 0.1, 0.03), COLS_STRIPE)
+		blocks.box(Vector3(2.16, 0.82, -0.32), Vector3(0.6, 0.1, 0.03), COLS_STRIPE)
+		blocks.box(Vector3(1.5, 1.64, 0.0), Vector3(0.1, 0.14, 0.7), COLS_STRIPE)
+		blocks.tube(Vector3(1.4, 1.5, -0.3), 1.0, 0.025, 0.02, Paint.POST, 4)
+
+
+# Brings whatever was ordered. A pale box with a yellow stripe, so nobody takes it for a customer.
+func _truck(blocks: Blocks) -> void:
+	_wheels(blocks, [FRONT_WHEELS.truck, BACK_WHEELS.truck], 0.2)
+	blocks.box(Vector3(0.0, 0.34, 0.0), Vector3(2.9, 0.12, 0.7), TYRE.lightened(0.15))
+	blocks.box(Vector3(1.06, 0.66, 0.0), Vector3(0.82, 0.56, 0.82), COLS_STRIPE)
+	blocks.box(Vector3(0.98, 1.06, 0.0), Vector3(0.64, 0.3, 0.76), GLASS)
+	for x in [0.68, 1.02]:
+		blocks.box(Vector3(x, 1.06, 0.0), Vector3(0.07, 0.31, 0.8), COLS_STRIPE)
+	blocks.box(Vector3(0.96, 1.24, 0.0), Vector3(0.68, 0.08, 0.8), COLS_STRIPE.lightened(0.2))
+	blocks.box(Vector3(-0.48, 1.02, 0.0), Vector3(2.0, 1.24, 0.9), Paint.POST)
+	blocks.box(Vector3(-0.48, 0.8, 0.0), Vector3(2.02, 0.2, 0.93), COLS_STRIPE)
+	blocks.box(Vector3(-0.48, 1.66, 0.0), Vector3(1.94, 0.05, 0.84), Paint.POST.darkened(0.08))
+	# A brown parcel painted on the side.
+	for z in [-0.46, 0.46]:
+		blocks.box(Vector3(-0.48, 1.26, z), Vector3(0.42, 0.34, 0.02), Paint.SLATS)
+		blocks.box(Vector3(-0.48, 1.26, z * 1.02), Vector3(0.07, 0.34, 0.02), Paint.CHINA)
+	blocks.box(Vector3(-1.49, 0.5, 0.0), Vector3(0.03, 0.1, 0.8), Blocks.lamp(Color("d94a3d")))
+	_front(blocks, 1.48, 0.56, 0.68)
+
+
+# A white van with a red stripe, and yellow checks under it.
+func _ambulance(blocks: Blocks) -> void:
+	_wheels(blocks, [FRONT_WHEELS.ambulance, BACK_WHEELS.ambulance], 0.19)
+	blocks.box(Vector3(0.0, 0.32, 0.0), Vector3(2.4, 0.12, 0.7), TYRE.lightened(0.15))
+	blocks.box(Vector3(-0.3, 0.9, 0.0), Vector3(1.86, 1.06, 0.88), Paint.CHINA)
+	blocks.box(Vector3(0.94, 0.62, 0.0), Vector3(0.6, 0.5, 0.84), Paint.CHINA)
+	blocks.box(Vector3(0.76, 1.06, 0.0), Vector3(0.34, 0.42, 0.8), GLASS)
+	blocks.box(Vector3(0.72, 1.3, 0.0), Vector3(0.36, 0.09, 0.84), Paint.CHINA)
+	for z in [-1.0, 1.0]:
+		blocks.box(Vector3(-0.02, 0.84, z * 0.445), Vector3(2.42, 0.12, 0.02), SIREN_RED)
+		for i in 12:
+			blocks.box(Vector3(-1.12 + i * 0.2, 0.66 + 0.07 * (i % 2), z * 0.445), Vector3(0.2, 0.07, 0.02), COLS_STRIPE)
+		blocks.box(Vector3(0.36, 1.12, z * 0.445), Vector3(0.34, 0.26, 0.02), GLASS)
+		# A star of three bars, like the ones on real ambulances.
+		for turn in 3:
+			blocks.box(Vector3(-0.5, 1.16, z * 0.45), Vector3(0.09, 0.34, 0.02), Color("3d6bb0"), Basis(Vector3.BACK, turn * PI / 3.0))
+	blocks.box(Vector3(0.5, 1.46, 0.0), Vector3(0.2, 0.06, 0.72), TYRE)
+	blocks.box(Vector3(-1.24, 0.5, 0.0), Vector3(0.03, 0.1, 0.8), Blocks.lamp(SIREN_RED))
+	_front(blocks, 1.24, 0.54, 0.7)
+
+
+func _add_flashers() -> void:
+	for i in 2:
+		var lamp := Blocks.new()
+		lamp.box(Vector3(0.5, 1.54, 0.2 if i == 0 else -0.2), Vector3(0.18, 0.13, 0.3), Blocks.lamp(FLASHES[i]))
+		_flashers.append(lamp.node())
+		add_child(_flashers[i])
+	_flash = OmniLight3D.new()
+	_flash.position = Vector3(0.5, 1.9, 0.0)
+	_flash.omni_range = 5.0
+	_flash.light_energy = 2.5
+	add_child(_flash)
+
+
+# Measured from the hitch, like the caravan.
+func _semi_trailer(blocks: Blocks, curtain: Color) -> void:
+	var middle := TRAILER_WHEELS.semi - HITCH.semi as float
+	_wheels(blocks, [middle - 0.37, middle, middle + 0.37], 0.2)
+	blocks.box(Vector3(-1.62, 0.48, 0.0), Vector3(3.4, 0.1, 0.84), TYRE.lightened(0.15))
+	blocks.box(Vector3(-1.62, 1.1, 0.0), Vector3(3.4, 1.14, 0.86), curtain)
+	for i in 11:
+		blocks.box(Vector3(-3.22 + i * 0.32, 1.1, 0.0), Vector3(0.04, 1.1, 0.9), curtain.darkened(0.18))
+	blocks.box(Vector3(-1.62, 1.69, 0.0), Vector3(3.44, 0.06, 0.9), Paint.POST)
+	blocks.box(Vector3(-3.33, 0.62, 0.0), Vector3(0.04, 0.14, 0.8), Blocks.lamp(Color("d94a3d")))
+	for i in 6:
+		blocks.box(Vector3(-3.2 + i * 0.6, 0.5, -0.45), Vector3(0.1, 0.07, 0.04), Blocks.lamp(Color("f58f34")))
+	# The legs it stands on when nothing's towing it.
+	for z in [-0.3, 0.3]:
+		blocks.box(Vector3(-0.95, 0.3, z), Vector3(0.08, 0.3, 0.08), CHROME)
 
 
 func _ute(blocks: Blocks, x: float, color: Color, has_swag: bool) -> void:
-	_wheels(blocks, [x - 0.3, x + 0.3], 0.17)
-	blocks.box(Vector3(x, 0.36, 0.0), Vector3(0.96, 0.24, 0.78), color)
-	blocks.box(Vector3(x + 0.1, 0.63, 0.0), Vector3(0.36, 0.34, 0.7), color.lightened(0.12))
-	blocks.box(Vector3(x + 0.12, 0.64, 0.0), Vector3(0.4, 0.22, 0.6), GLASS)
-	blocks.box(Vector3(x + 0.11, 0.64, 0.0), Vector3(0.24, 0.22, 0.73), GLASS)
+	_wheels(blocks, [x + FRONT_WHEELS.ute, x + BACK_WHEELS.ute], 0.18)
+	blocks.box(Vector3(x, 0.36, 0.0), Vector3(1.94, 0.24, 0.78), color)
+	blocks.box(Vector3(x + 0.72, 0.5, 0.0), Vector3(0.5, 0.06, 0.7), color.lightened(0.08))
+	blocks.box(Vector3(x + 0.14, 0.6, 0.0), Vector3(0.74, 0.26, 0.64), GLASS)
+	for at in [-0.2, 0.14]:
+		blocks.box(Vector3(x + at, 0.6, 0.0), Vector3(0.07, 0.27, 0.68), color)
+	blocks.box(Vector3(x + 0.11, 0.76, 0.0), Vector3(0.66, 0.07, 0.68), color.lightened(0.12))
 	for z in [-0.37, 0.37]:
-		blocks.box(Vector3(x - 0.3, 0.55, z), Vector3(0.38, 0.16, 0.05), CHROME)
-	blocks.box(Vector3(x - 0.47, 0.55, 0.0), Vector3(0.05, 0.16, 0.74), CHROME)
+		blocks.box(Vector3(x - 0.6, 0.55, z), Vector3(0.74, 0.16, 0.05), CHROME)
+	blocks.box(Vector3(x - 0.95, 0.55, 0.0), Vector3(0.05, 0.16, 0.74), CHROME)
+	blocks.box(Vector3(x - 0.98, 0.38, 0.0), Vector3(0.03, 0.08, 0.7), Blocks.lamp(Color("d94a3d")))
 	if has_swag:
-		blocks.tube(Vector3(x - 0.28, 0.58, -0.28), 0.56, 0.12, 0.12, Color("6d7c50"), 7, Basis(Vector3.RIGHT, PI / 2.0))
-	_front(blocks, x + 0.48, 0.38, 0.6)
+		blocks.tube(Vector3(x - 0.42, 0.58, -0.28), 0.56, 0.12, 0.12, Color("6d7c50"), 7, Basis(Vector3.RIGHT, PI / 2.0))
+		blocks.box(Vector3(x - 0.74, 0.56, 0.1), Vector3(0.26, 0.18, 0.3), Color("48669f"))
+	_front(blocks, x + 0.98, 0.38, 0.6)
 
 
-# A station wagon with roof racks. Only ever passes by, on the title screen.
+# A station wagon with roof racks.
 func _car(blocks: Blocks, color: Color) -> void:
-	_wheels(blocks, [-0.32, 0.32], 0.16)
-	blocks.box(Vector3(0.0, 0.34, 0.0), Vector3(1.06, 0.24, 0.76), color)
-	blocks.box(Vector3(-0.12, 0.57, 0.0), Vector3(0.66, 0.24, 0.66), GLASS)
-	for x in [-0.44, -0.12, 0.2]:
-		blocks.box(Vector3(x, 0.57, 0.0), Vector3(0.05, 0.25, 0.69), color)
-	blocks.box(Vector3(-0.12, 0.71, 0.0), Vector3(0.7, 0.06, 0.69), color.lightened(0.15))
-	for x in [-0.32, 0.06]:
+	_wheels(blocks, [FRONT_WHEELS.car, BACK_WHEELS.car], 0.17)
+	blocks.box(Vector3(0.0, 0.34, 0.0), Vector3(1.86, 0.24, 0.76), color)
+	blocks.box(Vector3(0.66, 0.47, 0.0), Vector3(0.48, 0.05, 0.68), color.lightened(0.08))
+	blocks.box(Vector3(-0.22, 0.57, 0.0), Vector3(1.24, 0.24, 0.64), GLASS)
+	for x in [-0.8, -0.38, 0.06]:
+		blocks.box(Vector3(x, 0.57, 0.0), Vector3(0.06, 0.25, 0.68), color)
+	blocks.box(Vector3(-0.26, 0.71, 0.0), Vector3(1.14, 0.06, 0.68), color.lightened(0.15))
+	for x in [-0.62, -0.02]:
 		blocks.box(Vector3(x, 0.77, 0.0), Vector3(0.04, 0.05, 0.72), CHROME)
-	blocks.box(Vector3(-0.53, 0.42, 0.0), Vector3(0.04, 0.08, 0.7), Blocks.lamp(Color("d94a3d")))
-	_front(blocks, 0.52, 0.36, 0.6)
+	blocks.box(Vector3(-0.94, 0.42, 0.0), Vector3(0.04, 0.08, 0.7), Blocks.lamp(Color("d94a3d")))
+	_front(blocks, 0.93, 0.36, 0.6)
 
 
 func _caravan(blocks: Blocks, color: Color) -> void:
-	_ute(blocks, 0.52, color, false)
-	_wheels(blocks, [-0.45], 0.17)
-	blocks.box(Vector3(-0.03, 0.26, 0.0), Vector3(0.2, 0.06, 0.08), TYRE)
-	blocks.box(Vector3(-0.52, 0.76, 0.0), Vector3(0.92, 0.94, 0.84), Paint.POST)
-	blocks.box(Vector3(-0.52, 1.26, 0.0), Vector3(0.78, 0.1, 0.76), Paint.POST.darkened(0.08))
-	blocks.box(Vector3(-0.52, 0.52, 0.0), Vector3(0.94, 0.16, 0.86), color)
-	blocks.box(Vector3(-0.7, 0.92, -0.43), Vector3(0.34, 0.28, 0.03), Blocks.lamp(Color("ffd98a")))
-	blocks.box(Vector3(-0.25, 0.72, -0.43), Vector3(0.22, 0.68, 0.03), Color("86705f"))
-	blocks.box(Vector3(-0.05, 0.95, 0.0), Vector3(0.03, 0.26, 0.5), GLASS)
+	_wheels(blocks, [TRAILER_WHEELS.caravan - HITCH.caravan], 0.18)
+	blocks.box(Vector3(-0.16, 0.26, 0.0), Vector3(0.4, 0.06, 0.08), TYRE)
+	blocks.box(Vector3(-1.14, 0.76, 0.0), Vector3(1.64, 0.94, 0.84), Paint.POST)
+	blocks.box(Vector3(-1.14, 1.26, 0.0), Vector3(1.48, 0.1, 0.76), Paint.POST.darkened(0.08))
+	blocks.box(Vector3(-1.14, 0.52, 0.0), Vector3(1.66, 0.16, 0.86), color)
+	blocks.box(Vector3(-1.5, 0.92, -0.43), Vector3(0.44, 0.28, 0.03), Blocks.lamp(Color("ffd98a")))
+	blocks.box(Vector3(-0.96, 0.72, -0.43), Vector3(0.24, 0.68, 0.03), Color("86705f"))
+	blocks.box(Vector3(-0.58, 0.94, -0.43), Vector3(0.28, 0.24, 0.03), GLASS)
+	blocks.box(Vector3(-0.31, 0.95, 0.0), Vector3(0.03, 0.26, 0.5), GLASS)
+	blocks.box(Vector3(-1.97, 0.5, 0.0), Vector3(0.03, 0.1, 0.7), Blocks.lamp(Color("d94a3d")))
 
 
 func _wheels(blocks: Blocks, along: Array, radius: float) -> void:

@@ -4,44 +4,161 @@ extends RefCounted
 # Getting about on foot, round anything solid.
 
 const SPEED := 3.6
+# With Shift held.
+const STROLL := 1.75
 # Half as wide as a person, for bumping into things.
 const ELBOW := 0.28
 const CLOSE := 0.001
+# How fast someone's moved out of a vehicle's way, and how many seconds before it's there.
+const NUDGE_SPEED := 3.4
+const NUDGES_AHEAD := 0.5
 # However long the window froze, nobody gets further than this in one go. Less than a cell, so nothing can be jumped.
 const LONGEST_STEP := 0.3
 
 
-static func step(spot: Vector2, direction: Vector2, seconds: float, blocked: Dictionary) -> Vector2:
-	var move := (direction * SPEED * seconds).limit_length(LONGEST_STEP)
+static func step(spot: Vector2, direction: Vector2, seconds: float, blocked: Obstacles, speed := SPEED) -> Vector2:
+	var move := _through_door(spot, (direction * speed * seconds).limit_length(LONGEST_STEP), blocked)
+	var before := spot
 	for axis in [Vector2.AXIS_X, Vector2.AXIS_Y]:
 		var next := spot
 		next[axis] += move[axis]
-		if is_free(next, blocked):
+		if _is_free_of_tiles(next, blocked):
 			spot = next
-		elif move[axis] > 0.0:
-			spot[axis] = maxf(spot[axis], ceilf(spot[axis] + ELBOW - CLOSE) - ELBOW)
-		elif move[axis] < 0.0:
-			spot[axis] = minf(spot[axis], floorf(spot[axis] - ELBOW + CLOSE) + ELBOW)
+		elif move[axis] != 0.0:
+			spot = _up_against(spot, next, axis, blocked)
+	if blocked.boxes.is_empty():
+		return spot
+	var out := _round_boxes(spot, blocked)
+	return out if is_free(out, blocked) else before
+
+
+# Out of anything at an angle, straight away from the side of it, so people slide along.
+static func _round_boxes(spot: Vector2, blocked: Obstacles) -> Vector2:
+	for again in 3:
+		var is_clear := true
+		for box: Box in blocked.boxes.values():
+			var nearest := box.nearest(spot)
+			var far := spot.distance_to(nearest)
+			if far < ELBOW and far > 0.0:
+				var out := nearest + (spot - nearest) / far * (ELBOW + CLOSE)
+				if not _is_free_of_tiles(out, blocked):
+					return spot
+				spot = out
+				is_clear = false
+		if is_clear:
+			break
 	return spot
 
 
-static func is_free(spot: Vector2, blocked: Dictionary) -> bool:
+# A doorway is barely wider than a person, so walking at one leads into the middle of it.
+static func _through_door(spot: Vector2, move: Vector2, blocked: Obstacles) -> Vector2:
+	if blocked.doors.is_empty():
+		return move
+	for axis in 2:
+		var side := Vector2i.ZERO
+		side[axis] = int(signf(move[axis]))
+		var door := Edges.of_cell(Vector2i(spot.floor())) + side
+		var middle := Edges.middle(door)
+		if side[axis] != 0 and blocked.doors.has(door) and absf(middle[axis] - spot[axis]) < ELBOW + Edges.THIN + absf(move[axis]) + CLOSE:
+			var out := move
+			out[1 - axis] = clampf(middle[1 - axis] - spot[1 - axis], -move.length(), move.length())
+			return out
+	return move
+
+
+# As far as it goes before whatever's in the way.
+static func _up_against(spot: Vector2, next: Vector2, axis: int, blocked: Obstacles) -> Vector2:
+	var way := signf(next[axis] - spot[axis])
+	var stops := [ceilf(spot[axis] + ELBOW - CLOSE) - ELBOW if way > 0.0 else floorf(spot[axis] - ELBOW + CLOSE) + ELBOW]
+	for wall in _walls_at(next, blocked):
+		stops.append(wall.position[axis] - ELBOW if way > 0.0 else wall.end[axis] + ELBOW)
+	var best := spot
+	for stop in stops:
+		var there := spot
+		there[axis] = stop
+		var gets := (there[axis] - spot[axis]) * way
+		if gets > (best[axis] - spot[axis]) * way and gets <= absf(next[axis] - spot[axis]) and _is_free_of_tiles(there, blocked):
+			best = there
+	return best
+
+
+# The walls someone standing here would be touching.
+static func _walls_at(spot: Vector2, blocked: Obstacles) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if blocked.edges.is_empty():
+		return out
+	var body := Rect2(spot, Vector2.ZERO).grow(ELBOW - CLOSE)
+	for x in range(floori(body.position.x * 2.0 - 1.0), ceili(body.end.x * 2.0 + 1.0) + 1):
+		for y in range(floori(body.position.y * 2.0 - 1.0), ceili(body.end.y * 2.0 + 1.0) + 1):
+			if blocked.edges.has(Vector2i(x, y)):
+				var wall := Edges.rect(Vector2i(x, y))
+				if wall.intersects(body):
+					out.append(wall)
+	return out
+
+
+# Vehicles are as solid as anything when someone walks up to one. One that's coming moves them gently aside, off the road,
+# from a moment before it gets there. was is where they stood before they walked to spot, and vehicles are from Highway.
+static func round_vehicles(was: Vector2, spot: Vector2, seconds: float, vehicles: Array, blocked: Obstacles) -> Vector2:
+	for one in vehicles:
+		var box: Box = one.box
+		# On the road it's a hit, not a nudge. See hit_by().
+		if spot.y < Plot.ROAD_EDGE and one.speed >= Rescue.HURTS_FROM:
+			continue
+		if one.speed > 0.0:
+			var ahead: float = one.speed * NUDGES_AHEAD
+			var all := Box.of(box.middle + Vector2.from_angle(box.angle) * ahead / 2.0, box.half * 2.0 + Vector2(ahead, 0.0), box.angle)
+			if all.far_from(spot) < ELBOW:
+				var aside := spot + Vector2.DOWN * NUDGE_SPEED * seconds
+				if is_free(aside, blocked):
+					spot = aside
+		var near := box.nearest(spot)
+		var far := spot.distance_to(near)
+		if far >= ELBOW:
+			continue
+		if box.far_from(was) >= ELBOW - CLOSE * 2.0 and far > 0.0:
+			# Along the side of it.
+			var out := near + (spot - near) / far * ELBOW
+			spot = out if is_free(out, blocked) and box.far_from(out) >= ELBOW - CLOSE else was
+		elif one.speed <= 0.0:
+			# It stopped on them, or they came in beside it.
+			spot = spot + Vector2.DOWN * NUDGE_SPEED * seconds
+	return spot
+
+
+# Whichever of Highway's vehicles just ran into someone out on the road, or 0.
+static func hit_by(spot: Vector2, vehicles: Array) -> int:
+	if spot.y >= Plot.ROAD_EDGE:
+		return 0
+	for one in vehicles:
+		if one.speed >= Rescue.HURTS_FROM and one.box.far_from(spot) < ELBOW:
+			return one.id
+	return 0
+
+
+static func is_free(spot: Vector2, blocked: Obstacles) -> bool:
+	return _is_free_of_tiles(spot, blocked) and not blocked.boxes.values().any(func(box): return box.far_from(spot) < ELBOW - CLOSE)
+
+
+static func _is_free_of_tiles(spot: Vector2, blocked: Obstacles) -> bool:
 	var reach := ELBOW - CLOSE
 	for corner in [Vector2(-reach, -reach), Vector2(reach, -reach), Vector2(-reach, reach), Vector2(reach, reach)]:
 		var cell := Vector2i((spot + corner).floor())
-		if blocked.has(cell) or not Plot.can_walk_on(cell):
+		if blocked.cells.has(cell) or not Plot.can_wander_to(cell):
 			return false
-	return true
+	return _walls_at(spot, blocked).is_empty()
 
 
-# The nearest place to stand, for anyone something landed on.
-static func way_out(spot: Vector2, blocked: Dictionary) -> Vector2:
+# The nearest place to stand, for anyone something landed on, on this side of any wall if there is one.
+static func way_out(spot: Vector2, blocked: Obstacles) -> Vector2:
 	if is_free(spot, blocked):
 		return spot
 	var home := Vector2i(spot.floor())
-	for far in range(1, 12):
-		var free := Plot.cells(Rect2i(home, Vector2i.ONE).grow(far)).map(func(cell): return Vector2(cell) + Vector2.ONE * 0.5).filter(
-			func(there): return is_free(there, blocked))
-		if not free.is_empty():
-			return free.reduce(func(best, there): return there if there.distance_to(spot) < best.distance_to(spot) else best)
+	var furthest := 12
+	for walls in [blocked.edges, {}]:
+		for far in range(1, furthest):
+			var free := Plot.cells(Rect2i(home, Vector2i.ONE).grow(far)).map(func(cell): return Vector2(cell) + Vector2.ONE * 0.5).filter(
+				func(there): return Plot.can_walk_on(Vector2i(there.floor())) and is_free(there, blocked) and Edges.is_clear(spot, there, walls))
+			if not free.is_empty():
+				return free.reduce(func(best, there): return there if there.distance_to(spot) < best.distance_to(spot) else best)
 	return Plot.START

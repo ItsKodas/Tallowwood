@@ -30,15 +30,22 @@ const SAVE_AGAIN_SECONDS := 10.0
 const STRUGGLING_SECONDS := 3.0
 const MOST_CHANGES_AT_ONCE := 100
 # Goes up whenever an older save can't be read any more.
-const SAVE_FORMAT := 1
+# 2 has buildings in it. Both open here, but a game from before buildings must never open a 2.
+const SAVE_FORMAT := 2
+const OPENS := [1, 2]
+# Everything anyone can be seen holding.
+static var _IN_HAND: Array = Things.ITEMS.keys() + [Things.HAMMER]
 # The last few mornings of each land are kept here too, in case an evening goes wrong.
 const EARLIER := "earlier/"
+const UNOPENED := "_unopened_"
+# In there: mornings from before buildings, where a game from back then won't find them.
+const OLDER := "older/"
 const MORNINGS_KEPT := 3
 const SAVE_START := "land_"
 const SAVE_END := ".save"
 const FACING_CAMERA := -PI / 4.0
 
-const CANT_REACH := "Can't reach them."
+const CANT_REACH := "Can't reach the host."
 const OLD_VERSION := "You've got an older version. Ask for the new zip."
 const FULL := "There's no room. Ten is the most."
 const SAME_PC := "This PC is already hosting."
@@ -63,6 +70,8 @@ var folder := "user://"
 var version: String = ProjectSettings.get_setting("application/config/version")
 # For tests only.
 var test_speed := 1.0
+# While I'm in the menu. Time only stops if nobody else could be here.
+var wants_pause := false
 
 var _link: Link = null
 var _my_look := {}
@@ -122,6 +131,8 @@ func my_bar() -> Array:
 # needs no connection at all.
 func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 	leave()
+	if not keep_unopened(save):
+		return ERR_FILE_CANT_WRITE
 	var link := _new_link()
 	var error := link.host(port) if is_open else OK
 	if error != OK:
@@ -136,6 +147,8 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 		_tokens = save.tokens
 		_places = save.places
 		_save_path = save.path
+		if save.get("format", SAVE_FORMAT) < SAVE_FORMAT:
+			_put_mornings_away()
 		for name in world.state.people:
 			world.go_away(name)
 	state = world.state
@@ -150,6 +163,10 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 # For the host. Lets others join from now on.
 func open_up() -> Error:
 	return OK if _link.is_open() else _link.host(_port)
+
+
+func is_paused() -> bool:
+	return wants_pause and is_host() and not is_open()
 
 
 func is_open() -> bool:
@@ -222,13 +239,17 @@ func leave() -> void:
 		list.clear()
 
 
-func ask(action: String, args := {}) -> void:
+# False if it couldn't be asked at all, so no answer will come.
+func ask(action: String, args := {}) -> bool:
 	if not is_in():
-		return
+		return false
 	if is_host():
 		answered.emit(action, world.request(me, action, args))
 	elif Messages.fits("request", {"action": action, "args": args}):
 		_link.send([Link.HOST], "request", {"action": action, "args": args})
+	else:
+		return false
+	return true
 
 
 # Where I stand, what's in my hand, and what I'm busy with. Only the latest is sent.
@@ -262,7 +283,8 @@ func _step_host(seconds: float) -> void:
 	var link := _link
 	_drop_strangers(seconds)
 	var day: int = state.day
-	world.tick(seconds * test_speed)
+	if not is_paused():
+		world.tick(seconds * test_speed)
 	_tell_changes()
 	if _link != link:
 		return
@@ -301,7 +323,7 @@ func _places_here() -> PackedFloat32Array:
 	for player in _peer_of:
 		var place: Dictionary = _places[player]
 		out.append_array([
-			state.people.keys().find(player), place.position.x, place.position.y, place.facing, Things.ITEMS.keys().find(place.held), Messages.WORK.find(place.work),
+			state.people.keys().find(player), place.position.x, place.position.y, place.facing, _IN_HAND.find(place.held), Messages.WORK.find(place.work),
 		])
 	return out
 
@@ -316,7 +338,7 @@ static func places_from(numbers: PackedFloat32Array, people: Array) -> Dictionar
 		var held := int(numbers[at + 4])
 		out[people[who]] = {
 			"position": Vector2(numbers[at + 1], numbers[at + 2]), "facing": numbers[at + 3],
-			"held": "" if held < 0 else Things.ITEMS.keys()[held], "work": Messages.WORK[int(numbers[at + 5])],
+			"held": "" if held < 0 else _IN_HAND[held], "work": Messages.WORK[int(numbers[at + 5])],
 		}
 	return out
 
@@ -325,18 +347,44 @@ static func places_from(numbers: PackedFloat32Array, people: Array) -> Dictionar
 func _let_in(peer: int, token: String, look: Dictionary) -> String:
 	var before: Variant = _tokens.find_key(token)
 	var player: String = Looks.unused_name(look.name, state.people.keys()) if before == null else before
+	# Whoever comes back is who they were here, whatever they've made somewhere else since.
+	var is_back: bool = state.people.has(player)
+	if is_back:
+		look = Looks.clean(state.people[player].look)
 	if _peer_of.has(player):
 		_link.cut(_peer_of[player])
-	var colors := people_here().filter(func(name): return name != player).map(func(name): return state.people[name].look.color)
-	look.merge({"name": player, "color": Looks.free_color(look.color, colors)}, true)
+	# Their own color, even if somebody here has taken it since and they're going without it for now.
+	var own: String = state.people[player].get("own_color", look.color) if is_back else look.color
+	look.merge({"name": player, "color": _free_color(player, own, is_back)}, true)
 	_tokens[player] = token
 	_peer_of[player] = peer
 	if not _places.has(player):
 		_places[player] = {"position": Plot.START_SPOTS[(_tokens.size() - 1) % Plot.START_SPOTS.size()], "facing": FACING_CAMERA}
+	# Nobody comes back in the middle of the road.
+	if _places[player].position.y < Plot.ROAD_EDGE:
+		_places[player].position.y = Rescue.LANDS
 	_places[player].merge({"held": "", "work": "", "position": Walking.way_out(_places[player].position, Plot.blocked(state))}, true)
 	world.arrive(player, look)
+	world.set_person(player, {"own_color": own if is_back else look.color})
 	world.stand(player, _places[player].position)
 	return player
+
+
+# Someone new leaves the colors of everyone who's ever been here alone, for when they're back, until that's all of them.
+func _free_color(player: String, wanted: String, is_back: bool) -> String:
+	var others: Array = state.people.keys().filter(func(name): return name != player)
+	var here := people_here()
+	var color_of := func(name): return state.people[name].look.color
+	var own_of := func(name): return state.people[name].get("own_color", state.people[name].look.color)
+	var taken: Array = others.filter(func(name): return name in here).map(color_of)
+	if not is_back:
+		var kept: Array = taken + others.map(own_of)
+		var color := Looks.free_color(wanted, kept)
+		if not color in kept:
+			return color
+	# Nobody's, if there is one, before one that's only free while whoever it belongs to is away.
+	var spare := Looks.free_color(wanted, taken + others.map(own_of))
+	return wanted if not wanted in taken else spare if not spare in taken else Looks.free_color(wanted, taken)
 
 
 func _meet(peer: int, hello: Dictionary) -> void:
@@ -415,6 +463,9 @@ func _drop_strangers(seconds: float) -> void:
 # Saving.
 
 func save() -> void:
+	# A host always has a path. Without one, it'd be written beside the game as ".new".
+	if _save_path == "":
+		return
 	var what := world.saved()
 	what.merge({
 		"format": SAVE_FORMAT, "saved_at": Time.get_unix_time_from_system(), "tokens": _tokens.duplicate(), "places": _places.duplicate(true),
@@ -436,15 +487,43 @@ func _keep_morning() -> void:
 	DirAccess.remove_absolute(folder + EARLIER + start + "%d" % (state.day - MORNINGS_KEPT) + SAVE_END)
 
 
+# An older game that can't open this save would carry on from one of its earlier mornings, without any of the buildings.
+func _put_mornings_away() -> void:
+	DirAccess.make_dir_recursive_absolute(folder + EARLIER + OLDER)
+	for file in _mornings(_save_path.get_file(), EARLIER):
+		DirAccess.rename_absolute(folder + EARLIER + file, folder + EARLIER + OLDER + file)
+
+
+func _mornings(name: String, inside: String) -> Array:
+	var files := Array(DirAccess.get_files_at(folder + inside)) if DirAccess.dir_exists_absolute(folder + inside) else []
+	return files.filter(func(file): return file.begins_with(name.trim_suffix(SAVE_END) + "_day_"))
+
+
 # The latest morning kept of this save that can still be opened, or {}.
 func _earlier(name: String) -> Dictionary:
 	var best := {}
-	for file in DirAccess.get_files_at(folder + EARLIER) if DirAccess.dir_exists_absolute(folder + EARLIER) else PackedStringArray():
-		if file.begins_with(name.trim_suffix(SAVE_END) + "_day_"):
-			var found := Saves.read(folder + EARLIER + file)
+	for inside in [EARLIER, EARLIER + OLDER]:
+		for file in _mornings(name, inside):
+			var found := Saves.read(folder + inside + file)
 			if _is_usable(found) and found.saved_at > best.get("saved_at", 0.0):
 				best = found
 	return best
+
+
+# Going on from an earlier morning writes over the save that couldn't be opened. It might be from a newer version, or someone might
+# still mend it, so there's a copy.
+# False if there couldn't be, and then nothing may write over it. Only the first time does anything.
+func keep_unopened(save: Dictionary) -> bool:
+	if save.get("is_earlier", false) and FileAccess.file_exists(save.path):
+		DirAccess.make_dir_recursive_absolute(folder + EARLIER)
+		if not DirAccess.dir_exists_absolute(folder + EARLIER):
+			return false
+		var to: String = folder + EARLIER + save.path.get_file().trim_suffix(SAVE_END) + UNOPENED + "%d" % Time.get_unix_time_from_system() + SAVE_END
+		# A full disk can cut it short without saying so.
+		if DirAccess.copy_absolute(save.path, to) != OK or FileAccess.get_md5(to) != FileAccess.get_md5(save.path):
+			return false
+		save.is_earlier = false
+	return true
 
 
 # Everything that can be carried on, the latest first. Each is what host() takes.
@@ -459,25 +538,85 @@ func saves() -> Array[Dictionary]:
 		if not name.ends_with(SAVE_END):
 			continue
 		var found := Saves.read(folder + name)
-		if not _is_usable(found):
+		var is_earlier := not _is_usable(found)
+		if is_earlier:
 			found = _earlier(name)
 		if not found.is_empty():
-			out.append(found.merged({"path": folder + name}))
+			out.append(found.merged({"path": folder + name, "is_earlier": is_earlier}))
 		else:
 			skipped += 1
 	out.sort_custom(func(a, b): return a.saved_at > b.saved_at)
 	return out
 
 
+# What I look like in a save, or {} if this PC has never played it.
+func look_in(save: Dictionary) -> Dictionary:
+	var name: Variant = save.get("tokens", {}).find_key(Saves.token(folder))
+	var look: Variant = save.state.people.get(name, {}).get("look") if name != null else null
+	return Looks.clean(look) if look is Dictionary else {}
+
+
+# What a save is called is what the place is called. "" if nobody's named it yet.
+static func name_of(save: Dictionary) -> String:
+	return Looks.tidy(save.state.get("place_name"), Homestead.PLACE_LETTERS)
+
+
+# Nothing else about it changes, not even when it was saved. False if it couldn't be kept.
+func rename_save(save: Dictionary, typed: String) -> bool:
+	var name := Looks.tidy(typed, Homestead.PLACE_LETTERS)
+	if name == "" or save.path == _save_path:
+		return false
+	var renamed := save.duplicate(true)
+	renamed.erase("path")
+	renamed.erase("is_earlier")
+	if not keep_unopened(save):
+		return false
+	renamed.state.place_name = name
+	return Saves.write(save.path, renamed) == OK
+
+
+# All of it, with every morning kept, so there's no getting it back. False if some of it is still there.
+func delete_save(save: Dictionary) -> bool:
+	if save.path == _save_path:
+		return false
+	var name: String = save.path.get_file()
+	# The mornings first. If one's stuck, the save's still there to try again.
+	var files := _mornings(name, EARLIER).map(func(file): return EARLIER + file) + _mornings(name, EARLIER + OLDER).map(func(file): return EARLIER + OLDER + file)
+	for file in DirAccess.get_files_at(folder + EARLIER) if DirAccess.dir_exists_absolute(folder + EARLIER) else PackedStringArray():
+		if file.begins_with(name.trim_suffix(SAVE_END) + UNOPENED):
+			files.append(EARLIER + file)
+	for file in files + [name + Saves.NEW, name]:
+		if FileAccess.file_exists(folder + file) and DirAccess.remove_absolute(folder + file) != OK:
+			return false
+	return true
+
+
+# For the host. False if that's no name at all.
+func name_place(typed: String) -> bool:
+	var name := Looks.tidy(typed, Homestead.PLACE_LETTERS)
+	if name == "" or not is_host():
+		return false
+	world.change({"do": "called", "name": name})
+	save()
+	return true
+
+
 # Checked before any of it is used, so a broken save is never offered.
 static func _is_usable(found: Dictionary) -> bool:
 	var types := {"format": TYPE_INT, "saved_at": TYPE_FLOAT, "state": TYPE_DICTIONARY, "today": TYPE_DICTIONARY, "tokens": TYPE_DICTIONARY, "places": TYPE_DICTIONARY}
-	if not types.keys().all(func(field): return typeof(found.get(field)) == types[field]) or found.format != SAVE_FORMAT:
+	if not types.keys().all(func(field): return typeof(found.get(field)) == types[field]) or not found.format in OPENS:
 		return false
 	var land: Dictionary = found.state
+	var keeps: Variant = land.get("keeps", {})
+	if not keeps is Dictionary or not keeps.keys().all(func(item): return item in Things.GOODS and keeps[item] is int):
+		return false
+	if not ["builds", "people"].all(func(field): return land.get(field) is Dictionary and land[field].values().all(func(one): return one is Dictionary)):
+		return false
+	if not Carpentry.is_sound(land):
+		return false
 	return (found.today.has_all(["sold", "gathered"]) and land.has_all(["number", "day", "hour", "money", "wild", "dents", "builds", "next_id", "people", "report"])
 		and land.wild.values().all(func(what): return Things.WILD.has(what)) and land.builds.values().all(func(build): return Things.BUILDS.has(build.what))
-		and land.people.values().all(func(person): return _are_goods(person.bar)) and land.builds.values().all(func(build): return _are_goods(build.get("slots", [])))
+		and land.people.values().all(func(person): return _are_goods(person.bar) and _are_goods(person.get("pack") if person.get("pack") is Array else [])) and land.builds.values().all(func(build): return _are_goods(build.get("slots", [])) and build.get("is_private", false) is bool)
 		and found.places.has_all(land.people.keys()) and found.tokens.has_all(land.people.keys()))
 
 
@@ -489,6 +628,8 @@ static func _are_goods(slots: Array) -> bool:
 
 func _step_player(seconds: float) -> void:
 	_quiet += minf(seconds, Link.LONGEST_QUIET_STEP)
+	if is_in():
+		Making.run_down(state, seconds)
 	if me == "":
 		_join_seconds_left -= seconds
 		if _join_seconds_left <= 0.0:
@@ -561,8 +702,8 @@ func _hear_player(peer: int, kind: String, body: Dictionary) -> void:
 			if not body.position.is_finite() or not is_finite(body.facing):
 				return
 			var place := {
-				"position": body.position.clamp(Vector2(0.0, -Plot.VERGE), Vector2(Plot.SIZE)), "facing": wrapf(body.facing, -PI, PI),
-				"held": body.held if Things.ITEMS.has(body.held) else "", "work": body.work if body.work in Messages.WORK else "",
+				"position": body.position.clamp(Vector2(0.0, -Plot.WANDERS), Vector2(Plot.SIZE)), "facing": wrapf(body.facing, -PI, PI),
+				"held": body.held if body.held in _IN_HAND else "", "work": body.work if body.work in Messages.WORK else "",
 			}
 			_places[player] = place
 			world.stand(player, place.position)

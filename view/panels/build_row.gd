@@ -9,6 +9,9 @@ const ABOUT := Brush.WORDS - 2
 const GROUND := Color("6d7c50")
 const CANT := Color(1.0, 1.0, 1.0, 0.5)
 
+# With a smaller picture, for when the window's too short for the longest list.
+static var is_small := false
+
 var _what: String
 var _shot: Texture2D
 var _has: Callable
@@ -23,8 +26,9 @@ func _init(what: String, shot: Texture2D, has: Callable, on_press: Callable) -> 
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for changed in [mouse_entered, mouse_exited, resized]:
+	for changed in [mouse_entered, mouse_exited]:
 		changed.connect(queue_redraw)
+	resized.connect(_fit)
 	pressed.connect(on_press)
 	refresh()
 
@@ -35,19 +39,34 @@ func _ready() -> void:
 
 
 func _fit() -> void:
-	custom_minimum_size.y = BuildShot.CELLS.y * _shot_scale() + PAD * 2.0
+	custom_minimum_size.y = maxf(BuildShot.CELLS.y * _shot_scale() + PAD * 2.0, ceilf(_words_end() + PAD))
 	queue_redraw()
 
 
+# Where the words about it start, and where they end. They're never cut off: the row grows instead.
+func _about_at() -> Vector2:
+	return Vector2(BuildShot.CELLS.x * _shot_scale() + PAD * 3.0, PAD + 4.0 + Brush.words_size(_kind().name, -1.0, Brush.WORDS + 2).y)
+
+
+func _words_end() -> float:
+	var at := _about_at()
+	return at.y if size.x < at.x * 1.5 else at.y + Brush.words_size(_kind().about, size.x - at.x - PAD, ABOUT).y
+
+
+# Anyone can draw a piece of a building, whatever it takes to put up.
 func refresh() -> void:
-	var cost: Dictionary = Things.BUILDS[_what].cost
-	_can = cost.keys().all(func(item): return _has.call(item) >= cost[item])
+	var cost: Dictionary = _kind().cost
+	_can = Things.PIECES.has(_what) or cost.keys().all(func(item): return _has.call(item) >= cost[item])
 	queue_redraw()
+
+
+func _kind() -> Dictionary:
+	return Things.PIECES[_what] if Things.PIECES.has(_what) else Things.BUILDS[_what]
 
 
 # Two thirds of a chunky pixel would blur, so whole screen pixels it is.
 func _shot_scale() -> float:
-	return maxf(roundf(Pixels.of(self) * Brush.screen_scale() * 0.67), 1.0) / Brush.screen_scale()
+	return maxf(roundf(Pixels.of(self) * Brush.screen_scale() * 0.67) - (1.0 if is_small else 0.0), 1.0) / Brush.screen_scale()
 
 
 func _draw() -> void:
@@ -58,9 +77,9 @@ func _draw() -> void:
 	brush.box(tile, GROUND if _can else GROUND.darkened(0.4), GROUND.darkened(0.25))
 	draw_texture_rect(_shot, Rect2(Brush.snapped_on(self, tile.position), tile.size), false, Color.WHITE if _can else CANT)
 	var x := tile.end.x + PAD * 2.0
-	var kind: Dictionary = Things.BUILDS[_what]
+	var kind := _kind()
 	Brush.write(self, kind.name, Vector2(x, PAD + 2.0 + Brush.line_up(Brush.WORDS + 2)), Brush.LIGHT if _can else Chunky.FAINT, Brush.WORDS + 2)
-	var below := PAD + 4.0 + Brush.words_size(kind.name, -1.0, Brush.WORDS + 2).y
+	var below := _about_at().y
 	Brush.write(self, kind.about, Vector2(x, below + Brush.line_up(ABOUT)), Chunky.FAINT, ABOUT, size.x - x - PAD)
 	_draw_cost(kind.cost, each)
 
