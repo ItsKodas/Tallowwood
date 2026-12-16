@@ -3,7 +3,7 @@ extends RefCounted
 
 # What grows, and the rocks: a few shapes of each, and which one stands in which cell.
 
-const VARIANTS := 3
+const VARIANTS := WildBody.VARIANTS
 const TRUNK := Color("ddcfba")
 # Two browns, for what's still peeling off a gum.
 const OLD_BARK := [Color("8e5634"), Color("a8734c")]
@@ -30,13 +30,9 @@ static func mesh(what: String, variant: int) -> Mesh:
 
 # {variant, transform} for whatever stands in this cell. The same on every PC.
 static func standing(cell: Vector2i, what: String) -> Dictionary:
-	var luck := RandomNumberGenerator.new()
-	luck.seed = hash(cell)
-	var loose := 0.1 if Things.WILD.get(what, {}).get("is_solid", true) else 0.22
-	var size := luck.randf_range(0.88, 1.14)
-	var turn := luck.randf() * TAU
-	var foot := Vector3(cell.x + 0.5 + luck.randf_range(-loose, loose), 0.0, cell.y + 0.5 + luck.randf_range(-loose, loose))
-	return {"variant": luck.randi() % VARIANTS, "transform": Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), foot)}
+	var placed := WildBody.placed(cell, what)
+	var foot := Vector3(placed.foot.x, 0.0, placed.foot.y)
+	return {"variant": placed.variant, "transform": Transform3D(Basis(Vector3.UP, placed.turn).scaled(Vector3.ONE * placed.size), foot)}
 
 
 static func _make(what: String, variant: int) -> Mesh:

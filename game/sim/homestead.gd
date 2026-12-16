@@ -19,6 +19,8 @@ const USES_INDOORS_WITHIN := 30.0
 const BESIDE := 6.0
 # Someone indoors can still use what's this close, through the walls, like before there were buildings.
 const PEOPLE_REACH := 8.0
+# Holding F at storage carries on to the rest of the storage this close, as long as no wall's in the way.
+const NEAR_STORAGE := 8.0
 const SELLS_WITHIN := 10.0
 const MOST_GOODS := 3
 const MOST_KEPT := 999
@@ -536,6 +538,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return _store_all(name, args.id, false) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"store_matching":
 			return _store_all(name, args.id, true) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"store_matching_near":
+			return _store_all(name, args.id, true, true) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"paint":
 			return _paint(name, args.id, args.sells) if _are(args, {"id": TYPE_INT, "sells": TYPE_ARRAY}) else NONSENSE
 		"rest_board":
@@ -1273,8 +1277,8 @@ func _drop(name: String, cell: Vector2i, slot: int, many: int) -> String:
 
 
 # Everything that goes in, or only the kinds that are in there already.
-func _store_all(name: String, id: int, only_matching: bool) -> String:
-	var why := _why_not_storage(name, id)
+func _store_all(name: String, id: int, only_matching: bool, from_near := false) -> String:
+	var why := _why_not_near_storage(name, id) if from_near else _why_not_storage(name, id)
 	if why != "":
 		return why
 	var build: Dictionary = state.builds[id]
@@ -1283,7 +1287,7 @@ func _store_all(name: String, id: int, only_matching: bool) -> String:
 	var found := false
 	var moved := 0
 	for bar in [carry.bar, carry.pack]:
-		var goes_in := range(bar.size()).filter(func(i): return bar[i] != null and not stays_on_you(bar[i].item) and takes(build.what, bar[i].item) and (not only_matching or Things.is_stockpile(build.what) or Bag.count(build.slots, bar[i].item) > 0))
+		var goes_in := range(bar.size()).filter(func(i): return bar[i] != null and puts_in(build, bar[i].item, only_matching))
 		found = found or not goes_in.is_empty()
 		for i in goes_in:
 			moved += Bag.pour(bar, i, slots, bar[i].count)
@@ -1294,6 +1298,34 @@ func _store_all(name: String, id: int, only_matching: bool) -> String:
 	set_build(id, {"slots": slots})
 	set_carried(name, carry)
 	return ""
+
+
+# Whether this goes in, putting everything in or only what it already has. A stockpile takes all of its own kind.
+static func puts_in(build: Dictionary, item: String, only_matching: bool) -> bool:
+	return not stays_on_you(item) and takes(build.what, item) and (not only_matching or Things.is_stockpile(build.what) or Bag.count(build.slots, item) > 0)
+
+
+# What putting in what matches would leave someone carrying, or {} if none of it would go in.
+static func after_putting_in(carry: Dictionary, build: Dictionary) -> Dictionary:
+	var out := Carry.copy(carry)
+	var slots: Array = build.slots.duplicate(true)
+	var moved := 0
+	for bar in [out.bar, out.pack]:
+		for i in bar.size():
+			if bar[i] != null and puts_in(build, bar[i].item, true):
+				moved += Bag.pour(bar, i, slots, bar[i].count)
+	return out if moved > 0 else {}
+
+
+# Storage that holding F can carry on to from here: finished, not a pallet or a pile, close, and not through a wall.
+static func is_near_storage(spot: Vector2, build: Dictionary, around: Obstacles, slack := 0.0) -> bool:
+	return build.has("slots") and build.get("left", 0) <= 0 and not Things.is_loose(build.what) and Plot.far_from(spot, Plot.area(build)) <= NEAR_STORAGE + slack and is_clear_to_build(spot, build, around)
+
+
+func _why_not_near_storage(name: String, id: int) -> String:
+	if not state.builds.has(id) or not state.builds[id].has("slots") or state.builds[id].left > 0:
+		return GONE
+	return "" if is_near_storage(_spots[name], state.builds[id], in_the_way(), REACH_SLACK) else TOO_FAR
 
 
 # What "Put everything in" and the overnight tidy-up leave with someone: what they're working with, and backpacks.
@@ -1668,6 +1700,7 @@ func _look_after_the_absent() -> Array:
 
 func _grow_overnight() -> void:
 	var taken := in_the_way().cells.duplicate()
+	taken.merge(in_the_way().grown)
 	for floor in state.floors:
 		for cell in Plot.cells(Rect2i(floor, Vector2i.ONE).grow(1)):
 			taken[cell] = true

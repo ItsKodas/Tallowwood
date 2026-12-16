@@ -5,6 +5,16 @@ version, and the title screen says which one you've got.
 
 ## 0.4.2 (not out yet)
 
+- Keep holding F after putting things in storage and the ring moves on to the next storage within 8 tiles that takes
+  some of what you're carrying, then the next, until nothing nearby matches. It skips storage with nothing that matches,
+  and doesn't reach through walls. Let go to stop.
+- Discord only shows the real game. A copy started for testing, on the same PC, no longer shows you as playing solo
+  while you're really on the title screen.
+- You only bump into what you can see now. Trees stop you at the trunk, stumps and rocks at their stones, and a fallen
+  log along its length, so you can wander through most of the forest, even overgrown. Bushes don't stop you, but you
+  push through them at half speed. Walk into anything round and you slide past it, and clipping the corner of a
+  building nudges you round it. Walls, buildings and vehicles are as solid as before, and travellers still keep to the
+  open ground.
 - Your land is four times as big: twice as long beside the road and twice as deep, 88 by 68 tiles. You start in the
   middle of it by the road. Older saves grow too: what you've built stays in the middle, with fresh bush all round it.
   A save opened here can't go back to 0.4.1. The phone's Parking map shows the stretch of road where you are, and the
