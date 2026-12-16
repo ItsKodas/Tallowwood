@@ -260,6 +260,12 @@ The best shelves mix the two. Plain shirts come in on a truck, then your printer
 
 **Shared parts keep this possible.** Every shop uses the same shelves, stock, ordering and tills. Each new one still needs its own models, customers and a reason to exist.
 
+### Tallowwood, the town
+
+*Added 16 December 2026. The detail is in [the town design](superpowers/specs/2026-12-16-town-design.md).*
+
+A made-up old country town up the road, for **a break from the stop and finding things you can't order**. Ring a taxi on the phone, friends hop in, and you walk a main street of verandahs and shop windows. The phone's Ray's, Col's and Dot's have real shops there, alongside a sign writer and a second-hand shop with one-off finds. Small things come home in your backpack, and big things come on the next morning's truck. Town things look different but count the same as things you make. Everything you need stays orderable on the phone, and everyone is home before dusk.
+
 ### The hotbox
 
 The glass warmer on the servo counter, full of pies, sausage rolls, dim sims, battered savs, potato scallops and chips. It's a small thing with a lot going on:
@@ -333,6 +339,8 @@ Every step works in co-op.
 | **7. The Garage and the Paddock** | Large | Proper repairs, where you work out what's wrong, and a small paddock with one cow. *New trades: Mechanic, Cow Cocky* | Shops make each other better | The older shops get abandoned |
 | **8. The Pub** | Large | The restaurant: an old country pub with a bistro and a bar. Customers order; you prep, cook and serve. Anyone who drinks stays the night, in four simple rooms out the back. Pokies, trivia and a stage. *The herd grows* | The whole crew working as one | One person is doing all the work |
 | **9. One Good Year** | Very large | All four seasons, the Highway's Cut, the motorway rival and the Anniversary, when your regulars all come back. After that you keep playing. *New branch: crossing seeds over the seasons* | The first year feels complete | – |
+
+**Added 16 December 2026:** two steps the owner asked for, in this order. **Livelier people:** townsfolk and drivers who each walk differently, with more body types, hair, faces and clothes. Then **Tallowwood, the town** (Large, about the size of the Café). See [the town design](superpowers/specs/2026-12-16-town-design.md).
 
 Nearly every step from 4 onwards adds a trade or branch, so the depth grows along with the shops. The top level of each trade comes after the first year.
 
