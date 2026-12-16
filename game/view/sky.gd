@@ -130,10 +130,10 @@ static func fill_for(by: Dictionary, brightness := 0.5) -> float:
 
 
 # The same light under rain and cloud: a weaker sun, a duller sky, and both greyer. The lamps go by the hour. Once it's dark
-# the sky is no duller for rain, or a wet night would be darker than a dry one.
+# the moon and the sky are no duller for rain, or a wet night would be darker than a dry one.
 static func dim(by: Dictionary, wet_by: float) -> Dictionary:
 	var out := by.duplicate()
-	out.sun_energy = by.sun_energy * (1.0 - WET_SUN * wet_by)
+	out.sun_energy = by.sun_energy * (1.0 - WET_SUN * wet_by * (1.0 - by.dark))
 	out.ambient_energy = by.ambient_energy * (1.0 - WET_SKY * wet_by * (1.0 - by.dark))
 	out.sun = (by.sun as Color).lerp(WET_GREY, WET_GREYS * wet_by)
 	out.ambient = (by.ambient as Color).lerp(WET_GREY, WET_GREYS * wet_by)

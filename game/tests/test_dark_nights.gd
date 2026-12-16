@@ -18,8 +18,30 @@ func test_day_is_not_dark(t):
 
 
 func test_it_gets_dark_gradually(t):
+	t.eq(DayLight.at(18.6).dark, 0.0, "still light at dusk, 18.6")
 	var dark: float = DayLight.at(19.3).dark
 	t.ok(dark > 0.0 and dark < 1.0, "part dark at 19.3: %f" % dark)
+	t.near(DayLight.at(19.6).dark, 0.5, "half dark at 19.6")
+	var later: float = DayLight.at(20.0).dark
+	t.ok(later > 0.5 and later < 1.0, "darker still at 8 pm: %f" % later)
+	t.eq(DayLight.at(21.0).dark, 1.0, "fully dark by 9 pm")
+
+
+# The 9 pm key only moves dark. Everything else is on the line from 19.6 to 22.0, as it was before the key.
+func test_nine_pm_is_on_the_line(t):
+	var before: Dictionary = DayLight.KEYS.filter(func(key): return key.hour == 19.6)[0]
+	var after: Dictionary = DayLight.KEYS.filter(func(key): return key.hour == 22.0)[0]
+	var nine := DayLight.at(21.0)
+	var share := (21.0 - 19.6) / (22.0 - 19.6)
+	for name in nine:
+		if name in ["hour", "dark"]:
+			continue
+		var want = lerp(before[name], after[name], share)
+		if want is Color:
+			for part in 3:
+				t.ok(absf(nine[name][part] - want[part]) < 0.001, "%s at 9 pm: %s, the line gives %s" % [name, nine[name], want])
+		else:
+			t.ok(absf(nine[name] - want) < 0.001, "%s at 9 pm: %s, the line gives %s" % [name, nine[name], want])
 
 
 func test_night_brightness_keeps_it_night(t):
@@ -39,6 +61,28 @@ func test_storms_light_lamps_but_dont_darken(t):
 	t.ok(sky.lamps() >= SkyLight.STORM_LAMPS, "lamps come on in a storm")
 	t.eq(sky.dark(), 0.0, "but it isn't dark")
 	sky.free()
+
+
+# What the night takes, added to what's left, is the sky's light as it was before nights got dark: what a room had then.
+# Worked out here from the constants and the engine's own lights, not with SkyLight's sums.
+func test_what_night_takes_adds_up_to_the_old_light(t):
+	for hour in [20.0, 23.5]:
+		var sky := SkyLight.new()
+		sky.show_hour(hour)
+		sky.step(0.0)
+		var by := DayLight.at(hour)
+		# Before, the sky's light was all there at night, with the moon up and the lamps on.
+		var sky_was: float = by.ambient_energy * SkyLight.SKY_BY_NIGHT
+		var fill_was: float = by.ambient_energy * SkyLight.FILL_SHARE
+		var sky_color: Color = sky._environment.ambient_light_color.srgb_to_linear()
+		var fill_color: Color = sky._fill.light_color.srgb_to_linear()
+		var was: Color = sky_color * sky_was + fill_color * fill_was
+		var now: Color = sky_color * sky._environment.ambient_light_energy + fill_color * sky._fill.light_energy
+		var taken := sky.taken()
+		t.ok(now.r < was.r, "the night takes some at %s" % hour)
+		for part in 3:
+			t.ok(absf(now[part] + taken[part] - was[part]) < 0.001, "at %s, left %s and taken %s make the old %s" % [hour, now, taken, was])
+		sky.free()
 
 
 func test_what_night_takes_is_given_back(t):
@@ -61,6 +105,13 @@ func test_rain_doesnt_darken_the_night_further(t):
 	t.ok(absf(wet - dry) < 0.01, "rainy night %f, clear night %f" % [wet, dry])
 	var day := DayLight.at(12.0)
 	t.ok(SkyLight.ambient_for(SkyLight.dim(day, 1.0)) < SkyLight.ambient_for(SkyLight.dim(day, 0.0)), "by day rain still dims")
+
+
+func test_rain_doesnt_dim_the_moon(t):
+	var night := DayLight.at(23.5)
+	t.near(SkyLight.dim(night, 1.0).sun_energy, SkyLight.dim(night, 0.0).sun_energy, "the moon on a rainy night and a clear one")
+	var day := DayLight.at(12.0)
+	t.ok(SkyLight.dim(day, 1.0).sun_energy < SkyLight.dim(day, 0.0).sun_energy, "by day rain still dims the sun")
 
 
 func test_night_brightness_is_kept(t):
