@@ -32,7 +32,8 @@ func morning(ended: float, been_here: Array) -> void:
 	var state: Dictionary = land.state
 	var day: int = state.day
 	var number: int = state.number
-	var rained := Water.has_rained(number, day, ended)
+	var forced: Variant = Weather.forced_in(state)
+	var rained := Water.has_rained(number, day, ended, forced)
 
 	# The tanks the rain fills.
 	var ids: Array = state.builds.keys()
@@ -48,7 +49,7 @@ func morning(ended: float, been_here: Array) -> void:
 		if build.left > 0 or Water.is_covered(state, Plot.cells_of(build)):
 			continue
 		var since: float = build.done_hour if build.get("done_day", -1) == day and build.has("done_hour") else Weather.DAY_START
-		levels[id] = mini(was + Water.tank_gain(number, day, ended, since), Water.TANK_HOLDS)
+		levels[id] = mini(was + Water.tank_gain(number, day, ended, since, forced), Water.TANK_HOLDS)
 		if levels[id] != was:
 			tanks[id] = levels[id]
 

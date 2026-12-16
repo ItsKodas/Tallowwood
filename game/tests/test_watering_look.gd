@@ -83,6 +83,7 @@ func test_the_can_in_hand_and_on_the_ground(t):
 func test_how_to_play_has_the_can(t):
 	var lines: Array = EscMenu.KEYS.filter(func(row: Array) -> bool: return row[0] == "Shift" and "water a row" in row[1])
 	t.eq(lines.size(), 1, "Shift says it waters a row with the can")
+	t.eq(EscMenu.KEYS.filter(func(row: Array) -> bool: return row[0] == "Click" and "fill the can" in row[1]).size(), 1, "and Click says where to fill it")
 
 
 # Bare land on a clear day, Sam with the can and some water, and tomatoes that want water along y 12 from x 4 to x 22.

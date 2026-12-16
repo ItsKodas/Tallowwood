@@ -215,7 +215,7 @@ func _process(delta: float) -> void:
 		_walk_to_bed(delta)
 		folks.step(delta)
 		_wild.step(delta)
-		_fields.step(state.day, Water.has_rained(state.number, state.day, state.hour), state)
+		_fields.step(state.day, Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state)), state)
 		_weather.step(state, delta, _weather_luck)
 		_sky.wet = maxf(_weather.wet, _weather.cloud)
 		_sky.storm = _weather.storm

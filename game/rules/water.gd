@@ -29,13 +29,22 @@ const NO_TANK := "No tank within 8 tiles."
 const TANK_DRY := "Its tank is dry. Rain or a watering can fills it."
 
 
-# The hours of rain that fell between since and until: {light, heavy}. A storm day's rain is all heavy.
-static func rain_hours(number: int, day: int, until: float, since := Weather.DAY_START) -> Dictionary:
+# The hours of rain that fell between since and until: {light, heavy}. A storm day's rain is all heavy. forced is the
+# weather the host set from the console, from Weather.forced_in: from its hour on, that's what falls instead.
+static func rain_hours(number: int, day: int, until: float, since := Weather.DAY_START, forced: Variant = null) -> Dictionary:
 	var today := Weather.day_of(number, day)
 	var out := {"light": 0.0, "heavy": 0.0}
+	var stop := until
+	if forced is Dictionary:
+		var set_from: float = forced.from
+		stop = minf(until, set_from)
+		var what: String = forced.what
+		var hours := until - maxf(set_from, since)
+		if what != "clear" and hours > 0.0:
+			out["light" if what == "showers" else "heavy"] += hours
 	var spells: Array = today.spells
 	for spell: Dictionary in spells:
-		var hours := minf(spell.to, until) - maxf(spell.from, since)
+		var hours := minf(spell.to, stop) - maxf(spell.from, since)
 		if hours <= 0.0:
 			continue
 		var key := "heavy" if spell.heavy or today.kind == "storm" else "light"
@@ -43,14 +52,14 @@ static func rain_hours(number: int, day: int, until: float, since := Weather.DAY
 	return out
 
 
-static func has_rained(number: int, day: int, until: float) -> bool:
-	var hours := rain_hours(number, day, until)
+static func has_rained(number: int, day: int, until: float, forced: Variant = null) -> bool:
+	var hours := rain_hours(number, day, until, Weather.DAY_START, forced)
 	return hours.light + hours.heavy > 0.0
 
 
 # How many tiles of water the rain has put in a tank.
-static func tank_gain(number: int, day: int, until: float, since := Weather.DAY_START) -> int:
-	var hours := rain_hours(number, day, until, since)
+static func tank_gain(number: int, day: int, until: float, since := Weather.DAY_START, forced: Variant = null) -> int:
+	var hours := rain_hours(number, day, until, since, forced)
 	return roundi(hours.light * LIGHT_FILLS + hours.heavy * HEAVY_FILLS)
 
 

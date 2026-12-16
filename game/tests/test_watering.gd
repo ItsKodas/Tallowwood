@@ -667,3 +667,34 @@ func test_a_row_reaches_five_tiles(t) -> void:
 	var day: int = land.state.day
 	t.eq([land.state.soil[five].watered == day, land.state.soil[six].watered == day], [true, false], "walk to the beds past 5")
 	t.eq(water_on(SAM), 9)
+
+
+# The host can set the weather from the console. What it says is what fell, for the tanks and the garden too.
+func test_forced_weather_waters_and_fills(t) -> void:
+	on_a("clear")
+	var day: int = land.state.day
+	land.state.forced_weather = {"day": day, "what": "rain", "from": 12.0}
+	var forced: Variant = Weather.forced_in(land.state)
+	t.eq(Water.rain_hours(land.state.number, day, 15.0, Weather.DAY_START, forced), {"light": 0.0, "heavy": 3.0}, "heavy rain from noon")
+	t.eq(Water.rain_hours(land.state.number, day, 11.0, Weather.DAY_START, forced), {"light": 0.0, "heavy": 0.0}, "none before it")
+	land.state.forced_weather = {"day": day, "what": "showers", "from": 12.0}
+	t.eq(Water.rain_hours(land.state.number, day, 15.0, Weather.DAY_START, Weather.forced_in(land.state)), {"light": 3.0, "heavy": 0.0}, "showers are light")
+	land.state.forced_weather = {"day": day, "what": "storm", "from": 12.0}
+	crop(TILE)
+	land.state.soil[TILE].dry = 2
+	var low := tank(Vector2i(14, 10), 10)
+	land.end_day()
+	t.eq(land.state.soil[TILE].dry, 0, "the storm watered it")
+	t.eq(water_of(low), 100, "and filled the tank")
+
+
+func test_forced_clear_stops_the_rain(t) -> void:
+	on_a("wet")
+	var day: int = land.state.day
+	land.state.forced_weather = {"day": day, "what": "clear", "from": Weather.DAY_START}
+	t.eq(Water.has_rained(land.state.number, day, 27.0, Weather.forced_in(land.state)), false)
+	crop(TILE)
+	var low := tank(Vector2i(14, 10), 10)
+	land.end_day()
+	t.eq(land.state.soil[TILE].dry, 1, "nothing fell, so it's dry")
+	t.eq(water_of(low), 10, "and the tank's no fuller")
