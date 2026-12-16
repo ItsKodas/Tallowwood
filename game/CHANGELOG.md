@@ -24,6 +24,7 @@ one you've got.
   10. Once your game's open to friends, they can press Join on you in Discord, or you can invite them from a chat, and
   it takes them straight in. Turn it off in the Esc menu.
 - Popups along the bottom go behind an open backpack, crafting, radio or other panel, instead of over it.
+- The morning card names salads, sandwiches, wraps and fruit cups sold at the counter, instead of a blank.
 
 ## 0.4.0 (16 December 2026)
 

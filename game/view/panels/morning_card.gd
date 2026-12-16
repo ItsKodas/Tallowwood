@@ -13,7 +13,7 @@ func _init(report: Dictionary, sore_until := 0.0) -> void:
 	var rows := [Chunky.label("Day %d is done" % report.day, Chunky.TITLE)]
 	for item in report.sold:
 		var line: Dictionary = report.sold[item]
-		rows.append(_line([{"icon": item}, {"words": "%d %s" % [line.many, Things.ITEMS[item].on_sign.to_lower()]}], "$%d" % line.paid))
+		rows.append(_line([{"icon": item}, {"words": sold_words(item, line.many)}], "$%d" % line.paid))
 	# More can come back for what was called off than was spent.
 	var spent: int = report.get("spent", 0)
 	if spent != 0:
@@ -27,6 +27,12 @@ func _init(report: Dictionary, sore_until := 0.0) -> void:
 	go.size_flags_horizontal = Control.SIZE_SHRINK_END
 	rows.append(go)
 	super(rows, 18.0)
+
+
+# Goods by what the sign calls them, and dishes from the counter, which have no sign, by their own name.
+static func sold_words(item: String, many: int) -> String:
+	var about: Dictionary = Things.ITEMS[item]
+	return "%d %s" % [many, about.get("on_sign", about.name).to_lower()]
 
 
 # Whatever else is worth knowing, most useful first.
