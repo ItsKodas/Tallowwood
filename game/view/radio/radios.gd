@@ -143,11 +143,14 @@ static func _make_bus(named: String, high_cut_hz: float, echo: AudioEffect) -> v
 	AudioServer.set_bus_volume_db(bus, RadioDial.BUS_DB)
 
 
-# 1 within LOUDEST_WITHIN tiles, nothing from reach on, and smooth between. Nothing at all with a reach that short.
+# 1 within LOUDEST_WITHIN tiles, nothing from reach on, and falling off gently between, so a radio far off is still
+# heard, muffled, rather than near silent: about 0.44 three-quarters out and 0.1 near the edge. Nothing at all with a
+# reach that short.
 static func loudness(far: float, reach: float) -> float:
 	if reach <= RadioDial.LOUDEST_WITHIN:
 		return 0.0
-	return 1.0 - smoothstep(RadioDial.LOUDEST_WITHIN, reach, far)
+	var out := clampf((far - RadioDial.LOUDEST_WITHIN) / (reach - RadioDial.LOUDEST_WITHIN), 0.0, 1.0)
+	return 1.0 - out * out
 
 
 # How far off a radio sounds: 0 (clear) out to CLEAR_UNTIL of its reach, 1 (all distant) at the edge, smooth between.
