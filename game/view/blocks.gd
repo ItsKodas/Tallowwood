@@ -10,6 +10,8 @@ static var kept := {}
 static var thin := []
 
 const VIVID := 0.62
+# What matte and everything ordinary gets. See block.gdshaderinc.
+const MATTE_LIFT := 0.13
 const PEOPLE_LIFT := 0.24
 const PEOPLE_SUNLIT := 0.2
 const PEOPLE_DEPTH := 1.3
@@ -71,18 +73,23 @@ static func glass(fades := false, is_open := false) -> ShaderMaterial:
 
 # For goods and anything else people carry, so it stands out even with the light behind it.
 static func vivid() -> ShaderMaterial:
-	return keep("vivid", _shaded.bind(preload("res://view/block.gdshader"), VIVID))
+	return keep("vivid", _shaded.bind(preload("res://view/block.gdshader"), VIVID, 1.0))
+
+
+# For the counter, prep table, workbench and fridge, which stay readable at night.
+static func work() -> ShaderMaterial:
+	return keep("work", _shaded.bind(preload("res://view/block.gdshader"), MATTE_LIFT, 1.0))
 
 
 # For people, and for what's in their hands. It looks the same as vivid, but it never goes thin.
 static func person() -> ShaderMaterial:
-	return keep("person", _shaded.bind(preload("res://view/person.gdshader"), VIVID))
+	return keep("person", _shaded.bind(preload("res://view/person.gdshader"), VIVID, 1.0))
 
 
 # The same for skin, hair and clothes, whose colors come out much nearer to how they were picked.
 static func people() -> ShaderMaterial:
 	return keep("people", func():
-		var out := _shaded(preload("res://view/person.gdshader"), PEOPLE_LIFT)
+		var out := _shaded(preload("res://view/person.gdshader"), PEOPLE_LIFT, 1.0)
 		out.set_shader_parameter("depth", PEOPLE_DEPTH)
 		soften(out)
 		return out)
@@ -135,7 +142,7 @@ static func bright() -> StandardMaterial3D:
 
 # How bright every lamp and window is, from 0 to 1.
 static func light_lamps(brightness: float) -> void:
-	for material in [matte(), falling(), falling(true), rising(), rising(true), vivid(), person(), people(), fine(), wild(), wild_fine(), roof(), eaves()] + WildLook.THINS.keys().map(tree):
+	for material in [matte(), falling(), falling(true), rising(), rising(true), vivid(), work(), person(), people(), fine(), wild(), wild_fine(), roof(), eaves()] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("lamps", brightness)
 
 
@@ -149,7 +156,7 @@ static func go_thin(people: Array) -> void:
 	thin = people.duplicate()
 	var hidden := PackedVector4Array(people)
 	hidden.resize(Session.MOST_PLAYERS)
-	for material in [matte(), falling(), falling(true), rising(), rising(true), vivid(), picked(), wild(), roof(), eaves(), glass(), glass(true), glass(true, true)] + WildLook.THINS.keys().map(tree):
+	for material in [matte(), falling(), falling(true), rising(), rising(true), vivid(), work(), picked(), wild(), roof(), eaves(), glass(), glass(true), glass(true, true)] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("hidden", hidden)
 		material.set_shader_parameter("hidden_count", mini(people.size(), Session.MOST_PLAYERS))
 
@@ -157,7 +164,7 @@ static func go_thin(people: Array) -> void:
 # room has a white pixel for every tile of the building I'm in, and shut is how far in I am, from 0 to 1. See cutaway.gdshaderinc.
 # bounce is how much daylight there is all around it.
 static func cut_away(room: Texture2D, shut: float, bounce := Color.BLACK, beams := {}) -> void:
-	for material in [matte(), falling(), rising(), vivid(), fine(), wild(), wild_fine(), roof(), eaves(), glass(), glass(true), Houses.plan_paint()] + WildLook.THINS.keys().map(tree):
+	for material in [matte(), falling(), rising(), vivid(), work(), fine(), wild(), wild_fine(), roof(), eaves(), glass(), glass(true), Houses.plan_paint()] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("room", room)
 		material.set_shader_parameter("shut", shut)
 		material.set_shader_parameter("bounce", Vector3(bounce.r, bounce.g, bounce.b))
@@ -183,10 +190,11 @@ static func keep_plants_out(floors: Texture2D) -> void:
 		material.set_shader_parameter("floors", floors)
 
 
-static func _shaded(shader: Shader, lift := 0.13) -> ShaderMaterial:
+static func _shaded(shader: Shader, lift := MATTE_LIFT, lifts_at_night := 0.0) -> ShaderMaterial:
 	var out := ShaderMaterial.new()
 	out.shader = shader
 	out.set_shader_parameter("lift", lift)
+	out.set_shader_parameter("lifts_at_night", lifts_at_night)
 	return out
 
 

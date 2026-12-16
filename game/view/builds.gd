@@ -12,8 +12,22 @@ const POP_SECONDS := 0.25
 const FIRE_FROM := 17.0
 const FIRE_TO := 7.0
 const ICON_SIZE := 0.56
-# Lamps that can light the ground at once, nearest me first. More than that and the rest only glow.
-const MOST_LIGHTS := 12
+# How far each kind of light reaches, in tiles. A string of lights gives three, which together make a long oval.
+const LANTERN_REACH := 5.5
+const STRING_REACH := 2.6
+const FIRE_REACH := 6.0
+# How high the string lights' bulbs hang.
+const STRING_HIGH := 1.7
+# Their colour and how bright they are, well over 1 because the grass they light is dark at night. More red than
+# green, so a pool reads amber on grass too.
+const LAMP_COLOR := Color(5.0, 2.4, 0.8)
+const FIRE_COLOR := Color(5.6, 2.4, 0.7)
+# The halo round each bulb or flame, and how bright it is before the night closes in, at dusk or in a storm by day.
+const HALO := Color("ff9a40") * 0.45
+const HALO_DUSK := 0.3
+# A fire changes this many times a second, by up to this much either way, and holds between changes.
+const FLICKERS := 4.0
+const FLICKER_BY := 0.08
 const OPEN := {"color": Color("3f7d46"), "edge": Color("f4ecd8"), "rows": [
 	".w..ww..www.w.w",
 	"w.w.w.w.w...www",
@@ -46,6 +60,8 @@ var tucked_in := []
 # Barbecues someone's cooking on.
 var cooking := []
 var _time := 0.0
+# The material every halo shares. See Sparks.glow().
+var _halo: StandardMaterial3D
 # When birds come to a birdbath, and frogs sit out on a pond.
 const BIRDS_FROM := 6.0
 const BIRDS_TO := 10.0
@@ -59,7 +75,8 @@ const THIN_WHOLE := 2.3
 const DIAL_GONE := 0.1
 
 var _builds := {}
-# {id: {node, shape, inside, build, joins, pop, lights}}
+# {id: {node, shape, inside, build, joins, pop, glow, lit}}
+# lit is how bright it is, 0 when it's off or not finished.
 var _drawn := {}
 # Fences and walls by where they stand: {cell: id}.
 var _joined := {}
@@ -122,8 +139,10 @@ func change(id: int) -> void:
 	if before.is_empty() or before.left != build.left:
 		_show_progress(one)
 		one.pop = POP_SECONDS
-	if before.is_empty() or before.get("slots") != build.get("slots"):
-		one.inside.mesh = BuildLook.contents(build.what, build.slots) if build.has("slots") else null
+	# What's in it: goods, or a tank's water up its level strip.
+	if before.is_empty() or before.get("slots") != build.get("slots") or before.get("water") != build.get("water"):
+		var water: int = build.get("water", 0)
+		one.inside.mesh = BuildLook.contents(build.what, build.slots) if build.has("slots") else BuildLook.tank_level(water) if build.what == "tank" else null
 
 
 # Every drawn build the line from the camera meets, as [id, how far], for those standing within near of where the line
@@ -255,9 +274,8 @@ func tap(id: int) -> void:
 		_drawn[id].pop = POP_SECONDS
 
 
-func step(seconds: float, hour: float, lamps: float, me: Vector2) -> void:
+func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) -> void:
 	var is_fire_time := hour >= FIRE_FROM or hour < FIRE_TO
-	var lit := []
 	for id in _drawn:
 		_drawn[id].node.visible = id != lifted
 		var build: Dictionary = _drawn[id].build
@@ -289,23 +307,27 @@ func step(seconds: float, hour: float, lamps: float, me: Vector2) -> void:
 	for id in _drawn:
 		if _drawn[id].has("smoke"):
 			_drawn[id].smoke.emitting = id in cooking and _drawn[id].build.left <= 0
-	for one in _drawn.values():
+	for id in _drawn:
+		var one: Dictionary = _drawn[id]
 		if one.pop > 0.0:
 			one.pop = maxf(one.pop - seconds, 0.0)
 			one.node.scale = Vector3.ONE * (1.0 + sin(one.pop / POP_SECONDS * PI) * 0.09)
-		if one.light == null or one.build.left > 0:
+		one.lit = 0.0
+		if one.glow == null or one.build.left > 0:
 			continue
 		var brightness := (1.0 if is_fire_time else 0.0) if one.build.what == "campfire" else lamps
 		for fire in one.fires:
 			fire.emitting = is_fire_time
-		one.light.light_energy = brightness * 1.5
 		one.glow.visible = brightness > 0.1
-		one.light.visible = false
 		if brightness > 0.1:
-			lit.append(one)
-	lit.sort_custom(func(a, b): return _far(a, me) < _far(b, me))
-	for one in lit.slice(0, MOST_LIGHTS):
-		one.light.visible = true
+			one.lit = brightness
+		# A fire's halo flickers with its light.
+		if one.build.what == "campfire":
+			one.glow.scale = Vector3.ONE * _flicker(id)
+	# Halos glow softly until the night closes in, like the pools. They all share one material.
+	if _halo != null:
+		var share := lerpf(HALO_DUSK, 1.0, dark)
+		_halo.albedo_color = Color(HALO.r * share, HALO.g * share, HALO.b * share, HALO.a)
 
 
 # Of the barbecues someone's grilling at, the ones that are here and finished.
@@ -313,8 +335,32 @@ static func cooked_on(state: Dictionary, grilling: Array) -> Array:
 	return grilling.filter(func(id): return state.builds.has(id) and state.builds[id].what == "bbq" and state.builds[id].left <= 0)
 
 
-static func _far(one: Dictionary, me: Vector2) -> float:
-	return Vector2(one.node.position.x, one.node.position.z).distance_squared_to(me)
+# Every finished light that's on, as LampList wants them. Worked out in step().
+func lights() -> Array:
+	var out := []
+	for id in _drawn:
+		var one: Dictionary = _drawn[id]
+		# One being moved is hidden, so it lights nothing.
+		if one.lit <= 0.0 or id == lifted:
+			continue
+		var stands: Transform3D = one.node.transform
+		match one.build.what:
+			"lantern":
+				out.append({"at": stands * Vector3(0.0, 1.45, -0.3), "reach": LANTERN_REACH, "color": LAMP_COLOR * one.lit})
+			"string_lights":
+				for x in [-0.69, 0.0, 0.69]:
+					out.append({"at": stands * Vector3(x, STRING_HIGH, 0.0), "reach": STRING_REACH, "color": LAMP_COLOR * one.lit})
+			"campfire":
+				var flicker := _flicker(id)
+				out.append({"at": stands * Vector3(0.0, 0.5, 0.0), "reach": FIRE_REACH * flicker, "color": FIRE_COLOR * (one.lit * flicker)})
+	return out
+
+
+# 1.0 give or take FLICKER_BY, new a few times a second and the same in between. Each fire has its own.
+func _flicker(id: int) -> float:
+	var tick := floori(_time * FLICKERS)
+	var roll := fposmod(sin(tick * 12.9898 + id * 78.233) * 43758.5453, 1.0)
+	return 1.0 + (roll * 2.0 - 1.0) * FLICKER_BY
 
 
 # What's drawn on any of these, {cell: true}, as [[mesh, transform]].
@@ -357,7 +403,7 @@ func _make(build: Dictionary) -> Dictionary:
 	node.transform = BuildLook.standing_at(build, Tops.high_of(Session.state, build, lowered))
 	for part in [shape, inside, stakes]:
 		node.add_child(part)
-	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "light": null, "glow": null, "fires": [], "faces": [], "says": []}
+	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "glow": null, "lit": 0.0, "fires": [], "faces": [], "says": []}
 	if build.what in ["campfire", "lantern", "string_lights"]:
 		_add_light(out)
 	if build.what == "birdbath":
@@ -403,16 +449,12 @@ func _make(build: Dictionary) -> Dictionary:
 
 func _add_light(one: Dictionary) -> void:
 	var is_fire: bool = one.build.what == "campfire"
-	var at := Vector3(0.0, 0.5, 0.0) if is_fire else Vector3(0.0, 1.7, 0.0) if one.build.what == "string_lights" else Vector3(0.0, 1.45, -0.3)
-	one.light = OmniLight3D.new()
-	one.light.light_color = Color("ffb060")
-	one.light.omni_range = 6.0
-	one.light.position = at + Vector3.UP * 0.4
-	one.glow = Sparks.glow(Color("ffb454") * 0.4, 3.2)
+	var at := Vector3(0.0, 0.5, 0.0) if is_fire else Vector3(0.0, STRING_HIGH, 0.0) if one.build.what == "string_lights" else Vector3(0.0, 1.45, -0.3)
+	one.glow = Sparks.glow(HALO, 4.0)
+	_halo = one.glow.material_override
 	one.glow.position = at
 	one.glow.visible = false
-	for part in [one.light, one.glow]:
-		one.node.add_child(part)
+	one.node.add_child(one.glow)
 	if is_fire:
 		one.fires = [Sparks.flames(0.14), Sparks.embers(0.15)]
 		for fire in one.fires:

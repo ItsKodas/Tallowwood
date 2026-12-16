@@ -15,6 +15,10 @@ const DAWN_SECONDS := 1.6
 # How long the camera takes to glide a quarter turn round.
 const TURN_SECONDS := 0.4
 const DARK := Color("17131f")
+# Clicking a tank without a can.
+const TANK_SAYS := "Rainwater tank: %d of %d. Fill a watering can here."
+# How bright the lamps' pools are before the night closes in, at dusk or in a storm by day, so they stay small spots.
+const DUSK_SHARE := 0.25
 
 var screen := PixelScreen.new()
 var folks := Folks.new()
@@ -52,6 +56,9 @@ var map := MapView.new()
 var reads_command_line := true
 # Off in tests, so they never open anything on a real router.
 var uses_router := true
+# Tests turn it off, so they never reach the Discord app on this PC.
+var uses_discord := true
+var discord: Discord = null
 # Where the camera's turn is kept. Tests point it somewhere else.
 var settings_path := ViewSettings.SETTINGS_FILE
 
@@ -135,11 +142,19 @@ func _ready() -> void:
 	var music := Music.new()
 	_radios = Radios.new(music, RadioVolume.new())
 	_music_button = MusicButton.new(music, _sounds, _radios.volume, ui)
-	around = Around.new(self, music, _sounds, _radios.volume)
+	var night := NightBrightness.new()
+	night.changed.connect(func(): set_night_brightness(night.volume))
+	_sky.night_brightness = night.volume
+	around = Around.new(self, music, _sounds, _radios.volume, night)
+	if uses_discord:
+		discord = Discord.new()
+		discord.set_on(ViewSettings.load_discord(settings_path))
+		discord.join_asked.connect(around.on_discord_join)
+		add_child(discord)
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + _wild.shapes_on(cells)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _radios, _music_button, around, drag, loading, FullScreen.new(), _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _radios, night, _music_button, around, drag, loading, FullScreen.new(), _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
@@ -213,7 +228,7 @@ func _process(delta: float) -> void:
 		_walk_to_bed(delta)
 		folks.step(delta)
 		_wild.step(delta)
-		_fields.step(state.day)
+		_fields.step(state.day, Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state)), state)
 		_weather.step(state, delta, _weather_luck)
 		_sky.wet = maxf(_weather.wet, _weather.cloud)
 		_sky.storm = _weather.storm
@@ -226,7 +241,7 @@ func _process(delta: float) -> void:
 		_builds.lifted = hands.moving
 		_builds.tucked_in = folks.tucked_in()
 		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling())
-		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot)
+		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot, _sky.dark())
 		_highway.step(delta, _sky.lamps())
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
 		_wishes.visible = _houses.shut < 1.0
@@ -246,6 +261,7 @@ func _process(delta: float) -> void:
 	# A radio plays on while the game waits behind the Esc menu.
 	_radios.step(delta, _sounds.ears)
 	_look_at_middle()
+	_show_night()
 	hud.show_state(state, Session.me, hands.slot, hands.has_hammer_out)
 	hud.line = _what_now()
 	hud.show_shapes(hands.mode, hands.what, hands.drafting.wants())
@@ -394,6 +410,10 @@ func empty() -> void:
 	_weather.clear()
 	_darkness = 0.0
 	_out = 0.0
+	# No lamps or night are left behind for the title or the character's screen, which share the shaders.
+	LampList.show([])
+	RenderingServer.global_shader_parameter_set("night_floor", 0.0)
+	RenderingServer.global_shader_parameter_set("indoor_night", Vector3.ZERO)
 
 
 # What Session says.
@@ -405,7 +425,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 		_around_number = state.number
 		_wild.grow_around(state.number)
 	_wild.show_all(state.wild)
-	_fields.show_all(state.soil, state.day)
+	_fields.show_all(state.soil, state.day, state)
 	_builds.show_all(state.builds)
 	_signs_are_old = true
 	_land_sounds.clear()
@@ -427,11 +447,22 @@ func _on_changed(change: Dictionary) -> void:
 			folks.ground_changed()
 		"soil":
 			_fields.change(change.cell)
+		"garden":
+			var soils: Dictionary = change.soil
+			for cell: Vector2i in soils:
+				_fields.change(cell)
+			# Rain or a sprinkler changed how full they are.
+			var tanks: Dictionary = change.tanks
+			for id: int in tanks:
+				_builds.change(id)
 		"tended":
 			if change.by != Session.me or not change.does in Farming.DIGS:
 				folks.reach_for(change.by)
 			if change.by == Session.me:
 				_float_goods(change.gives, Vector2(change.cell) + Vector2.ONE * 0.5)
+		# A row watered, or a can filled or poured out. The ground and the tank have their own changes.
+		"watered", "poured":
+			folks.reach_for(change.by)
 		"ordered":
 			var business: Dictionary = Pages.BUSINESSES[change.from]
 			if change.by != Session.me:
@@ -490,6 +521,10 @@ func _on_changed(change: Dictionary) -> void:
 			_wishes.change(change.id)
 		"roof", "unroof":
 			_houses.change()
+			# The rain does or doesn't reach the soil under it now.
+			var cells: Array = change.cells
+			for cell: Vector2i in cells:
+				_fields.change(cell)
 			folks.reach_for(change.by)
 			_float_goods(change.gives, Vector2(change.at) + Vector2.ONE * 0.5)
 		"piece_removed":
@@ -639,8 +674,18 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		toggle_phone(PhonePanel.BUSINESS)
 	elif build.what == "wireless":
 		_open(RadioPanel.new(id, _radios.status_of, _radios.song_of))
+	elif build.what in ["tank", "pond"] and _has_can():
+		Session.ask("fill", {"id": id, "slot": hands.slot})
+	elif build.what == "tank":
+		var water: int = build.get("water", 0)
+		around.news.say(TANK_SAYS % [water, Water.TANK_HOLDS], 5.0)
 	else:
 		ask_to_sleep(id)
+
+
+# The watering can's in my hand, not the hammer.
+func _has_can() -> bool:
+	return folks.held == Things.WATERING_CAN
 
 
 func sit_on(id: int, is_by_mouse: bool) -> void:
@@ -1057,6 +1102,15 @@ func _what_now() -> Array:
 			return [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
 		if build.what == "wireless":
 			return [{"key": "F"}, {"words": "Tune the radio"}]
+		if build.what == "tank" and _has_can():
+			# Only tank water goes back in, so there's nothing to pour with only pond water in the can.
+			var me: Dictionary = Session.state.people.get(Session.me, {})
+			var can_pour: bool = int(me.get("water", 0)) > int(me.get("pond", 0))
+			return [{"words": "Click to fill the can"}, {"key": "F"}, {"words": "Pour it in"}] if can_pour else [{"words": "Click to fill the can"}]
+		if build.what == "tank":
+			return [{"words": "%d of %d. Fill a watering can here" % [build.get("water", 0), Water.TANK_HOLDS]}]
+		if build.what == "pond":
+			return [{"words": "Click to fill the can"}]
 		return [{"key": "F"}, {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
 	if panel is RoofPanel:
 		return []
@@ -1299,6 +1353,8 @@ func _hear_key(event: InputEventKey) -> void:
 			elif hands.usable() != 0:
 				if Session.state.builds[hands.usable()].what == "fridge":
 					open_build(hands.usable(), Things.STACK)
+				elif Session.state.builds[hands.usable()].what == "tank" and _has_can():
+					Session.ask("pour", {"id": hands.usable(), "slot": hands.slot})
 				elif Session.state.builds[hands.usable()].has("slots") and not Things.is_loose(Session.state.builds[hands.usable()].what):
 					Session.ask("store_matching", {"id": hands.usable()})
 				else:
@@ -1441,9 +1497,40 @@ func turn_camera(by: int) -> void:
 
 
 func _look_at_middle() -> void:
-	var arrival := around.arrival
-	var middle := folks.spot if arrival == null else arrival.eye
+	var middle := _middle()
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
+
+
+# Where the camera looks, on the ground.
+func _middle() -> Vector2:
+	var arrival := around.arrival
+	return folks.spot if arrival == null else arrival.eye
+
+
+# From the Night row. The Esc menu stops the game in solo, so the land is lit again here, or nothing would change until the
+# menu shut. A step of no time leaves the clock and the weather where they are.
+func set_night_brightness(brightness: float) -> void:
+	_sky.night_brightness = brightness
+	if Session.is_in():
+		_sky.step(0.0)
+
+
+# The nearest lights that can show on screen, with the pools grown as the night closes in. See DUSK_SHARE.
+func lights_shown() -> Array:
+	var middle := _middle()
+	var share := lerpf(DUSK_SHARE, 1.0, _sky.dark())
+	var lights := _builds.lights()
+	for light in lights:
+		light["color"] *= share
+	return LampList.shown(lights, Vector3(middle.x, EYE_HEIGHT, middle.y), screen.camera_facing(), screen.half_seen())
+
+
+# The lights nearest the middle of the screen, and the sky's light the night took, for every shader. See night.gdshaderinc.
+func _show_night() -> void:
+	LampList.show(lights_shown())
+	var taken := _sky.taken()
+	RenderingServer.global_shader_parameter_set("night_floor", _sky.dark() * SkyLight.NIGHT_FLOOR * lerpf(0.75, 1.25, _sky.night_brightness))
+	RenderingServer.global_shader_parameter_set("indoor_night", Vector3(taken.r, taken.g, taken.b))
 
 
 # Dark once everyone's asleep, then light again in the morning.

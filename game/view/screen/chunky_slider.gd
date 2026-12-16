@@ -39,3 +39,8 @@ func _draw() -> void:
 	var gone := roundf((size.x - KNOB.x * each) * ratio)
 	draw_rect(Rect2(track.position + Vector2.ONE * each, Vector2(gone, track.size.y - each * 2.0)), FILLED)
 	brush.box(Rect2(Vector2(gone, roundf((size.y - KNOB.y * each) / 2.0)), KNOB * each), Brush.LIGHT, Brush.DARK)
+
+
+# In pixel letters, like every other tip.
+func _make_custom_tooltip(for_text: String) -> Object:
+	return Brush.tip(for_text)

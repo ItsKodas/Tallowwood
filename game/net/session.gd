@@ -77,6 +77,8 @@ var _link: Link = null
 var _my_look := {}
 # For joining: {kind, secret}. See Door.
 var _secret := {}
+# Shared by everyone in this game, for Discord.
+var _party := ""
 var _join_seconds_left := 0.0
 # {player: {position, facing, held, work}}
 var _places := {}
@@ -139,6 +141,7 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 		return error
 	_link = link
 	_port = port
+	_party = _new_party() if is_open else ""
 	if save.is_empty():
 		world = Homestead.start(randi())
 		_save_path = folder + SAVE_START + "%d" % (Time.get_unix_time_from_system() * 1000.0) + SAVE_END
@@ -162,7 +165,21 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 
 # For the host. Lets others join from now on.
 func open_up() -> Error:
-	return OK if _link.is_open() else _link.host(_port)
+	if _link.is_open():
+		return OK
+	var error := _link.host(_port)
+	if error == OK:
+		_party = _new_party()
+	return error
+
+
+# What Discord groups everyone here by, "" until the game's open to friends. Made up, so nothing can be learned from it.
+func party() -> String:
+	return _party
+
+
+static func _new_party() -> String:
+	return Crypto.new().generate_random_bytes(8).hex_encode()
 
 
 func is_paused() -> bool:
@@ -170,7 +187,7 @@ func is_paused() -> bool:
 
 
 func is_open() -> bool:
-	return is_host() and _link.is_open()
+	return is_host() and _link != null and _link.is_open()
 
 
 # Whether I could host on this one.
@@ -233,6 +250,7 @@ func leave() -> void:
 	_places = {}
 	_door = {}
 	_secret = {}
+	_party = ""
 	_is_kept = true
 	_quiet = 0.0
 	for list in [_waits, _peer_of, _strangers, _wrong]:
@@ -428,7 +446,7 @@ func _hear_knock(peer: int, knock: Dictionary) -> void:
 	_strangers.erase(peer)
 	var player := _let_in(peer, stranger.hello.token, Looks.clean(stranger.hello.get("look")))
 	# Changes still waiting go to them as well. They're already in this, and having them twice does no harm.
-	_link.send([peer], "welcome", {"player": player, "position": _places[player].position, "facing": _places[player].facing, "state": state})
+	_link.send([peer], "welcome", {"player": player, "position": _places[player].position, "facing": _places[player].facing, "state": state, "party": _party})
 
 
 # Why they can't come in whatever they know, or "".
@@ -719,6 +737,7 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 			if me == "":
 				_link.send([Link.HOST], "knock", {"kind": _secret.kind, "proof": Door.proof(_secret.kind, _secret.secret, body.salt)})
 		"welcome":
+			_party = body.party
 			state = body.state
 			me = body.player
 			_places[me] = {"position": body.position, "facing": body.facing, "held": "", "work": ""}

@@ -107,6 +107,8 @@ func look_at_spot(spot: Vector3) -> void:
 	var scrolled := Vector2(roundf(seen.x), roundf(seen.y))
 	for layer in [_rain.material_override, _finish.material]:
 		layer.set_shader_parameter("scrolled", scrolled)
+	# The same for the light at night, on every surface. See night.gdshaderinc.
+	RenderingServer.global_shader_parameter_set("ground_scroll", Vector2(scrolled.x, -scrolled.y))
 	var each := SHRINK * _window_scale()
 	position = -(Vector2.ONE * SPARE + _left_over) * each
 	size = Vector2(world.size) * each
@@ -166,6 +168,16 @@ func on_ground(at: Vector2) -> Vector2:
 func line_through(at: Vector2) -> Array:
 	var seen := (at - position) / (SHRINK * _window_scale())
 	return [_camera.project_ray_origin(seen), _camera.project_ray_normal(seen)]
+
+
+# Half the screen's width and height, in units, measured square on to the camera.
+func half_seen() -> Vector2:
+	return Vector2(world.size) / _each_unit / 2.0
+
+
+# Which way the camera faces. It glides round as the view turns.
+func camera_facing() -> Basis:
+	return _camera.basis
 
 
 # One step closer or further, if there is one.

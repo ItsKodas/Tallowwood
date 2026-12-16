@@ -8,8 +8,16 @@ const JO := "Jo"
 var land: Homestead
 
 
-func start(names := [SAM]) -> void:
+# New land comes with a full tank. Most tests are about something else, so it's taken away unless has_tank, and the next build
+# gets the number it would have had without it.
+func start(names := [SAM], has_tank := false) -> void:
 	land = Homestead.start(7)
+	if not has_tank:
+		for id: int in land.state.builds.keys():
+			if land.state.builds[id].get("is_gift", false):
+				land.change({"do": "build", "id": id, "build": null})
+				if id == land.state.next_id - 1:
+					land.state.next_id = id
 	for i in names.size():
 		land.arrive(names[i], Looks.clean({"name": names[i]}))
 		land.stand(names[i], Plot.START_SPOTS[i])

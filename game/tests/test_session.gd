@@ -590,3 +590,18 @@ func test_no_save_without_a_place_for_it(t):
 	sam.leave()
 	for path in [Saves.NEW, "res://" + Saves.NEW, sam.folder + Saves.NEW]:
 		t.ok(not FileAccess.file_exists(path), "nothing at %s" % path)
+
+
+func test_everyone_shares_a_party_for_discord(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	t.ok(sam.party().length() == 16, "made up when it's open")
+	t.eq(jo.party(), sam.party(), "and handed to whoever joins")
+	t.ok(sam.party().is_valid_hex_number(), "made up, with nothing about the address in it")
+	jo.leave()
+	t.eq(jo.party(), "")
+	var alone := pc("Alone")
+	t.eq(alone.host({"name": "Alone"}, {}, _port + 50, false), OK)
+	t.eq(alone.party(), "", "nobody can join a game that isn't open")
+	t.eq(alone.open_up(), OK)
+	t.eq(alone.party().length(), 16)

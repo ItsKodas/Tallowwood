@@ -81,6 +81,7 @@ func show_state(state: Dictionary, me: String, slot: int, has_hammer_out: bool) 
 	_show_making(state, me)
 	_lift_pages()
 	bar.slots = state.people[me].bar
+	bar.water = state.people[me].get("water", 0)
 	bar.chosen = -1 if has_hammer_out else slot
 	hammer.slots = [{"item": Things.HAMMER, "count": 1}]
 	hammer.chosen = 0 if has_hammer_out else -1
