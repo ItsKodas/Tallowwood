@@ -206,8 +206,14 @@ static func _is_tank_spot(in_state: Dictionary, tank: Dictionary, blocked: Obsta
 	if why_not_there(in_state, tank, []) != "":
 		return false
 	var cells := Plot.cells_of(tank)
-	if cells.any(func(cell: Vector2i) -> bool: return in_state.floors.has(cell) or in_state.roofs.has(cell) or in_state.plans.has(Edges.of_cell(cell))):
+	# Bare soil could be built over, but an old save's dug bed is kept.
+	if cells.any(func(cell: Vector2i) -> bool: return in_state.floors.has(cell) or in_state.roofs.has(cell) or in_state.soil.has(cell) or in_state.plans.has(Edges.of_cell(cell))):
 		return false
+	# Nor a wall that's planned between two of its own tiles.
+	for cell in cells:
+		for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+			if cell + side in cells and in_state.plans.has(Edges.between(cell, cell + side)):
+				return false
 	if Carpentry.is_wanted_in(in_state, tank):
 		return false
 	var area := Plot.area(tank)

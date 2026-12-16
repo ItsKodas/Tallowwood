@@ -69,6 +69,8 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 	var does := job(land.state, cell, item)
 	if meant != "" and does != meant:
 		return TOO_LATE
+	if does == "" and item == Things.WATERING_CAN:
+		return Watering.NOTHING_TO_WATER
 	if does == "":
 		return NOTHING_TO_PICK if Garden.is_planted(land.state.soil.get(cell, {})) else why_not_till(land.state, cell)
 	# Hands are as quick as whoever's clicking.

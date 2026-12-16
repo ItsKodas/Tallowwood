@@ -187,5 +187,5 @@ func _why_not_use(name: String, id: int, kinds: Array) -> String:
 	if not build.what in kinds:
 		return Homestead.NONSENSE
 	if build.left > 0:
-		return Homestead.GONE
+		return Homestead.FINISH_IT
 	return land.why_not_reach(name, build)

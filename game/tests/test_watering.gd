@@ -343,7 +343,8 @@ func test_the_can(t) -> void:
 	t.eq(tend(SAM, cell), "")
 	t.eq([water_on(SAM), land.state.soil[cell].watered], [9, land.state.day])
 	t.eq(Farming.job(land.state, cell, CAN), "", "watered already")
-	t.ok(tend(SAM, cell) != "", "nothing to do")
+	t.eq(tend(SAM, cell), Watering.NOTHING_TO_WATER, "nothing to do")
+	t.eq(tend(SAM, Vector2i(20, 6)), Watering.NOTHING_TO_WATER, "nor on grass")
 	t.eq(water_on(SAM), 9, "and nothing spent")
 	var other := Vector2i(22, 6)
 	crop(other)
@@ -456,7 +457,9 @@ func test_pond_and_pour(t) -> void:
 	t.eq(pour(SAM, tank_id), Homestead.FULL)
 	t.eq(water_on(SAM), 2)
 	var unfinished := tank(Vector2i(25, 3), 50, {"left": 2})
-	t.eq(fill(SAM, unfinished), Homestead.GONE)
+	t.eq(fill(SAM, unfinished), Homestead.FINISH_IT)
+	t.eq(pour(SAM, unfinished), Homestead.FINISH_IT)
+	t.eq(fill(SAM, 999), Homestead.GONE)
 	land.stand(SAM, Vector2(30.5, 4.5))
 	t.eq(fill(SAM, starter()), Homestead.TOO_FAR)
 	land.stand(SAM, Vector2(22.5, 4.5))
@@ -553,6 +556,27 @@ func test_the_starter_tank(t) -> void:
 	tanks = tanks_in(old.state)
 	t.eq(tanks.size(), 1, "it still gets one")
 	t.ok(not Plot.cells_of(tanks[0]).any(func(cell: Vector2i) -> bool: return house.has_point(cell)), "off the floor: %s" % tanks[0].cell)
+	# One with a wall planned between two of the tank's tiles.
+	start([SAM])
+	save = bytes_to_var(var_to_bytes(land.saved()))
+	save.state.erase("gave_tank")
+	var inner := Edges.between(Water.STARTER_CELL, Water.STARTER_CELL + Vector2i.RIGHT)
+	save.state.plans[inner] = {"what": "timber_wall", "by": SAM}
+	old = Homestead.new(save.state, save.today)
+	tanks = tanks_in(old.state)
+	t.eq(tanks.size(), 1, "it gets one with a wall planned")
+	t.ok(tanks[0].cell != Water.STARTER_CELL, "but not across the wall")
+	t.ok(old.state.plans.has(inner), "and the plan's kept")
+	# One with a dug bed where it would go.
+	start([SAM])
+	save = bytes_to_var(var_to_bytes(land.saved()))
+	save.state.erase("gave_tank")
+	save.state.soil[Water.STARTER_CELL] = Garden.BARE.duplicate()
+	old = Homestead.new(save.state, save.today)
+	tanks = tanks_in(old.state)
+	t.eq(tanks.size(), 1, "it gets one with a bed dug")
+	t.ok(not Water.STARTER_CELL in Plot.cells_of(tanks[0]), "off the bed: %s" % tanks[0].cell)
+	t.eq(old.state.soil.get(Water.STARTER_CELL), Garden.BARE, "and the bed's still there")
 
 
 func test_old_people_get_water(t) -> void:
