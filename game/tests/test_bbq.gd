@@ -340,9 +340,14 @@ func test_tongs_go_up_and_down(t):
 func test_the_tongs_show(t):
 	var down := Moves.swinging("tongs", 0.0)
 	var up := Moves.swinging("tongs", 0.4)
-	t.ok(up.at.y - down.at.y > 0.25, "a big lift: %.2f" % (up.at.y - down.at.y))
-	t.ok(down.along.y < -0.5 and up.along.y > 0.5, "the wrist flips")
-	t.ok(PersonLook.TOOLS.tongs * 0.9 >= 0.7, "long tongs")
+	t.ok(up.at.y - down.at.y > 0.12, "a lift: %.2f" % (up.at.y - down.at.y))
+	t.ok(down.along.y < -0.5 and up.along.y > 0.2, "the wrist flips")
+	var long: float = PersonLook.TOOLS.tongs * 0.58
+	t.ok(long >= 0.44 and long <= 0.5, "tongs-sized, not a sword: %.2f" % long)
+	# Shoulders are about 0.8 up in Moves, and the top of the head about 1.15.
+	for i in 20:
+		var pose := Moves.swinging("tongs", i / 20.0)
+		t.ok(pose.at.y <= 0.8 and pose.at.y + long * (pose.along as Vector3).normalized().y < 1.05, "never above the head at %d" % i)
 
 
 # Sitting down with something to eat, the plate stays on their lap, and now and then a bite goes to the mouth. The same for
