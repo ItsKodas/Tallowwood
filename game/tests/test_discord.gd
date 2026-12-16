@@ -27,6 +27,7 @@ func test_the_code_is_only_ever_the_secret(t) -> void:
 
 
 func test_no_way_in_without_a_code_or_room(t) -> void:
+	t.eq(DiscordWire.MOST, Session.MOST_PLAYERS)
 	var waiting := DiscordWire.activity_for({"where": "friends", "day": 1, "here": 2, "party": "abc", "code": ""})
 	t.eq([waiting.has("party"), waiting.has("secrets")], [true, false], "open, but the router hasn't found the address yet")
 	var full := DiscordWire.activity_for({"where": "friends", "day": 1, "here": 10, "party": "abc", "code": "SECRET-CODE"})

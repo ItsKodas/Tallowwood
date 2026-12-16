@@ -11,6 +11,10 @@ signal join_asked(secret: String)
 const RETRY_SECONDS := 30.0
 const PING_SECONDS := 1.0
 const PIPES := 10
+const STOP_MSEC := 300
+
+# Threads still waiting on Discord when they were stopped. Kept, so they aren't freed while running.
+static var _left_running: Array[Thread] = []
 
 # Gives something with store_buffer, get_buffer, flush and close, or null. Tests give a pretend Discord.
 var opener: Callable = _open_pipe
@@ -41,11 +45,19 @@ func start() -> void:
 	_thread.start(_work)
 
 
+# Quick, even if Discord's slow to answer: a read that's waiting can't be stopped, so then the thread's left to finish
+# by itself, and quitting doesn't wait for it.
 func stop() -> void:
 	if _thread == null:
 		return
 	_running = false
-	_thread.wait_to_finish()
+	var until := Time.get_ticks_msec() + STOP_MSEC
+	while _thread.is_alive() and Time.get_ticks_msec() < until:
+		OS.delay_msec(5)
+	if _thread.is_alive():
+		_left_running.append(_thread)
+	else:
+		_thread.wait_to_finish()
 	_thread = null
 
 

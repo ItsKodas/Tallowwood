@@ -13,6 +13,8 @@ const PONG := 4
 const TITLE := "title"
 const SOLO := "solo"
 const FRIENDS := "friends"
+# The same as Session.MOST_PLAYERS, which a test checks. Not taken from there, so this works before the game has started.
+const MOST := 10
 const SAYS := {TITLE: "On the title screen", SOLO: "Playing solo", FRIENDS: "Playing with friends"}
 
 
@@ -39,9 +41,9 @@ static func activity_for(now: Dictionary) -> Dictionary:
 	if where != TITLE:
 		out.state = "Day %d" % now.get("day", 1)
 	if where == FRIENDS and now.get("party", "") != "":
-		var here: int = clampi(now.get("here", 1), 1, Session.MOST_PLAYERS)
-		out.party = {"id": now.party, "size": [here, Session.MOST_PLAYERS]}
-		if now.get("code", "") != "" and here < Session.MOST_PLAYERS:
+		var here: int = clampi(now.get("here", 1), 1, MOST)
+		out.party = {"id": now.party, "size": [here, MOST]}
+		if now.get("code", "") != "" and here < MOST:
 			out.secrets = {"join": now.code}
 	return out
 
