@@ -50,7 +50,7 @@ void fragment() {
 	vec3 up = cross(across, towards_sun);
 	vec2 at = vec2(dot(spot, across), dot(spot, up));
 	float rays = spread(at * vec2(9.0, 4.0) + vec2(TIME * 0.12, 0.0)) * 0.65 + spread(at * vec2(21.0, 7.0) - vec2(TIME * 0.2, 0.0)) * 0.35;
-	ALPHA = UV.x * (UV.y > 0.5 ? 1.0 : mix(0.25, 1.6, smoothstep(0.3, 0.75, rays)));
+	ALPHA = UV.x * (UV.y > 0.5 ? 1.0 : mix(0.3, 1.25, smoothstep(0.3, 0.75, rays)));
 	// Dust, one speck here and there, drifting down.
 	vec3 drift = vec3(spot.x + sin(TIME * 0.21 + spot.z * 2.0) * 0.12 + TIME * 0.03, spot.y, spot.z + sin(TIME * 0.17 + spot.x * 2.0) * 0.12);
 	vec2 grain = floor(drift.xz * SPECKS);
