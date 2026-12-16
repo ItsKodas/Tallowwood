@@ -9,6 +9,7 @@ one you've got.
   song you picked.
 - Radios sound rougher up close, like a little radio in a box. They're easier to place by ear, and much more muffled
   and echoey far off.
+- Tall shelves and fridges go see-through when they hide you, even with the top of your head showing over them.
 
 ## 0.3.0 (16 December 2026)
 
