@@ -638,7 +638,11 @@ func test_radio_volume_row(t):
 	var window := main.get_window()
 	var size_was := window.size
 	window.size = SMALLEST
+	# With the UI as big as it goes, so the window is the least room every panel has to fit in.
+	main.ui.steps = 20
+	main.ui._fit()
 	await tree.process_frame
+	t.ok(absf(main.get_viewport_rect().size.y - UiSize.LEAST_ROOM.y) < 1.0, "the least room: %s" % main.get_viewport_rect().size)
 	# As Esc opens it. (Pressing Esc itself asks a link whether friends could be here, and tests have none.)
 	var menu := EscMenu.new(main.around._music, main._sounds, main._radios.volume, main.ui, null)
 	main.around.add_child(menu)
