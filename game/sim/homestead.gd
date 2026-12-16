@@ -98,6 +98,7 @@ var staff: Staff
 var orders: Orders
 var phone: Phone
 var farming: Farming
+var watering: Watering
 var rescue: Rescue
 
 var _changes: Array[Dictionary] = []
@@ -162,6 +163,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	orders = Orders.new(self)
 	phone = Phone.new(self)
 	farming = Farming.new(self)
+	watering = Watering.new(self)
 	rescue = Rescue.new(self)
 
 
@@ -206,6 +208,12 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.soil.erase(change.cell)
 			else:
 				to.soil[change.cell] = change.soil
+		"garden":
+			for cell: Vector2i in change.soil:
+				to.soil[cell] = change.soil[cell]
+			for id: int in change.tanks:
+				if to.builds.has(id):
+					to.builds[id].water = change.tanks[id]
 		"order":
 			if change.order == null:
 				to.orders.erase(change.id)
@@ -1457,6 +1465,7 @@ func end_day() -> void:
 		set_person(name, {"asleep": false, "bed": 0, "sore_until": sore})
 	_came_late.clear()
 	var stored_for := _look_after_the_absent()
+	watering.morning(state.hour, today.get("been_here", []))
 	_grow_overnight()
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
 	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed, "spoiled": spoiled})
