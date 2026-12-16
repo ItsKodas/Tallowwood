@@ -19,15 +19,17 @@ const KEYS := [
 var _music: Music
 var _sounds: Sounds
 var _radio: RadioVolume
+var _night: NightBrightness
 var _ui: UiSize
 var _router: Router
 var _body := Chunky.stack([], 10)
 
 
-func _init(music: Music, sounds: Sounds, radio: RadioVolume, ui: UiSize, router: Router) -> void:
+func _init(music: Music, sounds: Sounds, radio: RadioVolume, night: NightBrightness, ui: UiSize, router: Router) -> void:
 	_music = music
 	_sounds = sounds
 	_radio = radio
+	_night = night
 	_ui = ui
 	_router = router
 	super([_body], 18.0)
@@ -42,6 +44,7 @@ func _show_first() -> void:
 		Chunky.row([SizeRow.named("Sounds"), MusicRow.new(_sounds)], 12),
 		Chunky.row([SizeRow.named("Radio"), MusicRow.new(_radio)], 12),
 		Chunky.row([SizeRow.named("UI size"), SizeRow.new(_ui)], 12),
+		Chunky.row([SizeRow.named("Night"), NightRow.new(_night)], 12),
 		_button([{"words": "How to play"}], func(): _show_page("How to play", _keys())),
 	]
 	if Session.is_paused():

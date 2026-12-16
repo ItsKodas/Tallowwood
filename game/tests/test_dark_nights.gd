@@ -61,3 +61,33 @@ func test_rain_doesnt_darken_the_night_further(t):
 	t.ok(absf(wet - dry) < 0.01, "rainy night %f, clear night %f" % [wet, dry])
 	var day := DayLight.at(12.0)
 	t.ok(SkyLight.ambient_for(SkyLight.dim(day, 1.0)) < SkyLight.ambient_for(SkyLight.dim(day, 0.0)), "by day rain still dims")
+
+
+func test_night_brightness_is_kept(t):
+	var path := "user://test_night.json"
+	var saved := NightBrightness.new()
+	saved.settings_path = path
+	saved.set_volume(0.8)
+	saved.save_settings()
+	var loaded := NightBrightness.new()
+	loaded.settings_path = path
+	loaded.load_settings()
+	t.eq(loaded.volume, 0.8, "the brightness comes back")
+	t.eq(NightBrightness.new().settings_path, "user://night.json", "it has a file of its own")
+	DirAccess.remove_absolute(path)
+	saved.free()
+	loaded.free()
+
+
+func test_a_broken_night_file_means_the_default(t):
+	var path := "user://test_night_broken.json"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("nonsense")
+	file.close()
+	var loaded := NightBrightness.new()
+	loaded.settings_path = path
+	loaded.volume = 0.9
+	loaded.load_settings()
+	t.eq(loaded.volume, 0.5, "the default")
+	DirAccess.remove_absolute(path)
+	loaded.free()

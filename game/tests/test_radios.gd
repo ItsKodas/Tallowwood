@@ -513,7 +513,7 @@ func test_radio_volume_row(t):
 	window.size = SMALLEST
 	await tree.process_frame
 	# As Esc opens it. (Pressing Esc itself asks a link whether friends could be here, and tests have none.)
-	var menu := EscMenu.new(main.around._music, main._sounds, main._radios.volume, main.ui, null)
+	var menu := EscMenu.new(main.around._music, main._sounds, main._radios.volume, NightBrightness.new(), main.ui, null)
 	main.around.add_child(menu)
 	await tree.process_frame
 	await tree.process_frame

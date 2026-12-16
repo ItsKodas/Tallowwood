@@ -132,11 +132,14 @@ func _ready() -> void:
 	_radios = Radios.new(music, RadioVolume.new())
 	_radios.on_screen = screen.on_screen
 	_music_button = MusicButton.new(music, _sounds, _radios.volume, ui)
-	around = Around.new(self, music, _sounds, _radios.volume)
+	var night := NightBrightness.new()
+	night.changed.connect(func(): _sky.night_brightness = night.volume)
+	_sky.night_brightness = night.volume
+	around = Around.new(self, music, _sounds, _radios.volume, night)
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + _wild.shapes_on(cells)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _radios, _music_button, around, loading, FullScreen.new(), _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _radios, night, _music_button, around, loading, FullScreen.new(), _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
