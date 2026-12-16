@@ -6,6 +6,9 @@ one you've got.
 ## 0.4.1 (not out yet)
 
 - Q and E turn the view the other way round.
+- Nights are properly dark in the bush now. Lanterns, string lights and campfires throw big warm pools of light in rings,
+  and glow over the treetops so you can find your way back. People and what you work with still show, and a Night slider
+  in the options makes nights lighter or darker.
 
 ## 0.4.0 (16 December 2026)
 
@@ -234,9 +237,6 @@ one you've got.
 - Ten new songs.
 - Z with a free bed or swag close by walks you over to it and puts you to bed, in a proper bed if there's one near. Moving,
   Esc or Z again stops on the way. If someone gets in first, you go on to the next free one.
-- Nights are properly dark in the bush now. Lanterns, string lights and campfires throw big warm pools of light in rings,
-  and glow over the treetops so you can find your way back. People and what you work with still show, and a Night slider
-  in the options makes nights lighter or darker.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.
 
 ## 0.2.0 (came out with 0.3.0)
