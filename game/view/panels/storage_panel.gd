@@ -95,8 +95,8 @@ func _take(many: int) -> void:
 			return
 
 
-# Where the ring goes while F's held: at the end of the row with the button that does the same, or over that button if
-# the row's too full for it.
+# Where the ring goes while F's held: at the end of the row with the button that does the same, or just outside the
+# panel beside it if the row's too full for it.
 func hold_point() -> Vector2:
 	var button := _hold_button.get_global_rect()
 	var last := button.end.x
@@ -107,7 +107,7 @@ func hold_point() -> Vector2:
 	var at := Vector2(last + room + 6.0, button.get_center().y)
 	if at.x + room <= get_global_rect().end.x - 6.0:
 		return at
-	return Vector2(button.get_center().x, button.position.y - room - 4.0)
+	return Vector2(get_global_rect().end.x + room + 6.0, button.get_center().y)
 
 
 func take_all() -> void:

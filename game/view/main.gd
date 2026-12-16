@@ -395,6 +395,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and hands != null:
 		hands.press(false)
 		close_wheel(false)
+		# F's letting go never comes when the window goes, so it's called off rather than put away.
+		_call_off_f()
 
 
 # Nobody here and nothing going on. Leaving the land comes here, so no radio streams after it.
@@ -1076,15 +1078,15 @@ func _what_now() -> Array:
 		var build: Dictionary = state.builds[hands.usable()]
 		if build.what == "pallet":
 			return [{"key": "F"}, {"words": "Open"}, {"key": "Hold F"}, {"words": "Take everything"}]
+		if build.what == "fridge":
+			var plates: Array = state.people[Session.me].get("plates", [])
+			return [{"words": "Click to take a plate"}] + ([{"key": "F"}, {"words": "Put the plates back"}] if not plates.is_empty() else [])
 		if Things.is_pile(build.what):
 			return [{"key": "F"}, {"words": "Pick up %s" % Things.some(build.slots[0].item, build.slots[0].count)}]
 		if build.has("slots"):
 			return [{"key": "F"}, {"words": "Open"}, {"key": "Hold F"}, {"words": "Put it all in" if Things.is_stockpile(build.what) else "Put in what matches"}]
 		if Things.BUILDS[build.what].get("makes", false):
 			return [{"words": "Click to open"}]
-		if build.what == "fridge":
-			var plates: Array = state.people[Session.me].get("plates", [])
-			return [{"words": "Click to take a plate"}] + ([{"key": "F"}, {"words": "Put the plates back"}] if not plates.is_empty() else [])
 		if build.what == "prep_table":
 			return [{"words": "Click to make food"}]
 		if build.what == "menu_board":
@@ -1437,8 +1439,10 @@ func let_go_of_f() -> void:
 	if f_hold.is_empty():
 		return
 	var was := f_hold
-	f_hold = {}
-	hold_ring.stop()
+	var is_there := _is_f_still_at()
+	_call_off_f()
+	if not is_there:
+		return
 	if was.in_panel:
 		close_panel()
 	else:
@@ -1446,27 +1450,36 @@ func let_go_of_f() -> void:
 
 
 # The ring fills while F's held, and when it's full things go in. Anything else happening calls it off.
+# A slow frame counts for no more than this, so a tap stays a tap.
 func _keep_holding_f(delta: float) -> void:
 	if f_hold.is_empty():
 		return
-	var id: int = f_hold.id
-	var is_there: bool = Session.is_in() and Session.state.builds.has(id) and folks.keys.are_free()
-	if f_hold.in_panel:
-		is_there = is_there and panel is StoragePanel and panel.id == id
-	else:
-		is_there = is_there and (panel == null or panel is BuildMenu) and hands.usable() == id
-	if not is_there:
-		f_hold = {}
-		hold_ring.stop()
+	if not _is_f_still_at():
+		_call_off_f()
 		return
-	f_hold.held += delta
+	var id: int = f_hold.id
+	f_hold.held += minf(delta, 0.1)
 	if f_hold.held < HOLD_F_SECONDS:
 		var middle := Plot.middle_of(Session.state.builds[id])
 		hold_ring.show_at(panel.hold_point() if f_hold.in_panel else screen.on_screen(Vector3(middle.x, 1.2, middle.y)), f_hold.held / HOLD_F_SECONDS)
 		return
+	_call_off_f()
+	StoragePanel.put_away(id)
+
+
+# Whether what F went down at is still what it'd act on.
+func _is_f_still_at() -> bool:
+	var id: int = f_hold.id
+	if not (Session.is_in() and Session.state.builds.has(id) and folks.keys.are_free()):
+		return false
+	if f_hold.in_panel:
+		return panel is StoragePanel and panel.id == id
+	return (panel == null or panel is BuildMenu) and hands.usable() == id
+
+
+func _call_off_f() -> void:
 	f_hold = {}
 	hold_ring.stop()
-	StoragePanel.put_away(id)
 
 
 # I stand still while it's open. Placing carries on from it, as a plan, but moving and taking down need me there.
