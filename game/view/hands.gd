@@ -1124,20 +1124,36 @@ func _explain_soil() -> void:
 			_say(why)
 
 
-# What's growing under the pointer and when it's ready, or "".
+# What's growing under the pointer, when it's ready and whether it wants water, or "". With the can out and nothing else to say,
+# how much is in it.
 func _tell_of_soil() -> String:
+	var out := _tell_of_crop()
+	if out == "" and _folks.held == Things.WATERING_CAN:
+		var me: Dictionary = Session.state.people.get(Session.me, {})
+		var water: int = me.get("water", 0)
+		return "Can: %d of %d" % [water, Water.CAN_HOLDS]
+	return out
+
+
+func _tell_of_crop() -> String:
+	var state := Session.state
 	var cell := Vector2i(_ground(_pointer).floor())
-	var soil: Dictionary = Session.state.soil.get(cell, {})
+	var soil: Dictionary = state.soil.get(cell, {})
 	if soil.is_empty() or not _houses.can_point_at(cell):
 		return ""
 	if not Garden.is_planted(soil):
 		if _folks.held == Things.PICKAXE:
 			return "Let the grass grow back"
 		return "Click to plant" if target.get("soil") == cell and Garden.crop_of(_folks.held) != "" else ""
-	var days := Garden.days_left(soil, Session.state.day)
+	var crop: String = Things.ITEMS[soil.what].name
+	if Garden.is_dead(soil):
+		return "Dead %s\nClear it to plant again" % crop.to_lower()
+	var days := Garden.days_left(soil, state.day)
 	var when := "Ready to pick" if days == 0 else "Ready tomorrow" if days == 1 else "Ready in %d days" % days
+	if Garden.is_growing(soil, state.day):
+		when += "\n" + ("Watered today" if Water.looks_watered(state, cell) else "Wilting. Needs water" if Garden.is_wilted(soil) else "Needs water")
 	var by: String = soil.get("by", "")
-	return "%s\n%s%s" % [Things.ITEMS[soil.what].name, when, "" if by in ["", Session.me] else "\nPlanted by %s" % by]
+	return "%s\n%s%s" % [crop, when, "" if by in ["", Session.me] else "\nPlanted by %s" % by]
 
 
 # Corners around whatever I'm pointing at, so it's plain what a click would mean.

@@ -15,8 +15,8 @@ var _material := ShaderMaterial.new()
 # One dot for each cell, lit where there's a path.
 var _paths := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
 var _paths_picture := ImageTexture.create_from_image(_paths)
-# The same for dug soil.
-var _dug := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
+# The same for dug soil, in red. Green is how it looks today: full for wet earth, half for dry.
+var _dug := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_RG8)
 var _dug_picture := ImageTexture.create_from_image(_dug)
 
 
@@ -58,13 +58,20 @@ func show_paths(paths: Dictionary) -> void:
 	_paths_picture.update(_paths)
 
 
-# soil is {cell: what's in it}, as Fields has it.
-func show_dug(soil: Dictionary) -> void:
+# soil is {cell: what's in it}, and looks is {cell: Fields.WET or Fields.DRY}, as Fields has them.
+func show_dug(soil: Dictionary, looks := {}) -> void:
 	_dug.fill(Color.BLACK)
-	for cell in soil:
+	for cell: Vector2i in soil:
 		if Rect2i(Vector2i.ZERO, Plot.SIZE).has_point(cell):
-			_dug.set_pixelv(cell, Color.WHITE)
+			var look: int = looks.get(cell, 0)
+			_dug.set_pixelv(cell, Color(1.0, 1.0 if look == Fields.WET else 0.5 if look == Fields.DRY else 0.0, 0.0))
 	_dug_picture.update(_dug)
+
+
+# What the ground has been told of one cell of soil.
+func dug_at(cell: Vector2i) -> Color:
+	var out := _dug.get_pixelv(cell)
+	return Color(out.r, out.g, 0.0)
 
 
 static func _noise(dots: int, frequency: float) -> ImageTexture:
