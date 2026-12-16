@@ -105,7 +105,7 @@ const WILD := {
 		"body": {"round": 0.1}},
 	"wattle_stump": {"name": "Stump", "tools": [AXE], "hits": 2, "gives": {"wood": 1}, "is_solid": true, "body": {"round": 0.15}},
 	"sapling": {"name": "Sapling", "tools": [AXE, SCYTHE], "hits": 1, "gives": {"sticks": 1}, "is_solid": false},
-	"log": {"name": "Fallen log", "tools": [AXE], "hits": 4, "gives": {"wood": 3}, "is_solid": true, "body": {"round": 0.2, "long": 0.84}},
+	"log": {"name": "Fallen log", "tools": [AXE], "hits": 4, "gives": {"wood": 3}, "is_solid": true, "body": {"round": 0.2, "long": 0.6}},
 	"bush": {"name": "Bush", "tools": [AXE, SCYTHE], "hits": 2, "gives": {"sticks": 2}, "is_solid": true, "slows": 0.5},
 	"grass": {"name": "Long grass", "tools": [SCYTHE], "hits": 1, "gives": {"grass": 1}, "is_solid": false},
 	"weeds": {"name": "Weeds", "tools": [SCYTHE], "hits": 1, "gives": {"grass": 1}, "is_solid": false},

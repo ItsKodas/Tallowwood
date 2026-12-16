@@ -198,6 +198,10 @@ static func _is_free_of_tiles(spot: Vector2, blocked: Obstacles) -> bool:
 static func way_out(spot: Vector2, blocked: Obstacles) -> Vector2:
 	if is_free(spot, blocked):
 		return spot
+	# Just inside something round, like the stump left by a tree they were up against: the shortest way out of it.
+	var pushed := _round(spot, _bodies_near(spot, blocked), blocked)
+	if pushed != spot and is_free(pushed, blocked) and Plot.can_walk_on(Vector2i(pushed.floor())) and Edges.is_clear(spot, pushed, blocked.edges):
+		return pushed
 	var home := Vector2i(spot.floor())
 	var furthest := 12
 	for walls in [blocked.edges, {}]:

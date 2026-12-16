@@ -47,7 +47,7 @@ forest for the most part, and move about fluently round trees, bushes and rocks.
   the rules and the look share it. Same numbers as now, so nothing moves on screen.
 - Each kind's body, in tiles, times its size (0.88 to 1.14):
   - gum: circle 0.16 (the trunk is 0.18 above its flared foot), gum stump 0.24, wattle 0.1, wattle stump 0.15
-  - log: a capsule along the log, 1.24 long overall, 0.2 round
+  - log: a capsule along the log, 1.0 long overall, 0.2 round
   - rock: a capsule 0.7 long, 0.21 round, set where each of the three rock shapes' stones actually lie (one sits well to
     the side); boulder: circle 0.42
   - bush: no body, slows to 0.5 within 0.45 of its middle
@@ -55,8 +55,13 @@ forest for the most part, and move about fluently round trees, bushes and rocks.
 - `Obstacles` keeps solid wild tiles apart from built ones (`grown`). `is_taken` and `is_open` still count them, so
   everything that plans by tiles is unchanged. `Walking` checks bodies instead of the tiles.
 - `Walking.step`: after the tile moves, it pushes out of nearby bodies and boxes along the shortest way out, which
-  slides round them. Walking straight into a built tile's corner that is only clipped by up to 0.2 slides sideways
-  until clear.
+  slides round them. Walking straight into a built tile's corner, or the end of a wall or a door frame, that is only
+  clipped by up to 0.2 slides sideways until clear. Nobody crosses a wall.
+- Someone left just inside a body (the stump of a tree they were up against is wider than its trunk) is eased out the
+  shortest way, before `way_out` falls back to the nearest free tile middle.
+- No body reaches far enough to block the middle of a neighbouring tile, so walks planned from tile middle to tile middle
+  (to bed, in from the road) always get through. A log's capsule is 1.0 long overall for this, a little shorter than
+  drawn.
 
 ## Left to the builder
 

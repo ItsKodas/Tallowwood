@@ -61,8 +61,24 @@ func test_a_log_lies_the_way_it_is_drawn(t):
 		# The log's drawn along its own z.
 		var along := stands.basis * Vector3.BACK
 		var way: Vector2 = Vector2(along.x, along.z).normalized()
-		t.ok(body[0].far_from(placed.foot + way * 0.58 * placed.size) < body[1], "near an end of it at %s" % cell)
-		t.ok(body[0].far_from(placed.foot - way * 0.58 * placed.size) < body[1], "near the other end at %s" % cell)
-		t.ok(body[0].far_from(placed.foot + way * 0.7 * placed.size) > body[1], "but not past it at %s" % cell)
+		t.ok(body[0].far_from(placed.foot + way * 0.48 * placed.size) < body[1], "near an end of it at %s" % cell)
+		t.ok(body[0].far_from(placed.foot - way * 0.48 * placed.size) < body[1], "near the other end at %s" % cell)
+		t.ok(body[0].far_from(placed.foot + way * 0.55 * placed.size) > body[1], "but not past it at %s" % cell)
 		var side: Vector2 = placed.foot + Vector2(along.z, -along.x).normalized() * 0.3 * placed.size
 		t.ok(body[0].far_from(side) > body[1], "nothing out to its side at %s" % cell)
+
+
+# Whatever's on one tile, anyone can still stand in the middle of the next, so walks from middle to middle get through.
+func test_nothing_reaches_the_next_tile_s_middle(t):
+	for what in Things.WILD:
+		var worst := INF
+		for x in 44:
+			for y in range(-2, 34):
+				var cell := Vector2i(x, y)
+				var body := WildBody.of(cell, what)
+				if body.is_empty():
+					continue
+				for side in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+					var middle := Vector2(cell + side) + Vector2.ONE * 0.5
+					worst = minf(worst, body[0].far_from(middle) - body[1] - Walking.ELBOW)
+		t.ok(worst > 0.0, "%s leaves the next tile's middle free, by %.2f" % [what, worst])

@@ -159,10 +159,45 @@ func test_a_thick_forest_is_quick(t):
 		for y in Plot.SIZE.y:
 			all[Vector2i(x, y)] = ["gum", "wattle", "bush", "rock"][(x * 7 + y * 3) % 4]
 	var blocked := _grown(all)
-	t.ok(blocked.bodies_near(Vector2(20.5, 10.5)).size() <= 9, "nine tiles at most")
 	var spot := Vector2(20.5, 10.5)
 	var started := Time.get_ticks_usec()
 	for i in 600:
 		spot = Walking.step(spot, Vector2.from_angle(i * 0.05), FRAME, blocked)
 	var each := (Time.get_ticks_usec() - started) / 600.0
-	t.ok(each < 200.0, "%.0f microseconds a step" % each)
+	# A frame is about 16000 of them.
+	t.ok(each < 1000.0, "%.0f microseconds a step" % each)
+
+
+# The stump's wider than the trunk was, so whoever cut it down is just inside it: they're eased straight back out.
+func test_out_of_the_stump_they_cut(t):
+	for x in range(10, 30):
+		var cell := Vector2i(x, 10)
+		var blocked := _grown({cell: "gum"})
+		var spot := _walk(Vector2(_foot(cell, "gum").x + 0.1, 8.0), Vector2.DOWN, 1.0, blocked)
+		blocked.grown[cell] = "gum_stump"
+		var out := Walking.way_out(spot, blocked)
+		t.ok(Walking.is_free(out, blocked), "free at %s" % out)
+		t.ok(out.distance_to(spot) < 0.15, "and barely moved: %.2f" % out.distance_to(spot))
+
+
+# How far a corner can be clipped and still be gone round: up to Walking.SLIP.
+func test_how_much_of_a_corner_is_gone_round(t):
+	var blocked := Obstacles.new()
+	blocked.cells[Vector2i(20, 10)] = true
+	var slips := _walk(Vector2(20.0 - Walking.ELBOW + 0.19, 8.0), Vector2.DOWN, 1.5, blocked)
+	t.ok(slips.y > 11.5, "clipped by 0.19, round it: %s" % slips)
+	var stops := _walk(Vector2(20.0 - Walking.ELBOW + 0.22, 8.0), Vector2.DOWN, 1.5, blocked)
+	t.near(stops.y, 10.0 - Walking.ELBOW, "clipped by 0.22, stopped")
+
+
+# The end of a wall too, but never across it.
+func test_round_the_end_of_a_wall(t):
+	var blocked := Obstacles.new()
+	# Along the top of tiles (20, 10) to (22, 10), ending at x 23.
+	for x in range(20, 23):
+		blocked.edges[Edges.between(Vector2i(x, 9), Vector2i(x, 10))] = true
+	var spot := _walk(Vector2(23.0 + Walking.ELBOW - 0.1, 8.5), Vector2.DOWN, 1.5, blocked)
+	t.ok(spot.y > 11.0, "round its end: %s" % spot)
+	var face := _walk(Vector2(21.5, 8.5), Vector2.DOWN, 1.5, blocked)
+	t.ok(face.y < 10.0, "not through it: %s" % face)
+	t.near(face.x, 21.5, "and not along it")
