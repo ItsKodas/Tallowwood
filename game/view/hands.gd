@@ -1312,24 +1312,32 @@ func _follow_pointer() -> void:
 	var ground := _ground(_spins_at if is_spinning else _pointer)
 	_cell = Vector2i((ground - Vector2(size - Vector2i.ONE) / 2.0).floor())
 	_to = _place_for(ground, _cell)
-	var top := _top_under(_spins_at if is_spinning else _pointer)
-	if not top.is_empty():
-		_to = _riding(top)
-		_cell = _to.cell
+	_ride_top_under(_spins_at if is_spinning else _pointer)
 
 
-# The top or ledge under the pointer that what I've got could go on, from Tops.top_at, or {}. Never from the map.
+# The top or ledge under the pointer that what I've got could go on, from Tops.top_at, or {}. Never from the map, and
+# never one I can't point at, under a roof or on a wall that's hidden.
 func _top_under(pointer: Vector2) -> Dictionary:
 	if not what in Tops.RIDERS or is_on_map:
 		return {}
 	var line: Array = line_of.call(pointer)
-	return {} if line.is_empty() else Tops.top_at(Session.state, line[0], line[1])
+	var top := {} if line.is_empty() else Tops.top_at(Session.state, line[0], line[1])
+	if top.has("ledge"):
+		return top if _houses.can_point_at_wall(top.ledge) else {}
+	if top.has("on"):
+		var at: Vector2 = top.at
+		return top if _houses.can_point_at(Vector2i(at.floor())) else {}
+	return top
 
 
-# Where it'd go on that top, as a build.
-func _riding(top: Dictionary) -> Dictionary:
+# If there's a top under the pointer, _to goes on it, where the pointer is.
+func _ride_top_under(pointer: Vector2) -> void:
+	var top := _top_under(pointer)
+	if top.is_empty():
+		return
 	var at: Vector2 = top.at
-	return Tops.riding(what, top.merged({"at": at.snappedf(0.05)}, true), turn * 90 + tilt)
+	_to = Tops.riding(what, top.merged({"at": at.snappedf(0.05)}, true), turn * 90 + tilt)
+	_cell = _to.cell
 
 
 # Pale where it can go, red where it can't, with the sides it's used from.
@@ -1493,9 +1501,10 @@ func _is_before(id: int, top: Dictionary) -> bool:
 	var met: Variant = _met_along(_pointer)
 	if line.is_empty() or met == null:
 		return false
-	var from: Vector3 = line[0]
-	var towards: Vector3 = line[1]
-	var far := (Tops.high_of(Session.state, top) - from.y) / towards.y * towards.length()
+	var on_top := Tops.meets(line[0], line[1], Tops.high_of(Session.state, top))
+	if on_top.is_empty():
+		return false
+	var far: float = on_top[1]
 	return (met as Array).any(func(one: Array) -> bool: return one[0] == id and one[1] < far)
 
 
@@ -1548,10 +1557,7 @@ func _step_moving() -> void:
 	var at := _ground(_spins_at if is_spinning else _pointer) + _held_by
 	_cell = Vector2i(at.round())
 	_to = _place_for(at, _cell)
-	var top := _top_under(_spins_at if is_spinning else _pointer)
-	if not top.is_empty():
-		_to = _riding(top)
-		_cell = _to.cell
+	_ride_top_under(_spins_at if is_spinning else _pointer)
 	_why = why_not_put()
 	_ghost.visible = true
 	_ghost.material_override = _ghost_paint

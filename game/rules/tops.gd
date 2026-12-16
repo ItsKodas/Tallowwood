@@ -71,11 +71,11 @@ static func carried(radio: Dictionary, was: Dictionary, now: Dictionary) -> Dict
 # How far off the ground it stands. 0 if what it was on has gone.
 static func high_of(state: Dictionary, build: Dictionary) -> float:
 	if build.has("on"):
-		var table: Dictionary = state.builds.get(build.on, {})
+		var table: Dictionary = state.get("builds", {}).get(build.on, {})
 		var what: String = table.get("what", "")
 		return TOPS[what].high if TOPS.has(what) else 0.0
 	if build.has("ledge"):
-		var piece: Dictionary = state.walls.get(build.ledge, {})
+		var piece: Dictionary = state.get("walls", {}).get(build.ledge, {})
 		return LEDGES.get(piece.get("what", ""), 0.0)
 	return 0.0
 
@@ -94,7 +94,7 @@ static func top_at(state: Dictionary, from: Vector3, towards: Vector3) -> Dictio
 		var build: Dictionary = state.builds[id]
 		if not TOPS.has(build.what) or build.left > 0 or Plot.middle_of(build).distance_to(ground) > near:
 			continue
-		var met := _meets(from, towards, TOPS[build.what].high)
+		var met := meets(from, towards, TOPS[build.what].high)
 		if met.size() == 2 and met[1] < nearest and top_box(build).far_from(met[0]) < 0.0001:
 			nearest = met[1]
 			best = {"on": id, "at": met[0]}
@@ -102,20 +102,23 @@ static func top_at(state: Dictionary, from: Vector3, towards: Vector3) -> Dictio
 		var what: String = state.walls[edge].get("what", "")
 		if not LEDGES.has(what) or Edges.middle(edge).distance_to(ground) > near:
 			continue
-		var met := _meets(from, towards, LEDGES[what])
+		var met := meets(from, towards, LEDGES[what])
 		if met.size() == 2 and met[1] < nearest and _ledge_face(edge, what).has_point(met[0]):
 			nearest = met[1]
 			best = {"ledge": edge, "at": met[0]}
 	return best
 
 
-# Where the line comes to this height, and how far along it that is: [at, far], or [] if it's behind where it starts.
-static func _meets(from: Vector3, towards: Vector3, high: float) -> Array:
-	var far := (high - from.y) / towards.y
-	if far < 0.0:
+# Where the line comes to this height, and how far it is from from: [at, far], or [] if it's behind where it starts or
+# never gets there.
+static func meets(from: Vector3, towards: Vector3, high: float) -> Array:
+	if is_zero_approx(towards.y):
 		return []
-	var at := from + towards * far
-	return [Vector2(at.x, at.z), far]
+	var along := (high - from.y) / towards.y
+	if along < 0.0:
+		return []
+	var at := from + towards * along
+	return [Vector2(at.x, at.z), along * towards.length()]
 
 
 # The top of a window's ledge: the wall's room along it, and the board's depth across it.

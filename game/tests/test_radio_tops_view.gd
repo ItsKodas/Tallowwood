@@ -163,8 +163,12 @@ func test_top_at(t):
 	t.eq(Tops.top_at(state, from, towards).get("on"), T, "the nearer of two tops")
 	t.eq(Tops.top_at(state, from + Vector3(0.0, 0.0, 0.6), towards).get("on"), crate, "past the table's top, the crate's")
 	t.eq(Tops.top_at(state, from + Vector3(0.0, 0.0, 0.6), -towards), {}, "nothing behind where the line starts")
-	# Too far from where the line comes down to the ground.
-	t.eq(Tops.top_at(state, Vector3(23.5, 20.75, 7.0), Vector3(1.0, -1.0, 0.0).normalized()), {}, "")
+	# A line so shallow that it meets T's top more than BUILD_REACH + 2 from where it comes down to the ground.
+	var shallow := Vector3(1.0, -0.07, 0.0).normalized()
+	var near_ground := Vector3(1.0, -0.1, 0.0).normalized()
+	t.ok(0.75 / 0.07 > Homestead.BUILD_REACH + 2.0 and 0.75 / 0.1 < Homestead.BUILD_REACH + 2.0, "")
+	t.eq(Tops.top_at(state, ON_TOP - near_ground * 2.0, near_ground).get("on"), T, "comes down within reach of it")
+	t.eq(Tops.top_at(state, ON_TOP - shallow * 2.0, shallow), {}, "comes down too far from it")
 	await _end(tree, started[1], started[2])
 
 
@@ -178,8 +182,10 @@ func test_outline_on_a_tabletop(t):
 	var land: Homestead = started[0]
 	var main: Main = started[1]
 	var T: int = started[3]
-	for turned in [0, 2]:
-		var spot := ON_TOP if turned == 0 else Vector3(22.5, 0.75, 7.1)
+	# Review Focus 1: with the camera turned, the outline is still where the mouse is on the top.
+	var spots := [ON_TOP, Vector3(22.5, 0.75, 7.1), Vector3(23.0, 0.75, 6.9)]
+	for turned in 3:
+		var spot: Vector3 = spots[turned]
 		_hold(land, "wireless")
 		main.hands.pick_slot(0)
 		await tree.process_frame
@@ -202,10 +208,12 @@ func test_outline_on_a_tabletop(t):
 			var radio: Dictionary = land.state.builds[made[0]]
 			t.eq(radio.get("on"), T, "on the table")
 			t.near(main._builds._drawn[made[0]].node.position.y, 0.75, "drawn on the top")
+			land.change({"do": "build", "id": made[0], "build": null})
+			_tell(land)
 		t.eq(Session.my_bar()[0], null, "out of my hands")
-		if turned == 0:
-			await _turn_camera(tree, main, 2)
-			t.eq(Iso.turn, 2, "")
+		if turned < 2:
+			await _turn_camera(tree, main, 1)
+			t.eq(Iso.turn, turned + 1, "")
 	await _turn_camera(tree, main, -2)
 	t.eq(Iso.turn, 0, "turned back")
 	# On a timber window's ledge, a little off its middle: in the middle of the piece, lined up with the wall.
@@ -345,4 +353,84 @@ func test_carried_and_drawn_at_height(t):
 	land.state.builds[2] = table
 	main._builds.show_all(land.state.builds)
 	t.near(main._builds._drawn[1].node.position.y, 0.75, "drawn on its table whatever order they come in")
+	await _end(tree, main, started[2])
+
+
+func _roof(land: Homestead, main: Main, cells: Array) -> void:
+	land.state.roofs.clear()
+	for cell: Vector2i in cells:
+		land.state.roofs[cell] = {"what": "hip", "of": "planks", "turn": 0, "by": SAM}
+	main._houses.change()
+
+
+# Under a roof, seen from outside, a table's top can't be pointed at, so the outline stays on the ground.
+func test_no_top_under_a_roof(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	_hold(land, "wireless")
+	main.hands.pick_slot(0)
+	await tree.process_frame
+	_roof(land, main, [Vector2i(22, 6), Vector2i(23, 6), Vector2i(22, 7), Vector2i(23, 7)])
+	await tree.process_frame
+	t.ok(main._houses.inside.is_empty() and not main._houses.can_point_at(Vector2i(23, 7)), "outside, under the roof")
+	_hover(main, ON_TOP)
+	t.ok(not Tops.rides(main.hands._to), "on the ground: %s" % main.hands._to)
+	t.near(main.hands._ghost.position.y, 0.04, "")
+	_roof(land, main, [])
+	await tree.process_frame
+	_hover(main, ON_TOP)
+	t.eq(main.hands._to.get("on"), started[3], "on the top once the roof's off")
+	await _end(tree, main, started[2])
+
+
+# A radio on a ledge is pointed at as its wall is: hidden when the roof hides the wall, whichever cell its middle is in.
+func test_pointing_at_a_ledge_under_a_roof(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var radio := _rider(land, {"ledge": W})
+	_stand(land, main, Vector2(23.5, 7.4))
+	await tree.process_frame
+	# Its middle is on the edge, in cell (23, 9) by its floor, so the cell alone would say the other thing each time.
+	for roofed: Vector2i in [Vector2i(23, 8), Vector2i(23, 9)]:
+		_roof(land, main, [roofed])
+		await tree.process_frame
+		var can := main._houses.can_point_at_wall(W)
+		t.eq(can, roofed == Vector2i(23, 9), "the roof on %s %s the wall" % [roofed, "shows" if can else "hides"])
+		t.ok(main._houses.can_point_at(Vector2i(23, 9)) != can, "the cell's answer is the other one")
+		t.eq(main.hands._can_point_at(land.state.builds[radio]), can, "the ledge radio goes by its wall")
+		main.close_panel()
+		_click(main, _middle_of(main._builds._drawn[radio].shape))
+		t.eq(main.panel is RadioPanel, can, "a click opens it only when it can be pointed at")
+	_roof(land, main, [])
+	await _end(tree, main, started[2])
+
+
+# From the build menu with what it takes, a radio goes up on a top like anywhere else.
+func test_building_one_on_a_top(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var bar := Bag.empty(Things.BAR)
+	Bag.put(bar, "planks", 4)
+	Bag.put(bar, "glass", 1)
+	land.set_person(SAM, {"bar": bar})
+	_tell(land)
+	main.hands.start_placing("wireless")
+	await tree.process_frame
+	_hover(main, ON_TOP)
+	t.eq([main.hands._to.get("on"), main.hands.why_not(), main.hands.would_plan()], [started[3], "", false], "")
+	_click(main, ON_TOP)
+	_tell(land)
+	var made := _radios(land)
+	t.eq(made.size(), 1, "placed")
+	if made.size() == 1:
+		var radio: Dictionary = land.state.builds[made[0]]
+		t.eq([radio.get("on"), radio.left > 0], [started[3], true], "on the table, still to go up: %s" % radio)
+		t.near(main._builds._drawn[made[0]].node.position.y, 0.75, "drawn on the top")
+	t.eq(land.state.wanted.size(), 0, "not a plan")
 	await _end(tree, main, started[2])
