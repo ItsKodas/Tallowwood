@@ -1444,6 +1444,8 @@ func let_go_of_f() -> void:
 	_call_off_f()
 	if not is_there:
 		return
+	if was.has("done"):
+		return
 	if was.in_panel:
 		close_panel()
 	else:
@@ -1462,10 +1464,42 @@ func _keep_holding_f(delta: float) -> void:
 	f_hold.held += minf(delta, 0.1)
 	if f_hold.held < HOLD_F_SECONDS:
 		var middle := Plot.middle_of(Session.state.builds[id])
-		hold_ring.show_at(panel.hold_point() if f_hold.in_panel else screen.on_screen(Vector3(middle.x, 1.2, middle.y)), f_hold.held / HOLD_F_SECONDS)
+		var at_panel: bool = f_hold.in_panel and not f_hold.has("done")
+		hold_ring.show_at(panel.hold_point() if at_panel else screen.on_screen(Vector3(middle.x, 1.2, middle.y)), f_hold.held / HOLD_F_SECONDS)
 		return
+	var was := f_hold
 	_call_off_f()
-	StoragePanel.put_away(id)
+	if Session.state.builds[id].what == "pallet":
+		StoragePanel.put_away(id)
+		return
+	# What I'll have left, worked out here, because what the host says comes back a moment later.
+	var carry: Dictionary = was.get("carry", Carry.copy(Session.state.people[Session.me]))
+	var after := Homestead.after_putting_in(carry, Session.state.builds[id])
+	var done: Array = was.get("done", []) + [id]
+	var next := next_storage_near(after if not after.is_empty() else carry, done)
+	if not after.is_empty():
+		Session.ask("store_matching_near" if was.has("done") else "store_matching", {"id": id})
+	elif not was.has("done") and next == -1:
+		# Nothing anywhere: the storage I'm at says why.
+		StoragePanel.put_away(id)
+	if next != -1:
+		f_hold = {"id": next, "held": 0.0, "in_panel": was.in_panel, "done": done, "carry": after if not after.is_empty() else carry, "first": was.get("first", id)}
+
+
+# The closest storage that holding F carries on to, that'd take some of what I'm carrying, or -1.
+func next_storage_near(carry: Dictionary, done: Array) -> int:
+	var best := -1
+	var least := INF
+	var around := folks.blocked()
+	for id in Session.state.builds:
+		var build: Dictionary = Session.state.builds[id]
+		if id in done or not Homestead.is_near_storage(folks.spot, build, around) or Homestead.after_putting_in(carry, build).is_empty():
+			continue
+		var far := Plot.far_from(folks.spot, Plot.area(build))
+		if far < least:
+			least = far
+			best = id
+	return best
 
 
 # Whether what F went down at is still what it'd act on.
@@ -1473,6 +1507,9 @@ func _is_f_still_at() -> bool:
 	var id: int = f_hold.id
 	if not (Session.is_in() and Session.state.builds.has(id) and folks.keys.are_free()):
 		return false
+	if f_hold.has("done"):
+		var is_open_still: bool = (panel is StoragePanel and panel.id == f_hold.first) if f_hold.in_panel else (panel == null or panel is BuildMenu)
+		return is_open_still and Homestead.is_near_storage(folks.spot, Session.state.builds[id], folks.blocked())
 	if f_hold.in_panel:
 		return panel is StoragePanel and panel.id == id
 	return (panel == null or panel is BuildMenu) and hands.usable() == id

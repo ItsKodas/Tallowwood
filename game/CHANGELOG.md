@@ -5,6 +5,9 @@ version, and the title screen says which one you've got.
 
 ## 0.4.2 (not out yet)
 
+- Keep holding F after putting things in storage and the ring moves on to the next storage within 8 tiles that takes
+  some of what you're carrying, then the next, until nothing nearby matches. It skips storage with nothing that matches,
+  and doesn't reach through walls. Let go to stop.
 - Discord only shows the real game. A copy started for testing, on the same PC, no longer shows you as playing solo
   while you're really on the title screen.
 

@@ -231,6 +231,116 @@ func test_a_pile_is_still_picked_up(t):
 	await _end(tree, main, started[2])
 
 
+# Storage a few tiles off, with one of something in.
+func _storage_at(land: Homestead, cell: Vector2i, item: String, what := "crate") -> int:
+	var id: int = land.state.next_id
+	var build := {"what": what, "cell": cell, "turn": 0, "left": 0, "slots": Bag.empty(Things.BUILDS[what].slots)}
+	if item != "":
+		build.slots[0] = {"item": item, "count": 1}
+	land.change({"do": "build", "id": id, "build": build})
+	_tell(land)
+	return id
+
+
+func _carrying(land: Homestead, item: String) -> int:
+	var person: Dictionary = land.state.people[SAM]
+	return Bag.count(person.bar, item) + Bag.count(person.pack, item)
+
+
+func test_keeping_hold_carries_on_to_the_next_storage(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var first := _crate(land, main)
+	var start := Vector2i(Plot.START.floor())
+	var stone := _storage_at(land, start + Vector2i(0, 4), "stone")
+	var gravel := _storage_at(land, start + Vector2i(-6, 0), "gravel")
+	var nothing := _storage_at(land, start + Vector2i(0, -3), "flowers")
+	var too_far := _storage_at(land, start + Vector2i(13, 0), "stone")
+	await tree.process_frame
+	_f(main, true)
+	_hold(main, Main.HOLD_F_SECONDS + 0.1)
+	_tell(land)
+	t.eq([_wood(land, first), _carrying(land, "wood")], [14, 0], "the one I'm at first")
+	t.eq(main.f_hold.get("id"), stone, "then the closest with a match")
+	t.ok(main.hold_ring.share < 0.5, "with the ring starting again: %s" % main.hold_ring.share)
+	_hold(main, Main.HOLD_F_SECONDS * 0.5)
+	t.ok(main.hold_ring.share > 0.4, "over it")
+	_hold(main, Main.HOLD_F_SECONDS * 0.6)
+	_tell(land)
+	t.eq([Bag.count(land.state.builds[stone].slots, "stone"), _carrying(land, "stone")], [5, 0], "")
+	t.eq(main.f_hold.get("id"), gravel, "then the next, from the backpack too")
+	_hold(main, Main.HOLD_F_SECONDS + 0.1)
+	_tell(land)
+	t.eq([Bag.count(land.state.builds[gravel].slots, "gravel"), _carrying(land, "gravel")], [4, 0], "")
+	t.eq([main.f_hold, main.hold_ring.share], [{}, -1.0], "and that's all that matches nearby")
+	t.eq(Bag.count(land.state.builds[too_far].slots, "stone"), 1, "not the far one")
+	t.eq(Bag.count(land.state.builds[nothing].slots, "flowers"), 1, "")
+	_f(main, false)
+	t.eq(main.panel, null, "letting go after does nothing")
+	await _end(tree, main, started[2])
+
+
+func test_nothing_matching_where_i_am_goes_straight_on(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var first := _crate(land, main)
+	land.set_build(first, {"slots": Bag.empty(4)})
+	_tell(land)
+	var stone := _storage_at(land, Vector2i(Plot.START.floor()) + Vector2i(0, 4), "stone")
+	await tree.process_frame
+	var before: Array = main.around.news.showing()
+	_f(main, true)
+	_hold(main, Main.HOLD_F_SECONDS + 0.1)
+	_tell(land)
+	t.eq(Bag.count(land.state.builds[first].slots, "wood"), 0, "nothing went in")
+	t.eq(main.f_hold.get("id"), stone, "on to one that matches")
+	t.eq(main.around.news.showing(), before, "without a warning")
+	await _end(tree, main, started[2])
+
+
+func test_letting_go_partway_stops_it(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	_crate(land, main)
+	var stone := _storage_at(land, Vector2i(Plot.START.floor()) + Vector2i(0, 4), "stone")
+	await tree.process_frame
+	_f(main, true)
+	_hold(main, Main.HOLD_F_SECONDS + 0.1)
+	_tell(land)
+	_hold(main, Main.HOLD_F_SECONDS * 0.5)
+	_f(main, false)
+	_tell(land)
+	t.eq([main.f_hold, main.hold_ring.share, main.panel], [{}, -1.0, null], "it stops, and nothing opens")
+	t.eq(Bag.count(land.state.builds[stone].slots, "stone"), 1, "nothing went in there")
+	await _end(tree, main, started[2])
+
+
+func test_storage_open_carries_on_too(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var first := _crate(land, main)
+	var stone := _storage_at(land, Vector2i(Plot.START.floor()) + Vector2i(0, 4), "stone")
+	await tree.process_frame
+	main.open_build(first, Things.STACK)
+	_f(main, true)
+	_hold(main, Main.HOLD_F_SECONDS + 0.1)
+	_tell(land)
+	t.eq(main.f_hold.get("id"), stone, "on to the next")
+	_hold(main, Main.HOLD_F_SECONDS + 0.1)
+	_tell(land)
+	t.eq(Bag.count(land.state.builds[stone].slots, "stone"), 5, "")
+	t.ok(main.panel is StoragePanel and main.panel.id == first, "the first one stays open")
+	await _end(tree, main, started[2])
+
+
 func _begin(tree: SceneTree) -> Array:
 	var land := Homestead.start(7)
 	land.arrive(SAM, Looks.clean({"name": SAM}))
