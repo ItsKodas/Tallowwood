@@ -12,7 +12,8 @@ const MOST_DIGITS := "300"
 
 # The workbench, or 0 for what I'm making by hand.
 var bench := 0
-var is_by_hand := false
+# Room for this many jobs is kept, so whatever's under it never moves as more are added.
+var keeps_room_for := 0
 var across := 2:
 	set(value):
 		across = value
@@ -51,14 +52,13 @@ func _ready() -> void:
 	_fit()
 
 
-# As wide as full rows beside each other, so nothing moves when there are. What's by hand has the height it could need too, and
-# the bench's queue under it stays where it is.
+# As wide as full rows beside each other, so nothing moves when there are, and as high as keeps_room_for says.
 func _fit() -> void:
 	var each := Pixels.of(self)
 	var row := (PICTURE + BUTTON * 2.0) * each + Brush.words_size(MOST_DIGITS, -1.0, Brush.WORDS - 1).x + 5.0
 	custom_minimum_size.x = ceilf(maxf(WIDTH, row * across + 4.0 * (across - 1)))
-	if is_by_hand:
-		_room.custom_minimum_size.y = maxf(BUTTON, PICTURE) * each * (1 + ceili((Making.HAND_JOBS - 1) / float(across))) + WorkBar.HIGH + 5.0
+	if keeps_room_for > 0:
+		_room.custom_minimum_size.y = maxf(BUTTON, PICTURE) * each * (1 + ceili((keeps_room_for - 1) / float(across))) + WorkBar.HIGH + 5.0
 
 
 func _process(_delta: float) -> void:

@@ -3,28 +3,35 @@ extends ChunkyPanel
 
 # What C opens: a picture of everything there is to make. The picked one is big beside them, with what it needs and how many
 # of each are here, and one button makes as many as I ask. What takes a workbench is greyed unless I'm beside one, and so is
-# anything I'm short of. Along the bottom is what's being made, and by a bench what the biggest unfinished plans still need.
+# anything I'm short of. Under them is what's being made, and by a bench what the biggest unfinished plans still need.
 
 signal closed
 
 const ABOUT := "Uses your bag, then storage nearby"
 const AWAY := "Stand by a workbench to make this"
+const FULL := "The queue's full"
+# More recipes make the grid wider before it's any taller, up to this many across.
 const COLUMNS := 4
+const MOST_COLUMNS := 7
 # In chunky pixels.
 const SQUARE := 22.0
 # How much bigger the picked one is than the squares' pictures.
 const BIG := 2.0
 const PLANS_SHOWN := 2
+const PLAN_GAP := 4
 const MOST_SHOWN := 999
 const ENOUGH := PlainLook.RATINGS.good
 const SHORT := PlainLook.RATINGS.poor
 # Counting what's in storage takes too long for every frame.
 const LOOKS_EVERY := 0.25
 
+# What there's a square for. Tests put more in, to see they fit.
+static var recipes: Dictionary = Things.RECIPES
+
 # {item: Square}, what's made by hand first.
 var squares := {}
 var picked := ""
-# How many lots, and it stays while the panel's open.
+# How many lots. It stays while the panel's open, unless there isn't enough of what's picked next for that many.
 var many := 1
 var name_label := Chunky.label("")
 var have := Chunky.label("", Brush.WORDS - 1, Chunky.FAINT)
@@ -32,8 +39,8 @@ var makes := Chunky.label("", Brush.WORDS - 1, Chunky.FAINT)
 var many_label := Chunky.label("1")
 # Each is {row, icon, words, here}, as many as the most any recipe takes.
 var need_rows := []
-var minus := ChunkyButton.new([{"words": "-", "size": Chunky.TITLE}], func(): _step(-1))
-var plus := ChunkyButton.new([{"words": "+", "size": Chunky.TITLE}], func(): _step(1))
+var minus := ChunkyButton.new([{"icon": "minus"}], func(): _step(-1))
+var plus := ChunkyButton.new([{"icon": "plus"}], func(): _step(1))
 var most_button := ChunkyButton.new([{"words": "Most"}], _press_most)
 var make_button := ChunkyButton.new([{"words": "Make"}], _make, true)
 # In place of the buttons, when it can only be made at a workbench and I'm not by one.
@@ -41,7 +48,7 @@ var note := Chunky.label(AWAY, Brush.WORDS - 1, Chunky.FAINT)
 var my_queue := QueueList.new("In your hands")
 var bench_queue := QueueList.new("At the workbench")
 # What the plans still take, a line each.
-var plans := Chunky.stack([], 4)
+var plans := Chunky.stack([], PLAN_GAP)
 
 var _folks: Folks
 var _hands: Hands
@@ -70,27 +77,32 @@ func _init(folks: Folks, hands: Hands) -> void:
 	var close := ChunkyButton.new([{"words": "Close"}, {"key": "C"}], func(): closed.emit())
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var grid := GridContainer.new()
-	grid.columns = COLUMNS
+	grid.columns = clampi(ceili(recipes.size() / 2.0), COLUMNS, MOST_COLUMNS)
 	grid.add_theme_constant_override("h_separation", 4)
 	grid.add_theme_constant_override("v_separation", 4)
 	grid.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var by_hand := Things.RECIPES.keys().filter(func(item): return Making.is_by_hand(item))
-	var items := by_hand + Things.RECIPES.keys().filter(func(item): return not item in by_hand)
+	var by_hand := recipes.keys().filter(func(item): return _by_hand(item))
+	var items := by_hand + recipes.keys().filter(func(item): return not item in by_hand)
 	for item in items:
-		var square := Square.new(item)
+		var square := Square.new(item, _by_hand(item))
 		square.pressed.connect(pick.bind(item))
 		squares[item] = square
 		grid.add_child(square)
+	# A bench holds more lots, and there's room across for them. Room's kept for all it can hold, so the plans under it stay
+	# put. What's by hand has nothing under it but them, and they're only there by a bench.
+	bench_queue.across = 3
+	bench_queue.keeps_room_for = Making.BENCH_JOBS
 	_queues = Chunky.row([my_queue, bench_queue], 14)
 	super([Chunky.stack([
 		Chunky.row([title, about, close], 14),
 		Chunky.row([grid, _side(items)], 14),
-		plans,
-		_queues], 8)])
-	my_queue.is_by_hand = true
-	# A bench holds more lots, and there's room across for them.
-	bench_queue.across = 3
+		_queues,
+		plans], 8)])
 	refresh()
+
+
+static func _by_hand(item: String) -> bool:
+	return recipes[item].get("by_hand", false)
 
 
 # The picked one, big, beside what it needs, and under them the buttons to make it.
@@ -100,9 +112,9 @@ func _side(items: Array) -> Control:
 	_words_part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var about_it := Chunky.row([_big, _words_part], 8)
 	about_it.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var most_takes: int = Things.RECIPES.values().map(func(recipe): return recipe.takes.size()).max()
-	var needs := Chunky.stack([Chunky.label("Needs, for each", Brush.WORDS - 1, Chunky.FAINT)], 2)
-	var first: String = Things.RECIPES[items[0]].takes.keys()[0]
+	var most_takes: int = recipes.values().map(func(recipe): return recipe.takes.size()).max()
+	var needs := Chunky.stack([Chunky.label("Each one needs", Brush.WORDS - 1, Chunky.FAINT)], 2)
+	var first: String = recipes[items[0]].takes.keys()[0]
 	for i in most_takes:
 		var one := {"icon": ChunkyLine.new([{"icon": first}]), "words": Chunky.label(""), "here": Chunky.label("")}
 		for part in [one.words, one.here]:
@@ -112,6 +124,7 @@ func _side(items: Array) -> Control:
 		needs.add_child(one.row)
 	many_label.side = HORIZONTAL_ALIGNMENT_CENTER
 	many_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	many_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	var steps := []
 	for button in [minus, plus]:
 		button.tooltip_text = Clicks.HINT
@@ -143,15 +156,16 @@ func _ready() -> void:
 # counts change. Letters are a different size in a small window, so it's worked out again then.
 func _fit() -> void:
 	var small := Brush.WORDS - 1
-	var widest := 0.0
+	var widest := Brush.words_size("%d+ nearby" % MOST_SHOWN, -1.0, small).x
 	var needs_widest := 0.0
-	for item in Things.RECIPES:
-		var recipe: Dictionary = Things.RECIPES[item]
+	var make_widest := 0.0
+	for item in recipes:
+		var recipe: Dictionary = recipes[item]
 		widest = maxf(widest, Brush.words_size(Things.ITEMS[item].name).x)
 		widest = maxf(widest, Brush.words_size("Makes %s" % Things.some(item, recipe.gives), -1.0, small).x)
+		make_widest = maxf(make_widest, Brush.words_size("Make %s" % Things.some(item, Making.MOST_AT_ONCE * recipe.gives)).x)
 		for of in recipe.takes:
 			needs_widest = maxf(needs_widest, Brush.words_size(Things.some(of, recipe.takes[of])).x)
-	widest = maxf(widest, Brush.words_size("You have %d+" % MOST_SHOWN, -1.0, small).x)
 	_words_part.custom_minimum_size.x = ceilf(widest)
 	for one in need_rows:
 		one.words.at_least = ceilf(needs_widest)
@@ -164,17 +178,18 @@ func _fit() -> void:
 	# The same height either way.
 	_buttons_or_note.custom_minimum_size.y = step
 	# With room on the row for the most it could ever say.
-	var make_widest := 0.0
-	for item in Things.RECIPES:
-		make_widest = maxf(make_widest, Brush.words_size("Make %s" % Things.some(item, Making.MOST_AT_ONCE * Things.RECIPES[item].gives)).x)
 	var buttons := Brush.words_size("Most").x + make_widest + ChunkyButton.PAD.x * 4.0
 	_side_box.custom_minimum_size.x = ceilf(step * 2.0 + many_label.wraps_at + buttons + 6.0 * 4.0 + 2.0)
 	# Room for the bench's queue even while it isn't there, so the panel's no wider by a bench. Each queue's worked out its own
 	# width by now.
 	_queues.custom_minimum_size.x = my_queue.custom_minimum_size.x + 14.0 + bench_queue.custom_minimum_size.x
+	# Room for every plan's line, so the panel's bottom stays put as plans come and go.
+	plans.custom_minimum_size.y = step * PLANS_SHOWN + PLAN_GAP * (PLANS_SHOWN - 1)
 
 
 func pick(item: String) -> void:
+	if item != picked:
+		many = mini(many, _most(item))
 	picked = item
 	for one in squares:
 		squares[one].is_picked = one == item
@@ -197,11 +212,11 @@ func _make() -> void:
 
 # Where this is made: the workbench, or 0 for by hand.
 func _at(item: String) -> int:
-	return 0 if Making.is_by_hand(item) else _bench
+	return 0 if _by_hand(item) else _bench
 
 
 func _who(item: String) -> Variant:
-	return Session.me if Making.is_by_hand(item) else _bench
+	return Session.me if _by_hand(item) else _bench
 
 
 func _process(delta: float) -> void:
@@ -213,7 +228,10 @@ func _process(delta: float) -> void:
 
 # How many of one thing there are to make item out of, where it's made, which is what the host counts too.
 func _count(item: String, of: String) -> int:
-	var is_at_bench := not Making.is_by_hand(item) and _bench != 0
+	return _count_at(not _by_hand(item) and _bench != 0, of)
+
+
+func _count_at(is_at_bench: bool, of: String) -> int:
 	var key := "%s %s" % [is_at_bench, of]
 	if not _counts.has(key):
 		var spot := Plot.middle(Plot.area(Session.state.builds[_bench])) if is_at_bench else _folks.spot
@@ -223,19 +241,31 @@ func _count(item: String, of: String) -> int:
 
 # How many lots there's enough here for.
 func _lots(item: String) -> int:
-	var takes: Dictionary = Things.RECIPES[item].takes
+	var takes: Dictionary = recipes[item].takes
 	return takes.keys().map(func(of): return _count(item, of) / takes[of]).min()
 
 
 func _can_make(item: String) -> bool:
-	return (Making.is_by_hand(item) or _bench != 0) and _lots(item) > 0
+	return (_by_hand(item) or _bench != 0) and _lots(item) > 0
+
+
+func _jobs(item: String) -> Array:
+	return Session.state.work.get(_who(item), {}).get("jobs", [])
+
+
+# How many more lots the queue takes, as the host counts.
+func _room(item: String) -> int:
+	return (Making.HANDS_HOLD if _by_hand(item) else Making.BENCH_HOLDS) - _jobs(item).reduce(func(sum, job): return sum + job.many, 0)
+
+
+func _is_full(item: String) -> bool:
+	var jobs := _jobs(item)
+	return _room(item) <= 0 or jobs.size() >= (Making.HAND_JOBS if _by_hand(item) else Making.BENCH_JOBS) and not jobs.any(func(job): return job.item == item)
 
 
 # As many as there's enough for, and room for in the queue, or 1 if that's none.
 func _most(item: String) -> int:
-	var work: Dictionary = Session.state.work.get(_who(item), {})
-	var room: int = (Making.HANDS_HOLD if Making.is_by_hand(item) else Making.BENCH_HOLDS) - work.get("jobs", []).reduce(func(sum, job): return sum + job.many, 0)
-	return clampi(mini(_lots(item), room), 1, Making.MOST_AT_ONCE)
+	return clampi(mini(_lots(item), _room(item)), 1, Making.MOST_AT_ONCE)
 
 
 func refresh() -> void:
@@ -260,11 +290,11 @@ func refresh() -> void:
 
 
 func _show_picked() -> void:
-	var recipe: Dictionary = Things.RECIPES[picked]
+	var recipe: Dictionary = recipes[picked]
 	_big.item = picked
 	_big.tint = ChunkyButton.CANT if squares[picked].is_greyed else Color.WHITE
 	name_label.text = Things.ITEMS[picked].name
-	have.text = "You have %s" % _up_to(_count(picked, picked))
+	have.text = "%s nearby" % _up_to(_count(picked, picked))
 	var takes: Array = recipe.takes.keys()
 	for i in need_rows.size():
 		var one: Dictionary = need_rows[i]
@@ -282,8 +312,15 @@ func _show_picked() -> void:
 	var words := [{"words": "Make %s" % Things.some(picked, many * recipe.gives)}]
 	if make_button.parts != words:
 		make_button.parts = words
-	make_button.disabled = not _can_make(picked)
-	note.visible = not Making.is_by_hand(picked) and _bench == 0
+	var is_full := _is_full(picked)
+	make_button.disabled = not _can_make(picked) or is_full
+	make_button.tooltip_text = FULL if is_full else ""
+	# Asking for more than there is only makes what there is, so it says.
+	var can := mini(_lots(picked), _room(picked))
+	var is_over := _can_make(picked) and not is_full and many > can
+	many_label.color = SHORT if is_over else Brush.LIGHT
+	many_label.tooltip_text = "" if not is_over else "Only enough here for %d" % can if _lots(picked) <= _room(picked) else "Only room in the queue for %d" % can
+	note.visible = not _by_hand(picked) and _bench == 0
 	_buttons.visible = not note.visible
 
 
@@ -296,15 +333,17 @@ func _up_to(many_here: int) -> String:
 	return str(many_here) if many_here <= MOST_SHOWN else "%d+" % MOST_SHOWN
 
 
-# The biggest buildings that aren't finished, a line each with a button for what's missing.
+# The biggest buildings that aren't finished, a line each with a button for what's missing that a bench makes.
 func _show_plans() -> void:
 	var still := Carpentry.still_needed(Session.state).slice(0, PLANS_SHOWN)
 	var has := {}
-	for item in squares:
-		if Making.is_by_hand(item):
-			continue
-		# What's on its way counts too, or it would be made twice.
-		has[item] = _count(item, item) + Making.coming(Session.state, _who(item), item) + Session.state.work.get(_who(item), {}).get("ready", {}).get(item, 0)
+	for plan in still:
+		for item in plan.needs:
+			if not has.has(item):
+				has[item] = _count_at(true, item)
+				# What's on its way counts too, or it would be made twice.
+				if _is_made_at_bench(item):
+					has[item] += Making.coming(Session.state, _bench, item) + Session.state.work.get(_bench, {}).get("ready", {}).get(item, 0)
 	if _last_plans == [still, has]:
 		return
 	_last_plans = [still, has.duplicate()]
@@ -313,15 +352,18 @@ func _show_plans() -> void:
 		row.queue_free()
 	for plan in still:
 		var goods: Array = plan.needs.keys().map(func(item): return Things.some(item, plan.needs[item]))
+		var is_short := false
 		var lots := {}
 		for item in plan.needs:
-			var short: int = plan.needs[item] - has.get(item, 0)
+			var short: int = plan.needs[item] - has[item]
 			# The next plan can't count on the same ones.
 			has[item] = maxi(-short, 0)
-			if short > 0 and Things.RECIPES.has(item):
-				lots[item] = ceili(float(short) / Things.RECIPES[item].gives)
+			if short > 0:
+				is_short = true
+				if _is_made_at_bench(item):
+					lots[item] = ceili(float(short) / Things.RECIPES[item].gives)
 		var said := "%s's plan, %d by %d, still needs %s" % [Things.names(plan.drew), plan.size.x, plan.size.y, " and ".join(goods)]
-		if lots.is_empty():
+		if not is_short:
 			said = "%s's plan, %d by %d: enough made or on the way" % [Things.names(plan.drew), plan.size.x, plan.size.y]
 		var words := Chunky.label(said, Brush.WORDS - 1)
 		words.can_trim = true
@@ -332,12 +374,16 @@ func _show_plans() -> void:
 		var button := ChunkyButton.new([{"words": "Make it all"}], func():
 			for item in lots:
 				Session.ask("make", {"id": _bench, "item": item, "many": mini(lots[item], Making.MOST_AT_ONCE)}))
-		# Not seen but still there, so the line's as high and what's under it stays put.
+		# Not seen but still there, so the line's as high either way.
 		if lots.is_empty():
 			button.disabled = true
 			button.modulate.a = 0.0
 			button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		plans.add_child(Chunky.row([words, button], 10))
+
+
+static func _is_made_at_bench(item: String) -> bool:
+	return Things.RECIPES.has(item) and not Making.is_by_hand(item)
 
 
 # One thing that can be made, to pick. Orange round the picked one, and greyed with a dashed edge if it can't be made here.
@@ -355,12 +401,12 @@ class Square extends BaseButton:
 				queue_redraw()
 
 
-	func _init(what: String) -> void:
+	func _init(what: String, is_by_hand: bool) -> void:
 		item = what
 		focus_mode = Control.FOCUS_NONE
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		tooltip_text = Things.ITEMS[item].name + ("" if Making.is_by_hand(item) else ", at a workbench")
+		tooltip_text = Things.ITEMS[item].name + ("" if is_by_hand else ", at a workbench")
 		set_notify_transform(true)
 		for changed in [mouse_entered, mouse_exited]:
 			changed.connect(queue_redraw)
@@ -384,8 +430,8 @@ class Square extends BaseButton:
 		brush.box(rect, fill, Color.TRANSPARENT if is_greyed else line)
 		if is_greyed:
 			_dashes(brush.each, line)
-		elif is_picked:
-			# Twice as thick, so it's clear which.
+		if is_picked:
+			# Twice as thick, so it's clear which, greyed or not.
 			var corner := Brush.snapped_on(self, Vector2.ONE * brush.each)
 			var inside := Rect2(corner, Brush.snapped_on(self, size - Vector2.ONE * brush.each) - corner)
 			for edge in [Rect2(inside.position, Vector2(inside.size.x, brush.each)), Rect2(inside.position.x, inside.end.y - brush.each, inside.size.x, brush.each),
@@ -448,7 +494,7 @@ class Picture extends Control:
 
 	func _fit() -> void:
 		var most := Vector2.ZERO
-		for one in Things.RECIPES:
+		for one in CraftPanel.recipes:
 			most = most.max(Icons.texture(one).get_size())
 		custom_minimum_size = (most * _times * Pixels.of(self)).ceil()
 		queue_redraw()
