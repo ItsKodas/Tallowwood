@@ -904,13 +904,15 @@ func pieces_changed() -> void:
 
 
 func _is_on_wall(at: Vector2i, by_outline: bool) -> bool:
-	var is_plan: bool = Session.state.plans.has(at)
-	if not (_houses.is_low_plan(at) if is_plan else _houses.is_clear(at)):
+	# A plan and a finished piece can share an edge. It's only low if all that's drawn there is.
+	var wall: String = Session.state.walls.get(at, {}).get("what", "")
+	var is_low: bool = (not Session.state.plans.has(at) or _houses.is_low_plan(at)) and (wall == "" or _houses.is_clear(at))
+	if not is_low:
 		return _is_on_part(at, Rect2(-0.5, 0.0, 1.0, PieceLook.HIGH))
 	if _is_on_part(at, Rect2(-0.5, 0.0, 1.0, PieceLook.LOW)):
 		return true
 	# A wall, a window or a plan for one has dropped, so there's nothing more of it.
-	if is_plan or PieceLook.drops(Session.state.walls[at].what) or not by_outline or not _is_on_part(at, Rect2(-0.5, 0.0, 1.0, PieceLook.HIGH)):
+	if wall == "" or PieceLook.drops(wall) or not by_outline or not _is_on_part(at, Rect2(-0.5, 0.0, 1.0, PieceLook.HIGH)):
 		return false
 	# Only the frame, so the glass can be seen through to what's behind it.
 	return not _is_on_part(at, Rect2(-0.5 + OUTLINE, 0.0, 1.0 - OUTLINE * 2.0, PieceLook.HIGH - OUTLINE))
