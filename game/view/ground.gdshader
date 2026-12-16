@@ -7,6 +7,8 @@ uniform sampler2D grain : filter_nearest, repeat_enable;
 uniform sampler2D patches : filter_linear, repeat_enable;
 // One dot for each cell, lit where there's a path.
 uniform sampler2D paths : filter_nearest, repeat_disable, hint_default_black;
+// The same for soil that's been dug. The rows are drawn on top by Fields.
+uniform sampler2D dug : filter_nearest, repeat_disable, hint_default_black;
 
 // How many dots the grain has across.
 const float GRAIN = 224.0;
@@ -24,6 +26,12 @@ const vec3 SOIL = vec3(0.58, 0.52, 0.36);
 const vec3 GRAVEL[3] = vec3[3](vec3(0.70, 0.60, 0.50), vec3(0.76, 0.67, 0.56), vec3(0.83, 0.75, 0.64));
 const vec3 TAR[3] = vec3[3](vec3(0.46, 0.44, 0.49), vec3(0.43, 0.41, 0.46), vec3(0.49, 0.47, 0.52));
 const vec3 LINES = vec3(0.91, 0.86, 0.75);
+// Dug soil: the bottom of the furrows, damp down the middle of them, and crumbs.
+const vec3 DUG = vec3(0.54, 0.45, 0.32);
+const vec3 DAMP = vec3(0.43, 0.35, 0.25);
+const vec3 CRUMBS = vec3(0.66, 0.56, 0.42);
+// How far the loose earth around it reaches into the grass, in cells, at most.
+const float SPILL = 0.32;
 
 // How much is nibbled off the sides of a path, and how far its corners are filled in or rounded off, in cells.
 const float NIBBLE = 0.2;
@@ -65,6 +73,37 @@ bool on_path(vec2 at, float speck) {
 	return (across || edge.x > nibble || turns && edge.y < filled) && (along || edge.y > nibble || turns && edge.x < filled);
 }
 
+bool is_dug(ivec2 cell) {
+	ivec2 size = textureSize(dug, 0);
+	if (cell.x < 0 || cell.y < 0 || cell.x >= size.x || cell.y >= size.y) {
+		return false;
+	}
+	return texelFetch(dug, cell, 0).r > 0.5;
+}
+
+// How far it is to the nearest dug soil, in cells: 0 inside, and more than SPILL with none near. The rim reaches less than
+// half a cell, so only this cell and the three on the side of it that this spot is nearest can matter.
+float from_dug(vec2 at) {
+	ivec2 cell = ivec2(floor(at));
+	vec2 off = fract(at) - 0.5;
+	ivec2 side = ivec2(off.x < 0.0 ? -1 : 1, off.y < 0.0 ? -1 : 1);
+	vec2 edge = 0.5 - abs(off);
+	if (is_dug(cell)) {
+		return 0.0;
+	}
+	float nearest = 1.0;
+	if (is_dug(cell + ivec2(side.x, 0))) {
+		nearest = edge.x;
+	}
+	if (is_dug(cell + ivec2(0, side.y))) {
+		nearest = min(nearest, edge.y);
+	}
+	if (is_dug(cell + side)) {
+		nearest = min(nearest, length(edge));
+	}
+	return nearest;
+}
+
 void vertex() {
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	dots = max(round(abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5 * sqrt(0.5)), 4.0);
@@ -79,7 +118,13 @@ void fragment() {
 	float wet = texture(patches, at / TILE / 0.6 + vec2(0.31, 0.77)).r;
 	float edge = (speck - 0.5) * 0.5;
 	vec3 color;
-	if (at.y > ROAD_FROM + edge * 0.5 && at.y < ROAD_TO + edge * 0.5) {
+	float near = from_dug(at);
+	if (near <= 0.0) {
+		// Dug soil wins over the gravel and paths that would reach into it. The rows lie along x, a quarter of a cell in from
+		// each side, so the furrows are on the cell's edges and down its middle.
+		float furrow = abs(fract(at.y * 2.0) - 0.5) * 2.0;
+		color = speck > 0.62 ? CRUMBS : furrow > 0.8 - (speck - 0.5) * 0.3 ? DAMP : DUG;
+	} else if (at.y > ROAD_FROM + edge * 0.5 && at.y < ROAD_TO + edge * 0.5) {
 		color = TAR[int(speck * 2.99)];
 		float from_middle = abs(at.y - ROAD_MIDDLE);
 		if (abs(from_middle - LINE_AT) < 0.08 || from_middle < 0.08 && mod(at.x, 3.0) < 1.6) {
@@ -91,6 +136,15 @@ void fragment() {
 		color = GRASS[clamp(int((speck * 0.45 + patch * 0.75 - 0.1) * 4.0), 0, 3)];
 		if (wet > 0.73 + speck * 0.12) {
 			color = mix(DRY, SOIL, step(0.86, wet + speck * 0.1));
+		}
+		// Dug soil, and a ragged rim of loose earth around it: dark near, then paler, then specks in the grass.
+		float rim = SPILL * clamp(0.25 + speck * 0.9 + (patch - 0.5) * 0.8, 0.0, 1.0);
+		if (near < rim * 0.55) {
+			color = speck > 0.66 ? CRUMBS : DUG;
+		} else if (near < rim) {
+			color = mix(SOIL, DUG, step(0.5, speck));
+		} else if (near < rim * 1.5 && speck > 0.68) {
+			color = SOIL;
 		}
 	}
 	ALBEDO = pow(color, vec3(2.2));

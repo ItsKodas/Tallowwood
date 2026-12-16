@@ -63,6 +63,8 @@ one you've got.
 - Hold Shift to walk instead of jogging.
 - Grow things. Make a hoe at a workbench, dig some soil and plant it. Radishes take two days and pineapples take eight, and
   drivers buy all of it. Swing a pickaxe at bare soil to let the grass grow back.
+- Dug soil looks dug: lumpy rows with clods, light along the tops and shade in the furrows, and a ragged edge of loose
+  earth into the grass instead of a straight line.
 - Windows: gaps in a wall over a ledge, which join up side by side. Order glass from Bev's in the Delivery app for proper
   ones, and draw them right over the gaps.
 - Daylight comes in. Sunbeams come through windows and open doors, move with the time of day, stop at whatever's in the way

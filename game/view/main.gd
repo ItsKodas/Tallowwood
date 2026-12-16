@@ -97,6 +97,7 @@ func _ready() -> void:
 	hands.meets = func(from: Vector3, towards: Vector3) -> Array: return _builds.met_along(from, towards, Hands.PICKS_UP_TO, Hands.PICKS_NEAR)
 	var land := Land.new()
 	_builds.paths_changed.connect(land.show_paths)
+	_fields.dug.connect(land.show_dug)
 	for part in [land, _wild, _fields, _builds, _houses, _wishes, _highway, _sky, folks, hands]:
 		screen.world.add_child(part)
 	for part in [folks, _builds, _highway]:
