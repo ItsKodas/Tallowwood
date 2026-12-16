@@ -47,14 +47,29 @@ static func is_free_bed(state: Dictionary, id: int) -> bool:
 	return not state.people.values().any(func(person): return person.get("bed", 0) == id)
 
 
-# {bed, way, where} for the free bed that's quickest to walk to, if it's near enough, or {}. The way starts where I am and ends
-# in the middle of a tile beside the bed, on a side it's got into from. With only, that bed or none.
+# {bed, way, where} for the free bed that's quickest to walk to, if it's near enough, or {}. A proper bed comes before a swag,
+# which leaves you sore. The way starts where I am and ends in the middle of a tile beside the bed, on a side it's got into
+# from. With only, that bed or none.
 static func nearest(state: Dictionary, from: Vector2, blocked: Obstacles, skipping := [], only := 0) -> Dictionary:
-	# {tile to stand on: the bed it's beside}
-	var goals := {}
+	# {how sore it leaves you: [beds]}
+	var kinds := {}
 	for id in state.builds:
 		if id in skipping or only != 0 and id != only or not is_free_bed(state, id):
 			continue
+		kinds.get_or_add(Things.BUILDS[state.builds[id].what].get("sore_until", 0.0), []).append(id)
+	var sore := kinds.keys()
+	sore.sort()
+	for each in sore:
+		var found := _nearest_of(state, kinds[each], from, blocked)
+		if not found.is_empty():
+			return found
+	return {}
+
+
+static func _nearest_of(state: Dictionary, beds: Array, from: Vector2, blocked: Obstacles) -> Dictionary:
+	# {tile to stand on: the bed it's beside}
+	var goals := {}
+	for id in beds:
 		var build: Dictionary = state.builds[id]
 		for cell in Plot.access(build):
 			if Plot.can_walk_on(cell) and not blocked.is_taken(cell) and not blocked.edges.has(Edges.between(cell, Plot.next_to(build, cell))):

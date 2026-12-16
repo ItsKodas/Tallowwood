@@ -166,8 +166,8 @@ one you've got.
   delivery bay and drop the pallet beside it.
 - Once you have a bay, drivers only stop by the road elsewhere when the bays are full, and never right in front of
   something you've built. Placing a bay shows which way the car will face, where it pulls in from, and how many can park.
-- Z with a free bed or swag close by walks you over to it and puts you to bed. Moving, Esc or Z again stops on the way.
-  If someone gets in first, you go on to the next free one.
+- Z with a free bed or swag close by walks you over to it and puts you to bed, in a proper bed if there's one near. Moving,
+  Esc or Z again stops on the way. If someone gets in first, you go on to the next free one.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.
 
 ## 0.2.0 (not out yet)

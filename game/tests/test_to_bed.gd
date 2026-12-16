@@ -29,6 +29,16 @@ func test_the_nearer_one(t):
 	t.eq(find().get("bed"), near, "")
 
 
+# A swag leaves you sore, so a proper bed nearby comes first, even if it's further.
+func test_a_proper_bed_first(t):
+	begin()
+	put("swag", NEAR_BED)
+	var bed := put("bed", FAR_BED)
+	t.eq(find().get("bed"), bed, "")
+	land.state.builds[bed].cell = Vector2i(22, 26)
+	t.eq(find().get("bed"), bed - 1, "the bed's too far, so the swag")
+
+
 func test_not_one_thats_taken_or_unfinished(t):
 	begin()
 	var near := put("bed", NEAR_BED)

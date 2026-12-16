@@ -17,7 +17,7 @@ to a nearby bed and get into it instead.
 ## Behaviour
 
 - **Nearby:** the closest finished bed or swag that's free and that I can walk to in about 15 m. None: sleep where I stand,
-  as before.
+  as before. A proper bed nearby comes before a swag, even if the swag is closer (owner, 16 December 2026).
 - **Asking first:** Z still asks; the panel says "Sleep in that bed?" and the bed gets the ring. Z again means yes.
 - **Taken on the way:** go on to the next free bed nearby. None: stop, say someone's in that bed, stay awake.
 - **No way to it** (walled in, fenced off): it doesn't count.
