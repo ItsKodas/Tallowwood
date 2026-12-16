@@ -3,7 +3,8 @@
 *Design, 16 December 2026. Parts marked "owner" are the owner's decisions from the brainstorm on 16 December 2026. Parts marked
 "my call" were decided by Claude and can be changed. Branch `dark-nights`. A builder check and two reviewers (multiplayer, saves
 and the renderer; fun, balance, scope and likeness) read the first draft. Their findings are folded in, and the three questions
-they raised were answered by the owner.*
+they raised were answered by the owner. A fresh reviewer checked the fixes, and its findings are folded in too. **Approved by
+the owner on 16 December 2026.***
 
 ## Why
 
