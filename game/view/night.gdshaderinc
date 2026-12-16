@@ -44,11 +44,11 @@ float pool(float far, float reach, vec2 pixel) {
 }
 
 // Every listed light's pool at this spot. pixel is the screen pixel stuck to the ground: FRAGCOORD.xy + ground_scroll.
-vec3 lamplight(vec3 spot, vec2 pixel) {
+// inside is whether the spot is under a roof, where only lights under a roof reach, so a fire outside doesn't flood the room
+// beside it.
+vec3 pools(vec3 spot, vec2 pixel, bool inside) {
 	vec2 on_ground = floor(pixel);
 	vec3 light = vec3(0.0);
-	// Under a roof only lights under a roof reach, so a fire outside doesn't flood the room beside it.
-	bool inside = under_roof(spot);
 	for (int i = 0; i < lamp_count; i++) {
 		vec4 at = texelFetch(lamp_list, ivec2(i, 0), 0);
 		float far = distance(spot, at.xyz);
@@ -62,8 +62,14 @@ vec3 lamplight(vec3 spot, vec2 pixel) {
 	return light / (1.0 + much * CROWDED);
 }
 
-// The sky's light the night took, given back under a roof, and nothing outdoors.
-vec3 night_back(vec3 spot) {
-	return under_roof(spot) ? indoor_night : vec3(0.0);
+// Only the lamps' pools, for a surface that gets the sky's light some other way.
+vec3 lamplight(vec3 spot, vec2 pixel) {
+	return pools(spot, pixel, under_roof(spot));
+}
+
+// The lamps' pools, and the sky's light the night took given back under a roof. Whether it's under a roof is looked up once.
+vec3 night_light(vec3 spot, vec2 pixel) {
+	bool inside = under_roof(spot);
+	return pools(spot, pixel, inside) + (inside ? indoor_night : vec3(0.0));
 }
 #endif

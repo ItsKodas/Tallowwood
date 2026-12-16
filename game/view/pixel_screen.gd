@@ -170,6 +170,16 @@ func line_through(at: Vector2) -> Array:
 	return [_camera.project_ray_origin(seen), _camera.project_ray_normal(seen)]
 
 
+# Half the screen's width and height, in units, measured square on to the camera.
+func half_seen() -> Vector2:
+	return Vector2(world.size) / _each_unit / 2.0
+
+
+# Which way the camera faces. It glides round as the view turns.
+func camera_facing() -> Basis:
+	return _camera.basis
+
+
 # One step closer or further, if there is one.
 func zoom(closer: int) -> void:
 	_zoom = clampi(_zoom - closer, 0, ZOOMS.size() - 1)

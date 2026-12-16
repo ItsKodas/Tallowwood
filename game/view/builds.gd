@@ -272,7 +272,7 @@ func tap(id: int) -> void:
 		_drawn[id].pop = POP_SECONDS
 
 
-func step(seconds: float, hour: float, lamps: float, me: Vector2, dark := 1.0) -> void:
+func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) -> void:
 	var is_fire_time := hour >= FIRE_FROM or hour < FIRE_TO
 	for id in _drawn:
 		_drawn[id].node.visible = id != lifted
@@ -338,7 +338,8 @@ func lights() -> Array:
 	var out := []
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
-		if one.lit <= 0.0:
+		# One being moved is hidden, so it lights nothing.
+		if one.lit <= 0.0 or id == lifted:
 			continue
 		var stands: Transform3D = one.node.transform
 		match one.build.what:

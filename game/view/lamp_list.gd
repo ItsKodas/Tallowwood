@@ -11,6 +11,20 @@ const FADES_OVER := 2.0
 static var _texture: ImageTexture
 
 
+# Only the lights whose pools can show on screen. middle is any spot the camera looks straight at, camera is which way the
+# camera faces, and half_seen is half the screen's width and height in units. The camera sees square on, without things
+# growing nearer, so a pool never shows further across or up the screen than its reach. A light further than that outside
+# the screen's edges can't light anything on it, however tall: it isn't listed, so it isn't worked out for every pixel.
+static func in_view(lights: Array, middle: Vector3, camera: Basis, half_seen: Vector2) -> Array:
+	var out := []
+	for light in lights:
+		var away: Vector3 = light["at"] - middle
+		var reach: float = light["reach"]
+		if absf(away.dot(camera.x)) <= half_seen.x + reach and absf(away.dot(camera.y)) <= half_seen.y + reach:
+			out.append(light)
+	return out
+
+
 # At most `most` lights, nearest first. Each gets a share from 0 to 1: the ones close to the cutoff fade toward 0.
 static func nearest(lights: Array, middle: Vector3, most := MOST) -> Array:
 	var ranked := []

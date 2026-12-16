@@ -37,5 +37,5 @@ void fragment() {
 	float edge = step(0.72, fract(down));
 	ALBEDO = COLOR.rgb * mix(0.86, 1.14, shade) * mix(1.0, 0.62, edge) * (fract(across) < 0.12 ? 0.8 : 1.0);
 	ROUGHNESS = 1.0;
-	EMISSION = shine(vec4(ALBEDO, COLOR.a)) + ALBEDO * (lamplight(spot, FRAGCOORD.xy + ground_scroll) + night_back(spot));
+	EMISSION = shine(vec4(ALBEDO, COLOR.a)) + ALBEDO * night_light(spot, FRAGCOORD.xy + ground_scroll);
 }

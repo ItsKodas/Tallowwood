@@ -202,6 +202,23 @@ func test_past_the_most_they_fade_not_pop(t):
 		t.ok(kept[i]["share"] <= kept[i - 1]["share"], "shares never rise going outward at %d" % i)
 
 
+# A camera looking along -z, with a screen 10 units wide and 6 high.
+func test_only_lights_that_can_show_are_listed(t):
+	var near := {"at": Vector3(3, 1, 0), "reach": 4.0, "color": Color(1, 1, 1)}
+	var pool_reaches_in := {"at": Vector3(8, 1, 0), "reach": 4.0, "color": Color(1, 1, 1)}
+	var far := {"at": Vector3(40, 1, 0), "reach": 4.0, "color": Color(1, 1, 1)}
+	var far_up := {"at": Vector3(0, 8, 0), "reach": 4.0, "color": Color(1, 1, 1)}
+	var seen := LampList.in_view([near, pool_reaches_in, far, far_up], Vector3.ZERO, Basis.IDENTITY, Vector2(5, 3))
+	t.eq(seen.size(), 2, "two can show")
+	t.ok(near in seen, "the near one")
+	t.ok(pool_reaches_in in seen, "one off the side whose pool reaches onto the screen")
+	t.ok(not far in seen, "not the far one")
+	t.ok(not far_up in seen, "nor one past the top, by more than its reach")
+	# Along the way the camera looks, a light is no further across the screen, however far it is.
+	var behind := {"at": Vector3(0, 0, -50), "reach": 4.0, "color": Color(1, 1, 1)}
+	t.eq(LampList.in_view([behind], Vector3.ZERO, Basis.IDENTITY, Vector2(5, 3)).size(), 1, "straight along the camera's line")
+
+
 func test_with_room_for_all_none_fade(t):
 	for light in LampList.nearest(_lights_along(3), Vector3.ZERO, 48):
 		t.eq(light["share"], 1.0, "full share")
@@ -239,6 +256,15 @@ func test_lit_lights_are_listed(t):
 	var builds: Builds = await _lit_builds()
 	builds.step(0.1, 23.0, 1.0, Vector2.ZERO)
 	t.eq(builds.lights().size(), 5, "one lantern, three along the string, one fire")
+	builds.free()
+
+
+func test_a_light_being_moved_is_not_listed(t):
+	var builds: Builds = await _lit_builds()
+	builds.lifted = 1
+	builds.step(0.1, 23.0, 1.0, Vector2.ZERO)
+	t.eq(builds.lights().size(), 4, "the string and the fire, not the lantern in my hands")
+	t.ok(builds.lights().all(func(light): return light["reach"] != Builds.LANTERN_REACH), "no lantern")
 	builds.free()
 
 
@@ -329,3 +355,50 @@ func test_roofed_cells(t):
 
 func test_no_roofs_old_save(t):
 	t.eq(Houses.roofed({}), {}, "none")
+
+
+# In the whole scene at night: a far lantern isn't handed to the shaders, and the Night row shows straight away, even while
+# the Esc menu has the game waiting.
+func test_in_the_scene(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var land := Homestead.start(7)
+	land.arrive("Sam", Looks.clean({"name": "Sam"}))
+	land.state.hour = 23.0
+	land.take_changes()
+	var was := [Session.state, Session.me, Session.world]
+	Session.state = land.state
+	Session.me = "Sam"
+	Session.world = land
+	var main: Main = load("res://view/main.tscn").instantiate()
+	main.reads_command_line = false
+	main.uses_router = false
+	main.moves_mouse = false
+	main.settings_path = "user://test_view.cfg"
+	await tree.process_frame
+	tree.root.add_child(main)
+	main.around.arrives = false
+	main._on_joined(Plot.START, 0.0)
+	var here := Vector2i(Plot.START)
+	main._builds.show_all({
+		1: {"what": "lantern", "cell": here + Vector2i(2, 0), "turn": 0, "left": 0},
+		2: {"what": "lantern", "cell": here + Vector2i(80, 0), "turn": 0, "left": 0},
+	})
+	for frame in 3:
+		await tree.process_frame
+	t.eq(main._builds.lights().size(), 2, "both lanterns are lit")
+	var shown := main.lights_shown()
+	t.eq(shown.size(), 1, "only the near one is handed over: %s" % [shown])
+	if shown.size() == 1:
+		t.ok(Vector2(shown[0]["at"].x, shown[0]["at"].z).distance_to(Plot.START) < 4.0, "the near one")
+	# Moving the slider while nothing steps the sky.
+	var hour: float = main._sky._shown
+	main.set_night_brightness(0.0)
+	var darkest: float = main._sky._environment.ambient_light_energy
+	main.set_night_brightness(1.0)
+	t.ok(main._sky._environment.ambient_light_energy > darkest, "brighter at once: %f after %f" % [main._sky._environment.ambient_light_energy, darkest])
+	t.eq(main._sky._shown, hour, "and the clock shown hasn't moved")
+	main.free()
+	DirAccess.remove_absolute("user://test_view.cfg")
+	Session.state = was[0]
+	Session.me = was[1]
+	Session.world = was[2]
