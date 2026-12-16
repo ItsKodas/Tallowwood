@@ -209,6 +209,11 @@ const BUILDS := {
 		"about": "One car, ute or delivery truck. Goes beside the road."},
 	"long_bay": {"name": "Long bay", "in": "Parking", "cost": {"gravel": 12}, "hits": 0, "size": Vector2i(2, 12), "is_solid": false,
 		"about": "Room for a caravan or a semi. Goes beside the road."},
+	# Watering. See Water. Garden is not in CATEGORIES until the build menu can show it.
+	"tank": {"name": "Rainwater tank", "in": "Garden", "cost": {"planks": 10, "bricks": 4}, "hits": 5, "size": Vector2i(2, 2),
+		"about": "Holds water for 100 tiles. Rain fills it. Fill a watering can here."},
+	"sprinkler": {"name": "Sprinkler", "in": "Garden", "cost": {"planks": 2, "stone": 2}, "hits": 2, "size": Vector2i(1, 1), "is_solid": false,
+		"about": "Waters 12 tiles around it each morning, from a tank within 8 tiles."},
 }
 
 # What buildings are made of. Floors go on tiles and the rest on the edges of one. stops means nobody gets through it.

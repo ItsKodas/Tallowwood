@@ -1,0 +1,112 @@
+extends "res://tests/helper.gd"
+
+# Rain, tanks and sprinklers.
+
+
+# The first [number, day, weather] of this kind, looking from day 3 on.
+func find_day(kind: String) -> Array:
+	for n in range(1, 200):
+		for d in range(3, 40):
+			var w := Weather.day_of(n, d)
+			if w.kind == kind:
+				return [n, d, w]
+	return []
+
+
+func test_the_diamond(t) -> void:
+	t.eq(Water.SPRINKLES.size(), 12)
+	t.ok(not Water.SPRINKLES.has(Vector2i.ZERO), "not under itself")
+	var seen := {}
+	for offset in Water.SPRINKLES:
+		t.ok(absi(offset.x) + absi(offset.y) <= 2, str(offset))
+		seen[offset] = true
+	t.eq(seen.size(), 12, "no duplicates")
+	for i in 4:
+		t.eq(absi(Water.SPRINKLES[i].x) + absi(Water.SPRINKLES[i].y), 1, "one step")
+
+
+func test_rain_hours_count_only_what_fell(t) -> void:
+	for kind in ["showers", "storm"]:
+		var found := find_day(kind)
+		t.ok(not found.is_empty(), kind)
+		var spell: Dictionary = found[2].spells[0]
+		var key := "heavy" if kind == "storm" else "light"
+		var length: float = spell.to - spell.from
+		var other := "light" if key == "heavy" else "heavy"
+		var before := Water.rain_hours(found[0], found[1], spell.from)
+		t.near(before.light + before.heavy, 0.0)
+		var half := Water.rain_hours(found[0], found[1], spell.from + length / 2.0)
+		t.near(half[key], length / 2.0)
+		t.near(half[other], 0.0)
+		var all := Water.rain_hours(found[0], found[1], 27.0)
+		var total := 0.0
+		for each: Dictionary in found[2].spells:
+			total += each.to - each.from
+		t.near(all[key], total)
+		t.near(all[other], 0.0)
+		t.ok(Water.has_rained(found[0], found[1], 27.0), kind)
+		t.ok(not Water.has_rained(found[0], found[1], spell.from), "not yet")
+
+
+func test_tank_gain_rates(t) -> void:
+	var storm := find_day("storm")
+	var heavy: float = Water.rain_hours(storm[0], storm[1], 27.0).heavy
+	t.eq(Water.tank_gain(storm[0], storm[1], 27.0), roundi(heavy * 12))
+	var clear := find_day("clear")
+	t.eq(Water.tank_gain(clear[0], clear[1], 27.0), 0)
+	for d in [1, 2]:
+		for n in range(1, 30):
+			t.eq(Water.tank_gain(n, d, 27.0), 0, "first days of save %d" % n)
+	var last: float = storm[2].spells[storm[2].spells.size() - 1].to
+	t.eq(Water.tank_gain(storm[0], storm[1], 27.0, last), 0)
+	var showers := find_day("showers")
+	var light: float = Water.rain_hours(showers[0], showers[1], 27.0).light
+	t.eq(Water.tank_gain(showers[0], showers[1], 27.0), roundi(light * 6))
+
+
+func test_covered(t) -> void:
+	var state := {"roofs": {Vector2i(3, 3): {}}}
+	t.ok(Water.is_covered(state, [Vector2i(2, 2), Vector2i(3, 3)]), "one under a roof")
+	t.ok(not Water.is_covered(state, [Vector2i(2, 2)]), "none")
+	t.ok(not Water.is_covered({"roofs": {}}, [Vector2i(3, 3)]), "no roofs")
+
+
+func test_tanks_for_and_why_idle(t) -> void:
+	var state := {"builds": {
+		1: {"what": "sprinkler", "cell": Vector2i(10, 10), "turn": 0, "left": 0},
+		2: {"what": "tank", "cell": Vector2i(14, 10), "turn": 0, "left": 0, "water": 0},
+		3: {"what": "tank", "cell": Vector2i(19, 10), "turn": 0, "left": 0, "water": 0},
+		4: {"what": "tank", "cell": Vector2i(12, 10), "turn": 0, "left": 3, "water": 0},
+	}}
+	var sprinkler: Dictionary = state.builds[1]
+	# The tank 4 tiles off (from the sprinkler's middle, 3.5) is in reach, the one 9 off isn't, and the unbuilt one doesn't count.
+	t.eq(Water.tanks_for(state, sprinkler), [2])
+	t.eq(Water.why_idle(state, sprinkler), Water.TANK_DRY)
+	state.builds[2].water = 1
+	t.eq(Water.why_idle(state, sprinkler), "")
+	state.builds.erase(2)
+	t.eq(Water.why_idle(state, sprinkler), Water.NO_TANK)
+
+
+func test_nearest_tank_first_then_lower_id(t) -> void:
+	var state := {"builds": {
+		1: {"what": "sprinkler", "cell": Vector2i(10, 10), "turn": 0, "left": 0},
+		7: {"what": "tank", "cell": Vector2i(14, 10), "turn": 0, "left": 0},
+		5: {"what": "tank", "cell": Vector2i(14, 10), "turn": 0, "left": 0},
+		9: {"what": "tank", "cell": Vector2i(12, 10), "turn": 0, "left": 0},
+	}}
+	t.eq(Water.tanks_for(state, state.builds[1]), [9, 5, 7])
+
+
+func test_looks_watered(t) -> void:
+	var rainy := find_day("storm")
+	var crop := Garden.plant("carrot" if Things.CROPS.has("carrot") else Things.CROPS.keys()[0], 1)
+	var state := {"number": rainy[0], "day": rainy[1], "hour": 27.0, "roofs": {Vector2i(5, 5): {}},
+		"soil": {Vector2i(4, 4): Garden.BARE.duplicate(), Vector2i(5, 5): Garden.BARE.duplicate(), Vector2i(6, 6): crop.duplicate()}}
+	t.ok(Water.looks_watered(state, Vector2i(4, 4)), "rained on")
+	t.ok(not Water.looks_watered(state, Vector2i(5, 5)), "under a roof")
+	t.ok(not Water.looks_watered(state, Vector2i(9, 9)), "no soil")
+	state.hour = 6.0
+	t.ok(not Water.looks_watered(state, Vector2i(4, 4)), "before the rain")
+	state.soil[Vector2i(6, 6)].watered = state.day
+	t.ok(Water.looks_watered(state, Vector2i(6, 6)), "watered by hand")
