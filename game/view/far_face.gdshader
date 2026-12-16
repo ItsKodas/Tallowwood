@@ -9,7 +9,9 @@ uniform vec3 middle;
 // Daylight in the room I'm in. See cutaway.gdshaderinc.
 uniform vec3 bounce = vec3(0.0);
 #include "sunglow.gdshaderinc"
+#include "night.gdshaderinc"
 varying flat vec3 glow;
+varying vec3 spot;
 // How wide a face is, and how many pixels of that each drawing starts from.
 uniform float face_width = 0.25;
 uniform vec4 starts = vec4(0.0, 4.3, 7.2, 11.5);
@@ -64,6 +66,7 @@ void vertex() {
 	}
 	COLOR.rgb = pow(COLOR.rgb, vec3(1.2));
 	glow = sunglow((MODEL_MATRIX * vec4(middle, 1.0)).xyz);
+	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Lit the same whichever way it faces.
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
@@ -71,5 +74,5 @@ void vertex() {
 void fragment() {
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 1.0;
-	EMISSION = shine(COLOR) + ALBEDO * (bounce + glow);
+	EMISSION = shine(COLOR) + ALBEDO * (bounce + glow) + ALBEDO * night_light(spot, FRAGCOORD.xy + ground_scroll);
 }

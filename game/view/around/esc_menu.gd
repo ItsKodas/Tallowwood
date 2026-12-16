@@ -12,14 +12,15 @@ const KEY_WORDS := 340.0
 const DISCORD_TIP := "Whether Discord shows you playing, and friends can join from there"
 const KEYS := [
 	["WASD", "Jog. Hold Shift to walk"], ["Mouse", "Use what's in your hand. Hold to keep going"], ["Space", "Use it on what's ahead of you"], ["1-9", "Pick from the hotbar, or use the wheel"],
-	["B", "Build, with your hammer"], ["X", "Take things down, or stop"], ["Tab", "Your character and backpack. I does it too"], ["C", "Craft, by hand or at a workbench beside you"], ["R", "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Shift puts them off the grid"], ["Click", "Open storage, or pick up a pile"], ["Middle click", "Hold it to pick an expression, and try a chat"], ["Right click", "Put what's in your hand in storage, or on the ground. Move things with your hammer"],
-	["F", "Sit on a bench beside you. Put in storage what it already has. Use a sign, bed or radio"], ["Ctrl", "Click for 10 at once, Shift for 100, or both for 1,000"], ["Shift", "Drag to draw a line, or Ctrl + Shift for an area"], ["Z", "Sleep, from 8:00 pm"], ["P", "Your phone: order deliveries, run the business, ring people"],
+	["B", "Build, with your hammer"], ["X", "Take things down, or stop"], ["Tab", "Your character and backpack. I does it too"], ["C", "Craft, by hand or at a workbench beside you"], ["R", "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Shift puts them off the grid"], ["Click", "Open storage, pick up a pile, or fill the can at a pond or tank"], ["Middle click", "Hold it to pick an expression, and try a chat"], ["Right click", "Put what's in your hand in storage, or on the ground. Move things with your hammer"],
+	["F", "Sit on a bench beside you. Put in storage what it already has. Use a sign, bed or radio"], ["Ctrl", "Click for 10 at once, Shift for 100, or both for 1,000"], ["Shift", "Drag to draw a line or water a row. Ctrl + Shift for an area"], ["Z", "Sleep, from 8:00 pm"], ["P", "Your phone: order deliveries, run the business, ring people"],
 	["Q E", "Turn the view"], ["- +", "Zoom. Ctrl + scroll does it too"], ["N", "Hold to see names"], ["F11", "Full screen and back. Alt + Enter does it too"],
 ]
 
 var _music: Music
 var _sounds: Sounds
 var _radio: RadioVolume
+var _night: NightBrightness
 var _ui: UiSize
 var _router: Router
 # Null without Discord at all, as in tests. Then there's no switch for it.
@@ -28,12 +29,13 @@ var _settings_path := ViewSettings.SETTINGS_FILE
 var _body := Chunky.stack([], 10)
 
 
-func _init(music: Music, sounds: Sounds, radio: RadioVolume, ui: UiSize, router: Router, discord: Discord = null, settings_path := ViewSettings.SETTINGS_FILE) -> void:
+func _init(music: Music, sounds: Sounds, radio: RadioVolume, night: NightBrightness, ui: UiSize, router: Router, discord: Discord = null, settings_path := ViewSettings.SETTINGS_FILE) -> void:
 	_discord = discord
 	_settings_path = settings_path
 	_music = music
 	_sounds = sounds
 	_radio = radio
+	_night = night
 	_ui = ui
 	_router = router
 	super([_body], 18.0)
@@ -48,6 +50,7 @@ func _show_first() -> void:
 		Chunky.row([SizeRow.named("Sounds"), MusicRow.new(_sounds)], 12),
 		Chunky.row([SizeRow.named("Radio"), MusicRow.new(_radio)], 12),
 		Chunky.row([SizeRow.named("UI size"), SizeRow.new(_ui)], 12),
+		Chunky.row([SizeRow.named("Night"), NightRow.new(_night)], 12),
 		_button([{"words": "How to play"}], func(): _show_page("How to play", _keys())),
 	]
 	if _discord != null:
@@ -57,7 +60,7 @@ func _show_first() -> void:
 			_discord.set_on(not _discord.is_on())
 			ViewSettings.save_discord(_discord.is_on(), _settings_path)
 			switch.parts = _discord_words())
-		rows.insert(5, Chunky.row([SizeRow.named("Discord"), switch], 12))
+		rows.insert(6, Chunky.row([SizeRow.named("Discord"), switch], 12))
 	if Session.is_paused():
 		rows.push_front(Chunky.label("Paused", Brush.WORDS, Chunky.FAINT))
 	if Session.state.place_name != "":

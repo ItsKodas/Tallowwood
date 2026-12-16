@@ -42,6 +42,7 @@ var _main: Main
 var _music: Music
 var _sounds: Sounds
 var _radio: RadioVolume
+var _night: NightBrightness
 var _menu: EscMenu = null
 var _way := Opening.COOP
 # What I joined with, a tidy code or address, and the password for an address.
@@ -61,11 +62,12 @@ var _discord_since := 0
 var _until_discord := 0.0
 
 
-func _init(main: Main, music: Music, sounds: Sounds, radio: RadioVolume) -> void:
+func _init(main: Main, music: Music, sounds: Sounds, radio: RadioVolume, night: NightBrightness) -> void:
 	_main = main
 	_music = music
 	_sounds = sounds
 	_radio = radio
+	_night = night
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(news)
@@ -126,7 +128,7 @@ func press_esc() -> void:
 	elif Session.is_in() and not notice.visible:
 		# Before the menu asks whether it's paused.
 		Session.wants_pause = true
-		_menu = EscMenu.new(_music, _sounds, _radio, _main.ui, router, _main.discord, _main.settings_path)
+		_menu = EscMenu.new(_music, _sounds, _radio, _night, _main.ui, router, _main.discord, _main.settings_path)
 		_menu.closed.connect(close_menu)
 		_menu.left.connect(open)
 		add_child(_menu)

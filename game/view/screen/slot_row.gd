@@ -17,6 +17,10 @@ const DRAG_AFTER := 3.0
 const CELL := 19
 const GAP := 1
 const ICON := 13
+# The water bar on a can's slot: in this far from each side, and this far up from the bottom, in chunky pixels.
+const WATER_IN := 4
+const WATER_UP := 2
+const WATER_COLOR := Color("5f9fe0")
 
 var slots := []:
 	set(value):
@@ -48,6 +52,13 @@ var usable := -1:
 	set(value):
 		if usable != value:
 			usable = value
+			queue_redraw()
+
+# How much water I have, shown along the bottom of any slot with a watering can in it, or -1 for none.
+var water := -1:
+	set(value):
+		if water != value:
+			water = value
 			queue_redraw()
 
 var _columns: int
@@ -141,10 +152,22 @@ func _draw() -> void:
 			brush.words(keys[i], rect.position + Vector2(4.0, 5.0) * brush.each, Brush.WORDS - 4, Chunky.FAINT)
 		if slots[i] == null or i == faded:
 			continue
+		if water >= 0 and slots[i].item == Things.WATERING_CAN:
+			_draw_water(rect, brush.each)
 		if Bag.stack_of(slots[i].item) > 1 and slots[i].item != Things.HAMMER:
 			var text := str(slots[i].count)
 			var wide := Brush.words_size(text).x
 			brush.words(text, rect.end - Vector2(wide / 2.0 + brush.each * 1.5, brush.each * 4.0))
+
+
+# A small blue bar along the bottom, under the picture, as full as the can, in a dark groove.
+func _draw_water(rect: Rect2, each: float) -> void:
+	var long := CELL - WATER_IN * 2
+	var full := roundi(long * clampf(float(water) / Water.CAN_HOLDS, 0.0, 1.0))
+	var corner := rect.position + Vector2(WATER_IN, CELL - WATER_UP) * each
+	draw_rect(Rect2(corner - Vector2.ONE * each, Vector2(long + 2, 2) * each), Brush.DARK.darkened(0.5))
+	if full > 0:
+		draw_rect(Rect2(corner, Vector2(full, 1) * each), WATER_COLOR)
 
 
 func _make_custom_tooltip(for_text: String) -> Object:
