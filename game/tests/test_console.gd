@@ -86,6 +86,14 @@ func test_time_sets_the_clock_for_everyone(t) -> void:
 	t.eq(land.state.hour, 24.0)
 
 
+func test_forced_weather_stays_when_the_clock_goes_back(t) -> void:
+	start()
+	ConsoleCommands.run(land, "time dusk")
+	ConsoleCommands.run(land, "weather storm")
+	ConsoleCommands.run(land, "time morning")
+	t.eq(Weather.now(land.state, land.state.hour).what, "storm")
+
+
 func test_give_puts_things_in_my_bag(t) -> void:
 	start()
 	t.eq(ConsoleCommands.run(land, "give planks 5", SAM), ConsoleCommands.GAVE % Things.some("planks", 5))
@@ -100,6 +108,8 @@ func test_give_puts_things_in_my_bag(t) -> void:
 	t.ok(ConsoleCommands.run(land, "give planks 0", SAM).begins_with("give planks needs a number"))
 	t.ok(ConsoleCommands.run(land, "give gold", SAM).begins_with("give what?"))
 	t.eq(ConsoleCommands.run(land, "give planks 5", "Nobody"), ConsoleCommands.NOBODY)
+	ConsoleCommands.run(land, "give radio", SAM)
+	t.eq(Carry.count(land.state.people[SAM], "wireless"), 1, "a radio by the name players know")
 
 
 func test_give_says_what_did_not_fit(t) -> void:

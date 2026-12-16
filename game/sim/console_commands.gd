@@ -17,8 +17,8 @@ const MOST := 999
 const LIST := {
 	"help": {"says": "Lists what you can type", "takes": []},
 	"weather": {"says": "Sets the weather until morning", "takes": [["clear", "showers", "rain", "storm", "auto"]]},
-	"time": {"says": "Sets the clock for everyone", "takes": [[]], "hint": "morning/noon/dusk/night/midnight or an hour, 6 to 2"},
-	"give": {"says": "Puts things in your bag, a stack if no number", "takes": [[], COUNT], "needs": 1, "hint": "<thing> <how many>"},
+	"time": {"says": "Sets the clock for everyone", "takes": [[]], "hint": "morning/noon/dusk/night or an hour"},
+	"give": {"says": "Puts things in your bag", "takes": [[], COUNT], "needs": 1, "hint": "<thing> <how many>"},
 }
 
 const UNKNOWN := "No command called %s. Type help."
@@ -34,6 +34,8 @@ const GAVE := "Put %s in your bag."
 const GAVE_SOME := "Put %s in your bag. No room for %d more."
 const NO_ROOM := "No room in your bag."
 const NOBODY := "You need to be in the game for that."
+# Other words for things, as players know them.
+const CALLED := {"radio": "wireless"}
 const WEATHER_SET := {
 	"clear": "Clear skies until morning.",
 	"showers": "Showers until morning.",
@@ -77,12 +79,16 @@ static func run(world: Homestead, line: String, me := "") -> String:
 			return WEATHER_SET[what]
 		"time":
 			var hour := hour_of(words[1])
+			var forced: Dictionary = world.state.get("forced_weather", {})
 			world.change({"do": "clock", "hour": hour})
+			# Weather set from here goes on from the new time too, even if that's earlier.
+			if not forced.is_empty() and forced.from > hour:
+				world.force_weather(forced.what)
 			return TIME_SET % Day.words(hour)
 		"give":
 			if not world.state.people.has(me):
 				return NOBODY
-			var item: String = words[1]
+			var item: String = CALLED.get(words[1], words[1])
 			var many := int(words[2]) if words.size() > 2 else Bag.stack_of(item)
 			var bag := world.carried(me)
 			var left := Carry.put(bag, item, many)
@@ -113,7 +119,7 @@ static func choices(_world: Homestead, name: String, at: int) -> Array:
 				out.append(str(hour % 24))
 			return out
 		"give":
-			var items: Array = Things.ITEMS.keys()
+			var items: Array = Things.ITEMS.keys() + CALLED.keys()
 			items.sort()
 			return items
 	return takes[at]
