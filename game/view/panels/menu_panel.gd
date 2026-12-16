@@ -13,7 +13,7 @@ var id: int
 var _rows := {}
 var _open := Chunky.label("")
 var _switch := ChunkyButton.new([])
-var _where := Chunky.label("", Brush.WORDS - 1, Chunky.FAINT)
+var _where := Chunky.paragraph("", WIDTH, Brush.WORDS - 1, Chunky.FAINT)
 
 
 func _init(build_id: int) -> void:
@@ -56,11 +56,16 @@ static func where_words(state: Dictionary, board: Dictionary) -> String:
 	var others: Array = Dishes.spots_near(state, board).filter(func(id): return id != spot)
 	if others.is_empty():
 		return ""
+	var kind := _short(state.builds[spot].what)
 	var kinds := {}
 	for id in others:
 		kinds[state.builds[id].what] = true
-	var other: String = " or ".join(kinds.keys().map(func(what): return Things.BUILDS[what].name.to_lower().trim_prefix("service ")))
-	return "Sells at the nearest %s only, not the %s." % [Things.BUILDS[state.builds[spot].what].name.to_lower().trim_prefix("service "), other]
+	var other: String = " or ".join(kinds.keys().map(func(what): return ("another " if _short(what) == kind else "the ") + _short(what)))
+	return "Sells at the nearest %s only, not %s." % [kind, other]
+
+
+static func _short(what: String) -> String:
+	return Things.BUILDS[what].name.to_lower().trim_prefix("service ")
 
 
 func _toggle(dish: String) -> void:

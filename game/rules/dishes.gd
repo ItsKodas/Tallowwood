@@ -155,13 +155,20 @@ static func has_open_front(state: Dictionary, counter: Dictionary) -> bool:
 
 static func _bell_has_open_front(state: Dictionary, bell: Dictionary) -> bool:
 	var first: Vector2 = queue_spots(state, bell)[0]
-	if not Plot.can_walk_on(Vector2i(first.floor())):
+	if not _is_room_at(state, first):
+		return false
+	return bell.has("ledge") or _is_open_between(state, Plot.middle_of(bell), first)
+
+
+# Whether someone can stand on this tile: on the land or the verge, with nothing solid built there.
+static func _is_room_at(state: Dictionary, spot: Vector2) -> bool:
+	if not Plot.can_walk_on(Vector2i(spot.floor())):
 		return false
 	for id in state.builds:
 		var other: Dictionary = state.builds[id]
-		if not Tops.rides(other) and Things.is_solid_build(other.what) and Plot.box_of(other).far_from(first) < Walking.ELBOW:
+		if not Tops.rides(other) and Things.is_solid_build(other.what) and Plot.box_of(other).far_from(spot) < Walking.ELBOW:
 			return false
-	return bell.has("ledge") or _is_open_between(state, Plot.middle_of(bell), first)
+	return true
 
 
 # Whether a straight line crosses no wall but a serving window. Across a corner, either way round will do.
@@ -232,6 +239,7 @@ static func spots_near(state: Dictionary, board: Dictionary) -> Array:
 
 const FRONT_SHUT := "Closed: the counter's front is walled in"
 const BELL_FRONT_SHUT := "Closed: nowhere to queue in front"
+const BELL_BACK_SHUT := "Closed: nowhere to stand behind it"
 
 
 # Why a menu board isn't selling anything, or "" when it is.
@@ -245,6 +253,8 @@ static func why_closed(state: Dictionary, board: Dictionary) -> String:
 		return "Closed: no counter or bell near it"
 	if not has_open_front(state, state.builds[counter]):
 		return _front_shut(state.builds[counter])
+	if not has_room_behind(state, state.builds[counter]):
+		return BELL_BACK_SHUT
 	return ""
 
 
@@ -255,9 +265,16 @@ static func why_counter_closed(state: Dictionary, id: int) -> String:
 		return "Closed: not finished"
 	if not has_open_front(state, counter):
 		return _front_shut(counter)
+	if not has_room_behind(state, counter):
+		return BELL_BACK_SHUT
 	if menu_at(state, id).is_empty():
 		return "Closed. Open up at a menu board"
 	return ""
+
+
+# Whether whoever serves at a bell has somewhere to stand. A counter's is as it always was: not checked.
+static func has_room_behind(state: Dictionary, spot: Dictionary) -> bool:
+	return spot.what != "bell" or _is_room_at(state, behind(state, spot))
 
 
 static func _front_shut(spot: Dictionary) -> String:

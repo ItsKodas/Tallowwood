@@ -474,3 +474,25 @@ func test_old_saves_with_bells(t):
 	t.ok(["ticket", "waiting", "served_by"].all(func(field): return not now[at.bell].has(field)), "nobody's waiting after a load")
 	t.ok(not Tops.rides(now[200]) and not now[201].has("ledge"), "one on nothing, and a second on a taken ledge, are on the ground")
 	t.eq(Dishes.serving_spots(back.state), [at.bell, on_table, 200, 201], "")
+
+
+func test_two_bells_share_a_board(t):
+	var at := on_the_ground()
+	land.stand(SAM, Vector2(26.5, 7.5))
+	# Its front two tiles further from the board than the first's.
+	var second: Variant = set_bell({"at": Vector2(28.5, 7.5), "angle": 0})
+	t.ok(second is int, "%s" % [second])
+	var board_id: int = land.state.builds.keys().filter(func(id): return land.state.builds[id].what == "menu_board")[0]
+	t.eq(Dishes.spots_near(land.state, land.state.builds[board_id]), [at.bell, second], "")
+	t.eq(MenuPanel.where_words(land.state, land.state.builds[board_id]), "Sells at the nearest bell only, not another bell.", "")
+
+
+func test_nowhere_to_stand_behind_it(t):
+	var at := on_a_prep_table()
+	t.eq(Dishes.why_counter_closed(land.state, at.bell), "", "")
+	# A fridge right behind the prep table, where whoever serves would stand.
+	put("fridge", Vector2i(24, 7))
+	t.eq(Dishes.why_counter_closed(land.state, at.bell), Dishes.BELL_BACK_SHUT, "")
+	var board_id: int = land.state.builds.keys().filter(func(id): return land.state.builds[id].what == "menu_board").back()
+	t.eq(Dishes.why_closed(land.state, land.state.builds[board_id]), Dishes.BELL_BACK_SHUT, "the board says so too")
+	t.eq(land.traffic._open_counters(), {}, "nobody stops for it")
