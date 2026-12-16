@@ -52,8 +52,10 @@ func tune(id: int, who := SAM) -> String:
 	return land.request(who, "tune", {"id": id, "is_on": true, "station": "jazz", "volume": 3})
 
 
+# The hotbar and the backpack both full.
 func full_hands() -> void:
 	land.set_person(SAM, {"bar": range(Things.BAR).map(func(_i): return {"item": "flowers", "count": Things.STACK})})
+	fill_pack(SAM)
 
 
 # Floors from (23, 8) to (25, 9), with the serving window, a timber window and a timber glass window between the rows.
@@ -185,7 +187,7 @@ func test_taking_the_table_down_gives_its_radios(t):
 	r2 = on_t(Vector2(23.0, 7.0))
 	full_hands()
 	var bar: Array = land.state.people[SAM].bar.duplicate(true)
-	t.eq(land.request(SAM, "take_down", {"id": T}), Homestead.NO_ROOM, "")
+	t.eq(land.request(SAM, "take_down", {"id": T}), Homestead.NO_ROOM_YET, "no crate to put things in yet")
 	t.ok([T, r1, r2].all(func(id): return land.state.builds.has(id)), "nothing changed")
 	t.eq(land.state.people[SAM].bar, bar, "")
 
@@ -266,7 +268,7 @@ func test_swapping_or_taking_the_window(t):
 	var r4 := on_ledge(W3)
 	land.stand(SAM, Vector2(24.5, 10.5))
 	full_hands()
-	t.eq(land.request(SAM, "take_piece", {"at": W3}), Homestead.NO_ROOM, "")
+	t.eq(land.request(SAM, "take_piece", {"at": W3}), Homestead.NO_ROOM_YET, "no crate to put things in yet")
 	t.ok(land.state.walls.has(W3) and land.state.builds.has(r4), "nothing changed")
 	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
 	land.take_changes()

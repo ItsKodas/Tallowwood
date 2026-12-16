@@ -18,8 +18,11 @@ const SMALLEST := 1.0
 # Every panel has to fit in this many units.
 const LEAST_ROOM := Vector2(1090.0, 617.0)
 
-# Where the size is kept. Tests point it somewhere else.
-var settings_path := SETTINGS_FILE
+# Where every UiSize keeps the size, unless it's told otherwise. The tests point it at their own file, so a size picked
+# while playing never reaches them.
+static var kept_in := SETTINGS_FILE
+# Where this one keeps the size.
+var settings_path := kept_in
 # How many steps bigger I like it, or smaller if it's below 0.
 var steps := 0
 

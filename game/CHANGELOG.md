@@ -3,6 +3,13 @@
 Every release of Dusk One, newest first. Everyone playing together needs the same version, and the title screen says which
 one you've got.
 
+## 0.3.1 (not out yet)
+
+- On the game's own music, skip back and forth through the songs on a radio with < and >. Everyone near it hears the
+  song you picked.
+- Radios sound rougher up close, like a little radio in a box. They're easier to place by ear, and much more muffled
+  and echoey far off.
+
 ## 0.3.0 (16 December 2026)
 
 - A backpack. What doesn't fit in your hotbar goes in it, so chopping, picking and taking from storage keep going.
@@ -167,14 +174,14 @@ one you've got.
   radio stations or the game's own music, and set the volume.
 - Everyone near a radio hears the same station, though a live one can be a few seconds apart from one computer to the
   next. The game's own music fades out near a radio that's on, and back in as you walk away.
-- Put a radio on a picnic table, prep table, counter or crate, or on the ledge of a serving window or open window. It
-  moves with its table, and whoever takes the table or window down gets the radio back.
-- The radio's panel looks like a radio: turn the knobs to tune and set the volume, flick it on or off, or click any
-  station in the list.
-- The louder a radio, the further it carries, right across the land at full volume. Far off it sounds muffled, with an
-  echo, and you can tell which side it's on.
 - There's a Radio slider in the options.
 - With no internet, a radio plays static.
+- Put a radio on a picnic table, prep table, counter or crate, or on the ledge of a serving window or an open window. It
+  goes where the table goes, and taking the table or window down gives you the radio back.
+- A radio's panel looks like the radio. Twist the tuning and volume knobs, or click a station.
+- The louder a radio's turned up, the further it carries, right across the land at full volume. Far off it sounds muffled
+  and echoey.
+- You can hear which side a radio's on.
 - Parking, in the build menu. Lay parking bays and long bays beside the road, and drivers take the smallest free bay that's
   for them, nearest what they came for, instead of stopping wherever. Customers leave the bays beside a delivery bay free. Long bays keep room for caravans and semis.
 - Click a bay to choose who parks there: anyone, big rigs (long bays only), deliveries or nobody. Delivery trucks use a
