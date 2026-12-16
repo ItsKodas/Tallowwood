@@ -32,6 +32,9 @@ version, and the title screen says which one you've got.
 - F opens whatever storage you're facing, even behind a wall where it's hard to click. Hold F instead and a ring fills,
   then what matches goes in, or a pallet's unpacked. With storage open, F closes it and holding F puts things in.
 - In the backpack, Shift + click sends a stack across to the hotbar or back. Ctrl + click still does too.
+- Wood, stone and gravel stockpiles sell from beside a sign, like any storage, and ones in older saves go on sale too.
+  Make one private from its panel to keep it for building. Plank and brick stockpiles stay private.
+- Standing just outside a building, within 8 tiles, you can use what's in a stockpile inside it.
 
 ## 0.4.0 (16 December 2026)
 
