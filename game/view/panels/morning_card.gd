@@ -30,9 +30,15 @@ func _init(report: Dictionary, sore_until := 0.0) -> void:
 
 
 # Goods by what the sign calls them, and dishes from the counter, which have no sign, by their own name.
+# One of them is for one: "1 lettuce", "1 garden salad", but "1 cut grass" and "1 firewood".
 static func sold_words(item: String, many: int) -> String:
 	var about: Dictionary = Things.ITEMS[item]
-	return "%d %s" % [many, about.get("on_sign", about.name).to_lower()]
+	if not about.has("on_sign"):
+		return Things.some(item, many)
+	var words: String = about.on_sign.to_lower()
+	if many == 1 and not words.ends_with("ss"):
+		words = about.get("one", words.trim_suffix("s"))
+	return "%d %s" % [many, words]
 
 
 # Whatever else is worth knowing, most useful first.
