@@ -12,6 +12,8 @@ const FILL_FROM := Vector3(-0.25, -0.45, 1.0)
 # Under so many trees it needs more light from the sky than the open country on the title screen, most of all at night.
 const SKY_BY_DAY := 1.75
 const SKY_BY_NIGHT := 3.4
+# The least light people and their work get at full night, so they can still be told apart.
+const NIGHT_FLOOR := 0.12
 # Between the sun going and the moon coming, when neither shines.
 const BETWEEN_LIGHTS := 1.4
 const PALER := 0.42

@@ -10,6 +10,8 @@ const JOINED := ["fence", "wall"]
 const BAY_GRAVEL := Color("a49684")
 const BAY_LINE := Color("ece3cf")
 # They join up with each other and the roadside. See ground.gdshader.
+# What people work at, which stays readable at night. See Blocks.work().
+const WORK := ["counter", "prep_table", "workbench", "fridge"]
 const PATHS := ["gravel_path", "stone_path", "deck"]
 
 
@@ -70,7 +72,7 @@ static func dial_light() -> Mesh:
 
 
 static func mesh(what: String, joins := 0) -> Mesh:
-	return Blocks.keep("build %s %d" % [what, joins], func(): return _make(what, joins).mesh())
+	return Blocks.keep("build %s %d" % [what, joins], func(): return _make(what, joins).mesh(Blocks.work() if what in WORK else Blocks.matte()))
 
 
 # Turned the way the build is, with its middle in the middle of its cells.

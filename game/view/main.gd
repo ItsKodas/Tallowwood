@@ -1288,6 +1288,7 @@ func _show_night() -> void:
 	var middle := _middle()
 	LampList.show(LampList.nearest(_builds.lights(), Vector3(middle.x, 0.0, middle.y)))
 	var taken := _sky.taken()
+	RenderingServer.global_shader_parameter_set("night_floor", _sky.dark() * SkyLight.NIGHT_FLOOR * lerpf(0.75, 1.25, _sky.night_brightness))
 	RenderingServer.global_shader_parameter_set("indoor_night", Vector3(taken.r, taken.g, taken.b))
 
 

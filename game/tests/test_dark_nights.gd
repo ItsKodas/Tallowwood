@@ -228,6 +228,14 @@ func test_the_fire_flickers_in_steps(t):
 	builds.free()
 
 
+func test_work_stations_stand_out_at_night(t):
+	for what in ["counter", "prep_table", "workbench", "fridge"]:
+		var material: ShaderMaterial = BuildLook.mesh(what).surface_get_material(0)
+		t.eq(material.get_shader_parameter("lifts_at_night"), 1.0, "%s lifts at night" % what)
+	t.eq(Blocks.matte().get_shader_parameter("lifts_at_night"), 0.0, "matte does not")
+	t.eq(Blocks.person().get_shader_parameter("lifts_at_night"), 1.0, "people do")
+
+
 func test_roofed_cells(t):
 	var roofs := {}
 	for x in range(25, 29):
