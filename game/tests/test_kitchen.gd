@@ -52,7 +52,7 @@ func test_someone_hungry_queues_orders_and_eats(t):
 	var ticket: Variant = land.state.builds[counter].get("ticket")
 	t.ok(ticket != null and ticket.dish == "garden_salad", "a ticket at the counter: %s" % [ticket])
 	t.eq(land.request(SAM, "serve", {"id": counter}), Dishes.NOT_BEHIND, "")
-	land._spots[SAM] = Dishes.behind(land.state.builds[counter])
+	land._spots[SAM] = Dishes.behind(land.state, land.state.builds[counter])
 	var money: int = land.state.money
 	t.eq(land.request(SAM, "serve", {"id": counter}), "", "")
 	t.eq(land.state.money, money + 8, "paid")
@@ -99,7 +99,7 @@ func test_a_menu_board_belongs_to_the_nearest_counter(t):
 func test_no_customers_through_a_wall(t):
 	kitchen()
 	var edge := Edges.between(Vector2i(23, 8), Vector2i(23, 7))
-	t.eq(Dishes.queue_spots(land.state.builds[counter])[0].floor(), Vector2(23, 7), "the queue starts just in front")
+	t.eq(Dishes.queue_spots(land.state, land.state.builds[counter])[0].floor(), Vector2(23, 7), "the queue starts just in front")
 	land.change({"do": "piece", "at": edge, "piece": {"what": "timber_wall", "drew": SAM, "built": SAM}})
 	t.ok(not Dishes.has_open_front(land.state, land.state.builds[counter]), "a wall's in the way")
 	land.change({"do": "piece", "at": edge, "piece": {"what": "serving_window", "drew": SAM, "built": SAM}})
@@ -112,7 +112,7 @@ func test_why_a_board_is_closed(t):
 	state.builds[1].is_open = true
 	t.eq(Dishes.why_closed(state, state.builds[1]), "Closed: nothing's on the menu", "")
 	state.builds[1].menu = ["garden_salad"]
-	t.eq(Dishes.why_closed(state, state.builds[1]), "Closed: no counter near it", "")
+	t.eq(Dishes.why_closed(state, state.builds[1]), "Closed: no counter or bell near it", "")
 	state.builds[2] = {"what": "counter", "left": 0, "cell": Vector2i(10, 12), "turn": 0}
 	t.eq(Dishes.why_closed(state, state.builds[1]), "", "open")
 	t.eq(Dishes.why_counter_closed(state, 2), "", "the counter's open too")
@@ -120,7 +120,7 @@ func test_why_a_board_is_closed(t):
 	t.eq(Dishes.why_counter_closed(state, 2), "Closed. Open up at a menu board", "")
 	state.builds[1].is_open = true
 	var inside := Vector2i(Plot.middle_of(state.builds[2]).floor())
-	var outside := Vector2i(Dishes.queue_spots(state.builds[2])[0].floor())
+	var outside := Vector2i(Dishes.queue_spots(state, state.builds[2])[0].floor())
 	state.walls[Edges.between(inside, outside)] = {"what": "timber_wall"}
 	t.eq(Dishes.why_counter_closed(state, 2), Dishes.FRONT_SHUT, "walled in")
 	t.eq(Dishes.why_closed(state, state.builds[1]), Dishes.FRONT_SHUT, "the board says so too")

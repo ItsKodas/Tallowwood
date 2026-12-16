@@ -427,7 +427,7 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"hammer":
 			return _hammer(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"place":
-			return _place(name, where(args.what, args)) if _are(args, {"what": TYPE_STRING, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
+			return _place(name, Dishes.faced(state, where(args.what, args))) if _are(args, {"what": TYPE_STRING, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"set_down":
 			return _set_down(name, args.slot, args) if _are(args, {"slot": TYPE_INT, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"tune":
@@ -713,7 +713,8 @@ static func _is_through_wall(in_state: Dictionary, box: Box, cells: Array[Vector
 
 
 # Where someone wants something, as a build, or {} if it makes no sense. at and angle are only for what can go anywhere. on (a
-# table's id) or ledge (a wall edge) as well are for a radio up on one.
+# table's id) or ledge (a wall edge) as well are for a radio or bell up on one. A bell on a ledge is faced out after
+# (Dishes.faced), since which way is out depends on the land.
 static func where(what: String, args: Dictionary) -> Dictionary:
 	if not Things.BUILDS.has(what) or args.turn < 0 or args.turn > 3:
 		return {}
@@ -877,7 +878,7 @@ func _set_down(name: String, slot: int, args: Dictionary) -> String:
 	var made := Things.BUILDS.keys().filter(func(one: String) -> bool: return Things.BUILDS[one].get("item", "") == item)
 	if made.is_empty():
 		return NONSENSE
-	var build := where(made[0], args)
+	var build := Dishes.faced(state, where(made[0], args))
 	if build.is_empty() or Things.is_loose(build.what):
 		return NONSENSE
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
@@ -925,7 +926,7 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 	if not state.builds.has(id):
 		return GONE
 	var build: Dictionary = state.builds[id]
-	var to := where(build.what, args)
+	var to := Dishes.faced(state, where(build.what, args))
 	if to.is_empty():
 		return NONSENSE
 	if [build, to].any(func(one): return Plot.far_from(_spots[name], Plot.area(one)) > BUILD_REACH + REACH_SLACK):
@@ -978,8 +979,8 @@ static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: A
 	return why
 
 
-# Everything it cost comes back (or the one thing it is, for a radio), and whatever was being made on it. Any radios on a table
-# come first.
+# Everything it cost comes back (or the one thing it is, for a radio or a bell), and whatever was being made on it. Anything
+# riding on a table comes first.
 func _take_down(name: String, id: int) -> String:
 	if not state.builds.has(id):
 		return GONE
@@ -999,7 +1000,7 @@ func _take_down(name: String, id: int) -> String:
 	var riders: Array[int] = []
 	if Tops.TOPS.has(build.what):
 		riders = Tops.riders_on(state, id)
-	var cost: Dictionary = {} if riders.is_empty() else {"wireless": riders.size()}
+	var cost := Tops.given_back(state, riders)
 	var own: Dictionary = {kind.item: 1} if kind.has("item") else kind.cost
 	for item in own:
 		cost[item] = cost.get(item, 0) + own[item]

@@ -13,8 +13,7 @@ const NIGHT := "night"
 const DAWN_TO := 8.0
 const DUSK_FROM := 17.0
 const NIGHT_FROM := 20.5
-# The rush, and a calmer one for when there's nothing to sell.
-const DUSK := "dusk"
+# The calm one for dusk. The rush has no songs of its own for now (the owner found the old two too bouncy), so it plays these.
 const CLOSED := "closed"
 # How long a different mood has to stay right before the song changes, when weather or the rush is involved.
 const SETTLES := 15.0
@@ -28,14 +27,12 @@ const MENU := "menu"
 # again after that many quiet seconds. Seasons are for songs that only play in some seasons (none yet).
 const SONGS := {
 	"day": {"file": "res://music/day.ogg", "loop_offset": 116.540, "seasons": []},
-	DUSK: {"file": "res://music/dusk-rush.ogg", "loop_offset": 36.870, "seasons": []},
 	CLOSED: {"file": "res://music/dusk-closed.ogg", "rest": 8.0, "seasons": []},
 	MENU: {"file": "res://music/menu.ogg", "loop_offset": 60.610, "seasons": []},
 	NIGHT: {"file": "res://music/night.ogg", "loop_offset": 69.420, "seasons": []},
 	"first-light": {"file": "res://music/first-light.ogg", "loop_offset": 56.84, "seasons": []},
 	"sunny-dusty-roadside": {"file": "res://music/sunny-dusty-roadside.ogg", "loop_offset": 28.72, "seasons": []},
 	"lazy-afternoon": {"file": "res://music/lazy-afternoon.ogg", "loop_offset": 57.60, "seasons": []},
-	"kitchen-at-sunset": {"file": "res://music/kitchen-at-sunset.ogg", "loop_offset": 14.34, "seasons": []},
 	"golden-hour-peace": {"file": "res://music/golden-hour-peace.ogg", "loop_offset": 83.20, "seasons": []},
 	"2am-truck-stop": {"file": "res://music/2am-truck-stop.ogg", "loop_offset": 97.56, "seasons": []},
 	"light-rain": {"file": "res://music/light-rain.ogg", "loop_offset": 40.02, "seasons": []},
@@ -51,7 +48,7 @@ const MOODS := {
 	"clearing": ["sun-breaking-through"],
 	"dawn": ["first-light"],
 	"day": ["day", "sunny-dusty-roadside", "lazy-afternoon"],
-	"rush": ["dusk", "kitchen-at-sunset"],
+	"rush": ["closed", "golden-hour-peace"],
 	"closed": ["closed", "golden-hour-peace"],
 	"night": ["night", "2am-truck-stop"],
 }

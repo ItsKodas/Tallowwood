@@ -431,6 +431,10 @@ func let_go() -> void:
 # The thing I'd use from here, or 0: storage, a painted sign or a bed, whichever is closest. Piles come last, because I can
 # stand on them.
 func usable() -> int:
+	# Standing behind a bell, it's the bell, not the table or crate it's on.
+	var bell := bell_behind()
+	if bell != 0:
+		return bell
 	var best := 0
 	# Whether it's a pile, and how far off it is.
 	var least := [true, Homestead.REACH]
@@ -441,6 +445,21 @@ func usable() -> int:
 		if can_use(build) and not is_seat(build) and rank[1] < Homestead.REACH and rank < least and _houses.can_point_at(build.cell) and _why_not_reach(build) == "":
 			best = id
 			least = rank
+	return best
+
+
+# The finished bell I'm standing behind to serve at, or 0. The nearest, if there's more than one.
+func bell_behind() -> int:
+	var best := 0
+	var least := INF
+	for id in Session.state.builds:
+		var build: Dictionary = Session.state.builds[id]
+		if build.what != "bell" or build.left > 0 or not Dishes.is_serving_spot(Session.state, build) or not _houses.can_point_at(build.cell):
+			continue
+		var far := _folks.spot.distance_to(Dishes.behind(Session.state, build))
+		if far < least and Dishes.is_behind(Session.state, build, _folks.spot):
+			best = id
+			least = far
 	return best
 
 
@@ -490,7 +509,7 @@ func _why_not_touch(build: Dictionary) -> String:
 
 
 static func can_use(build: Dictionary) -> bool:
-	return build.left <= 0 and (is_seat(build) or build.has("slots") or build.has("sells") or build.what in ["donation_box", "prep_table", "menu_board", "counter", "help_wanted", "wireless"] or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
+	return build.left <= 0 and (is_seat(build) or build.has("slots") or build.has("sells") or build.what in ["donation_box", "prep_table", "menu_board", "counter", "bell", "help_wanted", "wireless"] or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
 
 
 static func is_seat(build: Dictionary) -> bool:
@@ -499,6 +518,9 @@ static func is_seat(build: Dictionary) -> bool:
 
 # The seat right beside me, or 0 if there's something else I'm closer to facing.
 func seat_beside() -> int:
+	# Behind a bell on a picnic table, I'm there to serve.
+	if bell_behind() != 0:
+		return 0
 	var ahead := _folks.spot + Vector2.from_angle(_folks.facing) * 0.6
 	var best := 0
 	var least := INF
@@ -1350,7 +1372,8 @@ func _ride_top_under(pointer: Vector2) -> void:
 	if top.is_empty():
 		return
 	var at: Vector2 = top.at
-	_to = Tops.riding(what, top.merged({"at": at.snappedf(0.05)}, true), turn * 90 + tilt)
+	# A bell on a ledge faces out, as the host will have it.
+	_to = Dishes.faced(Session.state, Tops.riding(what, top.merged({"at": at.snappedf(0.05)}, true), turn * 90 + tilt))
 	_cell = _to.cell
 
 

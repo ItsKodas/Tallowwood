@@ -5,6 +5,7 @@ one you've got.
 
 ## 0.3.1 (not out yet)
 
+- The two bouncy dusk rush songs are gone. The calm dusk songs play through the rush until new ones are made.
 - On the game's own music, skip back and forth through the songs on a radio with < and >. Everyone near it hears the
   song you picked.
 - Radios sound rougher up close, like a little radio in a box. They're easier to place by ear, and much more muffled
@@ -16,6 +17,16 @@ one you've got.
 - The host has a console: the key left of 1 opens and closes it. Tab fills in what you're typing. Type help for what it can
   do. weather clear, showers, rain or storm sets the weather for everyone until the next morning, and weather auto gives
   the day its own weather back.
+- A service bell, in the build menu's Kitchen tab, for 2 planks. Put it on the ground, a table, a crate or a window ledge
+  and it works like a counter: customers queue at its front and you serve from behind it. In a window it faces out, so the
+  queue's outside. It rings when someone's waiting.
+- Big boxy 4WD wagons on the highway, with a spare wheel on the back and a roof rack. About a third of the cars are one.
+- Wheels turn as vehicles roll, and hubs differ from one to the next.
+- Birds at the birdbath chatter more softly and less often, and keep out of the rain. The barbecue sizzles more gently.
+- Travellers stopping for a rest in the daytime sometimes cook on a barbecue first, more often at meal times, but not in
+  the rain. They stand at it turning the food with tongs, then take the plate to a seat to eat. It only smokes and
+  sizzles while someone's cooking on it.
+- Travellers eating at a seat keep the plate on their lap and take a bite now and then.
 
 ## 0.3.0 (16 December 2026)
 

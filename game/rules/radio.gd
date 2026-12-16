@@ -98,7 +98,7 @@ static func is_song(key: Variant) -> bool:
 	return key is String and Music.SONGS.has(key)
 
 
-# The name players see, from its file: "dusk-rush.ogg" is "Dusk rush". "" for a song the game doesn't have.
+# The name players see, from its file: "2am-truck-stop.ogg" is "2am truck stop". "" for a song the game doesn't have.
 static func song_name(key: String) -> String:
 	if not Music.SONGS.has(key):
 		return ""

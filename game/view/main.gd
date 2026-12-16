@@ -225,7 +225,7 @@ func _process(delta: float) -> void:
 			_builds.show_signs(state)
 		_builds.lifted = hands.moving
 		_builds.tucked_in = folks.tucked_in()
-		_builds.cooking = Builds.cooked_on(Session.state, _highway.sitting())
+		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling())
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot)
 		_highway.step(delta, _sky.lamps())
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
@@ -633,8 +633,8 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		_open(MenuPanel.new(id))
 	elif Parking.is_bay(build.what):
 		_open(ParkingPanel.new(id))
-	elif build.what == "counter":
-		Session.ask("serve", {"id": id})
+	elif Dishes.spot_for(Session.state, id) != 0:
+		Session.ask("serve", {"id": Dishes.spot_for(Session.state, id)})
 	elif build.what == "help_wanted":
 		toggle_phone(PhonePanel.BUSINESS)
 	elif build.what == "wireless":
@@ -706,7 +706,10 @@ func _in_the_open(people: Dictionary) -> Dictionary:
 # Hired help: who, what and when.
 func _pick_post() -> void:
 	var one: Dictionary = Session.state.get("staff", {}).get(_picking_post, {})
-	var id := hands.build_at_pointer([Staff.POSTS[one.job]]) if not one.is_empty() else 0
+	var id := hands.build_at_pointer(Staff.POSTS[one.job]) if not one.is_empty() else 0
+	# A bell on a counter is the counter.
+	if id != 0 and one.job == "counter":
+		id = Dishes.spot_for(Session.state, id)
 	if id != 0:
 		Session.ask("staff_set", {"name": _picking_post, "fields": {"post": id}})
 		_picking_post = ""
@@ -1002,7 +1005,7 @@ func _what_now() -> Array:
 		if one.is_empty():
 			_picking_post = ""
 		else:
-			return [{"words": "Click the %s %s will work at" % ["counter" if one.job == "counter" else "prep table", _picking_post]}, {"key": "Esc"}, {"words": "Cancel"}]
+			return [{"words": "Click the %s %s will work at" % ["counter or bell" if one.job == "counter" else "prep table", _picking_post]}, {"key": "Esc"}, {"words": "Cancel"}]
 	var far := []
 	var chat := _chat_with(far)
 	if chat != 0 and chat == Session.state.get("applicant", {}).get("id", 0):
@@ -1036,10 +1039,13 @@ func _what_now() -> Array:
 		if build.what == "menu_board":
 			var why: String = Dishes.why_closed(state, build)
 			return [{"words": ("Open. " if why == "" else why + ". ") + "Click to choose the menu"}]
-		if build.what == "counter":
+		var serves := Dishes.spot_for(state, hands.usable())
+		if serves != 0:
+			# A bell on a counter is the counter.
+			build = state.builds[serves]
 			var ticket: Variant = build.get("ticket")
-			var shut: String = Dishes.why_counter_closed(state, hands.usable())
-			if not Dishes.is_behind(build, folks.spot):
+			var shut: String = Dishes.why_counter_closed(state, serves)
+			if not Dishes.is_behind(state, build, folks.spot):
 				return [{"words": "Stand behind it to serve" if shut == "" else shut}]
 			if ticket == null:
 				return [{"words": "Open. Nobody's waiting" if shut == "" else shut}]
