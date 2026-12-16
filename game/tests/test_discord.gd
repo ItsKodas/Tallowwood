@@ -142,3 +142,11 @@ func test_solo_until_its_open(t) -> void:
 	t.eq(DiscordWire.where_for(true, false, true, false), "solo", "hosting, not open to friends yet")
 	t.eq(DiscordWire.where_for(true, false, true, true), "friends", "open")
 	t.eq(DiscordWire.where_for(true, false, false, false), "friends", "joined someone")
+
+
+func test_discord_can_start_the_game_from_a_folder_with_spaces(t) -> void:
+	var entry := Discord.launch_entry("C:/Games/Dusk One (test)/Dusk One.exe")
+	t.ok(entry.begins_with("Windows Registry Editor Version 5.00"))
+	t.ok(entry.contains("[HKEY_CURRENT_USER\\Software\\Classes\\discord-%s\\shell\\open\\command]" % DiscordWire.APP_ID))
+	t.ok(entry.contains("@=\"\\\"C:\\\\Games\\\\Dusk One (test)\\\\Dusk One.exe\\\"\""), "the exe in quotes, its slashes doubled")
+	t.ok(entry.contains("\"URL Protocol\"=\"\""))
