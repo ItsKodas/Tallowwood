@@ -7,6 +7,8 @@ extends Control
 # To black when I'm hit, and back again.
 const OUT_SECONDS := Vector2(0.22, 2.2)
 const SECOND_CLICK_MSEC := 350
+# Holding F this long at storage puts things in. Letting go sooner opens it, or closes it if it's open.
+const HOLD_F_SECONDS := 0.5
 const TRY_OUT := "res://tools/try_out.gd"
 const EYE_HEIGHT := 0.7
 # Any smaller and the character screen doesn't fit.
@@ -26,6 +28,9 @@ var hands: Hands
 var hud := Hud.new()
 # Stacks being dragged between my hotbar and backpack.
 var drag := SlotDrag.new()
+var hold_ring := HoldRing.new()
+# The storage F's being held at: {id, held, in_panel}, or nothing.
+var f_hold := {}
 # A drop the host has said yes to, and its change hasn't come yet.
 # Drops and Ctrl + clicks asked of the host and not answered yet. Answers come in the order asked, so the last one is the drop on screen.
 var _drop_asks := 0
@@ -154,7 +159,7 @@ func _ready() -> void:
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + _wild.shapes_on(cells)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _radios, night, _music_button, around, drag, loading, FullScreen.new(), _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _radios, night, _music_button, around, drag, hold_ring, loading, FullScreen.new(), _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
@@ -195,6 +200,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_keep_holding_f(delta)
 	var is_in := Session.is_in()
 	Session.wants_pause = around.has_menu() or around.arrival != null
 	screen.rests = not is_in
@@ -1069,11 +1075,11 @@ func _what_now() -> Array:
 	if panel == null and hands.usable() != 0 and not hands.has_hammer_out:
 		var build: Dictionary = state.builds[hands.usable()]
 		if build.what == "pallet":
-			return [{"words": "Click to unpack"}]
+			return [{"key": "F"}, {"words": "Open"}, {"key": "Hold F"}, {"words": "Take everything"}]
 		if Things.is_pile(build.what):
 			return [{"key": "F"}, {"words": "Pick up %s" % Things.some(build.slots[0].item, build.slots[0].count)}]
 		if build.has("slots"):
-			return [{"words": "Click to open"}, {"key": "F"}, {"words": "Put it all in" if Things.is_stockpile(build.what) else "Put in what matches"}]
+			return [{"key": "F"}, {"words": "Open"}, {"key": "Hold F"}, {"words": "Put it all in" if Things.is_stockpile(build.what) else "Put in what matches"}]
 		if Things.BUILDS[build.what].get("makes", false):
 			return [{"words": "Click to open"}]
 		if build.what == "fridge":
@@ -1235,6 +1241,8 @@ func _input(event: InputEvent) -> void:
 		_pointer = event.position
 	if event is InputEventKey and event.physical_keycode == KEY_R and not event.pressed:
 		_stop_spinning()
+	if event is InputEventKey and event.physical_keycode == KEY_F and not event.pressed:
+		let_go_of_f()
 	if event is InputEventMouseButton and event.pressed:
 		Clicks.remember()
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE and not event.pressed:
@@ -1343,7 +1351,7 @@ func _hear_key(event: InputEventKey) -> void:
 		KEY_F:
 			# A seat right beside me comes first: it's only beside me when there's nothing closer to use.
 			if panel is StoragePanel:
-				panel.press_f()
+				f_hold = {"id": panel.id, "held": 0.0, "in_panel": true}
 			elif (panel == null or panel is BuildMenu) and hands.mode == "" and not folks.is_seated() and hands.seat_beside() != 0:
 				sit_on(hands.seat_beside(), false)
 			elif not panel is RoofPanel and _toggle_roofs():
@@ -1355,8 +1363,8 @@ func _hear_key(event: InputEventKey) -> void:
 					open_build(hands.usable(), Things.STACK)
 				elif Session.state.builds[hands.usable()].what == "tank" and _has_can():
 					Session.ask("pour", {"id": hands.usable(), "slot": hands.slot})
-				elif Session.state.builds[hands.usable()].has("slots") and not Things.is_loose(Session.state.builds[hands.usable()].what):
-					Session.ask("store_matching", {"id": hands.usable()})
+				elif _can_hold_f_at(Session.state.builds[hands.usable()]):
+					f_hold = {"id": hands.usable(), "held": 0.0, "in_panel": false}
 				else:
 					open_build(hands.usable(), Things.STACK)
 			else:
@@ -1417,6 +1425,48 @@ func _hear_map_key(event: InputEventKey) -> void:
 			var number: int = event.physical_keycode - KEY_1
 			if number >= 0 and number < Things.BAR:
 				hands.pick_slot(number)
+
+
+# Storage and pallets, but not piles, which F picks up.
+static func _can_hold_f_at(build: Dictionary) -> bool:
+	return build.has("slots") and (not Things.is_loose(build.what) or build.what == "pallet")
+
+
+# Let go before it's full, it's a tap: what's faced opens, or what's open closes.
+func let_go_of_f() -> void:
+	if f_hold.is_empty():
+		return
+	var was := f_hold
+	f_hold = {}
+	hold_ring.stop()
+	if was.in_panel:
+		close_panel()
+	else:
+		open_build(was.id, Things.STACK)
+
+
+# The ring fills while F's held, and when it's full things go in. Anything else happening calls it off.
+func _keep_holding_f(delta: float) -> void:
+	if f_hold.is_empty():
+		return
+	var id: int = f_hold.id
+	var is_there: bool = Session.is_in() and Session.state.builds.has(id) and folks.keys.are_free()
+	if f_hold.in_panel:
+		is_there = is_there and panel is StoragePanel and panel.id == id
+	else:
+		is_there = is_there and (panel == null or panel is BuildMenu) and hands.usable() == id
+	if not is_there:
+		f_hold = {}
+		hold_ring.stop()
+		return
+	f_hold.held += delta
+	if f_hold.held < HOLD_F_SECONDS:
+		var middle := Plot.middle_of(Session.state.builds[id])
+		hold_ring.show_at(panel.hold_point() if f_hold.in_panel else screen.on_screen(Vector3(middle.x, 1.2, middle.y)), f_hold.held / HOLD_F_SECONDS)
+		return
+	f_hold = {}
+	hold_ring.stop()
+	StoragePanel.put_away(id)
 
 
 # I stand still while it's open. Placing carries on from it, as a plan, but moving and taking down need me there.

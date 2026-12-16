@@ -15,6 +15,8 @@ const WITH_BUILDING := "Benches in the building beside it use it, and so does an
 const ON_ITS_OWN := "Benches nearby use it. Put one beside a building and the whole building does."
 
 var id: int
+# What holding F does, for the ring to go beside.
+var _hold_button: ChunkyButton
 # What it's a stockpile of, or "".
 var _heap := ""
 var _many := Chunky.label("", Chunky.TITLE)
@@ -41,7 +43,7 @@ func _init(build_id: int) -> void:
 		if stack != null:
 			Session.ask("fetch", {"id": id, "slot": slot, "many": Clicks.of_stack(stack.count, is_right)}))
 	_slots.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var put_matching := ChunkyButton.new([{"words": "Put it all in" if _heap != "" else "Put in what matches"}, {"key": "F"}], func(): Session.ask("store_matching", {"id": id}), true)
+	var put_matching := ChunkyButton.new([{"words": "Put it all in" if _heap != "" else "Put in what matches"}, {"key": "Hold F"}], func(): Session.ask("store_matching", {"id": id}), true)
 	put_matching.tooltip_text = "All the %s you're carrying" % Things.ITEMS[_heap].name.to_lower() if _heap != "" else "Everything you're carrying that's already in here"
 	var put_all := ChunkyButton.new([{"words": "Put everything in"}], func(): Session.ask("store_all", {"id": id}))
 	var stack := Bag.stack_of(_heap)
@@ -62,7 +64,8 @@ func _init(build_id: int) -> void:
 	_switch.pressed.connect(func(): Session.ask("private", {"id": id, "is_private": not _is_private()}))
 	var close := ChunkyButton.new([{"words": "Close"}, {"key": "Esc"}], func(): closed.emit())
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
-	var all := ChunkyButton.new([{"words": "Take everything"}, {"key": "F"}], take_all, true)
+	var all := ChunkyButton.new([{"words": "Take everything"}, {"key": "Hold F"}], take_all, true)
+	_hold_button = all if _is_pallet else put_matching
 	var parts := [Chunky.label(Things.BUILDS[build.what].name, Chunky.TITLE), shown, Chunky.paragraph(hint, 300.0, Brush.WORDS - 1, Chunky.FAINT)]
 	pack_row.list = "pack"
 	pack_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -92,21 +95,42 @@ func _take(many: int) -> void:
 			return
 
 
-func press_f() -> void:
-	if _is_pallet:
-		take_all()
+# Where the ring goes while F's held: at the end of the row with the button that does the same, or over that button if
+# the row's too full for it.
+func hold_point() -> Vector2:
+	var button := _hold_button.get_global_rect()
+	var last := button.end.x
+	for other: Control in _hold_button.get_parent().get_children():
+		if other.visible and not other.is_queued_for_deletion():
+			last = maxf(last, other.get_global_rect().end.x)
+	var room := HoldRing.RADIUS + HoldRing.DOT
+	var at := Vector2(last + room + 6.0, button.get_center().y)
+	if at.x + room <= get_global_rect().end.x - 6.0:
+		return at
+	return Vector2(button.get_center().x, button.position.y - room - 4.0)
+
+
+func take_all() -> void:
+	take_everything(id)
+
+
+# What holding F does at it, open or not: a pallet's unpacked, and anything else gets what it already has.
+static func put_away(build_id: int) -> void:
+	if Session.state.builds[build_id].what == "pallet":
+		take_everything(build_id)
 	else:
-		Session.ask("store_matching", {"id": id})
+		Session.ask("store_matching", {"id": build_id})
 
 
 # As much as I've room for.
-func take_all() -> void:
-	var full := range(_slots.slots.size()).filter(func(i): return _slots.slots[i] != null)
-	var fits := full.filter(func(i): return Carry.room_for(Session.state.people[Session.me], _slots.slots[i].item) > 0)
+static func take_everything(build_id: int) -> void:
+	var slots: Array = Session.state.builds[build_id].slots
+	var full := range(slots.size()).filter(func(i): return slots[i] != null)
+	var fits := full.filter(func(i): return Carry.room_for(Session.state.people[Session.me], slots[i].item) > 0)
 	# If nothing fits, asking for one of them says why.
 	for i in full.slice(0, 1) if fits.is_empty() else fits:
-		var item: String = _slots.slots[i].item
-		Session.ask("fetch", {"id": id, "slot": i, "many": Bag.stack_of(item)})
+		var item: String = slots[i].item
+		Session.ask("fetch", {"id": build_id, "slot": i, "many": Bag.stack_of(item)})
 
 
 # Someone may have just taken it down.

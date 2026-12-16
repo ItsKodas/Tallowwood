@@ -25,6 +25,8 @@ one you've got.
   it takes them straight in. Turn it off in the Esc menu.
 - Popups along the bottom go behind an open backpack, crafting, radio or other panel, instead of over it.
 - The morning card names salads, sandwiches, wraps and fruit cups sold at the counter, instead of a blank.
+- F opens whatever storage you're facing, even behind a wall where it's hard to click. Hold F instead and a ring fills,
+  then what matches goes in, or a pallet's unpacked. With storage open, F closes it and holding F puts things in.
 
 ## 0.4.0 (16 December 2026)
 
