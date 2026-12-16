@@ -59,7 +59,10 @@ func _init(vehicle: Dictionary) -> void:
 			_ute(blocks, 1.0, cab, false)
 			_caravan(towed, cab)
 		"car":
-			_car(blocks, cab)
+			if is_four_wd(vehicle):
+				_four_wd(blocks, cab)
+			else:
+				_car(blocks, cab)
 		"truck":
 			_truck(blocks)
 		"ambulance":
@@ -230,6 +233,37 @@ func _ute(blocks: Blocks, x: float, color: Color, has_swag: bool) -> void:
 		blocks.tube(Vector3(x - 0.42, 0.58, -0.28), 0.56, 0.12, 0.12, Color("6d7c50"), 7, Basis(Vector3.RIGHT, PI / 2.0))
 		blocks.box(Vector3(x - 0.74, 0.56, 0.1), Vector3(0.26, 0.18, 0.3), Color("48669f"))
 	_front(blocks, x + 0.98, 0.38, 0.6)
+
+
+# Every third car or so is a big boxy 4WD wagon instead of a station wagon. It's the same size on the road.
+static func is_four_wd(vehicle: Dictionary) -> bool:
+	return vehicle.kind == "car" and not vehicle.get("col", false) and int(vehicle.id / CABS.size()) % 3 == 1
+
+
+# A tall, square 4WD wagon: big tyres, a stripe along the side, a roof rack, a bull bar and a spare wheel on the back door.
+func _four_wd(blocks: Blocks, color: Color) -> void:
+	_wheels(blocks, [FRONT_WHEELS.car + 0.02, BACK_WHEELS.car - 0.02], 0.21)
+	# Wheel arches, a shade darker.
+	for x in [FRONT_WHEELS.car + 0.02, BACK_WHEELS.car - 0.02]:
+		blocks.box(Vector3(x, 0.44, 0.0), Vector3(0.5, 0.06, 0.84), color.darkened(0.2))
+	blocks.box(Vector3(0.0, 0.43, 0.0), Vector3(1.84, 0.28, 0.78), color)
+	blocks.box(Vector3(0.0, 0.4, 0.0), Vector3(1.86, 0.06, 0.8), Color("f2e8d4"))
+	blocks.box(Vector3(0.0, 0.32, 0.0), Vector3(1.82, 0.06, 0.79), color.darkened(0.35))
+	blocks.box(Vector3(0.68, 0.59, 0.0), Vector3(0.46, 0.05, 0.7), color.lightened(0.08))
+	blocks.box(Vector3(-0.24, 0.72, 0.0), Vector3(1.3, 0.3, 0.68), GLASS)
+	for x in [-0.86, -0.42, 0.04, 0.4]:
+		blocks.box(Vector3(x, 0.72, 0.0), Vector3(0.07, 0.31, 0.7), color)
+	blocks.box(Vector3(-0.24, 0.9, 0.0), Vector3(1.32, 0.07, 0.7), color.lightened(0.15))
+	# A roof rack.
+	for x in [-0.72, -0.24, 0.24]:
+		blocks.box(Vector3(x, 0.97, 0.0), Vector3(0.04, 0.05, 0.72), CHROME)
+	for z in [-0.34, 0.34]:
+		blocks.box(Vector3(-0.24, 1.0, z), Vector3(1.04, 0.03, 0.03), CHROME)
+	# The spare on the back door.
+	blocks.tube(Vector3(-1.06, 0.56, 0.0), 0.12, 0.17, 0.17, TYRE, 8, Basis(Vector3.FORWARD, PI / 2.0))
+	blocks.tube(Vector3(-1.08, 0.56, 0.0), 0.02, 0.09, 0.09, color.lightened(0.1), 6, Basis(Vector3.FORWARD, PI / 2.0))
+	blocks.box(Vector3(-0.93, 0.5, 0.0), Vector3(0.04, 0.08, 0.7), Blocks.lamp(Color("d94a3d")))
+	_front(blocks, 0.93, 0.46, 0.64)
 
 
 # A station wagon with roof racks.

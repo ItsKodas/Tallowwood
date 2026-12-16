@@ -177,6 +177,9 @@ one you've got.
 - You can hear which side a radio's on.
 - On the game's own music, skip back and forth through the songs with < and >. Everyone near the radio hears the song you
   picked.
+- A service bell, in the build menu's Kitchen tab, for 2 planks. Put it on the ground, a table, a crate or a window ledge
+  and it works like a counter: customers queue at its front and you serve from behind it. In a window it faces out, so the
+  queue's outside. It rings when someone's waiting.
 - Parking, in the build menu. Lay parking bays and long bays beside the road, and drivers take the smallest free bay that's
   for them, nearest what they came for, instead of stopping wherever. Customers leave the bays beside a delivery bay free. Long bays keep room for caravans and semis.
 - Click a bay to choose who parks there: anyone, big rigs (long bays only), deliveries or nobody. Delivery trucks use a

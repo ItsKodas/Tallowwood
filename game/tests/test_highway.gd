@@ -69,3 +69,14 @@ func test_the_first_look_traffic_is_whole(t):
 	highway.hear(traffic)
 	t.eq(highway._shoppers.size(), traffic.people.size() / Traffic.SHOPPER_FIELDS, "everyone heard")
 	highway.free()
+
+
+# Some cars are a tall 4WD wagon, the same length on the road, in every colour.
+func test_some_cars_are_a_four_wd(t):
+	var fours := range(60).filter(func(id): return VehicleLook.is_four_wd({"kind": "car", "id": id, "col": false}))
+	t.ok(fours.size() >= 15 and fours.size() <= 25, "about a third: %d" % fours.size())
+	t.eq(fours.map(func(id): return id % VehicleLook.CABS.size()).reduce(func(seen, c): seen[c] = true; return seen, {}).size(), VehicleLook.CABS.size(), "in every colour")
+	t.ok(not VehicleLook.is_four_wd({"kind": "ute", "id": 6, "col": false}), "never a ute")
+	var look := VehicleLook.new({"kind": "car", "id": fours[0], "col": false})
+	t.ok(look.shapes()[0].mesh.get_aabb().size.y > 0.9, "taller than a station wagon")
+	look.free()
