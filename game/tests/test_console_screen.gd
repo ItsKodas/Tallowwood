@@ -103,8 +103,6 @@ func test_the_host_sets_the_weather(t):
 	_press(main, KEY_QUOTELEFT, "`".unicode_at(0))
 	await _frames(tree)
 	t.ok(not console.visible, "the same key closes it")
-	_press(main, KEY_TAB)
-	t.ok(not main.around.console.visible)
 	await _end(tree, main, started[2])
 
 

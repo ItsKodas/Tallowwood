@@ -92,6 +92,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if not visible:
 		return
+	if key == KEY_ESCAPE:
+		close()
+		get_viewport().set_input_as_handled()
+		return
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit:
 		if focus != _edit:
@@ -100,8 +104,6 @@ func _input(event: InputEvent) -> void:
 	else:
 		_edit.grab_focus()
 	match key:
-		KEY_ESCAPE:
-			close()
 		KEY_TAB:
 			_complete(event.shift_pressed)
 		KEY_ENTER, KEY_KP_ENTER:

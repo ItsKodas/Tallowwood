@@ -51,7 +51,11 @@ func test_what_it_says_to_nonsense(t) -> void:
 	t.ok(ConsoleCommands.run(land, "weather snow").begins_with("weather what?"))
 	t.eq(ConsoleCommands.run(land, "weather storm please"), ConsoleCommands.TOO_MANY % ["weather", "one more word"])
 	t.eq(ConsoleCommands.run(land, "help").split("\n").size(), ConsoleCommands.LIST.size())
+	# Help, and what was typed for it, all stay in sight.
+	t.ok(ConsoleCommands.LIST.size() + 1 <= Console.SHOWN, "more commands than the console shows")
 	t.ok(not land.state.has("forced_weather"))
+	# Capitals are fine.
+	t.eq(ConsoleCommands.run(land, "WEATHER Storm"), ConsoleCommands.WEATHER_SET.storm)
 
 
 func test_old_or_broken_forced_weather_is_ignored(t) -> void:

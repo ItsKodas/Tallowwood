@@ -4,7 +4,8 @@ extends RefCounted
 # What the host can type in the console, and what each does to the world. Only the host's PC runs these: what they change
 # goes out to everyone as usual.
 # To add one, give it an entry in LIST and a line in run()'s match. run() has checked every word by then, so what each
-# does gets them already sorted. A word that can be anything, such as a name, needs choices() to give them.
+# does gets them already sorted, written as in the choices. A word that can be anything, such as a name, needs choices()
+# to give them. Each choice is one word, and typing it in small letters is fine.
 
 # {name: {says: what it's for, takes: one list for each word that follows, of what it can be}}
 const LIST := {
@@ -37,8 +38,11 @@ static func run(world: Homestead, line: String) -> String:
 		return TOO_MANY % [name, _how_many(takes.size())]
 	for i in takes.size():
 		var can_be := choices(world, name, i)
-		if words.size() <= i + 1 or not words[i + 1] in can_be:
+		var found := -1 if words.size() <= i + 1 else can_be.map(func(one): return one.to_lower()).find(words[i + 1])
+		if found == -1:
 			return WHICH % [" ".join(words.slice(0, i + 1)), ", ".join(can_be)]
+		# As it's written in the choices, such as a name.
+		words[i + 1] = can_be[found]
 	match name:
 		"help":
 			return "\n".join(LIST.keys().map(func(one): return _help_line(world, one)))
@@ -96,6 +100,6 @@ static func completions(line: String, world: Homestead = null) -> Array[String]:
 		return out
 	var before := " ".join(words)
 	for one in choices(world, words[0], words.size() - 1):
-		if one.begins_with(part):
+		if one.to_lower().begins_with(part):
 			out.append("%s %s" % [before, one])
 	return out
