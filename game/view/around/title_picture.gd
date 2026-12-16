@@ -1,23 +1,13 @@
 class_name TitlePicture
 extends Control
 
-# The sign from the title screen, small enough to sit over what there is to fill in.
-
-const WORDS := Brand.SIGN[0] + " " + Brand.SIGN[1]
-const LETTER := Vector2i(9, 13)
-const THICK := 3.0
-const GAP := 2
-const PAD := Vector2i(7, 6)
+# The name from the title screen, small enough to sit over what there is to fill in.
 
 var _texture: ImageTexture
 
 
 func _init() -> void:
-	var board := Vector2i(SignLetters.width(WORDS, LETTER, GAP), LETTER.y) + PAD * 2
-	var image := Image.create_empty(board.x, board.y, false, Image.FORMAT_RGBA8)
-	TitleSign.plate(image, Rect2i(Vector2i.ZERO, board), TitleSign.GREEN, TitleSign.WHITE, 1)
-	SignLetters.write(image, WORDS, PAD, LETTER, GAP, THICK, TitleSign.WHITE)
-	_texture = ImageTexture.create_from_image(image)
+	_texture = ImageTexture.create_from_image(Wordmark.picture(Brand.NAME.to_upper(), 1))
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 

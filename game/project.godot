@@ -6,7 +6,7 @@ config_version=5
 
 [application]
 
-config/name="Dusk One"
+config/name="Tallowwood"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/Plan Ahead"
 config/version="0.4.0"
@@ -17,7 +17,8 @@ boot_splash/show_image=true
 boot_splash/image="res://view/splash.png"
 boot_splash/stretch_mode=0
 boot_splash/use_filter=false
-config/icon="res://view/icon.svg"
+config/icon="res://view/icon.png"
+config/windows_native_icon="res://view/icon.ico"
 
 [autoload]
 

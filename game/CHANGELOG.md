@@ -1,10 +1,14 @@
 # Versions
 
-Every release of Dusk One, newest first. Everyone playing together needs the same version, and the title screen says which
-one you've got.
+Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
+version, and the title screen says which one you've got.
 
 ## 0.4.1 (not out yet)
 
+- The game is called Tallowwood now. It has new sunset letters on the title screen, a string of lights that come on
+  one by one while it loads, and a new icon: a gum tree against the sun going down. Your saves carry on as they were.
+  The program is called Tallowwood.exe now, so the first time you host, Windows may ask again to let it through the
+  firewall.
 - Q and E turn the view the other way round.
 - Crops need water. Watered soil looks dark and dry soil looks pale, so anyone can see what needs doing. A crop left dry
   waits a day or two, then wilts, and after a week without water it dies. Rain waters everything out in the open. While
@@ -20,7 +24,7 @@ one you've got.
 - Nights are properly dark in the bush now. Lanterns, string lights and campfires throw big warm pools of light in rings,
   and glow over the treetops so you can find your way back. People and what you work with still show, and a Night slider
   in the options makes nights lighter or darker.
-- Discord shows you playing Dusk One: on the title screen, playing solo, or playing with friends and how many of
+- Discord shows you playing Tallowwood: on the title screen, playing solo, or playing with friends and how many of
   10. Once your game's open to friends, they can press Join on you in Discord, or you can invite them from a chat, and
   it takes them straight in. Turn it off in the Esc menu.
 - Popups along the bottom go behind an open backpack, crafting, radio or other panel, instead of over it.
@@ -287,5 +291,5 @@ The first release. It's an early look at the start of the game, so there's nothi
 3. If this is a fresh copy, get it ready: `godot --headless --path . --import`
 4. Run the tests: `godot --headless --path . -s tests/run.gd`
 5. Make the license file, and the `dist` folder: `godot --headless --path . -s tools/make_license.gd`
-6. Export it: `godot --headless --path . --export-release "Dusk One" "dist/Dusk One.exe"`
+6. Export it: `godot --headless --path . --export-release "Tallowwood" "dist/Tallowwood.exe"`
 7. Zip both from `dist`, and put the zip on a GitHub release tagged with the version, like `v0.1.0`.

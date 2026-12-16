@@ -35,7 +35,7 @@ static func activity_for(now: Dictionary) -> Dictionary:
 	var out := {
 		"details": SAYS[where],
 		"timestamps": {"start": now.get("since", 0)},
-		"assets": {"large_image": PICTURE, "large_text": "Dusk One"},
+		"assets": {"large_image": PICTURE, "large_text": Brand.NAME},
 		"instance": false,
 	}
 	if where != TITLE:

@@ -174,7 +174,7 @@ func _request(address: String, is_stopping: Callable) -> int:
 			if _out_of_time(is_stopping):
 				return ERR_TIMEOUT
 			OS.delay_msec(POLL_MSEC)
-	var text := "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: DuskOne\r\nIcy-MetaData: 0\r\nConnection: close\r\n\r\n" % [parts.path, host]
+	var text := "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: Tallowwood\r\nIcy-MetaData: 0\r\nConnection: close\r\n\r\n" % [parts.path, host]
 	return _peer.put_data(text.to_utf8_buffer())
 
 

@@ -14,8 +14,8 @@ const HOUR := 18.0
 # Everything up and down is in small pixels from the bottom.
 const LAND := 72
 const ROAD_HIGH := 124
-# How far down the middle of the sign is.
-const SIGN_DOWN := 0.36
+# The name sits halfway between the top of the window and the treeline. But never closer to the top than this.
+const SIGN_TOP := 4
 # Small pixels a second.
 const CLOUD_SPEED := 1.2
 # up is how far it stands above the land. The mountains are lifted so the pines only cover the ground in front of them.
@@ -128,10 +128,20 @@ func _fit() -> void:
 		var high: int = STRIPS[name].cells.y
 		_place(_strips[name], Vector2i(0, ground - high - STRIPS[name].up), Vector2i(cells.x, high))
 	var board := TitleSign.size()
-	_place(_sign, Vector2i(roundi((cells.x - board.x) / 2.0), roundi(cells.y * SIGN_DOWN - board.y / 2.0)), board)
+	_place(_sign, Vector2i(roundi((cells.x - board.x) / 2.0), sign_top(cells.y)), board)
 	_place(_road_layer, Vector2i(0, cells.y - ROAD_HIGH), Vector2i(cells.x, ROAD_HIGH))
 	road.show_size(Vector2i(cells.x, ROAD_HIGH))
 	fitted.emit()
+
+
+# How far down the name's top is, in a window this many small pixels high.
+static func sign_top(rows: int) -> int:
+	return maxi(roundi((treeline(rows) - TitleSign.size().y) / 2.0), SIGN_TOP)
+
+
+# How far down the top of the pines is.
+static func treeline(rows: int) -> int:
+	return rows - LAND - STRIPS.pines.up - STRIPS.pines.cells.y
 
 
 func _place(layer: Control, corner: Vector2i, size_in_cells: Vector2i) -> void:
