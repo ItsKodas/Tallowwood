@@ -10,6 +10,8 @@ one you've got.
 - Radios sound rougher up close, like a little radio in a box. They're easier to place by ear, and much more muffled
   and echoey far off.
 - Shelves and other tall things go see-through when they hide you, even with the top of your head showing over them.
+- Indoors, you can see everything outside again: nothing goes dark. The walls between you and the room drop down low
+  instead of going see-through. Windows and serving windows still go see-through, and doors stay up.
 - The host has a console: the key left of 1 opens and closes it. Tab fills in what you're typing. Type help for what it can
   do. weather clear, showers, rain or storm sets the weather for everyone until the next morning, and weather auto gives
   the day its own weather back.

@@ -115,11 +115,7 @@ func _ready() -> void:
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut)))
 	for part in [_land, _wild, _fields, _builds, _houses, _wishes, _highway, _no_parking, _sky, folks, hands]:
 		screen.world.add_child(part)
-	for part in [folks, _builds, _highway]:
-		part.sees = _houses.shows
-	# From indoors, what's outside never covers anyone. See cutaway.gdshaderinc.
-	var outside := func(before: Callable) -> Callable: return func(spot): return [] if is_indoors() else before.call(spot)
-	_hiding = Hiding.new([outside.call(_wild.before), _builds.before, _houses.before, outside.call(_highway.before)])
+	_hiding = Hiding.new([_wild.before, _builds.before, _houses.before, _highway.before])
 	_overlay = Overlay.new(self)
 	map.places = folks.all_places
 	map.shots = _shots
@@ -235,7 +231,6 @@ func _process(delta: float) -> void:
 		_wishes.visible = _houses.shut < 1.0
 		screen.show_through(_houses.seen_through, _houses.gone)
 		_shut = smoothstep(0.0, 1.0, _houses.shut)
-		screen.darken(_houses.inside_picture, _houses.outlook, _shut, folks.places().values() + _highway.spots().filter(_houses.shows))
 		screen.rain(WeatherView.rain_shown(_weather.wet, _weather.heavy, _shut), WeatherView.rain_density(_weather.heavy))
 		screen.lightning(WeatherView.flash_shown(_weather.flash, _weather.storm, _shut))
 		_hiding.step(delta, _in_the_open(folks.seen_spots()))

@@ -60,20 +60,18 @@ static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, fields: Fi
 		folks.visible = true
 		hands.visible = true
 		hands.show_paints(true))
-	# Indoors, for the sunbeams, the see-through walls and the dark outside.
+	# Indoors, for the sunbeams, the walls that drop and the windows that go see-through.
 	out.append(func():
 		light.call(MORNING)
 		houses.show_all(_room())
-		# Long enough for the walls nearest to have gone see-through, or they wouldn't be drawn.
+		# Long enough for the walls nearest to have dropped, or the low ones wouldn't be drawn.
 		for i in 2:
 			houses.step(Houses.DARKENS_IN, Vector2(Plot.START) + Vector2.ONE * 0.5, [], sky.daylight())
-		screen.show_through(houses.seen_through, 1.0)
-		screen.darken(houses.inside_picture, houses.outlook, 1.0, []))
+		screen.show_through(houses.seen_through, 1.0))
 	out.append(func():
 		houses.show_all(_house())
 		houses.step(0.0, Plot.START, [])
-		screen.show_through(houses.seen_through, 0.0)
-		screen.darken(houses.inside_picture, houses.outlook, 0.0, []))
+		screen.show_through(houses.seen_through, 0.0))
 	for hour in [DUSK, NIGHT]:
 		out.append(func():
 			light.call(hour)

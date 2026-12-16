@@ -27,7 +27,7 @@ var is_covered := false:
 			is_covered = value
 			_set_updating()
 
-# The walls in front of the room I'm in, in a world of their own, and the picture of them.
+# The windows in front of the room I'm in, in a world of their own, and the picture of them.
 var _walls := SubViewport.new()
 var _walls_camera := Camera3D.new()
 var _walls_picture := TextureRect.new()
@@ -38,10 +38,6 @@ var _rain := ColorRect.new()
 var _raining := 0.0
 var _flash := 0.0
 var _finish := ColorRect.new()
-# The same as in indoors_only.gdshader.
-const MOST_PEOPLE := 16
-# Over everything else in the world. It's only there when it's needed.
-var _dark := _outline()
 var _each_unit := 20.0
 var _zoom := 2
 var _left_over := Vector2.ZERO
@@ -58,10 +54,6 @@ func _init() -> void:
 	_camera.far = FAR
 	world.add_child(_camera)
 	_camera.add_child(_outline())
-	_dark.material_override.shader = preload("res://view/indoors_only.gdshader")
-	_dark.material_override.render_priority = Material.RENDER_PRIORITY_MAX
-	_dark.visible = false
-	_camera.add_child(_dark)
 	_walls.own_world_3d = true
 	_walls.transparent_bg = true
 	_walls.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -118,23 +110,7 @@ func look_at_spot(spot: Vector3) -> void:
 	size = Vector2(world.size) * each
 
 
-# For being inside a building. See indoors_only.gdshader.
-# people is where everyone is who I can see, so nobody's cut in half in the doorway.
-# shut is how far in I am, from 0 to 1.
-func darken(inside: Texture2D, outlook: Outlook, shut: float, people: Array) -> void:
-	_dark.visible = shut > 0.0
-	if not _dark.visible:
-		return
-	var paint: ShaderMaterial = _dark.material_override
-	paint.set_shader_parameter("inside", inside)
-	paint.set_shader_parameter("people", PackedVector2Array(people.slice(0, MOST_PEOPLE)))
-	paint.set_shader_parameter("how_many", mini(people.size(), MOST_PEOPLE))
-	paint.set_shader_parameter("outlook", outlook.picture)
-	paint.set_shader_parameter("eye", outlook.eye)
-	paint.set_shader_parameter("shut", shut)
-
-
-# walls is everything that's gone from in front of the room I'm in, and gone is how far, from 0 to 1.
+# walls is the windows that have gone from in front of the room I'm in, and gone is how far, from 0 to 1.
 func show_through(walls: Node3D, gone: float) -> void:
 	if walls.get_parent() == null:
 		_walls.add_child(walls)

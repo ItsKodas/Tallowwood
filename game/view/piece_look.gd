@@ -5,7 +5,7 @@ extends RefCounted
 # towards z 0 and below, before it's turned.
 
 const HIGH := 1.9
-# How far up a see-through wall still gets in the way of the mouse.
+# How high a wall in front of the room I'm in is cut down to, and how far up a see-through one still gets in the way of the mouse.
 const LOW := 0.42
 const THICK := Edges.THIN * 2.0
 # Where a window starts and stops, and what's left of the wall beside it. The ledge is as high as a counter.
@@ -30,16 +30,18 @@ const PAVING := [Color("a79c90"), Color("b6ab9e"), Color("988d83"), Color("ada19
 
 
 # joins is for a window or a door: 1 if there's another on its left, and 2 for its right, as it is before it's turned.
-# fades is for the walls between me and wherever I've come into: one of these.
+# fades is for the walls between me and wherever I've come into: one of these. A plain wall drops to a low one as I come in,
+# so is_low is the one that comes instead.
 const STAYS := 0
 const BY_ROOM := 1
 const BY_YARD := 2
 
 
-static func mesh(what: String, joins := 0, fades := STAYS) -> Mesh:
-	return Blocks.keep("piece %s %d %d" % [what, joins, fades], func():
-		var out := _make(what, HIGH, joins).mesh(Blocks.matte() if fades == STAYS else Blocks.falling(fades == BY_YARD))
-		if "glass" in what:
+static func mesh(what: String, joins := 0, fades := STAYS, is_low := false) -> Mesh:
+	return Blocks.keep("piece %s %d %d %s" % [what, joins, fades, is_low], func():
+		var paint := Blocks.matte() if fades == STAYS else Blocks.rising(fades == BY_YARD) if is_low else Blocks.falling(fades == BY_YARD)
+		var out := _make(what, LOW if is_low else HIGH, joins).mesh(paint)
+		if "glass" in what and not is_low:
 			var pane := Blocks.new().box(Vector3(0.0, (LEDGE + LINTEL) / 2.0, 0.0), Vector3(1.0, LINTEL - LEDGE, 0.02), Color.WHITE).mesh(Blocks.glass(fades != STAYS, fades == BY_YARD))
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pane.surface_get_arrays(0))
 			out.surface_set_material(1, pane.surface_get_material(0))
@@ -49,6 +51,12 @@ static func mesh(what: String, joins := 0, fades := STAYS) -> Mesh:
 # What's left of one that's gone.
 static func seen_through(what: String, joins: int) -> Mesh:
 	return Blocks.keep("piece seen through %s %d" % [what, joins], func(): return _make(what, HIGH, joins).mesh(Blocks.seen_through()))
+
+
+# Whether it's just a wall, with no window or door in it. Those drop to a low one in front of the room I'm in, and the rest go
+# see-through.
+static func is_plain(what: String) -> bool:
+	return what != "door" and not what.ends_with("_window")
 
 
 # For a little picture: a door with its leaf in.
