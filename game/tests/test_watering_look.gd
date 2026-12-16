@@ -111,7 +111,7 @@ func test_a_row_only_counts_what_i_can_reach(t):
 	var row := Hands.row_of(Vector2i(4, 12), Vector2i(13, 12))
 	var near := Hands.in_reach(row, spot, Plot.blocked(land.state))
 	t.ok(not near.is_empty() and near.size() < row.size(), "some of it's too far: %s" % [near])
-	t.ok(near.all(func(cell: Vector2i) -> bool: return Plot.far_from(spot, Rect2i(cell, Vector2i.ONE)) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK), "")
+	t.ok(near.all(func(cell: Vector2i) -> bool: return Plot.far_from(spot, Rect2i(cell, Vector2i.ONE)) <= Water.ROW_REACH + Homestead.REACH_SLACK), "")
 	t.eq(Hands.in_reach(Hands.row_of(Vector2i(4, 3), Vector2i(4, 10)), spot, Plot.blocked(land.state)), [], "none of this one")
 	# The host waters exactly the ones I'd mark.
 	t.eq(land.request(SAM, "water_row", {"slot": 0, "cells": row}), "")
@@ -155,7 +155,7 @@ func test_shift_and_drag_sends_one_row(t):
 	var asked := []
 	var hear := func(action: String, why: String) -> void: asked.append([action, why])
 	Session.answered.connect(hear)
-	var under := [Vector2i(9, 12)]
+	var under := [Vector2i(12, 12)]
 	var made := _hands(under)
 	var hands: Hands = made[0]
 	# Pressed with Shift held starts a row, and nothing goes until it's let go.
@@ -165,7 +165,7 @@ func test_shift_and_drag_sends_one_row(t):
 	hands.step(0.1, Vector2.ZERO, true)
 	t.ok(hands.is_dragging(), "a row's being drawn")
 	t.ok(Input.is_key_pressed(KEY_SHIFT), "the test can hold Shift")
-	under[0] = Vector2i(16, 12)
+	under[0] = Vector2i(19, 12)
 	hands.step(0.1, Vector2.ZERO, true)
 	t.eq(asked, [], "nothing yet")
 	t.ok(hands.note.begins_with("Water 8 tiles"), "says how many: %s" % hands.note)
@@ -180,7 +180,7 @@ func test_shift_and_drag_sends_one_row(t):
 	for drop: Callable in [func() -> void: hands.is_on_map = true, hands.let_go]:
 		asked.clear()
 		hands.is_on_map = false
-		under[0] = Vector2i(18, 12)
+		under[0] = Vector2i(21, 12)
 		_mouse(true)
 		hands.press(true)
 		hands.step(0.1, Vector2.ZERO, true)

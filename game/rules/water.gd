@@ -12,6 +12,8 @@ const LIGHT_FILLS := 6
 const HEAVY_FILLS := 12
 # How far from a sprinkler to the nearest part of a tank that it can still draw from.
 const HOSE := 8.0
+# How far off a row of tiles can be watered with Shift and drag, in tiles. Past that, walk to the beds.
+const ROW_REACH := 5.0
 # Days without water before a crop wilts and before it dies.
 const WILTS_FROM := 3
 const DIES_AT := 7

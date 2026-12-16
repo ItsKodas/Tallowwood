@@ -386,7 +386,7 @@ func test_water_stays_with_the_person(t) -> void:
 
 func test_water_a_row(t) -> void:
 	ready()
-	land.stand(SAM, Vector2(22.5, 4.5))
+	land.stand(SAM, Vector2(22.5, 7.0))
 	with_can(SAM, 10)
 	var cells := []
 	for x in range(16, 28):
@@ -652,3 +652,18 @@ func test_pond_water_from_a_save(t) -> void:
 	person = {"water": 5, "pond": "lots"}
 	Watering.fill_in(person)
 	t.eq(person.pond, 0)
+
+
+func test_a_row_reaches_five_tiles(t) -> void:
+	ready()
+	land.stand(SAM, Vector2(22.5, 4.5))
+	with_can(SAM, 10)
+	var five := Vector2i(28, 4)
+	var six := Vector2i(29, 4)
+	crop(five)
+	crop(six)
+	t.eq(Water.ROW_REACH, 5.0)
+	t.eq(land.request(SAM, "water_row", {"slot": slot_of(SAM, CAN), "cells": [five, six]}), "")
+	var day: int = land.state.day
+	t.eq([land.state.soil[five].watered == day, land.state.soil[six].watered == day], [true, false], "walk to the beds past 5")
+	t.eq(water_on(SAM), 9)

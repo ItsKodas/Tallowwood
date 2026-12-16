@@ -190,9 +190,9 @@ one you've got.
 - Crops need water. Watered soil looks dark and dry soil looks pale, so anyone can see what needs doing. A crop left dry
   waits a day or two, then wilts, and after a week without water it dies. Rain waters everything out in the open. While
   whoever planted it is away, a dry crop only waits. Clear a dead one with your hammer out and X.
-- A watering can, made at a workbench. Click soil to water it, or hold Shift and drag along a row. It holds enough for 10
-  tiles. Fill it at a rainwater tank or a pond, and right click or F tips tank water back into a tank. Pond water can't
-  go in a tank. Everyone nearby hears the water.
+- A watering can, made at a workbench. Click soil to water it, or hold Shift and drag along a row up to 5 tiles off. It
+  holds enough for 10 tiles. Fill it at a rainwater tank or a pond, and right click or F tips tank water back into a tank.
+  Pond water can't go in a tank. Everyone nearby hears the water.
 - New land comes with a full rainwater tank near where the ute drops you off, and older saves get one too. Build more
   in the new Garden part of the build menu. A new tank starts empty, and rain fills it. Taking one down, the first one
   too, gives back what it cost.

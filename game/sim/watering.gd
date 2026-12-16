@@ -200,7 +200,7 @@ func water_row(name: String, slot: int, cells: Array) -> String:
 # Whether someone standing at spot can water that tile: near enough, and not through a wall. Hands marks a row by this too.
 static func reaches(spot: Vector2, cell: Vector2i, around: Obstacles) -> bool:
 	var rect := Rect2i(cell, Vector2i.ONE)
-	return Plot.far_from(spot, rect) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK and Homestead.is_clear_to(spot, rect, around)
+	return Plot.far_from(spot, rect) <= Water.ROW_REACH + Homestead.REACH_SLACK and Homestead.is_clear_to(spot, rect, around)
 
 
 func _is_can(name: String, slot: int) -> bool:
