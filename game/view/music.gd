@@ -13,7 +13,7 @@ const NIGHT := "night"
 const DAWN_TO := 8.0
 const DUSK_FROM := 17.0
 const NIGHT_FROM := 20.5
-# The calm one for dusk. The rush has no songs of its own for now (the owner found the old two too bouncy), so it plays these.
+# The calm one for dusk, when there's nothing to sell.
 const CLOSED := "closed"
 # How long a different mood has to stay right before the song changes, when weather or the rush is involved.
 const SETTLES := 15.0
@@ -39,6 +39,10 @@ const SONGS := {
 	"wet-weather": {"file": "res://music/wet-weather.ogg", "loop_offset": 65.66, "seasons": []},
 	"storms-rolling-in": {"file": "res://music/storms-rolling-in.ogg", "loop_offset": 48.56, "seasons": []},
 	"sun-breaking-through": {"file": "res://music/sun-breaking-through.ogg", "loop_offset": 33.32, "seasons": []},
+	"crowded-truck-stop": {"file": "res://music/crowded-truck-stop.ogg", "loop_offset": 58.030, "seasons": []},
+	"trucks-pulling-in": {"file": "res://music/trucks-pulling-in.ogg", "loop_offset": 95.650, "seasons": []},
+	"headlights-at-dusk": {"file": "res://music/headlights-at-dusk.ogg", "loop_offset": 51.650, "seasons": []},
+	"busy-roadhouse-at-dusk": {"file": "res://music/busy-roadhouse-at-dusk.ogg", "loop_offset": 69.090, "seasons": []},
 }
 # Which songs are in which mood. A song can be in more than one.
 const MOODS := {
@@ -48,7 +52,7 @@ const MOODS := {
 	"clearing": ["sun-breaking-through"],
 	"dawn": ["first-light"],
 	"day": ["day", "sunny-dusty-roadside", "lazy-afternoon"],
-	"rush": ["closed", "golden-hour-peace"],
+	"rush": ["crowded-truck-stop", "trucks-pulling-in", "headlights-at-dusk", "busy-roadhouse-at-dusk"],
 	"closed": ["closed", "golden-hour-peace"],
 	"night": ["night", "2am-truck-stop"],
 }
