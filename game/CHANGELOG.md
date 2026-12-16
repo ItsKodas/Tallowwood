@@ -28,6 +28,9 @@ one you've got.
   the rain. They stand at it turning the food with tongs, then take the plate to a seat to eat. It only smokes and
   sizzles while someone's cooking on it.
 - Travellers eating at a seat keep the plate on their lap and take a bite now and then.
+- Crafting is a grid of pictures. Click one to see what each one needs and how many of each are here, pick how many with
+  - and + or Most, then one button makes them all. What takes a workbench is greyed until you stand by one, and so is
+  anything you're short of. What's being made is underneath, and the amount goes red if there isn't enough for it.
 
 ## 0.3.0 (16 December 2026)
 

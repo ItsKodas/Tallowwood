@@ -22,9 +22,9 @@ const STARTING_PACK := "small_pack"
 # on_sign is what the highway reads. price is for one. one is what a single one's called, where leaving off the s won't do.
 # bulk is how many times fewer of them anyone buys at once.
 const ITEMS := {
-	"axe": {"name": "Axe"},
-	"pickaxe": {"name": "Pickaxe"},
-	"scythe": {"name": "Scythe"},
+	"axe": {"name": "Axe", "many": "axes"},
+	"pickaxe": {"name": "Pickaxe", "many": "pickaxes"},
+	"scythe": {"name": "Scythe", "many": "scythes"},
 	"wood": {"name": "Wood", "on_sign": "Firewood", "price": 4},
 	"sticks": {"name": "Sticks", "on_sign": "Kindling", "price": 2},
 	"stone": {"name": "Stone", "on_sign": "Stone", "price": 5},
@@ -36,7 +36,7 @@ const ITEMS := {
 	"glass": {"name": "Glass", "one": "pane of glass"},
 	"wireless": {"name": "Radio", "stack": 1},
 	"bell": {"name": "Service bell", "stack": 1},
-	"hoe": {"name": "Hoe"},
+	"hoe": {"name": "Hoe", "many": "hoes"},
 	"small_pack": {"name": "Small backpack", "stack": 1, "slots": 8},
 	"day_pack": {"name": "Day pack", "stack": 1, "slots": 12},
 	"hiking_pack": {"name": "Hiking pack", "stack": 1, "slots": 16},
@@ -240,10 +240,10 @@ const PIECES := {
 }
 
 
-# "2 planks", or "1 more plank" with "more " between.
+# "2 planks", or "1 more plank" with "more " between. A tool's name is for one, so many says what more than one are.
 static func some(item: String, many: int, between := "") -> String:
 	var words: String = ITEMS[item].name.to_lower()
-	return "%d %s%s" % [many, between, ITEMS[item].get("one", words.trim_suffix("s")) if many == 1 and item != "grass" else words]
+	return "%d %s%s" % [many, between, ITEMS[item].get("one", words.trim_suffix("s")) if many == 1 and item != "grass" else ITEMS[item].get("many", words)]
 
 
 # "Koda", "Koda and Sam" or "Koda, Sam, Jo and 2 more".
