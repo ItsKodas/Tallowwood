@@ -77,7 +77,9 @@ func _draw() -> void:
 	# Under names, so they're never hidden.
 	_draw_open(brush)
 	var places := _main.folks.name_places()
-	var shows_all := Session.people_here().size() > 1 or Input.is_action_pressed("show_names")
+	# Tab in the host's console fills in what's typed instead.
+	var asks_names := Input.is_action_pressed("show_names") and not _main.around.console.visible
+	var shows_all := Session.people_here().size() > 1 or asks_names
 	for player in places:
 		var at := _main.screen.on_screen(places[player])
 		var person: Dictionary = Session.state.people.get(player, {})
@@ -88,7 +90,7 @@ func _draw() -> void:
 			brush.words("z".repeat(zeds), at - Vector2(0.0, 26.0))
 		if _main.is_indoors() and player != Session.me and not _main.can_see(Vector2(places[player].x, places[player].z)):
 			at = at.clamp(KEEPS_IN, Vector2(size.x, _main.hud.top_of_bar()) - KEEPS_IN)
-		if shows_all and (player != Session.me or Input.is_action_pressed("show_names")):
+		if shows_all and (player != Session.me or asks_names):
 			brush.words(player, at - Vector2(0.0, 8.0), Brush.WORDS - 1, PlainLook.PEOPLE[person.look.color].lightened(0.35))
 	_draw_benches(brush)
 	_draw_counters(brush)

@@ -303,10 +303,17 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.is_closed = change.is_closed
 		"called":
 			to.place_name = change.name
+		"weather":
+			if change.forced.is_empty():
+				to.erase("forced_weather")
+			else:
+				to.forced_weather = change.forced
 		"morning":
 			to.day = change.report.day + 1
 			to.hour = Day.STARTS
 			to.report = change.report
+			# What the host set yesterday's weather to is over.
+			to.erase("forced_weather")
 
 
 func change(what: Dictionary) -> void:
@@ -1494,6 +1501,11 @@ static func nearest_fire(in_state: Dictionary, build: Dictionary) -> Variant:
 	var fires: Array = in_state.builds.values().filter(func(one): return one.what == "campfire" and one.left <= 0).map(func(one): return Plot.middle_of(one)).filter(
 		func(at): return at.distance_to(middle) < FACES_FIRE)
 	return fires.reduce(func(best, at): return at if at.distance_to(middle) < best.distance_to(middle) else best) if not fires.is_empty() else null
+
+
+# For the host, from the console: the rest of today's weather is what, one of Weather.FORCED, or the day's own with "".
+func force_weather(what: String) -> void:
+	change({"do": "weather", "forced": {} if what == "" else {"day": state.day, "what": what, "from": float(state.hour)}})
 
 
 func end_day() -> void:

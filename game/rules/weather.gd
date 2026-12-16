@@ -27,6 +27,13 @@ const STORM_START_TO := 15.0
 const STORM_GREYS_FROM := 13.0
 # The cloud left over when rain stops, before it clears.
 const CLOUD_LEFT := 0.5
+# What the host can set the rest of today to, from the console: how the sky is then.
+const FORCED := {
+	"clear": {"what": "clear", "kind": "clear"},
+	"showers": {"what": "light", "kind": "showers"},
+	"rain": {"what": "heavy", "kind": "wet"},
+	"storm": {"what": "storm", "kind": "storm"},
+}
 
 static var _cache := {}
 
@@ -93,6 +100,27 @@ static func _make(number: int, day: int) -> Dictionary:
 			var length := rng.randf_range(SHORTEST, CLEARING_BY - from)
 			spells.append({"from": from, "to": from + length, "heavy": true})
 	return {"kind": kind, "spells": spells}
+
+
+# Like at(), for the world as it is. The host may have set today's weather from an hour on, in state.forced_weather:
+# {day, what, from}, where what is one of FORCED. It's gone the next morning.
+static func now(state: Dictionary, hour: float) -> Dictionary:
+	var forced: Variant = forced_in(state)
+	if forced != null and hour >= forced.from:
+		var how: Dictionary = FORCED[forced.what]
+		var wet := 0.0 if how.what == "clear" else 1.0
+		return {"what": how.what, "strength": wet, "cloud": wet, "kind": how.kind, "spell": -1 if wet == 0.0 else 0}
+	return at(state.number, state.day, hour)
+
+
+# Today's forced weather, or null if there's none or it's from another day.
+static func forced_in(state: Dictionary) -> Variant:
+	var forced: Variant = state.get("forced_weather")
+	if not forced is Dictionary or not FORCED.has(forced.get("what")) or not forced.get("from") is float:
+		return null
+	if not forced.get("day") is int or forced.day != state.day:
+		return null
+	return forced
 
 
 # How the sky is at an hour: {what, strength (the rain), cloud, kind, spell}
