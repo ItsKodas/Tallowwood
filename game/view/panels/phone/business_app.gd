@@ -1,7 +1,7 @@
 class_name BusinessApp
 extends VBoxContainer
 
-# Running the place: how today's going, who works here and what they do, and later where people may park.
+# Running the place: how today's going, and who works here and what they do. Where people park has its own app.
 
 signal back
 # Click where this person on staff works.
@@ -27,10 +27,6 @@ func _init() -> void:
 	add_child(_today)
 	add_child(Chunky.label("Staff", Brush.WORDS + 2))
 	add_child(_staff)
-	var parking := Chunky.row([Chunky.label("Parking", Brush.WORDS + 2), Chunky.label("Coming soon", Brush.WORDS - 1, Chunky.FAINT)], 10)
-	for part in parking.get_children():
-		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	add_child(parking)
 	refresh()
 
 

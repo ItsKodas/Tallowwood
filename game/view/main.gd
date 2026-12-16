@@ -60,6 +60,7 @@ var _out := 0.0
 var _call_outs := randi() % 100
 var _fields := Fields.new()
 var _highway := Highway.new()
+var _no_parking := NoParkingLook.new()
 var _hiding: Hiding
 var _sky := SkyLight.new()
 var _overlay: Overlay
@@ -98,7 +99,7 @@ func _ready() -> void:
 	var land := Land.new()
 	_builds.paths_changed.connect(land.show_paths)
 	_fields.dug.connect(land.show_dug)
-	for part in [land, _wild, _fields, _builds, _houses, _wishes, _highway, _sky, folks, hands]:
+	for part in [land, _wild, _fields, _builds, _houses, _wishes, _highway, _no_parking, _sky, folks, hands]:
 		screen.world.add_child(part)
 	for part in [folks, _builds, _highway]:
 		part.sees = _houses.shows
@@ -376,6 +377,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 	_houses.show_all(state)
 	hands.pieces_changed()
 	_wishes.show_all(state.wanted)
+	_no_parking.show_marks(state.get("no_parking", {}))
 	folks.enter(spot, facing)
 	around.arrive()
 
@@ -421,6 +423,8 @@ func _on_changed(change: Dictionary) -> void:
 			around.news.say("%s has been. Click the pallet by the road to unpack it" % Pages.BUSINESSES[change.from].name, 8.0)
 		"put_off":
 			around.news.say(change.why, 8.0, News.WARNING)
+		"no_parking":
+			_no_parking.show_marks(Session.state.no_parking)
 		"build":
 			# It goes on top of any soil there.
 			if change.build != null:
