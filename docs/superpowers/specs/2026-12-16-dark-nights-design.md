@@ -24,7 +24,8 @@ Each step is built, reviewed, seen working, shown to the owner and committed on 
 
 1. **Dark nights and brighter outdoor lights.** The night retune, drawn lights for lanterns, string lights and campfires (the
    engine lights on them go), halos, people and the things you work with staying readable, and a Night brightness option.
-   Inside stays as it is.
+   Inside stays as bright as it is today: under a roof, the night light that step 1 takes away outdoors is given back (see
+   "Step 1: the night itself"), so rooms don't go dark before there are lamps to light them.
 2. **The flashlight.** The item and recipe, `off_hand` and `torch_on`, T, the beams, and the hint. The Off hand slot on the E
    screen comes once the backpack work is in `main`.
 3. **Dark insides and indoor lamps.** Rooms that stop at walls, darker insides, the three lamps, window glow, and visitors
@@ -143,7 +144,11 @@ the nearest few".
 The dark comes from turning down the sky and the moon (`view/day_light.gd` `KEYS` after 19.0, and `view/sky.gd`
 `SKY_BY_NIGHT`, `BETWEEN_LIGHTS`, the moon's energy), on top of the weather work, not from a dark overlay, so lights and the
 dither still work on top. The moon keeps casting tree shadows, which with less sky light makes the forest floor darker than the
-clearing. The exact numbers are tuned from pictures at 7 pm, 9 pm and 11:30 pm, in the clearing and in the forest, and with the
+clearing. The night sky's light is two global things: the `Environment`'s ambient light and `_fill`, a shadowless
+`DirectionalLight3D` beside the camera at `ambient_energy * FILL_SHARE`. Both light rooms as much as the bush, so turning them
+down would darken insides too. In step 1, the part of both that's taken away at night is added back as `EMISSION` on surfaces
+under a roof and below the tops of the walls (`WALLS_TO`, 1.95), so insides look as they do today. Step 3 then turns that
+added-back light down. The exact numbers are tuned from pictures at 7 pm, 9 pm and 11:30 pm, in the clearing and in the forest, and with the
 Night brightness option at its lowest and highest.
 
 How far lamps are on stays one 0-to-1 number (`lamps()` in the weather work's `view/sky.gd`), which every light follows.
@@ -151,8 +156,12 @@ How far lamps are on stays one 0-to-1 number (`lamps()` in the weather work's `v
 ### Step 1: seeing people and the work
 
 People already have a floor on how dark they get (`lift` in `view/block.gdshaderinc`, used by `person.gdshader` and
-`people.gdshaderinc`). At night people, piles, ripe crops, signs and counters get a raised floor, enough to read as dim shapes
-against the night, and names stay over people. Outline, ghost and picked shaders aren't darkened. The Night brightness option
+`people.gdshaderinc`). At night people, piles, ripe crops and work stations (counters, prep tables, the workbench, the fridge) get a raised floor,
+enough to read as dim shapes against the night, and names stay over people. Counters and work stations share `Blocks.matte()`
+with walls and nearly everything else, so they move to a material of their own (or `vivid()`, which piles and crops already
+use) rather than lifting `matte()` and brightening the whole clearing. Outline, ghost and picked shaders aren't darkened. Signs
+are unshaded (`_flat` in `view/builds.gd`) and may shine like lamps in the dark; a picture decides whether they're dimmed at
+night. The Night brightness option
 scales that floor and the darkest the land gets.
 
 ### Step 1: drawn lights
@@ -162,14 +171,15 @@ scales that floor and the darkest the land gets.
   how far it reaches, how bright, which way it faces, and (from step 3) which room it's in.
 - The list holds the lights nearest the middle of the screen, up to a fixed number (builder's call, around 48, measured so it
   stays cheap). Lights fade in and out at the edge of the list so nothing pops.
-- **Every surface takes it:** the block, tree, roof, person and people shaders add it to `EMISSION`, as `bounced()` and
+- **Every surface takes it:** the block, tree, roof, fine (grass, wires, bulbs, small plants), far face, person and people
+  shaders add it to `EMISSION`, as `bounced()` and
   `sunglow()` are added now. `ground.gdshader` has no `EMISSION`, `lamps` or `lift` today and needs that work too.
   `seen_through.gdshader` (faded walls) lights itself from sun and sky and needs lamps added.
 - **Rings:** the shader rounds each light's falloff into a few steps, and the edge of each step is broken by the same 4x4 checker
   `finish.gdshaderinc` uses, counted on the ground, so rings don't crawl. The exact steps are tuned from pictures.
 - **Campfire flicker:** its brightness and reach step a little a few times a second. It doesn't need to match between PCs.
 - **Halos:** each bulb and flame keeps a glow sprite (`Sparks.glow`), bigger and chunkier, in pixels, with no soft edge, drawn
-  over the treetops.
+  over the treetops. Only outdoor lights' halos do: an indoor lamp's halo stays behind its roof.
 - The `OmniLight3D` on lanterns, string lights and campfires goes, along with `MOST_LIGHTS` in `view/builds.gd`.
 
 ### Step 2: the flashlight
@@ -185,8 +195,9 @@ scales that floor and the darkest the land gets.
   doesn't switch it off for sleep or knock-downs, so it's back on after waking and there's one less thing to get out of step.
 - **The beam:** for me and the nearest few (see Goals), a `SpotLight3D` with shadows, from the body at hand height (not the
   animated hand, or shadow edges swim), turned in small steps like the sun (`SUN_STEP_HOURS`), pointing the way they face and
-  tilted down to light the ground a few tiles ahead. For everyone else, a faint drawn cone from the drawn-lights list. Which is
-  which changes smoothly. `people.gdshaderinc` multiplies all light by `sunlit`, so a beam would barely light a person: only
+  tilted down to light the ground a few tiles ahead. For everyone else, a faint drawn cone from the drawn-lights list. Shadows
+  can't fade, so a beam changing between real and drawn fades the real light's energy out before it switches, and a beam only
+  becomes real once it's clearly nearer than the last real one (hysteresis), so a moving crowd doesn't make shadows flicker. `people.gdshaderinc` multiplies all light by `sunlit`, so a beam would barely light a person: only
   the sun and moon should be scaled by it.
 - **Walls and beams:** walls and roofs hidden while someone's inside keep casting shadows, so a beam from outside doesn't light
   the room through them. A thin line of leak at the foot of a wall is accepted. Checked in a picture.
@@ -206,6 +217,8 @@ adds a room fill on each PC that stops at every wall piece in `state.walls`, doo
 walls or floors change. A small picture with one dot per tile holds each tile's room number, 0 for outdoors, in a format with
 room for more than 255 rooms. Its uniform needs a new name, because `room` already means "the building I'm in" in
 `cutaway.gdshaderinc`. A light only reaches surfaces in its own room. A wall's surface belongs to the room on the side it faces.
+Anything higher than the tops of the walls (`WALLS_TO`, 1.95, as in `cutaway.gdshaderinc`) counts as outdoors, so a hanging lamp
+never lights its own roof seen from outside.
 
 ### Step 3: indoors at night
 
@@ -239,7 +252,11 @@ list to glow only where a lamp is on inside.
   cost. A wall lamp whose wall goes, or a hanging lamp whose roof goes, is given back to whoever takes the wall or roof down,
   or dropped as a pile if they've no room. That needs hooks in the wall and roof removal code.
 - Each needs a small model in the blocky style and a B-menu picture.
-- Indoor lamps join lanterns and string lights in `rules/rest.gd`'s comfort and talk.
+- Indoor lamps join lanterns and string lights in `rules/rest.gd`'s comfort and talk. Rooms are only worked out on each PC,
+  and `Rest.around()` counts only outdoor builds today, so the host counts an indoor lamp for seats under the same roof
+  (`state.roofs`, which the host has). Diners indoors are already scored (`sim/traffic.gd`).
+- **Candles live in two places**, `rules/tops.gd` on table-tops and `lights` on floors. The cleanup, comfort, window glow and the
+  drawn-lights list each read both, through one helper that lists every light in the land.
 
 ## Joining midway, old saves, 4 to 10 players
 
