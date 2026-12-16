@@ -10,7 +10,9 @@ const MOST_DEPTH := 8
 # What someone can be seen doing.
 const THINKS := "thinks"
 const WORK := ["", "axe", "pickaxe", "scythe", "hammer", THINKS, "hoe"]
-const MOST_UNSQUEEZED_BYTES := 1048576
+# A whole land floored, roofed and walled all over unpacks to about 2.8 MB. Squeezed, it's about 33 KB, well under
+# the welcome's most_bytes.
+const MOST_UNSQUEEZED_BYTES := 4194304
 const SQUEEZED_HEADER_BYTES := 5
 const KINDS := {
 	"hello": {"from": [FROM_PLAYER], "fields": {"version": TYPE_STRING}, "most_bytes": 1024, "per_second": 2},

@@ -3,7 +3,9 @@ extends RefCounted
 
 # The shape of the land, in cells. x runs along the highway. y runs away from it, so the highway is below 0.
 
-const SIZE := Vector2i(44, 34)
+const SIZE := Vector2i(88, 68)
+# The land was this size before 0.4.2. An old save's land grows to SIZE: see OldLand.
+const FIRST_SIZE := Vector2i(44, 34)
 const ROAD_FROM := -7.0
 # Traffic keeps left, so this side's goes towards x 0.
 const NEAR_LANE := -3.95
@@ -20,11 +22,13 @@ const ROUND_THE_END := 0.3
 # A sign has to be this close to the road.
 const BY_ROAD := 3
 const CLEARING := 3.2
-const START := Vector2(22.5, 4.5)
+const START := Vector2(44.5, 4.5)
 const START_SPOTS: Array[Vector2] = [
-	Vector2(22.5, 4.5), Vector2(21.0, 4.5), Vector2(24.0, 4.5), Vector2(22.5, 3.2), Vector2(22.5, 6.0),
-	Vector2(21.0, 3.2), Vector2(24.0, 3.2), Vector2(21.0, 6.0), Vector2(24.0, 6.0), Vector2(22.5, 2.2),
+	Vector2(44.5, 4.5), Vector2(43.0, 4.5), Vector2(46.0, 4.5), Vector2(44.5, 3.2), Vector2(44.5, 6.0),
+	Vector2(43.0, 3.2), Vector2(46.0, 3.2), Vector2(43.0, 6.0), Vector2(46.0, 6.0), Vector2(44.5, 2.2),
 ]
+# The bush gets thicker this far back from the road, and stays that thick beyond.
+const THICKENS_OVER := 34.0
 const SIDES: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
 
@@ -121,8 +125,9 @@ static func apart(one: Rect2i, other: Rect2i) -> float:
 	return Vector2(Vector2i.ZERO.max(other.position - one.end).max(one.position - other.end)).length()
 
 
-# Fresh land, the same every time for the same number. {cell: what}.
-static func grow(number: int) -> Dictionary:
+# Fresh land, the same every time for the same number. {cell: what}. The patches of forest, meadow and stone are where they'd
+# be moved_by along, so land that's grown joins up with what was already there.
+static func grow(number: int, moved_by := Vector2i.ZERO) -> Dictionary:
 	var luck := RandomNumberGenerator.new()
 	luck.seed = number
 	var forest := _noise(number, 0.085)
@@ -130,7 +135,8 @@ static func grow(number: int) -> Dictionary:
 	var stony := _noise(number + 2, 0.1)
 	var out := {}
 	for cell in cells(Rect2i(Vector2i.ZERO, SIZE)):
-		var what := _what_grows(cell, forest.get_noise_2dv(cell), meadow.get_noise_2dv(cell), stony.get_noise_2dv(cell), luck)
+		var at := Vector2(cell - moved_by)
+		var what := _what_grows(cell, forest.get_noise_2dv(at), meadow.get_noise_2dv(at), stony.get_noise_2dv(at), luck)
 		if what != "" and (Vector2(cell) + Vector2.ONE * 0.5).distance_to(START) > CLEARING:
 			out[cell] = what
 	return out
@@ -141,7 +147,7 @@ static func _what_grows(cell: Vector2i, forest: float, meadow: float, stony: flo
 	var roll := luck.randf()
 	var pick := luck.randf()
 	var small := luck.randf()
-	var back := float(cell.y) / SIZE.y
+	var back := minf(cell.y / THICKENS_OVER, 1.0)
 	if stony > 0.3 and roll < 0.4:
 		return "boulder" if pick < 0.4 else "rock"
 	if roll < 0.12 + back * 0.18 + forest * 0.3:

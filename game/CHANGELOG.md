@@ -3,6 +3,13 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## 0.4.2 (not out yet)
+
+- Your land is four times as big: twice as long beside the road and twice as deep, 88 by 68 tiles. You start in the
+  middle of it by the road. Older saves grow too: what you've built stays in the middle, with fresh bush all round it.
+  A save opened here can't go back to 0.4.1. The phone's Parking map shows the stretch of road where you are, and the
+  mouse wheel slides it along.
+
 ## 0.4.1 (17 December 2026)
 
 - The game is called Tallowwood now. It has new sunset letters on the title screen, a string of lights that come on

@@ -11,7 +11,8 @@ signal clicked(event: InputEventMouseButton)
 
 # The plot, the highway and the strip across it that players can walk to, in tiles.
 const AREA := Rect2(0, -Plot.WANDERS - 1, Plot.SIZE.x, Plot.SIZE.y + Plot.WANDERS + 1)
-const SMALLEST_TILE := 8
+# Seeing the whole plot at once comes first, so in a small window tiles go down to this. The wheel zooms in for detail.
+const SMALLEST_TILE := 4
 const STEPS := 3
 const KEY := "M or Esc to close\nB to build\nWheel to zoom\nWASD to look around"
 # From the window's edges, in units, as the hud's.

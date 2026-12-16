@@ -18,7 +18,7 @@ const ROW_REACH := 5.0
 const WILTS_FROM := 3
 const DIES_AT := 7
 # Where the starter tank goes.
-const STARTER_CELL := Vector2i(17, 4)
+const STARTER_CELL := Vector2i(39, 4)
 # The 12 tiles a sprinkler waters, round it: nearest first, then by y, then by x.
 const SPRINKLES: Array[Vector2i] = [
 	Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1),

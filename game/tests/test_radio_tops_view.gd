@@ -12,18 +12,20 @@ const W3 := Vector2i(51, 18)
 # On the top of the picnic table, and on the serving window's ledge.
 const ON_TOP := Vector3(23.5, 0.75, 7.0)
 const ON_LEDGE := Vector3(23.5, 1.05, 9.0)
+# Where everyone started when the land was smaller, cleared round so the tiles here mean what they did.
+const START := Plot.START + preload("res://tests/helper.gd").PLAYS_AT
 
 
 func _start(tree: SceneTree) -> Array:
 	var land := Homestead.start(7)
 	land.arrive(SAM, Looks.clean({"name": SAM}))
-	land.stand(SAM, Plot.START)
+	land.stand(SAM, START)
 	land.traffic._until_next = [1e9, 1e9]
 	for id in land.state.builds.keys():
 		land.change({"do": "build", "id": id, "build": null})
 	land.state.wanted.clear()
 	for cell in land.state.wild.keys():
-		if Vector2(cell).distance_to(Plot.START) < 10.0:
+		if Vector2(cell).distance_to(START) < 10.0:
 			land.change({"do": "wild", "cell": cell, "what": ""})
 	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
 	var table := _put(land, "picnic_table", TABLE)
@@ -47,7 +49,7 @@ func _start(tree: SceneTree) -> Array:
 	await tree.process_frame
 	tree.root.add_child(main)
 	main.around.arrives = false
-	main._on_joined(Plot.START, 0.0)
+	main._on_joined(START, 0.0)
 	await tree.process_frame
 	return [land, main, was, table]
 
@@ -239,7 +241,7 @@ func test_a_plan_never_goes_on_a_top(t):
 	var started: Array = await _start(tree)
 	var land: Homestead = started[0]
 	var main: Main = started[1]
-	t.ok(not Homestead.can_afford(land.state, SAM, Plot.START, "wireless"), "nothing to build one with")
+	t.ok(not Homestead.can_afford(land.state, SAM, START, "wireless"), "nothing to build one with")
 	main.hands.start_placing("wireless")
 	await tree.process_frame
 	_hover(main, ON_TOP)

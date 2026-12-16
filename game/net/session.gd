@@ -31,8 +31,9 @@ const STRUGGLING_SECONDS := 3.0
 const MOST_CHANGES_AT_ONCE := 100
 # Goes up whenever an older save can't be read any more.
 # 2 has buildings in it. Both open here, but a game from before buildings must never open a 2.
-const SAVE_FORMAT := 2
-const OPENS := [1, 2]
+# 3 has the bigger land, which an older game would read as all in the wrong place.
+const SAVE_FORMAT := 3
+const OPENS := [1, 2, 3]
 # Everything anyone can be seen holding.
 static var _IN_HAND: Array = Things.ITEMS.keys() + [Things.HAMMER]
 # The last few mornings of each land are kept here too, in case an evening goes wrong.
@@ -146,6 +147,7 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 		world = Homestead.start(randi())
 		_save_path = folder + SAVE_START + "%d" % (Time.get_unix_time_from_system() * 1000.0) + SAVE_END
 	else:
+		OldLand.grow(save.state, save.places)
 		world = Homestead.new(save.state, save.today)
 		_tokens = save.tokens
 		_places = save.places
@@ -505,7 +507,8 @@ func _keep_morning() -> void:
 	DirAccess.remove_absolute(folder + EARLIER + start + "%d" % (state.day - MORNINGS_KEPT) + SAVE_END)
 
 
-# An older game that can't open this save would carry on from one of its earlier mornings, without any of the buildings.
+# An older game that can't open this save would carry on from one of its earlier mornings: one from before the buildings, or
+# from before the land grew.
 func _put_mornings_away() -> void:
 	DirAccess.make_dir_recursive_absolute(folder + EARLIER + OLDER)
 	for file in _mornings(_save_path.get_file(), EARLIER):

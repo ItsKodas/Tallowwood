@@ -1,0 +1,56 @@
+extends "res://tests/helper.gd"
+
+# The land is 88 by 68 since 0.4.2. Whatever's on it has to fit in what someone who joins is sent.
+
+const TEN := ["Sam", "Jo", "Di", "Al", "Bo", "Cy", "Ed", "Flo", "Gus", "Hal"]
+
+
+func _can_join(t, why: String) -> void:
+	var bytes := Messages.pack("welcome", {"player": SAM, "position": Plot.START, "facing": 0.0, "state": land.state, "party": ""})
+	var unsqueezed := var_to_bytes(land.state).size()
+	t.ok(bytes.size() <= Messages.KINDS.welcome.most_bytes, "%s: squeezed to %d bytes" % [why, bytes.size()])
+	t.ok(unsqueezed < Messages.MOST_UNSQUEEZED_BYTES, "%s: %d bytes unsqueezed" % [why, unsqueezed])
+	t.ok(Messages.open(bytes, Messages.FROM_HOST) != null, "%s: and it opens" % why)
+
+
+func _ten_here() -> void:
+	start(TEN.slice(0, 1))
+	for name in TEN.slice(1):
+		land.arrive(name, Looks.clean({"name": name}))
+
+
+func test_everything_built_still_lets_friends_join(t):
+	_ten_here()
+	land.state.wild = {}
+	var piece := {"what": "timber_wall", "drew": SAM, "built": SAM}
+	for cell in Plot.cells(Rect2i(Vector2i.ZERO, Plot.SIZE)):
+		land.state.floors[cell] = {"what": "timber_floor", "drew": SAM, "built": SAM}
+		land.state.roofs[cell] = {"what": "gable", "of": "planks", "turn": 0, "by": SAM}
+		for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+			if Plot.is_land(cell + side):
+				land.state.walls[Edges.between(cell, cell + side)] = piece.duplicate()
+	for i in 600:
+		land.state.builds[land.state.next_id] = {"what": "crate", "cell": Vector2i(i % Plot.SIZE.x, i / Plot.SIZE.x), "turn": 0, "left": 0,
+			"slots": [{"item": "wood", "count": 9}, {"item": "stone", "count": 9}, null, null], "by": SAM, "is_private": false}
+		land.state.next_id += 1
+	_can_join(t, "every tile floored, roofed and walled")
+
+
+func test_ten_people_planning_everywhere_still_lets_friends_join(t):
+	_ten_here()
+	var cells := Plot.cells(Rect2i(Vector2i.ZERO, Plot.SIZE))
+	for i in TEN.size() * Carpentry.MOST_PLANNED:
+		var at := Edges.of_cell(cells[i % cells.size()]) + (Vector2i.ZERO if i < cells.size() else Vector2i.RIGHT if i < cells.size() * 2 else Vector2i.DOWN)
+		land.state.plans[at] = {"what": "timber_floor" if i < cells.size() else "timber_wall", "by": TEN[i / Carpentry.MOST_PLANNED]}
+	# There are fewer places on the whole land than ten people may plan, so every one is planned.
+	t.eq(land.state.plans.size(), cells.size() * 3, "")
+	_can_join(t, "every tile planned, with a wall on two sides")
+
+
+func test_the_start_moved_with_the_land(t):
+	# An old save's tank and everyone in it land exactly where new land has them.
+	var by := Vector2(OldLand.moves_by({}))
+	t.eq(Plot.START, Vector2(22.5, 4.5) + by, "")
+	t.eq(Water.STARTER_CELL, Vector2i(17, 4) + Vector2i(by), "")
+	t.eq(Plot.START_SPOTS[0], Plot.START, "")
+	t.eq(Plot.START_SPOTS[9], Vector2(22.5, 2.2) + by, "")

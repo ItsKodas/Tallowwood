@@ -72,6 +72,6 @@ func test_nonsense_lays_nothing(t):
 	for what in Things.PIECES:
 		for from in [corner, Vector2i(-40, 3), Vector2i(9999, 1), Vector2i(-2147483648, 2147483647)]:
 			t.eq(Pieces.laid(what, from, corner, true).size(), 0, "%s from %s" % [what, from])
-		t.ok(Pieces.laid(what, Edges.of_cell(Vector2i(2, 2)), Vector2i(2147483647, 2147483647), true).size() < 2000, "never off the land")
+		t.ok(Pieces.laid(what, Edges.of_cell(Vector2i(2, 2)), Vector2i(2147483647, 2147483647), true).size() <= Plot.SIZE.x * Plot.SIZE.y, "never off the land")
 	t.eq(Pieces.laid("timber_floor", Vector2i(21, 20), corner, true).size(), 0, "no floor on an edge")
 	t.eq(Pieces.laid("timber_wall", Vector2i(21, 21), corner, false).size(), 0, "nor a wall in the middle of a tile")

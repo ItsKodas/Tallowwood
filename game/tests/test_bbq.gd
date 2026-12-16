@@ -128,7 +128,8 @@ func test_one_cook_at_a_time(t):
 	resting()
 	var waited := false
 	var most := 0
-	for i in int(25.0 / 0.05):
+	# Long enough for the second car's drive in from past the end of the land, which is further now it's bigger.
+	for i in int(40.0 / 0.05):
 		land.traffic.step(0.05)
 		var second := visitor(1)
 		waited = waited or second.get("doing", "") == "grill_wait"

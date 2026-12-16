@@ -8,17 +8,19 @@ const SMALLEST := Vector2i(1090, 617)
 # Beside where I stand, and a free tile a little further off.
 const BESIDE := Vector2i(24, 4)
 const FREE := Vector2i(25, 6)
+# Where everyone started when the land was smaller, cleared round so the tiles here mean what they did.
+const START := Plot.START + preload("res://tests/helper.gd").PLAYS_AT
 
 
 func _start(tree: SceneTree) -> Array:
 	var land := Homestead.start(7)
 	land.arrive(SAM, Looks.clean({"name": SAM}))
-	land.stand(SAM, Plot.START)
+	land.stand(SAM, START)
 	for id in land.state.builds.keys():
 		land.change({"do": "build", "id": id, "build": null})
 	land.state.wanted.clear()
 	for cell in land.state.wild.keys():
-		if Vector2(cell).distance_to(Plot.START) < 8.0:
+		if Vector2(cell).distance_to(START) < 8.0:
 			land.change({"do": "wild", "cell": cell, "what": ""})
 	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
 	land.take_changes()
@@ -35,7 +37,7 @@ func _start(tree: SceneTree) -> Array:
 	await tree.process_frame
 	tree.root.add_child(main)
 	main.around.arrives = false
-	main._on_joined(Plot.START, 0.0)
+	main._on_joined(START, 0.0)
 	await tree.process_frame
 	return [land, main, was]
 
@@ -560,7 +562,7 @@ func test_setting_down_needs_no_planks(t):
 	var main: Main = started[1]
 	_hold(land, "wireless")
 	main.hands.pick_slot(0)
-	t.ok(not Homestead.can_afford(land.state, SAM, Plot.START, "wireless"), "nothing to build one with")
+	t.ok(not Homestead.can_afford(land.state, SAM, START, "wireless"), "nothing to build one with")
 	await tree.process_frame
 	main._pointer = main.screen.on_screen(_tile(FREE))
 	main.hands.step(0.016, main._pointer, true)

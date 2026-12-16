@@ -85,10 +85,11 @@ func set_up(host: Node, cell: Vector2i, what: String) -> void:
 
 func test_someone_joins_midway_and_sees_the_same(t):
 	var sam := hosting()
-	set_up(sam, Vector2i(24, 3), "")
+	var cell := Vector2i(Plot.START.floor()) + Vector2i(2, -1)
+	set_up(sam, cell, "")
 	sam.world.set_person("Sam", {"bar": [{"item": "wood", "count": 20}, null, null, null, null, null, null, null, null]})
 	sam.move(Plot.START, 0.0, "", "")
-	sam.ask("place", {"what": "crate", "cell": Vector2i(24, 3), "turn": 1})
+	sam.ask("place", {"what": "crate", "cell": cell, "turn": 1})
 	run(2.0)
 	var jo := joining("Jo")
 	t.eq([jo.me, jo.is_host()], ["Jo", false], "in")
@@ -301,12 +302,40 @@ func test_saves_from_before_buildings(t):
 	t.eq([sam.state.floors, sam.state.plans], [{}, {}], "")
 	sam.leave()
 	t.eq(_old_saves(sam, path), [], "but not any more")
-	t.eq(Saves.read(path).format, 2, "")
+	t.eq(Saves.read(path).format, SESSION.SAVE_FORMAT, "")
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string("broken")
 	file.close()
 	saves = sam.saves()
 	t.eq([saves.size(), saves[0].state.day], [1, 4], "this one still finds the mornings")
+
+
+# 0.4.1 saved land when it was smaller. It grows, and everything on it moves along with the middle of the road.
+func test_saves_from_before_the_land_grew(t):
+	var sam := hosting()
+	var path: String = sam._save_path
+	sam.leave()
+	var old := Saves.read(path)
+	old.format = 2
+	old.state.erase("plot_size")
+	var by := Vector2i((Plot.SIZE.x - Plot.FIRST_SIZE.x) / 2, 0)
+	var wild := {}
+	for cell in old.state.wild:
+		if Rect2i(by, Plot.FIRST_SIZE).has_point(cell):
+			wild[cell - by] = old.state.wild[cell]
+	old.state.wild = wild
+	var tank: int = old.state.builds.keys().filter(func(id): return old.state.builds[id].get("is_gift", false))[0]
+	old.state.builds[tank].cell -= by
+	old.places.Sam.position -= Vector2(by)
+	Saves.write(path, old)
+	var was_at: Vector2i = old.state.builds[tank].cell
+	var stood: Vector2 = old.places.Sam.position
+	sam.host({"name": "Sam"}, sam.saves()[0], _port)
+	t.eq([sam.state.builds[tank].cell, sam._places.Sam.position], [was_at + by, stood + Vector2(by)], "moved along the road")
+	t.eq([sam.state.plot_size, sam.state.builds[tank].cell], [Plot.SIZE, Water.STARTER_CELL], "where it would be on new land")
+	t.ok(sam.state.wild.keys().any(func(cell): return cell.x < by.x) and sam.state.wild.keys().any(func(cell): return cell.y >= Plot.FIRST_SIZE.y), "with new bush round it")
+	sam.leave()
+	t.eq(Saves.read(path).format, SESSION.SAVE_FORMAT, "")
 
 
 func test_broken_buildings_are_never_offered(t):
@@ -324,15 +353,18 @@ func test_joining_while_someone_draws(t):
 	sam.world.take_changes()
 	var jo := pc("Jo")
 	jo.join("127.0.0.1", {"name": "Jo"}, _port, Door.CODE, sam._door.key)
+	# In half tiles, so Sam's in the middle of it all.
+	var along := Vector2i((int(Plot.START.x) - 22) * 2, 0)
 	for i in 30:
-		sam.ask("plan", {"what": "timber_floor", "from": Vector2i(1 + i * 2, 1), "to": Vector2i(1 + i * 2, 67), "is_area": true})
+		sam.ask("plan", {"what": "timber_floor", "from": Vector2i(1 + i * 2, 1) + along, "to": Vector2i(1 + i * 2, 67) + along, "is_area": true})
 		if i == 12:
 			al.leave()
 		run(0.05)
-	var at := Edges.of_cell(Vector2i(22, 5))
-	sam.world.change({"do": "wild", "cell": Vector2i(22, 5), "what": ""})
+	var cell := Vector2i(int(Plot.START.x), 5)
+	var at := Edges.of_cell(cell)
+	sam.world.change({"do": "wild", "cell": cell, "what": ""})
 	sam.ask("build_piece", {"at": at})
-	sam.ask("unplan", {"from": Vector2i(1, 1), "to": Vector2i(9, 9)})
+	sam.ask("unplan", {"from": Vector2i(1, 1) + along, "to": Vector2i(9, 9) + along})
 	run(1.0)
 	t.ok(jo.is_in(), "Jo got in")
 	t.eq([sam.state.floors.size(), sam.state.plans.size()], [1, 30 * 34 - 1 - 25], "")
