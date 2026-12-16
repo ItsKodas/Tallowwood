@@ -15,6 +15,8 @@ const DAWN_SECONDS := 1.6
 # How long the camera takes to glide a quarter turn round.
 const TURN_SECONDS := 0.4
 const DARK := Color("17131f")
+# Clicking a tank without a can.
+const TANK_SAYS := "Rainwater tank: %d of %d. Fill a watering can here."
 
 var screen := PixelScreen.new()
 var folks := Folks.new()
@@ -435,6 +437,10 @@ func _on_changed(change: Dictionary) -> void:
 			var soils: Dictionary = change.soil
 			for cell: Vector2i in soils:
 				_fields.change(cell)
+			# Rain or a sprinkler changed how full they are.
+			var tanks: Dictionary = change.tanks
+			for id: int in tanks:
+				_builds.change(id)
 		"tended":
 			if change.by != Session.me or not change.does in Farming.DIGS:
 				folks.reach_for(change.by)
@@ -651,8 +657,18 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		toggle_phone(PhonePanel.BUSINESS)
 	elif build.what == "wireless":
 		_open(RadioPanel.new(id, _radios.status_of))
+	elif build.what in ["tank", "pond"] and _has_can():
+		Session.ask("fill", {"id": id, "slot": hands.slot})
+	elif build.what == "tank":
+		var water: int = build.get("water", 0)
+		around.news.say(TANK_SAYS % [water, Water.TANK_HOLDS], 5.0)
 	else:
 		ask_to_sleep(id)
+
+
+# The watering can's in my hand, not the hammer.
+func _has_can() -> bool:
+	return folks.held == Things.WATERING_CAN
 
 
 func sit_on(id: int, is_by_mouse: bool) -> void:
@@ -1063,6 +1079,12 @@ func _what_now() -> Array:
 			return [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
 		if build.what == "wireless":
 			return [{"key": "F"}, {"words": "Tune the radio"}]
+		if build.what == "tank" and _has_can():
+			return [{"words": "Click to fill the can"}, {"key": "F"}, {"words": "Pour it in"}]
+		if build.what == "tank":
+			return [{"words": "%d of %d. Fill a watering can here" % [build.get("water", 0), Water.TANK_HOLDS]}]
+		if build.what == "pond":
+			return [{"words": "Click to fill the can"}]
 		return [{"key": "F"}, {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
 	if panel is RoofPanel:
 		return []
@@ -1306,6 +1328,8 @@ func _hear_key(event: InputEventKey) -> void:
 			elif hands.usable() != 0:
 				if Session.state.builds[hands.usable()].what == "fridge":
 					open_build(hands.usable(), Things.STACK)
+				elif Session.state.builds[hands.usable()].what == "tank" and _has_can():
+					Session.ask("pour", {"id": hands.usable(), "slot": hands.slot})
 				elif Session.state.builds[hands.usable()].has("slots") and not Things.is_loose(Session.state.builds[hands.usable()].what):
 					Session.ask("store_matching", {"id": hands.usable()})
 				else:

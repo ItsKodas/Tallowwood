@@ -11,7 +11,7 @@ const LIMBS := Vector3(1.2, 1.0, 1.2) * SIZE
 const HEAD := Vector3.ONE * 1.35 * SIZE
 const HIP := Figure.HIP * SIZE
 # Tools are made as big as they are on the ground and at the bench. In someone's hands they're smaller, to suit them.
-const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 0.82, "hoe": 0.72}
+const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 0.82, "hoe": 0.72, "watering_can": 0.8}
 # From the hip to the knee to the ankle, where the boot turns.
 const THIGH := (Figure.HIP - Figure.KNEE) * SIZE
 const SHIN := (Figure.KNEE - Figure.ANKLE) * SIZE
@@ -147,6 +147,11 @@ static func held_rows(many: int, most: int) -> Array:
 # The handle goes up from 0, and it cuts towards z.
 static func _make_tool(what: String) -> Mesh:
 	var blocks := Blocks.new()
+	if what == Things.WATERING_CAN:
+		# Hanging from the hand by its handle, spout to the front: up the handle is forward and z is down.
+		var turn := Basis(Vector3.RIGHT, -PI / 2.0)
+		GoodsLook.watering_can(blocks, -(turn * GoodsLook.CAN_GRIP), 1.0, turn)
+		return blocks.mesh(Blocks.person())
 	var long: float = {"hammer": 0.42, "saw": 0.16, "scythe": 1.0, "hoe": 0.92}.get(what, 0.8)
 	blocks.box(Vector3(0.0, long / 2.0, 0.0), Vector3(0.07, long, 0.07), Paint.SLATS)
 	match what:
