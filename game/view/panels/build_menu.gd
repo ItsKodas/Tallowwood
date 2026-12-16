@@ -16,7 +16,7 @@ const ROW_GAP := 6
 const BIG_PIXELS := 2.8
 const SHORT := 700.0
 const BUILDINGS := "Buildings"
-const TAB_ICONS := {"Buildings": "house", "Storage": "crate", "Selling": "sign", "Kitchen": "fruit_cup", "Sleeping": "bed", "Making": "hammer", "Ground": "path", "Fences": "fence", "Comforts": "flame", "Parking": "parking"}
+const TAB_ICONS := {"Buildings": "house", "Storage": "crate", "Selling": "sign", "Kitchen": "fruit_cup", "Sleeping": "bed", "Making": "hammer", "Garden": "hoe", "Ground": "path", "Fences": "fence", "Comforts": "flame", "Parking": "parking"}
 
 # The parts of a building are drawn first and built later. They aren't in Things.BUILDS.
 const DRAWN := "Draw it first, for free. Then anyone can build it."

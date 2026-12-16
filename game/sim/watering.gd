@@ -1,8 +1,17 @@
 class_name Watering
 extends RefCounted
 
-# The morning step of watering: what the rain, the dry day and the sprinklers do between one day and the next. The host's only.
-# Nothing here is random, so the same land always gives the same morning.
+# The morning step of watering: what the rain, the dry day and the sprinklers do between one day and the next, and filling,
+# pouring and watering with a can. The host's only, apart from what's static. Nothing here is random, so the same land always
+# gives the same morning.
+#
+# The water a can holds is kept with the person, as people[name].water, so handing a can over or putting it away doesn't move
+# the water, and two cans hold no more than one.
+
+const CAN_EMPTY := "The can's empty. Fill it at a tank or a pond."
+const CAN_FULL := "The can's full."
+const TANK_EMPTY := "The tank's empty."
+const NOTHING_TO_WATER := "Nothing there needs water."
 
 var _land: WeakRef
 
@@ -84,3 +93,99 @@ func morning(ended: float, been_here: Array) -> void:
 			tanks.erase(id)
 	if not soils.is_empty() or not tanks.is_empty():
 		land.change({"do": "garden", "soil": soils, "tanks": tanks})
+
+
+# A person's water from a save, put right: 0 if it's missing or makes no sense, and never more than a can holds.
+static func fill_in(person: Dictionary) -> void:
+	var water: Variant = person.get("water")
+	person.water = clampi(water, 0, Water.CAN_HOLDS) if water is int else 0
+
+
+# The can in their hand, from a tank or a pond. A tank gives what it has, and a pond never runs dry.
+func fill(name: String, id: int, slot: int) -> String:
+	var land := _home()
+	if not _is_can(name, slot):
+		return Homestead.NONSENSE
+	var why := _why_not_use(name, id, ["tank", "pond"])
+	if why != "":
+		return why
+	var has: int = land.state.people[name].water
+	if has >= Water.CAN_HOLDS:
+		return CAN_FULL
+	var build: Dictionary = land.state.builds[id]
+	var gets := Water.CAN_HOLDS - has
+	if build.what == "tank":
+		var level: int = build.get("water", 0)
+		if level <= 0:
+			return TANK_EMPTY
+		gets = mini(gets, level)
+		land.set_build(id, {"water": level - gets})
+	land.set_person(name, {"water": has + gets})
+	return ""
+
+
+# Empties the can in their hand into a tank, as much as fits.
+func pour(name: String, id: int, slot: int) -> String:
+	var land := _home()
+	if not _is_can(name, slot):
+		return Homestead.NONSENSE
+	var why := _why_not_use(name, id, ["tank"])
+	if why != "":
+		return why
+	var has: int = land.state.people[name].water
+	if has <= 0:
+		return CAN_EMPTY
+	var level: int = land.state.builds[id].get("water", 0)
+	var goes := mini(has, Water.TANK_HOLDS - level)
+	if goes <= 0:
+		return Homestead.FULL
+	land.set_build(id, {"water": level + goes})
+	land.set_person(name, {"water": has - goes})
+	return ""
+
+
+# Waters along a row, in order, until the can's empty. A tile that doesn't need it, or that's too far off or behind a wall, is
+# passed over and the rest still get watered.
+func water_row(name: String, slot: int, cells: Array) -> String:
+	var land := _home()
+	if not _is_can(name, slot) or cells.size() > Water.CAN_HOLDS * 2 or not cells.all(func(cell: Variant) -> bool: return cell is Vector2i):
+		return Homestead.NONSENSE
+	var state: Dictionary = land.state
+	var has: int = state.people[name].water
+	var spot := land.spot_of(name)
+	var soils := {}
+	for cell: Vector2i in cells:
+		if has <= 0:
+			break
+		if soils.has(cell) or not Water.needs_water(state, cell):
+			continue
+		var rect := Rect2i(cell, Vector2i.ONE)
+		if Plot.far_from(spot, rect) > Homestead.BUILD_REACH + Homestead.REACH_SLACK or not Homestead.is_clear_to(spot, rect, land.in_the_way()):
+			continue
+		var wet: Dictionary = state.soil[cell].duplicate()
+		wet.watered = state.day
+		soils[cell] = wet
+		has -= 1
+	if soils.is_empty():
+		return CAN_EMPTY if has <= 0 else NOTHING_TO_WATER
+	land.change({"do": "garden", "soil": soils, "tanks": {}})
+	land.set_person(name, {"water": has})
+	return ""
+
+
+func _is_can(name: String, slot: int) -> bool:
+	var bar: Array = _home().state.people[name].bar
+	return slot >= 0 and slot < bar.size() and bar[slot] != null and bar[slot].item == Things.WATERING_CAN
+
+
+# Why someone can't fill from or pour into this, or "". kinds is what it has to be.
+func _why_not_use(name: String, id: int, kinds: Array) -> String:
+	var land := _home()
+	if not land.state.builds.has(id):
+		return Homestead.GONE
+	var build: Dictionary = land.state.builds[id]
+	if not build.what in kinds:
+		return Homestead.NONSENSE
+	if build.left > 0:
+		return Homestead.GONE
+	return land.why_not_reach(name, build)

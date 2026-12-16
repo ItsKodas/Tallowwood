@@ -206,13 +206,13 @@ static func place_in(state: Dictionary, x: float, among: Dictionary, spots: Arra
 	if blocked == null:
 		blocked = Plot.blocked(state)
 	for one in places.slice(0, MOST_TRIED):
-		if not _is_planned(state, one[2]) and Homestead.why_not_there(state, one[2], spots) == "" and _leaves_a_way(one[2], blocked):
+		if not _is_planned(state, one[2]) and Homestead.why_not_there(state, one[2], spots) == "" and leaves_a_way(one[2], blocked):
 			return one[2]
 	return {}
 
 
 # Whether everywhere beside a pallet here can still be walked to. It could be put in the only gap in a fence.
-static func _leaves_a_way(place: Dictionary, blocked: Obstacles) -> bool:
+static func leaves_a_way(place: Dictionary, blocked: Obstacles) -> bool:
 	var taken := Plot.cells_of(place)
 	var beside := {}
 	for cell in taken:

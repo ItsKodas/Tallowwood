@@ -10,6 +10,8 @@ const REACH := 2.6
 # Where people are gets here a moment late.
 const REACH_SLACK := 0.9
 const BUILD_REACH := 8.0
+# How far the starter tank stays from where anyone arrives.
+const STARTER_ROOM := 1.5
 # Out in the open, storage this close gets used. In a closed-in building it's all of that building's, unless it's enormous.
 const USES_STORAGE_WITHIN := 16.0
 const USES_INDOORS_WITHIN := 30.0
@@ -115,8 +117,13 @@ var _in_the_way: Obstacles = null
 
 
 static func start(number: int) -> Homestead:
+	# The starter tank always has room where it goes on new land, with a tile all round it, so it's never shut in by the trees
+	# and nothing's shut in behind it.
+	var wild := Plot.grow(number)
+	for cell in Plot.cells(Plot.area({"what": "tank", "cell": Water.STARTER_CELL, "turn": 0}).grow(1)):
+		wild.erase(cell)
 	return Homestead.new({
-		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": Plot.grow(number), "dents": {}, "builds": {}, "next_id": 1,
+		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "is_closed": false, "place_name": "",
 	}, _blank_day())
 
@@ -150,9 +157,12 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	for build in state.builds.values():
 		if Things.BUILDS.has(build.what) and Things.is_stockpile(build.what) and not build.has("is_private"):
 			build.is_private = true
-	# Everyone from before backpacks gets one.
+	# Everyone from before backpacks gets one, and from before watering cans, no water.
 	for person in state.people.values():
 		Carry.fill_in(person)
+		Watering.fill_in(person)
+	if state.get("gave_tank") != true:
+		_give_tank(state)
 	today = so_far
 	_luck.randomize()
 	traffic = Traffic.new(self)
@@ -165,6 +175,45 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	farming = Farming.new(self)
 	watering = Watering.new(self)
 	rescue = Rescue.new(self)
+
+
+# A full rainwater tank, so the first crops can be watered before anyone's built one. New land has room for it at
+# Water.STARTER_CELL. An older save gets it at the nearest place to there that's clear, not in a building or anything
+# planned, not where anyone arrives, and not in the only way through to somewhere. If there's nowhere at all, it tries again
+# next time the land's opened.
+static func _give_tank(in_state: Dictionary) -> void:
+	var blocked := Plot.blocked(in_state)
+	for ring in maxi(Plot.SIZE.x, Plot.SIZE.y):
+		var cells: Array[Vector2i] = []
+		for y in range(-ring, ring + 1):
+			for x in range(-ring, ring + 1):
+				if maxi(absi(x), absi(y)) == ring:
+					cells.append(Water.STARTER_CELL + Vector2i(x, y))
+		# Nearest first, then by y, then by x, so it's always the same one.
+		cells.sort_custom(func(one: Vector2i, other: Vector2i) -> bool:
+			var near := (one - Water.STARTER_CELL).length_squared()
+			var far := (other - Water.STARTER_CELL).length_squared()
+			return near < far if near != far else one.y < other.y if one.y != other.y else one.x < other.x)
+		for cell in cells:
+			var tank := {"what": "tank", "cell": cell, "turn": 0}
+			if _is_tank_spot(in_state, tank, blocked):
+				apply(in_state, {"do": "build", "id": in_state.next_id, "build": tank.merged({"left": 0, "water": Water.TANK_HOLDS, "is_gift": true, "by": ""})})
+				in_state.gave_tank = true
+				return
+
+
+static func _is_tank_spot(in_state: Dictionary, tank: Dictionary, blocked: Obstacles) -> bool:
+	if why_not_there(in_state, tank, []) != "":
+		return false
+	var cells := Plot.cells_of(tank)
+	if cells.any(func(cell: Vector2i) -> bool: return in_state.floors.has(cell) or in_state.roofs.has(cell) or in_state.plans.has(Edges.of_cell(cell))):
+		return false
+	if Carpentry.is_wanted_in(in_state, tank):
+		return false
+	var area := Plot.area(tank)
+	if Plot.START_SPOTS.any(func(spot: Vector2) -> bool: return Plot.far_from(spot, area) <= STARTER_ROOM):
+		return false
+	return Orders.leaves_a_way(tank, blocked)
 
 
 static func _blank_day() -> Dictionary:
@@ -344,6 +393,7 @@ func arrive(name: String, look: Dictionary) -> void:
 	rescue.forget(name)
 	var person: Dictionary = state.people.get(name, {"bar": Bag.starting_bar(), "sore_until": 0.0}).duplicate(true)
 	Carry.fill_in(person)
+	Watering.fill_in(person)
 	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "out": {}, "here": true}, true)
 	var was_here: bool = state.people.get(name, {}).get("here", false)
 	change({"do": "person", "name": name, "person": person})
@@ -420,6 +470,12 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return farming.tend(name, args.cell, args.slot, str(args.get("does", ""))) if _are(args, {"cell": TYPE_VECTOR2I, "slot": TYPE_INT}) else NONSENSE
 		"clear_soil":
 			return farming.clear(name, args.cell, str(args.get("what", Farming.ANYTHING))) if _are(args, {"cell": TYPE_VECTOR2I}) else NONSENSE
+		"fill":
+			return watering.fill(name, args.id, args.slot) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT}) else NONSENSE
+		"pour":
+			return watering.pour(name, args.id, args.slot) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT}) else NONSENSE
+		"water_row":
+			return watering.water_row(name, args.slot, args.cells) if _are(args, {"slot": TYPE_INT, "cells": TYPE_ARRAY}) else NONSENSE
 		"order":
 			return orders.order(name, args.from, args.goods, args.way) if _are(args, {"from": TYPE_STRING, "goods": TYPE_DICTIONARY, "way": TYPE_STRING}) else NONSENSE
 		"cancel_order":
@@ -625,7 +681,11 @@ func _hammer(name: String, id: int) -> String:
 		return off
 	if is_too_soon(name):
 		return ""
-	set_build(id, {"left": build.left - 1})
+	var fields := {"left": build.left - 1}
+	# A tank only counts the rain that falls once it's done.
+	if build.what == "tank" and build.left == 1:
+		fields.merge({"done_day": state.day, "done_hour": state.hour})
+	set_build(id, fields)
 	change({"do": "tap", "by": name, "id": id, "is_last": build.left == 1})
 	return ""
 
@@ -819,6 +879,9 @@ func _place(name: String, build: Dictionary) -> String:
 		build.merge({"coins": 0, "notes": []})
 	if what == "wireless":
 		build.merge(RadioDial.fields({}))
+	# Only the starter tank comes full, so taking one down and building it again never makes water.
+	if what == "tank":
+		build.water = 0
 	build.by = name
 	_put_up(name, build)
 	return ""
@@ -931,7 +994,8 @@ static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: A
 	return why
 
 
-# Everything it cost comes back (or the one thing it is, for a radio), and whatever was being made on it.
+# Everything it cost comes back (or the one thing it is, for a radio), and whatever was being made on it. Nothing comes back
+# for what came with the land.
 func _take_down(name: String, id: int) -> String:
 	if not state.builds.has(id):
 		return GONE
@@ -948,7 +1012,7 @@ func _take_down(name: String, id: int) -> String:
 	if used != "":
 		return used
 	var kind: Dictionary = Things.BUILDS[build.what]
-	var cost: Dictionary = {kind.item: 1} if kind.has("item") else kind.cost.duplicate()
+	var cost: Dictionary = {} if build.get("is_gift", false) else {kind.item: 1} if kind.has("item") else kind.cost.duplicate()
 	var inside := making.inside(id)
 	for item in inside:
 		cost[item] = cost.get(item, 0) + inside[item]

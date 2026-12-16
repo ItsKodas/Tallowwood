@@ -271,3 +271,300 @@ func test_an_unfinished_tank_gains_nothing(t) -> void:
 	var id := tank(Vector2i(14, 10), 5, {"left": 2})
 	land.end_day()
 	t.eq(water_of(id), 5)
+
+
+# The can, the tank and the pond, by hand.
+
+const CAN := "watering_can"
+const BESIDE_TANK := Vector2(20.5, 4.5)
+
+
+# The land with its starter tank, on a dry day at midday, with Sam beside the tank.
+func ready() -> void:
+	var found := find_day("clear")
+	start([SAM, JO], true)
+	clear_land()
+	land.state.number = found[0]
+	land.state.day = found[1]
+	land.state.hour = 12.0
+	land.stand(SAM, BESIDE_TANK)
+	land.stand(JO, Vector2(22.0, 4.5))
+
+
+func starter() -> int:
+	for id: int in land.state.builds:
+		if land.state.builds[id].get("is_gift", false):
+			return id
+	return 0
+
+
+func slot_of(name: String, item: String) -> int:
+	var bar: Array = land.state.people[name].bar
+	for i in bar.size():
+		if bar[i] != null and bar[i].item == item:
+			return i
+	return -1
+
+
+func water_on(name: String) -> int:
+	return land.state.people[name].water
+
+
+func with_can(name: String, water: int) -> void:
+	give(name, {CAN: 1})
+	land.set_person(name, {"water": water})
+
+
+func fill(name: String, id: int) -> String:
+	return land.request(name, "fill", {"id": id, "slot": slot_of(name, CAN)})
+
+
+func pour(name: String, id: int) -> String:
+	return land.request(name, "pour", {"id": id, "slot": slot_of(name, CAN)})
+
+
+func tend(name: String, cell: Vector2i, does := "") -> String:
+	land._time += 1.0
+	return land.request(name, "tend", {"cell": cell, "slot": slot_of(name, CAN), "does": does})
+
+
+func test_the_can(t) -> void:
+	ready()
+	t.eq(Things.RECIPES[CAN], {"takes": {"planks": 2, "stone": 1}, "gives": 1, "seconds": 3.0}, "made at a workbench")
+	t.ok(Things.is_a_tool(CAN) and CAN in Things.STORABLE, "a tool that can be put away")
+	give(SAM, {CAN: 1})
+	t.eq(water_on(SAM), 0, "it starts empty")
+	var id := starter()
+	t.eq(fill(SAM, id), "")
+	t.eq([water_of(id), water_on(SAM)], [90, 10])
+	var cell := Vector2i(21, 6)
+	crop(cell)
+	t.eq(Farming.job(land.state, cell, CAN), "water")
+	t.eq(tend(SAM, cell), "")
+	t.eq([water_on(SAM), land.state.soil[cell].watered], [9, land.state.day])
+	t.eq(Farming.job(land.state, cell, CAN), "", "watered already")
+	t.ok(tend(SAM, cell) != "", "nothing to do")
+	t.eq(water_on(SAM), 9, "and nothing spent")
+	var other := Vector2i(22, 6)
+	crop(other)
+	give(JO, {CAN: 1})
+	t.eq(tend(JO, other), Watering.CAN_EMPTY)
+	t.eq(land.state.soil[other].watered, land.state.day - 1)
+
+
+func test_two_at_once(t) -> void:
+	ready()
+	with_can(SAM, 5)
+	with_can(JO, 5)
+	var cell := Vector2i(21, 6)
+	crop(cell)
+	t.eq(tend(SAM, cell, "water"), "")
+	t.eq(tend(JO, cell, "water"), Farming.TOO_LATE)
+	t.eq([water_on(SAM), water_on(JO)], [4, 5])
+
+
+func test_water_stays_with_the_person(t) -> void:
+	ready()
+	give(SAM, {CAN: 1})
+	var id := starter()
+	t.eq(fill(SAM, id), "")
+	var crate := put("crate", Vector2i(21, 6), {"slots": Bag.empty(Things.BUILDS.crate.slots)})
+	t.eq(land.request(SAM, "store", {"id": crate, "slot": slot_of(SAM, CAN), "many": 1}), "")
+	t.eq(slot_of(SAM, CAN), -1, "put away")
+	t.eq(land.request(JO, "fetch", {"id": crate, "slot": 0, "many": 1}), "")
+	t.ok(slot_of(JO, CAN) >= 0, "Jo has it")
+	t.eq([water_on(SAM), water_on(JO)], [10, 0])
+	give(SAM, {CAN: 1})
+	t.eq(fill(SAM, id), Watering.CAN_FULL, "a second can holds no more")
+	t.eq([water_on(SAM), water_of(id)], [10, 90])
+
+
+func test_water_a_row(t) -> void:
+	ready()
+	land.stand(SAM, Vector2(22.5, 4.5))
+	with_can(SAM, 10)
+	var cells := []
+	for x in range(16, 28):
+		crop(Vector2i(x, 8))
+		cells.append(Vector2i(x, 8))
+	land.take_changes()
+	var slot := slot_of(SAM, CAN)
+	t.eq(land.request(SAM, "water_row", {"slot": slot, "cells": cells}), "")
+	var day: int = land.state.day
+	for i in cells.size():
+		t.eq(land.state.soil[cells[i]].watered == day, i < 10, "tile %d" % i)
+	t.eq(water_on(SAM), 0)
+	var all := land.take_changes()
+	t.eq(all.filter(func(one: Dictionary) -> bool: return one.do == "garden").size(), 1, "one garden change")
+	t.eq(all.filter(func(one: Dictionary) -> bool: return one.do == "person").size(), 1, "and one for Sam")
+	t.eq(land.request(SAM, "water_row", {"slot": slot, "cells": cells}), Watering.CAN_EMPTY)
+
+
+func test_a_row_skips_what_it_cant_reach(t) -> void:
+	ready()
+	land.stand(SAM, Vector2(22.5, 4.5))
+	with_can(SAM, 3)
+	var slot := slot_of(SAM, CAN)
+	var near := Vector2i(20, 8)
+	var wet := Vector2i(21, 8)
+	var far := Vector2i(40, 30)
+	var last := Vector2i(22, 8)
+	for cell in [near, wet, far, last]:
+		crop(cell)
+	land.state.soil[wet].watered = land.state.day
+	var cells := [near, near, wet, far, Vector2i(5, 5), last]
+	t.eq(land.request(SAM, "water_row", {"slot": slot, "cells": cells}), "")
+	var day: int = land.state.day
+	t.eq([land.state.soil[near].watered, land.state.soil[far].watered, land.state.soil[last].watered], [day, day - 1, day])
+	t.eq(water_on(SAM), 1, "one each, and the same tile only once")
+	t.eq(land.request(SAM, "water_row", {"slot": slot, "cells": [near, wet]}), Watering.NOTHING_TO_WATER)
+	t.eq(water_on(SAM), 1)
+	var many := []
+	for x in Water.CAN_HOLDS * 2 + 1:
+		many.append(Vector2i(x, 12))
+	t.eq(land.request(SAM, "water_row", {"slot": slot, "cells": many}), Homestead.NONSENSE, "too many")
+	t.eq(land.request(SAM, "water_row", {"slot": slot, "cells": [near, "x"]}), Homestead.NONSENSE, "not a tile")
+	t.eq(land.request(SAM, "water_row", {"slot": 0, "cells": [near]}), Homestead.NONSENSE, "not a can")
+	t.eq(land.request(SAM, "water_row", {"slot": slot, "cells": "x"}), Homestead.NONSENSE)
+
+
+func test_pond_and_pour(t) -> void:
+	ready()
+	land.stand(SAM, Vector2(22.5, 4.5))
+	give(SAM, {CAN: 1})
+	var pond := put("pond", Vector2i(23, 6))
+	t.eq(fill(SAM, pond), "")
+	t.eq(water_on(SAM), 10)
+	t.eq(fill(SAM, pond), Watering.CAN_FULL)
+	land.set_person(SAM, {"water": 3})
+	t.eq(fill(SAM, pond), "", "a pond never runs dry")
+	t.eq(water_on(SAM), 10)
+	t.eq(pour(SAM, pond), Homestead.NONSENSE, "nothing goes into a pond")
+	var tank_id := tank(Vector2i(20, 6), 0)
+	t.eq(fill(SAM, tank_id), Watering.CAN_FULL)
+	t.eq(pour(SAM, tank_id), "")
+	t.eq([water_of(tank_id), water_on(SAM)], [10, 0])
+	t.eq(pour(SAM, tank_id), Watering.CAN_EMPTY)
+	land.set_build(tank_id, {"water": 0})
+	t.eq(fill(SAM, tank_id), Watering.TANK_EMPTY)
+	land.set_build(tank_id, {"water": 4})
+	t.eq(fill(SAM, tank_id), "", "what's left")
+	t.eq([water_of(tank_id), water_on(SAM)], [0, 4])
+	land.set_build(tank_id, {"water": 98})
+	t.eq(pour(SAM, tank_id), "", "as much as fits")
+	t.eq([water_of(tank_id), water_on(SAM)], [100, 2])
+	t.eq(pour(SAM, tank_id), Homestead.FULL)
+	t.eq(water_on(SAM), 2)
+	var unfinished := tank(Vector2i(25, 3), 50, {"left": 2})
+	t.eq(fill(SAM, unfinished), Homestead.GONE)
+	land.stand(SAM, Vector2(30.5, 4.5))
+	t.eq(fill(SAM, starter()), Homestead.TOO_FAR)
+	land.stand(SAM, Vector2(22.5, 4.5))
+	t.eq(land.request(SAM, "fill", {"id": pond, "slot": 0}), Homestead.NONSENSE, "not a can")
+	t.eq(land.request(SAM, "fill", {"id": pond}), Homestead.NONSENSE)
+	t.eq(land.request(SAM, "pour", {"id": "x", "slot": slot_of(SAM, CAN)}), Homestead.NONSENSE)
+
+
+func test_tanks_start_empty(t) -> void:
+	ready()
+	land.stand(SAM, Vector2(22.5, 4.5))
+	land.state.hour = 13.5
+	give(SAM, Things.BUILDS.tank.cost)
+	t.eq(land.request(SAM, "place", {"what": "tank", "cell": Vector2i(23, 6), "turn": 0}), "")
+	var id: int = land.state.next_id - 1
+	t.eq([water_of(id), land.state.builds[id].has("done_day")], [0, false], "not done yet")
+	for i in Things.BUILDS.tank.hits:
+		land._time += 1.0
+		land.request(SAM, "hammer", {"id": id})
+	var built: Dictionary = land.state.builds[id]
+	t.eq([built.left, built.water, built.done_day, built.done_hour], [0, 0, land.state.day, 13.5])
+	var bar: Array = land.state.people[SAM].bar.duplicate(true)
+	var pack: Array = land.state.people[SAM].pack.duplicate(true)
+	land.take_changes()
+	t.eq(land.request(SAM, "take_down", {"id": starter()}), "")
+	t.ok(land.state.people[SAM].bar == bar and land.state.people[SAM].pack == pack, "the starter tank gives nothing back")
+	var removed := land.take_changes().filter(func(one: Dictionary) -> bool: return one.do == "removed")
+	t.eq(removed[0].gives, {})
+	land.stand(SAM, BESIDE_TANK)
+	var again := build(SAM, "tank", Water.STARTER_CELL)
+	t.ok(again > 0, "built again")
+	t.eq([land.state.builds[again].left, water_of(again)], [0, 0], "and it's empty")
+
+
+func test_the_can_ignores_rained_on_soil(t) -> void:
+	var weather := on_a("showers")
+	land.state.hour = weather.spells[0].from + 0.25
+	crop(TILE)
+	t.eq(Farming.job(land.state, TILE, CAN), "", "the rain's watering it")
+	var roofed := Vector2i(12, 10)
+	crop(roofed)
+	land.state.roofs[roofed] = {}
+	t.eq(Farming.job(land.state, roofed, CAN), "water", "not under a roof")
+
+
+func tanks_in(state: Dictionary) -> Array:
+	return state.builds.values().filter(func(one: Dictionary) -> bool: return one.what == "tank")
+
+
+func is_clear_of_spots(tank_build: Dictionary) -> bool:
+	return Plot.START_SPOTS.all(func(spot: Vector2) -> bool: return Plot.far_from(spot, Plot.area(tank_build)) > 1.5)
+
+
+func test_the_starter_tank(t) -> void:
+	for number in range(1, 13):
+		var state := Homestead.start(number).state
+		var tanks := tanks_in(state)
+		t.eq(tanks.size(), 1, "save %d" % number)
+		var one: Dictionary = tanks[0]
+		t.eq([one.cell, one.turn, one.left, one.water, one.is_gift, one.by, state.gave_tank], [Water.STARTER_CELL, 0, 0, 100, true, "", true], "save %d" % number)
+		t.ok(is_clear_of_spots(one), "nobody arrives on it, save %d" % number)
+		# Where the first delivery would have gone without it.
+		var without: Dictionary = state.duplicate(true)
+		for id: int in without.builds.keys():
+			without.builds.erase(id)
+		var pallet := Orders.place_in(without, Plot.START.x, Orders.room_in(without), [])
+		t.ok(not pallet.is_empty() and not Plot.is_clash(pallet, one), "out of the pallet's way, save %d" % number)
+	# An old save, with a boulder where it would go.
+	start([SAM])
+	var save: Dictionary = bytes_to_var(var_to_bytes(land.saved()))
+	save.state.erase("gave_tank")
+	save.state.wild[Water.STARTER_CELL] = "boulder"
+	var old := Homestead.new(save.state, save.today)
+	var tanks := tanks_in(old.state)
+	t.eq(tanks.size(), 1, "an old save gets one")
+	var moved: Dictionary = tanks[0]
+	t.ok(not Water.STARTER_CELL in Plot.cells_of(moved), "off the boulder")
+	var off: Vector2i = (moved.cell - Water.STARTER_CELL).abs()
+	t.ok(maxi(off.x, off.y) <= 2, "near where it would have gone: %s" % moved.cell)
+	t.ok(is_clear_of_spots(moved), "clear of where everyone arrives")
+	t.eq([moved.water, moved.is_gift, old.state.gave_tank], [100, true, true])
+	var again := Homestead.new(bytes_to_var(var_to_bytes(old.saved().state)), {})
+	t.eq(tanks_in(again.state).size(), 1, "and only one, however often it's opened")
+	# One with a building where it would go.
+	start([SAM])
+	save = bytes_to_var(var_to_bytes(land.saved()))
+	save.state.erase("gave_tank")
+	var house := Rect2i(Water.STARTER_CELL - Vector2i(2, 1), Vector2i(5, 4))
+	for cell in Plot.cells(house):
+		save.state.wild.erase(cell)
+		save.state.floors[cell] = {"what": "timber_floor", "drew": SAM, "built": SAM}
+		save.state.roofs[cell] = {"what": "flat", "of": "planks", "turn": 0, "by": SAM}
+	old = Homestead.new(save.state, save.today)
+	tanks = tanks_in(old.state)
+	t.eq(tanks.size(), 1, "it still gets one")
+	t.ok(not Plot.cells_of(tanks[0]).any(func(cell: Vector2i) -> bool: return house.has_point(cell)), "off the floor: %s" % tanks[0].cell)
+
+
+func test_old_people_get_water(t) -> void:
+	start([SAM, JO])
+	var save: Dictionary = bytes_to_var(var_to_bytes(land.saved()))
+	save.state.people[SAM].erase("water")
+	save.state.people[JO].water = 50
+	var old := Homestead.new(save.state, save.today)
+	t.eq([old.state.people[SAM].water, old.state.people[JO].water], [0, Water.CAN_HOLDS])
+	save.state.people[SAM].water = "lots"
+	save.state.people[JO].water = -4
+	old = Homestead.new(save.state, save.today)
+	t.eq([old.state.people[SAM].water, old.state.people[JO].water], [0, 0])
+	old.arrive("Kim", Looks.clean({"name": "Kim"}))
+	t.eq(old.state.people["Kim"].water, 0, "a newcomer's can is empty")

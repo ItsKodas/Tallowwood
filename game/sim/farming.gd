@@ -24,7 +24,8 @@ func _home() -> Homestead:
 	return _land.get_ref()
 
 
-# What someone would do to this tile with this in their hand: "till", "untill", "plant", "pick" or "". Picking takes nothing at all.
+# What someone would do to this tile with this in their hand: "till", "untill", "plant", "pick", "water" or "". Picking takes
+# nothing at all.
 static func job(state: Dictionary, cell: Vector2i, item: String) -> String:
 	if state.soil.has(cell):
 		var soil: Dictionary = state.soil[cell]
@@ -32,6 +33,8 @@ static func job(state: Dictionary, cell: Vector2i, item: String) -> String:
 			return "pick"
 		if Garden.is_dead(soil):
 			return ""
+		if item == Things.WATERING_CAN:
+			return "water" if Water.needs_water(state, cell) else ""
 		if item == Things.PICKAXE:
 			return "" if Garden.is_planted(soil) else "untill"
 		return "plant" if not Garden.is_planted(soil) and Garden.crop_of(item) != "" else ""
@@ -75,6 +78,7 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 	var soil: Variant = null if does == "untill" else Garden.BARE.duplicate()
 	var what := ""
 	var gives := {}
+	var water: int = land.state.people[name].get("water", 0)
 	match does:
 		"plant":
 			what = Garden.crop_of(item)
@@ -88,8 +92,16 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 			Carry.put(carry, what, gives[what])
 			land.today.gathered[what] = land.today.gathered.get(what, 0) + gives[what]
 			soil = Garden.picked(land.state.soil[cell], land.state.day)
+		"water":
+			if water <= 0:
+				return Watering.CAN_EMPTY
+			what = land.state.soil[cell].what
+			soil = land.state.soil[cell].duplicate()
+			soil.watered = land.state.day
 	land.change({"do": "soil", "cell": cell, "soil": soil})
-	if not does in DIGS:
+	if does == "water":
+		land.set_person(name, {"water": water - 1})
+	elif not does in DIGS:
 		land.set_carried(name, carry)
 	land.change({"do": "tended", "by": name, "cell": cell, "does": does, "what": what, "gives": gives})
 	return ""

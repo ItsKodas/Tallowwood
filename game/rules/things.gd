@@ -11,6 +11,8 @@ const SCYTHE := "scythe"
 const TOOLS := [AXE, PICKAXE, SCYTHE]
 # One that's made, so it can be put away as well.
 const HOE := "hoe"
+# Waters crops. The water's kept with whoever's holding it, not in the can. See Watering.
+const WATERING_CAN := "watering_can"
 # Everyone has one. It has a place of its own, so it's never in a hotbar or storage.
 const HAMMER := "hammer"
 const STACK := 20
@@ -36,6 +38,7 @@ const ITEMS := {
 	"glass": {"name": "Glass", "one": "pane of glass"},
 	"wireless": {"name": "Radio", "stack": 1},
 	"hoe": {"name": "Hoe"},
+	"watering_can": {"name": "Watering can"},
 	"small_pack": {"name": "Small backpack", "stack": 1, "slots": 8},
 	"day_pack": {"name": "Day pack", "stack": 1, "slots": 12},
 	"hiking_pack": {"name": "Hiking pack", "stack": 1, "slots": 16},
@@ -64,7 +67,7 @@ const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins"
 const GOODS := GATHERED + PRODUCE
 const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops"]
 # What can go in storage.
-const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", HOE] + SEEDS + ["loaves", "wraps"] + PACKS
+const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", HOE, WATERING_CAN] + SEEDS + ["loaves", "wraps"] + PACKS
 
 # What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
 # plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.
@@ -86,6 +89,7 @@ const RECIPES := {
 	"bricks": {"takes": {"stone": 1}, "gives": 3, "seconds": 2.0},
 	"wood": {"takes": {"planks": 2}, "gives": 1, "seconds": 1.0},
 	"hoe": {"takes": {"wood": 2, "stone": 1}, "gives": 1, "seconds": 3.0},
+	"watering_can": {"takes": {"planks": 2, "stone": 1}, "gives": 1, "seconds": 3.0},
 }
 
 # tools are the ones that work on it, best first. is_solid means nobody walks through it. leaves is what's still
@@ -113,7 +117,7 @@ const SIDES := ["front", "right", "back", "left"]
 
 # Any more than this and it says how many.
 const MOST_NAMED := 3
-const CATEGORIES := ["Storage", "Selling", "Kitchen", "Sleeping", "Making", "Ground", "Fences", "Comforts", "Parking"]
+const CATEGORIES := ["Storage", "Selling", "Kitchen", "Sleeping", "Making", "Garden", "Ground", "Fences", "Comforts", "Parking"]
 # is_stockpile is for a lot of one thing, which belongs to the building beside it. size is across and deep, before turning. hits is how much hammering it takes. slots and only are for storage.
 # is_loose is for goods on the ground: nobody builds it, it's gone once it's empty, and drivers leave it alone.
 const BUILDS := {
@@ -209,7 +213,7 @@ const BUILDS := {
 		"about": "One car, ute or delivery truck. Goes beside the road."},
 	"long_bay": {"name": "Long bay", "in": "Parking", "cost": {"gravel": 12}, "hits": 0, "size": Vector2i(2, 12), "is_solid": false,
 		"about": "Room for a caravan or a semi. Goes beside the road."},
-	# Watering. See Water. Garden is not in CATEGORIES until the build menu can show it.
+	# Watering. See Water. A tank that's is_gift came with the land, so taking it down gives nothing back.
 	"tank": {"name": "Rainwater tank", "in": "Garden", "cost": {"planks": 10, "bricks": 4}, "hits": 5, "size": Vector2i(2, 2),
 		"about": "Holds water for 100 tiles. Rain fills it. Fill a watering can here."},
 	"sprinkler": {"name": "Sprinkler", "in": "Garden", "cost": {"planks": 2, "stone": 2}, "hits": 2, "size": Vector2i(1, 1), "is_solid": false,
@@ -255,7 +259,7 @@ static func names(list: Array) -> String:
 
 
 static func is_a_tool(item: String) -> bool:
-	return item in TOOLS or item == HOE
+	return item in TOOLS or item == HOE or item == WATERING_CAN
 
 
 static func is_solid_build(what: String) -> bool:
