@@ -126,7 +126,7 @@ func test_where_the_queue_goes(t):
 		var at: Dictionary = place.call()
 		t.ok(at.bell is int, "%s: %s" % [place.get_method(), at.bell])
 		var bell: Dictionary = land.state.builds[at.bell]
-		t.eq(bell.angle, 0, "%s: facing out, north" % place.get_method())
+		t.eq([bell.angle, bell.turn], [0, 0], "%s: facing out, north" % place.get_method())
 		t.ok(Dishes.is_serving_spot(land.state, bell), "")
 		t.eq(Dishes.serving_spots(land.state), [at.bell], "the only place to serve from")
 		var spots := Dishes.queue_spots(land.state, bell)
@@ -216,7 +216,7 @@ func test_facing_out_of_the_window(t):
 			land.change({"do": "piece", "at": Edges.of_cell(Vector2i(x, y)), "piece": null})
 		piece(Edges.of_cell(Vector2i(x, 7)), "timber_floor")
 	var south: Variant = set_bell({"ledge": HATCH, "at": Edges.middle(HATCH), "angle": 0})
-	t.eq(land.state.builds[south].angle, 180, "")
+	t.eq([land.state.builds[south].angle, land.state.builds[south].turn], [180, 2], "")
 	t.eq(Dishes.queue_spots(land.state, land.state.builds[south])[0], Vector2(24.5, 8.5), "")
 	# Floored both sides, a roof says which is in.
 	land.request(SAM, "take_down", {"id": south})

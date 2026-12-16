@@ -150,7 +150,7 @@ const BUILDS := {
 		"about": "Customers queue at the front. Stand behind it to serve."},
 	# Anywhere a radio goes, and it makes that somewhere to serve from. Taking it down gives the bell back.
 	"bell": {"name": "Service bell", "in": "Kitchen", "cost": {"planks": 2}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.3, 0.3), "item": "bell",
-		"about": "Turns a table, crate or window ledge into a counter. Customers queue at the front."},
+		"about": "Makes anywhere a counter. Customers queue at the front."},
 	"help_wanted": {"name": "Help Wanted sign", "in": "Kitchen", "cost": {"wood": 2, "planks": 1}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3),
 		"about": "Now and then someone who stops asks for work. Click it to see who works here, each job and the hours."},
 	"menu_board": {"name": "Menu board", "in": "Kitchen", "cost": {"wood": 2, "planks": 2}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3),

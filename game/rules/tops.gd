@@ -2,8 +2,8 @@ class_name Tops
 extends RefCounted
 
 # What a radio or a bell (RIDERS) can stand on besides the ground: the top of a table, or the ledge of a window. One on a
-# top remembers which build it's on (on), and one on a ledge which wall edge (ledge). Either way it has at and angle, like anything that
-# can go anywhere. The host keeps it in step when its table moves or its table or window goes.
+# top remembers which build it's on (on), and one on a ledge which wall edge (ledge). Either way it has at and angle, like
+# anything that can go anywhere. The host keeps it in step when its table moves or its table or window goes.
 
 # The top faces as BuildLook draws them: how high, and how big before turning.
 const TOPS := {

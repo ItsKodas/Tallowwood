@@ -143,3 +143,4 @@ func test_small_and_brass(t):
 	t.ok(box.size.y < 0.3 and box.size.x <= 0.31 and box.size.z <= 0.31, "small: %s" % box)
 	t.ok(box.size.y > 0.15, "but big enough to see")
 	t.ok(Icons.texture("bell") != null, "an icon for it in hand")
+

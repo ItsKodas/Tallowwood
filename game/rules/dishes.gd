@@ -205,7 +205,8 @@ static func faced(state: Dictionary, build: Dictionary) -> Dictionary:
 	if inside < 0:
 		return build
 	var out := Vector2(both[1 - inside] - both[inside])
-	return build.merged({"angle": posmod(roundi(rad_to_deg(out.angle() + PI / 2.0)), 360)}, true)
+	var angle := posmod(roundi(rad_to_deg(out.angle() + PI / 2.0)), 360)
+	return build.merged({"angle": angle, "turn": Plot.anywhere(build.what, build.at, angle).turn}, true)
 
 
 # The serving spot a menu board is for: the nearest whose front is close enough, or 0.
