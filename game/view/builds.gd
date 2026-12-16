@@ -51,8 +51,6 @@ const BIRDS_FROM := 6.0
 const BIRDS_TO := 10.0
 const FROGS_FROM := 19.0
 const FROGS_TO := 5.0
-# Visitors this close to a barbecue are cooking on it.
-const COOKS_WITHIN := 3.5
 const TUCKS_IN := 0.5
 # From thin.gdshaderinc: how far round someone hidden it's all gone, and where it's all there again.
 const THIN_CLEAR := 0.75
@@ -307,14 +305,9 @@ func step(seconds: float, hour: float, lamps: float, me: Vector2) -> void:
 		one.light.visible = true
 
 
-# The barbecues with a visitor sitting near.
-static func cooked_on(state: Dictionary, sitters: Array) -> Array:
-	var out := []
-	for id in state.builds:
-		var build: Dictionary = state.builds[id]
-		if build.what == "bbq" and build.left <= 0 and sitters.any(func(at): return at.distance_to(Plot.middle_of(build)) < COOKS_WITHIN):
-			out.append(id)
-	return out
+# Of the barbecues someone's grilling at, the ones that are here and finished.
+static func cooked_on(state: Dictionary, grilling: Array) -> Array:
+	return grilling.filter(func(id): return state.builds.has(id) and state.builds[id].what == "bbq" and state.builds[id].left <= 0)
 
 
 static func _far(one: Dictionary, me: Vector2) -> float:

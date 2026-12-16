@@ -11,6 +11,8 @@ const ROOTED := ["strawberry_runners", "pineapple_tops"]
 const DISH_COLORS := {"garden_salad": [Color("7fae48"), Color("8fc058")], "salad_sandwich": [Color("e3b878"), Color("d9a868")],
 	"pumpkin_wrap": [Color("f2d8a8"), Color("e8c890")], "fruit_cup": [Color("e8507a"), Color("f2c84a")]}
 const GLASS := Color("a9d3d8")
+const BREAD := Color("f0d9a8")
+const SNAGS := [Color("8a4a2c"), Color("7a3f25")]
 const SOIL := Color("a08560")
 const GRAVEL := Color("b9a891")
 
@@ -231,6 +233,13 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 			blocks.box(at, size * Vector3(0.82, 0.92, 0.5), Paint.CHINA if number % 2 == 0 else Paint.CUT_WOOD)
 			blocks.box(at + Vector3.FORWARD * size.z * 0.26, size * Vector3(0.5, 0.45, 0.05), COLORS[crop])
 			blocks.box(at + Vector3.UP * size.y * 0.47, size * Vector3(0.5, 0.04, 0.3), COLORS[crop])
+		return
+	if item == Traffic.GRILLED:
+		# Off the barbecue: two snags and a slice of bread on a white plate.
+		blocks.box(at + Vector3.DOWN * size.y * 0.35, size * Vector3(0.95, 0.12, 0.95), Paint.CHINA)
+		blocks.box(at + Vector3(-size.x * 0.14, -size.y * 0.16, 0.0), size * Vector3(0.4, 0.3, 0.6), BREAD)
+		for i in 2:
+			blocks.box(at + Vector3(size.x * (0.1 + i * 0.18), -size.y * 0.08, 0.0), size * Vector3(0.14, 0.26, 0.7), SNAGS[i])
 		return
 	if Dishes.is_dish(item):
 		# On a white plate.

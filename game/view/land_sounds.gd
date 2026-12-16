@@ -185,7 +185,7 @@ func step(seconds: float, hour: float, weather: WeatherView, shut: float) -> voi
 		_sounds.keep("fire", "fire", _sounds.loudness(fire), 1.0, fire)
 	_hear_water(seconds, hour, weather.wet)
 	var grill: Variant = null
-	for id in Builds.cooked_on(Session.state, _highway.sitting()):
+	for id in Builds.cooked_on(Session.state, _highway.grilling()):
 		var at := Plot.middle_of(Session.state.builds[id])
 		if grill == null or at.distance_squared_to(_sounds.ears) < grill.distance_squared_to(_sounds.ears):
 			grill = at

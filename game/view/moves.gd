@@ -51,6 +51,11 @@ const SWINGS := {
 		0.55: {"lean": 0.36, "twist": 0.22, "drop": 0.09, "at": Vector3(-0.14, 0.64, 0.36), "along": Vector3(0.12, 0.0, 1.0), "edge": Vector3(0.0, -1.0, 0.0), "slide": 0.1, "left": Vector3(0.18, 0.57, 0.32)},
 		0.75: {"lean": 0.2, "twist": -0.05, "drop": 0.05, "at": Vector3(-0.22, 0.8, 0.28), "along": Vector3(0.08, 0.6, 0.6), "edge": Vector3(0.0, -0.6, 0.6), "slide": 0.1, "left": Vector3(0.15, 0.6, 0.33)},
 	},
+	# Turning the food on a barbecue: one hand up and down over the hotplate, the other resting at the side.
+	"tongs": {
+		0.0: {"lean": 0.16, "twist": 0.0, "drop": 0.02, "at": Vector3(-0.14, 0.66, 0.3), "along": Vector3(0.0, -0.55, 1.0), "edge": Vector3(0.0, -1.0, -0.55), "slide": 0.04, "left": Vector3(0.2, 0.6, 0.18)},
+		0.5: {"lean": 0.12, "twist": 0.06, "drop": 0.02, "at": Vector3(-0.12, 0.76, 0.28), "along": Vector3(0.0, -0.1, 1.0), "edge": Vector3(0.0, -1.0, -0.1), "slide": 0.04, "left": Vector3(0.2, 0.6, 0.18)},
+	},
 	# Back and forth, leaning on the plank with the other hand.
 	"saw": {
 		0.0: {"lean": 0.38, "twist": -0.22, "drop": 0.05, "at": Vector3(-0.2, 0.78, 0.12), "along": Vector3(0.06, -0.3, 1.0), "edge": Vector3(0.0, -1.0, -0.3), "slide": 0.06, "left": Vector3(0.2, 0.64, 0.3)},

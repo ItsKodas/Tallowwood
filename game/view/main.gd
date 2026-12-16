@@ -228,7 +228,7 @@ func _process(delta: float) -> void:
 			_builds.show_signs(state)
 		_builds.lifted = hands.moving
 		_builds.tucked_in = folks.tucked_in()
-		_builds.cooking = Builds.cooked_on(Session.state, _highway.sitting())
+		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling())
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot)
 		_highway.step(delta, _sky.lamps())
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())

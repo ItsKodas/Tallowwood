@@ -11,6 +11,8 @@ const STRAIGHTENS := 1.2
 # Further than this off and it's quicker to jump.
 const JUMP := 6.0
 const IN_HAND := Vector3(0.0, 0.62, 0.36)
+# How long each turn of the tongs takes.
+const TONGS_PACE := 0.8
 
 # Higher than any vehicle the host sends. It's a red ute with a swag in the back.
 const GUEST := 1000002
@@ -21,6 +23,8 @@ var sees := func(_at: Vector2, _reach := 0.0) -> bool: return true
 var _vehicles := {}
 # {id: {person, walk, carries}}
 var _shoppers := {}
+# The barbecues someone's cooking at, from the host: [id].
+var _grilling := []
 var _time := 0.0
 
 
@@ -31,6 +35,7 @@ func clear() -> void:
 		one.person.queue_free()
 	_vehicles.clear()
 	_shoppers.clear()
+	_grilling = []
 
 
 func hear(traffic: Dictionary) -> void:
@@ -55,10 +60,26 @@ func hear(traffic: Dictionary) -> void:
 		one.walk.hear(_time, Vector2(fields[1], fields[2]), fields[3])
 		if one.carries != int(fields[4]):
 			one.carries = int(fields[4])
-			one.person.carry(Traffic.carried(one.carries), 1 if one.carries >= Traffic.DISHES_FROM else 4)
+			one.person.carry(Traffic.carried(one.carries), 1 if Traffic.is_plate(one.carries) else 4)
 		one.person.sit(fields[5])
 		one.sits = fields[5] >= 0.0
 	_forget(_shoppers, here, "person")
+	_hear_grills(traffic.get("grills", PackedFloat32Array()))
+
+
+# Whoever's cooking works the tongs, and everyone else puts them down. News from before there was any cooking has none.
+func _hear_grills(grills: PackedFloat32Array) -> void:
+	var cooks := {}
+	_grilling = []
+	for from in range(0, grills.size() - Traffic.GRILL_FIELDS + 1, Traffic.GRILL_FIELDS):
+		cooks[int(grills[from])] = true
+		_grilling.append(int(grills[from + 1]))
+	for id in _shoppers:
+		var one: Dictionary = _shoppers[id]
+		var is_cooking := cooks.has(id)
+		if is_cooking != one.get("cooks", false):
+			one.cooks = is_cooking
+			one.person.work("tongs" if is_cooking else "", TONGS_PACE)
 
 
 # Someone who isn't traffic, such as whoever drops me off. Whoever adds them sets their speed and what they're doing.
@@ -175,9 +196,9 @@ func sitter_id(person: Person) -> int:
 	return 0
 
 
-# Where the visitors sitting down are.
-func sitting() -> Array:
-	return _shoppers.values().filter(func(one): return one.get("sits", false)).map(func(one): return Vector2(one.person.position.x, one.person.position.z))
+# The barbecues someone's cooking at.
+func grilling() -> Array:
+	return _grilling.duplicate()
 
 
 func everyone() -> Array:
