@@ -3,6 +3,11 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## 0.4.2 (not out yet)
+
+- Discord only shows the real game. A copy started for testing, on the same PC, no longer shows you as playing solo
+  while you're really on the title screen.
+
 ## 0.4.1 (17 December 2026)
 
 - The game is called Tallowwood now. It has new sunset letters on the title screen, a string of lights that come on

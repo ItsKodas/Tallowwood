@@ -61,8 +61,9 @@ var map := MapView.new()
 var reads_command_line := true
 # Off in tests, so they never open anything on a real router.
 var uses_router := true
-# Tests turn it off, so they never reach the Discord app on this PC.
-var uses_discord := true
+# Only the real game tells Discord what you're doing. Copies run from the editor or for tests and try-outs would
+# otherwise show up as you playing, alongside or instead of the game you're really in.
+var uses_discord := OS.has_feature("template")
 var discord: Discord = null
 # Where the camera's turn is kept. Tests point it somewhere else.
 var settings_path := ViewSettings.SETTINGS_FILE
