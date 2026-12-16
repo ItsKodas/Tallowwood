@@ -17,6 +17,8 @@ const TURN_SECONDS := 0.4
 const DARK := Color("17131f")
 # Clicking a tank without a can.
 const TANK_SAYS := "Rainwater tank: %d of %d. Fill a watering can here."
+# How bright the lamps' pools are before the night closes in, at dusk or in a storm by day, so they stay small spots.
+const DUSK_SHARE := 0.25
 
 var screen := PixelScreen.new()
 var folks := Folks.new()
@@ -137,11 +139,14 @@ func _ready() -> void:
 	var music := Music.new()
 	_radios = Radios.new(music, RadioVolume.new())
 	_music_button = MusicButton.new(music, _sounds, _radios.volume, ui)
-	around = Around.new(self, music, _sounds, _radios.volume)
+	var night := NightBrightness.new()
+	night.changed.connect(func(): set_night_brightness(night.volume))
+	_sky.night_brightness = night.volume
+	around = Around.new(self, music, _sounds, _radios.volume, night)
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + _wild.shapes_on(cells)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _radios, _music_button, around, drag, loading, FullScreen.new(), _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _radios, night, _music_button, around, drag, loading, FullScreen.new(), _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
@@ -228,7 +233,7 @@ func _process(delta: float) -> void:
 		_builds.lifted = hands.moving
 		_builds.tucked_in = folks.tucked_in()
 		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling())
-		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot)
+		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot, _sky.dark())
 		_highway.step(delta, _sky.lamps())
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
 		_wishes.visible = _houses.shut < 1.0
@@ -248,6 +253,7 @@ func _process(delta: float) -> void:
 	# A radio plays on while the game waits behind the Esc menu.
 	_radios.step(delta, _sounds.ears)
 	_look_at_middle()
+	_show_night()
 	hud.show_state(state, Session.me, hands.slot, hands.has_hammer_out)
 	hud.line = _what_now()
 	hud.show_shapes(hands.mode, hands.what, hands.drafting.wants())
@@ -396,6 +402,10 @@ func empty() -> void:
 	_weather.clear()
 	_darkness = 0.0
 	_out = 0.0
+	# No lamps or night are left behind for the title or the character's screen, which share the shaders.
+	LampList.show([])
+	RenderingServer.global_shader_parameter_set("night_floor", 0.0)
+	RenderingServer.global_shader_parameter_set("indoor_night", Vector3.ZERO)
 
 
 # What Session says.
@@ -1479,9 +1489,40 @@ func turn_camera(by: int) -> void:
 
 
 func _look_at_middle() -> void:
-	var arrival := around.arrival
-	var middle := folks.spot if arrival == null else arrival.eye
+	var middle := _middle()
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
+
+
+# Where the camera looks, on the ground.
+func _middle() -> Vector2:
+	var arrival := around.arrival
+	return folks.spot if arrival == null else arrival.eye
+
+
+# From the Night row. The Esc menu stops the game in solo, so the land is lit again here, or nothing would change until the
+# menu shut. A step of no time leaves the clock and the weather where they are.
+func set_night_brightness(brightness: float) -> void:
+	_sky.night_brightness = brightness
+	if Session.is_in():
+		_sky.step(0.0)
+
+
+# The nearest lights that can show on screen, with the pools grown as the night closes in. See DUSK_SHARE.
+func lights_shown() -> Array:
+	var middle := _middle()
+	var share := lerpf(DUSK_SHARE, 1.0, _sky.dark())
+	var lights := _builds.lights()
+	for light in lights:
+		light["color"] *= share
+	return LampList.shown(lights, Vector3(middle.x, EYE_HEIGHT, middle.y), screen.camera_facing(), screen.half_seen())
+
+
+# The lights nearest the middle of the screen, and the sky's light the night took, for every shader. See night.gdshaderinc.
+func _show_night() -> void:
+	LampList.show(lights_shown())
+	var taken := _sky.taken()
+	RenderingServer.global_shader_parameter_set("night_floor", _sky.dark() * SkyLight.NIGHT_FLOOR * lerpf(0.75, 1.25, _sky.night_brightness))
+	RenderingServer.global_shader_parameter_set("indoor_night", Vector3(taken.r, taken.g, taken.b))
 
 
 # Dark once everyone's asleep, then light again in the morning.

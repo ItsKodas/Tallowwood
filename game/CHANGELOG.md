@@ -17,6 +17,9 @@ one you've got.
   too, gives back what it cost.
 - Sprinklers water the 12 tiles around them each morning, from a tank within 8 tiles. With no water nearby, they say why.
   Placing one, or pointing at one, marks the tiles it waters and the tanks it can draw from.
+- Nights are properly dark in the bush now. Lanterns, string lights and campfires throw big warm pools of light in rings,
+  and glow over the treetops so you can find your way back. People and what you work with still show, and a Night slider
+  in the options makes nights lighter or darker.
 
 ## 0.4.0 (16 December 2026)
 
