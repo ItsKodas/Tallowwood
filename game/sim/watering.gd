@@ -159,8 +159,7 @@ func water_row(name: String, slot: int, cells: Array) -> String:
 			break
 		if soils.has(cell) or not Water.needs_water(state, cell):
 			continue
-		var rect := Rect2i(cell, Vector2i.ONE)
-		if Plot.far_from(spot, rect) > Homestead.BUILD_REACH + Homestead.REACH_SLACK or not Homestead.is_clear_to(spot, rect, land.in_the_way()):
+		if not reaches(spot, cell, land.in_the_way()):
 			continue
 		var wet: Dictionary = state.soil[cell].duplicate()
 		wet.watered = state.day
@@ -171,6 +170,12 @@ func water_row(name: String, slot: int, cells: Array) -> String:
 	land.change({"do": "garden", "soil": soils, "tanks": {}})
 	land.set_person(name, {"water": has})
 	return ""
+
+
+# Whether someone standing at spot can water that tile: near enough, and not through a wall. Hands marks a row by this too.
+static func reaches(spot: Vector2, cell: Vector2i, around: Obstacles) -> bool:
+	var rect := Rect2i(cell, Vector2i.ONE)
+	return Plot.far_from(spot, rect) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK and Homestead.is_clear_to(spot, rect, around)
 
 
 func _is_can(name: String, slot: int) -> bool:

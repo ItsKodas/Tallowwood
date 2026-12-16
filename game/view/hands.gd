@@ -158,6 +158,8 @@ var _told := ""
 var _told_of := []
 var _ghost := MeshInstance3D.new()
 var _mark := MeshInstance3D.new()
+# The part of a row to water that's out of my reach.
+var _far_mark := MeshInstance3D.new()
 # Drawn around the plant or rock I'd hit.
 var _edge := MeshInstance3D.new()
 # The sides it can be used from.
@@ -181,9 +183,14 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 			corners.box(Vector3(x * 0.5, 0.07, z * 0.42), Vector3(0.08, 0.03, 0.24), Color.WHITE)
 	_mark.mesh = corners.mesh()
 	_mark.material_override = _mark_paint
+	_far_mark.mesh = _mark.mesh
+	var far_paint := StandardMaterial3D.new()
+	far_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	far_paint.albedo_color = MARK_FAR
+	_far_mark.material_override = far_paint
 	_ghost.material_override = _ghost_paint
 	_edge.material_override = Blocks.picked()
-	for part in [_ghost, _mark, _edge]:
+	for part in [_ghost, _mark, _far_mark, _edge]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.visible = false
 		add_child(part)
@@ -556,6 +563,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	is_spinning = is_spinning and can_tilt() and is_free
 	_sides.step(seconds)
 	_mark.visible = false
+	_far_mark.visible = false
 	_edge.visible = false
 	note = ""
 	cursor = Cursors.ARROW
@@ -601,6 +609,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 # Only plans are made from the map, so a click on anything else says so.
 func _step_on_map() -> void:
 	_ghost.visible = false
+	_row_from = null
 	_stop_working()
 	if mode != "":
 		stop()
@@ -719,18 +728,42 @@ func _step_row() -> void:
 		_stop_working()
 		_row_from = cell
 	var row := row_of(_row_from, cell)
-	var dry := row.filter(func(one: Vector2i) -> bool: return Water.needs_water(Session.state, one))
-	var first: Vector2i = row[0]
-	var last: Vector2i = row[-1]
-	_put_mark(Rect2i(first.min(last), (last - first).abs() + Vector2i.ONE), MARK if not dry.is_empty() else MARK_OFF)
+	# Only what I can reach from here counts. The rest is marked too far.
+	var near := in_reach(row, _folks.spot, _folks.blocked())
+	var dry := near.filter(func(one: Vector2i) -> bool: return Water.needs_water(Session.state, one))
+	if near.size() < row.size():
+		_far_mark.visible = true
+		_far_mark.transform = _mark_over(row)
+	if not near.is_empty():
+		_put_mark(_rect_of(near), MARK if not dry.is_empty() else MARK_OFF)
 	var water: int = Session.state.people[Session.me].get("water", 0)
-	note = Watering.NOTHING_TO_WATER if dry.is_empty() else "Water %d %s\nCan: %d of %d" % [dry.size(), "tile" if dry.size() == 1 else "tiles", water, Water.CAN_HOLDS]
+	note = CLOSER if near.is_empty() else Watering.NOTHING_TO_WATER if dry.is_empty() else "Water %d %s\nCan: %d of %d" % [dry.size(), "tile" if dry.size() == 1 else "tiles", water, Water.CAN_HOLDS]
 	cursor = "hand"
 	# The button may have come up over the hotbar, where I'd never hear of it.
 	if not (_is_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
-		Session.ask("water_row", {"slot": slot, "cells": row})
+		if not near.is_empty():
+			Session.ask("water_row", {"slot": slot, "cells": near})
 		_row_from = null
 		_is_pressed = false
+
+
+# The tiles of a row I could water from where I stand, by the host's own rule.
+static func in_reach(row: Array, spot: Vector2, around: Obstacles) -> Array:
+	return row.filter(func(cell: Vector2i) -> bool: return Watering.reaches(spot, cell, around))
+
+
+# The box round tiles in a straight line, from the first to the last.
+static func _rect_of(row: Array) -> Rect2i:
+	var first: Vector2i = row[0]
+	var last: Vector2i = row[-1]
+	return Rect2i(first.min(last), (last - first).abs() + Vector2i.ONE)
+
+
+# Where the too-far mark goes, and how big, to go round these. A hair lower, so where it meets the near mark that one shows.
+static func _mark_over(row: Array) -> Transform3D:
+	var rect := _rect_of(row)
+	var middle := Plot.middle(rect)
+	return Transform3D(Basis.from_scale(Vector3(rect.size.x, 1.0, rect.size.y)), Vector3(middle.x, -0.005, middle.y))
 
 
 # The tiles from one to the other in a straight line, along x or along y, whichever is further, and no more than a can waters.
@@ -1188,7 +1221,7 @@ func _explain_soil() -> void:
 
 # How full the tank under the pointer is, or whether the sprinkler there will work, or "".
 func _tell_of_water() -> String:
-	var id := _build_at_pointer(func(build: Dictionary) -> bool: return build.what in ["tank", "sprinkler"] and build.left <= 0)
+	var id := _water_build_at_pointer()
 	if id == 0:
 		return ""
 	var build: Dictionary = Session.state.builds[id]
@@ -1197,6 +1230,18 @@ func _tell_of_water() -> String:
 		return "%s\n%d of %d" % [Things.BUILDS.tank.name, water, Water.TANK_HOLDS]
 	var why := Water.why_idle(Session.state, build)
 	return "%s\n%s" % [Things.BUILDS.sprinkler.name, why if why != "" else SPRINKLES % Water.SPRINKLES.size()]
+
+
+# A finished tank or sprinkler right under the pointer, or 0. Only its own tiles count, with none of the room round it that
+# clicks get, so the soil beside a sprinkler still tells of its crop. A tank's tall, so pointing at it on the screen counts too.
+func _water_build_at_pointer() -> int:
+	var cell := Vector2i(_ground(_pointer).floor())
+	var is_tank := func(build: Dictionary) -> bool: return build.what == "tank" and build.left <= 0
+	for id: int in stands_on.call(cell):
+		var build: Dictionary = Session.state.builds.get(id, {})
+		if not build.is_empty() and build.what in ["tank", "sprinkler"] and build.left <= 0 and _houses.can_point_at(cell):
+			return id
+	return maxi(_build_on_line(is_tank, _pointer), 0) if not is_on_map else 0
 
 
 # What's growing under the pointer, when it's ready and whether it wants water, or "". With the can out and nothing else to say,

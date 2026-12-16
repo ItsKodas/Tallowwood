@@ -83,3 +83,160 @@ func test_the_can_in_hand_and_on_the_ground(t):
 func test_how_to_play_has_the_can(t):
 	var lines: Array = EscMenu.KEYS.filter(func(row: Array) -> bool: return "tank" in row[1] and "Shift" in row[1])
 	t.eq(lines.size(), 1, "one line for the can")
+
+
+# Bare land on a clear day, Sam with the can and some water, and tomatoes that want water along y 12 from x 4 to x 22.
+func _garden(water := Water.CAN_HOLDS) -> void:
+	start([SAM])
+	clear_land()
+	for n in range(1, 200):
+		var day := Weather.day_of(n, 5)
+		if day.kind == "clear":
+			land.state.number = n
+			break
+	land.state.day = 5
+	land.state.hour = 12.0
+	for x in range(4, 23):
+		land.state.soil[Vector2i(x, 12)] = Garden.plant("tomatoes", 4, SAM)
+	var bar: Array = land.state.people[SAM].bar.duplicate(true)
+	bar[0] = {"item": Things.WATERING_CAN, "count": 1}
+	land.set_person(SAM, {"bar": bar, "water": water})
+	land.stand(SAM, Vector2(18.5, 13.5))
+	land.take_changes()
+
+
+func test_a_row_only_counts_what_i_can_reach(t):
+	_garden()
+	var spot := Vector2(18.5, 13.5)
+	var row := Hands.row_of(Vector2i(4, 12), Vector2i(13, 12))
+	var near := Hands.in_reach(row, spot, Plot.blocked(land.state))
+	t.ok(not near.is_empty() and near.size() < row.size(), "some of it's too far: %s" % [near])
+	t.ok(near.all(func(cell: Vector2i) -> bool: return Plot.far_from(spot, Rect2i(cell, Vector2i.ONE)) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK), "")
+	t.eq(Hands.in_reach(Hands.row_of(Vector2i(4, 3), Vector2i(4, 10)), spot, Plot.blocked(land.state)), [], "none of this one")
+	# The host waters exactly the ones I'd mark.
+	t.eq(land.request(SAM, "water_row", {"slot": 0, "cells": row}), "")
+	var watered := row.filter(func(cell: Vector2i) -> bool: return land.state.soil[cell].get("watered", -1) == land.state.day)
+	t.eq(watered, near, "the same tiles")
+
+
+# Hands in the scene's place: Folks, the screen and the land, with the pointer on whatever tile under says.
+func _hands(under: Array) -> Array:
+	var folks := Folks.new()
+	folks.spot = Vector2(18.5, 13.5)
+	var parts := [PixelScreen.new(), WildLand.new(), Houses.new()]
+	var hands := Hands.new(folks, parts[0], parts[1], parts[2])
+	hands.ground_under = func(_pointer: Vector2) -> Vector2: return Vector2(under[0]) + Vector2(0.5, 0.5)
+	return [hands, folks] + parts
+
+
+func _shift(is_down: bool) -> void:
+	var key := InputEventKey.new()
+	key.keycode = KEY_SHIFT
+	key.physical_keycode = KEY_SHIFT
+	key.pressed = is_down
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
+
+
+func _mouse(is_down: bool) -> void:
+	var button := InputEventMouseButton.new()
+	button.button_index = MOUSE_BUTTON_LEFT
+	button.pressed = is_down
+	Input.parse_input_event(button)
+	Input.flush_buffered_events()
+
+
+func test_shift_and_drag_sends_one_row(t):
+	_garden()
+	var was := [Session.state, Session.me, Session.world]
+	Session.state = land.state
+	Session.me = SAM
+	Session.world = land
+	var asked := []
+	var hear := func(action: String, why: String) -> void: asked.append([action, why])
+	Session.answered.connect(hear)
+	var under := [Vector2i(9, 12)]
+	var made := _hands(under)
+	var hands: Hands = made[0]
+	# Pressed with Shift held starts a row, and nothing goes until it's let go.
+	_shift(true)
+	_mouse(true)
+	hands.press(true)
+	hands.step(0.1, Vector2.ZERO, true)
+	t.ok(hands.is_dragging(), "a row's being drawn")
+	t.ok(Input.is_key_pressed(KEY_SHIFT), "the test can hold Shift")
+	under[0] = Vector2i(16, 12)
+	hands.step(0.1, Vector2.ZERO, true)
+	t.eq(asked, [], "nothing yet")
+	t.ok(hands.note.begins_with("Water 8 tiles"), "says how many: %s" % hands.note)
+	_mouse(false)
+	hands.press(false)
+	hands.step(0.1, Vector2.ZERO, true)
+	hands.step(0.1, Vector2.ZERO, true)
+	t.eq(asked, [["water_row", ""]], "sent once")
+	t.ok(not hands.is_dragging(), "and done")
+	t.eq(land.state.people[SAM].water, Water.CAN_HOLDS - 8, "8 tiles watered")
+	# Opening the map, or the window losing the mouse, drops it without sending.
+	for drop: Callable in [func() -> void: hands.is_on_map = true, hands.let_go]:
+		asked.clear()
+		hands.is_on_map = false
+		under[0] = Vector2i(18, 12)
+		_mouse(true)
+		hands.press(true)
+		hands.step(0.1, Vector2.ZERO, true)
+		t.ok(hands.is_dragging(), "another row")
+		drop.call()
+		hands.step(0.1, Vector2.ZERO, true)
+		_mouse(false)
+		hands.press(false)
+		hands.is_on_map = false
+		hands.step(0.1, Vector2.ZERO, true)
+		t.ok(not hands.is_dragging(), "dropped")
+		t.eq(asked, [], "and nothing sent")
+		t.eq(land.state.people[SAM].water, Water.CAN_HOLDS - 8, "the can's no emptier")
+	# A row that's all too far says so, and sends nothing.
+	under[0] = Vector2i(4, 3)
+	_mouse(true)
+	hands.press(true)
+	hands.step(0.1, Vector2.ZERO, true)
+	under[0] = Vector2i(4, 10)
+	hands.step(0.1, Vector2.ZERO, true)
+	t.eq(hands.note, Hands.CLOSER, "too far")
+	_mouse(false)
+	hands.press(false)
+	hands.step(0.1, Vector2.ZERO, true)
+	t.eq(asked, [], "nothing sent for it")
+	_shift(false)
+	Session.answered.disconnect(hear)
+	for part: Object in made:
+		part.free()
+	Session.state = was[0]
+	Session.me = was[1]
+	Session.world = was[2]
+
+
+func test_pointing_beside_a_sprinkler_tells_of_the_crop(t):
+	_garden()
+	var id := build(SAM, "sprinkler", Vector2i(20, 13))
+	t.ok(id != 0 and land.state.builds[id].left <= 0, "a sprinkler beside the tomatoes")
+	land.take_changes()
+	var was := [Session.state, Session.me, Session.world]
+	Session.state = land.state
+	Session.me = SAM
+	Session.world = land
+	var under := [Vector2i(20, 13)]
+	var made := _hands(under)
+	var hands: Hands = made[0]
+	hands.stands_on = func(cell: Vector2i) -> Array:
+		return land.state.builds.keys().filter(func(one: int) -> bool: return Plot.area(land.state.builds[one]).has_point(cell))
+	var name: String = Things.BUILDS.sprinkler.name
+	# A whole step would ask the screen's camera, which isn't in a window here, so just what the note's made from.
+	t.ok(hands._tell_of_water().begins_with(name), "on it, it's the sprinkler: %s" % hands._tell_of_water())
+	under[0] = Vector2i(20, 12)
+	t.eq(hands._tell_of_water(), "", "beside it, it's not")
+	t.ok(hands._tell_of_soil() != "", "but the tomatoes: %s" % hands._tell_of_soil())
+	for part: Object in made:
+		part.free()
+	Session.state = was[0]
+	Session.me = was[1]
+	Session.world = was[2]
