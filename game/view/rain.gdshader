@@ -9,6 +9,44 @@ uniform float strength = 0.0;
 uniform float density = 1.0;
 uniform float flash = 0.0;
 
+// Indoors, none falls over the room I'm in, or it'd be raining inside. room has a white pixel for each of its tiles, and shut
+// is how far in I am, from 0 to 1. The camera's place, and how far its picture goes each way, say what's under each pixel.
+// PixelScreen sets these.
+uniform sampler2D room : filter_nearest, repeat_disable, hint_default_black;
+uniform float shut = 0.0;
+uniform vec3 eye;
+uniform vec3 across;
+uniform vec3 up;
+uniform vec3 ahead = vec3(0.0, -1.0, 0.0);
+// As high as the walls go, and how far they stand over the edge. The same as in cutaway.gdshaderinc.
+const float ROOM_HIGH = 1.95;
+const float ROOM_WALLS = 0.27;
+
+bool is_room(vec2 at) {
+	ivec2 cell = ivec2(floor(at));
+	return all(greaterThanEqual(cell, ivec2(0))) && all(lessThan(cell, textureSize(room, 0))) && texelFetch(room, cell, 0).r > 0.5;
+}
+
+bool is_by_room(vec2 at) {
+	return is_room(at + vec2(ROOM_WALLS)) || is_room(at - vec2(ROOM_WALLS)) || is_room(at + vec2(ROOM_WALLS, -ROOM_WALLS)) || is_room(at + vec2(-ROOM_WALLS, ROOM_WALLS));
+}
+
+// Whether the line from the camera through this pixel goes into the room, anywhere from the floor to the top of its walls.
+bool looks_in(vec2 uv) {
+	if (ahead.y > -0.001) {
+		return false;
+	}
+	vec3 from = eye + across * (uv.x * 2.0 - 1.0) + up * (1.0 - uv.y * 2.0);
+	for (int i = 0; i < 9; i++) {
+		float high = ROOM_HIGH * (float(i) + 0.5) / 9.0;
+		vec3 at = from + ahead * ((high - from.y) / ahead.y);
+		if (is_by_room(at.xz)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 const vec3 RAIN = vec3(0.75, 0.85, 0.92);
 const vec3 LIGHTNING = vec3(0.92, 0.95, 1.0);
 const float BRIGHTEST_FLASH = 0.45;
@@ -37,6 +75,9 @@ void fragment() {
 		alpha = 0.55;
 	}
 	float rain = alpha * strength;
+	if (rain > 0.0 && shut > 0.0 && looks_in(UV)) {
+		rain *= 1.0 - shut;
+	}
 	float lit = flash * BRIGHTEST_FLASH;
 	COLOR = rain > lit ? vec4(RAIN, rain) : vec4(LIGHTNING, lit);
 }

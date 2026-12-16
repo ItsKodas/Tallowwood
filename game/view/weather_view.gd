@@ -81,9 +81,10 @@ static func soaked(state: Dictionary) -> float:
 	return most
 
 
-# How bright the rain on the screen is. None's seen from indoors. Light rain is as bright, with fewer streaks: see rain_density.
-static func rain_shown(wet_by: float, _heavy_by: float, shut: float) -> float:
-	return wet_by * (1.0 - shut)
+# How bright the rain on the screen is. Light rain is as bright, with fewer streaks: see rain_density. From indoors it still
+# falls outside, and only the room I'm in is kept dry: see PixelScreen.keep_rain_out().
+static func rain_shown(wet_by: float, _heavy_by: float) -> float:
+	return wet_by
 
 
 # How many streaks fall, from 0 to 1.

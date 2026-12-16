@@ -232,7 +232,8 @@ func _process(delta: float) -> void:
 		_wishes.visible = _houses.shut < 1.0
 		screen.show_through(_houses.seen_through, _houses.gone)
 		_shut = smoothstep(0.0, 1.0, _houses.shut)
-		screen.rain(WeatherView.rain_shown(_weather.wet, _weather.heavy, _shut), WeatherView.rain_density(_weather.heavy))
+		screen.rain(WeatherView.rain_shown(_weather.wet, _weather.heavy), WeatherView.rain_density(_weather.heavy))
+		screen.keep_rain_out(_houses.inside_picture, _shut)
 		screen.lightning(WeatherView.flash_shown(_weather.flash, _weather.storm, _shut))
 		_hiding.step(delta, _in_the_open(folks.seen_spots()))
 		_sounds.ears = folks.spot if arrival == null else arrival.eye

@@ -12,6 +12,7 @@ one you've got.
 - Shelves and other tall things go see-through when they hide you, even with the top of your head showing over them.
 - Indoors, you can see everything outside again: nothing goes dark. The walls and windows between you and the room drop
   down low instead of going see-through. Serving windows still go see-through, and doors stay up.
+- Indoors, rain still falls outside where you can see it. Only the room you're in stays dry.
 - The host has a console: the key left of 1 opens and closes it. Tab fills in what you're typing. Type help for what it can
   do. weather clear, showers, rain or storm sets the weather for everyone until the next morning, and weather auto gives
   the day its own weather back.

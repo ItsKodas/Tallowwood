@@ -101,6 +101,7 @@ func look_at_spot(spot: Vector3) -> void:
 	_left_over = snapped.left_over
 	_camera.position = snapped.at + _camera.basis.z * CAMERA_AWAY
 	_walls_camera.position = _camera.position
+	_aim_rain()
 	var seen: Vector3 = _camera.basis.inverse() * snapped.at * _each_unit
 	var scrolled := Vector2(roundf(seen.x), roundf(seen.y))
 	for layer in [_rain.material, _finish.material]:
@@ -117,6 +118,13 @@ func show_through(walls: Node3D, gone: float) -> void:
 	_walls_picture.visible = gone > 0.0
 	_walls_picture.material.set_shader_parameter("gone", gone)
 	_walls.render_target_update_mode = SubViewport.UPDATE_ALWAYS if gone > 0.0 and not rests and not is_covered else SubViewport.UPDATE_DISABLED
+
+
+# Indoors, no rain falls over the room I'm in: room has a white pixel for each of its tiles, and shut is how far in I am, from
+# 0 to 1. It still falls everywhere else. See rain.gdshader.
+func keep_rain_out(room: Texture2D, shut: float) -> void:
+	_rain.material.set_shader_parameter("room", room)
+	_rain.material.set_shader_parameter("shut", shut)
 
 
 # amount is how much rain shows, from 0 to 1, and density how many streaks fall.
@@ -184,6 +192,16 @@ func _fit() -> void:
 	_finish.size = world.size
 	_rain.size = world.size
 	_rain.material.set_shader_parameter("pixels", Vector2(world.size))
+	_aim_rain()
+
+
+# Where the camera is, and how far its picture goes each way, so the rain can tell what's under each pixel of it.
+func _aim_rain() -> void:
+	var half := Vector2(_camera.size * world.size.x / maxf(world.size.y, 1.0), _camera.size) / 2.0
+	_rain.material.set_shader_parameter("eye", _camera.position)
+	_rain.material.set_shader_parameter("across", _camera.basis.x * half.x)
+	_rain.material.set_shader_parameter("up", _camera.basis.y * half.y)
+	_rain.material.set_shader_parameter("ahead", -_camera.basis.z)
 
 
 # The window stretches text and panels with its height, so real pixels are a fraction of a unit here.
