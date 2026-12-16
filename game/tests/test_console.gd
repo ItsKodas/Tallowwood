@@ -5,7 +5,7 @@ extends "res://tests/helper.gd"
 
 func test_tab_fills_in_names_and_what_follows(t) -> void:
 	t.eq(ConsoleCommands.completions("we"), ["weather"])
-	t.eq(ConsoleCommands.completions(""), ["help", "weather"])
+	t.eq(ConsoleCommands.completions(""), ["help", "weather", "time", "give"])
 	t.eq(ConsoleCommands.completions("weather "), ["weather clear", "weather showers", "weather rain", "weather storm", "weather auto"])
 	t.eq(ConsoleCommands.completions("Weather s"), ["weather showers", "weather storm"])
 	t.eq(ConsoleCommands.completions("weather storm "), [])
@@ -64,3 +64,59 @@ func test_old_or_broken_forced_weather_is_ignored(t) -> void:
 	for bad in [null, "storm", {"day": state.day, "what": "snow", "from": 6.0}, {"day": state.day - 1, "what": "storm", "from": 6.0}, {"what": "storm"}]:
 		state.forced_weather = bad
 		t.eq(Weather.now(state, state.hour), Weather.at(state.number, state.day, state.hour))
+
+
+func test_time_sets_the_clock_for_everyone(t) -> void:
+	start()
+	var copy: Dictionary = land.state.duplicate(true)
+	t.eq(ConsoleCommands.run(land, "time dusk"), ConsoleCommands.TIME_SET % Day.words(18.0))
+	t.eq(land.state.hour, 18.0)
+	ConsoleCommands.run(land, "time 9")
+	t.eq(land.state.hour, 9.0)
+	# After midnight the clock keeps counting until someone sleeps.
+	ConsoleCommands.run(land, "time 1")
+	t.eq(land.state.hour, 25.0)
+	ConsoleCommands.run(land, "time Midnight")
+	t.eq(land.state.hour, 24.0)
+	for change in land.take_changes():
+		Homestead.apply(copy, change)
+	t.eq(copy.hour, 24.0, "everyone's clock")
+	t.ok(ConsoleCommands.run(land, "time 3").begins_with("time what?"), "3 am is past when everyone's passed out")
+	t.ok(ConsoleCommands.run(land, "time").begins_with("time what?"))
+	t.eq(land.state.hour, 24.0)
+
+
+func test_give_puts_things_in_my_bag(t) -> void:
+	start()
+	t.eq(ConsoleCommands.run(land, "give planks 5", SAM), ConsoleCommands.GAVE % Things.some("planks", 5))
+	t.eq(Carry.count(land.state.people[SAM], "planks"), 5)
+	# No number is a stack.
+	ConsoleCommands.run(land, "give stone", SAM)
+	t.eq(Carry.count(land.state.people[SAM], "stone"), Bag.stack_of("stone"))
+	ConsoleCommands.run(land, "give hoe", SAM)
+	t.eq(Carry.count(land.state.people[SAM], "hoe"), 1, "tools come one at a time")
+	t.eq(ConsoleCommands.completions("give pla"), ["give planks"])
+	t.ok(ConsoleCommands.run(land, "give planks lots", SAM).begins_with("give planks needs a number"))
+	t.ok(ConsoleCommands.run(land, "give planks 0", SAM).begins_with("give planks needs a number"))
+	t.ok(ConsoleCommands.run(land, "give gold", SAM).begins_with("give what?"))
+	t.eq(ConsoleCommands.run(land, "give planks 5", "Nobody"), ConsoleCommands.NOBODY)
+
+
+func test_give_says_what_did_not_fit(t) -> void:
+	start()
+	var said := ConsoleCommands.run(land, "give stone 999", SAM)
+	var got := Carry.count(land.state.people[SAM], "stone")
+	t.ok(got > 0 and got < 999, "some fit")
+	t.eq(said, ConsoleCommands.GAVE_SOME % [Things.some("stone", got), 999 - got])
+	t.eq(ConsoleCommands.run(land, "give planks 1", SAM), ConsoleCommands.NO_ROOM)
+	t.eq(Carry.count(land.state.people[SAM], "planks"), 0)
+
+
+func test_help_lists_them_all(t) -> void:
+	start()
+	var help := ConsoleCommands.run(land, "help")
+	var lines := help.split("\n")
+	t.eq(lines.size(), ConsoleCommands.LIST.size())
+	for i in lines.size():
+		t.ok(lines[i].begins_with(ConsoleCommands.LIST.keys()[i]), lines[i])
+	t.ok(help.contains("give <thing> <how many>"))

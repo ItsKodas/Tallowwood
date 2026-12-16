@@ -129,7 +129,7 @@ func _submit() -> void:
 	if not Session.is_host():
 		close()
 		return
-	for reply in ConsoleCommands.run(Session.world, line).split("\n", false):
+	for reply in ConsoleCommands.run(Session.world, line, Session.me).split("\n", false):
 		_add(reply, Brush.LIGHT)
 
 
