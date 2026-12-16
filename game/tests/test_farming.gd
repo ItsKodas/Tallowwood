@@ -62,6 +62,32 @@ func test_strawberries_come_again(t):
 
 
 # Seeds have to be worth buying, but never a way to make money without growing anything.
+# How it looked before the stage went by days left, for a crop that's never had to wait.
+func _stage_by_days_in(soil: Dictionary, day: int) -> int:
+	if Garden.is_ripe(soil, day):
+		return Garden.STAGES - 1
+	return 0 if day <= soil.planted else 1 if (day - soil.from) * 2 <= soil.ready - soil.from else 2
+
+
+func test_a_crop_that_waited_looks_no_further_on(t):
+	for what: String in Things.CROPS:
+		var soil := Garden.plant(what, 5)
+		var days: int = Things.CROPS[what].days
+		for day in range(4, 5 + days + 2):
+			t.eq(Garden.stage(soil, day), _stage_by_days_in(soil, day), "%s on day %d looks as it did" % [what, day])
+	# Three dry days for one, and the other planted three days later, so both have the same days left.
+	var waited := Garden.plant("pineapples", 5)
+	waited.ready += 3
+	var fresh := Garden.plant("pineapples", 8)
+	t.eq(waited.ready, fresh.ready)
+	for day in range(9, fresh.ready + 1):
+		t.eq(Garden.stage(waited, day), Garden.stage(fresh, day), "day %d" % day)
+	t.eq(Garden.stage(waited, 12), 1, "still in leaf, with 4 of its 8 days left")
+	# A strawberry that's been picked keeps its leaves until it's ripe again.
+	var berries := Garden.picked(Garden.plant("strawberries", 1), 5)
+	t.eq([Garden.stage(berries, 5), Garden.stage(berries, 6), Garden.stage(berries, 7)], [2, 2, Garden.STAGES - 1])
+
+
 func test_what_they_earn(t):
 	for what in Things.CROPS:
 		var crop: Dictionary = Things.CROPS[what]
@@ -170,5 +196,8 @@ func test_dead_soil_does_nothing(t):
 	land.state.soil[HERE] = soil
 	for item in ["radish_seeds", "hoe", "pickaxe", ""]:
 		t.eq(Farming.job(land.state, HERE, item), "", "nothing with %s" % item)
+	for item in ["radish_seeds", "hoe"]:
+		t.eq(tend(slot_of(item)), Farming.DEAD, "%s is told how to clear it" % item)
+	t.ok(Farming.DEAD.contains(Farming.CLEAR_DEAD) and Hands.DIG_IT_UP.contains("get your hammer out and press X"), "in the same words as digging up")
 	t.eq(land.request(SAM, "clear_soil", {"cell": HERE}), "", "cleared")
 	t.eq([land.state.soil[HERE], bar_count(SAM, "radish_seeds")], [Garden.BARE, 1], "bare, and no seeds back")

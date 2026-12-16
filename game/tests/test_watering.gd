@@ -398,6 +398,8 @@ func test_water_a_row(t) -> void:
 	var all := land.take_changes()
 	t.eq(all.filter(func(one: Dictionary) -> bool: return one.do == "garden").size(), 1, "one garden change")
 	t.eq(all.filter(func(one: Dictionary) -> bool: return one.do == "person").size(), 1, "and one for Sam")
+	var news := all.filter(func(one: Dictionary) -> bool: return one.do == "watered")
+	t.eq(news, [{"do": "watered", "by": SAM, "cells": cells.slice(0, Water.CAN_HOLDS)}], "and one bit of news, with the tiles watered")
 	t.eq(land.request(SAM, "water_row", {"slot": slot, "cells": cells}), Watering.CAN_EMPTY)
 
 
@@ -414,7 +416,10 @@ func test_a_row_skips_what_it_cant_reach(t) -> void:
 		crop(cell)
 	land.state.soil[wet].watered = land.state.day
 	var cells := [near, near, wet, far, Vector2i(5, 5), last]
+	land.take_changes()
 	t.eq(land.request(SAM, "water_row", {"slot": slot, "cells": cells}), "")
+	var news := land.take_changes().filter(func(one: Dictionary) -> bool: return one.do == "watered")
+	t.eq(news.map(func(one: Dictionary) -> Array: return one.cells), [[near, last]], "the news has only the tiles watered")
 	var day: int = land.state.day
 	t.eq([land.state.soil[near].watered, land.state.soil[far].watered, land.state.soil[last].watered], [day, day - 1, day])
 	t.eq(water_on(SAM), 1, "one each, and the same tile only once")
@@ -434,8 +439,10 @@ func test_pond_and_pour(t) -> void:
 	land.stand(SAM, Vector2(22.5, 4.5))
 	give(SAM, {CAN: 1})
 	var pond := put("pond", Vector2i(23, 6))
+	land.take_changes()
 	t.eq(fill(SAM, pond), "")
 	t.eq(water_on(SAM), 10)
+	t.eq(land.take_changes().filter(func(one: Dictionary) -> bool: return one.do == "poured"), [{"do": "poured", "by": SAM, "id": pond}], "friends hear it")
 	t.eq(fill(SAM, pond), Watering.CAN_FULL)
 	land.set_person(SAM, {"water": 3})
 	t.eq(fill(SAM, pond), "", "a pond never runs dry")
@@ -443,8 +450,10 @@ func test_pond_and_pour(t) -> void:
 	t.eq(pour(SAM, pond), Homestead.NONSENSE, "nothing goes into a pond")
 	var tank_id := tank(Vector2i(20, 6), 0)
 	t.eq(fill(SAM, tank_id), Watering.CAN_FULL)
+	land.take_changes()
 	t.eq(pour(SAM, tank_id), "")
 	t.eq([water_of(tank_id), water_on(SAM)], [10, 0])
+	t.eq(land.take_changes().filter(func(one: Dictionary) -> bool: return one.do == "poured"), [{"do": "poured", "by": SAM, "id": tank_id}], "pouring too")
 	t.eq(pour(SAM, tank_id), Watering.CAN_EMPTY)
 	land.set_build(tank_id, {"water": 0})
 	t.eq(fill(SAM, tank_id), Watering.TANK_EMPTY)
@@ -454,8 +463,10 @@ func test_pond_and_pour(t) -> void:
 	land.set_build(tank_id, {"water": 98})
 	t.eq(pour(SAM, tank_id), "", "as much as fits")
 	t.eq([water_of(tank_id), water_on(SAM)], [100, 2])
+	land.take_changes()
 	t.eq(pour(SAM, tank_id), Homestead.FULL)
 	t.eq(water_on(SAM), 2)
+	t.ok(land.take_changes().is_empty(), "and nothing when nothing's poured")
 	var unfinished := tank(Vector2i(25, 3), 50, {"left": 2})
 	t.eq(fill(SAM, unfinished), Homestead.FINISH_IT)
 	t.eq(pour(SAM, unfinished), Homestead.FINISH_IT)
@@ -481,13 +492,16 @@ func test_tanks_start_empty(t) -> void:
 		land.request(SAM, "hammer", {"id": id})
 	var built: Dictionary = land.state.builds[id]
 	t.eq([built.left, built.water, built.done_day, built.done_hour], [0, 0, land.state.day, 13.5])
-	var bar: Array = land.state.people[SAM].bar.duplicate(true)
-	var pack: Array = land.state.people[SAM].pack.duplicate(true)
+	var had := {}
+	for item: String in Things.BUILDS.tank.cost:
+		had[item] = bar_count(SAM, item) + pack_count(SAM, item)
 	land.take_changes()
 	t.eq(land.request(SAM, "take_down", {"id": starter()}), "")
-	t.ok(land.state.people[SAM].bar == bar and land.state.people[SAM].pack == pack, "the starter tank gives nothing back")
+	for item: String in Things.BUILDS.tank.cost:
+		var cost: int = Things.BUILDS.tank.cost[item]
+		t.eq(bar_count(SAM, item) + pack_count(SAM, item), had[item] + cost, "the starter tank gives back its %s" % item)
 	var removed := land.take_changes().filter(func(one: Dictionary) -> bool: return one.do == "removed")
-	t.eq(removed[0].gives, {})
+	t.eq(removed[0].gives, Things.BUILDS.tank.cost, "like any other tank")
 	land.stand(SAM, BESIDE_TANK)
 	var again := build(SAM, "tank", Water.STARTER_CELL)
 	t.ok(again > 0, "built again")

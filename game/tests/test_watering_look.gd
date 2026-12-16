@@ -231,12 +231,127 @@ func test_pointing_beside_a_sprinkler_tells_of_the_crop(t):
 		return land.state.builds.keys().filter(func(one: int) -> bool: return Plot.area(land.state.builds[one]).has_point(cell))
 	var name: String = Things.BUILDS.sprinkler.name
 	# A whole step would ask the screen's camera, which isn't in a window here, so just what the note's made from.
-	t.ok(hands._tell_of_water().begins_with(name), "on it, it's the sprinkler: %s" % hands._tell_of_water())
+	var told := hands._tell_of_water(hands._water_build_at_pointer())
+	t.ok(told.begins_with(name), "on it, it's the sprinkler: %s" % told)
 	under[0] = Vector2i(20, 12)
-	t.eq(hands._tell_of_water(), "", "beside it, it's not")
+	t.eq(hands._tell_of_water(hands._water_build_at_pointer()), "", "beside it, it's not")
 	t.ok(hands._tell_of_soil() != "", "but the tomatoes: %s" % hands._tell_of_soil())
 	for part: Object in made:
 		part.free()
 	Session.state = was[0]
 	Session.me = was[1]
 	Session.world = was[2]
+
+
+# Session as the scene has it, for Sam on this land, and how to put it back.
+func _as_sam() -> Array:
+	var was := [Session.state, Session.me, Session.world]
+	Session.state = land.state
+	Session.me = SAM
+	Session.world = land
+	return was
+
+
+func _put_back(was: Array, made: Array) -> void:
+	for part: Object in made:
+		part.free()
+	Session.state = was[0]
+	Session.me = was[1]
+	Session.world = was[2]
+
+
+func _shown(hands: Hands) -> Array:
+	return hands._sprinkle_marks.filter(func(one: MeshInstance3D) -> bool: return one.visible)
+
+
+func test_a_sprinkler_shows_where_it_waters(t):
+	_garden()
+	var tank_id := build(SAM, "tank", Vector2i(16, 9))
+	var id := build(SAM, "sprinkler", Vector2i(20, 13))
+	t.ok(tank_id != 0 and id != 0, "a tank, and a sprinkler in reach of it")
+	var was := _as_sam()
+	var under := [Vector2i(20, 13)]
+	var made := _hands(under)
+	var hands: Hands = made[0]
+	hands.stands_on = func(cell: Vector2i) -> Array:
+		return land.state.builds.keys().filter(func(one: int) -> bool: return Plot.area(land.state.builds[one]).has_point(cell))
+	t.eq(hands._mark_sprinkles(land.state.builds[id]), [tank_id], "its tank")
+	var shown := _shown(hands)
+	t.eq(shown.size(), Water.SPRINKLES.size() + 1, "its 12 tiles and the tank")
+	var spots := shown.map(func(one: MeshInstance3D) -> Vector2: return Vector2(one.position.x, one.position.z))
+	for offset in Water.SPRINKLES:
+		t.ok(Vector2(Vector2i(20, 13) + offset) + Vector2(0.5, 0.5) in spots, "the tile at %s" % offset)
+	t.ok(Plot.middle_of(land.state.builds[tank_id]) in spots, "and round the tank")
+	# Pointing at it shows the same. A whole step would ask the screen's camera, which isn't in a window here.
+	for one in hands._sprinkle_marks:
+		one.visible = false
+	t.ok(hands._show_water_at_pointer().begins_with(Things.BUILDS.sprinkler.name), "pointing at it")
+	t.eq(_shown(hands).size(), Water.SPRINKLES.size() + 1, "marks it all")
+	for one in hands._sprinkle_marks:
+		one.visible = false
+	under[0] = Vector2i(16, 9)
+	t.ok(hands._show_water_at_pointer().begins_with(Things.BUILDS.tank.name), "pointing at the tank")
+	t.eq(_shown(hands), [], "marks none of it")
+	_put_back(was, made)
+
+
+func test_placing_a_sprinkler_says_if_no_tank_is_near(t):
+	_garden()
+	var was := _as_sam()
+	var under := [Vector2i(40, 30)]
+	var made := _hands(under)
+	var hands: Hands = made[0]
+	hands.start_placing("sprinkler")
+	hands.step(0.1, Vector2.ZERO, true)
+	t.ok(Water.NO_TANK in hands.note, "no tank: %s" % hands.note)
+	t.eq(_shown(hands).size(), Water.SPRINKLES.size(), "but its tiles are shown")
+	var tank_id := build(SAM, "tank", Vector2i(16, 9))
+	t.ok(tank_id != 0, "a tank")
+	under[0] = Vector2i(20, 13)
+	hands.step(0.1, Vector2.ZERO, true)
+	t.ok(not Water.NO_TANK in hands.note, "in reach of one: %s" % hands.note)
+	t.eq(_shown(hands).size(), Water.SPRINKLES.size() + 1, "and the tank's marked")
+	under[0] = Vector2i(40, 30)
+	hands.step(0.1, Vector2.ZERO, true)
+	t.eq(_shown(hands).size(), Water.SPRINKLES.size(), "and not once it's out of reach")
+	_put_back(was, made)
+
+
+func test_a_dead_crop_says_how_to_clear_it(t):
+	_garden()
+	var cell := Vector2i(18, 12)
+	land.state.soil[cell].dead = true
+	var was := _as_sam()
+	var made := _hands([cell])
+	var hands: Hands = made[0]
+	var folks: Folks = made[1]
+	var heard := []
+	hands.said.connect(func(text: String) -> void: heard.append(text))
+	t.eq(hands._tell_of_crop(), "Dead tomatoes\n" + Farming.CLEAR_DEAD, "pointing at it")
+	for item: String in [Things.HOE, "tomato_seeds", Things.WATERING_CAN, Things.PICKAXE]:
+		heard.clear()
+		hands._quiet_for.clear()
+		folks.held = item
+		hands._explain_soil()
+		t.eq(heard, [Farming.DEAD], "clicking with %s" % item)
+	_put_back(was, made)
+
+
+func test_right_click_on_a_pond_fills_the_can(t):
+	_garden(2)
+	var pond := build(SAM, "pond", Vector2i(19, 14))
+	t.ok(pond != 0, "a pond beside Sam")
+	var was := _as_sam()
+	var asked := []
+	var hear := func(action: String, why: String) -> void: asked.append([action, why])
+	Session.answered.connect(hear)
+	var made := _hands([Vector2i(19, 14)])
+	var hands: Hands = made[0]
+	hands.step(0.1, Vector2.ZERO, true)
+	t.eq(made[1].held, Things.WATERING_CAN, "the can's in hand")
+	hands.put_in_at_pointer()
+	t.eq(asked, [["fill", ""]], "it fills")
+	t.eq(land.state.people[SAM].water, Water.CAN_HOLDS, "to the top")
+	t.eq(Bag.count(land.state.people[SAM].bar, Things.WATERING_CAN), 1, "and the can's still in hand")
+	Session.answered.disconnect(hear)
+	_put_back(was, made)

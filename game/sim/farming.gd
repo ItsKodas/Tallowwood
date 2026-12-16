@@ -6,6 +6,9 @@ extends RefCounted
 const GROWING := "Something's growing there."
 const NO_HOE_HERE := "That's no good for digging."
 const NOTHING_TO_PICK := "It isn't ready to pick yet."
+# How a dead crop's cleared, as the hammer's take-down does it.
+const CLEAR_DEAD := "To clear it, get your hammer out and press X"
+const DEAD := "It's dead. " + CLEAR_DEAD + "."
 
 # The ones a tool does, instead of a hand.
 const DIGS := ["till", "untill"]
@@ -69,6 +72,8 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 	var does := job(land.state, cell, item)
 	if meant != "" and does != meant:
 		return TOO_LATE
+	if does == "" and Garden.is_dead(land.state.soil.get(cell, {})):
+		return DEAD
 	if does == "" and item == Things.WATERING_CAN:
 		return Watering.NOTHING_TO_WATER
 	if does == "":

@@ -101,7 +101,8 @@ static func fill_in(person: Dictionary) -> void:
 	person.water = clampi(water, 0, Water.CAN_HOLDS) if water is int else 0
 
 
-# The can in their hand, from a tank or a pond. A tank gives what it has, and a pond never runs dry.
+# The can in their hand, from a tank or a pond. A tank gives what it has, and a pond never runs dry. Filling and pouring both
+# send poured, which is only news, so anyone near hears the water.
 func fill(name: String, id: int, slot: int) -> String:
 	var land := _home()
 	if not _is_can(name, slot):
@@ -121,6 +122,7 @@ func fill(name: String, id: int, slot: int) -> String:
 		gets = mini(gets, level)
 		land.set_build(id, {"water": level - gets})
 	land.set_person(name, {"water": has + gets})
+	land.change({"do": "poured", "by": name, "id": id})
 	return ""
 
 
@@ -141,6 +143,7 @@ func pour(name: String, id: int, slot: int) -> String:
 		return Homestead.FULL
 	land.set_build(id, {"water": level + goes})
 	land.set_person(name, {"water": has - goes})
+	land.change({"do": "poured", "by": name, "id": id})
 	return ""
 
 
@@ -169,6 +172,8 @@ func water_row(name: String, slot: int, cells: Array) -> String:
 		return CAN_EMPTY if has <= 0 else NOTHING_TO_WATER
 	land.change({"do": "garden", "soil": soils, "tanks": {}})
 	land.set_person(name, {"water": has})
+	# Only news, so everyone sees and hears it done.
+	land.change({"do": "watered", "by": name, "cells": soils.keys()})
 	return ""
 
 

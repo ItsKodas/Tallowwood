@@ -162,6 +162,10 @@ var _mark := MeshInstance3D.new()
 var _far_mark := MeshInstance3D.new()
 # Drawn around the plant or rock I'd hit.
 var _edge := MeshInstance3D.new()
+# Round the tiles a sprinkler waters and the tanks it draws from, while I'm placing one or pointing at it. Made as they're
+# needed, and kept.
+var _sprinkle_marks: Array[MeshInstance3D] = []
+var _tank_paint := StandardMaterial3D.new()
 # The sides it can be used from.
 var _sides := SideMarks.new()
 var _ghost_paint := ShaderMaterial.new()
@@ -188,6 +192,8 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	far_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	far_paint.albedo_color = MARK_FAR
 	_far_mark.material_override = far_paint
+	_tank_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_tank_paint.albedo_color = MARK
 	_ghost.material_override = _ghost_paint
 	_edge.material_override = Blocks.picked()
 	for part in [_ghost, _mark, _far_mark, _edge]:
@@ -565,6 +571,8 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	_mark.visible = false
 	_far_mark.visible = false
 	_edge.visible = false
+	for one in _sprinkle_marks:
+		one.visible = false
 	note = ""
 	cursor = Cursors.ARROW
 	if not is_free or _folks.is_asleep():
@@ -671,7 +679,7 @@ func _step_working(seconds: float) -> void:
 		_tell_of_piece()
 	else:
 		_mark_pointed_at()
-		var about := _tell_of_water()
+		var about := _show_water_at_pointer()
 		note = about if about != "" else _tell_of_soil()
 	if door == null:
 		cursor = _cursor_for(movable, tool)
@@ -1134,9 +1142,9 @@ func put_in_at_pointer() -> void:
 	if is_on_map:
 		walk_over()
 		return
-	# With the can in my hand, it goes into a tank.
+	# With the can in my hand, it goes into a tank, or fills up at a pond.
 	var is_pouring := _folks.held == Things.WATERING_CAN
-	var id := _build_at_pointer(func(build): return (build.has("slots") or is_pouring and build.what == "tank") and build.left <= 0)
+	var id := _build_at_pointer(func(build): return (build.has("slots") or is_pouring and build.what in ["tank", "pond"]) and build.left <= 0)
 	if id == 0 or _is_full_for(Session.state.builds[id]):
 		_put_down()
 		return
@@ -1149,6 +1157,8 @@ func put_in_at_pointer() -> void:
 		_point_out_sides(Session.state.builds[id], why)
 	elif has_hammer_out or Session.my_bar()[slot] == null:
 		_say(Homestead.NOTHING_TO_STORE)
+	elif Session.state.builds[id].what == "pond":
+		Session.ask("fill", {"id": id, "slot": slot})
 	elif Session.state.builds[id].what == "tank":
 		Session.ask("pour", {"id": id, "slot": slot})
 	else:
@@ -1205,6 +1215,8 @@ func _explain_soil() -> void:
 		return
 	if _why_not_touch({"what": "pile", "cell": cell, "turn": 0}) != "":
 		_say(CLOSER)
+	elif Garden.is_dead(soil):
+		_say(Farming.DEAD)
 	elif is_can:
 		_say(Watering.NOTHING_TO_WATER)
 	elif _folks.held == Things.PICKAXE:
@@ -1219,9 +1231,16 @@ func _explain_soil() -> void:
 			_say(why)
 
 
-# How full the tank under the pointer is, or whether the sprinkler there will work, or "".
-func _tell_of_water() -> String:
+# How a tank or sprinkler under the pointer is, or "". A sprinkler's tiles and tanks are marked too.
+func _show_water_at_pointer() -> String:
 	var id := _water_build_at_pointer()
+	if id != 0 and Session.state.builds[id].what == "sprinkler":
+		_mark_sprinkles(Session.state.builds[id])
+	return _tell_of_water(id)
+
+
+# How full the tank is, or whether the sprinkler will work, or "" for 0. id is from _water_build_at_pointer.
+func _tell_of_water(id: int) -> String:
 	if id == 0:
 		return ""
 	var build: Dictionary = Session.state.builds[id]
@@ -1267,7 +1286,7 @@ func _tell_of_crop() -> String:
 		return "Click to plant" if target.get("soil") == cell and Garden.crop_of(_folks.held) != "" else ""
 	var crop: String = Things.ITEMS[soil.what].name
 	if Garden.is_dead(soil):
-		return "Dead %s\nClear it to plant again" % crop.to_lower()
+		return "Dead %s\n%s" % [crop.to_lower(), Farming.CLEAR_DEAD]
 	var days := Garden.days_left(soil, state.day)
 	var when := "Ready to pick" if days == 0 else "Ready tomorrow" if days == 1 else "Ready in %d days" % days
 	if Garden.is_growing(soil, state.day):
@@ -1414,6 +1433,37 @@ func _put_mark_on(build: Dictionary, color: Color) -> void:
 		_mark.rotation.y = -Plot.angle_of(build)
 
 
+# Corners on each tile a sprinkler there would water, pale, and round each finished tank it could draw from. Gives those tanks'
+# ids, nearest first.
+func _mark_sprinkles(sprinkler: Dictionary) -> Array:
+	var tanks: Array = Water.tanks_for(Session.state, sprinkler)
+	var from: Vector2i = sprinkler.cell
+	var marks: Array = []
+	for offset in Water.SPRINKLES:
+		if Plot.is_land(from + offset):
+			marks.append([Rect2i(from + offset, Vector2i.ONE), _far_mark.material_override])
+	for id: int in tanks:
+		marks.append([Plot.area(Session.state.builds[id]), _tank_paint])
+	while _sprinkle_marks.size() < marks.size():
+		var one := MeshInstance3D.new()
+		one.mesh = _mark.mesh
+		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		one.visible = false
+		add_child(one)
+		_sprinkle_marks.append(one)
+	for i in marks.size():
+		var rect: Rect2i = marks[i][0]
+		var paint: Material = marks[i][1]
+		var middle := Plot.middle(rect)
+		var one := _sprinkle_marks[i]
+		one.visible = true
+		# A hair lower than the mark on what I'm pointing at, so that one shows where they meet.
+		one.transform = Transform3D(Basis.from_scale(Vector3(rect.size.x, 1.0, rect.size.y)), Vector3(middle.x, -0.005, middle.y))
+		if one.material_override != paint:
+			one.material_override = paint
+	return tanks
+
+
 func _put_mark(rect: Rect2i, color: Color) -> void:
 	var middle := Plot.middle(rect)
 	_mark.visible = true
@@ -1433,6 +1483,8 @@ func _step_placing() -> void:
 		_why = ""
 		note = "Plan it for later"
 	_show_ghost(is_plan)
+	if what == "sprinkler" and _mark_sprinkles(_to).is_empty():
+		note = "\n".join([note, Water.NO_TANK].filter(func(words: String) -> bool: return words != ""))
 	if _was_pressed or _is_pressed and keeps_placing() and _cell != _last_placed:
 		if _why == "":
 			_last_placed = _cell

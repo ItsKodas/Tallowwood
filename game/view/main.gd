@@ -446,6 +446,9 @@ func _on_changed(change: Dictionary) -> void:
 				folks.reach_for(change.by)
 			if change.by == Session.me:
 				_float_goods(change.gives, Vector2(change.cell) + Vector2.ONE * 0.5)
+		# A row watered, or a can filled or poured out. The ground and the tank have their own changes.
+		"watered", "poured":
+			folks.reach_for(change.by)
 		"ordered":
 			var business: Dictionary = Pages.BUSINESSES[change.from]
 			if change.by != Session.me:

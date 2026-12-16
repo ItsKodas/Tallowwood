@@ -1000,8 +1000,8 @@ static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: A
 	return why
 
 
-# Everything it cost comes back (or the one thing it is, for a radio), and whatever was being made on it. Nothing comes back
-# for what came with the land.
+# Everything it cost comes back (or the one thing it is, for a radio), and whatever was being made on it. The tank that came
+# with the land gives back what one costs too.
 func _take_down(name: String, id: int) -> String:
 	if not state.builds.has(id):
 		return GONE
@@ -1018,7 +1018,7 @@ func _take_down(name: String, id: int) -> String:
 	if used != "":
 		return used
 	var kind: Dictionary = Things.BUILDS[build.what]
-	var cost: Dictionary = {} if build.get("is_gift", false) else {kind.item: 1} if kind.has("item") else kind.cost.duplicate()
+	var cost: Dictionary = {kind.item: 1} if kind.has("item") else kind.cost.duplicate()
 	var inside := making.inside(id)
 	for item in inside:
 		cost[item] = cost.get(item, 0) + inside[item]

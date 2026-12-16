@@ -213,7 +213,7 @@ const BUILDS := {
 		"about": "One car, ute or delivery truck. Goes beside the road."},
 	"long_bay": {"name": "Long bay", "in": "Parking", "cost": {"gravel": 12}, "hits": 0, "size": Vector2i(2, 12), "is_solid": false,
 		"about": "Room for a caravan or a semi. Goes beside the road."},
-	# Watering. See Water. A tank that's is_gift came with the land, so taking it down gives nothing back.
+	# Watering. See Water. A tank that's is_gift came with the land. Taking it down gives back what one costs, like any other.
 	"tank": {"name": "Rainwater tank", "in": "Garden", "cost": {"planks": 10, "bricks": 4}, "hits": 5, "size": Vector2i(2, 2),
 		"about": "Holds water for 100 tiles. Rain fills it. Fill a watering can here."},
 	"sprinkler": {"name": "Sprinkler", "in": "Garden", "cost": {"planks": 2, "stone": 2}, "hits": 2, "size": Vector2i(1, 1), "is_solid": false,

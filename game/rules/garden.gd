@@ -65,13 +65,18 @@ static func days_left(soil: Dictionary, day: int) -> int:
 	return maxi(soil.ready - day, 0)
 
 
+# How far on it looks. That goes by how many days it has left, not how long it's been in, so a crop that's waited for water
+# looks no further on than it is.
 static func stage(soil: Dictionary, day: int) -> int:
 	if is_ripe(soil, day):
 		return STAGES - 1
 	# What's been picked already has its leaves.
 	if soil.from > soil.planted:
 		return 2
-	return 0 if day <= soil.planted else 1 if (day - soil.from) * 2 <= soil.ready - soil.from else 2
+	if day <= soil.planted:
+		return 0
+	var grows: int = Things.CROPS[soil.what].days
+	return 1 if days_left(soil, day) * 2 >= grows else 2
 
 
 static func plant(what: String, day: int, by := "") -> Dictionary:
