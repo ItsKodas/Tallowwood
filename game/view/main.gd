@@ -1083,7 +1083,10 @@ func _what_now() -> Array:
 		if build.what == "wireless":
 			return [{"key": "F"}, {"words": "Tune the radio"}]
 		if build.what == "tank" and _has_can():
-			return [{"words": "Click to fill the can"}, {"key": "F"}, {"words": "Pour it in"}]
+			# Only tank water goes back in, so there's nothing to pour with only pond water in the can.
+			var me: Dictionary = Session.state.people.get(Session.me, {})
+			var can_pour: bool = int(me.get("water", 0)) > int(me.get("pond", 0))
+			return [{"words": "Click to fill the can"}, {"key": "F"}, {"words": "Pour it in"}] if can_pour else [{"words": "Click to fill the can"}]
 		if build.what == "tank":
 			return [{"words": "%d of %d. Fill a watering can here" % [build.get("water", 0), Water.TANK_HOLDS]}]
 		if build.what == "pond":
