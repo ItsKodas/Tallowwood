@@ -3,7 +3,24 @@
 Every release of Dusk One, newest first. Everyone playing together needs the same version, and the title screen says which
 one you've got.
 
-## 0.3.0 (not out yet)
+## 0.3.1 (not out yet)
+
+- On the game's own music, skip back and forth through the songs on a radio with < and >. Everyone near it hears the
+  song you picked.
+- Radios sound rougher up close, like a little radio in a box. They're easier to place by ear, and much more muffled
+  and echoey far off.
+- Shelves and other tall things go see-through when they hide you, even with the top of your head showing over them.
+- The host has a console: the key left of 1 opens and closes it. Tab fills in what you're typing. Type help for what it can
+  do. weather clear, showers, rain or storm sets the weather for everyone until the next morning, and weather auto gives
+  the day its own weather back.
+- A service bell, in the build menu's Kitchen tab, for 2 planks. Put it on the ground, a table, a crate or a window ledge
+  and it works like a counter: customers queue at its front and you serve from behind it. In a window it faces out, so the
+  queue's outside. It rings when someone's waiting.
+- Big boxy 4WD wagons on the highway, with a spare wheel on the back and a roof rack. About a third of the cars are one.
+- Wheels turn as vehicles roll, and hubs differ from one to the next.
+- Birds at the birdbath chatter more softly and less often, and keep out of the rain. The barbecue sizzles more gently.
+
+## 0.3.0 (16 December 2026)
 
 - A backpack. What doesn't fit in your hotbar goes in it, so chopping, picking and taking from storage keep going.
   Crafting and building use what's in it too, and "Put everything in" empties it into storage. Everyone starts with a
@@ -173,13 +190,8 @@ one you've got.
   goes where the table goes, and taking the table or window down gives you the radio back.
 - A radio's panel looks like the radio. Twist the tuning and volume knobs, or click a station.
 - The louder a radio's turned up, the further it carries, right across the land at full volume. Far off it sounds muffled
-  and echoey, and up close it sounds like a little radio in a box.
+  and echoey.
 - You can hear which side a radio's on.
-- On the game's own music, skip back and forth through the songs with < and >. Everyone near the radio hears the song you
-  picked.
-- A service bell, in the build menu's Kitchen tab, for 2 planks. Put it on the ground, a table, a crate or a window ledge
-  and it works like a counter: customers queue at its front and you serve from behind it. In a window it faces out, so the
-  queue's outside. It rings when someone's waiting.
 - Parking, in the build menu. Lay parking bays and long bays beside the road, and drivers take the smallest free bay that's
   for them, nearest what they came for, instead of stopping wherever. Customers leave the bays beside a delivery bay free. Long bays keep room for caravans and semis.
 - Click a bay to choose who parks there: anyone, big rigs (long bays only), deliveries or nobody. Delivery trucks use a
@@ -202,7 +214,7 @@ one you've got.
   Esc or Z again stops on the way. If someone gets in first, you go on to the next free one.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.
 
-## 0.2.0 (not out yet)
+## 0.2.0 (came out with 0.3.0)
 
 - Paths join up with each other, and with the gravel beside the highway.
 - At a sign, choose how many of each thing to keep. Drivers never take those.
