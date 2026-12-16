@@ -9,7 +9,7 @@ const FILE := "res://dist/GODOT-LICENSE.txt"
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(FILE.get_base_dir())
 	var out := FileAccess.open(FILE, FileAccess.WRITE)
-	out.store_string("Dusk One is made with the Godot Engine, which comes with this license:\n\n%s\n\nGodot includes work by others:\n" % Engine.get_license_text())
+	out.store_string("Tallowwood is made with the Godot Engine, which comes with this license:\n\n%s\n\nGodot includes work by others:\n" % Engine.get_license_text())
 	for part in Engine.get_copyright_info():
 		out.store_string("\n%s\n" % part.name)
 		for piece in part.parts:
@@ -17,6 +17,6 @@ func _init() -> void:
 	var licenses := Engine.get_license_info()
 	for name in licenses:
 		out.store_string("\n----- %s -----\n\n%s\n" % [name, licenses[name]])
-	out.store_string("\n----- Dusk One also includes -----\n\nThe radio's AAC decoder is under the Mozilla Public License 2.0. It is ported from the AAC decoder in Symphonia, by The Project Symphonia Developers, with code first written for NihAV by Kostya Shishkov. Its source is in the public Dusk One repo, in game/view/radio/. The license is at https://mozilla.org/MPL/2.0/\n")
+	out.store_string("\n----- Tallowwood also includes -----\n\nThe radio's AAC decoder is under the Mozilla Public License 2.0. It is ported from the AAC decoder in Symphonia, by The Project Symphonia Developers, with code first written for NihAV by Kostya Shishkov. Its source is in the game's public repo, in game/view/radio/. The license is at https://mozilla.org/MPL/2.0/\n")
 	out.close()
 	quit()

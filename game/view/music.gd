@@ -29,7 +29,7 @@ const MENU := "menu"
 const SONGS := {
 	"day": {"title": "Open Road", "file": "res://music/day.ogg", "loop_offset": 116.540, "seasons": []},
 	CLOSED: {"title": "Last Orders", "file": "res://music/dusk-closed.ogg", "rest": 8.0, "seasons": []},
-	MENU: {"title": "Dusk One", "file": "res://music/menu.ogg", "loop_offset": 60.610, "seasons": []},
+	MENU: {"title": "Tallowwood", "file": "res://music/menu.ogg", "loop_offset": 60.610, "seasons": []},
 	NIGHT: {"title": "Night Shift", "file": "res://music/night.ogg", "loop_offset": 69.420, "seasons": []},
 	"first-light": {"title": "First Light", "file": "res://music/first-light.ogg", "loop_offset": 56.84, "seasons": []},
 	"sunny-dusty-roadside": {"title": "Red Dust", "file": "res://music/sunny-dusty-roadside.ogg", "loop_offset": 28.72, "seasons": []},

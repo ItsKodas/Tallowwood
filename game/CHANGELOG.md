@@ -1,10 +1,14 @@
 # Versions
 
-Every release of Dusk One, newest first. Everyone playing together needs the same version, and the title screen says which
-one you've got.
+Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
+version, and the title screen says which one you've got.
 
 ## 0.4.1 (not out yet)
 
+- The game is called Tallowwood now. It has new sunset letters on the title screen, a string of lights that come on
+  one by one while it loads, and a new icon: a gum tree against the sun going down. Your saves carry on as they were.
+  The program is called Tallowwood.exe now, so the first time you host, Windows may ask again to let it through the
+  firewall.
 - Q and E turn the view the other way round.
 
 ## 0.4.0 (16 December 2026)
@@ -265,5 +269,5 @@ The first release. It's an early look at the start of the game, so there's nothi
 3. If this is a fresh copy, get it ready: `godot --headless --path . --import`
 4. Run the tests: `godot --headless --path . -s tests/run.gd`
 5. Make the license file, and the `dist` folder: `godot --headless --path . -s tools/make_license.gd`
-6. Export it: `godot --headless --path . --export-release "Dusk One" "dist/Dusk One.exe"`
+6. Export it: `godot --headless --path . --export-release "Tallowwood" "dist/Tallowwood.exe"`
 7. Zip both from `dist`, and put the zip on a GitHub release tagged with the version, like `v0.1.0`.

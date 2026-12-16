@@ -1,14 +1,14 @@
-# Dusk One
+# Tallowwood
 
 A co-op Australian truck-stop game. You and your friends start with an axe, a pickaxe and a scythe on wild land beside a
 Queensland highway. Clear it, build on it, and sell to whoever pulls in.
 
-It's an early version, and Dusk One is only its name for now.
+It's an early version. Tallowwood is a gum tree that grows around the Glass House Mountains.
 
 ## Playing
 
 1. Download the zip from [Releases](../../releases) and unzip it.
-2. Open `Dusk One.exe`. It's for Windows. Windows may warn you because the game isn't signed. If you're happy to go on, press
+2. Open `Tallowwood.exe`. It's for Windows. Windows may warn you because the game isn't signed. If you're happy to go on, press
    More info, then Run anyway.
 
 **With friends:** one of you presses Co-op, then Host. Press Esc, then Invite friends, and send the join code. Everyone else
@@ -45,4 +45,4 @@ by The Project Symphonia Developers, with code first written for the NihAV proje
 Public License 2.0, at https://mozilla.org/MPL/2.0/. Its source is in this repo, in `view/radio/`.
 
 The radio plays Triple J, Double J, Triple J Unearthed, ABC Classic, ABC Classic 2, ABC Jazz and ABC Country, SBS Chill and
-SBS PopAsia, and 104.9 Sunshine FM, over the internet. Those streams belong to the stations, not to Dusk One.
+SBS PopAsia, and 104.9 Sunshine FM, over the internet. Those streams belong to the stations, not to Tallowwood.
