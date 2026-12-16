@@ -79,6 +79,10 @@ lamp_count={
 "type": "int",
 "value": 0
 }
+roofed={
+"type": "sampler2D",
+"value": ""
+}
 
 [rendering]
 

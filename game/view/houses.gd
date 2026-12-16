@@ -93,6 +93,9 @@ var _opened := {}
 var _openings := []
 var _indoors := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
 var _indoors_picture := ImageTexture.create_from_image(_indoors)
+# One dot per tile, 1 under a roof. Shaders read it as the global roofed.
+var _roofed := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
+var _roofed_picture := ImageTexture.create_from_image(_roofed)
 
 
 # What keeps the sun out of a serving window: its awning would, in a real one. Only its shadow is there.
@@ -118,6 +121,23 @@ func change() -> void:
 	_is_old = true
 	_has_new_walls = true
 	_opaque = null
+	_show_roofed()
+
+
+func _show_roofed() -> void:
+	_roofed.fill(Color.BLACK)
+	for cell in roofed(_state):
+		_roofed.set_pixelv(cell, Color.WHITE)
+	_roofed_picture.update(_roofed)
+	RenderingServer.global_shader_parameter_set("roofed", _roofed_picture)
+
+
+# Every tile with a roof over it, as {cell: true}. Old saves have no roofs.
+static func roofed(state: Dictionary) -> Dictionary:
+	var out := {}
+	for cell in state.get("roofs", {}):
+		out[cell] = true
+	return out
 
 
 # Once a frame. people is where everyone is who could open a door.

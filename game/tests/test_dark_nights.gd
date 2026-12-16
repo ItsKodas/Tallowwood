@@ -226,3 +226,19 @@ func test_the_fire_flickers_in_steps(t):
 	t.ok(seen.size() > 1, "it does change")
 	t.ok(seen.size() < 40, "but is held between changes: %d" % seen.size())
 	builds.free()
+
+
+func test_roofed_cells(t):
+	var roofs := {}
+	for x in range(25, 29):
+		for y in range(1, 4):
+			roofs[Vector2i(x, y)] = {"what": "tin", "of": 1, "turn": 0, "by": 1}
+	var out := Houses.roofed({"roofs": roofs})
+	t.eq(out.size(), 12, "twelve cells")
+	for cell in roofs:
+		t.ok(out.has(cell), "roofed %s" % cell)
+	t.ok(not out.has(Vector2i(24, 1)), "not beside it")
+
+
+func test_no_roofs_old_save(t):
+	t.eq(Houses.roofed({}), {}, "none")
