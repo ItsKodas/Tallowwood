@@ -49,6 +49,7 @@ func test_what_it_says_to_nonsense(t) -> void:
 	t.eq(ConsoleCommands.run(land, "fly"), ConsoleCommands.UNKNOWN % "fly")
 	t.ok(ConsoleCommands.run(land, "weather").begins_with("weather what?"))
 	t.ok(ConsoleCommands.run(land, "weather snow").begins_with("weather what?"))
+	t.eq(ConsoleCommands.run(land, "weather storm please"), ConsoleCommands.TOO_MANY % ["weather", "one more word"])
 	t.eq(ConsoleCommands.run(land, "help").split("\n").size(), ConsoleCommands.LIST.size())
 	t.ok(not land.state.has("forced_weather"))
 

@@ -92,13 +92,19 @@ func test_the_host_sets_the_weather(t):
 	var window := main.get_window()
 	window.size = SMALLEST
 	console.open()
+	for i in 3:
+		_type(main, "help")
+		_press(main, KEY_ENTER)
 	await _frames(tree, 3)
+	t.eq(console.lines().size(), Console.SHOWN)
 	var view := main.get_viewport_rect()
 	for label in console.find_children("*", "PixelLabel", true, false):
 		t.ok(view.encloses(label.get_global_rect()), "fits: %s" % label.get_global_rect())
 	_press(main, KEY_QUOTELEFT, "`".unicode_at(0))
 	await _frames(tree)
 	t.ok(not console.visible, "the same key closes it")
+	_press(main, KEY_TAB)
+	t.ok(not main.around.console.visible)
 	await _end(tree, main, started[2])
 
 

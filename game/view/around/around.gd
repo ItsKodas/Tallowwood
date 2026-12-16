@@ -132,6 +132,7 @@ func close_menu() -> void:
 
 
 func _swap(wanted: String) -> void:
+	console.close()
 	if screen != null:
 		_main.folks.keys.give_back(screen)
 		remove_child(screen)

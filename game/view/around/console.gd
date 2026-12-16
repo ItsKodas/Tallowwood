@@ -8,7 +8,7 @@ extends Control
 const WIDTH := 560.0
 const MARGIN := 10.0
 # Lines shown above the box, and how many earlier typed lines Up can reach.
-const SHOWN := 6
+const SHOWN := 8
 const KEPT := 30
 const HELLO := "Host console. Type help to see what you can do."
 const HINT := "Tab fills in. Up for the last line. Esc closes."
@@ -92,7 +92,12 @@ func _input(event: InputEvent) -> void:
 		return
 	if not visible:
 		return
-	if not _edit.has_focus():
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or focus is TextEdit:
+		if focus != _edit:
+			# The host clicked into some other box, which keeps it.
+			return
+	else:
 		_edit.grab_focus()
 	match key:
 		KEY_ESCAPE:
@@ -128,13 +133,12 @@ func _submit() -> void:
 
 func _complete(is_back: bool) -> void:
 	if _matches.is_empty():
-		_matches = ConsoleCommands.completions(_edit.text)
+		_matches = ConsoleCommands.completions(_edit.text, Session.world)
 		_match = -1
 		if _matches.size() == 1:
 			var only := _matches[0]
-			var name: String = ConsoleCommands.split(only)[0]
 			# A command on its own goes straight on to what can follow it.
-			_put(only + (" " if only == name and not ConsoleCommands.LIST[name].takes.is_empty() else ""))
+			_put(only + (" " if ConsoleCommands.takes_more(only) else ""))
 			return
 		if _matches.is_empty():
 			return
@@ -165,7 +169,7 @@ func _forget_matches() -> void:
 
 
 func _show_hint() -> void:
-	var fits := _matches if not _matches.is_empty() else ConsoleCommands.completions(_edit.text)
+	var fits := _matches if not _matches.is_empty() else ConsoleCommands.completions(_edit.text, Session.world)
 	if _edit.text.strip_edges() == "" or fits.is_empty():
 		_hint.text = HINT
 		return
