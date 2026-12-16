@@ -478,3 +478,132 @@ func test_customers_leave_room_for_the_delivery_truck(t):
 	t.ok(car.bay != beside, "not in the bay that would shut the truck out")
 	var truck := {"id": 99, "kind": "truck", "x": 60.0, "way": -1, "doing": Traffic.DRIVING}
 	t.ok(land.traffic.places_for(truck, Vector2(27.5, 0.0), 27.5).any(func(one): return one.bay == deliveries), "the delivery bay's still free for it")
+
+
+# No parking, marked on the roadside from the phone.
+
+func test_marking_no_parking(t):
+	start([SAM, JO])
+	t.eq(land.request(SAM, "no_parking", {"from": 12, "to": 9, "is_on": true}), "", "either way round")
+	t.eq(land.state.no_parking.keys(), [9, 10, 11, 12], "")
+	t.eq(land.request(JO, "no_parking", {"from": 10, "to": 11, "is_on": false}), "", "anyone can clear it")
+	t.eq(land.state.no_parking.keys(), [9, 12], "")
+	t.eq(land.request(SAM, "no_parking", {"from": 40, "to": 44, "is_on": true}), Homestead.NONSENSE, "past the land's width")
+	t.eq(land.request(SAM, "no_parking", {"from": -9, "to": -3, "is_on": true}), Homestead.NONSENSE, "or before it")
+	t.eq(land.request(SAM, "no_parking", {"from": "a", "to": 3, "is_on": true}), Homestead.NONSENSE, "")
+	t.eq(land.state.no_parking.keys(), [9, 12], "nothing marked by those")
+	t.eq(land.request(SAM, "no_parking", {"from": 43, "to": 0, "is_on": true}), "", "the whole width")
+	t.eq(land.state.no_parking.size(), 44, "")
+	t.eq(land.take_changes().filter(func(one): return one.do == "no_parking").size(), 3, "every PC hears each one")
+
+
+func test_old_saves_have_no_marks(t):
+	start()
+	var old: Dictionary = land.saved().state
+	old.erase("no_parking")
+	t.eq(Homestead.new(old, land.saved().today).state.no_parking, {}, "")
+	land.request(SAM, "no_parking", {"from": 3, "to": 4, "is_on": true})
+	t.eq(Homestead.new(land.saved().state, land.saved().today).state.no_parking, {3: SAM, 4: SAM}, "and marks are kept, with who made them")
+	var broken: Dictionary = land.saved().state
+	broken.no_parking = {5: SAM, "6": SAM, 99: SAM, 7: 3, -1: SAM}
+	t.eq(Homestead.new(broken, land.saved().today).state.no_parking, {5: SAM}, "and nonsense is dropped")
+
+
+func test_is_marked(t):
+	start()
+	land.request(SAM, "no_parking", {"from": 20, "to": 20, "is_on": true})
+	t.ok(Parking.is_marked(land.state, 20.5, "car"), "right on it")
+	t.ok(Parking.is_marked(land.state, 22.4, "car"), "the back of the car over it")
+	t.ok(not Parking.is_marked(land.state, 22.5, "car"), "just clear")
+	t.ok(Parking.is_marked(land.state, 24.0, "semi"), "a semi's longer")
+
+
+func test_cars_keep_off_no_parking(t):
+	open_up(["wood"], {"wood": 50})
+	land.request(SAM, "no_parking", {"from": 10, "to": 30, "is_on": true})
+	for kind in ["car", "car", "truck", "semi"]:
+		var one := land.traffic.add(true, kind, ["wood"])
+		if until_parked(one):
+			var half: float = Traffic.LENGTHS[kind] / 2.0
+			t.ok(one.spot + half <= 10.0 or one.spot - half >= 31.0, "the %s kept off it: %.1f" % [kind, one.spot])
+	t.ok(not land.traffic.vehicles.filter(func(one): return one.doing == Traffic.PARKED).is_empty(), "somebody still parked")
+
+
+func test_bays_ignore_marks(t):
+	open_up(["wood"], {"wood": 10})
+	var bay := put_bay("parking_bay", 30)
+	land.request(SAM, "no_parking", {"from": 0, "to": 43, "is_on": true})
+	var car := land.traffic.add(true, "car", ["wood"])
+	t.ok(until_parked(car), "it parked")
+	t.eq(car.bay, bay, "in the bay")
+
+
+func test_marked_everywhere_nobody_stops(t):
+	open_up(["wood"], {"wood": 10})
+	var was := Parking.capacity(land.state)
+	land.request(SAM, "no_parking", {"from": 0, "to": 43, "is_on": true})
+	t.eq(Parking.capacity(land.state), 0, "the count says so: was %d" % was)
+	var car := land.traffic.add(true, "car", ["wood"])
+	t.ok(not until_parked(car, 20.0), "it drove on")
+	t.ok(land.today.no_space > 0, "and it's counted")
+
+
+func test_the_count_follows_marks(t):
+	open_up(["wood"], {"wood": 10})
+	var was := Parking.capacity(land.state)
+	land.request(SAM, "no_parking", {"from": 0, "to": 34, "is_on": true})
+	t.ok(Parking.capacity(land.state) < was, "fewer fit: %d, was %d" % [Parking.capacity(land.state), was])
+
+
+func test_the_truck_says_when_marks_shut_it_out(t):
+	start()
+	t.ok(Parking.has_room_for(land.state, "truck"), "room to begin with")
+	land.request(SAM, "no_parking", {"from": 0, "to": 43, "is_on": true})
+	t.ok(not Parking.has_room_for(land.state, "truck"), "none once it's all marked")
+	var truck := land.traffic.add(true, "truck")
+	t.eq(land.traffic._why_no_room(truck, 20.0, true), Orders.NO_PARKING_MARKED, "and it says why")
+	land.request(SAM, "no_parking", {"from": 0, "to": 43, "is_on": false})
+	t.eq(land.traffic._why_no_room(truck, 20.0, true), Orders.NO_PARKING, "with no marks it's something else")
+	land.request(SAM, "no_parking", {"from": 0, "to": 0, "is_on": true})
+	# Paths to the road every other column, so nowhere's left between them.
+	for x in range(1, 44, 2):
+		put("gravel_path", Vector2i(x, 0))
+		put("gravel_path", Vector2i(x, 1))
+	t.eq(land.traffic._why_no_room(truck, 20.0, true), Orders.NO_PARKING_PATHS, "a mark that isn't what's in the way gets no blame, and the paths do")
+	land.request(SAM, "no_parking", {"from": 0, "to": 43, "is_on": true})
+	put_bay("parking_bay", 30)
+	t.ok(Parking.has_room_for(land.state, "truck"), "a bay it fits gives it room")
+	t.ok(not Parking.has_room_for(land.state, "semi"), "but not a semi")
+
+
+# Paths to the road are kept clear by themselves.
+
+func test_path_ends(t):
+	start()
+	clear_land()
+	put("gravel_path", Vector2i(10, 0))
+	put("gravel_path", Vector2i(10, 1))
+	put("gravel_path", Vector2i(11, 0))
+	put("stone_path", Vector2i(30, 1))
+	t.eq(Parking.path_ends(land.state), {10: true}, "only where the path goes inland from the front row")
+	t.ok(Parking.covers(Parking.kept_clear(land.state), 11.0, "car"), "across it")
+	t.ok(not Parking.covers(Parking.kept_clear(land.state), 13.0, "car"), "beside it")
+	for x in range(20, 30):
+		put("deck", Vector2i(x, 0))
+		put("deck", Vector2i(x, 1))
+	t.eq(Parking.path_ends(land.state), {10: true, 25: true}, "a wide boardwalk only keeps its middle clear")
+
+
+func test_cars_keep_off_paths_to_the_road(t):
+	open_up(["wood"], {"wood": 50})
+	for x in [17, 18]:
+		for y in 3:
+			put("gravel_path", Vector2i(x, y))
+	var ends := Parking.path_ends(land.state)
+	t.eq(ends.keys(), [17, 18], "a path two wide comes down to the road by the sign")
+	for kind in ["car", "car", "truck"]:
+		var one := land.traffic.add(true, kind, ["wood"])
+		if until_parked(one):
+			var half: float = Traffic.LENGTHS[kind] / 2.0
+			for x: int in ends:
+				t.ok(one.spot + half <= x or one.spot - half >= x + 1, "the %s kept off the path at %d: %.1f" % [kind, x, one.spot])

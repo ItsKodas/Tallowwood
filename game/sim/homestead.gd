@@ -112,14 +112,14 @@ var _in_the_way: Obstacles = null
 static func start(number: int) -> Homestead:
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": Plot.grow(number), "dents": {}, "builds": {}, "next_id": 1,
-		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "is_closed": false, "place_name": "",
+		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "is_closed": false, "place_name": "",
 	}, _blank_day())
 
 
 func _init(from: Dictionary, so_far: Dictionary) -> void:
 	state = from
 	# Older saves don't have them.
-	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil"]:
+	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking"]:
 		state.get_or_add(field, {})
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
@@ -131,6 +131,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 			build.merge(RadioDial.fields(build), true)
 	Phone.drop_bad(state)
 	Farming.drop_bad_soil(state)
+	Parking.drop_bad_marks(state)
 	# Visitors don't last past a save.
 	state.visitors_on = {}
 	state.rest_open = false
@@ -279,6 +280,12 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 					var heard: Array = to.get_or_add("heard", {}).get_or_add(one, [])
 					if not change.topic in heard:
 						heard.append(change.topic)
+		"no_parking":
+			for x in Parking.columns(change.from, change.to):
+				if change.is_on:
+					to.no_parking[x] = change.by
+				else:
+					to.no_parking.erase(x)
 		"keep":
 			if change.many > 0:
 				to.keeps[change.item] = change.many
@@ -445,6 +452,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return kitchen.serve(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"parking":
 			return set_parking(name, args.id, args.parks) if _are(args, {"id": TYPE_INT, "parks": TYPE_STRING}) else NONSENSE
+		"no_parking":
+			return set_no_parking(name, args.from, args.to, args.is_on) if _are(args, {"from": TYPE_INT, "to": TYPE_INT, "is_on": TYPE_BOOL}) else NONSENSE
 		"menu":
 			return kitchen.set_menu(name, args.id, args.menu, args.is_open) if _are(args, {"id": TYPE_INT, "menu": TYPE_ARRAY, "is_open": TYPE_BOOL}) else NONSENSE
 		"chat_over":
@@ -1128,6 +1137,14 @@ func set_parking(name: String, id: int, parks: String) -> String:
 		return Parking.LONG_ONLY
 	set_build(id, {"parks": parks})
 	change({"do": "parking", "by": name, "id": id})
+	return ""
+
+
+# Marks a stretch of the roadside No parking, or clears it. Anyone who's here can, from the phone.
+func set_no_parking(name: String, from: int, to: int, is_on: bool) -> String:
+	if from < 0 or to < 0 or from >= Plot.SIZE.x or to >= Plot.SIZE.x:
+		return NONSENSE
+	change({"do": "no_parking", "by": name, "from": mini(from, to), "to": maxi(from, to), "is_on": is_on})
 	return ""
 
 

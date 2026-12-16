@@ -28,6 +28,8 @@ const ROAD_TO := -2.9
 const ROAD_MIDDLE := -4.95
 const ROAD_LINES := 1.7
 const DASH := Vector2(1.6, 3.0)
+# The strip that's tinted where it's marked No parking.
+const NO_PARKING_FROM := -2.6
 
 const BACK := Color("17131f")
 const GRASS := Color(0.43, 0.57, 0.30)
@@ -339,6 +341,7 @@ func _draw() -> void:
 	_draw_ground(state)
 	_draw_wild(state.wild)
 	_draw_road()
+	_draw_no_parking(state.get("no_parking", {}))
 	for id in state.builds:
 		_draw_build(state.builds[id], false)
 	_draw_pieces(state.walls, state.floors, false)
@@ -404,6 +407,14 @@ func _draw_road() -> void:
 	while x < width:
 		_fill(Rect2(x, ROAD_MIDDLE - line / 2.0, minf(DASH.x, width - x), line), LINES)
 		x += DASH.y
+
+
+# The yellow line along the tarmac where nobody may stop, as it's painted in the world, and the strip behind it tinted.
+func _draw_no_parking(marks: Dictionary) -> void:
+	for run in NoParkingLook.runs(marks):
+		_fill(Rect2(run.x, NO_PARKING_FROM, run.y - run.x, -NO_PARKING_FROM + GRAVEL_TO), Color(GHOST_OFF, 0.45))
+		var line := maxf(roundf(tile * 0.3), 2.0) / tile
+		_fill(Rect2(run.x, NoParkingLook.AT - line / 2.0, run.y - run.x, line), NoParkingLook.YELLOW)
 
 
 # Turned the way it stands. Something tilted is drawn tilted.

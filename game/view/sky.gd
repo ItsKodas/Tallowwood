@@ -22,8 +22,18 @@ const LOWEST_SUN := 26.0
 const EARLY := {0.0: 0.0, 5.0: 6.2, 6.0: 7.2, 9.0: 9.0}
 # The sun moves in small steps, or the edges of shadows would never be still.
 const SUN_STEP_HOURS := 0.025
+# What rain and cloud take away, and the grey they turn things.
+const WET_SUN := 0.75
+const WET_SKY := 0.35
+const WET_GREY := Color("8a9098")
+const WET_GREYS := 0.5
+# How far the lamps come on in a storm, even at noon.
+const STORM_LAMPS := 0.6
 
 var light := {}
+# From WeatherView, each frame: how wet and grey it is, and how stormy.
+var wet := 0.0
+var storm := 0.0
 
 var _sun := DirectionalLight3D.new()
 # A weak light from beside the camera, so the sides facing us are never black. It turns with the camera, though the sun
@@ -72,7 +82,7 @@ func show_hour(hour: float) -> void:
 
 func step(seconds: float) -> void:
 	_shown = _target if _shown < 0.0 else DayLight.toward(_shown, _target, seconds)
-	light = _light_at(_shown)
+	light = dim(_light_at(_shown), wet)
 	_sun.light_color = light.sun
 	_sun.light_energy = light.sun_energy * SUN_BOOST
 	_sun.visible = light.sun_energy > 0.01
@@ -81,9 +91,29 @@ func step(seconds: float) -> void:
 	_fill.light_color = light.ambient
 	_fill.light_energy = light.ambient_energy * FILL_SHARE
 	_environment.ambient_light_color = light.ambient.lerp(Color.WHITE, PALER)
-	_environment.ambient_light_energy = light.ambient_energy * lerpf(SKY_BY_DAY, SKY_BY_NIGHT, light.lamps) * lerpf(BETWEEN_LIGHTS, 1.0, clampf(light.sun_energy / 0.3, 0.0, 1.0))
+	_environment.ambient_light_energy = ambient_for(light)
 	_point_sun(_light_at(snappedf(_shown, SUN_STEP_HOURS)))
-	Blocks.light_lamps(light.lamps)
+	Blocks.light_lamps(lamps())
+
+
+# How bright the light from the sky is, all round.
+static func ambient_for(by: Dictionary) -> float:
+	return by.ambient_energy * lerpf(SKY_BY_DAY, SKY_BY_NIGHT, by.lamps) * lerpf(BETWEEN_LIGHTS, 1.0, clampf(by.sun_energy / 0.3, 0.0, 1.0))
+
+
+# The same light under rain and cloud: a weaker sun, a duller sky, and both greyer. The lamps go by the hour.
+static func dim(by: Dictionary, wet_by: float) -> Dictionary:
+	var out := by.duplicate()
+	out.sun_energy = by.sun_energy * (1.0 - WET_SUN * wet_by)
+	out.ambient_energy = by.ambient_energy * (1.0 - WET_SKY * wet_by)
+	out.sun = (by.sun as Color).lerp(WET_GREY, WET_GREYS * wet_by)
+	out.ambient = (by.ambient as Color).lerp(WET_GREY, WET_GREYS * wet_by)
+	return out
+
+
+# How far the lamps are on: by the hour, or for a storm.
+func lamps() -> float:
+	return maxf(light.get("lamps", 0.0), STORM_LAMPS * storm)
 
 
 static func _light_at(hour: float) -> Dictionary:

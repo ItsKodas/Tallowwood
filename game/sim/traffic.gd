@@ -530,8 +530,29 @@ func _think_about_unloading(vehicle: Dictionary) -> void:
 		if not orders.place_by(spot, room).is_empty():
 			vehicle.merge({"doing": PULLING_IN, "spot": spot, "wait": UNLOADS.x}, true)
 			return
-	orders.put_off(vehicle.order, Orders.NO_PARKING if spots.is_empty() else Orders.NO_ROOM_FOR_IT)
+	orders.put_off(vehicle.order, _why_no_room(vehicle, by, spots.is_empty()))
 	vehicle.erase("order")
+
+
+# Why the delivery truck couldn't drop its pallet: nowhere to stop, or nowhere to put it. The No parking marks, and then the
+# paths kept clear, get the blame only when it would have stopped without them.
+func _why_no_room(vehicle: Dictionary, by: float, is_nowhere_to_stop: bool) -> String:
+	if not is_nowhere_to_stop:
+		return Orders.NO_ROOM_FOR_IT
+	var state := _home().state
+	if not state.no_parking.is_empty() and _could_stop(vehicle, by, Parking.kept_clear(state, false)):
+		return Orders.NO_PARKING_MARKED
+	if not Parking.path_ends(state).is_empty() and _could_stop(vehicle, by, Parking.kept_clear(state, true, false)):
+		return Orders.NO_PARKING_PATHS
+	return Orders.NO_PARKING
+
+
+# Whether it would find somewhere on the strip if only these columns were kept clear. With bays it could use, the strip is
+# only overflow, so nothing may be built behind.
+func _could_stop(vehicle: Dictionary, by: float, clear: Dictionary) -> bool:
+	var state := _home().state
+	var is_overflow := not Parking.usable(state, vehicle.kind).is_empty()
+	return spots_for(vehicle, by, clear).any(func(spot: float) -> bool: return not is_overflow or Parking.is_clear_behind(state, spot, vehicle.kind))
 
 
 # With bays it could use, a delivery bay first, then any bay it fits, then the strip, wherever there's room for the pallet.
@@ -547,7 +568,7 @@ func _think_about_a_bay(vehicle: Dictionary, by: float) -> void:
 			_pull_in(vehicle, place, {"wait": UNLOADS.x})
 			return
 		bay_had_no_room = bay_had_no_room or place.bay != 0 and Parking.setting(_home().state.builds[place.bay]) == "deliveries"
-	var why := Orders.NO_ROOM_BY_BAY if bay_had_no_room else Orders.NO_PARKING if places.is_empty() else Orders.NO_ROOM_FOR_IT
+	var why := Orders.NO_ROOM_BY_BAY if bay_had_no_room else _why_no_room(vehicle, by, places.is_empty())
 	orders.put_off(vehicle.order, why)
 	vehicle.erase("order")
 
@@ -742,13 +763,16 @@ func _target(wanted: Array, sign: float) -> Vector2:
 
 
 # Where it could pull over near here, best first. Anywhere that someone's standing comes last, and they get nudged along.
-func spots_for(vehicle: Dictionary, by: float) -> Array:
+# Given the columns kept clear, it's where it could have stopped with only those.
+func spots_for(vehicle: Dictionary, by: float, kept_clear: Variant = null) -> Array:
 	var out := []
 	var last := []
+	var clear: Dictionary = Parking.kept_clear(_home().state) if kept_clear == null else kept_clear
 	for aside in SPOTS:
 		var spot := clampf(by + aside, 4.0, Plot.SIZE.x - 4.0)
-		# Nobody stops over a bay, even one that isn't theirs.
-		if vehicle.kind != "ambulance" and Parking.is_over_a_bay(_home().state, spot, vehicle.kind):
+		# Nobody stops over a bay, even one that isn't theirs, across a path to the road, or where it's marked No parking. An
+		# emergency stops anywhere.
+		if vehicle.kind != "ambulance" and (Parking.is_over_a_bay(_home().state, spot, vehicle.kind) or Parking.covers(clear, spot, vehicle.kind)):
 			continue
 		if not (spot in out or spot in last) and vehicle.x - spot > maxf(12.0, ROLLS_ON[vehicle.kind] + TURNS_IN[vehicle.kind]) and vehicles.all(func(other): return _leaves_room(other, vehicle, spot)):
 			(last if _has_someone_in_it(vehicle.kind, spot) else out).append(spot)

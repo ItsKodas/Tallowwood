@@ -168,6 +168,18 @@ one you've got.
   delivery bay and drop the pallet beside it.
 - Once you have a bay, drivers only stop by the road elsewhere when the bays are full, and never right in front of
   something you've built. Placing a bay shows which way the car will face, where it pulls in from, and how many can park.
+- A Parking app on the phone shows the road and the front of the land from above. Click a bay to choose who parks there.
+  Drag along the road to mark it No parking, and nobody stops there. Drag over a mark to clear it. It says how many can park
+  tonight, who marked each stretch, and when a delivery truck or big rig has nowhere to stop. Marks are painted on the road
+  as a yellow line, and show on the M map too.
+- Nobody parks across a path that comes down to the road. A wide path or boardwalk only keeps its middle clear.
+- Weather comes and goes: mostly fine days, with showers, wet days and now and then an afternoon storm. It's the same
+  weather for everyone playing together.
+- Rain and storms you can see and hear. The sky greys over, the ground goes dark and wet and dries out after, the lamps
+  come on in a storm, and lightning flashes before the thunder. It's all quieter indoors.
+- The music changes with the weather and the time of day, with songs for first light, the day, the dusk rush, a quiet
+  evening, the night, rain, storms and the sun coming back out.
+- Ten new songs.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.
 
 ## 0.2.0 (not out yet)

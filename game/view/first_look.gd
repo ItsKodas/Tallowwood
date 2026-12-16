@@ -142,4 +142,4 @@ static func _traffic(middle: Vector2) -> Dictionary:
 	var vehicles := PackedFloat32Array()
 	for kind in Traffic.LENGTHS.size():
 		vehicles.append_array(PackedFloat32Array([-1 - kind, kind, middle.x + kind * 2.0 - 4.0, middle.y - 1.0, 0.0, 1.0, Traffic.DRIVING, 0.0, 0.0]))
-	return {"vehicles": vehicles, "people": PackedFloat32Array([-1, middle.x, middle.y, 0.0, 0])}
+	return {"vehicles": vehicles, "people": PackedFloat32Array([-1, middle.x, middle.y, 0.0, 0, -1.0])}

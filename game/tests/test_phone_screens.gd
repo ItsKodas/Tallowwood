@@ -231,3 +231,102 @@ func test_phone_back_after_a_call(t):
 	main.free()
 	DirAccess.remove_absolute("user://test_view.cfg")
 	leave_session()
+
+
+# A left click on the parking map, at a spot on the ground.
+func click_map(map: ParkingMap, ground: Vector2, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.position = map.to_window(ground) / map._scale
+	map._gui_input(event)
+
+
+func move_map(map: ParkingMap, ground: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = map.to_window(ground) / map._scale
+	map._gui_input(event)
+
+
+func test_parking_app_fits(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.PARKING))
+	fits(t, phone, "parking with no bays")
+	t.ok(phone.parking().map.get_combined_minimum_size().x <= PhonePanel.SCREEN_WIDTH, "the map's no wider than the screen")
+	var long := put("long_bay", Vector2i(4, -2))
+	land.state.builds[long].turn = 1
+	land.state.builds[long].parks = "deliveries"
+	land.state.no_parking = {}
+	for x in 44:
+		land.state.no_parking[x] = "Somebody Long"
+	phone.parking().pick(long)
+	phone.parking()._is_stale = true
+	for frame in 3:
+		await Engine.get_main_loop().process_frame
+	fits(t, phone, "a long delivery bay picked, the road all marked, and warnings")
+	t.ok(phone.parking().setting_button("big_rigs") != null, "a long bay can be for big rigs")
+	phone.free()
+	leave_session()
+
+
+func test_parking_app_asks(t):
+	in_session()
+	var bay := put("parking_bay", Vector2i(20, -2))
+	land.state.builds[bay].turn = 1
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.PARKING))
+	var app := phone.parking()
+	var asked := []
+	var hear := func(action, _why): asked.append(action)
+	Session.answered.connect(hear)
+	click_map(app.map, Parking.drawn_middle(land.state.builds[bay]), true)
+	click_map(app.map, Parking.drawn_middle(land.state.builds[bay]), false)
+	t.eq(app.map.picked_id, bay, "clicking a bay picks it")
+	app.refresh()
+	t.eq(app.setting_button("big_rigs"), null, "a parking bay isn't for big rigs")
+	app.setting_button("closed").pressed.emit()
+	t.eq(Parking.setting(land.state.builds[bay]), "closed", "its setting changes")
+	click_map(app.map, Vector2(5.5, -1.5), true)
+	move_map(app.map, Vector2(8.5, -5.0))
+	t.eq(asked, ["parking"], "nothing's sent while dragging")
+	t.ok(app.map.marks_now().has(7), "but it shows on my phone")
+	click_map(app.map, Vector2(8.5, -5.0), false)
+	t.eq(asked, ["parking", "no_parking"], "one ask when the drag ends")
+	t.eq(land.state.no_parking.keys(), [5, 6, 7, 8], "")
+	t.eq(land.state.no_parking[5], SAM, "marked by me")
+	click_map(app.map, Vector2(6.5, -1.0), true)
+	click_map(app.map, Vector2(7.5, -1.0), false)
+	t.eq(land.state.no_parking.keys(), [5, 8], "starting on a mark clears it")
+	click_map(app.map, Vector2(30.5, 5.0), true)
+	click_map(app.map, Vector2(33.5, 5.0), false)
+	t.eq(asked.size(), 3, "a click on the land does nothing")
+	Session.answered.disconnect(hear)
+	phone.free()
+	leave_session()
+
+
+func test_business_has_no_parking_placeholder(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.BUSINESS))
+	var found := phone.find_children("*", "PixelLabel", true, false).filter(func(label): return label.text.contains("Coming soon"))
+	t.eq(found, [], "parking has its own app now")
+	t.ok(PhonePanel.APPS.has(PhonePanel.PARKING), "")
+	phone.free()
+	leave_session()
+
+
+func test_parking_words_fit_with_the_longest_name(t):
+	in_session()
+	land.state.no_parking = {10: "WWWWWWWWWWWWWWWW"}
+	put("gravel_path", Vector2i(30, 0))
+	put("gravel_path", Vector2i(30, 1))
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.PARKING))
+	var app := phone.parking()
+	app._is_stale = true
+	for at in [Vector2(10.5, -1.5), Vector2(20.5, -1.5), Vector2(30.5, -1.5)]:
+		move_map(app.map, at)
+		app.refresh()
+		await Engine.get_main_loop().process_frame
+		fits(t, phone, "pointing at %s: %s" % [at, app._pointing.text])
+	t.eq(app._pointing.text, ParkingApp.PATH_END, "a path to the road says so")
+	phone.free()
+	leave_session()
