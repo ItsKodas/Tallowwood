@@ -172,7 +172,7 @@ static func blocked(state: Dictionary) -> Obstacles:
 	var out := Obstacles.new()
 	for cell in state.wild:
 		if Things.WILD[state.wild[cell]].is_solid:
-			out.cells[cell] = true
+			out.grown[cell] = state.wild[cell]
 	for id in state.builds:
 		var build: Dictionary = state.builds[id]
 		# Up on a table or a window ledge, it's out of everyone's way.

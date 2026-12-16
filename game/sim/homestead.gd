@@ -1663,6 +1663,7 @@ func _look_after_the_absent() -> Array:
 
 func _grow_overnight() -> void:
 	var taken := in_the_way().cells.duplicate()
+	taken.merge(in_the_way().grown)
 	for floor in state.floors:
 		for cell in Plot.cells(Rect2i(floor, Vector2i.ONE).grow(1)):
 			taken[cell] = true

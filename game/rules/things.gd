@@ -99,7 +99,7 @@ const RECIPES := {
 # instead. See WildBody.
 const WILD := {
 	"gum": {"name": "Gum tree", "tools": [AXE], "hits": 6, "gives": {"wood": 3, "sticks": 1}, "is_solid": true, "leaves": "gum_stump",
-		"body": {"round": 0.2}},
+		"body": {"round": 0.16}},
 	"gum_stump": {"name": "Stump", "tools": [AXE], "hits": 2, "gives": {"wood": 1}, "is_solid": true, "body": {"round": 0.24}},
 	"wattle": {"name": "Wattle", "tools": [AXE], "hits": 3, "gives": {"wood": 1, "sticks": 2}, "is_solid": true, "leaves": "wattle_stump",
 		"body": {"round": 0.1}},

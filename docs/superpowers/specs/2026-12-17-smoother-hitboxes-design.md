@@ -46,10 +46,12 @@ forest for the most part, and move about fluently round trees, bushes and rocks.
 - Where a wild thing stands (its spot in the tile, turn and size) moves out of `WildLook.standing` into the rules, so
   the rules and the look share it. Same numbers as now, so nothing moves on screen.
 - Each kind's body, in tiles, times its size (0.88 to 1.14):
-  - gum: circle 0.2, gum stump 0.24, wattle 0.1, wattle stump 0.15
-  - log: a capsule along the log, 1.1 long, 0.2 round
-  - rock: circle 0.3, boulder: circle 0.48
+  - gum: circle 0.16 (the trunk is 0.18 above its flared foot), gum stump 0.24, wattle 0.1, wattle stump 0.15
+  - log: a capsule along the log, 1.24 long overall, 0.2 round
+  - rock: a capsule 0.7 long, 0.21 round, set where each of the three rock shapes' stones actually lie (one sits well to
+    the side); boulder: circle 0.42
   - bush: no body, slows to 0.5 within 0.45 of its middle
+  - Each is checked against its drawn shape in a test: never wider than what's drawn at its foot.
 - `Obstacles` keeps solid wild tiles apart from built ones (`grown`). `is_taken` and `is_open` still count them, so
   everything that plans by tiles is unchanged. `Walking` checks bodies instead of the tiles.
 - `Walking.step`: after the tile moves, it pushes out of nearby bodies and boxes along the shortest way out, which
