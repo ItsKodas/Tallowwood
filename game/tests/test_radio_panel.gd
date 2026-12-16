@@ -111,6 +111,8 @@ func _knob_button(knob: RadioKnob, is_down: bool) -> void:
 
 func _knob_drag(knob: RadioKnob, steps: float, is_held := true) -> void:
 	var motion := InputEventMouseMotion.new()
+	# Ending at the middle, where up and right turn it.
+	motion.position = knob.size / 2.0
 	motion.relative = Vector2(0.0, -RadioKnob.DRAG_STEP * steps * Pixels.of(knob))
 	motion.button_mask = MOUSE_BUTTON_MASK_LEFT if is_held else 0
 	knob._gui_input(motion)
@@ -142,6 +144,7 @@ func test_knob_turns(t):
 	_knob_drag(knob, -1.0)
 	t.eq(knob.value, 3, "down turns it back")
 	var sideways := InputEventMouseMotion.new()
+	sideways.position = knob.size / 2.0
 	sideways.relative = Vector2(RadioKnob.DRAG_STEP * Pixels.of(knob), 0.0)
 	sideways.button_mask = MOUSE_BUTTON_MASK_LEFT
 	knob._gui_input(sideways)
@@ -183,6 +186,43 @@ func test_knob_turns(t):
 	await tree.process_frame
 
 
+# A drag round the knob's middle, a quarter of the way, in small moves, from straight up (clockwise) or from the right
+# (anticlockwise). Neither moves up or right overall, so only the twist turns it.
+func _knob_twist(knob: RadioKnob, clockwise: bool) -> void:
+	var middle := knob.size / 2.0
+	var away := 12.0 * Pixels.of(knob)
+	var from := -PI / 2.0 if clockwise else 0.0
+	var by := PI / 2.0 if clockwise else -PI / 2.0
+	var last := middle + Vector2.from_angle(from) * away
+	for i in range(1, 19):
+		var to := middle + Vector2.from_angle(from + by * i / 18.0) * away
+		var motion := InputEventMouseMotion.new()
+		motion.position = to
+		motion.relative = to - last
+		motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+		knob._gui_input(motion)
+		last = to
+
+
+func test_knob_twists(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var knob := RadioKnob.new(11)
+	tree.root.add_child(knob)
+	await tree.process_frame
+	knob.value = 5
+	_knob_button(knob, true)
+	_knob_twist(knob, true)
+	_knob_button(knob, false)
+	t.ok(knob.value >= 6, "a clockwise quarter turn turns it on: %d" % knob.value)
+	knob.value = 5
+	_knob_button(knob, true)
+	_knob_twist(knob, false)
+	_knob_button(knob, false)
+	t.ok(knob.value <= 4, "and anticlockwise turns it back: %d" % knob.value)
+	knob.queue_free()
+	await tree.process_frame
+
+
 func _lit(panel: RadioPanel) -> Array:
 	var out := []
 	for i in panel._stations.size():
@@ -203,10 +243,11 @@ func test_panel_tunes(t):
 	t.eq(panel._station.text, "Triple J", "")
 	t.eq([panel._stations.size(), panel._stations.map(func(button: ChunkyButton) -> String: return button.parts[0].words)], [11, RadioDial.STATIONS.map(func(one: Dictionary) -> String: return one.name)], "every station, in dial order")
 	t.ok(panel._stations.all(func(button: ChunkyButton) -> bool: return button.toggle_mode and button.focus_mode == Control.FOCUS_NONE), "")
-	t.eq(_lit(panel), [0], "the one it's tuned to is lit")
+	t.eq(_lit(panel), [], "nothing's lit while it's off")
 	t.eq([panel._switch.parts, panel._switch.is_main], [[{"words": "Off"}], false], "")
 	panel._switch.pressed.emit()
 	_tell(land)
+	t.eq(_lit(panel), [0], "the one it's tuned to is lit once it's on")
 	var radio: Dictionary = land.state.builds[id]
 	t.eq([radio.is_on, radio.station, radio.volume, radio.tuned_by], [true, "triplej", RadioDial.VOLUME, SAM], "On turns it on")
 	t.eq([panel._switch.parts, panel._switch.is_main], [[{"words": "On"}], true], "")
@@ -248,6 +289,12 @@ func test_panel_tunes(t):
 	_tell(land)
 	t.eq([land.state.builds[id].is_on, land.state.builds[id].station, land.state.builds[id].volume], [false, "jazz", 9], "Off keeps the rest")
 	t.eq([panel._switch.parts, panel._switch.is_main], [[{"words": "Off"}], false], "")
+	t.eq(_lit(panel), [], "off puts the list out")
+	panel._stations[3].pressed.emit()
+	_tell(land)
+	t.eq([land.state.builds[id].station, _lit(panel)], ["classic", []], "a click while it's off tunes it, lighting nothing")
+	panel._stations[5].pressed.emit()
+	_tell(land)
 	t.ok(panel._tuned_by.modulate.a == 1.0 and panel._tuned_by.text == "Tuned by Sam", "who tuned it last: %s" % panel._tuned_by.text)
 	t.eq(panel._no_signal.modulate.a, 0.0, "nothing says there's no signal yet")
 	# Tuning while it's off is fine, as today.
@@ -295,7 +342,7 @@ func test_panel_keeps_quick_presses(t):
 	var started: Array = await _start(tree)
 	var land: Homestead = started[0]
 	var main: Main = started[1]
-	var id := _radio(land)
+	var id := _radio(land, BESIDE, {"is_on": true})
 	main.open_build(id)
 	var panel: RadioPanel = main.panel
 	var before: Dictionary = land.state.builds[id].duplicate(true)

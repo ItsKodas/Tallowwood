@@ -9,7 +9,8 @@ signal closed
 const NO_SIGNAL := "no_signal"
 # The window glows like the dial on the radio itself while it's on, with dark words on it.
 const LIT := BuildLook.DIAL_LIGHT
-const UNLIT_BLOCK := Color("b36a24")
+# The volume blocks not lit: the window's own glow, darkened by 30% (as LIT.darkened(0.3), which a constant can't call).
+const UNLIT_BLOCK := LIT * Color(0.7, 0.7, 0.7, 1.0)
 # The station's name, big: its letters come out at least half as big again as the list's at every window size (Chunky.TITLE
 # rounds to the list's own size in a small window).
 const BIG := 30
@@ -146,7 +147,7 @@ func refresh() -> void:
 	_tuning.value = maxi(RadioDial.KEYS.find(key), 0)
 	_volume.value = loud
 	for i in _stations.size():
-		_stations[i].set_pressed_no_signal(RadioDial.KEYS[i] == key)
+		_stations[i].set_pressed_no_signal(on and RadioDial.KEYS[i] == key)
 		_stations[i].queue_redraw()
 	var by: String = Session.state.builds[id].get("tuned_by", "")
 	_tuned_by.text = "Tuned by %s" % by
@@ -154,7 +155,7 @@ func refresh() -> void:
 	_show(_no_signal, on and _status_of.call(id) == NO_SIGNAL)
 
 
-# A click on the list tunes straight to it. The one it's on stays lit, even when that's the one clicked.
+# A click on the list tunes straight to it. While it's on, the one it's on stays lit, even when that's the one clicked.
 func _pick(key: String) -> void:
 	_ask({"station": key})
 	refresh()

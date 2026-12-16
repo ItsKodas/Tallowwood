@@ -1,8 +1,9 @@
 class_name RadioKnob
 extends Control
 
-# A knob on the front of the radio that clicks from one stop to the next, like a real one: drag it up or right to turn it
-# on a stop, down or left to turn it back, or turn the wheel over it. It stops at both ends and never goes round. Only the
+# A knob on the front of the radio that clicks from one stop to the next, like a real one: twist it by dragging round it,
+# clockwise to turn it on a stop and anticlockwise to turn it back, or drag up or right and down or left near its middle,
+# or turn the wheel over it. It stops at both ends and never goes round. Only the
 # mouse works it, so it never takes the keyboard from whoever is walking.
 
 signal turned(value: int)
@@ -12,6 +13,9 @@ const DRAG_STEP := 8.0
 const SIZE := 24.0
 # A drag that comes out a hair short of a stop, from rounding between the screen and the panel, still reaches it.
 const NEARLY := 0.01
+# Further than this from the middle, in chunky pixels, a drag twists it: the way round it goes counts, as distance along
+# the circle. Nearer, where the way round jumps about, up and right count instead.
+const TWIST_FROM := 4.0
 # Where the pointer is at the first stop and at the last, in degrees round from straight up.
 const SWING := 135.0
 # In chunky pixels from the middle: the knob, its rim, and the ring of ticks.
@@ -86,8 +90,7 @@ func _gui_input(event: InputEvent) -> void:
 	if motion.button_mask & MOUSE_BUTTON_MASK_LEFT == 0:
 		_held = false
 		return
-	# The screen's y goes down, so up is less.
-	_dragged += (motion.relative.x - motion.relative.y) / Pixels.of(self)
+	_dragged += _drag_of(motion.position, motion.relative) / Pixels.of(self)
 	while absf(_dragged) >= DRAG_STEP - NEARLY:
 		var by := 1 if _dragged > 0.0 else -1
 		_dragged -= by * DRAG_STEP
@@ -96,6 +99,19 @@ func _gui_input(event: InputEvent) -> void:
 	if value == steps - 1 and _dragged > 0.0 or value == 0 and _dragged < 0.0:
 		_dragged = 0.0
 	accept_event()
+
+
+# How far a move turns it, in screen pixels: clockwise round the middle (or up or right near it) is on.
+func _drag_of(to: Vector2, moved: Vector2) -> float:
+	var middle := size / 2.0
+	var now := to - middle
+	var was := now - moved
+	var twist_from := TWIST_FROM * Pixels.of(self)
+	if now.length() > twist_from and was.length() > twist_from:
+		# The screen's y goes down, so a growing angle is clockwise.
+		return was.angle_to(now) * (now.length() + was.length()) / 2.0
+	# The screen's y goes down, so up is less.
+	return moved.x - moved.y
 
 
 # The pointer's angle at this stop, in radians round from straight up.
