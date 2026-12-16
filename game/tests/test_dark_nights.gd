@@ -192,7 +192,7 @@ func test_a_lantern_reaches_twice_as_far(t):
 	builds.step(0.1, 23.0, 1.0, Vector2.ZERO)
 	var lights := builds.lights()
 	t.eq(lights.size(), 1, "one lantern")
-	t.eq(lights[0]["reach"], 5.0, "reach")
+	t.eq(lights[0]["reach"], 5.5, "reach")
 	t.ok(lights[0]["at"].y > 1.0, "up at the lamp, not on the ground")
 	builds.free()
 

@@ -180,6 +180,9 @@ one you've got.
 - The music changes with the weather and the time of day, with songs for first light, the day, the dusk rush, a quiet
   evening, the night, rain, storms and the sun coming back out.
 - Ten new songs.
+- Nights are properly dark in the bush now. Lanterns, string lights and campfires throw big warm pools of light in rings,
+  and glow over the treetops so you can find your way back. People and what you work with still show, and a Night slider
+  in the options makes nights lighter or darker.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.
 
 ## 0.2.0 (not out yet)

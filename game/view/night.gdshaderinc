@@ -14,9 +14,16 @@ global uniform vec3 indoor_night;
 // Added to the screen pixel, it makes the pixel stuck to the ground, as scrolled does in finish.gdshader.
 global uniform vec2 ground_scroll;
 
-// How many steps a pool has, and how far the checker breaks the edge of each.
+// How many steps a pool has, and how far the checker breaks the edge of each. OUTWARD moves every step out, so the last
+// one reaches the edge of the pool. Each step outward is dimmer by FALLS, and AMBER is how the outer ones turn deeper
+// amber than the middle, so a pool reads warm on grass too.
 const float RINGS = 3.0;
-const float EDGE = 0.6;
+const float EDGE = 0.45;
+const float OUTWARD = 0.7;
+const float FALLS = 1.25;
+const vec3 AMBER = vec3(1.0, 0.45, 0.25);
+// How much a lot of light is held back, so several pools side by side don't burn out.
+const float CROWDED = 0.2;
 // As high as the walls go. The same as WALLS_TO in indoors.gdshaderinc.
 const float ROOFED_TO = 1.95;
 
@@ -32,24 +39,27 @@ bool under_roof(vec3 spot) {
 // same checker the finished picture uses, so rings don't crawl.
 float pool(float far, float reach, vec2 pixel) {
 	float left = clamp(1.0 - far / max(reach, 0.001), 0.0, 1.0);
-	float stepped = clamp(floor(left * RINGS + checker(pixel) * EDGE) / RINGS, 0.0, 1.0);
-	return stepped * stepped;
+	float stepped = clamp(floor(left * RINGS + checker(pixel) * EDGE + OUTWARD) / RINGS, 0.0, 1.0);
+	return pow(stepped, FALLS);
 }
 
 // Every listed light's pool at this spot. pixel is the screen pixel stuck to the ground: FRAGCOORD.xy + ground_scroll.
 vec3 lamplight(vec3 spot, vec2 pixel) {
 	vec2 on_ground = floor(pixel);
 	vec3 light = vec3(0.0);
+	// Under a roof only lights under a roof reach, so a fire outside doesn't flood the room beside it.
+	bool inside = under_roof(spot);
 	for (int i = 0; i < lamp_count; i++) {
 		vec4 at = texelFetch(lamp_list, ivec2(i, 0), 0);
 		float far = distance(spot, at.xyz);
-		if (far < at.w) {
-			light += texelFetch(lamp_list, ivec2(i, 1), 0).rgb * pool(far, at.w, on_ground);
+		if (far < at.w && (!inside || under_roof(at.xyz))) {
+			float lit = pool(far, at.w, on_ground);
+			light += texelFetch(lamp_list, ivec2(i, 1), 0).rgb * lit * mix(AMBER, vec3(1.0), lit);
 		}
 	}
 	// Several side by side don't burn it out.
 	float much = max(light.r, max(light.g, light.b));
-	return light / (1.0 + much * 0.5);
+	return light / (1.0 + much * CROWDED);
 }
 
 // The sky's light the night took, given back under a roof, and nothing outdoors.

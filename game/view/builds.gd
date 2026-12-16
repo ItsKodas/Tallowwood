@@ -13,11 +13,15 @@ const FIRE_FROM := 17.0
 const FIRE_TO := 7.0
 const ICON_SIZE := 0.56
 # How far each kind of light reaches, in tiles. A string of lights gives three, which together make a long oval.
-const LANTERN_REACH := 5.0
+const LANTERN_REACH := 5.5
 const STRING_REACH := 2.6
 const FIRE_REACH := 6.0
-const LAMP_COLOR := Color("ffb060")
-const FIRE_COLOR := Color("ff9a48")
+# How high the string lights' bulbs hang.
+const STRING_HIGH := 1.7
+# Their colour and how bright they are, well over 1 because the grass they light is dark at night. More red than
+# green, so a pool reads amber on grass too.
+const LAMP_COLOR := Color(5.0, 2.4, 0.8)
+const FIRE_COLOR := Color(5.6, 2.4, 0.7)
 # A fire changes this many times a second, by up to this much either way, and holds between changes.
 const FLICKERS := 4.0
 const FLICKER_BY := 0.08
@@ -295,7 +299,8 @@ func step(seconds: float, hour: float, lamps: float, me: Vector2) -> void:
 	for id in _drawn:
 		if _drawn[id].has("smoke"):
 			_drawn[id].smoke.emitting = id in cooking and _drawn[id].build.left <= 0
-	for one in _drawn.values():
+	for id in _drawn:
+		var one: Dictionary = _drawn[id]
 		if one.pop > 0.0:
 			one.pop = maxf(one.pop - seconds, 0.0)
 			one.node.scale = Vector3.ONE * (1.0 + sin(one.pop / POP_SECONDS * PI) * 0.09)
@@ -308,6 +313,9 @@ func step(seconds: float, hour: float, lamps: float, me: Vector2) -> void:
 		one.glow.visible = brightness > 0.1
 		if brightness > 0.1:
 			one.lit = brightness
+		# A fire's halo flickers with its light.
+		if one.build.what == "campfire":
+			one.glow.scale = Vector3.ONE * _flicker(id)
 
 
 # The barbecues with a visitor sitting near.
@@ -333,7 +341,7 @@ func lights() -> Array:
 				out.append({"at": stands * Vector3(0.0, 1.45, -0.3), "reach": LANTERN_REACH, "color": LAMP_COLOR * one.lit})
 			"string_lights":
 				for x in [-0.69, 0.0, 0.69]:
-					out.append({"at": stands * Vector3(x, 1.75, 0.0), "reach": STRING_REACH, "color": LAMP_COLOR * one.lit})
+					out.append({"at": stands * Vector3(x, STRING_HIGH, 0.0), "reach": STRING_REACH, "color": LAMP_COLOR * one.lit})
 			"campfire":
 				var flicker := _flicker(id)
 				out.append({"at": stands * Vector3(0.0, 0.5, 0.0), "reach": FIRE_REACH * flicker, "color": FIRE_COLOR * (one.lit * flicker)})
@@ -433,8 +441,8 @@ func _make(build: Dictionary) -> Dictionary:
 
 func _add_light(one: Dictionary) -> void:
 	var is_fire: bool = one.build.what == "campfire"
-	var at := Vector3(0.0, 0.5, 0.0) if is_fire else Vector3(0.0, 1.7, 0.0) if one.build.what == "string_lights" else Vector3(0.0, 1.45, -0.3)
-	one.glow = Sparks.glow(Color("ffb454") * 0.4, 4.0)
+	var at := Vector3(0.0, 0.5, 0.0) if is_fire else Vector3(0.0, STRING_HIGH, 0.0) if one.build.what == "string_lights" else Vector3(0.0, 1.45, -0.3)
+	one.glow = Sparks.glow(Color("ff9a40") * 0.45, 4.0)
 	one.glow.position = at
 	one.glow.visible = false
 	one.node.add_child(one.glow)

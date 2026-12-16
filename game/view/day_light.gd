@@ -12,7 +12,7 @@ const ALREADY_THERE := 23.0
 # After dark the same light is the moon. dark is how far the night has closed in: 0 at dusk, 1 once it's late.
 # The 2.0 key is only there to hold dark at 1 through the small hours; the rest of it is the line from 22.0 to 5.0.
 const KEYS := [
-	{"hour": 2.0, "sun": Color(0.5608, 0.6392, 0.8784), "sun_energy": 0.1371, "sun_height": 42.14, "sun_side": 0.1, "ambient": Color(0.4605, 0.4801, 0.7619), "ambient_energy": 0.4786, "sky": Color(0.1552, 0.1871, 0.3821), "horizon": Color(0.4818, 0.3216, 0.4482), "lamps": 1.0, "dark": 1.0, "stars": 0.7714},
+	{"hour": 2.0, "sun": Color(0.4448, 0.5434, 0.8919), "sun_energy": 0.2357, "sun_height": 42.14, "sun_side": 0.1, "ambient": Color(0.4605, 0.4801, 0.7619), "ambient_energy": 0.4786, "sky": Color(0.1552, 0.1871, 0.3821), "horizon": Color(0.4818, 0.3216, 0.4482), "lamps": 1.0, "dark": 1.0, "stars": 0.7714},
 	{"hour": 5.0, "sun": Color("8fa3e0"), "sun_energy": 0.0, "sun_height": 40.0, "sun_side": 0.1, "ambient": Color("8a8fd0"), "ambient_energy": 0.5, "sky": Color("34407c"), "horizon": Color("b06a80"), "lamps": 1.0, "dark": 0.6, "stars": 0.6},
 	{"hour": 7.0, "sun": Color("ffd0a0"), "sun_energy": 0.7, "sun_height": 32.0, "sun_side": 0.1, "ambient": Color("c4b8d8"), "ambient_energy": 0.52, "sky": Color("7fb0d0"), "horizon": Color("f7c48a"), "lamps": 0.0, "dark": 0.0, "stars": 0.0},
 	{"hour": 12.0, "sun": Color("fff0d2"), "sun_energy": 0.66, "sun_height": 62.0, "sun_side": 0.1, "ambient": Color("c9cbe0"), "ambient_energy": 0.52, "sky": Color("5f9fd0"), "horizon": Color("cfe3d8"), "lamps": 0.0, "dark": 0.0, "stars": 0.0},
@@ -22,8 +22,8 @@ const KEYS := [
 	{"hour": 18.4, "sun": Color("ec8c62"), "sun_energy": 0.65, "sun_height": 9.0, "sun_side": 0.6, "ambient": Color("8c74b4"), "ambient_energy": 0.5, "sky": Color("45407c"), "horizon": Color("fb7a44"), "lamps": 1.0, "dark": 0.0, "stars": 0.1},
 	{"hour": 18.9, "sun": Color("c05a5a"), "sun_energy": 0.0, "sun_height": 8.0, "sun_side": 0.65, "ambient": Color("7068b4"), "ambient_energy": 0.48, "sky": Color("2e2f66"), "horizon": Color("b8506a"), "lamps": 1.0, "dark": 0.0, "stars": 0.5},
 	{"hour": 19.0, "sun": Color("8fa3e0"), "sun_energy": 0.0, "sun_height": 45.0, "sun_side": 0.1, "ambient": Color("6c67b4"), "ambient_energy": 0.48, "sky": Color("2b2c62"), "horizon": Color("a84a6a"), "lamps": 1.0, "dark": 0.0, "stars": 0.6},
-	{"hour": 19.6, "sun": Color("8fa3e0"), "sun_energy": 0.3, "sun_height": 45.0, "sun_side": 0.1, "ambient": Color("5a5fb0"), "ambient_energy": 0.46, "sky": Color("1c1f4a"), "horizon": Color("5a3a6a"), "lamps": 1.0, "dark": 1.0, "stars": 1.0},
-	{"hour": 22.0, "sun": Color("8fa3e0"), "sun_energy": 0.32, "sun_height": 45.0, "sun_side": 0.1, "ambient": Color("5a5fb0"), "ambient_energy": 0.45, "sky": Color("171a3e"), "horizon": Color("343260"), "lamps": 1.0, "dark": 1.0, "stars": 1.0},
+	{"hour": 19.6, "sun": Color("4a6ae8"), "sun_energy": 0.3, "sun_height": 45.0, "sun_side": 0.1, "ambient": Color("5a5fb0"), "ambient_energy": 0.46, "sky": Color("1c1f4a"), "horizon": Color("5a3a6a"), "lamps": 1.0, "dark": 1.0, "stars": 1.0},
+	{"hour": 22.0, "sun": Color("4a6ae8"), "sun_energy": 0.55, "sun_height": 45.0, "sun_side": 0.1, "ambient": Color("5a5fb0"), "ambient_energy": 0.45, "sky": Color("171a3e"), "horizon": Color("343260"), "lamps": 1.0, "dark": 1.0, "stars": 1.0},
 ]
 
 

@@ -126,7 +126,7 @@ static func _round_fade() -> ImageTexture:
 	for y in wide:
 		for x in wide:
 			var away := Vector2(x + 0.5 - wide / 2.0, y + 0.5 - wide / 2.0).length() / (wide / 2.0)
-			var shade := 1.0 if away < 0.3 else 0.5 if away < 0.6 else 0.2 if away < 0.95 else 0.0
+			var shade := 1.0 if away < 0.3 else 0.22 if away < 0.6 else 0.07 if away < 0.95 else 0.0
 			image.set_pixel(x, y, Color(shade, shade, shade))
 	return ImageTexture.create_from_image(image)
 

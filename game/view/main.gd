@@ -15,6 +15,8 @@ const DAWN_SECONDS := 1.6
 # How long the camera takes to glide a quarter turn round.
 const TURN_SECONDS := 0.4
 const DARK := Color("17131f")
+# How bright the lamps' pools are before the night closes in, at dusk or in a storm by day, so they stay small spots.
+const DUSK_SHARE := 0.12
 
 var screen := PixelScreen.new()
 var folks := Folks.new()
@@ -380,6 +382,10 @@ func empty() -> void:
 	_weather.clear()
 	_darkness = 0.0
 	_out = 0.0
+	# No lamps or night are left behind for the title or the character's screen, which share the shaders.
+	LampList.show([])
+	RenderingServer.global_shader_parameter_set("night_floor", 0.0)
+	RenderingServer.global_shader_parameter_set("indoor_night", Vector3.ZERO)
 
 
 # What Session says.
@@ -1286,7 +1292,12 @@ func _middle() -> Vector2:
 # The lights nearest the middle of the screen, and the sky's light the night took, for every shader. See night.gdshaderinc.
 func _show_night() -> void:
 	var middle := _middle()
-	LampList.show(LampList.nearest(_builds.lights(), Vector3(middle.x, 0.0, middle.y)))
+	# The pools grow as the night closes in. See DUSK_SHARE.
+	var share := lerpf(DUSK_SHARE, 1.0, _sky.dark())
+	var lights := _builds.lights()
+	for light in lights:
+		light["color"] *= share
+	LampList.show(LampList.nearest(lights, Vector3(middle.x, 0.0, middle.y)))
 	var taken := _sky.taken()
 	RenderingServer.global_shader_parameter_set("night_floor", _sky.dark() * SkyLight.NIGHT_FLOOR * lerpf(0.75, 1.25, _sky.night_brightness))
 	RenderingServer.global_shader_parameter_set("indoor_night", Vector3(taken.r, taken.g, taken.b))
