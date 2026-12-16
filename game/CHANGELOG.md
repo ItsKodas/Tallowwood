@@ -15,6 +15,9 @@ one you've got.
 - The host has a console: the key left of 1 opens and closes it. Tab fills in what you're typing. Type help for what it can
   do. weather clear, showers, rain or storm sets the weather for everyone until the next morning, and weather auto gives
   the day its own weather back.
+- Crafting is a grid of pictures. Click one to see what it needs and how many of each are here, pick how many with - and
+  + or Most, then one button makes them all. What takes a workbench is greyed until you stand by one, and so is anything
+  you're short of. What's being made is along the bottom.
 
 ## 0.3.0 (16 December 2026)
 
