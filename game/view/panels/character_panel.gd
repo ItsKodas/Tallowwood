@@ -30,7 +30,7 @@ func _init(folks: Folks) -> void:
 	var crafting := ChunkyButton.new([{"words": "Crafting"}, {"key": "C"}], func(): crafting_pressed.emit())
 	crafting.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var hint := Chunky.paragraph("Drag things around. Hold Ctrl and click a stack to send it across.", 190.0, Brush.WORDS - 1, Chunky.FAINT)
+	var hint := Chunky.paragraph("Drag things around. Hold Shift and click a stack to send it across.", 190.0, Brush.WORDS - 1, Chunky.FAINT)
 	var pack := Chunky.stack([Chunky.row([title, close], 10), pack_row, hint, crafting], 10)
 	super([Chunky.row([_myself(), pack], 16)])
 	refresh()

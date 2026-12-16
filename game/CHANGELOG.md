@@ -27,6 +27,7 @@ one you've got.
 - The morning card names salads, sandwiches, wraps and fruit cups sold at the counter, instead of a blank.
 - F opens whatever storage you're facing, even behind a wall where it's hard to click. Hold F instead and a ring fills,
   then what matches goes in, or a pallet's unpacked. With storage open, F closes it and holding F puts things in.
+- In the backpack, Shift + click sends a stack across to the hotbar or back. Ctrl + click still does too.
 
 ## 0.4.0 (16 December 2026)
 

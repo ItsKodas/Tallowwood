@@ -182,7 +182,7 @@ func _ready() -> void:
 	hands.opened.connect(open_build)
 	hud.slot_clicked.connect(_on_slot_clicked)
 	hud.bar.drag_started.connect(func(slot): drag.start("bar", hud.bar, slot))
-	hud.bar.ctrl_clicked.connect(func(slot):
+	hud.bar.quick_clicked.connect(func(slot):
 		if panel is CharacterPanel:
 			_send_across("bar", slot)
 		else:
@@ -808,7 +808,7 @@ func open_character() -> void:
 	var me := CharacterPanel.new(folks)
 	me.crafting_pressed.connect(open_crafting)
 	me.pack_row.drag_started.connect(func(slot): drag.start("pack", me.pack_row, slot))
-	me.pack_row.ctrl_clicked.connect(func(slot): _send_across("pack", slot))
+	me.pack_row.quick_clicked.connect(func(slot): _send_across("pack", slot))
 	_open(me)
 	drag.targets = [{"list": "bar", "row": hud.bar}, {"list": "pack", "row": me.pack_row}, {"list": "back", "slot": me.back_slot}]
 
