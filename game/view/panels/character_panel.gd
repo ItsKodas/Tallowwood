@@ -1,7 +1,7 @@
 class_name CharacterPanel
 extends ChunkyPanel
 
-# What E opens: me, with what I'm wearing, and my backpack beside me. Crafting is on C.
+# What Tab opens: me, with what I'm wearing, and my backpack beside me. Crafting is on C.
 
 signal closed
 signal crafting_pressed
@@ -25,7 +25,7 @@ func _init(folks: Folks) -> void:
 	_folks = folks
 	pack_row.list = "pack"
 	pack_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var close := ChunkyButton.new([{"words": "Close"}, {"key": "E"}], func(): closed.emit())
+	var close := ChunkyButton.new([{"words": "Close"}, {"key": "Tab"}], func(): closed.emit())
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var crafting := ChunkyButton.new([{"words": "Crafting"}, {"key": "C"}], func(): crafting_pressed.emit())
 	crafting.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN

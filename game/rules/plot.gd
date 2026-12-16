@@ -175,6 +175,9 @@ static func blocked(state: Dictionary) -> Obstacles:
 			out.cells[cell] = true
 	for id in state.builds:
 		var build: Dictionary = state.builds[id]
+		# Up on a table or a window ledge, it's out of everyone's way.
+		if Tops.rides(build):
+			continue
 		if build.has("at"):
 			out.add_box(id, box_of(build))
 		# Smaller than its tiles, like a lamp post, so only that much is in the way.

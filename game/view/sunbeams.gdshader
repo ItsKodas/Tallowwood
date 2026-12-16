@@ -14,6 +14,9 @@ varying float specks;
 // How much brighter one is than a sheet.
 const float SPECK_LIGHT = 14.0;
 const float SPECKS = 14.0;
+// Seen from the sun's side, looking the way the light goes, every sheet is stacked up in front of what it lights and it
+// all goes to glare. Beams fade out from side-on (0) to there (FADED_BY), and only show looking across or into the light.
+const float FADED_BY = 0.35;
 
 void vertex() {
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -50,7 +53,10 @@ void fragment() {
 	vec3 up = cross(across, towards_sun);
 	vec2 at = vec2(dot(spot, across), dot(spot, up));
 	float rays = spread(at * vec2(9.0, 4.0) + vec2(TIME * 0.12, 0.0)) * 0.65 + spread(at * vec2(21.0, 7.0) - vec2(TIME * 0.2, 0.0)) * 0.35;
-	ALPHA = UV.x * (UV.y > 0.5 ? 1.0 : mix(0.25, 1.6, smoothstep(0.3, 0.75, rays)));
+	vec2 look = normalize(-INV_VIEW_MATRIX[2].xz + vec2(0.0001));
+	vec2 going = normalize(-towards_sun.xz + vec2(0.0001));
+	float facing = 1.0 - smoothstep(0.0, FADED_BY, dot(look, going));
+	ALPHA = facing * UV.x * (UV.y > 0.5 ? 1.0 : mix(0.3, 1.25, smoothstep(0.3, 0.75, rays)));
 	// Dust, one speck here and there, drifting down.
 	vec3 drift = vec3(spot.x + sin(TIME * 0.21 + spot.z * 2.0) * 0.12 + TIME * 0.03, spot.y, spot.z + sin(TIME * 0.17 + spot.x * 2.0) * 0.12);
 	vec2 grain = floor(drift.xz * SPECKS);

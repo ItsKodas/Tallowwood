@@ -24,9 +24,9 @@ const STARTING_PACK := "small_pack"
 # on_sign is what the highway reads. price is for one. one is what a single one's called, where leaving off the s won't do.
 # bulk is how many times fewer of them anyone buys at once.
 const ITEMS := {
-	"axe": {"name": "Axe"},
-	"pickaxe": {"name": "Pickaxe"},
-	"scythe": {"name": "Scythe"},
+	"axe": {"name": "Axe", "many": "axes"},
+	"pickaxe": {"name": "Pickaxe", "many": "pickaxes"},
+	"scythe": {"name": "Scythe", "many": "scythes"},
 	"wood": {"name": "Wood", "on_sign": "Firewood", "price": 4},
 	"sticks": {"name": "Sticks", "on_sign": "Kindling", "price": 2},
 	"stone": {"name": "Stone", "on_sign": "Stone", "price": 5},
@@ -37,8 +37,9 @@ const ITEMS := {
 	"bricks": {"name": "Bricks"},
 	"glass": {"name": "Glass", "one": "pane of glass"},
 	"wireless": {"name": "Radio", "stack": 1},
-	"hoe": {"name": "Hoe"},
-	"watering_can": {"name": "Watering can"},
+	"bell": {"name": "Service bell", "stack": 1},
+	"hoe": {"name": "Hoe", "many": "hoes"},
+	"watering_can": {"name": "Watering can", "many": "watering cans"},
 	"small_pack": {"name": "Small backpack", "stack": 1, "slots": 8},
 	"day_pack": {"name": "Day pack", "stack": 1, "slots": 12},
 	"hiking_pack": {"name": "Hiking pack", "stack": 1, "slots": 16},
@@ -67,7 +68,7 @@ const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins"
 const GOODS := GATHERED + PRODUCE
 const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops"]
 # What can go in storage.
-const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", HOE, WATERING_CAN] + SEEDS + ["loaves", "wraps"] + PACKS
+const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN] + SEEDS + ["loaves", "wraps"] + PACKS
 
 # What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
 # plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.
@@ -151,10 +152,13 @@ const BUILDS := {
 		"about": "Keeps what's made until tonight. Everything made goes off overnight."},
 	"counter": {"name": "Counter", "in": "Kitchen", "cost": {"planks": 4}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.6),
 		"about": "Customers queue at the front. Stand behind it to serve."},
+	# Anywhere a radio goes, and it makes that somewhere to serve from. Taking it down gives the bell back.
+	"bell": {"name": "Service bell", "in": "Kitchen", "cost": {"planks": 2}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.3, 0.3), "item": "bell",
+		"about": "Makes anywhere a counter. Customers queue at the front."},
 	"help_wanted": {"name": "Help Wanted sign", "in": "Kitchen", "cost": {"wood": 2, "planks": 1}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3),
 		"about": "Now and then someone who stops asks for work. Click it to see who works here, each job and the hours."},
 	"menu_board": {"name": "Menu board", "in": "Kitchen", "cost": {"wood": 2, "planks": 2}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3),
-		"about": "Goes near a counter's front. Click it to choose what's for sale, and to open or close."},
+		"about": "Goes near a counter's or bell's front. Click it to choose what's for sale, and to open or close."},
 	"swag": {"name": "Swag", "in": "Sleeping", "cost": {"grass": 8, "sticks": 2}, "hits": 2, "size": Vector2i(1, 2), "is_solid": false, "is_bed": true, "sore_until": Day.SORE_AFTER_SWAG,
 		"about": "A bedroll for one. Better than the ground."},
 	"bed": {"name": "Bed", "in": "Sleeping", "cost": {"wood": 8, "grass": 12}, "hits": 4, "size": Vector2i(1, 2), "is_bed": true,
@@ -239,16 +243,16 @@ const PIECES := {
 	"stone_glass_window": {"name": "Stone glass window", "cost": {"bricks": 2, "glass": 1}, "is_floor": false, "stops": true,
 		"about": "Lets the sun in. Order glass on your phone."},
 	"serving_window": {"name": "Serving window", "cost": {"planks": 3}, "is_floor": false, "stops": true,
-		"about": "A hatch to serve food through. Put a counter just inside it, with its front facing out."},
+		"about": "A hatch to serve food through. Put a counter just inside it facing out, or a bell on its ledge."},
 	"door": {"name": "Door", "cost": {"planks": 3}, "is_floor": false, "stops": false,
 		"about": "Opens by itself, or click to keep it open."},
 }
 
 
-# "2 planks", or "1 more plank" with "more " between.
+# "2 planks", or "1 more plank" with "more " between. A tool's name is for one, so many says what more than one are.
 static func some(item: String, many: int, between := "") -> String:
 	var words: String = ITEMS[item].name.to_lower()
-	return "%d %s%s" % [many, between, ITEMS[item].get("one", words.trim_suffix("s")) if many == 1 and item != "grass" else words]
+	return "%d %s%s" % [many, between, ITEMS[item].get("one", words.trim_suffix("s")) if many == 1 and item != "grass" else ITEMS[item].get("many", words)]
 
 
 # "Koda", "Koda and Sam" or "Koda, Sam, Jo and 2 more".
@@ -288,8 +292,8 @@ static func has_front(what: String) -> bool:
 	return what in FACES
 
 
-# Whether it can go anywhere, at any angle, instead of lined up with the tiles. foot is the room it really takes up. Nothing
-# that drivers use can, so there's always a tile to stand on beside it.
+# Whether it can go anywhere, at any angle, instead of lined up with the tiles. foot is the room it really takes up. Counters
+# and bells can, so where their customers stand is worked out from their middle (Dishes.queue_spots).
 
 static func can_go_anywhere(what: String) -> bool:
 	return BUILDS[what].has("foot")

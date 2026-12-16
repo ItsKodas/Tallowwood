@@ -105,3 +105,22 @@ func test_it_clears_bit_by_bit_and_forgets_whoever_left(t):
 	t.eq(hiding._people.Sam.share, 1.0)
 	hiding.step(0.1, {})
 	t.eq(hiding._people.size(), 0)
+
+
+# Tall shelves a step in front hide all of someone but the top of their head, and they still go thin. A counter they're
+# serving from, which hides as much of them, never does.
+func _box(high: float, ahead: float) -> Array:
+	var box := BoxMesh.new()
+	box.size = Vector3(3.0, high, 0.1)
+	var across := Basis(Iso.camera_basis().x, Vector3.UP, Iso.camera_basis().x.cross(Vector3.UP))
+	return [box, Transform3D(across, Vector3(HERE.x, high / 2.0, HERE.y) + Vector3(NEARER.x, 0.0, NEARER.y) * ahead)]
+
+
+func test_tall_things_hiding_all_but_a_head_go_thin(t):
+	var shelves := _box(2.0, 1.6)
+	t.ok(_is_hidden_by(shelves[0], shelves[1]), "tall shelves a step in front")
+	t.ok(_is_hidden_by(shelves[0], shelves[1], true), "and they stay thin")
+	var counter := _box(1.06, 0.3)
+	t.ok(not _is_hidden_by(counter[0], counter[1]), "a counter they're serving from")
+	var further := _box(2.0, 4.0)
+	t.ok(not _is_hidden_by(further[0], further[1]), "tall shelves too far off to hide much of them")

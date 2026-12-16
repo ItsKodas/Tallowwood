@@ -8,12 +8,12 @@ signal closed
 signal left
 
 const WIDTH := 400.0
-const KEY_WORDS := 270.0
+const KEY_WORDS := 340.0
 const KEYS := [
 	["WASD", "Jog. Hold Shift to walk"], ["Mouse", "Use what's in your hand. Hold to keep going"], ["Space", "Use it on what's ahead of you"], ["1-9", "Pick from the hotbar, or use the wheel"],
-	["B", "Build, with your hammer"], ["X", "Take things down, or stop"], ["E", "See your character and backpack, close what's open, or sit on a bench beside you. I always shows your character and backpack"], ["C", "Craft, by hand or at a workbench beside you"], ["R", "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Shift puts them off the grid"], ["Click", "Open storage, or pick up a pile"], ["Middle click", "Hold it to pick an expression, and try a chat"], ["Right click", "Put what's in your hand in storage, or on the ground. Move things with your hammer"],
-	["F", "Put in storage what it already has. Use a sign, bed or radio"], ["Ctrl", "Click for 10 at once, Shift for 100, or both for 1,000"], ["Shift", "Drag to draw a line, or Ctrl + Shift for an area"], ["Watering can", "Click soil, or Shift and drag a row. Click a pond or tank to fill it, F to pour in"], ["Z", "Sleep, from 8:00 pm"], ["P", "Your phone: order deliveries, run the business, ring people"],
-	["- +", "Zoom. Ctrl + scroll does it too"], ["Tab", "Names"], ["F11", "Full screen and back. Alt + Enter does it too"],
+	["B", "Build, with your hammer"], ["X", "Take things down, or stop"], ["Tab", "Your character and backpack. I does it too"], ["C", "Craft, by hand or at a workbench beside you"], ["R", "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Shift puts them off the grid"], ["Click", "Open storage, or pick up a pile"], ["Middle click", "Hold it to pick an expression, and try a chat"], ["Right click", "Put what's in your hand in storage, or on the ground. Move things with your hammer"],
+	["F", "Sit on a bench beside you. Put in storage what it already has. Use a sign, bed or radio"], ["Ctrl", "Click for 10 at once, Shift for 100, or both for 1,000"], ["Shift", "Drag to draw a line or water a row. Ctrl + Shift for an area"], ["Z", "Sleep, from 8:00 pm"], ["P", "Your phone: order deliveries, run the business, ring people"],
+	["Q E", "Turn the view"], ["- +", "Zoom. Ctrl + scroll does it too"], ["N", "Hold to see names"], ["F11", "Full screen and back. Alt + Enter does it too"],
 ]
 
 var _music: Music
@@ -62,8 +62,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 static func _keys() -> Control:
-	# Two to a page's width, or it's taller than a small window. An odd one over goes on the right, which is shorter.
-	var half := floori(KEYS.size() / 2.0)
+	# Two to a page's width, or it's taller than a small window.
+	var half := ceili(KEYS.size() / 2.0)
 	return Chunky.row([KEYS.slice(0, half), KEYS.slice(half)].map(func(some):
 		var out := Chunky.stack(some.map(func(row): return Chunky.row([_key(row[0]), Chunky.paragraph(row[1], KEY_WORDS, Brush.WORDS - 1)], 10)), 8)
 		out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN

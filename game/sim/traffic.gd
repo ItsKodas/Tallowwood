@@ -75,6 +75,26 @@ const DONATES := Vector2i(1, 5)
 const NOTE_CHANCE := 0.15
 const NOTES := ["Thanks for the fire.", "Lovely spot. Keep it up.", "Best stop between here and Brisbane.", "For the flowers.", "Ta. Needed that.", "From a tired truckie. Cheers.", "The kids loved the birdbath.", "Coming back this way Friday."]
 const CHECKS_EVERY := 1.0
+# Someone stopping for a rest with a free barbecue within easy walking distance may cook on it first, more likely at meal
+# times. They bring their own food, so nothing's paid for or taken from storage. GRILLS_FOR is how long they stand there,
+# and WAITS_FOR_GRILL how long they'll wait nearby for one that's in use before they go and sit. STANDS_OFF is how far
+# out from its front they stand.
+const GRILLS_AT_MEALS := 0.5
+const GRILLS_BETWEEN := 0.2
+const WALKS_TO_GRILL := 12.0
+const GRILLS_FOR := 30.0
+const WAITS_FOR_GRILL := 10.0
+const STANDS_OFF := 0.45
+# Nobody cooks in the night, from GRILLS_TO until GRILLS_FROM, or while it's raining.
+const GRILLS_FROM := 7.0
+const GRILLS_TO := 21.0
+# Where a cook tries to stand, in quarter turns from its front: the front, then either end, then the back.
+const GRILL_SIDES := [0, 1, 3, 2]
+# What they carry away from it, as Highway draws it: a plate of snags and bread.
+const GRILLED := "grilled"
+# Who's at a barbecue, holding it for themselves: on the way to it, or cooking.
+const AT_GRILL := ["to_grill", "grilling"]
+const GRILL_DOINGS := ["to_grill", "grilling", "to_grill_wait", "grill_wait"]
 
 const DRIVING := 0
 const PULLING_IN := 1
@@ -91,7 +111,8 @@ const MEALS := [Vector2(7.0, 9.0), Vector2(12.0, 14.0), Vector2(17.0, 19.0)]
 const GIVES_UP := ["Can't wait all day, sorry.", "Too slow, mate. Next time.", "I'll grab something in town."]
 var vehicles: Array[Dictionary] = []
 # {id, at, facing, way, doing, item, many, from, wait, carries}, with the same id as their vehicle. doing is "in",
-# "shopping", "back" or "gone". is_stuck means there's no way back, so they go straight through.
+# "shopping", "back" or "gone". is_stuck means there's no way back, so they go straight through. Someone cooking has grill,
+# the barbecue's id, and grill_side, where they stand at it, while they're one of GRILL_DOINGS. Nobody else has them.
 var shoppers: Array[Dictionary] = []
 
 var _land: WeakRef
@@ -99,6 +120,8 @@ var _next_id := 1
 var _until_next := [1.0, 2.5]
 var _luck := RandomNumberGenerator.new()
 var _until_check := 0.0
+# For tests: the chance anyone cooks, whatever the hour. Less than 0 goes by the hour.
+var grill_odds := -1.0
 
 
 func _init(land: Homestead) -> void:
@@ -198,8 +221,12 @@ func take_on(one: Dictionary, name: String) -> void:
 
 # The kitchen's customers.
 
+static func is_meal_time(hour: float) -> bool:
+	return MEALS.any(func(meal): return hour >= meal.x and hour < meal.y)
+
+
 static func hungry_an_hour(hour: float) -> float:
-	if MEALS.any(func(meal): return hour >= meal.x and hour < meal.y):
+	if is_meal_time(hour):
 		return HUNGRY_AT_MEALS
 	return HUNGRY_BETWEEN if hour >= 6.0 and hour < 21.0 else 0.0
 
@@ -223,12 +250,12 @@ func add_hungry(wants := []) -> Dictionary:
 	return vehicle
 
 
-# {counter: menu} for counters with something on an open board.
+# {counter: menu} for counters and bells with something on an open board.
 func _open_counters() -> Dictionary:
 	var state := _home().state
 	var out := {}
 	for id in state.builds:
-		if state.builds[id].what == "counter" and Dishes.why_counter_closed(state, id) == "":
+		if Dishes.is_serving_spot(state, state.builds[id]) and Dishes.why_counter_closed(state, id) == "":
 			out[id] = Dishes.menu_at(state, id)
 	return out
 
@@ -293,12 +320,13 @@ func _queues(seconds: float) -> void:
 			continue
 		var counter: int = shopper.counter
 		done[counter] = true
-		if not state.builds.has(counter):
+		# Gone, or a bell that's been put on a counter, which serves by itself.
+		if not state.builds.has(counter) or not Dishes.is_serving_spot(state, state.builds[counter]):
 			for one in _in_queue(counter):
 				_give_up(one, "")
 			continue
 		var line := _in_queue(counter)
-		var spots := Dishes.queue_spots(state.builds[counter])
+		var spots := Dishes.queue_spots(state, state.builds[counter])
 		for i in line.size():
 			var one: Dictionary = line[i]
 			one.patience -= seconds
@@ -329,8 +357,8 @@ func _queues(seconds: float) -> void:
 				continue
 			front.ordered = wanted[_luck.randi() % wanted.size()]
 			home.set_build(counter, {"ticket": {"id": front.id, "dish": front.ordered}, "served_by": ""})
-			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and Dishes.is_behind(build, home.spot_of(one))) \
-				or (home.staff.walkers.any(func(one): return Dishes.is_behind(build, one.at)) and _has_nearby(build, front.ordered))
+			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and Dishes.is_behind(state, build, home.spot_of(one))) \
+				or (home.staff.walkers.any(func(one): return Dishes.is_behind(state, build, one.at)) and _has_nearby(build, front.ordered))
 			if not is_served:
 				home.change({"do": "bell", "id": counter, "at": Plot.middle_of(build)})
 
@@ -363,11 +391,16 @@ func served(id: int) -> void:
 			shopper.erase("counter")
 			shopper.carries = shopper.get("ordered", "")
 			if not _find_any_seat(shopper):
-				shopper.doing = "to_eat"
-				var door := Vector2i(_door_of(_car_of(shopper)).floor())
-				var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {door: true}, _home().in_the_way())
-				shopper.way = [door] if way == null else way
+				_eat_by_car(shopper)
 			return
+
+
+# Nowhere to sit, so they eat it standing by the car.
+func _eat_by_car(shopper: Dictionary) -> void:
+	shopper.doing = "to_eat"
+	var door := Vector2i(_door_of(_car_of(shopper)).floor())
+	var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {door: true}, _home().in_the_way())
+	shopper.way = [door] if way == null else way
 
 
 # The best free seat, anywhere they can walk to, indoors too, since they've come for the food.
@@ -839,7 +872,7 @@ func _send_in(vehicle: Dictionary) -> void:
 	elif shopper.rung and vehicle.wants.is_empty():
 		pass
 	elif shopper.rests:
-		if not _find_seat(shopper):
+		if not _think_about_grilling(shopper) and not _find_seat(shopper):
 			_head_back(shopper)
 	else:
 		_find_goods(shopper, vehicle.wants)
@@ -866,6 +899,7 @@ func _find_goods(shopper: Dictionary, wants: Array) -> void:
 
 func _shop(shopper: Dictionary, seconds: float) -> void:
 	_check_seat(shopper)
+	_check_grill(shopper)
 	if shopper.doing == "sitting":
 		shopper.sat += seconds
 	if shopper.wait > 0.0:
@@ -888,6 +922,14 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 				_head_back(shopper)
 		"to_seat":
 			_sit_down(shopper)
+		"to_grill":
+			_start_grilling(shopper)
+		"grilling":
+			_done_grilling(shopper)
+		"to_grill_wait":
+			shopper.doing = "grill_wait"
+		"grill_wait":
+			_wait_for_grill(shopper, seconds)
 		"to_apply":
 			shopper.doing = "applying"
 			shopper.wait = Staff.WAITS
@@ -938,10 +980,7 @@ func _check_seat(shopper: Dictionary) -> void:
 func _seat_again(shopper: Dictionary) -> void:
 	if shopper.get("eats", false):
 		if not _find_any_seat(shopper):
-			shopper.doing = "to_eat"
-			var door := Vector2i(_door_of(_car_of(shopper)).floor())
-			var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {door: true}, _home().in_the_way())
-			shopper.way = [door] if way == null else way
+			_eat_by_car(shopper)
 	elif not _find_seat(shopper):
 		_head_back(shopper)
 
@@ -1155,7 +1194,10 @@ func _chat_gone(shopper: Dictionary) -> void:
 # Storage has gone somewhere else, so whoever's on the way to it goes there instead.
 func has_moved(id: int) -> void:
 	for shopper in shoppers:
-		if shopper.doing == "in" and shopper.from == id:
+		# The barbecue they were cooking on, or going to, isn't where it was.
+		if shopper.get("grill", 0) == id and shopper.doing in GRILL_DOINGS:
+			_leave_grill(shopper)
+		elif shopper.doing == "in" and shopper.from == id:
 			_look_again(shopper)
 		# On the way to a seat that's moved: somewhere else, or home.
 		elif shopper.doing == "to_seat" and shopper.seat.get("id", 0) == id:
@@ -1167,6 +1209,10 @@ func has_moved(id: int) -> void:
 func _look_again(shopper: Dictionary) -> void:
 	var builds: Dictionary = _home().state.builds
 	var blocked := _home().in_the_way()
+	# Somewhere to cook that they can't get to any more, so they go and sit instead.
+	if shopper.doing in GRILL_DOINGS:
+		_leave_grill(shopper)
+		return
 	if shopper.doing == "in" and builds.has(shopper.from):
 		var way: Variant = Plot.way(Vector2i(shopper.at.floor()), Plot.beside(builds[shopper.from], blocked), blocked)
 		if way != null:
@@ -1195,20 +1241,34 @@ func _walk(shopper: Dictionary, seconds: float) -> void:
 const DISHES_FROM := 100
 
 
+# A plate off the barbecue, just under the dishes.
+const GRILLED_CODE := DISHES_FROM - 1
+
+
 static func carry_code(item: String) -> int:
+	if item == GRILLED:
+		return GRILLED_CODE
 	return DISHES_FROM + Dishes.ALL.find(item) if Dishes.is_dish(item) else Things.GOODS.find(item)
 
 
 static func carried(code: int) -> String:
+	if code == GRILLED_CODE:
+		return GRILLED
 	return "" if code < 0 else Dishes.ALL[code - DISHES_FROM] if code >= DISHES_FROM else Things.GOODS[code]
+
+
+# Whether it's one plate in the hands, not an armful.
+static func is_plate(code: int) -> bool:
+	return code >= DISHES_FROM or code == GRILLED_CODE
 
 
 const VEHICLE_FIELDS := 9
 const SHOPPER_FIELDS := 6
+const GRILL_FIELDS := 2
 
 
 # Small, because it's sent so often: vehicles as [id, kind, x, y, speed, way, doing, spot, bay] and people as [id, x, y, facing, goods,
-# high], with high how high they're sitting, or -1 when they're standing.
+# high], with high how high they're sitting, or -1 when they're standing. grills is [id, barbecue] for whoever's cooking.
 func packed() -> Dictionary:
 	var cars := PackedFloat32Array()
 	for one in vehicles:
@@ -1218,4 +1278,139 @@ func packed() -> Dictionary:
 		people.append_array(PackedFloat32Array([one.id, one.at.x, one.at.y, one.facing, carry_code(one.carries), one.seat.high if one.doing == "sitting" else -1.0]))
 	people.append_array(_home().rescue.packed())
 	people.append_array(_home().staff.packed())
-	return {"vehicles": cars, "people": people}
+	var grills := PackedFloat32Array()
+	for one in shoppers:
+		if one.doing == "grilling":
+			grills.append_array(PackedFloat32Array([one.id, one.grill]))
+	return {"vehicles": cars, "people": people, "grills": grills}
+
+
+# The barbecue.
+
+# How likely someone in for a rest is to cook first, at this hour: none in the night.
+static func grill_chance(hour: float) -> float:
+	var hour_of_day := fposmod(hour, 24.0)
+	if hour_of_day < GRILLS_FROM or hour_of_day >= GRILLS_TO:
+		return 0.0
+	return GRILLS_AT_MEALS if is_meal_time(hour_of_day) else GRILLS_BETWEEN
+
+
+# Where a cook stands: out from one of its sides, in quarter turns from the front, facing it.
+static func grill_spot(build: Dictionary, side := 0) -> Vector2:
+	var out := Vector2.UP.rotated(Plot.angle_of(build) + side * PI / 2.0)
+	var foot: Vector2 = Things.BUILDS[build.what].foot
+	var deep := foot.y if side % 2 == 0 else foot.x
+	return Plot.middle_of(build) + out * (deep / 2.0 + STANDS_OFF)
+
+
+# Whoever's holding this barbecue, or {}.
+func _cook_at(id: int) -> Dictionary:
+	for one in shoppers:
+		if one.get("grill", 0) == id and one.doing in AT_GRILL:
+			return one
+	return {}
+
+
+# Finished barbecues near enough to walk to, nearest first.
+func _grills_near(at: Vector2) -> Array:
+	var state := _home().state
+	var out: Array = state.builds.keys().filter(func(id): return state.builds[id].what == "bbq" and state.builds[id].left <= 0 and Plot.middle_of(state.builds[id]).distance_to(at) <= WALKS_TO_GRILL)
+	out.sort_custom(func(a, b): return Plot.middle_of(state.builds[a]).distance_to(at) < Plot.middle_of(state.builds[b]).distance_to(at))
+	return out
+
+
+# The way to stand at it, its front first, then the other sides: {way, side}, or {} if there's no way to any.
+func _way_to_grill(shopper: Dictionary, id: int) -> Dictionary:
+	var build: Dictionary = _home().state.builds[id]
+	for side in GRILL_SIDES:
+		var cell := Vector2i(grill_spot(build, side).floor())
+		var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {cell: true}, _home().in_the_way())
+		if way != null:
+			return {"way": way, "side": side}
+	return {}
+
+
+# Whether it's a time anyone would cook: in the day, and not in the rain.
+func _is_grilling_weather() -> bool:
+	var state := _home().state
+	return grill_chance(state.hour) > 0.0 and Weather.now(state, state.hour).strength <= 0.0
+
+
+# Someone just in for a rest may cook first: on a free barbecue they can get to, or waiting by one in use. Whether they're off
+# to one.
+func _think_about_grilling(shopper: Dictionary) -> bool:
+	var near := _grills_near(shopper.at)
+	if near.is_empty() or not _is_grilling_weather():
+		return false
+	if _luck.randf() >= (grill_odds if grill_odds >= 0.0 else grill_chance(_home().state.hour)):
+		return false
+	for id in near:
+		if _cook_at(id).is_empty() and _go_to_grill(shopper, id):
+			return true
+	# All in use, so they wait by the nearest they can get to, a step short of where they'd stand.
+	for id in near:
+		var to := _way_to_grill(shopper, id)
+		if not to.is_empty():
+			to.way.pop_back()
+			shopper.merge({"way": to.way, "doing": "to_grill_wait", "grill": id, "patience": WAITS_FOR_GRILL}, true)
+			return true
+	return false
+
+
+func _go_to_grill(shopper: Dictionary, id: int) -> bool:
+	var to := _way_to_grill(shopper, id)
+	if to.is_empty():
+		return false
+	shopper.merge({"way": to.way, "doing": "to_grill", "grill": id, "grill_side": to.side}, true)
+	return true
+
+
+# There, so they start cooking, facing it.
+func _start_grilling(shopper: Dictionary) -> void:
+	var build: Dictionary = _home().state.builds[shopper.grill]
+	shopper.at = grill_spot(build, shopper.get("grill_side", 0))
+	shopper.facing = (Plot.middle_of(build) - shopper.at).angle()
+	shopper.doing = "grilling"
+	shopper.wait = GRILLS_FOR
+
+
+# Cooked, so off to sit with it: a good seat outside first, then the best free seat anywhere, or else by the car.
+func _done_grilling(shopper: Dictionary) -> void:
+	_forget_grill(shopper)
+	shopper.carries = GRILLED
+	shopper.eats = true
+	if not _find_seat(shopper) and not _find_any_seat(shopper):
+		_eat_by_car(shopper)
+
+
+# Waiting nearby for whoever's cooking, for a while.
+func _wait_for_grill(shopper: Dictionary, seconds: float) -> void:
+	if _cook_at(shopper.grill).is_empty() and _go_to_grill(shopper, shopper.grill):
+		shopper.erase("patience")
+		return
+	shopper.patience -= seconds
+	if shopper.patience <= 0.0:
+		_leave_grill(shopper)
+
+
+# Their barbecue's gone or not finished: off to sit, with nothing to eat.
+func _check_grill(shopper: Dictionary) -> void:
+	if not shopper.doing in GRILL_DOINGS:
+		return
+	var build: Dictionary = _home().state.builds.get(shopper.get("grill", 0), {})
+	if build.get("what", "") != "bbq" or build.left > 0:
+		_leave_grill(shopper)
+
+
+func _forget_grill(shopper: Dictionary) -> void:
+	for field in ["grill", "grill_side", "patience"]:
+		shopper.erase(field)
+
+
+# Off to sit instead, with nothing to eat, or back to the car if there's nowhere.
+func _leave_grill(shopper: Dictionary) -> void:
+	_forget_grill(shopper)
+	shopper.wait = 0.0
+	shopper.doing = "up"
+	if not _find_seat(shopper):
+		_head_back(shopper)

@@ -59,7 +59,7 @@ var is_thinking := false
 
 # Off while I'm still on my way here, and while there's nothing for me to do.
 var shows_me := true
-# Whether what's at a spot is drawn. See Houses.shows().
+# Whether what's at a spot is drawn. Everyone is, unless a test says otherwise.
 var sees := func(_at: Vector2) -> bool: return true
 # What's on the road that I can't walk through. See Highway.in_the_way().
 var vehicles := func() -> Array: return []

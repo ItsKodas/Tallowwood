@@ -157,11 +157,11 @@ func put_plates(name: String, id: int) -> String:
 func serve(name: String, id: int) -> String:
 	var home := _home()
 	var state := home.state
-	if not state.builds.has(id) or state.builds[id].what != "counter":
+	if not state.builds.has(id) or not Dishes.is_serving_spot(state, state.builds[id]):
 		return Homestead.NONSENSE
 	var counter: Dictionary = state.builds[id]
-	if not Dishes.is_behind(counter, home.spot_of(name)):
-		return Dishes.NOT_BEHIND
+	if not Dishes.is_behind(state, counter, home.spot_of(name)):
+		return Dishes.NOT_BEHIND_BELL if counter.what == "bell" else Dishes.NOT_BEHIND
 	if counter.get("ticket") == null:
 		var by: String = counter.get("served_by", "")
 		return Dishes.BEATEN % by if by != "" and by != name else Dishes.NOTHING_WAITING

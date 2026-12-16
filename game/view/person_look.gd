@@ -11,7 +11,9 @@ const LIMBS := Vector3(1.2, 1.0, 1.2) * SIZE
 const HEAD := Vector3.ONE * 1.35 * SIZE
 const HIP := Figure.HIP * SIZE
 # Tools are made as big as they are on the ground and at the bench. In someone's hands they're smaller, to suit them.
-const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 0.82, "hoe": 0.72, "watering_can": 0.8}
+# Steel tongs with darker tips.
+const TONGS_TIPS := Color("5d666b")
+const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 0.82, "hoe": 0.72, "tongs": 0.82, "watering_can": 0.8}
 # From the hip to the knee to the ankle, where the boot turns.
 const THIGH := (Figure.HIP - Figure.KNEE) * SIZE
 const SHIN := (Figure.KNEE - Figure.ANKLE) * SIZE
@@ -55,6 +57,7 @@ const BOTTOM := -0.1
 const BACK := -0.13
 const MOST_HELD := 6
 const HELD_RADIO := 0.5
+const HELD_BELL := 0.8
 
 
 static func _make_handful(item: String, count: int) -> Mesh:
@@ -91,13 +94,18 @@ static func _make_handful(item: String, count: int) -> Mesh:
 			piece = GoodsLook.RADIO_FOLDED * HELD_RADIO
 			most = 1
 			many = 1
+		"bell":
+			# Held out front, a little smaller.
+			piece = GoodsLook.BELL * HELD_BELL
+			most = 1
+			many = 1
 		"pumpkins", "pineapples", "lettuces":
 			piece = Vector3(0.19, 0.17, 0.19)
 			most = 2
 			many = mini(many, 4)
 		_:
 			# A stack of plates, no higher than the chest.
-			if Dishes.is_dish(item):
+			if Dishes.is_dish(item) or item == Traffic.GRILLED:
 				piece = Vector3(0.22, 0.08, 0.22)
 				most = 1
 				many = mini(many, 3)
@@ -120,6 +128,8 @@ static func _make_handful(item: String, count: int) -> Mesh:
 					blocks.box(at, piece - Vector3(0.0, 0.0, 0.012), GoodsLook.GLASS if number % 2 == 0 else GoodsLook.GLASS.darkened(0.18))
 				"wireless":
 					GoodsLook.radio(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_RADIO, true, Basis(Vector3.UP, PI))
+				"bell":
+					GoodsLook.bell(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_BELL)
 				"flowers":
 					GoodsLook._flower(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.03 * (number % 2)), piece.y * luck.randf_range(0.8, 1.0), number)
 				_:
@@ -152,7 +162,14 @@ static func _make_tool(what: String) -> Mesh:
 		var turn := Basis(Vector3.RIGHT, -PI / 2.0)
 		GoodsLook.watering_can(blocks, -(turn * GoodsLook.CAN_GRIP), 1.0, turn)
 		return blocks.mesh(Blocks.person())
-	var long: float = {"hammer": 0.42, "saw": 0.16, "scythe": 1.0, "hoe": 0.92}.get(what, 0.8)
+	var long: float = {"hammer": 0.42, "saw": 0.16, "scythe": 1.0, "hoe": 0.92, "tongs": 0.58}.get(what, 0.8)
+	if what == "tongs":
+		# Two steel arms from a grip, splitting into two dark prongs at the end.
+		blocks.box(Vector3(0.0, 0.07, 0.0), Vector3(0.08, 0.14, 0.08), Paint.SLATS)
+		for side in [-1.0, 1.0]:
+			blocks.box(Vector3(side * 0.022, long * 0.46, 0.0), Vector3(0.03, long * 0.68, 0.05), Paint.STEEL)
+			blocks.box(Vector3(side * 0.05, long * 0.9, 0.0), Vector3(0.03, long * 0.22, 0.05), TONGS_TIPS, Basis(Vector3.BACK, -side * 0.3))
+		return blocks.mesh(Blocks.person())
 	blocks.box(Vector3(0.0, long / 2.0, 0.0), Vector3(0.07, long, 0.07), Paint.SLATS)
 	match what:
 		"hammer":

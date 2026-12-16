@@ -163,9 +163,8 @@ func test_going_in_and_out(t):
 		return [houses.inside.size(), houses.shut]
 	t.eq(stand.call(Vector2(23.5, 2.5)), [0, 0.0], "outside")
 	t.eq(stand.call(Vector2(23.5, 4.5)), [6, 1.0], "in through the door")
-	t.eq([houses.shows(Vector2(23.5, 1.5)), houses.shows(Vector2(28.5, 5.0))], [true, false], "out through the open door, and not through a wall")
 	t.eq(stand.call(Vector2(24.5, 5.5)), [6, 1.0], "")
-	t.eq([houses.shows(Vector2(23.5, 2.5)), houses.can_point_at(Vector2i(23, 2)), houses.can_point_at(INSIDE)], [false, false, true], "with the door shut, only the inside is there")
+	t.eq([houses.can_point_at(Vector2i(23, 2)), houses.can_point_at(Vector2i(28, 5)), houses.can_point_at(INSIDE)], [true, true, true], "outside's all still there, even with the door shut")
 	houses.step(0.05, Vector2(24.5, 5.5), [])
 	houses.change()
 	houses.step(0.05, Vector2(24.5, 5.5), [])
@@ -175,13 +174,110 @@ func test_going_in_and_out(t):
 	wall(Edges.between(Vector2i(24, 4), Vector2i(25, 4)), "timber_window")
 	houses.change()
 	t.eq(stand.call(Vector2(22.5, 4.5)), [6, 1.0], "")
-	t.eq([Vector2(29.0, 4.5), Vector2(29.0, 5.4), Vector2(29.0, 7.5), Vector2(29.0, 1.5), Vector2(45.0, 4.5)].map(houses.shows), [true, true, false, false, false], "a cone, and only so far")
 	stand.call(Vector2(23.5, 2.5))
 	var roof: Node3D = houses._roofs[0].node
 	wall(Vector2i(60, 41))
 	houses.change()
 	stand.call(Vector2(23.5, 2.5))
 	t.ok(houses._roofs[0].node == roof, "a wall somewhere else doesn't make the roof again")
+	houses.free()
+
+
+# Indoors, a wall or a window between the camera and the room drops to a low one that's drawn as it always is, and the whole one
+# goes. A serving window there goes see-through instead, and a door stays.
+func test_walls_in_front_drop(t):
+	begin(10)
+	room(Rect2i(22, 4, 3, 2))
+	t.eq(put_on(), "", "")
+	var houses := Houses.new()
+	houses.show_all(land.state)
+	var in_front: Array = land.state.walls.keys().filter(func(edge): return Houses.hides(edge, Houses.building_of(land.state, INSIDE)))
+	t.ok(in_front.size() >= 4, "a room has walls in front of it")
+	wall(in_front[0], "timber_glass_window")
+	wall(in_front[1], "door")
+	wall(in_front[2], "serving_window")
+	houses.change()
+	for i in 20:
+		houses.step(0.05, Vector2(23.5, 4.5), [])
+	var count := func(fits: Callable) -> int:
+		return houses._drawn.keys().filter(fits).reduce(func(sum, look): return sum + houses._drawn[look].multimesh.instance_count, 0)
+	t.eq(count.call(func(look): return look.size() > 4 and look[3] == PieceLook.BY_ROOM), in_front.size() - 2, "a low one for each wall and window in front")
+	t.eq(count.call(func(look): return look.size() > 4 and look[0] == "timber_glass_window"), 1, "the window drops too")
+	t.ok(is_equal_approx(houses.ledge_drop(in_front[0]), PieceLook.LEDGE - PieceLook.LOW) and houses.ledge_drop(in_front[2]) == 0.0, "a ledge goes down with its window, and not a serving window's")
+	t.eq(count.call(func(look): return look.size() > 4 and look[0] in ["door", "serving_window"]), 0, "and none for a door or a serving window")
+	t.eq(houses._seen_through.values().reduce(func(sum, many): return sum + many.multimesh.instance_count, 0), 1, "the serving window goes see-through")
+	t.ok(not houses.is_clear(in_front[1]), "the door stays")
+	t.ok(houses._drawn.keys().filter(func(look): return look.size() > 4).all(func(look): return houses._drawn[look].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF), "the whole one still keeps the sun out")
+	var low := PieceLook.mesh("timber_wall", 0, PieceLook.BY_ROOM, true)
+	t.ok(low.get_aabb().end.y < PieceLook.LOW + 0.1, "it's low")
+	t.ok(low.surface_get_material(0) == Blocks.rising(), "and comes as the whole one goes")
+	t.eq(PieceLook.mesh("timber_window", 0, PieceLook.BY_ROOM).surface_get_material(0), Blocks.falling(), "")
+	var low_glass := PieceLook.mesh("timber_glass_window", 0, PieceLook.BY_ROOM, true)
+	t.eq([low_glass.get_surface_count(), low_glass.get_aabb().end.y < PieceLook.LOW + 0.1], [1, true], "a low window has no glass")
+	# Outside, they all stand again.
+	for i in 30:
+		houses.step(0.05, Vector2(23.5, 1.5), [])
+	t.eq(count.call(func(look): return look.size() > 4), 0, "outside, nothing's low")
+	houses.free()
+
+
+# The same in a building with no roof, as soon as I'm on its floor. A plan for a wall in front is low too, and whatever's on a
+# window's ledge goes down with it.
+func test_walls_drop_without_a_roof(t):
+	begin()
+	room(Rect2i(22, 4, 3, 2))
+	var in_front: Array = land.state.walls.keys().filter(func(edge): return Houses.hides(edge, Houses.building_of(land.state, INSIDE)))
+	wall(in_front[0], "timber_window")
+	wall(in_front[1], "serving_window")
+	land.state.walls.erase(in_front[2])
+	land.state.plans[in_front[2]] = {"what": "timber_wall", "drew": SAM}
+	var houses := Houses.new()
+	houses.show_all(land.state)
+	for i in 20:
+		houses.step(0.05, Vector2(23.5, 4.5), [])
+	t.ok(houses.inside.is_empty(), "no roof, so not inside")
+	var count := func(fits: Callable) -> int:
+		return houses._drawn.keys().filter(fits).reduce(func(sum, look): return sum + houses._drawn[look].multimesh.instance_count, 0)
+	t.eq(count.call(func(look): return look.size() > 4 and look[3] == PieceLook.BY_YARD), in_front.size() - 2, "a low one for each wall and window")
+	t.eq(count.call(func(look): return look.size() > 4 and look[1]), 1, "and for the plan")
+	t.ok(PieceLook.mesh("timber_wall", 0, PieceLook.BY_YARD, true).surface_get_material(0) == Blocks.rising(true), "the low one comes as the yard's walls go")
+	t.ok(houses.is_low_plan(in_front[2]) and not houses.is_low_plan(in_front[0]), "the plan's low, and a wall isn't a plan")
+	# A radio on the dropped window's ledge is drawn on the low one, and that's where it's found and put down.
+	var radio := Tops.riding("wireless", {"ledge": in_front[0]}, 0)
+	var drop := houses.ledge_drop
+	var low := Tops.LEDGES.timber_window - (PieceLook.LEDGE - PieceLook.LOW)
+	t.ok(is_equal_approx(Tops.high_of(land.state, radio, drop), low) and Tops.high_of(land.state, radio) == Tops.LEDGES.timber_window, "drawn low, and still high in the rules")
+	var middle := Edges.middle(in_front[0])
+	var towards := Iso.camera_basis_at(Iso.turn).z * -1.0
+	var from := Vector3(middle.x, low, middle.y) - towards * 20.0
+	t.eq(Tops.top_at(land.state, from, towards, drop).get("ledge"), in_front[0], "pointing at the low ledge finds it")
+	t.ok(is_equal_approx(houses.ledge_drop(in_front[0]), PieceLook.LEDGE - PieceLook.LOW), "a radio on the window's ledge sits on the low one")
+	t.eq(houses.ledge_drop(in_front[1]), 0.0, "and stays put on a serving window")
+	for i in 30:
+		houses.step(0.05, Vector2(23.5, 1.5), [])
+	t.eq([count.call(func(look): return look.size() > 4), houses.ledge_drop(in_front[0])], [0, 0.0], "outside, it's all back up")
+	houses.free()
+
+
+# A roof that isn't over the room I'm in can still hide me, so it goes thin. The one over me has gone.
+func test_other_roofs_still_hide_me(t):
+	begin(40)
+	room(Rect2i(22, 4, 3, 2))
+	t.eq(put_on(), "", "")
+	# Another, between me and the camera.
+	var other := Vector2i(22, 4) + Iso.nearer() * 4
+	room(Rect2i(other, Vector2i(3, 2)))
+	t.eq(put_on("gable", "planks", 0, other), "", "")
+	var houses := Houses.new()
+	houses.show_all(land.state)
+	for i in 20:
+		houses.step(0.05, Vector2(23.5, 4.5), [])
+	t.eq(houses.inside.size(), 6, "in")
+	var mine: Array = houses._roofs.filter(func(roof): return roof.cells.has(INSIDE))
+	var theirs: Array = houses._roofs.filter(func(roof): return roof.cells.has(other))
+	t.eq([mine.size(), theirs.size()], [1, 1], "")
+	var tops := houses.before(Vector2(23.5, 4.5)).map(func(one): return one[0])
+	t.ok(tops.has(theirs[0].top) and not tops.has(mine[0].top), "the other one, and not the one over me")
 	houses.free()
 
 
