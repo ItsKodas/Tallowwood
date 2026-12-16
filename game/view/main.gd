@@ -138,7 +138,7 @@ func _ready() -> void:
 	_radios = Radios.new(music, RadioVolume.new())
 	_music_button = MusicButton.new(music, _sounds, _radios.volume, ui)
 	var night := NightBrightness.new()
-	night.changed.connect(func(): _sky.night_brightness = night.volume)
+	night.changed.connect(func(): set_night_brightness(night.volume))
 	_sky.night_brightness = night.volume
 	around = Around.new(self, music, _sounds, _radios.volume, night)
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
@@ -1459,6 +1459,14 @@ func _look_at_middle() -> void:
 func _middle() -> Vector2:
 	var arrival := around.arrival
 	return folks.spot if arrival == null else arrival.eye
+
+
+# From the Night row. The Esc menu stops the game in solo, so the land is lit again here, or nothing would change until the
+# menu shut. A step of no time leaves the clock and the weather where they are.
+func set_night_brightness(brightness: float) -> void:
+	_sky.night_brightness = brightness
+	if Session.is_in():
+		_sky.step(0.0)
 
 
 # The lights nearest the middle of the screen, and the sky's light the night took, for every shader. See night.gdshaderinc.

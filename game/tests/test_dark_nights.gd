@@ -85,6 +85,24 @@ func test_what_night_takes_adds_up_to_the_old_light(t):
 		sky.free()
 
 
+# A step of no time, as the Night row takes while the game waits, leaves the clock and the weather where they are.
+func test_a_step_of_no_time_keeps_the_hour(t):
+	var sky := SkyLight.new()
+	sky.wet = 0.4
+	sky.show_hour(23.5)
+	sky.step(0.0)
+	sky.show_hour(2.0)
+	sky.step(0.0)
+	t.eq(sky._shown, 23.5, "the clock shown hasn't moved")
+	t.eq(sky.wet, 0.4, "nor the rain")
+	sky.night_brightness = 1.0
+	var dim_energy: float = sky._environment.ambient_light_energy
+	sky.step(0.0)
+	t.ok(sky._environment.ambient_light_energy > dim_energy, "but a brighter night shows")
+	t.eq(sky._shown, 23.5, "still the same hour")
+	sky.free()
+
+
 func test_what_night_takes_is_given_back(t):
 	var sky := SkyLight.new()
 	sky.show_hour(23.5)
@@ -128,6 +146,14 @@ func test_night_brightness_is_kept(t):
 	DirAccess.remove_absolute(path)
 	saved.free()
 	loaded.free()
+
+
+func test_the_night_slider_tip_is_pixel_text(t):
+	var slider := ChunkySlider.new()
+	var tip: Object = slider._make_custom_tooltip("How bright nights are")
+	t.ok(tip is PixelLabel, "pixel letters: %s" % tip)
+	tip.free()
+	slider.free()
 
 
 func test_a_broken_night_file_means_the_default(t):
