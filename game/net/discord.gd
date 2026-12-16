@@ -1,0 +1,210 @@
+class_name Discord
+extends Node
+
+# Tells the Discord app on this PC what I'm doing, and hears when someone clicked Join. One thread alone talks to
+# Discord, because on Windows a read that's waiting would hold up a write from anywhere else. It only reads when an
+# answer's due: after each thing it sends, and after a ping every PING_SECONDS, which is also when it finds out that
+# someone joined. Without Discord, nothing happens, and it tries again every RETRY_SECONDS.
+
+signal join_asked(secret: String)
+
+const RETRY_SECONDS := 30.0
+const PING_SECONDS := 1.0
+const PIPES := 10
+
+# Gives something with store_buffer, get_buffer, flush and close, or null. Tests give a pretend Discord.
+var opener: Callable = _open_pipe
+
+var _lock := Mutex.new()
+var _thread: Thread
+var _running := false
+var _is_on := true
+# What's wanted on show, null for nothing, and which change it is. Both only under _lock.
+var _wanted: Variant = null
+var _version := 0
+var _joins: Array[String] = []
+
+
+func _ready() -> void:
+	start()
+
+
+func _exit_tree() -> void:
+	stop()
+
+
+func start() -> void:
+	if _thread != null:
+		return
+	_running = true
+	_thread = Thread.new()
+	_thread.start(_work)
+
+
+func stop() -> void:
+	if _thread == null:
+		return
+	_running = false
+	_thread.wait_to_finish()
+	_thread = null
+
+
+# now is for DiscordWire.activity_for. Only a change is sent.
+func show_now(now: Dictionary) -> void:
+	_want(DiscordWire.activity_for(now) if _is_on else null)
+
+
+# Off clears what's shown, and Join stops doing anything.
+func set_on(on: bool) -> void:
+	_is_on = on
+	if not on:
+		_want(null)
+
+
+func is_on() -> bool:
+	return _is_on
+
+
+func _want(activity: Variant) -> void:
+	_lock.lock()
+	if activity != _wanted:
+		_wanted = activity
+		_version += 1
+	_lock.unlock()
+
+
+func _process(_delta: float) -> void:
+	_lock.lock()
+	var joins := _joins.duplicate()
+	_joins.clear()
+	_lock.unlock()
+	for secret in joins:
+		if _is_on and secret != "":
+			join_asked.emit(secret)
+
+
+# The thread. Everything from here down runs on it.
+func _work() -> void:
+	var pipe: Variant = null
+	var sent := -1
+	var retry_at := 0
+	var talked := 0
+	var pings := 0
+	if OS.has_feature("template"):
+		_register_launch()
+	while _running:
+		var now := Time.get_ticks_msec()
+		if pipe == null:
+			if now >= retry_at:
+				pipe = opener.call()
+				if pipe != null and not _hello(pipe):
+					pipe.close()
+					pipe = null
+				sent = -1
+				talked = now
+				retry_at = now + int(RETRY_SECONDS * 1000.0)
+			if pipe == null:
+				OS.delay_msec(50)
+			continue
+		_lock.lock()
+		var version := _version
+		var wanted: Variant = _wanted
+		_lock.unlock()
+		var ok := true
+		if version != sent:
+			var args := {"pid": OS.get_process_id()}
+			if wanted != null:
+				args.activity = wanted
+			ok = _ask(pipe, {"cmd": "SET_ACTIVITY", "args": args, "nonce": "set%d" % version})
+			sent = version
+			talked = now
+		elif now - talked >= int(PING_SECONDS * 1000.0):
+			pings += 1
+			ok = _send(pipe, DiscordWire.PING, {"n": pings}) and _wait_for(pipe, DiscordWire.PONG, "")
+			talked = now
+		else:
+			OS.delay_msec(50)
+		if not ok:
+			pipe.close()
+			pipe = null
+			retry_at = Time.get_ticks_msec() + int(RETRY_SECONDS * 1000.0)
+	if pipe != null:
+		_send(pipe, DiscordWire.CLOSE, {})
+		pipe.close()
+
+
+func _open_pipe() -> Variant:
+	for i in PIPES:
+		var pipe := FileAccess.open("\\\\?\\pipe\\discord-ipc-%d" % i, FileAccess.READ_WRITE)
+		if pipe != null:
+			return pipe
+	return null
+
+
+func _hello(pipe: Variant) -> bool:
+	if not _send(pipe, DiscordWire.HANDSHAKE, {"v": 1, "client_id": DiscordWire.APP_ID}):
+		return false
+	var ready := _read(pipe)
+	if ready.op != DiscordWire.FRAME or ready.body.get("evt") != "READY":
+		return false
+	return _ask(pipe, {"cmd": "SUBSCRIBE", "evt": "ACTIVITY_JOIN", "nonce": "join"})
+
+
+func _send(pipe: Variant, op: int, body: Dictionary) -> bool:
+	pipe.store_buffer(DiscordWire.frame(op, body))
+	pipe.flush()
+	return pipe.get_error() == OK
+
+
+# Sends a command and reads up to its answer.
+func _ask(pipe: Variant, body: Dictionary) -> bool:
+	return _send(pipe, DiscordWire.FRAME, body) and _wait_for(pipe, DiscordWire.FRAME, body.nonce)
+
+
+# Reads until op comes back, with the nonce if there is one. A join on the way is kept for the main thread, and a ping
+# from Discord is answered. False if Discord's gone.
+func _wait_for(pipe: Variant, op: int, nonce: String) -> bool:
+	for i in 32:
+		var said := _read(pipe)
+		match said.op:
+			-1, DiscordWire.CLOSE:
+				return false
+			DiscordWire.PING:
+				if not _send(pipe, DiscordWire.PONG, said.body):
+					return false
+				continue
+		var secret := DiscordWire.join_secret_from(said.body)
+		if secret != "":
+			_lock.lock()
+			_joins.append(secret)
+			_lock.unlock()
+			continue
+		if said.op == op and (nonce == "" or said.body.get("nonce") == nonce):
+			return true
+	return false
+
+
+# {op, body}, with op -1 if it's cut short.
+func _read(pipe: Variant) -> Dictionary:
+	var head: PackedByteArray = pipe.get_buffer(8)
+	if head.size() < 8:
+		return {"op": -1, "body": {}}
+	var length := head.decode_s32(4)
+	if length < 0 or length > 1 << 20:
+		return {"op": -1, "body": {}}
+	var bytes: PackedByteArray = pipe.get_buffer(length)
+	if bytes.size() < length:
+		return {"op": -1, "body": {}}
+	var body: Variant = JSON.parse_string(bytes.get_string_from_utf8())
+	return {"op": head.decode_s32(0), "body": body if body is Dictionary else {}}
+
+
+# So Discord can start the game when someone clicks Join before it's open. Only in the real game, never from the editor
+# or tests.
+func _register_launch() -> void:
+	var key := "HKCU\\Software\\Classes\\discord-%s" % DiscordWire.APP_ID
+	var exe := OS.get_executable_path().replace("/", "\\")
+	OS.execute("reg", ["add", key, "/ve", "/d", "URL:Run game %s protocol" % DiscordWire.APP_ID, "/f"])
+	OS.execute("reg", ["add", key, "/v", "URL Protocol", "/d", "", "/f"])
+	OS.execute("reg", ["add", key + "\\DefaultIcon", "/ve", "/d", exe, "/f"])
+	OS.execute("reg", ["add", key + "\\shell\\open\\command", "/ve", "/d", "\"%s\"" % exe, "/f"])
