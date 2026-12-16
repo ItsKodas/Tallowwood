@@ -24,7 +24,7 @@ version, and the title screen says which one you've got.
 - Nights are properly dark in the bush now. Lanterns, string lights and campfires throw big warm pools of light in rings,
   and glow over the treetops so you can find your way back. People and what you work with still show, and a Night slider
   in the options makes nights lighter or darker.
-- Discord shows you playing Dusk One: on the title screen, playing solo, or playing with friends and how many of
+- Discord shows you playing Tallowwood: on the title screen, playing solo, or playing with friends and how many of
   10. Once your game's open to friends, they can press Join on you in Discord, or you can invite them from a chat, and
   it takes them straight in. Turn it off in the Esc menu.
 - Popups along the bottom go behind an open backpack, crafting, radio or other panel, instead of over it.

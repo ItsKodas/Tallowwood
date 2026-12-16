@@ -150,3 +150,8 @@ func test_discord_can_start_the_game_from_a_folder_with_spaces(t) -> void:
 	t.ok(entry.contains("[HKEY_CURRENT_USER\\Software\\Classes\\discord-%s\\shell\\open\\command]" % DiscordWire.APP_ID))
 	t.ok(entry.contains("@=\"\\\"C:\\\\Games\\\\Dusk One (test)\\\\Dusk One.exe\\\"\""), "the exe in quotes, its slashes doubled")
 	t.ok(entry.contains("\"URL Protocol\"=\"\""))
+
+
+func test_discord_shows_the_games_name(t) -> void:
+	var activity := DiscordWire.activity_for({"where": DiscordWire.TITLE})
+	t.eq(activity.assets.large_text, Brand.NAME)
