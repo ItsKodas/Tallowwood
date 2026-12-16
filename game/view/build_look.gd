@@ -9,9 +9,9 @@ const JOINED := ["fence", "wall"]
 # A bay's packed gravel, and the cream paint of its lines.
 const BAY_GRAVEL := Color("a49684")
 const BAY_LINE := Color("ece3cf")
-# They join up with each other and the roadside. See ground.gdshader.
 # What people work at, which stays readable at night. See Blocks.work().
 const WORK := ["counter", "prep_table", "workbench", "fridge"]
+# They join up with each other and the roadside. See ground.gdshader.
 const PATHS := ["gravel_path", "stone_path", "deck"]
 
 

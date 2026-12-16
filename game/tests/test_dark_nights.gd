@@ -233,6 +233,8 @@ func test_work_stations_stand_out_at_night(t):
 		var material: ShaderMaterial = BuildLook.mesh(what).surface_get_material(0)
 		t.eq(material.get_shader_parameter("lifts_at_night"), 1.0, "%s lifts at night" % what)
 	t.eq(Blocks.matte().get_shader_parameter("lifts_at_night"), 0.0, "matte does not")
+	t.eq(Blocks.work().get_shader_parameter("lift"), Blocks.matte().get_shader_parameter("lift"), "work keeps matte's day lift")
+	t.eq(Blocks.work().get_shader_parameter("lifts_at_night"), 1.0, "work lifts at night")
 	t.eq(Blocks.person().get_shader_parameter("lifts_at_night"), 1.0, "people do")
 
 

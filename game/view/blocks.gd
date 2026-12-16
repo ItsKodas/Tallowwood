@@ -10,6 +10,8 @@ static var kept := {}
 static var thin := []
 
 const VIVID := 0.62
+# What matte and everything ordinary gets. See block.gdshaderinc.
+const MATTE_LIFT := 0.13
 const PEOPLE_LIFT := 0.24
 const PEOPLE_SUNLIT := 0.2
 const PEOPLE_DEPTH := 1.3
@@ -69,7 +71,7 @@ static func vivid() -> ShaderMaterial:
 
 # For the counter, prep table, workbench and fridge, which stay readable at night.
 static func work() -> ShaderMaterial:
-	return keep("work", _shaded.bind(preload("res://view/block.gdshader"), VIVID, 1.0))
+	return keep("work", _shaded.bind(preload("res://view/block.gdshader"), MATTE_LIFT, 1.0))
 
 
 # For people, and for what's in their hands. It looks the same as vivid, but it never goes thin.
@@ -183,7 +185,7 @@ static func keep_plants_out(floors: Texture2D) -> void:
 		material.set_shader_parameter("floors", floors)
 
 
-static func _shaded(shader: Shader, lift := 0.13, lifts_at_night := 0.0) -> ShaderMaterial:
+static func _shaded(shader: Shader, lift := MATTE_LIFT, lifts_at_night := 0.0) -> ShaderMaterial:
 	var out := ShaderMaterial.new()
 	out.shader = shader
 	out.set_shader_parameter("lift", lift)
