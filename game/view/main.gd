@@ -22,6 +22,11 @@ var screen := PixelScreen.new()
 var folks := Folks.new()
 var hands: Hands
 var hud := Hud.new()
+# Stacks being dragged between my hotbar and backpack.
+var drag := SlotDrag.new()
+# A drop the host has said yes to, and its change hasn't come yet.
+# Drops and Ctrl + clicks asked of the host and not answered yet. Answers come in the order asked, so the last one is the drop on screen.
+var _drop_asks := 0
 # The picture behind the title screen, and the one behind the opening. null until they're first needed.
 var title: TitleView = null
 var stage: Stage = null
@@ -93,6 +98,8 @@ var _pointer := Vector2.ZERO
 var _chat_id := 0
 # When a right click last stopped what I was placing. Another one straight after doesn't mean anything else.
 var _stopped_at := -SECOND_CLICK_MSEC
+# On my way to bed after Z, or null.
+var _to_bed: ToBed = null
 
 
 func _ready() -> void:
@@ -110,11 +117,8 @@ func _ready() -> void:
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut)))
 	for part in [_land, _wild, _fields, _builds, _houses, _wishes, _highway, _no_parking, _sky, folks, hands]:
 		screen.world.add_child(part)
-	for part in [folks, _builds, _highway]:
-		part.sees = _houses.shows
-	# From indoors, what's outside never covers anyone. See cutaway.gdshaderinc.
-	var outside := func(before: Callable) -> Callable: return func(spot): return [] if is_indoors() else before.call(spot)
-	_hiding = Hiding.new([outside.call(_wild.before), _builds.before, _houses.before, outside.call(_highway.before)])
+	_hiding = Hiding.new([_wild.before, _builds.before, _houses.before, _highway.before])
+	_builds.lowered = _houses.ledge_drop
 	_overlay = Overlay.new(self)
 	map.places = folks.all_places
 	map.shots = _shots
@@ -132,7 +136,6 @@ func _ready() -> void:
 	_night.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var music := Music.new()
 	_radios = Radios.new(music, RadioVolume.new())
-	_radios.on_screen = screen.on_screen
 	_music_button = MusicButton.new(music, _sounds, _radios.volume, ui)
 	var night := NightBrightness.new()
 	night.changed.connect(func(): _sky.night_brightness = night.volume)
@@ -141,14 +144,16 @@ func _ready() -> void:
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + _wild.shapes_on(cells)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _radios, night, _music_button, around, loading, FullScreen.new(), _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _radios, night, _music_button, around, drag, loading, FullScreen.new(), _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
 	screen.turn_to(_wanted_turn)
 	Session.joined.connect(_on_joined)
 	Session.changed.connect(_on_changed)
-	Session.answered.connect(func(_action, why): hands.hear_answer(why))
+	Session.answered.connect(func(action, why):
+		_hear_drop(action, why)
+		hands.hear_answer(why))
 	Session.player_moved.connect(folks.hear)
 	Session.traffic_moved.connect(_highway.hear)
 	folks.vehicles = _highway.in_the_way
@@ -161,7 +166,15 @@ func _ready() -> void:
 		_sounds.play("boobook", 2.5))
 	hands.opened.connect(open_build)
 	hud.slot_clicked.connect(_on_slot_clicked)
-	hud.slot_dragged.connect(func(from, to): Session.ask("shift", {"from": from, "to": to}))
+	hud.bar.drag_started.connect(func(slot): drag.start("bar", hud.bar, slot))
+	hud.bar.ctrl_clicked.connect(func(slot):
+		if panel is CharacterPanel:
+			_send_across("bar", slot)
+		else:
+			_on_slot_clicked(slot, false))
+	drag.targets = [{"list": "bar", "row": hud.bar}]
+	drag.dropped.connect(_on_dropped)
+	drag.gave_up.connect(func(): _drop_asks = 0)
 	hud.sleep_pressed.connect(sleep)
 	hud.hammer_clicked.connect(toggle_menu)
 	hud.pages_pressed.connect(toggle_phone)
@@ -186,6 +199,7 @@ func _process(delta: float) -> void:
 	if not is_in or _needs_me():
 		map.close()
 	if not is_in:
+		_to_bed = null
 		# However I left (the host may have gone), no radio plays or streams.
 		if not _radios.is_quiet():
 			_radios.stop_all()
@@ -201,6 +215,7 @@ func _process(delta: float) -> void:
 		hands.step(delta, _pointer, _hands_free())
 		folks.point_at(hands.person_at_pointer(folks.everyone() + _highway.everyone()) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
 		folks.is_thinking = panel is CraftPanel
+		_walk_to_bed(delta)
 		folks.step(delta)
 		_wild.step(delta)
 		_fields.step(state.day)
@@ -215,15 +230,15 @@ func _process(delta: float) -> void:
 			_builds.show_signs(state)
 		_builds.lifted = hands.moving
 		_builds.tucked_in = folks.tucked_in()
-		_builds.cooking = Builds.cooked_on(Session.state, _highway.sitting())
+		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling())
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot, _sky.dark())
 		_highway.step(delta, _sky.lamps())
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
 		_wishes.visible = _houses.shut < 1.0
 		screen.show_through(_houses.seen_through, _houses.gone)
 		_shut = smoothstep(0.0, 1.0, _houses.shut)
-		screen.darken(_houses.inside_picture, _houses.outlook, _shut, folks.places().values() + _highway.spots().filter(_houses.shows))
-		screen.rain(WeatherView.rain_shown(_weather.wet, _weather.heavy, _shut), WeatherView.rain_density(_weather.heavy))
+		screen.rain(WeatherView.rain_shown(_weather.wet), WeatherView.rain_density(_weather.heavy))
+		screen.keep_rain_out(_houses.inside_picture, _shut)
 		screen.lightning(WeatherView.flash_shown(_weather.flash, _weather.storm, _shut))
 		_hiding.step(delta, _in_the_open(folks.seen_spots()))
 		_sounds.ears = folks.spot if arrival == null else arrival.eye
@@ -371,6 +386,9 @@ func empty() -> void:
 	_radios.stop_all()
 	map.close()
 	close_panel()
+	drag.settle()
+	drag.targets = [{"list": "bar", "row": hud.bar}]
+	_drop_asks = 0
 	close_wheel(false)
 	end_talk()
 	hands.reset()
@@ -411,6 +429,8 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 
 func _on_changed(change: Dictionary) -> void:
 	_land_sounds.hear(change)
+	if drag.waits and change.do == "person" and change.name == Session.me:
+		drag.settle_after_glide()
 	match change.do:
 		"wild":
 			_wild.change(change.cell)
@@ -623,12 +643,12 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		_open(MenuPanel.new(id))
 	elif Parking.is_bay(build.what):
 		_open(ParkingPanel.new(id))
-	elif build.what == "counter":
-		Session.ask("serve", {"id": id})
+	elif Dishes.spot_for(Session.state, id) != 0:
+		Session.ask("serve", {"id": Dishes.spot_for(Session.state, id)})
 	elif build.what == "help_wanted":
 		toggle_phone(PhonePanel.BUSINESS)
 	elif build.what == "wireless":
-		_open(RadioPanel.new(id, _radios.status_of))
+		_open(RadioPanel.new(id, _radios.status_of, _radios.song_of))
 	else:
 		ask_to_sleep(id)
 
@@ -657,7 +677,7 @@ func _toggle_roofs() -> bool:
 	return true
 
 
-# Not under a roof, or outside while I'm in.
+# Not under a roof, unless I'm in it.
 func can_see(at: Vector2) -> bool:
 	return _houses.can_point_at(Vector2i(at.floor()))
 
@@ -696,7 +716,10 @@ func _in_the_open(people: Dictionary) -> Dictionary:
 # Hired help: who, what and when.
 func _pick_post() -> void:
 	var one: Dictionary = Session.state.get("staff", {}).get(_picking_post, {})
-	var id := hands.build_at_pointer([Staff.POSTS[one.job]]) if not one.is_empty() else 0
+	var id := hands.build_at_pointer(Staff.POSTS[one.job]) if not one.is_empty() else 0
+	# A bell on a counter is the counter.
+	if id != 0 and one.job == "counter":
+		id = Dishes.spot_for(Session.state, id)
 	if id != 0:
 		Session.ask("staff_set", {"name": _picking_post, "fields": {"post": id}})
 		_picking_post = ""
@@ -726,24 +749,84 @@ func toggle_menu() -> void:
 		open_menu()
 
 
-func toggle_crafting() -> void:
-	if (panel == null or panel is BuildMenu) and hands.mode == "" and not folks.is_seated():
+# E: sits me down beside a seat, and otherwise shows me and my backpack. With something open, it closes it.
+func toggle_character(sits := true) -> void:
+	if sits and (panel == null or panel is BuildMenu) and hands.mode == "" and not folks.is_seated():
 		var seat := hands.seat_beside()
 		if seat != 0:
 			sit_on(seat, false)
 			return
-	if panel == null or panel is BuildMenu:
-		open_crafting()
+	if panel == null or panel is BuildMenu or not sits and not panel is CharacterPanel:
+		open_character()
 	else:
 		close_panel()
+
+
+func open_character() -> void:
+	hands.stop()
+	var me := CharacterPanel.new(folks)
+	me.crafting_pressed.connect(open_crafting)
+	me.pack_row.drag_started.connect(func(slot): drag.start("pack", me.pack_row, slot))
+	me.pack_row.ctrl_clicked.connect(func(slot): _send_across("pack", slot))
+	_open(me)
+	drag.targets = [{"list": "bar", "row": hud.bar}, {"list": "pack", "row": me.pack_row}, {"list": "back", "slot": me.back_slot}]
+
+
+# C, or the button on the character screen.
+func toggle_crafting() -> void:
+	if panel is CraftPanel:
+		close_panel()
+	else:
+		open_crafting()
 
 
 # What I can make here: by hand, and at a workbench if I'm beside one.
 func open_crafting() -> void:
 	hands.stop()
-	var crafting := CraftPanel.new(folks, hands)
-	crafting.tool_pressed.connect(open_menu)
-	_open(crafting)
+	_open(CraftPanel.new(folks, hands))
+
+
+# Let go over a slot: the host's asked, and the picture waits there until it says how it went.
+func _on_dropped(from_list: String, from: int, to_list: String, to: int, item: String) -> void:
+	_drop_asks += 1
+	var is_asked := Session.ask("wear_pack", {"list": from_list, "slot": from, "item": item}) if to_list == "back" else Session.ask("carry_move", {"from_list": from_list, "from": from, "to_list": to_list, "to": to, "item": item})
+	if not is_asked:
+		_drop_asks -= 1
+		drag.refuse()
+
+
+func _hear_drop(action: String, why: String) -> void:
+	if not action in ["carry_move", "wear_pack", "carry_send"] or _drop_asks == 0:
+		return
+	_drop_asks -= 1
+	if _drop_asks > 0 or not drag.state in ["gliding", "held"]:
+		return
+	if why != "":
+		drag.refuse()
+	# The host's own changes are already here.
+	elif Session.is_host():
+		drag.settle_after_glide()
+	else:
+		drag.wait_for_change()
+
+
+# Ctrl + click on the character screen: the stack flies to the other list.
+func _send_across(list: String, slot: int) -> void:
+	var me := panel as CharacterPanel
+	var from: SlotRow = hud.bar if list == "bar" else me.pack_row
+	var to: SlotRow = me.pack_row if list == "bar" else hud.bar
+	var stack: Variant = from.slots[slot]
+	# One picture at a time: the last one goes, and only the newest answer is acted on.
+	if stack == null or drag.state == "dragging":
+		return
+	drag.settle()
+	var lands := Carry.landing(Session.state.people[Session.me], "pack" if list == "bar" else "bar", stack.item)
+	if lands != -1:
+		drag.send(list, from, slot, to, lands)
+	_drop_asks += 1
+	if not Session.ask("carry_send", {"list": list, "slot": slot, "item": stack.item}):
+		_drop_asks -= 1
+		drag.refuse()
 
 
 # Conversations.
@@ -845,6 +928,9 @@ func _open(with: ChunkyPanel) -> void:
 
 
 func close_panel() -> void:
+	if panel is CharacterPanel:
+		drag.settle()
+		drag.targets = [{"list": "bar", "row": hud.bar}]
 	if panel != null:
 		_sounds.play("store_close" if panel is StoragePanel else "shut")
 		panel.queue_free()
@@ -865,6 +951,8 @@ func _place_panel() -> void:
 	if panel is BuildMenu:
 		panel.position = Vector2(Hud.MARGIN, maxf(roundf((room.y - panel.tallest()) / 2.0), Hud.MARGIN))
 		return
+	if panel is CharacterPanel:
+		return
 	# Always from the same place, and it only grows downwards, so what's under the mouse never moves.
 	if panel is CraftPanel or panel is RoofPanel:
 		panel.position = Vector2(Hud.MARGIN, hud.corner().end.y + Guide.GAP)
@@ -873,9 +961,12 @@ func _place_panel() -> void:
 		return
 	if panel is PhonePanel:
 		return
-	# Asking about a bed stops once it's gone or I've walked off.
+	# Asking about a bed stops once it's gone or I've walked off. One I'd walk over to is out of reach already.
 	if panel is SleepPanel:
-		if panel.bed != 0 and (not Session.state.builds.has(panel.bed) or Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.bed])) > Homestead.REACH + 0.4):
+		var is_gone: bool = panel.bed != 0 and not Session.state.builds.has(panel.bed)
+		if is_gone or panel.is_over_there and folks.spot.distance_to(panel.asked_at) > 1.0:
+			close_panel()
+		elif panel.bed != 0 and not panel.is_over_there and Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.bed])) > Homestead.REACH + 0.4:
 			close_panel()
 		return
 	if Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
@@ -889,8 +980,10 @@ func _what_now() -> Array:
 		var here := Session.people_here()
 		var asleep := here.filter(func(name): return state.people[name].asleep).size()
 		return [{"words": "%d of %d asleep" % [asleep, here.size()] if here.size() > 1 else "Good night"}, {"key": "Z"}, {"words": "Get up"}]
+	if _to_bed != null:
+		return [{"words": "Going to bed"}, {"key": "Esc"}, {"words": "Stop"}]
 	if folks.is_seated() and hands.mode == "" and panel == null and not map.visible:
-		return [{"words": "Walk to get up"}, {"key": "E"}, {"words": "Craft"}]
+		return [{"words": "Walk to get up"}, {"key": "C"}, {"words": "Craft"}]
 	if hands.mode == Hands.TAKING_DOWN:
 		return [{"words": "Click what to take down. You get everything back."}, {"key": "X"}, {"words": "Stop"}]
 	if hands.mode == Hands.DRAWING:
@@ -922,7 +1015,7 @@ func _what_now() -> Array:
 		if one.is_empty():
 			_picking_post = ""
 		else:
-			return [{"words": "Click the %s %s will work at" % ["counter" if one.job == "counter" else "prep table", _picking_post]}, {"key": "Esc"}, {"words": "Cancel"}]
+			return [{"words": "Click the %s %s will work at" % ["counter or bell" if one.job == "counter" else "prep table", _picking_post]}, {"key": "Esc"}, {"words": "Cancel"}]
 	var far := []
 	var chat := _chat_with(far)
 	if chat != 0 and chat == Session.state.get("applicant", {}).get("id", 0):
@@ -937,7 +1030,7 @@ func _what_now() -> Array:
 		return [{"words": "Click to set it down" if why == "" else why}, {"key": "R"}, {"words": "Turn"}] + _tilts()
 	if panel == null and hands.seat_beside() != 0:
 		var is_ours: bool = state.builds[hands.seat_beside()].get("is_private", false)
-		return [{"key": "E"}, {"words": "Sit down"}, {"key": "G"}, {"words": "Let visitors sit here" if is_ours else "Keep it just for us"}]
+		return [{"key": "E"}, {"words": "Sit down"}, {"key": "I"}, {"words": "Backpack"}, {"key": "G"}, {"words": "Let visitors sit here" if is_ours else "Keep it just for us"}]
 	if panel == null and hands.usable() != 0 and not hands.has_hammer_out:
 		var build: Dictionary = state.builds[hands.usable()]
 		if build.what == "pallet":
@@ -956,10 +1049,13 @@ func _what_now() -> Array:
 		if build.what == "menu_board":
 			var why: String = Dishes.why_closed(state, build)
 			return [{"words": ("Open. " if why == "" else why + ". ") + "Click to choose the menu"}]
-		if build.what == "counter":
+		var serves := Dishes.spot_for(state, hands.usable())
+		if serves != 0:
+			# A bell on a counter is the counter.
+			build = state.builds[serves]
 			var ticket: Variant = build.get("ticket")
-			var shut: String = Dishes.why_counter_closed(state, hands.usable())
-			if not Dishes.is_behind(build, folks.spot):
+			var shut: String = Dishes.why_counter_closed(state, serves)
+			if not Dishes.is_behind(state, build, folks.spot):
 				return [{"words": "Stand behind it to serve" if shut == "" else shut}]
 			if ticket == null:
 				return [{"words": "Open. Nobody's waiting" if shut == "" else shut}]
@@ -999,9 +1095,11 @@ func _on_slot_clicked(slot: int, is_right: bool) -> void:
 		hands.pick_slot(slot)
 
 
-# Z or the Sleep button. Pressed again while it's asking, it means yes.
+# Z or the Sleep button. Pressed again while it's asking, it means yes, and on my way to bed it means stop.
 func sleep() -> void:
-	if panel is SleepPanel:
+	if _to_bed != null:
+		_to_bed = null
+	elif panel is SleepPanel:
 		_go_to_sleep(panel.bed)
 	else:
 		ask_to_sleep(0)
@@ -1014,8 +1112,12 @@ func ask_to_sleep(bed: int) -> void:
 	if bed != 0 and state.people.values().any(func(person): return person.get("bed", 0) == bed):
 		Session.ask("lie_down", {"bed": bed})
 		return
-	var asking := SleepPanel.new(bed)
+	# Z with a bed nearby means that bed.
+	var found := ToBed.nearest(state, folks.spot, folks.blocked()) if bed == 0 else {}
+	var asking := SleepPanel.new(found.get("bed", bed), folks.spot if not found.is_empty() else null)
 	_open(asking)
+	if not found.is_empty():
+		hands.point_out(found.bed)
 	asking.sure.connect(_go_to_sleep)
 	asking.taken.connect(func(): around.news.say(Homestead.TAKEN, 4.0))
 
@@ -1023,7 +1125,64 @@ func ask_to_sleep(bed: int) -> void:
 func _go_to_sleep(bed: int) -> void:
 	close_panel()
 	hands.stop()
+	if bed != 0 and Session.state.builds.has(bed) and hands.why_not_reach(Session.state.builds[bed]) != "":
+		_head_for_bed([], bed)
+		return
 	Session.ask("lie_down", {"bed": bed})
+
+
+# Off to the bed I said yes to, or else the nearest free one, unless there isn't one any more.
+func _head_for_bed(skip: Array, wanted := 0, says_taken := true) -> void:
+	var found := ToBed.nearest(Session.state, folks.spot, folks.blocked(), skip, wanted) if wanted != 0 else {}
+	if found.is_empty():
+		found = ToBed.nearest(Session.state, folks.spot, folks.blocked(), skip)
+	if found.is_empty():
+		_to_bed = null
+		if says_taken:
+			around.news.say(Homestead.TAKEN, 4.0)
+		return
+	folks.get_up()
+	_to_bed = ToBed.new(found)
+	_to_bed.skip = skip
+
+
+# A step nearer my bed, once a frame. Anything I do myself stops it, and so does anything that happens to me.
+func _walk_to_bed(seconds: float) -> void:
+	if _to_bed == null:
+		return
+	var me: Dictionary = Session.state.people[Session.me]
+	var is_moving := Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO
+	if me.asleep or Rescue.is_out(me) or not folks.keys.are_free() or is_moving or panel != null or map.visible:
+		_to_bed = null
+		return
+	# Someone got in first, even as I got there, or it's gone or been moved.
+	if not ToBed.is_free_bed(Session.state, _to_bed.bed):
+		# The host says so already, if I'd asked for it.
+		var says_taken: bool = Session.state.builds.has(_to_bed.bed) and not _to_bed.has_asked
+		_head_for_bed(_to_bed.skip + [_to_bed.bed], 0, says_taken)
+		return
+	if _to_bed.has_moved(Session.state):
+		_head_for_bed(_to_bed.skip, _to_bed.bed, false)
+		return
+	if not _to_bed.is_there():
+		var step := minf(seconds, Folks.LONGEST_STEP)
+		var was := folks.spot
+		folks.spot = Walking.round_vehicles(was, _to_bed.step(was, step, folks.blocked()), step, folks.vehicles.call(), folks.blocked())
+		folks.facing = lerp_angle(folks.facing, _to_bed.facing, 1.0 - exp(-Folks.TURN_SPEED * seconds))
+	# There, even if I was beside it already. Then the host lets me in, or someone else was first, or it's taking too long.
+	if _to_bed.is_there() and not _to_bed.has_asked:
+		_to_bed.has_asked = true
+		Session.ask("lie_down", {"bed": _to_bed.bed})
+	elif _to_bed.is_there():
+		_to_bed.waited += seconds
+		if _to_bed.waited > ToBed.WAITS:
+			_to_bed = null
+	elif _to_bed.is_stuck() and not _to_bed.has_looked_again:
+		_head_for_bed(_to_bed.skip, _to_bed.bed, false)
+		if _to_bed != null:
+			_to_bed.has_looked_again = true
+	elif _to_bed.is_stuck():
+		_to_bed = null
 
 
 # Wherever the mouse is, even over a panel.
@@ -1051,7 +1210,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		# Placing from the map stops first, and the map closes with the next one.
-		if map.visible and hands.mode != "":
+		if _to_bed != null:
+			_to_bed = null
+		elif map.visible and hands.mode != "":
 			hands.stop()
 		elif map.visible:
 			map.close()
@@ -1078,6 +1239,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _hear_mouse(event: InputEventMouseButton) -> void:
+	# Doing something else instead of going to bed.
+	if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+		_to_bed = null
 	if event.ctrl_pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		if event.pressed:
 			screen.zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
@@ -1121,12 +1285,21 @@ func _hear_key(event: InputEventKey) -> void:
 		if event.physical_keycode == KEY_Z:
 			Session.ask("get_up")
 		return
+	# Any key but turning and zooming the picture, or Ctrl, Shift and Alt by themselves, stops me going to bed. Z only does that.
+	var is_looking := event.physical_keycode in [KEY_LEFT, KEY_RIGHT, KEY_MINUS, KEY_KP_SUBTRACT, KEY_EQUAL, KEY_KP_ADD, KEY_CTRL, KEY_SHIFT, KEY_ALT, KEY_META]
+	if _to_bed != null and not is_looking:
+		_to_bed = null
+		if event.physical_keycode == KEY_Z:
+			return
 	match event.physical_keycode:
 		KEY_E:
-			# What's right beside me comes first. F always does the roof.
-			var is_beside := hands.bench_beside() != 0 or hands.seat_beside() != 0
-			if is_beside and not panel is RoofPanel or not _toggle_roofs():
-				toggle_crafting()
+			# A seat right beside me comes first. F always does the roof.
+			if hands.seat_beside() != 0 and not panel is RoofPanel or not _toggle_roofs():
+				toggle_character()
+		KEY_C:
+			toggle_crafting()
+		KEY_I:
+			toggle_character(false)
 		KEY_F:
 			if panel is StoragePanel:
 				panel.press_f()

@@ -27,21 +27,16 @@ var is_covered := false:
 			is_covered = value
 			_set_updating()
 
-# The walls in front of the room I'm in, in a world of their own, and the picture of them.
+# The serving windows in front of the room I'm in, in a world of their own, and the picture of them.
 var _walls := SubViewport.new()
 var _walls_camera := Camera3D.new()
 var _walls_picture := TextureRect.new()
 
 var _camera := Camera3D.new()
-# Rain and lightning, under the finish so they're in the game's few colors too.
-var _rain := ColorRect.new()
-var _raining := 0.0
-var _flash := 0.0
+# Rain, over everything else in the world, and lightning. Both are under the finish, so they're in the game's few colors too.
+var _rain := _over_all(preload("res://view/rainfall.gdshader"), Material.RENDER_PRIORITY_MAX)
+var _flash := ColorRect.new()
 var _finish := ColorRect.new()
-# The same as in indoors_only.gdshader.
-const MOST_PEOPLE := 16
-# Over everything else in the world. It's only there when it's needed.
-var _dark := _outline()
 var _each_unit := 20.0
 var _zoom := 2
 var _left_over := Vector2.ZERO
@@ -57,11 +52,10 @@ func _init() -> void:
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_camera.far = FAR
 	world.add_child(_camera)
-	_camera.add_child(_outline())
-	_dark.material_override.shader = preload("res://view/indoors_only.gdshader")
-	_dark.material_override.render_priority = Material.RENDER_PRIORITY_MAX
-	_dark.visible = false
-	_camera.add_child(_dark)
+	# Before anything see-through, so fire and lamplight glow over the lines.
+	_camera.add_child(_over_all(preload("res://view/outline.gdshader"), Material.RENDER_PRIORITY_MIN))
+	_rain.visible = false
+	_camera.add_child(_rain)
 	_walls.own_world_3d = true
 	_walls.transparent_bg = true
 	_walls.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -111,7 +105,7 @@ func look_at_spot(spot: Vector3) -> void:
 	_walls_camera.position = _camera.position
 	var seen: Vector3 = _camera.basis.inverse() * snapped.at * _each_unit
 	var scrolled := Vector2(roundf(seen.x), roundf(seen.y))
-	for layer in [_rain.material, _finish.material]:
+	for layer in [_rain.material_override, _finish.material]:
 		layer.set_shader_parameter("scrolled", scrolled)
 	# The same for the light at night, on every surface. See night.gdshaderinc.
 	RenderingServer.global_shader_parameter_set("ground_scroll", Vector2(scrolled.x, -scrolled.y))
@@ -120,23 +114,7 @@ func look_at_spot(spot: Vector3) -> void:
 	size = Vector2(world.size) * each
 
 
-# For being inside a building. See indoors_only.gdshader.
-# people is where everyone is who I can see, so nobody's cut in half in the doorway.
-# shut is how far in I am, from 0 to 1.
-func darken(inside: Texture2D, outlook: Outlook, shut: float, people: Array) -> void:
-	_dark.visible = shut > 0.0
-	if not _dark.visible:
-		return
-	var paint: ShaderMaterial = _dark.material_override
-	paint.set_shader_parameter("inside", inside)
-	paint.set_shader_parameter("people", PackedVector2Array(people.slice(0, MOST_PEOPLE)))
-	paint.set_shader_parameter("how_many", mini(people.size(), MOST_PEOPLE))
-	paint.set_shader_parameter("outlook", outlook.picture)
-	paint.set_shader_parameter("eye", outlook.eye)
-	paint.set_shader_parameter("shut", shut)
-
-
-# walls is everything that's gone from in front of the room I'm in, and gone is how far, from 0 to 1.
+# walls is the serving windows that have gone from in front of the room I'm in, and gone is how far, from 0 to 1.
 func show_through(walls: Node3D, gone: float) -> void:
 	if walls.get_parent() == null:
 		_walls.add_child(walls)
@@ -145,19 +123,24 @@ func show_through(walls: Node3D, gone: float) -> void:
 	_walls.render_target_update_mode = SubViewport.UPDATE_ALWAYS if gone > 0.0 and not rests and not is_covered else SubViewport.UPDATE_DISABLED
 
 
+# Indoors, no rain falls on the room I'm in: room has a white pixel for each of its tiles, and shut is how far in I am, from
+# 0 to 1. It still falls on everything else. See rainfall.gdshader.
+func keep_rain_out(room: Texture2D, shut: float) -> void:
+	_rain.material_override.set_shader_parameter("room", room)
+	_rain.material_override.set_shader_parameter("shut", shut)
+
+
 # amount is how much rain shows, from 0 to 1, and density how many streaks fall.
 func rain(amount: float, density: float) -> void:
-	_raining = amount
-	_rain.material.set_shader_parameter("strength", amount)
-	_rain.material.set_shader_parameter("density", density)
-	_rain.visible = _raining > 0.0 or _flash > 0.0
+	_rain.material_override.set_shader_parameter("strength", amount)
+	_rain.material_override.set_shader_parameter("density", density)
+	_rain.visible = amount > 0.0
 
 
 # How bright a flash of lightning is, from 0 to 1.
 func lightning(flash: float) -> void:
-	_flash = flash
-	_rain.material.set_shader_parameter("flash", flash)
-	_rain.visible = _raining > 0.0 or _flash > 0.0
+	_flash.material.set_shader_parameter("flash", flash)
+	_flash.visible = flash > 0.0
 
 
 # The spot this high up that's under a place in the window, on the map.
@@ -208,8 +191,7 @@ func _fit() -> void:
 	_camera.size = world.size.y / _each_unit
 	_walls_camera.size = _camera.size
 	_finish.size = world.size
-	_rain.size = world.size
-	_rain.material.set_shader_parameter("pixels", Vector2(world.size))
+	_flash.size = world.size
 
 
 # The window stretches text and panels with its height, so real pixels are a fraction of a unit here.
@@ -217,13 +199,13 @@ func _window_scale() -> float:
 	return get_viewport_rect().size.y / get_window().size.y
 
 
-func _outline() -> MeshInstance3D:
+# Covers the whole picture, in front of the camera. priority says when it's drawn, among everything else that's see-through.
+func _over_all(shader: Shader, priority: int) -> MeshInstance3D:
 	var out := MeshInstance3D.new()
 	out.mesh = QuadMesh.new()
 	var material := ShaderMaterial.new()
-	material.shader = preload("res://view/outline.gdshader")
-	# Before anything see-through, so fire and lamplight glow over the lines.
-	material.render_priority = Material.RENDER_PRIORITY_MIN
+	material.shader = shader
+	material.render_priority = priority
 	out.material_override = material
 	out.extra_cull_margin = 16384.0
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -238,11 +220,11 @@ func _add_flat_layers() -> void:
 	_finish.material = ShaderMaterial.new()
 	_finish.material.shader = preload("res://view/finish.gdshader")
 	_finish.material.set_shader_parameter("nearest_color", Palette.kept_colors(Palette.GREENS))
-	_rain.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rain.material = ShaderMaterial.new()
-	_rain.material.shader = preload("res://view/rain.gdshader")
-	_rain.visible = false
-	layer.add_child(_rain)
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash.material = ShaderMaterial.new()
+	_flash.material.shader = preload("res://view/lightning.gdshader")
+	_flash.visible = false
+	layer.add_child(_flash)
 	layer.add_child(_finish)
 	_walls_picture.material = ShaderMaterial.new()
 	_walls_picture.material.shader = preload("res://view/walls_over.gdshader")

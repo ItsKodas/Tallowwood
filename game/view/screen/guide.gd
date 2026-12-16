@@ -65,7 +65,7 @@ static func _next_building(state: Dictionary) -> Array:
 				return [{"icon": short}] + _build("a workbench, to make %s for what's drawn" % Things.ITEMS[short].name.to_lower())
 			if state.work.values().any(func(work): return work.jobs.any(func(job): return job.item == short)):
 				return [{"icon": short}, {"words": "%s are being made. Gather more while you wait" % Things.ITEMS[short].name}]
-			return [{"icon": short}, {"words": "Stand by the workbench and make %s, for what's drawn" % Things.ITEMS[short].name.to_lower()}, {"key": "E"}]
+			return [{"icon": short}, {"words": "Stand by the workbench and make %s, for what's drawn" % Things.ITEMS[short].name.to_lower()}, {"key": "C"}]
 		return [{"icon": "hammer"}, {"words": "Hold the mouse on a plan to build it, floors first"}]
 	if not state.walls.is_empty() and not state.floors.is_empty():
 		return [{"icon": "house"}, {"words": "Draw a door in a wall"}, {"key": "B"}]
@@ -92,7 +92,7 @@ static func _short_of(state: Dictionary) -> String:
 static func _everything(state: Dictionary) -> Array:
 	var out := []
 	for person in state.people.values():
-		out.append_array(person.bar)
+		out.append_array(person.bar + person.get("pack", []))
 	for build in state.builds.values():
 		if build.has("slots"):
 			out.append_array(build.slots)

@@ -81,13 +81,14 @@ static func standing(what: String, cell: Vector2i, turn: int) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, -turn * PI / 2.0), Vector3(middle.x, 0.0, middle.y))
 
 
-static func standing_at(build: Dictionary) -> Transform3D:
+# high is how far off the ground it stands, for a radio or bell on a table or a ledge (Tops.high_of).
+static func standing_at(build: Dictionary, high := 0.0) -> Transform3D:
 	# A bay on the strip lies where cars stop, always with its painted edge towards the road.
 	if Parking.is_bay(build.what) and build.has("cell") and Parking.is_on_strip(build):
 		var at := Parking.drawn_middle(build)
-		return Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(at.x, 0.0, at.y))
+		return Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(at.x, high, at.y))
 	var middle := Plot.middle_of(build)
-	return Transform3D(Basis(Vector3.UP, -Plot.angle_of(build)), Vector3(middle.x, 0.0, middle.y))
+	return Transform3D(Basis(Vector3.UP, -Plot.angle_of(build)), Vector3(middle.x, high, middle.y))
 
 
 # The room each slot's goods have.
@@ -364,6 +365,8 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.tube(Vector3(0.0, 0.283, 0.0), 0.006, 0.06, 0.06, Paint.CUT_WOOD, 8)
 		"wireless":
 			GoodsLook.radio(blocks, Vector3.ZERO)
+		"bell":
+			GoodsLook.bell(blocks, Vector3.ZERO)
 		"planter":
 			blocks.box(Vector3(0.0, 0.18, 0.0), Vector3(0.9, 0.36, 0.6), Paint.SLATS_SHADE)
 			blocks.box(Vector3(0.0, 0.36, 0.0), Vector3(0.8, 0.04, 0.5), Paint.TIMBER_SHADE)

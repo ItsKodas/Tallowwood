@@ -75,6 +75,7 @@ func test_full_hands_wait_for_room(t):
 	begin({"wood": 1, "flowers": 160})
 	make("sticks")
 	give(SAM, {"flowers": 20})
+	fill_pack(SAM)
 	wait(5.0)
 	t.eq([has("sticks"), land.state.work[SAM].ready], [0, {"sticks": 2}], "")
 	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
@@ -130,8 +131,9 @@ func test_cancelling_as_many_as_there_is_room_for(t):
 	begin({"stone": 100})
 	make("bricks", 100)
 	land.set_person(SAM, {"bar": range(Things.BAR).map(func(i): return null if i == 0 else {"item": "flowers", "count": Things.STACK})})
+	fill_pack(SAM)
 	t.eq([ask("stop_making", 0, "bricks"), queue(), has("stone")], ["", [["bricks", 100 - Things.STACK]], Things.STACK], "")
-	t.eq(ask("stop_making", 0, "bricks"), Homestead.NO_ROOM, "")
+	t.eq(ask("stop_making", 0, "bricks"), Homestead.NO_ROOM_YET, "no storage yet")
 
 
 func test_what_the_absent_were_making_is_for_everyone(t):
@@ -140,6 +142,7 @@ func test_what_the_absent_were_making_is_for_everyone(t):
 	for x in [30, 33, 36]:
 		land.change({"do": "build", "id": land.state.next_id, "build": {"what": "shelves", "cell": Vector2i(x, 12), "turn": 0, "left": 0, "slots": Bag.empty(8)}})
 	land.set_person(SAM, {"bar": range(Things.BAR).map(func(_i): return {"item": "flowers", "count": Things.STACK})})
+	fill_pack(SAM)
 	land.go_away(SAM)
 	t.ok(land.state.work.has(SAM), "they'd no room to take it with them")
 	land.end_day()

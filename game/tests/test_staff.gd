@@ -61,7 +61,7 @@ func test_hiring_puts_them_at_the_counter(t):
 	t.eq(land.state.applicant, {}, "nobody waiting now")
 	land._spots[SAM] = Vector2(30.0, 3.0)
 	drive_all(20.0)
-	t.ok(Dishes.is_behind(land.state.builds[counter], land.staff.spot_of(name)), "behind it: %s" % [land.staff.spot_of(name)])
+	t.ok(Dishes.is_behind(land.state, land.state.builds[counter], land.staff.spot_of(name)), "behind it: %s" % [land.staff.spot_of(name)])
 
 
 func test_staff_serve_from_the_fridge(t):
@@ -85,12 +85,12 @@ func test_players_come_first(t):
 	var name := hired()
 	land._spots[SAM] = Vector2(30.0, 3.0)
 	drive_all(20.0)
-	land._spots[SAM] = Dishes.behind(land.state.builds[counter])
+	land._spots[SAM] = Dishes.behind(land.state, land.state.builds[counter])
 	drive_all(10.0)
-	t.ok(not Dishes.is_behind(land.state.builds[counter], land.staff.spot_of(name)), "stepped aside")
+	t.ok(not Dishes.is_behind(land.state, land.state.builds[counter], land.staff.spot_of(name)), "stepped aside")
 	land._spots[SAM] = Vector2(30.0, 3.0)
 	drive_all(15.0)
-	t.ok(Dishes.is_behind(land.state.builds[counter], land.staff.spot_of(name)), "and back again")
+	t.ok(Dishes.is_behind(land.state, land.state.builds[counter], land.staff.spot_of(name)), "and back again")
 
 
 func test_staff_make_whats_low(t):

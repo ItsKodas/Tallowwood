@@ -52,8 +52,8 @@ const REST_AREA := {"color": Color("2b4f8f"), "edge": Color("f4ecd8"), "rows": [
 ]}
 
 # The one I'm moving, which is drawn where it's going instead.
-# Whether what's at a spot is drawn. See Houses.shows().
-var sees := func(_at: Vector2, _reach := 0.0) -> bool: return true
+# How far down whatever's on a window's ledge goes, while that window's dropped low. See Houses.ledge_drop().
+var lowered := func(_edge: Vector2i) -> float: return 0.0
 var lifted := 0
 # The beds someone's asleep in, and how long the covers take to come up.
 var tucked_in := []
@@ -67,8 +67,6 @@ const BIRDS_FROM := 6.0
 const BIRDS_TO := 10.0
 const FROGS_FROM := 19.0
 const FROGS_TO := 5.0
-# Visitors this close to a barbecue are cooking on it.
-const COOKS_WITHIN := 3.5
 const TUCKS_IN := 0.5
 # From thin.gdshaderinc: how far round someone hidden it's all gone, and where it's all there again.
 const THIN_CLEAR := 0.75
@@ -277,7 +275,10 @@ func tap(id: int) -> void:
 func step(seconds: float, hour: float, lamps: float, me: Vector2, dark := 1.0) -> void:
 	var is_fire_time := hour >= FIRE_FROM or hour < FIRE_TO
 	for id in _drawn:
-		_drawn[id].node.visible = id != lifted and sees.call(Plot.middle_of(_drawn[id].build), 0.8)
+		_drawn[id].node.visible = id != lifted
+		var build: Dictionary = _drawn[id].build
+		if build.has("ledge"):
+			_drawn[id].node.position.y = Tops.high_of(Session.state, build, lowered)
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
 		if one.has("covers"):
@@ -327,14 +328,9 @@ func step(seconds: float, hour: float, lamps: float, me: Vector2, dark := 1.0) -
 		_halo.albedo_color = Color(HALO.r * share, HALO.g * share, HALO.b * share, HALO.a)
 
 
-# The barbecues with a visitor sitting near.
-static func cooked_on(state: Dictionary, sitters: Array) -> Array:
-	var out := []
-	for id in state.builds:
-		var build: Dictionary = state.builds[id]
-		if build.what == "bbq" and build.left <= 0 and sitters.any(func(at): return at.distance_to(Plot.middle_of(build)) < COOKS_WITHIN):
-			out.append(id)
-	return out
+# Of the barbecues someone's grilling at, the ones that are here and finished.
+static func cooked_on(state: Dictionary, grilling: Array) -> Array:
+	return grilling.filter(func(id): return state.builds.has(id) and state.builds[id].what == "bbq" and state.builds[id].left <= 0)
 
 
 # Every finished light that's on, as LampList wants them. Worked out in step().
@@ -401,7 +397,7 @@ func _make(build: Dictionary) -> Dictionary:
 	var shape := MeshInstance3D.new()
 	var inside := MeshInstance3D.new()
 	var stakes := _stakes(build).node() if Things.BUILDS[build.what].hits > 0 else MeshInstance3D.new()
-	node.transform = BuildLook.standing_at(build)
+	node.transform = BuildLook.standing_at(build, Tops.high_of(Session.state, build, lowered))
 	for part in [shape, inside, stakes]:
 		node.add_child(part)
 	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "glow": null, "lit": 0.0, "fires": [], "faces": [], "says": []}

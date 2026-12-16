@@ -73,7 +73,7 @@ func show_for(build: Dictionary, blocked: Obstacles, seconds := 0.0) -> void:
 static func tiles_for(build: Dictionary, blocked: Obstacles) -> Dictionary:
 	if Parking.is_bay(build.what):
 		return _bay_marks(build)
-	var is_counter: bool = build.what == "counter"
+	var is_counter := Dishes.is_serving_spot(Session.state, build)
 	var front_shut := is_counter and not Dishes.has_open_front(Session.state, build)
 	var access := _counter_marks(build) if is_counter else Plot.access(build)
 	var out := {}
@@ -97,12 +97,12 @@ static func _bay_marks(build: Dictionary) -> Dictionary:
 	return out
 
 
-# Where a counter's queue goes, green, and where whoever serves stands, blue.
+# Where a counter's or bell's queue goes, green, and where whoever serves stands, blue.
 static func _counter_marks(build: Dictionary) -> Dictionary:
 	var out := {}
-	for spot in Dishes.queue_spots(build):
+	for spot in Dishes.queue_spots(Session.state, build):
 		out[Vector2i(spot.floor())] = Things.ANYONE
-	out[Vector2i(Dishes.behind(build).floor())] = Things.US
+	out[Vector2i(Dishes.behind(Session.state, build).floor())] = Things.US
 	return out
 
 
@@ -243,7 +243,7 @@ static func _bay_words(build: Dictionary, state: Dictionary, id: int) -> String:
 
 
 static func _words(build: Dictionary, state: Dictionary) -> String:
-	if build.what == "counter":
+	if Dishes.is_serving_spot(state, build):
 		return "Customers line up on the green, and you serve from the blue"
 	if Things.BUILDS[build.what].has("seats"):
 		var arrows := arrows_for(build, state)

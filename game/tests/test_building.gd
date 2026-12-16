@@ -34,8 +34,10 @@ func raise(what: String, at: Vector2i) -> void:
 	land.change({"do": "piece", "at": at, "piece": {"what": what, "drew": SAM, "built": SAM}})
 
 
+# Hands full: the hotbar and the backpack.
 func fill_bar(name: String) -> void:
 	land.set_person(name, {"bar": range(Things.BAR).map(func(_i): return {"item": "flowers", "count": Things.STACK})})
+	fill_pack(name)
 
 
 func test_planning_is_free(t):
@@ -162,7 +164,7 @@ func test_shut_in_with_full_hands(t):
 	land.take_changes()
 	t.eq(take(Edges.around(cell)[0]), "", "out through the first wall, even if it's wasted")
 	t.eq(land.take_changes().filter(func(one): return one.do == "piece_removed")[0].gives, {}, "and it doesn't say otherwise")
-	t.eq(take(Edges.around(cell)[1]), Homestead.NO_ROOM, "but only the first")
+	t.eq(take(Edges.around(cell)[1]), Homestead.NO_ROOM_YET, "but only the first")
 
 
 func test_shut_in_uses_storage_far_away(t):

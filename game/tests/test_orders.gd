@@ -84,3 +84,19 @@ func test_no_money_for_nothing(t):
 				if Things.RECIPES[made].takes.keys() == [item]:
 					var recipe: Dictionary = Things.RECIPES[made]
 					t.ok(cost * recipe.takes[item] > recipe.gives * Things.ITEMS[made].get("price", 0), "%s made into %s" % [item, made])
+
+
+func test_a_bigger_backpack_from_cols(t):
+	open_up()
+	t.eq(order({"day_pack": 1}, Pages.STANDARD, "camping"), "", "")
+	t.eq(land.state.money, 500 - 40 - 15, "")
+	land.state.day += 1
+	land.state.hour = 10.1
+	wait_for(60.0)
+	var id: int = land.state.builds.keys().filter(func(key): return land.state.builds[key].what == "pallet")[0]
+	land.stand(SAM, Plot.middle_of(land.state.builds[id]) + Vector2(0.0, 1.0))
+	t.eq(land.request(SAM, "fetch", {"id": id, "slot": 0, "many": 1}), "", "off the pallet")
+	var slot: int = land.state.people[SAM].bar.find_custom(func(stack): return stack != null and stack.item == "day_pack")
+	t.eq(land.request(SAM, "wear_pack", {"list": "bar", "slot": slot, "item": "day_pack"}), "", "")
+	t.eq([land.state.people[SAM].back, land.state.people[SAM].pack.size(), land.state.people[SAM].bar[slot]], ["day_pack", 12, {"item": "small_pack", "count": 1}], "worn, and the old one's in the hotbar")
+	t.ok(not "day_pack" in Things.GOODS, "drivers don't buy backpacks")

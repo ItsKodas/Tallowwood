@@ -6,8 +6,9 @@ const SIGN := {"what": "sign", "cell": Vector2i(22, 1), "turn": 0, "left": 0, "s
 # How long each new song is (seconds), from loops-2.txt.
 const ENDS := {
 	"first-light": 127.238, "sun-breaking-through": 90.206, "storms-rolling-in": 137.743, "wet-weather": 171.008,
-	"light-rain": 122.618, "2am-truck-stop": 182.383, "golden-hour-peace": 184.538, "kitchen-at-sunset": 89.940,
+	"light-rain": 122.618, "2am-truck-stop": 182.383, "golden-hour-peace": 184.538,
 	"lazy-afternoon": 139.548, "sunny-dusty-roadside": 92.047,
+	"crowded-truck-stop": 119.139, "trucks-pulling-in": 143.397, "headlights-at-dusk": 102.730, "busy-roadhouse-at-dusk": 126.685,
 }
 
 

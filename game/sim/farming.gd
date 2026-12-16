@@ -45,7 +45,8 @@ static func why_not_till(state: Dictionary, cell: Vector2i) -> String:
 		return Homestead.CLEAR_IT
 	if state.floors.has(cell):
 		return NO_HOE_HERE
-	if state.builds.values().any(func(build): return cell in Plot.cells_of(build)):
+	# A radio on a window ledge only hangs over the ground.
+	if state.builds.values().any(func(build): return not Tops.rides(build) and cell in Plot.cells_of(build)):
 		return Homestead.NOT_CLEAR
 	return Homestead.PLANNED if state.plans.has(Edges.of_cell(cell)) or Carpentry.is_wanted_in(state, {"what": "pile", "cell": cell, "turn": 0}) else ""
 
@@ -53,7 +54,8 @@ static func why_not_till(state: Dictionary, cell: Vector2i) -> String:
 # slot is what's in their hand. meant is what they saw that they'd be doing, in case somebody else has been there since.
 func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 	var land := _home()
-	var bar: Array = land.state.people[name].bar.duplicate(true)
+	var carry := land.carried(name)
+	var bar: Array = carry.bar
 	if slot < 0 or slot >= bar.size():
 		return Homestead.NONSENSE
 	var off := _why_not_at(name, cell)
@@ -80,14 +82,14 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 		"pick":
 			what = land.state.soil[cell].what
 			gives = {what: Things.CROPS[what].gives}
-			if not Bag.fits(bar, gives):
-				return Homestead.NO_ROOM
-			Bag.put(bar, what, gives[what])
+			if not Carry.fits(carry, gives):
+				return land.no_room()
+			Carry.put(carry, what, gives[what])
 			land.today.gathered[what] = land.today.gathered.get(what, 0) + gives[what]
 			soil = Garden.picked(land.state.soil[cell], land.state.day)
 	land.change({"do": "soil", "cell": cell, "soil": soil})
 	if not does in DIGS:
-		land.set_person(name, {"bar": bar})
+		land.set_carried(name, carry)
 	land.change({"do": "tended", "by": name, "cell": cell, "does": does, "what": what, "gives": gives})
 	return ""
 
@@ -108,7 +110,7 @@ func clear(name: String, cell: Vector2i, meant := ANYTHING) -> String:
 		gives[Things.CROPS[soil.what].seed] = 1
 		var pockets := Pockets.new(land, name)
 		if not pockets.give(gives):
-			return Homestead.NO_ROOM
+			return _home().no_room()
 		pockets.keep()
 	land.change({"do": "soil", "cell": cell, "soil": Garden.BARE.duplicate() if Garden.is_planted(soil) else null})
 	land.change({"do": "tended", "by": name, "cell": cell, "does": "clear", "what": soil.what, "gives": gives})

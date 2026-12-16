@@ -147,7 +147,8 @@ static func room_in(state: Dictionary) -> Dictionary:
 		if strip.has_point(cell) and not (state.wild.has(cell) or state.soil.has(cell) or state.floors.has(cell) or state.roofs.has(cell) or state.plans.has(Edges.of_cell(cell))):
 			out[cell] = true
 	for build in state.builds.values() + state.wanted.values():
-		if Plot.area(build).position.y > BACK + 1:
+		# Up on a table or a window ledge, it's not on the ground.
+		if Plot.area(build).position.y > BACK + 1 or Tops.rides(build):
 			continue
 		for cell in Plot.cells_of(build):
 			out.erase(cell)

@@ -10,7 +10,7 @@ signal pick(name: String)
 const WIDTH := PhonePanel.SCREEN_WIDTH
 const NOBODY := "Nobody works here yet. Put up a Help Wanted sign, or ring a contact and offer work."
 const WAGES := "Staff come by car for the hours set here, and get $%d an hour from the shared money at the end of each day. Staff make way for any of us. Anyone can hire or let go, two at most."
-const JOB_NAMES := {"counter": "Serving at a counter", "prep": "Making food at a prep table"}
+const JOB_NAMES := {"counter": "Serving customers", "prep": "Making food at a prep table"}
 
 var _today := Chunky.stack([], 4)
 var _staff := Chunky.stack([], 14)

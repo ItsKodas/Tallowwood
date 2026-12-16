@@ -3,8 +3,44 @@
 Every release of Dusk One, newest first. Everyone playing together needs the same version, and the title screen says which
 one you've got.
 
-## 0.3.0 (not out yet)
+## 0.3.1 (not out yet)
 
+- Four new songs for the dusk rush, busier and a little tense: Crowded truck stop, Trucks pulling in, Headlights at dusk
+  and Busy roadhouse at dusk. The two bouncy old ones are gone.
+- On the game's own music, skip back and forth through the songs on a radio with < and >. Everyone near it hears the
+  song you picked.
+- Radios sound rougher up close, like a little radio in a box. They're easier to place by ear, and much more muffled
+  and echoey far off.
+- Shelves and other tall things go see-through when they hide you, even with the top of your head showing over them.
+- Indoors, you can see everything outside again: nothing goes dark. The walls and windows between you and the room drop
+  down low instead of going see-through. Serving windows still go see-through, and doors stay up.
+- Indoors, rain still falls outside where you can see it. Only the room you're in stays dry.
+- The host has a console: the key left of 1 opens and closes it. Tab fills in what you're typing. Type help for what it can
+  do. weather clear, showers, rain or storm sets the weather for everyone until the next morning, and weather auto gives
+  the day its own weather back.
+- A service bell, in the build menu's Kitchen tab, for 2 planks. Put it on the ground, a table, a crate or a window ledge
+  and it works like a counter: customers queue at its front and you serve from behind it. In a window it faces out, so the
+  queue's outside. It rings when someone's waiting.
+- Big boxy 4WD wagons on the highway, with a spare wheel on the back and a roof rack. About a third of the cars are one.
+- Wheels turn as vehicles roll, and hubs differ from one to the next.
+- Birds at the birdbath chatter more softly and less often, and keep out of the rain. The barbecue sizzles more gently.
+- Travellers stopping for a rest in the daytime sometimes cook on a barbecue first, more often at meal times, but not in
+  the rain. They stand at it turning the food with tongs, then take the plate to a seat to eat. It only smokes and
+  sizzles while someone's cooking on it.
+- Travellers eating at a seat keep the plate on their lap and take a bite now and then.
+- Crafting is a grid of pictures. Click one to see what each one needs and how many of each are here, pick how many with
+  - and + or Most, then one button makes them all. What takes a workbench is greyed until you stand by one, and so is
+  anything you're short of. What's being made is underneath, and the amount goes red if there isn't enough for it.
+
+## 0.3.0 (16 December 2026)
+
+- A backpack. What doesn't fit in your hotbar goes in it, so chopping, picking and taking from storage keep going.
+  Crafting and building use what's in it too, and "Put everything in" empties it into storage. Everyone starts with a
+  small one, and Col's Camping & Disposals in the phone sells bigger ones. Drag a new one onto your Backpack slot to swap.
+- E shows your character and backpack, in the middle of the screen. Drag things between your backpack and hotbar, and
+  they follow the mouse and settle where you drop them. Ctrl + click sends a stack straight across.
+- C opens crafting on its own, by hand or at a workbench beside you. E still sits you down beside a bench, and I always
+  shows your character.
 - A phone. P opens it on whichever app you had last. Order seeds, plants, timber or stone from the Delivery app, and a truck
   brings it on a pallet to the side of the road. It's one fee for the whole pallet, and more for express. The shop answers
   when you order.
@@ -159,9 +195,15 @@ one you've got.
 - Radios. Build one, or order one from Ray's on your phone, and set it down anywhere. Press F to turn it on, pick from ten
   radio stations or the game's own music, and set the volume.
 - Everyone near a radio hears the same station, though a live one can be a few seconds apart from one computer to the
-  next. The music fades down beside a radio.
+  next. The game's own music fades out near a radio that's on, and back in as you walk away.
 - There's a Radio slider in the options.
 - With no internet, a radio plays static.
+- Put a radio on a picnic table, prep table, counter or crate, or on the ledge of a serving window or an open window. It
+  goes where the table goes, and taking the table or window down gives you the radio back.
+- A radio's panel looks like the radio. Twist the tuning and volume knobs, or click a station.
+- The louder a radio's turned up, the further it carries, right across the land at full volume. Far off it sounds muffled
+  and echoey.
+- You can hear which side a radio's on.
 - Parking, in the build menu. Lay parking bays and long bays beside the road, and drivers take the smallest free bay that's
   for them, nearest what they came for, instead of stopping wherever. Customers leave the bays beside a delivery bay free. Long bays keep room for caravans and semis.
 - Click a bay to choose who parks there: anyone, big rigs (long bays only), deliveries or nobody. Delivery trucks use a
@@ -180,12 +222,14 @@ one you've got.
 - The music changes with the weather and the time of day, with songs for first light, the day, the dusk rush, a quiet
   evening, the night, rain, storms and the sun coming back out.
 - Ten new songs.
+- Z with a free bed or swag close by walks you over to it and puts you to bed, in a proper bed if there's one near. Moving,
+  Esc or Z again stops on the way. If someone gets in first, you go on to the next free one.
 - Nights are properly dark in the bush now. Lanterns, string lights and campfires throw big warm pools of light in rings,
   and glow over the treetops so you can find your way back. People and what you work with still show, and a Night slider
   in the options makes nights lighter or darker.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.
 
-## 0.2.0 (not out yet)
+## 0.2.0 (came out with 0.3.0)
 
 - Paths join up with each other, and with the gravel beside the highway.
 - At a sign, choose how many of each thing to keep. Drivers never take those.

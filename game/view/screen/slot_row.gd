@@ -1,11 +1,17 @@
 class_name SlotRow
 extends Control
 
-# Slots with a picture and a number in each, for the hotbar and for storage. Clicking one says which, and dragging from one
-# to another says both.
+# Slots with a picture and a number in each, for the hotbar, the backpack and storage. Clicking one says which. Dragging
+# starts a drag for SlotDrag if anything's listening for it, and otherwise says both ends once it's let go.
 
 signal clicked(slot: int, is_right: bool)
 signal dragged(from: int, to: int)
+signal drag_started(slot: int)
+# Only if anything's listening. Otherwise a Ctrl + click is a click.
+signal ctrl_clicked(slot: int)
+
+# How far the mouse moves with the button down before it's a drag, in chunky pixels.
+const DRAG_AFTER := 3.0
 
 # In chunky pixels.
 const CELL := 19
@@ -15,7 +21,11 @@ const ICON := 13
 var slots := []:
 	set(value):
 		if slots != value:
+			var is_resized: bool = value.size() != slots.size()
 			slots = value
+			# A bigger backpack, worn while it's open.
+			if is_resized:
+				_fit()
 			queue_redraw()
 # The one in my hand, or -1.
 var chosen := -1:
@@ -25,9 +35,24 @@ var chosen := -1:
 			queue_redraw()
 # What picks each one, written in its corner, or none.
 var keys := []
+# Which of mine these are: "bar" or "pack".
+var list := "bar"
+# The one being dragged out, drawn faded, or -1.
+var faded := -1:
+	set(value):
+		if faded != value:
+			faded = value
+			queue_redraw()
+# Slots from here on can only be emptied, or -1 if they all work.
+var usable := -1:
+	set(value):
+		if usable != value:
+			usable = value
+			queue_redraw()
 
 var _columns: int
 var _pressed := -1
+var _pressed_at := Vector2.ZERO
 var _under := -1
 
 
@@ -59,6 +84,10 @@ func rect_of(slot: int) -> Rect2:
 	return Rect2(Vector2(slot % _columns, slot / _columns) * (CELL + GAP) * each, Vector2.ONE * CELL * each)
 
 
+func global_rect_of(slot: int) -> Rect2:
+	return get_global_transform() * rect_of(slot)
+
+
 func slot_at(at: Vector2) -> int:
 	for i in slots.size():
 		if rect_of(i).has_point(at):
@@ -69,16 +98,25 @@ func slot_at(at: Vector2) -> int:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		_look_at(slot_at(event.position))
+		if _pressed != -1 and event.button_mask & MOUSE_BUTTON_MASK_LEFT and event.position.distance_to(_pressed_at) > DRAG_AFTER * Pixels.of(self) and drag_started.has_connections():
+			var slot := _pressed
+			_pressed = -1
+			if slots[slot] != null:
+				drag_started.emit(slot)
 	if not event is InputEventMouseButton or not event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		return
 	accept_event()
 	var slot := slot_at(event.position)
 	if event.pressed:
 		_pressed = slot
+		_pressed_at = event.position
 	else:
-		if slot != -1 and slot == _pressed:
+		if slot != -1 and slot == _pressed and event.ctrl_pressed and event.button_index == MOUSE_BUTTON_LEFT and ctrl_clicked.has_connections():
+			ctrl_clicked.emit(slot)
+		elif slot != -1 and slot == _pressed:
 			clicked.emit(slot, event.button_index == MOUSE_BUTTON_RIGHT)
-		elif slot != -1 and _pressed != -1:
+		# Rows that drag with the mouse move things through that instead.
+		elif slot != -1 and _pressed != -1 and not drag_started.has_connections():
 			dragged.emit(_pressed, slot)
 		_pressed = -1
 	queue_redraw()
@@ -94,15 +132,16 @@ func _draw() -> void:
 	var brush := Brush.new(self)
 	for i in slots.size():
 		var rect := rect_of(i)
-		brush.box(rect, ChunkyButton.LIT if i == _under else Brush.DARK, PlainLook.HIGHLIGHT if i == chosen else Brush.LIGHT if i == _under else PlainLook.FAINT.darkened(0.35))
+		var is_spare := usable >= 0 and i >= usable
+		brush.box(rect, ChunkyButton.LIT if i == _under else Brush.DARK.darkened(0.3) if is_spare else Brush.DARK, PlainLook.HIGHLIGHT if i == chosen else Brush.LIGHT if i == _under else PlainLook.FAINT.darkened(0.6 if is_spare else 0.35))
 		if slots[i] != null:
-			brush.picture(Icons.texture(slots[i].item), rect.position + Vector2.ONE * (CELL - ICON) / 2.0 * brush.each)
+			brush.picture(Icons.texture(slots[i].item), rect.position + Vector2.ONE * (CELL - ICON) / 2.0 * brush.each, Color(1.0, 1.0, 1.0, 0.3) if i == faded else Color.WHITE)
 		# On top, so a picture never hides part of it.
 		if i < keys.size():
 			brush.words(keys[i], rect.position + Vector2(4.0, 5.0) * brush.each, Brush.WORDS - 4, Chunky.FAINT)
-		if slots[i] == null:
+		if slots[i] == null or i == faded:
 			continue
-		if not Things.is_a_tool(slots[i].item) and slots[i].item != Things.HAMMER:
+		if Bag.stack_of(slots[i].item) > 1 and slots[i].item != Things.HAMMER:
 			var text := str(slots[i].count)
 			var wide := Brush.words_size(text).x
 			brush.words(text, rect.end - Vector2(wide / 2.0 + brush.each * 1.5, brush.each * 4.0))
