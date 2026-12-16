@@ -40,6 +40,12 @@ var _light := SpotLight3D.new()
 var _board: MeshInstance3D
 var _time := 0.0
 var _flashers: Array[MeshInstance3D] = []
+# Every wheel, as [blocks it was drawn with, how far along, radius], and then the turning wheels themselves.
+var _wheel_spots := []
+var _turning: Array[MeshInstance3D] = []
+# How far it's rolled, and where it was, so the wheels turn as it goes.
+var _rolled := 0.0
+var _was: Variant = null
 var _flash: OmniLight3D
 
 
@@ -74,6 +80,13 @@ func _init(vehicle: Dictionary) -> void:
 		trailer = towed.node()
 		trailer.position.x = HITCH[kind]
 		add_child(trailer)
+	for spot in _wheel_spots:
+		var wheel := MeshInstance3D.new()
+		wheel.mesh = wheel_mesh(spot[2])
+		wheel.position = Vector3(spot[1], spot[2], 0.0)
+		wheel.set_meta("radius", spot[2])
+		(_body if spot[0] == blocks else trailer).add_child(wheel)
+		_turning.append(wheel)
 	_board = _loose_board().node()
 	_board.position = Vector3(-length / 2.0 + 0.35, 0.62 if kind != "semi" else 0.55, -0.5)
 	add_child(_board)
@@ -108,6 +121,7 @@ func shine(brightness: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_roll()
 	if not _flashers.is_empty():
 		_time += delta
 		# Two quick ones on one side and then two on the other.
@@ -296,9 +310,35 @@ func _caravan(blocks: Blocks, color: Color) -> void:
 
 func _wheels(blocks: Blocks, along: Array, radius: float) -> void:
 	for x in along:
-		for z in [-0.43, 0.29]:
-			blocks.tube(Vector3(x, radius, z), 0.14, radius, radius, TYRE, 8, Basis(Vector3.RIGHT, PI / 2.0))
-		blocks.tube(Vector3(x, radius, -0.44), 0.02, radius * 0.5, radius * 0.5, CHROME, 6, Basis(Vector3.RIGHT, PI / 2.0))
+		_wheel_spots.append([blocks, x, radius])
+
+
+# A pair of wheels on an axle, centred on it, each with a hub and a dark mark on it, so it's plain they're turning.
+static func wheel_mesh(radius: float) -> Mesh:
+	return Blocks.keep("vehicle wheels %.3f" % radius, func():
+		var blocks := Blocks.new()
+		var across := Basis(Vector3.RIGHT, PI / 2.0)
+		for side in [[-0.43, -0.44], [0.29, 0.43]]:
+			blocks.tube(Vector3(0.0, 0.0, side[0]), 0.14, radius, radius, TYRE, 8, across)
+			blocks.tube(Vector3(0.0, 0.0, side[1]), 0.02, radius * 0.55, radius * 0.55, CHROME, 6, across)
+			var face: float = side[1] - 0.005 if side[1] < 0.0 else side[1] + 0.025
+			blocks.box(Vector3(0.0, radius * 0.3, face), Vector3(radius * 0.22, radius * 0.5, 0.02), TYRE.lightened(0.1))
+			blocks.box(Vector3(0.0, -radius * 0.72, face), Vector3(radius * 0.3, radius * 0.16, 0.02), CHROME.darkened(0.25))
+		return blocks.mesh())
+
+
+# Turns the wheels by how far it's gone since last time, backwards when it backs up.
+func _roll() -> void:
+	var place := global_transform if is_inside_tree() else transform
+	var at := place.origin
+	if _was != null:
+		var ahead := place.basis.x
+		var size := ahead.length()
+		if size > 0.0:
+			_rolled += (at - _was).dot(ahead / size) / size
+	_was = at
+	for wheel in _turning:
+		wheel.rotation.z = -_rolled / float(wheel.get_meta("radius"))
 
 
 # Grille, bull bar and headlights.

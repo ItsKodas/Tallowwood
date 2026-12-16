@@ -78,5 +78,23 @@ func test_some_cars_are_a_four_wd(t):
 	t.eq(fours.map(func(id): return id % VehicleLook.CABS.size()).reduce(func(seen, c): seen[c] = true; return seen, {}).size(), VehicleLook.CABS.size(), "in every colour")
 	t.ok(not VehicleLook.is_four_wd({"kind": "ute", "id": 6, "col": false}), "never a ute")
 	var look := VehicleLook.new({"kind": "car", "id": fours[0], "col": false})
-	t.ok(look.shapes()[0].mesh.get_aabb().size.y > 0.9, "taller than a station wagon")
+	t.ok(look.shapes()[0].mesh.get_aabb().end.y > 0.95, "taller than a station wagon")
+	look.free()
+
+
+# Wheels turn as it rolls along, the other way when it backs up, and still while it's stopped.
+func test_wheels_turn_as_it_goes(t):
+	var look := VehicleLook.new({"kind": "car", "id": 1, "col": false})
+	var wheel: MeshInstance3D = look._turning[0]
+	look._roll()
+	look.position.x += 1.0
+	look._roll()
+	var turned := wheel.rotation.z
+	t.ok(turned < -1.0, "forwards turns it: %.2f" % turned)
+	look._roll()
+	t.eq(wheel.rotation.z, turned, "stopped, it stays")
+	look.position.x -= 0.5
+	look._roll()
+	t.ok(wheel.rotation.z > turned, "backing up turns it back")
+	t.eq(look._turning.size(), 2, "both axles")
 	look.free()
