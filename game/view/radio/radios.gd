@@ -42,13 +42,19 @@ const CEILING_DB := -21.0
 # Far off: most of the treble gone, a big wet room, and one soft slap back off something far away, like music across a
 # paddock. Tuned by ear.
 const FAR_LOW_PASS_HZ := 600.0
-const ECHO_ROOM := 0.95
-const ECHO_DAMPING := 0.3
-const ECHO_WET := 0.7
-const ECHO_DRY := 0.4
-const ECHO_PREDELAY_MSEC := 150.0
-const SLAP_MSEC := 280.0
-const SLAP_DB := -8.0
+const ECHO_ROOM := 0.35
+const ECHO_DAMPING := 0.8
+const ECHO_WET := 0.15
+const ECHO_DRY := 0.9
+const ECHO_PREDELAY_MSEC := 20.0
+# Out in the open there's hardly any reverb, just separate echoes coming back off the hills and the tree line,
+# one from each side.
+const SLAP_MSEC := 520.0
+const SLAP_PAN := -0.4
+const SECOND_ECHO_MSEC := 1150.0
+const SECOND_ECHO_DB := -15.0
+const SECOND_ECHO_PAN := 0.5
+const SLAP_DB := -9.0
 const SLAP_FEEDBACK_DB := -20.0
 const SLAP_LOW_PASS_HZ := 2000.0
 # A radio straight out to one side is this much quieter in the far ear (dB), so it sounds like it's coming from a spot.
@@ -128,8 +134,11 @@ static func make_buses() -> void:
 	slap.tap1_active = true
 	slap.tap1_delay_ms = SLAP_MSEC
 	slap.tap1_level_db = SLAP_DB
-	slap.tap1_pan = 0.0
-	slap.tap2_active = false
+	slap.tap1_pan = SLAP_PAN
+	slap.tap2_active = true
+	slap.tap2_delay_ms = SECOND_ECHO_MSEC
+	slap.tap2_level_db = SECOND_ECHO_DB
+	slap.tap2_pan = SECOND_ECHO_PAN
 	slap.feedback_active = true
 	slap.feedback_delay_ms = SLAP_MSEC
 	slap.feedback_level_db = SLAP_FEEDBACK_DB
