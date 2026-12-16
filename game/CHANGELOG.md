@@ -5,6 +5,7 @@ one you've got.
 
 ## 0.3.1 (not out yet)
 
+- The two bouncy dusk rush songs are gone. The calm dusk songs play through the rush until new ones are made.
 - On the game's own music, skip back and forth through the songs on a radio with < and >. Everyone near it hears the
   song you picked.
 - Radios sound rougher up close, like a little radio in a box. They're easier to place by ear, and much more muffled

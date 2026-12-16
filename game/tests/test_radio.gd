@@ -37,7 +37,7 @@ func test_dial(t):
 	var odd := RadioDial.fields({"station": "nope", "volume": 99})
 	t.eq([odd.station, odd.volume], ["triplej", 10], "")
 	t.eq(RadioDial.fields({"is_on": 1, "station": 4, "volume": -3, "track": 2}), {"is_on": false, "station": "triplej", "volume": 0, "track": ""}, "")
-	t.eq([RadioDial.fields({"track": "nope"}).track, RadioDial.fields({"track": "dusk"}).track], ["", "dusk"], "")
+	t.eq([RadioDial.fields({"track": "nope"}).track, RadioDial.fields({"track": "night"}).track], ["", "night"], "")
 
 
 # Every song the music has, by name, in a fixed order, each with a name a player can read.
@@ -53,7 +53,7 @@ func test_songs(t):
 	var by_name := names.duplicate()
 	by_name.sort()
 	t.eq(names, by_name, "in the order of their names")
-	t.eq([RadioDial.song_name(Music.DUSK), RadioDial.song_name("2am-truck-stop"), RadioDial.song_name("nope")], ["Dusk rush", "2am truck stop", ""], "")
+	t.eq([RadioDial.song_name(Music.NIGHT), RadioDial.song_name("2am-truck-stop"), RadioDial.song_name("nope")], ["Night", "2am truck stop", ""], "")
 
 
 func skip(id: int, track: Variant, who := SAM, station := "game") -> String:
@@ -79,7 +79,7 @@ func test_picking_a_song(t):
 	t.eq(skip(id, "day", SAM, "jazz"), "", "")
 	t.eq([land.state.builds[id].station, land.state.builds[id].track], ["jazz", ""], "tuning away lets go of the song")
 	land.stand(JO, Vector2(2.5, 2.5))
-	t.eq(skip(id, "dusk", JO), Homestead.TOO_FAR, "")
+	t.eq(skip(id, "night", JO), Homestead.TOO_FAR, "")
 	# An old save's radio has no song, and plays in step.
 	var old := {"what": "wireless", "cell": HERE + Vector2i(2, 0), "turn": 0, "left": 0, "is_on": true, "station": "game", "volume": 6}
 	land.state.builds[50] = old
