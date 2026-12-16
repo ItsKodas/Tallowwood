@@ -33,10 +33,9 @@ var _walls_camera := Camera3D.new()
 var _walls_picture := TextureRect.new()
 
 var _camera := Camera3D.new()
-# Rain and lightning, under the finish so they're in the game's few colors too.
-var _rain := ColorRect.new()
-var _raining := 0.0
-var _flash := 0.0
+# Rain, over everything else in the world, and lightning. Both are under the finish, so they're in the game's few colors too.
+var _rain := _outline()
+var _flash := ColorRect.new()
 var _finish := ColorRect.new()
 var _each_unit := 20.0
 var _zoom := 2
@@ -54,6 +53,10 @@ func _init() -> void:
 	_camera.far = FAR
 	world.add_child(_camera)
 	_camera.add_child(_outline())
+	_rain.material_override.shader = preload("res://view/rainfall.gdshader")
+	_rain.material_override.render_priority = Material.RENDER_PRIORITY_MAX
+	_rain.visible = false
+	_camera.add_child(_rain)
 	_walls.own_world_3d = true
 	_walls.transparent_bg = true
 	_walls.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -101,10 +104,9 @@ func look_at_spot(spot: Vector3) -> void:
 	_left_over = snapped.left_over
 	_camera.position = snapped.at + _camera.basis.z * CAMERA_AWAY
 	_walls_camera.position = _camera.position
-	_aim_rain()
 	var seen: Vector3 = _camera.basis.inverse() * snapped.at * _each_unit
 	var scrolled := Vector2(roundf(seen.x), roundf(seen.y))
-	for layer in [_rain.material, _finish.material]:
+	for layer in [_rain.material_override, _finish.material]:
 		layer.set_shader_parameter("scrolled", scrolled)
 	var each := SHRINK * _window_scale()
 	position = -(Vector2.ONE * SPARE + _left_over) * each
@@ -120,26 +122,24 @@ func show_through(walls: Node3D, gone: float) -> void:
 	_walls.render_target_update_mode = SubViewport.UPDATE_ALWAYS if gone > 0.0 and not rests and not is_covered else SubViewport.UPDATE_DISABLED
 
 
-# Indoors, no rain falls over the room I'm in: room has a white pixel for each of its tiles, and shut is how far in I am, from
-# 0 to 1. It still falls everywhere else. See rain.gdshader.
+# Indoors, no rain falls on the room I'm in: room has a white pixel for each of its tiles, and shut is how far in I am, from
+# 0 to 1. It still falls on everything else. See rainfall.gdshader.
 func keep_rain_out(room: Texture2D, shut: float) -> void:
-	_rain.material.set_shader_parameter("room", room)
-	_rain.material.set_shader_parameter("shut", shut)
+	_rain.material_override.set_shader_parameter("room", room)
+	_rain.material_override.set_shader_parameter("shut", shut)
 
 
 # amount is how much rain shows, from 0 to 1, and density how many streaks fall.
 func rain(amount: float, density: float) -> void:
-	_raining = amount
-	_rain.material.set_shader_parameter("strength", amount)
-	_rain.material.set_shader_parameter("density", density)
-	_rain.visible = _raining > 0.0 or _flash > 0.0
+	_rain.material_override.set_shader_parameter("strength", amount)
+	_rain.material_override.set_shader_parameter("density", density)
+	_rain.visible = amount > 0.0
 
 
 # How bright a flash of lightning is, from 0 to 1.
 func lightning(flash: float) -> void:
-	_flash = flash
-	_rain.material.set_shader_parameter("flash", flash)
-	_rain.visible = _raining > 0.0 or _flash > 0.0
+	_flash.material.set_shader_parameter("flash", flash)
+	_flash.visible = flash > 0.0
 
 
 # The spot this high up that's under a place in the window, on the map.
@@ -190,18 +190,7 @@ func _fit() -> void:
 	_camera.size = world.size.y / _each_unit
 	_walls_camera.size = _camera.size
 	_finish.size = world.size
-	_rain.size = world.size
-	_rain.material.set_shader_parameter("pixels", Vector2(world.size))
-	_aim_rain()
-
-
-# Where the camera is, and how far its picture goes each way, so the rain can tell what's under each pixel of it.
-func _aim_rain() -> void:
-	var half := Vector2(_camera.size * world.size.x / maxf(world.size.y, 1.0), _camera.size) / 2.0
-	_rain.material.set_shader_parameter("eye", _camera.position)
-	_rain.material.set_shader_parameter("across", _camera.basis.x * half.x)
-	_rain.material.set_shader_parameter("up", _camera.basis.y * half.y)
-	_rain.material.set_shader_parameter("ahead", -_camera.basis.z)
+	_flash.size = world.size
 
 
 # The window stretches text and panels with its height, so real pixels are a fraction of a unit here.
@@ -230,11 +219,11 @@ func _add_flat_layers() -> void:
 	_finish.material = ShaderMaterial.new()
 	_finish.material.shader = preload("res://view/finish.gdshader")
 	_finish.material.set_shader_parameter("nearest_color", Palette.kept_colors(Palette.GREENS))
-	_rain.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rain.material = ShaderMaterial.new()
-	_rain.material.shader = preload("res://view/rain.gdshader")
-	_rain.visible = false
-	layer.add_child(_rain)
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash.material = ShaderMaterial.new()
+	_flash.material.shader = preload("res://view/lightning.gdshader")
+	_flash.visible = false
+	layer.add_child(_flash)
 	layer.add_child(_finish)
 	_walls_picture.material = ShaderMaterial.new()
 	_walls_picture.material.shader = preload("res://view/walls_over.gdshader")

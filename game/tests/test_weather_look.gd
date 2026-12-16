@@ -212,9 +212,8 @@ func test_rain_sounds_follow_the_rain(t):
 
 
 func test_rain_shown(t):
-	t.eq(WeatherView.rain_shown(1.0, 1.0), 1.0, "")
-	t.eq(WeatherView.rain_shown(1.0, 0.0), 1.0, "light rain's streaks are as bright")
-	t.eq(WeatherView.rain_shown(0.5, 0.0), 0.5, "")
+	t.eq(WeatherView.rain_shown(1.0), 1.0, "")
+	t.eq(WeatherView.rain_shown(0.5), 0.5, "")
 	t.near(WeatherView.rain_density(0.0), 0.35, "light rain has fewer streaks")
 	t.eq(WeatherView.rain_density(1.0), 1.0, "")
 
@@ -228,18 +227,20 @@ func test_lightning_is_softer_indoors(t):
 	t.near(WeatherView.thunder_heard(1.0, 1.0), LandSounds.UNDER_A_ROOF, "thunder through a roof")
 
 
-# Indoors the rain still falls outside: the screen is told which room to keep it off, and where the camera is to find it.
+# Indoors the rain still falls outside: the screen is told which room to keep it off. It only draws while it's raining.
 func test_rain_kept_off_the_room(t):
 	var screen := PixelScreen.new()
 	var room := ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_R8))
 	screen.keep_rain_out(room, 0.6)
-	var paint: ShaderMaterial = screen._rain.material
+	var paint: ShaderMaterial = screen._rain.material_override
 	t.eq([paint.get_shader_parameter("room"), paint.get_shader_parameter("shut")], [room, 0.6], "")
-	screen._camera.position = Vector3(20.0, 0.0, 10.0) + screen._camera.basis.z * PixelScreen.CAMERA_AWAY
-	screen._aim_rain()
-	t.ok(paint.get_shader_parameter("ahead").y < 0.0, "it looks down")
-	var eye: Vector3 = paint.get_shader_parameter("eye")
-	var ahead: Vector3 = paint.get_shader_parameter("ahead")
-	var down := eye + ahead * (-eye.y / ahead.y)
-	t.ok(Vector2(down.x, down.z).distance_to(Vector2(20.0, 10.0)) < 0.5, "and the middle of the picture is where it's looking")
+	t.eq(paint.shader, preload("res://view/rainfall.gdshader"), "")
+	t.ok(not screen._rain.visible, "dry")
+	screen.rain(0.4, 1.0)
+	t.ok(screen._rain.visible and paint.get_shader_parameter("strength") == 0.4, "raining")
+	screen.lightning(0.5)
+	t.ok(screen._flash.visible, "a flash")
+	screen.rain(0.0, 1.0)
+	screen.lightning(0.0)
+	t.ok(not screen._rain.visible and not screen._flash.visible, "and dry again")
 	screen.free()
