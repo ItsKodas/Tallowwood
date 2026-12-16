@@ -27,7 +27,7 @@ var is_covered := false:
 			is_covered = value
 			_set_updating()
 
-# The windows in front of the room I'm in, in a world of their own, and the picture of them.
+# The serving windows in front of the room I'm in, in a world of their own, and the picture of them.
 var _walls := SubViewport.new()
 var _walls_camera := Camera3D.new()
 var _walls_picture := TextureRect.new()
@@ -110,7 +110,7 @@ func look_at_spot(spot: Vector3) -> void:
 	size = Vector2(world.size) * each
 
 
-# walls is the windows that have gone from in front of the room I'm in, and gone is how far, from 0 to 1.
+# walls is the serving windows that have gone from in front of the room I'm in, and gone is how far, from 0 to 1.
 func show_through(walls: Node3D, gone: float) -> void:
 	if walls.get_parent() == null:
 		_walls.add_child(walls)

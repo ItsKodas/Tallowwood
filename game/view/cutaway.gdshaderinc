@@ -1,11 +1,11 @@
 // While I'm indoors, the roof over the room I'm in isn't drawn, nor anything else that's over it, and the walls between the camera
-// and the room go: a plain wall drops to a low one, and the rest go see-through. Everything outside stays as it is. It goes bit
+// and the room go: a wall or a window drops to a low one, and a serving window goes see-through. Everything outside stays as it is. It goes bit
 // by bit as I go in, and comes back as I leave. Blocks.cut_away() sets these.
 uniform sampler2D room : filter_nearest, repeat_disable, hint_default_black;
 // How far indoors I am, from 0 to 1.
 uniform float shut = 0.0;
 // 1 for a wall that goes as I come in, 2 for the low one that comes instead, and 0 for everything else. All that's left of a
-// window or a serving window that goes is how it looks in seen_through.gdshader.
+// serving window that goes is how it looks in seen_through.gdshader.
 uniform int fades = 0;
 // How high up something is when it's over the room. It's lower for a roof, whose edges hang down past the walls.
 uniform float over_from = 1.95;

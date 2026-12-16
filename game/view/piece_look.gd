@@ -30,7 +30,7 @@ const PAVING := [Color("a79c90"), Color("b6ab9e"), Color("988d83"), Color("ada19
 
 
 # joins is for a window or a door: 1 if there's another on its left, and 2 for its right, as it is before it's turned.
-# fades is for the walls between me and wherever I've come into: one of these. A plain wall drops to a low one as I come in,
+# fades is for the walls between me and wherever I've come into: one of these. A wall or a window drops to a low one as I come in,
 # so is_low is the one that comes instead.
 const STAYS := 0
 const BY_ROOM := 1
@@ -53,10 +53,10 @@ static func seen_through(what: String, joins: int) -> Mesh:
 	return Blocks.keep("piece seen through %s %d" % [what, joins], func(): return _make(what, HIGH, joins).mesh(Blocks.seen_through()))
 
 
-# Whether it's just a wall, with no window or door in it. Those drop to a low one in front of the room I'm in, and the rest go
-# see-through.
-static func is_plain(what: String) -> bool:
-	return what != "door" and not what.ends_with("_window")
+# Whether it drops to a low one in front of the room I'm in: walls and windows do. A serving window goes see-through instead, so
+# what's being served can still be seen, and a door stays up.
+static func drops(what: String) -> bool:
+	return what != "door" and what != "serving_window"
 
 
 # For a little picture: a door with its leaf in.

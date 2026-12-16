@@ -908,8 +908,8 @@ func _is_on_wall(at: Vector2i, by_outline: bool) -> bool:
 		return _is_on_part(at, Rect2(-0.5, 0.0, 1.0, PieceLook.HIGH))
 	if _is_on_part(at, Rect2(-0.5, 0.0, 1.0, PieceLook.LOW)):
 		return true
-	# A plain wall's dropped, so there's nothing more of it.
-	if PieceLook.is_plain(Session.state.walls[at].what) or not by_outline or not _is_on_part(at, Rect2(-0.5, 0.0, 1.0, PieceLook.HIGH)):
+	# A wall or a window has dropped, so there's nothing more of it.
+	if PieceLook.drops(Session.state.walls[at].what) or not by_outline or not _is_on_part(at, Rect2(-0.5, 0.0, 1.0, PieceLook.HIGH)):
 		return false
 	# Only the frame, so the glass can be seen through to what's behind it.
 	return not _is_on_part(at, Rect2(-0.5 + OUTLINE, 0.0, 1.0 - OUTLINE * 2.0, PieceLook.HIGH - OUTLINE))

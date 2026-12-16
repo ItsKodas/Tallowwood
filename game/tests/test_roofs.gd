@@ -183,8 +183,8 @@ func test_going_in_and_out(t):
 	houses.free()
 
 
-# Indoors, a plain wall between the camera and the room drops to a low one that's drawn as it always is, and the whole one goes. A
-# window there goes see-through instead, and a door stays.
+# Indoors, a wall or a window between the camera and the room drops to a low one that's drawn as it always is, and the whole one
+# goes. A serving window there goes see-through instead, and a door stays.
 func test_walls_in_front_drop(t):
 	begin(10)
 	room(Rect2i(22, 4, 3, 2))
@@ -192,24 +192,27 @@ func test_walls_in_front_drop(t):
 	var houses := Houses.new()
 	houses.show_all(land.state)
 	var in_front: Array = land.state.walls.keys().filter(func(edge): return Houses.hides(edge, Houses.building_of(land.state, INSIDE)))
-	t.ok(in_front.size() >= 3, "a room has walls in front of it")
-	wall(in_front[0], "timber_window")
+	t.ok(in_front.size() >= 4, "a room has walls in front of it")
+	wall(in_front[0], "timber_glass_window")
 	wall(in_front[1], "door")
+	wall(in_front[2], "serving_window")
 	houses.change()
 	for i in 20:
 		houses.step(0.05, Vector2(23.5, 4.5), [])
 	var count := func(fits: Callable) -> int:
 		return houses._drawn.keys().filter(fits).reduce(func(sum, look): return sum + houses._drawn[look].multimesh.instance_count, 0)
-	var plain: Array = in_front.filter(func(edge): return land.state.walls[edge].what == "timber_wall")
-	t.eq(count.call(func(look): return look.size() > 4 and look[3] == PieceLook.BY_ROOM), plain.size(), "a low one for each plain wall in front")
-	t.eq(count.call(func(look): return look.size() > 4 and look[0] != "timber_wall"), 0, "and none for a window or a door")
-	t.eq(houses._seen_through.values().reduce(func(sum, many): return sum + many.multimesh.instance_count, 0), 1, "the window goes see-through")
+	t.eq(count.call(func(look): return look.size() > 4 and look[3] == PieceLook.BY_ROOM), in_front.size() - 2, "a low one for each wall and window in front")
+	t.eq(count.call(func(look): return look.size() > 4 and look[0] == "timber_glass_window"), 1, "")
+	t.eq(count.call(func(look): return look.size() > 4 and look[0] in ["door", "serving_window"]), 0, "and none for a door or a serving window")
+	t.eq(houses._seen_through.values().reduce(func(sum, many): return sum + many.multimesh.instance_count, 0), 1, "the serving window goes see-through")
 	t.ok(not houses.is_clear(in_front[1]), "the door stays")
 	t.ok(houses._drawn.keys().filter(func(look): return look.size() > 4).all(func(look): return houses._drawn[look].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF), "the whole one still keeps the sun out")
 	var low := PieceLook.mesh("timber_wall", 0, PieceLook.BY_ROOM, true)
 	t.ok(low.get_aabb().end.y < PieceLook.LOW + 0.1, "it's low")
 	t.ok(low.surface_get_material(0) == Blocks.rising(), "and comes as the whole one goes")
 	t.eq(PieceLook.mesh("timber_window", 0, PieceLook.BY_ROOM).surface_get_material(0), Blocks.falling(), "")
+	var low_glass := PieceLook.mesh("timber_glass_window", 0, PieceLook.BY_ROOM, true)
+	t.eq([low_glass.get_surface_count(), low_glass.get_aabb().end.y < PieceLook.LOW + 0.1], [1, true], "a low window has no glass")
 	# Outside, they all stand again.
 	for i in 30:
 		houses.step(0.05, Vector2(23.5, 1.5), [])

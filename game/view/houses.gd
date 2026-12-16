@@ -2,7 +2,7 @@ class_name Houses
 extends Node3D
 
 # Draws floors, walls and doors, and the plans for them. There can be thousands, so each look is drawn all in one go, and
-# only doors are separate. Walls between me and the room I'm in drop low, and windows there go see-through.
+# only doors are separate. Walls and windows between me and the room I'm in drop low, and serving windows there go see-through.
 
 signal door_moved(at: Vector2, is_opening: bool)
 
@@ -64,7 +64,7 @@ var preview := {}:
 var _roofs := []
 # Where plants aren't drawn.
 var _sunbeams := Sunbeams.new()
-# The windows that have gone so I can see in, for PixelScreen to draw faintly, and how far they've gone, from 0 to 1.
+# The serving windows that have gone so I can see in, for PixelScreen to draw faintly, and how far they've gone, from 0 to 1.
 var seen_through := Node3D.new()
 var gone := 0.0
 var _seen_through := {}
@@ -425,7 +425,7 @@ static func building_of(state: Dictionary, cell: Vector2i) -> Dictionary:
 	return out
 
 
-# Whether this goes, so I can see in past it: a plain wall drops low, and a window goes see-through. Doors don't, so there's always
+# Whether this goes, so I can see in past it: a wall or a window drops low, and a serving window goes see-through. Doors don't, so there's always
 # a way out to be seen.
 static func clears(edge: Vector2i, what: String, building: Dictionary) -> bool:
 	return what != "door" and hides(edge, building)
@@ -476,8 +476,8 @@ func _fill() -> void:
 		stands.get_or_add([what, false, joins, fades], []).append(PieceLook.standing(edge))
 		if fades == PieceLook.STAYS:
 			continue
-		# A plain wall drops to a low one as I come in. A window stays faintly there, so I can still see where it is.
-		if PieceLook.is_plain(what):
+		# A wall or a window drops to a low one as I come in. A serving window stays faintly there, so I can still see where it is.
+		if PieceLook.drops(what):
 			stands.get_or_add([what, false, joins, fades, true], []).append(PieceLook.standing(edge))
 		else:
 			ghosts.get_or_add([what, joins], []).append(PieceLook.standing(edge))
