@@ -16,7 +16,7 @@ const DAWN_SECONDS := 1.6
 const TURN_SECONDS := 0.4
 const DARK := Color("17131f")
 # How bright the lamps' pools are before the night closes in, at dusk or in a storm by day, so they stay small spots.
-const DUSK_SHARE := 0.12
+const DUSK_SHARE := 0.25
 
 var screen := PixelScreen.new()
 var folks := Folks.new()
@@ -216,7 +216,7 @@ func _process(delta: float) -> void:
 		_builds.lifted = hands.moving
 		_builds.tucked_in = folks.tucked_in()
 		_builds.cooking = Builds.cooked_on(Session.state, _highway.sitting())
-		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot)
+		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot, _sky.dark())
 		_highway.step(delta, _sky.lamps())
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
 		_wishes.visible = _houses.shut < 1.0

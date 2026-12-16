@@ -22,6 +22,9 @@ const STRING_HIGH := 1.7
 # green, so a pool reads amber on grass too.
 const LAMP_COLOR := Color(5.0, 2.4, 0.8)
 const FIRE_COLOR := Color(5.6, 2.4, 0.7)
+# The halo round each bulb or flame, and how bright it is before the night closes in, at dusk or in a storm by day.
+const HALO := Color("ff9a40") * 0.45
+const HALO_DUSK := 0.3
 # A fire changes this many times a second, by up to this much either way, and holds between changes.
 const FLICKERS := 4.0
 const FLICKER_BY := 0.08
@@ -57,6 +60,8 @@ var tucked_in := []
 # Barbecues someone's cooking on.
 var cooking := []
 var _time := 0.0
+# The material every halo shares. See Sparks.glow().
+var _halo: StandardMaterial3D
 # When birds come to a birdbath, and frogs sit out on a pond.
 const BIRDS_FROM := 6.0
 const BIRDS_TO := 10.0
@@ -269,7 +274,7 @@ func tap(id: int) -> void:
 		_drawn[id].pop = POP_SECONDS
 
 
-func step(seconds: float, hour: float, lamps: float, me: Vector2) -> void:
+func step(seconds: float, hour: float, lamps: float, me: Vector2, dark := 1.0) -> void:
 	var is_fire_time := hour >= FIRE_FROM or hour < FIRE_TO
 	for id in _drawn:
 		_drawn[id].node.visible = id != lifted and sees.call(Plot.middle_of(_drawn[id].build), 0.8)
@@ -316,6 +321,10 @@ func step(seconds: float, hour: float, lamps: float, me: Vector2) -> void:
 		# A fire's halo flickers with its light.
 		if one.build.what == "campfire":
 			one.glow.scale = Vector3.ONE * _flicker(id)
+	# Halos glow softly until the night closes in, like the pools. They all share one material.
+	if _halo != null:
+		var share := lerpf(HALO_DUSK, 1.0, dark)
+		_halo.albedo_color = Color(HALO.r * share, HALO.g * share, HALO.b * share, HALO.a)
 
 
 # The barbecues with a visitor sitting near.
@@ -442,7 +451,8 @@ func _make(build: Dictionary) -> Dictionary:
 func _add_light(one: Dictionary) -> void:
 	var is_fire: bool = one.build.what == "campfire"
 	var at := Vector3(0.0, 0.5, 0.0) if is_fire else Vector3(0.0, STRING_HIGH, 0.0) if one.build.what == "string_lights" else Vector3(0.0, 1.45, -0.3)
-	one.glow = Sparks.glow(Color("ff9a40") * 0.45, 4.0)
+	one.glow = Sparks.glow(HALO, 4.0)
+	_halo = one.glow.material_override
 	one.glow.position = at
 	one.glow.visible = false
 	one.node.add_child(one.glow)
