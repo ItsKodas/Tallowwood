@@ -187,6 +187,8 @@ one you've got.
 - The music changes with the weather and the time of day, with songs for first light, the day, the dusk rush, a quiet
   evening, the night, rain, storms and the sun coming back out.
 - Ten new songs.
+- Z with a free bed or swag close by walks you over to it and puts you to bed, in a proper bed if there's one near. Moving,
+  Esc or Z again stops on the way. If someone gets in first, you go on to the next free one.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.
 
 ## 0.2.0 (not out yet)
