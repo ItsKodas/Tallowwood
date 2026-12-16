@@ -17,6 +17,24 @@ static func load_turn(path := SETTINGS_FILE) -> int:
 
 
 static func save_turn(turn: int, path := SETTINGS_FILE) -> void:
+	_keep("turn", posmod(turn, 4), path)
+
+
+# Whether Discord shows what I'm doing and lets friends join. On unless it's been turned off.
+static func load_discord(path := SETTINGS_FILE) -> bool:
 	var file := ConfigFile.new()
-	file.set_value(PART, "turn", posmod(turn, 4))
+	if file.load(path) != OK:
+		return true
+	return file.get_value(PART, "discord", true) != false
+
+
+static func save_discord(on: bool, path := SETTINGS_FILE) -> void:
+	_keep("discord", on, path)
+
+
+# Keeps the rest of what's there.
+static func _keep(key: String, value: Variant, path: String) -> void:
+	var file := ConfigFile.new()
+	file.load(path)
+	file.set_value(PART, key, value)
 	file.save(path)

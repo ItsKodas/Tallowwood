@@ -48,6 +48,13 @@ static func activity_for(now: Dictionary) -> Dictionary:
 	return out
 
 
+# TITLE, SOLO or FRIENDS. A game that isn't open is solo, and anyone who joined someone is with friends.
+static func where_for(is_in: bool, on_menus: bool, is_host: bool, is_open: bool) -> String:
+	if not is_in or on_menus:
+		return TITLE
+	return FRIENDS if is_open or not is_host else SOLO
+
+
 # The join code from Discord saying someone here clicked Join, or "".
 static func join_secret_from(said: Dictionary) -> String:
 	if said.get("cmd") != "DISPATCH" or said.get("evt") != "ACTIVITY_JOIN":

@@ -134,3 +134,11 @@ func test_discord_going_away_is_tried_again_later(t) -> void:
 	t.eq(opened[0], 1, "not straight back")
 	discord.queue_free()
 	await _wait(0.1)
+
+
+func test_solo_until_its_open(t) -> void:
+	t.eq(DiscordWire.where_for(false, false, false, false), "title")
+	t.eq(DiscordWire.where_for(true, true, true, true), "title", "still on the menus")
+	t.eq(DiscordWire.where_for(true, false, true, false), "solo", "hosting, not open to friends yet")
+	t.eq(DiscordWire.where_for(true, false, true, true), "friends", "open")
+	t.eq(DiscordWire.where_for(true, false, false, false), "friends", "joined someone")

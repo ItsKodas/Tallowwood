@@ -97,6 +97,12 @@ func address() -> String:
 	return _address.text
 
 
+# A join code from Discord, waiting for a name.
+func set_address(text: String) -> void:
+	_address.text = text
+	_show_next_step()
+
+
 # What I typed for the port to host on.
 func port() -> String:
 	return _port.text

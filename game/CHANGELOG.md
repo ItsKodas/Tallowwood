@@ -6,6 +6,9 @@ one you've got.
 ## 0.4.1 (not out yet)
 
 - Q and E turn the view the other way round.
+- Discord shows you playing Dusk One: on the title screen, playing solo, or playing with friends and how many of
+  10. Once your game's open to friends, they can press Join on you in Discord, or you can invite them from a chat, and
+  it takes them straight in. Turn it off in the Esc menu.
 
 ## 0.4.0 (16 December 2026)
 

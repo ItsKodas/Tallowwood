@@ -52,6 +52,9 @@ var map := MapView.new()
 var reads_command_line := true
 # Off in tests, so they never open anything on a real router.
 var uses_router := true
+# Tests turn it off, so they never reach the Discord app on this PC.
+var uses_discord := true
+var discord: Discord = null
 # Where the camera's turn is kept. Tests point it somewhere else.
 var settings_path := ViewSettings.SETTINGS_FILE
 
@@ -136,6 +139,11 @@ func _ready() -> void:
 	_radios = Radios.new(music, RadioVolume.new())
 	_music_button = MusicButton.new(music, _sounds, _radios.volume, ui)
 	around = Around.new(self, music, _sounds, _radios.volume)
+	if uses_discord:
+		discord = Discord.new()
+		discord.set_on(ViewSettings.load_discord(settings_path))
+		discord.join_asked.connect(around.on_discord_join)
+		add_child(discord)
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + _wild.shapes_on(cells)

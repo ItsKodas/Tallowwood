@@ -34,6 +34,7 @@ func _start(tree: SceneTree, bar: Array, spot := BESIDE, with_bench := true) -> 
 	var main: Main = load("res://view/main.tscn").instantiate()
 	main.reads_command_line = false
 	main.uses_router = false
+	main.uses_discord = false
 	main.moves_mouse = false
 	main.settings_path = "user://test_view.cfg"
 	await tree.process_frame

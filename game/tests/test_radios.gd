@@ -216,6 +216,7 @@ func _scene(tree: SceneTree) -> Array:
 	var main: Main = load("res://view/main.tscn").instantiate()
 	main.reads_command_line = false
 	main.uses_router = false
+	main.uses_discord = false
 	main.moves_mouse = false
 	main.settings_path = "user://test_view.cfg"
 	await tree.process_frame
@@ -679,6 +680,7 @@ func test_radio_volume_row(t):
 	var main: Main = load("res://view/main.tscn").instantiate()
 	main.reads_command_line = false
 	main.uses_router = false
+	main.uses_discord = false
 	main.moves_mouse = false
 	main.settings_path = "user://test_view.cfg"
 	await tree.process_frame
@@ -694,11 +696,16 @@ func test_radio_volume_row(t):
 	await tree.process_frame
 	t.ok(absf(main.get_viewport_rect().size.y - UiSize.LEAST_ROOM.y) < 1.0, "the least room: %s" % main.get_viewport_rect().size)
 	# As Esc opens it. (Pressing Esc itself asks a link whether friends could be here, and tests have none.)
-	var menu := EscMenu.new(main.around._music, main._sounds, main._radios.volume, main.ui, null)
+	# With a Discord row too, that never reaches the real one.
+	var discord := Discord.new()
+	discord.opener = func(): return null
+	main.add_child(discord)
+	var menu := EscMenu.new(main.around._music, main._sounds, main._radios.volume, main.ui, null, discord, "user://test_discord_view.cfg")
 	main.around.add_child(menu)
 	await tree.process_frame
 	await tree.process_frame
 	t.ok(_words(menu).has("Radio"), "the Esc menu has a Radio row: %s" % [_words(menu)])
+	t.ok(_words(menu).has("Discord"), "and a Discord row")
 	var room := Rect2(Vector2.ZERO, main.get_viewport_rect().size)
 	t.ok(room.encloses(menu.get_global_rect()), "the Esc menu fits: %s in %s" % [menu.get_global_rect(), room])
 	menu._show_page("How to play", EscMenu._keys())

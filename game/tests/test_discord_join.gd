@@ -1,0 +1,99 @@
+extends "res://tests/helper.gd"
+
+# Join from Discord, while playing.
+
+func _begin(tree: SceneTree) -> Array:
+	var land := Homestead.start(7)
+	land.arrive(SAM, Looks.clean({"name": SAM}))
+	land.stand(SAM, Plot.START)
+	for id in land.state.builds.keys():
+		land.change({"do": "build", "id": id, "build": null})
+	land.state.wanted.clear()
+	for cell in land.state.wild.keys():
+		if Vector2(cell).distance_to(Plot.START) < 8.0:
+			land.change({"do": "wild", "cell": cell, "what": ""})
+	land.set_person(SAM, {"bar": [{"item": "wood", "count": 12}, {"item": "stone", "count": 4}] + Bag.empty(Things.BAR - 2), "pack": [{"item": "gravel", "count": 3}, {"item": "day_pack", "count": 1}] + Bag.empty(6)})
+	land.take_changes()
+	var was := [Session.state, Session.me, Session.world]
+	Session.state = land.state
+	Session.me = SAM
+	Session.world = land
+	var main: Main = load("res://view/main.tscn").instantiate()
+	main.reads_command_line = false
+	main.uses_router = false
+	main.uses_discord = false
+	main.moves_mouse = false
+	main.settings_path = "user://test_view.cfg"
+	await tree.process_frame
+	tree.root.add_child(main)
+	main.around.arrives = false
+	main._on_joined(Plot.START, 0.0)
+	main.get_window().size = Vector2i(1280, 720)
+	await tree.process_frame
+	await tree.process_frame
+	return [land, main, was]
+
+
+func _end(tree: SceneTree, main: Main, was: Array) -> void:
+	main.close_panel()
+	main.queue_free()
+	await tree.process_frame
+	Session.state = was[0]
+	Session.me = was[1]
+	Session.world = was[2]
+
+
+func _tell(land: Homestead) -> void:
+	for change in land.take_changes():
+		Session.changed.emit(change)
+
+
+func test_asks_before_leaving_and_waits_for_loading(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var around := main.around
+	main.loading.show()
+	around.on_discord_join("0K5G-2S0B-G60X-4QJR-7M3D")
+	await tree.process_frame
+	t.ok(not around.notice.visible, "not while loading")
+	main.loading.hide()
+	await tree.process_frame
+	await tree.process_frame
+	t.ok(around.notice.visible, "then it asks")
+	t.eq(around.notice._text.text, Around.LEAVE_TO_JOIN)
+	around.notice.hide()
+	land.arrive(JO, Looks.clean({"name": JO}))
+	land.stand(JO, Plot.START + Vector2(2, 0))
+	around.on_discord_join("0K5G-2S0B-G60X-4QJR-7M3D")
+	await tree.process_frame
+	t.eq(around.notice._text.text, Around.LEAVE_TO_JOIN + Around.CLOSES_FOR_ALL, "a host with friends here is told it closes for them")
+	around.notice.hide()
+	t.eq(around.discord_now().where, "solo", "a game nobody can join")
+	await _end(tree, main, started[2])
+
+
+func test_the_switch_turns_discord_off_and_is_kept(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var main: Main = started[1]
+	var path := "user://test_discord_switch.cfg"
+	DirAccess.remove_absolute(path)
+	ViewSettings.save_turn(2, path)
+	var discord := Discord.new()
+	discord.opener = func(): return null
+	main.add_child(discord)
+	var menu := EscMenu.new(main.around._music, main._sounds, main._radios.volume, main.ui, null, discord, path)
+	main.around.add_child(menu)
+	await tree.process_frame
+	var switch: ChunkyButton = menu.find_children("*", "ChunkyButton", true, false).filter(func(button): return button.parts == [{"words": "Shown"}])[0]
+	switch.pressed.emit()
+	t.eq([discord.is_on(), switch.parts, ViewSettings.load_discord(path)], [false, [{"words": "Hidden"}], false])
+	t.eq(ViewSettings.load_turn(path), 2, "the turn's still kept")
+	switch.pressed.emit()
+	t.eq([discord.is_on(), ViewSettings.load_discord(path)], [true, true])
+	menu.queue_free()
+	discord.queue_free()
+	DirAccess.remove_absolute(path)
+	await _end(tree, main, started[2])
