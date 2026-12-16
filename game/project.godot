@@ -71,6 +71,15 @@ to_camera={
 "value": Vector3(0.6123724, 0.5, -0.6123724)
 }
 
+lamp_list={
+"type": "sampler2D",
+"value": ""
+}
+lamp_count={
+"type": "int",
+"value": 0
+}
+
 [rendering]
 
 shader_compiler/shader_cache/enabled=false

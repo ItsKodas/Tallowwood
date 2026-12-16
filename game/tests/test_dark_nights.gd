@@ -91,3 +91,49 @@ func test_a_broken_night_file_means_the_default(t):
 	t.eq(loaded.volume, 0.5, "the default")
 	DirAccess.remove_absolute(path)
 	loaded.free()
+
+
+func _light_at(x: float) -> Dictionary:
+	return {"at": Vector3(x, 0, 0), "reach": 4.0, "color": Color(1, 1, 1)}
+
+
+func _lights_along(count: int) -> Array:
+	var lights := []
+	for i in count:
+		lights.append(_light_at(i + 1.0))
+	return lights
+
+
+func test_the_nearest_come_first(t):
+	var lights := [_light_at(5), _light_at(1), _light_at(3), _light_at(9), _light_at(7)]
+	var kept := LampList.nearest(lights, Vector3.ZERO, 3)
+	t.eq(kept.size(), 3, "three kept")
+	t.eq(kept[0]["at"].x, 1.0, "nearest first")
+	t.eq(kept[1]["at"].x, 3.0, "then the next")
+	t.eq(kept[2]["at"].x, 5.0, "then the third")
+
+
+func test_never_more_than_the_most(t):
+	t.eq(LampList.nearest(_lights_along(60), Vector3.ZERO).size(), 48, "48 of 60")
+
+
+func test_past_the_most_they_fade_not_pop(t):
+	var kept := LampList.nearest(_lights_along(60), Vector3.ZERO, 48)
+	t.eq(kept[0]["share"], 1.0, "the nearest is at full")
+	t.ok(kept[47]["share"] < 0.6, "the last one is already fading: %f" % kept[47]["share"])
+	for i in range(1, kept.size()):
+		t.ok(kept[i]["share"] <= kept[i - 1]["share"], "shares never rise going outward at %d" % i)
+
+
+func test_with_room_for_all_none_fade(t):
+	for light in LampList.nearest(_lights_along(3), Vector3.ZERO, 48):
+		t.eq(light["share"], 1.0, "full share")
+
+
+func test_packed_where_the_shader_reads(t):
+	var light := {"at": Vector3(2, 1, 3), "reach": 5.0, "color": Color(1, 0.5, 0.25), "share": 1.0}
+	var image := LampList.pack([light])
+	t.eq(image.get_size(), Vector2i(48, 2), "48 wide and 2 high")
+	t.eq(image.get_pixel(0, 0), Color(2, 1, 3, 5), "where and how far")
+	t.eq(image.get_pixel(0, 1), Color(1, 0.5, 0.25, 0), "the colour")
+	t.eq(image.get_pixel(1, 0), Color(0, 0, 0, 0), "unused columns are empty")
