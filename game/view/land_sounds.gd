@@ -183,9 +183,9 @@ func step(seconds: float, hour: float, weather: WeatherView, shut: float) -> voi
 					fire = at
 	if fire != null:
 		_sounds.keep("fire", "fire", _sounds.loudness(fire), 1.0, fire)
-	_hear_water(seconds, hour)
+	_hear_water(seconds, hour, weather.wet)
 	var grill: Variant = null
-	for id in Builds.cooked_on(Session.state, _highway.sitting()):
+	for id in Builds.cooked_on(Session.state, _highway.grilling()):
 		var at := Plot.middle_of(Session.state.builds[id])
 		if grill == null or at.distance_squared_to(_sounds.ears) < grill.distance_squared_to(_sounds.ears):
 			grill = at
@@ -196,15 +196,23 @@ func step(seconds: float, hour: float, weather: WeatherView, shut: float) -> voi
 var _until_water := 3.0
 
 
-# Frogs in a pond at night, and birds chattering at a birdbath in the morning, from the nearest one.
-func _hear_water(seconds: float, hour: float) -> void:
+# Frogs in a pond at night, and birds chattering at a birdbath in the morning, from the nearest one. The birds are only
+# a soft chatter in the background, and keep out of the rain.
+const CHATTER := 0.25
+const CHATTER_EVERY := Vector2(7.0, 18.0)
+const DRY_BELOW := 0.2
+
+
+func _hear_water(seconds: float, hour: float, wet: float) -> void:
 	_until_water -= seconds
 	if _until_water > 0.0:
 		return
 	_until_water = _luck.randf_range(3.0, 9.0)
 	var is_night := hour >= Builds.FROGS_FROM or hour < Builds.FROGS_TO
 	var is_morning := hour >= Builds.BIRDS_FROM and hour < Builds.BIRDS_TO
-	var what := "pond" if is_night else "birdbath" if is_morning else ""
+	var what := "pond" if is_night else "birdbath" if is_morning and wet < DRY_BELOW else ""
+	if what == "birdbath":
+		_until_water = _luck.randf_range(CHATTER_EVERY.x, CHATTER_EVERY.y)
 	var near: Variant = null
 	for build in Session.state.builds.values():
 		if build.what == what and build.left <= 0:
@@ -212,7 +220,7 @@ func _hear_water(seconds: float, hour: float) -> void:
 			if near == null or at.distance_squared_to(_sounds.ears) < near.distance_squared_to(_sounds.ears):
 				near = at
 	if near != null:
-		_sounds.play_at("marsh_frog" if what == "pond" else "chirp", near)
+		_sounds.play_at("marsh_frog" if what == "pond" else "chirp", near, 1.0 if what == "pond" else CHATTER)
 
 
 func _hear_boots() -> void:

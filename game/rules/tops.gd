@@ -1,9 +1,9 @@
 class_name Tops
 extends RefCounted
 
-# What a radio can stand on besides the ground: the top of a table, or the ledge of a window. A radio on a top remembers
-# which build it's on (on), and one on a ledge which wall edge (ledge). Either way it has at and angle, like anything that
-# can go anywhere. The host keeps it in step when its table moves or its table or window goes.
+# What a radio or a bell (RIDERS) can stand on besides the ground: the top of a table, or the ledge of a window. One on a
+# top remembers which build it's on (on), and one on a ledge which wall edge (ledge). Either way it has at and angle, like
+# anything that can go anywhere. The host keeps it in step when its table moves or its table or window goes.
 
 # The top faces as BuildLook draws them: how high, and how big before turning.
 const TOPS := {
@@ -17,7 +17,7 @@ const LEDGES := {"timber_window": 0.755, "stone_window": 0.755, "serving_window"
 # How deep each ledge's board is, across the wall.
 const LEDGE_DEPTHS := {"timber_window": 0.32, "stone_window": 0.32, "serving_window": 0.56}
 # Only these ride.
-const RIDERS := ["wireless"]
+const RIDERS := ["wireless", "bell"]
 
 const OVER_EDGE := "That would hang over the edge."
 const NO_LEDGE := "There's no ledge there."
@@ -140,6 +140,15 @@ static func real_only(what: String) -> String:
 	return "Needs %s, or a %s in your hands." % [" and ".join(parts), Things.ITEMS[Things.BUILDS[what].item].name.to_lower()]
 
 
+# What whoever takes away what these ride on gets back: the one thing each is, as {item: how many}.
+static func given_back(state: Dictionary, riders: Array[int]) -> Dictionary:
+	var out := {}
+	for id in riders:
+		var item: String = Things.BUILDS[state.builds[id].what].item
+		out[item] = out.get(item, 0) + 1
+	return out
+
+
 # What's on this table.
 static func riders_on(state: Dictionary, id: int) -> Array[int]:
 	var out: Array[int] = []
@@ -158,8 +167,8 @@ static func riders_at(state: Dictionary, edge: Vector2i) -> Array[int]:
 	return out
 
 
-# For a save: anything that says it's on something that isn't there, or isn't a top or a ledge, is on the ground. Only a
-# radio rides, and it always has at and angle. One that says both keeps its table. A ledge holds one, the first.
+# For a save: anything that says it's on something that isn't there, or isn't a top or a ledge, is on the ground. Only
+# RIDERS ride, and they always have at and angle. One that says both keeps its table. A ledge holds one, the first.
 static func drop_bad(state: Dictionary) -> void:
 	var ledges := {}
 	var ids: Array = state.builds.keys()
