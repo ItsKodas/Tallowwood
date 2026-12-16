@@ -6,9 +6,10 @@ extends ChunkyPanel
 
 signal closed
 
-# The station's name always has room for the longest one, so the arrows stay put.
-const LONGEST := ["104.9 Sunshine FM", "Triple J Unearthed"]
 const NO_SIGNAL := "no_signal"
+# The window glows like the dial on the radio itself while it's on, with dark words on it.
+const LIT := BuildLook.DIAL_LIGHT
+const UNLIT_BLOCK := Color("b36a24")
 
 var id: int
 # {is_on, station, volume}, as I last asked for it or heard it is.
@@ -17,56 +18,89 @@ var _tune := {}
 var _waiting := 0
 # Says how the station is coming through here: "no_signal" while it can't be heard.
 var _status_of: Callable
-var _switch := ChunkyButton.new([])
-var _back := ChunkyButton.new([{"words": "<"}])
-var _next := ChunkyButton.new([{"words": ">"}])
-var _station := Chunky.label("")
-var _softer := ChunkyButton.new([{"words": "-"}])
-var _louder := ChunkyButton.new([{"words": "+"}])
+var _window: ChunkyPanel
+var _station := Chunky.label("", Chunky.TITLE, Brush.DARK)
 var _blocks := Loudness.new()
+var _no_signal := Chunky.label("No signal", Brush.WORDS - 1, Brush.DARK)
+var _tuning := RadioKnob.new(RadioDial.KEYS.size())
+var _volume := RadioKnob.new(RadioDial.MOST_VOLUME + 1)
+var _switch := ChunkyButton.new([])
+var _stations: Array[ChunkyButton] = []
 var _tuned_by := Chunky.label("", Brush.WORDS - 1, Chunky.FAINT)
-var _no_signal := Chunky.label("No signal", Brush.WORDS - 1, Chunky.FAINT)
 
 
 func _init(build_id: int, status_of := func(_id: int) -> String: return "") -> void:
 	id = build_id
 	_status_of = status_of
 	_switch.pressed.connect(func() -> void: _ask({"is_on": not _tune.get("is_on", false)}))
-	_back.pressed.connect(_turn_dial.bind(-1))
-	_next.pressed.connect(_turn_dial.bind(1))
-	_softer.pressed.connect(_turn_volume.bind(-1))
-	_louder.pressed.connect(_turn_volume.bind(1))
-	var title := Chunky.label("Radio", Chunky.TITLE)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_tuning.turned.connect(func(at: int) -> void: _ask({"station": RadioDial.KEYS[at]}))
+	_volume.turned.connect(func(loud: int) -> void: _ask({"volume": loud}))
 	_fit_name()
 	_station.side = HORIZONTAL_ALIGNMENT_CENTER
-	_station.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_station.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var volume := Chunky.label("Volume")
-	volume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	volume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_blocks.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_blocks.ink = Brush.DARK
+	_blocks.dim = UNLIT_BLOCK
+	_blocks.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_no_signal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var shown := Chunky.stack([_station, _blocks, _no_signal], 6)
+	shown.alignment = BoxContainer.ALIGNMENT_CENTER
+	_window = ChunkyPanel.new([shown], 10.0)
+	_window.line = Brush.DARK
+	var list := GridContainer.new()
+	list.columns = 3
+	list.add_theme_constant_override("h_separation", 6)
+	list.add_theme_constant_override("v_separation", 6)
+	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for one: Dictionary in RadioDial.STATIONS:
+		var key: String = one.key
+		var called: String = one.name
+		var button := ChunkyButton.new([{"words": called}], _pick.bind(key))
+		button.toggle_mode = true
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_stations.append(button)
+		list.add_child(button)
 	_tuned_by.can_trim = true
-	var notes := Chunky.stack([_tuned_by, _no_signal], 2)
-	notes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	notes.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_tuned_by.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tuned_by.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var close := ChunkyButton.new([{"words": "Done"}, {"key": "E"}], func() -> void: closed.emit())
-	close.size_flags_vertical = Control.SIZE_SHRINK_END
-	super([Chunky.row([title, _switch], 10), Chunky.row([_back, _station, _next], 8), Chunky.row([volume, _softer, _blocks, _louder], 8),
-		Chunky.row([notes, close], 10)])
+	super([Chunky.row([Grille.new(), _window, _controls()], 12), list, Chunky.row([_tuned_by, close], 10)])
+	fill = GoodsLook.RADIO_WOOD
+	line = Paint.SLATS
 	if Session.state.builds.has(id):
 		_tune = RadioDial.fields(Session.state.builds[id])
 	refresh()
+
+
+# The knobs, each with its name under it, and the switch under the volume.
+func _controls() -> GridContainer:
+	var out := GridContainer.new()
+	out.columns = 2
+	out.add_theme_constant_override("h_separation", 12)
+	out.add_theme_constant_override("v_separation", 6)
+	out.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	out.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for knob: RadioKnob in [_tuning, _volume]:
+		knob.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		out.add_child(knob)
+	for words: String in ["Tuning", "Volume"]:
+		var label := Chunky.label(words)
+		label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		out.add_child(label)
+	var nothing := Control.new()
+	nothing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	out.add_child(nothing)
+	# As wide as its column, so it's the same size saying On or Off.
+	_switch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	out.add_child(_switch)
+	return out
 
 
 func _ready() -> void:
 	get_window().size_changed.connect(_fit_name)
 
 
-# As wide as the longest name, which changes a little with the window, so the name can sit in the middle.
+# As wide as the longest name, which changes a little with the window, so every name sits in the middle of the window.
 func _fit_name() -> void:
-	var longest: float = LONGEST.map(func(name: String) -> float: return Brush.words_size(name).x).max()
+	var longest: float = RadioDial.STATIONS.map(func(one: Dictionary) -> float: return Brush.words_size(one.name, -1.0, Chunky.TITLE).x).max()
 	_station.wraps_at = ceilf(longest)
 	_station.fit()
 
@@ -83,12 +117,12 @@ func _exit_tree() -> void:
 
 
 func _process(_delta: float) -> void:
-	_show(_no_signal, _status_of.call(id) == NO_SIGNAL)
+	_show(_no_signal, _tune.get("is_on", false) and _status_of.call(id) == NO_SIGNAL)
 
 
-# Faint lines keep their room while they're hidden, so the panel never grows under the mouse.
-static func _show(line: PixelLabel, is_shown: bool) -> void:
-	line.modulate.a = 1.0 if is_shown else 0.0
+# Hidden things keep their room, so the panel never changes size under the mouse.
+static func _show(item: CanvasItem, is_shown: bool) -> void:
+	item.modulate.a = 1.0 if is_shown else 0.0
 
 
 # Someone may have just taken it down, or tuned it.
@@ -98,26 +132,29 @@ func refresh() -> void:
 	var on: bool = _tune.is_on
 	var key: String = _tune.station
 	var loud: int = _tune.volume
-	_switch.parts = [{"words": "Turn it off" if on else "Turn it on"}]
-	_switch.is_main = not on
+	_switch.parts = [{"words": "On" if on else "Off"}]
+	_switch.is_main = on
+	_window.fill = LIT if on else Brush.DARK
+	_window.queue_redraw()
 	_station.text = RadioDial.name_of(key)
+	_show(_station, on)
+	_show(_blocks, on)
 	_blocks.lit = loud
-	_softer.disabled = loud <= 0
-	_louder.disabled = loud >= RadioDial.MOST_VOLUME
+	_tuning.value = maxi(RadioDial.KEYS.find(key), 0)
+	_volume.value = loud
+	for i in _stations.size():
+		_stations[i].set_pressed_no_signal(RadioDial.KEYS[i] == key)
+		_stations[i].queue_redraw()
 	var by: String = Session.state.builds[id].get("tuned_by", "")
 	_tuned_by.text = "Tuned by %s" % by
 	_show(_tuned_by, by != "")
-	_show(_no_signal, _status_of.call(id) == NO_SIGNAL)
+	_show(_no_signal, on and _status_of.call(id) == NO_SIGNAL)
 
 
-func _turn_dial(by: int) -> void:
-	var at := RadioDial.KEYS.find(_tune.station)
-	_ask({"station": RadioDial.KEYS[posmod(at + by, RadioDial.KEYS.size())]})
-
-
-func _turn_volume(by: int) -> void:
-	var loud: int = _tune.volume
-	_ask({"volume": clampi(loud + by, 0, RadioDial.MOST_VOLUME)})
+# A click on the list tunes straight to it. The one it's on stays lit, even when that's the one clicked.
+func _pick(key: String) -> void:
+	_ask({"station": key})
+	refresh()
 
 
 func _ask(fields: Dictionary) -> void:
@@ -170,6 +207,8 @@ class Loudness:
 		set(value):
 			lit = value
 			queue_redraw()
+	var ink := ChunkySlider.FILLED
+	var dim := UNLIT
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -187,4 +226,38 @@ class Loudness:
 	func _draw() -> void:
 		var each := Pixels.of(self)
 		for i in RadioDial.MOST_VOLUME:
-			draw_rect(Rect2(Vector2(i * (SIZE.x + GAP), 0.0) * each, SIZE * each), ChunkySlider.FILLED if i < lit else UNLIT)
+			draw_rect(Rect2(Vector2(i * (SIZE.x + GAP), 0.0) * each, SIZE * each), ink if i < lit else dim)
+
+
+# The speaker on the radio's front: cream cloth behind the case's wooden slats.
+class Grille:
+	extends Control
+
+	# In chunky pixels: how wide it is, and a slat every so many down it, inside an edge.
+	const WIDE := 30.0
+	const EVERY := 3
+	const EDGE := 2
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		resized.connect(queue_redraw)
+
+	func _ready() -> void:
+		get_window().size_changed.connect(_fit)
+		_fit()
+
+	func _fit() -> void:
+		custom_minimum_size.x = WIDE * Pixels.of(self)
+		queue_redraw()
+
+	func _draw() -> void:
+		var brush := Brush.new(self)
+		var each := brush.each
+		brush.box(Rect2(Vector2.ZERO, size), Paint.CHINA, Brush.DARK)
+		var high := floori(size.y / each)
+		var y := EDGE + 1
+		while y + 1 < high - EDGE:
+			var corner := Brush.snapped_on(self, Vector2(EDGE * each, y * each))
+			draw_rect(Rect2(corner, Vector2(size.x - EDGE * 2.0 * each, each)), Paint.SLATS_SHADE)
+			y += EVERY
