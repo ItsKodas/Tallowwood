@@ -34,8 +34,9 @@ const LINGER := 10.0
 const AHEAD := 4.0
 # Seconds between tries at a station that didn't answer.
 const RETRY := 15.0
-# The background music never fades below this share while a radio is loud.
-const DUCK_LEAST := 0.25
+# A radio that's on turns the game's own music off once it's at least this loud where I am: within about 10 tiles at full
+# volume, nearer when it's turned down.
+const MUTES_FROM := 0.05
 # A station already streaming keeps its place unless another is louder by more than this (25%).
 const KEEPS_BY := 1.25
 # The Radio bus's fixed gain, so a radio at full volume up close peaks below the bell and the cash register.

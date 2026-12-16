@@ -309,18 +309,22 @@ func test_duck(t):
 	t.near(radios.duck(), 1.0, "no radio")
 	Session.state.builds[1] = radio("game", true, 10)
 	radios.step(STEP, NEAR)
-	t.near(radios.duck(), RadioDial.DUCK_LEAST, "full loudness, knob 10")
-	t.near(music.duck, RadioDial.DUCK_LEAST, "the music is told")
+	t.near(radios.duck(), 0.0, "full loudness, knob 10: the music goes off")
+	t.near(music.duck, 0.0, "the music is told")
+	radios.step(STEP, NEAR + Vector2(11.0, 0.0))
+	t.near(radios.duck(), 1.0, "out of earshot, the music's back")
+	radios.step(STEP, NEAR + Vector2(8.0, 0.0))
+	t.near(radios.duck(), 0.0, "still clearly heard 8 tiles away")
 	Session.state.builds[1].volume = 2
 	radios.step(STEP, NEAR)
-	t.near(radios.duck(), 0.8, "knob 2")
+	t.near(radios.duck(), 0.0, "turned down low, close by, still off")
 	Session.state.builds[1].volume = 10
 	radios.volume.set_volume(0.0)
 	radios.step(STEP, NEAR)
 	t.near(radios.duck(), 1.0, "Radio slider at 0")
 	t.eq(radios.streams(), [], "")
 	radios.volume.set_volume(Volume.DEFAULT_VOLUME)
-	# A radio that only crackles, on a station that never answers, barely lets the music down.
+	# A radio that's on but only crackles, on a station that never answers, still turns the music off.
 	radios.make_stream = func(_key: String) -> StationStream:
 		var stream := StationStream.new(dead_air)
 		made.append(stream)
@@ -328,7 +332,7 @@ func test_duck(t):
 	Session.state.builds[1].station = "jazz"
 	_steps(radios, 1.5, NEAR)
 	t.eq(radios.status_of(1), "tuning", "")
-	t.near(radios.duck(), 1.0 - Radios.STATIC_LOUD, "as loud as its static")
+	t.near(radios.duck(), 0.0, "crackling counts")
 	_finish(radios, made, was)
 	music.free()
 

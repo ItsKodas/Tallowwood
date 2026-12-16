@@ -155,7 +155,8 @@ func step(seconds: float, ears: Vector2) -> void:
 	var heard := _heard(ears)
 	_wanted = choose(heard, _playing())
 	_keep_streams(seconds)
-	_duck = maxf(1.0 - _keep_players(heard), RadioDial.DUCK_LEAST)
+	_keep_players(heard)
+	_duck = 0.0 if heard.any(func(one: Dictionary) -> bool: return one.loud >= RadioDial.MUTES_FROM) else 1.0
 	if music != null:
 		music.duck = _duck
 
@@ -177,8 +178,8 @@ func stop_all() -> void:
 		music.duck = 1.0
 
 
-# How much the background music is let down to: 1 minus the loudest radio heard, never below DUCK_LEAST. A radio that
-# only crackles counts as loud as its static. The music eases towards this.
+# How loud the background music may be: 0 while I can hear a radio that's on (crackling or not), 1 otherwise. The music
+# fades towards this, out and back in.
 func duck() -> float:
 	return _duck
 
