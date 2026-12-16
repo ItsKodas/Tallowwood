@@ -446,6 +446,12 @@ func ledge_drop(edge: Vector2i) -> float:
 	return (PieceLook.LEDGE - PieceLook.LOW) * much
 
 
+# A plan for a wall or a window in front of the room is drawn low too, or it'd be in the way.
+func is_low_plan(at: Vector2i) -> bool:
+	var what: String = _state.get("plans", {}).get(at, {}).get("what", "")
+	return what != "" and Edges.is_edge(at) and PieceLook.drops(what) and (clears(at, what, _opened) or clears(at, what, _yard))
+
+
 func is_clear(at: Vector2i) -> bool:
 	return _state.walls.has(at) and clears(at, _state.walls[at].what, _my_building)
 
@@ -495,8 +501,7 @@ func _fill() -> void:
 	for at in _state.plans:
 		var what: String = _state.plans[at].what
 		var look := [what, true, _joins(at, what), PieceLook.STAYS]
-		# A plan for a wall or a window in front of the room is low too, or it'd be in the way.
-		if Edges.is_edge(at) and PieceLook.drops(what) and (clears(at, what, _opened) or clears(at, what, _yard)):
+		if is_low_plan(at):
 			look.append(true)
 		stands.get_or_add(look, []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
 	for look in _drawn.keys() + stands.keys():

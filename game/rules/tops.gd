@@ -68,21 +68,23 @@ static func carried(radio: Dictionary, was: Dictionary, now: Dictionary) -> Dict
 	return out
 
 
-# How far off the ground it stands. 0 if what it was on has gone.
-static func high_of(state: Dictionary, build: Dictionary) -> float:
+# How far off the ground it stands. 0 if what it was on has gone. lowered gives how far down a window's ledge is drawn, for
+# whoever sees it dropped low from indoors.
+static func high_of(state: Dictionary, build: Dictionary, lowered := Callable()) -> float:
 	if build.has("on"):
 		var table: Dictionary = state.get("builds", {}).get(build.on, {})
 		var what: String = table.get("what", "")
 		return TOPS[what].high if TOPS.has(what) else 0.0
 	if build.has("ledge"):
 		var piece: Dictionary = state.get("walls", {}).get(build.ledge, {})
-		return LEDGES.get(piece.get("what", ""), 0.0)
+		return LEDGES.get(piece.get("what", ""), 0.0) - (lowered.call(build.ledge) if lowered.is_valid() and LEDGES.has(piece.get("what", "")) else 0.0)
 	return 0.0
 
 
 # The first top the line from the camera meets, nearest from: {on, at} on a finished table, {ledge, at} on a window's
-# ledge, or {} if it meets none. Only what's within building reach of where the line comes down is looked at.
-static func top_at(state: Dictionary, from: Vector3, towards: Vector3) -> Dictionary:
+# ledge, or {} if it meets none. Only what's within building reach of where the line comes down is looked at. lowered is the
+# same as for high_of().
+static func top_at(state: Dictionary, from: Vector3, towards: Vector3, lowered := Callable()) -> Dictionary:
 	if towards.y >= 0.0:
 		return {}
 	var down := from - towards * from.y / towards.y
@@ -102,7 +104,7 @@ static func top_at(state: Dictionary, from: Vector3, towards: Vector3) -> Dictio
 		var what: String = state.walls[edge].get("what", "")
 		if not LEDGES.has(what) or Edges.middle(edge).distance_to(ground) > near:
 			continue
-		var met := meets(from, towards, LEDGES[what])
+		var met := meets(from, towards, LEDGES[what] - (lowered.call(edge) if lowered.is_valid() else 0.0))
 		if met.size() == 2 and met[1] < nearest and _ledge_face(edge, what).has_point(met[0]):
 			nearest = met[1]
 			best = {"ledge": edge, "at": met[0]}

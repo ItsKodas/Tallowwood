@@ -202,7 +202,8 @@ func test_walls_in_front_drop(t):
 	var count := func(fits: Callable) -> int:
 		return houses._drawn.keys().filter(fits).reduce(func(sum, look): return sum + houses._drawn[look].multimesh.instance_count, 0)
 	t.eq(count.call(func(look): return look.size() > 4 and look[3] == PieceLook.BY_ROOM), in_front.size() - 2, "a low one for each wall and window in front")
-	t.eq(count.call(func(look): return look.size() > 4 and look[0] == "timber_glass_window"), 1, "")
+	t.eq(count.call(func(look): return look.size() > 4 and look[0] == "timber_glass_window"), 1, "the window drops too")
+	t.ok(is_equal_approx(houses.ledge_drop(in_front[0]), PieceLook.LEDGE - PieceLook.LOW) and houses.ledge_drop(in_front[2]) == 0.0, "a ledge goes down with its window, and not a serving window's")
 	t.eq(count.call(func(look): return look.size() > 4 and look[0] in ["door", "serving_window"]), 0, "and none for a door or a serving window")
 	t.eq(houses._seen_through.values().reduce(func(sum, many): return sum + many.multimesh.instance_count, 0), 1, "the serving window goes see-through")
 	t.ok(not houses.is_clear(in_front[1]), "the door stays")
@@ -239,7 +240,17 @@ func test_walls_drop_without_a_roof(t):
 		return houses._drawn.keys().filter(fits).reduce(func(sum, look): return sum + houses._drawn[look].multimesh.instance_count, 0)
 	t.eq(count.call(func(look): return look.size() > 4 and look[3] == PieceLook.BY_YARD), in_front.size() - 2, "a low one for each wall and window")
 	t.eq(count.call(func(look): return look.size() > 4 and look[1]), 1, "and for the plan")
-	t.ok(PieceLook.mesh("timber_wall", 0, PieceLook.BY_YARD, true).surface_get_material(0) == Blocks.rising(true), "")
+	t.ok(PieceLook.mesh("timber_wall", 0, PieceLook.BY_YARD, true).surface_get_material(0) == Blocks.rising(true), "the low one comes as the yard's walls go")
+	t.ok(houses.is_low_plan(in_front[2]) and not houses.is_low_plan(in_front[0]), "the plan's low, and a wall isn't a plan")
+	# A radio on the dropped window's ledge is drawn on the low one, and that's where it's found and put down.
+	var radio := Tops.riding("wireless", {"ledge": in_front[0]}, 0)
+	var drop := houses.ledge_drop
+	var low := Tops.LEDGES.timber_window - (PieceLook.LEDGE - PieceLook.LOW)
+	t.ok(is_equal_approx(Tops.high_of(land.state, radio, drop), low) and Tops.high_of(land.state, radio) == Tops.LEDGES.timber_window, "drawn low, and still high in the rules")
+	var middle := Edges.middle(in_front[0])
+	var towards := Iso.camera_basis_at(Iso.turn).z * -1.0
+	var from := Vector3(middle.x, low, middle.y) - towards * 20.0
+	t.eq(Tops.top_at(land.state, from, towards, drop).get("ledge"), in_front[0], "pointing at the low ledge finds it")
 	t.ok(is_equal_approx(houses.ledge_drop(in_front[0]), PieceLook.LEDGE - PieceLook.LOW), "a radio on the window's ledge sits on the low one")
 	t.eq(houses.ledge_drop(in_front[1]), 0.0, "and stays put on a serving window")
 	for i in 30:

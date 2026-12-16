@@ -904,12 +904,13 @@ func pieces_changed() -> void:
 
 
 func _is_on_wall(at: Vector2i, by_outline: bool) -> bool:
-	if not _houses.is_clear(at) or Session.state.plans.has(at):
+	var is_plan: bool = Session.state.plans.has(at)
+	if not (_houses.is_low_plan(at) if is_plan else _houses.is_clear(at)):
 		return _is_on_part(at, Rect2(-0.5, 0.0, 1.0, PieceLook.HIGH))
 	if _is_on_part(at, Rect2(-0.5, 0.0, 1.0, PieceLook.LOW)):
 		return true
-	# A wall or a window has dropped, so there's nothing more of it.
-	if PieceLook.drops(Session.state.walls[at].what) or not by_outline or not _is_on_part(at, Rect2(-0.5, 0.0, 1.0, PieceLook.HIGH)):
+	# A wall, a window or a plan for one has dropped, so there's nothing more of it.
+	if is_plan or PieceLook.drops(Session.state.walls[at].what) or not by_outline or not _is_on_part(at, Rect2(-0.5, 0.0, 1.0, PieceLook.HIGH)):
 		return false
 	# Only the frame, so the glass can be seen through to what's behind it.
 	return not _is_on_part(at, Rect2(-0.5 + OUTLINE, 0.0, 1.0 - OUTLINE * 2.0, PieceLook.HIGH - OUTLINE))
@@ -1281,7 +1282,7 @@ func _put_mark_on(build: Dictionary, color: Color) -> void:
 	_put_mark(Plot.area(build), color)
 	if build.has("at"):
 		var room: Vector2 = Things.BUILDS[build.what].foot + Vector2.ONE * ROUND_IT
-		_mark.position = Vector3(build.at.x, Tops.high_of(Session.state, build), build.at.y)
+		_mark.position = Vector3(build.at.x, Tops.high_of(Session.state, build, _houses.ledge_drop), build.at.y)
 		_mark.scale = Vector3(room.x, 1.0, room.y)
 		_mark.rotation.y = -Plot.angle_of(build)
 
@@ -1332,7 +1333,7 @@ func _top_under(pointer: Vector2) -> Dictionary:
 	if not what in Tops.RIDERS or is_on_map:
 		return {}
 	var line: Array = line_of.call(pointer)
-	var top := {} if line.is_empty() else Tops.top_at(Session.state, line[0], line[1])
+	var top := {} if line.is_empty() else Tops.top_at(Session.state, line[0], line[1], _houses.ledge_drop)
 	if top.has("ledge"):
 		return top if _houses.can_point_at_wall(top.ledge) else {}
 	if top.has("on"):
@@ -1357,7 +1358,7 @@ func _show_ghost(is_plan := false) -> void:
 	_ghost.material_override = Houses.plan_paint() if is_plan else _ghost_paint
 	_ghost.mesh = BuildLook.mesh(what, 0)
 	_ghost.transform = BuildLook.standing_at(_to)
-	_ghost.position.y = Tops.high_of(Session.state, _to) + 0.04
+	_ghost.position.y = Tops.high_of(Session.state, _to, _houses.ledge_drop) + 0.04
 	_ghost_paint.set_shader_parameter("tint", Color.WHITE if _why == "" else MARK_OFF)
 	_ghost_paint.set_shader_parameter("amount", CAN if _why == "" else CANT)
 	_put_mark_on(_to, MARK if _why == "" else MARK_OFF)
@@ -1512,7 +1513,7 @@ func _is_before(id: int, top: Dictionary) -> bool:
 	var met: Variant = _met_along(_pointer)
 	if line.is_empty() or met == null:
 		return false
-	var on_top := Tops.meets(line[0], line[1], Tops.high_of(Session.state, top))
+	var on_top := Tops.meets(line[0], line[1], Tops.high_of(Session.state, top, _houses.ledge_drop))
 	if on_top.is_empty():
 		return false
 	var far: float = on_top[1]
@@ -1574,7 +1575,7 @@ func _step_moving() -> void:
 	_ghost.material_override = _ghost_paint
 	_ghost.mesh = BuildLook.mesh(what, 0) if not Things.is_pile(what) else BuildLook.contents(what, build.slots)
 	_ghost.transform = BuildLook.standing_at(_to)
-	_ghost.position.y = Tops.high_of(Session.state, _to) + 0.04
+	_ghost.position.y = Tops.high_of(Session.state, _to, _houses.ledge_drop) + 0.04
 	_ghost_paint.set_shader_parameter("tint", Color.WHITE if _why == "" else MARK_OFF)
 	_ghost_paint.set_shader_parameter("amount", CAN if _why == "" else CANT)
 	_put_mark_on(_to, MARK if _why == "" else MARK_OFF)

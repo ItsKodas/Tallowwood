@@ -60,7 +60,7 @@ static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, fields: Fi
 		folks.visible = true
 		hands.visible = true
 		hands.show_paints(true))
-	# Indoors, for the sunbeams, the walls that drop and the windows that go see-through.
+	# Indoors, for the sunbeams, the walls that drop and the serving windows that go see-through.
 	out.append(func():
 		light.call(MORNING)
 		houses.show_all(_room())
