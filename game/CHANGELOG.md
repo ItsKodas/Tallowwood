@@ -187,6 +187,14 @@ one you've got.
 - The music changes with the weather and the time of day, with songs for first light, the day, the dusk rush, a quiet
   evening, the night, rain, storms and the sun coming back out.
 - Ten new songs.
+- Crops need water. Watered soil looks dark and dry soil looks pale, so anyone can see what needs doing. A crop left dry
+  waits a day or two, then wilts, and after a week without water it dies. Rain waters everything out in the open. While
+  whoever planted it is away, a dry crop only waits.
+- A watering can, made at a workbench. Click soil to water it, or hold Shift and drag along a row. It holds enough for 10
+  tiles. Fill it at a rainwater tank or a pond, and right click or F tips it into a tank.
+- New land comes with a full rainwater tank near where the ute drops you off, and older saves get one too. Build more
+  in the new Garden part of the build menu. A new tank starts empty, and rain fills it.
+- Sprinklers water the 12 tiles around them each morning, from a tank within 8 tiles. With no water nearby, they say why.
 - Z with a free bed or swag close by walks you over to it and puts you to bed, in a proper bed if there's one near. Moving,
   Esc or Z again stops on the way. If someone gets in first, you go on to the next free one.
 - Saves from earlier versions still open. Once you've played one here, older versions can't open it.
