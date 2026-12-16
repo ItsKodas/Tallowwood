@@ -144,3 +144,56 @@ func test_small_and_brass(t):
 	t.ok(box.size.y > 0.15, "but big enough to see")
 	t.ok(Icons.texture("bell") != null, "an icon for it in hand")
 
+
+
+# Standing behind a bell on a crate, a prep table or a picnic table, with the plate it wants: the hint and F are for the bell,
+# not the crate, the cooking or a seat.
+func test_behind_a_bell_on_a_top(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	for cell in land.state.wild.keys():
+		if Rect2i(27, 7, 18, 9).has_point(cell):
+			land.change({"do": "wild", "cell": cell, "what": ""})
+	# Each with its own board, nearer its front than the others'.
+	var tops := [["crate", Vector2i(30, 12), Vector2(30.5, 12.5), Vector2i(29, 10)],
+		["prep_table", Vector2i(34, 12), Vector2(35.0, 12.5), Vector2i(36, 10)],
+		["picnic_table", Vector2i(39, 11), Vector2(40.0, 12.0), Vector2i(42, 9)]]
+	var bells := []
+	for one in tops:
+		var top: int = land.state.next_id
+		land.change({"do": "build", "id": top, "build": {"what": one[0], "cell": one[1], "turn": 0, "left": 0, "by": SAM}.merged({"slots": Bag.empty(4)} if one[0] == "crate" else {})})
+		var bell: int = land.state.next_id
+		land.change({"do": "build", "id": bell, "build": Tops.riding("bell", {"on": top, "at": one[2]}, 0).merged({"left": 0, "by": SAM})})
+		land.change({"do": "build", "id": bell + 1, "build": {"what": "menu_board", "cell": one[3], "turn": 0, "left": 0, "by": SAM, "menu": ["garden_salad"], "is_open": true}})
+		land.set_build(bell, {"ticket": {"id": 300 + bell, "dish": "garden_salad"}})
+		bells.append(bell)
+	# Something to put in the crate, so F would store it if the crate came first.
+	var bar := Bag.empty(Things.BAR)
+	Bag.put(bar, "lettuces", 3)
+	land.set_person(SAM, {"bar": bar})
+	_tell(land)
+	await tree.process_frame
+	for i in tops.size():
+		var bell: int = bells[i]
+		t.eq(Dishes.why_counter_closed(land.state, bell), "", "%s: open" % tops[i][0])
+		land.state.people[SAM].plates = ["garden_salad"]
+		_stand(land, main, Dishes.behind(land.state, land.state.builds[bell]))
+		main.folks.facing = -PI / 2.0
+		t.eq([main.hands.usable(), main.hands.seat_beside()], [bell, 0], "%s: the bell, not the top" % tops[i][0])
+		t.eq(main._what_now(), [{"key": "F"}, {"words": "Serve the garden salad"}], tops[i][0])
+		var money: int = land.state.money
+		var f := InputEventKey.new()
+		f.physical_keycode = KEY_F
+		f.pressed = true
+		main._hear_key(f)
+		_tell(land)
+		t.eq(land.state.money, money + 8, "%s: F serves" % tops[i][0])
+		t.eq(bar_lettuces(land), 3, "and nothing went in the crate")
+		main.close_panel()
+	await _end(tree, main, started[2])
+
+
+func bar_lettuces(land: Homestead) -> int:
+	return Bag.count(land.state.people[SAM].bar, "lettuces")

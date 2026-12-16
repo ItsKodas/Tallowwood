@@ -167,7 +167,9 @@ func _work(walker: Dictionary, seconds: float) -> void:
 	if walker.doing == "fetching":
 		_take_plate(walker)
 		return
-	var post: Dictionary = state.builds.get(one.post, {})
+	# A bell that's been put on a counter means the counter.
+	var post_id: int = Dishes.spot_for(state, one.post) if one.job == "counter" else one.post
+	var post: Dictionary = state.builds.get(post_id, {})
 	if post.is_empty() or post.left > 0 or not is_post_for(_home().state, one.job, post):
 		walker.doing = "idle"
 		walker.wait = 2.0
@@ -188,7 +190,7 @@ func _work(walker: Dictionary, seconds: float) -> void:
 	walker.doing = "at_post"
 	walker.facing = (Plot.middle_of(post) - walker.at).angle()
 	if one.job == "counter":
-		_counter(walker, one.post, post)
+		_counter(walker, post_id, post)
 	else:
 		_prep(walker, one.post, post)
 

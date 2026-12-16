@@ -223,6 +223,13 @@ static func counter_for(state: Dictionary, board: Dictionary) -> int:
 	return best
 
 
+# Every finished serving spot whose front is close enough to a menu board, nearest first. It's for the nearest (counter_for).
+static func spots_near(state: Dictionary, board: Dictionary) -> Array:
+	var near := serving_spots(state).filter(func(id): return queue_spots(state, state.builds[id])[0].distance_to(Plot.middle_of(board)) <= MENU_WITHIN)
+	near.sort_custom(func(a, b): return queue_spots(state, state.builds[a])[0].distance_to(Plot.middle_of(board)) < queue_spots(state, state.builds[b])[0].distance_to(Plot.middle_of(board)))
+	return near
+
+
 const FRONT_SHUT := "Closed: the counter's front is walled in"
 const BELL_FRONT_SHUT := "Closed: nowhere to queue in front"
 

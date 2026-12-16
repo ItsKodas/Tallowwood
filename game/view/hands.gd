@@ -431,6 +431,10 @@ func let_go() -> void:
 # The thing I'd use from here, or 0: storage, a painted sign or a bed, whichever is closest. Piles come last, because I can
 # stand on them.
 func usable() -> int:
+	# Standing behind a bell, it's the bell, not the table or crate it's on.
+	var bell := bell_behind()
+	if bell != 0:
+		return bell
 	var best := 0
 	# Whether it's a pile, and how far off it is.
 	var least := [true, Homestead.REACH]
@@ -441,6 +445,21 @@ func usable() -> int:
 		if can_use(build) and not is_seat(build) and rank[1] < Homestead.REACH and rank < least and _houses.can_point_at(build.cell) and _why_not_reach(build) == "":
 			best = id
 			least = rank
+	return best
+
+
+# The finished bell I'm standing behind to serve at, or 0. The nearest, if there's more than one.
+func bell_behind() -> int:
+	var best := 0
+	var least := INF
+	for id in Session.state.builds:
+		var build: Dictionary = Session.state.builds[id]
+		if build.what != "bell" or build.left > 0 or not Dishes.is_serving_spot(Session.state, build) or not _houses.can_point_at(build.cell):
+			continue
+		var far := _folks.spot.distance_to(Dishes.behind(Session.state, build))
+		if far < least and Dishes.is_behind(Session.state, build, _folks.spot):
+			best = id
+			least = far
 	return best
 
 
@@ -499,6 +518,9 @@ static func is_seat(build: Dictionary) -> bool:
 
 # The seat right beside me, or 0 if there's something else I'm closer to facing.
 func seat_beside() -> int:
+	# Behind a bell on a picnic table, I'm there to serve.
+	if bell_behind() != 0:
+		return 0
 	var ahead := _folks.spot + Vector2.from_angle(_folks.facing) * 0.6
 	var best := 0
 	var least := INF

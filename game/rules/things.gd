@@ -154,7 +154,7 @@ const BUILDS := {
 	"help_wanted": {"name": "Help Wanted sign", "in": "Kitchen", "cost": {"wood": 2, "planks": 1}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3),
 		"about": "Now and then someone who stops asks for work. Click it to see who works here, each job and the hours."},
 	"menu_board": {"name": "Menu board", "in": "Kitchen", "cost": {"wood": 2, "planks": 2}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3),
-		"about": "Goes near a counter's front. Click it to choose what's for sale, and to open or close."},
+		"about": "Goes near a counter's or bell's front. Click it to choose what's for sale, and to open or close."},
 	"swag": {"name": "Swag", "in": "Sleeping", "cost": {"grass": 8, "sticks": 2}, "hits": 2, "size": Vector2i(1, 2), "is_solid": false, "is_bed": true, "sore_until": Day.SORE_AFTER_SWAG,
 		"about": "A bedroll for one. Better than the ground."},
 	"bed": {"name": "Bed", "in": "Sleeping", "cost": {"wood": 8, "grass": 12}, "hits": 4, "size": Vector2i(1, 2), "is_bed": true,
@@ -234,7 +234,7 @@ const PIECES := {
 	"stone_glass_window": {"name": "Stone glass window", "cost": {"bricks": 2, "glass": 1}, "is_floor": false, "stops": true,
 		"about": "Lets the sun in. Order glass on your phone."},
 	"serving_window": {"name": "Serving window", "cost": {"planks": 3}, "is_floor": false, "stops": true,
-		"about": "A hatch to serve food through. Put a counter just inside it, with its front facing out."},
+		"about": "A hatch to serve food through. Put a counter just inside it facing out, or a bell on its ledge."},
 	"door": {"name": "Door", "cost": {"planks": 3}, "is_floor": false, "stops": false,
 		"about": "Opens by itself, or click to keep it open."},
 }
@@ -283,8 +283,8 @@ static func has_front(what: String) -> bool:
 	return what in FACES
 
 
-# Whether it can go anywhere, at any angle, instead of lined up with the tiles. foot is the room it really takes up. Nothing
-# that drivers use can, so there's always a tile to stand on beside it.
+# Whether it can go anywhere, at any angle, instead of lined up with the tiles. foot is the room it really takes up. Counters
+# and bells can, so where their customers stand is worked out from their middle (Dishes.queue_spots).
 
 static func can_go_anywhere(what: String) -> bool:
 	return BUILDS[what].has("foot")

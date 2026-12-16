@@ -45,7 +45,22 @@ func refresh() -> void:
 	var is_open: bool = board.get("is_open", false)
 	_open.text = "OPEN" if is_open else "CLOSED"
 	_switch.parts = [{"words": "Close" if is_open else "Open up"}]
-	_where.text = NO_COUNTER if Dishes.counter_for(Session.state, board) == 0 else ""
+	_where.text = where_words(Session.state, board)
+
+
+# Where it sells, when it isn't plain: which of the counters and bells in reach it's for. A board is for one.
+static func where_words(state: Dictionary, board: Dictionary) -> String:
+	var spot := Dishes.counter_for(state, board)
+	if spot == 0:
+		return NO_COUNTER
+	var others: Array = Dishes.spots_near(state, board).filter(func(id): return id != spot)
+	if others.is_empty():
+		return ""
+	var kinds := {}
+	for id in others:
+		kinds[state.builds[id].what] = true
+	var other: String = " or ".join(kinds.keys().map(func(what): return Things.BUILDS[what].name.to_lower().trim_prefix("service ")))
+	return "Sells at the nearest %s only, not the %s." % [Things.BUILDS[state.builds[spot].what].name.to_lower().trim_prefix("service "), other]
 
 
 func _toggle(dish: String) -> void:

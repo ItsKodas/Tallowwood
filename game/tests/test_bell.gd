@@ -23,7 +23,7 @@ func piece(at: Vector2i, what: String) -> void:
 func set_bell(args: Dictionary) -> Variant:
 	if land.state.people[SAM].bar[0] == null:
 		give(SAM, {"bell": 1})
-	var why := land.request(SAM, "set_down", {"slot": 0, "cell": Vector2i(args.at.floor()), "turn": 0}.merged(args, true))
+	var why := land.request(SAM, "set_down", {"slot": 0, "cell": Vector2i(args.at.floor()) if args.has("at") else Vector2i.ZERO, "turn": 0}.merged(args, true))
 	return land.state.next_id - 1 if why == "" else why
 
 
@@ -117,8 +117,66 @@ func on_a_ledge() -> Dictionary:
 	return {"bell": id, "front": Vector2(24.5, 7.5), "behind": Vector2(24.5, 8.5)}
 
 
+# Set down lined up with the tiles, as it goes by default: cell and turn, no at or angle.
+func on_the_grid() -> Dictionary:
+	bare_kitchen()
+	land.stand(SAM, Vector2(22.5, 4.5))
+	var id: Variant = set_bell({"cell": Vector2i(24, 6)})
+	put("menu_board", Vector2i(26, 5), {"menu": ["garden_salad"], "is_open": true})
+	return {"bell": id, "front": Vector2(24.5, 5.5), "behind": Vector2(24.5, 7.5)}
+
+
+func on_a_crate() -> Dictionary:
+	bare_kitchen()
+	land.stand(SAM, Vector2(22.5, 4.5))
+	var crate := put("crate", Vector2i(24, 6))
+	var id: Variant = set_bell({"on": crate, "at": Vector2(24.5, 6.5), "angle": 0})
+	put("menu_board", Vector2i(26, 5), {"menu": ["garden_salad"], "is_open": true})
+	return {"bell": id, "front": Vector2(24.5, 5.5), "behind": Vector2(24.5, 7.5), "table": crate}
+
+
+func on_a_prep_table() -> Dictionary:
+	bare_kitchen()
+	land.stand(SAM, Vector2(22.5, 4.5))
+	var prep := put("prep_table", Vector2i(23, 6))
+	var id: Variant = set_bell({"on": prep, "at": Vector2(24.0, 6.5), "angle": 0})
+	put("menu_board", Vector2i(26, 4), {"menu": ["garden_salad"], "is_open": true})
+	return {"bell": id, "front": Vector2(24.5, 5.5), "behind": Vector2(24.5, 7.5), "table": prep}
+
+
+# At 45 degrees the line goes off on the diagonal, and two in line can share a tile.
+func tilted() -> Dictionary:
+	bare_kitchen()
+	land.stand(SAM, Vector2(22.5, 4.5))
+	var id: Variant = set_bell({"at": Vector2(24.5, 6.5), "angle": 45})
+	put("menu_board", Vector2i(27, 6), {"menu": ["garden_salad"], "is_open": true})
+	return {"bell": id, "front": Vector2(25.5, 5.5), "behind": Vector2(23.5, 7.5), "angle": 45}
+
+
+# In the east wall of the room, a wall along y, facing out east.
+const EAST := Vector2i(52, 17)
+
+
+func on_a_side_window(what: String) -> Dictionary:
+	bare_kitchen()
+	room()
+	piece(EAST, what)
+	land.stand(SAM, Vector2(25.5, 8.5))
+	var id: Variant = set_bell({"ledge": EAST, "at": Edges.middle(EAST), "angle": 0})
+	put("menu_board", Vector2i(28, 10), {"menu": ["garden_salad"], "is_open": true})
+	return {"bell": id, "front": Vector2(26.5, 8.5), "behind": Vector2(25.5, 8.5), "angle": 90}
+
+
+func on_a_timber_window() -> Dictionary:
+	return on_a_side_window("timber_window")
+
+
+func on_a_stone_window() -> Dictionary:
+	return on_a_side_window("stone_window")
+
+
 func places() -> Array[Callable]:
-	return [on_the_ground, on_a_table, on_a_ledge]
+	return [on_the_ground, on_a_table, on_a_ledge, on_the_grid, on_a_crate, on_a_prep_table, tilted, on_a_timber_window, on_a_stone_window]
 
 
 func test_where_the_queue_goes(t):
@@ -126,7 +184,8 @@ func test_where_the_queue_goes(t):
 		var at: Dictionary = place.call()
 		t.ok(at.bell is int, "%s: %s" % [place.get_method(), at.bell])
 		var bell: Dictionary = land.state.builds[at.bell]
-		t.eq([bell.angle, bell.turn], [0, 0], "%s: facing out, north" % place.get_method())
+		var angle: int = at.get("angle", 0)
+		t.eq([bell.get("angle", bell.turn * 90), bell.turn], [angle, roundi(angle / 90.0) % 4], "%s: facing out" % place.get_method())
 		t.ok(Dishes.is_serving_spot(land.state, bell), "")
 		t.eq(Dishes.serving_spots(land.state), [at.bell], "the only place to serve from")
 		var spots := Dishes.queue_spots(land.state, bell)
@@ -275,3 +334,143 @@ func test_moved_onto_a_counter_its_queue_goes(t):
 	drive(1.0)
 	t.eq(land.today.get("gave_up", 0), gave_up + 1, "")
 	t.ok(not land.traffic.shoppers.any(func(one): return one.doing in ["to_queue", "queued"]), "nobody's queueing at it")
+
+
+# Someone at the front with a ticket at the bell, and the rest of us out of the way.
+func queued(at: Dictionary) -> void:
+	land._spots[SAM] = Vector2(30.0, 3.0)
+	land.traffic.add_hungry(["garden_salad", "fruit_cup"])
+	drive(60.0)
+
+
+func is_anyone_queueing() -> bool:
+	return land.traffic.shoppers.any(func(one): return one.doing in ["to_queue", "queued"])
+
+
+func test_picked_up_with_someone_waiting(t):
+	var at := on_the_ground()
+	queued(at)
+	t.ok(land.state.builds[at.bell].get("ticket") != null, "a ticket open")
+	land.stand(SAM, Vector2(25.5, 6.5))
+	t.eq(land.request(SAM, "take_down", {"id": at.bell}), "", "")
+	t.eq(bar_count(SAM, "bell"), 1, "in my hand")
+	var gave_up: int = land.today.get("gave_up", 0)
+	drive(1.0)
+	t.eq([land.today.get("gave_up", 0), is_anyone_queueing()], [gave_up + 1, false], "they give up")
+
+
+func test_moved_with_someone_waiting(t):
+	var at := on_the_ground()
+	queued(at)
+	var ticket: Variant = land.state.builds[at.bell].get("ticket")
+	t.ok(ticket != null, "")
+	land.stand(SAM, Vector2(25.5, 4.5))
+	t.eq(land.request(SAM, "move", {"id": at.bell, "cell": Vector2i(27, 6), "turn": 0, "at": Vector2(27.5, 6.5), "angle": 0}), "", "")
+	t.eq(land.state.builds[at.bell].get("ticket"), ticket, "the ticket goes with it")
+	drive(10.0)
+	var front: Array = land.traffic.shoppers.filter(func(one): return one.get("counter", 0) == at.bell)
+	t.ok(front.size() == 1 and front[0].at.distance_to(Vector2(27.5, 5.5)) < 0.2, "the line forms again in front: %s" % [front.map(func(one): return one.at)])
+	land.state.people[SAM].plates = ["garden_salad"]
+	land._spots[SAM] = Vector2(27.5, 7.5)
+	t.eq(land.request(SAM, "serve", {"id": at.bell}), "", "served from behind where it is now")
+
+
+func test_its_table_taken_down_with_someone_waiting(t):
+	var at := on_a_table()
+	queued(at)
+	t.ok(land.state.builds[at.bell].get("ticket") != null, "")
+	land.stand(SAM, Vector2(23.0, 5.0))
+	t.eq(land.request(SAM, "take_down", {"id": at.table}), "", "")
+	t.eq(bar_count(SAM, "bell"), 1, "the bell comes back")
+	var gave_up: int = land.today.get("gave_up", 0)
+	drive(1.0)
+	t.eq([land.today.get("gave_up", 0), is_anyone_queueing()], [gave_up + 1, false], "")
+
+
+func test_its_table_moved_with_someone_waiting(t):
+	var at := on_a_table()
+	queued(at)
+	land.stand(SAM, Vector2(25.0, 6.0))
+	t.eq(land.request(SAM, "move", {"id": at.table, "cell": Vector2i(26, 8), "turn": 0}), "", "")
+	t.eq(land.state.builds[at.bell].at, Vector2(27.0, 9.0), "the bell goes with its table")
+	t.ok(land.state.builds[at.bell].get("ticket") != null, "and so does the ticket")
+	drive(10.0)
+	var front: Array = land.traffic.shoppers.filter(func(one): return one.get("counter", 0) == at.bell)
+	t.ok(front.size() == 1 and front[0].at.distance_to(Vector2(27.5, 7.5)) < 0.2, "the line forms again: %s" % [front.map(func(one): return one.at)])
+	land.state.people[SAM].plates = ["garden_salad"]
+	land._spots[SAM] = Vector2(27.5, 10.5)
+	t.eq(land.request(SAM, "serve", {"id": at.bell}), "", "")
+
+
+func hire_kim(post: int) -> void:
+	land.change({"do": "staff", "name": "Kim", "by": SAM, "is_new": true, "staff": {"look": 5, "job": "counter", "post": 0, "start": 6, "end": 14, "worked": 0.0}})
+	land.request(SAM, "staff_set", {"name": "Kim", "fields": {"post": post}})
+	land.staff.walkers.append({"name": "Kim", "id": 5, "at": Vector2(21.5, 11.5), "facing": 0.0, "way": [], "doing": "to_post", "carries": "", "wait": 0.0, "seen": 0})
+
+
+func test_staff_follow_a_bell_that_moves(t):
+	var at := on_the_ground()
+	hire_kim(at.bell)
+	land._spots[SAM] = Vector2(30.0, 3.0)
+	drive_all(1.5)
+	t.eq(land.staff.walker_of("Kim").doing, "to_post", "on the way")
+	land.stand(SAM, Vector2(25.5, 4.5))
+	t.eq(land.request(SAM, "move", {"id": at.bell, "cell": Vector2i(27, 6), "turn": 0, "at": Vector2(27.5, 6.5), "angle": 0}), "", "")
+	land._spots[SAM] = Vector2(30.0, 3.0)
+	drive_all(25.0)
+	t.ok(Dishes.is_behind(land.state, land.state.builds[at.bell], land.staff.spot_of("Kim")), "behind it where it is now: %s" % [land.staff.spot_of("Kim")])
+
+
+func test_staff_at_a_bell_put_on_a_counter_work_the_counter(t):
+	kitchen()
+	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
+	land.stand(SAM, Vector2(22.5, 4.5))
+	var bell: Variant = set_bell({"at": Vector2(28.5, 6.5), "angle": 0})
+	hire_kim(bell)
+	t.eq(land.state.staff.Kim.post, bell, "")
+	land.change({"do": "build", "id": bell, "build": Tops.riding("bell", {"on": counter, "at": Vector2(23.5, 8.5)}, 0).merged({"left": 0, "by": SAM})})
+	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
+	land._spots[SAM] = Vector2(30.0, 3.0)
+	drive_all(20.0)
+	t.ok(Dishes.is_behind(land.state, land.state.builds[counter], land.staff.spot_of("Kim")), "behind the counter: %s" % [land.staff.spot_of("Kim")])
+	var money: int = land.state.money
+	land.traffic.add_hungry(["garden_salad", "fruit_cup"])
+	drive_all(90.0)
+	t.eq([land.state.money, land.state.builds[counter].get("served_by")], [money + 8, "Kim"], "and serve there")
+
+
+func test_a_bell_can_take_a_counters_board(t):
+	kitchen()
+	t.eq(MenuPanel.where_words(land.state, land.state.builds[board]), "", "only the counter's near it")
+	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
+	land.stand(SAM, Vector2(25.5, 5.5))
+	# Facing the board from the other side, its front only a tile away.
+	var bell: Variant = set_bell({"at": Vector2(26.5, 8.5), "angle": 270})
+	t.eq(Dishes.counter_for(land.state, land.state.builds[board]), bell, "the nearer front wins")
+	t.eq(Dishes.spots_near(land.state, land.state.builds[board]), [bell, counter], "")
+	t.eq(Dishes.why_counter_closed(land.state, counter), "Closed. Open up at a menu board", "")
+	t.eq(MenuPanel.where_words(land.state, land.state.builds[board]), "Sells at the nearest bell only, not the counter.", "the board says so")
+	land.change({"do": "build", "id": bell, "build": null})
+	land.change({"do": "build", "id": board, "build": null})
+	var far_board := put("menu_board", Vector2i(35, 7), {"menu": ["fruit_cup"], "is_open": true})
+	t.eq(MenuPanel.where_words(land.state, land.state.builds[far_board]), MenuPanel.NO_COUNTER, "")
+
+
+func test_old_saves_with_bells(t):
+	var at := on_a_ledge()
+	queued(at)
+	land.set_build(at.bell, {"served_by": SAM})
+	t.ok(land.state.builds[at.bell].get("ticket") != null and land.state.builds[at.bell].get("waiting", 0) > 0, "")
+	land.stand(SAM, Vector2(22.5, 4.5))
+	var table := put("picnic_table", Vector2i(28, 2))
+	var on_table: Variant = set_bell({"on": table, "at": Vector2(29.0, 3.0), "angle": 0})
+	t.ok(on_table is int, "")
+	var saved := land.saved()
+	saved.state.builds[200] = {"what": "bell", "cell": Vector2i(30, 12), "turn": 0, "left": 0, "at": Vector2(30.5, 12.5), "angle": 0, "on": 999}
+	saved.state.builds[201] = {"what": "bell", "cell": Vector2i(32, 12), "turn": 0, "left": 0, "at": Vector2(32.5, 12.5), "angle": 0, "ledge": HATCH}
+	var back := Homestead.new(saved.state, saved.today)
+	var now: Dictionary = back.state.builds
+	t.eq([now[at.bell].ledge, now[at.bell].angle, now[on_table].on], [HATCH, 0, table], "they keep their window and table")
+	t.ok(["ticket", "waiting", "served_by"].all(func(field): return not now[at.bell].has(field)), "nobody's waiting after a load")
+	t.ok(not Tops.rides(now[200]) and not now[201].has("ledge"), "one on nothing, and a second on a taken ledge, are on the ground")
+	t.eq(Dishes.serving_spots(back.state), [at.bell, on_table, 200, 201], "")
