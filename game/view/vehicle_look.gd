@@ -82,7 +82,8 @@ func _init(vehicle: Dictionary) -> void:
 		add_child(trailer)
 	for spot in _wheel_spots:
 		var wheel := MeshInstance3D.new()
-		wheel.mesh = wheel_mesh(spot[2])
+		wheel.mesh = wheel_mesh(spot[2], HUBS[(vehicle.id * 7 + _kind_number()) % HUBS.size()])
+		wheel.set_meta("from", fposmod(vehicle.id * 2.3 + _turning.size() * 1.7, TAU))
 		wheel.position = Vector3(spot[1], spot[2], 0.0)
 		wheel.set_meta("radius", spot[2])
 		(_body if spot[0] == blocks else trailer).add_child(wheel)
@@ -313,18 +314,35 @@ func _wheels(blocks: Blocks, along: Array, radius: float) -> void:
 		_wheel_spots.append([blocks, x, radius])
 
 
-# A pair of wheels on an axle, centred on it, each with a hub and a dark mark on it, so it's plain they're turning.
-static func wheel_mesh(radius: float) -> Mesh:
-	return Blocks.keep("vehicle wheels %.3f" % radius, func():
+# A pair of wheels on an axle, centred on it. Hubs differ from one vehicle to the next: chrome with a ring of nuts, plain
+# white steel ones with holes round them, or dark alloys with spokes. Nothing's painted right across, so they don't all
+# flash the same line as they turn.
+const HUBS := ["chrome", "steel", "alloy"]
+const STEEL := Color("e9e2d2")
+const ALLOY := Color("5b5560")
+
+
+static func wheel_mesh(radius: float, hub: String) -> Mesh:
+	return Blocks.keep("vehicle wheels %.3f %s" % [radius, hub], func():
 		var blocks := Blocks.new()
 		var across := Basis(Vector3.RIGHT, PI / 2.0)
+		var color: Color = {"chrome": CHROME, "steel": STEEL, "alloy": ALLOY}[hub]
+		var marks: Color = {"chrome": CHROME.darkened(0.45), "steel": TYRE.lightened(0.05), "alloy": CHROME.darkened(0.1)}[hub]
+		var many: int = {"chrome": 5, "steel": 4, "alloy": 5}[hub]
+		var out_at: float = {"chrome": 0.28, "steel": 0.4, "alloy": 0.32}[hub]
 		for side in [[-0.43, -0.44], [0.29, 0.43]]:
 			blocks.tube(Vector3(0.0, 0.0, side[0]), 0.14, radius, radius, TYRE, 8, across)
-			blocks.tube(Vector3(0.0, 0.0, side[1]), 0.02, radius * 0.55, radius * 0.55, CHROME, 6, across)
+			blocks.tube(Vector3(0.0, 0.0, side[1]), 0.02, radius * 0.58, radius * 0.58, color, 8, across)
 			var face: float = side[1] - 0.005 if side[1] < 0.0 else side[1] + 0.025
-			blocks.box(Vector3(0.0, radius * 0.3, face), Vector3(radius * 0.22, radius * 0.5, 0.02), TYRE.lightened(0.1))
-			blocks.box(Vector3(0.0, -radius * 0.72, face), Vector3(radius * 0.3, radius * 0.16, 0.02), CHROME.darkened(0.25))
+			for i in many:
+				var round_it := Vector2.UP.rotated(TAU * i / many) * radius * out_at
+				var big: float = radius * (0.2 if hub == "alloy" else 0.13)
+				blocks.box(Vector3(round_it.x, round_it.y, face), Vector3(big, big if hub != "alloy" else radius * 0.3, 0.02), marks, Basis(Vector3.BACK, TAU * i / many))
 		return blocks.mesh())
+
+
+func _kind_number() -> int:
+	return LONG.keys().find(kind)
 
 
 # Turns the wheels by how far it's gone since last time, backwards when it backs up.
@@ -338,7 +356,7 @@ func _roll() -> void:
 			_rolled += (at - _was).dot(ahead / size) / size
 	_was = at
 	for wheel in _turning:
-		wheel.rotation.z = -_rolled / float(wheel.get_meta("radius"))
+		wheel.rotation.z = wheel.get_meta("from") - _rolled / float(wheel.get_meta("radius"))
 
 
 # Grille, bull bar and headlights.
