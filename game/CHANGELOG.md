@@ -3,7 +3,7 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
-## 0.4.1 (not out yet)
+## 0.4.1 (17 December 2026)
 
 - The game is called Tallowwood now. It has new sunset letters on the title screen, a string of lights that come on
   one by one while it loads, and a new icon: a gum tree against the sun going down. Your saves carry on as they were.
