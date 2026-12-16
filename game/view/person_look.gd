@@ -11,7 +11,9 @@ const LIMBS := Vector3(1.2, 1.0, 1.2) * SIZE
 const HEAD := Vector3.ONE * 1.35 * SIZE
 const HIP := Figure.HIP * SIZE
 # Tools are made as big as they are on the ground and at the bench. In someone's hands they're smaller, to suit them.
-const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 0.82, "hoe": 0.72, "tongs": 0.66}
+# Bright steel, so the tongs show over a dark hotplate.
+const TONGS := Color("e4ece9")
+const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 0.82, "hoe": 0.72, "tongs": 0.85}
 # From the hip to the knee to the ankle, where the boot turns.
 const THIGH := (Figure.HIP - Figure.KNEE) * SIZE
 const SHIN := (Figure.KNEE - Figure.ANKLE) * SIZE
@@ -155,12 +157,12 @@ static func held_rows(many: int, most: int) -> Array:
 # The handle goes up from 0, and it cuts towards z.
 static func _make_tool(what: String) -> Mesh:
 	var blocks := Blocks.new()
-	var long: float = {"hammer": 0.42, "saw": 0.16, "scythe": 1.0, "hoe": 0.92, "tongs": 0.5}.get(what, 0.8)
+	var long: float = {"hammer": 0.42, "saw": 0.16, "scythe": 1.0, "hoe": 0.92, "tongs": 0.9}.get(what, 0.8)
 	if what == "tongs":
-		# Two steel arms from a grip, a little apart at the ends.
-		blocks.box(Vector3(0.0, 0.06, 0.0), Vector3(0.07, 0.12, 0.07), Paint.SLATS)
+		# Two long shiny arms from a grip, a little apart at the ends, pale so they show against the hotplate.
+		blocks.box(Vector3(0.0, 0.07, 0.0), Vector3(0.08, 0.14, 0.08), Paint.SLATS)
 		for side in [-1.0, 1.0]:
-			blocks.box(Vector3(side * 0.025, long * 0.55, 0.0), Vector3(0.025, long * 0.9, 0.05), Paint.STEEL, Basis(Vector3.BACK, side * 0.05))
+			blocks.box(Vector3(side * 0.03, long * 0.55, 0.0), Vector3(0.035, long * 0.9, 0.06), TONGS, Basis(Vector3.BACK, side * 0.05))
 		return blocks.mesh(Blocks.person())
 	blocks.box(Vector3(0.0, long / 2.0, 0.0), Vector3(0.07, long, 0.07), Paint.SLATS)
 	match what:

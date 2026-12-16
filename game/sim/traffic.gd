@@ -85,6 +85,11 @@ const WALKS_TO_GRILL := 12.0
 const GRILLS_FOR := 30.0
 const WAITS_FOR_GRILL := 10.0
 const STANDS_OFF := 0.45
+# Nobody cooks in the night, from GRILLS_TO until GRILLS_FROM, or while it's raining.
+const GRILLS_FROM := 7.0
+const GRILLS_TO := 21.0
+# Where a cook tries to stand, in quarter turns from its front: the front, then either end, then the back.
+const GRILL_SIDES := [0, 1, 3, 2]
 # What they carry away from it, as Highway draws it: a plate of snags and bread.
 const GRILLED := "grilled"
 # Who's at a barbecue, holding it for themselves: on the way to it, or cooking.
@@ -107,7 +112,7 @@ const GIVES_UP := ["Can't wait all day, sorry.", "Too slow, mate. Next time.", "
 var vehicles: Array[Dictionary] = []
 # {id, at, facing, way, doing, item, many, from, wait, carries}, with the same id as their vehicle. doing is "in",
 # "shopping", "back" or "gone". is_stuck means there's no way back, so they go straight through. Someone cooking has grill,
-# the barbecue's id, while they're one of GRILL_DOINGS. Nobody else has it.
+# the barbecue's id, and grill_side, where they stand at it, while they're one of GRILL_DOINGS. Nobody else has them.
 var shoppers: Array[Dictionary] = []
 
 var _land: WeakRef
@@ -1204,6 +1209,10 @@ func has_moved(id: int) -> void:
 func _look_again(shopper: Dictionary) -> void:
 	var builds: Dictionary = _home().state.builds
 	var blocked := _home().in_the_way()
+	# Somewhere to cook that they can't get to any more, so they go and sit instead.
+	if shopper.doing in GRILL_DOINGS:
+		_leave_grill(shopper)
+		return
 	if shopper.doing == "in" and builds.has(shopper.from):
 		var way: Variant = Plot.way(Vector2i(shopper.at.floor()), Plot.beside(builds[shopper.from], blocked), blocked)
 		if way != null:
@@ -1278,15 +1287,20 @@ func packed() -> Dictionary:
 
 # The barbecue.
 
+# How likely someone in for a rest is to cook first, at this hour: none in the night.
 static func grill_chance(hour: float) -> float:
-	return GRILLS_AT_MEALS if is_meal_time(hour) else GRILLS_BETWEEN
+	var hour_of_day := fposmod(hour, 24.0)
+	if hour_of_day < GRILLS_FROM or hour_of_day >= GRILLS_TO:
+		return 0.0
+	return GRILLS_AT_MEALS if is_meal_time(hour_of_day) else GRILLS_BETWEEN
 
 
-# Where a cook stands: out from its front, facing it.
-static func grill_spot(build: Dictionary) -> Vector2:
-	var front := Vector2.UP.rotated(Plot.angle_of(build))
-	var deep: float = Things.BUILDS[build.what].foot.y if build.has("at") else Vector2(Plot.area(build).size).dot(front.abs())
-	return Plot.middle_of(build) + front * (deep / 2.0 + STANDS_OFF)
+# Where a cook stands: out from one of its sides, in quarter turns from the front, facing it.
+static func grill_spot(build: Dictionary, side := 0) -> Vector2:
+	var out := Vector2.UP.rotated(Plot.angle_of(build) + side * PI / 2.0)
+	var foot: Vector2 = Things.BUILDS[build.what].foot
+	var deep := foot.y if side % 2 == 0 else foot.x
+	return Plot.middle_of(build) + out * (deep / 2.0 + STANDS_OFF)
 
 
 # Whoever's holding this barbecue, or {}.
@@ -1305,56 +1319,67 @@ func _grills_near(at: Vector2) -> Array:
 	return out
 
 
-# The way to stand at its front, or null.
-func _way_to_grill(shopper: Dictionary, id: int) -> Variant:
-	var cell := Vector2i(grill_spot(_home().state.builds[id]).floor())
-	return Plot.way(Vector2i(shopper.at.floor()), {cell: true}, _home().in_the_way())
+# The way to stand at it, its front first, then the other sides: {way, side}, or {} if there's no way to any.
+func _way_to_grill(shopper: Dictionary, id: int) -> Dictionary:
+	var build: Dictionary = _home().state.builds[id]
+	for side in GRILL_SIDES:
+		var cell := Vector2i(grill_spot(build, side).floor())
+		var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {cell: true}, _home().in_the_way())
+		if way != null:
+			return {"way": way, "side": side}
+	return {}
+
+
+# Whether it's a time anyone would cook: in the day, and not in the rain.
+func _is_grilling_weather() -> bool:
+	var state := _home().state
+	return grill_chance(state.hour) > 0.0 and Weather.now(state, state.hour).strength <= 0.0
 
 
 # Someone just in for a rest may cook first: on a free barbecue they can get to, or waiting by one in use. Whether they're off
 # to one.
 func _think_about_grilling(shopper: Dictionary) -> bool:
 	var near := _grills_near(shopper.at)
-	if near.is_empty():
+	if near.is_empty() or not _is_grilling_weather():
 		return false
 	if _luck.randf() >= (grill_odds if grill_odds >= 0.0 else grill_chance(_home().state.hour)):
 		return false
 	for id in near:
 		if _cook_at(id).is_empty() and _go_to_grill(shopper, id):
 			return true
-	# All in use, so they wait by the nearest they can get to, a step short of where the cook stands.
+	# All in use, so they wait by the nearest they can get to, a step short of where they'd stand.
 	for id in near:
-		var way: Variant = _way_to_grill(shopper, id)
-		if way != null:
-			way.pop_back()
-			shopper.merge({"way": way, "doing": "to_grill_wait", "grill": id, "patience": WAITS_FOR_GRILL}, true)
+		var to := _way_to_grill(shopper, id)
+		if not to.is_empty():
+			to.way.pop_back()
+			shopper.merge({"way": to.way, "doing": "to_grill_wait", "grill": id, "patience": WAITS_FOR_GRILL}, true)
 			return true
 	return false
 
 
 func _go_to_grill(shopper: Dictionary, id: int) -> bool:
-	var way: Variant = _way_to_grill(shopper, id)
-	if way == null:
+	var to := _way_to_grill(shopper, id)
+	if to.is_empty():
 		return false
-	shopper.merge({"way": way, "doing": "to_grill", "grill": id}, true)
+	shopper.merge({"way": to.way, "doing": "to_grill", "grill": id, "grill_side": to.side}, true)
 	return true
 
 
-# At its front, so they start cooking, facing it.
+# There, so they start cooking, facing it.
 func _start_grilling(shopper: Dictionary) -> void:
 	var build: Dictionary = _home().state.builds[shopper.grill]
-	shopper.at = grill_spot(build)
+	shopper.at = grill_spot(build, shopper.get("grill_side", 0))
 	shopper.facing = (Plot.middle_of(build) - shopper.at).angle()
 	shopper.doing = "grilling"
 	shopper.wait = GRILLS_FOR
 
 
-# Cooked, so off to the best free seat with it, or to eat it by the car.
+# Cooked, so off to sit with it: a good seat outside first, then the best free seat anywhere, or else by the car.
 func _done_grilling(shopper: Dictionary) -> void:
-	shopper.erase("grill")
+	_forget_grill(shopper)
 	shopper.carries = GRILLED
 	shopper.eats = true
-	if not _find_any_seat(shopper):
+	if not _find_seat(shopper) and not _find_any_seat(shopper):
 		_eat_by_car(shopper)
 
 
@@ -1377,10 +1402,14 @@ func _check_grill(shopper: Dictionary) -> void:
 		_leave_grill(shopper)
 
 
+func _forget_grill(shopper: Dictionary) -> void:
+	for field in ["grill", "grill_side", "patience"]:
+		shopper.erase(field)
+
+
 # Off to sit instead, with nothing to eat, or back to the car if there's nowhere.
 func _leave_grill(shopper: Dictionary) -> void:
-	shopper.erase("grill")
-	shopper.erase("patience")
+	_forget_grill(shopper)
 	shopper.wait = 0.0
 	shopper.doing = "up"
 	if not _find_seat(shopper):

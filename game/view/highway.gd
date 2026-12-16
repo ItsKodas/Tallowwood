@@ -244,6 +244,7 @@ func _stranger(id: int) -> Person:
 		look = Chats.CAST[Chats.CREW[id % Rescue.CREW]]
 	var out := Person.new()
 	out.wear(look)
+	out.eats = true
 	add_child(out)
 	return out
 
