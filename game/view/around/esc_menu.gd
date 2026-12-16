@@ -8,7 +8,7 @@ signal closed
 signal left
 
 const WIDTH := 400.0
-const KEY_WORDS := 270.0
+const KEY_WORDS := 340.0
 const KEYS := [
 	["WASD", "Jog. Hold Shift to walk"], ["Mouse", "Use what's in your hand. Hold to keep going"], ["Space", "Use it on what's ahead of you"], ["1-9", "Pick from the hotbar, or use the wheel"],
 	["B", "Build, with your hammer"], ["X", "Take things down, or stop"], ["E", "See your character and backpack, close what's open, or sit on a bench beside you. I always shows your character and backpack"], ["C", "Craft, by hand or at a workbench beside you"], ["R", "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Shift puts them off the grid"], ["Click", "Open storage, or pick up a pile"], ["Middle click", "Hold it to pick an expression, and try a chat"], ["Right click", "Put what's in your hand in storage, or on the ground. Move things with your hammer"],

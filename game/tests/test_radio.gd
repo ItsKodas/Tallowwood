@@ -33,10 +33,61 @@ func test_dial(t):
 	t.eq(RadioDial.STATIONS.map(func(one): return one.key), RadioDial.KEYS, "")
 	t.eq(RadioDial.KEYS.size(), 11, "")
 	t.eq(RadioDial.name_of("sunshine"), "104.9 Sunshine FM", "")
-	t.eq(RadioDial.fields({}), {"is_on": false, "station": "triplej", "volume": 6}, "")
+	t.eq(RadioDial.fields({}), {"is_on": false, "station": "triplej", "volume": 6, "track": ""}, "")
 	var odd := RadioDial.fields({"station": "nope", "volume": 99})
 	t.eq([odd.station, odd.volume], ["triplej", 10], "")
-	t.eq(RadioDial.fields({"is_on": 1, "station": 4, "volume": -3}), {"is_on": false, "station": "triplej", "volume": 0}, "")
+	t.eq(RadioDial.fields({"is_on": 1, "station": 4, "volume": -3, "track": 2}), {"is_on": false, "station": "triplej", "volume": 0, "track": ""}, "")
+	t.eq([RadioDial.fields({"track": "nope"}).track, RadioDial.fields({"track": "dusk"}).track], ["", "dusk"], "")
+
+
+# Every song the music has, by name, in a fixed order, each with a name a player can read.
+func test_songs(t):
+	var songs := RadioDial.songs()
+	var keys := Music.SONGS.keys()
+	keys.sort()
+	var sorted := songs.duplicate()
+	sorted.sort()
+	t.eq(sorted, keys, "all of them")
+	t.eq(songs, RadioDial.songs(), "the same order every time")
+	var names := songs.map(func(key: String) -> String: return RadioDial.song_name(key))
+	var by_name := names.duplicate()
+	by_name.sort()
+	t.eq(names, by_name, "in the order of their names")
+	t.eq([RadioDial.song_name(Music.DUSK), RadioDial.song_name("2am-truck-stop"), RadioDial.song_name("nope")], ["Dusk rush", "2am truck stop", ""], "")
+
+
+func skip(id: int, track: Variant, who := SAM, station := "game") -> String:
+	return land.request(who, "tune", {"id": id, "is_on": true, "station": station, "volume": 3, "track": track})
+
+
+# The song picked on Game music belongs to the radio: the host checks it and tells everyone, with who picked it.
+func test_picking_a_song(t):
+	begin()
+	var id: int = put()
+	t.eq(land.state.builds[id].get("track"), "", "a new radio plays in step with the music")
+	t.eq(skip(id, "night", JO), "", "")
+	var radio: Dictionary = land.state.builds[id]
+	t.eq([radio.station, radio.track, radio.tuned_by], ["game", "night", JO], "")
+	t.eq(skip(id, "nope"), Homestead.NONSENSE, "not a song")
+	t.eq(skip(id, 3), Homestead.NONSENSE, "")
+	t.eq(land.state.builds[id].track, "night", "and nothing changed")
+	t.eq(tune(id, SAM, true, "game", 5), "", "a press without a song")
+	t.eq([land.state.builds[id].track, land.state.builds[id].volume], ["night", 5], "keeps the one it has")
+	t.eq(skip(id, ""), "", "")
+	t.eq(land.state.builds[id].track, "", "back in step with the music")
+	skip(id, "day")
+	t.eq(skip(id, "day", SAM, "jazz"), "", "")
+	t.eq([land.state.builds[id].station, land.state.builds[id].track], ["jazz", ""], "tuning away lets go of the song")
+	land.stand(JO, Vector2(2.5, 2.5))
+	t.eq(skip(id, "dusk", JO), Homestead.TOO_FAR, "")
+	# An old save's radio has no song, and plays in step.
+	var old := {"what": "wireless", "cell": HERE + Vector2i(2, 0), "turn": 0, "left": 0, "is_on": true, "station": "game", "volume": 6}
+	land.state.builds[50] = old
+	var loaded := Homestead.new(bytes_to_var(var_to_bytes(land.state)), {})
+	t.eq(loaded.state.builds[50].get("track"), "", "")
+	skip(id, "night")
+	var theirs := Homestead.new(bytes_to_var(var_to_bytes(land.state)), {})
+	t.eq(theirs.state.builds[id].track, "night", "someone joining hears the song it's on")
 
 
 func test_tune(t):

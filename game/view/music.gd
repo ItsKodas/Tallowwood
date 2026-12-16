@@ -300,6 +300,12 @@ func _apply() -> void:
 
 
 func _stream(name: String) -> AudioStream:
+	return song_stream(name)
+
+
+# The song's sound, set to loop from its loop point, or not at all for one with a rest. The same one each time it's asked
+# for, wherever it plays.
+static func song_stream(name: String) -> AudioStream:
 	var stream: AudioStreamOggVorbis = load(SONGS[name].file)
 	stream.loop = SONGS[name].has("loop_offset")
 	stream.loop_offset = SONGS[name].get("loop_offset", 0.0)

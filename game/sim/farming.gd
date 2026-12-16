@@ -45,7 +45,8 @@ static func why_not_till(state: Dictionary, cell: Vector2i) -> String:
 		return Homestead.CLEAR_IT
 	if state.floors.has(cell):
 		return NO_HOE_HERE
-	if state.builds.values().any(func(build): return cell in Plot.cells_of(build)):
+	# A radio on a window ledge only hangs over the ground.
+	if state.builds.values().any(func(build): return not Tops.rides(build) and cell in Plot.cells_of(build)):
 		return Homestead.NOT_CLEAR
 	return Homestead.PLANNED if state.plans.has(Edges.of_cell(cell)) or Carpentry.is_wanted_in(state, {"what": "pile", "cell": cell, "turn": 0}) else ""
 

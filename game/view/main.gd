@@ -137,7 +137,6 @@ func _ready() -> void:
 	_night.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var music := Music.new()
 	_radios = Radios.new(music, RadioVolume.new())
-	_radios.on_screen = screen.on_screen
 	_music_button = MusicButton.new(music, _sounds, _radios.volume, ui)
 	around = Around.new(self, music, _sounds, _radios.volume)
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
@@ -642,7 +641,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == "help_wanted":
 		toggle_phone(PhonePanel.BUSINESS)
 	elif build.what == "wireless":
-		_open(RadioPanel.new(id, _radios.status_of))
+		_open(RadioPanel.new(id, _radios.status_of, _radios.song_of))
 	else:
 		ask_to_sleep(id)
 
