@@ -141,7 +141,7 @@ func test_bench_squares_are_greyed_away_from_a_bench(t):
 	started = await _start(tree, [{"item": "wood", "count": 12}, {"item": "stone", "count": 4}], BESIDE)
 	panel = await _open(tree, started[1])
 	for item in Things.RECIPES:
-		t.eq(panel.squares[item].is_greyed, item == "wood", "%s beside it, and there aren't any planks for wood" % item)
+		t.eq(panel.squares[item].is_greyed, item in ["wood", Things.WATERING_CAN], "%s beside it, and there aren't any planks for wood or a can" % item)
 	await _end(tree, started[1], started[2])
 
 
@@ -459,7 +459,9 @@ func test_a_window_resized_while_its_open(t):
 func test_more_recipes_still_fit(t):
 	var was: Dictionary = CraftPanel.recipes
 	var more := {}
-	for item in ["axe", "pickaxe", "scythe", "glass", "loaves", "wraps", "radishes", "lettuces"]:
+	# Up to 14 in all, two rows of seven at the smallest window.
+	t.ok(Things.RECIPES.size() <= 14, "the real recipes alone fit two rows")
+	for item in ["axe", "pickaxe", "scythe", "glass", "loaves", "wraps", "radishes", "lettuces"].slice(0, maxi(0, 14 - Things.RECIPES.size())):
 		more[item] = {"takes": {"wood": 1, "stone": 1}, "gives": 1, "seconds": 1.0}
 	CraftPanel.recipes = Things.RECIPES.merged(more)
 	var tree: SceneTree = Engine.get_main_loop()
@@ -481,7 +483,8 @@ func test_more_recipes_still_fit(t):
 	panel.refresh()
 	await _frames(tree, 4)
 	_all_inside(t, panel)
-	t.ok(panel.squares.lettuces.get_global_rect().position.y < panel.squares.sticks.get_global_rect().end.y + panel.squares.sticks.size.y, "still two rows")
+	var last: String = more.keys().back() if not more.is_empty() else Things.RECIPES.keys().back()
+	t.ok((panel.squares[last] as Control).get_global_rect().position.y < panel.squares.sticks.get_global_rect().end.y + panel.squares.sticks.size.y, "still two rows")
 	main.close_panel()
 	CraftPanel.recipes = was
 	await _end(tree, started[1], started[2])

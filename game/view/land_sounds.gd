@@ -11,7 +11,7 @@ const BRUSHES := ["bush", "sapling"]
 const MOWN := ["grass", "weeds", "flowers"]
 const BROKEN := ["rock", "boulder"]
 # What's heard while each of these is made, and how many seconds apart.
-const MAKING := {"planks": ["saw", 0.62], "bricks": ["chisel", 0.48], "wood": ["mallet", 0.55], "hoe": ["mallet", 0.55], "sticks": ["break_stick", 0.8], "gravel": ["crush", 0.62]}
+const MAKING := {"planks": ["saw", 0.62], "bricks": ["chisel", 0.48], "wood": ["mallet", 0.55], "hoe": ["mallet", 0.55], "watering_can": ["mallet", 0.55], "sticks": ["break_stick", 0.8], "gravel": ["crush", 0.62]}
 # After this many of those in a row they're quieter, and further apart.
 const LOUD_STROKES := 5
 const QUIET_STROKE := 0.4
@@ -41,6 +41,13 @@ const CALLS_FROM := Vector2(9.0, 18.0)
 # How loud rain and wind are, and how much of it comes through a roof.
 const WEATHER_LOUD := 0.5
 const UNDER_A_ROOF := 0.4
+# Water out of a can, or into one: a moment of the light rain, higher, as there's no sound of its own. A row goes on a little
+# longer for each tile.
+const SPLASH := "rain_light"
+const SPLASH_SECONDS := 0.5
+const SPLASH_EACH := 0.08
+const SPLASH_LOUD := 0.9
+const SPLASH_HIGH := 1.5
 
 var _sounds: Sounds
 var _folks: Folks
@@ -55,6 +62,8 @@ var _doing := {}
 var _asleep := {}
 var _tooted := {}
 var _now := 0.0
+# The water being heard now: {at, until}, or {}.
+var _splash := {}
 
 
 func _init(sounds: Sounds, folks: Folks, highway: Highway, houses: Houses, builds: Builds) -> void:
@@ -70,7 +79,7 @@ func _init(sounds: Sounds, folks: Folks, highway: Highway, houses: Houses, build
 
 
 func clear() -> void:
-	for list in [_steps, _until_stroke, _strokes, _doing, _asleep, _tooted]:
+	for list in [_steps, _until_stroke, _strokes, _doing, _asleep, _tooted, _splash]:
 		list.clear()
 
 
@@ -86,8 +95,33 @@ static func hit(what: String, is_last: bool) -> String:
 	return "brush" if what in BRUSHES else "scythe" if what in MOWN else "chop"
 
 
+# Where water's heard for this news, and for how long: {at, seconds}, or {} if it's not about water.
+static func splash_of(state: Dictionary, news: Dictionary) -> Dictionary:
+	match news.do:
+		"tended":
+			if news.does == "water":
+				return {"at": _middle(news.cell), "seconds": SPLASH_SECONDS}
+		"watered":
+			var cells: Array = news.cells
+			if not cells.is_empty():
+				var middle := Vector2.ZERO
+				for cell: Vector2i in cells:
+					middle += _middle(cell)
+				return {"at": middle / cells.size(), "seconds": SPLASH_SECONDS + SPLASH_EACH * cells.size()}
+		"poured":
+			if state.builds.has(news.id):
+				return {"at": Plot.middle_of(state.builds[news.id]), "seconds": SPLASH_SECONDS}
+	return {}
+
+
 func hear(news: Dictionary) -> void:
 	var state := Session.state
+	var splash := splash_of(state, news)
+	if not splash.is_empty():
+		var at: Vector2 = splash.at
+		var seconds: float = splash.seconds
+		_splash = {"at": at, "until": _now + seconds}
+		return
 	match news.do:
 		"hit":
 			if news.is_first:
@@ -184,6 +218,12 @@ func step(seconds: float, hour: float, weather: WeatherView, shut: float) -> voi
 	if fire != null:
 		_sounds.keep("fire", "fire", _sounds.loudness(fire), 1.0, fire)
 	_hear_water(seconds, hour, weather.wet)
+	if not _splash.is_empty():
+		var at: Vector2 = _splash.at
+		if _now < _splash.until:
+			_sounds.keep("splash", SPLASH, _sounds.loudness(at) * SPLASH_LOUD, SPLASH_HIGH, at)
+		else:
+			_splash = {}
 	var grill: Variant = null
 	for id in Builds.cooked_on(Session.state, _highway.grilling()):
 		var at := Plot.middle_of(Session.state.builds[id])

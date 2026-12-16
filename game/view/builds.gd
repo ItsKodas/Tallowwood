@@ -139,8 +139,10 @@ func change(id: int) -> void:
 	if before.is_empty() or before.left != build.left:
 		_show_progress(one)
 		one.pop = POP_SECONDS
-	if before.is_empty() or before.get("slots") != build.get("slots"):
-		one.inside.mesh = BuildLook.contents(build.what, build.slots) if build.has("slots") else null
+	# What's in it: goods, or a tank's water up its level strip.
+	if before.is_empty() or before.get("slots") != build.get("slots") or before.get("water") != build.get("water"):
+		var water: int = build.get("water", 0)
+		one.inside.mesh = BuildLook.contents(build.what, build.slots) if build.has("slots") else BuildLook.tank_level(water) if build.what == "tank" else null
 
 
 # Every drawn build the line from the camera meets, as [id, how far], for those standing within near of where the line

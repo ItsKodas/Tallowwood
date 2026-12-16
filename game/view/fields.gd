@@ -4,8 +4,9 @@ extends Node3D
 # The soil that's been dug, and what's growing in it. In square pieces, so planting one tile only remakes the piece it's in.
 # The ground paints the dug earth itself, between the rows and in a ragged rim around them. See ground.gdshader.
 
-# All the soil, whenever any of it changes, for the ground to paint.
-signal dug(soil: Dictionary)
+# All the soil, whenever any of it changes, for the ground to paint. looks is {cell: WET or DRY}, and a tile that isn't in it
+# looks as it always has.
+signal dug(soil: Dictionary, looks: Dictionary)
 
 const PIECE := 10
 # A few ways each tile can be dug, so a big bed isn't the same tile over and over.
@@ -20,6 +21,21 @@ const ROW_HIGH := 0.075
 const SOIL := GoodsLook.SOIL
 const LEAF := Color("5f9a45")
 const PALE := Color("8fbf5a")
+# How a tile of soil looks today: watered or rained on, or with a growing crop that wants water. Anything else is as it always is.
+const WET := 1
+const DRY := 2
+# Wet earth is darker and a little richer. Dry earth is paler and dustier.
+const WET_DARKER := 0.26
+const DRY_PALER := 0.16
+const DUST := Color("cdbb98")
+# A wilted plant is shorter and leans over, and its green goes the colour of straw.
+const WILT_SHORTER := 0.62
+const WILT_LEAN := 0.6
+const STRAW := Color("b5a04a")
+const WILT_YELLOWER := 0.5
+# What's left of a dead one.
+const DEAD := Color("6e5536")
+const DEAD_PALE := Color("8c7048")
 # Where each plant stands in its tile.
 const PLACES := {
 	"radishes": [Vector2(-0.27, -0.25), Vector2(0.25, -0.25), Vector2(-0.25, 0.25), Vector2(0.27, 0.25)],
@@ -32,20 +48,24 @@ const PLACES := {
 
 var _soil := {}
 var _day := 0
+# The land, for whether each tile is watered, and whether it has rained today. With no land, every tile is as it always is.
+var _state := {}
+var _has_rained := false
 var _pieces := {}
 var _changed := {}
 
 
-func show_all(soil: Dictionary, day: int) -> void:
+func show_all(soil: Dictionary, day: int, state := {}) -> void:
 	for piece in _pieces.values():
 		piece.queue_free()
 	_pieces.clear()
 	_changed.clear()
 	_soil = soil
 	_day = day
+	_state = state
 	for cell in soil:
 		_changed[_piece_of(cell)] = true
-	dug.emit(soil)
+	dug.emit(soil, looks_now())
 
 
 # Its neighbours too, as their rows run into it or stop short of it.
@@ -55,55 +75,88 @@ func change(cell: Vector2i) -> void:
 		_changed[_piece_of(cell + side)] = true
 
 
-# Everything grows overnight.
-func step(day: int) -> void:
-	if day != _day:
+# Everything grows overnight, and the rain wets all the soil that isn't under a roof, so either one remakes every piece. A
+# state given here is kept, as one given to show_all is.
+func step(day: int, has_rained := false, state := {}) -> void:
+	if not state.is_empty():
+		_state = state
+	if day != _day or has_rained != _has_rained:
 		_day = day
+		_has_rained = has_rained
 		for cell in _soil:
 			_changed[_piece_of(cell)] = true
-	if not _changed.is_empty():
-		dug.emit(_soil)
+	if _changed.is_empty():
+		return
+	var looks := looks_now()
+	dug.emit(_soil, looks)
 	for piece in _changed:
 		if _pieces.has(piece):
 			_pieces[piece].queue_free()
 			_pieces.erase(piece)
 		var alike := {}
+		var all := []
 		for cell in Plot.cells(Rect2i(piece * PIECE, Vector2i.ONE * PIECE)):
 			if _soil.has(cell):
 				var one: Dictionary = _soil[cell]
-				alike.get_or_add([one.what, Garden.stage(one, day) if Garden.is_planted(one) else 0], []).append(cell)
+				alike.get_or_add(_plant_key(one, day), []).append(cell)
+				all.append(cell)
 		if not alike.is_empty():
-			_pieces[piece] = _make(alike, Plot.cells(Rect2i(piece * PIECE, Vector2i.ONE * PIECE)).filter(func(cell): return _soil.has(cell)), _soil)
+			_pieces[piece] = _make(alike, all, _soil, looks)
 			add_child(_pieces[piece])
 	_changed.clear()
+
+
+# How each tile of soil looks today, as dug tells it.
+func looks_now() -> Dictionary:
+	var out := {}
+	if _state.is_empty():
+		return out
+	for cell: Vector2i in _soil:
+		if Water.looks_watered(_state, cell):
+			out[cell] = WET
+		elif Water.needs_water(_state, cell):
+			out[cell] = DRY
+	return out
+
+
+# Which plant a tile has on it: [what, stage, how it's doing], where how it's doing is "", "wilted" or "dead".
+static func _plant_key(soil: Dictionary, day: int) -> Array:
+	if not Garden.is_planted(soil):
+		return [soil.what, 0, ""]
+	if Garden.is_dead(soil):
+		return [soil.what, 0, "dead"]
+	var stage := Garden.stage(soil, day)
+	return [soil.what, stage, "wilted" if Garden.is_growing(soil, day) and Garden.is_wilted(soil) else ""]
 
 
 static func _piece_of(cell: Vector2i) -> Vector2i:
 	return Vector2i((Vector2(cell) / PIECE).floor())
 
 
-# The soil, with the plants on top.
-static func _make(alike: Dictionary, all: Array, soil: Dictionary) -> Node3D:
+# The soil, with the plants on top. wet is {cell: WET or DRY}, as from looks_now.
+static func _make(alike: Dictionary, all: Array, soil: Dictionary, wet := {}) -> Node3D:
 	var out := Node3D.new()
 	var looks := {}
 	for cell in all:
-		looks.get_or_add(look_of(cell, soil), []).append(cell)
+		looks.get_or_add([look_of(cell, soil), wet.get(cell, 0)], []).append(cell)
 	out.add_child(_baked(looks))
 	for key in alike:
-		if key[0] != "":
-			out.add_child(_many(mesh(key[0], key[1]), alike[key]))
+		if key[0] == "":
+			continue
+		var one: Mesh = dead_mesh(key[0]) if key[2] == "dead" else mesh(key[0], key[1], key[2] == "wilted")
+		out.add_child(_many(one, alike[key]))
 	return out
 
 
-# All the soil in a piece as one mesh, so it's one thing to draw however many ways it's dug. looks is {look: cells}.
+# All the soil in a piece as one mesh, so it's one thing to draw however many ways it's dug. looks is {[look, wet]: cells}.
 static func _baked(looks: Dictionary) -> MeshInstance3D:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array()
 	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array()
 	arrays[Mesh.ARRAY_COLOR] = PackedColorArray()
-	for look in looks:
-		var one := (ground(look) as ArrayMesh).surface_get_arrays(0)
+	for look: Array in looks:
+		var one := (ground(look[0], look[1]) as ArrayMesh).surface_get_arrays(0)
 		for cell in looks[look]:
 			arrays[Mesh.ARRAY_VERTEX].append_array(Transform3D(Basis.IDENTITY, Vector3(cell.x + 0.5, 0.0, cell.y + 0.5)) * one[Mesh.ARRAY_VERTEX])
 			arrays[Mesh.ARRAY_NORMAL].append_array(one[Mesh.ARRAY_NORMAL])
@@ -137,9 +190,35 @@ static func look_of(cell: Vector2i, soil: Dictionary) -> int:
 
 
 # The rows on a tile of soil. They run along the road, so tiles side by side make one long one. Where the soil stops, the
-# rows stop short, raggedly, with clods pushed out past them.
-static func ground(look := 0) -> Mesh:
-	return Blocks.keep("soil %d" % look, _dig.bind(look))
+# rows stop short, raggedly, with clods pushed out past them. wet is WET or DRY for darker or paler earth, or 0 for as it is.
+static func ground(look := 0, wet := 0) -> Mesh:
+	if wet == 0:
+		return Blocks.keep("soil %d" % look, _dig.bind(look))
+	return Blocks.keep("soil %d %d" % [look, wet], _wet.bind(look, wet))
+
+
+# The same rows in wet or dry earth.
+static func _wet(look: int, wet: int) -> Mesh:
+	var arrays := (ground(look) as ArrayMesh).surface_get_arrays(0)
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	for i in colors.size():
+		colors[i] = wet_color(colors[i], wet)
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	out.surface_set_material(0, Blocks.matte())
+	return out
+
+
+static func wet_color(color: Color, wet: int) -> Color:
+	if wet == WET:
+		# A little richer too, as ground.gdshader does it.
+		var darker := color.darkened(WET_DARKER)
+		var grey := darker.r * 0.299 + darker.g * 0.587 + darker.b * 0.114
+		return Color(grey, grey, grey, darker.a).lerp(darker, 1.12).clamp()
+	if wet == DRY:
+		return color.lerp(DUST, DRY_PALER * 2.0).lightened(DRY_PALER * 0.5)
+	return color
 
 
 static func _dig(look: int) -> Mesh:
@@ -205,8 +284,10 @@ static func _row(blocks: Blocks, from: float, to: float, z: float, high: float, 
 		blocks.face([Vector3(end[0], 0.0, foot[0]), Vector3(end[0], 0.0, foot[1]), Vector3(end[0], high, top[1]), Vector3(end[0], high, top[0])], end[1], color)
 
 
-# What's growing in one tile.
-static func mesh(what: String, stage: int) -> Mesh:
+# What's growing in one tile. A wilted one is shorter, leans over and is going yellow.
+static func mesh(what: String, stage: int, wilted := false) -> Mesh:
+	if wilted:
+		return Blocks.keep("field %s %d wilted" % [what, stage], _wilt.bind(what, stage))
 	return Blocks.keep("field %s %d" % [what, stage], _grow.bind(what, stage))
 
 
@@ -215,6 +296,58 @@ static func _grow(what: String, stage: int) -> Mesh:
 	for i in PLACES[what].size():
 		var at: Vector2 = PLACES[what][i]
 		_plant(blocks, what, stage, Vector3(at.x, 0.07, at.y), i)
+	return blocks.mesh(Blocks.vivid())
+
+
+# Each plant is made as it would be, then squashed down and leant over from its foot, each a different way.
+static func _wilt(what: String, stage: int) -> Mesh:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	for i in PLACES[what].size():
+		var at: Vector2 = PLACES[what][i]
+		var foot := Vector3(at.x, 0.07, at.y)
+		var blocks := Blocks.new()
+		_plant(blocks, what, stage, foot, i)
+		var one := blocks.mesh().surface_get_arrays(0)
+		var away := Vector3.RIGHT.rotated(Vector3.UP, 0.6 + i * 2.1)
+		# Leant over by pushing each bit sideways the higher up it is, so nothing wide rises up as it would if it was tipped.
+		var bend := Basis(Vector3.RIGHT, Vector3(away.x * WILT_LEAN, 1.0, away.z * WILT_LEAN), Vector3.BACK) * Basis.from_scale(Vector3(1.0, WILT_SHORTER, 1.0))
+		var bend_normal := bend.inverse().transposed()
+		for point: Vector3 in one[Mesh.ARRAY_VERTEX]:
+			# Never down into the soil.
+			var moved := foot + bend * (point - foot)
+			points.append(Vector3(moved.x, maxf(moved.y, 0.0), moved.z))
+		for normal: Vector3 in one[Mesh.ARRAY_NORMAL]:
+			normals.append((bend_normal * normal).normalized())
+		for color: Color in one[Mesh.ARRAY_COLOR]:
+			# Only the green goes yellow. Stakes and stalks stay as they are.
+			colors.append(color.lerp(STRAW, WILT_YELLOWER) if color.g > color.r and color.g > color.b else color)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	out.surface_set_material(0, Blocks.vivid())
+	return out
+
+
+# A crop that's died: brown stalks lying flat where each plant was.
+static func dead_mesh(what: String) -> Mesh:
+	return Blocks.keep("field %s dead" % what, _wither.bind(what))
+
+
+static func _wither(what: String) -> Mesh:
+	var blocks := Blocks.new()
+	for i in PLACES[what].size():
+		var at: Vector2 = PLACES[what][i]
+		var foot := Vector3(at.x, 0.07, at.y)
+		blocks.lump(foot + Vector3.UP * 0.015, Vector3(0.12, 0.04, 0.11), DEAD, 5)
+		for leaf in 3:
+			var turn := Basis(Vector3.UP, leaf * TAU / 3.0 + i * 1.3) * Basis(Vector3.RIGHT, 1.32)
+			blocks.box(foot + turn * Vector3(0.0, 0.09, 0.0) + Vector3.UP * 0.02, Vector3(0.05, 0.17, 0.025), DEAD if leaf > 0 else DEAD_PALE, turn)
 	return blocks.mesh(Blocks.vivid())
 
 

@@ -71,6 +71,11 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			var long := minf(across.y, 0.9)
 			blocks.box(foot + Vector3.UP * long / 2.0, Vector3(0.06, long, 0.06), Paint.SLATS)
 			blocks.box(foot + Vector3(0.0, long - 0.04, -0.1), Vector3(0.24, 0.07, 0.2), Paint.STEEL)
+		Things.WATERING_CAN:
+			# One, with its spout out along x so it looks like a can from up there. As big as fits but no bigger than itself.
+			var fits := minf(minf(across.x / CAN_SIZE.z, across.y / CAN_SIZE.y), across.z / CAN_SIZE.x)
+			var by := minf(fits * 0.92, 1.0)
+			watering_can(blocks, space.position + Vector3(across.x * 0.5 - CAN_MIDDLE * by, 0.0, across.z * 0.5), by, Basis(Vector3.UP, PI / 2.0))
 		_:
 			var each := pow(across.x * across.y * across.z / FULL, 1.0 / 3.0)
 			var wide := maxi(roundi(across.x / each), 1)
@@ -120,6 +125,38 @@ static func radio(blocks: Blocks, foot: Vector3, by := 1.0, is_folded := false, 
 		var lean := turn * Basis(Vector3.BACK, -0.35)
 		blocks.tube(foot + turn * (Vector3(0.2, 0.43, 0.08) * by), 0.22 * by, 0.02 * by, 0.014 * by, Paint.STEEL, 5, lean)
 		blocks.box(foot + turn * (Vector3(0.2, 0.43, 0.08) * by) + lean * (Vector3.UP * 0.225 * by), Vector3.ONE * 0.035 * by, Paint.STEEL, lean)
+
+
+# A galvanised watering can: a round body with rolled bands, a handle over the top and a long spout out the front, towards z,
+# with a rose on the end. Its feet are at foot and it's by times as big. CAN_SIZE is how big it is at full size, CAN_MIDDLE how
+# far forward its middle is from its feet, and CAN_GRIP where a hand holds it.
+const CAN_SIZE := Vector3(0.26, 0.38, 0.52)
+const CAN_MIDDLE := 0.13
+const CAN_GRIP := Vector3(0.0, 0.36, -0.035)
+const WATER := Color("5f9fe0")
+
+
+static func watering_can(blocks: Blocks, foot: Vector3, by := 1.0, turn := Basis.IDENTITY) -> void:
+	var put := func(middle: Vector3, size: Vector3, color: Color) -> void:
+		blocks.box(foot + turn * (middle * by), size * by, color, turn)
+	var round_it := func(bottom: Vector3, high: float, radius: float, top: float, color: Color, lean := Basis.IDENTITY) -> void:
+		blocks.tube(foot + turn * (bottom * by), high * by, radius * by, top * by, color, 8, turn * lean)
+	var dark := Paint.STEEL.darkened(0.22)
+	round_it.call(Vector3.ZERO, 0.26, 0.12, 0.11, Paint.STEEL)
+	# Bands round the bottom and the top, and the water showing through the hole in the top.
+	round_it.call(Vector3.ZERO, 0.03, 0.125, 0.125, dark)
+	round_it.call(Vector3(0.0, 0.235, 0.0), 0.03, 0.116, 0.116, dark)
+	round_it.call(Vector3(0.0, 0.26, 0.0), 0.02, 0.11, 0.07, Paint.STEEL.lightened(0.12))
+	round_it.call(Vector3(0.0, 0.275, 0.0), 0.007, 0.05, 0.05, WATER.darkened(0.3))
+	# The handle, from the back up and over to the top.
+	put.call(Vector3(0.0, 0.31, -0.105), Vector3(0.03, 0.12, 0.03), dark)
+	put.call(Vector3(0.0, 0.36, -0.035), Vector3(0.03, 0.03, 0.17), dark)
+	put.call(Vector3(0.0, 0.31, 0.04), Vector3(0.03, 0.09, 0.03), dark)
+	# The spout, from low on the front, and the rose on the end of it.
+	var lean := Basis(Vector3.RIGHT, 0.9)
+	var spout := Vector3(0.0, 0.05, 0.1)
+	round_it.call(spout, 0.3, 0.024, 0.016, Paint.STEEL, lean)
+	round_it.call(spout + lean * Vector3(0.0, 0.29, 0.0), 0.05, 0.018, 0.045, dark, lean)
 
 
 # A service bell: a brass dome with a button on top, on a dark wooden base. Bigger than life so it reads, but still small.

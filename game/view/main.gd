@@ -15,6 +15,8 @@ const DAWN_SECONDS := 1.6
 # How long the camera takes to glide a quarter turn round.
 const TURN_SECONDS := 0.4
 const DARK := Color("17131f")
+# Clicking a tank without a can.
+const TANK_SAYS := "Rainwater tank: %d of %d. Fill a watering can here."
 # How bright the lamps' pools are before the night closes in, at dusk or in a storm by day, so they stay small spots.
 const DUSK_SHARE := 0.25
 
@@ -218,7 +220,7 @@ func _process(delta: float) -> void:
 		_walk_to_bed(delta)
 		folks.step(delta)
 		_wild.step(delta)
-		_fields.step(state.day)
+		_fields.step(state.day, Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state)), state)
 		_weather.step(state, delta, _weather_luck)
 		_sky.wet = maxf(_weather.wet, _weather.cloud)
 		_sky.storm = _weather.storm
@@ -415,7 +417,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 		_around_number = state.number
 		_wild.grow_around(state.number)
 	_wild.show_all(state.wild)
-	_fields.show_all(state.soil, state.day)
+	_fields.show_all(state.soil, state.day, state)
 	_builds.show_all(state.builds)
 	_signs_are_old = true
 	_land_sounds.clear()
@@ -437,11 +439,22 @@ func _on_changed(change: Dictionary) -> void:
 			folks.ground_changed()
 		"soil":
 			_fields.change(change.cell)
+		"garden":
+			var soils: Dictionary = change.soil
+			for cell: Vector2i in soils:
+				_fields.change(cell)
+			# Rain or a sprinkler changed how full they are.
+			var tanks: Dictionary = change.tanks
+			for id: int in tanks:
+				_builds.change(id)
 		"tended":
 			if change.by != Session.me or not change.does in Farming.DIGS:
 				folks.reach_for(change.by)
 			if change.by == Session.me:
 				_float_goods(change.gives, Vector2(change.cell) + Vector2.ONE * 0.5)
+		# A row watered, or a can filled or poured out. The ground and the tank have their own changes.
+		"watered", "poured":
+			folks.reach_for(change.by)
 		"ordered":
 			var business: Dictionary = Pages.BUSINESSES[change.from]
 			if change.by != Session.me:
@@ -500,6 +513,10 @@ func _on_changed(change: Dictionary) -> void:
 			_wishes.change(change.id)
 		"roof", "unroof":
 			_houses.change()
+			# The rain does or doesn't reach the soil under it now.
+			var cells: Array = change.cells
+			for cell: Vector2i in cells:
+				_fields.change(cell)
 			folks.reach_for(change.by)
 			_float_goods(change.gives, Vector2(change.at) + Vector2.ONE * 0.5)
 		"piece_removed":
@@ -649,8 +666,18 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		toggle_phone(PhonePanel.BUSINESS)
 	elif build.what == "wireless":
 		_open(RadioPanel.new(id, _radios.status_of, _radios.song_of))
+	elif build.what in ["tank", "pond"] and _has_can():
+		Session.ask("fill", {"id": id, "slot": hands.slot})
+	elif build.what == "tank":
+		var water: int = build.get("water", 0)
+		around.news.say(TANK_SAYS % [water, Water.TANK_HOLDS], 5.0)
 	else:
 		ask_to_sleep(id)
+
+
+# The watering can's in my hand, not the hammer.
+func _has_can() -> bool:
+	return folks.held == Things.WATERING_CAN
 
 
 func sit_on(id: int, is_by_mouse: bool) -> void:
@@ -1067,6 +1094,15 @@ func _what_now() -> Array:
 			return [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
 		if build.what == "wireless":
 			return [{"key": "F"}, {"words": "Tune the radio"}]
+		if build.what == "tank" and _has_can():
+			# Only tank water goes back in, so there's nothing to pour with only pond water in the can.
+			var me: Dictionary = Session.state.people.get(Session.me, {})
+			var can_pour: bool = int(me.get("water", 0)) > int(me.get("pond", 0))
+			return [{"words": "Click to fill the can"}, {"key": "F"}, {"words": "Pour it in"}] if can_pour else [{"words": "Click to fill the can"}]
+		if build.what == "tank":
+			return [{"words": "%d of %d. Fill a watering can here" % [build.get("water", 0), Water.TANK_HOLDS]}]
+		if build.what == "pond":
+			return [{"words": "Click to fill the can"}]
 		return [{"key": "F"}, {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
 	if panel is RoofPanel:
 		return []
@@ -1309,6 +1345,8 @@ func _hear_key(event: InputEventKey) -> void:
 			elif hands.usable() != 0:
 				if Session.state.builds[hands.usable()].what == "fridge":
 					open_build(hands.usable(), Things.STACK)
+				elif Session.state.builds[hands.usable()].what == "tank" and _has_can():
+					Session.ask("pour", {"id": hands.usable(), "slot": hands.slot})
 				elif Session.state.builds[hands.usable()].has("slots") and not Things.is_loose(Session.state.builds[hands.usable()].what):
 					Session.ask("store_matching", {"id": hands.usable()})
 				else:
