@@ -104,7 +104,7 @@ static func looks_watered(state: Dictionary, cell: Vector2i) -> bool:
 		return false
 	if Garden.is_planted(soil) and soil.get("watered", -1) == state.day:
 		return true
-	return has_rained(state.number, state.day, state.hour) and not is_covered(state, [cell])
+	return has_rained(state.number, state.day, state.hour, Weather.forced_in(state)) and not is_covered(state, [cell])
 
 
 # Whether a growing crop there is dry and a can, a sprinkler or the rain would do it good.

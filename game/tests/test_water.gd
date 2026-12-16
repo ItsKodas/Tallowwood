@@ -110,6 +110,16 @@ func test_looks_watered(t) -> void:
 	t.ok(not Water.looks_watered(state, Vector2i(4, 4)), "before the rain")
 	state.soil[Vector2i(6, 6)].watered = state.day
 	t.ok(Water.looks_watered(state, Vector2i(6, 6)), "watered by hand")
+	# Weather set from the console counts too: a clear day forced on stops the storm, and rain forced on wets it.
+	state.hour = 27.0
+	state.forced_weather = {"day": state.day, "what": "clear", "from": Weather.DAY_START}
+	t.ok(not Water.looks_watered(state, Vector2i(4, 4)), "forced clear")
+	var dry := find_day("clear")
+	state.number = dry[0]
+	state.day = dry[1]
+	state.hour = 15.0
+	state.forced_weather = {"day": state.day, "what": "rain", "from": 12.0}
+	t.ok(Water.looks_watered(state, Vector2i(4, 4)), "forced rain")
 
 
 func test_needs_water(t) -> void:
