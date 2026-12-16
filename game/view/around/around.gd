@@ -69,6 +69,12 @@ func _ready() -> void:
 	get_parent().move_child(news, get_index())
 
 
+# Never put beside me, so it goes with me.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(news) and news.get_parent() == null:
+		news.free()
+
+
 func _init(main: Main, music: Music, sounds: Sounds, radio: RadioVolume, night: NightBrightness) -> void:
 	_main = main
 	_music = music

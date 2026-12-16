@@ -106,3 +106,17 @@ func _end(tree: SceneTree, main: Main, was: Array) -> void:
 	Session.state = was[0]
 	Session.me = was[1]
 	Session.world = was[2]
+
+
+func test_goes_with_an_around_never_shown(t):
+	var main: Main = load("res://view/main.tscn").instantiate()
+	var music := Music.new()
+	var sounds := Sounds.new()
+	var radio := RadioVolume.new()
+	var night := NightBrightness.new()
+	var around := Around.new(main, music, sounds, radio, night)
+	var news := around.news
+	around.free()
+	t.ok(not is_instance_valid(news), "")
+	for each in [music, sounds, radio, night, main]:
+		each.free()
