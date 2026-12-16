@@ -21,6 +21,7 @@ const DISCORD_SECONDS := 1.0
 const LEAVE_TO_JOIN := "Leave to join a friend?"
 const CLOSES_FOR_ALL := " This closes the game for everyone here."
 const NAME_FIRST := "Choose a name, then press Join."
+const BAD_DISCORD_JOIN := "That Join didn't work. Ask your friend to invite you again."
 
 # My first minute on new land, or null once it's over.
 var arrival: Arrival = null
@@ -502,13 +503,18 @@ func _act_on_join() -> void:
 			_join_from_discord(code), "Stay": func(): pass})
 
 
-# Straight in as who I was last time, or the Co-op screen with the code in if I've never had a name.
+# Straight in as who I am on the screen, or was last time, or the Co-op screen with the code in if I've never had a name.
+# A character half made on the screen stays as it is.
 func _join_from_discord(code: String) -> void:
-	var look: Dictionary = Remembered.read(Session.folder).look
 	var tidy := JoinCode.tidy(code)
-	if look.name != "" and tidy != "":
+	if JoinCode.read(tidy).is_empty():
+		notice.say(BAD_DISCORD_JOIN, {"OK": func(): pass})
+		return
+	var look: Dictionary = (screen as Opening).look() if screen is Opening else Remembered.read(Session.folder).look
+	if look.name != "":
 		join(tidy, look)
 		return
-	open_way(Opening.COOP)
-	(screen as Opening).set_address(code)
+	if not (screen is Opening and _way == Opening.COOP):
+		open_way(Opening.COOP)
+	(screen as Opening).set_address(tidy)
 	notice.say(NAME_FIRST, {"OK": func(): pass})

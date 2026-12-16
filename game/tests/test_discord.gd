@@ -114,10 +114,10 @@ func test_without_discord_it_waits_quietly(t) -> void:
 	discord.show_now({"where": "title"})
 	await _wait(0.5)
 	t.eq(tries[0], 1, "once, then not again for half a minute")
-	var started := Time.get_ticks_msec()
+	var left := Discord._left_running.size()
 	discord.queue_free()
 	await _wait(0.1)
-	t.ok(Time.get_ticks_msec() - started < 500, "and quitting is quick")
+	t.eq(Discord._left_running.size(), left, "and it stops straight away")
 
 
 func test_discord_going_away_is_tried_again_later(t) -> void:

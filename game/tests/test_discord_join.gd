@@ -2,6 +2,11 @@ extends "res://tests/helper.gd"
 
 # Join from Discord, while playing.
 
+
+# A code for this PC, so nothing here ever reaches anywhere else.
+func _code() -> String:
+	return JoinCode.make("127.0.0.1", 24997, "a1b2c3d4e5")
+
 func _begin(tree: SceneTree) -> Array:
 	var land := Homestead.start(7)
 	land.arrive(SAM, Looks.clean({"name": SAM}))
@@ -55,7 +60,7 @@ func test_asks_before_leaving_and_waits_for_loading(t):
 	var main: Main = started[1]
 	var around := main.around
 	main.loading.show()
-	around.on_discord_join("0K5G-2S0B-G60X-4QJR-7M3D")
+	around.on_discord_join(_code())
 	await tree.process_frame
 	t.ok(not around.notice.visible, "not while loading")
 	main.loading.hide()
@@ -66,7 +71,7 @@ func test_asks_before_leaving_and_waits_for_loading(t):
 	around.notice.hide()
 	land.arrive(JO, Looks.clean({"name": JO}))
 	land.stand(JO, Plot.START + Vector2(2, 0))
-	around.on_discord_join("0K5G-2S0B-G60X-4QJR-7M3D")
+	around.on_discord_join(_code())
 	await tree.process_frame
 	t.eq(around.notice._text.text, Around.LEAVE_TO_JOIN + Around.CLOSES_FOR_ALL, "a host with friends here is told it closes for them")
 	around.notice.hide()
@@ -96,4 +101,26 @@ func test_the_switch_turns_discord_off_and_is_kept(t):
 	menu.queue_free()
 	discord.queue_free()
 	DirAccess.remove_absolute(path)
+	await _end(tree, main, started[2])
+
+
+func test_joins_from_the_menus(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var main: Main = started[1]
+	var around := main.around
+	around.open_way(Opening.COOP)
+	await tree.process_frame
+	var screen: Opening = around.screen
+	around.on_discord_join("nonsense")
+	await tree.process_frame
+	t.eq([around.notice.visible, around.notice._text.text], [true, Around.BAD_DISCORD_JOIN], "a bad code says so")
+	around.notice.hide()
+	screen._name.text = ""
+	around.on_discord_join(_code())
+	await tree.process_frame
+	t.eq(around.screen, screen, "a character being made stays")
+	t.eq(JoinCode.tidy(screen.address()), JoinCode.tidy(_code()), "with the code put in")
+	t.eq(around.notice._text.text, Around.NAME_FIRST)
+	around.notice.hide()
 	await _end(tree, main, started[2])

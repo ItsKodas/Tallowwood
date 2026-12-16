@@ -597,7 +597,7 @@ func test_everyone_shares_a_party_for_discord(t):
 	var jo := joining("Jo")
 	t.ok(sam.party().length() == 16, "made up when it's open")
 	t.eq(jo.party(), sam.party(), "and handed to whoever joins")
-	t.ok(not sam.party().contains("127"), "nothing about the address in it")
+	t.ok(sam.party().is_valid_hex_number(), "made up, with nothing about the address in it")
 	jo.leave()
 	t.eq(jo.party(), "")
 	var alone := pc("Alone")
