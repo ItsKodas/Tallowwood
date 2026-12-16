@@ -30,6 +30,8 @@ static func job(state: Dictionary, cell: Vector2i, item: String) -> String:
 		var soil: Dictionary = state.soil[cell]
 		if Garden.is_ripe(soil, state.day):
 			return "pick"
+		if Garden.is_dead(soil):
+			return ""
 		if item == Things.PICKAXE:
 			return "" if Garden.is_planted(soil) else "untill"
 		return "plant" if not Garden.is_planted(soil) and Garden.crop_of(item) != "" else ""
@@ -131,3 +133,5 @@ static func drop_bad_soil(state: Dictionary) -> void:
 	for cell in state.soil.keys():
 		if not cell is Vector2i or not Plot.is_land(cell) or not Garden.is_soil(state.soil[cell]):
 			state.soil.erase(cell)
+		else:
+			Garden.fill_in(state.soil[cell], state.day)

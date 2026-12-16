@@ -110,3 +110,32 @@ func test_looks_watered(t) -> void:
 	t.ok(not Water.looks_watered(state, Vector2i(4, 4)), "before the rain")
 	state.soil[Vector2i(6, 6)].watered = state.day
 	t.ok(Water.looks_watered(state, Vector2i(6, 6)), "watered by hand")
+
+
+func test_needs_water(t) -> void:
+	var rainy := find_day("showers")
+	var spell: Dictionary = rainy[2].spells[0]
+	var clear := find_day("clear")
+	var crop := Garden.plant("radishes", clear[1])
+	var cell := Vector2i(4, 4)
+	var state := {"number": clear[0], "day": clear[1], "hour": 12.0, "roofs": {}, "soil": {cell: crop.duplicate()}}
+	state.soil[cell].watered = state.day - 1
+	t.ok(Water.needs_water(state, cell), "watered yesterday, clear day")
+	state.soil[cell].watered = state.day
+	t.ok(not Water.needs_water(state, cell), "watered today")
+	state.soil[cell].watered = state.day - 1
+	state.day = state.soil[cell].ready
+	t.ok(not Water.needs_water(state, cell), "ripe")
+	state.day = clear[1]
+	state.soil[cell].dead = true
+	t.ok(not Water.needs_water(state, cell), "dead")
+	state.soil[cell] = Garden.BARE.duplicate()
+	t.ok(not Water.needs_water(state, cell), "bare")
+	t.ok(not Water.needs_water(state, Vector2i(9, 9)), "no soil")
+	var wet := {"number": rainy[0], "day": rainy[1], "hour": spell.from + 0.5, "roofs": {Vector2i(5, 5): {}}, "soil": {}}
+	for each in [cell, Vector2i(5, 5)]:
+		wet.soil[each] = Garden.plant("radishes", rainy[1] - 1)
+		wet.soil[each].ready = rainy[1] + 3
+		wet.soil[each].watered = rainy[1] - 1
+	t.ok(not Water.needs_water(wet, cell), "the rain has started")
+	t.ok(Water.needs_water(wet, Vector2i(5, 5)), "under a roof")
