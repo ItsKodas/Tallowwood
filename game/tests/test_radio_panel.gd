@@ -256,19 +256,9 @@ func test_setting_down_from_hands(t):
 	t.eq(Session.my_bar()[0], null, "out of my hands")
 	main.hands.step(0.016, main._pointer, true)
 	t.ok(not main.hands._ghost.visible, "nothing left to set down")
-	# Over a crate, a click opens the crate instead.
+	# Another slot puts it away. (Over a crate's top it goes on the crate: see test_radio_tops_view.gd.)
 	_hold(land, "wireless")
-	var crate: int = land.state.next_id
-	land.change({"do": "build", "id": crate, "build": {"what": "crate", "cell": Vector2i(23, 5), "turn": 0, "left": 0, "by": SAM, "slots": Bag.empty(Things.BUILDS.crate.slots)}})
-	_tell(land)
 	await tree.process_frame
-	main.hands.step(0.016, main.screen.on_screen(_top_of(main._builds._drawn[crate].shape)), true)
-	t.ok(not main.hands._ghost.visible, "no outline over the crate")
-	_click(main, _top_of(main._builds._drawn[crate].shape))
-	t.ok(main.panel is StoragePanel, "the crate opened")
-	t.eq(Session.my_bar()[0], {"item": "wireless", "count": 1}, "still in my hands")
-	main.close_panel()
-	# Another slot puts it away.
 	main.hands.step(0.016, main.screen.on_screen(_tile(FREE + Vector2i(0, 1))), true)
 	t.ok(main.hands._ghost.visible, "the outline again")
 	main.hands.pick_slot(1)

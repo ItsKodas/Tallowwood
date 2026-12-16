@@ -14,6 +14,8 @@ const TOPS := {
 }
 # How high each window's ledge is: PieceLook's LEDGE and HATCH_LEDGE, and half the ledge board. Glass has no gap.
 const LEDGES := {"timber_window": 0.755, "stone_window": 0.755, "serving_window": 1.05}
+# How deep each ledge's board is, across the wall.
+const LEDGE_DEPTHS := {"timber_window": 0.32, "stone_window": 0.32, "serving_window": 0.56}
 # Only these ride.
 const RIDERS := ["wireless"]
 
@@ -76,6 +78,61 @@ static func high_of(state: Dictionary, build: Dictionary) -> float:
 		var piece: Dictionary = state.walls.get(build.ledge, {})
 		return LEDGES.get(piece.get("what", ""), 0.0)
 	return 0.0
+
+
+# The first top the line from the camera meets, nearest from: {on, at} on a finished table, {ledge, at} on a window's
+# ledge, or {} if it meets none. Only what's within building reach of where the line comes down is looked at.
+static func top_at(state: Dictionary, from: Vector3, towards: Vector3) -> Dictionary:
+	if towards.y >= 0.0:
+		return {}
+	var down := from - towards * from.y / towards.y
+	var ground := Vector2(down.x, down.z)
+	var near := Homestead.BUILD_REACH + 2.0
+	var best := {}
+	var nearest := INF
+	for id in state.builds:
+		var build: Dictionary = state.builds[id]
+		if not TOPS.has(build.what) or build.left > 0 or Plot.middle_of(build).distance_to(ground) > near:
+			continue
+		var met := _meets(from, towards, TOPS[build.what].high)
+		if met.size() == 2 and met[1] < nearest and top_box(build).far_from(met[0]) < 0.0001:
+			nearest = met[1]
+			best = {"on": id, "at": met[0]}
+	for edge: Vector2i in state.walls:
+		var what: String = state.walls[edge].get("what", "")
+		if not LEDGES.has(what) or Edges.middle(edge).distance_to(ground) > near:
+			continue
+		var met := _meets(from, towards, LEDGES[what])
+		if met.size() == 2 and met[1] < nearest and _ledge_face(edge, what).has_point(met[0]):
+			nearest = met[1]
+			best = {"ledge": edge, "at": met[0]}
+	return best
+
+
+# Where the line comes to this height, and how far along it that is: [at, far], or [] if it's behind where it starts.
+static func _meets(from: Vector3, towards: Vector3, high: float) -> Array:
+	var far := (high - from.y) / towards.y
+	if far < 0.0:
+		return []
+	var at := from + towards * far
+	return [Vector2(at.x, at.z), far]
+
+
+# The top of a window's ledge: the wall's room along it, and the board's depth across it.
+static func _ledge_face(edge: Vector2i, what: String) -> Rect2:
+	var face := Edges.rect(edge)
+	var depth: float = LEDGE_DEPTHS[what]
+	var middle := Edges.middle(edge)
+	if edge.x & 1 == 1:
+		return Rect2(face.position.x, middle.y - depth / 2.0, face.size.x, depth)
+	return Rect2(middle.x - depth / 2.0, face.position.y, depth, face.size.y)
+
+
+# What a plan of it can't do: only a real one rides.
+static func real_only(what: String) -> String:
+	var cost: Dictionary = Things.BUILDS[what].cost
+	var parts: Array = cost.keys().map(func(item: String) -> String: return Things.some(item, cost[item]))
+	return "Needs %s, or a %s in your hands." % [" and ".join(parts), Things.ITEMS[Things.BUILDS[what].item].name.to_lower()]
 
 
 # What's on this table.

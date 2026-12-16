@@ -248,6 +248,9 @@ func start_moving(id: int) -> void:
 	_held_by = (build.at if build.has("at") else Vector2(build.cell)) - _ground(_pointer)
 	if is_off_grid and Things.can_go_anywhere(what):
 		_held_by = Plot.middle_of(build) - _ground(_pointer)
+	# What rides is held by its middle, because on a top it goes where the pointer is.
+	if what in Tops.RIDERS:
+		_hold_middle()
 	_is_dragging = true
 	_took_hold_at = _pointer
 
@@ -473,7 +476,7 @@ func _why_not_reach(build: Dictionary) -> String:
 func _why_not_touch(build: Dictionary) -> String:
 	if Plot.far_from(_folks.spot, Plot.area(build)) > Homestead.REACH:
 		return CLOSER
-	return "" if Homestead.is_clear_to(_folks.spot, Plot.area(build), _folks.blocked()) else Homestead.BEHIND_WALL
+	return "" if Homestead.is_clear_to_build(_folks.spot, build, _folks.blocked()) else Homestead.BEHIND_WALL
 
 
 static func can_use(build: Dictionary) -> bool:
@@ -963,7 +966,7 @@ func _use_at_pointer() -> bool:
 	if id == 0:
 		return false
 	var area := Plot.area(Session.state.builds[id])
-	if _wall_in_front(area, true) != null:
+	if _wall_in_front(area, true, Session.state.builds[id]) != null:
 		if target.is_empty():
 			_say(Homestead.BEHIND_WALL)
 			return true
@@ -990,9 +993,13 @@ func _point_out_sides(build: Dictionary, why: String) -> void:
 
 
 # The wall or plan under the pointer, if it's between the camera and this. Plans are never in the way of using something.
-func _wall_in_front(area: Rect2i, only_built := false) -> Variant:
+# With the build, it's measured from its middle, and a radio's own ledge is never in its way.
+func _wall_in_front(area: Rect2i, only_built := false, build := {}) -> Variant:
 	var wall: Variant = piece_at_pointer(false, true, only_built)
-	return wall if wall != null and _nearness(Edges.middle(wall)) > _nearness(Plot.middle(area)) else null
+	if wall == null or build.has("ledge") and wall == build.ledge:
+		return null
+	var middle := Plot.middle(area) if build.is_empty() else Plot.middle_of(build)
+	return wall if _nearness(Edges.middle(wall)) > _nearness(middle) else null
 
 
 # Whether what's in my hand is something that can go on the ground.
@@ -1179,7 +1186,7 @@ func _cursor_for(movable: int, tool: String) -> String:
 	var wild: Variant = _wild_at_pointer()
 	# The same one as a click would go to.
 	var is_wild_first: bool = wild != null and target.get("cell") == wild and id != 0 and _nearness(_middle_of(target)) > _nearness(Plot.middle_of(Session.state.builds[id]))
-	if id != 0 and not is_wild_first and _wall_in_front(Plot.area(Session.state.builds[id]), true) == null:
+	if id != 0 and not is_wild_first and _wall_in_front(Plot.area(Session.state.builds[id]), true, Session.state.builds[id]) == null:
 		return "point" + ("" if _why_not_reach(Session.state.builds[id]) == "" else Cursors.OFF)
 	if target.has("soil"):
 		return tool if Farming.job(Session.state, target.soil, tool) in Farming.DIGS else "hand"
@@ -1263,7 +1270,7 @@ func _put_mark_on(build: Dictionary, color: Color) -> void:
 	_put_mark(Plot.area(build), color)
 	if build.has("at"):
 		var room: Vector2 = Things.BUILDS[build.what].foot + Vector2.ONE * ROUND_IT
-		_mark.position = Vector3(build.at.x, 0.0, build.at.y)
+		_mark.position = Vector3(build.at.x, Tops.high_of(Session.state, build), build.at.y)
 		_mark.scale = Vector3(room.x, 1.0, room.y)
 		_mark.rotation.y = -Plot.angle_of(build)
 
@@ -1305,6 +1312,24 @@ func _follow_pointer() -> void:
 	var ground := _ground(_spins_at if is_spinning else _pointer)
 	_cell = Vector2i((ground - Vector2(size - Vector2i.ONE) / 2.0).floor())
 	_to = _place_for(ground, _cell)
+	var top := _top_under(_spins_at if is_spinning else _pointer)
+	if not top.is_empty():
+		_to = _riding(top)
+		_cell = _to.cell
+
+
+# The top or ledge under the pointer that what I've got could go on, from Tops.top_at, or {}. Never from the map.
+func _top_under(pointer: Vector2) -> Dictionary:
+	if not what in Tops.RIDERS or is_on_map:
+		return {}
+	var line: Array = line_of.call(pointer)
+	return {} if line.is_empty() else Tops.top_at(Session.state, line[0], line[1])
+
+
+# Where it'd go on that top, as a build.
+func _riding(top: Dictionary) -> Dictionary:
+	var at: Vector2 = top.at
+	return Tops.riding(what, top.merged({"at": at.snappedf(0.05)}, true), turn * 90 + tilt)
 
 
 # Pale where it can go, red where it can't, with the sides it's used from.
@@ -1313,7 +1338,7 @@ func _show_ghost(is_plan := false) -> void:
 	_ghost.material_override = Houses.plan_paint() if is_plan else _ghost_paint
 	_ghost.mesh = BuildLook.mesh(what, 0)
 	_ghost.transform = BuildLook.standing_at(_to)
-	_ghost.position.y = 0.04
+	_ghost.position.y = Tops.high_of(Session.state, _to) + 0.04
 	_ghost_paint.set_shader_parameter("tint", Color.WHITE if _why == "" else MARK_OFF)
 	_ghost_paint.set_shader_parameter("amount", CAN if _why == "" else CANT)
 	_put_mark_on(_to, MARK if _why == "" else MARK_OFF)
@@ -1349,7 +1374,8 @@ func why_not() -> String:
 		return _why_not_plan()
 	var why := _why_not_there()
 	if why == "" and not Homestead.can_afford(Session.state, Session.me, _folks.spot, what):
-		return Homestead.NOT_ENOUGH
+		# A plan never goes on a top.
+		return Tops.real_only(what) if Tops.rides(_to) else Homestead.NOT_ENOUGH
 	return why
 
 
@@ -1375,6 +1401,8 @@ func _why_not_plan() -> String:
 func would_plan() -> bool:
 	if is_on_map:
 		return _why_not_plan() == ""
+	if Tops.rides(_to):
+		return false
 	return (not Homestead.can_afford(Session.state, Session.me, _folks.spot, what) and Plot.far_from(_folks.spot, Plot.area(_to)) <= Homestead.BUILD_REACH
 		and Homestead.why_not_there(Session.state, _to, []) in Carpentry.CAN_WAIT and not Carpentry.is_wanted_in(Session.state, _to))
 
@@ -1449,7 +1477,26 @@ func _is_working_instead() -> bool:
 	if _swing > 0.0 or Input.is_physical_key_pressed(KEY_SPACE) and _folks.keys.are_free() or _door_at_pointer() != null or _is_on_unbuilt():
 		return true
 	var use := _build_at_pointer(can_use)
-	return use != 0 and _wall_in_front(Plot.area(Session.state.builds[use]), true) == null
+	if use == 0:
+		return false
+	# A top it could go on is where it goes, before sitting at the table, opening the crate or serving at the counter. Not
+	# if what's used is nearer, as a radio already on the top is.
+	var top := _top_under(_pointer)
+	if not top.is_empty() and (top.get("on", 0) == use or not _is_before(use, top)):
+		return false
+	return _wall_in_front(Plot.area(Session.state.builds[use]), true, Session.state.builds[use]) == null
+
+
+# Whether the line from the camera through the pointer meets this build before the top.
+func _is_before(id: int, top: Dictionary) -> bool:
+	var line: Array = line_of.call(_pointer)
+	var met: Variant = _met_along(_pointer)
+	if line.is_empty() or met == null:
+		return false
+	var from: Vector3 = line[0]
+	var towards: Vector3 = line[1]
+	var far := (Tops.high_of(Session.state, top) - from.y) / towards.y * towards.length()
+	return (met as Array).any(func(one: Array) -> bool: return one[0] == id and one[1] < far)
 
 
 func _stop_setting_down() -> void:
@@ -1464,7 +1511,7 @@ func _stop_setting_down() -> void:
 # What the hammer would pick up from here, or 0.
 func _movable_at_pointer() -> int:
 	var id := _build_at_pointer(func(_build): return true)
-	if id == 0 or Session.state.builds[id].left > 0 or _wall_in_front(Plot.area(Session.state.builds[id]), true) != null:
+	if id == 0 or Session.state.builds[id].left > 0 or _wall_in_front(Plot.area(Session.state.builds[id]), true, Session.state.builds[id]) != null:
 		return 0
 	return id
 
@@ -1501,12 +1548,16 @@ func _step_moving() -> void:
 	var at := _ground(_spins_at if is_spinning else _pointer) + _held_by
 	_cell = Vector2i(at.round())
 	_to = _place_for(at, _cell)
+	var top := _top_under(_spins_at if is_spinning else _pointer)
+	if not top.is_empty():
+		_to = _riding(top)
+		_cell = _to.cell
 	_why = why_not_put()
 	_ghost.visible = true
 	_ghost.material_override = _ghost_paint
 	_ghost.mesh = BuildLook.mesh(what, 0) if not Things.is_pile(what) else BuildLook.contents(what, build.slots)
 	_ghost.transform = BuildLook.standing_at(_to)
-	_ghost.position.y = 0.04
+	_ghost.position.y = Tops.high_of(Session.state, _to) + 0.04
 	_ghost_paint.set_shader_parameter("tint", Color.WHITE if _why == "" else MARK_OFF)
 	_ghost_paint.set_shader_parameter("amount", CAN if _why == "" else CANT)
 	_put_mark_on(_to, MARK if _why == "" else MARK_OFF)
@@ -1567,7 +1618,7 @@ func _step_taking_down() -> void:
 		_take_roof(roof)
 		return
 	var found := _build_at_pointer(func(_build): return true)
-	if found == 0 or _wall_in_front(Plot.area(Session.state.builds[found])) != null:
+	if found == 0 or _wall_in_front(Plot.area(Session.state.builds[found]), false, Session.state.builds[found]) != null:
 		_take_piece()
 		return
 	var build: Dictionary = Session.state.builds[found]
@@ -1631,7 +1682,7 @@ func _build_at_pointer(is_wanted: Callable, among: Dictionary = Session.state.bu
 	var best := 0
 	var nearest := POINTS_WITHIN
 	for id in among:
-		if not is_wanted.call(among[id]) or not _houses.can_point_at(Vector2i(Plot.middle_of(among[id]).floor())):
+		if not is_wanted.call(among[id]) or not _can_point_at(among[id]):
 			continue
 		var is_on: bool = Plot.box_of(among[id]).far_from(ground) < ROUND_IT / 2.0 if among[id].has("at") else Plot.area(among[id]).has_point(cell)
 		# A bay on the strip is drawn nearer the road than its cells.
@@ -1641,6 +1692,9 @@ func _build_at_pointer(is_wanted: Callable, among: Dictionary = Session.state.bu
 		# What's on a path comes before the path.
 		if Things.BUILDS[among[id].what].in == "Ground":
 			off += UNDER_THINGS
+		# What's on a table comes before the table.
+		if Tops.rides(among[id]):
+			off -= UNDER_THINGS
 		if off < nearest:
 			nearest = off
 			best = id
@@ -1704,10 +1758,17 @@ func _met_along(pointer: Vector2) -> Variant:
 	var met := []
 	for one: Array in meets.call(line[0], line[1]):
 		var build: Dictionary = Session.state.builds.get(one[0], {})
-		if not build.is_empty() and _houses.can_point_at(Vector2i(Plot.middle_of(build).floor())):
+		if not build.is_empty() and _can_point_at(build):
 			met.append([one[0], one[1], 1 if Things.BUILDS[build.what].in == "Ground" else 0])
 	_hits[pointer] = met
 	return met
+
+
+# Whether it's where I can see to point at it. A radio on a window's ledge is in the wall.
+func _can_point_at(build: Dictionary) -> bool:
+	if build.has("ledge"):
+		return _houses.can_point_at_wall(build.ledge)
+	return _houses.can_point_at(Vector2i(Plot.middle_of(build).floor()))
 
 
 # Not the same thing over and over while the button's held.
