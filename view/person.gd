@@ -49,6 +49,13 @@ const REACHES_FOR := 0.34
 const SITS_OVER := 0.09
 const SITS_OUT := 0.29
 const ON_KNEE := Vector3(0.12, 0.5, 0.2)
+# Something to eat stays on their lap while they sit, held either side, and now and then a bite goes up to the mouth: one in
+# BITES_EVERY seconds, taking BITE_TAKES. LAP is where the plate is from the hips, MOUTH is from the shoulders.
+const LAP := Vector3(0.0, 0.17, 0.24)
+const LAP_HANDS := Vector3(0.13, 0.5, 0.26)
+const MOUTH := Vector3(-0.03, 0.12, 0.16)
+const BITES_EVERY := 4.5
+const BITE_TAKES := 1.4
 const CRAFT_PACE := 0.5
 
 var _body := Node3D.new()
@@ -99,6 +106,8 @@ var _time := randf() * 10.0
 var manner := Manner.new()
 # Where a friend is who's near enough to look at, or null.
 var friend: Variant = null
+# Whether a plate they sit down with is theirs to eat, as it is for a visitor. One of us only carries plates for others.
+var eats := false
 # As in Moves, with where each hand and foot is, and how much the left hand is on the tool.
 var _pose := {}
 
@@ -187,7 +196,8 @@ func _walk(moved: float, turned: float, is_walking: bool, seconds: float) -> voi
 	_phase = fposmod(_phase, 1.0)
 
 
-# One of Messages.WORK, over and over until it's "". pace is how long each swing takes.
+# One of Moves.SWINGS, or "", over and over until it's "". Players only send those in Messages.WORK. pace is how long each
+# swing takes.
 func work(word: String, pace := 0.4) -> void:
 	_pace = pace
 	if _craft_left > 0.0 and word == "":
@@ -378,7 +388,26 @@ func _sitting_pose() -> Dictionary:
 	out.elbows = [ELBOWS_HANGING, ELBOWS_HANGING]
 	if _still_for > 0.0:
 		_stand_about(out, breath)
+	if _has_food():
+		_eat(out)
 	return out
+
+
+# Whether what's in their hands is a plate of something to eat.
+func _has_food() -> bool:
+	return eats and (Dishes.is_dish(_holding) or _holding == Traffic.GRILLED)
+
+
+# Sitting with the plate on their lap, a hand either side, and now and then a slow bite.
+func _eat(out: Dictionary) -> void:
+	out.at = LAP_HANDS * Vector3(-1.0, 1.0, 1.0)
+	out.left = LAP_HANDS
+	var through := fposmod(_time, BITES_EVERY)
+	if through < BITE_TAKES:
+		var up := sin(through / BITE_TAKES * PI)
+		var mouth := MOUTH + Vector3(0.0, HIP + _shoulders.y, 0.0)
+		out.at = out.at.lerp(mouth, smoothstep(0.0, 1.0, up))
+		out.nod += 0.12 * up
 
 
 # What they do with themselves while they aren't going anywhere.
@@ -450,7 +479,7 @@ func _show_pose() -> void:
 		var drop := manner.drop() if _lies < 0.0 else -1
 		_sweat.mesh = FarFace.drop(PersonLook.HEAD, drop) if drop >= 0 else null
 	_tool.visible = _lying == 0.0 and _sits < 0.0 and not _is_making()
-	_held.visible = _lying == 0.0 and _sits < 0.0 and _work == ""
+	_held.visible = _lying == 0.0 and (_sits < 0.0 or _has_food()) and _work == ""
 	var hips: Vector3 = pose.hips + Vector3.UP * (PersonLook.HIP - pose.drop * DROPS)
 	_chest.position = hips
 	_chest.rotation = Vector3(pose.lean, pose.twist, pose.roll)
@@ -467,7 +496,7 @@ func _show_pose() -> void:
 	_tool.transform = Transform3D(Basis(along.cross(edge), along, edge).scaled(Vector3.ONE * size), butt)
 	left = left.lerp(right, pose.grip)
 	right = butt + along * pose.slide * size
-	_held.position = IN_HAND + low + Vector3.UP * minf(pose.lift, 0.0)
+	_held.position = LAP if _sits >= 0.0 else IN_HAND + low + Vector3.UP * minf(pose.lift, 0.0)
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		_arms[i].reach(Vector3(side * _shoulders.x, _shoulders.y, 0.0), [right, left][i], pose.elbows[i] * Vector3(side, 1.0, 1.0))

@@ -3,6 +3,7 @@ extends SceneTree
 # Optional extras after "--": another folder of tests, and another time limit in seconds.
 const TEST_DIR := "res://tests"
 const TIME_LIMIT_SECONDS := 900
+const TEST_UI_SIZE := "user://test_ui_size.cfg"
 
 
 class ErrorCatcher extends Logger:
@@ -104,6 +105,8 @@ var _catcher := ErrorCatcher.new()
 var _time_limit: TimeLimit
 var _test_dir := TEST_DIR
 var _passed := 0
+# The window as the run started: [size, content_scale_size, content_scale_factor, mode].
+var _window := []
 var _failed := 0
 
 
@@ -112,6 +115,10 @@ func _initialize() -> void:
 	_test_dir = extras[0] if extras.size() > 0 else TEST_DIR
 	_time_limit = TimeLimit.new(int(extras[1]) if extras.size() > 1 else TIME_LIMIT_SECONDS)
 	OS.add_logger(_catcher)
+	# The UI size picked while playing on this PC stays out of the tests: every Main here starts at the usual size.
+	UiSize.kept_in = TEST_UI_SIZE
+	DirAccess.remove_absolute(TEST_UI_SIZE)
+	_window = [root.size, root.content_scale_size, root.content_scale_factor, root.mode]
 	var files := _test_files()
 	if files.is_empty():
 		_fail("no test files found in %s" % _test_dir)
@@ -160,6 +167,10 @@ func _run_test(path: String, script: GDScript, test_name: String) -> void:
 	var instance = script.new()
 	# What one test leaves behind must not reach the next.
 	Iso.turn = 0
+	root.mode = _window[3]
+	root.size = _window[0]
+	root.content_scale_size = _window[1]
+	root.content_scale_factor = _window[2]
 	root.get_node("Session").wants_pause = false
 	_catcher.take()
 	await instance.call(test_name, checker)

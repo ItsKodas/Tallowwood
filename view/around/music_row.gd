@@ -1,7 +1,7 @@
 class_name MusicRow
 extends HBoxContainer
 
-# The volume and a mute, for the music or the sounds. Only the mouse works it, so it never takes WASD or E.
+# The volume and a mute, for the music or the sounds. Only the mouse works it, so it never takes WASD, Tab or E.
 
 var _music: Volume
 var _slider := ChunkySlider.new()

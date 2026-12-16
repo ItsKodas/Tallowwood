@@ -11,6 +11,8 @@ const ROOTED := ["strawberry_runners", "pineapple_tops"]
 const DISH_COLORS := {"garden_salad": [Color("7fae48"), Color("8fc058")], "salad_sandwich": [Color("e3b878"), Color("d9a868")],
 	"pumpkin_wrap": [Color("f2d8a8"), Color("e8c890")], "fruit_cup": [Color("e8507a"), Color("f2c84a")]}
 const GLASS := Color("a9d3d8")
+const BREAD := Color("f0d9a8")
+const SNAGS := [Color("8a4a2c"), Color("7a3f25")]
 const SOIL := Color("a08560")
 const GRAVEL := Color("b9a891")
 
@@ -60,6 +62,10 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			# One to a slot, aerial down, as big as fits but no bigger than itself.
 			var fits := minf(minf(across.x / RADIO_FOLDED.x, across.y / RADIO_FOLDED.y), across.z / RADIO_FOLDED.z)
 			radio(blocks, space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5), minf(fits * 0.92, 1.0), true)
+		"bell":
+			# One to a slot, as big as fits but no bigger than itself.
+			var fits := minf(minf(across.x / BELL.x, across.y / BELL.y), across.z / BELL.z)
+			bell(blocks, space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5), minf(fits * 0.92, 1.0))
 		Things.HOE:
 			var foot := space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5)
 			var long := minf(across.y, 0.9)
@@ -114,6 +120,27 @@ static func radio(blocks: Blocks, foot: Vector3, by := 1.0, is_folded := false, 
 		var lean := turn * Basis(Vector3.BACK, -0.35)
 		blocks.tube(foot + turn * (Vector3(0.2, 0.43, 0.08) * by), 0.22 * by, 0.02 * by, 0.014 * by, Paint.STEEL, 5, lean)
 		blocks.box(foot + turn * (Vector3(0.2, 0.43, 0.08) * by) + lean * (Vector3.UP * 0.225 * by), Vector3.ONE * 0.035 * by, Paint.STEEL, lean)
+
+
+# A service bell: a brass dome with a button on top, on a dark wooden base. Bigger than life so it reads, but still small.
+# Its feet are at foot and it's by times as big. BELL is how big it is at full size.
+const BELL := Vector3(0.3, 0.25, 0.3)
+const BRASS := Color("d8aa48")
+const BRASS_SHADE := Color("b0842f")
+const BRASS_SHINE := Color("f2d27a")
+
+
+static func bell(blocks: Blocks, foot: Vector3, by := 1.0) -> void:
+	blocks.box(foot + Vector3(0.0, 0.025, 0.0) * by, Vector3(0.3, 0.05, 0.3) * by, RADIO_DARK)
+	blocks.box(foot + Vector3(0.0, 0.055, 0.0) * by, Vector3(0.26, 0.01, 0.26) * by, RADIO_WOOD)
+	# The dome, darker round its rim and catching the light on top.
+	var rings := [[0.06, 0.12, 0.112, BRASS_SHADE], [0.095, 0.112, 0.09, BRASS], [0.13, 0.09, 0.055, BRASS], [0.16, 0.055, 0.0, BRASS_SHINE]]
+	for i in rings.size():
+		var next: float = rings[i + 1][0] if i + 1 < rings.size() else 0.18
+		blocks.tube(foot + Vector3.UP * rings[i][0] * by, (next - rings[i][0]) * by, rings[i][1] * by, rings[i][2] * by, rings[i][3], 10)
+	# The button.
+	blocks.tube(foot + Vector3.UP * 0.17 * by, 0.04 * by, 0.012 * by, 0.012 * by, Paint.STEEL, 5)
+	blocks.lump(foot + Vector3.UP * 0.225 * by, Vector3(0.05, 0.035, 0.05) * by, BRASS_SHINE, 6)
 
 
 # A stockpile, where each piece stands for a few of them. It fills up from the ground.
@@ -206,6 +233,13 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 			blocks.box(at, size * Vector3(0.82, 0.92, 0.5), Paint.CHINA if number % 2 == 0 else Paint.CUT_WOOD)
 			blocks.box(at + Vector3.FORWARD * size.z * 0.26, size * Vector3(0.5, 0.45, 0.05), COLORS[crop])
 			blocks.box(at + Vector3.UP * size.y * 0.47, size * Vector3(0.5, 0.04, 0.3), COLORS[crop])
+		return
+	if item == Traffic.GRILLED:
+		# Off the barbecue: two snags and a slice of bread on a white plate.
+		blocks.box(at + Vector3.DOWN * size.y * 0.35, size * Vector3(0.95, 0.12, 0.95), Paint.CHINA)
+		blocks.box(at + Vector3(-size.x * 0.14, -size.y * 0.16, 0.0), size * Vector3(0.4, 0.3, 0.6), BREAD)
+		for i in 2:
+			blocks.box(at + Vector3(size.x * (0.1 + i * 0.18), -size.y * 0.08, 0.0), size * Vector3(0.14, 0.26, 0.7), SNAGS[i])
 		return
 	if Dishes.is_dish(item):
 		# On a white plate.

@@ -303,10 +303,17 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.is_closed = change.is_closed
 		"called":
 			to.place_name = change.name
+		"weather":
+			if change.forced.is_empty():
+				to.erase("forced_weather")
+			else:
+				to.forced_weather = change.forced
 		"morning":
 			to.day = change.report.day + 1
 			to.hour = Day.STARTS
 			to.report = change.report
+			# What the host set yesterday's weather to is over.
+			to.erase("forced_weather")
 
 
 func change(what: Dictionary) -> void:
@@ -420,11 +427,11 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"hammer":
 			return _hammer(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"place":
-			return _place(name, where(args.what, args)) if _are(args, {"what": TYPE_STRING, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
+			return _place(name, Dishes.faced(state, where(args.what, args))) if _are(args, {"what": TYPE_STRING, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"set_down":
 			return _set_down(name, args.slot, args) if _are(args, {"slot": TYPE_INT, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"tune":
-			return _tune(name, args.id, args.is_on, args.station, args.volume) if _are(args, {"id": TYPE_INT, "is_on": TYPE_BOOL, "station": TYPE_STRING, "volume": TYPE_INT}) else NONSENSE
+			return _tune(name, args.id, args.is_on, args.station, args.volume, args.get("track")) if _are(args, {"id": TYPE_INT, "is_on": TYPE_BOOL, "station": TYPE_STRING, "volume": TYPE_INT}) else NONSENSE
 		"move":
 			return _move(name, args.id, args) if _are(args, {"id": TYPE_INT, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"take_down":
@@ -706,7 +713,8 @@ static func _is_through_wall(in_state: Dictionary, box: Box, cells: Array[Vector
 
 
 # Where someone wants something, as a build, or {} if it makes no sense. at and angle are only for what can go anywhere. on (a
-# table's id) or ledge (a wall edge) as well are for a radio up on one.
+# table's id) or ledge (a wall edge) as well are for a radio or bell up on one. A bell on a ledge is faced out after
+# (Dishes.faced), since which way is out depends on the land.
 static func where(what: String, args: Dictionary) -> Dictionary:
 	if not Things.BUILDS.has(what) or args.turn < 0 or args.turn > 3:
 		return {}
@@ -870,7 +878,7 @@ func _set_down(name: String, slot: int, args: Dictionary) -> String:
 	var made := Things.BUILDS.keys().filter(func(one: String) -> bool: return Things.BUILDS[one].get("item", "") == item)
 	if made.is_empty():
 		return NONSENSE
-	var build := where(made[0], args)
+	var build := Dishes.faced(state, where(made[0], args))
 	if build.is_empty() or Things.is_loose(build.what):
 		return NONSENSE
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
@@ -888,15 +896,22 @@ func _set_down(name: String, slot: int, args: Dictionary) -> String:
 	return ""
 
 
-func _tune(name: String, id: int, is_on: bool, station: String, volume: int) -> String:
+# track, if given, is the song picked on Game music, or "" to play in step with the music behind. Without it the radio
+# keeps the song it has. Tuning away from Game music lets go of the song.
+func _tune(name: String, id: int, is_on: bool, station: String, volume: int, track: Variant = null) -> String:
 	if not state.builds.has(id) or state.builds[id].what != "wireless" or state.builds[id].left > 0:
 		return GONE
 	if not station in RadioDial.KEYS or volume < 0 or volume > RadioDial.MOST_VOLUME:
 		return NONSENSE
+	if track != null and not (track is String and (track == "" or RadioDial.is_song(track))):
+		return NONSENSE
 	var why := why_not_reach(name, state.builds[id])
 	if why != "":
 		return why
-	set_build(id, {"is_on": is_on, "station": station, "volume": volume, "tuned_by": name})
+	var song: String = track if track != null else RadioDial.fields(state.builds[id]).track
+	if station != "game":
+		song = ""
+	set_build(id, {"is_on": is_on, "station": station, "volume": volume, "track": song, "tuned_by": name})
 	return ""
 
 
@@ -911,7 +926,7 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 	if not state.builds.has(id):
 		return GONE
 	var build: Dictionary = state.builds[id]
-	var to := where(build.what, args)
+	var to := Dishes.faced(state, where(build.what, args))
 	if to.is_empty():
 		return NONSENSE
 	if [build, to].any(func(one): return Plot.far_from(_spots[name], Plot.area(one)) > BUILD_REACH + REACH_SLACK):
@@ -964,8 +979,8 @@ static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: A
 	return why
 
 
-# Everything it cost comes back (or the one thing it is, for a radio), and whatever was being made on it. Any radios on a table
-# come first.
+# Everything it cost comes back (or the one thing it is, for a radio or a bell), and whatever was being made on it. Anything
+# riding on a table comes first.
 func _take_down(name: String, id: int) -> String:
 	if not state.builds.has(id):
 		return GONE
@@ -985,7 +1000,7 @@ func _take_down(name: String, id: int) -> String:
 	var riders: Array[int] = []
 	if Tops.TOPS.has(build.what):
 		riders = Tops.riders_on(state, id)
-	var cost: Dictionary = {} if riders.is_empty() else {"wireless": riders.size()}
+	var cost := Tops.given_back(state, riders)
 	var own: Dictionary = {kind.item: 1} if kind.has("item") else kind.cost
 	for item in own:
 		cost[item] = cost.get(item, 0) + own[item]
@@ -1487,6 +1502,11 @@ static func nearest_fire(in_state: Dictionary, build: Dictionary) -> Variant:
 	var fires: Array = in_state.builds.values().filter(func(one): return one.what == "campfire" and one.left <= 0).map(func(one): return Plot.middle_of(one)).filter(
 		func(at): return at.distance_to(middle) < FACES_FIRE)
 	return fires.reduce(func(best, at): return at if at.distance_to(middle) < best.distance_to(middle) else best) if not fires.is_empty() else null
+
+
+# For the host, from the console: the rest of today's weather is what, one of Weather.FORCED, or the day's own with "".
+func force_weather(what: String) -> void:
+	change({"do": "weather", "forced": {} if what == "" else {"day": state.day, "what": what, "from": float(state.hour)}})
 
 
 func end_day() -> void:

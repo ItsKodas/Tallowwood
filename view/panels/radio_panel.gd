@@ -1,8 +1,9 @@
 class_name RadioPanel
 extends ChunkyPanel
 
-# Tuning a radio: on or off, which station, and how loud. Every press asks the host for all three, going on from what this
-# panel last asked for, so a quick second press isn't lost while the first one's answer is still on its way.
+# Tuning a radio: on or off, which station, how loud, and on Game music which song. Every press asks the host for all of
+# them, going on from what this panel last asked for, so a quick second press isn't lost while the first one's answer is
+# still on its way.
 
 signal closed
 
@@ -16,16 +17,23 @@ const UNLIT_BLOCK := LIT * Color(0.7, 0.7, 0.7, 1.0)
 const BIG := 30
 
 var id: int
-# {is_on, station, volume}, as I last asked for it or heard it is.
+# {is_on, station, volume, track}, as I last asked for it or heard it is.
 var _tune := {}
 # Presses I've sent that the host hasn't answered yet.
 var _waiting := 0
 # Says how the station is coming through here: "no_signal" while it can't be heard.
 var _status_of: Callable
+# Says which song a radio on Game music is playing here: the one picked on it, or the one playing behind.
+var _song_of: Callable
 var _window: ChunkyPanel
 var _station := Chunky.label("", BIG, Brush.DARK)
 var _blocks := Loudness.new()
 var _no_signal := Chunky.label("No signal", Brush.WORDS - 1, Brush.DARK)
+# On Game music: the song's name, with a button either side to go back or on through the songs.
+var _song := Chunky.label("", Brush.WORDS, Brush.DARK)
+var _back := ChunkyButton.new([{"words": "<"}])
+var _forward := ChunkyButton.new([{"words": ">"}])
+var _songs := Chunky.row([_back, _song, _forward], 6)
 var _tuning := RadioKnob.new(RadioDial.KEYS.size())
 var _volume := RadioKnob.new(RadioDial.MOST_VOLUME + 1)
 var _switch := ChunkyButton.new([])
@@ -33,9 +41,16 @@ var _stations: Array[ChunkyButton] = []
 var _tuned_by := Chunky.label("", Brush.WORDS - 1, Chunky.FAINT)
 
 
-func _init(build_id: int, status_of := func(_id: int) -> String: return "") -> void:
+func _init(build_id: int, status_of := func(_id: int) -> String: return "", song_of := func(_id: int) -> String: return "") -> void:
 	id = build_id
 	_status_of = status_of
+	_song_of = song_of
+	_back.pressed.connect(_skip.bind(-1))
+	_forward.pressed.connect(_skip.bind(1))
+	_song.side = HORIZONTAL_ALIGNMENT_CENTER
+	_song.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_songs.alignment = BoxContainer.ALIGNMENT_CENTER
+	_songs.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_switch.pressed.connect(func() -> void: _ask({"is_on": not _tune.get("is_on", false)}))
 	_tuning.turned.connect(func(at: int) -> void: _ask({"station": RadioDial.KEYS[at]}))
 	_volume.turned.connect(func(loud: int) -> void: _ask({"volume": loud}))
@@ -45,7 +60,7 @@ func _init(build_id: int, status_of := func(_id: int) -> String: return "") -> v
 	_blocks.dim = UNLIT_BLOCK
 	_blocks.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_no_signal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var shown := Chunky.stack([_station, _blocks, _no_signal], 6)
+	var shown := Chunky.stack([_station, _songs, _blocks, _no_signal], 6)
 	shown.alignment = BoxContainer.ALIGNMENT_CENTER
 	_window = ChunkyPanel.new([shown], 10.0)
 	_window.line = Brush.DARK
@@ -65,7 +80,7 @@ func _init(build_id: int, status_of := func(_id: int) -> String: return "") -> v
 	_tuned_by.can_trim = true
 	_tuned_by.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tuned_by.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var close := ChunkyButton.new([{"words": "Done"}, {"key": "E"}], func() -> void: closed.emit())
+	var close := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func() -> void: closed.emit())
 	super([Chunky.row([Grille.new(), _window, _controls()], 12), list, Chunky.row([_tuned_by, close], 10)])
 	fill = GoodsLook.RADIO_WOOD
 	line = Paint.SLATS
@@ -107,6 +122,9 @@ func _fit_name() -> void:
 	var longest: float = RadioDial.STATIONS.map(func(one: Dictionary) -> float: return Brush.words_size(one.name, -1.0, BIG).x).max()
 	_station.wraps_at = ceilf(longest)
 	_station.fit()
+	var longest_song: float = RadioDial.songs().map(func(key: String) -> float: return Brush.words_size(RadioDial.song_name(key), -1.0, Brush.WORDS).x).max()
+	_song.wraps_at = ceilf(longest_song)
+	_song.fit()
 
 
 func _enter_tree() -> void:
@@ -122,6 +140,10 @@ func _exit_tree() -> void:
 
 func _process(_delta: float) -> void:
 	_show(_no_signal, _tune.get("is_on", false) and _status_of.call(id) == NO_SIGNAL)
+	# In step with the music behind, the song changes with it.
+	var song := RadioDial.song_name(_song_now())
+	if _song.text != song:
+		_song.text = song
 
 
 # Hidden things keep their room, so the panel never changes size under the mouse.
@@ -142,6 +164,12 @@ func refresh() -> void:
 	_window.queue_redraw()
 	_station.text = RadioDial.name_of(key)
 	_show(_station, on)
+	var on_game := on and key == "game"
+	_song.text = RadioDial.song_name(_song_now())
+	_show(_songs, on_game)
+	for button: ChunkyButton in [_back, _forward]:
+		button.disabled = not on_game
+		button.mouse_filter = Control.MOUSE_FILTER_STOP if on_game else Control.MOUSE_FILTER_IGNORE
 	_show(_blocks, on)
 	_blocks.lit = loud
 	_tuning.value = maxi(RadioDial.KEYS.find(key), 0)
@@ -161,6 +189,21 @@ func _pick(key: String) -> void:
 	refresh()
 
 
+# The song it plays on Game music: the one picked, or the one playing behind.
+func _song_now() -> String:
+	var picked: String = _tune.get("track", "")
+	return picked if picked != "" else _song_of.call(id)
+
+
+# Back (-1) or on (1) through every song, going round from the last to the first. From the music behind, it's the one
+# before or after that.
+func _skip(by: int) -> void:
+	var list := RadioDial.songs()
+	var at := list.find(_song_now())
+	var to := posmod(at + by, list.size()) if at >= 0 else (0 if by > 0 else list.size() - 1)
+	_ask({"track": list[to]})
+
+
 func _ask(fields: Dictionary) -> void:
 	if not Session.state.builds.has(id):
 		return
@@ -170,7 +213,7 @@ func _ask(fields: Dictionary) -> void:
 	_tune = wanted
 	_waiting += 1
 	refresh()
-	Session.ask("tune", {"id": id, "is_on": wanted.is_on, "station": wanted.station, "volume": wanted.volume})
+	Session.ask("tune", {"id": id, "is_on": wanted.is_on, "station": wanted.station, "volume": wanted.volume, "track": wanted.track})
 
 
 # What the host changed. Each change to this radio from me answers one of my presses. Until they're all answered, only

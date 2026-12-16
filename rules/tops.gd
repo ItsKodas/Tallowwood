@@ -1,9 +1,9 @@
 class_name Tops
 extends RefCounted
 
-# What a radio can stand on besides the ground: the top of a table, or the ledge of a window. A radio on a top remembers
-# which build it's on (on), and one on a ledge which wall edge (ledge). Either way it has at and angle, like anything that
-# can go anywhere. The host keeps it in step when its table moves or its table or window goes.
+# What a radio or a bell (RIDERS) can stand on besides the ground: the top of a table, or the ledge of a window. One on a
+# top remembers which build it's on (on), and one on a ledge which wall edge (ledge). Either way it has at and angle, like
+# anything that can go anywhere. The host keeps it in step when its table moves or its table or window goes.
 
 # The top faces as BuildLook draws them: how high, and how big before turning.
 const TOPS := {
@@ -17,7 +17,7 @@ const LEDGES := {"timber_window": 0.755, "stone_window": 0.755, "serving_window"
 # How deep each ledge's board is, across the wall.
 const LEDGE_DEPTHS := {"timber_window": 0.32, "stone_window": 0.32, "serving_window": 0.56}
 # Only these ride.
-const RIDERS := ["wireless"]
+const RIDERS := ["wireless", "bell"]
 
 const OVER_EDGE := "That would hang over the edge."
 const NO_LEDGE := "There's no ledge there."
@@ -68,21 +68,23 @@ static func carried(radio: Dictionary, was: Dictionary, now: Dictionary) -> Dict
 	return out
 
 
-# How far off the ground it stands. 0 if what it was on has gone.
-static func high_of(state: Dictionary, build: Dictionary) -> float:
+# How far off the ground it stands. 0 if what it was on has gone. lowered gives how far down a window's ledge is drawn, for
+# whoever sees it dropped low from indoors.
+static func high_of(state: Dictionary, build: Dictionary, lowered := Callable()) -> float:
 	if build.has("on"):
 		var table: Dictionary = state.get("builds", {}).get(build.on, {})
 		var what: String = table.get("what", "")
 		return TOPS[what].high if TOPS.has(what) else 0.0
 	if build.has("ledge"):
 		var piece: Dictionary = state.get("walls", {}).get(build.ledge, {})
-		return LEDGES.get(piece.get("what", ""), 0.0)
+		return LEDGES.get(piece.get("what", ""), 0.0) - (lowered.call(build.ledge) if lowered.is_valid() and LEDGES.has(piece.get("what", "")) else 0.0)
 	return 0.0
 
 
 # The first top the line from the camera meets, nearest from: {on, at} on a finished table, {ledge, at} on a window's
-# ledge, or {} if it meets none. Only what's within building reach of where the line comes down is looked at.
-static func top_at(state: Dictionary, from: Vector3, towards: Vector3) -> Dictionary:
+# ledge, or {} if it meets none. Only what's within building reach of where the line comes down is looked at. lowered is the
+# same as for high_of().
+static func top_at(state: Dictionary, from: Vector3, towards: Vector3, lowered := Callable()) -> Dictionary:
 	if towards.y >= 0.0:
 		return {}
 	var down := from - towards * from.y / towards.y
@@ -102,7 +104,7 @@ static func top_at(state: Dictionary, from: Vector3, towards: Vector3) -> Dictio
 		var what: String = state.walls[edge].get("what", "")
 		if not LEDGES.has(what) or Edges.middle(edge).distance_to(ground) > near:
 			continue
-		var met := meets(from, towards, LEDGES[what])
+		var met := meets(from, towards, LEDGES[what] - (lowered.call(edge) if lowered.is_valid() else 0.0))
 		if met.size() == 2 and met[1] < nearest and _ledge_face(edge, what).has_point(met[0]):
 			nearest = met[1]
 			best = {"ledge": edge, "at": met[0]}
@@ -138,6 +140,15 @@ static func real_only(what: String) -> String:
 	return "Needs %s, or a %s in your hands." % [" and ".join(parts), Things.ITEMS[Things.BUILDS[what].item].name.to_lower()]
 
 
+# What whoever takes away what these ride on gets back: the one thing each is, as {item: how many}.
+static func given_back(state: Dictionary, riders: Array[int]) -> Dictionary:
+	var out := {}
+	for id in riders:
+		var item: String = Things.BUILDS[state.builds[id].what].item
+		out[item] = out.get(item, 0) + 1
+	return out
+
+
 # What's on this table.
 static func riders_on(state: Dictionary, id: int) -> Array[int]:
 	var out: Array[int] = []
@@ -156,8 +167,8 @@ static func riders_at(state: Dictionary, edge: Vector2i) -> Array[int]:
 	return out
 
 
-# For a save: anything that says it's on something that isn't there, or isn't a top or a ledge, is on the ground. Only a
-# radio rides, and it always has at and angle. One that says both keeps its table. A ledge holds one, the first.
+# For a save: anything that says it's on something that isn't there, or isn't a top or a ledge, is on the ground. Only
+# RIDERS ride, and they always have at and angle. One that says both keeps its table. A ledge holds one, the first.
 static func drop_bad(state: Dictionary) -> void:
 	var ledges := {}
 	var ids: Array = state.builds.keys()

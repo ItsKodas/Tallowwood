@@ -40,6 +40,12 @@ var _light := SpotLight3D.new()
 var _board: MeshInstance3D
 var _time := 0.0
 var _flashers: Array[MeshInstance3D] = []
+# Every wheel, as [blocks it was drawn with, how far along, radius], and then the turning wheels themselves.
+var _wheel_spots := []
+var _turning: Array[MeshInstance3D] = []
+# How far it's rolled, and where it was, so the wheels turn as it goes.
+var _rolled := 0.0
+var _was: Variant = null
 var _flash: OmniLight3D
 
 
@@ -59,7 +65,10 @@ func _init(vehicle: Dictionary) -> void:
 			_ute(blocks, 1.0, cab, false)
 			_caravan(towed, cab)
 		"car":
-			_car(blocks, cab)
+			if is_four_wd(vehicle):
+				_four_wd(blocks, cab)
+			else:
+				_car(blocks, cab)
 		"truck":
 			_truck(blocks)
 		"ambulance":
@@ -71,6 +80,14 @@ func _init(vehicle: Dictionary) -> void:
 		trailer = towed.node()
 		trailer.position.x = HITCH[kind]
 		add_child(trailer)
+	for spot in _wheel_spots:
+		var wheel := MeshInstance3D.new()
+		wheel.mesh = wheel_mesh(spot[2], HUBS[(vehicle.id * 7 + _kind_number()) % HUBS.size()])
+		wheel.set_meta("from", fposmod(vehicle.id * 2.3 + _turning.size() * 1.7, TAU))
+		wheel.position = Vector3(spot[1], spot[2], 0.0)
+		wheel.set_meta("radius", spot[2])
+		(_body if spot[0] == blocks else trailer).add_child(wheel)
+		_turning.append(wheel)
 	_board = _loose_board().node()
 	_board.position = Vector3(-length / 2.0 + 0.35, 0.62 if kind != "semi" else 0.55, -0.5)
 	add_child(_board)
@@ -105,6 +122,7 @@ func shine(brightness: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_roll()
 	if not _flashers.is_empty():
 		_time += delta
 		# Two quick ones on one side and then two on the other.
@@ -232,6 +250,37 @@ func _ute(blocks: Blocks, x: float, color: Color, has_swag: bool) -> void:
 	_front(blocks, x + 0.98, 0.38, 0.6)
 
 
+# Every third car or so is a big boxy 4WD wagon instead of a station wagon. It's the same size on the road.
+static func is_four_wd(vehicle: Dictionary) -> bool:
+	return vehicle.kind == "car" and not vehicle.get("col", false) and int(vehicle.id / CABS.size()) % 3 == 1
+
+
+# A tall, square 4WD wagon: big tyres, a stripe along the side, a roof rack, a bull bar and a spare wheel on the back door.
+func _four_wd(blocks: Blocks, color: Color) -> void:
+	_wheels(blocks, [FRONT_WHEELS.car + 0.02, BACK_WHEELS.car - 0.02], 0.21)
+	# Wheel arches, a shade darker.
+	for x in [FRONT_WHEELS.car + 0.02, BACK_WHEELS.car - 0.02]:
+		blocks.box(Vector3(x, 0.44, 0.0), Vector3(0.5, 0.06, 0.84), color.darkened(0.2))
+	blocks.box(Vector3(0.0, 0.43, 0.0), Vector3(1.84, 0.28, 0.78), color)
+	blocks.box(Vector3(0.0, 0.4, 0.0), Vector3(1.86, 0.06, 0.8), Color("f2e8d4"))
+	blocks.box(Vector3(0.0, 0.32, 0.0), Vector3(1.82, 0.06, 0.79), color.darkened(0.35))
+	blocks.box(Vector3(0.68, 0.59, 0.0), Vector3(0.46, 0.05, 0.7), color.lightened(0.08))
+	blocks.box(Vector3(-0.24, 0.72, 0.0), Vector3(1.3, 0.3, 0.68), GLASS)
+	for x in [-0.86, -0.42, 0.04, 0.4]:
+		blocks.box(Vector3(x, 0.72, 0.0), Vector3(0.07, 0.31, 0.7), color)
+	blocks.box(Vector3(-0.24, 0.9, 0.0), Vector3(1.32, 0.07, 0.7), color.lightened(0.15))
+	# A roof rack.
+	for x in [-0.72, -0.24, 0.24]:
+		blocks.box(Vector3(x, 0.97, 0.0), Vector3(0.04, 0.05, 0.72), CHROME)
+	for z in [-0.34, 0.34]:
+		blocks.box(Vector3(-0.24, 1.0, z), Vector3(1.04, 0.03, 0.03), CHROME)
+	# The spare on the back door.
+	blocks.tube(Vector3(-1.06, 0.56, 0.0), 0.12, 0.17, 0.17, TYRE, 8, Basis(Vector3.FORWARD, PI / 2.0))
+	blocks.tube(Vector3(-1.08, 0.56, 0.0), 0.02, 0.09, 0.09, color.lightened(0.1), 6, Basis(Vector3.FORWARD, PI / 2.0))
+	blocks.box(Vector3(-0.93, 0.5, 0.0), Vector3(0.04, 0.08, 0.7), Blocks.lamp(Color("d94a3d")))
+	_front(blocks, 0.93, 0.46, 0.64)
+
+
 # A station wagon with roof racks.
 func _car(blocks: Blocks, color: Color) -> void:
 	_wheels(blocks, [FRONT_WHEELS.car, BACK_WHEELS.car], 0.17)
@@ -262,9 +311,52 @@ func _caravan(blocks: Blocks, color: Color) -> void:
 
 func _wheels(blocks: Blocks, along: Array, radius: float) -> void:
 	for x in along:
-		for z in [-0.43, 0.29]:
-			blocks.tube(Vector3(x, radius, z), 0.14, radius, radius, TYRE, 8, Basis(Vector3.RIGHT, PI / 2.0))
-		blocks.tube(Vector3(x, radius, -0.44), 0.02, radius * 0.5, radius * 0.5, CHROME, 6, Basis(Vector3.RIGHT, PI / 2.0))
+		_wheel_spots.append([blocks, x, radius])
+
+
+# A pair of wheels on an axle, centred on it. Hubs differ from one vehicle to the next: chrome with a ring of nuts, plain
+# white steel ones with holes round them, or dark alloys with spokes. Nothing's painted right across, so they don't all
+# flash the same line as they turn.
+const HUBS := ["chrome", "steel", "alloy"]
+const STEEL := Color("e9e2d2")
+const ALLOY := Color("5b5560")
+
+
+static func wheel_mesh(radius: float, hub: String) -> Mesh:
+	return Blocks.keep("vehicle wheels %.3f %s" % [radius, hub], func():
+		var blocks := Blocks.new()
+		var across := Basis(Vector3.RIGHT, PI / 2.0)
+		var color: Color = {"chrome": CHROME, "steel": STEEL, "alloy": ALLOY}[hub]
+		var marks: Color = {"chrome": CHROME.darkened(0.45), "steel": TYRE.lightened(0.05), "alloy": CHROME.darkened(0.1)}[hub]
+		var many: int = {"chrome": 5, "steel": 4, "alloy": 5}[hub]
+		var out_at: float = {"chrome": 0.28, "steel": 0.4, "alloy": 0.32}[hub]
+		for side in [[-0.43, -0.44], [0.29, 0.43]]:
+			blocks.tube(Vector3(0.0, 0.0, side[0]), 0.14, radius, radius, TYRE, 8, across)
+			blocks.tube(Vector3(0.0, 0.0, side[1]), 0.02, radius * 0.58, radius * 0.58, color, 8, across)
+			var face: float = side[1] - 0.005 if side[1] < 0.0 else side[1] + 0.025
+			for i in many:
+				var round_it := Vector2.UP.rotated(TAU * i / many) * radius * out_at
+				var big: float = radius * (0.2 if hub == "alloy" else 0.13)
+				blocks.box(Vector3(round_it.x, round_it.y, face), Vector3(big, big if hub != "alloy" else radius * 0.3, 0.02), marks, Basis(Vector3.BACK, TAU * i / many))
+		return blocks.mesh())
+
+
+func _kind_number() -> int:
+	return LONG.keys().find(kind)
+
+
+# Turns the wheels by how far it's gone since last time, backwards when it backs up.
+func _roll() -> void:
+	var place := global_transform if is_inside_tree() else transform
+	var at := place.origin
+	if _was != null:
+		var ahead := place.basis.x
+		var size := ahead.length()
+		if size > 0.0:
+			_rolled += (at - _was).dot(ahead / size) / size
+	_was = at
+	for wheel in _turning:
+		wheel.rotation.z = wheel.get_meta("from") - _rolled / float(wheel.get_meta("radius"))
 
 
 # Grille, bull bar and headlights.

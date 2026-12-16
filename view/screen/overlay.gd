@@ -77,7 +77,9 @@ func _draw() -> void:
 	# Under names, so they're never hidden.
 	_draw_open(brush)
 	var places := _main.folks.name_places()
-	var shows_all := Session.people_here().size() > 1 or Input.is_action_pressed("show_names")
+	# N typed into the host's console, or any box, is only a letter.
+	var asks_names := Input.is_action_pressed("show_names") and not _main.around.console.visible and not get_viewport().gui_get_focus_owner() is LineEdit
+	var shows_all := Session.people_here().size() > 1 or asks_names
 	for player in places:
 		var at := _main.screen.on_screen(places[player])
 		var person: Dictionary = Session.state.people.get(player, {})
@@ -88,7 +90,7 @@ func _draw() -> void:
 			brush.words("z".repeat(zeds), at - Vector2(0.0, 26.0))
 		if _main.is_indoors() and player != Session.me and not _main.can_see(Vector2(places[player].x, places[player].z)):
 			at = at.clamp(KEEPS_IN, Vector2(size.x, _main.hud.top_of_bar()) - KEEPS_IN)
-		if shows_all and (player != Session.me or Input.is_action_pressed("show_names")):
+		if shows_all and (player != Session.me or asks_names):
 			brush.words(player, at - Vector2(0.0, 8.0), Brush.WORDS - 1, PlainLook.PEOPLE[person.look.color].lightened(0.35))
 	_draw_benches(brush)
 	_draw_counters(brush)
@@ -115,12 +117,14 @@ func _draw() -> void:
 func _draw_counters(brush: Brush) -> void:
 	var waiting := 0
 	var is_near := false
+	var at_bells := true
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
-		if build.what != "counter" or build.get("waiting", 0) <= 0 and build.get("ticket") == null:
+		if not Dishes.is_serving_spot(Session.state, build) or build.get("waiting", 0) <= 0 and build.get("ticket") == null:
 			continue
 		var middle := Plot.middle_of(build)
 		waiting += build.get("waiting", 0)
+		at_bells = at_bells and build.what == "bell"
 		is_near = is_near or middle.distance_to(_main.folks.spot) < COUNTER_NEAR
 		var ticket: Variant = build.get("ticket")
 		if ticket != null and _main.can_see(middle):
@@ -131,18 +135,18 @@ func _draw_counters(brush: Brush) -> void:
 			brush.box(Rect2(corner, room), Color("f4ecd8"), Color("8a6a4a"))
 			brush.line(parts, corner + Vector2(8.0, 5.0), Brush.DARK)
 	if waiting > 0 and not is_near:
-		var words := [{"words": "%d waiting at the counter" % waiting}]
+		var words := [{"words": "%d waiting at the %s" % [waiting, "bell" if at_bells else "counter"]}]
 		var room := brush.line_size(words) + Vector2(20.0, 12.0)
 		var corner := Vector2(((size.x - room.x) / 2.0), Hud.MARGIN).round()
 		brush.box(Rect2(corner, room))
 		brush.line(words, corner + Vector2(10.0, 6.0))
 
 
-# OPEN or CLOSED over each counter, the same colours as the shop sign's. Not while it shows an order.
+# OPEN or CLOSED over each counter and bell, the same colours as the shop sign's. Not while it shows an order.
 func _draw_open(brush: Brush) -> void:
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
-		if build.what != "counter" or build.left > 0 or build.get("ticket") != null:
+		if not Dishes.is_serving_spot(Session.state, build) or build.left > 0 or build.get("ticket") != null:
 			continue
 		var middle := Plot.middle_of(build)
 		if not _main.can_see(middle):

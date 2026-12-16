@@ -16,6 +16,9 @@ const HEAD := 2
 # How many of those have to be covered before anything goes thin. It stays thin until fewer than this many are.
 const HIDDEN_FROM := 4
 const HIDDEN_UNTIL := 3
+# Something at least this high, standing in front of all of someone but their head, hides them too: the top of a head
+# poking over tall shelves is no help finding yourself. A counter or a table never does, so serving stays plain.
+const TALL := 1.5
 
 # Each is called with a place on the map, and gives [[mesh, where it stands], ...] for what could cover someone there. A doorframe
 # has true as well, because it only ever covers a face, and that's enough.
@@ -80,19 +83,25 @@ func is_hidden(spots: Array, was_hidden: bool) -> bool:
 	var middle := middle_of(spots)
 	var covered := {}
 	var framed := {}
+	var by_tall := {}
 	for source in _sources:
 		for one in source.call(Vector2(middle.x, middle.z)):
 			var shape: TriangleMesh = one[0].generate_triangle_mesh() if one[0] != null else null
 			if shape == null:
 				continue
 			var inside: Transform3D = one[1].affine_inverse()
+			var is_tall: bool = (one[1] * one[0].get_aabb()).end.y >= TALL
 			for i in spots.size():
-				if not (covered.has(i) and (one.size() < 3 or framed.has(i))) and not shape.intersect_ray(inside * spots[i], inside.basis * towards).is_empty():
+				if not (covered.has(i) and (one.size() < 3 or framed.has(i)) and (by_tall.has(i) or not is_tall)) and not shape.intersect_ray(inside * spots[i], inside.basis * towards).is_empty():
 					covered[i] = true
+					if is_tall:
+						by_tall[i] = true
 					if one.size() > 2 and one[2] and i < HEAD:
 						framed[i] = true
 			if covered.size() == spots.size() or framed.size() == HEAD:
 				return true
+	if range(HEAD, spots.size()).all(func(i): return by_tall.has(i)):
+		return true
 	var heads := range(HEAD).filter(func(i): return covered.has(i)).size()
 	if was_hidden:
 		return heads > 0 and covered.size() >= HIDDEN_UNTIL

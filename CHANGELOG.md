@@ -3,6 +3,41 @@
 Every release of Dusk One, newest first. Everyone playing together needs the same version, and the title screen says which
 one you've got.
 
+## 0.4.0 (16 December 2026)
+
+- Four new songs for the dusk rush, busier and a little tense: Full House, Air Brakes, Headlights and Rush Hour. The
+  two bouncy old ones are gone.
+- On the game's own music, skip back and forth through the songs on a radio with < and >. Everyone near it hears the
+  song you picked.
+- Radios sound rougher up close, like a little radio in a box. They're easier to place by ear, and much more muffled
+  and echoey far off.
+- Shelves and other tall things go see-through when they hide you, even with the top of your head showing over them.
+- Indoors, you can see everything outside again: nothing goes dark. The walls and windows between you and the room drop
+  down low instead of going see-through. Serving windows still go see-through, and doors stay up.
+- Indoors, rain still falls outside where you can see it. Only the room you're in stays dry.
+- The host has a console: the key left of 1 opens and closes it. Tab fills in what you're typing. Type help for what it can
+  do. weather clear, showers, rain or storm sets the weather for everyone until the next morning, and weather auto gives
+  the day its own weather back.
+- Two more console commands for the host: time sets the clock for everyone (time dusk, time 9, time 1 for 1 am), and
+  give puts things in your bag (give planks 50, or give planks for a stack). Sunbeams through doors and windows are softer,
+  and fade away when you look from the sun's side, where they used to glare.
+- New keys: Tab opens your backpack (I still does), F sits you on a bench as well as using things, and Q and E
+  turn the view in place of the arrow keys. Hold N to see names. Panels close with Esc.
+- Every song has a short name on the radio, such as Open Road, Smoko, Storm Front and Rush Hour.
+- A service bell, in the build menu's Kitchen tab, for 2 planks. Put it on the ground, a table, a crate or a window ledge
+  and it works like a counter: customers queue at its front and you serve from behind it. In a window it faces out, so the
+  queue's outside. It rings when someone's waiting.
+- Big boxy 4WD wagons on the highway, with a spare wheel on the back and a roof rack. About a third of the cars are one.
+- Wheels turn as vehicles roll, and hubs differ from one to the next.
+- Birds at the birdbath chatter more softly and less often, and keep out of the rain. The barbecue sizzles more gently.
+- Travellers stopping for a rest in the daytime sometimes cook on a barbecue first, more often at meal times, but not in
+  the rain. They stand at it turning the food with tongs, then take the plate to a seat to eat. It only smokes and
+  sizzles while someone's cooking on it.
+- Travellers eating at a seat keep the plate on their lap and take a bite now and then.
+- Crafting is a grid of pictures. Click one to see what each one needs and how many of each are here, pick how many with
+  - and + or Most, then one button makes them all. What takes a workbench is greyed until you stand by one, and so is
+  anything you're short of. What's being made is underneath, and the amount goes red if there isn't enough for it.
+
 ## 0.3.0 (16 December 2026)
 
 - A backpack. What doesn't fit in your hotbar goes in it, so chopping, picking and taking from storage keep going.
@@ -167,14 +202,14 @@ one you've got.
   radio stations or the game's own music, and set the volume.
 - Everyone near a radio hears the same station, though a live one can be a few seconds apart from one computer to the
   next. The game's own music fades out near a radio that's on, and back in as you walk away.
-- Put a radio on a picnic table, prep table, counter or crate, or on the ledge of a serving window or open window. It
-  moves with its table, and whoever takes the table or window down gets the radio back.
-- The radio's panel looks like a radio: turn the knobs to tune and set the volume, flick it on or off, or click any
-  station in the list.
-- The louder a radio, the further it carries, right across the land at full volume. Far off it sounds muffled, with an
-  echo, and you can tell which side it's on.
 - There's a Radio slider in the options.
 - With no internet, a radio plays static.
+- Put a radio on a picnic table, prep table, counter or crate, or on the ledge of a serving window or an open window. It
+  goes where the table goes, and taking the table or window down gives you the radio back.
+- A radio's panel looks like the radio. Twist the tuning and volume knobs, or click a station.
+- The louder a radio's turned up, the further it carries, right across the land at full volume. Far off it sounds muffled
+  and echoey.
+- You can hear which side a radio's on.
 - Parking, in the build menu. Lay parking bays and long bays beside the road, and drivers take the smallest free bay that's
   for them, nearest what they came for, instead of stopping wherever. Customers leave the bays beside a delivery bay free. Long bays keep room for caravans and semis.
 - Click a bay to choose who parks there: anyone, big rigs (long bays only), deliveries or nobody. Delivery trucks use a

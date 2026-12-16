@@ -60,7 +60,7 @@ func _init(build_id: int) -> void:
 	_who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_switch.pressed.connect(func(): Session.ask("private", {"id": id, "is_private": not _is_private()}))
-	var close := ChunkyButton.new([{"words": "Close"}, {"key": "E"}], func(): closed.emit())
+	var close := ChunkyButton.new([{"words": "Close"}, {"key": "Esc"}], func(): closed.emit())
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var all := ChunkyButton.new([{"words": "Take everything"}, {"key": "F"}], take_all, true)
 	var parts := [Chunky.label(Things.BUILDS[build.what].name, Chunky.TITLE), shown, Chunky.paragraph(hint, 300.0, Brush.WORDS - 1, Chunky.FAINT)]

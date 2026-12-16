@@ -2,7 +2,7 @@ class_name IconButton
 extends BaseButton
 
 # A button that's only a picture from Icons. Its box shows under the mouse, and turns orange while it's switched on.
-# Only the mouse works it, so it never takes WASD or E.
+# Only the mouse works it, so it never takes WASD, Tab or E.
 
 # In chunky pixels.
 const ROOM := 15.0
