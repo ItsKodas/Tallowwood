@@ -25,6 +25,9 @@ one you've got.
   it takes them straight in. Turn it off in the Esc menu.
 - Popups along the bottom go behind an open backpack, crafting, radio or other panel, instead of over it.
 - The morning card names salads, sandwiches, wraps and fruit cups sold at the counter, instead of a blank.
+- Wood, stone and gravel stockpiles sell from beside a sign, like any storage, and ones in older saves go on sale too.
+  Make one private from its panel to keep it for building. Plank and brick stockpiles stay private.
+- Standing just outside a building, within 8 tiles, you can use what's in a stockpile inside it.
 
 ## 0.4.0 (16 December 2026)
 
