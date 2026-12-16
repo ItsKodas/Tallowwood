@@ -354,6 +354,10 @@ func test_panel_fits(t):
 	t.eq(panel.size, untuned, "the same size on, with who tuned it and No signal, as off")
 	for size in [Vector2i(1280, 720), SMALLEST]:
 		window.size = size
+		await tree.process_frame
+		await tree.process_frame
+		var list_size: int = panel._stations[0].parts[0].get("size", Brush.WORDS)
+		t.ok(Brush.dot(panel._station.font_size) > Brush.dot(list_size), "the name is drawn bigger than the list on %dx%d: %d against %d" % [size.x, size.y, Brush.dot(panel._station.font_size), Brush.dot(list_size)])
 		var widths := []
 		for key in ["sunshine", "unearthed", "game"]:
 			for is_on in [true, false]:

@@ -10,6 +10,9 @@ const NO_SIGNAL := "no_signal"
 # The window glows like the dial on the radio itself while it's on, with dark words on it.
 const LIT := BuildLook.DIAL_LIGHT
 const UNLIT_BLOCK := Color("b36a24")
+# The station's name, big: its letters come out at least half as big again as the list's at every window size (Chunky.TITLE
+# rounds to the list's own size in a small window).
+const BIG := 30
 
 var id: int
 # {is_on, station, volume}, as I last asked for it or heard it is.
@@ -19,7 +22,7 @@ var _waiting := 0
 # Says how the station is coming through here: "no_signal" while it can't be heard.
 var _status_of: Callable
 var _window: ChunkyPanel
-var _station := Chunky.label("", Chunky.TITLE, Brush.DARK)
+var _station := Chunky.label("", BIG, Brush.DARK)
 var _blocks := Loudness.new()
 var _no_signal := Chunky.label("No signal", Brush.WORDS - 1, Brush.DARK)
 var _tuning := RadioKnob.new(RadioDial.KEYS.size())
@@ -100,7 +103,7 @@ func _ready() -> void:
 
 # As wide as the longest name, which changes a little with the window, so every name sits in the middle of the window.
 func _fit_name() -> void:
-	var longest: float = RadioDial.STATIONS.map(func(one: Dictionary) -> float: return Brush.words_size(one.name, -1.0, Chunky.TITLE).x).max()
+	var longest: float = RadioDial.STATIONS.map(func(one: Dictionary) -> float: return Brush.words_size(one.name, -1.0, BIG).x).max()
 	_station.wraps_at = ceilf(longest)
 	_station.fit()
 
