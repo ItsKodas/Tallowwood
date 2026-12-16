@@ -14,8 +14,7 @@ const HOUR := 18.0
 # Everything up and down is in small pixels from the bottom.
 const LAND := 72
 const ROAD_HIGH := 124
-# The name sits in the sky between the top of the window and the tops of the mountains, so it never hides a summit.
-# But never closer to the top than this.
+# The name sits halfway between the top of the window and the treeline. But never closer to the top than this.
 const SIGN_TOP := 4
 # Small pixels a second.
 const CLOUD_SPEED := 1.2
@@ -137,8 +136,12 @@ func _fit() -> void:
 
 # How far down the name's top is, in a window this many small pixels high.
 static func sign_top(rows: int) -> int:
-	var summits: int = rows - LAND - STRIPS.peaks.up - STRIPS.peaks.cells.y
-	return maxi(roundi((summits - TitleSign.size().y) / 2.0), SIGN_TOP)
+	return maxi(roundi((treeline(rows) - TitleSign.size().y) / 2.0), SIGN_TOP)
+
+
+# How far down the top of the pines is.
+static func treeline(rows: int) -> int:
+	return rows - LAND - STRIPS.pines.up - STRIPS.pines.cells.y
 
 
 func _place(layer: Control, corner: Vector2i, size_in_cells: Vector2i) -> void:

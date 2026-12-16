@@ -55,12 +55,13 @@ func test_the_name_fits_the_narrowest_title(t):
 	t.ok(TitleSign.size().x < TitleView.COLUMNS - 20, "%d across" % TitleSign.size().x)
 
 
-func test_the_name_stays_above_the_mountains(t):
+func test_the_name_sits_halfway_down_to_the_trees(t):
 	for rows in [240, 260, 320, 480]:
-		var summits: int = rows - TitleView.LAND - TitleView.STRIPS.peaks.up - TitleView.STRIPS.peaks.cells.y
 		var top := TitleView.sign_top(rows)
+		var above := top
+		var below := TitleView.treeline(rows) - top - TitleSign.size().y
+		t.ok(absi(above - below) <= 1, "%d rows: %d above, %d below" % [rows, above, below])
 		t.ok(top >= TitleView.SIGN_TOP, "%d rows: not off the top" % rows)
-		t.ok(top + TitleSign.size().y <= summits, "%d rows: clear of the summits" % rows)
 
 
 func test_the_name_fits_a_narrow_loading_screen(t):
