@@ -29,11 +29,16 @@ const WET_GREY := Color("8a9098")
 const WET_GREYS := 0.5
 # How far the lamps come on in a storm, even at noon.
 const STORM_LAMPS := 0.6
+# How much of the sky's light is left at full dark, with Night brightness at its lowest and its highest.
+const DARKEST_LEFT := 0.15
+const LIGHTEST_LEFT := 0.45
 
 var light := {}
 # From WeatherView, each frame: how wet and grey it is, and how stormy.
 var wet := 0.0
 var storm := 0.0
+# The Night brightness setting, 0 to 1.
+var night_brightness := 0.5
 
 var _sun := DirectionalLight3D.new()
 # A weak light from beside the camera, so the sides facing us are never black. It turns with the camera, though the sun
@@ -42,6 +47,7 @@ var _fill := DirectionalLight3D.new()
 var _environment := Environment.new()
 var _shown := -1.0
 var _target := Day.STARTS
+var _taken := Color.BLACK
 
 
 func _init() -> void:
@@ -89,26 +95,62 @@ func step(seconds: float) -> void:
 	# It glides round with the camera.
 	_fill.basis = Basis.looking_at(Basis(Vector3.UP, -Iso.camera_turns * PI / 2.0) * FILL_FROM)
 	_fill.light_color = light.ambient
-	_fill.light_energy = light.ambient_energy * FILL_SHARE
+	_fill.light_energy = fill_for(light, night_brightness)
 	_environment.ambient_light_color = light.ambient.lerp(Color.WHITE, PALER)
-	_environment.ambient_light_energy = ambient_for(light)
+	_environment.ambient_light_energy = ambient_for(light, night_brightness)
+	var by_day := light.duplicate()
+	by_day.dark = 0.0
+	var was := _sky_light(ambient_for(by_day), fill_for(by_day))
+	var now := _sky_light(_environment.ambient_light_energy, _fill.light_energy)
+	_taken = Color(was.r - now.r, was.g - now.g, was.b - now.b, 1.0)
 	_point_sun(_light_at(snappedf(_shown, SUN_STEP_HOURS)))
 	Blocks.light_lamps(lamps())
 
 
-# How bright the light from the sky is, all round.
-static func ambient_for(by: Dictionary) -> float:
-	return by.ambient_energy * lerpf(SKY_BY_DAY, SKY_BY_NIGHT, by.lamps) * lerpf(BETWEEN_LIGHTS, 1.0, clampf(by.sun_energy / 0.3, 0.0, 1.0))
+# How much of the sky's light is left at full dark, for this Night brightness.
+static func night_left(brightness: float) -> float:
+	return lerpf(DARKEST_LEFT, LIGHTEST_LEFT, brightness)
 
 
-# The same light under rain and cloud: a weaker sun, a duller sky, and both greyer. The lamps go by the hour.
+# How bright the light from the sky is, all round. Once it's dark, only some of it is left, and the moon's dimming by cloud
+# makes no difference to it.
+static func ambient_for(by: Dictionary, brightness := 0.5) -> float:
+	var left := lerpf(1.0, night_left(brightness), by.dark)
+	return by.ambient_energy * lerpf(SKY_BY_DAY, SKY_BY_NIGHT, by.lamps) * lerpf(lerpf(BETWEEN_LIGHTS, 1.0, clampf(by.sun_energy / 0.3, 0.0, 1.0)), 1.0, by.dark) * left
+
+
+# How bright the light from beside the camera is, with the same share left at night.
+static func fill_for(by: Dictionary, brightness := 0.5) -> float:
+	var left := lerpf(1.0, night_left(brightness), by.dark)
+	return by.ambient_energy * FILL_SHARE * left
+
+
+# The same light under rain and cloud: a weaker sun, a duller sky, and both greyer. The lamps go by the hour. Once it's dark
+# the sky is no duller for rain, or a wet night would be darker than a dry one.
 static func dim(by: Dictionary, wet_by: float) -> Dictionary:
 	var out := by.duplicate()
 	out.sun_energy = by.sun_energy * (1.0 - WET_SUN * wet_by)
-	out.ambient_energy = by.ambient_energy * (1.0 - WET_SKY * wet_by)
+	out.ambient_energy = by.ambient_energy * (1.0 - WET_SKY * wet_by * (1.0 - by.dark))
 	out.sun = (by.sun as Color).lerp(WET_GREY, WET_GREYS * wet_by)
 	out.ambient = (by.ambient as Color).lerp(WET_GREY, WET_GREYS * wet_by)
 	return out
+
+
+# The sky and fill light the night took away this frame, as colour times energy, for giving back under roofs.
+func taken() -> Color:
+	return _taken
+
+
+# How dark it is this frame, 0 by day to 1 late at night.
+func dark() -> float:
+	return light.get("dark", 0.0)
+
+
+# The sky's light and the fill, added up as colour times energy.
+func _sky_light(sky_energy: float, fill_energy: float) -> Color:
+	var sky: Color = (light.ambient as Color).lerp(Color.WHITE, PALER) * sky_energy
+	var fill: Color = (light.ambient as Color) * fill_energy
+	return Color(sky.r + fill.r, sky.g + fill.g, sky.b + fill.b, 1.0)
 
 
 # How far the lamps are on: by the hour, or for a storm.
