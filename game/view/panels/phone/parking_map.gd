@@ -1,0 +1,158 @@
+class_name ParkingMap
+extends MapView
+
+# The road and the front of the land from above, drawn the way the M map draws it, small enough for the phone. Clicking a
+# bay picks it. Dragging along the road marks it No parking, or, starting on a mark, clears it. Nothing is sent until the
+# drag ends, and the app sends it.
+
+signal picked(id: int)
+signal marked(from: int, to: int, is_on: bool)
+
+# The road, the strip and the front of the land, in tiles.
+const VIEW := Rect2(0, -8, Plot.SIZE.x, 28)
+const HOVER := Color("fff3c4")
+const KEPT_CLEAR := Color("86dcff")
+
+# Where paths come down to the road, which the app works out. Tinted so it's plain why nobody stops there.
+var path_ends := {}
+# The bay picked in the app, or 0.
+var picked_id := 0
+# Where the pointer is on the ground, or INF when it's off the map.
+var hover := Vector2.INF
+var _drag_from := -1
+var _drag_to := -1
+var _drag_on := true
+
+
+func _init() -> void:
+	super()
+	visible = true
+	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	clip_contents = true
+	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+
+func _ready() -> void:
+	super()
+	_fit_phone()
+
+
+# Whole window pixels a tile, as wide as the phone's screen allows.
+func _fit_phone() -> void:
+	_scale = Brush.screen_scale()
+	tile = maxi(floori(PhonePanel.SCREEN_WIDTH * _scale / VIEW.size.x), 2)
+	var pixels := VIEW.size * tile
+	window = Vector2i(pixels)
+	_origin = VIEW.end * tile
+	custom_minimum_size = (pixels / _scale).ceil()
+	queue_redraw()
+
+
+func _process(_delta: float) -> void:
+	if not is_equal_approx(Brush.screen_scale(), _scale):
+		_fit_phone()
+
+
+static func column(x: float) -> int:
+	return clampi(floori(x), 0, Plot.SIZE.x - 1)
+
+
+# The bay drawn here, or 0.
+static func bay_at(state: Dictionary, ground: Vector2) -> int:
+	for id: int in state.builds:
+		var build: Dictionary = state.builds[id]
+		if Parking.is_bay(build.what) and build.has("cell") and Parking.drawn_rect(build).has_point(ground):
+			return id
+	return 0
+
+
+# The marks as they'd be once this drag is sent: only on my phone until then.
+func marks_now() -> Dictionary:
+	var marks: Dictionary = Session.state.get("no_parking", {})
+	if _drag_from < 0:
+		return marks
+	marks = marks.duplicate()
+	for x in Parking.columns(_drag_from, _drag_to):
+		if _drag_on:
+			marks[x] = Session.me
+		else:
+			marks.erase(x)
+	return marks
+
+
+func is_dragging() -> bool:
+	return _drag_from >= 0
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		hover = to_ground(event.position * _scale)
+		if _drag_from >= 0:
+			_drag_to = column(hover.x)
+		queue_redraw()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		var ground := to_ground(event.position * _scale)
+		if event.pressed:
+			var bay := bay_at(Session.state, ground)
+			if bay != 0:
+				picked.emit(bay)
+			elif ground.y < 0.0:
+				_drag_from = column(ground.x)
+				_drag_to = _drag_from
+				_drag_on = not Session.state.get("no_parking", {}).has(_drag_from)
+		elif _drag_from >= 0:
+			_drag_to = column(ground.x)
+			# Let go off the map, it isn't pointing at anything here any more.
+			if not Rect2(Vector2.ZERO, size).has_point(event.position):
+				hover = Vector2.INF
+			var from := _drag_from
+			_drag_from = -1
+			marked.emit(from, _drag_to, _drag_on)
+		accept_event()
+		queue_redraw()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_MOUSE_EXIT and _drag_from < 0:
+		hover = Vector2.INF
+		queue_redraw()
+
+
+func _draw() -> void:
+	if not Session.is_in():
+		return
+	var state := Session.state
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / _scale)
+	draw_rect(Rect2(Vector2.ZERO, Vector2(window)), BACK)
+	_draw_ground(state)
+	_draw_wild(state.wild)
+	_draw_road()
+	for x: int in path_ends:
+		_fill(Rect2(x, NO_PARKING_FROM, 1.0, GRAVEL_TO - NO_PARKING_FROM), Color(KEPT_CLEAR, 0.45))
+	_draw_no_parking(marks_now())
+	for id in state.builds:
+		_draw_build(state.builds[id], false)
+	_draw_pieces(state.walls, state.floors, false)
+	_draw_edge()
+	_draw_pointing(state)
+	draw_set_transform(Vector2.ZERO)
+
+
+# The picked bay, and what a click would do under the pointer.
+func _draw_pointing(state: Dictionary) -> void:
+	if state.builds.has(picked_id):
+		_outline(Parking.drawn_rect(state.builds[picked_id]), GHOST, 2.0)
+	if not hover.is_finite() or _drag_from >= 0:
+		return
+	var bay := bay_at(state, hover)
+	if bay != 0:
+		_outline(Parking.drawn_rect(state.builds[bay]), HOVER, 1.0)
+	elif hover.y < 0.0 and hover.y > VIEW.position.y:
+		var x := column(hover.x)
+		_outline(Rect2(x, NO_PARKING_FROM, 1.0, GRAVEL_TO - NO_PARKING_FROM), HOVER, 1.0)
+
+
+func _outline(rect: Rect2, color: Color, width: float) -> void:
+	var corner := to_window(rect.end).round()
+	draw_rect(Rect2(corner, to_window(rect.position).round() - corner), color, false, width)

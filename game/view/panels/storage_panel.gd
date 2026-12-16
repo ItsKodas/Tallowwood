@@ -23,6 +23,8 @@ var _slots: SlotRow
 var _is_pallet := false
 var _who := Chunky.label("")
 var _switch := ChunkyButton.new([])
+# Mine, so it can be put in from as well as the hotbar.
+var pack_row := SlotRow.new(8)
 
 
 func _init(build_id: int) -> void:
@@ -44,7 +46,7 @@ func _init(build_id: int) -> void:
 	var put_all := ChunkyButton.new([{"words": "Put everything in"}], func(): Session.ask("store_all", {"id": id}))
 	var stack := Bag.stack_of(_heap)
 	var take_one := ChunkyButton.new([{"words": "Take %d" % stack}], _take.bind(stack))
-	var take_lots := ChunkyButton.new([{"words": "Take all you can"}], _take.bind(most_in(Things.BAR, _heap)))
+	var take_lots := ChunkyButton.new([{"words": "Take all you can"}], _take.bind(most_in(Things.BAR + Carry.room_in(Session.state.people[Session.me]), _heap)))
 	var shown: Control = _slots
 	var hint := PALLET_HINT if _is_pallet else HINT
 	var buttons := [put_matching, put_all]
@@ -62,7 +64,14 @@ func _init(build_id: int) -> void:
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var all := ChunkyButton.new([{"words": "Take everything"}, {"key": "F"}], take_all, true)
 	var parts := [Chunky.label(Things.BUILDS[build.what].name, Chunky.TITLE), shown, Chunky.paragraph(hint, 300.0, Brush.WORDS - 1, Chunky.FAINT)]
-	super(parts + ([Chunky.row([all])] if _is_pallet else ([Chunky.row([_who, _switch])] if sells else []) + [Chunky.row(buttons)]) + [close])
+	pack_row.list = "pack"
+	pack_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	pack_row.clicked.connect(func(slot, is_right):
+		var mine: Variant = pack_row.slots[slot]
+		if mine != null:
+			Session.ask("store", {"id": id, "slot": slot, "many": Clicks.of_stack(mine.count, is_right), "list": "pack"}))
+	var pack := Chunky.stack([Chunky.label("Your backpack", Brush.WORDS - 1, Chunky.FAINT), pack_row], 4)
+	super(parts + ([Chunky.row([all])] if _is_pallet else ([Chunky.row([_who, _switch])] if sells else []) + [Chunky.row(buttons), pack]) + [close])
 	var unuseds: Array = [_who, _switch, put_matching, put_all] if _is_pallet else [all]
 	unuseds += [take_one, take_lots, _many, _bar] if _heap == "" else [_slots, put_all] + ([] if sells else [_who, _switch])
 	for unused: Node in unuseds:
@@ -93,7 +102,7 @@ func press_f() -> void:
 # As much as I've room for.
 func take_all() -> void:
 	var full := range(_slots.slots.size()).filter(func(i): return _slots.slots[i] != null)
-	var fits := full.filter(func(i): return Bag.room_for(Session.my_bar(), _slots.slots[i].item) > 0)
+	var fits := full.filter(func(i): return Carry.room_for(Session.state.people[Session.me], _slots.slots[i].item) > 0)
 	# If nothing fits, asking for one of them says why.
 	for i in full.slice(0, 1) if fits.is_empty() else fits:
 		var item: String = _slots.slots[i].item
@@ -104,6 +113,9 @@ func take_all() -> void:
 func refresh() -> void:
 	if not Session.state.builds.has(id):
 		return
+	var me: Dictionary = Session.state.people[Session.me]
+	pack_row.slots = me.get("pack", [])
+	pack_row.usable = Carry.room_in(Carry.copy(me))
 	var slots: Array = Session.state.builds[id].slots
 	if _heap == "":
 		_slots.slots = slots

@@ -239,13 +239,17 @@ func leave() -> void:
 		list.clear()
 
 
-func ask(action: String, args := {}) -> void:
+# False if it couldn't be asked at all, so no answer will come.
+func ask(action: String, args := {}) -> bool:
 	if not is_in():
-		return
+		return false
 	if is_host():
 		answered.emit(action, world.request(me, action, args))
 	elif Messages.fits("request", {"action": action, "args": args}):
 		_link.send([Link.HOST], "request", {"action": action, "args": args})
+	else:
+		return false
+	return true
 
 
 # Where I stand, what's in my hand, and what I'm busy with. Only the latest is sent.
@@ -612,7 +616,7 @@ static func _is_usable(found: Dictionary) -> bool:
 		return false
 	return (found.today.has_all(["sold", "gathered"]) and land.has_all(["number", "day", "hour", "money", "wild", "dents", "builds", "next_id", "people", "report"])
 		and land.wild.values().all(func(what): return Things.WILD.has(what)) and land.builds.values().all(func(build): return Things.BUILDS.has(build.what))
-		and land.people.values().all(func(person): return _are_goods(person.bar)) and land.builds.values().all(func(build): return _are_goods(build.get("slots", [])) and build.get("is_private", false) is bool)
+		and land.people.values().all(func(person): return _are_goods(person.bar) and _are_goods(person.get("pack") if person.get("pack") is Array else [])) and land.builds.values().all(func(build): return _are_goods(build.get("slots", [])) and build.get("is_private", false) is bool)
 		and found.places.has_all(land.people.keys()) and found.tokens.has_all(land.people.keys()))
 
 

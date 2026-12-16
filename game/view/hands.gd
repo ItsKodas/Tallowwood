@@ -468,6 +468,16 @@ func bench_beside() -> int:
 	return best
 
 
+# Shows where to stand to use it, for a moment.
+func point_out(id: int) -> void:
+	if Session.state.builds.has(id):
+		_sides.show_for(Session.state.builds[id], _folks.blocked(), SHOWS_SIDES_FOR)
+
+
+func why_not_reach(build: Dictionary) -> String:
+	return _why_not_reach(build)
+
+
 func _why_not_reach(build: Dictionary) -> String:
 	var why := _why_not_touch(build)
 	return Homestead.FROM_FRONT if why == "" and not Plot.is_at_side(_folks.spot, build) else why

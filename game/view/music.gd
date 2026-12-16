@@ -1,43 +1,82 @@
 class_name Music
 extends Volume
 
-# The owner's music. One track at a time, picked by the hour and whether there's anything for sale, fading into the next when it changes.
-# Each track plays from its start and then loops from its own loop point, or has a rest and starts again. The volume is kept per PC.
+# The owner's music. One song at a time, picked by the mood: the weather first, then the hour and whether there's anything
+# for sale. It fades into the next song when the mood changes, and moves on to another song of the mood now and then.
+# Each song plays from its start and then loops from its own loop point, or has a rest and starts again. The volume is kept per PC.
 
 const FADE_SECONDS := 3.0
 # Seconds to go all the way down for a radio, or back up.
 const DUCK_FADE := 1.0
 const SETTINGS_FILE := "user://music.json"
 const NIGHT := "night"
+const DAWN_TO := 8.0
 const DUSK_FROM := 17.0
 const NIGHT_FROM := 20.5
-# The rush, and a calmer one for when there's nothing to sell. Selling out for a moment doesn't change the song.
+# The rush, and a calmer one for when there's nothing to sell.
 const DUSK := "dusk"
 const CLOSED := "closed"
+# How long a different mood has to stay right before the song changes, when weather or the rush is involved.
 const SETTLES := 15.0
+# How long one song plays in a mood before the next one in the order.
+const NEXT_SONG_SECONDS := 360.0
+# Mixed into the song order. Changing it changes every order, so leave it be.
+const MUSIC_SALT := 40213
 # For the title screen, and everything before playing.
 const MENU := "menu"
-# Which file each track is, and where in it the loop jumps back to (seconds). One with a rest plays right to its end, and
-# again after that many quiet seconds.
-const TRACKS := {
-	"day": {"file": "res://music/day.ogg", "loop_offset": 116.540},
-	DUSK: {"file": "res://music/dusk-rush.ogg", "loop_offset": 36.870},
-	CLOSED: {"file": "res://music/dusk-closed.ogg", "rest": 8.0},
-	MENU: {"file": "res://music/menu.ogg", "loop_offset": 60.610},
-	NIGHT: {"file": "res://music/night.ogg", "loop_offset": 69.420},
+# Which file each song is, and where in it the loop jumps back to (seconds). One with a rest plays right to its end, and
+# again after that many quiet seconds. Seasons are for songs that only play in some seasons (none yet).
+const SONGS := {
+	"day": {"file": "res://music/day.ogg", "loop_offset": 116.540, "seasons": []},
+	DUSK: {"file": "res://music/dusk-rush.ogg", "loop_offset": 36.870, "seasons": []},
+	CLOSED: {"file": "res://music/dusk-closed.ogg", "rest": 8.0, "seasons": []},
+	MENU: {"file": "res://music/menu.ogg", "loop_offset": 60.610, "seasons": []},
+	NIGHT: {"file": "res://music/night.ogg", "loop_offset": 69.420, "seasons": []},
+	"first-light": {"file": "res://music/first-light.ogg", "loop_offset": 56.84, "seasons": []},
+	"sunny-dusty-roadside": {"file": "res://music/sunny-dusty-roadside.ogg", "loop_offset": 28.72, "seasons": []},
+	"lazy-afternoon": {"file": "res://music/lazy-afternoon.ogg", "loop_offset": 57.60, "seasons": []},
+	"kitchen-at-sunset": {"file": "res://music/kitchen-at-sunset.ogg", "loop_offset": 14.34, "seasons": []},
+	"golden-hour-peace": {"file": "res://music/golden-hour-peace.ogg", "loop_offset": 83.20, "seasons": []},
+	"2am-truck-stop": {"file": "res://music/2am-truck-stop.ogg", "loop_offset": 97.56, "seasons": []},
+	"light-rain": {"file": "res://music/light-rain.ogg", "loop_offset": 40.02, "seasons": []},
+	"wet-weather": {"file": "res://music/wet-weather.ogg", "loop_offset": 65.66, "seasons": []},
+	"storms-rolling-in": {"file": "res://music/storms-rolling-in.ogg", "loop_offset": 48.56, "seasons": []},
+	"sun-breaking-through": {"file": "res://music/sun-breaking-through.ogg", "loop_offset": 33.32, "seasons": []},
 }
+# Which songs are in which mood. A song can be in more than one.
+const MOODS := {
+	"menu": ["menu"],
+	"storm": ["storms-rolling-in", "wet-weather"],
+	"rain": ["light-rain", "wet-weather"],
+	"clearing": ["sun-breaking-through"],
+	"dawn": ["first-light"],
+	"day": ["day", "sunny-dusty-roadside", "lazy-afternoon"],
+	"rush": ["dusk", "kitchen-at-sunset"],
+	"closed": ["closed", "golden-hour-peace"],
+	"night": ["night", "2am-truck-stop"],
+}
+# The moods that come from the weather. These play through their song before the clock's mood takes over (a storm doesn't wait).
+const WEATHER_MOODS := ["storm", "rain", "clearing"]
 
-# The track that should be playing now.
+# The mood now ("" before the first one, and after the menu), and the song playing.
+var mood := ""
 var track := ""
 
 # How far the music is let down while a radio is loud where I stand. Radios says, and the music eases there.
 var duck := 1.0
 var duck_now := 1.0
 
-# How long the other dusk song has been the right one.
-var _other_for := 0.0
+# The mood wanted instead of this one, how long it has been wanted, and its songs in order.
+var _wanted := ""
+var _wanted_for := 0.0
+var _wanted_songs: Array[String] = []
+# The songs of this mood in order, and how long the current one has played.
+var _songs: Array[String] = []
+var _song_for := 0.0
+# Whether a song has come to its end since this mood started.
+var _ended := false
 
-# One entry for each player still making sound: {"name", "player", "fade", "target"}.
+# One entry for each player still making sound: {"name", "player", "fade", "target", "last"}.
 var _voices: Array[Dictionary] = []
 
 
@@ -45,15 +84,49 @@ func _init() -> void:
 	settings_path = SETTINGS_FILE
 
 
-static func track_for(state: Dictionary) -> String:
-	if state.hour >= DUSK_FROM and state.hour < NIGHT_FROM:
-		return CLOSED if Homestead.on_offer(state).is_empty() else DUSK
-	return "day" if state.hour < DUSK_FROM else NIGHT
+# The mood the weather and the clock call for. The weather comes first, but from 5 to 8:30 pm with something for sale the
+# rush carries on through everything but a storm. The clearing is only before 5.
+static func mood_for(state: Dictionary, weather: Dictionary) -> String:
+	var hour: float = state.hour
+	var rush: bool = hour >= DUSK_FROM and hour < NIGHT_FROM and not Homestead.on_offer(state).is_empty()
+	if weather.what == "storm" or (weather.what == "heavy" and not rush):
+		return "storm"
+	if rush:
+		return "rush"
+	if weather.what == "light":
+		return "rain"
+	if weather.what == "clearing" and hour < DUSK_FROM:
+		return "clearing"
+	if hour < DAWN_TO:
+		return "dawn"
+	if hour < DUSK_FROM:
+		return "day"
+	return "closed" if hour < NIGHT_FROM else NIGHT
+
+
+# The mood's songs in the order they'll play, the same on every PC. Give the spell only for a weather mood, and -1 for the
+# rest, so the clock's songs don't depend on the rain.
+# The order for a mood now: by the spell of rain for a weather mood, and the same all day for the clock's.
+static func order_for(state: Dictionary, weather: Dictionary, mood_name: String) -> Array[String]:
+	return order(state.number, state.day, mood_name, weather.spell if mood_name in WEATHER_MOODS else -1)
+
+
+static func order(number: int, day: int, mood_name: String, spell: int) -> Array[String]:
+	var songs: Array[String] = []
+	songs.assign(MOODS.get(mood_name, []))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number * 1000003 + day * 7919 + MOODS.keys().find(mood_name) * 131 + (spell + 1) * 17 + MUSIC_SALT
+	for i in range(songs.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var swap := songs[i]
+		songs[i] = songs[j]
+		songs[j] = swap
+	return songs
 
 
 func _ready() -> void:
 	load_settings()
-	Session.joined.connect(func(_position, _facing): play(track_for(Session.state)))
+	Session.joined.connect(func(_position, _facing): _follow_the_sky(0.0))
 	Session.changed.connect(_on_changed)
 	play(MENU)
 
@@ -78,31 +151,98 @@ func fade_of(name: String) -> float:
 	return 0.0
 
 
-# Plays this, but only goes between the two dusk songs once it's been right for a while.
-func settle(name: String, seconds: float) -> void:
-	_other_for = _other_for + seconds if name != track and name in [DUSK, CLOSED] and track in [DUSK, CLOSED] else 0.0
-	if _other_for == 0.0 or _other_for >= SETTLES:
-		play(name)
-
-
-func play(name: String) -> void:
-	_other_for = 0.0
-	if name == track:
+# Moves to this mood and its songs, but only once it has been right for a while when weather or the rush is involved. From no
+# mood (just joined, or loaded) it starts at once. Leaving the weather for the clock also waits for the song to end.
+func settle(to: String, songs: Array[String], seconds: float) -> void:
+	if to == mood:
+		_wanted = ""
+		_wanted_for = 0.0
+		_songs = songs
 		return
-	track = name
+	if to != _wanted:
+		_wanted = to
+		_wanted_for = 0.0
+	_wanted_for += seconds
+	_wanted_songs = songs
+	_consider()
+
+
+# A song has come to its end (it looped, or a resting one finished).
+func song_ended() -> void:
+	_ended = true
+	_consider()
+
+
+# Plays this song alone, with no mood, like the title music.
+func play(song: String) -> void:
+	mood = ""
+	_wanted = ""
+	_wanted_for = 0.0
+	_songs = []
+	_begin(song)
+
+
+func _waits(from: String, to: String) -> bool:
+	if from == "":
+		return false
+	return from in WEATHER_MOODS or to in WEATHER_MOODS or (from in ["rush", "closed"] and to in ["rush", "closed"])
+
+
+# Changes to the wanted mood if it has been right long enough.
+func _consider() -> void:
+	if _wanted == "" or _wanted == mood or _wanted_songs.is_empty():
+		return
+	if _waits(mood, _wanted):
+		if _wanted_for < SETTLES:
+			return
+		if mood in WEATHER_MOODS and not _wanted in WEATHER_MOODS and not _ended:
+			return
+	mood = _wanted
+	_songs = _wanted_songs
+	_wanted = ""
+	_wanted_for = 0.0
+	_ended = false
+	_song_for = 0.0
+	if not track in _songs:
+		_begin(_songs[0])
+
+
+# After a long time on one song, the next one in the order (never the same one again).
+func _next_song() -> void:
+	_song_for = 0.0
+	var at := _songs.find(track)
+	for i in range(1, _songs.size()):
+		var song := _songs[(at + i) % _songs.size()]
+		if song != track:
+			_begin(song)
+			return
+
+
+func _begin(song: String) -> void:
+	_song_for = 0.0
+	if song == track:
+		return
+	track = song
 	for voice in _voices:
 		voice.target = 0.0
+	_sound(song)
+
+
+func _sound(song: String) -> void:
 	var player := AudioStreamPlayer.new()
-	player.stream = _stream(name)
+	player.stream = _stream(song)
 	player.volume_db = SILENT_DB
 	add_child(player)
 	player.play()
-	if TRACKS[name].has("rest"):
-		player.finished.connect(func(): player.create_tween().tween_callback(player.play).set_delay(TRACKS[name].rest))
-	_voices.append({"name": name, "player": player, "fade": 0.0, "target": 1.0})
+	if SONGS[song].has("rest"):
+		player.finished.connect(func():
+			if song == track:
+				song_ended()
+			player.create_tween().tween_callback(player.play).set_delay(SONGS[song].rest))
+	_voices.append({"name": song, "player": player, "fade": 0.0, "target": 1.0, "last": 0.0})
 
 
-# The track the time of day calls for, for a radio on Game music to play in step with it. null before there is one.
+# The song the mood calls for, for a radio on Game music to play in step with it. null before there is one.
 func current_stream() -> AudioStream:
 	var player := _current_player()
 	return player.stream if player != null else null
@@ -124,6 +264,9 @@ func _current_player() -> AudioStreamPlayer:
 
 func step(seconds: float) -> void:
 	duck_now = move_toward(duck_now, duck, seconds / DUCK_FADE)
+	_song_for += seconds
+	if mood != "" and _song_for >= NEXT_SONG_SECONDS:
+		_next_song()
 	for voice in _voices.duplicate():
 		voice.fade = move_toward(voice.fade, voice.target, seconds / FADE_SECONDS)
 		if voice.target == 0.0 and voice.fade == 0.0:
@@ -131,11 +274,23 @@ func step(seconds: float) -> void:
 			voice.player.queue_free()
 		else:
 			voice.player.volume_db = to_db(voice.fade * gain() * duck_now)
+			# A playing song whose place jumps back has looped.
+			var at: float = voice.player.get_playback_position() if voice.player.playing else 0.0
+			if voice.name == track and voice.target > 0.0 and at < voice.last - 1.0:
+				song_ended()
+			voice.last = at
 
 
 func _on_changed(change: Dictionary) -> void:
 	if change.do == "clock":
-		settle(track_for(Session.state), Homestead.CLOCK_SECONDS)
+		_follow_the_sky(Homestead.CLOCK_SECONDS)
+
+
+func _follow_the_sky(seconds: float) -> void:
+	var state: Dictionary = Session.state
+	var weather := Weather.at(state.number, state.day, state.hour)
+	var to := mood_for(state, weather)
+	settle(to, order_for(state, weather, to), seconds)
 
 
 func _apply() -> void:
@@ -145,7 +300,7 @@ func _apply() -> void:
 
 
 func _stream(name: String) -> AudioStream:
-	var stream: AudioStreamOggVorbis = load(TRACKS[name].file)
-	stream.loop = TRACKS[name].has("loop_offset")
-	stream.loop_offset = TRACKS[name].get("loop_offset", 0.0)
+	var stream: AudioStreamOggVorbis = load(SONGS[name].file)
+	stream.loop = SONGS[name].has("loop_offset")
+	stream.loop_offset = SONGS[name].get("loop_offset", 0.0)
 	return stream

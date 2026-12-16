@@ -528,7 +528,7 @@ func test_game_music_follows_the_track(t):
 	radios.step(STEP, NEAR)
 	var heard: Radios.Heard = radios._players[1]
 	t.ok(heard.sound.stream != null and heard.sound.stream == music.current_stream(), "the day track")
-	t.eq(heard.sound.stream.resource_path, Music.TRACKS["day"].file, "")
+	t.eq(heard.sound.stream.resource_path, Music.SONGS["day"].file, "")
 	t.ok(heard.sound.playing, "")
 	t.ok(absf(heard.sound.get_playback_position() - day.get_playback_position()) < 0.1, "in step with the music: %.2f and %.2f" % [heard.sound.get_playback_position(), day.get_playback_position()])
 	t.ok(heard.far.stream == heard.sound.stream and heard.far.playing, "the far player plays it too")
@@ -537,7 +537,7 @@ func test_game_music_follows_the_track(t):
 	var night := _voice(music, Music.NIGHT)
 	night.play(12.0)
 	radios.step(STEP, NEAR)
-	t.eq(heard.sound.stream.resource_path, Music.TRACKS[Music.NIGHT].file, "now the night track")
+	t.eq(heard.sound.stream.resource_path, Music.SONGS[Music.NIGHT].file, "now the night track")
 	t.ok(heard.sound.playing and absf(heard.sound.get_playback_position() - 12.0) < 0.1, "where the night track is: %.2f" % heard.sound.get_playback_position())
 	# Knocked out of step (say a slow frame held its start up), it's put back, but not straight after it was started.
 	var knocked := night.get_playback_position() + 0.3
@@ -571,7 +571,7 @@ func test_game_music_left_alone_at_the_loop(t):
 	music.play("day")
 	var day := _voice(music, "day")
 	var length := day.stream.get_length()
-	var loop_offset: float = Music.TRACKS["day"].loop_offset
+	var loop_offset: float = Music.SONGS["day"].loop_offset
 	day.play(length - 0.5)
 	var was := _with({1: radio("game")})
 	var made := []

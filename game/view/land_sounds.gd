@@ -38,6 +38,9 @@ const CALLS := [
 	{"name": "whipbird", "from": 5.5, "to": 17.5, "every": Vector2(40.0, 130.0)},
 ]
 const CALLS_FROM := Vector2(9.0, 18.0)
+# How loud rain and wind are, and how much of it comes through a roof.
+const WEATHER_LOUD := 0.5
+const UNDER_A_ROOF := 0.4
 
 var _sounds: Sounds
 var _folks: Folks
@@ -161,13 +164,16 @@ func hear(news: Dictionary) -> void:
 			_sounds.play("whipbird")
 
 
-# Once a frame, while nothing's paused.
-func step(seconds: float, hour: float) -> void:
+# Once a frame, while nothing's paused. shut is how far indoors I am, from 0 to 1.
+func step(seconds: float, hour: float, weather: WeatherView, shut: float) -> void:
 	_now += seconds
 	_hear_boots()
 	_hear_work(seconds)
 	_hear_road()
-	_hear_bush(seconds, fposmod(hour, 24.0))
+	_hear_bush(seconds, fposmod(hour, 24.0), weather.wet)
+	var heard := weather_at(weather.wet, weather.heavy, weather.storm, shut)
+	for name in heard:
+		_sounds.keep(name, name, heard[name])
 	var fire: Variant = null
 	if hour >= Builds.FIRE_FROM or hour < Builds.FIRE_TO:
 		for build in Session.state.builds.values():
@@ -316,9 +322,10 @@ func _hear_doors(one: Dictionary) -> void:
 
 
 # Wind in the gums all day, cicadas in the heat and crickets after dark. Frogs and birds now and then, off in the trees.
-func _hear_bush(seconds: float, hour: float) -> void:
-	for name in bush_at(hour):
-		_sounds.keep(name, name, bush_at(hour)[name])
+func _hear_bush(seconds: float, hour: float, wet: float) -> void:
+	var bush := bush_at(hour, wet)
+	for name in bush:
+		_sounds.keep(name, name, bush[name])
 	for call in CALLS:
 		_until_call[call.name] -= seconds
 		if _until_call[call.name] > 0.0:
@@ -328,9 +335,16 @@ func _hear_bush(seconds: float, hour: float) -> void:
 			_sounds.play_at(call.name, _sounds.ears + Vector2.from_angle(_luck.randf() * TAU) * _luck.randf_range(CALLS_FROM.x, CALLS_FROM.y), 2.0)
 
 
-static func bush_at(hour: float) -> Dictionary:
+# Cicadas go quiet in the rain.
+static func bush_at(hour: float, wet := 0.0) -> Dictionary:
 	var evening := smoothstep(17.5, 19.5, hour) if hour > 12.0 else 1.0 - smoothstep(4.5, 6.0, hour)
-	return {"leaves": 1.0, "crickets": evening * 2.0, "cicadas": smoothstep(8.5, 11.5, hour) * (1.0 - smoothstep(18.0, 19.3, hour)) * 2.0}
+	return {"leaves": 1.0, "crickets": evening * 2.0, "cicadas": smoothstep(8.5, 11.5, hour) * (1.0 - smoothstep(18.0, 19.3, hour)) * 2.0 * (1.0 - wet)}
+
+
+# Rain, light or heavy, and wind in a storm. Indoors it's on the roof, so quieter.
+static func weather_at(wet: float, heavy: float, storm: float, shut: float) -> Dictionary:
+	var loud := WEATHER_LOUD * lerpf(1.0, UNDER_A_ROOF, shut)
+	return {"rain_light": wet * (1.0 - heavy) * loud, "rain_heavy": wet * heavy * loud, "wind": storm * loud}
 
 
 # Also from before midnight to after it.

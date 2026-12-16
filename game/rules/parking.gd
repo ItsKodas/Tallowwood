@@ -13,6 +13,9 @@ const BAYS := ["parking_bay", "long_bay"]
 const SETTINGS := ["anyone", "big_rigs", "deliveries", "closed"]
 const NAMES := {"anyone": "Anyone", "big_rigs": "Big rigs", "deliveries": "Deliveries", "closed": "Closed"}
 const BIG_RIGS := ["caravan", "semi"]
+# What people walk in on. Nobody parks across one where it meets the road.
+const PATHS := ["gravel_path", "stone_path", "deck"]
+const WAY_IN := 3
 # Once there are bays, a car that finds them full only stops on the strip where nothing's built this many rows behind it.
 const BEHIND_ROWS := 3
 # A vehicle fits a bay with this much to spare.
@@ -137,6 +140,91 @@ static func is_clear_behind(state: Dictionary, x: float, kind: String) -> bool:
 	return true
 
 
+# Whether stopping on the strip here would put any of it over a stretch marked No parking. Bays don't count: a bay has its
+# own setting.
+static func is_marked(state: Dictionary, x: float, kind: String) -> bool:
+	return covers(state.get("no_parking", {}), x, kind)
+
+
+# The columns nobody stops over: paths to the road and those marked No parking, either of which can be left out to see
+# what difference it makes. {x: true}. Worked out once for a whole row of spots.
+static func kept_clear(state: Dictionary, marks := true, paths := true) -> Dictionary:
+	var out := path_ends(state) if paths else {}
+	if marks:
+		out.merge(state.get("no_parking", {}), true)
+	return out
+
+
+# The columns where a path comes down to the road: a path on the land's front row, with more path just behind it. A path
+# that only runs along the front row isn't a way in, so cars still stop beside it. A way in wider than WAY_IN, like a
+# forecourt or a boardwalk, only keeps its middle clear, so it doesn't close the whole roadside. {x: true}
+static func path_ends(state: Dictionary) -> Dictionary:
+	var front := {}
+	var behind := {}
+	for build: Dictionary in state.builds.values():
+		if build.what in PATHS and build.has("cell"):
+			for cell in Plot.cells_of(build):
+				if cell.y == 0:
+					front[cell.x] = true
+				elif cell.y == 1:
+					behind[cell.x] = true
+	var ends := front.keys().filter(func(x: int) -> bool: return behind.has(x))
+	ends.sort()
+	var runs := []
+	for x: int in ends:
+		if not runs.is_empty() and runs[-1][-1] == x - 1:
+			runs[-1].append(x)
+		else:
+			runs.append([x])
+	var out := {}
+	for run: Array in runs:
+		for x: int in (run if run.size() <= WAY_IN else [run[run.size() / 2]]):
+			out[x] = true
+	return out
+
+
+# Whether a vehicle stopped at x would be over any of these columns.
+static func covers(columns: Dictionary, x: float, kind: String) -> bool:
+	if columns.is_empty():
+		return false
+	var half: float = Traffic.LENGTHS[kind] / 2.0
+	for column: int in columns:
+		if column + 1 > x - half and column < x + half:
+			return true
+	return false
+
+
+# Marks are {x: who marked it}, for a whole column of the roadside on the land's width.
+static func drop_bad_marks(state: Dictionary) -> void:
+	if not state.no_parking is Dictionary:
+		state.no_parking = {}
+	var marks: Dictionary = state.no_parking
+	for x in marks.keys():
+		if not (x is int and x >= 0 and x < Plot.SIZE.x and marks[x] is String):
+			marks.erase(x)
+
+
+# Whether this kind could stop anywhere tonight, in a bay or on the strip, if it were empty.
+static func has_room_for(state: Dictionary, kind: String) -> bool:
+	if not usable(state, kind).is_empty():
+		return true
+	var by := _sign_x(state)
+	var clear := kept_clear(state)
+	for aside: float in Traffic.SPOTS:
+		var spot := clampf(by + aside, 4.0, Plot.SIZE.x - 4.0)
+		if not is_over_a_bay(state, spot, kind) and not covers(clear, spot, kind):
+			return true
+	return false
+
+
+# The roadside columns from one to the other, either way round, kept on the land's width.
+static func columns(from: int, to: int) -> Array[int]:
+	var out: Array[int] = []
+	for x in range(clampi(mini(from, to), 0, Plot.SIZE.x - 1), clampi(maxi(from, to), 0, Plot.SIZE.x - 1) + 1):
+		out.append(x)
+	return out
+
+
 # Whether stopping on the strip here would put it over a bay, whoever the bay is for.
 static func is_over_a_bay(state: Dictionary, x: float, kind: String) -> bool:
 	var half: float = Traffic.LENGTHS[kind] / 2.0
@@ -175,13 +263,14 @@ static func capacity(state: Dictionary) -> int:
 		if parked.all(func(other: Dictionary) -> bool: return Traffic._leaves_room(other, car, spot, true)) and not shuts_out_deliveries(state, "car", spot, parked):
 			parked.append({"kind": "car", "doing": Traffic.PARKED, "spot": spot, "bay": id})
 	var by := _sign_x(state)
+	var clear := kept_clear(state)
 	var tried := []
 	for aside: float in Traffic.SPOTS:
 		var spot := clampf(by + aside, 4.0, Plot.SIZE.x - 4.0)
 		if spot in tried:
 			continue
 		tried.append(spot)
-		if is_over_a_bay(state, spot, "car") or not bays.is_empty() and not is_clear_behind(state, spot, "car"):
+		if is_over_a_bay(state, spot, "car") or covers(clear, spot, "car") or not bays.is_empty() and not is_clear_behind(state, spot, "car"):
 			continue
 		if parked.all(func(other: Dictionary) -> bool: return Traffic._leaves_room(other, car, spot)):
 			parked.append({"kind": "car", "doing": Traffic.PARKED, "spot": spot, "bay": 0})

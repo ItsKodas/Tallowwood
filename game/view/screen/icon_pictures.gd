@@ -683,6 +683,42 @@ wwww....rrr
 .BcBcBbbbB.
 .BBBBBBBBB.
 ..k.....k..""",
+	"small_pack": """
+...........
+....BBB....
+...B...B...
+..bbbbbbb..
+..btttttb..
+..bBBBBBb..
+..btbbbtb..
+..btbbbtb..
+..btttttb..
+..bbbbbbb..
+...........""",
+	"day_pack": """
+....UUU....
+...U...U...
+..UUUUUUU..
+.UuuuuuuuU.
+.UuuuuuuuU.
+.UUUUUUUUU.
+.UuuUyUuuU.
+.UuuuuuuuU.
+.UuuuuuuuU.
+.UUUUUUUUU.
+...........""",
+	"hiking_pack": """
+..ooooooo..
+..oyyyyyo..
+..ooooooo..
+.GGGGGGGGG.
+.GgggggggG.
+.GGGGGGGGG.
+.GgSgggSgG.
+.GgggggggG.
+.GgGGGGGgG.
+.GgggggggG.
+.GGGGGGGGG.""",
 	"sun": """
 ....y....
 .y..y..y.

@@ -58,3 +58,14 @@ func test_late_news_never_makes_one_reverse(t):
 		last = x
 	highway.free()
 	t.ok(not is_backwards and last >= 19.95, "ends at %.2f" % last)
+
+
+# The made-up traffic on the loading screen has every field the highway reads, so it shows without a script error.
+func test_the_first_look_traffic_is_whole(t):
+	var traffic := FirstLook._traffic(Plot.START)
+	t.eq(traffic.vehicles.size() % Traffic.VEHICLE_FIELDS, 0, "whole vehicles")
+	t.eq(traffic.people.size() % Traffic.SHOPPER_FIELDS, 0, "whole people")
+	var highway := Highway.new()
+	highway.hear(traffic)
+	t.eq(highway._shoppers.size(), traffic.people.size() / Traffic.SHOPPER_FIELDS, "everyone heard")
+	highway.free()
