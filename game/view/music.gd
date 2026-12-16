@@ -288,7 +288,7 @@ func _on_changed(change: Dictionary) -> void:
 
 func _follow_the_sky(seconds: float) -> void:
 	var state: Dictionary = Session.state
-	var weather := Weather.at(state.number, state.day, state.hour)
+	var weather := Weather.now(state, state.hour)
 	var to := mood_for(state, weather)
 	settle(to, order_for(state, weather, to), seconds)
 

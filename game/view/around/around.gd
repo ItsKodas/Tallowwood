@@ -24,6 +24,7 @@ var arrival: Arrival = null
 var arrives := true
 var _is_new := false
 var notice := Notice.new()
+var console: Console
 var news := News.new()
 # "title", "opening", "morning" or "", and what it's made of.
 var showing := ""
@@ -58,12 +59,15 @@ func _init(main: Main, music: Music, sounds: Sounds, radio: RadioVolume) -> void
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(news)
+	console = Console.new(_can_open_console)
+	add_child(console)
 	add_child(notice)
 	if main.uses_router:
 		router = Router.new()
 		router.changed.connect(_on_router_changed)
 		add_child(router)
 	notice.visibility_changed.connect(func(): _main.folks.keys.take(notice) if notice.visible else _main.folks.keys.give_back(notice))
+	console.visibility_changed.connect(func(): _main.folks.keys.take(console) if console.visible else _main.folks.keys.give_back(console))
 	Session.joined.connect(_on_joined)
 	Session.changed.connect(_on_changed)
 	Session.keeping_changed.connect(_on_keeping_changed)
@@ -84,12 +88,19 @@ func open_way(way := _way) -> void:
 
 func _leave_for(wanted: String) -> void:
 	close_menu()
+	console.close()
 	_stop_arriving()
 	Session.leave()
 	news.clear()
 	_main.empty()
 	_music.play(Music.MENU)
 	_swap(wanted)
+
+
+# Only the host's, while playing, and not while typing somewhere else.
+func _can_open_console() -> bool:
+	var typing: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	return Session.is_in() and Session.is_host() and showing == "" and arrival == null and _menu == null and not notice.visible and not (typing is LineEdit or typing is TextEdit)
 
 
 func has_menu() -> bool:

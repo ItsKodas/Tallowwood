@@ -38,7 +38,7 @@ func clear() -> void:
 
 
 func step(state: Dictionary, seconds: float, luck: RandomNumberGenerator) -> void:
-	var sky := Weather.at(state.number, state.day, state.hour)
+	var sky := Weather.now(state, state.hour)
 	var is_storm: bool = sky.what == "storm"
 	var to_wet: float = sky.strength
 	var to_heavy := 1.0 if sky.what in ["heavy", "storm"] else 0.0
@@ -75,7 +75,7 @@ static func soaked(state: Dictionary) -> float:
 	var most := 0.0
 	var back := 0.0
 	while back <= DRY_SECONDS:
-		var sky := Weather.at(state.number, state.day, state.hour - back / Day.SECONDS_AN_HOUR)
+		var sky := Weather.now(state, state.hour - back / Day.SECONDS_AN_HOUR)
 		most = maxf(most, sky.strength - back / DRY_SECONDS)
 		back += 1.0
 	return most
