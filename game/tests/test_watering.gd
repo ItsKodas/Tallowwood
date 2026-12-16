@@ -310,6 +310,10 @@ func water_on(name: String) -> int:
 	return land.state.people[name].water
 
 
+func pond_on(name: String) -> int:
+	return land.state.people[name].get("pond", 0)
+
+
 func with_can(name: String, water: int) -> void:
 	give(name, {CAN: 1})
 	land.set_person(name, {"water": water})
@@ -450,6 +454,8 @@ func test_pond_and_pour(t) -> void:
 	t.eq(pour(SAM, pond), Homestead.NONSENSE, "nothing goes into a pond")
 	var tank_id := tank(Vector2i(20, 6), 0)
 	t.eq(fill(SAM, tank_id), Watering.CAN_FULL)
+	# Tank water from here on, so it can go back in.
+	land.set_person(SAM, {"pond": 0})
 	land.take_changes()
 	t.eq(pour(SAM, tank_id), "")
 	t.eq([water_of(tank_id), water_on(SAM)], [10, 0])
@@ -606,3 +612,43 @@ func test_old_people_get_water(t) -> void:
 	t.eq([old.state.people[SAM].water, old.state.people[JO].water], [0, 0])
 	old.arrive("Kim", Looks.clean({"name": "Kim"}))
 	t.eq(old.state.people["Kim"].water, 0, "a newcomer's can is empty")
+
+
+func test_pond_water_stays_out_of_tanks(t) -> void:
+	ready()
+	land.stand(SAM, Vector2(22.5, 4.5))
+	with_can(SAM, 4)
+	var pond := put("pond", Vector2i(23, 6))
+	var tank_id := tank(Vector2i(20, 6), 0)
+	t.eq(fill(SAM, pond), "")
+	t.eq([water_on(SAM), pond_on(SAM)], [10, 6], "4 from a tank and 6 from the pond")
+	crop(Vector2i(21, 4))
+	t.eq(tend(SAM, Vector2i(21, 4)), "")
+	t.eq([water_on(SAM), pond_on(SAM)], [9, 5], "pond water goes on the garden first")
+	t.eq(pour(SAM, tank_id), "", "only the tank water goes back in")
+	t.eq([water_of(tank_id), water_on(SAM), pond_on(SAM)], [4, 5, 5])
+	land.take_changes()
+	t.eq(pour(SAM, tank_id), Watering.POND_WATER)
+	t.ok(land.take_changes().is_empty(), "nothing changes")
+	t.eq(fill(SAM, tank_id), "", "tank water on top of pond water")
+	t.eq([water_of(tank_id), water_on(SAM), pond_on(SAM)], [0, 9, 5])
+	var cells := []
+	for x in range(18, 23):
+		crop(Vector2i(x, 2))
+		cells.append(Vector2i(x, 2))
+	t.eq(land.request(SAM, "water_row", {"slot": slot_of(SAM, CAN), "cells": cells}), "")
+	t.eq([water_on(SAM), pond_on(SAM)], [4, 0], "a row uses the pond water first too")
+	t.eq(pour(SAM, tank_id), "")
+	t.eq([water_of(tank_id), water_on(SAM), pond_on(SAM)], [4, 0, 0])
+
+
+func test_pond_water_from_a_save(t) -> void:
+	var person := {"water": 3, "pond": 7}
+	Watering.fill_in(person)
+	t.eq(person.pond, 3, "never more than the water")
+	person = {"water": 5}
+	Watering.fill_in(person)
+	t.eq(person.pond, 0, "an older save has none")
+	person = {"water": 5, "pond": "lots"}
+	Watering.fill_in(person)
+	t.eq(person.pond, 0)

@@ -12,6 +12,7 @@ const CAN_EMPTY := "The can's empty. Fill it at a tank or a pond."
 const CAN_FULL := "The can's full."
 const TANK_EMPTY := "The tank's empty."
 const NOTHING_TO_WATER := "Nothing there needs water."
+const POND_WATER := "Pond water can't go in a tank."
 
 var _land: WeakRef
 
@@ -95,10 +96,21 @@ func morning(ended: float, been_here: Array) -> void:
 		land.change({"do": "garden", "soil": soils, "tanks": tanks})
 
 
-# A person's water from a save, put right: 0 if it's missing or makes no sense, and never more than a can holds.
+# A person's water from a save, put right: 0 if it's missing or makes no sense, and never more than a can holds. pond is how
+# much of it came from a pond, which can't go in a tank. Older saves have none.
 static func fill_in(person: Dictionary) -> void:
 	var water: Variant = person.get("water")
 	person.water = clampi(water, 0, Water.CAN_HOLDS) if water is int else 0
+	var pond: Variant = person.get("pond")
+	person.pond = clampi(pond, 0, person.water) if pond is int else 0
+
+
+# What's in someone's can once they've put some on the garden. Pond water goes first, so as much tank water as can be is kept
+# to go back in a tank.
+static func after_watering(person: Dictionary, used: int) -> Dictionary:
+	var water: int = person.get("water", 0)
+	var pond: int = person.get("pond", 0)
+	return {"water": water - used, "pond": maxi(pond - used, 0)}
 
 
 # The can in their hand, from a tank or a pond. A tank gives what it has, and a pond never runs dry. Filling and pouring both
@@ -121,12 +133,16 @@ func fill(name: String, id: int, slot: int) -> String:
 			return TANK_EMPTY
 		gets = mini(gets, level)
 		land.set_build(id, {"water": level - gets})
-	land.set_person(name, {"water": has + gets})
+		land.set_person(name, {"water": has + gets})
+	else:
+		var pond: int = land.state.people[name].get("pond", 0)
+		land.set_person(name, {"water": has + gets, "pond": pond + gets})
 	land.change({"do": "poured", "by": name, "id": id})
 	return ""
 
 
-# Empties the can in their hand into a tank, as much as fits.
+# Empties the can in their hand into a tank, as much as fits. Only water that came from a tank goes in: pond water stays in the
+# can, so a pond can't stand in for the rain.
 func pour(name: String, id: int, slot: int) -> String:
 	var land := _home()
 	if not _is_can(name, slot):
@@ -137,8 +153,11 @@ func pour(name: String, id: int, slot: int) -> String:
 	var has: int = land.state.people[name].water
 	if has <= 0:
 		return CAN_EMPTY
+	var pond: int = land.state.people[name].get("pond", 0)
+	if has <= pond:
+		return POND_WATER
 	var level: int = land.state.builds[id].get("water", 0)
-	var goes := mini(has, Water.TANK_HOLDS - level)
+	var goes := mini(has - pond, Water.TANK_HOLDS - level)
 	if goes <= 0:
 		return Homestead.FULL
 	land.set_build(id, {"water": level + goes})
@@ -171,7 +190,8 @@ func water_row(name: String, slot: int, cells: Array) -> String:
 	if soils.is_empty():
 		return CAN_EMPTY if has <= 0 else NOTHING_TO_WATER
 	land.change({"do": "garden", "soil": soils, "tanks": {}})
-	land.set_person(name, {"water": has})
+	var person: Dictionary = state.people[name]
+	land.set_person(name, after_watering(person, person.water - has))
 	# Only news, so everyone sees and hears it done.
 	land.change({"do": "watered", "by": name, "cells": soils.keys()})
 	return ""

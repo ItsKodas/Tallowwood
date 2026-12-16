@@ -107,7 +107,7 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 			soil.watered = land.state.day
 	land.change({"do": "soil", "cell": cell, "soil": soil})
 	if does == "water":
-		land.set_person(name, {"water": water - 1})
+		land.set_person(name, Watering.after_watering(land.state.people[name], 1))
 	elif not does in DIGS:
 		land.set_carried(name, carry)
 	land.change({"do": "tended", "by": name, "cell": cell, "does": does, "what": what, "gives": gives})
