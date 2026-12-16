@@ -115,6 +115,20 @@ func test_walking_there(t):
 	t.ok(walk.has_moved(land.state), "turned round")
 
 
+# A fast PC takes tiny steps, hundreds a second. That's still getting somewhere.
+func test_not_stuck_at_a_high_frame_rate(t):
+	begin()
+	put("bed", FAR_BED)
+	var blocked := Plot.blocked(land.state)
+	var walk := ToBed.new(find())
+	var spot := Plot.START
+	var seconds := 0.0
+	while not walk.is_there() and not walk.is_stuck() and seconds < 10.0:
+		spot = walk.step(spot, 1.0 / 500.0, blocked)
+		seconds += 1.0 / 500.0
+	t.ok(walk.is_there() and not walk.is_stuck(), "there in %.2f s" % seconds)
+
+
 func test_stuck_when_something_is_in_the_way(t):
 	begin()
 	put("bed", FAR_BED)
@@ -125,6 +139,10 @@ func test_stuck_when_something_is_in_the_way(t):
 		for y in range(-1, 20):
 			blocked.cells[Vector2i(x, y)] = true
 	blocked.cells.erase(Vector2i(FAR_BED))
-	for i in 40:
+	# It slides along the wall as far as that gets it nearer, then it's stuck.
+	var seconds := 0.0
+	while not walk.is_stuck() and seconds < 10.0:
 		spot = walk.step(spot, 0.05, blocked)
-	t.ok(walk.is_stuck() and not walk.is_there(), "")
+		seconds += 0.05
+	t.ok(walk.is_stuck() and not walk.is_there() and seconds < 6.0, "stuck after %.2f s" % seconds)
+	t.ok(spot.x <= 24.0 - Walking.ELBOW + 0.01, "against the wall")

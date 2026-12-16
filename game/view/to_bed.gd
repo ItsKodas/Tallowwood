@@ -25,6 +25,7 @@ var waited := 0.0
 # Where I go, one corner after another. The first is where I am.
 var _way: Array[Vector2] = []
 var _stuck_for := 0.0
+# How near I'd got to the next corner, last time I counted it as getting nearer.
 var _nearest := INF
 # [cell, turn] of the bed, to see if anyone moves it.
 var _where := []
@@ -127,9 +128,13 @@ func step(spot: Vector2, seconds: float, blocked: Obstacles) -> Vector2:
 			_stuck_for = 0.0
 			continue
 		spot = Walking.step(spot, (to - spot).normalized(), left / Walking.SPEED, blocked)
+		# Measured from the last time I got a bit nearer, not from the last frame, which can be a very short step.
 		var now := spot.distance_to(to)
-		_stuck_for = 0.0 if now < _nearest - ARRIVED else _stuck_for + seconds
-		_nearest = minf(_nearest, now)
+		if now < _nearest - ARRIVED:
+			_nearest = now
+			_stuck_for = 0.0
+		else:
+			_stuck_for += seconds
 		break
 	return spot
 
