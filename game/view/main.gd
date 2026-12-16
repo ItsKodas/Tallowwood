@@ -116,6 +116,7 @@ func _ready() -> void:
 	for part in [_land, _wild, _fields, _builds, _houses, _wishes, _highway, _no_parking, _sky, folks, hands]:
 		screen.world.add_child(part)
 	_hiding = Hiding.new([_wild.before, _builds.before, _houses.before, _highway.before])
+	_builds.lowered = _houses.ledge_drop
 	_overlay = Overlay.new(self)
 	map.places = folks.all_places
 	map.shots = _shots
@@ -665,7 +666,7 @@ func _toggle_roofs() -> bool:
 	return true
 
 
-# Not under a roof, or outside while I'm in.
+# Not under a roof, unless I'm in it.
 func can_see(at: Vector2) -> bool:
 	return _houses.can_point_at(Vector2i(at.floor()))
 

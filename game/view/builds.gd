@@ -38,8 +38,8 @@ const REST_AREA := {"color": Color("2b4f8f"), "edge": Color("f4ecd8"), "rows": [
 ]}
 
 # The one I'm moving, which is drawn where it's going instead.
-# Whether what's at a spot is drawn. See Houses.shows().
-var sees := func(_at: Vector2, _reach := 0.0) -> bool: return true
+# How far down whatever's on a window's ledge goes, while that window's dropped low. See Houses.ledge_drop().
+var lowered := func(_edge: Vector2i) -> float: return 0.0
 var lifted := 0
 # The beds someone's asleep in, and how long the covers take to come up.
 var tucked_in := []
@@ -261,7 +261,10 @@ func step(seconds: float, hour: float, lamps: float, me: Vector2) -> void:
 	var is_fire_time := hour >= FIRE_FROM or hour < FIRE_TO
 	var lit := []
 	for id in _drawn:
-		_drawn[id].node.visible = id != lifted and sees.call(Plot.middle_of(_drawn[id].build), 0.8)
+		_drawn[id].node.visible = id != lifted
+		var build: Dictionary = _drawn[id].build
+		if build.has("ledge"):
+			_drawn[id].node.position.y = Tops.high_of(Session.state, build) - lowered.call(build.ledge)
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
 		if one.has("covers"):

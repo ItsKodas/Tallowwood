@@ -220,6 +220,34 @@ func test_walls_in_front_drop(t):
 	houses.free()
 
 
+# The same in a building with no roof, as soon as I'm on its floor. A plan for a wall in front is low too, and whatever's on a
+# window's ledge goes down with it.
+func test_walls_drop_without_a_roof(t):
+	begin()
+	room(Rect2i(22, 4, 3, 2))
+	var in_front: Array = land.state.walls.keys().filter(func(edge): return Houses.hides(edge, Houses.building_of(land.state, INSIDE)))
+	wall(in_front[0], "timber_window")
+	wall(in_front[1], "serving_window")
+	land.state.walls.erase(in_front[2])
+	land.state.plans[in_front[2]] = {"what": "timber_wall", "drew": SAM}
+	var houses := Houses.new()
+	houses.show_all(land.state)
+	for i in 20:
+		houses.step(0.05, Vector2(23.5, 4.5), [])
+	t.ok(houses.inside.is_empty(), "no roof, so not inside")
+	var count := func(fits: Callable) -> int:
+		return houses._drawn.keys().filter(fits).reduce(func(sum, look): return sum + houses._drawn[look].multimesh.instance_count, 0)
+	t.eq(count.call(func(look): return look.size() > 4 and look[3] == PieceLook.BY_YARD), in_front.size() - 2, "a low one for each wall and window")
+	t.eq(count.call(func(look): return look.size() > 4 and look[1]), 1, "and for the plan")
+	t.ok(PieceLook.mesh("timber_wall", 0, PieceLook.BY_YARD, true).surface_get_material(0) == Blocks.rising(true), "")
+	t.ok(is_equal_approx(houses.ledge_drop(in_front[0]), PieceLook.LEDGE - PieceLook.LOW), "a radio on the window's ledge sits on the low one")
+	t.eq(houses.ledge_drop(in_front[1]), 0.0, "and stays put on a serving window")
+	for i in 30:
+		houses.step(0.05, Vector2(23.5, 1.5), [])
+	t.eq([count.call(func(look): return look.size() > 4), houses.ledge_drop(in_front[0])], [0, 0.0], "outside, it's all back up")
+	houses.free()
+
+
 # A roof that isn't over the room I'm in can still hide me, so it goes thin. The one over me has gone.
 func test_other_roofs_still_hide_me(t):
 	begin(40)

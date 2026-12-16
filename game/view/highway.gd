@@ -16,7 +16,7 @@ const IN_HAND := Vector3(0.0, 0.62, 0.36)
 const GUEST := 1000002
 
 # {id: {look, kind, x, to_x, speed, way, doing, spot, back, tail}}. back is where its back wheels are, and tail its trailer's.
-# Whether what's at a spot is drawn. See Houses.shows().
+# Whether what's at a spot is drawn. Everything is, unless a test says otherwise.
 var sees := func(_at: Vector2, _reach := 0.0) -> bool: return true
 var _vehicles := {}
 # {id: {person, walk, carries}}

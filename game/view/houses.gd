@@ -437,6 +437,15 @@ static func hides(edge: Vector2i, building: Dictionary) -> bool:
 	return building.has(both[0] if Vector2(both[0] - both[1]).dot(Iso.up()) > 0.0 else both[1])
 
 
+# How far down whatever's on this window's ledge goes while the window's dropped, so it sits on the low one.
+func ledge_drop(edge: Vector2i) -> float:
+	var what: String = _state.get("walls", {}).get(edge, {}).get("what", "")
+	if what == "" or not PieceLook.drops(what):
+		return 0.0
+	var much := smoothstep(0.0, 1.0, shut) if clears(edge, what, _opened) else smoothstep(0.0, 1.0, _yard_gone) if clears(edge, what, _yard) else 0.0
+	return (PieceLook.LEDGE - PieceLook.LOW) * much
+
+
 func is_clear(at: Vector2i) -> bool:
 	return _state.walls.has(at) and clears(at, _state.walls[at].what, _my_building)
 
@@ -484,7 +493,12 @@ func _fill() -> void:
 			_ghosts.append(edge)
 	_stand(_shades, _state.walls.keys().filter(func(edge): return _state.walls[edge].what == "serving_window").map(PieceLook.standing))
 	for at in _state.plans:
-		stands.get_or_add([_state.plans[at].what, true, _joins(at, _state.plans[at].what), PieceLook.STAYS], []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
+		var what: String = _state.plans[at].what
+		var look := [what, true, _joins(at, what), PieceLook.STAYS]
+		# A plan for a wall or a window in front of the room is low too, or it'd be in the way.
+		if Edges.is_edge(at) and PieceLook.drops(what) and (clears(at, what, _opened) or clears(at, what, _yard)):
+			look.append(true)
+		stands.get_or_add(look, []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
 	for look in _drawn.keys() + stands.keys():
 		_put(look, stands.get(look, []))
 	for look in _seen_through.keys() + ghosts.keys():
