@@ -67,6 +67,7 @@ const TAKEN := "Someone's already in it."
 const SITTING := "Someone's sitting on it."
 const NO_SEATS := "There's no room left to sit."
 const GONE := "It's not there any more."
+const CARRIED := "Someone's carrying that."
 const NONSENSE := "That didn't work."
 const FULL := "It's full."
 const WONT_TAKE := "That doesn't go in here."
@@ -157,8 +158,9 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Parking.drop_bad_marks(state)
 	# Visitors don't last past a save.
 	state.visitors_on = {}
-	# Nor does where anyone was heading to build.
+	# Nor does where anyone was heading to build, or what they were carrying, which is still where it was.
 	state.heading = {}
+	state.carrying = {}
 	state.rest_open = false
 	# Nor do customers, whoever was applying for work, or a lot half made.
 	state.applicant = {}
@@ -344,6 +346,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.money = change.money
 		"visitors_on":
 			to.visitors_on = change.on
+		"carrying":
+			if change.id == 0:
+				to.get_or_add("carrying", {}).erase(change.name)
+			else:
+				to.get_or_add("carrying", {})[change.name] = change.id
 		"heading":
 			if change.to.is_empty():
 				to.get_or_add("heading", {}).erase(change.name)
@@ -460,6 +467,7 @@ func arrive(name: String, look: Dictionary) -> void:
 
 
 func go_away(name: String) -> void:
+	_put_back(name)
 	if state.get("heading", {}).has(name):
 		change({"do": "heading", "name": name, "to": {}})
 	if state.people.has(name) and state.people[name].here:
@@ -664,6 +672,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return carpentry.unwant(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"heading":
 			return _head(name, args)
+		"carry":
+			return _carry(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"lie_down":
 			return _lie_down(name, args.bed) if _are(args, {"bed": TYPE_INT}) else NONSENSE
 		"get_up":
@@ -674,6 +684,47 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"sit":
 			return _sit(name, args.id, args.place) if _are(args, {"id": TYPE_INT, "place": TYPE_INT}) else NONSENSE
 	return NONSENSE
+
+
+# Picks a build up to carry it somewhere out of reach, from build mode. It stays where it was on the land, and moving it is
+# setting it down. id 0 puts back whatever I'm carrying.
+func _carry(name: String, id: int) -> String:
+	if id == 0:
+		_put_back(name)
+		return ""
+	if not state.builds.has(id):
+		return GONE
+	var build: Dictionary = state.builds[id]
+	if build.get("left", 0) > 0:
+		return NONSENSE
+	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
+		return TOO_FAR
+	if carried_by(state, id) not in ["", name]:
+		return CARRIED
+	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
+		return Parking.PARKED_THERE
+	var why := Parking.why_not_lift(state, id)
+	if why == "":
+		why = why_not_touch_seat(state, id)
+	if why != "":
+		return why
+	if state.get("carrying", {}).get(name, 0) != id:
+		change({"do": "carrying", "name": name, "id": id})
+	return ""
+
+
+func _put_back(name: String) -> void:
+	if state.get("carrying", {}).has(name):
+		change({"do": "carrying", "name": name, "id": 0})
+
+
+# Who's carrying this build, or "".
+static func carried_by(in_state: Dictionary, id: int) -> String:
+	var carrying: Dictionary = in_state.get("carrying", {})
+	for name in carrying:
+		if carrying[name] == id:
+			return name
+	return ""
 
 
 # Where my character is walking to build or take down, for friends to see: a plan or piece's place, a planned or built
@@ -1187,7 +1238,12 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 	var to := Dishes.faced(state, where(build.what, args))
 	if to.is_empty():
 		return NONSENSE
-	if [build, to].any(func(one): return Plot.far_from(_spots[name], Plot.area(one)) > BUILD_REACH + REACH_SLACK):
+	var carrier := carried_by(state, id)
+	if carrier != "" and carrier != name:
+		return CARRIED
+	# Carrying it, only where it's going has to be in reach.
+	var ends := [to] if carrier == name else [build, to]
+	if ends.any(func(one): return Plot.far_from(_spots[name], Plot.area(one)) > BUILD_REACH + REACH_SLACK):
 		return TOO_FAR
 	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
 		return Parking.PARKED_THERE
@@ -1206,6 +1262,8 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 		for rider in Tops.riders_on(state, id):
 			change({"do": "build", "id": rider, "build": state.builds[rider].merged(Tops.carried(state.builds[rider], build, moved), true)})
 	traffic.has_moved(id)
+	if carrier == name:
+		_put_back(name)
 	change({"do": "placed", "by": name, "id": id})
 	return ""
 
@@ -1248,6 +1306,8 @@ func _take_down(name: String, id: int) -> String:
 	if not state.builds.has(id):
 		return GONE
 	var build: Dictionary = state.builds[id]
+	if carried_by(state, id) not in ["", name]:
+		return CARRIED
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
 		return TOO_FAR
 	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
