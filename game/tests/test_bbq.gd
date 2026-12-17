@@ -361,13 +361,40 @@ func test_a_wall_in_front(t):
 	t.ok(bbq != 0, "placed")
 	wall(Vector2i(25, 4), Vector2i(25, 5))
 	resting()
-	var crossed := [false]
-	t.ok(until(func():
-		if visitor().get("at", Vector2.ZERO).y > 4.99 and visitor().get("at", Vector2.ZERO).y < 5.6 and visitor().get("doing", "") in ["to_grill", "grilling"]:
-			crossed[0] = crossed[0] or visitor().at.x > 25.0 and visitor().at.x < 26.0 and visitor().get("grill_side", 0) == 0
-		return visitor().get("doing", "") == "grilling", 60.0), "cooking")
+	t.ok(until(func(): return visitor().get("doing", "") == "grilling", 60.0), "cooking")
 	t.ok(visitor().at.distance_to(Traffic.grill_spot(land.state.builds[bbq], 2)) < 0.01, "off the tiles, from the back: %s" % visitor().at)
-	t.ok(not crossed[0], "never through the wall")
+
+
+# Put down off the tiles at all sorts of angles and spots, so they'd step up from a tile beside where they stand: a wall
+# between that tile and the spot, or round the corner between them, and they don't step up from there.
+func test_no_stepping_up_through_a_wall(t):
+	rest_stop(false)
+	var id: int = land.state.next_id
+	var checked := 0
+	var through := []
+	for angle in range(0, 360, 15):
+		for x in [25.2, 25.5, 25.8]:
+			for y in [5.2, 5.5, 5.8]:
+				land.change({"do": "build", "id": id, "build": {"what": "bbq", "cell": Vector2i(25, 5), "turn": 0, "at": Vector2(x, y), "angle": angle, "left": 0, "by": SAM}})
+				for side in Traffic.GRILL_SIDES:
+					var spot := Traffic.grill_spot(land.state.builds[id], side)
+					var cell := Vector2i(spot.floor())
+					for one in land.traffic._grill_goals(id, side):
+						if one == cell:
+							continue
+						var walls := [Edges.between(one, cell)] if one.x == cell.x or one.y == cell.y else []
+						for corner in ([] if not walls.is_empty() else [Vector2i(cell.x, one.y), Vector2i(one.x, cell.y)]):
+							walls.append_array([Edges.between(one, corner), Edges.between(corner, cell)])
+						for edge in walls:
+							land.change({"do": "piece", "at": edge, "piece": {"what": "stone_wall", "drew": SAM, "built": SAM}})
+							# Only where the wall leaves the spot itself free, or it's the spot that's ruled out.
+							if Walking.is_free(spot, land.in_the_way()):
+								checked += 1
+								if land.traffic._grill_goals(id, side).has(one):
+									through.append([Vector2(x, y), angle, side, one, edge])
+							land.change({"do": "piece", "at": edge, "piece": null})
+	t.ok(checked >= 20, "plenty of walls that leave the spot free: %d" % checked)
+	t.eq(through, [], "never a step up through a wall")
 
 
 # Stepping up to it when it's moved: off to sit, with nothing to eat.
