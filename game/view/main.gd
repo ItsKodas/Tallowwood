@@ -297,7 +297,10 @@ func _process(delta: float) -> void:
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot, _sky.dark())
 		_strings.step(delta, _sky.lamps(), _sky.dark())
 		_highway.step(delta, _sky.lamps())
+		_houses.open_all = build_mode.is_on
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
+		folks.show_marker(build_mode.is_on)
+		_wishes.mark_jobs(_job_spots(), folks.marker_colour() if build_mode.is_on else Folks.colour_of(state.people[Session.me]))
 		_wishes.visible = _houses.shut < 1.0
 		screen.show_through(_houses.seen_through, _houses.gone)
 		_shut = smoothstep(0.0, 1.0, _houses.shut)
@@ -330,6 +333,17 @@ func _process(delta: float) -> void:
 		_wheel.point(_pointer)
 	_darken(delta)
 	_place_panel()
+
+
+# Where the plans on my jobs are, on the ground.
+func _job_spots() -> Array:
+	var out := []
+	for job in worker.jobs.list:
+		if job.kind == Jobs.PIECE:
+			out.append(Edges.middle(job.place.at))
+		elif job.kind == Jobs.WANT:
+			out.append(Plot.middle_of(job.place))
+	return out
 
 
 # Picking something else from the hotbar, and taking hold of something.

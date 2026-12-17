@@ -6,6 +6,19 @@ extends Node3D
 var _wanted := {}
 # {id: node}
 var _drawn := {}
+# A small mark in my colour on each plan that's on my jobs: {where on the ground: node}.
+var _job_marks := {}
+var _job_paint := StandardMaterial3D.new()
+var _job_mesh: Mesh
+
+
+func _init() -> void:
+	_job_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_job_paint.no_depth_test = true
+	_job_paint.render_priority = 9
+	var diamond := Blocks.new()
+	diamond.box(Vector3(0.0, 0.0, 0.0), Vector3(0.2, 0.03, 0.2), Color.WHITE, Basis(Vector3.UP, PI / 4.0))
+	_job_mesh = diamond.mesh()
 
 
 func show_all(wanted: Dictionary) -> void:
@@ -31,3 +44,25 @@ func change(id: int) -> void:
 	node.transform = BuildLook.standing_at(want).translated(Vector3.UP * 0.03)
 	add_child(node)
 	_drawn[id] = node
+
+
+# Marks the plans on my jobs, by where they are on the ground, in my colour.
+func mark_jobs(places: Array, colour: Color) -> void:
+	_job_paint.albedo_color = colour
+	for at in _job_marks.keys():
+		if not at in places:
+			_job_marks[at].queue_free()
+			_job_marks.erase(at)
+	for at in places:
+		if not _job_marks.has(at):
+			var mark := MeshInstance3D.new()
+			mark.mesh = _job_mesh
+			mark.material_override = _job_paint
+			mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mark.position = Vector3(at.x, 0.12, at.y)
+			add_child(mark)
+			_job_marks[at] = mark
+
+
+func job_marks() -> Array:
+	return _job_marks.keys()

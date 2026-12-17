@@ -270,3 +270,73 @@ func test_no_hammer(t):
 	t.ok(Hands.DIG_IT_UP.contains("press B, then Take down") and Farming.CLEAR_DEAD == "To clear it, press B, then Take down", "")
 	t.ok(not EscMenu.KEYS.any(func(line): return "hammer" in str(line)), "no hammer in the Esc menu's help")
 	close_main()
+
+
+# A roof over these tiles, shown as if it came with the game.
+func roof_over(cells: Rect2i) -> void:
+	for cell in Plot.cells(cells):
+		land.state.roofs[cell] = {"what": "gable", "of": "planks", "turn": 0, "by": SAM}
+	main._on_joined(main.folks.spot, 0.0)
+
+
+func roofs_cast(cells_of: Vector2i) -> Array:
+	var out := []
+	for roof in main._houses._roofs:
+		if roof.cells.has(cells_of):
+			for part in roof.node.get_children():
+				out.append(part.cast_shadow)
+	return out
+
+
+func test_roofed_rooms_open_in_build_mode(t):
+	await open_main()
+	var away := Vector2i(main.folks.spot.floor()) + Vector2i(6, 0)
+	roof_over(Rect2i(away, Vector2i(3, 3)))
+	await frames()
+	t.ok(not roofs_cast(away).is_empty() and roofs_cast(away).all(func(cast): return cast == GeometryInstance3D.SHADOW_CASTING_SETTING_ON), "a roof, seen")
+	press(KEY_B)
+	await frames()
+	t.ok(roofs_cast(away).all(func(cast): return cast == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY), "hidden in build mode, still shading")
+	press(KEY_B)
+	await frames()
+	t.ok(roofs_cast(away).all(func(cast): return cast == GeometryInstance3D.SHADOW_CASTING_SETTING_ON), "and back after")
+	close_main()
+
+
+func test_indoors_doesnt_limit_pointing(t):
+	await open_main()
+	var here := Vector2i(main.folks.spot.floor())
+	var away := here + Vector2i(8, 0)
+	roof_over(Rect2i(here - Vector2i(1, 1), Vector2i(3, 3)))
+	roof_over(Rect2i(away, Vector2i(3, 3)))
+	await frames(10)
+	t.ok(not main._houses.inside.is_empty(), "indoors")
+	t.ok(not main._houses.can_point_at(away + Vector2i.ONE), "another roofed room can't be pointed into")
+	press(KEY_B)
+	for i in 300:
+		if main._houses.shut == 0.0:
+			break
+		await frames(1)
+	t.ok(main._houses.can_point_at(away + Vector2i.ONE) and main._houses.can_point_at_wall(Edges.of_cell(away) + Vector2i(1, 0)), "in build mode it can")
+	t.eq([main._houses.inside, main._houses.shut], [{}, 0.0], "and the room I'm in doesn't darken or cut away")
+	close_main()
+
+
+func test_my_jobs_are_marked(t):
+	await open_main()
+	var at := Edges.of_cell(Vector2i(main.folks.spot.floor()) + Vector2i(5, 0))
+	land.change({"do": "plans", "what": "timber_floor", "by": SAM, "list": [at]})
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	press(KEY_B)
+	await frames()
+	t.eq(main._wishes.job_marks(), [], "no jobs, no marks")
+	t.ok(main.folks.marker_shows(), "my character's marked in build mode")
+	t.eq(main.folks.marker_colour(), PlainLook.PEOPLE.get(land.state.people[SAM].look.get("color", ""), PlainLook.CREAM), "in my colour")
+	main.worker.jobs.add_batch(land.state, [{"kind": Jobs.PIECE, "place": {"at": at}}], main.folks.spot)
+	await frames()
+	t.eq(main._wishes.job_marks(), [Edges.middle(at)], "a mark on my job")
+	press(KEY_B)
+	await frames()
+	t.ok(not main.folks.marker_shows(), "and none out of build mode")
+	close_main()

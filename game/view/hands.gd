@@ -230,7 +230,7 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	_tank_paint.albedo_color = MARK
 	_ghost.material_override = _ghost_paint
 	_edge.material_override = Blocks.picked()
-	_ring.mesh = _ring_mesh(Homestead.BUILD_REACH)
+	_ring.mesh = ring_mesh(Homestead.BUILD_REACH)
 	var ring_paint := StandardMaterial3D.new()
 	ring_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ring_paint.albedo_color = MARK
@@ -770,11 +770,10 @@ func _step_roof_tool() -> void:
 		_say(TOO_FAR_IN_BUILD)
 
 
-# A flat ring on the ground, this far out.
-static func _ring_mesh(radius: float) -> ArrayMesh:
+# A flat ring on the ground, this far out and this wide.
+static func ring_mesh(radius: float, thick := 0.06) -> ArrayMesh:
 	var points := PackedVector3Array()
 	var sides := 96
-	var thick := 0.06
 	for i in sides:
 		var a := TAU * i / sides
 		var b := TAU * (i + 1) / sides

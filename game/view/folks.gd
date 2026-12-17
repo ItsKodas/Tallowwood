@@ -88,6 +88,9 @@ var _has_got_up := false
 var _holds_on := false
 # {"Jo and Sam": when they were last beside each other}
 var _met := {}
+# In build mode, a ring at my feet in my colour, seen through everything, so my character's easy to find.
+var _marker := MeshInstance3D.new()
+var _marker_paint := StandardMaterial3D.new()
 
 
 func _init() -> void:
@@ -100,6 +103,15 @@ func _init() -> void:
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ring.visible = false
 	add_child(_ring)
+	_marker.mesh = Hands.ring_mesh(0.42, 0.1)
+	_marker_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_marker_paint.no_depth_test = true
+	_marker_paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_marker_paint.render_priority = 10
+	_marker.material_override = _marker_paint
+	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_marker.visible = false
+	add_child(_marker)
 
 
 func clear() -> void:
@@ -375,6 +387,28 @@ func step(seconds: float) -> void:
 	_ring.visible = shows_ring and _ringed != null and is_instance_valid(_ringed)
 	if _ring.visible:
 		_ring.position = Vector3(_ringed.position.x, 0.0, _ringed.position.z)
+	if _marker.visible:
+		_marker.position = Vector3(_people[Session.me].position.x, 0.04, _people[Session.me].position.z)
+
+
+# The marker at my feet, in build mode.
+func show_marker(on: bool) -> void:
+	_marker.visible = on and _people.has(Session.me) and shows_me
+	if _marker.visible:
+		_marker_paint.albedo_color = colour_of(Session.state.people[Session.me])
+
+
+func marker_shows() -> bool:
+	return _marker.visible
+
+
+func marker_colour() -> Color:
+	return _marker_paint.albedo_color
+
+
+# Someone's colour, for what marks them out: their shirt's.
+static func colour_of(person: Dictionary) -> Color:
+	return PlainLook.PEOPLE.get(person.get("look", {}).get("color", ""), PlainLook.CREAM)
 
 
 # Where they stand, or the bed they're in.

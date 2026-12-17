@@ -12,6 +12,8 @@ const DOORWAY := 0.15
 const CORNERS: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
 # How many seconds it takes for the roof and the walls in front to go as I come in, and to come back.
 const DARKENS_IN := 0.55
+# Where I'm taken to be while every building's open: nowhere, so no room closes round me.
+const NOWHERE := Vector2(-99.0, -99.0)
 const LIGHTENS_IN := 0.7
 # How much of the sun and of the sky comes in at each window, and as bright as it ever makes a room.
 const SUN_IN := 0.75
@@ -51,6 +53,13 @@ var _has_new_walls := false
 # The roofed building I'm in, or {} outdoors. Its roof goes as I come in, and shut is how far that's got, from 0 to 1.
 var inside := {}
 var shut := 0.0
+# In build mode every building is open: the roofs are hidden, though they still keep the sun off, every floor and wall
+# can be pointed at, and the room I'm in doesn't darken or cut away round me.
+var open_all := false:
+	set(value):
+		if open_all != value:
+			open_all = value
+			_show_roofs()
 var inside_picture := ImageTexture.create_from_image(Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8))
 var _goes_to := {}
 var _has_come := false
@@ -144,6 +153,8 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
 		_has_new_walls = false
 		_show_indoors()
 		_goes_to = Roofs.under(_state, Vector2i(me.floor()))
+	if open_all:
+		me = NOWHERE
 	_go_inside(seconds, me)
 	var cell := Vector2i(me.floor())
 	if _is_old or cell != _my_cell:
@@ -403,11 +414,13 @@ func _change_sides() -> void:
 
 # Whether I could point at what's on this tile: not under a roof that's on. From indoors everything outside can still be seen.
 func can_point_at(cell: Vector2i) -> bool:
-	return inside.has(cell) or not _state.get("roofs", {}).has(cell)
+	return open_all or inside.has(cell) or not _state.get("roofs", {}).has(cell)
 
 
 # With a roof on, only the walls that face the camera can be pointed at.
 func can_point_at_wall(edge: Vector2i) -> bool:
+	if open_all:
+		return true
 	var both := Edges.sides(edge)
 	if not inside.is_empty():
 		return both.any(func(cell): return inside.has(cell))
@@ -488,7 +501,7 @@ func before(spot: Vector2) -> Array:
 				if _state.walls[edge].what == "door" and _doors.has(edge):
 					out.append([_doors[edge].hinge.mesh, _doors[edge].hinge.transform, true])
 	# The one over the room I'm in has gone, but any other can still be in the way.
-	for roof in _roofs:
+	for roof in _roofs if not open_all else []:
 		if roof.cells.keys().any(func(cell): return inside.has(cell)):
 			continue
 		if roof.cells.keys().any(func(cell): return Hiding.could_cover(Vector2(cell) + Vector2.ONE * 0.5, spot)):
@@ -570,7 +583,7 @@ func _put_roofs() -> void:
 # The one over my head is only there to keep the sun out, once there's nothing left of it to see.
 func _show_roofs() -> void:
 	for roof in _roofs:
-		var is_gone: bool = shut >= 1.0 and not roof.is_preview and roof.cells.keys().any(func(cell): return inside.has(cell))
+		var is_gone: bool = not roof.is_preview and (open_all or shut >= 1.0 and roof.cells.keys().any(func(cell): return inside.has(cell)))
 		# One that's being swapped for another still keeps the sun off what's under it.
 		var is_swapped: bool = not roof.is_preview and not preview.is_empty() and roof.cells.keys().any(func(cell): return preview.cells.has(cell))
 		# A plan has holes in it, so it'd let the sun in.

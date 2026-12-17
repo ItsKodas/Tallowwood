@@ -22,6 +22,9 @@ version, and the title screen says which one you've got.
 - There's no hammer to pick any more: everyone builds with one, and it shows in their hand while they're at it. The box
   beside the hotbar is now your Off hand, empty for now. Outside build mode a click only uses what's in your hand, opens
   things and works doors, and X only stops. The M map just shows the land: building from it is in build mode now.
+- In build mode every building is open: roofs are hidden (they still keep the sun off), you can point at any floor or wall
+  even from indoors, and the room you're standing in doesn't close in round you. Your character has a ring at their feet
+  in your colour, and the plans on your jobs carry a small mark in it too.
 - The game remembers its window. It starts full screen if you left it full screen (F11), and otherwise at the size you left
   it, or maximised.
 - Rainwater tanks fill from the roofs beside them. Any roof within 2 tiles of a tank runs into it, and a bigger roof
