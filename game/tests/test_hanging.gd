@@ -287,4 +287,16 @@ func test_a_string_over_a_path_can_be_taken_down(t):
 	for i in [2, bulbs.size() / 2, bulbs.size() - 3]:
 		_point(main, bulbs[i])
 		t.eq(main.hands.string_at_pointer(), string, "bulb %d" % i)
+	# A parking bay put down under it afterwards doesn't hide it either.
+	for id in land.state.builds.keys():
+		if land.state.builds[id].what == "gravel_path":
+			land.change({"do": "build", "id": id, "build": null})
+	_point(main, bulbs[bulbs.size() / 2])
+	var behind := Vector2i(main.screen.on_ground(main._pointer).floor())
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "parking_bay", "cell": behind - Vector2i(3, 0), "turn": 1, "left": 0, "by": SAM}})
+	_tell(land)
+	await tree.process_frame
+	_point(main, bulbs[bulbs.size() / 2])
+	t.ok(main.hands._build_at_pointer(func(_build): return true) != 0, "the bay is under the pointer")
+	t.eq(main.hands.string_at_pointer(), string, "over a bay")
 	await _end(tree, main, started[2])

@@ -2001,8 +2001,8 @@ func string_at_pointer() -> int:
 	if best == 0:
 		return 0
 	# Anything else standing under the pointer, a table under a canopy say, wins. One of its own posts only wins near that
-	# end. What's on the ground, a path or a deck, never does: strings over paths are the usual thing.
-	var under := _build_at_pointer(func(build): return Things.BUILDS[build.what].in != "Ground")
+	# end. What's on the ground, a path, a deck or a parking bay, never does: strings over paths are the usual thing.
+	var under := _build_at_pointer(func(build): return not Things.BUILDS[build.what].in in ["Ground", "Parking"])
 	if under == 0:
 		return best
 	var string: Dictionary = state.strings[best]

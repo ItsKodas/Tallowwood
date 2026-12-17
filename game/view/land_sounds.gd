@@ -19,9 +19,9 @@ const QUIET_EVERY := 1.7
 const ON_PATHS := {"gravel_path": "step_gravel", "stone_path": "step_stone", "deck": "step_boards", "timber_floor": "step_boards", "stone_floor": "step_stone"}
 # The sum of these is how much quieter other people's boots are, so a crowd isn't a stampede.
 const MY_BOOTS := 0.75
+const THEIR_BOOTS := 0.5
 # What hanging a string of lights sounds like.
 const HUNG := "moved"
-const THEIR_BOOTS := 0.5
 # How many vehicles can be heard at once, nearest first, and how far.
 const MOST_VEHICLES := 4
 const ROAD_HALF_AT := 10.0
