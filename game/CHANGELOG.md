@@ -5,9 +5,9 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
-- Storage: a new app on the phone turns it sideways and shows the plot from above, with every crate, rack and shelves
-  on it and a bar for how full each is. Click one, or drag a box around several, and set what they take: kinds of
-  things like Food, Wood or Gear, or single items. Copy one's setup and Paste it onto others.
+- Storage: a new app on the phone turns it sideways and shows the plot from above, with all your storage on it and a
+  bar for how full each is. Click one, or drag a box around several, and set what they take: kinds of things like Food,
+  Wood or Gear, or single items. Copy one's setup and Paste it onto others.
 - Storage holding something it doesn't take gets a mark on the map, and its panel, in the world and in the app, says
   what doesn't belong.
 - Storage that's set up won't take anything else by hand: "That doesn't go in here." Taking things out works as before.
