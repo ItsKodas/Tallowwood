@@ -635,3 +635,20 @@ func test_the_preview_is_the_map_with_the_ghost(t):
 	var with := LaneMap.preview(land.state, [ghost])
 	t.eq(with.usable_spaces(), now.usable_spaces() + 1, "one more space used")
 	t.eq(LaneMap.of(land.state).usable_spaces(), now.usable_spaces(), "the land's own map is as it was")
+
+
+# A lane arrow is painted as its outline, not a blob: the head and the stem, no more.
+func test_lane_arrows_are_arrow_shaped(t):
+	var map := LaneMap.new()
+	map.arrows = [{"at": Vector2(5.0, 5.0), "way": Vector2i.UP}]
+	var mesh := CarParkLook._lines_of(map)
+	var points: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var area := 0.0
+	for i in range(0, points.size(), 3):
+		var a := Vector2(points[i].x, points[i].z)
+		var b := Vector2(points[i + 1].x, points[i + 1].z)
+		var c := Vector2(points[i + 2].x, points[i + 2].z)
+		area += absf((b - a).cross(c - a)) / 2.0
+	var size := CarParkLook.ARROW_SIZE * CarParkLook.ARROW_SIZE
+	var outline := (SideMarks.ARROW_WIDE * SideMarks.ARROW_HEAD / 2.0 + SideMarks.ARROW_STEM * (SideMarks.ARROW_LONG - SideMarks.ARROW_HEAD)) * size
+	t.ok(absf(area - outline) < 0.01, "painted %.3f, the outline is %.3f" % [area, outline])

@@ -76,10 +76,12 @@ static func _lines_of(map: LaneMap) -> Mesh:
 		_flat(blocks, dash, BuildLook.BAY_LINE)
 	for arrow: Dictionary in map.arrows:
 		var corners := []
-		for point in SideMarks.arrow_shape(arrow.way):
+		for point in SideMarks.arrow_shape(Vector2(arrow.way)):
 			var at: Vector2 = arrow.at + point * ARROW_SIZE
 			corners.append(Vector3(at.x, LINE_HIGH, at.y))
-		blocks.face(corners, Vector3.UP, BuildLook.BAY_LINE)
+		# The outline's hollow where the head meets the stem, so the head and the stem go down apart.
+		blocks.face([corners[0], corners[1], corners[6]], Vector3.UP, BuildLook.BAY_LINE)
+		blocks.face([corners[2], corners[3], corners[4], corners[5]], Vector3.UP, BuildLook.BAY_LINE)
 	for cell: Vector2i in map.spaces:
 		var space: Dictionary = map.spaces[cell]
 		var is_used: bool = space.why == ""
