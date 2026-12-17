@@ -462,6 +462,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 
 func _on_changed(change: Dictionary) -> void:
 	hands.forget_catches()
+	Hands.heard(change)
 	_land_sounds.hear(change)
 	if drag.waits and change.do == "person" and change.name == Session.me:
 		drag.settle_after_glide()

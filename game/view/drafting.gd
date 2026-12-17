@@ -67,9 +67,15 @@ func stop() -> void:
 
 # What's asked for by what's held down, or else by the buttons.
 func wants() -> String:
+	var held := held_shape()
+	return held if held != PAINT else shape
+
+
+# What the keys held down ask for: Shift a line, Ctrl+Shift a rectangle.
+static func held_shape() -> String:
 	if Input.is_key_pressed(KEY_SHIFT):
 		return AREA if Input.is_key_pressed(KEY_CTRL) else LINE
-	return shape
+	return PAINT
 
 
 # Once a frame while drawing. on is the wall under the pointer, if there is one, for putting a door in.

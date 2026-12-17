@@ -594,3 +594,44 @@ func test_look_follows_the_map(t):
 	look.show_map(LaneMap.of(land.state))
 	t.ok(not is_same(look.surface.mesh, first), "a tile taken up is")
 	look.free()
+
+
+# Placing: the words, worked out once per tile the ghost visits.
+
+func test_driveway_on_the_strip_says_the_cost(t):
+	open_up()
+	land.request(SAM, "no_parking", {"from": 0, "to": 17, "is_on": true})
+	land.request(SAM, "no_parking", {"from": 24, "to": Plot.SIZE.x - 1, "is_on": true})
+	Hands.heard({"do": "no_parking"})
+	var ghost := {"what": "driveway", "cell": Vector2i(20, -2), "turn": 0}
+	var words := SideMarks.words(ghost, land.state)
+	t.ok(words.contains("(was "), "says what it costs: %s" % words)
+	var began := Time.get_ticks_usec()
+	var again := SideMarks.words(ghost, land.state)
+	var took := Time.get_ticks_usec() - began
+	t.eq(again, words, "the same words")
+	t.ok(took < 1000, "not counted again: %d us" % took)
+	# A friend marks the stretch by the sign No parking too: the words change at once, with the ghost still.
+	land.request(SAM, "no_parking", {"from": 18, "to": 23, "is_on": true})
+	Hands.heard({"do": "no_parking"})
+	t.ok(SideMarks.words(ghost, land.state) != words, "a No parking mark changes them")
+
+
+func test_a_strip_driveway_says_why_its_way_in_is_no_good(t):
+	open_up()
+	var ghost := {"what": "driveway", "cell": Vector2i(40, -2), "turn": 0}
+	var words := SideMarks.words(ghost, land.state)
+	t.ok(words.begins_with(LaneMap.TOO_NARROW + "\n"), "warning first, then the count: %s" % words)
+
+
+func test_the_preview_is_the_map_with_the_ghost(t):
+	sample(-1, [], false)
+	for id: int in land.state.builds.keys():
+		var build: Dictionary = land.state.builds[id]
+		if build.what == "car_space" and build.cell == Vector2i(34, 16):
+			land.change({"do": "build", "id": id, "build": null})
+	var ghost := {"what": "car_space", "cell": Vector2i(34, 16), "turn": 0}
+	var now := LaneMap.of(land.state)
+	var with := LaneMap.preview(land.state, [ghost])
+	t.eq(with.usable_spaces(), now.usable_spaces() + 1, "one more space used")
+	t.eq(LaneMap.of(land.state).usable_spaces(), now.usable_spaces(), "the land's own map is as it was")

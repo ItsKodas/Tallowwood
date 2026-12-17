@@ -139,6 +139,20 @@ func why_unused(space: Dictionary) -> String:
 	return spaces.get(Vector2i(space.cell), {}).get("why", "")
 
 
+# Why cars won't use this driveway or car space, or "": for a space why it's unused, for driveway on the land why its lane
+# can't be driven, and across the roadside why its way in is no good.
+func why_of(build: Dictionary) -> String:
+	if build.what == Parking.SPACE:
+		return why_unused(build)
+	var cell := Vector2i(build.cell)
+	if cell.y >= 0:
+		return why_at.get(cell, "")
+	for opening: Dictionary in openings:
+		if cell.x >= opening.from and cell.x < opening.to:
+			return opening.why
+	return ""
+
+
 func usable_spaces() -> int:
 	return spaces.values().filter(func(one: Dictionary) -> bool: return one.why == "").size()
 
