@@ -78,3 +78,80 @@ func test_limbs_stay_whole(t):
 		one.stand_at(spot, 0.3, 1.0 / 60.0)
 	t.eq([one._lying, one._tool.visible], [1.0, false], "")
 	one.free()
+
+
+# The lowest and highest the tool reaches as drawn, in the world.
+func _tool_reach(one: Person) -> Vector2:
+	var low := INF
+	var high := -INF
+	var place: Transform3D = one._tool.transform
+	var parent: Node = one._tool.get_parent()
+	while parent is Node3D:
+		place = (parent as Node3D).transform * place
+		parent = parent.get_parent()
+	for corner in one._tool.mesh.get_faces():
+		var y: float = (place * corner).y
+		low = minf(low, y)
+		high = maxf(high, y)
+	return Vector2(low, high)
+
+
+# Mowing, the long blade skims the grass right across the sweep, never under the ground; carried, it stands up above
+# their head. It's nothing like the hoe.
+func test_the_scythe_skims_the_grass(t):
+	var one := Person.new()
+	one.wear(Looks.clean({}))
+	one.carry("scythe")
+	for i in 60:
+		one.stand_at(Vector2.ZERO, 0.0, 1.0 / 60.0)
+	var carried := _tool_reach(one)
+	t.ok(carried.y > 1.3, "carried, the blade's above their head: %.2f" % carried.y)
+	t.ok(carried.x > -0.02, "and the shaft's off the ground: %.2f" % carried.x)
+	one.work("scythe")
+	var lows := []
+	for i in 240:
+		one.stand_at(Vector2.ZERO, 0.0, 1.0 / 60.0)
+		if one._swing > 0.3 and one._swing < 0.62:
+			lows.append(_tool_reach(one).x)
+	t.ok(lows.size() > 10, "it swung")
+	t.ok(lows.all(func(low): return low > -0.01), "never under the ground: %.2f" % lows.min())
+	t.ok(lows.all(func(low): return low < 0.12), "skimming the grass the whole cut: %.2f" % lows.max())
+	var size := func(what: String) -> Vector3: return PersonLook.tool(what).get_aabb().size * PersonLook.TOOLS[what]
+	t.ok(size.call("scythe").y > size.call("hoe").y * 1.5, "far longer than the hoe")
+	t.ok(size.call("scythe").z > 0.45, "with a long blade: %.2f" % size.call("scythe").z)
+	one.free()
+
+
+# Where a hand is, along the held tool from its butt.
+func _up_the_tool(one: Person, arm: int) -> Vector3:
+	var lower: MeshInstance3D = one._arms[arm].lower
+	var hand: Vector3 = lower.transform.origin - lower.transform.basis.y * one._arms[arm]._lower_long
+	return one._tool.transform.affine_inverse() * hand
+
+
+# Mowing, each hand is on its own handle the whole swing, and walking with it the scythe stays off the ground.
+func test_the_scythe_is_held_by_its_handles(t):
+	var one := Person.new()
+	one.wear(Looks.clean({}))
+	one.carry("scythe")
+	var spot := Vector2.ZERO
+	var lowest := INF
+	for i in 240:
+		spot.x += 0.04
+		one.stand_at(spot, 0.0, 1.0 / 60.0)
+		lowest = minf(lowest, _tool_reach(one).x)
+	t.ok(lowest > 0.0, "walking, it's off the ground: %.2f" % lowest)
+	one.work("scythe")
+	var wrong := []
+	for i in 240:
+		one.stand_at(spot, 0.0, 1.0 / 60.0)
+		if i < 60:
+			continue
+		var left := _up_the_tool(one, 1)
+		var right := _up_the_tool(one, 0)
+		if absf(left.y - Moves.BUTT) > 0.03 or Vector2(left.x, left.z).length() > 0.12:
+			wrong.append("left at %.2f: %s" % [one._swing, left])
+		if absf(right.y - Moves.SCYTHE_HAND) > 0.03 or Vector2(right.x, right.z).length() > 0.12:
+			wrong.append("right at %.2f: %s" % [one._swing, right])
+	t.eq(wrong.slice(0, 4), [], "on the handles: %d frames off" % wrong.size())
+	one.free()
