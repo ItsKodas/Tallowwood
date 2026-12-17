@@ -1276,6 +1276,13 @@ func _look_again(shopper: Dictionary) -> void:
 var _others: Array = []
 
 
+# Everyone who stands somewhere at the stop, as stepping round needs them.
+func crowd_others() -> Array:
+	if _others.is_empty():
+		_others = shoppers + _home().staff.walkers
+	return _others
+
+
 # A new frame for stepping round each other: who's about, and one new way round for whoever's waited longest for one.
 func crowd_frame(seconds := 1.0 / 60.0) -> void:
 	var home := _home()
@@ -1313,9 +1320,7 @@ func _walk(shopper: Dictionary, seconds: float) -> void:
 		shopper.facing = (to - on_way).angle()
 	var speed: float = shopper.get("speed", WALK) * Moving.drift(shopper.id, walked) if lively else WALK
 	var was: Vector2 = shopper.at
-	if _others.is_empty():
-		_others = shoppers + home.staff.walkers
-	shopper.at = home.crowd.next_spot(shopper, to, speed, seconds, _others, home.in_the_way(), vehicles)
+	shopper.at = home.crowd.next_spot(shopper, to, speed, seconds, crowd_others(), home.in_the_way(), vehicles)
 	if shopper.has("moved"):
 		shopper.moved += was.distance_to(shopper.at)
 	if (shopper.at - shopper.aside).distance_to(to) <= 0.02:

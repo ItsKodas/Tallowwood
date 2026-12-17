@@ -221,3 +221,36 @@ func test_only_one_new_way_a_frame(t):
 		if first != null:
 			given.append(first)
 	t.eq(given, range(1, 11), "each once, in turn")
+
+
+# Round a corner, they curve into it: no sudden turn, and still on open ground and right where they were going.
+func test_turns_are_smooth(t):
+	_open()
+	# On the inside of the first corner, where the curve goes.
+	grow(Vector2i(10, 9), "rock")
+	var one := _shopper(1, Vector2i(8, 8), Vector2i(8, 8))
+	one.way = [Vector2i(9, 8), Vector2i(10, 8), Vector2i(11, 8), Vector2i(11, 9), Vector2i(11, 10), Vector2i(12, 11), Vector2i(13, 11)]
+	var last_at: Vector2 = one.at
+	var last_way := Vector2.ZERO
+	var sharpest := 0.0
+	var facing_most := 0.0
+	var last_facing: float = one.facing
+	var blocked := land.in_the_way()
+	for i in 60 * 6:
+		if _step_all() == 0:
+			break
+		var moved: Vector2 = one.at - last_at
+		if moved.length() > 0.001:
+			if last_way != Vector2.ZERO:
+				sharpest = maxf(sharpest, absf(last_way.angle_to(moved)))
+			last_way = moved
+		facing_most = maxf(facing_most, absf(angle_difference(last_facing, one.facing)))
+		last_facing = one.facing
+		last_at = one.at
+		t.ok(Walking.is_free(one.at, blocked), "on open ground at %s" % one.at)
+	t.ok(one.way.is_empty(), "got there")
+	# Within what counts as there, as it always has.
+	t.ok(one.at.distance_to(Vector2(13.5, 11.5)) <= 0.021, "right where they were going: %s" % one.at)
+	# A quarter turn takes about a third of a second, not one frame.
+	t.ok(sharpest < 0.15, "turns at most %s in a frame" % sharpest)
+	t.ok(facing_most < 0.15, "and faces round at most %s in a frame" % facing_most)

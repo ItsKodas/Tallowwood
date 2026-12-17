@@ -27,6 +27,9 @@ const STEPS_ASIDE := 2.5
 const CLEAR_OF_VEHICLES := 0.5
 # Held up by someone walking for this long, they walk through too, so nobody's ever stuck.
 const GIVES_UP_AFTER := 4.0
+# How far from the middle of a cell they start curving into a turn there, and come out of it. Under half a cell, so the curve
+# stays in that cell.
+const ROUNDS := 0.4
 
 # {name: {at, heading, changed}} for us, at the stop.
 var _players := {}
@@ -34,11 +37,18 @@ var _time := 0.0
 # Who's asked for another way round, first first, and whether one's been given this frame.
 var _asked: Array = []
 var _given := false
+# Everyone about and every vehicle's box, worked out once a frame rather than once for each walker. Each of everyone has the
+# one it's of, so where they are is always where they are now.
+var _everyone: Variant = null
+var _everyone_from := 0
+var _boxes: Variant = null
 
 
 func new_frame(seconds := 1.0 / 60.0) -> void:
 	_time += seconds
 	_given = false
+	_everyone = null
+	_boxes = null
 
 
 # Where each of us is now: {name: spot}. Which way we're going is guessed from how far we've come since we were last heard of
@@ -79,8 +89,11 @@ func next_spot(me: Dictionary, to: Vector2, speed: float, seconds: float, others
 	var along := to - on_way
 	var ahead := along.normalized() if along.length() > 0.001 else Vector2.from_angle(me.get("facing", 0.0))
 	var left := Vector2(ahead.y, -ahead.x)
+	# Straight on, for working out who's in the way. Where they really go is round any corner, below.
 	var next_on_way := on_way.move_toward(to, speed * seconds)
-	var boxes := _boxes_of(vehicles)
+	if _boxes == null:
+		_boxes = _boxes_of(vehicles)
+	var boxes: Array = _boxes
 	var other := _in_the_way(me, ahead, left, others)
 	var wanted := Vector2.ZERO
 	var is_held := false
@@ -103,14 +116,49 @@ func next_spot(me: Dictionary, to: Vector2, speed: float, seconds: float, others
 			# Through they go, as everyone used to, until they're past.
 			me.through = other.key
 			me.held = 0.0
-		next_on_way = on_way
 	elif other.is_empty():
 		me.erase("held_by")
+	next_on_way = _along_way(me, on_way, to, 0.0 if is_held else speed * seconds)
 	var new_aside := aside.move_toward(wanted, STEPS_ASIDE * seconds)
 	if not _is_clear(next_on_way + new_aside, next_on_way, blocked, boxes):
 		new_aside = aside if _is_clear(next_on_way + aside, next_on_way, blocked, boxes) else Vector2.ZERO
 	me.aside = new_aside
 	return next_on_way + new_aside
+
+
+# Along their way by far, curving round a corner rather than turning on the spot. Where they get to on the way. Once round,
+# the corner's cell is done with.
+func _along_way(me: Dictionary, on_way: Vector2, to: Vector2, far: float) -> Vector2:
+	var corner: Dictionary = me.get("corner", {})
+	# Gone somewhere else since, or put somewhere: straight on from here.
+	if not corner.is_empty() and (corner.c != to or _bend(corner, corner.s).distance_to(on_way) > 0.05):
+		me.erase("corner")
+		corner = {}
+	if corner.is_empty() and far > 0.0 and me.get("way", []).size() >= 2:
+		var next: Vector2 = Vector2(me.way[1]) + Vector2.ONE * 0.5
+		var near := on_way.distance_to(to)
+		var into := (to - on_way).normalized()
+		var out := (next - to).normalized()
+		if near <= ROUNDS and near > 0.02 and absf(into.angle_to(out)) > 0.05:
+			corner = {"a": on_way, "c": to, "b": to + out * near, "s": 0.0}
+			corner.long = _bend(corner, 0.25).distance_to(on_way) + _bend(corner, 0.5).distance_to(_bend(corner, 0.25)) \
+				+ _bend(corner, 0.75).distance_to(_bend(corner, 0.5)) + corner.b.distance_to(_bend(corner, 0.75))
+			me.corner = corner
+	if corner.is_empty():
+		return on_way.move_toward(to, far)
+	corner.s = minf(corner.s + far / corner.long, 1.0)
+	var spot := _bend(corner, corner.s)
+	var heading: Vector2 = 2.0 * (1.0 - corner.s) * (corner.c - corner.a) + 2.0 * corner.s * (corner.b - corner.c)
+	me.facing = heading.angle()
+	if corner.s >= 1.0:
+		me.erase("corner")
+		me.way.pop_front()
+	return spot
+
+
+# Partway round a corner, from 0 to 1: in towards its middle and out again.
+static func _bend(corner: Dictionary, s: float) -> Vector2:
+	return (1.0 - s) * (1.0 - s) * corner.a + 2.0 * (1.0 - s) * s * corner.c + s * s * corner.b
 
 
 # At the end of their way, they're back in the middle of it: they've eased back as they slowed.
@@ -126,8 +174,15 @@ func _in_the_way(me: Dictionary, ahead: Vector2, left: Vector2, others: Array) -
 	var through: Variant = me.get("through")
 	var still_through := false
 	var my_line := _line_of(me)
-	for one in _everyone_but(me, others):
-		var to: Vector2 = one.at - me.at
+	var reach := LOOKS_AHEAD + PLAYER_ROOM
+	for one in _everyone_of(others):
+		if one.id == me.id and not one.is_player:
+			continue
+		var at: Vector2 = one.of.at if one.of != null else one.at
+		var to: Vector2 = at - me.at
+		# Too far off to matter, which is most of them.
+		if absf(to.x) > reach or absf(to.y) > reach:
+			continue
 		var forward := to.dot(ahead)
 		var across := to.dot(left)
 		if one.key == through and to.length() < LOOKS_AHEAD + one.room:
@@ -140,24 +195,28 @@ func _in_the_way(me: Dictionary, ahead: Vector2, left: Vector2, others: Array) -
 		if forward <= -one.room or forward > LOOKS_AHEAD + one.room or absf(across) >= one.room:
 			continue
 		if nearest.is_empty() or forward < nearest.forward:
-			nearest = one.merged({"forward": forward, "across": across})
+			nearest = one.merged({"forward": forward, "across": across, "at": at, "narrow": one.of.get("narrow", false) if one.of != null else false})
 	if not still_through:
 		me.erase("through")
 	return nearest
 
 
-func _everyone_but(me: Dictionary, others: Array) -> Array:
+func _everyone_of(others: Array) -> Array:
+	if _everyone != null and _everyone_from == others.size():
+		return _everyone
 	var out := []
 	for name in _players:
 		var one: Dictionary = _players[name]
 		# Not heard of anywhere new for a while, they've stopped.
 		var heading: Vector2 = Vector2.ZERO if _time - one.changed > 0.5 else one.heading
-		out.append({"key": "player " + name, "at": one.at + heading * GUESSES_AHEAD, "room": PLAYER_ROOM, "is_walking": heading != Vector2.ZERO, "steps_aside": false, "is_player": true, "is_staff": false, "id": -1, "line": 0, "narrow": false})
+		out.append({"key": "player " + name, "of": null, "at": one.at + heading * GUESSES_AHEAD, "room": PLAYER_ROOM, "is_walking": heading != Vector2.ZERO, "steps_aside": false, "is_player": true, "is_staff": false, "id": -1, "line": 0})
 	for one in others:
-		if one.id == me.id or not one.has("at"):
+		if not one.has("at"):
 			continue
 		var is_walking: bool = not one.get("way", []).is_empty() and one.get("wait", 0.0) <= 0.0 and one.get("doing", "") != "sitting"
-		out.append({"key": str(one.id), "at": one.at, "room": APART, "is_walking": is_walking, "steps_aside": is_walking, "is_player": false, "is_staff": one.has("name"), "id": one.id, "line": _line_of(one), "narrow": one.get("narrow", false)})
+		out.append({"key": str(one.id), "of": one, "room": APART, "is_walking": is_walking, "steps_aside": is_walking, "is_player": false, "is_staff": one.has("name"), "id": one.id, "line": _line_of(one)})
+	_everyone = out
+	_everyone_from = others.size()
 	return out
 
 
