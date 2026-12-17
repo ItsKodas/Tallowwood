@@ -405,6 +405,24 @@ func test_a_late_snapshot_doesnt_undo_parking(t):
 	highway.free()
 
 
+# Seen first on its way to a space, a car's drawn a little late, but once it's parked it's forgotten, so it backs out as
+# late as anything in a car park.
+func test_a_parked_car_forgets_it_came_late(t):
+	var lot := car_park_open()
+	var car := land.traffic.add(true, "car", ["wood"])
+	for i in 400:
+		if car.has("lot"):
+			break
+		land.traffic.step(0.05)
+	var highway := Highway.new()
+	highway.hear(land.traffic.packed())
+	t.ok(highway._vehicles[car.id].has("late"), "drawn late on its way")
+	t.ok(lot.until(car, Traffic.IN_SPACE), "parked")
+	highway.show_parked(land.state.in_spaces, land.state.builds)
+	t.ok(not highway._vehicles[car.id].has("late"), "and not once it's parked")
+	highway.free()
+
+
 func test_a_dropped_snapshot_doesnt_lose_a_car(t):
 	var lot := car_park_open()
 	var car: Dictionary = lot.parked_in_space()

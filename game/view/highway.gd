@@ -153,7 +153,7 @@ func show_parked(in_spaces: Dictionary, builds: Dictionary) -> void:
 		var one: Dictionary = _vehicles[id]
 		var at := Plot.middle_of(build)
 		one.merge({"x": at.x, "to_x": at.x, "speed": 0.0, "way": -1.0, "doing": Traffic.IN_SPACE, "spot": at.x, "bay": space, "back": null, "tail": null}, true)
-		for key in ["walk", "heard_at", "parked"]:
+		for key in ["walk", "heard_at", "parked", "late"]:
 			one.erase(key)
 		_place(one, at, Vector2(-Plot.side_way("front", build.turn)).angle())
 	for id in _vehicles:
