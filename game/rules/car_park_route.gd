@@ -50,6 +50,8 @@ static var _half_long: float = Traffic.LENGTHS.ute / 2.0
 
 # Where a car parked in the space at this cell stands: its middle, nose in.
 static func parked_at(map: LaneMap, cell: Vector2i) -> Dictionary:
+	if not map.spaces.has(cell):
+		return {}
 	var faces: Vector2i = map.spaces[cell].faces
 	return {"position": Plot.middle_of(_space_build(cell, faces)), "facing": Vector2(-faces).angle()}
 
@@ -84,7 +86,7 @@ static func way_in(map: LaneMap, cell: Vector2i) -> Dictionary:
 		return {}
 	if map.base != null:
 		return way_in(map.base, cell)
-	return _routes_of(map).way_in(cell)
+	return _routes_of(map).way_in(cell).duplicate(true)
 
 
 # The way from the space back out to the road: {points, facings, along, backs, holds, joins}, or {} if there's none. Points
@@ -98,7 +100,7 @@ static func way_out(map: LaneMap, cell: Vector2i, kind: String) -> Dictionary:
 	var route := _routes_of(map).way_out(cell)
 	if route.is_empty():
 		return {}
-	var out := route.duplicate()
+	var out := route.duplicate(true)
 	out.holds = _holds(route, Traffic.LENGTHS[kind] / 2.0)
 	return out
 
