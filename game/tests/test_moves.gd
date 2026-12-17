@@ -155,3 +155,28 @@ func test_the_scythe_is_held_by_its_handles(t):
 			wrong.append("right at %.2f: %s" % [one._swing, right])
 	t.eq(wrong.slice(0, 4), [], "on the handles: %d frames off" % wrong.size())
 	one.free()
+
+
+# Walking while working, the swing goes on over the walking legs: arms, tool and chest just as standing, as anyone sees it.
+func test_a_swing_goes_on_while_walking(t):
+	for work in ["axe", "pickaxe", "hammer", "hoe", "scythe"]:
+		var standing := Person.new()
+		var walking := Person.new()
+		var spot := Vector2.ZERO
+		for one in [standing, walking]:
+			one.wear(Looks.clean({}))
+			one.carry(work)
+			one.work(work)
+		var off := 0.0
+		for i in 180:
+			spot.x += Walking.SPEED / 60.0
+			standing.stand_at(Vector2.ZERO, 0.0, 1.0 / 60.0)
+			walking.stand_at(spot, 0.0, 1.0 / 60.0)
+			if i >= 60:
+				off = maxf(off, walking._tool.transform.origin.distance_to(standing._tool.transform.origin))
+				off = maxf(off, walking._arms[0].lower.transform.origin.distance_to(standing._arms[0].lower.transform.origin))
+				off = maxf(off, absf(walking._chest.rotation.x - standing._chest.rotation.x))
+		t.eq(walking._walking, 1.0, "%s: walking" % work)
+		t.ok(off < 0.03, "%s: the swing's as it is standing, off by %.3f" % [work, off])
+		standing.free()
+		walking.free()
