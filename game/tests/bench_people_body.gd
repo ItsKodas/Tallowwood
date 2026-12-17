@@ -156,6 +156,25 @@ func _made() -> void:
 	highway.hear({"vehicles": PackedFloat32Array(), "people": people})
 	print("a friend joining with 40 about %.2f ms" % ((Time.get_ticks_usec() - started) / 1000.0))
 	highway.queue_free()
+	# The same, before any shapes are made: the ones with shapes at once, the rest a shape a frame.
+	for key in Blocks.kept.keys():
+		if key is String and key.begins_with(PersonLook.SHAPES):
+			Blocks.kept.erase(key)
+	highway = Highway.new()
+	root.add_child(highway)
+	started = Time.get_ticks_usec()
+	highway.hear({"vehicles": PackedFloat32Array(), "people": people})
+	var joined := (Time.get_ticks_usec() - started) / 1000.0
+	var slowest := 0.0
+	var frames := 0
+	while not highway._waiting.is_empty():
+		started = Time.get_ticks_usec()
+		highway.step(1.0 / 60.0, 0.0)
+		slowest = maxf(slowest, (Time.get_ticks_usec() - started) / 1000.0)
+		frames += 1
+		await _tree.process_frame
+	print("a friend joining with 40 before any shapes: %.2f ms, then %.2f ms a frame at most, all there after %d frames" % [joined, slowest, frames])
+	highway.queue_free()
 
 
 # Memory, and the time a frame takes, before and after 300 different strangers come and go, five at a time.

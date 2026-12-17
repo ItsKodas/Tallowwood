@@ -68,6 +68,7 @@ func _waves(id: int, hour: float, facing: float) -> int:
 	land.state.hour = hour
 	var highway := Highway.new()
 	var shopper := [id, 20.5, 2.5, facing, -1, -1.0]
+	PersonLook.body(highway.look_of(id))
 	var waves := 0
 	var semi_x := 40.0
 	for frame in 60 * 8:

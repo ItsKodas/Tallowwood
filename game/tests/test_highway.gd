@@ -66,6 +66,8 @@ func test_the_first_look_traffic_is_whole(t):
 	t.eq(traffic.vehicles.size() % Traffic.VEHICLE_FIELDS, 0, "whole vehicles")
 	t.eq(traffic.people.size() % Traffic.SHOPPER_FIELDS, 0, "whole people")
 	var highway := Highway.new()
+	# It's drawn behind the loading screen.
+	highway.is_loading = true
 	highway.hear(traffic)
 	t.eq(highway._shoppers.size(), traffic.people.size() / Traffic.SHOPPER_FIELDS, "everyone heard")
 	highway.free()
@@ -189,6 +191,7 @@ func test_staff_never_stretch(t):
 	Session.state = land.state
 	land.state.staff = {"Kim": {"look": id, "job": "counter"}}
 	var highway := Highway.new()
+	PersonLook.body(highway.look_of(id))
 	var door := Traffic._door_of({"spot": 20.0, "kind": "car"})
 	highway.hear({"vehicles": PackedFloat32Array([id, 0, 20.0, Plot.LAYBY, 0.0, -1, Traffic.PARKED, 20.0, 0.0]), "people": PackedFloat32Array([id, door.x, door.y, 0.0, -1, -1.0])})
 	var manner: Manner = highway._shoppers[id].person.manner
@@ -202,6 +205,7 @@ func test_people_out_of_sight_are_not_posed(t):
 	start()
 	var highway := Highway.new()
 	highway.sees = func(at: Vector2, _reach := 0.0) -> bool: return at.x < 25.0 or at.x > 30.0
+	PersonLook.body(highway.look_of(5))
 	var x := 20.0
 	var posed_hidden := 0
 	var last_steps := 0
@@ -351,6 +355,35 @@ func test_cleared_nobody_waiting_is_dressed(t):
 	highway.step(1.0 / 60.0, 0.0)
 	highway.step(1.0 / 60.0, 0.0)
 	t.eq(highway._shoppers.size(), 0, "")
+	highway.free()
+	Session.state = was
+
+
+# A friend joining mid-rush sees at once everyone whose shapes are made. Nobody's shapes are made in the news itself: the
+# others wait their turn, a shape a frame, so joining never freezes.
+func test_a_cold_join_never_freezes(t):
+	start()
+	var was := Session.state
+	Session.state = land.state
+	for key in Blocks.kept.keys():
+		if key is String and key.begins_with(PersonLook.SHAPES):
+			Blocks.kept.erase(key)
+	_ready_shapes([7501])
+	var cold := range(7502, 7512).filter(func(id): return not PersonLook.is_ready(Kinds.look_of(id, Kinds.of(id, "car"))))
+	t.ok(cold.size() >= 5, "most of them need shapes: %d" % cold.size())
+	var highway := Highway.new()
+	var before := PersonLook.made
+	highway.hear(_news([_at(7501, 10.0)] + cold.map(func(id): return _at(id, 12.0 + id - 7500))))
+	t.eq(PersonLook.made, before, "no shapes made in the news")
+	t.ok(highway._shoppers.has(7501), "the one with shapes is there at once")
+	t.eq(highway._waiting.size(), cold.size(), "the rest wait")
+	for frame in 400:
+		if highway._waiting.is_empty():
+			break
+		before = PersonLook.made
+		highway.step(1.0 / 60.0, 0.0)
+		t.ok(PersonLook.made - before <= 1, "a shape a frame at most")
+	t.eq(highway._shoppers.size(), cold.size() + 1, "and they're all there in the end")
 	highway.free()
 	Session.state = was
 

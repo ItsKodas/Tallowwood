@@ -24,8 +24,8 @@ var _shoppers := {}
 # Strangers heard of but not dressed yet, in the order they were heard: {id: {heard_at, first, at, facing, carries, sits}}.
 # One's dressed a frame, so a rush never makes a frame stutter. They aren't in _shoppers, where everyone's a Person.
 var _waiting := {}
-# Main says while the loading screen's up, when everyone's dressed at once. So is everyone in the first news after clear(),
-# which is what a friend joining mid-rush hears first.
+# Main says while the loading screen's up, when everyone's dressed at once. So is everyone whose shapes are made in the first
+# news after clear(), which is what a friend joining mid-rush hears first.
 var is_loading := false
 # Main says when someone else made a body shape this frame, so a stranger waits for the next.
 var may_make := true
@@ -85,9 +85,11 @@ func hear(traffic: Dictionary) -> void:
 	for id in _waiting.keys():
 		if not here.has(id):
 			_waiting.erase(id)
-	# Behind the loading screen, or the first news there's been, everyone's dressed at once.
-	while not _waiting.is_empty() and (is_loading or _is_fresh):
-		_dress(_waiting.keys()[0], true)
+	# Behind the loading screen everyone's dressed at once. In the first news there's been, so is everyone whose shapes are
+	# made: the rest wait their turn, so a friend joining mid-rush never freezes while they're made.
+	for id in _waiting.keys():
+		if is_loading or _is_fresh and PersonLook.is_ready(look_of(id)):
+			_dress(id, true)
 	_is_fresh = false
 	_hear_grills(traffic.get("grills", PackedFloat32Array()))
 
