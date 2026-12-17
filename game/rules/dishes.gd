@@ -37,6 +37,7 @@ const NO_FRIDGE := "Nowhere to keep it. Put a fridge near the table, with room i
 const MOVED_AWAY := "You walked away from the table."
 const NOT_ON_MENU := "Nobody wants that today."
 const HANDS_FULL := "Your hands are full. Two plates at most."
+const NO_ROOM_FOR_LIGHT := "No room in your bag for the flashlight."
 const NO_PLATE := "You need it on a plate in your hands. Take it from the fridge."
 const NOBODY_ORDERED := "Nobody's ordered that."
 const NOT_BEHIND := "Stand behind the counter to serve."

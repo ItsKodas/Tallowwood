@@ -52,6 +52,9 @@ const REST_AREA := {"color": Color("2b4f8f"), "edge": Color("f4ecd8"), "rows": [
 # How far down whatever's on a window's ledge goes, while that window's dropped low. See Houses.ledge_drop().
 var lowered := func(_edge: Vector2i) -> float: return 0.0
 var lifted := 0
+# What's being carried, and where whoever's carrying it stands: {id: Vector2}. It rides along above them.
+var carried := {}
+const CARRIED_UP := 0.7
 # The beds someone's asleep in, and how long the covers take to come up.
 var tucked_in := []
 # Barbecues someone's cooking on.
@@ -68,6 +71,8 @@ const TUCKS_IN := 0.5
 # From thin.gdshaderinc: how far round someone hidden it's all gone, and where it's all there again.
 const THIN_CLEAR := 0.75
 const THIN_WHOLE := 2.3
+# How much of a whole tree goes over someone it hides, as in thin.gdshaderinc.
+const TREE_SHARE := 0.5
 # How much of a radio's case may have gone see-through before its dial light goes out.
 const DIAL_GONE := 0.1
 
@@ -212,6 +217,34 @@ static func gone_at(spot: Vector3, to_camera: Vector3) -> float:
 	return gone * smoothstep(0.12, 0.4, spot.y)
 
 
+# How much of the whole top of a tree standing at foot goes, from 0 to 1. The same as gone_from_tree() in
+# thin.gdshaderinc: low, high and wide are the tree's, and hidden is Blocks.thin.
+static func tree_gone_at(foot: Vector3, to_camera: Vector3, low: float, high: float, wide: float, hidden: Array) -> float:
+	var out_of := 0.0
+	if wide <= 0.0:
+		return out_of
+	for one: Vector4 in hidden:
+		var from_them := foot - Vector3(one.x, one.y, one.z)
+		var across := from_them - to_camera * from_them.dot(to_camera)
+		var rise := Vector3.UP - to_camera * to_camera.y
+		var at := clampf(-across.dot(rise) / maxf(rise.dot(rise), 0.0001), low, high)
+		var covers := (1.0 - smoothstep(wide * 0.58, wide, (across + rise * at).length())) * smoothstep(0.0, 0.5, from_them.dot(to_camera))
+		out_of = maxf(out_of, one.w * covers * TREE_SHARE)
+	return out_of
+
+
+# Carried, it goes along above whoever's carrying it, and back home after.
+func _ride(one: Dictionary, by: Variant) -> void:
+	if by != null:
+		if not one.has("home"):
+			one.home = one.node.position
+		var middle := Plot.middle_of(one.build)
+		one.node.position = one.home + Vector3(by.x - middle.x, CARRIED_UP, by.y - middle.y)
+	elif one.has("home"):
+		one.node.position = one.home
+		one.erase("home")
+
+
 # Lights each radio's dial while it plays. See _light_dial.
 func light_dials() -> void:
 	for one: Dictionary in _drawn.values():
@@ -274,6 +307,7 @@ func tap(id: int) -> void:
 func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) -> void:
 	var is_fire_time := hour >= FIRE_FROM or hour < FIRE_TO
 	for id in _drawn:
+		_ride(_drawn[id], carried.get(id))
 		_drawn[id].node.visible = id != lifted
 		var build: Dictionary = _drawn[id].build
 		if build.has("ledge"):

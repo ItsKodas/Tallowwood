@@ -12,6 +12,8 @@ const DOORWAY := 0.15
 const CORNERS: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
 # How many seconds it takes for the roof and the walls in front to go as I come in, and to come back.
 const DARKENS_IN := 0.55
+# Where I'm taken to be while every building's open: nowhere, so no room closes round me.
+const NOWHERE := Vector2(-99.0, -99.0)
 const LIGHTENS_IN := 0.7
 # How much of the sun and of the sky comes in at each window, and as bright as it ever makes a room.
 const SUN_IN := 0.75
@@ -43,6 +45,12 @@ var _state := {}
 var _drawn := {}
 # {edge: {hinge, at, turn, opens, open, way, is_held, stays_shut}}
 var _doors := {}
+# A plan on my jobs is planned this way, not true, so it's drawn in its own blue.
+const ON_MY_JOBS := "mine"
+const MINE_TINT := Color(0.12, 0.42, 1.0)
+const MINE_AMOUNT := 0.9
+# {at: true} for the plans on my jobs.
+var _on_jobs := {}
 var _is_old := false
 # The floor I'm standing on, and the building it's part of.
 var _my_cell := Vector2i(-99, -99)
@@ -51,6 +59,13 @@ var _has_new_walls := false
 # The roofed building I'm in, or {} outdoors. Its roof goes as I come in, and shut is how far that's got, from 0 to 1.
 var inside := {}
 var shut := 0.0
+# In build mode every building is open: the roofs are hidden, though they still keep the sun off, every floor and wall
+# can be pointed at, and the room I'm in doesn't darken or cut away round me.
+var open_all := false:
+	set(value):
+		if open_all != value:
+			open_all = value
+			_show_roofs()
 var inside_picture := ImageTexture.create_from_image(Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8))
 var _goes_to := {}
 var _has_come := false
@@ -144,6 +159,9 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
 		_has_new_walls = false
 		_show_indoors()
 		_goes_to = Roofs.under(_state, Vector2i(me.floor()))
+	# Looking down there's nothing in front to see through, so nothing's cut away either.
+	if open_all or Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0:
+		me = NOWHERE
 	_go_inside(seconds, me)
 	var cell := Vector2i(me.floor())
 	if _is_old or cell != _my_cell:
@@ -203,7 +221,7 @@ func _cover() -> void:
 		for cell in Edges.sides(edge):
 			if not _opened.has(cell) and not _yard.has(cell):
 				for i in IN_FRONT:
-					for off in [Vector2i.ZERO, Iso.way(Vector2i.RIGHT), Iso.way(Vector2i.UP)]:
+					for off in _widening():
 						cells[cell + Iso.nearer() * i + off] = true
 	for part: Array in covers.call(cells):
 		var one := MeshInstance3D.new()
@@ -403,11 +421,13 @@ func _change_sides() -> void:
 
 # Whether I could point at what's on this tile: not under a roof that's on. From indoors everything outside can still be seen.
 func can_point_at(cell: Vector2i) -> bool:
-	return inside.has(cell) or not _state.get("roofs", {}).has(cell)
+	return open_all or inside.has(cell) or not _state.get("roofs", {}).has(cell)
 
 
 # With a roof on, only the walls that face the camera can be pointed at.
 func can_point_at_wall(edge: Vector2i) -> bool:
+	if open_all:
+		return true
 	var both := Edges.sides(edge)
 	if not inside.is_empty():
 		return both.any(func(cell): return inside.has(cell))
@@ -451,10 +471,23 @@ static func clears(edge: Vector2i, what: String, building: Dictionary) -> bool:
 	return what != "door" and hides(edge, building)
 
 
-# Whether a wall has part of this building behind it, as the camera sees it: on its side away from the camera.
+# Whether a wall has part of this building behind it, as the camera sees it: on its side away from the camera. Straight
+# on, a wall running away from the camera has neither side behind it, so it stays up.
 static func hides(edge: Vector2i, building: Dictionary) -> bool:
 	var both := Edges.sides(edge)
-	return building.has(both[0] if Vector2(both[0] - both[1]).dot(Iso.up()) > 0.0 else both[1])
+	var ahead := Vector2(both[0] - both[1]).dot(Iso.up())
+	if absf(ahead) < 0.01:
+		return false
+	return building.has(both[0] if ahead > 0.0 else both[1])
+
+
+# The cells beside each one in a line towards the camera, so the line's wide enough to see past: from a corner the two
+# that make it a staircase, and straight on one each side.
+static func _widening() -> Array[Vector2i]:
+	if Iso.turn % 2 == 0:
+		return [Vector2i.ZERO, Iso.way(Vector2i.RIGHT), Iso.way(Vector2i.UP)]
+	var nearer := Iso.nearer()
+	return [Vector2i.ZERO, Vector2i(-nearer.y, nearer.x), Vector2i(nearer.y, -nearer.x)]
 
 
 # How far down whatever's on this window's ledge goes while the window's dropped, so it sits on the low one.
@@ -488,7 +521,7 @@ func before(spot: Vector2) -> Array:
 				if _state.walls[edge].what == "door" and _doors.has(edge):
 					out.append([_doors[edge].hinge.mesh, _doors[edge].hinge.transform, true])
 	# The one over the room I'm in has gone, but any other can still be in the way.
-	for roof in _roofs:
+	for roof in _roofs if not open_all else []:
 		if roof.cells.keys().any(func(cell): return inside.has(cell)):
 			continue
 		if roof.cells.keys().any(func(cell): return Hiding.could_cover(Vector2(cell) + Vector2.ONE * 0.5, spot)):
@@ -520,7 +553,7 @@ func _fill() -> void:
 	_stand(_shades, _state.walls.keys().filter(func(edge): return _state.walls[edge].what == "serving_window").map(PieceLook.standing))
 	for at in _state.plans:
 		var what: String = _state.plans[at].what
-		var look := [what, true, _joins(at, what), PieceLook.STAYS]
+		var look := [what, ON_MY_JOBS if _on_jobs.has(at) else true, _joins(at, what), PieceLook.STAYS]
 		if is_low_plan(at):
 			look.append(true)
 		stands.get_or_add(look, []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
@@ -570,7 +603,7 @@ func _put_roofs() -> void:
 # The one over my head is only there to keep the sun out, once there's nothing left of it to see.
 func _show_roofs() -> void:
 	for roof in _roofs:
-		var is_gone: bool = shut >= 1.0 and not roof.is_preview and roof.cells.keys().any(func(cell): return inside.has(cell))
+		var is_gone: bool = not roof.is_preview and (open_all or shut >= 1.0 and roof.cells.keys().any(func(cell): return inside.has(cell)))
 		# One that's being swapped for another still keeps the sun off what's under it.
 		var is_swapped: bool = not roof.is_preview and not preview.is_empty() and roof.cells.keys().any(func(cell): return preview.cells.has(cell))
 		# A plan has holes in it, so it'd let the sun in.
@@ -599,7 +632,7 @@ func _put(look: Array, stands: Array) -> void:
 		if is_low:
 			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if look[1]:
-			out.material_override = plan_paint()
+			out.material_override = plan_paint(look[1] is String)
 			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_drawn[look] = out
 	_stand(_drawn[look], stands)
@@ -621,11 +654,33 @@ static func _stand(on: MultiMeshInstance3D, stands: Array) -> void:
 		many.set_instance_transform(i, stands[i])
 
 
-static func plan_paint() -> ShaderMaterial:
-	return Blocks.keep("plan", func():
+# Pale for a plan, and a deeper blue for one on my jobs, that my character's getting built.
+static func plan_paint(is_mine := false) -> ShaderMaterial:
+	return Blocks.keep("plan_mine" if is_mine else "plan", func():
 		var out := ShaderMaterial.new()
 		out.shader = preload("res://view/plan.gdshader")
+		if is_mine:
+			out.set_shader_parameter("tint", MINE_TINT)
+			out.set_shader_parameter("amount", MINE_AMOUNT)
 		return out)
+
+
+# The plans on my jobs, by where they are on the ground, as the job marks are, so they're drawn in the deeper blue.
+func mark_jobs(spots: Array) -> void:
+	var mine := {}
+	for at in _state.plans:
+		if Edges.middle(at) in spots:
+			mine[at] = true
+	if mine != _on_jobs:
+		_on_jobs = mine
+		_is_old = true
+
+
+# The paints that plans of this kind are drawn with just now, for tests.
+func paints_of(at: Vector2i) -> Array:
+	var what: String = _state.plans[at].what
+	return _drawn.keys().filter(func(look): return look[0] == what and not (look[1] is bool and not look[1]) and _drawn[look].multimesh.instance_count > 0).map(
+		func(look): return _drawn[look].material_override)
 
 
 func _hang_doors() -> void:

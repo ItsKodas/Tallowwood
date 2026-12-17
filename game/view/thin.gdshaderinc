@@ -38,7 +38,8 @@ float gone_from_tree(vec3 foot) {
 			vec3 from_them = foot - hidden[i].xyz;
 			vec3 across = from_them - to_camera * dot(from_them, to_camera);
 			vec3 rise = vec3(0.0, 1.0, 0.0) - to_camera * to_camera.y;
-			float at = clamp(-dot(across, rise) / dot(rise, rise), low, high);
+			// Looking straight down nothing rises towards the camera, and 0 / 0 would blank the tree.
+			float at = clamp(-dot(across, rise) / max(dot(rise, rise), 0.0001), low, high);
 			float covers = (1.0 - smoothstep(wide * 0.58, wide, length(across + rise * at))) * smoothstep(0.0, 0.5, dot(from_them, to_camera));
 			out_of = max(out_of, hidden[i].w * covers * TREE_SHARE);
 		}

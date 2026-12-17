@@ -88,6 +88,9 @@ var _has_got_up := false
 var _holds_on := false
 # {"Jo and Sam": when they were last beside each other}
 var _met := {}
+# In build mode, a ring at my feet in my colour, seen through everything, so my character's easy to find.
+var _marker := MeshInstance3D.new()
+var _marker_paint := StandardMaterial3D.new()
 
 
 func _init() -> void:
@@ -100,6 +103,15 @@ func _init() -> void:
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ring.visible = false
 	add_child(_ring)
+	_marker.mesh = Hands.ring_mesh(0.42, 0.1)
+	_marker_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_marker_paint.no_depth_test = true
+	_marker_paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_marker_paint.render_priority = 10
+	_marker.material_override = _marker_paint
+	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_marker.visible = false
+	add_child(_marker)
 
 
 func clear() -> void:
@@ -182,8 +194,8 @@ func change(player: String) -> void:
 func hear(player: String, place: Dictionary) -> void:
 	if player != Session.me and _people.has(player):
 		_walks[player].hear(_now(), place.position, place.facing)
-		var plates: Array = Session.state.people[player].get("plates", [])
-		_people[player].carry(plates[0] if place.held == "" and not plates.is_empty() else place.held, plates.size() if place.held == "" and not plates.is_empty() else 6)
+		_people[player].carry(place.held, 6, Session.state.people[player].get("plates", []))
+		_people[player].hold_off(_off_hand_of(player))
 		_people[player].manner.is_thinking = place.work == Messages.THINKS
 		_people[player].work("" if place.work == Messages.THINKS else place.work, Homestead.swing_seconds(Session.state.people[player], Session.state.hour))
 
@@ -329,6 +341,20 @@ func point_at(person: Person) -> void:
 		_ring_since = 0.0
 
 
+# Someone's drawing, or null.
+func person_of(name: String) -> Person:
+	return _people.get(name)
+
+
+# Where someone stands, as drawn here, or null if they aren't.
+func spot_of(name: String) -> Variant:
+	if name == Session.me:
+		return spot
+	if not _people.has(name):
+		return null
+	return Vector2(_people[name].position.x, _people[name].position.z)
+
+
 # Where everyone stands, as drawn here.
 func spots() -> Array:
 	return _people.values().map(func(person): return Vector2(person.position.x, person.position.z))
@@ -362,11 +388,8 @@ func step(seconds: float) -> void:
 		spot = spot.move_toward(Session.state.people[Session.me].out.at, FLIES * seconds)
 	Session.move(spot, facing, held, Messages.THINKS if is_thinking and work == "" else work)
 	_people[Session.me].manner.is_thinking = is_thinking and work == ""
-	var plates: Array = Session.state.people[Session.me].get("plates", [])
-	if held == "" and not plates.is_empty():
-		_people[Session.me].carry(plates[0], plates.size())
-	else:
-		_people[Session.me].carry(held, held_count)
+	_people[Session.me].carry(held, held_count, Session.state.people[Session.me].get("plates", []))
+	_people[Session.me].hold_off(_off_hand_of(Session.me))
 	_people[Session.me].work(work, pace)
 	_put(Session.me, spot, facing, seconds)
 	_people[Session.me].visible = shows_me
@@ -375,9 +398,40 @@ func step(seconds: float) -> void:
 	_ring.visible = shows_ring and _ringed != null and is_instance_valid(_ringed)
 	if _ring.visible:
 		_ring.position = Vector3(_ringed.position.x, 0.0, _ringed.position.z)
+	if _marker.visible:
+		_marker.position = Vector3(_people[Session.me].position.x, 0.04, _people[Session.me].position.z)
+
+
+# The marker at my feet, in build mode.
+func show_marker(on: bool) -> void:
+	_marker.visible = on and _people.has(Session.me) and shows_me
+	if _marker.visible:
+		_marker_paint.albedo_color = colour_of(Session.state.people[Session.me])
+
+
+func marker_shows() -> bool:
+	return _marker.visible
+
+
+func marker_colour() -> Color:
+	return _marker_paint.albedo_color
+
+
+# Someone's colour, for what marks them out: their shirt's.
+static func colour_of(person: Dictionary) -> Color:
+	return PlainLook.PEOPLE.get(person.get("look", {}).get("color", ""), PlainLook.CREAM)
 
 
 # Where they stand, or the bed they're in.
+# What's in someone's Off hand to draw: the flashlight, lit or not. Plates are drawn in both hands instead.
+func _off_hand_of(player: String) -> Dictionary:
+	var person: Dictionary = Session.state.people[player]
+	var off: Variant = person.get("off_hand")
+	if off == null or not person.get("plates", []).is_empty():
+		return {}
+	return {"item": off.item, "lit": person.get("light_on", false)}
+
+
 func _put(player: String, place: Vector2, their_facing: float, seconds: float) -> void:
 	var person: Dictionary = Session.state.people[player]
 	var bed := _bed_of(person)
@@ -389,7 +443,7 @@ func _put(player: String, place: Vector2, their_facing: float, seconds: float) -
 		# Heads go at the end with the pillow.
 		their_facing = PI / 2.0 + bed.turn * PI / 2.0
 	elif person.asleep or Rescue.is_out(person):
-		their_facing = ACROSS + Iso.turn * PI / 2.0
+		their_facing = ACROSS + Iso.angle()
 	if bed.is_empty() and not person.asleep and not Rescue.is_out(person) and _sit(player, place, their_facing, seconds):
 		pass
 	else:

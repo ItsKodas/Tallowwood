@@ -132,6 +132,10 @@ func _initialize() -> void:
 
 func _test_files() -> Array[String]:
 	var found: Array[String] = []
+	# One file on its own.
+	if _test_dir.ends_with(".gd"):
+		found.append(_test_dir)
+		return found
 	for name in DirAccess.get_files_at(_test_dir):
 		if name.begins_with("test_") and name.ends_with(".gd"):
 			found.append("%s/%s" % [_test_dir, name])
@@ -167,6 +171,8 @@ func _run_test(path: String, script: GDScript, test_name: String) -> void:
 	var instance = script.new()
 	# What one test leaves behind must not reach the next.
 	Iso.turn = 0
+	Iso.slope = Iso.SLOPE
+	Iso.eighth = 0.0
 	root.mode = _window[3]
 	root.size = _window[0]
 	root.content_scale_size = _window[1]

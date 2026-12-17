@@ -38,7 +38,7 @@ static func next(state: Dictionary) -> Array:
 			return [{"icon": "axe"}, {"words": "Cut down more trees: %d of %d wood for a crate" % [wood, Things.BUILDS.crate.cost.wood]}]
 		return [{"icon": "crate"}] + _build("a crate")
 	if builds.any(func(build): return build.left > 0):
-		return [{"icon": "hammer"}, {"words": "Finish what you're building"}]
+		return [{"icon": "hammer"}, {"words": "Finish what you're building: B, then click it"}]
 	if storage.all(func(build): return Bag.is_empty(build.slots)):
 		return [{"icon": "crate"}, {"words": "Pick what to store below, then right click your storage"}]
 	if signs.is_empty():
@@ -66,7 +66,7 @@ static func _next_building(state: Dictionary) -> Array:
 			if state.work.values().any(func(work): return work.jobs.any(func(job): return job.item == short)):
 				return [{"icon": short}, {"words": "%s are being made. Gather more while you wait" % Things.ITEMS[short].name}]
 			return [{"icon": short}, {"words": "Stand by the workbench and make %s, for what's drawn" % Things.ITEMS[short].name.to_lower()}, {"key": "C"}]
-		return [{"icon": "hammer"}, {"words": "Hold the mouse on a plan to build it, floors first"}]
+		return [{"icon": "hammer"}, {"words": "In build mode, click a plan to build it, floors first"}]
 	if not state.walls.is_empty() and not state.floors.is_empty():
 		return [{"icon": "house"}, {"words": "Draw a door in a wall"}, {"key": "B"}]
 	return [{"icon": "house"}, {"words": "Draw a floor, walls and a door"}, {"key": "B"}]

@@ -5,6 +5,56 @@ version, and the title screen says which one you've got.
 
 ## 0.4.2 (not out yet)
 
+- B opens build mode. WASD moves the camera round your land while your character stays put, Space brings it back to
+  them, and the wheel zooms. B or Esc leaves it. Going to sleep or getting knocked over closes it.
+- Build mode has a tray along the bottom in place of the build menu: Plan or Build (Tab), the categories, and Place, Take
+  down (X), Move, Roof and Top-down (V). Each picture shows how many you have of what it takes. What you pick stays
+  picked, so you can put down one after another. Plan puts plans down anywhere on your land for free, with a pencil.
+- In build mode, V glides the camera to look straight down, turned so the tiles are square to the screen, with two more
+  steps of zooming out. V again, or leaving build mode, glides it back. Build mode remembers which you used last.
+- On the Build side, whatever you mark goes on your character's jobs, and they walk over and do it: what you put down,
+  plans already there (yours or a friend's: click one, or drag over them), anything half built, and whatever you take
+  down. A drag goes on as one batch, nearest first, and floors before the walls that stand on them. Your jobs are on a
+  clipboard at the top right: click a line to drop it. Out of build mode your character keeps at the jobs it has
+  what it needs for, till you walk, click, use something, pick from the hotbar or open anything: then it stops, and
+  carries on next time you're in build mode. A drag only takes down your own things; click a friend's to take it down. Move, Roof and
+  things for a table work from where you stand, inside the ring round your character. Plan never adds a job.
+- There's no hammer to pick any more: everyone builds with one, and it shows in their hand while they're at it. The box
+  beside the hotbar is now your Off hand, empty for now. Outside build mode a click only uses what's in your hand, opens
+  things and works doors, and X only stops. The M map just shows the land: building from it is in build mode now.
+- In build mode every building is open: roofs are hidden (they still keep the sun off), you can point at any floor or wall
+  even from indoors, and the room you're standing in doesn't close in round you. Your character has a ring at their feet
+  in your colour, and the plans on your jobs carry a small mark in it too.
+- From straight above in build mode (V): rooms are never cut open, treetops thin over where you're pointing, your jobs and
+  the nearest plans, everyone else's name shows over them, a small arrow on the edge points back to your character when
+  they're off the screen (Space finds them), and a plan a friend's character is on shows "Jo's on it" in their colour.
+- In build mode, R turns what you're placing or moving (hold it and move the mouse to spin it to any angle), and Shift
+  lets it go anywhere off the grid, as before. The keys show just above the tray while you place.
+- In build mode a drag of driveway is all planned, and on the Build side your character lays it.
+- In build mode a right click on anything takes hold of it to move it, whatever tool's picked (the Move tool still works
+  too). Put down within reach, it moves at once. Further away, on the Build side, your character walks over, picks it
+  up, carries it there and sets it down: a pale ghost shows where it's going, and "Move Crate" is on your jobs. Taking
+  over, or the job stopping, puts it back where it was. Friends can't move or take down what you're carrying.
+- The Off hand box beside the hotbar has a use now. Plates you take from the fridge go there. So can a flashlight, a new
+  thing to make at the workbench from 1 glass and 2 sticks: drag it into the Off hand, and H turns it on and off. Lit, it
+  throws a pool of light on the ground a few steps the way you face, and friends see it and the light. It can sit in your
+  hotbar or backpack too, but only lights from the Off hand. Taking plates puts the flashlight in your bag.
+- Your jobs list stacks the same job one after another into one line, like "Timber wall x14". Clicking it drops them all.
+- Pointing at something on a path picks it, not the path, from above too.
+- Your character no longer stops between jobs: the next blow waited a second and a half when it came too quickly after the
+  last.
+- Long grass, weeds and wildflowers don't stop building any more. They're flattened under whatever goes down. Trees,
+  stumps, logs, bushes, saplings and rocks still need clearing first.
+- Each card in the build tray shows how many you can make in its corner, and under its name each thing it takes, with a
+  little picture and what you have out of what one needs, green with enough and red without.
+- The jobs clipboard ends with what all your jobs still need, and what you have of each, green or red.
+- Plans on your jobs are drawn blue, so you can tell what your character is getting built from what's only planned.
+- Looking down in build mode turns the other way, anticlockwise, so the highway runs along the bottom.
+- Two characters on one piece no longer swap back and forth and never build it.
+- Taking down a friend's planned build, or a long line of their plans, now works: your character walks along to them, and
+  only that friend's plans go, not yours.
+- Falling asleep or being knocked over puts down what you're carrying, so friends can move it.
+- Leaving a game shuts build mode.
 - Drivers and visitors each walk their own way, at their own pace, and look about as they go. They curve round corners
   instead of turning on the spot.
 - Truckers and travellers stretch after the drive.
@@ -17,6 +67,12 @@ version, and the title screen says which one you've got.
 - Cars don't use car parks yet. That's next.
 - The game remembers its window. It starts full screen if you left it full screen (F11), and otherwise at the size you left
   it, or maximised.
+- The camera turns in eighths: E and Q go from a corner view to looking straight at a side, then on to the next
+  corner. Straight on, only the wall facing you drops.
+- The music note in the top right is only on the menus now. In a game, Esc has the music, sounds and radio volumes, and
+  the map's key sits in the corner.
+- A proper long scythe: a shaft as tall as you with two handles and a long curved blade, swung low and flat from the
+  waist. The scythe and hoe icons no longer look alike.
 - Rainwater tanks fill from the roofs beside them. Any roof within 2 tiles of a tank runs into it, and a bigger roof
   gives more: a small shed's about 9 tiles of water an hour of light rain, and heavy rain gives twice that. Tanks
   beside the same roof share it, so more tanks hold more but don't catch more. A tank on its own only gets what falls

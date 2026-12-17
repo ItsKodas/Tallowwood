@@ -401,7 +401,8 @@ func test_side_of(t):
 	t.near(Radios.side_of(e, e + Iso.up(0) * 5.0, Iso.right(0)), 0.0, "straight ahead is centred")
 	t.near(Radios.side_of(e, e - Iso.up(0) * 5.0, Iso.right(0)), 0.0, "and behind")
 	t.near(Radios.side_of(e, e, Iso.right(0)), 0.0, "on top of me")
-	t.near(Radios.side_of(e, e + Iso.right(0) * 5.0, Iso.right(1)), 0.0, "turning the camera turns the side")
+	t.near(Radios.side_of(e, e + Iso.right(0) * 5.0, Iso.right(2)), 0.0, "a quarter turn of the camera turns the side")
+	t.near(Radios.side_of(e, e + Iso.right(0) * 5.0, Iso.right(1)), sqrt(0.5), "and straight on it's partway")
 
 
 func test_gentle(t):
@@ -716,12 +717,23 @@ func test_radio_volume_row(t):
 	t.ok(_words(menu).any(func(words: String) -> bool: return words.contains("radio")), "F mentions a radio")
 	menu.queue_free()
 	var button: MusicButton = main._music_button
+	t.ok(not button.visible, "in game there's no corner note: Esc has the volumes")
+	Session.me = ""
+	await tree.process_frame
+	t.ok(button.visible, "on the menu it's back")
+	t.ok(not button._row.visible, "shut")
 	button._toggle()
 	await tree.process_frame
 	await tree.process_frame
 	t.ok(_words(button).has("Radio"), "the corner note has a Radio row: %s" % [_words(button)])
 	t.ok(room.encloses(button._row.get_global_rect()), "and fits: %s" % button._row.get_global_rect())
-	button._toggle()
+	# Left open on the menu, it comes back shut after a game.
+	Session.me = SAM
+	await tree.process_frame
+	t.ok(not button.visible, "hidden again in a game")
+	Session.me = ""
+	await tree.process_frame
+	t.ok(button.visible and not button._row.visible, "and back on the menu, shut")
 	window.size = size_was
 	main.queue_free()
 	await tree.process_frame

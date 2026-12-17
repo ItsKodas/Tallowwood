@@ -5,7 +5,6 @@ extends Control
 # do right now.
 
 signal slot_clicked(slot: int, is_right: bool)
-signal hammer_clicked
 signal pages_pressed
 signal sleep_pressed
 # The way drawing goes: see Drafting.
@@ -15,8 +14,15 @@ const MARGIN := 12.0
 const GAP := 8.0
 
 var bar := SlotRow.new(Things.BAR)
-var hammer := SlotRow.new(1)
+# The Off hand slot: empty and faded till there's something to hold in it, like a flashlight.
+var off_hand := SlotRow.new(1)
 # A line of parts for Brush above the hotbar, or [].
+# In build mode the tray takes the bottom of the screen, so the hotbar, the hint line, Sleep and the phone go.
+var is_building := false:
+	set(value):
+		is_building = value
+		_bottom.visible = not value
+		_pages.visible = not value
 var line := []:
 	set(value):
 		if line != value:
@@ -45,16 +51,17 @@ func _init() -> void:
 	bar.keys = range(1, Things.BAR + 1).map(func(number): return str(number))
 	bar.fit_to(Things.BAR)
 	bar.clicked.connect(func(slot, is_right): slot_clicked.emit(slot, is_right))
-	hammer.keys = ["B"]
-	hammer.fit_to(1)
-	hammer.clicked.connect(func(_slot, _is_right): hammer_clicked.emit())
+	off_hand.fit_to(1)
+	off_hand.slots = [null]
+	off_hand.empty_tip = "Off hand"
+	off_hand.modulate.a = 0.5
 	_shapes = Chunky.row([
 		ChunkyButton.new([{"words": "One by one"}], func(): shape_picked.emit(Drafting.PAINT)),
 		ChunkyButton.new([{"key": "Shift"}, {"words": "Line"}], func(): shape_picked.emit(Drafting.LINE)),
 		ChunkyButton.new([{"key": "Ctrl + Shift"}, {"words": "Area"}], func(): shape_picked.emit(Drafting.AREA))], 6)
 	_shapes.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_shapes.visible = false
-	_bottom = Chunky.stack([_sleep, _shapes, _line, Chunky.row([bar, hammer], 14)], 8)
+	_bottom = Chunky.stack([_sleep, _shapes, _line, Chunky.row([bar, off_hand], 14)], 8)
 	_bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -71,7 +78,21 @@ func _init() -> void:
 	add_child(_bottom)
 
 
-func show_state(state: Dictionary, me: String, slot: int, has_hammer_out: bool) -> void:
+# The flashlight, or the plates I'm carrying. Faded while empty, and lit up while the flashlight's on.
+func _show_off_hand(person: Dictionary) -> void:
+	var off: Variant = person.get("off_hand")
+	var plates: Array = person.get("plates", [])
+	var shown: Array = [{"item": plates[0], "count": plates.size()} if not plates.is_empty() else off]
+	if off_hand.slots != shown:
+		off_hand.slots = shown
+	off_hand.modulate.a = 0.5 if shown[0] == null else 1.0
+	var keys := ["H"] if off != null and plates.is_empty() else []
+	if off_hand.keys != keys:
+		off_hand.keys = keys
+	off_hand.chosen = 0 if off != null and person.get("light_on", false) else -1
+
+
+func show_state(state: Dictionary, me: String, slot: int) -> void:
 	var is_dark: bool = state.hour >= Day.CAN_SLEEP_FROM or state.hour < 5.0
 	var parts := [{"icon": "moon" if is_dark else "sun"}, {"words": "Day %d, %s" % [state.day, Day.words(state.hour)]}, {"icon": "coin"}, {"words": "$%d" % state.money}]
 	if _clock.parts != parts:
@@ -82,9 +103,8 @@ func show_state(state: Dictionary, me: String, slot: int, has_hammer_out: bool) 
 	_lift_pages()
 	bar.slots = state.people[me].bar
 	bar.water = state.people[me].get("water", 0)
-	bar.chosen = -1 if has_hammer_out else slot
-	hammer.slots = [{"item": Things.HAMMER, "count": 1}]
-	hammer.chosen = 0 if has_hammer_out else -1
+	bar.chosen = slot
+	_show_off_hand(state.people[me])
 	# Before the evening only once someone else has turned in. Z and beds work any time.
 	_sleep.visible = not state.people[me].asleep and (state.hour >= Day.CAN_SLEEP_FROM or state.people.values().any(func(person): return person.here and person.asleep))
 	# Orange once it matters.
@@ -99,7 +119,7 @@ func show_state(state: Dictionary, me: String, slot: int, has_hammer_out: bool) 
 
 # Over the end of the hotbar if the window's too narrow for both.
 func _lift_pages() -> void:
-	var ends := (size.x + bar.size.x + hammer.size.x + 14.0) / 2.0
+	var ends := (size.x + bar.size.x + off_hand.size.x + 14.0) / 2.0
 	var up := MARGIN + (bar.size.y + 8.0 if ends + 8.0 > size.x - MARGIN - _pages.size.x else 0.0)
 	if _pages.offset_bottom != -up:
 		_pages.offset_bottom = -up
@@ -138,6 +158,10 @@ func make_way(x: float) -> void:
 # Where the corner is, so nothing else goes there.
 func corner() -> Rect2:
 	return _clock.get_global_rect()
+
+
+func clock_box() -> Control:
+	return _clock
 
 
 func top_of_bar() -> float:

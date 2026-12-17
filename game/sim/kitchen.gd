@@ -126,10 +126,18 @@ func take_plate(name: String, id: int, dish: String) -> String:
 	var plates: Array = state.people[name].get("plates", [])
 	if plates.size() >= Dishes.PLATES:
 		return Dishes.HANDS_FULL
+	# Plates go in the Off hand, so a flashlight there goes in the bag.
+	var in_off: Variant = state.people[name].get("off_hand")
+	var carry: Dictionary = home.carried(name)
+	if in_off != null and Carry.put(carry, in_off.item, in_off.count) > 0:
+		return Dishes.NO_ROOM_FOR_LIGHT
 	var slots: Array = state.builds[id].slots.duplicate(true)
 	if Bag.take(slots, dish, 1) == 0:
 		return Homestead.GONE
 	home.set_build(id, {"slots": slots})
+	if in_off != null:
+		home.set_carried(name, carry)
+		home.set_person(name, {"off_hand": null, "light_on": false})
 	home.set_person(name, {"plates": plates + [dish]})
 	return ""
 

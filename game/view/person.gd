@@ -17,6 +17,8 @@ const HANGS_OUT := 0.02
 const HANGS := 0.975
 # What's carried, in front of them, with a hand under each side.
 const IN_HAND := Vector3(0.0, 0.66, 0.26)
+# Where the left hand holds a flashlight.
+const HOLDS_OUT := Vector3(0.17, 0.6, 0.24)
 const UNDER := Vector3(0.19, -0.12, 0.02)
 const LYING_LOW := 0.13
 # From their feet to their middle.
@@ -71,6 +73,9 @@ var _legs: Array[Limb] = []
 var _boots: Array[MeshInstance3D] = []
 var _held := MeshInstance3D.new()
 var _tool := MeshInstance3D.new()
+# The flashlight in the left hand.
+var _off := MeshInstance3D.new()
+var _off_item := ""
 var _face := MeshInstance3D.new()
 var _sweat := MeshInstance3D.new()
 var _look := {}
@@ -130,7 +135,7 @@ func _init() -> void:
 	add_child(_body)
 	_body.add_child(_chest)
 	_chest.position.y = PersonLook.HIP
-	for part in [_torso, _neck, _tool, _held]:
+	for part in [_torso, _neck, _tool, _held, _off]:
 		_chest.add_child(part)
 	_neck.add_child(_head)
 	for part in [_face, _sweat]:
@@ -258,16 +263,41 @@ func reach_for() -> void:
 	_reaching = REACHES_FOR
 
 
-# What's in their hands, from Things.ITEMS, or "".
-func carry(item: String, count := 1) -> void:
+# What's in their hands, from Things.ITEMS, or "". Plates they carry go in both hands in front, and hide any goods; a tool
+# stays in the right hand.
+func carry(item: String, count := 1, plates := []) -> void:
+	if not plates.is_empty() and not _is_tool(item):
+		item = ""
 	var is_new := item != _holding
 	_holding = item
-	_held.mesh = PersonLook.handful(item, count) if item != "" and not _is_tool(item) else null
+	if not plates.is_empty():
+		_held.mesh = PersonLook.handful(plates[0], plates.size())
+	else:
+		_held.mesh = PersonLook.handful(item, count) if item != "" and not _is_tool(item) else null
 	_show_tool()
 	# It comes up from beside them instead of out of nowhere.
 	if is_new and item != "" and not _pose.is_empty():
 		_pose.at = Vector3(-0.3, 0.42, -0.08)
 		_pose.lift = -0.22
+
+
+# The Off hand: {item, lit} or {} for nothing.
+func hold_off(off: Dictionary) -> void:
+	var item: String = off.get("item", "")
+	var key := "%s %s" % [item, off.get("lit", false)]
+	if key == _off_item:
+		return
+	_off_item = key
+	_off.mesh = PersonLook.flashlight(off.lit) if item == "flashlight" else null
+
+
+func off_hand_item() -> String:
+	return "" if _off.mesh == null else _off_item.get_slice(" ", 0)
+
+
+# Which way they face on the land, as an angle.
+func aim() -> float:
+	return PI / 2.0 - _body.rotation.y
 
 
 # On their back this high off the ground, or up again for less than 0.
@@ -548,12 +578,18 @@ func _show_pose() -> void:
 	var edge: Vector3 = (pose.edge - along * pose.edge.dot(along)).normalized()
 	var right: Vector3 = pose.at + low
 	var left: Vector3 = pose.left + low
+	# A flashlight's held out in front, unless the arms are full.
+	if _off.mesh != null and _held.mesh == null:
+		left = left.lerp(HOLDS_OUT + low, 1.0 - pose.grip)
 	# grip is how much both hands are on it.
 	var butt: Vector3 = right - along * lerpf(pose.slide, Moves.BUTT, pose.grip) * size
 	_tool.transform = Transform3D(Basis(along.cross(edge), along, edge).scaled(Vector3.ONE * size), butt)
 	left = left.lerp(right, pose.grip)
 	right = butt + along * pose.slide * size
 	_held.position = LAP if _sits >= 0.0 else IN_HAND + low + Vector3.UP * minf(pose.lift, 0.0)
+	# Held out in the left hand, pointing the way they face.
+	_off.position = left + Vector3(0.0, -0.03, 0.04)
+	_off.visible = _lying == 0.0 and _sits < 0.0
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		_arms[i].reach(Vector3(side * _shoulders.x, _shoulders.y, 0.0), [right, left][i], pose.elbows[i] * Vector3(side, 1.0, 1.0))
