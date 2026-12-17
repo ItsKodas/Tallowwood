@@ -126,6 +126,10 @@ func settle() -> void:
 		while not PersonLook.is_ready(look):
 			PersonLook.make_one(look)
 		main.folks.change(player)
+	# And so does a traveller's, so anyone already out of their car is dressed at once, as behind the loading screen.
+	var highway: Highway = main._highway
+	for id: int in highway._waiting.keys():
+		highway._dress(id, true)
 	# The mates' places, now that the game knows they're here.
 	for name in _poses:
 		Session.player_moved.emit(name, _poses[name])

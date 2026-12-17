@@ -351,6 +351,19 @@ func _scene_on(stage, name: String) -> RefCounted:
 	return scene
 
 
+# The game makes a traveller's body a shape a frame too, so they'd pop in over a shot's first frames. Anyone already out of
+# their car when a shot starts is there, dressed, from its first frame.
+func test_travellers_there_from_the_first_frame(t):
+	for name in ["first_dusk", "rush"]:
+		Blocks.kept.clear()
+		var stage = await _stage()
+		_scene_on(stage, name)
+		var highway: Highway = stage.main._highway
+		t.ok(highway._shoppers.size() > 0, "%s: someone's out of their car" % name)
+		t.eq(highway._waiting.keys(), [], "%s: nobody waiting to be dressed" % name)
+		_close(stage)
+
+
 # Plays the shot through, calling each(into) after every frame.
 func _play(stage, scene, name: String, each := Callable()) -> void:
 	var length: float = Cut.seconds(_shot(name).bars)
