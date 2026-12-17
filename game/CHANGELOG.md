@@ -13,7 +13,10 @@ version, and the title screen says which one you've got.
 - Only the host's Steam friends get in this way, through anyone already playing. The host can let friends of friends
   in too, with the switch in the Esc menu. Anyone who's been to that land before gets back in either way.
 - Join codes, IP addresses and Discord work as before, and the game still runs without Steam.
-- Not seen yet: two PCs joining each other through Steam. Everything up to that has been tried against the real Steam.
+- Seen working with the real Steam: what friends see (sent, but not yet read on a friend's list), and a join through
+  Steam inside one PC, with the whole welcome. Starting the game from a Steam Join was seen too.
+- Not seen yet: two PCs joining each other through Steam's relays, Steam's invite list opening in the game (it only shows
+  in a copy Steam started), and the game with Steam closed.
 
 ## 0.4.2 (17 December 2026)
 

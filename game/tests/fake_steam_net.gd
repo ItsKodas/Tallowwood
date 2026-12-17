@@ -16,6 +16,8 @@ var _next_handle := 100
 var conns := {}
 # By socket: owner id.
 var sockets := {}
+# Every send is refused while this is on.
+var refusing := false
 
 
 func app(id: int) -> Object:
@@ -76,6 +78,9 @@ func close(handle: int, reason: int) -> bool:
 
 
 func send(handle: int, bytes: PackedByteArray, flags: int) -> Dictionary:
+	# Steam's queue is full, as with a friend whose line can't keep up.
+	if refusing:
+		return {"result": 25, "message_number": -1}
 	if bytes.size() > MOST_MESSAGE_BYTES:
 		return {"result": 8, "message_number": -1}
 	if not conns.has(handle) or conns[handle].state != CONNECTED:

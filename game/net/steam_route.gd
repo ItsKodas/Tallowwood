@@ -22,6 +22,9 @@ var _socket := -1
 var _conns := {}
 var _is_open := true
 var _sent := 0
+# Connections Steam wouldn't take a reliable message for, to let go of at the next poll. ENet would have queued it, but
+# Steam drops it, and a friend who missed a change would carry on in a different world.
+var _refused: Array[int] = []
 
 
 # For the host: lets Steam friends in. null if Steam won't.
@@ -60,6 +63,10 @@ func poll() -> Array:
 	var out := []
 	if not _is_open:
 		return out
+	for conn in _refused:
+		if _conns.has(conn):
+			_cut(conn, out)
+	_refused.clear()
 	_app.run_callbacks()
 	for change in _app.take_changes():
 		var conn: int = change.conn
@@ -116,12 +123,19 @@ func send(handle: Variant, bytes: PackedByteArray, latest_only: bool) -> void:
 		return
 	for at in range(0, bytes.size(), PART_BYTES):
 		var is_last := at + PART_BYTES >= bytes.size()
-		_put(handle, PackedByteArray([LAST if is_last else PART]) + bytes.slice(at, at + PART_BYTES), true)
+		if not _put(handle, PackedByteArray([LAST if is_last else PART]) + bytes.slice(at, at + PART_BYTES), true):
+			return
 
 
-func _put(handle: int, bytes: PackedByteArray, reliable: bool) -> void:
-	_app.send(handle, bytes, reliable)
+# false if Steam wouldn't take something that had to arrive. Then the connection goes at the next poll.
+func _put(handle: int, bytes: PackedByteArray, reliable: bool) -> bool:
+	if handle in _refused:
+		return false
 	_sent += bytes.size() + HEADER_BYTES
+	if _app.send(handle, bytes, reliable) or not reliable:
+		return true
+	_refused.append(handle)
+	return false
 
 
 func drop(handle: Variant) -> void:

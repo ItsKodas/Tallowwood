@@ -196,4 +196,43 @@ func test_steam_starts_its_relays_and_sends_fast_enough(t) -> void:
 	var calls: Array = made[3]._api.calls
 	t.ok(calls.has(["initRelayNetworkAccess"]))
 	t.ok(calls.filter(func(call): return call[0] == "setGlobalConfigValueInt32" and call[1] == SteamApp.CONFIG_SEND_BUFFER).size() == 1)
+	t.eq(calls.filter(func(call): return call[0] == "setGlobalConfigValueInt32" and call[1] == SteamApp.CONFIG_SEND_RATE_MIN), [], "a slow line keeps Steam's own floor")
+	_done()
+
+
+# Steam drops what it won't take, where ENet would keep it, so a friend who missed a change is let go rather than left
+# with a different world.
+func test_a_refused_send_lets_them_go(t) -> void:
+	var made := _pair()
+	var net: Object = made[0]
+	var host: Link = made[1]
+	var friend: Link = made[2]
+	host.host_steam(made[3])
+	friend.join_steam(made[4], 765)
+	_run(0.5)
+	net.refusing = true
+	host.send([2], "refused", {"why": "no"})
+	net.refusing = false
+	_run(0.5)
+	t.eq(_heard[host].closed, [[2, false]], "the host lets them go")
+	t.eq(_heard[friend].closed, [[Link.HOST, false]], "and they hear it")
+	_done()
+
+
+# Something only the latest of is fine to miss.
+func test_a_refused_latest_only_send_is_fine(t) -> void:
+	var made := _pair()
+	var net: Object = made[0]
+	var host: Link = made[1]
+	var friend: Link = made[2]
+	host.host_steam(made[3])
+	friend.join_steam(made[4], 765)
+	_run(0.5)
+	var route: SteamRoute = host.routes()[0]
+	var handle: int = route._conns.keys()[0]
+	net.refusing = true
+	route.send(handle, Messages.pack("places", {"places": PackedFloat32Array([1.0])}), true)
+	net.refusing = false
+	_run(0.3)
+	t.eq(_heard[host].closed, [])
 	_done()

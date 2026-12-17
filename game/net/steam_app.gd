@@ -41,13 +41,13 @@ const FINDING_ROUTE := 2
 const CONNECTED := 3
 const CLOSED_BY_PEER := 4
 const PROBLEM_HERE := 5
-# Steam starts slowly and holds little, which is too slow for a welcome of up to 1 MB. Its own sense of the line's speed
-# still decides between the least and the most.
+# Steam holds little and won't go fast, which is too slow for a welcome of up to 1 MB. Its own sense of the line's speed
+# still decides how fast, up to the most. The least is left as Steam has it, for slow lines, where more would lose
+# everyone's messages while someone joins.
 const CONFIG_SEND_BUFFER := 9
 const CONFIG_SEND_RATE_MIN := 10
 const CONFIG_SEND_RATE_MAX := 11
 const SEND_BUFFER_BYTES := 4194304
-const SEND_RATE_MIN := 262144
 const SEND_RATE_MAX := 4194304
 const MOST_RECEIVED := 256
 
@@ -79,7 +79,6 @@ func start(api: Variant = null) -> bool:
 	api.network_connection_status_changed.connect(_on_connection_changed)
 	api.initRelayNetworkAccess()
 	api.setGlobalConfigValueInt32(CONFIG_SEND_BUFFER, SEND_BUFFER_BYTES)
-	api.setGlobalConfigValueInt32(CONFIG_SEND_RATE_MIN, SEND_RATE_MIN)
 	api.setGlobalConfigValueInt32(CONFIG_SEND_RATE_MAX, SEND_RATE_MAX)
 	return true
 
