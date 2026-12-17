@@ -284,3 +284,126 @@ func test_race_for_the_last_place(t):
 	t.eq(hang(JO, a, post_at(Vector2(20.5, 10.5))), "", "first")
 	t.eq(hang(SAM, a, post_at(Vector2(24.5, 10.5))), Strings.POST_FULL, "second")
 	t.eq(bar_count(SAM, "grass"), 2, "")
+
+
+# The land as an old save had it: string lights as builds, and no strings.
+func reopen() -> Homestead:
+	var old: Dictionary = land.state.duplicate(true)
+	old.erase("strings")
+	old.erase("strings_from_builds")
+	return Homestead.new(old, {})
+
+
+func old_light(build: Dictionary) -> int:
+	var id: int = land.state.next_id
+	land.state.builds[id] = build.merged({"what": "string_lights", "left": 0, "by": JO}, false)
+	land.state.next_id = id + 1
+	return id
+
+
+func posts_of(state: Dictionary) -> Array:
+	var out: Array = state.builds.values().filter(func(build): return build.what == Strings.POST)
+	out.sort_custom(func(a, b): return a.at.x + a.at.y < b.at.x + b.at.y)
+	return out
+
+
+func test_old_light_becomes_posts_and_a_string(t):
+	begin()
+	old_light({"cell": Vector2i(20, 5), "turn": 0})
+	old_light({"cell": Vector2i(30, 3), "turn": 1, "left": 2})
+	old_light({"cell": Vector2i(25, 12), "turn": 0, "at": Vector2(26.5, 12.5), "angle": 30})
+	var opened := reopen()
+	var state := opened.state
+	t.ok(not state.builds.values().any(func(build): return build.what == "string_lights"), "no old ones left")
+	t.eq(posts_of(state).size(), 6, "two posts each")
+	t.eq(state.strings.size(), 3, "one string each")
+	for string in state.strings.values():
+		t.eq([string.what, string.by], ["string_lights", JO], "kept who made it")
+		t.ok(Strings.is_hook(state, string.from) and Strings.is_hook(state, string.to), "finished posts")
+	var flat := posts_of(state).map(func(post): return post.at)
+	t.ok(flat.has(Vector2(20.2, 5.5)) and flat.has(Vector2(22.8, 5.5)), "lined up: %s" % [flat])
+	t.ok(flat.any(func(at): return at.is_equal_approx(Vector2(30.5, 5.8))) and flat.any(func(at): return at.is_equal_approx(Vector2(30.5, 3.2))), "turned")
+	var turned := Vector2(1.3, 0.0).rotated(deg_to_rad(30))
+	t.ok(flat.any(func(at): return at.is_equal_approx(Vector2(26.5, 12.5) + turned)), "free, along its angle")
+	t.eq(state.strings_from_builds, true, "")
+
+
+func test_old_light_with_no_room_becomes_piles(t):
+	begin()
+	put({"what": "crate", "cell": Vector2i(20, 5), "turn": 0})
+	put({"what": "crate", "cell": Vector2i(22, 5), "turn": 0})
+	old_light({"cell": Vector2i(20, 5), "turn": 0})
+	var state := reopen().state
+	t.eq([posts_of(state).size(), state.strings.size()], [0, 0], "no posts")
+	var piles: Array = state.builds.values().filter(func(build): return build.what == "pile")
+	var held := {}
+	for pile in piles:
+		for slot in pile.slots:
+			if slot != null:
+				held[slot.item] = held.get(slot.item, 0) + slot.count
+	t.eq(held, {"wood": 2, "grass": 4}, "what it cost, in piles")
+
+
+func test_old_plan_becomes_two_post_plans(t):
+	begin()
+	land.state.wanted[land.state.next_id] = {"what": "string_lights", "cell": Vector2i(20, 8), "turn": 0, "by": JO}
+	land.state.next_id += 1
+	var state := reopen().state
+	var wants: Array = state.wanted.values()
+	t.eq(wants.map(func(want): return want.what), [Strings.POST, Strings.POST], "")
+	t.eq(wants.map(func(want): return want.by), [JO, JO], "")
+
+
+func test_conversion_runs_once(t):
+	begin()
+	old_light({"cell": Vector2i(20, 5), "turn": 0})
+	var state := reopen().state
+	var again := Homestead.new(state.duplicate(true), {}).state
+	t.eq(posts_of(again).size(), 2, "")
+	t.eq(again.strings.size(), 1, "")
+
+
+func test_drop_bad_strings(t):
+	begin()
+	var a := post_at(Vector2(20.5, 6.5))
+	var b := post_at(Vector2(24.5, 6.5))
+	var good := strung(a, b)
+	strung(a, 999)
+	strung(a, Edges.between(Vector2i(25, 8), Vector2i(26, 8)))
+	land.state.strings[land.state.next_id] = {"what": "lantern", "from": a, "to": b, "by": SAM}
+	land.state.next_id += 1
+	land.state.strings[land.state.next_id] = {"what": "string_lights", "from": a, "to": b}
+	land.state.next_id += 1
+	land.state.strings[land.state.next_id] = "nonsense"
+	land.state.next_id += 1
+	var state := Homestead.new(land.state.duplicate(true), {}).state
+	t.eq(state.strings.keys(), [good], "")
+
+
+func worth_of(kind: String, at: Vector2) -> Array:
+	return Rest.around(land.state, at, 22.0).filter(func(one): return one.kind == kind).map(func(one): return snappedf(one.worth, 0.01))
+
+
+func test_strings_count_from_their_middle(t):
+	begin()
+	strung(post_at(Vector2(18.5, 6.5)), post_at(Vector2(26.5, 6.5)))
+	t.eq(worth_of("string_lights", Vector2(22.5, 11.5)), [0.6], "5 from the middle")
+	t.eq(worth_of("string_lights", Vector2(27.5, 10.5)), [], "near an end but far from the middle")
+	strung(post_at(Vector2(20.5, 9.5)), post_at(Vector2(24.5, 9.5)), "christmas_lights")
+	t.eq(worth_of("string_lights", Vector2(22.5, 11.5)), [0.6, 0.18], "Christmas lights are string lights too, and only one counts in full")
+	t.eq(Rest.around(land.state, Vector2(22.5, 11.5), 12.0).filter(func(one): return one.kind == "string_lights").map(func(one): return snappedf(one.worth, 0.01)), [0.1, 0.03], "by day")
+	land.state.floors[Vector2i(22, 6)] = {"what": "timber_floor", "drew": SAM, "built": SAM}
+	t.eq(worth_of("string_lights", Vector2(22.5, 11.5)), [0.6], "one indoors doesn't count")
+
+
+func test_praise_names_who_hung_them(t):
+	begin()
+	var id := strung(post_at(Vector2(20.5, 6.5)), post_at(Vector2(24.5, 6.5)))
+	put({"what": "pond", "cell": Vector2i(22, 9), "turn": 0})
+	t.eq(Homestead.by_of(land.state, id), SAM, "")
+	var luck := RandomNumberGenerator.new()
+	var heard := {}
+	for i in 40:
+		luck.seed = i
+		heard[Rest.remark(land.state, Vector2(22.5, 8.0), 22.0, luck)] = true
+	t.ok(heard.keys().any(func(words): return "Sam" in words), "someone says who hung them: %s" % [heard.keys()])

@@ -137,6 +137,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		state.get_or_add(field, {})
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
+	# Before plans are checked, so old plans for string lights become plans for posts.
+	Strings.convert_old(state)
 	Carpentry.drop_bad_plans(state)
 	Making.drop_bad_work(state)
 	Orders.drop_bad_orders(state)
@@ -145,6 +147,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 			build.merge(RadioDial.fields(build), true)
 	Tops.drop_bad(state)
 	Phone.drop_bad(state)
+	Strings.drop_bad(state)
 	Farming.drop_bad_soil(state)
 	Parking.drop_bad_marks(state)
 	# Visitors don't last past a save.
@@ -829,6 +832,12 @@ static func where(what: String, args: Dictionary) -> Dictionary:
 	if is_ledge:
 		return Tops.riding(what, {"ledge": args.ledge}, args.angle) if args.ledge is Vector2i and Edges.is_edge(args.ledge) else {}
 	return Plot.anywhere(what, args.at, args.angle)
+
+
+# Who made a build, or hung a string, or "".
+static func by_of(in_state: Dictionary, id: int) -> String:
+	var one: Variant = in_state.builds.get(id, in_state.get("strings", {}).get(id))
+	return one.get("by", "") if one is Dictionary and one.get("by") is String else ""
 
 
 static func has_storage(in_state: Dictionary) -> bool:

@@ -1112,8 +1112,8 @@ func _get_up(shopper: Dictionary) -> void:
 		if words != "":
 			_home().change({"do": "says", "id": shopper.id, "words": words})
 			var best: Array = Rest.around(state, seat.at, state.hour)
-			if is_good and not best.is_empty() and best[0].id >= 0 and state.builds.has(best[0].id) and state.builds[best[0].id].get("by", "") != "":
-				var by: String = state.builds[best[0].id].by
+			if is_good and not best.is_empty() and Homestead.by_of(state, best[0].id) != "":
+				var by := Homestead.by_of(state, best[0].id)
 				_home().today.get_or_add("praised", {})[by] = _home().today.get_or_add("praised", {}).get(by, 0) + 1
 	if is_good:
 		_donate(seat.at)

@@ -177,3 +177,114 @@ static func middle(state: Dictionary, string: Dictionary) -> Vector2:
 static func far_from(state: Dictionary, string: Dictionary, spot: Vector2) -> float:
 	var flat := flat_ends(state, string)
 	return spot.distance_to(Geometry2D.get_closest_point_to_segment(spot, flat[0], flat[1]))
+
+
+# Takes away any string that isn't right: a hook gone or malformed, or not a string at all. A save edited by hand, or one
+# whose wall went some other way, could have one.
+static func drop_bad(state: Dictionary) -> void:
+	var strings: Dictionary = state.get_or_add("strings", {})
+	for id in strings.keys():
+		var string: Variant = strings[id]
+		var is_good: bool = typeof(id) == TYPE_INT and string is Dictionary and is_kind(string.get("what")) and string.get("by") is String \
+				and is_hook(state, string.get("from")) and is_hook(state, string.get("to")) and not is_same(string.from, string.to)
+		if not is_good:
+			strings.erase(id)
+
+
+# From before strings: the string lights that were one build with a post at each end become two posts and a string between
+# them, and plans for them become two planned posts. One whose posts don't fit leaves what it cost in piles. Only once.
+const OLD := "string_lights"
+const OLD_POSTS_AT := 1.3
+const OLD_PULLS := 6
+const OLD_PULL := 0.1
+const OLD_COST := {"wood": 2, "grass": 4}
+const PILES_WITHIN := 6
+
+
+static func convert_old(state: Dictionary) -> void:
+	state.get_or_add("strings", {})
+	if state.get("strings_from_builds") == true:
+		return
+	state.strings_from_builds = true
+	# All taken away first, because an old one's shape can't be worked out any more.
+	var olds := []
+	for id in state.builds.keys():
+		if state.builds[id] is Dictionary and state.builds[id].get("what") == OLD:
+			olds.append(state.builds[id])
+			state.builds.erase(id)
+	for old in olds:
+		if not _is_old_place(old):
+			continue
+		var by: String = old.by if old.get("by") is String else ""
+		var spots := _post_spots(state, old)
+		if spots.is_empty():
+			_leave_piles(state, _old_middle(old))
+			continue
+		var posts: Array[int] = []
+		for spot in spots:
+			posts.append(state.next_id)
+			state.builds[state.next_id] = Plot.anywhere(POST, spot, _degrees_of(old)).merged({"left": 0, "by": by})
+			state.next_id += 1
+		state.strings[state.next_id] = {"what": OLD, "from": posts[0], "to": posts[1], "by": by}
+		state.next_id += 1
+	var wants := []
+	for id in state.wanted.keys():
+		if state.wanted[id] is Dictionary and state.wanted[id].get("what") == OLD:
+			wants.append(state.wanted[id])
+			state.wanted.erase(id)
+	for want in wants:
+		if not _is_old_place(want) or not want.get("by") is String:
+			continue
+		for spot in _post_spots(state, want):
+			state.wanted[state.next_id] = Plot.anywhere(POST, spot, _degrees_of(want)).merged({"by": want.by})
+			state.next_id += 1
+
+
+static func _is_old_place(old: Dictionary) -> bool:
+	if not old.get("cell") is Vector2i or not old.get("turn") is int:
+		return false
+	return not old.has("at") or (old.at is Vector2 and old.get("angle") is int)
+
+
+# Old ones were 3 tiles long, lined up or not.
+static func _old_middle(old: Dictionary) -> Vector2:
+	return old.at if old.has("at") else Vector2(old.cell) + Vector2(Vector2i(3, 1) if old.turn % 2 == 0 else Vector2i(1, 3)) / 2.0
+
+
+static func _degrees_of(old: Dictionary) -> int:
+	return posmod(old.angle, 360) if old.has("at") else posmod(old.turn, 4) * 90
+
+
+# Where its two posts can go: at each end, or pulled in toward the middle a little at a time. [] if either can't.
+static func _post_spots(state: Dictionary, old: Dictionary) -> Array[Vector2]:
+	var middle := _old_middle(old)
+	var along := Vector2.RIGHT.rotated(deg_to_rad(_degrees_of(old)))
+	var out: Array[Vector2] = []
+	for side in [-1.0, 1.0]:
+		for pull in OLD_PULLS + 1:
+			var spot: Vector2 = middle + along * side * (OLD_POSTS_AT - pull * OLD_PULL)
+			if Homestead.why_not_there(state, Plot.anywhere(POST, spot, _degrees_of(old)), []) == "":
+				out.append(spot)
+				break
+		if out.size() < (1 if side < 0.0 else 2):
+			return []
+	return out
+
+
+# One pile for each thing it cost, on the nearest tiles a pile can go.
+static func _leave_piles(state: Dictionary, middle: Vector2) -> void:
+	var from := Vector2i(middle.floor())
+	var left := OLD_COST.keys()
+	for ring in PILES_WITHIN + 1:
+		for y in range(-ring, ring + 1):
+			for x in range(-ring, ring + 1):
+				if left.is_empty() or maxi(absi(x), absi(y)) != ring:
+					continue
+				var cell := from + Vector2i(x, y)
+				if Homestead.why_not_here(state, "pile", cell, 0, []) != "":
+					continue
+				var item: String = left.pop_front()
+				var slots := Bag.empty(1)
+				Bag.put(slots, item, OLD_COST[item])
+				state.builds[state.next_id] = {"what": "pile", "cell": cell, "turn": 0, "left": 0, "slots": slots}
+				state.next_id += 1
