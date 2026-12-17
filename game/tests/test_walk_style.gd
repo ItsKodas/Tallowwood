@@ -1,0 +1,108 @@
+extends RefCounted
+
+# Every stranger walks their own way: longer or shorter strides, more or less bounce and swing, a little lean. Players walk as
+# they always have.
+
+const FRAME := 1.0 / 60.0
+# How many steps 20 cells at 2.1 took before anyone had a walk of their own, counted on main.
+const TODAYS_STEPS := 35
+
+
+func _walked(style: WalkStyle, speed := 2.1, cells := 20.0) -> Person:
+	var one := Person.new()
+	one.wear(Looks.clean({}))
+	one.walk_style = style
+	var x := 0.0
+	for i in ceili(cells / speed / FRAME):
+		x += speed * FRAME
+		one.stand_at(Vector2(x, 0.0), 0.0, FRAME)
+	return one
+
+
+func _with(stride: float, jog_look := 1.0) -> WalkStyle:
+	var out := WalkStyle.new()
+	out.stride = stride
+	out.jog_look = jog_look
+	return out
+
+
+func test_same_id_same_walk(t):
+	var one := WalkStyle.of(4242)
+	var again := WalkStyle.of(4242)
+	for field in ["stride", "bounce", "swing", "lean", "jog_look"]:
+		t.eq(one.get(field), again.get(field), field)
+
+
+# The foot that's down stays where it was put, however long their stride.
+func test_feet_stay_put(t):
+	var one := Person.new()
+	one.wear(Looks.clean({}))
+	one.walk_style = _with(1.12, 0.5)
+	var x := 0.0
+	var put := [null, null]
+	var checked := 0
+	for i in ceili(20.0 / 2.1 / FRAME):
+		x += 2.1 * FRAME
+		one.stand_at(Vector2(x, 0.0), 0.0, FRAME)
+		# Once they're well under way.
+		if i < 90:
+			continue
+		var looked := one.walk_style.looked(one._speed)
+		for foot in 2:
+			var phase := fposmod(one._phase + 0.5 * foot, 1.0)
+			var sole := Gait.foot(phase, looked, one.walk_style.stride)
+			# Facing along x, the sole's z is along x too.
+			var ground: float = x + sole.z
+			if phase < Gait.down_for(looked) - 0.02:
+				if put[foot] == null:
+					put[foot] = ground
+				t.ok(absf(ground - put[foot]) < 0.01, "foot %d slid %.3f" % [foot, ground - put[foot]])
+				checked += 1
+			else:
+				put[foot] = null
+	t.ok(checked > 100, "looked at the feet down %d times" % checked)
+	one.free()
+
+
+func test_walks_stay_in_range(t):
+	for id in range(1, 501):
+		var style := WalkStyle.of(id)
+		t.ok(style.stride >= 0.88 and style.stride <= 1.12, "stride %s" % style.stride)
+		t.ok(style.bounce >= 0.6 and style.bounce <= 1.4, "bounce %s" % style.bounce)
+		t.ok(style.swing >= 0.5 and style.swing <= 1.3, "swing %s" % style.swing)
+		t.ok(style.lean >= -0.02 and style.lean <= 0.05, "lean %s" % style.lean)
+		t.ok(style.jog_look >= 0.45 and style.jog_look <= 0.6, "jog_look %s" % style.jog_look)
+
+
+func test_people_walk_differently(t):
+	var strides := {}
+	var bounces := {}
+	for id in range(1, 51):
+		var style := WalkStyle.of(id)
+		strides[snappedf(style.stride, 0.001)] = true
+		bounces[snappedf(style.bounce, 0.001)] = true
+	t.ok(strides.size() >= 45, "%d strides" % strides.size())
+	t.ok(bounces.size() >= 45, "%d bounces" % bounces.size())
+
+
+func test_plain_is_todays_walk(t):
+	var one := _walked(WalkStyle.PLAIN)
+	t.eq(one.steps(), TODAYS_STEPS)
+	one.free()
+
+
+func test_long_strides_take_fewer_steps(t):
+	var long := _walked(_with(1.12))
+	var short := _walked(_with(0.88))
+	t.ok(long.steps() < short.steps(), "%d long, %d short" % [long.steps(), short.steps()])
+	long.free()
+	short.free()
+
+
+# Even the briskest stranger has a foot down for half of every step, so it never reads as a jog.
+func test_brisk_is_still_a_walk(t):
+	var style := _with(1.0, 0.6)
+	t.ok(Gait.down_for(style.looked(2.4)) >= 0.5, "down for %s" % Gait.down_for(style.looked(2.4)))
+	var one := _walked(style, 2.4)
+	t.ok(Gait.down_for(style.looked(one._speed)) >= 0.5, "down for %s" % Gait.down_for(style.looked(one._speed)))
+	one.free()

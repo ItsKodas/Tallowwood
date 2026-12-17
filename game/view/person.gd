@@ -106,6 +106,8 @@ var _sits := -1.0
 var _reaching := 0.0
 var _time := randf() * 10.0
 var manner := Manner.new()
+# How they walk. Strangers each have their own.
+var walk_style: WalkStyle = WalkStyle.PLAIN
 # Where a friend is who's near enough to look at, or null.
 var friend: Variant = null
 # Whether a plate they sit down with is theirs to eat, as it is for a visitor. One of us only carries plates for others.
@@ -191,13 +193,13 @@ func _walk(moved: float, turned: float, is_walking: bool, seconds: float) -> voi
 	# The right foot's the first to go.
 	if is_walking and _walking == 0.0:
 		_speed = maxf(now * 0.5, Gait.STROLLS)
-		_phase = Gait.down_for(_speed)
+		_phase = Gait.down_for(walk_style.looked(_speed))
 	_push = now - _speed
 	_speed = lerpf(_speed, now, soon)
 	_bank = lerpf(_bank, clampf(-turned / seconds * now * BANKS, -BANKS_MOST, BANKS_MOST), soon)
 	_walking = move_toward(_walking, 1.0 if is_walking else 0.0, seconds * GETS_GOING)
 	var was := floori(_phase * 2.0)
-	_phase += moved / Gait.long(_speed) if is_walking else 0.0
+	_phase += moved / Gait.long(walk_style.looked(_speed), walk_style.stride) if is_walking else 0.0
 	_landed += floori(_phase * 2.0) - was
 	_phase = fposmod(_phase, 1.0)
 
@@ -467,24 +469,26 @@ func _with_steps(pose: Dictionary) -> Dictionary:
 
 
 func _add_steps(out: Dictionary, much: float) -> void:
-	var body := Gait.body(_phase, _speed)
+	# Their feet land by how fast they really go, and everything else looks as their own walk does.
+	var looked := walk_style.looked(_speed)
+	var body := Gait.body(_phase, looked)
 	var is_carrying: bool = _held.mesh != null and _work == ""
 	for i in 2:
-		var sole := Gait.foot(_phase + 0.5 * i, _speed)
+		var sole := Gait.foot(_phase + 0.5 * i, looked, walk_style.stride)
 		var was: Dictionary = out.soles[i]
-		var x := lerpf(Gait.APART.x, Gait.APART.y, Gait.pace(_speed)) * (-1.0 if i == 0 else 1.0)
+		var x := lerpf(Gait.APART.x, Gait.APART.y, Gait.pace(looked)) * (-1.0 if i == 0 else 1.0)
 		out.soles[i] = {"x": lerpf(was.x, x, much), "z": lerpf(was.z, sole.z, much), "y": lerpf(was.y, sole.y, much), "toes": sole.toes * much}
-	out.hips += Vector3(body.left, body.up, 0.0) * much
+	out.hips += Vector3(body.left, body.up * walk_style.bounce, 0.0) * much
 	out.roll += (body.roll + _bank) * much
 	if _work != "":
 		return
-	out.lean += (body.lean + clampf(_push * LEANS_INTO, -LEANS_MOST, LEANS_MOST)) * much * (0.4 if is_carrying else 1.0)
+	out.lean += (body.lean + walk_style.lean + clampf(_push * LEANS_INTO, -LEANS_MOST, LEANS_MOST)) * much * (0.4 if is_carrying else 1.0)
 	out.twist += body.twist * much * (0.3 if is_carrying else 1.0)
 	if is_carrying:
 		return
 	if _in_use() != "scythe":
-		out.at += Gait.hand(body.arm, _speed) * much * (WITH_TOOL if _in_use() != "" else 1.0)
-	out.left += Gait.hand(-body.arm, _speed) * Vector3(-1.0, 1.0, 1.0) * much
+		out.at += Gait.hand(body.arm * walk_style.swing, looked) * much * (WITH_TOOL if _in_use() != "" else 1.0)
+	out.left += Gait.hand(-body.arm * walk_style.swing, looked) * Vector3(-1.0, 1.0, 1.0) * much
 
 
 func _show_pose() -> void:
