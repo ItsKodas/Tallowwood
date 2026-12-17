@@ -194,6 +194,7 @@ func _ready() -> void:
 	_wanted_turn = ViewSettings.load_turn(settings_path)
 	screen.turn_to(_wanted_turn)
 	Session.joined.connect(_on_joined)
+	Session.lost_host.connect(func(_was_on_purpose: bool): worker.forget())
 	Session.changed.connect(_on_changed)
 	Session.answered.connect(func(action, why):
 		# My character's jobs hear their own answers. Where it's heading, and clearing a friend's plans, say nothing.
@@ -272,6 +273,8 @@ func _process(delta: float) -> void:
 		folks.point_at(hands.person_at_pointer(folks.everyone() + _highway.everyone()) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
 		folks.is_thinking = panel is CraftPanel
 		_walk_to_bed(delta)
+		if folks.keys.are_free() and Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO:
+			take_over()
 		worker.step(delta, build_mode.is_on)
 		build_mode.step(delta)
 		# Only once there's something on it, so an empty clipboard never clutters the screen.
@@ -425,6 +428,7 @@ func load_land(words: String, last: Callable) -> void:
 
 # The same as closing the window, which nothing hears about when the game quits by itself.
 func close_game() -> void:
+	worker.forget()
 	get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
 	get_tree().quit()
 
@@ -446,6 +450,7 @@ func _notification(what: int) -> void:
 
 # Nobody here and nothing going on. Leaving the land comes here, so no radio streams after it.
 func empty() -> void:
+	worker.forget()
 	_radios.stop_all()
 	map.close()
 	close_panel()
@@ -941,6 +946,7 @@ func close_wheel(is_picking: bool) -> void:
 
 # other is how a traveller looks, and chat_id who they are.
 func start_talk(lines: Array, is_practice := true, other := {}, chat_id := 0) -> void:
+	take_over()
 	map.close()
 	end_talk()
 	close_panel()
@@ -994,6 +1000,7 @@ func toggle_taking_down() -> void:
 
 
 func _open(with: ChunkyPanel) -> void:
+	take_over()
 	close_panel()
 	panel = with
 	panel.connect("closed", close_panel)
@@ -1176,11 +1183,13 @@ func _on_slot_clicked(slot: int, is_right: bool) -> void:
 	if panel is StoragePanel:
 		panel.put_in(slot, is_right)
 	else:
+		take_over()
 		hands.pick_slot(slot)
 
 
 # Z or the Sleep button. Pressed again while it's asking, it means yes, and on my way to bed it means stop.
 func sleep() -> void:
+	take_over()
 	if _to_bed != null:
 		_to_bed = null
 	elif panel is SleepPanel:
@@ -1269,6 +1278,13 @@ func _walk_to_bed(seconds: float) -> void:
 		_to_bed = null
 
 
+# I'm doing something myself, so out of build mode my character stops working through the list till I'm next in build
+# mode. In build mode nothing I do stops it.
+func take_over() -> void:
+	if worker != null and not build_mode.is_on:
+		worker.take_over()
+
+
 # Wherever the mouse is, even over a panel.
 func _input(event: InputEvent) -> void:
 	# Anything from me says I'm still here, so my character keeps working.
@@ -1336,6 +1352,8 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 	# Doing something else instead of going to bed.
 	if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 		_to_bed = null
+	if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		take_over()
 	if event.ctrl_pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		if event.pressed:
 			screen.zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
@@ -1371,9 +1389,11 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 				screen.zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 		MOUSE_BUTTON_WHEEL_UP:
 			if event.pressed:
+				take_over()
 				hands.pick_slot(hands.slot - 1)
 		MOUSE_BUTTON_WHEEL_DOWN:
 			if event.pressed:
+				take_over()
 				hands.pick_slot(hands.slot + 1)
 
 
@@ -1394,6 +1414,7 @@ func _hear_key(event: InputEventKey) -> void:
 		KEY_C:
 			toggle_crafting()
 		KEY_F:
+			take_over()
 			# A seat right beside me comes first: it's only beside me when there's nothing closer to use.
 			if panel is StoragePanel:
 				f_hold = {"id": panel.id, "held": 0.0, "in_panel": true}
@@ -1448,6 +1469,7 @@ func _hear_key(event: InputEventKey) -> void:
 		_:
 			var number: int = event.physical_keycode - KEY_1
 			if number >= 0 and number < Things.BAR:
+				take_over()
 				hands.pick_slot(number)
 
 
@@ -1578,6 +1600,7 @@ func _call_off_f() -> void:
 
 # I stand still while it's open. Placing carries on from it, as a plan, but moving and taking down need me there.
 func toggle_map() -> void:
+	take_over()
 	if map.visible:
 		map.close()
 	elif Session.is_in():

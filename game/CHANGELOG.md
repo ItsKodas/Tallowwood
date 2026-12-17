@@ -16,7 +16,8 @@ version, and the title screen says which one you've got.
   plans already there (yours or a friend's: click one, or drag over them), anything half built, and whatever you take
   down. A drag goes on as one batch, nearest first, and floors before the walls that stand on them. Your jobs are on a
   clipboard at the top right: click a line to drop it. Out of build mode your character keeps at the jobs it has
-  what it needs for. A drag only takes down your own things; click a friend's to take it down. Move, Roof and
+  what it needs for, till you walk, click, use something, pick from the hotbar or open anything: then it stops, and
+  carries on next time you're in build mode. A drag only takes down your own things; click a friend's to take it down. Move, Roof and
   things for a table work from where you stand, inside the ring round your character. Plan never adds a job.
 - The game remembers its window. It starts full screen if you left it full screen (F11), and otherwise at the size you left
   it, or maximised.

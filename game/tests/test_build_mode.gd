@@ -167,3 +167,80 @@ func test_leaving_sets_the_budget(t):
 	await frames()
 	t.ok(not main.job_sheet.is_visible_in_tree(), "and not out of it, with nothing being done")
 	close_main()
+
+
+# Sam's working through a floor out of build mode, with planks to pay for it.
+func set_to_work() -> void:
+	if main.worker.jobs.list.is_empty():
+		var at := Edges.of_cell(Vector2i(Plot.START) + Vector2i(9, 3))
+		give(SAM, {"planks": 10})
+		land.change({"do": "plans", "what": "timber_floor", "by": SAM, "list": [at]})
+		land.take_changes()
+		main.worker.jobs.add_batch(land.state, [{"kind": Jobs.PIECE, "place": {"at": at}}], main.folks.spot)
+	press(KEY_B)
+	await frames()
+	press(KEY_B)
+	await frames()
+
+
+func mouse(button: MouseButton) -> void:
+	for is_down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = is_down
+		event.position = Vector2(300, 200)
+		main._unhandled_input(event)
+
+
+func test_each_take_over_stops_the_work(t):
+	await open_main()
+	var take_overs := {
+		"walking": func():
+			Input.action_press("move_right")
+			await frames()
+			Input.action_release("move_right"),
+		"a left click": func(): mouse(MOUSE_BUTTON_LEFT),
+		"a right click": func(): mouse(MOUSE_BUTTON_RIGHT),
+		"F": func():
+			press(KEY_F)
+			main.let_go_of_f(),
+		"the hotbar": func(): press(KEY_2),
+		"a panel": func():
+			press(KEY_C)
+			main.close_panel(),
+		"the map": func():
+			press(KEY_M)
+			main.map.close(),
+		"talking": func():
+			main.start_talk(Chats.BY_MOOD.values()[0])
+			main.end_talk(),
+		"Z": func(): press(KEY_Z),
+	}
+	for name in take_overs:
+		await set_to_work()
+		t.ok(main.worker.is_working(), "working before %s" % name)
+		await take_overs[name].call()
+		await frames(3)
+		t.ok(not main.worker.is_working(), "%s takes over" % name)
+		t.eq(main.worker.jobs.list.size(), 1, "and %s keeps the job for later" % name)
+		main.around.notice.visible = false
+		main._to_bed = null
+	close_main()
+
+
+func test_lost_host_empties_the_list(t):
+	await open_main()
+	await set_to_work()
+	Session.lost_host.emit(false)
+	t.eq(main.worker.jobs.list.size(), 0, "")
+	t.ok(not main.worker.is_working(), "")
+	close_main()
+
+
+func test_hosting_again_empties_the_list(t):
+	await open_main()
+	await set_to_work()
+	main._on_joined(Plot.START, 0.0)
+	t.eq(main.worker.jobs.list.size(), 0, "")
+	t.ok(not main.worker.is_working(), "")
+	close_main()
