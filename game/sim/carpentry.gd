@@ -134,7 +134,8 @@ func _is_near(name: String, cells: Dictionary) -> bool:
 
 # The plans between two places: my own from anywhere, and other people's only from close by, unless mine_only. With my_wants,
 # my own planned builds there go too. Other people's planned builds only ever go one at a time, with unwant.
-func unplan(name: String, from: Vector2i, to: Vector2i, mine_only := false, my_wants := false) -> String:
+# who, when it's given, is whose plans these are: only theirs go, and only near enough, as my character clears a friend's.
+func unplan(name: String, from: Vector2i, to: Vector2i, mine_only := false, my_wants := false, who := "") -> String:
 	var low := from.min(to)
 	var high := from.max(to)
 	var state := _home().state
@@ -142,6 +143,8 @@ func unplan(name: String, from: Vector2i, to: Vector2i, mine_only := false, my_w
 	var gone: Array = state.plans.keys().filter(func(at):
 		if at != at.clamp(low, high):
 			return false
+		if who != "":
+			return state.plans[at].by == who and (who == name or Pieces.far_from(spot, at) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
 		if state.plans[at].by == name:
 			return true
 		return not mine_only and Pieces.far_from(spot, at) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)

@@ -141,9 +141,13 @@ func hear(tag: String, why: String) -> void:
 		return
 	if serial == _serial:
 		_awaiting = 0.0
-	if why == "":
-		return
 	var state: Dictionary = _session.state
+	if why == "":
+		# Clearing plans only reaches so far from one spot: if some are left, my character walks on to them.
+		if serial == _serial and job.kind == Jobs.UNPLAN and not Jobs.is_done(state, job):
+			_find_way(state, job, _goals(state, job))
+			_head_for(state, job)
+		return
 	if why in [Homestead.TOO_FAR, Homestead.BEHIND_WALL] and not _closer.has(serial):
 		_closer[serial] = true
 		if serial == _serial:
@@ -267,7 +271,7 @@ func doing() -> Dictionary:
 # The first job it can do now. One short of something is marked as waiting without asking the host.
 func _pick(state: Dictionary, me: String, in_build: bool) -> Dictionary:
 	while true:
-		var i := jobs.next(state, me, not in_build)
+		var i := jobs.next(state, me, not in_build, _serial)
 		if i < 0:
 			return {}
 		var job: Dictionary = jobs.list[i]
@@ -399,7 +403,7 @@ func _ask(state: Dictionary, job: Dictionary) -> void:
 			_session.ask("clear_soil", {"cell": place.cell, "what": place.what}, tag)
 		Jobs.UNPLAN:
 			var rect: Rect2i = place.rect
-			_session.ask("unplan", {"from": rect.position, "to": rect.end - Vector2i.ONE}, tag)
+			_session.ask("unplan", {"from": rect.position, "to": rect.end - Vector2i.ONE, "who": place.who}, tag)
 			for id in Jobs._friends_wants_in(state, place):
 				if Plot.far_from(_body.spot, Plot.area(state.wanted[id])) <= Homestead.BUILD_REACH and not id in _unwants:
 					_unwants.append(id)

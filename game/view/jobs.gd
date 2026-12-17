@@ -141,8 +141,9 @@ static func _in_order(state: Dictionary, group: Array, spot: Vector2) -> Array:
 
 
 # The first job I'd do now, or -1. One that's waiting is skipped, and so is one that isn't in the budget once I've stepped
-# out of build mode, and a piece someone else's character is already heading for. Two can always help on one build.
-func next(state: Dictionary, me: String, out_of_build: bool) -> int:
+# out of build mode, and a piece someone else's character is already heading for, unless it's the one I'm on (doing is its
+# serial): two that both set off for one piece keep it, rather than swap back and forth. Two can always help on one build.
+func next(state: Dictionary, me: String, out_of_build: bool, doing := -1) -> int:
 	var taken := {}
 	var heading: Dictionary = state.get("heading", {})
 	for name in heading:
@@ -156,7 +157,7 @@ func next(state: Dictionary, me: String, out_of_build: bool) -> int:
 		var job := list[i]
 		if job.why != "" or out_of_build and not job.in_budget:
 			continue
-		if job.kind in _PIECES and taken.has(job.place.at):
+		if job.kind in _PIECES and taken.has(job.place.at) and job.serial != doing:
 			continue
 		return i
 	return -1
@@ -378,7 +379,7 @@ static func goals(state: Dictionary, job: Dictionary, blocked: Obstacles) -> Dic
 		own[Edges.cell_of(at)] = true
 	var targets: Array = []
 	if job.kind == UNPLAN:
-		targets = _friends_plans_in(state, place)
+		targets = _friends_plans_in(state, place) + _friends_wants_in(state, place).map(func(id): return Plot.area(state.wanted[id]))
 	var shut := {}
 	if job.kind == PIECE and Edges.is_edge(place.at) and state.plans.has(place.at) and Things.PIECES[state.plans[place.at].what].stops:
 		shut = _shut_in_by(place.at, blocked)
@@ -405,8 +406,9 @@ static func _can_reach(_state: Dictionary, job: Dictionary, at: Vector2i, target
 		CLEAR_SOIL:
 			var rect := Rect2i(place.cell, Vector2i.ONE)
 			return Plot.far_from(spot, rect) <= reach and Homestead.is_clear_to(spot, rect, blocked)
+		# Pieces are where they are on the edges, and planned builds are the tiles they cover.
 		UNPLAN:
-			return targets.any(func(one): return Pieces.far_from(spot, one) <= reach)
+			return targets.any(func(one): return (Plot.far_from(spot, one) if one is Rect2i else Pieces.far_from(spot, one)) <= reach)
 	return Plot.far_from(spot, Plot.area(place)) <= reach and Homestead.is_clear_to_build(spot, place, blocked)
 
 

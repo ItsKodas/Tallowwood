@@ -237,6 +237,18 @@ func test_lost_host_empties_the_list(t):
 	close_main()
 
 
+# However I leave the land, build mode shuts, so the next land doesn't start in it.
+func test_leaving_shuts_build_mode(t):
+	await open_main()
+	press(KEY_B)
+	await frames()
+	t.ok(main.build_mode.is_on, "")
+	Session.lost_host.emit(false)
+	await frames()
+	t.eq([main.build_mode.is_on, main.tray.visible, main.hands.in_build], [false, false, false], "shut")
+	close_main()
+
+
 func test_hosting_again_empties_the_list(t):
 	await open_main()
 	await set_to_work()

@@ -68,7 +68,8 @@ func close() -> void:
 	_main.hands.in_build = false
 	_main.hands.build_tool = ""
 	# Out of build mode, my character only does what I can pay for now, whatever's added to the storage after.
-	_main.worker.jobs.set_budget(Session.state, Session.me)
+	if Session.is_in():
+		_main.worker.jobs.set_budget(Session.state, Session.me)
 	_main.tray.visible = false
 	_main.folks.keys.give_back(self)
 	closed.emit()

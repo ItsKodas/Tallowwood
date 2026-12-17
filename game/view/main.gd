@@ -199,7 +199,9 @@ func _ready() -> void:
 	_wanted_turn = ViewSettings.load_turn(settings_path)
 	screen.turn_to(_wanted_turn)
 	Session.joined.connect(_on_joined)
-	Session.lost_host.connect(func(_was_on_purpose: bool): worker.forget())
+	Session.lost_host.connect(func(_was_on_purpose: bool):
+		build_mode.close()
+		worker.forget())
 	Session.changed.connect(_on_changed)
 	Session.answered.connect(func(action, why):
 		# My character's jobs hear their own answers. Where it's heading, and clearing a friend's plans, say nothing.
@@ -506,6 +508,7 @@ func _notification(what: int) -> void:
 
 # Nobody here and nothing going on. Leaving the land comes here, so no radio streams after it.
 func empty() -> void:
+	build_mode.close()
 	worker.forget()
 	_radios.stop_all()
 	map.close()

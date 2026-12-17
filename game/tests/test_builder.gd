@@ -453,3 +453,76 @@ func test_no_blow_comes_too_soon(t):
 	work(120.0, true, func(): return sam[0].jobs.list.is_empty())
 	var blows: Array = sam[1].jobs_asked().filter(func(one): return one.action == "build_piece")
 	t.eq(blows.size(), 12, "one blow for each of the 12 pieces")
+
+
+# Two characters on one piece: a friend heading for it too doesn't make mine give it up, or they'd swap back and forth and
+# neither would ever land a blow. Building it twice is fine: the second is told it's already up.
+func test_keeps_the_piece_its_on(t):
+	begin()
+	draw("timber_floor", Edges.of_cell(Vector2i(14, 8)), Edges.of_cell(Vector2i(16, 8)), true)
+	give(SAM, {"planks": 10})
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	work(0.3)
+	var mine: Dictionary = sam[1].headings().back()
+	t.ok(mine.has("at"), "heading for a piece: %s" % mine)
+	land.change({"do": "heading", "name": JO, "to": mine})
+	work(1.0)
+	t.eq(sam[1].headings().back(), mine, "still on it")
+
+
+# A friend's planned build can be cleared from Build: my character walks over to it.
+func test_clears_a_friends_planned_build(t):
+	begin()
+	var cell := Vector2i(12, 12)
+	land.stand(JO, Vector2(12.5, 10.5))
+	t.eq(land.request(JO, "want", {"what": "crate", "cell": cell, "turn": 0}), "", "Jo plans a crate")
+	land.take_changes()
+	var sam := hire(SAM)
+	sam[0].add(Jobs.UNPLAN, {"rect": Rect2i(Edges.of_cell(cell), Vector2i.ONE), "who": JO}, sam[2].spot)
+	work(30.0, true, func(): return sam[0].jobs.list.is_empty())
+	t.eq(land.state.wanted.size(), 0, "cleared")
+	t.eq(sam[0].jobs.list, [], "and done")
+
+
+# Jo's plans run further than my character reaches from one spot: it walks on to the rest.
+func test_clears_a_long_line_of_friends_plans(t):
+	begin()
+	var from := Edges.of_cell(Vector2i(6, 12))
+	var to := Edges.of_cell(Vector2i(40, 12))
+	land.stand(JO, Vector2(6.5, 10.5))
+	t.eq(draw("timber_floor", from, to, false, JO), "", "Jo plans a long path of floor")
+	land.take_changes()
+	var sam := hire(SAM)
+	sam[0].add(Jobs.UNPLAN, {"rect": Rect2i(from, to - from + Vector2i.ONE), "who": JO}, sam[2].spot)
+	work(60.0, true, func(): return sam[0].jobs.list.is_empty())
+	t.eq(land.state.plans.size(), 0, "all of it cleared")
+
+
+# Clearing Jo's plans leaves mine alone, though they're in the same place.
+func test_clearing_a_friends_plans_keeps_mine(t):
+	begin()
+	land.stand(JO, Vector2(12.5, 10.5))
+	draw("timber_floor", Edges.of_cell(Vector2i(12, 12)), Edges.of_cell(Vector2i(12, 12)), false, JO)
+	draw("timber_floor", Edges.of_cell(Vector2i(13, 12)), Edges.of_cell(Vector2i(13, 12)), false, SAM)
+	land.take_changes()
+	var sam := hire(SAM)
+	var rect := Rect2i(Edges.of_cell(Vector2i(12, 12)), Edges.of_cell(Vector2i(13, 12)) - Edges.of_cell(Vector2i(12, 12)) + Vector2i.ONE)
+	sam[0].add(Jobs.UNPLAN, {"rect": rect, "who": JO}, sam[2].spot)
+	work(30.0, true, func(): return sam[0].jobs.list.is_empty())
+	t.eq(land.state.plans.keys(), [Edges.of_cell(Vector2i(13, 12))], "only Jo's went")
+
+
+# Asleep or knocked out, nobody's carrying anything or heading anywhere any more, so friends can have it.
+func test_sleep_and_knocks_let_go(t):
+	begin()
+	for how in [{"asleep": true}, {"out": {"at": Vector2(22.5, 6.5)}}]:
+		var id: int = land.state.next_id
+		land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": Vector2i(22, 6), "turn": 0, "left": 0}})
+		t.eq(land.request(SAM, "carry", {"id": id}), "", "carrying it")
+		t.eq(land.request(SAM, "heading", {"id": id}), "", "")
+		land.set_person(SAM, how)
+		t.eq([land.state.get("carrying", {}), land.state.get("heading", {}).get(SAM, {})], [{}, {}], "let go: %s" % how)
+		land.set_person(SAM, {"asleep": false, "out": {}})
+		land.change({"do": "build", "id": id, "build": null})
+		land.take_changes()

@@ -50,6 +50,11 @@ version, and the title screen says which one you've got.
 - The jobs clipboard ends with what all your jobs still need, and what you have of each, green or red.
 - Plans on your jobs are drawn blue, so you can tell what your character is getting built from what's only planned.
 - Looking down in build mode turns the other way, anticlockwise, so the highway runs along the bottom.
+- Two characters on one piece no longer swap back and forth and never build it.
+- Taking down a friend's planned build, or a long line of their plans, now works: your character walks along to them, and
+  only that friend's plans go, not yours.
+- Falling asleep or being knocked over puts down what you're carrying, so friends can move it.
+- Leaving a game shuts build mode.
 - Car parks: paint driveway like a path (Shift drags a line, Ctrl and Shift a rectangle) and put car spaces on it. The
   game paints the lines and arrows.
 - A space cars couldn't use stays grey and dashed. Point at it, or open Parking on the phone, to see why.

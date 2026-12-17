@@ -516,6 +516,11 @@ func people_here() -> Array:
 
 func set_person(name: String, fields: Dictionary) -> void:
 	change({"do": "person", "name": name, "person": state.people[name].merged(fields, true)})
+	# Asleep or out cold, they put down what they carry and aren't heading anywhere, so friends can have it.
+	if fields.get("asleep", false) or not fields.get("out", {}).is_empty():
+		_put_back(name)
+		if not state.get("heading", {}).get(name, {}).is_empty():
+			change({"do": "heading", "name": name, "to": {}})
 
 
 # What someone carries, from a working copy made by Carry.copy.
@@ -679,7 +684,9 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"door":
 			return carpentry.hold_door(name, args.at, args.is_open) if _are(args, {"at": TYPE_VECTOR2I, "is_open": TYPE_BOOL}) else NONSENSE
 		"unplan":
-			return carpentry.unplan(name, args.from, args.to, bool(args.get("mine_only", false)), bool(args.get("my_wants", false))) if _are(args, {"from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I}) else NONSENSE
+			if not _are(args, {"from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I}) or args.get("who", "") is not String:
+				return NONSENSE
+			return carpentry.unplan(name, args.from, args.to, bool(args.get("mine_only", false)), bool(args.get("my_wants", false)), args.get("who", ""))
 		"build_piece":
 			return carpentry.build(name, args.at) if _are(args, {"at": TYPE_VECTOR2I}) else NONSENSE
 		"take_piece":
