@@ -183,6 +183,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	if state.get("gave_tank") != true:
 		_give_tank(state)
 	today = so_far
+	# Days saved before it was counted.
+	today.get_or_add("car_park_busy", 0)
 	_luck.randomize()
 	traffic = Traffic.new(self)
 	carpentry = Carpentry.new(self)
@@ -242,7 +244,7 @@ static func _is_tank_spot(in_state: Dictionary, tank: Dictionary, blocked: Obsta
 
 
 static func _blank_day() -> Dictionary:
-	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0}
+	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "car_park_busy": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0}
 
 
 # Changes the state on every PC. Some changes are only news, such as a hit or a sale, and alter nothing.

@@ -656,6 +656,104 @@ func test_leavers_go_first(t):
 	t.ok(not car.has("lot"), "on the roadside")
 
 
+# No parking all along the roadside, so the only places left are in the car park.
+func strip_full() -> void:
+	land.change({"do": "no_parking", "from": 0, "to": Plot.SIZE.x - 1, "is_on": true, "by": SAM})
+
+
+# A car turning into the car park, so it's busy, and the next coming up to make up its mind. Gives both. Before the next
+# comes, every space but the first's has someone in it if is_full.
+func one_turning_in(is_full := false) -> Array:
+	car_park_open()
+	strip_full()
+	var car := land.traffic.add(true, "car", ["wood"])
+	until(car, Traffic.TURNING_IN)
+	if is_full:
+		for id: int in land.state.builds:
+			if land.state.builds[id].what == Parking.SPACE and id != car.lot:
+				land.state.in_spaces[id] = {"id": 0, "kind": "car"}
+	var next := land.traffic.add(true, "car", ["wood"])
+	next.x = 95.0
+	land.traffic.step(0.05)
+	return [car, next]
+
+
+func test_turned_away_while_a_car_moves_isnt_nowhere_to_park(t):
+	var both := one_turning_in()
+	t.eq(both[0].doing, Traffic.TURNING_IN, "the first is turning in")
+	t.ok(not both[1].has("lot") and both[1].doing == Traffic.DRIVING and both[1].wants.is_empty(), "the next made up its mind and drove on")
+	t.eq([land.today.get("car_park_busy", 0), land.today.no_space], [1, 0], "because the car park was busy, not full")
+
+
+func test_turned_away_from_a_full_car_park_is_nowhere_to_park(t):
+	var both := one_turning_in(true)
+	t.eq(both[0].doing, Traffic.TURNING_IN, "the first is turning in")
+	t.ok(not both[1].has("lot") and both[1].doing == Traffic.DRIVING and both[1].wants.is_empty(), "the next made up its mind and drove on")
+	t.eq([land.today.get("car_park_busy", 0), land.today.no_space], [0, 1], "because there was nowhere left")
+
+
+func test_the_busy_count_keeps_with_the_day(t):
+	one_turning_in()
+	t.eq(land.today.car_park_busy, 1, "one turned away")
+	var save: Dictionary = bytes_to_var(var_to_bytes(land.saved()))
+	t.eq(Homestead.new(save.state.duplicate(true), save.today.duplicate(true)).today.car_park_busy, 1, "kept in the save")
+	var older: Dictionary = save.today.duplicate(true)
+	older.erase("car_park_busy")
+	var loaded := Homestead.new(save.state.duplicate(true), older)
+	t.eq(loaded.today.get("car_park_busy"), 0, "a day saved before it was counted starts at none")
+	land.end_day()
+	t.eq(land.state.report.car_park_busy, 1, "the morning hears it")
+	t.eq(land.today.car_park_busy, 0, "and the new day starts at none")
+
+
+func test_a_hungry_driver_turned_away_while_a_car_moves(t):
+	roomy()
+	strip_full()
+	land.state.hour = 12.0
+	land.traffic._until_hungry = 1e9
+	put("counter", Vector2i(31, 2))
+	put("menu_board", Vector2i(33, 1), 0, {"menu": ["garden_salad"], "is_open": true})
+	var first := land.traffic.add_hungry(["garden_salad"])
+	t.ok(until(first, Traffic.TURNING_IN), "the first turns in, doing %d" % first.doing)
+	var next := land.traffic.add_hungry(["garden_salad"])
+	next.x = 95.0
+	land.traffic.step(0.05)
+	t.ok(not next.has("lot") and next.hungry.is_empty(), "the next made up its mind and drove on")
+	t.eq([land.today.get("car_park_busy", 0), land.today.no_space], [1, 0], "because the car park was busy, not full")
+
+
+# The car park, and a rest stop well along the road from it, with room on the roadside by the sign for this many cars.
+# Gives a car coming to rest there.
+func rest_far_from_the_car_park(room: int) -> Dictionary:
+	roomy()
+	land.state.hour = 21.0
+	land.stand(SAM, Vector2(71.0, 1.5))
+	var sign := build(SAM, "sign", Vector2i(70, 0))
+	land.request(SAM, "rest_board", {"id": sign, "is_up": true})
+	put("bench", Vector2i(72, 3))
+	put("campfire", Vector2i(72, 5))
+	land.traffic.step(1.1)
+	# A car at 71 needs 69 to 72 unmarked, and the next one along two tiles more.
+	strip_full()
+	land.change({"do": "no_parking", "from": 69, "to": 72 + (room - 1) * 2, "is_on": false, "by": SAM})
+	var car := land.traffic.add(true, "car")
+	car.merge({"rests": true, "wants": []}, true)
+	return car
+
+
+# A space left over is no room for a semi, so it isn't room left for someone else.
+func test_a_resting_driver_leaves_the_last_roadside_spot(t):
+	var car := rest_far_from_the_car_park(1)
+	t.eq(land.state.get("rest_open", false), true, "a good seat by the fire")
+	var places := land.traffic.places_for(car.merged({"x": 95.0}), Vector2(72.5, 3.5), 71.0)
+	t.eq(places.map(func(one: Dictionary) -> bool: return one.has("space")), [false, true], "one roadside spot, then a space")
+	drive(40.0)
+	t.ok(not car.get("is_resting", false) and not car.has("lot") and not car.doing in [Traffic.PULLING_IN, Traffic.PARKED], "it drove on, doing %d" % car.doing)
+	car = rest_far_from_the_car_park(2)
+	t.ok(until(car, Traffic.PARKED), "with two roadside spots it stops, doing %d" % car.doing)
+	t.ok(car.get("is_resting", false) and not car.has("lot"), "to rest by the road")
+
+
 func test_a_car_with_no_way_out_quietly_goes(t):
 	var stuck := stuck_leaving()
 	var lot: int = stuck.lot

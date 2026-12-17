@@ -500,7 +500,7 @@ static func capacity(state: Dictionary) -> int:
 
 # How many cars can park tonight, the phone's count: the roadside, and every car space cars can drive into and back out of.
 static func tonight(state: Dictionary) -> int:
-	return capacity(state) + Traffic._usable_spaces(LaneMap.of(state))
+	return capacity(state) + Traffic.routable_spaces(LaneMap.of(state))
 
 
 static func _count(state: Dictionary) -> int:

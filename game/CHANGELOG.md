@@ -11,8 +11,8 @@ version, and the title screen says which one you've got.
 - Driveway across the roadside is a way in; cars don't stop on it or 2 tiles either side. Placing it shows the roadside
   count. The old parking bay is gone from the menu; built ones still work.
 - Cars and utes turn into your car parks, park nose first in a free space, and reverse out when they leave. One car
-  moves in the car parks at a time for now. Leave a few tiles of lane past the end of a row: a space hard against the
-  end says "No way in" or "No way out".
+  moves in the car parks at a time for now, and the morning card says how many drove on while one was. Leave a few tiles
+  of lane past the end of a row: a space hard against the end says "No way in" or "No way out".
 - The game remembers its window. It starts full screen if you left it full screen (F11), and otherwise at the size you left
   it, or maximised.
 - The camera turns in eighths: E and Q go from a corner view to looking straight at a side, then on to the next

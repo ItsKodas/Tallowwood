@@ -116,7 +116,7 @@ const FURTHER_OK := 6.0
 const WAITS_TO_LEAVE := 30.0
 # Who may park in a car space: cars and utes, but not staff, anyone after work, or the delivery truck.
 const USES_SPACES := ["car", "ute"]
-const _USABLE_SPACES := "usable_spaces"
+const _ROUTABLE_SPACES := "routable_spaces"
 
 # {id, kind, x, y, way, speed, cruise, doing, spot, wants, many}. A car that's booked a car space has lot, the space's id,
 # and its way in as route, facings and along, with door where its driver gets out. From TURNING_IN on, at is how far
@@ -305,7 +305,7 @@ func _think_about_eating(vehicle: Dictionary) -> void:
 		var places := places_for(vehicle, Plot.middle_of(state.builds[id]), at)
 		if places.is_empty():
 			vehicle.erase("hungry_for")
-			_home().today.no_space += 1
+			_no_place(vehicle, Plot.middle_of(state.builds[id]))
 			vehicle.hungry = []
 			return
 		_pull_in(vehicle, places[0])
@@ -834,11 +834,21 @@ func _think_about_stopping(vehicle: Dictionary) -> void:
 	if not places.is_empty():
 		_pull_in(vehicle, places[0], {"wants": wanted})
 		return
-	_home().today.no_space += 1
+	_no_place(vehicle, _target(wanted, sign))
 	_home().change({"do": "drove_on", "id": vehicle.id})
 	if vehicle.get("rung", false):
 		_drove_by(vehicle, "park")
 	_make_room()
+
+
+# It wanted to stop near here and found nowhere, so it drives on. That's counted for the morning: as the car park being busy
+# if a space was free and only the car coming or going kept it out, or else as nowhere left to park.
+func _no_place(vehicle: Dictionary, near: Vector2) -> void:
+	var today := _home().today
+	if _space_for(vehicle, near, true).is_empty():
+		today.no_space += 1
+	else:
+		today.car_park_busy = today.get("car_park_busy", 0) + 1
 
 
 # Whether it's time to make up its mind about stopping for something at this x: it's still ahead, and close enough to read,
@@ -850,7 +860,7 @@ func _can_decide(vehicle: Dictionary, at: float) -> bool:
 		return true
 	if vehicle.x >= Plot.SIZE.x + DECIDES_BEFORE:
 		return false
-	return not Parking.usable(_home().state, vehicle.kind).is_empty() or _may_use_spaces(vehicle) and _usable_spaces(LaneMap.of(_home().state)) > 0
+	return not Parking.usable(_home().state, vehicle.kind).is_empty() or _may_use_spaces(vehicle) and routable_spaces(LaneMap.of(_home().state)) > 0
 
 
 # Where it could stop, best first, as {spot, bay}, with bay 0 for the strip. near is what it came for, and the strip is tried
@@ -891,13 +901,15 @@ func _places_by_road(vehicle: Dictionary, near: Vector2, by: float) -> Array:
 
 
 # The free space nearest what it came for, as {space, far}, with far how far that is, or {}. Only one car may be on its way
-# in or out of a car park at once, and anyone waiting to leave goes first.
-func _space_for(vehicle: Dictionary, near: Vector2) -> Dictionary:
-	if not _may_use_spaces(vehicle) or is_car_park_busy() or vehicles.any(func(one: Dictionary) -> bool: return one.has("wants_out")):
+# in or out of a car park at once, and anyone waiting to leave goes first, unless even_if_busy.
+func _space_for(vehicle: Dictionary, near: Vector2, even_if_busy := false) -> Dictionary:
+	if not _may_use_spaces(vehicle):
+		return {}
+	if not even_if_busy and (is_car_park_busy() or vehicles.any(func(one: Dictionary) -> bool: return one.has("wants_out"))):
 		return {}
 	var state := _home().state
 	var map := LaneMap.of(state)
-	if _usable_spaces(map) == 0:
+	if routable_spaces(map) == 0:
 		return {}
 	var taken: Dictionary = state.get("in_spaces", {}).duplicate()
 	for one in vehicles:
@@ -928,10 +940,10 @@ static func _may_use_spaces(vehicle: Dictionary) -> bool:
 
 # How many car spaces cars can drive into and back out of. Asked by every car every step while it makes up its mind, so
 # it's kept on the map, which is made again whenever the car parks change.
-static func _usable_spaces(map: LaneMap) -> int:
-	if not map.has_meta(_USABLE_SPACES):
-		map.set_meta(_USABLE_SPACES, map.spaces.keys().filter(func(cell: Vector2i) -> bool: return CarParkRoute.is_routable(map, cell)).size())
-	return map.get_meta(_USABLE_SPACES)
+static func routable_spaces(map: LaneMap) -> int:
+	if not map.has_meta(_ROUTABLE_SPACES):
+		map.set_meta(_ROUTABLE_SPACES, map.spaces.keys().filter(func(cell: Vector2i) -> bool: return CarParkRoute.is_routable(map, cell)).size())
+	return map.get_meta(_ROUTABLE_SPACES)
 
 
 func _pull_in(vehicle: Dictionary, place: Dictionary, extra := {}) -> void:
@@ -1319,8 +1331,11 @@ func _think_about_resting(vehicle: Dictionary) -> void:
 	# The good seat nearest the sign is what they'll head for.
 	seats.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absf(a.at.x - sign) < absf(b.at.x - sign))
 	var places := places_for(vehicle, Vector2(sign, 0.0) if seats.is_empty() else seats[0].at, sign)
-	# Only with room left for someone else.
-	if places.size() < 2:
+	if places.is_empty():
+		return
+	# Only with room left for someone else by the road, where a semi could stop. A car space left over is no room for one.
+	var by_road := places.filter(func(place: Dictionary) -> bool: return not place.has("space")).size()
+	if by_road - (0 if places[0].has("space") else 1) < 1:
 		return
 	_pull_in(vehicle, places[0], {"is_resting": true})
 
