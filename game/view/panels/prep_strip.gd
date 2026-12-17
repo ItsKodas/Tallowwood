@@ -8,6 +8,7 @@ extends ChunkyPanel
 signal closed
 
 const HIGH := 190.0
+const WIDE := 1100.0
 const LIST_WIDE := 250.0
 const BOARD_SIZE := Vector2(420.0, 112.0)
 const FRIDGE_DOTS := 4.0

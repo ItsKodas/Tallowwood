@@ -32,6 +32,8 @@ const TANK_SAYS := "Rainwater tank: %d of %d. Fill a watering can here."
 # How bright the lamps' pools are before the night closes in, at dusk or in a storm by day, so they stay small spots.
 const DUSK_SHARE := 0.25
 
+# How long each chop of the knife takes at the prep table.
+const KNIFE_PACE := 0.45
 var screen := PixelScreen.new()
 var folks := Folks.new()
 var hands: Hands
@@ -307,6 +309,7 @@ func _process(delta: float) -> void:
 		_car_parks.show_map(LaneMap.of(state) if placing.is_empty() else LaneMap.preview(state, placing.ghosts, placing.moving))
 		folks.point_at(hands.person_at_pointer(folks.everyone() + _highway.everyone()) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
 		folks.is_thinking = panel is CraftPanel
+		_chop_while_prepping()
 		_walk_to_bed(delta)
 		if folks.keys.are_free() and Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO:
 			take_over()
@@ -856,7 +859,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == "donation_box":
 		Session.ask("empty_box", {"id": id})
 	elif build.what == "prep_table":
-		_open(PrepPanel.new(id))
+		_open(PrepStrip.new(id, _sounds.play))
 	elif build.what == "menu_board":
 		_open(MenuPanel.new(id))
 	elif Parking.is_bay(build.what):
@@ -1141,6 +1144,9 @@ func _place_panel() -> void:
 	if panel == null:
 		hud.make_way(0.0)
 		return
+	if panel is PrepStrip:
+		_place_strip()
+		return
 	var room := Vector2(size.x, hud.top_of_bar())
 	if panel is PhonePanel:
 		panel.room = room - Vector2.ONE * Hud.MARGIN
@@ -1167,6 +1173,28 @@ func _place_panel() -> void:
 		return
 	if Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
+
+
+# Making food goes along the bottom, so the counter and the road stay in view. Walking off closes it, which frees the table
+# before the host notices I've gone.
+func _place_strip() -> void:
+	if not Session.state.builds.has(panel.id) or Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
+		close_panel()
+		return
+	panel.custom_minimum_size.x = minf(size.x - Hud.MARGIN * 2.0, PrepStrip.WIDE)
+	panel.reset_size()
+	panel.position = Vector2((size.x - panel.size.x) / 2.0, hud.top_of_bar() - panel.size.y - Hud.MARGIN).round()
+	hud.make_way(0.0)
+
+
+# While I'm making food by hand, my character chops at the table, for everyone to see.
+func _chop_while_prepping() -> void:
+	var is_prepping: bool = Session.state.get("prepping", {}).get(Session.me, {}).get("by_hand", false)
+	if is_prepping and folks.work in ["", "knife"]:
+		folks.work = "knife"
+		folks.pace = KNIFE_PACE
+	elif not is_prepping and folks.work == "knife":
+		folks.work = ""
 
 
 # What I can do right now, for the line above the hotbar.
