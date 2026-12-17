@@ -29,7 +29,7 @@ const WALL_FULL := "That wall is full"
 const WALL_IN_WAY := "There's a wall in the way"
 const OVER_PARKING := "Not over parking"
 const ALREADY := "Those two are already joined"
-const SAME_HOOK := "Pick a different post"
+const SAME_HOOK := "Pick another post or wall"
 const IN_THE_WAY := "A string of lights is in the way"
 
 
@@ -119,11 +119,12 @@ static func _bays(state: Dictionary) -> Dictionary:
 	return out
 
 
-# What's wrong with a string from a to b on the map, or "". walls are the hooks it hangs from, which don't count.
+# What's wrong with a string from a to b on the map, or "". walls are the hooks it hangs from, which don't count. A wall
+# that's only planned counts too, so lights never stop it being built.
 static func why_not_span(state: Dictionary, a: Vector2, b: Vector2, walls: Array) -> String:
 	if a.distance_to(b) > LONGEST + 0.0001:
 		return TOO_LONG
-	var others: Dictionary = state.walls.duplicate()
+	var others: Dictionary = state.walls.merged(state.get("plans", {}))
 	for edge in walls:
 		others.erase(edge)
 	if not Edges.is_clear(a, b, others):
@@ -219,6 +220,9 @@ static func convert_old(state: Dictionary) -> void:
 			continue
 		var by: String = old.by if old.get("by") is String else ""
 		var spots := _post_spots(state, old)
+		# One placed freely could have had a wall built across it since.
+		if spots.size() == 2 and why_not_span(state, spots[0], spots[1], []) != "":
+			spots = []
 		if spots.is_empty():
 			_leave_piles(state, _old_middle(old))
 			continue

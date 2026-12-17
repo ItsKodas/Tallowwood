@@ -569,7 +569,7 @@ func _on_changed(change: Dictionary) -> void:
 		"made":
 			_show_made(change)
 			folks.please(change.who)
-		"placed":
+		"placed", "hung":
 			folks.reach_for(change.by)
 		"sale":
 			_overlay.float_up("coin", "+$%d" % change.paid, change.at)
@@ -1049,7 +1049,7 @@ func _what_now() -> Array:
 	if hands.mode == Hands.TAKING_DOWN:
 		return [{"words": "Click what to take down. You get everything back."}, {"key": "X"}, {"words": "Stop"}]
 	if hands.mode == Hands.HANGING:
-		var words := hands.note if hands.note != "" else "Click the next post or wall" if hands.is_hanging_from() else "Click a post or a wall"
+		var words := hands.note if hands.note != "" else "Click the next post or wall" if hands.is_hanging_from() else Hands.HOOK_HINT
 		return [{"words": words}, {"key": "Ctrl"}, {"words": "Same start"}, {"key": "Esc"}, {"words": "Stop"}]
 	if hands.mode == Hands.DRAWING:
 		var other := Hands.other_kind(hands.what)

@@ -32,12 +32,12 @@ const float CROWDED = 0.2;
 // As high as the walls go. The same as WALLS_TO in indoors.gdshaderinc.
 const float ROOFED_TO = 1.95;
 // Each bulb on a string lights a patch of ground round it, and side by side they make a band of light under the string. Up
-// a wall, a post or a person it only reaches knee high, so a post a string hangs from doesn't glow. DOT_REACH is
+// a wall, a post or a person it only reaches ankle high, so a post a string hangs from doesn't glow. DOT_REACH is
 // StringList.DOT, and a spot looks at the bulbs DOT_NEAR either side of the nearest, enough to reach DOT_REACH.
 const float DOT_REACH = 0.9;
 const float DOT_RINGS = 3.0;
 const float DOT_NEAR = 2.0;
-const float KNEE_HIGH = 0.6;
+const float KNEE_HIGH = 0.3;
 const vec3 BULB_LIGHT = vec3(3.0, 1.45, 0.48);
 // Christmas bulbs light the ground in their own colour, with no amber, and blue a little stronger so it shows on grass. Red,
 // green, blue and yellow, as StringsLook.XMAS.

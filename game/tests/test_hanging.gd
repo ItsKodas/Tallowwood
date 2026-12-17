@@ -194,3 +194,58 @@ func test_take_down_picks_the_string_in_the_middle_and_the_post_at_the_end(t):
 	t.eq(land.state.strings.size(), 0, "taken down")
 	t.eq(land.state.builds.has(a) and land.state.builds.has(b), true, "posts left standing")
 	await _end(tree, main, started[2])
+
+
+# A click on anything but a hook, a lantern post say, says what to click.
+func test_a_click_on_no_hook_says_what_to_click(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var said := []
+	main.hands.said.connect(func(text): said.append(text))
+	main.hands.start_hanging("string_lights")
+	_click(land, main, Vector3(21.5, 0.0, 7.5))
+	t.eq(said, [Hands.HOOK_HINT], "")
+	await _end(tree, main, started[2])
+
+
+# A post too far off is still picked, and says so, rather than nothing happening.
+func test_a_hook_too_far_says_so(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var near := _post(land, Vector2(24.5, 6.5))
+	var far := _post(land, Vector2(31.5, 6.5))
+	main.hands.start_hanging("string_lights")
+	_click(land, main, _top(Vector2(24.5, 6.5)))
+	_point(main, _top(Vector2(31.5, 6.5)))
+	t.eq(main.hands.hook_at_pointer(), far, "")
+	t.eq(main.hands.note, Homestead.TOO_FAR, "")
+	t.eq(land.state.strings.size(), 0, "")
+	t.ok(near != far, "")
+	await _end(tree, main, started[2])
+
+
+# A table or anything else under a string is picked to take down, not the string in front of it.
+func test_a_build_under_a_string_wins(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var a := _post(land, Vector2(20.5, 6.5))
+	var b := _post(land, Vector2(24.5, 6.5))
+	land.change({"do": "string", "id": land.state.next_id, "string": {"what": "string_lights", "from": a, "to": b, "by": SAM}})
+	_tell(land)
+	var string: Dictionary = land.state.strings.values()[0]
+	var bulbs := Strings.bulbs(land.state, string)
+	main.hands.start_taking_down()
+	_point(main, bulbs[bulbs.size() / 2])
+	var behind := Vector2i(main.screen.on_ground(main._pointer).floor())
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "crate", "cell": behind, "turn": 0, "left": 0, "by": SAM, "slots": Bag.empty(Things.BUILDS.crate.get("slots", 6))}})
+	_tell(land)
+	await tree.process_frame
+	_point(main, bulbs[bulbs.size() / 2])
+	t.eq(main.hands.string_at_pointer(), 0, "the crate behind it")
+	await _end(tree, main, started[2])

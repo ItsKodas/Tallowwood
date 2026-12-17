@@ -19,6 +19,9 @@ const DRAWING := "drawing"
 const MOVING := "moving"
 # Hanging strings of lights: a click on one hook, then the next. See Strings.
 const HANGING := "hanging"
+const HOOK_HINT := "Click a wooden post or a wall"
+# Hooks further than BUILD_REACH can still be pointed at, so a click on one says it's too far rather than nothing.
+const SEES_HOOKS_WITHIN := 16.0
 # How near the pointer a hook or a string has to be on screen to be picked, in tiles' worth of pixels. Never less than
 # LEAST_GRACE.
 const HOOK_GRACE := 0.4
@@ -1938,17 +1941,22 @@ func _step_taking_down() -> void:
 		Session.ask("take_down", {"id": found})
 
 
-# The posts in reach, and any wall in reach, that a string could hang from.
-func hooks_in_reach() -> Array:
+# The posts and walls within reach that a string could hang from, or within within.
+func hooks_in_reach(within := Homestead.BUILD_REACH) -> Array:
 	var state := Session.state
 	var out := []
 	for id in state.builds:
-		if state.builds[id].what == Strings.POST and Strings.is_hook(state, id) and Plot.middle_of(state.builds[id]).distance_to(_folks.spot) <= Homestead.BUILD_REACH:
+		if state.builds[id].what == Strings.POST and Strings.is_hook(state, id) and Plot.middle_of(state.builds[id]).distance_to(_folks.spot) <= within:
 			out.append(id)
 	for edge in state.walls:
-		if Edges.middle(edge).distance_to(_folks.spot) <= Homestead.BUILD_REACH:
+		if Edges.middle(edge).distance_to(_folks.spot) <= within:
 			out.append(edge)
 	return out
+
+
+func _is_in_reach(hook: Variant) -> bool:
+	var spot := hook_spot(Session.state, hook)
+	return Vector2(spot.x, spot.z).distance_to(_folks.spot) <= Homestead.BUILD_REACH
 
 
 static func hook_spot(state: Dictionary, hook: Variant) -> Vector3:
@@ -1961,7 +1969,7 @@ static func hook_spot(state: Dictionary, hook: Variant) -> Vector3:
 func hook_at_pointer() -> Variant:
 	var best: Variant = null
 	var nearest := maxf(HOOK_GRACE * _screen.unit(), LEAST_GRACE)
-	for hook in hooks_in_reach():
+	for hook in hooks_in_reach(SEES_HOOKS_WITHIN):
 		var far := _screen.on_screen(hook_spot(Session.state, hook)).distance_to(_pointer)
 		if far < nearest:
 			best = hook
@@ -1990,9 +1998,15 @@ func string_at_pointer() -> int:
 				best = id
 				nearest = far
 				along = (i + (point.distance_to(a) / maxf(a.distance_to(b), 0.001))) / (bulbs.size() - 1)
-	if best != 0 and (along < 1.0 / 3.0 or along > 2.0 / 3.0) and _build_at_pointer(func(_build): return true) != 0:
+	if best == 0:
 		return 0
-	return best
+	# Anything else under the pointer, a table under a canopy say, wins. One of its own posts only wins near that end.
+	var under := _build_at_pointer(func(_build): return true)
+	if under == 0:
+		return best
+	var string: Dictionary = state.strings[best]
+	var is_its_post := Strings.is_same(string.from, under) or Strings.is_same(string.to, under)
+	return best if is_its_post and along >= 1.0 / 3.0 and along <= 2.0 / 3.0 else 0
 
 
 func _step_hanging() -> void:
@@ -2001,17 +2015,20 @@ func _step_hanging() -> void:
 		_hang_from = null
 	var picked: Variant = hook_at_pointer()
 	var marked := 0
+	# A full post's ring is the colour of a no.
 	for hook in hooks_in_reach():
 		if typeof(hook) == TYPE_INT and not Strings.is_same(hook, picked):
-			_show_hook_mark(marked, hook_spot(state, hook), MARK_FAR, -1)
+			_show_hook_mark(marked, hook_spot(state, hook), MARK_OFF if Strings.on_hook(state, hook).size() >= Strings.MOST_ON_HOOK else MARK_FAR, -1)
 			marked += 1
 	if picked != null:
-		_show_hook_mark(marked, hook_spot(state, picked), MARK, Strings.on_hook(state, picked).size())
+		_show_hook_mark(marked, hook_spot(state, picked), MARK if _is_in_reach(picked) else MARK_OFF, Strings.on_hook(state, picked).size())
 	var why := ""
 	if _hang_from != null:
 		var to: Variant = picked if picked != null and not Strings.is_same(picked, _hang_from) else null
 		if to != null:
 			why = Strings.why_not(state, what, _hang_from, to)
+			if why == "" and not _is_in_reach(to):
+				why = Homestead.TOO_FAR
 			if why == "" and not Homestead.can_afford(state, Session.me, _folks.spot, what):
 				why = Carpentry.still_needs(Things.BUILDS[what].cost, has_of)
 			var ends := Strings.ends_of(state, {"from": _hang_from, "to": to})
@@ -2021,7 +2038,10 @@ func _step_hanging() -> void:
 			var from := Strings.flat_of(state, _hang_from, ground)
 			_show_string_ghost(Vector3(from.x, Strings.HOOK_HIGH, from.y), Vector3(ground.x, 0.0, ground.y), MARK_FAR)
 		note = why
-	if not _was_pressed or picked == null:
+	if not _was_pressed:
+		return
+	if picked == null:
+		_say(HOOK_HINT)
 		return
 	if _hang_from == null:
 		if Strings.on_hook(state, picked).size() >= Strings.MOST_ON_HOOK:

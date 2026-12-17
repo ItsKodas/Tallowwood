@@ -361,6 +361,25 @@ func test_an_old_light_never_shuts_a_way(t):
 	t.ok(not posts_of(state).any(func(post): return Plot.cells_of(post).has(Vector2i(20, 5))), "nothing in the gateway")
 
 
+# One placed freely could have a wall built right across it. Its string would go through the wall, so it becomes piles.
+func test_an_old_light_across_a_wall_becomes_piles(t):
+	begin()
+	wall(Vector2i(22, 6), Vector2i(23, 6))
+	old_light({"cell": Vector2i(21, 6), "turn": 0, "at": Vector2(22.5, 6.5), "angle": 0})
+	var state := reopen().state
+	t.eq([posts_of(state).size(), state.strings.size()], [0, 0], "no string through the wall")
+	t.ok(state.builds.values().any(func(build): return Things.is_pile(build.what)), "left in piles")
+
+
+# A wall someone has planned is kept clear, so a friend's lights can't stop it being built.
+func test_cant_hang_across_a_planned_wall(t):
+	begin()
+	var a := post_at(Vector2(20.5, 6.5))
+	var b := post_at(Vector2(24.5, 6.5))
+	land.state.plans[Edges.between(Vector2i(22, 6), Vector2i(23, 6))] = {"what": "timber_wall", "by": JO}
+	t.eq(Strings.why_not(land.state, "string_lights", a, b), Strings.WALL_IN_WAY, "")
+
+
 func test_old_light_with_no_room_becomes_piles(t):
 	begin()
 	put({"what": "crate", "cell": Vector2i(20, 5), "turn": 0})
