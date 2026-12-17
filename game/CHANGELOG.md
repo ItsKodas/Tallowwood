@@ -15,6 +15,8 @@ version, and the title screen says which one you've got.
   it, or maximised.
 - The camera turns in eighths: E and Q go from a corner view to looking straight at a side, then on to the next
   corner. Straight on, only the wall facing you drops.
+- The music note in the top right is only on the menus now. In a game, Esc has the music, sounds and radio volumes, and
+  the map's key sits in the corner.
 - A proper long scythe: a shaft as tall as you with two handles and a long curved blade, swung low and flat from the
   waist. The scythe and hoe icons no longer look alike.
 - Rainwater tanks fill from the roofs beside them. Any roof within 2 tiles of a tank runs into it, and a bigger roof

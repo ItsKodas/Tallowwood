@@ -1,8 +1,8 @@
 class_name MusicButton
 extends VBoxContainer
 
-# A small note in the top right corner. It opens the volumes and how big everything is. Only the mouse works it, so
-# it never takes WASD, Tab or E, and never the keyboard focus.
+# A small note in the top right corner of the menus. It opens the volumes and how big everything is. Only the mouse works
+# it, so it never takes WASD, Tab or E, and never the keyboard focus. In a game Esc has these instead.
 
 const MARGIN := 6
 
@@ -31,6 +31,13 @@ func _init(music: Music, sounds: Sounds, radio: RadioVolume, ui: UiSize) -> void
 func _ready() -> void:
 	_music.changed.connect(_show_muted)
 	_show_muted()
+
+
+# Shown on the menus, hidden in a game; it comes back shut.
+func showing(is_up: bool) -> void:
+	if visible != is_up:
+		visible = is_up
+		_row.visible = false
 
 
 func _toggle() -> void:
