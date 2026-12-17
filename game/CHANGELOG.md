@@ -3,7 +3,7 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
-## Next version
+## 0.5.0 (18 December 2026)
 
 - Steam: friends see what you're doing in their friends list, the same as on Discord: on the title screen, playing solo
   and which day, or playing with friends and how many are here. While you play with friends they can press Join on you
@@ -12,7 +12,7 @@ version, and the title screen says which one you've got.
   port's busy.
 - Only the host's Steam friends get in this way, through anyone already playing. The host can let friends of friends
   in too, with the switch in the Esc menu. Anyone who's been to that land before gets back in either way.
-- Join codes, IP addresses and Discord work as before, and the game still runs without Steam.
+- Join codes, IP addresses and Discord work as before, and the game is meant to run without Steam too.
 - Seen working with the real Steam: what friends see (sent, but not yet read on a friend's list), and a join through
   Steam inside one PC, with the whole welcome. Starting the game from a Steam Join was seen too.
 - Not seen yet: two PCs joining each other through Steam's relays, Steam's invite list opening in the game (it only shows
@@ -23,6 +23,26 @@ version, and the title screen says which one you've got.
 - Grey, white or thinning hair means someone older; older people often wear glasses.
 - Going back to an earlier version loses the new looks for good, and a tradie you've met there swaps their fluoro for
   one of our colours.
+- Strangers are locals, farmers, tradies, truckers and travellers, and you can tell them apart by what they wear and
+  how they walk.
+- Strangers wear softer colours than players, so a friend never gets lost in a crowd.
+- People you've met keep their face, even after the update.
+- Farmers talk farming, tradies talk work, and truckers don't talk about the car. Each kind of stranger walks and
+  lingers their own way.
+- Cars and utes turn into your car parks, park nose first in a free space, and reverse out when they leave. One car
+  moves in the car parks at a time for now, and the morning card says how many drove on while one was. Leave a few tiles
+  of lane past the end of a row: a space hard against the end says "No way in" or "No way out".
+- People step aside for cars moving in the car parks, and parked cars have their lights off at night.
+- In build mode, R turns which way a door opens, and the tray says so.
+- The mouse wheel doesn't zoom the camera while you're over the build tray or the jobs list.
+- A fridge keeps made food one extra night: it goes off the second night instead of the first. Anywhere else it still
+  goes off the first night. Staff put the plates they're carrying back in the fridge at bedtime, and take yesterday's
+  first.
+- Before you have a crate, a stack in your bag that isn't full keeps taking more, so 18 wood no longer stops you
+  chopping a gum.
+- What doesn't fit in your bag goes on a pile at your feet, and floats up from it.
+- Walking while you swing a tool keeps the swing going, for you and for everyone watching. You walk slower while you
+  swing, and your legs side-step or back-step properly while you face the work.
 
 ## 0.4.2 (17 December 2026)
 
@@ -85,18 +105,12 @@ version, and the title screen says which one you've got.
   instead of turning on the spot.
 - Truckers and travellers stretch after the drive.
 - Strangers and staff step around each other and make way for you.
-- Strangers are locals, farmers, tradies, truckers and travellers, and you can tell them apart by what they wear and
-  how they walk.
-- Strangers wear softer colours than players, so a friend never gets lost in a crowd.
-- People you've met keep their face, even after the update.
 - Car parks: paint driveway like a path (Shift drags a line, Ctrl and Shift a rectangle) and put car spaces on it. The
   game paints the lines and arrows.
 - A space cars couldn't use stays grey and dashed. Point at it, or open Parking on the phone, to see why.
 - Driveway across the roadside is a way in; cars don't stop on it or 2 tiles either side. Placing it shows the roadside
   count. The old parking bay is gone from the menu; built ones still work.
-- Cars and utes turn into your car parks, park nose first in a free space, and reverse out when they leave. One car
-  moves in the car parks at a time for now, and the morning card says how many drove on while one was. Leave a few tiles
-  of lane past the end of a row: a space hard against the end says "No way in" or "No way out".
+- Cars don't use car parks yet. That's next.
 - The game remembers its window. It starts full screen if you left it full screen (F11), and otherwise at the size you left
   it, or maximised.
 - The camera turns in eighths: E and Q go from a corner view to looking straight at a side, then on to the next
