@@ -191,6 +191,14 @@ func sample(seed := -1, leave: Array = [], no_crossing := false) -> void:
 		put(one[0], one[1], one[2])
 
 
+# The sample with the lane carried on 4 tiles past each end of the rows of spaces, so every space can be used, as in
+# test_car_park_route.
+func roomy(seed := -1, leave: Array = []) -> void:
+	sample(seed, leave)
+	pave(Vector2i(6, 10), Vector2i(9, 15))
+	pave(Vector2i(36, 10), Vector2i(39, 15))
+
+
 func map() -> LaneMap:
 	return LaneMap.of(land.state)
 
@@ -421,13 +429,40 @@ func open_up() -> void:
 	land.request(SAM, "paint", {"id": sign, "sells": ["wood"]})
 
 
-func test_car_spaces_dont_count_yet(t):
+func test_spaces_dont_change_the_roadside_count(t):
 	sample()
 	var with := Parking.capacity(land.state)
 	for id: int in land.state.builds.keys():
 		if land.state.builds[id].what == "car_space":
 			land.change({"do": "build", "id": id, "build": null})
-	t.eq(with, Parking.capacity(land.state), "spaces don't change tonight's count until cars use them")
+	t.eq(with, Parking.capacity(land.state), "the roadside count is only the roadside")
+
+
+func test_tonight_counts_usable_spaces(t):
+	roomy()
+	t.eq(Parking.tonight(land.state), Parking.capacity(land.state) + 23, "every space in the roomy car park")
+	sample()
+	var lanes := map()
+	var refused := lanes.spaces.keys().filter(func(cell: Vector2i) -> bool: return CarParkRoute.why_not(lanes, cell) != "").size()
+	t.eq(refused, 4, "the sample's end spaces")
+	t.eq(Parking.tonight(land.state), Parking.capacity(land.state) + 23 - refused, "all but the ones cars can't use")
+	for id: int in land.state.builds.keys():
+		var build: Dictionary = land.state.builds[id]
+		if build.what == "driveway" and build.cell.y < 0:
+			land.change({"do": "build", "id": id, "build": null})
+	t.eq(Parking.tonight(land.state), Parking.capacity(land.state), "none with the crossing taken up")
+
+
+func test_the_phone_lists_spaces_cars_cant_use(t):
+	sample()
+	var lanes := map()
+	var ends: Array[Vector2i] = [Vector2i(10, 6), Vector2i(34, 6), Vector2i(10, 16), Vector2i(34, 16)]
+	var whys := ends.map(func(cell: Vector2i) -> String: return CarParkRoute.why_not(lanes, cell))
+	t.ok(whys.all(func(why: String) -> bool: return why in [LaneMap.NO_WAY_IN, CarParkRoute.NO_WAY_OUT]), "the end spaces say why: %s" % [whys])
+	t.eq(lanes.unused_words(), [], "step 1 had nothing against them")
+	t.eq(CarParkRoute.unused_words(lanes), LaneMap.words_for(whys), "the phone names their reasons")
+	roomy()
+	t.eq(CarParkRoute.unused_words(map()), [], "and nothing when every space works")
 
 
 func test_a_crossing_by_the_sign_costs_roadside(t):
@@ -635,6 +670,23 @@ func test_the_preview_is_the_map_with_the_ghost(t):
 	var with := LaneMap.preview(land.state, [ghost])
 	t.eq(with.usable_spaces(), now.usable_spaces() + 1, "one more space used")
 	t.eq(LaneMap.of(land.state).usable_spaces(), now.usable_spaces(), "the land's own map is as it was")
+
+
+func test_pointing_at_or_moving_an_end_space_says_why(t):
+	sample()
+	var why := CarParkRoute.why_not(map(), Vector2i(10, 16))
+	t.ok(why != "", "cars can't use the space hard against the lane's end")
+	var id := 0
+	for one: int in land.state.builds:
+		if land.state.builds[one].what == "car_space" and land.state.builds[one].cell == Vector2i(10, 16):
+			id = one
+	var was: Dictionary = Session.state
+	Session.state = land.state
+	t.eq(Hands.car_park_why(land.state.builds[id]), why, "pointing at it")
+	t.eq(Hands.car_park_why(space_at(Vector2i(12, 16))), "", "but not at one cars use")
+	Session.state = was
+	t.eq(SideMarks.words(land.state.builds[id], land.state, id), why, "moving it, as it stands")
+	t.eq(SideMarks.words(space_at(Vector2i(12, 16)), land.state, 0), "", "a ghost on a space cars use")
 
 
 # A lane arrow is painted as its outline, not a blob: the head and the stem, no more.

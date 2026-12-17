@@ -1160,7 +1160,7 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 		return NONSENSE
 	if [build, to].any(func(one): return Plot.far_from(_spots[name], Plot.area(one)) > BUILD_REACH + REACH_SLACK):
 		return TOO_FAR
-	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
+	if _is_in_use(build, id):
 		return Parking.PARKED_THERE
 	var why := why_not_move(state, id, to, spots_here())
 	if why != "":
@@ -1179,6 +1179,16 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 	traffic.has_moved(id)
 	change({"do": "placed", "by": name, "id": id})
 	return ""
+
+
+# Whether a vehicle's using it, so it can't be moved or taken up: a bay someone's parked in, a car space a car has, or
+# driveway under a car on its way into a space or out of one.
+func _is_in_use(build: Dictionary, id: int) -> bool:
+	if Parking.is_bay(build.what):
+		return traffic.is_parked_in(id)
+	if build.what == Parking.SPACE:
+		return traffic.is_space_in_use(id)
+	return build.what == Parking.DRIVEWAY and traffic.cells_in_use().has(Vector2i(build.cell))
 
 
 static func same_place(one: Dictionary, other: Dictionary) -> bool:
@@ -1221,7 +1231,7 @@ func _take_down(name: String, id: int) -> String:
 	var build: Dictionary = state.builds[id]
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
 		return TOO_FAR
-	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
+	if _is_in_use(build, id):
 		return Parking.PARKED_THERE
 	var lifted := Parking.why_not_lift(state, id)
 	if lifted != "":
@@ -1835,6 +1845,8 @@ func force_weather(what: String) -> void:
 
 
 func end_day() -> void:
+	# The cars in car spaces go with the rest of the traffic.
+	change({"do": "in_space", "space": 0, "car": {}})
 	traffic.clear()
 	staff.clear()
 	rescue.clear()

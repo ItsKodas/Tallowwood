@@ -757,6 +757,33 @@ func is_car_park_busy() -> bool:
 	return vehicles.any(func(one: Dictionary) -> bool: return one.has("lot") and one.doing != IN_SPACE)
 
 
+# {cell: true}, every tile under the body of a car on its way into a space or out of one, all along its way, so nobody
+# takes up driveway from under it. Its four corners and its middle: the body's 1.5 wide, so its middle alone would miss
+# driveway still under a wheel.
+func cells_in_use() -> Dictionary:
+	var out := {}
+	for one in vehicles:
+		if not one.has("lot") or one.doing == IN_SPACE:
+			continue
+		var half: float = LENGTHS[one.kind] / 2.0
+		var points: PackedVector2Array = one.route
+		var facings: PackedFloat32Array = one.facings
+		for i in points.size():
+			var at := points[i]
+			var forward := Vector2.from_angle(facings[i])
+			var side := forward.orthogonal()
+			out[Vector2i(at.floor())] = true
+			for a in [1.0, -1.0]:
+				for b in [1.0, -1.0]:
+					out[Vector2i((at + forward * half * a + side * HALF_WIDE * b).floor())] = true
+	return out
+
+
+# Whether a car has this car space: booked, turning in, parked in it or backing out, or in it as far as everyone's heard.
+func is_space_in_use(space: int) -> bool:
+	return _home().state.get("in_spaces", {}).has(space) or vehicles.any(func(one: Dictionary) -> bool: return one.get("lot", 0) == space)
+
+
 # A car in a car park that's on the road, or about to be: turning in and not off it yet, or backing out from where it
 # looks at the road on.
 static func _is_on_the_road(vehicle: Dictionary) -> bool:

@@ -736,3 +736,135 @@ func test_resting_and_hungry_visitors_use_spaces_too(t):
 	t.ok(Traffic.IN_SPACE in ate[1] and Traffic.BACKING_OUT in ate[1], "in a space: %s" % [ate[1]])
 	t.ok(ate[0], "and left")
 	t.eq(land.state.in_spaces, {}, "")
+
+
+# Keeping it straight: what can't be taken up while a car uses it, and the day's end.
+
+
+# The id of the driveway at this cell, or 0.
+func driveway_at(cell: Vector2i) -> int:
+	for id: int in land.state.builds:
+		var build: Dictionary = land.state.builds[id]
+		if build.what == "driveway" and Vector2i(build.cell) == cell:
+			return id
+	return 0
+
+
+# Sam, standing beside this cell, in reach of it.
+func reach_for(cell: Vector2i) -> void:
+	land.stand(SAM, Vector2(cell) + Vector2(0.5, 0.5))
+
+
+func test_a_space_in_use_cant_be_taken_up(t):
+	car_park_open()
+	var car := land.traffic.add(true, "car", ["wood"])
+	for i in int(20.0 / 0.05):
+		if car.has("lot"):
+			break
+		land.traffic.step(0.05)
+	t.ok(car.has("lot") and car.doing == Traffic.DRIVING, "booked, still on the road")
+	if not car.has("lot"):
+		return
+	var lot: int = car.lot
+	var cell := cell_of(lot)
+	reach_for(cell + Vector2i(0, -1) if land.state.builds[lot].turn == 0 else cell + Vector2i(0, 4))
+	var here := {"id": lot, "cell": cell, "turn": int(land.state.builds[lot].turn)}
+	t.eq(land.request(SAM, "take_down", {"id": lot}), Parking.PARKED_THERE, "booked")
+	t.ok(until(car, Traffic.IN_SPACE), "parked")
+	t.ok(land.state.in_spaces.has(lot), "")
+	t.eq(land.request(SAM, "take_down", {"id": lot}), Parking.PARKED_THERE, "parked in it")
+	t.eq(land.request(SAM, "move", here), Parking.PARKED_THERE, "nor moved")
+	# Only in_spaces says so: a car that's there on every PC, whatever the host's traffic.
+	car.erase("lot")
+	t.eq(land.request(SAM, "take_down", {"id": lot}), Parking.PARKED_THERE, "while everyone sees a car in it")
+	car.lot = lot
+	back_now(car)
+	var gone := until_gone(car, 60.0)
+	t.ok(gone[0], "it left")
+	t.eq(land.state.in_spaces, {}, "")
+	t.eq(land.request(SAM, "move", here), "", "it can be moved")
+	t.eq(land.request(SAM, "take_down", {"id": lot}), "", "and taken up")
+
+
+func test_driveway_under_a_moving_car_cant_be_taken_up(t):
+	car_park_open()
+	var car := land.traffic.add(true, "car", ["wood"])
+	t.ok(until(car, Traffic.TURNING_IN), "turning in")
+	var in_use: Dictionary = land.traffic.cells_in_use()
+	var route: PackedVector2Array = car.route
+	var facings: PackedFloat32Array = car.facings
+	var half: float = Traffic.LENGTHS[car.kind] / 2.0
+	var under := {}
+	var middles := {}
+	for i in route.size():
+		var forward := Vector2.from_angle(facings[i])
+		var side := forward.orthogonal()
+		middles[Vector2i(route[i].floor())] = true
+		under[Vector2i(route[i].floor())] = true
+		for a in [1.0, -1.0]:
+			for b in [1.0, -1.0]:
+				under[Vector2i((route[i] + forward * half * a + side * Traffic.HALF_WIDE * b).floor())] = true
+	var missed := under.keys().filter(func(cell: Vector2i) -> bool: return not in_use.has(cell))
+	t.eq(missed, [], "every cell under its body, all along its way")
+	t.ok(under.size() > middles.size() + 10, "more than its middle's: %d, %d" % [under.size(), middles.size()])
+	# A lane tile under a wheel but never under its middle.
+	var cell := Vector2i(-1, -1)
+	for one: Vector2i in under:
+		if one.y >= 0 and not middles.has(one) and map().lanes.has(one) and driveway_at(one) != 0:
+			cell = one
+			break
+	t.ok(cell != Vector2i(-1, -1), "a lane tile only its side goes over")
+	var lane := driveway_at(cell)
+	reach_for(cell)
+	t.eq(land.request(SAM, "take_down", {"id": lane}), Parking.PARKED_THERE, "under a wheel at %s" % cell)
+	t.eq(land.request(SAM, "move", {"id": lane, "cell": cell, "turn": 0}), Parking.PARKED_THERE, "nor moved")
+	var middle := driveway_at(Vector2i(route[route.size() / 2].floor()))
+	reach_for(Vector2i(route[route.size() / 2].floor()))
+	t.eq(land.request(SAM, "take_down", {"id": middle}), Parking.PARKED_THERE, "under its middle")
+	t.ok(until(car, Traffic.IN_SPACE), "parked")
+	t.eq(land.traffic.cells_in_use(), {}, "nobody's moving")
+	reach_for(cell)
+	t.eq(land.request(SAM, "take_down", {"id": lane}), "", "so it can come up")
+
+
+func test_a_cut_way_out_waits_then_gives_up(t):
+	car_park_open()
+	var car := parked_in_space()
+	t.eq(car.doing, Traffic.IN_SPACE, "parked")
+	var lot: int = car.lot
+	reach_for(Vector2i(22, 0))
+	var refused := []
+	for y in [-2, -1]:
+		for x in range(20, 26):
+			var why := land.request(SAM, "take_down", {"id": driveway_at(Vector2i(x, y))})
+			if why != "":
+				refused.append([Vector2i(x, y), why])
+	t.eq(refused, [], "nothing's moving, so the crossing comes up")
+	back_now(car)
+	drive(1.0)
+	t.eq(car.doing, Traffic.IN_SPACE, "it can't get out")
+	t.ok(car.has("wants_out"), "and waits")
+	t.ok(land.state.in_spaces.has(lot), "")
+	drive(Traffic.WAITS_TO_LEAVE + 1.0)
+	t.ok(not land.traffic.vehicles.has(car), "then it's gone")
+	t.eq(land.state.in_spaces, {}, "")
+
+
+func test_the_day_ends_with_the_spaces_empty(t):
+	car_park_open()
+	var car := parked_in_space()
+	t.eq(car.doing, Traffic.IN_SPACE, "parked")
+	land.take_changes()
+	land.end_day()
+	t.eq(land.state.in_spaces, {}, "the spaces are empty")
+	t.eq([land.traffic.vehicles.size(), land.traffic.shoppers.size()], [0, 0], "and so's everywhere else")
+	t.ok(land._changes.any(func(one): return one.do == "in_space" and one.space == 0 and one.car == {}), "everyone hears")
+
+
+func test_a_loaded_save_has_empty_spaces(t):
+	car_park_open()
+	var car := parked_in_space()
+	t.eq(car.doing, Traffic.IN_SPACE, "parked")
+	var save: Dictionary = bytes_to_var(var_to_bytes(land.saved()))
+	t.ok(not save.state.in_spaces.is_empty(), "the save has the car in it")
+	t.eq(Homestead.new(save.state, save.today).state.in_spaces, {}, "but nobody's in a space next time")
