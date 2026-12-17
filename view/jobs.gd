@@ -1,0 +1,506 @@
+class_name Jobs
+extends RefCounted
+
+# The list of jobs my character works through in build mode, in the order it'll do them. Only my own PC has it. Each job is
+# kept by where it is, and whether it's done is read from the land, never from what the host answered.
+# A job is {kind, place, why, in_budget, serial}. why is "" unless it's waiting, and in_budget is whether it's still done once
+# I've stepped out of build mode. serial is new for every job, so an answer from the host finds the job it was for.
+
+# Build a planned floor, wall, door or window. place: {at}.
+const PIECE := "piece"
+# Start a planned build. place: the build's place, as place_of gives it.
+const WANT := "want"
+# Finish something half built.
+const FINISH := "finish"
+# Take a build down.
+const TAKE_DOWN := "take_down"
+# Take a floor, wall, door or window down. place: {at, what}.
+const TAKE_PIECE := "take_piece"
+# Clear soil, or what's growing in it. place: {cell, what}, with what growing there when it was asked.
+const CLEAR_SOIL := "clear_soil"
+# Clear a friend's plans, which takes being close by. place: {rect, who}, rect in half tiles as Edges names them.
+const UNPLAN := "unplan"
+# Carry a build somewhere out of reach: picked up, walked over and set down. place: the build's place, as place_of gives it,
+# with to, where it's going, the same way.
+const MOVE := "move"
+
+# How far inside the host's reach my character stands, so a step to one side never puts it out of reach.
+const STAND_IN := 0.5
+
+# Waiting reasons of my own, and the words on the job sheet.
+const CANT_GET_THERE := "Can't get there"
+const FAR_STORAGE := "%s in storage too far away: carry some"
+const WALKING := "walking"
+const BUILDING := "building"
+const CARRYING := "carrying"
+const STOPPED := "Stopped while you were away"
+const COUNTDOWN := "Stopping in %d s: move the mouse"
+# Bigger batches than this go along the rows, back and forth, rather than nearest first, which would take too long.
+const MOST_NEAREST := 64
+
+# What's in the way on the land, which may change when anything's built, taken down or moved.
+const _LAND_REASONS := [Homestead.CLEAR_IT, Homestead.NOT_CLEAR, Homestead.SOMEONE_THERE, Carpentry.FLOOR_FIRST,
+	Carpentry.WALLS_FIRST, Farming.GROWING, Carpentry.NO_FIRES, Carpentry.ON_A_FLOOR, Carpentry.MOVE_IT_FIRST,
+	Homestead.TOO_FAR, Homestead.BEHIND_WALL]
+const _SHORT := {
+	Homestead.CLEAR_IT: "clear the land", Homestead.NOT_CLEAR: "something in the way", Homestead.SOMEONE_THERE: "someone there",
+	Carpentry.FLOOR_FIRST: "floor first", Carpentry.WALLS_FIRST: "walls first", Farming.GROWING: "crop growing",
+	Carpentry.NO_FIRES: "campfire there", Carpentry.ON_A_FLOOR: "floor there", Carpentry.MOVE_IT_FIRST: "move what's on it",
+	CANT_GET_THERE: "can't get there", Homestead.TOO_FAR: "can't reach", Homestead.BEHIND_WALL: "can't reach",
+}
+
+const _BUILD_FIELDS := ["what", "cell", "turn", "at", "angle", "on", "ledge"]
+const _TAKE_DOWNS := [TAKE_DOWN, TAKE_PIECE, CLEAR_SOIL]
+const _PIECES := [PIECE, TAKE_PIECE]
+
+var list: Array[Dictionary] = []
+# {key: true} for what's on the list, so nothing goes on twice.
+var _keys := {}
+var _serial := 0
+
+
+# Where a build or a planned build is, as a job keeps it.
+static func place_of(build: Dictionary) -> Dictionary:
+	var out := {}
+	for field in _BUILD_FIELDS:
+		if build.has(field):
+			out[field] = build[field]
+	return out
+
+
+static func key_of(job: Dictionary) -> String:
+	return "%s %s" % [job.kind, var_to_str(job.place)]
+
+
+# Adds the jobs that aren't on the list already, and says how many. A batch is one drag, or one click: it's put in order
+# once, here, and never shuffled after. Anything to take down that's in the way of a job already on the list goes just
+# before it. The rest go on the end: what's in the way first, then every floor, then everything else, and each of those
+# nearest first, from the last job on the list, or from where I'm standing.
+func add_batch(state: Dictionary, kind_places: Array, from: Vector2) -> int:
+	var new: Array[Dictionary] = []
+	for one: Dictionary in kind_places:
+		var job := {"kind": one.kind, "place": one.place, "why": "", "in_budget": true, "serial": _next_serial()}
+		var key := key_of(job)
+		if _keys.has(key):
+			continue
+		_keys[key] = true
+		new.append(job)
+	var groups: Array[Array] = [[], [], []]
+	for job in new:
+		if job.kind in _TAKE_DOWNS:
+			var before := _first_clash(job, list)
+			if before >= 0:
+				list.insert(before, job)
+			elif _first_clash(job, new) >= 0:
+				groups[0].append(job)
+			else:
+				groups[2].append(job)
+		elif job.kind == PIECE and _is_floor(state, job):
+			groups[1].append(job)
+		else:
+			groups[2].append(job)
+	var spot := from if list.is_empty() else middle(state, list.back())
+	for group in groups:
+		for job in _in_order(state, group, spot):
+			list.append(job)
+			spot = middle(state, job)
+	return new.size()
+
+
+# Nearest first from spot. A big batch, like a whole floor dragged at once, goes along its rows instead, back and forth,
+# starting at the end nearest spot.
+static func _in_order(state: Dictionary, group: Array, spot: Vector2) -> Array:
+	var middles := group.map(func(job): return middle(state, job))
+	var left := range(group.size())
+	var out := []
+	if group.size() > MOST_NEAREST:
+		var rows := {}
+		for i in left:
+			rows.get_or_add(floori(middles[i].y), []).append(i)
+		var ys := rows.keys()
+		ys.sort()
+		if absf(ys.back() - spot.y) < absf(ys.front() - spot.y):
+			ys.reverse()
+		var is_right := true
+		for y in ys:
+			var row: Array = rows[y]
+			row.sort_custom(func(a, b): return middles[a].x < middles[b].x if is_right else middles[a].x > middles[b].x)
+			for i in row:
+				out.append(group[i])
+			is_right = not is_right
+		return out
+	while not left.is_empty():
+		var best := 0
+		for k in left.size():
+			if spot.distance_squared_to(middles[left[k]]) < spot.distance_squared_to(middles[left[best]]):
+				best = k
+		var i: int = left.pop_at(best)
+		out.append(group[i])
+		spot = middles[i]
+	return out
+
+
+# The first job I'd do now, or -1. One that's waiting is skipped, and so is one that isn't in the budget once I've stepped
+# out of build mode, and a piece someone else's character is already heading for, unless it's the one I'm on (doing is its
+# serial) and my name comes before theirs: when two set off for one piece, one keeps it and the other moves on, so they
+# neither swap back and forth nor stay paired on every piece. Two can always help on one build.
+func next(state: Dictionary, me: String, out_of_build: bool, doing := -1) -> int:
+	var taken := {}
+	var heading: Dictionary = state.get("heading", {})
+	for name in heading:
+		# Someone asleep or out cold isn't going anywhere, whatever they were heading for.
+		var person: Dictionary = state.people.get(name, {})
+		if person.is_empty() or person.get("asleep", false) or Rescue.is_out(person):
+			continue
+		if name != me and heading[name].has("at"):
+			taken.get_or_add(heading[name].at, []).append(name)
+	for i in list.size():
+		var job := list[i]
+		if job.why != "" or out_of_build and not job.in_budget:
+			continue
+		if job.kind in _PIECES and taken.has(job.place.at) and (job.serial != doing or taken[job.place.at].any(func(name): return name < me)):
+			continue
+		return i
+	return -1
+
+
+func _next_serial() -> int:
+	_serial += 1
+	return _serial
+
+
+func drop(index: int) -> void:
+	_keys.erase(key_of(list[index]))
+	list.remove_at(index)
+
+
+func clear() -> void:
+	list.clear()
+	_keys.clear()
+
+
+# Drops what's done. A planned build someone has started stays where it is on the list, as something to finish.
+func prune(state: Dictionary) -> void:
+	var kept: Array[Dictionary] = []
+	for job in list:
+		if job.kind == WANT and is_done(state, job) and _build_at(state, job.place) != 0:
+			var finish := {"kind": FINISH, "place": job.place, "why": "", "in_budget": job.in_budget, "serial": _next_serial()}
+			if not is_done(state, finish):
+				job = finish
+		if is_done(state, job):
+			continue
+		kept.append(job)
+	list = kept
+	_keys.clear()
+	for job in list:
+		_keys[key_of(job)] = true
+
+
+static func is_done(state: Dictionary, job: Dictionary) -> bool:
+	var place: Dictionary = job.place
+	match job.kind:
+		PIECE:
+			return not state.plans.has(place.at)
+		WANT:
+			return _wanted_at(state, place) == 0
+		FINISH:
+			var id := _build_at(state, place)
+			return id == 0 or state.builds[id].get("left", 0) <= 0
+		TAKE_DOWN:
+			return _build_at(state, place) == 0
+		TAKE_PIECE:
+			return Carpentry.piece_at(state, place.at).get("what", "") != place.what
+		CLEAR_SOIL:
+			return not state.soil.has(place.cell) or state.soil[place.cell].get("what", "") != place.what
+		UNPLAN:
+			return _friends_plans_in(state, place).is_empty() and _friends_wants_in(state, place).is_empty()
+		# There, or gone: nothing to move.
+		MOVE:
+			return _build_at(state, place.to) != 0 or _build_at(state, place) == 0
+	return true
+
+
+# The planned build's id for a WANT, the build's for anything else that's a build, or 0.
+static func id_of(state: Dictionary, job: Dictionary) -> int:
+	match job.kind:
+		WANT:
+			return _wanted_at(state, job.place)
+		FINISH, TAKE_DOWN, MOVE:
+			return _build_at(state, job.place)
+	return 0
+
+
+# Where a MOVE job's going next: where it's set down once it's carried, and where it is before.
+static func target_of(state: Dictionary, job: Dictionary) -> Dictionary:
+	var id := _build_at(state, job.place)
+	return job.place.to if id != 0 and Homestead.carried_by(state, id) != "" else job.place
+
+
+# What it costs to do: only building something new costs anything.
+static func cost_of(state: Dictionary, job: Dictionary) -> Dictionary:
+	match job.kind:
+		PIECE:
+			return Things.PIECES[state.plans[job.place.at].what].cost if state.plans.has(job.place.at) else {}
+		WANT:
+			return Things.BUILDS[job.place.what].cost
+	return {}
+
+
+# Why it can't be done from what I have, before anyone walks anywhere or asks the host: "Needs ..." or "".
+static func local_why(state: Dictionary, me: String, job: Dictionary) -> String:
+	var cost := cost_of(state, job)
+	if cost.is_empty():
+		return ""
+	var at := middle(state, job)
+	return Carpentry.still_needs(cost, func(item): return Homestead.has_of(state, me, at, item))
+
+
+# What the job sheet says for why it's waiting. When there'd be enough but it's in storage too far from the job, that's
+# what it says, so it's plain what to do.
+static func reason(state: Dictionary, me: String, job: Dictionary, host_why: String) -> String:
+	if not host_why.begins_with("Needs "):
+		return host_why
+	var cost := cost_of(state, job)
+	var at := middle(state, job)
+	for item in cost:
+		if Homestead.has_of(state, me, at, item) >= cost[item]:
+			continue
+		var anywhere: int = Carry.count(state.people[me], item)
+		for id in state.builds:
+			if state.builds[id].has("slots"):
+				anywhere += Bag.count(state.builds[id].slots, item)
+		if anywhere >= cost[item]:
+			return FAR_STORAGE % Things.ITEMS[item].name
+		break
+	return host_why
+
+
+# The few words the job sheet has room for. Pointing at the line shows the whole reason.
+static func short_words(why: String) -> String:
+	if _SHORT.has(why):
+		return _SHORT[why]
+	if why.begins_with("Needs ") and why.ends_with("."):
+		return "short " + why.trim_prefix("Needs ").trim_suffix(".").replace(" more ", " ")
+	for item in Things.ITEMS:
+		if why == FAR_STORAGE % Things.ITEMS[item].name:
+			return "%s too far away" % Things.ITEMS[item].name.to_lower()
+	return "can't do it"
+
+
+static func _is_goods(why: String) -> bool:
+	return why.begins_with("Needs ") or why.ends_with(" in storage too far away: carry some")
+
+
+# Lets waiting jobs try again, but only while I'm in build mode. "goods": what's in my pockets changed (near is null) or
+# what's in the storage build near is; only jobs that storage is for wake. "land": something was built, taken down or
+# moved, which may have cleared the way. "timer": every so often for what's in the way, but never "Can't get there", so a
+# parked truck can't send my character back and forth for ever.
+func wake(state: Dictionary, kind: String, near: Variant, in_build: bool) -> void:
+	if not in_build:
+		return
+	for job in list:
+		if job.why == "":
+			continue
+		match kind:
+			"goods":
+				if _is_goods(job.why) and (near == null or near in Homestead.storage_for(state, middle(state, job))):
+					job.why = ""
+			"land":
+				if job.why in _LAND_REASONS or job.why == CANT_GET_THERE:
+					job.why = ""
+			"timer":
+				if job.why in _LAND_REASONS:
+					job.why = ""
+
+
+# Back in build mode, everything tries again, since anything could have changed while I was away.
+func wake_all() -> void:
+	for job in list:
+		job.why = ""
+
+
+# As I step out of build mode: down the list in order, each job counted against what I have and the storage near it right
+# now. The jobs that fit are in, and nothing more is spent, even if a friend fills the storage. Jobs that cost nothing are
+# always in.
+func set_budget(state: Dictionary, me: String) -> void:
+	var spent := {}
+	var has := {}
+	for job in list:
+		var cost := cost_of(state, job)
+		var at := middle(state, job)
+		var key := Vector2i(at.floor())
+		var fits := true
+		for item in cost:
+			var known: Dictionary = has.get_or_add(key, {})
+			if not known.has(item):
+				known[item] = Homestead.has_of(state, me, at, item)
+			if known[item] - spent.get(item, 0) < cost[item]:
+				fits = false
+		job.in_budget = fits
+		if fits:
+			for item in cost:
+				spent[item] = spent.get(item, 0) + cost[item]
+
+
+func clear_budget() -> void:
+	for job in list:
+		job.in_budget = true
+
+
+# The middle of where the job is, on the land.
+static func middle(_state: Dictionary, job: Dictionary) -> Vector2:
+	var place: Dictionary = job.place
+	match job.kind:
+		PIECE, TAKE_PIECE:
+			return Edges.middle(place.at)
+		CLEAR_SOIL:
+			return Vector2(place.cell) + Vector2.ONE * 0.5
+		UNPLAN:
+			return (Vector2(place.rect.position) + Vector2(place.rect.size) * 0.5) / 2.0
+		MOVE:
+			return Plot.middle_of(target_of(_state, job))
+	return Plot.middle_of(place)
+
+
+# {cell: true} for where my character can stand to do this: the cells it can walk on whose middles are close enough, and,
+# for a build, with nothing but air between. Never on a floor being laid or a build's own tiles, nor where a wall is going
+# up. Never somewhere a wall going up would shut it in. Goals are always the middles of tiles, and a wall's strip never
+# reaches a tile's middle, so nobody stands where a wall is going up.
+# near is where my character is: clearing a friend's plans looks for somewhere to stand by the nearest of them still there, so
+# a long line or a wide area is cleared a stretch at a time.
+static func goals(state: Dictionary, job: Dictionary, blocked: Obstacles, near := Vector2.INF) -> Dictionary:
+	if job.kind == MOVE:
+		job = {"kind": MOVE, "place": target_of(state, job)}
+	var place: Dictionary = job.place
+	var reach := (Homestead.BUILD_REACH if job.kind in _TAKE_DOWNS or job.kind in [UNPLAN, MOVE] else Homestead.REACH) - STAND_IN
+	var at: Vector2i = Carpentry.first_for(state, place.at) if job.kind == PIECE and state.plans.has(place.at) else place.get("at", Vector2i.ZERO)
+	var own := {}
+	if job.kind in [WANT, FINISH, TAKE_DOWN, MOVE]:
+		for cell in Plot.cells_of(place):
+			own[cell] = true
+	elif job.kind == PIECE and Edges.is_cell(at):
+		own[Edges.cell_of(at)] = true
+	var targets: Array = []
+	if job.kind == UNPLAN:
+		targets = _friends_plans_in(state, place) + _friends_wants_in(state, place).map(func(id): return Plot.area(state.wanted[id]))
+	var shut := {}
+	if job.kind == PIECE and Edges.is_edge(place.at) and state.plans.has(place.at) and Things.PIECES[state.plans[place.at].what].stops:
+		shut = _shut_in_by(place.at, blocked)
+	var middle := middle(state, job)
+	if job.kind == UNPLAN and not targets.is_empty():
+		var nearest: Variant = targets[0]
+		if near != Vector2.INF:
+			for one in targets:
+				if (Plot.far_from(near, one) if one is Rect2i else Pieces.far_from(near, one)) < (Plot.far_from(near, nearest) if nearest is Rect2i else Pieces.far_from(near, nearest)):
+					nearest = one
+		middle = Vector2(nearest.get_center()) if nearest is Rect2i else Edges.middle(nearest)
+	var out := {}
+	var most := ceili(reach) + 2
+	var from := Vector2i(middle.floor())
+	for x in range(from.x - most, from.x + most + 1):
+		for y in range(from.y - most, from.y + most + 1):
+			var cell := Vector2i(x, y)
+			if own.has(cell) or shut.has(cell) or not Plot.can_walk_on(cell) or blocked.cells.has(cell) or blocked.grown.has(cell) or blocked.covered.has(cell):
+				continue
+			var spot := Vector2(cell) + Vector2.ONE * 0.5
+			if _can_reach(state, job, at, targets, spot, reach, blocked):
+				out[cell] = true
+	return out
+
+
+static func _can_reach(_state: Dictionary, job: Dictionary, at: Vector2i, targets: Array, spot: Vector2, reach: float, blocked: Obstacles) -> bool:
+	var place: Dictionary = job.place
+	match job.kind:
+		PIECE, TAKE_PIECE:
+			return Pieces.far_from(spot, at) <= reach
+		CLEAR_SOIL:
+			var rect := Rect2i(place.cell, Vector2i.ONE)
+			return Plot.far_from(spot, rect) <= reach and Homestead.is_clear_to(spot, rect, blocked)
+		# Pieces are where they are on the edges, and planned builds are the tiles they cover.
+		UNPLAN:
+			return targets.any(func(one): return (Plot.far_from(spot, one) if one is Rect2i else Pieces.far_from(spot, one)) <= reach)
+	return Plot.far_from(spot, Plot.area(place)) <= reach and Homestead.is_clear_to_build(spot, place, blocked)
+
+
+# The tiles a wall going up here would shut off from everywhere else, so nobody stands there to build it: {cell: true}, or
+# nothing if it shuts nobody in. It searches out from both sides of the wall at once and stops when they meet, so a wall
+# that closes nothing off costs only a few steps, and one that closes a room costs about the room.
+static func _shut_in_by(at: Vector2i, blocked: Obstacles) -> Dictionary:
+	var with := Obstacles.new()
+	with.cells = blocked.cells
+	with.grown = blocked.grown
+	with.shut = blocked.shut
+	with.edges = blocked.edges.duplicate()
+	with.edges[at] = true
+	var sides := Edges.sides(at)
+	var seen: Array[Dictionary] = [{sides[0]: true}, {sides[1]: true}]
+	var waiting: Array[Array] = [[sides[0]], [sides[1]]]
+	while not waiting[0].is_empty() and not waiting[1].is_empty():
+		for side in 2:
+			var cell: Vector2i = waiting[side].pop_front()
+			for step in Plot.SIDES + Plot.CORNERS:
+				var to: Vector2i = cell + step
+				if seen[side].has(to) or not Plot.can_walk_on(to) or not with.is_open_any(cell, to):
+					continue
+				if seen[1 - side].has(to):
+					return {}
+				seen[side][to] = true
+				waiting[side].append(to)
+	# The side that ran out of places is shut in, unless it's the side with the road, when the other is.
+	var small := 0 if waiting[0].is_empty() else 1
+	if seen[small].keys().any(func(cell): return cell.y < 0):
+		return seen[1 - small]
+	return seen[small]
+
+
+# My friend's plans in an UNPLAN job's rectangle.
+static func _friends_plans_in(state: Dictionary, place: Dictionary) -> Array:
+	return state.plans.keys().filter(func(at): return place.rect.has_point(at) and state.plans[at].by == place.who)
+
+
+static func _friends_wants_in(state: Dictionary, place: Dictionary) -> Array:
+	return state.wanted.keys().filter(func(id):
+		return state.wanted[id].by == place.who and place.rect.has_point(Edges.of_cell(Plot.area(state.wanted[id]).position)))
+
+
+static func _wanted_at(state: Dictionary, place: Dictionary) -> int:
+	for id in state.wanted:
+		if _is_at(state.wanted[id], place):
+			return id
+	return 0
+
+
+static func _build_at(state: Dictionary, place: Dictionary) -> int:
+	for id in state.builds:
+		if _is_at(state.builds[id], place):
+			return id
+	return 0
+
+
+static func _is_at(build: Dictionary, place: Dictionary) -> bool:
+	return build.get("what") == place.what and Homestead.same_place(build, place)
+
+
+static func _is_floor(state: Dictionary, job: Dictionary) -> bool:
+	return Edges.is_cell(job.place.at) and (not state.plans.has(job.place.at) or Things.PIECES[state.plans[job.place.at].what].is_floor)
+
+
+# The cells a job covers, for whether taking something down is in the way of it.
+static func _cells_of(job: Dictionary) -> Array:
+	match job.kind:
+		PIECE, TAKE_PIECE:
+			return [Edges.cell_of(job.place.at)] if Edges.is_cell(job.place.at) else Array(Edges.sides(job.place.at))
+		CLEAR_SOIL:
+			return [job.place.cell]
+		UNPLAN:
+			return []
+	return Array(Plot.cells_of(job.place))
+
+
+# The first job in these that this take-down is in the way of, or -1.
+static func _first_clash(take: Dictionary, jobs: Array) -> int:
+	var cells := _cells_of(take)
+	for i in jobs.size():
+		if jobs[i].kind in [PIECE, WANT] and _cells_of(jobs[i]).any(func(cell): return cell in cells):
+			return i
+	return -1

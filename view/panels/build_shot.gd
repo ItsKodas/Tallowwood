@@ -34,7 +34,8 @@ func _init(what: String) -> void:
 		box = box.merge(heap.mesh.get_aabb())
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.basis = Iso.camera_basis(0)
+	# Always as it stands in the playing view, even if it's first drawn while looking down from above.
+	camera.basis = Iso.camera_basis_at(0, Iso.SLOPE, 0.0)
 	# As big as fits, whatever its shape.
 	var seen := Transform3D(camera.basis.inverse(), Vector3.ZERO) * box
 	camera.size = maxf(seen.size.y, seen.size.x * CELLS.y / CELLS.x) * 1.12

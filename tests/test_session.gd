@@ -651,3 +651,29 @@ func test_everyone_shares_a_party_for_discord(t):
 	t.eq(alone.party(), "", "nobody can join a game that isn't open")
 	t.eq(alone.open_up(), OK)
 	t.eq(alone.party().length(), 16)
+
+
+# An answer comes back with the tag it was asked with, even when the host dropped some requests for coming too fast, so
+# answers never get out of step with what asked.
+func test_answers_carry_their_tag(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	var got := []
+	jo.answered.connect(func(_action, _why): got.append(jo.answer_tag))
+	var sams := []
+	sam.answered.connect(func(_action, _why): sams.append(sam.answer_tag))
+	run(1.1)
+	jo.ask("nothing", {}, "a")
+	for i in 40:
+		jo.ask("nothing", {}, "x%d" % i)
+	run(1.1)
+	jo.ask("nothing", {}, "z")
+	run(0.5)
+	t.eq(got.front(), "a", "the first")
+	t.eq(got.back(), "z", "the last, after some were dropped")
+	t.ok(got.size() < 42, "some were dropped: %d answers" % got.size())
+	jo.ask("nothing")
+	run(0.5)
+	t.eq(got.back(), "", "no tag, an empty one")
+	sam.ask("nothing", {}, "h")
+	t.eq(sams, ["h"], "on the host too")

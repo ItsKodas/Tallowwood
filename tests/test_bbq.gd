@@ -275,6 +275,8 @@ func test_a_waiter_and_it_goes(t):
 # Something built across the way there: they go and sit instead, and don't keep the barbecue.
 func test_the_way_there_is_blocked(t):
 	rest_stop()
+	# A second after the way's blocked, so not still stretching at the door.
+	land.traffic.lively = false
 	resting()
 	t.ok(until(func(): return visitor().get("doing", "") == "to_grill" and visitor().way.size() > 1 and Vector2i(visitor().at.floor()) != visitor().way[0], 30.0), "on the way")
 	var one := visitor()

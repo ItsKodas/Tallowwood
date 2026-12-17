@@ -36,6 +36,8 @@ const MOST_CHANGES_AT_ONCE := 100
 # 2 has buildings in it. Both open here, but a game from before buildings must never open a 2.
 # 3 has the bigger land, which an older game would read as all in the wrong place.
 const SAVE_FORMAT := 3
+# The longest tag the host sends back with an answer.
+const MOST_TAG := 48
 const OPENS := [1, 2, 3]
 # Everything anyone can be seen holding.
 static var _IN_HAND: Array = Things.ITEMS.keys() + [Things.HAMMER]
@@ -62,6 +64,8 @@ const WRONG_SECONDS := 60.0
 # From one house and still at the door. Any more are turned away, so one person can't easily take every connection.
 const MOST_AT_DOOR := 4
 
+# The tag the answer being heard was asked with, or "". See ask.
+var answer_tag := ""
 # My name here, or "" until I'm in.
 var me := ""
 # What everyone shares. See Homestead.state. On the host's PC it's the real one.
@@ -266,14 +270,17 @@ func leave() -> void:
 		list.clear()
 
 
-# False if it couldn't be asked at all, so no answer will come.
-func ask(action: String, args := {}) -> bool:
+# False if it couldn't be asked at all, so no answer will come. The tag comes back with the answer, in answer_tag, so
+# whatever asked knows the answer is its own even when the host has dropped some for coming too fast.
+func ask(action: String, args := {}, tag := "") -> bool:
 	if not is_in():
 		return false
 	if is_host():
-		answered.emit(action, world.request(me, action, args))
-	elif Messages.fits("request", {"action": action, "args": args}):
-		_link.send([Link.HOST], "request", {"action": action, "args": args})
+		var why := world.request(me, action, args)
+		answer_tag = tag
+		answered.emit(action, why)
+	elif Messages.fits("request", {"action": action, "args": args, "tag": tag}):
+		_link.send([Link.HOST], "request", {"action": action, "args": args, "tag": tag})
 	else:
 		return false
 	return true
@@ -728,7 +735,8 @@ func _hear_player(peer: int, kind: String, body: Dictionary) -> void:
 		return
 	match kind:
 		"request":
-			_link.send([peer], "answer", {"action": body.action, "why": world.request(player, body.action, body.args)})
+			var tag: String = body.tag.left(MOST_TAG) if body.get("tag") is String else ""
+			_link.send([peer], "answer", {"action": body.action, "why": world.request(player, body.action, body.args), "tag": tag})
 		"place":
 			if not body.position.is_finite() or not is_finite(body.facing):
 				return
@@ -765,6 +773,7 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 					Homestead.apply(state, change)
 					changed.emit(change)
 		"answer":
+			answer_tag = body.tag if body.get("tag") is String else ""
 			answered.emit(body.action, body.why)
 		"places":
 			if is_in():

@@ -296,7 +296,7 @@ func test_not_onto_the_spare_slots(t):
 	t.eq(main.drag.target_at(me.pack_row.global_rect_of(7).get_center()).get("slot"), 7, "")
 	main.drag.settle()
 	main.empty()
-	t.eq([main.drag.state, main._drop_asks, main.drag.targets.size()], ["", 0, 1], "leaving clears it all")
+	t.eq([main.drag.state, main._drop_asks, main.drag.targets.size()], ["", 0, 2], "leaving clears it all: the hotbar and Off hand are left")
 	await _end(tree, main, started[2])
 
 

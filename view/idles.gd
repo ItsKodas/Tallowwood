@@ -13,6 +13,11 @@ const ALL := {
 	"hips": {"seconds": 5.5, "hands": [""]},
 	"scratch": {"seconds": 2.4, "hands": ["", "seat"]},
 	"stretch": {"seconds": 2.8, "hands": ["", "seat"]},
+	# Only after a long drive.
+	"stretch_back": {"seconds": 2.8, "hands": [""]},
+	# A hand over the eyes against a low sun, and a wave at a passing truck. Only when there's a reason.
+	"shade": {"seconds": 2.0, "hands": [""]},
+	"wave": {"seconds": 1.6, "hands": [""]},
 	"yawn": {"seconds": 2.6, "hands": ["", "tool", "seat"]},
 	"wipe": {"seconds": 1.7, "hands": ["", "tool"]},
 }
@@ -20,6 +25,7 @@ const ALL := {
 const WIDE := Vector3(1.0, -0.1, -0.4)
 const DOWN := Vector3(0.45, -1.0, 0.1)
 const UP := Vector3(1.0, 0.5, 0.0)
+const BACK := Vector3(0.9, -0.3, -0.2)
 
 
 static func suits(idle: String, hands: String) -> bool:
@@ -31,13 +37,13 @@ static func face(idle: String, through: float) -> String:
 	match idle:
 		"look":
 			return "right" if through < 0.12 else "left" if through > 0.42 and through < 0.56 else ""
-		"stretch":
+		"stretch", "stretch_back":
 			return "yawn" if through > 0.15 and through < 0.7 else "smile" if through >= 0.7 else ""
 		"yawn":
 			return "yawn" if through > 0.12 and through < 0.8 else ""
 		"scratch":
 			return "think"
-		"hips":
+		"hips", "wave":
 			return "smile" if through > 0.35 and through < 0.75 else ""
 	return ""
 
@@ -80,6 +86,25 @@ static func pose(out: Dictionary, idle: String, through: float, time: float, is_
 				out.sway = sin(through * 9.0) * 0.02
 			elif is_on:
 				out.twist += 0.2
+		"shade":
+			if is_on:
+				out.at = Vector3(-0.06, 1.22, 0.17) + low
+				out.elbows = [UP, out.elbows[1]]
+				out.nod -= 0.06
+		"wave":
+			if is_on:
+				out.at = Vector3(-0.27 + sin(time * 11.0) * 0.06, 1.3, 0.06) + low
+				out.elbows = [UP, out.elbows[1]]
+				out.tilt = -0.06
+		"stretch_back":
+			# Hands to the small of the back, and a lean back that eases off.
+			if is_on:
+				var back := sin(smoothstep(0.0, 0.86, through) * PI)
+				out.at = Vector3(-0.12, 0.56, -0.13) + low
+				out.left = Vector3(0.12, 0.56, -0.13) + low
+				out.elbows = [BACK, BACK]
+				out.lean -= 0.15 * back
+				out.nod -= 0.1 * back
 		"yawn":
 			if is_on:
 				out.left = Vector3(0.05, 0.93, 0.21) + low

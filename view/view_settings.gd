@@ -65,6 +65,29 @@ static func save_window(size: Vector2i, screen: int, maximized: bool, full_scree
 	file.save(path)
 
 
+# Build mode's Plan/Build switch, Build to start with, and whether it was last looking straight down.
+static func load_build_side(path := SETTINGS_FILE) -> bool:
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return true
+	return file.get_value(PART, "build_side", true) != false
+
+
+static func save_build_side(is_build: bool, path := SETTINGS_FILE) -> void:
+	_keep("build_side", is_build, path)
+
+
+static func load_build_top_down(path := SETTINGS_FILE) -> bool:
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return false
+	return file.get_value(PART, "build_top_down", false) == true
+
+
+static func save_build_top_down(top_down: bool, path := SETTINGS_FILE) -> void:
+	_keep("build_top_down", top_down, path)
+
+
 # Keeps the rest of what's there.
 static func _keep(key: String, value: Variant, path: String) -> void:
 	var file := ConfigFile.new()

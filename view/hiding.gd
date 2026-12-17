@@ -19,6 +19,8 @@ const HIDDEN_UNTIL := 3
 # Something at least this high, standing in front of all of someone but their head, hides them too: the top of a head
 # poking over tall shelves is no help finding yourself. A counter or a table never does, so serving stays plain.
 const TALL := 1.5
+# How high up a spot that's thinned over counts from: about a plan's, or a pointer's, worth.
+const OVER_HIGH := 0.4
 
 # Each is called with a place on the map, and gives [[mesh, where it stands], ...] for what could cover someone there. A doorframe
 # has true as well, because it only ever covers a face, and that's enough.
@@ -27,6 +29,8 @@ var _sources: Array[Callable] = []
 var _people := {}
 var _turn := 0
 var _wait := 0.0
+# Spots the trees thin over as if someone were hidden there, after anyone who really is: from above, my jobs and the pointer.
+var _over := []
 
 
 func _init(sources: Array[Callable]) -> void:
@@ -63,7 +67,14 @@ func step(seconds: float, people: Dictionary) -> void:
 		one.share = move_toward(one.share, 1.0 if one.is_hidden else 0.0, seconds / CLEARS_IN)
 		if one.share > 0.0:
 			hidden.append(Vector4(one.middle.x, one.middle.y, one.middle.z, one.share))
+	for spot in _over:
+		hidden.append(Vector4(spot.x, OVER_HIGH, spot.y, 1.0))
 	Blocks.go_thin(hidden)
+
+
+# Spots on the ground for the trees to thin over too, or [] for none.
+func thin_over(spots: Array) -> void:
+	_over = spots
 
 
 # The spots on someone to look for. If they're lying down, high is how far up that is, and they lie across the screen.

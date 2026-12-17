@@ -17,6 +17,8 @@ const HANGS_OUT := 0.02
 const HANGS := 0.975
 # What's carried, in front of them, with a hand under each side.
 const IN_HAND := Vector3(0.0, 0.66, 0.26)
+# Where the left hand holds a flashlight.
+const HOLDS_OUT := Vector3(0.17, 0.6, 0.24)
 const UNDER := Vector3(0.19, -0.12, 0.02)
 const LYING_LOW := 0.13
 # From their feet to their middle.
@@ -71,9 +73,18 @@ var _legs: Array[Limb] = []
 var _boots: Array[MeshInstance3D] = []
 var _held := MeshInstance3D.new()
 var _tool := MeshInstance3D.new()
+# The flashlight in the left hand.
+var _off := MeshInstance3D.new()
+var _off_item := ""
 var _face := MeshInstance3D.new()
 var _sweat := MeshInstance3D.new()
 var _look := {}
+# The look's part of their face's name.
+var _face_key := ""
+# How many times they've been posed, for the tests.
+var posed := 0
+# The face last shown, so it's only looked up when it changes.
+var _face_shown := ""
 var _shoulders := Vector2.ZERO
 var _arm_long := 0.0
 var _hips := 0.0
@@ -106,8 +117,12 @@ var _sits := -1.0
 var _reaching := 0.0
 var _time := randf() * 10.0
 var manner := Manner.new()
+# How they walk. Strangers each have their own.
+var walk_style: WalkStyle = WalkStyle.PLAIN
 # Where a friend is who's near enough to look at, or null.
 var friend: Variant = null
+# Something they've glanced at, or null.
+var _glance: Variant = null
 # Whether a plate they sit down with is theirs to eat, as it is for a visitor. One of us only carries plates for others.
 var eats := false
 # As in Moves, with where each hand and foot is, and how much the left hand is on the tool.
@@ -120,7 +135,7 @@ func _init() -> void:
 	add_child(_body)
 	_body.add_child(_chest)
 	_chest.position.y = PersonLook.HIP
-	for part in [_torso, _neck, _tool, _held]:
+	for part in [_torso, _neck, _tool, _held, _off]:
 		_chest.add_child(part)
 	_neck.add_child(_head)
 	for part in [_face, _sweat]:
@@ -138,6 +153,8 @@ func _init() -> void:
 
 func wear(look: Dictionary) -> void:
 	_look = look
+	_face_key = FarFace.key_of(look)
+	_face_shown = ""
 	var parts := PersonLook.body(look)
 	_torso.mesh = parts.chest
 	_head.mesh = parts.head
@@ -191,13 +208,13 @@ func _walk(moved: float, turned: float, is_walking: bool, seconds: float) -> voi
 	# The right foot's the first to go.
 	if is_walking and _walking == 0.0:
 		_speed = maxf(now * 0.5, Gait.STROLLS)
-		_phase = Gait.down_for(_speed)
+		_phase = Gait.down_for(walk_style.looked(_speed))
 	_push = now - _speed
 	_speed = lerpf(_speed, now, soon)
 	_bank = lerpf(_bank, clampf(-turned / seconds * now * BANKS, -BANKS_MOST, BANKS_MOST), soon)
 	_walking = move_toward(_walking, 1.0 if is_walking else 0.0, seconds * GETS_GOING)
 	var was := floori(_phase * 2.0)
-	_phase += moved / Gait.long(_speed) if is_walking else 0.0
+	_phase += moved / Gait.long(walk_style.looked(_speed), walk_style.stride) if is_walking else 0.0
 	_landed += floori(_phase * 2.0) - was
 	_phase = fposmod(_phase, 1.0)
 
@@ -246,16 +263,41 @@ func reach_for() -> void:
 	_reaching = REACHES_FOR
 
 
-# What's in their hands, from Things.ITEMS, or "".
-func carry(item: String, count := 1) -> void:
+# What's in their hands, from Things.ITEMS, or "". Plates they carry go in both hands in front, and hide any goods; a tool
+# stays in the right hand.
+func carry(item: String, count := 1, plates := []) -> void:
+	if not plates.is_empty() and not _is_tool(item):
+		item = ""
 	var is_new := item != _holding
 	_holding = item
-	_held.mesh = PersonLook.handful(item, count) if item != "" and not _is_tool(item) else null
+	if not plates.is_empty():
+		_held.mesh = PersonLook.handful(plates[0], plates.size())
+	else:
+		_held.mesh = PersonLook.handful(item, count) if item != "" and not _is_tool(item) else null
 	_show_tool()
 	# It comes up from beside them instead of out of nowhere.
 	if is_new and item != "" and not _pose.is_empty():
 		_pose.at = Vector3(-0.3, 0.42, -0.08)
 		_pose.lift = -0.22
+
+
+# The Off hand: {item, lit} or {} for nothing.
+func hold_off(off: Dictionary) -> void:
+	var item: String = off.get("item", "")
+	var key := "%s %s" % [item, off.get("lit", false)]
+	if key == _off_item:
+		return
+	_off_item = key
+	_off.mesh = PersonLook.flashlight(off.lit) if item == "flashlight" else null
+
+
+func off_hand_item() -> String:
+	return "" if _off.mesh == null else _off_item.get_slice(" ", 0)
+
+
+# Which way they face on the land, as an angle.
+func aim() -> float:
+	return PI / 2.0 - _body.rotation.y
 
 
 # On their back this high off the ground, or up again for less than 0.
@@ -282,6 +324,17 @@ func sit(high: float) -> void:
 # The spots on them that Hiding looks for.
 func spots() -> Array:
 	return Hiding.spots_on(Vector2(position.x, position.z), _lies)
+
+
+# Out of sight, they're only moved, not posed. Seen again, they walk on from there.
+func move_unseen(spot: Vector2) -> void:
+	position = Vector3(spot.x, 0.0, spot.y)
+	visible = false
+
+
+# A look at something, walking or standing, or back to where they're going with null.
+func glance(spot: Variant) -> void:
+	_glance = spot
 
 
 # How many steps they've taken.
@@ -383,6 +436,8 @@ func _wanted_pose() -> Dictionary:
 		out.lean -= 0.06
 	if _still_for > 0.0:
 		_stand_about(out, breath)
+	if _glance != null and _lies < 0.0 and manner.idle == "":
+		out.look += _towards(_glance)
 	if _reaching > 0.0:
 		var down := sin(_reaching / REACHES_FOR * PI)
 		out.lean += 0.5 * down
@@ -450,6 +505,12 @@ func _stand_about(out: Dictionary, breath: float) -> void:
 			out.look += clampf(off, -LOOKS_ROUND, LOOKS_ROUND)
 
 
+# How far round the head goes to look at a spot, no further than it can.
+func _towards(spot: Vector2) -> float:
+	var off := angle_difference(_body.rotation.y, PI / 2.0 - (spot - Vector2(position.x, position.z)).angle())
+	return clampf(off, -LOOKS_ROUND, LOOKS_ROUND)
+
+
 # The walk goes on top of the pose, because that's only got to bit by bit and steps are too quick for it.
 func _with_steps(pose: Dictionary) -> Dictionary:
 	var out := pose.duplicate()
@@ -467,27 +528,30 @@ func _with_steps(pose: Dictionary) -> Dictionary:
 
 
 func _add_steps(out: Dictionary, much: float) -> void:
-	var body := Gait.body(_phase, _speed)
+	# Their feet land by how fast they really go, and everything else looks as their own walk does.
+	var looked := walk_style.looked(_speed)
+	var body := Gait.body(_phase, looked)
 	var is_carrying: bool = _held.mesh != null and _work == ""
 	for i in 2:
-		var sole := Gait.foot(_phase + 0.5 * i, _speed)
+		var sole := Gait.foot(_phase + 0.5 * i, looked, walk_style.stride)
 		var was: Dictionary = out.soles[i]
-		var x := lerpf(Gait.APART.x, Gait.APART.y, Gait.pace(_speed)) * (-1.0 if i == 0 else 1.0)
+		var x := lerpf(Gait.APART.x, Gait.APART.y, Gait.pace(looked)) * (-1.0 if i == 0 else 1.0)
 		out.soles[i] = {"x": lerpf(was.x, x, much), "z": lerpf(was.z, sole.z, much), "y": lerpf(was.y, sole.y, much), "toes": sole.toes * much}
-	out.hips += Vector3(body.left, body.up, 0.0) * much
+	out.hips += Vector3(body.left, body.up * walk_style.bounce, 0.0) * much
 	out.roll += (body.roll + _bank) * much
 	if _work != "":
 		return
-	out.lean += (body.lean + clampf(_push * LEANS_INTO, -LEANS_MOST, LEANS_MOST)) * much * (0.4 if is_carrying else 1.0)
+	out.lean += (body.lean + walk_style.lean + clampf(_push * LEANS_INTO, -LEANS_MOST, LEANS_MOST)) * much * (0.4 if is_carrying else 1.0)
 	out.twist += body.twist * much * (0.3 if is_carrying else 1.0)
 	if is_carrying:
 		return
 	if _in_use() != "scythe":
-		out.at += Gait.hand(body.arm, _speed) * much * (WITH_TOOL if _in_use() != "" else 1.0)
-	out.left += Gait.hand(-body.arm, _speed) * Vector3(-1.0, 1.0, 1.0) * much
+		out.at += Gait.hand(body.arm * walk_style.swing, looked) * much * (WITH_TOOL if _in_use() != "" else 1.0)
+	out.left += Gait.hand(-body.arm * walk_style.swing, looked) * Vector3(-1.0, 1.0, 1.0) * much
 
 
 func _show_pose() -> void:
+	posed += 1
 	var pose := _with_steps(_pose)
 	var up := smoothstep(0.0, 1.0, _lying)
 	var facing := _body.rotation.y
@@ -495,7 +559,10 @@ func _show_pose() -> void:
 	# Their feet stay towards where they faced, with their middle where they stand.
 	_body.position = (Vector3(0.0, maxf(_lies, 0.0) + LYING_LOW, 0.0) + Vector3(sin(facing), 0.0, cos(facing)) * HALF) * up
 	if not _look.is_empty():
-		_face.mesh = FarFace.of(_look, PersonLook.HEAD, manner.face(), manner.is_blinking())
+		var face := manner.face() + (" shut" if manner.is_blinking() else "")
+		if face != _face_shown:
+			_face_shown = face
+			_face.mesh = FarFace.of(_look, PersonLook.HEAD, manner.face(), manner.is_blinking(), _face_key)
 		var drop := manner.drop() if _lies < 0.0 else -1
 		_sweat.mesh = FarFace.drop(PersonLook.HEAD, drop) if drop >= 0 else null
 	_tool.visible = _lying == 0.0 and _sits < 0.0 and not _is_making()
@@ -511,12 +578,18 @@ func _show_pose() -> void:
 	var edge: Vector3 = (pose.edge - along * pose.edge.dot(along)).normalized()
 	var right: Vector3 = pose.at + low
 	var left: Vector3 = pose.left + low
+	# A flashlight's held out in front, unless the arms are full.
+	if _off.mesh != null and _held.mesh == null:
+		left = left.lerp(HOLDS_OUT + low, 1.0 - pose.grip)
 	# grip is how much both hands are on it.
 	var butt: Vector3 = right - along * lerpf(pose.slide, Moves.BUTT, pose.grip) * size
 	_tool.transform = Transform3D(Basis(along.cross(edge), along, edge).scaled(Vector3.ONE * size), butt)
 	left = left.lerp(right, pose.grip)
 	right = butt + along * pose.slide * size
 	_held.position = LAP if _sits >= 0.0 else IN_HAND + low + Vector3.UP * minf(pose.lift, 0.0)
+	# Held out in the left hand, pointing the way they face.
+	_off.position = left + Vector3(0.0, -0.03, 0.04)
+	_off.visible = _lying == 0.0 and _sits < 0.0
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		_arms[i].reach(Vector3(side * _shoulders.x, _shoulders.y, 0.0), [right, left][i], pose.elbows[i] * Vector3(side, 1.0, 1.0))

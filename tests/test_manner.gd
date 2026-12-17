@@ -60,3 +60,14 @@ func test_idles_suit_what_they_hold(t):
 		for part in 20:
 			var face := Idles.face(idle, part / 20.0)
 			t.ok(face == "" or FarFace.FACES.has(face), face)
+
+
+# After a long drive, hands to the small of the back and a lean back.
+func test_back_stretch_pose(t):
+	var out := Moves.resting("").merged({"look": 0.0, "nod": 0.0, "tilt": 0.0, "sway": 0.0, "lean": 0.0, "at": Vector3(-0.2, 0.3, 0.0), "left": Vector3(0.2, 0.3, 0.0), "elbows": [Vector3.ZERO, Vector3.ZERO], "twist": 0.0}, true)
+	Idles.pose(out, "stretch_back", 0.5, 0.0, false)
+	t.ok(out.at.z < 0.0 and out.left.z < 0.0, "both hands behind: %s %s" % [out.at, out.left])
+	t.ok(out.at.x < 0.0 and out.left.x > 0.0, "either side")
+	t.ok(out.lean <= -0.1, "leaning back: %s" % out.lean)
+	for i in 200:
+		t.ok(Manner.new()._pick("") != "stretch_back", "never picked by itself")
