@@ -60,6 +60,10 @@ version, and the title screen says which one you've got.
   only that friend's plans go, not yours.
 - Falling asleep or being knocked over puts down what you're carrying, so friends can move it.
 - Leaving a game shuts build mode.
+- Drivers and visitors each walk their own way, at their own pace, and look about as they go. They curve round corners
+  instead of turning on the spot.
+- Truckers and travellers stretch after the drive.
+- Strangers and staff step around each other and make way for you.
 - Car parks: paint driveway like a path (Shift drags a line, Ctrl and Shift a rectangle) and put car spaces on it. The
   game paints the lines and arrows.
 - A space cars couldn't use stays grey and dashed. Point at it, or open Parking on the phone, to see why.

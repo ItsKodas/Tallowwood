@@ -319,6 +319,8 @@ func _process(delta: float) -> void:
 		_builds.carried = _carried_spots()
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot, _sky.dark())
 		_strings.step(delta, _sky.lamps(), _sky.dark())
+		_highway.players = folks.spots()
+		_highway.near = folks.spot
 		_highway.step(delta, _sky.lamps())
 		_houses.open_all = build_mode.is_on
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())

@@ -43,8 +43,9 @@ static func pace(speed: float) -> float:
 	return clampf(inverse_lerp(STROLLS, JOGS, speed), 0.0, 1.0)
 
 
-static func long(speed: float) -> float:
-	return _of(LONG, pace(speed))
+# stride is how much longer than most theirs are.
+static func long(speed: float, stride := 1.0) -> float:
+	return _of(LONG, pace(speed)) * stride
 
 
 static func down_for(speed: float) -> float:
@@ -56,10 +57,10 @@ static func _of(ends: Vector2, part: float) -> float:
 
 
 # One foot's sole, this far on from when it landed: {z, y, toes}. toes is how far up they point.
-static func foot(phase: float, speed: float) -> Dictionary:
+static func foot(phase: float, speed: float, stride := 1.0) -> Dictionary:
 	var part := pace(speed)
 	var down := down_for(speed)
-	var half := long(speed) * down / 2.0
+	var half := long(speed, stride) * down / 2.0
 	var ahead := _of(AHEAD, part)
 	var lands := _of(LANDS_AT, part)
 	var leaves := _of(LEAVES_AT, part)

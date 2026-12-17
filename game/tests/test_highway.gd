@@ -110,3 +110,151 @@ func test_hubs_differ(t):
 		hubs[look._turning[0].mesh] = true
 		look.free()
 	t.ok(hubs.size() >= VehicleLook.HUBS.size(), "every kind of hub turns up: %d" % hubs.size())
+
+
+# A crate of wood and a sign for it, with a semi on its way in for some. Gives the semi.
+func _semi_for_wood() -> Dictionary:
+	start()
+	clear_land()
+	land.traffic._until_next = [1e9, 1e9]
+	var crate := build(SAM, "crate", Vector2i(24, 3))
+	land.set_build(crate, {"slots": [{"item": "wood", "count": 20}, null, null, null]})
+	var sign := build(SAM, "sign", Vector2i(20, 1))
+	land.request(SAM, "paint", {"id": sign, "sells": ["wood"]})
+	return land.traffic.add(true, "semi", ["wood"])
+
+
+# Truckers stretch as they get out, and everyone watching sees it.
+func test_stretch_is_the_same_on_every_pc(t):
+	var semi := _semi_for_wood()
+	var was := Session.state
+	Session.state = land.state
+	var mine := Highway.new()
+	var yours := Highway.new()
+	var out_for := -1.0
+	var seen := [false, false]
+	for frame in 60 * 90:
+		land.traffic.step(FRAME)
+		if frame % 6 == 0:
+			mine.hear(land.traffic.packed())
+			yours.hear(land.traffic.packed())
+		mine.step(FRAME, 0.0)
+		yours.step(FRAME, 0.0)
+		if not land.traffic.shoppers.is_empty():
+			out_for = maxf(out_for, 0.0) + FRAME
+		if out_for > 1.0 or not mine._shoppers.has(semi.id):
+			if out_for > 1.0:
+				break
+			continue
+		for i in 2:
+			seen[i] = seen[i] or [mine, yours][i]._shoppers[semi.id].person.manner.idle == Moving.stretch_pose(semi.id)
+	Session.state = was
+	mine.free()
+	yours.free()
+	t.eq(seen, [true, true], "both saw the stretch")
+
+
+# A friend who joins as the trucker walks off doesn't see them stretch where they are.
+func test_a_joiner_sees_no_late_stretch(t):
+	var semi := _semi_for_wood()
+	var was := Session.state
+	Session.state = land.state
+	for i in 60 * 90:
+		land.traffic.step(FRAME)
+		var shopper := land.traffic.shopper(semi.id)
+		if not shopper.is_empty() and shopper.at.distance_to(Traffic._door_of(semi)) > 1.0:
+			break
+	var joiner := Highway.new()
+	var stretched := false
+	for frame in 60 * 4:
+		land.traffic.step(FRAME)
+		if frame % 6 == 0:
+			joiner.hear(land.traffic.packed())
+		joiner.step(FRAME, 0.0)
+		if joiner._shoppers.has(semi.id):
+			var manner: Manner = joiner._shoppers[semi.id].person.manner
+			stretched = stretched or manner.idle in ["stretch", "stretch_back"] or manner._next in ["stretch", "stretch_back"]
+	Session.state = was
+	joiner.free()
+	t.ok(not stretched, "no stretch halfway along")
+
+
+# Staff come to work, not off a long drive.
+func test_staff_never_stretch(t):
+	start()
+	var id := 1
+	while not Moving.stretches(id, "car"):
+		id += 1
+	var was := Session.state
+	Session.state = land.state
+	land.state.staff = {"Kim": {"look": id, "job": "counter"}}
+	var highway := Highway.new()
+	var door := Traffic._door_of({"spot": 20.0, "kind": "car"})
+	highway.hear({"vehicles": PackedFloat32Array([id, 0, 20.0, Plot.LAYBY, 0.0, -1, Traffic.PARKED, 20.0, 0.0]), "people": PackedFloat32Array([id, door.x, door.y, 0.0, -1, -1.0])})
+	var manner: Manner = highway._shoppers[id].person.manner
+	t.eq(manner._next, "", "no stretch")
+	Session.state = was
+	highway.free()
+
+
+# Someone the camera can't see isn't posed, but still goes where the news says, and walks on from there when seen again.
+func test_people_out_of_sight_are_not_posed(t):
+	start()
+	var highway := Highway.new()
+	highway.sees = func(at: Vector2, _reach := 0.0) -> bool: return at.x < 25.0 or at.x > 30.0
+	var x := 20.0
+	var posed_hidden := 0
+	var last_steps := 0
+	var jump := 0
+	for frame in 60 * 6:
+		x += 2.1 * FRAME
+		if frame % 6 == 0:
+			highway.hear({"vehicles": PackedFloat32Array(), "people": PackedFloat32Array([5, x, 4.5, 0.0, -1, -1.0])})
+		var person: Person = highway._shoppers[5].person
+		var posed := person.posed
+		highway.step(FRAME, 0.0)
+		if not person.visible:
+			posed_hidden += person.posed - posed
+			t.ok(absf(person.position.x - highway._shoppers[5].walk.step(highway._time, 0.0).position.x) < 0.01, "follows the news")
+		jump = maxi(jump, person.steps() - last_steps)
+		last_steps = person.steps()
+	highway.free()
+	t.eq(posed_hidden, 0, "not posed out of sight")
+	t.ok(jump <= 1, "no jump in steps: %d" % jump)
+	t.ok(last_steps > 10, "walked on: %d" % last_steps)
+
+
+func test_face_name_is_worked_out_once(t):
+	start()
+	var highway := Highway.new()
+	var before := FarFace.keys_made
+	var x := 20.0
+	for frame in 60:
+		x += 2.1 * FRAME
+		if frame % 6 == 0:
+			highway.hear({"vehicles": PackedFloat32Array(), "people": PackedFloat32Array([6, x, 4.5, 0.0, -1, -1.0])})
+		highway.step(FRAME, 0.0)
+	highway.free()
+	t.eq(FarFace.keys_made - before, 1, "once, as they came")
+
+
+# Far from where we are, strangers are posed every other frame, and walk on just the same.
+func test_far_people_are_posed_every_other_frame(t):
+	start()
+	var highway := Highway.new()
+	highway.near = Vector2(0.0, 4.5)
+	var posed := []
+	var steps := []
+	for x in [5.0, 30.0]:
+		var id := 40 + int(x)
+		for frame in 120:
+			x += 2.1 * FRAME
+			if frame % 6 == 0:
+				highway.hear({"vehicles": PackedFloat32Array(), "people": PackedFloat32Array([id, x, 4.5, 0.0, -1, -1.0])})
+			highway.step(FRAME, 0.0)
+		posed.append(highway._shoppers[id].person.posed)
+		steps.append(highway._shoppers[id].person.steps())
+	highway.free()
+	t.eq(posed[0], 120, "near, every frame")
+	t.ok(posed[1] >= 58 and posed[1] <= 62, "far, every other: %d" % posed[1])
+	t.ok(absi(steps[0] - steps[1]) <= 1, "the same steps: %s" % [steps])

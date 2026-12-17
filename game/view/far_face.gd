@@ -89,10 +89,23 @@ const TONGUE := Color("e07a78")
 
 
 # is_shut is for a blink, with the rest of the face as it was.
-static func of(look: Dictionary, by: Vector3, face := "plain", is_shut := false) -> Mesh:
+# How many times a look's been turned into its part of a face's name, so the tests can see it's not every frame.
+static var keys_made := 0
+
+
+# The part of a face's name that comes from their look. Worked out once, when they put it on.
+static func key_of(look: Dictionary) -> String:
+	keys_made += 1
+	return str(FIELDS.map(func(field): return look[field]))
+
+
+# key is key_of(look), if it's to hand.
+static func of(look: Dictionary, by: Vector3, face := "plain", is_shut := false, key := "") -> Mesh:
 	var how: Dictionary = FACES[face]
 	var eyes: String = "shut" if is_shut else how.eyes
-	return Blocks.keep("far face %s %s %s %s" % [how.brows, eyes, how.mouth, FIELDS.map(func(field): return look[field])], _make.bind(look, by, how, eyes))
+	if key == "":
+		key = key_of(look)
+	return Blocks.keep("far face %s %s %s %s" % [how.brows, eyes, how.mouth, key], _make.bind(look, by, how, eyes))
 
 
 # One drop on the side of their head, this far down out of DROPS.
