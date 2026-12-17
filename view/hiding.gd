@@ -118,13 +118,13 @@ static func could_cover(here: Vector2, there: Vector2, aside := ASIDE) -> bool:
 # Every cell where something could cover someone there.
 static func cells_before(there: Vector2) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	var far := REACH * sqrt(0.5) + ASIDE
-	# From a little behind them to as far as anything reaches, on the camera's side.
-	var nearer := Iso.nearer()
-	var xs := [there.x - ASIDE, there.x + far] if nearer.x > 0 else [there.x - far, there.x + ASIDE]
-	var ys := [there.y - ASIDE, there.y + far] if nearer.y > 0 else [there.y - far, there.y + ASIDE]
-	for x in range(floori(xs[0]), ceili(xs[1])):
-		for y in range(floori(ys[0]), ceili(ys[1])):
+	# From a little behind them to as far as anything reaches, on the camera's side, whichever way that is.
+	var box := Rect2(there, Vector2.ZERO)
+	for ahead in [-ASIDE, REACH]:
+		for aside in [-ASIDE, ASIDE]:
+			box = box.expand(there - Iso.up() * ahead + Iso.right() * aside)
+	for x in range(floori(box.position.x), ceili(box.end.x)):
+		for y in range(floori(box.position.y), ceili(box.end.y)):
 			if could_cover(Vector2(x + 0.5, y + 0.5), there):
 				out.append(Vector2i(x, y))
 	return out
