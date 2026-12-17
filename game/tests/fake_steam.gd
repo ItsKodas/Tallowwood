@@ -25,3 +25,20 @@ func getSteamID() -> int:
 
 func run_callbacks() -> void:
 	pass
+
+
+func setRichPresence(key: String, value: String) -> bool:
+	calls.append(["setRichPresence", key, value])
+	return true
+
+
+func getFriendRelationship(steam_id: int) -> int:
+	return relations.get(steam_id, 0)
+
+
+func activateGameOverlayInviteDialogConnectString(connect: String) -> void:
+	calls.append(["activateGameOverlayInviteDialogConnectString", connect])
+
+
+func calls_to(name: String) -> Array:
+	return calls.filter(func(call): return call[0] == name)
