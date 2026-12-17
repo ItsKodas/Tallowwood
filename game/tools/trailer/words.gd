@@ -17,9 +17,8 @@ const BAND_HIGH := 0.17
 const BAND_DARK := Color(Main.DARK, 0.62)
 # The end card: the wordmark is about this share of the screen's width, in whole screen pixels for each of its own.
 const MARK_WIDTH := 0.55
-# The middle of the end card, the wordmark and the line under it, as a share of the screen's height: high, over the dark bush
-# behind the room, so the scene held under it still shows.
-const CARD_AT := 0.21
+# The middle of the end card, the wordmark and the line under it, as a share of the screen's height: the middle of the screen.
+const CARD_AT := 0.5
 # The end card's last line is bigger than the shot lines: capitals 63 pixels high at 1080p, in whole dots of 9.
 const LAST_SIZE := 60
 # The card's soft dark band is this many times as high as the card, so its darkest middle covers the card's words.
