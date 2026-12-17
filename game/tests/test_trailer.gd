@@ -211,7 +211,9 @@ func test_four_mates(t):
 	for person in people.values():
 		colors[person.look.color] = true
 	t.eq(colors.size(), people.size(), "every colour different")
-	await _frames(3)
+	# As the runner does before a shot's first frame.
+	stage.settle()
+	await _frames(1)
 	for name in Stage.MATES:
 		t.ok(stage.main.folks.person_of(name) != null and stage.main.folks.person_of(name).visible, "%s is drawn" % name)
 	_close(stage)

@@ -118,6 +118,14 @@ func settle() -> void:
 	if main == null:
 		return
 	Session.step(0.0)
+	# The game makes a friend's body one shape a frame, so they'd pop in over the shot's first frames. Before the first
+	# frame, everyone's are made at once, and they're dressed.
+	var people: Dictionary = Session.state.get("people", {})
+	for player: String in people:
+		var look: Dictionary = people[player].look
+		while not PersonLook.is_ready(look):
+			PersonLook.make_one(look)
+		main.folks.change(player)
 	# The mates' places, now that the game knows they're here.
 	for name in _poses:
 		Session.player_moved.emit(name, _poses[name])
