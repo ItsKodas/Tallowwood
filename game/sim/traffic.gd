@@ -112,6 +112,8 @@ const IN_CAR_PARK := 3.0
 const BACKS := 1.2
 # How much further a space may be to walk from than the best place on the roadside, and still be taken first.
 const FURTHER_OK := 6.0
+# Seconds a car waits in its space for a way out before it quietly leaves the land.
+const WAITS_TO_LEAVE := 30.0
 # Who may park in a car space: cars and utes, but not staff, anyone after work, or the delivery truck.
 const USES_SPACES := ["car", "ute"]
 const _USABLE_SPACES := "usable_spaces"
@@ -163,7 +165,7 @@ func step(seconds: float) -> void:
 			add(side == 0)
 	for vehicle in vehicles:
 		_drive(vehicle, seconds)
-	vehicles = vehicles.filter(func(one): return one.x > -BEYOND - 1.0 and one.x < Plot.SIZE.x + BEYOND + 1.0)
+	vehicles = vehicles.filter(func(one): return one.x > -BEYOND - 1.0 and one.x < Plot.SIZE.x + BEYOND + 1.0 and not one.has("gone"))
 	for shopper in shoppers:
 		_shop(shopper, seconds)
 	shoppers = shoppers.filter(func(one): return one.doing != "gone")
@@ -680,6 +682,8 @@ func _drive(vehicle: Dictionary, seconds: float) -> void:
 			_follow(vehicle, seconds)
 			return
 		IN_SPACE:
+			if vehicle.has("wants_out") and not _start_out(vehicle):
+				_wait_to_leave(vehicle, seconds)
 			return
 	vehicle.x += vehicle.way * vehicle.speed * seconds
 	vehicle.y = across(vehicle.kind, vehicle.way, vehicle.doing, vehicle.spot, vehicle.x, vehicle.bay != 0)
@@ -766,12 +770,17 @@ static func _is_on_the_road(vehicle: Dictionary) -> bool:
 
 # Anyone else who's waiting to pull out lets the first one go. Cars in a car park are only traffic on the road.
 func _can_pull_out(vehicle: Dictionary) -> bool:
+	return _road_clear_at(vehicle, vehicle.x)
+
+
+# Whether it can come out onto the near lane at x, as for pulling out: nobody coming close behind it, or just in front.
+func _road_clear_at(vehicle: Dictionary, x: float) -> bool:
 	var share := PUSHES_IN if vehicle.kind == "ambulance" else 1.0
 	return vehicles.all(func(other):
 		if is_in_car_park(other) and not _is_on_the_road(other):
 			return true
 		var halves: float = (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0
-		return other.id == vehicle.id or other.way == 1 or _is_waiting(other) or other.x < vehicle.x - LOOKS_AHEAD * share - halves or other.x > vehicle.x + LOOKS_BACK * share + halves)
+		return other.id == vehicle.id or other.way == 1 or _is_waiting(other) or other.x < x - LOOKS_AHEAD * share - halves or other.x > x + LOOKS_BACK * share + halves)
 
 
 # Where the driver gets out and comes back to. A car in a space has its own, in the lane behind it.
@@ -943,8 +952,14 @@ func _follow(vehicle: Dictionary, seconds: float) -> void:
 		most = minf(most, sqrt(2.0 * BRAKES * maxf(along[last] - at, 0.0)))
 	else:
 		var holds: float = along[vehicle.holds]
-		if at < along[vehicle.backs]:
-			most = BACKS
+		var cusp: float = along[vehicle.backs]
+		# It looks a tile before it would have to stop, since it needs most of that to stop in, and then, if it had to
+		# stop, every step until there's a gap. Where it comes out is joins, not where it's level with now.
+		if not vehicle.get("goes", false) and at >= holds - 1.0 and _road_clear_at(vehicle, vehicle.joins):
+			vehicle.goes = true
+		if at < cusp:
+			# Backing, and slowing to a stop where it changes to forwards.
+			most = minf(BACKS, sqrt(2.0 * BRAKES * (cusp - at)))
 		elif at >= holds and vehicle.get("goes", false):
 			most = minf(vehicle.cruise, _room_ahead(vehicle))
 		if not vehicle.get("goes", false):
@@ -952,8 +967,12 @@ func _follow(vehicle: Dictionary, seconds: float) -> void:
 	vehicle.speed = move_toward(vehicle.speed, most, (PICKS_UP if most > vehicle.speed else BRAKES * 2.0) * seconds)
 	vehicle.at = minf(at + vehicle.speed * seconds, along[last])
 	_put_on_route(vehicle)
-	if vehicle.doing == TURNING_IN and vehicle.at >= along[last]:
+	if vehicle.at < along[last]:
+		return
+	if vehicle.doing == TURNING_IN:
 		_park(vehicle)
+	else:
+		_rejoin(vehicle)
 
 
 # Where it is and which way it's facing, from how far along its route it's got.
@@ -978,6 +997,57 @@ func _park(vehicle: Dictionary) -> void:
 	vehicle.merge({"doing": IN_SPACE, "speed": 0.0, "x": points[-1].x, "y": points[-1].y, "facing": facings[-1]}, true)
 	_home().change({"do": "in_space", "space": vehicle.lot, "car": {"id": vehicle.id, "kind": vehicle.kind}})
 	_send_in(vehicle)
+
+
+# The driver's back in, and they're off: out from the roadside, or backing out of their space. Only one car moves in the
+# car parks at once, so one in a space may have to wait its turn.
+func _leave(vehicle: Dictionary) -> void:
+	vehicle.passes = true
+	if vehicle.doing == IN_SPACE:
+		if not _start_out(vehicle):
+			vehicle.wants_out = true
+	elif not is_in_car_park(vehicle):
+		vehicle.doing = LEAVING
+
+
+# Backs out of its space, if nobody else is moving in the car parks and there's a way out. Everyone hears the space is
+# empty. Whether it went.
+func _start_out(vehicle: Dictionary) -> bool:
+	if is_car_park_busy():
+		return false
+	var out := _way_out(vehicle)
+	if out.is_empty():
+		return false
+	vehicle.merge({"doing": BACKING_OUT, "speed": 0.0, "at": 0.0, "route": out.points, "facings": out.facings, "along": out.along, "backs": out.backs, "holds": out.holds, "joins": out.joins}, true)
+	for key in ["wants_out", "waited", "goes"]:
+		vehicle.erase(key)
+	_home().change({"do": "in_space", "space": vehicle.lot, "car": {}})
+	return true
+
+
+# Its way out of its space, or {} with its space or the way out gone.
+func _way_out(vehicle: Dictionary) -> Dictionary:
+	var build: Dictionary = _home().state.builds.get(vehicle.lot, {})
+	if build.get("what", "") != Parking.SPACE:
+		return {}
+	return CarParkRoute.way_out(LaneMap.of(_home().state), Vector2i(build.cell), vehicle.kind)
+
+
+# Waiting in its space to leave. With no way out it gives up after a while, and drives off unseen.
+func _wait_to_leave(vehicle: Dictionary, seconds: float) -> void:
+	if not _way_out(vehicle).is_empty():
+		return
+	vehicle.waited = vehicle.get("waited", 0.0) + seconds
+	if vehicle.waited >= WAITS_TO_LEAVE:
+		_home().change({"do": "in_space", "space": vehicle.lot, "car": {}})
+		vehicle.gone = true
+
+
+# Out of the car park and onto the near lane, at the speed it's doing, a car on the road again.
+func _rejoin(vehicle: Dictionary) -> void:
+	vehicle.merge({"doing": DRIVING, "y": Plot.NEAR_LANE, "way": -1, "bay": 0, "passes": true}, true)
+	for key in ["lot", "route", "facings", "along", "at", "backs", "holds", "goes", "joins", "facing", "door"]:
+		vehicle.erase(key)
 
 
 # What someone who wants these came for: the storage nearest the sign that has the first of them, or else the sign.
@@ -1063,10 +1133,7 @@ func _send_in(vehicle: Dictionary) -> void:
 	# Someone we rang who came only to sit stays in the car if there's no seat they can get to now.
 	if shopper.rung and vehicle.wants.is_empty() and not vehicle.has("applying") and not _find_seat(shopper):
 		_home().today.stopped -= 1
-		vehicle.passes = true
-		# A car in a space stays in it for now: backing out comes later.
-		if not is_in_car_park(vehicle):
-			vehicle.doing = LEAVING
+		_leave(vehicle)
 		_drove_by(vehicle)
 		return
 	shoppers.append(shopper)
@@ -1153,11 +1220,8 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 			_get_up(shopper)
 		"back":
 			shopper.doing = "gone"
-			# A car in a space stays in it for now: backing out comes later.
-			if not is_in_car_park(_car_of(shopper)):
-				_car_of(shopper).doing = LEAVING
 			# Once is enough, so they don't pull in again further along.
-			_car_of(shopper).passes = true
+			_leave(_car_of(shopper))
 
 
 # Someone who's sitting, or on the way to a seat, whose seat has gone or been taken by one of us.
