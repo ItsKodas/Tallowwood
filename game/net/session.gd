@@ -51,6 +51,7 @@ const OLD_VERSION := "You've got an older version. Ask for the new zip."
 const FULL := "There's no room. Ten is the most."
 const SAME_PC := "This PC is already hosting."
 const WRONG := "That isn't right."
+const TOO_BIG := "This land's grown too big to send."
 const TOO_MANY := "Too many wrong tries. Wait a minute."
 # Wrong passwords from one house before it has to wait. The key in a code is far too long to guess.
 const MOST_WRONG := 5
@@ -442,6 +443,8 @@ func _hear_knock(peer: int, knock: Dictionary) -> void:
 		why = WRONG
 		if knock.kind == Door.PASSWORD:
 			_wrong[house] = {"count": count + 1, "seconds": WRONG_SECONDS}
+	if why == "" and var_to_bytes(state).size() > Messages.MOST_UNSQUEEZED_BYTES - Messages.WELCOME_ROOM:
+		why = TOO_BIG
 	if why != "":
 		_refuse(peer, why)
 		return

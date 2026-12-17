@@ -10,10 +10,12 @@ const MOST_DEPTH := 8
 # What someone can be seen doing.
 const THINKS := "thinks"
 const WORK := ["", "axe", "pickaxe", "scythe", "hammer", THINKS, "hoe"]
-# A whole land floored, roofed and walled all over unpacks to about 2.8 MB. Squeezed, it's about 33 KB, well under
-# the welcome's most_bytes.
-const MOST_UNSQUEEZED_BYTES := 4194304
+# A whole land floored, roofed and walled all over unpacks to about 3.3 MB, and a full crate on every tile to about
+# 4.2 MB. Squeezed, they're under 64 KB, well under the welcome's most_bytes. The host won't send more than this.
+const MOST_UNSQUEEZED_BYTES := 16777216
 const SQUEEZED_HEADER_BYTES := 5
+# What the welcome carries besides the land.
+const WELCOME_ROOM := 4096
 const KINDS := {
 	"hello": {"from": [FROM_PLAYER], "fields": {"version": TYPE_STRING}, "most_bytes": 1024, "per_second": 2},
 	"refused": {"from": [FROM_HOST], "fields": {"why": TYPE_STRING}, "most_bytes": 512},

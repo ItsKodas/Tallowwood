@@ -17,7 +17,8 @@ func _can_join(t, why: String) -> void:
 func _ten_here() -> void:
 	start(TEN.slice(0, 1))
 	for name in TEN.slice(1):
-		land.arrive(name, Looks.clean({"name": name}))
+		var long: String = (name + "abcdefghijklmnop").left(Looks.NAME_LETTERS)
+		land.arrive(long, Looks.clean({"name": long}))
 
 
 func test_everything_built_still_lets_friends_join(t):
@@ -87,3 +88,31 @@ func test_remembered_answers_are_right(t):
 			var answer: Variant = Plot.way(from, {goal: true}, blocked)
 			var fresh: Variant = Plot.way(from, {goal: true}, Plot.blocked(state))
 			t.eq(answer == null, fresh == null, "%s to %s on land %d" % [from, goal, land_number])
+
+
+# Filling and emptying shelves goes on all day. It leaves what's in the way as it was, and what's been found out about it.
+func test_filling_a_shelf_keeps_whats_worked_out(t):
+	start()
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": Vector2i(Plot.START) + Vector2i(4, 4), "turn": 0, "left": 0, "slots": [], "by": "Sam"}})
+	var blocked := land.in_the_way()
+	land.set_build(id, {"notes": "full up"})
+	t.ok(land.in_the_way() == blocked, "the same, after what's in it changed")
+	land.set_build(id, {"cell": land.state.builds[id].cell + Vector2i(1, 0)})
+	t.ok(land.in_the_way() != blocked, "worked out again once it's moved")
+
+
+# The map only draws the ground again when a build's put down, moved or taken up.
+func test_the_map_ground_only_redraws_when_builds_move(t):
+	var map := MapView.new()
+	var crate := {"what": "crate", "cell": Vector2i(30, 6), "turn": 0, "left": 0, "slots": []}
+	map._under_places = {5: Plot.place_of(crate)}
+	map._is_under_stale = false
+	map._on_changed({"do": "build", "id": 5, "build": crate.merged({"slots": [["timber", 3]]}, true)})
+	t.eq(map._is_under_stale, false, "filled")
+	map._on_changed({"do": "build", "id": 5, "build": crate.merged({"cell": Vector2i(31, 6)}, true)})
+	t.eq(map._is_under_stale, true, "moved")
+	map._is_under_stale = false
+	map._on_changed({"do": "build", "id": 5, "build": null})
+	t.eq(map._is_under_stale, true, "taken up")
+	map.free()

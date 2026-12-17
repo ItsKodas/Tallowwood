@@ -129,7 +129,8 @@ static func apart(one: Rect2i, other: Rect2i) -> float:
 # be moved_by along, so land that's grown joins up with what was already there.
 static func grow(number: int, moved_by := Vector2i.ZERO) -> Dictionary:
 	var luck := RandomNumberGenerator.new()
-	luck.seed = number
+	# Land grown round an old save rolls its own luck, so the new strips aren't copies of rows of the old land.
+	luck.seed = number if moved_by == Vector2i.ZERO else hash([number, moved_by])
 	var forest := _noise(number, 0.085)
 	var meadow := _noise(number + 1, 0.11)
 	var stony := _noise(number + 2, 0.1)
@@ -171,6 +172,14 @@ static func _noise(number: int, frequency: float) -> FastNoiseLite:
 	out.frequency = frequency
 	out.noise_type = FastNoiseLite.TYPE_SIMPLEX
 	return out
+
+
+# What decides where a build stands and whether it's in the way, but not what's in it. Two builds with the same of
+# these block and cover the same ground. Nothing is [].
+static func place_of(build: Variant) -> Array:
+	if build == null:
+		return []
+	return ["what", "cell", "turn", "at", "angle", "on", "ledge", "left"].map(func(field): return build.get(field))
 
 
 # Everything nobody can walk through. state is Homestead's.

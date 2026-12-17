@@ -394,8 +394,12 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 
 
 func change(what: Dictionary) -> void:
+	# Something taken from a shelf or a ticket handed out leaves what's in the way as it was, and what's been worked
+	# out about it.
+	var moves: bool = what.do in ["wild", "piece"] or (
+		what.do == "build" and Plot.place_of(state.builds.get(what.id)) != Plot.place_of(what.build))
 	apply(state, what)
-	if what.do in ["wild", "build", "piece"]:
+	if moves:
 		_in_the_way = null
 	# Copied, so nothing that happens later alters what's waiting to be sent.
 	_changes.append(what.duplicate(true))

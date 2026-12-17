@@ -108,6 +108,9 @@ var _under: Control = null
 var _under_origin := Vector2.ZERO
 var _under_drawn := []
 var _is_under_stale := true
+# Where each build was when the ground was drawn, {id: Plot.place_of}, so one that's only been filled or emptied
+# doesn't draw it all again.
+var _under_places := {}
 # What the drawing goes on: this, or _under while it's drawn.
 var _canvas: CanvasItem = self
 
@@ -256,7 +259,10 @@ func _keep_in() -> void:
 
 
 func _on_changed(change: Dictionary) -> void:
-	if change.get("do") in UNDER_CHANGES:
+	if change.get("do") == "build":
+		if Plot.place_of(change.build) != _under_places.get(change.id, []):
+			_is_under_stale = true
+	elif change.get("do") in UNDER_CHANGES:
 		_is_under_stale = true
 	if visible:
 		queue_redraw()
@@ -390,6 +396,9 @@ func _draw_under() -> void:
 	_under.position = Vector2.ZERO
 	if not Session.is_in():
 		return
+	_under_places = {}
+	for id in Session.state.builds:
+		_under_places[id] = Plot.place_of(Session.state.builds[id])
 	_canvas = _under
 	_under.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / _scale)
 	# Wide enough to still fill the window wherever it's slid.
