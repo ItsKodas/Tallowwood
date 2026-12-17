@@ -47,9 +47,16 @@ static func about(router: Router) -> String:
 
 
 # What went wrong and what to try. way_in is what I joined with. Anything unknown is shown as it came.
-static func advice(why: String, way_in: String) -> String:
+# by_steam is for a Join or invite through Steam, where there's no address or code to check.
+static func advice(why: String, way_in: String, by_steam := false) -> String:
 	var is_code := not JoinCode.read(way_in).is_empty()
 	match why:
+		Session.CANT_REACH when by_steam:
+			return "Can't reach the host through Steam. Check that the host is still playing, then press Try again."
+		Session.NOT_FRIEND:
+			return "Only the host's Steam friends can join this game. Ask the host to add you as a Steam friend, or to let friends of friends join."
+		Session.STALE:
+			return "That invite has run out, because the host's game has closed or opened again since. Ask for a new one."
 		Session.CANT_REACH:
 			return "Can't reach %s. Check %s, and that the host is playing. Ask the host to press Esc, then Invite friends, and see whether the host's router is letting friends in. If it is and nobody can join, ask the host to %s. In the same house, use the other code it shows." % ["the host" if is_code else way_in, "it's the host's newest code" if is_code else "the address", FIREWALL_HELP]
 		Session.TOO_BIG:

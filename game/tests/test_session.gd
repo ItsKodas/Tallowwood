@@ -11,6 +11,9 @@ static var _next_port := 27100 + OS.get_process_id() / 4 % 220 * 100
 var _port := 0
 var _sessions := []
 var _seen := {}
+# Pretend Steam accounts, made when a test wants them.
+var _net: Object = null
+var _steam_apps := []
 
 
 func _init() -> void:
@@ -23,6 +26,8 @@ func _notification(what: int) -> void:
 		for session in _sessions:
 			session.leave()
 			session.free()
+		for app in _steam_apps:
+			app.free()
 		_remove(FOLDER)
 
 
@@ -83,6 +88,32 @@ func joining(owner: String, name := owner) -> Node:
 # With the key from whoever's hosting, as a join code has.
 func let_in(friend: Node, name: String) -> void:
 	friend.join("127.0.0.1", {"name": name}, _port, Door.CODE, _sessions.filter(func(session): return session.is_host())[0]._door.key)
+	run(1.0)
+
+
+# As if on this person's PC, signed in to Steam as id.
+func steam_pc(owner: String, id: int) -> Node:
+	if _net == null:
+		_net = preload("res://tests/fake_steam_net.gd").new()
+	var app := SteamApp.new()
+	app.start(_net.app(id))
+	_steam_apps.append(app)
+	var out := pc(owner)
+	out.steam = app
+	return out
+
+
+# Hosting on Steam as 765, with 766 as a Steam friend.
+func steam_hosting() -> Node:
+	var out := steam_pc("Sam", 765)
+	out.steam._api.relations = {766: SteamApp.FRIEND}
+	out.host({"name": "Sam"}, {}, _port)
+	begin(out)
+	return out
+
+
+func steam_join(friend: Node, host: Node, name: String) -> void:
+	friend.join_steam(765, {"name": name}, host.party())
 	run(1.0)
 
 
@@ -683,6 +714,109 @@ func test_joiners_learn_the_steam_host(t):
 	var alone := hosting("Alone")
 	t.eq(alone.steam_host(), "", "a host without Steam")
 	t.eq(joining("Kim").steam_host(), "")
+
+
+func test_a_steam_friend_comes_in(t):
+	var sam := steam_hosting()
+	var jo := steam_pc("Jo", 766)
+	steam_join(jo, sam, "Jo")
+	t.eq([jo.me, _seen[jo].why], ["Jo", []])
+	t.eq(sam.people_here(), ["Sam", "Jo"])
+
+
+func test_not_a_friend_is_turned_away(t):
+	var sam := steam_hosting()
+	var kim := steam_pc("Kim", 767)
+	steam_join(kim, sam, "Kim")
+	t.eq([kim.me, _seen[kim].why], ["", [SESSION.NOT_FRIEND]])
+	t.eq(sam.people_here(), ["Sam"])
+
+
+func test_friends_of_friends_lets_them_in(t):
+	var sam := steam_hosting()
+	sam.friends_of_friends = true
+	var kim := steam_pc("Kim", 767)
+	steam_join(kim, sam, "Kim")
+	t.eq([kim.me, _seen[kim].why], ["Kim", []])
+
+
+func test_a_returning_player_gets_back_in(t):
+	var sam := steam_hosting()
+	var kim := steam_pc("Kim", 767)
+	let_in(kim, "Kim")
+	t.eq(kim.me, "Kim", "by code the first time")
+	kim.leave()
+	run(0.3)
+	steam_join(kim, sam, "Kim")
+	t.eq([kim.me, _seen[kim].why], ["Kim", []], "then by Steam, without being the host's Steam friend")
+
+
+func test_an_old_invite_has_run_out(t):
+	var sam := steam_hosting()
+	var old: String = sam.party()
+	sam.leave()
+	sam.host({"name": "Sam"}, {}, _port)
+	begin(sam)
+	t.ok(sam.party() != old)
+	var jo := steam_pc("Jo", 766)
+	jo.join_steam(765, {"name": "Jo"}, old)
+	for i in 100:
+		run(STEP)
+		if not _seen[jo].why.is_empty():
+			break
+	t.eq(_seen[jo].why, [SESSION.STALE])
+
+
+func test_a_steam_knock_over_enet_is_wrong(t):
+	var sam := steam_hosting()
+	var jo := pc("Jo")
+	jo.join("127.0.0.1", {"name": "Jo"}, _port, Door.STEAM, sam.party())
+	run(1.0)
+	t.eq([jo.me, _seen[jo].why], ["", [SESSION.WRONG]])
+
+
+func test_eleventh_steam_joiner(t):
+	var sam := steam_hosting()
+	for i in 9:
+		joining("P%d" % i)
+	t.eq(sam.people_here().size(), 10)
+	var jo := steam_pc("Jo", 766)
+	steam_join(jo, sam, "Jo")
+	t.eq(_seen[jo].why, [SESSION.FULL])
+
+
+func test_steam_only_when_the_port_is_busy(t):
+	t.expect_error("Couldn't create an ENet host")
+	var blocker := Link.new()
+	t.eq(blocker.host(_port), OK)
+	var sam := steam_pc("Sam", 765)
+	sam.steam._api.relations = {766: SteamApp.FRIEND}
+	t.eq(sam.host({"name": "Sam"}, {}, _port), OK)
+	begin(sam)
+	t.eq([sam.is_open(), sam.has_codes()], [true, false])
+	var jo := steam_pc("Jo", 766)
+	steam_join(jo, sam, "Jo")
+	t.eq(jo.me, "Jo")
+	blocker.close()
+
+
+func test_steam_refusals_say_what_to_do(t):
+	t.eq(ConnectWords.advice(SESSION.NOT_FRIEND, "", true), "Only the host's Steam friends can join this game. Ask the host to add you as a Steam friend, or to let friends of friends join.")
+	t.eq(ConnectWords.advice(SESSION.STALE, "", true), "That invite has run out, because the host's game has closed or opened again since. Ask for a new one.")
+	t.eq(ConnectWords.advice(SESSION.CANT_REACH, "", true), "Can't reach the host through Steam. Check that the host is still playing, then press Try again.")
+	t.ok(ConnectWords.advice(SESSION.CANT_REACH, "203.0.113.5:24680").begins_with("Can't reach 203.0.113.5:24680."), "an address is as it was")
+
+
+func test_no_steam_no_change(t):
+	t.expect_error("Couldn't create an ENet host")
+	var blocker := Link.new()
+	t.eq(blocker.host(_port), OK)
+	var sam := pc("Sam")
+	t.ok(sam.host({"name": "Sam"}, {}, _port) != OK, "a busy port still stops hosting")
+	t.eq(sam.has_codes(), false)
+	blocker.close()
+	var again := hosting("Kim")
+	t.eq([again.is_open(), again.has_codes()], [true, true])
 
 
 # An answer comes back with the tag it was asked with, even when the host dropped some requests for coming too fast, so
