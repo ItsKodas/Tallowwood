@@ -5,6 +5,12 @@ version, and the title screen says which one you've got.
 
 ## 0.4.2 (not out yet)
 
+- Car parks: paint driveway like a path (Shift drags a line, Ctrl and Shift a rectangle) and put car spaces on it. The
+  game paints the lines and arrows.
+- A space cars couldn't use stays grey and dashed. Point at it, or open Parking on the phone, to see why.
+- Driveway across the roadside is a way in; cars don't stop on it or 2 tiles either side. Placing it shows the roadside
+  count. The old parking bay is gone from the menu; built ones still work.
+- Cars don't use car parks yet. That's next.
 - The game remembers its window. It starts full screen if you left it full screen (F11), and otherwise at the size you left
   it, or maximised.
 - Rainwater tanks fill from the roofs beside them. Any roof within 2 tiles of a tank runs into it, and a bigger roof
