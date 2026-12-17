@@ -126,6 +126,11 @@ var _time := randf() * 10.0
 var manner := Manner.new()
 # How they walk. Strangers each have their own.
 var walk_style: WalkStyle = WalkStyle.PLAIN
+# Seconds walking since they last stood a while, for a walk that's stiff at first.
+var _walked_for := 0.0
+var _stopped_for := 0.0
+# Standing this long, they've loosened up for good or will be stiff again.
+const STIFF_AGAIN_AFTER := 2.0
 # Where a friend is who's near enough to look at, or null.
 var friend: Variant = null
 # Something they've glanced at, or null.
@@ -176,6 +181,11 @@ func wear(look: Dictionary) -> void:
 		_legs[i].upper.mesh = parts.legs[i][0]
 		_legs[i].lower.mesh = parts.legs[i][1]
 		_boots[i].mesh = parts.legs[i][2]
+	var palette := PersonLook.palette(look)
+	for part: MeshInstance3D in [_torso, _head, _arms[0].upper, _arms[0].lower, _arms[1].upper, _arms[1].lower, _legs[0].upper, _legs[0].lower, _legs[1].upper, _legs[1].lower, _boots[0], _boots[1]]:
+		for colour: String in palette:
+			var paint: Color = palette[colour]
+			part.set_instance_shader_parameter(colour, Vector3(paint.r, paint.g, paint.b))
 
 
 # The map's y is z here. Facing is an angle on the map.
@@ -209,6 +219,11 @@ func stand_at(spot: Vector2, facing: float, seconds: float) -> void:
 	_take_pose(seconds)
 
 
+# Their arm swing now: less while they're stiff from the drive.
+func _swing_now() -> float:
+	return walk_style.swing * lerpf(1.0, WalkStyle.STIFF_SWING, walk_style.stiffness(_walked_for))
+
+
 func _walk(moved: float, turned: float, way: Vector2, is_walking: bool, seconds: float) -> void:
 	if seconds <= 0.0:
 		return
@@ -226,17 +241,25 @@ func _walk(moved: float, turned: float, way: Vector2, is_walking: bool, seconds:
 	_speed = lerpf(_speed, now, soon)
 	_bank = lerpf(_bank, clampf(-turned / seconds * now * BANKS, -BANKS_MOST, BANKS_MOST), soon)
 	_walking = move_toward(_walking, 1.0 if is_walking else 0.0, seconds * GETS_GOING)
+	if is_walking:
+		_walked_for += seconds
+		_stopped_for = 0.0
+	else:
+		_stopped_for += seconds
+		if _stopped_for > STIFF_AGAIN_AFTER:
+			_walked_for = 0.0
 	var was := floori(_phase * 2.0)
 	_phase += moved / Gait.long(walk_style.looked(_speed), _stride()) if is_walking else 0.0
 	_landed += floori(_phase * 2.0) - was
 	_phase = fposmod(_phase, 1.0)
 
 
-# How long their steps are, going the way they are.
+# How long their steps are, going the way they are, and shorter while they're stiff from the drive.
 func _stride() -> float:
 	# Squared, so a little way off ahead, as on every turn, hardly shortens them.
 	var back := maxf(-_way.y, 0.0)
-	return walk_style.stride * minf(lerpf(1.0, SIDE_STEPS, _way.x * _way.x), lerpf(1.0, BACK_STEPS, back * back))
+	var stiff := lerpf(1.0, WalkStyle.STIFF_STRIDE, walk_style.stiffness(_walked_for))
+	return walk_style.stride * stiff * minf(lerpf(1.0, SIDE_STEPS, _way.x * _way.x), lerpf(1.0, BACK_STEPS, back * back))
 
 
 # One of Moves.SWINGS, or "", over and over until it's "". Players only send those in Messages.WORK. pace is how long each
@@ -570,8 +593,8 @@ func _add_steps(out: Dictionary, much: float) -> void:
 	if is_carrying:
 		return
 	if _in_use() != "scythe":
-		out.at += Gait.hand(body.arm * walk_style.swing, looked) * much * (WITH_TOOL if _in_use() != "" else 1.0)
-	out.left += Gait.hand(-body.arm * walk_style.swing, looked) * Vector3(-1.0, 1.0, 1.0) * much
+		out.at += Gait.hand(body.arm * _swing_now(), looked) * much * (WITH_TOOL if _in_use() != "" else 1.0)
+	out.left += Gait.hand(-body.arm * _swing_now(), looked) * Vector3(-1.0, 1.0, 1.0) * much
 
 
 func _show_pose() -> void:

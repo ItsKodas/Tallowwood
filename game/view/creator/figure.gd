@@ -269,8 +269,8 @@ static func leg(look: Dictionary, side: float, half: String) -> Blocks:
 
 
 static func _leg(blocks: Blocks, look: Dictionary, side: float, half: String, foot: Vector3) -> void:
-	var color: Color = PlainLook.PANTS[look.pants_color]
-	var skin: Color = PlainLook.SKINS[look.skin]
+	var color: Color = PlainLook.pants(look)
+	var skin: Color = PlainLook.skin(look)
 	var is_man: bool = look.gender == "male"
 	var thick := 1.0 if is_man else 0.9
 	var loose := 0.012 if look.pants in ["cargo", "track"] else 0.0
@@ -311,7 +311,7 @@ static func _add_part(rings: Array, color: Color, blocks: Blocks, ends: Vector2,
 
 
 static func _hips(blocks: Blocks, look: Dictionary) -> void:
-	var color: Color = PlainLook.PANTS[look.pants_color]
+	var color: Color = PlainLook.pants(look)
 	var is_man: bool = look.gender == "male"
 	if is_man:
 		blocks.loft([[0.78, 0.19, 0.122], [0.88, 0.188, 0.12], [0.93, 0.182, 0.115]], color)
@@ -330,8 +330,8 @@ static func _hips(blocks: Blocks, look: Dictionary) -> void:
 
 
 static func _torso(blocks: Blocks, look: Dictionary) -> void:
-	var shirt: Color = PlainLook.PEOPLE[look.color]
-	var skin: Color = PlainLook.SKINS[look.skin]
+	var shirt: Color = PlainLook.shirt(look)
+	var skin: Color = PlainLook.skin(look)
 	var is_man: bool = look.gender == "male"
 	var rings: Array = TORSO[look.gender]
 	var neck: float = BUILDS[look.gender].neck
@@ -385,7 +385,7 @@ static func _torso(blocks: Blocks, look: Dictionary) -> void:
 		blocks.box(Vector3(0.095, chest, _front(rings, chest) - 0.004), Vector3(0.078, 0.075, 0.016), shirt.darkened(0.3))
 		blocks.box(Vector3(0.095, chest + 0.05, _front(rings, chest + 0.05) - 0.002), Vector3(0.07, 0.026, 0.022), CREAM)
 	if look.pants == "overalls":
-		var color: Color = PlainLook.PANTS[look.pants_color]
+		var color: Color = PlainLook.pants(look)
 		var half := 0.115 if is_man else 0.095
 		var top := chest + 0.04
 		for face in [1.0, -1.0]:
@@ -444,8 +444,8 @@ static func arm(look: Dictionary, half := "") -> Blocks:
 	var blocks := Blocks.new()
 	var elbow := ELBOW * (1.0 if look.gender == "male" else 0.93)
 	var add := _add_to_arm.bind(blocks, half, elbow)
-	var shirt: Color = PlainLook.PEOPLE[look.color]
-	var skin: Color = PlainLook.SKINS[look.skin]
+	var shirt: Color = PlainLook.shirt(look)
+	var skin: Color = PlainLook.skin(look)
 	var thick := 1.0 if look.gender == "male" else 0.76
 	var long := 1.0 if look.gender == "male" else 0.93
 	var ring := func(y: float, wide: float, deep: float) -> Array: return [y * long, wide * thick, deep * thick]
@@ -491,7 +491,7 @@ static func head(look: Dictionary, mood := Moods.PLAIN, is_now := "") -> Mesh:
 # is_far_off leaves out what FarFace draws.
 static func face(look: Dictionary, mood := Moods.PLAIN, is_now := "", is_far_off := false) -> Blocks:
 	var blocks := Blocks.new()
-	var skin: Color = PlainLook.SKINS[look.skin]
+	var skin: Color = PlainLook.skin(look)
 	var hair: Color = PlainLook.hair(look)
 	var is_man: bool = look.gender == "male"
 	if is_man:
@@ -508,13 +508,13 @@ static func face(look: Dictionary, mood := Moods.PLAIN, is_now := "", is_far_off
 		_mouth(blocks, look, "talks" if is_now == "talks" else Moods.ALL[mood].mouth)
 	_beard(blocks, look.beard, hair, skin)
 	_hair(blocks, look.hair, hair, look.hat != "none")
-	_hat(blocks, look.hat, PlainLook.PEOPLE[look.color], is_far_off)
+	_hat(blocks, look.hat, PlainLook.shirt(look), is_far_off)
 	return blocks
 
 
 static func _eye(blocks: Blocks, side: float, look: Dictionary, mood: String, is_blinking: bool) -> void:
 	var how: Dictionary = Moods.ALL[mood]
-	var skin: Color = PlainLook.SKINS[look.skin]
+	var skin: Color = PlainLook.skin(look)
 	var hair := PlainLook.hair(look).darkened(0.2)
 	var is_man: bool = look.gender == "male"
 	var eye := Vector3(side * 0.054, 0.148, 0.134)
@@ -550,7 +550,7 @@ static func _eye(blocks: Blocks, side: float, look: Dictionary, mood: String, is
 
 static func _mouth(blocks: Blocks, look: Dictionary, mouth: String) -> void:
 	var is_man: bool = look.gender == "male"
-	var lips: Color = PlainLook.SKINS[look.skin].lerp(Color("a3473f"), 0.45 if is_man else 0.65)
+	var lips: Color = PlainLook.skin(look).lerp(Color("a3473f"), 0.45 if is_man else 0.65)
 	if look.beard == "full":
 		lips = Color("a3564a")
 	var z := (0.124 if is_man else 0.119) + (0.012 if look.beard == "full" else 0.003 if look.beard == "stubble" else 0.0)

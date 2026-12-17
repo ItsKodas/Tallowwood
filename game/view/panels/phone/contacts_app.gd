@@ -65,7 +65,7 @@ func show_one(who: int) -> void:
 	_clear()
 	var name := RestTalk.name_of(who)
 	add_child(PhonePanel.head(name, go_back))
-	add_child(Chunky.row([StaffFaceBig.new(Faces.of(RestTalk.look_of(who))), PhonePanel.words("Drives %s.%s" % [KINDS.get(book[who].kind, "a car"), " Works here." if _works_here(who) else ""], Brush.WORDS, Brush.LIGHT, PhonePanel.SCREEN_WIDTH - 90.0)], 12))
+	add_child(Chunky.row([StaffFaceBig.new(Faces.of(Known.look_of(Session.state, who, book[who].kind))), PhonePanel.words("Drives %s.%s" % [KINDS.get(book[who].kind, "a car"), " Works here." if _works_here(who) else ""], Brush.WORDS, Brush.LIGHT, PhonePanel.SCREEN_WIDTH - 90.0)], 12))
 	if not _works_here(who):
 		ring_button = ChunkyButton.new([{"words": "Ring: come by"}], func(): Session.ask("ring", {"id": who}), true)
 		ring_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -105,7 +105,7 @@ static func _works_here(who: int) -> bool:
 
 
 static func _face(who: int) -> Array:
-	return [{"picture": Faces.of(RestTalk.look_of(who))}]
+	return [{"picture": Faces.of(Known.look_of(Session.state, who, Phone._kind_of(Session.state, who)))}]
 
 
 # Shows the list again when the book changes, and whether work can be offered when that changes.

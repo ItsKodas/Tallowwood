@@ -21,6 +21,15 @@ var sees := func(_at: Vector2, _reach := 0.0) -> bool: return true
 var _vehicles := {}
 # {id: {person, walk, carries}}
 var _shoppers := {}
+# Strangers heard of but not dressed yet, in the order they were heard: {id: {heard_at, first, at, facing, carries, sits}}.
+# One's dressed a frame, so a rush never makes a frame stutter. They aren't in _shoppers, where everyone's a Person.
+var _waiting := {}
+# Main says while the loading screen's up, when everyone's dressed at once. So is everyone whose shapes are made in the first
+# news after clear(), which is what a friend joining mid-rush hears first.
+var is_loading := false
+# Main says when someone else made a body shape this frame, so a stranger waits for the next.
+var may_make := true
+var _is_fresh := true
 # The barbecues someone's cooking at, from the host: [id].
 var _grilling := []
 var _time := 0.0
@@ -46,7 +55,9 @@ func clear() -> void:
 		one.person.queue_free()
 	_vehicles.clear()
 	_shoppers.clear()
+	_waiting.clear()
 	_grilling = []
+	_is_fresh = true
 
 
 func hear(traffic: Dictionary) -> void:
@@ -65,18 +76,50 @@ func hear(traffic: Dictionary) -> void:
 		var fields: PackedFloat32Array = traffic.people.slice(from, from + Traffic.SHOPPER_FIELDS)
 		var id := int(fields[0])
 		here[id] = true
+		var at := Vector2(fields[1], fields[2])
 		if not _shoppers.has(id):
-			_shoppers[id] = {"person": _stranger(id), "walk": SmoothWalk.new(), "carries": -1}
-			_stretch_after_the_drive(id, Vector2(fields[1], fields[2]))
-		var one: Dictionary = _shoppers[id]
-		one.walk.hear(_time, Vector2(fields[1], fields[2]), fields[3])
-		if one.carries != int(fields[4]):
-			one.carries = int(fields[4])
-			one.person.carry(Traffic.carried(one.carries), 1 if Traffic.is_plate(one.carries) else 4)
-		one.person.sit(fields[5])
-		one.sits = fields[5] >= 0.0
+			_waiting.get_or_add(id, {"heard_at": _time, "first": at}).merge({"at": at, "facing": fields[3], "carries": int(fields[4]), "sits": fields[5]}, true)
+			continue
+		_heard(id, at, fields[3], int(fields[4]), fields[5])
 	_forget(_shoppers, here, "person")
+	for id in _waiting.keys():
+		if not here.has(id):
+			_waiting.erase(id)
+	# Behind the loading screen everyone's dressed at once. In the first news there's been, so is everyone whose shapes are
+	# made: the rest wait their turn, so a friend joining mid-rush never freezes while they're made.
+	for id in _waiting.keys():
+		if is_loading or _is_fresh and PersonLook.is_ready(look_of(id)):
+			_dress(id, true)
+	_is_fresh = false
 	_hear_grills(traffic.get("grills", PackedFloat32Array()))
+
+
+func _heard(id: int, at: Vector2, facing: float, carries: int, sits: float) -> void:
+	var one: Dictionary = _shoppers[id]
+	one.walk.hear(_time, at, facing)
+	if one.carries != carries:
+		one.carries = carries
+		one.person.carry(Traffic.carried(one.carries), 1 if Traffic.is_plate(one.carries) else 4)
+	one.person.sit(sits)
+	one.sits = sits >= 0.0
+
+
+# Dresses whoever's waited longest, once their shapes are made, making one more of those if they aren't. at_once makes them all.
+# Someone dressed well after they got out is already walking, too late to stretch.
+func _dress(id: int, at_once := false) -> void:
+	var look := look_of(id)
+	if not at_once and not PersonLook.is_ready(look):
+		if may_make:
+			PersonLook.make_one(look)
+		if not PersonLook.is_ready(look):
+			return
+	var waited: Dictionary = _waiting[id]
+	_waiting.erase(id)
+	var kind := kind_of(id)
+	_shoppers[id] = {"person": _stranger(id, kind), "walk": SmoothWalk.new(), "carries": -1, "kind": kind}
+	if _time - waited.heard_at <= Moving.STRETCH_SECONDS:
+		_stretch_after_the_drive(id, waited.first)
+	_heard(id, waited.at, waited.facing, waited.carries, waited.sits)
 
 
 # Whoever's cooking works the tongs, and everyone else puts them down. News from before there was any cooking has none.
@@ -129,6 +172,8 @@ func step(seconds: float, lamps: float) -> void:
 		one.look.visible = sees.call(Vector2(one.look.position.x, one.look.position.z), VehicleLook.LONG[one.kind] * SCALE / 2.0)
 	_things = null
 	_frame += 1
+	if not _waiting.is_empty():
+		_dress(_waiting.keys()[0])
 	var hour: float = Session.state.get("hour", 12.0)
 	for id in _shoppers:
 		var one: Dictionary = _shoppers[id]
@@ -268,7 +313,7 @@ func _make(id: int, kind: String, _way: float) -> VehicleLook:
 # door: anyone first seen further along, by a friend who's just joined, is past it.
 func _stretch_after_the_drive(id: int, at: Vector2) -> void:
 	var vehicle: Dictionary = _vehicles.get(id, {})
-	if vehicle.is_empty() or vehicle.doing != Traffic.PARKED or not Moving.stretches(id, vehicle.kind):
+	if vehicle.is_empty() or vehicle.doing != Traffic.PARKED or not Moving.stretches(id, kind_of(id)):
 		return
 	if at.distance_to(Traffic._door_of(vehicle)) > 0.3:
 		return
@@ -283,7 +328,8 @@ func _look_about(id: int, one: Dictionary, drawn: Dictionary, seconds: float, ho
 	if not one.has("luck"):
 		one.luck = RandomNumberGenerator.new()
 		one.luck.seed = hash([id, "glance"])
-		one.merge({"until_glance": one.luck.randf_range(Glances.EVERY.x, Glances.EVERY.y), "glance_left": 0.0, "was": drawn.position, "still": 0.0, "waved": {}, "shaded": false}, true)
+		var every := Glances.every(one.get("kind", ""))
+		one.merge({"until_glance": one.luck.randf_range(every.x, every.y), "glance_left": 0.0, "was": drawn.position, "still": 0.0, "waved": {}, "shaded": false}, true)
 	var at: Vector2 = drawn.position
 	var person: Person = one.person
 	var is_still: bool = seconds > 0.0 and at.distance_to(one.was) / seconds < STILL
@@ -298,8 +344,9 @@ func _look_about(id: int, one: Dictionary, drawn: Dictionary, seconds: float, ho
 			person.glance(null)
 	one.until_glance -= seconds
 	if one.until_glance <= 0.0:
-		one.until_glance = one.luck.randf_range(Glances.EVERY.x, Glances.EVERY.y)
-		var spot: Variant = Glances.pick(at, drawn.facing, _things_to_see(), one.luck)
+		var every := Glances.every(one.get("kind", ""))
+		one.until_glance = one.luck.randf_range(every.x, every.y)
+		var spot: Variant = Glances.pick(at, drawn.facing, _things_to_see(), one.luck, one.get("kind", ""))
 		if spot != null:
 			person.glance(spot)
 			one.glance_left = one.luck.randf_range(Glances.LASTS.x, Glances.LASTS.y)
@@ -334,27 +381,43 @@ func _things_to_see() -> Array:
 		return _things
 	var out := []
 	for spot in players:
-		out.append({"at": spot, "worth": Glances.MOVING})
+		out.append({"at": spot, "worth": Glances.MOVING, "what": "player"})
 	for one in _vehicles.values():
 		if one.doing == Traffic.DRIVING:
-			out.append({"at": Vector2(one.look.position.x, one.look.position.z), "worth": Glances.MOVING})
+			out.append({"at": Vector2(one.look.position.x, one.look.position.z), "worth": Glances.MOVING, "what": "vehicle"})
 	var state: Dictionary = Session.state
 	for build in state.get("builds", {}).values():
 		if build.get("left", 0) <= 0:
-			out.append({"at": Plot.middle_of(build), "worth": Glances.OURS if build.has("sells") else Glances.BUILT})
+			out.append({"at": Plot.middle_of(build), "worth": Glances.OURS if build.has("sells") else Glances.BUILT, "what": "build"})
 	for cell in state.get("soil", {}):
-		out.append({"at": Vector2(cell) + Vector2.ONE * 0.5, "worth": Glances.OURS})
+		out.append({"at": Vector2(cell) + Vector2.ONE * 0.5, "worth": Glances.OURS, "what": "soil"})
 	_things = out
 	return out
 
 
-func _stranger(id: int) -> Person:
-	var look := RestTalk.look_of(id)
+# What kind of person someone is: who they were when we met them, or else by the vehicle they came in.
+func kind_of(id: int) -> String:
+	return Known.kind_of(Session.state, id, vehicle_kind(id))
+
+
+# How someone looks, the same as their body here, for their face in a chat.
+func look_of(id: int) -> Dictionary:
 	if id >= Rescue.CREW_FROM:
-		look = Chats.CAST[Chats.CREW[id % Rescue.CREW]]
+		return Chats.CAST[Chats.CREW[id % Rescue.CREW]]
+	return Known.look_of(Session.state, id, vehicle_kind(id))
+
+
+# What someone came in, or a car if it hasn't been heard of.
+func vehicle_kind(id: int) -> String:
+	var vehicle: Dictionary = _vehicles.get(id, {})
+	return vehicle.get("kind", "car")
+
+
+func _stranger(id: int, kind: String) -> Person:
+	var look := look_of(id)
 	var out := Person.new()
 	out.wear(look)
-	out.walk_style = WalkStyle.of(id)
+	out.walk_style = WalkStyle.of(id, kind)
 	out.eats = true
 	add_child(out)
 	return out

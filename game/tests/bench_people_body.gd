@@ -7,8 +7,9 @@ extends RefCounted
 #
 #   godot --path game -s tests/bench_people.gd --position 4640,90
 #
-# Prints the slowest 1 in 100 frames, the slowest frame, posing time a frame, the host's stepping time a frame, draw calls a
-# person, and how long new people take to make.
+# Prints how long making every body shape takes, as behind the loading screen, then the slowest 1 in 100 frames, the slowest
+# frame, posing time a frame, the host's stepping time a frame and draw calls a person. Then a car pulling in, a friend joining,
+# and memory before and after 300 strangers come and go.
 
 const SECONDS := 60.0
 const RUNS := [[20, 6], [40, 10]]
@@ -46,9 +47,16 @@ func run(tree: SceneTree) -> void:
 	var light := DirectionalLight3D.new()
 	light.rotation = Vector3(-0.9, 0.6, 0.0)
 	root.add_child(light)
+	var began := Time.get_ticks_usec()
+	var warming := 1
+	while not PersonLook.warm(PersonLook.WARM_LOADING):
+		warming += 1
+		await _tree.process_frame
+	print("making every body shape: %.0f ms over %d frames (%d shapes)" % [(Time.get_ticks_usec() - began) / 1000.0, warming, PersonLook.every_shape().size()])
 	for run in RUNS:
 		await _run(run[0], run[1])
-	_made()
+	await _made()
+	await _memory()
 
 
 func _run(strangers: int, players: int) -> void:
@@ -56,7 +64,7 @@ func _run(strangers: int, players: int) -> void:
 	root.add_child(_highway)
 	_land.traffic.shoppers.clear()
 	for i in strangers:
-		_land.traffic.shoppers.append({"id": 100 + i, "at": Vector2(_luck.randi_range(9, 26), _luck.randi_range(1, 12)) + Vector2.ONE * 0.5, "facing": 0.0, "way": [], "doing": "in", "item": "", "wait": 0.0, "carries": "", "seat": {}, "speed": Moving.speed_of(100 + i)})
+		_land.traffic.shoppers.append({"id": 100 + i, "at": Vector2(_luck.randi_range(9, 26), _luck.randi_range(1, 12)) + Vector2.ONE * 0.5, "facing": 0.0, "way": [], "doing": "in", "item": "", "wait": 0.0, "carries": "", "seat": {}, "speed": Moving.speed_of(100 + i, Kinds.of(100 + i, "car"))})
 	var ours := []
 	for i in players:
 		var one := Person.new()
@@ -114,19 +122,81 @@ func _run(strangers: int, players: int) -> void:
 	await _tree.process_frame
 
 
-# How long making someone new takes: one car's driver, and a friend joining who sees 40 at once.
+# A car pulling in: the frame its driver's dressed against the frame before, with their shapes made, and with one shape still
+# to make. Then a friend joining, who sees 40 at once.
 func _made() -> void:
 	var highway := Highway.new()
 	root.add_child(highway)
+	highway.hear({"vehicles": PackedFloat32Array(), "people": PackedFloat32Array()})
+	var before := []
+	var pulls_in := []
+	var cold := []
+	for i in 20:
+		var id := 5000 + i
+		var look := highway.look_of(id)
+		if i % 2 == 1:
+			Blocks.kept.erase(PersonLook.parts(look)[1].name)
+		var started := Time.get_ticks_usec()
+		highway.step(1.0 / 60.0, 0.0)
+		before.append(Time.get_ticks_usec() - started)
+		highway.hear({"vehicles": PackedFloat32Array(), "people": PackedFloat32Array([id, 10.5 + i * 0.2, 4.5, 0.0, -1, -1.0])})
+		started = Time.get_ticks_usec()
+		highway.step(1.0 / 60.0, 0.0)
+		(cold if i % 2 == 1 else pulls_in).append(Time.get_ticks_usec() - started)
+		await _tree.process_frame
+	print("a car pulls in: %.2f ms longer at most, its shapes made; %.2f ms longer with a shape to make" % [(pulls_in.max() - _average(before)) / 1000.0, (cold.max() - _average(before)) / 1000.0])
+	highway.queue_free()
+	highway = Highway.new()
+	root.add_child(highway)
 	var started := Time.get_ticks_usec()
-	highway.hear({"vehicles": PackedFloat32Array(), "people": PackedFloat32Array([5000, 10.5, 4.5, 0.0, -1, -1.0])})
-	print("one new driver %.2f ms" % ((Time.get_ticks_usec() - started) / 1000.0))
 	var people := PackedFloat32Array()
 	for i in 40:
 		people.append_array(PackedFloat32Array([6000 + i, 10.5 + i * 0.3, 4.5, 0.0, -1, -1.0]))
 	started = Time.get_ticks_usec()
 	highway.hear({"vehicles": PackedFloat32Array(), "people": people})
 	print("a friend joining with 40 about %.2f ms" % ((Time.get_ticks_usec() - started) / 1000.0))
+	highway.queue_free()
+	# The same, before any shapes are made: the ones with shapes at once, the rest a shape a frame.
+	for key in Blocks.kept.keys():
+		if key is String and key.begins_with(PersonLook.SHAPES):
+			Blocks.kept.erase(key)
+	highway = Highway.new()
+	root.add_child(highway)
+	started = Time.get_ticks_usec()
+	highway.hear({"vehicles": PackedFloat32Array(), "people": people})
+	var joined := (Time.get_ticks_usec() - started) / 1000.0
+	var slowest := 0.0
+	var frames := 0
+	while not highway._waiting.is_empty():
+		started = Time.get_ticks_usec()
+		highway.step(1.0 / 60.0, 0.0)
+		slowest = maxf(slowest, (Time.get_ticks_usec() - started) / 1000.0)
+		frames += 1
+		await _tree.process_frame
+	print("a friend joining with 40 before any shapes: %.2f ms, then %.2f ms a frame at most, all there after %d frames" % [joined, slowest, frames])
+	highway.queue_free()
+
+
+# Memory, and the time a frame takes, before and after 300 different strangers come and go, five at a time.
+func _memory() -> void:
+	var highway := Highway.new()
+	root.add_child(highway)
+	highway.hear({"vehicles": PackedFloat32Array(), "people": PackedFloat32Array()})
+	await _tree.process_frame
+	var memory := OS.get_static_memory_usage()
+	var frame := Performance.get_monitor(Performance.TIME_PROCESS)
+	for batch in 60:
+		var people := PackedFloat32Array()
+		for i in 5:
+			people.append_array(PackedFloat32Array([20000 + batch * 5 + i, 10.5 + i, 4.5, 0.0, -1, -1.0]))
+		highway.hear({"vehicles": PackedFloat32Array(), "people": people})
+		for f in 6:
+			highway.step(1.0 / 60.0, 0.0)
+			await _tree.process_frame
+	highway.hear({"vehicles": PackedFloat32Array(), "people": PackedFloat32Array()})
+	for f in 3:
+		await _tree.process_frame
+	print("memory %.1f MB before 300 strangers came and went, %.1f MB after; a frame %.2f ms before, %.2f ms after" % [memory / 1048576.0, OS.get_static_memory_usage() / 1048576.0, frame * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0])
 	highway.queue_free()
 
 

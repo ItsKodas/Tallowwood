@@ -79,6 +79,10 @@ version, and the title screen says which one you've got.
   instead of turning on the spot.
 - Truckers and travellers stretch after the drive.
 - Strangers and staff step around each other and make way for you.
+- Strangers are locals, farmers, tradies, truckers and travellers, and you can tell them apart by what they wear and
+  how they walk.
+- Strangers wear softer colours than players, so a friend never gets lost in a crowd.
+- People you've met keep their face, even after the update.
 - Car parks: paint driveway like a path (Shift drags a line, Ctrl and Shift a rectangle) and put car spaces on it. The
   game paints the lines and arrows.
 - A space cars couldn't use stays grey and dashed. Point at it, or open Parking on the phone, to see why.

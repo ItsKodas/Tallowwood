@@ -83,16 +83,173 @@ func test_a_tree_leaves_a_stump(t):
 	t.eq([land.state.wild.has(cell), bar_count(SAM, "wood"), bar_count(SAM, "sticks")], [false, 4, 1], "as much as a tree ever gave")
 
 
-func test_a_full_hotbar_leaves_it_standing(t):
-	start()
-	clear_land()
-	give(SAM, {"stone": 20 * 5, "wood": 17})
+# Cuts down a gum beside me, with every hotbar slot but the tools taken by stone and wood, and the backpack full.
+func chop_with_full_hands(wood: int) -> String:
+	give(SAM, {"stone": 20 * (5 if wood > 0 else 6), "wood": wood})
 	fill_pack(SAM)
 	grow(Vector2i(22, 5), "gum")
 	for i in Things.WILD.gum.hits - 1:
 		swing(SAM, 0, [Vector2i(22, 5)])
-	t.eq(swing(SAM, 0, [Vector2i(22, 5)]), Homestead.NO_ROOM_YET, "no room for the sticks")
-	t.ok(land.state.wild.has(Vector2i(22, 5)), "so it stays")
+	return swing(SAM, 0, [Vector2i(22, 5)])
+
+
+# The piles on the ground: {cell: [item, count]}.
+func piles() -> Dictionary:
+	var out := {}
+	for build in land.state.builds.values():
+		if build.what == "pile":
+			out[build.cell] = [build.slots[0].item, build.slots[0].count]
+	return out
+
+
+func test_what_doesnt_fit_goes_on_a_pile_at_my_feet(t):
+	start()
+	clear_land()
+	t.eq(chop_with_full_hands(17), "", "the wood fits, and the stick doesn't")
+	t.eq([land.state.wild.get(Vector2i(22, 5), ""), bar_count(SAM, "wood"), bar_count(SAM, "sticks")], ["gum_stump", 20, 0], "")
+	t.eq(piles(), {Vector2i(22, 4): ["sticks", 1]}, "the stick's on the ground where I stand")
+	# With a crate, a full stack of wood doesn't stop it, and with one wood used there's room for some of the next tree.
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "crate", "cell": Vector2i(30, 12), "turn": 0, "left": 0, "slots": Bag.empty(4)}})
+	for i in 2:
+		var bar: Array = land.state.people[SAM].bar.duplicate(true)
+		Bag.take(bar, "wood", 1)
+		land.set_person(SAM, {"bar": bar})
+		grow(Vector2i(22, 5), "gum")
+		for hit in Things.WILD.gum.hits:
+			swing(SAM, 0, [Vector2i(22, 5)])
+	var wood_at: Variant = piles().keys().filter(func(cell): return piles()[cell][0] == "wood").pop_front()
+	t.ok(wood_at != null and Plot.cells(Rect2i(Vector2i(22, 4), Vector2i.ONE).grow(1)).has(wood_at), "the wood goes beside it")
+	t.eq(piles(), {Vector2i(22, 4): ["sticks", 3], wood_at: ["wood", 4]}, "and onto the same piles after that")
+	t.eq([bar_count(SAM, "wood"), all_of("wood"), all_of("sticks")], [20, 24, 3], "none lost")
+
+
+# With a crate, every hotbar slot but the tools and this many taken, and the backpack full, then a cut down.
+func cut_with_slots_free(what: String, goods: Dictionary, free: int) -> String:
+	start()
+	clear_land()
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "crate", "cell": Vector2i(30, 12), "turn": 0, "left": 0, "slots": Bag.empty(4)}})
+	give(SAM, goods)
+	var bar: Array = land.state.people[SAM].bar.duplicate(true)
+	for i in range(bar.size() - free):
+		if bar[i] == null:
+			bar[i] = {"item": "bricks", "count": Things.STACK}
+	land.set_person(SAM, {"bar": bar})
+	fill_pack(SAM)
+	grow(Vector2i(22, 5), what)
+	var slot: int = Things.TOOLS.find(Things.WILD[what].tools[0])
+	for i in Things.WILD[what].hits - 1:
+		swing(SAM, slot, [Vector2i(22, 5)])
+	return swing(SAM, slot, [Vector2i(22, 5)])
+
+
+func test_it_stays_if_none_of_what_its_for_fits(t):
+	t.eq(cut_with_slots_free("gum", {"wood": 20, "sticks": 1}, 0), Homestead.NO_ROOM, "room for its stick, but not its wood")
+	t.eq([land.state.wild.get(Vector2i(22, 5), ""), piles()], ["gum", {}], "so it stays, like a log would")
+	t.eq(cut_with_slots_free("wattle", {"wood": 19, "sticks": 20}, 0), "", "its wood fits, and the sticks go down")
+	t.eq([Carry.count(land.state.people[SAM], "wood"), Carry.count(land.state.people[SAM], "sticks"), piles().values()], [20, 20, [["sticks", 2]]], "")
+
+
+func test_a_spill_goes_on_bare_ground_before_flattening_flowers(t):
+	start()
+	clear_land()
+	for cell in Plot.cells(Rect2i(Vector2i(22, 4), Vector2i.ONE).grow(1)):
+		if cell != Vector2i(22, 5) and cell != Vector2i(21, 3):
+			grow(cell, "flowers")
+	t.eq(chop_with_full_hands(17), "", "")
+	t.eq(piles(), {Vector2i(21, 3): ["sticks", 1]}, "the one bare cell, though it's further")
+	grow(Vector2i(21, 3), "flowers")
+	land.state.builds.erase(land.state.builds.keys().filter(func(id): return land.state.builds[id].what == "pile")[0])
+	var bar: Array = land.state.people[SAM].bar.duplicate(true)
+	Bag.take(bar, "wood", 3)
+	land.set_person(SAM, {"bar": bar})
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "crate", "cell": Vector2i(30, 12), "turn": 0, "left": 0, "slots": Bag.empty(4)}})
+	grow(Vector2i(22, 5), "gum")
+	for i in Things.WILD.gum.hits:
+		swing(SAM, 0, [Vector2i(22, 5)])
+	t.eq(piles(), {Vector2i(22, 4): ["sticks", 1]}, "with none bare, the nearest flowers")
+
+
+func test_before_the_first_crate_a_full_stack_puts_nothing_down(t):
+	start()
+	clear_land()
+	give(SAM, {"stone": 20 * 4, "wood": 20})
+	fill_pack(SAM)
+	grow(Vector2i(22, 5), "gum")
+	for i in Things.WILD.gum.hits - 1:
+		swing(SAM, 0, [Vector2i(22, 5)])
+	t.eq(swing(SAM, 0, [Vector2i(22, 5)]), Homestead.ONE_STACK, "")
+	t.eq([land.state.wild.get(Vector2i(22, 5), ""), piles()], ["gum", {}], "")
+
+
+func test_a_stack_that_isnt_full_still_fills_up_first(t):
+	start()
+	clear_land()
+	t.eq(chop_with_full_hands(19), "", "")
+	t.eq(bar_count(SAM, "wood"), 20, "")
+	var by_item := {}
+	for pile: Array in piles().values():
+		by_item[pile[0]] = pile[1]
+	t.eq(by_item, {"sticks": 1, "wood": 2}, "the rest, a pile of each")
+	t.eq([all_of("wood"), all_of("sticks")], [22, 1], "none lost")
+
+
+func test_the_hit_says_what_went_on_which_pile(t):
+	start()
+	clear_land()
+	land.take_changes()
+	chop_with_full_hands(19)
+	var hit: Dictionary = land.take_changes().filter(func(one): return one.do == "hit" and one.is_last)[0]
+	var spilled := {}
+	for one: Dictionary in hit.spilled:
+		spilled[one.item] = [one.many, piles()[one.cell]]
+	t.eq([hit.gives, spilled], [{"wood": 3, "sticks": 1}, {"wood": [2, ["wood", 2]], "sticks": [1, ["sticks", 1]]}], "")
+	var steps := [1, 2]
+	t.eq(Main.floats_of(hit), [["wood", 1, Vector2(22.5, 5.5), 0]] + hit.spilled.map(func(one): return [one.item, one.many, Vector2(one.cell) + Vector2.ONE * 0.5, steps.pop_front()]),
+		"what's in hand floats up from the tree, and the rest from its pile, each a step above the last so none covers another")
+	var sent: Dictionary = Messages.open(Messages.pack("changes", {"changes": [hit]}), Messages.FROM_HOST).changes[0]
+	t.eq(sent, hit, "and it gets to everyone")
+	var bar: Array = land.state.people[SAM].bar.duplicate(true)
+	Bag.take(bar, "wood", 1)
+	land.set_person(SAM, {"bar": bar})
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "crate", "cell": Vector2i(30, 12), "turn": 0, "left": 0, "slots": Bag.empty(4)}})
+	grow(Vector2i(22, 5), "gum")
+	land.take_changes()
+	for i in Things.WILD.gum.hits:
+		swing(SAM, 0, [Vector2i(22, 5)])
+	var hits := land.take_changes().filter(func(one): return one.do == "hit")
+	t.eq(Main.floats_of(hits[0]), [], "nothing floats until it's down")
+	var onto := {}
+	for one: Dictionary in hits[-1].spilled:
+		onto[one.item] = [one.many, one.cell]
+	var first := {}
+	for one: Dictionary in hit.spilled:
+		first[one.item] = [one.many, one.cell]
+	t.eq(onto, first, "the same again, onto the same piles")
+	t.eq([piles()[first.wood[1]], piles()[first.sticks[1]]], [["wood", 4], ["sticks", 2]], "topped up")
+	grow(Vector2i(22, 5), "log")
+	land.take_changes()
+	land.set_person(SAM, {"bar": Bag.starting_bar()})
+	for i in Things.WILD.log.hits:
+		swing(SAM, 0, [Vector2i(22, 5)])
+	hit = land.take_changes().filter(func(one): return one.do == "hit" and one.is_last)[0]
+	t.eq([hit.spilled, Main.floats_of(hit)], [[], [["wood", 3, Vector2(22.5, 5.5), -1]]], "nothing spilled, so it floats as anything else does")
+
+
+func test_with_no_room_at_all_it_stays(t):
+	start()
+	clear_land()
+	t.eq(chop_with_full_hands(0), Homestead.NO_ROOM_YET, "nothing of it fits")
+	t.eq([land.state.wild.get(Vector2i(22, 5), ""), piles()], ["gum", {}], "so it stays, and nothing's put down")
+
+
+func test_with_nowhere_to_put_it_down_it_stays(t):
+	start()
+	clear_land()
+	for cell in Plot.cells(Rect2i(Vector2i(22, 4), Vector2i.ONE).grow(1)):
+		if cell != Vector2i(22, 5):
+			grow(cell, "bush")
+	t.eq(chop_with_full_hands(17), Homestead.NO_ROOM_YET, "bushes all round")
+	t.eq([land.state.wild.get(Vector2i(22, 5), ""), bar_count(SAM, "wood"), piles()], ["gum", 17, {}], "")
 	t.eq(bar_count(SAM, "wood"), 17, "and none of it was taken")
 
 

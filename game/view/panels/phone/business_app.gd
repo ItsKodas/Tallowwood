@@ -95,7 +95,7 @@ func _show_staff() -> void:
 
 
 func _person(name: String, one: Dictionary) -> Control:
-	var face := StaffFace.new([{"picture": Faces.of(RestTalk.look_of(one.look))}, {"words": name}])
+	var face := StaffFace.new([{"picture": Faces.of(Known.look_of(Session.state, one.look, "car"))}, {"words": name}])
 	face.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var go := ChunkyButton.new([{"words": "Let go"}], func(): Session.ask("let_go", {"name": name}))
 	var other: String = "prep" if one.job == "counter" else "counter"
