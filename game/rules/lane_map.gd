@@ -34,8 +34,16 @@ const MORE_UNUSED := "%d more spaces unused"
 var drive := {}
 # {cell: width}, driveway with no space on it.
 var lanes := {}
-# {cell: Array[Vector2i]}, the side neighbours a car may move to from a tile it can drive on, in Plot.SIDES order.
-var ways := {}
+# {cell: Array[Vector2i]}, the side neighbours a car may move to from a tile it can drive on, in Plot.SIDES order. Only
+# worked out when it's asked for, since only drivers need it.
+var ways: Dictionary:
+	get:
+		if _ways == null:
+			_ways = _make_ways()
+		return _ways
+var _ways: Variant = null
+var _joined := PackedByteArray()
+var _width := PackedInt32Array()
 # {cell: true}, tiles a car can reach from a way in.
 var usable := {}
 # The ways in, left to right: {"from", "to" (not included), "wide", "why"}.
@@ -199,7 +207,7 @@ static func make(drive_cells: Array[Vector2i], spaces_at: Array[Dictionary]) -> 
 	reached.resize(n)
 	if x1 >= 0:
 		_widths(lane, width, x0, x1, y0, y1)
-		_joins(lane, width, joins, x0, x1, y0, y1)
+		_join_up(lane, width, joins, x0, x1, y0, y1)
 	# The ways in: runs of lane where the strip meets the tarmac.
 	var queue := PackedInt32Array()
 	var x := 0
@@ -258,17 +266,6 @@ static func make(drive_cells: Array[Vector2i], spaces_at: Array[Dictionary]) -> 
 				continue
 			var wide := width[i]
 			out.lanes[cell] = wide
-			if wide >= TWO_WAY and wide < TOO_WIDE:
-				var next_to: Array[Vector2i] = []
-				if gy > 0 and joins[i - w] & 2:
-					next_to.append(cell + Vector2i.UP)
-				if joins[i] & 2:
-					next_to.append(cell + Vector2i.DOWN)
-				if gx > 0 and joins[i - 1] & 1:
-					next_to.append(cell + Vector2i.LEFT)
-				if joins[i] & 1:
-					next_to.append(cell + Vector2i.RIGHT)
-				out.ways[cell] = next_to
 			if reached[i] != 0:
 				out.usable[cell] = true
 			elif wide < TWO_WAY:
@@ -281,6 +278,29 @@ static func make(drive_cells: Array[Vector2i], spaces_at: Array[Dictionary]) -> 
 		var mouth := mouth_of(space)
 		out.spaces[Vector2i(space.cell)] = {"mouth": mouth, "faces": Plot.side_way("front", space.turn), "why": _why_space(mouth, lane, width, reached)}
 	_marks(out, reached, width, w, n)
+	out._joined = joins
+	out._width = width
+	return out
+
+
+func _make_ways() -> Dictionary:
+	var out := {}
+	var w := GRID.size.x
+	for cell: Vector2i in lanes:
+		var wide: int = lanes[cell]
+		if wide < TWO_WAY or wide >= TOO_WIDE:
+			continue
+		var i := _index(cell)
+		var next_to: Array[Vector2i] = []
+		if i >= w and _joined[i - w] & 2:
+			next_to.append(cell + Vector2i.UP)
+		if _joined[i] & 2:
+			next_to.append(cell + Vector2i.DOWN)
+		if cell.x > 0 and _joined[i - 1] & 1:
+			next_to.append(cell + Vector2i.LEFT)
+		if _joined[i] & 1:
+			next_to.append(cell + Vector2i.RIGHT)
+		out[cell] = next_to
 	return out
 
 
@@ -347,7 +367,7 @@ static func _widths(lane: PackedByteArray, width: PackedInt32Array, x0: int, x1:
 
 
 # Which neighbours join: bit 1 to the right, bit 2 below. Both must be drivable, and one two-way square must hold both.
-static func _joins(lane: PackedByteArray, width: PackedInt32Array, joins: PackedByteArray, x0: int, x1: int, y0: int, y1: int) -> void:
+static func _join_up(lane: PackedByteArray, width: PackedInt32Array, joins: PackedByteArray, x0: int, x1: int, y0: int, y1: int) -> void:
 	var w := GRID.size.x
 	var bw := x1 - x0 + 1
 	var bh := y1 - y0 + 1

@@ -93,8 +93,9 @@ static func why_not_put(state: Dictionary, build: Dictionary, moving := 0, strip
 		var paved := driveway_cells(state, moving)
 		if not cells.all(func(cell: Vector2i) -> bool: return paved.has(cell)):
 			return ON_DRIVEWAY
-	if cells.any(func(cell: Vector2i) -> bool: return _is_floor_planned(state, cell)):
-		return FLOOR_PLANNED
+	for cell in cells:
+		if _is_floor_planned(state, cell):
+			return FLOOR_PLANNED
 	return ""
 
 
@@ -118,8 +119,11 @@ static func driveway_cells(state: Dictionary, moving := 0) -> Dictionary:
 static func strip_of(state: Dictionary, moving := 0, plans := true) -> Dictionary:
 	var columns := {}
 	var bays: Array[Vector2i] = []
-	for id: int in state.builds:
-		var build: Dictionary = state.builds[id]
+	var ids: Array = state.builds.keys()
+	var builds: Array = state.builds.values()
+	for i in ids.size():
+		var id: int = ids[i]
+		var build: Dictionary = builds[i]
 		if id == moving or not build.has("cell"):
 			continue
 		# Only what starts on the strip can be on it.
@@ -184,8 +188,11 @@ static func by_cell(state: Dictionary, within := Rect2i()) -> Dictionary:
 	var is_all := within.size == Vector2i.ZERO
 	# Nothing's bigger than a long bay, so anything starting further off than that can't touch.
 	var near := within.grow(12)
-	for id: int in state.builds:
-		var build: Dictionary = state.builds[id]
+	var ids: Array = state.builds.keys()
+	var builds: Array = state.builds.values()
+	for i in ids.size():
+		var id: int = ids[i]
+		var build: Dictionary = builds[i]
 		if not is_all and not build.has("at"):
 			var cell: Vector2i = build.cell
 			if not near.has_point(cell) or not Plot.area(build).intersects(within):
