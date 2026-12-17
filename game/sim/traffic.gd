@@ -124,6 +124,10 @@ var _luck := RandomNumberGenerator.new()
 var _until_check := 0.0
 # For tests: the chance anyone cooks, whatever the hour. Less than 0 goes by the hour.
 var grill_odds := -1.0
+# Off in tests that count the seconds things take: everyone walks at WALK, and nobody wanders, stops for a look or stretches.
+var lively := true
+# Seconds of walking about, for how each stranger's speed wanders.
+var walked := 0.0
 
 
 func _init(land: Homestead) -> void:
@@ -141,6 +145,7 @@ func clear() -> void:
 
 
 func step(seconds: float) -> void:
+	walked += seconds
 	for side in 2:
 		_until_next[side] -= seconds
 		if _until_next[side] <= 0.0:
@@ -860,6 +865,7 @@ func _send_in(vehicle: Dictionary) -> void:
 	var shopper := {
 		"id": vehicle.id, "at": _door_of(vehicle), "facing": PI / 2.0, "way": [], "doing": "in", "item": "", "many": vehicle.many,
 		"from": 0, "wait": 0.6, "carries": "", "rests": vehicle.get("is_resting", false), "seat": {}, "sat": 0.0, "rung": vehicle.get("rung", false),
+		"speed": Moving.speed_of(vehicle.id) if lively else WALK,
 	}
 	# Someone we rang who came only to sit stays in the car if there's no seat they can get to now.
 	if shopper.rung and vehicle.wants.is_empty() and not vehicle.has("applying") and not _find_seat(shopper):
@@ -1185,6 +1191,23 @@ func _head_back(shopper: Dictionary) -> void:
 	var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {door: true}, _home().in_the_way())
 	shopper.way = [door] if way == null else way
 	shopper.is_stuck = way == null
+	# Some stop for a look about first, if nobody's about to want the space.
+	if lively and has_room_to_spare():
+		shopper.wait = maxf(shopper.wait, Moving.pause_of(shopper.id))
+
+
+# Whether nobody's about to want a space: nothing pulling in, nothing on its way that might stop, and room for the hungry.
+func has_room_to_spare() -> bool:
+	var hungry := 0
+	for vehicle in vehicles:
+		if vehicle.doing == PULLING_IN:
+			return false
+		var might_stop: bool = not vehicle.get("wants", []).is_empty() or not vehicle.get("hungry", []).is_empty()
+		if vehicle.doing == DRIVING and might_stop and vehicle.x > -READS_FROM and vehicle.x < Plot.SIZE.x + READS_FROM:
+			return false
+		if vehicle.has("hungry_for") and vehicle.doing != DRIVING:
+			hungry += 1
+	return hungry < roundi(Dishes.MOST_PARKED * _home().more_hands()) - 1
 
 
 # Off they go, so whoever was chatting with them knows.
@@ -1235,7 +1258,8 @@ func _walk(shopper: Dictionary, seconds: float) -> void:
 	var to: Vector2 = Vector2(shopper.way[0]) + Vector2.ONE * 0.5
 	if shopper.at.distance_to(to) > 0.02:
 		shopper.facing = (to - shopper.at).angle()
-	shopper.at = shopper.at.move_toward(to, WALK * seconds)
+	var speed: float = shopper.get("speed", WALK) * Moving.drift(shopper.id, walked) if lively else WALK
+	shopper.at = shopper.at.move_toward(to, speed * seconds)
 	if shopper.at.distance_to(to) <= 0.02:
 		shopper.way.pop_front()
 
