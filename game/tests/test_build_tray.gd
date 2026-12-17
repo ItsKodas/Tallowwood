@@ -1,0 +1,125 @@
+extends "res://tests/build_main.gd"
+
+# The tray along the bottom of build mode: Plan or Build, the categories, the tools, and a row of pictures.
+
+
+func make_tray(has: Callable) -> BuildTray:
+	var holder := Node.new()
+	var tray := BuildTray.new(holder, has)
+	tray.add_child(holder)
+	(Engine.get_main_loop() as SceneTree).root.add_child(tray)
+	return tray
+
+
+# Review Focus 3. The smallest window, at every UI size: the strip fits across, and no picture's words run out of it.
+func test_tray_fits_at_every_ui_size(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var window := tree.root
+	var was := [window.content_scale_mode, window.content_scale_factor, window.size]
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	window.size = Vector2i(UiSize.LEAST_ROOM)
+	var names := []
+	for steps in range(-4, 9):
+		var scale := UiSize.pixels(UiSize.LEAST_ROOM, steps)
+		window.content_scale_factor = scale
+		var room := UiSize.LEAST_ROOM / scale
+		var tray := make_tray(func(_item: String) -> int: return 999)
+		await tree.process_frame
+		await tree.process_frame
+		for category in BuildTray.names():
+			tray.open_category(category)
+			await tree.process_frame
+			t.ok(tray.strip_width() <= room.x - Hud.MARGIN * 2.0, "the strip fits across at %s: %s of %s" % [scale, tray.strip_width(), room.x])
+			t.ok(tray.height() <= room.y * 0.4, "and leaves the land at %s: %s" % [scale, tray.height()])
+			for tile in tray.tiles():
+				names.append(tile.what)
+				t.ok(tile.words_fit(), "%s fits its picture at %s" % [tile.what, scale])
+		tray.free()
+	for name: String in BuildTray.names():
+		t.ok(IconPictures.PICTURES.has(BuildTray.TAB_ICONS[name]), "%s has a picture" % name)
+	t.eq(BuildTray.TAB_ICONS["Garden"], Things.WATERING_CAN, "the garden's tab is the can")
+	t.ok("help_wanted" in names or names.any(func(what): return Things.BUILDS.get(what, {}).get("name", "") == "Help Wanted sign"), "the longest names were tried")
+	window.content_scale_mode = was[0]
+	window.content_scale_factor = was[1]
+	window.size = was[2]
+	await tree.process_frame
+
+
+func test_picking_keeps_placing(t):
+	var window := (Engine.get_main_loop() as SceneTree).root
+	var was_size := window.size
+	window.size = Vector2i(1280, 720)
+	await open_main()
+	press(KEY_B)
+	main.build_mode.set_side(false)
+	main.tray.picked.emit("crate")
+	t.eq(main.hands.mode, Hands.PLACING, "")
+	main.build_mode.eye = main.folks.spot + Vector2(5, 6)
+	await frames(4)
+	main._pointer = main.get_viewport_rect().size / 2.0
+	await frames(2)
+	t.eq(main.hands.cursor, "pencil", "a pencil in Plan")
+	t.ok(main.hands.note.begins_with("Plan: "), main.hands.note)
+	main.hands.press(true)
+	await frames(2)
+	main.hands.press(false)
+	await frames(2)
+	t.eq(land.state.wanted.size(), 1, "planned from afar")
+	t.eq(main.hands.mode, Hands.PLACING, "and still placing")
+	main.tray.piece_picked.emit("timber_wall")
+	await frames(2)
+	t.ok(main.hands.note.ends_with("Shift: line, Ctrl+Shift: area"), main.hands.note)
+	main.build_mode.set_side(true)
+	main.tray.picked.emit("crate")
+	await frames(2)
+	t.ok(main.hands.cursor.begins_with(Things.HAMMER), "a hammer in Build: %s" % main.hands.cursor)
+	t.ok(main.hands.note.begins_with("Build: "), main.hands.note)
+	close_main()
+	window.size = was_size
+
+
+func test_plan_greys_move_roof_and_table_tops(t):
+	var tray := make_tray(func(_item: String) -> int: return 9)
+	await frames()
+	tray.set_side(false)
+	for tool in [BuildMode.MOVE, BuildMode.ROOF]:
+		t.ok(tray.tool_button(tool).disabled, "%s can't in Plan" % tool)
+		t.eq(tray.tool_button(tool).tooltip_text, "Switch to Build", "")
+	t.ok(not tray.tool_button(BuildMode.TAKE_DOWN).disabled, "take down can")
+	tray.open_category("Comforts")
+	var radio: Variant = tray.tiles().filter(func(tile): return tile.what == "wireless")[0]
+	t.ok(radio.disabled, "a radio goes on a table")
+	t.eq(radio.tooltip_text, "Switch to Build to put this on a table", "")
+	for tile in tray.tiles().filter(func(one): return Strings.is_kind(one.what)):
+		t.ok(tile.disabled and tile.tooltip_text == "Switch to Build to hang these", "%s hangs from hooks" % tile.what)
+	tray.set_side(true)
+	t.ok(not tray.tool_button(BuildMode.MOVE).disabled and not radio.disabled, "all of them in Build")
+	var sides := []
+	tray.side_changed.connect(func(is_build): sides.append(is_build))
+	tray.side_button(false).pressed.emit()
+	t.eq(sides, [false], "the switch says so")
+	tray.free()
+
+
+func test_counts_show_have_and_need(t):
+	var has := {"planks": 3}
+	var tray := make_tray(func(item: String) -> int: return has.get(item, 0))
+	await frames()
+	tray.open_category(BuildTray.BUILDINGS)
+	var wall: Variant = tray.tiles().filter(func(tile): return tile.what == "timber_wall")[0]
+	t.eq(wall.make_text(), BuildTray.Tile.CAN_MAKE % 1, "3 planks make one wall of 2")
+	t.eq(wall.parts(), [{"item": "planks", "text": "3/2", "is_short": false}], "have 3, a wall takes 2")
+	has.planks = 1
+	tray.show_counts(func(item: String) -> int: return has.get(item, 0))
+	t.eq([wall.make_text(), wall.parts()[0].is_short], [BuildTray.Tile.CAN_MAKE % 0, true], "short")
+	has.planks = 40
+	tray.show_counts(func(item: String) -> int: return has.get(item, 0))
+	t.eq(wall.make_text(), BuildTray.Tile.CAN_MAKE % 20, "")
+	t.ok(wall.tooltip_text.contains("2 planks"), wall.tooltip_text)
+	# Two parts: as many as the scarcer allows, and each has its own colour.
+	tray.open_category("Kitchen")
+	var fridge: Variant = tray.tiles().filter(func(tile): return tile.what == "fridge")[0]
+	t.eq(fridge.make_text(), BuildTray.Tile.CAN_MAKE % 0, "no glass, no fridge")
+	t.eq(fridge.parts(), [{"item": "planks", "text": "40/8", "is_short": false}, {"item": "glass", "text": "0/1", "is_short": true}], "")
+	t.ok(fridge.parts_fit(), "both fit across the card: %s of %s" % [fridge._parts_width(), BuildTray.Tile.inner_width(fridge._each())])
+	tray.free()

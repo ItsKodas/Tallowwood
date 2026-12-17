@@ -50,12 +50,25 @@ static func tool(what: String) -> Mesh:
 	return Blocks.keep("tool " + what, _make_tool.bind(what))
 
 
+# A small dark torch held in the fist, its lens to the front (z), pale when it's off and bright when it's on.
+static func flashlight(lit: bool) -> Mesh:
+	return Blocks.keep("flashlight %s" % lit, func():
+		var blocks := Blocks.new()
+		blocks.box(Vector3(0.0, 0.0, 0.06), Vector3(0.06, 0.06, 0.2), FLASHLIGHT_BODY)
+		blocks.box(Vector3(0.0, 0.0, 0.17), Vector3(0.08, 0.08, 0.05), FLASHLIGHT_BODY)
+		blocks.box(Vector3(0.0, 0.0, 0.2), Vector3(0.062, 0.062, 0.012), FLASHLIGHT_LIT if lit else FLASHLIGHT_LENS)
+		return blocks.mesh(Blocks.person()))
+
+
 static func handful(item: String, count: int) -> Mesh:
 	return Blocks.keep("held %s %d" % [item, count], _make_handful.bind(item, count))
 
 
 # An armful sits on the hands from y BOTTOM up, with its back against the chest at z BACK. Logs and boards lie across
 # the arms, the rest stacks up from a row between the hands. Only so many show however many there are.
+const FLASHLIGHT_BODY := Color("2a2438")
+const FLASHLIGHT_LENS := Color("c3ccd6")
+const FLASHLIGHT_LIT := Color("fff3d6")
 const BOTTOM := -0.1
 const BACK := -0.13
 const MOST_HELD := 6

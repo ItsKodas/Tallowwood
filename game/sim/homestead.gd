@@ -67,6 +67,7 @@ const TAKEN := "Someone's already in it."
 const SITTING := "Someone's sitting on it."
 const NO_SEATS := "There's no room left to sit."
 const GONE := "It's not there any more."
+const CARRIED := "Someone's carrying that."
 const NONSENSE := "That didn't work."
 const FULL := "It's full."
 const WONT_TAKE := "That doesn't go in here."
@@ -75,6 +76,9 @@ const EMPTY_BOX := "Nothing in it yet."
 const KEEP_TOOLS := "Tools stay with you."
 const NOTHING_MATCHES := "You aren't carrying anything that's already in there."
 const NO_ROOM_THERE := "There's no room for it there."
+const ONLY_FLASHLIGHT := "Only a flashlight goes in your Off hand."
+const HANDS_HAVE_PLATES := "Your Off hand's full of plates."
+const NOTHING_TO_LIGHT := "Put a flashlight in your Off hand to light it."
 const WONT_FIT := "Your things won't fit in a smaller pack."
 const LISTS := ["bar", "pack"]
 
@@ -157,6 +161,9 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Parking.drop_bad_marks(state)
 	# Visitors don't last past a save.
 	state.visitors_on = {}
+	# Nor does where anyone was heading to build, or what they were carrying, which is still where it was.
+	state.heading = {}
+	state.carrying = {}
 	state.rest_open = false
 	# Nor do customers, whoever was applying for work, or a lot half made.
 	state.applicant = {}
@@ -342,6 +349,16 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.money = change.money
 		"visitors_on":
 			to.visitors_on = change.on
+		"carrying":
+			if change.id == 0:
+				to.get_or_add("carrying", {}).erase(change.name)
+			else:
+				to.get_or_add("carrying", {})[change.name] = change.id
+		"heading":
+			if change.to.is_empty():
+				to.get_or_add("heading", {}).erase(change.name)
+			else:
+				to.get_or_add("heading", {})[change.name] = change.to
 		"rest_open":
 			to.rest_open = change.is
 		"staff":
@@ -409,6 +426,9 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 
 
 func change(what: Dictionary) -> void:
+	# Long grass and flowers under what goes down are flattened first, so everyone hears of it.
+	for cell in _trampled_by(what):
+		change({"do": "wild", "cell": cell, "what": ""})
 	# Something taken from a shelf or a ticket handed out leaves what's in the way as it was, and what's been worked
 	# out about it.
 	var moves: bool = what.do in ["wild", "piece"] or (
@@ -418,6 +438,16 @@ func change(what: Dictionary) -> void:
 		_in_the_way = null
 	# Copied, so nothing that happens later alters what's waiting to be sent.
 	_changes.append(what.duplicate(true))
+
+
+# The cells of long grass and flowers a change puts something down on.
+func _trampled_by(what: Dictionary) -> Array:
+	var cells := []
+	if what.do == "build" and what.build is Dictionary and not Tops.rides(what.build):
+		cells = Plot.cells_of(what.build)
+	elif what.do == "piece" and what.piece != null and Edges.is_cell(what.at):
+		cells = [Edges.cell_of(what.at)]
+	return cells.filter(func(cell): return state.wild.get(cell, "") in Things.TRAMPLED)
 
 
 # What nobody can walk through now.
@@ -453,6 +483,9 @@ func arrive(name: String, look: Dictionary) -> void:
 
 
 func go_away(name: String) -> void:
+	_put_back(name)
+	if state.get("heading", {}).has(name):
+		change({"do": "heading", "name": name, "to": {}})
 	if state.people.has(name) and state.people[name].here:
 		making.put_away(name)
 		rescue.forget(name)
@@ -483,6 +516,11 @@ func people_here() -> Array:
 
 func set_person(name: String, fields: Dictionary) -> void:
 	change({"do": "person", "name": name, "person": state.people[name].merged(fields, true)})
+	# Asleep or out cold, they put down what they carry and aren't heading anywhere, so friends can have it.
+	if fields.get("asleep", false) or not fields.get("out", {}).is_empty():
+		_put_back(name)
+		if not state.get("heading", {}).get(name, {}).is_empty():
+			change({"do": "heading", "name": name, "to": {}})
 
 
 # What someone carries, from a working copy made by Carry.copy.
@@ -540,14 +578,20 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"take_down":
 			return _take_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"place_these":
-			return place_these(name, args.what, args.cells) if _are(args, {"what": TYPE_STRING, "cells": TYPE_ARRAY}) else NONSENSE
+			if args.has("plan") and not args.plan is bool:
+				return NONSENSE
+			return place_these(name, args.what, args.cells, args.get("plan", false)) if _are(args, {"what": TYPE_STRING, "cells": TYPE_ARRAY}) else NONSENSE
 		"hang":
 			return _hang(name, args.what, args.get("from"), args.get("to")) if _are(args, {"what": TYPE_STRING}) else NONSENSE
 		"unhang":
 			return _unhang(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"shift":
 			return _shift(name, args.from, args.to) if _are(args, {"from": TYPE_INT, "to": TYPE_INT}) else NONSENSE
+		"light":
+			return _light(name)
 		"carry_move":
+			if args.get("from_list") == "off" or args.get("to_list") == "off":
+				return _off_hand_move(name, args.from_list, args.from, args.to_list, args.to, args.item) if _are(args, {"from_list": TYPE_STRING, "from": TYPE_INT, "to_list": TYPE_STRING, "to": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
 			return _carry_move(name, args.from_list, args.from, args.to_list, args.to, args.item) if _are(args, {"from_list": TYPE_STRING, "from": TYPE_INT, "to_list": TYPE_STRING, "to": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
 		"carry_send":
 			return _carry_send(name, args.list, args.slot, args.item) if _are(args, {"list": TYPE_STRING, "slot": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
@@ -640,7 +684,9 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"door":
 			return carpentry.hold_door(name, args.at, args.is_open) if _are(args, {"at": TYPE_VECTOR2I, "is_open": TYPE_BOOL}) else NONSENSE
 		"unplan":
-			return carpentry.unplan(name, args.from, args.to) if _are(args, {"from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I}) else NONSENSE
+			if not _are(args, {"from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I}) or args.get("who", "") is not String:
+				return NONSENSE
+			return carpentry.unplan(name, args.from, args.to, bool(args.get("mine_only", false)), bool(args.get("my_wants", false)), args.get("who", ""))
 		"build_piece":
 			return carpentry.build(name, args.at) if _are(args, {"at": TYPE_VECTOR2I}) else NONSENSE
 		"take_piece":
@@ -651,6 +697,10 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return carpentry.start(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"unwant":
 			return carpentry.unwant(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"heading":
+			return _head(name, args)
+		"carry":
+			return _carry(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"lie_down":
 			return _lie_down(name, args.bed) if _are(args, {"bed": TYPE_INT}) else NONSENSE
 		"get_up":
@@ -661,6 +711,72 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"sit":
 			return _sit(name, args.id, args.place) if _are(args, {"id": TYPE_INT, "place": TYPE_INT}) else NONSENSE
 	return NONSENSE
+
+
+# Picks a build up to carry it somewhere out of reach, from build mode. It stays where it was on the land, and moving it is
+# setting it down. id 0 puts back whatever I'm carrying.
+func _carry(name: String, id: int) -> String:
+	if id == 0:
+		_put_back(name)
+		return ""
+	if not state.builds.has(id):
+		return GONE
+	var build: Dictionary = state.builds[id]
+	if build.get("left", 0) > 0:
+		return NONSENSE
+	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
+		return TOO_FAR
+	if carried_by(state, id) not in ["", name]:
+		return CARRIED
+	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
+		return Parking.PARKED_THERE
+	var why := Parking.why_not_lift(state, id)
+	if why == "":
+		why = why_not_touch_seat(state, id)
+	if why != "":
+		return why
+	if state.get("carrying", {}).get(name, 0) != id:
+		change({"do": "carrying", "name": name, "id": id})
+	return ""
+
+
+func _put_back(name: String) -> void:
+	if state.get("carrying", {}).has(name):
+		change({"do": "carrying", "name": name, "id": 0})
+
+
+# Who's carrying this build, or "".
+static func carried_by(in_state: Dictionary, id: int) -> String:
+	var carrying: Dictionary = in_state.get("carrying", {})
+	for name in carrying:
+		if carrying[name] == id:
+			return name
+	return ""
+
+
+# Where my character is walking to build or take down, for friends to see: a plan or piece's place, a planned or built
+# thing's id, a cell of soil, or nothing.
+func _head(name: String, to: Dictionary) -> String:
+	if to.is_empty():
+		if state.get("heading", {}).has(name):
+			change({"do": "heading", "name": name, "to": {}})
+		return ""
+	if to.size() != 1:
+		return NONSENSE
+	var is_there := false
+	if _are(to, {"at": TYPE_VECTOR2I}):
+		is_there = state.plans.has(to.at) or not Carpentry.piece_at(state, to.at).is_empty()
+	elif _are(to, {"id": TYPE_INT}):
+		is_there = state.wanted.has(to.id) or state.builds.has(to.id)
+	elif _are(to, {"cell": TYPE_VECTOR2I}):
+		is_there = state.soil.has(to.cell)
+	else:
+		return NONSENSE
+	if not is_there:
+		return GONE
+	if state.get("heading", {}).get(name) != to:
+		change({"do": "heading", "name": name, "to": to})
+	return ""
 
 
 static func _are(args: Dictionary, types: Dictionary) -> bool:
@@ -773,7 +889,7 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	# Plain loops from here on: this is checked for every tile of a drag.
 	var wild: Dictionary = in_state.wild
 	for one in cells:
-		if wild.has(one):
+		if wild.has(one) and not wild[one] in Things.TRAMPLED:
 			return CLEAR_IT
 	# Bare soil can be built over, but nothing's put down on it, or planting would be a mess.
 	for one in cells:
@@ -892,8 +1008,9 @@ static func lay_out(in_state: Dictionary, what: String, cells: Array, spots: Arr
 	return {"fits": fits, "waits": waits, "why": why}
 
 
-# Lays a drag of driveway: what's in reach and paid for goes up, and the rest that could go there is planned.
-func place_these(name: String, what: String, cells: Array) -> String:
+# Lays a drag of driveway: what's in reach and paid for goes up, and the rest that could go there is planned. From build mode
+# (only_plan) all of it's planned.
+func place_these(name: String, what: String, cells: Array, only_plan := false) -> String:
 	if what != Parking.DRIVEWAY or cells.is_empty() or cells.size() > Carpentry.MOST_AT_ONCE or not cells.all(func(one): return one is Vector2i):
 		return NONSENSE
 	var shown := lay_out(state, what, cells, spots_here())
@@ -902,7 +1019,7 @@ func place_these(name: String, what: String, cells: Array) -> String:
 	for cell: Vector2i in shown.fits + shown.waits:
 		var build := {"what": what, "cell": cell, "turn": 0}
 		var is_near := Plot.far_from(_spots[name], Plot.area(build)) <= BUILD_REACH + REACH_SLACK
-		if cell in shown.fits and is_near and can_afford(state, name, _spots[name], what):
+		if not only_plan and cell in shown.fits and is_near and can_afford(state, name, _spots[name], what):
 			_pay(name, Things.BUILDS[what].cost)
 			placed = state.next_id
 			change({"do": "build", "id": placed, "build": build.merged({"left": 0, "by": name})})
@@ -1148,7 +1265,12 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 	var to := Dishes.faced(state, where(build.what, args))
 	if to.is_empty():
 		return NONSENSE
-	if [build, to].any(func(one): return Plot.far_from(_spots[name], Plot.area(one)) > BUILD_REACH + REACH_SLACK):
+	var carrier := carried_by(state, id)
+	if carrier != "" and carrier != name:
+		return CARRIED
+	# Carrying it, only where it's going has to be in reach.
+	var ends := [to] if carrier == name else [build, to]
+	if ends.any(func(one): return Plot.far_from(_spots[name], Plot.area(one)) > BUILD_REACH + REACH_SLACK):
 		return TOO_FAR
 	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
 		return Parking.PARKED_THERE
@@ -1167,6 +1289,8 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 		for rider in Tops.riders_on(state, id):
 			change({"do": "build", "id": rider, "build": state.builds[rider].merged(Tops.carried(state.builds[rider], build, moved), true)})
 	traffic.has_moved(id)
+	if carrier == name:
+		_put_back(name)
 	change({"do": "placed", "by": name, "id": id})
 	return ""
 
@@ -1209,6 +1333,8 @@ func _take_down(name: String, id: int) -> String:
 	if not state.builds.has(id):
 		return GONE
 	var build: Dictionary = state.builds[id]
+	if carried_by(state, id) not in ["", name]:
+		return CARRIED
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
 		return TOO_FAR
 	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
@@ -1350,6 +1476,46 @@ func _carry_move(name: String, from_list: String, from: int, to_list: String, to
 		b[to] = a[from]
 		a[from] = other
 	set_carried(name, carry)
+	return ""
+
+
+# Into the Off hand from the hotbar or backpack, or out again. Only a flashlight goes in, never over plates. Out, it's off.
+func _off_hand_move(name: String, from_list: String, from: int, to_list: String, to: int, item: String) -> String:
+	var person: Dictionary = state.people[name]
+	var off: Variant = person.get("off_hand")
+	var carry := carried(name)
+	var ends := {"bar": carry.bar.size(), "pack": Carry.room_in(carry)}
+	if from_list == "off" and to_list == "off":
+		return ""
+	if to_list == "off":
+		if to != 0 or not _is_there(carry, from_list, from, item):
+			return NONSENSE
+		if not item in Things.OFF_HAND:
+			return ONLY_FLASHLIGHT
+		if not person.get("plates", []).is_empty():
+			return HANDS_HAVE_PLATES
+		var taken: Dictionary = carry[from_list][from]
+		carry[from_list][from] = off
+		set_carried(name, carry)
+		set_person(name, {"off_hand": taken, "light_on": false})
+		return ""
+	if from != 0 or off == null or off.item != item or not to_list in LISTS or to < 0 or to >= ends[to_list]:
+		return NONSENSE
+	var other: Variant = carry[to_list][to]
+	if other != null and not other.item in Things.OFF_HAND:
+		return NO_ROOM_THERE
+	carry[to_list][to] = off
+	set_carried(name, carry)
+	set_person(name, {"off_hand": other, "light_on": false})
+	return ""
+
+
+# H: the flashlight in my Off hand on or off.
+func _light(name: String) -> String:
+	var off: Variant = state.people[name].get("off_hand")
+	if off == null or off.item != "flashlight":
+		return NOTHING_TO_LIGHT
+	set_person(name, {"light_on": not state.people[name].get("light_on", false)})
 	return ""
 
 

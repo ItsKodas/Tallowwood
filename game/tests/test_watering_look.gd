@@ -177,10 +177,9 @@ func test_shift_and_drag_sends_one_row(t):
 	t.eq(asked, [["water_row", ""]], "sent once")
 	t.ok(not hands.is_dragging(), "and done")
 	t.eq(land.state.people[SAM].water, Water.CAN_HOLDS - 8, "8 tiles watered")
-	# Opening the map, or the window losing the mouse, drops it without sending.
-	for drop: Callable in [func() -> void: hands.is_on_map = true, hands.let_go]:
+	# Letting go, as opening the map or the window losing the mouse does, drops it without sending.
+	for drop: Callable in [hands.let_go]:
 		asked.clear()
-		hands.is_on_map = false
 		under[0] = Vector2i(21, 12)
 		_mouse(true)
 		hands.press(true)
@@ -190,7 +189,6 @@ func test_shift_and_drag_sends_one_row(t):
 		hands.step(0.1, Vector2.ZERO, true)
 		_mouse(false)
 		hands.press(false)
-		hands.is_on_map = false
 		hands.step(0.1, Vector2.ZERO, true)
 		t.ok(not hands.is_dragging(), "dropped")
 		t.eq(asked, [], "and nothing sent")

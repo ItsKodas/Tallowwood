@@ -19,6 +19,11 @@ const BENCH_HIGH := 2.0
 const OPEN_HIGH := 1.5
 const BOARD_OPEN := Color("3f7d46")
 const BOARD_CLOSED := Color("b23a34")
+# In build mode, how far in from the edge the arrow to my character sits, and how big it is.
+const ARROW_IN := 26.0
+const ARROW_SIZE := 11.0
+const ON_IT := "%s's on it"
+const TAG_PAD := Vector2(5.0, 3.0)
 
 # For beside the pointer, or "".
 var note := ""
@@ -77,9 +82,7 @@ func _draw() -> void:
 	# Under names, so they're never hidden.
 	_draw_open(brush)
 	var places := _main.folks.name_places()
-	# N typed into the host's console, or any box, is only a letter.
-	var asks_names := Input.is_action_pressed("show_names") and not _main.around.console.visible and not get_viewport().gui_get_focus_owner() is LineEdit
-	var shows_all := Session.people_here().size() > 1 or asks_names
+	var names := shown_names()
 	for player in places:
 		var at := _main.screen.on_screen(places[player])
 		var person: Dictionary = Session.state.people.get(player, {})
@@ -90,8 +93,17 @@ func _draw() -> void:
 			brush.words("z".repeat(zeds), at - Vector2(0.0, 26.0))
 		if _main.is_indoors() and player != Session.me and not _main.can_see(Vector2(places[player].x, places[player].z)):
 			at = at.clamp(KEEPS_IN, Vector2(size.x, _main.hud.top_of_bar()) - KEEPS_IN)
-		if shows_all and (player != Session.me or asks_names):
-			brush.words(player, at - Vector2(0.0, 8.0), Brush.WORDS - 1, PlainLook.PEOPLE[person.look.color].lightened(0.35))
+		if player in names:
+			brush.words(player, at - Vector2(0.0, 8.0), Brush.WORDS - 1, Folks.colour_of(person).lightened(0.35))
+	# On a little dark tag edged in their colour, as it sits on a plan's checks.
+	for tag in on_it():
+		var at := _main.screen.on_screen(Vector3(tag.ground.x, 0.6, tag.ground.y))
+		var room := Brush.words_size(tag.words, -1.0, Brush.WORDS - 1) + TAG_PAD * 2.0
+		brush.box(Rect2((at - room / 2.0).round(), room.round()), Brush.DARK, tag.colour.lightened(0.2))
+		brush.words(tag.words, at, Brush.WORDS - 1, tag.colour.lightened(0.35))
+	var arrow: Variant = edge_arrow()
+	if arrow != null:
+		_draw_arrow(arrow.at, arrow.angle, _main.folks.marker_colour())
 	_draw_benches(brush)
 	_draw_counters(brush)
 	for id in _sayings:
@@ -110,6 +122,79 @@ func _draw() -> void:
 	if note != "":
 		var room := Brush.note_size(note, NOTE_WIDTH)
 		brush.note(note, Rect2((pointer + NOTE_OFF).min(size - room).round(), room))
+
+
+# Whose names show over them: everyone else's while anyone else is here, and mine too while N is held. N typed into the
+# host's console, or any box, is only a letter.
+func shown_names() -> Array:
+	var asks_names := Input.is_action_pressed("show_names") and not _main.around.console.visible and not get_viewport().gui_get_focus_owner() is LineEdit
+	var shows_all := Session.people_here().size() > 1 or asks_names
+	var out := []
+	for player in _main.folks.name_places():
+		if Session.state.people.has(player) and shows_all and (player != Session.me or asks_names):
+			out.append(player)
+	return out
+
+
+# Over each plan a friend's character is on its way to or working at: {words, colour, ground}.
+func on_it() -> Array:
+	var out := []
+	var state := Session.state
+	var heading: Dictionary = state.get("heading", {})
+	for player in heading:
+		var to: Dictionary = heading[player]
+		if player == Session.me or to.is_empty() or not state.people.has(player):
+			continue
+		var ground: Variant = null
+		if to.has("at"):
+			ground = Edges.middle(to.at) if to.at is Vector2i else to.at
+		elif to.has("cell"):
+			ground = Vector2(to.cell) + Vector2.ONE * 0.5
+		elif to.has("id") and state.builds.has(to.id):
+			ground = Plot.middle_of(state.builds[to.id])
+		if ground != null:
+			out.append({"words": ON_IT % player, "colour": Folks.colour_of(state.people[player]), "ground": ground})
+	return out
+
+
+# In build mode with my character off the screen: where on the edge an arrow points to them, {at, angle}, or null.
+func edge_arrow() -> Variant:
+	if not _main.build_mode.is_on or not _main.folks.marker_shows():
+		return null
+	var me := _main.screen.on_screen(Vector3(_main.folks.spot.x, 0.0, _main.folks.spot.y))
+	var room := Rect2(Vector2.ZERO, Vector2(size.x, size.y - _main.tray.height())).grow(-ARROW_IN)
+	# A window too small for the tray has no land showing to point across.
+	if room.size.x <= 0.0 or room.size.y <= 0.0 or room.has_point(me):
+		return null
+	var at := me.clamp(room.position, room.end)
+	# Never under the clock, the music note or the clipboard: beside or below whichever it's under, whichever's nearer.
+	for i in 3:
+		for cover: Rect2 in arrow_covers():
+			cover = cover.grow(ARROW_SIZE)
+			if cover.has_point(at):
+				var sideways := cover.position.x if at.x - cover.position.x < cover.end.x - at.x else cover.end.x
+				var beside := Vector2(sideways, at.y).clamp(room.position, room.end)
+				var below := Vector2(at.x, cover.end.y)
+				at = beside if not cover.has_point(beside) and at.distance_to(beside) < at.distance_to(below) else below
+	return {"at": at, "angle": (me - at).angle()}
+
+
+# Where on the screen the corners' own things are, that the arrow keeps out from under.
+func arrow_covers() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for one: Control in [_main.hud.clock_box(), _main.music_button(), _main.job_sheet]:
+		if one != null and one.is_visible_in_tree():
+			out.append(one.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, one.size))
+	return out
+
+
+func _draw_arrow(at: Vector2, angle: float, colour: Color) -> void:
+	var points := PackedVector2Array([Vector2(ARROW_SIZE, 0.0), Vector2(-ARROW_SIZE * 0.7, ARROW_SIZE * 0.7), Vector2(-ARROW_SIZE * 0.7, -ARROW_SIZE * 0.7)])
+	var turned := PackedVector2Array()
+	for point in points:
+		turned.append((at + point.rotated(angle)).round())
+	draw_colored_polygon(turned, colour)
+	draw_polyline(turned + PackedVector2Array([turned[0]]), PlainLook.DUSK, 2.0)
 
 
 # What each one's making and how far along it is, or what's waiting to be taken away.

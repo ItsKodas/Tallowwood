@@ -619,7 +619,8 @@ func test_a_set_down_click_does_nothing_else(t):
 
 
 # With a radio in hand, what's still going up is built as it is with anything else in my hand.
-func test_holding_a_radio_still_builds(t):
+# Outside build mode a click doesn't build, and a radio in my hand isn't put down on something half built either.
+func test_holding_a_radio_over_a_half_built_one(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var started: Array = await _start(tree)
 	var land: Homestead = started[0]
@@ -641,7 +642,7 @@ func test_holding_a_radio_still_builds(t):
 	main.hands.press(false)
 	main.hands.step(0.05, main._pointer, true)
 	Session.answered.disconnect(hear)
-	t.ok("hammer" in asked and not "set_down" in asked, "hammered it: %s" % [asked])
-	t.ok(not land.state.builds.has(crate) or land.state.builds[crate].left < 3, "it went up")
+	t.ok(not "hammer" in asked and not "set_down" in asked, "nothing asked: %s" % [asked])
+	t.ok(land.state.builds.has(crate) and land.state.builds[crate].left > 0, "it's still to finish")
 	t.eq(Session.my_bar()[0], {"item": "wireless", "count": 1}, "still in my hands")
 	await _end(tree, main, started[2])

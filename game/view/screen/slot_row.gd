@@ -40,6 +40,8 @@ var chosen := -1:
 			queue_redraw()
 # What picks each one, written in its corner, or none.
 var keys := []
+# What pointing at an empty one says, or nothing.
+var empty_tip := ""
 # Which of mine these are: "bar" or "pack".
 var list := "bar"
 # The one being dragged out, drawn faded, or -1.
@@ -136,7 +138,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _look_at(slot: int) -> void:
 	_under = slot
-	tooltip_text = "" if slot == -1 or slots[slot] == null else "Hammer" if slots[slot].item == Things.HAMMER else Things.ITEMS[slots[slot].item].name
+	tooltip_text = "" if slot == -1 else empty_tip if slots[slot] == null else "Hammer" if slots[slot].item == Things.HAMMER else Things.ITEMS[slots[slot].item].name
 	queue_redraw()
 
 

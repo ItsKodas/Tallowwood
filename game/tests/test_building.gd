@@ -1,43 +1,6 @@
-extends "res://tests/helper.gd"
+extends "res://tests/building_land.gd"
 
-# Drawing buildings, putting them up together, and taking them down. Sam stands at 22.5, 4.5 and Jo at 21, 4.5.
-
-const CELL := Vector2i(23, 5)
-
-var here := Edges.of_cell(CELL)
-# The side of that tile furthest from Sam.
-var wall := Edges.between(CELL, CELL + Vector2i.RIGHT)
-
-
-func begin(names := [SAM, JO]) -> void:
-	start(names)
-	clear_land()
-	for name in names:
-		land.set_person(name, {"bar": Bag.empty(Things.BAR)})
-	land.take_changes()
-
-
-func draw(what: String, from: Vector2i, to := from, is_area := false, name := SAM) -> String:
-	return land.request(name, "plan", {"what": what, "from": from, "to": to, "is_area": is_area})
-
-
-func hit(at: Vector2i, name := SAM) -> String:
-	land._time += 1.0
-	return land.request(name, "build_piece", {"at": at})
-
-
-func take(at: Vector2i, name := SAM) -> String:
-	return land.request(name, "take_piece", {"at": at})
-
-
-func raise(what: String, at: Vector2i) -> void:
-	land.change({"do": "piece", "at": at, "piece": {"what": what, "drew": SAM, "built": SAM}})
-
-
-# Hands full: the hotbar and the backpack.
-func fill_bar(name: String) -> void:
-	land.set_person(name, {"bar": range(Things.BAR).map(func(_i): return {"item": "flowers", "count": Things.STACK})})
-	fill_pack(name)
+# Drawing buildings, putting them up together, and taking them down.
 
 
 func test_planning_is_free(t):
@@ -208,7 +171,10 @@ func test_the_most_one_person_can_plan(t):
 	t.eq(draw("timber_wall", Vector2i(1, 2), Vector2i(1, 2), false, JO), "", "each person has their own")
 	t.ok(var_to_bytes(land.state).size() < Messages.MOST_UNSQUEEZED_BYTES, "everything still fits in what someone who joins is sent")
 	land.request(JO, "unplan", {"from": Vector2i(-2147483648, -2147483648), "to": Vector2i(2147483647, 2147483647)})
-	t.eq(land.state.plans, {}, "anyone can clear them")
+	t.eq(land.state.plans.values().filter(func(one): return one.by == JO), [], "Jo's own all go")
+	t.ok(land.state.plans.keys().all(func(at): return Pieces.far_from(land.spot_of(JO), at) > Homestead.BUILD_REACH + Homestead.REACH_SLACK), "and Sam's close to Jo")
+	land.request(SAM, "unplan", {"from": Vector2i(-2147483648, -2147483648), "to": Vector2i(2147483647, 2147483647)})
+	t.eq(land.state.plans, {}, "Sam clears the rest from anywhere")
 
 
 func test_clearing_an_area_only_takes_plans(t):
@@ -216,7 +182,7 @@ func test_clearing_an_area_only_takes_plans(t):
 	raise("timber_floor", here)
 	draw("timber_floor", here + Vector2i(2, 0), here + Vector2i(6, 4), true)
 	draw("timber_wall", wall)
-	land.request(JO, "unplan", {"from": here - Vector2i.ONE, "to": here + Vector2i(3, 1)})
+	land.request(SAM, "unplan", {"from": here - Vector2i.ONE, "to": here + Vector2i(3, 1)})
 	t.eq([land.state.floors.size(), land.state.plans.has(wall), land.state.plans.size()], [1, false, 8], "the nearest of nine, and the wall")
 
 
@@ -309,7 +275,9 @@ func test_planning_a_crate(t):
 	t.eq([land.state.wanted, land.state.builds.size(), bar_count(SAM, "wood")], [{}, 1, 20 - Things.BUILDS.crate.cost.wood], "")
 	land.request(JO, "want", {"what": "bed", "cell": CELL + Vector2i(0, 3), "turn": 0})
 	land.request(JO, "unplan", {"from": Edges.of_cell(CELL), "to": Edges.of_cell(CELL + Vector2i(3, 6))})
-	t.eq(land.state.wanted, {}, "cleared along with the rest")
+	t.eq(land.state.wanted.size(), 1, "plain clearing leaves planned builds")
+	land.request(JO, "unplan", {"from": Edges.of_cell(CELL), "to": Edges.of_cell(CELL + Vector2i(3, 6)), "my_wants": true})
+	t.eq(land.state.wanted, {}, "Jo's own, cleared along with the rest when asked")
 
 
 func test_two_people_start_one_crate(t):
@@ -350,7 +318,7 @@ func test_the_guide_gets_to_a_door(t):
 	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
 	t.ok("make planks" in says.call(), says.call())
 	give(SAM, {"planks": 9})
-	t.ok("Hold the mouse on a plan" in says.call(), says.call())
+	t.ok("click a plan to build it" in says.call(), says.call())
 	raise("timber_floor", here)
 	raise("timber_wall", wall)
 	t.ok(says.call().begins_with("Draw a door"), says.call())
