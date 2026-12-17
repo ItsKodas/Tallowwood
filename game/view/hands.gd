@@ -195,6 +195,8 @@ var holds_start := func() -> bool: return Input.is_key_pressed(KEY_CTRL)
 var _hang_from: Variant = null
 # The strings I've hung since picking up the lights, newest last, so Backspace can take them back.
 var _hung: Array[int] = []
+# The one I've last asked to take back, and where it began. Nothing moves until it's down, so a no changes nothing.
+var _taking_back := {}
 # Rings on the hooks I could hang from, and the string I'm hanging or would take down.
 var _hook_marks: Array[MeshInstance3D] = []
 var _string_ghost := MeshInstance3D.new()
@@ -272,6 +274,7 @@ func stop() -> void:
 	_row_from = null
 	_hang_from = null
 	_hung.clear()
+	_taking_back.clear()
 	_hide_hanging()
 	drafting.stop()
 
@@ -345,19 +348,39 @@ func string_hung(change: Dictionary) -> void:
 
 
 func can_undo() -> bool:
-	return _hung.any(func(id): return Session.state.strings.has(id))
+	return _undoable() != 0
 
 
-# Takes back the last string I hung, and starts again from where it began.
+# The newest string I hung that's still up, or 0. Asking twice for one on its way down only gets a quiet no.
+func _undoable() -> int:
+	for i in range(_hung.size() - 1, -1, -1):
+		if Session.state.strings.has(_hung[i]):
+			return _hung[i]
+	return 0
+
+
+# Takes back the last string I hung. Once it's down, I start again from where it began.
 func undo_hanging() -> void:
-	while not _hung.is_empty() and not Session.state.strings.has(_hung.back()):
-		_hung.pop_back()
-	if _hung.is_empty():
+	var id := _undoable()
+	if id == 0:
 		_say(NOTHING_TO_UNDO)
 		return
-	var id: int = _hung.pop_back()
-	_hang_from = Session.state.strings[id].from
+	var string: Dictionary = Session.state.strings[id]
+	if Strings.far_from(Session.state, string, _folks.spot) > Homestead.BUILD_REACH + Homestead.REACH_SLACK:
+		_say(Homestead.TOO_FAR)
+		return
+	_taking_back = {id: string.from}
 	Session.ask("unhang", {"id": id})
+
+
+# A string's come down, or been put up again.
+func string_changed(id: int) -> void:
+	if Session.state.strings.has(id):
+		return
+	if _taking_back.has(id) and mode == HANGING:
+		_hang_from = _taking_back[id]
+	_taking_back.erase(id)
+	_hung.erase(id)
 
 
 func pick_slot(number: int) -> void:

@@ -325,7 +325,7 @@ func test_undo_takes_back_my_last_string(t):
 	t.eq(_pairs(land), [[a, b], [b, c]], "hangs again from b")
 	_key(land, main, KEY_Z, true)
 	_key(land, main, KEY_BACKSPACE)
-	t.eq([_pairs(land), main.folks.is_asleep()], [[], false], "Ctrl+Z too, and it doesn't go to bed")
+	t.eq([_pairs(land), main.panel == null, main._to_bed == null], [[], true, true], "Ctrl+Z too, and it doesn't go to bed")
 	_click(land, main, _top(Vector2(23.5, 9.5)))
 	t.eq(_pairs(land), [[a, c]], "the start went back to a")
 	await _end(tree, main, started[2])
@@ -348,6 +348,56 @@ func test_undo_leaves_others_strings(t):
 	t.ok(not main._what_now().any(func(part): return part.get("words", "") == "Undo"), "nothing to undo yet")
 	_key(land, main, KEY_BACKSPACE)
 	t.eq([land.state.strings.size(), said], [1, [Hands.NOTHING_TO_UNDO]], "")
+	await _end(tree, main, started[2])
+
+
+# Taking one back that can't be, too far off or with no room for what comes back, changes nothing.
+func test_an_undo_refused_changes_nothing(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var said := []
+	main.hands.said.connect(func(text): said.append(text))
+	var a := _post(land, Vector2(20.5, 6.5))
+	var b := _post(land, Vector2(23.5, 6.5))
+	var c := _post(land, Vector2(23.5, 9.5))
+	main.hands.start_hanging("string_lights")
+	for at in [Vector2(20.5, 6.5), Vector2(23.5, 6.5), Vector2(23.5, 9.5)]:
+		_click(land, main, _top(at))
+	var bar: Array = land.state.people[SAM].bar.duplicate(true)
+	var pack: Array = land.state.people[SAM].pack.duplicate(true)
+	var full := [Bag.empty(bar.size()), Bag.empty(pack.size())]
+	for one in full:
+		Bag.put(one, "boulder", 9999)
+	land.set_person(SAM, {"bar": full[0], "pack": full[1]})
+	_tell(land)
+	_key(land, main, KEY_BACKSPACE)
+	t.eq(_pairs(land), [[a, b], [b, c]], "no room")
+	land.set_person(SAM, {"bar": bar, "pack": pack})
+	land.stand(SAM, Vector2(22.5, 22.5))
+	main.folks.spot = Vector2(22.5, 22.5)
+	_tell(land)
+	_key(land, main, KEY_BACKSPACE)
+	t.eq([_pairs(land), said.back()], [[[a, b], [b, c]], Homestead.TOO_FAR], "too far")
+	land.stand(SAM, HERE)
+	main.folks.spot = HERE
+	_tell(land)
+	_key(land, main, KEY_BACKSPACE)
+	t.eq(_pairs(land), [[a, b]], "the newest still comes back first")
+	_click(land, main, _top(Vector2(23.5, 9.5)))
+	t.eq(_pairs(land), [[a, b], [b, c]], "and the start went back to b, not before")
+	await _end(tree, main, started[2])
+
+
+# Ctrl+Z is undo to people: it never puts me to bed, hanging or not.
+func test_ctrl_z_never_goes_to_bed(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	_key(land, main, KEY_Z, true)
+	t.eq([main.panel == null, main._to_bed == null], [true, true], "")
 	await _end(tree, main, started[2])
 
 

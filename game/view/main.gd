@@ -526,6 +526,7 @@ func _on_changed(change: Dictionary) -> void:
 				close_panel()
 		"string":
 			_strings.change(change.id)
+			hands.string_changed(change.id)
 		"piece":
 			_houses.change()
 			_strings.walls_changed()
@@ -1422,7 +1423,9 @@ func _hear_key(event: InputEventKey) -> void:
 		KEY_X:
 			toggle_taking_down()
 		KEY_Z:
-			sleep()
+			# Ctrl+Z is undo to people, never bed.
+			if not event.ctrl_pressed:
+				sleep()
 		KEY_Q:
 			turn_camera(-1)
 		KEY_E:
