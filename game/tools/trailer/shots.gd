@@ -9,11 +9,11 @@ const Cut := preload("res://tools/trailer/cut.gd")
 # camera: turn is the view's eighth-turns (0 to 7), zoom the step of PixelScreen.zooms(), drift the tiles the view moves over
 # the shot, across and down the screen as the shot starts (x to the right, y down).
 const SHOTS: Array[Dictionary] = [
-	{"scene": "mountains", "bars": 2.0, "text": "", "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0, -3)}},
-	{"scene": "arrive", "bars": 2.0, "text": "Grab your mates", "camera": {"turn": 1, "zoom": 3, "drift": Vector2(2, 0)}},
-	{"scene": "clearing", "bars": 3.0, "text": "Clear the bush. Plant. Build.", "camera": {"turn": 2, "zoom": 3, "drift": Vector2(0, 1)}},
-	{"scene": "stall", "bars": 4.0, "text": "Open a roadside stall", "camera": {"turn": 3, "zoom": 4, "drift": Vector2(1, 0)}},
-	{"scene": "first_dusk", "bars": 4.0, "text": "", "camera": {"turn": 2, "zoom": 3, "drift": Vector2(-1, 0)}},
+	{"scene": "mountains", "bars": 2.0, "text": "", "camera": {"turn": 0, "zoom": 1, "drift": Vector2.ZERO}},
+	{"scene": "arrive", "bars": 2.0, "text": "Grab your mates", "camera": {"turn": 3, "zoom": 1, "drift": Vector2(0, 1.5)}},
+	{"scene": "clearing", "bars": 3.0, "text": "Clear the bush. Plant. Build.", "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0.8, 0)}},
+	{"scene": "stall", "bars": 4.0, "text": "Open a roadside stall", "camera": {"turn": 7, "zoom": 0, "drift": Vector2(0.6, 0)}},
+	{"scene": "first_dusk", "bars": 4.0, "text": "", "camera": {"turn": 7, "zoom": 1, "drift": Vector2(0, 0)}},
 	{"scene": "days", "bars": 8.0, "text": "Lose track of the days", "camera": {"turn": 1, "zoom": 2, "drift": Vector2.ZERO}},
 	{"scene": "rush", "bars": 4.0, "text": "Feed the dusk rush", "camera": {"turn": 3, "zoom": 3, "drift": Vector2(0, 1)}},
 	{"scene": "storm", "bars": 4.0, "text": "Wait out the storm together", "camera": {"turn": 5, "zoom": 3, "drift": Vector2(-1, 0)}},

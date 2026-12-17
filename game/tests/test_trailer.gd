@@ -306,3 +306,141 @@ func test_first_frame_is_ready(t):
 	t.ok(Session.state.builds.has(id), "the crate's in the world")
 	t.eq(stage.main._builds.on_cell(Vector2i(40, 8)), [id], "and shown")
 	_close(stage)
+
+
+# The first half's scenes. Each is set up on a fresh stage as the runner does it, then played through its shot a frame at a
+# time, with the game stepped by the same frames, as movie mode would.
+
+const SCENES := "res://tools/trailer/scenes/%s.gd"
+const Place := preload("res://tools/trailer/place.gd")
+const FRAME := 1.0 / 30.0
+
+
+func _shot(name: String) -> Dictionary:
+	for shot in Shots.SHOTS:
+		if shot.scene == name:
+			return shot
+	return {}
+
+
+func _scene_on(stage, name: String) -> RefCounted:
+	var camera: Dictionary = _shot(name).camera
+	stage.look(Plot.START, camera.turn, camera.zoom)
+	var scene: RefCounted = load(SCENES % name).new()
+	scene.setup(stage)
+	stage.settle()
+	return scene
+
+
+# Plays the shot through, calling each(into) after every frame.
+func _play(stage, scene, name: String, each := Callable()) -> void:
+	var length: float = Cut.seconds(_shot(name).bars)
+	var into := 0.0
+	while into < length:
+		scene.step(stage, into, length)
+		Session.step(FRAME)
+		if each.is_valid():
+			each.call(into)
+		into += FRAME
+
+
+func test_arrive_scene(t):
+	var stage = await _stage()
+	var scene := _scene_on(stage, "arrive")
+	t.ok(Session.state.hour >= 6.5 and Session.state.hour <= 8.0, "morning: %s" % Session.state.hour)
+	t.eq(Session.state.forced_weather.what, "clear", "clear")
+	var started := {}
+	for name in Stage.MATES:
+		started[name] = Session.world.spot_of(name)
+	_play(stage, scene, "arrive")
+	for name in Stage.MATES:
+		var spot: Vector2 = Session.world.spot_of(name)
+		t.ok(Plot.is_land(Vector2i(spot.floor())), "%s is on the land at %s" % [name, spot])
+		t.ok(spot.y > started[name].y + 2.0, "%s walked in from the road side, from %s to %s" % [name, started[name], spot])
+	t.ok(Session.state.hour >= 6.5 and Session.state.hour <= 8.0, "still morning: %s" % Session.state.hour)
+	_close(stage)
+
+
+func test_clearing_scene(t):
+	var stage = await _stage()
+	var scene := _scene_on(stage, "clearing")
+	var works := []
+	for name in Stage.MATES:
+		works.append(stage._poses[name].work)
+	for work in ["scythe", "axe", "hoe"]:
+		t.ok(work in works, "someone's using the %s: %s" % [work, works])
+		t.ok(work in Messages.WORK, "%s is something people are seen doing" % work)
+	t.ok(Stage.MATES.any(func(name): return stage._poses[name].held == "wood"), "someone's carrying wood")
+	var wild_at_start: int = Session.state.wild.size()
+	_play(stage, scene, "clearing")
+	t.ok(Session.state.wild.size() < wild_at_start, "the wild went down: %s to %s" % [wild_at_start, Session.state.wild.size()])
+	t.ok(not Session.state.soil.is_empty(), "a row's hoed")
+	_close(stage)
+
+
+func test_stall_scene(t):
+	var stage = await _stage()
+	var scene := _scene_on(stage, "stall")
+	t.ok(Stage.MATES.any(func(name): return stage._poses[name].work == "hammer"), "mates with hammers")
+	var bbq_at := {"near": INF}
+	var check := func(_into):
+		var bbq := Place.find("bbq")
+		for name in Stage.MATES:
+			t.ok(not stage._poses[name].work in ["bbq", "tongs"], "%s isn't cooking" % name)
+			if bbq != 0:
+				bbq_at.near = minf(bbq_at.near, Session.world.spot_of(name).distance_to(Plot.middle_of(Session.state.builds[bbq])))
+	_play(stage, scene, "stall", check)
+	var whats: Array = Session.state.builds.values().map(func(build): return build.what)
+	for what in ["prep_table", "counter", "sign", "bbq"]:
+		t.ok(what in whats, "a %s: %s" % [what, whats])
+	for cell in Plot.cells(Place.FLOOR):
+		t.ok(Session.state.roofs.has(cell), "the roof's on over %s" % cell)
+	t.ok(bbq_at.near > 1.5, "no mate stands at the barbecue: nearest %s" % bbq_at.near)
+	_close(stage)
+
+
+func test_first_dusk_scene(t):
+	var stage = await _stage()
+	var scene := _scene_on(stage, "first_dusk")
+	t.ok(Session.state.hour >= 17.5 and Session.state.hour <= 18.5, "about six: %s" % Session.state.hour)
+	var seen := {"queued": false, "served": false, "grilling": false}
+	var counter := Place.find("counter")
+	var bbq := Place.find("bbq")
+	t.eq(Dishes.why_counter_closed(Session.state, counter), "", "the counter's open")
+	var money: int = Session.state.money
+	var check := func(_into):
+		for one in Session.world.traffic.shoppers:
+			if one.get("counter", 0) == counter and one.doing in ["to_queue", "queued"]:
+				seen.queued = true
+			if one.doing == "grilling" and one.get("grill", 0) == bbq:
+				seen.grilling = true
+		if Session.state.money > money:
+			seen.served = true
+		for name in Stage.MATES:
+			t.ok(Session.world.spot_of(name).distance_to(Traffic.grill_spot(Session.state.builds[bbq])) > 1.5, "%s isn't at the barbecue" % name)
+	_play(stage, scene, "first_dusk", check)
+	t.ok(seen.queued, "a traveller queued at the counter")
+	t.ok(seen.served, "and was served")
+	t.ok(seen.grilling, "a traveller cooked at the barbecue")
+	_close(stage)
+
+
+# The mouse is hidden, but the game still marks what's under where it last was, and rings whoever's under it. Neither
+# shows in the trailer.
+func test_nothing_marked_under_the_pointer(t):
+	var stage = await _stage()
+	var main: Main = stage.main
+	# A tree in reach, with the axe in hand.
+	Session.world.change({"do": "wild", "cell": Vector2i(45, 6), "what": "gum"})
+	main.hands.slot = Session.my_bar().find_custom(func(one): return one != null and one.item == Things.AXE)
+	var under := main.screen.on_screen(Vector3(45.5, 0.5, 6.5))
+	main._pointer = under
+	stage.mate("Jo", Vector2(46.5, 3.4), 0.0, "", "")
+	await _frames(4)
+	main._pointer = under
+	await _frames(2)
+	for part in ["_mark", "_far_mark", "_box_mark", "_edge", "_ghost"]:
+		t.ok(not main.hands.get(part).visible, "no %s" % part)
+	t.ok(not main.folks._ring.visible, "nobody ringed")
+	t.eq(main.hands.note, "", "no note by the pointer")
+	_close(stage)

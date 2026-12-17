@@ -25,6 +25,8 @@ const SETTINGS := "user://trailer_view.cfg"
 const UI_SIZE := "user://trailer_ui_size.cfg"
 # How loud the game's own sounds are under the music, 0 to 1 as the Sounds slider has it. The same on every PC.
 const GAME_SOUNDS := 0.5
+# Where the game is told the mouse is: nowhere near anything.
+const OFF_WINDOW := Vector2(-100000.0, -100000.0)
 
 var main: Main
 # The game's music player, kept quiet: the trailer plays its own.
@@ -145,6 +147,13 @@ func close() -> void:
 func hide_ui() -> void:
 	for part in [main.hud, main.tray, main.job_sheet, main._guide, main._music_button, main._overlay, main._tiredness, main.around.news]:
 		part.visible = false
+	# The mouse is hidden, but the game still marks whatever's under where it was, and rings whoever's under it. It's kept
+	# well off the window, and anything marked before that is hidden.
+	main._pointer = OFF_WINDOW
+	main.folks.shows_ring = false
+	for part in [main.hands._mark, main.hands._far_mark, main.hands._box_mark, main.hands._edge, main.hands._ghost]:
+		part.visible = false
+	main.hands.note = ""
 	if Input.mouse_mode != Input.MOUSE_MODE_HIDDEN:
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
