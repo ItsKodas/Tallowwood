@@ -1,6 +1,6 @@
 # String lights you hang yourself: design
 
-Not yet approved by the owner. Reviewed by a builder check and three critics (scope and balance, multiplayer and old
+Approved by the owner on 17 December 2026 (in chat, "Approve, build it"). Reviewed by a builder check and three critics (scope and balance, multiplayer and old
 saves, fun and originality) on 17 December 2026; their fixes are in.
 
 ## Why
