@@ -132,9 +132,8 @@ static func layout(window_size: Vector2i, scale := -1.0) -> Dictionary:
 		scale = UiSize.pixels(Vector2(window_size))
 	var margin := roundf(MARGIN * scale)
 	var key_room := key_size(scale)
-	# Under the music note in the top right.
-	var key_top := roundf(MusicButton.MARGIN * scale + IconButton.ROOM * _chunky(scale) + Hud.GAP * scale)
-	var key := Rect2(Vector2(window_size.x - margin - key_room.x, key_top), key_room)
+	# In the top right corner. (The music note there is only on the menus.)
+	var key := Rect2(Vector2(window_size.x - margin - key_room.x, margin), key_room)
 	var room := Rect2(margin, margin, window_size.x - margin * 2.0, window_size.y - margin * 2.0 - bar_height(scale))
 	# It's in the middle, so it keeps as far from the other side as from the key.
 	var wide := room.size.x - (key_room.x + margin) * 2.0

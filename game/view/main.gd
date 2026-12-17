@@ -258,6 +258,8 @@ func _process(delta: float) -> void:
 	for layer in [screen, _overlay, _tiredness, _night, hud, _guide]:
 		layer.visible = is_in
 	job_sheet.visible = job_sheet.visible and is_in
+	# The corner note is for the menus. In a game, Esc has the volumes.
+	_music_button.showing(not is_in)
 	if _is_drawing_land:
 		screen.rests = false
 		screen.visible = true
