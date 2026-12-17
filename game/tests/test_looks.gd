@@ -86,6 +86,23 @@ func test_an_old_character_keeps_todays_look(t):
 	DirAccess.remove_absolute(FOLDER)
 
 
+# The connection test and builds before 13 kept a colour and what to call me, but no Male or Female.
+func test_an_early_character_keeps_she(t):
+	DirAccess.make_dir_recursive_absolute(FOLDER)
+	var file := ConfigFile.new()
+	file.set_value(Remembered.PART, "name", "Jo")
+	file.set_value(Remembered.PART, "color", "green")
+	file.set_value(Remembered.PART, "pronoun", "she")
+	file.save(FOLDER + Remembered.FILE)
+	for i in 10:
+		var look: Dictionary = Remembered.read(FOLDER).look
+		t.eq(look.gender, "female", "read %d" % i)
+		t.eq(look.color, "green", "")
+		t.ok(_first_of_new(look), "")
+	DirAccess.remove_absolute(FOLDER + Remembered.FILE)
+	DirAccess.remove_absolute(FOLDER)
+
+
 func test_a_first_character_is_a_surprise(t):
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	var different := 0

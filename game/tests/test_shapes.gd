@@ -78,6 +78,24 @@ func test_every_shape_once(t):
 	t.ok(true, "every look's parts are there")
 
 
+# Warming goes through the list in order, so the few shapes every body needs come first, and the first heads after.
+func test_shapes_everyone_needs_are_warmed_first(t):
+	var every := PersonLook.every_shape()
+	var kind_of := func(part: Dictionary) -> String: return part.name.trim_prefix(PersonLook.SHAPES).get_slice(" ", 0)
+	var last_limb := -1
+	var first_body := every.size()
+	for i in every.size():
+		if kind_of.call(every[i]) in ["arm", "leg", "boot"]:
+			last_limb = i
+		else:
+			first_body = mini(first_body, i)
+	t.ok(last_limb < first_body, "every arm, leg and boot before any chest or head: last limb %d, first chest or head %d" % [last_limb, first_body])
+	var names := every.map(func(part): return part.name)
+	for look in [Looks.filled({}), Looks.filled({"gender": "female"})]:
+		for part in PersonLook.parts(look):
+			t.ok(names.find(part.name) < 200, "%s is warmed at %d" % [part.name, names.find(part.name)])
+
+
 func test_listing_every_shape_is_quick(t):
 	var kept := PersonLook._every
 	PersonLook._every = []

@@ -125,10 +125,13 @@ static func every_shape() -> Array:
 		return _every
 	var seen := {}
 	var plain := Looks.filled({})
-	# Each part only over the choices that shape it: see SHAPED_BY.
-	for kind: String in SHAPED_BY:
+	# Each part only over the choices that shape it: see SHAPED_BY. Warming goes in this order, so the few limb shapes every
+	# body needs come first; and Male and Female take turns, so both plain bodies are early.
+	for kind: String in ["boot", "leg", "arm", "chest", "head"]:
 		var looks := [plain]
-		for field: String in SHAPED_BY[kind]:
+		var fields: Array = SHAPED_BY[kind].duplicate()
+		fields.reverse()
+		for field: String in fields:
 			var more := []
 			for look: Dictionary in looks:
 				for choice: String in Looks.CHOICES[field]:
