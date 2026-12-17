@@ -1,7 +1,8 @@
 class_name StringsLook
 extends Node3D
 
-# Strings of lights as drawn: a wire through its bulbs from hook to hook, and a soft halo at the middle. See Strings.
+# Strings of lights as drawn: a wire through its bulbs from hook to hook, and a soft glow round each bulb in its own colour.
+# Each bulb also lights the ground round it (night.gdshaderinc). See Strings.
 
 const WIRE := Color("2b2622")
 const WIRE_THICK := 0.015
@@ -11,13 +12,18 @@ const BULB := 0.08
 const BULB_BELOW := 0.05
 # Red, green, blue and yellow, from the palette.
 const XMAS := [Color("d94a3d"), Color("4fa75a"), Color("3f7fd1"), Color("f4d03f")]
+# How wide each bulb's glow is, and how much of the bulb's colour it has, at full dark. At dusk it's HALO_DUSK of that.
+const GLOW_SIZE := 1.4
+const GLOW := 0.3
+# Coloured bulbs are darker than warm ones, so their glow is lifted to show as much.
+const XMAS_GLOW := 0.6
+const HALO_DUSK := 0.35
 const KIND_NUMBERS := {"string_lights": 0, "christmas_lights": 1}
-const HALO_SIZE := 2.5
 # Each bulb twinkles this far round from the one before. night.gdshaderinc does the same.
 const TWINKLE_STEP := 0.37
 
 var _state := {}
-# {id: {node, glow}}
+# {id: {node, glows}}
 var _drawn := {}
 var _lit := 0.0
 
@@ -54,6 +60,10 @@ func post_changed(post: int) -> void:
 			change(id)
 
 
+func glows_of(id: int) -> MultiMeshInstance3D:
+	return _drawn[id].glows
+
+
 func walls_changed() -> void:
 	for id in _drawn.keys():
 		var string: Dictionary = _state.get("strings", {}).get(id, {})
@@ -80,30 +90,56 @@ func _make(id: int, string: Dictionary) -> Dictionary:
 		var z := x.cross(Vector3.UP).normalized()
 		wire.box((bulbs[i] + bulbs[i + 1]) / 2.0 + Vector3.UP * WIRE_ABOVE, Vector3(along.length() + WIRE_THICK, WIRE_THICK, WIRE_THICK), WIRE, Basis(x, z.cross(x), z))
 	var seed := seed_of(id)
+	var glows := MultiMesh.new()
+	glows.transform_format = MultiMesh.TRANSFORM_3D
+	glows.use_colors = true
+	glows.mesh = _glow_shape()
+	glows.instance_count = bulbs.size()
 	for i in bulbs.size():
-		var color: Color = Color(XMAS[i % 4], phase_of(seed, i) * 0.99) if is_xmas else Blocks.lamp(Paint.FLOWERS[i % 4].lerp(Paint.LAMP, 0.5))
-		lamps.lump(bulbs[i] + Vector3.DOWN * BULB_BELOW, Vector3.ONE * BULB, color, 5)
+		var color := bulb_color(string.what, i)
+		var at: Vector3 = bulbs[i] + Vector3.DOWN * BULB_BELOW
+		lamps.lump(at, Vector3.ONE * BULB, Color(color, phase_of(seed, i)) if is_xmas else Blocks.lamp(color), 5)
+		glows.set_instance_transform(i, Transform3D(Basis.IDENTITY, at))
+		glows.set_instance_color(i, Color(color.srgb_to_linear() * (XMAS_GLOW if is_xmas else GLOW), phase_of(seed, i)))
+	var glowing := MultiMeshInstance3D.new()
+	glowing.multimesh = glows
+	glowing.material_override = _glow(is_xmas)
+	glowing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glowing.visible = _lit > 0.0
 	var node := Node3D.new()
 	node.add_child(wire.node())
 	node.add_child(lamps.node(Blocks.bulbs() if is_xmas else Blocks.matte()))
-	var glow := Sparks.glow(Builds.HALO, HALO_SIZE)
-	glow.position = bulbs[bulbs.size() / 2]
-	glow.visible = false
-	node.add_child(glow)
+	node.add_child(glowing)
 	add_child(node)
-	return {"node": node, "glow": glow}
+	return {"node": node, "glows": glowing}
+
+
+static func bulb_color(what: String, bulb: int) -> Color:
+	return XMAS[bulb % 4] if what == "christmas_lights" else Paint.FLOWERS[bulb % 4].lerp(Paint.LAMP, 0.5)
+
+
+static func _glow_shape() -> QuadMesh:
+	var out := QuadMesh.new()
+	out.size = Vector2.ONE * GLOW_SIZE
+	return out
+
+
+# Every string of one kind shares a material.
+static func _glow(twinkles: bool) -> ShaderMaterial:
+	return Blocks.keep("bulb glow %s" % twinkles, func() -> ShaderMaterial:
+		var out := ShaderMaterial.new()
+		out.shader = preload("res://view/bulb_glow.gdshader")
+		out.set_shader_parameter("twinkles", twinkles)
+		return out)
 
 
 # lamps is how bright lamps are, and dark how far the night has closed in, as Builds.step has them.
 func step(_seconds: float, lamps: float, dark: float) -> void:
 	_lit = lamps if lamps > 0.1 else 0.0
 	for one in _drawn.values():
-		one.glow.visible = _lit > 0.0
-	# Halos glow softly until the night closes in. They share Builds' material.
-	if not _drawn.is_empty():
-		var share := lerpf(Builds.HALO_DUSK, 1.0, dark)
-		var halo: StandardMaterial3D = _drawn.values()[0].glow.material_override
-		halo.albedo_color = Color(Builds.HALO.r * share, Builds.HALO.g * share, Builds.HALO.b * share, Builds.HALO.a)
+		one.glows.visible = _lit > 0.0
+	for twinkles in [false, true]:
+		_glow(twinkles).set_shader_parameter("bright", _lit * lerpf(HALO_DUSK, 1.0, dark))
 
 
 # Every string that's lit, for StringList: {a, b, sag, bulbs, kind, seed, lit}.

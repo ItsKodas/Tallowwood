@@ -428,6 +428,7 @@ func empty() -> void:
 	_out = 0.0
 	# No lamps or night are left behind for the title or the character's screen, which share the shaders.
 	LampList.show([])
+	StringList.show([])
 	RenderingServer.global_shader_parameter_set("night_floor", 0.0)
 	RenderingServer.global_shader_parameter_set("indoor_night", Vector3.ZERO)
 
@@ -1651,9 +1652,20 @@ func lights_shown() -> Array:
 	return LampList.shown(lights, Vector3(middle.x, EYE_HEIGHT, middle.y), screen.camera_facing(), screen.half_seen())
 
 
+# The strings of lights nearest the middle of the screen, dimmed at dusk as the lamps are.
+func strings_shown() -> Array:
+	var middle := _middle()
+	var share := lerpf(DUSK_SHARE, 1.0, _sky.dark())
+	var strings := _strings.lit_strings()
+	for string in strings:
+		string.lit *= share
+	return StringList.shown(strings, Vector3(middle.x, EYE_HEIGHT, middle.y), screen.camera_facing(), screen.half_seen())
+
+
 # The lights nearest the middle of the screen, and the sky's light the night took, for every shader. See night.gdshaderinc.
 func _show_night() -> void:
 	LampList.show(lights_shown())
+	StringList.show(strings_shown())
 	var taken := _sky.taken()
 	RenderingServer.global_shader_parameter_set("night_floor", _sky.dark() * SkyLight.NIGHT_FLOOR * lerpf(0.75, 1.25, _sky.night_brightness))
 	RenderingServer.global_shader_parameter_set("indoor_night", Vector3(taken.r, taken.g, taken.b))

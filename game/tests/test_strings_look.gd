@@ -91,3 +91,23 @@ func test_a_wall_taken_away_takes_its_string_off_screen(t):
 	look.walls_changed()
 	t.eq(look.drawn().size(), 0, "string %d" % id)
 	look.free()
+
+
+# Each bulb has a soft glow round it in its own colour, only when the lamps are lit.
+func test_each_bulb_glows_its_own_colour(t):
+	var look := begin()
+	var id := strung(post_at(Vector2(20.5, 6.5)), post_at(Vector2(24.5, 6.5)), "christmas_lights")
+	look.show_all(land.state)
+	var glows: MultiMeshInstance3D = look.glows_of(id)
+	t.eq(glows.multimesh.instance_count, 9, "one per bulb")
+	# A headless run's renderer keeps no instances, so the colours are checked where they come from.
+	var first := StringsLook.bulb_color("christmas_lights", 0)
+	var second := StringsLook.bulb_color("christmas_lights", 1)
+	t.ok(first.r > first.g and second.g > second.r, "red, then green: %s %s" % [first, second])
+	var warm := StringsLook.bulb_color("string_lights", 1)
+	t.ok(warm.r > warm.b, "warm")
+	look.step(0.1, 0.0, 0.0)
+	t.eq(glows.visible, false, "not by day")
+	look.step(0.1, 1.0, 1.0)
+	t.eq(glows.visible, true, "")
+	look.free()

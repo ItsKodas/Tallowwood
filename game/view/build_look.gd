@@ -332,7 +332,7 @@ static func _make(what: String, joins: int) -> Blocks:
 				var sag := 1.9 - 0.22 * (1.0 - pow(x / 1.3, 2.0))
 				blocks.box(Vector3(x, sag + 0.03, 0.0), Vector3(0.27, 0.015, 0.015), Color("2b2622"))
 				if i % 2 == 1 or i == 0:
-					var bulb: Color = StringsLook.XMAS[i % 4] if what == "christmas_lights" else Paint.FLOWERS[i % 4].lerp(Paint.LAMP, 0.5)
+					var bulb := StringsLook.bulb_color(what, i)
 					blocks.lump(Vector3(x, sag - 0.05, 0.0), Vector3.ONE * 0.08, Blocks.lamp(bulb), 5)
 		"donation_box":
 			# A post with a box on top and a slot, and a hand-painted sign.
