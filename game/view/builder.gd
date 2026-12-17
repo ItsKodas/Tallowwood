@@ -292,7 +292,7 @@ func _start(state: Dictionary, job: Dictionary) -> void:
 
 
 func _goals(state: Dictionary, job: Dictionary) -> Dictionary:
-	return Jobs.goals(state, job, _blocked.call())
+	return Jobs.goals(state, job, _blocked.call(), _body.spot)
 
 
 func _find_way(state: Dictionary, job: Dictionary, goals: Dictionary) -> void:

@@ -142,7 +142,8 @@ static func _in_order(state: Dictionary, group: Array, spot: Vector2) -> Array:
 
 # The first job I'd do now, or -1. One that's waiting is skipped, and so is one that isn't in the budget once I've stepped
 # out of build mode, and a piece someone else's character is already heading for, unless it's the one I'm on (doing is its
-# serial): two that both set off for one piece keep it, rather than swap back and forth. Two can always help on one build.
+# serial) and my name comes before theirs: when two set off for one piece, one keeps it and the other moves on, so they
+# neither swap back and forth nor stay paired on every piece. Two can always help on one build.
 func next(state: Dictionary, me: String, out_of_build: bool, doing := -1) -> int:
 	var taken := {}
 	var heading: Dictionary = state.get("heading", {})
@@ -152,12 +153,12 @@ func next(state: Dictionary, me: String, out_of_build: bool, doing := -1) -> int
 		if person.is_empty() or person.get("asleep", false) or Rescue.is_out(person):
 			continue
 		if name != me and heading[name].has("at"):
-			taken[heading[name].at] = true
+			taken.get_or_add(heading[name].at, []).append(name)
 	for i in list.size():
 		var job := list[i]
 		if job.why != "" or out_of_build and not job.in_budget:
 			continue
-		if job.kind in _PIECES and taken.has(job.place.at) and job.serial != doing:
+		if job.kind in _PIECES and taken.has(job.place.at) and (job.serial != doing or taken[job.place.at].any(func(name): return name < me)):
 			continue
 		return i
 	return -1
@@ -365,7 +366,9 @@ static func middle(_state: Dictionary, job: Dictionary) -> Vector2:
 # for a build, with nothing but air between. Never on a floor being laid or a build's own tiles, nor where a wall is going
 # up. Never somewhere a wall going up would shut it in. Goals are always the middles of tiles, and a wall's strip never
 # reaches a tile's middle, so nobody stands where a wall is going up.
-static func goals(state: Dictionary, job: Dictionary, blocked: Obstacles) -> Dictionary:
+# near is where my character is: clearing a friend's plans looks for somewhere to stand by the nearest of them still there, so
+# a long line or a wide area is cleared a stretch at a time.
+static func goals(state: Dictionary, job: Dictionary, blocked: Obstacles, near := Vector2.INF) -> Dictionary:
 	if job.kind == MOVE:
 		job = {"kind": MOVE, "place": target_of(state, job)}
 	var place: Dictionary = job.place
@@ -384,6 +387,13 @@ static func goals(state: Dictionary, job: Dictionary, blocked: Obstacles) -> Dic
 	if job.kind == PIECE and Edges.is_edge(place.at) and state.plans.has(place.at) and Things.PIECES[state.plans[place.at].what].stops:
 		shut = _shut_in_by(place.at, blocked)
 	var middle := middle(state, job)
+	if job.kind == UNPLAN and not targets.is_empty():
+		var nearest: Variant = targets[0]
+		if near != Vector2.INF:
+			for one in targets:
+				if (Plot.far_from(near, one) if one is Rect2i else Pieces.far_from(near, one)) < (Plot.far_from(near, nearest) if nearest is Rect2i else Pieces.far_from(near, nearest)):
+					nearest = one
+		middle = Vector2(nearest.get_center()) if nearest is Rect2i else Edges.middle(nearest)
 	var out := {}
 	var most := ceili(reach) + 2
 	var from := Vector2i(middle.floor())
