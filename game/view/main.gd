@@ -1230,6 +1230,8 @@ func _what_now() -> Array:
 # For what can go anywhere.
 # In build mode, above the tray: how to turn what I'm placing or moving, and place it freely.
 func _placing_keys() -> Array:
+	if hands.mode == Hands.DRAWING and hands.what == "door":
+		return [{"key": "R"}, {"words": "Opens another way"}]
 	if not hands.mode in [Hands.PLACING, Hands.MOVING]:
 		return []
 	return [{"key": "R"}, {"words": "Turn"}] + _tilts()

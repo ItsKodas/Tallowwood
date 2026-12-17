@@ -437,6 +437,33 @@ func test_turning_and_placing_freely(t):
 	window.size = was
 
 
+# R turns which way a door opens in build mode, as out of it, and the tray says so. A wall's stone or timber is picked
+# from the tray there, so R leaves it alone.
+func test_turning_a_door(t):
+	await open_main()
+	press(KEY_B)
+	await frames()
+	main.build_mode.pick("door", true)
+	await frames()
+	t.eq(main.hands.mode, Hands.DRAWING, "drawing a door")
+	t.ok(hint_words().contains("R Opens another way"), "the tray says how to turn it: %s" % hint_words())
+	var way: int = main.hands.drafting.way
+	press(KEY_R)
+	let_go(KEY_R)
+	await frames()
+	t.ok(main.hands.drafting.way != way, "a tap of R turns the door")
+	t.eq(main.hands.what, "door", "still a door")
+	main.build_mode.pick("timber_wall", true)
+	await frames()
+	press(KEY_R)
+	let_go(KEY_R)
+	await frames()
+	t.eq(main.hands.what, "timber_wall", "R doesn't swap the wall for stone")
+	press(KEY_B)
+	await frames()
+	close_main()
+
+
 # Dragging driveway in build mode plans every tile, and on the Build side they're my jobs.
 func test_dragging_driveway_plans_it(t):
 	await open_main()
