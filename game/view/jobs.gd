@@ -1,0 +1,235 @@
+class_name Jobs
+extends RefCounted
+
+# The list of jobs my character works through in build mode, in the order it'll do them. Only my own PC has it. Each job is
+# kept by where it is, and whether it's done is read from the land, never from what the host answered.
+# A job is {kind, place, why, in_budget}. why is "" unless it's waiting, and in_budget is whether it's still done once I've
+# stepped out of build mode.
+
+# Build a planned floor, wall, door or window. place: {at}.
+const PIECE := "piece"
+# Start a planned build. place: the build's place, as place_of gives it.
+const WANT := "want"
+# Finish something half built.
+const FINISH := "finish"
+# Take a build down.
+const TAKE_DOWN := "take_down"
+# Take a floor, wall, door or window down. place: {at, what}.
+const TAKE_PIECE := "take_piece"
+# Clear soil, or what's growing in it. place: {cell, what}, with what growing there when it was asked.
+const CLEAR_SOIL := "clear_soil"
+# Clear a friend's plans, which takes being close by. place: {rect, who}, rect in half tiles as Edges names them.
+const UNPLAN := "unplan"
+
+const _BUILD_FIELDS := ["what", "cell", "turn", "at", "angle", "on", "ledge"]
+const _TAKE_DOWNS := [TAKE_DOWN, TAKE_PIECE, CLEAR_SOIL]
+const _PIECES := [PIECE, TAKE_PIECE]
+
+var list: Array[Dictionary] = []
+# {key: true} for what's on the list, so nothing goes on twice.
+var _keys := {}
+
+
+# Where a build or a planned build is, as a job keeps it.
+static func place_of(build: Dictionary) -> Dictionary:
+	var out := {}
+	for field in _BUILD_FIELDS:
+		if build.has(field):
+			out[field] = build[field]
+	return out
+
+
+static func key_of(job: Dictionary) -> String:
+	return "%s %s" % [job.kind, var_to_str(job.place)]
+
+
+# Adds the jobs that aren't on the list already, and says how many. A batch is one drag, or one click: it's put in order
+# once, here, and never shuffled after. Anything to take down that's in the way of a job already on the list goes just
+# before it. The rest go on the end: what's in the way first, then every floor, then everything else, and each of those
+# nearest first, from the last job on the list, or from where I'm standing.
+func add_batch(state: Dictionary, kind_places: Array, from: Vector2) -> int:
+	var new: Array[Dictionary] = []
+	for one: Dictionary in kind_places:
+		var job := {"kind": one.kind, "place": one.place, "why": "", "in_budget": true}
+		var key := key_of(job)
+		if _keys.has(key):
+			continue
+		_keys[key] = true
+		new.append(job)
+	var groups: Array[Array] = [[], [], []]
+	for job in new:
+		if job.kind in _TAKE_DOWNS:
+			var before := _first_clash(job, list)
+			if before >= 0:
+				list.insert(before, job)
+			elif _first_clash(job, new) >= 0:
+				groups[0].append(job)
+			else:
+				groups[2].append(job)
+		elif job.kind == PIECE and _is_floor(state, job):
+			groups[1].append(job)
+		else:
+			groups[2].append(job)
+	var spot := from if list.is_empty() else middle(state, list.back())
+	for group in groups:
+		while not group.is_empty():
+			var best := 0
+			for i in group.size():
+				if spot.distance_squared_to(middle(state, group[i])) < spot.distance_squared_to(middle(state, group[best])):
+					best = i
+			var job: Dictionary = group.pop_at(best)
+			list.append(job)
+			spot = middle(state, job)
+	return new.size()
+
+
+# The first job I'd do now, or -1. One that's waiting is skipped, and so is one that isn't in the budget once I've stepped
+# out of build mode, and a piece someone else's character is already heading for. Two can always help on one build.
+func next(state: Dictionary, me: String, out_of_build: bool) -> int:
+	var taken := {}
+	var heading: Dictionary = state.get("heading", {})
+	for name in heading:
+		if name != me and heading[name].has("at"):
+			taken[heading[name].at] = true
+	for i in list.size():
+		var job := list[i]
+		if job.why != "" or out_of_build and not job.in_budget:
+			continue
+		if job.kind in _PIECES and taken.has(job.place.at):
+			continue
+		return i
+	return -1
+
+
+func drop(index: int) -> void:
+	_keys.erase(key_of(list[index]))
+	list.remove_at(index)
+
+
+func clear() -> void:
+	list.clear()
+	_keys.clear()
+
+
+# Drops what's done. A planned build someone has started stays where it is on the list, as something to finish.
+func prune(state: Dictionary) -> void:
+	var kept: Array[Dictionary] = []
+	for job in list:
+		if job.kind == WANT and is_done(state, job) and _build_at(state, job.place) != 0:
+			var finish := {"kind": FINISH, "place": job.place, "why": "", "in_budget": job.in_budget}
+			if not is_done(state, finish):
+				job = finish
+		if is_done(state, job):
+			continue
+		kept.append(job)
+	list = kept
+	_keys.clear()
+	for job in list:
+		_keys[key_of(job)] = true
+
+
+static func is_done(state: Dictionary, job: Dictionary) -> bool:
+	var place: Dictionary = job.place
+	match job.kind:
+		PIECE:
+			return not state.plans.has(place.at)
+		WANT:
+			return _wanted_at(state, place) == 0
+		FINISH:
+			var id := _build_at(state, place)
+			return id == 0 or state.builds[id].get("left", 0) <= 0
+		TAKE_DOWN:
+			return _build_at(state, place) == 0
+		TAKE_PIECE:
+			return Carpentry.piece_at(state, place.at).get("what", "") != place.what
+		CLEAR_SOIL:
+			return not state.soil.has(place.cell) or state.soil[place.cell].get("what", "") != place.what
+		UNPLAN:
+			return _friends_plans_in(state, place).is_empty() and _friends_wants_in(state, place).is_empty()
+	return true
+
+
+# The planned build's id for a WANT, the build's for anything else that's a build, or 0.
+static func id_of(state: Dictionary, job: Dictionary) -> int:
+	match job.kind:
+		WANT:
+			return _wanted_at(state, job.place)
+		FINISH, TAKE_DOWN:
+			return _build_at(state, job.place)
+	return 0
+
+
+# What it costs to do: only building something new costs anything.
+static func cost_of(state: Dictionary, job: Dictionary) -> Dictionary:
+	match job.kind:
+		PIECE:
+			return Things.PIECES[state.plans[job.place.at].what].cost if state.plans.has(job.place.at) else {}
+		WANT:
+			return Things.BUILDS[job.place.what].cost
+	return {}
+
+
+# The middle of where the job is, on the land.
+static func middle(_state: Dictionary, job: Dictionary) -> Vector2:
+	var place: Dictionary = job.place
+	match job.kind:
+		PIECE, TAKE_PIECE:
+			return Edges.middle(place.at)
+		CLEAR_SOIL:
+			return Vector2(place.cell) + Vector2.ONE * 0.5
+		UNPLAN:
+			return (Vector2(place.rect.position) + Vector2(place.rect.size) * 0.5) / 2.0
+	return Plot.middle_of(place)
+
+
+# My friend's plans in an UNPLAN job's rectangle.
+static func _friends_plans_in(state: Dictionary, place: Dictionary) -> Array:
+	return state.plans.keys().filter(func(at): return place.rect.has_point(at) and state.plans[at].by == place.who)
+
+
+static func _friends_wants_in(state: Dictionary, place: Dictionary) -> Array:
+	return state.wanted.keys().filter(func(id):
+		return state.wanted[id].by == place.who and place.rect.has_point(Edges.of_cell(Plot.area(state.wanted[id]).position)))
+
+
+static func _wanted_at(state: Dictionary, place: Dictionary) -> int:
+	for id in state.wanted:
+		if _is_at(state.wanted[id], place):
+			return id
+	return 0
+
+
+static func _build_at(state: Dictionary, place: Dictionary) -> int:
+	for id in state.builds:
+		if _is_at(state.builds[id], place):
+			return id
+	return 0
+
+
+static func _is_at(build: Dictionary, place: Dictionary) -> bool:
+	return build.get("what") == place.what and Homestead.same_place(build, place)
+
+
+static func _is_floor(state: Dictionary, job: Dictionary) -> bool:
+	return Edges.is_cell(job.place.at) and (not state.plans.has(job.place.at) or Things.PIECES[state.plans[job.place.at].what].is_floor)
+
+
+# The cells a job covers, for whether taking something down is in the way of it.
+static func _cells_of(job: Dictionary) -> Array:
+	match job.kind:
+		PIECE, TAKE_PIECE:
+			return [Edges.cell_of(job.place.at)] if Edges.is_cell(job.place.at) else Array(Edges.sides(job.place.at))
+		CLEAR_SOIL:
+			return [job.place.cell]
+		UNPLAN:
+			return []
+	return Array(Plot.cells_of(job.place))
+
+
+# The first job in these that this take-down is in the way of, or -1.
+static func _first_clash(take: Dictionary, jobs: Array) -> int:
+	var cells := _cells_of(take)
+	for i in jobs.size():
+		if jobs[i].kind in [PIECE, WANT] and _cells_of(jobs[i]).any(func(cell): return cell in cells):
+			return i
+	return -1
