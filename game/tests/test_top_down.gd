@@ -231,7 +231,7 @@ func test_edge_arrow_when_off_screen(t):
 		var one: Variant = main._overlay.edge_arrow()
 		sheet_seen = sheet_seen or main.job_sheet.is_visible_in_tree()
 		var covers: Array[Rect2] = main._overlay.arrow_covers()
-		t.eq(covers.size(), 3, "the clock, the note and the clipboard")
+		t.eq(covers.size(), 2, "the clock and the clipboard: the music note is only on the menus")
 		t.ok(one != null and not covers.any(func(cover: Rect2): return cover.has_point(one.at)), "not under any of them from %s: %s" % [far, one])
 	t.ok(sheet_seen, "with the clipboard up")
 	press(KEY_SPACE)
