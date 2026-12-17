@@ -30,7 +30,8 @@ const SPRINKLES: Array[Vector2i] = [
 ]
 
 const NO_TANK := "No tank within 8 tiles."
-const TANK_DRY := "Its tank is dry. Rain or a watering can fills it."
+const TANK_DRY := "Its tank is dry. Rain off a roof beside it, or a can, fills it."
+const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 
 # The hours of rain that fell between since and until: {light, heavy}. A storm day's rain is all heavy. forced is the
@@ -86,7 +87,7 @@ static func roofs_of(state: Dictionary) -> Array:
 		while not next.is_empty():
 			var cell: Vector2i = next.pop_back()
 			one.append(cell)
-			for step in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			for step in SIDES:
 				if roofs.has(cell + step) and not seen.has(cell + step):
 					seen[cell + step] = true
 					next.append(cell + step)
@@ -94,19 +95,23 @@ static func roofs_of(state: Dictionary) -> Array:
 	return out
 
 
-# Whether rain off this roof runs into a tank here.
+# Whether rain off this roof runs into a tank here: a tile of it within CATCHES_WITHIN tiles, edge to edge.
 static func catches_off(tank: Dictionary, roof: Array) -> bool:
 	var area := Plot.area(tank)
-	return roof.any(func(cell: Vector2i) -> bool: return Plot.far_from(Vector2(cell) + Vector2(0.5, 0.5), area) <= CATCHES_WITHIN)
+	var near := area.grow(ceili(CATCHES_WITHIN) + 1)
+	for cell: Vector2i in roof:
+		if near.has_point(cell) and Plot.apart(Rect2i(cell, Vector2i.ONE), area) <= CATCHES_WITHIN:
+			return true
+	return false
 
 
 # The tanks the rain fills, as {id: tiles of roof it catches the rain off}. Tanks sharing a roof split it evenly. extra is a
-# tank that isn't built yet, being placed, as id -1.
-static func catches(state: Dictionary, extra := {}) -> Dictionary:
+# tank that isn't built yet, being placed, as id -1. Those in leave_out don't share in it, like a tank finished after the rain.
+static func catches(state: Dictionary, extra := {}, leave_out := []) -> Dictionary:
 	var tanks := {}
 	for id: int in state.builds:
 		var build: Dictionary = state.builds[id]
-		if build.what == "tank" and build.get("left", 0) <= 0 and not is_covered(state, Plot.cells_of(build)):
+		if build.what == "tank" and build.get("left", 0) <= 0 and not id in leave_out and not is_covered(state, Plot.cells_of(build)):
 			tanks[id] = build
 	if not extra.is_empty() and not is_covered(state, Plot.cells_of(extra)):
 		tanks[-1] = extra
@@ -119,10 +124,6 @@ static func catches(state: Dictionary, extra := {}) -> Dictionary:
 			out[id] += float(roof.size()) / sharing.size()
 	return out
 
-
-# The roofs whose rain runs into this tank, as their tiles.
-static func roofs_for(state: Dictionary, tank: Dictionary) -> Array:
-	return roofs_of(state).filter(func(roof: Array) -> bool: return catches_off(tank, roof))
 
 
 # Whether any of these cells is under a roof, so the rain doesn't reach it.

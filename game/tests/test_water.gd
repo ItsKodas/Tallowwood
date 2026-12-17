@@ -92,21 +92,27 @@ func test_tanks_catch_rain_off_roofs_beside_them(t) -> void:
 		1: _tank_at(Vector2i(14, 10)),
 		2: _tank_at(Vector2i(8, 12)),
 		3: _tank_at(Vector2i(20, 10)),
-		4: _tank_at(Vector2i(15, 13)),
+		4: _tank_at(Vector2i(16, 13)),
 		5: _tank_at(Vector2i(10, 15), {"left": 2}),
+		6: _tank_at(Vector2i(10, 17)),
+		7: _tank_at(Vector2i(16, 15)),
+		8: _tank_at(Vector2i(11, 11)),
 	}}
 	var caught := Water.catches(state)
-	t.eq(caught.keys().filter(func(id): return id != 5).size(), 4, "not one still being built")
-	t.ok(not caught.has(5), "")
+	t.ok(not caught.has(5), "not one still being built")
+	t.ok(not caught.has(8), "nor one under the roof")
 	t.near(caught[1], 16.0 / 3.0, "beside it, shared three ways")
 	t.near(caught[2], 16.0 / 3.0, "")
 	t.near(caught[4], 16.0 / 3.0, "two tiles off still catches it")
 	t.near(caught[3], 0.0, "too far off")
+	t.near(caught[6], 0.0, "three tiles off is too far")
+	t.near(caught[7], 0.0, "and so's two along and one across, corner to corner")
 	var lone := Water.catches({"roofs": state.roofs, "builds": {1: state.builds[1]}})
 	t.near(lone[1], 16.0, "a roof to itself")
 	var placing := Water.catches({"roofs": state.roofs, "builds": {1: state.builds[1]}}, _tank_at(Vector2i(8, 10)))
 	t.near(placing[-1], 8.0, "one being placed would share it")
-	t.eq(Water.roofs_for(state, state.builds[1]).size(), 1, "")
+	t.ok(not Water.catches(state, _tank_at(Vector2i(12, 12))).has(-1), "and one placed under it gets nothing")
+	t.near(Water.catches({"roofs": state.roofs, "builds": {1: state.builds[1], 2: state.builds[2]}}, {}, [2])[1], 16.0, "one left out doesn't share it")
 
 
 func test_a_tank_between_two_roofs_gets_some_of_each(t) -> void:
@@ -116,6 +122,14 @@ func test_a_tank_between_two_roofs_gets_some_of_each(t) -> void:
 	var caught := Water.catches(state)
 	t.near(caught[1], 8.0 + 4.0, "half the big one and all the small one, which is too far from the other")
 	t.near(caught[2], 8.0, "")
+
+
+func test_what_a_tank_says_it_gets(t) -> void:
+	t.eq(Hands.catch_words(-1.0), Hands.UNDER_ROOF)
+	t.eq(Hands.catch_words(0.0), Hands.NO_ROOF % 1)
+	t.eq(Hands.catch_words(0.4), Hands.NO_ROOF % 1, "not 0 tiles of roof")
+	t.eq(Hands.catch_words(16.0), Hands.OFF_ROOF % [16, 9])
+	t.eq(Hands.catch_words(5.333), Hands.OFF_ROOF % [5, 4], "a share")
 
 
 func test_covered(t) -> void:
