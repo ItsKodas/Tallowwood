@@ -34,7 +34,8 @@ const TOO_LONG := "Eight hours a day at most."
 const WRONG_POST := "That's not somewhere for that job."
 const LEFT_UNPAID := "%s left this morning. Wages came to $%d and there wasn't enough."
 
-# {name, id, at, facing, way, doing, carries, wait, seen}: the staff who are here now.
+# {name, id, at, facing, way, doing, carries, wait, seen}: the staff who are here now. A plate they carry is_old when
+# it was made yesterday.
 var walkers: Array[Dictionary] = []
 var _until_applicant := 40.0
 var _until_ask := 0.0
@@ -294,24 +295,25 @@ func _take_plate(walker: Dictionary) -> void:
 	if fridge.is_empty():
 		return
 	walker.facing = (Plot.middle_of(fridge) - walker.at).angle()
-	var slots: Array = fridge.slots.duplicate(true)
-	if Bag.take(slots, walker.dish, 1) == 1:
-		home.set_build(walker.fridge, {"slots": slots})
+	var out := Kitchen.plate_out(fridge, walker.dish)
+	if not out.is_empty():
+		home.set_build(walker.fridge, {"slots": out.slots, "kept": out.kept})
 		walker.carries = walker.dish
 		walker.from = walker.fridge
+		walker.is_old = out.is_old
 	walker.wait = 0.6
 
 
-# Back where it came from, if there's room, as if it hadn't been taken.
+# Back where it came from, if there's room, as if it hadn't been taken: as old as it was.
 func _put_back(walker: Dictionary) -> void:
 	if walker.carries == "":
 		return
 	var home := _home()
 	var fridge: Dictionary = home.state.builds.get(walker.get("from", 0), {})
 	if not fridge.is_empty():
-		var slots: Array = fridge.slots.duplicate(true)
-		if Bag.put(slots, walker.carries, 1) == 0:
-			home.set_build(walker.from, {"slots": slots})
+		var into := Kitchen.plate_in(fridge, walker.carries, walker.get("is_old", false))
+		if not into.is_empty():
+			home.set_build(walker.from, into)
 	walker.carries = ""
 
 

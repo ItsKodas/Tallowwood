@@ -6,7 +6,7 @@ extends ChunkyPanel
 signal closed
 
 const WIDTH := 560.0
-const ABOUT := "One lot at a time, while you stand here. It goes in the fridge nearby, and everything goes off overnight."
+const ABOUT := "One lot at a time, while you stand here. It goes in the fridge nearby, and keeps there till tomorrow night."
 
 var id: int
 var _bar := WorkBar.new()

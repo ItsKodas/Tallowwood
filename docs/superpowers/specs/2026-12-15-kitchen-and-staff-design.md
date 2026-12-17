@@ -47,8 +47,13 @@ wins. From bought produce, a lot breaks about even. Prices are fixed. *(my call:
 
 ### Keeping food
 - **The fridge:** 2 tiles, 8 planks and 1 glass. It holds dishes, and dishes can only be kept in a fridge.
-- **Everything made goes off overnight.** Each morning, every dish still about is thrown out, and the morning card says how
-  many. So you make for today, not for the week. This counts game days, so a crew that's away a real week loses nothing more.
+- **A fridge keeps food one extra night.** What's made today can still be sold tomorrow, but not the day after: a dish in a
+  fridge survives its first night and goes off on its second. Anything not in a fridge, like plates in someone's hands or a
+  ticket at the counter, goes off its first night. When anyone takes from a fridge, players or staff, yesterday's plates go
+  first, and a plate put back stays as old as it was. Each morning the morning card says how many dishes were thrown out.
+  So you make for today and tomorrow, not for the week. This counts game days, so a crew that's away a real week loses
+  nothing more. *(the owner's decision, 17 December 2026. It overrides the design review below, which cut "fridge food kept
+  two days" because it stepped on the planned Baker job)*
 - **Plates are carried by hand, two at most.** Take them from the fridge (F, or click it) and they're in your hands, not your
   bag. So carrying is its own job.
 
@@ -152,7 +157,7 @@ Stoves and hot food, the hotbox, the Baker, tables, recipe cards, talents, speci
 | An applicant's screen could pop up mid-rush | They wait by the sign until clicked |
 | A counter replacing a window broke roofs and building storage | A serving window is a kind of window |
 | Patience of three minutes was three game hours | About 90 seconds |
-| Fridge food kept two days, stepping on the Baker | Everything goes off overnight |
+| Fridge food kept two days, stepping on the Baker | Everything goes off overnight. *Overridden by the owner on 17 December 2026: a fridge keeps food one extra night* |
 | Customers taking parking for four minutes | At most three parked at once |
 | Garden and Stock jobs couldn't pay their way | Cut for now |
 | Prices you set had nothing like them elsewhere | Fixed prices |
