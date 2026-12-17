@@ -81,15 +81,16 @@ func _set_updating() -> void:
 	world.render_target_update_mode = SubViewport.UPDATE_DISABLED if rests or is_covered else SubViewport.UPDATE_ALWAYS
 
 
-# Which way the camera looks, in quarter turns about the vertical. It's only this PC's view: nothing in the world turns.
+# Which way the camera looks, in eighths of a turn about the vertical. It's only this PC's view: nothing in the world
+# turns.
 func turn_to(turn: int) -> void:
-	Iso.turn = posmod(turn, 4)
+	Iso.turn = posmod(turn, Iso.TURNS)
 	glide(Iso.turn)
 	if is_inside_tree():
 		_fit()
 
 
-# The camera partway round, in quarter turns, while everything else stays at Iso.turn. turn_to finishes it.
+# The camera partway round, in eighths of a turn, while everything else stays at Iso.turn. turn_to finishes it.
 func glide(turns: float) -> void:
 	Iso.camera_turns = turns
 	_camera.basis = Iso.camera_basis_at(turns)

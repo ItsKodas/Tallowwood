@@ -175,10 +175,12 @@ func test_the_near_walls_fade_at_every_turn(t):
 	var building := {}
 	for cell in Plot.cells(room):
 		building[cell] = true
-	for turn in 4:
+	for turn in Iso.TURNS:
 		Iso.turn = turn
+		# From a corner the two near sides go; from straight on only the one facing the camera, and the sides stay up.
+		var near: Array = NEAR_SIDES[turn / 2] if turn % 2 == 0 else [Iso.nearer()]
 		for cell in Plot.cells(room):
 			for side in Plot.SIDES:
 				if not room.has_point(cell + side):
-					t.eq(Houses.hides(Edges.between(cell, cell + side), building), side in NEAR_SIDES[turn], "turn %d, %s side of %s" % [turn, side, cell])
+					t.eq(Houses.hides(Edges.between(cell, cell + side), building), side in near, "turn %d, %s side of %s" % [turn, side, cell])
 	Iso.turn = 0
