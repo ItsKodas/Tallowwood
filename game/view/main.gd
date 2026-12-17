@@ -265,9 +265,6 @@ func _process(delta: float) -> void:
 		screen.rests = false
 		screen.visible = true
 	_cursors.show_one(hands.cursor if is_in and _hands_free() and get_viewport().gui_get_hovered_control() in [null, map] else Cursors.ARROW)
-	# Shapes for people nobody's needed yet, a little at a time, so nobody waits for theirs. Most are made behind the loading
-	# screen.
-	PersonLook.keep_warm(loading.visible)
 	_highway.is_loading = loading.is_busy
 	if not is_in or _needs_me():
 		map.close()
@@ -279,6 +276,7 @@ func _process(delta: float) -> void:
 			_radios.stop_all()
 		if title != null and title.visible:
 			title.sound(_sounds)
+		_keep_warm()
 		return
 	var state := Session.state
 	var arrival := around.arrival
@@ -306,6 +304,8 @@ func _process(delta: float) -> void:
 		if build_mode.is_on and _tray_is_old:
 			_tray_is_old = false
 			tray.show_counts(tray_counts())
+		# A friend's shapes, then a stranger's, then warming: one shape a frame between them.
+		var made := PersonLook.made
 		folks.step(delta)
 		_wild.step(delta)
 		_fields.step(state.day, Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state)), state)
@@ -326,6 +326,7 @@ func _process(delta: float) -> void:
 		_strings.step(delta, _sky.lamps(), _sky.dark())
 		_highway.players = folks.spots()
 		_highway.near = folks.spot
+		_highway.may_make = PersonLook.made == made
 		_highway.step(delta, _sky.lamps())
 		_houses.open_all = build_mode.is_on
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
@@ -368,6 +369,13 @@ func _process(delta: float) -> void:
 		_wheel.point(_pointer)
 	_darken(delta)
 	_place_panel()
+	_keep_warm()
+
+
+# Shapes for people nobody's needed yet, a little at a time, so nobody waits for theirs. Most are made behind the loading
+# screen. Last in the frame, so it knows whether anyone else made one.
+func _keep_warm() -> void:
+	PersonLook.keep_warm(loading.visible)
 
 
 func music_button() -> MusicButton:

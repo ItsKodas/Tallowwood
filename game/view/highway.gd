@@ -27,6 +27,8 @@ var _waiting := {}
 # Main says while the loading screen's up, when everyone's dressed at once. So is everyone in the first news after clear(),
 # which is what a friend joining mid-rush hears first.
 var is_loading := false
+# Main says when someone else made a body shape this frame, so a stranger waits for the next.
+var may_make := true
 var _is_fresh := true
 # The barbecues someone's cooking at, from the host: [id].
 var _grilling := []
@@ -105,7 +107,8 @@ func _heard(id: int, at: Vector2, facing: float, carries: int, sits: float) -> v
 func _dress(id: int, at_once := false) -> void:
 	var look := look_of(id)
 	if not at_once and not PersonLook.is_ready(look):
-		PersonLook.make_one(look)
+		if may_make:
+			PersonLook.make_one(look)
 		if not PersonLook.is_ready(look):
 			return
 	var waited: Dictionary = _waiting[id]
