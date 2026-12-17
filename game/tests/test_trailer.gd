@@ -80,6 +80,23 @@ func test_pieces_at(t):
 		at += 0.05
 
 
+# The owner's cut, B: the opening to bar 15, then the second piece from bar 35, crossing over for two bars.
+func test_the_owners_cut(t):
+	t.ok(absf(Cut.FIRST_END - (Cut.FIRST_BEAT + 15.0 * Cut.bar())) < 0.001, "the opening ends at bar 15")
+	t.ok(absf(Cut.SECOND_FROM - (Cut.FIRST_BEAT + 35.0 * Cut.bar())) < 0.001, "the second piece starts at bar 35")
+	t.ok(absf(Cut.CROSSFADE - 2.0 * Cut.bar()) < 0.001, "a two-bar crossfade")
+	var length: float = Shots.length()
+	var opens: Array = Cut.pieces_at(_join() - Cut.CROSSFADE * 0.5, length)
+	t.eq(opens.size(), 2, "both pieces as the crossfade opens")
+	t.ok(absf(opens[0].volume - 1.0) < 0.001 and absf(opens[1].volume) < 0.001, "the first at full and the second silent as it opens: %s" % [opens])
+	var closes: Array = Cut.pieces_at(_join() + Cut.CROSSFADE * 0.5 - 0.0001, length)
+	t.eq(closes.size(), 2, "both pieces just before the crossfade closes")
+	t.ok(absf(closes[0].volume) < 0.001 and absf(closes[1].volume - 1.0) < 0.001, "the first silent and the second at full as it closes: %s" % [closes])
+	var after: Array = Cut.pieces_at(_join() + Cut.CROSSFADE * 0.5, length)
+	t.eq(after.size(), 1, "only the second once it's closed")
+	t.ok(absf(after[0].volume - 1.0) < 0.001 and absf(after[0].position - Cut.SECOND_FROM - Cut.CROSSFADE * 0.5) < 0.001, "the second at full: %s" % [after])
+
+
 func test_second_piece_fits_in_the_song(t):
 	# The trailer plays the whole WAV; the second piece has to end, faded, before its end.
 	var length: float = Shots.length()
@@ -382,14 +399,16 @@ func test_stall_scene(t):
 	var stage = await _stage()
 	var scene := _scene_on(stage, "stall")
 	t.ok(Stage.MATES.any(func(name): return stage._poses[name].work == "hammer"), "mates with hammers")
-	var bbq_at := {"near": INF}
+	var bbq_at := {"near": INF, "cooking": []}
 	var check := func(_into):
 		var bbq := Place.find("bbq")
 		for name in Stage.MATES:
-			t.ok(not stage._poses[name].work in ["bbq", "tongs"], "%s isn't cooking" % name)
+			if stage._poses[name].work in ["bbq", "tongs"] and not name in bbq_at.cooking:
+				bbq_at.cooking.append(name)
 			if bbq != 0:
 				bbq_at.near = minf(bbq_at.near, Session.world.spot_of(name).distance_to(Plot.middle_of(Session.state.builds[bbq])))
 	_play(stage, scene, "stall", check)
+	t.eq(bbq_at.cooking, [], "no mate cooks")
 	var whats: Array = Session.state.builds.values().map(func(build): return build.what)
 	for what in ["prep_table", "counter", "sign", "bbq"]:
 		t.ok(what in whats, "a %s: %s" % [what, whats])
@@ -403,7 +422,7 @@ func test_first_dusk_scene(t):
 	var stage = await _stage()
 	var scene := _scene_on(stage, "first_dusk")
 	t.ok(Session.state.hour >= 17.5 and Session.state.hour <= 18.5, "about six: %s" % Session.state.hour)
-	var seen := {"queued": false, "served": false, "grilling": false}
+	var seen := {"queued": false, "served": false, "grilling": false, "nearest": INF}
 	var counter := Place.find("counter")
 	var bbq := Place.find("bbq")
 	t.eq(Dishes.why_counter_closed(Session.state, counter), "", "the counter's open")
@@ -417,8 +436,9 @@ func test_first_dusk_scene(t):
 		if Session.state.money > money:
 			seen.served = true
 		for name in Stage.MATES:
-			t.ok(Session.world.spot_of(name).distance_to(Traffic.grill_spot(Session.state.builds[bbq])) > 1.5, "%s isn't at the barbecue" % name)
+			seen.nearest = minf(seen.nearest, Session.world.spot_of(name).distance_to(Traffic.grill_spot(Session.state.builds[bbq])))
 	_play(stage, scene, "first_dusk", check)
+	t.ok(seen.nearest > 1.5, "no mate stands at the barbecue: nearest %s" % seen.nearest)
 	t.ok(seen.queued, "a traveller queued at the counter")
 	t.ok(seen.served, "and was served")
 	t.ok(seen.grilling, "a traveller cooked at the barbecue")

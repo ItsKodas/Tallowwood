@@ -17,6 +17,9 @@ const FRIDGE := Vector2i(44, 5)
 # Near the front of the counter's queue, so it's the counter's.
 const MENU_BOARD := Vector2i(46, 2)
 const SIGN := Vector2i(38, 0)
+# What the sign shows on its top board, from a crate beside it: what the garden grows.
+const GOODS := ["lettuces", "pumpkins"]
+const CRATE := Vector2i(40, 1)
 # Out front and to the side, clear of the queue, for travellers to cook on.
 const BBQ := Vector2i(48, 2)
 const MENU := ["garden_salad", "fruit_cup"]
@@ -73,7 +76,15 @@ static func build(stage, step: String, by := "") -> Array:
 			Session.world.change({"do": "roof", "at": FLOOR.position, "cells": Plot.cells(FLOOR), "what": ROOF.what, "of": ROOF.of,
 					"turn": ROOF.turn, "by": by if by != "" else Session.me, "gives": {}})
 		"sign":
-			ids.append(stage.put("sign", SIGN))
+			var sign: int = stage.put("sign", SIGN)
+			Session.world.set_build(sign, {"sells": GOODS.duplicate()})
+			ids.append(sign)
+			var crate: int = stage.put("crate", CRATE)
+			var slots: Array = Session.state.builds[crate].slots.duplicate(true)
+			for item in GOODS:
+				Bag.put(slots, item, Bag.stack_of(item))
+			Session.world.set_build(crate, {"slots": slots})
+			ids.append(crate)
 			var board: int = stage.put("menu_board", MENU_BOARD)
 			Session.world.set_build(board, {"menu": MENU, "is_open": true})
 			ids.append(board)

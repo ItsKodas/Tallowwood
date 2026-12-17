@@ -9,10 +9,11 @@ const HOUR := 8.5
 const CAMERA := Vector2(48.6, 6.6)
 
 # Sam walks slowly along a strip of long grass, cutting what's in reach at each swing.
-const GRASS := Rect2i(40, 7, 4, 2)
+# A short strip, slowly, so she's still by the others at the end.
+const GRASS := Rect2i(41, 7, 3, 2)
 const SAM_FROM := Vector2(43.9, 6.6)
-const SAM_TO := Vector2(40.2, 6.9)
-const SAM_SPEED := 0.5
+const SAM_TO := Vector2(42.0, 6.9)
+const SAM_SPEED := 0.25
 # Into the grass, and along the way she's going.
 const SAM_FACES := 2.3
 # Within reach of the scythe, ahead of her.
