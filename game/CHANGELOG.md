@@ -5,6 +5,8 @@ version, and the title screen says which one you've got.
 
 ## 0.4.2 (not out yet)
 
+- The game remembers its window. It starts full screen if you left it full screen (F11), and otherwise at the size you left
+  it, or maximised.
 - Rainwater tanks fill from the roofs beside them. Any roof within 2 tiles of a tank runs into it, and a bigger roof
   gives more: a small shed's about 9 tiles of water an hour of light rain, and heavy rain gives twice that. Tanks
   beside the same roof share it, so more tanks hold more but don't catch more. A tank on its own only gets what falls
