@@ -45,29 +45,38 @@ func test_joins_are_on_bar_lines(t):
 	t.ok(Cut.FIRST_END > 38.0 and Cut.FIRST_END < 42.0, "the opening ends near 40 seconds")
 
 
-func test_song_at(t):
+func test_pieces_at(t):
 	var length: float = Shots.length()
-	var start: Dictionary = Cut.song_at(0.0, length)
-	t.ok(absf(start.position - Cut.FIRST_BEAT) < 0.001 and not start.second, "starts on the first bar line")
-	t.eq(start.volume, 1.0, "starts at full volume")
-	var after: Dictionary = Cut.song_at(_join() + 1.0, length)
-	t.ok(after.second, "the second piece plays after the join")
-	t.ok(absf(after.position - (Cut.SECOND_FROM + 1.0)) < 0.01, "a second in, at %s" % after.position)
-	t.ok(not Cut.song_at(_join() - 1.0, length).second, "the first piece plays before it")
-	t.ok(Cut.song_at(length - 0.01, length).volume < 0.05, "the end has faded out")
-	t.ok(Cut.song_at(_join(), length).volume < 0.5, "the join dips for the crossfade")
-	t.eq(Cut.song_at(_join() + 1.0, length).volume, 1.0, "full volume a second after it")
+	var start: Array = Cut.pieces_at(0.0, length)
+	t.eq(start.size(), 1, "one piece at the start")
+	t.ok(absf(start[0].position - Cut.FIRST_BEAT) < 0.001, "starts on the first bar line")
+	t.eq(start[0].volume, 1.0, "starts at full volume")
+	t.eq(Cut.pieces_at(_join() - 1.0, length).size(), 1, "one piece before the join")
+	var inside: Array = Cut.pieces_at(_join(), length)
+	t.eq(inside.size(), 2, "two pieces at the join")
+	t.ok(absf(inside[0].position - Cut.FIRST_END) < 0.001, "the first is at the end of its piece")
+	t.ok(absf(inside[1].position - Cut.SECOND_FROM) < 0.001, "the second is at its start")
+	for at in [_join() - Cut.CROSSFADE * 0.49, _join(), _join() + Cut.CROSSFADE * 0.49]:
+		var two: Array = Cut.pieces_at(at, length)
+		t.eq(two.size(), 2, "two pieces at %s" % at)
+		t.ok(absf(two[0].volume * two[0].volume + two[1].volume * two[1].volume - 1.0) < 0.001, "equal power at %s" % at)
+	var after: Array = Cut.pieces_at(_join() + 1.0, length)
+	t.eq(after.size(), 1, "one piece after the window")
+	t.ok(absf(after[0].position - (Cut.SECOND_FROM + 1.0)) < 0.01, "a second in, at %s" % after[0].position)
+	t.eq(after[0].volume, 1.0)
+	t.ok(Cut.pieces_at(length - 0.01, length)[0].volume < 0.05, "the end has faded out")
 	var at := 0.0
 	while at <= length:
-		var said: Dictionary = Cut.song_at(at, length)
-		t.ok(said.volume >= 0.0 and said.volume <= 1.0, "volume %s at %s" % [said.volume, at])
+		for piece in Cut.pieces_at(at, length):
+			t.ok(piece.volume >= 0.0 and piece.volume <= 1.0, "volume %s at %s" % [piece.volume, at])
 		at += 0.05
 
 
 func test_second_piece_fits_in_the_song(t):
-	# The game plays the first 137.7 seconds of the song; the second piece has to end inside that.
+	# The trailer plays the whole WAV; the second piece has to end, faded, before its end.
 	var length: float = Shots.length()
-	t.ok(Cut.song_at(length, length).position < 137.0, "the end is at %s in the song" % Cut.song_at(length, length).position)
+	var end: float = Cut.pieces_at(length, length)[0].position
+	t.ok(end <= Cut.SONG_LENGTH - Cut.FADE_OUT, "the end is at %s of %s seconds" % [end, Cut.SONG_LENGTH])
 
 
 func test_text_lines(t):

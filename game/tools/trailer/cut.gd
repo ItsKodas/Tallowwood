@@ -11,24 +11,32 @@ extends RefCounted
 #   180 Hz) is 1.5 times its average on that beat and about 0.8 on the others, and its big hits fall on every eighth beat
 #   from beat 8 (bar 2). So that beat is the one, and the bars run from there.
 # - The opening ends after 15 bars, at 39.42 s, which is near 40 s.
-# - The second piece: the bar lines from 17 to 32 bars in, scored for how close the loudness (RMS, and the 2 to 8 kHz
-#   band) of a bar and the next is to the opening's last two bars (14 and 15). Bar 22 (57.78 s) fits best and bar 27
-#   (70.89 s) is second, at 0.086 against 0.080. Bar 27 is the one used, being later in the song and so more built up for the
-#   storm and the end. The brief asked for a bar line near 105 s, but the game's ogg stops at 137.74 s (the WAV runs to
-#   185.2 s; the ogg matches the WAV's timing exactly from the start but is about 5.6 dB quieter and cut off), and the second
-#   piece plays about 52.3 s. From 105 s it would run out of song at 137.7 s, about 20 s short. Bar 27 ends at about 123 s.
-const SONG := "res://music/storms-rolling-in.ogg"
+# - The second piece: the bar lines from 36 to 44 bars in, with the loudness (RMS) of a bar and the next compared to the
+#   opening's last two bars (14 and 15). The song's loudest stretch is about 2:00 to 2:30, so the second piece has to start
+#   near 105 s to carry it. Bar 40 (104.995 s) is the start of the section after the breakdown at bar 39: its RMS
+#   (0.180 and 0.164) is close to bars 14 and 15 (0.175 and 0.170). The second piece then plays about 52.3 s, to about 157.3 s,
+#   which is inside the loud stretch and ends more than FADE_OUT before the WAV's end at 185.2 s.
+# - The trailer plays the original WAV (outside game/, so never copied into the public repo), not the game's ogg, which is
+#   trimmed to 137.74 s for looping. Godot loads it at runtime with AudioStreamWAV.load_from_file.
 const BPM := 91.495
 # The song time of the first downbeat. The trailer's t=0 plays the song from here.
 const FIRST_BEAT := 0.0711
 # A bar is four beats: 240 / BPM seconds.
 const BAR := 240.0 / BPM
 const FIRST_END := FIRST_BEAT + 15.0 * BAR
-const SECOND_FROM := FIRST_BEAT + 27.0 * BAR
-# The join is one player and one position, so the crossfade is a dip: down for half of it before the join and back up for half
-# after, with the song switching at the lowest point.
+const SECOND_FROM := FIRST_BEAT + 40.0 * BAR
+# The pieces cross over for CROSSFADE seconds, centred on the join: the first keeps playing past FIRST_END while it fades out,
+# and the second comes in from just before SECOND_FROM. Both are on the same bar lines, so they stay in time.
 const CROSSFADE := 0.25
 const FADE_OUT := 2.5
+
+# The song's length.
+const SONG_LENGTH := 185.2
+
+
+# Where the song is: the original WAV, in the music folder beside game/. It is built at run time, so a constant can't hold it.
+static func song() -> String:
+	return ProjectSettings.globalize_path("res://").path_join("../music/originals/Storms Rolling In.wav").simplify_path()
 
 
 static func bar() -> float:
@@ -39,13 +47,30 @@ static func seconds(bars: float) -> float:
 	return bars * BAR
 
 
-# What the song should be doing at trailer time `t`, in a trailer `length` seconds long.
-static func song_at(t: float, length: float) -> Dictionary:
-	var join := FIRST_END - FIRST_BEAT
-	var second := t >= join
-	var position := FIRST_BEAT + t
-	if second:
-		position = SECOND_FROM + (t - join)
-	var volume := clampf(absf(t - join) / (CROSSFADE * 0.5), 0.0, 1.0)
-	volume = minf(volume, clampf((length - t) / FADE_OUT, 0.0, 1.0))
-	return {"position": position, "volume": volume, "second": second}
+# The trailer time of the join, where the first piece's last bar ends.
+static func join() -> float:
+	return FIRST_END - FIRST_BEAT
+
+
+# What the song should be doing at trailer time `t`, in a trailer `length` seconds long: one piece, or two while they
+# cross over. Each is {"position": seconds into the song, "volume": 0 to 1}. The fades are equal-power, so the loudness
+# holds across the join.
+static func pieces_at(t: float, length: float) -> Array:
+	var end := clampf((length - t) / FADE_OUT, 0.0, 1.0)
+	var at := join()
+	var first := {"position": FIRST_BEAT + t, "volume": 1.0}
+	var second := {"position": SECOND_FROM + (t - at), "volume": 1.0}
+	var from := at - CROSSFADE * 0.5
+	var pieces := []
+	if t < from:
+		pieces = [first]
+	elif t >= from + CROSSFADE:
+		pieces = [second]
+	else:
+		var along := (t - from) / CROSSFADE * PI * 0.5
+		first.volume = cos(along)
+		second.volume = sin(along)
+		pieces = [first, second]
+	for piece in pieces:
+		piece.volume = minf(piece.volume * end, 1.0)
+	return pieces
