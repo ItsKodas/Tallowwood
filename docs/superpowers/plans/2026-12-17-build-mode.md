@@ -856,7 +856,9 @@ It comes this early because it's the riskiest unknown. Merge `main` first, for t
 **Interfaces:**
 - **`state.marks`** is `{key: {"by": name}}`, where the key is an `int` id (wanted and builds share `next_id`) or a
   `Vector2i` edge. Saves keep mixed keys.
-- **`"mark"`** takes `{"id"}` or `{"at"}`.
+- **`"mark"`** takes lists, `{"ids": [...], "ats": [...]}` (ruled on 17 Dec, see the
+  [select design](../specs/2026-12-17-select-and-marks-design.md): a box can hold hundreds and the host drops more than 30
+  requests a second). The change is one `{"do": "marks", "by", "keys", "on": bool}`.
   - It answers `GONE` when nothing's there.
   - It answers `Carpentry.TOO_MANY` past `const MOST_MARKED := 300` for one person.
   - Otherwise the change is `{"do": "mark", "key", "mark"}`.
@@ -904,3 +906,28 @@ It comes this early because it's the riskiest unknown. Merge `main` first, for t
 
 - [ ] **Step 1:** Run the whole suite, take pictures, and have a fresh reviewer check it.
 - [ ] **Step 2:** Fix what's real, have the fixes checked, add the CHANGELOG line, and merge into local `main`.
+
+### Task 21: Drag to select
+
+The owner's request, approved on 17 December 2026: [the design](../specs/2026-12-17-select-and-marks-design.md).
+
+**Files:**
+- Create: `game/view/selection.gd`, a static `Selection` that works out what a box of cells holds:
+  `to_build(state, box) -> Array` (PIECE, WANT and FINISH jobs) and `to_clear(state, me, box, in_build) -> Dictionary`
+  (`{"unplan": bool, "marks": {"ids", "ats"}, "jobs": Array}`).
+- Modify: `game/view/hands.gd` (the box with an empty hand, `delete_selection()`, Esc clears it first) and
+  `game/view/main.gd` (Del).
+- Test: `game/tests/test_selection.gd` (new)
+
+- [ ] **Step 1: Write the failing tests.**
+  - `test_a_box_holds_what_it_covers`
+  - `test_letting_go_in_build_adds_jobs`
+  - `test_del_in_plan_clears_mine_and_marks_the_rest`
+  - `test_del_in_build_takes_down_mine_and_marked`
+  - `test_esc_clears_the_box_first`
+  - `test_a_click_still_adds_one_job`
+- [ ] **Step 2: Run them and watch them fail.**
+- [ ] **Step 3: Implement it.**
+- [ ] **Step 4: Run the whole suite, and take pictures of a box, Del in Plan, and the crosses, at 1090x617 and 1600x900.**
+- [ ] **Step 5: Commit:** `"Build mode: drag a box to select; Del clears, marks or takes down what's in it"`.
+

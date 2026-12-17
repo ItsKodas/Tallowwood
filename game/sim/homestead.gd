@@ -138,7 +138,7 @@ static func start(number: int, waits := false) -> Homestead:
 		wild.erase(cell)
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
-		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "is_closed": false, "place_name": "",
+		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "marks": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "awaits_start": waits,
 	}, _blank_day())
 
@@ -149,13 +149,14 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# for a save it opens, and moved everyone too.
 	OldLand.grow(state)
 	# Older saves don't have them.
-	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking", "strings"]:
+	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking", "strings", "marks"]:
 		state.get_or_add(field, {})
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
 	# Before plans are checked, so old plans for string lights become plans for posts.
 	Strings.convert_old(state)
 	Carpentry.drop_bad_plans(state)
+	Carpentry.drop_bad_marks(state)
 	Making.drop_bad_work(state)
 	Orders.drop_bad_orders(state)
 	for build in state.builds.values():
@@ -275,6 +276,9 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			if was is Dictionary and Parking.is_car_park(was.what) or change.build is Dictionary and Parking.is_car_park(change.build.what):
 				LaneMap.changed()
 			Parking.builds_changed()
+			# A mark's on it where it is: it goes when it's taken down or moved, and stays when it's only filled or built up.
+			if to.get("marks", {}).has(change.id) and (change.build == null or not (was is Dictionary and same_place(was, change.build))):
+				to.marks.erase(change.id)
 			if change.build == null:
 				to.builds.erase(change.id)
 			else:
@@ -293,6 +297,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.next_id = maxi(to.next_id, change.id + 1)
 		"piece":
 			_buildings_of = {}
+			to.get("marks", {}).erase(change.at)
 			var into: Dictionary = to.floors if Edges.is_cell(change.at) else to.walls
 			var place: Vector2i = Edges.cell_of(change.at) if Edges.is_cell(change.at) else change.at
 			if change.piece == null:
@@ -321,6 +326,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.next_id = maxi(to.next_id, change.id + 1)
 		"plans":
 			for at in change.list:
+				to.get("marks", {}).erase(at)
 				if change.what == "":
 					to.plans.erase(at)
 				else:
@@ -339,6 +345,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.walls[change.at].is_open = change.is_open
 		"wanted":
 			if change.want == null:
+				to.get("marks", {}).erase(change.id)
 				to.wanted.erase(change.id)
 			else:
 				to.wanted[change.id] = change.want
@@ -356,6 +363,13 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.money = change.money
 		"visitors_on":
 			to.visitors_on = change.on
+		"marks":
+			var marks: Dictionary = to.get_or_add("marks", {})
+			for key in change.keys:
+				if change.on:
+					marks[key] = {"by": change.by}
+				else:
+					marks.erase(key)
 		"carrying":
 			if change.id == 0:
 				to.get_or_add("carrying", {}).erase(change.name)
@@ -697,6 +711,11 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return carpentry.unroof(name, args.at) if _are(args, {"at": TYPE_VECTOR2I}) else NONSENSE
 		"door":
 			return carpentry.hold_door(name, args.at, args.is_open) if _are(args, {"at": TYPE_VECTOR2I, "is_open": TYPE_BOOL}) else NONSENSE
+		"mark", "unmark":
+			if not _are(args, {"ids": TYPE_ARRAY, "ats": TYPE_ARRAY}) or args.ids.size() + args.ats.size() > Carpentry.MOST_IN_A_MARK \
+					or not args.ids.all(func(id): return id is int) or not args.ats.all(func(at): return at is Vector2i):
+				return NONSENSE
+			return carpentry.mark(name, args.ids, args.ats) if action == "mark" else carpentry.unmark(name, args.ids, args.ats)
 		"unplan":
 			if not _are(args, {"from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I}) or args.get("who", "") is not String:
 				return NONSENSE

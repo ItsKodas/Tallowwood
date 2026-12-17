@@ -91,6 +91,7 @@ var _builds := Builds.new()
 var _strings := StringsLook.new()
 var _houses := Houses.new()
 var _wishes := Wishes.new()
+var _crosses := Crosses.new()
 # How dark it's gone since I was hit by a car, from 0 to 1.
 var _out := 0.0
 # Which call-out it's up to, so the paramedics don't repeat themselves.
@@ -148,7 +149,7 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _car_parks, _sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _sky, folks, hands]:
 		screen.world.add_child(part)
 	_hiding = Hiding.new([_wild.before, _builds.before, _houses.before, _highway.before])
 	_builds.lowered = _houses.ledge_drop
@@ -330,6 +331,7 @@ func _process(delta: float) -> void:
 		_wishes.mark_jobs(job_spots, folks.marker_colour() if build_mode.is_on else Folks.colour_of(state.people[Session.me]))
 		_houses.mark_jobs(job_spots)
 		_wishes.visible = _houses.shut < 1.0
+		_crosses.show_all(state)
 		screen.show_through(_houses.seen_through, _houses.gone)
 		_shut = smoothstep(0.0, 1.0, _houses.shut)
 		screen.rain(WeatherView.rain_shown(_weather.wet), WeatherView.rain_density(_weather.heavy))
@@ -563,6 +565,8 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 
 
 func _on_changed(change: Dictionary) -> void:
+	if change.do in ["marks", "build", "piece", "plans", "wanted"]:
+		_crosses.changed()
 	_tray_is_old = true
 	worker.heard(change, build_mode.is_on)
 	hands.forget_catches()
@@ -1377,6 +1381,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Placing from the map stops first, and the map closes with the next one.
 		if _to_bed != null:
 			_to_bed = null
+		elif build_mode.is_on and not around.has_menu() and hands.selection() != Rect2i():
+			hands.clear_selection()
 		elif build_mode.is_on and not around.has_menu():
 			build_mode.back()
 		elif map.visible and hands.mode != "":
@@ -1399,7 +1405,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		_hear_mouse(event)
 	elif event is InputEventKey and event.pressed and not event.echo and build_mode.is_on:
-		if folks.keys.are_free_but(build_mode):
+		if folks.keys.are_free_but(build_mode) and event.keycode == KEY_DELETE and hands.selection() != Rect2i():
+			hands.delete_selection()
+		elif folks.keys.are_free_but(build_mode):
 			build_mode.hear_key(event)
 	elif event is InputEventKey and event.pressed and not event.echo and map.visible:
 		if folks.keys.are_free_but(map):

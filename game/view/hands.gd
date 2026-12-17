@@ -44,6 +44,8 @@ const TOO_FAR_IN_BUILD := "Too far: leave build mode and walk closer"
 const SWITCH_TO_TAKE := "Switch to Build to take this down"
 const SWITCH_TO_MOVE := "Switch to Build to move this"
 const ADD_JOB := "Click to add it to your jobs"
+const MARK_IT := "Mark it to come down"
+const UNMARK_IT := "Clear the mark"
 const MARK := Color("fff3c4")
 const MARK_OFF := Color("ff8a75")
 # What I'm only pointing at, from too far off to use it.
@@ -160,6 +162,13 @@ var _pointer := Vector2.ZERO
 # Where what I'm placing or moving would go, as a build.
 var _to := {}
 var _is_pressed := false
+# Build mode with nothing picked: where a box being dragged started, and the box picked out, in cells, or empty. Which side
+# it was picked on, as switching clears it.
+var _box_from: Variant = null
+var _box := Rect2i()
+var _box_on_build := true
+# How many things are in it, counted when it changes and now and then, as counting looks through everything built.
+var _box_count := [Rect2i(), ""]
 var _was_pressed := false
 var _swing := 0.0
 var _has_hit := false
@@ -186,6 +195,8 @@ var _ghost := MeshInstance3D.new()
 var _mark := MeshInstance3D.new()
 # The part of a row to water that's out of my reach.
 var _far_mark := MeshInstance3D.new()
+# The box picked out in build mode, lit over the ground, which stays while the pointer's elsewhere.
+var _box_mark := MeshInstance3D.new()
 # Drawn around the plant or rock I'd hit.
 var _edge := MeshInstance3D.new()
 # Round the tiles a sprinkler waters and the tanks it draws from, while I'm placing one or pointing at it. Made as they're
@@ -242,6 +253,20 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	far_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	far_paint.albedo_color = MARK_FAR
 	_far_mark.material_override = far_paint
+	var lit := Blocks.new()
+	lit.box(Vector3(0.0, 0.06, 0.0), Vector3(1.0, 0.01, 1.0), MARK)
+	_box_mark.mesh = lit.mesh()
+	# Dotted like a plan, so the land and what's on it show through.
+	var lit_paint := ShaderMaterial.new()
+	lit_paint.shader = preload("res://view/plan.gdshader")
+	lit_paint.set_shader_parameter("tint", MARK)
+	lit_paint.set_shader_parameter("amount", 1.0)
+	_box_mark.material_override = lit_paint
+	var corners_too := MeshInstance3D.new()
+	corners_too.mesh = _mark.mesh
+	corners_too.material_override = _tank_paint
+	corners_too.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_box_mark.add_child(corners_too)
 	_tank_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_tank_paint.albedo_color = MARK
 	_off_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -254,7 +279,7 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	ring_paint.albedo_color = MARK
 	ring_paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_ring.material_override = ring_paint
-	for part in [_ghost, _mark, _far_mark, _edge, _string_ghost, _ring]:
+	for part in [_ghost, _mark, _far_mark, _box_mark, _edge, _string_ghost, _ring]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.visible = false
 		add_child(part)
@@ -694,12 +719,17 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	_sides.step(seconds)
 	_mark.visible = false
 	_far_mark.visible = false
+	_box_mark.visible = false
 	_edge.visible = false
 	_hide_hanging()
 	for one in _sprinkle_marks:
 		one.visible = false
 	note = ""
 	cursor = Cursors.ARROW
+	# Picking from the tray or a tool, or leaving build mode, lets go of a box. The pointer's on the tray when it's picked
+	# from, so this comes first.
+	if mode != "" or not in_build:
+		clear_selection()
 	if not is_free or _folks.is_asleep():
 		_is_pressed = false
 		_was_pressed = false
@@ -709,6 +739,8 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		_lay_from = null
 		drafting.stop()
 		_stop_working()
+		# A box dragged onto the tray ends there, as if let go.
+		_let_go_of_box()
 		return
 	match mode:
 		PLACING:
@@ -772,14 +804,96 @@ func _carries() -> bool:
 # In build mode with nothing picked: Place adds plans and half-built things to my jobs, Move takes hold of things from where
 # my character stands, and Roof opens the roof panel.
 func _step_build_tool() -> void:
+	if build_tool != BuildMode.PLACE or _box_on_build != is_build_side:
+		_box_from = null
+		_box = Rect2i()
+		_box_on_build = is_build_side
 	match build_tool:
 		BuildMode.MOVE:
 			_step_move_tool()
 		BuildMode.ROOF:
 			_step_roof_tool()
 		_:
+			if _step_box():
+				return
 			if _adds_jobs():
 				_step_adding()
+
+
+# The box picked out, in cells, or an empty one.
+func selection() -> Rect2i:
+	return _box
+
+
+func clear_selection() -> void:
+	_box = Rect2i()
+	_box_from = null
+
+
+# Dragging a box with nothing picked. True while it's being dragged or one's picked out and the pointer's in it, so the
+# thing under the pointer isn't shown as well. A click without dragging doesn't make one.
+func _step_box() -> bool:
+	var cell := Vector2i(_ground(_pointer).floor()).clamp(Vector2i.ZERO, Plot.SIZE - Vector2i.ONE)
+	if _was_pressed:
+		_box = Rect2i()
+		_box_from = cell
+	if _box_from != null and (cell != _box_from or _box != Rect2i()) and (_is_pressed or _was_pressed):
+		_box = Rect2i(cell.min(_box_from), (cell - _box_from).abs() + Vector2i.ONE)
+	if not _is_pressed:
+		_let_go_of_box()
+	if _box == Rect2i():
+		return false
+	var middle := Plot.middle(_box)
+	_box_mark.visible = true
+	_box_mark.position = Vector3(middle.x, 0.0, middle.y)
+	_box_mark.scale = Vector3(_box.size.x, 1.0, _box.size.y)
+	if not _box.has_point(cell) and _box_from == null:
+		return false
+	_put_mark(_box, MARK)
+	if _box_count[0] != _box or Engine.get_process_frames() % 30 == 0:
+		_box_count = [_box, Selection.describe(Selection.to_clear(Session.state, Session.me, _box, _adds_jobs()))]
+	note = _box_count[1]
+	return true
+
+
+# In Build, letting go of a box puts its plans on my jobs.
+func _let_go_of_box() -> void:
+	if _box_from == null:
+		return
+	_box_from = null
+	if _box != Rect2i() and _adds_jobs():
+		worker.jobs.add_batch(Session.state, Selection.to_build(Session.state, _box), _folks.spot)
+
+
+# Del with a box picked out: in Plan my plans go and the rest is marked to come down; in Build my plans go, friends' are
+# cleared by walking over, and my own and marked things come down.
+func delete_selection() -> void:
+	if _box == Rect2i():
+		return
+	var state := Session.state
+	var out := Selection.to_clear(state, Session.me, _box, _adds_jobs())
+	if out.unplan:
+		Session.ask("unplan", {"from": _box.position * 2, "to": _box.end * 2, "mine_only": true, "my_wants": true})
+	var mine: int = state.get("marks", {}).values().filter(func(one): return one.by == Session.me).size()
+	var room := Selection.trimmed(out.marks, Carpentry.MOST_MARKED - mine)
+	if room.ids.size() + room.ats.size() < out.marks.ids.size() + out.marks.ats.size():
+		_say(Carpentry.TOO_MANY_MARKS)
+	for some in Selection.chunks(room):
+		Session.ask("mark", some)
+	for some in Selection.chunks(out.unmarks):
+		Session.ask("unmark", some)
+	if _adds_jobs():
+		# What letting go put on my jobs comes off, as it's coming down instead.
+		var building := {}
+		for job in Selection.to_build(state, _box):
+			building[Jobs.key_of(job)] = true
+		for i in range(worker.jobs.list.size() - 1, -1, -1):
+			if building.has(Jobs.key_of(worker.jobs.list[i])):
+				worker.jobs.drop(i)
+	if not out.jobs.is_empty():
+		worker.jobs.add_batch(state, out.jobs, _folks.spot)
+	clear_selection()
+	_box_count = [Rect2i(), ""]
 
 
 func _step_adding() -> void:
@@ -2122,8 +2236,8 @@ func _step_taking_down() -> void:
 			if _was_pressed:
 				worker.add(Jobs.UNPLAN, {"rect": Rect2i(Edges.of_cell(Plot.area(want).position), Vector2i.ONE), "who": want.by}, _folks.spot)
 		else:
-			_put_mark_on(want, MARK_OFF)
-			note = SWITCH_TO_TAKE
+			_put_mark_on(want, MARK)
+			_toggle_mark(wish)
 		return
 	var string := string_at_pointer()
 	if string != 0:
@@ -2146,8 +2260,8 @@ func _step_taking_down() -> void:
 	var is_near := Plot.far_from(_folks.spot, Plot.area(build)) <= Homestead.BUILD_REACH or _adds_jobs()
 	var is_parked: bool = bays_in_use.call().has(found)
 	if in_build and not is_build_side:
-		_put_mark_on(build, MARK_OFF)
-		note = SWITCH_TO_TAKE
+		_put_mark_on(build, MARK)
+		_toggle_mark(found)
 		return
 	var lift := Parking.why_not_lift(Session.state, found)
 	_put_mark_on(build, MARK if is_near and not is_parked and lift == "" else MARK_OFF)
@@ -2386,8 +2500,8 @@ func _take_piece() -> void:
 # In build mode, a friend's plan or anything built: in Build it's a job, and in Plan it waits for Build.
 func _take_piece_in_build(at: Vector2i, is_plan: bool) -> void:
 	if not _adds_jobs():
-		_mark_piece(at, MARK_OFF)
-		note = SWITCH_TO_TAKE
+		_mark_piece(at, MARK)
+		_toggle_mark(at)
 		return
 	_mark_piece(at, MARK)
 	if is_plan:
@@ -2401,6 +2515,21 @@ func _take_piece_in_build(at: Vector2i, is_plan: bool) -> void:
 		worker.add(Jobs.TAKE_PIECE, {"at": at, "what": what}, _folks.spot)
 
 
+# In Plan, Take down puts a take-down mark on it, for everyone to see, or clears the one there. key is an id or where a piece is.
+func _toggle_mark(key: Variant) -> void:
+	var state := Session.state
+	var is_marked: bool = state.get("marks", {}).has(key)
+	note = UNMARK_IT if is_marked else MARK_IT
+	if is_marked and state.marks[key].by != Session.me:
+		var thing: Dictionary = state.builds.get(key, state.wanted.get(key, {})) if key is int else {}
+		var far: float = Pieces.far_from(_folks.spot, key) if key is Vector2i else Plot.far_from(_folks.spot, Plot.area(thing))
+		if far > Homestead.BUILD_REACH:
+			note = "%s's mark. %s" % [state.marks[key].by, TOO_FAR_IN_BUILD]
+			return
+	if _was_pressed:
+		Session.ask("unmark" if is_marked else "mark", {"ids": [key] if key is int else [], "ats": [key] if key is Vector2i else []})
+
+
 # What a take-down drag starting here takes: "plans", "soil" or "built".
 func _takes_under_pointer() -> String:
 	if wish_at_pointer() != 0 or piece_at_pointer(true) != null:
@@ -2412,7 +2541,7 @@ func _takes_under_pointer() -> String:
 
 # In Build, a take-down drag let go over these tiles. My own plans clear at once. Anything else of the kind the drag started
 # on becomes jobs, all in one batch: a friend's plans are one job for each friend. Built things only if they're mine, so one
-# drag can't pull down part of someone's building.
+# drag can't pull down part of someone's building, unless it's marked to come down.
 func _take_down_area(clears: Rect2i) -> void:
 	var state := Session.state
 	var me := Session.me
@@ -2438,11 +2567,11 @@ func _take_down_area(clears: Rect2i) -> void:
 		"built":
 			for id in state.builds:
 				var build: Dictionary = state.builds[id]
-				if build.get("by", "") == me and Plot.area(build).intersects(clears):
+				if (build.get("by", "") == me or state.get("marks", {}).has(id)) and Plot.area(build).intersects(clears):
 					batch.append({"kind": Jobs.TAKE_DOWN, "place": Jobs.place_of(build)})
 			for at in Plot.cells(Rect2i(low, high - low + Vector2i.ONE)):
 				var piece := Carpentry.piece_at(state, at)
-				if not piece.is_empty() and piece.get("built", "") == me:
+				if not piece.is_empty() and (piece.get("built", "") == me or state.get("marks", {}).has(at)):
 					batch.append({"kind": Jobs.TAKE_PIECE, "place": {"at": at, "what": piece.what}})
 	if not batch.is_empty():
 		worker.jobs.add_batch(state, batch, _folks.spot)
