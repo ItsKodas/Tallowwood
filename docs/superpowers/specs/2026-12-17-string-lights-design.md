@@ -174,31 +174,31 @@ The host answers one request at a time. If two people race for a hook's last pla
 
 ### Light
 
-- **Each bulb lights a small ringed dot.**
-  - How far a spot is from a bulb is measured flat, across the ground.
-  - The light is full on the ground and about half as strong at the bulb's own height, so walls and people aren't
-    lit brighter than the ground.
-  - So the ground under a string shows a dotted row of small warm patches, and a wall or person beside the string
-    catches the nearest bulbs as dots too.
-  - A dot is about 0.6 tiles across, with 2 rings, not 3, so each ring is still a few pixels wide after the screen is
-    made chunky. The checker edge works as it does for lamps.
-  - There's no band under the whole string unless the night shots show the area looks too dark without one.
+- **Each bulb lights the ground round it.** Changed by the owner after the first night shots (17 Dec): the small dots
+  were "way to dim" and the light "should light up the ground around them".
+  - How far a spot is from a bulb is measured flat, across the ground. A bulb reaches 0.9 tiles, in 3 rings, about as
+    bright as a lantern. Side by side, a string's patches merge into one band of light on the ground under it.
+  - Up a wall, a post or a person the light only reaches knee high (0.6), fading upward, so a post a string hangs from
+    doesn't glow along its length.
 - **A second list for the shaders:** `string_list`, at most 32 strings.
   - It holds both hook points, the sag, the bulb count, the kind, and a twinkle number taken from the string's id.
   - Strings are ranked by their nearest point to the middle of the screen. Then only those whose box, plus the dots'
     size, can reach the screen are kept. Ones near the cutoff fade out, as lamps do.
   - In `pools()` in `night.gdshaderinc`, a spot finds where along each listed string it is nearest, then adds the dots
-    of the 2 bulbs either side.
+    of the bulbs up to 2 either side.
 - **String lights:** every dot is the warm lamp colour.
 - **Christmas lights:**
   - Bulbs go red, green, blue, yellow along the string.
-  - The bulb itself shows its full colour. Its dot on the ground is half its colour and half warm, so a blue dot
-    doesn't read as a dark smudge on orange ground, and red next to green doesn't turn muddy.
-  - Each bulb steps between 3 brightness levels over 3 to 5 seconds, each with its own timing. Stepping rather than
+  - The bulb itself shows its full colour, and lights the ground in its own colour only, with no warm half and no amber
+    (the owner: "the christmas lights should emmit the same color as each bulb, not white").
+  - Each bulb steps between 3 brightness levels over 4 seconds, each with its own timing. Stepping rather than
     fading means the rings don't shimmer in the dither.
   - The bulb and its dot use the same formula, so they always match on one PC. Each PC's clock starts when its game
     did, so twinkles won't line up between PCs. Nobody can see two screens at once, so that's fine.
-- **Halos:** one small halo per string, at its middle. The bulbs themselves are drawn glowing (`Blocks.lamp`).
+- **Glow:** no halo per string; it looked like the one big circle the owner disliked. Instead each bulb has a faint,
+  smooth glow round it in its own colour, wider than the gap to the next bulb, so they merge into one soft band along
+  the string (the owner: "should merge together and smooth out, it should also be subtle, not getting in the way of
+  things"). Things in front hide it. Christmas glows twinkle with their bulbs. The bulbs themselves are drawn glowing.
 - **Under a roof:** whether a bulb is indoors is looked up at its spot, with its height kept below `ROOFED_TO`. A string
   inside a room lights the room, and a string outside doesn't.
 - Dusk dimming works as for lamps (`DUSK_SHARE`, `HALO_DUSK`), and the Night slider applies.
