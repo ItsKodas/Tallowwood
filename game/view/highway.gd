@@ -13,6 +13,11 @@ const JUMP := 6.0
 const IN_HAND := Vector3(0.0, 0.62, 0.36)
 # Seconds a car on its way in or out of a car park is kept with no news of it, in case news was lost on the way.
 const LOST_AFTER := 3.0
+# A car park is drawn a moment late, as people are, and the road isn't. So a car booked into a space falls this far behind on
+# the road before it turns in, and one back on the road catches up again, at LATE_CHANGES seconds a second: about a
+# quarter slower or faster for most of a second, never a stop or a spurt at the turn.
+const LATE := SmoothWalk.BEHIND_SECONDS + SmoothWalk.SETTLE_SECONDS
+const LATE_CHANGES := 0.25
 
 # Higher than any vehicle the host sends. It's a red ute with a swag in the back.
 const GUEST := 1000002
@@ -105,9 +110,11 @@ func _hear_grills(grills: PackedFloat32Array) -> void:
 # first news there carries on from where it's drawn, so it doesn't jump.
 func _hear_in_car_park(one: Dictionary, at: Vector2, facing: float) -> void:
 	if not one.has("walk"):
+		# Drawn about LATE behind on the road, so where it's drawn is where it was then, and it carries on at speed.
 		var was := _drawn(one)
 		one.walk = SmoothWalk.new()
-		one.walk.hear(_time - SmoothWalk.BEHIND_SECONDS, was.at, was.facing)
+		one.walk.hear(_time - maxf(one.get("late", 0.0), SmoothWalk.BEHIND_SECONDS), was.at, was.facing)
+		one.walk.draw_from(was.at, was.facing)
 	one.walk.hear(_time, at, facing)
 	one.heard_at = _time
 
@@ -116,6 +123,8 @@ func _hear_in_car_park(one: Dictionary, at: Vector2, facing: float) -> void:
 func _back_on_road(one: Dictionary) -> void:
 	var was := _drawn(one)
 	one.x = was.at.x
+	# As late as it was drawn in the car park, which it catches up bit by bit.
+	one.late = clampf((one.to_x - one.x) * one.way / absf(one.speed), 0.0, LATE * 2.0) if absf(one.speed) > 0.5 else 0.0
 	one.back = was.at + Vector2.from_angle(was.facing) * VehicleLook.BACK_WHEELS[one.kind] * SCALE
 	one.tail = null
 	for key in ["walk", "heard_at", "parked"]:
@@ -169,11 +178,14 @@ func step(seconds: float, lamps: float) -> void:
 			one.look.visible = sees.call(Vector2(one.look.position.x, one.look.position.z), VehicleLook.LONG[one.kind] * SCALE / 2.0)
 			continue
 		one.to_x += one.way * one.speed * seconds
+		var is_booked: bool = one.doing == Traffic.DRIVING and one.get("bay", 0) != 0
+		one.late = move_toward(one.get("late", 0.0), LATE if is_booked else 0.0, LATE_CHANGES * seconds)
+		var to_x: float = one.to_x - one.way * one.speed * one.late
 		var share := 1.0 - exp(-seconds / SETTLE_SECONDS)
-		if absf(one.x - one.to_x) < JUMP:
-			one.x = lerpf(one.x, one.to_x, share) + one.way * one.speed * seconds * (1.0 - share)
+		if absf(one.x - to_x) < JUMP:
+			one.x = lerpf(one.x, to_x, share) + one.way * one.speed * seconds * (1.0 - share)
 		else:
-			one.x = one.to_x
+			one.x = to_x
 			one.back = null
 			one.tail = null
 		# News that's late mustn't carry it past where it's stopping.

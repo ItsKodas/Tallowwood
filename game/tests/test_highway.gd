@@ -181,8 +181,8 @@ func test_a_car_park_car_is_drawn_where_the_host_has_it(t):
 				lost += 1
 			continue
 		var now := drawn(highway, car.id)
-		# What's drawn is the car park a moment late, and the road where the host has it now. Back on the road, it catches
-		# up from a moment late to now over a few frames, rather than jump, so for a moment it's anywhere between.
+		# What's drawn is the car park a moment late, and the road where the host has it now, or as late as the car park for
+		# a car on its way in, or catching up after. Back on the road, for a moment it's anywhere between.
 		var then := host_at(past, time - SmoothWalk.BEHIND_SECONDS)
 		if then.doing in IN_CAR_PARK:
 			worst_behind = maxf(worst_behind, now.at.distance_to(then.at))
@@ -192,7 +192,9 @@ func test_a_car_park_car_is_drawn_where_the_host_has_it(t):
 				nearest = minf(nearest, now.at.distance_to(one.at))
 			worst_between = maxf(worst_between, nearest)
 		else:
-			worst_now = maxf(worst_now, now.at.distance_to(Vector2(car.x, car.y)))
+			# A car on its way to a space, or back from one, is drawn as late as the car park is, or catching up.
+			var late: float = highway._vehicles[car.id].get("late", 0.0)
+			worst_now = maxf(worst_now, now.at.distance_to(host_at(past, time - late).at))
 		if not last.is_empty():
 			most_step = maxf(most_step, now.at.distance_to(last.at))
 			most_turn = maxf(most_turn, absf(angle_difference(last.facing, now.facing)))
@@ -204,9 +206,63 @@ func test_a_car_park_car_is_drawn_where_the_host_has_it(t):
 	t.eq(lost, 0, "it never vanished")
 	t.ok(worst_behind <= 0.6, "in the car park, %.2f tiles at most from where the host had it %.2f s before" % [worst_behind, SmoothWalk.BEHIND_SECONDS])
 	t.ok(worst_between <= 0.6, "going between them, %.2f tiles at most from where the host was since then" % worst_between)
-	t.ok(worst_now <= 0.6, "on the road, %.2f tiles at most from where the host has it" % worst_now)
+	t.ok(worst_now <= 0.6, "on the road, %.2f tiles at most from where the host has it, or had it as late as it's drawn" % worst_now)
 	t.ok(most_step <= 0.35, "never moves more than %.2f tiles in a frame" % most_step)
 	t.ok(most_turn <= 0.2, "nor turns more than %.3f rad" % most_turn)
+
+
+# Turning off the road and back onto it, the drawn car keeps about the host's speed of a moment before: it doesn't stop
+# for a moment as it turns in, nor spurt to catch up as it rejoins the road.
+func test_a_car_park_car_never_stalls_or_spurts(t):
+	car_park_open()
+	var car := land.traffic.add(true, "car", ["wood"])
+	var highway := Highway.new()
+	var shown := {}
+	var speeds := []
+	var slowest := INF
+	var fastest := 0.0
+	var where := {}
+	var checked := {}
+	var last := Vector2.INF
+	for frame in 60 * 150:
+		land.traffic.step(FRAME)
+		if land.state.in_spaces != shown:
+			shown = land.state.in_spaces.duplicate(true)
+			highway.show_parked(land.state.in_spaces, land.state.builds)
+		if frame % roundi(NEWS_EVERY / FRAME) == 0:
+			highway.hear(land.traffic.packed())
+		highway.step(FRAME, 0.0)
+		if not land.traffic.vehicles.any(func(one: Dictionary) -> bool: return one.id == car.id):
+			break
+		speeds.append(absf(car.speed))
+		if not highway._vehicles.has(car.id):
+			last = Vector2.INF
+			continue
+		var at: Vector2 = drawn(highway, car.id).at
+		var drawn_speed := at.distance_to(last) / FRAME if last != Vector2.INF else -1.0
+		last = at
+		# The host's speed as it was when what's drawn now happened, give or take a few frames.
+		var back := roundi((SmoothWalk.BEHIND_SECONDS + SmoothWalk.SETTLE_SECONDS) / FRAME)
+		if drawn_speed < 0.0 or speeds.size() <= back + 6:
+			continue
+		var was: Array = speeds.slice(-back - 6, -back + 6)
+		var low: float = was.min()
+		var high: float = was.max()
+		# Only while it's going somewhere: not as it stops in its space or changes from backwards to forwards.
+		if low < 2.0:
+			continue
+		checked[car.doing] = true
+		if drawn_speed / low < slowest:
+			slowest = drawn_speed / low
+			where.slowest = "%.2f tiles/s against %.2f, doing %d at %s" % [drawn_speed, low, car.doing, Vector2(car.x, car.y)]
+		if drawn_speed / high > fastest:
+			fastest = drawn_speed / high
+			where.fastest = "%.2f tiles/s against %.2f, doing %d at %s" % [drawn_speed, high, car.doing, Vector2(car.x, car.y)]
+	highway.free()
+	print("  drawn at %.2f to %.2f of the host's speed" % [slowest, fastest])
+	t.ok(checked.has(Traffic.DRIVING) and checked.has(Traffic.TURNING_IN) and checked.has(Traffic.BACKING_OUT), "watched it on the road, turning in and leaving: %s" % [checked.keys()])
+	t.ok(slowest >= 0.6, "never much slower than the host had it: %.2f of it at the slowest, %s" % [slowest, where.get("slowest", "")])
+	t.ok(fastest <= 1.4, "never much faster: %.2f of it at the fastest, %s" % [fastest, where.get("fastest", "")])
 
 
 func test_a_late_snapshot_doesnt_undo_parking(t):
