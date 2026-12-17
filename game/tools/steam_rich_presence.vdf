@@ -1,0 +1,12 @@
+"lang"
+{
+	"english"
+	{
+		"tokens"
+		{
+			"#Title"	"On the title screen"
+			"#Solo"	"Playing solo · Day %day%"
+			"#Friends"	"Playing with friends · Day %day% · %here% of 10"
+		}
+	}
+}
