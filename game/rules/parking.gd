@@ -21,8 +21,25 @@ const BEHIND_ROWS := 3
 # A vehicle fits a bay with this much to spare.
 const SPARE := 0.15
 
+# Car parks: driveway you lay, and car spaces on it. Driveway across the strip is a way in from the road.
+const DRIVEWAY := "driveway"
+const SPACE := "car_space"
+# At most this many columns of the strip in one crossing, at least this many between crossings, and this many either side
+# of one kept clear of bays and of anyone stopping, so cars can turn in and out.
+const STRIP_MOST := 8
+const RUNS_APART := 4
+const TURN_ROOM := 2
+
 const NOT_BOTH := "Bays go on the roadside or the land, not both"
-const ROADSIDE_ONLY := "Roadside only for now. Driveways come next"
+const ROADSIDE_ONLY := "Bays only go beside the road"
+const CROSS_ONLY := "Driveway crosses the roadside at most 8 wide"
+const KEEP_APART := "Leave 4 tiles of roadside between driveways"
+const ROOM_TO_TURN := "Leave 2 tiles beside a driveway for turning"
+const ON_DRIVEWAY := "Car spaces go on driveway"
+const ON_LAND := "Car spaces go on the land, not the roadside"
+const SPACE_ON_IT := "Take up the car space first"
+const TAKE_UP_FIRST := "Take up the driveway first"
+const FLOOR_PLANNED := "A floor's planned here"
 const PARKED_THERE := "Someone's parked there"
 const LONG_ONLY := "Big rigs is for long bays"
 const NO_PALLET := "No room for a pallet"
@@ -34,6 +51,10 @@ static func is_bay(what: String) -> bool:
 	return what in BAYS
 
 
+static func is_car_park(what: String) -> bool:
+	return what == DRIVEWAY or what == SPACE
+
+
 # How long it is, along the way the car parks.
 static func length_of(what: String) -> float:
 	return float(Things.BUILDS[what].size.y)
@@ -43,14 +64,211 @@ static func is_on_strip(build: Dictionary) -> bool:
 	return STRIP.encloses(Plot.area(build))
 
 
-# Why a bay can't go here, or "" if it's on the strip. The rest of what's in the way is checked as for anything else.
-static func why_not_put(build: Dictionary) -> String:
+# Why something from the Parking tab can't go here, or "". The rest of what's in the way is checked as for anything else.
+# moving is the build being moved, left out. strip is strip_of(state, moving), worked out once when checking many cells.
+static func why_not_put(state: Dictionary, build: Dictionary, moving := 0, strip := {}, on := {}) -> String:
+	var what: String = build.what
 	var area := Plot.area(build)
-	if area.position.y >= 0:
-		return ROADSIDE_ONLY
-	if area.end.y > 0:
-		return NOT_BOTH
-	return "" if STRIP.encloses(area) else Homestead.NOT_CLEAR
+	if is_bay(what):
+		if area.position.y >= 0:
+			return ROADSIDE_ONLY
+		if area.end.y > 0:
+			return NOT_BOTH
+		if not STRIP.encloses(area):
+			return Homestead.NOT_CLEAR
+		var runs := crossings((strip if not strip.is_empty() else strip_of(state, moving)).columns)
+		if runs.any(func(run: Vector2i) -> bool: return run.x < area.end.x + TURN_ROOM and run.y > area.position.x - TURN_ROOM):
+			return ROOM_TO_TURN
+		return ""
+	var cells := Plot.cells_of(build)
+	if what == DRIVEWAY:
+		var cell: Vector2i = cells[0]
+		if STRIP.has_point(cell):
+			return why_not_cross(strip if not strip.is_empty() else strip_of(state, moving), cell.x)
+		if not Plot.is_land(cell):
+			return Homestead.NOT_CLEAR
+	elif what == SPACE:
+		if not cells.all(Plot.is_land):
+			return ON_LAND
+		if not on.is_empty():
+			for cell in cells:
+				if not on.get(cell, []).any(func(id: int) -> bool: return id != moving and _is_paved(state.builds[id])):
+					return ON_DRIVEWAY
+		else:
+			var paved := driveway_cells(state, moving)
+			if not cells.all(func(cell: Vector2i) -> bool: return paved.has(cell)):
+				return ON_DRIVEWAY
+	for cell in cells:
+		if _is_floor_planned(state, cell):
+			return FLOOR_PLANNED
+	return ""
+
+
+static func _is_floor_planned(state: Dictionary, cell: Vector2i) -> bool:
+	var plan: Dictionary = state.plans.get(Edges.of_cell(cell), {})
+	return not plan.is_empty() and Things.PIECES[plan.what].is_floor
+
+
+static func _is_paved(build: Dictionary) -> bool:
+	return build.what == DRIVEWAY and build.get("left", 0) <= 0
+
+
+# {cell: true} for every finished driveway tile, leaving out build moving.
+static func driveway_cells(state: Dictionary, moving := 0) -> Dictionary:
+	var out := {}
+	for id: int in state.builds:
+		var build: Dictionary = state.builds[id]
+		if build.what == DRIVEWAY and id != moving and build.get("left", 0) <= 0:
+			out[Vector2i(build.cell)] = true
+	return out
+
+
+# The strip as driveway and bays use it: {"columns": {x: true}} with driveway in either row (built, and planned too when
+# plans), and "bays": each bay's columns as Vector2i(from, to), to not included. Build moving is left out.
+static func strip_of(state: Dictionary, moving := 0, plans := true) -> Dictionary:
+	var columns := {}
+	var bays: Array[Vector2i] = []
+	var ids: Array = state.builds.keys()
+	var builds: Array = state.builds.values()
+	for i in ids.size():
+		var id: int = ids[i]
+		var build: Dictionary = builds[i]
+		if id == moving or not build.has("cell"):
+			continue
+		# Only what starts on the strip can be on it.
+		var at: Vector2i = build.cell
+		if at.y >= 0:
+			continue
+		if build.what == DRIVEWAY and STRIP.has_point(build.cell):
+			columns[build.cell.x] = true
+		elif is_bay(build.what) and is_on_strip(build):
+			var area := Plot.area(build)
+			bays.append(Vector2i(area.position.x, area.end.x))
+	if plans:
+		for one: Dictionary in state.wanted.values():
+			if one.what == DRIVEWAY and STRIP.has_point(one.cell):
+				columns[one.cell.x] = true
+	return {"columns": columns, "bays": bays}
+
+
+# The runs of these columns, left to right, as Vector2i(from, to), to not included.
+static func crossings(columns: Dictionary) -> Array[Vector2i]:
+	var xs := columns.keys()
+	xs.sort()
+	var out: Array[Vector2i] = []
+	for x: int in xs:
+		if not out.is_empty() and out[-1].y == x:
+			out[-1].y = x + 1
+		else:
+			out.append(Vector2i(x, x + 1))
+	return out
+
+
+# Most tiles of driveway one drag lays.
+const MOST_LAID := 300
+
+
+# The tiles of a drag from one to the other: a line along whichever way is further (along x on a tie), or the whole
+# rectangle. In tile order, none off the strip and the land, and [] when there'd be too many.
+static func laid(from: Vector2i, to: Vector2i, is_area: bool) -> Array[Vector2i]:
+	var low := Vector2i(mini(from.x, to.x), mini(from.y, to.y))
+	var high := Vector2i(maxi(from.x, to.x), maxi(from.y, to.y))
+	if not is_area:
+		if high.x - low.x >= high.y - low.y:
+			low.y = from.y
+			high.y = from.y
+		else:
+			low.x = from.x
+			high.x = from.x
+	var out: Array[Vector2i] = []
+	if (high.x - low.x + 1) * (high.y - low.y + 1) > MOST_LAID:
+		return out
+	for y in range(low.y, high.y + 1):
+		for x in range(low.x, high.x + 1):
+			if LaneMap.GRID.has_point(Vector2i(x, y)):
+				out.append(Vector2i(x, y))
+	return out
+
+
+# {cell: Array[int]}: every build's id under each of its tiles, or only those touching within, when given. For checking many
+# tiles at once.
+# by_cell for the whole land, kept on each PC until a build changes, so what placing asks every frame doesn't go over every
+# tile of a car park.
+static var _builds_version := 0
+static var _index := {}
+
+
+static func builds_changed() -> void:
+	_builds_version += 1
+
+
+static func index_of(state: Dictionary) -> Dictionary:
+	if _index.is_empty() or _index.version != _builds_version or not is_same(_index.builds, state.builds):
+		_index = {"version": _builds_version, "builds": state.builds, "on": by_cell(state)}
+	return _index.on
+
+
+static func by_cell(state: Dictionary, within := Rect2i()) -> Dictionary:
+	var out := {}
+	var is_all := within.size == Vector2i.ZERO
+	# Nothing's bigger than a long bay, so anything starting further off than that can't touch.
+	var near := within.grow(12)
+	var ids: Array = state.builds.keys()
+	var builds: Array = state.builds.values()
+	for i in ids.size():
+		var id: int = ids[i]
+		var build: Dictionary = builds[i]
+		if not is_all and not build.has("at"):
+			var cell: Vector2i = build.cell
+			if not near.has_point(cell) or not Plot.area(build).intersects(within):
+				continue
+		for cell in Plot.cells_of(build):
+			if out.has(cell):
+				out[cell].append(id)
+			else:
+				out[cell] = [id]
+	return out
+
+
+# Why driveway can't go in column x of the strip, or "".
+static func why_not_cross(strip: Dictionary, x: int) -> String:
+	var columns: Dictionary = strip.columns
+	var from := x
+	while columns.has(from - 1):
+		from -= 1
+	var to := x + 1
+	while columns.has(to):
+		to += 1
+	if to - from > STRIP_MOST:
+		return CROSS_ONLY
+	# The run stops where the columns do, so any driveway this near belongs to another crossing.
+	for near in range(from - RUNS_APART, from) + range(to, to + RUNS_APART):
+		if columns.has(near):
+			return KEEP_APART
+	for bay: Vector2i in strip.bays:
+		if bay.x < to + TURN_ROOM and bay.y > from - TURN_ROOM:
+			return ROOM_TO_TURN
+	return ""
+
+
+# The columns where driveway crosses the strip, and TURN_ROOM either side, on the land's width. Nobody stops there. {x: true}
+static func driveway_ends(state: Dictionary) -> Dictionary:
+	var out := {}
+	for run in crossings(strip_of(state, 0, false).columns):
+		for x in range(maxi(run.x - TURN_ROOM, 0), mini(run.y + TURN_ROOM, Plot.SIZE.x)):
+			out[x] = true
+	return out
+
+
+# Why this can't be taken up or moved as far as car parks go, or "": driveway with a car space on it stays.
+static func why_not_lift(state: Dictionary, id: int) -> String:
+	var build: Dictionary = state.builds[id]
+	if build.what != DRIVEWAY:
+		return ""
+	for other: Dictionary in state.builds.values():
+		if other.what == SPACE and Plot.area(other).has_point(build.cell):
+			return SPACE_ON_IT
+	return ""
 
 
 static func setting(build: Dictionary) -> String:
@@ -133,7 +351,7 @@ static func is_clear_behind(state: Dictionary, x: float, kind: String) -> bool:
 	for build: Dictionary in state.builds.values():
 		var what: String = build.what
 		var group: String = Things.BUILDS[what].in
-		if not is_bay(what) and group != "Ground" and not Things.is_loose(what):
+		if group != "Parking" and group != "Ground" and not Things.is_loose(what):
 			for cell in Plot.cells_of(build):
 				if cell.y >= 0 and cell.y < BEHIND_ROWS and cell.x + 1 > x - half and cell.x < x + half:
 					return false
@@ -150,6 +368,8 @@ static func is_marked(state: Dictionary, x: float, kind: String) -> bool:
 # what difference it makes. {x: true}. Worked out once for a whole row of spots.
 static func kept_clear(state: Dictionary, marks := true, paths := true) -> Dictionary:
 	var out := path_ends(state) if paths else {}
+	if paths:
+		out.merge(driveway_ends(state), true)
 	if marks:
 		out.merge(state.get("no_parking", {}), true)
 	return out
@@ -206,6 +426,25 @@ static func drop_bad_marks(state: Dictionary) -> void:
 
 # Whether this kind could stop anywhere tonight, in a bay or on the strip, if it were empty.
 static func has_room_for(state: Dictionary, kind: String) -> bool:
+	return _has_room(_roadside(state), kind)
+
+
+# Only what's by the road changes the count: a copy of the state with just that, so counting doesn't go over a whole car
+# park for every spot. What sells counts wherever it is, for the sign, and so does anything placed anywhere.
+static func _roadside(state: Dictionary) -> Dictionary:
+	var near := {}
+	var ids: Array = state.builds.keys()
+	var builds: Array = state.builds.values()
+	for i in ids.size():
+		var build: Dictionary = builds[i]
+		if build.has("sells") or not build.has("cell") or build.cell.y < BEHIND_ROWS:
+			near[ids[i]] = build
+	var out := state.duplicate()
+	out.builds = near
+	return out
+
+
+static func _has_room(state: Dictionary, kind: String) -> bool:
 	if not usable(state, kind).is_empty():
 		return true
 	var by := _sign_x(state)
@@ -255,6 +494,10 @@ static func shuts_out_deliveries(state: Dictionary, kind: String, spot: float, p
 # How many cars can park tonight: one in each bay a car could really get into, with the ones before it parked, and then as
 # many on the strip as traffic would really fit, round the sign, keeping to the overflow rule once there are bays.
 static func capacity(state: Dictionary) -> int:
+	return _count(_roadside(state))
+
+
+static func _count(state: Dictionary) -> int:
 	var bays := usable(state, "car")
 	var car := {"kind": "car"}
 	var parked: Array[Dictionary] = []
@@ -294,9 +537,33 @@ static func _sign_x(state: Dictionary) -> float:
 # "Parks 6 (was 10)", for while a bay or something near the road is being placed. id is the build being moved, if it's up
 # already. What's being placed has no left yet, so it's counted as finished.
 static func count_words(state: Dictionary, build: Dictionary, id := 0) -> String:
-	var was := capacity(state)
-	var with := state.duplicate()
-	with.builds = state.builds.duplicate()
-	with.builds[id if id != 0 else -1] = build.merged({"left": 0}, true)
-	var now := capacity(with)
-	return "Parks %d" % now if now == was else "Parks %d (was %d)" % [now, was]
+	return count_change(state, with_builds(state, [build], id))
+
+
+static func count_change(was: Dictionary, now: Dictionary) -> String:
+	var before := capacity(was)
+	var after := capacity(now)
+	return "Parks %d" % after if after == before else "Parks %d (was %d)" % [after, before]
+
+
+const BIG_RIGS_NOWHERE := "Big rigs: nowhere to stop"
+
+
+# Whether these builds would leave the big rigs nowhere at all to stop.
+static func big_rig_words(was: Dictionary, now: Dictionary) -> String:
+	return BIG_RIGS_NOWHERE if has_room_for(was, "semi") and not has_room_for(now, "semi") else ""
+
+
+# A copy of the state with these builds in, finished: the first as build moving when it isn't 0, the rest as new.
+static func with_builds(state: Dictionary, builds: Array, moving := 0) -> Dictionary:
+	var out := state.duplicate()
+	out.builds = state.builds.duplicate()
+	var next := -1
+	for i in builds.size():
+		var build: Dictionary = builds[i]
+		if i == 0 and moving != 0:
+			out.builds[moving] = build.merged({"left": 0}, true)
+		else:
+			out.builds[next] = build.merged({"left": 0}, true)
+			next -= 1
+	return out

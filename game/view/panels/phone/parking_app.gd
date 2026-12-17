@@ -6,13 +6,15 @@ extends VBoxContainer
 
 signal back
 
-const HOW := "Click a bay to choose who parks there. Drag along the road to mark No parking. Drag over a mark to clear it. Nobody parks across a path to the road. The wheel slides along the road."
-const NO_BAYS := "No bays yet. Build them by the road from the Parking tab of the build menu."
+const HOW := "Click a bay to choose who parks there. Drag along the road to mark No parking. Drag over a mark to clear it. Nobody parks across a path or driveway to the road. The wheel slides along the road."
+const NO_PARKING_YET := "No parking yet. Lay driveway and car spaces from the Parking tab of the build menu."
 const NOWHERE := "%s: nowhere to stop"
 # One line under the map, never wider than the screen, even with the longest name.
 const MARKED_BY := "Marked by %s"
 const ROADSIDE := "Drag to mark No parking"
 const PATH_END := "Path to the road, kept clear"
+const DRIVEWAY_END := "Driveway, kept clear"
+const CAR_SPACE := "Car space"
 # Who the count can't tell you about, when they've nowhere at all.
 const ALSO := {"truck": "Delivery truck", "semi": "Big rigs"}
 # What can change how many park, or the room for a pallet.
@@ -22,6 +24,7 @@ var map := ParkingMap.new()
 var _count := Chunky.label("")
 var _warnings := Chunky.stack([], 4)
 var _pointing := Chunky.label(" ", Brush.WORDS - 1, Chunky.FAINT)
+# Whether there's any bay or car space at all.
 var _has_bays := false
 var _below := Chunky.stack([], 6)
 # {setting: its button}, for the picked bay.
@@ -86,7 +89,8 @@ func _recount() -> void:
 	_count.text = "Parks %d tonight" % Parking.capacity(state)
 	_path_ends = Parking.path_ends(state)
 	map.path_ends = _path_ends
-	_has_bays = state.builds.values().any(func(build: Dictionary) -> bool: return Parking.is_bay(build.what))
+	map.driveway_ends = Parking.driveway_ends(state)
+	_has_bays = state.builds.values().any(func(build: Dictionary) -> bool: return Parking.is_bay(build.what) or build.what == Parking.SPACE)
 	var bay: Dictionary = state.builds.get(map.picked_id, {})
 	_has_pallet_room = bay.is_empty() or Parking.setting(bay) != "deliveries" or Orders.has_pallet_room(state, bay)
 	for part in _warnings.get_children():
@@ -94,7 +98,10 @@ func _recount() -> void:
 		part.queue_free()
 	for kind in ALSO:
 		if not Parking.has_room_for(state, kind):
-			_warnings.add_child(PhonePanel.words(NOWHERE % ALSO[kind], Brush.WORDS - 1, News.COLORS[News.WARNING]))
+			var words := Parking.BIG_RIGS_NOWHERE if kind == "semi" else NOWHERE % ALSO[kind]
+			_warnings.add_child(PhonePanel.words(words, Brush.WORDS - 1, News.COLORS[News.WARNING]))
+	for words in LaneMap.of(state).unused_words():
+		_warnings.add_child(PhonePanel.words(words, Brush.WORDS - 1, News.COLORS[News.WARNING]))
 	_warnings.visible = _warnings.get_child_count() > 0
 
 
@@ -106,12 +113,25 @@ func _pointing_words() -> String:
 	if bay != 0:
 		return "%s: %s" % [Things.BUILDS[state.builds[bay].what].name, Parking.NAMES[Parking.setting(state.builds[bay])]]
 	if map.hover.y >= 0.0:
-		return " "
+		return _car_park_words(state, Vector2i(map.hover.floor()))
 	var marks: Dictionary = state.get("no_parking", {})
 	var x := ParkingMap.column(map.hover.x)
 	if marks.has(x):
 		return MARKED_BY % marks[x]
+	if map.driveway_ends.has(x):
+		return DRIVEWAY_END
 	return PATH_END if _path_ends.has(x) else ROADSIDE
+
+
+# Over a car space, what it is or why cars won't use it; over driveway they can't drive, why not.
+static func _car_park_words(state: Dictionary, cell: Vector2i) -> String:
+	var lanes := LaneMap.of(state)
+	for build: Dictionary in state.builds.values():
+		if build.what == Parking.SPACE and build.get("left", 0) <= 0 and Plot.area(build).has_point(cell):
+			var unused := lanes.why_unused(build)
+			return CAR_SPACE if unused == "" else unused
+	var why: String = lanes.why_at.get(cell, "")
+	return why if why != "" else " "
 
 
 # Who the picked bay is for, or how it works when none is picked.
@@ -131,7 +151,7 @@ func _show_bay() -> void:
 	if bay.is_empty():
 		_below.add_child(PhonePanel.words(HOW, Brush.WORDS - 1, Brush.LIGHT))
 		if not _has_bays:
-			_below.add_child(PhonePanel.words(NO_BAYS))
+			_below.add_child(PhonePanel.words(NO_PARKING_YET))
 		return
 	_below.add_child(Chunky.label("%s. %s" % [Things.BUILDS[bay.what].name, Parking.kind_words(bay)], Brush.WORDS))
 	var grid := GridContainer.new()

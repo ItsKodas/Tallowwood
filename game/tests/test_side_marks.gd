@@ -40,3 +40,27 @@ func test_seat_arrows_face_the_way_you_sit(t):
 	for arrow in to_fire:
 		t.ok(arrow.way.dot(Plot.middle_of(fire) - Plot.middle_of(log)) > 0.0, "towards the fire")
 	t.eq(SideMarks.words(log, {"builds": {1: fire}}), "The pale arrows show which way you'll face", "")
+
+
+# Car parks: placing a space or driveway says why cars wouldn't use it.
+func test_car_space_words(t):
+	var kit = preload("res://tests/test_car_parks.gd").new()
+	kit.fresh()
+	var lone := {"what": "car_space", "cell": Vector2i(40, 40), "turn": 0}
+	t.eq(SideMarks.words(lone, kit.land.state), LaneMap.NOT_FACING, "a space facing grass")
+	kit.sample(-1)
+	for id: int in kit.land.state.builds.keys():
+		var build: Dictionary = kit.land.state.builds[id]
+		if build.what == "car_space" and build.cell == Vector2i(34, 16):
+			kit.land.change({"do": "build", "id": id, "build": null})
+	var good := {"what": "car_space", "cell": Vector2i(34, 16), "turn": 0}
+	t.eq(SideMarks.words(good, kit.land.state), "", "one cars will use says nothing")
+
+
+func test_car_space_arrow(t):
+	var space := {"what": "car_space", "cell": Vector2i(10, 10), "turn": 0}
+	var arrows := SideMarks.arrows_for(space, {"builds": {}})
+	t.eq(arrows.size(), 1, "one arrow")
+	t.eq(arrows[0].color, SideMarks.FRONT, "out of its front")
+	t.ok(arrows[0].way.is_equal_approx(Vector2.UP), "pointing up")
+	t.ok(arrows[0].at.y < 10.0, "in front of it: %s" % arrows[0].at)

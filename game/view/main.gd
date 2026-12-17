@@ -92,6 +92,7 @@ var _call_outs := randi() % 100
 var _fields := Fields.new()
 var _highway := Highway.new()
 var _no_parking := NoParkingLook.new()
+var _car_parks := CarParkLook.new()
 var _hiding: Hiding
 var _sky := SkyLight.new()
 var _land := Land.new()
@@ -141,7 +142,7 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _car_parks, _sky, folks, hands]:
 		screen.world.add_child(part)
 	_hiding = Hiding.new([_wild.before, _builds.before, _houses.before, _highway.before])
 	_builds.lowered = _houses.ledge_drop
@@ -265,6 +266,9 @@ func _process(delta: float) -> void:
 		arrival.show_box(not around.has_menu())
 	if not Session.is_paused() or arrival != null and not around.has_menu():
 		hands.step(delta, _pointer, _hands_free())
+		# Both are kept maps, so this only draws again when something changed.
+		var placing := hands.car_park_preview()
+		_car_parks.show_map(LaneMap.of(state) if placing.is_empty() else LaneMap.preview(state, placing.ghosts, placing.moving))
 		folks.point_at(hands.person_at_pointer(folks.everyone() + _highway.everyone()) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
 		folks.is_thinking = panel is CraftPanel
 		_walk_to_bed(delta)
@@ -525,6 +529,7 @@ func _on_changed(change: Dictionary) -> void:
 	_tray_is_old = true
 	worker.heard(change, build_mode.is_on)
 	hands.forget_catches()
+	Hands.heard(change)
 	_land_sounds.hear(change)
 	if drag.waits and change.do == "person" and change.name == Session.me:
 		drag.settle_after_glide()
@@ -593,6 +598,7 @@ func _on_changed(change: Dictionary) -> void:
 				close_panel()
 		"string":
 			_strings.change(change.id)
+			hands.string_changed(change.id)
 		"piece":
 			_houses.change()
 			_strings.walls_changed()
@@ -638,6 +644,8 @@ func _on_changed(change: Dictionary) -> void:
 			folks.please(change.who)
 		"placed", "hung":
 			folks.reach_for(change.by)
+			if change.do == "hung":
+				hands.string_hung(change)
 		"sale":
 			_overlay.float_up("coin", "+$%d" % change.paid, change.at)
 			folks.please_near(change.at)
@@ -1077,7 +1085,8 @@ func _what_now() -> Array:
 		return [{"words": "Click what to take down. You get everything back."}, {"key": "X"}, {"words": "Stop"}]
 	if hands.mode == Hands.HANGING:
 		var words := hands.note if hands.note != "" else "Click the next post or wall" if hands.is_hanging_from() else Hands.HOOK_HINT
-		return [{"words": words}, {"key": "Ctrl"}, {"words": "Same start"}, {"key": "Esc"}, {"words": "Stop"}]
+		var undo := [{"key": "Backspace"}, {"words": "Undo"}] if hands.can_undo() else []
+		return [{"words": words}, {"key": "Ctrl"}, {"words": "Same start"}] + undo + [{"key": "Esc"}, {"words": "Stop"}]
 	if hands.mode == Hands.DRAWING:
 		var other := Hands.other_kind(hands.what)
 		var parts := [{"words": Things.PIECES[hands.what].name}]
@@ -1415,6 +1424,10 @@ func _hear_key(event: InputEventKey) -> void:
 		_to_bed = null
 		if event.physical_keycode == KEY_Z:
 			return
+	# Backspace or Ctrl+Z takes back the string I've just hung, and never goes to bed.
+	if hands.mode == Hands.HANGING and (event.physical_keycode == KEY_BACKSPACE or event.physical_keycode == KEY_Z and event.ctrl_pressed):
+		hands.undo_hanging()
+		return
 	match event.physical_keycode:
 		KEY_TAB, KEY_I:
 			toggle_character(false)
@@ -1464,7 +1477,9 @@ func _hear_key(event: InputEventKey) -> void:
 		KEY_X:
 			hands.stop()
 		KEY_Z:
-			sleep()
+			# Ctrl+Z is undo to people, never bed.
+			if not event.ctrl_pressed:
+				sleep()
 		KEY_Q:
 			turn_camera(-1)
 		KEY_E:

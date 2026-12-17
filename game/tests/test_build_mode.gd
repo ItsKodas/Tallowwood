@@ -410,3 +410,36 @@ func test_turning_and_placing_freely(t):
 	t.eq(main.tray.hint, [], "")
 	close_main()
 	window.size = was
+
+
+# Dragging driveway in build mode plans every tile, and on the Build side they're my jobs.
+func test_dragging_driveway_plans_it(t):
+	await open_main()
+	var window := (Engine.get_main_loop() as SceneTree).root
+	var was := window.size
+	window.size = Vector2i(1280, 720)
+	for i in 30:
+		if main.get_viewport().get_visible_rect().size == Vector2(1280, 720):
+			break
+		await frames(1)
+	main._pointer = Vector2(640.0, 250.0)
+	give(SAM, {"gravel": 20})
+	press(KEY_B)
+	await frames()
+	main.build_mode.pick("driveway", false)
+	var from := Vector2i(main.folks.spot.floor()) + Vector2i(1, 2)
+	main.hands.ground_under = func(_pointer: Vector2) -> Vector2: return Vector2(from + Vector2i(3, 0)) + Vector2(0.5, 0.5)
+	main.hands._lay_from = from
+	main.hands._lay_end = Vector2i(-99, -99)
+	main.hands._lay_area = false
+	await frames(3)
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	await frames()
+	t.eq(land.state.builds.values().filter(func(one: Dictionary) -> bool: return one.what == "driveway").size(), 0, "nothing laid on the spot")
+	var planned: Array = land.state.wanted.values().filter(func(one: Dictionary) -> bool: return one.what == "driveway")
+	t.eq(planned.size(), 4, "four tiles planned")
+	t.eq(main.worker.jobs.list.filter(func(job: Dictionary) -> bool: return job.kind == Jobs.WANT).size(), 4, "and all four are my jobs")
+	press(KEY_B)
+	close_main()
+	window.size = was

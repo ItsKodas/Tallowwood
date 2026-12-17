@@ -176,6 +176,11 @@ func test_taking_down_gives_it_all_back(t):
 		start()
 		clear_land()
 		# Bays only go on the roadside strip, running along the road.
+		# A car space goes on driveway, so that's laid first.
+		if what == Parking.SPACE:
+			for y in range(2, 6):
+				for x in [24, 25]:
+					land.change({"do": "build", "id": land.state.next_id, "build": {"what": Parking.DRIVEWAY, "cell": Vector2i(x, y), "turn": 0, "left": 0}})
 		var id := build(SAM, what, Vector2i(20, -2), 1) if Parking.is_bay(what) else build(SAM, what, Vector2i(24, 2))
 		t.ok(id > 0, "%s went up" % what)
 		t.eq(land.request(SAM, "take_down", {"id": id}), "", what)

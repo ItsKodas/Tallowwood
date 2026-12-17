@@ -30,6 +30,13 @@ version, and the title screen says which one you've got.
   they're off the screen (Space finds them), and a plan a friend's character is on shows "Jo's on it" in their colour.
 - In build mode, R turns what you're placing or moving (hold it and move the mouse to spin it to any angle), and Shift
   lets it go anywhere off the grid, as before. The keys show just above the tray while you place.
+- In build mode a drag of driveway is all planned, and on the Build side your character lays it.
+- Car parks: paint driveway like a path (Shift drags a line, Ctrl and Shift a rectangle) and put car spaces on it. The
+  game paints the lines and arrows.
+- A space cars couldn't use stays grey and dashed. Point at it, or open Parking on the phone, to see why.
+- Driveway across the roadside is a way in; cars don't stop on it or 2 tiles either side. Placing it shows the roadside
+  count. The old parking bay is gone from the menu; built ones still work.
+- Cars don't use car parks yet. That's next.
 - The game remembers its window. It starts full screen if you left it full screen (F11), and otherwise at the size you left
   it, or maximised.
 - Rainwater tanks fill from the roofs beside them. Any roof within 2 tiles of a tank runs into it, and a bigger roof
@@ -57,7 +64,8 @@ version, and the title screen says which one you've got.
   instead. They take their time with it too: they turn the food a few times, now and then flip something, and in
   between stand watching it or look around.
 - String lights now hang between wooden posts and walls, any way you like: put up posts, then click one hook and the
-  next to hang a string, and keep clicking to carry on (hold Ctrl to fan out from the same one). Each bulb glows softly
+  next to hang a string, and keep clicking to carry on (hold Ctrl to fan out from the same one, Backspace to take back
+  the last one). Each bulb glows softly
   and lights the ground around it. New Christmas lights twinkle in red, green, blue and yellow. Old string lights turn
   into two posts and a string.
 

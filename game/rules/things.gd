@@ -222,8 +222,14 @@ const BUILDS := {
 		"about": "Click a post or a wall, then the next. Ctrl keeps the same start."},
 	"christmas_lights": {"name": "Christmas lights", "in": "Comforts", "cost": {"grass": 2, "glass": 1}, "hits": 0, "size": Vector2i(1, 1), "is_string": true,
 		"about": "Coloured bulbs that twinkle. Hang them like string lights."},
-	# Where drivers park. See Parking. size is across and deep, so turned a quarter they run along the road.
-	"parking_bay": {"name": "Parking bay", "in": "Parking", "cost": {"gravel": 6}, "hits": 0, "size": Vector2i(2, 7), "is_solid": false,
+	# Car parks: driveway you lay, tile by tile, and car spaces on it. See Parking and LaneMap.
+	"driveway": {"name": "Driveway", "in": "Parking", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
+		"about": "Where cars drive. Lay it across the roadside for a way in. Shift drags a line, Ctrl and Shift a rectangle."},
+	"car_space": {"name": "Car space", "in": "Parking", "cost": {"gravel": 2}, "hits": 0, "size": Vector2i(2, 4), "is_solid": false,
+		"about": "One car or ute. Goes on driveway, its open end facing a lane."},
+	# Where drivers park. See Parking. size is across and deep, so turned a quarter they run along the road. The parking bay
+	# is retired: the build menu doesn't offer it, but old ones keep working.
+	"parking_bay": {"name": "Parking bay", "in": "Parking", "cost": {"gravel": 6}, "hits": 0, "size": Vector2i(2, 7), "is_solid": false, "is_retired": true,
 		"about": "One car, ute or delivery truck. Goes beside the road."},
 	"long_bay": {"name": "Long bay", "in": "Parking", "cost": {"gravel": 12}, "hits": 0, "size": Vector2i(2, 12), "is_solid": false,
 		"about": "Room for a caravan or a semi. Goes beside the road."},
@@ -300,7 +306,7 @@ static func sells_from(what: String) -> bool:
 
 # Things that look different from the front, so it matters which way they're turned. The rest look much the same any way round,
 # or face whatever's near, like a log bench round a fire. A counter's queue already shows its front.
-const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "lantern"]
+const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "lantern", "car_space"]
 
 
 static func has_front(what: String) -> bool:
@@ -314,8 +320,11 @@ static func can_go_anywhere(what: String) -> bool:
 	return BUILDS[what].has("foot")
 
 
-# Whether two things can be on the same tile: a path, and whatever's on it. Never parking.
+# Whether two things can be on the same tile: a path, and whatever's on it. Parking only shares with itself: a car space on
+# driveway.
 static func can_share(one: String, other: String) -> bool:
+	if one == "driveway" and other == "car_space" or one == "car_space" and other == "driveway":
+		return true
 	# Cars drive over parking, so nothing else goes on it, not even a path.
 	if BUILDS[one].in == "Parking" or BUILDS[other].in == "Parking":
 		return false
@@ -339,5 +348,15 @@ static func sides_of(build: Dictionary) -> Dictionary:
 	return out
 
 
+# What the build menu offers. Retired builds still work where they're built.
 static func builds_in(category: String) -> Array:
-	return BUILDS.keys().filter(func(what): return BUILDS[what].in == category)
+	return BUILDS.keys().filter(func(what): return BUILDS[what].in == category and not is_retired(what))
+
+
+static func is_retired(what: String) -> bool:
+	return BUILDS[what].get("is_retired", false)
+
+
+# What lies flat on the ground, so what stands on it is picked first.
+static func lies_flat(what: String) -> bool:
+	return BUILDS[what].in == "Ground" or what == "driveway"

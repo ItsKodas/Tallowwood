@@ -258,6 +258,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 		"dent":
 			to.dents[change.cell] = change.hits
 		"build":
+			# Any change to driveway or a car space means the lane map has to be worked out again.
+			var was: Variant = to.builds.get(change.id)
+			if was is Dictionary and Parking.is_car_park(was.what) or change.build is Dictionary and Parking.is_car_park(change.build.what):
+				LaneMap.changed()
+			Parking.builds_changed()
 			if change.build == null:
 				to.builds.erase(change.id)
 			else:
@@ -543,6 +548,10 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return _move(name, args.id, args) if _are(args, {"id": TYPE_INT, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"take_down":
 			return _take_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"place_these":
+			if args.has("plan") and not args.plan is bool:
+				return NONSENSE
+			return place_these(name, args.what, args.cells, args.get("plan", false)) if _are(args, {"what": TYPE_STRING, "cells": TYPE_ARRAY}) else NONSENSE
 		"hang":
 			return _hang(name, args.what, args.get("from"), args.get("to")) if _are(args, {"what": TYPE_STRING}) else NONSENSE
 		"unhang":
@@ -780,8 +789,9 @@ static func why_not_here(in_state: Dictionary, what: String, cell: Vector2i, tur
 	return why_not_there(in_state, {"what": what, "cell": cell, "turn": turn}, spots, moving)
 
 
-# The same, for a build that might not be lined up with the tiles.
-static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array, moving := 0) -> String:
+# The same, for a build that might not be lined up with the tiles. known is only for speed, when checking many tiles at once:
+# "on" from Parking.by_cell, and "strip" from Parking.strip_of. The answers are the same without it.
+static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array, moving := 0, known := {}) -> String:
 	if Tops.rides(build):
 		return why_not_on(in_state, build, moving)
 	var what: String = build.what
@@ -789,43 +799,71 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	if is_anywhere and not Plot.box_of(build).corners().all(func(corner): return Plot.is_land(Vector2i(corner.floor()))):
 		return NOT_CLEAR
 	var cells := Plot.cells_of(build)
-	# Bays are the one thing that goes on the roadside strip rather than the land.
-	if Parking.is_bay(what):
-		var why := Parking.why_not_put(build)
+	# Parking is the one thing that goes on the roadside strip rather than the land.
+	if Things.BUILDS[what].in == "Parking":
+		var why := Parking.why_not_put(in_state, build, moving, known.get("strip", {}), known.get("on", {}))
 		if why != "":
 			return why
 	elif not cells.all(Plot.is_land):
 		return NOT_CLEAR
 	if Things.BUILDS[what].get("by_road", false) and Plot.area(build).position.y >= Plot.BY_ROAD:
 		return BY_THE_ROAD
-	if cells.any(func(one): return in_state.wild.has(one)):
-		return CLEAR_IT
+	# Plain loops from here on: this is checked for every tile of a drag.
+	var wild: Dictionary = in_state.wild
+	for one in cells:
+		if wild.has(one):
+			return CLEAR_IT
 	# Bare soil can be built over, but nothing's put down on it, or planting would be a mess.
 	for one in cells:
 		if in_state.soil.has(one) and (Things.is_loose(what) or Garden.is_planted(in_state.soil[one])):
 			return Farming.GROWING if Garden.is_planted(in_state.soil[one]) else DUG
 	# Anything can go on a path. What's on a table or a ledge is never in the way.
-	var others: Array = in_state.builds.keys().filter(func(id): return id != moving and not Tops.rides(in_state.builds[id])).map(func(id): return in_state.builds[id])
-	var in_the_way := others.filter(func(other): return Plot.is_clash(build, other))
-	var is_only_piles: bool = not Things.is_loose(what) and in_the_way.all(func(other): return Things.is_loose(other.what))
+	var ids: Array = in_state.builds.keys()
+	if known.has("on"):
+		var near := {}
+		for one in cells:
+			for id: int in known.on.get(one, []):
+				near[id] = true
+		ids = near.keys()
+	var in_the_way: Array = []
+	for id in ids:
+		var other: Dictionary = in_state.builds[id]
+		if id != moving and not Tops.rides(other) and Plot.is_clash(build, other):
+			in_the_way.append(other)
+	var is_only_piles := not Things.is_loose(what)
+	for other: Dictionary in in_the_way:
+		if not Things.is_loose(other.what):
+			is_only_piles = false
 	if not in_the_way.is_empty() and not is_only_piles:
 		return NOT_CLEAR
-	if cells.any(func(one): return in_state.floors.has(one)):
-		if what == "campfire":
-			return Carpentry.NO_FIRES
-		if Things.BUILDS[what].in == "Ground":
-			return Carpentry.ON_A_FLOOR
+	var floors: Dictionary = in_state.floors
+	for one in cells:
+		if floors.has(one):
+			if what == "campfire":
+				return Carpentry.NO_FIRES
+			if Things.BUILDS[what].in in ["Ground", "Parking"]:
+				return Carpentry.ON_A_FLOOR
+			break
 	if is_anywhere:
 		if _is_through_wall(in_state, Plot.box_of(build), cells):
 			return NOT_CLEAR
-	elif cells.any(func(one): return Plot.SIDES.any(func(side): return cells.has(one + side) and in_state.walls.has(Edges.between(one, one + side)))):
-		return NOT_CLEAR
+	elif cells.size() > 1:
+		var walls: Dictionary = in_state.walls
+		for one in cells:
+			for side in Plot.SIDES:
+				if cells.has(one + side) and walls.has(Edges.between(one, one + side)):
+					return NOT_CLEAR
 	# Last of all, because it can wait while it's only planned.
 	if not in_the_way.is_empty():
 		return PICK_IT_UP
 	if Things.is_solid_build(what) and spots.any(func(spot): return Plot.box_of(build).far_from(spot) < Walking.ELBOW):
 		return SOMEONE_THERE
 	return ""
+
+
+# The same, using what's on each tile as kept on this PC: for what's asked every frame while placing.
+static func why_not_kept(in_state: Dictionary, build: Dictionary, spots: Array) -> String:
+	return why_not_there(in_state, build, spots, 0, {"on": Parking.index_of(in_state)})
 
 
 # The same, for something on a table or a window ledge.
@@ -854,6 +892,69 @@ static func why_not_on(in_state: Dictionary, build: Dictionary, moving := 0) -> 
 static func _is_through_wall(in_state: Dictionary, box: Box, cells: Array[Vector2i]) -> bool:
 	return cells.any(func(cell): return Edges.around(cell).any(func(edge):
 		return in_state.walls.has(edge) and box.overlaps(Box.of_rect(Edges.rect(edge)))))
+
+
+# Where a drag of this would go: {"fits", "waits" (could be planned), "why" (the first other reason)}. Each tile is judged with
+# the ones before it down, in tile order, so a rectangle across the strip stops at 8 wide. The same for the marks while
+# dragging and for the host.
+static func lay_out(in_state: Dictionary, what: String, cells: Array, spots: Array) -> Dictionary:
+	var bounds := Rect2i()
+	for cell: Vector2i in cells:
+		bounds = Rect2i(cell, Vector2i.ONE) if bounds.size == Vector2i.ZERO else bounds.expand(cell).expand(cell + Vector2i.ONE)
+	var known := {"on": Parking.by_cell(in_state, bounds), "strip": Parking.strip_of(in_state)}
+	var with := Parking.with_builds(in_state, [])
+	var sorted := cells.duplicate()
+	sorted.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or a.y == b.y and a.x < b.x)
+	var fits: Array[Vector2i] = []
+	var waits: Array[Vector2i] = []
+	var why := ""
+	var next := -1
+	for cell: Vector2i in sorted:
+		var build := {"what": what, "cell": cell, "turn": 0}
+		var reason := why_not_there(with, build, spots, 0, known)
+		if reason == "":
+			fits.append(cell)
+			with.builds[next] = build.merged({"left": 0})
+			known.on[cell] = known.on.get(cell, []) + [next]
+			next -= 1
+		elif reason in Carpentry.CAN_WAIT:
+			waits.append(cell)
+		elif why == "":
+			why = reason
+			continue
+		else:
+			continue
+		# Planned driveway counts on the strip too.
+		if Parking.STRIP.has_point(cell):
+			known.strip.columns[cell.x] = true
+	return {"fits": fits, "waits": waits, "why": why}
+
+
+# Lays a drag of driveway: what's in reach and paid for goes up, and the rest that could go there is planned. From build mode
+# (only_plan) all of it's planned.
+func place_these(name: String, what: String, cells: Array, only_plan := false) -> String:
+	if what != Parking.DRIVEWAY or cells.is_empty() or cells.size() > Carpentry.MOST_AT_ONCE or not cells.all(func(one): return one is Vector2i):
+		return NONSENSE
+	var shown := lay_out(state, what, cells, spots_here())
+	var placed := 0
+	var planned := 0
+	for cell: Vector2i in shown.fits + shown.waits:
+		var build := {"what": what, "cell": cell, "turn": 0}
+		var is_near := Plot.far_from(_spots[name], Plot.area(build)) <= BUILD_REACH + REACH_SLACK
+		if not only_plan and cell in shown.fits and is_near and can_afford(state, name, _spots[name], what):
+			_pay(name, Things.BUILDS[what].cost)
+			placed = state.next_id
+			change({"do": "build", "id": placed, "build": build.merged({"left": 0, "by": name})})
+			for plan in state.wanted.keys():
+				if Plot.is_clash(build, state.wanted[plan]):
+					change({"do": "wanted", "id": plan, "want": null})
+		elif carpentry.want(name, build) == "":
+			planned += 1
+	if placed != 0:
+		change({"do": "placed", "by": name, "id": placed})
+	if placed != 0 or planned > 0:
+		return ""
+	return shown.why if shown.why != "" else NOT_CLEAR
 
 
 # Where someone wants something, as a build, or {} if it makes no sense. at and angle are only for what can go anywhere. on (a
@@ -1130,6 +1231,9 @@ static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: A
 	var used := why_not_touch_seat(in_state, id)
 	if used != "":
 		return used
+	var lifted := Parking.why_not_lift(in_state, id)
+	if lifted != "":
+		return lifted
 	var why := why_not_there(in_state, to, spots, id)
 	if why == "" and not Tops.rides(to) and Carpentry.is_wanted_in(in_state, to):
 		return PLANNED
@@ -1148,6 +1252,9 @@ func _take_down(name: String, id: int) -> String:
 		return TOO_FAR
 	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
 		return Parking.PARKED_THERE
+	var lifted := Parking.why_not_lift(state, id)
+	if lifted != "":
+		return lifted
 	if Things.is_pile(build.what):
 		return _fetch(name, id, 0, Things.STACK)
 	if build.has("slots") and not Bag.is_empty(build.slots):
