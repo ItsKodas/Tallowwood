@@ -26,6 +26,7 @@ that could stop a night with friends, a closed router is the most likely, and th
 - **Build order:** the status first, then Join and Invite over the relays, so the first half can be tested sooner.
 - **No tester yet (17 December).** Both halves get built. Everything that can be checked on the owner's PC is checked
   there. The relay half then waits on its branch, unmerged, until a friend with a key can try it with the owner.
+  The owner can't hand out keys until Steam has reviewed the game.
 
 ## Approaches considered
 
