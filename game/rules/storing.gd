@@ -44,6 +44,22 @@ static func is_set_for(build: Dictionary, item: String) -> bool:
 	return build.get("takes") != null and wants(build, item)
 
 
+# The same storage in three bands, each in the order it came: set up for the item, then set to Anything, then the rest.
+static func wanting_first(state: Dictionary, ids: Array, item: String) -> Array:
+	var set_up := []
+	var open := []
+	var rest := []
+	for id in ids:
+		var build: Dictionary = state.builds[id]
+		if is_set_for(build, item):
+			set_up.append(id)
+		elif build.get("takes") == null:
+			open.append(id)
+		else:
+			rest.append(id)
+	return set_up + open + rest
+
+
 # What's in it that it doesn't want. A fridge only ever holds dishes, so it has none.
 static func strays(build: Dictionary) -> Array:
 	var out := []

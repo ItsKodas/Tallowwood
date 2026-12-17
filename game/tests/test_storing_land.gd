@@ -148,3 +148,54 @@ func test_hold_f_skips_what_doesnt_go_in(t):
 			if s != null and s.item == "wood":
 				left += s.count
 	t.eq(left, 3, "wood stays carried")
+
+
+# Putting away: storage set up for it first.
+
+func at_a_bench(near_takes: Variant, far_takes: Variant) -> Array:
+	begin()
+	var bench := build(SAM, "workbench", Vector2i(23, 5))
+	var near := put("crate", Vector2i(23, 8))
+	var far := put("crate", Vector2i(27, 8))
+	for pair in [[near, near_takes], [far, far_takes]]:
+		if pair[1] != null:
+			land.request(SAM, "paste_takes", {"ids": [pair[0]], "takes": pair[1]})
+	give(SAM, {"wood": 6})
+	land.request(SAM, "make", {"id": bench, "item": "planks", "many": 3})
+	land.stand(SAM, Vector2(40.0, 30.0))
+	var order := Homestead.storage_for(land.state, Plot.middle_of(land.state.builds[bench]), true)
+	var nearer: bool = order.find(near) < order.find(far)
+	for i in 400:
+		land.making.step(0.05)
+	return [near, far, nearer]
+
+
+func test_planks_go_to_the_wood_crate_first(t):
+	var ids := at_a_bench({"tags": ["Food"], "items": []}, {"tags": ["Wood"], "items": []})
+	t.ok(ids[2], "the Food crate is the nearer")
+	t.eq([Bag.count(land.state.builds[ids[0]].slots, "planks"), Bag.count(land.state.builds[ids[1]].slots, "planks")], [0, 6], "planks in the Wood crate")
+
+
+func test_a_set_crate_beats_a_nearer_anything_crate(t):
+	var ids := at_a_bench(null, {"tags": ["Wood"], "items": []})
+	t.ok(ids[2], "the bare crate is the nearer")
+	t.eq([Bag.count(land.state.builds[ids[0]].slots, "planks"), Bag.count(land.state.builds[ids[1]].slots, "planks")], [0, 6], "planks in the Wood crate")
+
+
+func test_put_away_falls_back_to_any_storage(t):
+	begin()
+	var crate := put("crate", Vector2i(23, 8))
+	land.request(SAM, "paste_takes", {"ids": [crate], "takes": {"tags": ["Food"], "items": []}})
+	var at := Edges.of_cell(Vector2i(23, 6))
+	land.change({"do": "piece", "at": at, "piece": {"what": "timber_floor", "drew": SAM, "built": SAM}})
+	land.change({"do": "piece", "at": Edges.between(Vector2i(23, 6), Vector2i(24, 6)), "piece": {"what": "timber_wall", "drew": SAM, "built": SAM}})
+	var wall := Edges.between(Vector2i(23, 6), Vector2i(24, 6))
+	land.stand(SAM, Vector2(23.5, 7.0))
+	var bar := Bag.empty(Things.BAR)
+	for i in Things.BAR:
+		bar[i] = {"item": "bricks", "count": Things.STACK}
+	land.set_person(SAM, {"bar": bar})
+	fill_pack(SAM)
+	t.eq(land.request(SAM, "take_piece", {"at": wall}), "", "taken down")
+	t.ok(Bag.count(land.state.builds[crate].slots, "planks") > 0, "the planks went to the crate anyway")
+	t.eq(Storing.strays(land.state.builds[crate]), ["planks"], "and show as strays")

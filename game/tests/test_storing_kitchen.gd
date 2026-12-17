@@ -13,3 +13,14 @@ func test_a_salad_fridge_refuses_a_wrap_plate(t):
 	t.eq(Bag.count(land.state.builds[fridge].slots, "pumpkin_wrap"), 0, "wrap not")
 	t.eq(land.state.people[SAM].plates, ["pumpkin_wrap"], "wrap still in hand")
 	t.eq(land.request(SAM, "put_plates", {"id": fridge}), Homestead.WONT_TAKE, "only the wrap left")
+
+
+func test_dishes_go_to_the_fridge_that_wants_them(t):
+	kitchen()
+	var other := put("fridge", Vector2i(21, 10))
+	land.request(SAM, "paste_takes", {"ids": [fridge], "takes": {"tags": [], "items": ["fruit_cup"]}})
+	var order := Kitchen.fridges(land.state, land.state.builds[table])
+	t.ok(order.find(fridge) < order.find(other), "the fruit cup fridge is the nearer")
+	t.eq(land.request(SAM, "prep", {"id": table, "dish": "garden_salad"}), "", "started")
+	drive(Dishes.PREP_SECONDS + 1.0)
+	t.eq([Bag.count(land.state.builds[fridge].slots, "garden_salad"), Bag.count(land.state.builds[other].slots, "garden_salad")], [0, Dishes.RECIPES.garden_salad.gives], "salad in the other")

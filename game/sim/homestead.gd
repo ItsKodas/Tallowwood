@@ -2235,17 +2235,26 @@ func _look_after_the_absent() -> Array:
 		if person.here:
 			continue
 		var carry := carried(name)
+		var ids := []
+		var copies := {}
 		for id in state.builds:
 			var build: Dictionary = state.builds[id]
 			if not build.has("slots") or build.left > 0 or Things.is_loose(build.what):
 				continue
-			var slots: Array = build.slots.duplicate(true)
-			for bar in [carry.bar, carry.pack]:
-				for i in bar.size():
-					if bar[i] != null and not stays_on_you(bar[i].item) and takes(build.what, bar[i].item):
-						Bag.pour(bar, i, slots, bar[i].count)
-			if slots != build.slots:
-				set_build(id, {"slots": slots})
+			ids.append(id)
+			copies[id] = build.slots.duplicate(true)
+		for bar in [carry.bar, carry.pack]:
+			for i in bar.size():
+				if bar[i] == null or stays_on_you(bar[i].item):
+					continue
+				for id in Storing.wanting_first(state, ids, bar[i].item):
+					if takes(state.builds[id].what, bar[i].item):
+						Bag.pour(bar, i, copies[id], bar[i].count)
+						if bar[i] == null:
+							break
+		for id in ids:
+			if copies[id] != state.builds[id].slots:
+				set_build(id, {"slots": copies[id]})
 		var were_making := making.store_for(name)
 		var has_changed: bool = carry.bar != person.bar or carry.pack != person.pack
 		if has_changed or were_making:

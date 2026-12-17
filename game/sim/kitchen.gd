@@ -99,7 +99,7 @@ func _finish(name: String, job: Dictionary) -> void:
 		return
 	pockets.keep()
 	var left: int = recipe.gives
-	for id in fridges(home.state, table):
+	for id in Storing.wanting_first(home.state, fridges(home.state, table), job.dish):
 		var slots: Array = home.state.builds[id].slots.duplicate(true)
 		left = Bag.put(slots, job.dish, left)
 		home.set_build(id, {"slots": slots})
