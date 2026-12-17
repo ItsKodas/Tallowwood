@@ -36,7 +36,27 @@ const HAIR_STANDS_OUT := 0.13
 const DARK_FACE := 0.5
 
 
+# Someone's colours, for drawing them. While a shared shape is being made, probe stands in for everyone's, so the shape can
+# tell which of its colours come from which. See PersonLook.
+static var probe := {}
+
+
+static func skin(look: Dictionary) -> Color:
+	return probe.skin if not probe.is_empty() else SKINS[look.skin]
+
+
+static func shirt(look: Dictionary) -> Color:
+	return probe.shirt if not probe.is_empty() else PEOPLE[look.color]
+
+
+static func pants(look: Dictionary) -> Color:
+	return probe.pants if not probe.is_empty() else PANTS[look.pants_color]
+
+
+# Their hair, made to stand out from their face.
 static func hair(look: Dictionary) -> Color:
+	if not probe.is_empty():
+		return probe.hair
 	var color: Color = HAIR[look.hair_color]
 	var skin: float = SKINS[look.skin].get_luminance()
 	var apart := color.get_luminance() - skin

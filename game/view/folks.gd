@@ -68,6 +68,9 @@ var shows_ring := true
 var _people := {}
 var _walks := {}
 var _looks := {}
+# Friends whose looks have shapes nobody's made yet: {player: look}. Their shapes are made one a frame, so a friend joining
+# never makes everyone's game stutter. Until then someone new isn't seen, and anyone changing keeps what they had on.
+var _dressing := {}
 var _blocked := Obstacles.new()
 var _until_hit := 0.0
 var _is_blocked_old := true
@@ -158,9 +161,16 @@ func blocked() -> Obstacles:
 func change(player: String) -> void:
 	var person: Dictionary = Session.state.people[player]
 	if not person.here:
+		_dressing.erase(player)
 		if _people.has(player):
 			_remove(player)
 		return
+	if player != Session.me and _looks.get(player) != person.look and not PersonLook.is_ready(person.look):
+		_dressing[player] = person.look
+		if not _people.has(player):
+			return
+	else:
+		_dressing.erase(player)
 	if not _people.has(player):
 		_people[player] = Person.new()
 		_walks[player] = SmoothWalk.new()
@@ -172,7 +182,7 @@ func change(player: String) -> void:
 			_has_got_up = false
 			if is_seated():
 				_take_seat()
-	if _looks.get(player) != person.look:
+	if _looks.get(player) != person.look and not _dressing.has(player):
 		_looks[player] = person.look
 		_people[player].wear(person.look)
 	var bed := _bed_of(person)
@@ -366,6 +376,7 @@ func look_towards(there: Vector2, seconds: float) -> void:
 
 
 func step(seconds: float) -> void:
+	_dress_one()
 	for player in _walks:
 		if player != Session.me and _walks[player].is_known():
 			var drawn: Dictionary = _walks[player].step(_now(), seconds)
@@ -640,6 +651,22 @@ func _walk(seconds: float) -> void:
 	spot = Walking.step(spot, direction, seconds, blocked(), Walking.STROLL if Input.is_action_pressed("walk") else Walking.SPEED)
 	if work == "":
 		facing = lerp_angle(facing, direction.angle(), 1.0 - exp(-TURN_SPEED * seconds))
+
+
+# One more shape for whoever's waiting for theirs, and them dressed once they're all made.
+func _dress_one() -> void:
+	if _dressing.is_empty():
+		return
+	var player: String = _dressing.keys()[0]
+	if not Session.state.get("people", {}).has(player):
+		_dressing.erase(player)
+		return
+	var look: Dictionary = _dressing[player]
+	if not PersonLook.is_ready(look):
+		PersonLook.make_one(look)
+	if PersonLook.is_ready(look):
+		_dressing.erase(player)
+		change(player)
 
 
 func _remove(player: String) -> void:

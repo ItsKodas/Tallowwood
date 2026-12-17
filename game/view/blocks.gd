@@ -305,8 +305,9 @@ func lump(middle: Vector3, size: Vector3, color: Color, sides := 7) -> Blocks:
 	return self
 
 
-# by makes it that much bigger each way.
-func mesh(material: Material = matte(), by := Vector3.ONE) -> ArrayMesh:
+# by makes it that much bigger each way. A person's shared shapes carry how much of each of their colours every corner takes,
+# in uv and uv2; see PersonLook.
+func mesh(material: Material = matte(), by := Vector3.ONE, uv := PackedVector2Array(), uv2 := PackedVector2Array()) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	if _points.is_empty():
 		return out
@@ -319,6 +320,9 @@ func mesh(material: Material = matte(), by := Vector3.ONE) -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = _points
 	arrays[Mesh.ARRAY_NORMAL] = _normals
 	arrays[Mesh.ARRAY_COLOR] = _colors
+	if not uv.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV] = uv
+		arrays[Mesh.ARRAY_TEX_UV2] = uv2
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	out.surface_set_material(0, material)
 	return out

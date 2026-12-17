@@ -174,6 +174,11 @@ func wear(look: Dictionary) -> void:
 		_legs[i].upper.mesh = parts.legs[i][0]
 		_legs[i].lower.mesh = parts.legs[i][1]
 		_boots[i].mesh = parts.legs[i][2]
+	var palette := PersonLook.palette(look)
+	for part: MeshInstance3D in [_torso, _head, _arms[0].upper, _arms[0].lower, _arms[1].upper, _arms[1].lower, _legs[0].upper, _legs[0].lower, _legs[1].upper, _legs[1].lower, _boots[0], _boots[1]]:
+		for colour: String in palette:
+			var paint: Color = palette[colour]
+			part.set_instance_shader_parameter(colour, Vector3(paint.r, paint.g, paint.b))
 
 
 # The map's y is z here. Facing is an angle on the map.

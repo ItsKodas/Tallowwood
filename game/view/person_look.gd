@@ -23,27 +23,173 @@ const SHIN := (Figure.KNEE - Figure.ANKLE) * SIZE
 
 
 # Every part hangs from its own joint. shoulders is how far out those are and how far up from the hips, neck is how far up that
-# is, and arms is how long the two halves of one are.
+# is, and arms is how long the two halves of one are. The parts are shapes shared by everyone built alike: each person brings
+# their own colours, from palette. Any shape not made yet is made now; see is_ready and make_one to spread that out.
 static func body(look: Dictionary) -> Dictionary:
 	var build: Dictionary = Figure.BUILDS[look.gender]
-	var arm := [look.gender, look.skin, look.top, look.color]
-	var leg := [look.gender, look.skin, look.pants, look.pants_color]
-	var face := Looks.CHOICES.keys().filter(func(field): return not field in ["top", "pants", "pants_color"]).map(func(field): return look[field])
 	var long: float = SIZE * (1.0 if look.gender == "male" else 0.93)
-	var out := {
-		"chest": _keep("chest", arm + leg, TRUNK, func(): return Figure.trunk(look)), "head": _keep("head", face, HEAD, func(): return Figure.face(look, Moods.PLAIN, "", true)),
-		"arms": [], "legs": [],
+	var shapes := parts(look).map(func(part): return shape(part))
+	return {
+		"chest": shapes[0], "head": shapes[1], "arms": shapes.slice(2, 4), "legs": [shapes.slice(4, 7), shapes.slice(7, 10)],
 		"shoulders": Vector2(build.arm.x * TRUNK.x, (build.arm.y - Figure.HIP) * SIZE), "neck": (build.neck + 0.03 - Figure.HIP) * SIZE,
 		"hips": Figure.LEGS_OUT[look.gender] * TRUNK.x, "long": Vector2(-Figure.ELBOW, Figure.ELBOW - Figure.HAND) * long}
+
+
+# Which of someone's choices change each part's shape. Their colours never do.
+const SHAPED_BY := {
+	"chest": ["gender", "top", "pants"], "head": ["gender", "hair", "beard", "hat"], "arm": ["gender", "top"], "leg": ["gender", "pants"],
+	"boot": ["gender"],
+}
+# What every shared shape's name in Blocks.kept starts with.
+const SHAPES := "person shape "
+# Kept while what's been warmed is still kept.
+const WARMING := "person shapes warming"
+const BLACK := Color(0.0, 0.0, 0.0)
+# Every shape made since the game started, so Main can tell when someone else has just made one.
+static var made := 0
+static var _every: Array = []
+static var _warmed := 0
+# How long the last shape took, so warm doesn't start one it hasn't time for.
+static var _last_took := 0
+# Microseconds a frame for warming behind the loading screen, and while playing.
+const WARM_LOADING := 6000
+const WARM_PLAYING := 2000
+static var _is_warm := false
+static var _made_seen := 0
+
+
+# Someone's parts in order: chest, head, the arm's two halves, then each leg's thigh, shin and boot. Each is {name, by,
+# make}: make builds it from this look, in its own colours or in PlainLook.probe's.
+static func parts(look: Dictionary) -> Array:
+	var out := [
+		_part("chest", look, TRUNK, func(): return Figure.trunk(look)),
+		_part("head", look, HEAD, func(): return Figure.face(look, Moods.PLAIN, "", true)),
+	]
 	for half in ["upper", "lower"]:
-		out.arms.append(_keep("arm " + half, arm, LIMBS, func(): return Figure.arm(look, half)))
+		out.append(_part("arm", look, LIMBS, func(): return Figure.arm(look, half), half))
 	for side in [-1.0, 1.0]:
-		out.legs.append(["thigh", "shin", "boot"].map(func(half): return _keep("%s %s" % [half, side], leg, LIMBS, func(): return Figure.leg(look, side, half))))
+		for half in ["thigh", "shin", "boot"]:
+			out.append(_part("boot" if half == "boot" else "leg", look, LIMBS, func(): return Figure.leg(look, side, half), "%s %s" % [half, side]))
 	return out
 
 
-static func _keep(part: String, from: Array, by: Vector3, make: Callable) -> Mesh:
-	return Blocks.keep("%s %s" % [part, from], func(): return make.call().mesh(Blocks.people(), by))
+static func _part(kind: String, look: Dictionary, by: Vector3, make: Callable, which := "") -> Dictionary:
+	var shaped := (SHAPED_BY[kind] as Array).map(func(field): return look[field])
+	return {"name": "%s%s %s %s" % [SHAPES, kind, which, shaped], "by": by, "make": make}
+
+
+# A part's shared shape, made if it isn't yet.
+static func shape(part: Dictionary) -> Mesh:
+	return Blocks.keep(part.name, _probed.bind(part))
+
+
+# Someone's colours, as the person shader wants them.
+static func palette(look: Dictionary) -> Dictionary:
+	return {"skin": PlainLook.skin(look), "shirt": PlainLook.shirt(look), "pants": PlainLook.pants(look), "hair": PlainLook.hair(look)}
+
+
+static func is_ready(look: Dictionary) -> bool:
+	return parts(look).all(func(part): return Blocks.kept.has(part.name))
+
+
+# The next shape this look needs, and only that one.
+static func make_one(look: Dictionary) -> void:
+	for part: Dictionary in parts(look):
+		if not Blocks.kept.has(part.name):
+			shape(part)
+			return
+
+
+# One of every shape anyone could need, by one look each.
+static func every_shape() -> Array:
+	if not _every.is_empty():
+		return _every
+	var seen := {}
+	var choices: Dictionary = Looks.CHOICES
+	var plain := {}
+	for field: String in choices:
+		plain[field] = choices[field][0]
+	for gender: String in choices.gender:
+		for top: String in choices.top:
+			for pants: String in choices.pants:
+				for hair: String in choices.hair:
+					for beard: String in choices.beard:
+						for hat: String in choices.hat:
+							var look := plain.merged({"gender": gender, "top": top, "pants": pants, "hair": hair, "beard": beard, "hat": hat}, true)
+							for part: Dictionary in parts(look):
+								if not seen.has(part.name):
+									seen[part.name] = true
+									_every.append(part)
+	return _every
+
+
+# Makes shapes nobody's needed yet, for about budget_usec, so nobody has to wait for theirs. It won't start one it hasn't time
+# for, but always makes at least one. True once every shape is made.
+static func warm(budget_usec: int) -> bool:
+	_start_again_if_forgotten()
+	var every := every_shape()
+	var began := Time.get_ticks_usec()
+	var is_first := true
+	while _warmed < every.size():
+		var part: Dictionary = every[_warmed]
+		if Blocks.kept.has(part.name):
+			_warmed += 1
+			continue
+		var spent := Time.get_ticks_usec() - began
+		if not is_first and spent + _last_took > budget_usec:
+			return false
+		is_first = false
+		shape(part)
+		_warmed += 1
+	return true
+
+
+# Once a frame, from Main. Playing, it waits a frame after anyone else had to make a shape, so a frame never makes two.
+static func keep_warm(is_loading: bool) -> void:
+	_start_again_if_forgotten()
+	if _is_warm:
+		return
+	if is_loading or made == _made_seen:
+		_is_warm = warm(WARM_LOADING if is_loading else WARM_PLAYING)
+	_made_seen = made
+
+
+# Leaving a game forgets every shape (see Main), so warming starts again from the first.
+static func _start_again_if_forgotten() -> void:
+	if not Blocks.kept.has(WARMING):
+		Blocks.kept[WARMING] = RefCounted.new()
+		_warmed = 0
+		_is_warm = false
+
+
+# Builds the part three times in made-up colours: once with them all black, which leaves only the colours of its own, then in
+# pure red, green and blue for skin, shirt and pants, and once with white hair. Each corner's colour is then its own colour
+# plus a share of each of the person's, which the person shader adds up. The shares are read before the mesh is made, which
+# would round them to 8 bits.
+static func _probed(part: Dictionary) -> Mesh:
+	var began := Time.get_ticks_usec()
+	PlainLook.probe = {"skin": BLACK, "shirt": BLACK, "pants": BLACK, "hair": BLACK}
+	var own: Blocks = part.make.call()
+	PlainLook.probe = {"skin": Color(1.0, 0.0, 0.0), "shirt": Color(0.0, 1.0, 0.0), "pants": Color(0.0, 0.0, 1.0), "hair": BLACK}
+	var clothes: Blocks = part.make.call()
+	PlainLook.probe = {"skin": BLACK, "shirt": BLACK, "pants": BLACK, "hair": Color(1.0, 1.0, 1.0)}
+	var hair: Blocks = part.make.call()
+	PlainLook.probe = {}
+	assert(own._colors.size() == clothes._colors.size() and own._colors.size() == hair._colors.size(), "a part's shape changed with its colours")
+	var shares := PackedVector2Array()
+	var more := PackedVector2Array()
+	shares.resize(own._colors.size())
+	more.resize(own._colors.size())
+	for i in own._colors.size():
+		var base := own._colors[i]
+		var worn := clothes._colors[i]
+		var haired := hair._colors[i]
+		shares[i] = Vector2(worn.r - base.r, worn.g - base.g)
+		more[i] = Vector2(worn.b - base.b, (haired.r + haired.g + haired.b - base.r - base.g - base.b) / 3.0)
+	var out := own.mesh(Blocks.people(), part.by, shares, more)
+	made += 1
+	_last_took = Time.get_ticks_usec() - began
+	return out
 
 
 static func tool(what: String) -> Mesh:

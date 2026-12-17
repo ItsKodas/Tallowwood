@@ -265,6 +265,9 @@ func _process(delta: float) -> void:
 		screen.rests = false
 		screen.visible = true
 	_cursors.show_one(hands.cursor if is_in and _hands_free() and get_viewport().gui_get_hovered_control() in [null, map] else Cursors.ARROW)
+	# Shapes for people nobody's needed yet, a little at a time, so nobody waits for theirs. Most are made behind the loading
+	# screen.
+	PersonLook.keep_warm(loading.visible)
 	if not is_in or _needs_me():
 		map.close()
 	_tip_camera(delta if is_in else INF)
