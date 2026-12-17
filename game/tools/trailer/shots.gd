@@ -7,7 +7,7 @@ extends RefCounted
 const Cut := preload("res://tools/trailer/cut.gd")
 
 # camera: turn is the view's eighth-turns (0 to 7), zoom the step of PixelScreen.zooms(), drift the tiles the view moves over
-# the shot.
+# the shot, across and down the screen as the shot starts (x to the right, y down).
 const SHOTS: Array[Dictionary] = [
 	{"scene": "mountains", "bars": 2.0, "text": "", "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0, -3)}},
 	{"scene": "arrive", "bars": 2.0, "text": "Grab your mates", "camera": {"turn": 1, "zoom": 3, "drift": Vector2(2, 0)}},

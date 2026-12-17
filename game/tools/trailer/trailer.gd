@@ -1,0 +1,196 @@
+extends Node
+
+# The trailer: plays the shots of shots.gd in order, each from its scene in scenes/, with its camera move and its line of
+# text, over the song as cut.gd cuts it. Everything goes by the frames' own time (_process's delta), never the clock on the
+# wall, so movie mode records it in step with the music however slowly each frame is drawn.
+#
+# Options, after "--":
+#   --from <scene>   start at that shot, with the music where it is then
+#   --only <scene>   just that shot
+#   --cut-only       the music over black, for listening to the cut
+# It quits when the trailer ends.
+
+const Cut := preload("res://tools/trailer/cut.gd")
+const Shots := preload("res://tools/trailer/shots.gd")
+const Stage := preload("res://tools/trailer/stage.gd")
+const Scene := preload("res://tools/trailer/scene.gd")
+const Words := preload("res://tools/trailer/words.gd")
+
+const SCENES := "res://tools/trailer/scenes/%s.gd"
+# Where the trailer is filmed: the land the game grows for this number.
+const LAND := 7
+# Each player plays one piece of the song. The first is before this point in the song, the second after.
+const BETWEEN_PIECES := (Cut.FIRST_END + Cut.SECOND_FROM) / 2.0
+
+# Read from the command line in _ready unless set before then: {from, only, cut_only}, and silent for tests (no song).
+var options := {}
+# The trailer's time, in seconds from its start.
+var clock := 0.0
+
+var stage := Stage.new()
+var words := Words.new()
+var _end := 0.0
+var _shot := -1
+var _scene: RefCounted = null
+# Where the camera started this shot, and how far it drifts over it, on the land.
+var _from := Vector2.ZERO
+var _drift := Vector2.ZERO
+var _players: Array[AudioStreamPlayer] = []
+# How far into the song each piece is ahead of the trailer's clock: the first piece's and the second's.
+var _ahead := [0.0, 0.0]
+var _is_done := false
+
+
+static func read_options(args: PackedStringArray) -> Dictionary:
+	var out := {}
+	for i in args.size():
+		match args[i]:
+			"--from", "--only":
+				if i + 1 < args.size():
+					out[args[i].trim_prefix("--")] = args[i + 1]
+			"--cut-only":
+				out.cut_only = true
+	return out
+
+
+func _ready() -> void:
+	# Before Main, which is in here, so the camera and the scenes have moved before the frame is drawn.
+	process_priority = -10
+	if options.is_empty():
+		options = read_options(OS.get_cmdline_user_args())
+	var first := 0
+	var last := Shots.SHOTS.size() - 1
+	for option in ["from", "only"]:
+		if options.has(option):
+			first = _shot_named(options[option])
+			if first < 0:
+				_fail("There's no shot called %s in shots.gd." % options[option])
+				return
+	if options.has("only"):
+		last = first
+	clock = _start_of(first)
+	_end = Shots.length() if last == Shots.SHOTS.size() - 1 else _start_of(last + 1)
+	words.visible = not options.get("cut_only", false)
+	add_child(words)
+	stage.words = words
+	if options.get("cut_only", false):
+		var black := CanvasLayer.new()
+		var dark := ColorRect.new()
+		dark.color = Color.BLACK
+		dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		black.add_child(dark)
+		add_child(black)
+	if not options.get("silent", false):
+		_load_song()
+
+
+func _process(delta: float) -> void:
+	advance(delta)
+
+
+# Shows the trailer at the clock's time, then moves the clock on by the frame's time.
+func advance(seconds: float) -> void:
+	if _is_done:
+		return
+	if clock >= _end - 0.0001:
+		_finish()
+		return
+	var at := Shots.shot_at(clock)
+	if not options.get("cut_only", false):
+		if at.index != _shot:
+			_start_shot(at.index)
+		_film(at.index, at.into)
+	_sound()
+	clock += seconds
+	words.step(seconds)
+
+
+func _start_shot(index: int) -> void:
+	_shot = index
+	var shot: Dictionary = Shots.SHOTS[index]
+	var camera: Dictionary = shot.camera
+	# A fresh game starts at the turn kept in the trailer's settings, so the cut is straight to it, with no glide.
+	ViewSettings.save_turn(camera.turn, Stage.SETTINGS)
+	stage.open(self, LAND)
+	stage.quiet_music()
+	stage.look(Plot.START, camera.turn, camera.zoom)
+	var path := SCENES % shot.scene
+	_scene = load(path).new() if ResourceLoader.exists(path) else Scene.new()
+	if not ResourceLoader.exists(path):
+		push_warning("The trailer has no scene for %s yet (%s)." % [shot.scene, path])
+	_scene.setup(stage)
+	_from = stage.main.folks.spot
+	# Across and down the screen, as the view starts.
+	_drift = Iso.map_direction(camera.drift)
+	words.show_line(shot.text, Cut.seconds(shot.bars))
+
+
+func _film(index: int, into: float) -> void:
+	var length := Cut.seconds(Shots.SHOTS[index].bars)
+	if Session.is_in():
+		stage.look(_from + _drift * clampf(into / length, 0.0, 1.0), stage.turn, stage.zoom)
+	_scene.step(stage, into, length)
+
+
+# Both players play from the trailer's first frame to its last, each where its piece of the song is, and are only heard
+# while their piece is. A player started partway through comes in a little late (about 18 ms in movie mode), out of step
+# with the other. A piece moves with the clock and never jumps, so neither player ever seeks.
+func _sound() -> void:
+	if _players.is_empty():
+		return
+	var loud := [0.0, 0.0]
+	for piece in Cut.pieces_at(clock, Shots.length()):
+		loud[0 if piece.position < BETWEEN_PIECES else 1] = piece.volume
+	for i in _players.size():
+		var player := _players[i]
+		var at: float = clock + _ahead[i]
+		player.volume_db = maxf(linear_to_db(loud[i]), Volume.SILENT_DB)
+		if not player.playing:
+			player.play(at)
+
+
+func _load_song() -> void:
+	var path := Cut.song()
+	if not FileAccess.file_exists(path):
+		_fail("The trailer's song isn't there: %s. It's the original WAV of Storms Rolling In, kept outside game/ in the project's music/originals folder." % path)
+		return
+	var song := AudioStreamWAV.load_from_file(path)
+	if song == null or song.get_length() < Cut.SONG_LENGTH:
+		_fail("The trailer's song at %s should be at least %s seconds long, and is %s." % [path, Cut.SONG_LENGTH, song.get_length() if song != null else 0.0])
+		return
+	var both: Array = Cut.pieces_at(Cut.join(), Shots.length())
+	for i in 2:
+		_ahead[i] = both[i].position - Cut.join()
+		var player := AudioStreamPlayer.new()
+		player.stream = song
+		add_child(player)
+		_players.append(player)
+
+
+func _finish() -> void:
+	_is_done = true
+	for player in _players:
+		player.stop()
+	stage.close()
+	get_tree().quit()
+
+
+func _fail(why: String) -> void:
+	push_error(why)
+	printerr(why)
+	_is_done = true
+	get_tree().quit(1)
+
+
+static func _shot_named(scene: String) -> int:
+	for i in Shots.SHOTS.size():
+		if Shots.SHOTS[i].scene == scene:
+			return i
+	return -1
+
+
+static func _start_of(index: int) -> float:
+	var at := 0.0
+	for i in index:
+		at += Cut.seconds(Shots.SHOTS[i].bars)
+	return at

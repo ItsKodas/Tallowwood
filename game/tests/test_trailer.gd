@@ -1,9 +1,17 @@
 extends RefCounted
 
-# The trailer's song cut and shot list (tools/trailer). The scene scripts come in later tasks.
+# The trailer's song cut, shot list, stage, words and runner (tools/trailer). The scene scripts come in later tasks.
 
 const Cut := preload("res://tools/trailer/cut.gd")
 const Shots := preload("res://tools/trailer/shots.gd")
+const Stage := preload("res://tools/trailer/stage.gd")
+const Words := preload("res://tools/trailer/words.gd")
+const Runner := preload("res://tools/trailer/trailer.gd")
+
+# The land the stage tests host on.
+const LAND := 7
+# The owner's own settings, which a trailer run must never write.
+const OWNERS := ["user://view.cfg", "user://music.json", "user://sounds.json", "user://radio.json", "user://night.json", "user://ui_size.cfg"]
 
 const LINES := ["Grab your mates", "Clear the bush. Plant. Build.", "Open a roadside stall", "Lose track of the days",
 		"Feed the dusk rush", "Wait out the storm together"]
@@ -103,3 +111,149 @@ func test_shot_at(t):
 	var second: Dictionary = Shots.shot_at(Cut.seconds(Shots.SHOTS[0].bars) + 0.5)
 	t.eq(second.index, 1)
 	t.ok(absf(second.into - 0.5) < 0.001, "into the shot")
+
+
+func _tree() -> SceneTree:
+	return Engine.get_main_loop()
+
+
+func _frames(many: int) -> void:
+	for i in many:
+		await _tree().process_frame
+
+
+# When each of the owner's files was last written, or -1 if it isn't there.
+func _owners_times() -> Dictionary:
+	var out := {}
+	for path in OWNERS:
+		out[path] = FileAccess.get_modified_time(path) if FileAccess.file_exists(path) else -1
+	return out
+
+
+# A stage open on the land. Main only gets ready in a tree that's running, which it isn't until the first frame.
+func _stage() -> RefCounted:
+	await _frames(1)
+	var stage = Stage.new()
+	stage.open(_tree().root, LAND)
+	return stage
+
+
+func _owners_saves() -> Array:
+	return Array(DirAccess.get_files_at("user://")).filter(func(name): return name.begins_with(Session.SAVE_START))
+
+
+func test_stage_keeps_off_the_owners_files(t):
+	var times := _owners_times()
+	var saves := _owners_saves()
+	var stage = await _stage()
+	t.eq(Session.folder, Stage.SAVES, "saves go to the trailer's folder")
+	t.eq(stage.main.settings_path, Stage.SETTINGS, "settings go to the trailer's file")
+	await _frames(2)
+	# Turning the camera is what writes the view settings.
+	stage.look(Plot.START, 3, 2)
+	for i in 120:
+		if not stage.main._is_turning:
+			break
+		await _frames(1)
+	t.eq(Iso.turn, 3, "turned")
+	stage.close()
+	t.eq(Session.folder, "user://", "the folder is put back")
+	t.eq(_owners_times(), times, "the owner's settings are untouched")
+	t.eq(_owners_saves(), saves, "no save among the owner's")
+
+
+func test_four_mates(t):
+	var stage = await _stage()
+	var people: Dictionary = Session.state.people
+	t.eq(people.size(), Stage.MATES.size() + 1, "the host and the mates")
+	for name in Stage.MATES:
+		t.ok(people.has(name), name)
+	t.ok(people.has(Session.me), "the host")
+	var women := people.values().filter(func(person): return person.look.gender == "female")
+	t.eq(women.size(), 2, "two women")
+	var colors := {}
+	for person in people.values():
+		colors[person.look.color] = true
+	t.eq(colors.size(), people.size(), "every colour different")
+	await _frames(3)
+	for name in Stage.MATES:
+		t.ok(stage.main.folks.person_of(name) != null and stage.main.folks.person_of(name).visible, "%s is drawn" % name)
+	stage.close()
+
+
+func test_nothing_but_the_picture(t):
+	var stage = await _stage()
+	# The game shows its UI again each frame, so it has to stay hidden after some.
+	await _frames(3)
+	var main: Main = stage.main
+	var parts := {"hotbar": main.hud, "tray": main.tray, "job sheet": main.job_sheet, "guide": main._guide, "music note": main._music_button, "names": main._overlay}
+	for part in parts:
+		t.ok(not parts[part].visible, "no %s" % part)
+	t.ok(not main.folks.person_of(Session.me).visible, "the host, who is the camera, isn't seen")
+	t.ok(not main.around.awaits_start(), "the day has started")
+	t.eq(main.around.showing, "", "no morning card")
+	# A window with no screen has no cursor to hide, and always says it's visible.
+	if DisplayServer.get_name() != "headless":
+		t.eq(Input.mouse_mode, Input.MOUSE_MODE_HIDDEN, "no cursor")
+	stage.close()
+
+
+func test_game_music_stays_quiet(t):
+	var stage = await _stage()
+	stage.quiet_music()
+	stage.weather("storm")
+	t.eq(Weather.now(Session.state, Session.state.hour).what, "storm", "a storm")
+	# The clock's change is what makes the music follow the sky.
+	Session.world.change({"do": "clock", "hour": Session.state.hour})
+	for i in 10:
+		Session.step(0.2)
+		await _frames(1)
+	t.eq(stage.music.sounding(), [] as Array[String], "the game's music is silent")
+	stage.close()
+
+
+func test_timing_follows_frames(t):
+	var runner = Runner.new()
+	runner.options = {"cut_only": true, "silent": true}
+	_tree().root.add_child(runner)
+	runner.set_process(false)
+	for i in 60:
+		runner._process(1.0 / 60.0)
+		# However long a frame really takes.
+		if i % 10 == 0:
+			OS.delay_msec(30)
+	t.ok(absf(runner.clock - 1.0) < 0.001, "the clock reads %s" % runner.clock)
+	runner.free()
+
+
+func test_options(t):
+	t.eq(Runner.read_options(PackedStringArray()), {})
+	t.eq(Runner.read_options(PackedStringArray(["--from", "stall"])), {"from": "stall"})
+	t.eq(Runner.read_options(PackedStringArray(["--only", "mountains"])), {"only": "mountains"})
+	t.eq(Runner.read_options(PackedStringArray(["--cut-only"])), {"cut_only": true})
+	var runner = Runner.new()
+	runner.options = {"from": "stall", "cut_only": true, "silent": true}
+	_tree().root.add_child(runner)
+	runner.set_process(false)
+	var stall := 0.0
+	for shot in Shots.SHOTS:
+		if shot.scene == "stall":
+			break
+		stall += Cut.seconds(shot.bars)
+	t.ok(absf(runner.clock - stall) < 0.001, "starts at the stall")
+	runner.free()
+
+
+func test_words(t):
+	var words = Words.new()
+	_tree().root.add_child(words)
+	words.show_line("Grab your mates", 5.2)
+	t.eq(words.line.text, "Grab your mates", "the line")
+	t.ok(words.line is PixelLabel, "in the game's pixel letters, which are Brush.font()")
+	t.eq(words.font(), Brush.font(), "Brush.font()")
+	t.eq(words.alpha(), 0.0, "faded out at the start")
+	words.step(2.6)
+	t.eq(words.alpha(), 1.0, "shown in the middle")
+	words.step(2.6)
+	t.ok(words.alpha() < 0.001, "faded out at the end")
+	words.free()
