@@ -8,16 +8,33 @@ extends ChunkyPanel
 const LABEL := 92.0
 const LABEL_CELLS := 28.0
 const BODY := "Body"
+const FACE_PAGE := "Face"
 const CLOTHES := "Clothes"
+# Which page each choice is on. Male and Female, and the name, are above the pages.
+const PAGE_OF := {
+	"skin": BODY, "build": BODY, "height": BODY, "hair": BODY, "hair_color": BODY,
+	"eyes": FACE_PAGE, "nose": FACE_PAGE, "mouth": FACE_PAGE, "beard": FACE_PAGE,
+	"glasses": FACE_PAGE, "hat": CLOTHES, "top": CLOTHES, "color": CLOTHES, "pants": CLOTHES, "pants_color": CLOTHES,
+}
+# Picture rows longer than this go onto two lines.
+const PER_LINE := 6
 # What each choice is called under the mouse. Skins speak for themselves.
 const NAMES := {
 	"gender": {"male": "Male", "female": "Female"},
-	"hair": {"none": "No hair", "buzz": "Buzz cut", "short": "Short", "curly": "Curly", "ponytail": "Ponytail", "long": "Long", "bun": "Bun"},
+	"build": {"regular": "Medium build", "larger": "Larger build"},
+	"height": {"short": "Short", "middle": "Medium height", "tall": "Tall"},
+	"hair": {"none": "No hair", "buzz": "Buzz cut", "short": "Short", "curly": "Curly", "short_curly": "Short curly", "ponytail": "Ponytail",
+		"long": "Long", "bun": "Bun", "thinning": "Thinning"},
 	"hair_color": {"black": "Black hair", "dark_brown": "Dark brown hair", "brown": "Brown hair", "red": "Red hair", "blonde": "Blonde hair",
-		"grey": "Grey hair", "pink": "Pink hair"},
+		"grey": "Grey hair", "white": "White hair", "pink": "Pink hair"},
+	"eyes": {"plain": "Almond eyes", "round": "Round eyes", "hooded": "Hooded eyes"},
+	"nose": {"plain": "Straight nose", "broad": "Broad nose", "long": "Long nose"},
+	"mouth": {"plain": "Medium lips", "full": "Full lips", "thin": "Thin lips"},
 	"beard": {"none": "No beard", "stubble": "Stubble", "mustache": "Moustache", "full": "Full beard"},
-	"hat": {"none": "No hat", "cap": "Cap", "beanie": "Beanie", "bucket": "Bucket hat", "straw": "Straw hat"},
-	"top": {"work": "Work shirt", "tee": "T-shirt", "singlet": "Singlet", "flannel": "Flannel", "hivis": "Hi-vis", "hoodie": "Hoodie"},
+	"hat": {"none": "No hat", "cap": "Cap", "beanie": "Beanie", "bucket": "Bucket hat", "straw": "Straw hat", "widebrim": "Wide-brim hat"},
+	"glasses": {"none": "No glasses", "plain": "Glasses", "sunnies": "Sunnies"},
+	"top": {"work": "Work shirt", "longsleeve": "Long-sleeve work shirt", "button": "Button shirt", "polo": "Polo", "tee": "T-shirt",
+		"singlet": "Singlet", "flannel": "Flannel", "cardigan": "Cardigan", "hoodie": "Hoodie", "hivis": "Hi-vis", "hivis_polo": "Hi-vis polo"},
 	"color": {"red": "Red", "orange": "Orange", "yellow": "Yellow", "green": "Green", "blue": "Blue", "purple": "Purple", "pink": "Pink", "white": "White"},
 	"pants": {"jeans": "Jeans", "shorts": "Shorts", "cargo": "Cargo pants", "track": "Trackies", "overalls": "Overalls"},
 	"pants_color": {"navy": "Navy pants", "blue": "Blue pants", "khaki": "Khaki pants", "olive": "Olive pants", "brown": "Brown pants", "charcoal": "Charcoal pants"},
@@ -55,6 +72,75 @@ const FACE := """
 ...WWW...
 .WWWWWWW.
 WWWWWWWWW"""
+# The Body tab: someone with their arms out.
+const ARMS_OUT := """
+...WWW...
+W..WWW..W
+.W..W..W.
+..WWWWW..
+...WWW...
+...WWW...
+...W.W...
+...W.W...
+..WW.WW.."""
+# A medium build and a larger one, then three heights, standing on the same ground.
+const BUILT := {
+	"regular": """
+..WWW..
+..WWW..
+.WWWWW.
+W.WWW.W
+W.WWW.W
+..WWW..
+..W.W..
+..W.W..
+..W.W..""",
+	"larger": """
+...WWW...
+...WWW...
+.WWWWWWW.
+WW.WWW.WW
+WW.WWW.WW
+..WWWWW..
+..WW.WW..
+..WW.WW..
+..WW.WW..""",
+}
+const TALL := {
+	"short": """
+.......
+.......
+..WWW..
+..WWW..
+.WWWWW.
+W.WWW.W
+W.WWW.W
+..WWW..
+..W.W..
+..W.W..""",
+	"middle": """
+.......
+..WWW..
+..WWW..
+.WWWWW.
+W.WWW.W
+W.WWW.W
+..WWW..
+..W.W..
+..W.W..
+..W.W..""",
+	"tall": """
+..WWW..
+..WWW..
+.WWWWW.
+W.WWW.W
+W.WWW.W
+..WWW..
+..WWW..
+..W.W..
+..W.W..
+..W.W..""",
+}
 const DICE := """
 WWWWWWWWW
 W.......W
@@ -89,14 +175,24 @@ func _init(figure: Figure, name_field: LineEdit, starts_as: Dictionary, is_new: 
 	_figure = figure
 	_has_picked_hair = not is_new
 	_has_picked_beard = not is_new
-	look = starts_as.duplicate()
+	# Anyone from before the newer choices starts on the first of each.
+	look = Looks.clean(starts_as)
 	look.erase("name")
+	var face := {"hat": "none"}
 	_pages = {
 		BODY: Chunky.stack([
 			_row("Skin", _pick("skin", func(skin): return _swatch(PlainLook.SKINS[skin]))),
+			_row("Build", _pick("build", func(build): return drawn(BUILT[build]))),
+			_row("Height", _pick("height", func(tall): return drawn(TALL[tall]))),
 			_row("Hair", _pick_shots("hair", "head", {"hat": "none"})),
 			_row("", _pick("hair_color", func(color): return _swatch(PlainLook.HAIR[color]))),
-			_row("Beard", _pick_shots("beard", "head", {"hat": "none"})),
+		], 8),
+		FACE_PAGE: Chunky.stack([
+			_row("Eyes", _pick_shots("eyes", "face", face.merged({"glasses": "none"}))),
+			_row("Nose", _pick_shots("nose", "face", face)),
+			_row("Mouth", _pick_shots("mouth", "face", face)),
+			_row("Beard", _pick_shots("beard", "face", face)),
+			_row("Glasses", _pick_shots("glasses", "face", face)),
 		], 8),
 		CLOTHES: Chunky.stack([
 			_row("Hat", _pick_shots("hat", "head", {})),
@@ -111,14 +207,16 @@ func _init(figure: Figure, name_field: LineEdit, starts_as: Dictionary, is_new: 
 		_holder.add_child(page)
 	var tabs := ButtonGroup.new()
 	for page in _pages:
-		_tabs[page] = PickButton.new(drawn(FACE) if page == BODY else Faces.shirt("white"), "", tabs, page)
+		var icon: Texture2D = {BODY: drawn(ARMS_OUT), FACE_PAGE: drawn(FACE)}.get(page, Faces.shirt("white"))
+		_tabs[page] = PickButton.new(icon, "", tabs, page)
 		_tabs[page].pressed.connect(show_page.bind(page))
-	var dice := ChunkyButton.new([{"picture": drawn(DICE)}, words("Surprise me")], surprise)
+	# Only the dice, with its words under the mouse, so three pages' tabs fit beside it.
+	var dice := ChunkyButton.new([{"picture": drawn(DICE)}], surprise)
+	dice.tooltip_text = "Surprise me"
 	var name_box := Chunky.field(name_field, 0.0, Brush.AS_ICONS)
 	name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	super([Chunky.stack([
-		_row("Name", name_box),
-		_row("", _pick("gender", func(gender): return drawn(MALE if gender == "male" else FEMALE), true)),
+		_row("Name", Chunky.row([name_box, _pick("gender", func(gender): return drawn(MALE if gender == "male" else FEMALE), true)], 10)),
 		_row("", Chunky.row(_tabs.values() + [dice], 5)),
 		_holder,
 		ends,
@@ -218,14 +316,20 @@ func _pick(field: String, shows: Callable, has_words := false) -> Control:
 		var button := PickButton.new(shows.call(choice), "" if has_words else called, group, called if has_words else "")
 		button.pressed.connect(_choose.bind(field, choice))
 		_buttons[field][choice] = button
-	return Chunky.row(_buttons[field].values(), 5)
+	var buttons: Array = _buttons[field].values()
+	if buttons.size() <= PER_LINE or field in ["skin", "hair_color", "color", "pants_color"]:
+		return Chunky.row(buttons, 5)
+	var lines := []
+	for from in range(0, buttons.size(), PER_LINE):
+		lines.append(Chunky.row(buttons.slice(from, from + PER_LINE), 5))
+	return Chunky.stack(lines, 5)
 
 
 # Each one is me with that on.
 func _pick_shots(field: String, part: String, always: Dictionary) -> Control:
 	return _pick(field, func(choice):
 		var shot := LookShot.new(part)
-		_shots.append({"picture": shot, "part": part, "page": BODY if field in ["hair", "beard"] else CLOTHES, "always": always.merged({field: choice}, true), "shown": {}})
+		_shots.append({"picture": shot, "part": part, "page": PAGE_OF[field], "always": always.merged({field: choice}, true), "shown": {}})
 		add_child(shot)
 		return shot.get_texture())
 

@@ -7,9 +7,9 @@ extends SubViewport
 # and which choices change it.
 const VIEWS := {
 	"head": {"middle": {"male": 1.68, "female": 1.6}, "high": 0.56, "turn": 0.55, "cells": Vector2i(19, 18),
-		"needs": ["skin", "hair", "hair_color", "beard", "hat", "color"]},
+		"needs": ["skin", "hair", "hair_color", "beard", "hat", "color", "eyes", "nose", "mouth", "glasses"]},
 	"face": {"middle": {"male": 1.675, "female": 1.595}, "high": 0.47, "turn": 0.4, "cells": Vector2i(23, 20),
-		"needs": ["skin", "hair", "hair_color", "beard", "hat", "color"]},
+		"needs": ["skin", "hair", "hair_color", "beard", "hat", "color", "eyes", "nose", "mouth", "glasses"]},
 	"top": {"middle": {"male": 1.17, "female": 1.1}, "high": 0.82, "turn": 0.3, "cells": Vector2i(19, 19),
 		"needs": ["skin", "top", "color", "pants", "pants_color"]},
 	"pants": {"middle": {"male": 0.71, "female": 0.67}, "high": 1.42, "turn": 0.62, "cells": Vector2i(14, 23),
