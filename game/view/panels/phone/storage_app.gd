@@ -38,7 +38,8 @@ var title := Chunky.label("", Brush.WORDS)
 # What's in what's picked, a stack for each item with them all added up.
 var stacks: SlotRow = null
 # How many of what's picked can't take the chip I'm pointing at or last clicked. It's above Copy and Paste, out of the
-# scroll, so it's always seen.
+# scroll, so it's always seen. Its line is always there, see-through when there's nothing to say, so the scroll never
+# changes height and the bottom of it is never covered.
 var note := Chunky.paragraph(" ", INNER, WORDS, News.COLORS[News.WARNING])
 var copy_button := ChunkyButton.new([{"words": COPY}], _copy)
 var paste_button := ChunkyButton.new([{"words": PASTE}], _paste)
@@ -90,7 +91,7 @@ func _init() -> void:
 	# As tall as the panel, whatever's in it: the wheel moves the rest.
 	scroll.at_most = 0.0
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	note.visible = false
+	note.self_modulate.a = 0.0
 	panel = ChunkyPanel.new([scroll, note, Chunky.row([copy_button, paste_button], 6)], PAD, 8)
 	panel.line = PhonePanel.EDGE
 	panel.custom_minimum_size.x = WIDE
@@ -220,7 +221,11 @@ func is_adding() -> bool:
 # Every line of words showing in the panel.
 func words_shown() -> Array:
 	return panel.find_children("*", "PixelLabel", true, false).filter(func(label: PixelLabel) -> bool:
-		return label.is_visible_in_tree()).map(func(label: PixelLabel) -> String: return label.text)
+		return label.is_visible_in_tree() and label.self_modulate.a > 0.0).map(func(label: PixelLabel) -> String: return label.text)
+
+
+func note_shows() -> bool:
+	return note.is_visible_in_tree() and note.self_modulate.a > 0.0
 
 
 # The picked that have a setup to change. One taken down since the last refresh is left out.
@@ -385,7 +390,7 @@ func _say() -> void:
 	var words := CANT_TAKE % [many, tag] if many > 0 else " "
 	if note.text != words:
 		note.text = words
-	note.visible = many > 0
+	note.self_modulate.a = 1.0 if many > 0 else 0.0
 
 
 # A chip on, or off if it's on for all of them. Anything opens them all up.
