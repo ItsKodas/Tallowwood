@@ -426,6 +426,9 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 
 
 func change(what: Dictionary) -> void:
+	# Long grass and flowers under what goes down are flattened first, so everyone hears of it.
+	for cell in _trampled_by(what):
+		change({"do": "wild", "cell": cell, "what": ""})
 	# Something taken from a shelf or a ticket handed out leaves what's in the way as it was, and what's been worked
 	# out about it.
 	var moves: bool = what.do in ["wild", "piece"] or (
@@ -435,6 +438,16 @@ func change(what: Dictionary) -> void:
 		_in_the_way = null
 	# Copied, so nothing that happens later alters what's waiting to be sent.
 	_changes.append(what.duplicate(true))
+
+
+# The cells of long grass and flowers a change puts something down on.
+func _trampled_by(what: Dictionary) -> Array:
+	var cells := []
+	if what.do == "build" and what.build is Dictionary and not Tops.rides(what.build):
+		cells = Plot.cells_of(what.build)
+	elif what.do == "piece" and what.piece != null and Edges.is_cell(what.at):
+		cells = [Edges.cell_of(what.at)]
+	return cells.filter(func(cell): return state.wild.get(cell, "") in Things.TRAMPLED)
 
 
 # What nobody can walk through now.
@@ -869,7 +882,7 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	# Plain loops from here on: this is checked for every tile of a drag.
 	var wild: Dictionary = in_state.wild
 	for one in cells:
-		if wild.has(one):
+		if wild.has(one) and not wild[one] in Things.TRAMPLED:
 			return CLEAR_IT
 	# Bare soil can be built over, but nothing's put down on it, or planting would be a mess.
 	for one in cells:

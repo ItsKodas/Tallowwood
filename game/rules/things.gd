@@ -120,6 +120,9 @@ const WILD := {
 		"at": [Vector2(-0.04, -0.02), Vector2(-0.04, -0.02), Vector2(-0.04, -0.02)]}},
 }
 
+# Wild plants low and soft enough to build on: they're flattened under what goes down, and nothing's given for them.
+const TRAMPLED := ["grass", "weeds", "flowers"]
+
 # Who can use something from a side of it. Anyone includes customers, and us is whoever works here.
 const ANYONE := "anyone"
 const US := "us"

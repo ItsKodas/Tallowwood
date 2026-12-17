@@ -44,6 +44,9 @@ var _closer := {}
 # 1 as a swing starts, down to 0 as it ends, or 0 when not swinging.
 var _swing := 0.0
 var _has_hit := false
+# Since the last blow landed. The host throws away one that comes sooner than a swing after the last, so the next swing
+# waits for the hammer to be ready.
+var _since_blow := 1000.0
 # Waiting this long for a one-blow job's answer.
 var _awaiting := 0.0
 # The last heading I asked for, so it's never sent twice. null before the first.
@@ -98,6 +101,7 @@ func _step_jobs(seconds: float, in_build: bool) -> void:
 		top_line = ""
 		return
 	idle += seconds
+	_since_blow += seconds
 	var has_jobs := not jobs.list.is_empty()
 	if idle >= IDLE_STOP:
 		_stop()
@@ -341,23 +345,26 @@ func _work(state: Dictionary, job: Dictionary, seconds: float) -> void:
 			_ask(state, job)
 			_awaiting = ANSWER_SECONDS
 		return
+	var person: Dictionary = state.people[_session.me]
+	var pace := Homestead.swing_seconds(person, state.hour)
 	if _swing <= 0.0:
-		if _awaiting > 0.0 or Jobs.is_done(state, job):
+		# Landing at LANDS through the swing, a full swing after the last blow.
+		if _awaiting > 0.0 or Jobs.is_done(state, job) or _since_blow < pace * (1.0 - Moves.LANDS):
 			_body.work = ""
 			return
 		_swing = 1.0
 		_has_hit = false
-	var person: Dictionary = state.people[_session.me]
 	_body.work = "hammer"
 	_body.held = Things.HAMMER
 	_body.held_count = 1
-	_body.pace = Homestead.swing_seconds(person, state.hour)
+	_body.pace = pace
 	var middle := Jobs.middle(state, job)
 	if middle.distance_to(_body.spot) > 0.05:
 		_body.facing = lerp_angle(_body.facing, (middle - _body.spot).angle(), 1.0 - exp(-TURN_SPEED * seconds))
 	_swing -= seconds / _body.pace
 	if not _has_hit and _swing <= 1.0 - Moves.LANDS:
 		_has_hit = true
+		_since_blow = 0.0
 		if _body.has_method("land_mine"):
 			_body.land_mine()
 		_ask(state, job)

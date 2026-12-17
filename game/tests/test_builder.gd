@@ -440,3 +440,16 @@ func test_leaving_keeps_the_budget(t):
 	t.eq(land.state.plans.size(), 4, "only the two in the budget")
 	t.eq(sam[2].work, "", "and it stops")
 	t.eq(sam[1].headings().back(), {}, "")
+
+
+# One job after another in reach: the hammer's ready before it lands, so the host never throws a blow away for coming too
+# soon, and there's no wait between jobs.
+func test_no_blow_comes_too_soon(t):
+	begin()
+	room(Vector2i(14, 8))
+	give(SAM, {"planks": 60})
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	work(120.0, true, func(): return sam[0].jobs.list.is_empty())
+	var blows: Array = sam[1].jobs_asked().filter(func(one): return one.action == "build_piece")
+	t.eq(blows.size(), 12, "one blow for each of the 12 pieces")

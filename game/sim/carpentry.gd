@@ -438,7 +438,7 @@ static func why_not(state: Dictionary, what: String, at: Vector2i, spots: Array)
 		return Homestead.NONSENSE
 	if Edges.is_cell(at):
 		var cell := Edges.cell_of(at)
-		if state.wild.has(cell):
+		if state.wild.has(cell) and not state.wild[cell] in Things.TRAMPLED:
 			return Homestead.CLEAR_IT
 		if Garden.is_planted(state.soil.get(cell, {})):
 			return Farming.GROWING
