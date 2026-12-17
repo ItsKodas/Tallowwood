@@ -269,7 +269,7 @@ func _make(id: int, kind: String, _way: float) -> VehicleLook:
 # door: anyone first seen further along, by a friend who's just joined, is past it.
 func _stretch_after_the_drive(id: int, at: Vector2) -> void:
 	var vehicle: Dictionary = _vehicles.get(id, {})
-	if vehicle.is_empty() or vehicle.doing != Traffic.PARKED or not Moving.stretches(id, Kinds.of(id, vehicle.kind)):
+	if vehicle.is_empty() or vehicle.doing != Traffic.PARKED or not Moving.stretches(id, kind_of(id)):
 		return
 	if at.distance_to(Traffic._door_of(vehicle)) > 0.3:
 		return
@@ -351,9 +351,14 @@ func _things_to_see() -> Array:
 	return out
 
 
-# What kind of person someone is, by the vehicle they came in, if it's been heard of.
+# What kind of person someone is: who they were when we met them, or else by the vehicle they came in.
 func kind_of(id: int) -> String:
-	return Kinds.of(id, vehicle_kind(id))
+	return Known.kind_of(Session.state, id, vehicle_kind(id))
+
+
+# How someone looks, the same as their body here, for their face in a chat.
+func look_of(id: int) -> Dictionary:
+	return Known.look_of(Session.state, id, vehicle_kind(id))
 
 
 # What someone came in, or a car if it hasn't been heard of.
@@ -363,7 +368,7 @@ func vehicle_kind(id: int) -> String:
 
 
 func _stranger(id: int, kind: String) -> Person:
-	var look := Kinds.look_of(id, kind)
+	var look := look_of(id)
 	if id >= Rescue.CREW_FROM:
 		look = Chats.CAST[Chats.CREW[id % Rescue.CREW]]
 	var out := Person.new()

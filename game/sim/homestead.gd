@@ -164,6 +164,9 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 			build.merge(RadioDial.fields(build), true)
 	Tops.drop_bad(state)
 	Phone.drop_bad(state)
+	Known.drop_bad(state)
+	Known.fill_old(state)
+	Known.forget_strangers(state)
 	Strings.drop_bad(state)
 	Farming.drop_bad_soil(state)
 	Parking.drop_bad_marks(state)
@@ -395,6 +398,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			# Today's takings so far, for the phone. The host has more in today.
 			var takings: Dictionary = to.get("takings", {})
 			to.takings = {"day": to.day, "paid": (takings.get("paid", 0) if takings.get("day", -1) == to.day else 0) + change.paid}
+		"know":
+			to.get_or_add("known", {}).get_or_add(change.id, change.known)
 		"contact":
 			var book: Dictionary = to.get_or_add("contacts", {}).get_or_add(change.by, {})
 			if change.contact.is_empty():

@@ -694,10 +694,10 @@ func _on_changed(change: Dictionary) -> void:
 			_overlay.say_over(change.id, change.words)
 		"chat":
 			if change.by == Session.me:
-				start_talk(change.lines, false, RestTalk.look_of(change.id), change.id)
+				start_talk(change.lines, false, _highway.look_of(change.id), change.id)
 		"call":
 			if change.by == Session.me:
-				start_talk(change.lines, false, RestTalk.look_of(change.id))
+				start_talk(change.lines, false, Known.look_of(Session.state, change.id, Phone._kind_of(Session.state, change.id)))
 				# Finishing the call puts me back on the phone, after the talk has gone. Being called away doesn't.
 				talk.finished.connect(func(): toggle_phone(PhonePanel.CONTACTS))
 		"drove_by":

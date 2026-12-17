@@ -451,6 +451,8 @@ func hire(by: String, id: int) -> String:
 	var job := "counter" if not free.is_empty() or tables.is_empty() else "prep"
 	var posts: Array = (free if not free.is_empty() else counters) if job == "counter" else tables
 	var start := floori(state.hour)
+	# Whatever they drive to work from now on, they're who they were when they were hired.
+	Known.remember(home, id, home.traffic._car_of(shopper).get("kind", "car"))
 	home.change({"do": "staff", "name": name, "by": by, "is_new": true, "staff": {"look": id, "job": job, "post": posts[0] if not posts.is_empty() else 0, "start": start, "end": (start + LONGEST) % 24, "worked": 0.0}})
 	home.change({"do": "applicant", "applicant": {}})
 	# Whoever hired them has their number now.

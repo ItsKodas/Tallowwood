@@ -478,6 +478,8 @@ func chat(name: String, id: int) -> String:
 	if said.is_story:
 		home.today.stories = home.today.get("stories", 0) + 1
 	shopper.chatting = name
+	if not is_back and RestTalk.goes_on(said.topic):
+		Known.remember(home, id, kind)
 	# They don't leave while someone's talking to them, for a good while anyway.
 	shopper.wait = maxf(shopper.wait, RestTalk.LONGEST_CHAT)
 	home.change({"do": "chat", "by": name, "id": id, "lines": home.phone.with_swap(name, id, said.lines), "topic": said.topic, "near": near, "is_back": is_back,
@@ -885,10 +887,10 @@ func _send_in(vehicle: Dictionary) -> void:
 	var shopper := {
 		"id": vehicle.id, "at": _door_of(vehicle), "facing": PI / 2.0, "way": [], "doing": "in", "item": "", "many": vehicle.many,
 		"from": 0, "wait": 0.6, "carries": "", "rests": vehicle.get("is_resting", false), "seat": {}, "sat": 0.0, "rung": vehicle.get("rung", false),
-		"speed": Moving.speed_of(vehicle.id, Kinds.of(vehicle.id, vehicle.kind)) if lively else WALK,
+		"speed": Moving.speed_of(vehicle.id, Known.kind_of(_home().state, vehicle.id, vehicle.kind)) if lively else WALK,
 	}
 	# After a long drive, a stretch before anything else.
-	if lively and Moving.stretches(vehicle.id, Kinds.of(vehicle.id, vehicle.kind)):
+	if lively and Moving.stretches(vehicle.id, Known.kind_of(_home().state, vehicle.id, vehicle.kind)):
 		shopper.wait += Moving.STRETCH_SECONDS
 	# Someone we rang who came only to sit stays in the car if there's no seat they can get to now.
 	if shopper.rung and vehicle.wants.is_empty() and not vehicle.has("applying") and not _find_seat(shopper):
@@ -1119,9 +1121,9 @@ func _find_seat(shopper: Dictionary) -> bool:
 	return false
 
 
-# What kind of person a shopper is, from what they came in.
+# What kind of person a shopper is: who they were when we met them, or else from what they came in.
 func kind_of(shopper: Dictionary) -> String:
-	return Kinds.of(shopper.id, _car_of(shopper).get("kind", "car"))
+	return Known.kind_of(_home().state, shopper.id, _car_of(shopper).get("kind", "car"))
 
 
 # Rest visitors sit about as long as their kind does. Anyone eating takes as long as eating takes, whoever they are.
