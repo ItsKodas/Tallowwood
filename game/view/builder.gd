@@ -14,6 +14,9 @@ const UNWANTS_A_SECOND := 5.0
 # With nobody at the keyboard this long, my character stops, and the list waits. The last part of it counts down.
 const IDLE_STOP := 300.0
 const COUNTDOWN_SECONDS := 30.0
+# What I've just planned in Build goes on the list as it arrives from the host, all of one drag together. Whatever hasn't
+# arrived by now never will.
+const EXPECT_SECONDS := 5.0
 # How quickly my character turns to face the job.
 const TURN_SPEED := 12.0
 # Jobs done with one blow. Finishing a build takes as many as it has left.
@@ -51,6 +54,9 @@ var _unwants: Array = []
 var _until_unwant := 0.0
 # Taken over: nothing happens until I'm back in build mode.
 var _is_held := false
+# Plans I've asked for in Build and am waiting to see arrive, one for each drag or click:
+# {pending: {match: job}, ready: [job], from, left: seconds}. A job here is {kind, place}.
+var _batches: Array[Dictionary] = []
 
 
 # session: anything with state, me and ask(action, args, tag). body: anything with spot, facing, held, held_count, work and
@@ -62,6 +68,7 @@ func _init(session: Object, body: Object, blocked: Callable) -> void:
 
 
 func step(seconds: float, in_build: bool) -> void:
+	_step_batches(seconds)
 	var state: Dictionary = _session.state
 	var me: String = _session.me
 	var person: Dictionary = state.get("people", {}).get(me, {})
@@ -122,9 +129,69 @@ func hear(tag: String, why: String) -> void:
 		_let_go()
 
 
-# News from the host: what's done drops off the list, and what's waiting may be able to go on.
+# Before planning in Build: these places are about to be planned, and become jobs once they're there, along with held,
+# jobs for plans that are already there. All of them go on the list together, so a drag's floors still go before its walls.
+func expect(kind: String, places: Array, from: Vector2, held := []) -> void:
+	var batch := {"pending": {}, "ready": held.duplicate(), "from": from, "left": EXPECT_SECONDS}
+	for place in places:
+		var job := {"kind": kind, "place": place}
+		batch.pending[_match(job)] = job
+	_batches.append(batch)
+	_settle()
+
+
+# Something already there, clicked in Build: straight onto the list.
+func add(kind: String, place: Dictionary, from: Vector2) -> void:
+	jobs.add_batch(_session.state, [{"kind": kind, "place": place}], from)
+
+
+# A planned build is known by what and where, which the host keeps as it was asked.
+static func _match(job: Dictionary) -> String:
+	if job.kind == Jobs.WANT:
+		return "%s %s %s %s" % [job.kind, job.place.what, job.place.get("cell"), job.place.get("at")]
+	return Jobs.key_of(job)
+
+
+func _arrived(job: Dictionary) -> void:
+	var key := _match(job)
+	for batch in _batches:
+		if batch.pending.has(key):
+			batch.ready.append(batch.pending[key])
+			batch.pending.erase(key)
+			return
+
+
+func _step_batches(seconds: float) -> void:
+	for batch in _batches:
+		batch.left -= seconds
+	_settle()
+
+
+# Each batch goes on the list once everything in it has arrived, or it's waited long enough.
+func _settle() -> void:
+	var left: Array[Dictionary] = []
+	for batch in _batches:
+		if batch.pending.is_empty() or batch.left <= 0.0:
+			if not batch.ready.is_empty():
+				jobs.add_batch(_session.state, batch.ready, batch.from)
+		else:
+			left.append(batch)
+	_batches = left
+
+
+# News from the host: what's done drops off the list, and what's waiting may be able to go on. What I planned in Build
+# arriving goes on the list.
 func heard(change: Dictionary, in_build: bool) -> void:
 	var state: Dictionary = _session.state
+	match change.get("do", ""):
+		"plans":
+			if change.what != "" and change.by == _session.me:
+				for at in change.list:
+					_arrived({"kind": Jobs.PIECE, "place": {"at": at}})
+		"wanted":
+			if change.want != null and change.want.get("by", "") == _session.me:
+				_arrived({"kind": Jobs.WANT, "place": Jobs.place_of(change.want)})
+	_settle()
 	jobs.prune(state)
 	match change.get("do", ""):
 		"piece", "wild", "plans", "roof", "unroof", "door", "soil", "garden", "wanted":
@@ -146,6 +213,7 @@ func take_over() -> void:
 
 func forget() -> void:
 	jobs.clear()
+	_batches.clear()
 	_closer.clear()
 	_unwants.clear()
 	_stop()

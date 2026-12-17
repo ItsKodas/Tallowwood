@@ -12,6 +12,12 @@ version, and the title screen says which one you've got.
   picked, so you can put down one after another. Plan puts plans down anywhere on your land for free, with a pencil.
 - In build mode, V glides the camera to look straight down, turned so the tiles are square to the screen, with two more
   steps of zooming out. V again, or leaving build mode, glides it back. Build mode remembers which you used last.
+- On the Build side, whatever you mark goes on your character's jobs, and they walk over and do it: what you put down,
+  plans already there (yours or a friend's: click one, or drag over them), anything half built, and whatever you take
+  down. A drag goes on as one batch, nearest first, and floors before the walls that stand on them. Your jobs are on a
+  clipboard at the top right: click a line to drop it. Out of build mode your character keeps at the jobs it has
+  what it needs for. A drag only takes down your own things; click a friend's to take it down. Move, Roof and
+  things for a table work from where you stand, inside the ring round your character. Plan never adds a job.
 - The game remembers its window. It starts full screen if you left it full screen (F11), and otherwise at the size you left
   it, or maximised.
 - Rainwater tanks fill from the roofs beside them. Any roof within 2 tiles of a tank runs into it, and a bigger roof

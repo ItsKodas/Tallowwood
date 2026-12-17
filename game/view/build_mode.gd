@@ -66,6 +66,7 @@ func close() -> void:
 	is_on = false
 	_main.hands.stop()
 	_main.hands.in_build = false
+	_main.hands.build_tool = ""
 	# Out of build mode, my character only does what I can pay for now, whatever's added to the storage after.
 	_main.worker.jobs.set_budget(Session.state, Session.me)
 	_main.tray.visible = false
@@ -104,6 +105,7 @@ func pick_tool(picked: String) -> void:
 		return
 	tool = picked
 	_main.tray.set_tool(picked)
+	_main.hands.build_tool = picked
 	if picked == TAKE_DOWN:
 		_main.hands.start_taking_down()
 	else:

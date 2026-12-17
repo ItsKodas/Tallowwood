@@ -1,0 +1,305 @@
+extends "res://tests/build_main.gd"
+
+# In Build, what you mark becomes your character's jobs: plans you put down, plans already there, and what you take down.
+# In Plan, nothing does. Sam has nothing to build with here, so jobs that cost something wait on the list.
+
+# Where the pointer is on the ground. Walls are found on the screen, so the pointer goes there too.
+var _under := [Vector2.ZERO]
+var _was_size := Vector2i.ZERO
+
+
+func begin() -> void:
+	var window := (Engine.get_main_loop() as SceneTree).root
+	_was_size = window.size
+	await open_main()
+	# Set after the game opens, which puts the window back as it was saved the first time.
+	window.size = Vector2i(1280, 720)
+	land.arrive(JO, Looks.clean({"name": JO}))
+	land.stand(JO, main.folks.spot + Vector2(0.0, 3.0))
+	for cell in land.state.wild.keys():
+		land.change({"do": "wild", "cell": cell, "what": ""})
+	tell()
+	main.hands.ground_under = func(_pointer: Vector2) -> Vector2: return _under[0]
+	main.hands.line_of = func(_pointer: Vector2) -> Array: return []
+	press(KEY_B)
+	main.build_mode.set_side(true)
+	# Till the window's its new size and the camera's settled, so where things are on screen stays put.
+	for i in 30:
+		if main.get_viewport().get_visible_rect().size == Vector2(1280, 720):
+			break
+		await frames()
+	await frames(10)
+
+
+func finish() -> void:
+	_mouse(false)
+	close_main()
+	(Engine.get_main_loop() as SceneTree).root.size = _was_size
+
+
+func tell() -> void:
+	for change in land.take_changes():
+		Session.changed.emit(change)
+
+
+# A tile near Sam, by how far across and down from where Sam stands.
+func near(across: int, down: int) -> Vector2i:
+	return Vector2i(main.folks.spot.floor()) + Vector2i(across, down)
+
+
+func point_at(ground: Vector2, high := 0.0) -> void:
+	_under[0] = ground
+	main._pointer = main.screen.on_screen(Vector3(ground.x, high, ground.y))
+	assert(not main.tray.covers(main._pointer), "the pointer's on the land: %s" % ground)
+
+
+# Whether a tile's middle is on the land on screen, clear of the tray.
+func is_seen(cell: Vector2i) -> bool:
+	var at := main.screen.on_screen(Vector3(cell.x + 0.5, 0.0, cell.y + 0.5))
+	return main.get_viewport().get_visible_rect().grow(-20.0).has_point(at) and not main.tray.covers(at) and not main.job_sheet.covers(at)
+
+
+# A tile further than my character's reach whose neighbours by these steps are all on screen too.
+func far_seen(steps: Array) -> Vector2i:
+	for far in range(9, 16):
+		for x in range(-far, far + 1):
+			for y in range(-far, far + 1):
+				var cell := near(x, y)
+				var on_land := Rect2i(Vector2i(1, 1), Plot.SIZE - Vector2i(2, 2)).has_point(cell)
+				if on_land and Vector2(x, y).length() >= far and steps.all(func(step): return is_seen(cell + step)) and is_seen(cell):
+					return cell
+	assert(false, "nowhere far is on screen")
+	return near(0, 0)
+
+
+func point_at_cell(cell: Vector2i) -> void:
+	point_at(Vector2(cell) + Vector2.ONE * 0.5)
+
+
+func point_at_wall(at: Vector2i) -> void:
+	point_at(Edges.middle(at), 0.3)
+
+
+func _mouse(is_down: bool) -> void:
+	var button := InputEventMouseButton.new()
+	button.button_index = MOUSE_BUTTON_LEFT
+	button.pressed = is_down
+	# Where the pointer is, or main would take it to the corner.
+	button.position = main._pointer
+	button.global_position = main._pointer
+	Input.parse_input_event(button)
+	Input.flush_buffered_events()
+	main.hands.press(is_down)
+
+
+func click() -> void:
+	_mouse(true)
+	await frames(1)
+	_mouse(false)
+	await frames(1)
+	tell()
+	await frames(1)
+	tell()
+
+
+func drag_to(ground: Vector2) -> void:
+	_mouse(true)
+	await frames(1)
+	point_at(ground)
+	await frames(2)
+	_mouse(false)
+	await frames(1)
+	tell()
+	await frames(1)
+	tell()
+	await frames(1)
+
+
+func kinds() -> Array:
+	return main.worker.jobs.list.map(func(job): return job.kind)
+
+
+func places() -> Array:
+	return main.worker.jobs.list.map(func(job): return job.place.get("at", job.place.get("cell")))
+
+
+func plan_floor(cell: Vector2i, by := JO) -> Vector2i:
+	land.change({"do": "plans", "what": "timber_floor", "by": by, "list": [Edges.of_cell(cell)]})
+	return Edges.of_cell(cell)
+
+
+func test_plan_never_adds_a_job(t):
+	await begin()
+	main.build_mode.set_side(false)
+	main.tray.picked.emit("crate")
+	point_at_cell(near(4, 3))
+	await click()
+	t.eq(land.state.wanted.size(), 1, "the crate is planned")
+	main.tray.piece_picked.emit("timber_floor")
+	point_at_cell(near(4, 5))
+	await click()
+	t.ok(land.state.plans.has(Edges.of_cell(near(4, 5))), "and the floor")
+	var friends := plan_floor(near(-4, 4))
+	tell()
+	main.build_mode.pick_tool(BuildMode.PLACE)
+	point_at_cell(near(-4, 4))
+	await click()
+	main.build_mode.pick_tool(BuildMode.TAKE_DOWN)
+	var id := put_build("crate", near(-6, -1))
+	tell()
+	point_at_cell(near(-6, -1))
+	await click()
+	t.eq(main.worker.jobs.list, [], "never a job")
+	t.ok(land.state.plans.has(friends) and land.state.builds.has(id), "")
+	finish()
+
+
+func test_build_click_on_a_friends_plan_adds_it(t):
+	await begin()
+	var at := plan_floor(near(4, 3))
+	land.request(JO, "want", {"what": "crate", "cell": near(-4, 3), "turn": 0})
+	tell()
+	point_at_cell(near(4, 3))
+	await click()
+	t.eq(kinds(), [Jobs.PIECE], "")
+	t.eq(places(), [at], "")
+	point_at_cell(near(-4, 3))
+	await click()
+	t.eq(kinds(), [Jobs.PIECE, Jobs.WANT], "the planned crate too")
+	finish()
+
+
+func test_build_drag_over_plans_adds_one_batch(t):
+	await begin()
+	var far := plan_floor(near(6, 3))
+	var middle := plan_floor(near(4, 3))
+	var close := plan_floor(near(2, 3))
+	tell()
+	main.tray.piece_picked.emit("timber_floor")
+	main.hands.pick_shape(Drafting.LINE)
+	point_at_cell(near(6, 3))
+	await drag_to(Vector2(near(2, 3)) + Vector2.ONE * 0.5)
+	var between := [Edges.of_cell(near(3, 3)), Edges.of_cell(near(5, 3))]
+	t.eq(places(), [close, between[0], middle, between[1], far], "the three there and the two new between, nearest first")
+	finish()
+
+
+func test_line_drag_becomes_jobs(t):
+	await begin()
+	main.tray.piece_picked.emit("timber_wall")
+	main.hands.pick_shape(Drafting.LINE)
+	var from := Edges.between(near(2, 3), near(2, 4))
+	var to := Edges.between(near(5, 3), near(5, 4))
+	point_at_wall(from)
+	await drag_to(Edges.middle(to))
+	var laid := Pieces.laid("timber_wall", from, to, false)
+	t.eq(land.state.plans.size(), laid.size(), "planned")
+	t.eq(kinds().size(), laid.size(), "and every one's a job")
+	t.ok(kinds().all(func(kind): return kind == Jobs.PIECE), "")
+	t.eq(places().size(), laid.size(), "")
+	finish()
+
+
+func test_drag_over_friend_walls_and_new_floors_puts_floors_first(t):
+	await begin()
+	var low := near(2, 3)
+	var high := near(4, 5)
+	for at in Pieces.laid("timber_wall", Edges.of_cell(low), Edges.of_cell(high), true):
+		land.change({"do": "plans", "what": "timber_wall", "by": JO, "list": [at]})
+	tell()
+	var walls: int = land.state.plans.size()
+	main.tray.piece_picked.emit("timber_floor")
+	main.hands.pick_shape(Drafting.AREA)
+	point_at_cell(low)
+	await drag_to(Vector2(high) + Vector2.ONE * 0.5)
+	t.eq(kinds().size(), walls + 9, "Jo's walls and the nine new floors")
+	var floors := main.worker.jobs.list.slice(0, 9)
+	t.ok(floors.all(func(job): return Edges.is_cell(job.place.at)), "floors first: %s" % [places()])
+	finish()
+
+
+func test_drag_over_only_existing_plans_still_adds_them(t):
+	await begin()
+	for cell in Plot.cells(Rect2i(near(2, 3), Vector2i(2, 2))):
+		plan_floor(cell)
+	tell()
+	main.tray.piece_picked.emit("timber_floor")
+	main.hands.pick_shape(Drafting.AREA)
+	point_at_cell(near(2, 3))
+	await drag_to(Vector2(near(3, 4)) + Vector2.ONE * 0.5)
+	t.eq(kinds().size(), 4, "nothing new to plan, and still all four")
+	finish()
+
+
+func test_click_on_half_built_finishes_it(t):
+	await begin()
+	var id: int = land.state.next_id
+	var here := far_seen([])
+	land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": here, "turn": 0, "left": 2, "by": JO}})
+	tell()
+	point_at_cell(here)
+	await click()
+	t.eq(kinds(), [Jobs.FINISH], "")
+	finish()
+
+
+func test_area_takedown_skips_friends_builds(t):
+	await begin()
+	# Far enough that my character's still walking when they're looked at.
+	var here := far_seen([Vector2i(1, 0)])
+	var mine := put_build("crate", here)
+	var jos: int = land.state.next_id
+	land.change({"do": "build", "id": jos, "build": {"what": "crate", "cell": here + Vector2i(1, 0), "turn": 0, "left": 0, "by": JO}})
+	tell()
+	main.build_mode.pick_tool(BuildMode.TAKE_DOWN)
+	main.hands.pick_shape(Drafting.AREA)
+	point_at_cell(here)
+	await drag_to(Vector2(here + Vector2i(1, 0)) + Vector2.ONE * 0.5)
+	t.eq(kinds(), [Jobs.TAKE_DOWN], "only mine")
+	t.eq(main.worker.jobs.list[0].place.cell, here, "")
+	t.ok(land.state.builds.has(jos) and land.state.builds.has(mine), "")
+	main.hands.pick_shape(Drafting.PAINT)
+	point_at_cell(here + Vector2i(1, 0))
+	await click()
+	t.eq(kinds(), [Jobs.TAKE_DOWN, Jobs.TAKE_DOWN], "a click takes a friend's")
+	finish()
+
+
+func test_clearing_a_friends_area_is_one_job(t):
+	await begin()
+	var mine := plan_floor(near(2, 6), SAM)
+	for cell in Plot.cells(Rect2i(near(2, 3), Vector2i(3, 2))):
+		plan_floor(cell)
+	tell()
+	main.build_mode.pick_tool(BuildMode.TAKE_DOWN)
+	main.hands.pick_shape(Drafting.AREA)
+	point_at_cell(near(2, 3))
+	await drag_to(Vector2(near(4, 6)) + Vector2.ONE * 0.5)
+	t.eq(kinds(), [Jobs.UNPLAN], "one job for Jo's six")
+	t.eq(main.worker.jobs.list[0].place.who, JO, "")
+	t.ok(not land.state.plans.has(mine), "my own cleared at once")
+	t.eq(land.state.plans.size(), 6, "Jo's wait for my character")
+	finish()
+
+
+func test_move_beyond_reach_says_too_far(t):
+	await begin()
+	var here := far_seen([])
+	var far := put_build("crate", here)
+	var close := put_build("crate", near(2, 2))
+	tell()
+	main.build_mode.pick_tool(BuildMode.MOVE)
+	await frames()
+	t.ok(main.hands.reach_ring_shows(), "the ring shows how far I can reach")
+	point_at_cell(here)
+	await frames()
+	t.eq(main.hands.note, "Too far: leave build mode and walk closer", "")
+	await click()
+	t.eq(main.hands.mode, "", "can't take hold of it")
+	point_at_cell(near(2, 2))
+	await click()
+	t.eq(main.hands.mode, Hands.MOVING, "close by, it moves")
+	t.eq(main.hands.moving, close, "")
+	t.eq(main.worker.jobs.list, [], "never a job")
+	t.ok(land.state.builds.has(far), "")
+	finish()

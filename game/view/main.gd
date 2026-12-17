@@ -150,6 +150,8 @@ func _ready() -> void:
 	tray.visible = false
 	build_mode = BuildMode.new(self)
 	worker = Builder.new(Session, folks, folks.blocked)
+	hands.worker = worker
+	hands.roof_asked.connect(open_roofs)
 	add_child(build_mode)
 	tray.picked.connect(build_mode.pick.bind(false))
 	tray.piece_picked.connect(build_mode.pick.bind(true))
