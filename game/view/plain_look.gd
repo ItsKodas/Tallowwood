@@ -12,6 +12,9 @@ const RATINGS := {"good": Color("8fd694"), "okay": Color("f2c14e"), "poor": Colo
 const PEOPLE := {
 	"red": Color("d94a3d"), "orange": Color("ef8a2c"), "yellow": Color("f4d03f"), "green": Color("4fa75a"),
 	"blue": Color("2f5fb8"), "purple": Color("b97fe0"), "pink": Color("f5b3cb"), "white": Color("f5f2ec"),
+	# Strangers' softer shades of those, so a friend never gets lost in a crowd. Nobody picks these.
+	"brick": Color("b0675a"), "rust": Color("b3784a"), "mustard": Color("c4a75a"), "sage": Color("7d9a76"),
+	"denim": Color("5b7194"), "mauve": Color("9a7fa8"), "rose": Color("c99aa6"), "stone": Color("c8bfae"),
 }
 # What the choices in Looks look like.
 const SKINS := {

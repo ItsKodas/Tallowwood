@@ -79,3 +79,102 @@ func test_how_many_are_older(t):
 		for id in range(1, 4001):
 			old += 1 if Kinds.is_old(id, kind) else 0
 		t.ok(absf(old / 4000.0 - Kinds.ALL[kind].old) < 0.03, "%s: %d of 4000" % [kind, old])
+
+
+# Dressed by their kind, in softer shades than ours.
+
+const PINNED_NAMES := {1: "Mel", 2: "Darren", 77: "Narelle", 500: "Luke", 501: "Bev", 123457: "Lin", 1499999: "Raj"}
+
+
+func test_names_never_change(t):
+	for id in PINNED_NAMES:
+		t.eq(RestTalk.name_of(id), PINNED_NAMES[id], "id %d" % id)
+
+
+func test_gender_is_todays(t):
+	for id in range(1, 3001):
+		var gender: String = RestTalk.look_of(id).gender
+		for kind in Kinds.ALL:
+			if Kinds.look_of(id, kind).gender != gender:
+				t.ok(false, "id %d as a %s" % [id, kind])
+				return
+	t.ok(true, "all the same")
+
+
+func test_no_stranger_wears_a_player_colour(t):
+	for id in range(1, 3001):
+		for kind in Kinds.ALL:
+			var look := Kinds.look_of(id, kind)
+			if look.color in Looks.CHOICES.color or not PlainLook.PEOPLE.has(look.color):
+				t.ok(false, "id %d as a %s wears %s" % [id, kind, look.color])
+				return
+	t.ok(true, "none do")
+
+
+func test_soft_shades_stand_apart(t):
+	t.eq(Kinds.SOFT.keys(), Looks.CHOICES.color, "one for each of ours")
+	for soft: String in Kinds.SOFT.values():
+		var shade: Color = PlainLook.PEOPLE[soft]
+		for ours: String in Looks.CHOICES.color:
+			var colour: Color = PlainLook.PEOPLE[ours]
+			var apart := Vector3(shade.r - colour.r, shade.g - colour.g, shade.b - colour.b).length()
+			t.ok(apart >= 0.15, "%s from %s: %.3f" % [soft, ours, apart])
+
+
+func test_signature_pieces_show(t):
+	for kind: String in Kinds.SIGNATURE:
+		for field: String in Kinds.SIGNATURE[kind]:
+			var wears := 0
+			for id in range(1, 2001):
+				wears += 1 if Kinds.look_of(id, kind)[field] in Kinds.SIGNATURE[kind][field] else 0
+			t.ok(wears >= 1400, "%s %s: %d of 2000" % [kind, field, wears])
+
+
+func test_no_stranger_hivis(t):
+	for id in range(1, 3001):
+		for kind in Kinds.ALL:
+			if Kinds.look_of(id, kind).top == "hivis":
+				t.ok(false, "id %d as a %s" % [id, kind])
+				return
+	t.ok(true, "none")
+
+
+func test_female_strangers_have_no_beard(t):
+	for id in range(1, 3001):
+		for kind in Kinds.ALL:
+			var look := Kinds.look_of(id, kind)
+			if look.gender == "female" and look.beard != "none":
+				t.ok(false, "id %d as a %s" % [id, kind])
+				return
+	t.ok(true, "none")
+
+
+func test_older_go_grey(t):
+	var old := 0
+	var grey := 0
+	for id in range(1, 6001):
+		if Kinds.is_old(id, "local"):
+			old += 1
+			grey += 1 if Kinds.look_of(id, "local").hair_color == "grey" else 0
+	t.ok(grey >= old * 0.65, "%d of %d" % [grey, old])
+
+
+func test_rest_is_todays(t):
+	for kind: String in Kinds.ALL:
+		var keeps: Array = Looks.CHOICES.keys().filter(func(field): return not field in Kinds.SIGNATURE.get(kind, {}) and not field in ["color", "top", "beard", "hair_color"])
+		for id in range(1, 1001):
+			var look := Kinds.look_of(id, kind)
+			var today := RestTalk.look_of(id)
+			for field in keeps:
+				if look[field] != today[field]:
+					t.ok(false, "id %d as a %s: %s" % [id, kind, field])
+					return
+			if not Kinds.is_old(id, kind) and look.hair_color != today.hair_color:
+				t.ok(false, "id %d as a %s: hair colour" % [id, kind])
+				return
+	t.ok(true, "the same")
+
+
+func test_same_number_same_look(t):
+	for id in [1, 77, 501]:
+		t.eq(Kinds.look_of(id, "farmer"), Kinds.look_of(id, "farmer"), "id %d" % id)
