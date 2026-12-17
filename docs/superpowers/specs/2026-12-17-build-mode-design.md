@@ -3,7 +3,9 @@
 *Design, 17 December 2026. Parts marked "owner" are the owner's decisions. Parts marked "my call" were decided by Claude and
 can be changed. On 17 December 2026 the owner picked two things from mockups and a camera test: the bottom tray layout (B)
 and the straight-down, square camera (picture 4). A builder check and three reviewers have read this design: scope and fun;
-multiplayer, saves and code; and closeness to other games. Their findings are folded in (see "Reviews"). Not approved yet.*
+multiplayer, saves and code; and closeness to other games. A fourth reviewer then checked the fixes. Their findings are
+folded in (see "Reviews"). On 17 December 2026 the owner also chose the orange cross and the clipboard for the look. Not
+approved yet.*
 
 ## Why
 
@@ -102,8 +104,9 @@ So build mode is about two things:
 
 - **A. Your own PC walks your character (chosen, my call; the owner left the how to Claude).**
   - Your PC moves your character itself, the way Z walks you to bed (`view/to_bed.gd`, `Plot.way`).
-  - It sends the host the same requests the hammer sends today: `start`, `hammer`, `build_piece`, `take_down`,
+  - It sends the host the same requests the hammer sends today: `place`, `start`, `hammer`, `build_piece`, `take_down`,
     `take_piece`, `clear_soil`, `roof`, `unroof`, `move`, `unwant` and `unplan`.
+  - Two host requests change, `unplan` and `unwant`, so friends' plans can't be wiped from afar (see "Take down").
   - It's the least new code, and the host's checks don't change. Nothing new goes into the save except the take-down marks
     in step 3. Joining midway works as it does today.
 - **B. The host walks everyone's character, as it walks staff (`sim/staff.gd`).** Dropped.
@@ -128,8 +131,8 @@ So build mode is about two things:
 - **WASD moves the camera, not your character (my call).** The wheel and +/- zoom as usual.
 - **Your character never leaves the screen without a trace (my call):**
   - your character has a small marker in your colour, in both views;
-  - when your character is off the screen, an arrow at the edge points to them;
-  - **Space** brings the camera back to them.
+  - **Space** brings the camera back to them;
+  - in step 2, an arrow at the screen edge points to them while they're off the screen.
 - **The camera stays over your land, the road and the strip you can walk to (my call).** That's `MapView.AREA`, the same
   area the map shows.
 - **Build mode opens in the view you play in (my call).**
@@ -139,8 +142,12 @@ So build mode is about two things:
   - The glide is smooth, like Q/E turning (owner: "smoothly translates the camera into that position").
 - **Q/E still turn the view a quarter at a time, top-down included (my call).** Tiles stay square to the screen, and WASD
   pans along the screen whichever way it's turned.
-- **Roofs are hidden in build mode, in both views (my call, moved into step 1 after review).** Otherwise you couldn't point
-  into a roofed room you're not standing in (`Houses.can_point_at`), so you couldn't plan furniture in it.
+- **In build mode every building is open to the pointer, in both views (my call, moved into step 1 after review).**
+  - Roofs are hidden.
+  - What you can point at and draw on no longer depends on roofs or on the room your character is standing in. In build
+    mode `Houses.can_point_at` and `can_point_at_wall` ignore both `roofs` and `inside`, so every floor and wall can be
+    pointed at. The darkening and cutaway that follow the room you're in are off too.
+  - Otherwise you couldn't plan furniture in a roofed room, or click walls elsewhere while your character is indoors.
 - **In top-down (my call; each of these came out of the camera test):**
   - the "see-through walls in front of you" cutaway is switched off, so rooms aren't drawn broken;
   - treetops over plans, jobs and the pointer are thinned, the way trees near you thin today (`view/hiding.gd`);
@@ -178,7 +185,8 @@ So build mode is about two things:
   beside the pointer, not as buttons, to keep the strip short (my call).
 - **The clock and money stay, top right (my call).** The rest of the normal screen is hidden: the hotbar, the Off hand slot,
   the phone, the sleep button and the hint lines.
-- **Your jobs, top right, lists what's left in the order your character will do it.** Each line says what's happening:
+- **Your jobs, top right, is drawn as a job sheet on a clipboard (owner)** and lists what's left in the order your
+  character will do it. Each line says what's happening:
   "walking", "building", "short 1 plank", "Clear the tree first", "Someone's standing there" or "Can't get there".
   - Clicking a line drops that job (my call).
   - Long lists show the next few, then "and 40 more" (my call).
@@ -211,14 +219,16 @@ on your jobs list.
   - **Also in Build: clicking something half-built,** a thing from the menu that's been started but not finished, adds a
     "finish it" job (my call, from the builder check). Half-finished things in old saves, or left by a friend who quit,
     can still be finished this way.
-  - **Things that sit on a table or a window ledge** (radios, service bells) can't be plans (`Tops.rides`). In Build they
-    become a job that places them when your character gets there. In Plan they're greyed out, with "Switch to Build to put
-    this on a table" (my call).
+  - **Things that sit on a table or a window ledge** (radios, service bells) can't be plans (`Tops.rides`).
+    - In Build they're placed at once (`place`) when your character is within reach, as today. Beyond that they show "Too
+      far" (my call, cut back after review).
+    - In Plan they're greyed out, with "Switch to Build to put this on a table" (my call).
 - **Take down:**
   - **Plan:**
     - Pointing at one of **your own** plans clears it at once, from anywhere, as the map does today
-      (`MapView.clear_plan_at`).
-    - Pointing at a friend's plan, or at anything built, does nothing until step 3, when it leaves a take-down mark.
+      (`MapView.clear_plan_at`). Dragging a line or area clears only your own plans too.
+    - Pointing at a friend's plan, or at anything built, does nothing until step 3. Then it leaves a take-down mark,
+      drawn as an orange spray-painted cross, like a tradie marks a tree or wall (owner).
   - **Build:**
     - Your own plans clear at once.
     - Anything else becomes a job: a friend's plan, anything built, soil, or a dead crop. When your character gets
@@ -228,18 +238,32 @@ on your jobs list.
     can't pull down part of someone's building.
   - **Hint text changes:** "get your hammer out and press X" (`Farming.CLEAR_DEAD`, `Hands.DIG_IT_UP`) becomes "B, then
     Take down" (my call).
-- **Move (Build only; greyed in Plan) (my call):**
-  - Pick something up and choose where it goes. The new spot has to be within reach of one place where your character can
-    stand to touch both, as the host requires today (`Homestead._move`, `BUILD_REACH` from both).
-  - A new spot that's too far shows red.
-  - It becomes a job: your character walks to that place and moves it.
-- **Roof (Build only; greyed in Plan) (my call):**
-  - Pointing at a building opens today's roof panel (`RoofPanel`).
-  - Choosing a roof makes a job: your character walks over and puts it on (`roof`).
-  - Taking a roof off is a Take down job (`unroof`).
-- **Clearing a friend's plans from afar is never instant (my call, after review).** The host lets anyone clear any plan from
-  anywhere (`unwant`, `unplan`). Today only the map limits that, to your own plans. Build mode keeps that limit: a friend's
-  plan only goes when your character walks over and clears it as a job, where everyone can see.
+- **While Move, Roof or a table-top thing is picked, a ring on the ground shows how far your character can reach from
+  where it stands** (`BUILD_REACH`). Beyond it, the note says "Too far: leave build mode and walk closer" (my call, after
+  review). WASD moves the camera in build mode, so walking means stepping out for a moment.
+- **Move (Build only; greyed in Plan) (my call, cut back after review):**
+  - In step 1 it works from where your character stands now, as the hammer's right click does today. Both the old and new
+    places have to be within `BUILD_REACH` of your character (`Homestead._move`).
+  - Anything further shows red with "Too far".
+  - Walking over to move something is a later step.
+- **Roof (Build only; greyed in Plan) (my call, cut back after review):**
+  - Pointing at a building opens today's roof panel (`RoofPanel`). It works from where your character stands, within
+    `BUILD_REACH`, as today.
+  - Taking a roof off (`unroof`) is the same: from where you stand, within reach.
+  - Walking over to put a roof on is a later step.
+- **Clearing a friend's plans from afar is never instant (my call, after review).**
+  - Today the host lets anyone clear any plan from anywhere. Neither `Carpentry.unplan` nor `Carpentry.unwant` checks who
+    drew it or how far away you are.
+  - Worse, `unplan` clears every plan in its rectangle whoever drew it, and every planned build lying inside it
+    (`wanted_in`). So clearing your own floor plan from the map today also wipes a friend's one-tile planned build on the
+    same tile.
+  - **The fix is on the host, so it holds whatever a PC asks:**
+    - `unplan` and `unwant` clear your own plans from anywhere, as now;
+    - they clear someone else's only when your character is within `Homestead.BUILD_REACH` of it;
+    - plans of others that are out of reach are skipped without a word.
+  - **`unplan` stops sweeping up planned builds,** so clearing a floor or wall plan never takes a planned build with it.
+    Planned builds are only cleared by `unwant`.
+  - So only a job, with your character standing there where everyone can see, clears a friend's plan.
 
 ### Your character doing the work
 
@@ -250,7 +274,10 @@ on your jobs list.
   - A take-down that's in the way of a plan comes before the plan.
   - The list doesn't reshuffle as your character walks.
 - **Where it stands (from review):**
-  - For a piece (floor, wall, door, window), it stands within `Homestead.REACH`.
+  - For a piece (floor, wall, door, window), it stands within `Homestead.REACH`. For a wall, door or window it stands
+    clear of the strip either side that a person can't stand on, because the host counts your own character as "someone
+    standing there" for pieces that block (`Carpentry.why_not` with `spots_here()`). Floors don't check that, but it
+    stands off the tile anyway, so it isn't in the way of the next wall (my call).
   - For a thing from the menu, starting it and hammering it need `Homestead.REACH` and a clear line with no wall between
     (`Homestead.why_not_touch`). It stands about half a tile inside that, never inside the thing's footprint, so a laggy
     connection doesn't make the host say "too far". Standing in the footprint would make the host say "someone's standing
@@ -275,15 +302,33 @@ on your jobs list.
   - only while you're in build mode;
   - whenever what you carry or the storage near them changes, and every few seconds anyway.
 - **If it gets stuck on the way,** it looks for another way once, like walk-to-bed (`ToBed.is_stuck`). Then that job waits
-  as "Can't get there".
+  as "Can't get there". It tries again only when the land changes (something built, taken down or moved), never on the
+  timer, so a parked truck can't send your character back and forth forever.
 - **If a friend builds or clears it first,** it drops off your list without fuss.
 - **When the list is empty,** your character stands where it finished.
 - **Leaving build mode (my call, changed after review):**
-  - Your character finishes only the jobs it can already pay for, then stops. The rest stay on the list for next time.
-  - It stops at once when you take over: walking, using something, picking from the hotbar.
-  - It also stops at once if you sleep, pass out, are rescued or are knocked over.
-  - After two minutes with no mouse or keyboard from you, all work stops, so a long list never keeps the night from ending.
+  - **Your character works only within a budget.** As you leave, it goes down the list in order, counting each job against
+    what you carry and the storage near it right then. It keeps the jobs that fit, and never spends more than that budget,
+    even if a friend refills the storage. The rest stay on the list for next time.
+  - A budgeted job that has to wait after you've left (say, someone's standing there) stays on the list, and isn't tried
+    again until you're back in build mode.
+  - **It stops at once when you take over.** That means any of these:
+    - walking, or using or swinging something;
+    - picking from the hotbar;
+    - opening storage, the phone, the map, crafting or your character screen;
+    - starting a chat;
+    - pressing Z.
+  - **It also stops at once if you sleep, pass out, are rescued or are knocked over.**
   - Your jobs never quietly empty a friend's storage while you're off doing something else.
+- **Stepping away (my call, after review):**
+  - After five minutes with no mouse or keyboard from you, your character stops and the list is paused, not cleared.
+    Moving the camera counts as being there.
+  - For the last 30 seconds, the clipboard counts down: "Stopping in 30 s, move the mouse to keep going". That way,
+    someone watching a long list isn't stopped by surprise.
+  - Once stopped, the clipboard says "Stopped while you were away". Any key or click starts it again, if you're in build
+    mode.
+  - The reason is the owner's rule against racing ahead: a character shouldn't build for long with nobody at the keyboard.
+    (It doesn't change when the night ends. The night already waits for anyone who's still up, building or not.)
 - **Everything on the list is forgotten when you leave this land** (quitting, hosting or joining another game) (my call,
   after review). Jobs are never carried into another save.
 
@@ -316,7 +361,7 @@ on your jobs list.
 
 - **The map no longer builds (owner).** These go:
   - picking, drawing and clearing plans on the map;
-  - the "B to build" line in `MapView.KEY`;
+  - the "B to build" line in `MapView.KEY` (reworded to "B for build mode", since B still works from the map);
   - `Hands.is_on_map` and `Hands.WALK_OVER`;
   - placing in `Main._hear_map_mouse`.
 
@@ -337,13 +382,16 @@ on your jobs list.
 - **Plans and planned builds** stay exactly as they are (`state.plans`, `state.wanted`), and so do their limits:
   `MOST_PLANNED` is 2000 pieces and `MOST_WANTED` is 300 things per person.
 - **Jobs are never saved.** They live in a new class on your own PC, next to `Hands`.
-- **"Jo's on it" (step 2)** is one host change per job start and end, `heading`, and is never saved.
+- **"Jo's on it" (step 2)** is one host change per job start and end, `heading`. It's reset every time a land starts or
+  loads (`Homestead._init`), the way `visitors_on` is, so nothing stale comes back from a save.
 - **Take-down marks (step 3)** are new: `state.marks`, `{key: {"by": name}}`.
   - The key is a build's id, or a piece's edge. Soil and crops are never marked; they're cleared by a Build job.
   - They're sent to anyone joining with the rest of the state.
   - New requests: `mark` and `unmark`. Limit: 300 per person (my call).
-  - **A mark goes whenever its thing changes,** inside `Homestead.apply`: when the piece is taken down or replaced, or the
-    build is removed or moved. A friend's rebuilt wall never inherits an old mark.
+  - **A mark goes when its thing is gone or no longer where it was,** inside `Homestead.apply`. That's when the piece is
+    taken down or replaced, or the build is removed or isn't in the same place (`Homestead.same_place`). It doesn't go on
+    every change: a build's change is sent whenever anything goes in or out of it (`set_build`), and a mark on a crate
+    must survive someone storing something. A friend's rebuilt wall never inherits an old mark.
   - **Old saves:** `marks` is added to the fields every land starts with (`Homestead._init`, `Homestead.start`). Bad marks
     are dropped when a save loads (`Carpentry.drop_bad_plans`), and never stop a save opening (`is_sound` ignores them). The
     save format number doesn't change.
@@ -361,8 +409,9 @@ on your jobs list.
 - **A laggy friend** walks smoothly on their own screen, because their own PC moves them. Everyone else sees them as they
   see anyone walk today.
 - **Friends' work is protected:**
-  - your jobs only use storage while you're in build mode or can pay at once;
-  - friends' plans only go when someone walks over;
+  - your jobs only use storage while you're in build mode, or within the budget set as you leave;
+  - friends' plans only go when someone walks over, and the host checks it (`unplan` and `unwant` need you within reach
+    of someone else's plan);
   - area drags never catch a friend's built things.
 
 ## Close to other games
@@ -384,20 +433,15 @@ on your jobs list.
   chunky pixel panels and categories.
 - **Eco** (which the owner loves for its collaboration) has shared construction too. Ours keeps the owner's rule against
   racing ahead: building costs the same materials and swings as before, at walking pace, and stops when you step away.
-- **The look of new things is a question for the owner (see "For the owner").** It covers the take-down marks, the jobs
-  list, and possibly the mode names. That's where the reviewer suggested a Queensland building-site touch.
+- **A Queensland building-site touch (owner).** Take-down marks are an orange spray-painted cross, the way a tradie marks a
+  tree or a wall. Your jobs are a job sheet on a clipboard. "Plan" and "Build" stay, as the owner's own words. Plans keep
+  today's hatched look.
 
 ## For the owner
 
-1. **A building-site look, to set it apart from RimWorld.** The reviewer suggested these:
-   - take-down marks as an orange spray-painted cross, the way a tradie marks a tree or wall;
-   - the jobs list drawn as a job sheet on a clipboard;
-   - plans set out with pegs and string lines;
-   - renaming the modes "Peg it out" and "Build it".
-
-   My pick is the orange cross and the clipboard, with "Plan" and "Build" kept as the owner's own words. Plans keep their
-   hatched look for now.
-2. **The three Part 1 lines** listed under "Constraints".
+- **The three Part 1 lines** listed under "Constraints" change when this is approved.
+- **Decided on 17 December 2026 (owner):** the orange cross and the clipboard, keeping "Plan" and "Build". Pegs and string
+  lines for plans, and renaming the modes, were offered and not chosen.
 
 ## Tests (the builder adds to these)
 
@@ -405,7 +449,9 @@ on your jobs list.
   - B enters build mode, and B or Esc leaves it;
   - sleep, passing out, rescue and being knocked over close it;
   - the camera comes back to your character;
-  - Space finds your character.
+  - Space finds your character;
+  - walking, using or swinging something, the hotbar, storage, the phone, the map, crafting, the character screen,
+    starting a chat and Z all stop the work.
 - **Keep placing:** picking once places again on every click until you right-click or pick something else.
 - **Plan and Build:**
   - Plan never adds a job.
@@ -417,12 +463,18 @@ on your jobs list.
   - a job built by someone else drops off;
   - a stuck walk gives up with "Can't get there";
   - a room with no door doesn't shut your character in;
-  - leaving build mode finishes only what can be paid for;
-  - two minutes idle stops everything;
+  - leaving build mode keeps a budget, and a friend refilling storage doesn't let it spend more;
+  - five minutes idle pauses the list after a 30-second countdown, camera moves count as being there, and a key starts it
+    again;
+  - a "Can't get there" job doesn't retry on the timer;
+  - your character never stands on the piece it's building;
   - hosting another game empties the list.
 - **Taking down:**
   - an area drag never catches a friend's built things;
-  - a friend's plan can't be cleared from afar.
+  - a friend's plan can't be cleared from afar, by a click or a drag, with `unplan` or `unwant`, even by a PC that asks the
+    host directly;
+  - clearing a floor plan leaves anyone's planned build on the same tile;
+  - with your character indoors, walls of other buildings can still be pointed at.
 - **Answers:** a job's "Too far" goes to the list, not the pointer.
 - **The hammer:**
   - no hammer box;
@@ -439,7 +491,7 @@ on your jobs list.
   - tiles are whole pixels straight down.
 - **Take-down marks (step 3):**
   - placed and cleared;
-  - gone when the thing changes;
+  - gone when the thing is removed or moved, kept when something's stored in it;
   - saved and sent to someone joining;
   - an old save with no `marks` field loads;
   - a bad mark doesn't stop a save opening.
@@ -452,8 +504,8 @@ on your jobs list.
 ## Left to the builder
 
 - **The keys inside the tray,** and whether Tab is the right key for Plan/Build.
-- **How the markers look:** the job mark, the character marker and the edge arrow, all within the dithered pixel dusk style
-  the owner approved.
+- **How the markers look:** the job mark, the character marker, the edge arrow, the orange cross and the clipboard, all
+  within the dithered pixel dusk style the owner approved.
 - **How often waiting jobs try again,** and how "nearest" is measured: walking distance or straight line.
 - **The exact zoom levels added for top-down,** after checking frame time with the forest on screen.
 - **The camera code for square tiles.** Known so far:
@@ -468,15 +520,17 @@ on your jobs list.
 
 1. **Build mode with Plan and Build, and the hammer gone.** It has to land in one piece, because taking the hammer away
    without jobs would leave no way to build. It covers:
-   - the tray, entering and leaving, and the roaming camera with the character marker, edge arrow and Space;
-   - hidden roofs, and keep-placing;
+   - the tray, entering and leaving, and the roaming camera with the character marker and Space;
+   - every building open to the pointer, and keep-placing;
    - jobs with walking, building, finishing and taking down;
-   - Move within reach, and Roof;
+   - Move, Roof and table-top things, from where your character stands, as today;
    - the Off hand slot;
    - the map no longer building.
 2. **The top-down view and seeing friends.** It covers the glide, square tiles, the extra zoom, no cutaway, thinned
-   treetops, friends' names from above, and "Jo's on it". This comes straight after step 1, because it's half of what the
-   owner asked for.
+   treetops, friends' names from above, the edge arrow, and "Jo's on it". This comes straight after step 1, because it's
+   half of what the owner asked for.
+   - **Steps 1 and 2 go into main together** (my call, after review). Otherwise, between them, far-off planning would only be
+     in the slanted view, behind trees and front walls, with the map no longer able to do it.
 3. **Take-down marks in Plan mode.** They're new saved state, so they come last.
 
 ## Reviews
@@ -490,7 +544,8 @@ against the code before acting on them.
 - **Bulk jobs.** Dragging over plans that are already there adds them all.
 - **Half-built things** can be finished.
 - **Leaving build mode.** Your character now finishes only what it can pay for. Retrying is only while you're in build mode.
-  It stops after two minutes idle, and on sleep and rescue. Jobs are cleared when you leave the land.
+  It stops when you're idle, and on sleep and rescue (both refined after the fourth review). Jobs are cleared when you
+  leave the land.
 - **Area take-down** never catches a friend's built things, and a friend's plans can't be wiped from afar.
 - **Walling yourself in** is checked before the last wall.
 - **Move** stays within reach.
@@ -504,11 +559,26 @@ against the code before acting on them.
 - **Take-down marks** are cleared when their thing changes, never block a save, and start empty in old saves.
 - **Part 1.** The line about "clicking from above" is added to the lines the owner needs to approve.
 
+**Changed after the fourth review (checking the fixes):**
+- **`unplan` and `unwant` let anyone clear anyone's plans from anywhere.** Now the host only clears someone else's plan
+  when you're within reach of it. `unplan` also stops sweeping up planned builds.
+- **"Only what it can pay for" now means a budget** fixed as you leave, and the list of actions that stop work is spelt out.
+- **Being idle pauses the list** instead of ending the work, and the reason given is corrected. A fifth check then made it
+  five minutes with a countdown, counting camera moves as being there.
+- **"Can't get there" doesn't retry on the timer.**
+- **Build mode opens every building to the pointer,** ignoring both roofs and the room you're in.
+- **Your character never stands on the piece it's building.**
+- **Take-down marks survive a build being updated,** and only go when it's removed or moved.
+- **`place` is in the list of requests.** The map's B line is reworded, and `heading` is kept out of saves.
+- **Step 1 is smaller.** Move, Roof and table-top things work from where you stand, with a reach ring. The edge arrow moves
+  to step 2. Steps 1 and 2 go into main together.
+
 **Where I disagreed:**
 - **Pausing.** One reviewer said today's build menu pauses solo play, so build mode should too. It doesn't: only the Esc menu
   pauses (`Main._process`, `around.has_menu()`), so nothing changes there.
 
 **Not done:**
-- **Long moves (carrying a built thing across the land).** These need new saved state, so they're left for later.
+- **Long moves (carrying a built thing across the land),** and walking over to move things or put roofs on. These are left
+  for later. Long moves need new saved state.
 - **A note in chat when a job takes from shared storage.** It's no longer needed, now that jobs only use storage while you're
-  in build mode or can pay at once.
+  in build mode, or within the budget set as you leave.
