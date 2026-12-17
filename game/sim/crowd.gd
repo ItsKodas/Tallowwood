@@ -88,9 +88,13 @@ func next_spot(me: Dictionary, to: Vector2, speed: float, seconds: float, others
 	var on_way: Vector2 = me.at - aside
 	var along := to - on_way
 	var ahead := along.normalized() if along.length() > 0.001 else Vector2.from_angle(me.get("facing", 0.0))
-	var left := Vector2(ahead.y, -ahead.x)
-	# Straight on, for working out who's in the way. Where they really go is round any corner, below.
+	# Straight on, for working out who's in the way, or along the corner they're going round.
 	var next_on_way := on_way.move_toward(to, speed * seconds)
+	var corner := _corner_now(me, on_way, to)
+	if not corner.is_empty():
+		ahead = _heading(corner, corner.s).normalized()
+		next_on_way = _bend(corner, minf(corner.s + speed * seconds / corner.long, 1.0))
+	var left := Vector2(ahead.y, -ahead.x)
 	if _boxes == null:
 		_boxes = _boxes_of(vehicles)
 	var boxes: Array = _boxes
@@ -129,11 +133,7 @@ func next_spot(me: Dictionary, to: Vector2, speed: float, seconds: float, others
 # Along their way by far, curving round a corner rather than turning on the spot. Where they get to on the way. Once round,
 # the corner's cell is done with.
 func _along_way(me: Dictionary, on_way: Vector2, to: Vector2, far: float) -> Vector2:
-	var corner: Dictionary = me.get("corner", {})
-	# Gone somewhere else since, or put somewhere: straight on from here.
-	if not corner.is_empty() and (corner.c != to or _bend(corner, corner.s).distance_to(on_way) > 0.05):
-		me.erase("corner")
-		corner = {}
+	var corner := _corner_now(me, on_way, to)
 	if corner.is_empty() and far > 0.0 and me.get("way", []).size() >= 2:
 		var next: Vector2 = Vector2(me.way[1]) + Vector2.ONE * 0.5
 		var near := on_way.distance_to(to)
@@ -148,12 +148,25 @@ func _along_way(me: Dictionary, on_way: Vector2, to: Vector2, far: float) -> Vec
 		return on_way.move_toward(to, far)
 	corner.s = minf(corner.s + far / corner.long, 1.0)
 	var spot := _bend(corner, corner.s)
-	var heading: Vector2 = 2.0 * (1.0 - corner.s) * (corner.c - corner.a) + 2.0 * corner.s * (corner.b - corner.c)
-	me.facing = heading.angle()
+	me.facing = _heading(corner, corner.s).angle()
 	if corner.s >= 1.0:
 		me.erase("corner")
 		me.way.pop_front()
 	return spot
+
+
+# The corner they're partway round, or nothing. Gone somewhere else since, or put somewhere, it's straight on from here.
+static func _corner_now(me: Dictionary, on_way: Vector2, to: Vector2) -> Dictionary:
+	var corner: Dictionary = me.get("corner", {})
+	if not corner.is_empty() and (corner.c != to or _bend(corner, corner.s).distance_to(on_way) > 0.05):
+		me.erase("corner")
+		return {}
+	return corner
+
+
+# Which way they're going partway round a corner. Never nothing: the corner always turns.
+static func _heading(corner: Dictionary, s: float) -> Vector2:
+	return 2.0 * (1.0 - s) * (corner.c - corner.a) + 2.0 * s * (corner.b - corner.c)
 
 
 # Partway round a corner, from 0 to 1: in towards its middle and out again.
@@ -174,6 +187,7 @@ func _in_the_way(me: Dictionary, ahead: Vector2, left: Vector2, others: Array) -
 	var through: Variant = me.get("through")
 	var still_through := false
 	var my_line := _line_of(me)
+	var is_straight: bool = me.get("aside", Vector2.ZERO).length() < 0.001
 	var reach := LOOKS_AHEAD + PLAYER_ROOM
 	for one in _everyone_of(others):
 		if one.id == me.id and not one.is_player:
@@ -191,8 +205,11 @@ func _in_the_way(me: Dictionary, ahead: Vector2, left: Vector2, others: Array) -
 		# In the same queue, they're moving up, not in the way.
 		if my_line != 0 and one.line == my_line:
 			continue
-		# Ahead, or still beside them: they stay stepped aside until they're past.
+		# Ahead, or still beside them: they stay stepped aside until they're past. Someone just behind who they aren't
+		# stepping round is following them, which round a corner can look like beside.
 		if forward <= -one.room or forward > LOOKS_AHEAD + one.room or absf(across) >= one.room:
+			continue
+		if forward < 0.0 and is_straight:
 			continue
 		if nearest.is_empty() or forward < nearest.forward:
 			nearest = one.merged({"forward": forward, "across": across, "at": at, "narrow": one.of.get("narrow", false) if one.of != null else false})

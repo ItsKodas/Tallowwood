@@ -13,6 +13,8 @@ const SEES := 7.0
 const OURS := 3.0
 const MOVING := 2.0
 const BUILT := 1.0
+# How many lift a hand to a truck going past at dusk, so a crowd doesn't wave as one.
+const WAVES := 0.25
 
 
 # Something within sight in front of them, from things ([{at, worth}]), the worthier the likelier. Its spot, or null.
@@ -35,3 +37,10 @@ static func pick(at: Vector2, facing: float, things: Array, luck: RandomNumberGe
 		if pick_at <= 0.0:
 			return one.at
 	return seen[-1].at
+
+
+# Whether this one waves at this truck, if they see it. Every PC agrees, though it's only looked at.
+static func waves_at(id: int, vehicle_id: int) -> bool:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = hash([id, vehicle_id, "wave"])
+	return luck.randf() < WAVES

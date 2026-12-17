@@ -61,13 +61,13 @@ func test_glancing_keeps_them_walking(t):
 	t.eq(steps[0], steps[1], "the same steps")
 
 
-func test_wave_at_a_passing_truck(t):
-	start()
+# How many waves someone standing at this hour, facing this way, gives a semi driving past.
+func _waves(id: int, hour: float, facing: float) -> int:
 	var was := Session.state
 	Session.state = land.state
-	land.state.hour = 18.0
+	land.state.hour = hour
 	var highway := Highway.new()
-	var shopper := [77, 20.5, 2.5, -PI / 2.0, -1, -1.0]
+	var shopper := [id, 20.5, 2.5, facing, -1, -1.0]
 	var waves := 0
 	var semi_x := 40.0
 	for frame in 60 * 8:
@@ -75,10 +75,48 @@ func test_wave_at_a_passing_truck(t):
 		if frame % 6 == 0:
 			highway.hear({"vehicles": PackedFloat32Array([900, Traffic.LENGTHS.keys().find("semi"), semi_x, 0.0, Traffic.CRUISE, -1, Traffic.DRIVING, 0.0, 0.0]), "people": PackedFloat32Array(shopper)})
 		highway.step(FRAME, 0.0)
-		var manner: Manner = highway._shoppers[77].person.manner
+		var manner: Manner = highway._shoppers[id].person.manner
 		if manner._next == "wave":
 			waves += 1
 			manner._next = ""
 	Session.state = was
 	highway.free()
-	t.eq(waves, 1, "waved once")
+	return waves
+
+
+# The first of these ids who'd wave at truck 900, or wouldn't.
+func _one_who(waves: bool) -> int:
+	for id in range(1, 200):
+		if Glances.waves_at(id, 900) == waves:
+			return id
+	return -1
+
+
+# At dusk, some lift a hand to a passing truck, once.
+func test_wave_at_a_passing_truck(t):
+	start()
+	t.eq(_waves(_one_who(true), 18.0, -PI / 2.0), 1, "waved once")
+
+
+func test_some_never_wave(t):
+	start()
+	t.eq(_waves(_one_who(false), 18.0, -PI / 2.0), 0, "not everyone waves")
+
+
+func test_no_waving_in_the_day(t):
+	start()
+	t.eq(_waves(_one_who(true), 12.0, -PI / 2.0), 0, "not at midday")
+
+
+func test_no_waving_with_their_back_to_it(t):
+	start()
+	t.eq(_waves(_one_who(true), 18.0, PI / 2.0), 0, "facing away")
+
+
+# About one in four, so a crowd doesn't wave as one.
+func test_about_one_in_four_wave(t):
+	var waves := 0
+	for id in range(1, 401):
+		if Glances.waves_at(id, 900 + id % 7):
+			waves += 1
+	t.ok(waves > 70 and waves < 130, "%d of 400" % waves)

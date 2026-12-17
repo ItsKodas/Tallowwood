@@ -305,14 +305,18 @@ func _look_about(id: int, one: Dictionary, drawn: Dictionary, seconds: float, ho
 			one.glance_left = one.luck.randf_range(Glances.LASTS.x, Glances.LASTS.y)
 	if one.still <= 0.0 or one.get("carries", -1) >= 0 or one.get("sits", false):
 		return
+	var is_dusk := hour >= DUSK.x and hour <= DUSK.y
 	for vehicle_id in _vehicles:
 		var vehicle: Dictionary = _vehicles[vehicle_id]
-		if vehicle.kind == "semi" and vehicle.doing == Traffic.DRIVING and not one.waved.has(vehicle_id):
-			var far := Vector2(vehicle.look.position.x, vehicle.look.position.z).distance_to(at)
-			if far < Glances.SEES:
-				one.waved[vehicle_id] = true
+		if not is_dusk or vehicle.kind != "semi" or vehicle.doing != Traffic.DRIVING or one.waved.has(vehicle_id):
+			continue
+		var to := Vector2(vehicle.look.position.x, vehicle.look.position.z) - at
+		# Only at a truck they can see, and only some of them.
+		if to.length() < Glances.SEES and absf(angle_difference(drawn.facing, to.angle())) < Person.SEES_TO:
+			one.waved[vehicle_id] = true
+			if Glances.waves_at(id, vehicle_id):
 				person.manner.then("wave")
-	if not one.shaded and hour >= DUSK.x and hour <= DUSK.y and absf(angle_difference(drawn.facing, sun_way(hour))) < INTO_THE_SUN:
+	if not one.shaded and is_dusk and absf(angle_difference(drawn.facing, sun_way(hour))) < INTO_THE_SUN:
 		one.shaded = true
 		person.manner.then("shade")
 

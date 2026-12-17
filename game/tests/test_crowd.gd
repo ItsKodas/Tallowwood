@@ -254,3 +254,23 @@ func test_turns_are_smooth(t):
 	# A quarter turn takes about a third of a second, not one frame.
 	t.ok(sharpest < 0.15, "turns at most %s in a frame" % sharpest)
 	t.ok(facing_most < 0.15, "and faces round at most %s in a frame" % facing_most)
+
+
+# Round a corner, someone close behind at the same pace is still behind: the one in front doesn't stop or step aside for them.
+func test_round_a_corner_they_look_ahead(t):
+	_open()
+	var leader := _shopper(2, Vector2i(8, 8), Vector2i(8, 8), {"speed": 2.1})
+	leader.way = [Vector2i(9, 8), Vector2i(10, 8), Vector2i(10, 9), Vector2i(10, 10), Vector2i(10, 11)]
+	var follower := _shopper(1, Vector2i(8, 8), Vector2i(8, 8), {"speed": 2.1})
+	follower.at = Vector2(7.9, 8.5)
+	follower.way = [Vector2i(8, 8), Vector2i(9, 8), Vector2i(10, 8), Vector2i(10, 9), Vector2i(10, 10), Vector2i(10, 11)]
+	var held := 0.0
+	var aside := 0.0
+	for i in 60 * 5:
+		if _step_all() == 0:
+			break
+		if not leader.way.is_empty():
+			held = maxf(held, leader.get("held", 0.0))
+			aside = maxf(aside, leader.get("aside", Vector2.ZERO).length())
+	t.eq(held, 0.0, "the one in front never held up")
+	t.ok(aside < 0.01, "nor stepped aside: %s" % aside)
