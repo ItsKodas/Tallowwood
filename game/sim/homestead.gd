@@ -154,6 +154,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Parking.drop_bad_marks(state)
 	# Visitors don't last past a save.
 	state.visitors_on = {}
+	# Nor does where anyone was heading to build.
+	state.heading = {}
 	state.rest_open = false
 	# Nor do customers, whoever was applying for work, or a lot half made.
 	state.applicant = {}
@@ -327,6 +329,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.money = change.money
 		"visitors_on":
 			to.visitors_on = change.on
+		"heading":
+			if change.to.is_empty():
+				to.get_or_add("heading", {}).erase(change.name)
+			else:
+				to.get_or_add("heading", {})[change.name] = change.to
 		"rest_open":
 			to.rest_open = change.is
 		"staff":
@@ -438,6 +445,8 @@ func arrive(name: String, look: Dictionary) -> void:
 
 
 func go_away(name: String) -> void:
+	if state.get("heading", {}).has(name):
+		change({"do": "heading", "name": name, "to": {}})
 	if state.people.has(name) and state.people[name].here:
 		making.put_away(name)
 		rescue.forget(name)
@@ -630,6 +639,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return carpentry.start(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"unwant":
 			return carpentry.unwant(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"heading":
+			return _head(name, args)
 		"lie_down":
 			return _lie_down(name, args.bed) if _are(args, {"bed": TYPE_INT}) else NONSENSE
 		"get_up":
@@ -640,6 +651,31 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"sit":
 			return _sit(name, args.id, args.place) if _are(args, {"id": TYPE_INT, "place": TYPE_INT}) else NONSENSE
 	return NONSENSE
+
+
+# Where my character is walking to build or take down, for friends to see: a plan or piece's place, a planned or built
+# thing's id, a cell of soil, or nothing.
+func _head(name: String, to: Dictionary) -> String:
+	if to.is_empty():
+		if state.get("heading", {}).has(name):
+			change({"do": "heading", "name": name, "to": {}})
+		return ""
+	if to.size() != 1:
+		return NONSENSE
+	var is_there := false
+	if _are(to, {"at": TYPE_VECTOR2I}):
+		is_there = state.plans.has(to.at) or not Carpentry.piece_at(state, to.at).is_empty()
+	elif _are(to, {"id": TYPE_INT}):
+		is_there = state.wanted.has(to.id) or state.builds.has(to.id)
+	elif _are(to, {"cell": TYPE_VECTOR2I}):
+		is_there = state.soil.has(to.cell)
+	else:
+		return NONSENSE
+	if not is_there:
+		return GONE
+	if state.get("heading", {}).get(name) != to:
+		change({"do": "heading", "name": name, "to": to})
+	return ""
 
 
 static func _are(args: Dictionary, types: Dictionary) -> bool:
