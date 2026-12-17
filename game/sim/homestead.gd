@@ -155,8 +155,9 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Strings.drop_bad(state)
 	Farming.drop_bad_soil(state)
 	Parking.drop_bad_marks(state)
-	# Visitors don't last past a save.
+	# Visitors don't last past a save, nor do the cars in car spaces.
 	state.visitors_on = {}
+	state.in_spaces = {}
 	state.rest_open = false
 	# Nor do customers, whoever was applying for work, or a lot half made.
 	state.applicant = {}
@@ -342,6 +343,15 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.money = change.money
 		"visitors_on":
 			to.visitors_on = change.on
+		# A car parked in a car space, {id, kind}, or {} when it's gone. Space 0 with {} empties them all.
+		"in_space":
+			var in_spaces: Dictionary = to.get_or_add("in_spaces", {})
+			if not change.car.is_empty():
+				in_spaces[change.space] = change.car
+			elif change.space == 0:
+				in_spaces.clear()
+			else:
+				in_spaces.erase(change.space)
 		"rest_open":
 			to.rest_open = change.is
 		"staff":

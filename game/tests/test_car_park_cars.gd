@@ -1,0 +1,372 @@
+extends "res://tests/helper.gd"
+
+# Car parks: cars that book a space, stay on the road until their turn, turn in and park nose first.
+
+
+# Puts something straight into the world, finished, without anyone building it. Gives its id.
+func put(what: String, cell: Vector2i, turn := 0, extra := {}) -> int:
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": what, "cell": cell, "turn": turn, "left": 0}.merged(extra, true)})
+	return id
+
+
+# Driveway over every cell from one corner to the other, both included.
+func pave(from: Vector2i, to: Vector2i) -> void:
+	for y in range(from.y, to.y + 1):
+		for x in range(from.x, to.x + 1):
+			put("driveway", Vector2i(x, y))
+
+
+func fresh() -> void:
+	start()
+	clear_land()
+	land.traffic._until_next = [1e9, 1e9]
+
+
+# One car park, as in test_car_park_route: a crossing at x 20..25 down to a lane at y 10..15 running x 10..35, 13 spaces
+# below the lane facing up and 10 above it facing down. leave is cells left without driveway.
+func sample(seed := -1, leave: Array = [], no_crossing := false) -> void:
+	fresh()
+	var puts: Array = []
+	var cells: Array[Vector2i] = []
+	for y in range(-2 if not no_crossing else 0, 10):
+		for x in range(20, 26):
+			cells.append(Vector2i(x, y))
+	for y in range(10, 20):
+		for x in range(10, 36):
+			cells.append(Vector2i(x, y))
+	for y in range(6, 10):
+		for x in range(10, 36):
+			if x < 20 or x > 25:
+				cells.append(Vector2i(x, y))
+	for cell in cells:
+		if not cell in leave:
+			puts.append(["driveway", cell, 0])
+	for x in range(10, 36, 2):
+		puts.append(["car_space", Vector2i(x, 16), 0])
+	for x in [10, 12, 14, 16, 18, 26, 28, 30, 32, 34]:
+		puts.append(["car_space", Vector2i(x, 6), 2])
+	if seed >= 0:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed
+		for i in range(puts.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var keep: Variant = puts[i]
+			puts[i] = puts[j]
+			puts[j] = keep
+	for one: Array in puts:
+		put(one[0], one[1], one[2])
+
+
+# The sample with the lane carried on 4 tiles past each end of the rows of spaces, so every space can be used.
+func roomy(seed := -1, leave: Array = []) -> void:
+	sample(seed, leave)
+	pave(Vector2i(6, 10), Vector2i(9, 15))
+	pave(Vector2i(36, 10), Vector2i(39, 15))
+
+
+func map() -> LaneMap:
+	return LaneMap.of(land.state)
+
+
+# Runs the road, with nobody asleep and no day ending.
+func drive(seconds: float) -> void:
+	for i in int(seconds / 0.05):
+		land.traffic.step(0.05)
+
+
+# Without wiping the land: a crate of stock on free grass, and a sign by the road selling it. Gives the crate's id.
+func stock_up(sells: Array, stock: Dictionary, crate_at := Vector2i(27, 2), sign_at := Vector2i(28, 0)) -> int:
+	land.stand(SAM, Vector2(crate_at) + Vector2(0.5, 1.5))
+	var crate := build(SAM, "crate", crate_at)
+	give(SAM, stock)
+	land.request(SAM, "store_all", {"id": crate})
+	land.stand(SAM, Vector2(sign_at) + Vector2(1.0, 1.5))
+	var sign := build(SAM, "sign", sign_at)
+	land.request(SAM, "paint", {"id": sign, "sells": sells})
+	return crate
+
+
+# A wiped land with the crate and sign, as in test_traffic.
+func open_up(sells: Array, stock: Dictionary, crate_at := Vector2i(27, 2), sign_at := Vector2i(28, 0)) -> int:
+	fresh()
+	return stock_up(sells, stock, crate_at, sign_at)
+
+
+# The roomy car park with wood for sale by it.
+func car_park_open() -> int:
+	roomy()
+	return stock_up(["wood"], {"wood": 40})
+
+
+# The build id's cell.
+func cell_of(id: int) -> Vector2i:
+	return Vector2i(land.state.builds[id].cell)
+
+
+# Steps until the car is doing that, for at most this long. Whether it got there.
+func until(car: Dictionary, doing: int, seconds := 40.0) -> bool:
+	for i in int(seconds / 0.05):
+		if car.doing == doing:
+			return true
+		land.traffic.step(0.05)
+	return car.doing == doing
+
+
+# The tiles of the space at this cell.
+func space_rect(lanes: LaneMap, cell: Vector2i) -> Rect2i:
+	var faces: Vector2i = lanes.spaces[cell].faces
+	return Rect2i(cell, Vector2i(2, 4) if faces.x == 0 else Vector2i(4, 2))
+
+
+# As in test_car_park_route: the first point whose ute isn't all on lane, the space or the road, or -1.
+func first_misfit(lanes: LaneMap, cell: Vector2i, route: Dictionary) -> int:
+	var own := space_rect(lanes, cell)
+	var long: float = Traffic.LENGTHS.ute / 2.0
+	var wide: float = Traffic.HALF_WIDE
+	var points: PackedVector2Array = route.points
+	var facings: PackedFloat32Array = route.facings
+	for i in points.size():
+		var px: float = points[i].x
+		var py: float = points[i].y
+		var facing: float = facings[i]
+		var fx := cos(facing)
+		var fy := sin(facing)
+		for a in [1.0, -1.0]:
+			for b in [1.0, -1.0]:
+				var qx: float = px + fx * long * a - fy * wide * b
+				var qy: float = py + fy * long * a + fx * wide * b
+				var at := Vector2i(floori(qx + CarParkRoute.NUDGE), floori(qy + CarParkRoute.NUDGE))
+				if at.y > -3 and not lanes.lanes.has(at) and not own.has_point(at):
+					return i
+	return -1
+
+
+# A car parked on the roadside at x, with nobody out of it.
+func parked_on_roadside(x: float) -> Dictionary:
+	var car := land.traffic.add(true, "car", ["wood"])
+	car.merge({"wants": [], "rests": false, "doing": Traffic.PARKED, "spot": x, "x": x, "y": Plot.LAYBY, "speed": 0.0, "passes": true}, true)
+	return car
+
+
+func test_a_car_parks_nose_first_in_a_space(t):
+	car_park_open()
+	var car := land.traffic.add(true, "car", ["wood"])
+	t.ok(until(car, Traffic.IN_SPACE), "parked in a space, doing %d" % car.doing)
+	if car.doing != Traffic.IN_SPACE:
+		return
+	var parked := CarParkRoute.parked_at(map(), cell_of(car.lot))
+	t.ok(Vector2(car.x, car.y).distance_to(parked.position) <= 0.05, "at %s, the space's middle is %s" % [Vector2(car.x, car.y), parked.position])
+	t.ok(absf(angle_difference(car.facing, parked.facing)) <= 0.05, "nose in: %.3f, wants %.3f" % [car.facing, parked.facing])
+	t.eq(car.speed, 0.0, "stopped")
+	t.ok(map().lanes.has(Vector2i(car.door.floor())), "the driver gets out in the lane behind it, at %s" % car.door)
+	t.eq(land.state.in_spaces.get(car.lot), {"id": car.id, "kind": "car"}, "everyone hears the space is taken")
+	t.ok(land._changes.any(func(one): return one.do == "in_space" and one.space == car.lot), "sent as a change")
+
+
+func test_on_its_way_its_body_stays_on_driveway_or_road(t):
+	car_park_open()
+	var car := land.traffic.add(true, "car", ["wood"])
+	var lanes := map()
+	var ticks := 0
+	var bad := ""
+	for i in 800:
+		land.traffic.step(0.05)
+		if car.doing == Traffic.TURNING_IN:
+			ticks += 1
+			var at := {"points": PackedVector2Array([Vector2(car.x, car.y)]), "facings": PackedFloat32Array([car.facing])}
+			if bad == "" and first_misfit(lanes, cell_of(car.lot), at) >= 0:
+				bad = "%s facing %.2f" % [Vector2(car.x, car.y), car.facing]
+		if car.doing == Traffic.IN_SPACE:
+			break
+	t.ok(ticks > 20, "turned in for %d steps" % ticks)
+	t.eq(bad, "", "its corners all on lane, its space or the road")
+	t.eq(car.doing, Traffic.IN_SPACE, "and parked")
+
+
+func test_cars_behind_never_overlap_one_turning_in(t):
+	car_park_open()
+	var car := land.traffic.add(true, "car", ["wood"])
+	var behind := land.traffic.add(true, "car")
+	behind.merge({"wants": [], "rests": false, "x": car.x + 6.0}, true)
+	var closest := INF
+	var turned := false
+	for i in 800:
+		land.traffic.step(0.05)
+		turned = turned or car.doing == Traffic.TURNING_IN
+		if car.y < Plot.ROAD_EDGE + Traffic.LENGTHS.car / 2.0 and land.traffic.vehicles.has(behind):
+			closest = minf(closest, absf(car.x - behind.x))
+		if car.doing == Traffic.IN_SPACE:
+			break
+	t.ok(turned, "it turned in")
+	t.ok(closest >= Traffic.LENGTHS.car, "%.2f apart at the closest" % closest)
+
+
+func test_only_one_car_moves_in_the_car_park(t):
+	car_park_open()
+	var car := land.traffic.add(true, "car", ["wood"])
+	t.ok(until(car, Traffic.TURNING_IN), "the first turns in")
+	t.ok(land.traffic.is_car_park_busy(), "so the car park's busy")
+	var next := land.traffic.add(true, "car", ["wood"])
+	next.x = 95.0
+	land.traffic.step(0.05)
+	t.ok(car.doing == Traffic.TURNING_IN and next.doing != Traffic.DRIVING, "the next decided while the first was turning in")
+	t.ok(until(next, Traffic.PARKED), "the next parks, doing %d" % next.doing)
+	t.ok(not next.has("lot"), "on the roadside")
+
+
+func test_a_far_space_loses_to_a_near_roadside_spot(t):
+	roomy()
+	stock_up(["wood"], {"wood": 40}, Vector2i(70, 2), Vector2i(70, 0))
+	var car := land.traffic.add(true, "car", ["wood"])
+	t.ok(until(car, Traffic.PARKED), "parked, doing %d" % car.doing)
+	t.ok(not car.has("lot"), "on the roadside, by the sign")
+
+
+func test_trucks_staff_and_caravans_never_use_spaces(t):
+	var crate := car_park_open()
+	var sign: int = land.state.next_id - 1
+	var booked := []
+	var caravan := land.traffic.add(true, "caravan", ["wood"])
+	land.traffic.send_truck(999)
+	land.change({"do": "staff", "name": "Kim", "by": SAM, "staff": {"look": 424242, "job": "counter", "post": crate, "start": 0, "end": 23, "worked": 0.0}})
+	land.staff._send_for("Kim", land.state.staff.Kim)
+	var applicant := land.traffic.add(true, "car")
+	applicant.merge({"applying": sign, "rests": false, "wants": []}, true)
+	var stopped := false
+	for i in 1200:
+		land.traffic.step(0.05)
+		stopped = stopped or caravan.doing == Traffic.PARKED
+		for one in land.traffic.vehicles:
+			if one.has("lot") or one.doing > Traffic.LEAVING:
+				booked.append(one.kind)
+	t.ok(stopped, "the caravan stopped on the roadside")
+	t.eq(booked, [], "nobody of them took a space")
+
+
+func test_an_unused_space_is_never_chosen(t):
+	var gap: Array = []
+	for y in range(10, 16):
+		gap.append_array([Vector2i(18, y), Vector2i(19, y)])
+	roomy(-1, gap)
+	# Goods are only sold from storage near the sign, so the sign's by the crate too.
+	var crate := stock_up(["wood"], {"wood": 200}, Vector2i(12, 2), Vector2i(12, 0))
+	var lanes := map()
+	t.ok(not CarParkRoute.is_routable(lanes, Vector2i(12, 16)) and not CarParkRoute.is_routable(lanes, Vector2i(12, 6)), "the spaces by the crate can't be used")
+	var nearest := Vector2i(-1, -1)
+	for cell: Vector2i in lanes.spaces:
+		var far: float = CarParkRoute.parked_at(lanes, cell).position.distance_to(Plot.middle_of(land.state.builds[crate]))
+		if nearest.x < 0 or far < CarParkRoute.parked_at(lanes, nearest).position.distance_to(Plot.middle_of(land.state.builds[crate])):
+			nearest = cell
+	t.ok(nearest.x < 19, "the nearest space to the crate is one of them, %s" % nearest)
+	var booked := {}
+	for i in 10:
+		land.traffic.add(true, "car", ["wood"])
+		for step in 240:
+			land.traffic.step(0.05)
+			for one in land.traffic.vehicles:
+				if one.has("lot"):
+					booked[cell_of(one.lot)] = true
+	t.ok(land.today.stopped > 0, "%d stopped" % land.today.stopped)
+	t.eq(booked.keys().filter(func(cell: Vector2i) -> bool: return cell.x < 19), [], "none past the gap")
+	t.eq(booked.keys().filter(func(cell: Vector2i) -> bool: return not CarParkRoute.is_routable(lanes, cell)), [], "none that can't be used")
+
+
+func test_a_car_park_upstream_of_the_sign_is_used(t):
+	roomy()
+	# Goods are only sold from storage near the sign, so the crate's by the sign.
+	stock_up(["wood"], {"wood": 40}, Vector2i(7, 2), Vector2i(5, 0))
+	var car := land.traffic.add(true, "car", ["wood"])
+	var crossed_at := INF
+	for i in 400:
+		land.traffic.step(0.05)
+		if car.has("lot"):
+			crossed_at = car.x
+			break
+	t.ok(car.has("lot"), "it booked a space")
+	t.ok(crossed_at > 26.0, "before it reached the crossing, at %.1f" % crossed_at)
+
+
+func test_a_booked_car_stays_a_road_car_until_its_turn(t):
+	car_park_open()
+	var car := land.traffic.add(true, "car", ["wood"])
+	var was_booked := false
+	var wrong := []
+	var turned_at := -1.0
+	for i in 800:
+		land.traffic.step(0.05)
+		if car.doing in [Traffic.PULLING_IN, Traffic.PARKED, Traffic.LEAVING]:
+			wrong.append("got a roadside place")
+		if car.has("lot") and car.doing == Traffic.DRIVING:
+			was_booked = true
+			if car.x < car.spot:
+				wrong.append("on the road past its turn at %.2f" % car.x)
+			if car.bay != car.lot:
+				wrong.append("bay %d isn't its space" % car.bay)
+		if car.doing == Traffic.TURNING_IN and turned_at < 0.0:
+			turned_at = car.speed
+			t.near(car.x, car.spot, "turns where its way in starts")
+		if car.doing == Traffic.IN_SPACE:
+			break
+	t.ok(was_booked, "booked while on the road")
+	t.ok(turned_at >= 0.0 and turned_at <= Traffic.IN_CAR_PARK + 0.3, "slowed to %.2f for the turn" % turned_at)
+	t.eq(wrong, [], "")
+	t.eq(car.doing, Traffic.IN_SPACE, "and parked")
+
+
+func test_no_one_pulls_out_in_front_of_a_booked_car(t):
+	car_park_open()
+	var waiting := parked_on_roadside(31.0)
+	var car := land.traffic.add(true, "car", ["wood"])
+	for i in 800:
+		land.traffic.step(0.05)
+		if car.has("lot") and car.x < waiting.x + Traffic.LOOKS_BACK:
+			break
+	t.ok(car.has("lot") and car.doing == Traffic.DRIVING, "the booked car is coming")
+	waiting.doing = Traffic.LEAVING
+	var moved_too_soon := ""
+	var on_road := 0
+	for i in 400:
+		var is_on_road: bool = car.doing == Traffic.DRIVING or car.doing == Traffic.TURNING_IN and car.y < Plot.ROAD_EDGE
+		if not is_on_road:
+			break
+		on_road += 1
+		land.traffic.step(0.05)
+		if moved_too_soon == "" and (waiting.speed > 0.0 or waiting.x != 31.0):
+			moved_too_soon = "with the booked car at %s" % Vector2(car.x, car.y)
+	t.ok(on_road > 10, "the booked car was on the road for %d steps" % on_road)
+	t.eq(moved_too_soon, "", "the roadside car waited")
+	drive(3.0)
+	t.ok(waiting.x < 31.0, "then pulled out")
+
+
+func test_the_roadside_is_unchanged_without_a_car_park(t):
+	open_up(["wood"], {"wood": 200}, Vector2i(24, 3), Vector2i(20, 1))
+	var odd := []
+	for i in 20:
+		land.traffic.add(true, "car", ["wood"])
+		for step in 60:
+			land.traffic.step(0.05)
+			for one in land.traffic.vehicles:
+				if one.has("lot") or one.doing > Traffic.LEAVING:
+					odd.append(one.doing)
+	drive(60.0)
+	t.ok(land.today.stopped > 0, "%d stopped" % land.today.stopped)
+	t.eq(land.today.stopped + land.today.no_space, 20, "everyone stopped or had no room")
+	t.eq(odd, [], "nobody did anything new")
+	t.ok(not land._changes.any(func(one): return one.do == "in_space"), "nothing said about spaces")
+	t.eq(land.state.in_spaces, {}, "")
+	# Two parked side by side, their drivers back in the same moment: only one starts to pull out.
+	land.traffic.clear()
+	var a := parked_on_roadside(30.0)
+	var b := parked_on_roadside(36.0)
+	a.doing = Traffic.LEAVING
+	b.doing = Traffic.LEAVING
+	var started := {}
+	for i in 200:
+		land.traffic.step(0.05)
+		for one in [a, b]:
+			if one.speed > 0.0 and not started.has(one.id):
+				started[one.id] = i
+	t.eq(started.size(), 2, "both went")
+	t.ok(started.size() == 2 and started[a.id] != started[b.id], "one after the other: %s" % [started.values()])
