@@ -58,7 +58,11 @@ static func rain_hours(number: int, day: int, until: float, since := Weather.DAY
 
 
 static func has_rained(number: int, day: int, until: float, forced: Variant = null) -> bool:
-	var hours := rain_hours(number, day, until, Weather.DAY_START, forced)
+	return has_rained_since(number, day, until, Weather.DAY_START, forced)
+
+
+static func has_rained_since(number: int, day: int, until: float, since: float, forced: Variant = null) -> bool:
+	var hours := rain_hours(number, day, until, since, forced)
 	return hours.light + hours.heavy > 0.0
 
 

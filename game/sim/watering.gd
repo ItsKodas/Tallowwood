@@ -43,7 +43,7 @@ func morning(ended: float, been_here: Array) -> void:
 	# A tank finished after the rain had none of it, so it doesn't share in a roof's.
 	var dry := ids.filter(func(id: int) -> bool:
 		var build: Dictionary = state.builds[id]
-		return build.what == "tank" and build.get("done_day", -1) == day and build.has("done_hour") and Water.tank_gain(number, day, ended, build.done_hour, forced) == 0)
+		return build.what == "tank" and build.get("done_day", -1) == day and build.has("done_hour") and not Water.has_rained_since(number, day, ended, build.done_hour, forced))
 	var roof := Water.catches(state, {}, dry)
 	for id: int in ids:
 		var build: Dictionary = state.builds[id]
