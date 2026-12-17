@@ -82,10 +82,36 @@ func test_rain_waters_and_fills(t) -> void:
 	crop(Vector2i(16, 14))
 	land.end_day()
 	t.eq([land.state.soil[TILE].dry, land.state.soil[TILE].ready], [0, ready])
-	t.eq(water_of(low), mini(10 + gain, 100))
+	t.eq(water_of(low), mini(10 + Water.tank_gain(land.state.number, day, 27.0, Weather.DAY_START, null, 2.0), 100), "with the two little roofs beside it")
 	t.eq(water_of(nearly), 100)
 	t.eq(water_of(roofed), 10, "under a roof")
 	t.eq(land.state.soil[Vector2i(16, 14)].dry, 1, "so is the crop there")
+
+
+func test_a_roof_beside_a_tank_fills_it_faster(t) -> void:
+	on_a("showers")
+	var day: int = land.state.day
+	var by_roof := tank(Vector2i(14, 10), 0)
+	var alone := tank(Vector2i(24, 10), 0)
+	for cell in Plot.cells(Rect2i(17, 9, 4, 4)):
+		land.state.roofs[cell] = {}
+	land.end_day()
+	t.eq(water_of(alone), Water.tank_gain(land.state.number, day, 27.0), "a trickle")
+	t.eq(water_of(by_roof), mini(Water.tank_gain(land.state.number, day, 27.0, Weather.DAY_START, null, 16.0), Water.TANK_HOLDS), "the roof's rain")
+	t.ok(water_of(by_roof) > water_of(alone) * 4, "%d against %d" % [water_of(by_roof), water_of(alone)])
+
+
+func test_a_tank_finished_after_the_rain_takes_none_of_the_roofs(t) -> void:
+	var weather := on_a("showers")
+	var day: int = land.state.day
+	var spells: Array = weather.spells
+	var early := tank(Vector2i(14, 10), 0)
+	var late := tank(Vector2i(14, 13), 0, {"done_day": day, "done_hour": spells[spells.size() - 1].to})
+	for cell in Plot.cells(Rect2i(10, 10, 4, 4)):
+		land.state.roofs[cell] = {}
+	land.end_day()
+	t.eq(water_of(late), 0, "")
+	t.eq(water_of(early), mini(Water.tank_gain(land.state.number, day, 27.0, Weather.DAY_START, null, 16.0), Water.TANK_HOLDS), "all the roof's")
 
 
 func test_a_late_tank_counts_rain_after_it(t) -> void:
@@ -683,9 +709,11 @@ func test_forced_weather_waters_and_fills(t) -> void:
 	crop(TILE)
 	land.state.soil[TILE].dry = 2
 	var low := tank(Vector2i(14, 10), 10)
+	for cell in Plot.cells(Rect2i(17, 9, 4, 4)):
+		land.state.roofs[cell] = {}
 	land.end_day()
 	t.eq(land.state.soil[TILE].dry, 0, "the storm watered it")
-	t.eq(water_of(low), 100, "and filled the tank")
+	t.eq(water_of(low), 100, "and filled the tank, off the roof beside it")
 
 
 func test_forced_clear_stops_the_rain(t) -> void:

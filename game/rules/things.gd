@@ -225,7 +225,7 @@ const BUILDS := {
 		"about": "Room for a caravan or a semi. Goes beside the road."},
 	# Watering. See Water. A tank that's is_gift came with the land. Taking it down gives back what one costs, like any other.
 	"tank": {"name": "Rainwater tank", "in": "Garden", "cost": {"planks": 10, "bricks": 4}, "hits": 5, "size": Vector2i(2, 2),
-		"about": "Holds water for 100 tiles. Rain fills it. Fill a watering can here."},
+		"about": "Holds water for 100 tiles. Rain off a roof beside it fills it. Fill a watering can here."},
 	"sprinkler": {"name": "Sprinkler", "in": "Garden", "cost": {"planks": 2, "stone": 2}, "hits": 2, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Waters 12 tiles around it each morning, from a tank within 8 tiles."},
 }

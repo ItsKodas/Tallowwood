@@ -5,6 +5,10 @@ version, and the title screen says which one you've got.
 
 ## 0.4.2 (not out yet)
 
+- Rainwater tanks fill from the roofs beside them. Any roof within 2 tiles of a tank runs into it, and a bigger roof
+  gives more: a small shed's about 9 tiles of water an hour of light rain, and heavy rain gives twice that. Tanks
+  beside the same roof share it, so more tanks hold more but don't catch more. A tank on its own only gets what falls
+  on its lid, 1 an hour. Point at a tank, or place one, to see what it gets.
 - Keep holding F after putting things in storage and the ring moves on to the next storage within 8 tiles that takes
   some of what you're carrying, then the next, until nothing nearby matches. It skips storage with nothing that matches,
   and doesn't reach through walls. Let go to stop.
