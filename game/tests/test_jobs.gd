@@ -199,3 +199,95 @@ func test_the_list_never_reshuffles(t):
 	jobs.prune(land.state)
 	before.erase(Vector2i(14, ROW))
 	t.eq(cells_in_order(jobs), before, "the same order, less the one that's done")
+
+
+# Where to stand.
+
+func goals_for(job: Dictionary) -> Dictionary:
+	return Jobs.goals(land.state, job.merged({"why": "", "in_budget": true}), Plot.blocked(land.state))
+
+
+func test_floors_stand_close_but_off_the_tile(t):
+	begin()
+	var cell := Vector2i(10, ROW)
+	plan_floor(cell)
+	var goals := goals_for(floor_job(cell))
+	t.ok(not goals.is_empty(), "")
+	t.ok(not goals.has(cell), "not on the tile being floored")
+	t.ok(goals.keys().all(func(one): return Pieces.far_from(Vector2(one) + Vector2.ONE * 0.5, Edges.of_cell(cell)) <= Homestead.REACH - Jobs.STAND_IN), "close enough, with some to spare")
+
+
+func test_walls_stand_off_the_strip(t):
+	begin()
+	var cell := Vector2i(10, ROW)
+	raise("timber_floor", Edges.of_cell(cell))
+	var at := Edges.between(cell, cell + Vector2i.RIGHT)
+	draw("timber_wall", at)
+	var strip := Edges.rect(at).grow(Walking.ELBOW - Walking.CLOSE * 2.0)
+	var goals := goals_for({"kind": Jobs.PIECE, "place": {"at": at}})
+	t.ok(not goals.is_empty(), "")
+	t.ok(goals.keys().all(func(one): return not strip.has_point(Vector2(one) + Vector2.ONE * 0.5)), "never where the wall goes up")
+
+
+func test_builds_need_a_clear_line(t):
+	begin()
+	var cell := Vector2i(12, ROW)
+	for y in range(ROW - 4, ROW + 5):
+		raise("timber_floor", Edges.of_cell(Vector2i(11, y)))
+		raise("timber_wall", Edges.between(Vector2i(11, y), Vector2i(12, y)))
+	var id := want(cell)
+	var goals := goals_for({"kind": Jobs.WANT, "place": Jobs.place_of(land.state.wanted[id])})
+	t.ok(not goals.is_empty(), "")
+	t.ok(goals.keys().all(func(one): return one.x >= 12), "nothing from behind the wall")
+	t.ok(not goals.has(cell), "nor on the crate's own tile")
+
+
+func test_take_down_reaches_further(t):
+	begin()
+	var id := put_build("crate", Vector2i(12, ROW))
+	var goals := goals_for({"kind": Jobs.TAKE_DOWN, "place": Jobs.place_of(land.state.builds[id])})
+	t.ok(goals.has(Vector2i(18, ROW)), "six tiles away will do")
+	t.ok(not goals.has(Vector2i(22, ROW)), "ten won't")
+
+
+func test_never_walled_in(t):
+	begin()
+	var corner := Vector2i(10, ROW)
+	var walls := Pieces.laid("timber_wall", Edges.of_cell(corner), Edges.of_cell(corner + Vector2i(2, 2)), true)
+	for x in 3:
+		for y in 3:
+			raise("timber_floor", Edges.of_cell(corner + Vector2i(x, y)))
+	for i in walls.size() - 1:
+		raise("timber_wall", walls[i])
+	draw("timber_wall", walls.back())
+	var goals := goals_for({"kind": Jobs.PIECE, "place": {"at": walls.back()}})
+	t.ok(not goals.is_empty(), "")
+	var inside := Rect2i(corner, Vector2i(3, 3))
+	t.ok(goals.keys().all(func(one): return not inside.has_point(one)), "only from outside the room it closes")
+
+
+func test_every_goal_is_walkable(t):
+	begin()
+	grow(Vector2i(9, ROW), "gum")
+	put_build("crate", Vector2i(11, ROW + 1))
+	plan_floor(Vector2i(10, ROW))
+	var blocked := Plot.blocked(land.state)
+	var goals := goals_for(floor_job(Vector2i(10, ROW)))
+	t.ok(goals.keys().all(func(one): return Plot.can_walk_on(one) and not blocked.cells.has(one) and not blocked.grown.has(one)), "")
+	t.ok(not goals.has(Vector2i(9, ROW)) and not goals.has(Vector2i(11, ROW + 1)), "not in the tree or the crate")
+
+
+func test_goals_are_quick(t):
+	begin()
+	var cells := []
+	for x in 40:
+		cells.append(Vector2i(4 + x, ROW))
+		raise("timber_floor", Edges.of_cell(Vector2i(4 + x, ROW)))
+	draw("timber_wall", Edges.between(Vector2i(4, ROW), Vector2i(4, ROW + 1)), Edges.between(Vector2i(43, ROW), Vector2i(43, ROW + 1)))
+	var blocked := Plot.blocked(land.state)
+	var began := Time.get_ticks_msec()
+	for at in land.state.plans:
+		Jobs.goals(land.state, {"kind": Jobs.PIECE, "place": {"at": at}, "why": "", "in_budget": true}, blocked)
+	var took := Time.get_ticks_msec() - began
+	t.ok(land.state.plans.size() >= 40, "%d walls" % land.state.plans.size())
+	t.ok(took < 200, "%d ms" % took)

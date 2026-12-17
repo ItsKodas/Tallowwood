@@ -21,6 +21,9 @@ const CLEAR_SOIL := "clear_soil"
 # Clear a friend's plans, which takes being close by. place: {rect, who}, rect in half tiles as Edges names them.
 const UNPLAN := "unplan"
 
+# How far inside the host's reach my character stands, so a step to one side never puts it out of reach.
+const STAND_IN := 0.5
+
 const _BUILD_FIELDS := ["what", "cell", "turn", "at", "angle", "on", "ledge"]
 const _TAKE_DOWNS := [TAKE_DOWN, TAKE_PIECE, CLEAR_SOIL]
 const _PIECES := [PIECE, TAKE_PIECE]
@@ -180,6 +183,85 @@ static func middle(_state: Dictionary, job: Dictionary) -> Vector2:
 		UNPLAN:
 			return (Vector2(place.rect.position) + Vector2(place.rect.size) * 0.5) / 2.0
 	return Plot.middle_of(place)
+
+
+# {cell: true} for where my character can stand to do this: the cells it can walk on whose middles are close enough, and,
+# for a build, with nothing but air between. Never on a floor being laid or a build's own tiles, nor where a wall is going
+# up. Never somewhere a wall going up would shut it in. Goals are always the middles of tiles, and a wall's strip never
+# reaches a tile's middle, so nobody stands where a wall is going up.
+static func goals(state: Dictionary, job: Dictionary, blocked: Obstacles) -> Dictionary:
+	var place: Dictionary = job.place
+	var reach := (Homestead.BUILD_REACH if job.kind in _TAKE_DOWNS or job.kind == UNPLAN else Homestead.REACH) - STAND_IN
+	var at: Vector2i = Carpentry.first_for(state, place.at) if job.kind == PIECE and state.plans.has(place.at) else place.get("at", Vector2i.ZERO)
+	var own := {}
+	if job.kind in [WANT, FINISH, TAKE_DOWN]:
+		for cell in Plot.cells_of(place):
+			own[cell] = true
+	elif job.kind == PIECE and Edges.is_cell(at):
+		own[Edges.cell_of(at)] = true
+	var targets: Array = []
+	if job.kind == UNPLAN:
+		targets = _friends_plans_in(state, place)
+	var shut := {}
+	if job.kind == PIECE and Edges.is_edge(place.at) and state.plans.has(place.at) and Things.PIECES[state.plans[place.at].what].stops:
+		shut = _shut_in_by(place.at, blocked)
+	var middle := middle(state, job)
+	var out := {}
+	var most := ceili(reach) + 2
+	var from := Vector2i(middle.floor())
+	for x in range(from.x - most, from.x + most + 1):
+		for y in range(from.y - most, from.y + most + 1):
+			var cell := Vector2i(x, y)
+			if own.has(cell) or shut.has(cell) or not Plot.can_walk_on(cell) or blocked.cells.has(cell) or blocked.grown.has(cell) or blocked.covered.has(cell):
+				continue
+			var spot := Vector2(cell) + Vector2.ONE * 0.5
+			if _can_reach(state, job, at, targets, spot, reach, blocked):
+				out[cell] = true
+	return out
+
+
+static func _can_reach(_state: Dictionary, job: Dictionary, at: Vector2i, targets: Array, spot: Vector2, reach: float, blocked: Obstacles) -> bool:
+	var place: Dictionary = job.place
+	match job.kind:
+		PIECE, TAKE_PIECE:
+			return Pieces.far_from(spot, at) <= reach
+		CLEAR_SOIL:
+			var rect := Rect2i(place.cell, Vector2i.ONE)
+			return Plot.far_from(spot, rect) <= reach and Homestead.is_clear_to(spot, rect, blocked)
+		UNPLAN:
+			return targets.any(func(one): return Pieces.far_from(spot, one) <= reach)
+	return Plot.far_from(spot, Plot.area(place)) <= reach and Homestead.is_clear_to_build(spot, place, blocked)
+
+
+# The tiles a wall going up here would shut off from everywhere else, so nobody stands there to build it: {cell: true}, or
+# nothing if it shuts nobody in. It searches out from both sides of the wall at once and stops when they meet, so a wall
+# that closes nothing off costs only a few steps, and one that closes a room costs about the room.
+static func _shut_in_by(at: Vector2i, blocked: Obstacles) -> Dictionary:
+	var with := Obstacles.new()
+	with.cells = blocked.cells
+	with.grown = blocked.grown
+	with.shut = blocked.shut
+	with.edges = blocked.edges.duplicate()
+	with.edges[at] = true
+	var sides := Edges.sides(at)
+	var seen: Array[Dictionary] = [{sides[0]: true}, {sides[1]: true}]
+	var waiting: Array[Array] = [[sides[0]], [sides[1]]]
+	while not waiting[0].is_empty() and not waiting[1].is_empty():
+		for side in 2:
+			var cell: Vector2i = waiting[side].pop_front()
+			for step in Plot.SIDES + Plot.CORNERS:
+				var to: Vector2i = cell + step
+				if seen[side].has(to) or not Plot.can_walk_on(to) or not with.is_open_any(cell, to):
+					continue
+				if seen[1 - side].has(to):
+					return {}
+				seen[side][to] = true
+				waiting[side].append(to)
+	# The side that ran out of places is shut in, unless it's the side with the road, when the other is.
+	var small := 0 if waiting[0].is_empty() else 1
+	if seen[small].keys().any(func(cell): return cell.y < 0):
+		return seen[1 - small]
+	return seen[small]
 
 
 # My friend's plans in an UNPLAN job's rectangle.
