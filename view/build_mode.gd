@@ -146,6 +146,10 @@ func hear_key(event: InputEventKey) -> void:
 		KEY_R:
 			if _main.hands.mode in [Hands.PLACING, Hands.MOVING]:
 				_main.hands.start_spinning()
+			# A door opens another way. Stone or timber walls, floors and windows are each picked from the tray here, so R
+			# doesn't swap them.
+			elif _main.hands.mode == Hands.DRAWING and _main.hands.what == "door":
+				_main.hands.turn_it()
 		KEY_SHIFT:
 			if _main.hands.can_tilt():
 				_main.hands.toggle_grid()

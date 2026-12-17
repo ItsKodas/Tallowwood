@@ -3,7 +3,7 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
-## 0.4.2 (not out yet)
+## 0.4.2 (17 December 2026)
 
 - Build mode: with nothing picked, drag a box to pick out plans and things. In Build, letting go adds its plans to your
   jobs. Del clears your plans in it; in Plan it marks the rest to come down, and in Build your character clears friends'
@@ -74,6 +74,8 @@ version, and the title screen says which one you've got.
   it, or maximised.
 - The camera turns in eighths: E and Q go from a corner view to looking straight at a side, then on to the next
   corner. Straight on, only the wall facing you drops.
+- Each morning, and the first day of a new game, waits behind the morning card until someone presses Start day. Anyone
+  can press it, and it starts for everyone. Until then the clock stays at dawn and nobody drives by.
 - The music note in the top right is only on the menus now. In a game, Esc has the music, sounds and radio volumes, and
   the map's key sits in the corner.
 - A proper long scythe: a shaft as tall as you with two handles and a long curved blade, swung low and flat from the

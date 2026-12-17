@@ -437,6 +437,74 @@ func test_turning_and_placing_freely(t):
 	window.size = was
 
 
+# R turns which way a door opens in build mode, as out of it, and the tray says so. A wall's stone or timber is picked
+# from the tray there, so R leaves it alone.
+func test_turning_a_door(t):
+	await open_main()
+	press(KEY_B)
+	await frames()
+	main.build_mode.pick("door", true)
+	await frames()
+	t.eq(main.hands.mode, Hands.DRAWING, "drawing a door")
+	t.ok(hint_words().contains("R Opens another way"), "the tray says how to turn it: %s" % hint_words())
+	var way: int = main.hands.drafting.way
+	press(KEY_R)
+	let_go(KEY_R)
+	await frames()
+	t.ok(main.hands.drafting.way != way, "a tap of R turns the door")
+	t.eq(main.hands.what, "door", "still a door")
+	main.build_mode.pick("timber_wall", true)
+	await frames()
+	press(KEY_R)
+	let_go(KEY_R)
+	await frames()
+	t.eq(main.hands.what, "timber_wall", "R doesn't swap the wall for stone")
+	press(KEY_B)
+	await frames()
+	close_main()
+
+
+# The wheel zooms in build mode, but not over the tray or the jobs list, even once the list can't scroll any further.
+func test_wheel_over_the_tray_doesnt_zoom(t):
+	await open_main()
+	var window := (Engine.get_main_loop() as SceneTree).root
+	var was := window.size
+	window.size = Vector2i(1280, 720)
+	for i in 30:
+		if main.get_viewport().get_visible_rect().size == Vector2(1280, 720):
+			break
+		await frames(1)
+	press(KEY_B)
+	await frames()
+	var tray_box: Rect2 = main.tray._box.get_global_rect()
+	main._pointer = tray_box.get_center()
+	t.ok(main.tray.covers(main._pointer), "over the tray")
+	var high: float = main.screen.view_height()
+	wheel(MOUSE_BUTTON_WHEEL_UP)
+	wheel(MOUSE_BUTTON_WHEEL_DOWN)
+	wheel(MOUSE_BUTTON_WHEEL_DOWN)
+	t.eq(main.screen.view_height(), high, "no zooming over the tray")
+	main._pointer = Vector2(tray_box.get_center().x, tray_box.position.y - 40.0)
+	t.ok(not main.tray.covers(main._pointer) and not main.job_sheet.covers(main._pointer), "over the land: %s above %s" % [main._pointer, tray_box])
+	high = main.screen.view_height()
+	wheel(MOUSE_BUTTON_WHEEL_UP)
+	wheel(MOUSE_BUTTON_WHEEL_DOWN)
+	wheel(MOUSE_BUTTON_WHEEL_DOWN)
+	t.ok(main.screen.view_height() > high, "the wheel still zooms over the land")
+	press(KEY_B)
+	await frames()
+	close_main()
+	window.size = was
+
+
+func wheel(button: MouseButton) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = true
+	event.position = main._pointer
+	main._unhandled_input(event)
+
+
 # Dragging driveway in build mode plans every tile, and on the Build side they're my jobs.
 func test_dragging_driveway_plans_it(t):
 	await open_main()

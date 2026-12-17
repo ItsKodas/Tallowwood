@@ -5,6 +5,7 @@ extends Control
 
 const RENAME := "What do you want to call it?"
 const DELETE := "Delete %s? It's on day %d with $%d. Once it's gone you can't get it back."
+const STARTED_BY := "%s started the day."
 const CANT_KEEP := "This carries on from an earlier morning, which writes over the save that can't be opened. There has to be a copy of that one first, and it couldn't be made. Is the disk full?"
 const CANT_RENAME := "That couldn't be saved. The disk might be full."
 const CANT_DELETE := "Some of it is still there. Try again in a moment."
@@ -135,7 +136,8 @@ func has_menu() -> bool:
 func press_esc() -> void:
 	if _menu != null:
 		close_menu()
-	elif showing == "morning":
+	# Until the day starts, Esc opens the menu over the morning card, so there's still a way out.
+	elif showing == "morning" and not awaits_start():
 		_swap("")
 	elif Session.is_in() and not notice.visible:
 		# Before the menu asks whether it's paused.
@@ -153,6 +155,19 @@ func close_menu() -> void:
 		_main.folks.keys.give_back(_menu)
 		_menu.queue_free()
 		_menu = null
+
+
+# Whether the day is waiting at dawn for someone to press Start day.
+static func awaits_start() -> bool:
+	return Session.is_in() and Session.state.get("awaits_start", false)
+
+
+# Start day on the morning card: it starts for everyone, and the card goes when the host says it has.
+func _start_day() -> void:
+	if awaits_start():
+		Session.ask("start_day")
+	else:
+		_swap("")
 
 
 func _swap(wanted: String) -> void:
@@ -188,14 +203,17 @@ func _make(wanted: String) -> Control:
 			out.back_pressed.connect(_back_to_title)
 			return out
 		"morning":
-			var card := MorningCard.new(Session.state.report, Session.state.people[Session.me].sore_until)
-			card.closed.connect(_swap.bind(""))
+			var card := MorningCard.new(Session.state.report, Session.state.people[Session.me].sore_until, Session.state.day, Session.state.place_name != "")
+			card.closed.connect(_start_day)
 			return card
 	return null
 
 
 func _process(delta: float) -> void:
 	_until_discord -= delta
+	# A new day, a loaded morning or joining one: the card stays up until the day's started.
+	if awaits_start() and showing == "" and arrival == null and _menu == null and not notice.visible:
+		_swap("morning")
 	if _until_discord <= 0.0 and _main.discord != null:
 		_until_discord = DISCORD_SECONDS
 		_main.discord.show_now(discord_now())
@@ -442,6 +460,11 @@ func _on_changed(change: Dictionary) -> void:
 	match change.do:
 		"morning":
 			_swap("morning")
+		"day_started":
+			if showing == "morning":
+				_swap("")
+			if change.by != Session.me:
+				news.say(STARTED_BY % change.by)
 		"came":
 			if change.name != Session.me:
 				news.say("%s is here." % change.name, News.SECONDS, News.CAME)
@@ -452,6 +475,9 @@ func _on_changed(change: Dictionary) -> void:
 		"called":
 			if not Session.is_host():
 				news.say("This place is called %s now." % change.name)
+			# Once the host's named the place, the first day's card gets its Start day button.
+			if showing == "morning":
+				_swap("morning")
 		"no_way":
 			news.say("A driver can't get to your storage. Clear its green side, or turn it around.", News.SECONDS, News.WARNING)
 
