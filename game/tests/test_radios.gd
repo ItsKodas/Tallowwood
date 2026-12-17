@@ -401,7 +401,8 @@ func test_side_of(t):
 	t.near(Radios.side_of(e, e + Iso.up(0) * 5.0, Iso.right(0)), 0.0, "straight ahead is centred")
 	t.near(Radios.side_of(e, e - Iso.up(0) * 5.0, Iso.right(0)), 0.0, "and behind")
 	t.near(Radios.side_of(e, e, Iso.right(0)), 0.0, "on top of me")
-	t.near(Radios.side_of(e, e + Iso.right(0) * 5.0, Iso.right(1)), 0.0, "turning the camera turns the side")
+	t.near(Radios.side_of(e, e + Iso.right(0) * 5.0, Iso.right(2)), 0.0, "a quarter turn of the camera turns the side")
+	t.near(Radios.side_of(e, e + Iso.right(0) * 5.0, Iso.right(1)), sqrt(0.5), "and straight on it's partway")
 
 
 func test_gentle(t):
