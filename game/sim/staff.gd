@@ -354,12 +354,15 @@ func _go_to(walker: Dictionary, spot: Vector2) -> void:
 
 
 func _walk(walker: Dictionary, seconds: float) -> void:
+	var home := _home()
 	var to: Vector2 = Vector2(walker.way[0]) + Vector2.ONE * 0.5
-	if walker.at.distance_to(to) > 0.02:
-		walker.facing = (to - walker.at).angle()
-	walker.at = walker.at.move_toward(to, WALK * seconds)
-	if walker.at.distance_to(to) <= 0.02:
+	var on_way: Vector2 = walker.at - walker.get("aside", Vector2.ZERO)
+	if on_way.distance_to(to) > 0.02:
+		walker.facing = (to - on_way).angle()
+	walker.at = home.crowd.next_spot(walker, to, WALK, seconds, home.traffic.shoppers + walkers, home.in_the_way(), home.traffic.vehicles)
+	if (walker.at - walker.aside).distance_to(to) <= 0.02:
 		walker.way.pop_front()
+		Crowd.arrived(walker)
 
 
 # Applying for work.

@@ -260,6 +260,28 @@ static func way(from: Vector2i, goals: Dictionary, in_the_way: Obstacles) -> Var
 	return null
 
 
+# A short way round, like way but never through avoid, and giving up after looking at most cells, so it's cheap to ask while
+# someone's in the way.
+static func way_near(from: Vector2i, goals: Dictionary, in_the_way: Obstacles, avoid: Vector2i, most := 40) -> Variant:
+	if goals.has(from):
+		return []
+	var came := {from: from}
+	var next: Array[Vector2i] = [from]
+	var looked := 0
+	while not next.is_empty() and looked < most:
+		var cell: Vector2i = next.pop_front()
+		looked += 1
+		if goals.has(cell):
+			return _back_along(came, cell, from)
+		for side in SIDES + CORNERS:
+			var beside: Vector2i = cell + side
+			if beside == avoid or came.has(beside) or not can_walk_on(beside) or not in_the_way.is_open_any(cell, beside):
+				continue
+			came[beside] = cell
+			next.append(beside)
+	return null
+
+
 static func _back_along(came: Dictionary, to: Vector2i, from: Vector2i) -> Array:
 	var out := [to]
 	while came[out[0]] != from:

@@ -146,6 +146,7 @@ func clear() -> void:
 
 func step(seconds: float) -> void:
 	walked += seconds
+	crowd_frame(seconds)
 	for side in 2:
 		_until_next[side] -= seconds
 		if _until_next[side] <= 0.0:
@@ -1271,22 +1272,55 @@ func _look_again(shopper: Dictionary) -> void:
 	_head_back(shopper)
 
 
+# Everyone who stands somewhere at the stop, for stepping round, as it was at the start of this frame.
+var _others: Array = []
+
+
+# A new frame for stepping round each other: who's about, and one new way round for whoever's waited longest for one.
+func crowd_frame(seconds := 1.0 / 60.0) -> void:
+	var home := _home()
+	home.crowd.new_frame(seconds)
+	_others = shoppers + home.staff.walkers
+	var id: Variant = home.crowd.reroute_next()
+	if id == null:
+		return
+	for one in _others:
+		if one.id == id and not one.way.is_empty():
+			reroute(one, home.in_the_way())
+			return
+
+
+# Another way to where they're going, round whoever's held them up, if there's a short one.
+static func reroute(one: Dictionary, blocked: Obstacles) -> void:
+	var from := Vector2i((one.at - one.get("aside", Vector2.ZERO)).floor())
+	var avoid := Vector2i(Vector2(one.get("held_at", Vector2(-99, -99))).floor())
+	var way: Variant = Plot.way_near(from, {one.way[-1]: true}, blocked, avoid)
+	if way != null and not way.is_empty():
+		one.way = way
+
+
 func _walk(shopper: Dictionary, seconds: float) -> void:
-	var here := Vector2i(shopper.at.floor())
-	if not shopper.get("is_stuck", false) and here != shopper.way[0] and not _home().in_the_way().is_open_any(here, shopper.way[0]):
+	var home := _home()
+	# The way's followed from where they'd be if they hadn't stepped aside.
+	var on_way: Vector2 = shopper.at - shopper.get("aside", Vector2.ZERO)
+	var here := Vector2i(on_way.floor())
+	if not shopper.get("is_stuck", false) and here != shopper.way[0] and not home.in_the_way().is_open_any(here, shopper.way[0]):
 		_look_again(shopper)
 		if shopper.way.is_empty():
 			return
 	var to: Vector2 = Vector2(shopper.way[0]) + Vector2.ONE * 0.5
-	if shopper.at.distance_to(to) > 0.02:
-		shopper.facing = (to - shopper.at).angle()
+	if on_way.distance_to(to) > 0.02:
+		shopper.facing = (to - on_way).angle()
 	var speed: float = shopper.get("speed", WALK) * Moving.drift(shopper.id, walked) if lively else WALK
 	var was: Vector2 = shopper.at
-	shopper.at = shopper.at.move_toward(to, speed * seconds)
+	if _others.is_empty():
+		_others = shoppers + home.staff.walkers
+	shopper.at = home.crowd.next_spot(shopper, to, speed, seconds, _others, home.in_the_way(), vehicles)
 	if shopper.has("moved"):
 		shopper.moved += was.distance_to(shopper.at)
-	if shopper.at.distance_to(to) <= 0.02:
+	if (shopper.at - shopper.aside).distance_to(to) <= 0.02:
 		shopper.way.pop_front()
+		Crowd.arrived(shopper)
 
 
 # What someone's carrying, as a number: goods as they're listed, then dishes from DISHES_FROM, or -1 for nothing.

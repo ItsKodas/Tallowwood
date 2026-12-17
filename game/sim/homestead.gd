@@ -96,6 +96,8 @@ var state := {}
 # The host's only: what today has come to so far.
 var today := {}
 var traffic: Traffic
+# Strangers and staff stepping round each other, and round us.
+var crowd := Crowd.new()
 var carpentry: Carpentry
 var making: Making
 var kitchen: Kitchen
@@ -1738,6 +1740,11 @@ func tick(seconds: float) -> void:
 		_until_clock = CLOCK_SECONDS
 		change({"do": "clock", "hour": state.hour})
 	orders.step(seconds)
+	var players := {}
+	for name in people_here():
+		if _spots.has(name):
+			players[name] = _spots[name]
+	crowd.players_at(players)
 	traffic.step(seconds)
 	kitchen.step(seconds)
 	staff.step(seconds)

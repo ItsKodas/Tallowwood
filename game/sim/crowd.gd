@@ -1,0 +1,219 @@
+class_name Crowd
+extends RefCounted
+
+# Strangers and staff stepping round each other on the host. Each keeps to their own left, as on a footpath, and makes way for
+# us. Nobody waits for good: whoever's held up by someone who isn't going anywhere walks through after a while, as everyone
+# used to, and whoever's held up by someone walking asks for another way round.
+#
+# A walker's way goes from the middle of one cell to the middle of the next. aside is how far they've stepped off it, so the
+# way is followed at at - aside.
+
+# Two people's widths, from middle to middle.
+const APART := 0.56
+# How much room is left for one of us.
+const PLAYER_ROOM := 0.9
+# How far ahead they look for someone in the way.
+const LOOKS_AHEAD := 0.9
+# How far they step aside for someone who steps aside too. For someone who doesn't, as far as it takes, up to their room.
+const SIDESTEP := 0.3
+# Held up by someone walking this long, they look for another way round. By anyone this long, they walk through.
+const BACKS_OFF_AFTER := 1.0
+const PASSES_AFTER := 2.0
+# The host only hears where we are now and then, so it guesses this many seconds on.
+const GUESSES_AHEAD := 0.35
+# How quickly they step aside and back, in cells a second.
+const STEPS_ASIDE := 2.5
+# Never this close to a vehicle by stepping aside.
+const CLEAR_OF_VEHICLES := 0.5
+# Held up by someone walking for this long, they walk through too, so nobody's ever stuck.
+const GIVES_UP_AFTER := 4.0
+
+# {name: {at, heading, changed}} for us, at the stop.
+var _players := {}
+var _time := 0.0
+# Who's asked for another way round, first first, and whether one's been given this frame.
+var _asked: Array = []
+var _given := false
+
+
+func new_frame(seconds := 1.0 / 60.0) -> void:
+	_time += seconds
+	_given = false
+
+
+# Where each of us is now: {name: spot}. Which way we're going is guessed from how far we've come since we were last heard of
+# somewhere else.
+func players_at(spots: Dictionary) -> void:
+	for name in _players.keys():
+		if not spots.has(name):
+			_players.erase(name)
+	for name in spots:
+		var spot: Vector2 = spots[name]
+		var was: Dictionary = _players.get(name, {})
+		if was.is_empty():
+			_players[name] = {"at": spot, "heading": Vector2.ZERO, "changed": _time}
+		elif spot != was.at:
+			was.heading = (spot - was.at) / maxf(_time - was.changed, 1.0 / 60.0)
+			was.at = spot
+			was.changed = _time
+
+
+func ask_reroute(id: int) -> void:
+	if not id in _asked:
+		_asked.append(id)
+
+
+# Whoever's next for another way round, or null. One a frame, for everyone.
+func reroute_next() -> Variant:
+	if _given or _asked.is_empty():
+		return null
+	_given = true
+	return _asked.pop_front()
+
+
+# Where someone walking moves to this frame, on their way to to, the middle of their next cell. others is everyone else at the
+# stop who stands somewhere: strangers and staff, walking or not. Keeps their held and aside up to date.
+func next_spot(me: Dictionary, to: Vector2, speed: float, seconds: float, others: Array, blocked: Obstacles, vehicles: Array) -> Vector2:
+	var aside: Vector2 = me.get("aside", Vector2.ZERO)
+	var on_way: Vector2 = me.at - aside
+	var along := to - on_way
+	var ahead := along.normalized() if along.length() > 0.001 else Vector2.from_angle(me.get("facing", 0.0))
+	var left := Vector2(ahead.y, -ahead.x)
+	var next_on_way := on_way.move_toward(to, speed * seconds)
+	var boxes := _boxes_of(vehicles)
+	var other := _in_the_way(me, ahead, left, others)
+	var wanted := Vector2.ZERO
+	var is_held := false
+	if not other.is_empty():
+		var goes_first := _goes_first(me, other, on_way, ahead, blocked, boxes)
+		# Whoever waits steps aside where they are. Whoever goes on steps aside a little further along, if there's room.
+		var from := next_on_way if goes_first else on_way
+		var far: float = other.room
+		wanted = _aside_for(me.at, aside, other, left, far, from, ahead, blocked, boxes)
+		if not goes_first and other.forward > 0.0:
+			var then := next_on_way + aside.move_toward(wanted, STEPS_ASIDE * seconds)
+			is_held = then.distance_to(other.at) < minf(other.room, APART) + 0.02 and then.distance_to(other.at) < me.at.distance_to(other.at) + 0.001
+	me.held = me.get("held", 0.0) + seconds if is_held else 0.0
+	if is_held:
+		me.held_by = other.key
+		me.held_at = other.at
+		if other.is_walking and me.held >= BACKS_OFF_AFTER:
+			ask_reroute(me.id)
+		if me.held >= (GIVES_UP_AFTER if other.is_walking else PASSES_AFTER):
+			# Through they go, as everyone used to, until they're past.
+			me.through = other.key
+			me.held = 0.0
+		next_on_way = on_way
+	elif other.is_empty():
+		me.erase("held_by")
+	var new_aside := aside.move_toward(wanted, STEPS_ASIDE * seconds)
+	if not _is_clear(next_on_way + new_aside, next_on_way, blocked, boxes):
+		new_aside = aside if _is_clear(next_on_way + aside, next_on_way, blocked, boxes) else Vector2.ZERO
+	me.aside = new_aside
+	return next_on_way + new_aside
+
+
+# At the end of their way, they're back in the middle of it: they've eased back as they slowed.
+static func arrived(one: Dictionary) -> void:
+	if one.way.is_empty() and one.has("aside"):
+		one.at -= one.aside
+		one.aside = Vector2.ZERO
+
+
+# The nearest of anyone ahead in the way, as {key, at, room, is_walking, steps_aside, is_player, is_staff, id}, or {}.
+func _in_the_way(me: Dictionary, ahead: Vector2, left: Vector2, others: Array) -> Dictionary:
+	var nearest := {}
+	var through: Variant = me.get("through")
+	var still_through := false
+	var my_line := _line_of(me)
+	for one in _everyone_but(me, others):
+		var to: Vector2 = one.at - me.at
+		var forward := to.dot(ahead)
+		var across := to.dot(left)
+		if one.key == through and to.length() < LOOKS_AHEAD + one.room:
+			still_through = true
+			continue
+		# In the same queue, they're moving up, not in the way.
+		if my_line != 0 and one.line == my_line:
+			continue
+		# Ahead, or still beside them: they stay stepped aside until they're past.
+		if forward <= -one.room or forward > LOOKS_AHEAD + one.room or absf(across) >= one.room:
+			continue
+		if nearest.is_empty() or forward < nearest.forward:
+			nearest = one.merged({"forward": forward, "across": across})
+	if not still_through:
+		me.erase("through")
+	return nearest
+
+
+func _everyone_but(me: Dictionary, others: Array) -> Array:
+	var out := []
+	for name in _players:
+		var one: Dictionary = _players[name]
+		# Not heard of anywhere new for a while, they've stopped.
+		var heading: Vector2 = Vector2.ZERO if _time - one.changed > 0.5 else one.heading
+		out.append({"key": "player " + name, "at": one.at + heading * GUESSES_AHEAD, "room": PLAYER_ROOM, "is_walking": heading != Vector2.ZERO, "steps_aside": false, "is_player": true, "is_staff": false, "id": -1, "line": 0, "narrow": false})
+	for one in others:
+		if one.id == me.id or not one.has("at"):
+			continue
+		var is_walking: bool = not one.get("way", []).is_empty() and one.get("wait", 0.0) <= 0.0 and one.get("doing", "") != "sitting"
+		out.append({"key": str(one.id), "at": one.at, "room": APART, "is_walking": is_walking, "steps_aside": is_walking, "is_player": false, "is_staff": one.has("name"), "id": one.id, "line": _line_of(one), "narrow": one.get("narrow", false)})
+	return out
+
+
+static func _line_of(one: Dictionary) -> int:
+	return one.get("counter", 0) if one.get("doing", "") in ["to_queue", "queued"] else 0
+
+
+# Whether I go on while they wait. Players always go first, then staff, then whoever's somewhere they can't step aside, then
+# the lower number. Nobody goes first past someone who isn't walking: they wait, and walk through after a while.
+func _goes_first(me: Dictionary, other: Dictionary, on_way: Vector2, ahead: Vector2, blocked: Obstacles, boxes: Array) -> bool:
+	var left := Vector2(ahead.y, -ahead.x)
+	var is_narrow := not _is_clear(on_way + left * SIDESTEP, on_way, blocked, boxes) and not _is_clear(on_way - left * SIDESTEP, on_way, blocked, boxes)
+	me.narrow = is_narrow
+	if other.is_player or not other.is_walking:
+		return false
+	var is_staff: bool = me.has("name")
+	if is_staff != other.is_staff:
+		return is_staff
+	if is_narrow != other.narrow:
+		return is_narrow
+	return me.id < other.id
+
+
+# Where to step aside to: to their own left, or to the right if they're already on the left, or if that's blocked, or nowhere.
+func _aside_for(at: Vector2, aside: Vector2, other: Dictionary, left: Vector2, far: float, from: Vector2, ahead: Vector2, blocked: Obstacles, boxes: Array) -> Vector2:
+	var across: float = (other.at - at).dot(left)
+	var now := aside.dot(left)
+	var sides := [1.0, -1.0] if across <= 0.05 else [-1.0, 1.0]
+	for side in sides:
+		# Both stepping aside, each goes their own way, half each. Otherwise far enough across that they're room apart, as
+		# far as they'll go.
+		var wanted: float = side * SIDESTEP if other.steps_aside else clampf(now + across + side * other.room, -far, far)
+		var spot := left * wanted
+		if signf(wanted) != side:
+			continue
+		# Room there, and a little further on.
+		if _is_clear(from + spot, from, blocked, boxes) and _is_clear(from + ahead * 0.5 + spot, from + ahead * 0.5, blocked, boxes):
+			return spot
+	return Vector2.ZERO
+
+
+# Whether someone can stand at spot, stepped aside from on_way: on open ground, and no nearer any vehicle than they'd be anyway.
+static func _is_clear(spot: Vector2, on_way: Vector2, blocked: Obstacles, boxes: Array) -> bool:
+	if spot.is_equal_approx(on_way):
+		return true
+	if not Walking.is_free(spot, blocked) and Walking.is_free(on_way, blocked):
+		return false
+	for box: Box in boxes:
+		if box.far_from(spot) < CLEAR_OF_VEHICLES and box.far_from(spot) < box.far_from(on_way):
+			return false
+	return true
+
+
+static func _boxes_of(vehicles: Array) -> Array:
+	var out := []
+	for one in vehicles:
+		if one.has("x") and one.has("y"):
+			out.append(Box.of(Vector2(one.x, one.y), Vector2(Traffic.LENGTHS.get(one.kind, 3.0), Traffic.HALF_WIDE * 2.0)))
+	return out
