@@ -15,6 +15,10 @@ const ALL := ["garden_salad", "salad_sandwich", "pumpkin_wrap", "fruit_cup"]
 # One lot, standing at the table the whole time. Staff take half again as long.
 const PREP_SECONDS := 8.0
 const STAFF_SLOWER := 1.5
+# Players make a lot by hand on their own PC. The host never finishes one sooner than this, which is quicker than anyone really
+# makes one, and ends one left sitting this long, so nobody holds a table by wandering off.
+const HAND_SECONDS := 2.5
+const HAND_LONGEST := 60.0
 # Plates are carried by hand, not in a bag.
 const PLATES := 2
 # The queue goes straight out from a counter's or bell's front.
