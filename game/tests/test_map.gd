@@ -177,7 +177,7 @@ func test_map_closes_when_i_am_needed(t):
 		if not main._is_turning:
 			break
 	t.ok(was_between, "partway round on the way")
-	t.eq(seen_turns, [0, 1, 2], "a quarter turn at a time")
+	t.eq(seen_turns, [0, 1, 2], "an eighth of a turn at a time")
 	t.ok(camera.basis.is_equal_approx(Iso.camera_basis(2)), "and the whole way there")
 	t.eq(ViewSettings.load_turn(main.settings_path), 2, "kept for next time")
 	main.turn_camera(-1)
@@ -187,7 +187,7 @@ func test_map_closes_when_i_am_needed(t):
 		await tree.process_frame
 		if not main._is_turning:
 			break
-	t.eq(Iso.turn, 3, "the other way, round past 0")
+	t.eq(Iso.turn, 7, "the other way, round past 0")
 	main.free()
 	DirAccess.remove_absolute("user://test_view.cfg")
 	Session.state = was[0]

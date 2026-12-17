@@ -1609,7 +1609,7 @@ func _hear_map_mouse(event: InputEventMouseButton) -> void:
 				hands.walk_over()
 
 
-# Quarter turns, 1 for E. The last picture is held for a moment first, and what's in the way is looked at again.
+# Eighths of a turn, 1 for E: a corner view, then straight on to a side, then the next corner. The last picture is held for a moment first, and what's in the way is looked at again.
 func turn_camera(by: int) -> void:
 	if _is_drawing_land:
 		return
@@ -1631,11 +1631,11 @@ func turn_camera(by: int) -> void:
 		gone += get_process_delta_time()
 		var much := smoothstep(0.0, 1.0, minf(gone / TURN_SECONDS, 1.0))
 		if much >= 0.5 and Iso.turn == was:
-			Iso.turn = posmod(was + by, 4)
+			Iso.turn = posmod(was + by, Iso.TURNS)
 			_hiding.clear()
 		screen.glide(was + by * much)
 		_look_at_middle()
-	_wanted_turn = posmod(was + by, 4)
+	_wanted_turn = posmod(was + by, Iso.TURNS)
 	screen.turn_to(_wanted_turn)
 	_look_at_middle()
 	ViewSettings.save_turn(_wanted_turn, settings_path)

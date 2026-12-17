@@ -219,7 +219,7 @@ func _let_go() -> void:
 
 # The land stays where it is, but the last look turns with the camera, so it's still at us.
 static func _look(from: float) -> float:
-	return LOOKS[from] + (Iso.turn * PI / 2.0 if from == LOOKS.keys()[-1] else 0.0)
+	return LOOKS[from] + (Iso.angle() if from == LOOKS.keys()[-1] else 0.0)
 
 
 # Straight to the name.
