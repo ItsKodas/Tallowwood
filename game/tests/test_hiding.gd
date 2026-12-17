@@ -44,7 +44,7 @@ func test_everything_that_could_cover_someone_is_looked_at(t):
 # A person and the trees round them, turned about the plot's middle in step with the camera.
 func _turned(at: Vector2, turn: int) -> Vector2:
 	var middle := Vector2(Plot.SIZE) / 2.0
-	return (at - middle).rotated(turn * PI / 2.0) + middle
+	return (at - middle).rotated(turn * PI / 4.0) + middle
 
 
 func _turned_cell(cell: Vector2i, turn: int) -> Vector2i:
@@ -63,27 +63,35 @@ func test_every_turn_hides_like_the_first(t):
 	var first_hidden := trees.map(func(tree): return _is_hidden_by(gum, _at(tree)))
 	t.ok(first.count(true) > 5 and first.count(false) > 5, "some trees could cover and some couldn't")
 	t.ok(first_hidden.has(true), "a tree hides them")
-	for turn in range(1, 4):
+	for turn in range(1, Iso.TURNS):
 		Iso.turn = turn
 		var person := _turned(HERE, turn)
 		var hiding := Hiding.new([] as Array[Callable])
 		for i in trees.size():
 			var tree := _turned(trees[i], turn)
 			t.eq(Hiding.could_cover(tree, person), first[i], "turn %d, tree %s" % [turn, trees[i] - HERE])
-			var stands := Transform3D(Basis(Vector3.UP, -turn * PI / 2.0), Vector3(tree.x, 0.0, tree.y))
+			var stands := Transform3D(Basis(Vector3.UP, -turn * PI / 4.0), Vector3(tree.x, 0.0, tree.y))
 			hiding._sources = [func(_spot): return [[gum, stands]]] as Array[Callable]
 			t.eq(hiding.is_hidden(Hiding.spots_on(person), false), first_hidden[i], "hidden at turn %d, tree %s" % [turn, trees[i] - HERE])
 		var cells := Hiding.cells_before(person)
 		cells.sort()
-		var want := first_cells.map(func(cell): return _turned_cell(cell, turn))
-		want.sort()
+		# Every cell nearby whose middle could cover them, and no others.
+		var want := []
+		for x in range(floori(person.x) - 12, floori(person.x) + 13):
+			for y in range(floori(person.y) - 12, floori(person.y) + 13):
+				if Hiding.could_cover(Vector2(x + 0.5, y + 0.5), person):
+					want.append(Vector2i(x, y))
 		t.eq(cells, want, "the cells looked at, turn %d" % turn)
+		if turn % 2 == 0:
+			var turned := first_cells.map(func(cell): return _turned_cell(cell, turn))
+			turned.sort()
+			t.eq(cells, turned, "the same cells turned, turn %d" % turn)
 	Iso.turn = 0
 
 
 # Whatever's nearer the camera is picked first, whichever way it looks.
 func test_what_is_nearer_follows_the_turn(t):
-	for turn in 4:
+	for turn in Iso.TURNS:
 		Iso.turn = turn
 		t.ok(Hands._nearness(HERE - Iso.up()) > Hands._nearness(HERE), "turn %d" % turn)
 		t.near(Hands._nearness(HERE + Iso.right()), Hands._nearness(HERE - Iso.right()), "across the screen is level, turn %d" % turn)

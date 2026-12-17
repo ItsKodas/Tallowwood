@@ -53,17 +53,17 @@ func test_tiles_are_whole_pixels_straight_down(t):
 func test_q_and_e_keep_square_tiles(t):
 	var screen := make_screen()
 	screen.tip(1.0)
-	for turn in 4:
+	for turn in Iso.TURNS:
 		screen.turn_to(turn)
 		t.ok(is_square(screen.camera_facing()), "turn %d" % turn)
-		t.near(Iso.eighth, 0.5, "still an eighth round")
+		t.near(Iso.eighth, 0.5 if turn % 2 == 0 else 0.0, "an eighth round from a corner, none straight on")
 	screen.free()
 
 
 func test_wasd_pans_along_the_screen(t):
 	var screen := make_screen()
 	screen.tip(1.0)
-	for turn in 4:
+	for turn in Iso.TURNS:
 		screen.turn_to(turn)
 		var basis := screen.camera_facing()
 		var right := Vector2(basis.x.x, basis.x.z).normalized()
@@ -263,4 +263,23 @@ func test_jos_on_it(t):
 		Session.changed.emit(change)
 	await frames()
 	t.eq(main._overlay.on_it(), [], "gone when Jo stops")
+	close_main()
+
+
+func test_e_turns_a_quarter_from_above(t):
+	await open_main()
+	press(KEY_B)
+	press(KEY_V)
+	var frames_taken := 0
+	while Iso.slope < Iso.TOP_DOWN - 0.0001 and frames_taken < 600:
+		await frames(1)
+		frames_taken += 1
+	var was := Iso.turn
+	main.turn_camera(1)
+	frames_taken = 0
+	while main._is_turning and frames_taken < 600:
+		await frames(1)
+		frames_taken += 1
+	t.eq(Iso.turn, posmod(was + 2, Iso.TURNS), "two eighths, so the tiles stay square")
+	t.ok(is_square(main.screen.camera_facing()), "")
 	close_main()

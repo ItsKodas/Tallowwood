@@ -95,7 +95,7 @@ func step(seconds: float) -> void:
 	_sun.light_energy = light.sun_energy * SUN_BOOST
 	_sun.visible = light.sun_energy > 0.01
 	# It glides round with the camera.
-	_fill.basis = Basis.looking_at(Basis(Vector3.UP, -Iso.camera_turns * PI / 2.0) * FILL_FROM)
+	_fill.basis = Basis.looking_at(Basis(Vector3.UP, -Iso.camera_turns * TAU / Iso.TURNS) * FILL_FROM)
 	_fill.light_color = light.ambient
 	_fill.light_energy = fill_for(light, night_brightness)
 	_environment.ambient_light_color = light.ambient.lerp(Color.WHITE, PALER)

@@ -7,17 +7,21 @@ const SETTINGS_FILE := "user://view.cfg"
 const PART := "view"
 
 
-# Which way the camera was turned, in quarter turns. Anything missing or odd is the way it starts.
+# Which way the camera was turned, in eighths of a turn (Iso.TURNS). One kept before there were eight was in quarter
+# turns, under "turn", and is the same corner. Anything missing or odd is the way it starts.
 static func load_turn(path := SETTINGS_FILE) -> int:
 	var file := ConfigFile.new()
 	if file.load(path) != OK:
 		return 0
-	var kept: Variant = file.get_value(PART, "turn", 0)
-	return kept if kept is int and kept >= 0 and kept < 4 else 0
+	if not file.has_section_key(PART, "eighths"):
+		var old: Variant = file.get_value(PART, "turn", 0)
+		return old * 2 if old is int and old >= 0 and old < 4 else 0
+	var kept: Variant = file.get_value(PART, "eighths", 0)
+	return kept if kept is int and kept >= 0 and kept < Iso.TURNS else 0
 
 
 static func save_turn(turn: int, path := SETTINGS_FILE) -> void:
-	_keep("turn", posmod(turn, 4), path)
+	_keep("eighths", posmod(turn, Iso.TURNS), path)
 
 
 # Whether Discord shows what I'm doing and lets friends join. On unless it's been turned off.

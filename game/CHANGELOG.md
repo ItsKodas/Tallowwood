@@ -47,6 +47,8 @@ version, and the title screen says which one you've got.
 - Cars don't use car parks yet. That's next.
 - The game remembers its window. It starts full screen if you left it full screen (F11), and otherwise at the size you left
   it, or maximised.
+- The camera turns in eighths: E and Q go from a corner view to looking straight at a side, then on to the next
+  corner. Straight on, only the wall facing you drops.
 - Rainwater tanks fill from the roofs beside them. Any roof within 2 tiles of a tank runs into it, and a bigger roof
   gives more: a small shed's about 9 tiles of water an hour of light rain, and heavy rain gives twice that. Tanks
   beside the same roof share it, so more tanks hold more but don't catch more. A tank on its own only gets what falls

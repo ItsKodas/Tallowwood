@@ -215,7 +215,7 @@ func _cover() -> void:
 		for cell in Edges.sides(edge):
 			if not _opened.has(cell) and not _yard.has(cell):
 				for i in IN_FRONT:
-					for off in [Vector2i.ZERO, Iso.way(Vector2i.RIGHT), Iso.way(Vector2i.UP)]:
+					for off in _widening():
 						cells[cell + Iso.nearer() * i + off] = true
 	for part: Array in covers.call(cells):
 		var one := MeshInstance3D.new()
@@ -465,10 +465,23 @@ static func clears(edge: Vector2i, what: String, building: Dictionary) -> bool:
 	return what != "door" and hides(edge, building)
 
 
-# Whether a wall has part of this building behind it, as the camera sees it: on its side away from the camera.
+# Whether a wall has part of this building behind it, as the camera sees it: on its side away from the camera. Straight
+# on, a wall running away from the camera has neither side behind it, so it stays up.
 static func hides(edge: Vector2i, building: Dictionary) -> bool:
 	var both := Edges.sides(edge)
-	return building.has(both[0] if Vector2(both[0] - both[1]).dot(Iso.up()) > 0.0 else both[1])
+	var ahead := Vector2(both[0] - both[1]).dot(Iso.up())
+	if absf(ahead) < 0.01:
+		return false
+	return building.has(both[0] if ahead > 0.0 else both[1])
+
+
+# The cells beside each one in a line towards the camera, so the line's wide enough to see past: from a corner the two
+# that make it a staircase, and straight on one each side.
+static func _widening() -> Array[Vector2i]:
+	if Iso.turn % 2 == 0:
+		return [Vector2i.ZERO, Iso.way(Vector2i.RIGHT), Iso.way(Vector2i.UP)]
+	var nearer := Iso.nearer()
+	return [Vector2i.ZERO, Vector2i(-nearer.y, nearer.x), Vector2i(nearer.y, -nearer.x)]
 
 
 # How far down whatever's on this window's ledge goes while the window's dropped, so it sits on the low one.

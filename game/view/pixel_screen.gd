@@ -85,15 +85,17 @@ func _set_updating() -> void:
 	world.render_target_update_mode = SubViewport.UPDATE_DISABLED if rests or is_covered else SubViewport.UPDATE_ALWAYS
 
 
-# Which way the camera looks, in quarter turns about the vertical. It's only this PC's view: nothing in the world turns.
+# Which way the camera looks, in eighths of a turn about the vertical. It's only this PC's view: nothing in the world
+# turns.
 func turn_to(turn: int) -> void:
-	Iso.turn = posmod(turn, 4)
+	Iso.turn = posmod(turn, Iso.TURNS)
+	Iso.eighth = _square_eighth() * _tip
 	glide(Iso.turn)
 	if is_inside_tree():
 		_fit()
 
 
-# The camera partway round, in quarter turns, while everything else stays at Iso.turn. turn_to finishes it.
+# The camera partway round, in eighths of a turn, while everything else stays at Iso.turn. turn_to finishes it.
 func glide(turns: float) -> void:
 	Iso.camera_turns = turns
 	_camera.basis = Iso.camera_basis_at(turns)
@@ -107,11 +109,16 @@ func tip(amount: float) -> void:
 	var was_square := is_square()
 	_tip = clampf(amount, 0.0, 1.0)
 	Iso.slope = lerpf(Iso.SLOPE, Iso.TOP_DOWN, _tip)
-	Iso.eighth = 0.5 * _tip
+	Iso.eighth = _square_eighth() * _tip
 	_zoom = mini(_zoom, zooms().size() - 1)
 	glide(Iso.camera_turns)
 	if is_inside_tree() and is_square() != was_square:
 		_fit()
+
+
+# From a corner, looking down turns an eighth more, half a quarter, to have the tiles square. Straight on they already are.
+func _square_eighth() -> float:
+	return 0.5 if posmod(Iso.turn, 2) == 0 else 0.0
 
 
 func is_square() -> bool:

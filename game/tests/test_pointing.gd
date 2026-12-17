@@ -56,6 +56,17 @@ func _top_of(part: MeshInstance3D) -> Vector3:
 	return Vector3(box.get_center().x, box.end.y, box.get_center().z)
 
 
+# The highest spot over its middle where it's drawn, as the camera sees it. Over a low planter's flowers, seen along its
+# length, the top of its box can be a gap that shows the one behind.
+func _top_seen(main: Main, id: int, box: AABB) -> Vector3:
+	for i in 20:
+		var spot := Vector3(box.get_center().x, box.end.y - box.size.y * i / 20.0, box.get_center().z)
+		var line: Array = main.hands.line_of.call(main.screen.on_screen(spot))
+		if main._builds.hit(id, line[0], line[1]) < INF:
+			return spot
+	return Vector3(box.get_center().x, box.end.y, box.get_center().z)
+
+
 func _pick(main: Main, spot: Vector3) -> int:
 	main.hands._pointer = main.screen.on_screen(spot)
 	return main.hands._build_at_pointer(func(_build): return true)
@@ -77,10 +88,10 @@ func test_pointing_at_one_of_a_row_picks_it(t):
 		await tree.process_frame
 		var shape: MeshInstance3D = main._builds._drawn[ids[middle]].shape
 		var box := shape.global_transform * shape.get_aabb()
-		for turn in 4:
+		for turn in Iso.TURNS:
 			main.screen.turn_to(turn)
 			await tree.process_frame
-			if _pick(main, Vector3(box.get_center().x, box.end.y, box.get_center().z)) != ids[middle]:
+			if _pick(main, _top_seen(main, ids[middle], box)) != ids[middle]:
 				wrong.append("%s turned %d" % [what, turn])
 	t.eq(wrong, [], "the one pointed at, every time")
 	await _end(tree, main, started[2])
@@ -97,7 +108,7 @@ func test_pointing_beside_something_picks_the_tile(t):
 	for what in ["crate", "bench", "lantern", "planter", "fence"]:
 		for across in BESIDE:
 			var tile: Vector2i = middle + across * (2 if what == "bench" and across.x > 0 else 1)
-			for turn in 4:
+			for turn in Iso.TURNS:
 				main.screen.turn_to(turn)
 				var nearer := Iso.nearer()
 				# Behind it, the thing's picture really is in the way.
@@ -129,7 +140,7 @@ func test_pointing_at_what_is_drawn(t):
 	var main: Main = started[1]
 	var middle := Vector2i(Plot.START.floor()) + Vector2i(3, 3)
 	var wrong := []
-	for turn in 4:
+	for turn in Iso.TURNS:
 		main.screen.turn_to(turn)
 		var nearer := Iso.nearer()
 		var behind: Vector2i = middle - Vector2i(int(signf(nearer.x)), int(signf(nearer.y)))
@@ -258,7 +269,7 @@ func test_pointing_at_a_bay_on_the_strip(t):
 	var bay: Dictionary = land.state.builds[ids[cell]]
 	t.ok(Parking.is_on_strip(bay), "on the strip")
 	var lines := Parking.drawn_rect(bay)
-	for turn in 4:
+	for turn in Iso.TURNS:
 		main.screen.turn_to(turn)
 		await tree.process_frame
 		for x in [0.05, 0.5, 0.95]:
@@ -290,7 +301,7 @@ func test_pointing_at_a_car_space_picks_it(t):
 		Session.changed.emit(change)
 	await tree.process_frame
 	var wrong := []
-	for turn in 4:
+	for turn in Iso.TURNS:
 		main.screen.turn_to(turn)
 		await tree.process_frame
 		for spot in [Vector2(40.5, 10.5), Vector2(41.5, 12.5), Vector2(41.0, 13.6)]:
