@@ -88,8 +88,23 @@ These decide what the spec left open, and the owner can overrule them:
   there" and "planks too far away". Pointing at a line shows the full reason.
 - **Clearing a friend's plans** is one job per standing spot, which clears everything of theirs in reach with one
   request. It is not one swing per piece.
-- **Your character avoids plans a friend's character is already heading for,** so several friends split a room between
-  them.
+- **Your character skips pieces a friend's character is already heading for,** so several friends split a room between
+  them. This applies to pieces only: two characters still help each other on one build (`WANT`/`FINISH`), as the spec
+  promises.
+- **A run of clicks keeps click order.** Each click's plan arrives on its own, and the list never reshuffles. Drags and
+  existing plans go nearest-first within their batch.
+- **The mouse wheel zooms in build mode,** because the hotbar is hidden.
+
+These are where the plan differs from the approved spec's wording. Each one serves the spec's own goals, and the owner
+can overrule them:
+
+- **Answers are matched to their job by a tag the host echoes,** not first-in, first-out. The host silently drops
+  requests sent faster than 30 a second, which would put a queue out of step.
+- **`unplan` can also clear your own planned builds** (`my_wants`) in one request, besides `unwant`. One `unwant` per
+  build from an area clear would be dropped as too fast.
+- **Waiting jobs try again on a 10-second timer,** for land reasons only (a tree, not clear, someone there, floor first).
+  Being short of goods is checked locally, with no request, whenever goods change. "Can't get there" still waits for the
+  land to change.
 
 ## Review Focus
 
@@ -148,8 +163,9 @@ The five most likely failures the spec implies but doesn't spell out. Each is pi
     it. Jo's want stays either way.
   - `test_a_friends_far_want_stays`: then Sam stands beside it, and it goes.
   - `test_own_want_clears_from_anywhere`
-  - `test_six_planners_can_still_join`: six people each at `Carpentry.MOST_PLANNED`. The welcome state fits
-    `Messages.fits("welcome", …)`. If this fails, stop and report: the owner decides whether to lower the cap.
+  - `test_six_planners_can_still_join`: a lived-in land, with six people each at `Carpentry.MOST_PLANNED` piece plans
+    and 300 planned builds. The welcome state fits `Messages.fits("welcome", …)`, whose limit is 256 KB squeezed. If
+    this fails, stop and report: the owner decides whether to lower the cap.
 - [ ] **Step 2: Run them and watch them fail.**
 - [ ] **Step 3: Implement it.**
 - [ ] **Step 4: Rewrite the old tests.**
@@ -186,8 +202,8 @@ The five most likely failures the spec implies but doesn't spell out. Each is pi
 
 - [ ] **Step 1: Write the failing tests.**
   - `test_answers_carry_their_tag`: a joined pair, as `test_session.gd`'s `pc()` sets up.
-    - The client asks with tag `"a"`, then sends 40 more in one frame, so some are dropped as too fast, then asks with
-      tag `"z"`.
+    - The client asks with tag `"a"`, then sends 40 more in one frame, so some are dropped as too fast.
+    - It steps the link's clock past one second, then asks with tag `"z"`.
     - The answer to `"z"` arrives with `answer_tag == "z"`.
   - `test_heading_is_shared`
   - `test_heading_to_a_built_piece_and_a_cell`
@@ -226,11 +242,12 @@ The five most likely failures the spec implies but doesn't spell out. Each is pi
   2. then every floor;
   3. then everything else.
 
-  Within each group, it goes nearest-neighbour from `from`, the character's spot.
+  Within each group, it goes nearest-neighbour, starting from the list's last job, or from `from` (the character's
+  spot) when the list is empty.
 - **`func next(state: Dictionary, me: String, out_of_build: bool) -> int`:** the first job in `list` that:
   - has no `why`;
   - is `in_budget` if `out_of_build`;
-  - isn't another person's `state.heading`.
+  - for pieces only, isn't another person's `state.heading`.
 
   It answers -1 when there's none.
 - **`func drop(index: int)`** and **`func clear()`.**
@@ -284,7 +301,8 @@ The five most likely failures the spec implies but doesn't spell out. Each is pi
   - Every goal is walkable.
   - **Pieces:** within `Homestead.REACH - STAND_IN`, and never on a floor's own cell.
   - **A wall that stops people:** never inside `Edges.rect(at).grow(Walking.ELBOW - Walking.CLOSE * 2.0)`. Never inside
-    that strip for any wall plan in `mine` either, where `mine` is the list's own pieces.
+    that strip for any wall plan in `mine` either. `mine` is the list's own pieces plus every piece in another person's
+    `state.heading`.
   - **`WANT`/`FINISH`:** within `REACH - STAND_IN`, never on the build's own cells, and with `is_clear_to_build`.
   - **Take-downs, soil and `UNPLAN`:** within `BUILD_REACH - STAND_IN`. For `UNPLAN`, it's within reach of the nearest
     plan in the rectangle.
@@ -333,10 +351,14 @@ The five most likely failures the spec implies but doesn't spell out. Each is pi
   | `STOPPED` | "Stopped while you were away" |
   | `COUNTDOWN` | "Stopping in %d s: move the mouse" |
 
-- **`func wake(kind_of_change: String, near: Variant) -> void`:**
+- **`func wake(kind_of_change: String, near: Variant) -> void`:** it does nothing while out of build mode (the worker
+  passes `in_build`).
   - `"goods"` with a spot clears the "Needs" and far-storage waits for jobs whose `middle` is within
     `Homestead.storage_for`'s reach of that spot, or all of them for a change to your own pockets.
-  - `"land"` clears `CANT_GET_THERE` and the land reasons (tree, not clear, someone there).
+  - `"land"` clears `CANT_GET_THERE` and the land reasons: a tree, not clear, someone there, `FLOOR_FIRST` and
+    `WALLS_FIRST`.
+  - `"timer"` clears the land reasons but never `CANT_GET_THERE`. The worker calls it every `const RETRY_SECONDS :=
+    10.0` while in build mode.
 - **`func set_budget(state, me) -> void`:** goes down `list`, counting `cost_of` against `has_of` at each job's `middle`,
   and sets `in_budget`. Jobs that cost nothing are always in.
 - **`func clear_budget() -> void`**
@@ -349,6 +371,8 @@ The five most likely failures the spec implies but doesn't spell out. Each is pi
   - `test_far_storage_change_doesnt_wake`: storage 40 tiles from every job changes, and nothing wakes.
   - `test_short_words`: each host reason maps to its short words.
   - `test_wake_land_only_for_land`
+  - `test_timer_retries_someone_there_but_not_cant_get_there`
+  - `test_no_waking_out_of_build_mode`
   - `test_budget_is_quick`: 2,000 jobs take under 100 ms.
 - [ ] **Step 2: Run them and watch them fail.**
 - [ ] **Step 3: Implement it.**
@@ -386,7 +410,7 @@ The five most likely failures the spec implies but doesn't spell out. Each is pi
 - Create: `game/view/build_mode.gd` (`class_name BuildMode extends Node`)
 - Modify: `game/view/main.gd`:
   - `_unhandled_input`: a branch for `build_mode.is_on` using `folks.keys.are_free_but(build_mode)`, like the map's,
-    plus a step in the `ui_cancel` chain;
+    plus a step in the `ui_cancel` chain, after `hands.mode != ""` stops and before `panel != null`;
   - `_middle()` returns `build_mode.eye` while it's on;
   - B calls `build_mode.toggle()`; on the map, B closes the map and opens build mode.
 - Test: `game/tests/test_build_mode.gd` (new; it makes a `Main` the way `test_map_closes_when_i_am_needed` does)
@@ -411,7 +435,7 @@ The five most likely failures the spec implies but doesn't spell out. Each is pi
   - it closes build mode when you're asleep or `Rescue.is_out(person)`.
 - **`ViewSettings` keys:** `"build_top_down"` and `"build_side"`.
 - **While it's on, these are hidden:** the hotbar, the phone, the sleep button and the hint line. Q/E and +/- still
-  work.
+  work, and the mouse wheel zooms instead of changing the hotbar slot (`_hear_mouse`).
 
 - [ ] **Step 1: Write the failing tests.** All go through `main._unhandled_input`.
   - `test_b_opens_and_closes`
@@ -484,9 +508,11 @@ It comes this early because it's the riskiest unknown. Merge `main` first, for t
 - Modify: `game/view/pixel_screen.gd`:
   - `func tip(amount: float)`;
   - `ZOOMS` stays const, and `func zooms() -> Array` adds 2 steps beyond the last, each ×1.35, while tipped past 0.5;
-  - `tip` calls `_fit()` when square-ness changes.
-- Modify: `game/view/panels/build_shot.gd` and `game/view/builds.gd`. They call `Iso.camera_basis` with the playing slope
-  and no eighth, so pictures never come out top-down.
+  - every use of `ZOOMS[_zoom]` (`zoom`, `view_height`, `_fit`) goes through `zooms()`;
+  - `tip` clamps `_zoom` to `zooms().size() - 1`, and calls `_fit()` when square-ness changes.
+- Modify: `game/view/panels/build_shot.gd`. It calls `Iso.camera_basis` with the playing slope and no eighth, so tray
+  pictures never come out top-down. Leave `game/view/builds.gd:233`, the radio dial, on the live camera: it must agree
+  with the shader's real `to_camera`.
 - Modify: `game/tests/run.gd` (between files, reset `Iso.slope = Iso.SLOPE` and `Iso.eighth = 0.0` beside `Iso.turn = 0`)
 - Modify:
   - `game/view/main.gd`: `turn_camera` keeps `eighth`, V glides, and `const TIP_SECONDS := 0.5`;
@@ -507,6 +533,8 @@ It comes this early because it's the riskiest unknown. Merge `main` first, for t
   - `test_wasd_pans_along_the_screen`
   - `test_leaving_tips_back`
   - `test_pictures_never_tip`: a build picture made while tipped matches one made untipped.
+  - `test_tipping_back_from_the_furthest_zoom`: zoom out to the last top-down step, tip back, and the zoom is the last
+    playing one, with no error.
 - [ ] **Step 2: Run them and watch them fail.**
 - [ ] **Step 3: Implement it.**
 - [ ] **Step 4: Run the whole suite.** Everything passes.
@@ -519,7 +547,8 @@ It comes this early because it's the riskiest unknown. Merge `main` first, for t
 **Files:**
 - Create: `game/view/worker.gd` (`class_name Worker extends RefCounted`)
 - Modify: `game/view/main.gd`:
-  - `_process` calls `worker.step` after `hands.step` and `_walk_to_bed`;
+  - `_process` calls `worker.step` after `hands.step` and `_walk_to_bed`, and before `folks.step`, which sends `held`
+    and `work`;
   - answers with a `"job:"` tag go to `worker.hear`, `"heading"` answers are dropped, and everything else goes to
     `hands.hear_answer`;
   - `_on_changed` calls `jobs.prune` and `wake`.
@@ -527,8 +556,11 @@ It comes this early because it's the riskiest unknown. Merge `main` first, for t
 - Test: `game/tests/test_worker.gd` (new)
 
 **Interfaces:**
-- **`func _init(session: Object, folks: Folks)`.** The session is injected so tests can run two players, as
-  `test_session.gd`'s `pc()` does.
+- **`func _init(session: Object, body: Object, blocked: Callable)`.**
+  - `body` is anything with `spot`, `facing`, `held`, `held_count`, `work` and `pace`. In the game it's `Folks`; tests
+    pass a small fake, because `Folks` reads the `Session` autoload.
+  - `blocked() -> Obstacles` is `folks.blocked` in the game.
+  - The session is injected so tests can run two players, as `test_session.gd`'s `pc()` does.
 - **State:** `var jobs := Jobs.new()`, `var idle := 0.0` and `var top_line := ""`.
 - **`func step(seconds: float, in_build: bool)`:**
   1. Pick `jobs.next(...)`.
@@ -549,8 +581,12 @@ It comes this early because it's the riskiest unknown. Merge `main` first, for t
      | `CLEAR_SOIL` | `clear_soil` with `cell` and `what` |
      | `UNPLAN` | `unplan` over the rectangle, which clears the friend's plans in reach. Then it asks `unwant` for each of that friend's planned builds within reach, at most 5 a second. |
 
-  - `heading` is asked once when a walk starts, and again when a `WANT` becomes a `FINISH`, with the tag `"heading"`.
-    It sends `{}` only when the list empties or the worker stops.
+  - `heading` is asked with the tag `"heading"`:
+    - when a walk starts;
+    - again when a `WANT` becomes a `FINISH`;
+    - `{}` whenever `next()` gives -1, or the worker stops or takes over.
+
+    An `UNPLAN` job heads for the edge or id of the nearest plan in its rectangle.
 - **`func hear(tag: String, why: String)`:**
   - It finds the job by the serial the tag records, never by "the current job".
   - It sets `why = Jobs.reason(...)`.
@@ -574,6 +610,7 @@ It comes this early because it's the riskiest unknown. Merge `main` first, for t
   - `test_a_stuck_walk_gives_up`: a crowd blocks the way.
   - `test_turning_mid_walk_keeps_the_route` (Review Focus 5)
   - `test_heading_follows_the_job`
+  - `test_heading_clears_when_only_waiting_jobs_are_left`
   - `test_old_half_built_save_can_be_finished`: load a save with a build at `left > 0`. A `FINISH` job finishes it.
 - [ ] **Step 2: Run them and watch them fail.**
 - [ ] **Step 3: Implement it.**
@@ -625,6 +662,8 @@ It comes this early because it's the riskiest unknown. Merge `main` first, for t
   request is asked.
   - For `plan` with `from` and `to`, the places are `Pieces.laid(...)`, which is what the host lays.
   - When `Main._on_changed` sees each place arrive as yours, it goes into one `add_batch`.
+  - A drag's existing plans, yours or a friend's, are held with its expectations and go into the same `add_batch`, so
+    floors still go before walls.
   - Expectations expire after 5000 ms.
 - **In Build:**
   - `would_plan()` is always true, except for table-top things.
@@ -651,6 +690,7 @@ It comes this early because it's the riskiest unknown. Merge `main` first, for t
   - `test_build_click_on_a_friends_plan_adds_it`
   - `test_build_drag_over_plans_adds_one_batch`
   - `test_line_drag_becomes_jobs`
+  - `test_drag_over_friend_walls_and_new_floors_puts_floors_first`
   - `test_click_on_half_built_finishes_it`
   - `test_area_takedown_skips_friends_builds`
   - `test_clearing_a_friends_area_is_one_job`
@@ -716,6 +756,8 @@ It comes this early because it's the riskiest unknown. Merge `main` first, for t
     `test_from_the_map_it_is_always_a_plan` becomes `test_the_map_never_asks_anything`, where map clicks ask nothing.
   - `game/tests/test_watering_look.gd` (lines 181 to 193) and `test_radio_tops_view.gd` stop using the hammer and the
     map.
+  - `game/tests/test_building.gd:353` ("Hold the mouse on a plan", from guide line 69) and `game/tests/test_farming.gd:201`
+    (the `DIG_IT_UP` wording) follow the new text.
   - `game/tests/test_build_mode.gd` gets `test_no_hammer`.
 
 - [ ] **Step 1: Update and write the tests.**
