@@ -56,7 +56,7 @@ func _run(strangers: int, players: int) -> void:
 	root.add_child(_highway)
 	_land.traffic.shoppers.clear()
 	for i in strangers:
-		_land.traffic.shoppers.append({"id": 100 + i, "at": Vector2(_luck.randi_range(9, 26), _luck.randi_range(1, 12)) + Vector2.ONE * 0.5, "facing": 0.0, "way": [], "doing": "in", "item": "", "wait": 0.0, "carries": "", "seat": {}, "speed": Moving.speed_of(100 + i)})
+		_land.traffic.shoppers.append({"id": 100 + i, "at": Vector2(_luck.randi_range(9, 26), _luck.randi_range(1, 12)) + Vector2.ONE * 0.5, "facing": 0.0, "way": [], "doing": "in", "item": "", "wait": 0.0, "carries": "", "seat": {}, "speed": Moving.speed_of(100 + i, Kinds.of(100 + i, "car"))})
 	var ours := []
 	for i in players:
 		var one := Person.new()

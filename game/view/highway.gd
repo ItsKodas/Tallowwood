@@ -66,7 +66,8 @@ func hear(traffic: Dictionary) -> void:
 		var id := int(fields[0])
 		here[id] = true
 		if not _shoppers.has(id):
-			_shoppers[id] = {"person": _stranger(id), "walk": SmoothWalk.new(), "carries": -1}
+			var kind := kind_of(id)
+			_shoppers[id] = {"person": _stranger(id, kind), "walk": SmoothWalk.new(), "carries": -1, "kind": kind}
 			_stretch_after_the_drive(id, Vector2(fields[1], fields[2]))
 		var one: Dictionary = _shoppers[id]
 		one.walk.hear(_time, Vector2(fields[1], fields[2]), fields[3])
@@ -268,7 +269,7 @@ func _make(id: int, kind: String, _way: float) -> VehicleLook:
 # door: anyone first seen further along, by a friend who's just joined, is past it.
 func _stretch_after_the_drive(id: int, at: Vector2) -> void:
 	var vehicle: Dictionary = _vehicles.get(id, {})
-	if vehicle.is_empty() or vehicle.doing != Traffic.PARKED or not Moving.stretches(id, vehicle.kind):
+	if vehicle.is_empty() or vehicle.doing != Traffic.PARKED or not Moving.stretches(id, Kinds.of(id, vehicle.kind)):
 		return
 	if at.distance_to(Traffic._door_of(vehicle)) > 0.3:
 		return
@@ -283,7 +284,8 @@ func _look_about(id: int, one: Dictionary, drawn: Dictionary, seconds: float, ho
 	if not one.has("luck"):
 		one.luck = RandomNumberGenerator.new()
 		one.luck.seed = hash([id, "glance"])
-		one.merge({"until_glance": one.luck.randf_range(Glances.EVERY.x, Glances.EVERY.y), "glance_left": 0.0, "was": drawn.position, "still": 0.0, "waved": {}, "shaded": false}, true)
+		var every := Glances.every(one.get("kind", ""))
+		one.merge({"until_glance": one.luck.randf_range(every.x, every.y), "glance_left": 0.0, "was": drawn.position, "still": 0.0, "waved": {}, "shaded": false}, true)
 	var at: Vector2 = drawn.position
 	var person: Person = one.person
 	var is_still: bool = seconds > 0.0 and at.distance_to(one.was) / seconds < STILL
@@ -298,8 +300,9 @@ func _look_about(id: int, one: Dictionary, drawn: Dictionary, seconds: float, ho
 			person.glance(null)
 	one.until_glance -= seconds
 	if one.until_glance <= 0.0:
-		one.until_glance = one.luck.randf_range(Glances.EVERY.x, Glances.EVERY.y)
-		var spot: Variant = Glances.pick(at, drawn.facing, _things_to_see(), one.luck)
+		var every := Glances.every(one.get("kind", ""))
+		one.until_glance = one.luck.randf_range(every.x, every.y)
+		var spot: Variant = Glances.pick(at, drawn.facing, _things_to_see(), one.luck, one.get("kind", ""))
 		if spot != null:
 			person.glance(spot)
 			one.glance_left = one.luck.randf_range(Glances.LASTS.x, Glances.LASTS.y)
@@ -334,27 +337,38 @@ func _things_to_see() -> Array:
 		return _things
 	var out := []
 	for spot in players:
-		out.append({"at": spot, "worth": Glances.MOVING})
+		out.append({"at": spot, "worth": Glances.MOVING, "what": "player"})
 	for one in _vehicles.values():
 		if one.doing == Traffic.DRIVING:
-			out.append({"at": Vector2(one.look.position.x, one.look.position.z), "worth": Glances.MOVING})
+			out.append({"at": Vector2(one.look.position.x, one.look.position.z), "worth": Glances.MOVING, "what": "vehicle"})
 	var state: Dictionary = Session.state
 	for build in state.get("builds", {}).values():
 		if build.get("left", 0) <= 0:
-			out.append({"at": Plot.middle_of(build), "worth": Glances.OURS if build.has("sells") else Glances.BUILT})
+			out.append({"at": Plot.middle_of(build), "worth": Glances.OURS if build.has("sells") else Glances.BUILT, "what": "build"})
 	for cell in state.get("soil", {}):
-		out.append({"at": Vector2(cell) + Vector2.ONE * 0.5, "worth": Glances.OURS})
+		out.append({"at": Vector2(cell) + Vector2.ONE * 0.5, "worth": Glances.OURS, "what": "soil"})
 	_things = out
 	return out
 
 
-func _stranger(id: int) -> Person:
-	var look := RestTalk.look_of(id)
+# What kind of person someone is, by the vehicle they came in, if it's been heard of.
+func kind_of(id: int) -> String:
+	return Kinds.of(id, vehicle_kind(id))
+
+
+# What someone came in, or a car if it hasn't been heard of.
+func vehicle_kind(id: int) -> String:
+	var vehicle: Dictionary = _vehicles.get(id, {})
+	return vehicle.get("kind", "car")
+
+
+func _stranger(id: int, kind: String) -> Person:
+	var look := Kinds.look_of(id, kind)
 	if id >= Rescue.CREW_FROM:
 		look = Chats.CAST[Chats.CREW[id % Rescue.CREW]]
 	var out := Person.new()
 	out.wear(look)
-	out.walk_style = WalkStyle.of(id)
+	out.walk_style = WalkStyle.of(id, kind)
 	out.eats = true
 	add_child(out)
 	return out

@@ -120,3 +120,27 @@ func test_about_one_in_four_wave(t):
 		if Glances.waves_at(id, 900 + id % 7):
 			waves += 1
 	t.ok(waves > 70 and waves < 130, "%d of 400" % waves)
+
+
+# How often someone of this kind picks the garden over a build of the same worth, both in sight.
+func _soil_share(kind: String) -> float:
+	var things := [{"at": Vector2(3.0, 0.5), "worth": Glances.OURS, "what": "soil"}, {"at": Vector2(3.0, -0.5), "worth": Glances.OURS, "what": "build"}]
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 7
+	var soil := 0
+	for i in 1000:
+		var picked: Variant = Glances.pick(Vector2.ZERO, 0.0, things, luck, kind)
+		soil += 1 if picked == things[0].at else 0
+	return soil / 1000.0
+
+
+func test_farmers_look_at_the_garden(t):
+	var farmer := _soil_share("farmer")
+	var local := _soil_share("local")
+	t.ok(farmer >= 0.6 and farmer <= 0.73, "a farmer: %.3f" % farmer)
+	t.ok(local >= 0.43 and local <= 0.57, "a local: %.3f" % local)
+
+
+func test_travellers_look_about_most(t):
+	t.ok(Glances.every("traveller").y < Glances.every("local").y, "more often")
+	t.eq(Glances.every("local"), Glances.EVERY, "everyone else as before")

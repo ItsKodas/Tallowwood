@@ -183,7 +183,7 @@ func test_a_joiner_sees_no_late_stretch(t):
 func test_staff_never_stretch(t):
 	start()
 	var id := 1
-	while not Moving.stretches(id, "car"):
+	while not Moving.stretches(id, Kinds.of(id, "car")):
 		id += 1
 	var was := Session.state
 	Session.state = land.state
