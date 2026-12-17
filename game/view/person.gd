@@ -33,6 +33,11 @@ const LEANS_INTO := 0.02
 const LEANS_MOST := 0.05
 const BANKS := 0.003
 const BANKS_MOST := 0.05
+# Going sideways or backwards, as they do facing what they're working at, their steps are this much shorter, and sideways
+# their feet are this much further apart, so one never goes through the other.
+const SIDE_STEPS := 0.45
+const BACK_STEPS := 0.6
+const SIDE_APART := 0.07
 # How much a hand with a tool in it swings.
 const WITH_TOOL := 0.55
 # How quickly they get into a pose. Faster in a swing, or it would look soft.
@@ -106,6 +111,8 @@ var _speed := 0.0
 # How much faster they're going than they were, and how far over they are in a turn.
 var _push := 0.0
 var _bank := 0.0
+# Which way they're going, from where they face: x across, y ahead.
+var _way := Vector2(0.0, 1.0)
 # Since they started or stopped working, and since they last did anything at all.
 var _since := 1.0
 var _still_for := 0.0
@@ -173,14 +180,16 @@ func wear(look: Dictionary) -> void:
 
 # The map's y is z here. Facing is an angle on the map.
 func stand_at(spot: Vector2, facing: float, seconds: float) -> void:
-	var moved := Vector2(position.x, position.z).distance_to(spot) if visible else 0.0
+	var went := spot - Vector2(position.x, position.z) if visible else Vector2.ZERO
+	var moved := went.length()
 	visible = true
 	position = Vector3(spot.x, 0.0, spot.y)
 	var turned := angle_difference(_body.rotation.y, PI / 2.0 - facing)
 	_body.rotation.y = PI / 2.0 - facing
 	_time += seconds
 	var is_walking := seconds > 0.0 and moved / seconds > WALKING_FROM and _sits < 0.0
-	_walk(moved, turned, is_walking, seconds)
+	var way := Basis(Vector3.UP, _body.rotation.y).inverse() * Vector3(went.x, 0.0, went.y)
+	_walk(moved, turned, Vector2(way.x, way.z).normalized(), is_walking, seconds)
 	_swing = fposmod(_swing + seconds / _pace, 1.0) if _work != "" else 0.0
 	if _cooking != null:
 		_cooking.step(seconds)
@@ -200,7 +209,7 @@ func stand_at(spot: Vector2, facing: float, seconds: float) -> void:
 	_take_pose(seconds)
 
 
-func _walk(moved: float, turned: float, is_walking: bool, seconds: float) -> void:
+func _walk(moved: float, turned: float, way: Vector2, is_walking: bool, seconds: float) -> void:
 	if seconds <= 0.0:
 		return
 	var now := moved / seconds if is_walking else 0.0
@@ -209,14 +218,25 @@ func _walk(moved: float, turned: float, is_walking: bool, seconds: float) -> voi
 	if is_walking and _walking == 0.0:
 		_speed = maxf(now * 0.5, Gait.STROLLS)
 		_phase = Gait.down_for(walk_style.looked(_speed))
+		_way = way
+	elif is_walking:
+		# Round by the angle, so even going straight back the other way they come round to it.
+		_way = _way.rotated(angle_difference(_way.angle(), way.angle()) * soon)
 	_push = now - _speed
 	_speed = lerpf(_speed, now, soon)
 	_bank = lerpf(_bank, clampf(-turned / seconds * now * BANKS, -BANKS_MOST, BANKS_MOST), soon)
 	_walking = move_toward(_walking, 1.0 if is_walking else 0.0, seconds * GETS_GOING)
 	var was := floori(_phase * 2.0)
-	_phase += moved / Gait.long(walk_style.looked(_speed), walk_style.stride) if is_walking else 0.0
+	_phase += moved / Gait.long(walk_style.looked(_speed), _stride()) if is_walking else 0.0
 	_landed += floori(_phase * 2.0) - was
 	_phase = fposmod(_phase, 1.0)
+
+
+# How long their steps are, going the way they are.
+func _stride() -> float:
+	# Squared, so a little way off ahead, as on every turn, hardly shortens them.
+	var back := maxf(-_way.y, 0.0)
+	return walk_style.stride * minf(lerpf(1.0, SIDE_STEPS, _way.x * _way.x), lerpf(1.0, BACK_STEPS, back * back))
 
 
 # One of Moves.SWINGS, or "", over and over until it's "". Players only send those in Messages.WORK. pace is how long each
@@ -533,10 +553,14 @@ func _add_steps(out: Dictionary, much: float) -> void:
 	var body := Gait.body(_phase, looked)
 	var is_carrying: bool = _held.mesh != null and _work == ""
 	for i in 2:
-		var sole := Gait.foot(_phase + 0.5 * i, looked, walk_style.stride)
+		# Each step goes the way they're going, and a foot only rolls heel to toe going forwards.
+		var sole := Gait.foot(_phase + 0.5 * i, looked, _stride())
 		var was: Dictionary = out.soles[i]
-		var x := lerpf(Gait.APART.x, Gait.APART.y, Gait.pace(looked)) * (-1.0 if i == 0 else 1.0)
-		out.soles[i] = {"x": lerpf(was.x, x, much), "z": lerpf(was.z, sole.z, much), "y": lerpf(was.y, sole.y, much), "toes": sole.toes * much}
+		var x := (lerpf(Gait.APART.x, Gait.APART.y, Gait.pace(looked)) + SIDE_APART * absf(_way.x)) * (-1.0 if i == 0 else 1.0)
+		# Where a foot comes down is always a little in front of their middle, whichever way they go.
+		var ahead := lerpf(Gait.AHEAD.x, Gait.AHEAD.y, Gait.pace(looked))
+		var at: Vector2 = Vector2(x, ahead) + _way * (sole.z - ahead)
+		out.soles[i] = {"x": lerpf(was.x, at.x, much), "z": lerpf(was.z, at.y, much), "y": lerpf(was.y, sole.y, much), "toes": sole.toes * _way.y * much}
 	out.hips += Vector3(body.left, body.up * walk_style.bounce, 0.0) * much
 	out.roll += (body.roll + _bank) * much
 	if _work != "":

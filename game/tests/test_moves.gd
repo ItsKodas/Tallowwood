@@ -180,3 +180,89 @@ func test_a_swing_goes_on_while_walking(t):
 		t.ok(off < 0.03, "%s: the swing's as it is standing, off by %.3f" % [work, off])
 		standing.free()
 		walking.free()
+
+
+# Where each sole flat on the ground is in the world, or null for one that's up.
+func _soles_down(one: Person) -> Array:
+	var pose := one._with_steps(one._pose)
+	return pose.soles.map(func(sole): return one.transform * one._body.transform * Vector3(sole.x, 0.0, sole.z) if sole.y == 0.0 else null)
+
+
+# Facing what they're working at while going another way, they step the way they're going: sideways or backwards, a foot
+# on the ground stays put, as it does walking forwards.
+func test_they_step_the_way_they_go(t):
+	for way in [0.0, PI / 2.0, -PI / 2.0, PI, PI / 4.0]:
+		var one := Person.new()
+		one.wear(Looks.clean({}))
+		one.carry("axe")
+		one.work("axe")
+		var facing := 1.0
+		var spot := Vector2.ZERO
+		var went := Vector2.from_angle(facing + way) * Walking.SPEED / 60.0
+		var last := [null, null]
+		var slid := 0.0
+		for i in 240:
+			spot += went
+			one.stand_at(spot, facing, 1.0 / 60.0)
+			var now := _soles_down(one)
+			for foot in 2:
+				if i >= 60 and now[foot] != null and last[foot] != null:
+					slid = maxf(slid, Vector2(now[foot].x - last[foot].x, now[foot].z - last[foot].z).length())
+			last = now
+		t.ok(slid < went.length() * 0.2, "%.2f round from facing: a foot down slid %.3f in a frame, going %.3f" % [way, slid, went.length()])
+		one.free()
+
+
+# Going one way and straight back without stopping, they soon step backwards, not slide.
+func test_turning_right_round_they_step_back(t):
+	var one := Person.new()
+	one.wear(Looks.clean({}))
+	one.carry("axe")
+	one.work("axe")
+	var spot := Vector2.ZERO
+	var last := [null, null]
+	var slid := 0.0
+	for i in 120:
+		spot.x += (1.0 if i < 60 else -1.0) * Walking.SPEED / 60.0
+		one.stand_at(spot, 0.0, 1.0 / 60.0)
+		var now := _soles_down(one)
+		for foot in 2:
+			if i >= 80 and now[foot] != null and last[foot] != null:
+				slid = maxf(slid, Vector2(now[foot].x - last[foot].x, now[foot].z - last[foot].z).length())
+		last = now
+	t.ok(slid < Walking.SPEED / 60.0 * 0.2, "a foot down slid %.3f in a frame" % slid)
+	one.free()
+
+
+# Going sideways, at a stroll or as quick as they go, one foot never goes through the other.
+func test_side_steps_keep_the_feet_apart(t):
+	for speed in [Walking.STROLL, Walking.SPEED]:
+		var one := Person.new()
+		one.wear(Looks.clean({}))
+		var spot := Vector2.ZERO
+		var closest := INF
+		for i in 240:
+			spot.y += speed / 60.0
+			one.stand_at(spot, 0.0, 1.0 / 60.0)
+			if i >= 60:
+				var soles: Array = one._with_steps(one._pose).soles
+				closest = minf(closest, soles[1].x - soles[0].x)
+		t.ok(closest > 0.04, "at %.1f the feet came within %.3f" % [speed, closest])
+		one.free()
+
+
+# An ordinary walk round a corner, facing coming round after the way they go as it does from the keys, keeps its stride.
+func test_turning_a_corner_keeps_the_stride(t):
+	var one := Person.new()
+	one.wear(Looks.clean({}))
+	var spot := Vector2.ZERO
+	var facing := 0.0
+	var shortest := INF
+	for i in 120:
+		var way := 0.0 if i < 60 else PI / 2.0
+		spot += Vector2.from_angle(way) * Walking.SPEED / 60.0
+		facing = lerp_angle(facing, way, 1.0 - exp(-Folks.TURN_SPEED / 60.0))
+		one.stand_at(spot, facing, 1.0 / 60.0)
+		shortest = minf(shortest, one._stride() / one.walk_style.stride)
+	t.ok(shortest > 0.9, "the stride went down to %.2f" % shortest)
+	one.free()
