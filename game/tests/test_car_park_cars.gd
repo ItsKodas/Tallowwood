@@ -541,6 +541,34 @@ func test_it_waits_for_a_gap_in_the_near_lane(t):
 	t.eq(car.doing, Traffic.DRIVING, "and left")
 
 
+# Where it joins the near lane is where it looks for a gap, not where it is at the road's edge, nor where its way in started
+# up the road: a car stopped in the lane a little past where it joins is in its way.
+func test_it_waits_for_a_car_just_ahead_of_where_it_joins(t):
+	car_park_open()
+	var car := parked_in_space()
+	back_now(car)
+	t.ok(until(car, Traffic.BACKING_OUT, 1.0), "backing out")
+	var ahead: float = car.joins - Traffic.LOOKS_AHEAD - Traffic.LENGTHS.car + 1.0
+	var looks_x: float = car.route[maxi(car.holds - 4, 0)].x
+	t.ok(ahead < looks_x - Traffic.LOOKS_AHEAD - Traffic.LENGTHS.car and ahead < car.spot - Traffic.LOOKS_AHEAD - Traffic.LENGTHS.car, "only in the way from where it joins: %.2f, joins at %.2f, looks from %.2f, came in at %.2f" % [ahead, car.joins, looks_x, car.spot])
+	var held := land.traffic.add(true, "car")
+	held.merge({"wants": [], "rests": false, "x": ahead, "speed": 0.0, "cruise": 0.0, "passes": true}, true)
+	var early := ""
+	var held_for := 0.0
+	for i in int(40.0 / 0.05):
+		land.traffic.step(0.05)
+		if early == "" and reach(car) < Plot.ROAD_EDGE:
+			early = "at %s facing %.2f" % [Vector2(car.x, car.y), car.facing]
+		if car.doing == Traffic.BACKING_OUT and car.at > car.along[car.backs] and car.speed == 0.0:
+			held_for += 0.05
+		if held_for >= 3.0 or car.doing != Traffic.BACKING_OUT:
+			break
+	t.eq(early, "", "it waited behind the road's edge")
+	t.ok(held_for >= 3.0, "stopped at the road for %.2f s" % held_for)
+	held.cruise = Traffic.CRUISE
+	t.ok(until(car, Traffic.DRIVING, 30.0), "then went once it moved off")
+
+
 # The car park car leaves its space, and the roadside car's driver gets back in when told to: at the same moment, or just
 # before the other car looks at the road, or just after. Each is pulling out while it's on its way across into the near
 # lane: from the strip, or from the car park until it's in the lane, from where it only drives along it.
@@ -646,8 +674,10 @@ func test_a_rung_visitor_with_no_seat_backs_out(t):
 	var stopped: int = land.today.stopped
 	var seen := []
 	var was_leaving := false
+	var got_out := false
 	for i in int(90.0 / 0.05):
 		land.traffic.step(0.05)
+		got_out = got_out or land.traffic.shoppers.any(func(one): return one.id == 4242)
 		# Booked: with nothing it still wants, it's only come to sit.
 		if car.has("lot") and not car.wants.is_empty() and car.doing == Traffic.DRIVING:
 			car.wants = []
@@ -659,7 +689,7 @@ func test_a_rung_visitor_with_no_seat_backs_out(t):
 	t.ok(land._changes.any(func(one): return one.do == "in_space" and one.car.get("id", 0) == 4242), "parked in a space")
 	t.ok(Traffic.BACKING_OUT in seen, "then backed out")
 	t.ok(not was_leaving, "never pulled out from the roadside")
-	t.ok(not land.traffic.shoppers.any(func(one): return one.id == 4242), "nobody got out")
+	t.ok(not got_out, "nobody got out")
 	t.eq(land.today.stopped, stopped, "")
 	t.eq(land.state.in_spaces, {}, "the space is empty")
 	t.ok(not land.traffic.vehicles.has(car), "gone")

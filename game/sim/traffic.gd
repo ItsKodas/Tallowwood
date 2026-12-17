@@ -1003,11 +1003,11 @@ func _park(vehicle: Dictionary) -> void:
 # car parks at once, so one in a space may have to wait its turn.
 func _leave(vehicle: Dictionary) -> void:
 	vehicle.passes = true
-	if vehicle.doing == IN_SPACE:
-		if not _start_out(vehicle):
-			vehicle.wants_out = true
-	elif not is_in_car_park(vehicle):
+	if not vehicle.has("lot"):
 		vehicle.doing = LEAVING
+	# A car park car only goes from its space: one already on its way in or out carries on.
+	elif vehicle.doing == IN_SPACE and not _start_out(vehicle):
+		vehicle.wants_out = true
 
 
 # Backs out of its space, if nobody else is moving in the car parks and there's a way out. Everyone hears the space is
