@@ -76,6 +76,9 @@ const EMPTY_BOX := "Nothing in it yet."
 const KEEP_TOOLS := "Tools stay with you."
 const NOTHING_MATCHES := "You aren't carrying anything that's already in there."
 const NO_ROOM_THERE := "There's no room for it there."
+const ONLY_FLASHLIGHT := "Only a flashlight goes in your Off hand."
+const HANDS_HAVE_PLATES := "Your Off hand's full of plates."
+const NOTHING_TO_LIGHT := "Put a flashlight in your Off hand to light it."
 const WONT_FIT := "Your things won't fit in a smaller pack."
 const LISTS := ["bar", "pack"]
 
@@ -566,7 +569,11 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return _unhang(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"shift":
 			return _shift(name, args.from, args.to) if _are(args, {"from": TYPE_INT, "to": TYPE_INT}) else NONSENSE
+		"light":
+			return _light(name)
 		"carry_move":
+			if args.get("from_list") == "off" or args.get("to_list") == "off":
+				return _off_hand_move(name, args.from_list, args.from, args.to_list, args.to, args.item) if _are(args, {"from_list": TYPE_STRING, "from": TYPE_INT, "to_list": TYPE_STRING, "to": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
 			return _carry_move(name, args.from_list, args.from, args.to_list, args.to, args.item) if _are(args, {"from_list": TYPE_STRING, "from": TYPE_INT, "to_list": TYPE_STRING, "to": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
 		"carry_send":
 			return _carry_send(name, args.list, args.slot, args.item) if _are(args, {"list": TYPE_STRING, "slot": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
@@ -1449,6 +1456,46 @@ func _carry_move(name: String, from_list: String, from: int, to_list: String, to
 		b[to] = a[from]
 		a[from] = other
 	set_carried(name, carry)
+	return ""
+
+
+# Into the Off hand from the hotbar or backpack, or out again. Only a flashlight goes in, never over plates. Out, it's off.
+func _off_hand_move(name: String, from_list: String, from: int, to_list: String, to: int, item: String) -> String:
+	var person: Dictionary = state.people[name]
+	var off: Variant = person.get("off_hand")
+	var carry := carried(name)
+	var ends := {"bar": carry.bar.size(), "pack": Carry.room_in(carry)}
+	if from_list == "off" and to_list == "off":
+		return ""
+	if to_list == "off":
+		if to != 0 or not _is_there(carry, from_list, from, item):
+			return NONSENSE
+		if not item in Things.OFF_HAND:
+			return ONLY_FLASHLIGHT
+		if not person.get("plates", []).is_empty():
+			return HANDS_HAVE_PLATES
+		var taken: Dictionary = carry[from_list][from]
+		carry[from_list][from] = off
+		set_carried(name, carry)
+		set_person(name, {"off_hand": taken, "light_on": false})
+		return ""
+	if from != 0 or off == null or off.item != item or not to_list in LISTS or to < 0 or to >= ends[to_list]:
+		return NONSENSE
+	var other: Variant = carry[to_list][to]
+	if other != null and not other.item in Things.OFF_HAND:
+		return NO_ROOM_THERE
+	carry[to_list][to] = off
+	set_carried(name, carry)
+	set_person(name, {"off_hand": other, "light_on": false})
+	return ""
+
+
+# H: the flashlight in my Off hand on or off.
+func _light(name: String) -> String:
+	var off: Variant = state.people[name].get("off_hand")
+	if off == null or off.item != "flashlight":
+		return NOTHING_TO_LIGHT
+	set_person(name, {"light_on": not state.people[name].get("light_on", false)})
 	return ""
 
 

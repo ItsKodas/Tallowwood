@@ -4,6 +4,12 @@ extends Control
 # The game's scene. It passes on what Session says to the land and the people, and what's pressed to my hands.
 
 # Starts a game from the command line, for testing. Friends' copies don't have it.
+# A lit flashlight's pool: how far ahead of the one holding it, how far it reaches, and its whiter light than a lamp's. The glow
+# round them reaches less.
+const FLASHLIGHT_AHEAD := 2.8
+const FLASHLIGHT_REACH := 3.0
+const FLASHLIGHT_GLOW := 1.8
+const FLASHLIGHT_COLOR := Color(7.0, 6.4, 5.0)
 # To black when I'm hit, and back again.
 const OUT_SECONDS := Vector2(0.22, 2.2)
 const SECOND_CLICK_MSEC := 350
@@ -223,7 +229,11 @@ func _ready() -> void:
 			_send_across("bar", slot)
 		else:
 			_on_slot_clicked(slot, false))
-	drag.targets = [{"list": "bar", "row": hud.bar}]
+	hud.off_hand.drag_started.connect(func(slot):
+		var off: Variant = hud.off_hand.slots[0]
+		if off != null and off.item in Things.OFF_HAND:
+			drag.start("off", hud.off_hand, slot))
+	drag.targets = _slot_targets()
 	drag.dropped.connect(_on_dropped)
 	drag.gave_up.connect(func(): _drop_asks = 0)
 	hud.sleep_pressed.connect(sleep)
@@ -497,7 +507,7 @@ func empty() -> void:
 	map.close()
 	close_panel()
 	drag.settle()
-	drag.targets = [{"list": "bar", "row": hud.bar}]
+	drag.targets = _slot_targets()
 	_drop_asks = 0
 	close_wheel(false)
 	end_talk()
@@ -909,7 +919,7 @@ func open_character() -> void:
 	me.pack_row.drag_started.connect(func(slot): drag.start("pack", me.pack_row, slot))
 	me.pack_row.quick_clicked.connect(func(slot): _send_across("pack", slot))
 	_open(me)
-	drag.targets = [{"list": "bar", "row": hud.bar}, {"list": "pack", "row": me.pack_row}, {"list": "back", "slot": me.back_slot}]
+	drag.targets = _slot_targets() + [{"list": "pack", "row": me.pack_row}, {"list": "back", "slot": me.back_slot}]
 
 
 # C, or the button on the character screen.
@@ -924,6 +934,11 @@ func toggle_crafting() -> void:
 func open_crafting() -> void:
 	hands.stop()
 	_open(CraftPanel.new(folks, hands))
+
+
+# Where a dragged stack can go without the character screen open: the hotbar and the Off hand.
+func _slot_targets() -> Array:
+	return [{"list": "bar", "row": hud.bar}, {"list": "off", "row": hud.off_hand}]
 
 
 # Let go over a slot: the host's asked, and the picture waits there until it says how it went.
@@ -1045,7 +1060,7 @@ func _open(with: ChunkyPanel) -> void:
 func close_panel() -> void:
 	if panel is CharacterPanel:
 		drag.settle()
-		drag.targets = [{"list": "bar", "row": hud.bar}]
+		drag.targets = _slot_targets()
 	if panel != null:
 		_sounds.play("store_close" if panel is StoragePanel else "shut")
 		panel.queue_free()
@@ -1481,6 +1496,9 @@ func _hear_key(event: InputEventKey) -> void:
 		KEY_SHIFT:
 			if hands.can_tilt():
 				hands.toggle_grid()
+		KEY_H:
+			# Whatever's in the Off hand: the flashlight on or off.
+			Session.ask("light")
 		KEY_G:
 			# Whether visitors may sit there.
 			var seat := hands.seat_beside()
@@ -1720,10 +1738,25 @@ func set_night_brightness(brightness: float) -> void:
 func lights_shown() -> Array:
 	var middle := _middle()
 	var share := lerpf(DUSK_SHARE, 1.0, _sky.dark())
-	var lights := _builds.lights()
+	var lights := _builds.lights() + flashlights()
 	for light in lights:
 		light["color"] *= share
 	return LampList.shown(lights, Vector3(middle.x, EYE_HEIGHT, middle.y), screen.camera_facing(), screen.half_seen())
+
+
+# Everyone's lit flashlight: a pool on the ground a few steps the way they face, and a glow where they stand.
+func flashlights() -> Array:
+	var out := []
+	for name: String in Session.state.people:
+		var person: Dictionary = Session.state.people[name]
+		var off: Variant = person.get("off_hand")
+		var spot: Variant = folks.spot_of(name)
+		if not person.get("here", false) or not person.get("light_on", false) or off == null or off.item != "flashlight" or spot == null:
+			continue
+		var ahead: Vector2 = spot + Vector2.from_angle(folks.person_of(name).aim()) * FLASHLIGHT_AHEAD
+		out.append({"at": Vector3(ahead.x, 0.3, ahead.y), "reach": FLASHLIGHT_REACH, "color": FLASHLIGHT_COLOR})
+		out.append({"at": Vector3(spot.x, 0.9, spot.y), "reach": FLASHLIGHT_GLOW, "color": FLASHLIGHT_COLOR * 0.35})
+	return out
 
 
 # The strings of lights nearest the middle of the screen, dimmed at dusk as the lamps are.

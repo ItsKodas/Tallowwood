@@ -35,6 +35,10 @@ version, and the title screen says which one you've got.
   too). Put down within reach, it moves at once. Further away, on the Build side, your character walks over, picks it
   up, carries it there and sets it down: a pale ghost shows where it's going, and "Move Crate" is on your jobs. Taking
   over, or the job stopping, puts it back where it was. Friends can't move or take down what you're carrying.
+- The Off hand box beside the hotbar has a use now. Plates you take from the fridge go there. So can a flashlight, a new
+  thing to make at the workbench from 1 glass and 2 sticks: drag it into the Off hand, and H turns it on and off. Lit, it
+  throws a pool of light on the ground a few steps the way you face, and friends see it and the light. It can sit in your
+  hotbar or backpack too, but only lights from the Off hand. Taking plates puts the flashlight in your bag.
 - Car parks: paint driveway like a path (Shift drags a line, Ctrl and Shift a rectangle) and put car spaces on it. The
   game paints the lines and arrows.
 - A space cars couldn't use stays grey and dashed. Point at it, or open Parking on the phone, to see why.

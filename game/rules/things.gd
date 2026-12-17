@@ -36,6 +36,7 @@ const ITEMS := {
 	"planks": {"name": "Planks"},
 	"bricks": {"name": "Bricks"},
 	"glass": {"name": "Glass", "one": "pane of glass"},
+	"flashlight": {"name": "Flashlight", "stack": 1},
 	"wireless": {"name": "Radio", "stack": 1},
 	"bell": {"name": "Service bell", "stack": 1},
 	"hoe": {"name": "Hoe", "many": "hoes"},
@@ -68,7 +69,7 @@ const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins"
 const GOODS := GATHERED + PRODUCE
 const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops"]
 # What can go in storage.
-const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN] + SEEDS + ["loaves", "wraps"] + PACKS
+const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["loaves", "wraps"] + PACKS
 
 # What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
 # plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.
@@ -91,7 +92,10 @@ const RECIPES := {
 	"wood": {"takes": {"planks": 2}, "gives": 1, "seconds": 1.0},
 	"hoe": {"takes": {"wood": 2, "stone": 1}, "gives": 1, "seconds": 3.0},
 	"watering_can": {"takes": {"planks": 2, "stone": 1}, "gives": 1, "seconds": 3.0},
+	"flashlight": {"takes": {"glass": 1, "sticks": 2}, "gives": 1, "seconds": 3.0},
 }
+# What can go in the Off hand. Plates go there too, but they're carried, not dragged.
+const OFF_HAND := ["flashlight"]
 
 # tools are the ones that work on it, best first. leaves is what's still there once it's down, and that has to go too
 # before anything's built there. is_solid keeps travellers and staff off its whole tile. People only bump into its body:
