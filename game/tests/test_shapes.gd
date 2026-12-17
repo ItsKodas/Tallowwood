@@ -90,10 +90,19 @@ func test_shapes_everyone_needs_are_warmed_first(t):
 		else:
 			first_body = mini(first_body, i)
 	t.ok(last_limb < first_body, "every arm, leg and boot before any chest or head: last limb %d, first chest or head %d" % [last_limb, first_body])
+	# The plain Male and Female bodies' parts are the first of each kind.
 	var names := every.map(func(part): return part.name)
-	for look in [Looks.filled({}), Looks.filled({"gender": "female"})]:
-		for part in PersonLook.parts(look):
-			t.ok(names.find(part.name) < 200, "%s is warmed at %d" % [part.name, names.find(part.name)])
+	var first_of := {}
+	for i in every.size():
+		first_of.get_or_add(kind_of.call(every[i]), i)
+	t.eq(first_of.keys().size(), PersonLook.SHAPED_BY.size(), "every kind is warmed")
+	var plain := PersonLook.parts(Looks.filled({})) + PersonLook.parts(Looks.filled({"gender": "female"}))
+	var how_many := {}
+	for part in plain:
+		how_many[kind_of.call(part)] = how_many.get(kind_of.call(part), 0) + 1
+	for part in plain:
+		var at: int = names.find(part.name)
+		t.ok(at >= 0 and at < first_of[kind_of.call(part)] + how_many[kind_of.call(part)], "%s is warmed at %d" % [part.name, at])
 
 
 func test_listing_every_shape_is_quick(t):

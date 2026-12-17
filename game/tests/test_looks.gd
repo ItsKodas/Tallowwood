@@ -82,6 +82,7 @@ func test_an_old_character_keeps_todays_look(t):
 		var look: Dictionary = Remembered.read(FOLDER).look
 		t.ok(_first_of_new(look), "read %d" % i)
 		t.eq(look.hat, "straw", "")
+		t.eq(look.gender, _old_look().gender, "")
 	DirAccess.remove_absolute(FOLDER + Remembered.FILE)
 	DirAccess.remove_absolute(FOLDER)
 
@@ -99,6 +100,26 @@ func test_an_early_character_keeps_she(t):
 		t.eq(look.gender, "female", "read %d" % i)
 		t.eq(look.color, "green", "")
 		t.ok(_first_of_new(look), "")
+	DirAccess.remove_absolute(FOLDER + Remembered.FILE)
+	DirAccess.remove_absolute(FOLDER)
+
+
+# A kept Male or Female wins over what an early build called me; with neither, it's the same every time.
+func test_a_kept_gender_wins_and_none_stays_put(t):
+	DirAccess.make_dir_recursive_absolute(FOLDER)
+	var file := ConfigFile.new()
+	file.set_value(Remembered.PART, "color", "green")
+	file.set_value(Remembered.PART, "gender", "male")
+	file.set_value(Remembered.PART, "pronoun", "she")
+	file.save(FOLDER + Remembered.FILE)
+	t.eq(Remembered.read(FOLDER).look.gender, "male", "kept gender")
+	file = ConfigFile.new()
+	file.set_value(Remembered.PART, "color", "green")
+	file.save(FOLDER + Remembered.FILE)
+	var genders := {}
+	for i in 30:
+		genders[Remembered.read(FOLDER).look.gender] = true
+	t.eq(genders.keys(), [Looks.CHOICES.gender[0]], "neither: the first, every time")
 	DirAccess.remove_absolute(FOLDER + Remembered.FILE)
 	DirAccess.remove_absolute(FOLDER)
 

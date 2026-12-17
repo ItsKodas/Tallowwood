@@ -14,7 +14,7 @@ static func read(folder: String) -> Dictionary:
 	file.load(folder + FILE)
 	# Someone who's played before is as they were, with the first of anything newer. Only someone new gets a surprise.
 	var has_played := Looks.CHOICES.keys().any(func(field): return file.has_section_key(PART, field))
-	var look := Looks.clean({"gender": _gender(file)}) if has_played else Looks.surprise(_gender(file))
+	var look := Looks.clean({"gender": _gender(file, Looks.CHOICES.gender[0])}) if has_played else Looks.surprise(_gender(file, Looks.CHOICES.gender.pick_random()))
 	for field in Looks.CHOICES:
 		var kept: Variant = file.get_value(PART, field, "")
 		if kept is String and kept in Looks.CHOICES[field]:
@@ -34,6 +34,6 @@ static func save(folder: String, look: Dictionary, address: String, password: St
 	file.save(folder + FILE)
 
 
-# Builds before 13 only asked what to call people.
-static func _gender(file: ConfigFile) -> String:
-	return {"he": "male", "she": "female"}.get(file.get_value(PART, "pronoun", ""), Looks.CHOICES.gender.pick_random())
+# Builds before 13 only asked what to call people. Without that, someone who's played before is the first, every time.
+static func _gender(file: ConfigFile, otherwise: String) -> String:
+	return {"he": "male", "she": "female"}.get(file.get_value(PART, "pronoun", ""), otherwise)
