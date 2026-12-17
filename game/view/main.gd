@@ -82,6 +82,7 @@ var _call_outs := randi() % 100
 var _fields := Fields.new()
 var _highway := Highway.new()
 var _no_parking := NoParkingLook.new()
+var _car_parks := CarParkLook.new()
 var _hiding: Hiding
 var _sky := SkyLight.new()
 var _land := Land.new()
@@ -129,7 +130,7 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _car_parks, _sky, folks, hands]:
 		screen.world.add_child(part)
 	_hiding = Hiding.new([_wild.before, _builds.before, _houses.before, _highway.before])
 	_builds.lowered = _houses.ledge_drop
@@ -236,6 +237,9 @@ func _process(delta: float) -> void:
 		arrival.show_box(not around.has_menu())
 	if not Session.is_paused() or arrival != null and not around.has_menu():
 		hands.step(delta, _pointer, _hands_free())
+		# Both are kept maps, so this only draws again when something changed.
+		var placing := hands.car_park_preview()
+		_car_parks.show_map(LaneMap.of(state) if placing.is_empty() else LaneMap.preview(state, placing.ghosts, placing.moving))
 		folks.point_at(hands.person_at_pointer(folks.everyone() + _highway.everyone()) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
 		folks.is_thinking = panel is CraftPanel
 		_walk_to_bed(delta)
@@ -458,6 +462,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 
 func _on_changed(change: Dictionary) -> void:
 	hands.forget_catches()
+	Hands.heard(change)
 	_land_sounds.hear(change)
 	if drag.waits and change.do == "person" and change.name == Session.me:
 		drag.settle_after_glide()

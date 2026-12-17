@@ -271,3 +271,61 @@ func test_pointing_at_a_bay_on_the_strip(t):
 					wrong.append("not seen at %.2f, %.2f, turned %d" % [spot.x, spot.y, turn])
 	t.eq(wrong, [], "the bay, wherever its lines are")
 	await _end(tree, main, started[2])
+
+
+# A car space lies on driveway: pointing at it picks the space, from any side.
+func test_pointing_at_a_car_space_picks_it(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var puts := {}
+	for y in range(10, 14):
+		for x in range(40, 42):
+			puts[Vector2i(x, y)] = "driveway"
+	var ids := _put(land, puts)
+	var space: int = land.state.next_id
+	land.change({"do": "build", "id": space, "build": {"what": "car_space", "cell": Vector2i(40, 10), "turn": 0, "left": 0, "by": SAM}})
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	await tree.process_frame
+	var wrong := []
+	for turn in 4:
+		main.screen.turn_to(turn)
+		await tree.process_frame
+		for spot in [Vector2(40.5, 10.5), Vector2(41.5, 12.5), Vector2(41.0, 13.6)]:
+			if _pick(main, Vector3(spot.x, 0.0, spot.y)) != space:
+				wrong.append("%s, turned %d" % [spot, turn])
+	t.eq(wrong, [], "the space, not the driveway under it")
+	t.ok(ids.size() == 8, "laid")
+	await _end(tree, main, started[2])
+
+
+# Dragging out driveway: what it would lay, and the preview is what goes in now.
+func test_dragging_driveway(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	_put(land, {})
+	var hands: Hands = main.hands
+	hands.start_placing("driveway")
+	var at := Vector2i(Plot.START.floor())
+	var shown: Dictionary = hands._lay_out(at + Vector2i(-2, 4), at + Vector2i(1, 5), true)
+	t.eq(shown.sends.size(), 8, "a 4 by 2 rectangle")
+	t.eq(shown.marks.size(), 8, "a mark on each tile")
+	t.ok(shown.note.begins_with("8 tiles of driveway, 8 gravel"), shown.note)
+	t.ok(shown.note.contains("8 planned for later"), "no gravel on me, so all of it's planned: %s" % shown.note)
+	# Grass and trees there are cleared first, so those tiles are planned and not in the preview yet.
+	var fits: Array = Homestead.lay_out(Session.state, "driveway", Parking.laid(at + Vector2i(-2, 4), at + Vector2i(1, 5), true), main.folks.spots()).fits
+	t.ok(fits.size() > 0 and fits.size() < 8, "some go in now: %d" % fits.size())
+	t.eq(shown.ghosts.map(func(one: Dictionary) -> Vector2i: return one.cell), fits, "the preview is what goes in now")
+	hands._lay_from = at
+	hands._lay_shown = shown
+	t.eq(hands.car_park_preview().ghosts.size(), fits.size(), "the preview while dragging")
+	var huge: Dictionary = hands._lay_out(Vector2i(0, 0), Vector2i(40, 40), true)
+	t.eq(huge.note, Hands.TOO_BIG % Parking.MOST_LAID, "too big")
+	t.eq(huge.sends, [], "nothing sent")
+	hands.stop()
+	t.eq(hands._lay_from, null, "stopping ends the drag")
+	await _end(tree, main, started[2])

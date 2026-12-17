@@ -577,7 +577,8 @@ func _why_no_room(vehicle: Dictionary, by: float, is_nowhere_to_stop: bool) -> S
 	var state := _home().state
 	if not state.no_parking.is_empty() and _could_stop(vehicle, by, Parking.kept_clear(state, false)):
 		return Orders.NO_PARKING_MARKED
-	if not Parking.path_ends(state).is_empty() and _could_stop(vehicle, by, Parking.kept_clear(state, true, false)):
+	# Driveway crossings are ways in, like paths.
+	if not (Parking.path_ends(state).is_empty() and Parking.driveway_ends(state).is_empty()) and _could_stop(vehicle, by, Parking.kept_clear(state, true, false)):
 		return Orders.NO_PARKING_PATHS
 	return Orders.NO_PARKING
 

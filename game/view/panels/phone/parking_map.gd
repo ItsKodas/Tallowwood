@@ -17,6 +17,8 @@ const KEPT_CLEAR := Color("86dcff")
 
 # Where paths come down to the road, which the app works out. Tinted so it's plain why nobody stops there.
 var path_ends := {}
+# Where driveway meets the road, and the room to turn either side: kept clear the same.
+var driveway_ends := {}
 # The bay picked in the app, or 0.
 var picked_id := 0
 # Where the pointer is on the ground, or INF when it's off the map.
@@ -159,7 +161,8 @@ func _draw() -> void:
 	_draw_ground(state, shown)
 	_draw_wild(state.wild, shown)
 	_draw_road()
-	for x: int in path_ends:
+	_draw_strip_driveway(state)
+	for x: int in path_ends.merged(driveway_ends):
 		_fill(Rect2(x, NO_PARKING_FROM, 1.0, GRAVEL_TO - NO_PARKING_FROM), Color(KEPT_CLEAR, 0.45))
 	_draw_no_parking(marks_now())
 	for id in state.builds:

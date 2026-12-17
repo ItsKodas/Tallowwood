@@ -265,3 +265,30 @@ func test_from_the_map_it_is_always_a_plan(t):
 	Session.state = was[0]
 	Session.me = was[1]
 	Session.world = was[2]
+
+
+# A car park on the land and across the roadside, drawn with nothing going wrong.
+func test_the_map_draws_a_car_park(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var land := Homestead.start(7)
+	for y in range(-2, 16):
+		for x in range(20, 26):
+			land.change({"do": "build", "id": land.state.next_id, "build": {"what": "driveway", "cell": Vector2i(x, y), "turn": 0, "left": 0}})
+	for y in range(10, 16):
+		for x in range(10, 20):
+			land.change({"do": "build", "id": land.state.next_id, "build": {"what": "driveway", "cell": Vector2i(x, y), "turn": 0, "left": 0}})
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "car_space", "cell": Vector2i(12, 12), "turn": 0, "left": 0}})
+	land.change({"do": "wanted", "id": land.state.next_id, "want": {"what": "driveway", "cell": Vector2i(30, 30), "turn": 0, "by": "Sam"}})
+	var was := [Session.state, Session.me]
+	Session.state = land.state
+	Session.me = "Sam"
+	var map := _map()
+	tree.root.add_child(map)
+	map.open(Plot.START)
+	await tree.process_frame
+	await tree.process_frame
+	t.ok(not map._under_drawn.is_empty(), "the ground was drawn")
+	map.queue_free()
+	await tree.process_frame
+	Session.state = was[0]
+	Session.me = was[1]
