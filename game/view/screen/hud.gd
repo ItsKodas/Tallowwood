@@ -145,5 +145,9 @@ func corner() -> Rect2:
 	return _clock.get_global_rect()
 
 
+func clock_box() -> Control:
+	return _clock
+
+
 func top_of_bar() -> float:
 	return _bottom.get_global_rect().position.y

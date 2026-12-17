@@ -307,6 +307,7 @@ func _process(delta: float) -> void:
 		screen.rain(WeatherView.rain_shown(_weather.wet), WeatherView.rain_density(_weather.heavy))
 		screen.keep_rain_out(_houses.inside_picture, _shut)
 		screen.lightning(WeatherView.flash_shown(_weather.flash, _weather.storm, _shut))
+		_hiding.thin_over(_thin_spots() if Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 else [])
 		_hiding.step(delta, _in_the_open(folks.seen_spots()))
 		_sounds.ears = folks.spot if arrival == null else arrival.eye
 		_land_sounds.step(delta, state.hour, _weather, _shut)
@@ -333,6 +334,20 @@ func _process(delta: float) -> void:
 		_wheel.point(_pointer)
 	_darken(delta)
 	_place_panel()
+
+
+func music_button() -> MusicButton:
+	return _music_button
+
+
+# From above, the treetops thin over where I'm pointing, then my jobs, then the nearest plans to the middle of the view.
+func _thin_spots() -> Array:
+	var out := [screen.on_ground(_pointer)] + _job_spots()
+	var plans: Array = Session.state.plans.keys().map(Edges.middle)
+	for id in Session.state.wanted:
+		plans.append(Plot.middle_of(Session.state.wanted[id]))
+	plans.sort_custom(func(a, b): return a.distance_squared_to(build_mode.eye) < b.distance_squared_to(build_mode.eye))
+	return (out + plans).slice(0, Session.MOST_PLAYERS)
 
 
 # Where the plans on my jobs are, on the ground.

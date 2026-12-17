@@ -68,6 +68,8 @@ const TUCKS_IN := 0.5
 # From thin.gdshaderinc: how far round someone hidden it's all gone, and where it's all there again.
 const THIN_CLEAR := 0.75
 const THIN_WHOLE := 2.3
+# How much of a whole tree goes over someone it hides, as in thin.gdshaderinc.
+const TREE_SHARE := 0.5
 # How much of a radio's case may have gone see-through before its dial light goes out.
 const DIAL_GONE := 0.1
 
@@ -210,6 +212,22 @@ static func gone_at(spot: Vector3, to_camera: Vector3) -> float:
 		var far := (from_them - to_camera * nearer).length()
 		gone = maxf(gone, hidden.w * smoothstep(0.2, 0.5, nearer) * (1.0 - smoothstep(THIN_CLEAR, THIN_WHOLE, far)))
 	return gone * smoothstep(0.12, 0.4, spot.y)
+
+
+# How much of the whole top of a tree standing at foot goes, from 0 to 1. The same as gone_from_tree() in
+# thin.gdshaderinc: low, high and wide are the tree's, and hidden is Blocks.thin.
+static func tree_gone_at(foot: Vector3, to_camera: Vector3, low: float, high: float, wide: float, hidden: Array) -> float:
+	var out_of := 0.0
+	if wide <= 0.0:
+		return out_of
+	for one: Vector4 in hidden:
+		var from_them := foot - Vector3(one.x, one.y, one.z)
+		var across := from_them - to_camera * from_them.dot(to_camera)
+		var rise := Vector3.UP - to_camera * to_camera.y
+		var at := clampf(-across.dot(rise) / maxf(rise.dot(rise), 0.0001), low, high)
+		var covers := (1.0 - smoothstep(wide * 0.58, wide, (across + rise * at).length())) * smoothstep(0.0, 0.5, from_them.dot(to_camera))
+		out_of = maxf(out_of, one.w * covers * TREE_SHARE)
+	return out_of
 
 
 # Lights each radio's dial while it plays. See _light_dial.

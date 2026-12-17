@@ -153,7 +153,8 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
 		_has_new_walls = false
 		_show_indoors()
 		_goes_to = Roofs.under(_state, Vector2i(me.floor()))
-	if open_all:
+	# Looking down there's nothing in front to see through, so nothing's cut away either.
+	if open_all or Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0:
 		me = NOWHERE
 	_go_inside(seconds, me)
 	var cell := Vector2i(me.floor())

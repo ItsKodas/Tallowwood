@@ -122,3 +122,145 @@ func test_tipping_back_from_the_furthest_zoom(t):
 	t.eq(screen._zoom, PixelScreen.ZOOMS.size() - 1, "")
 	t.eq(screen.view_height(), PixelScreen.ZOOMS.back(), "")
 	screen.free()
+
+
+func look_down() -> void:
+	press(KEY_V)
+	var frames_taken := 0
+	while Iso.slope < Iso.TOP_DOWN - 0.0001 and frames_taken < 600:
+		await frames(1)
+		frames_taken += 1
+
+
+func test_no_cutaway_straight_down(t):
+	await open_main()
+	var here := Vector2i(main.folks.spot.floor())
+	for cell in Plot.cells(Rect2i(here - Vector2i(1, 1), Vector2i(3, 3))):
+		land.state.roofs[cell] = {"what": "gable", "of": "planks", "turn": 0, "by": SAM}
+	main._on_joined(main.folks.spot, 0.0)
+	await frames(10)
+	t.ok(not main._houses.inside.is_empty(), "indoors")
+	# Even out of build mode, a camera looking down doesn't cut the room open round me.
+	main.screen.tip(1.0)
+	for i in 300:
+		if main._houses.shut == 0.0:
+			break
+		await frames(1)
+	t.eq([main._houses.inside, main._houses.gone], [{}, 0.0], "")
+	main.screen.tip(0.0)
+	close_main()
+
+
+func test_trees_over_hidden_people_straight_down_are_finite(t):
+	var hidden := [Vector4(10.0, 0.8, 10.0, 1.0)]
+	for to_camera in [Vector3.UP, Iso.camera_basis_at(0, Iso.SLOPE, 0.0).z]:
+		var gone := Builds.tree_gone_at(Vector3(10.5, 0.0, 10.2), to_camera, 1.6, 3.4, 1.8, hidden)
+		t.ok(is_finite(gone) and gone >= 0.0 and gone <= 1.0, "%s looking along %s" % [gone, to_camera])
+
+
+func test_treetops_thin_over_jobs_from_above(t):
+	await open_main()
+	var at := Edges.of_cell(Vector2i(main.folks.spot.floor()) + Vector2i(5, 0))
+	land.change({"do": "plans", "what": "timber_floor", "by": SAM, "list": [at]})
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	main.worker.jobs.add_batch(land.state, [{"kind": Jobs.PIECE, "place": {"at": at}}], main.folks.spot)
+	press(KEY_B)
+	await frames()
+	var near_it := func(): return Blocks.thin.any(func(one: Vector4): return Vector2(one.x, one.z).distance_to(Edges.middle(at)) < 0.1)
+	t.ok(not near_it.call(), "not in the slanted view")
+	await look_down()
+	await frames()
+	t.ok(near_it.call(), "trees thin over my job from above")
+	press(KEY_B)
+	for i in 600:
+		if Iso.slope <= Iso.SLOPE + 0.0001:
+			break
+		await frames(1)
+	await frames()
+	t.ok(not near_it.call(), "and not after")
+	close_main()
+
+
+func test_names_from_above(t):
+	await open_main()
+	land.arrive(JO, Looks.clean({"name": JO}))
+	land.stand(JO, main.folks.spot + Vector2(2.0, 0.0))
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	var jo_at := main.folks.spot + Vector2(2.0, 0.0)
+	main.folks.hear(JO, {"position": jo_at, "facing": 0.0, "held": "", "work": ""})
+	press(KEY_B)
+	await look_down()
+	main.folks.hear(JO, {"position": jo_at, "facing": 0.0, "held": "", "work": ""})
+	await frames()
+	t.ok(JO in main._overlay.shown_names(), "a friend's name shows from above: %s" % [main._overlay.shown_names()])
+	press(KEY_B)
+	close_main()
+
+
+func test_edge_arrow_when_off_screen(t):
+	await open_main()
+	var window := (Engine.get_main_loop() as SceneTree).root
+	var was := window.size
+	window.size = Vector2i(1280, 720)
+	press(KEY_B)
+	for i in 30:
+		if main.get_viewport().get_visible_rect().size == Vector2(1280, 720):
+			break
+		await frames(1)
+	await frames()
+	t.eq(main._overlay.edge_arrow(), null, "no arrow while I can be seen")
+	main.build_mode.eye = main.folks.spot + Vector2(30.0, 25.0)
+	await frames(5)
+	var arrow: Variant = main._overlay.edge_arrow()
+	t.ok(arrow != null and main.get_viewport().get_visible_rect().has_point(arrow.at), "an arrow on the edge of the screen: %s" % [arrow])
+	if arrow != null:
+		var towards: Vector2 = main.screen.on_screen(Vector3(main.folks.spot.x, 0.0, main.folks.spot.y)) - arrow.at
+		t.ok(Vector2.from_angle(arrow.angle).dot(towards.normalized()) > 0.9, "pointing at me")
+	# Off the corners, where the clock, the music note and the clipboard are, the arrow comes out from under them.
+	var at := Edges.of_cell(Vector2i(main.folks.spot.floor()) + Vector2i(5, 0))
+	land.change({"do": "plans", "what": "timber_floor", "by": SAM, "list": [at]})
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	main.worker.jobs.add_batch(land.state, [{"kind": Jobs.PIECE, "place": {"at": at}}], main.folks.spot)
+	var sheet_seen := false
+	for far in [Vector2(28.0, 22.0), Vector2(-22.0, -28.0), Vector2(30.0, -10.0), Vector2(10.0, 30.0), Vector2(30.0, 30.0), Vector2(-30.0, -30.0), Vector2(20.0, 0.0), Vector2(0.0, 20.0)]:
+		main.build_mode.eye = main.folks.spot + far
+		await frames(5)
+		var one: Variant = main._overlay.edge_arrow()
+		sheet_seen = sheet_seen or main.job_sheet.is_visible_in_tree()
+		var covers: Array[Rect2] = main._overlay.arrow_covers()
+		t.eq(covers.size(), 3, "the clock, the note and the clipboard")
+		t.ok(one != null and not covers.any(func(cover: Rect2): return cover.has_point(one.at)), "not under any of them from %s: %s" % [far, one])
+	t.ok(sheet_seen, "with the clipboard up")
+	press(KEY_SPACE)
+	await frames(30)
+	t.eq(main._overlay.edge_arrow(), null, "and gone once Space finds me")
+	press(KEY_B)
+	await frames()
+	t.eq(main._overlay.edge_arrow(), null, "never out of build mode")
+	close_main()
+	window.size = was
+
+
+func test_jos_on_it(t):
+	await open_main()
+	land.arrive(JO, Looks.clean({"name": JO}))
+	var at := Edges.of_cell(Vector2i(main.folks.spot.floor()) + Vector2i(4, 0))
+	land.change({"do": "plans", "what": "timber_floor", "by": SAM, "list": [at]})
+	land.change({"do": "heading", "name": JO, "to": {"at": at}})
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	await frames()
+	var tags: Array = main._overlay.on_it()
+	t.eq(tags.map(func(tag): return tag.words), ["Jo's on it"], "")
+	if not tags.is_empty():
+		t.eq(tags[0].colour, Folks.colour_of(land.state.people[JO]), "in Jo's colour")
+		t.ok(tags[0].ground.distance_to(Edges.middle(at)) < 0.01, "over the plan")
+	land.change({"do": "heading", "name": JO, "to": {}})
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	await frames()
+	t.eq(main._overlay.on_it(), [], "gone when Jo stops")
+	close_main()

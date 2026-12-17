@@ -25,6 +25,9 @@ version, and the title screen says which one you've got.
 - In build mode every building is open: roofs are hidden (they still keep the sun off), you can point at any floor or wall
   even from indoors, and the room you're standing in doesn't close in round you. Your character has a ring at their feet
   in your colour, and the plans on your jobs carry a small mark in it too.
+- From straight above in build mode (V): rooms are never cut open, treetops thin over where you're pointing, your jobs and
+  the nearest plans, everyone else's name shows over them, a small arrow on the edge points back to your character when
+  they're off the screen (Space finds them), and a plan a friend's character is on shows "Jo's on it" in their colour.
 - The game remembers its window. It starts full screen if you left it full screen (F11), and otherwise at the size you left
   it, or maximised.
 - Rainwater tanks fill from the roofs beside them. Any roof within 2 tiles of a tank runs into it, and a bigger roof
