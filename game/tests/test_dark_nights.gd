@@ -260,12 +260,12 @@ func test_packed_where_the_shader_reads(t):
 	t.eq(image.get_pixel(1, 0), Color(0, 0, 0, 0), "unused columns are empty")
 
 
-# A lantern, a string of lights and a campfire, all finished, on their own tiles.
+# A lantern, a wooden post and a campfire, all finished, on their own tiles. Strings of lights are StringsLook's.
 func _lit_builds() -> Builds:
 	var builds := Builds.new()
 	builds.show_all({
 		1: {"what": "lantern", "cell": Vector2i(20, 4), "turn": 0, "left": 0},
-		2: {"what": "string_lights", "cell": Vector2i(24, 4), "turn": 1, "left": 0},
+		2: {"what": "light_post", "cell": Vector2i(24, 4), "turn": 1, "left": 0},
 		3: {"what": "campfire", "cell": Vector2i(28, 4), "turn": 0, "left": 0},
 	})
 	await _in_tree(builds)
@@ -282,7 +282,7 @@ func _in_tree(builds: Builds) -> void:
 func test_lit_lights_are_listed(t):
 	var builds: Builds = await _lit_builds()
 	builds.step(0.1, 23.0, 1.0, Vector2.ZERO)
-	t.eq(builds.lights().size(), 5, "one lantern, three along the string, one fire")
+	t.eq(builds.lights().size(), 2, "one lantern and one fire, and none for a bare post")
 	builds.free()
 
 
@@ -290,7 +290,7 @@ func test_a_light_being_moved_is_not_listed(t):
 	var builds: Builds = await _lit_builds()
 	builds.lifted = 1
 	builds.step(0.1, 23.0, 1.0, Vector2.ZERO)
-	t.eq(builds.lights().size(), 4, "the string and the fire, not the lantern in my hands")
+	t.eq(builds.lights().size(), 1, "the fire, not the lantern in my hands")
 	t.ok(builds.lights().all(func(light): return light["reach"] != Builds.LANTERN_REACH), "no lantern")
 	builds.free()
 
@@ -327,19 +327,11 @@ func test_a_lantern_reaches_twice_as_far(t):
 	builds.free()
 
 
-func test_string_lights_lie_along_the_string(t):
+func test_a_bare_post_is_not_a_lamp(t):
 	var builds := Builds.new()
-	builds.show_all({2: {"what": "string_lights", "cell": Vector2i(24, 4), "turn": 0, "left": 0}})
+	builds.show_all({2: {"what": "light_post", "cell": Vector2i(24, 4), "turn": 0, "left": 0}})
 	builds.step(0.1, 23.0, 1.0, Vector2.ZERO)
-	var lights := builds.lights()
-	t.eq(lights.size(), 3, "three")
-	var ends: Array = [builds._drawn[2].node.transform * Vector3(-1.38, Builds.STRING_HIGH, 0.0), builds._drawn[2].node.transform * Vector3(1.38, Builds.STRING_HIGH, 0.0)]
-	var middle: Vector3 = (ends[0] + ends[1]) / 2.0
-	t.ok(lights[1]["at"].distance_to(middle) < 0.1, "one in the middle")
-	t.ok(lights[0]["at"].distance_to(ends[0]) < lights[2]["at"].distance_to(ends[0]), "ordered from one end")
-	t.ok(absf(lights[0]["at"].distance_to(middle) - 0.69) < 0.1, "a quarter point")
-	for light in lights:
-		t.eq(light["reach"], 2.6, "reach")
+	t.eq(builds.lights(), [], "")
 	builds.free()
 
 

@@ -72,6 +72,7 @@ var settings_path := ViewSettings.SETTINGS_FILE
 
 var _wild := WildLand.new()
 var _builds := Builds.new()
+var _strings := StringsLook.new()
 var _houses := Houses.new()
 var _wishes := Wishes.new()
 # How dark it's gone since I was hit by a car, from 0 to 1.
@@ -128,7 +129,7 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut)))
-	for part in [_land, _wild, _fields, _builds, _houses, _wishes, _highway, _no_parking, _sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _sky, folks, hands]:
 		screen.world.add_child(part)
 	_hiding = Hiding.new([_wild.before, _builds.before, _houses.before, _highway.before])
 	_builds.lowered = _houses.ledge_drop
@@ -254,6 +255,7 @@ func _process(delta: float) -> void:
 		_builds.tucked_in = folks.tucked_in()
 		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling())
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot, _sky.dark())
+		_strings.step(delta, _sky.lamps(), _sky.dark())
 		_highway.step(delta, _sky.lamps())
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
 		_wishes.visible = _houses.shut < 1.0
@@ -441,6 +443,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 	_wild.show_all(state.wild)
 	_fields.show_all(state.soil, state.day, state)
 	_builds.show_all(state.builds)
+	_strings.show_all(state)
 	_signs_are_old = true
 	_land_sounds.clear()
 	_houses.show_all(state)
@@ -513,12 +516,16 @@ func _on_changed(change: Dictionary) -> void:
 				for cell in Plot.cells_of(change.build):
 					_fields.change(cell)
 			_builds.change(change.id)
+			_strings.post_changed(change.id)
 			_signs_are_old = true
 			folks.ground_changed()
 			if panel != null and panel.get("id") == change.id and change.build == null:
 				close_panel()
+		"string":
+			_strings.change(change.id)
 		"piece":
 			_houses.change()
+			_strings.walls_changed()
 			if Edges.is_cell(change.at):
 				_fields.change(Edges.cell_of(change.at))
 			hands.pieces_changed()
