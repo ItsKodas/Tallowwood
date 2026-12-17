@@ -110,6 +110,8 @@ var manner := Manner.new()
 var walk_style: WalkStyle = WalkStyle.PLAIN
 # Where a friend is who's near enough to look at, or null.
 var friend: Variant = null
+# Something they've glanced at, or null.
+var _glance: Variant = null
 # Whether a plate they sit down with is theirs to eat, as it is for a visitor. One of us only carries plates for others.
 var eats := false
 # As in Moves, with where each hand and foot is, and how much the left hand is on the tool.
@@ -286,6 +288,11 @@ func spots() -> Array:
 	return Hiding.spots_on(Vector2(position.x, position.z), _lies)
 
 
+# A look at something, walking or standing, or back to where they're going with null.
+func glance(spot: Variant) -> void:
+	_glance = spot
+
+
 # How many steps they've taken.
 func steps() -> int:
 	return _landed
@@ -385,6 +392,8 @@ func _wanted_pose() -> Dictionary:
 		out.lean -= 0.06
 	if _still_for > 0.0:
 		_stand_about(out, breath)
+	if _glance != null and _lies < 0.0 and manner.idle == "":
+		out.look += _towards(_glance)
 	if _reaching > 0.0:
 		var down := sin(_reaching / REACHES_FOR * PI)
 		out.lean += 0.5 * down
@@ -450,6 +459,12 @@ func _stand_about(out: Dictionary, breath: float) -> void:
 		var off := angle_difference(_body.rotation.y, PI / 2.0 - (friend - Vector2(position.x, position.z)).angle())
 		if absf(off) < SEES_TO:
 			out.look += clampf(off, -LOOKS_ROUND, LOOKS_ROUND)
+
+
+# How far round the head goes to look at a spot, no further than it can.
+func _towards(spot: Vector2) -> float:
+	var off := angle_difference(_body.rotation.y, PI / 2.0 - (spot - Vector2(position.x, position.z)).angle())
+	return clampf(off, -LOOKS_ROUND, LOOKS_ROUND)
 
 
 # The walk goes on top of the pose, because that's only got to bit by bit and steps are too quick for it.

@@ -260,6 +260,7 @@ func _process(delta: float) -> void:
 		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling())
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot, _sky.dark())
 		_strings.step(delta, _sky.lamps(), _sky.dark())
+		_highway.players = folks.spots()
 		_highway.step(delta, _sky.lamps())
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
 		_wishes.visible = _houses.shut < 1.0

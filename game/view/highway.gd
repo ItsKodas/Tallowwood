@@ -24,6 +24,15 @@ var _shoppers := {}
 # The barbecues someone's cooking at, from the host: [id].
 var _grilling := []
 var _time := 0.0
+# Where each of us is, for strangers to look at.
+var players: Array = []
+# What there is to look at this frame, worked out when someone first wants it: [{at, worth}].
+var _things: Variant = null
+# When the sun's low enough to shade their eyes from, by the clock.
+const DUSK := Vector2(17.5, 18.5)
+# How near facing the sun, and how slow is standing still.
+const INTO_THE_SUN := 0.6
+const STILL := 0.3
 
 
 func clear() -> void:
@@ -114,10 +123,14 @@ func step(seconds: float, lamps: float) -> void:
 		_steer(one, seconds)
 		one.look.shine(lamps)
 		one.look.visible = sees.call(Vector2(one.look.position.x, one.look.position.z), VehicleLook.LONG[one.kind] * SCALE / 2.0)
-	for one in _shoppers.values():
+	_things = null
+	var hour: float = Session.state.get("hour", 12.0)
+	for id in _shoppers:
+		var one: Dictionary = _shoppers[id]
 		var drawn: Dictionary = one.walk.step(_time, seconds)
 		one.person.stand_at(drawn.position, drawn.facing, seconds)
 		one.person.visible = sees.call(drawn.position)
+		_look_about(id, one, drawn, seconds, hour)
 
 
 # The front wheels go where they're steered and the back ones are pulled along behind, so it only turns as it rolls. Once
@@ -251,6 +264,73 @@ func _stretch_after_the_drive(id: int, at: Vector2) -> void:
 	if Session.state.get("staff", {}).values().any(func(one): return one.get("look", 0) == id):
 		return
 	_shoppers[id].person.manner.then(Moving.stretch_pose(id))
+
+
+# Now and then a look at something nearby, at once when they've stopped on the way somewhere, a wave at a passing truck, and
+# a hand over their eyes against a low sun.
+func _look_about(id: int, one: Dictionary, drawn: Dictionary, seconds: float, hour: float) -> void:
+	if not one.has("luck"):
+		one.luck = RandomNumberGenerator.new()
+		one.luck.seed = hash([id, "glance"])
+		one.merge({"until_glance": one.luck.randf_range(Glances.EVERY.x, Glances.EVERY.y), "glance_left": 0.0, "was": drawn.position, "still": 0.0, "waved": {}, "shaded": false}, true)
+	var at: Vector2 = drawn.position
+	var person: Person = one.person
+	var is_still: bool = seconds > 0.0 and at.distance_to(one.was) / seconds < STILL
+	# Stopped after walking: a pause, so a look about.
+	if is_still and one.still == 0.0 and not one.get("sits", false):
+		one.until_glance = minf(one.until_glance, 0.0)
+	one.still = one.still + seconds if is_still else 0.0
+	one.was = at
+	if one.glance_left > 0.0:
+		one.glance_left -= seconds
+		if one.glance_left <= 0.0:
+			person.glance(null)
+	one.until_glance -= seconds
+	if one.until_glance <= 0.0:
+		one.until_glance = one.luck.randf_range(Glances.EVERY.x, Glances.EVERY.y)
+		var spot: Variant = Glances.pick(at, drawn.facing, _things_to_see(), one.luck)
+		if spot != null:
+			person.glance(spot)
+			one.glance_left = one.luck.randf_range(Glances.LASTS.x, Glances.LASTS.y)
+	if one.still <= 0.0 or one.get("carries", -1) >= 0 or one.get("sits", false):
+		return
+	for vehicle_id in _vehicles:
+		var vehicle: Dictionary = _vehicles[vehicle_id]
+		if vehicle.kind == "semi" and vehicle.doing == Traffic.DRIVING and not one.waved.has(vehicle_id):
+			var far := Vector2(vehicle.look.position.x, vehicle.look.position.z).distance_to(at)
+			if far < Glances.SEES:
+				one.waved[vehicle_id] = true
+				person.manner.then("wave")
+	if not one.shaded and hour >= DUSK.x and hour <= DUSK.y and absf(angle_difference(drawn.facing, sun_way(hour))) < INTO_THE_SUN:
+		one.shaded = true
+		person.manner.then("shade")
+
+
+# Which way the sun is on the map at this hour, as SkyLight points it.
+static func sun_way(hour: float) -> float:
+	var around := lerpf(SkyLight.FRONT_ANGLE, SkyLight.BEHIND_ANGLE, SkyLight._light_at(hour).sun_side)
+	var along := -Iso.RIGHT * cos(around) + Iso.UP * sin(around)
+	return along.angle()
+
+
+# Everything worth a look, as [{at, worth}]: our sign and garden most, then us and passing traffic, then anything we've built.
+func _things_to_see() -> Array:
+	if _things != null:
+		return _things
+	var out := []
+	for spot in players:
+		out.append({"at": spot, "worth": Glances.MOVING})
+	for one in _vehicles.values():
+		if one.doing == Traffic.DRIVING:
+			out.append({"at": Vector2(one.look.position.x, one.look.position.z), "worth": Glances.MOVING})
+	var state: Dictionary = Session.state
+	for build in state.get("builds", {}).values():
+		if build.get("left", 0) <= 0:
+			out.append({"at": Plot.middle_of(build), "worth": Glances.OURS if build.has("sells") else Glances.BUILT})
+	for cell in state.get("soil", {}):
+		out.append({"at": Vector2(cell) + Vector2.ONE * 0.5, "worth": Glances.OURS})
+	_things = out
+	return out
 
 
 func _stranger(id: int) -> Person:
