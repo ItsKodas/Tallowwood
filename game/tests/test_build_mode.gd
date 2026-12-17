@@ -465,7 +465,7 @@ func test_picked_with_nowhere_to_go_yet(t):
 	await frames()
 	main.build_mode.pick("counter", false)
 	main.hands._to = {}
-	t.eq(main.hands.why_not(), "", "nothing to say yet")
+	t.eq([main.hands.why_not(), main.hands.would_plan()], ["", false], "nothing to say yet")
 	main.build_mode.set_side(true)
-	t.eq(main.hands.why_not(), "", "nor while building")
+	t.eq([main.hands.why_not(), main.hands.would_plan()], ["", false], "nor while building")
 	close_main()

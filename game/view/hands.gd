@@ -1848,6 +1848,8 @@ func _why_not_plan() -> String:
 
 # Whether a click here only plans it, because I don't have what it takes yet, or because it's from the map.
 func would_plan() -> bool:
+	if _to.is_empty():
+		return false
 	if _plans_from_afar():
 		return _why_not_plan() == ""
 	if Tops.rides(_to):
