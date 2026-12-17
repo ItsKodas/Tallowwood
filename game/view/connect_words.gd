@@ -52,6 +52,8 @@ static func advice(why: String, way_in: String) -> String:
 	match why:
 		Session.CANT_REACH:
 			return "Can't reach %s. Check %s, and that the host is playing. Ask the host to press Esc, then Invite friends, and see whether the host's router is letting friends in. If it is and nobody can join, ask the host to %s. In the same house, use the other code it shows." % ["the host" if is_code else way_in, "it's the host's newest code" if is_code else "the address", FIREWALL_HELP]
+		Session.TOO_BIG:
+			return "This land has grown too big to send. Ask the host to take down some walls, floors or full crates."
 		Session.OLD_VERSION:
 			return "You and the host have different versions. Ask the host for the zip the host is using, unzip it, and open that one instead."
 		Session.FULL:

@@ -514,7 +514,7 @@ func _on_changed(change: Dictionary) -> void:
 					_fields.change(cell)
 			_builds.change(change.id)
 			_signs_are_old = true
-			folks.ground_changed()
+			folks.build_changed(change.id, change.build)
 			if panel != null and panel.get("id") == change.id and change.build == null:
 				close_panel()
 		"piece":

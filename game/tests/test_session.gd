@@ -201,6 +201,20 @@ func test_ten_is_the_most(t):
 	t.eq(_seen[late].why, [SESSION.FULL], "")
 
 
+# A land that won't squeeze small enough to send is said to be too big, not left to look like nobody's there.
+func test_a_land_too_big_to_send_is_told_so(t):
+	var sam := hosting()
+	var luck := RandomNumberGenerator.new()
+	var noise := PackedByteArray()
+	noise.resize(1100000)
+	for i in noise.size():
+		noise[i] = luck.randi() % 256
+	sam.state.noise = noise
+	var jo := joining("Jo")
+	t.eq(_seen[jo].why, [SESSION.TOO_BIG], "")
+	t.eq(sam.people_here().size(), 1, "and they're not let in")
+
+
 func test_an_older_version_is_told_so(t):
 	hosting()
 	var jo := pc("Jo")

@@ -443,7 +443,8 @@ func _hear_knock(peer: int, knock: Dictionary) -> void:
 		why = WRONG
 		if knock.kind == Door.PASSWORD:
 			_wrong[house] = {"count": count + 1, "seconds": WRONG_SECONDS}
-	if why == "" and var_to_bytes(state).size() > Messages.MOST_UNSQUEEZED_BYTES - Messages.WELCOME_ROOM:
+	# Better told than left waiting for a land they can't open.
+	if why == "" and Messages.is_too_big("welcome", {"state": state}):
 		why = TOO_BIG
 	if why != "":
 		_refuse(peer, why)

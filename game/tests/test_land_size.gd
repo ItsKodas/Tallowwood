@@ -116,3 +116,19 @@ func test_the_map_ground_only_redraws_when_builds_move(t):
 	map._on_changed({"do": "build", "id": 5, "build": null})
 	t.eq(map._is_under_stale, true, "taken up")
 	map.free()
+
+
+# Each player's view works out what's in the way again the same way, only when a build's put down, moved or taken up.
+func test_the_view_only_works_out_the_way_again_when_builds_move(t):
+	var folks := Folks.new()
+	var crate := {"what": "crate", "cell": Vector2i(30, 6), "turn": 0, "left": 0, "slots": []}
+	folks._places = {5: Plot.place_of(crate)}
+	folks._is_blocked_old = false
+	folks.build_changed(5, crate.merged({"slots": [["timber", 3]]}, true))
+	t.eq(folks._is_blocked_old, false, "filled")
+	folks.build_changed(5, crate.merged({"turn": 1}, true))
+	t.eq(folks._is_blocked_old, true, "turned")
+	folks._is_blocked_old = false
+	folks.build_changed(6, crate)
+	t.eq(folks._is_blocked_old, true, "a new one")
+	folks.free()

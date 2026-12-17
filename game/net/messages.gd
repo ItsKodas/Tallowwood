@@ -11,7 +11,8 @@ const MOST_DEPTH := 8
 const THINKS := "thinks"
 const WORK := ["", "axe", "pickaxe", "scythe", "hammer", THINKS, "hoe"]
 # A whole land floored, roofed and walled all over unpacks to about 3.3 MB, and a full crate on every tile to about
-# 4.2 MB. Squeezed, they're under 64 KB, well under the welcome's most_bytes. The host won't send more than this.
+# 4.2 MB. Squeezed, they're under 64 KB. A land of mixed crates everywhere squeezes less well, to about 270 KB, so the
+# welcome can be up to 1 MB squeezed. The host won't send a welcome that's more than either (see too_big).
 const MOST_UNSQUEEZED_BYTES := 16777216
 const SQUEEZED_HEADER_BYTES := 5
 # What the welcome carries besides the land.
@@ -22,7 +23,7 @@ const KINDS := {
 	"here": {"from": [FROM_PLAYER, FROM_HOST], "fields": {}, "most_bytes": 16, "per_second": 10},
 	"request": {"from": [FROM_PLAYER], "fields": {"action": TYPE_STRING, "args": TYPE_DICTIONARY}, "most_bytes": 2048, "per_second": 30},
 	"place": {"from": [FROM_PLAYER], "fields": {"position": TYPE_VECTOR2, "facing": TYPE_FLOAT, "held": TYPE_STRING, "work": TYPE_STRING}, "most_bytes": 192, "per_second": 60, "latest_only": true},
-	"welcome": {"from": [FROM_HOST], "fields": {"player": TYPE_STRING, "position": TYPE_VECTOR2, "facing": TYPE_FLOAT, "state": TYPE_DICTIONARY, "party": TYPE_STRING}, "most_bytes": 262144, "squeezed": true},
+	"welcome": {"from": [FROM_HOST], "fields": {"player": TYPE_STRING, "position": TYPE_VECTOR2, "facing": TYPE_FLOAT, "state": TYPE_DICTIONARY, "party": TYPE_STRING}, "most_bytes": 1048576, "squeezed": true},
 	"changes": {"from": [FROM_HOST], "fields": {"changes": TYPE_ARRAY}, "most_bytes": 131072, "squeezed": true},
 	"answer": {"from": [FROM_HOST], "fields": {"action": TYPE_STRING, "why": TYPE_STRING}, "most_bytes": 1024},
 	"places": {"from": [FROM_HOST], "fields": {"places": TYPE_PACKED_FLOAT32_ARRAY}, "most_bytes": 4096, "latest_only": true},
@@ -43,6 +44,14 @@ static func pack(kind: String, body: Dictionary) -> PackedByteArray:
 		fields = fields.compress(FileAccess.COMPRESSION_ZSTD)
 	bytes.append_array(fields)
 	return bytes
+
+
+# Whether this, with up to WELCOME_ROOM more, is more than whoever it's sent to would open.
+static func is_too_big(kind: String, body: Dictionary) -> bool:
+	var bytes := pack(kind, body)
+	var is_squeezed: bool = KINDS[kind].get("squeezed", false)
+	return bytes.size() > KINDS[kind].most_bytes - WELCOME_ROOM or (
+		is_squeezed and bytes.decode_u32(1) > MOST_UNSQUEEZED_BYTES - WELCOME_ROOM)
 
 
 # True if the host would accept it, so an honest mistake is caught before it's sent.
