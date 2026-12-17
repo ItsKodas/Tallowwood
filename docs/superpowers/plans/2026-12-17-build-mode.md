@@ -91,8 +91,6 @@ These decide what the spec left open, and the owner can overrule them:
 - **Your character skips pieces a friend's character is already heading for,** so several friends split a room between
   them. This applies to pieces only: two characters still help each other on one build (`WANT`/`FINISH`), as the spec
   promises.
-- **A run of clicks keeps click order.** Each click's plan arrives on its own, and the list never reshuffles. Drags and
-  existing plans go nearest-first within their batch.
 - **The mouse wheel zooms in build mode,** because the hotbar is hidden.
 
 These are where the plan differs from the approved spec's wording. Each one serves the spec's own goals, and the owner
@@ -102,7 +100,10 @@ can overrule them:
   requests sent faster than 30 a second, which would put a queue out of step.
 - **`unplan` can also clear your own planned builds** (`my_wants`) in one request, besides `unwant`. One `unwant` per
   build from an area clear would be dropped as too fast.
-- **Waiting jobs try again on a 10-second timer,** for land reasons only (a tree, not clear, someone there, floor first).
+- **A run of clicks keeps click order,** where the spec says nearest first. Each click's plan arrives on its own, and
+  the list never reshuffles. Drags and existing plans still go nearest-first within their batch.
+- **Waiting jobs try again on a 10-second timer,** for land reasons only: a tree, not clear, someone there, floor first,
+  and walls first.
   Being short of goods is checked locally, with no request, whenever goods change. "Can't get there" still waits for the
   land to change.
 
@@ -163,8 +164,9 @@ The five most likely failures the spec implies but doesn't spell out. Each is pi
     it. Jo's want stays either way.
   - `test_a_friends_far_want_stays`: then Sam stands beside it, and it goes.
   - `test_own_want_clears_from_anywhere`
-  - `test_six_planners_can_still_join`: a lived-in land, with six people each at `Carpentry.MOST_PLANNED` piece plans
-    and 300 planned builds. The welcome state fits `Messages.fits("welcome", …)`, whose limit is 256 KB squeezed. If
+  - `test_six_planners_can_still_join`: a lived-in land (made in the test: 60 crates, each with every slot full of
+    mixed goods), with ten people. Each has `Carpentry.MOST_PLANNED` piece plans and 300 planned builds, at
+    scattered random places from a fixed seed, so they don't squeeze well. The welcome state fits `Messages.fits("welcome", …)`, whose limit is 256 KB squeezed. If
     this fails, stop and report: the owner decides whether to lower the cap.
 - [ ] **Step 2: Run them and watch them fail.**
 - [ ] **Step 3: Implement it.**
@@ -203,7 +205,7 @@ The five most likely failures the spec implies but doesn't spell out. Each is pi
 - [ ] **Step 1: Write the failing tests.**
   - `test_answers_carry_their_tag`: a joined pair, as `test_session.gd`'s `pc()` sets up.
     - The client asks with tag `"a"`, then sends 40 more in one frame, so some are dropped as too fast.
-    - It steps the link's clock past one second, then asks with tag `"z"`.
+    - It runs both PCs on for 1.1 s, as `run(1.1)` does, so the host's own clock moves too, then asks with tag `"z"`.
     - The answer to `"z"` arrives with `answer_tag == "z"`.
   - `test_heading_is_shared`
   - `test_heading_to_a_built_piece_and_a_cell`
@@ -359,6 +361,8 @@ The five most likely failures the spec implies but doesn't spell out. Each is pi
     `WALLS_FIRST`.
   - `"timer"` clears the land reasons but never `CANT_GET_THERE`. The worker calls it every `const RETRY_SECONDS :=
     10.0` while in build mode.
+- **`func wake_all() -> void`:** clears every wait, `CANT_GET_THERE` included. It's called when build mode opens, so
+  changes made while you were away count.
 - **`func set_budget(state, me) -> void`:** goes down `list`, counting `cost_of` against `has_of` at each job's `middle`,
   and sets `in_budget`. Jobs that cost nothing are always in.
 - **`func clear_budget() -> void`**
@@ -373,6 +377,7 @@ The five most likely failures the spec implies but doesn't spell out. Each is pi
   - `test_wake_land_only_for_land`
   - `test_timer_retries_someone_there_but_not_cant_get_there`
   - `test_no_waking_out_of_build_mode`
+  - `test_opening_build_mode_wakes_everything`
   - `test_budget_is_quick`: 2,000 jobs take under 100 ms.
 - [ ] **Step 2: Run them and watch them fail.**
 - [ ] **Step 3: Implement it.**
@@ -584,7 +589,8 @@ It comes this early because it's the riskiest unknown. Merge `main` first, for t
   - `heading` is asked with the tag `"heading"`:
     - when a walk starts;
     - again when a `WANT` becomes a `FINISH`;
-    - `{}` whenever `next()` gives -1, or the worker stops or takes over.
+    - `{}` whenever `next()` gives -1, or the worker stops or takes over, but only if the last heading sent wasn't
+      already `{}`. It never sends one each frame.
 
     An `UNPLAN` job heads for the edge or id of the nearest plan in its rectangle.
 - **`func hear(tag: String, why: String)`:**
@@ -663,7 +669,8 @@ It comes this early because it's the riskiest unknown. Merge `main` first, for t
   - For `plan` with `from` and `to`, the places are `Pieces.laid(...)`, which is what the host lays.
   - When `Main._on_changed` sees each place arrive as yours, it goes into one `add_batch`.
   - A drag's existing plans, yours or a friend's, are held with its expectations and go into the same `add_batch`, so
-    floors still go before walls.
+    floors still go before walls. When the drag's last expectation arrives or expires, whatever is held goes into
+    `add_batch`, even if nothing new arrived.
   - Expectations expire after 5000 ms.
 - **In Build:**
   - `would_plan()` is always true, except for table-top things.
@@ -691,6 +698,7 @@ It comes this early because it's the riskiest unknown. Merge `main` first, for t
   - `test_build_drag_over_plans_adds_one_batch`
   - `test_line_drag_becomes_jobs`
   - `test_drag_over_friend_walls_and_new_floors_puts_floors_first`
+  - `test_drag_over_only_existing_plans_still_adds_them`
   - `test_click_on_half_built_finishes_it`
   - `test_area_takedown_skips_friends_builds`
   - `test_clearing_a_friends_area_is_one_job`
