@@ -30,7 +30,7 @@ Each of you has your own craft, and the place only runs because all of you are d
 - It can be played indefinitely. The main goal for now is to reach the end of the first year.
 - There are about ten of you, with four to six usually playing at once. Everyone is on PC.
 - Friends come first, but it might be sold one day.
-- Isometric view and a grid-based world. You walk a character around in it, rather than clicking from above.
+- Isometric view and a grid-based world. You walk a character around in it, rather than clicking from above, except in build mode, where you can plan from above and your own character walks over and does the work.
 - Players can customize their character, including gender.
 - Regulars learn the players' names.
 - Set in Queensland, between Brisbane and the Sunshine Coast, on a made-up stretch of the old Bruce Highway that the motorway bypassed. Bringing the old road back to life is the story. Not the outback: coastal forests, gum trees and so on.
@@ -43,12 +43,13 @@ Each of you has your own craft, and the place only runs because all of you are d
 - *(15 December 2026)* Drivers only stop once a sign advertises what you're selling.
 - *(15 December 2026)* The day runs by itself, with no button to start it. Traffic changes through the day and peaks at dusk. You sleep to end the day, on the ground if there's no bed, and pass out if you stay up too long. The morning shows your profit.
 - *(15 December 2026)* Real buildings with insides: floors of wood or stone, thin walls on the edges of a tile, doors, windows that let light in, lamps, and a roof worked out from the floor. Inside, the outdoors is hidden. Drivers can walk in, and later there are stores and pubs where they browse, pay, sit, eat and tip. ([The design](superpowers/specs/2026-12-15-buildings-design.md).)
-- *(15 December 2026)* A workbench turns wood and stone into planks and bricks, which everything in a building is made of. It also makes a hammer for drawing buildings. Shift draws a line and Ctrl + Shift an area.
+- *(15 December 2026)* A workbench turns wood and stone into planks and bricks, which everything in a building is made of. Shift draws a line and Ctrl + Shift an area.
 - *(15 December 2026)* Buildings can be planned without having the materials. Everyone sees the plan, and anyone builds it when they can.
 - *(15 December 2026)* Things can be ordered from a phone or a phone book. They arrive on a pallet from another truck.
 - *(15 December 2026)* You can keep some of anything back from drivers, and make storage private. Paths join up with each other and the road.
 - *(15 December 2026)* Across the game, Shift and click means 10 and Ctrl + Shift and click 100. On your own, opening the menu pauses the game.
-- *(16 December 2026)* What you gather goes in your hotbar, then in a backpack you wear, kept separate from the hotbar. Bigger backpacks hold more. E shows your character and backpack in the middle of the screen, C opens crafting, and B opens building. Things drag between hotbar and backpack, and Ctrl and click sends a stack across. ([The design](superpowers/specs/2026-12-16-backpack-design.md).)
+- *(16 December 2026)* What you gather goes in your hotbar, then in a backpack you wear, kept separate from the hotbar. Bigger backpacks hold more. E shows your character and backpack in the middle of the screen, C opens crafting, and B opens build mode. Things drag between hotbar and backpack, and Ctrl and click sends a stack across. ([The design](superpowers/specs/2026-12-16-backpack-design.md).)
+- *(17 December 2026)* B opens build mode, with a tray along the bottom and a camera that roams and glides into a straight-down view. In Plan you put down plans for free; in Build your own character walks over and builds them, using what you carry and storage nearby. Everyone has a hammer, but only in the animation: it's never an item, and its box beside the hotbar is now an Off hand slot. Building from the M map is gone. ([The design](superpowers/specs/2026-12-17-build-mode-design.md).)
 - You create shops and run them with friends, or on your own with hired employees.
 - Day and night change many things, and there is a little weather.
 - Businesses grow along the lines of: farmers market (grow crops and sell), cafés, bakeries, service station (gas), fast food, small supermarket, restaurant (customers actually order, and you prep, cook and serve), and so on.

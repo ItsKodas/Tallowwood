@@ -4,8 +4,9 @@
 can be changed. On 17 December 2026 the owner picked two things from mockups and a camera test: the bottom tray layout (B)
 and the straight-down, square camera (picture 4). A builder check and three reviewers have read this design: scope and fun;
 multiplayer, saves and code; and closeness to other games. A fourth reviewer then checked the fixes. Their findings are
-folded in (see "Reviews"). On 17 December 2026 the owner also chose the orange cross and the clipboard for the look. Not
-approved yet.*
+folded in (see "Reviews"). On 17 December 2026 the owner also chose the orange cross and the clipboard for the look.
+**Approved by the owner on 17 December 2026 ("Approved"),** including the three Part 1 changes, which are now in the game
+plan.*
 
 ## Why
 
