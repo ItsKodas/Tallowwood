@@ -200,6 +200,10 @@ func _ready() -> void:
 		if steam.start():
 			add_child(steam)
 			Session.steam = steam
+			steam.join_asked.connect(around.on_steam_join)
+			# Steam started the game for a Join. It waits until the title screen's up.
+			if steam.launch_connect() != "":
+				around.on_steam_join(steam.launch_connect())
 		else:
 			steam.free()
 			steam = null

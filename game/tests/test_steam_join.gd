@@ -85,3 +85,100 @@ func test_the_game_tells_steam_what_im_doing(t):
 	now.erase("steam_host")
 	t.eq(now, discord, "the same states as Discord")
 	await _end(tree, main, started[2])
+
+
+func _frames(tree: SceneTree, count := 4) -> void:
+	for i in count:
+		await tree.process_frame
+
+
+# Loading never finishes without a screen to draw on, so tests see it start, then do what it does last.
+func _loaded(tree: SceneTree, main: Main) -> void:
+	await tree.process_frame
+	main.loading.hide()
+	main.around._try_to_join()
+	await tree.process_frame
+
+
+func test_steam_join_from_the_menus(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var main: Main = started[1]
+	var around := main.around
+	around.open_way(Opening.COOP)
+	await tree.process_frame
+	(around.screen as Opening)._name.text = "Jo"
+	around.on_steam_join(_connect())
+	t.eq(main.loading._words, "Finding your friends", "it starts loading")
+	await _loaded(tree, main)
+	t.eq(around._steam_way, {"host": 765, "party": PARTY}, "straight in, by Steam")
+	t.eq(around.notice._text.text, ConnectWords.advice(Session.CANT_REACH, "", true), "Steam's own words when it can't get through")
+	around.notice.hide()
+	around._try_to_join()
+	await _frames(tree)
+	t.eq(around.notice._text.text, ConnectWords.advice(Session.CANT_REACH, "", true), "Try again goes by Steam again")
+	around.notice.hide()
+	around.open_way(Opening.COOP)
+	t.eq(around._steam_way, {}, "Back forgets it")
+	await _end(tree, main, started[2])
+
+
+func test_steam_join_asks_before_leaving_and_waits_for_loading(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var around := main.around
+	main.loading.show()
+	around.on_steam_join(_connect())
+	await tree.process_frame
+	t.ok(not around.notice.visible, "not while loading")
+	main.loading.hide()
+	await _frames(tree, 2)
+	t.eq([around.notice.visible, around.notice._text.text], [true, Around.LEAVE_TO_JOIN])
+	around.notice.hide()
+	land.arrive(JO, Looks.clean({"name": JO}))
+	land.stand(JO, Plot.START + Vector2(2, 0))
+	around.on_steam_join(_connect())
+	await tree.process_frame
+	t.eq(around.notice._text.text, Around.LEAVE_TO_JOIN + Around.CLOSES_FOR_ALL, "a host with friends here is told it closes for them")
+	around.notice.hide()
+	await _end(tree, main, started[2])
+
+
+func test_steam_join_needs_a_name_first(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var main: Main = started[1]
+	var around := main.around
+	around.open_way(Opening.COOP)
+	await tree.process_frame
+	var screen: Opening = around.screen
+	screen._name.text = ""
+	screen.set_address("")
+	around.on_steam_join(_connect())
+	await tree.process_frame
+	t.eq([around.notice._text.text, around.screen, screen.address()], [Around.NAME_FIRST, screen, ""], "the address box stays as it was")
+	around.notice.hide()
+	screen._name.text = "Jo"
+	around._join_typed_address()
+	t.eq(main.loading._words, "Finding your friends", "it starts loading")
+	await _loaded(tree, main)
+	t.eq(around._steam_way, {"host": 765, "party": PARTY})
+	t.eq(around.notice._text.text, ConnectWords.advice(Session.CANT_REACH, "", true), "then in by Steam")
+	around.notice.hide()
+	await _end(tree, main, started[2])
+
+
+func test_bad_steam_join(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var main: Main = started[1]
+	var around := main.around
+	around.open_way(Opening.COOP)
+	await tree.process_frame
+	around.on_steam_join("rubbish")
+	await tree.process_frame
+	t.eq([around.notice.visible, around.notice._text.text], [true, Around.BAD_STEAM_JOIN])
+	around.notice.hide()
+	await _end(tree, main, started[2])
