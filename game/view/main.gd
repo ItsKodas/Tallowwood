@@ -967,7 +967,10 @@ func open_menu() -> void:
 	var menu := BuildMenu.new(_shots, func(item): return Homestead.has_of(Session.state, Session.me, folks.spot, item), hands.is_on_map)
 	menu.picked.connect(func(what):
 		close_panel()
-		hands.start_placing(what))
+		if Strings.is_kind(what):
+			hands.start_hanging(what)
+		else:
+			hands.start_placing(what))
 	menu.piece_picked.connect(func(what):
 		close_panel()
 		hands.start_drawing(what))
@@ -1043,6 +1046,9 @@ func _what_now() -> Array:
 		return [{"words": "Walk to get up"}, {"key": "C"}, {"words": "Craft"}]
 	if hands.mode == Hands.TAKING_DOWN:
 		return [{"words": "Click what to take down. You get everything back."}, {"key": "X"}, {"words": "Stop"}]
+	if hands.mode == Hands.HANGING:
+		var words := hands.note if hands.note != "" else "Click the next post or wall" if hands.is_hanging_from() else "Click a post or a wall"
+		return [{"words": words}, {"key": "Ctrl"}, {"words": "Same start"}, {"key": "Esc"}, {"words": "Stop"}]
 	if hands.mode == Hands.DRAWING:
 		var other := Hands.other_kind(hands.what)
 		var parts := [{"words": Things.PIECES[hands.what].name}]
@@ -1551,7 +1557,7 @@ func toggle_map() -> void:
 	if map.visible:
 		map.close()
 	elif Session.is_in():
-		if hands.mode in [Hands.MOVING, Hands.TAKING_DOWN]:
+		if hands.mode in [Hands.MOVING, Hands.TAKING_DOWN, Hands.HANGING]:
 			hands.stop()
 		hands.let_go()
 		map.open(folks.spot)
