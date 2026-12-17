@@ -21,7 +21,8 @@ signal keeping_changed(is_kept: bool)
 const PORT := 24680
 const MOST_PLAYERS := 10
 const JOIN_SECONDS := 10.0
-# Once the host's answered, a big land can take a while to come down a slow line. If the host goes, the link notices.
+# Once the host's answered, a big land can take a while to come down a slow line. If the host goes, the link notices:
+# while the land comes, the places and traffic sent to everyone let in keep it from going quiet.
 const WELCOME_SECONDS := 60.0
 const STRANGER_SECONDS := 5.0
 const PLACE_SECONDS := 1.0 / 15.0
@@ -84,6 +85,8 @@ var _secret := {}
 # Shared by everyone in this game, for Discord.
 var _party := ""
 var _join_seconds_left := 0.0
+# Whether the host's answered this try at joining, so the wait's only made longer once.
+var _is_answered := false
 # {player: {position, facing, held, work}}
 var _places := {}
 var _waits := {}
@@ -238,6 +241,7 @@ func join(address: String, look: Dictionary, port: int, kind: String, secret: St
 	_my_look = Looks.clean(look)
 	_secret = {"kind": kind, "secret": secret}
 	_join_seconds_left = JOIN_SECONDS
+	_is_answered = false
 	return OK
 
 
@@ -743,8 +747,10 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 		"refused":
 			_give_up(body.why)
 		"door":
-			if me == "":
+			if me == "" and not _is_answered:
+				_is_answered = true
 				_join_seconds_left = maxf(_join_seconds_left, WELCOME_SECONDS)
+			if me == "":
 				_link.send([Link.HOST], "knock", {"kind": _secret.kind, "proof": Door.proof(_secret.kind, _secret.secret, body.salt)})
 		"welcome":
 			_party = body.party
