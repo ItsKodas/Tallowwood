@@ -461,9 +461,11 @@ func test_utes_park_side_by_side(t):
 	for x in [10, 17, 24, 31]:
 		put_bay("parking_bay", x)
 	var most := 0
+	# The road is longer than when this was written, so the last ones are still on their way at the end: watch that much longer.
+	var longer := ceili((Plot.SIZE.x - Plot.FIRST_SIZE.x) / Traffic.CRUISE / 0.05)
 	for i in 8:
 		land.traffic.add(true, "ute", ["wood"])
-		for step in 40:
+		for step in 40 + (longer if i == 7 else 0):
 			land.traffic.step(0.05)
 			most = maxi(most, land.traffic.vehicles.filter(func(one): return one.bay != 0 and one.doing == Traffic.PARKED).size())
 	t.ok(most >= 3, "%d utes in bays at once" % most)
@@ -488,12 +490,12 @@ func test_marking_no_parking(t):
 	t.eq(land.state.no_parking.keys(), [9, 10, 11, 12], "")
 	t.eq(land.request(JO, "no_parking", {"from": 10, "to": 11, "is_on": false}), "", "anyone can clear it")
 	t.eq(land.state.no_parking.keys(), [9, 12], "")
-	t.eq(land.request(SAM, "no_parking", {"from": 40, "to": 44, "is_on": true}), Homestead.NONSENSE, "past the land's width")
+	t.eq(land.request(SAM, "no_parking", {"from": Plot.SIZE.x - 4, "to": Plot.SIZE.x, "is_on": true}), Homestead.NONSENSE, "past the land's width")
 	t.eq(land.request(SAM, "no_parking", {"from": -9, "to": -3, "is_on": true}), Homestead.NONSENSE, "or before it")
 	t.eq(land.request(SAM, "no_parking", {"from": "a", "to": 3, "is_on": true}), Homestead.NONSENSE, "")
 	t.eq(land.state.no_parking.keys(), [9, 12], "nothing marked by those")
-	t.eq(land.request(SAM, "no_parking", {"from": 43, "to": 0, "is_on": true}), "", "the whole width")
-	t.eq(land.state.no_parking.size(), 44, "")
+	t.eq(land.request(SAM, "no_parking", {"from": Plot.SIZE.x - 1, "to": 0, "is_on": true}), "", "the whole width")
+	t.eq(land.state.no_parking.size(), Plot.SIZE.x, "")
 	t.eq(land.take_changes().filter(func(one): return one.do == "no_parking").size(), 3, "every PC hears each one")
 
 
@@ -558,19 +560,19 @@ func test_the_count_follows_marks(t):
 func test_the_truck_says_when_marks_shut_it_out(t):
 	start()
 	t.ok(Parking.has_room_for(land.state, "truck"), "room to begin with")
-	land.request(SAM, "no_parking", {"from": 0, "to": 43, "is_on": true})
+	land.request(SAM, "no_parking", {"from": 0, "to": Plot.SIZE.x - 1, "is_on": true})
 	t.ok(not Parking.has_room_for(land.state, "truck"), "none once it's all marked")
 	var truck := land.traffic.add(true, "truck")
 	t.eq(land.traffic._why_no_room(truck, 20.0, true), Orders.NO_PARKING_MARKED, "and it says why")
-	land.request(SAM, "no_parking", {"from": 0, "to": 43, "is_on": false})
+	land.request(SAM, "no_parking", {"from": 0, "to": Plot.SIZE.x - 1, "is_on": false})
 	t.eq(land.traffic._why_no_room(truck, 20.0, true), Orders.NO_PARKING, "with no marks it's something else")
 	land.request(SAM, "no_parking", {"from": 0, "to": 0, "is_on": true})
 	# Paths to the road every other column, so nowhere's left between them.
-	for x in range(1, 44, 2):
+	for x in range(1, Plot.SIZE.x, 2):
 		put("gravel_path", Vector2i(x, 0))
 		put("gravel_path", Vector2i(x, 1))
 	t.eq(land.traffic._why_no_room(truck, 20.0, true), Orders.NO_PARKING_PATHS, "a mark that isn't what's in the way gets no blame, and the paths do")
-	land.request(SAM, "no_parking", {"from": 0, "to": 43, "is_on": true})
+	land.request(SAM, "no_parking", {"from": 0, "to": Plot.SIZE.x - 1, "is_on": true})
 	put_bay("parking_bay", 30)
 	t.ok(Parking.has_room_for(land.state, "truck"), "a bay it fits gives it room")
 	t.ok(not Parking.has_room_for(land.state, "semi"), "but not a semi")

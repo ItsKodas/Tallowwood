@@ -148,7 +148,7 @@ func test_building_takes_the_materials_and_then_the_work(t):
 func test_where_things_can_go(t):
 	start()
 	give(SAM, {"wood": 40, "sticks": 20})
-	var cell: Vector2i = land.state.wild.keys().filter(func(one): return Vector2(one).distance_to(Plot.START) < 6.0)[0]
+	var cell: Vector2i = land.state.wild.keys().filter(func(one): return Vector2(one).distance_to(Plot.START + PLAYS_AT) < 6.0)[0]
 	var place := func(what: String, at: Vector2i): return land.request(SAM, "place", {"what": what, "cell": at, "turn": 0})
 	t.eq(place.call("crate", cell), Homestead.CLEAR_IT, "not over the grass")
 	clear_land()

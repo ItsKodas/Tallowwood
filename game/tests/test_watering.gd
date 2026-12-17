@@ -313,6 +313,10 @@ func ready() -> void:
 	land.state.number = found[0]
 	land.state.day = found[1]
 	land.state.hour = 12.0
+	# The starter tank goes where it was when everyone started back there.
+	var tank: Dictionary = land.state.builds[starter()].duplicate()
+	tank.cell += Vector2i(PLAYS_AT)
+	land.change({"do": "build", "id": starter(), "build": tank})
 	land.stand(SAM, BESIDE_TANK)
 	land.stand(JO, Vector2(22.0, 4.5))
 
@@ -535,7 +539,7 @@ func test_tanks_start_empty(t) -> void:
 	var removed := land.take_changes().filter(func(one: Dictionary) -> bool: return one.do == "removed")
 	t.eq(removed[0].gives, Things.BUILDS.tank.cost, "like any other tank")
 	land.stand(SAM, BESIDE_TANK)
-	var again := build(SAM, "tank", Water.STARTER_CELL)
+	var again := build(SAM, "tank", Water.STARTER_CELL + Vector2i(PLAYS_AT))
 	t.ok(again > 0, "built again")
 	t.eq([land.state.builds[again].left, water_of(again)], [0, 0], "and it's empty")
 

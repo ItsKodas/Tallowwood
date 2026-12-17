@@ -71,6 +71,8 @@ var _looks := {}
 var _blocked := Obstacles.new()
 var _until_hit := 0.0
 var _is_blocked_old := true
+# Where each build was when _blocked was worked out, {id: Plot.place_of}.
+var _places := {}
 # Around whoever the mouse is on, and since when.
 var _ring: MeshInstance3D
 var _ringed: Person = null
@@ -124,10 +126,19 @@ func ground_changed() -> void:
 	_is_blocked_old = true
 
 
+# Only a build put down, moved or taken up changes what's in the way, not filling or emptying it.
+func build_changed(id: int, build: Variant) -> void:
+	if Plot.place_of(build) != _places.get(id, []):
+		_is_blocked_old = true
+
+
 func blocked() -> Obstacles:
 	if _is_blocked_old:
 		_is_blocked_old = false
 		_blocked = Plot.blocked(Session.state)
+		_places = {}
+		for id in Session.state.builds:
+			_places[id] = Plot.place_of(Session.state.builds[id])
 	return _blocked
 
 

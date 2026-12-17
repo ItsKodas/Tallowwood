@@ -39,7 +39,8 @@ const HURRY := 6.0
 # How much faster the rest of the day goes once everyone here has gone to bed early: 6 am to 8 pm is about half a minute.
 const FAST_FORWARD := 30.0
 # Places something may come up each night. Trees and rocks only do at the back, so what's cleared by the road stays clear.
-const GROWS_BACK := 40
+# 40 for each 44 by 34 tiles of land, so cleared ground fills in as fast whatever the size.
+const GROWS_BACK := 160
 const MORE_EACH := 0.4
 const TREES_GROW_BEYOND := 12
 const GROWS_AWAY_FROM_BUILDS := 2
@@ -127,11 +128,15 @@ static func start(number: int) -> Homestead:
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "is_closed": false, "place_name": "",
+		"plot_size": Plot.SIZE,
 	}, _blank_day())
 
 
 func _init(from: Dictionary, so_far: Dictionary) -> void:
 	state = from
+	# Land from before it was bigger grows first, so everything after sees it where it is now. Session has done this already
+	# for a save it opens, and moved everyone too.
+	OldLand.grow(state)
 	# Older saves don't have them.
 	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking"]:
 		state.get_or_add(field, {})
@@ -389,8 +394,12 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 
 
 func change(what: Dictionary) -> void:
+	# Something taken from a shelf or a ticket handed out leaves what's in the way as it was, and what's been worked
+	# out about it.
+	var moves: bool = what.do in ["wild", "piece"] or (
+		what.do == "build" and Plot.place_of(state.builds.get(what.id)) != Plot.place_of(what.build))
 	apply(state, what)
-	if what.do in ["wild", "build", "piece"]:
+	if moves:
 		_in_the_way = null
 	# Copied, so nothing that happens later alters what's waiting to be sent.
 	_changes.append(what.duplicate(true))

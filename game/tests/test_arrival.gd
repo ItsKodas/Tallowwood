@@ -15,9 +15,10 @@ func test_theres_always_a_way_in(t):
 
 func test_walled_in_skips_the_walk(t):
 	var blocked := Obstacles.new()
-	for cell in Plot.cells(Rect2i(20, 2, 5, 5)):
+	var here := Vector2i(Plot.START)
+	for cell in Plot.cells(Rect2i(here - Vector2i(2, 2), Vector2i(5, 5))):
 		blocked.cells[cell] = true
-	blocked.cells.erase(Vector2i(22, 4))
+	blocked.cells.erase(here)
 	t.eq(Arrival.way_in(Plot.START, blocked), [] as Array[Vector2], "")
 
 

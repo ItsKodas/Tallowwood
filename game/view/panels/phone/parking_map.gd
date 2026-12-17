@@ -8,8 +8,10 @@ extends MapView
 signal picked(id: int)
 signal marked(from: int, to: int, is_on: bool)
 
-# The road, the strip and the front of the land, in tiles.
-const VIEW := Rect2(0, -8, Plot.SIZE.x, 28)
+# How much of the road it shows at once, in tiles: as much as the land was wide before it grew, so a bay is still big enough to
+# click. It starts round where I am, and the wheel slides it along.
+const WIDE := 44.0
+const SLIDES := 4.0
 const HOVER := Color("fff3c4")
 const KEPT_CLEAR := Color("86dcff")
 
@@ -22,10 +24,14 @@ var hover := Vector2.INF
 var _drag_from := -1
 var _drag_to := -1
 var _drag_on := true
+# The road, the strip and the front of the land that's shown, in tiles.
+var view := Rect2(0, -8, WIDE, 28)
 
 
 func _init() -> void:
 	super()
+	# It's small, and it only draws what's shown.
+	draws_under = false
 	visible = true
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	clip_contents = true
@@ -36,15 +42,16 @@ func _init() -> void:
 func _ready() -> void:
 	super()
 	_fit_phone()
+	look_along(_my_x())
 
 
 # Whole window pixels a tile, as wide as the phone's screen allows.
 func _fit_phone() -> void:
 	_scale = Brush.screen_scale()
-	tile = maxi(floori(PhonePanel.SCREEN_WIDTH * _scale / VIEW.size.x), 2)
-	var pixels := VIEW.size * tile
+	tile = maxi(floori(PhonePanel.SCREEN_WIDTH * _scale / view.size.x), 2)
+	var pixels := view.size * tile
 	window = Vector2i(pixels)
-	_origin = VIEW.end * tile
+	_origin = view.end * tile
 	custom_minimum_size = (pixels / _scale).ceil()
 	queue_redraw()
 
@@ -52,6 +59,18 @@ func _fit_phone() -> void:
 func _process(_delta: float) -> void:
 	if not is_equal_approx(Brush.screen_scale(), _scale):
 		_fit_phone()
+
+
+# Shows the road round x, kept on the land.
+func look_along(x: float) -> void:
+	view.position.x = clampf(floorf(x - WIDE / 2.0), 0.0, Plot.SIZE.x - WIDE)
+	_origin = view.end * tile
+	queue_redraw()
+
+
+func _my_x() -> float:
+	var mine: Variant = Session._places.get(Session.me, {}).get("position") if Session.is_in() else null
+	return mine.x if mine is Vector2 else Plot.START.x
 
 
 static func column(x: float) -> int:
@@ -91,6 +110,17 @@ func _gui_input(event: InputEvent) -> void:
 		if _drag_from >= 0:
 			_drag_to = column(hover.x)
 		queue_redraw()
+	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]:
+		# Drawn as the camera sees it, so x goes up to the left.
+		var way := 1.0 if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_LEFT] else -1.0
+		var was := view.position.x
+		look_along(view.get_center().x + way * SLIDES)
+		hover = to_ground(event.position * _scale)
+		if _drag_from >= 0:
+			_drag_to = column(hover.x)
+		# At the end of the road, the wheel scrolls the phone instead.
+		if view.position.x != was:
+			accept_event()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var ground := to_ground(event.position * _scale)
 		if event.pressed:
@@ -125,8 +155,9 @@ func _draw() -> void:
 	var state := Session.state
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / _scale)
 	draw_rect(Rect2(Vector2.ZERO, Vector2(window)), BACK)
-	_draw_ground(state)
-	_draw_wild(state.wild)
+	var shown := Rect2i(view.position.floor(), view.size.ceil()).grow(1)
+	_draw_ground(state, shown)
+	_draw_wild(state.wild, shown)
 	_draw_road()
 	for x: int in path_ends:
 		_fill(Rect2(x, NO_PARKING_FROM, 1.0, GRAVEL_TO - NO_PARKING_FROM), Color(KEPT_CLEAR, 0.45))
@@ -148,7 +179,7 @@ func _draw_pointing(state: Dictionary) -> void:
 	var bay := bay_at(state, hover)
 	if bay != 0:
 		_outline(Parking.drawn_rect(state.builds[bay]), HOVER, 1.0)
-	elif hover.y < 0.0 and hover.y > VIEW.position.y:
+	elif hover.y < 0.0 and hover.y > view.position.y:
 		var x := column(hover.x)
 		_outline(Rect2(x, NO_PARKING_FROM, 1.0, GRAVEL_TO - NO_PARKING_FROM), HOVER, 1.0)
 

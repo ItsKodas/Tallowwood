@@ -32,6 +32,35 @@ static func save_discord(on: bool, path := SETTINGS_FILE) -> void:
 	_keep("discord", on, path)
 
 
+# How the window was when the game was last left: its size when it's neither maximised nor filling the screen (or null,
+# the size it starts), and whether it was either of those.
+static func load_window(path := SETTINGS_FILE) -> Dictionary:
+	var file := ConfigFile.new()
+	var kept := {"size": null, "screen": -1, "maximized": false, "full_screen": false}
+	if file.load(path) != OK:
+		return kept
+	var size: Variant = file.get_value(PART, "window_size", null)
+	if size is Vector2i and size.x > 0 and size.y > 0:
+		kept["size"] = size
+	var screen: Variant = file.get_value(PART, "screen", -1)
+	if screen is int and screen >= 0:
+		kept["screen"] = screen
+	for key: String in ["maximized", "full_screen"]:
+		var on: Variant = file.get_value(PART, key, false)
+		kept[key] = on is bool and on
+	return kept
+
+
+static func save_window(size: Vector2i, screen: int, maximized: bool, full_screen: bool, path := SETTINGS_FILE) -> void:
+	var file := ConfigFile.new()
+	file.load(path)
+	file.set_value(PART, "window_size", size)
+	file.set_value(PART, "screen", screen)
+	file.set_value(PART, "maximized", maximized)
+	file.set_value(PART, "full_screen", full_screen)
+	file.save(path)
+
+
 # Keeps the rest of what's there.
 static func _keep(key: String, value: Variant, path: String) -> void:
 	var file := ConfigFile.new()
