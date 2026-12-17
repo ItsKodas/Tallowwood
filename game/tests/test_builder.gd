@@ -529,3 +529,28 @@ func test_sleep_and_knocks_let_go(t):
 		land.change({"do": "build", "id": id, "build": null})
 		land.take_changes()
 
+
+
+# The morning can come while a job's on its way to the host. "Not started yet" isn't a failure: once the day starts, the work goes on.
+func test_a_job_waits_out_the_morning(t):
+	begin()
+	room(Vector2i(14, 8))
+	give(SAM, {"planks": 60})
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	work(3.0)
+	land.state.awaits_start = true
+	work(3.0)
+	t.ok(sam[0].jobs.list.all(func(job): return job.get("why", "") == ""), "nothing's marked as failed: %s" % [sam[0].jobs.list.map(func(job): return job.get("why", ""))])
+	land.state.awaits_start = false
+	work(120.0, true, func(): return sam[0].jobs.list.is_empty())
+	t.eq(land.state.plans.size(), 0, "and it all gets built")
+
+
+# While the day waits, your character does no work, but still puts back what it was carrying.
+func test_waiting_puts_back_what_is_carried(t):
+	begin()
+	var sam := hire(SAM)
+	land.state["carrying"] = {SAM: 5}
+	sam[0].step(STEP, false, true)
+	t.eq(sam[1].asked.map(func(one): return [one.action, one.args]), [["carry", {"id": 0}]], "")

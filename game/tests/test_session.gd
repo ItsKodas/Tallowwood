@@ -64,8 +64,14 @@ func run(seconds: float) -> void:
 func hosting(owner := "Sam", save := {}) -> Node:
 	var out := pc(owner)
 	out.host({"name": owner}, save, _port)
-	out.ask("start_day")
+	begin(out)
 	return out
+
+
+# As if someone had pressed Start day. Most tests aren't about the place's name, so it's left as it is.
+func begin(host: Node) -> void:
+	if host.state.get("awaits_start", false):
+		host.world.change({"do": "day_started", "by": host.me})
 
 
 func joining(owner: String, name := owner) -> Node:
@@ -168,7 +174,7 @@ func test_the_menu_only_stops_time_when_alone(t):
 	t.ok(sam.state.hour > hour, "friends could be here, so the day goes on")
 	sam.leave()
 	t.eq(sam.host({"name": "Sam"}, {}, _port, false), OK, "")
-	sam.ask("start_day")
+	begin(sam)
 	sam.wants_pause = true
 	hour = sam.state.hour
 	run(2.0)
@@ -254,7 +260,7 @@ func test_alone_needs_no_connection(t):
 	var sam := pc("Sam")
 	t.ok(sam.host({"name": "Sam"}, {}, _port) != OK, "the port's taken")
 	t.eq(sam.host({"name": "Sam"}, {}, _port, false), OK, "but that's nothing to someone alone")
-	sam.ask("start_day")
+	begin(sam)
 	sam.state.hour = 10.0
 	run(1.0)
 	t.ok(sam.state.hour > 10.0 and sam.is_in() and not sam.is_open(), "the day goes on")
@@ -269,7 +275,7 @@ func test_alone_needs_no_connection(t):
 func test_a_broken_save_goes_back_to_this_morning(t):
 	var sam := hosting()
 	for i in 5:
-		sam.ask("start_day")
+		begin(sam)
 		sam.world.change({"do": "money", "money": 100 * (i + 1)})
 		sam.state.hour = Day.PASS_OUT
 		run(0.1)
@@ -303,7 +309,7 @@ func _old_saves(sam: Node, main: String) -> Array:
 func test_saves_from_before_buildings(t):
 	var sam := hosting()
 	for i in 3:
-		sam.ask("start_day")
+		begin(sam)
 		sam.state.hour = Day.PASS_OUT
 		run(0.1)
 	var path: String = sam._save_path
@@ -694,6 +700,10 @@ func test_a_new_game_waits_until_someone_starts_the_day(t):
 	t.eq([sam.state.awaits_start, sam.state.hour], [true, hour], "it waits at dawn")
 	var jo := joining("Jo")
 	t.ok(jo.state.get("awaits_start", false), "Jo joins a waiting morning")
+	jo.ask("start_day")
+	run(0.5)
+	t.ok(sam.state.awaits_start, "not before Sam's named the place")
+	sam.world.change({"do": "called", "name": "Test Stop"})
 	jo.ask("start_day")
 	sam.ask("start_day")
 	run(1.0)

@@ -152,6 +152,7 @@ func test_map_closes_when_i_am_needed(t):
 		# The morning waits until someone starts the day.
 		"the morning card": func():
 			land.stand("Sam", Plot.START)
+			land.change({"do": "called", "name": "Test Stop"})
 			land.request("Sam", "start_day", {})
 			for change in land.take_changes():
 				Session.changed.emit(change),

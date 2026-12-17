@@ -69,6 +69,10 @@ const NO_SEATS := "There's no room left to sit."
 const GONE := "It's not there any more."
 const CARRIED := "Someone's carrying that."
 const NONSENSE := "That didn't work."
+const NOT_STARTED := "The day hasn't started yet."
+const NOT_NAMED := "The place needs a name first."
+# What can still be done while the day waits at dawn: start it, get up, put down what you hold, and talk.
+const BEFORE_THE_DAY := ["start_day", "get_up", "heading", "said", "chat_over"]
 const FULL := "It's full."
 const WONT_TAKE := "That doesn't go in here."
 const NOTHING_TO_STORE := "Nothing to put in."
@@ -555,6 +559,9 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		return NONSENSE
 	if state.people[name].asleep and action != "get_up" or Rescue.is_out(state.people[name]):
 		return NONSENSE
+	# Nothing gets a head start behind the morning card.
+	if state.get("awaits_start", false) and not action in BEFORE_THE_DAY and not (action == "carry" and args.get("id") == 0):
+		return NOT_STARTED
 	match action:
 		"swing":
 			return _swing(name, args.slot, args.cells) if _are(args, {"slot": TYPE_INT, "cells": TYPE_ARRAY}) else NONSENSE
@@ -716,8 +723,12 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		# Anyone can start the day, for everyone.
 		"start_day":
 			# Two pressing at once is fine: the first starts it.
-			if state.get("awaits_start", false):
-				change({"do": "day_started", "by": name})
+			if not state.get("awaits_start", false):
+				return ""
+			# The host names the place on arriving, so a friend can't start it under that.
+			if state.place_name == "":
+				return NOT_NAMED
+			change({"do": "day_started", "by": name})
 			return ""
 		"knocked":
 			return rescue.knock_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE

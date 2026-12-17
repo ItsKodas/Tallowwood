@@ -7,12 +7,15 @@ signal closed
 
 const WIDTH := 380.0
 const FIRST_DAY := "The highway stays quiet until someone starts the day."
+const NAMING := "Waiting for the place to be named."
 
 
 # sore_until is when my back stops hurting. On the first day there's no report yet, so it just waits to start day.
-func _init(report: Dictionary, sore_until := 0.0, day := 1) -> void:
+# Until the host's named the place, there's no button: the day can't start yet.
+func _init(report: Dictionary, sore_until := 0.0, day := 1, is_named := true) -> void:
 	if report.is_empty():
-		super([Chunky.label("Day %d" % day, Chunky.TITLE), Chunky.paragraph(FIRST_DAY, WIDTH, Brush.WORDS - 1, Chunky.FAINT), _go(day)], 18.0)
+		var words := Chunky.paragraph(FIRST_DAY if is_named else NAMING, WIDTH, Brush.WORDS - 1, Chunky.FAINT)
+		super([Chunky.label("Day %d" % day, Chunky.TITLE), words] + ([_go(day)] if is_named else []), 18.0)
 		return
 	var rows := [Chunky.label("Day %d is done" % report.day, Chunky.TITLE)]
 	for item in report.sold:
@@ -27,7 +30,7 @@ func _init(report: Dictionary, sore_until := 0.0, day := 1) -> void:
 	rows.append(_line([{"icon": "coin"}, {"words": "Profit"}], ("$%d" if report.profit >= 0 else "-$%d") % absi(report.profit), Chunky.TITLE))
 	for note in notes(report) + ([sore_words(sore_until)] if sore_until > Day.STARTS else []):
 		rows.append(Chunky.paragraph(note, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
-	rows.append(_go(report.day + 1))
+	rows.append(_go(report.day + 1) if is_named else Chunky.paragraph(NAMING, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
 	super(rows, 18.0)
 
 

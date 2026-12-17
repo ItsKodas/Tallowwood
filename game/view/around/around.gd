@@ -203,7 +203,7 @@ func _make(wanted: String) -> Control:
 			out.back_pressed.connect(_back_to_title)
 			return out
 		"morning":
-			var card := MorningCard.new(Session.state.report, Session.state.people[Session.me].sore_until, Session.state.day)
+			var card := MorningCard.new(Session.state.report, Session.state.people[Session.me].sore_until, Session.state.day, Session.state.place_name != "")
 			card.closed.connect(_start_day)
 			return card
 	return null
@@ -475,6 +475,9 @@ func _on_changed(change: Dictionary) -> void:
 		"called":
 			if not Session.is_host():
 				news.say("This place is called %s now." % change.name)
+			# Once the host's named the place, the first day's card gets its Start day button.
+			if showing == "morning":
+				_swap("morning")
 		"no_way":
 			news.say("A driver can't get to your storage. Clear its green side, or turn it around.", News.SECONDS, News.WARNING)
 

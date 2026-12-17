@@ -290,7 +290,8 @@ func _process(delta: float) -> void:
 		_walk_to_bed(delta)
 		if folks.keys.are_free() and Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO:
 			take_over()
-		worker.step(delta, build_mode.is_on)
+		# Your character doesn't get a head start on your plans behind the morning card.
+		worker.step(delta, build_mode.is_on, around.awaits_start())
 		build_mode.step(delta)
 		# Only once there's something on it, so an empty clipboard never clutters the screen.
 		job_sheet.visible = (build_mode.is_on or worker.is_working()) and not worker.jobs.list.is_empty()
@@ -354,7 +355,7 @@ func _process(delta: float) -> void:
 	_overlay.pointer = _pointer
 	_guide.show_state(state, hud.corner())
 	_hear_hands()
-	_guide.visible = panel == null and talk == null and arrival == null and _out < 0.5 and not map.visible and not build_mode.is_on
+	_guide.visible = panel == null and talk == null and arrival == null and around.showing == "" and _out < 0.5 and not map.visible and not build_mode.is_on
 	hud.visible = talk == null and arrival == null and _out < 0.5
 	hud.is_building = build_mode.is_on
 	if _wheel != null:
