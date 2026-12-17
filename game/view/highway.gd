@@ -269,7 +269,14 @@ func in_the_way() -> Array:
 			continue
 		var long: float = VehicleLook.LONG[one.kind]
 		var back: float = VehicleLook.TOWS_FROM.get(one.kind, -long / 2.0)
-		out.append({"id": id, "box": _box(one.look, back, long / 2.0), "speed": one.speed})
+		var record := {"id": id, "box": _box(one.look, back, long / 2.0), "speed": one.speed}
+		# A car in a car park: people step aside out of its long sides, and from its back while it reverses. A released car
+		# not yet driving has speed 0, so it counts as parked.
+		if one.doing in [Traffic.TURNING_IN, Traffic.IN_SPACE, Traffic.BACKING_OUT]:
+			record.off_road = true
+			if one.speed < 0.0:
+				record.backwards = true
+		out.append(record)
 		if one.look.trailer != null:
 			out.append({"id": id, "box": _box(one.look.trailer, VehicleLook.TRAILER_BACK[one.kind], 0.0), "speed": one.speed})
 	return out

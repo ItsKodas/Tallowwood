@@ -181,3 +181,38 @@ func test_a_vehicle_pulling_in_nudges_people_aside(t):
 			t.ok(Box.of(Vector2(x, Plot.LAYBY), Vector2(3.0, Highway.WIDE), PI).far_from(spot) > 0.0, "run over at %s" % speed)
 			t.ok(was.distance_to(spot) < 0.1, "gently")
 		t.ok(spot.y > -1.0 and spot.y < 0.2 and is_equal_approx(spot.x, 20.0), "ended up at %s" % spot)
+
+
+func test_a_player_inside_a_parked_car_steps_out_the_side(t):
+	start()
+	clear_land()
+	var blocked := land.in_the_way()
+	var car := {"box": Box.of(Vector2(30.0, 8.0), Vector2(3.0, Highway.WIDE), PI / 2.0), "speed": 0.0, "off_road": true}
+	var spot := Vector2(30.0, 8.0)
+	for i in 60:
+		spot = Walking.round_vehicles(spot, spot, 1.0 / 60.0, [car], blocked)
+	t.ok(car.box.far_from(spot) >= Walking.ELBOW - 0.01, "still in it at %s" % spot)
+	t.ok(absf(spot.x - 30.0) > 0.5 and is_equal_approx(spot.y, 8.0), "went out the end, not the side: %s" % spot)
+
+
+func test_a_reversing_car_pushes_from_its_back(t):
+	start()
+	clear_land()
+	var blocked := land.in_the_way()
+	# Facing +y at (30, 8), so its back is towards smaller y and its nose towards larger.
+	var car := {"box": Box.of(Vector2(30.0, 8.0), Vector2(3.0, Highway.WIDE), PI / 2.0), "speed": -1.2, "off_road": true, "backwards": true}
+	var gap := Walking.ELBOW + 0.2
+	var behind := Vector2(30.0, 8.0 - 1.5 - gap)
+	var in_front := Vector2(30.0, 8.0 + 1.5 + gap)
+	t.ok(Walking.round_vehicles(behind, behind, 1.0 / 60.0, [car], blocked).x != behind.x, "behind it, not nudged")
+	t.ok(Walking.round_vehicles(in_front, in_front, 1.0 / 60.0, [car], blocked) == in_front, "in front of it, nudged")
+
+
+func test_a_road_car_still_nudges_towards_the_land(t):
+	start()
+	clear_land()
+	var blocked := land.in_the_way()
+	var car := {"box": Box.of(Vector2(30.0, Plot.LAYBY), Vector2(3.0, Highway.WIDE), PI), "speed": 2.0}
+	var spot := Vector2(30.0, -1.7)
+	var next := Walking.round_vehicles(spot, spot, 1.0 / 60.0, [car], blocked)
+	t.ok(next.y > spot.y and is_equal_approx(next.x, spot.x), "went from %s to %s" % [spot, next])

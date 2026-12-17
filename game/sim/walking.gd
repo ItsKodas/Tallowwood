@@ -152,11 +152,18 @@ static func round_vehicles(was: Vector2, spot: Vector2, seconds: float, vehicles
 		var fast := absf(one.speed)
 		if spot.y < Plot.ROAD_EDGE and fast >= Rescue.HURTS_FROM:
 			continue
+		# In a car park, aside is out of the nearest long side of it, and one reversing sweeps ahead of its back.
+		var off_road: bool = one.get("off_road", false)
+		var aside_way := Vector2.DOWN
+		if off_road:
+			var side := signf((spot - box.middle).rotated(-box.angle).y)
+			aside_way = Vector2.DOWN.rotated(box.angle) * (side if side != 0.0 else 1.0)
 		if fast > 0.0:
 			var ahead: float = fast * NUDGES_AHEAD
-			var all := Box.of(box.middle + Vector2.from_angle(box.angle) * ahead / 2.0, box.half * 2.0 + Vector2(ahead, 0.0), box.angle)
+			var goes := Vector2.from_angle(box.angle) * (-1.0 if off_road and one.get("backwards", false) else 1.0)
+			var all := Box.of(box.middle + goes * ahead / 2.0, box.half * 2.0 + Vector2(ahead, 0.0), box.angle)
 			if all.far_from(spot) < ELBOW:
-				var aside := spot + Vector2.DOWN * NUDGE_SPEED * seconds
+				var aside := spot + aside_way * NUDGE_SPEED * seconds
 				if is_free(aside, blocked):
 					spot = aside
 		var near := box.nearest(spot)
@@ -169,7 +176,7 @@ static func round_vehicles(was: Vector2, spot: Vector2, seconds: float, vehicles
 			spot = out if is_free(out, blocked) and box.far_from(out) >= ELBOW - CLOSE else was
 		elif fast <= 0.0:
 			# It stopped on them, or they came in beside it.
-			spot = spot + Vector2.DOWN * NUDGE_SPEED * seconds
+			spot = spot + aside_way * NUDGE_SPEED * seconds
 	return spot
 
 
