@@ -242,7 +242,9 @@ opens the phone's Storage app with this storage picked. *(My calls.)* Step 2 cha
   fills again the next time anything near it is finished.)*
 - **Delete zone** asks first ("Delete Cafe? Its storage goes back to the back store.").
 - At most **8 zones** a plot for new zones; an old save may start with more. *(My call.)*
-- A zone is at most **600 tiles** (about 24 by 24). *(My call, after review; see the question below.)*
+- A zone **reaches all of itself**: its signs, counters, bells and prep tables use anything anywhere in it. A zone is
+  at most **600 tiles** (about 24 by 24), so a zone stays a shop and painting the whole plot isn't a way round carrying.
+  **The owner's decision** (18 December 2026: "whole zone with the 600 tile cap").
 - The panel for a zone lists what's in it: signs, counters and bells, prep tables, how many storage, and the short note.
 - Making, renaming, painting or deleting a zone shows a line to everyone: "Sam changed the Cafe". Storage setups don't
   (too many). *(My call, after review.)*
@@ -458,7 +460,8 @@ The other-games reviewer's findings, in short:
   putting away prefers matching storage and falls back; wood racks, bays and fridges offer only what they hold;
   stockpiles have no setup; adding a tag on a selection doesn't undo a friend's other tag.
 - Zones: painting and rubbing out rectangles; middle-tile membership; loose builds never in a zone; the 8-zone and
-  600-tile limits; a finished sign making a zone; a counter near a zone growing it and taking in its kitchen.
+  600-tile limits; a finished sign making a zone; a counter near a zone growing it and taking in its kitchen; storage
+  built near a shop joining it; a table cooking from a crate across its zone, beyond today's 16 tiles.
 - Selling: a sign sells only from its zone; back store never sells; keep back counts the sign's zone and staff leave the kept amount in the back store; "Not for sale" tiles stay out when a zone grows; `sell()` refuses
   storage rubbed out of its zone.
 - Kitchen: counter staff and the bell check use fridges in their zone; prep uses its zone plus nearby back store, never
@@ -490,7 +493,8 @@ The other-games reviewer's findings, in short:
 - Single items are picked from a grid of icons, not a tick list.
 - Setups stop players putting in what doesn't belong; automatic putting away falls back to any storage.
 - Anyone can change zones and setups; zone changes are shown to everyone.
-- A thing belongs to the zone holding its middle tile; piles and pallets never do; at most 8 zones of 600 tiles.
+- A thing belongs to the zone holding its middle tile; piles and pallets never do; at most 8 zones. (The 600-tile cap
+  is yours.)
 - Zones grow from finished signs, counters and bells, taking in a counter's kitchen.
 - A prep table uses its zone plus nearby back store; building and crafting take from the back store first.
 - Keep back counts the sign's zone, and staff leave the kept amount in the back store; with "Not for sale", this
@@ -563,6 +567,7 @@ games, and fit with the code. I checked their claims against the code before cha
 - Cutting helpers (scope): you asked for both, so they stay, built last in step 3.
 - An undo for zone changes (other games): the announcement and repainting cover it for now.
 
-**Open, for you**
+**Decided by the owner**
 
-- How far a zone reaches. See the question that comes with this design.
+- How far a zone reaches: the whole zone, with zones capped at 600 tiles ("whole zone with the 600 tile cap"), so
+  painting the whole plot can't replace carrying.
