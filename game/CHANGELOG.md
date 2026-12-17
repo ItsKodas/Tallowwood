@@ -15,6 +15,8 @@ version, and the title screen says which one you've got.
   push through them at half speed. Walk into anything round and you slide past it, and clipping the corner of a
   building nudges you round it. Walls, buildings and vehicles are as solid as before, and travellers still keep to the
   open ground.
+- One more zoom step, closer than the old closest, for a good look at your people and what they're doing. A game still
+  starts at the same zoom as before.
 
 ## 0.4.1 (17 December 2026)
 
