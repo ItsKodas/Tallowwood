@@ -1046,8 +1046,6 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
 		return Parking.PARKED_THERE
 	var why := why_not_move(state, id, to, spots_here())
-	if why == "" and build.what == Strings.POST:
-		why = _why_not_strings_follow(id, Plot.middle_of(to))
 	if why != "":
 		return why
 	if same_place(build, to):
@@ -1090,6 +1088,8 @@ static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: A
 	var why := why_not_there(in_state, to, spots, id)
 	if why == "" and not Tops.rides(to) and Carpentry.is_wanted_in(in_state, to):
 		return PLANNED
+	if why == "" and build.what == Strings.POST:
+		return why_not_strings_follow(in_state, id, Plot.middle_of(to))
 	return why
 
 
@@ -1150,12 +1150,12 @@ func _add_strings_cost(cost: Dictionary, strings: Array[int]) -> void:
 
 
 # What's wrong with a post's strings if it stood at spot instead, or "".
-func _why_not_strings_follow(post: int, spot: Vector2) -> String:
-	for id in Strings.on_hook(state, post):
-		var string: Dictionary = state.strings[id]
+static func why_not_strings_follow(in_state: Dictionary, post: int, spot: Vector2) -> String:
+	for id in Strings.on_hook(in_state, post):
+		var string: Dictionary = in_state.strings[id]
 		var other: Variant = string.to if Strings.is_same(string.from, post) else string.from
 		var walls := [other] if typeof(other) == TYPE_VECTOR2I else []
-		var why := Strings.why_not_span(state, spot, Strings.flat_of(state, other, spot), walls)
+		var why := Strings.why_not_span(in_state, spot, Strings.flat_of(in_state, other, spot), walls)
 		if why != "":
 			return why
 	return ""

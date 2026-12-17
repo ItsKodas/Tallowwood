@@ -34,7 +34,7 @@ const IN_THE_WAY := "A string of lights is in the way"
 
 
 static func is_kind(what: Variant) -> bool:
-	return what is String and what in KINDS
+	return what is String and Things.BUILDS.get(what, {}).get("is_string", false)
 
 
 # Whether it's the right sort of value for a hook, whatever's there.
@@ -189,6 +189,8 @@ static func drop_bad(state: Dictionary) -> void:
 				and is_hook(state, string.get("from")) and is_hook(state, string.get("to")) and not is_same(string.from, string.to)
 		if not is_good:
 			strings.erase(id)
+		elif id >= state.get("next_id", 0):
+			state.next_id = id + 1
 
 
 # From before strings: the string lights that were one build with a post at each end become two posts and a string between
@@ -255,15 +257,18 @@ static func _degrees_of(old: Dictionary) -> int:
 	return posmod(old.angle, 360) if old.has("at") else posmod(old.turn, 4) * 90
 
 
-# Where its two posts can go: at each end, or pulled in toward the middle a little at a time. [] if either can't.
+# Where its two posts can go: at each end, or pulled in toward the middle a little at a time. [] if either can't. A post
+# never shuts the only way somewhere, such as a gap in a fence the old light stood in.
 static func _post_spots(state: Dictionary, old: Dictionary) -> Array[Vector2]:
 	var middle := _old_middle(old)
 	var along := Vector2.RIGHT.rotated(deg_to_rad(_degrees_of(old)))
+	var blocked := Plot.blocked(state)
 	var out: Array[Vector2] = []
 	for side in [-1.0, 1.0]:
 		for pull in OLD_PULLS + 1:
 			var spot: Vector2 = middle + along * side * (OLD_POSTS_AT - pull * OLD_PULL)
-			if Homestead.why_not_there(state, Plot.anywhere(POST, spot, _degrees_of(old)), []) == "":
+			var post := Plot.anywhere(POST, spot, _degrees_of(old))
+			if Homestead.why_not_there(state, post, []) == "" and Orders.leaves_a_way(post, blocked):
 				out.append(spot)
 				break
 		if out.size() < (1 if side < 0.0 else 2):

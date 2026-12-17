@@ -265,6 +265,22 @@ func test_moving_a_post_keeps_or_refuses_its_strings(t):
 	t.eq(Plot.middle_of(land.state.builds[b]), Vector2(26.5, 6.5), "it stayed")
 
 
+# What a move is shown as before it's asked for (Hands) agrees with what the host says.
+func test_a_move_is_previewed_as_the_host_sees_it(t):
+	begin()
+	var a := post_at(Vector2(20.5, 6.5))
+	var b := post_at(Vector2(24.5, 6.5))
+	strung(a, b)
+	var to := Homestead.where(Strings.POST, {"cell": Vector2i(29, 6), "turn": 0, "at": Vector2(29.5, 6.5), "angle": 0})
+	t.eq(Homestead.why_not_move(land.state, b, to, []), Strings.TOO_LONG, "too long")
+	wall(Vector2i(22, 8), Vector2i(22, 9))
+	wall(Vector2i(21, 8), Vector2i(21, 9))
+	to = Homestead.where(Strings.POST, {"cell": Vector2i(21, 10), "turn": 0, "at": Vector2(21.5, 10.5), "angle": 0})
+	t.eq(Homestead.why_not_move(land.state, b, to, []), Strings.WALL_IN_WAY, "a wall in the way")
+	to = Homestead.where(Strings.POST, {"cell": Vector2i(25, 7), "turn": 0, "at": Vector2(25.5, 7.5), "angle": 0})
+	t.eq(Homestead.why_not_move(land.state, b, to, []), "", "near enough")
+
+
 func test_string_kinds_cant_be_placed_or_planned(t):
 	begin()
 	give(SAM, {"grass": 2})
@@ -328,6 +344,23 @@ func test_old_light_becomes_posts_and_a_string(t):
 	t.eq(state.strings_from_builds, true, "")
 
 
+# An old light whose end tile is the only way into a fenced-off yard: a post there would shut the yard, so it isn't put
+# there.
+func test_an_old_light_never_shuts_a_way(t):
+	begin()
+	var yard := Rect2i(16, 3, 4, 5)
+	for cell in Plot.cells(yard):
+		for side in Plot.SIDES:
+			if not yard.has_point(cell + side) and cell + side != Vector2i(20, 5):
+				wall(cell, cell + side)
+	old_light({"cell": Vector2i(20, 5), "turn": 0})
+	var state := reopen().state
+	var blocked := Plot.blocked(state)
+	for post in posts_of(state):
+		t.ok(Orders.leaves_a_way(post, blocked), "post at %s leaves a way" % post.at)
+	t.ok(not posts_of(state).any(func(post): return Plot.cells_of(post).has(Vector2i(20, 5))), "nothing in the gateway")
+
+
 func test_old_light_with_no_room_becomes_piles(t):
 	begin()
 	put({"what": "crate", "cell": Vector2i(20, 5), "turn": 0})
@@ -378,6 +411,11 @@ func test_drop_bad_strings(t):
 	land.state.next_id += 1
 	var state := Homestead.new(land.state.duplicate(true), {}).state
 	t.eq(state.strings.keys(), [good], "")
+	# A save whose count of ids fell behind its strings: the next thing made never takes a string's id.
+	land.state.strings = {good: land.state.strings[good]}
+	land.state.next_id = good
+	state = Homestead.new(land.state.duplicate(true), {}).state
+	t.ok(state.next_id > good, "ids go on past the strings")
 
 
 func worth_of(kind: String, at: Vector2) -> Array:
