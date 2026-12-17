@@ -2,8 +2,9 @@ class_name Cooking
 extends RefCounted
 
 # What someone at a barbecue does with the tongs, so it isn't the same move over and over. They turn the food a few times,
-# now and then flip something, and in between they stand and watch it or look about for a bit. It's only for looking at,
-# but every PC works it out the same way from who's cooking, so friends see much the same thing.
+# now and then flip something, and in between they stand and watch it or look about for a bit. It's only for looking at.
+# Every PC picks the same moves in the same order for the same cook, whatever its frame rate, though each starts when it
+# hears they're cooking, so they can be a moment apart, and anyone who joins midway sees them start again from a turn.
 
 # How long one turn of the tongs takes, and how many come in a row.
 const TURN_PACE := Vector2(0.7, 0.95)
@@ -23,6 +24,8 @@ const WATCH_NOD := 0.2
 var beat := ""
 # How far through a turn or a flip, from 0 to 1.
 var through := 0.0
+# How long since this beat started.
+var since := 0.0
 var _left := 0.0
 var _pace := 1.0
 var _swings := 0
@@ -44,8 +47,12 @@ func step(seconds: float) -> void:
 		seconds -= used
 		if is_moving():
 			through = fposmod(through + used / _pace, 1.0)
+		since += used
 		if _left <= 0.0:
+			var was := beat
 			_next()
+			if beat != was:
+				since = 0.0
 			# A swing that's just finished is all the way round, not part way into the next.
 			through = 0.0
 

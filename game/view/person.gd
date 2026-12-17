@@ -177,9 +177,9 @@ func stand_at(spot: Vector2, facing: float, seconds: float) -> void:
 	_since += seconds
 	var is_still := not is_walking and _work == "" and _reaching <= 0.0 and _lies < 0.0 and _lying == 0.0
 	_still_for = _still_for + seconds if is_still else 0.0
-	# Looking about at the barbecue, their face isn't on the work.
+	# Looking about at the barbecue, their face isn't on the work, and turning sausages is no strain.
 	var is_looking_about := _cooking != null and _cooking.beat == "look"
-	manner.step(seconds, "" if is_looking_about else _work, _cooking.through if _cooking != null else _swing, is_still, _hands_have(), _lying == 1.0)
+	manner.step(seconds, "" if is_looking_about else _work, 0.0 if _cooking != null else _swing, is_still, _hands_have(), _lying == 1.0)
 	_take_pose(seconds)
 
 
@@ -331,9 +331,9 @@ func _take_pose(seconds: float) -> void:
 
 
 func _settles() -> float:
-	# Into standing still at a barbecue, and out of it, at an easy pace.
-	if _cooking != null and not _cooking.is_moving():
-		return SETTLES
+	# Into standing still at a barbecue at an easy pace, and back into the tongs the way a swing starts.
+	if _cooking != null:
+		return SETTLES if not _cooking.is_moving() else lerpf(SETTLES, SWINGS, smoothstep(0.0, GETS_SWINGING, _cooking.since))
 	if _work != "":
 		return lerpf(SETTLES, SWINGS, smoothstep(0.0, GETS_SWINGING, _since))
 	var is_idle := manner.idle != "" or manner.is_spent or manner.is_thinking

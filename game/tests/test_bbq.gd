@@ -330,6 +330,60 @@ func test_cooks_at_the_front_at_every_turn(t):
 		on_a_long_side(t, visitor(), build, "turn %d" % turn)
 
 
+# One put down off the tiles, finished, at this spot and angle. Gives its id.
+func free_bbq(at: Vector2, angle: int) -> int:
+	give(SAM, Things.BUILDS.bbq.cost)
+	land._spots[SAM] = Vector2(24.5, 7.5)
+	if land.request(SAM, "place", {"what": "bbq", "cell": Vector2i(at.floor()), "turn": 0, "at": at, "angle": angle}) != "":
+		return 0
+	var bbq: int = land.state.next_id - 1
+	for i in Things.BUILDS.bbq.hits:
+		land._time += 1.0
+		land.request(SAM, "hammer", {"id": bbq})
+	return bbq
+
+
+func wall(one: Vector2i, other: Vector2i) -> void:
+	land.change({"do": "piece", "at": Edges.between(one, other), "piece": {"what": "stone_wall", "drew": SAM, "built": SAM}})
+
+
+# A wall between them and the hotplate: nobody reaches across it or steps through it. They use the back.
+func test_a_wall_in_front(t):
+	# Lined up with the tiles, a wall along its front.
+	var bbq := rest_stop()
+	wall(Vector2i(25, 4), Vector2i(25, 5))
+	resting()
+	t.ok(until(func(): return visitor().get("doing", "") == "grilling", 60.0), "cooking")
+	t.ok(visitor().at.distance_to(Traffic.grill_spot(land.state.builds[bbq], 2)) < 0.01, "from the back: %s" % visitor().at)
+	# Off the tiles and over the tile in front, so they'd step up to it from the next one, with a wall between.
+	rest_stop(false)
+	bbq = free_bbq(Vector2(25.5, 5.9), 0)
+	t.ok(bbq != 0, "placed")
+	wall(Vector2i(25, 4), Vector2i(25, 5))
+	resting()
+	var crossed := [false]
+	t.ok(until(func():
+		if visitor().get("at", Vector2.ZERO).y > 4.99 and visitor().get("at", Vector2.ZERO).y < 5.6 and visitor().get("doing", "") in ["to_grill", "grilling"]:
+			crossed[0] = crossed[0] or visitor().at.x > 25.0 and visitor().at.x < 26.0 and visitor().get("grill_side", 0) == 0
+		return visitor().get("doing", "") == "grilling", 60.0), "cooking")
+	t.ok(visitor().at.distance_to(Traffic.grill_spot(land.state.builds[bbq], 2)) < 0.01, "off the tiles, from the back: %s" % visitor().at)
+	t.ok(not crossed[0], "never through the wall")
+
+
+# Stepping up to it when it's moved: off to sit, with nothing to eat.
+func test_moved_while_stepping_up(t):
+	rest_stop(false)
+	var bbq := free_bbq(Vector2(25.5, 5.9), 0)
+	resting()
+	var spot := Traffic.grill_spot(land.state.builds[bbq], 0)
+	t.ok(until(func(): return visitor().get("doing", "") == "to_grill" and visitor().way.is_empty() and visitor().at.distance_to(spot) > 0.05, 60.0), "stepping up")
+	land._spots[SAM] = Vector2(25.5, 7.8)
+	t.eq(land.request(SAM, "move", {"id": bbq, "cell": Vector2i(28, 5), "turn": 0}), "", "moved")
+	drive(0.1)
+	t.ok(visitor().doing in ["to_seat", "sitting"], "off to sit: %s" % visitor().doing)
+	t.eq([visitor().carries, visitor().get("grill", 0)], ["", 0], "with nothing to eat")
+
+
 # Put down anywhere, at any angle, they still cook from the front, even when the barbecue's over the tile in front of it.
 func test_cooks_at_the_front_off_the_tiles(t):
 	for placed in [[Vector2(25.5, 5.9), 0], [Vector2(25.1, 5.5), 90], [Vector2(25.5, 5.1), 180], [Vector2(25.9, 5.5), 270], [Vector2(25.4, 5.6), 30], [Vector2(25.6, 5.4), 225]]:
@@ -447,13 +501,22 @@ func test_eating_at_a_seat_shows(t):
 
 
 # What the cook does over a while, a beat at a time, 0.05 s apart.
-func cook_for(seed: int, seconds: float) -> Array:
+func cook_for(seed: int, seconds: float, step := 0.05) -> Array:
 	var cooking := Cooking.new(seed)
 	var out := []
-	for i in int(seconds / 0.05):
-		cooking.step(0.05)
+	for i in int(seconds / step):
+		cooking.step(step)
 		out.append(cooking.beat)
 	return out
+
+
+# What they did, one after the other, each once however long it went on, leaving off the last, which may be cut short.
+func in_order(beats: Array) -> Array:
+	var out := []
+	for beat in beats:
+		if out.is_empty() or out[-1] != beat:
+			out.append(beat)
+	return out.slice(0, -1)
 
 
 # The tongs aren't going all the time: turns, now and then a flip, and in between standing to watch or look about.
@@ -481,6 +544,7 @@ func test_the_cook_takes_their_time(t):
 		gaps[snappedf(s, 0.2)] = true
 	t.ok(gaps.size() >= 4, "pauses of all lengths: %s" % [gaps.keys()])
 	t.eq(cook_for(3, 30.0), cook_for(3, 30.0), "every PC sees the same cook do the same")
+	t.eq(in_order(cook_for(3, 60.0, 0.016)), in_order(cook_for(3, 60.0, 0.05)), "whatever the frame rate")
 	t.ok(cook_for(3, 30.0) != cook_for(4, 30.0), "but two cooks don't move together")
 	t.eq(cook_for(3, 1.0)[0], "turn", "straight into turning the food when they get there")
 

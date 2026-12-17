@@ -1332,17 +1332,15 @@ func _way_to_grill(shopper: Dictionary, id: int) -> Dictionary:
 
 
 # The tiles to walk to, to stand at a side of it: the one where they'd stand, or if the barbecue's over that, the open ones
-# out in front of it near enough to step up from. None if something else is where they'd stand.
+# out in front of it near enough to step up from, with no wall in the way. None if something else is where they'd stand,
+# or a wall's between them and it.
 func _grill_goals(id: int, side: int) -> Dictionary:
 	var build: Dictionary = _home().state.builds[id]
 	var blocked := _home().in_the_way()
 	var spot := grill_spot(build, side)
 	var cell := Vector2i(spot.floor())
-	if blocked.cells.has(cell) or not Plot.can_walk_on(cell):
+	if not Plot.can_walk_on(cell) or not Walking.is_free(spot, blocked) or _is_walled_off(blocked, Vector2i(Plot.middle_of(build).floor()), cell):
 		return {}
-	for other in blocked.boxes:
-		if other != id and blocked.boxes[other].far_from(spot) < Walking.ELBOW:
-			return {}
 	if not blocked.is_taken(cell):
 		return {cell: true}
 	var out_way := Vector2.UP.rotated(Plot.angle_of(build) + side * PI / 2.0)
@@ -1351,9 +1349,21 @@ func _grill_goals(id: int, side: int) -> Dictionary:
 	for beside in Plot.SIDES + Plot.CORNERS:
 		var one: Vector2i = cell + beside
 		var middle := Vector2(one) + Vector2.ONE * 0.5
-		if Plot.can_walk_on(one) and not blocked.is_taken(one) and middle.distance_to(spot) <= STEPS_UP and (middle - Plot.middle_of(build)).dot(out_way) >= clear:
+		if Plot.can_walk_on(one) and not blocked.is_taken(one) and middle.distance_to(spot) <= STEPS_UP and (middle - Plot.middle_of(build)).dot(out_way) >= clear \
+				and not _is_walled_off(blocked, one, cell):
 			out[one] = true
 	return out
+
+
+# Whether a wall or fence stands between two tiles next to each other, or on either way round the corner between two
+# that are across a corner from each other. The same tile has none.
+static func _is_walled_off(blocked: Obstacles, from: Vector2i, to: Vector2i) -> bool:
+	if from == to:
+		return false
+	if from.x == to.x or from.y == to.y:
+		return blocked.edges.has(Edges.between(from, to))
+	var corners := [Vector2i(to.x, from.y), Vector2i(from.x, to.y)]
+	return corners.any(func(corner): return blocked.edges.has(Edges.between(from, corner)) or blocked.edges.has(Edges.between(corner, to)))
 
 
 # Whether it's a time anyone would cook: in the day, and not in the rain.
