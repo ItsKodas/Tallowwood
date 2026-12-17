@@ -15,7 +15,8 @@ static func in_box(state: Dictionary, box: Rect2i) -> Dictionary:
 	return {
 		"plans": state.plans.keys().filter(func(at): return at == at.clamp(low, high)),
 		"wants": Carpentry.wanted_in(state, low, high),
-		"builds": state.builds.keys().filter(func(id): return Plot.area(state.builds[id]).intersects(box)),
+		# Only what's wholly in it, so grazing the corner of a car park doesn't take it all.
+		"builds": state.builds.keys().filter(func(id): return box.encloses(Plot.area(state.builds[id]))),
 		"pieces": pieces,
 	}
 
@@ -39,26 +40,31 @@ static func to_build(state: Dictionary, box: Rect2i) -> Array:
 	return out
 
 
-# Del: {"unplan": whether I've plans in it, "marks": {"ids", "ats"} to mark, "jobs": [...]}. In Plan my own plans go and
-# everything else is marked. In Build my own plans go, friends' are cleared by walking over, and my own built things and
-# anything marked come down.
+# Del: {"unplan": whether I've plans in it, "mine": how many, "marks": {"ids", "ats"} to mark, "unmarks": the same to
+# clear, "friends": how many of friends' plans to clear, "jobs": [...]}. In Plan my own plans go and everything else is
+# marked, or if it's all marked already, my marks in it are cleared. In Build my own plans go, friends' are cleared by
+# walking over, and my own built things and anything marked come down.
 static func to_clear(state: Dictionary, me: String, box: Rect2i, in_build: bool) -> Dictionary:
 	var held := in_box(state, box)
 	var marks: Dictionary = state.get("marks", {})
-	var out := {"unplan": false, "marks": {"ids": [], "ats": []}, "jobs": []}
+	var out := {"unplan": false, "mine": 0, "marks": {"ids": [], "ats": []}, "unmarks": {"ids": [], "ats": []}, "friends": 0, "jobs": []}
 	var friends := {}
 	for at in held.plans:
 		if state.plans[at].by == me:
 			out.unplan = true
+			out.mine += 1
 		elif in_build:
 			friends[state.plans[at].by] = true
+			out.friends += 1
 		else:
 			out.marks.ats.append(at)
 	for id in held.wants:
 		if state.wanted[id].by == me:
 			out.unplan = true
+			out.mine += 1
 		elif in_build:
 			friends[state.wanted[id].by] = true
+			out.friends += 1
 		else:
 			out.marks.ids.append(id)
 	var low := box.position * 2
@@ -77,7 +83,40 @@ static func to_clear(state: Dictionary, me: String, box: Rect2i, in_build: bool)
 			out.marks.ats.append(at)
 		elif piece.get("built", "") == me or marks.has(at):
 			out.jobs.append({"kind": Jobs.TAKE_PIECE, "place": {"at": at, "what": piece.what}})
+	# Marking what's all marked already clears my marks instead, so a box marked by mistake comes off with one more Del.
+	var keys: Array = out.marks.ids + out.marks.ats
+	if not keys.is_empty() and keys.all(func(key): return marks.has(key)):
+		var my_own := keys.filter(func(key): return marks[key].by == me)
+		out.unmarks = {"ids": my_own.filter(func(key): return key is int), "ats": my_own.filter(func(key): return key is Vector2i)}
+		out.marks = {"ids": [], "ats": []}
+	else:
+		out.marks = {"ids": out.marks.ids.filter(func(key): return not marks.has(key)), "ats": out.marks.ats.filter(func(key): return not marks.has(key))}
 	return out
+
+
+# What Del would do, for the note by the pointer.
+static func describe(out: Dictionary) -> String:
+	var parts := []
+	if out.mine > 0:
+		parts.append("%d of yours %s" % [out.mine, "goes" if out.mine == 1 else "go"])
+	var marking: int = out.marks.ids.size() + out.marks.ats.size()
+	if marking > 0:
+		parts.append("%d marked to come down" % marking)
+	var unmarking: int = out.unmarks.ids.size() + out.unmarks.ats.size()
+	if unmarking > 0:
+		parts.append("%d %s cleared" % [unmarking, "mark" if unmarking == 1 else "marks"])
+	if out.friends > 0:
+		parts.append("%d of friends' to clear" % out.friends)
+	var taking: int = out.jobs.filter(func(job): return job.kind in [Jobs.TAKE_DOWN, Jobs.TAKE_PIECE]).size()
+	if taking > 0:
+		parts.append("%d to take down" % taking)
+	return "Del: " + ", ".join(parts) if not parts.is_empty() else "Nothing here for Del"
+
+
+# As many marks as there's room for.
+static func trimmed(marks: Dictionary, room: int) -> Dictionary:
+	var keys: Array = (marks.ids + marks.ats).slice(0, maxi(room, 0))
+	return {"ids": keys.filter(func(key): return key is int), "ats": keys.filter(func(key): return key is Vector2i)}
 
 
 # Marks to ask for, a request at a time.

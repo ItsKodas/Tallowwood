@@ -54,5 +54,8 @@ In Build, clicking a marked thing makes it a job, as clicking anything built alr
 
 - **Marks are asked for in lists** (`{"ids": [...], "ats": [...]}`), not one request a thing, as the host drops more than
   30 requests a second and a box can hold hundreds. The change is one `{"do": "marks", ...}` for the lot.
-- A box is cells, like the take-down drag; walls on the box's edges count when the box covers both their sides' tiles,
-  as the take-down drag already counts them.
+- A box is cells, like the take-down drag. Walls along its edges count, as the take-down drag counts them, so boxing a
+  house's floor takes in its outside walls. Built and planned things count only when wholly inside, so grazing the
+  corner of a car park doesn't take it all (after review).
+- Del on a box whose things are all marked already clears my marks in it, so a mistaken Del comes off with another
+  (after review). Del in Build also takes off the jobs letting go of the box added.

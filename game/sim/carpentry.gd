@@ -494,7 +494,11 @@ static func is_sound(land: Dictionary) -> bool:
 # Marks go on anything there, from anywhere, as a plan does. As many as fit go on, and past that it says so.
 func mark(name: String, ids: Array, ats: Array) -> String:
 	var state := _home().state
-	var keys := _marked_keys(state, ids, ats).filter(func(key): return not state.marks.has(key))
+	var once := {}
+	for key in _marked_keys(state, ids, ats):
+		if not state.marks.has(key):
+			once[key] = true
+	var keys := once.keys()
 	if keys.is_empty():
 		return "" if not _marked_keys(state, ids, ats).is_empty() else Homestead.GONE
 	var room: int = MOST_MARKED - state.marks.values().filter(func(one): return one.by == name).size()
@@ -520,6 +524,8 @@ func unmark(name: String, ids: Array, ats: Array) -> String:
 		return far <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
 	if not keys.is_empty():
 		_home().change({"do": "marks", "by": name, "keys": keys, "on": false})
+	elif (ids + ats).any(func(key): return state.marks.has(key)):
+		return Homestead.TOO_FAR
 	return ""
 
 

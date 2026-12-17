@@ -569,3 +569,122 @@ func test_a_click_still_adds_one_job(t):
 	t.eq(kinds(), [Jobs.PIECE], "")
 	t.eq(main.hands.selection(), Rect2i(), "no box")
 	finish()
+
+
+func box_over(from: Vector2i, to: Vector2i) -> void:
+	point_at_cell(from)
+	await drag_to(Vector2(to) + Vector2.ONE * 0.5)
+
+
+func test_picking_something_or_leaving_clears_the_box(t):
+	await begin()
+	var here := near(3, 3)
+	for step in ["tray", "tool", "leave"]:
+		if not main.build_mode.is_on:
+			press(KEY_B)
+			main.build_mode.set_side(true)
+		main.build_mode.pick_tool(BuildMode.PLACE)
+		main.hands.stop()
+		await frames(1)
+		await box_over(here, here + Vector2i(1, 1))
+		t.ok(main.hands.selection() != Rect2i(), step)
+		match step:
+			"tray":
+				main.build_mode.pick("timber_floor", true)
+			"tool":
+				main.build_mode.pick_tool(BuildMode.TAKE_DOWN)
+			"leave":
+				press(KEY_B)
+		await frames(2)
+		t.eq(main.hands.selection(), Rect2i(), "gone after " + step)
+	finish()
+
+
+func test_del_in_build_drops_the_box_build_jobs(t):
+	await begin()
+	var here := far_seen([Vector2i(1, 0)])
+	plan_floor(here)
+	plan_floor(here + Vector2i(1, 0))
+	tell()
+	await box_over(here, here + Vector2i(1, 0))
+	t.eq(kinds(), [Jobs.PIECE, Jobs.PIECE], "")
+	press(KEY_DELETE)
+	await frames(1)
+	tell()
+	t.eq(kinds(), [Jobs.UNPLAN], "only the clearing")
+	finish()
+
+
+func test_del_on_a_marked_box_clears_my_marks(t):
+	await begin()
+	main.build_mode.set_side(false)
+	var here := near(3, 3)
+	var crate := jos_build("crate", here)
+	tell()
+	await box_over(here, here + Vector2i(1, 1))
+	press(KEY_DELETE)
+	await frames(1)
+	tell()
+	t.ok(land.state.marks.has(crate), "marked")
+	await box_over(here, here + Vector2i(1, 1))
+	press(KEY_DELETE)
+	await frames(1)
+	tell()
+	t.eq(land.state.marks, {}, "and cleared again")
+	finish()
+
+
+func test_a_box_takes_builds_wholly_in_it(t):
+	await begin()
+	var here := near(3, 3)
+	var bed := jos_build("bed", here)
+	var area := Plot.area(land.state.builds[bed])
+	t.eq(Selection.in_box(land.state, Rect2i(area.position, Vector2i.ONE)).builds, [], "grazing it isn't enough")
+	t.eq(Selection.in_box(land.state, area).builds, [bed], "")
+	finish()
+
+
+func test_the_note_says_what_del_does(t):
+	await begin()
+	main.build_mode.set_side(false)
+	var here := near(3, 3)
+	plan_floor(here, SAM)
+	jos_build("crate", here + Vector2i(1, 0))
+	tell()
+	await box_over(here, here + Vector2i(1, 0))
+	point_at_cell(here)
+	await frames(2)
+	t.eq(main.hands.note, "Del: 1 of yours goes, 1 marked to come down", "")
+	finish()
+
+
+func test_dragging_back_to_the_start_makes_one_cell(t):
+	await begin()
+	var here := near(3, 3)
+	point_at_cell(here)
+	_mouse(true)
+	await frames(1)
+	point_at_cell(here + Vector2i(2, 0))
+	await frames(2)
+	point_at_cell(here)
+	await frames(2)
+	_mouse(false)
+	await frames(2)
+	t.eq(main.hands.selection(), Rect2i(here, Vector2i.ONE), "")
+	finish()
+
+
+func test_crosses_are_kept_while_only_work_changes(t):
+	await begin()
+	var here := near(3, 3)
+	var crate := put_build("crate", here)
+	land.change({"do": "build", "id": crate, "build": land.state.builds[crate].merged({"left": 4}, true)})
+	land.request(JO, "mark", {"ids": [crate], "ats": []})
+	tell()
+	await frames(2)
+	var drawn: Array = main._crosses.get_children()
+	land.change({"do": "build", "id": crate, "build": land.state.builds[crate].merged({"left": 3}, true)})
+	tell()
+	await frames(2)
+	t.eq(main._crosses.get_children(), drawn, "the same cross")
+	finish()

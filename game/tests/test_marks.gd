@@ -31,8 +31,12 @@ func test_mark_and_unmark(t):
 	Homestead.apply(copy, news[0])
 	t.eq(copy.marks, land.state.marks, "and every PC applies it")
 	land.stand(SAM, Vector2(60.5, 40.5))
-	t.eq(unmark(SAM, [crate]), "", "")
+	t.eq(unmark(SAM, [crate]), Homestead.TOO_FAR, "")
 	t.ok(land.state.marks.has(crate), "a friend's mark only clears from close by")
+	land.stand(SAM, Vector2(CELL) + Vector2(0.5, 4.5))
+	t.eq(unmark(SAM, [], [here]), "", "")
+	t.ok(not land.state.marks.has(here), "and does from there")
+	mark(JO, [], [here])
 	land.stand(JO, Vector2(70.5, 50.5))
 	t.eq(unmark(JO, [crate], [here]), "", "")
 	t.eq(land.state.marks, {}, "my own from anywhere")
@@ -145,3 +149,25 @@ func test_a_chunk_of_marks_fits_in_a_request(t):
 	t.ok(Messages.fits("request", {"action": "mark", "args": {"ids": ids, "ats": []}}), "")
 	t.eq(Selection.chunks({"ids": ids, "ats": ats}).size(), 2, "two chunks")
 	t.eq(Selection.chunks({"ids": [1], "ats": []}), [{"ids": [1], "ats": []}], "")
+
+
+func test_a_far_friends_mark_says_too_far(t):
+	begin()
+	var crate := put("crate", CELL + Vector2i(0, 3))
+	mark(JO, [crate])
+	land.stand(SAM, Vector2(60.5, 40.5))
+	t.eq(unmark(SAM, [crate]), Homestead.TOO_FAR, "")
+
+
+func test_the_same_thing_twice_counts_once(t):
+	begin()
+	var crate := put("crate", CELL + Vector2i(0, 3))
+	t.eq(mark(SAM, [crate, crate]), "", "")
+	t.eq(land.take_changes()[0].keys, [crate], "")
+
+
+func test_marks_are_trimmed_to_the_room_left(t):
+	var marks := {"ids": [1, 2, 3], "ats": [Vector2i(1, 1), Vector2i(3, 3)]}
+	t.eq(Selection.trimmed(marks, 2), {"ids": [1, 2], "ats": []}, "")
+	t.eq(Selection.trimmed(marks, 0), {"ids": [], "ats": []}, "")
+	t.eq(Selection.trimmed(marks, 9), marks, "")

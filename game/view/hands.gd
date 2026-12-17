@@ -168,7 +168,7 @@ var _box_from: Variant = null
 var _box := Rect2i()
 var _box_on_build := true
 # How many things are in it, counted when it changes and now and then, as counting looks through everything built.
-var _box_count := [Rect2i(), 0]
+var _box_count := [Rect2i(), ""]
 var _was_pressed := false
 var _swing := 0.0
 var _has_hit := false
@@ -735,7 +735,11 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		_lay_from = null
 		drafting.stop()
 		_stop_working()
+		_box_from = null
 		return
+	# Picking from the tray or a tool, or leaving build mode, lets go of a box.
+	if mode != "" or not in_build:
+		clear_selection()
 	match mode:
 		PLACING:
 			_stop_working()
@@ -831,7 +835,7 @@ func _step_box() -> bool:
 	if _was_pressed:
 		_box = Rect2i()
 		_box_from = cell
-	if _box_from != null and cell != _box_from and (_is_pressed or _was_pressed):
+	if _box_from != null and (cell != _box_from or _box != Rect2i()) and (_is_pressed or _was_pressed):
 		_box = Rect2i(cell.min(_box_from), (cell - _box_from).abs() + Vector2i.ONE)
 	if _box_from != null and not _is_pressed:
 		_box_from = null
@@ -847,9 +851,8 @@ func _step_box() -> bool:
 		return false
 	_put_mark(_box, MARK)
 	if _box_count[0] != _box or Engine.get_process_frames() % 30 == 0:
-		_box_count = [_box, Selection.count(Selection.in_box(Session.state, _box))]
-	var many: int = _box_count[1]
-	note = "%d picked out. Del to %s" % [many, "clear plans and take down" if _adds_jobs() else "clear plans and mark the rest"]
+		_box_count = [_box, Selection.describe(Selection.to_clear(Session.state, Session.me, _box, _adds_jobs()))]
+	note = _box_count[1]
 	return true
 
 
@@ -858,13 +861,25 @@ func _step_box() -> bool:
 func delete_selection() -> void:
 	if _box == Rect2i():
 		return
-	var out := Selection.to_clear(Session.state, Session.me, _box, _adds_jobs())
+	var state := Session.state
+	var out := Selection.to_clear(state, Session.me, _box, _adds_jobs())
 	if out.unplan:
 		Session.ask("unplan", {"from": _box.position * 2, "to": _box.end * 2, "mine_only": true, "my_wants": true})
-	for some in Selection.chunks(out.marks):
+	var mine: int = state.get("marks", {}).values().filter(func(one): return one.by == Session.me).size()
+	for some in Selection.chunks(Selection.trimmed(out.marks, Carpentry.MOST_MARKED - mine)):
 		Session.ask("mark", some)
+	for some in Selection.chunks(out.unmarks):
+		Session.ask("unmark", some)
+	if _adds_jobs():
+		# What letting go put on my jobs comes off, as it's coming down instead.
+		var building := {}
+		for job in Selection.to_build(state, _box):
+			building[Jobs.key_of(job)] = true
+		for i in range(worker.jobs.list.size() - 1, -1, -1):
+			if building.has(Jobs.key_of(worker.jobs.list[i])):
+				worker.jobs.drop(i)
 	if not out.jobs.is_empty():
-		worker.jobs.add_batch(Session.state, out.jobs, _folks.spot)
+		worker.jobs.add_batch(state, out.jobs, _folks.spot)
 	clear_selection()
 
 
@@ -2489,8 +2504,15 @@ func _take_piece_in_build(at: Vector2i, is_plan: bool) -> void:
 
 # In Plan, Take down puts a take-down mark on it, for everyone to see, or clears the one there. key is an id or where a piece is.
 func _toggle_mark(key: Variant) -> void:
-	var is_marked: bool = Session.state.get("marks", {}).has(key)
+	var state := Session.state
+	var is_marked: bool = state.get("marks", {}).has(key)
 	note = UNMARK_IT if is_marked else MARK_IT
+	if is_marked and state.marks[key].by != Session.me:
+		var thing: Dictionary = state.builds.get(key, state.wanted.get(key, {})) if key is int else {}
+		var far: float = Pieces.far_from(_folks.spot, key) if key is Vector2i else Plot.far_from(_folks.spot, Plot.area(thing))
+		if far > Homestead.BUILD_REACH:
+			note = "%s's mark: %s" % [state.marks[key].by, CLOSER]
+			return
 	if _was_pressed:
 		Session.ask("unmark" if is_marked else "mark", {"ids": [key] if key is int else [], "ats": [key] if key is Vector2i else []})
 

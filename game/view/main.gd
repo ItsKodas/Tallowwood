@@ -562,6 +562,8 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 
 
 func _on_changed(change: Dictionary) -> void:
+	if change.do in ["marks", "build", "piece", "plans", "wanted"]:
+		_crosses.changed()
 	_tray_is_old = true
 	worker.heard(change, build_mode.is_on)
 	hands.forget_catches()
