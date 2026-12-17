@@ -1877,6 +1877,12 @@ func _step_moving() -> void:
 		_say(_why)
 
 
+# While placing driveway or a car space: {"ghosts": the builds being placed, "moving": the one being moved or 0}, for the
+# car park's preview map. {} otherwise.
+func car_park_preview() -> Dictionary:
+	return {}
+
+
 func why_not_put() -> String:
 	# From where it is now as well, or it could be carried off anywhere.
 	for rect in [Plot.area(Session.state.builds[moving]), Plot.area(_to)]:

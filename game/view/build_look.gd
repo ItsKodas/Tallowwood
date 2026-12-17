@@ -162,6 +162,14 @@ static func _make(what: String, joins: int) -> Blocks:
 	match what:
 		"parking_bay", "long_bay":
 			_bay(blocks, Things.BUILDS[what].size.y)
+		# Only for the ghost while placing and the build menu's picture: built ones are drawn by CarParkLook.
+		"driveway":
+			blocks.box(Vector3(0.0, CarParkLook.SURFACE_HIGH / 2.0, 0.0), Vector3(1.0, CarParkLook.SURFACE_HIGH, 1.0), CarParkLook.SURFACE)
+		"car_space":
+			var space := {"what": Parking.SPACE, "cell": Vector2i(-1, -2), "turn": 0}
+			for line in CarParkLook.space_lines(space, true):
+				var middle := line.get_center()
+				blocks.box(Vector3(middle.x, CarParkLook.LINE_HIGH, middle.y), Vector3(line.size.x, 0.01, line.size.y), BAY_LINE)
 		"pallet":
 			for x in [-0.9, 0.0, 0.9]:
 				blocks.box(Vector3(x, 0.06, 0.0), Vector3(0.14, 0.12, 0.9), Paint.SLATS_SHADE)

@@ -42,6 +42,9 @@ const GRAVEL := Color(0.76, 0.67, 0.56)
 const TAR := Color(0.46, 0.44, 0.49)
 const LINES := Color(0.91, 0.86, 0.75)
 const SOIL := Color("7f3d2d")
+# Car parks: packed gravel, and the lines of spaces cars use, or won't.
+const DRIVEWAY := Color("8d8172")
+const SPACE_UNUSED := Color("6b6661")
 const CROP := Color("a9bd62")
 const WATER := Color("48669f")
 const GLASS := Color("96bcd0")
@@ -367,6 +370,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / _scale)
 	_keep_under()
 	_draw_road()
+	_draw_strip_driveway(state)
 	_draw_no_parking(state.get("no_parking", {}))
 	for id in state.builds:
 		_draw_build(state.builds[id], false)
@@ -430,6 +434,28 @@ func _draw_ground(state: Dictionary, shown := Rect2i(Vector2i.ZERO, Plot.SIZE)) 
 		var build: Dictionary = state.builds[id]
 		if _is_ground(build.what):
 			_fill(Rect2(Plot.area(build)), GROUND[build.what])
+		elif build.what == Parking.DRIVEWAY and build.cell.y >= 0:
+			_fill(Rect2(Plot.area(build)), DRIVEWAY)
+	var lanes := LaneMap.of(state)
+	for cell: Vector2i in lanes.spaces:
+		var space: Dictionary = lanes.spaces[cell]
+		var turn := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT].find(space.faces)
+		for line in CarParkLook.space_lines({"what": Parking.SPACE, "cell": cell, "turn": turn}, space.why == ""):
+			_fill(_thick(line), LINES if space.why == "" else SPACE_UNUSED)
+
+
+# At least a pixel wide, so thin lines show however far out the map is.
+func _thick(line: Rect2) -> Rect2:
+	var least := 1.0 / tile
+	return Rect2(line.position, line.size.max(Vector2.ONE * least))
+
+
+# Driveway across the roadside, drawn after the road because the road covers the ground. The front row reaches the tarmac.
+func _draw_strip_driveway(state: Dictionary) -> void:
+	for build: Dictionary in state.builds.values():
+		if build.what == Parking.DRIVEWAY and build.cell.y < 0:
+			var top := ROAD_TO if build.cell.y == LaneMap.GRID.position.y else float(build.cell.y)
+			_fill(Rect2(build.cell.x, top, 1.0, build.cell.y + 1 - top), DRIVEWAY)
 
 
 static func _is_ground(what: String) -> bool:
@@ -475,6 +501,11 @@ func _draw_no_parking(marks: Dictionary) -> void:
 
 # Turned the way it stands. Something tilted is drawn tilted.
 func _draw_build(build: Dictionary, is_plan: bool) -> void:
+	# Built car parks are on the ground already.
+	if Parking.is_car_park(build.what):
+		if is_plan:
+			_fill(Rect2(Plot.area(build)), Color(DRIVEWAY.lerp(PLAN, PLAN_SHARE), 0.7))
+		return
 	if _is_ground(build.what):
 		if is_plan:
 			_fill(Rect2(Plot.area(build)), Color(GROUND[build.what].lerp(PLAN, PLAN_SHARE), 0.7))

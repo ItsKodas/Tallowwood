@@ -187,8 +187,8 @@ func hit(id: int, from: Vector3, towards: Vector3) -> float:
 		var spot: Vector3 = part.global_transform * (met.position as Vector3)
 		if not is_thin_at(spot, -towards.normalized()):
 			best = minf(best, spot.distance_to(from))
-	# Gravel's painted on the ground, so it's wherever the line comes down on its tile.
-	if one.build.what == "gravel_path":
+	# Gravel's painted on the ground, so it's wherever the line comes down on its tile. So are car parks.
+	if one.build.what == "gravel_path" or Parking.is_car_park(one.build.what):
 		var ground := from - towards * from.y / towards.y
 		if Rect2(Plot.area(one.build)).has_point(Vector2(ground.x, ground.z)):
 			best = minf(best, ground.distance_to(from))
@@ -462,8 +462,8 @@ func _show_progress(one: Dictionary) -> void:
 	var hits: int = Things.BUILDS[build.what].hits
 	var is_done: bool = build.left <= 0
 	one.joins = joins(build)
-	# The ground has the gravel painted on it already.
-	one.shape.mesh = null if build.what == "gravel_path" else BuildLook.mesh(build.what, one.joins)
+	# The ground has the gravel painted on it already, and CarParkLook draws car parks.
+	one.shape.mesh = null if build.what == "gravel_path" or Parking.is_car_park(build.what) else BuildLook.mesh(build.what, one.joins)
 	# Joined pieces already point the right way.
 	one.node.rotation.y = 0.0 if one.joins != 0 else -Plot.angle_of(build)
 	one.shape.scale.y = 1.0 if is_done else lerpf(0.12, 0.8, 1.0 - float(build.left) / hits)

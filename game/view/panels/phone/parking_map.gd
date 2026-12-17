@@ -159,6 +159,7 @@ func _draw() -> void:
 	_draw_ground(state, shown)
 	_draw_wild(state.wild, shown)
 	_draw_road()
+	_draw_strip_driveway(state)
 	for x: int in path_ends:
 		_fill(Rect2(x, NO_PARKING_FROM, 1.0, GRAVEL_TO - NO_PARKING_FROM), Color(KEPT_CLEAR, 0.45))
 	_draw_no_parking(marks_now())

@@ -551,3 +551,38 @@ func test_a_big_drag_is_quick(t):
 	print("  laying out 300 tiles beside %d builds took %d us" % [land.state.builds.size(), took])
 	t.eq(shown.why, Homestead.NOT_CLEAR, "all on crates")
 	t.ok(took < 16000, "under 16 ms: %d us" % took)
+
+
+# How a car park looks.
+
+func test_space_lines(t):
+	var space := {"what": "car_space", "cell": Vector2i(10, 4), "turn": 0}
+	var area := Rect2(Plot.area(space))
+	var used := CarParkLook.space_lines(space, true)
+	t.eq(used.size(), 3, "two sides and the back")
+	t.ok(used.all(func(line: Rect2) -> bool: return area.encloses(line)), "all inside it")
+	t.ok(used.all(func(line: Rect2) -> bool: return not (line.size.y < 0.5 and is_equal_approx(line.position.y, 4.0))), "nothing across the open end")
+	var unused := CarParkLook.space_lines(space, false)
+	t.ok(unused.size() > 3, "dashed when unused: %d" % unused.size())
+	t.ok(unused.all(func(line: Rect2) -> bool: return area.grow(0.001).encloses(line)), "and still inside")
+	var turned := {"what": "car_space", "cell": Vector2i(10, 4), "turn": 1}
+	var lines := CarParkLook.space_lines(turned, true)
+	var right := Rect2(Plot.area(turned))
+	t.ok(lines.all(func(line: Rect2) -> bool: return right.encloses(line)), "turned, still inside")
+	t.ok(lines.all(func(line: Rect2) -> bool: return not (line.size.x < 0.5 and is_equal_approx(line.end.x, right.end.x))), "open to the right")
+
+
+func test_look_follows_the_map(t):
+	sample()
+	var look := CarParkLook.new()
+	look.show_map(LaneMap.of(land.state))
+	var first := look.surface.mesh
+	t.ok(first != null and look.lines.mesh != null, "drawn")
+	look.show_map(LaneMap.of(land.state))
+	t.ok(is_same(look.surface.mesh, first), "the same map isn't drawn again")
+	for id: int in land.state.builds.keys():
+		if land.state.builds[id].what == "driveway" and land.state.builds[id].cell == Vector2i(22, 3):
+			land.change({"do": "build", "id": id, "build": null})
+	look.show_map(LaneMap.of(land.state))
+	t.ok(not is_same(look.surface.mesh, first), "a tile taken up is")
+	look.free()
