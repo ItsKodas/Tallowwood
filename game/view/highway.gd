@@ -313,10 +313,13 @@ func steps() -> Dictionary:
 
 
 # Everything on the road, for hearing it: [{id, kind, at, speed, way, doing, own}]. own is how high its engine is next to the rest.
+# A car that's left its space as far as the land says, with no news of it moving yet, is still parked to the ear: its door
+# and engine are heard once it's backing out, and never if it goes unseen, as at the day's end.
 func heard() -> Array:
 	return _vehicles.keys().map(func(id):
 		var one: Dictionary = _vehicles[id]
-		return {"id": id, "kind": one.kind, "at": Vector2(one.look.position.x, one.look.position.z), "speed": one.speed, "way": one.way, "doing": one.doing, "own": 0.9 + (id * 7 % 11) * 0.02})
+		var doing: int = Traffic.IN_SPACE if one.doing == Traffic.BACKING_OUT and not one.has("walk") else one.doing
+		return {"id": id, "kind": one.kind, "at": Vector2(one.look.position.x, one.look.position.z), "speed": one.speed, "way": one.way, "doing": doing, "own": 0.9 + (id * 7 % 11) * 0.02})
 
 
 # Where to write over someone who's shopping, or null once they've gone.
