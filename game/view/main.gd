@@ -83,6 +83,10 @@ var uses_router := true
 # otherwise show up as you playing, alongside or instead of the game you're really in.
 var uses_discord := OS.has_feature("template")
 var discord: Discord = null
+# The same goes for Steam. SteamApp also checks it itself.
+var uses_steam := OS.has_feature("template")
+# null unless Steam started.
+var steam: SteamApp = null
 # Where the camera's turn is kept. Tests point it somewhere else.
 var settings_path := ViewSettings.SETTINGS_FILE
 
@@ -191,6 +195,19 @@ func _ready() -> void:
 		discord.set_on(ViewSettings.load_discord(settings_path))
 		discord.join_asked.connect(around.on_discord_join)
 		add_child(discord)
+	Session.friends_of_friends = ViewSettings.load_friends_of_friends(settings_path)
+	if uses_steam:
+		steam = SteamApp.new()
+		if steam.start():
+			add_child(steam)
+			Session.steam = steam
+			steam.join_asked.connect(around.on_steam_join)
+			# Steam started the game for a Join. It waits until the title screen's up.
+			if steam.launch_connect() != "":
+				around.on_steam_join(steam.launch_connect())
+		else:
+			steam.free()
+			steam = null
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + _wild.shapes_on(cells)

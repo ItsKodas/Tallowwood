@@ -36,6 +36,18 @@ static func save_discord(on: bool, path := SETTINGS_FILE) -> void:
 	_keep("discord", on, path)
 
 
+# Whether, while I host, people who aren't my Steam friends can come in through Steam. Off unless it's been turned on.
+static func load_friends_of_friends(path := SETTINGS_FILE) -> bool:
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return false
+	return file.get_value(PART, "friends_of_friends", false) == true
+
+
+static func save_friends_of_friends(on: bool, path := SETTINGS_FILE) -> void:
+	_keep("friends_of_friends", on, path)
+
+
 # How the window was when the game was last left: its size when it's neither maximised nor filling the screen (or null,
 # the size it starts), and whether it was either of those.
 static func load_window(path := SETTINGS_FILE) -> Dictionary:
