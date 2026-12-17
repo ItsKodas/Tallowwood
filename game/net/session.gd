@@ -374,7 +374,7 @@ func _step_host(seconds: float) -> void:
 		_tell_everyone("places", {"places": _places_here()})
 	if _is_time("traffic", seconds, TRAFFIC_SECONDS):
 		var traffic: Dictionary = world.traffic.packed()
-		_tell_everyone("traffic", traffic)
+		_tell_everyone("traffic", fitted_traffic(traffic))
 		traffic_moved.emit(traffic)
 	if state.day != day:
 		_waits.save = 0.0
@@ -382,6 +382,22 @@ func _step_host(seconds: float) -> void:
 		save()
 		if state.day != day:
 			_keep_morning()
+
+
+# The road's news, small enough that everyone opens it: with too many about, the last of the people are left out of it, a
+# whole one at a time, never a car.
+static func fitted_traffic(traffic: Dictionary) -> Dictionary:
+	var most: int = Messages.KINDS.traffic.most_bytes
+	var over := Messages.pack("traffic", traffic).size() - most
+	if over <= 0:
+		return traffic
+	var out := traffic.duplicate()
+	var person := Traffic.SHOPPER_FIELDS * 4
+	while over > 0 and not out.people.is_empty():
+		var fewer := mini(ceili(float(over) / person), out.people.size() / Traffic.SHOPPER_FIELDS)
+		out.people = out.people.slice(0, out.people.size() - fewer * Traffic.SHOPPER_FIELDS)
+		over = Messages.pack("traffic", out).size() - most
+	return out
 
 
 func _tell_changes() -> void:

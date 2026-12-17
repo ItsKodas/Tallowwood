@@ -27,7 +27,7 @@ const KINDS := {
 	"changes": {"from": [FROM_HOST], "fields": {"changes": TYPE_ARRAY}, "most_bytes": 131072, "squeezed": true},
 	"answer": {"from": [FROM_HOST], "fields": {"action": TYPE_STRING, "why": TYPE_STRING}, "most_bytes": 1024},
 	"places": {"from": [FROM_HOST], "fields": {"places": TYPE_PACKED_FLOAT32_ARRAY}, "most_bytes": 4096, "latest_only": true},
-	"traffic": {"from": [FROM_HOST], "fields": {"vehicles": TYPE_PACKED_FLOAT32_ARRAY, "people": TYPE_PACKED_FLOAT32_ARRAY, "grills": TYPE_PACKED_FLOAT32_ARRAY}, "most_bytes": 4096, "latest_only": true},
+	"traffic": {"from": [FROM_HOST], "fields": {"vehicles": TYPE_PACKED_FLOAT32_ARRAY, "people": TYPE_PACKED_FLOAT32_ARRAY, "grills": TYPE_PACKED_FLOAT32_ARRAY}, "most_bytes": 16384, "latest_only": true},
 	# What's said at the door. See Door.
 	"door": {"from": [FROM_HOST], "fields": {"salt": TYPE_STRING}, "most_bytes": 128},
 	"knock": {"from": [FROM_PLAYER], "fields": {"kind": TYPE_STRING, "proof": TYPE_STRING}, "most_bytes": 256, "per_second": 2},

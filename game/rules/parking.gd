@@ -491,10 +491,16 @@ static func shuts_out_deliveries(state: Dictionary, kind: String, spot: float, p
 	return false
 
 
-# How many cars can park tonight: one in each bay a car could really get into, with the ones before it parked, and then as
-# many on the strip as traffic would really fit, round the sign, keeping to the overflow rule once there are bays.
+# How many cars can park by the road tonight: one in each bay a car could really get into, with the ones before it
+# parked, and then as many on the strip as traffic would really fit, round the sign, keeping to the overflow rule once
+# there are bays.
 static func capacity(state: Dictionary) -> int:
 	return _count(_roadside(state))
+
+
+# How many cars can park tonight, the phone's count: the roadside, and every car space cars can drive into and back out of.
+static func tonight(state: Dictionary) -> int:
+	return capacity(state) + Traffic.routable_spaces(LaneMap.of(state))
 
 
 static func _count(state: Dictionary) -> int:

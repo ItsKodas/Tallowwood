@@ -576,6 +576,8 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 	hands.forget_catches()
 	empty()
 	var state := Session.state
+	# Parked cars are never in the road's news, only in the land. After empty(), which takes everything off the road.
+	_highway.show_parked(state.get("in_spaces", {}), state.builds)
 	if _around_number != state.number:
 		_around_number = state.number
 		_wild.grow_around(state.number)
@@ -655,6 +657,8 @@ func _on_changed(change: Dictionary) -> void:
 			around.news.say(change.why, 8.0, News.WARNING)
 		"no_parking":
 			_no_parking.show_marks(Session.state.no_parking)
+		"in_space":
+			_highway.show_parked(Session.state.in_spaces, Session.state.builds)
 		"build":
 			# It goes on top of any soil there.
 			if change.build != null:
