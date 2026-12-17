@@ -195,3 +195,66 @@ func test_staff_never_stretch(t):
 	t.eq(manner._next, "", "no stretch")
 	Session.state = was
 	highway.free()
+
+
+# Someone the camera can't see isn't posed, but still goes where the news says, and walks on from there when seen again.
+func test_people_out_of_sight_are_not_posed(t):
+	start()
+	var highway := Highway.new()
+	highway.sees = func(at: Vector2, _reach := 0.0) -> bool: return at.x < 25.0 or at.x > 30.0
+	var x := 20.0
+	var posed_hidden := 0
+	var last_steps := 0
+	var jump := 0
+	for frame in 60 * 6:
+		x += 2.1 * FRAME
+		if frame % 6 == 0:
+			highway.hear({"vehicles": PackedFloat32Array(), "people": PackedFloat32Array([5, x, 4.5, 0.0, -1, -1.0])})
+		var person: Person = highway._shoppers[5].person
+		var posed := person.posed
+		highway.step(FRAME, 0.0)
+		if not person.visible:
+			posed_hidden += person.posed - posed
+			t.ok(absf(person.position.x - highway._shoppers[5].walk.step(highway._time, 0.0).position.x) < 0.01, "follows the news")
+		jump = maxi(jump, person.steps() - last_steps)
+		last_steps = person.steps()
+	highway.free()
+	t.eq(posed_hidden, 0, "not posed out of sight")
+	t.ok(jump <= 1, "no jump in steps: %d" % jump)
+	t.ok(last_steps > 10, "walked on: %d" % last_steps)
+
+
+func test_face_name_is_worked_out_once(t):
+	start()
+	var highway := Highway.new()
+	var before := FarFace.keys_made
+	var x := 20.0
+	for frame in 60:
+		x += 2.1 * FRAME
+		if frame % 6 == 0:
+			highway.hear({"vehicles": PackedFloat32Array(), "people": PackedFloat32Array([6, x, 4.5, 0.0, -1, -1.0])})
+		highway.step(FRAME, 0.0)
+	highway.free()
+	t.eq(FarFace.keys_made - before, 1, "once, as they came")
+
+
+# Far from where we are, strangers are posed every other frame, and walk on just the same.
+func test_far_people_are_posed_every_other_frame(t):
+	start()
+	var highway := Highway.new()
+	highway.near = Vector2(0.0, 4.5)
+	var posed := []
+	var steps := []
+	for x in [5.0, 30.0]:
+		var id := 40 + int(x)
+		for frame in 120:
+			x += 2.1 * FRAME
+			if frame % 6 == 0:
+				highway.hear({"vehicles": PackedFloat32Array(), "people": PackedFloat32Array([id, x, 4.5, 0.0, -1, -1.0])})
+			highway.step(FRAME, 0.0)
+		posed.append(highway._shoppers[id].person.posed)
+		steps.append(highway._shoppers[id].person.steps())
+	highway.free()
+	t.eq(posed[0], 120, "near, every frame")
+	t.ok(posed[1] >= 58 and posed[1] <= 62, "far, every other: %d" % posed[1])
+	t.ok(absi(steps[0] - steps[1]) <= 1, "the same steps: %s" % [steps])

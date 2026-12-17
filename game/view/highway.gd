@@ -26,6 +26,10 @@ var _grilling := []
 var _time := 0.0
 # Where each of us is, for strangers to look at.
 var players: Array = []
+# Where I am, or null. Strangers further off than FAR are posed every other frame, which nobody can tell from there.
+var near: Variant = null
+const FAR := 12.0
+var _frame := 0
 # What there is to look at this frame, worked out when someone first wants it: [{at, worth}].
 var _things: Variant = null
 # When the sun's low enough to shade their eyes from, by the clock.
@@ -124,12 +128,19 @@ func step(seconds: float, lamps: float) -> void:
 		one.look.shine(lamps)
 		one.look.visible = sees.call(Vector2(one.look.position.x, one.look.position.z), VehicleLook.LONG[one.kind] * SCALE / 2.0)
 	_things = null
+	_frame += 1
 	var hour: float = Session.state.get("hour", 12.0)
 	for id in _shoppers:
 		var one: Dictionary = _shoppers[id]
 		var drawn: Dictionary = one.walk.step(_time, seconds)
-		one.person.stand_at(drawn.position, drawn.facing, seconds)
-		one.person.visible = sees.call(drawn.position)
+		one.unposed = one.get("unposed", 0.0) + seconds
+		# Nobody out of sight is posed, and anyone far off only every other frame.
+		if not sees.call(drawn.position):
+			one.person.move_unseen(drawn.position)
+			one.unposed = 0.0
+		elif near == null or drawn.position.distance_to(near) <= FAR or (_frame + id) % 2 == 0:
+			one.person.stand_at(drawn.position, drawn.facing, one.unposed)
+			one.unposed = 0.0
 		_look_about(id, one, drawn, seconds, hour)
 
 

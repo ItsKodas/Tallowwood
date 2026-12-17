@@ -74,6 +74,12 @@ var _tool := MeshInstance3D.new()
 var _face := MeshInstance3D.new()
 var _sweat := MeshInstance3D.new()
 var _look := {}
+# The look's part of their face's name.
+var _face_key := ""
+# How many times they've been posed, for the tests.
+var posed := 0
+# The face last shown, so it's only looked up when it changes.
+var _face_shown := ""
 var _shoulders := Vector2.ZERO
 var _arm_long := 0.0
 var _hips := 0.0
@@ -142,6 +148,8 @@ func _init() -> void:
 
 func wear(look: Dictionary) -> void:
 	_look = look
+	_face_key = FarFace.key_of(look)
+	_face_shown = ""
 	var parts := PersonLook.body(look)
 	_torso.mesh = parts.chest
 	_head.mesh = parts.head
@@ -286,6 +294,12 @@ func sit(high: float) -> void:
 # The spots on them that Hiding looks for.
 func spots() -> Array:
 	return Hiding.spots_on(Vector2(position.x, position.z), _lies)
+
+
+# Out of sight, they're only moved, not posed. Seen again, they walk on from there.
+func move_unseen(spot: Vector2) -> void:
+	position = Vector3(spot.x, 0.0, spot.y)
+	visible = false
 
 
 # A look at something, walking or standing, or back to where they're going with null.
@@ -507,6 +521,7 @@ func _add_steps(out: Dictionary, much: float) -> void:
 
 
 func _show_pose() -> void:
+	posed += 1
 	var pose := _with_steps(_pose)
 	var up := smoothstep(0.0, 1.0, _lying)
 	var facing := _body.rotation.y
@@ -514,7 +529,10 @@ func _show_pose() -> void:
 	# Their feet stay towards where they faced, with their middle where they stand.
 	_body.position = (Vector3(0.0, maxf(_lies, 0.0) + LYING_LOW, 0.0) + Vector3(sin(facing), 0.0, cos(facing)) * HALF) * up
 	if not _look.is_empty():
-		_face.mesh = FarFace.of(_look, PersonLook.HEAD, manner.face(), manner.is_blinking())
+		var face := manner.face() + (" shut" if manner.is_blinking() else "")
+		if face != _face_shown:
+			_face_shown = face
+			_face.mesh = FarFace.of(_look, PersonLook.HEAD, manner.face(), manner.is_blinking(), _face_key)
 		var drop := manner.drop() if _lies < 0.0 else -1
 		_sweat.mesh = FarFace.drop(PersonLook.HEAD, drop) if drop >= 0 else null
 	_tool.visible = _lying == 0.0 and _sits < 0.0 and not _is_making()
