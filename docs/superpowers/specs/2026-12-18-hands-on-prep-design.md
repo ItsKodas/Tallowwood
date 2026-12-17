@@ -104,8 +104,9 @@ up from the table as it does today.
   first try takes longer, maybe 10 seconds, and that's fine. *(my call)*
 - A line of words under the board says what to do on each step, such as "Click to chop". It's always there, because it's
   short. *(my call)*
-- **Again:** when a lot is packed, the same dish starts again with one click, if there's enough for it. *(my call: making
-  three lots in a row shouldn't mean three trips through the list)*
+- **Keep going:** when a lot is packed, the same dish starts again by itself if there's enough for another, so three lots in
+  a row is three runs of the board with no trips through the list. Stop goes back to the list, and Done or walking away ends
+  it. If there isn't enough for another, it quietly goes back to the list. *(my call)*
 - **Doing it well feels good, but isn't scored.** No grades, stars or timers. A clean, quick run just sounds and looks
   satisfying: each cut lands, each pack clicks shut. *(my call; the owner may want more here)*
 
@@ -129,7 +130,7 @@ up from the table as it does today.
 ### Staff
 - Staff work the table exactly as now: a 12-second bar they wait out, making what's on the menu and running low. *(owner)*
 - A player still comes first: if you pick a dish at a table where staff are working, they stop and step aside, as now.
-- With **Again**, the next lot starts in the same message that finishes the last one, so staff don't walk back in between
+- When it keeps going, the next lot starts in the same message that finishes the last one, so staff don't walk back in between
   lots and get bumped again. *(my call, after the reviewers)*
 
 ## Playing together
@@ -209,7 +210,7 @@ closeness to other games.
 | Found | Changed |
 |---|---|
 | A by-hand lot never ends, so a friend who wanders off with the strip open keeps the table's staff idle all day | A lot left for a minute ends by itself |
-| With Again, staff walked back in between lots and were bumped every time | Again starts the next lot in the same message |
+| Between lots, staff walked back in and were bumped every time | Keep going starts the next lot in the same message that finishes the last |
 | The 2.5-second floor could refuse a fast player, which reads as "I did it and nothing happened" | Never refused: an early finish is held until 2.5 seconds |
 | "Someone taking the ingredients stops the run" isn't how the code works | Reworded: you find out at the end, and lose only time |
 | Staff working movement needs new details sent to every PC | Staff stay as they are for now; players only |
