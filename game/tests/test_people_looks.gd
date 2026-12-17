@@ -157,3 +157,49 @@ func test_hand_written_looks_still_draw(t):
 		one.wear(Chats.CAST[name])
 		t.eq([one._look.build, one._look.height], ["regular", "middle"], name)
 		one.free()
+
+
+# The corners of someone's chest or head, drawn the way the creator draws them.
+func _points_of(look: Dictionary, part: String) -> PackedVector3Array:
+	var blocks: Blocks = Figure.trunk(look) if part == "chest" else Figure.face(look, Moods.PLAIN, "", true)
+	return blocks.mesh().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+
+
+func test_every_new_piece_has_its_own_shape(t):
+	var new := {"hair": ["thinning", "short_curly"], "top": ["cardigan", "button", "polo", "longsleeve", "hivis_polo"], "hat": ["widebrim"]}
+	for gender: String in ["male", "female"]:
+		# Hair is seen without a hat on, and a hat over short hair.
+		var base := _look({"gender": gender, "hat": "none", "hair": "short"})
+		for field: String in new:
+			var part := "chest" if field == "top" else "head"
+			for value: String in new[field]:
+				var mine := _points_of(base.merged({field: value}, true), part)
+				for other: String in Looks.CHOICES[field]:
+					if other != value:
+						t.ok(_points_of(base.merged({field: other}, true), part) != mine, "%s %s looks like %s" % [gender, value, other])
+
+
+func test_hivis_tape_shines(t):
+	for gender: String in ["male", "female"]:
+		for top: String in Looks.CHOICES.top:
+			var colors := Array(Figure.trunk(_look({"gender": gender, "top": top})).mesh().surface_get_arrays(0)[Mesh.ARRAY_COLOR])
+			if top in Looks.HIVIS:
+				t.ok(colors.any(func(color): return color.a > 0.5 and color.a < 0.7), "%s %s: the tape shines" % [gender, top])
+			else:
+				t.ok(colors.all(func(color): return color.a > 0.999), "%s %s: nothing shines" % [gender, top])
+		var arm := Array(Figure.arm(_look({"gender": gender, "top": "hivis"})).mesh().surface_get_arrays(0)[Mesh.ARRAY_COLOR])
+		t.ok(arm.any(func(color): return color.a > 0.5 and color.a < 0.7), "%s: the sleeves' tape shines" % gender)
+
+
+func test_white_hair_is_its_own_colour(t):
+	for skin: String in Looks.CHOICES.skin:
+		var white := PlainLook.hair(_look({"skin": skin, "hair_color": "white"}))
+		var grey := PlainLook.hair(_look({"skin": skin, "hair_color": "grey"}))
+		t.ok(not white.is_equal_approx(grey), "%s: %s and %s" % [skin, white, grey])
+
+
+func test_every_look_has_a_small_face(t):
+	for field: String in Looks.CHOICES:
+		for value: String in Looks.CHOICES[field]:
+			for hat: String in ["none", "cap"]:
+				t.ok(Faces.of(_look({field: value}).merged({"hat": hat} if field != "hat" else {}, true)) != null, "%s %s" % [field, value])

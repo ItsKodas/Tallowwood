@@ -124,21 +124,21 @@ static func every_shape() -> Array:
 	if not _every.is_empty():
 		return _every
 	var seen := {}
-	var choices: Dictionary = Looks.CHOICES
-	var plain := {}
-	for field: String in choices:
-		plain[field] = choices[field][0]
-	for gender: String in choices.gender:
-		for top: String in choices.top:
-			for pants: String in choices.pants:
-				for hair: String in choices.hair:
-					for beard: String in choices.beard:
-						for hat: String in choices.hat:
-							var look := plain.merged({"gender": gender, "top": top, "pants": pants, "hair": hair, "beard": beard, "hat": hat}, true)
-							for part: Dictionary in parts(look):
-								if not seen.has(part.name):
-									seen[part.name] = true
-									_every.append(part)
+	var plain := Looks.filled({})
+	# Each part only over the choices that shape it: see SHAPED_BY.
+	for kind: String in SHAPED_BY:
+		var looks := [plain]
+		for field: String in SHAPED_BY[kind]:
+			var more := []
+			for look: Dictionary in looks:
+				for choice: String in Looks.CHOICES[field]:
+					more.append(look.merged({field: choice}, true))
+			looks = more
+		for look: Dictionary in looks:
+			for part: Dictionary in parts(look):
+				if part.name.begins_with("%s%s " % [SHAPES, kind]) and not seen.has(part.name):
+					seen[part.name] = true
+					_every.append(part)
 	return _every
 
 

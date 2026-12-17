@@ -60,6 +60,36 @@ func test_shared_shapes_draw_the_same_colours(t):
 	t.ok(true, "all the same")
 
 
+# Every shape anyone could need, each once: 110 chests, 432 heads, 44 halves of arms, 40 of legs and 4 boots.
+func test_every_shape_once(t):
+	var every := PersonLook.every_shape()
+	t.eq(every.size(), 630, "")
+	var names := {}
+	for part: Dictionary in every:
+		names[part.name] = true
+	t.eq(names.size(), every.size(), "no name twice")
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 5
+	for i in 300:
+		for part: Dictionary in PersonLook.parts(Looks.surprise(["male", "female"][i % 2], luck)):
+			if not names.has(part.name):
+				t.ok(false, "%s is missing" % part.name)
+				return
+	t.ok(true, "every look's parts are there")
+
+
+func test_listing_every_shape_is_quick(t):
+	var kept := PersonLook._every
+	PersonLook._every = []
+	var began := Time.get_ticks_usec()
+	var every := PersonLook.every_shape()
+	var took := (Time.get_ticks_usec() - began) / 1000.0
+	t.ok(took < 50.0, "%.1f ms" % took)
+	# Warming counts through the list, so it goes back as it was, in the same order.
+	t.eq(every.map(func(part): return part.name), kept.map(func(part): return part.name) if not kept.is_empty() else every.map(func(part): return part.name), "")
+	PersonLook._every = kept if not kept.is_empty() else every
+
+
 func test_shapes_ignore_colours(t):
 	var one := {"gender": "female", "skin": "sand", "hair": "long", "hair_color": "red", "beard": "none", "hat": "straw", "top": "flannel", "color": "green", "pants": "overalls", "pants_color": "navy"}
 	var other := one.merged({"skin": "deep", "hair_color": "grey", "color": "sage", "pants_color": "khaki"}, true)
