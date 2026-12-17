@@ -80,7 +80,11 @@ func _init() -> void:
 
 
 func wear(look: Dictionary) -> void:
+	look = Looks.filled(look)
 	_look = look
+	# Height is the whole figure, so the head and arms stay where they join.
+	scale = Vector3.ONE * PersonLook.tall_of(look)
+	var limbs: float = PersonLook.wide_of(look).limbs
 	_pulled.clear()
 	var build: Dictionary = BUILDS[look.gender]
 	if _parts.body.visible:
@@ -93,7 +97,10 @@ func wear(look: Dictionary) -> void:
 	var arm: Mesh = _arm(look) if _parts.left.visible else null
 	for side in [["left", -1.0], ["right", 1.0]]:
 		_parts[side[0]].mesh = arm
-		_parts[side[0]].position = Vector3(side[1] * build.arm.x, build.arm.y, 0.0)
+		_parts[side[0]].position = Vector3(side[1] * build.arm.x * limbs, build.arm.y, 0.0)
+		_parts[side[0]].scale = Vector3(limbs, 1.0, limbs)
+	for limb in _arms:
+		limb.thick = limbs
 	if _is_posed:
 		_dress_arms()
 
@@ -118,6 +125,7 @@ func feel(wanted: String, is_sudden := false) -> void:
 		for i in 2:
 			var long: float = 1.0 if _look.gender == "male" else 0.93
 			_arms.append(Limb.new(self, -ELBOW * long, (ELBOW - HAND) * long))
+			_arms[i].thick = PersonLook.wide_of(_look).limbs
 		_dress_arms()
 	if wanted != mood:
 		_hop = 1.0
@@ -196,8 +204,8 @@ func _target(side: String) -> Vector3:
 	var out: Vector3 = Moods.ALL[mood][side]
 	var build: Dictionary = BUILDS[_look.gender]
 	var man: Dictionary = BUILDS.male
-	# Narrower shoulders, and everything that much lower.
-	return Vector3(out.x * lerpf(1.0, build.arm.x / man.arm.x, 0.6), out.y + build.arm.y - man.arm.y, out.z)
+	# Narrower shoulders, and everything that much lower. Wider ones for a larger build.
+	return Vector3(out.x * lerpf(1.0, build.arm.x / man.arm.x, 0.6) * PersonLook.wide_of(_look).limbs, out.y + build.arm.y - man.arm.y, out.z)
 
 
 # Goes some of the way to how they should be, so one feeling runs into the next.
@@ -236,7 +244,7 @@ func _pose(delta: float) -> void:
 		var side := -1.0 if i == 0 else 1.0
 		var across := Vector3(side, 1.0, 1.0)
 		var bend := elbows if how[["right", "left"][i]] != Moods.REST else Vector3(0.6, 0.0, -1.0)
-		_arms[i].reach(Vector3(side * build.arm.x, build.arm.y + up, 0.0), _hands[i] * across + Vector3.UP * up, bend * across)
+		_arms[i].reach(Vector3(side * build.arm.x * PersonLook.wide_of(_look).limbs, build.arm.y + up, 0.0), _hands[i] * across + Vector3.UP * up, bend * across)
 
 
 static func cloth() -> ShaderMaterial:
@@ -246,10 +254,20 @@ static func cloth() -> ShaderMaterial:
 		return out)
 
 
+# A larger build has each piece made wider about its own middle: the trunk, the legs and the boots, as Person does with them.
 static func _body(look: Dictionary) -> Mesh:
+	var wide := PersonLook.wide_of(look)
 	var blocks := trunk(look)
+	blocks.widen(0, Vector3.ZERO, wide.torso)
 	for side in [-1.0, 1.0]:
-		_leg(blocks, look, side, "", Vector3(side * LEGS_OUT[look.gender], 0.0, 0.0))
+		var foot := Vector3(side * LEGS_OUT[look.gender] * wide.limbs, 0.0, 0.0)
+		# The boots come first, so how many corners they are says where the leg starts.
+		var boots := Blocks.new()
+		_leg(boots, look, side, "boot", foot)
+		var from := blocks.size()
+		_leg(blocks, look, side, "", foot)
+		blocks.widen(from, foot, wide.boots, from + boots.size())
+		blocks.widen(from + boots.size(), foot, wide.limbs)
 	return blocks.mesh(cloth())
 
 

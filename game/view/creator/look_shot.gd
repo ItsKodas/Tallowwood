@@ -37,8 +37,9 @@ func _init(part: String, finer := 1) -> void:
 	Stage.light_figure(self)
 
 
+# Always at middle height and a regular build, so the camera's on them and every picture matches the rest.
 func show_look(look: Dictionary, mood := Moods.PLAIN) -> void:
 	_figure.mood = mood
-	_figure.wear(look)
+	_figure.wear(look.merged({"height": "middle", "build": "regular"}, true))
 	_camera.position = Vector3(0.0, _view.middle[look.gender], 4.0)
 	render_target_update_mode = SubViewport.UPDATE_ONCE

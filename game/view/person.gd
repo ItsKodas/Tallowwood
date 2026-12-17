@@ -93,6 +93,10 @@ var _face_shown := ""
 var _shoulders := Vector2.ZERO
 var _arm_long := 0.0
 var _hips := 0.0
+# How much wider each part is than a regular build, how tall they are, and how much further apart that puts their feet.
+var _wide: Dictionary = PersonLook.REGULAR
+var _tall := 1.0
+var _spread := 0.0
 var _holding := ""
 var _work := ""
 # How far through a swing, from 0 to 1, and how long one takes.
@@ -164,6 +168,7 @@ func _init() -> void:
 
 
 func wear(look: Dictionary) -> void:
+	look = Looks.filled(look)
 	_look = look
 	_face_key = FarFace.key_of(look)
 	_face_shown = ""
@@ -174,12 +179,20 @@ func wear(look: Dictionary) -> void:
 	_neck.position.y = parts.neck
 	_shoulders = parts.shoulders
 	_hips = parts.hips
+	_wide = parts.wide
+	_tall = parts.tall
+	_spread = _hips - Figure.LEGS_OUT[look.gender] * PersonLook.TRUNK.x
+	# Everything in the body is measured at middle height, so where their feet go on the ground is measured at that height too.
+	_body.scale = Vector3.ONE * _tall
+	_torso.scale = Vector3(_wide.torso, 1.0, _wide.torso)
 	for i in 2:
 		_arms[i].resize(parts.long.x, parts.long.y)
 		_arms[i].upper.mesh = parts.arms[0]
 		_arms[i].lower.mesh = parts.arms[1]
 		_legs[i].upper.mesh = parts.legs[i][0]
 		_legs[i].lower.mesh = parts.legs[i][1]
+		_arms[i].thick = _wide.limbs
+		_legs[i].thick = _wide.limbs
 		_boots[i].mesh = parts.legs[i][2]
 	var palette := PersonLook.palette(look)
 	for part: MeshInstance3D in [_torso, _head, _arms[0].upper, _arms[0].lower, _arms[1].upper, _arms[1].lower, _legs[0].upper, _legs[0].lower, _legs[1].upper, _legs[1].lower, _boots[0], _boots[1]]:
@@ -387,7 +400,7 @@ func steps() -> int:
 
 # Where to write their name.
 func above_head() -> Vector3:
-	return position + Vector3.UP * (_lies + 0.5 if _lies >= 0.0 else 1.4 if _sits >= 0.0 else 1.55)
+	return position + Vector3.UP * (_lies + 0.5 if _lies >= 0.0 else (1.4 if _sits >= 0.0 else 1.55) * _tall)
 
 
 static func _is_tool(item: String) -> bool:
@@ -449,7 +462,7 @@ func _hanging(side: float) -> Vector3:
 func _wanted_pose() -> Dictionary:
 	# Whatever was in their hands is put away while they sleep.
 	if _lies >= 0.0:
-		return Moves.resting("").merged({"lift": 0.0, "grip": 0.0, "at": _hanging(-1.0), "left": _hanging(1.0), "feet": [Vector3(-FEET_APART, 0.0, 0.0), Vector3(FEET_APART, 0.0, 0.0)], "elbows": [ELBOWS_HANGING, ELBOWS_HANGING]}).merged(HEAD_UP)
+		return Moves.resting("").merged({"lift": 0.0, "grip": 0.0, "at": _hanging(-1.0), "left": _hanging(1.0), "feet": _feet_apart(), "elbows": [ELBOWS_HANGING, ELBOWS_HANGING]}).merged(HEAD_UP)
 	if _sits >= 0.0:
 		return _sitting_pose()
 	var out := _cooking.pose() if _cooking != null else Moves.swinging(_work, _swing) if _work != "" else Moves.resting(_in_use())
@@ -464,7 +477,7 @@ func _wanted_pose() -> Dictionary:
 	out.elbows = [elbows, elbows]
 	out.lift = 0.0
 	out.grip = 1.0 if _work in Moves.TWO_HANDED else 0.0
-	out.feet = [Vector3(-FEET_APART, 0.0, 0.0), Vector3(FEET_APART, 0.0, 0.0)]
+	out.feet = _feet_apart()
 	if _work != "":
 		out.feet[0] += Vector3(-0.04, 0.0, -0.13)
 		out.feet[1] += Vector3(0.03, 0.0, 0.11)
@@ -491,16 +504,22 @@ func _wanted_pose() -> Dictionary:
 	return out
 
 
+# Standing, their feet are under their hips, so a larger build stands with them further apart.
+func _feet_apart(more := 0.0, ahead := 0.0) -> Array:
+	var apart := FEET_APART + _spread + more
+	return [Vector3(-apart, 0.0, ahead), Vector3(apart, 0.0, ahead)]
+
+
 # Hands on their knees and feet on the ground, with whatever they were holding put away.
 func _sitting_pose() -> Dictionary:
 	var out := Moves.resting("")
 	var breath := sin(manner.breath)
 	out.merge(HEAD_UP)
 	out.merge({"lift": 0.0, "grip": 0.0}, true)
-	out.drop = (PersonLook.HIP - _sits - SITS_OVER) / DROPS
+	out.drop = (PersonLook.HIP - _sits / _tall - SITS_OVER) / DROPS
 	out.lean = -0.04 + breath * 0.01
 	out.twist = 0.0
-	out.feet = [Vector3(-FEET_APART - 0.02, 0.0, SITS_OUT), Vector3(FEET_APART + 0.02, 0.0, SITS_OUT)]
+	out.feet = _feet_apart(0.02, SITS_OUT)
 	out.at = ON_KNEE * Vector3(-1.0, 1.0, 1.0)
 	out.left = ON_KNEE
 	out.elbows = [ELBOWS_HANGING, ELBOWS_HANGING]
@@ -579,10 +598,11 @@ func _add_steps(out: Dictionary, much: float) -> void:
 		# Each step goes the way they're going, and a foot only rolls heel to toe going forwards.
 		var sole := Gait.foot(_phase + 0.5 * i, looked, _stride())
 		var was: Dictionary = out.soles[i]
-		var x := (lerpf(Gait.APART.x, Gait.APART.y, Gait.pace(looked)) + SIDE_APART * absf(_way.x)) * (-1.0 if i == 0 else 1.0)
+		var x := (lerpf(Gait.APART.x, Gait.APART.y, Gait.pace(looked)) + SIDE_APART * absf(_way.x) + _spread) * (-1.0 if i == 0 else 1.0)
 		# Where a foot comes down is always a little in front of their middle, whichever way they go.
 		var ahead := lerpf(Gait.AHEAD.x, Gait.AHEAD.y, Gait.pace(looked))
-		var at: Vector2 = Vector2(x, ahead) + _way * (sole.z - ahead)
+		# Where a foot goes on the ground, measured at their height, so a foot that's down stays put however tall they are.
+		var at: Vector2 = (Vector2(x, ahead) + _way * (sole.z - ahead)) / _tall
 		out.soles[i] = {"x": lerpf(was.x, at.x, much), "z": lerpf(was.z, at.y, much), "y": lerpf(was.y, sole.y, much), "toes": sole.toes * _way.y * much}
 	out.hips += Vector3(body.left, body.up * walk_style.bounce, 0.0) * much
 	out.roll += (body.roll + _bank) * much
@@ -604,7 +624,7 @@ func _show_pose() -> void:
 	var facing := _body.rotation.y
 	_body.rotation = Vector3(-PI / 2.0 * up, facing, 0.0)
 	# Their feet stay towards where they faced, with their middle where they stand.
-	_body.position = (Vector3(0.0, maxf(_lies, 0.0) + LYING_LOW, 0.0) + Vector3(sin(facing), 0.0, cos(facing)) * HALF) * up
+	_body.position = (Vector3(0.0, maxf(_lies, 0.0) + LYING_LOW, 0.0) + Vector3(sin(facing), 0.0, cos(facing)) * HALF * _tall) * up
 	if not _look.is_empty():
 		var face := manner.face() + (" shut" if manner.is_blinking() else "")
 		if face != _face_shown:
@@ -644,4 +664,4 @@ func _show_pose() -> void:
 		var ankle := Gait.ankle(sole)
 		var at := Vector3(sole.x, ankle.x, ankle.y)
 		_legs[i].reach(hips + Vector3(side * _hips, 0.0, 0.0), at, Vector3(side * 0.15, 0.0, 1.0))
-		_boots[i].transform = Transform3D(Basis(Vector3.RIGHT, -sole.toes), at)
+		_boots[i].transform = Transform3D(Basis(Vector3.RIGHT, -sole.toes) * Basis.from_scale(Vector3(_wide.boots, 1.0, _wide.boots)), at)

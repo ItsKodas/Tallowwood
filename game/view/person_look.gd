@@ -17,6 +17,12 @@ const SCYTHE_SLOPE := 0.55
 # Steel tongs with darker tips.
 const TONGS_TIPS := Color("5d666b")
 const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 1.0, "hoe": 0.72, "tongs": 0.82, "watering_can": 0.8}
+# A larger build is the same shapes made wider, side to side and front to back, so it needs no shapes of its own. The head
+# stays as it is.
+const LARGER := {"torso": 1.18, "limbs": 1.12, "boots": 1.05}
+const REGULAR := {"torso": 1.0, "limbs": 1.0, "boots": 1.0}
+# Height is the whole person, a little smaller or bigger.
+const TALLER := {"middle": 1.0, "short": 0.95, "tall": 1.05}
 # From the hip to the knee to the ankle, where the boot turns.
 const THIGH := (Figure.HIP - Figure.KNEE) * SIZE
 const SHIN := (Figure.KNEE - Figure.ANKLE) * SIZE
@@ -26,13 +32,25 @@ const SHIN := (Figure.KNEE - Figure.ANKLE) * SIZE
 # is, and arms is how long the two halves of one are. The parts are shapes shared by everyone built alike: each person brings
 # their own colours, from palette. Any shape not made yet is made now; see is_ready and make_one to spread that out.
 static func body(look: Dictionary) -> Dictionary:
+	look = Looks.filled(look)
 	var build: Dictionary = Figure.BUILDS[look.gender]
+	var wide := wide_of(look)
 	var long: float = SIZE * (1.0 if look.gender == "male" else 0.93)
 	var shapes := parts(look).map(func(part): return shape(part))
 	return {
 		"chest": shapes[0], "head": shapes[1], "arms": shapes.slice(2, 4), "legs": [shapes.slice(4, 7), shapes.slice(7, 10)],
-		"shoulders": Vector2(build.arm.x * TRUNK.x, (build.arm.y - Figure.HIP) * SIZE), "neck": (build.neck + 0.03 - Figure.HIP) * SIZE,
-		"hips": Figure.LEGS_OUT[look.gender] * TRUNK.x, "long": Vector2(-Figure.ELBOW, Figure.ELBOW - Figure.HAND) * long}
+		"shoulders": Vector2(build.arm.x * TRUNK.x * wide.limbs, (build.arm.y - Figure.HIP) * SIZE), "neck": (build.neck + 0.03 - Figure.HIP) * SIZE,
+		"hips": Figure.LEGS_OUT[look.gender] * TRUNK.x * wide.limbs, "long": Vector2(-Figure.ELBOW, Figure.ELBOW - Figure.HAND) * long,
+		"wide": wide, "tall": tall_of(look)}
+
+
+# How much wider each part of someone is than a regular build.
+static func wide_of(look: Dictionary) -> Dictionary:
+	return LARGER if look.get("build") == "larger" else REGULAR
+
+
+static func tall_of(look: Dictionary) -> float:
+	return TALLER.get(look.get("height"), 1.0)
 
 
 # Which of someone's choices change each part's shape. Their colours never do.
@@ -61,6 +79,7 @@ static var _made_seen := 0
 # Someone's parts in order: chest, head, the arm's two halves, then each leg's thigh, shin and boot. Each is {name, by,
 # make}: make builds it from this look, in its own colours or in PlainLook.probe's.
 static func parts(look: Dictionary) -> Array:
+	look = Looks.filled(look)
 	var out := [
 		_part("chest", look, TRUNK, func(): return Figure.trunk(look)),
 		_part("head", look, HEAD, func(): return Figure.face(look, Moods.PLAIN, "", true)),

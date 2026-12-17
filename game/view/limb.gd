@@ -10,6 +10,8 @@ var upper := MeshInstance3D.new()
 var lower := MeshInstance3D.new()
 var _upper_long: float
 var _lower_long: float
+# How much wider than usual it is, side to side and front to back, for a larger build.
+var thick := 1.0
 
 
 # Both hang down from their joint, at 0, 0.
@@ -38,11 +40,11 @@ func reach(from: Vector3, to: Vector3, bend: Vector3) -> void:
 	var by := clampf((a * a - b * b + far * far) / (2.0 * far), -a, a)
 	var out := (bend - along * bend.dot(along)).normalized()
 	var joint := from + along * by + out * sqrt(maxf(a * a - by * by, 0.0))
-	_aim(upper, from, joint, out, scale)
-	_aim(lower, joint, from + along * far, out, scale)
+	_aim(upper, from, joint, out, scale, thick)
+	_aim(lower, joint, from + along * far, out, scale, thick)
 
 
-static func _aim(part: Node3D, from: Vector3, to: Vector3, out: Vector3, scale: float) -> void:
+static func _aim(part: Node3D, from: Vector3, to: Vector3, out: Vector3, scale: float, thick: float) -> void:
 	var down := (from - to).normalized()
 	var side := down.cross(Vector3.BACK if absf(down.z) < 0.9 else Vector3.UP).normalized()
-	part.transform = Transform3D(Basis(side, down * scale, side.cross(down)), from)
+	part.transform = Transform3D(Basis(side * thick, down * scale, side.cross(down) * thick), from)
