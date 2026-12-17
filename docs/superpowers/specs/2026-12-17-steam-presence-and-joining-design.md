@@ -24,9 +24,10 @@ that could stop a night with friends, a closed router is the most likely, and th
   - **The host decides in settings whether friends of friends can join.** With that on, anyone who reached a Join
     button or an invite can come in. With it off, someone who isn't the host's Steam friend is turned away.
 - **Build order:** the status first, then Join and Invite over the relays, so the first half can be tested sooner.
-- **No tester yet (17 December).** Both halves get built. Everything that can be checked on the owner's PC is checked
-  there. The relay half then waits on its branch, unmerged, until a friend with a key can try it with the owner.
-  The owner can't hand out keys until Steam has reviewed the game.
+- **No tester yet (17 December).** Both halves get built and go in together as one change. Everything that can be
+  checked on the owner's PC is checked there. The owner tries a real Steam Join with a friend when that's possible,
+  which may not be until Steam has reviewed the game. Until then, the hand-over and the changelog say plainly that a
+  Join between two PCs hasn't been seen yet.
 
 ## Approaches considered
 
@@ -232,7 +233,7 @@ Everyone on Steam shows "Tallowwood", then a line of status, using the same stat
 
 ## Still to try with a friend
 
-There's no tester yet. Until there is, the relay half stays on its branch, unmerged.
+There's no tester yet. The owner will try these when they can.
 
 
 - A Join click and an invite reaching a friend's game, with the game open and with it closed.
