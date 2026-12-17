@@ -10,26 +10,41 @@ extends Node
 
 var _before := Window.MODE_WINDOWED
 var settings_path: String
+# Only the real game keeps its window. A test window may share the player's settings and mustn't take over their screen.
+var _keeps: bool
+var _smallest: Vector2i
 # How the window is, kept as it changes: once it's closing it may already be minimised.
 var _size := Vector2i.ZERO
+var _screen := -1
 var _maximized := false
 var _full := false
+# While F11 changes the window, which passes through sizes in between.
+var _switching := false
 
 
-func _init(path := ViewSettings.SETTINGS_FILE) -> void:
+func _init(path := ViewSettings.SETTINGS_FILE, keeps := false, smallest := Vector2i.ONE) -> void:
 	settings_path = path
+	_keeps = keeps
+	_smallest = smallest
 
 
 func _ready() -> void:
 	var window := get_window()
 	_size = window.size
+	_screen = window.current_screen
 	if remembers():
 		var kept := ViewSettings.load_window(settings_path)
+		if kept["screen"] >= 0 and kept["screen"] < DisplayServer.get_screen_count():
+			window.current_screen = kept["screen"]
 		if kept["size"] != null:
+			# The title bar and edges go round the size kept, and must fit on the screen too.
 			var room := DisplayServer.screen_get_usable_rect(window.current_screen)
-			var size := fitted(kept["size"], window.min_size, room.size)
+			var edges := window.get_size_with_decorations() - window.size
+			var size := fitted(kept["size"], _smallest, room.size - edges)
 			window.size = size
-			window.position = room.position + (room.size - size) / 2
+			# Centred with its edges, taking the sides and bottom as the same width and the rest as the title bar.
+			var corner := room.position + (room.size - size - edges) / 2
+			window.position = corner + Vector2i(edges.x / 2, edges.y - edges.x / 2)
 			_size = size
 		if kept.maximized:
 			window.mode = Window.MODE_MAXIMIZED
@@ -41,10 +56,9 @@ func _ready() -> void:
 	window.size_changed.connect(func(): _note(window))
 
 
-# Not for a window with nothing to show, or a test window kept from taking the keyboard, which may share the player's
-# settings and mustn't take over their screen.
-static func remembers() -> bool:
-	return DisplayServer.get_name() != "headless" and not ProjectSettings.get_setting("display/window/size/no_focus", false)
+# Not for a window with nothing to show, or a test window kept from taking the keyboard.
+func remembers() -> bool:
+	return _keeps and DisplayServer.get_name() != "headless" and not ProjectSettings.get_setting("display/window/size/no_focus", false)
 
 
 # A kept size that still fits this screen, and isn't smaller than the game allows.
@@ -66,34 +80,47 @@ static func is_switch(event: InputEvent) -> bool:
 
 func switch() -> void:
 	var window := get_window()
-	if window.mode == Window.MODE_FULLSCREEN:
-		window.mode = _before
-	else:
-		_before = Window.MODE_MAXIMIZED if window.mode == Window.MODE_MAXIMIZED else Window.MODE_WINDOWED
-		window.mode = Window.MODE_FULLSCREEN
+	var full := window.mode != Window.MODE_FULLSCREEN
 	_note(window)
+	_switching = true
+	if full:
+		_before = Window.MODE_MAXIMIZED if window.mode == Window.MODE_MAXIMIZED else Window.MODE_WINDOWED
+		# Not the exclusive kind, so other windows can still come in front.
+		window.mode = Window.MODE_FULLSCREEN
+	else:
+		window.mode = _before
+	_switching = false
+	# As asked, not as the window says, as some only change a moment later.
+	_full = full
+	_maximized = _before == Window.MODE_MAXIMIZED
 	_keep()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_note(get_window())
 		_keep()
 
 
 func _note(window: Window) -> void:
+	if _switching:
+		return
 	match window.mode:
 		Window.MODE_WINDOWED:
 			_size = window.size
+			_screen = window.current_screen
 			_maximized = false
 			_full = false
 		Window.MODE_MAXIMIZED:
+			_screen = window.current_screen
 			_maximized = true
 			_full = false
 		Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN:
+			_screen = window.current_screen
 			_maximized = _before == Window.MODE_MAXIMIZED
 			_full = true
 
 
 func _keep() -> void:
 	if remembers():
-		ViewSettings.save_window(_size, _maximized, _full, settings_path)
+		ViewSettings.save_window(_size, _screen, _maximized, _full, settings_path)
