@@ -323,7 +323,7 @@ static func can_go_anywhere(what: String) -> bool:
 # Whether two things can be on the same tile: a path, and whatever's on it. Parking only shares with itself: a car space on
 # driveway.
 static func can_share(one: String, other: String) -> bool:
-	if [one, other] in [["driveway", "car_space"], ["car_space", "driveway"]]:
+	if one == "driveway" and other == "car_space" or one == "car_space" and other == "driveway":
 		return true
 	# Cars drive over parking, so nothing else goes on it, not even a path.
 	if BUILDS[one].in == "Parking" or BUILDS[other].in == "Parking":

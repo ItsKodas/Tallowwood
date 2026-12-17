@@ -1797,15 +1797,15 @@ func why_not() -> String:
 func _why_not_there() -> String:
 	if Plot.far_from(_folks.spot, Plot.area(_to)) > Homestead.BUILD_REACH:
 		return Homestead.TOO_FAR
-	var why := Homestead.why_not_there(Session.state, _to, _folks.spots())
-	if why == Homestead.SOMEONE_THERE and Homestead.why_not_there(Session.state, _to, [_folks.spot]) == why:
+	var why := Homestead.why_not_kept(Session.state, _to, _folks.spots())
+	if why == Homestead.SOMEONE_THERE and Homestead.why_not_kept(Session.state, _to, [_folks.spot]) == why:
 		return IM_THERE
 	return why
 
 
 # From the map, only whether a plan fits here. Anyone standing there, or a tree, can wait.
 func _why_not_plan() -> String:
-	var why := Homestead.why_not_there(Session.state, _to, [])
+	var why := Homestead.why_not_kept(Session.state, _to, [])
 	if not why in Carpentry.CAN_WAIT:
 		return why
 	return Homestead.NOT_CLEAR if Carpentry.is_wanted_in(Session.state, _to) else ""
@@ -1818,7 +1818,7 @@ func would_plan() -> bool:
 	if Tops.rides(_to):
 		return false
 	return (not Homestead.can_afford(Session.state, Session.me, _folks.spot, what) and Plot.far_from(_folks.spot, Plot.area(_to)) <= Homestead.BUILD_REACH
-		and Homestead.why_not_there(Session.state, _to, []) in Carpentry.CAN_WAIT and not Carpentry.is_wanted_in(Session.state, _to))
+		and Homestead.why_not_kept(Session.state, _to, []) in Carpentry.CAN_WAIT and not Carpentry.is_wanted_in(Session.state, _to))
 
 
 # Paths and fences go down one after another while the button's held.

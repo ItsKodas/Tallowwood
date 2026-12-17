@@ -652,3 +652,79 @@ func test_lane_arrows_are_arrow_shaped(t):
 	var size := CarParkLook.ARROW_SIZE * CarParkLook.ARROW_SIZE
 	var outline := (SideMarks.ARROW_WIDE * SideMarks.ARROW_HEAD / 2.0 + SideMarks.ARROW_STEM * (SideMarks.ARROW_LONG - SideMarks.ARROW_HEAD)) * size
 	t.ok(absf(area - outline) < 0.01, "painted %.3f, the outline is %.3f" % [area, outline])
+
+
+# The whole land under car park, with a sign and crossings: what placing asks every frame, and the count, stay quick.
+func biggest_land() -> void:
+	fresh()
+	var id := 1000
+	for y in range(-2, 66):
+		for x in Plot.SIZE.x:
+			if y >= 0 or posmod(x, 12) < 8:
+				land.state.builds[id] = {"what": "driveway", "cell": Vector2i(x, y), "turn": 0, "left": 0}
+				id += 1
+	for top in range(6, 62, 14):
+		for x in range(6, Plot.SIZE.x - 6, 2):
+			land.state.builds[id] = {"what": "car_space", "cell": Vector2i(x, top), "turn": 0, "left": 0}
+			land.state.builds[id + 1] = {"what": "car_space", "cell": Vector2i(x, top + 4), "turn": 2, "left": 0}
+			id += 2
+	land.state.builds[id] = {"what": "sign", "cell": Vector2i(40, 0), "turn": 0, "left": 0, "sells": ["wood"]}
+	land.state.builds = land.state.builds.duplicate()
+	LaneMap.changed()
+	Parking.builds_changed()
+
+
+func test_placing_beside_the_biggest_car_park_is_quick(t):
+	biggest_land()
+	var crate := {"what": "crate", "cell": Vector2i(20, 3), "turn": 0}
+	var space := {"what": "car_space", "cell": Vector2i(20, 20), "turn": 0}
+	Homestead.why_not_kept(land.state, crate, [])
+	var took := 1 << 30
+	for i in 3:
+		var began := Time.get_ticks_usec()
+		Homestead.why_not_kept(land.state, crate, [])
+		Homestead.why_not_kept(land.state, space, [])
+		took = mini(took, Time.get_ticks_usec() - began)
+	print("  checking a crate and a space beside %d builds took %d us" % [land.state.builds.size(), took])
+	t.ok(took < 2000, "a frame's checks in under 2 ms: %d us" % took)
+	t.eq(Homestead.why_not_kept(land.state, crate, []), Homestead.why_not_there(land.state, crate, []), "the same answer as without the index")
+	t.eq(Homestead.why_not_kept(land.state, space, []), Homestead.why_not_there(land.state, space, []), "for a space too")
+	# Something built since is in the index straight away.
+	land.change({"do": "build", "id": 99999, "build": {"what": "crate", "cell": Vector2i(20, 3), "turn": 0, "left": 0}})
+	t.eq(Homestead.why_not_kept(land.state, crate, []), Homestead.NOT_CLEAR, "the new crate's in the way")
+
+
+func test_counting_beside_the_biggest_car_park_is_quick(t):
+	biggest_land()
+	var ghost := {"what": "driveway", "cell": Vector2i(9, -2), "turn": 0}
+	var took := 1 << 30
+	var words := ""
+	for i in 3:
+		var began := Time.get_ticks_usec()
+		words = Parking.count_words(land.state, ghost)
+		took = mini(took, Time.get_ticks_usec() - began)
+	print("  counting the roadside beside %d builds took %d us: %s" % [land.state.builds.size(), took, words])
+	t.ok(took < 8000, "under 8 ms: %d us" % took)
+
+
+# Counting only what's by the road gives the same count as counting everything.
+func test_the_count_only_needs_the_roadside(t):
+	var lands := []
+	sample()
+	lands.append(land.state)
+	open_up()
+	land.request(SAM, "no_parking", {"from": 0, "to": 17, "is_on": true})
+	lands.append(land.state)
+	open_up()
+	put("long_bay", Vector2i(4, -2), 1)
+	put("parking_bay", Vector2i(60, -2), 1)
+	put("gravel_path", Vector2i(30, 0))
+	put("gravel_path", Vector2i(30, 1))
+	put("crate", Vector2i(50, 1))
+	lands.append(land.state)
+	biggest_land()
+	lands.append(land.state)
+	for state: Dictionary in lands:
+		t.eq(Parking.capacity(state), Parking._count(state), "the same count")
+		for kind in ["car", "truck", "semi"]:
+			t.eq(Parking.has_room_for(state, kind), Parking._has_room(state, kind), "the same room for a %s" % kind)

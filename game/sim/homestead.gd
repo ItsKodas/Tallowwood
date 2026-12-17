@@ -260,6 +260,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			var was: Variant = to.builds.get(change.id)
 			if was is Dictionary and Parking.is_car_park(was.what) or change.build is Dictionary and Parking.is_car_park(change.build.what):
 				LaneMap.changed()
+			Parking.builds_changed()
 			if change.build == null:
 				to.builds.erase(change.id)
 			else:
@@ -762,7 +763,7 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	var cells := Plot.cells_of(build)
 	# Parking is the one thing that goes on the roadside strip rather than the land.
 	if Things.BUILDS[what].in == "Parking":
-		var why := Parking.why_not_put(in_state, build, moving, known.get("strip", {}))
+		var why := Parking.why_not_put(in_state, build, moving, known.get("strip", {}), known.get("on", {}))
 		if why != "":
 			return why
 	elif not cells.all(Plot.is_land):
@@ -820,6 +821,11 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	if Things.is_solid_build(what) and spots.any(func(spot): return Plot.box_of(build).far_from(spot) < Walking.ELBOW):
 		return SOMEONE_THERE
 	return ""
+
+
+# The same, using what's on each tile as kept on this PC: for what's asked every frame while placing.
+static func why_not_kept(in_state: Dictionary, build: Dictionary, spots: Array) -> String:
+	return why_not_there(in_state, build, spots, 0, {"on": Parking.index_of(in_state)})
 
 
 # The same, for something on a table or a window ledge.

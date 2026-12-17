@@ -66,7 +66,7 @@ static func is_on_strip(build: Dictionary) -> bool:
 
 # Why something from the Parking tab can't go here, or "". The rest of what's in the way is checked as for anything else.
 # moving is the build being moved, left out. strip is strip_of(state, moving), worked out once when checking many cells.
-static func why_not_put(state: Dictionary, build: Dictionary, moving := 0, strip := {}) -> String:
+static func why_not_put(state: Dictionary, build: Dictionary, moving := 0, strip := {}, on := {}) -> String:
 	var what: String = build.what
 	var area := Plot.area(build)
 	if is_bay(what):
@@ -90,9 +90,14 @@ static func why_not_put(state: Dictionary, build: Dictionary, moving := 0, strip
 	elif what == SPACE:
 		if not cells.all(Plot.is_land):
 			return ON_LAND
-		var paved := driveway_cells(state, moving)
-		if not cells.all(func(cell: Vector2i) -> bool: return paved.has(cell)):
-			return ON_DRIVEWAY
+		if not on.is_empty():
+			for cell in cells:
+				if not on.get(cell, []).any(func(id: int) -> bool: return id != moving and _is_paved(state.builds[id])):
+					return ON_DRIVEWAY
+		else:
+			var paved := driveway_cells(state, moving)
+			if not cells.all(func(cell: Vector2i) -> bool: return paved.has(cell)):
+				return ON_DRIVEWAY
 	for cell in cells:
 		if _is_floor_planned(state, cell):
 			return FLOOR_PLANNED
@@ -102,6 +107,10 @@ static func why_not_put(state: Dictionary, build: Dictionary, moving := 0, strip
 static func _is_floor_planned(state: Dictionary, cell: Vector2i) -> bool:
 	var plan: Dictionary = state.plans.get(Edges.of_cell(cell), {})
 	return not plan.is_empty() and Things.PIECES[plan.what].is_floor
+
+
+static func _is_paved(build: Dictionary) -> bool:
+	return build.what == DRIVEWAY and build.get("left", 0) <= 0
 
 
 # {cell: true} for every finished driveway tile, leaving out build moving.
@@ -183,6 +192,22 @@ static func laid(from: Vector2i, to: Vector2i, is_area: bool) -> Array[Vector2i]
 
 # {cell: Array[int]}: every build's id under each of its tiles, or only those touching within, when given. For checking many
 # tiles at once.
+# by_cell for the whole land, kept on each PC until a build changes, so what placing asks every frame doesn't go over every
+# tile of a car park.
+static var _builds_version := 0
+static var _index := {}
+
+
+static func builds_changed() -> void:
+	_builds_version += 1
+
+
+static func index_of(state: Dictionary) -> Dictionary:
+	if _index.is_empty() or _index.version != _builds_version or not is_same(_index.builds, state.builds):
+		_index = {"version": _builds_version, "builds": state.builds, "on": by_cell(state)}
+	return _index.on
+
+
 static func by_cell(state: Dictionary, within := Rect2i()) -> Dictionary:
 	var out := {}
 	var is_all := within.size == Vector2i.ZERO
@@ -401,6 +426,25 @@ static func drop_bad_marks(state: Dictionary) -> void:
 
 # Whether this kind could stop anywhere tonight, in a bay or on the strip, if it were empty.
 static func has_room_for(state: Dictionary, kind: String) -> bool:
+	return _has_room(_roadside(state), kind)
+
+
+# Only what's by the road changes the count: a copy of the state with just that, so counting doesn't go over a whole car
+# park for every spot. What sells counts wherever it is, for the sign, and so does anything placed anywhere.
+static func _roadside(state: Dictionary) -> Dictionary:
+	var near := {}
+	var ids: Array = state.builds.keys()
+	var builds: Array = state.builds.values()
+	for i in ids.size():
+		var build: Dictionary = builds[i]
+		if build.has("sells") or not build.has("cell") or build.cell.y < BEHIND_ROWS:
+			near[ids[i]] = build
+	var out := state.duplicate()
+	out.builds = near
+	return out
+
+
+static func _has_room(state: Dictionary, kind: String) -> bool:
 	if not usable(state, kind).is_empty():
 		return true
 	var by := _sign_x(state)
@@ -450,6 +494,10 @@ static func shuts_out_deliveries(state: Dictionary, kind: String, spot: float, p
 # How many cars can park tonight: one in each bay a car could really get into, with the ones before it parked, and then as
 # many on the strip as traffic would really fit, round the sign, keeping to the overflow rule once there are bays.
 static func capacity(state: Dictionary) -> int:
+	return _count(_roadside(state))
+
+
+static func _count(state: Dictionary) -> int:
 	var bays := usable(state, "car")
 	var car := {"kind": "car"}
 	var parked: Array[Dictionary] = []
