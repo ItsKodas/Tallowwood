@@ -471,10 +471,10 @@ func chat(name: String, id: int) -> String:
 	var kind: String = _car_of(shopper).kind
 	var regular: Dictionary = home.state.get("regulars", {}).get(id, {})
 	# Only to whoever heard the first part.
-	var said := {} if regular.is_empty() or regular.day >= home.state.day or not name in regular.get("heard_by", [name]) else RestTalk.again(home.state, shopper.at, kind, id, name, regular.topic, _luck)
+	var said := {} if regular.is_empty() or regular.day >= home.state.day or not name in regular.get("heard_by", [name]) else RestTalk.again(home.state, shopper.at, kind, id, name, regular.topic, _luck, kind_of(shopper))
 	var is_back := not said.is_empty()
 	if not is_back:
-		said = RestTalk.chat(home.state, shopper.at, kind, id, name, heard, tells_story, _luck)
+		said = RestTalk.chat(home.state, shopper.at, kind, id, name, heard, tells_story, _luck, kind_of(shopper))
 	if said.is_story:
 		home.today.stories = home.today.get("stories", 0) + 1
 	shopper.chatting = name
@@ -513,7 +513,7 @@ func _remark_to_neighbours(seconds: float) -> void:
 		for one in home.state.people:
 			var person: Dictionary = home.state.people[one]
 			if person.here and not person.get("seat", {}).is_empty() and home._spots.get(one, Vector2.INF).distance_to(shopper.at) <= RestTalk.REMARKS_WITHIN:
-				var words := RestTalk.remark(home.state, shopper.at, _car_of(shopper).kind, _luck)
+				var words := RestTalk.remark(home.state, shopper.at, _car_of(shopper).kind, _luck, kind_of(shopper))
 				if words != "":
 					_until_remark = RestTalk.REMARKS_EVERY
 					home.change({"do": "says", "id": shopper.id, "words": words})

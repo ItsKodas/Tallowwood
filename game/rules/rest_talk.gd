@@ -43,12 +43,17 @@ static func name_of(id: int) -> String:
 	return names[(id * 7 + 3) % names.size()]
 
 
-# Whether a piece fits here and now. at is where they're sitting and kind what they drive.
-static func fits(when: Dictionary, state: Dictionary, at: Vector2, kind: String) -> bool:
+# Whether a piece fits here and now. at is where they're sitting, kind what they drive and who what kind of person they are.
+# A piece can be only for some kinds of person, or keep away from what someone drives.
+static func fits(when: Dictionary, state: Dictionary, at: Vector2, kind: String, who := "") -> bool:
 	var hour := fposmod(state.hour, 24.0)
 	if when.has("night") and Rest.is_night(hour) != when.night:
 		return false
 	if when.has("kind") and not kind in when.kind:
+		return false
+	if when.has("not_kind") and kind in when.not_kind:
+		return false
+	if when.has("who") and not who in when.who:
 		return false
 	if when.has("hour") and (hour < when.hour[0] or hour >= when.hour[1]):
 		return false
@@ -60,8 +65,8 @@ static func fits(when: Dictionary, state: Dictionary, at: Vector2, kind: String)
 
 
 # A whole chat: {lines, topic}. heard is every topic anyone listening has heard already.
-static func chat(state: Dictionary, at: Vector2, kind: String, id: int, me: String, heard: Array, tells_story: bool, luck: RandomNumberGenerator) -> Dictionary:
-	var fit := func(piece: Dictionary) -> bool: return fits(piece.get("when", {}), state, at, kind)
+static func chat(state: Dictionary, at: Vector2, kind: String, id: int, me: String, heard: Array, tells_story: bool, luck: RandomNumberGenerator, who := "") -> Dictionary:
+	var fit := func(piece: Dictionary) -> bool: return fits(piece.get("when", {}), state, at, kind, who)
 	var topics := TalkLines.TOPICS.filter(fit)
 	var fresh := topics.filter(func(one): return not one.id in heard)
 	var stories := fresh.filter(func(one): return one.story)
@@ -76,11 +81,11 @@ static func chat(state: Dictionary, at: Vector2, kind: String, id: int, me: Stri
 
 
 # Picking up where we left off with someone who's been before: {lines, topic}, or {} if there's nothing to pick up.
-static func again(state: Dictionary, at: Vector2, kind: String, id: int, me: String, after: String, luck: RandomNumberGenerator) -> Dictionary:
+static func again(state: Dictionary, at: Vector2, kind: String, id: int, me: String, after: String, luck: RandomNumberGenerator, who := "") -> Dictionary:
 	var follows := TalkLines.AGAIN.filter(func(one): return one.after == after)
 	if follows.is_empty():
 		return {}
-	var fit := func(piece: Dictionary) -> bool: return fits(piece.get("when", {}), state, at, kind)
+	var fit := func(piece: Dictionary) -> bool: return fits(piece.get("when", {}), state, at, kind, who)
 	var lines: Array = follows[0].lines + _one_of(TalkLines.GOODBYES.filter(fit), luck).lines
 	var place: String = state.get("place_name", "")
 	return {"lines": fill(lines, {"{me}": me, "{name}": name_of(id), "{place}": place if place != "" else "this place"}, name_of(id)), "topic": follows[0].id, "is_story": false}
@@ -92,17 +97,18 @@ static func goes_on(topic: String) -> bool:
 
 
 # Something to say to someone sitting nearby, or "".
-static func remark(state: Dictionary, at: Vector2, kind: String, luck: RandomNumberGenerator) -> String:
-	var fitting := TalkLines.REMARKS.filter(func(one): return fits(one.get("when", {}), state, at, kind))
+static func remark(state: Dictionary, at: Vector2, kind: String, luck: RandomNumberGenerator, who := "") -> String:
+	var fitting := TalkLines.REMARKS.filter(func(one): return fits(one.get("when", {}), state, at, kind, who))
 	return "" if fitting.is_empty() else fitting[luck.randi() % fitting.size()].says
 
 
-# Pieces that say when they fit count twice, so a fire gets talked about when there is one.
+# Pieces that say when they fit count twice, so a fire gets talked about when there is one. Saying who they're for, or what
+# they keep away from, is only so they fit, and doesn't count.
 static func _one_of(pieces: Array, luck: RandomNumberGenerator) -> Dictionary:
 	var weighted := []
 	for piece in pieces:
 		weighted.append(piece)
-		if not piece.get("when", {}).is_empty():
+		if piece.get("when", {}).keys().any(func(field): return not field in ["who", "not_kind"]):
 			weighted.append(piece)
 	return {"lines": []} if weighted.is_empty() else weighted[luck.randi() % weighted.size()]
 
