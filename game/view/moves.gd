@@ -58,6 +58,13 @@ const SWINGS := {
 		0.3: {"lean": 0.08, "twist": -0.3, "drop": 0.0, "at": Vector3(-0.24, 0.76, 0.2), "along": Vector3(-0.05, 0.35, 0.94), "edge": Vector3(0.0, -0.94, 0.35), "slide": 0.04, "left": Vector3(0.2, 0.62, 0.26)},
 		0.5: {"lean": 0.1, "twist": -0.26, "drop": 0.0, "at": Vector3(-0.22, 0.74, 0.22), "along": Vector3(-0.03, 0.3, 0.95), "edge": Vector3(0.0, -0.95, 0.3), "slide": 0.04, "left": Vector3(0.2, 0.62, 0.26)},
 	},
+	# Flipping something over on a barbecue: the tongs slide in under it, a quick flick of the wrist, and down again.
+	"flip": {
+		0.0: {"lean": 0.22, "twist": 0.05, "drop": 0.03, "at": Vector3(-0.12, 0.6, 0.3), "along": Vector3(0.0, -0.8, 0.6), "edge": Vector3(0.0, -0.6, -0.8), "slide": 0.04, "left": Vector3(0.2, 0.62, 0.26)},
+		0.3: {"lean": 0.28, "twist": 0.1, "drop": 0.04, "at": Vector3(-0.1, 0.58, 0.36), "along": Vector3(0.0, -0.5, 0.86), "edge": Vector3(0.0, -0.86, -0.5), "slide": 0.04, "left": Vector3(0.2, 0.62, 0.26)},
+		0.45: {"lean": 0.18, "twist": -0.12, "drop": 0.02, "at": Vector3(-0.16, 0.7, 0.3), "along": Vector3(-0.3, 0.1, 0.95), "edge": Vector3(0.95, 0.0, 0.3), "slide": 0.04, "left": Vector3(0.2, 0.62, 0.26), "fast": 0.5},
+		0.7: {"lean": 0.22, "twist": 0.0, "drop": 0.03, "at": Vector3(-0.12, 0.62, 0.3), "along": Vector3(0.0, -0.75, 0.66), "edge": Vector3(0.0, -0.66, -0.75), "slide": 0.04, "left": Vector3(0.2, 0.62, 0.26)},
+	},
 	# Back and forth, leaning on the plank with the other hand.
 	"saw": {
 		0.0: {"lean": 0.38, "twist": -0.22, "drop": 0.05, "at": Vector3(-0.2, 0.78, 0.12), "along": Vector3(0.06, -0.3, 1.0), "edge": Vector3(0.0, -1.0, -0.3), "slide": 0.06, "left": Vector3(0.2, 0.64, 0.3)},
@@ -72,6 +79,12 @@ const AT_REST := {
 	"hoe": {"at": Vector3(-0.27, 0.47, 0.06), "along": Vector3(0.0, 0.12, 1.0), "edge": Vector3(0.0, -1.0, 0.12), "slide": 0.5},
 	"scythe": {"at": Vector3(-0.3, 0.62, 0.14), "along": Vector3(0.0, 1.0, -0.12), "edge": Vector3(-0.9, 0.0, 0.3), "slide": 0.52},
 	"hammer": {"at": Vector3(-0.26, 0.48, 0.06), "along": Vector3(0.0, -0.35, 1.0), "edge": Vector3(0.0, -1.0, -0.35), "slide": 0.1},
+}
+# Standing at a barbecue between turns, tongs in hand: watching the food, with the tongs just over the hotplate, or
+# straightened up with them lowered, looking about. The other hand rests on the side of it.
+const TONGS_HELD := {
+	"watch": {"lean": 0.16, "twist": 0.02, "drop": 0.02, "at": Vector3(-0.13, 0.63, 0.28), "along": Vector3(0.0, -0.7, 0.7), "edge": Vector3(0.0, -0.7, -0.7), "slide": 0.04, "left": Vector3(0.2, 0.62, 0.26)},
+	"look": {"lean": 0.03, "twist": 0.0, "drop": 0.0, "at": Vector3(-0.2, 0.58, 0.18), "along": Vector3(0.0, -0.5, 0.86), "edge": Vector3(0.0, -0.86, -0.5), "slide": 0.04, "left": Vector3(0.2, 0.6, 0.24)},
 }
 const STANDING := {"lean": 0.0, "twist": 0.0, "drop": 0.0, "at": Vector3(-0.25, 0.46, 0.04), "along": Vector3(0.0, 0.0, 1.0), "edge": Vector3(0.0, -1.0, 0.0), "slide": 0.0}
 

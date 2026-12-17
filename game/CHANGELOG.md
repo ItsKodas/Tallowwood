@@ -21,6 +21,10 @@ version, and the title screen says which one you've got.
   open ground.
 - One more zoom step, closer than the old closest, for a good look at your people and what they're doing. A game still
   starts at the same zoom as before.
+- Travellers cook at a barbecue's long side, by the hotplate, and never at an end, whichever way it's turned or
+  however it's placed. If the front is blocked they use the back, and if both are blocked they go and sit down
+  instead. They take their time with it too: they turn the food a few times, now and then flip something, and in
+  between stand watching it or look around.
 
 ## 0.4.1 (17 December 2026)
 
