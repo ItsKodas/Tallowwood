@@ -11,16 +11,21 @@ const RETRY_SECONDS := 3.0
 const ANSWER_SECONDS := 1.5
 # Clearing a friend's plans: their planned builds are cleared this many a second.
 const UNWANTS_A_SECOND := 5.0
+# With nobody at the keyboard this long, my character stops, and the list waits. The last part of it counts down.
+const IDLE_STOP := 300.0
+const COUNTDOWN_SECONDS := 30.0
 # How quickly my character turns to face the job.
 const TURN_SPEED := 12.0
 # Jobs done with one blow. Finishing a build takes as many as it has left.
 const _ONE_BLOW := [Jobs.PIECE, Jobs.WANT, Jobs.TAKE_DOWN, Jobs.TAKE_PIECE, Jobs.CLEAR_SOIL, Jobs.UNPLAN]
 
 var jobs := Jobs.new()
-# How long since I last touched anything. Task 11 stops the work after a while.
+# How long since I last touched anything.
 var idle := 0.0
-# What the job sheet says at the top: walking, building, or nothing.
+# What the job sheet says under its title: the countdown, that it's stopped, or nothing.
 var top_line := ""
+# What my character's doing about the job it's on: walking or building.
+var _doing := ""
 
 var _session: Object
 var _body: Object
@@ -62,7 +67,15 @@ func step(seconds: float, in_build: bool) -> void:
 	var person: Dictionary = state.get("people", {}).get(me, {})
 	if person.is_empty() or person.get("asleep", false) or Rescue.is_out(person):
 		_stop()
+		top_line = ""
 		return
+	idle += seconds
+	var has_jobs := not jobs.list.is_empty()
+	if idle >= IDLE_STOP:
+		_stop()
+		top_line = Jobs.STOPPED if has_jobs else ""
+		return
+	top_line = Jobs.COUNTDOWN % ceili(IDLE_STOP - idle) if has_jobs and idle >= IDLE_STOP - COUNTDOWN_SECONDS else ""
 	if in_build:
 		_is_held = false
 	if _is_held:
@@ -146,6 +159,11 @@ func is_working() -> bool:
 	return _serial >= 0
 
 
+# {serial: words} for the job my character's on, for the job sheet.
+func doing() -> Dictionary:
+	return {_serial: _doing} if _serial >= 0 and _doing != "" else {}
+
+
 # The first job it can do now. One short of something is marked as waiting without asking the host.
 func _pick(state: Dictionary, me: String, in_build: bool) -> Dictionary:
 	while true:
@@ -200,7 +218,7 @@ func _walk_closer(state: Dictionary, job: Dictionary, why: String) -> void:
 
 
 func _walk(state: Dictionary, job: Dictionary, seconds: float) -> void:
-	top_line = Jobs.WALKING
+	_doing = Jobs.WALKING
 	_body.work = ""
 	var blocked: Obstacles = _blocked.call()
 	_body.spot = _route.step(_body.spot, seconds, blocked)
@@ -217,7 +235,7 @@ func _walk(state: Dictionary, job: Dictionary, seconds: float) -> void:
 
 
 func _work(state: Dictionary, job: Dictionary, seconds: float) -> void:
-	top_line = Jobs.BUILDING
+	_doing = Jobs.BUILDING
 	_awaiting -= seconds
 	if _swing <= 0.0:
 		if _awaiting > 0.0 or Jobs.is_done(state, job):
@@ -324,12 +342,12 @@ func _let_go() -> void:
 	_stuck = 0
 	_swing = 0.0
 	_awaiting = 0.0
+	_doing = ""
 	_body.work = ""
 
 
 func _stop() -> void:
 	_let_go()
-	top_line = ""
 	_head({})
 
 

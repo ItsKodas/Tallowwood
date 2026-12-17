@@ -256,7 +256,7 @@ func test_take_over_stops_at_once(t):
 	var sam := hire(SAM)
 	piece_jobs(sam[0])
 	work(0.5)
-	t.eq(sam[0].top_line, Jobs.WALKING, "on the way")
+	t.eq(sam[0].doing(), {sam[0].jobs.list[0].serial: Jobs.WALKING}, "on the way")
 	var at: Vector2 = sam[2].spot
 	sam[0].take_over()
 	t.eq(sam[2].work, "", "")
@@ -395,3 +395,48 @@ func test_old_half_built_save_can_be_finished(t):
 	work(30.0, true, func(): return sam[0].jobs.list.is_empty())
 	t.eq(land.state.builds[id].left, 0, "finished")
 	t.ok(sam[1].jobs_asked().all(func(one): return one.action == "hammer"), "")
+
+
+func test_idle_counts_down_then_stops(t):
+	begin()
+	draw("timber_floor", Edges.of_cell(Vector2i(6, 10)), Edges.of_cell(Vector2i(17, 16)), true)
+	give(SAM, {"planks": 200})
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	sam[0].idle = Builder.IDLE_STOP - Builder.COUNTDOWN_SECONDS - 1.0
+	work(0.5)
+	t.eq(sam[0].top_line, "", "")
+	work(1.0)
+	t.eq(sam[0].top_line, Jobs.COUNTDOWN % 30, "counting down")
+	work(30.0)
+	t.eq(sam[0].top_line, Jobs.STOPPED, "")
+	var asked: int = sam[1].asked.size()
+	var at: Vector2 = sam[2].spot
+	work(5.0)
+	t.eq(sam[1].asked.size(), asked, "nothing more asked")
+	t.eq(sam[2].spot, at, "stood still")
+	t.eq(sam[2].work, "", "")
+	t.ok(sam[0].jobs.list.size() > 0, "the list kept")
+	sam[0].touched()
+	work(1.0)
+	t.eq(sam[0].top_line, "", "going again")
+	t.ok(sam[1].asked.size() > asked or sam[2].spot != at, "")
+
+
+func test_leaving_keeps_the_budget(t):
+	begin()
+	for x in range(10, 16):
+		draw("timber_floor", Edges.of_cell(Vector2i(x, 12)))
+	var each: int = Things.PIECES.timber_floor.cost.planks
+	give(SAM, {"planks": each * 2})
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	sam[0].jobs.set_budget(land.state, SAM)
+	t.eq(sam[0].jobs.list.filter(func(job): return job.in_budget).size(), 2, "two can be paid for")
+	# A friend gives me more as I go.
+	give(SAM, {"planks": each * 10})
+	work(60.0, false, func(): return land.state.plans.size() <= 3)
+	work(10.0, false)
+	t.eq(land.state.plans.size(), 4, "only the two in the budget")
+	t.eq(sam[2].work, "", "and it stops")
+	t.eq(sam[1].headings().back(), {}, "")

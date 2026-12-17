@@ -50,6 +50,9 @@ func open() -> void:
 	eye = _main.folks.spot
 	_main.folks.keys.take(self)
 	_main.hands.in_build = true
+	# Anything can have changed while I was away, and the whole list is mine to do again.
+	_main.worker.jobs.clear_budget()
+	_main.worker.jobs.wake_all()
 	_main.tray.visible = true
 	_main.tray.show_counts(_main.tray_counts())
 	set_side(is_build)
@@ -63,6 +66,8 @@ func close() -> void:
 	is_on = false
 	_main.hands.stop()
 	_main.hands.in_build = false
+	# Out of build mode, my character only does what I can pay for now, whatever's added to the storage after.
+	_main.worker.jobs.set_budget(Session.state, Session.me)
 	_main.tray.visible = false
 	_main.folks.keys.give_back(self)
 	closed.emit()
@@ -154,4 +159,6 @@ func step(seconds: float) -> void:
 	var keys := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if keys != Vector2.ZERO and _main.folks.keys.are_free_but(self):
 		eye += Iso.map_direction(keys) * PAN_SPEED * seconds
+		# Moving the camera round counts as being here, however long the key's held.
+		_main.worker.touched()
 	eye = eye.clamp(MapView.AREA.position, MapView.AREA.end)

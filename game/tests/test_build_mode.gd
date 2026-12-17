@@ -142,3 +142,28 @@ func test_clicking_swings_nothing(t):
 	t.eq(main.hands._swing, 0.0, "no swing")
 	t.eq(land.state.dents.get(cell, 0), 0, "and the tree's untouched")
 	close_main()
+
+
+# Out of build mode my character only does what I could pay for as I left. Back in, it's all mine to do again.
+func test_leaving_sets_the_budget(t):
+	await open_main()
+	land.change({"do": "plans", "what": "timber_floor", "by": SAM, "list": [Edges.of_cell(Vector2i(30, 12))]})
+	main.worker.jobs.add_batch(land.state, [{"kind": Jobs.PIECE, "place": {"at": Edges.of_cell(Vector2i(30, 12))}}], Vector2.ZERO)
+	var job: Dictionary = main.worker.jobs.list[0]
+	press(KEY_B)
+	job.why = Homestead.SOMEONE_THERE
+	press(KEY_B)
+	t.ok(not job.in_budget, "nothing to pay with")
+	press(KEY_B)
+	t.ok(job.in_budget, "")
+	t.eq(job.why, "", "and it tries again")
+	await frames()
+	t.ok(main.job_sheet.is_visible_in_tree(), "the sheet shows in build mode")
+	t.eq(main.job_sheet.title(), JobSheet.TITLE % 1, "")
+	main.worker.jobs.drop(0)
+	await frames()
+	t.ok(not main.job_sheet.is_visible_in_tree(), "nor with nothing on it")
+	press(KEY_B)
+	await frames()
+	t.ok(not main.job_sheet.is_visible_in_tree(), "and not out of it, with nothing being done")
+	close_main()

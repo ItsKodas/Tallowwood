@@ -65,6 +65,8 @@ var build_mode: BuildMode
 # My character working through my jobs.
 var worker: Builder
 var tray: BuildTray
+# My character's jobs, top right.
+var job_sheet := JobSheet.new()
 # Something's changed, so the tray's counts are looked at again, once, next frame.
 var _tray_is_old := false
 # Off in tests, so nothing starts by itself.
@@ -154,6 +156,7 @@ func _ready() -> void:
 	tray.tool_picked.connect(build_mode.pick_tool)
 	tray.side_changed.connect(build_mode.set_side)
 	tray.top_down_pressed.connect(build_mode.toggle_top_down)
+	job_sheet.dropped.connect(func(index): worker.jobs.drop(index))
 	map.places = folks.all_places
 	map.shots = _shots
 	map.hands = hands
@@ -183,7 +186,7 @@ func _ready() -> void:
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + _wild.shapes_on(cells)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, tray, _shots, music, _radios, night, _music_button, around, drag, hold_ring, loading, FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW), _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, tray, job_sheet, _shots, music, _radios, night, _music_button, around, drag, hold_ring, loading, FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW), _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
@@ -241,6 +244,7 @@ func _process(delta: float) -> void:
 	screen.is_covered = map.visible
 	for layer in [screen, _overlay, _tiredness, _night, hud, _guide]:
 		layer.visible = is_in
+	job_sheet.visible = job_sheet.visible and is_in
 	if _is_drawing_land:
 		screen.rests = false
 		screen.visible = true
@@ -268,6 +272,10 @@ func _process(delta: float) -> void:
 		_walk_to_bed(delta)
 		worker.step(delta, build_mode.is_on)
 		build_mode.step(delta)
+		# Only once there's something on it, so an empty clipboard never clutters the screen.
+		job_sheet.visible = (build_mode.is_on or worker.is_working()) and not worker.jobs.list.is_empty()
+		if job_sheet.visible:
+			job_sheet.show_jobs(worker.jobs, state, worker.top_line, worker.doing())
 		if build_mode.is_on and _tray_is_old:
 			_tray_is_old = false
 			tray.show_counts(tray_counts())
@@ -349,7 +357,7 @@ func _has_mouse() -> bool:
 
 # The mouse is for my hands, on the land or on the map.
 func _hands_free() -> bool:
-	return panel == null and not tray.covers(_pointer) and talk == null and around.arrival == null and _wheel == null and not around.has_menu() and around.showing == "" and not around.notice.visible
+	return panel == null and not tray.covers(_pointer) and not job_sheet.covers(_pointer) and talk == null and around.arrival == null and _wheel == null and not around.has_menu() and around.showing == "" and not around.notice.visible
 
 
 # Something's happened to me, or someone wants me, so the map gets out of the way.
@@ -1261,6 +1269,9 @@ func _walk_to_bed(seconds: float) -> void:
 
 # Wherever the mouse is, even over a panel.
 func _input(event: InputEvent) -> void:
+	# Anything from me says I'm still here, so my character keeps working.
+	if event is InputEventKey or event is InputEventMouse:
+		worker.touched()
 	if event is InputEventMouse:
 		_pointer = event.position
 	if event is InputEventKey and event.physical_keycode == KEY_R and not event.pressed:
