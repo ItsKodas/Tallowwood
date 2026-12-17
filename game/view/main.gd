@@ -760,7 +760,27 @@ func _show_hit(hit: Dictionary) -> void:
 		_wild.shake(hit.cell)
 	_wild.chips(hit.cell, hit.what)
 	if hit.by == Session.me:
-		_float_goods(hit.gives, middle)
+		for one in floats_of(hit):
+			_overlay.float_up(one[0], "+%d" % one[1], one[2], one[3])
+
+
+# What floats up when something's cut down: [[item, many, from, step]]. What went in my hands rises from where it stood, and
+# what didn't fit from the pile it went on. The tree and the piles are only a tile apart, so then each is a step above the
+# last, or they'd cover each other. Otherwise step is -1, to stack like anything else.
+static func floats_of(hit: Dictionary) -> Array:
+	var in_hand: Dictionary = hit.gives.duplicate()
+	var spilled := []
+	for one: Dictionary in hit.get("spilled", []):
+		in_hand[one.item] -= one.many
+		spilled.append([one.item, one.many, Vector2(one.cell) + Vector2.ONE * 0.5])
+	var out := []
+	for item in in_hand:
+		if in_hand[item] > 0:
+			out.append([item, in_hand[item], Vector2(hit.cell) + Vector2.ONE * 0.5])
+	out += spilled
+	for i in out.size():
+		out[i].append(i if not spilled.is_empty() else -1)
+	return out
 
 
 func _show_made(made: Dictionary) -> void:
