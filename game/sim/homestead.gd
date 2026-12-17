@@ -706,6 +706,17 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return ""
 		"private":
 			return _make_private(name, args.id, args.is_private) if _are(args, {"id": TYPE_INT, "is_private": TYPE_BOOL}) else NONSENSE
+		"takes", "paste_takes":
+			# Anyone, from anywhere: it's what storage takes, not a hand on it.
+			if not _are(args, {"ids": TYPE_ARRAY}) or args.ids.size() > Storing.MOST_AT_ONCE or not args.ids.all(func(id): return id is int):
+				return NONSENSE
+			if action == "takes":
+				if not _are(args, {"tag": TYPE_STRING, "item": TYPE_STRING, "is_on": TYPE_BOOL}):
+					return NONSENSE
+				return _set_takes(name, args.ids, args.tag, args.item, args.is_on)
+			if not args.has("takes") or not (args.takes == null or args.takes is Dictionary):
+				return NONSENSE
+			return _paste_takes(name, args.ids, args.takes)
 		"open_up":
 			return _open_up(name, args.id, args.is_closed) if _are(args, {"id": TYPE_INT, "is_closed": TYPE_BOOL}) else NONSENSE
 		"keep":
@@ -1949,6 +1960,41 @@ func set_no_parking(name: String, from: int, to: int, is_on: bool) -> String:
 		return NONSENSE
 	change({"do": "no_parking", "by": name, "from": mini(from, to), "to": maxi(from, to), "is_on": is_on})
 	return ""
+
+
+# One tag or item switched on or off for each of these that can be set up. A bad tag or item changes nothing.
+func _set_takes(name: String, ids: Array, tag: String, item: String, is_on: bool) -> String:
+	if (tag == "") == (item == "") or (tag != "" and not tag in Storing.TAGS) or (item != "" and not Things.ITEMS.has(item)):
+		return NONSENSE
+	for id in ids:
+		if state.builds.has(id) and Storing.can_set(state.builds[id].what):
+			_write_takes(name, id, Storing.toggled(state.builds[id], tag, item, is_on))
+	return ""
+
+
+# A setup copied from somewhere else, or null to open them to Anything. Each keeps to what it can take.
+func _paste_takes(name: String, ids: Array, takes: Variant) -> String:
+	for id in ids:
+		if state.builds.has(id) and Storing.can_set(state.builds[id].what):
+			_write_takes(name, id, Storing.cleaned(takes, state.builds[id].what))
+	return ""
+
+
+# Sets the setup, with whoever set it, if it's different from what's there.
+func _write_takes(name: String, id: int, takes: Variant) -> void:
+	var build: Dictionary = state.builds[id]
+	var now: Variant = build.get("takes")
+	if now != null:
+		now = {"tags": now.tags, "items": now.items}
+	if takes == now:
+		return
+	if takes == null:
+		# set_build merges, so it can't erase the key.
+		var rest := build.duplicate(true)
+		rest.erase("takes")
+		change({"do": "build", "id": id, "build": rest})
+	else:
+		set_build(id, {"takes": {"tags": takes.tags, "items": takes.items, "by": name}})
 
 
 func set_build(id: int, fields: Dictionary) -> void:
