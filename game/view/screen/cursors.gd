@@ -60,7 +60,7 @@ wwwwwwwwwc.
 ..wwwwwc...""",
 }
 # Which pixel of each does the pointing. Tools point with their heads, or with their middle if they aren't here.
-const TIPS := {"arrow": Vector2(1, 1), "point": Vector2(4, 1), "hand": Vector2(6, 6), "fist": Vector2(6, 5), "axe": Vector2(3, 5), "pickaxe": Vector2(3, 2), "scythe": Vector2(2, 4), "hoe": Vector2(2, 3), "hammer": Vector2(2, 4)}
+const TIPS := {"arrow": Vector2(1, 1), "point": Vector2(4, 1), "hand": Vector2(6, 6), "fist": Vector2(6, 5), "axe": Vector2(3, 5), "pickaxe": Vector2(3, 2), "scythe": Vector2(6, 1), "hoe": Vector2(2, 3), "hammer": Vector2(2, 4)}
 
 var _shown := []
 

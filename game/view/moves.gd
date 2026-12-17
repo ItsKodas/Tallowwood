@@ -13,6 +13,8 @@ const LANDS := 0.45
 # How far up the handle the left hand is, when it's on it.
 const BUTT := 0.1
 const TWO_HANDED := ["axe", "pickaxe", "scythe", "hoe"]
+# How far down the scythe's shaft the other hand's handle is. The hand stays on it the whole swing.
+const SCYTHE_HAND := 0.52
 
 # {when: pose} for each swing, going round from 0 to 1. fast is how suddenly it gets there.
 const SWINGS := {
@@ -37,12 +39,14 @@ const SWINGS := {
 		0.7: {"lean": 0.28, "twist": -0.1, "drop": 0.07, "at": Vector3(-0.04, 0.62, 0.08), "along": Vector3(-0.06, -0.42, 0.9), "edge": Vector3(0.0, -0.9, -0.42), "slide": 0.36},
 		0.88: {"lean": 0.12, "twist": -0.15, "drop": 0.03, "at": Vector3(-0.06, 0.7, 0.14), "along": Vector3(-0.1, 0.2, 0.95), "edge": Vector3(0.0, -0.95, 0.2), "slide": 0.38},
 	},
-	# Low and flat from the right to the left, turning from the waist, then back a little higher.
+	# Knees bent and back straight, the long shaft sloping down in front with the blade flat on the grass. The whole body
+	# turns from far round to the right to far round to the left, the blade skimming along the ground the whole way, then
+	# lifts it a little to carry it back round. The hands stay on their handles.
 	"scythe": {
-		0.14: {"lean": 0.16, "twist": -0.95, "drop": 0.04, "at": Vector3(0.03, 0.72, 0.08), "along": Vector3(-0.25, -0.6, 0.76), "edge": Vector3(-0.05, -0.76, -0.6), "slide": 0.34},
-		0.45: {"lean": 0.24, "twist": 0.45, "drop": 0.08, "at": Vector3(0.03, 0.7, 0.10), "along": Vector3(-0.2, -0.64, 0.74), "edge": Vector3(-0.05, -0.74, -0.64), "slide": 0.34, "fast": 1.8},
-		0.6: {"lean": 0.2, "twist": 0.85, "drop": 0.06, "at": Vector3(0.03, 0.72, 0.10), "along": Vector3(-0.15, -0.6, 0.78), "edge": Vector3(0.05, -0.78, -0.6), "slide": 0.34},
-		0.85: {"lean": 0.1, "twist": -0.25, "drop": 0.02, "at": Vector3(0.03, 0.78, 0.08), "along": Vector3(-0.25, -0.45, 0.85), "edge": Vector3(-0.05, -0.85, -0.45), "slide": 0.34},
+		0.1: {"lean": 0.1, "twist": -1.0, "drop": 0.1, "at": Vector3(0.02, 0.6, 0.2), "along": Vector3(-0.3, -0.44, 0.8), "edge": Vector3(1.0, 0.0, 0.35), "slide": SCYTHE_HAND},
+		0.45: {"lean": 0.14, "twist": 0.1, "drop": 0.1, "at": Vector3(0.04, 0.6, 0.22), "along": Vector3(-0.12, -0.38, 0.84), "edge": Vector3(1.0, 0.0, 0.15), "slide": SCYTHE_HAND, "fast": 1.6},
+		0.62: {"lean": 0.12, "twist": 0.95, "drop": 0.1, "at": Vector3(0.06, 0.6, 0.2), "along": Vector3(0.05, -0.43, 0.86), "edge": Vector3(1.0, 0.0, -0.05), "slide": SCYTHE_HAND},
+		0.85: {"lean": 0.06, "twist": -0.2, "drop": 0.06, "at": Vector3(0.03, 0.66, 0.2), "along": Vector3(-0.2, -0.3, 0.92), "edge": Vector3(1.0, 0.0, 0.2), "slide": SCYTHE_HAND},
 	},
 	# One hand. The left steadies what's being hit, and gets out of the way a little.
 	"hammer": {
@@ -72,12 +76,13 @@ const SWINGS := {
 	},
 }
 
-# With nothing going on. An axe hangs from near its head, and a scythe stands up, so nothing drags along the ground.
+# With nothing going on. An axe hangs from near its head, and a scythe stands up beside them, blade high, so nothing drags
+# along the ground.
 const AT_REST := {
 	"axe": {"at": Vector3(-0.27, 0.47, 0.06), "along": Vector3(0.0, 0.12, 1.0), "edge": Vector3(0.0, -1.0, 0.12), "slide": 0.56},
 	"pickaxe": {"at": Vector3(-0.27, 0.47, 0.06), "along": Vector3(0.0, 0.12, 1.0), "edge": Vector3(0.0, -1.0, 0.12), "slide": 0.56},
 	"hoe": {"at": Vector3(-0.27, 0.47, 0.06), "along": Vector3(0.0, 0.12, 1.0), "edge": Vector3(0.0, -1.0, 0.12), "slide": 0.5},
-	"scythe": {"at": Vector3(-0.3, 0.62, 0.14), "along": Vector3(0.0, 1.0, -0.12), "edge": Vector3(-0.9, 0.0, 0.3), "slide": 0.52},
+	"scythe": {"at": Vector3(-0.3, 0.62, 0.14), "along": Vector3(0.0, 1.0, -0.08), "edge": Vector3(-0.6, 0.0, 0.8), "slide": SCYTHE_HAND},
 	"hammer": {"at": Vector3(-0.26, 0.48, 0.06), "along": Vector3(0.0, -0.35, 1.0), "edge": Vector3(0.0, -1.0, -0.35), "slide": 0.1},
 }
 # Standing at a barbecue between turns, tongs in hand: watching the food, with the tongs just over the hotplate, or
