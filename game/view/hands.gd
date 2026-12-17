@@ -2535,6 +2535,12 @@ func _build_on_line(is_wanted: Callable, pointer: Vector2) -> int:
 			path = [one[0], one[1]]
 	if standing[0] != 0:
 		return standing[0] if is_wanted.call(Session.state.builds[standing[0]]) else 0
+	# Only a path's met: what stands on the tile under the pointer comes first, as from above its top is smaller than its tile.
+	if path[0] != 0:
+		for id in stands_on.call(Vector2i(_ground(pointer).floor())):
+			var build: Dictionary = Session.state.builds.get(id, {})
+			if not build.is_empty() and not Things.lies_flat(build.what) and is_wanted.call(build) and _can_point_at(build):
+				return id
 	return path[0]
 
 

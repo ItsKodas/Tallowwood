@@ -33,6 +33,12 @@ func _widest(texts: Array) -> String:
 	return best
 
 
+# Every other job waits for a different reason, so no two lines stack.
+func apart(jobs: Jobs) -> void:
+	for i in jobs.list.size():
+		jobs.list[i].why = Homestead.SOMEONE_THERE if i % 2 == 0 else Homestead.CARRIED
+
+
 # A list of jobs taking down the build with the longest name, each waiting for the longest reason.
 func long_list(many: int) -> Array:
 	var state := {"plans": {}, "builds": {}, "wanted": {}, "people": {}}
@@ -66,8 +72,7 @@ func test_sheet_fits(t):
 	var made := long_list(9)
 	var jobs: Jobs = made[0]
 	var words := longest_words()
-	for job in jobs.list:
-		job.why = Homestead.SOMEONE_THERE
+	apart(jobs)
 	for steps in range(-4, 9):
 		var scale := UiSize.pixels(UiSize.LEAST_ROOM, steps)
 		window.content_scale_factor = scale
@@ -94,12 +99,15 @@ func test_sheet_fits(t):
 
 func test_sheet_shows_six_then_more(t):
 	var made := long_list(9)
+	apart(made[0])
 	var sheet := make_sheet()
 	sheet.show_jobs(made[0], made[1], "")
 	t.eq(sheet.title(), "Your jobs (9)", "")
 	t.eq(sheet.lines().size(), 6, "")
 	t.eq(sheet.more(), "and 3 more", "")
-	sheet.show_jobs(long_list(6)[0], made[1], "")
+	var six: Jobs = long_list(6)[0]
+	apart(six)
+	sheet.show_jobs(six, made[1], "")
 	t.eq(sheet.more(), "", "nothing more when it all shows")
 	sheet.free()
 
@@ -125,9 +133,10 @@ func test_sheet_matches_the_order(t):
 
 func test_clicking_a_line_drops_it(t):
 	var made := long_list(3)
+	apart(made[0])
 	var sheet := make_sheet()
 	var dropped := []
-	sheet.dropped.connect(func(index): dropped.append(index))
+	sheet.dropped.connect(func(from, many): dropped.append([from, many]))
 	sheet.show_jobs(made[0], made[1], "")
 	await frames()
 	var middle: Vector2 = sheet.line_rect(1).get_center()
@@ -137,7 +146,7 @@ func test_clicking_a_line_drops_it(t):
 	click.pressed = true
 	click.position = middle
 	sheet._gui_input(click)
-	t.eq(dropped, [1], "")
+	t.eq(dropped, [[1, 1]], "")
 	t.ok(sheet.covers(sheet.get_global_rect().get_center()), "")
 	sheet.free()
 
@@ -154,3 +163,57 @@ func draw_floor(cell: Vector2i) -> void:
 	land.stand(SAM, Vector2(cell) + Vector2(0.5, 2.5))
 	var why := land.request(SAM, "plan", {"what": "timber_floor", "from": Edges.of_cell(cell), "to": Edges.of_cell(cell), "is_area": false})
 	assert(why == "", why)
+
+
+# The same job, one after another, is one line with how many there are.
+func test_the_same_jobs_stack(t):
+	var made := long_list(14)
+	var jobs: Jobs = made[0]
+	var sheet := make_sheet()
+	sheet.show_jobs(jobs, made[1], "")
+	t.eq(sheet.title(), "Your jobs (14)", "every job counted")
+	t.eq(sheet.lines().size(), 1, "one line")
+	t.eq(sheet.lines()[0].count, 14, "")
+	t.ok(sheet._name_shown(sheet.lines()[0]).ends_with(" x14"), "the count shows, even with a long name: %s" % sheet._name_shown(sheet.lines()[0]))
+	t.ok(sheet.words_fit(), "")
+	# The one being done is on its own line; the rest stack after it.
+	sheet.show_jobs(jobs, made[1], "", {jobs.list[0].serial: Jobs.WALKING})
+	t.eq(sheet.lines().map(func(line): return [line.count, line.words]), [[1, Jobs.WALKING], [13, ""]], "")
+	# A stack waiting for something else is its own line.
+	for i in range(5, 14):
+		jobs.list[i].why = Homestead.SOMEONE_THERE
+	sheet.show_jobs(jobs, made[1], "", {jobs.list[0].serial: Jobs.WALKING})
+	t.eq(sheet.lines().map(func(line): return line.count), [1, 4, 9], "")
+	t.eq(sheet.more(), "", "")
+	sheet.free()
+
+
+func test_more_counts_jobs_not_lines(t):
+	var made := long_list(20)
+	var jobs: Jobs = made[0]
+	for i in 7:
+		jobs.list[i].why = Homestead.SOMEONE_THERE if i % 2 == 0 else Homestead.CARRIED
+	var sheet := make_sheet()
+	sheet.show_jobs(jobs, made[1], "")
+	t.eq(sheet.lines().map(func(line): return line.count), [1, 1, 1, 1, 1, 1], "")
+	t.eq(sheet.more(), "and 14 more", "")
+	sheet.free()
+
+
+func test_clicking_a_stack_drops_all_of_it(t):
+	var made := long_list(5)
+	var jobs: Jobs = made[0]
+	var sheet := make_sheet()
+	var dropped := []
+	sheet.dropped.connect(func(from, many): dropped.append([from, many]))
+	sheet.show_jobs(jobs, made[1], "", {jobs.list[0].serial: Jobs.WALKING})
+	await frames()
+	var middle: Vector2 = sheet.line_rect(1).get_center()
+	t.eq(sheet._get_tooltip(middle), JobSheet.CLICK_ALL % 4, "")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = middle
+	sheet._gui_input(click)
+	t.eq(dropped, [[1, 4]], "the four after the one being walked to")
+	sheet.free()

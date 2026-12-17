@@ -39,6 +39,8 @@ version, and the title screen says which one you've got.
   thing to make at the workbench from 1 glass and 2 sticks: drag it into the Off hand, and H turns it on and off. Lit, it
   throws a pool of light on the ground a few steps the way you face, and friends see it and the light. It can sit in your
   hotbar or backpack too, but only lights from the Off hand. Taking plates puts the flashlight in your bag.
+- Your jobs list stacks the same job one after another into one line, like "Timber wall x14". Clicking it drops them all.
+- Pointing at something on a path picks it, not the path, from above too.
 - Car parks: paint driveway like a path (Shift drags a line, Ctrl and Shift a rectangle) and put car spaces on it. The
   game paints the lines and arrows.
 - A space cars couldn't use stays grey and dashed. Point at it, or open Parking on the phone, to see why.

@@ -165,7 +165,9 @@ func _ready() -> void:
 	tray.tool_picked.connect(build_mode.pick_tool)
 	tray.side_changed.connect(build_mode.set_side)
 	tray.top_down_pressed.connect(build_mode.toggle_top_down)
-	job_sheet.dropped.connect(func(index): worker.jobs.drop(index))
+	job_sheet.dropped.connect(func(from, many):
+		for i in many:
+			worker.jobs.drop(from))
 	map.places = folks.all_places
 	map.shots = _shots
 	map.closed.connect(func():

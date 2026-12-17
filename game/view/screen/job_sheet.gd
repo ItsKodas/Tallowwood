@@ -2,10 +2,12 @@ class_name JobSheet
 extends Control
 
 # My character's jobs, top right: a job sheet on a clipboard, in the order it'll do them. Each job is a line: its name, and
-# to the right what's happening, walking, building, or a few words for why it's waiting. Pointing at a line shows the whole
-# reason, and clicking it drops that job.
+# to the right what's happening, walking, building, or a few words for why it's waiting. The same job one after another,
+# waiting for the same thing, is one line, with how many after its name. Pointing at a line shows the whole reason, and
+# clicking it drops its jobs.
 
-signal dropped(index: int)
+# The first of the line's jobs, by where it is on the list, and how many there are.
+signal dropped(from: int, many: int)
 
 const SHOWN := 6
 const TITLE := "Your jobs (%d)"
@@ -15,6 +17,8 @@ const CLEAR_SOIL := "Clear the soil"
 const MOVE := "Move %s"
 const FRIENDS := "Clear %s's plans"
 const CLICK := "Click to drop this job"
+const CLICK_ALL := "Click to drop these %d jobs"
+const MANY := " x%d"
 const WORDS := Brush.WORDS - 2
 const BOARD := Color("6b4a35")
 const BOARD_DARK := Color("3b2a22")
@@ -51,12 +55,17 @@ func _init() -> void:
 # What the sheet says. doing is {serial: words} for the job my character's on, as "walking" or "building".
 func show_jobs(jobs: Jobs, state: Dictionary, top_line: String, doing := {}) -> void:
 	var lines: Array[Dictionary] = []
-	for i in mini(jobs.list.size(), SHOWN):
-		var job: Dictionary = jobs.list[i]
-		var words: String = doing.get(job.serial, "") if job.why == "" else Jobs.short_words(job.why)
-		lines.append({"name": name_of(state, job), "words": words, "why": job.why})
+	var i := 0
+	while i < jobs.list.size() and lines.size() < SHOWN:
+		var line := _line_of(jobs.list[i], state, doing)
+		line.from = i
+		i += 1
+		while i < jobs.list.size() and _line_of(jobs.list[i], state, doing) == _line_of(jobs.list[line.from], state, doing):
+			line.count += 1
+			i += 1
+		lines.append(line)
 	var title := TITLE % jobs.list.size()
-	var more := MORE % (jobs.list.size() - SHOWN) if jobs.list.size() > SHOWN else ""
+	var more := MORE % (jobs.list.size() - i) if i < jobs.list.size() else ""
 	if lines == _lines and title == _title and top_line == _top_line and more == _more and _scale == Brush.screen_scale():
 		return
 	_lines = lines
@@ -65,6 +74,12 @@ func show_jobs(jobs: Jobs, state: Dictionary, top_line: String, doing := {}) -> 
 	_more = more
 	_fit()
 	queue_redraw()
+
+
+# A job's line on its own: lines that come out the same, one after another, stack.
+static func _line_of(job: Dictionary, state: Dictionary, doing: Dictionary) -> Dictionary:
+	var words: String = doing.get(job.serial, "") if job.why == "" else Jobs.short_words(job.why)
+	return {"name": name_of(state, job), "words": words, "why": job.why, "count": 1, "from": 0}
 
 
 func title() -> String:
@@ -105,10 +120,12 @@ func _words_shown(line: Dictionary) -> String:
 	return Brush.trimmed(line.words, words_width(), WORDS)
 
 
-# The name has whatever the words leave.
+# The name has whatever the words leave. How many is never cut.
 func _name_shown(line: Dictionary) -> String:
 	var words := Brush.words_size(_words_shown(line), -1.0, WORDS).x
-	return Brush.trimmed(line.name, _room() - (words + BETWEEN if words > 0.0 else 0.0), WORDS)
+	var many: String = MANY % line.count if line.count > 1 else ""
+	var room := _room() - (words + BETWEEN if words > 0.0 else 0.0) - Brush.words_size(many, -1.0, WORDS).x
+	return Brush.trimmed(line.name, room, WORDS) + many
 
 
 # What a job's called on the sheet.
@@ -155,7 +172,7 @@ func _gui_input(event: InputEvent) -> void:
 		var index := line_at(event.position)
 		if index >= 0:
 			accept_event()
-			dropped.emit(index)
+			dropped.emit(_lines[index].from, _lines[index].count)
 
 
 func _notification(what: int) -> void:
@@ -169,7 +186,8 @@ func _get_tooltip(at: Vector2) -> String:
 	if index < 0:
 		return ""
 	var why: String = _lines[index].why
-	return CLICK if why == "" else "%s\n%s" % [why, CLICK]
+	var click := CLICK if _lines[index].count == 1 else CLICK_ALL % _lines[index].count
+	return click if why == "" else "%s\n%s" % [why, click]
 
 
 func _make_custom_tooltip(for_text: String) -> Object:

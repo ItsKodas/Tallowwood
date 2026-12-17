@@ -283,3 +283,42 @@ func test_e_turns_a_quarter_from_above(t):
 	t.eq(Iso.turn, posmod(was + 2, Iso.TURNS), "two eighths, so the tiles stay square")
 	t.ok(is_square(main.screen.camera_facing()), "")
 	close_main()
+
+
+# What stands on a path is picked before the path, from above too, even pointing beside its top, which is smaller than its
+# tile.
+func test_from_above_what_stands_on_a_path_is_picked(t):
+	var window := (Engine.get_main_loop() as SceneTree).root
+	var was_size := window.size
+	await open_main()
+	window.size = Vector2i(1280, 720)
+	for cell in land.state.wild.keys():
+		land.change({"do": "wild", "cell": cell, "what": ""})
+	var here := Vector2i(main.folks.spot.floor()) + Vector2i(2, 0)
+	for x in range(-2, 4):
+		for y in range(-2, 4):
+			put_build("gravel_path", here + Vector2i(x, y))
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	press(KEY_B)
+	for view in ["playing", "top-down"]:
+		if view == "top-down":
+			press(KEY_V)
+			var frames_taken := 0
+			while Iso.slope < Iso.TOP_DOWN - 0.0001 and frames_taken < 600:
+				await frames(1)
+				frames_taken += 1
+		for what in ["crate", "lantern", "sign", "bench", "fridge", "picnic_table"]:
+			var size: Vector2i = Things.BUILDS[what].size
+			var id := put_build(what, here)
+			for change in land.take_changes():
+				Session.changed.emit(change)
+			await frames(2)
+			for spot in [Vector2(0.15, 0.15), Vector2(0.5, 0.5), Vector2(0.85, 0.85), Vector2(0.15, 0.85)]:
+				var at: Vector2 = Vector2(here) + spot * Vector2(size)
+				main._pointer = main.screen.on_screen(Vector3(at.x, 0.0, at.y))
+				main.hands._pointer = main._pointer
+				t.eq(main.hands._movable_at_pointer(), id, "%s, %s at %s" % [view, what, spot])
+			land.change({"do": "build", "id": id, "build": null})
+	close_main()
+	window.size = was_size
