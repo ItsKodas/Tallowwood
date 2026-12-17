@@ -162,6 +162,13 @@ var _pointer := Vector2.ZERO
 # Where what I'm placing or moving would go, as a build.
 var _to := {}
 var _is_pressed := false
+# Build mode with nothing picked: where a box being dragged started, and the box picked out, in cells, or empty. Which side
+# it was picked on, as switching clears it.
+var _box_from: Variant = null
+var _box := Rect2i()
+var _box_on_build := true
+# How many things are in it, counted when it changes and now and then, as counting looks through everything built.
+var _box_count := [Rect2i(), 0]
 var _was_pressed := false
 var _swing := 0.0
 var _has_hit := false
@@ -188,6 +195,8 @@ var _ghost := MeshInstance3D.new()
 var _mark := MeshInstance3D.new()
 # The part of a row to water that's out of my reach.
 var _far_mark := MeshInstance3D.new()
+# The box picked out in build mode, lit over the ground, which stays while the pointer's elsewhere.
+var _box_mark := MeshInstance3D.new()
 # Drawn around the plant or rock I'd hit.
 var _edge := MeshInstance3D.new()
 # Round the tiles a sprinkler waters and the tanks it draws from, while I'm placing one or pointing at it. Made as they're
@@ -244,6 +253,20 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	far_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	far_paint.albedo_color = MARK_FAR
 	_far_mark.material_override = far_paint
+	var lit := Blocks.new()
+	lit.box(Vector3(0.0, 0.06, 0.0), Vector3(1.0, 0.01, 1.0), MARK)
+	_box_mark.mesh = lit.mesh()
+	# Dotted like a plan, so the land and what's on it show through.
+	var lit_paint := ShaderMaterial.new()
+	lit_paint.shader = preload("res://view/plan.gdshader")
+	lit_paint.set_shader_parameter("tint", MARK)
+	lit_paint.set_shader_parameter("amount", 1.0)
+	_box_mark.material_override = lit_paint
+	var corners_too := MeshInstance3D.new()
+	corners_too.mesh = _mark.mesh
+	corners_too.material_override = _tank_paint
+	corners_too.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_box_mark.add_child(corners_too)
 	_tank_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_tank_paint.albedo_color = MARK
 	_off_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -256,7 +279,7 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	ring_paint.albedo_color = MARK
 	ring_paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_ring.material_override = ring_paint
-	for part in [_ghost, _mark, _far_mark, _edge, _string_ghost, _ring]:
+	for part in [_ghost, _mark, _far_mark, _box_mark, _edge, _string_ghost, _ring]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.visible = false
 		add_child(part)
@@ -696,6 +719,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	_sides.step(seconds)
 	_mark.visible = false
 	_far_mark.visible = false
+	_box_mark.visible = false
 	_edge.visible = false
 	_hide_hanging()
 	for one in _sprinkle_marks:
@@ -774,14 +798,74 @@ func _carries() -> bool:
 # In build mode with nothing picked: Place adds plans and half-built things to my jobs, Move takes hold of things from where
 # my character stands, and Roof opens the roof panel.
 func _step_build_tool() -> void:
+	if build_tool != BuildMode.PLACE or _box_on_build != is_build_side:
+		_box_from = null
+		_box = Rect2i()
+		_box_on_build = is_build_side
 	match build_tool:
 		BuildMode.MOVE:
 			_step_move_tool()
 		BuildMode.ROOF:
 			_step_roof_tool()
 		_:
+			if _step_box():
+				return
 			if _adds_jobs():
 				_step_adding()
+
+
+# The box picked out, in cells, or an empty one.
+func selection() -> Rect2i:
+	return _box
+
+
+func clear_selection() -> void:
+	_box = Rect2i()
+	_box_from = null
+
+
+# Dragging a box with nothing picked. True while it's being dragged or one's picked out and the pointer's in it, so the
+# thing under the pointer isn't shown as well. A click without dragging doesn't make one.
+func _step_box() -> bool:
+	var cell := Vector2i(_ground(_pointer).floor()).clamp(Vector2i.ZERO, Plot.SIZE - Vector2i.ONE)
+	if _was_pressed:
+		_box = Rect2i()
+		_box_from = cell
+	if _box_from != null and cell != _box_from and (_is_pressed or _was_pressed):
+		_box = Rect2i(cell.min(_box_from), (cell - _box_from).abs() + Vector2i.ONE)
+	if _box_from != null and not _is_pressed:
+		_box_from = null
+		if _box != Rect2i() and _adds_jobs():
+			worker.jobs.add_batch(Session.state, Selection.to_build(Session.state, _box), _folks.spot)
+	if _box == Rect2i():
+		return false
+	var middle := Plot.middle(_box)
+	_box_mark.visible = true
+	_box_mark.position = Vector3(middle.x, 0.0, middle.y)
+	_box_mark.scale = Vector3(_box.size.x, 1.0, _box.size.y)
+	if not _box.has_point(cell) and _box_from == null:
+		return false
+	_put_mark(_box, MARK)
+	if _box_count[0] != _box or Engine.get_process_frames() % 30 == 0:
+		_box_count = [_box, Selection.count(Selection.in_box(Session.state, _box))]
+	var many: int = _box_count[1]
+	note = "%d picked out. Del to %s" % [many, "clear plans and take down" if _adds_jobs() else "clear plans and mark the rest"]
+	return true
+
+
+# Del with a box picked out: in Plan my plans go and the rest is marked to come down; in Build my plans go, friends' are
+# cleared by walking over, and my own and marked things come down.
+func delete_selection() -> void:
+	if _box == Rect2i():
+		return
+	var out := Selection.to_clear(Session.state, Session.me, _box, _adds_jobs())
+	if out.unplan:
+		Session.ask("unplan", {"from": _box.position * 2, "to": _box.end * 2, "mine_only": true, "my_wants": true})
+	for some in Selection.chunks(out.marks):
+		Session.ask("mark", some)
+	if not out.jobs.is_empty():
+		worker.jobs.add_batch(Session.state, out.jobs, _folks.spot)
+	clear_selection()
 
 
 func _step_adding() -> void:

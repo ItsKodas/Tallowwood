@@ -127,5 +127,21 @@ func test_most_marks(t):
 			var at := Edges.of_cell(Vector2i(4 + x, 20 + y))
 			land.change({"do": "plans", "what": "timber_floor", "by": JO, "list": [at]})
 			many.append(at)
-	t.eq(mark(SAM, [], many), Carpentry.TOO_MANY_MARKS, "past what one person can mark")
+	t.eq(mark(SAM, [], many), Homestead.NONSENSE, "more than fits in one request")
+	var answers := Selection.chunks({"ids": [], "ats": many}).map(func(one): return land.request(SAM, "mark", one))
+	t.eq(answers.back(), Carpentry.TOO_MANY_MARKS, "past what one person can mark")
 	t.eq(land.state.marks.size(), Carpentry.MOST_MARKED, "but as many as can be are")
+
+
+# A box can hold hundreds, so marks go in chunks that each fit in one request.
+func test_a_chunk_of_marks_fits_in_a_request(t):
+	var ats := []
+	for i in Carpentry.MOST_IN_A_MARK:
+		ats.append(Vector2i(399 - i % 7, 399 - i))
+	t.ok(Messages.fits("request", {"action": "mark", "args": {"ids": [], "ats": ats}}), "")
+	var ids := []
+	for i in Carpentry.MOST_IN_A_MARK:
+		ids.append(100000 + i)
+	t.ok(Messages.fits("request", {"action": "mark", "args": {"ids": ids, "ats": []}}), "")
+	t.eq(Selection.chunks({"ids": ids, "ats": ats}).size(), 2, "two chunks")
+	t.eq(Selection.chunks({"ids": [1], "ats": []}), [{"ids": [1], "ats": []}], "")

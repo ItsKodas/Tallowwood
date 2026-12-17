@@ -1376,6 +1376,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Placing from the map stops first, and the map closes with the next one.
 		if _to_bed != null:
 			_to_bed = null
+		elif build_mode.is_on and not around.has_menu() and hands.selection() != Rect2i():
+			hands.clear_selection()
 		elif build_mode.is_on and not around.has_menu():
 			build_mode.back()
 		elif map.visible and hands.mode != "":
@@ -1398,7 +1400,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		_hear_mouse(event)
 	elif event is InputEventKey and event.pressed and not event.echo and build_mode.is_on:
-		if folks.keys.are_free_but(build_mode):
+		if folks.keys.are_free_but(build_mode) and event.keycode == KEY_DELETE and hands.selection() != Rect2i():
+			hands.delete_selection()
+		elif folks.keys.are_free_but(build_mode):
 			build_mode.hear_key(event)
 	elif event is InputEventKey and event.pressed and not event.echo and map.visible:
 		if folks.keys.are_free_but(map):

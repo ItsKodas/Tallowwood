@@ -5,6 +5,11 @@ version, and the title screen says which one you've got.
 
 ## 0.4.2 (not out yet)
 
+- Build mode: with nothing picked, drag a box to pick out plans and things. In Build, letting go adds its plans to your
+  jobs. Del clears your plans in it; in Plan it marks the rest to come down, and in Build your character clears friends'
+  plans and takes down yours and anything marked.
+- Take-down marks: an orange cross anyone can spray on a plan or anything built to say it should come down. Everyone
+  sees them. In Plan, Take down marks and unmarks; in Build, marked things can be taken down.
 - B opens build mode. WASD moves the camera round your land while your character stays put, Space brings it back to
   them, and the wheel zooms. B or Esc leaves it. Going to sleep or getting knocked over closes it.
 - Build mode has a tray along the bottom in place of the build menu: Plan or Build (Tab), the categories, and Place, Take

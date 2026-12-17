@@ -8,8 +8,8 @@ const MOST_PLANNED := 2000
 const MOST_WANTED := 300
 # Take-down marks one person can have out at once.
 const MOST_MARKED := 300
-# Things one mark or unmark can name.
-const MOST_IN_A_MARK := 2000
+# Things one mark or unmark can name, so it fits in one request.
+const MOST_IN_A_MARK := 120
 const TOO_MANY_MARKS := "That's as many as one person can mark. Take some down first."
 # Painted one by one, sent together. More wouldn't fit in one message.
 const MOST_AT_ONCE := 60

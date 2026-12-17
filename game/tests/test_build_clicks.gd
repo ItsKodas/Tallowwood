@@ -460,3 +460,112 @@ func test_mark_look_shows_for_every_mark(t):
 	await frames(2)
 	t.eq(main._crosses.shown().size(), 0, "none")
 	finish()
+
+
+# Drag to select: with nothing picked, a box takes in plans, planned things and what's built.
+
+func jos_build(what: String, cell: Vector2i) -> int:
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": what, "cell": cell, "turn": 0, "left": 0, "by": JO}})
+	return id
+
+
+func test_a_box_holds_what_it_covers(t):
+	await begin()
+	var here := near(3, 3)
+	var mine := plan_floor(here, SAM)
+	var jos := plan_floor(here + Vector2i(1, 0))
+	var crate := jos_build("crate", here + Vector2i(0, 1))
+	var outside := plan_floor(here + Vector2i(5, 0))
+	var held := Selection.in_box(land.state, Rect2i(here, Vector2i(2, 2)))
+	t.eq(held.plans.size(), 2, "both plans")
+	t.ok(mine in held.plans and jos in held.plans and not outside in held.plans, "")
+	t.eq(held.builds, [crate], "")
+	finish()
+
+
+func test_letting_go_in_build_adds_jobs(t):
+	await begin()
+	var here := far_seen([Vector2i(2, 0), Vector2i(0, 1)])
+	for x in 3:
+		plan_floor(here + Vector2i(x, 0))
+	tell()
+	point_at_cell(here)
+	await drag_to(Vector2(here + Vector2i(2, 1)) + Vector2.ONE * 0.5)
+	t.eq(kinds(), [Jobs.PIECE, Jobs.PIECE, Jobs.PIECE], "all three plans")
+	t.eq(main.hands.selection(), Rect2i(here, Vector2i(3, 2)), "and the box stays")
+	finish()
+
+
+func test_del_in_plan_clears_mine_and_marks_the_rest(t):
+	await begin()
+	main.build_mode.set_side(false)
+	var here := near(3, 3)
+	var mine := plan_floor(here, SAM)
+	var jos := plan_floor(here + Vector2i(1, 0))
+	var crate := jos_build("crate", here + Vector2i(0, 1))
+	var my_crate := put_build("crate", here + Vector2i(1, 1))
+	tell()
+	point_at_cell(here)
+	await drag_to(Vector2(here + Vector2i(1, 1)) + Vector2.ONE * 0.5)
+	t.eq(kinds(), [], "Plan adds no jobs")
+	press(KEY_DELETE)
+	await frames(1)
+	tell()
+	t.ok(not land.state.plans.has(mine), "my plan goes")
+	t.ok(land.state.plans.has(jos), "Jo's stays")
+	t.eq(land.state.marks.keys().size(), 3, "and Jo's plan and both crates are marked")
+	t.ok(land.state.marks.has(jos) and land.state.marks.has(crate) and land.state.marks.has(my_crate), "")
+	t.eq(main.hands.selection(), Rect2i(), "the box goes")
+	finish()
+
+
+func test_del_in_build_takes_down_mine_and_marked(t):
+	await begin()
+	var here := far_seen([Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)])
+	var mine := plan_floor(here, SAM)
+	plan_floor(here + Vector2i(1, 0))
+	var marked := jos_build("crate", here + Vector2i(0, 1))
+	jos_build("crate", here + Vector2i(1, 1))
+	land.request(JO, "mark", {"ids": [marked], "ats": []})
+	tell()
+	point_at_cell(here)
+	await drag_to(Vector2(here + Vector2i(1, 1)) + Vector2.ONE * 0.5)
+	main.worker.jobs.clear()
+	press(KEY_DELETE)
+	await frames(1)
+	tell()
+	t.ok(not land.state.plans.has(mine), "my plan goes at once")
+	var got := kinds()
+	got.sort()
+	var want := [Jobs.TAKE_DOWN, Jobs.UNPLAN]
+	want.sort()
+	t.eq(got, want, "Jo's plan to clear, and the marked crate, not Jo's other one")
+	finish()
+
+
+func test_esc_clears_the_box_first(t):
+	await begin()
+	var here := near(3, 3)
+	point_at_cell(here)
+	await drag_to(Vector2(here + Vector2i(1, 1)) + Vector2.ONE * 0.5)
+	t.ok(main.hands.selection() != Rect2i(), "a box")
+	press(KEY_ESCAPE)
+	t.eq(main.hands.selection(), Rect2i(), "the box goes")
+	t.ok(main.build_mode.is_on, "and build mode stays")
+	press(KEY_ESCAPE)
+	t.ok(not main.build_mode.is_on, "")
+	finish()
+
+
+func test_a_click_still_adds_one_job(t):
+	await begin()
+	var here := far_seen([Vector2i(1, 0)])
+	plan_floor(here)
+	plan_floor(here + Vector2i(1, 0))
+	tell()
+	point_at_cell(here)
+	await click()
+	t.eq(kinds(), [Jobs.PIECE], "")
+	t.eq(main.hands.selection(), Rect2i(), "no box")
+	finish()
