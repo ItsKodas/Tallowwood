@@ -1560,17 +1560,24 @@ static func is_plate(code: int) -> bool:
 	return code >= DISHES_FROM or code == GRILLED_CODE
 
 
-const VEHICLE_FIELDS := 9
+const VEHICLE_FIELDS := 10
 const SHOPPER_FIELDS := 6
 const GRILL_FIELDS := 2
 
 
-# Small, because it's sent so often: vehicles as [id, kind, x, y, speed, way, doing, spot, bay] and people as [id, x, y, facing, goods,
-# high], with high how high they're sitting, or -1 when they're standing. grills is [id, barbecue] for whoever's cooking.
+# Small, because it's sent so often: vehicles as [id, kind, x, y, speed, way, doing, spot, bay, facing] and people as [id,
+# x, y, facing, goods, high], with high how high they're sitting, or -1 when they're standing. grills is [id, barbecue] for
+# whoever's cooking.
+# A car in a car park has its space as bay, and facing the way its nose points, which is 0 by the road. Its speed's
+# negative while it's reversing. A car parked in a space isn't sent: state.in_spaces has it.
 func packed() -> Dictionary:
 	var cars := PackedFloat32Array()
 	for one in vehicles:
-		cars.append_array(PackedFloat32Array([one.id, LENGTHS.keys().find(one.kind), one.x, one.y, one.speed, one.way, one.doing, one.spot, one.bay]))
+		if one.doing == IN_SPACE:
+			continue
+		var is_in := is_in_car_park(one)
+		var speed: float = -one.speed if one.doing == BACKING_OUT and one.at < one.along[one.backs] else one.speed
+		cars.append_array(PackedFloat32Array([one.id, LENGTHS.keys().find(one.kind), one.x, one.y, speed, one.way, one.doing, one.spot, one.bay, one.facing if is_in else 0.0]))
 	var people := PackedFloat32Array()
 	for one in shoppers:
 		people.append_array(PackedFloat32Array([one.id, one.at.x, one.at.y, one.facing, carry_code(one.carries), one.seat.high if one.doing == "sitting" else -1.0]))

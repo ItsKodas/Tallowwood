@@ -148,10 +148,12 @@ static func round_vehicles(was: Vector2, spot: Vector2, seconds: float, vehicles
 	for one in vehicles:
 		var box: Box = one.box
 		# On the road it's a hit, not a nudge. See hit_by().
-		if spot.y < Plot.ROAD_EDGE and one.speed >= Rescue.HURTS_FROM:
+		# A car backing out has a negative speed: how fast is what counts.
+		var fast := absf(one.speed)
+		if spot.y < Plot.ROAD_EDGE and fast >= Rescue.HURTS_FROM:
 			continue
-		if one.speed > 0.0:
-			var ahead: float = one.speed * NUDGES_AHEAD
+		if fast > 0.0:
+			var ahead: float = fast * NUDGES_AHEAD
 			var all := Box.of(box.middle + Vector2.from_angle(box.angle) * ahead / 2.0, box.half * 2.0 + Vector2(ahead, 0.0), box.angle)
 			if all.far_from(spot) < ELBOW:
 				var aside := spot + Vector2.DOWN * NUDGE_SPEED * seconds
@@ -165,7 +167,7 @@ static func round_vehicles(was: Vector2, spot: Vector2, seconds: float, vehicles
 			# Along the side of it.
 			var out := near + (spot - near) / far * ELBOW
 			spot = out if is_free(out, blocked) and box.far_from(out) >= ELBOW - CLOSE else was
-		elif one.speed <= 0.0:
+		elif fast <= 0.0:
 			# It stopped on them, or they came in beside it.
 			spot = spot + Vector2.DOWN * NUDGE_SPEED * seconds
 	return spot
@@ -176,7 +178,7 @@ static func hit_by(spot: Vector2, vehicles: Array) -> int:
 	if spot.y >= Plot.ROAD_EDGE:
 		return 0
 	for one in vehicles:
-		if one.speed >= Rescue.HURTS_FROM and one.box.far_from(spot) < ELBOW:
+		if absf(one.speed) >= Rescue.HURTS_FROM and one.box.far_from(spot) < ELBOW:
 			return one.id
 	return 0
 

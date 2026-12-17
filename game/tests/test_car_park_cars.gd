@@ -919,3 +919,70 @@ func test_a_loaded_save_has_empty_spaces(t):
 	var save: Dictionary = bytes_to_var(var_to_bytes(land.saved()))
 	t.ok(not save.state.in_spaces.is_empty(), "the save has the car in it")
 	t.eq(Homestead.new(save.state, save.today).state.in_spaces, {}, "but nobody's in a space next time")
+
+
+# Sending them.
+
+
+# Someone walking about, for the news.
+func walker(id: int) -> Dictionary:
+	return {"id": id, "at": Vector2(20.5 + id % 50, 5.5 + id % 7), "facing": 1.0, "carries": "wood", "doing": "shopping", "seat": {}}
+
+
+# The whole land under car park, as in test_car_parks' test_the_biggest_car_park_is_quick, with a car in every space and
+# its driver out, 60 more on the road and 20 more people about.
+func biggest_full() -> void:
+	fresh()
+	var id := 1000
+	for y in range(-2, 66):
+		for x in Plot.SIZE.x:
+			if y >= 0 or posmod(x, 12) < 8:
+				land.state.builds[id] = {"what": "driveway", "cell": Vector2i(x, y), "turn": 0, "left": 0}
+				id += 1
+	var spaces: Array[Dictionary] = []
+	for top in range(6, 62, 14):
+		for x in range(6, Plot.SIZE.x - 6, 2):
+			spaces.append({"cell": Vector2i(x, top), "turn": 0})
+			spaces.append({"cell": Vector2i(x, top + 4), "turn": 2})
+	for x in range(6, Plot.SIZE.x - 6, 2):
+		spaces.append({"cell": Vector2i(x, 62), "turn": 0})
+	# Ids like the host's, which are in the millions.
+	var car := 1400000
+	for one in spaces:
+		land.state.builds[id] = {"what": Parking.SPACE, "cell": one.cell, "turn": one.turn, "left": 0}
+		land.state.in_spaces[id] = {"id": car, "kind": "car"}
+		land.traffic.vehicles.append({"id": car, "kind": "car", "x": float(one.cell.x), "y": float(one.cell.y), "speed": 0.0, "way": -1.0, "doing": Traffic.IN_SPACE, "spot": 0.0, "bay": id, "lot": id, "facing": PI / 2.0})
+		land.traffic.shoppers.append(walker(car))
+		id += 1
+		car += 1
+	for i in 60:
+		land.traffic.vehicles.append({"id": car, "kind": "semi", "x": 128.0 - i * 4.0, "y": Plot.FAR_LANE if i % 2 == 0 else Plot.NEAR_LANE, "speed": 8.5, "way": 1.0 if i % 2 == 0 else -1.0, "doing": Traffic.DRIVING, "spot": 0.0, "bay": 0})
+		car += 1
+	for i in 20:
+		land.traffic.shoppers.append(walker(car))
+		car += 1
+
+
+func test_the_biggest_car_park_full_fits_the_messages(t):
+	biggest_full()
+	print("  %d cars in spaces" % land.state.in_spaces.size())
+	var traffic := land.traffic.packed()
+	var size := Messages.pack("traffic", traffic).size()
+	print("  the biggest car park full, with 60 on the road and 20 more about, is %d bytes of traffic news" % size)
+	t.ok(land.state.in_spaces.size() > 300, "a car in each of %d spaces" % land.state.in_spaces.size())
+	t.eq(traffic.vehicles.size(), 60 * Traffic.VEHICLE_FIELDS, "only the road's cars are sent")
+	t.ok(size <= Messages.KINDS.traffic.most_bytes, "fits in %d bytes: %d" % [Messages.KINDS.traffic.most_bytes, size])
+	t.eq(Session.fitted_traffic(traffic), traffic, "so nobody's left out")
+	var welcome := {"player": SAM, "position": Vector2.ZERO, "facing": 0.0, "state": land.state, "party": ""}
+	t.ok(not Messages.is_too_big("welcome", welcome), "and the land still goes to someone joining")
+	for i in 600:
+		land.traffic.shoppers.append(walker(2000000 + i))
+	traffic = land.traffic.packed()
+	t.ok(Messages.pack("traffic", traffic).size() > Messages.KINDS.traffic.most_bytes, "600 more people is too many")
+	var fitted: Dictionary = Session.fitted_traffic(traffic)
+	var fitted_size := Messages.pack("traffic", fitted).size()
+	t.ok(fitted_size <= Messages.KINDS.traffic.most_bytes, "until the last of them are left out: %d bytes" % fitted_size)
+	t.eq(fitted.vehicles, traffic.vehicles, "every car's still there")
+	t.eq(fitted.people.size() % Traffic.SHOPPER_FIELDS, 0, "whole people")
+	t.eq(fitted.people, traffic.people.slice(0, fitted.people.size()), "the first of them")
+	t.ok(fitted_size > Messages.KINDS.traffic.most_bytes - Traffic.SHOPPER_FIELDS * 4 * 2, "no more left out than need be")

@@ -45,7 +45,7 @@ func test_they_turn_smoothly(t):
 func test_late_news_never_makes_one_reverse(t):
 	start()
 	var highway := Highway.new()
-	var one := func(x, speed, doing): return {"vehicles": PackedFloat32Array([1, 0, x, Plot.LAYBY, speed, -1, doing, 20.0, 0.0]), "people": PackedFloat32Array()}
+	var one := func(x, speed, doing): return {"vehicles": PackedFloat32Array([1, 0, x, Plot.LAYBY, speed, -1, doing, 20.0, 0.0, 0.0]), "people": PackedFloat32Array()}
 	highway.hear(one.call(21.0, 3.0, Traffic.PULLING_IN))
 	var last := 99.0
 	var is_backwards := false
@@ -110,3 +110,213 @@ func test_hubs_differ(t):
 		hubs[look._turning[0].mesh] = true
 		look.free()
 	t.ok(hubs.size() >= VehicleLook.HUBS.size(), "every kind of hub turns up: %d" % hubs.size())
+
+
+# Car parks, with test_car_park_cars' layout: news of a car as it turns in, parks and leaves, on every PC.
+
+const CAR_PARK_CARS := preload("res://tests/test_car_park_cars.gd")
+const CAR_PARK_ROUTE := preload("res://tests/test_car_park_route.gd")
+const IN_CAR_PARK := [Traffic.TURNING_IN, Traffic.IN_SPACE, Traffic.BACKING_OUT]
+# How often there's news of the road in these tests, and how long after the car park something drawn a moment late has
+# caught up with the road.
+const NEWS_EVERY := 6 * FRAME
+const CATCHES_UP := 0.5
+
+
+# The roomy car park with wood for sale by it. Gives test_car_park_cars' helpers, on this land.
+func car_park_open() -> RefCounted:
+	var lot := CAR_PARK_CARS.new()
+	lot.car_park_open()
+	land = lot.land
+	return lot
+
+
+# The drawn middle of a vehicle on the ground, and the way its nose points.
+func drawn(highway: Highway, id: int) -> Dictionary:
+	var look: Node3D = highway._vehicles[id].look
+	return {"at": Vector2(look.position.x, look.position.z), "facing": -look.rotation.y}
+
+
+# The host's place for the car at this time, between the frames it was at.
+func host_at(past: Array, time: float) -> Dictionary:
+	for i in range(past.size() - 1, -1, -1):
+		if past[i].time <= time:
+			if i + 1 >= past.size():
+				return past[i]
+			var share: float = (time - past[i].time) / (past[i + 1].time - past[i].time)
+			return {"time": time, "at": (past[i].at as Vector2).lerp(past[i + 1].at, share), "doing": past[i].doing}
+	return past[0]
+
+
+func test_a_car_park_car_is_drawn_where_the_host_has_it(t):
+	car_park_open()
+	var car := land.traffic.add(true, "car", ["wood"])
+	var highway := Highway.new()
+	var shown := {}
+	var past := []
+	var time := 0.0
+	var seen := {}
+	var worst_behind := 0.0
+	var worst_now := 0.0
+	var worst_between := 0.0
+	var most_step := 0.0
+	var most_turn := 0.0
+	var lost := 0
+	var last := {}
+	for frame in 60 * 150:
+		land.traffic.step(FRAME)
+		time += FRAME
+		if land.state.in_spaces != shown:
+			shown = land.state.in_spaces.duplicate(true)
+			highway.show_parked(land.state.in_spaces, land.state.builds)
+		if frame % roundi(NEWS_EVERY / FRAME) == 0:
+			highway.hear(land.traffic.packed())
+		highway.step(FRAME, 0.0)
+		if not land.traffic.vehicles.any(func(one: Dictionary) -> bool: return one.id == car.id):
+			break
+		past.append({"time": time, "at": Vector2(car.x, car.y), "doing": car.doing})
+		seen[car.doing] = true
+		if not highway._vehicles.has(car.id):
+			if not last.is_empty():
+				lost += 1
+			continue
+		var now := drawn(highway, car.id)
+		# What's drawn is the car park a moment late, and the road where the host has it now. Back on the road, it catches
+		# up from a moment late to now over a few frames, rather than jump, so for a moment it's anywhere between.
+		var then := host_at(past, time - SmoothWalk.BEHIND_SECONDS)
+		if then.doing in IN_CAR_PARK:
+			worst_behind = maxf(worst_behind, now.at.distance_to(then.at))
+		elif past.any(func(one: Dictionary) -> bool: return one.time > time - CATCHES_UP and one.doing in IN_CAR_PARK):
+			var nearest := 99.0
+			for one: Dictionary in past.slice(-int((SmoothWalk.BEHIND_SECONDS + NEWS_EVERY) / FRAME) - 2):
+				nearest = minf(nearest, now.at.distance_to(one.at))
+			worst_between = maxf(worst_between, nearest)
+		else:
+			worst_now = maxf(worst_now, now.at.distance_to(Vector2(car.x, car.y)))
+		if not last.is_empty():
+			most_step = maxf(most_step, now.at.distance_to(last.at))
+			most_turn = maxf(most_turn, absf(angle_difference(last.facing, now.facing)))
+		last = now
+	highway.free()
+	print("  drawn %.2f tiles at most from the host's car %.2f s before in the car park, %.2f between, %.2f on the road; at most %.2f tiles and %.3f rad a frame" % [worst_behind, SmoothWalk.BEHIND_SECONDS, worst_between, worst_now, most_step, most_turn])
+	t.ok(seen.has(Traffic.TURNING_IN) and seen.has(Traffic.IN_SPACE) and seen.has(Traffic.BACKING_OUT), "it went in, parked and backed out: %s" % [seen.keys()])
+	t.ok(not land.traffic.vehicles.any(func(one: Dictionary) -> bool: return one.id == car.id), "and drove off")
+	t.eq(lost, 0, "it never vanished")
+	t.ok(worst_behind <= 0.6, "in the car park, %.2f tiles at most from where the host had it %.2f s before" % [worst_behind, SmoothWalk.BEHIND_SECONDS])
+	t.ok(worst_between <= 0.6, "going between them, %.2f tiles at most from where the host was since then" % worst_between)
+	t.ok(worst_now <= 0.6, "on the road, %.2f tiles at most from where the host has it" % worst_now)
+	t.ok(most_step <= 0.35, "never moves more than %.2f tiles in a frame" % most_step)
+	t.ok(most_turn <= 0.2, "nor turns more than %.3f rad" % most_turn)
+
+
+func test_a_late_snapshot_doesnt_undo_parking(t):
+	var lot := car_park_open()
+	var car := land.traffic.add(true, "car", ["wood"])
+	t.ok(lot.until(car, Traffic.TURNING_IN), "turning in")
+	lot.drive(0.5)
+	var old := land.traffic.packed()
+	t.eq([int(old.vehicles[0]), int(old.vehicles[6])], [car.id, Traffic.TURNING_IN], "news of it turning in")
+	t.ok(lot.until(car, Traffic.IN_SPACE), "parked")
+	var highway := Highway.new()
+	highway.hear(old)
+	highway.show_parked(land.state.in_spaces, land.state.builds)
+	var parked := Plot.middle_of(land.state.builds[car.lot])
+	highway.hear(old)
+	for frame in 30:
+		highway.step(FRAME, 0.0)
+	t.eq(highway._vehicles[car.id].doing, Traffic.IN_SPACE, "still parked")
+	t.ok(drawn(highway, car.id).at.distance_to(parked) < 0.01, "where it's parked: %s, the space's middle %s" % [drawn(highway, car.id).at, parked])
+	t.eq(highway.bays_in_use(), {car.lot: true}, "in its space")
+	highway.free()
+
+
+func test_a_dropped_snapshot_doesnt_lose_a_car(t):
+	var lot := car_park_open()
+	var car: Dictionary = lot.parked_in_space()
+	var highway := Highway.new()
+	highway.show_parked(land.state.in_spaces, land.state.builds)
+	var look: Node3D = highway._vehicles[car.id].look
+	lot.back_now(car)
+	t.ok(lot.until(car, Traffic.BACKING_OUT, 1.0), "backing out")
+	highway.show_parked(land.state.in_spaces, land.state.builds)
+	highway.hear({"vehicles": PackedFloat32Array(), "people": PackedFloat32Array()})
+	for frame in 60:
+		highway.step(FRAME, 0.0)
+	t.ok(highway._vehicles.has(car.id) and is_instance_valid(look) and not look.is_queued_for_deletion(), "a second without news, it's still there")
+	for frame in 150:
+		highway.step(FRAME, 0.0)
+	t.ok(not highway._vehicles.has(car.id), "but not three seconds after")
+	highway.free()
+
+
+func test_parked_cars_arent_in_the_traffic_message(t):
+	var lot := car_park_open()
+	var car: Dictionary = lot.parked_in_space()
+	t.eq(car.doing, Traffic.IN_SPACE, "parked")
+	land.traffic.add(false, "semi")
+	var moving := land.traffic.vehicles.filter(func(one: Dictionary) -> bool: return one.doing != Traffic.IN_SPACE).size()
+	t.ok(moving >= 1, "and something on the road")
+	var news: PackedFloat32Array = land.traffic.packed().vehicles
+	t.eq(news.size(), Traffic.VEHICLE_FIELDS * moving, "ten numbers for each car not in a space")
+	t.eq(Traffic.VEHICLE_FIELDS, 10, "")
+	for from in range(0, news.size(), Traffic.VEHICLE_FIELDS):
+		t.ok(int(news[from]) != car.id, "not the parked one")
+
+
+func test_a_reversing_car_is_sent_backwards(t):
+	var lot := car_park_open()
+	var car: Dictionary = lot.parked_in_space()
+	lot.back_now(car)
+	t.ok(lot.until(car, Traffic.BACKING_OUT, 1.0), "backing out")
+	lot.drive(0.5)
+	t.ok(car.at < car.along[car.backs] and car.speed > 0.0, "reversing, at %.2f before %.2f" % [car.at, car.along[car.backs]])
+	var news: PackedFloat32Array = land.traffic.packed().vehicles
+	var fields := news.slice(0, Traffic.VEHICLE_FIELDS)
+	t.eq(int(fields[0]), car.id, "")
+	t.ok(fields[4] < 0.0 and is_equal_approx(fields[4], -car.speed), "sent as backwards: %.2f" % fields[4])
+	t.ok(absf(angle_difference(fields[9], car.facing)) < 0.001, "with the way its nose points")
+	var highway := Highway.new()
+	highway.hear(land.traffic.packed())
+	t.ok(highway._vehicles[car.id].speed < 0.0, "heard as backwards")
+	highway.free()
+	while car.doing == Traffic.BACKING_OUT and car.at <= car.along[car.backs] + 0.5:
+		land.traffic.step(0.05)
+	if car.doing == Traffic.BACKING_OUT and car.speed > 0.0:
+		t.ok(land.traffic.packed().vehicles[4] > 0.0, "forwards again after it changes")
+
+
+# The way a parked car's drawn facing matches where its way in ends, so it never flips as it stops.
+func test_a_parked_car_faces_the_way_it_drove_in(t):
+	var layouts := CAR_PARK_ROUTE.new()
+	for name in ["roomy", "sideways"]:
+		layouts.call(name)
+		var lanes: LaneMap = layouts.map()
+		var wrong := []
+		var count := 0
+		for id: int in layouts.land.state.builds:
+			var build: Dictionary = layouts.land.state.builds[id]
+			if build.what != Parking.SPACE or not CarParkRoute.is_routable(lanes, Vector2i(build.cell)):
+				continue
+			count += 1
+			var way_in := CarParkRoute.way_in(lanes, Vector2i(build.cell))
+			var facing := Vector2(-Plot.side_way("front", build.turn)).angle()
+			var ends: Vector2 = way_in.points[-1]
+			if absf(angle_difference(way_in.facings[-1], facing)) > 0.01 or ends.distance_to(Plot.middle_of(build)) > 0.01:
+				wrong.append(build.cell)
+		t.ok(count > 10, "%s: %d spaces" % [name, count])
+		t.eq(wrong, [], "%s: every way in ends where and as it's drawn parked" % name)
+
+
+func test_the_day_end_takes_parked_cars_away(t):
+	var lot := car_park_open()
+	var car: Dictionary = lot.parked_in_space()
+	var highway := Highway.new()
+	highway.show_parked(land.state.in_spaces, land.state.builds)
+	t.eq(highway._vehicles[car.id].doing, Traffic.IN_SPACE, "drawn parked")
+	land.end_day()
+	highway.show_parked(land.state.in_spaces, land.state.builds)
+	highway.hear(land.traffic.packed())
+	for frame in 60 * 4:
+		highway.step(FRAME, 0.0)
+	t.eq(highway._vehicles.size(), 0, "gone by morning")
+	highway.free()

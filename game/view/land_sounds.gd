@@ -343,11 +343,12 @@ func _hear_road() -> void:
 		var away: Vector2 = one.at - _sounds.ears
 		var far := away.length()
 		var loud := 1.0 / (1.0 + pow(far / ROAD_HALF_AT, 2.0)) * (1.0 - smoothstep(ROAD_GONE_AT * 0.6, ROAD_GONE_AT, far))
-		var pace: float = one.speed / Traffic.CRUISE
+		# Backing out is sent as going backwards: it's how fast that counts here.
+		var pace: float = absf(one.speed) / Traffic.CRUISE
 		var bend: float = 1.0 - BENDS * pace * one.way * away.x / maxf(far, 1.0)
 		var is_big: bool = one.kind in BIG
-		# Big ones sit there ticking over. Everyone else turns theirs off.
-		if is_big or one.doing != Traffic.PARKED:
+		# Big ones sit there ticking over. Everyone else turns theirs off, by the road or in a car space.
+		if is_big or not one.doing in [Traffic.PARKED, Traffic.IN_SPACE]:
 			var pull := 0.45 + 0.55 * pace if one.doing != Traffic.LEAVING else 1.0
 			_sounds.keep("engine %d" % one.id, "engine_truck" if is_big else "engine_ute", loud * pull * (0.85 if is_big else 0.7), (0.62 + 0.45 * pace) * one.own * bend, one.at)
 		# It's switched off once it's there.
@@ -359,7 +360,7 @@ func _hear_road() -> void:
 
 # Nobody stops for someone on the road, but they let them know.
 func _toot(one: Dictionary) -> void:
-	if one.speed < Rescue.HURTS_FROM or one.kind == "ambulance" or _now - _tooted.get(one.id, -TOOTS_AGAIN) < TOOTS_AGAIN:
+	if absf(one.speed) < Rescue.HURTS_FROM or one.kind == "ambulance" or _now - _tooted.get(one.id, -TOOTS_AGAIN) < TOOTS_AGAIN:
 		return
 	for at: Vector2 in _folks.places().values():
 		var ahead: float = (at.x - one.at.x) * one.way
@@ -374,11 +375,11 @@ func _hear_doors(one: Dictionary) -> void:
 	_doing[one.id] = one.doing
 	if was == one.doing:
 		return
-	if one.doing == Traffic.PARKED:
+	if one.doing in [Traffic.PARKED, Traffic.IN_SPACE]:
 		if one.kind in BIG:
 			_sounds.play_at("air_brake", one.at)
 		_sounds.play_at("car_door", one.at, 0.8)
-	elif one.doing == Traffic.LEAVING:
+	elif one.doing in [Traffic.LEAVING, Traffic.BACKING_OUT]:
 		_sounds.play_at("car_door", one.at)
 
 

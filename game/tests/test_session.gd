@@ -101,6 +101,37 @@ func test_someone_joins_midway_and_sees_the_same(t):
 	t.ok(_seen[jo].traffic > 3, "and the same traffic")
 
 
+# A car parked in a car space before someone joins is in the land they're sent, and they draw it there, parked, even after
+# their screen's emptied for them and the road's news, which never has parked cars, comes in.
+func test_a_joiner_sees_the_parked_car(t):
+	var sam := hosting()
+	var space: int = sam.state.next_id
+	sam.world.change({"do": "build", "id": space, "build": {"what": Parking.SPACE, "cell": Vector2i(30, 16), "turn": 0, "left": 0}})
+	var car: Dictionary = sam.world.traffic.add(true, "car", ["wood"])
+	car.merge({"wants": [], "doing": Traffic.IN_SPACE, "lot": space, "bay": space, "x": 31.0, "y": 18.0, "speed": 0.0, "facing": PI / 2.0, "passes": true}, true)
+	sam.world.change({"do": "in_space", "space": space, "car": {"id": car.id, "kind": car.kind}})
+	run(0.5)
+	var jo := pc("Jo")
+	var heard := []
+	jo.traffic_moved.connect(func(traffic): heard.append(traffic))
+	let_in(jo, "Jo")
+	run(0.5)
+	t.eq(jo.state.get("in_spaces", {}).get(space), {"id": car.id, "kind": car.kind}, "in the land Jo was sent")
+	t.ok(not heard.is_empty(), "and Jo hears the road")
+	var highway := Highway.new()
+	# As Main does on joining: emptied, then the parked cars drawn, then the road's news.
+	highway.clear()
+	highway.show_parked(jo.state.in_spaces, jo.state.builds)
+	highway.hear(heard.back())
+	highway.step(0.05, 0.0)
+	t.ok(highway._vehicles.has(car.id), "Jo draws it")
+	if highway._vehicles.has(car.id):
+		var one: Dictionary = highway._vehicles[car.id]
+		t.eq([one.doing, one.bay], [Traffic.IN_SPACE, space], "parked in its space")
+		t.ok(Vector2(one.look.position.x, one.look.position.z).distance_to(Plot.middle_of(jo.state.builds[space])) < 0.01, "in the middle of it")
+	highway.free()
+
+
 func test_a_friend_can_do_everything_the_host_can(t):
 	var sam := hosting()
 	var jo := joining("Jo")

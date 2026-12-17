@@ -393,8 +393,9 @@ func test_news_says_which_bay(t):
 	var car := land.traffic.add(true, "car", ["wood"])
 	until_parked(car)
 	var news: PackedFloat32Array = land.traffic.packed().vehicles
-	t.eq(news.size() % 9, 0, "nine numbers each")
+	t.eq(news.size() % 10, 0, "ten numbers each")
 	t.eq(int(news[8]), bay, "the ninth is the bay")
+	t.eq(news[9], 0.0, "and the tenth, which way a car in a car park faces, is 0 by the road")
 
 
 func test_placing_a_bay_shows_its_nose_and_way_in(t):
