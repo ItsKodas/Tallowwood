@@ -867,6 +867,9 @@ func _send_in(vehicle: Dictionary) -> void:
 		"from": 0, "wait": 0.6, "carries": "", "rests": vehicle.get("is_resting", false), "seat": {}, "sat": 0.0, "rung": vehicle.get("rung", false),
 		"speed": Moving.speed_of(vehicle.id) if lively else WALK,
 	}
+	# After a long drive, a stretch before anything else.
+	if lively and Moving.stretches(vehicle.id, vehicle.kind):
+		shopper.wait += Moving.STRETCH_SECONDS
 	# Someone we rang who came only to sit stays in the car if there's no seat they can get to now.
 	if shopper.rung and vehicle.wants.is_empty() and not vehicle.has("applying") and not _find_seat(shopper):
 		_home().today.stopped -= 1

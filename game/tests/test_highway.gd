@@ -110,3 +110,88 @@ func test_hubs_differ(t):
 		hubs[look._turning[0].mesh] = true
 		look.free()
 	t.ok(hubs.size() >= VehicleLook.HUBS.size(), "every kind of hub turns up: %d" % hubs.size())
+
+
+# A crate of wood and a sign for it, with a semi on its way in for some. Gives the semi.
+func _semi_for_wood() -> Dictionary:
+	start()
+	clear_land()
+	land.traffic._until_next = [1e9, 1e9]
+	var crate := build(SAM, "crate", Vector2i(24, 3))
+	land.set_build(crate, {"slots": [{"item": "wood", "count": 20}, null, null, null]})
+	var sign := build(SAM, "sign", Vector2i(20, 1))
+	land.request(SAM, "paint", {"id": sign, "sells": ["wood"]})
+	return land.traffic.add(true, "semi", ["wood"])
+
+
+# Truckers stretch as they get out, and everyone watching sees it.
+func test_stretch_is_the_same_on_every_pc(t):
+	var semi := _semi_for_wood()
+	var was := Session.state
+	Session.state = land.state
+	var mine := Highway.new()
+	var yours := Highway.new()
+	var out_for := -1.0
+	var seen := [false, false]
+	for frame in 60 * 90:
+		land.traffic.step(FRAME)
+		if frame % 6 == 0:
+			mine.hear(land.traffic.packed())
+			yours.hear(land.traffic.packed())
+		mine.step(FRAME, 0.0)
+		yours.step(FRAME, 0.0)
+		if not land.traffic.shoppers.is_empty():
+			out_for = maxf(out_for, 0.0) + FRAME
+		if out_for > 1.0 or not mine._shoppers.has(semi.id):
+			if out_for > 1.0:
+				break
+			continue
+		for i in 2:
+			seen[i] = seen[i] or [mine, yours][i]._shoppers[semi.id].person.manner.idle == Moving.stretch_pose(semi.id)
+	Session.state = was
+	mine.free()
+	yours.free()
+	t.eq(seen, [true, true], "both saw the stretch")
+
+
+# A friend who joins as the trucker walks off doesn't see them stretch where they are.
+func test_a_joiner_sees_no_late_stretch(t):
+	var semi := _semi_for_wood()
+	var was := Session.state
+	Session.state = land.state
+	for i in 60 * 90:
+		land.traffic.step(FRAME)
+		var shopper := land.traffic.shopper(semi.id)
+		if not shopper.is_empty() and shopper.at.distance_to(Traffic._door_of(semi)) > 1.0:
+			break
+	var joiner := Highway.new()
+	var stretched := false
+	for frame in 60 * 4:
+		land.traffic.step(FRAME)
+		if frame % 6 == 0:
+			joiner.hear(land.traffic.packed())
+		joiner.step(FRAME, 0.0)
+		if joiner._shoppers.has(semi.id):
+			var manner: Manner = joiner._shoppers[semi.id].person.manner
+			stretched = stretched or manner.idle in ["stretch", "stretch_back"] or manner._next in ["stretch", "stretch_back"]
+	Session.state = was
+	joiner.free()
+	t.ok(not stretched, "no stretch halfway along")
+
+
+# Staff come to work, not off a long drive.
+func test_staff_never_stretch(t):
+	start()
+	var id := 1
+	while not Moving.stretches(id, "car"):
+		id += 1
+	var was := Session.state
+	Session.state = land.state
+	land.state.staff = {"Kim": {"look": id, "job": "counter"}}
+	var highway := Highway.new()
+	var door := Traffic._door_of({"spot": 20.0, "kind": "car"})
+	highway.hear({"vehicles": PackedFloat32Array([id, 0, 20.0, Plot.LAYBY, 0.0, -1, Traffic.PARKED, 20.0, 0.0]), "people": PackedFloat32Array([id, door.x, door.y, 0.0, -1, -1.0])})
+	var manner: Manner = highway._shoppers[id].person.manner
+	t.eq(manner._next, "", "no stretch")
+	Session.state = was
+	highway.free()

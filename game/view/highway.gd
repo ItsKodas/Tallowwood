@@ -54,6 +54,7 @@ func hear(traffic: Dictionary) -> void:
 		here[id] = true
 		if not _shoppers.has(id):
 			_shoppers[id] = {"person": _stranger(id), "walk": SmoothWalk.new(), "carries": -1}
+			_stretch_after_the_drive(id, Vector2(fields[1], fields[2]))
 		var one: Dictionary = _shoppers[id]
 		one.walk.hear(_time, Vector2(fields[1], fields[2]), fields[3])
 		if one.carries != int(fields[4]):
@@ -237,6 +238,19 @@ func _make(id: int, kind: String, _way: float) -> VehicleLook:
 	out.scale = Vector3.ONE * SCALE
 	add_child(out)
 	return out
+
+
+# Someone just out of their car after a long drive stretches, as the host holds them there for it. Only when they're seen at the
+# door: anyone first seen further along, by a friend who's just joined, is past it.
+func _stretch_after_the_drive(id: int, at: Vector2) -> void:
+	var vehicle: Dictionary = _vehicles.get(id, {})
+	if vehicle.is_empty() or vehicle.doing != Traffic.PARKED or not Moving.stretches(id, vehicle.kind):
+		return
+	if at.distance_to(Traffic._door_of(vehicle)) > 0.3:
+		return
+	if Session.state.get("staff", {}).values().any(func(one): return one.get("look", 0) == id):
+		return
+	_shoppers[id].person.manner.then(Moving.stretch_pose(id))
 
 
 func _stranger(id: int) -> Person:

@@ -12,6 +12,10 @@ const DRIFT_SECONDS := 4.0
 # How many stop for a look on the way back, and for how long.
 const PAUSE_CHANCE := 0.3
 const PAUSES := Vector2(1.0, 3.0)
+# How likely someone is to stretch as they get out, by what they came in. Nobody at work stretches.
+const STRETCHES := {"semi": 1.0, "caravan": 0.6, "car": 0.15, "ute": 0.15}
+# Idles' stretch, and getting into it.
+const STRETCH_SECONDS := 3.2
 
 
 static func _luck(id: int, salt: String) -> RandomNumberGenerator:
@@ -30,6 +34,17 @@ static func drift(id: int, time: float) -> float:
 	var one := sin(time * TAU / (DRIFT_SECONDS * 2.0) + luck.randf() * TAU)
 	var two := sin(time * TAU / (DRIFT_SECONDS * 3.3) + luck.randf() * TAU)
 	return 1.0 + DRIFT * (0.6 * one + 0.4 * two)
+
+
+static func stretches(id: int, kind: String) -> bool:
+	return _luck(id, "stretch").randf() < STRETCHES.get(kind, 0.0)
+
+
+# Arms up, or hands to the small of the back.
+static func stretch_pose(id: int) -> String:
+	var luck := _luck(id, "stretch")
+	luck.randf()
+	return "stretch" if luck.randf() < 0.5 else "stretch_back"
 
 
 # How long they stand and look about on the way back, or 0.

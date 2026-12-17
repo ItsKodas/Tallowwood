@@ -147,3 +147,43 @@ func test_no_pausing_when_room_is_short(t):
 		hungry.merge({"doing": Traffic.PARKED, "hungry_for": 1, "wants": [], "hungry": []}, true)
 	land.traffic._head_back(shopper)
 	t.eq(shopper.wait, 0.0, "nor while the hungry are nearly out of room")
+
+
+func test_truckers_always_stretch(t):
+	var cars := 0
+	for id in range(1, 101):
+		t.ok(Moving.stretches(id, "semi"), "trucker %d" % id)
+		cars += 1 if Moving.stretches(id, "car") else 0
+		t.ok(not Moving.stretches(id, "truck") and not Moving.stretches(id, "ambulance"), "at work")
+	t.ok(cars >= 5 and cars <= 30, "%d of 100 from cars" % cars)
+
+
+func test_the_stretch_holds_them_at_the_door(t):
+	open_up(["wood"], {"wood": 10})
+	land.traffic.add(true, "semi", ["wood"])
+	for i in 4000:
+		if not land.traffic.shoppers.is_empty():
+			break
+		land.traffic.step(FRAME)
+	var shopper: Dictionary = land.traffic.shoppers[0]
+	# Less the moment of the step they got out in.
+	t.ok(absf(shopper.wait - (0.6 + Moving.STRETCH_SECONDS)) <= FRAME + 0.001, "held for the stretch: %s" % shopper.wait)
+	var door: Vector2 = shopper.at
+	for i in int((0.6 + Moving.STRETCH_SECONDS - 0.05) / FRAME):
+		land.traffic.step(FRAME)
+	t.eq(shopper.at, door, "still at the door")
+	for i in 60:
+		land.traffic.step(FRAME)
+	t.ok(shopper.at != door, "and then off")
+
+
+func test_staff_are_never_held_to_stretch(t):
+	open_up(["wood"], {"wood": 10})
+	var id := 1
+	while not Moving.stretches(id, "car"):
+		id += 1
+	var car := land.traffic.add(true, "car")
+	car.merge({"id": id, "staff": "Kim", "rests": false, "wants": [], "spot": 20.0}, true)
+	land.traffic._send_in(car)
+	t.eq(land.staff.walkers.size(), 1, "")
+	t.eq(land.staff.walkers[0].wait, 0.6, "only the usual moment at the door")
