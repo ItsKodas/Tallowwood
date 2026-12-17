@@ -19,6 +19,9 @@ version, and the title screen says which one you've got.
   what it needs for, till you walk, click, use something, pick from the hotbar or open anything: then it stops, and
   carries on next time you're in build mode. A drag only takes down your own things; click a friend's to take it down. Move, Roof and
   things for a table work from where you stand, inside the ring round your character. Plan never adds a job.
+- There's no hammer to pick any more: everyone builds with one, and it shows in their hand while they're at it. The box
+  beside the hotbar is now your Off hand, empty for now. Outside build mode a click only uses what's in your hand, opens
+  things and works doors, and X only stops. The M map just shows the land: building from it is in build mode now.
 - The game remembers its window. It starts full screen if you left it full screen (F11), and otherwise at the size you left
   it, or maximised.
 - Rainwater tanks fill from the roofs beside them. Any roof within 2 tiles of a tank runs into it, and a bigger roof

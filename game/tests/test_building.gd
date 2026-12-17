@@ -318,7 +318,7 @@ func test_the_guide_gets_to_a_door(t):
 	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
 	t.ok("make planks" in says.call(), says.call())
 	give(SAM, {"planks": 9})
-	t.ok("Hold the mouse on a plan" in says.call(), says.call())
+	t.ok("click a plan to build it" in says.call(), says.call())
 	raise("timber_floor", here)
 	raise("timber_wall", wall)
 	t.ok(says.call().begins_with("Draw a door"), says.call())

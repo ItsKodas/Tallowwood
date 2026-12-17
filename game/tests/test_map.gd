@@ -155,12 +155,10 @@ func test_map_closes_when_i_am_needed(t):
 		main.toggle_map()
 		await tree.process_frame
 		t.ok(main.map.visible, "open before %s" % need)
-		t.ok(main.hands.is_on_map, "building from it before %s" % need)
 		needs[need].call()
 		for frame in 2:
 			await tree.process_frame
 		t.ok(not main.map.visible, "closed by %s" % need)
-		t.ok(not main.hands.is_on_map, "building in the world again after %s" % need)
 		undo[need].call()
 		await tree.process_frame
 	# Turning glides round, partway between for a while, and a second press while it's going turns on again after.
@@ -217,51 +215,65 @@ func test_finding_a_plan_on_the_map(t):
 
 
 # From the map, whatever's placed is only ever a plan: in reach or not, and with what it takes or without.
-func test_from_the_map_it_is_always_a_plan(t):
+func test_the_map_never_asks_anything(t):
+	var tree: SceneTree = Engine.get_main_loop()
 	var land := Homestead.start(7)
 	land.arrive("Sam", Looks.clean({"name": "Sam"}))
-	for cell in land.state.wild.keys():
-		land.change({"do": "wild", "cell": cell, "what": ""})
-	var bar: Array = land.state.people.Sam.bar.duplicate(true)
-	Bag.put(bar, "wood", 40)
-	land.set_person("Sam", {"bar": bar})
 	land.take_changes()
 	var was := [Session.state, Session.me, Session.world]
 	Session.state = land.state
 	Session.me = "Sam"
 	Session.world = land
+	land.change({"do": "plans", "what": "timber_floor", "by": "Sam", "list": [Edges.of_cell(Vector2i(Plot.START) + Vector2i(3, 0))]})
+	land.take_changes()
+	var main: Main = load("res://view/main.tscn").instantiate()
+	main.reads_command_line = false
+	main.uses_router = false
+	main.uses_discord = false
+	main.moves_mouse = false
+	main.settings_path = "user://test_view.cfg"
+	await tree.process_frame
+	tree.root.add_child(main)
+	main.around.arrives = false
+	main._on_joined(Plot.START, 0.0)
+	await tree.process_frame
 	var asked := []
 	var hear := func(action, _why): asked.append(action)
 	Session.answered.connect(hear)
-	var folks := Folks.new()
-	land.stand("Sam", folks.spot)
-	var parts := [PixelScreen.new(), WildLand.new(), Houses.new()]
-	var hands := Hands.new(folks, parts[0], parts[1], parts[2])
-	var under := [folks.spot + Vector2(2.5, 0.5)]
-	hands.ground_under = func(_pointer: Vector2) -> Vector2: return under[0]
-	hands.pick_hammer()
-	hands.start_placing("crate")
-	hands.step(0.1, Vector2.ZERO, true)
-	t.ok(hands.why_not() == "" and not hands.would_plan(), "in the world, in reach and with the wood, it'd be built")
-	hands.is_on_map = true
-	for spot in [under[0], Vector2(40.5, 30.5)]:
-		under[0] = spot
-		hands.start_placing("crate")
-		hands.step(0.1, Vector2.ZERO, true)
-		t.ok(hands.would_plan(), "a plan at %s" % spot)
-		t.eq(hands.why_not(), "", "nothing against it at %s" % spot)
-		hands.press(true)
-		hands.step(0.1, Vector2.ZERO, true)
-		hands.press(false)
-	t.eq(asked, ["want", "want"], "only ever asked for plans")
-	var built: Array = land.state.builds.values().filter(func(one: Dictionary) -> bool: return not one.get("is_gift", false))
-	t.eq([land.state.wanted.size(), built.size()], [2, 0], "two plans and nothing built")
-	t.eq(Homestead.has_of(land.state, "Sam", folks.spot, "wood"), 40, "nothing spent")
+	main.toggle_map()
+	await tree.process_frame
+	t.ok(main.map.visible, "open")
+	t.ok("B for build mode" in MapView.KEY, "and says where building is")
+	# On the plan and on bare ground: nothing's asked, nothing's picked up, and nothing's cleared.
+	for spot in [Vector2(Plot.START) + Vector2(3.5, 0.5), Vector2(Plot.START) + Vector2(-1.5, 1.5)]:
+		main._pointer = _screen_spot(main.map, spot)
+		t.ok(main.map.on_ground(main._pointer).distance_to(spot) < 0.5, "pointing at %s" % spot)
+		for button in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			for is_down in [true, false]:
+				var event := InputEventMouseButton.new()
+				event.button_index = button
+				event.pressed = is_down
+				event.position = main._pointer
+				main.map._gui_input(event)
+				main._unhandled_input(event)
+				await tree.process_frame
+	t.eq(asked, [], "nothing asked")
+	t.eq(main.hands.mode, "", "nothing picked")
+	t.eq(land.state.plans.size(), 1, "the plan's still there")
 	Session.answered.disconnect(hear)
-	hands.free()
-	folks.free()
-	for part in parts:
-		part.free()
+	main.free()
+	DirAccess.remove_absolute("user://test_view.cfg")
 	Session.state = was[0]
 	Session.me = was[1]
 	Session.world = was[2]
+
+
+# Where on the screen the map shows this spot, near enough.
+func _screen_spot(map: MapView, spot: Vector2) -> Vector2:
+	var best := Vector2.ZERO
+	var size := map.get_viewport().get_visible_rect().size
+	for x in range(0, int(size.x), 3):
+		for y in range(0, int(size.y), 3):
+			if map.on_ground(Vector2(x, y)).distance_to(spot) < map.on_ground(best).distance_to(spot):
+				best = Vector2(x, y)
+	return best
