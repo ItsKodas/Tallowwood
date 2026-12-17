@@ -3,7 +3,7 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
-## 0.4.2 (not out yet)
+## 0.4.2 (17 December 2026)
 
 - Build mode: with nothing picked, drag a box to pick out plans and things. In Build, letting go adds its plans to your
   jobs. Del clears your plans in it; in Plan it marks the rest to come down, and in Build your character clears friends'
