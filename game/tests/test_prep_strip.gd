@@ -1,0 +1,165 @@
+extends RefCounted
+
+# The prep strip: pick a dish, make it on the board, and the host puts it in the fridge. Runs as the host, so what I ask is
+# answered straight away, without the rest of the screen.
+
+const KitchenLand := preload("res://tests/kitchen_land.gd")
+const SAM := "Sam"
+
+var kitchen: KitchenLand
+var strip: PrepStrip
+var heard: Array = []
+var _was := []
+
+
+func _start(tree: SceneTree, plenty := true) -> void:
+	kitchen = KitchenLand.new()
+	kitchen.kitchen()
+	if not plenty:
+		var bar: Array = kitchen.land.state.people[SAM].bar.duplicate(true)
+		for item in ["lettuces", "tomatoes", "radishes"]:
+			Bag.take(bar, item, 3)
+		kitchen.land.set_person(SAM, {"bar": bar})
+	kitchen.land.take_changes()
+	_was = [Session.state, Session.me, Session.world, Session.folder]
+	Session.folder = "user://prep_tests/"
+	Session.state = kitchen.land.state
+	Session.me = SAM
+	Session.world = kitchen.land
+	heard = []
+	strip = PrepStrip.new(kitchen.table, func(sound: String, _loud := 1.0): heard.append(sound))
+	tree.root.add_child(strip)
+	await tree.process_frame
+
+
+func _end(tree: SceneTree) -> void:
+	if is_instance_valid(strip):
+		strip.queue_free()
+	await tree.process_frame
+	Session.state = _was[0]
+	Session.me = _was[1]
+	Session.world = _was[2]
+	Session.folder = _was[3]
+
+
+# Time passes on the host, and the strip hears what changed.
+func _pass(seconds: float) -> void:
+	kitchen.drive(seconds)
+	kitchen.land.take_changes()
+	strip.refresh()
+
+
+func _salads() -> int:
+	return Bag.count(kitchen.land.state.builds[kitchen.fridge].slots, "garden_salad")
+
+
+# A whole garden salad by hand: four chops, a toss and a drag along the row.
+func _make_a_salad(board: PrepBoard) -> void:
+	for i in PrepSteps.CUTS:
+		board.feed_press(Vector2(0.5, 0.4))
+		board.feed_release()
+	board.feed_press(Vector2(0.5, 0.4))
+	for i in 20:
+		board._process(0.05)
+	board.feed_release()
+	board.feed_press(Vector2(0.0, PrepSteps.ROW_Y))
+	board.feed_drag(Vector2(1.0, PrepSteps.ROW_Y))
+	board.feed_release()
+
+
+func test_picking_a_dish_starts_the_board(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree)
+	strip.pick("garden_salad")
+	t.ok(strip.steps != null and strip.steps.dish == "garden_salad", "")
+	t.ok(Session.state.prepping.get(SAM, {}).get("by_hand", false), "the host knows")
+	await _end(tree)
+
+
+func test_a_whole_lot_by_hand(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree)
+	strip.pick("garden_salad")
+	_pass(0.5)
+	_make_a_salad(strip.board)
+	t.ok(strip.steps.is_done(), "packed")
+	t.ok("chop" in heard and "finished" in heard, "%s" % [heard])
+	_pass(3.0)
+	t.eq(_salads(), 5, "in the fridge")
+	t.ok(strip.steps != null and not strip.steps.is_done() and strip.steps.dish == "garden_salad", "straight into the next lot")
+	_make_a_salad(strip.board)
+	_pass(3.0)
+	t.eq(_salads(), 10, "two lots")
+	await _end(tree)
+
+
+func test_back_to_the_list_when_theres_not_enough(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree, false)
+	strip.pick("garden_salad")
+	_make_a_salad(strip.board)
+	_pass(3.0)
+	t.eq(_salads(), 5, "")
+	t.eq(strip.steps, null, "nothing more to make")
+	await _end(tree)
+
+
+func test_refresh_keeps_the_board(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree)
+	strip.pick("garden_salad")
+	_pass(0.2)
+	for i in 2:
+		strip.board.feed_press(Vector2(0.5, 0.4))
+		strip.board.feed_release()
+	for i in 50:
+		strip.refresh()
+	t.eq(strip.steps.cuts, 2, "")
+	await _end(tree)
+
+
+func test_a_refused_start_goes_back_to_the_list(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree)
+	kitchen.land.change({"do": "build", "id": kitchen.fridge, "build": null})
+	strip.pick("garden_salad")
+	t.eq(strip.steps, null, "")
+	t.eq(Session.state.prepping, {}, "")
+	await _end(tree)
+
+
+func test_stopped_by_the_host_goes_back_to_the_list(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree)
+	strip.pick("garden_salad")
+	_pass(61.0)
+	t.eq(strip.steps, null, "forgotten, so it ended")
+	await _end(tree)
+
+
+func test_stop_frees_the_table(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree)
+	strip.pick("garden_salad")
+	strip.stop()
+	t.eq(strip.steps, null, "")
+	t.eq(Session.state.prepping, {}, "")
+	await _end(tree)
+
+
+func test_closing_stops_the_lot(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree)
+	strip.pick("garden_salad")
+	strip.queue_free()
+	await tree.process_frame
+	t.eq(Session.state.prepping, {}, "")
+	await _end(tree)
+
+
+func test_what_i_cant_make_is_faint(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree)
+	t.ok(strip.can_make("garden_salad"), "")
+	t.ok(not strip.can_make("fruit_cup"), "no fruit")
+	await _end(tree)
