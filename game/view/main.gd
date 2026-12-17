@@ -18,6 +18,8 @@ const SMALLEST_WINDOW := Vector2i(740, 620)
 const DAWN_SECONDS := 1.6
 # How long the camera takes to glide a quarter turn round.
 const TURN_SECONDS := 0.4
+# How long the camera takes to tip down to the top-down view, or back.
+const TIP_SECONDS := 0.5
 const DARK := Color("17131f")
 # Clicking a tank without a can.
 const TANK_SAYS := "Rainwater tank: %d of %d. Fill a watering can here."
@@ -109,6 +111,8 @@ var _wanted_turn := 0
 var _is_turning := false
 # Presses while it's gliding, to go on with after: + left, - right.
 var _turns_waiting := 0
+# How far the camera has tipped towards top-down, before smoothing.
+var _tipped := 0.0
 # Off for tests, so they leave the real one alone.
 var moves_mouse := true
 var _pointer := Vector2.ZERO
@@ -234,6 +238,7 @@ func _process(delta: float) -> void:
 	_cursors.show_one(hands.cursor if is_in and _hands_free() and get_viewport().gui_get_hovered_control() in [null, map] else Cursors.ARROW)
 	if not is_in or _needs_me():
 		map.close()
+	_tip_camera(delta if is_in else INF)
 	if not is_in:
 		_to_bed = null
 		# However I left (the host may have gone), no radio plays or streams.
@@ -302,7 +307,7 @@ func _process(delta: float) -> void:
 	map.pointer = _pointer
 	_guide.show_state(state, hud.corner())
 	_hear_hands()
-	_guide.visible = panel == null and talk == null and arrival == null and _out < 0.5 and not map.visible
+	_guide.visible = panel == null and talk == null and arrival == null and _out < 0.5 and not map.visible and not build_mode.is_on
 	hud.visible = talk == null and arrival == null and _out < 0.5
 	hud.is_building = build_mode.is_on
 	if _wheel != null:
@@ -1622,6 +1627,15 @@ func turn_camera(by: int) -> void:
 		var next := signi(_turns_waiting)
 		_turns_waiting -= next
 		turn_camera(next)
+
+
+# Towards top-down while build mode wants it, and back the rest of the time, smoothly, like turning.
+func _tip_camera(seconds: float) -> void:
+	var wanted := 1.0 if build_mode.is_on and build_mode.top_down else 0.0
+	if _tipped == wanted:
+		return
+	_tipped = move_toward(_tipped, wanted, seconds / TIP_SECONDS)
+	screen.tip(smoothstep(0.0, 1.0, _tipped))
 
 
 func _look_at_middle() -> void:

@@ -10,6 +10,8 @@ version, and the title screen says which one you've got.
 - Build mode has a tray along the bottom in place of the build menu: Plan or Build (Tab), the categories, and Place, Take
   down (X), Move, Roof and Top-down (V). Each picture shows how many you have of what it takes. What you pick stays
   picked, so you can put down one after another. Plan puts plans down anywhere on your land for free, with a pencil.
+- In build mode, V glides the camera to look straight down, turned so the tiles are square to the screen, with two more
+  steps of zooming out. V again, or leaving build mode, glides it back. Build mode remembers which you used last.
 - The game remembers its window. It starts full screen if you left it full screen (F11), and otherwise at the size you left
   it, or maximised.
 - Rainwater tanks fill from the roofs beside them. Any roof within 2 tiles of a tank runs into it, and a bigger roof

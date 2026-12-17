@@ -171,6 +171,8 @@ func _run_test(path: String, script: GDScript, test_name: String) -> void:
 	var instance = script.new()
 	# What one test leaves behind must not reach the next.
 	Iso.turn = 0
+	Iso.slope = Iso.SLOPE
+	Iso.eighth = 0.0
 	root.mode = _window[3]
 	root.size = _window[0]
 	root.content_scale_size = _window[1]

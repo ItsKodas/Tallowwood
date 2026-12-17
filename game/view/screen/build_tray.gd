@@ -228,6 +228,9 @@ class Tile:
 	const LINES := 2
 	const SHORT := Color("ff8a75")
 
+	# Room beside the longest line, as drawn words can come out a little wider than measured.
+	const SLACK := 8.0
+
 	# How wide the widest name needs, worked out once.
 	static var _names_need := -1.0
 
@@ -253,22 +256,33 @@ class Tile:
 	func kind() -> Dictionary:
 		return Things.PIECES[what] if Things.PIECES.has(what) else Things.BUILDS[what]
 
-	# As wide as the picture, or as every name needs to fit on two lines, so no name is ever cut.
+	# As wide as the picture, or as every name needs on its two lines, so no name is ever cut.
 	static func inner_width(each: float) -> float:
 		if _names_need < 0.0:
 			for name in Things.PIECES.values().map(func(kind): return kind.name) + Things.BUILDS.values().map(func(kind): return kind.name):
-				_names_need = maxf(_names_need, _two_lines(name))
-		return ceilf(maxf(BuildShot.CELLS.x * each, _names_need))
+				_names_need = maxf(_names_need, _widest(lines_of(name)))
+		return ceilf(maxf(BuildShot.CELLS.x * each, _names_need + SLACK))
 
-	# The narrowest a name can be, broken at its best space.
-	static func _two_lines(name: String) -> float:
+	# A name on one line, or broken at the space that leaves its longer line shortest. They're drawn as they are, never
+	# wrapped again, so a name is never on three lines.
+	static func lines_of(name: String) -> Array:
 		var words := name.split(" ")
-		var best := Brush.words_size(name, -1.0, WORDS).x
+		var best := [name]
 		for at in range(1, words.size()):
-			var first := Brush.words_size(" ".join(words.slice(0, at)), -1.0, WORDS).x
-			var second := Brush.words_size(" ".join(words.slice(at)), -1.0, WORDS).x
-			best = minf(best, maxf(first, second))
+			var two := [" ".join(words.slice(0, at)), " ".join(words.slice(at))]
+			if _widest(two) < _widest(best):
+				best = two
 		return best
+
+	# One line when it fits across, as most do.
+	func _lines() -> Array:
+		var name: String = kind().name
+		if Brush.words_size(name, -1.0, WORDS).x + SLACK <= inner_width(_each()):
+			return [name]
+		return lines_of(name)
+
+	static func _widest(lines: Array) -> float:
+		return lines.reduce(func(most, line): return maxf(most, Brush.words_size(line, -1.0, WORDS).x), 0.0)
 
 	func _each() -> float:
 		var screen := Brush.screen_scale()
@@ -283,9 +297,8 @@ class Tile:
 		queue_redraw()
 
 	func words_fit() -> bool:
-		var width := inner_width(_each())
-		var used := Brush.words_size(kind().name, width, WORDS)
-		return used.x <= width and used.y <= Brush.words_size("Ag", -1.0, WORDS).y * LINES + 0.5
+		var lines := _lines()
+		return lines.size() <= LINES and _widest(lines) + SLACK <= inner_width(_each())
 
 	func count_text() -> String:
 		return _count
@@ -313,7 +326,13 @@ class Tile:
 		draw_texture_rect(_shot, Rect2(Brush.snapped_on(self, tile.position), tile.size), false, ChunkyButton.CANT if disabled else Color.WHITE)
 		var below := tile.end.y + PAD
 		var color := Chunky.FAINT if disabled else Brush.LIGHT
-		Brush.write(self, kind().name, Vector2(PAD, below + Brush.line_up(WORDS)), color, WORDS, size.x - PAD * 2.0, HORIZONTAL_ALIGNMENT_CENTER)
+		var line := Brush.words_size("Ag", -1.0, WORDS).y
+		var lines := _lines()
+		for i in lines.size():
+			_write_middle(lines[i], below + line * i, color)
 		if _count != "":
-			var line := Brush.words_size("Ag", -1.0, WORDS).y
-			Brush.write(self, _count, Vector2(PAD, below + line * LINES + Brush.line_up(WORDS)), SHORT if _is_short else color, WORDS, size.x - PAD * 2.0, HORIZONTAL_ALIGNMENT_CENTER)
+			_write_middle(_count, below + line * LINES, SHORT if _is_short else color)
+
+	func _write_middle(text: String, top: float, color: Color) -> void:
+		var x := roundf((size.x - Brush.words_size(text, -1.0, WORDS).x) / 2.0)
+		Brush.write(self, text, Vector2(x, top + Brush.line_up(WORDS)), color, WORDS)

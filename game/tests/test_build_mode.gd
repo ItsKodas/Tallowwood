@@ -11,6 +11,7 @@ func test_b_opens_and_closes(t):
 	t.eq(main.build_mode.eye, main.folks.spot, "looking at me to start with")
 	await frames()
 	t.ok(not main.hud.bar.is_visible_in_tree(), "no hotbar")
+	t.ok(not main._guide.visible, "no hint line")
 	press(KEY_B)
 	t.ok(not main.build_mode.is_on, "shut")
 	t.ok(main.folks.keys.are_free(), "keys back")

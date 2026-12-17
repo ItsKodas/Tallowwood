@@ -13,6 +13,8 @@ const FAR := 110.0
 # How many units of the map fit from top to bottom, closest first. A game starts at START.
 const ZOOMS := [7.0, 9.0, 11.5, 15.0, 20.0, 27.0]
 const START := 15.0
+# Looking straight down shows about half as much land top to bottom, so there are two more steps out, each this much more.
+const TOP_DOWN_STEP := 1.35
 
 var world := SubViewport.new()
 # Nothing is drawn while something else covers all of it.
@@ -41,6 +43,8 @@ var _finish := ColorRect.new()
 var _each_unit := 20.0
 var _zoom := ZOOMS.find(START)
 var _left_over := Vector2.ZERO
+# How far towards straight down, from 0 to 1.
+var _tip := 0.0
 
 
 func _init() -> void:
@@ -96,6 +100,30 @@ func glide(turns: float) -> void:
 	_walls_camera.basis = _camera.basis
 	# For what goes thin or is cut away in front of me. See thin.gdshaderinc.
 	RenderingServer.global_shader_parameter_set("to_camera", _camera.basis.z)
+
+
+# From 0, as we play, to 1, straight down and square to the tiles. Past halfway the tiles count as square.
+func tip(amount: float) -> void:
+	var was_square := is_square()
+	_tip = clampf(amount, 0.0, 1.0)
+	Iso.slope = lerpf(Iso.SLOPE, Iso.TOP_DOWN, _tip)
+	Iso.eighth = 0.5 * _tip
+	_zoom = mini(_zoom, zooms().size() - 1)
+	glide(Iso.camera_turns)
+	if is_inside_tree() and is_square() != was_square:
+		_fit()
+
+
+func is_square() -> bool:
+	return _tip > 0.5
+
+
+# The zoom steps there are now: two more out while looking down.
+func zooms() -> Array:
+	if not is_square():
+		return ZOOMS
+	var last: float = ZOOMS.back()
+	return ZOOMS + [last * TOP_DOWN_STEP, last * TOP_DOWN_STEP * TOP_DOWN_STEP]
 
 
 # Once a frame, with the spot to have in the middle.
@@ -183,13 +211,13 @@ func camera_facing() -> Basis:
 
 # One step closer or further, if there is one.
 func zoom(closer: int) -> void:
-	_zoom = clampi(_zoom - closer, 0, ZOOMS.size() - 1)
+	_zoom = clampi(_zoom - closer, 0, zooms().size() - 1)
 	_fit()
 
 
 # How many units fit from top to bottom now.
 func view_height() -> float:
-	return ZOOMS[_zoom]
+	return zooms()[_zoom]
 
 
 # How big something a unit high is in the window.
@@ -203,7 +231,7 @@ func _fit() -> void:
 	world.size = small.max(Vector2i.ONE * 16)
 	_walls.size = world.size
 	_walls_picture.size = world.size
-	_each_unit = Iso.pixels_per_unit(window.y / SHRINK, ZOOMS[_zoom])
+	_each_unit = Iso.pixels_per_unit(window.y / SHRINK, zooms()[_zoom], is_square())
 	_camera.size = world.size.y / _each_unit
 	_walls_camera.size = _camera.size
 	_finish.size = world.size
