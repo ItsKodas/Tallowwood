@@ -31,6 +31,12 @@ static func grow(state: Dictionary, places := {}) -> void:
 			state[field] = _moved_keys(state[field], by_half)
 	if state.get("no_parking") is Dictionary:
 		state.no_parking = _moved_keys(state.no_parking, by.x)
+	# A string of lights on a wall hooks onto it by its half-tile edge. One on a post goes by the post's id.
+	if state.get("strings") is Dictionary:
+		for string in state.strings.values():
+			for end in ["from", "to"]:
+				if string is Dictionary and typeof(string.get(end)) == TYPE_VECTOR2I:
+					string[end] += by_half
 	for field in ["builds", "wanted"]:
 		if state.get(field) is Dictionary:
 			for build in state[field].values():

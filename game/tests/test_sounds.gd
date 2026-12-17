@@ -72,3 +72,11 @@ func test_the_top_of_the_slider_is_only_a_bit_more(t):
 	sounds.muted = true
 	t.eq(sounds.bus_gain(), 0.0, "muted")
 	sounds.free()
+
+
+# Hanging a string of lights sounds from its middle, for everyone near.
+func test_hanging_is_heard(t):
+	var state := {"builds": {1: Plot.anywhere(Strings.POST, Vector2(20.5, 6.5), 0).merged({"left": 0}), 2: Plot.anywhere(Strings.POST, Vector2(24.5, 6.5), 0).merged({"left": 0})}, "walls": {}, "strings": {5: {"what": "string_lights", "from": 1, "to": 2, "by": "Sam"}}}
+	t.eq(LandSounds.hung_at(state, {"do": "hung", "by": "Sam", "id": 5}), Vector2(22.5, 6.5), "")
+	t.eq(LandSounds.hung_at(state, {"do": "hung", "by": "Sam", "id": 6}), null, "not one that's gone")
+	t.ok(Sounds.TAKES.has(LandSounds.HUNG), "a sound that's there")

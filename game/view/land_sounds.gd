@@ -20,6 +20,8 @@ const ON_PATHS := {"gravel_path": "step_gravel", "stone_path": "step_stone", "de
 # The sum of these is how much quieter other people's boots are, so a crowd isn't a stampede.
 const MY_BOOTS := 0.75
 const THEIR_BOOTS := 0.5
+# What hanging a string of lights sounds like.
+const HUNG := "moved"
 # How many vehicles can be heard at once, nearest first, and how far.
 const MOST_VEHICLES := 4
 const ROAD_HALF_AT := 10.0
@@ -95,6 +97,13 @@ static func hit(what: String, is_last: bool) -> String:
 	return "brush" if what in BRUSHES else "scythe" if what in MOWN else "chop"
 
 
+# A string of lights hung: where it's heard from, its middle. null if it's gone again.
+static func hung_at(state: Dictionary, news: Dictionary) -> Variant:
+	var string: Variant = state.get("strings", {}).get(news.get("id"))
+	if not string is Dictionary or not Strings.is_hook(state, string.from) or not Strings.is_hook(state, string.to):
+		return null
+	return Strings.middle(state, string)
+
 # Where water's heard for this news, and for how long: {at, seconds}, or {} if it's not about water.
 static func splash_of(state: Dictionary, news: Dictionary) -> Dictionary:
 	match news.do:
@@ -151,6 +160,10 @@ func hear(news: Dictionary) -> void:
 				_sounds.play_at(put(build.slots[0].item) if Things.is_pile(build.what) and build.slots[0] != null else "moved", _build_at(news.id))
 		"removed":
 			_sounds.play_at("pulled_down", Plot.middle_of(news))
+		"hung":
+			var at: Variant = hung_at(state, news)
+			if at != null:
+				_sounds.play_at(HUNG, at)
 		"piece":
 			if news.piece != null:
 				_sounds.play_at("piece_stone" if "stone" in news.piece.what else "piece_timber", Edges.middle(news.at))

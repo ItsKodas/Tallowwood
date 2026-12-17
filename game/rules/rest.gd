@@ -49,6 +49,15 @@ static func around(in_state: Dictionary, at: Vector2, hour: float) -> Array:
 		var build: Dictionary = in_state.builds[id]
 		if WORTH.has(build.what) and build.left <= 0 and Plot.far_from(at, Plot.area(build)) <= WITHIN and is_outdoors(in_state, build.cell):
 			found.get_or_add(build.what, []).append([Plot.far_from(at, Plot.area(build)), id])
+	# A string of lights counts from its middle, so one long string doesn't light up seats all over the place.
+	var strings: Dictionary = in_state.get("strings", {})
+	for id in strings:
+		var string: Dictionary = strings[id]
+		if not Strings.is_hook(in_state, string.from) or not Strings.is_hook(in_state, string.to):
+			continue
+		var middle := Strings.middle(in_state, string)
+		if at.distance_to(middle) <= WITHIN and is_outdoors(in_state, Vector2i(middle.floor())):
+			found.get_or_add("string_lights", []).append([at.distance_to(middle), id])
 	var cell := Vector2i(at.floor())
 	for x in range(cell.x - int(WITHIN), cell.x + int(WITHIN) + 1):
 		for y in range(cell.y - int(WITHIN), cell.y + int(WITHIN) + 1):
@@ -120,7 +129,7 @@ static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomN
 		var lines: Array = PRAISE.get(best.kind, [])
 		if lines.is_empty():
 			return ""
-		var by: String = in_state.builds[best.id].get("by", "") if best.id >= 0 and in_state.builds.has(best.id) else ""
+		var by := Homestead.by_of(in_state, best.id)
 		if by != "" and luck.randf() < 0.5 and PRAISE_BY.has(best.kind):
 			return PRAISE_BY[best.kind][luck.randi() % PRAISE_BY[best.kind].size()].replace("{by}", by)
 		return lines[luck.randi() % lines.size()]

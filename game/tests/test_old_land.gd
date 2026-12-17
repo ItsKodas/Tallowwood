@@ -72,6 +72,16 @@ func test_everything_moves_to_the_middle(t):
 	t.eq([places.Sam.position, places.Jo.position], [Vector2(44.5, 4.5), Vector2(23.0, -3.0)], "and everyone in it")
 
 
+# A string of lights hooked on a wall stays on that wall, and one between posts keeps its posts.
+func test_strings_move_with_their_walls(t):
+	var state := _old_state()
+	var window := Edges.between(Vector2i(5, 5), Vector2i(6, 5))
+	state.strings = {7: {"what": "string_lights", "from": 3, "to": window, "by": "Sam"}, 8: {"what": "string_lights", "from": 3, "to": 1, "by": "Sam"}}
+	OldLand.grow(state)
+	t.eq(state.strings[7].to, Edges.between(Vector2i(27, 5), Vector2i(28, 5)), "on the window where it is now")
+	t.eq([state.strings[7].from, state.strings[8].from, state.strings[8].to], [3, 3, 1], "posts are ids, so they don't move")
+
+
 func test_the_new_land_gets_fresh_bush(t):
 	var state := _old_state()
 	OldLand.grow(state)

@@ -320,15 +320,20 @@ static func _make(what: String, joins: int) -> Blocks:
 			for i in 6:
 				blocks.box(Vector3(0.48 + (i % 3) * 0.07, 0.25 + (i % 2) * 0.08, -0.4 + i * 0.04), Vector3(0.03, 0.5 + (i % 2) * 0.16, 0.03), Paint.STALK)
 			blocks.lump(Vector3(-0.3, 0.06, -0.2), Vector3(0.2, 0.02, 0.18), Color("6ea84e"), 7)
-		"string_lights":
-			for x in [-1.38, 1.38]:
-				blocks.box(Vector3(x, 1.0, 0.0), Vector3(0.1, 2.0, 0.1), Paint.TIMBER)
+		"light_post":
+			# As tall as a wall, with an iron band at the top that strings hook onto. See Strings.
+			blocks.box(Vector3(0.0, (Strings.POST_HIGH - 0.03) / 2.0, 0.0), Vector3(0.12, Strings.POST_HIGH - 0.03, 0.12), Paint.TIMBER)
+			blocks.box(Vector3(0.0, Strings.POST_HIGH - 0.015, 0.0), Vector3(0.14, 0.03, 0.14), Paint.TIMBER_SHADE)
+			blocks.box(Vector3(0.0, Strings.HOOK_HIGH, 0.0), Vector3(0.15, 0.03, 0.15), Paint.IRON)
+		# Only for the build menu's picture. Hung, they're drawn by StringsLook.
+		"string_lights", "christmas_lights":
 			for i in 11:
 				var x := -1.3 + i * 0.26
 				var sag := 1.9 - 0.22 * (1.0 - pow(x / 1.3, 2.0))
 				blocks.box(Vector3(x, sag + 0.03, 0.0), Vector3(0.27, 0.015, 0.015), Color("2b2622"))
 				if i % 2 == 1 or i == 0:
-					blocks.lump(Vector3(x, sag - 0.05, 0.0), Vector3.ONE * 0.08, Blocks.lamp(Paint.FLOWERS[i % 4].lerp(Paint.LAMP, 0.5)), 5)
+					var bulb := StringsLook.bulb_color(what, i)
+					blocks.lump(Vector3(x, sag - 0.05, 0.0), Vector3.ONE * 0.08, Blocks.lamp(bulb), 5)
 		"donation_box":
 			# A post with a box on top and a slot, and a hand-painted sign.
 			blocks.box(Vector3(0.0, 0.4, 0.0), Vector3(0.12, 0.8, 0.12), Paint.TIMBER)

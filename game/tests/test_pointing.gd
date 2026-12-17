@@ -121,7 +121,7 @@ func test_pointing_beside_something_picks_the_tile(t):
 
 
 # One crate behind another as the camera sees it: all of the front one's top picks the front one. Gravel, the goods on a
-# pile or pallet, a crate still going up, and a path under string lights can all be picked too.
+# pile or pallet, a crate still going up, and a path beside a wooden post can all be picked too.
 func test_pointing_at_what_is_drawn(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var started: Array = await _start(tree)
@@ -165,16 +165,16 @@ func test_pointing_at_what_is_drawn(t):
 		if _pick(main, spot) != ids[middle]:
 			wrong.append(name)
 	var lights := middle + Vector2i(-1, 0)
-	var ids := _put(land, {lights: "string_lights", middle: "stone_path"})
+	var ids := _put(land, {lights: "light_post", middle: "stone_path"})
 	await tree.process_frame
 	if _pick(main, Vector3(middle.x + 0.5, 0.0, middle.y + 0.5)) != ids[middle]:
-		wrong.append("path under string lights")
+		wrong.append("path beside a post")
 	t.eq(wrong, [], "whatever's drawn there")
 	await _end(tree, main, started[2])
 
 
-# A turned bench, a crate in front standing in the way of one behind, plans only where they're marked out, string lights
-# by their own tiles, a crate going up by its frame, and whatever's gone thin round someone hidden seen through.
+# A turned bench, a crate in front standing in the way of one behind, plans only where they're marked out, a thin post up
+# by its top, a crate going up by its frame, and whatever's gone thin round someone hidden seen through.
 func test_pointing_odd_cases(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var started: Array = await _start(tree)
@@ -220,10 +220,10 @@ func test_pointing_odd_cases(t):
 	main.hands._pointer = main.screen.on_screen(_top_of(main._builds._drawn[ids[middle]].inside))
 	if main.hands.wish_at_pointer() != 97:
 		wrong.append("a plan waiting on a pile")
-	ids = _put(land, {middle: "string_lights"})
+	ids = _put(land, {middle: "light_post"})
 	await tree.process_frame
-	if _pick(main, Vector3(middle.x + 1.5, 0.0, middle.y + 0.5)) != ids[middle]:
-		wrong.append("string lights by their tile")
+	if _pick(main, Vector3(middle.x + 0.5, 1.7, middle.y + 0.5)) != ids[middle]:
+		wrong.append("a post by its top")
 	ids = _put(land, {middle: {"what": "crate", "left": 2}})
 	await tree.process_frame
 	if _pick(main, _top_of(main._builds._drawn[ids[middle]].shape)) != ids[middle]:

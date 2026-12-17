@@ -135,6 +135,11 @@ static func _hanging(shader: Shader) -> ShaderMaterial:
 	return out
 
 
+# Christmas bulbs, which twinkle. See bulbs.gdshader.
+static func bulbs() -> ShaderMaterial:
+	return keep("bulbs", _shaded.bind(preload("res://view/bulbs.gdshader")))
+
+
 # For things that shine by themselves, whatever the light.
 static func bright() -> StandardMaterial3D:
 	return keep("bright", _shining)
@@ -142,7 +147,7 @@ static func bright() -> StandardMaterial3D:
 
 # How bright every lamp and window is, from 0 to 1.
 static func light_lamps(brightness: float) -> void:
-	for material in [matte(), falling(), falling(true), rising(), rising(true), vivid(), work(), person(), people(), fine(), wild(), wild_fine(), roof(), eaves()] + WildLook.THINS.keys().map(tree):
+	for material in [matte(), falling(), falling(true), rising(), rising(true), vivid(), work(), person(), people(), fine(), wild(), wild_fine(), roof(), eaves(), bulbs()] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("lamps", brightness)
 
 

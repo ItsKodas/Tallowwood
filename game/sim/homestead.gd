@@ -127,7 +127,7 @@ static func start(number: int) -> Homestead:
 		wild.erase(cell)
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
-		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "is_closed": false, "place_name": "",
+		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE,
 	}, _blank_day())
 
@@ -138,10 +138,12 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# for a save it opens, and moved everyone too.
 	OldLand.grow(state)
 	# Older saves don't have them.
-	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking"]:
+	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking", "strings"]:
 		state.get_or_add(field, {})
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
+	# Before plans are checked, so old plans for string lights become plans for posts.
+	Strings.convert_old(state)
 	Carpentry.drop_bad_plans(state)
 	Making.drop_bad_work(state)
 	Orders.drop_bad_orders(state)
@@ -150,6 +152,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 			build.merge(RadioDial.fields(build), true)
 	Tops.drop_bad(state)
 	Phone.drop_bad(state)
+	Strings.drop_bad(state)
 	Farming.drop_bad_soil(state)
 	Parking.drop_bad_marks(state)
 	# Visitors don't last past a save.
@@ -264,6 +267,13 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				if not to.soil.is_empty() and not Tops.rides(change.build):
 					for cell in Plot.cells_of(change.build):
 						to.soil.erase(cell)
+		"string":
+			var strings: Dictionary = to.get_or_add("strings", {})
+			if change.string == null:
+				strings.erase(change.id)
+			else:
+				strings[change.id] = change.string
+				to.next_id = maxi(to.next_id, change.id + 1)
 		"piece":
 			_buildings_of = {}
 			var into: Dictionary = to.floors if Edges.is_cell(change.at) else to.walls
@@ -533,6 +543,10 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return _move(name, args.id, args) if _are(args, {"id": TYPE_INT, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"take_down":
 			return _take_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"hang":
+			return _hang(name, args.what, args.get("from"), args.get("to")) if _are(args, {"what": TYPE_STRING}) else NONSENSE
+		"unhang":
+			return _unhang(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"shift":
 			return _shift(name, args.from, args.to) if _are(args, {"from": TYPE_INT, "to": TYPE_INT}) else NONSENSE
 		"carry_move":
@@ -865,6 +879,12 @@ static func where(what: String, args: Dictionary) -> Dictionary:
 	return Plot.anywhere(what, args.at, args.angle)
 
 
+# Who made a build, or hung a string, or "".
+static func by_of(in_state: Dictionary, id: int) -> String:
+	var one: Variant = in_state.builds.get(id, in_state.get("strings", {}).get(id))
+	return one.get("by", "") if one is Dictionary and one.get("by") is String else ""
+
+
 static func has_storage(in_state: Dictionary) -> bool:
 	return in_state.builds.values().any(func(build): return build.has("slots") and build.left <= 0 and not Things.is_loose(build.what))
 
@@ -964,7 +984,7 @@ static func can_afford(in_state: Dictionary, name: String, spot: Vector2, what: 
 
 
 func _place(name: String, build: Dictionary) -> String:
-	if build.is_empty() or Things.is_loose(build.what):
+	if build.is_empty() or Things.is_loose(build.what) or Strings.is_kind(build.what):
 		return NONSENSE
 	var what: String = build.what
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
@@ -1113,6 +1133,8 @@ static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: A
 	var why := why_not_there(in_state, to, spots, id)
 	if why == "" and not Tops.rides(to) and Carpentry.is_wanted_in(in_state, to):
 		return PLANNED
+	if why == "" and build.what == Strings.POST:
+		return why_not_strings_follow(in_state, id, Plot.middle_of(to))
 	return why
 
 
@@ -1144,18 +1166,78 @@ func _take_down(name: String, id: int) -> String:
 	var inside := making.inside(id)
 	for item in inside:
 		cost[item] = cost.get(item, 0) + inside[item]
+	# A post's strings come down with it.
+	var strings := Strings.on_hook(state, id) if build.what == Strings.POST else ([] as Array[int])
+	_add_strings_cost(cost, strings)
 	var pockets := Pockets.new(self, name, id)
 	if not pockets.give(cost):
 		return no_room()
 	making.forget(id)
 	for rider in riders:
 		change({"do": "build", "id": rider, "build": null})
+	for string in strings:
+		change({"do": "string", "id": string, "string": null})
 	change({"do": "build", "id": id, "build": null})
 	pockets.keep()
 	var gone := {"do": "removed", "by": name, "cell": build.cell, "what": build.what, "turn": build.turn, "gives": cost}
 	if build.has("at"):
 		gone.merge({"at": build.at, "angle": build.angle})
 	change(gone)
+	return ""
+
+
+# Adds what each string cost.
+func _add_strings_cost(cost: Dictionary, strings: Array[int]) -> void:
+	for string in strings:
+		var own: Dictionary = Things.BUILDS[state.strings[string].what].cost
+		for item in own:
+			cost[item] = cost.get(item, 0) + own[item]
+
+
+# What's wrong with a post's strings if it stood at spot instead, or "".
+static func why_not_strings_follow(in_state: Dictionary, post: int, spot: Vector2) -> String:
+	for id in Strings.on_hook(in_state, post):
+		var string: Dictionary = in_state.strings[id]
+		var other: Variant = string.to if Strings.is_same(string.from, post) else string.from
+		var walls := [other] if typeof(other) == TYPE_VECTOR2I else []
+		var why := Strings.why_not_span(in_state, spot, Strings.flat_of(in_state, other, spot), walls)
+		if why != "":
+			return why
+	return ""
+
+
+# A string of lights from one hook to another. See Strings.
+func _hang(name: String, what: String, from: Variant, to: Variant) -> String:
+	var why := Strings.why_not(state, what, from, to)
+	if why != "":
+		return why
+	var ends := Strings.flat_ends(state, {"from": from, "to": to})
+	if _spots[name].distance_to(ends[1]) > BUILD_REACH + REACH_SLACK:
+		return TOO_FAR
+	if not can_afford(state, name, _spots[name], what):
+		return NOT_ENOUGH
+	_pay(name, Things.BUILDS[what].cost)
+	var id: int = state.next_id
+	change({"do": "string", "id": id, "string": {"what": what, "from": from, "to": to, "by": name}})
+	change({"do": "hung", "by": name, "id": id})
+	return ""
+
+
+# Takes a string down on its own. What it cost comes back.
+func _unhang(name: String, id: int) -> String:
+	if not state.strings.has(id):
+		return GONE
+	var string: Dictionary = state.strings[id]
+	if Strings.far_from(state, string, _spots[name]) > BUILD_REACH + REACH_SLACK:
+		return TOO_FAR
+	var cost: Dictionary = Things.BUILDS[string.what].cost.duplicate()
+	var pockets := Pockets.new(self, name)
+	if not pockets.give(cost):
+		return no_room()
+	change({"do": "string", "id": id, "string": null})
+	pockets.keep()
+	var middle: Vector2 = Strings.middle(state, string) if Strings.is_hook(state, string.from) and Strings.is_hook(state, string.to) else _spots[name]
+	change({"do": "removed", "by": name, "cell": Vector2i(middle.floor()), "what": string.what, "turn": 0, "gives": cost})
 	return ""
 
 

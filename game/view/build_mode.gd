@@ -110,6 +110,8 @@ func pick(what: String, is_piece: bool) -> void:
 	pick_tool(PLACE)
 	if is_piece:
 		_main.hands.start_drawing(what)
+	elif Strings.is_kind(what):
+		_main.hands.start_hanging(what)
 	else:
 		_main.hands.start_placing(what)
 

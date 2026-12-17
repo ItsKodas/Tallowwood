@@ -23,6 +23,7 @@ const TOOL_KEYS := {BuildMode.TAKE_DOWN: "X"}
 const BUILD_ONLY := [BuildMode.MOVE, BuildMode.ROOF]
 const SWITCH := "Switch to Build"
 const ON_A_TABLE := "Switch to Build to put this on a table"
+const TO_HANG := "Switch to Build to hang these"
 # Icons only need a little room round them, so all the categories fit across.
 const ICON_PAD := Vector2(5.0, 6.0)
 const BUILD_EDGE := PlainLook.HIGHLIGHT
@@ -293,8 +294,10 @@ class Tile:
 		var cost: Dictionary = kind().cost
 		_count = "" if cost.is_empty() else "%d/%d" % [has.call(cost.keys()[0]), cost.values()[0]]
 		_is_short = not cost.is_empty() and has.call(cost.keys()[0]) < cost.values()[0]
-		disabled = not is_build and what in Tops.RIDERS
-		tooltip_text = ON_A_TABLE if disabled else "%s: %s" % [kind().name, ", ".join(cost.keys().map(func(item): return Things.some(item, cost[item])))]
+		# Radios and bells go on a table, and strings hang from hooks, from where my character stands. None of them can be a plan.
+		var is_hung := Strings.is_kind(what)
+		disabled = not is_build and (what in Tops.RIDERS or is_hung)
+		tooltip_text = (TO_HANG if is_hung else ON_A_TABLE) if disabled else "%s: %s" % [kind().name, ", ".join(cost.keys().map(func(item): return Things.some(item, cost[item])))]
 		queue_redraw()
 
 	func _make_custom_tooltip(for_text: String) -> Object:

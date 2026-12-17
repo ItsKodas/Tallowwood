@@ -90,6 +90,8 @@ func test_plan_greys_move_roof_and_table_tops(t):
 	var radio: Variant = tray.tiles().filter(func(tile): return tile.what == "wireless")[0]
 	t.ok(radio.disabled, "a radio goes on a table")
 	t.eq(radio.tooltip_text, "Switch to Build to put this on a table", "")
+	for tile in tray.tiles().filter(func(one): return Strings.is_kind(one.what)):
+		t.ok(tile.disabled and tile.tooltip_text == "Switch to Build to hang these", "%s hangs from hooks" % tile.what)
 	tray.set_side(true)
 	t.ok(not tray.tool_button(BuildMode.MOVE).disabled and not radio.disabled, "all of them in Build")
 	var sides := []

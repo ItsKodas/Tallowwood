@@ -17,6 +17,17 @@ const TAKING_DOWN := "taking down"
 const OUTLINE := 0.16
 const DRAWING := "drawing"
 const MOVING := "moving"
+# Hanging strings of lights: a click on one hook, then the next. See Strings.
+const HANGING := "hanging"
+const HOOK_HINT := "Click a wooden post or a wall"
+# Hooks further than BUILD_REACH can still be pointed at, so a click on one says it's too far rather than nothing.
+const SEES_HOOKS_WITHIN := 16.0
+# How near the pointer a hook or a string has to be on screen to be picked, in tiles' worth of pixels. Never less than
+# LEAST_GRACE.
+const HOOK_GRACE := 0.4
+const STRING_GRACE := 0.25
+const STRING_GHOST_THICK := 0.03
+const STRING_GHOST_PIECES := 12
 # How near the pointer has to be to something to mean it, in units of the map.
 const POINTS_WITHIN := 0.55
 const RIGHT_ON := 0.3
@@ -181,6 +192,15 @@ var _tank_paint := StandardMaterial3D.new()
 var _sides := SideMarks.new()
 var _ghost_paint := ShaderMaterial.new()
 var _mark_paint := StandardMaterial3D.new()
+# Whether a click while hanging keeps the hook I started from, for a fan of strings. Ctrl, unless a test says otherwise.
+var holds_start := func() -> bool: return Input.is_key_pressed(KEY_CTRL)
+# The hook the next string starts from, or null before the first click.
+var _hang_from: Variant = null
+# Rings on the hooks I could hang from, and the string I'm hanging or would take down.
+var _hook_marks: Array[MeshInstance3D] = []
+var _string_ghost := MeshInstance3D.new()
+var _string_ghost_was := []
+var _mark_paints := {}
 
 
 func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) -> void:
@@ -207,7 +227,7 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	_tank_paint.albedo_color = MARK
 	_ghost.material_override = _ghost_paint
 	_edge.material_override = Blocks.picked()
-	for part in [_ghost, _mark, _far_mark, _edge]:
+	for part in [_ghost, _mark, _far_mark, _edge, _string_ghost]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.visible = false
 		add_child(part)
@@ -251,6 +271,8 @@ func stop() -> void:
 	_is_pressed = false
 	_ghost.visible = false
 	_row_from = null
+	_hang_from = null
+	_hide_hanging()
 	drafting.stop()
 
 
@@ -303,6 +325,17 @@ func start_taking_down() -> void:
 	stop()
 	drafting.shape = Drafting.PAINT
 	mode = TAKING_DOWN
+
+
+# String lights or Christmas lights: click a hook, then the next, and so on.
+func start_hanging(kind: String) -> void:
+	stop()
+	mode = HANGING
+	what = kind
+
+
+func is_hanging_from() -> bool:
+	return _hang_from != null
 
 
 func pick_slot(number: int) -> void:
@@ -607,6 +640,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	_mark.visible = false
 	_far_mark.visible = false
 	_edge.visible = false
+	_hide_hanging()
 	for one in _sprinkle_marks:
 		one.visible = false
 	note = ""
@@ -640,6 +674,10 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 			_stop_working()
 			_step_taking_down()
 			cursor = "bin"
+		HANGING:
+			_stop_working()
+			_step_hanging()
+			cursor = Things.HAMMER
 		_:
 			var down := sets_down()
 			if down != "":
@@ -1905,6 +1943,15 @@ func _step_taking_down() -> void:
 		if _was_pressed:
 			Session.ask("unwant", {"id": wish})
 		return
+	var string := string_at_pointer()
+	if string != 0:
+		var one: Dictionary = Session.state.strings[string]
+		var ends := Strings.ends_of(Session.state, one)
+		var is_near := Strings.far_from(Session.state, one, _folks.spot) <= Homestead.BUILD_REACH
+		_show_string_ghost(ends[0], ends[1], MARK if is_near else MARK_OFF)
+		if _was_pressed:
+			Session.ask("unhang", {"id": string})
+		return
 	var roof: Variant = _house_under_pointer() if _houses.inside.is_empty() and piece_at_pointer(false, true) == null else null
 	if roof != null and Session.state.roofs.has(roof):
 		_take_roof(roof)
@@ -1921,6 +1968,195 @@ func _step_taking_down() -> void:
 		note = Parking.PARKED_THERE
 	elif _was_pressed:
 		Session.ask("take_down", {"id": found})
+
+
+# The posts and walls within reach that a string could hang from, or within within.
+func hooks_in_reach(within := Homestead.BUILD_REACH) -> Array:
+	var state := Session.state
+	var out := []
+	for id in state.builds:
+		if state.builds[id].what == Strings.POST and Strings.is_hook(state, id) and Plot.middle_of(state.builds[id]).distance_to(_folks.spot) <= within:
+			out.append(id)
+	for edge in state.walls:
+		if Edges.middle(edge).distance_to(_folks.spot) <= within:
+			out.append(edge)
+	return out
+
+
+func _is_in_reach(hook: Variant) -> bool:
+	var spot := hook_spot(Session.state, hook)
+	return Vector2(spot.x, spot.z).distance_to(_folks.spot) <= Homestead.BUILD_REACH
+
+
+static func hook_spot(state: Dictionary, hook: Variant) -> Vector3:
+	var flat: Vector2 = Plot.middle_of(state.builds[hook]) if typeof(hook) == TYPE_INT else Edges.middle(hook)
+	return Vector3(flat.x, Strings.HOOK_HIGH, flat.y)
+
+
+# Of the hooks in reach, the one nearest the pointer on screen: a post by its top, a wall by where a string would hook on.
+# null if none is near enough.
+func hook_at_pointer() -> Variant:
+	var best: Variant = null
+	var nearest := maxf(HOOK_GRACE * _screen.unit(), LEAST_GRACE)
+	for hook in hooks_in_reach(SEES_HOOKS_WITHIN):
+		var far := _screen.on_screen(hook_spot(Session.state, hook)).distance_to(_pointer)
+		if far < nearest:
+			best = hook
+			nearest = far
+	return best
+
+
+# The string under the pointer, or 0. Near either end a post under the pointer wins, so the middle third of a string is
+# where it's picked when a post is there too.
+func string_at_pointer() -> int:
+	var state := Session.state
+	var best := 0
+	var along := 0.0
+	var nearest := maxf(STRING_GRACE * _screen.unit(), LEAST_GRACE)
+	for id: int in state.get("strings", {}):
+		var string: Dictionary = state.strings[id]
+		if not Strings.is_hook(state, string.from) or not Strings.is_hook(state, string.to):
+			continue
+		var bulbs := Strings.bulbs(state, string)
+		for i in bulbs.size() - 1:
+			var a := _screen.on_screen(bulbs[i])
+			var b := _screen.on_screen(bulbs[i + 1])
+			var point := Geometry2D.get_closest_point_to_segment(_pointer, a, b)
+			var far := point.distance_to(_pointer)
+			if far < nearest:
+				best = id
+				nearest = far
+				along = (i + (point.distance_to(a) / maxf(a.distance_to(b), 0.001))) / (bulbs.size() - 1)
+	if best == 0:
+		return 0
+	# Anything else standing under the pointer, a table under a canopy say, wins. One of its own posts only wins near that
+	# end. What's on the ground, a path, a deck or a parking bay, never does: strings over paths are the usual thing.
+	var under := _build_at_pointer(func(build): return not Things.BUILDS[build.what].in in ["Ground", "Parking"])
+	if under == 0:
+		return best
+	var string: Dictionary = state.strings[best]
+	var is_its_post := Strings.is_same(string.from, under) or Strings.is_same(string.to, under)
+	return best if is_its_post and along >= 1.0 / 3.0 and along <= 2.0 / 3.0 else 0
+
+
+func _step_hanging() -> void:
+	var state := Session.state
+	if _hang_from != null and not Strings.is_hook(state, _hang_from):
+		_hang_from = null
+	var picked: Variant = hook_at_pointer()
+	var marked := 0
+	# A full post's ring is the colour of a no.
+	for hook in hooks_in_reach():
+		if typeof(hook) == TYPE_INT and not Strings.is_same(hook, picked):
+			_show_hook_mark(marked, hook_spot(state, hook), MARK_OFF if Strings.on_hook(state, hook).size() >= Strings.MOST_ON_HOOK else MARK_FAR, -1)
+			marked += 1
+	if picked != null:
+		var is_full := Strings.on_hook(state, picked).size() >= Strings.MOST_ON_HOOK
+		_show_hook_mark(marked, hook_spot(state, picked), MARK if _is_in_reach(picked) and not is_full else MARK_OFF, Strings.on_hook(state, picked).size())
+		if _hang_from == null and not _is_in_reach(picked):
+			note = Homestead.TOO_FAR
+	var why := ""
+	if _hang_from != null:
+		var to: Variant = picked if picked != null and not Strings.is_same(picked, _hang_from) else null
+		if to != null:
+			why = Strings.why_not(state, what, _hang_from, to)
+			if why == "" and not _is_in_reach(to):
+				why = Homestead.TOO_FAR
+			if why == "" and not Homestead.can_afford(state, Session.me, _folks.spot, what):
+				why = Carpentry.still_needs(Things.BUILDS[what].cost, has_of)
+			var ends := Strings.ends_of(state, {"from": _hang_from, "to": to})
+			_show_string_ghost(ends[0], ends[1], MARK if why == "" else MARK_OFF)
+		else:
+			var ground := _ground(_pointer)
+			var from := Strings.flat_of(state, _hang_from, ground)
+			_show_string_ghost(Vector3(from.x, Strings.HOOK_HIGH, from.y), Vector3(ground.x, 0.0, ground.y), MARK_FAR)
+		note = why
+	if not _was_pressed:
+		return
+	if picked == null:
+		_say(HOOK_HINT)
+		return
+	if _hang_from == null:
+		if not _is_in_reach(picked):
+			_say(Homestead.TOO_FAR)
+		elif Strings.on_hook(state, picked).size() >= Strings.MOST_ON_HOOK:
+			_say(Strings.POST_FULL if typeof(picked) == TYPE_INT else Strings.WALL_FULL)
+		else:
+			_hang_from = picked
+	elif not Strings.is_same(picked, _hang_from):
+		if why != "":
+			_say(why)
+		else:
+			Session.ask("hang", {"what": what, "from": _hang_from, "to": picked})
+			if not holds_start.call():
+				_hang_from = picked
+
+
+func _hide_hanging() -> void:
+	_string_ghost.visible = false
+	for one in _hook_marks:
+		one.visible = false
+
+
+# A ring round a hook, and under the one I'm pointing at, a dot for each of the strings it can hold, filled for those it does.
+func _show_hook_mark(index: int, at: Vector3, color: Color, holds: int) -> void:
+	while _hook_marks.size() <= index:
+		var one := MeshInstance3D.new()
+		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(one)
+		_hook_marks.append(one)
+	var mark := _hook_marks[index]
+	mark.mesh = Blocks.keep("hook mark %d" % holds, _hook_mark_shape.bind(holds))
+	mark.material_override = _mark_paint_of(color)
+	mark.position = at
+	mark.visible = true
+
+
+static func _hook_mark_shape(holds: int) -> ArrayMesh:
+	var blocks := Blocks.new()
+	for side in [-1.0, 1.0]:
+		blocks.box(Vector3(side * 0.13, 0.12, 0.0), Vector3(0.03, 0.03, 0.29), Color.WHITE)
+		blocks.box(Vector3(0.0, 0.12, side * 0.13), Vector3(0.29, 0.03, 0.03), Color.WHITE)
+	if holds >= 0:
+		for i in Strings.MOST_ON_HOOK:
+			var dot := Color.WHITE if i < holds else Color(0.35, 0.33, 0.3)
+			blocks.box(Vector3(-0.15 + i * 0.1, 0.24, 0.0), Vector3(0.05, 0.05, 0.05), dot)
+	return blocks.mesh(null)
+
+
+func _mark_paint_of(color: Color) -> StandardMaterial3D:
+	if not _mark_paints.has(color):
+		var paint := StandardMaterial3D.new()
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.vertex_color_use_as_albedo = true
+		paint.albedo_color = color
+		paint.no_depth_test = true
+		paint.render_priority = 5
+		_mark_paints[color] = paint
+	return _mark_paints[color]
+
+
+# A thin line from one end to the other, sagging as a string of that length would.
+func _show_string_ghost(a: Vector3, b: Vector3, color: Color) -> void:
+	_string_ghost.visible = true
+	_string_ghost.material_override = _mark_paint_of(color)
+	if _string_ghost_was == [a, b]:
+		return
+	_string_ghost_was = [a, b]
+	var dips := Strings.sag(Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))) if a.y == b.y else 0.0
+	var blocks := Blocks.new()
+	var points := []
+	for i in STRING_GHOST_PIECES + 1:
+		var u := i / float(STRING_GHOST_PIECES)
+		points.append(a.lerp(b, u) + Vector3.DOWN * dips * 4.0 * u * (1.0 - u))
+	for i in STRING_GHOST_PIECES:
+		var along: Vector3 = points[i + 1] - points[i]
+		if along.length() < 0.001:
+			continue
+		var x := along.normalized()
+		var side := x.cross(Vector3.UP if absf(x.y) < 0.99 else Vector3.RIGHT).normalized()
+		blocks.box((points[i] + points[i + 1]) / 2.0, Vector3(along.length() + STRING_GHOST_THICK, STRING_GHOST_THICK, STRING_GHOST_THICK), Color.WHITE, Basis(x, side.cross(x), side))
+	_string_ghost.mesh = blocks.mesh(null)
 
 
 # The whole of it comes off at once, and everything in it comes back.
