@@ -338,3 +338,51 @@ func test_panel_fits_at_1090x617(t):
 		app.add_item_button.pressed.emit()
 	phone.free()
 	leave_session()
+
+
+# The panel in the world says what the storage takes, and has a way to set it up.
+func _says(panel: StoragePanel) -> Array:
+	var lines := []
+	for label in panel.find_children("*", "PixelLabel", true, false):
+		if label.text.begins_with("Takes: "):
+			lines.append(label)
+	return lines
+
+
+func test_world_panel_says_what_it_takes(t):
+	in_session()
+	var tree: SceneTree = Engine.get_main_loop()
+	var food := put("crate", AT, {"tags": ["Food"], "items": [], "by": SAM})
+	var bare := put("crate", AT + Vector2i(2, 0))
+	var pallet := put("pallet", AT + Vector2i(4, 0))
+	var wood := put("crate", AT + Vector2i(6, 0), {"tags": ["Wood"], "items": ["glass"], "by": SAM})
+	var said := {}
+	for id in [food, bare, pallet, wood]:
+		var panel := StoragePanel.new(id)
+		tree.root.add_child(panel)
+		await tree.process_frame
+		said[id] = _says(panel).map(func(label): return label.text)
+		panel.free()
+	t.eq(said[food], ["Takes: Food"], "a Food crate")
+	t.eq(said[bare], ["Takes: Anything"], "a bare crate")
+	t.eq(said[pallet], [], "nothing on a pallet")
+	t.eq(said[wood], ["Takes: Wood, Glass"], "tags, then items")
+	var tags := Storing.tags_for("crate")
+	var items := ["glass", "bricks", "wireless", "flashlight", "hiking_pack", "pineapple_tops"]
+	var many := put("crate", AT + Vector2i(8, 0), {"tags": tags, "items": items, "by": SAM})
+	var panel := StoragePanel.new(many)
+	tree.root.add_child(panel)
+	for frame in 3:
+		await tree.process_frame
+	var lines := _says(panel)
+	t.eq(lines.size(), 1, "one line")
+	var rect: Rect2 = panel.get_global_rect()
+	for label: PixelLabel in lines:
+		t.ok(label.wraps_at > 0.0 and label.wraps_at <= 300.0, "it wraps inside 300: %s" % label.wraps_at)
+		t.ok(label.get_global_rect().position.x >= rect.position.x - 0.5 and label.get_global_rect().end.x <= rect.end.x + 0.5, "and inside the panel")
+	for part: Control in panel.find_children("*", "Control", true, false):
+		if part.is_visible_in_tree() and not part is ScrollBar:
+			var at := part.get_global_rect()
+			t.ok(at.position.x >= rect.position.x - 0.5 and at.end.x <= rect.end.x + 0.5, "%s inside the panel" % part.get_class())
+	panel.free()
+	leave_session()

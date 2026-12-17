@@ -5,8 +5,12 @@ extends ChunkyPanel
 # in. The right button moves one.
 
 signal closed
+# Open the phone's Storage app on this one.
+signal set_up(id: int)
 
 const HINT := "Click to move a stack, or right click for one. " + Clicks.HINT + "."
+
+const SET_UP := "Set up"
 
 const PALLET_HINT := "Click a stack to take it, or right click for one. The pallet's gone once it's empty."
 
@@ -25,6 +29,8 @@ var _slots: SlotRow
 var _is_pallet := false
 var _who := Chunky.label("")
 var _switch := ChunkyButton.new([])
+# What it takes, if it can be set up.
+var _takes: PixelLabel = null
 # Mine, so it can be put in from as well as the hotbar.
 var pack_row := SlotRow.new(8)
 
@@ -66,7 +72,11 @@ func _init(build_id: int) -> void:
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var all := ChunkyButton.new([{"words": "Take everything"}, {"key": "Hold F"}], take_all, true)
 	_hold_button = all if _is_pallet else put_matching
-	var parts := [Chunky.label(Things.BUILDS[build.what].name, Chunky.TITLE), shown, Chunky.paragraph(hint, 300.0, Brush.WORDS - 1, Chunky.FAINT)]
+	var parts := [Chunky.label(Things.BUILDS[build.what].name, Chunky.TITLE), shown]
+	if Storing.can_set(build.what):
+		_takes = Chunky.paragraph("", 300.0, Brush.WORDS - 1)
+		parts += [_takes, Chunky.row([ChunkyButton.new([{"words": SET_UP}], func(): set_up.emit(id))])]
+	parts.append(Chunky.paragraph(hint, 300.0, Brush.WORDS - 1, Chunky.FAINT))
 	pack_row.list = "pack"
 	pack_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	pack_row.clicked.connect(func(slot, is_right):
@@ -147,12 +157,24 @@ func refresh() -> void:
 		var most := most_in(slots.size(), _heap)
 		_many.text = "%d of %d" % [Bag.count(slots, _heap), most]
 		_bar.share = float(Bag.count(slots, _heap)) / most
+	if _takes != null:
+		_takes.text = "Takes: %s" % takes_words(Session.state.builds[id].get("takes"))
 	if _is_pallet:
 		return
 	if _heap != "" and not _heap in Things.GOODS:
 		return
 	_who.text = "Private" if _is_private() else "Drivers can buy these"
 	_switch.parts = [{"words": "Let drivers buy" if _is_private() else "Make private"}]
+
+
+# What a setup takes, in words: the tags, then the items. No setup is Anything.
+static func takes_words(takes: Variant) -> String:
+	if takes == null:
+		return StorageApp.ANYTHING
+	var names: Array = takes.tags.duplicate()
+	for item: String in takes.items:
+		names.append(Things.ITEMS[item].name)
+	return ", ".join(names) if not names.is_empty() else "Nothing"
 
 
 func _is_private() -> bool:

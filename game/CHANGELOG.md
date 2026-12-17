@@ -5,6 +5,7 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
+- Storage: a crate, rack or shelves says what it takes, and Set up opens the phone's Storage app on it.
 - Steam: friends see what you're doing in their friends list, the same as on Discord: on the title screen, playing solo
   and which day, or playing with friends and how many are here. While you play with friends they can press Join on you
   there, or you can invite them from it, or with Invite Steam friends in the game. That goes through Steam, so there's

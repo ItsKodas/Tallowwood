@@ -847,7 +847,9 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == "fridge" and not Session.state.people[Session.me].get("plates", []).is_empty() and many == Things.STACK:
 		Session.ask("put_plates", {"id": id})
 	elif build.has("slots"):
-		_open(StoragePanel.new(id))
+		var storage := StoragePanel.new(id)
+		storage.set_up.connect(_set_up)
+		_open(storage)
 	elif build.has("sells"):
 		_open(SignPanel.new(id))
 	elif Things.BUILDS[build.what].get("makes", false):
@@ -967,6 +969,14 @@ func toggle_phone(app := "") -> void:
 			close_panel()
 			_picking_post = name)
 		_open(phone)
+
+
+# The world's Set up: the phone, sideways on Storage, with that one picked.
+func _set_up(id: int) -> void:
+	close_panel()
+	toggle_phone(PhonePanel.STORAGE)
+	if panel is PhonePanel and panel.storage() != null:
+		panel.storage().pick([id])
 
 
 # The Storage app's map, while it's open on the phone, or null.
