@@ -48,6 +48,14 @@ var _long_tools := Chunky.row([], 4)
 var _short_tools := Chunky.row([], 4)
 var _tiles := Chunky.row([], GAP)
 var _scroll := ScrollContainer.new()
+# Keys for what I'm placing, just above the tray: [] for none.
+var hint := []:
+	set(value):
+		if hint != value:
+			hint = value
+			_hint.parts = value
+			_hint.visible = not value.is_empty()
+var _hint := ChunkyButton.new([])
 
 
 # has says how many of something I have to build with.
@@ -112,8 +120,17 @@ func _init(shots: Node, has: Callable) -> void:
 	_box.offset_right = -Hud.MARGIN
 	_box.offset_bottom = -Hud.MARGIN
 	add_child(_box)
+	_hint.visible = false
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hint)
 	set_side(true)
 	open_category(category)
+
+
+func _process(_delta: float) -> void:
+	if _hint.visible:
+		_hint.size = _hint.get_combined_minimum_size()
+		_hint.position = Vector2(_box.position.x, _box.position.y - _hint.size.y - GAP).round()
 
 
 static func names() -> Array:

@@ -128,8 +128,8 @@ func toggle_top_down() -> void:
 	ViewSettings.save_build_top_down(top_down, _main.settings_path)
 
 
-# Build mode's keys. Turning and zooming the picture work as ever; nothing else from the game does, so no panel opens
-# under the tray.
+# Build mode's keys. Turning and zooming the picture work as ever, and so do turning, spinning and freely placing what I'm
+# putting down; nothing else from the game does, so no panel opens under the tray.
 func hear_key(event: InputEventKey) -> void:
 	match event.physical_keycode:
 		KEY_B:
@@ -142,6 +142,12 @@ func hear_key(event: InputEventKey) -> void:
 			pick_tool(PLACE if tool == TAKE_DOWN else TAKE_DOWN)
 		KEY_V:
 			toggle_top_down()
+		KEY_R:
+			if _main.hands.mode in [Hands.PLACING, Hands.MOVING]:
+				_main.hands.start_spinning()
+		KEY_SHIFT:
+			if _main.hands.can_tilt():
+				_main.hands.toggle_grid()
 		KEY_Q:
 			_main.turn_camera(-1)
 		KEY_E:

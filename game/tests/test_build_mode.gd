@@ -340,3 +340,73 @@ func test_my_jobs_are_marked(t):
 	await frames()
 	t.ok(not main.folks.marker_shows(), "and none out of build mode")
 	close_main()
+
+
+func let_go(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = false
+	main._input(event)
+	main._unhandled_input(event)
+
+
+func hint_words() -> String:
+	return " ".join(main.tray.hint.map(func(part): return part.get("words", part.get("key", ""))))
+
+
+# R turns what I'm placing, held R spins it round, and Shift lets it go anywhere, in build mode as out of it.
+func test_turning_and_placing_freely(t):
+	await open_main()
+	var window := (Engine.get_main_loop() as SceneTree).root
+	var was := window.size
+	window.size = Vector2i(1280, 720)
+	for i in 30:
+		if main.get_viewport().get_visible_rect().size == Vector2(1280, 720):
+			break
+		await frames(1)
+	main._pointer = Vector2(640.0, 250.0)
+	press(KEY_B)
+	await frames()
+	main.build_mode.pick("counter", false)
+	await frames()
+	t.eq(main.hands.mode, Hands.PLACING, "placing a counter")
+	t.ok(hint_words().contains("R Turn") and hint_words().contains("Shift Place freely"), "the tray says how: %s" % hint_words())
+	var turn: int = main.hands.turn
+	press(KEY_R)
+	let_go(KEY_R)
+	t.eq(main.hands.turn, (turn + 1) % 4, "a tap of R turns it")
+	press(KEY_SHIFT)
+	t.ok(main.hands.is_off_grid, "Shift lets it go anywhere")
+	await frames()
+	t.ok(hint_words().contains("Shift Line it up"), "and the tray says how to line it up again")
+	press(KEY_R)
+	main._pointer += Vector2(30.0, 0.0)
+	await frames(3)
+	let_go(KEY_R)
+	t.ok(main.hands.tilt != 0 or main.hands.turn != (turn + 1) % 4, "held R spins it to any angle: %d, %d" % [main.hands.turn, main.hands.tilt])
+	# Planned where it is, at that angle.
+	var angle: int = main.hands.turn * 90 + main.hands.tilt
+	var spot := main.folks.spot + Vector2(3.3, 1.6)
+	main.hands.ground_under = func(_pointer: Vector2) -> Vector2: return spot
+	await frames()
+	main.hands.press(true)
+	await frames()
+	main.hands.press(false)
+	await frames()
+	var wants: Array = land.state.wanted.values().filter(func(want): return want.what == "counter")
+	t.eq(wants.size(), 1, "planned")
+	if wants.size() == 1:
+		t.eq(wants[0].get("angle"), angle, "at the angle I spun it to")
+		t.ok(wants[0].has("at") and wants[0].at.distance_to(spot) < 0.6, "where I put it, off the grid: %s" % [wants[0]])
+	press(KEY_SHIFT)
+	t.ok(not main.hands.is_off_grid, "Shift again lines it up")
+	# A wall's drawn, not turned, so there's nothing to say.
+	main.build_mode.pick("timber_wall", true)
+	await frames()
+	t.eq(main.tray.hint, [], "no turning hint for a wall")
+	press(KEY_B)
+	await frames()
+	t.eq(main.tray.hint, [], "")
+	close_main()
+	window.size = was

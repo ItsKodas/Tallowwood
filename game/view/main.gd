@@ -276,6 +276,7 @@ func _process(delta: float) -> void:
 		job_sheet.visible = (build_mode.is_on or worker.is_working()) and not worker.jobs.list.is_empty()
 		if job_sheet.visible:
 			job_sheet.show_jobs(worker.jobs, state, worker.top_line, worker.doing())
+		tray.hint = _placing_keys() if build_mode.is_on else []
 		if build_mode.is_on and _tray_is_old:
 			_tray_is_old = false
 			tray.show_counts(tray_counts())
@@ -1172,6 +1173,13 @@ func _what_now() -> Array:
 
 
 # For what can go anywhere.
+# In build mode, above the tray: how to turn what I'm placing or moving, and place it freely.
+func _placing_keys() -> Array:
+	if not hands.mode in [Hands.PLACING, Hands.MOVING]:
+		return []
+	return [{"key": "R"}, {"words": "Turn"}] + _tilts()
+
+
 func _tilts() -> Array:
 	if not hands.can_tilt():
 		return []

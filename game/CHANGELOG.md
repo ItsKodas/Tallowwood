@@ -28,6 +28,8 @@ version, and the title screen says which one you've got.
 - From straight above in build mode (V): rooms are never cut open, treetops thin over where you're pointing, your jobs and
   the nearest plans, everyone else's name shows over them, a small arrow on the edge points back to your character when
   they're off the screen (Space finds them), and a plan a friend's character is on shows "Jo's on it" in their colour.
+- In build mode, R turns what you're placing or moving (hold it and move the mouse to spin it to any angle), and Shift
+  lets it go anywhere off the grid, as before. The keys show just above the tray while you place.
 - The game remembers its window. It starts full screen if you left it full screen (F11), and otherwise at the size you left
   it, or maximised.
 - Rainwater tanks fill from the roofs beside them. Any roof within 2 tiles of a tank runs into it, and a bigger roof
