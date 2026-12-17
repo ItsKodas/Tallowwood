@@ -247,6 +247,8 @@ func test_far_people_are_posed_every_other_frame(t):
 	var steps := []
 	for x in [5.0, 30.0]:
 		var id := 40 + int(x)
+		# Their shapes are made, so they're dressed the frame they're heard.
+		PersonLook.body(highway.look_of(id))
 		for frame in 120:
 			x += 2.1 * FRAME
 			if frame % 6 == 0:
@@ -258,3 +260,124 @@ func test_far_people_are_posed_every_other_frame(t):
 	t.eq(posed[0], 120, "near, every frame")
 	t.ok(posed[1] >= 58 and posed[1] <= 62, "far, every other: %d" % posed[1])
 	t.ok(absi(steps[0] - steps[1]) <= 1, "the same steps: %s" % [steps])
+
+
+# One new person a frame: a rush of strangers never makes a frame stutter.
+
+func _news(people: Array) -> Dictionary:
+	var fields := PackedFloat32Array()
+	for one: Array in people:
+		fields.append_array(PackedFloat32Array(one))
+	return {"vehicles": PackedFloat32Array(), "people": fields}
+
+
+# Someone at x along the road, standing, carrying nothing.
+func _at(id: int, x: float, y := 6.5) -> Array:
+	return [id, x, y, 0.0, -1, -1.0]
+
+
+func _ready_shapes(ids: Array) -> void:
+	for id: int in ids:
+		PersonLook.body(Kinds.look_of(id, Kinds.of(id, "car")))
+
+
+func test_one_new_person_a_frame(t):
+	start()
+	var was := Session.state
+	Session.state = land.state
+	var highway := Highway.new()
+	highway.hear(_news([]))
+	var ids := range(7001, 7011)
+	_ready_shapes(ids)
+	highway.hear(_news(ids.map(func(id): return _at(id, 10.0 + id - 7000))))
+	t.eq(highway._shoppers.size(), 0, "nobody dressed in the news itself")
+	for frame in 10:
+		highway.step(1.0 / 60.0, 0.0)
+		t.eq(highway._shoppers.size(), frame + 1, "one more on frame %d" % frame)
+		# They keep moving while they wait.
+		highway.hear(_news(ids.map(func(id): return _at(id, 10.0 + id - 7000 + frame * 0.05))))
+	var last: Person = highway._shoppers[7010].person
+	t.ok(absf(last.position.x - (20.0 + 0.45)) < 0.2, "drawn where they are now: %s" % last.position)
+	highway.free()
+	Session.state = was
+
+
+func test_gone_before_dressed_is_never_made(t):
+	start()
+	var was := Session.state
+	Session.state = land.state
+	var highway := Highway.new()
+	highway.hear(_news([]))
+	_ready_shapes([7101, 7102])
+	highway.hear(_news([_at(7101, 10.0), _at(7102, 11.0)]))
+	highway.hear(_news([_at(7102, 11.0)]))
+	highway.step(1.0 / 60.0, 0.0)
+	highway.step(1.0 / 60.0, 0.0)
+	t.eq(highway._shoppers.keys(), [7102], "")
+	highway.free()
+	Session.state = was
+
+
+func test_loading_dresses_everyone_at_once(t):
+	start()
+	var was := Session.state
+	Session.state = land.state
+	var ids := range(7201, 7211)
+	var news := _news(ids.map(func(id): return _at(id, 10.0 + id - 7200)))
+	var loading := Highway.new()
+	loading.hear(_news([]))
+	loading.is_loading = true
+	loading.hear(news)
+	t.eq(loading._shoppers.size(), 10, "behind the loading screen")
+	var joined := Highway.new()
+	joined.hear(news)
+	t.eq(joined._shoppers.size(), 10, "the first news a friend hears")
+	joined.clear()
+	joined.hear(news)
+	t.eq(joined._shoppers.size(), 10, "and the first after it's cleared")
+	loading.free()
+	joined.free()
+	Session.state = was
+
+
+func test_cleared_nobody_waiting_is_dressed(t):
+	start()
+	var was := Session.state
+	Session.state = land.state
+	var highway := Highway.new()
+	highway.hear(_news([]))
+	highway.hear(_news([_at(7301, 10.0), _at(7302, 11.0)]))
+	highway.clear()
+	highway.step(1.0 / 60.0, 0.0)
+	highway.step(1.0 / 60.0, 0.0)
+	t.eq(highway._shoppers.size(), 0, "")
+	highway.free()
+	Session.state = was
+
+
+# A trucker heard at the semi's door. stretches says whether they do, dressed after this many frames of 1/60 s.
+func _trucker_stretches(frames: int) -> bool:
+	var id := 7401
+	var highway := Highway.new()
+	highway.hear(_news([]))
+	_ready_shapes([id])
+	PersonLook.body(Kinds.look_of(id, "trucker"))
+	var door := Traffic._door_of({"spot": 20.0, "kind": "semi"})
+	var news := {"vehicles": PackedFloat32Array([id, Traffic.LENGTHS.keys().find("semi"), 20.0, Plot.LAYBY, 0.0, -1, Traffic.PARKED, 20.0, 0.0]), "people": PackedFloat32Array([id, door.x, door.y, 0.0, -1, -1.0])}
+	highway.hear(news)
+	# Still waiting their turn for this long.
+	highway._time += frames / 60.0
+	highway.step(1.0 / 60.0, 0.0)
+	var manner: Manner = highway._shoppers[id].person.manner
+	var does := manner._next != "" or manner.idle != ""
+	highway.free()
+	return does
+
+
+func test_a_late_trucker_still_stretches(t):
+	start()
+	var was := Session.state
+	Session.state = land.state
+	t.ok(_trucker_stretches(3), "dressed three frames late")
+	t.ok(not _trucker_stretches(240), "but not four seconds late: they're already walking")
+	Session.state = was

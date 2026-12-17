@@ -268,6 +268,7 @@ func _process(delta: float) -> void:
 	# Shapes for people nobody's needed yet, a little at a time, so nobody waits for theirs. Most are made behind the loading
 	# screen.
 	PersonLook.keep_warm(loading.visible)
+	_highway.is_loading = loading.is_busy
 	if not is_in or _needs_me():
 		map.close()
 	_tip_camera(delta if is_in else INF)
