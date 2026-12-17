@@ -429,10 +429,12 @@ static func places_from(numbers: PackedFloat32Array, people: Array) -> Dictionar
 func _let_in(peer: int, token: String, look: Dictionary) -> String:
 	var before: Variant = _tokens.find_key(token)
 	var player: String = Looks.unused_name(look.name, state.people.keys()) if before == null else before
-	# Whoever comes back is who they were here, whatever they've made somewhere else since.
+	# Whoever comes back is who they were here, whatever they've made somewhere else since. Only what this world never
+	# had for them, from before there were those choices, comes from what they've brought.
 	var is_back: bool = state.people.has(player)
 	if is_back:
-		look = Looks.clean(state.people[player].look)
+		var stored: Variant = state.people[player].look
+		look = Looks.clean(Looks.fill_from(stored, look) if stored is Dictionary else look)
 	if _peer_of.has(player):
 		_link.cut(_peer_of[player])
 	# Their own color, even if somebody here has taken it since and they're going without it for now.
@@ -652,9 +654,15 @@ func saves() -> Array[Dictionary]:
 
 # What I look like in a save, or {} if this PC has never played it.
 func look_in(save: Dictionary) -> Dictionary:
+	var look := stored_look_in(save)
+	return Looks.clean(look) if not look.is_empty() else {}
+
+
+# My look in a save just as it was kept, which may be from before some of today's choices. {} if this PC has never played it.
+func stored_look_in(save: Dictionary) -> Dictionary:
 	var name: Variant = save.get("tokens", {}).find_key(Saves.token(folder))
 	var look: Variant = save.state.people.get(name, {}).get("look") if name != null else null
-	return Looks.clean(look) if look is Dictionary else {}
+	return look if look is Dictionary else {}
 
 
 # What a save is called is what the place is called. "" if nobody's named it yet.

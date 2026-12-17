@@ -572,6 +572,50 @@ func test_whoever_comes_back_looks_the_same(t):
 	t.eq([sam.state.people.keys(), sam.state.people.Jo.look, sam.state.people.Jo.here], [["Sam", "Jo"], before, true], "")
 
 
+# As a look was saved before there were the newer choices.
+func _from_before(look: Dictionary) -> void:
+	for field in ["build", "height", "eyes", "nose", "mouth", "glasses"]:
+		look.erase(field)
+
+
+func test_first_rejoin_takes_new_choices(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	_from_before(sam.state.people.Jo.look)
+	var hat: String = sam.state.people.Jo.look.hat
+	jo.leave()
+	run(0.5)
+	jo.join("127.0.0.1", {"name": "Jo", "glasses": "sunnies", "build": "larger", "hat": "cap" if hat != "cap" else "straw"}, _port, Door.CODE, sam._door.key)
+	run(1.0)
+	var look: Dictionary = sam.state.people.Jo.look
+	t.eq([look.glasses, look.build, look.hat], ["sunnies", "larger", hat], "")
+
+
+func test_later_rejoins_keep_the_world_look(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	_from_before(sam.state.people.Jo.look)
+	jo.leave()
+	run(0.5)
+	jo.join("127.0.0.1", {"name": "Jo", "glasses": "sunnies"}, _port, Door.CODE, sam._door.key)
+	run(1.0)
+	jo.leave()
+	run(0.5)
+	jo.join("127.0.0.1", {"name": "Jo", "glasses": "plain"}, _port, Door.CODE, sam._door.key)
+	run(1.0)
+	t.eq(sam.state.people.Jo.look.glasses, "sunnies", "")
+
+
+func test_hosting_an_old_world_takes_new_choices(t):
+	var sam := hosting()
+	sam.leave()
+	var save: Dictionary = sam.saves()[0]
+	_from_before(save.state.people.Sam.look)
+	t.ok(not sam.stored_look_in(save).has("glasses"), "as it was saved")
+	t.eq(sam.host({"name": "Sam", "glasses": "sunnies", "hat": "cap"}, save, _port), OK, "")
+	t.eq([sam.state.people.Sam.look.glasses, sam.state.people.Sam.look.hat], ["sunnies", "none"], "")
+
+
 func test_nobody_loses_their_color_to_someone_new(t):
 	var sam := hosting()
 	var jo := joining("Jo")

@@ -52,7 +52,7 @@ static func _luck(id: int, salt: String) -> RandomNumberGenerator:
 
 
 # A key from these weights, by a draw from 0 to 1.
-static func _weighted(weights: Dictionary, draw: float) -> String:
+static func weighted(weights: Dictionary, draw: float) -> String:
 	var total := 0.0
 	for key: String in weights:
 		total += weights[key]
@@ -64,7 +64,7 @@ static func _weighted(weights: Dictionary, draw: float) -> String:
 static func of(id: int, vehicle_kind: String) -> String:
 	if not IN.has(vehicle_kind):
 		return ANYONE
-	return _weighted(IN[vehicle_kind], _luck(id, "kind").randf())
+	return weighted(IN[vehicle_kind], _luck(id, "kind").randf())
 
 
 static func is_old(id: int, kind: String) -> bool:
@@ -75,7 +75,7 @@ static func is_old(id: int, kind: String) -> bool:
 static func old_walk(id: int) -> String:
 	var luck := _luck(id, "old")
 	luck.randf()
-	return _weighted(OLD_WALKS, luck.randf())
+	return weighted(OLD_WALKS, luck.randf())
 
 
 # How a stranger of this kind looks. It starts from how they'd have looked before there were kinds, so their face, hair and

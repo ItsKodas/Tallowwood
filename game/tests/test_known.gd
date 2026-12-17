@@ -165,7 +165,7 @@ func test_bad_known_is_mended(t):
 	start()
 	land.state.contacts = {SAM: {5: {"kind": "car", "day": 0}, 6: {"kind": "car", "day": 0}, 7: {"kind": "car", "day": 0}}}
 	var odd: Dictionary = Kinds.look_of(5, "farmer")
-	odd.hair_color = "white"
+	odd.hair_color = "tartan"
 	odd.erase("pants")
 	land.state.known = {5: {"kind": "astronaut", "look": odd}, 6: {"kind": "farmer"}, 7: "nonsense"}
 	var save := land.saved()
