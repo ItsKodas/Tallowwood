@@ -111,11 +111,14 @@ func clear(spot: Vector2, was_pressed: bool, is_pressed: bool) -> void:
 	clears = Rect2i(start.min(cell), (start - cell).abs() + Vector2i.ONE)
 	var low := clears.position * 2
 	var high := clears.end * 2
-	var many: int = Session.state.plans.keys().filter(func(at): return at == at.clamp(low, high)).size() + Carpentry.wanted_in(Session.state, low, high).size()
+	# Only my own: other people's plans are theirs to clear.
+	var mine := func(one: Dictionary) -> bool: return one.by == Session.me
+	var many: int = Session.state.plans.keys().filter(func(at): return at == at.clamp(low, high) and mine.call(Session.state.plans[at])).size() \
+		+ Carpentry.wanted_in(Session.state, low, high).filter(func(id): return mine.call(Session.state.wanted[id])).size()
 	note = "Clear %d %s" % [many, "plan" if many == 1 else "plans"]
 	if _from != null and not is_pressed:
 		if many > 0:
-			Session.ask("unplan", {"from": low, "to": high})
+			Session.ask("unplan", {"from": low, "to": high, "mine_only": true, "my_wants": true})
 		_from = null
 
 

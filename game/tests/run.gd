@@ -132,6 +132,10 @@ func _initialize() -> void:
 
 func _test_files() -> Array[String]:
 	var found: Array[String] = []
+	# One file on its own.
+	if _test_dir.ends_with(".gd"):
+		found.append(_test_dir)
+		return found
 	for name in DirAccess.get_files_at(_test_dir):
 		if name.begins_with("test_") and name.ends_with(".gd"):
 			found.append("%s/%s" % [_test_dir, name])

@@ -619,7 +619,7 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		"door":
 			return carpentry.hold_door(name, args.at, args.is_open) if _are(args, {"at": TYPE_VECTOR2I, "is_open": TYPE_BOOL}) else NONSENSE
 		"unplan":
-			return carpentry.unplan(name, args.from, args.to) if _are(args, {"from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I}) else NONSENSE
+			return carpentry.unplan(name, args.from, args.to, bool(args.get("mine_only", false)), bool(args.get("my_wants", false))) if _are(args, {"from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I}) else NONSENSE
 		"build_piece":
 			return carpentry.build(name, args.at) if _are(args, {"at": TYPE_VECTOR2I}) else NONSENSE
 		"take_piece":

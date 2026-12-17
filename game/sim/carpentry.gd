@@ -132,15 +132,25 @@ func _is_near(name: String, cells: Dictionary) -> bool:
 	return cells.keys().any(func(cell): return Plot.far_from(spot, Rect2i(cell, Vector2i.ONE)) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
 
 
-# Every plan between two places, whoever drew it.
-func unplan(name: String, from: Vector2i, to: Vector2i) -> String:
+# The plans between two places: my own from anywhere, and other people's only from close by, unless mine_only. With my_wants,
+# my own planned builds there go too. Other people's planned builds only ever go one at a time, with unwant.
+func unplan(name: String, from: Vector2i, to: Vector2i, mine_only := false, my_wants := false) -> String:
 	var low := from.min(to)
 	var high := from.max(to)
-	var gone: Array = _home().state.plans.keys().filter(func(at): return at == at.clamp(low, high))
+	var state := _home().state
+	var spot := _home().spot_of(name)
+	var gone: Array = state.plans.keys().filter(func(at):
+		if at != at.clamp(low, high):
+			return false
+		if state.plans[at].by == name:
+			return true
+		return not mine_only and Pieces.far_from(spot, at) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
 	if not gone.is_empty():
 		_home().change({"do": "plans", "what": "", "by": name, "list": gone})
-	for id in wanted_in(_home().state, low, high):
-		_home().change({"do": "wanted", "id": id, "want": null})
+	if my_wants:
+		for id in wanted_in(state, low, high):
+			if state.wanted[id].by == name:
+				_home().change({"do": "wanted", "id": id, "want": null})
 	return ""
 
 
@@ -195,9 +205,15 @@ func start(name: String, id: int) -> String:
 	return land.request(name, "place", want)
 
 
-func unwant(_name: String, id: int) -> String:
-	if _home().state.wanted.has(id):
-		_home().change({"do": "wanted", "id": id, "want": null})
+# My own planned build from anywhere, and someone else's only from close by.
+func unwant(name: String, id: int) -> String:
+	var state := _home().state
+	if not state.wanted.has(id):
+		return ""
+	var want: Dictionary = state.wanted[id]
+	if want.by != name and Plot.far_from(_home().spot_of(name), Plot.area(want)) > Homestead.BUILD_REACH + Homestead.REACH_SLACK:
+		return ""
+	_home().change({"do": "wanted", "id": id, "want": null})
 	return ""
 
 
