@@ -99,6 +99,24 @@ func test_the_largest_paste_fits_a_request(t):
 	t.ok(Messages.fits("request", {"action": "takes", "args": {"ids": ids, "tag": "Building", "item": "", "is_on": true}, "tag": ""}), "one tag")
 
 
+# Paste leaves out storage that can hold none of it, and a setup that isn't one is refused.
+func test_paste_leaves_out_what_cant_take_it(t):
+	begin()
+	var fridge := put("fridge", HERE)
+	var crate := put("crate", HERE + Vector2i(3, 0))
+	land.request(SAM, "paste_takes", {"ids": [fridge], "takes": {"tags": ["Meal"], "items": []}})
+	t.eq(land.state.builds[fridge].takes.tags, ["Meal"], "")
+	t.eq(land.request(JO, "paste_takes", {"ids": [fridge, crate], "takes": {"tags": ["Wood"], "items": []}}), "", "")
+	t.eq(land.state.builds[fridge].takes, {"tags": ["Meal"], "items": [], "by": SAM}, "the fridge keeps Meal")
+	t.eq(land.state.builds[crate].takes, {"tags": ["Wood"], "items": [], "by": JO}, "the crate takes Wood")
+	var before: Dictionary = land.state.builds.duplicate(true)
+	for bad in [{"tags": "Wood", "items": []}, {"tags": ["Wood"]}, {"tags": ["Nope"], "items": []}, {"tags": [], "items": ["nothing"]}, {"tags": [], "items": [], "by": 3}]:
+		t.eq(land.request(JO, "paste_takes", {"ids": [fridge, crate], "takes": bad}), Homestead.NONSENSE, "refused: %s" % bad)
+	t.eq(land.state.builds, before, "nothing changed")
+	t.eq(land.request(JO, "paste_takes", {"ids": [fridge, crate], "takes": null}), "", "")
+	t.ok(not land.state.builds[fridge].has("takes") and not land.state.builds[crate].has("takes"), "a null paste is still Anything")
+
+
 # The Storage app sends a box of 130 in chunks, and every one of them is set.
 func test_a_chip_on_130_crates_sets_them_all(t):
 	begin()

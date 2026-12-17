@@ -1976,11 +1976,16 @@ func _set_takes(name: String, ids: Array, tag: String, item: String, is_on: bool
 	return ""
 
 
-# A setup copied from somewhere else, or null to open them to Anything. Each keeps to what it can take.
+# A setup copied from somewhere else, or null to open them to Anything. Each keeps to what it can take, and any that can
+# take none of it is left as it is.
 func _paste_takes(name: String, ids: Array, takes: Variant) -> String:
+	if not Storing.is_sound(takes):
+		return NONSENSE
 	for id in ids:
 		if state.builds.has(id) and Storing.can_set(state.builds[id].what):
-			_write_takes(name, id, Storing.cleaned(takes, state.builds[id].what))
+			var kept: Variant = Storing.cleaned(takes, state.builds[id].what)
+			if takes == null or kept != null:
+				_write_takes(name, id, kept)
 	return ""
 
 
