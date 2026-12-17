@@ -22,6 +22,7 @@ func _init(path := ViewSettings.SETTINGS_FILE) -> void:
 
 func _ready() -> void:
 	var window := get_window()
+	_size = window.size
 	if remembers():
 		var kept := ViewSettings.load_window(settings_path)
 		if kept["size"] != null:
@@ -29,13 +30,13 @@ func _ready() -> void:
 			var size := fitted(kept["size"], window.min_size, room.size)
 			window.size = size
 			window.position = room.position + (room.size - size) / 2
+			_size = size
 		if kept.maximized:
 			window.mode = Window.MODE_MAXIMIZED
 		if kept.full_screen:
 			_before = Window.MODE_MAXIMIZED if kept.maximized else Window.MODE_WINDOWED
 			# Not the exclusive kind, so other windows can still come in front.
 			window.mode = Window.MODE_FULLSCREEN
-	_size = window.size
 	_note(window)
 	window.size_changed.connect(func(): _note(window))
 
