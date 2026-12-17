@@ -87,6 +87,10 @@ const WALK_OVER := "Walk over to do that"
 # Shift and drag with the watering can waters a row of tiles, no more than a can holds.
 const ROW_MOST := Water.CAN_HOLDS
 const SPRINKLES := "Waters %d tiles each morning"
+# What a tank gets from an hour of light rain, by the roof it catches it off.
+const OFF_ROOF := "Rain off %d tiles of roof\n%d an hour of rain"
+const NO_ROOF := "No roof beside it\n%d an hour of rain"
+const UNDER_ROOF := "Under a roof, so no rain"
 
 # Which slot of the hotbar is in my hand, unless the hammer is.
 var slot := 0
@@ -173,6 +177,9 @@ var _edge := MeshInstance3D.new()
 # Round the tiles a sprinkler waters and the tanks it draws from, while I'm placing one or pointing at it. Made as they're
 # needed, and kept.
 var _sprinkle_marks: Array[MeshInstance3D] = []
+# What the tanks catch the rain off, from _catches, and what it was for.
+var _caught := {}
+var _catch_key: Variant = null
 var _tank_paint := StandardMaterial3D.new()
 # The sides it can be used from.
 var _sides := SideMarks.new()
@@ -1314,9 +1321,31 @@ func _tell_of_water(id: int) -> String:
 	var build: Dictionary = Session.state.builds[id]
 	if build.what == "tank":
 		var water: int = build.get("water", 0)
-		return "%s\n%d of %d" % [Things.BUILDS.tank.name, water, Water.TANK_HOLDS]
+		return "%s\n%d of %d\n%s" % [Things.BUILDS.tank.name, water, Water.TANK_HOLDS, catch_words(_catches().get(id, -1.0))]
 	var why := Water.why_idle(Session.state, build)
 	return "%s\n%s" % [Things.BUILDS.sprinkler.name, why if why != "" else SPRINKLES % Water.SPRINKLES.size()]
+
+
+# Water.catches, kept until something changes, as it goes over every roof. extra is a tank being placed.
+func _catches(extra := {}) -> Dictionary:
+	var key := [extra.get("cell"), extra.get("turn")]
+	if _catch_key != key:
+		_catch_key = key
+		_caught = Water.catches(Session.state, extra)
+	return _caught
+
+
+func forget_catches() -> void:
+	_catch_key = null
+
+
+# What a tank gets from the rain, for a tank catching it off this many tiles of roof. Less than 0 is one under a roof.
+static func catch_words(roof: float) -> String:
+	if roof < 0.0:
+		return UNDER_ROOF
+	if roundi(roof) <= 0:
+		return NO_ROOF % roundi(Water.fills_an_hour(roof))
+	return OFF_ROOF % [roundi(roof), roundi(Water.fills_an_hour(roof))]
 
 
 # A finished tank or sprinkler right under the pointer, or 0. Only its own tiles count, with none of the room round it that
@@ -1553,6 +1582,8 @@ func _step_placing() -> void:
 	_show_ghost(is_plan)
 	if what == "sprinkler" and _mark_sprinkles(_to).is_empty():
 		note = "\n".join([note, Water.NO_TANK].filter(func(words: String) -> bool: return words != ""))
+	elif what == "tank":
+		note = "\n".join([note, catch_words(_catches(_to).get(-1, -1.0))].filter(func(words: String) -> bool: return words != ""))
 	if _was_pressed or _is_pressed and keeps_placing() and _cell != _last_placed:
 		if _why == "":
 			_last_placed = _cell

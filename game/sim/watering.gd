@@ -40,6 +40,11 @@ func morning(ended: float, been_here: Array) -> void:
 	ids.sort()
 	var levels := {}
 	var tanks := {}
+	# A tank finished after the rain had none of it, so it doesn't share in a roof's.
+	var dry := ids.filter(func(id: int) -> bool:
+		var build: Dictionary = state.builds[id]
+		return build.what == "tank" and build.get("done_day", -1) == day and build.has("done_hour") and not Water.has_rained_since(number, day, ended, build.done_hour, forced))
+	var roof := Water.catches(state, {}, dry)
 	for id: int in ids:
 		var build: Dictionary = state.builds[id]
 		if build.what != "tank":
@@ -49,7 +54,7 @@ func morning(ended: float, been_here: Array) -> void:
 		if build.left > 0 or Water.is_covered(state, Plot.cells_of(build)):
 			continue
 		var since: float = build.done_hour if build.get("done_day", -1) == day and build.has("done_hour") else Weather.DAY_START
-		levels[id] = mini(was + Water.tank_gain(number, day, ended, since, forced), Water.TANK_HOLDS)
+		levels[id] = mini(was + Water.tank_gain(number, day, ended, since, forced, roof.get(id, 0.0)), Water.TANK_HOLDS)
 		if levels[id] != was:
 			tanks[id] = levels[id]
 

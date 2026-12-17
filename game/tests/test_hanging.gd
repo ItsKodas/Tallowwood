@@ -3,19 +3,21 @@ extends RefCounted
 # Hanging strings of lights by clicking one hook and then the next, and taking them down with the hammer.
 
 const SAM := "Sam"
+# Where I stand, with the posts a few tiles round.
+const HERE := Vector2(22.5, 4.5)
 
 
 func _start(tree: SceneTree) -> Array:
 	var land := Homestead.start(7)
 	land.arrive(SAM, Looks.clean({"name": SAM}))
-	land.stand(SAM, Plot.START)
+	land.stand(SAM, HERE)
 	land.traffic._until_next = [1e9, 1e9]
 	land.traffic._until_hungry = 1e9
 	for id in land.state.builds.keys():
 		land.change({"do": "build", "id": id, "build": null})
 	land.state.wanted.clear()
 	for cell in land.state.wild.keys():
-		if Vector2(cell).distance_to(Plot.START) < 12.0:
+		if Vector2(cell).distance_to(HERE) < 12.0:
 			land.change({"do": "wild", "cell": cell, "what": ""})
 	var bar := Bag.empty(Things.BAR)
 	Bag.put(bar, "grass", 20)
@@ -35,8 +37,8 @@ func _start(tree: SceneTree) -> Array:
 	await tree.process_frame
 	tree.root.add_child(main)
 	main.around.arrives = false
-	main._on_joined(Plot.START, 0.0)
-	main.folks.spot = Plot.START
+	main._on_joined(HERE, 0.0)
+	main.folks.spot = HERE
 	await tree.process_frame
 	return [land, main, was]
 

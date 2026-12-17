@@ -82,6 +82,8 @@ var _work := ""
 # How far through a swing, from 0 to 1, and how long one takes.
 var _swing := 0.0
 var _pace := 0.4
+# At a barbecue, what they're doing with the tongs, or null.
+var _cooking: Cooking = null
 # What they're doing at a bench, and for how much longer.
 var _craft := ""
 var _craft_left := 0.0
@@ -163,6 +165,8 @@ func stand_at(spot: Vector2, facing: float, seconds: float) -> void:
 	var is_walking := seconds > 0.0 and moved / seconds > WALKING_FROM and _sits < 0.0
 	_walk(moved, turned, is_walking, seconds)
 	_swing = fposmod(_swing + seconds / _pace, 1.0) if _work != "" else 0.0
+	if _cooking != null:
+		_cooking.step(seconds)
 	if _craft_left > 0.0:
 		_craft_left -= seconds
 		if _craft_left <= 0.0 or is_walking:
@@ -173,7 +177,9 @@ func stand_at(spot: Vector2, facing: float, seconds: float) -> void:
 	_since += seconds
 	var is_still := not is_walking and _work == "" and _reaching <= 0.0 and _lies < 0.0 and _lying == 0.0
 	_still_for = _still_for + seconds if is_still else 0.0
-	manner.step(seconds, _work, _swing, is_still, _hands_have(), _lying == 1.0)
+	# Looking about at the barbecue, their face isn't on the work, and turning sausages is no strain.
+	var is_looking_about := _cooking != null and _cooking.beat == "look"
+	manner.step(seconds, "" if is_looking_about else _work, 0.0 if _cooking != null else _swing, is_still, _hands_have(), _lying == 1.0)
 	_take_pose(seconds)
 
 
@@ -206,6 +212,12 @@ func work(word: String, pace := 0.4) -> void:
 	_start(word)
 
 
+# At a barbecue with the tongs, turning the food now and then. seed is who they are, so every PC sees the same.
+func cook(seed: int) -> void:
+	work("tongs")
+	_cooking = Cooking.new(seed)
+
+
 # A moment at a bench, with a saw or a hammer. More of the same carries on.
 func craft(word: String, seconds: float) -> void:
 	_pace = CRAFT_PACE
@@ -214,6 +226,8 @@ func craft(word: String, seconds: float) -> void:
 
 
 func _start(word: String) -> void:
+	if word != "tongs":
+		_cooking = null
 	if word != _work:
 		_work = word
 		_swing = 0.0
@@ -317,6 +331,9 @@ func _take_pose(seconds: float) -> void:
 
 
 func _settles() -> float:
+	# Into standing still at a barbecue at an easy pace, and back into the tongs the way a swing starts.
+	if _cooking != null:
+		return SETTLES if not _cooking.is_moving() else lerpf(SETTLES, SWINGS, smoothstep(0.0, GETS_SWINGING, _cooking.since))
 	if _work != "":
 		return lerpf(SETTLES, SWINGS, smoothstep(0.0, GETS_SWINGING, _since))
 	var is_idle := manner.idle != "" or manner.is_spent or manner.is_thinking
@@ -339,12 +356,15 @@ func _wanted_pose() -> Dictionary:
 		return Moves.resting("").merged({"lift": 0.0, "grip": 0.0, "at": _hanging(-1.0), "left": _hanging(1.0), "feet": [Vector3(-FEET_APART, 0.0, 0.0), Vector3(FEET_APART, 0.0, 0.0)], "elbows": [ELBOWS_HANGING, ELBOWS_HANGING]}).merged(HEAD_UP)
 	if _sits >= 0.0:
 		return _sitting_pose()
-	var out := Moves.swinging(_work, _swing) if _work != "" else Moves.resting(_in_use())
+	var out := _cooking.pose() if _cooking != null else Moves.swinging(_work, _swing) if _work != "" else Moves.resting(_in_use())
 	if _work == "":
 		out.at = _hanging(-1.0) + (Vector3(-0.03, 0.1, 0.1) if _in_use() == "scythe" else Vector3.ZERO)
 	var breath := sin(manner.breath) * (1.0 - _walking) * (1.0 + manner.puff)
 	var elbows := ELBOWS if _work != "" or _held.mesh != null else ELBOWS_HANGING
 	out.merge(HEAD_UP)
+	if _cooking != null:
+		out.nod += _cooking.head().x
+		out.look += _cooking.head().y
 	out.elbows = [elbows, elbows]
 	out.lift = 0.0
 	out.grip = 1.0 if _work in Moves.TWO_HANDED else 0.0

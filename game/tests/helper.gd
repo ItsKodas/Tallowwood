@@ -7,11 +7,18 @@ const JO := "Jo"
 
 var land: Homestead
 
+# These tests were written when the land was smaller and everyone started 22 tiles further back along the road. They still play
+# there, cleared like where everyone starts now, so their tiles and spots mean what they did. It's all still on the land.
+const PLAYS_AT := Vector2(-22.0, 0.0)
+
 
 # New land comes with a full tank. Most tests are about something else, so it's taken away unless has_tank, and the next build
 # gets the number it would have had without it.
 func start(names := [SAM], has_tank := false) -> void:
 	land = Homestead.start(7)
+	for cell in land.state.wild.keys():
+		if (Vector2(cell) + Vector2.ONE * 0.5).distance_to(Plot.START + PLAYS_AT) <= Plot.CLEARING:
+			land.state.wild.erase(cell)
 	if not has_tank:
 		for id: int in land.state.builds.keys():
 			if land.state.builds[id].get("is_gift", false):
@@ -20,7 +27,7 @@ func start(names := [SAM], has_tank := false) -> void:
 					land.state.next_id = id
 	for i in names.size():
 		land.arrive(names[i], Looks.clean({"name": names[i]}))
-		land.stand(names[i], Plot.START_SPOTS[i])
+		land.stand(names[i], Plot.START_SPOTS[i] + PLAYS_AT)
 	land.take_changes()
 
 

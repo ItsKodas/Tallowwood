@@ -436,6 +436,7 @@ func empty() -> void:
 # What Session says.
 
 func _on_joined(spot: Vector2, facing: float) -> void:
+	hands.forget_catches()
 	empty()
 	var state := Session.state
 	if _around_number != state.number:
@@ -456,6 +457,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 
 
 func _on_changed(change: Dictionary) -> void:
+	hands.forget_catches()
 	_land_sounds.hear(change)
 	if drag.waits and change.do == "person" and change.name == Session.me:
 		drag.settle_after_glide()
@@ -519,7 +521,7 @@ func _on_changed(change: Dictionary) -> void:
 			_builds.change(change.id)
 			_strings.post_changed(change.id)
 			_signs_are_old = true
-			folks.ground_changed()
+			folks.build_changed(change.id, change.build)
 			if panel != null and panel.get("id") == change.id and change.build == null:
 				close_panel()
 		"string":

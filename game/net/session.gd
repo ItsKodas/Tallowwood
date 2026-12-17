@@ -21,6 +21,9 @@ signal keeping_changed(is_kept: bool)
 const PORT := 24680
 const MOST_PLAYERS := 10
 const JOIN_SECONDS := 10.0
+# Once the host's answered, a big land can take a while to come down a slow line. If the host goes, the link notices:
+# while the land comes, the places and traffic sent to everyone let in keep it from going quiet.
+const WELCOME_SECONDS := 60.0
 const STRANGER_SECONDS := 5.0
 const PLACE_SECONDS := 1.0 / 15.0
 const PLACE_NUMBERS := 6
@@ -31,8 +34,9 @@ const STRUGGLING_SECONDS := 3.0
 const MOST_CHANGES_AT_ONCE := 100
 # Goes up whenever an older save can't be read any more.
 # 2 has buildings in it. Both open here, but a game from before buildings must never open a 2.
-const SAVE_FORMAT := 2
-const OPENS := [1, 2]
+# 3 has the bigger land, which an older game would read as all in the wrong place.
+const SAVE_FORMAT := 3
+const OPENS := [1, 2, 3]
 # Everything anyone can be seen holding.
 static var _IN_HAND: Array = Things.ITEMS.keys() + [Things.HAMMER]
 # The last few mornings of each land are kept here too, in case an evening goes wrong.
@@ -50,6 +54,7 @@ const OLD_VERSION := "You've got an older version. Ask for the new zip."
 const FULL := "There's no room. Ten is the most."
 const SAME_PC := "This PC is already hosting."
 const WRONG := "That isn't right."
+const TOO_BIG := "This land's grown too big to send."
 const TOO_MANY := "Too many wrong tries. Wait a minute."
 # Wrong passwords from one house before it has to wait. The key in a code is far too long to guess.
 const MOST_WRONG := 5
@@ -80,6 +85,8 @@ var _secret := {}
 # Shared by everyone in this game, for Discord.
 var _party := ""
 var _join_seconds_left := 0.0
+# Whether the host's answered this try at joining, so the wait's only made longer once.
+var _is_answered := false
 # {player: {position, facing, held, work}}
 var _places := {}
 var _waits := {}
@@ -146,6 +153,7 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 		world = Homestead.start(randi())
 		_save_path = folder + SAVE_START + "%d" % (Time.get_unix_time_from_system() * 1000.0) + SAVE_END
 	else:
+		OldLand.grow(save.state, save.places)
 		world = Homestead.new(save.state, save.today)
 		_tokens = save.tokens
 		_places = save.places
@@ -233,6 +241,7 @@ func join(address: String, look: Dictionary, port: int, kind: String, secret: St
 	_my_look = Looks.clean(look)
 	_secret = {"kind": kind, "secret": secret}
 	_join_seconds_left = JOIN_SECONDS
+	_is_answered = false
 	return OK
 
 
@@ -440,6 +449,9 @@ func _hear_knock(peer: int, knock: Dictionary) -> void:
 		why = WRONG
 		if knock.kind == Door.PASSWORD:
 			_wrong[house] = {"count": count + 1, "seconds": WRONG_SECONDS}
+	# Better told than left waiting for a land they can't open.
+	if why == "" and Messages.is_too_big("welcome", {"state": state}):
+		why = TOO_BIG
 	if why != "":
 		_refuse(peer, why)
 		return
@@ -505,7 +517,8 @@ func _keep_morning() -> void:
 	DirAccess.remove_absolute(folder + EARLIER + start + "%d" % (state.day - MORNINGS_KEPT) + SAVE_END)
 
 
-# An older game that can't open this save would carry on from one of its earlier mornings, without any of the buildings.
+# An older game that can't open this save would carry on from one of its earlier mornings: one from before the buildings, or
+# from before the land grew.
 func _put_mornings_away() -> void:
 	DirAccess.make_dir_recursive_absolute(folder + EARLIER + OLDER)
 	for file in _mornings(_save_path.get_file(), EARLIER):
@@ -734,6 +747,9 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 		"refused":
 			_give_up(body.why)
 		"door":
+			if me == "" and not _is_answered:
+				_is_answered = true
+				_join_seconds_left = maxf(_join_seconds_left, WELCOME_SECONDS)
 			if me == "":
 				_link.send([Link.HOST], "knock", {"kind": _secret.kind, "proof": Door.proof(_secret.kind, _secret.secret, body.salt)})
 		"welcome":

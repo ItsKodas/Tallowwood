@@ -7,19 +7,21 @@ const SAM := "Sam"
 # A room from (23, 8) to (25, 9), with a serving window in its south wall at (24, 10).
 const HATCH := Vector2i(49, 20)
 const ON_LEDGE := Vector3(24.5, 1.05, 10.0)
+# Where everyone started when the land was smaller, cleared round so the room is.
+const START := Plot.START + preload("res://tests/helper.gd").PLAYS_AT
 
 
 func _start(tree: SceneTree) -> Array:
 	var land := Homestead.start(7)
 	land.arrive(SAM, Looks.clean({"name": SAM}))
-	land.stand(SAM, Plot.START)
+	land.stand(SAM, START)
 	land.traffic._until_next = [1e9, 1e9]
 	land.traffic._until_hungry = 1e9
 	for id in land.state.builds.keys():
 		land.change({"do": "build", "id": id, "build": null})
 	land.state.wanted.clear()
 	for cell in land.state.wild.keys():
-		if Vector2(cell).distance_to(Plot.START) < 12.0:
+		if Vector2(cell).distance_to(START) < 12.0:
 			land.change({"do": "wild", "cell": cell, "what": ""})
 	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
 	for x in range(23, 26):
@@ -40,7 +42,7 @@ func _start(tree: SceneTree) -> Array:
 	await tree.process_frame
 	tree.root.add_child(main)
 	main.around.arrives = false
-	main._on_joined(Plot.START, 0.0)
+	main._on_joined(START, 0.0)
 	await tree.process_frame
 	return [land, main, was]
 

@@ -258,7 +258,7 @@ func test_parking_app_fits(t):
 	land.state.builds[long].turn = 1
 	land.state.builds[long].parks = "deliveries"
 	land.state.no_parking = {}
-	for x in 44:
+	for x in Plot.SIZE.x:
 		land.state.no_parking[x] = "Somebody Long"
 	phone.parking().pick(long)
 	phone.parking()._is_stale = true
@@ -276,6 +276,8 @@ func test_parking_app_asks(t):
 	land.state.builds[bay].turn = 1
 	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.PARKING))
 	var app := phone.parking()
+	# The map shows only part of the road now: the part round where these tests play.
+	app.map.look_along(Plot.START.x + PLAYS_AT.x)
 	var asked := []
 	var hear := func(action, _why): asked.append(action)
 	Session.answered.connect(hear)
@@ -322,6 +324,7 @@ func test_parking_words_fit_with_the_longest_name(t):
 	put("gravel_path", Vector2i(30, 1))
 	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.PARKING))
 	var app := phone.parking()
+	app.map.look_along(Plot.START.x + PLAYS_AT.x)
 	app._is_stale = true
 	for at in [Vector2(10.5, -1.5), Vector2(20.5, -1.5), Vector2(30.5, -1.5)]:
 		move_map(app.map, at)

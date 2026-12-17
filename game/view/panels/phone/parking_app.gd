@@ -6,7 +6,7 @@ extends VBoxContainer
 
 signal back
 
-const HOW := "Click a bay to choose who parks there. Drag along the road to mark No parking. Drag over a mark to clear it. Nobody parks across a path to the road."
+const HOW := "Click a bay to choose who parks there. Drag along the road to mark No parking. Drag over a mark to clear it. Nobody parks across a path to the road. The wheel slides along the road."
 const NO_BAYS := "No bays yet. Build them by the road from the Parking tab of the build menu."
 const NOWHERE := "%s: nowhere to stop"
 # One line under the map, never wider than the screen, even with the longest name.
