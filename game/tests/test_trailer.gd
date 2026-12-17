@@ -464,3 +464,193 @@ func test_nothing_marked_under_the_pointer(t):
 	t.ok(not main.folks._ring.visible, "nobody ringed")
 	t.eq(main.hands.note, "", "no note by the pointer")
 	_close(stage)
+
+
+# The second half's scenes.
+
+# Every shot in shots.gd has its scene.
+func test_every_scene_has_a_script(t):
+	for shot in Shots.SHOTS:
+		t.ok(ResourceLoader.exists(SCENES % shot.scene), "scenes/%s.gd" % shot.scene)
+
+
+# Plays a shot through at 60 frames a second, calling each(into) after every frame.
+func _play_at(stage, scene, name: String, fps: float, each := Callable()) -> void:
+	var length: float = Cut.seconds(_shot(name).bars)
+	var frame := 1.0 / fps
+	var into := 0.0
+	while into < length:
+		scene.step(stage, into, length)
+		Session.step(frame)
+		if each.is_valid():
+			each.call(into)
+		into += frame
+
+
+# The days never reach the end of a day, so the game never waits for one to start, and none is ever ended by the game:
+# the scene moves the day on itself.
+func test_days_never_wait_for_start(t):
+	var saves := _owners_saves()
+	var stage = await _stage()
+	var scene := _scene_on(stage, "days")
+	var first_day: int = Session.state.day
+	var seen := {"waits": false, "latest": 0.0, "earliest": 99.0, "mornings": 0}
+	var mornings := [0]
+	Session.changed.connect(func(change): if change.do == "morning": mornings[0] += 1)
+	var check := func(_into):
+		seen.waits = seen.waits or Session.state.get("awaits_start", false)
+		seen.latest = maxf(seen.latest, Session.state.hour)
+		seen.earliest = minf(seen.earliest, Session.state.hour)
+	_play_at(stage, scene, "days", 60.0, check)
+	t.ok(not seen.waits, "never waits for the day to start")
+	t.ok(seen.latest <= 23.9, "never later than 23.9: %s" % seen.latest)
+	t.ok(seen.earliest >= 5.9, "never before dawn: %s" % seen.earliest)
+	t.eq(Session.state.day - first_day, 3, "three days on")
+	t.eq(mornings[0], 0, "the game never ended a day")
+	t.eq(Weather.now(Session.state, Session.state.hour).what, "clear", "still clear on the last day")
+	t.eq(_owners_saves(), saves, "nothing saved among the owner's")
+	t.eq(Session.folder, Stage.SAVES, "saves only go to the trailer's folder")
+	_close(stage)
+
+
+func test_days_grow(t):
+	var stage = await _stage()
+	var scene := _scene_on(stage, "days")
+	var counts := [Session.state.builds.size()]
+	var hours := [Session.state.hour]
+	var day := [Session.state.day]
+	var check := func(_into):
+		if Session.state.day != day[0]:
+			day[0] = Session.state.day
+			counts.append(Session.state.builds.size())
+			hours.append(Session.state.hour)
+	_play_at(stage, scene, "days", 60.0, check)
+	t.eq(counts.size(), 4, "four days: %s" % [counts])
+	for i in range(1, counts.size()):
+		t.ok(counts[i] > counts[i - 1], "more built on day %d than the day before: %s" % [i + 1, counts])
+	for hour in hours:
+		t.ok(hour < 7.0, "each day starts in the morning: %s" % [hours])
+	t.ok(not Session.state.strings.is_empty(), "string lights by the last day")
+	t.ok(Session.state.soil.values().any(func(soil): return Garden.stage(soil, Session.state.day) > 0), "the garden's come up")
+	_close(stage)
+
+
+# Whether a mate standing there is at a prep table, a counter or a serving window.
+func _at_kitchen(spot: Vector2) -> bool:
+	for build in Session.state.builds.values():
+		if build.what in ["prep_table", "counter"] and Plot.far_from(spot, Plot.area(build)) < 0.9:
+			return true
+	for edge in Session.state.walls:
+		if Session.state.walls[edge].what == "serving_window" and Edges.middle(edge).distance_to(spot) < 1.2:
+			return true
+	return false
+
+
+func test_rush_scene(t):
+	var stage = await _stage()
+	var scene := _scene_on(stage, "rush")
+	t.ok(Session.state.hour >= 18.0 and Session.state.hour <= 19.0, "about half past six: %s" % Session.state.hour)
+	var seen := {"fewest": 99, "cooking": [], "grilling": false, "nearest": INF, "away": []}
+	var bbq := Place.find("bbq")
+	var check := func(_into):
+		var traffic: Traffic = Session.world.traffic
+		seen.fewest = mini(seen.fewest, traffic.shoppers.size())
+		for one in traffic.shoppers:
+			if one.doing == "grilling":
+				seen.grilling = true
+		for name in Stage.MATES:
+			var spot: Vector2 = Session.world.spot_of(name)
+			seen.nearest = minf(seen.nearest, spot.distance_to(Traffic.grill_spot(Session.state.builds[bbq])))
+			if stage._poses[name].work in ["bbq", "tongs"] and not name in seen.cooking:
+				seen.cooking.append(name)
+			if not _at_kitchen(spot) and not name in seen.away:
+				seen.away.append(name)
+	var parked: Array = Session.world.traffic.vehicles.filter(func(one): return one.doing == Traffic.PARKED)
+	t.ok(parked.size() >= 3, "cars parked along the road: %s" % parked.size())
+	t.ok(parked.any(func(one): return one.kind in ["semi", "caravan", "ute"]), "and something bigger than a car: %s" % [parked.map(func(one): return one.kind)])
+	_play(stage, scene, "rush", check)
+	t.ok(seen.fewest >= 4, "at least four travellers the whole time: %s" % seen.fewest)
+	t.ok(seen.grilling, "a traveller cooks at the barbecue")
+	t.eq(seen.away, [], "every mate makes food or serves")
+	t.eq(seen.cooking, [], "no mate cooks")
+	t.ok(seen.nearest > 1.5, "no mate stands at the barbecue: nearest %s" % seen.nearest)
+	t.ok(Session.state.money > 0, "they sold something")
+	_close(stage)
+
+
+# Whether every mate is under a roof.
+func _all_under_roof() -> Array:
+	return Stage.MATES.filter(func(name): return not Session.state.roofs.has(Vector2i(Session.world.spot_of(name).floor())))
+
+
+func test_storm_scene(t):
+	var stage = await _stage()
+	stage.quiet_music()
+	var scene := _scene_on(stage, "storm")
+	t.ok(Session.state.hour >= 15.5 and Session.state.hour <= 16.5, "about four: %s" % Session.state.hour)
+	t.ok(not Session.state.strings.is_empty(), "string lights")
+	var out := []
+	var check := func(_into):
+		for name in _all_under_roof():
+			if not name in out:
+				out.append(name)
+	_play(stage, scene, "storm", check)
+	t.eq(Weather.now(Session.state, Session.state.hour).what, "storm", "a storm by the end")
+	t.eq(out, [], "every mate under the roof the whole time")
+	t.eq(stage.music.sounding(), [] as Array[String], "no storm song from the game")
+	_close(stage)
+
+
+# The storm comes in over the shot: clear to start with, and a storm well before the end.
+func test_storm_comes_in(t):
+	var stage = await _stage()
+	var scene := _scene_on(stage, "storm")
+	var whats := []
+	var check := func(_into):
+		var what: String = Weather.now(Session.state, Session.state.hour).what
+		if whats.is_empty() or whats.back() != what:
+			whats.append(what)
+	_play(stage, scene, "storm", check)
+	t.eq(whats, ["clear", "storm"], "clear, then a storm")
+	_close(stage)
+
+
+func test_end_card(t):
+	var stage = await _stage()
+	stage.quiet_music()
+	var words = Words.new()
+	_tree().root.add_child(words)
+	stage.words = words
+	var scene := _scene_on(stage, "end")
+	t.eq(Weather.now(Session.state, Session.state.hour).what, "storm", "still the storm")
+	t.eq(_all_under_roof(), [], "the mates still under the roof")
+	t.ok(not words._mark.visible, "no name before it starts")
+	_play(stage, scene, "end")
+	t.ok(words._mark.visible and words._mark.modulate.a >= 0.999, "the wordmark's up")
+	t.ok(words._last.visible and words._last.modulate.a >= 0.999, "and Early Access")
+	t.eq(words._last.text, "Early Access")
+	t.eq(stage.music.sounding(), [] as Array[String], "no storm song from the game")
+	words.free()
+	_close(stage)
+
+
+# The end holds the storm with no cut in the picture: the same view, carrying on from where the storm's ended.
+func test_end_holds_the_storm(t):
+	var storm: Dictionary = _shot("storm")
+	var end: Dictionary = _shot("end")
+	t.eq(end.camera.turn, storm.camera.turn, "the same turn")
+	t.eq(end.camera.zoom, storm.camera.zoom, "the same zoom")
+	var stage = await _stage()
+	_scene_on(stage, "storm")
+	var storm_ends: Vector2 = stage.main.folks.spot + Iso.map_direction(storm.camera.drift)
+	var hour_ends: float = Session.state.hour + Cut.seconds(storm.bars) / Day.SECONDS_AN_HOUR
+	var builds: int = Session.state.builds.size()
+	_close(stage)
+	stage = await _stage()
+	_scene_on(stage, "end")
+	t.ok(stage.main.folks.spot.distance_to(storm_ends) < 0.01, "the camera carries on from %s, at %s" % [storm_ends, stage.main.folks.spot])
+	t.ok(absf(Session.state.hour - hour_ends) < 0.01, "the clock carries on from %s, at %s" % [hour_ends, Session.state.hour])
+	t.eq(Session.state.builds.size(), builds, "the same place")
+	# The camera keeps drifting the way it was, as fast.
+	t.ok((end.camera.drift / end.bars).distance_to(storm.camera.drift / storm.bars) < 0.001, "the same drift: %s and %s" % [storm.camera.drift, end.camera.drift])
+	_close(stage)

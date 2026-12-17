@@ -16,6 +16,9 @@ const BAND_HIGH := 0.17
 const BAND_DARK := Color(Main.DARK, 0.62)
 # The end card: the wordmark is about this share of the screen's width, in whole screen pixels for each of its own.
 const MARK_WIDTH := 0.55
+# The middle of the end card, the wordmark and the line under it, as a share of the screen's height: in the upper part, so
+# the scene held under it still shows.
+const CARD_AT := 0.33
 const CARD_FADE := 1.0
 const LAST_LINE := "Early Access"
 const NAME := "TALLOWWOOD"
@@ -114,7 +117,7 @@ func _card(into: float) -> void:
 	var size := picture * each / scale
 	var room := _last.get_combined_minimum_size()
 	var gap := room.y
-	var top := (window.y - size.y - gap - room.y) / 2.0
+	var top := window.y * CARD_AT - (size.y + gap + room.y) / 2.0
 	_mark.size = size
 	_mark.position = (Vector2((window.x - size.x) / 2.0, top) * scale).round() / scale
 	_last.size = room

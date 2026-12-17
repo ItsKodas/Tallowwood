@@ -198,8 +198,29 @@ func _finish() -> void:
 	_is_done = true
 	for player in _players:
 		player.stop()
+	_hold_picture()
 	stage.close()
 	get_tree().quit()
+
+
+# The picture as it was last drawn, over everything, so the game closing under it never shows: this frame is drawn too, and
+# movie mode records it, as the trailer's last. Without a screen there's no picture to hold.
+func _hold_picture() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var picture := get_viewport().get_texture().get_image()
+	if picture == null:
+		return
+	var over := CanvasLayer.new()
+	over.layer = words.layer + 1
+	var shown := TextureRect.new()
+	shown.texture = ImageTexture.create_from_image(picture)
+	shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shown.stretch_mode = TextureRect.STRETCH_SCALE
+	shown.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	shown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	over.add_child(shown)
+	add_child(over)
 
 
 func _fail(why: String) -> void:
