@@ -77,13 +77,19 @@ func _init(build_id: int) -> void:
 	var all := ChunkyButton.new([{"words": "Take everything"}, {"key": "Hold F"}], take_all, true)
 	_hold_button = all if _is_pallet else put_matching
 	var parts := [Chunky.label(Things.BUILDS[build.what].name, Chunky.TITLE), shown]
+	var bottom: Control = close
 	if Storing.can_set(build.what):
 		_takes = Chunky.paragraph("", 300.0, Brush.WORDS - 1)
 		_strays = Chunky.paragraph("", 300.0, Brush.WORDS - 1, StorageMap.STRAY)
 		# They're wider once they're laid out, and more of the list fits.
 		for line in [_takes, _strays]:
 			line.resized.connect(_fit.bind(line))
-		parts += [_takes, _strays, Chunky.row([ChunkyButton.new([{"words": SET_UP}], func(): set_up.emit(id))])]
+		parts += [_takes, _strays]
+		# Set up goes beside Close, so the tallest panel still fits above the hotbar in the smallest room.
+		var gap := Control.new()
+		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bottom = Chunky.row([ChunkyButton.new([{"words": SET_UP}], func(): set_up.emit(id)), gap, close])
 	parts.append(Chunky.paragraph(hint, 300.0, Brush.WORDS - 1, Chunky.FAINT))
 	pack_row.list = "pack"
 	pack_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -92,7 +98,7 @@ func _init(build_id: int) -> void:
 		if mine != null:
 			Session.ask("store", {"id": id, "slot": slot, "many": Clicks.of_stack(mine.count, is_right), "list": "pack"}))
 	var pack := Chunky.stack([Chunky.label("Your backpack", Brush.WORDS - 1, Chunky.FAINT), pack_row], 4)
-	super(parts + ([Chunky.row([all])] if _is_pallet else ([Chunky.row([_who, _switch])] if sells else []) + [Chunky.row(buttons), pack]) + [close])
+	super(parts + ([Chunky.row([all])] if _is_pallet else ([Chunky.row([_who, _switch])] if sells else []) + [Chunky.row(buttons), pack]) + [bottom])
 	var unuseds: Array = [_who, _switch, put_matching, put_all] if _is_pallet else [all]
 	unuseds += [take_one, take_lots, _many, _bar] if _heap == "" else [_slots, put_all] + ([] if sells else [_who, _switch])
 	for unused: Node in unuseds:
@@ -168,8 +174,9 @@ func refresh() -> void:
 	if _takes != null:
 		var build: Dictionary = Session.state.builds[id]
 		var strays := Storing.strays(build)
-		# Two lines between them, so the tallest panel still fits above the hotbar. Set up shows the rest.
-		_says[_takes] = ["Takes: %s" % takes_words(build.get("takes")), 2 if strays.is_empty() else 1]
+		# Two lines of what it takes and one of what doesn't belong, so the tallest panel still fits above the hotbar in the
+		# smallest room. Set up shows the rest.
+		_says[_takes] = ["Takes: %s" % takes_words(build.get("takes")), 2]
 		_says[_strays] = [StorageApp.strays_words(strays), 1]
 		_strays.visible = not strays.is_empty()
 		_fit(_takes)

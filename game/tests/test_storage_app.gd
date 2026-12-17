@@ -425,7 +425,7 @@ func test_world_panel_takes_at_most_two_lines(t):
 	t.ok(line.size.x > line.wraps_at, "wider than it wraps at: %s" % line.size.x)
 	t.ok(Brush.words_size(whole, line.size.x, line.font_size).y <= two + 0.5, "the whole list fits in two lines here")
 	t.eq(line.text, whole, "so it's all there")
-	# With what doesn't belong as well, they have a line each, so the panel still fits above the hotbar.
+	# What doesn't belong has one line, so the panel still fits above the hotbar.
 	var strays := ["strawberry_runners", "loaves", "wraps", "small_pack", "pineapple_tops", "pumpkin_seeds", "lettuce_seeds", "watering_can"]
 	var odd := put("shelves", AT + Vector2i(12, 0), {"tags": [], "items": ["glass"], "by": SAM})
 	for item in strays:
@@ -443,7 +443,7 @@ func test_world_panel_takes_at_most_two_lines(t):
 	fourth.refresh()
 	await tree.process_frame
 	var odd_takes: PixelLabel = _says(fourth)[0]
-	t.ok(odd_takes.size.y <= one + 0.5 and odd_takes.text.ends_with("…"), "and so does a long Takes: %s" % odd_takes.text)
+	t.ok(odd_takes.size.y > one + 0.5 and odd_takes.size.y <= two + 0.5 and odd_takes.text.ends_with("…"), "a long Takes still has two lines: %s" % odd_takes.text)
 	panel.free()
 	other.free()
 	third.free()
