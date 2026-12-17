@@ -29,8 +29,10 @@ var _slots: SlotRow
 var _is_pallet := false
 var _who := Chunky.label("")
 var _switch := ChunkyButton.new([])
-# What it takes, if it can be set up.
+# What it takes, if it can be set up: all of it, and the words and width it was last fitted to.
 var _takes: PixelLabel = null
+var _takes_says := ""
+var _takes_was := []
 # Mine, so it can be put in from as well as the hotbar.
 var pack_row := SlotRow.new(8)
 
@@ -75,6 +77,8 @@ func _init(build_id: int) -> void:
 	var parts := [Chunky.label(Things.BUILDS[build.what].name, Chunky.TITLE), shown]
 	if Storing.can_set(build.what):
 		_takes = Chunky.paragraph("", 300.0, Brush.WORDS - 1)
+		# It's wider once it's laid out, and more of the list fits.
+		_takes.resized.connect(_fit_takes)
 		parts += [_takes, Chunky.row([ChunkyButton.new([{"words": SET_UP}], func(): set_up.emit(id))])]
 	parts.append(Chunky.paragraph(hint, 300.0, Brush.WORDS - 1, Chunky.FAINT))
 	pack_row.list = "pack"
@@ -158,7 +162,8 @@ func refresh() -> void:
 		_many.text = "%d of %d" % [Bag.count(slots, _heap), most]
 		_bar.share = float(Bag.count(slots, _heap)) / most
 	if _takes != null:
-		_takes.text = "Takes: %s" % takes_words(Session.state.builds[id].get("takes"))
+		_takes_says = "Takes: %s" % takes_words(Session.state.builds[id].get("takes"))
+		_fit_takes()
 	if _is_pallet:
 		return
 	if _heap != "" and not _heap in Things.GOODS:
@@ -175,6 +180,27 @@ static func takes_words(takes: Variant) -> String:
 	for item: String in takes.items:
 		names.append(Things.ITEMS[item].name)
 	return ", ".join(names) if not names.is_empty() else "Nothing"
+
+
+func _fit_takes() -> void:
+	var width := maxf(_takes.wraps_at, _takes.size.x)
+	if [_takes_says, width] != _takes_was:
+		_takes_was = [_takes_says, width]
+		_takes.text = fitted(_takes_says, width, _takes.font_size)
+
+
+# A list of names in two lines at most, ending in dots after the last name that fits. Set up shows the rest.
+static func fitted(words: String, width: float, font_size := Brush.WORDS - 1) -> String:
+	var most := Brush.words_size("A\nA", -1.0, font_size).y
+	if Brush.words_size(words, width, font_size).y <= most:
+		return words
+	var names := words.split(", ")
+	while names.size() > 1:
+		names.resize(names.size() - 1)
+		var out := ", ".join(names) + "…"
+		if Brush.words_size(out, width, font_size).y <= most:
+			return out
+	return Brush.trimmed(words, width, font_size)
 
 
 func _is_private() -> bool:

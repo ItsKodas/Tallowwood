@@ -386,3 +386,42 @@ func test_world_panel_says_what_it_takes(t):
 			t.ok(at.position.x >= rect.position.x - 0.5 and at.end.x <= rect.end.x + 0.5, "%s inside the panel" % part.get_class())
 	panel.free()
 	leave_session()
+
+
+# Shelves set to take every tag and every item would list dozens of names, which pushed Close off the bottom of the
+# smallest window. It stops at two lines, and Set up shows the rest.
+func test_world_panel_takes_at_most_two_lines(t):
+	in_session()
+	var tree: SceneTree = Engine.get_main_loop()
+	var items := Storing.items_for("shelves")
+	var shelves := put("shelves", AT, {"tags": Storing.tags_for("shelves"), "items": items, "by": SAM})
+	var panel := StoragePanel.new(shelves)
+	tree.root.add_child(panel)
+	for frame in 3:
+		await tree.process_frame
+	var label: PixelLabel = _says(panel)[0]
+	var two := Brush.words_size("A\nA", -1.0, label.font_size).y
+	t.ok(label.size.y <= two + 0.5, "two lines at most: %s, not %s" % [two, label.size.y])
+	t.ok(label.text.begins_with("Takes: Raw, Wood") and label.text.ends_with("…"), "it starts as it did, and ends in dots: %s" % label.text)
+	t.ok(not label.text.contains(", …"), "the dots follow a name")
+	var short := put("shelves", AT + Vector2i(4, 0), {"tags": ["Food"], "items": ["glass"], "by": SAM})
+	var other := StoragePanel.new(short)
+	tree.root.add_child(other)
+	await tree.process_frame
+	t.eq(_says(other).map(func(one): return one.text), ["Takes: Food, Glass"], "a short one is all there")
+	# The panel's wider than the line first wraps at, so what fits in two lines at its real width is all there.
+	var some := {"tags": Storing.tags_for("shelves"), "items": ["flashlight", "glass", "loaves", "bricks"], "by": SAM}
+	var middling := put("shelves", AT + Vector2i(8, 0), some)
+	var third := StoragePanel.new(middling)
+	tree.root.add_child(third)
+	for frame in 3:
+		await tree.process_frame
+	var line: PixelLabel = _says(third)[0]
+	var whole := "Takes: %s" % StoragePanel.takes_words(some)
+	t.ok(line.size.x > line.wraps_at, "wider than it wraps at: %s" % line.size.x)
+	t.ok(Brush.words_size(whole, line.size.x, line.font_size).y <= two + 0.5, "the whole list fits in two lines here")
+	t.eq(line.text, whole, "so it's all there")
+	panel.free()
+	other.free()
+	third.free()
+	leave_session()
