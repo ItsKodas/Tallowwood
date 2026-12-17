@@ -10,6 +10,8 @@ var _drawn := {}
 var _job_marks := {}
 var _job_paint := StandardMaterial3D.new()
 var _job_mesh: Mesh
+# {id: true} for the plans on my jobs, drawn in the deeper blue.
+var _on_jobs := {}
 # Ghosts where what I'm moving is going, while my character carries it there: {var_to_str(place): node}.
 var _move_ghosts := {}
 
@@ -41,16 +43,28 @@ func change(id: int) -> void:
 	var want: Dictionary = _wanted[id]
 	var node := MeshInstance3D.new()
 	node.mesh = BuildLook.mesh(want.what)
-	node.material_override = Houses.plan_paint()
+	node.material_override = Houses.plan_paint(_on_jobs.has(id))
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.transform = BuildLook.standing_at(want).translated(Vector3.UP * 0.03)
 	add_child(node)
 	_drawn[id] = node
 
 
+func paint_of(id: int) -> Material:
+	return _drawn[id].material_override
+
+
 # Marks the plans on my jobs, by where they are on the ground, in my colour.
 func mark_jobs(places: Array, colour: Color) -> void:
 	_job_paint.albedo_color = colour
+	var mine := {}
+	for id in _wanted:
+		if Plot.middle_of(_wanted[id]) in places:
+			mine[id] = true
+	if mine != _on_jobs:
+		_on_jobs = mine
+		for id in _drawn:
+			_drawn[id].material_override = Houses.plan_paint(_on_jobs.has(id))
 	for at in _job_marks.keys():
 		if not at in places:
 			_job_marks[at].queue_free()

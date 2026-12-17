@@ -45,6 +45,12 @@ var _state := {}
 var _drawn := {}
 # {edge: {hinge, at, turn, opens, open, way, is_held, stays_shut}}
 var _doors := {}
+# A plan on my jobs is planned this way, not true, so it's drawn in its own blue.
+const ON_MY_JOBS := "mine"
+const MINE_TINT := Color(0.12, 0.42, 1.0)
+const MINE_AMOUNT := 0.9
+# {at: true} for the plans on my jobs.
+var _on_jobs := {}
 var _is_old := false
 # The floor I'm standing on, and the building it's part of.
 var _my_cell := Vector2i(-99, -99)
@@ -547,7 +553,7 @@ func _fill() -> void:
 	_stand(_shades, _state.walls.keys().filter(func(edge): return _state.walls[edge].what == "serving_window").map(PieceLook.standing))
 	for at in _state.plans:
 		var what: String = _state.plans[at].what
-		var look := [what, true, _joins(at, what), PieceLook.STAYS]
+		var look := [what, ON_MY_JOBS if _on_jobs.has(at) else true, _joins(at, what), PieceLook.STAYS]
 		if is_low_plan(at):
 			look.append(true)
 		stands.get_or_add(look, []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
@@ -626,7 +632,7 @@ func _put(look: Array, stands: Array) -> void:
 		if is_low:
 			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if look[1]:
-			out.material_override = plan_paint()
+			out.material_override = plan_paint(look[1] is String)
 			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_drawn[look] = out
 	_stand(_drawn[look], stands)
@@ -648,11 +654,33 @@ static func _stand(on: MultiMeshInstance3D, stands: Array) -> void:
 		many.set_instance_transform(i, stands[i])
 
 
-static func plan_paint() -> ShaderMaterial:
-	return Blocks.keep("plan", func():
+# Pale for a plan, and a deeper blue for one on my jobs, that my character's getting built.
+static func plan_paint(is_mine := false) -> ShaderMaterial:
+	return Blocks.keep("plan_mine" if is_mine else "plan", func():
 		var out := ShaderMaterial.new()
 		out.shader = preload("res://view/plan.gdshader")
+		if is_mine:
+			out.set_shader_parameter("tint", MINE_TINT)
+			out.set_shader_parameter("amount", MINE_AMOUNT)
 		return out)
+
+
+# The plans on my jobs, by where they are on the ground, as the job marks are, so they're drawn in the deeper blue.
+func mark_jobs(spots: Array) -> void:
+	var mine := {}
+	for at in _state.plans:
+		if Edges.middle(at) in spots:
+			mine[at] = true
+	if mine != _on_jobs:
+		_on_jobs = mine
+		_is_old = true
+
+
+# The paints that plans of this kind are drawn with just now, for tests.
+func paints_of(at: Vector2i) -> Array:
+	var what: String = _state.plans[at].what
+	return _drawn.keys().filter(func(look): return look[0] == what and not (look[1] is bool and not look[1]) and _drawn[look].multimesh.instance_count > 0).map(
+		func(look): return _drawn[look].material_override)
 
 
 func _hang_doors() -> void:

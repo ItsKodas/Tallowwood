@@ -291,7 +291,7 @@ func _process(delta: float) -> void:
 		# Only once there's something on it, so an empty clipboard never clutters the screen.
 		job_sheet.visible = (build_mode.is_on or worker.is_working()) and not worker.jobs.list.is_empty()
 		if job_sheet.visible:
-			job_sheet.show_jobs(worker.jobs, state, worker.top_line, worker.doing())
+			job_sheet.show_jobs(worker.jobs, state, worker.top_line, worker.doing(), tray_counts())
 		tray.hint = _placing_keys() if build_mode.is_on else []
 		if build_mode.is_on and _tray_is_old:
 			_tray_is_old = false
@@ -319,7 +319,9 @@ func _process(delta: float) -> void:
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
 		folks.show_marker(build_mode.is_on)
 		_wishes.show_moves(worker.jobs.list.filter(func(job): return job.kind == Jobs.MOVE).map(func(job): return job.place.to))
-		_wishes.mark_jobs(_job_spots(), folks.marker_colour() if build_mode.is_on else Folks.colour_of(state.people[Session.me]))
+		var job_spots := _job_spots()
+		_wishes.mark_jobs(job_spots, folks.marker_colour() if build_mode.is_on else Folks.colour_of(state.people[Session.me]))
+		_houses.mark_jobs(job_spots)
 		_wishes.visible = _houses.shut < 1.0
 		screen.show_through(_houses.seen_through, _houses.gone)
 		_shut = smoothstep(0.0, 1.0, _houses.shut)

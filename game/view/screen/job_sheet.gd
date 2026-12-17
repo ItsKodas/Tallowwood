@@ -4,7 +4,8 @@ extends Control
 # My character's jobs, top right: a job sheet on a clipboard, in the order it'll do them. Each job is a line: its name, and
 # to the right what's happening, walking, building, or a few words for why it's waiting. The same job one after another,
 # waiting for the same thing, is one line, with how many after its name. Pointing at a line shows the whole reason, and
-# clicking it drops its jobs.
+# clicking it drops its jobs. At the bottom, everything the list still needs, each with what I have of it out of all it
+# takes, green with enough and red without.
 
 # The first of the line's jobs, by where it is on the list, and how many there are.
 signal dropped(from: int, many: int)
@@ -19,6 +20,11 @@ const FRIENDS := "Clear %s's plans"
 const CLICK := "Click to drop this job"
 const CLICK_ALL := "Click to drop these %d jobs"
 const MANY := " x%d"
+const NEEDS := "To finish"
+const ENOUGH_INK := Color("3f7d3a")
+# Between one thing needed and the next, and between its picture and its words.
+const NEEDS_GAP := 8.0
+const NEED_GAP := 2.0
 const WORDS := Brush.WORDS - 2
 const BOARD := Color("6b4a35")
 const BOARD_DARK := Color("3b2a22")
@@ -41,6 +47,8 @@ var _title := ""
 var _top_line := ""
 var _lines: Array[Dictionary] = []
 var _more := ""
+# {item, text, is_short} for each thing the list needs.
+var _needs: Array = []
 # Pointed at, or -1.
 var _pointed := -1
 # The screen's scale the sheet was last fitted at.
@@ -53,7 +61,7 @@ func _init() -> void:
 
 
 # What the sheet says. doing is {serial: words} for the job my character's on, as "walking" or "building".
-func show_jobs(jobs: Jobs, state: Dictionary, top_line: String, doing := {}) -> void:
+func show_jobs(jobs: Jobs, state: Dictionary, top_line: String, doing := {}, has := Callable()) -> void:
 	var lines: Array[Dictionary] = []
 	var i := 0
 	while i < jobs.list.size() and lines.size() < SHOWN:
@@ -66,14 +74,36 @@ func show_jobs(jobs: Jobs, state: Dictionary, top_line: String, doing := {}) -> 
 		lines.append(line)
 	var title := TITLE % jobs.list.size()
 	var more := MORE % (jobs.list.size() - i) if i < jobs.list.size() else ""
-	if lines == _lines and title == _title and top_line == _top_line and more == _more and _scale == Brush.screen_scale():
+	var needs := _needs_of(jobs, state, has)
+	if lines == _lines and title == _title and top_line == _top_line and more == _more and needs == _needs and _scale == Brush.screen_scale():
 		return
+	_needs = needs
 	_lines = lines
 	_title = title
 	_top_line = top_line
 	_more = more
 	_fit()
 	queue_redraw()
+
+
+# All the list's jobs take, in the order they need it, beside what I have.
+static func _needs_of(jobs: Jobs, state: Dictionary, has: Callable) -> Array:
+	if not has.is_valid():
+		return []
+	var totals := {}
+	for job in jobs.list:
+		var cost := Jobs.cost_of(state, job)
+		for item: String in cost:
+			totals[item] = totals.get(item, 0) + cost[item]
+	var out := []
+	for item: String in totals:
+		var got: int = has.call(item)
+		out.append({"item": item, "text": "%d/%d" % [got, totals[item]], "is_short": got < totals[item]})
+	return out
+
+
+func needs() -> Array:
+	return _needs
 
 
 # A job's line on its own: lines that come out the same, one after another, stack.
@@ -108,7 +138,34 @@ func words_fit() -> bool:
 	for line in _lines:
 		if Brush.words_size(_name_shown(line), -1.0, WORDS).x + BETWEEN + Brush.words_size(_words_shown(line), -1.0, WORDS).x > room:
 			return false
-	return [_title, _top_line, _more].all(func(text): return Brush.words_size(text, -1.0, WORDS).x <= room)
+	if _needs.any(func(need): return _need_size(need).x > room):
+		return false
+	return [_title, _top_line, _more, NEEDS].all(func(text): return Brush.words_size(text, -1.0, WORDS).x <= room)
+
+
+# A small picture as tall as a line of words, then the words.
+func _need_size(need: Dictionary) -> Vector2:
+	var line := _line_height()
+	return Vector2(line + NEED_GAP + Brush.words_size(need.text, -1.0, WORDS).x, line)
+
+
+# The needs in rows across the sheet, as lists of their places in _needs.
+func _need_rows() -> Array:
+	var rows := []
+	var wide := INF
+	for i in _needs.size():
+		var each := _need_size(_needs[i]).x
+		if rows.is_empty() or wide + NEEDS_GAP + each > _room():
+			rows.append([])
+			wide = -NEEDS_GAP
+		rows[-1].append(i)
+		wide += NEEDS_GAP + each
+	return rows
+
+
+# How tall the needs are at the bottom: a line for the words, and one for each row.
+func _needs_height() -> float:
+	return 0.0 if _needs.is_empty() else _line_height() * (1 + _need_rows().size()) + 4.0
 
 
 func _room() -> float:
@@ -225,7 +282,7 @@ func _first_job_top() -> float:
 func _fit() -> void:
 	_scale = Brush.screen_scale()
 	var line := _line_height()
-	var tall := _first_job_top() + line * _lines.size() + (line if _more != "" else 0.0) + PAD + EDGE
+	var tall := _first_job_top() + line * _lines.size() + (line if _more != "" else 0.0) + _needs_height() + PAD + EDGE
 	var wide := width()
 	offset_right = -Hud.MARGIN
 	offset_left = -Hud.MARGIN - wide
@@ -261,5 +318,21 @@ func _draw() -> void:
 			var words := _words_shown(_lines[i])
 			var right := size.x - EDGE - PAD - Brush.words_size(words, -1.0, WORDS).x
 			Brush.write(self, words, Vector2(right, rect.position.y + Brush.line_up(WORDS)), color, WORDS)
+	var below := _first_job_top() + line * _lines.size()
 	if _more != "":
-		Brush.write(self, _more, Vector2(x, size.y - EDGE - PAD - line + Brush.line_up(WORDS)), FAINT_INK, WORDS)
+		Brush.write(self, _more, Vector2(x, below + Brush.line_up(WORDS)), FAINT_INK, WORDS)
+		below += line
+	if _needs.is_empty():
+		return
+	draw_rect(Rect2(x, below + 2.0, paper.size.x - PAD * 2.0, 1.0), CLIP)
+	below += 4.0
+	Brush.write(self, NEEDS, Vector2(x, below + Brush.line_up(WORDS)), FAINT_INK, WORDS)
+	for row: Array in _need_rows():
+		below += line
+		var along := x
+		for i: int in row:
+			var need: Dictionary = _needs[i]
+			var icon := Icons.texture(need.item)
+			draw_texture_rect(icon, Rect2(Brush.snapped_on(self, Vector2(along, below)), Vector2.ONE * line), false)
+			Brush.write(self, need.text, Vector2(along + line + NEED_GAP, below + Brush.line_up(WORDS)), SHORT_INK if need.is_short else ENOUGH_INK, WORDS)
+			along += _need_size(need).x + NEEDS_GAP

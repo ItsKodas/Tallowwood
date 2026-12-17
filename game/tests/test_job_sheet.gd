@@ -217,3 +217,28 @@ func test_clicking_a_stack_drops_all_of_it(t):
 	sheet._gui_input(click)
 	t.eq(dropped, [[1, 4]], "the four after the one being walked to")
 	sheet.free()
+
+
+# At the bottom, everything the list still needs, and what I have of each.
+func test_the_sheet_totals_what_it_needs(t):
+	begin_land()
+	for x in 3:
+		draw_floor(Vector2i(14 + x, 8))
+	var jobs := Jobs.new()
+	var batch: Array = land.state.plans.keys().map(func(at): return {"kind": Jobs.PIECE, "place": {"at": at}})
+	batch.append({"kind": Jobs.WANT, "place": {"what": "fridge", "cell": Vector2i(14, 12), "turn": 0}})
+	batch.append({"kind": Jobs.TAKE_DOWN, "place": {"what": "crate", "cell": Vector2i(20, 12), "turn": 0}})
+	jobs.add_batch(land.state, batch, Vector2(15.5, 8.5))
+	var floor_planks: int = Things.PIECES.timber_floor.cost.planks * 3
+	var has := {"planks": 5}
+	var sheet := make_sheet()
+	sheet.show_jobs(jobs, land.state, "", {}, func(item): return has.get(item, 0))
+	t.eq(sheet.needs(), [
+		{"item": "planks", "text": "5/%d" % (floor_planks + 8), "is_short": true},
+		{"item": "glass", "text": "0/1", "is_short": true}], "taking down needs nothing")
+	has = {"planks": 99, "glass": 1}
+	sheet.show_jobs(jobs, land.state, "", {}, func(item): return has.get(item, 0))
+	t.eq(sheet.needs().map(func(need): return need.is_short), [false, false], "enough of both")
+	await frames()
+	t.ok(sheet.words_fit(), "")
+	sheet.free()
