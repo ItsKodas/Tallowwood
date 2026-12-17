@@ -61,6 +61,7 @@ func test_toggled(t):
 
 func test_cleaned_and_sound(t):
 	t.eq(Storing.cleaned({"tags": ["Food", "Wood"], "items": ["tomatoes"], "by": "X"}, "wood_rack"), {"tags": ["Wood"], "items": []})
+	t.eq(Storing.cleaned({"tags": ["Food", "Raw"], "items": []}, "crate"), {"tags": ["Raw", "Food"], "items": []}, "tags in list order")
 	t.eq(Storing.cleaned({"tags": "Food", "items": 3}, "crate"), null)
 	t.eq(Storing.cleaned("Food", "crate"), null)
 	t.eq(Storing.cleaned({"tags": ["Meal"], "items": []}, "crate"), null, "nothing left")

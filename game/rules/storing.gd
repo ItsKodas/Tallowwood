@@ -88,6 +88,7 @@ static func cleaned(takes: Variant, what: String) -> Variant:
 	for tag in takes.tags:
 		if tag is String and tag in allowed_tags and not tag in tags:
 			tags.append(tag)
+	tags.sort_custom(func(a, b): return TAGS.find(a) < TAGS.find(b))
 	var items := []
 	for item in takes.items:
 		if item is String and item in allowed_items and not item in items:

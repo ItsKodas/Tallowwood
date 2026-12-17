@@ -190,16 +190,25 @@ func put_plates(name: String, id: int) -> String:
 	var fridge: Dictionary = state.builds[id].duplicate()
 	var old: Array = state.people[name].get("old_plates", []).duplicate()
 	var still := []
+	var refused := false
+	var went_in := false
+	var was_full := false
 	for dish in state.people[name].get("plates", []):
+		if not Storing.wants(fridge, dish):
+			still.append(dish)
+			refused = true
+			continue
 		var into := plate_in(fridge, dish, dish in old)
 		if into.is_empty():
 			still.append(dish)
+			was_full = true
 			continue
+		went_in = true
 		old.erase(dish)
 		fridge.merge(into, true)
 	home.set_build(id, {"slots": fridge.slots, "yesterdays": fridge.get("yesterdays", {})})
 	home.set_person(name, {"plates": still, "old_plates": old})
-	return ""
+	return Homestead.WONT_TAKE if refused and not went_in and not was_full else ""
 
 
 # Handing over what the one at the front ordered.

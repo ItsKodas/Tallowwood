@@ -35,7 +35,7 @@ func test_one_tag_on_many_crates(t):
 	t.eq(set_tag(SAM, [a, b, fridge], "Food"), "", "")
 	for id in [a, b]:
 		t.eq(land.state.builds[id].get("takes"), {"tags": ["Food"], "items": [], "by": SAM}, "crate %d" % id)
-	t.ok(not land.state.builds[fridge].has("takes"), "the fridge can't be set up")
+	t.ok(not land.state.builds[fridge].has("takes"), "the fridge was skipped, it can't hold Food")
 
 
 func test_two_friends_tags_both_stay(t):
@@ -112,3 +112,39 @@ func test_a_save_with_takes_loads_and_checks(t):
 	t.ok(not Session._is_usable(found), "a tag list that isn't a list fails")
 	save.state.builds[id].erase("takes")
 	t.ok(Session._is_usable(found), "an old save with none loads")
+
+
+func food_crate_and_sam() -> int:
+	begin()
+	var id := put("crate")
+	land.request(SAM, "paste_takes", {"ids": [id], "takes": {"tags": ["Food"], "items": []}})
+	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
+	give(SAM, {"wood": 3, "tomatoes": 2})
+	return id
+
+
+func test_a_food_crate_refuses_wood_by_hand(t):
+	var id := food_crate_and_sam()
+	var bar: Array = land.state.people[SAM].bar
+	var wood_slot := bar.find_custom(func(s): return s != null and s.item == "wood")
+	t.eq(land.request(SAM, "store", {"id": id, "slot": wood_slot, "many": 3}), Homestead.WONT_TAKE, "wood refused")
+	t.eq(land.request(SAM, "store_all", {"id": id, "only_matching": false}), "", "")
+	t.eq(Bag.count(land.state.builds[id].slots, "tomatoes"), 2, "tomatoes in")
+	t.eq(Bag.count(land.state.builds[id].slots, "wood"), 0, "wood not")
+	t.eq(bar_count(SAM, "wood"), 3, "wood still carried")
+	t.eq(land.request(SAM, "store_all", {"id": id, "only_matching": false}), Homestead.WONT_TAKE, "only wood left")
+
+
+func test_hold_f_skips_what_doesnt_go_in(t):
+	var id := food_crate_and_sam()
+	var slots: Array = land.state.builds[id].slots.duplicate(true)
+	slots[0] = {"item": "tomatoes", "count": 1}
+	land.set_build(id, {"slots": slots})
+	var after := Homestead.after_putting_in(land.carried(SAM), land.state.builds[id])
+	t.ok(not after.is_empty(), "the tomatoes would go in")
+	var left := 0
+	for bar in [after.bar, after.pack]:
+		for s in bar:
+			if s != null and s.item == "wood":
+				left += s.count
+	t.eq(left, 3, "wood stays carried")

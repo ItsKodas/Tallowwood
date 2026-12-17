@@ -1729,7 +1729,7 @@ func _store(name: String, id: int, slot: int, many: int, list := "bar") -> Strin
 	if slot < 0 or slot >= bar.size() or bar[slot] == null or many < 1:
 		return NONSENSE
 	var build: Dictionary = state.builds[id]
-	if not takes(build.what, bar[slot].item):
+	if not Storing.wants(build, bar[slot].item):
 		return WONT_TAKE
 	var slots: Array = build.slots.duplicate(true)
 	if Bag.pour_like(bar, slot, slots, many) == 0:
@@ -1793,13 +1793,17 @@ func _store_all(name: String, id: int, only_matching: bool, from_near := false) 
 	var carry := carried(name)
 	var slots: Array = build.slots.duplicate(true)
 	var found := false
+	var refused := false
 	var moved := 0
 	for bar in [carry.bar, carry.pack]:
 		var goes_in := range(bar.size()).filter(func(i): return bar[i] != null and puts_in(build, bar[i].item, only_matching))
 		found = found or not goes_in.is_empty()
+		refused = refused or range(bar.size()).any(func(i): return bar[i] != null and not stays_on_you(bar[i].item) and takes(build.what, bar[i].item) and not Storing.wants(build, bar[i].item))
 		for i in goes_in:
 			moved += Bag.pour(bar, i, slots, bar[i].count)
 	if not found:
+		if refused:
+			return WONT_TAKE
 		return NOTHING_MATCHES if only_matching and not Things.is_stockpile(build.what) else NOTHING_TO_STORE
 	if moved == 0:
 		return FULL
@@ -1810,7 +1814,7 @@ func _store_all(name: String, id: int, only_matching: bool, from_near := false) 
 
 # Whether this goes in, putting everything in or only what it already has. A stockpile takes all of its own kind.
 static func puts_in(build: Dictionary, item: String, only_matching: bool) -> bool:
-	return not stays_on_you(item) and takes(build.what, item) and (not only_matching or Things.is_stockpile(build.what) or Bag.count(build.slots, item) > 0)
+	return not stays_on_you(item) and Storing.wants(build, item) and (not only_matching or Things.is_stockpile(build.what) or Bag.count(build.slots, item) > 0)
 
 
 # What putting in what matches would leave someone carrying, or {} if none of it would go in.
