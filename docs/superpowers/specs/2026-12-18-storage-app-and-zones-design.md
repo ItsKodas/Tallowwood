@@ -299,8 +299,8 @@ and a counter fit well inside the size limit.)*
   that the storage is still in a selling zone, as a driver may be walking over when a zone is rubbed out.
 - The back store never sells. Loose piles and pallets never sell, as now.
 - **Keep back** (`state.keeps`) counts the sign's zone, as today it counts the sign's reach: drivers never take the
-  last kept amount in the zone. Staff carry kept goods into the zone freely, so keeping 40 pumpkins back holds exactly 40
-  (in the shop, unsold) and the rest sell. This is how a player holds goods back now that "Make private" is gone.
+  last kept amount in the zone. Staff carry kept goods into the zone freely, so keeping 40 pumpkins back holds 40 in each
+  zone that sells them (in the shop, unsold) and the rest sell. This is how a player holds goods back now that "Make private" is gone.
   *(My call, after review and the fix check.)*
 - Open and closed (`state.is_closed`) stays one switch for the whole place.
 - A sign outside every zone sells nothing, and its panel says "Not in a shop".
@@ -329,7 +329,8 @@ and a counter fit well inside the size limit.)*
 
 - The storage panel's "Make private / Let drivers buy" switch becomes **"Not for sale"**: one click rubs the storage's
   tiles out of its zone and keeps them out, so it's back store and stays so when the zone grows. In the back store,
-  beside a zone, it offers **"Put in Cafe"**, which paints its tiles into that zone. *(My call, after review: a friend's
+  beside a zone, it offers **"Put in Cafe"**, which paints its tiles into that zone; next to a zone that's full
+  it says "Cafe is full (600 tiles)" instead, so a crate that can't join never sits there silently. *(My call, after review: a friend's
   seed crate caught in a new zone can be got out without the phone.)* "Not for sale" is about the spot, not the crate:
   a crate moved into the shop is in the shop.
 - The "private" request stops accepting storage; it stays for seats (`rules/rest.gd`, `sim/traffic.gd`, `view/main.gd`).
@@ -345,7 +346,8 @@ Run in `Homestead._init` after today's stockpile privacy fix-ups, before `is_pri
 
 - First, the tiles of every private storage are **kept out**.
 - Then one zone is made for each finished sign. Each counter or bell (through `Dishes.spot_for`) joins the zone of the
-  nearest sign within 10, or gets a zone of its own. These zones don't depend on the order builds are found in.
+  nearest sign within 10, or gets a zone of its own. Every tie in these steps goes to the sign or build with the lower
+  id, so the zones don't depend on the order builds are found in.
 - Then the middle tile of every storage that sells today (`shelves_near` of some sign, measured to its nearest edge)
   goes to the zone of the **nearest sign it sells at**. This comes first, so the promise below holds.
 - Then each zone takes tiles by the growth rule above, for each of its builds, with no size limit, skipping tiles
@@ -354,6 +356,10 @@ Run in `Homestead._init` after today's stockpile privacy fix-ups, before `is_pri
 - The promise, which a test checks on an old save: **nothing private starts selling, and nothing that sold at its nearest
   sign stops.** Storage two signs shared may afterwards sell at only one of them. *(My call, after the builder check:
   "exactly the same" can't hold once storage belongs to one zone.)*
+
+**"Within 14"** everywhere in this design (growing, joining, counters fetching, where prep puts plates, the bell's check)
+is one test: `Staff.LOOKS_WITHIN`, middle to middle, strictly under 14, as `Staff._fridge_with` and
+`Traffic._has_nearby` measure it today.
 
 ## Staff carrying (step 3)
 
@@ -469,7 +475,8 @@ The other-games reviewer's findings, in short:
   600-tile limits for painting, joining and growing; a finished sign making a zone; a counter near a zone growing it and
   taking in its kitchen; storage built near a shop joining it; a build near two zones joining the nearer; a sign built on
   a kept-out tile clearing it; an emptied auto-made zone removing itself; a table cooking from a crate across its zone,
-  beyond today's 16 tiles.
+  beyond today's 16 tiles; a fridge or prep table built later within 14 of a counter joining its zone; "Put in" and
+  joining refused at 600 tiles.
 - Selling: a sign sells only from its zone; back store never sells; keep back holds the kept amount in the zone; "Not for sale" tiles stay out when a zone grows; `sell()` refuses
   storage rubbed out of its zone.
 - Kitchen: counter staff and the bell check use fridges in their zone and back-store fridges within 14; prep puts
@@ -480,7 +487,8 @@ The other-games reviewer's findings, in short:
 - Tests that build signs with a bare `change({"do": "build"})` get a helper that also makes their zone (`test_traffic`,
   `test_open`, `test_phone`, `test_keep`, `test_walls`, `test_session`, `test_car_parks`, `test_music`); tests built on
   privacy (`test_keep`, `test_pile_sales`, `test_piles`, `test_sides`, `test_moving`) are rewritten to zones.
-- Stocker: fills menu ingredients first; never takes from a zone; respects keep back; two staff never take the same
+- Stocker: fills menu ingredients first; brings a full stack above the kept amount; skips a need with no back-store
+  source and moves on; never takes from a zone; two staff never take the same
   goods; a save mid-trip loses nothing; a shift ends with nothing lost. Helpers go back when someone queues.
 - Multiplayer: someone joining gets zones and setups; two players changing setups at once both apply.
 - **Seen in the game:** the phone turning sideways at 1090x617 and larger, the map, picking a box of storage, paste, a
@@ -576,6 +584,8 @@ games, and fit with the code. I checked their claims against the code before cha
 - Old saves give selling storage to its nearest sign's zone before anything grows, so the promise holds.
 - Keep back is one plain rule, so the Stocker never stalls on it; the planner skips any need it has no source for.
 - A build near two zones joins the nearer; rubbing out doesn't stop an auto-made zone removing itself.
+- Last check: old-save ties go to the lower id; a full zone says so on the storage; "within 14" is one named test;
+  keep back is per zone; tests added for the new rules.
 
 **Not taken**
 
