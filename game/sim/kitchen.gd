@@ -7,8 +7,8 @@ extends RefCounted
 # many. A person's plates are what's in their hands, and old_plates which of those are from yesterday. A counter's ticket
 # is {id, dish}: who's at the front and what they want.
 #
-# A fridge keeps what's made one night. Its kept is {dish: how many}: how many of its plates were made yesterday, and go off
-# tonight. They're taken first. A fridge without one, as in saves from before, has nothing from yesterday.
+# A fridge keeps what's made one night. Its yesterdays is {dish: how many}: how many of its plates were made yesterday,
+# and go off tonight. They're taken first. A fridge without one, as in saves from before, has nothing from yesterday.
 
 const SOMEONE_THERE := "Someone's using it."
 
@@ -138,7 +138,7 @@ func take_plate(name: String, id: int, dish: String) -> String:
 	var out := plate_out(state.builds[id], dish)
 	if out.is_empty():
 		return Homestead.GONE
-	home.set_build(id, {"slots": out.slots, "kept": out.kept})
+	home.set_build(id, {"slots": out.slots, "yesterdays": out.yesterdays})
 	if in_off != null:
 		home.set_carried(name, carry)
 		home.set_person(name, {"off_hand": null, "light_on": false})
@@ -147,34 +147,35 @@ func take_plate(name: String, id: int, dish: String) -> String:
 	return ""
 
 
-# A plate of this out of a fridge, yesterday's first: {slots, kept} for the fridge after, and is_old. Empty when there's none.
+# A plate of this out of a fridge, yesterday's first: {slots, yesterdays} for the fridge after, and is_old. Empty when
+# there's none.
 static func plate_out(fridge: Dictionary, dish: String) -> Dictionary:
 	var slots: Array = fridge.slots.duplicate(true)
 	if Bag.take(slots, dish, 1) == 0:
 		return {}
-	var kept: Dictionary = fridge.get("kept", {}).duplicate()
-	var is_old: bool = kept.get(dish, 0) > 0
-	_add_kept(kept, dish, -1)
-	return {"slots": slots, "kept": kept, "is_old": is_old}
+	var yesterdays: Dictionary = fridge.get("yesterdays", {}).duplicate()
+	var is_old: bool = yesterdays.get(dish, 0) > 0
+	_add_yesterdays(yesterdays, dish, -1)
+	return {"slots": slots, "yesterdays": yesterdays, "is_old": is_old}
 
 
-# A plate back in a fridge, as old as it was: {slots, kept} for the fridge after. Empty when there's no room.
+# A plate back in a fridge, as old as it was: {slots, yesterdays} for the fridge after. Empty when there's no room.
 static func plate_in(fridge: Dictionary, dish: String, is_old: bool) -> Dictionary:
 	var slots: Array = fridge.slots.duplicate(true)
 	if Bag.put(slots, dish, 1) > 0:
 		return {}
-	var kept: Dictionary = fridge.get("kept", {}).duplicate()
+	var yesterdays: Dictionary = fridge.get("yesterdays", {}).duplicate()
 	if is_old:
-		_add_kept(kept, dish, 1)
-	return {"slots": slots, "kept": kept}
+		_add_yesterdays(yesterdays, dish, 1)
+	return {"slots": slots, "yesterdays": yesterdays}
 
 
-static func _add_kept(kept: Dictionary, dish: String, many: int) -> void:
-	var now: int = kept.get(dish, 0) + many
+static func _add_yesterdays(yesterdays: Dictionary, dish: String, many: int) -> void:
+	var now: int = yesterdays.get(dish, 0) + many
 	if now > 0:
-		kept[dish] = now
+		yesterdays[dish] = now
 	else:
-		kept.erase(dish)
+		yesterdays.erase(dish)
 
 
 # Whatever's in my hands back in the fridge.
@@ -196,7 +197,7 @@ func put_plates(name: String, id: int) -> String:
 			continue
 		old.erase(dish)
 		fridge.merge(into, true)
-	home.set_build(id, {"slots": fridge.slots, "kept": fridge.get("kept", {})})
+	home.set_build(id, {"slots": fridge.slots, "yesterdays": fridge.get("yesterdays", {})})
 	home.set_person(name, {"plates": still, "old_plates": old})
 	return ""
 
@@ -263,16 +264,16 @@ func spoil() -> int:
 		var build: Dictionary = home.state.builds[id]
 		var is_fridge: bool = build.what == "fridge"
 		var has_dishes: bool = build.has("slots") and build.slots.any(func(slot): return slot != null and Dishes.is_dish(slot.item))
-		if has_dishes or not build.get("kept", {}).is_empty():
+		if has_dishes or not build.get("yesterdays", {}).is_empty():
 			var slots: Array = build.slots.duplicate(true)
-			var kept := {}
+			var yesterdays := {}
 			for dish in Dishes.ALL:
 				var here := Bag.count(slots, dish)
-				var going := mini(build.get("kept", {}).get(dish, 0), here) if is_fridge else here
+				var going := mini(build.get("yesterdays", {}).get(dish, 0), here) if is_fridge else here
 				thrown += Bag.take(slots, dish, going)
 				if is_fridge and here > going:
-					kept[dish] = here - going
-			home.set_build(id, {"slots": slots, "kept": kept} if is_fridge else {"slots": slots})
+					yesterdays[dish] = here - going
+			home.set_build(id, {"slots": slots, "yesterdays": yesterdays} if is_fridge else {"slots": slots})
 		if build.get("ticket") != null:
 			home.set_build(id, {"ticket": null})
 	for name in home.state.people:

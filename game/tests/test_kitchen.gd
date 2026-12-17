@@ -141,6 +141,34 @@ func test_put_back_they_stay_yesterdays(t):
 	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 5, "")
 
 
+func test_put_back_into_a_full_fridge(t):
+	kitchen()
+	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 1}, null, null, null]})
+	land.kitchen.spoil()
+	var slots: Array = land.state.builds[fridge].slots.duplicate(true)
+	Bag.put(slots, "garden_salad", 1)
+	land.set_build(fridge, {"slots": slots})
+	for i in 2:
+		land.request(SAM, "take_plate", {"id": fridge, "dish": "garden_salad"})
+	# Filled up meanwhile with what was made today, but for room for one plate.
+	land.set_build(fridge, {"slots": [{"item": "fruit_cup", "count": 20}, {"item": "fruit_cup", "count": 20}, {"item": "fruit_cup", "count": 20}, {"item": "garden_salad", "count": 19}]})
+	t.eq(land.request(SAM, "put_plates", {"id": fridge}), "", "")
+	t.eq(land.state.people[SAM].plates, ["garden_salad"], "one went back")
+	t.eq(land.request(SAM, "put_plates", {"id": fridge}), "", "and the other has nowhere to go")
+	t.eq(land.state.people[SAM].plates, ["garden_salad"], "")
+	t.eq(land.kitchen.spoil(), 2, "yesterday's, back in the fridge, and today's in my hands")
+	t.eq([Bag.count(land.state.builds[fridge].slots, "garden_salad"), Bag.count(land.state.builds[fridge].slots, "fruit_cup")], [19, 60], "")
+
+
+func test_a_moved_fridge_keeps_yesterdays(t):
+	kitchen()
+	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
+	land.kitchen.spoil()
+	t.eq(land.request(SAM, "move", {"id": fridge, "cell": Vector2i(18, 11), "turn": 0}), "", "")
+	t.eq(land.state.builds[fridge].cell, Vector2i(18, 11), "")
+	t.eq(land.kitchen.spoil(), 5, "still yesterday's")
+
+
 func test_a_served_plate_is_the_old_one(t):
 	kitchen()
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 1}, null, null, null]})

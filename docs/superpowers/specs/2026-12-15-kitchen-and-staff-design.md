@@ -50,7 +50,8 @@ wins. From bought produce, a lot breaks about even. Prices are fixed. *(my call:
 - **A fridge keeps food one extra night.** What's made today can still be sold tomorrow, but not the day after: a dish in a
   fridge survives its first night and goes off on its second. Anything not in a fridge, like plates in someone's hands or a
   ticket at the counter, goes off its first night. When anyone takes from a fridge, players or staff, yesterday's plates go
-  first, and a plate put back stays as old as it was. Each morning the morning card says how many dishes were thrown out.
+  first, and a plate put back stays as old as it was. Staff put back a plate they're still carrying at bedtime. Each
+  morning the morning card says how many dishes were thrown out.
   So you make for today and tomorrow, not for the week. This counts game days, so a crew that's away a real week loses
   nothing more. *(the owner's decision, 17 December 2026. It overrides the design review below, which cut "fridge food kept
   two days" because it stepped on the planned Baker job)*

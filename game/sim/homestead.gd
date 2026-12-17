@@ -2101,13 +2101,14 @@ func force_weather(what: String) -> void:
 
 
 func end_day() -> void:
+	var dropped := staff.put_plates_back()
 	traffic.clear()
 	staff.clear()
 	rescue.clear()
 	orders.call_back()
 	_asleep_for = 0.0
 	making.finish_all()
-	var spoiled := kitchen.spoil()
+	var spoiled := kitchen.spoil() + dropped
 	var wages := staff.pay()
 	var passed_out := []
 	var is_rushed := is_hurrying(state)

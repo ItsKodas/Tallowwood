@@ -111,6 +111,42 @@ func test_staff_put_a_plate_back_as_old_as_it_was(t):
 	t.eq(land.kitchen.spoil(), 1, "still yesterday's")
 
 
+# Someone fetching a plate from the fridge, who has it in their hands.
+func fetched(name: String) -> Dictionary:
+	var walker := {"name": name, "fridge": fridge, "dish": "garden_salad", "at": Vector2(21.0, 11.5), "facing": 0.0, "carries": "", "wait": 0.0}
+	land.staff.walkers.append(walker)
+	land.staff._take_plate(walker)
+	return walker
+
+
+func spoiled_tonight() -> int:
+	land.take_changes()
+	land.end_day()
+	return land.take_changes().filter(func(one): return one.do == "morning").back().report.spoiled
+
+
+func test_plates_staff_carry_at_bedtime_go_back(t):
+	kitchen()
+	# One salad from yesterday and one made today, both in someone's hands.
+	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 1}, null, null, null]})
+	land.kitchen.spoil()
+	var slots: Array = land.state.builds[fridge].slots.duplicate(true)
+	Bag.put(slots, "garden_salad", 1)
+	land.set_build(fridge, {"slots": slots})
+	t.eq([fetched("Kim").carries, fetched("Lee").carries], ["garden_salad", "garden_salad"], "")
+	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 0, "")
+	t.eq(spoiled_tonight(), 1, "yesterday's went back and off")
+	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 1, "today's went back and keeps")
+
+
+func test_a_plate_with_nowhere_to_go_at_bedtime_is_counted(t):
+	kitchen()
+	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 1}, null, null, null]})
+	fetched("Kim")
+	land.change({"do": "build", "id": fridge, "build": null})
+	t.eq(spoiled_tonight(), 1, "")
+
+
 func test_players_come_first(t):
 	kitchen()
 	sign_up()

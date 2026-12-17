@@ -297,24 +297,31 @@ func _take_plate(walker: Dictionary) -> void:
 	walker.facing = (Plot.middle_of(fridge) - walker.at).angle()
 	var out := Kitchen.plate_out(fridge, walker.dish)
 	if not out.is_empty():
-		home.set_build(walker.fridge, {"slots": out.slots, "kept": out.kept})
+		home.set_build(walker.fridge, {"slots": out.slots, "yesterdays": out.yesterdays})
 		walker.carries = walker.dish
 		walker.from = walker.fridge
 		walker.is_old = out.is_old
 	walker.wait = 0.6
 
 
-# Back where it came from, if there's room, as if it hadn't been taken: as old as it was.
-func _put_back(walker: Dictionary) -> void:
+# Back where it came from, if there's room, as if it hadn't been taken: as old as it was. Gives false when it had nowhere
+# to go.
+func _put_back(walker: Dictionary) -> bool:
 	if walker.carries == "":
-		return
+		return true
 	var home := _home()
 	var fridge: Dictionary = home.state.builds.get(walker.get("from", 0), {})
-	if not fridge.is_empty():
-		var into := Kitchen.plate_in(fridge, walker.carries, walker.get("is_old", false))
-		if not into.is_empty():
-			home.set_build(walker.from, into)
+	var into := {} if fridge.is_empty() else Kitchen.plate_in(fridge, walker.carries, walker.get("is_old", false))
+	if not into.is_empty():
+		home.set_build(walker.from, into)
 	walker.carries = ""
+	return not into.is_empty()
+
+
+# At bedtime, before what's made goes off, the plates they're carrying go back. Gives how many had nowhere to go, and
+# were thrown out.
+func put_plates_back() -> int:
+	return walkers.filter(func(walker): return not _put_back(walker)).size()
 
 
 func _prep(walker: Dictionary, id: int, table: Dictionary) -> void:
