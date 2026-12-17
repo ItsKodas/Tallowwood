@@ -234,8 +234,9 @@ func show_counts(has: Callable) -> void:
 		tile.refresh(_has, _is_build)
 
 
-# One thing to build: its picture, its name under it, and what I have of its first part out of what one takes. Pointing at
-# it says everything it takes.
+# One thing to build: its picture, with how many I could make in its corner, its name under it, and under that each thing
+# it takes, a little picture and what I have out of what one takes, green with enough and red without. Pointing at it says
+# everything it takes.
 class Tile:
 	extends BaseButton
 
@@ -244,6 +245,14 @@ class Tile:
 	# Names wrap onto this many lines, and every tile is that tall, so the row lines up.
 	const LINES := 2
 	const SHORT := Color("ff8a75")
+	const ENOUGH := Color("9be07a")
+	const CAN_MAKE := "x%d"
+	# More than this shows as this and a plus, so the row never outgrows the card.
+	const MOST_SHOWN := 99
+	# Between one part and the next on the row under the count.
+	const PARTS_GAP := 8.0
+	# Between a part's picture and its words.
+	const PART_GAP := 2.0
 
 	# Room beside the longest line, as drawn words can come out a little wider than measured.
 	const SLACK := 8.0
@@ -253,8 +262,10 @@ class Tile:
 
 	var what: String
 	var _shot: Texture2D
-	var _count := ""
+	var _make := ""
 	var _is_short := false
+	# {item, text, is_short} for each thing it takes.
+	var _parts: Array = []
 
 	func _init(build: String, shot: Texture2D, on_press: Callable) -> void:
 		what = build
@@ -273,12 +284,20 @@ class Tile:
 	func kind() -> Dictionary:
 		return Things.PIECES[what] if Things.PIECES.has(what) else Things.BUILDS[what]
 
-	# As wide as the picture, or as every name needs on its two lines, so no name is ever cut.
+	# As wide as the picture, or as every name needs on its two lines, so no name is ever cut, or as the widest row of what
+	# something takes.
 	static func inner_width(each: float) -> float:
 		if _names_need < 0.0:
 			for name in Things.PIECES.values().map(func(kind): return kind.name) + Things.BUILDS.values().map(func(kind): return kind.name):
 				_names_need = maxf(_names_need, _widest(lines_of(name)))
-		return ceilf(maxf(BuildShot.CELLS.x * each, _names_need + SLACK))
+		var parts := 0.0
+		for kind in Things.PIECES.values() + Things.BUILDS.values():
+			var wide := 0.0
+			for item: String in kind.get("cost", {}):
+				var part := {"item": item, "text": "%d+/%d" % [MOST_SHOWN, kind.cost[item]]}
+				wide += Icons.texture(item).get_size().x * each + PART_GAP + Brush.words_size(part.text, -1.0, WORDS).x + (PARTS_GAP if wide > 0.0 else 0.0)
+			parts = maxf(parts, wide)
+		return ceilf(maxf(maxf(BuildShot.CELLS.x * each, _names_need + SLACK), parts))
 
 	# A name on one line, or broken at the space that leaves its longer line shortest. They're drawn as they are, never
 	# wrapped again, so a name is never on three lines.
@@ -310,20 +329,57 @@ class Tile:
 			return
 		var each := _each()
 		var line := Brush.words_size("Ag", -1.0, WORDS).y
-		custom_minimum_size = Vector2(inner_width(each) + PAD * 2.0, BuildShot.CELLS.y * each + line * (LINES + 1) + PAD * 3.0).ceil()
+		custom_minimum_size = Vector2(inner_width(each) + PAD * 2.0, BuildShot.CELLS.y * each + line * LINES + _part_size({"item": "planks", "text": "0/0"}).y + PAD * 3.0).ceil()
 		queue_redraw()
 
 	func words_fit() -> bool:
 		var lines := _lines()
 		return lines.size() <= LINES and _widest(lines) + SLACK <= inner_width(_each())
 
-	func count_text() -> String:
-		return _count
+	func make_text() -> String:
+		return _make
+
+	func parts() -> Array:
+		return _parts
+
+	# Whether the row of what it takes fits across the card.
+	func parts_fit() -> bool:
+		return _parts_width() <= inner_width(_each()) + PAD
+
+	func _parts_width() -> float:
+		var wide := 0.0
+		for part in _parts:
+			wide += _part_size(part).x + (PARTS_GAP if wide > 0.0 else 0.0)
+		return wide
+
+	# A small picture, half the size of the ones on buttons, then the words.
+	func _part_size(part: Dictionary) -> Vector2:
+		var icon := _icon_size(part)
+		var words := Brush.words_size(part.text, -1.0, WORDS)
+		return Vector2(icon.x + PART_GAP + words.x, maxf(icon.y, words.y))
+
+	func _icon_size(part: Dictionary) -> Vector2:
+		return Icons.texture(part.item).get_size() * _each()
+
+	func _draw_part(part: Dictionary, corner: Vector2, color: Color) -> void:
+		var size := _part_size(part)
+		var icon := _icon_size(part)
+		draw_texture_rect(Icons.texture(part.item), Rect2(Brush.snapped_on(self, corner + Vector2(0.0, (size.y - icon.y) / 2.0)), icon), false,
+			Color(1.0, 1.0, 1.0, 0.5) if disabled else Color.WHITE)
+		var words := Brush.words_size(part.text, -1.0, WORDS)
+		Brush.write(self, part.text, Vector2(corner.x + icon.x + PART_GAP, corner.y + (size.y - words.y) / 2.0 + Brush.line_up(WORDS)), color, WORDS)
 
 	func refresh(has: Callable, is_build: bool) -> void:
 		var cost: Dictionary = kind().cost
-		_count = "" if cost.is_empty() else "%d/%d" % [has.call(cost.keys()[0]), cost.values()[0]]
-		_is_short = not cost.is_empty() and has.call(cost.keys()[0]) < cost.values()[0]
+		_parts = []
+		var most := -1
+		for item: String in cost:
+			var got: int = has.call(item)
+			var shown := "%d+" % MOST_SHOWN if got > MOST_SHOWN else str(got)
+			_parts.append({"item": item, "text": "%s/%d" % [shown, cost[item]], "is_short": got < cost[item]})
+			most = got / cost[item] if most < 0 else mini(most, got / cost[item])
+		_make = "" if cost.is_empty() else CAN_MAKE % most
+		_is_short = most == 0
 		# Radios and bells go on a table, and strings hang from hooks, from where my character stands. None of them can be a plan.
 		var is_hung := Strings.is_kind(what)
 		disabled = not is_build and (what in Tops.RIDERS or is_hung)
@@ -347,8 +403,15 @@ class Tile:
 		var lines := _lines()
 		for i in lines.size():
 			_write_middle(lines[i], below + line * i, color)
-		if _count != "":
-			_write_middle(_count, below + line * LINES, SHORT if _is_short else color)
+		# How many, in the picture's top right corner, edged so it reads over the picture.
+		if _make != "":
+			var wide := Brush.words_size(_make, -1.0, WORDS)
+			Brush.write_edged(self, _make, Vector2(size.x - PAD - wide.x - 1.0, PAD + 1.0 + Brush.line_up(WORDS)), Chunky.FAINT if disabled else SHORT if _is_short else Brush.LIGHT, WORDS)
+		var x := roundf((size.x - _parts_width()) / 2.0)
+		for part in _parts:
+			var wide := _part_size(part)
+			_draw_part(part, Vector2(x, below + line * LINES), Chunky.FAINT if disabled else SHORT if part.is_short else ENOUGH)
+			x += wide.x + PARTS_GAP
 
 	func _write_middle(text: String, top: float, color: Color) -> void:
 		var x := roundf((size.x - Brush.words_size(text, -1.0, WORDS).x) / 2.0)

@@ -107,9 +107,19 @@ func test_counts_show_have_and_need(t):
 	await frames()
 	tray.open_category(BuildTray.BUILDINGS)
 	var wall: Variant = tray.tiles().filter(func(tile): return tile.what == "timber_wall")[0]
-	t.eq(wall.count_text(), "3/2", "have 3, a wall takes 2")
+	t.eq(wall.make_text(), BuildTray.Tile.CAN_MAKE % 1, "3 planks make one wall of 2")
+	t.eq(wall.parts(), [{"item": "planks", "text": "3/2", "is_short": false}], "have 3, a wall takes 2")
+	has.planks = 1
+	tray.show_counts(func(item: String) -> int: return has.get(item, 0))
+	t.eq([wall.make_text(), wall.parts()[0].is_short], [BuildTray.Tile.CAN_MAKE % 0, true], "short")
 	has.planks = 40
 	tray.show_counts(func(item: String) -> int: return has.get(item, 0))
-	t.eq(wall.count_text(), "40/2", "")
+	t.eq(wall.make_text(), BuildTray.Tile.CAN_MAKE % 20, "")
 	t.ok(wall.tooltip_text.contains("2 planks"), wall.tooltip_text)
+	# Two parts: as many as the scarcer allows, and each has its own colour.
+	tray.open_category("Kitchen")
+	var fridge: Variant = tray.tiles().filter(func(tile): return tile.what == "fridge")[0]
+	t.eq(fridge.make_text(), BuildTray.Tile.CAN_MAKE % 0, "no glass, no fridge")
+	t.eq(fridge.parts(), [{"item": "planks", "text": "40/8", "is_short": false}, {"item": "glass", "text": "0/1", "is_short": true}], "")
+	t.ok(fridge.parts_fit(), "both fit across the card: %s of %s" % [fridge._parts_width(), BuildTray.Tile.inner_width(fridge._each())])
 	tray.free()
