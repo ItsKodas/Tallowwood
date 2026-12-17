@@ -500,8 +500,7 @@ static func capacity(state: Dictionary) -> int:
 
 # How many cars can park tonight, the phone's count: the roadside, and every car space cars can drive into and back out of.
 static func tonight(state: Dictionary) -> int:
-	var map := LaneMap.of(state)
-	return capacity(state) + map.spaces.keys().filter(func(cell: Vector2i) -> bool: return CarParkRoute.is_routable(map, cell)).size()
+	return capacity(state) + Traffic._usable_spaces(LaneMap.of(state))
 
 
 static func _count(state: Dictionary) -> int:

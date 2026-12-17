@@ -827,6 +827,54 @@ func test_driveway_under_a_moving_car_cant_be_taken_up(t):
 	t.eq(land.request(SAM, "take_down", {"id": lane}), "", "so it can come up")
 
 
+func test_a_space_cant_go_down_under_a_moving_car(t):
+	car_park_open()
+	var car := land.traffic.add(true, "car", ["wood"])
+	t.ok(until(car, Traffic.TURNING_IN), "turning in")
+	var route: PackedVector2Array = car.route
+	var cell := Vector2i(-1, -1)
+	for at in route:
+		var one := Vector2i(at.floor())
+		if one.y >= 10 and one.y <= 13 and one.x >= 7 and one.x <= 37:
+			cell = one
+			break
+	t.ok(cell != Vector2i(-1, -1), "its way crosses the lane")
+	var spot := Vector2i(cell.x, 10)
+	reach_for(spot)
+	give(SAM, Things.BUILDS.car_space.cost)
+	var placing := {"what": "car_space", "cell": spot, "turn": 0}
+	t.eq(Homestead.why_not_here(land.state, "car_space", spot, 0, []), "", "a space could go there")
+	t.eq(land.request(SAM, "place", placing), Parking.PARKED_THERE, "but not on its way, at %s" % spot)
+	# An idle space close by, below the lane.
+	var idle := 0
+	for id: int in land.state.builds:
+		var one: Dictionary = land.state.builds[id]
+		if one.what == "car_space" and id != car.lot and one.cell.y == 16 and absi(one.cell.x - spot.x) <= 2:
+			idle = id
+	t.ok(idle != 0, "a space to move")
+	land.stand(SAM, Vector2(spot.x + 1.0, 14.5))
+	t.eq(land.request(SAM, "move", {"id": idle, "cell": spot, "turn": 0}), Parking.PARKED_THERE, "nor moved onto it")
+	t.ok(until(car, Traffic.IN_SPACE), "parked")
+	t.eq(land.request(SAM, "place", placing), "", "then it can go down")
+
+
+func test_driveway_on_the_way_out_cant_be_taken_up(t):
+	car_park_open()
+	var car := parked_in_space()
+	back_now(car)
+	t.ok(until(car, Traffic.BACKING_OUT, 2.0), "backing out")
+	var crossing := Vector2i(-1, -1)
+	for at in car.route:
+		var one := Vector2i(at.floor())
+		if one.y == -1 and driveway_at(one) != 0:
+			crossing = one
+			break
+	t.ok(crossing != Vector2i(-1, -1), "its way out crosses the roadside")
+	reach_for(Vector2i(crossing.x, 0))
+	t.eq(land.request(SAM, "take_down", {"id": driveway_at(crossing)}), Parking.PARKED_THERE, "the crossing at %s" % crossing)
+	t.eq(land.request(SAM, "take_down", {"id": car.lot}), Parking.PARKED_THERE, "and its space")
+
+
 func test_a_cut_way_out_waits_then_gives_up(t):
 	car_park_open()
 	var car := parked_in_space()
@@ -859,6 +907,9 @@ func test_the_day_ends_with_the_spaces_empty(t):
 	t.eq(land.state.in_spaces, {}, "the spaces are empty")
 	t.eq([land.traffic.vehicles.size(), land.traffic.shoppers.size()], [0, 0], "and so's everywhere else")
 	t.ok(land._changes.any(func(one): return one.do == "in_space" and one.space == 0 and one.car == {}), "everyone hears")
+	land.take_changes()
+	land.end_day()
+	t.ok(not land._changes.any(func(one): return one.do == "in_space"), "with nobody in a space, nothing's sent")
 
 
 func test_a_loaded_save_has_empty_spaces(t):

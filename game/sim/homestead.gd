@@ -1061,6 +1061,8 @@ func _place(name: String, build: Dictionary) -> String:
 	var what: String = build.what
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
 		return TOO_FAR
+	if _is_on_a_way(build):
+		return Parking.PARKED_THERE
 	var why := why_not_there(state, build, spots_here())
 	if why != "":
 		return why
@@ -1160,7 +1162,7 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 		return NONSENSE
 	if [build, to].any(func(one): return Plot.far_from(_spots[name], Plot.area(one)) > BUILD_REACH + REACH_SLACK):
 		return TOO_FAR
-	if _is_in_use(build, id):
+	if _is_in_use(build, id) or _is_on_a_way(to):
 		return Parking.PARKED_THERE
 	var why := why_not_move(state, id, to, spots_here())
 	if why != "":
@@ -1189,6 +1191,14 @@ func _is_in_use(build: Dictionary, id: int) -> bool:
 	if build.what == Parking.SPACE:
 		return traffic.is_space_in_use(id)
 	return build.what == Parking.DRIVEWAY and traffic.cells_in_use().has(Vector2i(build.cell))
+
+
+# Whether this would be a car space put down where a car on its way into a space or out of one will drive.
+func _is_on_a_way(build: Dictionary) -> bool:
+	if build.get("what", "") != Parking.SPACE:
+		return false
+	var in_use := traffic.cells_in_use()
+	return Plot.cells_of(build).any(func(cell: Vector2i) -> bool: return in_use.has(cell))
 
 
 static func same_place(one: Dictionary, other: Dictionary) -> bool:
@@ -1846,7 +1856,8 @@ func force_weather(what: String) -> void:
 
 func end_day() -> void:
 	# The cars in car spaces go with the rest of the traffic.
-	change({"do": "in_space", "space": 0, "car": {}})
+	if not state.get("in_spaces", {}).is_empty():
+		change({"do": "in_space", "space": 0, "car": {}})
 	traffic.clear()
 	staff.clear()
 	rescue.clear()
