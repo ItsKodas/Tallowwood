@@ -178,7 +178,7 @@ The host answers one request at a time. If two people race for a hook's last pla
   were "way to dim" and the light "should light up the ground around them".
   - How far a spot is from a bulb is measured flat, across the ground. A bulb reaches 0.9 tiles, in 3 rings, about as
     bright as a lantern. Side by side, a string's patches merge into one band of light on the ground under it.
-  - Up a wall, a post or a person the light only reaches knee high (0.6), fading upward, so a post a string hangs from
+  - Up a wall, a post or a person the light only reaches ankle high (0.3 above boards and decks), fading upward, so a post a string hangs from
     doesn't glow along its length.
 - **A second list for the shaders:** `string_list`, at most 32 strings.
   - It holds both hook points, the sag, the bulb count, the kind, and a twinkle number taken from the string's id.

@@ -224,7 +224,23 @@ func test_a_hook_too_far_says_so(t):
 	t.eq(main.hands.hook_at_pointer(), far, "")
 	t.eq(main.hands.note, Homestead.TOO_FAR, "")
 	t.eq(land.state.strings.size(), 0, "")
-	t.ok(near != far, "")
+	await _end(tree, main, started[2])
+
+
+# The first hook has to be in reach too.
+func test_a_first_hook_too_far_says_so(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var said := []
+	main.hands.said.connect(func(text): said.append(text))
+	_post(land, Vector2(31.5, 6.5))
+	main.hands.start_hanging("string_lights")
+	_point(main, _top(Vector2(31.5, 6.5)))
+	t.eq(main.hands.note, Homestead.TOO_FAR, "pointing")
+	_click(land, main, _top(Vector2(31.5, 6.5)))
+	t.eq([said, main.hands.is_hanging_from()], [[Homestead.TOO_FAR], false], "clicked")
 	await _end(tree, main, started[2])
 
 
@@ -248,4 +264,27 @@ func test_a_build_under_a_string_wins(t):
 	await tree.process_frame
 	_point(main, bulbs[bulbs.size() / 2])
 	t.eq(main.hands.string_at_pointer(), 0, "the crate behind it")
+	await _end(tree, main, started[2])
+
+
+# A path or deck under a string never stands in its way: strings over paths are the usual thing.
+func test_a_string_over_a_path_can_be_taken_down(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var a := _post(land, Vector2(20.5, 6.5))
+	var b := _post(land, Vector2(24.5, 6.5))
+	land.change({"do": "string", "id": land.state.next_id, "string": {"what": "string_lights", "from": a, "to": b, "by": SAM}})
+	var string: int = land.state.next_id - 1
+	for x in range(18, 27):
+		for y in range(4, 12):
+			land.change({"do": "build", "id": land.state.next_id, "build": {"what": "gravel_path", "cell": Vector2i(x, y), "turn": 0, "left": 0, "by": SAM}})
+	_tell(land)
+	await tree.process_frame
+	main.hands.start_taking_down()
+	var bulbs := Strings.bulbs(land.state, land.state.strings[string])
+	for i in [2, bulbs.size() / 2, bulbs.size() - 3]:
+		_point(main, bulbs[i])
+		t.eq(main.hands.string_at_pointer(), string, "bulb %d" % i)
 	await _end(tree, main, started[2])

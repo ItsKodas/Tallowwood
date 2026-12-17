@@ -37,7 +37,9 @@ const float ROOFED_TO = 1.95;
 const float DOT_REACH = 0.9;
 const float DOT_RINGS = 3.0;
 const float DOT_NEAR = 2.0;
-const float KNEE_HIGH = 0.3;
+const float ANKLE_HIGH = 0.3;
+// A deck or boards are lit in full, as the ground is.
+const float BOARDS_HIGH = 0.12;
 const vec3 BULB_LIGHT = vec3(3.0, 1.45, 0.48);
 // Christmas bulbs light the ground in their own colour, with no amber, and blue a little stronger so it shows on grass. Red,
 // green, blue and yellow, as StringsLook.XMAS.
@@ -89,7 +91,7 @@ vec3 string_dots(vec3 spot, vec2 pixel, bool inside) {
 			if (far >= DOT_REACH || inside && !under_roof(vec3(bulb.x, min(bulb.y, ROOFED_TO - 0.01), bulb.z))) {
 				continue;
 			}
-			float lit = dot_pool(far, pixel) * clamp(1.0 - spot.y / KNEE_HIGH, 0.0, 1.0);
+			float lit = dot_pool(far, pixel) * clamp(1.0 - (spot.y - BOARDS_HIGH) / ANKLE_HIGH, 0.0, 1.0);
 			if (how.y > 0.5) {
 				light += XMAS_LIGHT[int(mod(bulb_at, 4.0))] * twinkle(fract(how.z + bulb_at * TWINKLE_STEP), TIME) * how.x * lit;
 			} else {

@@ -2000,8 +2000,9 @@ func string_at_pointer() -> int:
 				along = (i + (point.distance_to(a) / maxf(a.distance_to(b), 0.001))) / (bulbs.size() - 1)
 	if best == 0:
 		return 0
-	# Anything else under the pointer, a table under a canopy say, wins. One of its own posts only wins near that end.
-	var under := _build_at_pointer(func(_build): return true)
+	# Anything else standing under the pointer, a table under a canopy say, wins. One of its own posts only wins near that
+	# end. What's on the ground, a path or a deck, never does: strings over paths are the usual thing.
+	var under := _build_at_pointer(func(build): return Things.BUILDS[build.what].in != "Ground")
 	if under == 0:
 		return best
 	var string: Dictionary = state.strings[best]
@@ -2021,7 +2022,10 @@ func _step_hanging() -> void:
 			_show_hook_mark(marked, hook_spot(state, hook), MARK_OFF if Strings.on_hook(state, hook).size() >= Strings.MOST_ON_HOOK else MARK_FAR, -1)
 			marked += 1
 	if picked != null:
-		_show_hook_mark(marked, hook_spot(state, picked), MARK if _is_in_reach(picked) else MARK_OFF, Strings.on_hook(state, picked).size())
+		var is_full := Strings.on_hook(state, picked).size() >= Strings.MOST_ON_HOOK
+		_show_hook_mark(marked, hook_spot(state, picked), MARK if _is_in_reach(picked) and not is_full else MARK_OFF, Strings.on_hook(state, picked).size())
+		if _hang_from == null and not _is_in_reach(picked):
+			note = Homestead.TOO_FAR
 	var why := ""
 	if _hang_from != null:
 		var to: Variant = picked if picked != null and not Strings.is_same(picked, _hang_from) else null
@@ -2044,7 +2048,9 @@ func _step_hanging() -> void:
 		_say(HOOK_HINT)
 		return
 	if _hang_from == null:
-		if Strings.on_hook(state, picked).size() >= Strings.MOST_ON_HOOK:
+		if not _is_in_reach(picked):
+			_say(Homestead.TOO_FAR)
+		elif Strings.on_hook(state, picked).size() >= Strings.MOST_ON_HOOK:
 			_say(Strings.POST_FULL if typeof(picked) == TYPE_INT else Strings.WALL_FULL)
 		else:
 			_hang_from = picked
