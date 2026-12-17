@@ -459,3 +459,95 @@ func test_moving_a_crossing_counts_once(t):
 	other.builds = land.state.builds.duplicate()
 	other.builds[d] = moved.merged({"left": 0})
 	t.eq(Parking.count_words(land.state, moved, d), Parking.count_change(land.state, other), "the columns it left are free again")
+
+
+# Laying a line or a rectangle of driveway at once.
+
+func test_laid_cells(t):
+	t.eq(Parking.laid(Vector2i(1, 1), Vector2i(4, 2), false), [Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1)], "a line along the longer way")
+	t.eq(Parking.laid(Vector2i(4, 2), Vector2i(1, 1), true), [Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2)], "a rectangle, in tile order")
+	t.eq(Parking.laid(Vector2i(3, 5), Vector2i(3, 2), false), [Vector2i(3, 2), Vector2i(3, 3), Vector2i(3, 4), Vector2i(3, 5)], "a line down")
+	t.eq(Parking.laid(Vector2i(0, 0), Vector2i(19, 19), true), [], "too many")
+	t.eq(Parking.laid(Vector2i(0, -4), Vector2i(0, -1), false), [Vector2i(0, -2), Vector2i(0, -1)], "none on the road")
+
+
+func test_known_gives_the_same_answers(t):
+	fresh()
+	put("driveway", Vector2i(12, -2))
+	put("driveway", Vector2i(12, -1))
+	put("long_bay", Vector2i(18, -2), 1)
+	put("crate", Vector2i(14, 2))
+	put("lantern", Vector2i(0, 0), 0, {"at": Vector2(16.9, 4.1), "angle": 0.3})
+	for x in [20, 21]:
+		for y in [3, 4, 5, 6]:
+			put("driveway", Vector2i(x, y))
+	put("car_space", Vector2i(20, 3))
+	grow(Vector2i(10, 5), "tree")
+	land.change({"do": "plans", "list": [Edges.of_cell(Vector2i(9, 6))], "what": "timber_floor", "by": SAM})
+	var known := {"on": Parking.by_cell(land.state), "strip": Parking.strip_of(land.state)}
+	for y in range(-2, 7):
+		for x in range(8, 25):
+			var build := {"what": "driveway", "cell": Vector2i(x, y), "turn": 0}
+			var plain := Homestead.why_not_there(land.state, build, [])
+			t.eq(Homestead.why_not_there(land.state, build, [], 0, known), plain, "at %s" % build.cell)
+
+
+func test_laying_a_rectangle(t):
+	fresh()
+	land.stand(SAM, Vector2(12.0, 12.0))
+	give(SAM, {"gravel": 12})
+	land.take_changes()
+	var cells := Parking.laid(Vector2i(10, 10), Vector2i(13, 13), true)
+	t.eq(land.request(SAM, "place_these", {"what": "driveway", "cells": cells}), "", "laid")
+	var built: Array = land.state.builds.values().filter(func(one: Dictionary) -> bool: return one.what == "driveway").map(func(one: Dictionary) -> Vector2i: return one.cell)
+	built.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return [a.y, a.x] < [b.y, b.x])
+	t.eq(built, cells.slice(0, 12), "the first 12 are built")
+	var planned: Array = land.state.wanted.values().filter(func(one: Dictionary) -> bool: return one.what == "driveway").map(func(one: Dictionary) -> Vector2i: return one.cell)
+	planned.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return [a.y, a.x] < [b.y, b.x])
+	t.eq(planned, cells.slice(12), "and the rest planned")
+	t.eq(land.take_changes().filter(func(one: Dictionary) -> bool: return one.do == "placed").size(), 1, "one sound")
+
+
+func test_a_rectangle_keeps_the_strip_rules(t):
+	fresh()
+	land.stand(SAM, Vector2(15.0, 2.0))
+	give(SAM, {"gravel": 99})
+	var cells := Parking.laid(Vector2i(10, -2), Vector2i(19, 1), true)
+	var shown := Homestead.lay_out(land.state, "driveway", cells, [])
+	t.eq(land.request(SAM, "place_these", {"what": "driveway", "cells": cells}), "", "laid")
+	var built: Array = land.state.builds.values().filter(func(one: Dictionary) -> bool: return one.what == "driveway").map(func(one: Dictionary) -> Vector2i: return one.cell)
+	t.eq(built.filter(func(cell: Vector2i) -> bool: return cell.y < 0).map(func(cell: Vector2i) -> int: return cell.x).reduce(func(a: int, b: int) -> int: return maxi(a, b)), 17, "8 across the strip")
+	t.eq(built.filter(func(cell: Vector2i) -> bool: return cell.y < 0).size(), 16, "both rows")
+	t.eq(built.filter(func(cell: Vector2i) -> bool: return cell.y >= 0).size(), 20, "and all the land")
+	t.eq(land.state.wanted.size(), 0, "nothing planned")
+	built.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return [a.y, a.x] < [b.y, b.x])
+	t.eq(shown.fits, built, "what showed while dragging")
+	t.eq(shown.why, Parking.CROSS_ONLY, "and why the rest didn't")
+
+
+func test_bad_rectangles_are_nonsense(t):
+	fresh()
+	t.eq(land.request(SAM, "place_these", {"what": "crate", "cells": [Vector2i(10, 10)]}), Homestead.NONSENSE, "not driveway")
+	var many: Array = []
+	for x in 61:
+		many.append(Vector2i(x, 10))
+	t.eq(land.request(SAM, "place_these", {"what": "driveway", "cells": many}), Homestead.NONSENSE, "too many")
+	t.eq(land.request(SAM, "place_these", {"what": "driveway", "cells": ["(1, 1)"]}), Homestead.NONSENSE, "not a cell")
+	t.eq(land.request(SAM, "place_these", {"what": "driveway", "cells": []}), Homestead.NONSENSE, "none")
+
+
+func test_a_big_drag_is_quick(t):
+	fresh()
+	var id := 1000
+	for y in range(0, 66):
+		for x in Plot.SIZE.x:
+			land.state.builds[id] = {"what": "driveway" if y < 40 else "crate", "cell": Vector2i(x, y), "turn": 0, "left": 0}
+			id += 1
+	var cells := Parking.laid(Vector2i(10, 40), Vector2i(39, 49), true)
+	t.eq(cells.size(), 300, "300 tiles")
+	var began := Time.get_ticks_usec()
+	var shown := Homestead.lay_out(land.state, "driveway", cells, [])
+	var took := Time.get_ticks_usec() - began
+	print("  laying out 300 tiles beside %d builds took %d us" % [land.state.builds.size(), took])
+	t.eq(shown.why, Homestead.NOT_CLEAR, "all on crates")
+	t.ok(took < 16000, "under 16 ms: %d us" % took)

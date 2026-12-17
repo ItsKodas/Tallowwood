@@ -122,6 +122,10 @@ static func strip_of(state: Dictionary, moving := 0, plans := true) -> Dictionar
 		var build: Dictionary = state.builds[id]
 		if id == moving or not build.has("cell"):
 			continue
+		# Only what starts on the strip can be on it.
+		var at: Vector2i = build.cell
+		if at.y >= 0:
+			continue
 		if build.what == DRIVEWAY and STRIP.has_point(build.cell):
 			columns[build.cell.x] = true
 		elif is_bay(build.what) and is_on_strip(build):
@@ -144,6 +148,53 @@ static func crossings(columns: Dictionary) -> Array[Vector2i]:
 			out[-1].y = x + 1
 		else:
 			out.append(Vector2i(x, x + 1))
+	return out
+
+
+# Most tiles of driveway one drag lays.
+const MOST_LAID := 300
+
+
+# The tiles of a drag from one to the other: a line along whichever way is further (along x on a tie), or the whole
+# rectangle. In tile order, none off the strip and the land, and [] when there'd be too many.
+static func laid(from: Vector2i, to: Vector2i, is_area: bool) -> Array[Vector2i]:
+	var low := Vector2i(mini(from.x, to.x), mini(from.y, to.y))
+	var high := Vector2i(maxi(from.x, to.x), maxi(from.y, to.y))
+	if not is_area:
+		if high.x - low.x >= high.y - low.y:
+			low.y = from.y
+			high.y = from.y
+		else:
+			low.x = from.x
+			high.x = from.x
+	var out: Array[Vector2i] = []
+	if (high.x - low.x + 1) * (high.y - low.y + 1) > MOST_LAID:
+		return out
+	for y in range(low.y, high.y + 1):
+		for x in range(low.x, high.x + 1):
+			if LaneMap.GRID.has_point(Vector2i(x, y)):
+				out.append(Vector2i(x, y))
+	return out
+
+
+# {cell: Array[int]}: every build's id under each of its tiles, or only those touching within, when given. For checking many
+# tiles at once.
+static func by_cell(state: Dictionary, within := Rect2i()) -> Dictionary:
+	var out := {}
+	var is_all := within.size == Vector2i.ZERO
+	# Nothing's bigger than a long bay, so anything starting further off than that can't touch.
+	var near := within.grow(12)
+	for id: int in state.builds:
+		var build: Dictionary = state.builds[id]
+		if not is_all and not build.has("at"):
+			var cell: Vector2i = build.cell
+			if not near.has_point(cell) or not Plot.area(build).intersects(within):
+				continue
+		for cell in Plot.cells_of(build):
+			if out.has(cell):
+				out[cell].append(id)
+			else:
+				out[cell] = [id]
 	return out
 
 
