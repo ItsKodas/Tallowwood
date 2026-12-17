@@ -24,6 +24,27 @@ const UNPLAN := "unplan"
 # How far inside the host's reach my character stands, so a step to one side never puts it out of reach.
 const STAND_IN := 0.5
 
+# Waiting reasons of my own, and the words on the job sheet.
+const CANT_GET_THERE := "Can't get there"
+const FAR_STORAGE := "%s in storage too far away: carry some"
+const WALKING := "walking"
+const BUILDING := "building"
+const STOPPED := "Stopped while you were away"
+const COUNTDOWN := "Stopping in %d s: move the mouse"
+# Bigger batches than this go along the rows, back and forth, rather than nearest first, which would take too long.
+const MOST_NEAREST := 64
+
+# What's in the way on the land, which may change when anything's built, taken down or moved.
+const _LAND_REASONS := [Homestead.CLEAR_IT, Homestead.NOT_CLEAR, Homestead.SOMEONE_THERE, Carpentry.FLOOR_FIRST,
+	Carpentry.WALLS_FIRST, Farming.GROWING, Carpentry.NO_FIRES, Carpentry.ON_A_FLOOR, Carpentry.MOVE_IT_FIRST,
+	Homestead.TOO_FAR, Homestead.BEHIND_WALL]
+const _SHORT := {
+	Homestead.CLEAR_IT: "clear the land", Homestead.NOT_CLEAR: "something in the way", Homestead.SOMEONE_THERE: "someone there",
+	Carpentry.FLOOR_FIRST: "floor first", Carpentry.WALLS_FIRST: "walls first", Farming.GROWING: "crop growing",
+	Carpentry.NO_FIRES: "campfire there", Carpentry.ON_A_FLOOR: "floor there", Carpentry.MOVE_IT_FIRST: "move what's on it",
+	CANT_GET_THERE: "can't get there", Homestead.TOO_FAR: "can't reach", Homestead.BEHIND_WALL: "can't reach",
+}
+
 const _BUILD_FIELDS := ["what", "cell", "turn", "at", "angle", "on", "ledge"]
 const _TAKE_DOWNS := [TAKE_DOWN, TAKE_PIECE, CLEAR_SOIL]
 const _PIECES := [PIECE, TAKE_PIECE]
@@ -75,15 +96,43 @@ func add_batch(state: Dictionary, kind_places: Array, from: Vector2) -> int:
 			groups[2].append(job)
 	var spot := from if list.is_empty() else middle(state, list.back())
 	for group in groups:
-		while not group.is_empty():
-			var best := 0
-			for i in group.size():
-				if spot.distance_squared_to(middle(state, group[i])) < spot.distance_squared_to(middle(state, group[best])):
-					best = i
-			var job: Dictionary = group.pop_at(best)
+		for job in _in_order(state, group, spot):
 			list.append(job)
 			spot = middle(state, job)
 	return new.size()
+
+
+# Nearest first from spot. A big batch, like a whole floor dragged at once, goes along its rows instead, back and forth,
+# starting at the end nearest spot.
+static func _in_order(state: Dictionary, group: Array, spot: Vector2) -> Array:
+	var middles := group.map(func(job): return middle(state, job))
+	var left := range(group.size())
+	var out := []
+	if group.size() > MOST_NEAREST:
+		var rows := {}
+		for i in left:
+			rows.get_or_add(floori(middles[i].y), []).append(i)
+		var ys := rows.keys()
+		ys.sort()
+		if absf(ys.back() - spot.y) < absf(ys.front() - spot.y):
+			ys.reverse()
+		var is_right := true
+		for y in ys:
+			var row: Array = rows[y]
+			row.sort_custom(func(a, b): return middles[a].x < middles[b].x if is_right else middles[a].x > middles[b].x)
+			for i in row:
+				out.append(group[i])
+			is_right = not is_right
+		return out
+	while not left.is_empty():
+		var best := 0
+		for k in left.size():
+			if spot.distance_squared_to(middles[left[k]]) < spot.distance_squared_to(middles[left[best]]):
+				best = k
+		var i: int = left.pop_at(best)
+		out.append(group[i])
+		spot = middles[i]
+	return out
 
 
 # The first job I'd do now, or -1. One that's waiting is skipped, and so is one that isn't in the budget once I've stepped
@@ -170,6 +219,107 @@ static func cost_of(state: Dictionary, job: Dictionary) -> Dictionary:
 		WANT:
 			return Things.BUILDS[job.place.what].cost
 	return {}
+
+
+# Why it can't be done from what I have, before anyone walks anywhere or asks the host: "Needs ..." or "".
+static func local_why(state: Dictionary, me: String, job: Dictionary) -> String:
+	var cost := cost_of(state, job)
+	if cost.is_empty():
+		return ""
+	var at := middle(state, job)
+	return Carpentry.still_needs(cost, func(item): return Homestead.has_of(state, me, at, item))
+
+
+# What the job sheet says for why it's waiting. When there'd be enough but it's in storage too far from the job, that's
+# what it says, so it's plain what to do.
+static func reason(state: Dictionary, me: String, job: Dictionary, host_why: String) -> String:
+	if not host_why.begins_with("Needs "):
+		return host_why
+	var cost := cost_of(state, job)
+	var at := middle(state, job)
+	for item in cost:
+		if Homestead.has_of(state, me, at, item) >= cost[item]:
+			continue
+		var anywhere: int = Carry.count(state.people[me], item)
+		for id in state.builds:
+			if state.builds[id].has("slots"):
+				anywhere += Bag.count(state.builds[id].slots, item)
+		if anywhere >= cost[item]:
+			return FAR_STORAGE % Things.ITEMS[item].name
+		break
+	return host_why
+
+
+# The few words the job sheet has room for. Pointing at the line shows the whole reason.
+static func short_words(why: String) -> String:
+	if _SHORT.has(why):
+		return _SHORT[why]
+	if why.begins_with("Needs ") and why.ends_with("."):
+		return "short " + why.trim_prefix("Needs ").trim_suffix(".").replace(" more ", " ")
+	for item in Things.ITEMS:
+		if why == FAR_STORAGE % Things.ITEMS[item].name:
+			return "%s too far away" % Things.ITEMS[item].name.to_lower()
+	return "can't do it"
+
+
+static func _is_goods(why: String) -> bool:
+	return why.begins_with("Needs ") or why.ends_with(" in storage too far away: carry some")
+
+
+# Lets waiting jobs try again, but only while I'm in build mode. "goods": what's in my pockets changed (near is null) or
+# what's in the storage build near is; only jobs that storage is for wake. "land": something was built, taken down or
+# moved, which may have cleared the way. "timer": every so often for what's in the way, but never "Can't get there", so a
+# parked truck can't send my character back and forth for ever.
+func wake(state: Dictionary, kind: String, near: Variant, in_build: bool) -> void:
+	if not in_build:
+		return
+	for job in list:
+		if job.why == "":
+			continue
+		match kind:
+			"goods":
+				if _is_goods(job.why) and (near == null or near in Homestead.storage_for(state, middle(state, job))):
+					job.why = ""
+			"land":
+				if job.why in _LAND_REASONS or job.why == CANT_GET_THERE:
+					job.why = ""
+			"timer":
+				if job.why in _LAND_REASONS:
+					job.why = ""
+
+
+# Back in build mode, everything tries again, since anything could have changed while I was away.
+func wake_all() -> void:
+	for job in list:
+		job.why = ""
+
+
+# As I step out of build mode: down the list in order, each job counted against what I have and the storage near it right
+# now. The jobs that fit are in, and nothing more is spent, even if a friend fills the storage. Jobs that cost nothing are
+# always in.
+func set_budget(state: Dictionary, me: String) -> void:
+	var spent := {}
+	var has := {}
+	for job in list:
+		var cost := cost_of(state, job)
+		var at := middle(state, job)
+		var key := Vector2i(at.floor())
+		var fits := true
+		for item in cost:
+			var known: Dictionary = has.get_or_add(key, {})
+			if not known.has(item):
+				known[item] = Homestead.has_of(state, me, at, item)
+			if known[item] - spent.get(item, 0) < cost[item]:
+				fits = false
+		job.in_budget = fits
+		if fits:
+			for item in cost:
+				spent[item] = spent.get(item, 0) + cost[item]
+
+
+func clear_budget() -> void:
+	for job in list:
+		job.in_budget = true
 
 
 # The middle of where the job is, on the land.

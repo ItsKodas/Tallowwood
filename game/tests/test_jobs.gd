@@ -291,3 +291,172 @@ func test_goals_are_quick(t):
 	var took := Time.get_ticks_msec() - began
 	t.ok(land.state.plans.size() >= 40, "%d walls" % land.state.plans.size())
 	t.ok(took < 200, "%d ms" % took)
+
+
+# Waiting, reasons, and the budget.
+
+func walls_in_a_row(many: int) -> Jobs:
+	var jobs := Jobs.new()
+	var batch := []
+	for x in many:
+		var cell := Vector2i(10 + x, ROW)
+		raise("timber_floor", Edges.of_cell(cell))
+		var at := Edges.between(cell, cell + Vector2i.DOWN)
+		draw("timber_wall", at)
+		batch.append({"kind": Jobs.PIECE, "place": {"at": at}})
+	jobs.add_batch(land.state, batch, Vector2(9.5, ROW))
+	return jobs
+
+
+func crate_of(item: String, many: int, cell: Vector2i) -> int:
+	return put_build("crate", cell, {"slots": [{"item": item, "count": many}, null, null, null]})
+
+
+func test_short_jobs_never_ask(t):
+	begin()
+	var jobs := walls_in_a_row(1)
+	t.eq(Jobs.local_why(land.state, SAM, jobs.list[0]), "Needs 2 more planks.", "nothing carried, nothing stored")
+	give(SAM, {"planks": 2})
+	t.eq(Jobs.local_why(land.state, SAM, jobs.list[0]), "", "")
+
+
+func test_budget_counts_down_the_list(t):
+	begin()
+	var jobs := walls_in_a_row(5)
+	give(SAM, {"planks": 4})
+	jobs.set_budget(land.state, SAM)
+	t.eq(jobs.list.map(func(job): return job.in_budget), [true, true, false, false, false], "4 planks pays for 2 walls")
+	jobs.clear_budget()
+	t.ok(jobs.list.all(func(job): return job.in_budget), "back in build mode, all of them")
+
+
+func test_a_refill_doesnt_raise_the_budget(t):
+	begin()
+	var jobs := walls_in_a_row(5)
+	give(SAM, {"planks": 4})
+	jobs.set_budget(land.state, SAM)
+	crate_of("planks", 20, Vector2i(10, ROW + 3))
+	t.eq(jobs.list.map(func(job): return job.in_budget), [true, true, false, false, false], "a friend filling the crate changes nothing")
+
+
+func test_storage_too_far_away_says_so(t):
+	begin()
+	var jobs := walls_in_a_row(1)
+	crate_of("planks", 20, Vector2i(70, 60))
+	var why := Jobs.local_why(land.state, SAM, jobs.list[0])
+	t.eq(Jobs.reason(land.state, SAM, jobs.list[0], why), "Planks in storage too far away: carry some", "")
+	t.eq(Jobs.short_words(Jobs.reason(land.state, SAM, jobs.list[0], why)), "planks too far away", "")
+	t.eq(Jobs.reason(land.state, SAM, jobs.list[0], Homestead.SOMEONE_THERE), Homestead.SOMEONE_THERE, "anything else as the host said")
+
+
+func test_far_storage_change_doesnt_wake(t):
+	begin()
+	var jobs := walls_in_a_row(2)
+	var far := crate_of("wood", 20, Vector2i(70, 60))
+	var near := crate_of("wood", 20, Vector2i(12, ROW + 3))
+	for job in jobs.list:
+		job.why = "Needs 2 more planks."
+	jobs.wake(land.state, "goods", far, true)
+	t.ok(jobs.list.all(func(job): return job.why != ""), "a crate 40 tiles away")
+	jobs.wake(land.state, "goods", near, false)
+	t.ok(jobs.list.all(func(job): return job.why != ""), "nothing wakes out of build mode")
+	jobs.wake(land.state, "goods", near, true)
+	t.ok(jobs.list.all(func(job): return job.why == ""), "a crate close by")
+	jobs.list[0].why = "Needs 2 more planks."
+	jobs.wake(land.state, "goods", null, true)
+	t.eq(jobs.list[0].why, "", "my own pockets")
+
+
+func test_short_words(t):
+	var words := {
+		"Needs 2 more planks.": "short 2 planks",
+		"Needs 1 more brick.": "short 1 brick",
+		Homestead.CLEAR_IT: "clear the land",
+		Homestead.SOMEONE_THERE: "someone there",
+		Homestead.NOT_CLEAR: "something in the way",
+		Carpentry.FLOOR_FIRST: "floor first",
+		Carpentry.WALLS_FIRST: "walls first",
+		Jobs.CANT_GET_THERE: "can't get there",
+		Homestead.BEHIND_WALL: "can't reach",
+		"Something we've never heard of.": "can't do it",
+	}
+	for why in words:
+		t.eq(Jobs.short_words(why), words[why], why)
+
+
+func test_wake_land_only_for_land(t):
+	begin()
+	var jobs := walls_in_a_row(4)
+	jobs.list[0].why = "Needs 2 more planks."
+	jobs.list[1].why = Homestead.SOMEONE_THERE
+	jobs.list[2].why = Jobs.CANT_GET_THERE
+	jobs.list[3].why = Carpentry.FLOOR_FIRST
+	jobs.wake(land.state, "land", null, true)
+	t.eq(jobs.list.map(func(job): return job.why), ["Needs 2 more planks.", "", "", ""], "")
+
+
+func test_timer_retries_someone_there_but_not_cant_get_there(t):
+	begin()
+	var jobs := walls_in_a_row(3)
+	jobs.list[0].why = Homestead.SOMEONE_THERE
+	jobs.list[1].why = Jobs.CANT_GET_THERE
+	jobs.list[2].why = "Needs 2 more planks."
+	jobs.wake(land.state, "timer", null, true)
+	t.eq(jobs.list.map(func(job): return job.why), ["", Jobs.CANT_GET_THERE, "Needs 2 more planks."], "")
+
+
+func test_no_waking_out_of_build_mode(t):
+	begin()
+	var jobs := walls_in_a_row(2)
+	jobs.list[0].why = Homestead.SOMEONE_THERE
+	jobs.list[1].why = Jobs.CANT_GET_THERE
+	for kind in ["land", "timer"]:
+		jobs.wake(land.state, kind, null, false)
+	t.eq(jobs.list.map(func(job): return job.why), [Homestead.SOMEONE_THERE, Jobs.CANT_GET_THERE], "")
+
+
+func test_opening_build_mode_wakes_everything(t):
+	begin()
+	var jobs := walls_in_a_row(3)
+	jobs.list[0].why = Homestead.SOMEONE_THERE
+	jobs.list[1].why = Jobs.CANT_GET_THERE
+	jobs.list[2].why = "Needs 2 more planks."
+	jobs.wake_all()
+	t.ok(jobs.list.all(func(job): return job.why == ""), "")
+
+
+func test_budget_is_quick(t):
+	begin()
+	for i in 8:
+		crate_of("planks", 20, Vector2i(4 + i * 10, ROW + 4))
+	var jobs := Jobs.new()
+	var batch := []
+	for x in 80:
+		for y in 25:
+			var cell := Vector2i(4 + x, 30 + y)
+			draw("timber_floor", Edges.of_cell(cell))
+			batch.append(floor_job(cell))
+	jobs.add_batch(land.state, batch.slice(0, 2000), Vector2(4.5, 30.5))
+	var began := Time.get_ticks_msec()
+	jobs.set_budget(land.state, SAM)
+	var took := Time.get_ticks_msec() - began
+	t.eq(jobs.list.size(), 2000, "")
+	t.ok(took < 100, "%d ms" % took)
+
+
+func test_a_big_drag_is_quick_and_goes_along_the_rows(t):
+	begin()
+	var batch := []
+	for x in 50:
+		for y in 40:
+			var cell := Vector2i(4 + x, 20 + y)
+			draw("timber_floor", Edges.of_cell(cell))
+			batch.append(floor_job(cell))
+	var jobs := Jobs.new()
+	var began := Time.get_ticks_msec()
+	jobs.add_batch(land.state, batch, Vector2(3.5, 20.5))
+	var took := Time.get_ticks_msec() - began
+	t.ok(took < 500, "%d ms for 2000" % took)
+	var cells := cells_in_order(jobs)
+	t.eq(cells.slice(0, 3), [Vector2i(4, 20), Vector2i(5, 20), Vector2i(6, 20)], "along the nearest row")
+	t.eq(cells.slice(49, 51), [Vector2i(53, 20), Vector2i(53, 21)], "and back along the next")
