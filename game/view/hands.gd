@@ -1816,6 +1816,9 @@ func _around_moving() -> Obstacles:
 
 
 func why_not() -> String:
+	# Not yet over anywhere it could go, as just after picking it.
+	if _to.is_empty():
+		return ""
 	if _plans_from_afar():
 		return _why_not_plan()
 	var why := _why_not_there()

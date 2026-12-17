@@ -116,9 +116,10 @@ func tip(amount: float) -> void:
 		_fit()
 
 
-# From a corner, looking down turns an eighth more, half a quarter, to have the tiles square. Straight on they already are.
+# From a corner, looking down turns an eighth back, anticlockwise, half a quarter, to have the tiles square, and from the
+# first view that leaves the highway along the bottom. Straight on they already are.
 func _square_eighth() -> float:
-	return 0.5 if posmod(Iso.turn, 2) == 0 else 0.0
+	return -0.5 if posmod(Iso.turn, 2) == 0 else 0.0
 
 
 func is_square() -> bool:

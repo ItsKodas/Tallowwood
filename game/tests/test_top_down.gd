@@ -56,7 +56,7 @@ func test_q_and_e_keep_square_tiles(t):
 	for turn in Iso.TURNS:
 		screen.turn_to(turn)
 		t.ok(is_square(screen.camera_facing()), "turn %d" % turn)
-		t.near(Iso.eighth, 0.5 if turn % 2 == 0 else 0.0, "an eighth round from a corner, none straight on")
+		t.near(Iso.eighth, -0.5 if turn % 2 == 0 else 0.0, "an eighth back, anticlockwise, from a corner, none straight on")
 	screen.free()
 
 

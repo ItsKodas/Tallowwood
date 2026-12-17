@@ -21,7 +21,7 @@ static var turn := 0
 static var camera_turns := 0.0
 # How steeply the camera looks down: SLOPE as we play, TOP_DOWN from above, or between while it glides.
 static var slope := SLOPE
-# How far round the camera is turned past turn, in quarter turns. From above at a corner view it's half of one, an eighth of
+# How far round the camera is turned past turn, in quarter turns. From above at a corner view it's half of one back, an eighth of
 # a whole turn, so the tiles are square to the screen; straight on to a side they already are, and it's 0. Everything that
 # goes by which way the screen faces turns with it.
 static var eighth := 0.0

@@ -49,6 +49,7 @@ version, and the title screen says which one you've got.
   little picture and what you have out of what one needs, green with enough and red without.
 - The jobs clipboard ends with what all your jobs still need, and what you have of each, green or red.
 - Plans on your jobs are drawn blue, so you can tell what your character is getting built from what's only planned.
+- Looking down in build mode turns the other way, anticlockwise, so the highway runs along the bottom.
 - Car parks: paint driveway like a path (Shift drags a line, Ctrl and Shift a rectangle) and put car spaces on it. The
   game paints the lines and arrows.
 - A space cars couldn't use stays grey and dashed. Point at it, or open Parking on the phone, to see why.

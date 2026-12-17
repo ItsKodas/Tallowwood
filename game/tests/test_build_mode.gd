@@ -456,3 +456,16 @@ func test_dragging_driveway_plans_it(t):
 	press(KEY_B)
 	close_main()
 	window.size = was
+
+
+# Just picked, with the pointer not yet anywhere it could go, there's nothing to judge, and no error every frame.
+func test_picked_with_nowhere_to_go_yet(t):
+	await open_main()
+	press(KEY_B)
+	await frames()
+	main.build_mode.pick("counter", false)
+	main.hands._to = {}
+	t.eq(main.hands.why_not(), "", "nothing to say yet")
+	main.build_mode.set_side(true)
+	t.eq(main.hands.why_not(), "", "nor while building")
+	close_main()
