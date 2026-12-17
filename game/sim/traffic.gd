@@ -724,6 +724,10 @@ func _room_ahead(vehicle: Dictionary) -> float:
 		# One in a car park is only in the way while some of it's still in the near lane.
 		if is_in_car_park(other):
 			is_in_lane = vehicle.way < 0 and other.y < Plot.ROAD_EDGE + LENGTHS[other.kind] / 2.0
+		# And one turning off the road goes across the strip, not along it, so nobody on the strip is in its way, once
+		# they're out of the lane.
+		elif is_in_car_park(vehicle) and is_on_strip(other) and other.y > Plot.ROAD_EDGE:
+			is_in_lane = false
 		if other.id != vehicle.id and is_in_lane and not (vehicle.doing in [PULLING_IN, LEAVING] and _is_waiting(other) and other.doing != DRIVING):
 			var ahead: float = (other.x - vehicle.x) * vehicle.way
 			if ahead > 0.0:

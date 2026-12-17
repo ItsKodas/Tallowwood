@@ -187,19 +187,41 @@ func test_on_its_way_its_body_stays_on_driveway_or_road(t):
 func test_cars_behind_never_overlap_one_turning_in(t):
 	car_park_open()
 	var car := land.traffic.add(true, "car", ["wood"])
+	# Both well onto the road, where nothing's taken off it, the second close behind at the same speed.
+	car.x = 100.0
 	var behind := land.traffic.add(true, "car")
-	behind.merge({"wants": [], "rests": false, "x": car.x + 6.0}, true)
+	behind.merge({"wants": [], "rests": false, "x": car.x + 6.0, "cruise": car.cruise}, true)
 	var closest := INF
-	var turned := false
+	var closest_turning := INF
+	var turning := 0
+	var seen := 0
 	for i in 800:
 		land.traffic.step(0.05)
-		turned = turned or car.doing == Traffic.TURNING_IN
-		if car.y < Plot.ROAD_EDGE + Traffic.LENGTHS.car / 2.0 and land.traffic.vehicles.has(behind):
+		if car.y < Plot.ROAD_EDGE + Traffic.LENGTHS.car / 2.0:
+			t.ok(land.traffic.vehicles.has(behind), "the one behind is still on the road")
+			if not land.traffic.vehicles.has(behind):
+				return
+			seen += 1
 			closest = minf(closest, absf(car.x - behind.x))
+			if car.doing == Traffic.TURNING_IN:
+				turning += 1
+				closest_turning = minf(closest_turning, absf(car.x - behind.x))
 		if car.doing == Traffic.IN_SPACE:
 			break
-	t.ok(turned, "it turned in")
+	t.ok(turning > 10, "measured %d steps while it turned in on the road, %d in all" % [turning, seen])
 	t.ok(closest >= Traffic.LENGTHS.car, "%.2f apart at the closest" % closest)
+	t.ok(closest_turning < 10.0, "the one behind was close while it turned in, %.2f behind" % closest_turning)
+
+
+# Someone parked on the roadside just past the crossing isn't in the way of a car turning off the road, even at the moment
+# it's nearly across the road's edge, level with them.
+func test_a_car_turning_in_doesnt_brake_for_the_roadside(t):
+	car_park_open()
+	parked_on_roadside(18.5)
+	var car := land.traffic.add(true, "car", ["wood"])
+	car.merge({"doing": Traffic.TURNING_IN, "x": 24.0, "y": Plot.ROAD_EDGE - 0.05, "lot": 1}, true)
+	t.ok(absf(car.y - Plot.LAYBY) < 1.2, "level with the parked car")
+	t.ok(land.traffic._room_ahead(car) > Traffic.IN_CAR_PARK, "room %.2f" % land.traffic._room_ahead(car))
 
 
 func test_only_one_car_moves_in_the_car_park(t):
@@ -223,25 +245,35 @@ func test_a_far_space_loses_to_a_near_roadside_spot(t):
 	t.ok(not car.has("lot"), "on the roadside, by the sign")
 
 
-func test_trucks_staff_and_caravans_never_use_spaces(t):
+# One of those on its own on a land with the car park open: the caravan, the truck, a staff car or an applicant.
+func comes(who: String) -> Dictionary:
 	var crate := car_park_open()
 	var sign: int = land.state.next_id - 1
-	var booked := []
-	var caravan := land.traffic.add(true, "caravan", ["wood"])
-	land.traffic.send_truck(999)
-	land.change({"do": "staff", "name": "Kim", "by": SAM, "staff": {"look": 424242, "job": "counter", "post": crate, "start": 0, "end": 23, "worked": 0.0}})
-	land.staff._send_for("Kim", land.state.staff.Kim)
-	var applicant := land.traffic.add(true, "car")
-	applicant.merge({"applying": sign, "rests": false, "wants": []}, true)
-	var stopped := false
-	for i in 1200:
-		land.traffic.step(0.05)
-		stopped = stopped or caravan.doing == Traffic.PARKED
-		for one in land.traffic.vehicles:
-			if one.has("lot") or one.doing > Traffic.LEAVING:
-				booked.append(one.kind)
-	t.ok(stopped, "the caravan stopped on the roadside")
-	t.eq(booked, [], "nobody of them took a space")
+	match who:
+		"caravan":
+			return land.traffic.add(true, "caravan", ["wood"])
+		"truck":
+			land.traffic.send_truck(999)
+		"staff":
+			land.change({"do": "staff", "name": "Kim", "by": SAM, "staff": {"look": 424242, "job": "counter", "post": crate, "start": 0, "end": 23, "worked": 0.0}})
+			land.staff._send_for("Kim", land.state.staff.Kim)
+		"applicant":
+			land.traffic.add(true, "car").merge({"applying": sign, "rests": false, "wants": []}, true)
+	return land.traffic.vehicles[0]
+
+
+func test_trucks_staff_and_caravans_never_use_spaces(t):
+	for who in ["caravan", "truck", "staff", "applicant"]:
+		var vehicle := comes(who)
+		var booked := false
+		for i in 800:
+			land.traffic.step(0.05)
+			booked = booked or vehicle.has("lot") or vehicle.doing > Traffic.LEAVING
+			if vehicle.doing == Traffic.PARKED:
+				break
+		# Stopped on the roadside, so it really did make up its mind with spaces free.
+		t.eq(vehicle.doing, Traffic.PARKED, "the %s stopped on the roadside" % who)
+		t.ok(not booked, "the %s never took a space" % who)
 
 
 func test_an_unused_space_is_never_chosen(t):
