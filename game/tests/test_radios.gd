@@ -727,7 +727,13 @@ func test_radio_volume_row(t):
 	await tree.process_frame
 	t.ok(_words(button).has("Radio"), "the corner note has a Radio row: %s" % [_words(button)])
 	t.ok(room.encloses(button._row.get_global_rect()), "and fits: %s" % button._row.get_global_rect())
-	button._toggle()
+	# Left open on the menu, it comes back shut after a game.
+	Session.me = SAM
+	await tree.process_frame
+	t.ok(not button.visible, "hidden again in a game")
+	Session.me = ""
+	await tree.process_frame
+	t.ok(button.visible and not button._row.visible, "and back on the menu, shut")
 	window.size = size_was
 	main.queue_free()
 	await tree.process_frame
