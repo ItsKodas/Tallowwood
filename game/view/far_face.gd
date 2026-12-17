@@ -5,7 +5,7 @@ extends RefCounted
 # the eyes, brows, nose and mouth are drawn here a pixel at a time instead, after the ones Figure has. See far_face.gdshader, and
 # Manner for who pulls which face when.
 
-const FIELDS := ["gender", "skin", "hair_color", "beard"]
+const FIELDS := ["gender", "skin", "hair_color", "beard", "eyes", "nose", "mouth", "glasses"]
 # Where each is on Figure's head, and which way it looks.
 const EYE := Vector3(0.0, 0.15, 0.134)
 # How far out the near side of an eye is, from far off to close up. They're wider up close, and have to stay over the cheeks.
@@ -74,7 +74,19 @@ const MOUTHS := {
 	"down": [[], ["L"], ["LLL"], ["LLLL."]],
 	"yawn": [[], ["M"], ["MMM", "LLL"], ["MMM", "MMM", "LLL"]],
 }
-const NOSES := [[], [], [], ["N"]]
+const NOSES := {"plain": [[], [], [], ["N"]], "broad": [[], [], ["N"], ["NNN"]], "long": [[], [], ["N"], ["N", "N"]]}
+# How far each mouth's lips go from the skin towards red.
+const LIPS := {"plain": 0.0, "full": 0.14, "thin": -0.22}
+# Glasses go on after the eyes. Plain ones are a frame round the sides and bottom of each eye, F, as high as the white of it
+# and never across the top or beside the lid, or they'd be a frown. Sunnies are lenses, S, where the eyes would be, with a
+# glint, Q, up close.
+const FRAMES := [[], ["F F"], ["F..F F..F", "FFFF FFFF"], ["F...F F...F", "F...F F...F", "FFFFF FFFFF"]]
+const LENSES := [["S S"], ["SS SS"], ["SS SS", "SS SS"], ["QSS QSS", "SSS SSS", "SSS SSS"]]
+const FRAME := Color("6e6157")
+const LENS := Color("36424d")
+const GLINT := Color("a9bccb")
+# The eyes that are simply open, which round or hooded ones change. Shut, squinting or glad eyes are the same for everyone.
+const OPEN := ["open", "bright", "left", "right"]
 # Any darker than this has bright eyes.
 const DARK_SKIN := 0.42
 # A drop of sweat running down, and how far it's got.
@@ -88,18 +100,38 @@ const SWEAT := Color("d9f2f5")
 const TONGUE := Color("e07a78")
 
 
-# is_shut is for a blink, with the rest of the face as it was.
 # How many times a look's been turned into its part of a face's name, so the tests can see it's not every frame.
 static var keys_made := 0
+# How many people here wear each face key. Once nobody does, let_go can let its faces go.
+static var wearers := {}
 
 
 # The part of a face's name that comes from their look. Worked out once, when they put it on.
 static func key_of(look: Dictionary) -> String:
 	keys_made += 1
+	look = Looks.filled(look)
 	return str(FIELDS.map(func(field): return look[field]))
 
 
-# key is key_of(look), if it's to hand.
+# Someone here has stopped wearing one face key and started on another. Either can be "".
+static func wore(was: String, now: String) -> void:
+	if was != "":
+		wearers[was] = wearers.get(was, 0) - 1
+		if wearers[was] <= 0:
+			wearers.erase(was)
+	if now != "":
+		wearers[now] = wearers.get(now, 0) + 1
+
+
+# Lets go of every face whose key nobody here wears, so a day of strangers doesn't fill the memory. Everyone still here keeps
+# every face they've pulled, blinks included.
+static func let_go() -> void:
+	for name: String in Blocks.kept.keys():
+		if name.begins_with("far face ") and name.contains("[") and not wearers.has(name.substr(name.find("["))):
+			Blocks.kept.erase(name)
+
+
+# key is key_of(look), if it's to hand. is_shut is for a blink, with the rest of the face as it was.
 static func of(look: Dictionary, by: Vector3, face := "plain", is_shut := false, key := "") -> Mesh:
 	var how: Dictionary = FACES[face]
 	var eyes: String = "shut" if is_shut else how.eyes
@@ -128,24 +160,66 @@ static func paint(by: Vector3) -> ShaderMaterial:
 
 
 static func _make(look: Dictionary, by: Vector3, how: Dictionary, eyes: String) -> Mesh:
+	look = Looks.filled(look)
 	var skin: Color = PlainLook.SKINS[look.skin]
-	var lips := skin.lerp(Color("8a3b34"), 0.62) if look.gender == "male" else skin.lerp(Color("b8574c"), 0.68)
+	var lips := skin.lerp(Color("8a3b34"), 0.62 + LIPS[look.mouth]) if look.gender == "male" else skin.lerp(Color("b8574c"), 0.68 + LIPS[look.mouth])
 	if eyes == "open" and skin.get_luminance() < DARK_SKIN:
 		eyes = "bright"
 	var drawing := _Drawing.new({"K": Figure.INK, "G": Figure.TEETH, "W": Figure.TEETH, "D": skin.darkened(0.16), "E": skin.lerp(Figure.INK, 0.4), "B": PlainLook.hair(look).darkened(0.25), "L": lips, "l": lips.lerp(skin, 0.45),
-		"M": Figure.MOUTH_DARK, "T": TONGUE, "N": skin.darkened(0.14)})
+		"M": Figure.MOUTH_DARK, "T": TONGUE, "N": skin.darkened(0.14), "F": FRAME, "S": LENS, "Q": GLINT})
 	for size in 4:
+		var drawn_eyes: Array = LENSES[size] if look.glasses == "sunnies" else _eyes_of(eyes, size, look.eyes)
 		for side in [-1, 1]:
-			for pair in [[BROWS[how.brows][size], BROWS_AT[size]], [EYES[eyes][size], EYES_AT[size]]]:
+			var at := (EYE + Vector3(side * EYES_OUT[size], 0.0, 0.0)) * by
+			var normal := Vector3(side * 0.6, 0.0, 1.0)
+			for pair in [[BROWS[how.brows][size], BROWS_AT[size], false], [drawn_eyes, EYES_AT[size], true]]:
 				var rows: Array = pair[0].map(func(row): return row.split(" ")[0 if side < 0 else 1])
 				drawing.swaps = eyes in OUTWARDS and size in [1, 2]
-				var lower: int = maxi(rows.size() - EYE_ROWS[size], 0) if pair[0] == EYES[eyes][size] else 0
-				drawing.add(rows, size, (EYE + Vector3(side * EYES_OUT[size], 0.0, 0.0)) * by, Vector3(side * 0.6, 0.0, 1.0), Vector2i(0, pair[1] - lower), side)
-		drawing.swaps = false
-		drawing.add(NOSES[size], size, NOSE * by, Vector3.BACK, Vector2i.ZERO, 0)
+				var lower: int = maxi(rows.size() - EYE_ROWS[size], 0) if pair[2] else 0
+				drawing.add(rows, size, at, normal, Vector2i(0, pair[1] - lower), side)
+			drawing.swaps = false
+			if look.glasses == "plain" and size > 0:
+				var rows: Array = FRAMES[size].map(func(row): return row.split(" ")[0 if side < 0 else 1])
+				# One square beside each eye far off. Closer, round each from one side to the other, starting under it.
+				var from := Vector2i(side * 2, EYES_AT[size]) if size == 1 else Vector2i(-side, EYES_AT[size] - 1)
+				drawing.add(rows, size, at, normal, from, side)
+		drawing.add(NOSES[look.nose][size], size, NOSE * by, Vector3.BACK, Vector2i.ZERO, 0)
 		var mouth: Array = MOUTHS[how.mouth][size]
+		# Full lips have a soft lower one up close.
+		if look.mouth == "full" and size == 3:
+			var wide: int = mouth.back().length()
+			mouth = mouth + ["l".repeat(wide) if wide < 3 else "." + "l".repeat(wide - 2) + "."]
 		drawing.add(mouth, size, MOUTH * by, Vector3.BACK, Vector2i(0, 1 - mouth.size() if size == 3 else 0), 0)
 	return drawing.mesh(by)
+
+
+# An open eye's rows, for someone whose eyes are round or hooded. Round ones have a pupil a row taller, and hooded ones a lid
+# where the lashes would be, or over half the eye further off. Any other eyes, shut or squinting or glad, are everyone's.
+static func _eyes_of(eyes: String, size: int, kind: String) -> Array:
+	var rows: Array = EYES[eyes][size].duplicate()
+	if not eyes in OPEN or kind == "plain" or size == 0:
+		return rows
+	if kind == "round":
+		var first := 0
+		while first < rows.size() and not rows[first].contains("K"):
+			first += 1
+		if first == rows.size():
+			return rows
+		var above := ""
+		for i in rows[first].length():
+			var here: String = rows[first][i]
+			above += "K" if here == "K" else " " if here == " " else rows[first - 1][i] if first > 0 else "."
+		if first > 0:
+			rows[first - 1] = above
+		else:
+			rows.push_front(above)
+		return rows
+	if size == 3:
+		rows[0] = rows[0].replace("E", "D")
+	elif size == 2:
+		for i in range(1, rows.size()):
+			rows[i] = rows[i].replace("W", "D")
+	return rows
 
 
 # Rows of letters, as squares that far_face.gdshader puts on whole pixels.

@@ -50,8 +50,9 @@ func _ready() -> void:
 	_fit()
 
 
+# Someone's face in a chat is at middle height, so the camera's on it. All of me shows whatever my height.
 func wear(look: Dictionary) -> void:
-	figure.wear(look)
+	figure.wear(look.merged({"height": "middle"}, true) if _view == BUST else look)
 	_camera.position = Vector3(0.0, _view.middle - (SHORTER if look.gender == "female" else 0.0), 4.0)
 
 

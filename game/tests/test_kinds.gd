@@ -130,15 +130,6 @@ func test_signature_pieces_show(t):
 			t.ok(wears >= 1400, "%s %s: %d of 2000" % [kind, field, wears])
 
 
-func test_no_stranger_hivis(t):
-	for id in range(1, 3001):
-		for kind in Kinds.ALL:
-			if Kinds.look_of(id, kind).top == "hivis":
-				t.ok(false, "id %d as a %s" % [id, kind])
-				return
-	t.ok(true, "none")
-
-
 func test_female_strangers_have_no_beard(t):
 	for id in range(1, 3001):
 		for kind in Kinds.ALL:
@@ -155,24 +146,120 @@ func test_older_go_grey(t):
 	for id in range(1, 6001):
 		if Kinds.is_old(id, "local"):
 			old += 1
-			grey += 1 if Kinds.look_of(id, "local").hair_color == "grey" else 0
+			grey += 1 if Kinds.look_of(id, "local").hair_color in ["grey", "white"] else 0
 	t.ok(grey >= old * 0.65, "%d of %d" % [grey, old])
 
 
-func test_rest_is_todays(t):
+func test_wardrobe_follows_the_number(t):
 	for kind: String in Kinds.ALL:
-		var keeps: Array = Looks.CHOICES.keys().filter(func(field): return not field in Kinds.SIGNATURE.get(kind, {}) and not field in ["color", "top", "beard", "hair_color"])
-		for id in range(1, 1001):
+		for id in range(1, 301):
 			var look := Kinds.look_of(id, kind)
-			var today := RestTalk.look_of(id)
-			for field in keeps:
-				if look[field] != today[field]:
-					t.ok(false, "id %d as a %s: %s" % [id, kind, field])
-					return
-			if not Kinds.is_old(id, kind) and look.hair_color != today.hair_color:
-				t.ok(false, "id %d as a %s: hair colour" % [id, kind])
+			if look != Kinds.look_of(id, kind) or look.gender != RestTalk.look_of(id).gender:
+				t.ok(false, "id %d as a %s" % [id, kind])
 				return
 	t.ok(true, "the same")
+
+
+# Everyone, every kind, over 3000 numbers.
+func _everyone(count := 3000) -> Array:
+	var out := []
+	for id in range(1, count + 1):
+		for kind: String in Kinds.ALL:
+			out.append({"id": id, "kind": kind, "look": Kinds.look_of(id, kind), "old": Kinds.is_old(id, kind)})
+	return out
+
+
+func test_only_tradies_wear_fluoro(t):
+	for one: Dictionary in _everyone():
+		var is_hivis: bool = one.look.top in Looks.HIVIS
+		if is_hivis and one.kind != "tradie" or is_hivis != (one.look.color == "fluoro"):
+			t.ok(false, "id %d as a %s: %s in %s" % [one.id, one.kind, one.look.top, one.look.color])
+			return
+	t.ok(true, "only tradies")
+
+
+func test_tradies_wear_hivis(t):
+	var wears := 0
+	for id in range(1, 2001):
+		wears += 1 if Kinds.look_of(id, "tradie").top in Looks.HIVIS else 0
+	t.ok(wears >= 1400, "%d of 2000" % wears)
+
+
+func test_new_pieces_turn_up(t):
+	var seen := {}
+	for one: Dictionary in _everyone():
+		for field: String in one.look:
+			seen["%s %s" % [field, one.look[field]]] = true
+	for field: String in Looks.CHOICES:
+		if field == "color":
+			continue
+		for value: String in Looks.CHOICES[field]:
+			t.ok(seen.has("%s %s" % [field, value]), "%s %s" % [field, value])
+	for value: String in Kinds.SOFT.values() + ["fluoro"]:
+		t.ok(seen.has("color %s" % value), value)
+	t.ok(Looks.CHOICES.color.all(func(color): return not seen.has("color %s" % color)), "no player colours")
+
+
+func test_builds_and_heights_spread(t):
+	var seen := {}
+	for one: Dictionary in _everyone():
+		seen["%s %s %s %s" % [one.kind, one.look.gender, one.old, one.look.build]] = true
+		seen["%s %s %s %s" % [one.kind, one.look.gender, one.old, one.look.height]] = true
+	for kind: String in Kinds.ALL:
+		for gender: String in ["male", "female"]:
+			for old in [false, true]:
+				for value: String in Looks.CHOICES.build + Looks.CHOICES.height:
+					t.ok(seen.has("%s %s %s %s" % [kind, gender, old, value]), "%s %s %s %s" % [kind, gender, "old" if old else "young", value])
+
+
+func test_grey_means_older(t):
+	for one: Dictionary in _everyone():
+		if not one.old and (one.look.hair_color in Kinds.OLD_ONLY.hair_color or one.look.hair in Kinds.OLD_ONLY.hair):
+			t.ok(false, "id %d as a %s: %s %s" % [one.id, one.kind, one.look.hair, one.look.hair_color])
+			return
+	t.ok(true, "only the old")
+
+
+func test_older_people_read_older(t):
+	for kind: String in Kinds.ALL:
+		var old := 0
+		var shows := 0
+		var id := 0
+		while old < 1000:
+			id += 1
+			if not Kinds.is_old(id, kind):
+				continue
+			old += 1
+			var look := Kinds.look_of(id, kind)
+			var hair_shows: bool = look.hat in ["none", "cap"]
+			var grey: bool = look.hair_color in ["grey", "white"] and look.hair != "none"
+			if hair_shows and (grey or look.hair == "thinning") or look.glasses == "plain":
+				shows += 1
+		t.ok(shows >= old * 0.75, "%s: %d of %d" % [kind, shows, old])
+
+
+func test_sunnies_are_rare(t):
+	var travellers := [0, 0]
+	var others := [0, 0]
+	for one: Dictionary in _everyone():
+		var sunnies := 1 if one.look.glasses == "sunnies" else 0
+		if one.kind == "traveller":
+			travellers[0] += sunnies
+			travellers[1] += 1
+		elif not one.old:
+			others[0] += sunnies
+			others[1] += 1
+	var share := func(pair: Array) -> float: return float(pair[0]) / pair[1]
+	t.ok(share.call(travellers) >= 0.25 and share.call(travellers) <= 0.45, "travellers %.3f" % share.call(travellers))
+	t.ok(share.call(others) >= 0.03 and share.call(others) <= 0.07, "everyone else %.3f" % share.call(others))
+
+
+func test_female_strangers_never_thin(t):
+	for one: Dictionary in _everyone():
+		if one.look.gender == "female" and (one.look.hair == "thinning" or one.look.beard != "none"):
+			t.ok(false, "id %d as a %s" % [one.id, one.kind])
+			return
+	t.ok(true, "none")
 
 
 func test_same_number_same_look(t):

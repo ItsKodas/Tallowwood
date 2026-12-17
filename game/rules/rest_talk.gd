@@ -27,15 +27,31 @@ const LONGEST_CHAT := 180.0
 const THEM := "them"
 
 
+# How a traveller looked before there were kinds and the newer choices. Anyone remembered from back then was dressed by
+# this, so it must never change: newer choices go in Looks.CHOICES, never here.
+const TODAY := {
+	"gender": ["male", "female"],
+	"skin": ["sand", "ivory", "honey", "bronze", "brown", "deep"],
+	"hair": ["short", "none", "buzz", "curly", "ponytail", "long", "bun"],
+	"hair_color": ["brown", "black", "dark_brown", "red", "blonde", "grey", "pink"],
+	"beard": ["none", "stubble", "mustache", "full"],
+	"hat": ["none", "cap", "beanie", "bucket", "straw"],
+	"top": ["work", "tee", "singlet", "flannel", "hivis", "hoodie"],
+	"color": ["red", "orange", "yellow", "green", "blue", "purple", "pink", "white"],
+	"pants": ["jeans", "shorts", "cargo", "track", "overalls"],
+	"pants_color": ["navy", "blue", "khaki", "olive", "brown", "charcoal"],
+}
+
+
 static func look_of(id: int) -> Dictionary:
 	var luck := RandomNumberGenerator.new()
 	luck.seed = id
 	var look := {}
-	for field in Looks.CHOICES:
-		look[field] = Looks.CHOICES[field][luck.randi() % Looks.CHOICES[field].size()]
+	for field: String in TODAY:
+		look[field] = TODAY[field][luck.randi() % TODAY[field].size()]
 	if look.gender == "female":
 		look.beard = "none"
-	return look
+	return Looks.filled(look)
 
 
 static func name_of(id: int) -> String:

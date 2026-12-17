@@ -46,6 +46,9 @@ var _is_fresh := true
 # The barbecues someone's cooking at, from the host: [id].
 var _grilling := []
 var _time := 0.0
+# Strangers have gone since faces were last let go, and when they can be let go next: at most once a second.
+var _has_forgotten := false
+var _let_go_after := 0.0
 # Where each of us is, for strangers to look at.
 var players: Array = []
 # Where I am, or null. Strangers further off than FAR are posed every other frame, which nobody can tell from there.
@@ -110,7 +113,9 @@ func hear(traffic: Dictionary) -> void:
 			_waiting.get_or_add(id, {"heard_at": _time, "first": at}).merge({"at": at, "facing": fields[3], "carries": int(fields[4]), "sits": fields[5]}, true)
 			continue
 		_heard(id, at, fields[3], int(fields[4]), fields[5])
+	var were := _shoppers.size()
 	_forget(_shoppers, here, "person")
+	_has_forgotten = _has_forgotten or _shoppers.size() < were
 	for id in _waiting.keys():
 		if not here.has(id):
 			_waiting.erase(id)
@@ -233,6 +238,11 @@ func drop_guest() -> void:
 
 func step(seconds: float, lamps: float) -> void:
 	_time += seconds
+	# By now whoever went has left the tree, and their faces with them.
+	if _has_forgotten and _time >= _let_go_after:
+		_has_forgotten = false
+		_let_go_after = _time + 1.0
+		FarFace.let_go()
 	_let_go()
 	for one in _vehicles.values():
 		if Traffic.is_in_car_park(one):

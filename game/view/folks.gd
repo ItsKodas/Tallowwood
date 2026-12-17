@@ -68,6 +68,9 @@ var vehicles := func() -> Array: return []
 var shows_ring := true
 
 var _people := {}
+# A player's gone since faces were last let go, and when they can be let go next.
+var _has_removed := false
+var _let_go_after := 0.0
 var _walks := {}
 var _looks := {}
 # Friends whose looks have shapes nobody's made yet: {player: look}. Their shapes are made one a frame, so a friend joining
@@ -378,6 +381,11 @@ func look_towards(there: Vector2, seconds: float) -> void:
 
 
 func step(seconds: float) -> void:
+	# Once a player who's gone has left the tree, the faces only they wore go too: at most once a second.
+	if _has_removed and _now() >= _let_go_after:
+		_has_removed = false
+		_let_go_after = _now() + 1.0
+		FarFace.let_go()
 	_dress_one()
 	for player in _walks:
 		if player != Session.me and _walks[player].is_known():
@@ -681,6 +689,7 @@ static func walking_speed(is_strolling: bool, is_working: bool, direction: Vecto
 
 func _remove(player: String) -> void:
 	_people[player].queue_free()
+	_has_removed = true
 	for list in [_people, _walks, _looks, _sliding, _bedding]:
 		list.erase(player)
 

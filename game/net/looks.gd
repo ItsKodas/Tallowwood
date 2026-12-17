@@ -5,20 +5,33 @@ extends RefCounted
 
 const NAME_LETTERS := 16
 const NO_NAME := "Mate"
-# The first of each is for anyone whose own choice can't be read. color is the shirt's, and it's how people tell each
-# other apart. Nothing but the build depends on the gender.
+# The first of each is for anyone whose own choice can't be read, and for anyone made before there were more to choose
+# from, so the first is always how everyone looked then. Newer choices go on the end. color is the shirt's, and it's how
+# people tell each other apart. Nothing but the build depends on the gender.
 const CHOICES := {
 	"gender": ["male", "female"],
 	"skin": ["sand", "ivory", "honey", "bronze", "brown", "deep"],
-	"hair": ["short", "none", "buzz", "curly", "ponytail", "long", "bun"],
-	"hair_color": ["brown", "black", "dark_brown", "red", "blonde", "grey", "pink"],
+	"hair": ["short", "none", "buzz", "curly", "ponytail", "long", "bun", "thinning", "short_curly"],
+	"hair_color": ["brown", "black", "dark_brown", "red", "blonde", "grey", "pink", "white"],
 	"beard": ["none", "stubble", "mustache", "full"],
-	"hat": ["none", "cap", "beanie", "bucket", "straw"],
-	"top": ["work", "tee", "singlet", "flannel", "hivis", "hoodie"],
+	"hat": ["none", "cap", "beanie", "bucket", "straw", "widebrim"],
+	"top": ["work", "tee", "singlet", "flannel", "hivis", "hoodie", "cardigan", "button", "polo", "longsleeve", "hivis_polo"],
 	"color": ["red", "orange", "yellow", "green", "blue", "purple", "pink", "white"],
 	"pants": ["jeans", "shorts", "cargo", "track", "overalls"],
 	"pants_color": ["navy", "blue", "khaki", "olive", "brown", "charcoal"],
+	"build": ["regular", "larger"],
+	"height": ["middle", "short", "tall"],
+	"eyes": ["plain", "round", "hooded"],
+	"nose": ["plain", "broad", "long"],
+	"mouth": ["plain", "full", "thin"],
+	"glasses": ["none", "plain", "sunnies"],
 }
+# The tops with tape on.
+const HIVIS := ["hivis", "hivis_polo"]
+# How often a surprise has each of these. The rest are as likely as each other.
+const SURPRISE_GLASSES := {"none": 0.75, "plain": 0.15, "sunnies": 0.1}
+const SURPRISE_LARGER := 0.3
+const SURPRISE_NO_HAT := 0.5
 # The hair each starts with, until someone picks their own.
 const FIRST_HAIR := {"male": "short", "female": "ponytail"}
 # Which color to offer someone whose own is taken, the easiest to tell apart first.
@@ -45,16 +58,44 @@ static func clean(look: Variant) -> Dictionary:
 	return out
 
 
-# Something to wear, for anyone who hasn't picked. Everything on it can still be changed.
-static func surprise(gender: String) -> Dictionary:
+# Each field it lacks gets its first choice, so anyone from before the newer choices looks as they did. Nothing else is
+# checked, so a stranger's softer shade stays. A whole look comes back as it is, which costs nothing.
+static func filled(look: Dictionary) -> Dictionary:
+	if CHOICES.keys().all(func(field): return look.has(field)):
+		return look
+	var out := look.duplicate()
+	for field: String in CHOICES:
+		if not out.has(field):
+			out[field] = CHOICES[field][0]
+	return out
+
+
+# What a world kept of someone, with anything it never had taken from what they've brought.
+static func fill_from(stored: Dictionary, brought: Dictionary) -> Dictionary:
+	var out := stored.duplicate()
+	for field: String in CHOICES:
+		if not out.has(field) and brought.has(field):
+			out[field] = brought[field]
+	return out
+
+
+# Something to wear, for anyone who hasn't picked. Everything on it can still be changed. Every pick comes from luck, so the
+# same luck dresses someone the same way on every PC.
+static func surprise(gender: String, luck: RandomNumberGenerator = null) -> Dictionary:
+	if luck == null:
+		luck = RandomNumberGenerator.new()
+		luck.randomize()
 	var out := {}
-	for field in CHOICES:
-		out[field] = CHOICES[field].pick_random()
+	for field: String in CHOICES:
+		var choices: Array = CHOICES[field]
+		out[field] = choices[luck.randi() % choices.size()]
 	out.gender = gender
 	if gender == "female":
 		out.beard = "none"
-	if randf() < 0.5:
-		out.hat = "none"
+	var real_hats: Array = CHOICES.hat.slice(1)
+	out.hat = "none" if luck.randf() < SURPRISE_NO_HAT else real_hats[luck.randi() % real_hats.size()]
+	out.build = "larger" if luck.randf() < SURPRISE_LARGER else "regular"
+	out.glasses = Kinds.weighted(SURPRISE_GLASSES, luck.randf())
 	return out
 
 
