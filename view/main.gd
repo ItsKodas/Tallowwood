@@ -72,6 +72,7 @@ var settings_path := ViewSettings.SETTINGS_FILE
 
 var _wild := WildLand.new()
 var _builds := Builds.new()
+var _strings := StringsLook.new()
 var _houses := Houses.new()
 var _wishes := Wishes.new()
 # How dark it's gone since I was hit by a car, from 0 to 1.
@@ -81,6 +82,7 @@ var _call_outs := randi() % 100
 var _fields := Fields.new()
 var _highway := Highway.new()
 var _no_parking := NoParkingLook.new()
+var _car_parks := CarParkLook.new()
 var _hiding: Hiding
 var _sky := SkyLight.new()
 var _land := Land.new()
@@ -128,7 +130,7 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut)))
-	for part in [_land, _wild, _fields, _builds, _houses, _wishes, _highway, _no_parking, _sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _car_parks, _sky, folks, hands]:
 		screen.world.add_child(part)
 	_hiding = Hiding.new([_wild.before, _builds.before, _houses.before, _highway.before])
 	_builds.lowered = _houses.ledge_drop
@@ -162,7 +164,7 @@ func _ready() -> void:
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + _wild.shapes_on(cells)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _radios, night, _music_button, around, drag, hold_ring, loading, FullScreen.new(), _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, _shots, music, _radios, night, _music_button, around, drag, hold_ring, loading, FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW), _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
@@ -235,6 +237,9 @@ func _process(delta: float) -> void:
 		arrival.show_box(not around.has_menu())
 	if not Session.is_paused() or arrival != null and not around.has_menu():
 		hands.step(delta, _pointer, _hands_free())
+		# Both are kept maps, so this only draws again when something changed.
+		var placing := hands.car_park_preview()
+		_car_parks.show_map(LaneMap.of(state) if placing.is_empty() else LaneMap.preview(state, placing.ghosts, placing.moving))
 		folks.point_at(hands.person_at_pointer(folks.everyone() + _highway.everyone()) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
 		folks.is_thinking = panel is CraftPanel
 		_walk_to_bed(delta)
@@ -254,6 +259,7 @@ func _process(delta: float) -> void:
 		_builds.tucked_in = folks.tucked_in()
 		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling())
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot, _sky.dark())
+		_strings.step(delta, _sky.lamps(), _sky.dark())
 		_highway.step(delta, _sky.lamps())
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
 		_wishes.visible = _houses.shut < 1.0
@@ -426,6 +432,7 @@ func empty() -> void:
 	_out = 0.0
 	# No lamps or night are left behind for the title or the character's screen, which share the shaders.
 	LampList.show([])
+	StringList.show([])
 	RenderingServer.global_shader_parameter_set("night_floor", 0.0)
 	RenderingServer.global_shader_parameter_set("indoor_night", Vector3.ZERO)
 
@@ -433,6 +440,7 @@ func empty() -> void:
 # What Session says.
 
 func _on_joined(spot: Vector2, facing: float) -> void:
+	hands.forget_catches()
 	empty()
 	var state := Session.state
 	if _around_number != state.number:
@@ -441,6 +449,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 	_wild.show_all(state.wild)
 	_fields.show_all(state.soil, state.day, state)
 	_builds.show_all(state.builds)
+	_strings.show_all(state)
 	_signs_are_old = true
 	_land_sounds.clear()
 	_houses.show_all(state)
@@ -452,6 +461,8 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 
 
 func _on_changed(change: Dictionary) -> void:
+	hands.forget_catches()
+	Hands.heard(change)
 	_land_sounds.hear(change)
 	if drag.waits and change.do == "person" and change.name == Session.me:
 		drag.settle_after_glide()
@@ -513,12 +524,17 @@ func _on_changed(change: Dictionary) -> void:
 				for cell in Plot.cells_of(change.build):
 					_fields.change(cell)
 			_builds.change(change.id)
+			_strings.post_changed(change.id)
 			_signs_are_old = true
-			folks.ground_changed()
+			folks.build_changed(change.id, change.build)
 			if panel != null and panel.get("id") == change.id and change.build == null:
 				close_panel()
+		"string":
+			_strings.change(change.id)
+			hands.string_changed(change.id)
 		"piece":
 			_houses.change()
+			_strings.walls_changed()
 			if Edges.is_cell(change.at):
 				_fields.change(Edges.cell_of(change.at))
 			hands.pieces_changed()
@@ -559,8 +575,10 @@ func _on_changed(change: Dictionary) -> void:
 		"made":
 			_show_made(change)
 			folks.please(change.who)
-		"placed":
+		"placed", "hung":
 			folks.reach_for(change.by)
+			if change.do == "hung":
+				hands.string_hung(change)
 		"sale":
 			_overlay.float_up("coin", "+$%d" % change.paid, change.at)
 			folks.please_near(change.at)
@@ -959,7 +977,10 @@ func open_menu() -> void:
 	var menu := BuildMenu.new(_shots, func(item): return Homestead.has_of(Session.state, Session.me, folks.spot, item), hands.is_on_map)
 	menu.picked.connect(func(what):
 		close_panel()
-		hands.start_placing(what))
+		if Strings.is_kind(what):
+			hands.start_hanging(what)
+		else:
+			hands.start_placing(what))
 	menu.piece_picked.connect(func(what):
 		close_panel()
 		hands.start_drawing(what))
@@ -1035,6 +1056,10 @@ func _what_now() -> Array:
 		return [{"words": "Walk to get up"}, {"key": "C"}, {"words": "Craft"}]
 	if hands.mode == Hands.TAKING_DOWN:
 		return [{"words": "Click what to take down. You get everything back."}, {"key": "X"}, {"words": "Stop"}]
+	if hands.mode == Hands.HANGING:
+		var words := hands.note if hands.note != "" else "Click the next post or wall" if hands.is_hanging_from() else Hands.HOOK_HINT
+		var undo := [{"key": "Backspace"}, {"words": "Undo"}] if hands.can_undo() else []
+		return [{"words": words}, {"key": "Ctrl"}, {"words": "Same start"}] + undo + [{"key": "Esc"}, {"words": "Stop"}]
 	if hands.mode == Hands.DRAWING:
 		var other := Hands.other_kind(hands.what)
 		var parts := [{"words": Things.PIECES[hands.what].name}]
@@ -1351,6 +1376,10 @@ func _hear_key(event: InputEventKey) -> void:
 		_to_bed = null
 		if event.physical_keycode == KEY_Z:
 			return
+	# Backspace or Ctrl+Z takes back the string I've just hung, and never goes to bed.
+	if hands.mode == Hands.HANGING and (event.physical_keycode == KEY_BACKSPACE or event.physical_keycode == KEY_Z and event.ctrl_pressed):
+		hands.undo_hanging()
+		return
 	match event.physical_keycode:
 		KEY_TAB, KEY_I:
 			toggle_character(false)
@@ -1399,7 +1428,9 @@ func _hear_key(event: InputEventKey) -> void:
 		KEY_X:
 			toggle_taking_down()
 		KEY_Z:
-			sleep()
+			# Ctrl+Z is undo to people, never bed.
+			if not event.ctrl_pressed:
+				sleep()
 		KEY_Q:
 			turn_camera(-1)
 		KEY_E:
@@ -1543,7 +1574,7 @@ func toggle_map() -> void:
 	if map.visible:
 		map.close()
 	elif Session.is_in():
-		if hands.mode in [Hands.MOVING, Hands.TAKING_DOWN]:
+		if hands.mode in [Hands.MOVING, Hands.TAKING_DOWN, Hands.HANGING]:
 			hands.stop()
 		hands.let_go()
 		map.open(folks.spot)
@@ -1644,9 +1675,20 @@ func lights_shown() -> Array:
 	return LampList.shown(lights, Vector3(middle.x, EYE_HEIGHT, middle.y), screen.camera_facing(), screen.half_seen())
 
 
+# The strings of lights nearest the middle of the screen, dimmed at dusk as the lamps are.
+func strings_shown() -> Array:
+	var middle := _middle()
+	var share := lerpf(DUSK_SHARE, 1.0, _sky.dark())
+	var strings := _strings.lit_strings()
+	for string in strings:
+		string.lit *= share
+	return StringList.shown(strings, Vector3(middle.x, EYE_HEIGHT, middle.y), screen.camera_facing(), screen.half_seen())
+
+
 # The lights nearest the middle of the screen, and the sky's light the night took, for every shader. See night.gdshaderinc.
 func _show_night() -> void:
 	LampList.show(lights_shown())
+	StringList.show(strings_shown())
 	var taken := _sky.taken()
 	RenderingServer.global_shader_parameter_set("night_floor", _sky.dark() * SkyLight.NIGHT_FLOOR * lerpf(0.75, 1.25, _sky.night_brightness))
 	RenderingServer.global_shader_parameter_set("indoor_night", Vector3(taken.r, taken.g, taken.b))

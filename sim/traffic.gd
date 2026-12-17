@@ -88,8 +88,10 @@ const STANDS_OFF := 0.45
 # Nobody cooks in the night, from GRILLS_TO until GRILLS_FROM, or while it's raining.
 const GRILLS_FROM := 7.0
 const GRILLS_TO := 21.0
-# Where a cook tries to stand, in quarter turns from its front: the front, then either end, then the back.
-const GRILL_SIDES := [0, 1, 3, 2]
+# Where a cook tries to stand, in quarter turns from its front: the front, then the back. Never an end: the hotplate's worked
+# from a long side. If they can't stand at the front, they walk up from a tile beside where they'd stand, this near it.
+const GRILL_SIDES := [0, 2]
+const STEPS_UP := 1.1
 # What they carry away from it, as Highway draws it: a plate of snags and bread.
 const GRILLED := "grilled"
 # Who's at a barbecue, holding it for themselves: on the way to it, or cooking.
@@ -575,7 +577,8 @@ func _why_no_room(vehicle: Dictionary, by: float, is_nowhere_to_stop: bool) -> S
 	var state := _home().state
 	if not state.no_parking.is_empty() and _could_stop(vehicle, by, Parking.kept_clear(state, false)):
 		return Orders.NO_PARKING_MARKED
-	if not Parking.path_ends(state).is_empty() and _could_stop(vehicle, by, Parking.kept_clear(state, true, false)):
+	# Driveway crossings are ways in, like paths.
+	if not (Parking.path_ends(state).is_empty() and Parking.driveway_ends(state).is_empty()) and _could_stop(vehicle, by, Parking.kept_clear(state, true, false)):
 		return Orders.NO_PARKING_PATHS
 	return Orders.NO_PARKING
 
@@ -923,7 +926,7 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 		"to_seat":
 			_sit_down(shopper)
 		"to_grill":
-			_start_grilling(shopper)
+			_step_up_to_grill(shopper, seconds)
 		"grilling":
 			_done_grilling(shopper)
 		"to_grill_wait":
@@ -1112,8 +1115,8 @@ func _get_up(shopper: Dictionary) -> void:
 		if words != "":
 			_home().change({"do": "says", "id": shopper.id, "words": words})
 			var best: Array = Rest.around(state, seat.at, state.hour)
-			if is_good and not best.is_empty() and best[0].id >= 0 and state.builds.has(best[0].id) and state.builds[best[0].id].get("by", "") != "":
-				var by: String = state.builds[best[0].id].by
+			if is_good and not best.is_empty() and Homestead.by_of(state, best[0].id) != "":
+				var by := Homestead.by_of(state, best[0].id)
 				_home().today.get_or_add("praised", {})[by] = _home().today.get_or_add("praised", {}).get(by, 0) + 1
 	if is_good:
 		_donate(seat.at)
@@ -1319,15 +1322,49 @@ func _grills_near(at: Vector2) -> Array:
 	return out
 
 
-# The way to stand at it, its front first, then the other sides: {way, side}, or {} if there's no way to any.
+# The way to stand at it, its front first, then its back: {way, side}, or {} if there's no way to either.
 func _way_to_grill(shopper: Dictionary, id: int) -> Dictionary:
-	var build: Dictionary = _home().state.builds[id]
 	for side in GRILL_SIDES:
-		var cell := Vector2i(grill_spot(build, side).floor())
-		var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {cell: true}, _home().in_the_way())
+		var goals := _grill_goals(id, side)
+		var way: Variant = Plot.way(Vector2i(shopper.at.floor()), goals, _home().in_the_way()) if not goals.is_empty() else null
 		if way != null:
 			return {"way": way, "side": side}
 	return {}
+
+
+# The tiles to walk to, to stand at a side of it: the one where they'd stand, or if the barbecue's over that, the open ones
+# out in front of it near enough to step up from, with no wall in the way. None if something else is where they'd stand,
+# or a wall's between them and it.
+func _grill_goals(id: int, side: int) -> Dictionary:
+	var build: Dictionary = _home().state.builds[id]
+	var blocked := _home().in_the_way()
+	var spot := grill_spot(build, side)
+	var cell := Vector2i(spot.floor())
+	if not Plot.can_walk_on(cell) or not Walking.is_free(spot, blocked) or _is_walled_off(blocked, Vector2i(Plot.middle_of(build).floor()), cell):
+		return {}
+	if not blocked.is_taken(cell):
+		return {cell: true}
+	var out_way := Vector2.UP.rotated(Plot.angle_of(build) + side * PI / 2.0)
+	var clear: float = Things.BUILDS[build.what].foot.y / 2.0 + Walking.ELBOW
+	var out := {}
+	for beside in Plot.SIDES + Plot.CORNERS:
+		var one: Vector2i = cell + beside
+		var middle := Vector2(one) + Vector2.ONE * 0.5
+		if Plot.can_walk_on(one) and not blocked.is_taken(one) and middle.distance_to(spot) <= STEPS_UP and (middle - Plot.middle_of(build)).dot(out_way) >= clear \
+				and not _is_walled_off(blocked, one, cell):
+			out[one] = true
+	return out
+
+
+# Whether a wall or fence stands between two tiles next to each other, or on either way round the corner between two
+# that are across a corner from each other. The same tile has none.
+static func _is_walled_off(blocked: Obstacles, from: Vector2i, to: Vector2i) -> bool:
+	if from == to:
+		return false
+	if from.x == to.x or from.y == to.y:
+		return blocked.edges.has(Edges.between(from, to))
+	var corners := [Vector2i(to.x, from.y), Vector2i(from.x, to.y)]
+	return corners.any(func(corner): return blocked.edges.has(Edges.between(from, corner)) or blocked.edges.has(Edges.between(corner, to)))
 
 
 # Whether it's a time anyone would cook: in the day, and not in the rain.
@@ -1365,10 +1402,16 @@ func _go_to_grill(shopper: Dictionary, id: int) -> bool:
 	return true
 
 
-# There, so they start cooking, facing it.
-func _start_grilling(shopper: Dictionary) -> void:
+# Nearly there: the last step up to where they stand, then they start cooking, facing it.
+func _step_up_to_grill(shopper: Dictionary, seconds: float) -> void:
 	var build: Dictionary = _home().state.builds[shopper.grill]
-	shopper.at = grill_spot(build, shopper.get("grill_side", 0))
+	var spot := grill_spot(build, shopper.get("grill_side", 0))
+	if shopper.at.distance_to(spot) > 0.02:
+		shopper.facing = (spot - shopper.at).angle()
+		shopper.at = shopper.at.move_toward(spot, WALK * seconds)
+		if shopper.at.distance_to(spot) > 0.02:
+			return
+	shopper.at = spot
 	shopper.facing = (Plot.middle_of(build) - shopper.at).angle()
 	shopper.doing = "grilling"
 	shopper.wait = GRILLS_FOR

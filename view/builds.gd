@@ -12,12 +12,9 @@ const POP_SECONDS := 0.25
 const FIRE_FROM := 17.0
 const FIRE_TO := 7.0
 const ICON_SIZE := 0.56
-# How far each kind of light reaches, in tiles. A string of lights gives three, which together make a long oval.
+# How far each kind of light reaches, in tiles. Strings of lights have their own, in StringList.
 const LANTERN_REACH := 5.5
-const STRING_REACH := 2.6
 const FIRE_REACH := 6.0
-# How high the string lights' bulbs hang.
-const STRING_HIGH := 1.7
 # Their colour and how bright they are, well over 1 because the grass they light is dark at night. More red than
 # green, so a pool reads amber on grass too.
 const LAMP_COLOR := Color(5.0, 2.4, 0.8)
@@ -190,8 +187,8 @@ func hit(id: int, from: Vector3, towards: Vector3) -> float:
 		var spot: Vector3 = part.global_transform * (met.position as Vector3)
 		if not is_thin_at(spot, -towards.normalized()):
 			best = minf(best, spot.distance_to(from))
-	# Gravel's painted on the ground, so it's wherever the line comes down on its tile.
-	if one.build.what == "gravel_path":
+	# Gravel's painted on the ground, so it's wherever the line comes down on its tile. So are car parks.
+	if one.build.what == "gravel_path" or Parking.is_car_park(one.build.what):
 		var ground := from - towards * from.y / towards.y
 		if Rect2(Plot.area(one.build)).has_point(Vector2(ground.x, ground.z)):
 			best = minf(best, ground.distance_to(from))
@@ -347,9 +344,6 @@ func lights() -> Array:
 		match one.build.what:
 			"lantern":
 				out.append({"at": stands * Vector3(0.0, 1.45, -0.3), "reach": LANTERN_REACH, "color": LAMP_COLOR * one.lit})
-			"string_lights":
-				for x in [-0.69, 0.0, 0.69]:
-					out.append({"at": stands * Vector3(x, STRING_HIGH, 0.0), "reach": STRING_REACH, "color": LAMP_COLOR * one.lit})
 			"campfire":
 				var flicker := _flicker(id)
 				out.append({"at": stands * Vector3(0.0, 0.5, 0.0), "reach": FIRE_REACH * flicker, "color": FIRE_COLOR * (one.lit * flicker)})
@@ -404,7 +398,7 @@ func _make(build: Dictionary) -> Dictionary:
 	for part in [shape, inside, stakes]:
 		node.add_child(part)
 	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "glow": null, "lit": 0.0, "fires": [], "faces": [], "says": []}
-	if build.what in ["campfire", "lantern", "string_lights"]:
+	if build.what in ["campfire", "lantern"]:
 		_add_light(out)
 	if build.what == "birdbath":
 		out.birds = []
@@ -449,7 +443,7 @@ func _make(build: Dictionary) -> Dictionary:
 
 func _add_light(one: Dictionary) -> void:
 	var is_fire: bool = one.build.what == "campfire"
-	var at := Vector3(0.0, 0.5, 0.0) if is_fire else Vector3(0.0, STRING_HIGH, 0.0) if one.build.what == "string_lights" else Vector3(0.0, 1.45, -0.3)
+	var at := Vector3(0.0, 0.5, 0.0) if is_fire else Vector3(0.0, 1.45, -0.3)
 	one.glow = Sparks.glow(HALO, 4.0)
 	_halo = one.glow.material_override
 	one.glow.position = at
@@ -468,8 +462,8 @@ func _show_progress(one: Dictionary) -> void:
 	var hits: int = Things.BUILDS[build.what].hits
 	var is_done: bool = build.left <= 0
 	one.joins = joins(build)
-	# The ground has the gravel painted on it already.
-	one.shape.mesh = null if build.what == "gravel_path" else BuildLook.mesh(build.what, one.joins)
+	# The ground has the gravel painted on it already, and CarParkLook draws car parks.
+	one.shape.mesh = null if build.what == "gravel_path" or Parking.is_car_park(build.what) else BuildLook.mesh(build.what, one.joins)
 	# Joined pieces already point the right way.
 	one.node.rotation.y = 0.0 if one.joins != 0 else -Plot.angle_of(build)
 	one.shape.scale.y = 1.0 if is_done else lerpf(0.12, 0.8, 1.0 - float(build.left) / hits)

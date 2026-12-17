@@ -17,6 +17,18 @@ const TAKING_DOWN := "taking down"
 const OUTLINE := 0.16
 const DRAWING := "drawing"
 const MOVING := "moving"
+# Hanging strings of lights: a click on one hook, then the next. See Strings.
+const HANGING := "hanging"
+const HOOK_HINT := "Click a wooden post or a wall"
+const NOTHING_TO_UNDO := "Nothing to undo"
+# Hooks further than BUILD_REACH can still be pointed at, so a click on one says it's too far rather than nothing.
+const SEES_HOOKS_WITHIN := 16.0
+# How near the pointer a hook or a string has to be on screen to be picked, in tiles' worth of pixels. Never less than
+# LEAST_GRACE.
+const HOOK_GRACE := 0.4
+const STRING_GRACE := 0.25
+const STRING_GHOST_THICK := 0.03
+const STRING_GHOST_PIECES := 12
 # How near the pointer has to be to something to mean it, in units of the map.
 const POINTS_WITHIN := 0.55
 const RIGHT_ON := 0.3
@@ -79,6 +91,10 @@ const WALK_OVER := "Walk over to do that"
 # Shift and drag with the watering can waters a row of tiles, no more than a can holds.
 const ROW_MOST := Water.CAN_HOLDS
 const SPRINKLES := "Waters %d tiles each morning"
+# What a tank gets from an hour of light rain, by the roof it catches it off.
+const OFF_ROOF := "Rain off %d tiles of roof\n%d an hour of rain"
+const NO_ROOF := "No roof beside it\n%d an hour of rain"
+const UNDER_ROOF := "Under a roof, so no rain"
 
 # Which slot of the hotbar is in my hand, unless the hammer is.
 var slot := 0
@@ -98,6 +114,8 @@ var tilt := 0
 var is_off_grid := false
 # Which build I'm moving, or 0.
 var moving := 0
+# Bumped whenever something arrives that can change the roadside count, so words worked out from it know to count again.
+static var roadside_changes := 0
 # A few words for beside the pointer, or "".
 var note := ""
 # What the mouse should look like, from Cursors.
@@ -165,11 +183,35 @@ var _edge := MeshInstance3D.new()
 # Round the tiles a sprinkler waters and the tanks it draws from, while I'm placing one or pointing at it. Made as they're
 # needed, and kept.
 var _sprinkle_marks: Array[MeshInstance3D] = []
+var _off_paint := StandardMaterial3D.new()
+# A drag of driveway, Shift for a line and Ctrl+Shift for a rectangle: the tile it began on, or null.
+var _lay_from: Variant = null
+var _lay_area := false
+var _lay_end := Vector2i(-99, -99)
+# What the drag would do, worked out again only when its end moves: {note, marks, sends, ghosts, why}.
+var _lay_shown := {}
+var _is_plan := false
+# What the tanks catch the rain off, from _catches, and what it was for.
+var _caught := {}
+var _catch_key: Variant = null
 var _tank_paint := StandardMaterial3D.new()
 # The sides it can be used from.
 var _sides := SideMarks.new()
 var _ghost_paint := ShaderMaterial.new()
 var _mark_paint := StandardMaterial3D.new()
+# Whether a click while hanging keeps the hook I started from, for a fan of strings. Ctrl, unless a test says otherwise.
+var holds_start := func() -> bool: return Input.is_key_pressed(KEY_CTRL)
+# The hook the next string starts from, or null before the first click.
+var _hang_from: Variant = null
+# The strings I've hung since picking up the lights, newest last, so Backspace can take them back.
+var _hung: Array[int] = []
+# The one I've last asked to take back, and where it began. Nothing moves until it's down, so a no changes nothing.
+var _taking_back := {}
+# Rings on the hooks I could hang from, and the string I'm hanging or would take down.
+var _hook_marks: Array[MeshInstance3D] = []
+var _string_ghost := MeshInstance3D.new()
+var _string_ghost_was := []
+var _mark_paints := {}
 
 
 func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) -> void:
@@ -194,9 +236,11 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	_far_mark.material_override = far_paint
 	_tank_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_tank_paint.albedo_color = MARK
+	_off_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_off_paint.albedo_color = MARK_OFF
 	_ghost.material_override = _ghost_paint
 	_edge.material_override = Blocks.picked()
-	for part in [_ghost, _mark, _far_mark, _edge]:
+	for part in [_ghost, _mark, _far_mark, _edge, _string_ghost]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.visible = false
 		add_child(part)
@@ -240,6 +284,11 @@ func stop() -> void:
 	_is_pressed = false
 	_ghost.visible = false
 	_row_from = null
+	_hang_from = null
+	_hung.clear()
+	_taking_back.clear()
+	_lay_from = null
+	_hide_hanging()
 	drafting.stop()
 
 
@@ -292,6 +341,59 @@ func start_taking_down() -> void:
 	stop()
 	drafting.shape = Drafting.PAINT
 	mode = TAKING_DOWN
+
+
+# String lights or Christmas lights: click a hook, then the next, and so on.
+func start_hanging(kind: String) -> void:
+	stop()
+	mode = HANGING
+	what = kind
+
+
+func is_hanging_from() -> bool:
+	return _hang_from != null
+
+
+# A string someone's hung. Mine, while I'm hanging, can be taken back.
+func string_hung(change: Dictionary) -> void:
+	if mode == HANGING and change.by == Session.me and Session.state.strings.has(change.id):
+		_hung.append(change.id)
+
+
+func can_undo() -> bool:
+	return _undoable() != 0
+
+
+# The newest string I hung that's still up, or 0. Asking twice for one on its way down only gets a quiet no.
+func _undoable() -> int:
+	for i in range(_hung.size() - 1, -1, -1):
+		if Session.state.strings.has(_hung[i]):
+			return _hung[i]
+	return 0
+
+
+# Takes back the last string I hung. Once it's down, I start again from where it began.
+func undo_hanging() -> void:
+	var id := _undoable()
+	if id == 0:
+		_say(NOTHING_TO_UNDO)
+		return
+	var string: Dictionary = Session.state.strings[id]
+	if Strings.far_from(Session.state, string, _folks.spot) > Homestead.BUILD_REACH + Homestead.REACH_SLACK:
+		_say(Homestead.TOO_FAR)
+		return
+	_taking_back = {id: string.from}
+	Session.ask("unhang", {"id": id})
+
+
+# A string's come down, or been put up again.
+func string_changed(id: int) -> void:
+	if Session.state.strings.has(id):
+		return
+	if _taking_back.has(id) and mode == HANGING:
+		_hang_from = _taking_back[id]
+	_taking_back.erase(id)
+	_hung.erase(id)
 
 
 func pick_slot(number: int) -> void:
@@ -596,6 +698,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	_mark.visible = false
 	_far_mark.visible = false
 	_edge.visible = false
+	_hide_hanging()
 	for one in _sprinkle_marks:
 		one.visible = false
 	note = ""
@@ -606,6 +709,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		_is_dragging = _is_dragging and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 		_ghost.visible = false
 		_row_from = null
+		_lay_from = null
 		drafting.stop()
 		_stop_working()
 		return
@@ -629,6 +733,10 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 			_stop_working()
 			_step_taking_down()
 			cursor = "bin"
+		HANGING:
+			_stop_working()
+			_step_hanging()
+			cursor = Things.HAMMER
 		_:
 			var down := sets_down()
 			if down != "":
@@ -700,12 +808,19 @@ func _step_working(seconds: float) -> void:
 	elif movable != 0:
 		_put_mark_on(Session.state.builds[movable], MARK if _why_not_hold(movable) == "" else MARK_OFF)
 		note = "%s\n%sight click to move it" % [_name_of(Session.state.builds[movable]), "Click to use it, r" if _can_use_now(movable) else "R"]
+		var unused := car_park_why(Session.state.builds[movable])
+		if unused != "":
+			note += "\n" + unused
 	elif has_hammer_out:
 		_tell_of_piece()
 	else:
 		_mark_pointed_at()
 		var about := _show_water_at_pointer()
 		note = about if about != "" else _tell_of_soil()
+		var parked := _build_at_pointer(func(build: Dictionary) -> bool: return Parking.is_car_park(build.what))
+		var unused := car_park_why(Session.state.builds[parked]) if parked != 0 else ""
+		if unused != "":
+			note = unused
 	if door == null:
 		cursor = _cursor_for(movable, tool)
 	var why := "" if _swing > 0.0 else why_not_target(target)
@@ -1279,9 +1394,31 @@ func _tell_of_water(id: int) -> String:
 	var build: Dictionary = Session.state.builds[id]
 	if build.what == "tank":
 		var water: int = build.get("water", 0)
-		return "%s\n%d of %d" % [Things.BUILDS.tank.name, water, Water.TANK_HOLDS]
+		return "%s\n%d of %d\n%s" % [Things.BUILDS.tank.name, water, Water.TANK_HOLDS, catch_words(_catches().get(id, -1.0))]
 	var why := Water.why_idle(Session.state, build)
 	return "%s\n%s" % [Things.BUILDS.sprinkler.name, why if why != "" else SPRINKLES % Water.SPRINKLES.size()]
+
+
+# Water.catches, kept until something changes, as it goes over every roof. extra is a tank being placed.
+func _catches(extra := {}) -> Dictionary:
+	var key := [extra.get("cell"), extra.get("turn")]
+	if _catch_key != key:
+		_catch_key = key
+		_caught = Water.catches(Session.state, extra)
+	return _caught
+
+
+func forget_catches() -> void:
+	_catch_key = null
+
+
+# What a tank gets from the rain, for a tank catching it off this many tiles of roof. Less than 0 is one under a roof.
+static func catch_words(roof: float) -> String:
+	if roof < 0.0:
+		return UNDER_ROOF
+	if roundi(roof) <= 0:
+		return NO_ROOF % roundi(Water.fills_an_hour(roof))
+	return OFF_ROOF % [roundi(roof), roundi(Water.fills_an_hour(roof))]
 
 
 # A finished tank or sprinkler right under the pointer, or 0. Only its own tiles count, with none of the room round it that
@@ -1336,7 +1473,20 @@ func _mark_pointed_at() -> void:
 
 
 static func _is_marked(build: Dictionary) -> bool:
-	return build.left <= 0 and not Things.BUILDS[build.what].get("in", "") in ["Ground", "Fences"]
+	return build.left <= 0 and not Things.lies_flat(build.what) and Things.BUILDS[build.what].get("in", "") != "Fences"
+
+
+# Why cars won't use this driveway or car space, or "", for pointing at it.
+static func car_park_why(build: Dictionary) -> String:
+	if not Parking.is_car_park(build.what) or build.get("left", 0) > 0:
+		return ""
+	return LaneMap.of(Session.state).why_of(build)
+
+
+# Something's arrived from the host. Anything that can change the roadside count means placing words count again.
+static func heard(change: Dictionary) -> void:
+	if change.get("do", "") in ParkingApp.COUNTS_AFTER:
+		roadside_changes += 1
 
 
 static func _is_held(door: Vector2i) -> bool:
@@ -1477,6 +1627,12 @@ func _mark_sprinkles(sprinkler: Dictionary) -> Array:
 			marks.append([Rect2i(from + offset, Vector2i.ONE), _far_mark.material_override])
 	for id: int in tanks:
 		marks.append([Plot.area(Session.state.builds[id]), _tank_paint])
+	_show_tile_marks(marks)
+	return tanks
+
+
+# Corners round each [rect, paint], a hair lower than the mark on what I'm pointing at, so that one shows where they meet.
+func _show_tile_marks(marks: Array) -> void:
 	while _sprinkle_marks.size() < marks.size():
 		var one := MeshInstance3D.new()
 		one.mesh = _mark.mesh
@@ -1494,7 +1650,6 @@ func _mark_sprinkles(sprinkler: Dictionary) -> Array:
 		one.transform = Transform3D(Basis.from_scale(Vector3(rect.size.x, 1.0, rect.size.y)), Vector3(middle.x, -0.005, middle.y))
 		if one.material_override != paint:
 			one.material_override = paint
-	return tanks
 
 
 func _put_mark(rect: Rect2i, color: Color) -> void:
@@ -1509,15 +1664,21 @@ func _put_mark(rect: Rect2i, color: Color) -> void:
 # Placing.
 
 func _step_placing() -> void:
+	if what == Parking.DRIVEWAY and not is_on_map and (_lay_from != null or _was_pressed and Drafting.held_shape() != Drafting.PAINT):
+		_step_laying()
+		return
 	_follow_pointer()
 	_why = why_not()
 	var is_plan := would_plan()
+	_is_plan = is_plan
 	if is_plan:
 		_why = ""
 		note = "Plan it for later"
 	_show_ghost(is_plan)
 	if what == "sprinkler" and _mark_sprinkles(_to).is_empty():
 		note = "\n".join([note, Water.NO_TANK].filter(func(words: String) -> bool: return words != ""))
+	elif what == "tank":
+		note = "\n".join([note, catch_words(_catches(_to).get(-1, -1.0))].filter(func(words: String) -> bool: return words != ""))
 	if _was_pressed or _is_pressed and keeps_placing() and _cell != _last_placed:
 		if _why == "":
 			_last_placed = _cell
@@ -1526,6 +1687,74 @@ func _step_placing() -> void:
 				stop()
 		elif _was_pressed:
 			_say(_why)
+
+
+# Dragging out driveway: marks on each tile, pale for what goes up now, dim for what's planned for later, red for what can't
+# go, and all of it sent when the button comes up.
+func _step_laying() -> void:
+	_follow_pointer()
+	_ghost.visible = false
+	_why = ""
+	if _lay_from == null:
+		_lay_from = _cell
+		_lay_area = Drafting.held_shape() == Drafting.AREA
+		_lay_end = Vector2i(-99, -99)
+	if _cell != _lay_end:
+		_lay_end = _cell
+		_lay_shown = _lay_out(_lay_from, _cell, _lay_area)
+	note = _lay_shown.note
+	_show_tile_marks(_lay_shown.marks)
+	if _is_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return
+	var cells: Array = _lay_shown.sends
+	for i in range(0, cells.size(), Carpentry.MOST_AT_ONCE):
+		Session.ask("place_these", {"what": Parking.DRIVEWAY, "cells": cells.slice(i, i + Carpentry.MOST_AT_ONCE)})
+	if cells.is_empty() and _lay_shown.why != "":
+		_say(_lay_shown.why)
+	_lay_from = null
+
+
+const TOO_BIG := "Too big: %d tiles at most"
+
+
+# What a drag of driveway from one tile to another would do, for _lay_shown.
+func _lay_out(from: Vector2i, to: Vector2i, is_area: bool) -> Dictionary:
+	var cells := Parking.laid(from, to, is_area)
+	if cells.is_empty():
+		return {"note": TOO_BIG % Parking.MOST_LAID, "marks": [], "sends": [], "ghosts": [], "why": ""}
+	var shown := Homestead.lay_out(Session.state, Parking.DRIVEWAY, cells, _folks.spots())
+	var cost: Dictionary = Things.BUILDS[Parking.DRIVEWAY].cost
+	var item: String = cost.keys()[0]
+	var can_pay: int = Homestead.has_of(Session.state, Session.me, _folks.spot, item) / int(cost[item])
+	var far_paint: Material = _far_mark.material_override
+	var paints := {}
+	var planned := 0
+	for cell: Vector2i in shown.fits:
+		var is_now := can_pay > 0 and Plot.far_from(_folks.spot, Rect2i(cell, Vector2i.ONE)) <= Homestead.BUILD_REACH
+		paints[cell] = _tank_paint if is_now else far_paint
+		if is_now:
+			can_pay -= 1
+		else:
+			planned += 1
+	for cell: Vector2i in shown.waits:
+		paints[cell] = far_paint
+		planned += 1
+	var marks := []
+	for cell in cells:
+		marks.append([Rect2i(cell, Vector2i.ONE), paints.get(cell, _off_paint)])
+	var sends: Array = shown.fits + shown.waits
+	var lines: Array[String] = ["%d tiles of driveway, %s" % [sends.size(), Things.some(item, sends.size() * int(cost[item]))]]
+	if planned > 0:
+		lines.append("%d planned for later" % planned)
+	if sends.size() < cells.size() and shown.why != "":
+		lines.append(shown.why)
+	var builds := sends.map(func(cell: Vector2i) -> Dictionary: return {"what": Parking.DRIVEWAY, "cell": cell, "turn": 0})
+	if sends.any(func(cell: Vector2i) -> bool: return cell.y < 0):
+		var now := Parking.with_builds(Session.state, builds)
+		lines.append(Parking.count_change(Session.state, now))
+		lines.append(Parking.big_rig_words(Session.state, now))
+	var ghosts := builds.slice(0, shown.fits.size())
+	return {"note": "\n".join(lines.filter(func(one: String) -> bool: return one != "")), "marks": marks, "sends": sends, "ghosts": ghosts, "why": shown.why}
 
 
 # Where what I'm placing would go, under the pointer, as _to.
@@ -1617,15 +1846,15 @@ func why_not() -> String:
 func _why_not_there() -> String:
 	if Plot.far_from(_folks.spot, Plot.area(_to)) > Homestead.BUILD_REACH:
 		return Homestead.TOO_FAR
-	var why := Homestead.why_not_there(Session.state, _to, _folks.spots())
-	if why == Homestead.SOMEONE_THERE and Homestead.why_not_there(Session.state, _to, [_folks.spot]) == why:
+	var why := Homestead.why_not_kept(Session.state, _to, _folks.spots())
+	if why == Homestead.SOMEONE_THERE and Homestead.why_not_kept(Session.state, _to, [_folks.spot]) == why:
 		return IM_THERE
 	return why
 
 
 # From the map, only whether a plan fits here. Anyone standing there, or a tree, can wait.
 func _why_not_plan() -> String:
-	var why := Homestead.why_not_there(Session.state, _to, [])
+	var why := Homestead.why_not_kept(Session.state, _to, [])
 	if not why in Carpentry.CAN_WAIT:
 		return why
 	return Homestead.NOT_CLEAR if Carpentry.is_wanted_in(Session.state, _to) else ""
@@ -1638,7 +1867,7 @@ func would_plan() -> bool:
 	if Tops.rides(_to):
 		return false
 	return (not Homestead.can_afford(Session.state, Session.me, _folks.spot, what) and Plot.far_from(_folks.spot, Plot.area(_to)) <= Homestead.BUILD_REACH
-		and Homestead.why_not_there(Session.state, _to, []) in Carpentry.CAN_WAIT and not Carpentry.is_wanted_in(Session.state, _to))
+		and Homestead.why_not_kept(Session.state, _to, []) in Carpentry.CAN_WAIT and not Carpentry.is_wanted_in(Session.state, _to))
 
 
 # Paths and fences go down one after another while the button's held.
@@ -1756,6 +1985,9 @@ func _why_not_hold(id: int) -> String:
 		return CLOSER
 	if bays_in_use.call().has(id):
 		return Parking.PARKED_THERE
+	var lift := Parking.why_not_lift(Session.state, id)
+	if lift != "":
+		return lift
 	return Homestead.why_not_touch_seat(Session.state, id)
 
 
@@ -1808,6 +2040,22 @@ func _step_moving() -> void:
 		_say(_why)
 
 
+# While placing driveway or a car space: {"ghosts": the builds being placed, "moving": the one being moved or 0}, for the
+# car park's preview map. {} otherwise.
+func car_park_preview() -> Dictionary:
+	if not Parking.is_car_park(what):
+		return {}
+	if mode == PLACING and _lay_from != null:
+		return {"ghosts": _lay_shown.get("ghosts", []), "moving": 0}
+	if _to.is_empty() or _why != "" or not _ghost.visible:
+		return {}
+	if mode == PLACING and not _is_plan:
+		return {"ghosts": [_to], "moving": 0}
+	if mode == MOVING:
+		return {"ghosts": [_to], "moving": moving}
+	return {}
+
+
 func why_not_put() -> String:
 	# From where it is now as well, or it could be carried off anywhere.
 	for rect in [Plot.area(Session.state.builds[moving]), Plot.area(_to)]:
@@ -1845,6 +2093,15 @@ func _step_taking_down() -> void:
 		if _was_pressed:
 			Session.ask("unwant", {"id": wish})
 		return
+	var string := string_at_pointer()
+	if string != 0:
+		var one: Dictionary = Session.state.strings[string]
+		var ends := Strings.ends_of(Session.state, one)
+		var is_near := Strings.far_from(Session.state, one, _folks.spot) <= Homestead.BUILD_REACH
+		_show_string_ghost(ends[0], ends[1], MARK if is_near else MARK_OFF)
+		if _was_pressed:
+			Session.ask("unhang", {"id": string})
+		return
 	var roof: Variant = _house_under_pointer() if _houses.inside.is_empty() and piece_at_pointer(false, true) == null else null
 	if roof != null and Session.state.roofs.has(roof):
 		_take_roof(roof)
@@ -1856,11 +2113,203 @@ func _step_taking_down() -> void:
 	var build: Dictionary = Session.state.builds[found]
 	var is_near := Plot.far_from(_folks.spot, Plot.area(build)) <= Homestead.BUILD_REACH
 	var is_parked: bool = bays_in_use.call().has(found)
-	_put_mark_on(build, MARK if is_near and not is_parked else MARK_OFF)
+	var lift := Parking.why_not_lift(Session.state, found)
+	_put_mark_on(build, MARK if is_near and not is_parked and lift == "" else MARK_OFF)
 	if is_parked:
 		note = Parking.PARKED_THERE
+	elif lift != "":
+		note = lift
 	elif _was_pressed:
 		Session.ask("take_down", {"id": found})
+
+
+# The posts and walls within reach that a string could hang from, or within within.
+func hooks_in_reach(within := Homestead.BUILD_REACH) -> Array:
+	var state := Session.state
+	var out := []
+	for id in state.builds:
+		if state.builds[id].what == Strings.POST and Strings.is_hook(state, id) and Plot.middle_of(state.builds[id]).distance_to(_folks.spot) <= within:
+			out.append(id)
+	for edge in state.walls:
+		if Edges.middle(edge).distance_to(_folks.spot) <= within:
+			out.append(edge)
+	return out
+
+
+func _is_in_reach(hook: Variant) -> bool:
+	var spot := hook_spot(Session.state, hook)
+	return Vector2(spot.x, spot.z).distance_to(_folks.spot) <= Homestead.BUILD_REACH
+
+
+static func hook_spot(state: Dictionary, hook: Variant) -> Vector3:
+	var flat: Vector2 = Plot.middle_of(state.builds[hook]) if typeof(hook) == TYPE_INT else Edges.middle(hook)
+	return Vector3(flat.x, Strings.HOOK_HIGH, flat.y)
+
+
+# Of the hooks in reach, the one nearest the pointer on screen: a post by its top, a wall by where a string would hook on.
+# null if none is near enough.
+func hook_at_pointer() -> Variant:
+	var best: Variant = null
+	var nearest := maxf(HOOK_GRACE * _screen.unit(), LEAST_GRACE)
+	for hook in hooks_in_reach(SEES_HOOKS_WITHIN):
+		var far := _screen.on_screen(hook_spot(Session.state, hook)).distance_to(_pointer)
+		if far < nearest:
+			best = hook
+			nearest = far
+	return best
+
+
+# The string under the pointer, or 0. Near either end a post under the pointer wins, so the middle third of a string is
+# where it's picked when a post is there too.
+func string_at_pointer() -> int:
+	var state := Session.state
+	var best := 0
+	var along := 0.0
+	var nearest := maxf(STRING_GRACE * _screen.unit(), LEAST_GRACE)
+	for id: int in state.get("strings", {}):
+		var string: Dictionary = state.strings[id]
+		if not Strings.is_hook(state, string.from) or not Strings.is_hook(state, string.to):
+			continue
+		var bulbs := Strings.bulbs(state, string)
+		for i in bulbs.size() - 1:
+			var a := _screen.on_screen(bulbs[i])
+			var b := _screen.on_screen(bulbs[i + 1])
+			var point := Geometry2D.get_closest_point_to_segment(_pointer, a, b)
+			var far := point.distance_to(_pointer)
+			if far < nearest:
+				best = id
+				nearest = far
+				along = (i + (point.distance_to(a) / maxf(a.distance_to(b), 0.001))) / (bulbs.size() - 1)
+	if best == 0:
+		return 0
+	# Anything else standing under the pointer, a table under a canopy say, wins. One of its own posts only wins near that
+	# end. What's on the ground, a path, a deck or a parking bay, never does: strings over paths are the usual thing.
+	var under := _build_at_pointer(func(build): return not Things.BUILDS[build.what].in in ["Ground", "Parking"])
+	if under == 0:
+		return best
+	var string: Dictionary = state.strings[best]
+	var is_its_post := Strings.is_same(string.from, under) or Strings.is_same(string.to, under)
+	return best if is_its_post and along >= 1.0 / 3.0 and along <= 2.0 / 3.0 else 0
+
+
+func _step_hanging() -> void:
+	var state := Session.state
+	if _hang_from != null and not Strings.is_hook(state, _hang_from):
+		_hang_from = null
+	var picked: Variant = hook_at_pointer()
+	var marked := 0
+	# A full post's ring is the colour of a no.
+	for hook in hooks_in_reach():
+		if typeof(hook) == TYPE_INT and not Strings.is_same(hook, picked):
+			_show_hook_mark(marked, hook_spot(state, hook), MARK_OFF if Strings.on_hook(state, hook).size() >= Strings.MOST_ON_HOOK else MARK_FAR, -1)
+			marked += 1
+	if picked != null:
+		var is_full := Strings.on_hook(state, picked).size() >= Strings.MOST_ON_HOOK
+		_show_hook_mark(marked, hook_spot(state, picked), MARK if _is_in_reach(picked) and not is_full else MARK_OFF, Strings.on_hook(state, picked).size())
+		if _hang_from == null and not _is_in_reach(picked):
+			note = Homestead.TOO_FAR
+	var why := ""
+	if _hang_from != null:
+		var to: Variant = picked if picked != null and not Strings.is_same(picked, _hang_from) else null
+		if to != null:
+			why = Strings.why_not(state, what, _hang_from, to)
+			if why == "" and not _is_in_reach(to):
+				why = Homestead.TOO_FAR
+			if why == "" and not Homestead.can_afford(state, Session.me, _folks.spot, what):
+				why = Carpentry.still_needs(Things.BUILDS[what].cost, has_of)
+			var ends := Strings.ends_of(state, {"from": _hang_from, "to": to})
+			_show_string_ghost(ends[0], ends[1], MARK if why == "" else MARK_OFF)
+		else:
+			var ground := _ground(_pointer)
+			var from := Strings.flat_of(state, _hang_from, ground)
+			_show_string_ghost(Vector3(from.x, Strings.HOOK_HIGH, from.y), Vector3(ground.x, 0.0, ground.y), MARK_FAR)
+		note = why
+	if not _was_pressed:
+		return
+	if picked == null:
+		_say(HOOK_HINT)
+		return
+	if _hang_from == null:
+		if not _is_in_reach(picked):
+			_say(Homestead.TOO_FAR)
+		elif Strings.on_hook(state, picked).size() >= Strings.MOST_ON_HOOK:
+			_say(Strings.POST_FULL if typeof(picked) == TYPE_INT else Strings.WALL_FULL)
+		else:
+			_hang_from = picked
+	elif not Strings.is_same(picked, _hang_from):
+		if why != "":
+			_say(why)
+		else:
+			Session.ask("hang", {"what": what, "from": _hang_from, "to": picked})
+			if not holds_start.call():
+				_hang_from = picked
+
+
+func _hide_hanging() -> void:
+	_string_ghost.visible = false
+	for one in _hook_marks:
+		one.visible = false
+
+
+# A ring round a hook, and under the one I'm pointing at, a dot for each of the strings it can hold, filled for those it does.
+func _show_hook_mark(index: int, at: Vector3, color: Color, holds: int) -> void:
+	while _hook_marks.size() <= index:
+		var one := MeshInstance3D.new()
+		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(one)
+		_hook_marks.append(one)
+	var mark := _hook_marks[index]
+	mark.mesh = Blocks.keep("hook mark %d" % holds, _hook_mark_shape.bind(holds))
+	mark.material_override = _mark_paint_of(color)
+	mark.position = at
+	mark.visible = true
+
+
+static func _hook_mark_shape(holds: int) -> ArrayMesh:
+	var blocks := Blocks.new()
+	for side in [-1.0, 1.0]:
+		blocks.box(Vector3(side * 0.13, 0.12, 0.0), Vector3(0.03, 0.03, 0.29), Color.WHITE)
+		blocks.box(Vector3(0.0, 0.12, side * 0.13), Vector3(0.29, 0.03, 0.03), Color.WHITE)
+	if holds >= 0:
+		for i in Strings.MOST_ON_HOOK:
+			var dot := Color.WHITE if i < holds else Color(0.35, 0.33, 0.3)
+			blocks.box(Vector3(-0.15 + i * 0.1, 0.24, 0.0), Vector3(0.05, 0.05, 0.05), dot)
+	return blocks.mesh(null)
+
+
+func _mark_paint_of(color: Color) -> StandardMaterial3D:
+	if not _mark_paints.has(color):
+		var paint := StandardMaterial3D.new()
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.vertex_color_use_as_albedo = true
+		paint.albedo_color = color
+		paint.no_depth_test = true
+		paint.render_priority = 5
+		_mark_paints[color] = paint
+	return _mark_paints[color]
+
+
+# A thin line from one end to the other, sagging as a string of that length would.
+func _show_string_ghost(a: Vector3, b: Vector3, color: Color) -> void:
+	_string_ghost.visible = true
+	_string_ghost.material_override = _mark_paint_of(color)
+	if _string_ghost_was == [a, b]:
+		return
+	_string_ghost_was = [a, b]
+	var dips := Strings.sag(Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))) if a.y == b.y else 0.0
+	var blocks := Blocks.new()
+	var points := []
+	for i in STRING_GHOST_PIECES + 1:
+		var u := i / float(STRING_GHOST_PIECES)
+		points.append(a.lerp(b, u) + Vector3.DOWN * dips * 4.0 * u * (1.0 - u))
+	for i in STRING_GHOST_PIECES:
+		var along: Vector3 = points[i + 1] - points[i]
+		if along.length() < 0.001:
+			continue
+		var x := along.normalized()
+		var side := x.cross(Vector3.UP if absf(x.y) < 0.99 else Vector3.RIGHT).normalized()
+		blocks.box((points[i] + points[i + 1]) / 2.0, Vector3(along.length() + STRING_GHOST_THICK, STRING_GHOST_THICK, STRING_GHOST_THICK), Color.WHITE, Basis(x, side.cross(x), side))
+	_string_ghost.mesh = blocks.mesh(null)
 
 
 # The whole of it comes off at once, and everything in it comes back.
@@ -1922,7 +2371,7 @@ func _build_at_pointer(is_wanted: Callable, among: Dictionary = Session.state.bu
 			is_on = Parking.drawn_rect(among[id]).has_point(ground)
 		var off := 0.3 if is_on else _off_pointer(Plot.middle_of(among[id]), BUILD_HEIGHT if Things.is_solid_build(among[id].what) else 0.1)
 		# What's on a path comes before the path.
-		if Things.BUILDS[among[id].what].in == "Ground":
+		if Things.lies_flat(among[id].what):
 			off += UNDER_THINGS
 		# What's on a table comes before the table.
 		if Tops.rides(among[id]):
@@ -1951,7 +2400,7 @@ func _build_seen_at_pointer(is_wanted: Callable) -> int:
 	for id in stands_on.call(cell):
 		var build: Dictionary = Session.state.builds.get(id, {})
 		if not build.is_empty() and is_wanted.call(build) and _houses.can_point_at(cell):
-			best[1 if Things.BUILDS[build.what].in == "Ground" else 0] = id
+			best[1 if Things.lies_flat(build.what) else 0] = id
 	return best[0] if best[0] != 0 else best[1]
 
 
@@ -1991,7 +2440,7 @@ func _met_along(pointer: Vector2) -> Variant:
 	for one: Array in meets.call(line[0], line[1]):
 		var build: Dictionary = Session.state.builds.get(one[0], {})
 		if not build.is_empty() and _can_point_at(build):
-			met.append([one[0], one[1], 1 if Things.BUILDS[build.what].in == "Ground" else 0])
+			met.append([one[0], one[1], 1 if Things.lies_flat(build.what) else 0])
 	_hits[pointer] = met
 	return met
 

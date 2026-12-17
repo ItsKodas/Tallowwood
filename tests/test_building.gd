@@ -155,7 +155,7 @@ func test_what_comes_back_goes_into_storage(t):
 
 func test_shut_in_with_full_hands(t):
 	begin()
-	var cell := Vector2i(Plot.START_SPOTS[0].floor())
+	var cell := Vector2i((Plot.START_SPOTS[0] + PLAYS_AT).floor())
 	raise("timber_floor", Edges.of_cell(cell))
 	for at in Edges.around(cell):
 		raise("timber_wall", at)
@@ -169,7 +169,7 @@ func test_shut_in_with_full_hands(t):
 
 func test_shut_in_uses_storage_far_away(t):
 	begin()
-	var cell := Vector2i(Plot.START_SPOTS[0].floor())
+	var cell := Vector2i((Plot.START_SPOTS[0] + PLAYS_AT).floor())
 	land.change({"do": "build", "id": 50, "build": {"what": "crate", "cell": Vector2i(40, 30), "turn": 0, "left": 0, "slots": Bag.empty(4)}})
 	for at in Edges.around(cell):
 		raise("timber_wall", at)
@@ -198,9 +198,9 @@ func test_no_reaching_through_walls(t):
 
 func test_the_most_one_person_can_plan(t):
 	begin()
-	var far := Edges.of_cell(Plot.SIZE - Vector2i.ONE)
-	t.eq(draw("timber_floor", Vector2i.ONE, far, true), "", "the whole land")
-	t.eq(land.state.plans.size(), Plot.SIZE.x * Plot.SIZE.y, "")
+	var far := Edges.of_cell(Plot.FIRST_SIZE - Vector2i.ONE)
+	t.eq(draw("timber_floor", Vector2i.ONE, far, true), "", "the whole land as it was before it grew")
+	t.eq(land.state.plans.size(), Plot.FIRST_SIZE.x * Plot.FIRST_SIZE.y, "")
 	for x in range(0, Plot.SIZE.x, 2):
 		draw("timber_wall", Vector2i(x * 2, 1), Vector2i(x * 2, 999))
 	t.eq(land.state.plans.size(), Carpentry.MOST_PLANNED, "and no more")
@@ -398,7 +398,7 @@ func test_dragging_past_the_ends_of_the_land(t):
 			for is_area in [false, true]:
 				for from in [Edges.of_cell(Vector2i(3, 4)), last, last + Vector2i(1, 0), Edges.of_cell(Vector2i.ZERO)]:
 					t.ok(Pieces.laid(what, from, to, is_area).all(func(at): return Pieces.goes_at(what, at)), "%s from %s to %s" % [what, from, to])
-	draw("timber_wall", Edges.of_cell(Vector2i(39, 7)), Vector2i(90, 19), true)
+	draw("timber_wall", Edges.of_cell(Vector2i(Plot.SIZE.x - 5, 7)), Vector2i(Plot.SIZE.x * 2 + 2, 19), true)
 	t.eq(land.state.plans.size(), 16, "five by three, with its far side along the edge")
 
 

@@ -1,6 +1,6 @@
 extends RefCounted
 
-const SPOTS: Array[Vector2] = [Vector2(0, 0), Vector2(43, 33), Vector2(10, -8), Vector2(21.5, 16.25)]
+const SPOTS: Array[Vector2] = [Vector2(0, 0), Vector2(87, 67), Vector2(10, -8), Vector2(43.5, 32.25)]
 const SMALLEST := Vector2i(1090, 617)
 
 
@@ -31,26 +31,44 @@ func test_map_and_ground_agree(t):
 
 func test_whole_plot_fits_the_smallest_window(t):
 	var tile := MapView.fit_tile(SMALLEST)
-	t.ok(tile >= 8, "at least 8 pixels a tile, got %d" % tile)
+	t.ok(tile >= 5, "big enough to tell things apart, got %d" % tile)
 	var room := MapView.layout(SMALLEST)
 	t.eq(room.tile, tile, "the same tile size")
 	var window := Rect2(Vector2.ZERO, SMALLEST)
 	# As the window has it, and with words as big as they go there.
 	for scale in [-1.0, 1.0]:
 		var at := MapView.layout(SMALLEST, scale)
-		t.ok(at.tile >= 8, "at least 8 at scale %s" % scale)
+		t.ok(at.tile >= 5, "at least 5 at scale %s, got %d" % [scale, at.tile])
 		t.ok(window.encloses(at.area), "inside the window: %s" % at.area)
 		t.ok(window.encloses(at.key), "the key is inside the window: %s" % at.key)
 		t.ok(not at.area.intersects(at.key), "clear of the key's corner at scale %s" % scale)
 		t.ok(at.area.size.is_equal_approx(MapView.AREA.size * at.tile), "the whole plot, road and strip")
-	# Opened at the start, the whole of it is on screen whichever way I'm standing.
-	for spot in [Plot.START, Vector2(0, -8), Vector2(43, 33)]:
+	# Opened anywhere, the whole of it is on screen whichever way I'm standing.
+	for spot in [Plot.START, Vector2(0, -8), Vector2(Plot.SIZE) - Vector2.ONE]:
 		var map := _map()
 		map.fit_to(SMALLEST, spot)
 		var corners := Rect2(map.to_window(MapView.AREA.end), MapView.AREA.size * map.tile)
-		t.ok(corners.is_equal_approx(room.area), "fitted from %s" % spot)
+		# Centring can round half a pixel either way.
+		t.ok(corners.size.is_equal_approx(room.area.size) and corners.position.distance_to(room.area.position) <= 1.0, "fitted from %s" % spot)
 		map.free()
-	t.ok(MapView.fit_tile(Vector2i(300, 200)) >= 8, "never less than 8")
+	t.ok(MapView.fit_tile(Vector2i(300, 200)) >= MapView.SMALLEST_TILE, "never less than the smallest")
+
+
+func test_whole_plot_fits_a_full_hd_window(t):
+	var size := Vector2i(1920, 1080)
+	var window := Rect2(Vector2.ZERO, size)
+	for scale in [-1.0, 1.0]:
+		var at := MapView.layout(size, scale)
+		t.ok(window.encloses(at.area), "inside the window: %s" % at.area)
+		t.ok(not at.area.intersects(at.key), "clear of the key's corner at scale %s" % scale)
+	for spot in [Plot.START, Vector2(0, -8), Vector2(Plot.SIZE) - Vector2.ONE]:
+		var map := _map(size)
+		map.fit_to(size, spot)
+		var corners := Rect2(map.to_window(MapView.AREA.end), MapView.AREA.size * map.tile)
+		var whole: Rect2 = MapView.layout(size).area
+		# Centring can round half a pixel either way.
+		t.ok(corners.size.is_equal_approx(whole.size) and corners.position.distance_to(whole.position) <= 1.0, "the whole of it, from %s: %s, not %s" % [spot, corners, whole])
+		map.free()
 
 
 func test_the_map_never_turns(t):
@@ -247,3 +265,30 @@ func test_from_the_map_it_is_always_a_plan(t):
 	Session.state = was[0]
 	Session.me = was[1]
 	Session.world = was[2]
+
+
+# A car park on the land and across the roadside, drawn with nothing going wrong.
+func test_the_map_draws_a_car_park(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var land := Homestead.start(7)
+	for y in range(-2, 16):
+		for x in range(20, 26):
+			land.change({"do": "build", "id": land.state.next_id, "build": {"what": "driveway", "cell": Vector2i(x, y), "turn": 0, "left": 0}})
+	for y in range(10, 16):
+		for x in range(10, 20):
+			land.change({"do": "build", "id": land.state.next_id, "build": {"what": "driveway", "cell": Vector2i(x, y), "turn": 0, "left": 0}})
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "car_space", "cell": Vector2i(12, 12), "turn": 0, "left": 0}})
+	land.change({"do": "wanted", "id": land.state.next_id, "want": {"what": "driveway", "cell": Vector2i(30, 30), "turn": 0, "by": "Sam"}})
+	var was := [Session.state, Session.me]
+	Session.state = land.state
+	Session.me = "Sam"
+	var map := _map()
+	tree.root.add_child(map)
+	map.open(Plot.START)
+	await tree.process_frame
+	await tree.process_frame
+	t.ok(not map._under_drawn.is_empty(), "the ground was drawn")
+	map.queue_free()
+	await tree.process_frame
+	Session.state = was[0]
+	Session.me = was[1]

@@ -220,6 +220,8 @@ static func _add(tool: SurfaceTool, box: Rect2, color: Color) -> void:
 # What the colors mean, for whatever this is. "" if nobody uses it. Once there's parking, anything near the road also says how
 # many can park tonight. id is the build if it's being moved.
 static func words(build: Dictionary, state := Session.state, id := 0) -> String:
+	if Parking.is_car_park(build.what):
+		return _car_park_words(build, state, id)
 	if Parking.is_bay(build.what):
 		return _bay_words(build, state, id)
 	var out := _words(build, state)
@@ -229,6 +231,30 @@ static func words(build: Dictionary, state := Session.state, id := 0) -> String:
 	if is_by_road and not Parking.usable(state, "car").is_empty():
 		out = ". ".join([out, Parking.count_words(state, build, id)].filter(func(one: String) -> bool: return one != ""))
 	return out
+
+
+# What the last car park words were worked out from, and what they were: counting the roadside is too slow for every frame.
+static var _car_park_said := []
+static var _car_park_builds: Variant = null
+static var _car_park_words_were := ""
+
+
+# Why cars won't use it, first, then for driveway on the strip what it costs the roadside.
+static func _car_park_words(build: Dictionary, state: Dictionary, id: int) -> String:
+	if not build.has("cell") or not state.has("builds"):
+		return ""
+	var asked := [LaneMap.layout(), Plot.place_of(build), id, Hands.roadside_changes]
+	if asked == _car_park_said and is_same(state.builds, _car_park_builds):
+		return _car_park_words_were
+	var out: Array[String] = [LaneMap.preview(state, [build], id).why_of(build)]
+	if build.cell.y < 0:
+		var now := Parking.with_builds(state, [build], id)
+		out.append(Parking.count_change(state, now))
+		out.append(Parking.big_rig_words(state, now))
+	_car_park_said = asked
+	_car_park_builds = state.builds
+	_car_park_words_were = "\n".join(out.filter(func(one: String) -> bool: return one != ""))
+	return _car_park_words_were
 
 
 # "Parallel. Anyone. Parks 6 (was 10)".

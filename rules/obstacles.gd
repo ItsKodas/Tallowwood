@@ -20,6 +20,12 @@ var paths := {}
 var grown := {}
 
 
+# Everywhere a search for a way went without finding it, so it got everywhere it could: {cell: true} for each. With what
+# was in the way then, so they're forgotten if anything's added or taken away after.
+var _explored: Array[Dictionary] = []
+var _explored_with := []
+
+
 # What each box keeps people out of, kept because it's slow to work out and they hardly ever move.
 const MOST_KNOWN := 2000
 static var _known := {}
@@ -48,6 +54,29 @@ static func _keeps_out_of(box: Box) -> Array:
 			if box.overlaps(Box.of_rect(way)):
 				shut[Edges.between(cell, cell + side)] = true
 	return [covered, shut]
+
+
+# All anyone can get to from here, if a search from somewhere they can get to went everywhere. Otherwise null.
+func explored_from(cell: Vector2i) -> Variant:
+	if _explored_with != _sizes():
+		_explored.clear()
+		return null
+	for one in _explored:
+		if one.has(cell):
+			return one
+	return null
+
+
+# A search got to all of these and no further.
+func explored(reached: Dictionary) -> void:
+	if _explored_with != _sizes():
+		_explored.clear()
+		_explored_with = _sizes()
+	_explored.append(reached)
+
+
+func _sizes() -> Array:
+	return [cells.size(), edges.size(), grown.size(), covered.size(), shut.size()]
 
 
 func is_taken(cell: Vector2i) -> bool:

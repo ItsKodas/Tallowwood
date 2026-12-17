@@ -258,7 +258,7 @@ func test_parking_app_fits(t):
 	land.state.builds[long].turn = 1
 	land.state.builds[long].parks = "deliveries"
 	land.state.no_parking = {}
-	for x in 44:
+	for x in Plot.SIZE.x:
 		land.state.no_parking[x] = "Somebody Long"
 	phone.parking().pick(long)
 	phone.parking()._is_stale = true
@@ -276,6 +276,8 @@ func test_parking_app_asks(t):
 	land.state.builds[bay].turn = 1
 	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.PARKING))
 	var app := phone.parking()
+	# The map shows only part of the road now: the part round where these tests play.
+	app.map.look_along(Plot.START.x + PLAYS_AT.x)
 	var asked := []
 	var hear := func(action, _why): asked.append(action)
 	Session.answered.connect(hear)
@@ -322,6 +324,7 @@ func test_parking_words_fit_with_the_longest_name(t):
 	put("gravel_path", Vector2i(30, 1))
 	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.PARKING))
 	var app := phone.parking()
+	app.map.look_along(Plot.START.x + PLAYS_AT.x)
 	app._is_stale = true
 	for at in [Vector2(10.5, -1.5), Vector2(20.5, -1.5), Vector2(30.5, -1.5)]:
 		move_map(app.map, at)
@@ -329,5 +332,116 @@ func test_parking_words_fit_with_the_longest_name(t):
 		await Engine.get_main_loop().process_frame
 		fits(t, phone, "pointing at %s: %s" % [at, app._pointing.text])
 	t.eq(app._pointing.text, ParkingApp.PATH_END, "a path to the road says so")
+	phone.free()
+	leave_session()
+
+
+# Car parks on the phone.
+
+func warnings_of(app: ParkingApp) -> Array:
+	return app._warnings.get_children().map(func(part: PixelLabel) -> String: return part.text)
+
+
+func lay(what: String, cell: Vector2i, turn := 0) -> int:
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": what, "cell": cell, "turn": turn, "left": 0, "by": SAM}})
+	return id
+
+
+func lay_area(from: Vector2i, to: Vector2i) -> void:
+	for y in range(from.y, to.y + 1):
+		for x in range(from.x, to.x + 1):
+			lay("driveway", Vector2i(x, y))
+
+
+func test_parking_app_lists_unused_spaces(t):
+	in_session()
+	var kit = preload("res://tests/test_car_parks.gd").new()
+	var leave: Array = []
+	for y in range(10, 16):
+		for x in [18, 19]:
+			leave.append(Vector2i(x, y))
+	kit.sample(-1, leave)
+	land = kit.land
+	Session.state = land.state
+	Session.world = land
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.PARKING))
+	var app := phone.parking()
+	app._is_stale = true
+	app.refresh()
+	await Engine.get_main_loop().process_frame
+	t.eq(warnings_of(app), ["8 spaces unused: no way in", "2 spaces unused: doesn't face a lane"], "one line for each reason")
+	fits(t, phone, "unused spaces")
+	phone.free()
+	leave_session()
+
+
+func test_parking_app_with_every_warning(t):
+	in_session()
+	land.state.no_parking = {}
+	for x in Plot.SIZE.x:
+		land.state.no_parking[x] = SAM
+	# Facing grass.
+	lay("car_space", Vector2i(60, 30))
+	# No way in: a lane nobody can reach.
+	lay_area(Vector2i(60, 50), Vector2i(65, 55))
+	lay("car_space", Vector2i(60, 46), 2)
+	# Too narrow for two-way.
+	lay_area(Vector2i(70, 50), Vector2i(73, 55))
+	lay("car_space", Vector2i(70, 46), 2)
+	# An open area.
+	lay_area(Vector2i(10, 50), Vector2i(20, 60))
+	lay("car_space", Vector2i(10, 46), 2)
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.PARKING))
+	var app := phone.parking()
+	app._is_stale = true
+	app.refresh()
+	await Engine.get_main_loop().process_frame
+	var warnings := warnings_of(app)
+	t.eq(warnings.size(), 5, "no truck, no big rigs, and 3 lines for 4 reasons: %s" % [warnings])
+	t.eq(warnings[-1], LaneMap.MORE_UNUSED % 2, "the last two reasons together")
+	fits(t, phone, "every warning")
+	phone.free()
+	leave_session()
+
+
+func test_the_longest_reason_fits_the_hover_line(t):
+	in_session()
+	for words in [LaneMap.OPEN_AREA, LaneMap.two_way_words(5), ParkingApp.DRIVEWAY_END, LaneMap.NO_WAY_IN, LaneMap.NOT_FACING]:
+		t.ok(Brush.words_size(words, -1.0, Brush.WORDS - 1).x <= PhonePanel.SCREEN_WIDTH, "fits on one line: %s" % words)
+	leave_session()
+
+
+func test_parking_app_with_nothing_built(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.PARKING))
+	var app := phone.parking()
+	var said := app._below.find_children("*", "PixelLabel", true, false).map(func(label: PixelLabel) -> String: return label.text)
+	t.ok(ParkingApp.NO_PARKING_YET in said, "says how to start: %s" % [said])
+	t.ok(ParkingApp.HOW.ends_with("Nobody parks across a path or driveway to the road. The wheel slides along the road."), "")
+	fits(t, phone, "nothing built")
+	phone.free()
+	leave_session()
+
+
+func test_parking_app_hover_words(t):
+	in_session()
+	var kit = preload("res://tests/test_car_parks.gd").new()
+	kit.sample(-1)
+	land = kit.land
+	Session.state = land.state
+	Session.world = land
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.PARKING))
+	var app := phone.parking()
+	app.map.look_along(22.0)
+	app._is_stale = true
+	app.refresh()
+	move_map(app.map, Vector2(22.5, -1.5))
+	app.refresh()
+	t.eq(app._pointing.text, ParkingApp.DRIVEWAY_END, "the way in")
+	t.ok(app.map.driveway_ends.has(22), "tinted on the map")
+	move_map(app.map, Vector2(11.0, 18.0))
+	app.refresh()
+	t.eq(app._pointing.text, ParkingApp.CAR_SPACE, "a space cars use")
 	phone.free()
 	leave_session()

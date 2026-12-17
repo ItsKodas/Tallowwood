@@ -5,6 +5,18 @@ version, and the title screen says which one you've got.
 
 ## 0.4.2 (not out yet)
 
+- Car parks: paint driveway like a path (Shift drags a line, Ctrl and Shift a rectangle) and put car spaces on it. The
+  game paints the lines and arrows.
+- A space cars couldn't use stays grey and dashed. Point at it, or open Parking on the phone, to see why.
+- Driveway across the roadside is a way in; cars don't stop on it or 2 tiles either side. Placing it shows the roadside
+  count. The old parking bay is gone from the menu; built ones still work.
+- Cars don't use car parks yet. That's next.
+- The game remembers its window. It starts full screen if you left it full screen (F11), and otherwise at the size you left
+  it, or maximised.
+- Rainwater tanks fill from the roofs beside them. Any roof within 2 tiles of a tank runs into it, and a bigger roof
+  gives more: a small shed's about 9 tiles of water an hour of light rain, and heavy rain gives twice that. Tanks
+  beside the same roof share it, so more tanks hold more but don't catch more. A tank on its own only gets what falls
+  on its lid, 1 an hour. Point at a tank, or place one, to see what it gets.
 - Keep holding F after putting things in storage and the ring moves on to the next storage within 8 tiles that takes
   some of what you're carrying, then the next, until nothing nearby matches. It skips storage with nothing that matches,
   and doesn't reach through walls. Let go to stop.
@@ -15,6 +27,21 @@ version, and the title screen says which one you've got.
   push through them at half speed. Walk into anything round and you slide past it, and clipping the corner of a
   building nudges you round it. Walls, buildings and vehicles are as solid as before, and travellers still keep to the
   open ground.
+- Your land is four times as big: twice as long beside the road and twice as deep, 88 by 68 tiles. You start in the
+  middle of it by the road. Older saves grow too: what you've built stays in the middle, with fresh bush all round it.
+  A save opened here can't go back to 0.4.1. The phone's Parking map shows the stretch of road where you are, and the
+  mouse wheel slides it along.
+- One more zoom step, closer than the old closest, for a good look at your people and what they're doing. A game still
+  starts at the same zoom as before.
+- Travellers cook at a barbecue's long side, by the hotplate, and never at an end, whichever way it's turned or
+  however it's placed. If the front is blocked they use the back, and if both are blocked they go and sit down
+  instead. They take their time with it too: they turn the food a few times, now and then flip something, and in
+  between stand watching it or look around.
+- String lights now hang between wooden posts and walls, any way you like: put up posts, then click one hook and the
+  next to hang a string, and keep clicking to carry on (hold Ctrl to fan out from the same one, Backspace to take back
+  the last one). Each bulb glows softly
+  and lights the ground around it. New Christmas lights twinkle in red, green, blue and yellow. Old string lights turn
+  into two posts and a string.
 
 ## 0.4.1 (17 December 2026)
 

@@ -148,7 +148,7 @@ func test_building_takes_the_materials_and_then_the_work(t):
 func test_where_things_can_go(t):
 	start()
 	give(SAM, {"wood": 40, "sticks": 20})
-	var cell: Vector2i = land.state.wild.keys().filter(func(one): return Vector2(one).distance_to(Plot.START) < 6.0)[0]
+	var cell: Vector2i = land.state.wild.keys().filter(func(one): return Vector2(one).distance_to(Plot.START + PLAYS_AT) < 6.0)[0]
 	var place := func(what: String, at: Vector2i): return land.request(SAM, "place", {"what": what, "cell": at, "turn": 0})
 	t.eq(place.call("crate", cell), Homestead.CLEAR_IT, "not over the grass")
 	clear_land()
@@ -172,10 +172,15 @@ func test_building_uses_storage_close_by(t):
 
 
 func test_taking_down_gives_it_all_back(t):
-	for what in Things.BUILDS.keys().filter(func(one): return not Things.is_loose(one)):
+	for what in Things.BUILDS.keys().filter(func(one): return not Things.is_loose(one) and not Strings.is_kind(one)):
 		start()
 		clear_land()
 		# Bays only go on the roadside strip, running along the road.
+		# A car space goes on driveway, so that's laid first.
+		if what == Parking.SPACE:
+			for y in range(2, 6):
+				for x in [24, 25]:
+					land.change({"do": "build", "id": land.state.next_id, "build": {"what": Parking.DRIVEWAY, "cell": Vector2i(x, y), "turn": 0, "left": 0}})
 		var id := build(SAM, what, Vector2i(20, -2), 1) if Parking.is_bay(what) else build(SAM, what, Vector2i(24, 2))
 		t.ok(id > 0, "%s went up" % what)
 		t.eq(land.request(SAM, "take_down", {"id": id}), "", what)

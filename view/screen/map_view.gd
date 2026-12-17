@@ -11,7 +11,8 @@ signal clicked(event: InputEventMouseButton)
 
 # The plot, the highway and the strip across it that players can walk to, in tiles.
 const AREA := Rect2(0, -Plot.WANDERS - 1, Plot.SIZE.x, Plot.SIZE.y + Plot.WANDERS + 1)
-const SMALLEST_TILE := 8
+# Seeing the whole plot at once comes first, so in a small window tiles go down to this. The wheel zooms in for detail.
+const SMALLEST_TILE := 4
 const STEPS := 3
 const KEY := "M or Esc to close\nB to build\nWheel to zoom\nWASD to look around"
 # From the window's edges, in units, as the hud's.
@@ -32,6 +33,8 @@ const DASH := Vector2(1.6, 3.0)
 const NO_PARKING_FROM := -2.6
 
 const BACK := Color("17131f")
+# What changes the ground and what grows on it, as Homestead.apply has them.
+const UNDER_CHANGES := ["wild", "build", "piece", "soil", "garden", "morning"]
 const GRASS := Color(0.43, 0.57, 0.30)
 # Every other tile, so each one can be counted.
 const GRASS_ALT := Color(0.40, 0.535, 0.28)
@@ -39,6 +42,9 @@ const GRAVEL := Color(0.76, 0.67, 0.56)
 const TAR := Color(0.46, 0.44, 0.49)
 const LINES := Color(0.91, 0.86, 0.75)
 const SOIL := Color("7f3d2d")
+# Car parks: packed gravel, and the lines of spaces cars use, or won't.
+const DRIVEWAY := Color("8d8172")
+const SPACE_UNUSED := Color("6b6661")
 const CROP := Color("a9bd62")
 const WATER := Color("48669f")
 const GLASS := Color("96bcd0")
@@ -98,6 +104,18 @@ var _is_dragging := false
 var _until_redraw := 0.0
 # Whether what I was placing was drawn last frame, so it's gone as soon as I stop.
 var _was_placing := false
+# The ground and what grows on it are most of the drawing, so they're drawn on their own behind the rest, only again when
+# they change, the map zooms or the window changes. Panning slides them. Off for a map that draws itself some other way.
+var draws_under := true
+var _under: Control = null
+var _under_origin := Vector2.ZERO
+var _under_drawn := []
+var _is_under_stale := true
+# Where each build was when the ground was drawn, {id: Plot.place_of}, so one that's only been filled or emptied
+# doesn't draw it all again.
+var _under_places := {}
+# What the drawing goes on: this, or _under while it's drawn.
+var _canvas: CanvasItem = self
 
 
 func _init() -> void:
@@ -109,6 +127,13 @@ func _init() -> void:
 
 func _ready() -> void:
 	Session.changed.connect(_on_changed)
+	if draws_under:
+		_under = Control.new()
+		_under.show_behind_parent = true
+		_under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_under.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_under.draw.connect(_draw_under)
+		add_child(_under)
 
 
 # The tile size, the room for the map and where the key goes, in window pixels. scale is window pixels to a unit, or the
@@ -186,6 +211,7 @@ func open(me: Vector2) -> void:
 	_scale = Brush.screen_scale()
 	fit_to(get_window().size, me, _scale)
 	_is_dragging = false
+	_is_under_stale = true
 	visible = true
 	queue_redraw()
 
@@ -235,7 +261,12 @@ func _keep_in() -> void:
 	_origin += shift
 
 
-func _on_changed(_change: Dictionary) -> void:
+func _on_changed(change: Dictionary) -> void:
+	if change.get("do") == "build":
+		if Plot.place_of(change.build) != _under_places.get(change.id, []):
+			_is_under_stale = true
+	elif change.get("do") in UNDER_CHANGES:
+		_is_under_stale = true
 	if visible:
 		queue_redraw()
 
@@ -337,10 +368,9 @@ func _draw() -> void:
 		return
 	var state := Session.state
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / _scale)
-	draw_rect(Rect2(Vector2.ZERO, Vector2(window)), BACK)
-	_draw_ground(state)
-	_draw_wild(state.wild)
+	_keep_under()
 	_draw_road()
+	_draw_strip_driveway(state)
 	_draw_no_parking(state.get("no_parking", {}))
 	for id in state.builds:
 		_draw_build(state.builds[id], false)
@@ -356,15 +386,42 @@ func _draw() -> void:
 		Brush.new(self).note(note, Rect2((pointer + Overlay.NOTE_OFF).min(size - room).round(), room))
 
 
+# The ground under everything is only drawn again when it's out of date, and otherwise slid to where the map is now.
+func _keep_under() -> void:
+	if _is_under_stale or _under_drawn != [tile, _scale, window]:
+		_under.queue_redraw()
+	_under.position = (_origin - _under_origin) / _scale
+
+
+func _draw_under() -> void:
+	_is_under_stale = false
+	_under_drawn = [tile, _scale, window]
+	_under_origin = _origin
+	_under.position = Vector2.ZERO
+	if not Session.is_in():
+		return
+	_under_places = {}
+	for id in Session.state.builds:
+		_under_places[id] = Plot.place_of(Session.state.builds[id])
+	_canvas = _under
+	_under.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / _scale)
+	# Wide enough to still fill the window wherever it's slid.
+	_under.draw_rect(Rect2(-Vector2(window) * 2.0, Vector2(window) * 5.0), BACK)
+	_draw_ground(Session.state)
+	_draw_wild(Session.state.wild)
+	_canvas = self
+
+
 # A rectangle of ground, filled to whole pixels.
 func _fill(rect: Rect2, color: Color) -> void:
 	var corner := to_window(rect.end).round()
-	draw_rect(Rect2(corner, to_window(rect.position).round() - corner), color)
+	_canvas.draw_rect(Rect2(corner, to_window(rect.position).round() - corner), color)
 
 
-func _draw_ground(state: Dictionary) -> void:
+# shown is the tiles that can be seen, if not all of them.
+func _draw_ground(state: Dictionary, shown := Rect2i(Vector2i.ZERO, Plot.SIZE)) -> void:
 	_fill(AREA, GRASS)
-	for cell in Plot.cells(Rect2i(Vector2i.ZERO, Plot.SIZE)):
+	for cell in Plot.cells(shown.intersection(Rect2i(Vector2i.ZERO, Plot.SIZE))):
 		if (cell.x + cell.y) % 2 == 1:
 			_fill(Rect2(Vector2(cell), Vector2.ONE), GRASS_ALT)
 	for cell in state.soil:
@@ -377,23 +434,48 @@ func _draw_ground(state: Dictionary) -> void:
 		var build: Dictionary = state.builds[id]
 		if _is_ground(build.what):
 			_fill(Rect2(Plot.area(build)), GROUND[build.what])
+		elif build.what == Parking.DRIVEWAY and build.cell.y >= 0:
+			_fill(Rect2(Plot.area(build)), DRIVEWAY)
+	var lanes := LaneMap.of(state)
+	for cell: Vector2i in lanes.spaces:
+		var space: Dictionary = lanes.spaces[cell]
+		var turn := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT].find(space.faces)
+		for line in CarParkLook.space_lines({"what": Parking.SPACE, "cell": cell, "turn": turn}, space.why == ""):
+			_fill(_thick(line), LINES if space.why == "" else SPACE_UNUSED)
+
+
+# At least a pixel wide, so thin lines show however far out the map is.
+func _thick(line: Rect2) -> Rect2:
+	var least := 1.0 / tile
+	return Rect2(line.position, line.size.max(Vector2.ONE * least))
+
+
+# Driveway across the roadside, drawn after the road because the road covers the ground. The front row reaches the tarmac.
+func _draw_strip_driveway(state: Dictionary) -> void:
+	for build: Dictionary in state.builds.values():
+		if build.what == Parking.DRIVEWAY and build.cell.y < 0:
+			var top := ROAD_TO if build.cell.y == LaneMap.GRID.position.y else float(build.cell.y)
+			_fill(Rect2(build.cell.x, top, 1.0, build.cell.y + 1 - top), DRIVEWAY)
 
 
 static func _is_ground(what: String) -> bool:
 	return Things.BUILDS[what].in == "Ground" and GROUND.has(what)
 
 
-func _draw_wild(wild: Dictionary) -> void:
-	for cell in wild:
+func _draw_wild(wild: Dictionary, shown := Rect2i()) -> void:
+	var cells: Array = Plot.cells(shown.intersection(Rect2i(Vector2i.ZERO, Plot.SIZE))) if shown.has_area() else wild.keys()
+	for cell in cells:
+		if not wild.has(cell):
+			continue
 		var dot: Array = WILD.get(wild[cell], [])
 		if dot.is_empty():
 			continue
 		var across := maxf(roundf(dot[1] * tile), 2.0)
 		var middle := to_window(Vector2(cell) + Vector2.ONE * 0.5).round()
 		if across < 5.0:
-			draw_rect(Rect2(middle - Vector2.ONE * floorf(across / 2.0), Vector2.ONE * across), dot[0])
+			_canvas.draw_rect(Rect2(middle - Vector2.ONE * floorf(across / 2.0), Vector2.ONE * across), dot[0])
 		else:
-			draw_circle(middle, across / 2.0, dot[0], true, -1.0, false)
+			_canvas.draw_circle(middle, across / 2.0, dot[0], true, -1.0, false)
 
 
 func _draw_road() -> void:
@@ -419,6 +501,11 @@ func _draw_no_parking(marks: Dictionary) -> void:
 
 # Turned the way it stands. Something tilted is drawn tilted.
 func _draw_build(build: Dictionary, is_plan: bool) -> void:
+	# Built car parks are on the ground already.
+	if Parking.is_car_park(build.what):
+		if is_plan:
+			_fill(Rect2(Plot.area(build)), Color(DRIVEWAY.lerp(PLAN, PLAN_SHARE), 0.7))
+		return
 	if _is_ground(build.what):
 		if is_plan:
 			_fill(Rect2(Plot.area(build)), Color(GROUND[build.what].lerp(PLAN, PLAN_SHARE), 0.7))

@@ -80,6 +80,14 @@ lamp_count={
 "type": "int",
 "value": 0
 }
+string_list={
+"type": "sampler2D",
+"value": ""
+}
+string_count={
+"type": "int",
+"value": 0
+}
 roofed={
 "type": "sampler2D",
 "value": ""

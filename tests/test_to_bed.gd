@@ -4,6 +4,8 @@ extends "res://tests/helper.gd"
 
 const NEAR_BED := Vector2i(24, 8)
 const FAR_BED := Vector2i(30, 8)
+# Where Sam starts in these tests.
+const HERE := Plot.START + PLAYS_AT
 
 
 func begin() -> void:
@@ -19,7 +21,7 @@ func put(what: String, cell: Vector2i, extra := {}, turn := 0) -> int:
 
 
 func find(skip := []) -> Dictionary:
-	return ToBed.nearest(land.state, Plot.START, Plot.blocked(land.state), skip)
+	return ToBed.nearest(land.state, HERE, Plot.blocked(land.state), skip)
 
 
 func test_the_nearer_one(t):
@@ -50,7 +52,7 @@ func test_not_one_thats_taken_or_unfinished(t):
 	t.eq(find().get("bed"), far, "not finished")
 	land.state.builds[near].left = 0
 	t.eq(find([near]).get("bed"), far, "already found taken")
-	t.eq(ToBed.nearest(land.state, Plot.START, Plot.blocked(land.state), [], far).get("bed"), far, "the one I said yes to")
+	t.eq(ToBed.nearest(land.state, HERE, Plot.blocked(land.state), [], far).get("bed"), far, "the one I said yes to")
 	t.ok(not ToBed.is_free_bed(land.state, 12345) and not ToBed.is_free_bed(land.state, put("crate", Vector2i(10, 10))), "only beds")
 
 
@@ -69,7 +71,7 @@ func test_none_walled_in(t):
 	for cell in Plot.cells(Rect2i(NEAR_BED - Vector2i.ONE, Vector2i(3, 4))):
 		if not blocked.is_taken(cell):
 			blocked.cells[cell] = true
-	t.eq(ToBed.nearest(land.state, Plot.START, blocked), {}, "")
+	t.eq(ToBed.nearest(land.state, HERE, blocked), {}, "")
 
 
 func test_already_beside_it(t):
@@ -89,7 +91,7 @@ func test_in_at_the_end(t):
 		var blocked := Plot.blocked(land.state)
 		var found := find()
 		var way: Array = found.get("way", [])
-		t.ok(found.get("bed") == id and way.size() >= 2 and way[0] == Plot.START, "turn %d" % turn)
+		t.ok(found.get("bed") == id and way.size() >= 2 and way[0] == HERE, "turn %d" % turn)
 		for i in way.size() - 1:
 			t.ok(Arrival._is_clear(way[i], way[i + 1], blocked), "turn %d, nothing to walk through" % turn)
 		land.stand(SAM, way[-1])
@@ -102,14 +104,14 @@ func test_walking_there(t):
 	var blocked := Plot.blocked(land.state)
 	var walk := ToBed.new(find())
 	t.ok(not walk.has_moved(land.state), "")
-	var spot := Plot.START
+	var spot := HERE
 	var seconds := 0.0
 	var is_free := true
 	while not walk.is_there() and seconds < 10.0:
 		spot = walk.step(spot, 0.05, blocked)
 		is_free = is_free and Walking.is_free(spot, blocked)
 		seconds += 0.05
-	t.ok(walk.is_there() and seconds < Plot.START.distance_to(Vector2(FAR_BED)) / Walking.SPEED + 1.0, "there in %.2f s" % seconds)
+	t.ok(walk.is_there() and seconds < HERE.distance_to(Vector2(FAR_BED)) / Walking.SPEED + 1.0, "there in %.2f s" % seconds)
 	t.ok(is_free and not walk.is_stuck(), "")
 	land.state.builds[walk.bed].turn = 1
 	t.ok(walk.has_moved(land.state), "turned round")
@@ -121,7 +123,7 @@ func test_not_stuck_at_a_high_frame_rate(t):
 	put("bed", FAR_BED)
 	var blocked := Plot.blocked(land.state)
 	var walk := ToBed.new(find())
-	var spot := Plot.START
+	var spot := HERE
 	var seconds := 0.0
 	while not walk.is_there() and not walk.is_stuck() and seconds < 10.0:
 		spot = walk.step(spot, 1.0 / 500.0, blocked)
@@ -134,7 +136,7 @@ func test_stuck_when_something_is_in_the_way(t):
 	put("bed", FAR_BED)
 	var walk := ToBed.new(find())
 	var blocked := Plot.blocked(land.state)
-	var spot := Plot.START
+	var spot := HERE
 	for x in range(24, 31):
 		for y in range(-1, 20):
 			blocked.cells[Vector2i(x, y)] = true

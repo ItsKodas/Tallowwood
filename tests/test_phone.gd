@@ -14,7 +14,7 @@ func drive_all(seconds: float) -> void:
 func sat_visitor() -> Dictionary:
 	kitchen([SAM, JO])
 	land.state.hour = 21.0
-	land._spots[SAM] = Plot.START_SPOTS[0]
+	land._spots[SAM] = Plot.START_SPOTS[0] + PLAYS_AT
 	var sign := build(SAM, "sign", Vector2i(20, 1))
 	land.request(SAM, "rest_board", {"id": sign, "is_up": true})
 	build(SAM, "bench", Vector2i(22, 6))
