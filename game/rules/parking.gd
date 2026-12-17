@@ -21,8 +21,25 @@ const BEHIND_ROWS := 3
 # A vehicle fits a bay with this much to spare.
 const SPARE := 0.15
 
+# Car parks: driveway you lay, and car spaces on it. Driveway across the strip is a way in from the road.
+const DRIVEWAY := "driveway"
+const SPACE := "car_space"
+# At most this many columns of the strip in one crossing, at least this many between crossings, and this many either side
+# of one kept clear of bays and of anyone stopping, so cars can turn in and out.
+const STRIP_MOST := 8
+const RUNS_APART := 4
+const TURN_ROOM := 2
+
 const NOT_BOTH := "Bays go on the roadside or the land, not both"
-const ROADSIDE_ONLY := "Roadside only for now. Driveways come next"
+const ROADSIDE_ONLY := "Bays only go beside the road"
+const CROSS_ONLY := "Driveway crosses the roadside at most 8 wide"
+const KEEP_APART := "Leave 4 tiles of roadside between driveways"
+const ROOM_TO_TURN := "Leave 2 tiles beside a driveway for turning"
+const ON_DRIVEWAY := "Car spaces go on driveway"
+const ON_LAND := "Car spaces go on the land, not the roadside"
+const SPACE_ON_IT := "Take up the car space first"
+const TAKE_UP_FIRST := "Take up the driveway first"
+const FLOOR_PLANNED := "A floor's planned here"
 const PARKED_THERE := "Someone's parked there"
 const LONG_ONLY := "Big rigs is for long bays"
 const NO_PALLET := "No room for a pallet"
@@ -34,6 +51,10 @@ static func is_bay(what: String) -> bool:
 	return what in BAYS
 
 
+static func is_car_park(what: String) -> bool:
+	return what == DRIVEWAY or what == SPACE
+
+
 # How long it is, along the way the car parks.
 static func length_of(what: String) -> float:
 	return float(Things.BUILDS[what].size.y)
@@ -43,14 +64,128 @@ static func is_on_strip(build: Dictionary) -> bool:
 	return STRIP.encloses(Plot.area(build))
 
 
-# Why a bay can't go here, or "" if it's on the strip. The rest of what's in the way is checked as for anything else.
-static func why_not_put(build: Dictionary) -> String:
+# Why something from the Parking tab can't go here, or "". The rest of what's in the way is checked as for anything else.
+# moving is the build being moved, left out. strip is strip_of(state, moving), worked out once when checking many cells.
+static func why_not_put(state: Dictionary, build: Dictionary, moving := 0, strip := {}) -> String:
+	var what: String = build.what
 	var area := Plot.area(build)
-	if area.position.y >= 0:
-		return ROADSIDE_ONLY
-	if area.end.y > 0:
-		return NOT_BOTH
-	return "" if STRIP.encloses(area) else Homestead.NOT_CLEAR
+	if is_bay(what):
+		if area.position.y >= 0:
+			return ROADSIDE_ONLY
+		if area.end.y > 0:
+			return NOT_BOTH
+		if not STRIP.encloses(area):
+			return Homestead.NOT_CLEAR
+		var runs := crossings((strip if not strip.is_empty() else strip_of(state, moving)).columns)
+		if runs.any(func(run: Vector2i) -> bool: return run.x < area.end.x + TURN_ROOM and run.y > area.position.x - TURN_ROOM):
+			return ROOM_TO_TURN
+		return ""
+	var cells := Plot.cells_of(build)
+	if what == DRIVEWAY:
+		var cell: Vector2i = cells[0]
+		if STRIP.has_point(cell):
+			return why_not_cross(strip if not strip.is_empty() else strip_of(state, moving), cell.x)
+		if not Plot.is_land(cell):
+			return Homestead.NOT_CLEAR
+	elif what == SPACE:
+		if not cells.all(Plot.is_land):
+			return ON_LAND
+		var paved := driveway_cells(state, moving)
+		if not cells.all(func(cell: Vector2i) -> bool: return paved.has(cell)):
+			return ON_DRIVEWAY
+	if cells.any(func(cell: Vector2i) -> bool: return _is_floor_planned(state, cell)):
+		return FLOOR_PLANNED
+	return ""
+
+
+static func _is_floor_planned(state: Dictionary, cell: Vector2i) -> bool:
+	var plan: Dictionary = state.plans.get(Edges.of_cell(cell), {})
+	return not plan.is_empty() and Things.PIECES[plan.what].is_floor
+
+
+# {cell: true} for every finished driveway tile, leaving out build moving.
+static func driveway_cells(state: Dictionary, moving := 0) -> Dictionary:
+	var out := {}
+	for id: int in state.builds:
+		var build: Dictionary = state.builds[id]
+		if build.what == DRIVEWAY and id != moving and build.get("left", 0) <= 0:
+			out[Vector2i(build.cell)] = true
+	return out
+
+
+# The strip as driveway and bays use it: {"columns": {x: true}} with driveway in either row (built, and planned too when
+# plans), and "bays": each bay's columns as Vector2i(from, to), to not included. Build moving is left out.
+static func strip_of(state: Dictionary, moving := 0, plans := true) -> Dictionary:
+	var columns := {}
+	var bays: Array[Vector2i] = []
+	for id: int in state.builds:
+		var build: Dictionary = state.builds[id]
+		if id == moving or not build.has("cell"):
+			continue
+		if build.what == DRIVEWAY and STRIP.has_point(build.cell):
+			columns[build.cell.x] = true
+		elif is_bay(build.what) and is_on_strip(build):
+			var area := Plot.area(build)
+			bays.append(Vector2i(area.position.x, area.end.x))
+	if plans:
+		for one: Dictionary in state.wanted.values():
+			if one.what == DRIVEWAY and STRIP.has_point(one.cell):
+				columns[one.cell.x] = true
+	return {"columns": columns, "bays": bays}
+
+
+# The runs of these columns, left to right, as Vector2i(from, to), to not included.
+static func crossings(columns: Dictionary) -> Array[Vector2i]:
+	var xs := columns.keys()
+	xs.sort()
+	var out: Array[Vector2i] = []
+	for x: int in xs:
+		if not out.is_empty() and out[-1].y == x:
+			out[-1].y = x + 1
+		else:
+			out.append(Vector2i(x, x + 1))
+	return out
+
+
+# Why driveway can't go in column x of the strip, or "".
+static func why_not_cross(strip: Dictionary, x: int) -> String:
+	var columns: Dictionary = strip.columns
+	var from := x
+	while columns.has(from - 1):
+		from -= 1
+	var to := x + 1
+	while columns.has(to):
+		to += 1
+	if to - from > STRIP_MOST:
+		return CROSS_ONLY
+	# The run stops where the columns do, so any driveway this near belongs to another crossing.
+	for near in range(from - RUNS_APART, from) + range(to, to + RUNS_APART):
+		if columns.has(near):
+			return KEEP_APART
+	for bay: Vector2i in strip.bays:
+		if bay.x < to + TURN_ROOM and bay.y > from - TURN_ROOM:
+			return ROOM_TO_TURN
+	return ""
+
+
+# The columns where driveway crosses the strip, and TURN_ROOM either side, on the land's width. Nobody stops there. {x: true}
+static func driveway_ends(state: Dictionary) -> Dictionary:
+	var out := {}
+	for run in crossings(strip_of(state, 0, false).columns):
+		for x in range(maxi(run.x - TURN_ROOM, 0), mini(run.y + TURN_ROOM, Plot.SIZE.x)):
+			out[x] = true
+	return out
+
+
+# Why this can't be taken up or moved as far as car parks go, or "": driveway with a car space on it stays.
+static func why_not_lift(state: Dictionary, id: int) -> String:
+	var build: Dictionary = state.builds[id]
+	if build.what != DRIVEWAY:
+		return ""
+	for other: Dictionary in state.builds.values():
+		if other.what == SPACE and Plot.area(other).has_point(build.cell):
+			return SPACE_ON_IT
+	return ""
 
 
 static func setting(build: Dictionary) -> String:
@@ -133,7 +268,7 @@ static func is_clear_behind(state: Dictionary, x: float, kind: String) -> bool:
 	for build: Dictionary in state.builds.values():
 		var what: String = build.what
 		var group: String = Things.BUILDS[what].in
-		if not is_bay(what) and group != "Ground" and not Things.is_loose(what):
+		if group != "Parking" and group != "Ground" and not Things.is_loose(what):
 			for cell in Plot.cells_of(build):
 				if cell.y >= 0 and cell.y < BEHIND_ROWS and cell.x + 1 > x - half and cell.x < x + half:
 					return false
@@ -150,6 +285,8 @@ static func is_marked(state: Dictionary, x: float, kind: String) -> bool:
 # what difference it makes. {x: true}. Worked out once for a whole row of spots.
 static func kept_clear(state: Dictionary, marks := true, paths := true) -> Dictionary:
 	var out := path_ends(state) if paths else {}
+	if paths:
+		out.merge(driveway_ends(state), true)
 	if marks:
 		out.merge(state.get("no_parking", {}), true)
 	return out

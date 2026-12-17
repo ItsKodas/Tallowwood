@@ -753,9 +753,9 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	if is_anywhere and not Plot.box_of(build).corners().all(func(corner): return Plot.is_land(Vector2i(corner.floor()))):
 		return NOT_CLEAR
 	var cells := Plot.cells_of(build)
-	# Bays are the one thing that goes on the roadside strip rather than the land.
-	if Parking.is_bay(what):
-		var why := Parking.why_not_put(build)
+	# Parking is the one thing that goes on the roadside strip rather than the land.
+	if Things.BUILDS[what].in == "Parking":
+		var why := Parking.why_not_put(in_state, build, moving)
 		if why != "":
 			return why
 	elif not cells.all(Plot.is_land):
@@ -777,7 +777,7 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	if cells.any(func(one): return in_state.floors.has(one)):
 		if what == "campfire":
 			return Carpentry.NO_FIRES
-		if Things.BUILDS[what].in == "Ground":
+		if Things.BUILDS[what].in in ["Ground", "Parking"]:
 			return Carpentry.ON_A_FLOOR
 	if is_anywhere:
 		if _is_through_wall(in_state, Plot.box_of(build), cells):
@@ -1094,6 +1094,9 @@ static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: A
 	var used := why_not_touch_seat(in_state, id)
 	if used != "":
 		return used
+	var lifted := Parking.why_not_lift(in_state, id)
+	if lifted != "":
+		return lifted
 	var why := why_not_there(in_state, to, spots, id)
 	if why == "" and not Tops.rides(to) and Carpentry.is_wanted_in(in_state, to):
 		return PLANNED
@@ -1112,6 +1115,9 @@ func _take_down(name: String, id: int) -> String:
 		return TOO_FAR
 	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
 		return Parking.PARKED_THERE
+	var lifted := Parking.why_not_lift(state, id)
+	if lifted != "":
+		return lifted
 	if Things.is_pile(build.what):
 		return _fetch(name, id, 0, Things.STACK)
 	if build.has("slots") and not Bag.is_empty(build.slots):
