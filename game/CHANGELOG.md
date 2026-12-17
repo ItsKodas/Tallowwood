@@ -10,6 +10,10 @@ version, and the title screen says which one you've got.
   and doesn't reach through walls. Let go to stop.
 - Discord only shows the real game. A copy started for testing, on the same PC, no longer shows you as playing solo
   while you're really on the title screen.
+- Travellers cook at a barbecue's long side, by the hotplate, and never at an end, whichever way it's turned or
+  however it's placed. If the front is blocked they use the back, and if both are blocked they go and sit down
+  instead. They take their time with it too: they turn the food a few times, now and then flip something, and in
+  between stand watching it or look around.
 
 ## 0.4.1 (17 December 2026)
 
