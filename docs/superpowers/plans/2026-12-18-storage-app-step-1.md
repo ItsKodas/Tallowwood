@@ -73,19 +73,22 @@ once this is in the game.
   - `const TAGS := ["Raw", "Wood", "Stone", "Building", "Farming", "Produce", "Food", "Meal", "Gear"]`,
     `const MOST_AT_ONCE := 120`.
   - `static func tags_of(item: String) -> Array` (from `Things.ITEMS[item].tags`, `[]` for unknown).
-  - `static func items_for(what: String) -> Array`: every storable item (dishes for a fridge) this kind of build can hold,
-    `Things.STORABLE` order, via `Homestead.takes`.
+  - `static func items_for(what: String) -> Array`: `Things.BUILDS[what].get("only", Things.STORABLE)`, in that order
+    (so a fridge gives the four dishes).
   - `static func tags_for(what: String) -> Array`: tags in `TAGS` order with at least one item in `items_for(what)`.
   - `static func can_set(what: String) -> bool`: storage that's built (`"in": "Storage"` or a fridge), not loose, not a
     stockpile.
   - `static func wants(build: Dictionary, item: String) -> bool`: `Homestead.takes(build.what, item)` and (no `takes`,
     or the item is in `takes.items`, or any of its tags is in `takes.tags`).
+  - `static func is_set_for(build: Dictionary, item: String) -> bool`: it has a `takes` and `wants` the item (a setup
+    chosen for it, not Anything).
   - `static func strays(build: Dictionary) -> Array`: items in its slots it doesn't want (fridges: always `[]`).
   - `static func toggled(build: Dictionary, tag: String, item: String, is_on: bool) -> Variant`: the new `takes`
     (without `by`), or `null` for Anything. Exactly one of `tag`/`item` is non-empty. A tag or item the kind can't hold
     returns the build's current `takes` unchanged. Empty tags and items means `null`.
   - `static func cleaned(takes: Variant, what: String) -> Variant`: a pasted setup with only tags in `tags_for(what)`
-    and items in `items_for(what)` kept, `by` dropped; `null` if nothing is left or `takes` isn't a dictionary.
+    and items in `items_for(what)` kept, `by` dropped; `null` if nothing is left, `takes` isn't a dictionary, or its
+    `tags` or `items` isn't an Array (a String `"Food"` must not be walked letter by letter).
   - `static func is_sound(takes: Variant) -> bool`: for save checks: absent/`null`, or a dictionary of `tags` (strings
     in `TAGS`), `items` (strings in `ITEMS`) and an optional `by` string.
 
@@ -104,7 +107,8 @@ once this is in the game.
   - `test_toggled`: Food on a bare crate gives `{"tags": ["Food"], "items": []}`; Food off that gives `null`; Wood on a
     fridge returns its `takes` unchanged; item `"tomatoes"` on gives `{"tags": [], "items": ["tomatoes"]}`.
   - `test_cleaned_and_sound`: `cleaned({"tags": ["Food", "Wood"], "items": ["tomatoes"], "by": "X"}, "wood_rack")
-    == {"tags": ["Wood"], "items": []}`; `is_sound({"tags": ["Nope"], "items": []}) == false`; `is_sound(null)`.
+    == {"tags": ["Wood"], "items": []}`; `cleaned({"tags": "Food", "items": 3}, "crate") == null`;
+    `is_sound({"tags": ["Nope"], "items": []}) == false`; `is_sound(null)`.
 - [ ] **Step 2: Run** `-- res://tests/test_storing.gd 300`. Expected: FAIL (`Storing` not found).
 - [ ] **Step 3: Add the tags to `Things.ITEMS` and write `rules/storing.gd`** with the interface above.
 - [ ] **Step 4: Run the test file.** Expected: PASS.
@@ -124,7 +128,9 @@ once this is in the game.
   - `"paste_takes"` `{"ids": Array[int], "takes": Dictionary or null}`.
   Each id that `can_set` and whose setup changes gets one `set_build(id, {"takes": ...})` change, with `by` set to the
   asker inside `takes`; Anything erases the key (`set_build` merges, so write a `"build"` change with the key removed).
-  Ids that can't be set are skipped silently. Neither needs reach: anyone, anywhere.
+  Ids that can't be set are skipped silently. Neither needs reach: anyone, anywhere. Every id must be an int (as the
+  mark request checks, homestead.gd near 732) and there are at most `MOST_AT_ONCE`; `_are` can't say "Dictionary or
+  null", so `paste_takes` checks `takes` by hand and runs it through `Storing.cleaned`.
 
 - [ ] **Step 1: Write the failing tests:**
   - `test_one_tag_on_many_crates`: two crates and a fridge; `takes` Food on all three; both crates have
@@ -137,6 +143,8 @@ once this is in the game.
   - `test_bad_takes_requests_are_refused` (Review Focus 2): a tag `"Nope"`, an item `"axe"`, 121 ids, `is_on` as
     `"yes"`, a wall's id, a pile's id, a paste carrying `"by": "Jo"` from Sam: state unchanged where refused, and the
     pasted `by` is Sam's.
+  - `test_the_largest_paste_fits_a_request`: 120 ids, every tag and every storable item: `Messages.fits` is true for
+    the `paste_takes` request (`Session.ask` drops one that doesn't, silently).
   - `test_a_save_with_takes_loads_and_checks`: a state with `takes` passes `Session`'s save check; one with
     `{"tags": ["Nope"]}` fails it; an old save with none loads.
 - [ ] **Step 2: Run** `-- res://tests/test_storing_land.gd 300`. Expected: FAIL.
@@ -157,11 +165,14 @@ once this is in the game.
 **Interfaces:**
 - Consumes: `Storing.wants`.
 - Changes: `_store` and `puts_in` use `Storing.wants(build, item)` instead of `takes(build.what, item)`.
-  `Kitchen.put_plates` puts in only dishes the fridge wants; if none went in, returns `Homestead.WONT_TAKE`.
+  `Kitchen.put_plates` puts in only dishes the fridge wants; it returns `Homestead.WONT_TAKE` only when the setup
+  refused something and nothing went in (a full fridge or empty hands keep today's answers). `_store_all`, when
+  everything carried was refused by the setup, returns `WONT_TAKE` instead of `NOTHING_TO_STORE`.
 
 - [ ] **Step 1: Write the failing tests:**
   - `test_a_food_crate_refuses_wood_by_hand`: Sam carries wood and tomatoes; the crate is Food; `store` of the wood slot
-    returns `Homestead.WONT_TAKE`; `store_all` puts in the tomatoes and leaves the wood.
+    returns `Homestead.WONT_TAKE`; `store_all` puts in the tomatoes and leaves the wood; carrying only wood,
+    `store_all` returns `WONT_TAKE`.
   - `test_hold_f_skips_what_doesnt_go_in`: `Homestead.after_putting_in` for that crate leaves the wood carried.
   - `test_a_salad_fridge_refuses_a_wrap_plate` (extends the kitchen helper as `test_kitchen.gd` does, or set
     `plates` directly): only the salad goes in; with only a wrap, `put_plates` returns `WONT_TAKE`.
@@ -180,16 +191,22 @@ once this is in the game.
 - Test: `game/tests/test_storing_land.gd`
 
 **Interfaces:**
-- Produces: `static func Storing.wanting_first(state: Dictionary, ids: Array, item: String) -> Array`: the same ids,
-  those whose build `wants` the item first, otherwise in their given order (stable).
+- Produces: `static func Storing.wanting_first(state: Dictionary, ids: Array, item: String) -> Array`: the same ids in
+  three bands, each in their given order: storage set up for the item (`is_set_for`), then storage set to Anything,
+  then the rest. *(After review: a nearer Anything crate shouldn't beat a further Wood crate for planks.)*
 - Each site keeps its own `Homestead.takes(...)` check (what can physically go in) and walks
   `Storing.wanting_first(...)` instead of its id list.
+- `Making.store_for` and `Homestead._look_after_the_absent` loop builds first and items inside; turn them round: for
+  each item walk `wanting_first`, keeping one slots copy per build, then send one `set_build` per changed build.
 
 - [ ] **Step 1: Write the failing tests:**
   - `test_planks_go_to_the_wood_crate_first`: two crates in reach of a bench, the nearer set Food, the further Wood; a
     finished batch of planks lands in the Wood crate.
-  - `test_put_away_falls_back_to_any_storage` (Review Focus 3): every crate set Food; taking down a wall puts its planks
-    in a crate as today, and the crate then shows them in `Storing.strays`.
+  - `test_put_away_falls_back_to_any_storage` (Review Focus 3): fill Sam's bar and pack first (taking down fills the
+    hotbar before storage); every crate set Food; taking down a timber wall piece puts its planks in a crate as today,
+    and the crate then shows them in `Storing.strays`.
+  - `test_a_set_crate_beats_a_nearer_anything_crate`: a nearer bare crate and a further Wood crate by a bench: planks go
+    to the Wood crate.
   - `test_dishes_go_to_the_fridge_that_wants_them`: two fridges by a table, the nearer set to fruit cups; a garden salad
     batch goes into the other.
 - [ ] **Step 2: Run the test file.** Expected: the new tests FAIL.
@@ -212,13 +229,16 @@ once this is in the game.
   `STORAGE: {"name": "Storage", "icon": "crate"}` (after Parking), `const WIDE_SHARE := Vector2(0.85, 0.8)`,
   `const TURN_SECONDS := 0.25`, `var is_sideways: bool` (true only while `STORAGE` is open), and
   `func storage() -> StorageApp`.
-- `fit(within)` for a sideways phone sizes the screen to `WIDE_SHARE` of the window instead of `SCREEN_WIDTH` and
-  `TALLEST`. How it turns (tween `rotation` about the middle with the glass blank, then lay out; or a quick turn and a
+- `fit(within)` for a sideways phone sizes the whole phone to `WIDE_SHARE` of the window (`get_viewport_rect().size`),
+  but never more than `within` (Main's `room`), instead of `SCREEN_WIDTH` and `TALLEST`. While sideways,
+  `_holder.custom_minimum_size.x` and the `TALLEST` clamp don't apply, and the app is not inside `ChunkyScroll` (the
+  wheel zooms the map, it never scrolls the screen). How it turns (tween `rotation` about the middle with the glass blank, then lay out; or a quick turn and a
   re-layout) is the builder's call; it must not draw pixel text rotated.
 
 - [ ] **Step 1: Write the failing tests:**
   - `test_storage_turns_the_phone_sideways`: open the phone on `STORAGE` at 1090x617; after the turn, `is_sideways`,
-    and its size is within 4 px of `Vector2(1090, 617) * WIDE_SHARE` and inside the window. Back: upright, as wide as
+    and its size is within 4 px of the smaller of `Vector2(1090, 617) * WIDE_SHARE` and the room it was given, and inside
+    the window. Back: upright, as wide as
     before.
   - `test_sideways_phone_fits_the_smallest_window` (Review Focus 5): resize to 1090x617 while sideways, then to
     1600x900 and back: it refits each time and no child's rect leaves the phone.
@@ -244,6 +264,12 @@ once this is in the game.
     or is a stockpile, under that spot, or 0.
   - `static func storage_in(state: Dictionary, box: Rect2) -> Array`: ids of such storage whose middle is in the box,
     in id order.
+  - `var spots: Array` (Vector2s) set each frame by the app: everyone here and every staff walker. Main hands the app a
+    `Callable` returning them (from `folks.all_places` and the staff walkers it already draws), as it does `places` for
+    the M map. `func dots() -> Array` returns what was last drawn.
+  - Its own `_process` and fitting (as `ParkingMap._fit_phone`), never `MapView._refit` to the whole window. WASD pans
+    it; while Storage is open, Main takes the movement keys for the phone (as `folks.keys.are_free_but(map)` does for
+    the M map) so I don't walk, and P and Esc still close the phone.
 - Draws, over what `MapView` draws: each storage's fill as a bar by how full it is (`Bag` stacks used / slots), a mark
   on storage with `Storing.strays` not empty, and every person here and every staff walker as a dot. Starts centred on
   me, zoomed so one tile is at least 12 px; wheel zooms, WASD pans while the app is open (as the M map).
@@ -253,8 +279,10 @@ once this is in the game.
     three and 0 for the pile and the sign; `storage_in` a box over the crate and shelves gives both, in id order.
   - `test_click_drag_and_shift_click_pick`: drive `_gui_input` with mouse events on a map fitted at a known scale:
     click picks one; drag picks the box; Shift-click adds and removes one; click on ground gives `[]`.
-  - `test_people_and_staff_are_dots` (a view check that drawing with a friend and a staff walker raises no error and
-    `dots()` returns both spots).
+  - `test_people_and_staff_are_dots`: with `spots` for a friend and a staff walker, drawing raises no error and `dots()`
+    returns both.
+  - `test_wasd_pans_the_map_and_doesnt_walk_me` (a `Main` as `build_main.gd` builds): with Storage open, pressing
+    `move_right` moves the map's view and leaves my spot where it was; P still closes the phone.
 - [ ] **Step 2: Run** `-- res://tests/test_storage_map.gd 300`. Expected: FAIL.
 - [ ] **Step 3: Implement** `storage_map.gd`.
 - [ ] **Step 4: Run the test file.** Expected: PASS.
@@ -272,7 +300,8 @@ once this is in the game.
   - `func pick(ids: Array) -> void` (also called by Task 8).
   - `static func chip_state(state: Dictionary, ids: Array, tag: String) -> String`: `"on"`, `"off"` or `"half"`, among
     the picked storage that could hold the tag; `"Anything"` is on when none has `takes`.
-  - `static func cant_take(state: Dictionary, ids: Array, tag: String) -> int`: how many picked can't hold it.
+  - `static func cant_take(state: Dictionary, ids: Array, tag: String) -> int`: how many picked can't hold it
+    (stockpiles count, as they hold no setup).
   - `var copied: Variant` (static, this game only, mine): set by Copy (one picked), used by Paste.
 - Layout A: tabs row (only "Storage" in this step), map on the left, panel on the right (about 300 px). Panel: the name
   (or "%d picked"), the contents as stacks with counts (summed over the picked), "Takes:" with "Anything" and the chips
@@ -280,12 +309,15 @@ once this is in the game.
   `items_for` (clicking one adds it; clicking an icon beside the chips removes it), "Only this" on a clicked stack,
   Copy (greyed unless one is picked) and Paste. A chip click sends `takes` with `is_on` true unless the chip is `"on"`;
   "Anything" sends `paste_takes` with `null`. Ids go in chunks of `Storing.MOST_AT_ONCE`. With some picked unable to
-  hold a tag, the panel says "%d can't take %s" (e.g. "2 can't take Wood").
+  hold a tag, the panel says "%d can't take %s" (e.g. "2 can't take Wood"). Storage with `Storing.strays` shows a line
+  under its contents: "Doesn't belong: %s" (item names), the panel side of the map's mark.
+  - `static func requests_for(ids: Array, body: Dictionary) -> Array`: the request bodies a click sends, one per chunk.
 
 - [ ] **Step 1: Write the failing tests:**
   - `test_chip_states`: two crates, one Food, one Anything: Food is `"half"`, Wood `"off"`, Anything `"half"`.
-  - `test_chip_click_asks_once_per_chunk`: 130 crates picked; clicking Food asks `takes` twice (120 and 10 ids) with
-    `"tag": "Food", "is_on": true` (catch asks as `test_phone.gd` does).
+  - `test_chip_click_asks_once_per_chunk`: 130 crates picked; `requests_for` gives two bodies of 120 and 10 ids with
+    `"tag": "Food", "is_on": true`; on a land test, sending both sets all 130 to Food.
+  - `test_strays_line`: a Food crate holding wood shows "Doesn't belong: Wood".
   - `test_copy_and_paste`: copy from a Wood crate, pick two others, Paste asks `paste_takes` with `{"tags": ["Wood"],
     "items": []}`; Copy is disabled with two picked.
   - `test_cant_take_says_how_many`: a crate and a fridge picked, Wood: "1 can't take Wood".
@@ -301,16 +333,19 @@ once this is in the game.
 
 **Files:**
 - Modify: `game/view/panels/storage_panel.gd`
-- Modify: `game/view/main.gd` (`toggle_phone` near 957: open on `STORAGE` with ids to pick)
+- Modify: `game/view/main.gd` (where it opens the storage panel, connect `set_up`; `toggle_phone` near 957)
 - Test: `game/tests/test_storage_app.gd`
 
 **Interfaces:**
 - Produces: in `StoragePanel`, a line `"Takes: %s"` (the tag names and item names joined with ", ", or "Anything") and
-  a "Set up" button that calls `Main.toggle_phone(PhonePanel.STORAGE)` and then `phone.storage().pick([id])`. Not on
-  piles, pallets or stockpiles. The privacy switch is untouched in this step.
+  a "Set up" button emitting `signal set_up(id: int)`. Main connects it where it opens the panel (as it connects
+  `phone.pick`) and calls `toggle_phone(PhonePanel.STORAGE)`, then `(panel as PhonePanel).storage().pick([id])`.
+  `StorageApp.pick` keeps the ids until its map is ready. Not on piles, pallets or stockpiles. The privacy switch is
+  untouched in this step.
 
 - [ ] **Step 1: Write the failing tests:** `test_world_panel_says_what_it_takes` ("Takes: Food" for a Food crate,
-  "Takes: Anything" for a bare one, absent on a pallet); `test_set_up_opens_the_storage_app_on_it` (a `Main` built as
+  "Takes: Anything" for a bare one, absent on a pallet; with eight tags and six items the line wraps inside the panel's
+  300 px and nothing is cut); `test_set_up_opens_the_storage_app_on_it` (a `Main` built as
   `build_main.gd` does: pressing Set up leaves the phone open, sideways, with `picked_ids == [id]`).
 - [ ] **Step 2: Run** the test file. Expected: the new tests FAIL.
 - [ ] **Step 3: Implement** the line and the button.
