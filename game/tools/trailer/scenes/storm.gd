@@ -17,8 +17,10 @@ const FIRST_ID := 7100
 const FLASH_LUCK := 1139
 
 # Inside the new room, so its roof and front wall make way as they do for whoever's in it, and behind the mates, at the room's
-# far end, so they're low on the screen. Its slow drift (shots.gd) keeps it in the room.
-const CAMERA := Vector2(49.45, 4.45)
+# far end, so they're low on the screen. Its slow drift (shots.gd), on through the end, keeps it in the room and clear of the
+# back wall: the camera is the host's spot, and the game would push it off the wall, which shows as a jump
+# (test_cameras_stand_clear).
+const CAMERA := Vector2(49.45, 4.16)
 # Along the new room's front windows, close together, watching the storm come in, with Tom just behind with something to eat.
 # All under the roof. {name: [spot, facing, held]}.
 const MATES := {

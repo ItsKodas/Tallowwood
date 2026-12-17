@@ -29,8 +29,10 @@ const SETTLES := 6.0
 # and its line of three is two at the end.
 const SERVES_AFTER := 5.5
 
-# In the new room, so the roof and front wall make way, as they do for whoever's in it, and both counters are seen.
-const CAMERA := Vector2(46.6, 3.9)
+# In the new room, so the roof and front wall make way, as they do for whoever's in it, and both counters are seen. Far
+# enough from the wall between the rooms that its drift never reaches it: the camera is the host's spot, and the game would
+# push it off the wall, which shows as a jump (test_cameras_stand_clear).
+const CAMERA := Vector2(46.8, 4.1)
 const BEC := Vector2(42.95, 4.45)
 const TOM := Vector2(46.95, 4.45)
 

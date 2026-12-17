@@ -689,3 +689,39 @@ func test_end_holds_the_storm(t):
 	# The camera keeps drifting the way it was, as fast.
 	t.ok((end.camera.drift / end.bars).distance_to(storm.camera.drift / storm.bars) < 0.001, "the same drift: %s and %s" % [storm.camera.drift, end.camera.drift])
 	_close(stage)
+
+
+# The game never moves a shot's camera: everywhere the runner puts it, over the whole shot, is somewhere a person could stand.
+# The camera is the host player's spot, and the game pushes a player out of a wall or furniture a few pixels a frame. That
+# shows as a jump when the push starts or stops, and on a shot's first frame, which the game hasn't stepped yet: at the
+# storm's end, that was a one-frame jump where the end holds the storm with no cut.
+func test_cameras_stand_clear(t):
+	for i in Shots.SHOTS.size():
+		var shot: Dictionary = Shots.SHOTS[i]
+		# The title, before any game.
+		if shot.scene == "mountains":
+			continue
+		# At the shot's own turn from the start, as the runner opens it, so the drift goes the way it does on screen.
+		await _frames(1)
+		ViewSettings.save_turn(shot.camera.turn, Stage.SETTINGS)
+		var stage = Stage.new()
+		stage.open(_tree().root, LAND)
+		var scene := _scene_on(stage, shot.scene)
+		t.eq(Iso.turn, shot.camera.turn, "%s's turn" % shot.scene)
+		var from: Vector2 = stage.main.folks.spot
+		var drift := Iso.map_direction(shot.camera.drift)
+		var length := Cut.seconds(shot.bars)
+		# The last shot is held through the music's fade.
+		var until := length + (Cut.FADE_OUT if i == Shots.SHOTS.size() - 1 else 0.0)
+		var stuck := []
+		var into := 0.0
+		while into < until:
+			stage.look(from + drift * clampf(into / length, 0.0, 1.0), stage.turn, stage.zoom)
+			scene.step(stage, into, length)
+			var spot: Vector2 = stage.main.folks.spot
+			if not Walking.is_free(spot, stage.main.folks.blocked()):
+				stuck.append("%.2f s at %s" % [into, spot])
+			Session.step(FRAME)
+			into += FRAME
+		t.eq(stuck.slice(0, 3), [], "%s: the camera stands clear (%d frames not)" % [shot.scene, stuck.size()])
+		_close(stage)
