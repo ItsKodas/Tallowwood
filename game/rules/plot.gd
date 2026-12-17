@@ -179,7 +179,8 @@ static func _noise(number: int, frequency: float) -> FastNoiseLite:
 static func place_of(build: Variant) -> Array:
 	if build == null:
 		return []
-	return ["what", "cell", "turn", "at", "angle", "on", "ledge", "left"].map(func(field): return build.get(field))
+	return [build.get("what"), build.get("cell"), build.get("turn"), build.get("at"), build.get("angle"), build.get("on"),
+		build.get("ledge"), build.get("left")]
 
 
 # Everything nobody can walk through. state is Homestead's.

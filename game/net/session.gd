@@ -21,6 +21,8 @@ signal keeping_changed(is_kept: bool)
 const PORT := 24680
 const MOST_PLAYERS := 10
 const JOIN_SECONDS := 10.0
+# Once the host's answered, a big land can take a while to come down a slow line. If the host goes, the link notices.
+const WELCOME_SECONDS := 60.0
 const STRANGER_SECONDS := 5.0
 const PLACE_SECONDS := 1.0 / 15.0
 const PLACE_NUMBERS := 6
@@ -742,6 +744,7 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 			_give_up(body.why)
 		"door":
 			if me == "":
+				_join_seconds_left = maxf(_join_seconds_left, WELCOME_SECONDS)
 				_link.send([Link.HOST], "knock", {"kind": _secret.kind, "proof": Door.proof(_secret.kind, _secret.secret, body.salt)})
 		"welcome":
 			_party = body.party
