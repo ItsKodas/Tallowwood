@@ -218,7 +218,8 @@ func test_cant_take_says_how_many(t):
 	await picks(phone, [crate, fridge])
 	t.eq(app.note.text, "1 can't take Wood", "")
 	t.ok(app.note.is_visible_in_tree(), "it shows")
-	t.eq(app.note.get_index(), app.chip("Wood").get_parent().get_index() + 1, "right under the chips, above the + Item grid")
+	var buttons := app.copy_button.get_parent()
+	t.ok(app.note.get_parent() == buttons.get_parent() and app.note.get_index() == buttons.get_index() - 1, "just above Copy and Paste, out of the scroll")
 	t.eq(asked.map(func(one): return one[1].ids), [[crate]], "the fridge is left out")
 	t.eq(land.state.builds[crate].takes.tags, ["Wood"], "")
 	t.ok(not land.state.builds[fridge].has("takes"), "")
@@ -283,6 +284,9 @@ func test_storage_taken_down_drops_out(t):
 	var app: StorageApp = await picks(phone, [a, b])
 	t.eq(app.title.text, "2 picked", "")
 	land.change({"do": "build", "id": b, "build": null})
+	app.chip("Wood").pressed.emit()
+	t.eq(asked.map(func(one): return one[1].ids), [[a]], "taken down between a refresh and a click: only a is sent")
+	asked = []
 	app.refresh()
 	t.eq(app.picked_ids, [a], "b dropped out")
 	t.eq(app.map.picked_ids, [a], "and off the map")
@@ -424,4 +428,104 @@ func test_world_panel_takes_at_most_two_lines(t):
 	panel.free()
 	other.free()
 	third.free()
+	leave_session()
+
+
+# With many picked and two rows of stacks, the note's still in sight: it's out of the scroll, above Copy and Paste.
+func test_note_in_sight_with_many_picked(t):
+	in_session()
+	var ids := []
+	var items := ["wood", "stone", "planks", "bricks", "glass", "sticks", "gravel", "tomatoes", "flowers", "loaves", "lettuces", "wireless"]
+	for i in 3:
+		var crate := put("crate", AT + Vector2i(i * 2, 0), {"tags": ["Food"], "items": [], "by": SAM})
+		for item in items.slice(i * 4, i * 4 + 4):
+			Bag.put(land.state.builds[crate].slots, item, 3)
+		ids.append(crate)
+	ids.append(put("wood_rack", AT + Vector2i(8, 0)))
+	var phone: PhonePanel = await opened()
+	var app: StorageApp = await picks(phone, ids)
+	t.eq(app.title.text, "4 picked", "")
+	t.ok(app.stacks.size.y > (SlotRow.CELL + SlotRow.GAP) * Pixels.of(app) + 0.5, "two rows of stacks: %s" % app.stacks.size)
+	app.add_item_button.pressed.emit()
+	await picks(phone, ids)
+	app.chip("Food").pressed.emit()
+	await picks(phone, ids)
+	t.eq(app.note.text, "1 can't take Food", "")
+	t.ok(app.note.is_visible_in_tree(), "it shows")
+	var scroll: ChunkyScroll = app.panel.find_children("*", "ChunkyScroll", true, false)[0]
+	t.ok(not scroll.is_ancestor_of(app.note), "it's not in the scroll")
+	var note := app.note.get_global_rect()
+	t.ok(note.size.y > 0.0 and app.panel.get_global_rect().encloses(note), "it's inside the panel: %s in %s" % [note, app.panel.get_global_rect()])
+	t.ok(note.position.y >= scroll.get_global_rect().end.y - 0.5, "and below the scroll's edge, all of it seen: %s, %s" % [note, scroll.get_global_rect()])
+	t.ok(note.end.y <= app.copy_button.get_global_rect().position.y + 0.5, "above Copy")
+	t.ok(Rect2(Vector2.ZERO, UiSize.LEAST_ROOM).encloses(note), "in the window: %s, phone %s" % [note, phone.get_global_rect()])
+	phone.free()
+	leave_session()
+
+
+# What's in a picked crate changing, as a driver buys from it, only changes what's in it: the chips and buttons stay, so
+# a click that's begun still counts, and the note for the chip pointed at stays.
+func test_contents_change_keeps_the_chips(t):
+	in_session()
+	var crate := put("crate", AT, {"tags": ["Food"], "items": ["glass"], "by": SAM})
+	var fridge := put("fridge", AT + Vector2i(2, 0))
+	Bag.put(land.state.builds[crate].slots, "tomatoes", 5)
+	var phone: PhonePanel = await opened()
+	var app: StorageApp = await picks(phone, [crate, fridge])
+	app.stacks.clicked.emit(0, false)
+	await picks(phone, [crate, fridge])
+	var food := app.chip("Food")
+	var add := app.add_item_button
+	var only := app.only_button
+	var glass := app.wanted_button("glass")
+	t.ok(only != null and only.is_visible_in_tree(), "Only this, for the tomatoes")
+	food.mouse_entered.emit()
+	app.refresh()
+	t.eq([app.note.text, app.note.is_visible_in_tree()], ["1 can't take Food", true], "pointing at Food")
+	var slots: Array = land.state.builds[crate].slots.duplicate(true)
+	Bag.put(slots, "wood", 4)
+	land.set_build(crate, {"slots": slots})
+	app.refresh()
+	for one in [food, add, only, glass]:
+		t.ok(is_instance_valid(one) and not one.is_queued_for_deletion(), "kept")
+	t.ok(app.chip("Food") == food and app.add_item_button == add and app.only_button == only, "the same ones")
+	t.eq(app.stacks.slots, [{"item": "tomatoes", "count": 5}, {"item": "wood", "count": 4}], "the new count")
+	t.ok("Doesn't belong: Wood" in app.words_shown(), "the strays line: %s" % [app.words_shown()])
+	t.eq([app.note.text, app.note.is_visible_in_tree()], ["1 can't take Food", true], "the note didn't blink off")
+	# The tomatoes are bought: Only this goes, and comes back with them.
+	slots = land.state.builds[crate].slots.duplicate(true)
+	Bag.take(slots, "tomatoes", 5)
+	land.set_build(crate, {"slots": slots})
+	app.refresh()
+	t.ok(is_instance_valid(food) and app.chip("Food") == food, "")
+	t.eq(app.stacks.slots, [{"item": "wood", "count": 4}], "")
+	t.ok(not only.is_visible_in_tree(), "no tomatoes, so no Only this")
+	slots = land.state.builds[crate].slots.duplicate(true)
+	Bag.take(slots, "wood", 4)
+	land.set_build(crate, {"slots": slots})
+	app.refresh()
+	t.ok("Empty" in app.words_shown() and not app.stacks.is_visible_in_tree(), "empty")
+	t.ok(not app.words_shown().any(func(words): return words.begins_with("Doesn't belong")), "nothing strays")
+	# A friend changing the setup does draw the chips again.
+	land.request(JO, "takes", {"ids": [crate], "tag": "Wood", "item": "", "is_on": true})
+	app.refresh()
+	t.eq(app.chip("Wood").state, "on", "")
+	phone.free()
+	leave_session()
+
+
+# Paste is greyed when nothing picked can take any of what's copied, as a Wood setup on a lone fridge.
+func test_paste_greyed_when_none_can_take_it(t):
+	in_session()
+	var wood := put("crate", AT, {"tags": ["Wood"], "items": [], "by": SAM})
+	var fridge := put("fridge", AT + Vector2i(2, 0))
+	var crate := put("crate", AT + Vector2i(4, 0))
+	var phone: PhonePanel = await opened()
+	var app: StorageApp = await picks(phone, [wood])
+	app.copy_button.pressed.emit()
+	await picks(phone, [fridge])
+	t.ok(app.paste_button.disabled, "a fridge can't take Wood")
+	await picks(phone, [fridge, crate])
+	t.ok(not app.paste_button.disabled, "the crate can")
+	phone.free()
 	leave_session()
