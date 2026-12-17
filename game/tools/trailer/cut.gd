@@ -11,11 +11,14 @@ extends RefCounted
 #   180 Hz) is 1.5 times its average on that beat and about 0.8 on the others, and its big hits fall on every eighth beat
 #   from beat 8 (bar 2). So that beat is the one, and the bars run from there.
 # - The opening ends after 15 bars, at 39.42 s, which is near 40 s.
-# - The second piece: the bar lines from 36 to 44 bars in, with the loudness (RMS) of a bar and the next compared to the
-#   opening's last two bars (14 and 15). The song's loudest stretch is about 2:00 to 2:30, so the second piece has to start
-#   near 105 s to carry it. Bar 40 (104.995 s) is the start of the section after the breakdown at bar 39: its RMS
-#   (0.180 and 0.164) is close to bars 14 and 15 (0.175 and 0.170). The second piece then plays about 52.3 s, to about 157.3 s,
-#   which is inside the loud stretch and ends more than FADE_OUT before the WAV's end at 185.2 s.
+# - The join, chosen by ear from five candidates the owner listened to ("B is perfect"). The opening ends on an 8-bar phrase
+#   boundary (bar 15; the song's big harmony changes are at bars 15, 23, 31, 35, 39, ...). The second piece starts on a
+#   4-bar phrase boundary, picked by matching the chroma (12 pitch-class energies per bar) and the loudness (RMS) of the
+#   two bars either side of the join: bars 14 and 15 against bars S-1 and S. Bar 35 (91.88 s) is the best match by far, with
+#   a chroma similarity of 0.62 over the overlap (0.85 for the bars after it), and loudness within about 12%. Bars 39 and 43,
+#   the other phrase starts, score 0.40 and 0.24. (Bar 35 is about 3 s before the 95 s the first brief named, which the
+#   better match is worth.) The second piece plays about 52.3 s from there, to about 144.2 s.
+#   The pieces cross over for two bars (5.2 s) with equal-power fades, centred on the join.
 # - The trailer plays the original WAV (outside game/, so never copied into the public repo), not the game's ogg, which is
 #   trimmed to 137.74 s for looping. Godot loads it at runtime with AudioStreamWAV.load_from_file.
 const BPM := 91.495
@@ -24,10 +27,10 @@ const FIRST_BEAT := 0.0711
 # A bar is four beats: 240 / BPM seconds.
 const BAR := 240.0 / BPM
 const FIRST_END := FIRST_BEAT + 15.0 * BAR
-const SECOND_FROM := FIRST_BEAT + 40.0 * BAR
-# The pieces cross over for CROSSFADE seconds, centred on the join: the first keeps playing past FIRST_END while it fades out,
-# and the second comes in from just before SECOND_FROM. Both are on the same bar lines, so they stay in time.
-const CROSSFADE := 0.25
+const SECOND_FROM := FIRST_BEAT + 35.0 * BAR
+# The pieces cross over for CROSSFADE seconds (two bars), centred on the join: the first keeps playing past FIRST_END for a bar
+# while it fades out, and the second comes in from a bar before SECOND_FROM. Both are on the same bar lines, so they stay in time.
+const CROSSFADE := 2.0 * BAR
 const FADE_OUT := 2.5
 
 # The song's length.
