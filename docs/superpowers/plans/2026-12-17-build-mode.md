@@ -363,14 +363,14 @@ The five things most likely to bite a player that the spec implies but doesn't s
   back.
 - `open()` does nothing when any of these are true:
   - you're asleep;
-  - `Rescue.is_out`;
+  - `Rescue.is_out(person)`;
   - you're seated;
   - a talk is open;
   - `around.has_menu()`.
 
   It closes any `panel`, closes the map if it's open, and calls `hands.stop()`.
-- `step` closes build mode when you're asleep, `Rescue.is_out`, or knocked over (the same check `Folks` uses for being
-  hit).
+- `step` closes build mode when you're asleep or `Rescue.is_out(person)` (passed out, or knocked over and waiting for
+  rescue).
 - Produces, on `Hands`:
   - `var in_build := false`, which replaces `is_on_map`;
   - `var is_build_side := true`.
@@ -716,7 +716,7 @@ The five things most likely to bite a player that the spec implies but doesn't s
     say so in the commit.
 - Produces: the request `"mark"` with `{"id": int}` or `{"at": Vector2i}`. Its answers:
   - `GONE` if there's nothing there;
-  - `TOO_MANY` past `const MOST_MARKED := 300` for one person;
+  - `Carpentry.TOO_MANY` past `const MOST_MARKED := 300` for one person;
   - `""` otherwise, with the change `{"do": "mark", "key": key, "mark": {"by": name}}`.
 - Produces: the request `"unmark"` with the same args, which anyone can send from anywhere. It answers `""`.
 - **In `apply`:**
