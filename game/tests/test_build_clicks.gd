@@ -398,3 +398,65 @@ func test_taking_over_puts_it_back(t):
 	var node: Node3D = main._builds._drawn[crate].node
 	t.ok(Vector2(node.global_position.x, node.global_position.z).distance_to(Plot.middle_of(land.state.builds[crate])) < 1.0, "and drawn there again")
 	finish()
+
+
+# In Plan, Take down on a friend's things, or anything built, leaves a take-down mark for everyone to see, and again clears it.
+func test_plan_takedown_leaves_a_mark(t):
+	await begin()
+	var here := far_seen([Vector2i(1, 0)])
+	var jos: int = land.state.next_id
+	land.change({"do": "build", "id": jos, "build": {"what": "crate", "cell": here, "turn": 0, "left": 0, "by": JO}})
+	var floor := plan_floor(here + Vector2i(1, 0))
+	tell()
+	main.build_mode.set_side(false)
+	main.build_mode.pick_tool(BuildMode.TAKE_DOWN)
+	point_at_cell(here)
+	await click()
+	t.eq(land.state.marks, {jos: {"by": SAM}}, "Jo's crate marked")
+	t.ok(land.state.builds.has(jos), "and still there")
+	point_at_cell(here + Vector2i(1, 0))
+	await click()
+	t.eq(land.state.marks.get(floor), {"by": SAM}, "Jo's plan marked")
+	t.eq(kinds(), [], "and no jobs in Plan")
+	point_at_cell(here)
+	await click()
+	t.ok(not land.state.marks.has(jos), "a click on a mark clears it")
+	finish()
+
+
+# In Build, a friend's marked things come down with a take-down drag, as mine do.
+func test_build_takedown_of_a_mark_makes_a_job(t):
+	await begin()
+	var here := far_seen([Vector2i(1, 0)])
+	var jos: int = land.state.next_id
+	land.change({"do": "build", "id": jos, "build": {"what": "crate", "cell": here, "turn": 0, "left": 0, "by": JO}})
+	var unmarked: int = land.state.next_id
+	land.change({"do": "build", "id": unmarked, "build": {"what": "crate", "cell": here + Vector2i(1, 0), "turn": 0, "left": 0, "by": JO}})
+	land.request(JO, "mark", {"ids": [jos], "ats": []})
+	tell()
+	main.build_mode.pick_tool(BuildMode.TAKE_DOWN)
+	main.hands.pick_shape(Drafting.AREA)
+	point_at_cell(here)
+	await drag_to(Vector2(here + Vector2i(1, 0)) + Vector2.ONE * 0.5)
+	t.eq(kinds(), [Jobs.TAKE_DOWN], "only the marked one")
+	t.eq(main.worker.jobs.list[0].place.cell, here, "")
+	finish()
+
+
+# Every mark has its cross, on a thing, a floor or a wall, and it goes when the mark does.
+func test_mark_look_shows_for_every_mark(t):
+	await begin()
+	var here := near(3, 4)
+	var crate := put_build("crate", here)
+	var floor := plan_floor(here + Vector2i(2, 0))
+	var wall := Edges.between(here + Vector2i(0, 2), here + Vector2i(1, 2))
+	land.change({"do": "piece", "at": wall, "piece": {"what": "timber_wall", "drew": JO, "built": JO}})
+	land.request(JO, "mark", {"ids": [crate], "ats": [floor, wall]})
+	tell()
+	await frames(2)
+	t.eq(main._crosses.shown().size(), 3, "three crosses")
+	land.request(JO, "unmark", {"ids": [crate], "ats": [floor, wall]})
+	tell()
+	await frames(2)
+	t.eq(main._crosses.shown().size(), 0, "none")
+	finish()

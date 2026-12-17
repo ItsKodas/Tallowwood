@@ -91,6 +91,7 @@ var _builds := Builds.new()
 var _strings := StringsLook.new()
 var _houses := Houses.new()
 var _wishes := Wishes.new()
+var _crosses := Crosses.new()
 # How dark it's gone since I was hit by a car, from 0 to 1.
 var _out := 0.0
 # Which call-out it's up to, so the paramedics don't repeat themselves.
@@ -148,7 +149,7 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _car_parks, _sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _sky, folks, hands]:
 		screen.world.add_child(part)
 	_hiding = Hiding.new([_wild.before, _builds.before, _houses.before, _highway.before])
 	_builds.lowered = _houses.ledge_drop
@@ -327,6 +328,7 @@ func _process(delta: float) -> void:
 		_wishes.mark_jobs(job_spots, folks.marker_colour() if build_mode.is_on else Folks.colour_of(state.people[Session.me]))
 		_houses.mark_jobs(job_spots)
 		_wishes.visible = _houses.shut < 1.0
+		_crosses.show_all(state)
 		screen.show_through(_houses.seen_through, _houses.gone)
 		_shut = smoothstep(0.0, 1.0, _houses.shut)
 		screen.rain(WeatherView.rain_shown(_weather.wet), WeatherView.rain_density(_weather.heavy))

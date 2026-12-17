@@ -44,6 +44,8 @@ const TOO_FAR_IN_BUILD := "Too far: leave build mode and walk closer"
 const SWITCH_TO_TAKE := "Switch to Build to take this down"
 const SWITCH_TO_MOVE := "Switch to Build to move this"
 const ADD_JOB := "Click to add it to your jobs"
+const MARK_IT := "Mark it to come down"
+const UNMARK_IT := "Clear the mark"
 const MARK := Color("fff3c4")
 const MARK_OFF := Color("ff8a75")
 # What I'm only pointing at, from too far off to use it.
@@ -2122,8 +2124,8 @@ func _step_taking_down() -> void:
 			if _was_pressed:
 				worker.add(Jobs.UNPLAN, {"rect": Rect2i(Edges.of_cell(Plot.area(want).position), Vector2i.ONE), "who": want.by}, _folks.spot)
 		else:
-			_put_mark_on(want, MARK_OFF)
-			note = SWITCH_TO_TAKE
+			_put_mark_on(want, MARK)
+			_toggle_mark(wish)
 		return
 	var string := string_at_pointer()
 	if string != 0:
@@ -2146,8 +2148,8 @@ func _step_taking_down() -> void:
 	var is_near := Plot.far_from(_folks.spot, Plot.area(build)) <= Homestead.BUILD_REACH or _adds_jobs()
 	var is_parked: bool = bays_in_use.call().has(found)
 	if in_build and not is_build_side:
-		_put_mark_on(build, MARK_OFF)
-		note = SWITCH_TO_TAKE
+		_put_mark_on(build, MARK)
+		_toggle_mark(found)
 		return
 	var lift := Parking.why_not_lift(Session.state, found)
 	_put_mark_on(build, MARK if is_near and not is_parked and lift == "" else MARK_OFF)
@@ -2386,8 +2388,8 @@ func _take_piece() -> void:
 # In build mode, a friend's plan or anything built: in Build it's a job, and in Plan it waits for Build.
 func _take_piece_in_build(at: Vector2i, is_plan: bool) -> void:
 	if not _adds_jobs():
-		_mark_piece(at, MARK_OFF)
-		note = SWITCH_TO_TAKE
+		_mark_piece(at, MARK)
+		_toggle_mark(at)
 		return
 	_mark_piece(at, MARK)
 	if is_plan:
@@ -2401,6 +2403,14 @@ func _take_piece_in_build(at: Vector2i, is_plan: bool) -> void:
 		worker.add(Jobs.TAKE_PIECE, {"at": at, "what": what}, _folks.spot)
 
 
+# In Plan, Take down puts a take-down mark on it, for everyone to see, or clears the one there. key is an id or where a piece is.
+func _toggle_mark(key: Variant) -> void:
+	var is_marked: bool = Session.state.get("marks", {}).has(key)
+	note = UNMARK_IT if is_marked else MARK_IT
+	if _was_pressed:
+		Session.ask("unmark" if is_marked else "mark", {"ids": [key] if key is int else [], "ats": [key] if key is Vector2i else []})
+
+
 # What a take-down drag starting here takes: "plans", "soil" or "built".
 func _takes_under_pointer() -> String:
 	if wish_at_pointer() != 0 or piece_at_pointer(true) != null:
@@ -2412,7 +2422,7 @@ func _takes_under_pointer() -> String:
 
 # In Build, a take-down drag let go over these tiles. My own plans clear at once. Anything else of the kind the drag started
 # on becomes jobs, all in one batch: a friend's plans are one job for each friend. Built things only if they're mine, so one
-# drag can't pull down part of someone's building.
+# drag can't pull down part of someone's building, unless it's marked to come down.
 func _take_down_area(clears: Rect2i) -> void:
 	var state := Session.state
 	var me := Session.me
@@ -2438,11 +2448,11 @@ func _take_down_area(clears: Rect2i) -> void:
 		"built":
 			for id in state.builds:
 				var build: Dictionary = state.builds[id]
-				if build.get("by", "") == me and Plot.area(build).intersects(clears):
+				if (build.get("by", "") == me or state.get("marks", {}).has(id)) and Plot.area(build).intersects(clears):
 					batch.append({"kind": Jobs.TAKE_DOWN, "place": Jobs.place_of(build)})
 			for at in Plot.cells(Rect2i(low, high - low + Vector2i.ONE)):
 				var piece := Carpentry.piece_at(state, at)
-				if not piece.is_empty() and piece.get("built", "") == me:
+				if not piece.is_empty() and (piece.get("built", "") == me or state.get("marks", {}).has(at)):
 					batch.append({"kind": Jobs.TAKE_PIECE, "place": {"at": at, "what": piece.what}})
 	if not batch.is_empty():
 		worker.jobs.add_batch(state, batch, _folks.spot)
