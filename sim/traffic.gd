@@ -471,13 +471,15 @@ func chat(name: String, id: int) -> String:
 	var kind: String = _car_of(shopper).kind
 	var regular: Dictionary = home.state.get("regulars", {}).get(id, {})
 	# Only to whoever heard the first part.
-	var said := {} if regular.is_empty() or regular.day >= home.state.day or not name in regular.get("heard_by", [name]) else RestTalk.again(home.state, shopper.at, kind, id, name, regular.topic, _luck)
+	var said := {} if regular.is_empty() or regular.day >= home.state.day or not name in regular.get("heard_by", [name]) else RestTalk.again(home.state, shopper.at, kind, id, name, regular.topic, _luck, kind_of(shopper))
 	var is_back := not said.is_empty()
 	if not is_back:
-		said = RestTalk.chat(home.state, shopper.at, kind, id, name, heard, tells_story, _luck)
+		said = RestTalk.chat(home.state, shopper.at, kind, id, name, heard, tells_story, _luck, kind_of(shopper))
 	if said.is_story:
 		home.today.stories = home.today.get("stories", 0) + 1
 	shopper.chatting = name
+	if not is_back and RestTalk.goes_on(said.topic):
+		Known.remember(home, id, kind)
 	# They don't leave while someone's talking to them, for a good while anyway.
 	shopper.wait = maxf(shopper.wait, RestTalk.LONGEST_CHAT)
 	home.change({"do": "chat", "by": name, "id": id, "lines": home.phone.with_swap(name, id, said.lines), "topic": said.topic, "near": near, "is_back": is_back,
@@ -511,7 +513,7 @@ func _remark_to_neighbours(seconds: float) -> void:
 		for one in home.state.people:
 			var person: Dictionary = home.state.people[one]
 			if person.here and not person.get("seat", {}).is_empty() and home._spots.get(one, Vector2.INF).distance_to(shopper.at) <= RestTalk.REMARKS_WITHIN:
-				var words := RestTalk.remark(home.state, shopper.at, _car_of(shopper).kind, _luck)
+				var words := RestTalk.remark(home.state, shopper.at, _car_of(shopper).kind, _luck, kind_of(shopper))
 				if words != "":
 					_until_remark = RestTalk.REMARKS_EVERY
 					home.change({"do": "says", "id": shopper.id, "words": words})
@@ -885,10 +887,10 @@ func _send_in(vehicle: Dictionary) -> void:
 	var shopper := {
 		"id": vehicle.id, "at": _door_of(vehicle), "facing": PI / 2.0, "way": [], "doing": "in", "item": "", "many": vehicle.many,
 		"from": 0, "wait": 0.6, "carries": "", "rests": vehicle.get("is_resting", false), "seat": {}, "sat": 0.0, "rung": vehicle.get("rung", false),
-		"speed": Moving.speed_of(vehicle.id) if lively else WALK,
+		"speed": Moving.speed_of(vehicle.id, Known.kind_of(_home().state, vehicle.id, vehicle.kind)) if lively else WALK,
 	}
 	# After a long drive, a stretch before anything else.
-	if lively and Moving.stretches(vehicle.id, vehicle.kind):
+	if lively and Moving.stretches(vehicle.id, Known.kind_of(_home().state, vehicle.id, vehicle.kind)):
 		shopper.wait += Moving.STRETCH_SECONDS
 	# Someone we rang who came only to sit stays in the car if there's no seat they can get to now.
 	if shopper.rung and vehicle.wants.is_empty() and not vehicle.has("applying") and not _find_seat(shopper):
@@ -1119,9 +1121,19 @@ func _find_seat(shopper: Dictionary) -> bool:
 	return false
 
 
+# What kind of person a shopper is: who they were when we met them, or else from what they came in.
+func kind_of(shopper: Dictionary) -> String:
+	return Known.kind_of(_home().state, shopper.id, _car_of(shopper).get("kind", "car"))
+
+
+# Rest visitors sit about as long as their kind does. Anyone eating takes as long as eating takes, whoever they are.
 func _sit_down(shopper: Dictionary) -> void:
-	var sits_for := Dishes.EATS_FOR if shopper.get("eats", false) else SITS_FOR
-	shopper.merge({"doing": "sitting", "at": shopper.seat.at, "facing": shopper.seat.facing, "wait": _luck.randf_range(sits_for.x, sits_for.y), "sat": 0.0}, true)
+	var eats: bool = shopper.get("eats", false)
+	var sits_for := Dishes.EATS_FOR if eats else SITS_FOR
+	var wait := _luck.randf_range(sits_for.x, sits_for.y)
+	if not eats and lively:
+		wait *= Kinds.ALL.get(kind_of(shopper), Kinds.ALL[Kinds.ANYONE]).sits
+	shopper.merge({"doing": "sitting", "at": shopper.seat.at, "facing": shopper.seat.facing, "wait": wait, "sat": 0.0}, true)
 	shopper.story = _luck.randf() < RestTalk.STORY_CHANCE
 	_seats_changed()
 
@@ -1216,7 +1228,7 @@ func _head_back(shopper: Dictionary) -> void:
 	shopper.is_stuck = way == null
 	# Some stop for a look about first, if nobody's about to want the space.
 	if lively and has_room_to_spare():
-		shopper.wait = maxf(shopper.wait, Moving.pause_of(shopper.id))
+		shopper.wait = maxf(shopper.wait, Moving.pause_of(shopper.id, kind_of(shopper)))
 
 
 # Whether nobody's about to want a space: nothing pulling in, nothing on its way that might stop, and room for the hungry.

@@ -98,6 +98,8 @@ func test_tiles_stay_whole(t):
 func test_hidden_people_are_on_the_map(t):
 	var land := Homestead.start(7)
 	land.arrive("Jo", Looks.clean({"name": "Jo"}))
+	# Jo's shapes are made, so Jo's seen as soon as Jo's here.
+	PersonLook.body(land.state.people.Jo.look)
 	var was_state := Session.state
 	var was_me := Session.me
 	Session.state = land.state

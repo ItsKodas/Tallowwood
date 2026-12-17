@@ -268,6 +268,32 @@ func test_take_over_stops_at_once(t):
 	t.ok(sam[2].spot != at, "back in build mode, on it goes")
 
 
+# Walking takes over from the worker every step. With no job of its own on, that leaves whatever I'm swinging alone, so I
+# go on chopping as I walk, and everyone sees it. A hammer it was swinging still stops.
+func test_taking_over_leaves_my_own_swing_alone(t):
+	begin()
+	var sam := hire(SAM)
+	sam[2].work = "axe"
+	work(1.0, false)
+	t.eq(sam[2].work, "axe", "standing, with nothing on the list")
+	sam[0].take_over()
+	t.eq(sam[2].work, "axe", "walking off")
+	work(1.0, false)
+	t.eq(sam[2].work, "axe", "no jobs")
+	sam[0].idle = Builder.IDLE_STOP
+	work(STEP, false)
+	t.eq(sam[2].work, "axe", "idle")
+	draw("timber_floor", Edges.of_cell(Vector2i(23, 6)))
+	give(SAM, {"planks": 2})
+	sam[0].touched()
+	sam[2].work = ""
+	piece_jobs(sam[0])
+	work(5.0, true, func(): return sam[2].work == "hammer")
+	t.eq(sam[2].work, "hammer", "on a job")
+	sam[0].take_over()
+	t.eq(sam[2].work, "", "its hammer stops")
+
+
 func test_stops_when_passed_out(t):
 	begin()
 	draw("timber_floor", Edges.of_cell(Vector2i(10, 12)))

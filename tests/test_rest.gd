@@ -217,3 +217,85 @@ func test_who_comes_back(t):
 	var car := {"id": 5, "kind": "car"}
 	land.traffic._bring_back(car)
 	t.eq(car, {"id": 77, "kind": "caravan"}, "same face, same car")
+
+
+# Chat lines fit who's saying them.
+
+const FARMING := ["cattle", "paddock", "molasses", "pickers", "big red", "crop"]
+const TRADES := ["client", "deck", "sparky"]
+
+
+# Everything a piece has anyone say, in lower case.
+func _all_said(piece: Variant) -> String:
+	if piece is Dictionary:
+		var out := str(piece.get("says", ""))
+		for field in ["lines", "choices", "then"]:
+			out += " " + _all_said(piece.get(field, []))
+		return out.to_lower()
+	if piece is Array:
+		return " ".join(piece.map(func(one): return _all_said(one)))
+	return ""
+
+
+# A piece's when, or for a follow-up, the when of the topic it follows.
+func _when_of(piece: Dictionary) -> Dictionary:
+	if piece.has("after"):
+		for topic in TalkLines.TOPICS:
+			if topic.id == piece.after:
+				return topic.get("when", {})
+	return piece.get("when", {})
+
+
+func test_lines_fit_the_kind(t):
+	var car := RegEx.create_from_string("\\bcar\\b")
+	for list in [TalkLines.OPENINGS, TalkLines.TOPICS, TalkLines.GOODBYES, TalkLines.REMARKS, TalkLines.AGAIN]:
+		for piece: Dictionary in list:
+			var said := _all_said(piece)
+			var when := _when_of(piece)
+			if FARMING.any(func(word): return word in said):
+				t.eq(when.get("who", []), ["farmer"], "%s: farming" % piece.id)
+			if TRADES.any(func(word): return word in said):
+				t.eq(when.get("who", []), ["tradie"], "%s: a trade" % piece.id)
+			if car.search(said) != null:
+				var semi_says_it: bool = "semi" in when.get("kind", ["semi"]) and not "semi" in when.get("not_kind", [])
+				t.ok(not semi_says_it, "%s: a car" % piece.id)
+
+
+func test_a_trucker_never_says_the_car(t):
+	start()
+	var car := RegEx.create_from_string("\\bcar\\b")
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 5
+	for i in 300:
+		land.state.hour = float(i % 24)
+		var said := RestTalk.chat(land.state, Vector2(20.5, 5.5), "semi", 100 + i, SAM, [], i % 2 == 0, luck, "trucker")
+		var text := _all_said(said.lines)
+		if car.search(text) != null:
+			t.ok(false, "said: %s" % text)
+			return
+	t.ok(true, "never")
+
+
+func test_everyone_has_something_to_say(t):
+	start()
+	var at := Vector2(20.5, 5.5)
+	for vehicle_kind: String in Kinds.IN:
+		for kind: String in Kinds.IN[vehicle_kind]:
+			for hour in [2.0, 7.0, 13.0, 21.0]:
+				land.state.hour = hour
+				var fit := func(piece: Dictionary) -> bool: return RestTalk.fits(piece.get("when", {}), land.state, at, vehicle_kind, kind)
+				var lists := {"OPENINGS": TalkLines.OPENINGS, "TOPICS": TalkLines.TOPICS, "GOODBYES": TalkLines.GOODBYES}
+				for list: String in lists:
+					t.ok(lists[list].any(fit), "%s off a %s at %d: %s" % [kind, vehicle_kind, hour, list])
+
+
+# A line only says who it's for so it fits; that never makes it come up more often.
+func test_tags_dont_change_odds(t):
+	var plain := {"id": "plain", "when": {}}
+	var tagged := {"id": "tagged", "when": {"not_kind": ["semi"], "who": ["farmer"]}}
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 9
+	var tags := 0
+	for i in 4000:
+		tags += 1 if RestTalk._one_of([plain, tagged], luck).id == "tagged" else 0
+	t.ok(tags > 1800 and tags < 2200, "%d of 4000" % tags)

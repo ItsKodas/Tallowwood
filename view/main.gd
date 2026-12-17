@@ -265,6 +265,7 @@ func _process(delta: float) -> void:
 		screen.rests = false
 		screen.visible = true
 	_cursors.show_one(hands.cursor if is_in and _hands_free() and get_viewport().gui_get_hovered_control() in [null, map] else Cursors.ARROW)
+	_highway.is_loading = loading.is_busy
 	if not is_in or _needs_me():
 		map.close()
 	_tip_camera(delta if is_in else INF)
@@ -275,6 +276,7 @@ func _process(delta: float) -> void:
 			_radios.stop_all()
 		if title != null and title.visible:
 			title.sound(_sounds)
+		_keep_warm()
 		return
 	var state := Session.state
 	var arrival := around.arrival
@@ -302,6 +304,8 @@ func _process(delta: float) -> void:
 		if build_mode.is_on and _tray_is_old:
 			_tray_is_old = false
 			tray.show_counts(tray_counts())
+		# A friend's shapes, then a stranger's, then warming: one shape a frame between them.
+		var made := PersonLook.made
 		folks.step(delta)
 		_wild.step(delta)
 		_fields.step(state.day, Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state)), state)
@@ -322,6 +326,7 @@ func _process(delta: float) -> void:
 		_strings.step(delta, _sky.lamps(), _sky.dark())
 		_highway.players = folks.spots()
 		_highway.near = folks.spot
+		_highway.may_make = PersonLook.made == made
 		_highway.step(delta, _sky.lamps())
 		_houses.open_all = build_mode.is_on
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
@@ -364,6 +369,13 @@ func _process(delta: float) -> void:
 		_wheel.point(_pointer)
 	_darken(delta)
 	_place_panel()
+	_keep_warm()
+
+
+# Shapes for people nobody's needed yet, a little at a time, so nobody waits for theirs. Most are made behind the loading
+# screen. Last in the frame, so it knows whether anyone else made one.
+func _keep_warm() -> void:
+	PersonLook.keep_warm(loading.visible)
 
 
 func music_button() -> MusicButton:
@@ -694,10 +706,10 @@ func _on_changed(change: Dictionary) -> void:
 			_overlay.say_over(change.id, change.words)
 		"chat":
 			if change.by == Session.me:
-				start_talk(change.lines, false, RestTalk.look_of(change.id), change.id)
+				start_talk(change.lines, false, _highway.look_of(change.id), change.id)
 		"call":
 			if change.by == Session.me:
-				start_talk(change.lines, false, RestTalk.look_of(change.id))
+				start_talk(change.lines, false, Known.look_of(Session.state, change.id, Phone._kind_of(Session.state, change.id)))
 				# Finishing the call puts me back on the phone, after the talk has gone. Being called away doesn't.
 				talk.finished.connect(func(): toggle_phone(PhonePanel.CONTACTS))
 		"drove_by":
@@ -760,7 +772,27 @@ func _show_hit(hit: Dictionary) -> void:
 		_wild.shake(hit.cell)
 	_wild.chips(hit.cell, hit.what)
 	if hit.by == Session.me:
-		_float_goods(hit.gives, middle)
+		for one in floats_of(hit):
+			_overlay.float_up(one[0], "+%d" % one[1], one[2], one[3])
+
+
+# What floats up when something's cut down: [[item, many, from, step]]. What went in my hands rises from where it stood, and
+# what didn't fit from the pile it went on. The tree and the piles are only a tile apart, so then each is a step above the
+# last, or they'd cover each other. Otherwise step is -1, to stack like anything else.
+static func floats_of(hit: Dictionary) -> Array:
+	var in_hand: Dictionary = hit.gives.duplicate()
+	var spilled := []
+	for one: Dictionary in hit.get("spilled", []):
+		in_hand[one.item] -= one.many
+		spilled.append([one.item, one.many, Vector2(one.cell) + Vector2.ONE * 0.5])
+	var out := []
+	for item in in_hand:
+		if in_hand[item] > 0:
+			out.append([item, in_hand[item], Vector2(hit.cell) + Vector2.ONE * 0.5])
+	out += spilled
+	for i in out.size():
+		out[i].append(i if not spilled.is_empty() else -1)
+	return out
 
 
 func _show_made(made: Dictionary) -> void:
