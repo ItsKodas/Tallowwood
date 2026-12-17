@@ -32,7 +32,8 @@ version, and the title screen says which one you've got.
   instead. They take their time with it too: they turn the food a few times, now and then flip something, and in
   between stand watching it or look around.
 - String lights now hang between wooden posts and walls, any way you like: put up posts, then click one hook and the
-  next to hang a string, and keep clicking to carry on (hold Ctrl to fan out from the same one). Each bulb glows softly
+  next to hang a string, and keep clicking to carry on (hold Ctrl to fan out from the same one, Backspace to take back
+  the last one). Each bulb glows softly
   and lights the ground around it. New Christmas lights twinkle in red, green, blue and yellow. Old string lights turn
   into two posts and a string.
 

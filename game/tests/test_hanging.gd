@@ -300,3 +300,63 @@ func test_a_string_over_a_path_can_be_taken_down(t):
 	t.ok(main.hands._build_at_pointer(func(_build): return true) != 0, "the bay is under the pointer")
 	t.eq(main.hands.string_at_pointer(), string, "over a bay")
 	await _end(tree, main, started[2])
+
+
+# Backspace takes back the strings I've just hung, newest first, and the start goes back to where that one began.
+func test_undo_takes_back_my_last_string(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var said := []
+	main.hands.said.connect(func(text): said.append(text))
+	var a := _post(land, Vector2(20.5, 6.5))
+	var b := _post(land, Vector2(23.5, 6.5))
+	var c := _post(land, Vector2(23.5, 9.5))
+	main.hands.start_hanging("string_lights")
+	for at in [Vector2(20.5, 6.5), Vector2(23.5, 6.5), Vector2(23.5, 9.5)]:
+		_click(land, main, _top(at))
+	var grass := Bag.count(land.state.people[SAM].bar, "grass")
+	t.ok(main._what_now().any(func(part): return part.get("words", "") == "Undo"), "the hint says how")
+	_key(land, main, KEY_BACKSPACE)
+	t.eq([_pairs(land), main.hands.mode, main.hands.is_hanging_from()], [[[a, b]], Hands.HANGING, true], "one back")
+	t.eq(Bag.count(land.state.people[SAM].bar, "grass"), grass + 2, "paid back")
+	_click(land, main, _top(Vector2(23.5, 9.5)))
+	t.eq(_pairs(land), [[a, b], [b, c]], "hangs again from b")
+	_key(land, main, KEY_Z, true)
+	_key(land, main, KEY_BACKSPACE)
+	t.eq([_pairs(land), main.folks.is_asleep()], [[], false], "Ctrl+Z too, and it doesn't go to bed")
+	_click(land, main, _top(Vector2(23.5, 9.5)))
+	t.eq(_pairs(land), [[a, c]], "the start went back to a")
+	await _end(tree, main, started[2])
+
+
+# Only what I hung since I picked up the lights, and never a friend's.
+func test_undo_leaves_others_strings(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var said := []
+	main.hands.said.connect(func(text): said.append(text))
+	var a := _post(land, Vector2(20.5, 6.5))
+	var b := _post(land, Vector2(23.5, 6.5))
+	land.change({"do": "string", "id": land.state.next_id, "string": {"what": "string_lights", "from": a, "to": b, "by": "Jo"}})
+	land.change({"do": "hung", "by": "Jo", "id": land.state.next_id - 1})
+	_tell(land)
+	main.hands.start_hanging("string_lights")
+	t.ok(not main._what_now().any(func(part): return part.get("words", "") == "Undo"), "nothing to undo yet")
+	_key(land, main, KEY_BACKSPACE)
+	t.eq([land.state.strings.size(), said], [1, [Hands.NOTHING_TO_UNDO]], "")
+	await _end(tree, main, started[2])
+
+
+func _key(land: Homestead, main: Main, key: Key, ctrl := false) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.keycode = key
+	event.ctrl_pressed = ctrl
+	event.pressed = true
+	main._unhandled_input(event)
+	main.hands.step(0.016, main._pointer, true)
+	_tell(land)

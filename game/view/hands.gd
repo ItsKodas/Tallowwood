@@ -20,6 +20,7 @@ const MOVING := "moving"
 # Hanging strings of lights: a click on one hook, then the next. See Strings.
 const HANGING := "hanging"
 const HOOK_HINT := "Click a wooden post or a wall"
+const NOTHING_TO_UNDO := "Nothing to undo"
 # Hooks further than BUILD_REACH can still be pointed at, so a click on one says it's too far rather than nothing.
 const SEES_HOOKS_WITHIN := 16.0
 # How near the pointer a hook or a string has to be on screen to be picked, in tiles' worth of pixels. Never less than
@@ -192,6 +193,8 @@ var _mark_paint := StandardMaterial3D.new()
 var holds_start := func() -> bool: return Input.is_key_pressed(KEY_CTRL)
 # The hook the next string starts from, or null before the first click.
 var _hang_from: Variant = null
+# The strings I've hung since picking up the lights, newest last, so Backspace can take them back.
+var _hung: Array[int] = []
 # Rings on the hooks I could hang from, and the string I'm hanging or would take down.
 var _hook_marks: Array[MeshInstance3D] = []
 var _string_ghost := MeshInstance3D.new()
@@ -268,6 +271,7 @@ func stop() -> void:
 	_ghost.visible = false
 	_row_from = null
 	_hang_from = null
+	_hung.clear()
 	_hide_hanging()
 	drafting.stop()
 
@@ -332,6 +336,28 @@ func start_hanging(kind: String) -> void:
 
 func is_hanging_from() -> bool:
 	return _hang_from != null
+
+
+# A string someone's hung. Mine, while I'm hanging, can be taken back.
+func string_hung(change: Dictionary) -> void:
+	if mode == HANGING and change.by == Session.me and Session.state.strings.has(change.id):
+		_hung.append(change.id)
+
+
+func can_undo() -> bool:
+	return _hung.any(func(id): return Session.state.strings.has(id))
+
+
+# Takes back the last string I hung, and starts again from where it began.
+func undo_hanging() -> void:
+	while not _hung.is_empty() and not Session.state.strings.has(_hung.back()):
+		_hung.pop_back()
+	if _hung.is_empty():
+		_say(NOTHING_TO_UNDO)
+		return
+	var id: int = _hung.pop_back()
+	_hang_from = Session.state.strings[id].from
+	Session.ask("unhang", {"id": id})
 
 
 func pick_slot(number: int) -> void:

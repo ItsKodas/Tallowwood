@@ -571,6 +571,8 @@ func _on_changed(change: Dictionary) -> void:
 			folks.please(change.who)
 		"placed", "hung":
 			folks.reach_for(change.by)
+			if change.do == "hung":
+				hands.string_hung(change)
 		"sale":
 			_overlay.float_up("coin", "+$%d" % change.paid, change.at)
 			folks.please_near(change.at)
@@ -1050,7 +1052,8 @@ func _what_now() -> Array:
 		return [{"words": "Click what to take down. You get everything back."}, {"key": "X"}, {"words": "Stop"}]
 	if hands.mode == Hands.HANGING:
 		var words := hands.note if hands.note != "" else "Click the next post or wall" if hands.is_hanging_from() else Hands.HOOK_HINT
-		return [{"words": words}, {"key": "Ctrl"}, {"words": "Same start"}, {"key": "Esc"}, {"words": "Stop"}]
+		var undo := [{"key": "Backspace"}, {"words": "Undo"}] if hands.can_undo() else []
+		return [{"words": words}, {"key": "Ctrl"}, {"words": "Same start"}] + undo + [{"key": "Esc"}, {"words": "Stop"}]
 	if hands.mode == Hands.DRAWING:
 		var other := Hands.other_kind(hands.what)
 		var parts := [{"words": Things.PIECES[hands.what].name}]
@@ -1367,6 +1370,10 @@ func _hear_key(event: InputEventKey) -> void:
 		_to_bed = null
 		if event.physical_keycode == KEY_Z:
 			return
+	# Backspace or Ctrl+Z takes back the string I've just hung, and never goes to bed.
+	if hands.mode == Hands.HANGING and (event.physical_keycode == KEY_BACKSPACE or event.physical_keycode == KEY_Z and event.ctrl_pressed):
+		hands.undo_hanging()
+		return
 	match event.physical_keycode:
 		KEY_TAB, KEY_I:
 			toggle_character(false)
