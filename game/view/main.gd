@@ -764,7 +764,27 @@ func _show_hit(hit: Dictionary) -> void:
 		_wild.shake(hit.cell)
 	_wild.chips(hit.cell, hit.what)
 	if hit.by == Session.me:
-		_float_goods(hit.gives, middle)
+		for one in floats_of(hit):
+			_overlay.float_up(one[0], "+%d" % one[1], one[2], one[3])
+
+
+# What floats up when something's cut down: [[item, many, from, step]]. What went in my hands rises from where it stood, and
+# what didn't fit from the pile it went on. The tree and the piles are only a tile apart, so then each is a step above the
+# last, or they'd cover each other. Otherwise step is -1, to stack like anything else.
+static func floats_of(hit: Dictionary) -> Array:
+	var in_hand: Dictionary = hit.gives.duplicate()
+	var spilled := []
+	for one: Dictionary in hit.get("spilled", []):
+		in_hand[one.item] -= one.many
+		spilled.append([one.item, one.many, Vector2(one.cell) + Vector2.ONE * 0.5])
+	var out := []
+	for item in in_hand:
+		if in_hand[item] > 0:
+			out.append([item, in_hand[item], Vector2(hit.cell) + Vector2.ONE * 0.5])
+	out += spilled
+	for i in out.size():
+		out[i].append(i if not spilled.is_empty() else -1)
+	return out
 
 
 func _show_made(made: Dictionary) -> void:
@@ -1460,7 +1480,8 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 			if event.pressed and panel == null and _has_mouse() and not folks.is_asleep():
 				open_wheel()
 		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN when build_mode.is_on:
-			if event.pressed:
+			# Not over the tray or the jobs list: a list that's scrolled as far as it goes lets the wheel through.
+			if event.pressed and _hands_free():
 				screen.zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 		MOUSE_BUTTON_WHEEL_UP:
 			if event.pressed:

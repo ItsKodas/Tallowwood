@@ -874,19 +874,80 @@ func _hit(name: String, cell: Vector2i, is_first: bool) -> String:
 		change({"do": "hit", "by": name, "cell": cell, "what": what, "is_last": false, "is_first": is_first, "gives": {}})
 		return ""
 	var bar := carried(name)
-	if not Carry.fits(bar, kind.gives):
+	# What doesn't fit goes on the ground by my feet. Only if none of what it's for fits, or there's nowhere to put it down,
+	# does it stay.
+	var main: String = kind.gives.keys()[0]
+	var trial := Carry.copy(bar)
+	var spills := {}
+	for item in kind.gives:
+		var left := Carry.put(trial, item, kind.gives[item])
+		if left > 0:
+			spills[item] = left
+	if spills.get(main, 0) == kind.gives[main]:
 		return no_room()
-	# Things that only give sticks stop at half, because every tree gives some too.
-	var most := Things.STACK if kind.gives.keys() != ["sticks"] else Things.STACK / 2
-	if not has_storage(state) and kind.gives.keys().any(func(item): return Carry.count(bar, item) + kind.gives[item] > most):
+	var spots := _spill_spots(name, spills)
+	if spots.size() < spills.size():
+		return no_room()
+	# Until there's storage, gathering stops once there's a full stack of what it's for, so a stack that isn't full always takes
+	# more, and the last of it can go a little over. What comes with it, like a tree's sticks, only stops it at two stacks.
+	if not has_storage(state) and kind.gives.keys().any(func(item): return Carry.count(bar, item) >= Things.STACK * (1 if item == main else 2)):
 		return ONE_STACK
 	for item in kind.gives:
-		Carry.put(bar, item, kind.gives[item])
+		Carry.put(bar, item, kind.gives[item] - spills.get(item, 0))
 		today.gathered[item] = today.gathered.get(item, 0) + kind.gives[item]
+	var spilled := _spill(name, spills, spots)
 	change({"do": "wild", "cell": cell, "what": kind.get("leaves", "")})
 	set_carried(name, bar)
-	change({"do": "hit", "by": name, "cell": cell, "what": what, "is_last": true, "is_first": is_first, "gives": kind.gives})
+	change({"do": "hit", "by": name, "cell": cell, "what": what, "is_last": true, "is_first": is_first, "gives": kind.gives, "spilled": spilled})
 	return ""
+
+
+# Where each of what's spilled would go: {item: a pile of it by my feet with room, or a clear cell there for a pile of its own}.
+# Nearest first, starting with the cell I'm on, but bare ground before flattening long grass or flowers. Anything there's
+# nowhere for is left out.
+func _spill_spots(name: String, goods: Dictionary) -> Dictionary:
+	var spot: Vector2 = _spots[name]
+	var cells := Plot.cells(Rect2i(Vector2i(spot.floor()), Vector2i.ONE).grow(1))
+	var off := func(cell: Vector2i) -> float: return spot.distance_squared_to(Vector2(cell) + Vector2.ONE * 0.5) + (100.0 if state.wild.has(cell) else 0.0)
+	cells.sort_custom(func(a, b): return off.call(a) < off.call(b))
+	var piles := {}
+	for id: int in state.builds:
+		var build: Dictionary = state.builds[id]
+		if Things.is_pile(build.what) and build.has("cell") and carried_by(state, id) == "":
+			piles[build.cell] = id
+	var out := {}
+	var used := {}
+	for item in goods:
+		for one in cells:
+			var pile := {"what": "pile", "cell": one, "turn": 0}
+			if used.has(one) or why_not_touch(name, pile) != "":
+				continue
+			if piles.has(one):
+				var stack: Variant = state.builds[piles[one]].slots[0]
+				if stack != null and stack.item == item and stack.count + goods[item] <= Bag.stack_of(item):
+					out[item] = piles[one]
+					used[one] = true
+					break
+			elif why_not_here(state, "pile", one, 0, []) == "" and not Carpentry.is_wanted_in(state, pile):
+				out[item] = one
+				used[one] = true
+				break
+	return out
+
+
+# Puts it down where _spill_spots said, and says how much went on which pile: [{item, many, cell}].
+func _spill(name: String, goods: Dictionary, spots: Dictionary) -> Array:
+	var out := []
+	for item in goods:
+		var where: Variant = spots[item]
+		var id: int = where if where is int else state.next_id
+		if where is int:
+			set_build(id, {"slots": [{"item": item, "count": state.builds[id].slots[0].count + goods[item]}]})
+		else:
+			change({"do": "build", "id": id, "build": {"what": "pile", "cell": where, "turn": 0, "left": 0, "slots": [{"item": item, "count": goods[item]}]}})
+		change({"do": "placed", "by": name, "id": id})
+		out.append({"item": item, "many": goods[item], "cell": state.builds[id].cell})
+	return out
 
 
 func _hammer(name: String, id: int) -> String:
@@ -2045,13 +2106,14 @@ func force_weather(what: String) -> void:
 
 
 func end_day() -> void:
+	var dropped := staff.put_plates_back()
 	traffic.clear()
 	staff.clear()
 	rescue.clear()
 	orders.call_back()
 	_asleep_for = 0.0
 	making.finish_all()
-	var spoiled := kitchen.spoil()
+	var spoiled := kitchen.spoil() + dropped
 	var wages := staff.pay()
 	var passed_out := []
 	var is_rushed := is_hurrying(state)

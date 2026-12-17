@@ -4,6 +4,8 @@ extends Node3D
 # Everyone who lives here. Mine walks with the keys, and the others go where Session says.
 
 const TURN_SPEED := 14.0
+# Swinging, they stroll, and going sideways or back from what they face, this much slower again.
+const WORKS_ASIDE := 0.6
 # If the window freezes with a key held, carry on from there instead of leaping.
 const LONGEST_STEP := 0.1
 # How fast someone is moved off a spot that something now stands on.
@@ -648,7 +650,7 @@ func _walk(seconds: float) -> void:
 	var direction := Iso.map_direction(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
 	if direction == Vector2.ZERO:
 		return
-	spot = Walking.step(spot, direction, seconds, blocked(), Walking.STROLL if Input.is_action_pressed("walk") else Walking.SPEED)
+	spot = Walking.step(spot, direction, seconds, blocked(), walking_speed(Input.is_action_pressed("walk"), work != "", direction, facing))
 	if work == "":
 		facing = lerp_angle(facing, direction.angle(), 1.0 - exp(-TURN_SPEED * seconds))
 
@@ -667,6 +669,14 @@ func _dress_one() -> void:
 	if PersonLook.is_ready(look):
 		_dressing.erase(player)
 		change(player)
+
+
+# How fast I go with the keys. direction is on the map, and facing is where I look.
+static func walking_speed(is_strolling: bool, is_working: bool, direction: Vector2, facing: float) -> float:
+	if not is_working:
+		return Walking.STROLL if is_strolling else Walking.SPEED
+	var ahead := direction.normalized().dot(Vector2.from_angle(facing))
+	return Walking.STROLL * lerpf(WORKS_ASIDE, 1.0, maxf(ahead, 0.0))
 
 
 func _remove(player: String) -> void:
