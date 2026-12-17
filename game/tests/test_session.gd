@@ -60,9 +60,11 @@ func run(seconds: float) -> void:
 		OS.delay_msec(2)
 
 
+# With the day started, as most tests want it going.
 func hosting(owner := "Sam", save := {}) -> Node:
 	var out := pc(owner)
 	out.host({"name": owner}, save, _port)
+	out.ask("start_day")
 	return out
 
 
@@ -166,6 +168,7 @@ func test_the_menu_only_stops_time_when_alone(t):
 	t.ok(sam.state.hour > hour, "friends could be here, so the day goes on")
 	sam.leave()
 	t.eq(sam.host({"name": "Sam"}, {}, _port, false), OK, "")
+	sam.ask("start_day")
 	sam.wants_pause = true
 	hour = sam.state.hour
 	run(2.0)
@@ -251,6 +254,7 @@ func test_alone_needs_no_connection(t):
 	var sam := pc("Sam")
 	t.ok(sam.host({"name": "Sam"}, {}, _port) != OK, "the port's taken")
 	t.eq(sam.host({"name": "Sam"}, {}, _port, false), OK, "but that's nothing to someone alone")
+	sam.ask("start_day")
 	sam.state.hour = 10.0
 	run(1.0)
 	t.ok(sam.state.hour > 10.0 and sam.is_in() and not sam.is_open(), "the day goes on")
@@ -265,6 +269,7 @@ func test_alone_needs_no_connection(t):
 func test_a_broken_save_goes_back_to_this_morning(t):
 	var sam := hosting()
 	for i in 5:
+		sam.ask("start_day")
 		sam.world.change({"do": "money", "money": 100 * (i + 1)})
 		sam.state.hour = Day.PASS_OUT
 		run(0.1)
@@ -298,6 +303,7 @@ func _old_saves(sam: Node, main: String) -> Array:
 func test_saves_from_before_buildings(t):
 	var sam := hosting()
 	for i in 3:
+		sam.ask("start_day")
 		sam.state.hour = Day.PASS_OUT
 		run(0.1)
 	var path: String = sam._save_path
@@ -677,3 +683,19 @@ func test_answers_carry_their_tag(t):
 	t.eq(got.back(), "", "no tag, an empty one")
 	sam.ask("nothing", {}, "h")
 	t.eq(sams, ["h"], "on the host too")
+
+
+# A new game waits at dawn. A friend who joins meanwhile sees it waiting, and either can start it, for both.
+func test_a_new_game_waits_until_someone_starts_the_day(t):
+	var sam := pc("Sam")
+	sam.host({"name": "Sam"}, {}, _port)
+	var hour: float = sam.state.hour
+	run(1.0)
+	t.eq([sam.state.awaits_start, sam.state.hour], [true, hour], "it waits at dawn")
+	var jo := joining("Jo")
+	t.ok(jo.state.get("awaits_start", false), "Jo joins a waiting morning")
+	jo.ask("start_day")
+	sam.ask("start_day")
+	run(1.0)
+	t.eq([sam.state.awaits_start, jo.state.awaits_start], [false, false], "started for both")
+	t.ok(sam.state.hour > hour, "and the clock runs")

@@ -125,7 +125,8 @@ var _luck := RandomNumberGenerator.new()
 var _in_the_way: Obstacles = null
 
 
-static func start(number: int) -> Homestead:
+# waits: the first day waits at dawn for someone to press Start day, as every morning does.
+static func start(number: int, waits := false) -> Homestead:
 	# The starter tank always has room where it goes on new land, with a tile all round it, so it's never shut in by the trees
 	# and nothing's shut in behind it.
 	var wild := Plot.grow(number)
@@ -134,7 +135,7 @@ static func start(number: int) -> Homestead:
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "is_closed": false, "place_name": "",
-		"plot_size": Plot.SIZE,
+		"plot_size": Plot.SIZE, "awaits_start": waits,
 	}, _blank_day())
 
 
@@ -363,6 +364,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("heading", {})[change.name] = change.to
 		"rest_open":
 			to.rest_open = change.is
+		"day_started":
+			to.awaits_start = false
 		"staff":
 			if change.staff.is_empty():
 				to.get_or_add("staff", {}).erase(change.name)
@@ -423,6 +426,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.day = change.report.day + 1
 			to.hour = Day.STARTS
 			to.report = change.report
+			# Nothing goes on until someone presses Start day.
+			to.awaits_start = true
 			# What the host set yesterday's weather to is over.
 			to.erase("forced_weather")
 
@@ -707,6 +712,12 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return _lie_down(name, args.bed) if _are(args, {"bed": TYPE_INT}) else NONSENSE
 		"get_up":
 			set_person(name, {"asleep": false, "bed": 0, "seat": {}})
+			return ""
+		# Anyone can start the day, for everyone.
+		"start_day":
+			# Two pressing at once is fine: the first starts it.
+			if state.get("awaits_start", false):
+				change({"do": "day_started", "by": name})
 			return ""
 		"knocked":
 			return rescue.knock_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
@@ -1898,7 +1909,8 @@ func sell(item: String, many: int, id: int, at: Vector2) -> int:
 
 func tick(seconds: float) -> void:
 	_time += seconds
-	if people_here().is_empty():
+	# The day hasn't started yet: the clock, traffic and everything else wait at dawn.
+	if people_here().is_empty() or state.get("awaits_start", false):
 		return
 	state.hour += seconds / Day.SECONDS_AN_HOUR * (FAST_FORWARD if is_fast_forward(state) else HURRY if is_hurrying(state) else 1.0)
 	_until_clock -= seconds

@@ -6,10 +6,14 @@ extends ChunkyPanel
 signal closed
 
 const WIDTH := 380.0
+const FIRST_DAY := "The highway stays quiet until someone starts the day."
 
 
-# sore_until is when my back stops hurting.
-func _init(report: Dictionary, sore_until := 0.0) -> void:
+# sore_until is when my back stops hurting. On the first day there's no report yet, so it just waits to start day.
+func _init(report: Dictionary, sore_until := 0.0, day := 1) -> void:
+	if report.is_empty():
+		super([Chunky.label("Day %d" % day, Chunky.TITLE), Chunky.paragraph(FIRST_DAY, WIDTH, Brush.WORDS - 1, Chunky.FAINT), _go(day)], 18.0)
+		return
 	var rows := [Chunky.label("Day %d is done" % report.day, Chunky.TITLE)]
 	for item in report.sold:
 		var line: Dictionary = report.sold[item]
@@ -23,10 +27,15 @@ func _init(report: Dictionary, sore_until := 0.0) -> void:
 	rows.append(_line([{"icon": "coin"}, {"words": "Profit"}], ("$%d" if report.profit >= 0 else "-$%d") % absi(report.profit), Chunky.TITLE))
 	for note in notes(report) + ([sore_words(sore_until)] if sore_until > Day.STARTS else []):
 		rows.append(Chunky.paragraph(note, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
-	var go := ChunkyButton.new([{"icon": "sun"}, {"words": "Start day %d" % (report.day + 1)}], func(): closed.emit(), true)
-	go.size_flags_horizontal = Control.SIZE_SHRINK_END
-	rows.append(go)
+	rows.append(_go(report.day + 1))
 	super(rows, 18.0)
+
+
+# Nothing goes on until someone presses this, and then it starts for everyone.
+func _go(day: int) -> ChunkyButton:
+	var go := ChunkyButton.new([{"icon": "sun"}, {"words": "Start day %d" % day}], func(): closed.emit(), true)
+	go.size_flags_horizontal = Control.SIZE_SHRINK_END
+	return go
 
 
 # Goods by what the sign calls them, and dishes from the counter, which have no sign, by their own name.
