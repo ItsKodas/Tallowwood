@@ -44,7 +44,8 @@ static func camera_basis_at(turns: float) -> Basis:
 
 
 # A whole step on the map as it is at turn 0, turned with the camera, so it stays the same way round on the screen. A
-# step can only turn by quarters, so straight on it turns as the corner view just before.
+# step can only turn by quarters, so straight on it turns as the corner view just before. For towards the camera,
+# use nearer().
 static func way(at_turn0: Vector2i, at_turn := -1) -> Vector2i:
 	var out := at_turn0
 	for i in posmod(turn if at_turn < 0 else at_turn, TURNS) / 2:
@@ -69,7 +70,8 @@ static func map_direction(keys: Vector2) -> Vector2:
 	return right() * keys.x - up() * keys.y
 
 
-# Chosen so each cell is a whole number of pixels, and straight edges look the same all the way along.
+# Chosen so each cell is a whole number of pixels from a corner, and straight edges look the same all the way along.
+# Straight on, cells alternate by a pixel across, but the camera still moves by whole pixels, so nothing crawls.
 static func pixels_per_unit(screen_height: int, view_height := VIEW_HEIGHT) -> float:
 	return maxf(roundf(screen_height / view_height * sqrt(0.5)), 3.0) / sqrt(0.5)
 

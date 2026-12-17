@@ -1614,7 +1614,7 @@ func turn_camera(by: int) -> void:
 	if _is_drawing_land:
 		return
 	if _is_turning:
-		_turns_waiting = clampi(_turns_waiting + by, -2, 2)
+		_turns_waiting = clampi(_turns_waiting + by, -Iso.TURNS / 2, Iso.TURNS / 2)
 		return
 	_is_turning = true
 	var was := Iso.turn

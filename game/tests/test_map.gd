@@ -188,6 +188,14 @@ func test_map_closes_when_i_am_needed(t):
 		if not main._is_turning:
 			break
 	t.eq(Iso.turn, 7, "the other way, round past 0")
+	# Pressed quickly five times, it goes round five eighths, half a turn and one more.
+	for press in 5:
+		main.turn_camera(1)
+	for frame in 1500:
+		await tree.process_frame
+		if not main._is_turning:
+			break
+	t.eq(Iso.turn, 4, "five presses go five eighths round")
 	main.free()
 	DirAccess.remove_absolute("user://test_view.cfg")
 	Session.state = was[0]
