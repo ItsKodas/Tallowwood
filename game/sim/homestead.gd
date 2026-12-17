@@ -256,6 +256,10 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 		"dent":
 			to.dents[change.cell] = change.hits
 		"build":
+			# Any change to driveway or a car space means the lane map has to be worked out again.
+			var was: Variant = to.builds.get(change.id)
+			if was is Dictionary and Parking.is_car_park(was.what) or change.build is Dictionary and Parking.is_car_park(change.build.what):
+				LaneMap.changed()
 			if change.build == null:
 				to.builds.erase(change.id)
 			else:

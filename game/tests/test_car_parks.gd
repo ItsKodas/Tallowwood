@@ -151,3 +151,254 @@ func test_driveway_isnt_built_behind(t):
 	fresh()
 	put("driveway", Vector2i(20, 1))
 	t.ok(Parking.is_clear_behind(land.state, 20.5, "car"), "driveway is ground, like a path")
+
+
+# The lane map.
+
+# One car park: a crossing at x 20..25 down to a lane at y 10..15 running x 10..35, 13 spaces below the lane facing up and
+# 10 above it facing down, either side of the way in. With a seed, everything's put in a shuffled order. leave is cells
+# left without driveway, and no_crossing leaves the way in off the strip.
+func sample(seed := -1, leave: Array = [], no_crossing := false) -> void:
+	fresh()
+	var puts: Array = []
+	var cells: Array[Vector2i] = []
+	for y in range(-2 if not no_crossing else 0, 10):
+		for x in range(20, 26):
+			cells.append(Vector2i(x, y))
+	for y in range(10, 20):
+		for x in range(10, 36):
+			cells.append(Vector2i(x, y))
+	for y in range(6, 10):
+		for x in range(10, 36):
+			if x < 20 or x > 25:
+				cells.append(Vector2i(x, y))
+	for cell in cells:
+		if not cell in leave:
+			puts.append(["driveway", cell, 0])
+	for x in range(10, 36, 2):
+		puts.append(["car_space", Vector2i(x, 16), 0])
+	for x in [10, 12, 14, 16, 18, 26, 28, 30, 32, 34]:
+		puts.append(["car_space", Vector2i(x, 6), 2])
+	if seed >= 0:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed
+		for i in range(puts.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var keep: Variant = puts[i]
+			puts[i] = puts[j]
+			puts[j] = keep
+	for one: Array in puts:
+		put(one[0], one[1], one[2])
+
+
+func map() -> LaneMap:
+	return LaneMap.of(land.state)
+
+
+func space_at(cell: Vector2i) -> Dictionary:
+	for build: Dictionary in land.state.builds.values():
+		if build.what == "car_space" and build.cell == cell:
+			return build
+	return {}
+
+
+func test_lanes_are_the_driveway_left_over(t):
+	sample()
+	var lanes := map().lanes
+	t.ok(not lanes.has(Vector2i(10, 16)), "a space isn't lane")
+	t.ok(not lanes.has(Vector2i(11, 8)), "nor above")
+	t.eq(lanes.get(Vector2i(15, 12)), 6, "the lane is 6 wide")
+	t.eq(lanes.get(Vector2i(22, -2)), 6, "and the way in")
+
+
+func test_the_sample_is_all_used(t):
+	sample()
+	var lanes := map()
+	t.ok(lanes.spaces.values().all(func(one: Dictionary) -> bool: return one.why == ""), "every space is used")
+	t.eq(lanes.usable_spaces(), 23, "all 23")
+	t.eq(lanes.openings, [{"from": 20, "to": 26, "wide": 6, "why": ""}], "one way in")
+	t.ok(lanes.spaces.values().all(func(one: Dictionary) -> bool: return one.mouth.all(func(cell: Vector2i) -> bool: return lanes.usable.has(cell))), "cars reach every mouth")
+	t.eq(lanes.unused_words(), [], "nothing to say")
+
+
+func test_a_narrow_lane_says_how_wide(t):
+	fresh()
+	for y in range(-2, 10):
+		for x in range(20, 26):
+			put("driveway", Vector2i(x, y))
+	for y in range(10, 18):
+		for x in range(10, 36):
+			put("driveway", Vector2i(x, y))
+	for x in range(10, 36, 2):
+		put("car_space", Vector2i(x, 14), 0)
+	t.eq(map().why_unused(space_at(Vector2i(10, 14))), "Two-way needs 6 wide (this is 4)", "the space says")
+	t.eq(map().why_at.get(Vector2i(12, 11)), "Two-way needs 6 wide (this is 4)", "and so does the lane")
+
+
+func test_an_open_area_isnt_a_lane(t):
+	fresh()
+	for y in range(-2, 10):
+		for x in range(20, 26):
+			put("driveway", Vector2i(x, y))
+	for y in range(10, 20):
+		for x in range(15, 25):
+			put("driveway", Vector2i(x, y))
+	var lanes := map()
+	t.eq(lanes.lanes.get(Vector2i(18, 14)), LaneMap.TOO_WIDE, "too wide")
+	t.eq(lanes.why_at.get(Vector2i(18, 14)), LaneMap.OPEN_AREA, "says so")
+	t.ok(range(10, 20).all(func(y: int) -> bool: return range(15, 25).all(func(x: int) -> bool: return not lanes.usable.has(Vector2i(x, y)))), "none of it's used")
+	t.ok(lanes.usable.has(Vector2i(22, 3)), "the way in is")
+
+
+func test_a_space_facing_grass(t):
+	fresh()
+	for y in range(30, 34):
+		for x in [40, 41]:
+			put("driveway", Vector2i(x, y))
+	put("car_space", Vector2i(40, 30), 0)
+	t.eq(map().why_unused(space_at(Vector2i(40, 30))), LaneMap.NOT_FACING, "its open end faces grass")
+	for y in range(-2, 4):
+		for x in [10, 11]:
+			put("driveway", Vector2i(x, y))
+	put("car_space", Vector2i(10, 0), 0)
+	t.eq(map().why_unused(space_at(Vector2i(10, 0))), LaneMap.NOT_FACING, "or the roadside")
+
+
+func test_a_broken_lane_greys_what_it_cut_off(t):
+	var gap: Array = []
+	for y in range(10, 16):
+		gap.append_array([Vector2i(18, y), Vector2i(19, y)])
+	sample(-1, gap)
+	var lanes := map()
+	for build: Dictionary in land.state.builds.values():
+		if build.what == "car_space":
+			var x: int = build.cell.x
+			var want := LaneMap.NO_WAY_IN if x < 18 else LaneMap.NOT_FACING if x == 18 else ""
+			t.eq(lanes.why_unused(build), want, "space at %s" % build.cell)
+	t.eq(lanes.usable_spaces(), 13, "13 left")
+	t.eq(lanes.unused_words(), ["8 spaces unused: no way in", "2 spaces unused: doesn't face a lane"], "the phone's list")
+	sample(-1, [Vector2i(15, 12)])
+	lanes = map()
+	for build: Dictionary in land.state.builds.values():
+		if build.what == "car_space":
+			var want := LaneMap.two_way_words(5) if build.cell.x <= 14 else ""
+			t.eq(lanes.why_unused(build), want, "one tile gone, space at %s" % build.cell)
+
+
+func test_a_pinch_isnt_a_way(t):
+	fresh()
+	for y in range(-2, 16):
+		for x in range(10, 16):
+			put("driveway", Vector2i(x, y))
+	for y in range(15, 21):
+		for x in range(16, 22):
+			put("driveway", Vector2i(x, y))
+	var lanes := map()
+	t.eq(lanes.lanes.get(Vector2i(15, 15)), 6, "both are lanes")
+	t.eq(lanes.lanes.get(Vector2i(16, 15)), 6, "")
+	t.ok(not Vector2i(16, 15) in lanes.ways.get(Vector2i(15, 15), []), "but they don't join")
+	t.ok(not lanes.usable.has(Vector2i(18, 18)), "so the second isn't reached")
+	t.eq(lanes.why_at.get(Vector2i(18, 18)), LaneMap.NO_WAY_IN, "and says so")
+
+
+func test_no_opening_means_no_way_in(t):
+	sample(-1, [], true)
+	var lanes := map()
+	t.ok(lanes.usable.is_empty(), "nothing's reached")
+	t.ok(lanes.spaces.values().all(func(one: Dictionary) -> bool: return one.why == LaneMap.NO_WAY_IN), "no way in")
+
+
+func test_a_narrow_crossing(t):
+	fresh()
+	for y in range(-2, 0):
+		for x in [10, 11]:
+			put("driveway", Vector2i(x, y))
+	t.eq(map().openings[0].why, LaneMap.TOO_NARROW, "2 wide")
+	for y in range(-2, 0):
+		for x in [12, 13]:
+			put("driveway", Vector2i(x, y))
+	t.eq(map().openings[0].why, LaneMap.two_way_words(4), "4 wide")
+
+
+func test_arrows_keep_left(t):
+	sample()
+	var lanes := map()
+	var at_12 := lanes.arrows.filter(func(one: Dictionary) -> bool: return is_equal_approx(one.at.x, 12.5))
+	t.eq(at_12.filter(func(one: Dictionary) -> bool: return one.way == Vector2.LEFT).map(func(one: Dictionary) -> float: return one.at.y), [14.5], "going left, below the middle")
+	t.eq(at_12.filter(func(one: Dictionary) -> bool: return one.way == Vector2.RIGHT).map(func(one: Dictionary) -> float: return one.at.y), [11.5], "going right, above")
+	var down := lanes.arrows.filter(func(one: Dictionary) -> bool: return one.way == Vector2.DOWN)
+	var up := lanes.arrows.filter(func(one: Dictionary) -> bool: return one.way == Vector2.UP)
+	t.ok(not down.is_empty() and not up.is_empty(), "arrows on the way in")
+	t.ok(down.all(func(one: Dictionary) -> bool: return one.at.x > 23.0) and up.all(func(one: Dictionary) -> bool: return one.at.x < 23.0), "going in keeps to the bigger x")
+	var on_lane := lanes.centre.filter(func(dash: Rect2) -> bool: return dash.position.x < 20.0)
+	t.ok(not on_lane.is_empty() and on_lane.all(func(dash: Rect2) -> bool: return is_equal_approx(dash.get_center().y, 13.0)), "dashes down the middle")
+	var meet := Rect2(20, 10, 6, 6)
+	t.ok(lanes.centre.all(func(dash: Rect2) -> bool: return not meet.encloses(dash)), "no dashes where the lanes meet")
+	t.ok(lanes.arrows.all(func(one: Dictionary) -> bool: return not meet.has_point(one.at)), "nor arrows")
+
+
+func test_same_map_whatever_order_it_was_built(t):
+	sample()
+	var first := _map_text(map())
+	for seed in [1, 2, 3]:
+		sample(seed)
+		t.eq(_map_text(map()), first, "built in order %d" % seed)
+
+
+func _map_text(lanes: LaneMap) -> String:
+	return var_to_str([lanes.lanes, lanes.ways, lanes.usable, lanes.openings, lanes.spaces, lanes.why_at, lanes.centre, lanes.arrows])
+
+
+func test_the_map_is_kept_until_the_layout_changes(t):
+	sample()
+	var first := map()
+	t.ok(is_same(map(), first), "asked twice")
+	put("crate", Vector2i(50, 40))
+	t.ok(is_same(map(), first), "something else built")
+	var tile := -1
+	for id: int in land.state.builds:
+		if land.state.builds[id].what == "driveway" and land.state.builds[id].cell == Vector2i(22, 3):
+			tile = id
+	land.change({"do": "build", "id": tile, "build": null})
+	t.ok(not is_same(map(), first), "a tile taken up")
+	var ghost := {"what": "driveway", "cell": Vector2i(22, 3), "turn": 0}
+	var shown := LaneMap.preview(land.state, [ghost])
+	t.ok(is_same(LaneMap.preview(land.state, [ghost]), shown), "a preview asked twice")
+	t.ok(shown.lanes.has(Vector2i(22, 3)), "with the ghost in")
+
+
+func test_the_biggest_car_park_is_quick(t):
+	var drive: Array[Vector2i] = []
+	var spaces: Array[Dictionary] = []
+	# Driveway over all of it, and crossings 8 wide with 4 between. Lanes are left at y 0, 14, 28, 42 and 56, 6 deep, with
+	# two rows of spaces back to back between, and lanes down both sides.
+	for y in range(-2, 66):
+		for x in Plot.SIZE.x:
+			if y >= 0 or posmod(x, 12) < 8:
+				drive.append(Vector2i(x, y))
+	for top in range(6, 62, 14):
+		for x in range(6, Plot.SIZE.x - 6, 2):
+			spaces.append({"cell": Vector2i(x, top), "turn": 0})
+			spaces.append({"cell": Vector2i(x, top + 4), "turn": 2})
+	for x in range(6, Plot.SIZE.x - 6, 2):
+		spaces.append({"cell": Vector2i(x, 62), "turn": 0})
+	var began := Time.get_ticks_usec()
+	var lanes := LaneMap.make(drive, spaces)
+	var took := Time.get_ticks_usec() - began
+	print("  making the biggest car park's map took %d us (%d spaces usable)" % [took, lanes.usable_spaces()])
+	t.ok(lanes.usable_spaces() > 300, "over 300 spaces used: %d" % lanes.usable_spaces())
+	t.ok(took < 16000, "made in under 16 ms: %d us" % took)
+	fresh()
+	var id := 1000
+	for cell in drive:
+		land.state.builds[id] = {"what": "driveway", "cell": cell, "turn": 0, "left": 0}
+		id += 1
+	for one in spaces:
+		land.state.builds[id] = {"what": "car_space", "cell": one.cell, "turn": one.turn, "left": 0}
+		id += 1
+	LaneMap.of(land.state)
+	began = Time.get_ticks_usec()
+	LaneMap.of(land.state)
+	took = Time.get_ticks_usec() - began
+	print("  asking again took %d us" % took)
+	t.ok(took < 1000, "a kept map in under 1 ms: %d us" % took)
