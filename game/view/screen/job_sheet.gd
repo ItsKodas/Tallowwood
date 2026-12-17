@@ -12,6 +12,7 @@ const TITLE := "Your jobs (%d)"
 const MORE := "and %d more"
 const TAKE_DOWN := "Take down %s"
 const CLEAR_SOIL := "Clear the soil"
+const MOVE := "Move %s"
 const FRIENDS := "Clear %s's plans"
 const CLICK := "Click to drop this job"
 const WORDS := Brush.WORDS - 2
@@ -125,6 +126,8 @@ static func name_of(state: Dictionary, job: Dictionary) -> String:
 			return CLEAR_SOIL
 		Jobs.UNPLAN:
 			return FRIENDS % place.who
+		Jobs.MOVE:
+			return MOVE % Things.BUILDS[place.what].name
 	return Things.BUILDS[place.what].name
 
 

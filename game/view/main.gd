@@ -299,12 +299,14 @@ func _process(delta: float) -> void:
 		_builds.lifted = hands.moving
 		_builds.tucked_in = folks.tucked_in()
 		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling())
+		_builds.carried = _carried_spots()
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot, _sky.dark())
 		_strings.step(delta, _sky.lamps(), _sky.dark())
 		_highway.step(delta, _sky.lamps())
 		_houses.open_all = build_mode.is_on
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
 		folks.show_marker(build_mode.is_on)
+		_wishes.show_moves(worker.jobs.list.filter(func(job): return job.kind == Jobs.MOVE).map(func(job): return job.place.to))
 		_wishes.mark_jobs(_job_spots(), folks.marker_colour() if build_mode.is_on else Folks.colour_of(state.people[Session.me]))
 		_wishes.visible = _houses.shut < 1.0
 		screen.show_through(_houses.seen_through, _houses.gone)
@@ -355,6 +357,17 @@ func _thin_spots() -> Array:
 	return (out + plans).slice(0, Session.MOST_PLAYERS)
 
 
+# What's being carried, and where whoever's carrying it is drawn: {id: Vector2}.
+func _carried_spots() -> Dictionary:
+	var out := {}
+	var carrying: Dictionary = Session.state.get("carrying", {})
+	for name in carrying:
+		var spot: Variant = folks.spot_of(name)
+		if spot != null:
+			out[carrying[name]] = spot
+	return out
+
+
 # Where the plans on my jobs are, on the ground.
 func _job_spots() -> Array:
 	var out := []
@@ -363,6 +376,8 @@ func _job_spots() -> Array:
 			out.append(Edges.middle(job.place.at))
 		elif job.kind == Jobs.WANT:
 			out.append(Plot.middle_of(job.place))
+		elif job.kind == Jobs.MOVE:
+			out.append(Plot.middle_of(job.place.to))
 	return out
 
 
@@ -1387,7 +1402,10 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 				return
 			hands.press(event.pressed)
 		MOUSE_BUTTON_RIGHT:
-			if event.pressed and hands.mode == Hands.MOVING:
+			# In build mode a right click on something takes hold of it to move it, whatever tool's picked.
+			if event.pressed and build_mode.is_on and hands.mode != Hands.MOVING and hands.take_hold_at_pointer():
+				_stopped_at = Time.get_ticks_msec()
+			elif event.pressed and hands.mode == Hands.MOVING:
 				hands.grab()
 				_stopped_at = Time.get_ticks_msec()
 			elif event.pressed and hands.mode != "":

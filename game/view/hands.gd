@@ -42,6 +42,7 @@ const CAN := 0.06
 const CANT := 0.75
 const TOO_FAR_IN_BUILD := "Too far: leave build mode and walk closer"
 const SWITCH_TO_TAKE := "Switch to Build to take this down"
+const SWITCH_TO_MOVE := "Switch to Build to move this"
 const ADD_JOB := "Click to add it to your jobs"
 const MARK := Color("fff3c4")
 const MARK_OFF := Color("ff8a75")
@@ -763,6 +764,11 @@ func _adds_jobs() -> bool:
 	return in_build and is_build_side and worker != null
 
 
+# Whether what I'm moving out of reach goes on my jobs, for my character to carry.
+func _carries() -> bool:
+	return _adds_jobs()
+
+
 # In build mode with nothing picked: Place adds plans and half-built things to my jobs, Move takes hold of things from where
 # my character stands, and Roof opens the roof panel.
 func _step_build_tool() -> void:
@@ -807,9 +813,7 @@ func _step_move_tool() -> void:
 	var id := _movable_at_pointer()
 	if id == 0:
 		return
-	var why := _why_not_hold(id)
-	if why == CLOSER:
-		why = TOO_FAR_IN_BUILD
+	var why := _why_not_take_hold(id)
 	_put_mark_on(Session.state.builds[id], MARK if why == "" else MARK_OFF)
 	note = "Click to move it" if why == "" else why
 	if not _was_pressed:
@@ -1965,6 +1969,32 @@ func _movable_at_pointer() -> int:
 	return id
 
 
+# In Build, my character carries what's out of reach, so only what's in the way of moving it counts.
+func _why_not_take_hold(id: int) -> String:
+	var why := _why_not_hold(id)
+	if why == CLOSER:
+		why = "" if _adds_jobs() else TOO_FAR_IN_BUILD
+	if why == "" and Homestead.carried_by(Session.state, id) not in ["", Session.me]:
+		why = Homestead.CARRIED
+	return why
+
+
+# A right click in build mode: takes hold of what's under the pointer to move it. Whether there was something.
+func take_hold_at_pointer() -> bool:
+	var id := _movable_at_pointer()
+	if id == 0:
+		return false
+	if not is_build_side:
+		_say(SWITCH_TO_MOVE)
+		return true
+	var why := _why_not_take_hold(id)
+	if why != "":
+		_say(why)
+		return true
+	start_moving(id)
+	return true
+
+
 func _why_not_hold(id: int) -> String:
 	if Plot.far_from(_folks.spot, Plot.area(Session.state.builds[id])) > Homestead.BUILD_REACH:
 		return CLOSER
@@ -2010,7 +2040,12 @@ func _step_moving() -> void:
 		has_dropped = not Homestead.same_place(_to, build) and _pointer.distance_to(_took_hold_at) > DRAGS_FROM
 	if not _was_pressed and not has_dropped:
 		return
-	if _why == "":
+	if _why == "" and _carries() and [build, _to].any(func(one): return Plot.far_from(_folks.spot, Plot.area(one)) > Homestead.BUILD_REACH):
+		# Out of reach: my character carries it there.
+		var to := Jobs.place_of(_to.merged({"what": build.what}, true))
+		worker.add(Jobs.MOVE, Jobs.place_of(build).merged({"to": to}), _folks.spot)
+		stop()
+	elif _why == "":
 		Session.ask("move", {"id": moving}.merged(_to))
 		stop()
 	else:
@@ -2034,10 +2069,11 @@ func car_park_preview() -> Dictionary:
 
 
 func why_not_put() -> String:
-	# From where it is now as well, or it could be carried off anywhere.
-	for rect in [Plot.area(Session.state.builds[moving]), Plot.area(_to)]:
-		if Plot.far_from(_folks.spot, rect) > Homestead.BUILD_REACH:
-			return TOO_FAR_IN_BUILD if in_build else Homestead.TOO_FAR
+	# From where it is now as well, or it could be carried off anywhere. In Build, my character carries it instead.
+	if not _carries():
+		for rect in [Plot.area(Session.state.builds[moving]), Plot.area(_to)]:
+			if Plot.far_from(_folks.spot, rect) > Homestead.BUILD_REACH:
+				return TOO_FAR_IN_BUILD if in_build else Homestead.TOO_FAR
 	var why := Homestead.why_not_move(Session.state, moving, _to, _folks.spots())
 	if why == Homestead.SOMEONE_THERE and Homestead.why_not_move(Session.state, moving, _to, [_folks.spot]) == why:
 		return IM_THERE

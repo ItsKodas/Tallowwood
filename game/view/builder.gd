@@ -54,6 +54,8 @@ var _unwants: Array = []
 var _until_unwant := 0.0
 # Taken over: nothing happens until I'm back in build mode.
 var _is_held := false
+# Asked to put back what I was carrying, once, till it's down.
+var _putting_back := false
 # Plans I've asked for in Build and am waiting to see arrive, one for each drag or click:
 # {pending: {match: job}, ready: [job], from, left: seconds}. A job here is {kind, place}.
 var _batches: Array[Dictionary] = []
@@ -68,6 +70,25 @@ func _init(session: Object, body: Object, blocked: Callable) -> void:
 
 
 func step(seconds: float, in_build: bool) -> void:
+	_step_jobs(seconds, in_build)
+	_keep_or_put_back()
+
+
+# Whatever I'm carrying goes back where it was unless I'm on the job of carrying it.
+func _keep_or_put_back() -> void:
+	var carried: int = _session.state.get("carrying", {}).get(_session.me, 0)
+	if carried == 0:
+		_putting_back = false
+		return
+	var job := _job(_serial)
+	if not job.is_empty() and job.kind == Jobs.MOVE and Jobs.id_of(_session.state, job) == carried and not _is_held:
+		return
+	if not _putting_back:
+		_putting_back = true
+		_session.ask("carry", {"id": 0}, "carry")
+
+
+func _step_jobs(seconds: float, in_build: bool) -> void:
 	_step_batches(seconds)
 	var state: Dictionary = _session.state
 	var me: String = _session.me
@@ -191,6 +212,13 @@ func heard(change: Dictionary, in_build: bool) -> void:
 		"wanted":
 			if change.want != null and change.want.get("by", "") == _session.me:
 				_arrived({"kind": Jobs.WANT, "place": Jobs.place_of(change.want)})
+		# Picked up: now it's carried to where it's going.
+		"carrying":
+			var job := _job(_serial)
+			if change.name == _session.me and change.id != 0 and not job.is_empty() and job.kind == Jobs.MOVE:
+				_awaiting = 0.0
+				_closer.erase(_serial)
+				_find_way(state, job, _goals(state, job))
 	_settle()
 	jobs.prune(state)
 	match change.get("do", ""):
@@ -305,6 +333,14 @@ func _walk(state: Dictionary, job: Dictionary, seconds: float) -> void:
 func _work(state: Dictionary, job: Dictionary, seconds: float) -> void:
 	_doing = Jobs.BUILDING
 	_awaiting -= seconds
+	# Picking up and setting down take no hammer.
+	if job.kind == Jobs.MOVE:
+		_doing = Jobs.CARRYING
+		_body.work = ""
+		if _awaiting <= 0.0 and not Jobs.is_done(state, job):
+			_ask(state, job)
+			_awaiting = ANSWER_SECONDS
+		return
 	if _swing <= 0.0:
 		if _awaiting > 0.0 or Jobs.is_done(state, job):
 			_body.work = ""
@@ -344,6 +380,14 @@ func _ask(state: Dictionary, job: Dictionary) -> void:
 			_session.ask("hammer", {"id": Jobs.id_of(state, job)}, tag)
 		Jobs.TAKE_DOWN:
 			_session.ask("take_down", {"id": Jobs.id_of(state, job)}, tag)
+		Jobs.MOVE:
+			var id := Jobs.id_of(state, job)
+			if Homestead.carried_by(state, id) == _session.me:
+				var to: Dictionary = place.to.duplicate()
+				to.erase("what")
+				_session.ask("move", to.merged({"id": id}), tag)
+			else:
+				_session.ask("carry", {"id": id}, tag)
 		Jobs.CLEAR_SOIL:
 			_session.ask("clear_soil", {"cell": place.cell, "what": place.what}, tag)
 		Jobs.UNPLAN:

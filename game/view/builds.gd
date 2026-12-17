@@ -52,6 +52,9 @@ const REST_AREA := {"color": Color("2b4f8f"), "edge": Color("f4ecd8"), "rows": [
 # How far down whatever's on a window's ledge goes, while that window's dropped low. See Houses.ledge_drop().
 var lowered := func(_edge: Vector2i) -> float: return 0.0
 var lifted := 0
+# What's being carried, and where whoever's carrying it stands: {id: Vector2}. It rides along above them.
+var carried := {}
+const CARRIED_UP := 0.7
 # The beds someone's asleep in, and how long the covers take to come up.
 var tucked_in := []
 # Barbecues someone's cooking on.
@@ -230,6 +233,18 @@ static func tree_gone_at(foot: Vector3, to_camera: Vector3, low: float, high: fl
 	return out_of
 
 
+# Carried, it goes along above whoever's carrying it, and back home after.
+func _ride(one: Dictionary, by: Variant) -> void:
+	if by != null:
+		if not one.has("home"):
+			one.home = one.node.position
+		var middle := Plot.middle_of(one.build)
+		one.node.position = one.home + Vector3(by.x - middle.x, CARRIED_UP, by.y - middle.y)
+	elif one.has("home"):
+		one.node.position = one.home
+		one.erase("home")
+
+
 # Lights each radio's dial while it plays. See _light_dial.
 func light_dials() -> void:
 	for one: Dictionary in _drawn.values():
@@ -292,6 +307,7 @@ func tap(id: int) -> void:
 func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) -> void:
 	var is_fire_time := hour >= FIRE_FROM or hour < FIRE_TO
 	for id in _drawn:
+		_ride(_drawn[id], carried.get(id))
 		_drawn[id].node.visible = id != lifted
 		var build: Dictionary = _drawn[id].build
 		if build.has("ledge"):

@@ -10,6 +10,8 @@ var _drawn := {}
 var _job_marks := {}
 var _job_paint := StandardMaterial3D.new()
 var _job_mesh: Mesh
+# Ghosts where what I'm moving is going, while my character carries it there: {var_to_str(place): node}.
+var _move_ghosts := {}
 
 
 func _init() -> void:
@@ -62,6 +64,30 @@ func mark_jobs(places: Array, colour: Color) -> void:
 			mark.position = Vector3(at.x, 0.12, at.y)
 			add_child(mark)
 			_job_marks[at] = mark
+
+
+# A pale ghost of each thing on my jobs to move, where it's going. places are as Jobs keeps a MOVE's to.
+func show_moves(places: Array) -> void:
+	var keys := places.map(func(place): return var_to_str(place))
+	for key in _move_ghosts.keys():
+		if not key in keys:
+			_move_ghosts[key].node.queue_free()
+			_move_ghosts.erase(key)
+	for place in places:
+		var key := var_to_str(place)
+		if _move_ghosts.has(key):
+			continue
+		var node := MeshInstance3D.new()
+		node.mesh = BuildLook.mesh(place.what)
+		node.material_override = Houses.plan_paint()
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.transform = BuildLook.standing_at(place).translated(Vector3.UP * 0.03)
+		add_child(node)
+		_move_ghosts[key] = {"node": node, "place": place}
+
+
+func move_ghosts() -> Array:
+	return _move_ghosts.values().map(func(one): return one.place)
 
 
 func job_marks() -> Array:

@@ -31,6 +31,10 @@ version, and the title screen says which one you've got.
 - In build mode, R turns what you're placing or moving (hold it and move the mouse to spin it to any angle), and Shift
   lets it go anywhere off the grid, as before. The keys show just above the tray while you place.
 - In build mode a drag of driveway is all planned, and on the Build side your character lays it.
+- In build mode a right click on anything takes hold of it to move it, whatever tool's picked (the Move tool still works
+  too). Put down within reach, it moves at once. Further away, on the Build side, your character walks over, picks it
+  up, carries it there and sets it down: a pale ghost shows where it's going, and "Move Crate" is on your jobs. Taking
+  over, or the job stopping, puts it back where it was. Friends can't move or take down what you're carrying.
 - Car parks: paint driveway like a path (Shift drags a line, Ctrl and Shift a rectangle) and put car spaces on it. The
   game paints the lines and arrows.
 - A space cars couldn't use stays grey and dashed. Point at it, or open Parking on the phone, to see why.

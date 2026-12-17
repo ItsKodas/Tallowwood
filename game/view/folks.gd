@@ -341,6 +341,15 @@ func point_at(person: Person) -> void:
 		_ring_since = 0.0
 
 
+# Where someone stands, as drawn here, or null if they aren't.
+func spot_of(name: String) -> Variant:
+	if name == Session.me:
+		return spot
+	if not _people.has(name):
+		return null
+	return Vector2(_people[name].position.x, _people[name].position.z)
+
+
 # Where everyone stands, as drawn here.
 func spots() -> Array:
 	return _people.values().map(func(person): return Vector2(person.position.x, person.position.z))

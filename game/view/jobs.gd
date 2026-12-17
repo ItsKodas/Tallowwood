@@ -20,6 +20,9 @@ const TAKE_PIECE := "take_piece"
 const CLEAR_SOIL := "clear_soil"
 # Clear a friend's plans, which takes being close by. place: {rect, who}, rect in half tiles as Edges names them.
 const UNPLAN := "unplan"
+# Carry a build somewhere out of reach: picked up, walked over and set down. place: the build's place, as place_of gives it,
+# with to, where it's going, the same way.
+const MOVE := "move"
 
 # How far inside the host's reach my character stands, so a step to one side never puts it out of reach.
 const STAND_IN := 0.5
@@ -29,6 +32,7 @@ const CANT_GET_THERE := "Can't get there"
 const FAR_STORAGE := "%s in storage too far away: carry some"
 const WALKING := "walking"
 const BUILDING := "building"
+const CARRYING := "carrying"
 const STOPPED := "Stopped while you were away"
 const COUNTDOWN := "Stopping in %d s: move the mouse"
 # Bigger batches than this go along the rows, back and forth, rather than nearest first, which would take too long.
@@ -208,6 +212,9 @@ static func is_done(state: Dictionary, job: Dictionary) -> bool:
 			return not state.soil.has(place.cell) or state.soil[place.cell].get("what", "") != place.what
 		UNPLAN:
 			return _friends_plans_in(state, place).is_empty() and _friends_wants_in(state, place).is_empty()
+		# There, or gone: nothing to move.
+		MOVE:
+			return _build_at(state, place.to) != 0 or _build_at(state, place) == 0
 	return true
 
 
@@ -216,9 +223,15 @@ static func id_of(state: Dictionary, job: Dictionary) -> int:
 	match job.kind:
 		WANT:
 			return _wanted_at(state, job.place)
-		FINISH, TAKE_DOWN:
+		FINISH, TAKE_DOWN, MOVE:
 			return _build_at(state, job.place)
 	return 0
+
+
+# Where a MOVE job's going next: where it's set down once it's carried, and where it is before.
+static func target_of(state: Dictionary, job: Dictionary) -> Dictionary:
+	var id := _build_at(state, job.place)
+	return job.place.to if id != 0 and Homestead.carried_by(state, id) != "" else job.place
 
 
 # What it costs to do: only building something new costs anything.
@@ -342,6 +355,8 @@ static func middle(_state: Dictionary, job: Dictionary) -> Vector2:
 			return Vector2(place.cell) + Vector2.ONE * 0.5
 		UNPLAN:
 			return (Vector2(place.rect.position) + Vector2(place.rect.size) * 0.5) / 2.0
+		MOVE:
+			return Plot.middle_of(target_of(_state, job))
 	return Plot.middle_of(place)
 
 
@@ -350,11 +365,13 @@ static func middle(_state: Dictionary, job: Dictionary) -> Vector2:
 # up. Never somewhere a wall going up would shut it in. Goals are always the middles of tiles, and a wall's strip never
 # reaches a tile's middle, so nobody stands where a wall is going up.
 static func goals(state: Dictionary, job: Dictionary, blocked: Obstacles) -> Dictionary:
+	if job.kind == MOVE:
+		job = {"kind": MOVE, "place": target_of(state, job)}
 	var place: Dictionary = job.place
-	var reach := (Homestead.BUILD_REACH if job.kind in _TAKE_DOWNS or job.kind == UNPLAN else Homestead.REACH) - STAND_IN
+	var reach := (Homestead.BUILD_REACH if job.kind in _TAKE_DOWNS or job.kind in [UNPLAN, MOVE] else Homestead.REACH) - STAND_IN
 	var at: Vector2i = Carpentry.first_for(state, place.at) if job.kind == PIECE and state.plans.has(place.at) else place.get("at", Vector2i.ZERO)
 	var own := {}
-	if job.kind in [WANT, FINISH, TAKE_DOWN]:
+	if job.kind in [WANT, FINISH, TAKE_DOWN, MOVE]:
 		for cell in Plot.cells_of(place):
 			own[cell] = true
 	elif job.kind == PIECE and Edges.is_cell(at):
