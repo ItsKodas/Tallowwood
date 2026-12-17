@@ -683,8 +683,67 @@ func test_crosses_are_kept_while_only_work_changes(t):
 	tell()
 	await frames(2)
 	var drawn: Array = main._crosses.get_children()
+	t.eq(drawn.size(), 1, "")
 	land.change({"do": "build", "id": crate, "build": land.state.builds[crate].merged({"left": 3}, true)})
 	tell()
 	await frames(2)
 	t.eq(main._crosses.get_children(), drawn, "the same cross")
+	finish()
+
+
+# Somewhere on the tray, where the pointer is when something's picked from it.
+func point_at_tray() -> void:
+	var rect := main.get_viewport().get_visible_rect()
+	main._pointer = Vector2(rect.size.x / 2.0, rect.size.y - 20.0)
+	assert(main.tray.covers(main._pointer))
+
+
+func test_clicking_the_tray_clears_the_box(t):
+	await begin()
+	var here := near(3, 3)
+	await box_over(here, here + Vector2i(1, 1))
+	point_at_tray()
+	await frames(1)
+	main.build_mode.pick("timber_floor", true)
+	await frames(2)
+	t.eq(main.hands.selection(), Rect2i(), "")
+	finish()
+
+
+func test_a_drag_across_the_tray_still_adds_jobs(t):
+	await begin()
+	var here := far_seen([Vector2i(1, 0)])
+	plan_floor(here)
+	plan_floor(here + Vector2i(1, 0))
+	tell()
+	point_at_cell(here)
+	_mouse(true)
+	await frames(1)
+	point_at_cell(here + Vector2i(1, 0))
+	await frames(2)
+	point_at_tray()
+	await frames(2)
+	_mouse(false)
+	await frames(2)
+	t.eq(kinds(), [Jobs.PIECE, Jobs.PIECE], "")
+	finish()
+
+
+func test_del_past_the_most_marks_says_so(t):
+	await begin()
+	main.build_mode.set_side(false)
+	var here := near(3, 3)
+	jos_build("crate", here)
+	var many := []
+	for i in Carpentry.MOST_MARKED:
+		many.append(9000 + i)
+	land.change({"do": "marks", "by": SAM, "keys": many, "on": true})
+	tell()
+	var heard := []
+	main.hands.said.connect(func(text): heard.append(text))
+	await box_over(here, here + Vector2i(1, 0))
+	t.ok(main.hands.selection() != Rect2i(), "a box")
+	press(KEY_DELETE)
+	await frames(1)
+	t.ok(Carpentry.TOO_MANY_MARKS in heard, "")
 	finish()

@@ -726,6 +726,10 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		one.visible = false
 	note = ""
 	cursor = Cursors.ARROW
+	# Picking from the tray or a tool, or leaving build mode, lets go of a box. The pointer's on the tray when it's picked
+	# from, so this comes first.
+	if mode != "" or not in_build:
+		clear_selection()
 	if not is_free or _folks.is_asleep():
 		_is_pressed = false
 		_was_pressed = false
@@ -735,11 +739,9 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		_lay_from = null
 		drafting.stop()
 		_stop_working()
-		_box_from = null
+		# A box dragged onto the tray ends there, as if let go.
+		_let_go_of_box()
 		return
-	# Picking from the tray or a tool, or leaving build mode, lets go of a box.
-	if mode != "" or not in_build:
-		clear_selection()
 	match mode:
 		PLACING:
 			_stop_working()
@@ -837,10 +839,8 @@ func _step_box() -> bool:
 		_box_from = cell
 	if _box_from != null and (cell != _box_from or _box != Rect2i()) and (_is_pressed or _was_pressed):
 		_box = Rect2i(cell.min(_box_from), (cell - _box_from).abs() + Vector2i.ONE)
-	if _box_from != null and not _is_pressed:
-		_box_from = null
-		if _box != Rect2i() and _adds_jobs():
-			worker.jobs.add_batch(Session.state, Selection.to_build(Session.state, _box), _folks.spot)
+	if not _is_pressed:
+		_let_go_of_box()
 	if _box == Rect2i():
 		return false
 	var middle := Plot.middle(_box)
@@ -856,6 +856,15 @@ func _step_box() -> bool:
 	return true
 
 
+# In Build, letting go of a box puts its plans on my jobs.
+func _let_go_of_box() -> void:
+	if _box_from == null:
+		return
+	_box_from = null
+	if _box != Rect2i() and _adds_jobs():
+		worker.jobs.add_batch(Session.state, Selection.to_build(Session.state, _box), _folks.spot)
+
+
 # Del with a box picked out: in Plan my plans go and the rest is marked to come down; in Build my plans go, friends' are
 # cleared by walking over, and my own and marked things come down.
 func delete_selection() -> void:
@@ -866,7 +875,10 @@ func delete_selection() -> void:
 	if out.unplan:
 		Session.ask("unplan", {"from": _box.position * 2, "to": _box.end * 2, "mine_only": true, "my_wants": true})
 	var mine: int = state.get("marks", {}).values().filter(func(one): return one.by == Session.me).size()
-	for some in Selection.chunks(Selection.trimmed(out.marks, Carpentry.MOST_MARKED - mine)):
+	var room := Selection.trimmed(out.marks, Carpentry.MOST_MARKED - mine)
+	if room.ids.size() + room.ats.size() < out.marks.ids.size() + out.marks.ats.size():
+		_say(Carpentry.TOO_MANY_MARKS)
+	for some in Selection.chunks(room):
 		Session.ask("mark", some)
 	for some in Selection.chunks(out.unmarks):
 		Session.ask("unmark", some)
@@ -881,6 +893,7 @@ func delete_selection() -> void:
 	if not out.jobs.is_empty():
 		worker.jobs.add_batch(state, out.jobs, _folks.spot)
 	clear_selection()
+	_box_count = [Rect2i(), ""]
 
 
 func _step_adding() -> void:
@@ -2511,7 +2524,7 @@ func _toggle_mark(key: Variant) -> void:
 		var thing: Dictionary = state.builds.get(key, state.wanted.get(key, {})) if key is int else {}
 		var far: float = Pieces.far_from(_folks.spot, key) if key is Vector2i else Plot.far_from(_folks.spot, Plot.area(thing))
 		if far > Homestead.BUILD_REACH:
-			note = "%s's mark: %s" % [state.marks[key].by, CLOSER]
+			note = "%s's mark. %s" % [state.marks[key].by, TOO_FAR_IN_BUILD]
 			return
 	if _was_pressed:
 		Session.ask("unmark" if is_marked else "mark", {"ids": [key] if key is int else [], "ats": [key] if key is Vector2i else []})
