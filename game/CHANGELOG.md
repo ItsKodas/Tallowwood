@@ -74,6 +74,8 @@ version, and the title screen says which one you've got.
   it, or maximised.
 - The camera turns in eighths: E and Q go from a corner view to looking straight at a side, then on to the next
   corner. Straight on, only the wall facing you drops.
+- Each morning, and the first day of a new game, waits behind the morning card until someone presses Start day. Anyone
+  can press it, and it starts for everyone. Until then the clock stays at dawn and nobody drives by.
 - The music note in the top right is only on the menus now. In a game, Esc has the music, sounds and radio volumes, and
   the map's key sits in the corner.
 - A proper long scythe: a shaft as tall as you with two handles and a long curved blade, swung low and flat from the

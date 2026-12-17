@@ -69,6 +69,10 @@ const NO_SEATS := "There's no room left to sit."
 const GONE := "It's not there any more."
 const CARRIED := "Someone's carrying that."
 const NONSENSE := "That didn't work."
+const NOT_STARTED := "The day hasn't started yet."
+const NOT_NAMED := "The place needs a name first."
+# What can still be done while the day waits at dawn: start it, get up, put down what you hold, and talk.
+const BEFORE_THE_DAY := ["start_day", "get_up", "heading", "said", "chat_over"]
 const FULL := "It's full."
 const WONT_TAKE := "That doesn't go in here."
 const NOTHING_TO_STORE := "Nothing to put in."
@@ -125,7 +129,8 @@ var _luck := RandomNumberGenerator.new()
 var _in_the_way: Obstacles = null
 
 
-static func start(number: int) -> Homestead:
+# waits: the first day waits at dawn for someone to press Start day, as every morning does.
+static func start(number: int, waits := false) -> Homestead:
 	# The starter tank always has room where it goes on new land, with a tile all round it, so it's never shut in by the trees
 	# and nothing's shut in behind it.
 	var wild := Plot.grow(number)
@@ -134,7 +139,7 @@ static func start(number: int) -> Homestead:
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "marks": {}, "is_closed": false, "place_name": "",
-		"plot_size": Plot.SIZE,
+		"plot_size": Plot.SIZE, "awaits_start": waits,
 	}, _blank_day())
 
 
@@ -377,6 +382,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("heading", {})[change.name] = change.to
 		"rest_open":
 			to.rest_open = change.is
+		"day_started":
+			to.awaits_start = false
 		"staff":
 			if change.staff.is_empty():
 				to.get_or_add("staff", {}).erase(change.name)
@@ -437,6 +444,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.day = change.report.day + 1
 			to.hour = Day.STARTS
 			to.report = change.report
+			# Nothing goes on until someone presses Start day.
+			to.awaits_start = true
 			# What the host set yesterday's weather to is over.
 			to.erase("forced_weather")
 
@@ -564,6 +573,9 @@ func request(name: String, action: String, args: Dictionary) -> String:
 		return NONSENSE
 	if state.people[name].asleep and action != "get_up" or Rescue.is_out(state.people[name]):
 		return NONSENSE
+	# Nothing gets a head start behind the morning card.
+	if state.get("awaits_start", false) and not action in BEFORE_THE_DAY and not (action == "carry" and args.get("id") == 0):
+		return NOT_STARTED
 	match action:
 		"swing":
 			return _swing(name, args.slot, args.cells) if _are(args, {"slot": TYPE_INT, "cells": TYPE_ARRAY}) else NONSENSE
@@ -726,6 +738,16 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return _lie_down(name, args.bed) if _are(args, {"bed": TYPE_INT}) else NONSENSE
 		"get_up":
 			set_person(name, {"asleep": false, "bed": 0, "seat": {}})
+			return ""
+		# Anyone can start the day, for everyone.
+		"start_day":
+			# Two pressing at once is fine: the first starts it.
+			if not state.get("awaits_start", false):
+				return ""
+			# The host names the place on arriving, so a friend can't start it under that.
+			if state.place_name == "":
+				return NOT_NAMED
+			change({"do": "day_started", "by": name})
 			return ""
 		"knocked":
 			return rescue.knock_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
@@ -1917,7 +1939,8 @@ func sell(item: String, many: int, id: int, at: Vector2) -> int:
 
 func tick(seconds: float) -> void:
 	_time += seconds
-	if people_here().is_empty():
+	# The day hasn't started yet: the clock, traffic and everything else wait at dawn.
+	if people_here().is_empty() or state.get("awaits_start", false):
 		return
 	state.hour += seconds / Day.SECONDS_AN_HOUR * (FAST_FORWARD if is_fast_forward(state) else HURRY if is_hurrying(state) else 1.0)
 	_until_clock -= seconds

@@ -154,7 +154,7 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 	_port = port
 	_party = _new_party() if is_open else ""
 	if save.is_empty():
-		world = Homestead.start(randi())
+		world = Homestead.start(randi(), true)
 		_save_path = folder + SAVE_START + "%d" % (Time.get_unix_time_from_system() * 1000.0) + SAVE_END
 	else:
 		OldLand.grow(save.state, save.places)

@@ -72,8 +72,10 @@ func _init(session: Object, body: Object, blocked: Callable) -> void:
 	_blocked = blocked
 
 
-func step(seconds: float, in_build: bool) -> void:
-	_step_jobs(seconds, in_build)
+# While the day waits at dawn, there's no work, but whatever I'm carrying still goes back.
+func step(seconds: float, in_build: bool, is_waiting := false) -> void:
+	if not is_waiting:
+		_step_jobs(seconds, in_build)
 	_keep_or_put_back()
 
 
@@ -142,6 +144,9 @@ func hear(tag: String, why: String) -> void:
 	if serial == _serial:
 		_awaiting = 0.0
 	var state: Dictionary = _session.state
+	# The morning came while it was on its way. It's tried again once the day starts.
+	if why == Homestead.NOT_STARTED:
+		return
 	if why == "":
 		# Clearing plans only reaches so far from one spot: if some are left, my character walks on to them.
 		if serial == _serial and job.kind == Jobs.UNPLAN and not Jobs.is_done(state, job):
