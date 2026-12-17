@@ -10,8 +10,9 @@ const SHRINK := 3
 const SPARE := 1
 const CAMERA_AWAY := 45.0
 const FAR := 110.0
-# How many units of the map fit from top to bottom, closest first.
-const ZOOMS := [9.0, 11.5, 15.0, 20.0, 27.0]
+# How many units of the map fit from top to bottom, closest first. A game starts at START.
+const ZOOMS := [7.0, 9.0, 11.5, 15.0, 20.0, 27.0]
+const START := 15.0
 
 var world := SubViewport.new()
 # Nothing is drawn while something else covers all of it.
@@ -38,7 +39,7 @@ var _rain := _over_all(preload("res://view/rainfall.gdshader"), Material.RENDER_
 var _flash := ColorRect.new()
 var _finish := ColorRect.new()
 var _each_unit := 20.0
-var _zoom := 2
+var _zoom := ZOOMS.find(START)
 var _left_over := Vector2.ZERO
 
 
@@ -184,6 +185,11 @@ func camera_facing() -> Basis:
 func zoom(closer: int) -> void:
 	_zoom = clampi(_zoom - closer, 0, ZOOMS.size() - 1)
 	_fit()
+
+
+# How many units fit from top to bottom now.
+func view_height() -> float:
+	return ZOOMS[_zoom]
 
 
 # How big something a unit high is in the window.

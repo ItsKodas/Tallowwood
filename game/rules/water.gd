@@ -7,9 +7,13 @@ extends RefCounted
 # How many tiles a can and a full tank each water.
 const CAN_HOLDS := 10
 const TANK_HOLDS := 100
-# How many tiles of water a tank gets for each hour of light rain and of heavy rain.
-const LIGHT_FILLS := 6
-const HEAVY_FILLS := 12
+# Tiles of water a tank gets for each hour of light rain: a little off its own lid, and more for each tile of roof it
+# catches the rain off. Heavy rain gives twice as much.
+const LID_FILLS := 1.0
+const ROOF_FILLS := 0.5
+const HEAVY_TIMES := 2.0
+# Rain off a roof runs into a tank this close to it, as if a pipe ran down from the gutter.
+const CATCHES_WITHIN := 2.0
 # How far from a sprinkler to the nearest part of a tank that it can still draw from.
 const HOSE := 8.0
 # How far off a row of tiles can be watered with Shift and drag, in tiles. Past that, walk to the beds.
@@ -26,7 +30,8 @@ const SPRINKLES: Array[Vector2i] = [
 ]
 
 const NO_TANK := "No tank within 8 tiles."
-const TANK_DRY := "Its tank is dry. Rain or a watering can fills it."
+const TANK_DRY := "Its tank is dry. Rain off a roof beside it, or a can, fills it."
+const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 
 # The hours of rain that fell between since and until: {light, heavy}. A storm day's rain is all heavy. forced is the
@@ -53,14 +58,76 @@ static func rain_hours(number: int, day: int, until: float, since := Weather.DAY
 
 
 static func has_rained(number: int, day: int, until: float, forced: Variant = null) -> bool:
-	var hours := rain_hours(number, day, until, Weather.DAY_START, forced)
+	return has_rained_since(number, day, until, Weather.DAY_START, forced)
+
+
+static func has_rained_since(number: int, day: int, until: float, since: float, forced: Variant = null) -> bool:
+	var hours := rain_hours(number, day, until, since, forced)
 	return hours.light + hours.heavy > 0.0
 
 
-# How many tiles of water the rain has put in a tank.
-static func tank_gain(number: int, day: int, until: float, since := Weather.DAY_START, forced: Variant = null) -> int:
+# How many tiles of water the rain has put in a tank that catches it off this many tiles of roof.
+static func tank_gain(number: int, day: int, until: float, since := Weather.DAY_START, forced: Variant = null, roof := 0.0) -> int:
 	var hours := rain_hours(number, day, until, since, forced)
-	return roundi(hours.light * LIGHT_FILLS + hours.heavy * HEAVY_FILLS)
+	return roundi((hours.light + hours.heavy * HEAVY_TIMES) * fills_an_hour(roof))
+
+
+# Tiles of water an hour of light rain gives a tank catching it off this many tiles of roof.
+static func fills_an_hour(roof: float) -> float:
+	return LID_FILLS + ROOF_FILLS * roof
+
+
+# Each roof: the tiles under it that join up, side by side.
+static func roofs_of(state: Dictionary) -> Array:
+	var roofs: Dictionary = state.get("roofs", {})
+	var seen := {}
+	var out: Array = []
+	for start: Vector2i in roofs:
+		if seen.has(start):
+			continue
+		var one: Array[Vector2i] = []
+		var next: Array[Vector2i] = [start]
+		seen[start] = true
+		while not next.is_empty():
+			var cell: Vector2i = next.pop_back()
+			one.append(cell)
+			for step in SIDES:
+				if roofs.has(cell + step) and not seen.has(cell + step):
+					seen[cell + step] = true
+					next.append(cell + step)
+		out.append(one)
+	return out
+
+
+# Whether rain off this roof runs into a tank here: a tile of it within CATCHES_WITHIN tiles, edge to edge.
+static func catches_off(tank: Dictionary, roof: Array) -> bool:
+	var area := Plot.area(tank)
+	var near := area.grow(ceili(CATCHES_WITHIN) + 1)
+	for cell: Vector2i in roof:
+		if near.has_point(cell) and Plot.apart(Rect2i(cell, Vector2i.ONE), area) <= CATCHES_WITHIN:
+			return true
+	return false
+
+
+# The tanks the rain fills, as {id: tiles of roof it catches the rain off}. Tanks sharing a roof split it evenly. extra is a
+# tank that isn't built yet, being placed, as id -1. Those in leave_out don't share in it, like a tank finished after the rain.
+static func catches(state: Dictionary, extra := {}, leave_out := []) -> Dictionary:
+	var tanks := {}
+	for id: int in state.builds:
+		var build: Dictionary = state.builds[id]
+		if build.what == "tank" and build.get("left", 0) <= 0 and not id in leave_out and not is_covered(state, Plot.cells_of(build)):
+			tanks[id] = build
+	if not extra.is_empty() and not is_covered(state, Plot.cells_of(extra)):
+		tanks[-1] = extra
+	var out := {}
+	for id in tanks:
+		out[id] = 0.0
+	for roof: Array in roofs_of(state):
+		var sharing := tanks.keys().filter(func(id: int) -> bool: return catches_off(tanks[id], roof))
+		for id: int in sharing:
+			out[id] += float(roof.size()) / sharing.size()
+	return out
+
 
 
 # Whether any of these cells is under a roof, so the rain doesn't reach it.

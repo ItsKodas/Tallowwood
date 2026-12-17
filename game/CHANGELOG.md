@@ -5,6 +5,10 @@ version, and the title screen says which one you've got.
 
 ## 0.4.2 (not out yet)
 
+- Rainwater tanks fill from the roofs beside them. Any roof within 2 tiles of a tank runs into it, and a bigger roof
+  gives more: a small shed's about 9 tiles of water an hour of light rain, and heavy rain gives twice that. Tanks
+  beside the same roof share it, so more tanks hold more but don't catch more. A tank on its own only gets what falls
+  on its lid, 1 an hour. Point at a tank, or place one, to see what it gets.
 - Keep holding F after putting things in storage and the ring moves on to the next storage within 8 tiles that takes
   some of what you're carrying, then the next, until nothing nearby matches. It skips storage with nothing that matches,
   and doesn't reach through walls. Let go to stop.
@@ -19,6 +23,12 @@ version, and the title screen says which one you've got.
   middle of it by the road. Older saves grow too: what you've built stays in the middle, with fresh bush all round it.
   A save opened here can't go back to 0.4.1. The phone's Parking map shows the stretch of road where you are, and the
   mouse wheel slides it along.
+- One more zoom step, closer than the old closest, for a good look at your people and what they're doing. A game still
+  starts at the same zoom as before.
+- Travellers cook at a barbecue's long side, by the hotplate, and never at an end, whichever way it's turned or
+  however it's placed. If the front is blocked they use the back, and if both are blocked they go and sit down
+  instead. They take their time with it too: they turn the food a few times, now and then flip something, and in
+  between stand watching it or look around.
 
 ## 0.4.1 (17 December 2026)
 

@@ -11,8 +11,6 @@ const STRAIGHTENS := 1.2
 # Further than this off and it's quicker to jump.
 const JUMP := 6.0
 const IN_HAND := Vector3(0.0, 0.62, 0.36)
-# How long each turn of the tongs takes.
-const TONGS_PACE := 0.8
 
 # Higher than any vehicle the host sends. It's a red ute with a swag in the back.
 const GUEST := 1000002
@@ -79,7 +77,10 @@ func _hear_grills(grills: PackedFloat32Array) -> void:
 		var is_cooking := cooks.has(id)
 		if is_cooking != one.get("cooks", false):
 			one.cooks = is_cooking
-			one.person.work("tongs" if is_cooking else "", TONGS_PACE)
+			if is_cooking:
+				one.person.cook(id)
+			else:
+				one.person.work("")
 
 
 # Someone who isn't traffic, such as whoever drops me off. Whoever adds them sets their speed and what they're doing.
