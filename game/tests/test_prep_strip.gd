@@ -42,11 +42,14 @@ func _end(tree: SceneTree) -> void:
 	Session.folder = _was[3]
 
 
-# Time passes on the host, and the strip hears what changed.
+# Time passes on the host, and the strip hears what changed, and settles at the end of the frame.
 func _pass(seconds: float) -> void:
 	kitchen.drive(seconds)
 	kitchen.land.take_changes()
 	strip.refresh()
+	var tree: SceneTree = Engine.get_main_loop()
+	await tree.process_frame
+	await tree.process_frame
 
 
 func _salads() -> int:
@@ -80,15 +83,15 @@ func test_a_whole_lot_by_hand(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	await _start(tree)
 	strip.pick("garden_salad")
-	_pass(0.5)
+	await _pass(0.5)
 	_make_a_salad(strip.board)
 	t.ok(strip.steps.is_done(), "packed")
 	t.ok("chop" in heard and "finished" in heard, "%s" % [heard])
-	_pass(3.0)
+	await _pass(3.0)
 	t.eq(_salads(), 5, "in the fridge")
 	t.ok(strip.steps != null and not strip.steps.is_done() and strip.steps.dish == "garden_salad", "straight into the next lot")
 	_make_a_salad(strip.board)
-	_pass(3.0)
+	await _pass(3.0)
 	t.eq(_salads(), 10, "two lots")
 	await _end(tree)
 
@@ -98,7 +101,7 @@ func test_back_to_the_list_when_theres_not_enough(t):
 	await _start(tree, false)
 	strip.pick("garden_salad")
 	_make_a_salad(strip.board)
-	_pass(3.0)
+	await _pass(3.0)
 	t.eq(_salads(), 5, "")
 	t.eq(strip.steps, null, "nothing more to make")
 	await _end(tree)
@@ -108,7 +111,7 @@ func test_refresh_keeps_the_board(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	await _start(tree)
 	strip.pick("garden_salad")
-	_pass(0.2)
+	await _pass(0.2)
 	for i in 2:
 		strip.board.feed_press(Vector2(0.5, 0.4))
 		strip.board.feed_release()
@@ -132,7 +135,7 @@ func test_stopped_by_the_host_goes_back_to_the_list(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	await _start(tree)
 	strip.pick("garden_salad")
-	_pass(61.0)
+	await _pass(61.0)
 	t.eq(strip.steps, null, "forgotten, so it ended")
 	await _end(tree)
 
@@ -162,4 +165,54 @@ func test_what_i_cant_make_is_faint(t):
 	await _start(tree)
 	t.ok(strip.can_make("garden_salad"), "")
 	t.ok(not strip.can_make("fruit_cup"), "no fruit")
+	await _end(tree)
+
+
+# As a friend sees it: the host's changes come one at a time to my own copy of the land, with a refresh after each, as
+# Session and Main do on a client.
+func _as_a_client() -> void:
+	Session.state = kitchen.land.state.duplicate(true)
+
+
+func _deliver(tree: SceneTree) -> void:
+	for change in kitchen.land.take_changes():
+		Homestead.apply(Session.state, change)
+		strip.refresh()
+	await tree.process_frame
+	await tree.process_frame
+
+
+func test_keep_going_on_a_client(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree)
+	_as_a_client()
+	strip.pick("garden_salad")
+	await _deliver(tree)
+	kitchen.drive(3.0)
+	await _deliver(tree)
+	_make_a_salad(strip.board)
+	await _deliver(tree)
+	kitchen.drive(0.5)
+	await _deliver(tree)
+	t.eq(_salads(), 5, "the first lot's in the fridge")
+	t.eq(kitchen.land.state.prepping.get(SAM, {}).get("lot", 0), 2, "and the host started the next")
+	t.ok(strip.steps != null and strip.steps.step == PrepSteps.CHOP, "so my board's on the next lot too")
+	await _end(tree)
+
+
+func test_closing_on_a_client_after_a_lot_frees_the_table(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree)
+	_as_a_client()
+	strip.pick("garden_salad")
+	await _deliver(tree)
+	kitchen.drive(3.0)
+	await _deliver(tree)
+	_make_a_salad(strip.board)
+	await _deliver(tree)
+	kitchen.drive(0.5)
+	await _deliver(tree)
+	strip.queue_free()
+	await tree.process_frame
+	t.eq(kitchen.land.state.prepping.has(SAM), false, "the table's free when I close the strip")
 	await _end(tree)

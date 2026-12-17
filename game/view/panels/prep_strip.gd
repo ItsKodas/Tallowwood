@@ -30,6 +30,7 @@ var _plates := Chunky.label("", Brush.WORDS - 2, Chunky.FAINT)
 var _stop := ChunkyButton.new([{"words": "Stop"}], stop)
 var _rustled := 0.0
 var _is_refreshing := false
+var _is_settling := false
 
 
 func _init(build_id: int, play := Callable()) -> void:
@@ -75,8 +76,8 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if Session.answered.is_connected(_hear_answer):
 		Session.answered.disconnect(_hear_answer)
-	# Closing the strip frees the table.
-	if steps != null:
+	# Closing the strip frees the table, even between lots, when the host's already started the next.
+	if steps != null or _is_at_table():
 		Session.ask("stop_prep")
 		steps = null
 
@@ -115,9 +116,15 @@ func pick(dish: String) -> void:
 
 
 func stop() -> void:
-	if steps != null:
+	if steps != null or _is_at_table():
 		_end(false)
 		Session.ask("stop_prep")
+
+
+# Whether the host has me making something at this table.
+func _is_at_table() -> bool:
+	var job: Dictionary = Session.state.get("prepping", {}).get(Session.me, {})
+	return job.get("id", 0) == id and job.get("by_hand", false)
 
 
 func _begin(dish: String, lot: int) -> void:
@@ -144,17 +151,16 @@ func refresh() -> void:
 		return
 	_is_refreshing = true
 	var job: Dictionary = Session.state.get("prepping", {}).get(Session.me, {})
-	var is_mine: bool = not job.is_empty() and job.get("id", 0) == id and job.get("by_hand", false)
+	var is_mine := _is_at_table()
 	if steps != null:
 		if _lot == 0:
 			if is_mine and job.dish == steps.dish:
 				_lot = job.lot
-		elif not is_mine or job.lot != _lot:
-			if is_mine and job.lot > _lot and job.dish == steps.dish:
-				_begin(job.dish, job.lot)
-				_count()
-			else:
-				_end(steps.is_done())
+		elif (not is_mine or job.lot != _lot) and not _is_settling:
+			# A friend hears the host's changes one at a time: a finished lot goes, then the next one starts. So what's
+			# become of mine is only looked at once they've all come.
+			_is_settling = true
+			_settle.call_deferred()
 	if steps != null and steps.is_done() and _lot > 0 and not _sent_done:
 		_sent_done = true
 		Session.ask("prep_done", {"id": id, "dish": steps.dish, "again": true})
@@ -163,6 +169,22 @@ func refresh() -> void:
 		return
 	_show()
 	_is_refreshing = false
+
+
+func _settle() -> void:
+	_is_settling = false
+	if steps == null or _lot == 0:
+		return
+	var job: Dictionary = Session.state.get("prepping", {}).get(Session.me, {})
+	var is_mine := _is_at_table()
+	if is_mine and job.lot == _lot:
+		return
+	if is_mine and job.lot > _lot and job.dish == steps.dish:
+		_begin(job.dish, job.lot)
+		_count()
+	else:
+		_end(steps.is_done())
+	refresh()
 
 
 func _show() -> void:
