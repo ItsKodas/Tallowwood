@@ -13,10 +13,17 @@ const END_FLASH_LUCK := 295
 
 func setup(stage) -> void:
 	var storm := _storm_shot()
-	var lasted := Cut.seconds(storm.bars)
+	var lasted := 0.0
+	var drift := Vector2.ZERO
+	if storm.is_empty():
+		# Without the storm shot, it holds the storm from its own start, so there's a jump where the end begins.
+		push_error("The end carries on from the storm shot, and shots.gd has none: keep a shot called storm before the end, or change scenes/end.gd.")
+	else:
+		lasted = Cut.seconds(storm.bars)
+		drift = storm.camera.drift
 	super.setup(stage)
 	stage.hour(HOUR + lasted / Day.SECONDS_AN_HOUR)
-	stage.look(CAMERA + Iso.map_direction(storm.camera.drift), stage.turn, stage.zoom)
+	stage.look(CAMERA + Iso.map_direction(drift), stage.turn, stage.zoom)
 	if stage.words != null:
 		stage.words.end_card(-1.0)
 

@@ -35,10 +35,18 @@ you change their lengths, keep them at 15 bars, or move the join in `cut.gd`.
 
 1. Copy a scene in `scenes/` that's close to what you want, and give it the new shot's name, such as `scenes/market.gd`.
 2. Change what it sets up in `setup` (the land, the builds, the mates, the hour, the weather) and what moves in `step`.
-   Each shot starts on a fresh game, so a scene never depends on another.
+   Each shot starts on a fresh game, and builds everything it shows itself.
 3. Add a line for it in `shots.gd`, where it should play.
 
 To drop a shot, take its line out of `shots.gd`.
+
+**The storm and the end go together.** The end holds the storm with no cut: `scenes/end.gd` is the storm's scene, set up
+again where the storm shot left it, and it reads the storm's line in `shots.gd` for that. So keep a shot called `storm`
+right before `end`, with the same turn and zoom and its drift at the same pace. If you drop or rename the storm, change
+`scenes/end.gd` too. Without it, the end says so in an error and starts from the storm's own start, with a jump.
+
+Keep each shot's camera somewhere a person could stand, all the way along its drift: the camera is the host player's spot,
+and the game nudges a player out of a wall or furniture, which shows as a jump. The tests check it.
 
 ## Change the music cut
 
@@ -49,18 +57,22 @@ It's all in `cut.gd`, as named values:
 - `CROSSFADE`: how long the two overlap at the join (two bars);
 - `FADE_OUT`: how long the song fades at the end.
 
-The song is the original WAV, `music/originals/Storms Rolling In.wav`, in the project folder beside `game/`. It isn't in the
-game's public files, so the trailer only plays on a PC that has it.
+The song is the original WAV, `music/originals/Storms Rolling In.wav`, in the project folder beside `game/`. It isn't in
+any git repository, the public game's or the project's. A new checkout or worktree needs it copied into its own
+`music/originals` folder before the trailer will play, and it's worth keeping a backup of it.
 
 ## Watch it
 
 Play it in a window in real time, from the `game` folder (the shot names are the `scene` names in `shots.gd`):
 
 ```
-godot_console --path . res://tools/trailer/trailer.tscn
-godot_console --path . res://tools/trailer/trailer.tscn -- --from storm
-godot_console --path . res://tools/trailer/trailer.tscn -- --only rush
+godot_console --path . --position 4640,90 res://tools/trailer/trailer.tscn
+godot_console --path . --position 4640,90 res://tools/trailer/trailer.tscn -- --from storm
+godot_console --path . --position 4640,90 res://tools/trailer/trailer.tscn -- --only rush
 ```
+
+`--position 4640,90` opens the window on the side monitor of the PC the trailer was made on. On another PC, change it or
+leave it out. The window takes the keyboard while it plays.
 
 - `--from <shot>` starts at that shot and plays to the end, with the music where it would be.
 - `--only <shot>` plays just that shot.
@@ -70,7 +82,7 @@ In real time a slow frame can put the music a little out of step with the pictur
 ## Listen to the cut
 
 ```
-godot_console --path . res://tools/trailer/trailer.tscn -- --cut-only
+godot_console --path . --position 4640,90 res://tools/trailer/trailer.tscn -- --cut-only
 ```
 
 This plays just the music, over black, cut and faded as in the trailer.
@@ -99,6 +111,9 @@ Some things to know:
   even if it fails. If it's stopped hard, check that file. It also prints Godot's process id, so a Godot left running can be
   closed.
 - The pictures take about 1.5 GB while it films, and are deleted once the MP4 is made.
+- It stops at the first error Godot logs while filming, and checks Godot filmed as many frames as the shots add up to, so a
+  broken film never passes for a good one. What was filmed is left in `dist/trailer/` to look at.
+- When it's done, the trailer takes away its own settings and save folders from Godot's user folder.
 
 ## When it breaks
 

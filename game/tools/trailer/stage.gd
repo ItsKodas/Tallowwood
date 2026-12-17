@@ -249,8 +249,25 @@ func _same_on_every_pc() -> void:
 	main.around._night.set_volume(Volume.DEFAULT_VOLUME)
 
 
+# Once the trailer's done, with the game closed: takes away the trailer's own view and UI settings and its save folders from
+# the user folder. Only those: a folder that still has anything else in it stays.
+static func clean_up() -> void:
+	for file in [SETTINGS, UI_SIZE]:
+		if FileAccess.file_exists(file):
+			DirAccess.remove_absolute(file)
+	_clear_saves()
+	# What the game keeps beside the saves of a game it hosts: this PC's player token and the door's key.
+	for file in [Saves.TOKEN_FILE, Door.FILE]:
+		if FileAccess.file_exists(SAVES + file):
+			DirAccess.remove_absolute(SAVES + file)
+	# Deepest first. Removing a folder that isn't empty does nothing.
+	for inside: String in [Session.EARLIER + Session.OLDER, Session.EARLIER, ""]:
+		if DirAccess.dir_exists_absolute(SAVES + inside):
+			DirAccess.remove_absolute(SAVES + inside)
+
+
 # The trailer's own saves from before, so they don't pile up. Only ever in SAVES.
-func _clear_saves() -> void:
+static func _clear_saves() -> void:
 	for inside: String in ["", Session.EARLIER, Session.EARLIER + Session.OLDER]:
 		var folder: String = SAVES + inside
 		if not DirAccess.dir_exists_absolute(folder):

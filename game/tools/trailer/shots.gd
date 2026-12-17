@@ -3,6 +3,9 @@ extends RefCounted
 # The trailer's shots, in order, each as long as its bars of the song. The first five come to the opening piece's 15 bars, so
 # the music's join falls on the cut to the time-lapse. To change the trailer, change this list. Each scene is a script in
 # scenes/ with the shot's name. The cameras are where each scene starts; the scenes tune them.
+#
+# The end carries on from the storm with no cut (scenes/end.gd is the storm's scene, set up as the storm shot left it), so the
+# two change together: keep the storm right before the end, with the same turn and zoom, and its drift at the same pace.
 
 const Cut := preload("res://tools/trailer/cut.gd")
 

@@ -8,17 +8,22 @@ const Cut := preload("res://tools/trailer/cut.gd")
 
 const CREAM := Color("f3e6c8")
 const FADE := 0.5
-# The letters' size, in the units the screen is laid out in. Capitals come out 42 pixels high at 1080p, in whole dots.
-const SIZE := 40
+# The letters' size, in the units the screen is laid out in. Capitals come out 56 pixels high at 1080p, in whole dots of 8,
+# so they still read in Steam's small player.
+const SIZE := 52
 # The band's middle, and how high it is, as shares of the screen's height.
 const BAND_AT := 0.82
 const BAND_HIGH := 0.17
 const BAND_DARK := Color(Main.DARK, 0.62)
 # The end card: the wordmark is about this share of the screen's width, in whole screen pixels for each of its own.
 const MARK_WIDTH := 0.55
-# The middle of the end card, the wordmark and the line under it, as a share of the screen's height: in the upper part, so
-# the scene held under it still shows.
-const CARD_AT := 0.33
+# The middle of the end card, the wordmark and the line under it, as a share of the screen's height: high, over the dark bush
+# behind the room, so the scene held under it still shows.
+const CARD_AT := 0.21
+# The end card's last line is bigger than the shot lines: capitals 63 pixels high at 1080p, in whole dots of 9.
+const LAST_SIZE := 60
+# The card's soft dark band is this many times as high as the card, so its darkest middle covers the card's words.
+const CARD_BAND := 2.0
 const CARD_FADE := 1.0
 const LAST_LINE := "Early Access"
 const NAME := "TALLOWWOOD"
@@ -28,7 +33,9 @@ var _band := Control.new()
 var _length := 0.0
 var _time := 0.0
 var _mark := TextureRect.new()
-var _last := PixelLabel.new(LAST_LINE, CREAM, SIZE)
+var _last := PixelLabel.new(LAST_LINE, CREAM, LAST_SIZE)
+# Behind the end card, as the shot lines have theirs, so it reads over the storm and the string lights.
+var _card_band := TextureRect.new()
 
 
 func _init() -> void:
@@ -55,6 +62,11 @@ func _init() -> void:
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	middle.add_child(line)
 	_band.add_child(middle)
+	_card_band.texture = shade.texture
+	_card_band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_card_band.stretch_mode = TextureRect.STRETCH_SCALE
+	_card_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	all.add_child(_card_band)
 	_mark.texture = ImageTexture.create_from_image(Wordmark.picture(NAME, TitleSign.CELL))
 	_mark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -107,6 +119,8 @@ func _card(into: float) -> void:
 	_last.modulate.a = clampf((into - Cut.BAR) / CARD_FADE, 0.0, 1.0)
 	_mark.visible = _mark.modulate.a > 0.0
 	_last.visible = _last.modulate.a > 0.0
+	_card_band.modulate.a = _mark.modulate.a
+	_card_band.visible = _mark.visible
 	if not _mark.visible or not is_inside_tree():
 		return
 	# Whole screen pixels for each of the wordmark's, and its corner on a whole screen pixel, so it stays crisp.
@@ -117,7 +131,10 @@ func _card(into: float) -> void:
 	var size := picture * each / scale
 	var room := _last.get_combined_minimum_size()
 	var gap := room.y
-	var top := window.y * CARD_AT - (size.y + gap + room.y) / 2.0
+	var high := size.y + gap + room.y
+	var top := window.y * CARD_AT - high / 2.0
+	_card_band.position = Vector2(0.0, window.y * CARD_AT - high * CARD_BAND / 2.0)
+	_card_band.size = Vector2(window.x, high * CARD_BAND)
 	_mark.size = size
 	_mark.position = (Vector2((window.x - size.x) / 2.0, top) * scale).round() / scale
 	_last.size = room

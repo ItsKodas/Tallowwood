@@ -8,7 +8,8 @@ extends Node
 #   --from <scene>   start at that shot, with the music where it is then
 #   --only <scene>   just that shot
 #   --cut-only       the music over black, for listening to the cut
-# It quits when the trailer ends.
+# It quits when the trailer ends. While it's being filmed (movie mode), the first error anywhere stops it with exit code 1,
+# so a film with something broken in it never passes for a good one.
 
 const Cut := preload("res://tools/trailer/cut.gd")
 const Shots := preload("res://tools/trailer/shots.gd")
@@ -41,6 +42,26 @@ var _players: Array[AudioStreamPlayer] = []
 # How far into the song each piece is ahead of the trailer's clock: the first piece's and the second's.
 var _ahead := [0.0, 0.0]
 var _is_done := false
+var _errors: ErrorCatcher = null
+
+
+# Every error Godot logs, from any thread, kept until the runner looks at them on its own.
+class ErrorCatcher extends Logger:
+	var _messages: Array[String] = []
+	var _lock := Mutex.new()
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_WARNING:
+			return
+		_lock.lock()
+		_messages.append("%s (%s:%d in %s)" % [rationale if rationale != "" else code, file, line, function])
+		_lock.unlock()
+
+	func first() -> String:
+		_lock.lock()
+		var out := "" if _messages.is_empty() else _messages[0]
+		_lock.unlock()
+		return out
 
 
 static func read_options(args: PackedStringArray) -> Dictionary:
@@ -60,6 +81,9 @@ func _ready() -> void:
 	process_priority = -10
 	if options.is_empty():
 		options = read_options(OS.get_cmdline_user_args())
+	if is_filming():
+		_errors = ErrorCatcher.new()
+		OS.add_logger(_errors)
 	var first := 0
 	var last := Shots.SHOTS.size() - 1
 	for option in ["from", "only"]:
@@ -93,6 +117,8 @@ func _process(delta: float) -> void:
 # Shows the trailer at the clock's time, then moves the clock on by the frame's time.
 func advance(seconds: float) -> void:
 	if _is_done:
+		return
+	if _has_failed():
 		return
 	if clock >= _end - 0.0001:
 		_finish()
@@ -200,7 +226,33 @@ func _finish() -> void:
 		player.stop()
 	_hold_picture()
 	stage.close()
+	Stage.clean_up()
+	if _has_failed():
+		return
+	_stop_catching()
 	get_tree().quit()
+
+
+# Whether it's being recorded, in movie mode.
+static func is_filming() -> bool:
+	return OS.has_feature("movie")
+
+
+# Stops the film at the first error logged while filming.
+func _has_failed() -> bool:
+	if _errors == null:
+		return false
+	var error := _errors.first()
+	if error == "":
+		return false
+	_fail("The film stopped at an error, so it isn't a good take: %s" % error)
+	return true
+
+
+func _stop_catching() -> void:
+	if _errors != null:
+		OS.remove_logger(_errors)
+		_errors = null
 
 
 # The picture as it was last drawn, over everything, so the game closing under it never shows: this frame is drawn too, and
@@ -224,9 +276,12 @@ func _hold_picture() -> void:
 
 
 func _fail(why: String) -> void:
+	_stop_catching()
 	push_error(why)
 	printerr(why)
 	_is_done = true
+	stage.close()
+	Stage.clean_up()
 	get_tree().quit(1)
 
 

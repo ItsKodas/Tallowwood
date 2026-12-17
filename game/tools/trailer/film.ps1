@@ -66,6 +66,46 @@ window/stretch/scale=1.5
 window/size/no_focus=true
 "@
 
+# How many frames Godot should film, from the shots' bars in shots.gd and the song's tempo and fade in cut.gd: a cheap check
+# that the film ran right to its end. $null if they can't be read.
+function Get-ExpectedFrames {
+	$shots = Get-Content (Join-Path $PSScriptRoot "shots.gd") | ForEach-Object {
+		if ($_ -match '\{"scene": "(\w+)", "bars": ([\d.]+)') {
+			[pscustomobject]@{ Scene = $Matches[1]; Bars = [double]$Matches[2] }
+		}
+	}
+	$cut = Get-Content -Raw (Join-Path $PSScriptRoot "cut.gd")
+	if (-not $shots -or $cut -notmatch 'const BPM := ([\d.]+)') {
+		return $null
+	}
+	$bar = 240.0 / [double]$Matches[1]
+	if ($cut -notmatch 'const FADE_OUT := ([\d.]+)') {
+		return $null
+	}
+	$fade = [double]$Matches[1]
+	$names = @($shots | ForEach-Object { $_.Scene })
+	$first = 0
+	$last = $names.Count - 1
+	if ($From) {
+		$first = $names.IndexOf($From)
+	}
+	if ($Only) {
+		$first = $names.IndexOf($Only)
+		$last = $first
+	}
+	if ($first -lt 0) {
+		return $null
+	}
+	$seconds = 0.0
+	foreach ($shot in @($shots)[$first..$last]) {
+		$seconds += $shot.Bars * $bar
+	}
+	if ($last -eq $names.Count - 1) {
+		$seconds += $fade
+	}
+	return $seconds * 60
+}
+
 function Quote([string]$text) {
 	if ($text -match '[\s"]') {
 		return '"' + ($text -replace '"', '\"') + '"'
@@ -113,6 +153,16 @@ if (-not (Test-Path $sound)) {
 	exit 1
 }
 Write-Host ("Filmed in {0:N1} minutes." -f ((Get-Date) - $started).TotalMinutes)
+
+$filmed = @(Get-ChildItem $frames -Filter "f*.png").Count
+$expected = Get-ExpectedFrames
+if ($null -eq $expected) {
+	Write-Warning "Couldn't work out from shots.gd and cut.gd how many frames to expect, so the count isn't checked."
+}
+elseif ([math]::Abs($filmed - $expected) -gt 3) {
+	Write-Error ("Godot filmed {0} frames, and the trailer should be about {1:N0}; what it filmed is left in {2}." -f $filmed, $expected, $frames)
+	exit 1
+}
 
 # ffmpeg and ffprobe talk on stderr, which isn't a failure: their exit codes say that.
 $ErrorActionPreference = "Continue"

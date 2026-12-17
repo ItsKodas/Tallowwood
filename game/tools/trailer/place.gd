@@ -147,7 +147,6 @@ const MENU_TWO := ["salad_sandwich", "pumpkin_wrap"]
 # Gravel from the road to the stall's door, and along to the picnic area.
 const PATHS: Array[Vector2i] = [Vector2i(42, 0), Vector2i(42, 1), Vector2i(42, 2), Vector2i(41, 2), Vector2i(40, 2), Vector2i(39, 2),
 		Vector2i(39, 3), Vector2i(39, 4), Vector2i(39, 5)]
-# Two picnic tables and a bench round a fire.
 # Two picnic tables and a bench round a fire, with a birdbath and a flower box: different things to sit by, as a good spot
 # to rest needs by day (Rest.score).
 const PICNIC := {"picnic_table": [Vector2i(35, 3), Vector2i(35, 6)], "bench": [Vector2i(37, 3)], "campfire": [Vector2i(38, 6)],

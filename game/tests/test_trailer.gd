@@ -513,7 +513,8 @@ func test_days_never_wait_for_start(t):
 	var first_day: int = Session.state.day
 	var seen := {"waits": false, "latest": 0.0, "earliest": 99.0, "mornings": 0}
 	var mornings := [0]
-	Session.changed.connect(func(change): if change.do == "morning": mornings[0] += 1)
+	var count_mornings := func(change): if change.do == "morning": mornings[0] += 1
+	Session.changed.connect(count_mornings)
 	var check := func(_into):
 		seen.waits = seen.waits or Session.state.get("awaits_start", false)
 		seen.latest = maxf(seen.latest, Session.state.hour)
@@ -527,6 +528,7 @@ func test_days_never_wait_for_start(t):
 	t.eq(Weather.now(Session.state, Session.state.hour).what, "clear", "still clear on the last day")
 	t.eq(_owners_saves(), saves, "nothing saved among the owner's")
 	t.eq(Session.folder, Stage.SAVES, "saves only go to the trailer's folder")
+	Session.changed.disconnect(count_mornings)
 	_close(stage)
 
 
@@ -725,3 +727,52 @@ func test_cameras_stand_clear(t):
 			into += FRAME
 		t.eq(stuck.slice(0, 3), [], "%s: the camera stands clear (%d frames not)" % [shot.scene, stuck.size()])
 		_close(stage)
+
+
+# At the end the runner takes away the trailer's own settings and save folders, and nothing else: a folder with anything
+# else in it stays, and the owner's files are left alone.
+func test_clean_up_takes_only_the_trailers(t):
+	var owners := _owners_times()
+	for file in [Stage.SETTINGS, Stage.UI_SIZE]:
+		FileAccess.open(file, FileAccess.WRITE).store_string("x")
+	var deepest: String = Stage.SAVES + Session.EARLIER + Session.OLDER
+	DirAccess.make_dir_recursive_absolute(deepest)
+	FileAccess.open(deepest + Session.SAVE_START + "1" + Session.SAVE_END, FileAccess.WRITE).store_string("x")
+	FileAccess.open(Stage.SAVES + "keep.txt", FileAccess.WRITE).store_string("x")
+	for file in [Saves.TOKEN_FILE, Door.FILE]:
+		FileAccess.open(Stage.SAVES + file, FileAccess.WRITE).store_string("x")
+	Stage.clean_up()
+	t.ok(not FileAccess.file_exists(Stage.SAVES + Saves.TOKEN_FILE) and not FileAccess.file_exists(Stage.SAVES + Door.FILE), "the game's token and door key from hosting gone")
+	t.ok(not FileAccess.file_exists(Stage.SETTINGS) and not FileAccess.file_exists(Stage.UI_SIZE), "the trailer's settings gone")
+	t.ok(not DirAccess.dir_exists_absolute(Stage.SAVES + Session.EARLIER), "its emptied save folders gone")
+	t.ok(FileAccess.file_exists(Stage.SAVES + "keep.txt"), "but not anything else, nor the folder it's in")
+	DirAccess.remove_absolute(Stage.SAVES + "keep.txt")
+	Stage.clean_up()
+	t.ok(not DirAccess.dir_exists_absolute(Stage.SAVES), "the save folder goes once it's empty")
+	t.eq(_owners_times(), owners, "the owner's files untouched")
+
+
+# While filming, the runner stops at the first error anything logs.
+func test_errors_are_caught(t):
+	var catcher = Runner.ErrorCatcher.new()
+	OS.add_logger(catcher)
+	t.expect_error("a broken trailer scene")
+	push_error("a broken trailer scene")
+	OS.remove_logger(catcher)
+	t.ok(catcher.first().contains("a broken trailer scene"), "caught: %s" % catcher.first())
+
+
+# The end card's soft dark band is behind the wordmark and Early Access, which is bigger than the shot lines.
+func test_end_card_band(t):
+	var words = Words.new()
+	_tree().root.add_child(words)
+	words.end_card(-1.0)
+	t.ok(not words._card_band.visible, "no band before the card")
+	words.end_card(Cut.BAR + Words.CARD_FADE)
+	t.ok(words._card_band.visible and words._card_band.modulate.a >= 0.999, "the band's up with the card")
+	var band: Rect2 = words._card_band.get_rect()
+	var mark: Rect2 = words._mark.get_rect()
+	var last: Rect2 = words._last.get_rect()
+	t.ok(band.position.y <= mark.position.y and band.end.y >= last.end.y, "the band covers the card, top to bottom: %s, %s, %s" % [band, mark, last])
+	t.ok(Words.LAST_SIZE > Words.SIZE, "Early Access is bigger than the shot lines")
+	words.free()
