@@ -97,7 +97,7 @@ const RECIPES := {
 # What can go in the Off hand. Plates go there too, but they're carried, not dragged.
 const OFF_HAND := ["flashlight"]
 
-# tools are the ones that work on it, best first. leaves is what's still there once it's down, and that has to go too
+# tools are the ones that work on it, best first. The first of what it gives is what it's for. leaves is what's still there once it's down, and that has to go too
 # before anything's built there. is_solid keeps travellers and staff off its whole tile. People only bump into its body:
 # anywhere within round of its foot, or of a line long through it. Rocks lie to one side, at a spot for each shape. A bush slows them to slows of their speed
 # instead. See WildBody.

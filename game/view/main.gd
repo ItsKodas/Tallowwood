@@ -1473,7 +1473,8 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 			if event.pressed and panel == null and _has_mouse() and not folks.is_asleep():
 				open_wheel()
 		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN when build_mode.is_on:
-			if event.pressed:
+			# Not over the tray or the jobs list: a list that's scrolled as far as it goes lets the wheel through.
+			if event.pressed and _hands_free():
 				screen.zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 		MOUSE_BUTTON_WHEEL_UP:
 			if event.pressed:
