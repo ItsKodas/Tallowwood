@@ -237,7 +237,7 @@ opens the phone's Storage app with this storage picked. *(My calls.)* Step 2 cha
 - **Dragging a rectangle** paints the picked zone; **right-dragging** rubs it out. Nothing is sent until the mouse is let
   go, as the Parking map's No parking drag works, and the change carries the rectangle, not a list of tiles.
 - A tile belongs to one zone at most. Painting over another zone's tile moves it to this one.
-- Tiles **rubbed out by hand** are remembered as **kept out** of that zone, and a zone growing by itself (below) never
+- Tiles **rubbed out by hand** are remembered as **kept out** (one set for the whole plot, so no zone grows over them), and a zone growing by itself (below) never
   takes them back. Painting them in by hand clears that. *(After the fix check: otherwise a hole made by "Not for sale"
   fills again the next time anything near it is finished.)*
 - **Delete zone** asks first ("Delete Cafe? Its storage goes back to the back store.").
@@ -261,19 +261,28 @@ opens the phone's Storage app with this storage picked. *(My calls.)* Step 2 cha
 
 When a sign, counter or bell is **finished** (not when it's planned, so free plans can't use up zones), or moved:
 
-- **Within 10 tiles of a zone:** that zone grows. It takes, in this order and until it reaches its size limit: the
-  build's own middle tile; the middle tiles of fridges and prep tables serving it today (fridges within 14, as staff
-  fetch now); then the nearest tiles within 10. If even the build's own tile won't fit, it makes a new zone instead.
-- **Outside every zone:** a new zone is made the same way, from tiles that aren't in another zone, named "Shop 1" and so
-  on.
-- Growing never takes kept-out tiles or another zone's tiles.
+- Its own middle tile stops being kept out, so a sign built where a "Not for sale" crate once stood still gets a shop.
+- If moving it emptied a zone that removes itself (below), that happens first.
+- **Within 10 tiles of a zone:** that zone grows. **Outside every zone:** a new zone is made, named "Shop 1" and so on.
+  Either way the zone takes, in this order and until it reaches its size limit:
+  1. the build's own middle tile;
+  2. the middle tiles of fridges and prep tables serving it today (fridges within 14, as staff fetch now);
+  3. the tiles within 3 of it, so there's room round it;
+  4. the middle tiles of storage within 10.
+
+  If even the build's own tile won't fit, it makes a new zone instead.
+- When **storage, a fridge or a prep table** is finished or moved within 10 of a zone's sign, counter or bell, and its
+  middle tile isn't in a zone or kept out, it joins that zone (the nearest such build's), so "build a sign, then a crate
+  beside it" sells.
+- Growing and joining never take kept-out tiles or another zone's tiles.
 - `by` is whoever finished or moved it.
 - A zone that was made by itself, was never painted by hand, and is left with no sign, counter or bell (because the
   last one was moved away or taken down) is removed, so rearranging a shop doesn't use up zones.
 - If no zone can be made (8 already), the sign's or counter's panel says "Not in a shop. Make room in Storage."
 
 *(My calls, after review: growing an existing zone stops a counter 12 tiles from the sign becoming a second shop
-that can't see the first one's fridges.)*
+that can't see the first one's fridges. Zones take what's there plus a little room, not every tile within 10, so a sign
+and a counter fit well inside the size limit.)*
 
 ## What zones change (step 2)
 
@@ -284,8 +293,9 @@ that can't see the first one's fridges.)*
   that the storage is still in a selling zone, as a driver may be walking over when a zone is rubbed out.
 - The back store never sells. Loose piles and pallets never sell, as now.
 - **Keep back** (`state.keeps`) counts the sign's zone, as today it counts the sign's reach: drivers only get what's
-  above the kept amount there. Staff also **always leave the kept amount in the back store**, so keeping 40 pumpkins
-  back holds 40 out of the shop as well. This is how a player holds goods back now that "Make private" is gone.
+  above the kept amount there. Staff only carry a kept item into a zone while that leaves enough in the back store to
+  make up what the zone is short of the kept amount (the kept amount minus the zone's count, never below zero), so
+  keeping 40 pumpkins back holds 40, not 80. This is how a player holds goods back now that "Make private" is gone.
   *(My call, after review and the fix check.)*
 - Open and closed (`state.is_closed`) stays one switch for the whole place.
 - A sign outside every zone sells nothing, and its panel says "Not in a shop".
@@ -327,8 +337,10 @@ that can't see the first one's fridges.)*
 Run in `Homestead._init` after today's stockpile privacy fix-ups, before `is_private` is dropped:
 
 - First, the tiles of every private storage are **kept out**.
-- Then each finished sign, counter and bell grows a zone by the rule above, as if it had just been finished, but with no
-  size limit. A tile two of them both want goes to the nearer one's zone. Zones aren't merged.
+- Then one zone is made for each finished sign. Each counter or bell (through `Dishes.spot_for`) joins the zone of the
+  nearest sign within 10, or gets a zone of its own. These zones don't depend on the order builds are found in.
+- Each zone then takes tiles by the growth rule above, for each of its builds, with no size limit. A tile two zones both
+  want goes to the zone with the nearer build. Zones aren't merged.
 - Then the middle tile of every storage `shelves_near` returns today (measured to its nearest edge, so it can be just
   past 10 by its middle) is added to its sign's zone, if it isn't kept out.
 - Old saves may end up with more than 8 zones; only new zones are blocked.
@@ -349,7 +361,7 @@ Run in `Homestead._init` after today's stockpile privacy fix-ups, before `is_pri
 - They work the whole plot. Each trip, the host plans:
   1. **Which zone and what:** the zone missing the most of what it uses. In order:
      1. ingredients for dishes on its menus that it can't make two batches of from what it can reach;
-     2. goods on its signs that it has fewer than a full stack of;
+     2. goods on its signs that it has fewer than a full stack of, above the kept amount;
      3. anything else its storage takes, until full, **except** goods another zone uses for 1 or 2, so one zone's
         shelves never swallow what another's kitchen needs.
 
@@ -377,8 +389,8 @@ Run in `Homestead._init` after today's stockpile privacy fix-ups, before `is_pri
 - Goods carried are kept apart from the plate a counter worker carries (`walker.carries` stays dishes only).
 - Staff never move dishes, and never take from a zone except to move marked goods out.
 - Two staff never plan the same goods: the host holds what each is fetching until they're done.
-- **Nothing carried is ever lost:** goods come out of storage when picked up, and a save puts what staff are carrying
-  back into the storage it came from (or a pile beside it, if that's full or gone), so a host quitting mid-trip loses
+- **Nothing carried is ever lost:** goods come out of storage when picked up, and the saved copy (never the live game,
+  so autosaves don't cancel trips) has what staff are carrying back in the storage it came from (or a pile beside it, if that's full or gone), so a host quitting mid-trip loses
   nothing and nothing is counted twice. *(After the fix check.)*
 - If what they're walking to fetch is gone when they get there (sold, used, taken), the trip is called off.
 - If the storage they're taking it to is moved, taken down or filled while they walk, they try the zone's other storage,
@@ -469,7 +481,6 @@ The other-games reviewer's findings, in short:
 - Chip and item-grid layout; zoom steps; zone colours (distinct from `MapView.KINDS`).
 - How zones store cells (a list of `[x, y]` or packed), as long as saves stay small and joining stays fast.
 - Where the stocker plan lives (`sim/staff.gd` or a new `sim/stocking.gd`).
-- How kept-out tiles are stored (on the zone, or one plot-wide set).
 
 ## My calls, for the owner to check
 
@@ -534,6 +545,15 @@ games, and fit with the code. I checked their claims against the code before cha
 - *Goods counted in their crate while carried* could be sold twice: they now come out when picked up and go back on save.
 - *Old saves left with scattered single tiles*: they now grow zones the same way as new shops.
 - *A six-stack Stocker carrying one stack*: it now fills the zone's room, several things a trip, under one boxes look.
+
+**Fixed after a seventh reviewer checked those**
+
+- Keep back would have held the kept amount twice and stalled the Stocker: staff now leave only what the zone is short of.
+- Kept-out tiles are one set for the plot, and a sign built on one clears it.
+- Growth took every tile within 10 and filled the size limit: zones now take the shop's builds, a little room, and
+  storage within 10; storage built near a shop later joins it.
+- A moved sign's emptied zone is removed before it grows again; old saves make their zones in a fixed order.
+- Autosaves never cancel staff trips: carried goods go back only in the saved copy.
 
 **Not taken**
 
