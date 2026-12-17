@@ -266,3 +266,27 @@ func test_turning_a_corner_keeps_the_stride(t):
 		shortest = minf(shortest, one._stride() / one.walk_style.stride)
 	t.ok(shortest > 0.9, "the stride went down to %.2f" % shortest)
 	one.free()
+
+
+# Swinging, they only stroll, and slower again going sideways or back, so their steps never turn into a scramble.
+func test_swinging_they_take_it_easy(t):
+	t.eq(Folks.walking_speed(false, false, Vector2.RIGHT, 0.0), Walking.SPEED, "not swinging, as quick as ever")
+	t.eq(Folks.walking_speed(true, false, Vector2.RIGHT, 0.0), Walking.STROLL, "strolling as ever")
+	t.eq(Folks.walking_speed(false, true, Vector2.RIGHT, 0.0), Walking.STROLL, "swinging, ahead")
+	t.near(Folks.walking_speed(false, true, Vector2.from_angle(1.0), 1.0), Walking.STROLL, "ahead, facing anywhere")
+	t.near(Folks.walking_speed(false, true, Vector2.from_angle(1.0 + PI / 2.0), 1.0), Walking.STROLL * Folks.WORKS_ASIDE, "sideways, facing anywhere")
+	var half_round := Folks.walking_speed(false, true, Vector2.from_angle(PI / 4.0), 0.0)
+	t.ok(half_round > Walking.STROLL * Folks.WORKS_ASIDE and half_round < Walking.STROLL, "half way round, in between: %.2f" % half_round)
+	for way in [PI / 2.0, -PI / 2.0, PI, 3.0 * PI / 4.0]:
+		var speed := Folks.walking_speed(false, true, Vector2.from_angle(way), 0.0)
+		t.ok(speed >= 1.0 and speed < Walking.STROLL, "%.2f round: %.2f" % [way, speed])
+		var one := Person.new()
+		one.wear(Looks.clean({}))
+		one.carry("axe")
+		one.work("axe")
+		var spot := Vector2.ZERO
+		for i in 300:
+			spot += Vector2.from_angle(way) * speed / 60.0
+			one.stand_at(spot, 0.0, 1.0 / 60.0)
+		t.ok(one.steps() <= 5.5 * 5.0, "%.2f round: %d steps in 5 s" % [way, one.steps()])
+		one.free()
