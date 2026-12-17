@@ -431,9 +431,33 @@ static func _sign_x(state: Dictionary) -> float:
 # "Parks 6 (was 10)", for while a bay or something near the road is being placed. id is the build being moved, if it's up
 # already. What's being placed has no left yet, so it's counted as finished.
 static func count_words(state: Dictionary, build: Dictionary, id := 0) -> String:
-	var was := capacity(state)
-	var with := state.duplicate()
-	with.builds = state.builds.duplicate()
-	with.builds[id if id != 0 else -1] = build.merged({"left": 0}, true)
-	var now := capacity(with)
-	return "Parks %d" % now if now == was else "Parks %d (was %d)" % [now, was]
+	return count_change(state, with_builds(state, [build], id))
+
+
+static func count_change(was: Dictionary, now: Dictionary) -> String:
+	var before := capacity(was)
+	var after := capacity(now)
+	return "Parks %d" % after if after == before else "Parks %d (was %d)" % [after, before]
+
+
+const BIG_RIGS_NOWHERE := "Big rigs: nowhere to stop"
+
+
+# Whether these builds would leave the big rigs nowhere at all to stop.
+static func big_rig_words(was: Dictionary, now: Dictionary) -> String:
+	return BIG_RIGS_NOWHERE if has_room_for(was, "semi") and not has_room_for(now, "semi") else ""
+
+
+# A copy of the state with these builds in, finished: the first as build moving when it isn't 0, the rest as new.
+static func with_builds(state: Dictionary, builds: Array, moving := 0) -> Dictionary:
+	var out := state.duplicate()
+	out.builds = state.builds.duplicate()
+	var next := -1
+	for i in builds.size():
+		var build: Dictionary = builds[i]
+		if i == 0 and moving != 0:
+			out.builds[moving] = build.merged({"left": 0}, true)
+		else:
+			out.builds[next] = build.merged({"left": 0}, true)
+			next -= 1
+	return out

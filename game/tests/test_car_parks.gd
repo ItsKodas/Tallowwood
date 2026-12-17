@@ -402,3 +402,60 @@ func test_the_biggest_car_park_is_quick(t):
 	took = Time.get_ticks_usec() - began
 	print("  asking again took %d us" % took)
 	t.ok(took < 1000, "a kept map in under 1 ms: %d us" % took)
+
+
+# The roadside count while placing.
+
+# A crate and a sign at (20, 1). Nobody drives past.
+func open_up() -> void:
+	fresh()
+	land.stand(SAM, Vector2(22.0, 5.0))
+	var crate := build(SAM, "crate", Vector2i(24, 3))
+	give(SAM, {"wood": 10})
+	land.request(SAM, "store_all", {"id": crate})
+	var sign := build(SAM, "sign", Vector2i(20, 1))
+	land.request(SAM, "paint", {"id": sign, "sells": ["wood"]})
+
+
+func test_car_spaces_dont_count_yet(t):
+	sample()
+	var with := Parking.capacity(land.state)
+	for id: int in land.state.builds.keys():
+		if land.state.builds[id].what == "car_space":
+			land.change({"do": "build", "id": id, "build": null})
+	t.eq(with, Parking.capacity(land.state), "spaces don't change tonight's count until cars use them")
+
+
+func test_a_crossing_by_the_sign_costs_roadside(t):
+	open_up()
+	# Only the stretch right by the sign is left, so a crossing there costs a place. Elsewhere the cars just shift along.
+	land.request(SAM, "no_parking", {"from": 0, "to": 17, "is_on": true})
+	land.request(SAM, "no_parking", {"from": 24, "to": Plot.SIZE.x - 1, "is_on": true})
+	var was := Parking.capacity(land.state)
+	t.ok(was > 0, "room by the sign: %d" % was)
+	var words := Parking.count_words(land.state, {"what": "driveway", "cell": Vector2i(20, -2), "turn": 0})
+	t.ok(words.begins_with("Parks ") and words.ends_with("(was %d)" % was), words)
+	t.ok(words.get_slice(" ", 1).to_int() < was, "fewer park")
+
+
+func test_big_rigs_lose_their_last_stop(t):
+	fresh()
+	land.request(SAM, "no_parking", {"from": 0, "to": 39, "is_on": true})
+	land.request(SAM, "no_parking", {"from": 49, "to": Plot.SIZE.x - 1, "is_on": true})
+	t.ok(Parking.has_room_for(land.state, "semi"), "a semi fits to begin with")
+	var with := Parking.with_builds(land.state, [{"what": "driveway", "cell": Vector2i(44, -2), "turn": 0}])
+	t.eq(Parking.big_rig_words(land.state, with), Parking.BIG_RIGS_NOWHERE, "a crossing in the middle")
+	land.request(SAM, "no_parking", {"from": 40, "to": 48, "is_on": true})
+	with = Parking.with_builds(land.state, [{"what": "driveway", "cell": Vector2i(44, -2), "turn": 0}])
+	t.eq(Parking.big_rig_words(land.state, with), "", "no room already, so nothing to say")
+	t.eq(ParkingApp.NOWHERE % ParkingApp.ALSO.semi, Parking.BIG_RIGS_NOWHERE, "the phone says the same")
+
+
+func test_moving_a_crossing_counts_once(t):
+	open_up()
+	var d := put("driveway", Vector2i(20, -2))
+	var moved := {"what": "driveway", "cell": Vector2i(40, -2), "turn": 0}
+	var other := land.state.duplicate()
+	other.builds = land.state.builds.duplicate()
+	other.builds[d] = moved.merged({"left": 0})
+	t.eq(Parking.count_words(land.state, moved, d), Parking.count_change(land.state, other), "the columns it left are free again")

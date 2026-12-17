@@ -94,7 +94,8 @@ func _recount() -> void:
 		part.queue_free()
 	for kind in ALSO:
 		if not Parking.has_room_for(state, kind):
-			_warnings.add_child(PhonePanel.words(NOWHERE % ALSO[kind], Brush.WORDS - 1, News.COLORS[News.WARNING]))
+			var words := Parking.BIG_RIGS_NOWHERE if kind == "semi" else NOWHERE % ALSO[kind]
+			_warnings.add_child(PhonePanel.words(words, Brush.WORDS - 1, News.COLORS[News.WARNING]))
 	_warnings.visible = _warnings.get_child_count() > 0
 
 
