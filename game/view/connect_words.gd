@@ -27,6 +27,9 @@ const ROUTER_CLOSED := "Couldn't open your router by itself. On its settings pag
 const THIS_PC := "this PC"
 const ROUTER_SHARED := "Friends in other houses probably can't join. Your internet provider shares this address between homes, or you have two routers. Ask your provider for a public IP address, or forward the port on both routers."
 const NO_PUBLIC_ADDRESS := "Can't find your public IP address. Check the internet's working."
+# With Steam, friends can come in through Steam whatever the port and router do.
+const STEAM_ONLY := "Only Steam friends can join for now. This PC's port is busy, so codes won't work."
+const STEAM_BUT_ROUTER := "Steam friends can join. Codes won't work until the router lets friends in."
 const TRYING := "Trying to join. This can take up to 10 seconds."
 const FIREWALL_HELP := "search Windows for \"Allow an app through Windows Firewall\" and tick both boxes beside %s" % Brand.NAME
 const SEND_CODE := "Send friends this join code:"

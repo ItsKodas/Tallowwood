@@ -195,6 +195,7 @@ func _ready() -> void:
 		discord.set_on(ViewSettings.load_discord(settings_path))
 		discord.join_asked.connect(around.on_discord_join)
 		add_child(discord)
+	Session.friends_of_friends = ViewSettings.load_friends_of_friends(settings_path)
 	if uses_steam:
 		steam = SteamApp.new()
 		if steam.start():

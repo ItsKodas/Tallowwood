@@ -146,7 +146,7 @@ func press_esc() -> void:
 	elif Session.is_in() and not notice.visible:
 		# Before the menu asks whether it's paused.
 		Session.wants_pause = true
-		_menu = EscMenu.new(_music, _sounds, _radio, _night, _main.ui, router, _main.discord, _main.settings_path)
+		_menu = EscMenu.new(_music, _sounds, _radio, _night, _main.ui, router, _main.discord, _main.settings_path, _main.steam)
 		_menu.closed.connect(close_menu)
 		_menu.left.connect(open)
 		add_child(_menu)
@@ -518,6 +518,8 @@ func _on_router_changed() -> void:
 		return
 	if router.how == Router.OPEN and router.address != "":
 		news.say(ConnectWords.CAN_JOIN, SOON * 2.0)
+	elif router.how in [Router.CLOSED, Router.SHARED] and Session.steam != null:
+		news.say(ConnectWords.STEAM_BUT_ROUTER, SOON * 2.0)
 	elif router.how in [Router.CLOSED, Router.SHARED]:
 		news.say(ConnectWords.NOT_LET_IN, SOON * 2.0, News.ERROR)
 
