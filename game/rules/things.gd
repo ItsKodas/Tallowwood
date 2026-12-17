@@ -215,9 +215,13 @@ const BUILDS := {
 		"about": "Seats four, two on each side. The classic."},
 	"pond": {"name": "Pond", "in": "Comforts", "cost": {"stone": 4, "gravel": 4}, "hits": 3, "size": Vector2i(2, 2), "foot": Vector2(1.7, 1.7),
 		"about": "Reeds, and frogs at night."},
-	# Only the posts are in the way, and they're at the ends, so nothing is.
-	"string_lights": {"name": "String lights", "in": "Comforts", "cost": {"wood": 2, "grass": 4}, "hits": 2, "size": Vector2i(3, 1), "foot": Vector2(0.02, 0.02),
-		"about": "A row of little lights between two posts. They glow from dusk."},
+	# Strings of lights hang between wooden posts and walls. See Strings. A string isn't a build: it's in nobody's way.
+	"light_post": {"name": "Wooden post", "in": "Comforts", "cost": {"wood": 1}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.12, 0.12),
+		"about": "Hang string lights between posts. Each holds 4 strings."},
+	"string_lights": {"name": "String lights", "in": "Comforts", "cost": {"grass": 2}, "hits": 0, "size": Vector2i(1, 1), "is_string": true,
+		"about": "Click a post or a wall, then the next. Ctrl keeps the same start."},
+	"christmas_lights": {"name": "Christmas lights", "in": "Comforts", "cost": {"grass": 2, "glass": 1}, "hits": 0, "size": Vector2i(1, 1), "is_string": true,
+		"about": "Coloured bulbs that twinkle. Hang them like string lights."},
 	# Where drivers park. See Parking. size is across and deep, so turned a quarter they run along the road.
 	"parking_bay": {"name": "Parking bay", "in": "Parking", "cost": {"gravel": 6}, "hits": 0, "size": Vector2i(2, 7), "is_solid": false,
 		"about": "One car, ute or delivery truck. Goes beside the road."},

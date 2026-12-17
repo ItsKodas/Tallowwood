@@ -1,0 +1,179 @@
+class_name Strings
+extends RefCounted
+
+# Strings of lights hung between hooks. A hook is a wooden post's id (an int) or a wall's edge (a Vector2i, named as in
+# Edges), and a string is {what, from, to, by} in state.strings. Strings aren't builds, so they're in nobody's way.
+
+const POST := "light_post"
+const KINDS := ["string_lights", "christmas_lights"]
+# Flat across the ground, from hook to hook.
+const LONGEST := 8.0
+const MOST_ON_HOOK := 4
+# How high a hook is, on a post or a wall, and how tall a post is: as tall as a wall, so it fits under a roof.
+const HOOK_HIGH := 1.85
+const POST_HIGH := 1.9
+# How much a string sags for each tile it's long, and at most. The lowest point is always above everyone's head.
+const SAG_PER_TILE := 0.05
+const MOST_SAG := 0.4
+const LOWEST := HOOK_HIGH - MOST_SAG
+const BULB_EVERY := 0.5
+const LEAST_BULBS := 3
+# How far a wall's hook stands off the wall, on the side facing the string's other end.
+const HOOK_OUT := 0.1
+# How finely a string is checked for going over parking.
+const PARKING_STEP := 0.25
+
+const TOO_LONG := "Too long. 8 tiles at most"
+const POST_FULL := "That post is full"
+const WALL_FULL := "That wall is full"
+const WALL_IN_WAY := "There's a wall in the way"
+const OVER_PARKING := "Not over parking"
+const ALREADY := "Those two are already joined"
+const SAME_HOOK := "Pick a different post"
+const IN_THE_WAY := "A string of lights is in the way"
+
+
+static func is_kind(what: Variant) -> bool:
+	return what is String and what in KINDS
+
+
+# Whether it's the right sort of value for a hook, whatever's there.
+static func is_well_formed(hook: Variant) -> bool:
+	return typeof(hook) == TYPE_INT or (typeof(hook) == TYPE_VECTOR2I and Edges.is_edge(hook))
+
+
+# A finished post, or a wall, door or window that's built.
+static func is_hook(state: Dictionary, hook: Variant) -> bool:
+	if typeof(hook) == TYPE_INT:
+		var build: Dictionary = state.builds.get(hook, {})
+		return build.get("what") == POST and build.get("left", 1) <= 0
+	return typeof(hook) == TYPE_VECTOR2I and Edges.is_edge(hook) and state.walls.has(hook)
+
+
+static func is_same(one: Variant, other: Variant) -> bool:
+	return typeof(one) == typeof(other) and one == other
+
+
+# Roughly where a hook is, before knowing which side of a wall.
+static func _rough(state: Dictionary, hook: Variant) -> Vector2:
+	return Plot.middle_of(state.builds[hook]) if typeof(hook) == TYPE_INT else Edges.middle(hook)
+
+
+# Where a hook is on the map. A wall's is just off it, on the side toward.
+static func flat_of(state: Dictionary, hook: Variant, toward: Vector2) -> Vector2:
+	if typeof(hook) == TYPE_INT:
+		return Plot.middle_of(state.builds[hook])
+	var middle := Edges.middle(hook)
+	var axis := 0 if hook.x & 1 == 0 else 1
+	var out := Vector2.ZERO
+	out[axis] = HOOK_OUT if toward[axis] >= middle[axis] else -HOOK_OUT
+	return middle + out
+
+
+# Both ends on the map.
+static func flat_ends(state: Dictionary, string: Dictionary) -> Array[Vector2]:
+	return [flat_of(state, string.from, _rough(state, string.to)), flat_of(state, string.to, _rough(state, string.from))]
+
+
+static func ends_of(state: Dictionary, string: Dictionary) -> Array[Vector3]:
+	var flat := flat_ends(state, string)
+	return [Vector3(flat[0].x, HOOK_HIGH, flat[0].y), Vector3(flat[1].x, HOOK_HIGH, flat[1].y)]
+
+
+static func sag(length: float) -> float:
+	return minf(length * SAG_PER_TILE, MOST_SAG)
+
+
+static func bulb_count(length: float) -> int:
+	return maxi(LEAST_BULBS, roundi(length / BULB_EVERY) + 1)
+
+
+# Evenly along it, both ends included, dipping most in the middle.
+static func bulbs(state: Dictionary, string: Dictionary) -> Array[Vector3]:
+	var ends := ends_of(state, string)
+	var length := Vector2(ends[0].x, ends[0].z).distance_to(Vector2(ends[1].x, ends[1].z))
+	var many := bulb_count(length)
+	var dips := sag(length)
+	var out: Array[Vector3] = []
+	for i in many:
+		var along := float(i) / (many - 1)
+		out.append(ends[0].lerp(ends[1], along) + Vector3.DOWN * dips * 4.0 * along * (1.0 - along))
+	return out
+
+
+static func on_hook(state: Dictionary, hook: Variant) -> Array[int]:
+	var out: Array[int] = []
+	for id: int in state.get("strings", {}):
+		var string: Dictionary = state.strings[id]
+		if is_same(string.from, hook) or is_same(string.to, hook):
+			out.append(id)
+	return out
+
+
+static func _bays(state: Dictionary) -> Dictionary:
+	var out := {}
+	for build in state.builds.values():
+		if Parking.is_bay(build.what):
+			for cell in Plot.cells_of(build):
+				out[cell] = true
+	return out
+
+
+# What's wrong with a string from a to b on the map, or "". walls are the hooks it hangs from, which don't count.
+static func why_not_span(state: Dictionary, a: Vector2, b: Vector2, walls: Array) -> String:
+	if a.distance_to(b) > LONGEST + 0.0001:
+		return TOO_LONG
+	var others: Dictionary = state.walls.duplicate()
+	for edge in walls:
+		others.erase(edge)
+	if not Edges.is_clear(a, b, others):
+		return WALL_IN_WAY
+	var bays := _bays(state)
+	if not bays.is_empty():
+		var steps := maxi(ceili(a.distance_to(b) / PARKING_STEP), 1)
+		for i in steps + 1:
+			if bays.has(Vector2i(a.lerp(b, float(i) / steps).floor())):
+				return OVER_PARKING
+	return ""
+
+
+# What's wrong with hanging one from one hook to another, or "". Reach and paying are the host's to check.
+static func why_not(state: Dictionary, what: Variant, from: Variant, to: Variant) -> String:
+	if not is_kind(what) or not is_well_formed(from) or not is_well_formed(to):
+		return Homestead.NONSENSE
+	if not is_hook(state, from) or not is_hook(state, to):
+		return Homestead.GONE
+	if is_same(from, to):
+		return SAME_HOOK
+	for string in state.get("strings", {}).values():
+		if (is_same(string.from, from) and is_same(string.to, to)) or (is_same(string.from, to) and is_same(string.to, from)):
+			return ALREADY
+	for hook in [from, to]:
+		if on_hook(state, hook).size() >= MOST_ON_HOOK:
+			return POST_FULL if typeof(hook) == TYPE_INT else WALL_FULL
+	var flat := flat_ends(state, {"from": from, "to": to})
+	return why_not_span(state, flat[0], flat[1], [from, to].filter(func(hook): return typeof(hook) == TYPE_VECTOR2I))
+
+
+# The strings that pass over an edge, not counting any hung on it.
+static func crossing(state: Dictionary, edge: Vector2i) -> Array[int]:
+	var out: Array[int] = []
+	for id: int in state.get("strings", {}):
+		var string: Dictionary = state.strings[id]
+		if is_same(string.from, edge) or is_same(string.to, edge):
+			continue
+		var flat := flat_ends(state, string)
+		if not Edges.is_clear(flat[0], flat[1], {edge: true}):
+			out.append(id)
+	return out
+
+
+static func middle(state: Dictionary, string: Dictionary) -> Vector2:
+	var flat := flat_ends(state, string)
+	return (flat[0] + flat[1]) / 2.0
+
+
+# To the nearest point of it, on the map.
+static func far_from(state: Dictionary, string: Dictionary, spot: Vector2) -> float:
+	var flat := flat_ends(state, string)
+	return spot.distance_to(Geometry2D.get_closest_point_to_segment(spot, flat[0], flat[1]))
