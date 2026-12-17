@@ -267,9 +267,13 @@ func _open_counters() -> Dictionary:
 	return out
 
 
+# Whoever got to the line first is first, and then whoever's still on the way, in the order they got out.
 func _in_queue(counter: int) -> Array:
 	var out := shoppers.filter(func(one): return one.get("counter", 0) == counter and one.doing in ["to_queue", "queued"])
-	out.sort_custom(func(a, b): return a.joined < b.joined)
+	out.sort_custom(func(a, b):
+		if a.has("reached") != b.has("reached"):
+			return a.has("reached")
+		return a.reached < b.reached if a.has("reached") else a.joined < b.joined)
 	return out
 
 
@@ -301,6 +305,8 @@ func _think_about_eating(vehicle: Dictionary) -> void:
 
 
 var _joined := 0
+# How many have got to a line, so it goes by who got there first.
+var _reached := 0
 
 
 func _join_queue(shopper: Dictionary, vehicle: Dictionary) -> void:
@@ -309,9 +315,9 @@ func _join_queue(shopper: Dictionary, vehicle: Dictionary) -> void:
 		_head_back(shopper)
 		return
 	_joined += 1
-	var place := _in_queue(counter).size()
 	var seat_too := 0.0 if _free_good_seats().is_empty() else Dishes.PATIENCE_SEAT
-	shopper.merge({"counter": counter, "hungry": vehicle.hungry, "joined": _joined, "doing": "to_queue", "patience": Dishes.PATIENCE + place * Dishes.PATIENCE_BACK + seat_too, "goal": Vector2i(-99, -99)}, true)
+	# Those further back get more, once they're there and know where they are in it.
+	shopper.merge({"counter": counter, "hungry": vehicle.hungry, "joined": _joined, "doing": "to_queue", "patience": Dishes.PATIENCE + seat_too, "goal": Vector2i(-99, -99), "moved": 0.0}, true)
 
 
 # Everyone in each queue moves up, and the one at the front orders.
@@ -336,19 +342,32 @@ func _queues(seconds: float) -> void:
 		var spots := Dishes.queue_spots(state, state.builds[counter])
 		for i in line.size():
 			var one: Dictionary = line[i]
-			one.patience -= seconds
+			# On the way, it's only the time today's walk would take: walking slowly, stretching or being held up costs
+			# nothing more. In the line, it's every second.
+			if one.has("reached"):
+				one.patience -= seconds
+			elif one.wait <= 0.0:
+				one.patience -= minf(seconds, one.get("moved", 0.0) / WALK)
+			one.moved = 0.0
 			if one.patience <= 0.0:
 				_give_up(one, GIVES_UP[_luck.randi() % GIVES_UP.size()])
 				continue
 			var goal := Vector2i(spots[mini(i, spots.size() - 1)].floor())
 			if one.goal != goal:
 				one.goal = goal
-				var way: Variant = Plot.way(Vector2i(one.at.floor()), {goal: true}, home.in_the_way())
+				var here := Vector2i(one.at.floor())
+				# Moving up the line is a step along, unless something's in the way.
+				var way: Variant = [goal] if one.has("reached") and here.distance_squared_to(goal) <= 2 and home.in_the_way().is_open_any(here, goal) \
+					else Plot.way(here, {goal: true}, home.in_the_way())
 				one.way = [goal] if way == null else way
 				one.doing = "to_queue"
 			elif one.way.is_empty():
 				one.doing = "queued"
 				one.facing = (Plot.middle_of(state.builds[counter]) - one.at).angle()
+				if not one.has("reached"):
+					_reached += 1
+					one.reached = _reached
+					one.patience += line.filter(func(other): return other != one and other.has("reached")).size() * Dishes.PATIENCE_BACK
 		line = _in_queue(counter)
 		if state.builds[counter].get("waiting", 0) != line.size():
 			home.set_build(counter, {"waiting": line.size()})
@@ -1262,7 +1281,10 @@ func _walk(shopper: Dictionary, seconds: float) -> void:
 	if shopper.at.distance_to(to) > 0.02:
 		shopper.facing = (to - shopper.at).angle()
 	var speed: float = shopper.get("speed", WALK) * Moving.drift(shopper.id, walked) if lively else WALK
+	var was: Vector2 = shopper.at
 	shopper.at = shopper.at.move_toward(to, speed * seconds)
+	if shopper.has("moved"):
+		shopper.moved += was.distance_to(shopper.at)
 	if shopper.at.distance_to(to) <= 0.02:
 		shopper.way.pop_front()
 
