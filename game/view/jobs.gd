@@ -3,8 +3,8 @@ extends RefCounted
 
 # The list of jobs my character works through in build mode, in the order it'll do them. Only my own PC has it. Each job is
 # kept by where it is, and whether it's done is read from the land, never from what the host answered.
-# A job is {kind, place, why, in_budget}. why is "" unless it's waiting, and in_budget is whether it's still done once I've
-# stepped out of build mode.
+# A job is {kind, place, why, in_budget, serial}. why is "" unless it's waiting, and in_budget is whether it's still done once
+# I've stepped out of build mode. serial is new for every job, so an answer from the host finds the job it was for.
 
 # Build a planned floor, wall, door or window. place: {at}.
 const PIECE := "piece"
@@ -52,6 +52,7 @@ const _PIECES := [PIECE, TAKE_PIECE]
 var list: Array[Dictionary] = []
 # {key: true} for what's on the list, so nothing goes on twice.
 var _keys := {}
+var _serial := 0
 
 
 # Where a build or a planned build is, as a job keeps it.
@@ -74,7 +75,7 @@ static func key_of(job: Dictionary) -> String:
 func add_batch(state: Dictionary, kind_places: Array, from: Vector2) -> int:
 	var new: Array[Dictionary] = []
 	for one: Dictionary in kind_places:
-		var job := {"kind": one.kind, "place": one.place, "why": "", "in_budget": true}
+		var job := {"kind": one.kind, "place": one.place, "why": "", "in_budget": true, "serial": _next_serial()}
 		var key := key_of(job)
 		if _keys.has(key):
 			continue
@@ -141,6 +142,10 @@ func next(state: Dictionary, me: String, out_of_build: bool) -> int:
 	var taken := {}
 	var heading: Dictionary = state.get("heading", {})
 	for name in heading:
+		# Someone asleep or out cold isn't going anywhere, whatever they were heading for.
+		var person: Dictionary = state.people.get(name, {})
+		if person.is_empty() or person.get("asleep", false) or Rescue.is_out(person):
+			continue
 		if name != me and heading[name].has("at"):
 			taken[heading[name].at] = true
 	for i in list.size():
@@ -151,6 +156,11 @@ func next(state: Dictionary, me: String, out_of_build: bool) -> int:
 			continue
 		return i
 	return -1
+
+
+func _next_serial() -> int:
+	_serial += 1
+	return _serial
 
 
 func drop(index: int) -> void:
@@ -168,7 +178,7 @@ func prune(state: Dictionary) -> void:
 	var kept: Array[Dictionary] = []
 	for job in list:
 		if job.kind == WANT and is_done(state, job) and _build_at(state, job.place) != 0:
-			var finish := {"kind": FINISH, "place": job.place, "why": "", "in_budget": job.in_budget}
+			var finish := {"kind": FINISH, "place": job.place, "why": "", "in_budget": job.in_budget, "serial": _next_serial()}
 			if not is_done(state, finish):
 				job = finish
 		if is_done(state, job):

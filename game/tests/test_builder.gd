@@ -1,0 +1,397 @@
+extends "res://tests/building_land.gd"
+
+# The builder: my character walks to each job on the list and swings the hammer, asking the host as each blow lands. The
+# host here is a real Homestead. Each PC is a small stand-in that asks it straight away, and can hold answers back.
+
+const STEP := 0.05
+
+
+# Just what the worker moves and shows.
+class Body:
+	extends RefCounted
+	var spot := Vector2.ZERO
+	var facing := 0.0
+	var held := ""
+	var held_count := 0
+	var work := ""
+	var pace := 1.0
+
+
+# One player's PC, asking the host on the same machine.
+class PC:
+	extends RefCounted
+	signal answered(action: String, why: String)
+	var land: Homestead
+	var me: String
+	var answer_tag := ""
+	var asked: Array[Dictionary] = []
+	# Answers kept back, [action, why, tag], until let go.
+	var holding := false
+	var held: Array = []
+	# Tags whose answers never come.
+	var losing: Array = []
+	var state: Dictionary:
+		get:
+			return land.state
+
+	func _init(on: Homestead, name: String) -> void:
+		land = on
+		me = name
+
+	func ask(action: String, args := {}, tag := "") -> bool:
+		asked.append({"action": action, "args": args, "tag": tag})
+		var why := land.request(me, action, args)
+		if tag in losing:
+			return true
+		if holding:
+			held.append([action, why, tag])
+			return true
+		answer_tag = tag
+		answered.emit(action, why)
+		return true
+
+	func let_go() -> void:
+		var all := held.duplicate()
+		held.clear()
+		for one in all:
+			answer_tag = one[2]
+			answered.emit(one[0], one[1])
+
+	func jobs_asked() -> Array:
+		return asked.filter(func(one): return one.tag.begins_with("job:"))
+
+	func headings() -> Array:
+		return asked.filter(func(one): return one.action == "heading").map(func(one): return one.args)
+
+
+# [worker, pc, body] for each player working.
+var crew: Array = []
+var _blocked: Obstacles
+
+
+func hire(name: String) -> Array:
+	var pc := PC.new(land, name)
+	var body := Body.new()
+	body.spot = land.spot_of(name)
+	var worker := Builder.new(pc, body, func(): return _blocked)
+	pc.answered.connect(func(_action, why):
+		if pc.answer_tag.begins_with("job:"):
+			worker.hear(pc.answer_tag, why))
+	var one := [worker, pc, body]
+	crew.append(one)
+	_blocked = Plot.blocked(land.state)
+	return one
+
+
+# Time passes for everyone, and the host's news reaches each worker, as it does in main.
+func work(seconds: float, in_build := true, until := Callable()) -> void:
+	for i in ceili(seconds / STEP):
+		for one in crew:
+			one[0].step(STEP, in_build)
+			land.stand(one[1].me, one[2].spot)
+		land._time += STEP
+		var news := land.take_changes()
+		if not news.is_empty():
+			_blocked = Plot.blocked(land.state)
+		for change in news:
+			for one in crew:
+				one[0].heard(change, in_build)
+		if until.is_valid() and until.call():
+			return
+
+
+func piece_jobs(worker: Builder, from := Vector2(20.5, 4.5)) -> void:
+	var batch := []
+	for at in land.state.plans:
+		batch.append({"kind": Jobs.PIECE, "place": {"at": at}})
+	worker.jobs.add_batch(land.state, batch, from)
+
+
+func all_planks() -> int:
+	return land.state.people.values().reduce(func(sum, person): return sum + Carry.count(person, "planks"), 0)
+
+
+# Floors already down, for walls to go on.
+func floor_under(cells: Array) -> void:
+	for cell in cells:
+		raise("timber_floor", Edges.of_cell(cell))
+	land.take_changes()
+
+
+func room(corner: Vector2i, name := SAM) -> void:
+	draw("timber_floor", Edges.of_cell(corner), Edges.of_cell(corner + Vector2i(1, 1)), true, name)
+	draw("timber_wall", Edges.of_cell(corner), Edges.of_cell(corner + Vector2i(1, 1)), true, name)
+
+
+func test_builds_a_room_from_a_list(t):
+	begin()
+	room(Vector2i(14, 8))
+	var cost := 0
+	for at in land.state.plans:
+		cost += Things.PIECES[land.state.plans[at].what].cost.get("planks", 0)
+	give(SAM, {"planks": 60})
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	t.eq(sam[0].jobs.list.size(), 12, "4 floors and 8 walls")
+	work(120.0, true, func(): return sam[0].jobs.list.is_empty())
+	work(STEP)
+	t.eq(land.state.plans.size(), 0, "all built")
+	t.eq(60 - all_planks(), cost, "paid for once each")
+	t.eq(sam[2].work, "", "and stands where it finished")
+
+
+func test_two_workers_pay_once(t):
+	begin()
+	room(Vector2i(14, 8))
+	var cost := 0
+	for at in land.state.plans:
+		cost += Things.PIECES[land.state.plans[at].what].cost.get("planks", 0)
+	give(SAM, {"planks": 60})
+	give(JO, {"planks": 60})
+	var sam := hire(SAM)
+	var jo := hire(JO)
+	piece_jobs(sam[0])
+	piece_jobs(jo[0], Vector2(17.5, 11.5))
+	work(120.0, true, func(): return sam[0].jobs.list.is_empty() and jo[0].jobs.list.is_empty())
+	t.eq(land.state.plans.size(), 0, "")
+	t.eq(120 - all_planks(), cost, "each piece paid for once, between them")
+
+
+func test_short_waits_and_moves_on(t):
+	begin()
+	floor_under([Vector2i(14, 8), Vector2i(14, 10)])
+	draw("stone_wall", Edges.between(Vector2i(14, 8), Vector2i(15, 8)))
+	draw("timber_wall", Edges.between(Vector2i(14, 10), Vector2i(15, 10)))
+	give(SAM, {"planks": 2})
+	var sam := hire(SAM)
+	piece_jobs(sam[0], Vector2(14.5, 7.5))
+	t.eq(Things.PIECES[land.state.plans[sam[0].jobs.list[0].place.at].what].name, "Stone wall", "the stone one first")
+	work(30.0, true, func(): return land.state.plans.size() == 1)
+	t.eq(land.state.plans.size(), 1, "the timber one went up")
+	work(STEP)
+	t.eq(sam[0].jobs.list.size(), 1, "")
+	t.ok(sam[0].jobs.list[0].why.begins_with("Needs "), "the stone one waits: %s" % sam[0].jobs.list[0].why)
+	t.ok(not sam[1].jobs_asked().any(func(one): return one.args.get("at") == sam[0].jobs.list[0].place.at), "and never asked the host")
+
+
+func test_holds_a_hammer_while_swinging(t):
+	begin()
+	draw("timber_floor", Edges.of_cell(Vector2i(23, 6)))
+	give(SAM, {"planks": 2})
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	var was_swinging := false
+	for i in 100:
+		sam[2].held = Things.WATERING_CAN
+		sam[2].work = ""
+		work(STEP)
+		if sam[2].work == "hammer":
+			was_swinging = true
+			t.eq(sam[2].held, Things.HAMMER, "a hammer, whatever's picked")
+			t.eq(sam[2].held_count, 1, "")
+			t.near(sam[2].pace, Homestead.swing_seconds(land.state.people[SAM], land.state.hour), "")
+			break
+	t.ok(was_swinging, "")
+
+
+func test_answers_go_to_their_own_job(t):
+	begin()
+	var a := Edges.between(Vector2i(20, 4), Vector2i(20, 5))
+	floor_under([Vector2i(20, 4), Vector2i(17, 8)])
+	draw("timber_wall", a)
+	draw("timber_wall", Edges.between(Vector2i(17, 8), Vector2i(18, 8)))
+	give(SAM, {"planks": 10})
+	# Jo's in the way of the first.
+	land.stand(JO, Edges.middle(a))
+	var sam := hire(SAM)
+	piece_jobs(sam[0], Vector2(20.5, 4.5))
+	var first: Dictionary = sam[0].jobs.list[0]
+	t.eq(first.place.at, a, "")
+	sam[1].holding = true
+	work(10.0, true, func(): return not sam[1].jobs_asked().is_empty())
+	var tag: String = sam[1].jobs_asked()[0].tag
+	# Something else holds it up meanwhile, and the worker moves on.
+	first.why = Homestead.CLEAR_IT
+	work(10.0, true, func(): return sam[1].jobs_asked().any(func(one): return one.tag != tag))
+	first.why = ""
+	sam[1].let_go()
+	t.eq(first.why, Homestead.SOMEONE_THERE, "the late answer marks the job it was for")
+	t.ok(sam[0].jobs.list.all(func(job): return job == first or job.why == ""), "not the one being done now")
+
+
+# Review Focus 1.
+func test_a_lost_answer_doesnt_shift_the_rest(t):
+	begin()
+	draw("timber_floor", Edges.of_cell(Vector2i(18, 8)))
+	var b := Edges.between(Vector2i(16, 8), Vector2i(16, 9))
+	floor_under([Vector2i(16, 8)])
+	draw("timber_wall", b)
+	draw("timber_floor", Edges.of_cell(Vector2i(14, 8)))
+	give(SAM, {"planks": 10})
+	land.stand(JO, Edges.middle(b))
+	var sam := hire(SAM)
+	piece_jobs(sam[0], Vector2(19.5, 8.5))
+	t.eq(sam[0].jobs.list.map(func(job): return job.place.at), [Edges.of_cell(Vector2i(18, 8)), Edges.of_cell(Vector2i(14, 8)), b], "floors first")
+	sam[1].losing = ["job:%d" % sam[0].jobs.list[0].serial]
+	work(60.0, true, func(): return sam[0].jobs.list.size() == 1 and sam[0].jobs.list[0].why != "")
+	t.eq(land.state.plans.keys(), [b], "both floors went down")
+	t.eq(sam[0].jobs.list[0].why, Homestead.SOMEONE_THERE, "and the wall's own answer marked the wall")
+
+
+func test_heading_answers_never_mark_a_job(t):
+	begin()
+	draw("timber_floor", Edges.of_cell(Vector2i(18, 8)))
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	sam[0].hear("heading", Homestead.GONE)
+	sam[0].hear("job:999", Homestead.GONE)
+	sam[0].hear("", Homestead.GONE)
+	t.eq(sam[0].jobs.list[0].why, "", "")
+
+
+func test_take_over_stops_at_once(t):
+	begin()
+	draw("timber_floor", Edges.of_cell(Vector2i(10, 12)))
+	give(SAM, {"planks": 2})
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	work(0.5)
+	t.eq(sam[0].top_line, Jobs.WALKING, "on the way")
+	var at: Vector2 = sam[2].spot
+	sam[0].take_over()
+	t.eq(sam[2].work, "", "")
+	t.eq(sam[1].headings().back(), {}, "friends see I've stopped")
+	work(2.0, false)
+	t.eq(sam[2].spot, at, "stays stopped out of build mode")
+	t.eq(sam[0].jobs.list.size(), 1, "the list kept")
+	work(0.5, true)
+	t.ok(sam[2].spot != at, "back in build mode, on it goes")
+
+
+func test_stops_when_passed_out(t):
+	begin()
+	draw("timber_floor", Edges.of_cell(Vector2i(10, 12)))
+	give(SAM, {"planks": 2})
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	work(0.5)
+	land.set_person(SAM, {"out": {"at": sam[2].spot}})
+	var at: Vector2 = sam[2].spot
+	work(1.0)
+	t.eq(sam[2].spot, at, "out cold")
+	t.eq(sam[1].headings().back(), {}, "")
+	land.set_person(SAM, {"out": {}, "asleep": true})
+	work(1.0)
+	t.eq(sam[2].spot, at, "asleep")
+
+
+func test_cant_get_there_waits_for_the_land(t):
+	begin()
+	var cell := Vector2i(12, 12)
+	# A room with no door, with the plan in the middle, out of reach from outside.
+	for x in range(cell.x - 3, cell.x + 4):
+		for y in range(cell.y - 3, cell.y + 4):
+			if Vector2i(x, y) != cell:
+				raise("timber_floor", Edges.of_cell(Vector2i(x, y)))
+	for at in Pieces.laid("timber_wall", Edges.of_cell(cell - Vector2i(3, 3)), Edges.of_cell(cell + Vector2i(3, 3)), true):
+		raise("timber_wall", at)
+	t.eq(draw("timber_floor", Edges.of_cell(cell)), "", "planned inside")
+	land.take_changes()
+	_blocked = null
+	give(SAM, {"planks": 2})
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	work(1.0)
+	t.eq(sam[0].jobs.list[0].why, Jobs.CANT_GET_THERE, "")
+	work(Builder.RETRY_SECONDS + 1.0)
+	t.eq(sam[0].jobs.list[0].why, Jobs.CANT_GET_THERE, "never on the timer")
+	sam[0].heard({"do": "piece", "at": Edges.between(cell, cell + Vector2i.DOWN), "piece": null}, true)
+	t.eq(sam[0].jobs.list[0].why, "", "but when the land changes")
+
+
+func test_a_stuck_walk_gives_up(t):
+	begin()
+	draw("timber_floor", Edges.of_cell(Vector2i(10, 4)))
+	give(SAM, {"planks": 2})
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	work(0.3)
+	t.ok(sam[0]._route != null, "on the way")
+	# Something steps across the way that finding a way doesn't know about, as a crowd of people can: only bumping into it
+	# shows it's there, so finding the way again finds the same way.
+	var crowd := Plot.blocked(land.state)
+	crowd.boxes[-1] = Box.of_rect(Rect2(18.0, -40.0, 1.0, Plot.SIZE.y + 80.0))
+	_blocked = crowd
+	work(5.0, true, func(): return sam[0].jobs.list[0].why != "")
+	t.eq(sam[0].jobs.list[0].why, Jobs.CANT_GET_THERE, "no way round them")
+	t.ok(sam[2].spot.x > 18.9, "never walked through them: %s" % sam[2].spot)
+	t.eq(sam[2].work, "", "")
+
+
+# Review Focus 5.
+func test_turning_mid_walk_keeps_the_route(t):
+	begin()
+	draw("timber_floor", Edges.of_cell(Vector2i(10, 12)))
+	give(SAM, {"planks": 2})
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	work(0.5)
+	var route: Route = sam[0]._route
+	t.ok(route != null, "walking")
+	var was := Iso.turn
+	Iso.turn = 2
+	Iso.eighth = 0.5
+	work(0.5)
+	t.ok(sam[0]._route == route, "the same way, in tiles")
+	Iso.turn = was
+	Iso.eighth = 0.0
+	work(30.0, true, func(): return sam[0].jobs.list.is_empty())
+	t.ok(sam[0].jobs.list.is_empty(), "and it got there")
+
+
+func test_heading_follows_the_job(t):
+	begin()
+	var floor := Edges.of_cell(Vector2i(14, 8))
+	draw("timber_floor", Edges.of_cell(Vector2i(14, 8)))
+	var want_id: int = land.state.next_id
+	land.request(SAM, "want", {"what": "crate", "cell": Vector2i(17, 10), "turn": 0})
+	give(SAM, {"planks": 20, "wood": 20})
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	sam[0].jobs.add_batch(land.state, [{"kind": Jobs.WANT, "place": Jobs.place_of(land.state.wanted[want_id])}], Vector2.ZERO)
+	work(60.0, true, func(): return sam[0].jobs.list.is_empty())
+	work(STEP)
+	var headings: Array = sam[1].headings()
+	t.eq(headings[0], {"at": floor}, "the floor first")
+	t.eq(headings[1], {"id": want_id}, "then the planned crate")
+	t.ok(headings.size() >= 3 and headings[2].has("id") and headings[2].id != want_id, "then the crate it became: %s" % [headings])
+	t.eq(headings.back(), {}, "and nothing once done")
+	for i in range(1, headings.size()):
+		t.ok(headings[i] != headings[i - 1], "never the same twice in a row")
+
+
+func test_heading_clears_when_only_waiting_jobs_are_left(t):
+	begin()
+	floor_under([Vector2i(14, 8)])
+	draw("stone_wall", Edges.between(Vector2i(14, 8), Vector2i(15, 8)))
+	draw("timber_floor", Edges.of_cell(Vector2i(14, 10)))
+	give(SAM, {"planks": 1})
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	work(30.0, true, func(): return land.state.plans.size() == 1)
+	work(1.0)
+	t.eq(sam[1].headings().back(), {}, "")
+	t.eq(sam[1].headings().count({}), 1, "said once")
+
+
+func test_old_half_built_save_can_be_finished(t):
+	begin()
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": Vector2i(16, 9), "turn": 0, "left": 2, "by": JO}})
+	land.take_changes()
+	_blocked = null
+	var sam := hire(SAM)
+	sam[0].jobs.add_batch(land.state, [{"kind": Jobs.FINISH, "place": Jobs.place_of(land.state.builds[id])}], Vector2.ZERO)
+	work(30.0, true, func(): return sam[0].jobs.list.is_empty())
+	t.eq(land.state.builds[id].left, 0, "finished")
+	t.ok(sam[1].jobs_asked().all(func(one): return one.action == "hammer"), "")

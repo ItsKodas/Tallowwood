@@ -62,6 +62,8 @@ var panel: ChunkyPanel = null
 # The plan of the whole place from above. Hidden until M.
 var map := MapView.new()
 var build_mode: BuildMode
+# My character working through my jobs.
+var worker: Builder
 var tray: BuildTray
 # Something's changed, so the tray's counts are looked at again, once, next frame.
 var _tray_is_old := false
@@ -145,6 +147,7 @@ func _ready() -> void:
 	tray = BuildTray.new(_shots, tray_counts())
 	tray.visible = false
 	build_mode = BuildMode.new(self)
+	worker = Builder.new(Session, folks, folks.blocked)
 	add_child(build_mode)
 	tray.picked.connect(build_mode.pick.bind(false))
 	tray.piece_picked.connect(build_mode.pick.bind(true))
@@ -188,6 +191,12 @@ func _ready() -> void:
 	Session.joined.connect(_on_joined)
 	Session.changed.connect(_on_changed)
 	Session.answered.connect(func(action, why):
+		# My character's jobs hear their own answers. Where it's heading, and clearing a friend's plans, say nothing.
+		if Session.answer_tag.begins_with("job:"):
+			worker.hear(Session.answer_tag, why)
+			return
+		if Session.answer_tag in ["heading", "unwant"]:
+			return
 		# Carrying on to storage nearby goes by what I'll have left, which can be a moment out. Nothing to say if it was.
 		if action == "store_matching_near" and why in [Homestead.NOTHING_MATCHES, Homestead.NOTHING_TO_STORE, Homestead.FULL]:
 			return
@@ -257,6 +266,7 @@ func _process(delta: float) -> void:
 		folks.point_at(hands.person_at_pointer(folks.everyone() + _highway.everyone()) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
 		folks.is_thinking = panel is CraftPanel
 		_walk_to_bed(delta)
+		worker.step(delta, build_mode.is_on)
 		build_mode.step(delta)
 		if build_mode.is_on and _tray_is_old:
 			_tray_is_old = false
@@ -475,6 +485,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 
 func _on_changed(change: Dictionary) -> void:
 	_tray_is_old = true
+	worker.heard(change, build_mode.is_on)
 	hands.forget_catches()
 	_land_sounds.hear(change)
 	if drag.waits and change.do == "person" and change.name == Session.me:

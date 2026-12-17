@@ -680,7 +680,11 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 			cursor = Things.HAMMER
 		_:
 			var down := sets_down()
-			if down != "":
+			# In build mode my character only works through the list, so a click never swings what's in my hand.
+			if in_build:
+				_stop_setting_down()
+				_stop_working()
+			elif down != "":
 				_step_setting_down(down, seconds)
 			else:
 				_stop_setting_down()

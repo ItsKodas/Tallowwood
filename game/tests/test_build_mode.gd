@@ -119,3 +119,26 @@ func test_b_at_awkward_moments(t):
 	t.ok(not main.build_mode.is_on, "not behind the Esc menu")
 	t.ok(main.around.has_menu(), "")
 	close_main()
+
+
+# In build mode, clicking with nothing picked never swings what's in my hand: my character only works through the list.
+func test_clicking_swings_nothing(t):
+	await open_main()
+	var cell := Vector2i(main.folks.spot.floor()) + Vector2i(1, 0)
+	land.change({"do": "wild", "cell": cell, "what": "wattle"})
+	var bar: Array = land.state.people[SAM].bar.duplicate(true)
+	bar[0] = {"item": Things.AXE, "count": 1}
+	land.set_person(SAM, {"bar": bar})
+	main.hands.pick_slot(0)
+	await frames()
+	press(KEY_B)
+	t.ok(main.build_mode.is_on, "")
+	t.eq(main.hands.mode, "", "nothing picked")
+	main._pointer = main.screen.on_screen(Vector3(cell.x + 0.5, 0.3, cell.y + 0.5))
+	main.hands.press(true)
+	for i in 10:
+		main.hands.step(0.05, main._pointer, true)
+	main.hands.press(false)
+	t.eq(main.hands._swing, 0.0, "no swing")
+	t.eq(land.state.dents.get(cell, 0), 0, "and the tree's untouched")
+	close_main()
