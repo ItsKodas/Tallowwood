@@ -21,6 +21,8 @@ const SCENES := "res://tools/trailer/scenes/%s.gd"
 const LAND := 7
 # Each player plays one piece of the song. The first is before this point in the song, the second after.
 const BETWEEN_PIECES := (Cut.FIRST_END + Cut.SECOND_FROM) / 2.0
+# Seconds of the song past the furthest the trailer plays, so it never runs off its end.
+const SONG_SPARE := 0.5
 
 # Read from the command line in _ready unless set before then: {from, only, cut_only}, and silent for tests (no song).
 var options := {}
@@ -97,9 +99,13 @@ func advance(seconds: float) -> void:
 		return
 	var at := Shots.shot_at(clock)
 	if not options.get("cut_only", false):
-		if at.index != _shot:
+		var is_new: bool = at.index != _shot
+		if is_new:
 			_start_shot(at.index)
 		_film(at.index, at.into)
+		# The new game hasn't had a frame of its own yet, and this one is drawn.
+		if is_new:
+			stage.settle()
 	_sound()
 	clock += seconds
 	words.step(seconds)
@@ -151,20 +157,41 @@ func _sound() -> void:
 
 func _load_song() -> void:
 	var path := Cut.song()
-	if not FileAccess.file_exists(path):
-		_fail("The trailer's song isn't there: %s. It's the original WAV of Storms Rolling In, kept outside game/ in the project's music/originals folder." % path)
+	var problem := song_problem(path)
+	if problem != "":
+		_fail(problem)
 		return
 	var song := AudioStreamWAV.load_from_file(path)
-	if song == null or song.get_length() < Cut.SONG_LENGTH:
-		_fail("The trailer's song at %s should be at least %s seconds long, and is %s." % [path, Cut.SONG_LENGTH, song.get_length() if song != null else 0.0])
-		return
-	var both: Array = Cut.pieces_at(Cut.join(), Shots.length())
+	var ahead := pieces_ahead()
 	for i in 2:
-		_ahead[i] = both[i].position - Cut.join()
+		_ahead[i] = ahead[i]
 		var player := AudioStreamPlayer.new()
 		player.stream = song
 		add_child(player)
 		_players.append(player)
+
+
+# How far into the song each piece is ahead of the trailer's clock, the first piece's and the second's.
+static func pieces_ahead() -> Array:
+	return Cut.pieces_at(Cut.join(), Shots.length()).map(func(piece): return piece.position - Cut.join())
+
+
+# How much of the song the trailer plays: both players run from its first frame to its last, so the furthest is the second
+# piece's player at the end, plus a little to spare.
+static func song_needed() -> float:
+	return pieces_ahead().max() + Shots.length() + SONG_SPARE
+
+
+# What's wrong with the song at path for the trailer, in words, or "" if nothing.
+static func song_problem(path: String) -> String:
+	if not FileAccess.file_exists(path):
+		return "The trailer's song isn't there: %s. It's the original WAV of Storms Rolling In, kept outside game/ in the project's music/originals folder." % path
+	var song := AudioStreamWAV.load_from_file(path)
+	if song == null:
+		return "The trailer's song at %s couldn't be read as a WAV." % path
+	if song.get_length() < song_needed():
+		return "The trailer's song at %s should be at least %.1f seconds long for the cut, and is %.1f." % [path, song_needed(), song.get_length()]
+	return ""
 
 
 func _finish() -> void:

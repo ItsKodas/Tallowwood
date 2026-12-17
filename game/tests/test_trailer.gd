@@ -138,6 +138,24 @@ func _stage() -> RefCounted:
 	return stage
 
 
+# Closes it and takes away what the trailer keeps, as the runner would leave it, so the tests leave nothing behind.
+func _close(stage) -> void:
+	stage.close()
+	for file in [Stage.SETTINGS, Stage.UI_SIZE]:
+		DirAccess.remove_absolute(file)
+	_remove_folder(Stage.SAVES)
+
+
+func _remove_folder(folder: String) -> void:
+	if not DirAccess.dir_exists_absolute(folder):
+		return
+	for inside in DirAccess.get_directories_at(folder):
+		_remove_folder(folder + inside + "/")
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder + file)
+	DirAccess.remove_absolute(folder)
+
+
 func _owners_saves() -> Array:
 	return Array(DirAccess.get_files_at("user://")).filter(func(name): return name.begins_with(Session.SAVE_START))
 
@@ -156,10 +174,11 @@ func test_stage_keeps_off_the_owners_files(t):
 			break
 		await _frames(1)
 	t.eq(Iso.turn, 3, "turned")
-	stage.close()
+	_close(stage)
 	t.eq(Session.folder, "user://", "the folder is put back")
 	t.eq(_owners_times(), times, "the owner's settings are untouched")
 	t.eq(_owners_saves(), saves, "no save among the owner's")
+	t.ok(not FileAccess.file_exists(Stage.SETTINGS) and not DirAccess.dir_exists_absolute(Stage.SAVES), "nothing of the trailer's left")
 
 
 func test_four_mates(t):
@@ -178,7 +197,7 @@ func test_four_mates(t):
 	await _frames(3)
 	for name in Stage.MATES:
 		t.ok(stage.main.folks.person_of(name) != null and stage.main.folks.person_of(name).visible, "%s is drawn" % name)
-	stage.close()
+	_close(stage)
 
 
 func test_nothing_but_the_picture(t):
@@ -195,7 +214,7 @@ func test_nothing_but_the_picture(t):
 	# A window with no screen has no cursor to hide, and always says it's visible.
 	if DisplayServer.get_name() != "headless":
 		t.eq(Input.mouse_mode, Input.MOUSE_MODE_HIDDEN, "no cursor")
-	stage.close()
+	_close(stage)
 
 
 func test_game_music_stays_quiet(t):
@@ -209,7 +228,10 @@ func test_game_music_stays_quiet(t):
 		Session.step(0.2)
 		await _frames(1)
 	t.eq(stage.music.sounding(), [] as Array[String], "the game's music is silent")
-	stage.close()
+	# A radio a scene puts down plays nothing either.
+	t.ok(stage.main.around._radio.muted, "radios muted")
+	t.eq(stage.main.around._radio.level(), 0.0, "radios silent")
+	_close(stage)
 
 
 func test_timing_follows_frames(t):
@@ -257,3 +279,30 @@ func test_words(t):
 	words.step(2.6)
 	t.ok(words.alpha() < 0.001, "faded out at the end")
 	words.free()
+
+
+func test_song_needs_only_what_the_cut_plays(t):
+	var needed: float = Runner.song_needed()
+	t.ok(needed > Cut.SECOND_FROM, "past the second piece's start: %s" % needed)
+	t.ok(needed <= Cut.SONG_LENGTH, "within the song: %s of %s" % [needed, Cut.SONG_LENGTH])
+	var missing: String = Runner.song_problem("C:/nowhere/no song.wav")
+	t.ok(missing.contains("isn't there") and missing.contains("C:/nowhere/no song.wav"), "says it's missing, and where: %s" % missing)
+	if FileAccess.file_exists(Cut.song()):
+		t.eq(Runner.song_problem(Cut.song()), "", "the real song will do")
+
+
+# A shot's first frame is drawn before Main has had a frame of its own: settling it first means no dark frame at the cut,
+# and what the scene put there is already showing.
+func test_first_frame_is_ready(t):
+	var stage = await _stage()
+	var id: int = stage.put("crate", Vector2i(40, 8))
+	stage.settle()
+	t.eq(stage.main._night.color.a, 0.0, "no dark over the picture")
+	for i in Stage.MATES.size():
+		var person: Node3D = stage.main.folks.person_of(Stage.MATES[i])
+		t.ok(person != null, "%s is there" % Stage.MATES[i])
+		if person != null:
+			t.ok(Vector2(person.position.x, person.position.z).distance_to(Plot.START_SPOTS[i + 1]) < 0.1, "%s is standing where they were put, at %s" % [Stage.MATES[i], person.position])
+	t.ok(Session.state.builds.has(id), "the crate's in the world")
+	t.eq(stage.main._builds.on_cell(Vector2i(40, 8)), [id], "and shown")
+	_close(stage)

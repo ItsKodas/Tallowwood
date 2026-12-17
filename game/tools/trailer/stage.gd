@@ -41,16 +41,28 @@ var _folder := ""
 var _poses := {}
 
 
-# Runs after everything else each frame, so what Main shows again is hidden before it's drawn.
+# Runs after everything else each frame, so what Main shows again is hidden before it's drawn. If the stage is let go of
+# without being closed (a test that stops partway, say), it closes the game itself, so nothing is left behind.
 class Keeper extends Node:
 	var each_frame: Callable
+	var main: Node
+	var folder: String
 
-	func _init(call_each_frame: Callable) -> void:
+	func _init(call_each_frame: Callable, its_main: Node, put_back: String) -> void:
 		each_frame = call_each_frame
+		main = its_main
+		folder = put_back
 		process_priority = 1000
 
 	func _process(_delta: float) -> void:
-		each_frame.call()
+		if each_frame.is_valid():
+			each_frame.call()
+			return
+		Session.leave()
+		Session.folder = folder
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		main.queue_free()
+		queue_free()
 
 
 # Hosts a game on land `number` under root, with the mates there and nothing but the picture showing. Opening again
@@ -92,8 +104,22 @@ func open(root: Node, number: int) -> void:
 	zoom = main.screen._zoom
 	weather("clear")
 	_same_on_every_pc()
-	_keeper = Keeper.new(_each_frame)
+	_keeper = Keeper.new(_each_frame, main, _folder)
 	root.add_child(_keeper)
+	hide_ui()
+
+
+# Gets the next frame right before Main has had a frame of its own, as happens on the frame a shot starts: what has changed
+# in the world reaches the screen, and Main steps once by no time, which lifts the dark it starts under and puts the camera
+# and the light where they should be.
+func settle() -> void:
+	if main == null:
+		return
+	Session.step(0.0)
+	# The mates' places, now that the game knows they're here.
+	for name in _poses:
+		Session.player_moved.emit(name, _poses[name])
+	main._process(0.0)
 	hide_ui()
 
 
@@ -200,13 +226,13 @@ func _each_frame() -> void:
 
 
 # The owner's own volumes and night brightness would change how the trailer looks and sounds. These are only set, never
-# saved.
+# saved. Radios are muted: one a scene puts down must never play into the trailer's music.
 func _same_on_every_pc() -> void:
 	main._sounds.set_muted(false)
 	main._sounds.set_volume(GAME_SOUNDS)
-	for volume: Volume in [main.around._radio, main.around._night]:
-		volume.set_muted(false)
-		volume.set_volume(Volume.DEFAULT_VOLUME)
+	main.around._radio.set_muted(true)
+	main.around._night.set_muted(false)
+	main.around._night.set_volume(Volume.DEFAULT_VOLUME)
 
 
 # The trailer's own saves from before, so they don't pile up. Only ever in SAVES.
