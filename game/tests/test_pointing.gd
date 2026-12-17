@@ -72,14 +72,13 @@ func _pick(main: Main, spot: Vector3) -> int:
 	return main.hands._build_at_pointer(func(_build): return true)
 
 
-# Small things in a row: pointing at the top of one picks that one, never its neighbour, from any side. The row's more
-# than Hiding.ASIDE off to one side of me from every way round, so none of it goes see-through to show me.
+# Small things in a row: pointing at the top of one picks that one, never its neighbour, from any side.
 func test_pointing_at_one_of_a_row_picks_it(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var started: Array = await _start(tree)
 	var land: Homestead = started[0]
 	var main: Main = started[1]
-	var middle := Vector2i(Plot.START.floor()) + Vector2i(4, 4)
+	var middle := Vector2i(Plot.START.floor()) + Vector2i(3, 3)
 	var wrong := []
 	for what in KINDS:
 		var builds := {middle: what}
