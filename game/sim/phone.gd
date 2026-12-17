@@ -105,6 +105,7 @@ func swap(name: String, id: int) -> String:
 # counts is whether it's today's one new number.
 func add_contact(name: String, id: int, kind: String, counts := true) -> void:
 	var home := _home()
+	Known.remember(home, id, kind)
 	home.change({"do": "contact", "by": name, "id": id, "contact": {"kind": kind, "day": home.state.day}})
 	if counts:
 		var phone := today(home.state).duplicate(true)

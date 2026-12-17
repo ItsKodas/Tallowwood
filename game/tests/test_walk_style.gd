@@ -106,3 +106,53 @@ func test_brisk_is_still_a_walk(t):
 	var one := _walked(style, 2.4)
 	t.ok(Gait.down_for(style.looked(one._speed)) >= 0.5, "down for %s" % Gait.down_for(style.looked(one._speed)))
 	one.free()
+
+
+# The first id from 1 whose number makes them an older person who walks this way, as this kind.
+func _old_one(kind: String, walk: String) -> int:
+	var id := 1
+	while not (Kinds.is_old(id, kind) and Kinds.old_walk(id) == walk):
+		id += 1
+	return id
+
+
+# A local leans like anyone, so how much more an older one leans is their stoop.
+func test_stoop_leans(t):
+	var stoops := _old_one("local", "stoop")
+	t.near(WalkStyle.of(stoops, "local").lean - WalkStyle.of(stoops).lean, 0.06, "0.06 further forward")
+	var slow := _old_one("local", "slow")
+	t.near(WalkStyle.of(slow, "local").lean - WalkStyle.of(slow).lean, 0.0, "no stoop when they're slow instead")
+
+
+func test_truckers_start_stiff(t):
+	t.ok(WalkStyle.of(5, "trucker").stiff > 0.0, "truckers are stiff")
+	for kind in ["local", "farmer", "tradie", "traveller", ""]:
+		t.eq(WalkStyle.of(5, kind).stiff, 0.0, kind)
+	var one := Person.new()
+	one.wear(Looks.clean({}))
+	one.walk_style = WalkStyle.of(5, "trucker")
+	var x := 0.0
+	var swings := []
+	for i in 60 * 10:
+		x += 2.1 * FRAME
+		one.stand_at(Vector2(x, 0.0), 0.0, FRAME)
+		if i == 30 or i == 60 * 10 - 1:
+			swings.append(one._swing_now())
+	t.ok(swings[0] < swings[1] * 0.7, "less swing at first: %s" % [swings])
+	one.free()
+
+
+func test_kinds_narrow_the_walk(t):
+	for id in range(1, 301):
+		var local := WalkStyle.of(id, "local")
+		var tradie := WalkStyle.of(id, "tradie")
+		t.ok(local.swing <= 0.9 and tradie.swing >= 0.9, "a tradie swings more")
+		t.ok(tradie.stride >= 1.0 and local.stride <= 1.05, "and strides out")
+
+
+func test_no_kind_is_todays_walk(t):
+	for id in [1, 4242, 99]:
+		var old := WalkStyle.of(id)
+		var luck := RandomNumberGenerator.new()
+		luck.seed = hash([id, "walk"])
+		t.eq([old.stride, old.bounce, old.swing, old.lean, old.jog_look], [luck.randf_range(0.88, 1.12), luck.randf_range(0.6, 1.4), luck.randf_range(0.5, 1.3), luck.randf_range(-0.02, 0.05), luck.randf_range(0.45, 0.6)], "id %d" % id)

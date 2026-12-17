@@ -57,10 +57,12 @@ func say_over(id: Variant, words: String) -> void:
 	_sayings[id] = {"words": words, "left": SAYS_FOR}
 
 
-# "+4" beside a picture, going up from a spot on the map.
-func float_up(icon: String, text: String, at: Vector2) -> void:
+# "+4" beside a picture, going up from a spot on the map. Ones from the same spot stack. step puts it that many above where
+# it starts instead, for a few that start close together.
+func float_up(icon: String, text: String, at: Vector2, step := -1) -> void:
 	var same := _floating.filter(func(one): return one.at.distance_to(at) < 1.0 and one.left > SECONDS * 0.6)
-	_floating.append({"icon": icon, "text": text, "at": at, "left": SECONDS, "up": same.size() * STACKED * Pixels.of(self)})
+	var up := step if step >= 0 else same.size()
+	_floating.append({"icon": icon, "text": text, "at": at, "left": SECONDS, "up": up * STACKED * Pixels.of(self)})
 
 
 func _process(delta: float) -> void:

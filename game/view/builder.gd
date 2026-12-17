@@ -462,8 +462,10 @@ func _cant(job: Dictionary, why: String) -> void:
 	_let_go()
 
 
-# Off this job, onto whatever's next.
+# Off this job, onto whatever's next. Only a job's own swing stops: with none on, what I'm swinging myself is mine.
 func _let_go() -> void:
+	if _serial >= 0:
+		_body.work = ""
 	_serial = -1
 	_route = null
 	_is_there = false
@@ -471,7 +473,6 @@ func _let_go() -> void:
 	_swing = 0.0
 	_awaiting = 0.0
 	_doing = ""
-	_body.work = ""
 
 
 func _stop() -> void:

@@ -3,6 +3,21 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## Next version
+
+- Steam: friends see what you're doing in their friends list, the same as on Discord: on the title screen, playing solo
+  and which day, or playing with friends and how many are here. While you play with friends they can press Join on you
+  there, or you can invite them from it, or with Invite Steam friends in the game. That goes through Steam, so there's
+  no code to send and nothing to open on the router. Steam friends can join even when codes won't work, like when the
+  port's busy.
+- Only the host's Steam friends get in this way, through anyone already playing. The host can let friends of friends
+  in too, with the switch in the Esc menu. Anyone who's been to that land before gets back in either way.
+- Join codes, IP addresses and Discord work as before, and the game still runs without Steam.
+- Seen working with the real Steam: what friends see (sent, but not yet read on a friend's list), and a join through
+  Steam inside one PC, with the whole welcome. Starting the game from a Steam Join was seen too.
+- Not seen yet: two PCs joining each other through Steam's relays, Steam's invite list opening in the game (it only shows
+  in a copy Steam started), and the game with Steam closed.
+
 ## 0.4.2 (17 December 2026)
 
 - Build mode: with nothing picked, drag a box to pick out plans and things. In Build, letting go adds its plans to your
@@ -64,6 +79,10 @@ version, and the title screen says which one you've got.
   instead of turning on the spot.
 - Truckers and travellers stretch after the drive.
 - Strangers and staff step around each other and make way for you.
+- Strangers are locals, farmers, tradies, truckers and travellers, and you can tell them apart by what they wear and
+  how they walk.
+- Strangers wear softer colours than players, so a friend never gets lost in a crowd.
+- People you've met keep their face, even after the update.
 - Car parks: paint driveway like a path (Shift drags a line, Ctrl and Shift a rectangle) and put car spaces on it. The
   game paints the lines and arrows.
 - A space cars couldn't use stays grey and dashed. Point at it, or open Parking on the phone, to see why.
@@ -403,5 +422,10 @@ The first release. It's an early look at the start of the game, so there's nothi
 3. If this is a fresh copy, get it ready: `godot --headless --path . --import`
 4. Run the tests: `godot --headless --path . -s tests/run.gd`
 5. Make the license file, and the `dist` folder: `godot --headless --path . -s tools/make_license.gd`
-6. Export it: `godot --headless --path . --export-release "Tallowwood" "dist/Tallowwood.exe"`
-7. Zip both from `dist`, and put the zip on a GitHub release tagged with the version, like `v0.1.0`.
+6. Export it: `godot --headless --path . --export-release "Tallowwood" "dist/Tallowwood.exe"`. That puts Steam's two
+   files beside it: `libgodotsteam.windows.template_release.x86_64.dll` and `steam_api64.dll`.
+7. With Steam open, check it still talks to Steam: `godot --headless --path . -s tools/steam_check.gd`. Every line says
+   PASS.
+8. Zip everything in `dist`, and put the zip on a GitHub release tagged with the version, like `v0.1.0`. Without the two
+   Steam files the game still runs, just without Steam.
+9. For Steam, the upload has to take the two Steam files too, as well as `Tallowwood.exe` and `GODOT-LICENSE.txt`.

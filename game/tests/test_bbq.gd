@@ -438,6 +438,7 @@ func test_the_cook_is_drawn_and_the_smoke_follows_them(t):
 	var highway := Highway.new()
 	resting()
 	t.ok(until(func(): return visitor().get("doing", "") == "sitting" or visitor().get("doing", "") == "grilling", 60.0), "")
+	PersonLook.body(highway.look_of(visitor().id))
 	highway.hear(land.traffic.packed())
 	highway.step(0.1, 0.0)
 	var person: Person = highway._shoppers[visitor().id].person

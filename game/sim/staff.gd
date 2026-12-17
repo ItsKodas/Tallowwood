@@ -34,7 +34,8 @@ const TOO_LONG := "Eight hours a day at most."
 const WRONG_POST := "That's not somewhere for that job."
 const LEFT_UNPAID := "%s left this morning. Wages came to $%d and there wasn't enough."
 
-# {name, id, at, facing, way, doing, carries, wait, seen}: the staff who are here now.
+# {name, id, at, facing, way, doing, carries, wait, seen}: the staff who are here now. A plate they carry is_old when
+# it was made yesterday.
 var walkers: Array[Dictionary] = []
 var _until_applicant := 40.0
 var _until_ask := 0.0
@@ -294,25 +295,33 @@ func _take_plate(walker: Dictionary) -> void:
 	if fridge.is_empty():
 		return
 	walker.facing = (Plot.middle_of(fridge) - walker.at).angle()
-	var slots: Array = fridge.slots.duplicate(true)
-	if Bag.take(slots, walker.dish, 1) == 1:
-		home.set_build(walker.fridge, {"slots": slots})
+	var out := Kitchen.plate_out(fridge, walker.dish)
+	if not out.is_empty():
+		home.set_build(walker.fridge, {"slots": out.slots, "yesterdays": out.yesterdays})
 		walker.carries = walker.dish
 		walker.from = walker.fridge
+		walker.is_old = out.is_old
 	walker.wait = 0.6
 
 
-# Back where it came from, if there's room, as if it hadn't been taken.
-func _put_back(walker: Dictionary) -> void:
+# Back where it came from, if there's room, as if it hadn't been taken: as old as it was. Gives false when it had nowhere
+# to go.
+func _put_back(walker: Dictionary) -> bool:
 	if walker.carries == "":
-		return
+		return true
 	var home := _home()
 	var fridge: Dictionary = home.state.builds.get(walker.get("from", 0), {})
-	if not fridge.is_empty():
-		var slots: Array = fridge.slots.duplicate(true)
-		if Bag.put(slots, walker.carries, 1) == 0:
-			home.set_build(walker.from, {"slots": slots})
+	var into := {} if fridge.is_empty() else Kitchen.plate_in(fridge, walker.carries, walker.get("is_old", false))
+	if not into.is_empty():
+		home.set_build(walker.from, into)
 	walker.carries = ""
+	return not into.is_empty()
+
+
+# At bedtime, before what's made goes off, the plates they're carrying go back. Gives how many had nowhere to go, and
+# were thrown out.
+func put_plates_back() -> int:
+	return walkers.filter(func(walker): return not _put_back(walker)).size()
 
 
 func _prep(walker: Dictionary, id: int, table: Dictionary) -> void:
@@ -451,6 +460,8 @@ func hire(by: String, id: int) -> String:
 	var job := "counter" if not free.is_empty() or tables.is_empty() else "prep"
 	var posts: Array = (free if not free.is_empty() else counters) if job == "counter" else tables
 	var start := floori(state.hour)
+	# Whatever they drive to work from now on, they're who they were when they were hired.
+	Known.remember(home, id, home.traffic._car_of(shopper).get("kind", "car"))
 	home.change({"do": "staff", "name": name, "by": by, "is_new": true, "staff": {"look": id, "job": job, "post": posts[0] if not posts.is_empty() else 0, "start": start, "end": (start + LONGEST) % 24, "worked": 0.0}})
 	home.change({"do": "applicant", "applicant": {}})
 	# Whoever hired them has their number now.

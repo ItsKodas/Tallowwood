@@ -7,7 +7,7 @@ const TEN := ["Sam", "Jo", "Di", "Al", "Bo", "Cy", "Ed", "Flo", "Gus", "Hal"]
 
 
 func _can_join(t, why: String) -> void:
-	var bytes := Messages.pack("welcome", {"player": SAM, "position": Plot.START, "facing": 0.0, "state": land.state, "party": ""})
+	var bytes := Messages.pack("welcome", {"player": SAM, "position": Plot.START, "facing": 0.0, "state": land.state, "party": "", "steam_host": ""})
 	var unsqueezed := var_to_bytes(land.state).size()
 	t.ok(bytes.size() <= Messages.KINDS.welcome.most_bytes, "%s: squeezed to %d bytes" % [why, bytes.size()])
 	t.ok(unsqueezed < Messages.MOST_UNSQUEEZED_BYTES, "%s: %d bytes unsqueezed" % [why, unsqueezed])
