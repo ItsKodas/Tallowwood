@@ -174,7 +174,8 @@ func step(seconds: float, lamps: float) -> void:
 	for one in _vehicles.values():
 		if Traffic.is_in_car_park(one):
 			_follow(one, seconds)
-			one.look.shine(lamps)
+			# Nobody's in a car parked in a space, so its lights are off.
+			one.look.shine(0.0 if one.doing == Traffic.IN_SPACE else lamps)
 			one.look.visible = sees.call(Vector2(one.look.position.x, one.look.position.z), VehicleLook.LONG[one.kind] * SCALE / 2.0)
 			continue
 		one.to_x += one.way * one.speed * seconds

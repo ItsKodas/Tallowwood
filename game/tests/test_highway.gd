@@ -265,6 +265,26 @@ func test_a_car_park_car_never_stalls_or_spurts(t):
 	t.ok(fastest <= 1.4, "never much faster: %.2f of it at the fastest, %s" % [fastest, where.get("fastest", "")])
 
 
+# At night a car parked in a space, with nobody in it, has its lights off. They come on as it backs out.
+func test_a_parked_car_has_its_lights_off(t):
+	var lot := car_park_open()
+	var car: Dictionary = lot.parked_in_space()
+	var highway := Highway.new()
+	highway.show_parked(land.state.in_spaces, land.state.builds)
+	highway.step(FRAME, 1.0)
+	var look: VehicleLook = highway._vehicles[car.id].look
+	t.ok(not look._light.visible and not look._beam.visible, "parked, its lights are off")
+	lot.back_now(car)
+	t.ok(lot.until(car, Traffic.BACKING_OUT, 1.0), "backing out")
+	highway.show_parked(land.state.in_spaces, land.state.builds)
+	highway.hear(land.traffic.packed())
+	highway.step(FRAME, 1.0)
+	t.ok(look._light.visible and look._beam.visible, "backing out, they're on")
+	highway.step(FRAME, 0.0)
+	t.ok(not look._light.visible, "and off by day")
+	highway.free()
+
+
 func test_a_late_snapshot_doesnt_undo_parking(t):
 	var lot := car_park_open()
 	var car := land.traffic.add(true, "car", ["wood"])
