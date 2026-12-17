@@ -665,6 +665,26 @@ func test_everyone_shares_a_party_for_discord(t):
 	t.eq(alone.party().length(), 16)
 
 
+func test_joiners_learn_the_steam_host(t):
+	var app := SteamApp.new()
+	app.start(preload("res://tests/fake_steam.gd").new())
+	var sam := pc("Sam")
+	sam.steam = app
+	sam.host({"name": "Sam"}, {}, _port)
+	begin(sam)
+	t.eq(sam.steam_host(), "76561198000000001", "the host's own, once it's open")
+	var jo := joining("Jo")
+	t.eq(jo.steam_host(), "76561198000000001", "and handed to whoever joins")
+	jo.leave()
+	t.eq(jo.steam_host(), "")
+	sam.leave()
+	sam.steam = null
+	app.free()
+	var alone := hosting("Alone")
+	t.eq(alone.steam_host(), "", "a host without Steam")
+	t.eq(joining("Kim").steam_host(), "")
+
+
 # An answer comes back with the tag it was asked with, even when the host dropped some requests for coming too fast, so
 # answers never get out of step with what asked.
 func test_answers_carry_their_tag(t):

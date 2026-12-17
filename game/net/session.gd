@@ -88,6 +88,10 @@ var _my_look := {}
 var _secret := {}
 # Shared by everyone in this game, for Discord.
 var _party := ""
+# For a joiner: the host's Steam ID, from the welcome, or "" if the host isn't on Steam.
+var _steam_host := ""
+# Steam, if it started. Main sets it. Tests give one with a pretend Steam inside.
+var steam: SteamApp = null
 var _join_seconds_left := 0.0
 # Whether the host's answered this try at joining, so the wait's only made longer once.
 var _is_answered := false
@@ -190,6 +194,14 @@ func party() -> String:
 	return _party
 
 
+# The Steam ID that Join and invites point at: the host's own once the game's open, or for a joiner whatever the host
+# said. "" when that's not on Steam.
+func steam_host() -> String:
+	if is_host():
+		return str(steam.my_id()) if steam != null and steam.is_on() and is_open() else ""
+	return _steam_host
+
+
 static func _new_party() -> String:
 	return Crypto.new().generate_random_bytes(8).hex_encode()
 
@@ -264,6 +276,7 @@ func leave() -> void:
 	_door = {}
 	_secret = {}
 	_party = ""
+	_steam_host = ""
 	_is_kept = true
 	_quiet = 0.0
 	for list in [_waits, _peer_of, _strangers, _wrong]:
@@ -465,7 +478,7 @@ func _hear_knock(peer: int, knock: Dictionary) -> void:
 	_strangers.erase(peer)
 	var player := _let_in(peer, stranger.hello.token, Looks.clean(stranger.hello.get("look")))
 	# Changes still waiting go to them as well. They're already in this, and having them twice does no harm.
-	_link.send([peer], "welcome", {"player": player, "position": _places[player].position, "facing": _places[player].facing, "state": state, "party": _party})
+	_link.send([peer], "welcome", {"player": player, "position": _places[player].position, "facing": _places[player].facing, "state": state, "party": _party, "steam_host": steam_host()})
 
 
 # Why they can't come in whatever they know, or "".
@@ -762,6 +775,7 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 				_link.send([Link.HOST], "knock", {"kind": _secret.kind, "proof": Door.proof(_secret.kind, _secret.secret, body.salt)})
 		"welcome":
 			_party = body.party
+			_steam_host = body.steam_host
 			state = body.state
 			me = body.player
 			_places[me] = {"position": body.position, "facing": body.facing, "held": "", "work": ""}

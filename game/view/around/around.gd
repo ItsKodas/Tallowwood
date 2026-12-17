@@ -214,9 +214,13 @@ func _process(delta: float) -> void:
 	# A new day, a loaded morning or joining one: the card stays up until the day's started.
 	if awaits_start() and showing == "" and arrival == null and _menu == null and not notice.visible:
 		_swap("morning")
-	if _until_discord <= 0.0 and _main.discord != null:
+	# Steam is told the same, as often.
+	if _until_discord <= 0.0:
 		_until_discord = DISCORD_SECONDS
-		_main.discord.show_now(discord_now())
+		if _main.discord != null:
+			_main.discord.show_now(discord_now())
+		if _main.steam != null:
+			_main.steam.show_now(SteamWire.presence_for(steam_now()))
 	_act_on_join()
 	if router != null:
 		router.want(Session.port() if Session.is_open() else 0)
@@ -519,6 +523,13 @@ func discord_now() -> Dictionary:
 		out.party = Session.party()
 	if where == DiscordWire.FRIENDS and Session.is_host() and router != null and router.address != "":
 		out.code = Session.join_code(router.address, router.port)
+	return out
+
+
+# For SteamWire.presence_for: what Discord's told, and who Join points at.
+func steam_now() -> Dictionary:
+	var out := discord_now()
+	out.steam_host = Session.steam_host()
 	return out
 
 

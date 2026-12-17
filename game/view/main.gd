@@ -199,6 +199,7 @@ func _ready() -> void:
 		steam = SteamApp.new()
 		if steam.start():
 			add_child(steam)
+			Session.steam = steam
 		else:
 			steam.free()
 			steam = null
