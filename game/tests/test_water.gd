@@ -51,7 +51,7 @@ func test_rain_hours_count_only_what_fell(t) -> void:
 func test_tank_gain_rates(t) -> void:
 	var storm := find_day("storm")
 	var heavy: float = Water.rain_hours(storm[0], storm[1], 27.0).heavy
-	t.eq(Water.tank_gain(storm[0], storm[1], 27.0), roundi(heavy * 12))
+	t.eq(Water.tank_gain(storm[0], storm[1], 27.0), roundi(heavy * Water.HEAVY_TIMES * Water.LID_FILLS), "a trickle off its lid")
 	var clear := find_day("clear")
 	t.eq(Water.tank_gain(clear[0], clear[1], 27.0), 0)
 	for d in [1, 2]:
@@ -61,7 +61,61 @@ func test_tank_gain_rates(t) -> void:
 	t.eq(Water.tank_gain(storm[0], storm[1], 27.0, last), 0)
 	var showers := find_day("showers")
 	var light: float = Water.rain_hours(showers[0], showers[1], 27.0).light
-	t.eq(Water.tank_gain(showers[0], showers[1], 27.0), roundi(light * 6))
+	t.eq(Water.tank_gain(showers[0], showers[1], 27.0), roundi(light * Water.LID_FILLS))
+	t.eq(Water.tank_gain(showers[0], showers[1], 27.0, Weather.DAY_START, null, 16.0), roundi(light * (Water.LID_FILLS + 16.0 * Water.ROOF_FILLS)), "and more off a roof")
+	t.eq(Water.tank_gain(storm[0], storm[1], 27.0, Weather.DAY_START, null, 16.0), roundi(heavy * Water.HEAVY_TIMES * (Water.LID_FILLS + 16.0 * Water.ROOF_FILLS)), "twice in heavy rain")
+
+
+func _roof(cells: Rect2i) -> Dictionary:
+	var out := {}
+	for cell in Plot.cells(cells):
+		out[cell] = {"what": "gable", "of": "planks", "turn": 0, "by": "Sam"}
+	return out
+
+
+func _tank_at(cell: Vector2i, extra := {}) -> Dictionary:
+	return {"what": "tank", "cell": cell, "turn": 0, "left": 0, "water": 0}.merged(extra, true)
+
+
+func test_roofs_join_up_side_by_side(t) -> void:
+	var roofs := _roof(Rect2i(0, 0, 3, 2))
+	roofs.merge(_roof(Rect2i(10, 10, 2, 2)))
+	roofs[Vector2i(3, 2)] = roofs[Vector2i(0, 0)]
+	var found := Water.roofs_of({"roofs": roofs})
+	var sizes := found.map(func(roof): return roof.size())
+	sizes.sort()
+	t.eq(sizes, [1, 4, 6], "corner to corner is two roofs")
+
+
+func test_tanks_catch_rain_off_roofs_beside_them(t) -> void:
+	var state := {"roofs": _roof(Rect2i(10, 10, 4, 4)), "builds": {
+		1: _tank_at(Vector2i(14, 10)),
+		2: _tank_at(Vector2i(8, 12)),
+		3: _tank_at(Vector2i(20, 10)),
+		4: _tank_at(Vector2i(15, 13)),
+		5: _tank_at(Vector2i(10, 15), {"left": 2}),
+	}}
+	var caught := Water.catches(state)
+	t.eq(caught.keys().filter(func(id): return id != 5).size(), 4, "not one still being built")
+	t.ok(not caught.has(5), "")
+	t.near(caught[1], 16.0 / 3.0, "beside it, shared three ways")
+	t.near(caught[2], 16.0 / 3.0, "")
+	t.near(caught[4], 16.0 / 3.0, "two tiles off still catches it")
+	t.near(caught[3], 0.0, "too far off")
+	var lone := Water.catches({"roofs": state.roofs, "builds": {1: state.builds[1]}})
+	t.near(lone[1], 16.0, "a roof to itself")
+	var placing := Water.catches({"roofs": state.roofs, "builds": {1: state.builds[1]}}, _tank_at(Vector2i(8, 10)))
+	t.near(placing[-1], 8.0, "one being placed would share it")
+	t.eq(Water.roofs_for(state, state.builds[1]).size(), 1, "")
+
+
+func test_a_tank_between_two_roofs_gets_some_of_each(t) -> void:
+	var roofs := _roof(Rect2i(0, 0, 4, 4))
+	roofs.merge(_roof(Rect2i(7, -2, 2, 2)))
+	var state := {"roofs": roofs, "builds": {1: _tank_at(Vector2i(4, 0)), 2: _tank_at(Vector2i(4, 2))}}
+	var caught := Water.catches(state)
+	t.near(caught[1], 8.0 + 4.0, "half the big one and all the small one, which is too far from the other")
+	t.near(caught[2], 8.0, "")
 
 
 func test_covered(t) -> void:

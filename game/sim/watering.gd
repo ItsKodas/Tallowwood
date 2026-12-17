@@ -40,6 +40,7 @@ func morning(ended: float, been_here: Array) -> void:
 	ids.sort()
 	var levels := {}
 	var tanks := {}
+	var roof := Water.catches(state)
 	for id: int in ids:
 		var build: Dictionary = state.builds[id]
 		if build.what != "tank":
@@ -49,7 +50,7 @@ func morning(ended: float, been_here: Array) -> void:
 		if build.left > 0 or Water.is_covered(state, Plot.cells_of(build)):
 			continue
 		var since: float = build.done_hour if build.get("done_day", -1) == day and build.has("done_hour") else Weather.DAY_START
-		levels[id] = mini(was + Water.tank_gain(number, day, ended, since, forced), Water.TANK_HOLDS)
+		levels[id] = mini(was + Water.tank_gain(number, day, ended, since, forced, roof.get(id, 0.0)), Water.TANK_HOLDS)
 		if levels[id] != was:
 			tanks[id] = levels[id]
 
