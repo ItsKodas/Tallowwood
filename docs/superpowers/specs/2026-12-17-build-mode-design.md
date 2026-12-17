@@ -259,10 +259,17 @@ on your jobs list.
     same tile.
   - **The fix is on the host, so it holds whatever a PC asks:**
     - `unplan` and `unwant` clear your own plans from anywhere, as now;
-    - they clear someone else's only when your character is within `Homestead.BUILD_REACH` of it;
-    - plans of others that are out of reach are skipped without a word.
+    - they clear someone else's only when your character is within reach of it (`Homestead.BUILD_REACH` plus
+      `REACH_SLACK`, as the host always adds);
+    - plans of others that are out of reach are skipped without a word;
+    - `unplan` also gets a "mine only" flag. Plan mode, and every clear that isn't a job, sends it, so a Plan-mode drag never
+      clears a friend's plans even when your character happens to be standing beside them.
   - **`unplan` stops sweeping up planned builds,** so clearing a floor or wall plan never takes a planned build with it.
-    Planned builds are only cleared by `unwant`.
+    Planned builds are only cleared by `unwant`. A take-down drag therefore sends `unplan` for the pieces, and one `unwant`
+    for each planned build inside it that it's allowed to clear. The "Clear N plans" count (`Drafting.clear`) counts only
+    those.
+  - **Two tests change with this:** `test_building.gd`'s "anyone can clear them" (Jo clearing Sam's far plans) and
+    "cleared along with the rest" (a planned bed swept up by `unplan`). Both are rewritten to the new rules.
   - So only a job, with your character standing there where everyone can see, clears a friend's plan.
 
 ### Your character doing the work
