@@ -425,10 +425,74 @@ func test_world_panel_takes_at_most_two_lines(t):
 	t.ok(line.size.x > line.wraps_at, "wider than it wraps at: %s" % line.size.x)
 	t.ok(Brush.words_size(whole, line.size.x, line.font_size).y <= two + 0.5, "the whole list fits in two lines here")
 	t.eq(line.text, whole, "so it's all there")
+	# With what doesn't belong as well, they have a line each, so the panel still fits above the hotbar.
+	var strays := ["strawberry_runners", "loaves", "wraps", "small_pack", "pineapple_tops", "pumpkin_seeds", "lettuce_seeds", "watering_can"]
+	var odd := put("shelves", AT + Vector2i(12, 0), {"tags": [], "items": ["glass"], "by": SAM})
+	for item in strays:
+		Bag.put(land.state.builds[odd].slots, item, 1)
+	var fourth := StoragePanel.new(odd)
+	tree.root.add_child(fourth)
+	for frame in 3:
+		await tree.process_frame
+	var one := Brush.words_size("A", -1.0, label.font_size).y
+	var odd_line: PixelLabel = _strays_lines(fourth)[0]
+	t.ok(odd_line.size.y <= one + 0.5, "what doesn't belong, one line: %s" % odd_line.size.y)
+	t.ok(odd_line.text.begins_with("Doesn't belong: Strawberry runners") and odd_line.text.ends_with("…"), odd_line.text)
+	t.ok(not odd_line.text.contains(", …"), "the dots follow a name")
+	land.state.builds[odd].takes.items = Storing.items_for("shelves").filter(func(item): return not item in strays)
+	fourth.refresh()
+	await tree.process_frame
+	var odd_takes: PixelLabel = _says(fourth)[0]
+	t.ok(odd_takes.size.y <= one + 0.5 and odd_takes.text.ends_with("…"), "and so does a long Takes: %s" % odd_takes.text)
 	panel.free()
 	other.free()
 	third.free()
+	fourth.free()
 	leave_session()
+
+
+# The visible lines saying what doesn't belong.
+func _strays_lines(panel: StoragePanel) -> Array:
+	return panel.find_children("*", "PixelLabel", true, false).filter(func(label: PixelLabel) -> bool:
+		return label.is_visible_in_tree() and label.text.begins_with("Doesn't belong: "))
+
+
+func test_world_panel_says_what_doesnt_belong(t):
+	in_session()
+	var tree: SceneTree = Engine.get_main_loop()
+	var food := put("crate", AT, {"tags": ["Food"], "items": [], "by": SAM})
+	Bag.put(land.state.builds[food].slots, "wood", 3)
+	Bag.put(land.state.builds[food].slots, "tomatoes", 2)
+	var bare := put("crate", AT + Vector2i(2, 0))
+	Bag.put(land.state.builds[bare].slots, "wood", 3)
+	var panel := StoragePanel.new(food)
+	tree.root.add_child(panel)
+	await tree.process_frame
+	var lines := _strays_lines(panel)
+	t.eq(lines.map(func(label): return label.text), ["Doesn't belong: Wood"], "the Food crate's wood")
+	var takes: PixelLabel = _says(panel)[0]
+	t.ok(lines[0].get_parent() == takes.get_parent() and lines[0].get_index() == takes.get_index() + 1, "right under Takes")
+	t.eq(lines[0].color, StorageMap.STRAY, "in the strays' colour")
+	land.request(SAM, "paste_takes", {"ids": [food], "takes": null})
+	panel.refresh()
+	t.eq(_strays_lines(panel), [], "it goes when a friend sets it to Anything")
+	land.request(SAM, "paste_takes", {"ids": [food], "takes": {"tags": ["Food"], "items": []}})
+	panel.refresh()
+	t.eq(_strays_lines(panel).map(func(label): return label.text), ["Doesn't belong: Wood"], "and comes back")
+	var other := StoragePanel.new(bare)
+	tree.root.add_child(other)
+	await tree.process_frame
+	t.eq(_strays_lines(other), [], "an Anything crate has none")
+	panel.free()
+	other.free()
+	leave_session()
+
+
+# A tag and an item of the same name are listed once.
+func test_world_panel_names_each_once(t):
+	t.eq(StoragePanel.takes_words({"tags": ["Wood", "Stone"], "items": ["wood", "glass", "stone"]}), "Wood, Stone, Glass", "the wood and stone items are under their tags")
+	t.eq(StoragePanel.takes_words({"tags": ["Raw"], "items": ["wood"]}), "Raw, Wood", "")
+	t.eq(StoragePanel.takes_words({"tags": [], "items": ["wood"]}), "Wood", "")
 
 
 # With many picked and two rows of stacks, the note's still in sight: it's out of the scroll, above Copy and Paste.

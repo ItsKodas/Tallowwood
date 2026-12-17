@@ -29,10 +29,12 @@ var _slots: SlotRow
 var _is_pallet := false
 var _who := Chunky.label("")
 var _switch := ChunkyButton.new([])
-# What it takes, if it can be set up: all of it, and the words and width it was last fitted to.
+# What it takes, if it can be set up, and what's in it that doesn't belong. {line: all it says, and in how many lines at
+# most}, and {line: that and the width it was last fitted to}.
 var _takes: PixelLabel = null
-var _takes_says := ""
-var _takes_was := []
+var _strays: PixelLabel = null
+var _says := {}
+var _was := {}
 # Mine, so it can be put in from as well as the hotbar.
 var pack_row := SlotRow.new(8)
 
@@ -77,9 +79,11 @@ func _init(build_id: int) -> void:
 	var parts := [Chunky.label(Things.BUILDS[build.what].name, Chunky.TITLE), shown]
 	if Storing.can_set(build.what):
 		_takes = Chunky.paragraph("", 300.0, Brush.WORDS - 1)
-		# It's wider once it's laid out, and more of the list fits.
-		_takes.resized.connect(_fit_takes)
-		parts += [_takes, Chunky.row([ChunkyButton.new([{"words": SET_UP}], func(): set_up.emit(id))])]
+		_strays = Chunky.paragraph("", 300.0, Brush.WORDS - 1, StorageMap.STRAY)
+		# They're wider once they're laid out, and more of the list fits.
+		for line in [_takes, _strays]:
+			line.resized.connect(_fit.bind(line))
+		parts += [_takes, _strays, Chunky.row([ChunkyButton.new([{"words": SET_UP}], func(): set_up.emit(id))])]
 	parts.append(Chunky.paragraph(hint, 300.0, Brush.WORDS - 1, Chunky.FAINT))
 	pack_row.list = "pack"
 	pack_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -162,8 +166,14 @@ func refresh() -> void:
 		_many.text = "%d of %d" % [Bag.count(slots, _heap), most]
 		_bar.share = float(Bag.count(slots, _heap)) / most
 	if _takes != null:
-		_takes_says = "Takes: %s" % takes_words(Session.state.builds[id].get("takes"))
-		_fit_takes()
+		var build: Dictionary = Session.state.builds[id]
+		var strays := Storing.strays(build)
+		# Two lines between them, so the tallest panel still fits above the hotbar. Set up shows the rest.
+		_says[_takes] = ["Takes: %s" % takes_words(build.get("takes")), 2 if strays.is_empty() else 1]
+		_says[_strays] = [StorageApp.strays_words(strays), 1]
+		_strays.visible = not strays.is_empty()
+		_fit(_takes)
+		_fit(_strays)
 	if _is_pallet:
 		return
 	if _heap != "" and not _heap in Things.GOODS:
@@ -172,26 +182,34 @@ func refresh() -> void:
 	_switch.parts = [{"words": "Let drivers buy" if _is_private() else "Make private"}]
 
 
-# What a setup takes, in words: the tags, then the items. No setup is Anything.
+# What a setup takes, in words: the tags, then the items. No setup is Anything. An item with a tag's name, such as wood
+# after Wood, isn't said twice.
 static func takes_words(takes: Variant) -> String:
 	if takes == null:
 		return StorageApp.ANYTHING
 	var names: Array = takes.tags.duplicate()
+	var tags: Array = takes.tags.map(func(tag: String) -> String: return tag.to_lower())
 	for item: String in takes.items:
-		names.append(Things.ITEMS[item].name)
+		var name: String = Things.ITEMS[item].name
+		if not name.to_lower() in tags:
+			names.append(name)
 	return ", ".join(names) if not names.is_empty() else "Nothing"
 
 
-func _fit_takes() -> void:
-	var width := maxf(_takes.wraps_at, _takes.size.x)
-	if [_takes_says, width] != _takes_was:
-		_takes_was = [_takes_says, width]
-		_takes.text = fitted(_takes_says, width, _takes.font_size)
+func _fit(line: PixelLabel) -> void:
+	if not _says.has(line):
+		return
+	var width := maxf(line.wraps_at, line.size.x)
+	var says: Array = _says[line]
+	if says + [width] != _was.get(line):
+		_was[line] = says + [width]
+		line.text = fitted(says[0], width, line.font_size, says[1])
 
 
-# A list of names in two lines at most, ending in dots after the last name that fits. Set up shows the rest.
-static func fitted(words: String, width: float, font_size := Brush.WORDS - 1) -> String:
-	var most := Brush.words_size("A\nA", -1.0, font_size).y
+# A list of names in two lines at most, or as many as it's given, ending in dots after the last name that fits. Set up
+# shows the rest.
+static func fitted(words: String, width: float, font_size := Brush.WORDS - 1, lines := 2) -> String:
+	var most := Brush.words_size("\n".join(range(lines).map(func(_i): return "A")), -1.0, font_size).y
 	if Brush.words_size(words, width, font_size).y <= most:
 		return words
 	var names := words.split(", ")

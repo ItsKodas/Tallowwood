@@ -192,6 +192,11 @@ static func requests_for(ids: Array, request: Dictionary) -> Array:
 	return out
 
 
+# What doesn't belong, in words.
+static func strays_words(items: Array) -> String:
+	return STRAYS % ", ".join(items.map(func(item): return Things.ITEMS[item].name))
+
+
 func chip(tag: String) -> Chip:
 	return _chips.get(tag)
 
@@ -302,7 +307,7 @@ func _fill() -> void:
 	stacks.visible = not counts.is_empty()
 	stacks.slots = counts.keys().map(func(item): return {"item": item, "count": counts[item]})
 	_strays.visible = not strays.is_empty()
-	_strays.text = STRAYS % ", ".join(strays.map(func(item): return Things.ITEMS[item].name)) if not strays.is_empty() else " "
+	_strays.text = strays_words(strays) if not strays.is_empty() else " "
 	if only_button != null:
 		only_button.visible = counts.has(_only)
 

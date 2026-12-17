@@ -269,3 +269,40 @@ func test_set_up_opens_the_storage_app_on_it(t):
 	t.eq(main.panel.app, PhonePanel.CONTACTS, "another app's open on the phone")
 	close_main()
 	restore_window()
+
+
+
+# The tallest a storage panel in the world gets: a long list of what it takes and of what doesn't belong, on each kind
+# that can be set up. It fits above the hotbar in a 1090x617 window, which is 1280x724 units at the usual size.
+func test_tallest_world_panel_fits_at_1090x617(t):
+	small_window()
+	Engine.get_main_loop().root.content_scale_size = Vector2i(1280, 720)
+	await open_main()
+	var kinds := Things.BUILDS.keys().filter(func(what): return Storing.can_set(what))
+	t.ok(kinds.has("shelves") and kinds.has("fridge"), "%s" % [kinds])
+	for what in kinds:
+		var id := put_build(what, Vector2i(Plot.START) + Vector2i(3, 0))
+		var held := Storing.items_for(what)
+		var strays := []
+		if what != "fridge":
+			var named := held.duplicate()
+			named.sort_custom(func(a, b): return Things.ITEMS[a].name.length() > Things.ITEMS[b].name.length())
+			strays = named.slice(0, mini(Things.BUILDS[what].slots, named.size() - 1))
+		land.state.builds[id].slots = Bag.empty(Things.BUILDS[what].slots)
+		land.state.builds[id].takes = {"tags": [], "items": held.filter(func(item): return not item in strays), "by": SAM}
+		for item in strays:
+			Bag.put(land.state.builds[id].slots, item, 1)
+		main.open_build(id)
+		await frames(4)
+		t.ok(main.panel is StoragePanel, "")
+		var words: Array = main.panel.find_children("*", "PixelLabel", true, false).filter(func(label): return label.is_visible_in_tree()).map(func(label): return label.text)
+		t.ok(words.any(func(one): return one.begins_with("Takes: ")), "%s says what it takes" % what)
+		t.eq(words.any(func(one): return one.begins_with("Doesn't belong: ")), what != "fridge", "%s says what doesn't belong: %s" % [what, words])
+		var rect: Rect2 = main.panel.get_global_rect()
+		t.ok(Rect2(Vector2.ZERO, main.get_viewport_rect().size).encloses(rect), "%s inside the window: %s" % [what, rect])
+		t.ok(rect.end.y <= main.hud.top_of_bar() + 0.5, "%s above the hotbar: %s, %s" % [what, rect, main.hud.top_of_bar()])
+		main.close_panel()
+		land.change({"do": "build", "id": id, "build": null})
+		await frames(2)
+	close_main()
+	restore_window()
