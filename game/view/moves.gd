@@ -14,7 +14,7 @@ const LANDS := 0.45
 const BUTT := 0.1
 const TWO_HANDED := ["axe", "pickaxe", "scythe", "hoe"]
 # How far down the scythe's shaft the other hand's handle is. The hand stays on it the whole swing.
-const SCYTHE_HAND := 0.52
+const SCYTHE_HAND := 0.36
 
 # {when: pose} for each swing, going round from 0 to 1. fast is how suddenly it gets there.
 const SWINGS := {
@@ -43,10 +43,10 @@ const SWINGS := {
 	# turns from far round to the right to far round to the left, the blade skimming along the ground the whole way, then
 	# lifts it a little to carry it back round. The hands stay on their handles.
 	"scythe": {
-		0.1: {"lean": 0.1, "twist": -1.0, "drop": 0.1, "at": Vector3(0.02, 0.6, 0.2), "along": Vector3(-0.3, -0.44, 0.8), "edge": Vector3(1.0, 0.0, 0.35), "slide": SCYTHE_HAND},
-		0.45: {"lean": 0.14, "twist": 0.1, "drop": 0.1, "at": Vector3(0.04, 0.6, 0.22), "along": Vector3(-0.12, -0.38, 0.84), "edge": Vector3(1.0, 0.0, 0.15), "slide": SCYTHE_HAND, "fast": 1.6},
-		0.62: {"lean": 0.12, "twist": 0.95, "drop": 0.1, "at": Vector3(0.06, 0.6, 0.2), "along": Vector3(0.05, -0.43, 0.86), "edge": Vector3(1.0, 0.0, -0.05), "slide": SCYTHE_HAND},
-		0.85: {"lean": 0.06, "twist": -0.2, "drop": 0.06, "at": Vector3(0.03, 0.66, 0.2), "along": Vector3(-0.2, -0.3, 0.92), "edge": Vector3(1.0, 0.0, 0.2), "slide": SCYTHE_HAND},
+		0.1: {"lean": 0.14, "twist": -1.0, "drop": 0.1, "at": Vector3(-0.062, 0.667, 0.101), "along": Vector3(-0.3, -0.45, 0.84), "edge": Vector3(1.0, 0.0, 0.35), "slide": SCYTHE_HAND},
+		0.45: {"lean": 0.13, "twist": 0.1, "drop": 0.1, "at": Vector3(-0.089, 0.658, 0.1), "along": Vector3(-0.12, -0.45, 0.88), "edge": Vector3(1.0, 0.0, 0.15), "slide": SCYTHE_HAND, "fast": 1.6},
+		0.62: {"lean": 0.14, "twist": 0.95, "drop": 0.1, "at": Vector3(-0.113, 0.668, 0.089), "along": Vector3(0.05, -0.45, 0.88), "edge": Vector3(1.0, 0.0, -0.05), "slide": SCYTHE_HAND},
+		0.85: {"lean": 0.08, "twist": -0.2, "drop": 0.07, "at": Vector3(-0.078, 0.674, 0.063), "along": Vector3(-0.2, -0.36, 0.91), "edge": Vector3(1.0, 0.0, 0.2), "slide": SCYTHE_HAND},
 	},
 	# One hand. The left steadies what's being hit, and gets out of the way a little.
 	"hammer": {
