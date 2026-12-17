@@ -1,0 +1,340 @@
+extends "res://tests/helper.gd"
+
+# The Storage app's side panel: what's in the storage picked, the chips for what it takes, single items, copy and paste.
+
+const ROOM := UiSize.LEAST_ROOM - Vector2.ONE * Hud.MARGIN * 2.0
+const AT := Vector2i(10, 10)
+
+var _was := []
+var _window := []
+# What the app asked for, as [action, args].
+var asked := []
+
+
+# A real window, the smallest there is, with a unit to each pixel, so words are as big as they would be.
+func in_session() -> void:
+	var root: Window = Engine.get_main_loop().root
+	_window = [root.size, root.content_scale_size]
+	root.size = Vector2i(UiSize.LEAST_ROOM)
+	root.content_scale_size = Vector2i(UiSize.LEAST_ROOM)
+	start([SAM, JO])
+	clear_land()
+	_was = [Session.state, Session.me, Session.world]
+	Session.state = land.state
+	Session.me = SAM
+	Session.world = land
+	asked = []
+	StorageApp.copied = null
+	StorageApp.has_copied = false
+
+
+func leave_session() -> void:
+	var root: Window = Engine.get_main_loop().root
+	root.size = _window[0]
+	root.content_scale_size = _window[1]
+	Session.state = _was[0]
+	Session.me = _was[1]
+	Session.world = _was[2]
+	StorageApp.copied = null
+	StorageApp.has_copied = false
+
+
+func put(what: String, cell: Vector2i, takes: Variant = null) -> int:
+	var id: int = land.state.next_id
+	var build := {"what": what, "cell": cell, "turn": 0, "left": 0}
+	if Things.BUILDS[what].has("slots"):
+		build.slots = Bag.empty(Things.BUILDS[what].slots)
+	if takes != null:
+		build.takes = takes
+	land.change({"do": "build", "id": id, "build": build})
+	return id
+
+
+# Sized and placed as Main does it, once it's finished turning, with what it asks written down as well as asked.
+func opened() -> PhonePanel:
+	var tree: SceneTree = Engine.get_main_loop()
+	var phone := PhonePanel.new(PhonePanel.STORAGE)
+	tree.root.add_child(phone)
+	await tree.create_timer(PhonePanel.TURN_SECONDS + 0.1).timeout
+	for frame in 3:
+		laid(phone)
+		await tree.process_frame
+	laid(phone)
+	phone.storage().ask = func(action: String, args: Dictionary) -> void:
+		asked.append([action, args.duplicate(true)])
+		Session.ask(action, args)
+	return phone
+
+
+func laid(phone: PhonePanel) -> void:
+	phone.room = ROOM
+	phone.fit(ROOM)
+	phone.reset_size()
+	phone.position = ((ROOM - phone.size) / 2.0).round().max(Vector2.ZERO)
+
+
+# Picked, and laid out again.
+func picks(phone: PhonePanel, ids: Array) -> StorageApp:
+	var app := phone.storage()
+	app.pick(ids)
+	for frame in 3:
+		app.refresh()
+		laid(phone)
+		await Engine.get_main_loop().process_frame
+	return app
+
+
+func test_chip_states(t):
+	in_session()
+	var food := put("crate", AT, {"tags": ["Food"], "items": [], "by": SAM})
+	var open := put("crate", AT + Vector2i(2, 0))
+	var state := land.state
+	t.eq(StorageApp.chip_state(state, [food, open], "Food"), "half", "one of two takes Food")
+	t.eq(StorageApp.chip_state(state, [food, open], "Wood"), "off", "neither takes Wood")
+	t.eq(StorageApp.chip_state(state, [food, open], StorageApp.ANYTHING), "half", "one of two takes Anything")
+	t.eq(StorageApp.chip_state(state, [food], "Food"), "on", "")
+	t.eq(StorageApp.chip_state(state, [open], StorageApp.ANYTHING), "on", "")
+	t.eq(StorageApp.chip_state(state, [food], StorageApp.ANYTHING), "off", "")
+	var fridge := put("fridge", AT + Vector2i(4, 0))
+	t.eq(StorageApp.chip_state(state, [food, fridge], "Food"), "on", "the fridge can't hold Food, so it doesn't make it half")
+	leave_session()
+
+
+func test_chip_click_asks_once_per_chunk(t):
+	var ids := range(1000, 1130)
+	var bodies := StorageApp.requests_for(ids, {"tag": "Food", "item": "", "is_on": true})
+	t.eq(bodies.size(), 2, "two requests")
+	t.eq(bodies.map(func(body): return body.ids.size()), [120, 10], "of 120 and 10")
+	t.eq(bodies[0].ids + bodies[1].ids, ids, "every id once, in order")
+	for body in bodies:
+		t.eq([body.tag, body.item, body.is_on], ["Food", "", true], "")
+	in_session()
+	var crates := []
+	for i in 130:
+		crates.append(put("crate", AT + Vector2i(i % 13 * 2, i / 13 * 2)))
+	var phone: PhonePanel = await opened()
+	var app: StorageApp = await picks(phone, crates)
+	t.eq(app.title.text, "130 picked", "")
+	app.chip("Food").pressed.emit()
+	t.eq(asked.map(func(one): return [one[0], one[1].ids.size(), one[1].tag, one[1].is_on]), [["takes", 120, "Food", true], ["takes", 10, "Food", true]], "a chip off asks to turn it on, once a chunk")
+	t.ok(crates.all(func(id): return land.state.builds[id].get("takes", {}).get("tags") == ["Food"]), "all 130 take Food")
+	await picks(phone, crates)
+	asked = []
+	app.chip(StorageApp.ANYTHING).pressed.emit()
+	t.eq(asked.map(func(one): return [one[0], one[1].ids.size(), one[1].takes]), [["paste_takes", 120, null], ["paste_takes", 10, null]], "Anything clears them")
+	t.ok(crates.all(func(id): return not land.state.builds[id].has("takes")), "")
+	await picks(phone, crates)
+	asked = []
+	app.chip(StorageApp.ANYTHING).pressed.emit()
+	t.eq(asked, [], "Anything that's already on asks nothing")
+	land.request(SAM, "takes", {"ids": crates.slice(0, 100), "tag": "Food", "item": "", "is_on": true})
+	await picks(phone, crates)
+	t.eq(app.chip("Food").state, "half", "")
+	app.chip("Food").pressed.emit()
+	t.eq(asked.map(func(one): return [one[1].ids.size(), one[1].is_on]), [[120, true], [10, true]], "a half chip turns it on for all")
+	await picks(phone, crates)
+	asked = []
+	t.eq(app.chip("Food").state, "on", "")
+	app.chip("Food").pressed.emit()
+	t.eq(asked.map(func(one): return [one[1].ids.size(), one[1].is_on]), [[120, false], [10, false]], "a chip that's on asks to turn it off")
+	t.ok(crates.all(func(id): return not land.state.builds[id].has("takes")), "and they're all Anything again")
+	phone.free()
+	leave_session()
+
+
+func test_strays_line(t):
+	in_session()
+	var id := put("crate", AT, {"tags": ["Food"], "items": [], "by": SAM})
+	Bag.put(land.state.builds[id].slots, "wood", 5)
+	Bag.put(land.state.builds[id].slots, "tomatoes", 3)
+	var phone: PhonePanel = await opened()
+	var app: StorageApp = await picks(phone, [id])
+	t.eq(app.title.text, "Crate", "one picked shows its name")
+	t.ok("Doesn't belong: Wood" in app.words_shown(), "the strays line: %s" % [app.words_shown()])
+	t.eq(app.stacks.slots, [{"item": "wood", "count": 5}, {"item": "tomatoes", "count": 3}], "what's in it")
+	var open := put("crate", AT + Vector2i(2, 0))
+	Bag.put(land.state.builds[open].slots, "wood", 4)
+	await picks(phone, [open])
+	t.ok(not app.words_shown().any(func(words): return words.begins_with("Doesn't belong")), "an Anything crate has no strays")
+	await picks(phone, [id, open])
+	t.eq(app.stacks.slots, [{"item": "wood", "count": 9}, {"item": "tomatoes", "count": 3}], "summed over what's picked")
+	t.ok("Doesn't belong: Wood" in app.words_shown(), "")
+	phone.free()
+	leave_session()
+
+
+func test_copy_and_paste(t):
+	in_session()
+	var wood := put("crate", AT, {"tags": ["Wood"], "items": [], "by": JO})
+	var b := put("crate", AT + Vector2i(2, 0))
+	var c := put("crate", AT + Vector2i(4, 0), {"tags": ["Food"], "items": ["glass"], "by": JO})
+	var phone: PhonePanel = await opened()
+	var app: StorageApp = await picks(phone, [])
+	t.ok(app.copy_button.disabled, "nothing to copy with none picked")
+	t.ok(app.paste_button.disabled, "nor to paste")
+	await picks(phone, [wood])
+	t.ok(not app.copy_button.disabled, "one picked can be copied")
+	t.ok(app.paste_button.disabled, "nothing's copied yet")
+	app.copy_button.pressed.emit()
+	t.eq(StorageApp.copied, {"tags": ["Wood"], "items": []}, "copied, without who set it")
+	t.eq(asked, [], "copying asks nothing")
+	await picks(phone, [b, c])
+	t.ok(app.copy_button.disabled, "Copy is greyed with two picked")
+	t.ok(not app.paste_button.disabled, "")
+	app.paste_button.pressed.emit()
+	t.eq(asked, [["paste_takes", {"ids": [b, c], "takes": {"tags": ["Wood"], "items": []}}]], "one paste")
+	for id in [b, c]:
+		t.eq(land.state.builds[id].takes, {"tags": ["Wood"], "items": [], "by": SAM}, "pasted onto %d" % id)
+	await picks(phone, [b])
+	app.copy_button.pressed.emit()
+	await picks(phone, [c])
+	t.eq(StorageApp.copied, {"tags": ["Wood"], "items": []}, "")
+	var open := put("crate", AT + Vector2i(6, 0))
+	await picks(phone, [open])
+	app.copy_button.pressed.emit()
+	t.eq([StorageApp.has_copied, StorageApp.copied], [true, null], "copying Anything")
+	await picks(phone, [c])
+	asked = []
+	app.paste_button.pressed.emit()
+	t.eq(asked, [["paste_takes", {"ids": [c], "takes": null}]], "pastes Anything")
+	t.ok(not land.state.builds[c].has("takes"), "")
+	phone.free()
+	leave_session()
+
+
+func test_cant_take_says_how_many(t):
+	in_session()
+	var crate := put("crate", AT)
+	var fridge := put("fridge", AT + Vector2i(2, 0))
+	var pile := put("wood_stockpile", AT + Vector2i(5, 0))
+	t.eq(StorageApp.cant_take(land.state, [crate, fridge], "Wood"), 1, "the fridge can't")
+	t.eq(StorageApp.cant_take(land.state, [crate, fridge, pile], "Wood"), 2, "nor can a stockpile: it has no setup")
+	t.eq(StorageApp.cant_take(land.state, [crate], "Wood"), 0, "")
+	var phone: PhonePanel = await opened()
+	var app: StorageApp = await picks(phone, [crate, fridge])
+	t.eq(app.title.text, "2 picked", "")
+	t.ok(app.chip("Wood") != null and app.chip("Meal") != null, "chips for what either can hold")
+	app.chip("Wood").pressed.emit()
+	await picks(phone, [crate, fridge])
+	t.eq(app.note.text, "1 can't take Wood", "")
+	t.ok(app.note.is_visible_in_tree(), "it shows")
+	t.eq(app.note.get_index(), app.chip("Wood").get_parent().get_index() + 1, "right under the chips, above the + Item grid")
+	t.eq(asked.map(func(one): return one[1].ids), [[crate]], "the fridge is left out")
+	t.eq(land.state.builds[crate].takes.tags, ["Wood"], "")
+	t.ok(not land.state.builds[fridge].has("takes"), "")
+	await picks(phone, [pile])
+	t.eq(app.chip("Wood"), null, "a stockpile has no chips")
+	phone.free()
+	leave_session()
+
+
+func test_items_beside_the_chips(t):
+	in_session()
+	var crate := put("crate", AT, {"tags": [], "items": ["glass"], "by": SAM})
+	Bag.put(land.state.builds[crate].slots, "glass", 2)
+	var phone: PhonePanel = await opened()
+	var app: StorageApp = await picks(phone, [crate])
+	t.ok(app.wanted_button("glass") != null, "glass shows beside the chips")
+	t.ok(not app.is_adding(), "the grid's shut")
+	app.add_item_button.pressed.emit()
+	await picks(phone, [crate])
+	t.ok(app.is_adding(), "+ Item opens it")
+	t.eq(app.grid_items(), Storing.items_for("crate"), "every item a crate can hold, in order")
+	app.grid_button("bricks").pressed.emit()
+	t.eq(asked.back(), ["takes", {"ids": [crate], "tag": "", "item": "bricks", "is_on": true}], "clicking one adds it")
+	await picks(phone, [crate])
+	t.eq(land.state.builds[crate].takes.items, ["glass", "bricks"], "")
+	t.ok(app.wanted_button("bricks") != null, "")
+	app.wanted_button("glass").pressed.emit()
+	t.eq(asked.back(), ["takes", {"ids": [crate], "tag": "", "item": "glass", "is_on": false}], "clicking one beside the chips takes it off")
+	await picks(phone, [crate])
+	t.eq(land.state.builds[crate].takes.items, ["bricks"], "")
+	t.eq(app.only_button, null, "no Only this until a stack is clicked")
+	app.stacks.clicked.emit(0, false)
+	await picks(phone, [crate])
+	t.ok(app.only_button != null, "Only this, for the glass")
+	app.only_button.pressed.emit()
+	t.eq(asked.back(), ["paste_takes", {"ids": [crate], "takes": {"tags": [], "items": ["glass"]}}], "")
+	phone.free()
+	leave_session()
+
+
+func test_panel_follows_a_friends_change(t):
+	in_session()
+	var crate := put("crate", AT)
+	var phone: PhonePanel = await opened()
+	var app: StorageApp = await picks(phone, [crate])
+	t.eq(app.chip("Food").state, "off", "")
+	t.eq(app.chip(StorageApp.ANYTHING).state, "on", "")
+	t.eq(land.request(JO, "takes", {"ids": [crate], "tag": "Food", "item": "", "is_on": true}), "", "Jo sets Food")
+	app.refresh()
+	t.eq(app.chip("Food").state, "on", "on the next refresh")
+	t.eq(app.chip(StorageApp.ANYTHING).state, "off", "")
+	phone.free()
+	leave_session()
+
+
+# Controller ruling: storage a friend takes down while it's picked drops out, so it's never counted or sent.
+func test_storage_taken_down_drops_out(t):
+	in_session()
+	var a := put("crate", AT)
+	var b := put("crate", AT + Vector2i(2, 0))
+	var phone: PhonePanel = await opened()
+	var app: StorageApp = await picks(phone, [a, b])
+	t.eq(app.title.text, "2 picked", "")
+	land.change({"do": "build", "id": b, "build": null})
+	app.refresh()
+	t.eq(app.picked_ids, [a], "b dropped out")
+	t.eq(app.map.picked_ids, [a], "and off the map")
+	t.eq(app.title.text, "Crate", "")
+	app.chip("Wood").pressed.emit()
+	t.eq(asked.map(func(one): return one[1].ids), [[a]], "only a is sent")
+	app.pick([b, a])
+	t.eq(app.picked_ids, [a], "a dead id isn't picked")
+	land.change({"do": "build", "id": a, "build": null})
+	app.refresh()
+	t.eq(app.picked_ids, [], "")
+	t.eq(app.chip("Wood"), null, "no chips with nothing picked")
+	phone.free()
+	leave_session()
+
+
+func test_panel_fits_at_1090x617(t):
+	in_session()
+	var tags := Storing.tags_for("crate")
+	t.eq(tags.size(), 8, "a crate has 8 tags")
+	var items := ["glass", "bricks", "wireless", "flashlight", "hiking_pack", "pineapple_tops"]
+	var crate := put("crate", AT, {"tags": tags, "items": items, "by": SAM})
+	var other := put("shelves", AT + Vector2i(2, 0), {"tags": ["Food"], "items": [], "by": SAM})
+	for item in ["wood", "stone", "garden_salad", "planks"]:
+		Bag.put(land.state.builds[other].slots, item, 2)
+	Bag.put(land.state.builds[crate].slots, "glass", 99)
+	var phone: PhonePanel = await opened()
+	for ids in [[crate], [crate, other]]:
+		var app: StorageApp = await picks(phone, ids)
+		app.add_item_button.pressed.emit()
+		app.stacks.clicked.emit(0, false)
+		await picks(phone, ids)
+		var panel := app.panel.get_global_rect()
+		t.ok(panel.size.x >= 250.0 and panel.size.x <= 320.0, "about 300 wide: %s" % panel.size.x)
+		t.ok(phone.get_global_rect().grow(0.5).encloses(panel), "the panel's inside the phone")
+		t.ok(Rect2(Vector2.ZERO, UiSize.LEAST_ROOM).encloses(phone.get_global_rect()), "the phone's inside the window: %s" % phone.get_global_rect())
+		var wide := []
+		var cut := []
+		var shown := 0
+		for part: Control in app.panel.find_children("*", "Control", true, false):
+			if not part.is_visible_in_tree() or part is ScrollBar:
+				continue
+			shown += 1
+			var rect := part.get_global_rect()
+			if rect.position.x < panel.position.x - 0.5 or rect.end.x > panel.end.x + 0.5:
+				wide.append("%s %s" % [part.get_class(), rect])
+			if part is PixelLabel and part.wraps_at <= 0.0 and Brush.words_size(part.text, -1.0, part.font_size).x > part.size.x + 0.5:
+				cut.append(part.text)
+		t.ok(shown > 40, "chips, icons and the grid are there: %d" % shown)
+		t.eq(wide, [], "nothing wider than the panel with %d picked" % ids.size())
+		t.eq(cut, [], "no words cut")
+		t.ok(app.chip("Building") != null and app.wanted_button("pineapple_tops") != null, "")
+		app.add_item_button.pressed.emit()
+	phone.free()
+	leave_session()

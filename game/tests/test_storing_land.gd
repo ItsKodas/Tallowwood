@@ -99,6 +99,19 @@ func test_the_largest_paste_fits_a_request(t):
 	t.ok(Messages.fits("request", {"action": "takes", "args": {"ids": ids, "tag": "Building", "item": "", "is_on": true}, "tag": ""}), "one tag")
 
 
+# The Storage app sends a box of 130 in chunks, and every one of them is set.
+func test_a_chip_on_130_crates_sets_them_all(t):
+	begin()
+	var crates := []
+	for i in 130:
+		crates.append(put("crate", Vector2i(10 + i % 13 * 2, 20 + i / 13 * 2)))
+	var bodies := StorageApp.requests_for(crates, {"tag": "Food", "item": "", "is_on": true})
+	t.eq(bodies.size(), 2, "")
+	for body in bodies:
+		t.eq(land.request(SAM, "takes", body), "", "")
+	t.ok(crates.all(func(id): return land.state.builds[id].get("takes", {}).get("tags") == ["Food"]), "all 130 take Food")
+
+
 func test_a_save_with_takes_loads_and_checks(t):
 	begin()
 	var id := put("crate")

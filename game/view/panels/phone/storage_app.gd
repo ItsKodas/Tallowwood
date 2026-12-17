@@ -1,17 +1,66 @@
 class_name StorageApp
 extends VBoxContainer
 
-# Where everything's kept: the plot from above, and what each storage takes. The phone turns sideways for it.
+# Where everything's kept: the plot from above, and what each storage takes. The phone turns sideways for it. Storage
+# picked on the map shows in the panel beside it: what's in it, and chips for what it takes, for one or many at once.
 
 signal back
 
+const ANYTHING := "Anything"
+const ADD_ITEM := "+ Item"
+const ONLY_THIS := "Only this"
+const COPY := "Copy"
+const PASTE := "Paste"
+const PICKED := "%d picked"
+const CANT_TAKE := "%d can't take %s"
+const STRAYS := "Doesn't belong: %s"
+const TAKES := "Takes:"
+const HOW := "Click storage on the map, or drag a box round some."
+const EMPTY := "Empty"
+# The side panel, and the room round what's in it.
+const WIDE := 300.0
+const PAD := 8.0
+# What's in the panel is this wide, leaving room for the scroll bar.
+const INNER := WIDE - PAD * 2.0 - ChunkyScroll.ROOM - ChunkyScroll.BAR
+const WORDS := Brush.WORDS - 1
+
+# What Copy took, while the game's open, and only mine. Null is Anything, once something's been copied.
+static var copied: Variant = null
+static var has_copied := false
+
 # The storage picked, by id.
 var picked_ids: Array = []
-# The rest of the screen, under the title: the map and the side panel go in it.
-var body := Control.new()
+# The rest of the screen, under the tabs: the map, and the side panel.
+var body := HBoxContainer.new()
 var map := StorageMap.new()
+var panel: ChunkyPanel
+var title := Chunky.label("", Brush.WORDS)
+# What's in what's picked, a stack for each item with them all added up.
+var stacks: SlotRow = null
+# How many of what's picked can't take the chip I'm pointing at or last clicked.
+var note := Chunky.paragraph(" ", INNER, WORDS, News.COLORS[News.WARNING])
+var copy_button := ChunkyButton.new([{"words": COPY}], _copy)
+var paste_button := ChunkyButton.new([{"words": PASTE}], _paste)
+var add_item_button: ChunkyButton = null
+var only_button: ChunkyButton = null
 # Everyone here and every staff walker, on the ground. Main says how to find them, as it does for the M map.
 var spots_from := func() -> Array: return []
+# How it asks the host. Tests listen in.
+var ask := func(action: String, args: Dictionary) -> void: Session.ask(action, args)
+# What changes with each thing picked, so it's drawn again: the parts above Copy and Paste.
+var _parts := Chunky.stack([], 8)
+# {tag: its chip}, {item: its button beside the chips}, {item: its button in the + Item grid}.
+var _chips := {}
+var _wanted := {}
+var _grid := {}
+var _is_adding := false
+# The item of the stack clicked, offering Only this, or "".
+var _only := ""
+# The chip under the pointer, and the one last clicked, for the note.
+var _pointed := ""
+var _said := ""
+# What the panel last showed, so it's only drawn again when that changes.
+var _shown: Variant = null
 
 
 func _init() -> void:
@@ -19,24 +68,355 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(PhonePanel.head("Storage", func(): back.emit()))
+	add_child(_tabs())
+	body.add_theme_constant_override("separation", 10)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(body)
-	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map.picked.connect(pick)
 	body.add_child(map)
+	title.can_trim = true
+	title.at_least = INNER
+	var scroll := ChunkyScroll.new(Chunky.stack([title, _parts], 8))
+	# As tall as the panel, whatever's in it: the wheel moves the rest.
+	scroll.at_most = 0.0
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel = ChunkyPanel.new([scroll, Chunky.row([copy_button, paste_button], 6)], PAD, 8)
+	panel.line = PhonePanel.EDGE
+	panel.custom_minimum_size.x = WIDE
+	panel.size_flags_vertical = Control.SIZE_FILL
+	body.add_child(panel)
+	_show()
 
 
+# The note's out of the panel while there are no chips for it to go under, so it goes with the app.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(note) and note.get_parent() == null:
+		note.free()
+
+
+# Back, and a tab for each part of the app. Zones come later.
+func _tabs() -> Control:
+	var storage := ChunkyButton.new([{"words": "Storage"}])
+	storage.is_main = true
+	storage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return Chunky.row([ChunkyButton.new([{"words": "Back"}], func(): back.emit()), storage], 10)
+
+
+# Picked on the map, or by the world's Set up. Storage that's gone isn't picked.
 func pick(ids: Array) -> void:
-	picked_ids = ids.duplicate()
+	var now := _standing(ids)
+	if now != picked_ids:
+		_only = ""
+		_said = ""
+	picked_ids = now
 	map.picked_ids = picked_ids.duplicate()
 	map.queue_redraw()
+	refresh()
 
 
-# Each frame the phone's open.
+# Each frame the phone's open. Storage a friend has taken down drops out, so it's never counted or sent.
 func refresh() -> void:
 	map.spots = spots_from.call()
+	if not Session.is_in():
+		return
+	var standing := _standing(picked_ids)
+	if standing != picked_ids:
+		picked_ids = standing
+		map.picked_ids = picked_ids.duplicate()
+		map.queue_redraw()
+	var now := _now()
+	if now != _shown:
+		_shown = now
+		_show()
+	_say()
+
+
+func _standing(ids: Array) -> Array:
+	if not Session.is_in():
+		return []
+	var builds: Dictionary = Session.state.builds
+	return ids.filter(func(id): return builds.has(id) and StorageMap.is_storage(builds[id]))
+
+
+# Everything the panel shows comes from this.
+func _now() -> Array:
+	var builds: Dictionary = Session.state.builds
+	var each := picked_ids.map(func(id): return [builds[id].what, builds[id].get("takes"), builds[id].get("slots")])
+	return [picked_ids.duplicate(), each, has_copied, copied, _is_adding, _only].duplicate(true)
+
+
+# On, off or half: how many of the picked that could take the tag do. Anything is on for those with no setup.
+static func chip_state(state: Dictionary, ids: Array, tag: String) -> String:
+	var could := 0
+	var does := 0
+	for id in ids:
+		var build: Dictionary = state.builds.get(id, {})
+		if build.is_empty() or not Storing.can_set(build.what):
+			continue
+		var takes: Variant = build.get("takes")
+		if tag == ANYTHING:
+			could += 1
+			does += 1 if takes == null else 0
+		elif tag in Storing.tags_for(build.what):
+			could += 1
+			does += 1 if takes != null and tag in takes.tags else 0
+	return "off" if does == 0 else "on" if does == could else "half"
+
+
+# How many of the picked can't take the tag. Stockpiles can't take any: they have no setup.
+static func cant_take(state: Dictionary, ids: Array, tag: String) -> int:
+	return ids.filter(func(id):
+		var build: Dictionary = state.builds.get(id, {})
+		return not build.is_empty() and not (Storing.can_set(build.what) and tag in Storing.tags_for(build.what))).size()
+
+
+# What a click sends: the same request for each chunk of ids, so each stays small enough to send.
+static func requests_for(ids: Array, request: Dictionary) -> Array:
+	var out := []
+	for i in range(0, ids.size(), Storing.MOST_AT_ONCE):
+		out.append(request.merged({"ids": ids.slice(i, i + Storing.MOST_AT_ONCE)}, true))
+	return out
+
+
+func chip(tag: String) -> Chip:
+	return _chips.get(tag)
+
+
+func wanted_button(item: String) -> ChunkyButton:
+	return _wanted.get(item)
+
+
+func grid_button(item: String) -> ChunkyButton:
+	return _grid.get(item)
+
+
+func grid_items() -> Array:
+	return _grid.keys()
+
+
+func is_adding() -> bool:
+	return _is_adding
+
+
+# Every line of words showing in the panel.
+func words_shown() -> Array:
+	return panel.find_children("*", "PixelLabel", true, false).filter(func(label: PixelLabel) -> bool:
+		return label.is_visible_in_tree()).map(func(label: PixelLabel) -> String: return label.text)
+
+
+# The picked that have a setup to change.
+func _settable() -> Array:
+	var builds: Dictionary = Session.state.builds
+	return picked_ids.filter(func(id): return Storing.can_set(builds[id].what))
+
+
+func _holding(ids: Array, item: String) -> Array:
+	return ids.filter(func(id): return item in Storing.items_for(Session.state.builds[id].what))
+
+
+func _show() -> void:
+	# The chip that was pointed at is gone, and won't say the pointer's left it.
+	_pointed = ""
+	_chips = {}
+	_wanted = {}
+	_grid = {}
+	stacks = null
+	add_item_button = null
+	only_button = null
+	for part in _parts.get_children():
+		_parts.remove_child(part)
+		# The note stays, for the next time.
+		if part != note:
+			part.queue_free()
+	var settable := _settable() if Session.is_in() else []
+	copy_button.disabled = settable.size() != 1 or picked_ids.size() != 1
+	paste_button.disabled = not has_copied or settable.is_empty()
+	title.visible = not picked_ids.is_empty()
+	if picked_ids.is_empty():
+		_parts.add_child(PhonePanel.words(HOW, WORDS, Brush.LIGHT, INNER))
+		return
+	var state := Session.state
+	title.text = Things.BUILDS[state.builds[picked_ids[0]].what].name if picked_ids.size() == 1 else PICKED % picked_ids.size()
+	_show_contents(state)
+	if settable.is_empty():
+		return
+	_parts.add_child(Chunky.label(TAKES, WORDS, Chunky.FAINT))
+	_parts.add_child(_takes(state, settable))
+	_parts.add_child(note)
+	if _is_adding:
+		_parts.add_child(_adding(settable))
+
+
+# What's in it all, added up, any of it that doesn't belong, and Only this for a stack that's been clicked.
+func _show_contents(state: Dictionary) -> void:
+	var counts := {}
+	var strays := []
+	for id in picked_ids:
+		var build: Dictionary = state.builds[id]
+		for slot in build.get("slots", []):
+			if slot != null:
+				counts[slot.item] = counts.get(slot.item, 0) + slot.count
+		for item in Storing.strays(build):
+			if not item in strays:
+				strays.append(item)
+	if counts.is_empty():
+		_parts.add_child(Chunky.label(EMPTY, WORDS, Chunky.FAINT))
+	else:
+		var each := Pixels.of(self) if is_inside_tree() else Pixels.UNITS
+		stacks = SlotRow.new(maxi(floori((INNER + SlotRow.GAP * each) / ((SlotRow.CELL + SlotRow.GAP) * each)), 1))
+		stacks.slots = counts.keys().map(func(item): return {"item": item, "count": counts[item]})
+		stacks.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		stacks.clicked.connect(func(slot, _is_right):
+			_only = stacks.slots[slot].item if _only != stacks.slots[slot].item else ""
+			refresh())
+		_parts.add_child(stacks)
+	if not strays.is_empty():
+		var names := ", ".join(strays.map(func(item): return Things.ITEMS[item].name))
+		_parts.add_child(PhonePanel.words(STRAYS % names, WORDS, StorageMap.STRAY, INNER))
+	var holding := _holding(_settable(), _only) if counts.has(_only) else []
+	if not holding.is_empty():
+		only_button = ChunkyButton.new([{"words": ONLY_THIS, "size": WORDS}, {"icon": _only}], _send.bind("paste_takes", holding, {"takes": {"tags": [], "items": [_only]}}))
+		only_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_parts.add_child(only_button)
+
+
+# Anything, the chips for every tag any of them could take, single items as icons, and + Item.
+func _takes(state: Dictionary, settable: Array) -> Control:
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 4)
+	flow.add_theme_constant_override("v_separation", 4)
+	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tags := [ANYTHING] + Storing.TAGS.filter(func(tag): return settable.any(func(id): return tag in Storing.tags_for(state.builds[id].what)))
+	for tag in tags:
+		var one := Chip.new(tag, _flip.bind(tag))
+		one.state = chip_state(state, settable, tag)
+		one.mouse_entered.connect(func(): _pointed = tag)
+		one.mouse_exited.connect(func():
+			if _pointed == tag:
+				_pointed = "")
+		_chips[tag] = one
+		flow.add_child(one)
+	for id in settable:
+		var takes: Variant = state.builds[id].get("takes")
+		for item in takes.items if takes != null else []:
+			if not _wanted.has(item):
+				var button := _icon(item, _set_item.bind(item, false))
+				button.is_main = _wanted_by_all(settable, item)
+				_wanted[item] = button
+				flow.add_child(button)
+	add_item_button = ChunkyButton.new([{"words": ADD_ITEM, "size": WORDS}], func():
+		_is_adding = not _is_adding
+		refresh())
+	add_item_button.pad = Chip.ROOM
+	add_item_button.is_main = _is_adding
+	flow.add_child(add_item_button)
+	return flow
+
+
+# Every item any of them can hold, as icons. Clicking one adds it.
+func _adding(settable: Array) -> Control:
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 2)
+	flow.add_theme_constant_override("v_separation", 2)
+	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for id in settable:
+		for item in Storing.items_for(Session.state.builds[id].what):
+			if not _grid.has(item):
+				var button := _icon(item, _set_item.bind(item, true))
+				button.is_main = _wanted_by_all(settable, item)
+				_grid[item] = button
+				flow.add_child(button)
+	return flow
+
+
+func _icon(item: String, on_press: Callable) -> ChunkyButton:
+	var out := ChunkyButton.new([{"icon": item}], on_press)
+	out.pad = Vector2(3.0, 3.0)
+	out.tooltip_text = Things.ITEMS[item].name
+	return out
+
+
+func _wanted_by_all(settable: Array, item: String) -> bool:
+	var holding := _holding(settable, item)
+	return not holding.is_empty() and holding.all(func(id):
+		var takes: Variant = Session.state.builds[id].get("takes")
+		return takes != null and item in takes.items)
+
+
+func _say() -> void:
+	var tag := _pointed if _pointed != "" else _said
+	var many := cant_take(Session.state, picked_ids, tag) if tag != "" and tag != ANYTHING and not picked_ids.is_empty() else 0
+	var words := CANT_TAKE % [many, tag] if many > 0 else " "
+	if note.text != words:
+		note.text = words
+	note.visible = many > 0
+
+
+# A chip on, or off if it's on for all of them. Anything opens them all up.
+func _flip(tag: String) -> void:
+	_said = tag
+	var state := Session.state
+	var settable := _settable()
+	var now := chip_state(state, settable, tag)
+	if tag == ANYTHING:
+		if now != "on":
+			_send("paste_takes", settable, {"takes": null})
+		return
+	var holding := settable.filter(func(id): return tag in Storing.tags_for(state.builds[id].what))
+	_send("takes", holding, {"tag": tag, "item": "", "is_on": now != "on"})
+
+
+func _set_item(item: String, is_on: bool) -> void:
+	_send("takes", _holding(_settable(), item), {"tag": "", "item": item, "is_on": is_on})
+
+
+func _copy() -> void:
+	var settable := _settable()
+	if settable.size() != 1 or picked_ids.size() != 1:
+		return
+	var takes: Variant = Session.state.builds[settable[0]].get("takes")
+	copied = null if takes == null else {"tags": takes.tags.duplicate(), "items": takes.items.duplicate()}
+	has_copied = true
+	refresh()
+
+
+# What's copied, onto everything picked that can take any of it.
+func _paste() -> void:
+	if not has_copied:
+		return
+	var builds: Dictionary = Session.state.builds
+	var ids := _settable().filter(func(id): return copied == null or Storing.cleaned(copied, builds[id].what) != null)
+	_send("paste_takes", ids, {"takes": copied})
+
+
+func _send(action: String, ids: Array, request: Dictionary) -> void:
+	for one in requests_for(ids, request.duplicate(true)):
+		ask.call(action, one)
+
+
+# A tag that's on for all of them, some of them, or none.
+class Chip extends ChunkyButton:
+	const ROOM := Vector2(6.0, 3.0)
+
+	var state := "off":
+		set(value):
+			state = value
+			queue_redraw()
+
+	func _init(tag: String, on_press: Callable) -> void:
+		super([{"words": tag, "size": StorageApp.WORDS}], on_press)
+		pad = ROOM
+
+	func _draw() -> void:
+		var brush := Brush.new(self)
+		var is_on := state == "on"
+		var fill := PlainLook.HIGHLIGHT if is_on else Brush.DARK
+		if is_hovered():
+			fill = fill.lightened(0.2) if is_on else ChunkyButton.LIT
+		var edge := PlainLook.HIGHLIGHT if state == "half" else Brush.LIGHT if is_on else PlainLook.FAINT.darkened(0.35)
+		brush.box(Rect2(Vector2.ZERO, size), fill, edge)
+		brush.line(parts, ((size - brush.line_size(parts)) / 2.0).round(), Brush.DARK if is_on else Brush.LIGHT if state == "half" else Chunky.FAINT)
