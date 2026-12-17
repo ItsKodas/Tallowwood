@@ -11,14 +11,27 @@ const STRAIGHTENS := 1.2
 # Further than this off and it's quicker to jump.
 const JUMP := 6.0
 const IN_HAND := Vector3(0.0, 0.62, 0.36)
+# Seconds a car on its way in or out of a car park is kept with no news of it, in case news was lost on the way.
+const LOST_AFTER := 3.0
+# A car park is drawn a moment late, as people are, and the road isn't. So a car booked into a space falls this far
+# behind on the road before it turns in, and one back on the road catches up again, at LATE_CHANGES seconds a second:
+# about a quarter slower or faster for most of a second, never a stop or a spurt at the turn. One booked close to its
+# turn falls behind faster, up to LATE_CHANGES_AT_MOST, so it's never drawn at less than half speed.
+const LATE := SmoothWalk.BEHIND_SECONDS + SmoothWalk.SETTLE_SECONDS
+const LATE_CHANGES := 0.25
+const LATE_CHANGES_AT_MOST := 0.5
 
 # Higher than any vehicle the host sends. It's a red ute with a swag in the back.
 const GUEST := 1000002
 
-# {id: {look, kind, x, to_x, speed, way, doing, spot, back, tail}}. back is where its back wheels are, and tail its trailer's.
+# {id: {look, kind, x, to_x, speed, way, doing, spot, bay, back, tail}}. back is where its back wheels are, and tail its
+# trailer's. One on its way in or out of a car park has walk, where it was heard, and heard_at, when it was last heard of.
+# One parked in a space is drawn where the land says it is.
 # Whether what's at a spot is drawn. Everything is, unless a test says otherwise.
 var sees := func(_at: Vector2, _reach := 0.0) -> bool: return true
 var _vehicles := {}
+# {car id: space id} for every car the land last said was parked. The news never has them.
+var _parked := {}
 # {id: {person, walk, carries}}
 var _shoppers := {}
 # Strangers heard of but not dressed yet, in the order they were heard: {id: {heard_at, first, at, facing, carries, sits}}.
@@ -58,6 +71,7 @@ func clear() -> void:
 		one.person.queue_free()
 	_vehicles.clear()
 	_shoppers.clear()
+	_parked = {}
 	_waiting.clear()
 	_grilling = []
 	_is_fresh = true
@@ -68,11 +82,26 @@ func hear(traffic: Dictionary) -> void:
 	for from in range(0, traffic.vehicles.size(), Traffic.VEHICLE_FIELDS):
 		var fields: PackedFloat32Array = traffic.vehicles.slice(from, from + Traffic.VEHICLE_FIELDS)
 		var id := int(fields[0])
+		var doing := int(fields[6])
+		# Parked, as far as the land says, so news from before it parked can't take it back out.
+		if _parked.has(id) or doing == Traffic.IN_SPACE:
+			continue
 		here[id] = true
+		var at := Vector2(fields[2], fields[3])
 		if not _vehicles.has(id):
-			_vehicles[id] = {"look": _make(id, Traffic.LENGTHS.keys()[int(fields[1])], fields[5]), "kind": Traffic.LENGTHS.keys()[int(fields[1])], "x": fields[2], "back": null, "tail": null}
+			var kind: String = Traffic.LENGTHS.keys()[int(fields[1])]
+			_vehicles[id] = {"look": _make(id, kind, fields[5]), "kind": kind, "x": fields[2], "back": null, "tail": null}
+			# First seen already on its way to a space, such as by someone who's just joined: drawn as late as the car park
+			# from the first, so it's never in a hurry to fall behind.
+			if doing == Traffic.DRIVING and int(fields[8]) != 0:
+				_vehicles[id].merge({"x": fields[2] - fields[5] * fields[4] * LATE, "late": LATE}, true)
+			_place(_vehicles[id], at, fields[9])
 		var one: Dictionary = _vehicles[id]
-		one.merge({"to_x": fields[2], "speed": fields[4], "way": fields[5], "doing": int(fields[6]), "spot": fields[7], "bay": int(fields[8])}, true)
+		one.merge({"to_x": fields[2], "speed": fields[4], "way": fields[5], "doing": doing, "spot": fields[7], "bay": int(fields[8])}, true)
+		if doing in [Traffic.TURNING_IN, Traffic.BACKING_OUT]:
+			_hear_in_car_park(one, at, fields[9])
+		elif one.has("walk"):
+			_back_on_road(one)
 	_forget(_vehicles, here, "look")
 	here = {}
 	for from in range(0, traffic.people.size(), Traffic.SHOPPER_FIELDS):
@@ -145,6 +174,56 @@ func _hear_grills(grills: PackedFloat32Array) -> void:
 				one.person.work("")
 
 
+# On its way in to a space or out of one. It's drawn a moment late, between where it was heard, like someone walking. Its
+# first news there carries on from where it's drawn, so it doesn't jump.
+func _hear_in_car_park(one: Dictionary, at: Vector2, facing: float) -> void:
+	if not one.has("walk"):
+		# Drawn about LATE behind on the road, so where it's drawn is where it was then, and it carries on at speed.
+		var was := _drawn(one)
+		one.walk = SmoothWalk.new()
+		one.walk.hear(_time - maxf(one.get("late", 0.0), SmoothWalk.BEHIND_SECONDS), was.at, was.facing)
+		one.walk.draw_from(was.at, was.facing)
+	one.walk.hear(_time, at, facing)
+	one.heard_at = _time
+
+
+# Out of the car park and onto the road: steered along it from where it's drawn and the way it's facing.
+func _back_on_road(one: Dictionary) -> void:
+	var was := _drawn(one)
+	one.x = was.at.x
+	# As late as it was drawn in the car park, which it catches up bit by bit.
+	one.late = clampf((one.to_x - one.x) * one.way / absf(one.speed), 0.0, LATE * 2.0) if absf(one.speed) > 0.5 else 0.0
+	one.back = was.at + Vector2.from_angle(was.facing) * VehicleLook.BACK_WHEELS[one.kind] * SCALE
+	one.tail = null
+	for key in ["walk", "heard_at", "parked"]:
+		one.erase(key)
+
+
+# Every car the land says is parked in a space, from state.in_spaces, drawn there facing into it. Parked cars are never in
+# the news, so this is all there is of them. One that's left its space backs out once there's news of it.
+func show_parked(in_spaces: Dictionary, builds: Dictionary) -> void:
+	var parked := {}
+	for space: int in in_spaces:
+		var car: Dictionary = in_spaces[space]
+		var build: Dictionary = builds.get(space, {})
+		if car.is_empty() or build.is_empty():
+			continue
+		var id: int = car.id
+		parked[id] = space
+		if not _vehicles.has(id):
+			_vehicles[id] = {"look": _make(id, car.kind, -1.0), "kind": car.kind}
+		var one: Dictionary = _vehicles[id]
+		var at := Plot.middle_of(build)
+		one.merge({"x": at.x, "to_x": at.x, "speed": 0.0, "way": -1.0, "doing": Traffic.IN_SPACE, "spot": at.x, "bay": space, "back": null, "tail": null}, true)
+		for key in ["walk", "heard_at", "parked", "late"]:
+			one.erase(key)
+		_place(one, at, Vector2(-Plot.side_way("front", build.turn)).angle())
+	for id in _vehicles:
+		if _vehicles[id].doing == Traffic.IN_SPACE and not parked.has(id):
+			_vehicles[id].merge({"doing": Traffic.BACKING_OUT, "heard_at": _time}, true)
+	_parked = parked
+
+
 # Someone who isn't traffic, such as whoever drops me off. Whoever adds them sets their speed and what they're doing.
 func add_guest(kind: String, x: float, spot: float) -> Dictionary:
 	_vehicles[GUEST] = {"look": _make(GUEST, kind, -1.0), "kind": kind, "x": x, "to_x": x, "back": null, "tail": null, "speed": 0.0, "way": -1.0, "doing": Traffic.PULLING_IN, "spot": spot, "bay": 0}
@@ -164,13 +243,23 @@ func step(seconds: float, lamps: float) -> void:
 		_has_forgotten = false
 		_let_go_after = _time + 1.0
 		FarFace.let_go()
+	_let_go()
 	for one in _vehicles.values():
+		if Traffic.is_in_car_park(one):
+			_follow(one, seconds)
+			# Its lights are off while it's parked, and once the land's let it go, until there's news of it moving.
+			one.look.shine(lamps if one.has("walk") else 0.0)
+			one.look.visible = sees.call(Vector2(one.look.position.x, one.look.position.z), VehicleLook.LONG[one.kind] * SCALE / 2.0)
+			continue
 		one.to_x += one.way * one.speed * seconds
+		var is_booked: bool = one.doing == Traffic.DRIVING and one.get("bay", 0) != 0
+		one.late = move_toward(one.get("late", 0.0), LATE if is_booked else 0.0, _late_changes(one, is_booked) * seconds)
+		var to_x: float = one.to_x - one.way * one.speed * one.late
 		var share := 1.0 - exp(-seconds / SETTLE_SECONDS)
-		if absf(one.x - one.to_x) < JUMP:
-			one.x = lerpf(one.x, one.to_x, share) + one.way * one.speed * seconds * (1.0 - share)
+		if absf(one.x - to_x) < JUMP:
+			one.x = lerpf(one.x, to_x, share) + one.way * one.speed * seconds * (1.0 - share)
 		else:
-			one.x = one.to_x
+			one.x = to_x
 			one.back = null
 			one.tail = null
 		# News that's late mustn't carry it past where it's stopping.
@@ -197,6 +286,39 @@ func step(seconds: float, lamps: float) -> void:
 			one.person.stand_at(drawn.position, drawn.facing, one.unposed)
 			one.unposed = 0.0
 		_look_about(id, one, drawn, seconds, hour)
+
+
+# How fast a car on the road falls behind or catches up, in seconds a second. Booked, it's as late as the car park by
+# the time the host has it at its turn.
+static func _late_changes(one: Dictionary, is_booked: bool) -> float:
+	var short: float = LATE - one.get("late", 0.0)
+	if not is_booked or short <= 0.0:
+		return LATE_CHANGES
+	var to_turn: float = (one.spot - one.to_x) * one.way
+	return clampf(short * absf(one.speed) / maxf(to_turn, 0.01), LATE_CHANGES, LATE_CHANGES_AT_MOST)
+
+
+# In a car park, along where it was heard. Parked, or out of its space with no news yet, it stays where it is.
+func _follow(one: Dictionary, seconds: float) -> void:
+	if not one.has("walk"):
+		return
+	var drawn: Dictionary = one.walk.step(_time, seconds)
+	_place(one, drawn.position, drawn.facing)
+	one.x = drawn.position.x
+	one.to_x = one.x
+
+
+# Drawn here, its nose this way.
+static func _place(one: Dictionary, at: Vector2, facing: float) -> void:
+	one.look.position = Vector3(at.x, 0.0, at.y)
+	one.look.rotation.y = -facing
+	if one.look.trailer != null:
+		one.look.trailer.rotation.y = 0.0
+
+
+# Where it's drawn, and the way its nose points.
+static func _drawn(one: Dictionary) -> Dictionary:
+	return {"at": Vector2(one.look.position.x, one.look.position.z), "facing": -one.look.rotation.y}
 
 
 # The front wheels go where they're steered and the back ones are pulled along behind, so it only turns as it rolls. Once
@@ -256,7 +378,14 @@ func in_the_way() -> Array:
 			continue
 		var long: float = VehicleLook.LONG[one.kind]
 		var back: float = VehicleLook.TOWS_FROM.get(one.kind, -long / 2.0)
-		out.append({"id": id, "box": _box(one.look, back, long / 2.0), "speed": one.speed})
+		var record := {"id": id, "box": _box(one.look, back, long / 2.0), "speed": one.speed}
+		# A car in a car park: people step aside out of its long sides, and from its back while it reverses. A released car
+		# not yet driving has speed 0, so it counts as parked.
+		if one.doing in [Traffic.TURNING_IN, Traffic.IN_SPACE, Traffic.BACKING_OUT]:
+			record.off_road = true
+			if one.speed < 0.0:
+				record.backwards = true
+		out.append(record)
 		if one.look.trailer != null:
 			out.append({"id": id, "box": _box(one.look.trailer, VehicleLook.TRAILER_BACK[one.kind], 0.0), "speed": one.speed})
 	return out
@@ -300,10 +429,13 @@ func steps() -> Dictionary:
 
 
 # Everything on the road, for hearing it: [{id, kind, at, speed, way, doing, own}]. own is how high its engine is next to the rest.
+# A car that's left its space as far as the land says, with no news of it moving yet, is still parked to the ear: its door
+# and engine are heard once it's backing out, and never if it goes unseen, as at the day's end.
 func heard() -> Array:
 	return _vehicles.keys().map(func(id):
 		var one: Dictionary = _vehicles[id]
-		return {"id": id, "kind": one.kind, "at": Vector2(one.look.position.x, one.look.position.z), "speed": one.speed, "way": one.way, "doing": one.doing, "own": 0.9 + (id * 7 % 11) * 0.02})
+		var doing: int = Traffic.IN_SPACE if one.doing == Traffic.BACKING_OUT and not one.has("walk") else one.doing
+		return {"id": id, "kind": one.kind, "at": Vector2(one.look.position.x, one.look.position.z), "speed": one.speed, "way": one.way, "doing": doing, "own": 0.9 + (id * 7 % 11) * 0.02})
 
 
 # Where to write over someone who's shopping, or null once they've gone.
@@ -433,8 +565,28 @@ func _stranger(id: int, kind: String) -> Person:
 	return out
 
 
-static func _forget(list: Dictionary, here: Dictionary, node: String) -> void:
+# Whoever isn't in the news has gone, except a car parked in a space, which never is, and one on its way in or out of a car
+# park, which may only have missed some news. See _let_go.
+func _forget(list: Dictionary, here: Dictionary, node: String) -> void:
 	for id in list.keys():
-		if not here.has(id) and id != GUEST:
+		if not here.has(id) and id != GUEST and not _is_kept(list[id]):
 			list[id][node].queue_free()
 			list.erase(id)
+
+
+func _is_kept(one: Dictionary) -> bool:
+	match one.get("doing", -1):
+		Traffic.IN_SPACE:
+			return true
+		Traffic.TURNING_IN, Traffic.BACKING_OUT:
+			return _time - one.get("heard_at", _time) < LOST_AFTER
+	return false
+
+
+# A car on its way in or out of a car park that there's been no news of for a while has gone: it drove off unseen.
+func _let_go() -> void:
+	for id in _vehicles.keys():
+		var one: Dictionary = _vehicles[id]
+		if one.doing in [Traffic.TURNING_IN, Traffic.BACKING_OUT] and not _is_kept(one):
+			one.look.queue_free()
+			_vehicles.erase(id)

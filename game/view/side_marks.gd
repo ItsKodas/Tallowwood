@@ -246,7 +246,8 @@ static func _car_park_words(build: Dictionary, state: Dictionary, id: int) -> St
 	var asked := [LaneMap.layout(), Plot.place_of(build), id, Hands.roadside_changes]
 	if asked == _car_park_said and is_same(state.builds, _car_park_builds):
 		return _car_park_words_were
-	var out: Array[String] = [LaneMap.preview(state, [build], id).why_of(build)]
+	var map := LaneMap.preview(state, [build], id)
+	var out: Array[String] = [CarParkRoute.why_not(map, Vector2i(build.cell)) if build.what == Parking.SPACE else map.why_of(build)]
 	if build.cell.y < 0:
 		var now := Parking.with_builds(state, [build], id)
 		out.append(Parking.count_change(state, now))

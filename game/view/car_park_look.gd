@@ -84,7 +84,7 @@ static func _lines_of(map: LaneMap) -> Mesh:
 		blocks.face([corners[2], corners[3], corners[4], corners[5]], Vector3.UP, BuildLook.BAY_LINE)
 	for cell: Vector2i in map.spaces:
 		var space: Dictionary = map.spaces[cell]
-		var is_used: bool = space.why == ""
+		var is_used := CarParkRoute.why_not(map, cell) == ""
 		var turn := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT].find(space.faces)
 		for line in space_lines({"what": Parking.SPACE, "cell": cell, "turn": turn}, is_used):
 			_flat(blocks, line, BuildLook.BAY_LINE if is_used else UNUSED)

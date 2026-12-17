@@ -170,8 +170,9 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Strings.drop_bad(state)
 	Farming.drop_bad_soil(state)
 	Parking.drop_bad_marks(state)
-	# Visitors don't last past a save.
+	# Visitors don't last past a save, nor do the cars in car spaces.
 	state.visitors_on = {}
+	state.in_spaces = {}
 	# Nor does where anyone was heading to build, or what they were carrying, which is still where it was.
 	state.heading = {}
 	state.carrying = {}
@@ -200,6 +201,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	if state.get("gave_tank") != true:
 		_give_tank(state)
 	today = so_far
+	# Days saved before it was counted.
+	today.get_or_add("car_park_busy", 0)
 	_luck.randomize()
 	traffic = Traffic.new(self)
 	carpentry = Carpentry.new(self)
@@ -259,7 +262,7 @@ static func _is_tank_spot(in_state: Dictionary, tank: Dictionary, blocked: Obsta
 
 
 static func _blank_day() -> Dictionary:
-	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0}
+	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "car_park_busy": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0}
 
 
 # Changes the state on every PC. Some changes are only news, such as a hit or a sale, and alter nothing.
@@ -366,6 +369,15 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.money = change.money
 		"visitors_on":
 			to.visitors_on = change.on
+		# A car parked in a car space, {id, kind}, or {} when it's gone. Space 0 with {} empties them all.
+		"in_space":
+			var in_spaces: Dictionary = to.get_or_add("in_spaces", {})
+			if not change.car.is_empty():
+				in_spaces[change.space] = change.car
+			elif change.space == 0:
+				in_spaces.clear()
+			else:
+				in_spaces.erase(change.space)
 		"marks":
 			var marks: Dictionary = to.get_or_add("marks", {})
 			for key in change.keys:
@@ -776,7 +788,7 @@ func _carry(name: String, id: int) -> String:
 		return TOO_FAR
 	if carried_by(state, id) not in ["", name]:
 		return CARRIED
-	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
+	if _is_in_use(build, id):
 		return Parking.PARKED_THERE
 	var why := Parking.why_not_lift(state, id)
 	if why == "":
@@ -1277,6 +1289,8 @@ func _place(name: String, build: Dictionary) -> String:
 	var what: String = build.what
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
 		return TOO_FAR
+	if _is_on_a_way(build):
+		return Parking.PARKED_THERE
 	var why := why_not_there(state, build, spots_here())
 	if why != "":
 		return why
@@ -1381,7 +1395,7 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 	var ends := [to] if carrier == name else [build, to]
 	if ends.any(func(one): return Plot.far_from(_spots[name], Plot.area(one)) > BUILD_REACH + REACH_SLACK):
 		return TOO_FAR
-	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
+	if _is_in_use(build, id) or _is_on_a_way(to):
 		return Parking.PARKED_THERE
 	var why := why_not_move(state, id, to, spots_here())
 	if why != "":
@@ -1402,6 +1416,24 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 		_put_back(name)
 	change({"do": "placed", "by": name, "id": id})
 	return ""
+
+
+# Whether a vehicle's using it, so it can't be moved or taken up: a bay someone's parked in, a car space a car has, or
+# driveway under a car on its way into a space or out of one.
+func _is_in_use(build: Dictionary, id: int) -> bool:
+	if Parking.is_bay(build.what):
+		return traffic.is_parked_in(id)
+	if build.what == Parking.SPACE:
+		return traffic.is_space_in_use(id)
+	return build.what == Parking.DRIVEWAY and traffic.cells_in_use().has(Vector2i(build.cell))
+
+
+# Whether this would be a car space put down where a car on its way into a space or out of one will drive.
+func _is_on_a_way(build: Dictionary) -> bool:
+	if build.get("what", "") != Parking.SPACE:
+		return false
+	var in_use := traffic.cells_in_use()
+	return Plot.cells_of(build).any(func(cell: Vector2i) -> bool: return in_use.has(cell))
 
 
 static func same_place(one: Dictionary, other: Dictionary) -> bool:
@@ -1446,7 +1478,7 @@ func _take_down(name: String, id: int) -> String:
 		return CARRIED
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
 		return TOO_FAR
-	if Parking.is_bay(build.what) and traffic.is_parked_in(id):
+	if _is_in_use(build, id):
 		return Parking.PARKED_THERE
 	var lifted := Parking.why_not_lift(state, id)
 	if lifted != "":
@@ -2106,6 +2138,9 @@ func force_weather(what: String) -> void:
 
 
 func end_day() -> void:
+	# The cars in car spaces go with the rest of the traffic.
+	if not state.get("in_spaces", {}).is_empty():
+		change({"do": "in_space", "space": 0, "car": {}})
 	var dropped := staff.put_plates_back()
 	traffic.clear()
 	staff.clear()

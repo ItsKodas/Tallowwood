@@ -406,8 +406,9 @@ func _draw_ground(state: Dictionary, shown := Rect2i(Vector2i.ZERO, Plot.SIZE)) 
 	for cell: Vector2i in lanes.spaces:
 		var space: Dictionary = lanes.spaces[cell]
 		var turn := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT].find(space.faces)
-		for line in CarParkLook.space_lines({"what": Parking.SPACE, "cell": cell, "turn": turn}, space.why == ""):
-			_fill(_thick(line), LINES if space.why == "" else SPACE_UNUSED)
+		var is_used := CarParkRoute.why_not(lanes, cell) == ""
+		for line in CarParkLook.space_lines({"what": Parking.SPACE, "cell": cell, "turn": turn}, is_used):
+			_fill(_thick(line), LINES if is_used else SPACE_UNUSED)
 
 
 # At least a pixel wide, so thin lines show however far out the map is.
