@@ -1,0 +1,245 @@
+extends "res://tests/build_main.gd"
+
+# The Storage app's map: finding storage under a click or in a box, picking it, and the dots for everyone about.
+
+const AT := Vector2i(10, 10)
+
+var _session := []
+var _window := []
+
+
+# A real window, the smallest there is, with a unit to each pixel, as the phone tests have it.
+func small_window() -> void:
+	var root: Window = Engine.get_main_loop().root
+	_window = [root.size, root.content_scale_size]
+	root.size = Vector2i(UiSize.LEAST_ROOM)
+	root.content_scale_size = Vector2i(UiSize.LEAST_ROOM)
+
+
+func restore_window() -> void:
+	var root: Window = Engine.get_main_loop().root
+	root.size = _window[0]
+	root.content_scale_size = _window[1]
+
+
+func in_session() -> void:
+	start([SAM])
+	clear_land()
+	_session = [Session.state, Session.me, Session.world]
+	Session.state = land.state
+	Session.me = SAM
+	Session.world = land
+
+
+func leave_session() -> void:
+	Session.state = _session[0]
+	Session.me = _session[1]
+	Session.world = _session[2]
+
+
+func put(what: String, cell: Vector2i, left := 0) -> int:
+	var id: int = land.state.next_id
+	var build := {"what": what, "cell": cell, "turn": 0, "left": left}
+	if Things.BUILDS[what].has("slots"):
+		build.slots = Bag.empty(Things.BUILDS[what].slots)
+	land.change({"do": "build", "id": id, "build": build})
+	return id
+
+
+# A crate, shelves and a stockpile, and a pile and a sign that aren't storage, along a row.
+func lay_out() -> Dictionary:
+	return {
+		"crate": put("crate", AT),
+		"shelves": put("shelves", AT + Vector2i(2, 0)),
+		"stockpile": put("wood_stockpile", AT + Vector2i(6, 0)),
+		"pile": put("pile", AT + Vector2i(10, 0)),
+		"sign": put("sign", AT + Vector2i(12, 0)),
+		"half_built": put("crate", AT + Vector2i(0, 3), 2),
+	}
+
+
+# Laid out at a known size and scale, looking at a spot. Off screen: only clicks go to it.
+func fitted_map(at: Vector2) -> StorageMap:
+	var map := StorageMap.new()
+	map.fit_to(Vector2i(600, 400), at, 1.0)
+	return map
+
+
+# On screen, at a size, looking at a spot.
+func shown_map(at: Vector2) -> StorageMap:
+	var map := StorageMap.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(map)
+	map.size = Vector2(600.0, 400.0)
+	await frames()
+	map.look_at(at)
+	return map
+
+
+func mouse(map: StorageMap, ground: Vector2, pressed: bool, shift := false) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.shift_pressed = shift
+	event.position = map.to_window(ground) / map._scale
+	map._gui_input(event)
+
+
+func move(map: StorageMap, ground: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = map.to_window(ground) / map._scale
+	map._gui_input(event)
+
+
+func click(map: StorageMap, ground: Vector2, shift := false) -> void:
+	mouse(map, ground, true, shift)
+	mouse(map, ground, false, shift)
+
+
+func test_storage_at_and_in(t):
+	in_session()
+	var ids := lay_out()
+	var state := land.state
+	t.eq(StorageMap.storage_at(state, Vector2(10.5, 10.5)), ids.crate, "the crate")
+	t.eq(StorageMap.storage_at(state, Vector2(13.7, 10.2)), ids.shelves, "the shelves, at either end")
+	t.eq(StorageMap.storage_at(state, Vector2(17.5, 11.5)), ids.stockpile, "the stockpile")
+	t.eq(StorageMap.storage_at(state, Vector2(20.5, 10.5)), 0, "a pile on the ground isn't storage")
+	t.eq(StorageMap.storage_at(state, Vector2(22.5, 10.5)), 0, "nor is a sign")
+	t.eq(StorageMap.storage_at(state, Vector2(10.5, 13.5)), 0, "nor a crate that's half built")
+	t.eq(StorageMap.storage_at(state, Vector2(30.5, 30.5)), 0, "nor bare ground")
+	t.eq(StorageMap.storage_in(state, Rect2(9.5, 9.5, 5.0, 2.0)), [ids.crate, ids.shelves], "a box over the crate and shelves")
+	t.eq(StorageMap.storage_in(state, Rect2(9.0, 9.0, 16.0, 6.0)), [ids.crate, ids.shelves, ids.stockpile], "every storage in a big box, in id order")
+	t.eq(StorageMap.storage_in(state, Rect2(30.0, 30.0, 4.0, 4.0)), [], "none in an empty box")
+	leave_session()
+
+
+func test_click_drag_and_shift_click_pick(t):
+	in_session()
+	var ids := lay_out()
+	var map := fitted_map(Vector2(15.0, 12.0))
+	var got := []
+	map.picked.connect(func(ids): got.append(ids))
+	for spot in [Vector2(9.7, 9.7), Vector2(17.5, 11.5), Vector2(25.5, 20.5)]:
+		t.ok(Rect2(Vector2.ZERO, Vector2(map.window)).has_point(map.to_window(spot)), "%s is on the map" % spot)
+	click(map, Vector2(10.5, 10.5))
+	t.eq(got, [[ids.crate]], "a click picks one")
+	mouse(map, Vector2(9.7, 9.7), true)
+	move(map, Vector2(12.0, 10.5))
+	move(map, Vector2(14.3, 11.3))
+	t.eq(got.size(), 1, "nothing's picked while the box is still being dragged")
+	t.ok(map.is_boxing(), "a box is drawn")
+	mouse(map, Vector2(14.3, 11.3), false)
+	t.eq(got.back(), [ids.crate, ids.shelves], "dragging a box picks what's in it")
+	t.ok(not map.is_boxing(), "")
+	map.picked_ids = [ids.crate]
+	click(map, Vector2(17.5, 11.5), true)
+	t.eq(got.back(), [ids.crate, ids.stockpile], "Shift-click adds one")
+	map.picked_ids = got.back()
+	click(map, Vector2(10.5, 10.5), true)
+	t.eq(got.back(), [ids.stockpile], "and takes one away")
+	map.picked_ids = got.back()
+	var many := got.size()
+	click(map, Vector2(25.5, 20.5), true)
+	t.eq(got.size(), many, "Shift-click on bare ground changes nothing")
+	click(map, Vector2(25.5, 20.5))
+	t.eq(got.back(), [], "a click on bare ground picks nothing")
+	click(map, Vector2(20.5, 10.5))
+	t.eq(got.back(), [], "nor does a click on a pile")
+	map.free()
+	leave_session()
+
+
+func test_people_and_staff_are_dots(t):
+	in_session()
+	lay_out()
+	var friend := Vector2(11.5, 12.5)
+	var staff := Vector2(14.0, 13.0)
+	var map: StorageMap = await shown_map(Vector2(15.0, 12.0))
+	map.spots = [friend, staff]
+	map.queue_redraw()
+	await frames()
+	t.eq(map.dots(), [friend, staff], "a friend and a staff walker, drawn")
+	map.spots = []
+	map.queue_redraw()
+	await frames()
+	t.eq(map.dots(), [], "and gone again")
+	map.free()
+	leave_session()
+
+
+func test_full_and_stray_storage_draws(t):
+	in_session()
+	var ids := lay_out()
+	Bag.put(land.state.builds[ids.crate].slots, "wood", Bag.stack_of("wood") * 4)
+	land.state.builds[ids.shelves].takes = {"tags": ["Food"], "items": []}
+	Bag.put(land.state.builds[ids.shelves].slots, "stone", 3)
+	t.eq(StorageMap.fullness(land.state.builds[ids.crate]), 1.0, "a crate full of wood")
+	t.eq(StorageMap.fullness(land.state.builds[ids.shelves]), 1.0 / 8.0, "shelves with one stack")
+	t.eq(StorageMap.fullness(land.state.builds[ids.stockpile]), 0.0, "an empty stockpile")
+	var map: StorageMap = await shown_map(Vector2(15.0, 12.0))
+	map.picked_ids = [ids.crate, ids.shelves]
+	move(map, Vector2(17.5, 11.5))
+	map.queue_redraw()
+	await frames()
+	t.eq(map.marked(), [ids.shelves], "the shelves hold stone they don't take")
+	map.free()
+	leave_session()
+
+
+func test_starts_on_me_zoomed_in(t):
+	in_session()
+	var map := StorageMap.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(map)
+	map.size = Vector2(600.0, 400.0)
+	await frames()
+	t.ok(map.tile >= roundi(StorageMap.LEAST_TILE * map._scale) and map.tile >= StorageMap.LEAST_TILE, "a tile is at least %d pixels: %d" % [StorageMap.LEAST_TILE, map.tile])
+	var me := map.my_spot()
+	t.ok(Rect2(Vector2.ZERO, Vector2(map.window)).has_point(map.to_window(me)), "I'm on it")
+	t.ok(absf(map.middle().x - me.x) < 1.0, "in the middle, across: %s, I'm at %s" % [map.middle(), me])
+	var was := map.tile
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.position = map.size / 2.0
+	var under := map.to_ground(wheel.position * map._scale)
+	map._gui_input(wheel)
+	t.ok(map.tile > was, "the wheel zooms in: %d" % map.tile)
+	t.ok(map.to_ground(wheel.position * map._scale).distance_to(under) < 0.5, "round the pointer")
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	for i in 10:
+		map._gui_input(wheel)
+	t.ok(map.tile < was, "and out: %d" % map.tile)
+	map.free()
+	leave_session()
+
+
+func test_wasd_pans_the_map_and_doesnt_walk_me(t):
+	small_window()
+	await open_main()
+	main.toggle_phone(PhonePanel.STORAGE)
+	await (Engine.get_main_loop() as SceneTree).create_timer(PhonePanel.TURN_SECONDS + 0.1).timeout
+	await frames(3)
+	var app: StorageApp = main.panel.storage()
+	t.ok(app != null and app.map.is_visible_in_tree(), "the map's showing")
+	t.ok(app.map.size.x > 100.0 and app.map.size.y > 100.0, "and fills the app: %s" % app.map.size)
+	t.ok(not main.folks.keys.are_free(), "the app has the keys")
+	var me := main.folks.spot
+	var was := app.map.middle()
+	Input.action_press("move_right")
+	await frames(20)
+	Input.action_release("move_right")
+	await frames()
+	t.ok(main.folks.spot.distance_to(me) < 0.01, "I stayed put: %s, was %s" % [main.folks.spot, me])
+	t.ok(app.map.middle().x < was.x - 0.05, "the map looked right, where x is smaller: %s, was %s" % [app.map.middle(), was])
+	t.ok(app.map.dots().size() >= 1, "I'm a dot on it")
+	press(KEY_P)
+	t.eq(main.panel, null, "P still closes the phone")
+	await frames()
+	t.ok(main.folks.keys.are_free(), "and the keys come back")
+	main.toggle_phone(PhonePanel.STORAGE)
+	await frames()
+	press(KEY_ESCAPE)
+	t.eq(main.panel, null, "so does Esc")
+	await frames()
+	t.ok(main.folks.keys.are_free(), "")
+	close_main()
+	restore_window()

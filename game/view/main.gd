@@ -300,6 +300,7 @@ func _process(delta: float) -> void:
 	if arrival != null:
 		arrival.step(delta)
 		arrival.show_box(not around.has_menu())
+	_keep_storage_map()
 	if not Session.is_paused() or arrival != null and not around.has_menu():
 		hands.step(delta, _pointer, _hands_free())
 		# Both are kept maps, so this only draws again when something changed.
@@ -968,6 +969,35 @@ func toggle_phone(app := "") -> void:
 		_open(phone)
 
 
+# The Storage app's map, while it's open on the phone, or null.
+func _storage_map() -> StorageMap:
+	return panel.storage().map if panel is PhonePanel and panel.storage() != null else null
+
+
+# While Storage is open, WASD looks round its map and I stay put, unless the M map or build mode has the keys. The keys
+# come back by themselves once the app's gone.
+func _keep_storage_map() -> void:
+	var storing := _storage_map()
+	if storing == null:
+		return
+	panel.storage().spots_from = _storage_spots
+	if map.visible or build_mode.is_on:
+		folks.keys.give_back(storing)
+	else:
+		folks.keys.take(storing)
+	storing.has_keys = folks.keys.are_free_but(storing)
+
+
+# Everyone here and every staff walker, for the Storage map's dots.
+func _storage_spots() -> Array:
+	var out: Array = folks.all_places().values()
+	for one: Dictionary in Session.state.get("staff", {}).values():
+		var above: Variant = _highway.above(one.get("look", 0))
+		if above is Vector3:
+			out.append(Vector2(above.x, above.z))
+	return out
+
+
 # E: sits me down beside a seat, and otherwise shows me and my backpack. With something open, it closes it.
 func toggle_character(sits := true) -> void:
 	if sits and panel == null and hands.mode == "" and not folks.is_seated():
@@ -1469,6 +1499,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo and map.visible:
 		if folks.keys.are_free_but(map):
 			_hear_map_key(event)
+	elif event is InputEventKey and event.pressed and not event.echo and _storage_map() != null:
+		# Only walking is the map's: P and the rest still work.
+		if folks.keys.are_free_but(_storage_map()):
+			_hear_key(event)
 	elif event is InputEventKey and event.pressed and not event.echo and folks.keys.are_free():
 		_hear_key(event)
 
