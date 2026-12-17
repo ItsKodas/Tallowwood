@@ -79,6 +79,74 @@ func test_staff_serve_from_the_fridge(t):
 	t.eq(land.state.builds[counter].served_by, name, "")
 
 
+func test_staff_fetch_the_old_plate_first(t):
+	kitchen()
+	sign_up()
+	hired()
+	land._spots[SAM] = Vector2(30.0, 3.0)
+	# One salad from yesterday and four made today.
+	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 1}, null, null, null]})
+	land.kitchen.spoil()
+	var slots: Array = land.state.builds[fridge].slots.duplicate(true)
+	Bag.put(slots, "garden_salad", 4)
+	land.set_build(fridge, {"slots": slots})
+	drive_all(20.0)
+	var money: int = land.state.money
+	land.traffic.add_hungry(["garden_salad", "fruit_cup"])
+	drive_all(90.0)
+	t.eq(land.state.money, money + 8, "they served one")
+	t.eq(land.kitchen.spoil(), 0, "yesterday's")
+	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 4, "")
+
+
+func test_staff_put_a_plate_back_as_old_as_it_was(t):
+	kitchen()
+	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 1}, null, null, null]})
+	land.kitchen.spoil()
+	var walker := {"name": "Kim", "fridge": fridge, "dish": "garden_salad", "at": Vector2(21.0, 11.5), "facing": 0.0, "carries": "", "wait": 0.0}
+	land.staff._take_plate(walker)
+	t.eq([walker.carries, Bag.count(land.state.builds[fridge].slots, "garden_salad")], ["garden_salad", 0], "")
+	land.staff._put_back(walker)
+	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 1, "")
+	t.eq(land.kitchen.spoil(), 1, "still yesterday's")
+
+
+# Someone fetching a plate from the fridge, who has it in their hands.
+func fetched(name: String) -> Dictionary:
+	var walker := {"name": name, "fridge": fridge, "dish": "garden_salad", "at": Vector2(21.0, 11.5), "facing": 0.0, "carries": "", "wait": 0.0}
+	land.staff.walkers.append(walker)
+	land.staff._take_plate(walker)
+	return walker
+
+
+func spoiled_tonight() -> int:
+	land.take_changes()
+	land.end_day()
+	return land.take_changes().filter(func(one): return one.do == "morning").back().report.spoiled
+
+
+func test_plates_staff_carry_at_bedtime_go_back(t):
+	kitchen()
+	# One salad from yesterday and one made today, both in someone's hands.
+	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 1}, null, null, null]})
+	land.kitchen.spoil()
+	var slots: Array = land.state.builds[fridge].slots.duplicate(true)
+	Bag.put(slots, "garden_salad", 1)
+	land.set_build(fridge, {"slots": slots})
+	t.eq([fetched("Kim").carries, fetched("Lee").carries], ["garden_salad", "garden_salad"], "")
+	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 0, "")
+	t.eq(spoiled_tonight(), 1, "yesterday's went back and off")
+	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 1, "today's went back and keeps")
+
+
+func test_a_plate_with_nowhere_to_go_at_bedtime_is_counted(t):
+	kitchen()
+	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 1}, null, null, null]})
+	fetched("Kim")
+	land.change({"do": "build", "id": fridge, "build": null})
+	t.eq(spoiled_tonight(), 1, "")
+
+
 func test_players_come_first(t):
 	kitchen()
 	sign_up()

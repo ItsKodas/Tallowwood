@@ -11,14 +11,17 @@ const MOST_AT_HOME := 2
 
 # null in tests.
 var _router: Router
+# null without Steam.
+var _steam: SteamApp
 var _rows := Chunky.stack([], 8)
 var _password := LineEdit.new()
 var _about_password := Chunky.paragraph(ConnectWords.PASSWORD_IS_FOR, WIDTH - 90.0, Brush.WORDS - 1, Chunky.FAINT)
 var _shown := []
 
 
-func _init(router: Router) -> void:
+func _init(router: Router, steam: SteamApp = null) -> void:
 	_router = router
+	_steam = steam if steam != null and steam.is_on() else null
 	_password.text = Session.password()
 	_password.max_length = Door.LONGEST
 	_password.text_changed.connect(func(text): _about_password.text = ConnectWords.PASSWORD_IS_FOR if text.strip_edges() == Session.password() else ConnectWords.PRESS_CHANGE)
@@ -26,7 +29,10 @@ func _init(router: Router) -> void:
 	var change := ChunkyButton.new([{"words": "Change"}], _change_password)
 	change.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_about_password.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	super([_rows, Chunky.field(_password, WIDTH), Chunky.row([change, _about_password])], 12.0, 8)
+	var parts: Array = [_rows, Chunky.field(_password, WIDTH), Chunky.row([change, _about_password])]
+	if _steam != null:
+		parts.push_front(ChunkyButton.new([{"icon": "ute"}, {"words": "Invite Steam friends"}], _invite_on_steam))
+	super(parts, 12.0, 8)
 	var timer := Timer.new()
 	timer.wait_time = LOOK_SECONDS
 	timer.autostart = true
@@ -61,6 +67,9 @@ func _look() -> void:
 func _rows_for(is_open: bool) -> Array:
 	if not is_open:
 		return [{"words": ConnectWords.NOT_OPEN, "color": PlainLook.RATINGS.poor}]
+	# Open by Steam alone: the port's busy, so there's no code or address.
+	if not Session.has_codes():
+		return [{"words": ConnectWords.STEAM_ONLY, "color": PlainLook.RATINGS.okay}]
 	if _router == null:
 		return []
 	var out := []
@@ -79,6 +88,12 @@ func _rows_for(is_open: bool) -> Array:
 		out.append({"words": ConnectWords.BY_ADDRESS, "color": Brush.LIGHT})
 		out.append({"copy": PcAddresses.full(_router.address, _router.port)})
 	return out
+
+
+# Steam's own list of friends, in its overlay. Only once the game's open, which this page does as soon as it's shown.
+func _invite_on_steam() -> void:
+	if Session.steam_host() != "":
+		_steam.invite(SteamWire.connect_for(Session.steam_host(), Session.party()))
 
 
 func _change_password() -> void:

@@ -12,6 +12,11 @@ var parts: Array:
 	set(value):
 		parts = value
 		_fit()
+# Room round what's on it.
+var pad := PAD:
+	set(value):
+		pad = value
+		_fit()
 var is_main := false:
 	set(value):
 		is_main = value
@@ -39,7 +44,7 @@ func _ready() -> void:
 
 func _fit() -> void:
 	if is_inside_tree():
-		custom_minimum_size = (Brush.new(self).line_size(parts) + PAD * 2.0).ceil()
+		custom_minimum_size = (Brush.new(self).line_size(parts) + pad * 2.0).ceil()
 		queue_redraw()
 
 

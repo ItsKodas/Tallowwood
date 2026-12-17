@@ -3,8 +3,9 @@ extends RefCounted
 
 # The connection between PCs. It carries Messages, notices who has gone quiet, and cuts off
 # anyone who breaks the limits. Session decides what the messages mean.
-# It uses ENetConnection because ENetMultiplayerPeer closes everything after one failed send, and Windows
-# refuses to send while Wi-Fi reconnects.
+# The messages themselves travel by routes: EnetRoute, straight to an address and port, and SteamRoute, through Steam's
+# relays. A host can have both at once. Each connection on any route gets
+# its own number, so Session never knows which way someone came.
 
 signal opened(peer: int)
 # on_purpose is true if they said they were leaving.
@@ -13,33 +14,26 @@ signal arrived(peer: int, kind: String, body: Dictionary)
 signal too_fast(peer: int, kind: String)
 
 const HOST := 1
-# Far more than can play, because ones that never finish connecting take up a place for half a minute.
-const MOST_CONNECTIONS := 256
 const QUIET_SECONDS := 8.0
 const HEARTBEAT_SECONDS := 1.0
 # If this PC freezes, the others weren't quiet. They just haven't been heard yet.
 const LONGEST_QUIET_STEP := 1.0
 # All kinds together. Well above what piles up during a hiccup.
 const FLOOD_PER_SECOND := 400
-# ENet must not give up before QUIET_SECONDS does.
-const ENET_TIMEOUT_MSEC := [32, 12000, 30000]
-const LEAVING := 1
-const UDP_HEADER_BYTES := 28
-const CHANNELS := 2
-const RELIABLE_CHANNEL := 0
-const LATEST_ONLY_CHANNEL := 1
-const MOST_EVENTS_PER_STEP := 5000
 
 # For net_check only: seconds to hold back every message.
 var delay := 0.0
 # By kind: {count, bytes, biggest}.
 var sent := {}
 
-var _enet := ENetConnection.new()
+var _routes: Array = []
 var _is_host := false
 var _is_open := false
-# By number. The host is 1, and each connection gets the next number, never a used one.
+# By number. The host is 1, and each connection gets the next number, never a used one. Each is {route, handle, quiet,
+# since, counts, total}.
 var _peers := {}
+# Each route's {handle: number}.
+var _numbers := {}
 var _last_number := HOST
 var _held_back: Array[Dictionary] = []
 var _clock := 0.0
@@ -48,38 +42,74 @@ var _next_heartbeat := HEARTBEAT_SECONDS
 
 func host(port: int) -> Error:
 	_is_host = true
-	var error := _enet.create_host_bound("*", port, MOST_CONNECTIONS, CHANNELS)
-	_is_open = error == OK
+	var route := EnetRoute.new()
+	var error := route.host(port)
+	if error == OK:
+		_add(route)
 	return error
 
 
 func join(address: String, port: int) -> Error:
-	var error := _enet.create_host(1, CHANNELS)
-	if error != OK:
-		return error
-	var enet_peer := _enet.connect_to_host(address, port, CHANNELS)
-	if enet_peer == null:
-		_enet.destroy()
-		return ERR_CANT_RESOLVE
-	enet_peer.callv("set_timeout", ENET_TIMEOUT_MSEC)
-	_is_open = true
+	var route := EnetRoute.new()
+	var error := route.join(address, port)
+	if error == OK:
+		_add(route)
+	return error
+
+
+# For the host: Steam friends can come in through Steam too, with or without host(port).
+func host_steam(app: SteamApp) -> Error:
+	_is_host = true
+	var route := SteamRoute.listening(app)
+	if route == null:
+		return ERR_CANT_CREATE
+	_add(route)
 	return OK
+
+
+func join_steam(app: SteamApp, host_id: int) -> Error:
+	var route := SteamRoute.joining(app, host_id)
+	if route == null:
+		return ERR_CANT_CONNECT
+	_add(route)
+	return OK
+
+
+func _add(route: Variant) -> void:
+	_routes.append(route)
+	_numbers[route] = {}
+	_is_open = true
 
 
 func is_open() -> bool:
 	return _is_open
 
 
+func routes() -> Array:
+	return _routes
+
+
+func has_enet() -> bool:
+	return _routes.any(func(route): return route is EnetRoute)
+
+
+# The Steam ID someone came by, or 0 if they didn't come through Steam.
+func steam_id_of(peer: int) -> int:
+	if not _peers.has(peer) or not _peers[peer].route is SteamRoute:
+		return 0
+	return _peers[peer].route.id_of(_peers[peer].handle)
+
+
 func close() -> void:
 	if not _is_open:
 		return
 	_is_open = false
-	for enet_peer in _enet.get_peers():
-		if enet_peer.is_active():
-			enet_peer.peer_disconnect_now(LEAVING)
+	for route in _routes:
+		route.close()
+	_routes.clear()
+	_numbers.clear()
 	_peers.clear()
 	_held_back.clear()
-	_enet.destroy()
 
 
 func step(seconds: float) -> void:
@@ -104,75 +134,68 @@ func send(peers: Array, kind: String, body := {}) -> void:
 			_put(peer, kind, bytes)
 
 
-# Where this one's connected from. Everyone in one house is the same, and so is a whole network of the newer, longer kind.
+# Where this one's connected from: a house for addresses, or a Steam account.
 func house_of(peer: int) -> String:
 	if not _peers.has(peer):
 		return ""
-	var address: String = _peers[peer].enet_peer.get_remote_address()
-	return address if not address.contains(":") else ":".join(address.split(":").slice(0, 4))
+	return _peers[peer].route.house_of(_peers[peer].handle)
 
 
 func flush() -> void:
-	if _is_open:
-		_enet.flush()
+	for route in _routes:
+		route.flush()
 
 
 # Drops someone without telling Session, which already knows.
 func cut(peer: int) -> void:
 	if _peers.has(peer):
-		_peers[peer].enet_peer.peer_disconnect_now()
+		var known: Dictionary = _peers[peer]
+		known.route.drop(known.handle)
+		_numbers[known.route].erase(known.handle)
 		_peers.erase(peer)
 
 
 # Everything since the last call, with the headers the internet connection carries too.
 func take_bytes_on_the_wire() -> int:
-	if not _is_open:
-		return 0
-	var packets := _enet.pop_statistic(ENetConnection.HOST_TOTAL_SENT_PACKETS)
-	return int(_enet.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA) + packets * UDP_HEADER_BYTES)
+	var out := 0
+	for route in _routes:
+		out += route.take_bytes_sent()
+	return out
 
 
-# One event at a time, so closing in the middle is safe. After a failed send the rest still get their turn.
+# Closing in the middle is safe: whatever's left is never looked at.
 func _hear() -> void:
-	var failures := 0
-	for i in MOST_EVENTS_PER_STEP:
-		if not _is_open:
+	for route in _routes.duplicate():
+		if not _is_open or not route in _routes:
 			return
-		var news := _enet.service()
-		match news[0]:
-			ENetConnection.EVENT_NONE:
+		for news in route.poll():
+			if not _is_open:
 				return
-			ENetConnection.EVENT_ERROR:
-				failures += 1
-				if failures > MOST_CONNECTIONS:
-					return
-			ENetConnection.EVENT_CONNECT:
-				_meet(news[1])
-			ENetConnection.EVENT_DISCONNECT:
-				_say_goodbye(news[1], news[2] == LEAVING)
-			ENetConnection.EVENT_RECEIVE:
-				var bytes: PackedByteArray = news[1].get_packet()
-				if _peers.has(_number_of(news[1])):
-					_receive(_number_of(news[1]), bytes)
+			match news[0]:
+				"opened":
+					_meet(route, news[1])
+				"closed":
+					_say_goodbye(route, news[1], news[2])
+				"arrived":
+					var number: int = _numbers[route].get(news[1], 0)
+					if _peers.has(number):
+						_receive(number, news[2])
 
 
-func _meet(enet_peer: ENetPacketPeer) -> void:
+func _meet(route: Variant, handle: Variant) -> void:
 	if _is_host:
 		_last_number += 1
-	enet_peer.set_meta("number", _last_number)
-	enet_peer.callv("set_timeout", ENET_TIMEOUT_MSEC)
-	_peers[_last_number] = {"enet_peer": enet_peer, "quiet": 0.0, "since": _clock, "counts": {}, "total": 0}
+	_numbers[route][handle] = _last_number
+	_peers[_last_number] = {"route": route, "handle": handle, "quiet": 0.0, "since": _clock, "counts": {}, "total": 0}
 	opened.emit(_last_number)
 
 
 # The host may also go away before it was ever reached.
-func _say_goodbye(enet_peer: ENetPacketPeer, on_purpose: bool) -> void:
-	if _peers.erase(_number_of(enet_peer)) or not _is_host:
-		closed.emit(_number_of(enet_peer), on_purpose)
-
-
-static func _number_of(enet_peer: ENetPacketPeer) -> int:
-	return enet_peer.get_meta("number", HOST)
+func _say_goodbye(route: Variant, handle: Variant, on_purpose: bool) -> void:
+	var number: int = _numbers[route].get(handle, 0 if _is_host else HOST)
+	_numbers[route].erase(handle)
+	if _peers.erase(number) or not _is_host:
+		closed.emit(number, on_purpose)
 
 
 func _receive(peer: int, bytes: PackedByteArray) -> void:
@@ -226,10 +249,7 @@ func _send_held_back() -> void:
 func _put(peer: int, kind: String, bytes: PackedByteArray) -> void:
 	if not _peers.has(peer):
 		return
-	if Messages.KINDS[kind].get("latest_only", false):
-		_peers[peer].enet_peer.send(LATEST_ONLY_CHANNEL, bytes, 0)
-	else:
-		_peers[peer].enet_peer.send(RELIABLE_CHANNEL, bytes, ENetPacketPeer.FLAG_RELIABLE)
+	_peers[peer].route.send(_peers[peer].handle, bytes, Messages.KINDS[kind].get("latest_only", false))
 	var tally: Dictionary = sent.get_or_add(kind, {"count": 0, "bytes": 0, "biggest": 0})
 	tally.count += 1
 	tally.bytes += bytes.size()

@@ -780,3 +780,17 @@ func test_the_count_only_needs_the_roadside(t):
 		t.eq(Parking.capacity(state), Parking._count(state), "the same count")
 		for kind in ["car", "truck", "semi"]:
 			t.eq(Parking.has_room_for(state, kind), Parking._has_room(state, kind), "the same room for a %s" % kind)
+
+
+# From build mode a drag of driveway is only ever planned, even beside me with the gravel for it.
+func test_laying_only_plans_from_build_mode(t):
+	fresh()
+	land.stand(SAM, Vector2(12.0, 12.0))
+	give(SAM, {"gravel": 12})
+	land.take_changes()
+	var cells := Parking.laid(Vector2i(10, 10), Vector2i(13, 10), false)
+	t.eq(land.request(SAM, "place_these", {"what": "driveway", "cells": cells, "plan": true}), "", "laid")
+	t.eq(land.state.builds.values().filter(func(one: Dictionary) -> bool: return one.what == "driveway").size(), 0, "nothing built")
+	t.eq(land.state.wanted.size(), cells.size(), "all of it planned")
+	t.eq(Homestead.has_of(land.state, SAM, Vector2(12.0, 12.0), "gravel"), 12, "nothing paid")
+	t.eq(land.request(SAM, "place_these", {"what": "driveway", "cells": cells, "plan": "yes"}), Homestead.NONSENSE, "plan is true or false")

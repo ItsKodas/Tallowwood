@@ -169,7 +169,7 @@ static func go_thin(people: Array) -> void:
 # room has a white pixel for every tile of the building I'm in, and shut is how far in I am, from 0 to 1. See cutaway.gdshaderinc.
 # bounce is how much daylight there is all around it.
 static func cut_away(room: Texture2D, shut: float, bounce := Color.BLACK, beams := {}) -> void:
-	for material in [matte(), falling(), rising(), vivid(), work(), fine(), wild(), wild_fine(), roof(), eaves(), glass(), glass(true), Houses.plan_paint()] + WildLook.THINS.keys().map(tree):
+	for material in [matte(), falling(), rising(), vivid(), work(), fine(), wild(), wild_fine(), roof(), eaves(), glass(), glass(true), Houses.plan_paint(), Houses.plan_paint(true), Crosses.paint()] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("room", room)
 		material.set_shader_parameter("shut", shut)
 		material.set_shader_parameter("bounce", Vector3(bounce.r, bounce.g, bounce.b))
@@ -305,8 +305,9 @@ func lump(middle: Vector3, size: Vector3, color: Color, sides := 7) -> Blocks:
 	return self
 
 
-# by makes it that much bigger each way.
-func mesh(material: Material = matte(), by := Vector3.ONE) -> ArrayMesh:
+# by makes it that much bigger each way. A person's shared shapes carry how much of each of their colours every corner takes,
+# in uv and uv2; see PersonLook.
+func mesh(material: Material = matte(), by := Vector3.ONE, uv := PackedVector2Array(), uv2 := PackedVector2Array()) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	if _points.is_empty():
 		return out
@@ -319,6 +320,9 @@ func mesh(material: Material = matte(), by := Vector3.ONE) -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = _points
 	arrays[Mesh.ARRAY_NORMAL] = _normals
 	arrays[Mesh.ARRAY_COLOR] = _colors
+	if not uv.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV] = uv
+		arrays[Mesh.ARRAY_TEX_UV2] = uv2
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	out.surface_set_material(0, material)
 	return out

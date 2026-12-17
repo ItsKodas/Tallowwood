@@ -8,6 +8,8 @@ extends RefCounted
 const FILE := "door"
 const PASSWORD := "password"
 const CODE := "code"
+# Through Steam, where the secret is the party from the invite or Join, and Steam itself says who it is.
+const STEAM := "steam"
 const KEY_BYTES := 5
 const SALT_BYTES := 16
 # Without spaces and dashes.
@@ -49,12 +51,18 @@ static func salt() -> String:
 	return Crypto.new().generate_random_bytes(SALT_BYTES).hex_encode()
 
 
-# kind is PASSWORD or CODE, and secret is what I typed or the key from the code.
+# kind is PASSWORD, CODE or STEAM, and secret is what I typed, the key from the code, or the party from Steam.
 static func proof(kind: String, secret: String, with_salt: String) -> String:
 	var words := _plain(secret) if kind == PASSWORD else secret
 	if words == "":
 		return ""
 	return Crypto.new().hmac_digest(HashingContext.HASH_SHA256, words.to_utf8_buffer(), (kind + with_salt).to_utf8_buffer()).hex_encode()
+
+
+# Only for an invite or Join through Steam, which carries the party that was open then.
+static func is_this_party(party: String, given: String, with_salt: String) -> bool:
+	var right := proof(STEAM, party, with_salt)
+	return right != "" and Crypto.new().constant_time_compare(right.to_utf8_buffer(), given.to_utf8_buffer())
 
 
 static func lets_in(door: Dictionary, kind: String, given: String, with_salt: String) -> bool:

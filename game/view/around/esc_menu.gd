@@ -10,9 +10,10 @@ signal left
 const WIDTH := 400.0
 const KEY_WORDS := 340.0
 const DISCORD_TIP := "Whether Discord shows you playing, and friends can join from there"
+const FRIENDS_OF_FRIENDS_TIP := "Whether people who aren't your Steam friends can join through someone here."
 const KEYS := [
 	["WASD", "Jog. Hold Shift to walk"], ["Mouse", "Use what's in your hand. Hold to keep going"], ["Space", "Use it on what's ahead of you"], ["1-9", "Pick from the hotbar, or use the wheel"],
-	["B", "Build, with your hammer"], ["X", "Take things down, or stop"], ["Tab", "Your character and backpack. I does it too"], ["C", "Craft, by hand or at a workbench beside you"], ["R", "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Shift puts them off the grid"], ["Click", "Open storage, pick up a pile, or fill the can at a pond or tank"], ["Middle click", "Hold it to pick an expression, and try a chat"], ["Right click", "Put what's in your hand in storage, or on the ground. Move things with your hammer"],
+	["B", "Build mode"], ["X", "Stop what you're doing"], ["Tab", "Your character and backpack. I does it too"], ["C", "Craft, by hand or at a workbench beside you"], ["R", "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Shift puts them off the grid"], ["Click", "Open storage, pick up a pile, or fill the can at a pond or tank"], ["Middle click", "Hold it to pick an expression, and try a chat"], ["Right click", "Put what's in your hand in storage, or on the ground"],
 	["F", "Use what you're facing: storage, a sign, bed or radio. Or sit on a bench beside you. Hold it to put in what matches, there and nearby"], ["Ctrl", "Click for 10 at once, Shift for 100, or both for 1,000"], ["Shift", "Drag to draw a line or water a row. Ctrl + Shift for an area"], ["Z", "Sleep, from 8:00 pm"], ["P", "Your phone: order deliveries, run the business, ring people"],
 	["Q E", "Turn the view"], ["- +", "Zoom. Ctrl + scroll does it too"], ["N", "Hold to see names"], ["F11", "Full screen and back. Alt + Enter does it too"],
 ]
@@ -25,12 +26,15 @@ var _ui: UiSize
 var _router: Router
 # Null without Discord at all, as in tests. Then there's no switch for it.
 var _discord: Discord
+# Null without Steam. Then there's nothing about it here.
+var _steam: SteamApp
 var _settings_path := ViewSettings.SETTINGS_FILE
 var _body := Chunky.stack([], 10)
 
 
-func _init(music: Music, sounds: Sounds, radio: RadioVolume, night: NightBrightness, ui: UiSize, router: Router, discord: Discord = null, settings_path := ViewSettings.SETTINGS_FILE) -> void:
+func _init(music: Music, sounds: Sounds, radio: RadioVolume, night: NightBrightness, ui: UiSize, router: Router, discord: Discord = null, settings_path := ViewSettings.SETTINGS_FILE, steam: SteamApp = null) -> void:
 	_discord = discord
+	_steam = steam if steam != null and steam.is_on() else null
 	_settings_path = settings_path
 	_music = music
 	_sounds = sounds
@@ -61,14 +65,28 @@ func _show_first() -> void:
 			ViewSettings.save_discord(_discord.is_on(), _settings_path)
 			switch.parts = _discord_words())
 		rows.insert(6, Chunky.row([SizeRow.named("Discord"), switch], 12))
+	if _steam != null and Session.is_host():
+		var others := ChunkyButton.new(_friends_of_friends_words())
+		others.tooltip_text = FRIENDS_OF_FRIENDS_TIP
+		others.pressed.connect(func() -> void:
+			Session.friends_of_friends = not Session.friends_of_friends
+			ViewSettings.save_friends_of_friends(Session.friends_of_friends, _settings_path)
+			others.parts = _friends_of_friends_words())
+		rows.insert(rows.size() - 1, Chunky.row([SizeRow.named("Friends of friends"), others], 12))
 	if Session.is_paused():
 		rows.push_front(Chunky.label("Paused", Brush.WORDS, Chunky.FAINT))
 	if Session.state.place_name != "":
 		rows.push_front(Chunky.label(Session.state.place_name, Chunky.TITLE))
 	if Session.is_host():
-		rows.append(_button([{"icon": "ute"}, {"words": "Invite friends"}], func(): _show_page("Invite friends", Invite.new(_router))))
+		rows.append(_button([{"icon": "ute"}, {"words": "Invite friends"}], func(): _show_page("Invite friends", Invite.new(_router, _steam))))
+	elif _steam != null and Session.steam_host() != "":
+		rows.append(_button([{"icon": "ute"}, {"words": "Invite Steam friends"}], func(): _steam.invite(SteamWire.connect_for(Session.steam_host(), Session.party()))))
 	rows.append(_button([{"words": "Save and leave" if Session.is_host() else "Leave"}], left.emit))
 	_show(rows)
+
+
+func _friends_of_friends_words() -> Array:
+	return [{"words": "Can join" if Session.friends_of_friends else "Can't join"}]
 
 
 func _discord_words() -> Array:

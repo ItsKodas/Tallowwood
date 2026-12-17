@@ -5,6 +5,7 @@ extends Control
 
 const RENAME := "What do you want to call it?"
 const DELETE := "Delete %s? It's on day %d with $%d. Once it's gone you can't get it back."
+const STARTED_BY := "%s started the day."
 const CANT_KEEP := "This carries on from an earlier morning, which writes over the save that can't be opened. There has to be a copy of that one first, and it couldn't be made. Is the disk full?"
 const CANT_RENAME := "That couldn't be saved. The disk might be full."
 const CANT_DELETE := "Some of it is still there. Try again in a moment."
@@ -22,6 +23,7 @@ const LEAVE_TO_JOIN := "Leave to join a friend?"
 const CLOSES_FOR_ALL := " This closes the game for everyone here."
 const NAME_FIRST := "Choose a name, then press Join."
 const BAD_DISCORD_JOIN := "That Join didn't work. Ask your friend to invite you again."
+const BAD_STEAM_JOIN := "That Steam invite didn't say which game. Ask for a new one."
 
 # My first minute on new land, or null once it's over.
 var arrival: Arrival = null
@@ -56,7 +58,9 @@ var _is_stuck := false
 var _early_asleep := 0
 var _until_open := 0.0
 # A Join from Discord, kept until there's a moment to act on it.
-var _held_join := ""
+var _held_join := {}
+# Joining by Steam: {host, party}, or {} for a code or address. Kept while a name's being chosen first, and for Try again.
+var _steam_way := {}
 var _discord_where := ""
 var _discord_since := 0
 var _until_discord := 0.0
@@ -107,6 +111,7 @@ func open() -> void:
 # What comes after it, for the way I picked. Also where I end up when something goes wrong on the way in.
 func open_way(way := _way) -> void:
 	_way = way
+	_steam_way = {}
 	_leave_for("opening")
 
 
@@ -135,12 +140,13 @@ func has_menu() -> bool:
 func press_esc() -> void:
 	if _menu != null:
 		close_menu()
-	elif showing == "morning":
+	# Until the day starts, Esc opens the menu over the morning card, so there's still a way out.
+	elif showing == "morning" and not awaits_start():
 		_swap("")
 	elif Session.is_in() and not notice.visible:
 		# Before the menu asks whether it's paused.
 		Session.wants_pause = true
-		_menu = EscMenu.new(_music, _sounds, _radio, _night, _main.ui, router, _main.discord, _main.settings_path)
+		_menu = EscMenu.new(_music, _sounds, _radio, _night, _main.ui, router, _main.discord, _main.settings_path, _main.steam)
 		_menu.closed.connect(close_menu)
 		_menu.left.connect(open)
 		add_child(_menu)
@@ -153,6 +159,19 @@ func close_menu() -> void:
 		_main.folks.keys.give_back(_menu)
 		_menu.queue_free()
 		_menu = null
+
+
+# Whether the day is waiting at dawn for someone to press Start day.
+static func awaits_start() -> bool:
+	return Session.is_in() and Session.state.get("awaits_start", false)
+
+
+# Start day on the morning card: it starts for everyone, and the card goes when the host says it has.
+func _start_day() -> void:
+	if awaits_start():
+		Session.ask("start_day")
+	else:
+		_swap("")
 
 
 func _swap(wanted: String) -> void:
@@ -188,20 +207,27 @@ func _make(wanted: String) -> Control:
 			out.back_pressed.connect(_back_to_title)
 			return out
 		"morning":
-			var card := MorningCard.new(Session.state.report, Session.state.people[Session.me].sore_until)
-			card.closed.connect(_swap.bind(""))
+			var card := MorningCard.new(Session.state.report, Session.state.people[Session.me].sore_until, Session.state.day, Session.state.place_name != "")
+			card.closed.connect(_start_day)
 			return card
 	return null
 
 
 func _process(delta: float) -> void:
 	_until_discord -= delta
-	if _until_discord <= 0.0 and _main.discord != null:
+	# A new day, a loaded morning or joining one: the card stays up until the day's started.
+	if awaits_start() and showing == "" and arrival == null and _menu == null and not notice.visible:
+		_swap("morning")
+	# Steam is told the same, as often.
+	if _until_discord <= 0.0:
 		_until_discord = DISCORD_SECONDS
-		_main.discord.show_now(discord_now())
+		if _main.discord != null:
+			_main.discord.show_now(discord_now())
+		if _main.steam != null:
+			_main.steam.show_now(SteamWire.presence_for(steam_now()))
 	_act_on_join()
 	if router != null:
-		router.want(Session.port() if Session.is_open() else 0)
+		router.want(Session.port() if Session.has_codes() else 0)
 	if not Session.is_host():
 		_is_stuck = false
 	elif _is_stuck:
@@ -252,7 +278,8 @@ func _host(save: Dictionary) -> void:
 		notice.say(CANT_KEEP, {"OK": func(): pass})
 		return
 	# Better to hear it now than after all the loading.
-	if save.is_empty() and _way == Opening.COOP and not Session.can_host(port):
+	# With Steam, Steam friends can come in anyway.
+	if save.is_empty() and _way == Opening.COOP and not Session.can_host(port) and Session.steam == null:
 		notice.say(ConnectWords.PORT_IN_USE, {"OK": func(): pass})
 		return
 	_remember()
@@ -322,6 +349,10 @@ func _join_typed_address() -> void:
 	if not _knows_who_i_am():
 		return
 	var typed := (screen as Opening).address()
+	# A Join from Steam that waited for a name.
+	if typed.strip_edges() == "" and not _steam_way.is_empty():
+		join_by_steam(_steam_way, (screen as Opening).look())
+		return
 	var tidy := JoinCode.tidy(typed)
 	if tidy == "":
 		notice.say(ConnectWords.NO_WAY_IN if typed.strip_edges() == "" else ConnectWords.BAD_WAY_IN, {"OK": func(): pass})
@@ -350,14 +381,29 @@ func _ask_password(address: String, look: Dictionary) -> void:
 # way_in is a tidy code or address. Only an address needs the password.
 func join(way_in: String, look: Dictionary, password := "") -> void:
 	_way = Opening.COOP
+	_steam_way = {}
 	_way_in = way_in
 	_password = password
 	_asked_look = look
 	_main.load_land("Finding your friends", _try_to_join)
 
 
+# way is {host, party} from SteamWire.read_connect.
+func join_by_steam(way: Dictionary, look: Dictionary) -> void:
+	_way = Opening.COOP
+	_way_in = ""
+	_password = ""
+	_steam_way = way
+	_asked_look = look
+	_main.load_land("Finding your friends", _try_to_join)
+
+
 func _try_to_join() -> void:
 	notice.say(ConnectWords.TRYING, {"Cancel": open_way})
+	if not _steam_way.is_empty():
+		if Session.join_steam(_steam_way.host, _asked_look, _steam_way.party) != OK:
+			_on_could_not_join(Session.CANT_REACH)
+		return
 	var code := JoinCode.read(_way_in)
 	var parts := PcAddresses.parts(_way_in) if code.is_empty() else code
 	var error := Session.join(parts.address, _asked_look, parts.port, Door.PASSWORD, _password) if code.is_empty() else Session.join(parts.address, _asked_look, parts.port, Door.CODE, code.key)
@@ -374,10 +420,12 @@ func _looks_different() -> bool:
 # Trying the same wrong thing again won't help.
 func _on_could_not_join(why: String) -> void:
 	var again := {"Try again": _try_to_join}
-	if why == Session.WRONG:
+	if why in [Session.NOT_FRIEND, Session.STALE]:
+		again = {}
+	elif why == Session.WRONG:
 		again = {"Type it again": _ask_password.bind(_way_in, _asked_look)} if JoinCode.read(_way_in).is_empty() else {}
 	var choices := again.merged({"Back": open_way})
-	notice.say(ConnectWords.advice(why, _way_in), choices)
+	notice.say(ConnectWords.advice(why, _way_in, not _steam_way.is_empty()), choices)
 
 
 func _knows_who_i_am() -> bool:
@@ -442,6 +490,11 @@ func _on_changed(change: Dictionary) -> void:
 	match change.do:
 		"morning":
 			_swap("morning")
+		"day_started":
+			if showing == "morning":
+				_swap("")
+			if change.by != Session.me:
+				news.say(STARTED_BY % change.by)
 		"came":
 			if change.name != Session.me:
 				news.say("%s is here." % change.name, News.SECONDS, News.CAME)
@@ -452,6 +505,9 @@ func _on_changed(change: Dictionary) -> void:
 		"called":
 			if not Session.is_host():
 				news.say("This place is called %s now." % change.name)
+			# Once the host's named the place, the first day's card gets its Start day button.
+			if showing == "morning":
+				_swap("morning")
 		"no_way":
 			news.say("A driver can't get to your storage. Clear its green side, or turn it around.", News.SECONDS, News.WARNING)
 
@@ -462,6 +518,8 @@ func _on_router_changed() -> void:
 		return
 	if router.how == Router.OPEN and router.address != "":
 		news.say(ConnectWords.CAN_JOIN, SOON * 2.0)
+	elif router.how in [Router.CLOSED, Router.SHARED] and Session.steam != null:
+		news.say(ConnectWords.STEAM_BUT_ROUTER, SOON * 2.0)
 	elif router.how in [Router.CLOSED, Router.SHARED]:
 		news.say(ConnectWords.NOT_LET_IN, SOON * 2.0, News.ERROR)
 
@@ -491,30 +549,67 @@ func discord_now() -> Dictionary:
 		out.day = Session.state.day
 		out.here = Session.people_here().size()
 		out.party = Session.party()
-	if where == DiscordWire.FRIENDS and Session.is_host() and router != null and router.address != "":
+	if where == DiscordWire.FRIENDS and Session.has_codes() and router != null and router.address != "":
 		out.code = Session.join_code(router.address, router.port)
 	return out
 
 
+# For SteamWire.presence_for: what Discord's told, and who Join points at.
+func steam_now() -> Dictionary:
+	var out := discord_now()
+	out.steam_host = Session.steam_host()
+	return out
+
+
 func on_discord_join(secret: String) -> void:
-	_held_join = secret
+	_held_join = {"from": "discord", "text": secret}
+	_act_on_join()
+
+
+# connect is what Steam handed over: a Join on a friend, an invite, or the command line it started the game with.
+func on_steam_join(connect: String) -> void:
+	_held_join = {"from": "steam", "text": connect}
 	_act_on_join()
 
 
 # Not while loading, arriving, asking something or on the morning card: it waits for the title or the game.
 func _act_on_join() -> void:
-	if _held_join == "" or notice.visible or _main.loading.visible or arrival != null:
+	if _held_join.is_empty() or notice.visible or _main.loading.visible or arrival != null:
 		return
-	var code := _held_join
+	var held := _held_join
 	if showing in ["title", "opening"]:
-		_held_join = ""
-		_join_from_discord(code)
+		_held_join = {}
+		_join_held(held)
 	elif Session.is_in() and showing == "":
-		_held_join = ""
+		_held_join = {}
 		var words := LEAVE_TO_JOIN + (CLOSES_FOR_ALL if Session.is_host() and Session.people_here().size() > 1 else "")
 		notice.say(words, {"Leave and join": func():
 			open()
-			_join_from_discord(code), "Stay": func(): pass})
+			_join_held(held), "Stay": func(): pass})
+
+
+func _join_held(held: Dictionary) -> void:
+	if held.from == "steam":
+		_join_from_steam(held.text)
+	else:
+		_join_from_discord(held.text)
+
+
+# The same as from Discord, but by Steam. Someone with no name yet chooses one, then presses Join with the address box
+# left as it was.
+func _join_from_steam(connect: String) -> void:
+	var way := SteamWire.read_connect(connect)
+	if way.is_empty():
+		notice.say(BAD_STEAM_JOIN, {"OK": func(): pass})
+		return
+	var look: Dictionary = (screen as Opening).look() if screen is Opening else Remembered.read(Session.folder).look
+	if look.name != "":
+		join_by_steam(way, look)
+		return
+	if not (screen is Opening and _way == Opening.COOP):
+		open_way(Opening.COOP)
+	_steam_way = way
+	notice.say(NAME_FIRST, {"OK": func(): pass})
 
 
 # Straight in as who I am on the screen, or was last time, or the Co-op screen with the code in if I've never had a name.

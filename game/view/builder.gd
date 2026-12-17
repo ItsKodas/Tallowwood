@@ -1,0 +1,487 @@
+class_name Builder
+extends RefCounted
+
+# My character doing the jobs on my list: walking to a spot in reach of the first one it can do, then swinging the hammer,
+# and asking the host as each blow lands. Whether a job's done is read from the land. An answer only says why it can't be.
+# Only my own PC has one. In build mode it does the whole list. Out of it, only what's in the budget set as I left.
+
+# Every so often, jobs waiting on something in the way try again.
+const RETRY_SECONDS := 3.0
+# A job done in one blow waits this long for its answer before swinging again, in case the answer was lost.
+const ANSWER_SECONDS := 1.5
+# Clearing a friend's plans: their planned builds are cleared this many a second.
+const UNWANTS_A_SECOND := 5.0
+# With nobody at the keyboard this long, my character stops, and the list waits. The last part of it counts down.
+const IDLE_STOP := 300.0
+const COUNTDOWN_SECONDS := 30.0
+# What I've just planned in Build goes on the list as it arrives from the host, all of one drag together. Whatever hasn't
+# arrived by now never will.
+const EXPECT_SECONDS := 5.0
+# How quickly my character turns to face the job.
+const TURN_SPEED := 12.0
+# Jobs done with one blow. Finishing a build takes as many as it has left.
+const _ONE_BLOW := [Jobs.PIECE, Jobs.WANT, Jobs.TAKE_DOWN, Jobs.TAKE_PIECE, Jobs.CLEAR_SOIL, Jobs.UNPLAN]
+
+var jobs := Jobs.new()
+# How long since I last touched anything.
+var idle := 0.0
+# What the job sheet says under its title: the countdown, that it's stopped, or nothing.
+var top_line := ""
+# What my character's doing about the job it's on: walking or building.
+var _doing := ""
+
+var _session: Object
+var _body: Object
+var _blocked: Callable
+# The job I'm on, by its serial, or -1.
+var _serial := -1
+var _route: Route = null
+var _is_there := false
+# How many times the walk's got stuck on this job.
+var _stuck := 0
+# Jobs that were too far, or behind a wall, and have had their one try from closer: {serial: true}.
+var _closer := {}
+# 1 as a swing starts, down to 0 as it ends, or 0 when not swinging.
+var _swing := 0.0
+var _has_hit := false
+# Since the last blow landed. The host throws away one that comes sooner than a swing after the last, so the next swing
+# waits for the hammer to be ready.
+var _since_blow := 1000.0
+# Waiting this long for a one-blow job's answer.
+var _awaiting := 0.0
+# The last heading I asked for, so it's never sent twice. null before the first.
+var _heading: Variant = null
+var _until_retry := RETRY_SECONDS
+# A friend's planned builds to clear, and how long till the next.
+var _unwants: Array = []
+var _until_unwant := 0.0
+# Taken over: nothing happens until I'm back in build mode.
+var _is_held := false
+# Asked to put back what I was carrying, once, till it's down.
+var _putting_back := false
+# Plans I've asked for in Build and am waiting to see arrive, one for each drag or click:
+# {pending: {match: job}, ready: [job], from, left: seconds}. A job here is {kind, place}.
+var _batches: Array[Dictionary] = []
+
+
+# session: anything with state, me and ask(action, args, tag). body: anything with spot, facing, held, held_count, work and
+# pace. blocked gives the Obstacles to walk round.
+func _init(session: Object, body: Object, blocked: Callable) -> void:
+	_session = session
+	_body = body
+	_blocked = blocked
+
+
+# While the day waits at dawn, there's no work, but whatever I'm carrying still goes back.
+func step(seconds: float, in_build: bool, is_waiting := false) -> void:
+	if not is_waiting:
+		_step_jobs(seconds, in_build)
+	_keep_or_put_back()
+
+
+# Whatever I'm carrying goes back where it was unless I'm on the job of carrying it.
+func _keep_or_put_back() -> void:
+	var carried: int = _session.state.get("carrying", {}).get(_session.me, 0)
+	if carried == 0:
+		_putting_back = false
+		return
+	var job := _job(_serial)
+	if not job.is_empty() and job.kind == Jobs.MOVE and Jobs.id_of(_session.state, job) == carried and not _is_held:
+		return
+	if not _putting_back:
+		_putting_back = true
+		_session.ask("carry", {"id": 0}, "carry")
+
+
+func _step_jobs(seconds: float, in_build: bool) -> void:
+	_step_batches(seconds)
+	var state: Dictionary = _session.state
+	var me: String = _session.me
+	var person: Dictionary = state.get("people", {}).get(me, {})
+	if person.is_empty() or person.get("asleep", false) or Rescue.is_out(person):
+		_stop()
+		top_line = ""
+		return
+	idle += seconds
+	_since_blow += seconds
+	var has_jobs := not jobs.list.is_empty()
+	if idle >= IDLE_STOP:
+		_stop()
+		top_line = Jobs.STOPPED if has_jobs else ""
+		return
+	top_line = Jobs.COUNTDOWN % ceili(IDLE_STOP - idle) if has_jobs and idle >= IDLE_STOP - COUNTDOWN_SECONDS else ""
+	if in_build:
+		_is_held = false
+	if _is_held:
+		return
+	_until_retry -= seconds
+	if _until_retry <= 0.0:
+		_until_retry = RETRY_SECONDS
+		jobs.wake(state, "timer", null, in_build)
+	_step_unwants(seconds)
+	var job := _pick(state, me, in_build)
+	if job.is_empty():
+		_stop()
+		return
+	if job.serial != _serial:
+		_start(state, job)
+		if job.why != "":
+			return
+	if not _is_there:
+		_walk(state, job, seconds)
+		return
+	_work(state, job, seconds)
+
+
+# Answers from the host, by the tag each was asked with. Only an answer saying why not changes anything.
+func hear(tag: String, why: String) -> void:
+	if not tag.begins_with("job:"):
+		return
+	var serial := tag.trim_prefix("job:").to_int()
+	var job := _job(serial)
+	if job.is_empty():
+		return
+	if serial == _serial:
+		_awaiting = 0.0
+	var state: Dictionary = _session.state
+	# The morning came while it was on its way. It's tried again once the day starts.
+	if why == Homestead.NOT_STARTED:
+		return
+	if why == "":
+		# Clearing plans only reaches so far from one spot: if some are left, my character walks on to them.
+		if serial == _serial and job.kind == Jobs.UNPLAN and not Jobs.is_done(state, job):
+			_find_way(state, job, _goals(state, job))
+			_head_for(state, job)
+		return
+	if why in [Homestead.TOO_FAR, Homestead.BEHIND_WALL] and not _closer.has(serial):
+		_closer[serial] = true
+		if serial == _serial:
+			_walk_closer(state, job, why)
+		return
+	job.why = Jobs.reason(state, _session.me, job, why)
+	if serial == _serial:
+		_let_go()
+
+
+# Before planning in Build: these places are about to be planned, and become jobs once they're there, along with held,
+# jobs for plans that are already there. All of them go on the list together, so a drag's floors still go before its walls.
+func expect(kind: String, places: Array, from: Vector2, held := []) -> void:
+	var batch := {"pending": {}, "ready": held.duplicate(), "from": from, "left": EXPECT_SECONDS}
+	for place in places:
+		var job := {"kind": kind, "place": place}
+		batch.pending[_match(job)] = job
+	_batches.append(batch)
+	_settle()
+
+
+# Something already there, clicked in Build: straight onto the list.
+func add(kind: String, place: Dictionary, from: Vector2) -> void:
+	jobs.add_batch(_session.state, [{"kind": kind, "place": place}], from)
+
+
+# A planned build is known by what and where, which the host keeps as it was asked.
+static func _match(job: Dictionary) -> String:
+	if job.kind == Jobs.WANT:
+		return "%s %s %s %s" % [job.kind, job.place.what, job.place.get("cell"), job.place.get("at")]
+	return Jobs.key_of(job)
+
+
+func _arrived(job: Dictionary) -> void:
+	var key := _match(job)
+	for batch in _batches:
+		if batch.pending.has(key):
+			batch.ready.append(batch.pending[key])
+			batch.pending.erase(key)
+			return
+
+
+func _step_batches(seconds: float) -> void:
+	for batch in _batches:
+		batch.left -= seconds
+	_settle()
+
+
+# Each batch goes on the list once everything in it has arrived, or it's waited long enough.
+func _settle() -> void:
+	var left: Array[Dictionary] = []
+	for batch in _batches:
+		if batch.pending.is_empty() or batch.left <= 0.0:
+			if not batch.ready.is_empty():
+				jobs.add_batch(_session.state, batch.ready, batch.from)
+		else:
+			left.append(batch)
+	_batches = left
+
+
+# News from the host: what's done drops off the list, and what's waiting may be able to go on. What I planned in Build
+# arriving goes on the list.
+func heard(change: Dictionary, in_build: bool) -> void:
+	var state: Dictionary = _session.state
+	match change.get("do", ""):
+		"plans":
+			if change.what != "" and change.by == _session.me:
+				for at in change.list:
+					_arrived({"kind": Jobs.PIECE, "place": {"at": at}})
+		"wanted":
+			if change.want != null and change.want.get("by", "") == _session.me:
+				_arrived({"kind": Jobs.WANT, "place": Jobs.place_of(change.want)})
+		# Picked up: now it's carried to where it's going.
+		"carrying":
+			var job := _job(_serial)
+			if change.name == _session.me and change.id != 0 and not job.is_empty() and job.kind == Jobs.MOVE:
+				_awaiting = 0.0
+				_closer.erase(_serial)
+				_find_way(state, job, _goals(state, job))
+	_settle()
+	jobs.prune(state)
+	match change.get("do", ""):
+		"piece", "wild", "plans", "roof", "unroof", "door", "soil", "garden", "wanted":
+			jobs.wake(state, "land", null, in_build)
+		"build":
+			jobs.wake(state, "land", null, in_build)
+			if change.build != null and change.build.has("slots"):
+				jobs.wake(state, "goods", change.id, in_build)
+		"person":
+			if change.name == _session.me:
+				jobs.wake(state, "goods", null, in_build)
+
+
+# I've taken over: stop at once, and keep the list for when I'm back in build mode.
+func take_over() -> void:
+	_stop()
+	_is_held = true
+
+
+func forget() -> void:
+	jobs.clear()
+	_batches.clear()
+	_closer.clear()
+	_unwants.clear()
+	_stop()
+
+
+func touched() -> void:
+	idle = 0.0
+
+
+func is_working() -> bool:
+	return _serial >= 0
+
+
+# {serial: words} for the job my character's on, for the job sheet.
+func doing() -> Dictionary:
+	return {_serial: _doing} if _serial >= 0 and _doing != "" else {}
+
+
+# The first job it can do now. One short of something is marked as waiting without asking the host.
+func _pick(state: Dictionary, me: String, in_build: bool) -> Dictionary:
+	while true:
+		var i := jobs.next(state, me, not in_build, _serial)
+		if i < 0:
+			return {}
+		var job: Dictionary = jobs.list[i]
+		var why := Jobs.local_why(state, me, job)
+		if why == "":
+			return job
+		job.why = Jobs.reason(state, me, job, why)
+		if job.serial == _serial:
+			_let_go()
+	return {}
+
+
+func _start(state: Dictionary, job: Dictionary) -> void:
+	_let_go()
+	_serial = job.serial
+	_find_way(state, job, _goals(state, job))
+	_head_for(state, job)
+
+
+func _goals(state: Dictionary, job: Dictionary) -> Dictionary:
+	return Jobs.goals(state, job, _blocked.call(), _body.spot)
+
+
+func _find_way(state: Dictionary, job: Dictionary, goals: Dictionary) -> void:
+	_route = null
+	_is_there = goals.has(Vector2i(_body.spot.floor()))
+	if _is_there:
+		return
+	_route = Route.find(_body.spot, goals, _blocked.call())
+	if _route == null:
+		_cant(job, Jobs.CANT_GET_THERE)
+
+
+# Too far, or there's a wall in the way, from where it's standing: once, it tries from somewhere closer.
+func _walk_closer(state: Dictionary, job: Dictionary, why: String) -> void:
+	var middle := Jobs.middle(state, job)
+	var now: float = _body.spot.distance_to(middle)
+	var goals := _goals(state, job)
+	for cell in goals.keys():
+		if (Vector2(cell) + Vector2.ONE * 0.5).distance_to(middle) >= now - 0.5:
+			goals.erase(cell)
+	if goals.is_empty():
+		_cant(job, Jobs.reason(state, _session.me, job, why))
+		return
+	_swing = 0.0
+	_body.work = ""
+	_find_way(state, job, goals)
+
+
+func _walk(state: Dictionary, job: Dictionary, seconds: float) -> void:
+	_doing = Jobs.WALKING
+	_body.work = ""
+	var blocked: Obstacles = _blocked.call()
+	_body.spot = _route.step(_body.spot, seconds, blocked)
+	_body.facing = _route.facing
+	if _route.is_there():
+		_route = null
+		_is_there = true
+	elif _route.is_stuck():
+		_stuck += 1
+		if _stuck >= 2:
+			_cant(job, Jobs.CANT_GET_THERE)
+			return
+		_find_way(state, job, _goals(state, job))
+
+
+func _work(state: Dictionary, job: Dictionary, seconds: float) -> void:
+	_doing = Jobs.BUILDING
+	_awaiting -= seconds
+	# Picking up and setting down take no hammer.
+	if job.kind == Jobs.MOVE:
+		_doing = Jobs.CARRYING
+		_body.work = ""
+		if _awaiting <= 0.0 and not Jobs.is_done(state, job):
+			_ask(state, job)
+			_awaiting = ANSWER_SECONDS
+		return
+	var person: Dictionary = state.people[_session.me]
+	var pace := Homestead.swing_seconds(person, state.hour)
+	if _swing <= 0.0:
+		# Landing at LANDS through the swing, a full swing after the last blow.
+		if _awaiting > 0.0 or Jobs.is_done(state, job) or _since_blow < pace * (1.0 - Moves.LANDS):
+			_body.work = ""
+			return
+		_swing = 1.0
+		_has_hit = false
+	_body.work = "hammer"
+	_body.held = Things.HAMMER
+	_body.held_count = 1
+	_body.pace = pace
+	var middle := Jobs.middle(state, job)
+	if middle.distance_to(_body.spot) > 0.05:
+		_body.facing = lerp_angle(_body.facing, (middle - _body.spot).angle(), 1.0 - exp(-TURN_SPEED * seconds))
+	_swing -= seconds / _body.pace
+	if not _has_hit and _swing <= 1.0 - Moves.LANDS:
+		_has_hit = true
+		_since_blow = 0.0
+		if _body.has_method("land_mine"):
+			_body.land_mine()
+		_ask(state, job)
+		if job.kind in _ONE_BLOW:
+			_awaiting = ANSWER_SECONDS
+	_swing = maxf(_swing, 0.0)
+
+
+func _ask(state: Dictionary, job: Dictionary) -> void:
+	var tag := "job:%d" % job.serial
+	var place: Dictionary = job.place
+	match job.kind:
+		Jobs.PIECE:
+			_session.ask("build_piece", {"at": place.at}, tag)
+		Jobs.TAKE_PIECE:
+			_session.ask("take_piece", {"at": place.at}, tag)
+		Jobs.WANT:
+			_session.ask("start", {"id": Jobs.id_of(state, job)}, tag)
+		Jobs.FINISH:
+			_session.ask("hammer", {"id": Jobs.id_of(state, job)}, tag)
+		Jobs.TAKE_DOWN:
+			_session.ask("take_down", {"id": Jobs.id_of(state, job)}, tag)
+		Jobs.MOVE:
+			var id := Jobs.id_of(state, job)
+			if Homestead.carried_by(state, id) == _session.me:
+				var to: Dictionary = place.to.duplicate()
+				to.erase("what")
+				_session.ask("move", to.merged({"id": id}), tag)
+			else:
+				_session.ask("carry", {"id": id}, tag)
+		Jobs.CLEAR_SOIL:
+			_session.ask("clear_soil", {"cell": place.cell, "what": place.what}, tag)
+		Jobs.UNPLAN:
+			var rect: Rect2i = place.rect
+			_session.ask("unplan", {"from": rect.position, "to": rect.end - Vector2i.ONE, "who": place.who}, tag)
+			for id in Jobs._friends_wants_in(state, place):
+				if Plot.far_from(_body.spot, Plot.area(state.wanted[id])) <= Homestead.BUILD_REACH and not id in _unwants:
+					_unwants.append(id)
+
+
+func _step_unwants(seconds: float) -> void:
+	_until_unwant -= seconds
+	if _unwants.is_empty() or _until_unwant > 0.0:
+		return
+	_until_unwant = 1.0 / UNWANTS_A_SECOND
+	_session.ask("unwant", {"id": _unwants.pop_front()}, "unwant")
+
+
+# Friends see where I'm going: the piece, the build or the soil.
+func _head_for(state: Dictionary, job: Dictionary) -> void:
+	var place: Dictionary = job.place
+	match job.kind:
+		Jobs.PIECE, Jobs.TAKE_PIECE:
+			_head({"at": place.at})
+		Jobs.CLEAR_SOIL:
+			_head({"cell": place.cell})
+		Jobs.UNPLAN:
+			var middle := Jobs.middle(state, job)
+			var best := {}
+			var far := INF
+			for at in Jobs._friends_plans_in(state, place):
+				if Edges.middle(at).distance_to(middle) < far:
+					far = Edges.middle(at).distance_to(middle)
+					best = {"at": at}
+			if best.is_empty():
+				for id in Jobs._friends_wants_in(state, place):
+					best = {"id": id}
+			_head(best)
+		_:
+			var id := Jobs.id_of(state, job)
+			_head({"id": id} if id != 0 else {})
+
+
+func _head(to: Dictionary) -> void:
+	if _heading != null and _heading == to:
+		return
+	if _heading == null and to.is_empty():
+		_heading = to
+		return
+	_heading = to
+	_session.ask("heading", to, "heading")
+
+
+func _cant(job: Dictionary, why: String) -> void:
+	job.why = why
+	_let_go()
+
+
+# Off this job, onto whatever's next. Only a job's own swing stops: with none on, what I'm swinging myself is mine.
+func _let_go() -> void:
+	if _serial >= 0:
+		_body.work = ""
+	_serial = -1
+	_route = null
+	_is_there = false
+	_stuck = 0
+	_swing = 0.0
+	_awaiting = 0.0
+	_doing = ""
+
+
+func _stop() -> void:
+	_let_go()
+	_head({})
+
+
+func _job(serial: int) -> Dictionary:
+	for job in jobs.list:
+		if job.serial == serial:
+			return job
+	return {}

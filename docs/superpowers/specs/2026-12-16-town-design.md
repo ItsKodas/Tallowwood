@@ -1,0 +1,289 @@
+# Tallowwood: a trip to town
+
+*Approved by the owner on 16 December 2026 ("Approve it"). Nothing built yet: the livelier-people project comes first. Reviewed by five fresh reviewers on 16 December
+2026: a builder check and critics for scope and multiplayer ([11](../../critique/11-town-scope-and-multiplayer.md)), balance
+([12](../../critique/12-town-balance.md)), friends ([13](../../critique/13-town-friends.md)) and originality
+([14](../../critique/14-town-originality.md)). Their fixes are folded in below and marked "(review)".*
+
+## Why
+
+The owner's idea, in their words: "a bit of a local town you can goto (by taxi or something?)", where you can buy "many of
+the same things you can order for delivery, but also … a bunch of shops that sell more unique items, lets say a neon Open
+sign … not everything should be deliverable and ordered online".
+
+Asked what the best part of going would be, the owner said: **"getting away from the stop and finding stuff you can't order,
+going shopping seeing cool things you might wanna add to the stop on display".**
+
+So the town is for two things:
+
+1. **A break from the stop.** Somewhere else to be for a few minutes, with friends or alone.
+2. **Finding things.** You walk past windows and shelves, see something on display, and think "that would look great at
+   our place". A list on a phone can't give you that.
+
+Success is a friend coming back from town with something nobody else has seen yet, and everyone going out to look at it.
+
+## What the owner decided
+
+- **Its own place you travel to** (approach A below), **starting small with five shops.**
+- **You get there by taxi,** rung on the phone. A ute of your own comes later: keep it in mind, don't build it yet.
+- **Time keeps going** at the stop while you're away, and **staff cover** for you.
+- **What you buy:** small things come home with you in your backpack. **Big things are delivered the next day.**
+- **The phone's shops get real shopfronts in town, with interiors.** Their buildings look nothing like the stop's.
+- **An old country town with lots of people.**
+- **The townsfolk** each walk a bit differently, at their own speed and in their own way, and never look like robots that
+  know exactly what they're doing. They need more clothes, bigger body types, more hairstyles and more faces.
+- **People first, then the town.** The livelier people are a separate project that comes first (see "Depends on").
+- **Town buys come from the shared money, with no limit,** the same as the phone. The owner trusts the crew.
+- **Shops open 9 am to 5 pm,** and the last taxi home leaves at 5.
+- **The town is called Tallowwood,** after the tall gum of the coastal forests. It's made up: the road is made up, and the
+  real towns nearby share their names with the sacred peaks. It's checked against the Queensland place-names register
+  before any release. It's a different thing from the name each crew gives its own stop.
+
+## Approaches
+
+| | Approach | Good | Cost | |
+|---|---|---|---|---|
+| **A** | **The town is its own place.** The taxi pulls away, the screen fades, and you step out on the main street: a separate hand-made map | It's what the owner wants: you get away and you walk past things. Every building is ours to design | The game only knows one place today, so the host has to run two at once and each PC shows the right one | **Chosen** |
+| B | The town is further along the same land, reached by driving or walking the highway | One seamless world | A long road, loading the land as you go, and a town squeezed into a world built around your plot. Far too big | |
+| C | A trip screen: a picture of the main street, then each shop's shelves as a menu | Cheap | No walking, no stumbling on things. It's the phone again, so it misses the point | |
+
+## Goals
+
+- A trip to town is a short, pleasant outing of about **two to five real minutes** (two to five game hours) (review: three to
+  eight was up to half a working day).
+- Some things can **only** be found in town, and they're worth going for.
+- Going together is easy and natural, and cheaper than going alone. Going alone is fine too.
+- The stop never stops while you're away, and **everyone is home before dusk.**
+
+## Non-goals (not in this project)
+
+- Driving yourself. The ute comes later.
+- Selling your goods in town. The stop is where you sell.
+- Jobs, quests or errands in town.
+- Getting to know townsfolk the way you get to know regulars. Only the shopkeepers know you.
+- A pub, café or anything in town that competes with what you're building at the stop.
+- Building or changing anything in town.
+- The town after hours, and nightlife.
+- Carrying building materials home. Timber, stone, glass and the rest are never sold over a town counter to carry away,
+  so the town never becomes the cheap way to build (review). If Gully Road, Bev's or Hollow Hill get shopfronts later, you
+  order there and it comes on the truck with the usual fee.
+- A view of the Glass House Mountains from town. If one is added later, it uses the shapes traced from the owner's photo.
+
+## Anti-goals (failures even if it works)
+
+- **The town becomes a chore.** Everything you need to run the stop stays orderable on the phone.
+- **The town is the best place to buy everything.** If going always beats ordering, people feel they must go.
+- **The stop empties at dusk.** Dusk is the heart of the game.
+- **One keen friend races ahead,** taking every find while the others are offline. The owner chose to trust friends with
+  the shared money, so this is watched in playtests rather than blocked by a rule.
+- **Friends left at the stop feel left out.** They should know who's gone, and see what came back.
+- **Town things beat made things.** Something bought in town never makes a friend's craft or building pointless.
+
+## How it plays
+
+### The taxi
+
+- **The taxi has its own button on the phone,** there from the start. It isn't a contact, so it doesn't take one of your
+  12 numbers or use up your one call a day (review). *My call for the name:* a made-up local business such as "Wal's
+  Cabs". It's checked against real Queensland businesses before release (review).
+- **Taxis to town run 8:30 am to 4 pm,** so the first one gets you there as the shops open at 9. It comes about 5 game
+  minutes after you ring, and waits at **a taxi stand on the verge at the end of your land,** clear of the bays and the
+  delivery truck. It never takes a diner's spot, and it never fails to come (review).
+- Everyone at the stop sees a pixel-text note: **"Taxi's here for town. Hop in?"** Walk up and press F to get in. It waits
+  **30 real seconds.** Any friend can press "Coming!" to hold it a little longer. When whoever rang presses "Let's go",
+  there's a 10-second warning first, so nobody is left a step away (review).
+- **Fare: $10 a cab each way, however many get in,** from the shared money. Alone it's $20 there and back, as much as
+  the dearest standard delivery fee. With six friends it's about $3 each. Going together is the cheap way to go (review: a per-person
+  fare made sending one "runner" the best play).
+- **The ride** is about **10 real seconds**, and you're in the cab together: gum forest going past, the town's sign, and
+  the game's own radio station playing. The driver stays quiet and faceless (review). The same 10 game minutes pass for
+  everyone, so it can't be skipped.
+
+### In town
+
+- **One main street** in an old Queensland country town. It's lined with shopfronts under **verandahs on timber posts**,
+  with painted signs, big front windows and corrugated iron. There are footpaths, benches, a taxi rank near the shops and a
+  few side lanes for looks. These buildings are deliberately different from the stop's.
+- **Town things are on show around the street** (review): a neon sign in the window of a shopfront you can't go into, bunting across the street,
+  a local sitting in one of Col's camp chairs. You see what something looks like in use before you buy it.
+- **Five shops to start, each with an inside you walk around.** These are the only shops in town for now. The phone's
+  other five businesses (Marlene's, Gully Road, Bev's, Kerr's and Hollow Hill) stay phone-only.
+
+| Shop | Already on the phone? | Town-only, for example |
+|---|---|---|
+| **The sign writer** *(new)* | No | Neon OPEN signs, neon shapes, painted signboards |
+| **The second-hand shop** *(new)* | No | One-off finds (below) |
+| **Ray's Radio & Repairs** | Yes: radios | An old timber valve radio |
+| **Col's Camping & Disposals** | Yes: backpacks | Camp chairs, canvas awnings, bunting |
+| **Dot's Seeds & Sprouts** | Yes: seeds | Potted plants for display |
+
+  The town-only items are examples. The final list is settled and reviewed when we plan the build.
+- **Ray's, Col's and Dot's sell their phone stock in person too, at the same prices.** Everything they sell on the phone is
+  small enough to carry, so you save the delivery fee on it. That's the reward for going, and it's small.
+- **Shops open 9 am to 5 pm** (owner's decision), like a real country town.
+- **Browsing:** things sit on shelves, tables and racks with a pixel-text price tag. Walk up and press F to look closer and
+  buy. Windows show off a few things so you can see them from the footpath.
+
+### What town things do (review)
+
+This is a hard rule, because seats at the stop are already scored by the kinds of thing around them, and a good seat
+brings real benefits.
+
+- **A town item has no numbers of its own.** Each counts as the same kind as the thing you can already make or order: a
+  potted plant counts as a planter, bunting and neon both count as string lights, and a camp chair is a seat. It never adds
+  a new kind, so the best spot never needs a trip to town.
+- **At most one town item counts near any seat** (fix check). Money alone can never make a good spot: one town item is
+  worth at most 0.6 of the 1.0 a good spot needs, so a friend's planting, building or fire always has to do the rest.
+- **Awnings count for nothing,** because shade comes from the trees the Grower plants (fix check).
+- **It never draws more drivers.** The neon OPEN sign lights up when you're open and goes dark when you're closed, and
+  that's all.
+- **It can't be sold** from a shelf, the Sign or a counter.
+- **Nothing in town does a trade's job.** There's no sign with your place's name, because that's the name board of a big
+  project, and later the Printer's work.
+- What makes a town thing special is that it's **different to look at, and someone found it.** Town items carry "found
+  by", never "made by", so drivers never praise the shopper for a friend's craft (fix check).
+- **Drivers notice finds** (review): "Who found the old bowser?" It's a remark, with no numbers behind it, and it's how
+  the truckers ask who brought it home.
+
+### The second-hand shop
+
+- About **six one-off finds** are on show, chosen from a list of about **30 to start**. A couple change **every few
+  days**, and the radio mentions when something new comes in (review), so nobody has to check every day.
+- **Every find is road heritage from this stretch of Queensland,** with one line about where it came from: "Off a servo
+  that shut in '78." Once bought, it carries the buyer's name: "Found by Sam" (review). There's no haggling, fakes or
+  gambling.
+- **There's one of each for the whole crew.** Once bought, it's gone for good.
+- **It never runs dry.** When fewer than six unsold finds are left, ordinary second-hand pieces fill the shelves. Each
+  update and each new shop adds more finds (review).
+
+### The shopkeepers
+
+- Ray, Col and Dot are behind their counters in person. They're the same voices as on the phone, now with faces.
+- They remember orders, and name the friend who placed them: "Your mate Jo got the radio off me" (review).
+
+### Bringing it home
+
+- **Anything that fits in your hotbar or backpack comes home with you.** If you're full, the shop offers to deliver it.
+- **Big things are delivered the next morning,** on the delivery truck, onto a pallet by the road. Everything big bought
+  in town that day goes on **one town pallet,** free. It doesn't take one of the six phone orders, so a trip never blocks
+  anyone's ordering (fix check). Only town-only things are big. Everything Ray's, Col's and Dot's sell on the phone fits in
+  a bag.
+- **Everyone sees what came back.** When you get home, friends at the stop get a note: "Koda's back from town with a
+  valve radio. An old bowser's coming tomorrow." The pallet is tagged "From town: Koda" (review).
+- **Getting home:** a cab always waits at the town rank, so going home is one press (review). The same "Hop in?" rule
+  applies.
+- **The last taxi home leaves at 5 pm, as the shops shut,** and takes everyone still in town: "Better get you back before
+  the trucks." You're home by about 5:15 pm. Traffic starts building at 4 pm and peaks around 6:30 pm, so a late shopper
+  misses the start of the build-up but never the peak (review: a 10 pm last taxi let people sit out the rush; the owner
+  chose 9 to 5 over the reviewers' earlier 3:30 pm). Anyone who misses the day's taxis can go tomorrow. When seasons arrive
+  with an earlier winter dusk, this is looked at again. When seasons arrive with moving dusk, it leaves about two hours before that day's dusk.
+
+### While you're away
+
+- **Time carries on at the stop.** Staff do their jobs and the highway keeps coming. Goods on shelves still sell to drivers
+  with nobody there. Food needs someone at the counter, a player or staff.
+- **Staff are thin cover.** There are at most two, on the counter and prep. That's enough for a daytime trip, and it's why
+  everyone is home before dusk.
+- If you play alone with no staff, hungry drivers drive on while you're away.
+- **Friends see who's in town,** on the phone's Business app, and through the notes when someone leaves and gets back.
+- **Friends in town don't count towards how busy the stop gets** (review). The stop is sized by who's there.
+
+## Townsfolk
+
+- The street feels lived in: people walking, window shopping, going in and out of shops, chatting in pairs and sitting on
+  benches. Each walks in their own way and at their own speed, pausing, turning back and wandering. This comes from the
+  "livelier people" project.
+- **How many:** the owner asked for lots. The game plan keeps crowds to about a dozen on screen so the weakest PC stays
+  smooth, and the stress test hasn't run yet. **So the town starts with about eight townsfolk and goes up as far as
+  testing allows** (review).
+- They're only there while someone is in town, and only PCs in town hear about them (review).
+- They're for life and look only. They don't buy out stock, block doors or need anything from you.
+
+## Ten friends, one world
+
+- **Anyone can go while taxis run,** in any number. Up to ten could be in town while staff mind the stop.
+- **Each player is in one of three states: at the stop, riding, or in town** (review). A rider is in the cab, off the
+  plot, and counts as nowhere at the stop. Only players at the stop count for
+  anything there: reaching, serving at a counter, blocking a build, how busy the stop gets, or where a pallet can go. The
+  host refuses stop actions from anyone who isn't there.
+- **Joining midway:** you always arrive at the stop. If friends are in town, you're told who, and that the taxi can take you
+  there (review).
+- **Leaving while in town:** you're back at the stop next time, without paying the fare home. That's small, so we accept
+  it. What you were carrying follows the stop's usual rule for someone who's away: at the end of the day it goes into
+  storage.
+- **Saves:** a player in town is saved as being at the stop. The town's lasting state is saved: second-hand stock, what's
+  been sold and who found it, and deliveries on the way. Where townsfolk are walking is not saved.
+- **Old saves:** the town simply appears, with fresh stock.
+- **Money:** town buys and fares come from the shared money, with no limit, the same as phone orders (owner's decision).
+
+## Games close to this (review)
+
+| Game | Similar | Ours is different because |
+|---|---|---|
+| **Stardew Valley** (the desert bus, the travelling cart) | A paid ride to a separate place with its own shop, and random stock that changes | You ride with your friends while your stop keeps running. The finds are local road heritage with your name on them, and they end up where the truckers see them |
+| **Animal Crossing** (the bus to the city, Kapp'n, Re-Tail, mail-order delivery) | Travel to special shops, a chatty driver, and buy now with delivery tomorrow | Our driver is quiet. Next-day delivery is ordinary shop life and reuses our own pallets, and we don't copy its daily order caps |
+| **Dinkum** | Australian setting with shops | An outback island with a 3D look. Ours is a pixel Queensland country town. No shared names (checked) |
+
+The one-line difference: *ring a cab with your mates, find something nobody's seen, and the truckers ask who brought it
+home.*
+
+## Depends on
+
+1. **Livelier people** (separate project, first). Varied walks and speeds, more body types including larger people, more
+   hairstyles, faces and clothes. The stop's drivers and rest-area visitors get it too.
+2. **Indoors** (being built now). The town's shop interiors use the same see-inside view as the stop's buildings.
+
+## Where it fits in the plan
+
+It's about the size of the Café step. The game plan now lists it in Part 2 ("Tallowwood, the town") and Part 4, as its own
+step after "livelier people".
+
+## Advice for the builder (review)
+
+The scope reviewer found that "one world, two places" is most of the work. Today the session clamps every player to the
+plot, the places update has no "where", traffic goes to everyone, and the world uses everyone's position for reach,
+counters, building and pallets. Suggested way through, the builder's to confirm:
+
+- Put the town **far off the plot in the same coordinates,** so a town tile can never be mistaken for a stop tile, and
+  work out "where" from position plus the riding state.
+- Make the town a **fixed layout in the stop's own build format** (floors, walls and builds), so the existing buildings,
+  indoors and walking code draws it.
+- Add the town shops to the list of businesses, hidden from the phone, so their deliveries survive a reload.
+
+## Left to the builder
+
+- How the host runs two places, within the advice above.
+- The exact layout of the street and each interior, within the look described.
+- How "big" is marked on items.
+- **Build order, suggested:** first the taxi, a bare street, the sign writer and the second-hand shop, using today's
+  people, so the first playtest is about finding things you can't order. Then Ray's, Col's and Dot's. The townsfolk come
+  last, once "livelier people" is in.
+- The stress test gains a case: five at the stop, five in town, with the host in town.
+
+## Known limits
+
+- **Big finds arrive the next morning,** as the owner decided, so the buyer may be offline when friends first see one. The
+  note, the "From town" pallet tag and drivers noticing it carry the moment instead. A reviewer suggested the cab's roof rack
+  bring big finds home straight away. That would change the owner's decision, so it's held back for the owner.
+- **The second-hand list only stays fresh if it keeps growing.** At about 30 finds, a busy crew sees them all in roughly 36
+  game days. After that, ordinary pieces fill the shelves until an update adds more.
+
+## Ideas held back
+
+- **A town list on the phone,** one line per friend ("bunting, if Col has it"), so friends at the stop can join in.
+- **Shopkeepers passing on what drivers said** about the stop, for the shopper to carry home to whoever made it.
+- **The sign writer changing how the Sign looks** (paint, a neon border), never what it promises.
+- **Town stock that changes with the seasons,** once there are seasons.
+- **A shorter ride** after the first few trips.
+
+## Calls I made that the owner should check
+
+- **The town starts with about eight townsfolk,** and grows as far as testing on the slowest PC allows.
+- **Five shops only:** the sign writer, the second-hand shop, Ray's, Col's and Dot's. The other phone businesses stay
+  phone-only for now.
+- **Town things look different but count the same** as things you make, and at most one counts near any seat.
+- **$10 a cab each way,** shared, rather than a fare per person.
+- **The taxi** has its own button on the phone, comes from a made-up local firm (such as "Wal's Cabs"), and runs 8:30 am to
+  4 pm to town, with the last one home at 5 pm.
+- **The roof rack idea** (big finds coming home with you straight away) is held back, because it would change the owner's
+  decision that big things are delivered next day.

@@ -4,6 +4,8 @@ extends Node3D
 # Everyone who lives here. Mine walks with the keys, and the others go where Session says.
 
 const TURN_SPEED := 14.0
+# Swinging, they stroll, and going sideways or back from what they face, this much slower again.
+const WORKS_ASIDE := 0.6
 # If the window freezes with a key held, carry on from there instead of leaping.
 const LONGEST_STEP := 0.1
 # How fast someone is moved off a spot that something now stands on.
@@ -68,6 +70,9 @@ var shows_ring := true
 var _people := {}
 var _walks := {}
 var _looks := {}
+# Friends whose looks have shapes nobody's made yet: {player: look}. Their shapes are made one a frame, so a friend joining
+# never makes everyone's game stutter. Until then someone new isn't seen, and anyone changing keeps what they had on.
+var _dressing := {}
 var _blocked := Obstacles.new()
 var _until_hit := 0.0
 var _is_blocked_old := true
@@ -88,6 +93,9 @@ var _has_got_up := false
 var _holds_on := false
 # {"Jo and Sam": when they were last beside each other}
 var _met := {}
+# In build mode, a ring at my feet in my colour, seen through everything, so my character's easy to find.
+var _marker := MeshInstance3D.new()
+var _marker_paint := StandardMaterial3D.new()
 
 
 func _init() -> void:
@@ -100,6 +108,15 @@ func _init() -> void:
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ring.visible = false
 	add_child(_ring)
+	_marker.mesh = Hands.ring_mesh(0.42, 0.1)
+	_marker_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_marker_paint.no_depth_test = true
+	_marker_paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_marker_paint.render_priority = 10
+	_marker.material_override = _marker_paint
+	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_marker.visible = false
+	add_child(_marker)
 
 
 func clear() -> void:
@@ -146,9 +163,16 @@ func blocked() -> Obstacles:
 func change(player: String) -> void:
 	var person: Dictionary = Session.state.people[player]
 	if not person.here:
+		_dressing.erase(player)
 		if _people.has(player):
 			_remove(player)
 		return
+	if player != Session.me and _looks.get(player) != person.look and not PersonLook.is_ready(person.look):
+		_dressing[player] = person.look
+		if not _people.has(player):
+			return
+	else:
+		_dressing.erase(player)
 	if not _people.has(player):
 		_people[player] = Person.new()
 		_walks[player] = SmoothWalk.new()
@@ -160,7 +184,7 @@ func change(player: String) -> void:
 			_has_got_up = false
 			if is_seated():
 				_take_seat()
-	if _looks.get(player) != person.look:
+	if _looks.get(player) != person.look and not _dressing.has(player):
 		_looks[player] = person.look
 		_people[player].wear(person.look)
 	var bed := _bed_of(person)
@@ -182,8 +206,8 @@ func change(player: String) -> void:
 func hear(player: String, place: Dictionary) -> void:
 	if player != Session.me and _people.has(player):
 		_walks[player].hear(_now(), place.position, place.facing)
-		var plates: Array = Session.state.people[player].get("plates", [])
-		_people[player].carry(plates[0] if place.held == "" and not plates.is_empty() else place.held, plates.size() if place.held == "" and not plates.is_empty() else 6)
+		_people[player].carry(place.held, 6, Session.state.people[player].get("plates", []))
+		_people[player].hold_off(_off_hand_of(player))
 		_people[player].manner.is_thinking = place.work == Messages.THINKS
 		_people[player].work("" if place.work == Messages.THINKS else place.work, Homestead.swing_seconds(Session.state.people[player], Session.state.hour))
 
@@ -329,6 +353,20 @@ func point_at(person: Person) -> void:
 		_ring_since = 0.0
 
 
+# Someone's drawing, or null.
+func person_of(name: String) -> Person:
+	return _people.get(name)
+
+
+# Where someone stands, as drawn here, or null if they aren't.
+func spot_of(name: String) -> Variant:
+	if name == Session.me:
+		return spot
+	if not _people.has(name):
+		return null
+	return Vector2(_people[name].position.x, _people[name].position.z)
+
+
 # Where everyone stands, as drawn here.
 func spots() -> Array:
 	return _people.values().map(func(person): return Vector2(person.position.x, person.position.z))
@@ -340,6 +378,7 @@ func look_towards(there: Vector2, seconds: float) -> void:
 
 
 func step(seconds: float) -> void:
+	_dress_one()
 	for player in _walks:
 		if player != Session.me and _walks[player].is_known():
 			var drawn: Dictionary = _walks[player].step(_now(), seconds)
@@ -362,11 +401,8 @@ func step(seconds: float) -> void:
 		spot = spot.move_toward(Session.state.people[Session.me].out.at, FLIES * seconds)
 	Session.move(spot, facing, held, Messages.THINKS if is_thinking and work == "" else work)
 	_people[Session.me].manner.is_thinking = is_thinking and work == ""
-	var plates: Array = Session.state.people[Session.me].get("plates", [])
-	if held == "" and not plates.is_empty():
-		_people[Session.me].carry(plates[0], plates.size())
-	else:
-		_people[Session.me].carry(held, held_count)
+	_people[Session.me].carry(held, held_count, Session.state.people[Session.me].get("plates", []))
+	_people[Session.me].hold_off(_off_hand_of(Session.me))
 	_people[Session.me].work(work, pace)
 	_put(Session.me, spot, facing, seconds)
 	_people[Session.me].visible = shows_me
@@ -375,9 +411,40 @@ func step(seconds: float) -> void:
 	_ring.visible = shows_ring and _ringed != null and is_instance_valid(_ringed)
 	if _ring.visible:
 		_ring.position = Vector3(_ringed.position.x, 0.0, _ringed.position.z)
+	if _marker.visible:
+		_marker.position = Vector3(_people[Session.me].position.x, 0.04, _people[Session.me].position.z)
+
+
+# The marker at my feet, in build mode.
+func show_marker(on: bool) -> void:
+	_marker.visible = on and _people.has(Session.me) and shows_me
+	if _marker.visible:
+		_marker_paint.albedo_color = colour_of(Session.state.people[Session.me])
+
+
+func marker_shows() -> bool:
+	return _marker.visible
+
+
+func marker_colour() -> Color:
+	return _marker_paint.albedo_color
+
+
+# Someone's colour, for what marks them out: their shirt's.
+static func colour_of(person: Dictionary) -> Color:
+	return PlainLook.PEOPLE.get(person.get("look", {}).get("color", ""), PlainLook.CREAM)
 
 
 # Where they stand, or the bed they're in.
+# What's in someone's Off hand to draw: the flashlight, lit or not. Plates are drawn in both hands instead.
+func _off_hand_of(player: String) -> Dictionary:
+	var person: Dictionary = Session.state.people[player]
+	var off: Variant = person.get("off_hand")
+	if off == null or not person.get("plates", []).is_empty():
+		return {}
+	return {"item": off.item, "lit": person.get("light_on", false)}
+
+
 func _put(player: String, place: Vector2, their_facing: float, seconds: float) -> void:
 	var person: Dictionary = Session.state.people[player]
 	var bed := _bed_of(person)
@@ -583,9 +650,33 @@ func _walk(seconds: float) -> void:
 	var direction := Iso.map_direction(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
 	if direction == Vector2.ZERO:
 		return
-	spot = Walking.step(spot, direction, seconds, blocked(), Walking.STROLL if Input.is_action_pressed("walk") else Walking.SPEED)
+	spot = Walking.step(spot, direction, seconds, blocked(), walking_speed(Input.is_action_pressed("walk"), work != "", direction, facing))
 	if work == "":
 		facing = lerp_angle(facing, direction.angle(), 1.0 - exp(-TURN_SPEED * seconds))
+
+
+# One more shape for whoever's waiting for theirs, and them dressed once they're all made.
+func _dress_one() -> void:
+	if _dressing.is_empty():
+		return
+	var player: String = _dressing.keys()[0]
+	if not Session.state.get("people", {}).has(player):
+		_dressing.erase(player)
+		return
+	var look: Dictionary = _dressing[player]
+	if not PersonLook.is_ready(look):
+		PersonLook.make_one(look)
+	if PersonLook.is_ready(look):
+		_dressing.erase(player)
+		change(player)
+
+
+# How fast I go with the keys. direction is on the map, and facing is where I look.
+static func walking_speed(is_strolling: bool, is_working: bool, direction: Vector2, facing: float) -> float:
+	if not is_working:
+		return Walking.STROLL if is_strolling else Walking.SPEED
+	var ahead := direction.normalized().dot(Vector2.from_angle(facing))
+	return Walking.STROLL * lerpf(WORKS_ASIDE, 1.0, maxf(ahead, 0.0))
 
 
 func _remove(player: String) -> void:

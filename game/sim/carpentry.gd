@@ -6,6 +6,11 @@ extends RefCounted
 
 const MOST_PLANNED := 2000
 const MOST_WANTED := 300
+# Take-down marks one person can have out at once.
+const MOST_MARKED := 300
+# Things one mark or unmark can name, so it fits in one request.
+const MOST_IN_A_MARK := 120
+const TOO_MANY_MARKS := "That's as many as one person can mark. Take some down first."
 # Painted one by one, sent together. More wouldn't fit in one message.
 const MOST_AT_ONCE := 60
 # A door opens to either side, from either end.
@@ -132,15 +137,28 @@ func _is_near(name: String, cells: Dictionary) -> bool:
 	return cells.keys().any(func(cell): return Plot.far_from(spot, Rect2i(cell, Vector2i.ONE)) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
 
 
-# Every plan between two places, whoever drew it.
-func unplan(name: String, from: Vector2i, to: Vector2i) -> String:
+# The plans between two places: my own from anywhere, and other people's only from close by, unless mine_only. With my_wants,
+# my own planned builds there go too. Other people's planned builds only ever go one at a time, with unwant.
+# who, when it's given, is whose plans these are: only theirs go, and only near enough, as my character clears a friend's.
+func unplan(name: String, from: Vector2i, to: Vector2i, mine_only := false, my_wants := false, who := "") -> String:
 	var low := from.min(to)
 	var high := from.max(to)
-	var gone: Array = _home().state.plans.keys().filter(func(at): return at == at.clamp(low, high))
+	var state := _home().state
+	var spot := _home().spot_of(name)
+	var gone: Array = state.plans.keys().filter(func(at):
+		if at != at.clamp(low, high):
+			return false
+		if who != "":
+			return state.plans[at].by == who and (who == name or Pieces.far_from(spot, at) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
+		if state.plans[at].by == name:
+			return true
+		return not mine_only and Pieces.far_from(spot, at) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
 	if not gone.is_empty():
 		_home().change({"do": "plans", "what": "", "by": name, "list": gone})
-	for id in wanted_in(_home().state, low, high):
-		_home().change({"do": "wanted", "id": id, "want": null})
+	if my_wants:
+		for id in wanted_in(state, low, high):
+			if state.wanted[id].by == name:
+				_home().change({"do": "wanted", "id": id, "want": null})
 	return ""
 
 
@@ -195,9 +213,15 @@ func start(name: String, id: int) -> String:
 	return land.request(name, "place", want)
 
 
-func unwant(_name: String, id: int) -> String:
-	if _home().state.wanted.has(id):
-		_home().change({"do": "wanted", "id": id, "want": null})
+# My own planned build from anywhere, and someone else's only from close by.
+func unwant(name: String, id: int) -> String:
+	var state := _home().state
+	if not state.wanted.has(id):
+		return ""
+	var want: Dictionary = state.wanted[id]
+	if want.by != name and Plot.far_from(_home().spot_of(name), Plot.area(want)) > Homestead.BUILD_REACH + Homestead.REACH_SLACK:
+		return ""
+	_home().change({"do": "wanted", "id": id, "want": null})
 	return ""
 
 
@@ -422,7 +446,7 @@ static func why_not(state: Dictionary, what: String, at: Vector2i, spots: Array)
 		return Homestead.NONSENSE
 	if Edges.is_cell(at):
 		var cell := Edges.cell_of(at)
-		if state.wild.has(cell):
+		if state.wild.has(cell) and not state.wild[cell] in Things.TRAMPLED:
 			return Homestead.CLEAR_IT
 		if Garden.is_planted(state.soil.get(cell, {})):
 			return Farming.GROWING
@@ -466,6 +490,62 @@ static func is_sound(land: Dictionary) -> bool:
 
 
 # Plans cost nothing, so any that don't make sense are dropped. They're never a reason not to open a save.
+# Take-down marks: {key: {"by": name}}, where the key is the id of a build or a planned build, or where a piece or a plan is.
+# Marks go on anything there, from anywhere, as a plan does. As many as fit go on, and past that it says so.
+func mark(name: String, ids: Array, ats: Array) -> String:
+	var state := _home().state
+	var once := {}
+	for key in _marked_keys(state, ids, ats):
+		if not state.marks.has(key):
+			once[key] = true
+	var keys := once.keys()
+	if keys.is_empty():
+		return "" if not _marked_keys(state, ids, ats).is_empty() else Homestead.GONE
+	var room: int = MOST_MARKED - state.marks.values().filter(func(one): return one.by == name).size()
+	var why := ""
+	if keys.size() > room:
+		keys = keys.slice(0, maxi(room, 0))
+		why = TOO_MANY_MARKS
+	if not keys.is_empty():
+		_home().change({"do": "marks", "by": name, "keys": keys, "on": true})
+	return why
+
+
+# My own marks clear from anywhere, and a friend's only from close by.
+func unmark(name: String, ids: Array, ats: Array) -> String:
+	var state := _home().state
+	var spot := _home().spot_of(name)
+	var keys: Array = (ids + ats).filter(func(key):
+		if not state.marks.has(key):
+			return false
+		if state.marks[key].by == name:
+			return true
+		var far: float = Pieces.far_from(spot, key) if key is Vector2i else Plot.far_from(spot, Plot.area(_marked_thing(state, key)))
+		return far <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
+	if not keys.is_empty():
+		_home().change({"do": "marks", "by": name, "keys": keys, "on": false})
+	elif (ids + ats).any(func(key): return state.marks.has(key)):
+		return Homestead.TOO_FAR
+	return ""
+
+
+# The keys of those that are there to mark: builds and planned builds by id, and pieces and plans by where they are.
+static func _marked_keys(state: Dictionary, ids: Array, ats: Array) -> Array:
+	return ids.filter(func(id): return state.builds.has(id) or state.wanted.has(id)) + ats.filter(func(at): return state.plans.has(at) or not piece_at(state, at).is_empty())
+
+
+static func _marked_thing(state: Dictionary, id: int) -> Dictionary:
+	return state.builds.get(id, state.wanted.get(id, {}))
+
+
+static func drop_bad_marks(land: Dictionary) -> void:
+	for key in land.marks.keys():
+		var one: Variant = land.marks[key]
+		var is_there: bool = key is int and (land.builds.has(key) or land.wanted.has(key)) or key is Vector2i and (land.plans.has(key) or not piece_at(land, key).is_empty())
+		if not is_there or not one is Dictionary or not one.get("by") is String:
+			land.marks.erase(key)
+
+
 static func drop_bad_plans(land: Dictionary) -> void:
 	for at in land.plans.keys():
 		if not at is Vector2i or not _is_a_piece(land.plans[at], at, ["by"]):

@@ -36,6 +36,7 @@ const ITEMS := {
 	"planks": {"name": "Planks"},
 	"bricks": {"name": "Bricks"},
 	"glass": {"name": "Glass", "one": "pane of glass"},
+	"flashlight": {"name": "Flashlight", "stack": 1},
 	"wireless": {"name": "Radio", "stack": 1},
 	"bell": {"name": "Service bell", "stack": 1},
 	"hoe": {"name": "Hoe", "many": "hoes"},
@@ -68,7 +69,7 @@ const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins"
 const GOODS := GATHERED + PRODUCE
 const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops"]
 # What can go in storage.
-const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN] + SEEDS + ["loaves", "wraps"] + PACKS
+const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["loaves", "wraps"] + PACKS
 
 # What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
 # plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.
@@ -91,9 +92,12 @@ const RECIPES := {
 	"wood": {"takes": {"planks": 2}, "gives": 1, "seconds": 1.0},
 	"hoe": {"takes": {"wood": 2, "stone": 1}, "gives": 1, "seconds": 3.0},
 	"watering_can": {"takes": {"planks": 2, "stone": 1}, "gives": 1, "seconds": 3.0},
+	"flashlight": {"takes": {"glass": 1, "sticks": 2}, "gives": 1, "seconds": 3.0},
 }
+# What can go in the Off hand. Plates go there too, but they're carried, not dragged.
+const OFF_HAND := ["flashlight"]
 
-# tools are the ones that work on it, best first. leaves is what's still there once it's down, and that has to go too
+# tools are the ones that work on it, best first. The first of what it gives is what it's for. leaves is what's still there once it's down, and that has to go too
 # before anything's built there. is_solid keeps travellers and staff off its whole tile. People only bump into its body:
 # anywhere within round of its foot, or of a line long through it. Rocks lie to one side, at a spot for each shape. A bush slows them to slows of their speed
 # instead. See WildBody.
@@ -115,6 +119,9 @@ const WILD := {
 	"boulder": {"name": "Boulder", "tools": [PICKAXE], "hits": 8, "gives": {"stone": 3, "gravel": 2}, "is_solid": true, "body": {"round": 0.42,
 		"at": [Vector2(-0.04, -0.02), Vector2(-0.04, -0.02), Vector2(-0.04, -0.02)]}},
 }
+
+# Wild plants low and soft enough to build on: they're flattened under what goes down, and nothing's given for them.
+const TRAMPLED := ["grass", "weeds", "flowers"]
 
 # Who can use something from a side of it. Anyone includes customers, and us is whoever works here.
 const ANYONE := "anyone"
@@ -155,7 +162,7 @@ const BUILDS := {
 	"prep_table": {"name": "Prep table", "in": "Kitchen", "cost": {"planks": 6, "wood": 2}, "hits": 3, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.7),
 		"about": "Make salads, sandwiches, wraps and fruit cups from what you grow. Stand at it while it's made."},
 	"fridge": {"name": "Fridge", "in": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 4, "only": Dishes.ALL,
-		"about": "Keeps what's made until tonight. Everything made goes off overnight."},
+		"about": "Keeps what's made till tomorrow night. Anywhere else it goes off overnight."},
 	"counter": {"name": "Counter", "in": "Kitchen", "cost": {"planks": 4}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.6),
 		"about": "Customers queue at the front. Stand behind it to serve."},
 	# Anywhere a radio goes, and it makes that somewhere to serve from. Taking it down gives the bell back.

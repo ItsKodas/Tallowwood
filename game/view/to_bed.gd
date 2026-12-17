@@ -6,14 +6,14 @@ extends RefCounted
 
 # How far I'll go for a bed, along the way there. About four seconds.
 const NEARBY := 15.0
-# This long without getting any nearer to the next corner, and I'm stuck.
-const STUCK_SECONDS := 0.75
-const ARRIVED := 0.02
 # How long I wait at the bed to hear back from the host, after asking to get in.
 const WAITS := 2.0
 
 var bed := 0
-var facing := 0.0
+# Which way I'm facing as I walk.
+var facing: float:
+	get:
+		return _route.facing
 # Beds found taken on the way, so they're not tried again.
 var skip := []
 # Whether I've already looked for another way, after getting stuck.
@@ -22,11 +22,7 @@ var has_looked_again := false
 var has_asked := false
 var waited := 0.0
 
-# Where I go, one corner after another. The first is where I am.
-var _way: Array[Vector2] = []
-var _stuck_for := 0.0
-# How near I'd got to the next corner, last time I counted it as getting nearer.
-var _nearest := INF
+var _route: Route
 # [cell, turn] of the bed, to see if anyone moves it.
 var _where := []
 
@@ -34,8 +30,9 @@ var _where := []
 func _init(found: Dictionary) -> void:
 	bed = found.bed
 	_where = found.where
-	_way.assign(found.way)
-	_way.pop_front()
+	var way: Array[Vector2] = []
+	way.assign(found.way)
+	_route = Route.new(way)
 
 
 # A finished bed or swag that nobody's in.
@@ -81,11 +78,8 @@ static func _nearest_of(state: Dictionary, beds: Array, from: Vector2, blocked: 
 	var cells: Variant = Plot.way(start, goals, blocked)
 	if cells == null:
 		return {}
-	var way := _straighten(from, cells, blocked)
-	var far := 0.0
-	for i in way.size() - 1:
-		far += way[i].distance_to(way[i + 1])
-	if far > NEARBY:
+	var way := Route.straighten(from, cells, blocked)
+	if Route.new(way).length() > NEARBY:
 		return {}
 	var bed: int = goals[start if cells.is_empty() else cells[-1]]
 	return {"bed": bed, "way": way, "where": [state.builds[bed].cell, state.builds[bed].turn]}
@@ -96,52 +90,14 @@ func has_moved(state: Dictionary) -> bool:
 	return state.builds.has(bed) and [state.builds[bed].cell, state.builds[bed].turn] != _where
 
 
-# Straight to the furthest corner that can be walked to, then on from there.
-static func _straighten(from: Vector2, cells: Array, blocked: Obstacles) -> Array[Vector2]:
-	var all: Array[Vector2] = [from]
-	for cell in cells:
-		all.append(Vector2(cell) + Vector2.ONE * 0.5)
-	var out: Array[Vector2] = [from]
-	var at := 0
-	while at < all.size() - 1:
-		var next := all.size() - 1
-		while next > at + 1 and not Arrival._is_clear(all[at], all[next], blocked):
-			next -= 1
-		at = next
-		out.append(all[at])
-	return out
-
-
 # Where I am after walking for this long.
 func step(spot: Vector2, seconds: float, blocked: Obstacles) -> Vector2:
-	var left := Walking.SPEED * seconds
-	while left > 0.0 and not _way.is_empty():
-		var to := _way[0]
-		var far := spot.distance_to(to)
-		if far > ARRIVED:
-			facing = (to - spot).angle()
-		if far <= left and Walking.is_free(to, blocked):
-			spot = to
-			left -= far
-			_way.pop_front()
-			_nearest = INF
-			_stuck_for = 0.0
-			continue
-		spot = Walking.step(spot, (to - spot).normalized(), left / Walking.SPEED, blocked)
-		# Measured from the last time I got a bit nearer, not from the last frame, which can be a very short step.
-		var now := spot.distance_to(to)
-		if now < _nearest - ARRIVED:
-			_nearest = now
-			_stuck_for = 0.0
-		else:
-			_stuck_for += seconds
-		break
-	return spot
+	return _route.step(spot, seconds, blocked)
 
 
 func is_there() -> bool:
-	return _way.is_empty()
+	return _route.is_there()
 
 
 func is_stuck() -> bool:
-	return _stuck_for >= STUCK_SECONDS
+	return _route.is_stuck()

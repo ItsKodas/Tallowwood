@@ -37,6 +37,13 @@ var _shown := []
 var _preview := MultiMeshInstance3D.new()
 # Which way a door opens, from 0 to 3, with how it'd look open and the ground it swings over.
 var way := 0
+# In Build, what I draw goes on my character's jobs: called with the places about to be planned and the jobs for plans
+# already there, before anything's asked. Unset, nothing's added.
+var adds_jobs := Callable()
+# In Build, a take-down drag's let go: called with the tiles it covered, in place of clearing my own plans.
+var takes_down := Callable()
+# Plans already there that a paint drag has gone over, as jobs, waiting to be added with the next places sent.
+var _held: Array = []
 var _leaf := MeshInstance3D.new()
 var _swing := MeshInstance3D.new()
 var _shown_way := 0
@@ -58,6 +65,7 @@ func _init(paint: Material) -> void:
 
 func stop() -> void:
 	_send()
+	_held = []
 	_from = null
 	_painted = {}
 	note = ""
@@ -100,10 +108,33 @@ func draw(what: String, spot: Vector2, on: Variant, was_pressed: bool, is_presse
 	else:
 		_tell(Pieces.laid(what, place if _from == null else _from, place, drag == AREA))
 		if _from != null and not is_pressed:
-			if not _new_ones(_shown).is_empty():
+			var new := _new_ones(_shown)
+			if adds_jobs.is_valid():
+				adds_jobs.call(new, _plans_in(_from, place, drag == AREA))
+			if not new.is_empty():
 				Session.ask("plan", {"what": what, "from": _from, "to": place, "is_area": drag == AREA})
 	if not is_pressed:
 		_from = null
+
+
+# The plans already in a line or an area, whoever drew them, as jobs: a line's own places, or everything inside an area,
+# with any planned build inside it too.
+func _plans_in(from: Vector2i, to: Vector2i, is_area: bool) -> Array:
+	var state := Session.state
+	var out := []
+	if not is_area:
+		for at in Pieces.laid(_what, from, to, false):
+			if state.plans.has(at):
+				out.append({"kind": Jobs.PIECE, "place": {"at": at}})
+		return out
+	var low := Edges.cell_of(from.min(to)) * 2
+	var high := (Edges.cell_of(from.max(to)) + Vector2i.ONE) * 2
+	for at in state.plans:
+		if at == at.clamp(low, high):
+			out.append({"kind": Jobs.PIECE, "place": {"at": at}})
+	for id in Carpentry.wanted_in(state, low, high):
+		out.append({"kind": Jobs.WANT, "place": Jobs.place_of(state.wanted[id])})
+	return out
 
 
 # Once a frame while taking things down with Shift held, or the buttons on.
@@ -117,11 +148,16 @@ func clear(spot: Vector2, was_pressed: bool, is_pressed: bool) -> void:
 	clears = Rect2i(start.min(cell), (start - cell).abs() + Vector2i.ONE)
 	var low := clears.position * 2
 	var high := clears.end * 2
-	var many: int = Session.state.plans.keys().filter(func(at): return at == at.clamp(low, high)).size() + Carpentry.wanted_in(Session.state, low, high).size()
+	# Only my own: other people's plans are theirs to clear.
+	var mine := func(one: Dictionary) -> bool: return one.by == Session.me
+	var many: int = Session.state.plans.keys().filter(func(at): return at == at.clamp(low, high) and mine.call(Session.state.plans[at])).size() \
+		+ Carpentry.wanted_in(Session.state, low, high).filter(func(id): return mine.call(Session.state.wanted[id])).size()
 	note = "Clear %d %s" % [many, "plan" if many == 1 else "plans"]
 	if _from != null and not is_pressed:
-		if many > 0:
-			Session.ask("unplan", {"from": low, "to": high})
+		if takes_down.is_valid():
+			takes_down.call(clears)
+		elif many > 0:
+			Session.ask("unplan", {"from": low, "to": high, "mine_only": true, "my_wants": true})
 		_from = null
 
 
@@ -151,12 +187,17 @@ func _paint(spot: Vector2, on: Variant, is_first: bool) -> void:
 		_painted[at] = true
 		if not _new_ones([at]).is_empty():
 			_waiting.append(at)
+		elif adds_jobs.is_valid() and Session.state.plans.has(at):
+			_held.append({"kind": Jobs.PIECE, "place": {"at": at}})
 		if _what == "door":
 			break
 	_last_spot = spot
 
 
 func _send() -> void:
+	if adds_jobs.is_valid() and not (_waiting.is_empty() and _held.is_empty()):
+		adds_jobs.call(_waiting.duplicate(), _held)
+	_held = []
 	while not _waiting.is_empty():
 		Session.ask("plan_these", {"what": _what, "places": _waiting.slice(0, Carpentry.MOST_AT_ONCE), "way": way if _what == "door" else 0})
 		_waiting = _waiting.slice(Carpentry.MOST_AT_ONCE)

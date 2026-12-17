@@ -6,15 +6,13 @@ extends Control
 # the default view. Each player has their own, and it sends nothing.
 
 signal closed
-# A left or right click on it, for my hands. The wheel and the middle button are the map's own.
-signal clicked(event: InputEventMouseButton)
 
 # The plot, the highway and the strip across it that players can walk to, in tiles.
 const AREA := Rect2(0, -Plot.WANDERS - 1, Plot.SIZE.x, Plot.SIZE.y + Plot.WANDERS + 1)
 # Seeing the whole plot at once comes first, so in a small window tiles go down to this. The wheel zooms in for detail.
 const SMALLEST_TILE := 4
 const STEPS := 3
-const KEY := "M or Esc to close\nB to build\nWheel to zoom\nWASD to look around"
+const KEY := "M or Esc to close\nB for build mode\nWheel to zoom\nWASD to look around"
 # From the window's edges, in units, as the hud's.
 const MARGIN := 12.0
 const PAN_TILES := 16.0
@@ -71,11 +69,9 @@ const EDGE := Color("d9689a")
 const POSTS_ONLY := 0.5
 # How close to a planned wall's line a right click has to be to clear it, in tiles.
 const ON_A_LINE := 0.25
-# What I'm placing, as it's drawn in the world: fine there, and not there.
+# What's picked, as the world marks it, and where parking's not allowed.
 const GHOST := Color("fff3c4")
 const GHOST_OFF := Color("ff8a75")
-const GHOST_FILL := 0.4
-const SIDE_FILL := 0.75
 
 # Window pixels a tile, now.
 var tile := SMALLEST_TILE
@@ -85,11 +81,6 @@ var window := Vector2i(1090, 617)
 var places := func() -> Dictionary: return {}
 # Somewhere for the build menu's pictures to be drawn, or null for none.
 var shots: Node = null
-# Whose placing is drawn over the map, or null.
-var hands: Hands = null
-# For beside the pointer, as Overlay has it, because the map covers that.
-var note := ""
-var pointer := Vector2.ZERO
 
 # Window pixels to a unit.
 var _scale := 1.0
@@ -102,8 +93,6 @@ var _room := Rect2()
 var _key := Rect2()
 var _is_dragging := false
 var _until_redraw := 0.0
-# Whether what I was placing was drawn last frame, so it's gone as soon as I stop.
-var _was_placing := false
 # The ground and what grows on it are most of the drawing, so they're drawn on their own behind the rest, only again when
 # they change, the map zooms or the window changes. Panning slides them. Off for a map that draws itself some other way.
 var draws_under := true
@@ -143,9 +132,8 @@ static func layout(window_size: Vector2i, scale := -1.0) -> Dictionary:
 		scale = UiSize.pixels(Vector2(window_size))
 	var margin := roundf(MARGIN * scale)
 	var key_room := key_size(scale)
-	# Under the music note in the top right.
-	var key_top := roundf(MusicButton.MARGIN * scale + IconButton.ROOM * _chunky(scale) + Hud.GAP * scale)
-	var key := Rect2(Vector2(window_size.x - margin - key_room.x, key_top), key_room)
+	# In the top right corner. (The music note there is only on the menus.)
+	var key := Rect2(Vector2(window_size.x - margin - key_room.x, margin), key_room)
 	var room := Rect2(margin, margin, window_size.x - margin * 2.0, window_size.y - margin * 2.0 - bar_height(scale))
 	# It's in the middle, so it keeps as far from the other side as from the key.
 	var wide := room.size.x - (key_room.x + margin) * 2.0
@@ -279,11 +267,6 @@ func _process(delta: float) -> void:
 	if keys != Vector2.ZERO:
 		pan(-keys * PAN_TILES * tile * delta)
 	_until_redraw -= delta
-	# What I'm placing follows the pointer, and goes as soon as I stop.
-	var is_placing := hands != null and (hands.mode != "" or note != "")
-	if is_placing or _was_placing:
-		_until_redraw = 0.0
-	_was_placing = is_placing
 	if _until_redraw <= 0.0:
 		_until_redraw = REDRAW_SECONDS
 		queue_redraw()
@@ -310,23 +293,10 @@ func _gui_input(event: InputEvent) -> void:
 			zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1, at)
 		elif event.button_index == MOUSE_BUTTON_MIDDLE:
 			_is_dragging = event.pressed
-		elif event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
-			clicked.emit(event)
 		accept_event()
 	elif event is InputEventMouseMotion and _is_dragging:
 		pan(event.relative * _scale)
 		accept_event()
-
-
-# Clears my own plan under the pointer. Someone else's needs walking over to, so nobody's plans vanish from across the
-# plot. Gives whether there was one of mine.
-func clear_plan_at(pointer: Vector2) -> bool:
-	var plan := plan_at(Session.state, on_ground(pointer), Session.me)
-	if plan.has("want"):
-		Session.ask("unwant", {"id": plan.want})
-	elif plan.has("piece"):
-		Session.ask("unplan", {"from": plan.piece, "to": plan.piece})
-	return not plan.is_empty()
 
 
 # The plan at this spot on the ground: {"want": id}, {"piece": at}, or {}. A planned build comes first, then a planned wall
@@ -377,13 +347,9 @@ func _draw() -> void:
 	_draw_pieces(state.walls, state.floors, false)
 	_draw_plans(state)
 	_draw_edge()
-	_draw_ghost(state)
 	_draw_people(state)
 	draw_set_transform(Vector2.ZERO)
 	_draw_key()
-	if note != "":
-		var room := Brush.note_size(note, Overlay.NOTE_WIDTH)
-		Brush.new(self).note(note, Rect2((pointer + Overlay.NOTE_OFF).min(size - room).round(), room))
 
 
 # The ground under everything is only drawn again when it's out of date, and otherwise slid to where the map is now.
@@ -643,42 +609,6 @@ func _draw_plans(state: Dictionary) -> void:
 	_draw_pieces(state.plans, state.floors, true)
 	for id in state.wanted:
 		_draw_build(state.wanted[id], true)
-
-
-# What I'm placing or drawing, flat, as the world shows it: its outline, the tiles it's used from, a counter's queue, and
-# the arrows.
-func _draw_ghost(state: Dictionary) -> void:
-	if hands == null or not hands.is_on_map:
-		return
-	if hands.mode == Hands.DRAWING:
-		var drawn := {}
-		for at in hands.drafting.shown():
-			drawn[at] = {"what": hands.what}
-			if Edges.is_cell(at):
-				_fill(Rect2(Vector2(Edges.cell_of(at)), Vector2.ONE), Color(PLAN, 0.6))
-		_draw_pieces(drawn, state.floors, true)
-		return
-	var ghost := hands.ghost()
-	if ghost.is_empty():
-		return
-	var build: Dictionary = ghost.build
-	var tiles := SideMarks.tiles_for(build, ghost.blocked)
-	var inset := maxf(roundf(tile * SideMarks.INSET), 1.0)
-	for cell in tiles:
-		var corner := to_window(Vector2(cell) + Vector2.ONE).round() + Vector2.ONE * inset
-		var room := Vector2.ONE * (tile - inset * 2.0)
-		draw_rect(Rect2(corner, room), Color(tiles[cell], SIDE_FILL))
-		draw_rect(Rect2(corner, room), SideMarks.EDGE, false, 1.0)
-	var corners := _corners(build)
-	var color := GHOST if ghost.is_ok else GHOST_OFF
-	draw_colored_polygon(corners, Color(color, GHOST_FILL))
-	draw_polyline(corners + PackedVector2Array([corners[0]]), color, 2.0)
-	for arrow in SideMarks.arrows_for(build):
-		var points := PackedVector2Array()
-		for point in SideMarks.arrow_shape(arrow.way):
-			points.append(to_window(arrow.at + point))
-		draw_colored_polygon(points, arrow.color)
-		draw_polyline(points + PackedVector2Array([points[0]]), INK if arrow.color == SideMarks.FRONT else SideMarks.EDGE, 1.0)
 
 
 func _draw_edge() -> void:

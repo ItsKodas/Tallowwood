@@ -872,6 +872,7 @@ func test_a_space_in_use_cant_be_taken_up(t):
 	t.ok(land.state.in_spaces.has(lot), "")
 	t.eq(land.request(SAM, "take_down", {"id": lot}), Parking.PARKED_THERE, "parked in it")
 	t.eq(land.request(SAM, "move", here), Parking.PARKED_THERE, "nor moved")
+	t.eq(land.request(SAM, "carry", {"id": lot}), Parking.PARKED_THERE, "nor picked up")
 	# Only in_spaces says so: a car that's there on every PC, whatever the host's traffic.
 	car.erase("lot")
 	t.eq(land.request(SAM, "take_down", {"id": lot}), Parking.PARKED_THERE, "while everyone sees a car in it")

@@ -23,7 +23,7 @@ const OPENINGS := [
 		{"who": "me", "mood": "plain", "says": "Just us and the odd truck."},
 		{"who": "them", "mood": "thinking", "says": "I'm {name}. I like the odd truck. Means I'm not the only one awake."},
 	]},
-	{"id": "o_morning", "when": {"hour": [5, 10]}, "lines": [
+	{"id": "o_morning", "when": {"hour": [5, 10], "not_kind": ["semi"]}, "lines": [
 		{"who": "them", "mood": "plain", "says": "Morning. Don't mind me. I'm waiting for my brain to catch up with the car."},
 		{"who": "me", "mood": "cheeky", "says": "Where'd you leave it?"},
 		{"who": "them", "mood": "laugh", "says": "About forty k back. Should be here by nine. I'm {name}."},
@@ -51,7 +51,7 @@ const OPENINGS := [
 		{"who": "me", "mood": "cheeky", "says": "Did it have any advice?"},
 		{"who": "them", "mood": "laugh", "says": "It crackled at me. I'm taking that as a yes."},
 	]},
-	{"id": "o_ute", "when": {"kind": ["ute"], "hour": [6, 18]}, "lines": [
+	{"id": "o_ute", "when": {"kind": ["ute"], "hour": [6, 18], "who": ["farmer"]}, "lines": [
 		{"who": "them", "mood": "plain", "says": "G'day. Excuse the boots. Been in the cattle yards since six."},
 		{"who": "me", "mood": "surprised", "says": "I can tell from here."},
 		{"who": "them", "mood": "laugh", "says": "Ha! Fair. I'm {name}. I'll sit downwind."},
@@ -173,7 +173,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_story_bull", "story": true, "when": {"kind": ["ute"]}, "lines": [
+	{"id": "t_story_bull", "story": true, "when": {"kind": ["ute"], "who": ["farmer"]}, "lines": [
 		{"who": "them", "mood": "thinking", "says": "Ever walked a bull three k down a highway with a bucket of molasses?"},
 		{"who": "me", "choices": [
 			{"mood": "surprised", "says": "No. Have you?", "then": [
@@ -246,7 +246,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_name", "story": false, "when": {}, "lines": [
+	{"id": "t_name", "story": false, "when": {"not_kind": ["semi"]}, "lines": [
 		{"who": "them", "mood": "thinking", "says": "{place}. Who came up with that name?"},
 		{"who": "me", "choices": [
 			{"mood": "happy", "says": "All of us. It took a whole night.", "then": [
@@ -260,7 +260,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_lights", "story": false, "when": {"night": true, "kind": ["ute"], "has": ["string_lights"]}, "lines": [
+	{"id": "t_lights", "story": false, "when": {"night": true, "kind": ["ute"], "has": ["string_lights"], "who": ["tradie"]}, "lines": [
 		{"who": "them", "mood": "thinking", "says": "Who strung up the lights? I've been sitting here counting bulbs."},
 		{"who": "them", "mood": "unsure", "says": "Forty-one. One's out. Sorry. I'm a sparky. I can't switch it off."},
 		{"who": "me", "choices": [
@@ -308,7 +308,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_deck", "story": false, "when": {"kind": ["ute"], "hour": [5, 10]}, "lines": [
+	{"id": "t_deck", "story": false, "when": {"kind": ["ute"], "hour": [5, 10], "who": ["tradie"]}, "lines": [
 		{"who": "them", "mood": "plain", "says": "Building a deck in Noosa. Client wants it by Friday. Client's also changed the timber twice."},
 		{"who": "me", "choices": [
 			{"mood": "unsure", "says": "Will you make it?", "then": [
@@ -376,7 +376,7 @@ const TOPICS := [
 
 # How it ends.
 const GOODBYES := [
-	{"id": "g_any", "when": {}, "lines": [
+	{"id": "g_any", "when": {"not_kind": ["semi"]}, "lines": [
 		{"who": "them", "mood": "plain", "says": "Right. The car won't drive itself. Not yet, anyway."},
 		{"who": "them", "mood": "happy", "says": "Thanks for the chat, {me}."},
 		{"who": "me", "mood": "happy", "says": "Safe travels, {name}."},
@@ -431,7 +431,7 @@ const REMARKS := [
 	{"id": "r_company", "when": {"night": true}, "says": "Nice to see a face. The radio's been my only company since Gin Gin.", "mood": "sad"},
 	{"id": "r_morning_tired", "when": {"hour": [5, 9]}, "says": "Is it too early to be this tired?", "mood": "unsure"},
 	{"id": "r_up_early", "when": {"kind": ["ute"], "hour": [4, 8]}, "says": "You're up early. Or late. I can't tell anymore.", "mood": "thinking"},
-	{"id": "r_three_oclock", "when": {"hour": [15, 16]}, "says": "Three o'clock. That time of day I'd swap the car for a nap.", "mood": "unsure"},
+	{"id": "r_three_oclock", "when": {"hour": [15, 16], "not_kind": ["semi"]}, "says": "Three o'clock. That time of day I'd swap the car for a nap.", "mood": "unsure"},
 	{"id": "r_orange", "when": {"hour": [17, 19]}, "says": "Love this time of day. Everything goes orange for a bit.", "mood": "happy"},
 	{"id": "r_slow_songs", "when": {"hour": [20, 23]}, "says": "Getting late. The radio's down to slow songs and ads for tyres.", "mood": "plain"},
 	{"id": "r_fire_phone", "when": {"night": true, "has": ["campfire"]}, "says": "Funny. Ten minutes by a fire and I haven't looked at my phone once.", "mood": "thinking"},
@@ -451,7 +451,7 @@ const REMARKS := [
 	{"id": "r_semi_back", "when": {"kind": ["semi"]}, "says": "My back's got opinions about the seat in my cab. Strong ones.", "mood": "angry"},
 	{"id": "r_semi_cab_mess", "when": {"kind": ["semi"]}, "says": "Don't look in the cab. I mean it. Nobody looks in the cab.", "mood": "cheeky"},
 	{"id": "r_ute_dog", "when": {"kind": ["ute"]}, "says": "Don't mind the dog on the back. Rusty only barks at seagulls.", "mood": "plain"},
-	{"id": "r_ute_pickers", "when": {"kind": ["ute"]}, "says": "The pickers start Monday. This is my last sit-down for a month.", "mood": "sad"},
+	{"id": "r_ute_pickers", "when": {"kind": ["ute"], "who": ["farmer"]}, "says": "The pickers start Monday. This is my last sit-down for a month.", "mood": "sad"},
 	{"id": "r_caravan_parking", "when": {"kind": ["caravan"]}, "says": "Took forty minutes to back the van in at the last place. Your car park's a dream.", "mood": "happy"},
 	{"id": "r_caravan_scones", "when": {"kind": ["caravan"]}, "says": "Want a scone? I made a dozen and Alan's only allowed two.", "mood": "cheeky"},
 	{"id": "r_caravan_snoring", "when": {"night": true, "kind": ["caravan"]}, "says": "Ken's asleep in the van already. Snores like a tractor going up a hill.", "mood": "laugh"},
