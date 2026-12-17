@@ -47,9 +47,13 @@ func open() -> void:
 	_main.hands.stop()
 	_main.hands.let_go()
 	is_on = true
-	tool = PLACE
 	eye = _main.folks.spot
 	_main.folks.keys.take(self)
+	_main.hands.in_build = true
+	_main.tray.visible = true
+	_main.tray.show_counts(_main.tray_counts())
+	set_side(is_build)
+	pick_tool(PLACE)
 	opened.emit()
 
 
@@ -58,6 +62,8 @@ func close() -> void:
 		return
 	is_on = false
 	_main.hands.stop()
+	_main.hands.in_build = false
+	_main.tray.visible = false
 	_main.folks.keys.give_back(self)
 	closed.emit()
 
@@ -77,9 +83,40 @@ func back() -> void:
 		close()
 
 
-func flip_side() -> void:
-	is_build = not is_build
-	ViewSettings.save_build_side(is_build, _main.settings_path)
+func set_side(build: bool) -> void:
+	if build != is_build:
+		ViewSettings.save_build_side(build, _main.settings_path)
+	is_build = build
+	_main.tray.set_side(build)
+	_main.hands.is_build_side = build
+	# Move and Roof are only for Build.
+	if not build and tool in [MOVE, ROOF]:
+		pick_tool(PLACE)
+
+
+func pick_tool(picked: String) -> void:
+	if picked in [MOVE, ROOF] and not is_build:
+		return
+	tool = picked
+	_main.tray.set_tool(picked)
+	if picked == TAKE_DOWN:
+		_main.hands.start_taking_down()
+	else:
+		_main.hands.stop()
+
+
+# Something from the tray to place, or a piece of a building to draw.
+func pick(what: String, is_piece: bool) -> void:
+	pick_tool(PLACE)
+	if is_piece:
+		_main.hands.start_drawing(what)
+	else:
+		_main.hands.start_placing(what)
+
+
+func toggle_top_down() -> void:
+	top_down = not top_down
+	ViewSettings.save_build_top_down(top_down, _main.settings_path)
 
 
 # Build mode's keys. Turning and zooming the picture work as ever; nothing else from the game does, so no panel opens
@@ -91,7 +128,11 @@ func hear_key(event: InputEventKey) -> void:
 		KEY_SPACE:
 			eye = _main.folks.spot
 		KEY_TAB:
-			flip_side()
+			set_side(not is_build)
+		KEY_X:
+			pick_tool(PLACE if tool == TAKE_DOWN else TAKE_DOWN)
+		KEY_V:
+			toggle_top_down()
 		KEY_Q:
 			_main.turn_camera(-1)
 		KEY_E:

@@ -122,6 +122,10 @@ var stands_on := func(_cell: Vector2i) -> Array: return []
 var bays_in_use := func() -> Dictionary: return {}
 # While it's set, whatever I place is a plan, from any distance.
 var is_on_map := false
+# In build mode, what's picked from the tray stays picked after each click, and plans go down from anywhere.
+var in_build := false
+# Build mode's Build side, rather than Plan.
+var is_build_side := true
 
 var _folks: Folks
 var _screen: PixelScreen
@@ -623,7 +627,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		PLACING:
 			_stop_working()
 			_step_placing()
-			cursor = Things.HAMMER + ("" if _why == "" else Cursors.OFF)
+			cursor = _pen() + ("" if _why == "" else Cursors.OFF)
 		MOVING:
 			_stop_working()
 			_step_moving()
@@ -631,7 +635,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		DRAWING:
 			_stop_working()
 			_step_drawing()
-			cursor = Things.HAMMER
+			cursor = _pen()
 		TAKING_DOWN:
 			_stop_working()
 			_step_taking_down()
@@ -643,7 +647,22 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 			else:
 				_stop_setting_down()
 				_step_working(seconds)
+	if in_build and mode != "":
+		_say_which_side()
 	_was_pressed = false
+
+
+# A pencil in Plan, the hammer in Build.
+func _pen() -> String:
+	return "pencil" if in_build and not is_build_side else Things.HAMMER
+
+
+# In build mode the note always says which side I'm on, and while drawing or clearing, how to make a line or an area.
+func _say_which_side() -> void:
+	var lines := ["%s: %s" % ["Build" if is_build_side else "Plan", note] if note != "" else "Build" if is_build_side else "Plan"]
+	if mode in [DRAWING, TAKING_DOWN] and drafting.wants() == Drafting.PAINT and not drafting.is_dragging():
+		lines.append("Shift: line, Ctrl+Shift: area")
+	note = "\n".join(lines)
 
 
 # Only plans are made from the map, so a click on anything else says so.
@@ -1544,6 +1563,8 @@ func _step_placing() -> void:
 	if is_plan:
 		_why = ""
 		note = "Plan it for later"
+	if in_build:
+		note = Things.BUILDS[what].name if _why == "" else _why
 	_show_ghost(is_plan)
 	if what == "sprinkler" and _mark_sprinkles(_to).is_empty():
 		note = "\n".join([note, Water.NO_TANK].filter(func(words: String) -> bool: return words != ""))
@@ -1553,7 +1574,7 @@ func _step_placing() -> void:
 		if _why == "":
 			_last_placed = _cell
 			Session.ask("want" if is_plan else "place", _to)
-			if not keeps_placing():
+			if not keeps_placing() and not in_build:
 				stop()
 		elif _was_pressed:
 			_say(_why)
@@ -1635,7 +1656,7 @@ func _around_moving() -> Obstacles:
 
 
 func why_not() -> String:
-	if is_on_map:
+	if _plans_from_afar():
 		return _why_not_plan()
 	var why := _why_not_there()
 	if why == "" and not Homestead.can_afford(Session.state, Session.me, _folks.spot, what):
@@ -1664,12 +1685,20 @@ func _why_not_plan() -> String:
 
 # Whether a click here only plans it, because I don't have what it takes yet, or because it's from the map.
 func would_plan() -> bool:
-	if is_on_map:
+	if _plans_from_afar():
 		return _why_not_plan() == ""
 	if Tops.rides(_to):
 		return false
 	return (not Homestead.can_afford(Session.state, Session.me, _folks.spot, what) and Plot.far_from(_folks.spot, Plot.area(_to)) <= Homestead.BUILD_REACH
 		and Homestead.why_not_there(Session.state, _to, []) in Carpentry.CAN_WAIT and not Carpentry.is_wanted_in(Session.state, _to))
+
+
+# From the map, from Plan, and from Build beyond reach, it's only ever a plan. A radio or a bell can't be planned on a top,
+# so in Build it's too far.
+func _plans_from_afar() -> bool:
+	if is_on_map or in_build and not is_build_side:
+		return true
+	return in_build and not Tops.rides(_to) and Plot.far_from(_folks.spot, Plot.area(_to)) > Homestead.BUILD_REACH
 
 
 # Paths and fences go down one after another while the button's held.

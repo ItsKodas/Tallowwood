@@ -160,7 +160,7 @@ func _show_sum() -> void:
 	var why := why_not(state, wants, total)
 	_sum.text = "Total $%d" % total if not wants.is_empty() else "Nothing picked yet"
 	_why.text = why if why != "" else IN_BULK if wants.is_empty() else "%d of %d stacks on the pallet. We have $%d" % [stacks, Pages.STACKS, state.money]
-	_why.color = BuildRow.SHORT if why != "" else Chunky.FAINT
+	_why.color = PlainLook.RATINGS.poor if why != "" else Chunky.FAINT
 	_order.disabled = why != "" or wants.is_empty()
 	_order.queue_redraw()
 

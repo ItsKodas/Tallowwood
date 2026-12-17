@@ -7,6 +7,9 @@ version, and the title screen says which one you've got.
 
 - B opens build mode. WASD moves the camera round your land while your character stays put, Space brings it back to
   them, and the wheel zooms. B or Esc leaves it. Going to sleep or getting knocked over closes it.
+- Build mode has a tray along the bottom in place of the build menu: Plan or Build (Tab), the categories, and Place, Take
+  down (X), Move, Roof and Top-down (V). Each picture shows how many you have of what it takes. What you pick stays
+  picked, so you can put down one after another. Plan puts plans down anywhere on your land for free, with a pencil.
 - The game remembers its window. It starts full screen if you left it full screen (F11), and otherwise at the size you left
   it, or maximised.
 - Rainwater tanks fill from the roofs beside them. Any roof within 2 tiles of a tank runs into it, and a bigger roof
