@@ -20,6 +20,12 @@ func hear(now: float, position: Vector2, facing: float) -> void:
 	_heard.append({"at": now, "position": position, "facing": facing})
 
 
+# Starts the drawing from here, rather than from where it was first heard: for something already drawn, so it carries on
+# from where it is.
+func draw_from(position: Vector2, facing: float) -> void:
+	_drawn = {"position": position, "facing": facing}
+
+
 # Once a frame, after the first hear. Returns {position, facing}.
 func step(now: float, seconds: float) -> Dictionary:
 	var target := _place_at(now - BEHIND_SECONDS)

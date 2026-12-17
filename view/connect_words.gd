@@ -27,6 +27,9 @@ const ROUTER_CLOSED := "Couldn't open your router by itself. On its settings pag
 const THIS_PC := "this PC"
 const ROUTER_SHARED := "Friends in other houses probably can't join. Your internet provider shares this address between homes, or you have two routers. Ask your provider for a public IP address, or forward the port on both routers."
 const NO_PUBLIC_ADDRESS := "Can't find your public IP address. Check the internet's working."
+# With Steam, friends can come in through Steam whatever the port and router do.
+const STEAM_ONLY := "Only Steam friends can join for now. This PC's port is busy, so codes won't work."
+const STEAM_BUT_ROUTER := "Steam friends can join. Codes won't work until the router lets friends in."
 const TRYING := "Trying to join. This can take up to 10 seconds."
 const FIREWALL_HELP := "search Windows for \"Allow an app through Windows Firewall\" and tick both boxes beside %s" % Brand.NAME
 const SEND_CODE := "Send friends this join code:"
@@ -47,9 +50,16 @@ static func about(router: Router) -> String:
 
 
 # What went wrong and what to try. way_in is what I joined with. Anything unknown is shown as it came.
-static func advice(why: String, way_in: String) -> String:
+# by_steam is for a Join or invite through Steam, where there's no address or code to check.
+static func advice(why: String, way_in: String, by_steam := false) -> String:
 	var is_code := not JoinCode.read(way_in).is_empty()
 	match why:
+		Session.CANT_REACH when by_steam:
+			return "Can't reach the host through Steam. Check that the host is still playing, then press Try again."
+		Session.NOT_FRIEND:
+			return "Only the host's Steam friends can join this game. Ask the host to add you as a Steam friend, or to let friends of friends join."
+		Session.STALE:
+			return "That invite has run out, because the host's game has closed or opened again since. Ask for a new one."
 		Session.CANT_REACH:
 			return "Can't reach %s. Check %s, and that the host is playing. Ask the host to press Esc, then Invite friends, and see whether the host's router is letting friends in. If it is and nobody can join, ask the host to %s. In the same house, use the other code it shows." % ["the host" if is_code else way_in, "it's the host's newest code" if is_code else "the address", FIREWALL_HELP]
 		Session.TOO_BIG:

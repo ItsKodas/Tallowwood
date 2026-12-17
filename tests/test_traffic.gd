@@ -181,3 +181,56 @@ func test_a_vehicle_pulling_in_nudges_people_aside(t):
 			t.ok(Box.of(Vector2(x, Plot.LAYBY), Vector2(3.0, Highway.WIDE), PI).far_from(spot) > 0.0, "run over at %s" % speed)
 			t.ok(was.distance_to(spot) < 0.1, "gently")
 		t.ok(spot.y > -1.0 and spot.y < 0.2 and is_equal_approx(spot.x, 20.0), "ended up at %s" % spot)
+
+
+func test_a_player_inside_a_parked_car_steps_out_the_side(t):
+	start()
+	clear_land()
+	var blocked := land.in_the_way()
+	var car := {"box": Box.of(Vector2(30.0, 8.0), Vector2(3.0, Highway.WIDE), PI / 2.0), "speed": 0.0, "off_road": true}
+	var spot := Vector2(30.0, 8.0)
+	for i in 60:
+		spot = Walking.round_vehicles(spot, spot, 1.0 / 60.0, [car], blocked)
+	t.ok(car.box.far_from(spot) >= Walking.ELBOW - 0.01, "still in it at %s" % spot)
+	t.ok(absf(spot.x - 30.0) > 0.5 and is_equal_approx(spot.y, 8.0), "went out the end, not the side: %s" % spot)
+
+
+func test_a_reversing_car_pushes_from_its_back(t):
+	start()
+	clear_land()
+	var blocked := land.in_the_way()
+	# Facing +y at (30, 8), so its back is towards smaller y and its nose towards larger.
+	var car := {"box": Box.of(Vector2(30.0, 8.0), Vector2(3.0, Highway.WIDE), PI / 2.0), "speed": -1.2, "off_road": true, "backwards": true}
+	var gap := Walking.ELBOW + 0.2
+	var behind := Vector2(30.0, 8.0 - 1.5 - gap)
+	var in_front := Vector2(30.0, 8.0 + 1.5 + gap)
+	t.ok(Walking.round_vehicles(behind, behind, 1.0 / 60.0, [car], blocked).x != behind.x, "behind it, nudged")
+	t.ok(Walking.round_vehicles(in_front, in_front, 1.0 / 60.0, [car], blocked) == in_front, "in front of it, not nudged")
+
+
+func test_a_road_car_still_nudges_towards_the_land(t):
+	start()
+	clear_land()
+	var blocked := land.in_the_way()
+	var car := {"box": Box.of(Vector2(30.0, Plot.LAYBY), Vector2(3.0, Highway.WIDE), PI), "speed": 2.0}
+	var spot := Vector2(30.0, -1.7)
+	var next := Walking.round_vehicles(spot, spot, 1.0 / 60.0, [car], blocked)
+	t.ok(next.y > spot.y and is_equal_approx(next.x, spot.x), "went from %s to %s" % [spot, next])
+
+
+# Out of whichever long side they're nearer, for any way the car's turned.
+func test_a_player_in_a_parked_car_steps_out_the_nearer_side(t):
+	start()
+	clear_land()
+	var blocked := land.in_the_way()
+	for angle in [0.0, PI / 2.0, 0.6, -2.0]:
+		var car := {"box": Box.of(Vector2(30.0, 8.0), Vector2(3.0, Highway.WIDE), angle), "speed": 0.0, "off_road": true}
+		for off in [-0.3, 0.3]:
+			var side: Vector2 = Vector2.DOWN.rotated(angle) * off
+			var start_at: Vector2 = car.box.middle + side
+			var spot := start_at
+			for i in 60:
+				spot = Walking.round_vehicles(spot, spot, 1.0 / 60.0, [car], blocked)
+			t.ok(car.box.far_from(spot) >= Walking.ELBOW - 0.01, "angle %.1f off %.1f: still in it at %s" % [angle, off, spot])
+			var moved := (spot - start_at).rotated(-angle)
+			t.ok(moved.y * signf(off) > 0.5 and absf(moved.x) < 0.01, "angle %.1f off %.1f: moved %s in the car's own terms" % [angle, off, moved])

@@ -23,11 +23,11 @@ const KINDS := {
 	"here": {"from": [FROM_PLAYER, FROM_HOST], "fields": {}, "most_bytes": 16, "per_second": 10},
 	"request": {"from": [FROM_PLAYER], "fields": {"action": TYPE_STRING, "args": TYPE_DICTIONARY}, "most_bytes": 2048, "per_second": 30},
 	"place": {"from": [FROM_PLAYER], "fields": {"position": TYPE_VECTOR2, "facing": TYPE_FLOAT, "held": TYPE_STRING, "work": TYPE_STRING}, "most_bytes": 192, "per_second": 60, "latest_only": true},
-	"welcome": {"from": [FROM_HOST], "fields": {"player": TYPE_STRING, "position": TYPE_VECTOR2, "facing": TYPE_FLOAT, "state": TYPE_DICTIONARY, "party": TYPE_STRING}, "most_bytes": 1048576, "squeezed": true},
+	"welcome": {"from": [FROM_HOST], "fields": {"player": TYPE_STRING, "position": TYPE_VECTOR2, "facing": TYPE_FLOAT, "state": TYPE_DICTIONARY, "party": TYPE_STRING, "steam_host": TYPE_STRING}, "most_bytes": 1048576, "squeezed": true},
 	"changes": {"from": [FROM_HOST], "fields": {"changes": TYPE_ARRAY}, "most_bytes": 131072, "squeezed": true},
 	"answer": {"from": [FROM_HOST], "fields": {"action": TYPE_STRING, "why": TYPE_STRING}, "most_bytes": 1024},
 	"places": {"from": [FROM_HOST], "fields": {"places": TYPE_PACKED_FLOAT32_ARRAY}, "most_bytes": 4096, "latest_only": true},
-	"traffic": {"from": [FROM_HOST], "fields": {"vehicles": TYPE_PACKED_FLOAT32_ARRAY, "people": TYPE_PACKED_FLOAT32_ARRAY, "grills": TYPE_PACKED_FLOAT32_ARRAY}, "most_bytes": 4096, "latest_only": true},
+	"traffic": {"from": [FROM_HOST], "fields": {"vehicles": TYPE_PACKED_FLOAT32_ARRAY, "people": TYPE_PACKED_FLOAT32_ARRAY, "grills": TYPE_PACKED_FLOAT32_ARRAY}, "most_bytes": 16384, "latest_only": true},
 	# What's said at the door. See Door.
 	"door": {"from": [FROM_HOST], "fields": {"salt": TYPE_STRING}, "most_bytes": 128},
 	"knock": {"from": [FROM_PLAYER], "fields": {"kind": TYPE_STRING, "proof": TYPE_STRING}, "most_bytes": 256, "per_second": 2},

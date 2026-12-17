@@ -9,7 +9,7 @@ extends RefCounted
 # two-way square holds both of, so lanes that only touch at a corner or a tile aren't joined. A way in is driveway across
 # the roadside strip to the tarmac. For now every lane is two-way, and every way in is a way out too.
 #
-# Later steps add to this: step 2 the routes from each way in and back to it, step 5 one-way lanes and "No way out".
+# Later steps add to this: step 2 the routes from each way in and back to it (CarParkRoute), step 5 one-way lanes.
 
 const ONE_WAY := 3
 const TWO_WAY := 6
@@ -55,11 +55,15 @@ var why_at := {}
 # The painted marks, flat, in tiles: centre dashes, and arrows {"at", "way"} on the side traffic going that way keeps to.
 var centre: Array[Rect2] = []
 var arrows: Array[Dictionary] = []
+# For a map with ghosts in it, or a build being moved: the map of what's built, so placing can show its routes' answers.
+var base: LaneMap
 
 # Bumped whenever driveway or a car space changes anywhere, so kept maps are only used while they're right.
 static var _layout := 0
 static var _kept: Array[Dictionary] = []
 const KEEPS := 4
+# The map of what's built is kept apart from the previews, so placing never pushes it out (nor the routes kept on it).
+static var _built := {}
 
 
 static func changed() -> void:
@@ -77,6 +81,9 @@ static func of(state: Dictionary) -> LaneMap:
 # The map of the state with ghosts (builds being placed, counted as finished) in it, and build moving taken out. The last
 # few are kept, so asking every frame costs nothing until something changes.
 static func preview(state: Dictionary, ghosts: Array, moving := 0) -> LaneMap:
+	var is_built := ghosts.is_empty() and moving == 0
+	if is_built and not _built.is_empty() and is_same(_built.builds, state.builds) and _built.layout == _layout:
+		return _built.map
 	var places := ghosts.map(Plot.place_of)
 	for kept: Dictionary in _kept:
 		if is_same(kept.builds, state.builds) and kept.layout == _layout and kept.moving == moving and kept.places == places:
@@ -89,6 +96,10 @@ static func preview(state: Dictionary, ghosts: Array, moving := 0) -> LaneMap:
 	for ghost: Dictionary in ghosts:
 		_gather(ghost.merged({"left": 0}, true), drive_cells, spaces_at)
 	var out := make(drive_cells, spaces_at)
+	if is_built:
+		_built = {"builds": state.builds, "layout": _layout, "map": out}
+		return out
+	out.base = of(state)
 	_kept.push_front({"builds": state.builds, "layout": _layout, "moving": moving, "places": places, "map": out})
 	if _kept.size() > KEEPS:
 		_kept.pop_back()
@@ -159,10 +170,15 @@ func usable_spaces() -> int:
 
 # "8 spaces unused: no way in", one line for each reason, most first.
 func unused_words() -> Array[String]:
+	return words_for(spaces.values().map(func(one: Dictionary) -> String: return one.why))
+
+
+# The same, for each space's reason ("" if it's used).
+static func words_for(reasons: Array) -> Array[String]:
 	var counts := {}
-	for one: Dictionary in spaces.values():
-		if one.why != "":
-			counts[one.why] = counts.get(one.why, 0) + 1
+	for why: String in reasons:
+		if why != "":
+			counts[why] = counts.get(why, 0) + 1
 	var whys := counts.keys()
 	whys.sort_custom(func(a: String, b: String) -> bool: return [-int(counts[a]), a] < [-int(counts[b]), b])
 	var out: Array[String] = []

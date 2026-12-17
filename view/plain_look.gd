@@ -15,6 +15,8 @@ const PEOPLE := {
 	# Strangers' softer shades of those, so a friend never gets lost in a crowd. Nobody picks these.
 	"brick": Color("b0675a"), "rust": Color("b3784a"), "mustard": Color("c4a75a"), "sage": Color("7d9a76"),
 	"denim": Color("5b7194"), "mauve": Color("9a7fa8"), "rose": Color("c99aa6"), "stone": Color("c8bfae"),
+	# A stranger's hi-vis, brighter than any of ours but well away from yellow and green.
+	"fluoro": Color("a8e01c"),
 }
 # What the choices in Looks look like.
 const SKINS := {
@@ -23,7 +25,7 @@ const SKINS := {
 }
 const HAIR := {
 	"black": Color("332a33"), "dark_brown": Color("58392c"), "brown": Color("7b4a2c"), "red": Color("b5562c"), "blonde": Color("dcae5c"),
-	"grey": Color("a9a5a6"), "pink": Color("d9689a"),
+	"grey": Color("a9a5a6"), "pink": Color("d9689a"), "white": Color("e4e3e0"),
 }
 const PANTS := {
 	"navy": Color("46506e"), "blue": Color("5f7ba6"), "khaki": Color("a3a27c"), "olive": Color("6d7350"), "brown": Color("7a5238"),

@@ -370,7 +370,10 @@ func test_parking_app_lists_unused_spaces(t):
 	app._is_stale = true
 	app.refresh()
 	await Engine.get_main_loop().process_frame
-	t.eq(warnings_of(app), ["8 spaces unused: no way in", "2 spaces unused: doesn't face a lane"], "one line for each reason")
+	# The gap cuts off the 8 spaces left of it, and the 2 beside it face no lane. Cars can't drive out of (20, 16) or into
+	# the two hard against the lane's right end, (34, 6) and (34, 16).
+	t.eq(warnings_of(app), ["10 spaces unused: no way in", "2 spaces unused: doesn't face a lane", "1 space unused: no way out"], "one line for each reason")
+	t.eq(app._count.text, "Parks %d tonight" % (Parking.capacity(land.state) + 10), "the 10 spaces cars can use count tonight")
 	fits(t, phone, "unused spaces")
 	phone.free()
 	leave_session()
@@ -440,8 +443,14 @@ func test_parking_app_hover_words(t):
 	app.refresh()
 	t.eq(app._pointing.text, ParkingApp.DRIVEWAY_END, "the way in")
 	t.ok(app.map.driveway_ends.has(22), "tinted on the map")
-	move_map(app.map, Vector2(11.0, 18.0))
+	move_map(app.map, Vector2(13.0, 18.0))
 	app.refresh()
 	t.eq(app._pointing.text, ParkingApp.CAR_SPACE, "a space cars use")
+	# The space hard against the lane's end: step 1 has nothing against it, but there's no route in.
+	var why := CarParkRoute.why_not(LaneMap.of(land.state), Vector2i(10, 16))
+	move_map(app.map, Vector2(11.0, 18.0))
+	app.refresh()
+	t.ok(why != "", "cars can't use the end space")
+	t.eq(app._pointing.text, why, "and pointing at it says why")
 	phone.free()
 	leave_session()

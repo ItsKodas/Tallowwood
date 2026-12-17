@@ -1578,7 +1578,8 @@ static func _is_marked(build: Dictionary) -> bool:
 static func car_park_why(build: Dictionary) -> String:
 	if not Parking.is_car_park(build.what) or build.get("left", 0) > 0:
 		return ""
-	return LaneMap.of(Session.state).why_of(build)
+	var map := LaneMap.of(Session.state)
+	return CarParkRoute.why_not(map, Vector2i(build.cell)) if build.what == Parking.SPACE else map.why_of(build)
 
 
 # Something's arrived from the host. Anything that can change the roadside count means placing words count again.

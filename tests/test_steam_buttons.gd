@@ -1,0 +1,215 @@
+extends "res://tests/helper.gd"
+
+# Steam: the Friends of friends switch, Invite Steam friends, and the words for a game only Steam friends can join.
+
+const FAKE := preload("res://tests/fake_steam.gd")
+
+
+const PARTY := "0123456789abcdef"
+
+
+func _connect(host := 765) -> String:
+	return SteamWire.connect_for(str(host), PARTY)
+
+
+func _steam(main: Main) -> Array:
+	var api := FAKE.new()
+	var app := SteamApp.new()
+	app.start(api)
+	main.steam = app
+	main.add_child(app)
+	return [app, api]
+
+func _begin(tree: SceneTree) -> Array:
+	var land := Homestead.start(7)
+	land.arrive(SAM, Looks.clean({"name": SAM}))
+	land.stand(SAM, Plot.START)
+	for id in land.state.builds.keys():
+		land.change({"do": "build", "id": id, "build": null})
+	land.state.wanted.clear()
+	for cell in land.state.wild.keys():
+		if Vector2(cell).distance_to(Plot.START) < 8.0:
+			land.change({"do": "wild", "cell": cell, "what": ""})
+	land.set_person(SAM, {"bar": [{"item": "wood", "count": 12}, {"item": "stone", "count": 4}] + Bag.empty(Things.BAR - 2), "pack": [{"item": "gravel", "count": 3}, {"item": "day_pack", "count": 1}] + Bag.empty(6)})
+	land.take_changes()
+	var was := [Session.state, Session.me, Session.world]
+	Session.state = land.state
+	Session.me = SAM
+	Session.world = land
+	var main: Main = load("res://view/main.tscn").instantiate()
+	main.reads_command_line = false
+	main.uses_router = false
+	main.uses_discord = false
+	main.uses_steam = false
+	main.moves_mouse = false
+	main.settings_path = "user://test_view.cfg"
+	await tree.process_frame
+	tree.root.add_child(main)
+	main.around.arrives = false
+	main._on_joined(Plot.START, 0.0)
+	main.get_window().size = Vector2i(1280, 720)
+	await tree.process_frame
+	await tree.process_frame
+	return [land, main, was]
+
+
+func _end(tree: SceneTree, main: Main, was: Array) -> void:
+	main.close_panel()
+	main.queue_free()
+	await tree.process_frame
+	Session.state = was[0]
+	Session.me = was[1]
+	Session.world = was[2]
+	Session._steam_host = ""
+	Session._party = ""
+	Session._link = null
+	Session.friends_of_friends = false
+
+
+const PATH := "user://test_steam_buttons.cfg"
+const SMALLEST := Vector2i(1090, 617)
+
+
+func _menu(main: Main, steam: SteamApp) -> EscMenu:
+	var menu := EscMenu.new(main.around._music, main._sounds, main._radios.volume, NightBrightness.new(), main.ui, null, null, PATH, steam)
+	main.around.add_child(menu)
+	return menu
+
+
+func _words(under: Node) -> Array:
+	var out := []
+	for child in under.get_children():
+		if child is PixelLabel:
+			out.append(child.text)
+		out += _words(child)
+	return out
+
+
+func _button(under: Node, words: String) -> ChunkyButton:
+	var found := under.find_children("*", "ChunkyButton", true, false).filter(func(button): return button.parts.any(func(part): return part.get("words") == words))
+	return found[0] if not found.is_empty() else null
+
+
+func test_no_steam_rows_without_steam(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var main: Main = started[1]
+	var menu := _menu(main, null)
+	await tree.process_frame
+	t.ok(not _words(menu).has("Friends of friends"), "not for the host")
+	t.eq(_button(menu, "Invite Steam friends"), null)
+	menu.queue_free()
+	Session.world = null
+	Session._steam_host = "765"
+	menu = _menu(main, null)
+	await tree.process_frame
+	t.eq(_button(menu, "Invite Steam friends"), null, "nor for a friend")
+	menu.queue_free()
+	Session.world = started[0]
+	await _end(tree, main, started[2])
+
+
+func test_friends_of_friends_switch(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var main: Main = started[1]
+	DirAccess.remove_absolute(PATH)
+	var steam: SteamApp = _steam(main)[0]
+	var menu := _menu(main, steam)
+	await tree.process_frame
+	t.ok(_words(menu).has("Friends of friends"))
+	var switch := _button(menu, "Can't join")
+	t.ok(switch != null, "off to start")
+	t.eq(switch.tooltip_text, EscMenu.FRIENDS_OF_FRIENDS_TIP)
+	switch.pressed.emit()
+	t.eq([Session.friends_of_friends, switch.parts, ViewSettings.load_friends_of_friends(PATH)], [true, [{"words": "Can join"}], true])
+	menu.queue_free()
+	menu = _menu(main, steam)
+	await tree.process_frame
+	t.ok(_button(menu, "Can join") != null, "read back")
+	menu.queue_free()
+	DirAccess.remove_absolute(PATH)
+	await _end(tree, main, started[2])
+
+
+func test_joiner_invite_button(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var main: Main = started[1]
+	var made := _steam(main)
+	Session.world = null
+	Session._steam_host = "765"
+	Session._party = PARTY
+	var menu := _menu(main, made[0])
+	await tree.process_frame
+	t.ok(not _words(menu).has("Friends of friends"), "only the host decides")
+	_button(menu, "Invite Steam friends").pressed.emit()
+	t.eq(made[1].calls_to("activateGameOverlayInviteDialogConnectString"), [["activateGameOverlayInviteDialogConnectString", _connect()]])
+	menu.queue_free()
+	Session.world = started[0]
+	await _end(tree, main, started[2])
+
+
+func test_invite_page_steam_only(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var main: Main = started[1]
+	var made := _steam(main)
+	var page := Invite.new(null, made[0])
+	t.eq(page._rows_for(true)[0].words, ConnectWords.STEAM_ONLY, "no port, so no codes")
+	t.eq(page._rows_for(true).filter(func(row): return row.has("copy")), [])
+	t.eq(page._rows_for(false)[0].words, ConnectWords.NOT_OPEN)
+	t.ok(_button(page, "Invite Steam friends") != null)
+	page.free()
+	t.eq(_button(Invite.new(null, null), "Invite Steam friends"), null, "not without Steam")
+	await _end(tree, main, started[2])
+
+
+func test_router_news_with_steam(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var main: Main = started[1]
+	var net := preload("res://tests/fake_steam_net.gd").new()
+	var app := SteamApp.new()
+	app.start(net.app(765))
+	main.add_child(app)
+	var link := Link.new()
+	link.host_steam(app)
+	Session._link = link
+	var router := Router.new()
+	router.how = Router.CLOSED
+	main.around.router = router
+	Session.steam = app
+	main.around._on_router_changed()
+	await tree.process_frame
+	t.ok(main.around.news.showing().has(ConnectWords.STEAM_BUT_ROUTER), "Steam friends can still come: %s" % [main.around.news.showing()])
+	t.ok(not main.around.news.showing().has(ConnectWords.NOT_LET_IN))
+	Session.steam = null
+	main.around.router = null
+	router.free()
+	link.close()
+	await _end(tree, main, started[2])
+
+
+func test_menu_fits_the_smallest_window(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var main: Main = started[1]
+	var window := main.get_window()
+	window.size = SMALLEST
+	main.ui.steps = 20
+	main.ui._fit()
+	await tree.process_frame
+	var discord := Discord.new()
+	discord.opener = func(): return null
+	main.add_child(discord)
+	var menu := EscMenu.new(main.around._music, main._sounds, main._radios.volume, NightBrightness.new(), main.ui, null, discord, PATH, _steam(main)[0])
+	main.around.add_child(menu)
+	await tree.process_frame
+	await tree.process_frame
+	t.ok(_words(menu).has("Friends of friends") and _words(menu).has("Discord"))
+	var room := Rect2(Vector2.ZERO, main.get_viewport_rect().size)
+	t.ok(room.encloses(menu.get_global_rect()), "the Esc menu fits: %s in %s" % [menu.get_global_rect(), room])
+	menu.queue_free()
+	discord.queue_free()
+	await _end(tree, main, started[2])

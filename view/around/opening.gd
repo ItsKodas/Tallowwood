@@ -174,7 +174,7 @@ func _show_saves(saves: Array, from: int) -> void:
 	_wear(saves[from] if from < saves.size() else {})
 	for save in saves.slice(from, from + MOST_SAVES):
 		var when := SavedWords.when(save.saved_at, Time.get_unix_time_from_system(), zone)
-		var button := SaveButton.new(Session.name_of(save), "Day %d, $%d. %s" % [save.state.day, save.state.money, "An earlier morning" if save.is_earlier else when.left(1).to_upper() + when.substr(1)], Session.look_in(save), is_same(save, saves[0]))
+		var button := SaveButton.new(Session.name_of(save), "Day %d, $%d. %s" % [save.state.day, save.state.money, "An earlier morning" if save.is_earlier else when.left(1).to_upper() + when.substr(1)], look_in(save), is_same(save, saves[0]))
 		button.tooltip_text = ("The last save can't be opened, so this is from before it. " if save.is_earlier else "") + "With %s" % ", ".join(save.state.people.keys())
 		button.pressed.connect(carry_on_pressed.emit.bind(save))
 		button.pointed_at.connect(_wear.bind(save))
@@ -193,8 +193,15 @@ func _show_saves(saves: Array, from: int) -> void:
 
 # Beside the saves stands whoever I am in the one I'm pointing at.
 func _wear(save: Dictionary) -> void:
-	var look := {} if save.is_empty() else Session.look_in(save)
+	var look := {} if save.is_empty() else look_in(save)
 	_stage.figure.wear(_last_look if look.is_empty() else look)
+
+
+# Who I'd be carrying on in a save: as it kept me, with anything newer it never had from what I picked last. {} if this PC
+# has never played it.
+func look_in(save: Dictionary) -> Dictionary:
+	var stored := Session.stored_look_in(save)
+	return {} if stored.is_empty() else Looks.clean(Looks.fill_from(stored, _last_look))
 
 
 func _back() -> ChunkyButton:

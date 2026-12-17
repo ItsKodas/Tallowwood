@@ -86,7 +86,7 @@ func refresh() -> void:
 
 func _recount() -> void:
 	var state := Session.state
-	_count.text = "Parks %d tonight" % Parking.capacity(state)
+	_count.text = "Parks %d tonight" % Parking.tonight(state)
 	_path_ends = Parking.path_ends(state)
 	map.path_ends = _path_ends
 	map.driveway_ends = Parking.driveway_ends(state)
@@ -100,7 +100,7 @@ func _recount() -> void:
 		if not Parking.has_room_for(state, kind):
 			var words := Parking.BIG_RIGS_NOWHERE if kind == "semi" else NOWHERE % ALSO[kind]
 			_warnings.add_child(PhonePanel.words(words, Brush.WORDS - 1, News.COLORS[News.WARNING]))
-	for words in LaneMap.of(state).unused_words():
+	for words in CarParkRoute.unused_words(LaneMap.of(state)):
 		_warnings.add_child(PhonePanel.words(words, Brush.WORDS - 1, News.COLORS[News.WARNING]))
 	_warnings.visible = _warnings.get_child_count() > 0
 
@@ -128,7 +128,7 @@ static func _car_park_words(state: Dictionary, cell: Vector2i) -> String:
 	var lanes := LaneMap.of(state)
 	for build: Dictionary in state.builds.values():
 		if build.what == Parking.SPACE and build.get("left", 0) <= 0 and Plot.area(build).has_point(cell):
-			var unused := lanes.why_unused(build)
+			var unused := CarParkRoute.why_not(lanes, Vector2i(build.cell))
 			return CAR_SPACE if unused == "" else unused
 	var why: String = lanes.why_at.get(cell, "")
 	return why if why != "" else " "

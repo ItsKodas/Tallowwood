@@ -72,7 +72,7 @@ func test_staff_keep_their_kind_by_car(t):
 	var highway := Highway.new()
 	PersonLook.body(Kinds.look_of(id, "trucker"))
 	var door := Traffic._door_of({"spot": 20.0, "kind": "car"})
-	highway.hear({"vehicles": PackedFloat32Array([id, 0, 20.0, Plot.LAYBY, 0.0, -1, Traffic.PARKED, 20.0, 0.0]), "people": PackedFloat32Array([id, door.x, door.y, 0.0, -1, -1.0])})
+	highway.hear({"vehicles": PackedFloat32Array([id, 0, 20.0, Plot.LAYBY, 0.0, -1, Traffic.PARKED, 20.0, 0.0, 0.0]), "people": PackedFloat32Array([id, door.x, door.y, 0.0, -1, -1.0])})
 	t.eq(highway._shoppers[id].person.walk_style.stride, WalkStyle.of(id, "trucker").stride, "walks like a trucker")
 	t.eq(highway._shoppers[id].person._look, Kinds.look_of(id, "trucker"), "and looks like one")
 	highway.free()
@@ -161,11 +161,32 @@ func test_forgotten_strangers_go(t):
 	t.eq(land.state.known.keys(), [5], "")
 
 
+# Someone met before the newer choices keeps every one of the old ones, and gets the first of each new one.
+func test_known_keeps_old_entries(t):
+	start()
+	land.state.contacts = {SAM: {5: {"kind": "car", "day": 0}, 6: {"kind": "car", "day": 0}}}
+	var old: Dictionary = RestTalk.TODAY.keys().reduce(func(out, field): out[field] = RestTalk.look_of(5)[field]; return out, {})
+	old.hair = "curly"
+	old.hat = "beanie"
+	old.color = "mustard"
+	var fluoro: Dictionary = Kinds.look_of(6, "tradie").merged({"color": "fluoro", "top": "hivis"}, true)
+	land.state.known = {5: {"kind": "local", "look": old}, 6: {"kind": "tradie", "look": fluoro}}
+	var save := land.saved()
+	land = Homestead.new(save.state, save.today)
+	var kept: Dictionary = land.state.known[5].look
+	for field: String in old:
+		t.eq(kept[field], old[field], field)
+	for field: String in Looks.CHOICES:
+		if not old.has(field):
+			t.eq(kept[field], Looks.CHOICES[field][0], "%s: the first choice" % field)
+	t.eq(land.state.known[6].look.color, "fluoro", "fluoro stays")
+
+
 func test_bad_known_is_mended(t):
 	start()
 	land.state.contacts = {SAM: {5: {"kind": "car", "day": 0}, 6: {"kind": "car", "day": 0}, 7: {"kind": "car", "day": 0}}}
 	var odd: Dictionary = Kinds.look_of(5, "farmer")
-	odd.hair_color = "white"
+	odd.hair_color = "tartan"
 	odd.erase("pants")
 	land.state.known = {5: {"kind": "astronaut", "look": odd}, 6: {"kind": "farmer"}, 7: "nonsense"}
 	var save := land.saved()
@@ -190,7 +211,7 @@ func test_chat_portrait_matches_the_body(t):
 	var highway := Highway.new()
 	var door := Traffic._door_of({"spot": 20.0, "kind": "ute"})
 	PersonLook.body(Kinds.look_of(id, "farmer"))
-	highway.hear({"vehicles": PackedFloat32Array([id, Traffic.LENGTHS.keys().find("ute"), 20.0, Plot.LAYBY, 0.0, -1, Traffic.PARKED, 20.0, 0.0]), "people": PackedFloat32Array([id, door.x, door.y, 0.0, -1, -1.0])})
+	highway.hear({"vehicles": PackedFloat32Array([id, Traffic.LENGTHS.keys().find("ute"), 20.0, Plot.LAYBY, 0.0, -1, Traffic.PARKED, 20.0, 0.0, 0.0]), "people": PackedFloat32Array([id, door.x, door.y, 0.0, -1, -1.0])})
 	t.eq(highway.vehicle_kind(id), "ute", "")
 	t.eq(highway.look_of(id), highway._shoppers[id].person._look, "the face in the chat is who's sitting there")
 	t.eq(highway.look_of(id), Kinds.look_of(id, "farmer"), "a farmer")

@@ -38,6 +38,11 @@ lllllllllll""",
 ...yyyyy...
 ...RRRRR...
 yyyyyyyyyyy""",
+	"widebrim": """
+....c.c....
+...ccccc...
+...BBBBB...
+ccccccccccc""",
 }
 const HAT_ROWS := 4
 const DARKEST_SKIN := 0.43
@@ -57,12 +62,18 @@ uu.uuuuu.uu
 ...UUUUU...
 ..........."""
 const BUCKET := Color("b9bba0")
+# Letters drawn in these colours here: l and G a bucket hat, c and B a wide-brim's felt and band. Each is one of
+# IconPictures.COLORS, painted over.
 
 
 static func of(look: Dictionary) -> ImageTexture:
 	var rows := Array((HATS[look.hat].strip_edges() + HEAD).split("\n"))
 	if look.hat == "none" and look.hair == "none":
 		rows = rows.map(func(row): return row.replace("b", "t"))
+	# Bare on top, with only the sides left.
+	if look.hat == "none" and look.hair == "thinning":
+		rows[1] = rows[1].replace("b", "t")
+		rows[2] = ".bbtttttbb."
 	# Down past the ears, as far as it goes.
 	var falls: int = LONG.get(look.hair, 0)
 	for i in falls:
@@ -99,5 +110,5 @@ static func shirt(color: String) -> ImageTexture:
 static func _kept(key: String, text: String, color: String, paint := {}) -> ImageTexture:
 	if not Icons.kept.has(key):
 		var shirt_color: Color = PlainLook.PEOPLE[color]
-		Icons.kept[key] = Icons.make(text.strip_edges().split("\n"), {"u": shirt_color, "U": shirt_color.darkened(0.25), "l": BUCKET, "G": BUCKET.darkened(0.2)}.merged(paint))
+		Icons.kept[key] = Icons.make(text.strip_edges().split("\n"), {"u": shirt_color, "U": shirt_color.darkened(0.25), "l": BUCKET, "G": BUCKET.darkened(0.2), "c": Figure.FELT, "B": Figure.FELT.darkened(0.45)}.merged(paint))
 	return Icons.kept[key]

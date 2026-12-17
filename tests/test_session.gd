@@ -11,6 +11,9 @@ static var _next_port := 27100 + OS.get_process_id() / 4 % 220 * 100
 var _port := 0
 var _sessions := []
 var _seen := {}
+# Pretend Steam accounts, made when a test wants them.
+var _net: Object = null
+var _steam_apps := []
 
 
 func _init() -> void:
@@ -23,6 +26,8 @@ func _notification(what: int) -> void:
 		for session in _sessions:
 			session.leave()
 			session.free()
+		for app in _steam_apps:
+			app.free()
 		_remove(FOLDER)
 
 
@@ -86,6 +91,32 @@ func let_in(friend: Node, name: String) -> void:
 	run(1.0)
 
 
+# As if on this person's PC, signed in to Steam as id.
+func steam_pc(owner: String, id: int) -> Node:
+	if _net == null:
+		_net = preload("res://tests/fake_steam_net.gd").new()
+	var app := SteamApp.new()
+	app.start(_net.app(id))
+	_steam_apps.append(app)
+	var out := pc(owner)
+	out.steam = app
+	return out
+
+
+# Hosting on Steam as 765, with 766 as a Steam friend.
+func steam_hosting() -> Node:
+	var out := steam_pc("Sam", 765)
+	out.steam._api.relations = {766: SteamApp.FRIEND}
+	out.host({"name": "Sam"}, {}, _port)
+	begin(out)
+	return out
+
+
+func steam_join(friend: Node, host: Node, name: String) -> void:
+	friend.join_steam(765, {"name": name}, host.party())
+	run(1.0)
+
+
 # Right next to it, with whatever's on this cell gone and this there instead.
 func set_up(host: Node, cell: Vector2i, what: String) -> void:
 	host.world.change({"do": "wild", "cell": cell, "what": what})
@@ -107,6 +138,37 @@ func test_someone_joins_midway_and_sees_the_same(t):
 	t.ok(jo.state == sam.state, "the same land, the same crate and the same people")
 	t.eq(jo.people_here(), ["Sam", "Jo"], "")
 	t.ok(_seen[jo].traffic > 3, "and the same traffic")
+
+
+# A car parked in a car space before someone joins is in the land they're sent, and they draw it there, parked, even after
+# their screen's emptied for them and the road's news, which never has parked cars, comes in.
+func test_a_joiner_sees_the_parked_car(t):
+	var sam := hosting()
+	var space: int = sam.state.next_id
+	sam.world.change({"do": "build", "id": space, "build": {"what": Parking.SPACE, "cell": Vector2i(30, 16), "turn": 0, "left": 0}})
+	var car: Dictionary = sam.world.traffic.add(true, "car", ["wood"])
+	car.merge({"wants": [], "doing": Traffic.IN_SPACE, "lot": space, "bay": space, "x": 31.0, "y": 18.0, "speed": 0.0, "facing": PI / 2.0, "passes": true}, true)
+	sam.world.change({"do": "in_space", "space": space, "car": {"id": car.id, "kind": car.kind}})
+	run(0.5)
+	var jo := pc("Jo")
+	var heard := []
+	jo.traffic_moved.connect(func(traffic): heard.append(traffic))
+	let_in(jo, "Jo")
+	run(0.5)
+	t.eq(jo.state.get("in_spaces", {}).get(space), {"id": car.id, "kind": car.kind}, "in the land Jo was sent")
+	t.ok(not heard.is_empty(), "and Jo hears the road")
+	var highway := Highway.new()
+	# As Main does on joining: emptied, then the parked cars drawn, then the road's news.
+	highway.clear()
+	highway.show_parked(jo.state.in_spaces, jo.state.builds)
+	highway.hear(heard.back())
+	highway.step(0.05, 0.0)
+	t.ok(highway._vehicles.has(car.id), "Jo draws it")
+	if highway._vehicles.has(car.id):
+		var one: Dictionary = highway._vehicles[car.id]
+		t.eq([one.doing, one.bay], [Traffic.IN_SPACE, space], "parked in its space")
+		t.ok(Vector2(one.look.position.x, one.look.position.z).distance_to(Plot.middle_of(jo.state.builds[space])) < 0.01, "in the middle of it")
+	highway.free()
 
 
 func test_a_friend_can_do_everything_the_host_can(t):
@@ -541,6 +603,50 @@ func test_whoever_comes_back_looks_the_same(t):
 	t.eq([sam.state.people.keys(), sam.state.people.Jo.look, sam.state.people.Jo.here], [["Sam", "Jo"], before, true], "")
 
 
+# As a look was saved before there were the newer choices.
+func _from_before(look: Dictionary) -> void:
+	for field in ["build", "height", "eyes", "nose", "mouth", "glasses"]:
+		look.erase(field)
+
+
+func test_first_rejoin_takes_new_choices(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	_from_before(sam.state.people.Jo.look)
+	var hat: String = sam.state.people.Jo.look.hat
+	jo.leave()
+	run(0.5)
+	jo.join("127.0.0.1", {"name": "Jo", "glasses": "sunnies", "build": "larger", "hat": "cap" if hat != "cap" else "straw"}, _port, Door.CODE, sam._door.key)
+	run(1.0)
+	var look: Dictionary = sam.state.people.Jo.look
+	t.eq([look.glasses, look.build, look.hat], ["sunnies", "larger", hat], "")
+
+
+func test_later_rejoins_keep_the_world_look(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	_from_before(sam.state.people.Jo.look)
+	jo.leave()
+	run(0.5)
+	jo.join("127.0.0.1", {"name": "Jo", "glasses": "sunnies"}, _port, Door.CODE, sam._door.key)
+	run(1.0)
+	jo.leave()
+	run(0.5)
+	jo.join("127.0.0.1", {"name": "Jo", "glasses": "plain"}, _port, Door.CODE, sam._door.key)
+	run(1.0)
+	t.eq(sam.state.people.Jo.look.glasses, "sunnies", "")
+
+
+func test_hosting_an_old_world_takes_new_choices(t):
+	var sam := hosting()
+	sam.leave()
+	var save: Dictionary = sam.saves()[0]
+	_from_before(save.state.people.Sam.look)
+	t.ok(not sam.stored_look_in(save).has("glasses"), "as it was saved")
+	t.eq(sam.host({"name": "Sam", "glasses": "sunnies", "hat": "cap"}, save, _port), OK, "")
+	t.eq([sam.state.people.Sam.look.glasses, sam.state.people.Sam.look.hat], ["sunnies", "none"], "")
+
+
 func test_nobody_loses_their_color_to_someone_new(t):
 	var sam := hosting()
 	var jo := joining("Jo")
@@ -663,6 +769,129 @@ func test_everyone_shares_a_party_for_discord(t):
 	t.eq(alone.party(), "", "nobody can join a game that isn't open")
 	t.eq(alone.open_up(), OK)
 	t.eq(alone.party().length(), 16)
+
+
+func test_joiners_learn_the_steam_host(t):
+	var app := SteamApp.new()
+	app.start(preload("res://tests/fake_steam.gd").new())
+	var sam := pc("Sam")
+	sam.steam = app
+	sam.host({"name": "Sam"}, {}, _port)
+	begin(sam)
+	t.eq(sam.steam_host(), "76561198000000001", "the host's own, once it's open")
+	var jo := joining("Jo")
+	t.eq(jo.steam_host(), "76561198000000001", "and handed to whoever joins")
+	jo.leave()
+	t.eq(jo.steam_host(), "")
+	sam.leave()
+	sam.steam = null
+	app.free()
+	var alone := hosting("Alone")
+	t.eq(alone.steam_host(), "", "a host without Steam")
+	t.eq(joining("Kim").steam_host(), "")
+
+
+func test_a_steam_friend_comes_in(t):
+	var sam := steam_hosting()
+	var jo := steam_pc("Jo", 766)
+	steam_join(jo, sam, "Jo")
+	t.eq([jo.me, _seen[jo].why], ["Jo", []])
+	t.eq(sam.people_here(), ["Sam", "Jo"])
+
+
+func test_not_a_friend_is_turned_away(t):
+	var sam := steam_hosting()
+	var kim := steam_pc("Kim", 767)
+	steam_join(kim, sam, "Kim")
+	t.eq([kim.me, _seen[kim].why], ["", [SESSION.NOT_FRIEND]])
+	t.eq(sam.people_here(), ["Sam"])
+
+
+func test_friends_of_friends_lets_them_in(t):
+	var sam := steam_hosting()
+	sam.friends_of_friends = true
+	var kim := steam_pc("Kim", 767)
+	steam_join(kim, sam, "Kim")
+	t.eq([kim.me, _seen[kim].why], ["Kim", []])
+
+
+func test_a_returning_player_gets_back_in(t):
+	var sam := steam_hosting()
+	var kim := steam_pc("Kim", 767)
+	let_in(kim, "Kim")
+	t.eq(kim.me, "Kim", "by code the first time")
+	kim.leave()
+	run(0.3)
+	steam_join(kim, sam, "Kim")
+	t.eq([kim.me, _seen[kim].why], ["Kim", []], "then by Steam, without being the host's Steam friend")
+
+
+func test_an_old_invite_has_run_out(t):
+	var sam := steam_hosting()
+	var old: String = sam.party()
+	sam.leave()
+	sam.host({"name": "Sam"}, {}, _port)
+	begin(sam)
+	t.ok(sam.party() != old)
+	var jo := steam_pc("Jo", 766)
+	jo.join_steam(765, {"name": "Jo"}, old)
+	for i in 100:
+		run(STEP)
+		if not _seen[jo].why.is_empty():
+			break
+	t.eq(_seen[jo].why, [SESSION.STALE])
+
+
+func test_a_steam_knock_over_enet_is_wrong(t):
+	var sam := steam_hosting()
+	var jo := pc("Jo")
+	jo.join("127.0.0.1", {"name": "Jo"}, _port, Door.STEAM, sam.party())
+	run(1.0)
+	t.eq([jo.me, _seen[jo].why], ["", [SESSION.WRONG]])
+
+
+func test_eleventh_steam_joiner(t):
+	var sam := steam_hosting()
+	for i in 9:
+		joining("P%d" % i)
+	t.eq(sam.people_here().size(), 10)
+	var jo := steam_pc("Jo", 766)
+	steam_join(jo, sam, "Jo")
+	t.eq(_seen[jo].why, [SESSION.FULL])
+
+
+func test_steam_only_when_the_port_is_busy(t):
+	t.expect_error("Couldn't create an ENet host")
+	var blocker := Link.new()
+	t.eq(blocker.host(_port), OK)
+	var sam := steam_pc("Sam", 765)
+	sam.steam._api.relations = {766: SteamApp.FRIEND}
+	t.eq(sam.host({"name": "Sam"}, {}, _port), OK)
+	begin(sam)
+	t.eq([sam.is_open(), sam.has_codes()], [true, false])
+	var jo := steam_pc("Jo", 766)
+	steam_join(jo, sam, "Jo")
+	t.eq(jo.me, "Jo")
+	blocker.close()
+
+
+func test_steam_refusals_say_what_to_do(t):
+	t.eq(ConnectWords.advice(SESSION.NOT_FRIEND, "", true), "Only the host's Steam friends can join this game. Ask the host to add you as a Steam friend, or to let friends of friends join.")
+	t.eq(ConnectWords.advice(SESSION.STALE, "", true), "That invite has run out, because the host's game has closed or opened again since. Ask for a new one.")
+	t.eq(ConnectWords.advice(SESSION.CANT_REACH, "", true), "Can't reach the host through Steam. Check that the host is still playing, then press Try again.")
+	t.ok(ConnectWords.advice(SESSION.CANT_REACH, "203.0.113.5:24680").begins_with("Can't reach 203.0.113.5:24680."), "an address is as it was")
+
+
+func test_no_steam_no_change(t):
+	t.expect_error("Couldn't create an ENet host")
+	var blocker := Link.new()
+	t.eq(blocker.host(_port), OK)
+	var sam := pc("Sam")
+	t.ok(sam.host({"name": "Sam"}, {}, _port) != OK, "a busy port still stops hosting")
+	t.eq(sam.has_codes(), false)
+	blocker.close()
+	var again := hosting("Kim")
+	t.eq([again.is_open(), again.has_codes()], [true, true])
 
 
 # An answer comes back with the tag it was asked with, even when the host dropped some requests for coming too fast, so

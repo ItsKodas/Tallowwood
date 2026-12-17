@@ -58,6 +58,8 @@ const SAME_PC := "This PC is already hosting."
 const WRONG := "That isn't right."
 const TOO_BIG := "This land's grown too big to send."
 const TOO_MANY := "Too many wrong tries. Wait a minute."
+const NOT_FRIEND := "Only the host's Steam friends can join this game."
+const STALE := "That invite has run out. Ask for a new one."
 # Wrong passwords from one house before it has to wait. The key in a code is far too long to guess.
 const MOST_WRONG := 5
 const WRONG_SECONDS := 60.0
@@ -88,6 +90,12 @@ var _my_look := {}
 var _secret := {}
 # Shared by everyone in this game, for Discord.
 var _party := ""
+# For a joiner: the host's Steam ID, from the welcome, or "" if the host isn't on Steam.
+var _steam_host := ""
+# Steam, if it started. Main sets it. Tests give one with a pretend Steam inside.
+var steam: SteamApp = null
+# For the host: whether someone who isn't the host's Steam friend may come in through Steam. Main sets it.
+var friends_of_friends := false
 var _join_seconds_left := 0.0
 # Whether the host's answered this try at joining, so the wait's only made longer once.
 var _is_answered := false
@@ -147,7 +155,7 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 	if not keep_unopened(save):
 		return ERR_FILE_CANT_WRITE
 	var link := _new_link()
-	var error := link.host(port) if is_open else OK
+	var error := _let_others_in(link, port) if is_open else OK
 	if error != OK:
 		return error
 	_link = link
@@ -179,15 +187,36 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 func open_up() -> Error:
 	if _link.is_open():
 		return OK
-	var error := _link.host(_port)
+	var error := _let_others_in(_link, _port)
 	if error == OK:
 		_party = _new_party()
 	return error
 
 
+# By the port, and by Steam if it's on. Either is enough: with Steam, friends can come in even when the port's busy.
+func _let_others_in(link: Link, port: int) -> Error:
+	var error := link.host(port)
+	if steam != null and steam.is_on() and link.host_steam(steam) == OK:
+		return OK
+	return error
+
+
+# For the host: whether join codes and the address work, which needs the port.
+func has_codes() -> bool:
+	return is_host() and _link != null and _link.has_enet()
+
+
 # What Discord groups everyone here by, "" until the game's open to friends. Made up, so nothing can be learned from it.
 func party() -> String:
 	return _party
+
+
+# The Steam ID that Join and invites point at: the host's own once the game's open, or for a joiner whatever the host
+# said. "" when that's not on Steam.
+func steam_host() -> String:
+	if is_host():
+		return str(steam.my_id()) if steam != null and steam.is_on() and is_open() else ""
+	return _steam_host
 
 
 static func _new_party() -> String:
@@ -249,6 +278,24 @@ func join(address: String, look: Dictionary, port: int, kind: String, secret: St
 	return OK
 
 
+# Through Steam's relays to the host's Steam account. party is from the invite or Join. As with join, an error means it
+# can't be tried at all, and otherwise joined or could_not_join follows.
+func join_steam(host_id: int, look: Dictionary, party: String) -> Error:
+	leave()
+	if steam == null or not steam.is_on():
+		return ERR_UNAVAILABLE
+	var link := _new_link()
+	var error := link.join_steam(steam, host_id)
+	if error != OK:
+		return error
+	_link = link
+	_my_look = Looks.clean(look)
+	_secret = {"kind": Door.STEAM, "secret": party}
+	_join_seconds_left = JOIN_SECONDS
+	_is_answered = false
+	return OK
+
+
 func leave() -> void:
 	if is_host() and me != "":
 		save()
@@ -264,6 +311,7 @@ func leave() -> void:
 	_door = {}
 	_secret = {}
 	_party = ""
+	_steam_host = ""
 	_is_kept = true
 	_quiet = 0.0
 	for list in [_waits, _peer_of, _strangers, _wrong]:
@@ -326,7 +374,7 @@ func _step_host(seconds: float) -> void:
 		_tell_everyone("places", {"places": _places_here()})
 	if _is_time("traffic", seconds, TRAFFIC_SECONDS):
 		var traffic: Dictionary = world.traffic.packed()
-		_tell_everyone("traffic", traffic)
+		_tell_everyone("traffic", fitted_traffic(traffic))
 		traffic_moved.emit(traffic)
 	if state.day != day:
 		_waits.save = 0.0
@@ -334,6 +382,22 @@ func _step_host(seconds: float) -> void:
 		save()
 		if state.day != day:
 			_keep_morning()
+
+
+# The road's news, small enough that everyone opens it: with too many about, the last of the people are left out of it, a
+# whole one at a time, never a car.
+static func fitted_traffic(traffic: Dictionary) -> Dictionary:
+	var most: int = Messages.KINDS.traffic.most_bytes
+	var over := Messages.pack("traffic", traffic).size() - most
+	if over <= 0:
+		return traffic
+	var out := traffic.duplicate()
+	var person := Traffic.SHOPPER_FIELDS * 4
+	while over > 0 and not out.people.is_empty():
+		var fewer := mini(ceili(float(over) / person), out.people.size() / Traffic.SHOPPER_FIELDS)
+		out.people = out.people.slice(0, out.people.size() - fewer * Traffic.SHOPPER_FIELDS)
+		over = Messages.pack("traffic", out).size() - most
+	return out
 
 
 func _tell_changes() -> void:
@@ -381,10 +445,12 @@ static func places_from(numbers: PackedFloat32Array, people: Array) -> Dictionar
 func _let_in(peer: int, token: String, look: Dictionary) -> String:
 	var before: Variant = _tokens.find_key(token)
 	var player: String = Looks.unused_name(look.name, state.people.keys()) if before == null else before
-	# Whoever comes back is who they were here, whatever they've made somewhere else since.
+	# Whoever comes back is who they were here, whatever they've made somewhere else since. Only what this world never
+	# had for them, from before there were those choices, comes from what they've brought.
 	var is_back: bool = state.people.has(player)
 	if is_back:
-		look = Looks.clean(state.people[player].look)
+		var stored: Variant = state.people[player].look
+		look = Looks.clean(Looks.fill_from(stored, look) if stored is Dictionary else look)
 	if _peer_of.has(player):
 		_link.cut(_peer_of[player])
 	# Their own color, even if somebody here has taken it since and they're going without it for now.
@@ -452,6 +518,8 @@ func _hear_knock(peer: int, knock: Dictionary) -> void:
 	var count: int = _wrong.get(house, {"count": 0}).count
 	if why == "" and knock.kind == Door.PASSWORD and count >= MOST_WRONG:
 		why = TOO_MANY
+	elif why == "" and knock.kind == Door.STEAM:
+		why = _why_not_by_steam(peer, stranger.hello, knock.proof, salt)
 	elif why == "" and not Door.lets_in(_door, knock.kind, knock.proof, salt):
 		why = WRONG
 		if knock.kind == Door.PASSWORD:
@@ -465,7 +533,7 @@ func _hear_knock(peer: int, knock: Dictionary) -> void:
 	_strangers.erase(peer)
 	var player := _let_in(peer, stranger.hello.token, Looks.clean(stranger.hello.get("look")))
 	# Changes still waiting go to them as well. They're already in this, and having them twice does no harm.
-	_link.send([peer], "welcome", {"player": player, "position": _places[player].position, "facing": _places[player].facing, "state": state, "party": _party})
+	_link.send([peer], "welcome", {"player": player, "position": _places[player].position, "facing": _places[player].facing, "state": state, "party": _party, "steam_host": steam_host()})
 
 
 # Why they can't come in whatever they know, or "".
@@ -478,6 +546,19 @@ func _why_not(hello: Dictionary) -> String:
 	if _peer_of.size() >= MOST_PLAYERS and not _peer_of.has(_tokens.find_key(token)):
 		return FULL
 	return ""
+
+
+# Through Steam: it has to have come by Steam, for the game that's open now. Then the host's Steam friends come in, anyone
+# who's been here before, and with friends_of_friends anyone at all.
+func _why_not_by_steam(peer: int, hello: Dictionary, proof: String, salt: String) -> String:
+	var id := _link.steam_id_of(peer)
+	if id == 0:
+		return WRONG
+	if not Door.is_this_party(_party, proof, salt):
+		return STALE
+	if friends_of_friends or _tokens.values().has(hello.get("token")) or (steam != null and steam.is_friend(id)):
+		return ""
+	return NOT_FRIEND
 
 
 # They stay connected until STRANGER_SECONDS is up, so the reason has time to arrive.
@@ -589,9 +670,15 @@ func saves() -> Array[Dictionary]:
 
 # What I look like in a save, or {} if this PC has never played it.
 func look_in(save: Dictionary) -> Dictionary:
+	var look := stored_look_in(save)
+	return Looks.clean(look) if not look.is_empty() else {}
+
+
+# My look in a save just as it was kept, which may be from before some of today's choices. {} if this PC has never played it.
+func stored_look_in(save: Dictionary) -> Dictionary:
 	var name: Variant = save.get("tokens", {}).find_key(Saves.token(folder))
 	var look: Variant = save.state.people.get(name, {}).get("look") if name != null else null
-	return Looks.clean(look) if look is Dictionary else {}
+	return look if look is Dictionary else {}
 
 
 # What a save is called is what the place is called. "" if nobody's named it yet.
@@ -762,6 +849,7 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 				_link.send([Link.HOST], "knock", {"kind": _secret.kind, "proof": Door.proof(_secret.kind, _secret.secret, body.salt)})
 		"welcome":
 			_party = body.party
+			_steam_host = body.steam_host
 			state = body.state
 			me = body.player
 			_places[me] = {"position": body.position, "facing": body.facing, "held": "", "work": ""}
