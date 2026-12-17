@@ -702,6 +702,8 @@ static func _glasses(blocks: Blocks, look: Dictionary) -> void:
 			for edge in [-1.0, 1.0]:
 				blocks.box(at + Vector3(0.0, edge * 0.029, 0.0), Vector3(0.074, 0.008, 0.008), color)
 				blocks.box(at + Vector3(edge * 0.035, 0.0, 0.0), Vector3(0.008, 0.066, 0.008), color)
+		# A hinge from the frame's edge back to the arm, so the arm doesn't float beside the face.
+		blocks.box(Vector3(side * 0.1145, 0.165, 0.149), Vector3(0.055, 0.008, 0.008), color)
 		blocks.box(Vector3(side * 0.138, 0.165, 0.09), Vector3(0.008, 0.008, 0.12), color)
 	blocks.box(Vector3(0.0, 0.16, 0.154), Vector3(0.036, 0.008, 0.008), color)
 

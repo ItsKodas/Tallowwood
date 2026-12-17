@@ -24,7 +24,7 @@ func _creator(starts_as: Dictionary) -> Array:
 	creator.grow_vertical = Control.GROW_DIRECTION_BOTH
 	holder.add_child(creator)
 	_tree().root.add_child(holder)
-	return [holder, creator, figure]
+	return [holder, creator, figure, name_field]
 
 
 func _frames(count := 3) -> void:
@@ -66,6 +66,9 @@ func test_every_button_fits_the_smallest_window(t):
 			await _frames(2)
 			# The name at the top and the way on at the bottom too.
 			t.ok(room.encloses(creator.get_global_rect()), "the whole creator on %s at %.2f: %s in %s" % [page, scale, creator.get_global_rect(), room.size])
+			# The name shares its row with Male and Female, and still has room for a name.
+			var name_box: Control = made[3].get_parent().get_parent()
+			t.ok(name_box.size.x >= creator._buttons.gender.male.size.x, "room for a name on %s at %.2f: %s" % [page, scale, name_box.size.x])
 			# And leaves room beside it for me, as it always has.
 			t.ok(creator.size.x <= room.size.x * 0.82, "room beside it on %s at %.2f: %s of %s" % [page, scale, creator.size.x, room.size.x])
 			for field: String in creator._buttons:

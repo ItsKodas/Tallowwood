@@ -216,7 +216,7 @@ func _init(figure: Figure, name_field: LineEdit, starts_as: Dictionary, is_new: 
 	var name_box := Chunky.field(name_field, 0.0, Brush.AS_ICONS)
 	name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	super([Chunky.stack([
-		_row("Name", Chunky.row([name_box, _pick("gender", func(gender): return drawn(MALE if gender == "male" else FEMALE), true)], 10)),
+		_row("Name", _filling(Chunky.row([name_box, _pick("gender", func(gender): return drawn(MALE if gender == "male" else FEMALE), true)], 10))),
 		_row("", Chunky.row(_tabs.values() + [dice], 5)),
 		_holder,
 		ends,
@@ -296,6 +296,12 @@ func surprise() -> void:
 	_has_picked_beard = true
 	look = Looks.surprise(look.gender)
 	show_look()
+
+
+# Across the whole width, so the name box beside Male and Female gets what's left over.
+static func _filling(control: Control) -> Control:
+	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return control
 
 
 func _row(text: String, choices: Control) -> Control:

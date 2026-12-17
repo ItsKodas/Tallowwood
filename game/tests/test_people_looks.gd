@@ -308,3 +308,28 @@ func test_faces_of_people_here_stay(t):
 	FarFace.let_go()
 	var key := FarFace.key_of(look)
 	t.ok(not Blocks.kept.keys().any(func(name): return name.begins_with("far face ") and name.ends_with(key)), "let go once they've gone")
+
+
+# Glasses are one piece: each arm meets the frame by a hinge, and doesn't float beside the face.
+func test_glasses_hang_together(t):
+	for kind in ["plain", "sunnies"]:
+		var blocks := Blocks.new()
+		Figure._glasses(blocks, _look({"glasses": kind}))
+		var color: Color = FarFace.FRAME if kind == "plain" else FarFace.LENS.darkened(0.3)
+		# Every box is 36 corners; group them by box, frame and lenses only.
+		var boxes := []
+		for i in range(0, blocks._points.size(), 36):
+			if blocks._colors[i].is_equal_approx(color) or blocks._colors[i].is_equal_approx(FarFace.LENS):
+				var box := AABB(blocks._points[i], Vector3.ZERO)
+				for j in 36:
+					box = box.expand(blocks._points[i + j])
+				boxes.append(box.grow(0.001))
+		var joined := [boxes[0]]
+		var changed := true
+		while changed:
+			changed = false
+			for box in boxes:
+				if not box in joined and joined.any(func(other): return other.intersects(box)):
+					joined.append(box)
+					changed = true
+		t.eq(joined.size(), boxes.size(), "%s glasses: every frame piece meets the rest" % kind)
