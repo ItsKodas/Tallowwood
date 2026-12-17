@@ -871,9 +871,10 @@ func _hit(name: String, cell: Vector2i, is_first: bool) -> String:
 	var bar := carried(name)
 	if not Carry.fits(bar, kind.gives):
 		return no_room()
-	# Things that only give sticks stop at half, because every tree gives some too.
-	var most := Things.STACK if kind.gives.keys() != ["sticks"] else Things.STACK / 2
-	if not has_storage(state) and kind.gives.keys().any(func(item): return Carry.count(bar, item) + kind.gives[item] > most):
+	# Until there's storage, gathering stops once there's a full stack of what it's for, so a stack that isn't full always takes
+	# more, and the last of it can go a little over. What comes with it, like a tree's sticks, only stops it at two stacks.
+	var main: String = kind.gives.keys()[0]
+	if not has_storage(state) and kind.gives.keys().any(func(item): return Carry.count(bar, item) >= Things.STACK * (1 if item == main else 2)):
 		return ONE_STACK
 	for item in kind.gives:
 		Carry.put(bar, item, kind.gives[item])
