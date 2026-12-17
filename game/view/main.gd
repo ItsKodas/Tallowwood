@@ -1141,11 +1141,13 @@ func _place_panel() -> void:
 	if panel == null:
 		hud.make_way(0.0)
 		return
-	var room := Vector2(size.x, hud.top_of_bar())
+	# A sideways phone goes under the clock in the corner, so it never covers it.
+	var top := hud.corner().end.y if panel is PhonePanel and panel.is_sideways else 0.0
+	var room := Vector2(size.x, hud.top_of_bar() - top)
 	if panel is PhonePanel:
 		panel.room = room - Vector2.ONE * Hud.MARGIN
 	panel.reset_size()
-	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO)
+	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO) + Vector2(0.0, top)
 	hud.make_way(0.0)
 	if panel is CharacterPanel:
 		return
