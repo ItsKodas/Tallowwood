@@ -1,6 +1,6 @@
 # The Storage app, and shop zones
 
-Status: **design, waiting for the owner's approval.** Brainstormed with the owner on 17–18 December 2026, then read by a
+Status: **approved by the owner on 18 December 2026** ("Approved, plan it"). Brainstormed with the owner on 17–18 December 2026, then read by a
 builder check and four reviewers (scope and multiplayer, balance and fun, other games, fit with the code); their findings
 are folded in and listed at the end.
 
