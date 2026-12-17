@@ -203,3 +203,108 @@ func test_every_look_has_a_small_face(t):
 		for value: String in Looks.CHOICES[field]:
 			for hat: String in ["none", "cap"]:
 				t.ok(Faces.of(_look({field: value}).merged({"hat": hat} if field != "hat" else {}, true)) != null, "%s %s" % [field, value])
+
+
+const FACE_FIELDS := ["eyes", "nose", "mouth", "glasses"]
+
+
+# Each square of a far face at this size: where it's anchored, its corner and its ink.
+func _squares(mesh: Mesh, size: int) -> Array:
+	var arrays := mesh.surface_get_arrays(0)
+	var out := []
+	for i in arrays[Mesh.ARRAY_VERTEX].size():
+		if int(arrays[Mesh.ARRAY_TEX_UV2][i].x) == size:
+			out.append([arrays[Mesh.ARRAY_VERTEX][i], arrays[Mesh.ARRAY_TEX_UV][i], arrays[Mesh.ARRAY_COLOR][i]])
+	return out
+
+
+func _far(look: Dictionary, face := "plain") -> Mesh:
+	return FarFace.of(look, PersonLook.HEAD, face)
+
+
+func test_head_shapes_ignore_the_face(t):
+	var plain: String = PersonLook.parts(_look())[1].name
+	for field: String in FACE_FIELDS:
+		for value: String in Looks.CHOICES[field]:
+			t.eq(PersonLook.parts(_look({field: value}))[1].name, plain, "%s %s" % [field, value])
+
+
+func test_each_face_choice_shows_close_up(t):
+	for field: String in FACE_FIELDS:
+		var choices: Array = Looks.CHOICES[field]
+		for i in choices.size():
+			for j in range(i + 1, choices.size()):
+				var one := _look({field: choices[i]})
+				var other := _look({field: choices[j]})
+				t.ok(_squares(_far(one), 3) != _squares(_far(other), 3), "far off, %s and %s" % [choices[i], choices[j]])
+				var near_one := Figure.face(one).mesh().surface_get_arrays(0)
+				var near_other := Figure.face(other).mesh().surface_get_arrays(0)
+				t.ok(near_one[Mesh.ARRAY_VERTEX] != near_other[Mesh.ARRAY_VERTEX] or near_one[Mesh.ARRAY_COLOR] != near_other[Mesh.ARRAY_COLOR], "close up, %s and %s" % [choices[i], choices[j]])
+
+
+func test_eye_choices_only_change_open_eyes(t):
+	for face: String in FarFace.FACES:
+		if not FarFace.FACES[face].eyes in ["shut", "glad", "squint"]:
+			continue
+		var plain := _far(_look(), face).surface_get_arrays(0)
+		for eyes: String in ["round", "hooded"]:
+			var now := _far(_look({"eyes": eyes}), face).surface_get_arrays(0)
+			for kind in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+				t.eq(now[kind], plain[kind], "%s with %s eyes" % [face, eyes])
+		# A blink too.
+		t.eq(FarFace.of(_look({"eyes": "round"}), PersonLook.HEAD, "plain", true).surface_get_arrays(0)[Mesh.ARRAY_TEX_UV], FarFace.of(_look(), PersonLook.HEAD, "plain", true).surface_get_arrays(0)[Mesh.ARRAY_TEX_UV], "a blink")
+
+
+# The squares drawn from where the eyes are: brows, eyes and glasses.
+func _by_the_eyes(mesh: Mesh, size: int) -> Array:
+	return _squares(mesh, size).filter(func(square): return is_equal_approx(square[0].y, FarFace.EYE.y * PersonLook.HEAD.y))
+
+
+func test_sunnies_hide_the_eyes(t):
+	for face: String in FarFace.FACES:
+		for skin: String in ["sand", "deep"]:
+			var mesh := _far(_look({"glasses": "sunnies", "skin": skin}), face)
+			for size in [1, 2, 3]:
+				var seen := _by_the_eyes(mesh, size).filter(func(square): return square[2] == Figure.INK or square[2] == Figure.TEETH)
+				t.eq(seen.size(), 0, "%s at size %d on %s skin" % [face, size, skin])
+
+
+func test_plain_glasses_keep_the_eyes(t):
+	var mesh := _far(_look({"glasses": "plain"}))
+	for size in [2, 3]:
+		t.ok(_by_the_eyes(mesh, size).any(func(square): return square[2] == Figure.INK), "pupils at size %d" % size)
+	for size in [1, 2]:
+		var squares := _by_the_eyes(mesh, size)
+		var frame := squares.filter(func(square): return square[2] == FarFace.FRAME)
+		var eyes := squares.filter(func(square): return square[2] in [Figure.INK, Figure.TEETH])
+		t.ok(not frame.is_empty(), "a frame at size %d" % size)
+		var top_of := func(list: Array) -> float: return list.reduce(func(most, square): return maxf(most, square[1].y), -INF)
+		t.ok(top_of.call(frame) <= top_of.call(eyes), "nothing across the top at size %d" % size)
+
+
+func test_faces_need_a_key_once(t):
+	var one := Person.new()
+	var before := FarFace.keys_made
+	one.wear(_look())
+	t.eq(FarFace.keys_made - before, 1, "")
+	one.wear(_look({"glasses": "plain"}))
+	t.eq(FarFace.keys_made - before, 2, "")
+	one.free()
+
+
+func test_faces_of_people_here_stay(t):
+	var one := Person.new()
+	_tree().root.add_child(one)
+	var look := _look({"eyes": "hooded", "glasses": "plain", "skin": "honey"})
+	one.wear(look)
+	var faces := []
+	for how in [["plain", true], ["left", false], ["right", false], ["smile", false], ["plain", false]]:
+		faces.append(FarFace.of(one._look, PersonLook.HEAD, how[0], how[1], one._face_key))
+	FarFace.let_go()
+	for i in faces.size():
+		var how: Array = [["plain", true], ["left", false], ["right", false], ["smile", false], ["plain", false]][i]
+		t.ok(FarFace.of(one._look, PersonLook.HEAD, how[0], how[1], one._face_key) == faces[i], "%s is kept" % [how])
+	one.free()
+	FarFace.let_go()
+	var key := FarFace.key_of(look)
+	t.ok(not Blocks.kept.keys().any(func(name): return name.begins_with("far face ") and name.ends_with(key)), "let go once they've gone")

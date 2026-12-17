@@ -145,6 +145,15 @@ var eats := false
 var _pose := {}
 
 
+# Their face key is counted while they're here, so FarFace.let_go keeps their faces.
+func _enter_tree() -> void:
+	FarFace.wore("", _face_key)
+
+
+func _exit_tree() -> void:
+	FarFace.wore(_face_key, "")
+
+
 func _init() -> void:
 	# Hidden until we know where they are.
 	visible = false
@@ -170,7 +179,10 @@ func _init() -> void:
 func wear(look: Dictionary) -> void:
 	look = Looks.filled(look)
 	_look = look
+	var was := _face_key
 	_face_key = FarFace.key_of(look)
+	if is_inside_tree():
+		FarFace.wore(was, _face_key)
 	_face_shown = ""
 	var parts := PersonLook.body(look)
 	_torso.mesh = parts.chest

@@ -573,9 +573,12 @@ static func face(look: Dictionary, mood := Moods.PLAIN, is_now := "", is_far_off
 		if not is_far_off:
 			_eye(blocks, side, look, mood, is_now == "blinks")
 	if not is_far_off:
-		var nose := 1.0 if is_man else 0.78
-		blocks.loft([[0.092, 0.022 * nose, 0.022, 0, 0.142], [0.115, 0.02 * nose, 0.02, 0, 0.142], [0.16, 0.011 * nose, 0.01, 0, 0.138]], skin.darkened(0.07))
+		look = Looks.filled(look)
+		var nose := (1.0 if is_man else 0.78) * (1.45 if look.nose == "broad" else 1.0)
+		var low := 0.07 if look.nose == "long" else 0.092
+		blocks.loft([[low, 0.022 * nose, 0.022, 0, 0.142], [low + 0.023, 0.02 * nose, 0.02, 0, 0.142], [0.16, 0.011 * nose, 0.01, 0, 0.138]], skin.darkened(0.07))
 		_mouth(blocks, look, "talks" if is_now == "talks" else Moods.ALL[mood].mouth)
+		_glasses(blocks, look)
 	_beard(blocks, look.beard, hair, skin)
 	_hair(blocks, look.hair, hair, look.hat != "none")
 	_hat(blocks, look.hat, PlainLook.shirt(look), is_far_off)
@@ -589,7 +592,7 @@ static func _eye(blocks: Blocks, side: float, look: Dictionary, mood: String, is
 	var is_man: bool = look.gender == "male"
 	var eye := Vector3(side * 0.054, 0.148, 0.134)
 	var eyes: String = how.eyes
-	var high := 0.036 if is_man else 0.042
+	var high := (0.036 if is_man else 0.042) + (0.008 if look.get("eyes") == "round" else 0.0)
 	var gaze: Vector2 = how.get("gaze", Vector2.ZERO)
 	if eyes == "wide":
 		high += 0.018
@@ -606,6 +609,10 @@ static func _eye(blocks: Blocks, side: float, look: Dictionary, mood: String, is
 		if eyes in ["half", "narrow"]:
 			var shut := high * (0.52 if eyes == "half" else 0.34)
 			blocks.box(eye + Vector3(0.0, (high - shut) / 2.0 + 0.002, 0.008), Vector3(0.056, shut + 0.004, 0.016), skin.darkened(LID))
+		elif look.get("eyes") == "hooded":
+			# A lid resting over the top of the eye.
+			var lid := high * 0.3
+			blocks.box(eye + Vector3(0.0, (high - lid) / 2.0 + 0.002, 0.008), Vector3(0.056, lid + 0.004, 0.016), skin.darkened(LID * 0.8))
 		if not is_man:
 			var lash := 0.024 if not eyes in ["half", "narrow"] else 0.006 if eyes == "half" else 0.012
 			blocks.box(eye + Vector3(side * 0.003, lash + (0.009 if eyes == "wide" else 0.0), 0.004), Vector3(0.058, 0.011, 0.022), INK)
@@ -625,7 +632,12 @@ static func _mouth(blocks: Blocks, look: Dictionary, mouth: String) -> void:
 		lips = Color("a3564a")
 	var z := (0.124 if is_man else 0.119) + (0.012 if look.beard == "full" else 0.003 if look.beard == "stubble" else 0.0)
 	var at := Vector3(0.0, 0.056, z)
-	var full := 0.013 if is_man else 0.018
+	var full: float = (0.013 if is_man else 0.018) * {"plain": 1.0, "full": 1.5, "thin": 0.6}[look.get("mouth", "plain")]
+	# Full lips are a deeper red, and thin ones nearer the skin.
+	if look.get("mouth") == "full":
+		lips = lips.lerp(Color("8f3a34"), 0.3)
+	elif look.get("mouth") == "thin":
+		lips = lips.lerp(PlainLook.skin(look), 0.35)
 	var corner := func(side: float, across: float, up: float) -> void:
 		blocks.box(at + Vector3(side * across, up, -0.002), Vector3(0.018, 0.012, 0.018), lips.darkened(0.12))
 	match mouth:
@@ -673,6 +685,25 @@ static func _mouth(blocks: Blocks, look: Dictionary, mouth: String) -> void:
 				blocks.box(at + Vector3(-0.03 + i * 0.02, 0.006 * (1 if i % 2 == 0 else -1), 0.0), Vector3(0.022, 0.012, 0.02), lips)
 		"flat":
 			blocks.box(at + Vector3(0.0, 0.0, 0.0), Vector3(0.058, 0.011, 0.02), lips)
+
+
+# Plain glasses are thin frames, with a bridge and arms back to the ears. Sunnies are dark lenses.
+static func _glasses(blocks: Blocks, look: Dictionary) -> void:
+	if not look.glasses in ["plain", "sunnies"]:
+		return
+	var color: Color = FarFace.FRAME if look.glasses == "plain" else FarFace.LENS.darkened(0.3)
+	for side in [-1.0, 1.0]:
+		var at := Vector3(side * 0.054, 0.15, 0.152)
+		if look.glasses == "sunnies":
+			blocks.box(at, Vector3(0.07, 0.054, 0.01), FarFace.LENS)
+			blocks.box(at + Vector3(-0.018, 0.012, 0.004), Vector3(0.014, 0.01, 0.006), FarFace.GLINT)
+			blocks.box(at + Vector3(0.0, 0.029, 0.0), Vector3(0.074, 0.008, 0.012), color)
+		else:
+			for edge in [-1.0, 1.0]:
+				blocks.box(at + Vector3(0.0, edge * 0.029, 0.0), Vector3(0.074, 0.008, 0.008), color)
+				blocks.box(at + Vector3(edge * 0.035, 0.0, 0.0), Vector3(0.008, 0.066, 0.008), color)
+		blocks.box(Vector3(side * 0.138, 0.165, 0.09), Vector3(0.008, 0.008, 0.12), color)
+	blocks.box(Vector3(0.0, 0.16, 0.154), Vector3(0.036, 0.008, 0.008), color)
 
 
 static func _beard(blocks: Blocks, beard: String, hair: Color, skin: Color) -> void:

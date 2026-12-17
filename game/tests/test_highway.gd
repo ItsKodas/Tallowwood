@@ -285,6 +285,38 @@ func _ready_shapes(ids: Array) -> void:
 		PersonLook.body(Kinds.look_of(id, Kinds.of(id, "car")))
 
 
+# A day of strangers coming and going leaves behind no faces nobody wears.
+func test_far_faces_nobody_wears_are_let_go(t):
+	start()
+	var was := Session.state
+	Session.state = land.state
+	var tree: SceneTree = Engine.get_main_loop()
+	var highway := Highway.new()
+	tree.root.add_child(highway)
+	highway.hear(_news([]))
+	for batch in 50:
+		var ids := range(9001 + batch * 10, 9011 + batch * 10)
+		_ready_shapes(ids)
+		highway.hear(_news(ids.map(func(id): return _at(id, 10.0 + id % 10))))
+		for frame in 12:
+			highway.step(FRAME, 0.0)
+		# A few faces each while they're here.
+		for id in ids:
+			if highway._shoppers.has(id):
+				var one: Person = highway._shoppers[id].person
+				for face in ["smile", "left", "beam"]:
+					FarFace.of(one._look, PersonLook.HEAD, face, false, one._face_key)
+		highway.hear(_news([]))
+		highway.step(FRAME, 0.0)
+		await tree.process_frame
+	for frame in 70:
+		highway.step(FRAME, 0.0)
+	var left: Array = Blocks.kept.keys().filter(func(name): return name.begins_with("far face ") and name.contains("[") and not FarFace.wearers.has(name.substr(name.find("["))))
+	t.eq(left.size(), 0, "faces nobody wears: %s" % [left.slice(0, 3)])
+	highway.free()
+	Session.state = was
+
+
 func test_one_new_person_a_frame(t):
 	start()
 	var was := Session.state
