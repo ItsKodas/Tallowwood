@@ -361,6 +361,23 @@ func _play(stage, scene, name: String, each := Callable()) -> void:
 		into += FRAME
 
 
+# The title's road is drawn from the mountains' first frame, not left empty with the ground showing through, and goes back to
+# being drawn as the title draws it. Closing after it leaves nothing of the game behind.
+func test_mountains_road_from_the_first_frame(t):
+	var stage = await _stage()
+	var scene := _scene_on(stage, "mountains")
+	var road: SubViewport = stage.main.title.road
+	t.eq(road.render_target_update_mode, SubViewport.UPDATE_ALWAYS, "drawn on the first frame")
+	scene.step(stage, 0.0, 1.0)
+	t.eq(road.render_target_update_mode, SubViewport.UPDATE_ALWAYS, "still, on the first frame's step")
+	scene.step(stage, FRAME, 1.0)
+	t.eq(road.render_target_update_mode, SubViewport.UPDATE_WHEN_VISIBLE, "then as the title draws it")
+	var walls: Node3D = stage.main._houses.seen_through
+	t.ok(walls.get_parent() == null, "no frame of play put the see-through walls on screen")
+	_close(stage)
+	t.ok(not is_instance_valid(walls), "and closing doesn't leave them behind")
+
+
 func test_arrive_scene(t):
 	var stage = await _stage()
 	var scene := _scene_on(stage, "arrive")
@@ -546,18 +563,24 @@ func _at_kitchen(spot: Vector2) -> bool:
 	return false
 
 
+# A rush: a line at each counter the whole time, both counters handing food over, every mate making food or serving, and
+# the road lined with parked cars. Nobody is flustered, so nobody's served fast enough to empty a line.
 func test_rush_scene(t):
 	var stage = await _stage()
 	var scene := _scene_on(stage, "rush")
 	t.ok(Session.state.hour >= 18.0 and Session.state.hour <= 19.0, "about half past six: %s" % Session.state.hour)
-	var seen := {"fewest": 99, "cooking": [], "grilling": false, "nearest": INF, "away": []}
+	var counters: Array = Session.state.builds.keys().filter(func(id): return Session.state.builds[id].what == "counter")
+	t.eq(counters.size(), 2, "two counters")
+	var seen := {"fewest": 99, "shortest": {}, "cooking": [], "nearest": INF, "away": []}
+	for id in counters:
+		seen.shortest[id] = 99
 	var bbq := Place.find("bbq")
+	var money: int = Session.state.money
 	var check := func(_into):
 		var traffic: Traffic = Session.world.traffic
 		seen.fewest = mini(seen.fewest, traffic.shoppers.size())
-		for one in traffic.shoppers:
-			if one.doing == "grilling":
-				seen.grilling = true
+		for id in counters:
+			seen.shortest[id] = mini(seen.shortest[id], _line_at(id).size())
 		for name in Stage.MATES:
 			var spot: Vector2 = Session.world.spot_of(name)
 			seen.nearest = minf(seen.nearest, spot.distance_to(Traffic.grill_spot(Session.state.builds[bbq])))
@@ -566,16 +589,28 @@ func test_rush_scene(t):
 			if not _at_kitchen(spot) and not name in seen.away:
 				seen.away.append(name)
 	var parked: Array = Session.world.traffic.vehicles.filter(func(one): return one.doing == Traffic.PARKED)
-	t.ok(parked.size() >= 3, "cars parked along the road: %s" % parked.size())
+	t.ok(parked.size() >= 6, "cars parked along the road: %s" % parked.size())
 	t.ok(parked.any(func(one): return one.kind in ["semi", "caravan", "ute"]), "and something bigger than a car: %s" % [parked.map(func(one): return one.kind)])
+	var lines_at_start := {}
+	for id in counters:
+		lines_at_start[id] = _line_at(id)
 	_play(stage, scene, "rush", check)
-	t.ok(seen.fewest >= 4, "at least four travellers the whole time: %s" % seen.fewest)
-	t.ok(seen.grilling, "a traveller cooks at the barbecue")
+	t.ok(seen.fewest >= 6, "at least six travellers the whole time: %s" % seen.fewest)
+	for id in counters:
+		t.ok(seen.shortest[id] >= 2, "at least two in line at counter %s the whole time: %s" % [Session.state.builds[id].cell, seen.shortest[id]])
 	t.eq(seen.away, [], "every mate makes food or serves")
 	t.eq(seen.cooking, [], "no mate cooks")
 	t.ok(seen.nearest > 1.5, "no mate stands at the barbecue: nearest %s" % seen.nearest)
-	t.ok(Session.state.money > 0, "they sold something")
+	for id in counters:
+		var handed: Array = lines_at_start[id].filter(func(who): return not who in _line_at(id))
+		t.eq(handed.size(), 1, "counter %s hands one over in the shot, no more" % Session.state.builds[id].cell)
+	t.ok(Session.state.money > money, "they sold something: %s to %s" % [money, Session.state.money])
 	_close(stage)
+
+
+# The ids of whoever's in line at a counter, or on the way to it.
+func _line_at(counter: int) -> Array:
+	return Session.world.traffic.shoppers.filter(func(one): return one.get("counter", -1) == counter and one.doing in ["queued", "to_queue"]).map(func(one): return one.id)
 
 
 # Whether every mate is under a roof.

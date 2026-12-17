@@ -15,7 +15,7 @@ const SHOTS: Array[Dictionary] = [
 	{"scene": "stall", "bars": 4.0, "text": "Open a roadside stall", "camera": {"turn": 7, "zoom": 0, "drift": Vector2(0.6, 0)}},
 	{"scene": "first_dusk", "bars": 4.0, "text": "", "camera": {"turn": 7, "zoom": 1, "drift": Vector2(0, 0)}},
 	{"scene": "days", "bars": 8.0, "text": "Lose track of the days", "camera": {"turn": 7, "zoom": 2, "drift": Vector2.ZERO}},
-	{"scene": "rush", "bars": 4.0, "text": "Feed the dusk rush", "camera": {"turn": 7, "zoom": 1, "drift": Vector2(0.5, 0)}},
+	{"scene": "rush", "bars": 4.0, "text": "Feed the dusk rush", "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0.5, 0)}},
 	{"scene": "storm", "bars": 4.0, "text": "Wait out the storm together", "camera": {"turn": 6, "zoom": 0, "drift": Vector2(0.4, 0)}},
 	{"scene": "end", "bars": 3.0, "text": "", "camera": {"turn": 6, "zoom": 0, "drift": Vector2(0.3, 0)}},
 ]

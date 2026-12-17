@@ -133,6 +133,11 @@ func close() -> void:
 	if main == null:
 		return
 	Session.leave()
+	# The houses' see-through walls are only put on screen by a frame of play (main.gd), so after a shot with none, the
+	# mountains, they'd be left behind when the game closes.
+	var walls: Node3D = main._houses.seen_through
+	if walls.get_parent() == null:
+		walls.free()
 	main.free()
 	main = null
 	music = null
