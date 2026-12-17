@@ -17,6 +17,12 @@ version, and the title screen says which one you've got.
   Steam inside one PC, with the whole welcome. Starting the game from a Steam Join was seen too.
 - Not seen yet: two PCs joining each other through Steam's relays, Steam's invite list opening in the game (it only shows
   in a copy Steam started), and the game with Steam closed.
+- New looks: a larger build, three heights, eyes, noses, mouths, glasses, two hairstyles, white hair, five new tops and a
+  wide-brim hat, for you and for everyone who stops. The character screen has a Face page for them.
+- Tradies wear fluoro hi-vis, and hi-vis tape catches the light at dusk, yours too.
+- Grey, white or thinning hair means someone older; older people often wear glasses.
+- Going back to an earlier version loses the new looks for good, and a tradie you've met there swaps their fluoro for
+  one of our colours.
 
 ## 0.4.2 (17 December 2026)
 

@@ -9,7 +9,7 @@ extends RefCounted
 #
 # Prints how long making every body shape takes, as behind the loading screen, then the slowest 1 in 100 frames, the slowest
 # frame, posing time a frame, the host's stepping time a frame and draw calls a person. Then a car pulling in, a friend joining,
-# and memory before and after 300 strangers come and go.
+# and memory, static and video, as two rounds of 300 strangers come and go, each staying a second and pulling a few faces.
 
 const SECONDS := 60.0
 const RUNS := [[20, 6], [40, 10]]
@@ -19,6 +19,8 @@ var _tree: SceneTree
 var _land: Homestead
 var _highway: Highway
 var _luck := RandomNumberGenerator.new()
+# The players' looks have their own luck, so the strangers walk the same ways as before there were looks to draw.
+var _dress := RandomNumberGenerator.new()
 
 
 func run(tree: SceneTree) -> void:
@@ -27,6 +29,7 @@ func run(tree: SceneTree) -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	_luck.seed = 3
+	_dress.seed = 3
 	var helper: RefCounted = load("res://tests/helper.gd").new()
 	helper.start()
 	helper.clear_land()
@@ -68,7 +71,7 @@ func _run(strangers: int, players: int) -> void:
 	var ours := []
 	for i in players:
 		var one := Person.new()
-		one.wear(Looks.clean({}))
+		one.wear(Looks.surprise(["male", "female"][i % 2], _dress))
 		root.add_child(one)
 		ours.append(one)
 	var frames := []
@@ -162,9 +165,11 @@ func _made() -> void:
 			Blocks.kept.erase(key)
 	highway = Highway.new()
 	root.add_child(highway)
+	var unmade := PersonLook.every_shape().filter(func(part): return not Blocks.kept.has(part.name)).size()
 	started = Time.get_ticks_usec()
 	highway.hear({"vehicles": PackedFloat32Array(), "people": people})
 	var joined := (Time.get_ticks_usec() - started) / 1000.0
+	print("shapes unmade as they join: %d of %d" % [unmade, PersonLook.every_shape().size()])
 	var slowest := 0.0
 	var frames := 0
 	while not highway._waiting.is_empty():
@@ -177,27 +182,39 @@ func _made() -> void:
 	highway.queue_free()
 
 
-# Memory, and the time a frame takes, before and after 300 different strangers come and go, five at a time.
+# Memory, static and video, and the time a frame takes, as two rounds of 300 different strangers come and go, five at a
+# time, each staying a second and pulling a few faces. The second round is like a second hour: it should hardly grow.
 func _memory() -> void:
 	var highway := Highway.new()
 	root.add_child(highway)
 	highway.hear({"vehicles": PackedFloat32Array(), "people": PackedFloat32Array()})
 	await _tree.process_frame
-	var memory := OS.get_static_memory_usage()
+	var memory := [_memory_now()]
 	var frame := Performance.get_monitor(Performance.TIME_PROCESS)
-	for batch in 60:
-		var people := PackedFloat32Array()
-		for i in 5:
-			people.append_array(PackedFloat32Array([20000 + batch * 5 + i, 10.5 + i, 4.5, 0.0, -1, -1.0]))
-		highway.hear({"vehicles": PackedFloat32Array(), "people": people})
-		for f in 6:
+	for lap in 2:
+		for batch in 60:
+			var people := PackedFloat32Array()
+			for i in 5:
+				people.append_array(PackedFloat32Array([20000 + lap * 1000 + batch * 5 + i, 10.5 + i, 4.5, 0.0, -1, -1.0]))
+			highway.hear({"vehicles": PackedFloat32Array(), "people": people})
+			for f in 60:
+				highway.step(1.0 / 60.0, 0.0)
+				if f == 30:
+					for one in highway._shoppers.values():
+						for face in ["smile", "left", "beam"]:
+							FarFace.of(one.person._look, PersonLook.HEAD, face, false, one.person._face_key)
+				await _tree.process_frame
+		highway.hear({"vehicles": PackedFloat32Array(), "people": PackedFloat32Array()})
+		for f in 70:
 			highway.step(1.0 / 60.0, 0.0)
 			await _tree.process_frame
-	highway.hear({"vehicles": PackedFloat32Array(), "people": PackedFloat32Array()})
-	for f in 3:
-		await _tree.process_frame
-	print("memory %.1f MB before 300 strangers came and went, %.1f MB after; a frame %.2f ms before, %.2f ms after" % [memory / 1048576.0, OS.get_static_memory_usage() / 1048576.0, frame * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0])
+		memory.append(_memory_now())
+	print("memory, static and video: %.1f MB before, %.1f MB after 300 strangers, %.1f MB after 600: %.1f MB more in the second round; a frame %.2f ms before, %.2f ms after" % [memory[0], memory[1], memory[2], memory[2] - memory[1], frame * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0])
 	highway.queue_free()
+
+
+static func _memory_now() -> float:
+	return (OS.get_static_memory_usage() + Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)) / 1048576.0
 
 
 # The slowest frame once everyone's been made and everything's warmed up.

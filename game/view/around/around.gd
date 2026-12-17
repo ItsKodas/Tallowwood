@@ -263,8 +263,9 @@ func _process(delta: float) -> void:
 # Hosting and joining.
 
 func _host(save: Dictionary) -> void:
-	# Every save keeps its own me. What I typed and picked last is only for places I haven't been.
-	var look := Session.look_in(save) if not save.is_empty() else {}
+	# Every save keeps its own me. What I typed and picked last is only for places I haven't been, and for any choice a
+	# save from before there was that choice never had.
+	var look := (screen as Opening).look_in(save) if not save.is_empty() else {}
 	if look.is_empty():
 		if not _knows_who_i_am():
 			return

@@ -305,6 +305,19 @@ func lump(middle: Vector3, size: Vector3, color: Color, sides := 7) -> Blocks:
 	return self
 
 
+# How many corners so far, so a piece added after can be told apart.
+func size() -> int:
+	return _points.size()
+
+
+# Makes the corners from from up to to (or the end) by times as far from middle, side to side and front to back.
+func widen(from: int, middle: Vector3, by: float, to := -1) -> void:
+	var stretch := Vector3(by, 1.0, by)
+	for i in range(from, _points.size() if to < 0 else to):
+		_points[i] = middle + (_points[i] - middle) * stretch
+		_normals[i] = (_normals[i] / stretch).normalized()
+
+
 # by makes it that much bigger each way. A person's shared shapes carry how much of each of their colours every corner takes,
 # in uv and uv2; see PersonLook.
 func mesh(material: Material = matte(), by := Vector3.ONE, uv := PackedVector2Array(), uv2 := PackedVector2Array()) -> ArrayMesh:

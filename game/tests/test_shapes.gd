@@ -60,6 +60,63 @@ func test_shared_shapes_draw_the_same_colours(t):
 	t.ok(true, "all the same")
 
 
+# Every shape anyone could need, each once: 110 chests, 432 heads, 44 halves of arms, 40 of legs and 4 boots.
+func test_every_shape_once(t):
+	var every := PersonLook.every_shape()
+	t.eq(every.size(), 630, "")
+	var names := {}
+	for part: Dictionary in every:
+		names[part.name] = true
+	t.eq(names.size(), every.size(), "no name twice")
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 5
+	for i in 300:
+		for part: Dictionary in PersonLook.parts(Looks.surprise(["male", "female"][i % 2], luck)):
+			if not names.has(part.name):
+				t.ok(false, "%s is missing" % part.name)
+				return
+	t.ok(true, "every look's parts are there")
+
+
+# Warming goes through the list in order, so the few shapes every body needs come first, and the first heads after.
+func test_shapes_everyone_needs_are_warmed_first(t):
+	var every := PersonLook.every_shape()
+	var kind_of := func(part: Dictionary) -> String: return part.name.trim_prefix(PersonLook.SHAPES).get_slice(" ", 0)
+	var last_limb := -1
+	var first_body := every.size()
+	for i in every.size():
+		if kind_of.call(every[i]) in ["arm", "leg", "boot"]:
+			last_limb = i
+		else:
+			first_body = mini(first_body, i)
+	t.ok(last_limb < first_body, "every arm, leg and boot before any chest or head: last limb %d, first chest or head %d" % [last_limb, first_body])
+	# The plain Male and Female bodies' parts are the first of each kind.
+	var names := every.map(func(part): return part.name)
+	var first_of := {}
+	for i in every.size():
+		first_of.get_or_add(kind_of.call(every[i]), i)
+	t.eq(first_of.keys().size(), PersonLook.SHAPED_BY.size(), "every kind is warmed")
+	var plain := PersonLook.parts(Looks.filled({})) + PersonLook.parts(Looks.filled({"gender": "female"}))
+	var how_many := {}
+	for part in plain:
+		how_many[kind_of.call(part)] = how_many.get(kind_of.call(part), 0) + 1
+	for part in plain:
+		var at: int = names.find(part.name)
+		t.ok(at >= 0 and at < first_of[kind_of.call(part)] + how_many[kind_of.call(part)], "%s is warmed at %d" % [part.name, at])
+
+
+func test_listing_every_shape_is_quick(t):
+	var kept := PersonLook._every
+	PersonLook._every = []
+	var began := Time.get_ticks_usec()
+	var every := PersonLook.every_shape()
+	var took := (Time.get_ticks_usec() - began) / 1000.0
+	t.ok(took < 50.0, "%.1f ms" % took)
+	# Warming counts through the list, so it goes back as it was, in the same order.
+	t.eq(every.map(func(part): return part.name), kept.map(func(part): return part.name) if not kept.is_empty() else every.map(func(part): return part.name), "")
+	PersonLook._every = kept if not kept.is_empty() else every
+
+
 func test_shapes_ignore_colours(t):
 	var one := {"gender": "female", "skin": "sand", "hair": "long", "hair_color": "red", "beard": "none", "hat": "straw", "top": "flannel", "color": "green", "pants": "overalls", "pants_color": "navy"}
 	var other := one.merged({"skin": "deep", "hair_color": "grey", "color": "sage", "pants_color": "khaki"}, true)
