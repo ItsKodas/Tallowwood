@@ -163,6 +163,11 @@ func test_a_car_park_car_is_drawn_where_the_host_has_it(t):
 	var most_turn := 0.0
 	var lost := 0
 	var last := {}
+	# How late it's drawn on the road at the least and most, when the host has it back on the road, and how long after that
+	# it's drawn where the host has it.
+	var lates := Vector2(INF, -INF)
+	var rejoined := -1.0
+	var caught_up := -1.0
 	for frame in 60 * 150:
 		land.traffic.step(FRAME)
 		time += FRAME
@@ -175,6 +180,8 @@ func test_a_car_park_car_is_drawn_where_the_host_has_it(t):
 		if not land.traffic.vehicles.any(func(one: Dictionary) -> bool: return one.id == car.id):
 			break
 		past.append({"time": time, "at": Vector2(car.x, car.y), "doing": car.doing})
+		if rejoined < 0.0 and car.doing == Traffic.DRIVING and seen.has(Traffic.BACKING_OUT):
+			rejoined = time
 		seen[car.doing] = true
 		if not highway._vehicles.has(car.id):
 			if not last.is_empty():
@@ -194,7 +201,11 @@ func test_a_car_park_car_is_drawn_where_the_host_has_it(t):
 		else:
 			# A car on its way to a space, or back from one, is drawn as late as the car park is, or catching up.
 			var late: float = highway._vehicles[car.id].get("late", 0.0)
+			lates.x = minf(lates.x, late)
+			lates.y = maxf(lates.y, late)
 			worst_now = maxf(worst_now, now.at.distance_to(host_at(past, time - late).at))
+			if rejoined >= 0.0 and caught_up < 0.0 and late == 0.0:
+				caught_up = time - rejoined
 		if not last.is_empty():
 			most_step = maxf(most_step, now.at.distance_to(last.at))
 			most_turn = maxf(most_turn, absf(angle_difference(last.facing, now.facing)))
@@ -207,6 +218,9 @@ func test_a_car_park_car_is_drawn_where_the_host_has_it(t):
 	t.ok(worst_behind <= 0.6, "in the car park, %.2f tiles at most from where the host had it %.2f s before" % [worst_behind, SmoothWalk.BEHIND_SECONDS])
 	t.ok(worst_between <= 0.6, "going between them, %.2f tiles at most from where the host was since then" % worst_between)
 	t.ok(worst_now <= 0.6, "on the road, %.2f tiles at most from where the host has it, or had it as late as it's drawn" % worst_now)
+	t.ok(lates.x >= 0.0 and lates.y <= 2.0 * Highway.LATE, "drawn %.3f to %.3f s late on the road" % [lates.x, lates.y])
+	var catches_up_in := 2.0 * Highway.LATE / Highway.LATE_CHANGES
+	t.ok(caught_up >= 0.0 and caught_up <= catches_up_in, "drawn where the host has it %.2f s after it's back on the road, within %.2f" % [caught_up, catches_up_in])
 	t.ok(most_step <= 0.35, "never moves more than %.2f tiles in a frame" % most_step)
 	t.ok(most_turn <= 0.2, "nor turns more than %.3f rad" % most_turn)
 
@@ -217,20 +231,88 @@ func test_a_car_park_car_never_stalls_or_spurts(t):
 	car_park_open()
 	var car := land.traffic.add(true, "car", ["wood"])
 	var highway := Highway.new()
-	var shown := {}
+	check_speeds(t, watch_speeds(car, highway), [Traffic.DRIVING, Traffic.TURNING_IN, Traffic.BACKING_OUT])
+	highway.free()
+
+
+# Booked only a few tiles before its turn, as when a car park opens just as a car reaches it, it falls behind
+# faster: it's drawn slower on the road, but never at less than half speed, and it doesn't stop as it turns in.
+func test_a_car_booked_close_to_its_turn_never_stalls(t):
+	car_park_open()
+	var car := land.traffic.add(true, "car", ["wood"])
+	var highway := Highway.new()
+	var books_late := func(news: Dictionary) -> void:
+		var vehicles: PackedFloat32Array = news.vehicles
+		for from in range(0, vehicles.size(), Traffic.VEHICLE_FIELDS):
+			if int(vehicles[from]) == car.id and int(vehicles[from + 6]) == Traffic.DRIVING and vehicles[from + 2] - vehicles[from + 7] > 2.5:
+				vehicles[from + 8] = 0.0
+		news.vehicles = vehicles
+	var watched := watch_speeds(car, highway, books_late)
+	check_speeds(t, watched, [Traffic.DRIVING, Traffic.TURNING_IN, Traffic.BACKING_OUT], 1.0 - Highway.LATE_CHANGES_AT_MOST)
+	t.ok(watched.late_at_turn >= Highway.LATE - 0.01, "as late as the car park when it turned in: %.3f s" % watched.late_at_turn)
+	highway.free()
+
+
+# Someone who first hears of a car just before it turns in, such as someone who's just joined, sees it turn in smoothly.
+func test_a_car_first_seen_just_before_its_turn_never_stalls(t):
+	car_park_open()
+	var car := land.traffic.add(true, "car", ["wood"])
+	var highway := Highway.new()
+	var close := {}
+	var unheard := func(news: Dictionary) -> void:
+		if car.has("lot") and car.x - car.spot <= 1.5:
+			close.yes = true
+		if not close.has("yes"):
+			news.vehicles = PackedFloat32Array()
+	var watched := watch_speeds(car, highway, unheard)
+	check_speeds(t, watched, [Traffic.TURNING_IN, Traffic.BACKING_OUT])
+	t.ok(watched.first_heard >= 0.0 and watched.first_heard < 1.0, "first heard %.2f s before it turned in" % watched.first_heard)
+	highway.free()
+
+
+# Seen first parked, as by someone who's just joined, a car backs out and rejoins the road without a spurt.
+func test_a_car_first_seen_parked_never_spurts_as_it_rejoins(t):
+	var lot := car_park_open()
+	var car: Dictionary = lot.parked_in_space()
+	var highway := Highway.new()
+	highway.show_parked(land.state.in_spaces, land.state.builds)
+	for frame in 30:
+		highway.step(FRAME, 0.0)
+	lot.back_now(car)
+	check_speeds(t, watch_speeds(car, highway), [Traffic.DRIVING, Traffic.BACKING_OUT])
+	highway.free()
+
+
+# Runs the host and draws the car from its news until it's gone, comparing how fast it's drawn with the host's speed as
+# it was when what's drawn happened. changes(news) alters the news first, as it might have been for some other host.
+func watch_speeds(car: Dictionary, highway: Highway, changes := func(_news: Dictionary) -> void: pass) -> Dictionary:
+	var out := {"slowest": INF, "fastest": 0.0, "where": {}, "checked": {}, "late_at_turn": -1.0, "first_heard": -1.0}
+	# Never what the land has, so the land's shown at the first frame.
+	var shown := {"never": true}
 	var speeds := []
-	var slowest := INF
-	var fastest := 0.0
-	var where := {}
-	var checked := {}
 	var last := Vector2.INF
+	var time := 0.0
+	var turned := -1.0
+	var heard := -1.0
+	# The host's speed as it was when what's drawn now happened, give or take a few frames.
+	var back := roundi((SmoothWalk.BEHIND_SECONDS + SmoothWalk.SETTLE_SECONDS) / FRAME)
 	for frame in 60 * 150:
 		land.traffic.step(FRAME)
+		time += FRAME
+		if turned < 0.0 and car.doing == Traffic.TURNING_IN:
+			turned = time
 		if land.state.in_spaces != shown:
 			shown = land.state.in_spaces.duplicate(true)
 			highway.show_parked(land.state.in_spaces, land.state.builds)
 		if frame % roundi(NEWS_EVERY / FRAME) == 0:
-			highway.hear(land.traffic.packed())
+			var news := land.traffic.packed()
+			changes.call(news)
+			highway.hear(news)
+		if heard < 0.0 and highway._vehicles.has(car.id):
+			heard = time
+		var record: Dictionary = highway._vehicles.get(car.id, {})
+		if out.late_at_turn < 0.0 and record.has("walk"):
+			out.late_at_turn = record.get("late", 0.0)
 		highway.step(FRAME, 0.0)
 		if not land.traffic.vehicles.any(func(one: Dictionary) -> bool: return one.id == car.id):
 			break
@@ -241,8 +323,6 @@ func test_a_car_park_car_never_stalls_or_spurts(t):
 		var at: Vector2 = drawn(highway, car.id).at
 		var drawn_speed := at.distance_to(last) / FRAME if last != Vector2.INF else -1.0
 		last = at
-		# The host's speed as it was when what's drawn now happened, give or take a few frames.
-		var back := roundi((SmoothWalk.BEHIND_SECONDS + SmoothWalk.SETTLE_SECONDS) / FRAME)
 		if drawn_speed < 0.0 or speeds.size() <= back + 6:
 			continue
 		var was: Array = speeds.slice(-back - 6, -back + 6)
@@ -251,18 +331,23 @@ func test_a_car_park_car_never_stalls_or_spurts(t):
 		# Only while it's going somewhere: not as it stops in its space or changes from backwards to forwards.
 		if low < 2.0:
 			continue
-		checked[car.doing] = true
-		if drawn_speed / low < slowest:
-			slowest = drawn_speed / low
-			where.slowest = "%.2f tiles/s against %.2f, doing %d at %s" % [drawn_speed, low, car.doing, Vector2(car.x, car.y)]
-		if drawn_speed / high > fastest:
-			fastest = drawn_speed / high
-			where.fastest = "%.2f tiles/s against %.2f, doing %d at %s" % [drawn_speed, high, car.doing, Vector2(car.x, car.y)]
-	highway.free()
-	print("  drawn at %.2f to %.2f of the host's speed" % [slowest, fastest])
-	t.ok(checked.has(Traffic.DRIVING) and checked.has(Traffic.TURNING_IN) and checked.has(Traffic.BACKING_OUT), "watched it on the road, turning in and leaving: %s" % [checked.keys()])
-	t.ok(slowest >= 0.6, "never much slower than the host had it: %.2f of it at the slowest, %s" % [slowest, where.get("slowest", "")])
-	t.ok(fastest <= 1.4, "never much faster: %.2f of it at the fastest, %s" % [fastest, where.get("fastest", "")])
+		out.checked[car.doing] = true
+		if drawn_speed / low < out.slowest:
+			out.slowest = drawn_speed / low
+			out.where.slowest = "%.2f tiles/s against %.2f, doing %d at %s" % [drawn_speed, low, car.doing, Vector2(car.x, car.y)]
+		if drawn_speed / high > out.fastest:
+			out.fastest = drawn_speed / high
+			out.where.fastest = "%.2f tiles/s against %.2f, doing %d at %s" % [drawn_speed, high, car.doing, Vector2(car.x, car.y)]
+	if turned >= 0.0 and heard >= 0.0:
+		out.first_heard = turned - heard
+	return out
+
+
+func check_speeds(t, watched: Dictionary, doings: Array, slowest_ok := 0.6) -> void:
+	print("  drawn at %.2f to %.2f of the host's speed" % [watched.slowest, watched.fastest])
+	t.ok(doings.all(func(doing: int) -> bool: return watched.checked.has(doing)), "watched it %s: %s" % [doings, watched.checked.keys()])
+	t.ok(watched.slowest >= slowest_ok, "never much slower than the host had it: %.2f of it at the slowest, %s" % [watched.slowest, watched.where.get("slowest", "")])
+	t.ok(watched.fastest <= 1.4, "never much faster: %.2f of it at the fastest, %s" % [watched.fastest, watched.where.get("fastest", "")])
 
 
 # At night a car parked in a space, with nobody in it, has its lights off. They come on as it backs out.
@@ -282,6 +367,20 @@ func test_a_parked_car_has_its_lights_off(t):
 	t.ok(look._light.visible and look._beam.visible, "backing out, they're on")
 	highway.step(FRAME, 0.0)
 	t.ok(not look._light.visible, "and off by day")
+	highway.free()
+
+
+# Let go by the land with no news of it yet, as every parked car is at the end of the night, a car keeps its lights off.
+func test_a_released_car_keeps_its_lights_off(t):
+	var lot := car_park_open()
+	var car: Dictionary = lot.parked_in_space()
+	var highway := Highway.new()
+	highway.show_parked(land.state.in_spaces, land.state.builds)
+	highway.show_parked({}, land.state.builds)
+	t.eq(highway._vehicles[car.id].doing, Traffic.BACKING_OUT, "let go")
+	highway.step(FRAME, 1.0)
+	var look: VehicleLook = highway._vehicles[car.id].look
+	t.ok(not look._light.visible and not look._beam.visible, "its lights are off")
 	highway.free()
 
 

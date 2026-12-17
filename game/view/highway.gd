@@ -13,11 +13,13 @@ const JUMP := 6.0
 const IN_HAND := Vector3(0.0, 0.62, 0.36)
 # Seconds a car on its way in or out of a car park is kept with no news of it, in case news was lost on the way.
 const LOST_AFTER := 3.0
-# A car park is drawn a moment late, as people are, and the road isn't. So a car booked into a space falls this far behind on
-# the road before it turns in, and one back on the road catches up again, at LATE_CHANGES seconds a second: about a
-# quarter slower or faster for most of a second, never a stop or a spurt at the turn.
+# A car park is drawn a moment late, as people are, and the road isn't. So a car booked into a space falls this far
+# behind on the road before it turns in, and one back on the road catches up again, at LATE_CHANGES seconds a second:
+# about a quarter slower or faster for most of a second, never a stop or a spurt at the turn. One booked close to its
+# turn falls behind faster, up to LATE_CHANGES_AT_MOST, so it's never drawn at less than half speed.
 const LATE := SmoothWalk.BEHIND_SECONDS + SmoothWalk.SETTLE_SECONDS
 const LATE_CHANGES := 0.25
+const LATE_CHANGES_AT_MOST := 0.5
 
 # Higher than any vehicle the host sends. It's a red ute with a swag in the back.
 const GUEST := 1000002
@@ -62,6 +64,10 @@ func hear(traffic: Dictionary) -> void:
 		if not _vehicles.has(id):
 			var kind: String = Traffic.LENGTHS.keys()[int(fields[1])]
 			_vehicles[id] = {"look": _make(id, kind, fields[5]), "kind": kind, "x": fields[2], "back": null, "tail": null}
+			# First seen already on its way to a space, such as by someone who's just joined: drawn as late as the car park
+			# from the first, so it's never in a hurry to fall behind.
+			if doing == Traffic.DRIVING and int(fields[8]) != 0:
+				_vehicles[id].merge({"x": fields[2] - fields[5] * fields[4] * LATE, "late": LATE}, true)
 			_place(_vehicles[id], at, fields[9])
 		var one: Dictionary = _vehicles[id]
 		one.merge({"to_x": fields[2], "speed": fields[4], "way": fields[5], "doing": doing, "spot": fields[7], "bay": int(fields[8])}, true)
@@ -174,13 +180,13 @@ func step(seconds: float, lamps: float) -> void:
 	for one in _vehicles.values():
 		if Traffic.is_in_car_park(one):
 			_follow(one, seconds)
-			# Nobody's in a car parked in a space, so its lights are off.
-			one.look.shine(0.0 if one.doing == Traffic.IN_SPACE else lamps)
+			# Its lights are off while it's parked, and once the land's let it go, until there's news of it moving.
+			one.look.shine(lamps if one.has("walk") else 0.0)
 			one.look.visible = sees.call(Vector2(one.look.position.x, one.look.position.z), VehicleLook.LONG[one.kind] * SCALE / 2.0)
 			continue
 		one.to_x += one.way * one.speed * seconds
 		var is_booked: bool = one.doing == Traffic.DRIVING and one.get("bay", 0) != 0
-		one.late = move_toward(one.get("late", 0.0), LATE if is_booked else 0.0, LATE_CHANGES * seconds)
+		one.late = move_toward(one.get("late", 0.0), LATE if is_booked else 0.0, _late_changes(one, is_booked) * seconds)
 		var to_x: float = one.to_x - one.way * one.speed * one.late
 		var share := 1.0 - exp(-seconds / SETTLE_SECONDS)
 		if absf(one.x - to_x) < JUMP:
@@ -200,6 +206,16 @@ func step(seconds: float, lamps: float) -> void:
 		var drawn: Dictionary = one.walk.step(_time, seconds)
 		one.person.stand_at(drawn.position, drawn.facing, seconds)
 		one.person.visible = sees.call(drawn.position)
+
+
+# How fast a car on the road falls behind or catches up, in seconds a second. Booked, it's as late as the car park by
+# the time the host has it at its turn.
+static func _late_changes(one: Dictionary, is_booked: bool) -> float:
+	var short: float = LATE - one.get("late", 0.0)
+	if not is_booked or short <= 0.0:
+		return LATE_CHANGES
+	var to_turn: float = (one.spot - one.to_x) * one.way
+	return clampf(short * absf(one.speed) / maxf(to_turn, 0.01), LATE_CHANGES, LATE_CHANGES_AT_MOST)
 
 
 # In a car park, along where it was heard. Parked, or out of its space with no news yet, it stays where it is.
