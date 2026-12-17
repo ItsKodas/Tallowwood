@@ -59,6 +59,7 @@ var _tiredness := Tiredness.new()
 var panel: ChunkyPanel = null
 # The plan of the whole place from above. Hidden until M.
 var map := MapView.new()
+var build_mode: BuildMode
 # Off in tests, so nothing starts by itself.
 var reads_command_line := true
 # Off in tests, so they never open anything on a real router.
@@ -133,6 +134,8 @@ func _ready() -> void:
 	_hiding = Hiding.new([_wild.before, _builds.before, _houses.before, _highway.before])
 	_builds.lowered = _houses.ledge_drop
 	_overlay = Overlay.new(self)
+	build_mode = BuildMode.new(self)
+	add_child(build_mode)
 	map.places = folks.all_places
 	map.shots = _shots
 	map.hands = hands
@@ -238,6 +241,7 @@ func _process(delta: float) -> void:
 		folks.point_at(hands.person_at_pointer(folks.everyone() + _highway.everyone()) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
 		folks.is_thinking = panel is CraftPanel
 		_walk_to_bed(delta)
+		build_mode.step(delta)
 		folks.step(delta)
 		_wild.step(delta)
 		_fields.step(state.day, Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state)), state)
@@ -285,6 +289,7 @@ func _process(delta: float) -> void:
 	_hear_hands()
 	_guide.visible = panel == null and talk == null and arrival == null and _out < 0.5 and not map.visible
 	hud.visible = talk == null and arrival == null and _out < 0.5
+	hud.is_building = build_mode.is_on
 	if _wheel != null:
 		_wheel.point(_pointer)
 	_darken(delta)
@@ -1274,6 +1279,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Placing from the map stops first, and the map closes with the next one.
 		if _to_bed != null:
 			_to_bed = null
+		elif build_mode.is_on and not around.has_menu():
+			build_mode.back()
 		elif map.visible and hands.mode != "":
 			hands.stop()
 		elif map.visible:
@@ -1293,6 +1300,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		_hear_mouse(event)
+	elif event is InputEventKey and event.pressed and not event.echo and build_mode.is_on:
+		if folks.keys.are_free_but(build_mode):
+			build_mode.hear_key(event)
 	elif event is InputEventKey and event.pressed and not event.echo and map.visible:
 		if folks.keys.are_free_but(map):
 			_hear_map_key(event)
@@ -1334,6 +1344,9 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_MIDDLE:
 			if event.pressed and panel == null and _has_mouse() and not folks.is_asleep():
 				open_wheel()
+		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN when build_mode.is_on:
+			if event.pressed:
+				screen.zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 		MOUSE_BUTTON_WHEEL_UP:
 			if event.pressed and not panel is BuildMenu:
 				hands.pick_slot(hands.slot - 1)
@@ -1393,7 +1406,7 @@ func _hear_key(event: InputEventKey) -> void:
 			if seat != 0 and panel == null:
 				Session.ask("private", {"id": seat, "is_private": not Session.state.builds[seat].get("is_private", false)})
 		KEY_B:
-			toggle_menu()
+			build_mode.toggle()
 		KEY_M:
 			toggle_map()
 		KEY_P:
@@ -1422,7 +1435,8 @@ func _hear_map_key(event: InputEventKey) -> void:
 		KEY_M:
 			toggle_map()
 		KEY_B:
-			toggle_menu()
+			map.close()
+			build_mode.open()
 		KEY_R:
 			hands.start_spinning()
 		KEY_SHIFT:
@@ -1625,7 +1639,9 @@ func _look_at_middle() -> void:
 # Where the camera looks, on the ground.
 func _middle() -> Vector2:
 	var arrival := around.arrival
-	return folks.spot if arrival == null else arrival.eye
+	if arrival != null:
+		return arrival.eye
+	return build_mode.eye if build_mode.is_on else folks.spot
 
 
 # From the Night row. The Esc menu stops the game in solo, so the land is lit again here, or nothing would change until the

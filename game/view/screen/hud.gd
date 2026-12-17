@@ -17,6 +17,12 @@ const GAP := 8.0
 var bar := SlotRow.new(Things.BAR)
 var hammer := SlotRow.new(1)
 # A line of parts for Brush above the hotbar, or [].
+# In build mode the tray takes the bottom of the screen, so the hotbar, the hint line, Sleep and the phone go.
+var is_building := false:
+	set(value):
+		is_building = value
+		_bottom.visible = not value
+		_pages.visible = not value
 var line := []:
 	set(value):
 		if line != value:

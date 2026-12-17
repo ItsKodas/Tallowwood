@@ -5,6 +5,8 @@ version, and the title screen says which one you've got.
 
 ## 0.4.2 (not out yet)
 
+- B opens build mode. WASD moves the camera round your land while your character stays put, Space brings it back to
+  them, and the wheel zooms. B or Esc leaves it. Going to sleep or getting knocked over closes it.
 - The game remembers its window. It starts full screen if you left it full screen (F11), and otherwise at the size you left
   it, or maximised.
 - Rainwater tanks fill from the roofs beside them. Any roof within 2 tiles of a tank runs into it, and a bigger roof
