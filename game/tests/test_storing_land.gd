@@ -230,3 +230,40 @@ func test_put_away_falls_back_to_any_storage(t):
 	t.eq(land.request(SAM, "take_piece", {"at": wall}), "", "taken down")
 	t.ok(Bag.count(land.state.builds[crate].slots, "planks") > 0, "the planks went to the crate anyway")
 	t.eq(Storing.strays(land.state.builds[crate]), ["planks"], "and show as strays")
+
+
+# Put away overnight for someone who's gone: storage set up for it first, wherever it is in line, and none of it lost.
+
+func two_crates() -> Array:
+	var near := put("crate", Vector2i(23, 8))
+	var far := put("crate", Vector2i(30, 8))
+	land.request(SAM, "paste_takes", {"ids": [far], "takes": {"tags": ["Wood"], "items": []}})
+	return [near, far]
+
+
+func test_what_the_absent_were_making_goes_to_the_set_crate(t):
+	begin()
+	var crates := two_crates()
+	give(SAM, {"wood": 5})
+	t.eq(land.request(SAM, "make", {"id": 0, "item": "sticks", "many": 5}), "", "making by hand")
+	fill_bar(SAM)
+	fill_pack(SAM)
+	land.go_away(SAM)
+	var inside := land.making.inside(SAM)
+	t.eq(inside, {"wood": 5}, "no room to take it home")
+	var before: int = all_of("wood") + inside.wood
+	t.ok(land.making.store_for(SAM), "")
+	t.eq([Bag.count(land.state.builds[crates[0]].slots, "wood"), Bag.count(land.state.builds[crates[1]].slots, "wood")], [0, 5], "all of it in the Wood crate, not the bare one first in line")
+	t.eq(all_of("wood") + land.making.inside(SAM).get("wood", 0), before, "none lost or made twice")
+
+
+func test_what_the_absent_carried_goes_to_the_set_crate(t):
+	begin()
+	var crates := two_crates()
+	give(JO, {"wood": 30})
+	land.go_away(JO)
+	var before := all_of("wood")
+	t.eq(before, 30, "")
+	land._look_after_the_absent()
+	t.eq([Bag.count(land.state.builds[crates[0]].slots, "wood"), Bag.count(land.state.builds[crates[1]].slots, "wood")], [0, 30], "all of it in the Wood crate, not the bare one first in line")
+	t.eq([bar_count(JO, "wood"), all_of("wood")], [0, before], "none lost or made twice")
