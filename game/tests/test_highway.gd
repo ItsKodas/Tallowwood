@@ -320,3 +320,31 @@ func test_the_day_end_takes_parked_cars_away(t):
 		highway.step(FRAME, 0.0)
 	t.eq(highway._vehicles.size(), 0, "gone by morning")
 	highway.free()
+
+
+func test_in_the_way_marks_car_park_cars(t):
+	start()
+	var highway := Highway.new()
+	Engine.get_main_loop().root.add_child(highway)
+	await Engine.get_main_loop().process_frame
+	var news := PackedFloat32Array()
+	# [id, kind, x, y, speed, way, doing, spot, bay, facing]
+	news.append_array([1, 0, 30.0, 8.0, 1.0, -1, Traffic.TURNING_IN, 30.0, 5, 1.0])
+	news.append_array([2, 0, 32.0, 8.0, -1.2, -1, Traffic.BACKING_OUT, 32.0, 6, 1.0])
+	news.append_array([3, 0, 34.0, 8.0, 0.0, -1, Traffic.BACKING_OUT, 34.0, 7, 1.0])
+	news.append_array([4, 0, 36.0, 8.0, 0.0, -1, Traffic.BACKING_OUT, 36.0, 8, 1.0])
+	news.append_array([5, 0, 20.0, Plot.LAYBY, 2.0, -1, Traffic.PULLING_IN, 20.0, 0, 0.0])
+	highway.hear({"vehicles": news, "people": PackedFloat32Array()})
+	# 3 is released and not driving yet; 4 is parked in its space.
+	highway._vehicles[3].erase("walk")
+	highway._vehicles[3].speed = 0.0
+	highway._vehicles[4].merge({"doing": Traffic.IN_SPACE, "speed": 0.0}, true)
+	var by_id := {}
+	for one in highway.in_the_way():
+		by_id[one.id] = one
+	highway.free()
+	t.ok(by_id[1].get("off_road", false) and not by_id[1].get("backwards", false), "turning in: off the road, forwards")
+	t.ok(by_id[2].get("off_road", false) and by_id[2].get("backwards", false), "reversing: off the road, backwards")
+	t.ok(by_id[3].get("off_road", false) and not by_id[3].get("backwards", false), "released, not moving: off the road, not backwards")
+	t.ok(by_id[4].get("off_road", false) and not by_id[4].get("backwards", false), "parked: off the road, not backwards")
+	t.ok(not by_id[5].has("off_road") and not by_id[5].has("backwards"), "a road car has neither")
