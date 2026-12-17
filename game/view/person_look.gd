@@ -10,10 +10,13 @@ const TRUNK := Vector3(1.1, 1.0, 1.1) * SIZE
 const LIMBS := Vector3(1.2, 1.0, 1.2) * SIZE
 const HEAD := Vector3.ONE * 1.35 * SIZE
 const HIP := Figure.HIP * SIZE
+# The scythe's shaft, end to end, and how steeply it slopes down to the grass while mowing.
+const SCYTHE_LONG := 1.18
+const SCYTHE_SLOPE := 0.55
 # Tools are made as big as they are on the ground and at the bench. In someone's hands they're smaller, to suit them.
 # Steel tongs with darker tips.
 const TONGS_TIPS := Color("5d666b")
-const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 0.82, "hoe": 0.72, "tongs": 0.82, "watering_can": 0.8}
+const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 1.0, "hoe": 0.72, "tongs": 0.82, "watering_can": 0.8}
 # From the hip to the knee to the ankle, where the boot turns.
 const THIGH := (Figure.HIP - Figure.KNEE) * SIZE
 const SHIN := (Figure.KNEE - Figure.ANKLE) * SIZE
@@ -162,7 +165,10 @@ static func _make_tool(what: String) -> Mesh:
 		var turn := Basis(Vector3.RIGHT, -PI / 2.0)
 		GoodsLook.watering_can(blocks, -(turn * GoodsLook.CAN_GRIP), 1.0, turn)
 		return blocks.mesh(Blocks.person())
-	var long: float = {"hammer": 0.42, "saw": 0.16, "scythe": 1.0, "hoe": 0.92, "tongs": 0.58}.get(what, 0.8)
+	if what == Things.SCYTHE:
+		_scythe(blocks)
+		return blocks.mesh(Blocks.person())
+	var long: float = {"hammer": 0.42, "saw": 0.16, "hoe": 0.92, "tongs": 0.58}.get(what, 0.8)
 	if what == "tongs":
 		# Two steel arms from a grip, splitting into two dark prongs at the end.
 		blocks.box(Vector3(0.0, 0.07, 0.0), Vector3(0.08, 0.14, 0.08), Paint.SLATS)
@@ -192,9 +198,27 @@ static func _make_tool(what: String) -> Mesh:
 			blocks.box(Vector3(0.0, long - 0.02, 0.03), Vector3(0.1, 0.1, 0.12), Paint.STEEL.darkened(0.2))
 			blocks.box(Vector3(0.0, long - 0.04, 0.18), Vector3(0.28, 0.06, 0.2), Paint.STEEL)
 			blocks.box(Vector3(0.0, long - 0.05, 0.3), Vector3(0.28, 0.05, 0.06), Paint.CHINA)
-		"scythe":
-			# The grip for the right hand, and a blade out to the left.
-			blocks.box(Vector3(-0.02, 0.34, -0.07), Vector3(0.06, 0.06, 0.12), Paint.TIMBER)
-			blocks.box(Vector3(0.2, long - 0.02, 0.0), Vector3(0.42, 0.1, 0.05), Paint.STEEL)
-			blocks.box(Vector3(0.5, long - 0.07, 0.0), Vector3(0.26, 0.07, 0.05), Paint.CHINA, Basis(Vector3.BACK, -0.35))
 	return blocks.mesh(Blocks.person())
+
+
+# A long shaft about as tall as whoever holds it, bent a little, with a handle near the top for one hand and one partway
+# down for the other. At the far end a long blade curves out along z, set so it lies flat on the grass when the shaft
+# slopes down to it at SCYTHE_SLOPE, its sharp edge on the inside of the curve.
+static func _scythe(blocks: Blocks) -> void:
+	var flat := Basis(Vector3.BACK, -SCYTHE_SLOPE)
+	blocks.box(Vector3(0.0, 0.36, 0.0), Vector3(0.05, 0.72, 0.05), Paint.SLATS)
+	blocks.box(Vector3(0.0, SCYTHE_LONG - 0.22, -0.015), Vector3(0.05, 0.46, 0.05), Paint.SLATS, Basis(Vector3.RIGHT, 0.07))
+	for y in [Moves.BUTT, Moves.SCYTHE_HAND]:
+		blocks.box(Vector3(0.05, y, 0.0), Vector3(0.1, 0.045, 0.045), Paint.TIMBER)
+	blocks.box(Vector3(0.0, SCYTHE_LONG, 0.03), Vector3(0.07, 0.07, 0.1), Paint.STEEL.darkened(0.25))
+	var bend := 0.0
+	var at := Vector3(0.0, SCYTHE_LONG, 0.06)
+	for i in 4:
+		var piece := 0.17 - i * 0.015
+		var wide := 0.1 - i * 0.018
+		var turn := flat * Basis(Vector3.RIGHT, bend)
+		var middle := at + turn * Vector3(0.0, 0.0, piece / 2.0)
+		blocks.box(middle, Vector3(0.025, wide, piece), Paint.STEEL, turn)
+		blocks.box(middle + turn * Vector3(0.0, -wide / 2.0, 0.0), Vector3(0.03, 0.025, piece), Paint.CHINA, turn)
+		at += turn * Vector3(0.0, 0.0, piece)
+		bend += 0.22
