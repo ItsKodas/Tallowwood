@@ -117,7 +117,9 @@ go into the bowl and back up when one slides back. *(owner, 18 December)*
 **3. Stack.** When a serving is finished, **drag it to the pile** at the right. It lands on top with a small sticker with your
 name on it, and a fresh empty bowl appears in the middle. Steps 2 and 3 repeat until the lot's 5 to 8 servings are on the
 pile. **A lot is built in at most 4 servings**, each a bowl's worth, so a fruit cup lot (8 cups) is 4 cups to build, not 8.
-Then the pile slides into the fridge and the plates go into the real fridge. "+6" floats up from the table as it does
+Then, once the host has put the plates in the real fridge, **each serving flies off the pile into the fridge beside the
+board** one after another, the fridge bumps as each lands, and "+5" shows on its door for a moment. *(owner, 18 December:
+"it doesn't look like it's putting into the fridge")* "+6" floats up from the table as it does
 today. *(owner: stack them into a pile; my call: the sticker carries over from the first version)*
 
 - **Practised, a lot takes about 15 to 25 seconds:** 6 to 9 cuts, then 3 to 5 drags for each of 4 servings. A first try

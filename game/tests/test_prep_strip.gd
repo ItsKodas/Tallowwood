@@ -101,6 +101,26 @@ func test_a_whole_lot_by_hand(t):
 	await _end(tree)
 
 
+func test_the_pile_flies_into_the_fridge(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree)
+	strip.pick("garden_salad")
+	await _pass(0.5)
+	_make_a_salad(strip.board)
+	t.eq(strip.flights.size(), 0, "not till the host's put it in")
+	await _pass(Dishes.HAND_SECONDS + 0.5)
+	t.eq(strip.flights.size(), PrepSteps.MOST, "each serving off the pile")
+	t.eq(strip.into_fridge, 5, "and the five plates it made")
+	for i in 40:
+		strip._process(0.05)
+	t.eq(strip.flights.size(), 0, "all in")
+	t.ok("stacked" in heard, "each lands with a sound")
+	for i in 40:
+		strip._process(0.05)
+	t.eq(strip.into_fridge, 0, "the count's gone")
+	await _end(tree)
+
+
 func test_back_to_the_list_when_theres_not_enough(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	await _start(tree, false)

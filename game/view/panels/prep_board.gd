@@ -7,9 +7,8 @@ extends Control
 
 signal happened(words: Array[String])
 
-# How long the knife takes to come down, and a finished pile to slide off into the fridge.
+# How long the knife takes to come down.
 const KNIFE_DOWN := 0.12
-const SLIDE := 0.25
 # Board pictures are this many chunky pixels for each of theirs.
 const BIG := 2.0
 const WOOD := Color("d9a074")
@@ -35,8 +34,6 @@ var _is_held := false
 # Where the mouse is, for the knife over the food it's on.
 var _mouse := Vector2(-1.0, -1.0)
 var _knife := 0.0
-var _leaving: PrepSteps = null
-var _leaving_for := 0.0
 
 
 func _init() -> void:
@@ -48,11 +45,14 @@ func _init() -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 
-# The finished pile goes off to the right, into the fridge, while the next lot's board starts.
-func slide_out(packed: PrepSteps) -> void:
-	_leaving = packed
-	_leaving_for = SLIDE
-	queue_redraw()
+# How big a board pixel is, on screen.
+func dot() -> float:
+	return _dot()
+
+
+# The middle of serving k on the pile, in the board's own units: where it flies to the fridge from.
+func pile_point(k: int) -> Vector2:
+	return _at(_pile_spot(k, 0.0))
 
 
 func feed_press(at: Vector2) -> void:
@@ -106,10 +106,6 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	_knife = maxf(_knife - delta, 0.0)
-	if _leaving != null:
-		_leaving_for -= delta
-		if _leaving_for <= 0.0:
-			_leaving = null
 	if is_visible_in_tree():
 		queue_redraw()
 
@@ -158,13 +154,10 @@ func _draw() -> void:
 		var y := roundf(size.y * (0.15 + i * 0.17) / dot) * dot
 		var from := fposmod(i * 97.0, size.x * 0.5)
 		draw_rect(Rect2(Vector2(from, y), Vector2(size.x * 0.3, dot * 0.5)), WOOD_GRAIN)
-	if _leaving != null:
-		_draw_pile(_leaving, (1.0 - _leaving_for / SLIDE) * 0.3, clampf(_leaving_for / SLIDE, 0.0, 1.0))
 	if steps == null:
 		return
 	if steps.is_done():
-		if _leaving == null:
-			_draw_pile(steps, 0.0, 1.0)
+		_draw_pile(steps, 0.0, 1.0)
 		return
 	_draw_food()
 	if steps.held != "bowl":

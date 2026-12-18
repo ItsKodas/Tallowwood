@@ -14,6 +14,11 @@ const BOARD_SIZE := Vector2(420.0, 112.0)
 const FRIDGE_DOTS := 4.0
 # How often a long gesture makes its sound.
 const RUSTLE_EVERY := 0.22
+# Once the host's put a lot in the fridge, each serving flies off the pile into the fridge beside the board, one after
+# another, and how many plates went in shows over it for a moment.
+const FLY := 0.35
+const FLY_GAP := 0.1
+const COUNT_FOR := 1.6
 
 var id: int
 var steps: PrepSteps = null
@@ -31,6 +36,16 @@ var _stop := ChunkyButton.new([{"words": "Stop"}], stop)
 var _rustled := 0.0
 var _is_refreshing := false
 var _is_settling := false
+# The servings on their way to the fridge: {texture, from (on screen), dot, t}, the first to land first. t below 0 is still
+# waiting its turn.
+var flights: Array = []
+# Plates that just went in, shown over the fridge till it's 0 again.
+var into_fridge := 0
+var _counted := 0.0
+var _bump := 0.0
+var _fridge := TextureRect.new()
+# Over everything in the strip, so a serving can fly out of the board.
+var _sky := Control.new()
 
 
 func _init(build_id: int, play := Callable()) -> void:
@@ -55,15 +70,18 @@ func _init(build_id: int, play := Callable()) -> void:
 	board.maker = Session.me
 	var middle := Chunky.stack([titles, board, _words], 6)
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var fridge := TextureRect.new()
-	fridge.texture = PrepPictures.texture("fridge")
-	fridge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	fridge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	fridge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	fridge.custom_minimum_size = fridge.texture.get_size() * FRIDGE_DOTS
+	_fridge.texture = PrepPictures.texture("fridge")
+	_fridge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_fridge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fridge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_fridge.custom_minimum_size = _fridge.texture.get_size() * FRIDGE_DOTS
 	var done := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit())
-	var right := Chunky.stack([fridge, _plates, _stop, done], 6)
+	var right := Chunky.stack([_fridge, _plates, _stop, done], 6)
 	super([Chunky.row([list, middle, right], 14)], 12.0)
+	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sky.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sky.draw.connect(_draw_sky)
+	add_child(_sky)
 	custom_minimum_size.y = HIGH
 	_count()
 	refresh()
@@ -129,7 +147,7 @@ func _is_at_table() -> bool:
 
 func _begin(dish: String, lot: int) -> void:
 	if steps != null and steps.is_done():
-		board.slide_out(steps)
+		_send_to_fridge(steps)
 	steps = PrepSteps.new(dish, mini(Dishes.RECIPES[dish].gives, PrepSteps.MOST))
 	board.steps = steps
 	_lot = lot
@@ -138,7 +156,7 @@ func _begin(dish: String, lot: int) -> void:
 
 func _end(was_made: bool) -> void:
 	if was_made and steps != null:
-		board.slide_out(steps)
+		_send_to_fridge(steps)
 	steps = null
 	board.steps = null
 	_lot = 0
@@ -207,6 +225,56 @@ func _hear_answer(action: String, why: String) -> void:
 
 func _process(delta: float) -> void:
 	_rustled += delta
+	if not flights.is_empty():
+		for flight in flights:
+			flight.t += delta
+		while not flights.is_empty() and flights[0].t >= FLY:
+			flights.pop_front()
+			_bump = 1.0
+			_sound("stacked", 0.3)
+	elif into_fridge > 0:
+		_counted += delta
+		if _counted >= COUNT_FOR:
+			into_fridge = 0
+	_bump = maxf(_bump - delta * 6.0, 0.0)
+	_fridge.pivot_offset = _fridge.size / 2.0
+	_fridge.scale = Vector2.ONE * (1.0 + 0.12 * _bump)
+	_sky.queue_redraw()
+
+
+# The host's put the pile in the fridge: off it goes, from where it lies on the board.
+func _send_to_fridge(packed: PrepSteps) -> void:
+	var texture := PrepPictures.texture(PrepBoard.PACKED[packed.dish])
+	flights.clear()
+	for k in packed.stacked:
+		flights.append({"texture": texture, "from": board.get_global_transform() * board.pile_point(k), "dot": board.dot(), "t": -k * FLY_GAP})
+	into_fridge = Dishes.RECIPES[packed.dish].gives
+	_counted = 0.0
+
+
+func _draw_sky() -> void:
+	var to_sky := _sky.get_global_transform().affine_inverse()
+	var fridge := _fridge.get_global_rect()
+	var to := to_sky * fridge.get_center()
+	for flight in flights:
+		var along := clampf(flight.t / FLY, 0.0, 1.0)
+		var from: Vector2 = to_sky * flight.from
+		# Up and over, smaller as it goes in.
+		var at := from.lerp(to, along) - Vector2(0.0, sin(along * PI) * flight.dot * 8.0)
+		var big: Vector2 = flight.texture.get_size() * flight.dot * lerpf(1.0, 0.5, along)
+		_sky.draw_texture_rect(flight.texture, Rect2((at - big / 2.0).round(), big), false)
+	if into_fridge > 0 and flights.is_empty():
+		var rise := _counted / COUNT_FOR
+		var words := "+%d" % into_fridge
+		var font_size := Brush.WORDS + 4
+		var size := Brush.words_size(words, -1.0, font_size) + Vector2.ONE * 8.0
+		# On a dark tag over the fridge's door, rising a little as it fades.
+		var corner := (to - size / 2.0 - Vector2(0.0, rise * 12.0)).round()
+		var fade := 1.0 - rise * rise
+		_sky.draw_rect(Rect2(corner, size), Color(Brush.DARK, 0.85 * fade))
+		var ink := PlainLook.HIGHLIGHT
+		ink.a = fade
+		Brush.write(_sky, words, corner + Vector2(4.0, size.y - 4.0 - (size.y - 8.0 - Brush.capital(font_size)) / 2.0), ink, font_size)
 
 
 func _heard(words: Array[String]) -> void:
