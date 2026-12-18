@@ -45,6 +45,13 @@ var map := StorageMap.new()
 var panel: ChunkyPanel
 var zones: ZonesSide
 var title := Chunky.label("", Brush.WORDS)
+# What the shop picked is short of, in one line under the map and the panel. Its line is always there, blank when there's
+# nothing to say, so nothing moves. It's worked out at once when the pick or the tab changes, and otherwise every
+# NOTE_EVERY ms, as working it out takes a few milliseconds.
+const NOTE_EVERY := 500
+var short_note := Chunky.label(" ", WORDS, Chunky.FAINT)
+var _short_key: Variant = null
+var _short_at := 0
 # What's in what's picked, a stack for each item with them all added up.
 var stacks: SlotRow = null
 # How many of what's picked can't take the chip I'm pointing at or last clicked. It's above Copy and Paste, out of the
@@ -112,6 +119,9 @@ func _init() -> void:
 	zones.visible = false
 	map.zone_picked.connect(zones.pick)
 	body.add_child(zones)
+	short_note.can_trim = true
+	short_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(short_note)
 	_show()
 
 
@@ -155,6 +165,7 @@ func pick(ids: Array) -> void:
 # Each frame the phone's open. Storage a friend has taken down drops out, so it's never counted or sent. On the Zones tab
 # only the zones' side is kept up, and the Storage side catches up when it's back.
 func refresh() -> void:
+	_say_short()
 	map.spots = spots_from.call()
 	if not Session.is_in():
 		return
@@ -175,6 +186,34 @@ func refresh() -> void:
 		_held = held
 		_fill()
 	_say()
+
+
+# The zone whose note shows: the one picked on the Zones tab, or on the Storage tab the one every picked storage is in. The
+# back store, or storage in different shops, has none.
+func _short_zone() -> int:
+	var state := Session.state
+	var zone := 0
+	if tab == ZONES_TAB:
+		zone = zones.zone_id
+	elif not picked_ids.is_empty() and _standing(picked_ids) == picked_ids:
+		var each := _zones()
+		zone = each[0] if each.all(func(one): return one == each[0]) else 0
+	return zone if state.get("zones", {}).has(zone) else 0
+
+
+func _say_short() -> void:
+	if not Session.is_in():
+		return
+	var zone := _short_zone()
+	var key := [tab, zone]
+	var now := Time.get_ticks_msec()
+	if key == _short_key and now - _short_at < NOTE_EVERY:
+		return
+	_short_key = key
+	_short_at = now
+	var words := Stocking.note(Session.state, zone) if zone != 0 else ""
+	short_note.text = words if words != "" else " "
+	short_note.color = SignPanel.ink_for(words)
 
 
 func _standing(ids: Array) -> Array:
