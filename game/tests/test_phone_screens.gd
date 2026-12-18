@@ -607,7 +607,7 @@ func test_parking_wheel_slides_the_road(t):
 	for i in 40:
 		wheel.call(MOUSE_BUTTON_WHEEL_UP)
 	t.ok(map.view.end.x <= Plot.SIZE.x + 0.001, "it stops at one end of the road: %s" % map.view)
-	t.eq(map._origin, map._origin.round(), "drawn on whole pixels")
+	t.ok(absf(map.to_window(Vector2(map.view.position.x, ParkingMap.FROM)).x - map.window.x) <= 0.5, "the road reaches the map's edge, no further: %s" % map.view)
 	for i in 40:
 		wheel.call(MOUSE_BUTTON_WHEEL_DOWN)
 	t.near(map.view.position.x, 0.0, "and at the other")
