@@ -2,7 +2,9 @@ class_name ParkingApp
 extends VBoxContainer
 
 # Where people park: the road and the front of the land from above, with the bays, who each is for, and the roadside marked
-# No parking. Anyone here can change them, the same as at the bay itself.
+# No parking. Anyone here can change them, the same as at the bay itself. The phone turns sideways for it: the map fills
+# the left, with what's under the pointer on a line below it, and the panel beside it has the count, the warnings, and
+# how it works or the picked bay's buttons.
 
 signal back
 
@@ -19,11 +21,19 @@ const CAR_SPACE := "Car space"
 const ALSO := {"truck": "Delivery truck", "semi": "Big rigs"}
 # What can change how many park, or the room for a pallet.
 const COUNTS_AFTER := ["build", "no_parking", "parking", "wild", "piece", "soil", "plans", "wanted", "roof", "unroof"]
+# The side panel, and the room round what's in it, as Storage has it.
+const WIDE := 300.0
+const PAD := 8.0
+# What's in the panel is this wide, leaving room for the scroll bar.
+const INNER := WIDE - PAD * 2.0 - ChunkyScroll.ROOM - ChunkyScroll.BAR
+const WORDS := Brush.WORDS - 1
 
 var map := ParkingMap.new()
+# The side panel, beside the map.
+var panel: ChunkyPanel
 var _count := Chunky.label("")
 var _warnings := Chunky.stack([], 4)
-var _pointing := Chunky.label(" ", Brush.WORDS - 1, Chunky.FAINT)
+var _pointing := Chunky.label(" ", WORDS, Chunky.FAINT)
 # Whether there's any bay or car space at all.
 var _has_bays := false
 var _below := Chunky.stack([], 6)
@@ -39,15 +49,29 @@ var _shown_bay := []
 func _init() -> void:
 	add_theme_constant_override("separation", 10)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(PhonePanel.head("Parking", func(): back.emit()))
-	add_child(_count)
-	add_child(_warnings)
-	add_child(map)
+	map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# The longest name trims rather than widening the phone.
 	_pointing.can_trim = true
 	_pointing.at_least = PhonePanel.SCREEN_WIDTH
-	add_child(_pointing)
-	add_child(_below)
+	_pointing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var left := Chunky.stack([map, _pointing], 6)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var scroll := ChunkyScroll.new(Chunky.stack([_count, _warnings, _below], 10))
+	# As tall as the panel, whatever's in it: the wheel moves the rest.
+	scroll.at_most = 0.0
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel = ChunkyPanel.new([scroll], PAD, 8)
+	panel.line = PhonePanel.EDGE
+	panel.custom_minimum_size.x = WIDE
+	var body := Chunky.row([left, panel], 10)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(body)
 	map.picked.connect(pick)
 	map.marked.connect(func(from: int, to: int, is_on: bool): Session.ask("no_parking", {"from": from, "to": to, "is_on": is_on}))
 	refresh()
@@ -99,9 +123,9 @@ func _recount() -> void:
 	for kind in ALSO:
 		if not Parking.has_room_for(state, kind):
 			var words := Parking.BIG_RIGS_NOWHERE if kind == "semi" else NOWHERE % ALSO[kind]
-			_warnings.add_child(PhonePanel.words(words, Brush.WORDS - 1, News.COLORS[News.WARNING]))
+			_warnings.add_child(PhonePanel.words(words, WORDS, News.COLORS[News.WARNING], INNER))
 	for words in CarParkRoute.unused_words(LaneMap.of(state)):
-		_warnings.add_child(PhonePanel.words(words, Brush.WORDS - 1, News.COLORS[News.WARNING]))
+		_warnings.add_child(PhonePanel.words(words, WORDS, News.COLORS[News.WARNING], INNER))
 	_warnings.visible = _warnings.get_child_count() > 0
 
 
@@ -149,16 +173,16 @@ func _show_bay() -> void:
 		_below.remove_child(part)
 		part.queue_free()
 	if bay.is_empty():
-		_below.add_child(PhonePanel.words(HOW, Brush.WORDS - 1, Brush.LIGHT))
+		_below.add_child(PhonePanel.words(HOW, WORDS, Brush.LIGHT, INNER))
 		if not _has_bays:
-			_below.add_child(PhonePanel.words(NO_PARKING_YET))
+			_below.add_child(PhonePanel.words(NO_PARKING_YET, WORDS, Chunky.FAINT, INNER))
 		return
-	_below.add_child(Chunky.label("%s. %s" % [Things.BUILDS[bay.what].name, Parking.kind_words(bay)], Brush.WORDS))
+	_below.add_child(PhonePanel.words("%s. %s" % [Things.BUILDS[bay.what].name, Parking.kind_words(bay)], Brush.WORDS, Brush.LIGHT, INNER))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
-	grid.custom_minimum_size.x = PhonePanel.SCREEN_WIDTH
+	grid.custom_minimum_size.x = INNER
 	for setting in Parking.SETTINGS:
 		if setting == "big_rigs" and bay.what != "long_bay":
 			continue
@@ -169,4 +193,4 @@ func _show_bay() -> void:
 		grid.add_child(button)
 	_below.add_child(grid)
 	if not _has_pallet_room:
-		_below.add_child(PhonePanel.words(Parking.NO_PALLET, Brush.WORDS - 1, News.COLORS[News.WARNING]))
+		_below.add_child(PhonePanel.words(Parking.NO_PALLET, WORDS, News.COLORS[News.WARNING], INNER))

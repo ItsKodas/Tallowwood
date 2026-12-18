@@ -253,7 +253,7 @@ func test_parking_app_fits(t):
 	in_session()
 	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.PARKING))
 	fits(t, phone, "parking with no bays")
-	t.ok(phone.parking().map.get_combined_minimum_size().x <= PhonePanel.SCREEN_WIDTH, "the map's no wider than the screen")
+	t.eq(spilled(phone), [], "nothing spills out with no bays")
 	var long := put("long_bay", Vector2i(4, -2))
 	land.state.builds[long].turn = 1
 	land.state.builds[long].parks = "deliveries"
@@ -265,7 +265,9 @@ func test_parking_app_fits(t):
 	for frame in 3:
 		await Engine.get_main_loop().process_frame
 	fits(t, phone, "a long delivery bay picked, the road all marked, and warnings")
+	t.eq(spilled(phone), [], "nothing spills out with a bay picked and warnings")
 	t.ok(phone.parking().setting_button("big_rigs") != null, "a long bay can be for big rigs")
+	t.ok(phone.parking().setting_button("big_rigs").is_visible_in_tree(), "and its buttons show")
 	phone.free()
 	leave_session()
 
@@ -404,6 +406,7 @@ func test_parking_app_with_every_warning(t):
 	t.eq(warnings.size(), 5, "no truck, no big rigs, and 3 lines for 4 reasons: %s" % [warnings])
 	t.eq(warnings[-1], LaneMap.MORE_UNUSED % 2, "the last two reasons together")
 	fits(t, phone, "every warning")
+	t.eq(spilled(phone), [], "nothing spills out with every warning")
 	phone.free()
 	leave_session()
 
@@ -456,7 +459,7 @@ func test_parking_app_hover_words(t):
 	leave_session()
 
 
-# The Storage app turns the phone sideways.
+# Storage and Parking turn the phone sideways.
 
 # Sized and placed as Main does it, in the room it's given.
 func laid(phone: PhonePanel, within := ROOM) -> void:
@@ -489,11 +492,13 @@ func shows(item: CanvasItem) -> float:
 	return alpha
 
 
-# Every control showing in the phone that isn't inside it.
+# Every control showing in the phone that isn't inside it. What's in a scroll is clipped to it, so only the scroll counts.
 func spilled(phone: PhonePanel) -> Array:
 	var outside := phone.get_global_rect().grow(0.5)
+	var scrolls := phone.find_children("*", "ScrollContainer", true, false)
 	return phone.find_children("*", "Control", true, false).filter(func(part: Control) -> bool:
-		return part.is_visible_in_tree() and not outside.encloses(part.get_global_rect())).map(func(part: Control) -> String:
+		return part.is_visible_in_tree() and not scrolls.any(func(scroll: Node) -> bool: return scroll.is_ancestor_of(part)) \
+			and not outside.encloses(part.get_global_rect())).map(func(part: Control) -> String:
 			return "%s %s" % [part.get_class(), part.get_global_rect()])
 
 
@@ -531,11 +536,121 @@ func test_storage_turns_the_phone_sideways(t):
 	leave_session()
 
 
-func test_sideways_phone_fits_the_smallest_window(t):
+func test_parking_turns_the_phone_sideways(t):
+	in_session()
+	var bay := put("parking_bay", Vector2i(20, -2))
+	land.state.builds[bay].turn = 1
+	var phone: PhonePanel = await shown(PhonePanel.new())
+	laid(phone)
+	var upright := phone.size
+	phone.show_app(PhonePanel.PARKING)
+	t.ok(phone.is_sideways, "sideways for Parking")
+	t.ok(phone.parking() != null, "the Parking app is open")
+	await Engine.get_main_loop().process_frame
+	t.ok(phone.rotation != 0.0, "it turns, as it does for Storage")
+	await turned(phone)
+	t.eq(phone.rotation, 0.0, "and it's done turning")
+	var wide := (UiSize.LEAST_ROOM * PhonePanel.WIDE_SHARE).min(ROOM)
+	t.ok(is_near(phone.size, wide), "%s, near %s" % [phone.size, wide])
+	t.ok(not phone._scroll.is_ancestor_of(phone.parking()), "the screen doesn't scroll: the wheel's for the road")
+	t.eq(shows(phone.parking()), 1.0, "the app shows once it's sideways")
+	t.eq(spilled(phone), [], "nothing spills out")
+	var app := phone.parking()
+	var map := app.map
+	# The map has the room beside the panel: bigger than it was upright, and all of it drawn.
+	t.ok(map.size.x > PhonePanel.SCREEN_WIDTH, "the map's wider than the upright screen: %s" % map.size)
+	t.ok(map.get_global_rect().end.x <= app.panel.get_global_rect().position.x, "the panel's beside it")
+	t.ok(map.tile * map.view.size.x >= map.window.x - 0.5 and map.tile * map.view.size.y >= map.window.y - 0.5, "the road and land fill it: %s tiles of %d" % [map.view.size, map.tile])
+	t.ok(map.view.size.x >= ParkingMap.WIDE and map.view.size.y >= ParkingMap.TALL, "at least as much road and land as before: %s" % map.view.size)
+	t.ok(map.tile > floori(PhonePanel.SCREEN_WIDTH / ParkingMap.WIDE), "bays are bigger to click: %d" % map.tile)
+	# A click on the bay, where it's drawn now, still picks it.
+	map.look_along(Parking.drawn_middle(land.state.builds[bay]).x)
+	click_map(map, Parking.drawn_middle(land.state.builds[bay]), true)
+	click_map(map, Parking.drawn_middle(land.state.builds[bay]), false)
+	t.eq(map.picked_id, bay, "clicking a bay picks it")
+	app.refresh()
+	t.ok(app.setting_button("closed") != null and app.setting_button("closed").is_visible_in_tree(), "its buttons show in the panel")
+	for frame in 2:
+		await Engine.get_main_loop().process_frame
+	t.eq(spilled(phone), [], "nothing spills out with a bay picked")
+	app.back.emit()
+	t.ok(not phone.is_sideways, "Back turns it upright")
+	t.eq(phone.app, PhonePanel.HOME, "")
+	await turned(phone)
+	t.eq(phone.rotation, 0.0, "")
+	t.ok(absf(phone.size.x - upright.x) <= 0.5, "as wide as before: %s, was %s" % [phone.size, upright])
+	fits(t, phone, "home after Parking")
+	phone.free()
+	leave_session()
+
+
+# The wheel slides the road along, and stops at either end of it.
+func test_parking_wheel_slides_the_road(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.PARKING))
+	await turned(phone)
+	var map := phone.parking().map
+	var middle := map.size / 2.0
+	var wheel := func(button: MouseButton) -> void:
+		var event := InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = true
+		event.position = middle
+		map._gui_input(event)
+	map.look_along(Plot.SIZE.x / 2.0)
+	var was := map.view.position.x
+	wheel.call(MOUSE_BUTTON_WHEEL_UP)
+	t.near(map.view.position.x, was + ParkingMap.SLIDES, "up slides it one way")
+	wheel.call(MOUSE_BUTTON_WHEEL_DOWN)
+	wheel.call(MOUSE_BUTTON_WHEEL_DOWN)
+	t.near(map.view.position.x, was - ParkingMap.SLIDES, "down the other")
+	for i in 40:
+		wheel.call(MOUSE_BUTTON_WHEEL_UP)
+	t.ok(map.view.end.x <= Plot.SIZE.x + 0.001, "it stops at one end of the road: %s" % map.view)
+	t.eq(map._origin, map._origin.round(), "drawn on whole pixels")
+	for i in 40:
+		wheel.call(MOUSE_BUTTON_WHEEL_DOWN)
+	t.near(map.view.position.x, 0.0, "and at the other")
+	phone.free()
+	leave_session()
+
+
+# The map keeps the same bit of road in the middle as the window changes, and grows its tiles to fill the room.
+func test_parking_map_grows_with_the_window(t):
 	in_session()
 	var root: Window = Engine.get_main_loop().root
-	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.STORAGE))
-	t.ok(phone.is_sideways, "opens sideways on Storage")
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.PARKING))
+	var map := phone.parking().map
+	map.look_along(40.0)
+	await turned(phone)
+	var small := map.tile
+	var middle := map.view.get_center().x
+	var window := Vector2(1600.0, 900.0)
+	root.size = Vector2i(window)
+	root.content_scale_size = Vector2i(window)
+	var room: Vector2 = window - Vector2.ONE * Hud.MARGIN * 2.0
+	for frame in 3:
+		laid(phone, room)
+		await Engine.get_main_loop().process_frame
+	laid(phone, room)
+	t.ok(map.tile > small, "bigger tiles with more room: %d, was %d" % [map.tile, small])
+	t.ok(absf(map.view.get_center().x - middle) <= 1.0, "still looking along the same road: %s, was %s" % [map.view.get_center().x, middle])
+	t.ok(map.view.size.x >= ParkingMap.WIDE and map.view.size.y >= ParkingMap.TALL, "%s" % map.view.size)
+	t.eq(spilled(phone), [], "nothing spills out")
+	phone.free()
+	leave_session()
+
+
+func test_sideways_phone_fits_the_smallest_window(t):
+	for which in PhonePanel.SIDEWAYS:
+		await _sideways_fits(t, which)
+
+
+func _sideways_fits(t, which: String) -> void:
+	in_session()
+	var root: Window = Engine.get_main_loop().root
+	var phone: PhonePanel = await shown(PhonePanel.new(which))
+	t.ok(phone.is_sideways, "opens sideways on " + which)
 	for window in [UiSize.LEAST_ROOM, Vector2(1600.0, 900.0), UiSize.LEAST_ROOM]:
 		root.size = Vector2i(window)
 		root.content_scale_size = Vector2i(window)
@@ -545,9 +660,9 @@ func test_sideways_phone_fits_the_smallest_window(t):
 			await Engine.get_main_loop().process_frame
 		laid(phone, room)
 		var want: Vector2 = (window * PhonePanel.WIDE_SHARE).min(room)
-		t.ok(is_near(phone.size, want), "at %s: %s, near %s" % [window, phone.size, want])
-		t.ok(Rect2(Vector2.ZERO, window).encloses(phone.get_global_rect()), "inside the window at %s" % window)
-		t.eq(spilled(phone), [], "nothing spills out at %s" % window)
+		t.ok(is_near(phone.size, want), "%s at %s: %s, near %s" % [which, window, phone.size, want])
+		t.ok(Rect2(Vector2.ZERO, window).encloses(phone.get_global_rect()), "%s inside the window at %s" % [which, window])
+		t.eq(spilled(phone), [], "%s: nothing spills out at %s" % [which, window])
 	phone.free()
 	leave_session()
 
@@ -556,7 +671,7 @@ func test_other_apps_stay_upright(t):
 	in_session()
 	var phone: PhonePanel = await shown(PhonePanel.new())
 	t.ok(not phone.is_sideways, "home")
-	for which in [PhonePanel.PARKING, PhonePanel.BUSINESS, PhonePanel.DELIVERY, PhonePanel.CONTACTS]:
+	for which in [PhonePanel.BUSINESS, PhonePanel.DELIVERY, PhonePanel.CONTACTS]:
 		phone.show_app(PhonePanel.STORAGE)
 		await turned(phone)
 		phone.show_app(which)
