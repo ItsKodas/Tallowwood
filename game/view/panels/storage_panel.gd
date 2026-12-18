@@ -235,7 +235,8 @@ func _fit_zone_row() -> void:
 	var row: Control = zone_words.get_parent()
 	var can_go := zone_button.visible and zone_words.text == Zones.BACK_STORE
 	zone_words.can_trim = can_go
-	var wanted := Brush.words_size(zone_words.text, -1.0, zone_words.font_size).x + row.get_theme_constant("separation") + zone_button.get_combined_minimum_size().x
+	# Rounded up, as a label's never part of a unit wide.
+	var wanted := ceilf(Brush.words_size(zone_words.text, -1.0, zone_words.font_size).x) + row.get_theme_constant("separation") + zone_button.get_combined_minimum_size().x
 	zone_words.visible = not can_go or wanted <= row.size.x + 0.5
 	# The button stays at the right on its own.
 	zone_button.size_flags_horizontal = Control.SIZE_FILL if zone_words.visible else Control.SIZE_SHRINK_END | Control.SIZE_EXPAND
