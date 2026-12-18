@@ -282,8 +282,14 @@ func test_tallest_world_panel_fits_at_1090x617(t):
 		await open_main()
 		var kinds := Things.BUILDS.keys().filter(func(what): return Storing.can_set(what))
 		t.ok(kinds.has("shelves") and kinds.has("fridge"), "%s" % [kinds])
+		# In a shop with the widest name there can be, so it says which.
+		t.eq(land.request(SAM, "zone", {"do": "make"}), "", "")
+		var zone: int = land.state.zones.keys().max()
+		t.eq(land.request(SAM, "zone", {"do": "rename", "id": zone, "name": "WWWWWWWWWWWW"}), "", "")
 		for what in kinds:
 			var id := put_build(what, Vector2i(Plot.START) + Vector2i(3, 0))
+			var cells := Plot.cells_of(land.state.builds[id])
+			t.eq(land.request(SAM, "zone_paint", {"id": zone, "from": cells[0], "to": cells[-1], "is_on": true}), "", what)
 			var held := Storing.items_for(what)
 			var strays := []
 			if what != "fridge":
@@ -300,6 +306,7 @@ func test_tallest_world_panel_fits_at_1090x617(t):
 			var words: Array = main.panel.find_children("*", "PixelLabel", true, false).filter(func(label): return label.is_visible_in_tree()).map(func(label): return label.text)
 			t.ok(words.any(func(one): return one.begins_with("Takes: ")), "%s says what it takes" % what)
 			t.eq(words.any(func(one): return one.begins_with("Doesn't belong: ")), what != "fridge", "%s says what doesn't belong: %s" % [what, words])
+			t.eq(words.has("In WWWWWWWWWWWW"), what != "fridge", "%s says which shop it's in: %s" % [what, words])
 			var rect: Rect2 = main.panel.get_global_rect()
 			t.ok(Rect2(Vector2.ZERO, main.get_viewport_rect().size).encloses(rect), "%s inside the window at %s: %s" % [what, canvas, rect])
 			t.ok(rect.end.y <= main.hud.top_of_bar() + 0.5, "%s above the hotbar at %s: %s, %s" % [what, canvas, rect, main.hud.top_of_bar()])

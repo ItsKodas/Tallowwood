@@ -70,10 +70,9 @@ func refresh() -> void:
 	_rest.parts = [{"words": "Take it down" if rests else "Hang it up"}]
 	_switch.parts = [{"words": "Open up" if state.is_closed else "Close up"}]
 	_switch.is_main = state.is_closed
-	var own := Zones.cell_of(state, state.builds[id])
 	var was := _where.visible
-	_where.visible = Zones.zone_at(state, own) == 0
-	_where.text = MAKE_ROOM if state.get("zones", {}).size() >= Zones.MOST and not state.get("kept_out", {}).has(own) else NOT_IN_A_SHOP
+	_where.text = not_in_a_shop(state, state.builds[id])
+	_where.visible = _where.text != ""
 	# The list makes room for it.
 	if _where.visible != was and is_inside_tree():
 		_fit.call_deferred()
@@ -83,6 +82,14 @@ func refresh() -> void:
 		_keeps[item].show_many(_rows[item].kept)
 		_rows[item].is_on = item in state.builds[id].sells
 		_rows[item].queue_redraw()
+
+
+# What a sign, counter or bell in no zone says, or "" for one in a zone. A menu board says it for its counter or bell.
+static func not_in_a_shop(state: Dictionary, build: Dictionary) -> String:
+	var own := Zones.cell_of(state, build)
+	if Zones.zone_at(state, own) != 0:
+		return ""
+	return MAKE_ROOM if state.get("zones", {}).size() >= Zones.MOST and not state.get("kept_out", {}).has(own) else NOT_IN_A_SHOP
 
 
 func _toggle(item: String) -> void:

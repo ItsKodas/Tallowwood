@@ -18,6 +18,11 @@ const PALLET_HINT := "Click a stack to take it, or right click for one. The pall
 const WITH_BUILDING := "Benches in the building beside it use it, and so does anything nearby."
 const ON_ITS_OWN := "Benches nearby use it. Put one beside a building and the whole building does."
 
+# Which shop it's in.
+const IN := "In %s"
+const NOT_FOR_SALE := "Not for sale"
+const PUT_IN := "Put in %s"
+
 var id: int
 # What holding F does, for the ring to go beside.
 var _hold_button: ChunkyButton
@@ -35,6 +40,12 @@ var _says := {}
 var _was := {}
 # Mine, so it can be put in from as well as the hotbar.
 var pack_row := SlotRow.new(8)
+# Which shop it's in, on storage that can hold what drivers buy, with a button to take it out or put it in the one
+# beside it. Both null on any other.
+var zone_words: PixelLabel = null
+var zone_button: ChunkyButton = null
+# What the button asks: [action, args].
+var _zone_asks := []
 
 
 func _init(build_id: int) -> void:
@@ -91,12 +102,29 @@ func _init(build_id: int) -> void:
 		if mine != null:
 			Session.ask("store", {"id": id, "slot": slot, "many": Clicks.of_stack(mine.count, is_right), "list": "pack"}))
 	var pack := Chunky.stack([Chunky.label("Your backpack", Brush.WORDS - 1, Chunky.FAINT), pack_row], 4)
-	super(parts + ([Chunky.row([all])] if _is_pallet else [Chunky.row(buttons), pack]) + [bottom])
+	# Where the private switch was, so the tallest panel still fits above the hotbar.
+	var zone_row := []
+	if can_sell(build.what):
+		zone_words = Chunky.label("")
+		zone_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		zone_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		zone_button = ChunkyButton.new([], func(): Session.ask(_zone_asks[0], _zone_asks[1]))
+		zone_row = [Chunky.row([zone_words, zone_button])]
+		zone_row[0].resized.connect(_fit_zone_row)
+	super(parts + ([Chunky.row([all])] if _is_pallet else zone_row + [Chunky.row(buttons), pack]) + [bottom])
 	var unuseds: Array = [put_matching, put_all] if _is_pallet else [all]
 	unuseds += [take_one, take_lots, _many, _bar] if _heap == "" else [_slots, put_all]
 	for unused: Node in unuseds:
 		unused.queue_free()
 	refresh()
+
+
+# Storage that can hold something drivers buy, and so can be in a shop: not a fridge, nor a stockpile of planks or
+# bricks, nor goods on the ground.
+static func can_sell(what: String) -> bool:
+	var kind: Dictionary = Things.BUILDS[what]
+	return (kind.has("slots") and not Things.is_loose(what) and not Zones.is_kitchen({"what": what})
+		and Storing.items_for(what).any(func(item): return item in Things.GOODS))
 
 
 # How many of item a storage with this many slots holds.
@@ -174,6 +202,43 @@ func refresh() -> void:
 		_strays.visible = not strays.is_empty()
 		_fit(_takes)
 		_fit(_strays)
+	if zone_words != null:
+		_show_zone(Session.state, Session.state.builds[id])
+
+
+# In a zone, it can be taken out. In the back store, it can be put in the zone beside it, if there's room.
+func _show_zone(state: Dictionary, build: Dictionary) -> void:
+	var zones: Dictionary = state.get("zones", {})
+	var zone := Zones.zone_of(state, id)
+	var beside := Zones.beside(state, build) if zone == 0 else 0
+	_zone_asks = []
+	zone_words.text = Zones.BACK_STORE
+	if zone != 0:
+		zone_words.text = IN % zones[zone].name
+		_zone_asks = ["not_for_sale", {"id": id}]
+		zone_button.parts = [{"words": NOT_FOR_SALE}]
+	elif beside != 0:
+		var has: Dictionary = zones[beside].cells
+		var adding := Plot.cells_of(build).filter(func(cell): return Plot.is_land(cell) and not has.has(cell)).size()
+		if Zones.fits(state, beside, adding):
+			_zone_asks = ["put_in_zone", {"id": id, "zone": beside}]
+			zone_button.parts = [{"words": PUT_IN % zones[beside].name}]
+		else:
+			zone_words.text = Zones.FULL % zones[beside].name
+	zone_button.visible = not _zone_asks.is_empty()
+	_fit_zone_row()
+
+
+# "Back store" goes when there isn't room for it beside Put in, rather than making the panel wider. Anything else it says
+# is all there.
+func _fit_zone_row() -> void:
+	var row: Control = zone_words.get_parent()
+	var can_go := zone_button.visible and zone_words.text == Zones.BACK_STORE
+	zone_words.can_trim = can_go
+	var wanted := Brush.words_size(zone_words.text, -1.0, zone_words.font_size).x + row.get_theme_constant("separation") + zone_button.get_combined_minimum_size().x
+	zone_words.visible = not can_go or wanted <= row.size.x + 0.5
+	# The button stays at the right on its own.
+	zone_button.size_flags_horizontal = Control.SIZE_FILL if zone_words.visible else Control.SIZE_SHRINK_END | Control.SIZE_EXPAND
 
 
 # What a setup takes, in words: the tags, then the items. No setup is Anything. An item with a tag's name, such as wood
