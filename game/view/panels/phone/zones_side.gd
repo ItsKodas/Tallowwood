@@ -260,29 +260,15 @@ func _update() -> void:
 
 # What's in a zone: its finished signs, places to serve from, and prep tables and storage. A bell on a counter is one
 # place to serve, with its counter. A fridge or prep table in a zone with nowhere to serve from is the back store's, as
-# Zones.kitchen_zone has it.
+# Zones.kitchen_zone has it. From Zones.index, so it's cheap enough for every frame.
 static func counts(state: Dictionary, id: int) -> Dictionary:
-	var out := {"signs": 0, "serving": 0, "prep_tables": 0, "storage": 0, "has_shop": false}
-	var serves := Zones.serves(state, id)
-	for build_id: int in state.builds:
-		var build: Dictionary = state.builds[build_id]
-		# Walls, fences and the rest aren't counted, so they're never looked up.
-		var is_counted: bool = build.what in ["sign", "counter", "bell", "prep_table"] or Things.BUILDS[build.what].has("slots")
-		if not is_counted or build.get("left", 0) > 0 or Zones.zone_of(state, build_id) != id:
-			continue
-		if build.what == "sign":
-			out.signs += 1
-		elif Dishes.is_serving_spot(state, build):
-			out.serving += 1
-		if Zones.is_shop(state, build):
-			out.has_shop = true
-		if Zones.is_kitchen(build) and not serves:
-			continue
-		if build.what == "prep_table":
-			out.prep_tables += 1
-		if Zones.is_storage(build):
-			out.storage += 1
-	return out
+	var shops := Zones.shops_in(state, id)
+	var signs := shops.filter(func(shop): return state.builds[shop].what == "sign").size()
+	var serves := signs < shops.size()
+	var storage := Zones.storage_in(state, id)
+	return {"signs": signs, "serving": shops.size() - signs, "has_shop": not shops.is_empty(),
+		"prep_tables": Zones.prep_tables_in(state, id).size() if serves else 0,
+		"storage": storage.size() if serves else storage.filter(func(one): return not Zones.is_kitchen(state.builds[one])).size()}
 
 
 # Enter: leaving the box sends what's typed.

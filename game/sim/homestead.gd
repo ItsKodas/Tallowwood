@@ -214,6 +214,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		Watering.fill_in(person)
 	if state.get("gave_tank") != true:
 		_give_tank(state)
+	# Builds were mended above without changes.
+	Zones.builds_changed()
 	today = so_far
 	# Days saved before it was counted.
 	today.get_or_add("car_park_busy", 0)
@@ -297,6 +299,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			if was is Dictionary and Parking.is_car_park(was.what) or change.build is Dictionary and Parking.is_car_park(change.build.what):
 				LaneMap.changed()
 			Parking.builds_changed()
+			if Zones.moves_zones(was, change.build):
+				Zones.builds_changed()
 			# A mark's on it where it is: it goes when it's taken down or moved, and stays when it's only filled or built up.
 			if to.get("marks", {}).has(change.id) and (change.build == null or not (was is Dictionary and same_place(was, change.build))):
 				to.marks.erase(change.id)

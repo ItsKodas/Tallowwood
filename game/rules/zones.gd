@@ -27,11 +27,37 @@ const NAME_TAKEN := "Another zone has that name."
 static var _lookup := {}
 static var _of: Variant = null
 static var _is_old := true
+# See index.
+static var _index := {}
+static var _index_of: Array = []
+static var _index_is_old := true
+# {what: how it can be in the index, "" for never}. See _kind_of.
+static var _kinds := {}
 
 
-# The lookup has to be worked out again.
+# The lookup has to be worked out again, and so does the index.
 static func changed() -> void:
 	_is_old = true
+	_index_is_old = true
+
+
+# A build's come or gone, moved, changed what it is, or been finished: what's in each zone has to be worked out again.
+static func builds_changed() -> void:
+	_index_is_old = true
+
+
+# A sign, counter, bell or prep table by its name, "storage" for any other that holds things, or "".
+static func _kind_of(what: String) -> String:
+	if what in ["sign", "counter", "bell", "prep_table"]:
+		return what
+	return "storage" if Things.BUILDS[what].has("slots") and not Things.is_loose(what) else ""
+
+
+# Whether a build changing from was to now can change what's in a zone. Filling it or building it up doesn't.
+static func moves_zones(was: Variant, now: Variant) -> bool:
+	if not was is Dictionary or not now is Dictionary:
+		return true
+	return was.what != now.what or _is_done(was) != _is_done(now) or not Homestead.same_place(was, now)
 
 
 # {cell: zone}, kept until the zones change, so nothing goes through every zone's tiles to find one. A tile in two zones
@@ -101,12 +127,67 @@ static func is_kitchen(build: Dictionary) -> bool:
 	return build.what == "fridge" or build.what == "prep_table"
 
 
+# Lowest first. 0 is for those in no zone.
 static func shops_in(state: Dictionary, zone: int) -> Array:
-	return _ids(state, func(build): return is_shop(state, build) and _zone_of(state, build) == zone)
+	return _done(state, zone, "shops")
 
 
 static func storage_in(state: Dictionary, zone: int) -> Array:
-	return _ids(state, func(build): return is_storage(build) and _zone_of(state, build) == zone)
+	return _done(state, zone, "storage")
+
+
+static func prep_tables_in(state: Dictionary, zone: int) -> Array:
+	return _done(state, zone, "prep_tables")
+
+
+# Counters, and bells that aren't on a counter, finished or not.
+static func serving_in(state: Dictionary, zone: int) -> Array:
+	return index(state).get(zone, {}).get("shops", []).filter(func(id): return state.builds[id].what != "sign")
+
+
+static func _done(state: Dictionary, zone: int, kind: String) -> Array:
+	return index(state).get(zone, {}).get(kind, []).filter(func(id): return _is_done(state.builds[id]))
+
+
+# Every zone's signs, counters, bells that aren't on a counter, storage and prep tables, finished or not, by id, lowest
+# first: {zone: {shops, storage, prep_tables}}, with 0 for those in no zone. Kept until the zones change or a build
+# comes, goes, moves, changes what it is or is finished, so selling and cooking never go through every build to find
+# them. Whatever changes where a build is without Homestead.apply calls builds_changed.
+static func index(state: Dictionary) -> Dictionary:
+	var builds: Dictionary = state.builds
+	var zones: Dictionary = state.get("zones", {})
+	if not _index_is_old and is_same(_index_of[0], builds) and is_same(_index_of[1], zones) and _index_of[2] == builds.size():
+		return _index
+	var into := {}
+	var cells := lookup(state)
+	for id: int in builds:
+		var build: Dictionary = builds[id]
+		var what: String = build.what
+		# Walls, fences and the rest are never in it, so they're never looked up.
+		var kind: Variant = _kinds.get(what)
+		if kind == null:
+			kind = _kinds.get_or_add(what, _kind_of(what))
+		if kind == "":
+			continue
+		var kinds := []
+		if kind == "sign" or kind == "counter" or kind == "bell" and Dishes.is_serving_spot(state, build):
+			kinds.append("shops")
+		if _holds(build):
+			kinds.append("storage")
+		if kind == "prep_table":
+			kinds.append("prep_tables")
+		if kinds.is_empty():
+			continue
+		var zone: Dictionary = into.get_or_add(cells.get(cell_of(state, build), 0), {"shops": [], "storage": [], "prep_tables": []})
+		for each in kinds:
+			zone[each].append(id)
+	for zone in into.values():
+		for kind in zone:
+			zone[kind].sort()
+	_index = into
+	_index_of = [builds, zones, builds.size()]
+	_index_is_old = false
+	return _index
 
 
 # Lowest first.

@@ -224,6 +224,48 @@ func test_sell_refuses_storage_rubbed_out_of_its_zone(t):
 	t.ok(land.state.money > 0 and count(shop[1], "wood") < 10, "sold")
 
 
+# A crew's land of 6000 builds, with eight signs side by side in one shop and a quarter of the rest crates: working out
+# what's on offer and what a prep table wants is quick, as every shopper and idle cook asks often. The zones' storage is
+# kept, not looked for through every build on each ask. Before it was, these took about 64 ms and 55 ms.
+func test_selling_and_cooking_are_quick_on_a_full_land(t):
+	begin()
+	var both := [{"item": "wood", "count": 20}, {"item": "stone", "count": 20}, null, null]
+	for i in 8:
+		var x := 4 + i * 4
+		put("sign", Vector2i(x, 1), {"sells": ["wood", "stone", "pumpkins"]})
+		for c in 6:
+			put("crate", Vector2i(x - 2 + c % 3, 3 + c / 3), {"slots": both.duplicate(true)})
+	put("counter", Vector2i(10, 14))
+	put("fridge", Vector2i(12, 16))
+	var table := put("prep_table", Vector2i(8, 16))
+	put("menu_board", Vector2i(10, 11))
+	# The rest straight into the state, as nothing's beside a shop.
+	var kinds := ["fence", "light_post", "crate", "planter"]
+	var k := 0
+	while land.state.builds.size() < 6000:
+		var build := {"what": kinds[k % 4], "cell": Vector2i(k % 88, 20 + (k / 88) % 48), "turn": 0, "left": 0}
+		if build.what == "crate":
+			build.slots = [{"item": "wood", "count": 5}, null, null, null]
+		Homestead.apply(land.state, {"do": "build", "id": land.state.next_id, "build": build})
+		k += 1
+	t.eq(land.state.zones.size(), 1, "one shop")
+	var state := land.state
+	t.eq(Homestead.on_offer(state).get("wood", []).size(), 48, "every crate by the signs is on offer, and no other")
+	# The best of three, so a busy PC doesn't fail it: it's the code being timed.
+	var offer := 1 << 30
+	var cook := 1 << 30
+	for i in 3:
+		var began := Time.get_ticks_usec()
+		Homestead.on_offer(state)
+		offer = mini(offer, Time.get_ticks_usec() - began)
+		began = Time.get_ticks_usec()
+		Staff.wanted_dish(land, SAM, state.builds[table])
+		cook = mini(cook, Time.get_ticks_usec() - began)
+	print("  on_offer took %d us, wanted_dish %d us" % [offer, cook])
+	t.ok(offer < 12000, "what's on offer in under 12 ms: %d us" % offer)
+	t.ok(cook < 25000, "what a prep table wants in under 25 ms: %d us" % cook)
+
+
 # A real window, so the panel lays out as it would.
 func in_session() -> void:
 	begin()
