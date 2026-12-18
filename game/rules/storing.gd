@@ -1,0 +1,126 @@
+class_name Storing
+extends RefCounted
+
+# What a piece of storage can be set up to take. A setup is {tags, items, by} in the build's takes: anything with one of the
+# tags, or on the list of items. No takes at all means Anything the kind can hold. See Homestead.takes for what it can hold.
+
+const TAGS := ["Raw", "Wood", "Stone", "Building", "Farming", "Produce", "Food", "Meal", "Gear"]
+# Most ids in one request, so it stays small enough to send.
+const MOST_AT_ONCE := 120
+
+
+static func tags_of(item: String) -> Array:
+	return Things.ITEMS.get(item, {}).get("tags", [])
+
+
+# What the kind can hold, in order.
+static func items_for(what: String) -> Array:
+	return Things.BUILDS[what].get("only", Things.STORABLE)
+
+
+# The tags that have something in them this kind can hold, in the order they're listed.
+static func tags_for(what: String) -> Array:
+	var held := items_for(what)
+	return TAGS.filter(func(tag): return held.any(func(item): return tag in tags_of(item)))
+
+
+# Storage that's built. Goods on the ground and stockpiles have no setup.
+static func can_set(what: String) -> bool:
+	var kind: Dictionary = Things.BUILDS[what]
+	return (kind.get("in", "") == "Storage" or what == "fridge") and not kind.get("is_loose", false) and not kind.get("is_stockpile", false)
+
+
+static func wants(build: Dictionary, item: String) -> bool:
+	if not Homestead.takes(build.what, item):
+		return false
+	var takes: Variant = build.get("takes")
+	if takes == null:
+		return true
+	return item in takes.items or tags_of(item).any(func(tag): return tag in takes.tags)
+
+
+# It was set up for this, rather than being open to Anything.
+static func is_set_for(build: Dictionary, item: String) -> bool:
+	return build.get("takes") != null and wants(build, item)
+
+
+# The same storage in three bands, each in the order it came: set up for the item, then set to Anything, then the rest.
+static func wanting_first(state: Dictionary, ids: Array, item: String) -> Array:
+	var set_up := []
+	var open := []
+	var rest := []
+	for id in ids:
+		var build: Dictionary = state.builds[id]
+		if is_set_for(build, item):
+			set_up.append(id)
+		elif build.get("takes") == null:
+			open.append(id)
+		else:
+			rest.append(id)
+	return set_up + open + rest
+
+
+# What's in it that it doesn't want. A fridge only ever holds dishes, so it has none.
+static func strays(build: Dictionary) -> Array:
+	var out := []
+	if build.what == "fridge":
+		return out
+	for slot in build.get("slots", []):
+		if slot != null and not wants(build, slot.item) and not slot.item in out:
+			out.append(slot.item)
+	return out
+
+
+# The setup once a tag or an item is switched on or off, or null for Anything. Just one of tag and item is given.
+static func toggled(build: Dictionary, tag: String, item: String, is_on: bool) -> Variant:
+	var current: Variant = build.get("takes")
+	if (tag == "") == (item == ""):
+		return current
+	if tag != "" and not tag in tags_for(build.what):
+		return current
+	if item != "" and not item in items_for(build.what):
+		return current
+	var tags: Array = current.tags.duplicate() if current != null else []
+	var items: Array = current.items.duplicate() if current != null else []
+	var list: Array = tags if tag != "" else items
+	var name := tag if tag != "" else item
+	if is_on and not name in list:
+		list.append(name)
+	elif not is_on:
+		list.erase(name)
+	tags.sort_custom(func(a, b): return TAGS.find(a) < TAGS.find(b))
+	if tags.is_empty() and items.is_empty():
+		return null
+	return {"tags": tags, "items": items}
+
+
+# A setup that came from somewhere else, kept to what this kind can take. Null if nothing's left.
+static func cleaned(takes: Variant, what: String) -> Variant:
+	if not takes is Dictionary or not takes.get("tags") is Array or not takes.get("items") is Array:
+		return null
+	var allowed_tags := tags_for(what)
+	var allowed_items := items_for(what)
+	var tags := []
+	for tag in takes.tags:
+		if tag is String and tag in allowed_tags and not tag in tags:
+			tags.append(tag)
+	tags.sort_custom(func(a, b): return TAGS.find(a) < TAGS.find(b))
+	var items := []
+	for item in takes.items:
+		if item is String and item in allowed_items and not item in items:
+			items.append(item)
+	if tags.is_empty() and items.is_empty():
+		return null
+	return {"tags": tags, "items": items}
+
+
+# For checking a save: no setup, or a whole one with names that exist.
+static func is_sound(takes: Variant) -> bool:
+	if takes == null:
+		return true
+	if not takes is Dictionary or not takes.get("tags") is Array or not takes.get("items") is Array:
+		return false
+	if takes.has("by") and not takes.by is String:
+		return false
+	return takes.tags.all(func(tag): return tag is String and tag in TAGS) \
+		and takes.items.all(func(item): return item is String and Things.ITEMS.has(item))

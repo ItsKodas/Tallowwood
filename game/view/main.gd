@@ -302,6 +302,7 @@ func _process(delta: float) -> void:
 	if arrival != null:
 		arrival.step(delta)
 		arrival.show_box(not around.has_menu())
+	_keep_storage_map()
 	if not Session.is_paused() or arrival != null and not around.has_menu():
 		hands.step(delta, _pointer, _hands_free())
 		# Both are kept maps, so this only draws again when something changed.
@@ -849,7 +850,9 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == "fridge" and not Session.state.people[Session.me].get("plates", []).is_empty() and many == Things.STACK:
 		Session.ask("put_plates", {"id": id})
 	elif build.has("slots"):
-		_open(StoragePanel.new(id))
+		var storage := StoragePanel.new(id)
+		storage.set_up.connect(_set_up)
+		_open(storage)
 	elif build.has("sells"):
 		_open(SignPanel.new(id))
 	elif Things.BUILDS[build.what].get("makes", false):
@@ -969,6 +972,43 @@ func toggle_phone(app := "") -> void:
 			close_panel()
 			_picking_post = name)
 		_open(phone)
+
+
+# The world's Set up: the phone, sideways on Storage, with that one picked.
+func _set_up(id: int) -> void:
+	close_panel()
+	toggle_phone(PhonePanel.STORAGE)
+	if panel is PhonePanel and panel.storage() != null:
+		panel.storage().pick([id])
+
+
+# The Storage app's map, while it's open on the phone, or null.
+func _storage_map() -> StorageMap:
+	return panel.storage().map if panel is PhonePanel and panel.storage() != null else null
+
+
+# While Storage is open, WASD looks round its map and I stay put, unless the M map or build mode has the keys. The keys
+# come back by themselves once the app's gone.
+func _keep_storage_map() -> void:
+	var storing := _storage_map()
+	if storing == null:
+		return
+	panel.storage().spots_from = _storage_spots
+	if map.visible or build_mode.is_on:
+		folks.keys.give_back(storing)
+	else:
+		folks.keys.take(storing)
+	storing.has_keys = folks.keys.are_free_but(storing)
+
+
+# Everyone here and every staff walker, for the Storage map's dots.
+func _storage_spots() -> Array:
+	var out: Array = folks.all_places().values()
+	for one: Dictionary in Session.state.get("staff", {}).values():
+		var above: Variant = _highway.above(one.get("look", 0))
+		if above is Vector3:
+			out.append(Vector2(above.x, above.z))
+	return out
 
 
 # E: sits me down beside a seat, and otherwise shows me and my backpack. With something open, it closes it.
@@ -1147,11 +1187,13 @@ func _place_panel() -> void:
 	if panel is PrepStrip:
 		_place_strip()
 		return
-	var room := Vector2(size.x, hud.top_of_bar())
+	# A sideways phone goes under the clock in the corner, so it never covers it.
+	var top := hud.corner().end.y if panel is PhonePanel and panel.is_sideways else 0.0
+	var room := Vector2(size.x, hud.top_of_bar() - top)
 	if panel is PhonePanel:
 		panel.room = room - Vector2.ONE * Hud.MARGIN
 	panel.reset_size()
-	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO)
+	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO) + Vector2(0.0, top)
 	hud.make_way(0.0)
 	if panel is CharacterPanel:
 		return
@@ -1495,6 +1537,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo and map.visible:
 		if folks.keys.are_free_but(map):
 			_hear_map_key(event)
+	elif event is InputEventKey and event.pressed and not event.echo and _storage_map() != null:
+		# Only walking is the map's: P and the rest still work.
+		if folks.keys.are_free_but(_storage_map()):
+			_hear_key(event)
 	elif event is InputEventKey and event.pressed and not event.echo and folks.keys.are_free():
 		_hear_key(event)
 

@@ -3,6 +3,18 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## Next version
+
+- Storage: a new app on the phone turns it sideways and shows the plot from above, with all your storage on it and a
+  bar for how full each is. Click one, or drag a box around several, and set what they take: kinds of things like Food,
+  Wood or Gear, or single items. Copy one's setup and Paste it onto others.
+- Storage holding something it doesn't take gets a mark on the map, and its panel, in the world and in the app, says
+  what doesn't belong.
+- Storage that's set up won't take anything else by hand: "That doesn't go in here." Taking things out works as before.
+- What a workbench makes, or a wall taken down leaves, goes to storage that takes it first, and anywhere else if there's
+  no room.
+- Storage says what it takes when you open it, and Set up opens the phone's Storage app on it.
+
 ## 0.5.0 (18 December 2026)
 
 - Steam: friends see what you're doing in their friends list, the same as on Discord: on the title screen, playing solo
