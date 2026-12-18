@@ -94,6 +94,13 @@ func is_cut(i: int) -> bool:
 	return cuts[i] >= CUTS
 
 
+# How many pieces of food are left on its pile, once it's chopped: what the lot takes, less what's in the bowl, on the pile
+# of finished ones, and in hand.
+func left_of(food: String) -> int:
+	var each: int = NEEDS[dish].count(food)
+	return each * (plates - stacked) - in_bowl.count(food) - (1 if held == food else 0)
+
+
 func is_on_bowl(at: Vector2) -> bool:
 	return absf(at.x - BOWL.x) <= BOWL_REACH and at.y >= 0.0 and at.y <= 1.0
 
@@ -138,7 +145,7 @@ func press(at: Vector2) -> Array[String]:
 				held = "roll"
 				_roll_from = at.x
 				_rolled_before = rolled
-			elif food_at(at) >= 0:
+			elif food_at(at) >= 0 and left_of(foods[food_at(at)]) > 0:
 				held = foods[food_at(at)]
 				said.append("pick")
 		STACK:
@@ -198,13 +205,13 @@ func _put(at: Vector2) -> Array[String]:
 		"bowl":
 			if at.x >= PILE_FROM:
 				stacked += 1
+				in_bowl.clear()
+				rolled = 0.0
 				said.append("stack")
 				if stacked >= plates:
 					step = DONE
 					said.append("done")
 				else:
-					in_bowl.clear()
-					rolled = 0.0
 					_next(TOGETHER, said)
 			else:
 				said.append("miss")

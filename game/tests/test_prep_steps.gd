@@ -287,3 +287,30 @@ func test_the_mouse_leaving_the_board_drops_what_a_click_picked_up(t):
 	board.notification(Control.NOTIFICATION_MOUSE_EXIT)
 	t.eq(board.steps.held, "", "back to its pile, so a click on the world doesn't leave it stuck")
 	board.free()
+
+
+func test_each_pile_holds_just_what_the_lot_takes(t):
+	var steps := PrepSteps.new("salad_sandwich", 4)
+	chop_all(steps)
+	t.eq([steps.left_of("loaves"), steps.left_of("lettuces"), steps.left_of("tomatoes")], [8, 4, 4], "two slices a sandwich")
+	steps.press(food_spot(steps, "loaves"))
+	t.eq(steps.left_of("loaves"), 7, "one in hand")
+	steps.drag_to(OFF_THE_BOARD)
+	steps.release(OFF_THE_BOARD)
+	t.eq(steps.left_of("loaves"), 8, "back on the pile")
+	drag(steps, "loaves")
+	t.eq(steps.left_of("loaves"), 7, "one in the sandwich")
+	build_one(steps)
+	stack(steps)
+	t.eq([steps.left_of("loaves"), steps.left_of("lettuces"), steps.left_of("tomatoes")], [6, 3, 3], "one sandwich made")
+
+
+func test_the_last_serving_empties_every_pile(t):
+	for dish in PrepSteps.NEEDS:
+		var steps := PrepSteps.new(dish, PrepSteps.MOST)
+		chop_all(steps)
+		for i in PrepSteps.MOST:
+			build_one(steps)
+			stack(steps)
+		for food in steps.foods:
+			t.eq(steps.left_of(food), 0, "%s: no %s left over" % [dish, food])

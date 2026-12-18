@@ -5,6 +5,8 @@ extends RefCounted
 
 # What each kind of produce looks like once it's chopped. Bread and wraps aren't.
 const PIECES := {"lettuces": "pieces_lettuce", "tomatoes": "pieces_tomato", "radishes": "pieces_radish", "pumpkins": "pieces_pumpkin", "strawberries": "pieces_strawberry", "pineapples": "pieces_pineapple"}
+# One piece of each, for the pile on the board, counted out. Bread's is a slice.
+const PIECE := {"lettuces": "piece_lettuce", "tomatoes": "piece_tomato", "radishes": "piece_radish", "pumpkins": "piece_pumpkin", "strawberries": "piece_strawberry", "pineapples": "piece_pineapple", "loaves": "slice_bread"}
 
 const PICTURES := {
 	"pieces_lettuce": """
@@ -37,6 +39,30 @@ rrrrrrR
 yYyyYyY
 yyYyyyY
 .YY.YY.""",
+	"piece_lettuce": """
+.lg.
+glgl
+.gl.""",
+	"piece_tomato": """
+.rr.
+rwrR
+.RR.""",
+	"piece_radish": """
+.ww.
+wrww
+.rr.""",
+	"piece_pumpkin": """
+.oy.
+oyoY
+.YY.""",
+	"piece_strawberry": """
+.rr.
+ryrR
+.rR.""",
+	"piece_pineapple": """
+.yy.
+yYyY
+.YY.""",
 	"knife": """
 .BB.
 .BB.
@@ -185,3 +211,8 @@ static func texture(name: String) -> ImageTexture:
 # The picture for this produce chopped up, or "" for what's not chopped.
 static func pieces_of(item: String) -> String:
 	return PIECES.get(item, "")
+
+
+# The picture for one piece of this food, as it lies on its pile.
+static func piece_of(item: String) -> String:
+	return PIECE.get(item, "")

@@ -5,7 +5,8 @@ extends RefCounted
 const NAMES := [
 	"pieces_lettuce", "pieces_tomato", "pieces_radish", "pieces_pumpkin", "pieces_strawberry", "pieces_pineapple",
 	"knife", "bowl", "bowl_lid", "slice_bread", "layer_lettuce", "layer_tomato", "sandwich_paper", "wrap_flat", "wrap_rolled",
-	"wrap_bag", "cup", "cup_lid", "fridge", "plate", "wrap_plain",
+	"wrap_bag", "cup", "cup_lid", "fridge", "plate", "wrap_plain", "piece_lettuce", "piece_tomato", "piece_radish",
+	"piece_pumpkin", "piece_strawberry", "piece_pineapple",
 ]
 
 
@@ -26,3 +27,9 @@ func test_pieces_for_everything_chopped(t):
 	for dish in Dishes.ALL:
 		for item in Dishes.RECIPES[dish].takes:
 			t.ok(PrepPictures.pieces_of(item) == "" or PrepPictures.PICTURES.has(PrepPictures.pieces_of(item)), item)
+
+
+func test_one_piece_for_everything_on_the_board(t):
+	for dish in PrepSteps.NEEDS:
+		for food in PrepSteps.NEEDS[dish]:
+			t.ok(PrepPictures.PICTURES.has(PrepPictures.piece_of(food)), food)

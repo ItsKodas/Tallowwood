@@ -109,7 +109,8 @@ A piece dropped anywhere but the bowl, or one the bowl doesn't take yet (a secon
 the filling), slides back to its pile. That costs a moment, never food. **What the bowl still takes shows faintly above it**,
 so nobody has to guess the order. A drag works, and so does a click to pick a piece up and another click to put it down, for
 trackpads. If the window loses the mouse mid-drag, the piece goes back. Chopping makes just what's needed, so nothing is
-left over. *(my call, after the reviewers)*
+left over. **Each pile shows one piece for every piece left** (8 slices for a sandwich lot, 4 of everything else), going
+down as they go into the bowl and back up when one slides back. *(owner, 18 December)* *(my call, after the reviewers)*
 
 **3. Stack.** When a serving is finished, **drag it to the pile** at the right. It lands on top with a small sticker with your
 name on it, and a fresh empty bowl appears in the middle. Steps 2 and 3 repeat until the lot's 5 to 8 servings are on the

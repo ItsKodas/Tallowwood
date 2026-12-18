@@ -182,13 +182,29 @@ func _pieces(food: String, spot: Vector2, tint := Color.WHITE) -> void:
 		_picture("slice_bread", spot, tint)
 
 
+# Where piece k of a pile lies, around a food's spot: rows of three from the bottom, each row nudged along, so it looks
+# heaped. Bread's slices lean in a stack instead.
+func _heap_spot(food: String, spot: Vector2, k: int) -> Vector2:
+	var dot := _dot()
+	var piece := PrepPictures.texture(PrepPictures.piece_of(food)).get_size() * dot / size.max(Vector2.ONE)
+	if food == "loaves":
+		return spot + Vector2((k % 2) * dot / maxf(size.x, 1.0), 0.18 - k * dot * 1.5 / maxf(size.y, 1.0))
+	var row := k / 3
+	return spot + Vector2(((k % 3) - 1 + (row % 2) * 0.5) * piece.x * 1.1, 0.16 - row * piece.y * 0.8)
+
+
+# A chopped food's pile, one picture for each piece left.
+func _draw_heap(food: String, spot: Vector2) -> void:
+	for k in steps.left_of(food):
+		_picture(PrepPictures.piece_of(food), _heap_spot(food, spot, k))
+
+
 func _draw_food() -> void:
 	var dot := _dot()
 	for i in steps.foods.size():
 		var spot := Vector2(steps.food_x(i), 0.6)
 		if steps.is_cut(i):
-			_pieces(steps.foods[i], spot)
-			_pieces(steps.foods[i], spot + Vector2(0.02, -0.12))
+			_draw_heap(steps.foods[i], spot)
 			continue
 		var icon := Icons.texture(steps.foods[i])
 		_texture(icon, spot)
@@ -255,7 +271,7 @@ func _draw_held() -> void:
 		"bowl":
 			_draw_bowl(steps.hand)
 		_:
-			_pieces(steps.held, steps.hand)
+			_picture(PrepPictures.piece_of(steps.held), steps.hand)
 
 
 # Where a serving on the pile goes: two side by side, then up.
