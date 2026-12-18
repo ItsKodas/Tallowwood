@@ -278,6 +278,91 @@ static func beside(state: Dictionary, build: Dictionary) -> int:
 	return best
 
 
+# For a save from before zones, once: shops round its signs, counters and bells, with the storage that sold going on
+# selling, and private storage kept out. Zones made here made themselves, with no limit on their size, and there may be
+# more than MOST. Only finished builds count, and every tie goes to the lower id, so the order builds are found in
+# doesn't matter.
+static func from_old(state: Dictionary) -> void:
+	var zones: Dictionary = state.zones
+	var kept: Dictionary = state.kept_out
+	# Private storage is kept out, but not stockpiles of what drivers never buy, which were private by default.
+	for build in state.builds.values():
+		if is_storage(build) and build.get("is_private", false) and (Things.sells_from(build.what) or not Things.is_stockpile(build.what)):
+			for cell in Plot.cells_of(build):
+				if Plot.is_land(cell):
+					kept[cell] = true
+	# Signs, counters and bells grouped as growing groups them: chained, each within 10 of another's room. A zone for
+	# each group, in order of its lowest id.
+	var shops := _ids(state, func(build): return is_shop(state, build))
+	var zone_for := {}
+	var id: int = state.next_zone
+	for first in shops:
+		if zone_for.has(first):
+			continue
+		zone_for[first] = id
+		var group := [first]
+		while not group.is_empty():
+			var one: Dictionary = state.builds[group.pop_back()]
+			for other in shops:
+				if not zone_for.has(other) and _are_linked(one, state.builds[other]):
+					zone_for[other] = id
+					group.append(other)
+		zones[id] = {"name": next_name(state), "cells": {}, "by": "", "is_auto": true, "is_painted": false}
+		id += 1
+	state.next_zone = id
+	# {cell: zone}
+	var taken := {}
+	# Storage that sells today goes to the zone of the nearest sign that lists something in it, or else the nearest
+	# sign, as long as it's within 10 of one.
+	var signs: Array = shops.filter(func(shop): return state.builds[shop].what == "sign")
+	for storage in _ids(state, func(build): return is_storage(build) and not is_kitchen(build) and not build.get("is_private", false)):
+		var build: Dictionary = state.builds[storage]
+		var nearest := 0
+		var lists := 0
+		var least := INF
+		var least_listing := INF
+		for sign in signs:
+			var far := Plot.far_from(Plot.middle_of(state.builds[sign]), Plot.area(build))
+			if far > Homestead.SELLS_WITHIN:
+				continue
+			if far < least - 0.001:
+				nearest = sign
+				least = far
+			var goods: Array = state.builds[sign].get("sells", [])
+			if far < least_listing - 0.001 and goods.any(func(item): return Bag.count(build.get("slots", []), item) > 0):
+				lists = sign
+				least_listing = far
+		var sells_at := lists if lists != 0 else nearest
+		if sells_at != 0 and Plot.is_land(cell_of(state, build)):
+			taken[cell_of(state, build)] = zone_for[sells_at]
+	# Then the tiles shop builds want, all worked out before any are given out, go to the zone of the nearest build that
+	# wants them. Kept-out tiles don't, but a build's own tile always counts.
+	# {cell: [how far, id]}
+	var nearest_to := {}
+	for shop in shops:
+		var build: Dictionary = state.builds[shop]
+		var own := cell_of(state, build)
+		var middle := Plot.middle_of(build)
+		for cell in wants(state, build):
+			if taken.has(cell) or (cell != own and kept.has(cell)) or not Plot.is_land(cell):
+				continue
+			var far := _tile_from(cell, middle)
+			if not nearest_to.has(cell) or far < nearest_to[cell][0] - 0.001:
+				nearest_to[cell] = [far, shop]
+	for cell in nearest_to:
+		taken[cell] = zone_for[nearest_to[cell][1]]
+	for cell in taken:
+		zones[taken[cell]].cells[cell] = true
+		kept.erase(cell)
+	changed()
+
+
+# Whether either's middle is within 10 of the room round the other.
+static func _are_linked(one: Dictionary, other: Dictionary) -> bool:
+	return (Plot.far_from(Plot.middle_of(one), Plot.area(other).grow(ROOM)) <= 10.0
+		or Plot.far_from(Plot.middle_of(other), Plot.area(one).grow(ROOM)) <= 10.0)
+
+
 # On load: drops whatever isn't sound. A long name is cut, a cell that isn't a tile on the plot goes, a cell in two zones
 # stays in the lower id, and a kept-out cell that's in a zone stays in the zone. Who made it and its flags are mended.
 # next_zone ends up above every id.

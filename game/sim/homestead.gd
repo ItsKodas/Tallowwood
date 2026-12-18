@@ -151,6 +151,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# Land from before it was bigger grows first, so everything after sees it where it is now. Session has done this already
 	# for a save it opens, and moved everyone too.
 	OldLand.grow(state)
+	# A save from before zones gets them once its stockpiles are sorted out, below.
+	var is_old := not state.has("zones")
 	# Older saves don't have them.
 	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking", "strings", "marks", "zones", "kept_out"]:
 		state.get_or_add(field, {})
@@ -199,6 +201,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 			if Things.BUILDS.has(build.what) and Things.is_stockpile(build.what) and Things.sells_from(build.what):
 				build.is_private = false
 		state.piles_sell = true
+	if is_old:
+		Zones.from_old(state)
 	# Everyone from before backpacks gets one, and from before watering cans, no water.
 	for person in state.people.values():
 		Carry.fill_in(person)
