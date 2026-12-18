@@ -338,9 +338,9 @@ static func can_share(one: String, other: String) -> bool:
 	return (BUILDS[one].in == "Ground") != (BUILDS[other].in == "Ground")
 
 
-# {side: who} for every side it's used from, or {} for what nobody uses. Customers leave private storage alone. Anything that
-# doesn't say is used from all the way round.
-static func sides_of(build: Dictionary) -> Dictionary:
+# {side: who} for every side it's used from, or {} for what nobody uses. Customers leave storage in the back store alone, so
+# is_back makes storage only ours. Anything that doesn't say is used from all the way round.
+static func sides_of(build: Dictionary, is_back := false) -> Dictionary:
 	var kind: Dictionary = BUILDS[build.what]
 	var who := ANYONE if kind.has("slots") else US if kind.has("makes") or kind.has("is_bed") or build.what == "sign" else ""
 	if who == "" or is_loose(build.what):
@@ -349,7 +349,7 @@ static func sides_of(build: Dictionary) -> Dictionary:
 	if out.is_empty():
 		for side in SIDES:
 			out[side] = who
-	if build.get("is_private", false):
+	if is_back and kind.has("slots"):
 		for side in out:
 			out[side] = US
 	return out

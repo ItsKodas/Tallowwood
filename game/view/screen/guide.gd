@@ -48,8 +48,6 @@ static func next(state: Dictionary) -> Array:
 	if Homestead.on_offer(state).is_empty():
 		if signs.any(func(sign): return sign.sells.any(func(item): return Homestead.stock_near(state, sign, item) > 0)):
 			return [{"icon": "sign"}, {"words": "Store more than you're keeping, or keep less at the sign"}, {"key": "F"}]
-		if signs.any(func(sign): return sign.sells.any(func(item): return Homestead.stock_near(state, sign, item, true) > 0)):
-			return [{"icon": "crate"}, {"words": "Click the storage near the sign and let drivers buy"}]
 		return [{"icon": "crate"}, {"words": "Put what's on the sign in storage near it"}]
 	return [{"icon": "ute"}, {"words": "Keep gathering. Drivers will stop."}]
 

@@ -32,7 +32,7 @@ func test_it_keeps_everything(t):
 	begin()
 	var id := put("crate")
 	land.state.builds[id].slots[2] = {"item": "wood", "count": 7}
-	land.set_build(id, {"is_private": true})
+	land.set_build(id, {"takes": {"tags": [], "items": ["wood"]}})
 	var before: Dictionary = land.state.builds[id].duplicate(true)
 	t.eq(move(id, THERE, 3), "", "")
 	t.eq(land.state.builds[id], before.merged({"cell": THERE, "turn": 3}, true), "only where it is has changed")

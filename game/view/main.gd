@@ -688,6 +688,11 @@ func _on_changed(change: Dictionary) -> void:
 			_houses.change()
 		"keep", "rest_open":
 			_signs_are_old = true
+		"zone", "zone_name", "zone_cells", "kept_out":
+			_signs_are_old = true
+			var line := zone_line(change, Session.me)
+			if line != "":
+				around.news.say(line, 4.0)
 		"shop":
 			_signs_are_old = true
 			if change.by != Session.me:
@@ -786,8 +791,19 @@ func _on_changed(change: Dictionary) -> void:
 			_darkness = 1.0
 	if change.do in ["build", "wild"]:
 		_houses.look_in_front()
-	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "staff"]:
+	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "staff", "zone", "zone_name", "zone_cells", "kept_out"]:
 		panel.refresh()
+
+
+# What everyone else hears of a zone someone changed, read from the change, as the zone may be gone. Nothing for one that
+# changed by itself.
+static func zone_line(change: Dictionary, me: String) -> String:
+	if not change.get("says", false) or change.by == me:
+		return ""
+	var words := "%s changed %s"
+	if change.do == "zone":
+		words = "%s deleted %s" if change.zone == null else "%s made %s"
+	return words % [change.by, change.name]
 
 
 func _show_hit(hit: Dictionary) -> void:

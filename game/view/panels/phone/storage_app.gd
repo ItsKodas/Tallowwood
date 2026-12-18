@@ -2,16 +2,22 @@ class_name StorageApp
 extends VBoxContainer
 
 # Where everything's kept: the plot from above, and what each storage takes. The phone turns sideways for it. Storage
-# picked on the map shows in the panel beside it: what's in it, and chips for what it takes, for one or many at once.
+# picked on the map shows in the panel beside it: what's in it, and chips for what it takes, for one or many at once. The
+# Zones tab has the shops' zones beside the same map instead.
 
 signal back
 
+# The tabs, as the map's modes.
+const STORAGE_TAB := StorageMap.STORAGE
+const ZONES_TAB := StorageMap.ZONES
 const ANYTHING := "Anything"
 const ADD_ITEM := "+ Item"
 const ONLY_THIS := "Only this"
 const COPY := "Copy"
 const PASTE := "Paste"
 const PICKED := "%d picked"
+# One picked, and the shop it's in.
+const NAMED := "%s (%s)"
 const CANT_TAKE := "%d can't take %s"
 const STRAYS := "Doesn't belong: %s"
 const TAKES := "Takes:"
@@ -28,12 +34,16 @@ const WORDS := Brush.WORDS - 1
 static var copied: Variant = null
 static var has_copied := false
 
+# The tab that's open, and {tab: its button}.
+var tab := STORAGE_TAB
+var tab_buttons := {}
 # The storage picked, by id.
 var picked_ids: Array = []
-# The rest of the screen, under the tabs: the map, and the side panel.
+# The rest of the screen, under the tabs: the map, and the side panel for the tab that's open.
 var body := HBoxContainer.new()
 var map := StorageMap.new()
 var panel: ChunkyPanel
+var zones: ZonesSide
 var title := Chunky.label("", Brush.WORDS)
 # What's in what's picked, a stack for each item with them all added up.
 var stacks: SlotRow = null
@@ -97,15 +107,37 @@ func _init() -> void:
 	panel.custom_minimum_size.x = WIDE
 	panel.size_flags_vertical = Control.SIZE_FILL
 	body.add_child(panel)
+	zones = ZonesSide.new(map)
+	zones.ask = func(action: String, args: Dictionary) -> void: ask.call(action, args)
+	zones.visible = false
+	map.zone_picked.connect(zones.pick)
+	body.add_child(zones)
 	_show()
 
 
-# Back, and a tab for each part of the app. Zones come later.
+# Back, and a tab for each part of the app. The open one is the main button.
 func _tabs() -> Control:
-	var storage := ChunkyButton.new([{"words": "Storage"}])
-	storage.is_main = true
-	storage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return Chunky.row([ChunkyButton.new([{"words": "Back"}], func(): back.emit()), storage], 10)
+	var row := [ChunkyButton.new([{"words": "Back"}], func(): back.emit())]
+	for each: Array in [[STORAGE_TAB, "Storage"], [ZONES_TAB, "Zones"]]:
+		var button := ChunkyButton.new([{"words": each[1]}], show_tab.bind(each[0]))
+		button.is_main = each[0] == tab
+		tab_buttons[each[0]] = button
+		row.append(button)
+	return Chunky.row(row, 10)
+
+
+# Each tab keeps what's picked on it. The map picks storage or zones to match.
+func show_tab(which: String) -> void:
+	if which == tab:
+		return
+	tab = which
+	for each in tab_buttons:
+		tab_buttons[each].is_main = each == tab
+	panel.visible = tab == STORAGE_TAB
+	zones.visible = tab == ZONES_TAB
+	map.mode = tab
+	_pointed = ""
+	refresh()
 
 
 # Picked on the map, or by the world's Set up. Storage that's gone isn't picked.
@@ -120,10 +152,14 @@ func pick(ids: Array) -> void:
 	refresh()
 
 
-# Each frame the phone's open. Storage a friend has taken down drops out, so it's never counted or sent.
+# Each frame the phone's open. Storage a friend has taken down drops out, so it's never counted or sent. On the Zones tab
+# only the zones' side is kept up, and the Storage side catches up when it's back.
 func refresh() -> void:
 	map.spots = spots_from.call()
 	if not Session.is_in():
+		return
+	if tab == ZONES_TAB:
+		zones.refresh()
 		return
 	var standing := _standing(picked_ids)
 	if standing != picked_ids:
@@ -152,7 +188,26 @@ func _standing(ids: Array) -> Array:
 func _now() -> Array:
 	var builds: Dictionary = Session.state.builds
 	var each := picked_ids.map(func(id): return [builds[id].what, builds[id].get("takes")])
-	return [picked_ids.duplicate(), each, has_copied, copied, _is_adding, _only].duplicate(true)
+	# Which shop each is in, by name too, so the title follows a friend's paint or a new name.
+	var zones: Dictionary = Session.state.get("zones", {})
+	var shops := _zones().map(func(zone): return [zone, zones[zone].name if zone != 0 else ""])
+	return [picked_ids.duplicate(), each, shops, has_copied, copied, _is_adding, _only].duplicate(true)
+
+
+# The zone each picked storage is in, or 0 for the back store. A fridge goes by Zones.kitchen_zone, so one on a sign's
+# room is in the back store until there's a counter or bell in the zone. That's the same for every kitchen in a zone, so
+# it's only worked out once a zone.
+func _zones() -> Array:
+	var state := Session.state
+	var kitchens := {}
+	return picked_ids.map(func(id):
+		var build: Dictionary = state.builds[id]
+		var zone := Zones.zone_of(state, id)
+		if zone == 0 or not Zones.is_kitchen(build):
+			return zone
+		if not kitchens.has(zone):
+			kitchens[zone] = Zones.kitchen_zone(state, build)
+		return kitchens[zone])
 
 
 func _contents() -> Array:
@@ -263,7 +318,10 @@ func _show() -> void:
 		_parts.add_child(PhonePanel.words(HOW, WORDS, Brush.LIGHT, INNER))
 		return
 	var state := Session.state
-	title.text = Things.BUILDS[state.builds[picked_ids[0]].what].name if picked_ids.size() == 1 else PICKED % picked_ids.size()
+	title.text = PICKED % picked_ids.size()
+	if picked_ids.size() == 1:
+		var zone: int = _zones()[0]
+		title.text = NAMED % [Things.BUILDS[state.builds[picked_ids[0]].what].name, state.zones[zone].name if zone != 0 else Zones.BACK_STORE]
 	_show_contents()
 	if settable.is_empty():
 		return
