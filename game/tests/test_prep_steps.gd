@@ -366,6 +366,7 @@ func test_the_rolled_wrap_shows_only_once_rolling_starts_and_sits_on_the_flat_on
 	for clicks in [1, 2]:
 		board.steps.press(PrepSteps.BOWL)
 		board.steps.release(PrepSteps.BOWL)
+		board._process(1.0)
 		var left := 1.0 - board.steps.rolled
 		var top := PrepSteps.BOWL.y + high * 0.5 - high * left
 		var at := board.log_at(PrepSteps.BOWL)

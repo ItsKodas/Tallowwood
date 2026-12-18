@@ -309,6 +309,8 @@ func test_clicks_alone_make_a_salad_and_sound_right(t):
 	var lettuce := Vector2(steps.food_x(steps.foods.find("lettuces")), 0.5)
 	board.feed_press(lettuce)
 	board.feed_release(lettuce)
+	t.eq(heard, [], "heard when it lands in the bowl")
+	board.land_now()
 	t.eq(heard, ["put_leafy"], "one sound for one click")
 	heard.clear()
 	board.feed_press(lettuce)
@@ -324,7 +326,67 @@ func test_clicks_alone_make_a_salad_and_sound_right(t):
 		board.feed_press(PrepSteps.BOWL)
 		board.feed_release(PrepSteps.BOWL)
 	t.ok(steps.is_done(), "every serving on the pile")
+	t.ok(not "finished" in heard, "the last one's still hopping on")
+	board.land_now()
 	t.ok("finished" in heard, "%s" % [heard])
+	await _end(tree)
+
+
+# Makes a garden salad with clicks alone, and leaves the last serving hopping onto the pile.
+func _click_a_salad(board: PrepBoard) -> void:
+	var steps := board.steps
+	for i in steps.foods.size():
+		for j in PrepSteps.CUTS:
+			board.feed_press(Vector2(steps.food_x(i), 0.5))
+			board.feed_release(Vector2(steps.food_x(i), 0.5))
+	for k in steps.plates:
+		for food in PrepSteps.NEEDS[steps.dish]:
+			var from := Vector2(steps.food_x(steps.foods.find(food)), 0.5)
+			board.feed_press(from)
+			board.feed_release(from)
+		board.feed_press(PrepSteps.BOWL)
+		board.feed_release(PrepSteps.BOWL)
+
+
+func test_a_clicked_lot_goes_off_once_its_last_serving_lands(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree)
+	strip.pick("garden_salad")
+	await _pass(0.5)
+	_click_a_salad(strip.board)
+	t.ok(strip.steps.is_done(), "")
+	t.ok(not strip._sent_done, "the host isn't told while it's in the air")
+	strip.board.land_now()
+	t.ok(strip._sent_done, "told once it lands")
+	await _pass(Dishes.HAND_SECONDS + 0.5)
+	t.eq(_salads(), 5, "in the fridge")
+	await _end(tree)
+
+
+func test_closing_mid_hop_still_makes_the_lot(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree)
+	strip.pick("garden_salad")
+	# Past the host's shortest time for a lot, so it's made the moment it's done.
+	await _pass(Dishes.HAND_SECONDS + 0.5)
+	_click_a_salad(strip.board)
+	strip.queue_free()
+	await tree.process_frame
+	kitchen.drive(Dishes.HAND_SECONDS + 0.5)
+	t.eq(_salads(), 5, "it lands as the strip closes, so nothing's lost")
+	await _end(tree)
+
+
+func test_stop_mid_hop_lands_it_first(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree)
+	strip.pick("garden_salad")
+	# Past the host's shortest time for a lot, so it's made the moment it's done.
+	await _pass(Dishes.HAND_SECONDS + 0.5)
+	_click_a_salad(strip.board)
+	strip.stop()
+	kitchen.drive(Dishes.HAND_SECONDS + 0.5)
+	t.eq(_salads(), 5, "the finished lot still counts")
 	await _end(tree)
 
 

@@ -91,6 +91,8 @@ func run(on: SceneTree, watches: bool) -> void:
 					spot.x += (steps.marks_of(i)[1] - steps.marks_of(i)[0]) * (0.4 if i == 0 else -0.8)
 				board.feed_drag(spot)
 				if i == steps.foods.size() - 1 and j == 1:
+					# The knife back up, over the mark it's about to cut.
+					await _wait(PrepBoard.KNIFE_DOWN + 0.05)
 					await _shot("%s-1-chop" % dish)
 				board.feed_press(spot)
 				board.feed_release(spot)
@@ -117,7 +119,11 @@ func run(on: SceneTree, watches: bool) -> void:
 					board.feed_drag(from)
 					board.feed_press(from)
 					board.feed_release(from)
-					await _frames(3)
+					if k == 0 and n == 0:
+						# Mid-hop into the bowl.
+						await _wait(PrepBoard.GLIDE * 0.4)
+						await _shot("%s-2-hop" % dish)
+					await _wait(PrepBoard.GLIDE + PrepBoard.LAND + 0.05)
 					if k == 0 and n == needs.size() - 2:
 						await _shot("%s-2-together" % dish)
 					continue
@@ -135,9 +141,10 @@ func run(on: SceneTree, watches: bool) -> void:
 				for f in PrepSteps.ROLL_CLICKS:
 					board.feed_press(PrepSteps.BOWL)
 					board.feed_release(PrepSteps.BOWL)
-					if k == 0 and f == 1:
+					if k == 0 and f == 0:
+						await _wait(0.4)
 						await _shot("%s-2-roll" % dish)
-					await _frames(3)
+					await _wait(0.3)
 			elif dish == "pumpkin_wrap":
 				var left := PrepSteps.BOWL - Vector2(PrepSteps.ROLL_SPAN * 0.5, 0.0)
 				board.feed_press(left)
@@ -152,7 +159,10 @@ func run(on: SceneTree, watches: bool) -> void:
 					await _shot("%s-3-stack" % dish)
 				board.feed_press(PrepSteps.BOWL)
 				board.feed_release(PrepSteps.BOWL)
-				await _frames(3)
+				if k == 0:
+					await _wait(PrepBoard.GLIDE * 0.5)
+					await _shot("%s-3-hop" % dish)
+				await _wait(PrepBoard.GLIDE + PrepBoard.LAND + 0.05)
 				continue
 			board.feed_press(PrepSteps.BOWL)
 			for f in 6:

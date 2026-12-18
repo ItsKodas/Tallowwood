@@ -6,9 +6,15 @@ extends Control
 # top left to (1, 1) at the bottom right, whatever size it is.
 
 signal happened(words: Array[String])
+# Something a click sent has landed, with the words whose sounds waited for it.
+signal landed(words: Array[String])
 
 # How long the knife takes to come down.
 const KNIFE_DOWN := 0.12
+# The knife picture's edge (with its outline): this column, from this row down to just before that one.
+const KNIFE_EDGE_COLUMN := 4
+const KNIFE_EDGE_FROM := 7
+const KNIFE_EDGE_TO := 15
 # Board pictures are this many chunky pixels for each of theirs.
 const BIG := 2.0
 const WOOD := Color("d9a074")
@@ -29,12 +35,24 @@ const SHAKE := 0.25
 const FOOD_BIG := 2.0
 const POP := 0.5
 const POP_COLORS := {"spot_on": Color("ffd45c"), "near_enough": PlainLook.CREAM, "bit_off": PlainLook.FAINT}
+# The knife's edge in the cook trial, and the dotted line down through the food that says where it'll cut.
+const EDGE := Color("ffd45c")
+# What a click sends hops to where it goes this long, this high (of the board's height), and squashes as it lands this long.
+const GLIDE := 0.25
+const HOP := 0.2
+const LAND := 0.12
+# The words whose sounds wait for a hop to land.
+const LANDING := ["drop", "pack", "stack", "done"]
+# How long clicks take to roll a whole wrap.
+const ROLL_TIME := 0.6
 
 var steps: PrepSteps:
 	set(value):
 		steps = value
 		_is_held = false
 		popups.clear()
+		glides.clear()
+		shown_roll = 0.0
 		_measured = Vector2.ZERO
 		queue_redraw()
 # Whose name goes on the stickers.
@@ -51,12 +69,24 @@ var popups := {}
 var _measured := Vector2.ZERO
 var _shake := 0.0
 var _from := ""
+# What clicks sent, still on their way: each {kind ("bowl" or "pile"), k (its place there), picture, from, t, words}. Where
+# it's going shows it only once it lands.
+var glides: Array = []
+# While a click's words are told, their sounds are to wait for its landing (see landed).
+var hush := false
+# How far the wrap looks rolled: clicks roll it over a moment, drags right under the mouse.
+var shown_roll := 0.0
+# For the cook trial's knife: each food's left edge and how wide its columns are, in board spots, as last measured.
+var _lefts: Array = []
+var _column := 0.0
+var _hid_pointer := false
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	clip_contents = true
+	# Not clipped: the cook trial's knife reaches up past the board's top, as the pointer would.
+	clip_contents = false
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -82,6 +112,10 @@ func feed_press(at: Vector2) -> void:
 	var is_trial := CookTrial.is_on()
 	if is_trial:
 		_measure()
+		# The cut lands on the food's columns, right where the knife's edge shows.
+		var over := steps.food_at(at)
+		if steps.step == PrepSteps.CHOP and over >= 0 and not steps.is_cut(over):
+			at.x = cut_x(over, at.x)
 	var said := steps.press(at)
 	if is_trial and steps.last_cut >= 0:
 		for word in said:
@@ -89,6 +123,7 @@ func feed_press(at: Vector2) -> void:
 				popups[steps.last_cut] = {"word": word, "t": 0.0}
 	_tell(said)
 	_from = steps.held
+	_follow_roll()
 
 
 # The mouse moved over the board, with the button down or not.
@@ -96,17 +131,142 @@ func feed_drag(at: Vector2) -> void:
 	_mouse = at
 	if steps != null and _is_held:
 		_tell(steps.drag_to(at))
+		_follow_roll()
 
 
 func feed_release(at: Vector2) -> void:
 	_is_held = false
 	if steps == null:
 		return
+	# Whatever's still going into the bowl is in before the bowl goes anywhere.
+	if steps.held == "bowl":
+		_land("bowl")
 	var said := steps.release(at)
 	refused = _from if ("nope" in said or "miss" in said) and steps.foods.has(_from) else ""
 	_shake = SHAKE if refused != "" else 0.0
+	if steps.clicked and ("drop" in said or "stack" in said):
+		var is_pile := "stack" in said
+		var words: Array[String] = []
+		for word in said:
+			if word in LANDING:
+				words.append(word)
+		glides.append({
+			"kind": "pile" if is_pile else "bowl",
+			"k": steps.stacked - 1 if is_pile else steps.in_bowl.size() - 1,
+			"picture": PACKED[steps.dish] if is_pile else _bowl_picture(_from),
+			"from": at, "t": 0.0, "words": words,
+		})
+		hush = true
 	_from = ""
 	_tell(said)
+	hush = false
+
+
+# Lands everything on its way at once: when the strip closes or stops, so nothing's left in the air.
+func land_now() -> void:
+	while not glides.is_empty():
+		landed.emit(glides.pop_front().words)
+	if steps != null:
+		shown_roll = steps.rolled
+	queue_redraw()
+
+
+func _land(kind: String) -> void:
+	for glide in glides.duplicate():
+		if glide.kind == kind:
+			glides.erase(glide)
+			landed.emit(glide.words)
+
+
+func _is_going(kind: String) -> bool:
+	for glide in glides:
+		if glide.kind == kind:
+			return true
+	return false
+
+
+# How many of what's in the bowl are drawn there: not those still on their way.
+func shown_in_bowl() -> int:
+	if steps == null:
+		return 0
+	var going := 0
+	for glide in glides:
+		if glide.kind == "bowl":
+			going += 1
+	return maxi(steps.in_bowl.size() - going, 0)
+
+
+# How many servings are drawn on the pile: not those still on their way.
+func shown_stacked() -> int:
+	if steps == null:
+		return 0
+	var going := 0
+	for glide in glides:
+		if glide.kind == "pile":
+			going += 1
+	return maxi(steps.stacked - going, 0)
+
+
+# The finished serving is drawn packed: once its last piece has landed, and a wrap's rolled all the way.
+func is_packed_shown() -> bool:
+	return steps != null and steps.step == PrepSteps.STACK and not _is_going("bowl") \
+		and (steps.dish != "pumpkin_wrap" or shown_roll >= 0.999)
+
+
+# Where a hop ends: just where what it carries is drawn once it's there.
+func glide_to(glide: Dictionary) -> Vector2:
+	if glide.kind == "pile":
+		return _pile_spot(glide.k, 0.0)
+	return _bowl_spot(PrepSteps.BOWL, glide.k, glide.k + 1)
+
+
+# Where a hop is now: across, quick then slowing, and up and over.
+func glide_at(glide: Dictionary) -> Vector2:
+	var along := clampf(glide.t / GLIDE, 0.0, 1.0)
+	var eased := 1.0 - (1.0 - along) * (1.0 - along)
+	var from: Vector2 = glide.from
+	return from.lerp(glide_to(glide), eased) - Vector2(0.0, sin(along * PI) * HOP)
+
+
+func _follow_roll() -> void:
+	if steps != null and steps.held == "roll":
+		shown_roll = steps.rolled
+
+
+# Where a cut at x on food i lands in the cook trial: on the nearest line between its columns, on the food.
+func cut_x(i: int, x: float) -> float:
+	_measure()
+	if i >= _lefts.size() or _column <= 0.0:
+		return x
+	var left: float = _lefts[i]
+	var span := steps.span_of(i)
+	return clampf(left + roundf((x - left) / _column) * _column, span.x, span.y)
+
+
+# Where the knife's edge is, in the cook trial's chop: over the food under the mouse, where a click would cut it. INF when
+# there's no knife.
+func knife_edge() -> float:
+	if steps == null or steps.step != PrepSteps.CHOP or not CookTrial.is_on() or _mouse.y < 0.0:
+		return INF
+	var over := steps.food_at(_mouse)
+	if over < 0 or steps.is_cut(over):
+		return INF
+	return cut_x(over, _mouse.x)
+
+
+# Over a food to chop in the cook trial, the knife is the pointer, so the mouse's own arrow hides.
+func hides_pointer() -> bool:
+	return knife_edge() != INF
+
+
+func _hide_pointer(hide: bool) -> void:
+	if hide == _hid_pointer:
+		return
+	_hid_pointer = hide
+	if hide:
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	elif Input.mouse_mode == Input.MOUSE_MODE_HIDDEN:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -128,8 +288,12 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and steps != null:
 		_is_held = false
 		_tell(steps.let_go())
+		_hide_pointer(false)
 	elif what == NOTIFICATION_MOUSE_EXIT:
 		_mouse = Vector2(-1.0, -1.0)
+		_hide_pointer(false)
+	elif what == NOTIFICATION_EXIT_TREE:
+		_hide_pointer(false)
 
 
 func _process(delta: float) -> void:
@@ -139,6 +303,17 @@ func _process(delta: float) -> void:
 		popups[i].t += delta
 		if popups[i].t >= POP:
 			popups.erase(i)
+	for glide in glides:
+		glide.t += delta
+	while not glides.is_empty() and glides[0].t >= GLIDE + LAND:
+		landed.emit(glides.pop_front().words)
+	if steps != null:
+		if steps.held == "roll" or shown_roll > steps.rolled:
+			shown_roll = steps.rolled
+		else:
+			shown_roll = move_toward(shown_roll, steps.rolled, delta / ROLL_TIME)
+	if is_inside_tree():
+		_hide_pointer(is_visible_in_tree() and hides_pointer())
 	if is_visible_in_tree():
 		queue_redraw()
 
@@ -167,9 +342,9 @@ func _picture(name: String, spot: Vector2, tint := Color.WHITE, squash := 1.0) -
 
 
 # grow makes it bigger upwards, standing on the same spot.
-func _texture(texture: Texture2D, spot: Vector2, tint := Color.WHITE, squash := 1.0, grow := 1.0) -> void:
+func _texture(texture: Texture2D, spot: Vector2, tint := Color.WHITE, squash := 1.0, grow := 1.0, wide := 1.0) -> void:
 	var dot := _dot()
-	var big := texture.get_size() * dot * Vector2(1.0, squash) * grow
+	var big := texture.get_size() * dot * Vector2(wide, squash) * grow
 	var corner := (_at(spot) - Vector2(big.x * 0.5, big.y - texture.get_size().y * dot * 0.5)).round()
 	draw_texture_rect(texture, Rect2(corner, big), false, tint)
 
@@ -198,6 +373,7 @@ func _draw() -> void:
 		_draw_bowl(PrepSteps.BOWL)
 	_draw_pile(steps, 0.0, 1.0)
 	_draw_held()
+	_draw_glides()
 	if not popups.is_empty():
 		_draw_popups()
 
@@ -243,6 +419,8 @@ func measure_food() -> void:
 	var px := food_px / size.x
 	var spans := []
 	var marks := []
+	_lefts = []
+	_column = px
 	for i in steps.foods.size():
 		var image := Icons.texture(steps.foods[i]).get_image()
 		var first := image.get_width()
@@ -255,6 +433,7 @@ func measure_food() -> void:
 					break
 		# Its left edge where it's drawn, on a whole unit, so ticks and gaps line up.
 		var left := roundf(steps.food_x(i) * size.x - image.get_width() * food_px * 0.5) / size.x
+		_lefts.append(left)
 		var wide := last + 1 - first
 		spans.append(Vector2(left + first * px, left + (last + 1) * px))
 		# Evenly apart on whole columns, around the middle of what you can see.
@@ -314,9 +493,7 @@ func _draw_food() -> void:
 		return
 	var lift := 0.0 if _knife > 0.0 else 0.12
 	if is_trial:
-		# Over the whole food, so it reaches every mark.
-		var span := steps.span_of(over)
-		_picture("knife", Vector2(clampf(_mouse.x, span.x, span.y), 0.4 - lift))
+		_draw_knife(over, knife_edge())
 	else:
 		_picture("knife", Vector2(clampf(_mouse.x, steps.food_x(over) - 0.04, steps.food_x(over) + 0.04), 0.4 - lift))
 
@@ -342,6 +519,30 @@ func _draw_big_food(i: int, icon: Texture2D, spot: Vector2) -> void:
 		draw_rect(Rect2(Vector2(x, bottom), Vector2(dot, px)), ink)
 
 
+# The cook trial's knife: the pointer, sliding across above food i with its edge at edge, on a line between the food's
+# columns, and a dotted line down through the food from it. It comes down into the food when it cuts.
+func _draw_knife(i: int, edge: float) -> void:
+	var dot := _dot()
+	var px := _food_px()
+	var icon := Icons.texture(steps.foods[i])
+	var bottom := _at(Vector2(0.0, 0.6)).y + icon.get_size().y * dot * 0.5
+	var top := bottom - icon.get_size().y * px
+	var x := roundf(edge * size.x)
+	var knife := PrepPictures.texture("knife")
+	var big := knife.get_size() * dot
+	var is_down := _knife > 0.0
+	var tip := _at(Vector2(0.0, 0.6)).y if is_down else top - px - dot
+	if not is_down:
+		var y := tip + dot
+		while y < bottom + px:
+			draw_rect(Rect2(Vector2(x - dot * 0.5, y), Vector2(dot, dot)), Color(EDGE, 0.8))
+			y += dot * 2.0
+	# The picture's edge column sits on x, and is drawn over bright.
+	var corner := Vector2(x - (KNIFE_EDGE_COLUMN + 0.5) * dot, tip - big.y).round()
+	draw_texture_rect(knife, Rect2(corner, big), false)
+	draw_rect(Rect2(Vector2(corner.x + KNIFE_EDGE_COLUMN * dot, corner.y + KNIFE_EDGE_FROM * dot), Vector2(dot, (KNIFE_EDGE_TO - KNIFE_EDGE_FROM) * dot)), EDGE)
+
+
 # How each food's last cut went, floating up over it and fading.
 func _draw_popups() -> void:
 	var dot := _dot()
@@ -360,30 +561,25 @@ func _draw_popups() -> void:
 		Brush.write_edged(self, text, Vector2(x, base), ink, font_size)
 
 
-# What's in the bowl so far, or the packed serving once it's finished, at spot.
+# What's in the bowl so far, or the packed serving once it's finished, at spot. What's still on its way in isn't drawn yet.
 func _draw_bowl(spot: Vector2) -> void:
 	var dish := steps.dish
-	if steps.step == PrepSteps.STACK:
+	if is_packed_shown():
 		_picture(PACKED[dish], spot)
 		return
+	var shown := shown_in_bowl()
 	# What it still takes, faint, above it, in the order a sandwich goes.
 	var left: Array = PrepSteps.NEEDS[dish].duplicate()
-	for had in steps.in_bowl:
-		left.erase(had)
+	for i in shown:
+		left.erase(steps.in_bowl[i])
 	for i in left.size():
 		_pieces(left[i], Vector2(spot.x + (i - (left.size() - 1) * 0.5) * 0.06, 0.16), Color(1.0, 1.0, 1.0, STILL_TAKES))
 	match dish:
 		"salad_sandwich":
-			var y := spot.y + 0.2
-			_picture("plate", Vector2(spot.x, y))
-			y -= _high("plate") * 0.6
-			for food in steps.in_bowl:
-				var name: String = LAYER_PICTURES[food]
-				_picture(name, Vector2(spot.x, y))
-				y -= _high(name) * 0.8
+			_picture("plate", Vector2(spot.x, spot.y + 0.2))
 		"pumpkin_wrap":
-			if steps.is_filled():
-				var left_to_roll := 1.0 - steps.rolled
+			if steps.is_filled() and shown == steps.in_bowl.size():
+				var left_to_roll := 1.0 - shown_roll
 				if left_to_roll > 0.02:
 					_picture("wrap_flat", spot, Color.WHITE, maxf(left_to_roll, 0.15))
 				var log := log_at(spot)
@@ -392,23 +588,54 @@ func _draw_bowl(spot: Vector2) -> void:
 				# Marks either side say to drag across.
 				for side in [-1.0, 1.0]:
 					draw_rect(Rect2(_at(spot + Vector2(side * 0.1, 0.0)), Vector2(_dot() * 2.0, _dot())), PENCIL)
-			else:
-				_picture("wrap_plain", spot)
-				for i in steps.in_bowl.size():
-					_pieces(steps.in_bowl[i], spot + Vector2((i - 0.5) * 0.04, -0.02))
+				return
+			_picture("wrap_plain", spot)
 		_:
 			_picture(BASE[dish], spot)
-			for i in steps.in_bowl.size():
-				_pieces(steps.in_bowl[i], spot + Vector2((i - (steps.in_bowl.size() - 1) * 0.5) * 0.035, -0.14 - i * 0.03))
+	for i in shown:
+		_picture(_bowl_picture(steps.in_bowl[i]), _bowl_spot(spot, i, shown))
+
+
+# What a piece looks like in the bowl: a layer on a sandwich, a little heap of pieces in anything else.
+func _bowl_picture(food: String) -> String:
+	if steps.dish == "salad_sandwich":
+		return LAYER_PICTURES[food]
+	var pieces := PrepPictures.pieces_of(food)
+	return pieces if pieces != "" else "slice_bread"
+
+
+# Where piece i of the many drawn in the bowl at spot goes.
+func _bowl_spot(spot: Vector2, i: int, many: int) -> Vector2:
+	match steps.dish:
+		"salad_sandwich":
+			var y := spot.y + 0.2 - _high("plate") * 0.6
+			for j in i:
+				y -= _high(LAYER_PICTURES[steps.in_bowl[j]]) * 0.8
+			return Vector2(spot.x, y)
+		"pumpkin_wrap":
+			return spot + Vector2((i - 0.5) * 0.04, -0.02)
+		_:
+			return spot + Vector2((i - (many - 1) * 0.5) * 0.035, -0.14 - i * 0.03)
+
+
+# What clicks sent, on their way: bigger at the top of the hop as if nearer, then a squash and a bounce as it lands.
+func _draw_glides() -> void:
+	for glide in glides:
+		var texture := PrepPictures.texture(glide.picture)
+		var along := clampf(glide.t / GLIDE, 0.0, 1.0)
+		var landing := clampf((glide.t - GLIDE) / LAND, 0.0, 1.0) if glide.t > GLIDE else 0.0
+		var grow := 1.0 + 0.15 * sin(along * PI)
+		var give := (1.0 - landing) * (1.0 if glide.t >= GLIDE else 0.0)
+		_texture(texture, glide_at(glide), Color.WHITE, 1.0 - 0.25 * give, grow, 1.0 + 0.25 * give)
 
 
 # Where the rolled-up part of a filled wrap at spot is drawn: on the flat wrap's top edge, which comes down as it rolls, and
 # no lower than its middle. INF before rolling starts, when there's only the flat wrap.
 func log_at(spot: Vector2) -> Vector2:
-	if steps == null or steps.rolled <= 0.0:
+	if steps == null or shown_roll <= 0.0:
 		return Vector2.INF
 	var high := _high("wrap_flat")
-	var top := spot.y + high * 0.5 - high * maxf(1.0 - steps.rolled, 0.15)
+	var top := spot.y + high * 0.5 - high * maxf(1.0 - shown_roll, 0.15)
 	return Vector2(spot.x, minf(top, spot.y))
 
 
@@ -432,13 +659,15 @@ func _pile_spot(k: int, off: float) -> Vector2:
 func _draw_pile(on: PrepSteps, off: float, fade: float) -> void:
 	var tint := Color(1.0, 1.0, 1.0, fade if off > 0.0 else 1.0)
 	var packed: String = PACKED[on.dish]
-	if on.stacked == 0:
+	# What's still hopping onto this pile shows once it's there.
+	var many := shown_stacked() if on == steps else on.stacked
+	if many == 0:
 		_picture(packed, _pile_spot(0, off), Color(1.0, 1.0, 1.0, STILL_TAKES * 0.6))
 		return
-	for k in on.stacked:
+	for k in many:
 		_picture(packed, _pile_spot(k, off), tint)
 	if maker != "":
-		_sticker(_pile_spot(on.stacked - 1, off), tint)
+		_sticker(_pile_spot(many - 1, off), tint)
 
 
 # A small sticker with the maker's first letter on it.

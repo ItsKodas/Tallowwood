@@ -72,6 +72,8 @@ var hand := Vector2.ZERO
 # How high the board is for its width, so a click's wobble is measured the same up and down as across.
 var shape := Vector2.ONE
 var _picked_at := Vector2.ZERO
+# The last let-go was a click, not the end of a drag.
+var clicked := false
 # The mouse has gone further than a click since the press.
 var _wandered := false
 var _roll_from := 0.0
@@ -245,6 +247,7 @@ func release(at: Vector2) -> Array[String]:
 	var said: Array[String] = []
 	if held != "" and _is_far(at):
 		_wandered = true
+	clicked = held != "" and not _wandered
 	if held == "roll":
 		held = ""
 		if not _wandered:
