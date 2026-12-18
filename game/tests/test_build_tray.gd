@@ -34,6 +34,14 @@ func test_tray_fits_at_every_ui_size(t):
 			for tile in tray.tiles():
 				names.append(tile.what)
 				t.ok(tile.words_fit(), "%s fits its picture at %s" % [tile.what, scale])
+		# The holding card, with a window's chips and its key, stays inside the window and above the box.
+		tray.holding = "stone_glass_window"
+		tray.hint = [{"key": "C"}, {"words": "Kind"}]
+		await tree.process_frame
+		await tree.process_frame
+		var card := tray.card().get_global_rect()
+		t.ok(card.position.x >= 0.0 and card.end.x <= room.x and card.position.y >= 0.0, "the holding card is inside the window at %s: %s of %s" % [scale, card, room])
+		t.ok(card.end.y <= tray.get_viewport_rect().size.y - tray.height(), "and above the box at %s" % scale)
 		tray.free()
 	for name: String in BuildTray.names():
 		t.ok(IconPictures.PICTURES.has(BuildTray.TAB_ICONS[name]), "%s has a picture" % name)
@@ -230,3 +238,34 @@ func test_piece_kinds_cycle(t):
 	t.eq(PieceKinds.next("stone_glass_window"), "timber_window", "wraps round")
 	t.eq(PieceKinds.next("door"), "door", "")
 	t.eq(PieceKinds.kinds_of("crate"), ["crate"], "")
+
+
+func test_holding_card(t):
+	PieceKinds.forget()
+	var tray := make_tray(func(item: String) -> int: return 4 if item == "bricks" else 12 if item == "wood" else 0)
+	await frames()
+	var card := tray.card()
+	t.ok(not card.visible, "nothing held, no card")
+	tray.holding = "stone_wall"
+	await frames()
+	t.ok(card.visible, "holding a wall shows the card")
+	t.eq(card.name_text(), "Stone wall", "the wall's full name")
+	t.eq(card.make_text(), "x2", "and how many I can build")
+	tray.holding = "crate"
+	await frames()
+	t.eq(card.name_text(), "Crate", "a crate")
+	t.eq(card.make_text(), "x2", "twelve wood is two crates")
+	tray.holding = BuildMode.TAKE_DOWN
+	await frames()
+	t.ok(card.visible, "Take down shows it too")
+	t.eq(card.name_text(), "Take down", "named")
+	t.eq(card.make_text(), "", "with no count")
+	tray.holding = "stone_wall"
+	tray.show_counts(func(_item: String) -> int: return 0)
+	t.eq(card.make_text(), "x0", "none left reads x0")
+	tray.holding = ""
+	await frames()
+	t.ok(not card.visible, "nothing held hides it again")
+	t.eq(BuildTray.Tile.can_make({"wood": 3, "bricks": 2}, func(item: String) -> int: return 7 if item == "wood" else 3), 1, "the scarcest part sets how many")
+	t.eq(BuildTray.Tile.can_make({}, func(_item: String) -> int: return 9), -1, "nothing to make from")
+	tray.free()

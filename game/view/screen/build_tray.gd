@@ -49,14 +49,19 @@ var _long_tools := Chunky.row([], 4)
 var _short_tools := Chunky.row([], 4)
 var _tiles := Chunky.row([], GAP)
 var _scroll := ScrollContainer.new()
-# Keys for what I'm placing, just above the tray: [] for none.
+# The holding card, just above the tray, says what I've picked and how many I can build.
+var _card := HoldingCard.new()
+# Keys for what I'm placing, shown on the card: [] for none.
 var hint := []:
 	set(value):
 		if hint != value:
 			hint = value
-			_hint.parts = value
-			_hint.visible = not value.is_empty()
-var _hint := ChunkyButton.new([])
+			_card.show_holding(holding, hint, _has)
+# What I'm holding: a piece or build id, BuildMode.TAKE_DOWN, or "" for nothing.
+var holding := "":
+	set(value):
+		holding = value
+		_card.show_holding(holding, hint, _has)
 
 
 # has says how many of something I have to build with.
@@ -125,17 +130,15 @@ func _init(shots: Node, has: Callable) -> void:
 	_box.offset_right = -Hud.MARGIN
 	_box.offset_bottom = -Hud.MARGIN
 	add_child(_box)
-	_hint.visible = false
-	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_hint)
+	add_child(_card)
 	set_side(true)
 	open_category(category)
 
 
 func _process(_delta: float) -> void:
-	if _hint.visible:
-		_hint.size = _hint.get_combined_minimum_size()
-		_hint.position = Vector2(_box.position.x, _box.position.y - _hint.size.y - GAP).round()
+	if _card.visible:
+		_card.size = _card.get_combined_minimum_size()
+		_card.position = Vector2(_box.position.x, _box.position.y - _card.size.y - GAP).round()
 
 
 static func names() -> Array:
@@ -236,6 +239,10 @@ func choose_kind(piece: String) -> void:
 			tile.refresh(_has, _is_build)
 
 
+func card() -> HoldingCard:
+	return _card
+
+
 func tiles() -> Array:
 	return _tiles.get_children()
 
@@ -259,6 +266,7 @@ func show_counts(has: Callable) -> void:
 	_has = has
 	for tile in tiles():
 		tile.refresh(_has, _is_build)
+	_card.show_holding(holding, hint, _has)
 
 
 # One thing to build: its picture, with how many I could make in its corner, its name under it, and under that each thing
@@ -336,19 +344,27 @@ class Tile:
 		_fit()
 
 	# Every card of a shape reserves the row for chips, so the cards in the row line up.
-	func _chip_side() -> float:
+	static func chip_side() -> float:
 		return ceilf(Brush.words_size("Ag", -1.0, WORDS).y * 0.7)
+
+	# How many I could make of something that takes this, or -1 for something that takes nothing.
+	static func can_make(cost: Dictionary, has: Callable) -> int:
+		var most := -1
+		for item: String in cost:
+			var each: int = has.call(item) / cost[item]
+			most = each if most < 0 else mini(most, each)
+		return most
 
 	# A shape's name is short, so its card gives it one line and leaves the room to the chips.
 	func _name_rows() -> int:
 		return 1 if not kinds.is_empty() else LINES
 
 	func _chips_height() -> float:
-		return _chip_side() + 2.0 if not kinds.is_empty() else 0.0
+		return chip_side() + 2.0 if not kinds.is_empty() else 0.0
 
 	# Where chip i is drawn, in the card's own space.
 	func chip_rect(i: int) -> Rect2:
-		var side := _chip_side()
+		var side := chip_side()
 		var wide := side * kinds.size() + CHIP_GAP * (kinds.size() - 1)
 		var line := Brush.words_size("Ag", -1.0, WORDS).y
 		var top := BuildShot.CELLS.y * _each() + PAD * 2.0 + line * _name_rows() + 1.0
@@ -411,8 +427,12 @@ class Tile:
 		return lines.reduce(func(most, line): return maxf(most, Brush.words_size(line, -1.0, WORDS).x), 0.0)
 
 	func _each() -> float:
+		return each_of(self)
+
+	# How big one pixel of a picture is on this screen.
+	static func each_of(node: Control) -> float:
 		var screen := Brush.screen_scale()
-		return maxf(roundf(Pixels.of(self) * screen * 0.5), 1.0) / screen
+		return maxf(roundf(Pixels.of(node) * screen * 0.5), 1.0) / screen
 
 	func _fit() -> void:
 		if not is_inside_tree():
@@ -462,12 +482,11 @@ class Tile:
 	func refresh(has: Callable, is_build: bool) -> void:
 		var cost: Dictionary = kind().cost
 		_parts = []
-		var most := -1
 		for item: String in cost:
 			var got: int = has.call(item)
 			var shown := "%d+" % MOST_SHOWN if got > MOST_SHOWN else str(got)
 			_parts.append({"item": item, "text": "%s/%d" % [shown, cost[item]], "is_short": got < cost[item]})
-			most = got / cost[item] if most < 0 else mini(most, got / cost[item])
+		var most := can_make(cost, has)
 		_make = "" if cost.is_empty() else CAN_MAKE % most
 		_is_short = most == 0
 		# Radios and bells go on a table, and strings hang from hooks, from where my character stands. None of them can be a plan.
@@ -508,14 +527,15 @@ class Tile:
 
 	# A swatch of what the kind is made of, with a pane of glass in it for the glass ones. The picked one has a bright edge.
 	func _draw_chip(i: int) -> void:
-		var box := chip_rect(i)
-		var is_picked: bool = kinds[i] == what
-		var fill := STONE if kinds[i].begins_with("stone") else TIMBER
-		var brush := Brush.new(self)
-		brush.box(box, fill.darkened(0.5) if disabled else fill, Brush.LIGHT if is_picked else PlainLook.FAINT.darkened(0.4))
-		if kinds[i].contains("glass"):
-			var pane := PANE.darkened(0.5) if disabled else PANE
-			draw_rect(box.grow(-roundf(box.size.x / 3.0)), pane)
+		Tile.draw_chip(self, chip_rect(i), kinds[i], kinds[i] == what, disabled)
+
+	# Also drawn on the holding card.
+	static func draw_chip(canvas: Control, box: Rect2, kind: String, is_picked: bool, is_dim: bool) -> void:
+		var fill := STONE if kind.begins_with("stone") else TIMBER
+		Brush.new(canvas).box(box, fill.darkened(0.5) if is_dim else fill, Brush.LIGHT if is_picked else PlainLook.FAINT.darkened(0.4))
+		if kind.contains("glass"):
+			var pane := PANE.darkened(0.5) if is_dim else PANE
+			canvas.draw_rect(box.grow(-roundf(box.size.x / 3.0)), pane)
 
 	func _write_middle(text: String, top: float, color: Color) -> void:
 		var x := roundf((size.x - Brush.words_size(text, -1.0, WORDS).x) / 2.0)

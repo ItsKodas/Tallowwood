@@ -322,6 +322,7 @@ func _process(delta: float) -> void:
 		if job_sheet.visible:
 			job_sheet.show_jobs(worker.jobs, state, worker.top_line, worker.doing(), tray_counts())
 		tray.hint = _placing_keys() if build_mode.is_on else []
+		tray.holding = _holding() if build_mode.is_on else ""
 		if build_mode.is_on and _tray_is_old:
 			_tray_is_old = false
 			tray.show_counts(tray_counts())
@@ -1368,11 +1369,22 @@ func _what_now() -> Array:
 	return []
 
 
+# What the tray's card says I'm holding: what I'm drawing, placing, hanging or moving, or Take down, or "" for nothing.
+func _holding() -> String:
+	if build_mode.tool == BuildMode.TAKE_DOWN:
+		return BuildMode.TAKE_DOWN
+	if hands.mode in [Hands.DRAWING, Hands.PLACING, Hands.HANGING, Hands.MOVING]:
+		return hands.what
+	return ""
+
+
 # For what can go anywhere.
 # In build mode, above the tray: how to turn what I'm placing or moving, and place it freely.
 func _placing_keys() -> Array:
 	if hands.mode == Hands.DRAWING and hands.what == "door":
 		return [{"key": "R"}, {"words": "Opens another way"}]
+	if hands.mode == Hands.DRAWING and PieceKinds.kinds_of(hands.what).size() > 1:
+		return [{"key": "C"}, {"words": "Kind"}]
 	if not hands.mode in [Hands.PLACING, Hands.MOVING]:
 		return []
 	return [{"key": "R"}, {"words": "Turn"}] + _tilts()

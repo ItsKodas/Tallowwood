@@ -429,10 +429,11 @@ func test_turning_and_placing_freely(t):
 	# A wall's drawn, not turned, so there's nothing to say.
 	main.build_mode.pick("timber_wall", true)
 	await frames()
-	t.eq(main.tray.hint, [], "no turning hint for a wall")
+	t.eq(hint_words(), "C Kind", "a wall has no turning, only its kind")
 	press(KEY_B)
 	await frames()
 	t.eq(main.tray.hint, [], "")
+	t.ok(not main.tray.card().visible, "and the holding card is gone")
 	close_main()
 	window.size = was
 
@@ -508,6 +509,31 @@ func test_c_cycles_the_kind(t):
 	main.build_mode.pick("timber_wall", true)
 	await frames()
 	t.eq(main.hands.what, "timber_wall", "picking a kind draws it")
+	press(KEY_B)
+	await frames()
+	close_main()
+
+
+# The holding card follows C, in Build and in Plan.
+func test_holding_follows_c(t):
+	PieceKinds.forget()
+	await open_main()
+	press(KEY_B)
+	await frames()
+	for is_build in [true, false]:
+		main.build_mode.set_side(is_build)
+		main.build_mode.pick("timber_wall", true)
+		await frames()
+		t.eq(main.tray.card().name_text(), "Timber wall", "the card names the wall in hand")
+		press(KEY_C)
+		await frames()
+		t.eq(main.tray.card().name_text(), "Stone wall", "C changes it: %s" % ("Build" if is_build else "Plan"))
+		press(KEY_C)
+		await frames()
+	main.build_mode.pick_tool(BuildMode.TAKE_DOWN)
+	await frames()
+	t.eq(main.tray.card().name_text(), "Take down", "Take down shows on it")
+	t.eq(main.tray.card().make_text(), "", "with no count")
 	press(KEY_B)
 	await frames()
 	close_main()
