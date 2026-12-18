@@ -32,6 +32,13 @@ const WALK := 2.1
 # How often a walker looks for something to carry, and how long with nothing to do before a Stocker steps over to the sign.
 const PLANS_EVERY := 2.0
 const IDLE_SECONDS := 10.0
+# With nothing changed on the plot, they plan again after this long anyway.
+const REPLANS_AFTER := 30.0
+# Someone this near storage is using it, and staff carrying wait a moment for them, at most this long.
+const AT_STORAGE := 1.5
+const WAITS_FOR_US := 3.0
+# The longest a walk to one stop of a trip takes before they give up on it.
+const LEG_SECONDS := 60.0
 
 const FULL := "There's two working here already."
 const NOBODY := "Nobody's there now."
@@ -41,7 +48,9 @@ const LEFT_UNPAID := "%s left this morning. Wages came to $%d and there wasn't e
 
 # {name, id, at, facing, way, doing, carries, wait, seen, loads, plan_in}: the staff who are here now. A plate they carry is_old
 # when it was made yesterday. loads is the goods in their arms, and plan_in the seconds until they next look for work to do.
+# On a trip they have trip (see Trips); marker is Homestead.plan_marker when they last planned, and since the seconds since.
 var walkers: Array[Dictionary] = []
+var trips: Trips
 var _until_applicant := 40.0
 var _until_ask := 0.0
 var _luck := RandomNumberGenerator.new()
@@ -51,6 +60,7 @@ var _land: WeakRef
 func _init(land: Homestead) -> void:
 	_land = weakref(land)
 	_luck.randomize()
+	trips = Trips.new(land)
 
 
 func _home() -> Homestead:
@@ -60,6 +70,12 @@ func _home() -> Homestead:
 # Walkers dropped here outside end_day (tests, the trailer tool) lose whatever they carry. end_day puts it away first.
 func clear() -> void:
 	walkers.clear()
+	trips.clear()
+
+
+# A build's been moved: anyone carrying to it or from it looks for it again.
+func has_moved(id: int) -> void:
+	trips.has_moved(id)
 
 
 # Whether someone with this job can work there: a prep table, or anywhere to serve from.
@@ -103,6 +119,7 @@ func step(seconds: float) -> void:
 			_send_for(name, one)
 		elif not on and not walker.is_empty() and walker.doing != "home":
 			_go_home(walker)
+	trips.step(seconds)
 	for walker in walkers:
 		_work(walker, seconds)
 	walkers = walkers.filter(func(one): return one.doing != "gone")
@@ -159,12 +176,15 @@ func _go_home(walker: Dictionary) -> void:
 
 func _work(walker: Dictionary, seconds: float) -> void:
 	walker.plan_in = walker.get("plan_in", 0.0) - seconds
+	walker.since = walker.get("since", 0.0) + seconds
 	walker.idle = walker.get("idle", 0.0) + seconds if walker.doing == "idle" else 0.0
 	if walker.wait > 0.0:
 		walker.wait -= seconds
 		return
 	if not walker.way.is_empty():
 		_walk(walker, seconds)
+		if walker.has("trip"):
+			trips.walked(walker, seconds)
 		return
 	var state := _home().state
 	if walker.doing == "home":
@@ -177,6 +197,10 @@ func _work(walker: Dictionary, seconds: float) -> void:
 	var one: Dictionary = state.get("staff", {}).get(walker.name, {})
 	if one.is_empty():
 		_go_home(walker)
+		return
+	# Whatever their job, a trip's walked to the end before anything else, so nothing else takes over its way.
+	if walker.has("trip"):
+		trips.work(walker)
 		return
 	if one.job == "stocker":
 		_stock(walker)
@@ -212,20 +236,40 @@ func _work(walker: Dictionary, seconds: float) -> void:
 		_prep(walker, one.post, post)
 
 
-# A Stocker has no post. With nothing to carry they wait, and after a while step over by the Help Wanted sign, out of the way.
+# A Stocker has no post. Every PLANS_EVERY they look for a trip, when something on the plot has changed since they last
+# looked, or it's been a while. With nothing to carry they wait, and after a while step over by the Help Wanted sign, out of
+# the way.
 func _stock(walker: Dictionary) -> void:
 	walker.doing = "idle"
-	if walker.idle < IDLE_SECONDS or _sign() == 0:
+	if walker.get("plan_in", 0.0) > 0.0:
 		return
+	walker.plan_in = PLANS_EVERY
 	var home := _home()
-	var cells := round_about(home.state.builds[_sign()], home.in_the_way()).keys()
-	if cells.is_empty():
+	if home.plan_marker != walker.get("marker", -1) or walker.get("since", 0.0) >= REPLANS_AFTER:
+		walker.marker = home.plan_marker
+		walker.since = 0.0
+		trips.plans_made += 1
+		var trip := Stocking.plan(home.state, walker.at, trips.held)
+		if not trip.is_empty():
+			trips.start(walker, trip)
+			if walker.has("trip"):
+				return
+	_step_over(walker)
+
+
+# Over by the Help Wanted sign, once they've been idle a while. Somewhere beside it they can walk to, or they stay put.
+func _step_over(walker: Dictionary) -> void:
+	var sign := _sign()
+	if walker.get("idle", 0.0) < IDLE_SECONDS or sign == 0:
 		return
-	cells.sort_custom(func(a, b): return walker.at.distance_to(Vector2(a)) < walker.at.distance_to(Vector2(b)))
-	var spot := Vector2(cells[0]) + Vector2.ONE * 0.5
-	if walker.at.distance_to(spot) > 0.3:
-		_go_to(walker, spot)
-		walker.wait = 0.2
+	var blocked := _home().in_the_way()
+	var cells := round_about(_home().state.builds[sign], blocked)
+	var cell := Vector2i(walker.at.floor())
+	if cells.is_empty() or cells.has(cell):
+		return
+	var way: Variant = Plot.way(cell, cells, blocked)
+	if way != null:
+		walker.way = way
 
 
 # Players come first.

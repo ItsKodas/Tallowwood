@@ -85,6 +85,8 @@ const HANDS_HAVE_PLATES := "Your Off hand's full of plates."
 const NOTHING_TO_LIGHT := "Put a flashlight in your Off hand to light it."
 const WONT_FIT := "Your things won't fit in a smaller pack."
 const LISTS := ["bar", "pack"]
+# The changes that move plan_marker: builds, walls and floors, zones, what's kept back, staff and who's carrying what.
+const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kept_out", "keep", "staff", "carrying"]
 
 # Shared with everyone: {number, day, hour, money, wild: {cell: what}, dents: {cell: hits}, builds: {id: build}, next_id,
 # people: {name: {look, bar, sore_until, asleep, bed, here}}, report, keeps: {item: how many to hold back from drivers}}.
@@ -118,6 +120,9 @@ var rescue: Rescue
 var zoning: Zoning
 # Whoever's request is being carried out, or "" for what happens by itself.
 var asker := ""
+# Goes up by one with every change that could alter what staff would carry (see PLAN_CHANGES), so they only plan again when
+# something has. Not saved.
+var plan_marker := 0
 
 var _changes: Array[Dictionary] = []
 var _spots := {}
@@ -541,6 +546,8 @@ func change(what: Dictionary) -> void:
 	apply(state, what)
 	if moves:
 		_in_the_way = null
+	if what.do in PLAN_CHANGES:
+		plan_marker += 1
 	# Copied, so nothing that happens later alters what's waiting to be sent.
 	_changes.append(what.duplicate(true))
 	# Zones grow or go after the build, so everyone has the build before the zone change it caused.
@@ -1525,6 +1532,7 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 		for rider in Tops.riders_on(state, id):
 			change({"do": "build", "id": rider, "build": state.builds[rider].merged(Tops.carried(state.builds[rider], build, moved), true)})
 	traffic.has_moved(id)
+	staff.has_moved(id)
 	if carrier == name:
 		_put_back(name)
 	change({"do": "placed", "by": name, "id": id})

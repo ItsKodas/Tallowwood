@@ -76,7 +76,7 @@ func everywhere(item: String, in_state := {}) -> int:
 		for walker in land.staff.walkers:
 			for load in walker.get("loads", []):
 				if load.item == item:
-					total += load.count
+					total += load.many
 	return total
 
 
