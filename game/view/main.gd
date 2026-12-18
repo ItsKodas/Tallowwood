@@ -685,7 +685,7 @@ func _on_changed(change: Dictionary) -> void:
 			_houses.change()
 		"keep", "rest_open":
 			_signs_are_old = true
-		"zone", "zone_name", "zone_cells":
+		"zone", "zone_name", "zone_cells", "kept_out":
 			_signs_are_old = true
 			var line := zone_line(change, Session.me)
 			if line != "":
@@ -786,7 +786,7 @@ func _on_changed(change: Dictionary) -> void:
 			_darkness = 1.0
 	if change.do in ["build", "wild"]:
 		_houses.look_in_front()
-	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "staff", "zone", "zone_name", "zone_cells"]:
+	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "staff", "zone", "zone_name", "zone_cells", "kept_out"]:
 		panel.refresh()
 
 

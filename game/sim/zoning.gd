@@ -216,12 +216,16 @@ func _grow(waiting: Array) -> void:
 			_grow_round(build)
 
 
-# A new zone first if it needs one, then its tiles. Nothing when no more zones can be made. was is where a shop that
-# moved was, so it can go back to its own zone.
+# A new zone first if it needs one, then its tiles. When no more zones can be made, there's none, but its own tile stops
+# being kept out all the same, so it has one once there's room. was is where a shop that moved was, so it can go back to
+# its own zone.
 func _grow_round(build: Dictionary, was := {}) -> void:
 	var state := _home().state
 	var grown := Zones.growth(state, build, was)
 	var zone: int = grown.zone
+	var own := Zones.cell_of(state, build)
+	if zone < 0 and state.kept_out.has(own):
+		_change({"do": "kept_out", "cells": [own], "is_on": false}, _by(build))
 	if zone < 0 or grown.cells.is_empty():
 		return
 	var by := _by(build)

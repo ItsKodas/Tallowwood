@@ -299,6 +299,33 @@ func test_deleting_a_zone_lets_a_waiting_sign_make_one_but_not_its_own(t):
 	t.eq(land.state.zones.size(), 7, "")
 
 
+# A shop finished or moved onto a kept-out tile stops its own tile being kept out, even with eight zones already and none
+# for it, so it gets one once there's room.
+func test_a_shop_on_a_kept_out_tile_at_eight_zones_has_it_back(t):
+	begin()
+	eight_signs()
+	var own := Zones.cell_of(land.state, {"what": "sign", "cell": NINTH, "turn": 0})
+	var there := Zones.cell_of(land.state, {"what": "sign", "cell": NINTH + Vector2i(0, 10), "turn": 0})
+	land.state.kept_out[own] = true
+	land.state.kept_out[there] = true
+	land.take_changes()
+	var client: Dictionary = land.state.duplicate(true)
+	var waiting := put("sign", NINTH)
+	t.eq([land.state.zones.size(), zone_of(waiting)], [8, 0], "no zone for it")
+	t.ok(not land.state.kept_out.has(own), "its own tile isn't kept out")
+	t.eq(SignPanel.not_in_a_shop(land.state, land.state.builds[waiting]), SignPanel.MAKE_ROOM, "so it says there are 8 shops")
+	var later := put("sign", NINTH + Vector2i(20, 0))
+	move(later, NINTH + Vector2i(0, 10))
+	t.eq(zone_of(later), 0, "")
+	t.ok(not land.state.kept_out.has(there), "a sign moved onto a kept-out tile has it back too")
+	for change in land.take_changes():
+		Homestead.apply(client, change)
+	t.eq(client.kept_out, land.state.kept_out, "on every PC")
+	Zones.changed()
+	t.eq(land.request(SAM, "zone", {"do": "delete", "id": 3, "name": ""}), "", "")
+	t.ok(zone_of(waiting) != 0, "it gets a zone once there's room")
+
+
 func test_taking_a_shop_down_lets_a_waiting_sign_make_one(t):
 	begin()
 	var signs := eight_signs()

@@ -497,6 +497,14 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			if change.is_on and change.by_hand and not zone.is_empty():
 				zone.is_painted = true
 			Zones.changed()
+		# Tiles kept out of every zone, or not, outside any zone: a shop's own tile when there's no zone for it yet.
+		"kept_out":
+			var kept: Dictionary = to.get_or_add("kept_out", {})
+			for cell in change.cells:
+				if change.is_on:
+					kept[cell] = true
+				else:
+					kept.erase(cell)
 		"keep":
 			if change.many > 0:
 				to.keeps[change.item] = change.many
