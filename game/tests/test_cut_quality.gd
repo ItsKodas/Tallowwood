@@ -71,3 +71,45 @@ func test_board_marks_are_used(t):
 	t.eq(steps.marks_of(0), [x - 0.02, x, x + 0.02], "")
 	t.ok("spot_on" in _cut(steps, 0, x), "")
 	t.eq(steps.span_of(1), Vector2(steps.food_x(1) - 0.05, steps.food_x(1) + 0.05), "foods the board didn't measure keep the default")
+
+
+func test_levels(t):
+	var at := [0, 49, 50, 124, 125, 224, 225].map(func(total): return CookTrial.level_at(total))
+	t.eq(at, [1, 1, 2, 2, 3, 3, 4], "50, then 75, then 100 more")
+
+
+func test_add_says_when_the_level_goes_up(t):
+	CookTrial.reset()
+	var ups := []
+	for k in 5:
+		ups.append(CookTrial.add("spot_on"))
+	t.eq(ups, [false, false, false, false, true], "")
+	t.eq(CookTrial.xp, 50, "")
+	t.eq(CookTrial.level(), 2, "")
+	t.eq([CookTrial.into_level(), CookTrial.needed()], [0, 75], "")
+	CookTrial.add("near_enough")
+	CookTrial.add("bit_off")
+	t.eq(CookTrial.xp, 61, "7 and 4")
+	t.eq(CookTrial.add("cut"), false, "other words give nothing")
+	t.eq(CookTrial.xp, 61, "")
+	CookTrial.reset()
+
+
+func test_xp_outlives_a_bar(t):
+	CookTrial.reset()
+	var bar := CookTrial.new()
+	CookTrial.add("spot_on")
+	bar.free()
+	bar = CookTrial.new()
+	t.eq(CookTrial.xp, 10, "")
+	bar.free()
+	CookTrial.reset()
+
+
+func test_the_trial_is_on_from_the_project(t):
+	t.ok(CookTrial.is_on(), "tests run from the project folder")
+	CookTrial.forced = 0
+	t.ok(not CookTrial.is_on(), "")
+	CookTrial.forced = 1
+	t.ok(CookTrial.is_on(), "")
+	CookTrial.forced = -1
