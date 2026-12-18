@@ -239,7 +239,8 @@ func _draw_heap(food: String, spot: Vector2) -> void:
 func measure_food() -> void:
 	if steps == null or size.x <= 0.0:
 		return
-	var px := _food_px() / size.x
+	var food_px := _food_px()
+	var px := food_px / size.x
 	var spans := []
 	var marks := []
 	for i in steps.foods.size():
@@ -252,7 +253,8 @@ func measure_food() -> void:
 					first = mini(first, x)
 					last = maxi(last, x)
 					break
-		var left := steps.food_x(i) - image.get_width() * px * 0.5
+		# Its left edge where it's drawn, on a whole unit, so ticks and gaps line up.
+		var left := roundf(steps.food_x(i) * size.x - image.get_width() * food_px * 0.5) / size.x
 		var wide := last + 1 - first
 		spans.append(Vector2(left + first * px, left + (last + 1) * px))
 		# Evenly apart on whole columns, around the middle of what you can see.
@@ -267,11 +269,16 @@ func measure_food() -> void:
 	_measured = size
 
 
-# How big a pixel of a whole food is drawn in the cook trial: FOOD_BIG times the usual, or less if that wouldn't fit its slot.
+# How big a pixel of a whole food is drawn in the cook trial: FOOD_BIG times the usual, or less if that wouldn't fit its slot
+# or under the top of the board with its ticks. Always whole pixels of the screen.
 func _food_px() -> float:
+	var dot := _dot()
+	var screen := dot / BIG
+	var picture := Icons.texture(steps.foods[0]).get_size()
 	var slot := (PrepSteps.FOOD_TO - PrepSteps.FOOD_FROM) * size.x / maxf(steps.foods.size(), 1.0)
-	var wide := Icons.texture(steps.foods[0]).get_size().x
-	return minf(_dot() * FOOD_BIG, floorf(slot * 0.9 / wide))
+	var bottom := 0.6 * size.y + picture.y * dot * 0.5
+	var most := minf(slot * 0.9 / picture.x, bottom / (picture.y + 1.0))
+	return maxf(minf(dot * FOOD_BIG, floorf(most / screen) * screen), dot)
 
 
 func _measure() -> void:
@@ -326,10 +333,13 @@ func _draw_big_food(i: int, icon: Texture2D, spot: Vector2) -> void:
 	for x in steps.cut_spots[i]:
 		var gap := left + roundf((x * size.x - left) / px) * px
 		draw_rect(Rect2(Vector2(gap - dot * 0.5, top + px), Vector2(dot, bottom - top - px * 2.0)), WOOD)
-	for mark in steps.marks_of(i):
-		var x := roundf(mark * size.x - dot * 0.5)
-		draw_rect(Rect2(Vector2(x, top - px), Vector2(dot, px)), PENCIL)
-		draw_rect(Rect2(Vector2(x, bottom), Vector2(dot, px)), PENCIL)
+	var at := steps.marks_of(i)
+	for k in at.size():
+		# A tick a cut's used up fades, so it's clear which are still to cut.
+		var ink := PENCIL if not steps.is_mark_used(i, k) else Color(PENCIL, 0.35)
+		var x := roundf(at[k] * size.x - dot * 0.5)
+		draw_rect(Rect2(Vector2(x, top - px), Vector2(dot, px)), ink)
+		draw_rect(Rect2(Vector2(x, bottom), Vector2(dot, px)), ink)
 
 
 # How each food's last cut went, floating up over it and fading.

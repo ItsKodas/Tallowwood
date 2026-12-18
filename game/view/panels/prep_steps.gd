@@ -53,8 +53,8 @@ var plates: int
 var step := CHOP
 var foods: Array[String] = []
 var cuts: Array[int] = []
-# For each food, where its cuts should go and how far across it reaches, as the board draws it (see marks_of and span_of),
-# and where each cut landed.
+# For the cook trial: for each food, where its cuts should go and how far across it reaches, as the board draws it (see
+# marks_of and span_of), and where each cut landed.
 var marks: Array = []
 var spans: Array = []
 var cut_spots: Array = []
@@ -137,6 +137,11 @@ func rate(i: int, x: float) -> String:
 	if off <= SPOT_ON:
 		return "spot_on"
 	return "near_enough" if off <= NEAR_ENOUGH else "bit_off"
+
+
+# A cut's used up this mark of food i (the cook trial).
+func is_mark_used(i: int, k: int) -> bool:
+	return k in _used[i]
 
 
 func _nearest(i: int, x: float) -> int:

@@ -4,8 +4,9 @@ extends Control
 # A trial of trade levels, for the owner only: each chop at the prep table is rated by how close it lands to its mark, and
 # gives make-believe Cook XP that fills this bar. The XP is never saved or sent to the host, and lasts until the game closes,
 # so it outlives the strip, which is made again each time it opens. It's on in copies run from the project folder and off
-# in exported builds. See docs/superpowers/specs/2026-12-18-cut-quality-design.md. To take it out: delete this file and the
-# few lines that use it in the prep board and strip.
+# in exported builds. See docs/superpowers/specs/2026-12-18-cut-quality-design.md. To take it out, delete this file and
+# test_cut_quality.gd, and in the rest look for "cook trial": the marks, spans, cut spots and rating in PrepSteps, the big
+# foods, ticks, gaps and pop-ups in PrepBoard, the bar in PrepStrip, and its tests at the end of test_prep_strip.gd.
 
 const XP := {"spot_on": 10, "near_enough": 7, "bit_off": 4}
 const WORDS := {"spot_on": "Spot on", "near_enough": "Near enough", "bit_off": "Bit off"}
@@ -14,7 +15,7 @@ const FIRST := 50
 const MORE := 25
 # How long a level-up shows.
 const SHOUT := 1.0
-const WIDE := 230.0
+const WIDE := 270.0
 const SIZE := Brush.WORDS - 2
 const PAPER := Color("f7ead7")
 const PENCIL := Color("5c3524")
@@ -29,7 +30,12 @@ var _shout := 0.0
 static func is_on() -> bool:
 	if forced >= 0:
 		return forced == 1
-	return not OS.has_feature("template")
+	return on_for(OS.has_feature("template"))
+
+
+# On when run from the project folder, off in any exported build, debug or not.
+static func on_for(is_exported: bool) -> bool:
+	return not is_exported
 
 
 static func level_at(total: int) -> int:

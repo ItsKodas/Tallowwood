@@ -79,6 +79,8 @@ func test_levels(t):
 
 
 func test_add_says_when_the_level_goes_up(t):
+	CookTrial.forced = -1
+	CookTrial.reset()
 	CookTrial.reset()
 	var ups := []
 	for k in 5:
@@ -96,6 +98,8 @@ func test_add_says_when_the_level_goes_up(t):
 
 
 func test_xp_outlives_a_bar(t):
+	CookTrial.forced = -1
+	CookTrial.reset()
 	CookTrial.reset()
 	var bar := CookTrial.new()
 	CookTrial.add("spot_on")
@@ -107,7 +111,10 @@ func test_xp_outlives_a_bar(t):
 
 
 func test_the_trial_is_on_from_the_project(t):
+	CookTrial.forced = -1
 	t.ok(CookTrial.is_on(), "tests run from the project folder")
+	t.ok(CookTrial.on_for(false), "")
+	t.ok(not CookTrial.on_for(true), "off in exported builds, debug or not")
 	CookTrial.forced = 0
 	t.ok(not CookTrial.is_on(), "")
 	CookTrial.forced = 1
@@ -115,15 +122,17 @@ func test_the_trial_is_on_from_the_project(t):
 	CookTrial.forced = -1
 
 
-# A board out of the tree draws a picture's pixel 6 units across; this keeps its foods the size they are on screen.
+# A board out of the tree draws a picture's pixel 6 units across; this is the game's board at that scale.
 func _board(dish: String) -> PrepBoard:
 	var board := PrepBoard.new()
-	board.size = Vector2(1572.0, 420.0)
+	board.size = Vector2(936.0, 279.0)
 	board.steps = PrepSteps.new(dish, 4)
 	return board
 
 
 func test_marks_sit_on_the_food(t):
+	CookTrial.forced = -1
+	CookTrial.reset()
 	for dish in PrepSteps.NEEDS:
 		var board := _board(dish)
 		board.measure_food()
@@ -138,6 +147,8 @@ func test_marks_sit_on_the_food(t):
 
 
 func test_a_rated_cut_pops_up_over_its_food(t):
+	CookTrial.forced = -1
+	CookTrial.reset()
 	var board := _board("garden_salad")
 	board.measure_food()
 	var x: float = board.steps.marks_of(1)[0]
@@ -154,6 +165,8 @@ func test_a_rated_cut_pops_up_over_its_food(t):
 
 
 func test_popups_fade(t):
+	CookTrial.forced = -1
+	CookTrial.reset()
 	var board := _board("fruit_cup")
 	board.measure_food()
 	var x: float = board.steps.marks_of(0)[0]
@@ -169,6 +182,7 @@ func test_nothing_pops_up_when_the_trial_is_off(t):
 	var x: float = board.steps.marks_of(0)[0]
 	board.feed_press(Vector2(x, 0.6))
 	t.eq(board.popups, {}, "")
+	t.eq([board.steps.marks, board.steps.spans], [[], []], "the board measures nothing")
 	CookTrial.forced = -1
 	board.free()
 
@@ -200,3 +214,23 @@ func test_a_bit_off_cut_uses_up_no_mark(t):
 	var g := _gap(steps, 0)
 	t.ok("bit_off" in _cut(steps, 0, steps.marks_of(0)[0] - 0.9 * g), "")
 	t.ok("spot_on" in _cut(steps, 0, steps.marks_of(0)[0]), "the left mark's still there to hit")
+
+
+func test_a_used_mark_says_so(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	var g := _gap(steps, 0)
+	_cut(steps, 0, steps.marks_of(0)[0] + 0.45 * g)
+	t.ok(steps.is_mark_used(0, 0), "near enough uses it")
+	t.ok(not steps.is_mark_used(0, 1), "")
+
+
+func test_big_foods_sit_on_whole_screen_pixels_and_fit_the_board(t):
+	for dish in PrepSteps.NEEDS:
+		for board_size in [Vector2(936.0, 279.0), Vector2(630.0, 168.0), Vector2(1572.0, 420.0)]:
+			var board := _board(dish)
+			board.size = board_size
+			var px: float = board._food_px()
+			t.eq(fmod(px, 3.0), 0.0, "%s at %s: %s is whole screen pixels" % [dish, board_size, px])
+			var bottom: float = 0.6 * board_size.y + 13.0 * 6.0 * 0.5
+			t.ok(bottom - 14.0 * px >= 0.0, "%s at %s: the food and its ticks fit under the top" % [dish, board_size])
+			board.free()

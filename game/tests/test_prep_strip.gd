@@ -13,6 +13,7 @@ var _was := []
 
 
 func _start(tree: SceneTree, plenty := true) -> void:
+	CookTrial.reset()
 	kitchen = KitchenLand.new()
 	kitchen.kitchen()
 	if not plenty:
