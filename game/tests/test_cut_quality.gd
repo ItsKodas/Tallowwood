@@ -113,3 +113,61 @@ func test_the_trial_is_on_from_the_project(t):
 	CookTrial.forced = 1
 	t.ok(CookTrial.is_on(), "")
 	CookTrial.forced = -1
+
+
+# A board out of the tree draws a picture's pixel 6 units across; this keeps its foods the size they are on screen.
+func _board(dish: String) -> PrepBoard:
+	var board := PrepBoard.new()
+	board.size = Vector2(1572.0, 420.0)
+	board.steps = PrepSteps.new(dish, 4)
+	return board
+
+
+func test_marks_sit_on_the_food(t):
+	for dish in PrepSteps.NEEDS:
+		var board := _board(dish)
+		board.measure_food()
+		var steps := board.steps
+		for i in steps.foods.size():
+			var span := steps.span_of(i)
+			var at := steps.marks_of(i)
+			var half := (PrepSteps.FOOD_TO - PrepSteps.FOOD_FROM) * 0.5 / steps.foods.size()
+			t.ok(span.x >= steps.food_x(i) - half and span.y <= steps.food_x(i) + half, "%s %s: the food fits its slot" % [dish, steps.foods[i]])
+			t.ok(span.x < at[0] and at[0] < at[1] and at[1] < at[2] and at[2] < span.y, "%s %s: marks across it, %s in %s" % [dish, steps.foods[i], at, span])
+		board.free()
+
+
+func test_a_rated_cut_pops_up_over_its_food(t):
+	var board := _board("garden_salad")
+	board.measure_food()
+	var x: float = board.steps.marks_of(1)[0]
+	board.feed_press(Vector2(x, 0.6))
+	board.feed_release(Vector2(x, 0.6))
+	t.eq(board.popups.keys(), [1], "")
+	t.eq(board.popups[1].word, "spot_on", "")
+	var far: float = board.steps.span_of(1).y
+	board.feed_press(Vector2(far, 0.6))
+	board.feed_release(Vector2(far, 0.6))
+	t.eq(board.popups[1].word, "bit_off", "the next cut on it takes its place")
+	t.eq(board.popups.size(), 1, "")
+	board.free()
+
+
+func test_popups_fade(t):
+	var board := _board("fruit_cup")
+	board.measure_food()
+	var x: float = board.steps.marks_of(0)[0]
+	board.feed_press(Vector2(x, 0.6))
+	board._process(PrepBoard.POP + 0.01)
+	t.eq(board.popups, {}, "")
+	board.free()
+
+
+func test_nothing_pops_up_when_the_trial_is_off(t):
+	CookTrial.forced = 0
+	var board := _board("fruit_cup")
+	var x: float = board.steps.marks_of(0)[0]
+	board.feed_press(Vector2(x, 0.6))
+	t.eq(board.popups, {}, "")
+	CookTrial.forced = -1
+	board.free()

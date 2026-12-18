@@ -24,11 +24,18 @@ const LAYER_PICTURES := {"loaves": "slice_bread", "lettuces": "layer_lettuce", "
 const STILL_TAKES := 0.3
 # How long a pile shakes when the bowl won't take a piece from it.
 const SHAKE := 0.25
+# For the cook trial (see CookTrial): whole foods are drawn this much bigger, so their marks are easy to aim at, and how a
+# cut went shows over the food this long.
+const FOOD_BIG := 2.0
+const POP := 0.5
+const POP_COLORS := {"spot_on": Color("ffd45c"), "near_enough": PlainLook.CREAM, "bit_off": PlainLook.FAINT}
 
 var steps: PrepSteps:
 	set(value):
 		steps = value
 		_is_held = false
+		popups.clear()
+		_measured = Vector2.ZERO
 		queue_redraw()
 # Whose name goes on the stickers.
 var maker := ""
@@ -38,6 +45,10 @@ var _mouse := Vector2(-1.0, -1.0)
 var _knife := 0.0
 # The food whose piece last went back to its pile, and how long it still shakes.
 var refused := ""
+# How each food's last cut went, for the cook trial: food index to {word, t}.
+var popups := {}
+# The board size the foods' marks were last measured at.
+var _measured := Vector2.ZERO
 var _shake := 0.0
 var _from := ""
 
@@ -68,7 +79,15 @@ func feed_press(at: Vector2) -> void:
 	_mouse = at
 	if size.x > 0.0:
 		steps.shape = Vector2(1.0, size.y / size.x)
-	_tell(steps.press(at))
+	var is_trial := CookTrial.is_on()
+	if is_trial:
+		_measure()
+	var said := steps.press(at)
+	if is_trial and steps.last_cut >= 0:
+		for word in said:
+			if CookTrial.XP.has(word):
+				popups[steps.last_cut] = {"word": word, "t": 0.0}
+	_tell(said)
 	_from = steps.held
 
 
@@ -116,6 +135,10 @@ func _notification(what: int) -> void:
 func _process(delta: float) -> void:
 	_knife = maxf(_knife - delta, 0.0)
 	_shake = maxf(_shake - delta, 0.0)
+	for i in popups.keys():
+		popups[i].t += delta
+		if popups[i].t >= POP:
+			popups.erase(i)
 	if is_visible_in_tree():
 		queue_redraw()
 
@@ -143,9 +166,10 @@ func _picture(name: String, spot: Vector2, tint := Color.WHITE, squash := 1.0) -
 	_texture(PrepPictures.texture(name), spot, tint, squash)
 
 
-func _texture(texture: Texture2D, spot: Vector2, tint := Color.WHITE, squash := 1.0) -> void:
+# grow makes it bigger upwards, standing on the same spot.
+func _texture(texture: Texture2D, spot: Vector2, tint := Color.WHITE, squash := 1.0, grow := 1.0) -> void:
 	var dot := _dot()
-	var big := texture.get_size() * dot * Vector2(1.0, squash)
+	var big := texture.get_size() * dot * Vector2(1.0, squash) * grow
 	var corner := (_at(spot) - Vector2(big.x * 0.5, big.y - texture.get_size().y * dot * 0.5)).round()
 	draw_texture_rect(texture, Rect2(corner, big), false, tint)
 
@@ -174,6 +198,8 @@ func _draw() -> void:
 		_draw_bowl(PrepSteps.BOWL)
 	_draw_pile(steps, 0.0, 1.0)
 	_draw_held()
+	if not popups.is_empty():
+		_draw_popups()
 
 
 # A chopped food's pile of pieces: its own picture, or slices for bread.
@@ -208,14 +234,55 @@ func _draw_heap(food: String, spot: Vector2) -> void:
 		_picture(PrepPictures.piece_of(food), _heap_spot(food, spot, k))
 
 
+# Where each food's cuts should go and how far across it reaches, from its picture as drawn, for the cook trial. Each mark
+# is on a whole column of the picture, across the part you can see. Done again only when the board's size changes.
+func measure_food() -> void:
+	if steps == null or size.x <= 0.0:
+		return
+	var px := _dot() * FOOD_BIG / size.x
+	var spans := []
+	var marks := []
+	for i in steps.foods.size():
+		var image := Icons.texture(steps.foods[i]).get_image()
+		var first := image.get_width()
+		var last := -1
+		for x in image.get_width():
+			for y in image.get_height():
+				if image.get_pixel(x, y).a > 0.0:
+					first = mini(first, x)
+					last = maxi(last, x)
+					break
+		var left := steps.food_x(i) - image.get_width() * px * 0.5
+		var wide := last + 1 - first
+		spans.append(Vector2(left + first * px, left + (last + 1) * px))
+		var at := []
+		for k in PrepSteps.CUTS:
+			at.append(left + (first + roundi(wide * (k + 1) / (PrepSteps.CUTS + 1.0))) * px)
+		marks.append(at)
+	steps.spans = spans
+	steps.marks = marks
+	_measured = size
+
+
+func _measure() -> void:
+	if _measured != size:
+		measure_food()
+
+
 func _draw_food() -> void:
 	var dot := _dot()
+	var is_trial := CookTrial.is_on()
+	if is_trial:
+		_measure()
 	for i in steps.foods.size():
 		var spot := Vector2(steps.food_x(i), 0.6)
 		if steps.is_cut(i):
 			_draw_heap(steps.foods[i], spot)
 			continue
 		var icon := Icons.texture(steps.foods[i])
+		if is_trial:
+			_draw_big_food(i, icon, spot)
+			continue
 		_texture(icon, spot)
 		# Each cut so far is a gap across it.
 		var wide := icon.get_size().x * dot
@@ -229,7 +296,48 @@ func _draw_food() -> void:
 	if over < 0 or steps.is_cut(over):
 		return
 	var lift := 0.0 if _knife > 0.0 else 0.12
-	_picture("knife", Vector2(clampf(_mouse.x, steps.food_x(over) - 0.04, steps.food_x(over) + 0.04), 0.4 - lift))
+	if is_trial:
+		# Over the whole food, so it reaches every mark.
+		var span := steps.span_of(over)
+		_picture("knife", Vector2(clampf(_mouse.x, span.x, span.y), 0.4 - lift))
+	else:
+		_picture("knife", Vector2(clampf(_mouse.x, steps.food_x(over) - 0.04, steps.food_x(over) + 0.04), 0.4 - lift))
+
+
+# A whole food in the cook trial: bigger, with pencil ticks at its top and bottom edges where its cuts should go, and a gap
+# where each cut really landed.
+func _draw_big_food(i: int, icon: Texture2D, spot: Vector2) -> void:
+	var dot := _dot()
+	var px := dot * FOOD_BIG
+	_texture(icon, spot, Color.WHITE, 1.0, FOOD_BIG)
+	var bottom := _at(spot).y + icon.get_size().y * dot * 0.5
+	var top := bottom - icon.get_size().y * px
+	var left := roundf(_at(spot).x - icon.get_size().x * px * 0.5)
+	for x in steps.cut_spots[i]:
+		var gap := left + roundf((x * size.x - left) / px) * px
+		draw_rect(Rect2(Vector2(gap - dot * 0.5, top + px), Vector2(dot, bottom - top - px * 2.0)), WOOD)
+	for mark in steps.marks_of(i):
+		var x := roundf(mark * size.x - dot * 0.5)
+		draw_rect(Rect2(Vector2(x, top - px), Vector2(dot, px)), PENCIL)
+		draw_rect(Rect2(Vector2(x, bottom), Vector2(dot, px)), PENCIL)
+
+
+# How each food's last cut went, floating up over it and fading.
+func _draw_popups() -> void:
+	var dot := _dot()
+	for i in popups:
+		var along: float = clampf(popups[i].t / POP, 0.0, 1.0)
+		var word: String = popups[i].word
+		var text: String = CookTrial.WORDS[word]
+		var ink: Color = POP_COLORS[word]
+		ink.a = 1.0 - along * along
+		var font_size := Brush.WORDS - 2
+		var wide := Brush.words_size(text, -1.0, font_size).x
+		var icon := Icons.texture(steps.foods[i])
+		var top := _at(Vector2(0.0, 0.6)).y + icon.get_size().y * dot * (0.5 - FOOD_BIG)
+		var x := clampf(steps.food_x(i) * size.x - wide * 0.5, dot, size.x - wide - dot)
+		var base := maxf(top - dot * 3.0 - along * dot * 4.0, Brush.capital(font_size) + dot * 2.0)
+		Brush.write_edged(self, text, Vector2(x, base), ink, font_size)
 
 
 # What's in the bowl so far, or the packed serving once it's finished, at spot.
