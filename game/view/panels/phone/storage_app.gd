@@ -12,6 +12,8 @@ const ONLY_THIS := "Only this"
 const COPY := "Copy"
 const PASTE := "Paste"
 const PICKED := "%d picked"
+# One picked, and the shop it's in.
+const NAMED := "%s (%s)"
 const CANT_TAKE := "%d can't take %s"
 const STRAYS := "Doesn't belong: %s"
 const TAKES := "Takes:"
@@ -152,7 +154,26 @@ func _standing(ids: Array) -> Array:
 func _now() -> Array:
 	var builds: Dictionary = Session.state.builds
 	var each := picked_ids.map(func(id): return [builds[id].what, builds[id].get("takes")])
-	return [picked_ids.duplicate(), each, has_copied, copied, _is_adding, _only].duplicate(true)
+	# Which shop each is in, by name too, so the title follows a friend's paint or a new name.
+	var zones: Dictionary = Session.state.get("zones", {})
+	var shops := _zones().map(func(zone): return [zone, zones[zone].name if zone != 0 else ""])
+	return [picked_ids.duplicate(), each, shops, has_copied, copied, _is_adding, _only].duplicate(true)
+
+
+# The zone each picked storage is in, or 0 for the back store. A fridge goes by Zones.kitchen_zone, so one on a sign's
+# room is in the back store until there's a counter or bell in the zone. That's the same for every kitchen in a zone, so
+# it's only worked out once a zone.
+func _zones() -> Array:
+	var state := Session.state
+	var kitchens := {}
+	return picked_ids.map(func(id):
+		var build: Dictionary = state.builds[id]
+		var zone := Zones.zone_of(state, id)
+		if zone == 0 or not Zones.is_kitchen(build):
+			return zone
+		if not kitchens.has(zone):
+			kitchens[zone] = Zones.kitchen_zone(state, build)
+		return kitchens[zone])
 
 
 func _contents() -> Array:
@@ -263,7 +284,10 @@ func _show() -> void:
 		_parts.add_child(PhonePanel.words(HOW, WORDS, Brush.LIGHT, INNER))
 		return
 	var state := Session.state
-	title.text = Things.BUILDS[state.builds[picked_ids[0]].what].name if picked_ids.size() == 1 else PICKED % picked_ids.size()
+	title.text = PICKED % picked_ids.size()
+	if picked_ids.size() == 1:
+		var zone: int = _zones()[0]
+		title.text = NAMED % [Things.BUILDS[state.builds[picked_ids[0]].what].name, state.zones[zone].name if zone != 0 else Zones.BACK_STORE]
 	_show_contents()
 	if settable.is_empty():
 		return

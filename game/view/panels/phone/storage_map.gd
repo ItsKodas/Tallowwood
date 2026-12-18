@@ -17,6 +17,17 @@ const HOVER := Color("fff3c4")
 const FILLED := PlainLook.CREAM
 const FULL := Color("fbb54a")
 const STRAY := Color("ff8a75")
+# A zone's colour is the (id - 1) % 8th, none of them a build's. Its tiles are tinted with it, and its edge drawn in it.
+const ZONE_COLORS: Array[Color] = [Color("4ec9c0"), Color("f472b6"), Color("ffd84d"), Color("9b7bff"), Color("86e06a"),
+	Color("4fa3ff"), Color("ff9a4d"), Color("e8e4f4")]
+const TINT := 0.32
+# Kept-out tiles, faintly, on the Zones tab.
+const KEPT_OUT := Color(PlainLook.DUSK, 0.45)
+# How big zones' names are.
+const NAMES := Brush.WORDS - 1
+# The tile beside each side of a tile, and that side's ends.
+const SIDES := [[Vector2i.UP, Vector2(0, 0), Vector2(1, 0)], [Vector2i.DOWN, Vector2(0, 1), Vector2(1, 1)],
+	[Vector2i.LEFT, Vector2(0, 0), Vector2(0, 1)], [Vector2i.RIGHT, Vector2(1, 0), Vector2(1, 1)]]
 
 # The storage picked in the app, by id.
 var picked_ids: Array = []
@@ -34,6 +45,16 @@ var _is_fitted := false
 # What the last drawing showed: dots on the ground, and storage marked as holding what it doesn't take.
 var _dots := []
 var _marked := []
+# Kept-out tiles are shown only on the Zones tab.
+var shows_kept_out := false
+# What the last drawing showed of zones: {id: the name as it was drawn, "" when there wasn't room}, how many of their
+# tiles were tinted, and how many kept-out tiles were shown.
+var _names := {}
+var _tinted := 0
+var _kept_drawn := 0
+# Each zone's tiles, edges, name spot and width, worked out again only when Zones.lookup is.
+var _zones_of: Variant = null
+var _zone_shapes := {}
 
 
 func _init() -> void:
@@ -154,6 +175,34 @@ static func fullness(build: Dictionary) -> float:
 	return float(slots.filter(func(slot): return slot != null).size()) / slots.size()
 
 
+static func zone_color(id: int) -> Color:
+	return ZONE_COLORS[posmod(id - 1, ZONE_COLORS.size())]
+
+
+# Where a zone's name is drawn: the middle of its tile nearest the middle of all its tiles, or INF for a zone that's gone
+# or has none.
+static func zone_spot(state: Dictionary, id: int) -> Vector2:
+	return _spot_of(state.get("zones", {}).get(id, {}).get("cells", {}).keys())
+
+
+# A tie goes to the top one, then the left.
+static func _spot_of(cells: Array) -> Vector2:
+	if cells.is_empty():
+		return Vector2.INF
+	var sum := Vector2.ZERO
+	for cell: Vector2i in cells:
+		sum += Vector2(cell)
+	var middle := sum / cells.size()
+	var best: Vector2i = cells[0]
+	var least := INF
+	for cell: Vector2i in cells:
+		var far := Vector2(cell).distance_squared_to(middle)
+		if far < least - 0.0001 or absf(far - least) <= 0.0001 and (cell.y < best.y or cell.y == best.y and cell.x < best.x):
+			best = cell
+			least = far
+	return Vector2(best) + Vector2.ONE * 0.5
+
+
 # Whether a left click that's down is far enough along to be a box.
 func is_boxing() -> bool:
 	return _box_from.is_finite() and _pointer.is_finite() and to_window(_box_from).distance_to(_pointer) >= BOX_FROM * _scale
@@ -165,6 +214,18 @@ func dots() -> Array:
 
 func marked() -> Array:
 	return _marked.duplicate()
+
+
+func names_drawn() -> Dictionary:
+	return _names.duplicate()
+
+
+func tinted() -> int:
+	return _tinted
+
+
+func kept_out_drawn() -> int:
+	return _kept_drawn
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -229,6 +290,7 @@ func _draw() -> void:
 	var low := one.min(other).floor()
 	var shown := Rect2i(Vector2i(low), Vector2i(one.max(other).ceil() - low)).grow(1)
 	_draw_ground(state, shown)
+	_draw_zones(state, shown)
 	_draw_wild(state.wild, shown)
 	_draw_road()
 	_draw_strip_driveway(state)
@@ -237,12 +299,90 @@ func _draw() -> void:
 		_draw_build(state.builds[id], false)
 	_draw_pieces(state.walls, state.floors, false)
 	_draw_edge()
+	_draw_zone_names(state)
 	_draw_fill(state)
 	_draw_picked(state)
 	_draw_marks(state)
 	_draw_dots()
 	_draw_box()
 	draw_set_transform(Vector2.ZERO)
+
+
+# Each zone's tiles, the ends of the sides along its edge, where its name goes, and how many tiles across it is, from
+# Zones.lookup, so no zone's tiles are gone through on every drawing. Worked out again when the zones change.
+func _shapes(state: Dictionary) -> Dictionary:
+	var lookup := Zones.lookup(state)
+	if is_same(lookup, _zones_of):
+		return _zone_shapes
+	_zones_of = lookup
+	var cells_of := {}
+	for cell: Vector2i in lookup:
+		cells_of.get_or_add(lookup[cell], []).append(cell)
+	_zone_shapes = {}
+	for id: int in cells_of:
+		var cells: Array = cells_of[id]
+		var edges := PackedVector2Array()
+		var left: int = cells[0].x
+		var right: int = cells[0].x
+		for cell: Vector2i in cells:
+			left = mini(left, cell.x)
+			right = maxi(right, cell.x)
+			for side in SIDES:
+				if lookup.get(cell + side[0], 0) != id:
+					edges.append(Vector2(cell) + side[1])
+					edges.append(Vector2(cell) + side[2])
+		_zone_shapes[id] = {"cells": cells, "edges": edges, "spot": _spot_of(cells), "across": right - left + 1}
+	return _zone_shapes
+
+
+# Zones tinted under the storage, each edged in its colour. The back store isn't. On the Zones tab, tiles kept out are
+# shown faintly.
+func _draw_zones(state: Dictionary, shown: Rect2i) -> void:
+	_tinted = 0
+	var shapes := _shapes(state)
+	var line := maxf(floorf(tile / 12.0), 1.0)
+	for id: int in shapes:
+		var color := zone_color(id)
+		var tint := Color(color, TINT)
+		for cell: Vector2i in shapes[id].cells:
+			if shown.has_point(cell):
+				_fill(Rect2(Vector2(cell), Vector2.ONE), tint)
+				_tinted += 1
+		var points := PackedVector2Array()
+		for end: Vector2 in shapes[id].edges:
+			points.append(to_window(end).round())
+		if not points.is_empty():
+			draw_multiline(points, color, line)
+	_kept_drawn = 0
+	if not shows_kept_out:
+		return
+	for cell: Vector2i in state.get("kept_out", {}):
+		if shown.has_point(cell):
+			_fill(Rect2(Vector2(cell), Vector2.ONE), KEPT_OUT)
+			_kept_drawn += 1
+
+
+# Each zone's name on its tile nearest its middle, in pixel letters, trimmed to the zone's width when it's narrow. A zone
+# too narrow for a letter has none.
+func _draw_zone_names(state: Dictionary) -> void:
+	_names = {}
+	var zones: Dictionary = state.get("zones", {})
+	var shapes := _shapes(state)
+	draw_set_transform(Vector2.ZERO)
+	var brush := Brush.new(self)
+	for id: int in shapes:
+		if not zones.has(id):
+			continue
+		var name: String = zones[id].name
+		var width: float = shapes[id].across * tile / _scale
+		if Brush.words_size(name, -1.0, NAMES).x > width:
+			name = Brush.trimmed(name, width, NAMES)
+			if name == "…" or Brush.words_size(name, -1.0, NAMES).x > width:
+				name = ""
+		_names[id] = name
+		if name != "":
+			brush.words(name, to_window(shapes[id].spot) / _scale, NAMES, zone_color(id).lightened(0.4))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / _scale)
 
 
 # How full each storage is, as a bar along its foot.
