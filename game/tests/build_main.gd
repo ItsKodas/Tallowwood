@@ -56,3 +56,17 @@ func put_build(what: String, cell: Vector2i) -> int:
 func frames(many := 2) -> void:
 	for frame in many:
 		await (Engine.get_main_loop() as SceneTree).process_frame
+
+
+# A real click, through the viewport's own input, at a point in a control's own space.
+func click_on(tile: Control, at: Vector2) -> void:
+	var viewport := tile.get_viewport()
+	var where := tile.get_global_transform() * at
+	for is_down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = is_down
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if is_down else 0
+		event.position = where
+		event.global_position = where
+		viewport.push_input(event)

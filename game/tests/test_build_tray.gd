@@ -193,20 +193,6 @@ func test_choosing_a_kind_changes_the_card(t):
 	tray.free()
 
 
-# A real click, through the viewport's own input, at a point in the card's space.
-func click_on(tile: Control, at: Vector2) -> void:
-	var viewport := tile.get_viewport()
-	var where := tile.get_global_transform() * at
-	for is_down in [true, false]:
-		var event := InputEventMouseButton.new()
-		event.button_index = MOUSE_BUTTON_LEFT
-		event.pressed = is_down
-		event.button_mask = MOUSE_BUTTON_MASK_LEFT if is_down else 0
-		event.position = where
-		event.global_position = where
-		viewport.push_input(event)
-
-
 func test_clicking_a_chip_picks_not_draws(t):
 	PieceKinds.forget()
 	var window := (Engine.get_main_loop() as SceneTree).root
@@ -292,3 +278,96 @@ func test_holding_card_isnt_remade_for_nothing(t):
 	await frames(2)
 	t.eq(card.refreshes, made + 1, "a change to both makes it once")
 	tray.free()
+
+
+func test_chips_have_tooltips(t):
+	PieceKinds.forget()
+	var tray := make_tray(func(_item: String) -> int: return 9)
+	await frames(2)
+	tray.open_category(BuildTray.BUILDINGS)
+	await frames(2)
+	var window: Variant = shape_card(tray, "Window")
+	for i in window.kinds.size():
+		t.eq(window._get_tooltip(window.chip_rect(i).get_center()), Things.PIECES[window.kinds[i]].name, "chip %d names its kind" % i)
+	t.eq(window._get_tooltip(Vector2(window.size.x / 2.0, 10.0)), window.tooltip_text, "the picture has the card's own")
+	var door: Variant = shape_card(tray, "Door")
+	t.eq(door._get_tooltip(Vector2(door.size.x / 2.0, door.size.y - 8.0)), door.tooltip_text, "a card with one kind has no chips to name")
+	tray.free()
+
+
+func test_holding_card_leaves_the_count_off_while_moving(t):
+	var tray := make_tray(func(_item: String) -> int: return 0)
+	await frames()
+	tray.holding = "crate"
+	await frames(2)
+	t.eq(tray.card().make_text(), "x0", "placing counts")
+	tray.is_counted = false
+	await frames(2)
+	t.eq(tray.card().make_text(), "", "moving doesn't")
+	t.eq(tray.card().name_text(), "Crate", "but still names it")
+	tray.is_counted = true
+	await frames(2)
+	t.eq(tray.card().make_text(), "x0", "and counts again after")
+	tray.free()
+
+
+func test_every_piece_has_a_shape(t):
+	for piece in Things.PIECES:
+		t.ok(PieceKinds.shape_of(piece) >= 0, piece)
+
+
+# Shifting tabs never moves the tray: every card is as tall as every other, at any size.
+func test_cards_are_as_tall_on_every_tab(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var window := tree.root
+	var was := [window.content_scale_mode, window.content_scale_factor, window.size]
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	window.size = Vector2i(UiSize.LEAST_ROOM)
+	for steps in [-2, 0, 3, 6]:
+		window.content_scale_factor = UiSize.pixels(UiSize.LEAST_ROOM, steps)
+		var tray := make_tray(func(_item: String) -> int: return 9)
+		await frames(3)
+		var heights := {}
+		for category in BuildTray.names():
+			tray.open_category(category)
+			await frames(2)
+			for tile in tray.tiles():
+				heights[tile.size.y] = "%s on %s" % [tile.what, category]
+		t.eq(heights.size(), 1, "one height at step %d: %s" % [steps, heights])
+		tray.free()
+	window.content_scale_mode = was[0]
+	window.content_scale_factor = was[1]
+	window.size = was[2]
+	await frames(1)
+
+
+# The widest name was worked out once, so a change of UI size left the cards sure of room they no longer had.
+func test_names_are_measured_again_when_the_scale_changes(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var window := tree.root
+	var was := [window.content_scale_mode, window.content_scale_factor, window.size]
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	window.size = Vector2i(UiSize.LEAST_ROOM)
+	var needs := []
+	for steps in [-3, 7, -3]:
+		window.content_scale_factor = UiSize.pixels(UiSize.LEAST_ROOM, steps)
+		await frames(2)
+		var tray := make_tray(func(_item: String) -> int: return 9)
+		await frames(3)
+		tray.open_category(BuildTray.BUILDINGS)
+		await frames(2)
+		for tile in tray.tiles():
+			t.ok(tile.words_fit(), "%s fits at step %d" % [tile.what, steps])
+		for kind in ["timber_window", "stone_glass_window", "serving_window"]:
+			tray.choose_kind(kind)
+		for tile in tray.tiles():
+			t.ok(tile.words_fit(), "%s still fits after a kind at step %d" % [tile.what, steps])
+		needs.append(BuildTray.Tile._names_need)
+		tray.free()
+	t.ok(needs[0] != needs[1], "the width follows the scale: %s" % [needs])
+	t.eq(needs[0], needs[2], "and back again")
+	PieceKinds.forget()
+	window.content_scale_mode = was[0]
+	window.content_scale_factor = was[1]
+	window.size = was[2]
+	await frames(1)

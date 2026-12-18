@@ -169,6 +169,10 @@ func _ready() -> void:
 	add_child(build_mode)
 	tray.picked.connect(build_mode.pick.bind(false))
 	tray.piece_picked.connect(build_mode.pick.bind(true))
+	# A chip clicked for the shape I'm drawing changes it in my hand as well, as C does.
+	tray.kind_chosen.connect(func(piece: String):
+		if hands.mode == Hands.DRAWING and PieceKinds.kinds_of(hands.what).has(piece):
+			hands.swap_piece(piece))
 	tray.tool_picked.connect(build_mode.pick_tool)
 	tray.side_changed.connect(build_mode.set_side)
 	tray.top_down_pressed.connect(build_mode.toggle_top_down)
@@ -323,6 +327,7 @@ func _process(delta: float) -> void:
 			job_sheet.show_jobs(worker.jobs, state, worker.top_line, worker.doing(), tray_counts())
 		tray.hint = _placing_keys() if build_mode.is_on else []
 		tray.holding = _holding() if build_mode.is_on else ""
+		tray.is_counted = hands.mode != Hands.MOVING
 		if build_mode.is_on and _tray_is_old:
 			_tray_is_old = false
 			tray.show_counts(tray_counts())

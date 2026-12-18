@@ -36,8 +36,8 @@ func _ready() -> void:
 	_fit()
 
 
-# what is a piece, a build, BuildMode.TAKE_DOWN, or "" to hide the card. has says how many of something I have.
-func show_holding(what: String, keys: Array, has: Callable) -> void:
+# what is a piece, a build, BuildMode.TAKE_DOWN, or "" to hide the card. has says how many of something I have, and is_counted is false to leave the count off.
+func show_holding(what: String, keys: Array, has: Callable, is_counted := true) -> void:
 	refreshes += 1
 	_what = what
 	visible = what != ""
@@ -55,7 +55,7 @@ func show_holding(what: String, keys: Array, has: Callable) -> void:
 		_name = kind.name
 		_cost = kind.get("cost", {})
 		var most := BuildTray.Tile.can_make(_cost, has)
-		if most >= 0:
+		if most >= 0 and is_counted:
 			_make = BuildTray.Tile.CAN_MAKE % most
 			_is_short = most == 0
 		if Things.PIECES.has(what):

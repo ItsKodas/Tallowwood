@@ -7,6 +7,8 @@ extends Control
 
 signal picked(what: String)
 signal piece_picked(what: String)
+# A kind chip was clicked, for the piece it names. Not said when C picks the kind.
+signal kind_chosen(piece: String)
 signal tool_picked(tool: String)
 signal side_changed(is_build: bool)
 signal top_down_pressed
@@ -58,6 +60,12 @@ var hint := []:
 	set(value):
 		if hint != value:
 			hint = value
+			_card_is_old = true
+# Whether the card says how many I can build. Not while moving something I've already built, as that count is no use to me.
+var is_counted := true:
+	set(value):
+		if is_counted != value:
+			is_counted = value
 			_card_is_old = true
 # What I'm holding: a piece or build id, BuildMode.TAKE_DOWN, or "" for nothing.
 var holding := "":
@@ -141,7 +149,7 @@ func _init(shots: Node, has: Callable) -> void:
 func _process(_delta: float) -> void:
 	if _card_is_old:
 		_card_is_old = false
-		_card.show_holding(holding, hint, _has)
+		_card.show_holding(holding, hint, _has, is_counted)
 	if _card.visible:
 		_card.size = _card.get_combined_minimum_size()
 		_card.position = Vector2(_box.position.x, _box.position.y - _card.size.y - GAP).round()
@@ -228,7 +236,7 @@ func open_category(name: String) -> void:
 	for what in _whats(name):
 		var tile: Tile
 		if name == BUILDINGS:
-			tile = Tile.new(what, BuildShot.of(what, _shots), piece_picked.emit, PieceKinds.kinds_of(what), choose_kind, func(kind: String): return BuildShot.of(kind, _shots))
+			tile = Tile.new(what, BuildShot.of(what, _shots), piece_picked.emit, PieceKinds.kinds_of(what), _chip_clicked, func(kind: String): return BuildShot.of(kind, _shots))
 		else:
 			tile = Tile.new(what, BuildShot.of(what, _shots), picked.emit)
 		tile.refresh(_has, _is_build)
@@ -243,6 +251,12 @@ func choose_kind(piece: String) -> void:
 		if tile.kinds.has(piece) and tile.what != piece:
 			tile.set_kind(piece)
 			tile.refresh(_has, _is_build)
+
+
+# A click on a chip: the card shows it, and what I'm drawing of that shape follows.
+func _chip_clicked(piece: String) -> void:
+	choose_kind(piece)
+	kind_chosen.emit(piece)
 
 
 func card() -> HoldingCard:
@@ -273,7 +287,7 @@ func show_counts(has: Callable) -> void:
 	for tile in tiles():
 		tile.refresh(_has, _is_build)
 	_card_is_old = false
-	_card.show_holding(holding, hint, _has)
+	_card.show_holding(holding, hint, _has, is_counted)
 
 
 # One thing to build: its picture, with how many I could make in its corner, its name under it, and under that each thing
@@ -304,16 +318,15 @@ class Tile:
 	# Room beside the longest line, as drawn words can come out a little wider than measured.
 	const SLACK := 8.0
 
-	# How wide the widest name needs, worked out once.
+	# How wide the widest name needs, worked out again when the screen's scale changes.
 	static var _names_need := -1.0
+	static var _names_scale := -1.0
 
 	var what: String
 	# The kinds of the card's shape, [] for a card that isn't a shape. With two or more, chips show along its bottom.
 	var kinds: Array = []
 	var _on_kind: Callable
 	var _shot_of: Callable
-	# Set when a press landed on a chip, so the release that follows isn't taken as a press on the card.
-	var _on_chip := false
 	var _shot: Texture2D
 	var _make := ""
 	var _is_short := false
@@ -331,11 +344,7 @@ class Tile:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		for changed in [mouse_entered, mouse_exited]:
 			changed.connect(queue_redraw)
-		pressed.connect(func():
-			if _on_chip:
-				_on_chip = false
-			else:
-				on_press.call(what))
+		pressed.connect(func(): on_press.call(what))
 
 	func _ready() -> void:
 		get_window().size_changed.connect(_fit)
@@ -388,7 +397,7 @@ class Tile:
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 			var chip := _chip_at(event.position)
-			_on_chip = chip >= 0
+			# Taking the press here keeps the card from also being pressed when the button is let go.
 			if chip >= 0:
 				accept_event()
 				if _on_kind.is_valid():
@@ -400,7 +409,9 @@ class Tile:
 	# As wide as the picture, or as every name needs on its two lines, so no name is ever cut, or as the widest row of what
 	# something takes.
 	static func inner_width(each: float) -> float:
-		if _names_need < 0.0:
+		if _names_need < 0.0 or _names_scale != Brush.screen_scale():
+			_names_need = 0.0
+			_names_scale = Brush.screen_scale()
 			for name in Things.PIECES.values().map(func(kind): return kind.name) + Things.BUILDS.values().map(func(kind): return kind.name):
 				_names_need = maxf(_names_need, _widest(lines_of(name)))
 		var parts := 0.0
@@ -446,7 +457,10 @@ class Tile:
 			return
 		var each := _each()
 		var line := Brush.words_size("Ag", -1.0, WORDS).y
-		custom_minimum_size = Vector2(inner_width(each) + PAD * 2.0, BuildShot.CELLS.y * each + line * _name_rows() + _part_size({"item": "planks", "text": "0/0"}).y + _chips_height() + PAD * 3.0).ceil()
+		# A shape's card swaps a name line for its chips, and every card is as tall as the taller way, so switching tabs
+		# never moves the tray.
+		var under := maxf(line * LINES, line + chip_side() + 2.0)
+		custom_minimum_size = Vector2(inner_width(each) + PAD * 2.0, BuildShot.CELLS.y * each + under + _part_size({"item": "planks", "text": "0/0"}).y + PAD * 3.0).ceil()
 		queue_redraw()
 
 	func words_fit() -> bool:
@@ -501,6 +515,13 @@ class Tile:
 		disabled = not is_build and (what in Tops.RIDERS or is_hung)
 		tooltip_text = (TO_HANG if is_hung else ON_A_TABLE) if disabled else "%s: %s" % [kind().name, ", ".join(cost.keys().map(func(item): return Things.some(item, cost[item])))]
 		queue_redraw()
+
+	# Over a chip it names that kind; anywhere else it's the card's own.
+	func _get_tooltip(at_position: Vector2) -> String:
+		var chip := _chip_at(at_position)
+		if chip >= 0:
+			return Things.PIECES[kinds[chip]].name
+		return tooltip_text
 
 	func _make_custom_tooltip(for_text: String) -> Object:
 		return Brush.tip(for_text)
