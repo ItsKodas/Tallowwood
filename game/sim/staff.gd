@@ -22,8 +22,9 @@ const APPLIES_EVERY := Vector2(60.0, 150.0)
 const APPLIES_FROM := Vector2(7.0, 18.0)
 # A little slower than any of us at the counter.
 const SERVES_AFTER := 2.5
-# They make more when the fridge has less than half a lot of something on the menu, and not after the last meal.
-const LOW := 0.5
+# They make more when the fridge has less than a whole lot of something on the menu, and not after the last meal. A lot takes
+# them 45 seconds, so they start early enough to have it ready before the last plates go.
+const LOW := 1.0
 const MAKES_UNTIL := 19.0
 const LOOKS_WITHIN := 14.0
 const WALK := 2.1

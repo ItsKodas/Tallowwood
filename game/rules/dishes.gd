@@ -12,9 +12,14 @@ const RECIPES := {
 	"fruit_cup": {"takes": {"strawberries": 4, "pineapples": 1}, "gives": 8},
 }
 const ALL := ["garden_salad", "salad_sandwich", "pumpkin_wrap", "fruit_cup"]
-# One lot, standing at the table the whole time. Staff take half again as long.
-const PREP_SECONDS := 8.0
+# Staff wait out a bar of PREP_SECONDS * STAFF_SLOWER (45 seconds) for each lot, standing at the table the whole time. That's a
+# little slower than one of us making it by hand, practised.
+const PREP_SECONDS := 30.0
 const STAFF_SLOWER := 1.5
+# Players make a lot by hand on their own PC. The host never finishes one sooner than this, which is quicker than anyone really
+# makes one, and ends one left sitting this long, so nobody holds a table by wandering off.
+const HAND_SECONDS := 6.0
+const HAND_LONGEST := 120.0
 # Plates are carried by hand, not in a bag.
 const PLATES := 2
 # The queue goes straight out from a counter's or bell's front.
