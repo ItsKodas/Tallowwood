@@ -1,0 +1,73 @@
+extends RefCounted
+
+# The cut quality trial: each chop is rated by how close it lands to its mark, and fake Cook XP fills a bar. Board spots go
+# from (0, 0) at the top left to (1, 1) at the bottom right.
+
+
+func _cut(steps: PrepSteps, i: int, x: float) -> Array:
+	var said := steps.press(Vector2(x, 0.6))
+	steps.release(Vector2(x, 0.6))
+	return said
+
+
+func _gap(steps: PrepSteps, i: int) -> float:
+	return steps.marks_of(i)[1] - steps.marks_of(i)[0]
+
+
+func test_a_cut_on_its_mark_is_spot_on(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	var x: float = steps.marks_of(0)[0]
+	var said := _cut(steps, 0, x)
+	t.ok("cut" in said and "spot_on" in said, "%s" % [said])
+	t.eq(steps.cut_spots[0].size(), 1, "")
+	t.ok(absf(steps.cut_spots[0][0] - x) < 0.000001, "where it was clicked")
+	t.eq(steps.last_cut, 0, "")
+
+
+func test_ratings_by_distance(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	var g := _gap(steps, 0)
+	t.ok("spot_on" in _cut(steps, 0, steps.marks_of(0)[0] - 0.2 * g), "a fifth of the gap off")
+	t.ok("near_enough" in _cut(steps, 0, steps.marks_of(0)[1] + 0.4 * g), "two fifths off")
+	t.ok("bit_off" in _cut(steps, 0, steps.marks_of(0)[2] + 0.7 * g), "well past the last mark")
+
+
+func test_halving_first_is_spot_on(t):
+	var steps := PrepSteps.new("fruit_cup", 4)
+	t.ok("spot_on" in _cut(steps, 0, steps.marks_of(0)[1]), "the middle first")
+	t.ok("spot_on" in _cut(steps, 0, steps.marks_of(0)[0]), "then the left")
+
+
+func test_a_used_mark_is_not_aimed_at_again(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	var x: float = steps.marks_of(0)[0]
+	_cut(steps, 0, x)
+	var said := _cut(steps, 0, x)
+	t.ok(not "spot_on" in said, "the left mark's taken, so it's a whole gap from the middle: %s" % [said])
+
+
+func test_a_cut_off_the_food_is_kept_on_it(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	var span := steps.span_of(0)
+	var slot_edge := steps.food_x(0) + (PrepSteps.FOOD_TO - PrepSteps.FOOD_FROM) * 0.5 / steps.foods.size() - 0.001
+	t.ok(slot_edge > span.y, "the slot is wider than the food")
+	t.ok("bit_off" in _cut(steps, 0, slot_edge), "")
+	t.ok(absf(steps.cut_spots[0][0] - span.y) < 0.000001, "cut at the food's edge")
+
+
+func test_cuts_still_count(t):
+	var steps := PrepSteps.new("pumpkin_wrap", 4)
+	for k in PrepSteps.CUTS:
+		_cut(steps, 0, steps.marks_of(0)[k])
+	t.eq(steps.cuts, [PrepSteps.CUTS, 0], "")
+	t.ok(steps.is_cut(0), "")
+
+
+func test_board_marks_are_used(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	var x := steps.food_x(0)
+	steps.marks = [[x - 0.02, x, x + 0.02]]
+	steps.spans = [Vector2(x - 0.03, x + 0.03)]
+	t.eq(steps.marks_of(0), [x - 0.02, x, x + 0.02], "")
+	t.ok("spot_on" in _cut(steps, 0, x), "")
+	t.eq(steps.span_of(1), Vector2(steps.food_x(1) - 0.05, steps.food_x(1) + 0.05), "foods the board didn't measure keep the default")
