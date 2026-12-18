@@ -192,7 +192,9 @@ func press(at: Vector2) -> Array[String]:
 				var span := span_of(i)
 				var x := clampf(at.x, span.x, span.y)
 				var rating := rate(i, x)
-				_used[i].append(_nearest(i, x))
+				# A cut that's a bit off didn't hit any mark, so it leaves them all for the next.
+				if rating != "bit_off":
+					_used[i].append(_nearest(i, x))
 				cut_spots[i].append(x)
 				cuts[i] += 1
 				last_cut = i

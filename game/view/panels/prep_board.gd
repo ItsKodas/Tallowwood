@@ -255,9 +255,12 @@ func measure_food() -> void:
 		var left := steps.food_x(i) - image.get_width() * px * 0.5
 		var wide := last + 1 - first
 		spans.append(Vector2(left + first * px, left + (last + 1) * px))
+		# Evenly apart on whole columns, around the middle of what you can see.
+		var gap := maxi(roundi(wide / (PrepSteps.CUTS + 1.0)), 1)
+		var middle := first + roundi(wide * 0.5)
 		var at := []
 		for k in PrepSteps.CUTS:
-			at.append(left + (first + roundi(wide * (k + 1) / (PrepSteps.CUTS + 1.0))) * px)
+			at.append(left + (middle + (k - (PrepSteps.CUTS - 1) / 2) * gap) * px)
 		marks.append(at)
 	steps.spans = spans
 	steps.marks = marks

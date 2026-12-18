@@ -183,3 +183,20 @@ func test_a_narrow_board_keeps_each_food_in_its_slot(t):
 		var span := steps.span_of(i)
 		t.ok(span.x >= steps.food_x(i) - half and span.y <= steps.food_x(i) + half, "%s fits: %s" % [steps.foods[i], span])
 	board.free()
+
+
+func test_marks_are_evenly_spaced(t):
+	for dish in PrepSteps.NEEDS:
+		var board := _board(dish)
+		board.measure_food()
+		for i in board.steps.foods.size():
+			var at := board.steps.marks_of(i)
+			t.ok(absf((at[1] - at[0]) - (at[2] - at[1])) < 0.00001, "%s %s: %s" % [dish, board.steps.foods[i], at])
+		board.free()
+
+
+func test_a_bit_off_cut_uses_up_no_mark(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	var g := _gap(steps, 0)
+	t.ok("bit_off" in _cut(steps, 0, steps.marks_of(0)[0] - 0.9 * g), "")
+	t.ok("spot_on" in _cut(steps, 0, steps.marks_of(0)[0]), "the left mark's still there to hit")
