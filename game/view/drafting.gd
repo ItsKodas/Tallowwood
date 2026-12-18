@@ -73,6 +73,16 @@ func stop() -> void:
 	_show([])
 
 
+# Draw another kind of the same shape from here on, keeping the drag I'm part-way through. What's waiting to be sent goes as
+# the old kind, and the preview is built again for the new one.
+func swap(kind: String) -> void:
+	if kind == _what:
+		return
+	_send()
+	_what = kind
+	_shown = []
+
+
 # What's asked for by what's held down, or else by the buttons.
 func wants() -> String:
 	var held := held_shape()

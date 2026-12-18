@@ -169,6 +169,10 @@ func _ready() -> void:
 	add_child(build_mode)
 	tray.picked.connect(build_mode.pick.bind(false))
 	tray.piece_picked.connect(build_mode.pick.bind(true))
+	# A chip clicked for the shape I'm drawing changes it in my hand as well, as C does.
+	tray.kind_chosen.connect(func(piece: String):
+		if hands.mode == Hands.DRAWING and PieceKinds.kinds_of(hands.what).has(piece):
+			hands.swap_piece(piece))
 	tray.tool_picked.connect(build_mode.pick_tool)
 	tray.side_changed.connect(build_mode.set_side)
 	tray.top_down_pressed.connect(build_mode.toggle_top_down)
@@ -322,6 +326,8 @@ func _process(delta: float) -> void:
 		if job_sheet.visible:
 			job_sheet.show_jobs(worker.jobs, state, worker.top_line, worker.doing(), tray_counts())
 		tray.hint = _placing_keys() if build_mode.is_on else []
+		tray.holding = _holding() if build_mode.is_on else ""
+		tray.is_counted = hands.mode != Hands.MOVING
 		if build_mode.is_on and _tray_is_old:
 			_tray_is_old = false
 			tray.show_counts(tray_counts())
@@ -688,6 +694,11 @@ func _on_changed(change: Dictionary) -> void:
 			_houses.change()
 		"keep", "rest_open":
 			_signs_are_old = true
+		"zone", "zone_name", "zone_cells", "kept_out":
+			_signs_are_old = true
+			var line := zone_line(change, Session.me)
+			if line != "":
+				around.news.say(line, 4.0)
 		"shop":
 			_signs_are_old = true
 			if change.by != Session.me:
@@ -786,8 +797,19 @@ func _on_changed(change: Dictionary) -> void:
 			_darkness = 1.0
 	if change.do in ["build", "wild"]:
 		_houses.look_in_front()
-	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "staff"]:
+	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "staff", "zone", "zone_name", "zone_cells", "kept_out"]:
 		panel.refresh()
+
+
+# What everyone else hears of a zone someone changed, read from the change, as the zone may be gone. Nothing for one that
+# changed by itself.
+static func zone_line(change: Dictionary, me: String) -> String:
+	if not change.get("says", false) or change.by == me:
+		return ""
+	var words := "%s changed %s"
+	if change.do == "zone":
+		words = "%s deleted %s" if change.zone == null else "%s made %s"
+	return words % [change.by, change.name]
 
 
 func _show_hit(hit: Dictionary) -> void:
@@ -1352,11 +1374,22 @@ func _what_now() -> Array:
 	return []
 
 
+# What the tray's card says I'm holding: what I'm drawing, placing, hanging or moving, or Take down, or "" for nothing.
+func _holding() -> String:
+	if build_mode.tool == BuildMode.TAKE_DOWN:
+		return BuildMode.TAKE_DOWN
+	if hands.mode in [Hands.DRAWING, Hands.PLACING, Hands.HANGING, Hands.MOVING]:
+		return hands.what
+	return ""
+
+
 # For what can go anywhere.
 # In build mode, above the tray: how to turn what I'm placing or moving, and place it freely.
 func _placing_keys() -> Array:
 	if hands.mode == Hands.DRAWING and hands.what == "door":
 		return [{"key": "R"}, {"words": "Opens another way"}]
+	if hands.mode == Hands.DRAWING and PieceKinds.kinds_of(hands.what).size() > 1:
+		return [{"key": "C"}, {"words": "Kind"}]
 	if not hands.mode in [Hands.PLACING, Hands.MOVING]:
 		return []
 	return [{"key": "R"}, {"words": "Turn"}] + _tilts()

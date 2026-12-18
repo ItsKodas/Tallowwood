@@ -10,15 +10,20 @@ var _name: String
 var _bar: Dictionary
 # {id: slots}, in order.
 var _stores := {}
+# Whether the storage was given, in the order it's taken from.
+var _is_given := false
 
 
-# without is storage that's about to go. The storage is what's used from the spot, or from where they are if there isn't one.
-func _init(land: Homestead, name: String, without := 0, spot: Variant = null) -> void:
+# without is storage that's about to go. The storage is what's used from the spot, or from where they are if there isn't one,
+# or else ids, in that order.
+func _init(land: Homestead, name: String, without := 0, spot: Variant = null, ids: Variant = null) -> void:
 	_land = land
 	_name = name
 	# Staff have no hotbar.
 	_bar = Carry.copy(land.state.people[name] if land.state.people.has(name) else {"bar": []})
-	for id in Homestead.storage_for(land.state, land.spot_of(name) if spot == null else spot, spot != null):
+	_is_given = ids is Array
+	var found: Array = ids if _is_given else Homestead.storage_for(land.state, land.spot_of(name) if spot == null else spot, spot != null)
+	for id in found:
 		if id != without:
 			_stores[id] = land.state.builds[id].slots.duplicate(true)
 
@@ -27,13 +32,18 @@ func count(item: String) -> int:
 	return _stores.values().reduce(func(sum, slots): return sum + Bag.count(slots, item), Carry.count(_bar, item))
 
 
+# The back store's goes before any shop's, so paying for things leaves what's for sale.
 func take(goods: Dictionary) -> bool:
 	if not goods.keys().all(func(item): return count(item) >= goods[item]):
 		return false
+	var order: Array = _stores.keys()
+	if not _is_given:
+		var state := _land.state
+		order = order.filter(func(id): return Zones.zone_of(state, id) == 0) + order.filter(func(id): return Zones.zone_of(state, id) != 0)
 	for item in goods:
 		var owed: int = goods[item] - Carry.take(_bar, item, goods[item])
-		for slots in _stores.values():
-			owed -= Bag.take(slots, item, owed)
+		for id in order:
+			owed -= Bag.take(_stores[id], item, owed)
 	return true
 
 

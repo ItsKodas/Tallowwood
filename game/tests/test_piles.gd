@@ -70,7 +70,7 @@ func test_it_is_not_storage(t):
 	t.eq(drop(HERE, 12, slot), "", "")
 	var id: int = land.state.next_id - 1
 	t.eq([Homestead.on_offer(land.state), land.sell("wood", 2, id, Vector2.ZERO), Homestead.has_storage(land.state)], [{}, 0, false], "drivers leave it alone")
-	t.eq(land.request(SAM, "private", {"id": id, "is_private": true}), Homestead.GONE, "")
+	t.eq(land.request(SAM, "not_for_sale", {"id": id}), Homestead.NONSENSE, "")
 	give(JO, {"wood": 3})
 	land.go_away(JO)
 	land._look_after_the_absent()

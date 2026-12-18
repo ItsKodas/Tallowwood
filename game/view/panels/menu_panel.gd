@@ -14,6 +14,8 @@ var _rows := {}
 var _open := Chunky.label("")
 var _switch := ChunkyButton.new([])
 var _where := Chunky.paragraph("", WIDTH, Brush.WORDS - 1, Chunky.FAINT)
+# For a counter or bell in no zone, as a sign says it.
+var _shop := Chunky.label("", Brush.WORDS - 1, News.COLORS[News.WARNING])
 
 
 func _init(build_id: int) -> void:
@@ -29,7 +31,7 @@ func _init(build_id: int) -> void:
 	var title := Chunky.label("What's on the menu?", Chunky.TITLE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_open.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	super([Chunky.row([title, _open, _switch], 10), Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), list, _where, close])
+	super([Chunky.row([title, _open, _switch], 10), Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), _shop, list, _where, close])
 	refresh()
 
 
@@ -46,6 +48,10 @@ func refresh() -> void:
 	_open.text = "OPEN" if is_open else "CLOSED"
 	_switch.parts = [{"words": "Close" if is_open else "Open up"}]
 	_where.text = where_words(Session.state, board)
+	# With no counter or bell, it already says to put one near.
+	var spot := Dishes.counter_for(Session.state, board)
+	_shop.text = SignPanel.not_in_a_shop(Session.state, Session.state.builds[spot]) if spot != 0 else ""
+	_shop.visible = _shop.text != ""
 
 
 # Where it sells, when it isn't plain: which of the counters and bells in reach it's for. A board is for one.

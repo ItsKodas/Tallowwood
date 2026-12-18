@@ -28,8 +28,7 @@ func test_a_crate_from_all_round(t):
 	var crate := {"what": "crate", "cell": Vector2i(10, 10), "turn": 0}
 	t.eq(Plot.access(crate).size(), 4, "")
 	t.ok(Plot.access(crate).values().all(func(who): return who == Things.ANYONE), "")
-	crate.is_private = true
-	t.ok(Plot.access(crate).values().all(func(who): return who == Things.US), "customers leave it alone")
+	t.ok(Plot.access(crate, true).values().all(func(who): return who == Things.US), "customers leave the back store alone")
 	t.eq(Plot.access({"what": "workbench", "cell": Vector2i(10, 10), "turn": 0}).size(), 6, "")
 	for what in ["pile", "fence", "gravel_path", "bench", "lantern"]:
 		t.eq(Plot.access({"what": what, "cell": Vector2i(10, 10), "turn": 0}), {}, what)

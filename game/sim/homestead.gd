@@ -93,8 +93,8 @@ const LISTS := ["bar", "pack"]
 # work is what's being made, by hand or at a workbench: see Making.
 # wanted: {id: {what, cell, turn, by}} are builds that are only planned so far, numbered along with the real ones.
 # orders: {id: order} is what's on its way: see Orders. soil: {cell: soil} is what's dug and growing: see Garden.
-# A build is {what, cell, turn, left, slots, sells, is_private}. left is how many more hits finish it. Drivers leave private
-# storage alone.
+# A build is {what, cell, turn, left, slots, sells, is_private}. left is how many more hits finish it. is_private is only on
+# seats, kept for us. Drivers leave storage in no shop, the back store, alone: see Zones.
 # See _buildings_in.
 static var _buildings := []
 static var _buildings_of := {}
@@ -115,6 +115,9 @@ var phone: Phone
 var farming: Farming
 var watering: Watering
 var rescue: Rescue
+var zoning: Zoning
+# Whoever's request is being carried out, or "" for what happens by itself.
+var asker := ""
 
 var _changes: Array[Dictionary] = []
 var _spots := {}
@@ -139,7 +142,7 @@ static func start(number: int, waits := false) -> Homestead:
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "marks": {}, "is_closed": false, "place_name": "",
-		"plot_size": Plot.SIZE, "awaits_start": waits,
+		"plot_size": Plot.SIZE, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1,
 	}, _blank_day())
 
 
@@ -148,9 +151,13 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# Land from before it was bigger grows first, so everything after sees it where it is now. Session has done this already
 	# for a save it opens, and moved everyone too.
 	OldLand.grow(state)
+	# A save from before zones gets them once its stockpiles are sorted out, below.
+	var is_old := not state.has("zones")
 	# Older saves don't have them.
-	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking", "strings", "marks"]:
+	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking", "strings", "marks", "zones", "kept_out"]:
 		state.get_or_add(field, {})
+	# Mends a broken zone, and works out next_zone.
+	Zones.drop_bad(state)
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
 	# Before plans are checked, so old plans for string lights become plans for posts.
@@ -194,12 +201,21 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 			if Things.BUILDS.has(build.what) and Things.is_stockpile(build.what) and Things.sells_from(build.what):
 				build.is_private = false
 		state.piles_sell = true
+	if is_old:
+		Zones.from_old(state)
+	# Storage isn't private any more: zones say what sells, and the fix-ups above only count for a save from before zones.
+	# Seats can still be kept for us.
+	for build in state.builds.values():
+		if Things.BUILDS.has(build.what) and Things.BUILDS[build.what].has("slots"):
+			build.erase("is_private")
 	# Everyone from before backpacks gets one, and from before watering cans, no water.
 	for person in state.people.values():
 		Carry.fill_in(person)
 		Watering.fill_in(person)
 	if state.get("gave_tank") != true:
 		_give_tank(state)
+	# Builds were mended above without changes.
+	Zones.builds_changed()
 	today = so_far
 	# Days saved before it was counted.
 	today.get_or_add("car_park_busy", 0)
@@ -214,6 +230,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	farming = Farming.new(self)
 	watering = Watering.new(self)
 	rescue = Rescue.new(self)
+	zoning = Zoning.new(self)
 
 
 # A full rainwater tank, so the first crops can be watered before anyone's built one. New land has room for it at
@@ -282,6 +299,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			if was is Dictionary and Parking.is_car_park(was.what) or change.build is Dictionary and Parking.is_car_park(change.build.what):
 				LaneMap.changed()
 			Parking.builds_changed()
+			if Zones.moves_zones(was, change.build):
+				Zones.builds_changed()
 			# A mark's on it where it is: it goes when it's taken down or moved, and stays when it's only filled or built up.
 			if to.get("marks", {}).has(change.id) and (change.build == null or not (was is Dictionary and same_place(was, change.build))):
 				to.marks.erase(change.id)
@@ -443,6 +462,49 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 					to.no_parking[x] = change.by
 				else:
 					to.no_parking.erase(x)
+		# A whole zone, or null when it's deleted. Its id is never used again.
+		"zone":
+			var zones: Dictionary = to.get_or_add("zones", {})
+			if change.zone == null:
+				zones.erase(change.id)
+			else:
+				# Copied, as its tiles change where it is.
+				zones[change.id] = change.zone.duplicate(true)
+			to.next_zone = maxi(to.get("next_zone", 1), change.id + 1)
+			Zones.changed()
+		# Naming a zone keeps it, as painting it does.
+		"zone_name":
+			var zone: Dictionary = to.get("zones", {}).get(change.id, {})
+			if not zone.is_empty():
+				zone.name = change.name
+				zone.is_painted = true
+			Zones.changed()
+		# Tiles joining a zone, from any other and from being kept out, or leaving it. Taken out by hand, they're kept out.
+		"zone_cells":
+			var zones: Dictionary = to.get_or_add("zones", {})
+			var kept: Dictionary = to.get_or_add("kept_out", {})
+			var zone: Dictionary = zones.get(change.id, {})
+			for cell in change.cells if not zone.is_empty() else []:
+				if change.is_on:
+					for other in zones.values():
+						other.cells.erase(cell)
+					kept.erase(cell)
+					zone.cells[cell] = true
+				else:
+					zone.cells.erase(cell)
+					if change.by_hand:
+						kept[cell] = true
+			if change.is_on and change.by_hand and not zone.is_empty():
+				zone.is_painted = true
+			Zones.changed()
+		# Tiles kept out of every zone, or not, outside any zone: a shop's own tile when there's no zone for it yet.
+		"kept_out":
+			var kept: Dictionary = to.get_or_add("kept_out", {})
+			for cell in change.cells:
+				if change.is_on:
+					kept[cell] = true
+				else:
+					kept.erase(cell)
 		"keep":
 			if change.many > 0:
 				to.keeps[change.item] = change.many
@@ -473,13 +535,17 @@ func change(what: Dictionary) -> void:
 		change({"do": "wild", "cell": cell, "what": ""})
 	# Something taken from a shelf or a ticket handed out leaves what's in the way as it was, and what's been worked
 	# out about it.
+	var was: Variant = state.builds.get(what.id) if what.do == "build" else null
 	var moves: bool = what.do in ["wild", "piece"] or (
-		what.do == "build" and Plot.place_of(state.builds.get(what.id)) != Plot.place_of(what.build))
+		what.do == "build" and Plot.place_of(was) != Plot.place_of(what.build))
 	apply(state, what)
 	if moves:
 		_in_the_way = null
 	# Copied, so nothing that happens later alters what's waiting to be sent.
 	_changes.append(what.duplicate(true))
+	# Zones grow or go after the build, so everyone has the build before the zone change it caused.
+	if what.do == "build" and zoning != null:
+		zoning.after_build(was, what.id)
 
 
 # The cells of long grass and flowers a change puts something down on.
@@ -586,6 +652,15 @@ static func swing_seconds(person: Dictionary, hour: float) -> float:
 # What people ask for. Each gives "" if it's done, or why not.
 
 func request(name: String, action: String, args: Dictionary) -> String:
+	# Put back as it was after, as starting a planned build asks again, to place it, part way through.
+	var before := asker
+	asker = name
+	var said := _request(name, action, args)
+	asker = before
+	return said
+
+
+func _request(name: String, action: String, args: Dictionary) -> String:
 	if not state.people.has(name) or not _spots.has(name):
 		return NONSENSE
 	if state.people[name].asleep and action != "get_up" or Rescue.is_out(state.people[name]):
@@ -706,6 +781,15 @@ func request(name: String, action: String, args: Dictionary) -> String:
 				return ""
 			change({"do": "chat_line", "by": name, "id": args.id, "words": args.words.left(200), "is_me": args.is_me})
 			return ""
+		# Anyone, from anywhere, as storage's setup is.
+		"zone":
+			return zoning.ask_zone(name, args)
+		"zone_paint":
+			return zoning.paint(name, args.id, args.from, args.to, args.is_on) if _are(args, {"id": TYPE_INT, "from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I, "is_on": TYPE_BOOL}) else NONSENSE
+		"not_for_sale":
+			return zoning.not_for_sale(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"put_in_zone":
+			return zoning.put_in_zone(name, args.id, args.zone) if _are(args, {"id": TYPE_INT, "zone": TYPE_INT}) else NONSENSE
 		"private":
 			return _make_private(name, args.id, args.is_private) if _are(args, {"id": TYPE_INT, "is_private": TYPE_BOOL}) else NONSENSE
 		"takes", "paste_takes":
@@ -1313,10 +1397,6 @@ func _place(name: String, build: Dictionary) -> String:
 	build.left = Things.BUILDS[what].hits
 	if Things.BUILDS[what].has("slots"):
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
-	# Planks and bricks are for building with, so drivers leave them alone. A stockpile of what goes on the sign sells like any
-	# storage until someone makes it private.
-	if Things.is_stockpile(what):
-		build.is_private = not Things.sells_from(what)
 	if what == "sign":
 		build.sells = []
 	if what == "donation_box":
@@ -1889,9 +1969,12 @@ func _empty_box(name: String, id: int) -> String:
 	return ""
 
 
+# Only a seat: storage sells or not by its zone.
 func _make_private(name: String, id: int, is_private: bool) -> String:
-	if not state.builds.has(id) or not (state.builds[id].has("slots") or Things.BUILDS[state.builds[id].what].has("seats")) or Things.is_loose(state.builds[id].what) or state.builds[id].left > 0:
+	if not state.builds.has(id) or state.builds[id].left > 0:
 		return GONE
+	if not Things.BUILDS[state.builds[id].what].has("seats"):
+		return NONSENSE
 	var off := why_not_reach(name, state.builds[id])
 	if off != "":
 		return off
@@ -2014,28 +2097,37 @@ func set_build(id: int, fields: Dictionary) -> void:
 	change({"do": "build", "id": id, "build": null if is_gone else build})
 
 
-# Storage near this sign that drivers can buy from, nearest first, or only the private ones.
-static func shelves_near(in_state: Dictionary, sign: Dictionary, private := false) -> Array:
-	return storage_near(in_state, Plot.middle_of(sign), SELLS_WITHIN).filter(
-		func(id): return in_state.builds[id].get("is_private", false) == private and not Things.is_loose(in_state.builds[id].what))
+# The storage in this sign's zone, which drivers can buy from, nearest the sign first. None for a sign in no zone.
+static func shelves_near(in_state: Dictionary, sign: Dictionary) -> Array:
+	var zone := Zones.zone_at(in_state, Zones.cell_of(in_state, sign))
+	if zone == 0:
+		return []
+	var middle := Plot.middle_of(sign)
+	var far := {}
+	# Storage with no slots yet holds nothing.
+	for id in Zones.storage_in(in_state, zone).filter(func(id): return in_state.builds[id].has("slots")):
+		far[id] = Plot.far_from(middle, Plot.area(in_state.builds[id]))
+	var out := far.keys()
+	out.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)
+	return out
 
 
 # How many there are in it.
-static func stock_near(in_state: Dictionary, sign: Dictionary, item: String, private := false) -> int:
-	return shelves_near(in_state, sign, private).reduce(func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), 0)
+static func stock_near(in_state: Dictionary, sign: Dictionary, item: String) -> int:
+	return shelves_near(in_state, sign).reduce(func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), 0)
 
 
-# Whether drivers can't get this here, because there's none near the sign or the rest is being kept.
+# Whether drivers can't get this here, because there's none in the sign's zone or the rest is being kept.
 static func is_sold_out(in_state: Dictionary, sign: Dictionary, item: String) -> bool:
 	return stock_near(in_state, sign, item) <= in_state.keeps.get(item, 0)
 
 
-# What's really for sale from here: {item: [storage, nearest a sign first]}. Goods that are on a sign but nowhere near it
+# What's really for sale from here: {item: [storage, nearest a sign first]}. Goods that are on a sign but not in its zone
 # don't count, and neither do the ones being kept. There's nothing while the store's closed.
 static func on_offer(in_state: Dictionary) -> Dictionary:
 	if in_state.get("is_closed", false):
 		return {}
-	# {item: {storage: how many the strictest sign near it can spare}}. Counted once for each sign, because it's asked often.
+	# {item: {storage: how many the strictest sign in its zone can spare}}. Counted once for each sign, because it's asked often.
 	var spare := {}
 	for build in in_state.builds.values():
 		if not build.has("sells") or build.left > 0 or build.sells.is_empty():
@@ -2058,23 +2150,26 @@ static func on_offer(in_state: Dictionary) -> Dictionary:
 	return out
 
 
-# How many of this can go out of this storage and still leave enough near every sign that sells it. Nothing kept means all
-# of it, even if the sign changed while they were walking over.
+# How many of this can go out of this storage and still leave enough in its zone for every sign there that sells it.
+# Nothing kept means all of it.
 static func can_spare(in_state: Dictionary, item: String, id: int) -> int:
 	var here := Bag.count(in_state.builds[id].slots, item)
 	var kept: int = in_state.keeps.get(item, 0)
 	if kept == 0 or here == 0:
 		return here
+	var zone := Zones.zone_of(in_state, id)
 	var spare := []
-	for build in in_state.builds.values():
-		if item in build.get("sells", []) and build.left <= 0 and Plot.far_from(Plot.middle_of(build), Plot.area(in_state.builds[id])) <= SELLS_WITHIN:
+	for shop in Zones.shops_in(in_state, zone) if zone != 0 else []:
+		var build: Dictionary = in_state.builds[shop]
+		if item in build.get("sells", []):
 			spare.append(stock_near(in_state, build, item) - kept)
 	return clampi(here - kept if spare.is_empty() else spare.min(), 0, here)
 
 
-# Someone off the road takes up to this many and pays. Gives how many they got.
+# Someone off the road takes up to this many and pays. Gives how many they got. Only from storage in a zone with a sign
+# selling it, which may have changed while they walked over: the back store never sells.
 func sell(item: String, many: int, id: int, at: Vector2) -> int:
-	if not state.builds.has(id) or not state.builds[id].has("slots") or state.builds[id].get("is_private", false) or Things.is_loose(state.builds[id].what):
+	if not state.builds.has(id) or not state.builds[id].has("slots") or Things.is_loose(state.builds[id].what) or not Zones.sells(state, Zones.zone_of(state, id), item):
 		return 0
 	var slots: Array = state.builds[id].slots.duplicate(true)
 	var got := Bag.take(slots, item, mini(many, can_spare(state, item, id)))

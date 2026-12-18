@@ -57,7 +57,7 @@ func show_for(build: Dictionary, blocked: Obstacles, seconds := 0.0) -> void:
 	var tiles := tiles_for(build, blocked)
 	var arrows := arrows_for(build)
 	visible = not tiles.is_empty() or not arrows.is_empty()
-	var now := [build.what, build.cell, build.turn, build.get("at"), build.get("angle"), build.get("is_private", false), tiles, arrows]
+	var now := [build.what, build.cell, build.turn, build.get("at"), build.get("angle"), _zone_here(build, Session.state), tiles, arrows]
 	if now == _shown:
 		return
 	_shown = now
@@ -75,7 +75,7 @@ static func tiles_for(build: Dictionary, blocked: Obstacles) -> Dictionary:
 		return _bay_marks(build)
 	var is_counter := Dishes.is_serving_spot(Session.state, build)
 	var front_shut := is_counter and not Dishes.has_open_front(Session.state, build)
-	var access := _counter_marks(build) if is_counter else Plot.access(build)
+	var access := _counter_marks(build) if is_counter else Plot.access(build, is_back(build))
 	var out := {}
 	for cell in access:
 		out[cell] = COLORS[access[cell]]
@@ -85,6 +85,24 @@ static func tiles_for(build: Dictionary, blocked: Obstacles) -> Dictionary:
 		elif front_shut and access[cell] == Things.ANYONE:
 			out[cell] = NO_ROOM
 	return out
+
+
+# Whether it's storage in the back store, which only we use. One being placed or moved (with no left), or still being
+# built, is when it's in no shop and isn't going to join one where it is, so a crate being placed beside a shop shows the
+# shop's sides. A finished one goes by its own zone, and a fridge or prep table by the zone it works for.
+static func is_back(build: Dictionary, state := Session.state) -> bool:
+	if not Things.BUILDS[build.what].has("slots") or Things.is_loose(build.what) or not build.has("cell") or not state.has("builds"):
+		return false
+	if build.get("left", 1) > 0:
+		return _zone_here(build, state) == 0 and Zones.joins(state, build) == 0
+	return (Zones.kitchen_zone(state, build) if Zones.is_kitchen(build) else _zone_here(build, state)) == 0
+
+
+# The zone it's in, or 0.
+static func _zone_here(build: Dictionary, state: Dictionary) -> int:
+	if not build.has("cell") or not state.has("builds"):
+		return 0
+	return Zones.zone_at(state, Zones.cell_of(state, build))
 
 
 # Where cars come in to a bay on the strip: the near lane beside it, green.
@@ -114,7 +132,7 @@ static func arrows_for(build: Dictionary, state := Session.state) -> Array:
 	if Things.BUILDS[build.what].has("seats"):
 		return _seat_arrows(build, state)
 	var out := []
-	var sides := Things.sides_of(build)
+	var sides := Things.sides_of(build, is_back(build, state))
 	if sides.is_empty() or sides.size() == Things.SIDES.size():
 		if Things.has_front(build.what):
 			var front := Vector2.UP.rotated(Plot.angle_of(build))
@@ -277,7 +295,7 @@ static func _words(build: Dictionary, state: Dictionary) -> String:
 		if arrows.size() > Things.BUILDS[build.what].seats.size():
 			return "You face the side you sit down from, or a lit fire if there's one near. The pale arrows show both ways"
 		return "The pale arrows show which way you'll face"
-	var sides := Things.sides_of(build)
+	var sides := Things.sides_of(build, is_back(build, state))
 	var faces := Things.has_front(build.what) and (sides.is_empty() or sides.size() == Things.SIDES.size())
 	var uses := _uses(sides)
 	if not faces:

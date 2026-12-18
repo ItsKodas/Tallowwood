@@ -12,8 +12,6 @@ const MOST_STOCK := "999 in storage"
 var is_on := false
 var stock := 0
 var kept := 0
-# There's some nearby that drivers can't have.
-var is_private := false
 
 var _item: String
 
@@ -68,5 +66,5 @@ func _draw() -> void:
 	if is_gone:
 		draw_rect(Rect2(from.x - brush.each, roundf(foot - Brush.capital() / 2.0 - brush.each), Brush.words_size(words).x + brush.each * 2.0, brush.each * 2.0), Color("b23a34"))
 	Brush.write(self, "$%d each" % Things.ITEMS[_item].price, Vector2(size.x - PAD - _widest([MOST_STOCK]) - APART - _prices(), foot), ink)
-	var have := "All private" if stock == 0 and is_private else "Sold out" if stock == 0 and is_on else "None yet" if stock == 0 else "%d, all kept" % stock if stock <= kept else "%d in storage" % stock
+	var have := "Sold out" if stock == 0 and is_on else "None yet" if stock == 0 else "%d, all kept" % stock if stock <= kept else "%d in storage" % stock
 	Brush.write(self, have, Vector2(size.x - PAD - Brush.words_size(have).x, foot), ink if is_on or stock > 0 else Chunky.FAINT)

@@ -56,7 +56,8 @@ func test_it_counts_everything_near_the_sign(t):
 	t.eq(land.sell("wood", 9, other, Vector2.ZERO), 0, "and then none")
 
 
-func test_signs_that_share_storage(t):
+# Storage is in one zone, so a sign in another zone neither counts it nor sells from it.
+func test_signs_in_other_zones_dont_share_storage(t):
 	open_up({"wood": 8})
 	land.stand(SAM, Vector2(18.0, 5.0))
 	var mine := build(SAM, "crate", Vector2i(16, 3))
@@ -64,42 +65,58 @@ func test_signs_that_share_storage(t):
 	land.stand(SAM, Vector2(33.0, 5.0))
 	var far := build(SAM, "crate", Vector2i(34, 3))
 	land.set_build(far, {"slots": [{"item": "wood", "count": 50}, null, null, null]})
-	land.stand(SAM, Vector2(28.5, 4.0))
-	var other := build(SAM, "sign", Vector2i(27, 1))
+	land.stand(SAM, Vector2(40.5, 4.0))
+	var other := build(SAM, "sign", Vector2i(40, 1))
 	land.request(SAM, "paint", {"id": other, "sells": ["wood"]})
+	t.eq([crate, mine, far].map(func(id): return Zones.zone_of(land.state, id)), [1, 1, 2], "the far crate is in the other sign's zone")
 	var near := func(id): return Homestead.stock_near(land.state, land.state.builds[id], "wood")
-	t.eq([near.call(sign), near.call(other)], [11, 58], "the crate in the middle is near both")
+	t.eq([near.call(sign), near.call(other)], [11, 50], "each sign counts its own zone")
 	land.stand(SAM, Plot.START_SPOTS[0] + PLAYS_AT)
 	t.eq(keep(10), "", "")
 	t.eq(land.sell("wood", 9, crate, Vector2.ZERO), 1, "the first sign only has one spare")
 	t.eq(near.call(sign), 10, "")
 	t.eq(Homestead.on_offer(land.state), {"wood": [far]}, "so nobody walks to it for nothing")
 	land.request(SAM, "paint", {"id": sign, "sells": ["stone"]})
-	t.eq(Homestead.can_spare(land.state, "wood", crate), 7, "a sign that isn't selling wood doesn't hold it back")
+	t.eq(Homestead.can_spare(land.state, "wood", far), 40, "the ten kept come out of the far crate's 50")
+	t.eq(land.sell("wood", 9, crate, Vector2.ZERO), 0, "and the other zone's sign doesn't sell from this one")
 
 
-# on_offer counts everything at once, and can_spare one crate at a time.
+# on_offer counts everything at once, and can_spare one crate at a time. The builds go straight in, so the zones are
+# painted by hand: three rectangles a round, which may overlap.
 func test_what_is_on_offer_is_what_can_be_spared(t):
 	start()
 	clear_land()
 	var luck := RandomNumberGenerator.new()
 	luck.seed = 11
+	var rounds_selling := 0
 	for round in 60:
 		land.state.builds.clear()
+		land.state.zones = {}
+		land.state.kept_out = {}
+		Zones.changed()
+		for zone in range(1, 4):
+			var from := Vector2i(luck.randi_range(5, 38), luck.randi_range(0, 9))
+			var cells := Plot.cells(Rect2i(from, Vector2i(luck.randi_range(4, 20), luck.randi_range(2, 10))))
+			land.change({"do": "zone", "id": zone, "zone": {"name": "Shop %d" % zone, "cells": {}, "by": SAM, "is_auto": false, "is_painted": true}})
+			land.change({"do": "zone_cells", "id": zone, "cells": cells, "is_on": true, "by_hand": true})
 		for id in range(1, 13):
 			var one := {"what": "crate", "cell": Vector2i(luck.randi_range(5, 38), luck.randi_range(0, 9)), "turn": 0, "left": 0}
 			if id < 5:
 				one.merge({"what": "sign", "sells": [["wood"], ["wood", "stone"], ["stone"], []][luck.randi() % 4]}, true)
 			else:
-				one.merge({"slots": [{"item": ["wood", "stone"][luck.randi() % 2], "count": luck.randi_range(1, 20)}, null, null, null], "is_private": luck.randf() < 0.2})
+				one.merge({"slots": [{"item": ["wood", "stone"][luck.randi() % 2], "count": luck.randi_range(1, 20)}, null, null, null]})
 			land.state.builds[id] = one
 		land.state.keeps = [{}, {"wood": 15}, {"wood": 30, "stone": 8}][round % 3]
 		var offer := Homestead.on_offer(land.state)
+		if not offer.is_empty():
+			rounds_selling += 1
 		for item in ["wood", "stone"]:
 			var signs: Array = land.state.builds.values().filter(func(one): return item in one.get("sells", []))
 			for id in range(5, 13):
-				var is_near := signs.any(func(sign): return id in Homestead.shelves_near(land.state, sign))
+				var zone := Zones.zone_of(land.state, id)
+				var is_near := zone != 0 and signs.any(func(sign): return Zones.zone_at(land.state, Zones.cell_of(land.state, sign)) == zone)
 				t.eq(id in offer.get(item, []), is_near and Homestead.can_spare(land.state, item, id) > 0, "round %d, %s, crate %d" % [round, item, id])
+	t.ok(rounds_selling >= 20, "most rounds have something on offer: %d" % rounds_selling)
 
 
 # The land's old number keeps coming while mine's on its way.
@@ -151,26 +168,29 @@ func test_kept_while_someone_is_walking_over(t):
 	t.eq([land.state.money, Bag.count(land.state.builds[crate].slots, "wood"), land.traffic.vehicles.size()], [0, 10, 0], "they leave with nothing")
 
 
-func test_private_storage_is_left_alone(t):
+# Not for sale, it's in the back store.
+func test_storage_not_for_sale_is_left_alone(t):
 	open_up({"wood": 10})
-	t.eq(land.request(SAM, "private", {"id": crate, "is_private": true}), "", "")
+	var shop := Zones.zone_of(land.state, sign)
+	t.eq(land.request(SAM, "not_for_sale", {"id": crate}), "", "")
+	t.eq(Zones.zone_of(land.state, crate), 0, "")
 	land.traffic.add(true, "car", ["wood"])
 	drive(40.0)
 	t.eq([land.today.stopped, land.sell("wood", 3, crate, Vector2.ZERO)], [0, 0], "nobody stops, and nothing's sold")
 	give(SAM, {"sticks": 4})
 	t.ok(Homestead.can_afford(land.state, SAM, Plot.START_SPOTS[0] + PLAYS_AT, "wood_rack"), "we can still build with it")
-	land.request(SAM, "private", {"id": crate, "is_private": false})
+	t.eq(land.request(SAM, "put_in_zone", {"id": crate, "zone": shop}), "", "")
 	t.eq(Homestead.on_offer(land.state), {"wood": [crate]}, "for sale again")
-	t.eq(land.request(SAM, "private", {"id": sign, "is_private": true}), Homestead.GONE, "a sign isn't storage")
-	t.eq(land.request(SAM, "private", {"id": crate, "is_private": 1}), Homestead.NONSENSE, "")
+	t.eq(land.request(SAM, "not_for_sale", {"id": sign}), Homestead.NONSENSE, "a sign isn't storage")
+	t.eq(land.request(SAM, "not_for_sale", {"id": str(crate)}), Homestead.NONSENSE, "")
 
 
-func test_made_private_while_someone_is_walking_over(t):
+func test_made_not_for_sale_while_someone_is_walking_over(t):
 	open_up({"wood": 10})
 	land.traffic.add(true, "car", ["wood"])
 	while land.traffic.shoppers.is_empty():
 		drive(0.1)
-	land.request(SAM, "private", {"id": crate, "is_private": true})
+	land.request(SAM, "not_for_sale", {"id": crate})
 	drive(60.0)
 	t.eq([land.state.money, land.traffic.vehicles.size()], [0, 0], "they leave with nothing")
 

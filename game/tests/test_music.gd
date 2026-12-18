@@ -24,7 +24,9 @@ class Quiet extends Music:
 
 func land(hour: float, is_open: bool) -> Dictionary:
 	var crate := {"what": "crate", "cell": Vector2i(22, 4), "turn": 0, "left": 0, "slots": [{"item": "wood", "count": 5}, null, null, null] if is_open else Bag.empty(4)}
-	return {"hour": hour, "builds": {1: SIGN, 2: crate}, "keeps": {}}
+	# The sign and the crate in one shop's zone, so the crate sells.
+	var zone := {"name": "Shop 1", "cells": {Vector2i(23, 1): true, Vector2i(22, 4): true}, "by": "", "is_auto": true, "is_painted": false}
+	return {"hour": hour, "builds": {1: SIGN, 2: crate}, "keeps": {}, "zones": {1: zone}}
 
 
 func sky(what: String) -> Dictionary:

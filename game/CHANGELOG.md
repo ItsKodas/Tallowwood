@@ -5,6 +5,11 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
+- Build mode: the Buildings tab has one card for each shape, with chips for its kinds. Pick a chip, or press C while
+  drawing to change kind. Place and Take down are one switch, and X flips it. A card above the tray shows what you've
+  picked, its name and how many you can build.
+- Parking turns the phone sideways too, as Storage does. The map of the road and the front of the land fills most of
+  the phone, so bays are bigger to click, and how it works, the warnings and the picked bay's buttons sit beside it.
 - Storage: a new app on the phone turns it sideways and shows the plot from above, with all your storage on it and a
   bar for how full each is. Click one, or drag a box around several, and set what they take: kinds of things like Food,
   Wood or Gear, or single items. Copy one's setup and Paste it onto others.
@@ -14,6 +19,19 @@ version, and the title screen says which one you've got.
 - What a workbench makes, or a wall taken down leaves, goes to storage that takes it first, and anywhere else if there's
   no room.
 - Storage says what it takes when you open it, and Set up opens the phone's Storage app on it.
+- Shops are zones now: a patch of the plot that drivers buy from. Build a road sign and a zone grows round it, taking in
+  the storage beside it. A counter or bell near a sign grows that sign's zone round its kitchen, or starts its own.
+- The Storage app has a Zones tab with your shops on the map. Make a New zone, pick one, then drag on the map to paint
+  it, or right drag to rub some out. Its panel renames it, says what's in it, and deletes it. Up to 8 zones, each up to
+  600 tiles.
+- Storage in no zone is the back store, and the back store never sells. Building, the workbench and farming take from
+  it first.
+- Storage in a shop says so, and Not for sale moves it to the back store. It replaces Make private. Storage in the back
+  store beside a shop has Put in to move it back.
+- Kitchens use their zone: a prep table cooks from storage in its shop, and counter staff fetch from any fridge in
+  it.
+- Old saves keep selling what they sold, and anything private goes to the back store. Saves from this version don't
+  open in older versions.
 
 ## 0.5.0 (18 December 2026)
 

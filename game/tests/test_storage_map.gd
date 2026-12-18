@@ -185,6 +185,237 @@ func test_full_and_stray_storage_draws(t):
 	leave_session()
 
 
+func zone(id: int, name: String, cells: Array) -> void:
+	var has := {}
+	for cell in cells:
+		has[cell] = true
+	land.change({"do": "zone", "id": id, "zone": {"name": name, "cells": has, "by": SAM, "is_auto": false, "is_painted": true}})
+
+
+func test_zone_colours_are_distinct_from_kinds(t):
+	t.eq(StorageMap.ZONE_COLORS.size(), 8, "eight")
+	for color: Color in StorageMap.ZONE_COLORS:
+		t.ok(not color in MapView.KINDS.values(), "%s isn't a kind's colour" % color.to_html(false))
+		t.eq(StorageMap.ZONE_COLORS.count(color), 1, "nor another zone's")
+		# Nor near the map's own marks: how full, what doesn't belong, what's pointed at or picked, and its ink.
+		for mark: Color in [StorageMap.STRAY, StorageMap.FULL, StorageMap.FILLED, StorageMap.HOVER, MapView.GHOST, MapView.INK]:
+			var far := Vector3(color.r, color.g, color.b).distance_to(Vector3(mark.r, mark.g, mark.b))
+			t.ok(far >= 0.15, "%s is well away from %s: %.3f" % [color.to_html(false), mark.to_html(false), far])
+
+
+# The second zone's pink, tinted over grass as zones are, still reads as pink, not brown dirt.
+func test_the_pink_zone_reads_as_pink_on_grass(t):
+	var pink: Color = StorageMap.ZONE_COLORS[1]
+	var tinted := MapView.GRASS.lerp(pink, StorageMap.TINT)
+	var off := absf(tinted.h - pink.h)
+	off = minf(off, 1.0 - off)
+	t.ok(off < 0.1, "its hue's %.3f, and %.3f over grass" % [pink.h, tinted.h])
+	t.ok(tinted.r > tinted.g and tinted.b > tinted.g, "more red and blue than green: %s" % tinted)
+
+
+# Ids are never used again, so colours go by a zone's place among the zones there are: with 8 at most, no two share one.
+func test_zone_colours_go_by_place(t):
+	in_session()
+	for i in 8:
+		t.eq(land.request(SAM, "zone", {"do": "make"}), "", "")
+	var ids: Array = land.state.zones.keys()
+	ids.sort()
+	for id in ids.slice(1):
+		t.eq(land.request(SAM, "zone", {"do": "delete", "id": id}), "", "")
+	t.eq(land.request(SAM, "zone", {"do": "make"}), "", "")
+	var live: Array = land.state.zones.keys()
+	live.sort()
+	t.eq(live, [ids[0], ids[0] + 8], "two zones, eight ids apart")
+	var state := land.state
+	t.eq(StorageMap.zone_color(state, live[0]), StorageMap.ZONE_COLORS[0], "the first has the first")
+	t.eq(StorageMap.zone_color(state, live[1]), StorageMap.ZONE_COLORS[1], "the other the second")
+	for i in 6:
+		t.eq(land.request(SAM, "zone", {"do": "make"}), "", "")
+	live = state.zones.keys()
+	t.eq(live.size(), 8, "")
+	var colours := live.map(func(id): return StorageMap.zone_color(state, id))
+	t.ok(colours.all(func(one): return colours.count(one) == 1), "eight zones, eight colours: %s" % [live])
+	leave_session()
+
+
+# An L's middle isn't on it: the name goes on the zone's tile nearest it.
+func test_zone_name_sits_on_its_own_tile(t):
+	in_session()
+	var cells := []
+	for i in 7:
+		cells.append(Vector2i(20 + i, 30))
+		cells.append(Vector2i(20, 24 + i))
+	zone(1, "Shop 1", cells)
+	var spot := StorageMap.zone_spot(land.state, 1)
+	var sum := Vector2.ZERO
+	for cell in land.state.zones[1].cells:
+		sum += Vector2(cell) + Vector2.ONE * 0.5
+	var middle: Vector2 = sum / land.state.zones[1].cells.size()
+	t.ok(not land.state.zones[1].cells.has(Vector2i(middle.floor())), "the L's middle is off it: %s" % middle)
+	t.ok(land.state.zones[1].cells.has(Vector2i(spot.floor())), "its name's on one of its tiles: %s" % spot)
+	t.eq(spot, spot.floor() + Vector2.ONE * 0.5, "in the middle of the tile")
+	for cell in land.state.zones[1].cells:
+		t.ok((Vector2(cell) + Vector2.ONE * 0.5).distance_to(middle) >= spot.distance_to(middle) - 0.001, "none nearer")
+	zone(2, "Shop 2", [Vector2i(30, 5), Vector2i(31, 5), Vector2i(32, 5), Vector2i(33, 5), Vector2i(34, 5)])
+	t.eq(StorageMap.zone_spot(land.state, 2), Vector2(32.5, 5.5), "a row's in its middle")
+	t.eq(StorageMap.zone_spot(land.state, 3), Vector2.INF, "a zone that's gone has no spot")
+	# A tile in two zones is the lower id's, for its name as when it's drawn.
+	land.state.zones[3] = {"name": "Shop 3", "cells": {}, "by": SAM, "is_auto": false, "is_painted": true}
+	for x in range(30, 37):
+		land.state.zones[3].cells[Vector2i(x, 5)] = true
+	Zones.changed()
+	t.eq(StorageMap.zone_spot(land.state, 3), Vector2(35.5, 5.5), "only its own tiles count")
+	land.state.zones.erase(3)
+	Zones.changed()
+	leave_session()
+
+
+# The names drawn for a zone, one for each piece named.
+func names_of(map: StorageMap, id: int) -> Array:
+	return map.names_drawn().get(id, []).map(func(one): return one.name)
+
+
+# Whether every name drawn sits wholly on the map.
+func all_on_map(map: StorageMap) -> bool:
+	var room := Rect2(Vector2.ZERO, map.size)
+	return map.names_drawn().values().all(func(names): return names.all(func(one): return room.encloses(one.box)))
+
+
+# A name too wide for the zone's own tiles along its row is drawn whole on a dark plate over the zone, never trimmed.
+func test_a_name_too_wide_for_its_row_sits_whole_on_a_plate(t):
+	small_window()
+	in_session()
+	var cells := []
+	for i in 7:
+		cells.append(Vector2i(20 + i, 30))
+		cells.append(Vector2i(20, 24 + i))
+	zone(1, "Shop 1", cells)
+	var spot := StorageMap.zone_spot(land.state, 1)
+	var map: StorageMap = await shown_map(spot)
+	map.zoom(StorageMap.TILES.size())
+	map.queue_redraw()
+	await frames()
+	var drawn: Array = map.names_drawn().get(1, [])
+	t.eq(drawn.map(func(one): return [one.name, one.has_plate]), [["Shop 1", true]], "whole, on a plate: %s" % [drawn])
+	var middle := map.to_window(spot) / map._scale
+	t.ok(drawn.size() == 1 and drawn[0].box.get_center().distance_to(middle) < 1.0, "centred on its spot")
+	t.ok(all_on_map(map), "on the map")
+	map.free()
+	leave_session()
+	restore_window()
+
+
+# Each zone's tinted and named on the map, a narrow one's name whole on a plate, and tiles kept out only show on the Zones
+# tab.
+func test_zones_drawn_and_named(t):
+	small_window()
+	in_session()
+	var wide := []
+	for x in 8:
+		for y in 4:
+			wide.append(AT + Vector2i(x, y))
+	zone(1, "Shop 1", wide)
+	var narrow := []
+	for x in 3:
+		for y in 4:
+			narrow.append(AT + Vector2i(10 + x, y))
+	zone(2, "WWWWWWWWWWWW", narrow)
+	land.state.get_or_add("kept_out", {})[AT + Vector2i(14, 0)] = true
+	var map: StorageMap = await shown_map(Vector2(15.0, 12.0))
+	map.queue_redraw()
+	await frames()
+	var names := map.names_drawn()
+	t.eq(names.get(1, []).map(func(one): return [one.name, one.has_plate]), [["Shop 1", false]], "a wide zone's whole name")
+	t.eq(names.get(2, []).map(func(one): return [one.name, one.has_plate]), [["WWWWWWWWWWWW", true]], "a narrow one's whole too, on a plate")
+	t.ok(all_on_map(map), "")
+	t.eq(map.tinted(), 32 + 12, "every tile of both is tinted")
+	t.eq(map.kept_out_drawn(), 0, "kept out tiles don't show on the Storage tab")
+	map.shows_kept_out = true
+	map.queue_redraw()
+	await frames()
+	t.eq(map.kept_out_drawn(), 1, "they do on the Zones tab")
+	map.free()
+	leave_session()
+	restore_window()
+
+
+# A sign and a counter's shop grows as two pieces whose rooms don't touch: each piece big enough has the name, and a
+# zone whose pieces are all small still has it on its biggest.
+func test_each_big_piece_of_a_zone_is_named(t):
+	small_window()
+	in_session()
+	var cells := []
+	for x in 5:
+		for y in 4:
+			cells.append(AT + Vector2i(x, y))
+			cells.append(AT + Vector2i(x + 8, y + 1))
+	cells.append(AT + Vector2i(0, 7))
+	zone(1, "Cafe", cells)
+	zone(2, "Shop 2", [AT + Vector2i(0, 10), AT + Vector2i(1, 10), AT + Vector2i(4, 10), AT + Vector2i(4, 11)])
+	var map: StorageMap = await shown_map(Vector2(16.0, 13.0))
+	map.queue_redraw()
+	await frames()
+	t.eq(names_of(map, 1), ["Cafe", "Cafe"], "both big pieces, not the lone tile")
+	t.eq(names_of(map, 2), ["Shop 2"], "only the biggest of the small pieces")
+	t.ok(all_on_map(map), "")
+	map.free()
+	leave_session()
+	restore_window()
+
+
+# A zone at the map's edge has its name pulled in whole, rather than cut off.
+func test_a_name_at_the_maps_edge_stays_on_it(t):
+	# As the first test here, the window only takes its size once it's been drawn.
+	await frames()
+	small_window()
+	in_session()
+	var cells := []
+	for x in 6:
+		for y in 4:
+			cells.append(Vector2i(40 + x, 30 + y))
+	zone(1, "WWWWWWWWWWWW", cells)
+	# The map's turned to face the road, so the zone's at its right.
+	var map: StorageMap = await shown_map(Vector2(65.0, 31.5))
+	map.queue_redraw()
+	await frames()
+	t.ok(map.to_window(Vector2(42.5, 31.5)).x > map.window.x * 0.8, "the zone's at the right of the map")
+	var spot := map.to_window(StorageMap.zone_spot(land.state, 1)) / map._scale
+	t.ok(spot.x + Brush.words_size("WWWWWWWWWWWW", -1.0, StorageMap.NAMES).x / 2.0 > map.size.x, "centred there, the name would run off: %s" % spot)
+	t.eq(names_of(map, 1), ["WWWWWWWWWWWW"], "whole")
+	t.ok(all_on_map(map), "and on the map: %s" % [map.names_drawn()])
+	map.free()
+	leave_session()
+	restore_window()
+
+
+# On the Zones tab, storage in no zone is crossed with a dark hatch, so a crate kept out inside a shop's tint plainly
+# isn't selling. The Storage tab shows storage as it always has.
+func test_back_store_storage_is_hatched_on_the_zones_tab(t):
+	small_window()
+	in_session()
+	var selling := put("crate", AT)
+	var kept := put("crate", AT + Vector2i(2, 0))
+	var away := put("crate", AT + Vector2i(6, 0))
+	var cells := []
+	for x in 4:
+		for y in 3:
+			cells.append(AT + Vector2i(x, y))
+	zone(1, "Cafe", cells)
+	land.request(SAM, "not_for_sale", {"id": kept})
+	t.eq([Zones.zone_of(land.state, selling), Zones.zone_of(land.state, kept), Zones.zone_of(land.state, away)], [1, 0, 0], "")
+	var map: StorageMap = await shown_map(Vector2(13.0, 11.0))
+	map.queue_redraw()
+	await frames()
+	t.eq(map.back_store_drawn(), [], "not on the Storage tab")
+	map.mode = StorageMap.ZONES
+	map.queue_redraw()
+	await frames()
+	t.eq(map.back_store_drawn(), [kept, away], "the kept-out crate and the one away from the shop, not the one that sells")
+	map.free()
+	leave_session()
+	restore_window()
+
+
 func test_starts_on_me_zoomed_in(t):
 	in_session()
 	var map := StorageMap.new()
@@ -282,8 +513,14 @@ func test_tallest_world_panel_fits_at_1090x617(t):
 		await open_main()
 		var kinds := Things.BUILDS.keys().filter(func(what): return Storing.can_set(what))
 		t.ok(kinds.has("shelves") and kinds.has("fridge"), "%s" % [kinds])
+		# In a shop with the widest name there can be, so it says which.
+		t.eq(land.request(SAM, "zone", {"do": "make"}), "", "")
+		var zone: int = land.state.zones.keys().max()
+		t.eq(land.request(SAM, "zone", {"do": "rename", "id": zone, "name": "WWWWWWWWWWWW"}), "", "")
 		for what in kinds:
 			var id := put_build(what, Vector2i(Plot.START) + Vector2i(3, 0))
+			var cells := Plot.cells_of(land.state.builds[id])
+			t.eq(land.request(SAM, "zone_paint", {"id": zone, "from": cells[0], "to": cells[-1], "is_on": true}), "", what)
 			var held := Storing.items_for(what)
 			var strays := []
 			if what != "fridge":
@@ -300,6 +537,7 @@ func test_tallest_world_panel_fits_at_1090x617(t):
 			var words: Array = main.panel.find_children("*", "PixelLabel", true, false).filter(func(label): return label.is_visible_in_tree()).map(func(label): return label.text)
 			t.ok(words.any(func(one): return one.begins_with("Takes: ")), "%s says what it takes" % what)
 			t.eq(words.any(func(one): return one.begins_with("Doesn't belong: ")), what != "fridge", "%s says what doesn't belong: %s" % [what, words])
+			t.eq(words.has("In WWWWWWWWWWWW"), what != "fridge", "%s says which shop it's in: %s" % [what, words])
 			var rect: Rect2 = main.panel.get_global_rect()
 			t.ok(Rect2(Vector2.ZERO, main.get_viewport_rect().size).encloses(rect), "%s inside the window at %s: %s" % [what, canvas, rect])
 			t.ok(rect.end.y <= main.hud.top_of_bar() + 0.5, "%s above the hotbar at %s: %s, %s" % [what, canvas, rect, main.hud.top_of_bar()])

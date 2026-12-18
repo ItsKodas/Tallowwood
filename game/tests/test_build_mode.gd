@@ -429,10 +429,11 @@ func test_turning_and_placing_freely(t):
 	# A wall's drawn, not turned, so there's nothing to say.
 	main.build_mode.pick("timber_wall", true)
 	await frames()
-	t.eq(main.tray.hint, [], "no turning hint for a wall")
+	t.eq(hint_words(), "C Kind", "a wall has no turning, only its kind")
 	press(KEY_B)
 	await frames()
 	t.eq(main.tray.hint, [], "")
+	t.ok(not main.tray.card().visible, "and the holding card is gone")
 	close_main()
 	window.size = was
 
@@ -458,9 +459,135 @@ func test_turning_a_door(t):
 	press(KEY_R)
 	let_go(KEY_R)
 	await frames()
-	t.eq(main.hands.what, "timber_wall", "R doesn't swap the wall for stone")
+	t.eq(main.hands.what, "timber_wall", "R doesn't swap the wall for stone: C does that")
 	press(KEY_B)
 	await frames()
+	close_main()
+
+
+func wall_card() -> Variant:
+	for tile in main.tray.tiles():
+		if tile.kinds.has("timber_wall"):
+			return tile
+	return null
+
+
+func test_x_flips_the_switch(t):
+	await open_main()
+	press(KEY_B)
+	t.eq(main.tray.place_switch().on, BuildMode.PLACE, "Place to start")
+	press(KEY_X)
+	t.eq(main.tray.place_switch().on, BuildMode.TAKE_DOWN, "X takes down")
+	press(KEY_X)
+	t.eq(main.tray.place_switch().on, BuildMode.PLACE, "and back")
+	close_main()
+
+
+func test_c_cycles_the_kind(t):
+	PieceKinds.forget()
+	await open_main()
+	press(KEY_B)
+	await frames()
+	main.build_mode.pick("timber_wall", true)
+	await frames()
+	press(KEY_C)
+	await frames()
+	t.eq(main.hands.what, "stone_wall", "C swaps the wall for stone")
+	t.eq(main.hands.mode, Hands.DRAWING, "and I'm still drawing")
+	t.eq(wall_card().what, "stone_wall", "and the Wall card shows it")
+	press(KEY_C)
+	await frames()
+	t.eq(main.hands.what, "timber_wall", "again, and it's back to timber")
+	main.build_mode.pick("timber_window", true)
+	await frames()
+	var seen := []
+	for i in 4:
+		press(KEY_C)
+		await frames()
+		seen.append(main.hands.what)
+	t.eq(seen, ["stone_window", "timber_glass_window", "stone_glass_window", "timber_window"], "a window goes through its four kinds and round")
+	main.build_mode.pick("timber_wall", true)
+	await frames()
+	t.eq(main.hands.what, "timber_wall", "picking a kind draws it")
+	press(KEY_B)
+	await frames()
+	close_main()
+
+
+# The holding card follows C, in Build and in Plan.
+func test_holding_follows_c(t):
+	PieceKinds.forget()
+	await open_main()
+	press(KEY_B)
+	await frames()
+	# Planks but no bricks, so the two kinds of wall cost differently.
+	give(SAM, {"planks": 5})
+	main.tray.show_counts(main.tray_counts())
+	for is_build in [true, false]:
+		main.build_mode.set_side(is_build)
+		main.build_mode.pick("timber_wall", true)
+		await frames()
+		var card := main.tray.card()
+		t.eq(card.name_text(), "Timber wall", "the card names the wall in hand")
+		t.eq(card.make_text(), "x2", "and what the planks make")
+		t.eq(card.lit_chip(), 0, "with the timber chip lit")
+		press(KEY_C)
+		await frames()
+		t.eq(card.name_text(), "Stone wall", "C changes it: %s" % ("Build" if is_build else "Plan"))
+		t.eq(card.make_text(), "x0", "and it takes bricks, which I haven't got")
+		t.eq(card.make_text(), wall_card().make_text(), "the same count as the Wall card")
+		t.eq(wall_card().what, "stone_wall", "the Wall card follows")
+		t.eq(card.lit_chip(), 1, "the stone chip is lit")
+		t.eq(card.lit_chip(), wall_card().kinds.find(wall_card().what), "the one the Wall card has picked")
+		t.eq(card.cost_items(), ["bricks"], "and the card's cost is the stone's")
+		press(KEY_C)
+		await frames()
+		t.eq(card.make_text(), wall_card().make_text(), "back to timber, the counts agree again")
+		t.eq(card.cost_items(), ["planks"], "and the cost follows")
+	main.build_mode.pick_tool(BuildMode.TAKE_DOWN)
+	await frames()
+	t.eq(main.tray.card().name_text(), "Take down", "Take down shows on it")
+	t.eq(main.tray.card().make_text(), "", "with no count")
+	press(KEY_B)
+	await frames()
+	close_main()
+
+
+func test_c_does_nothing_else(t):
+	PieceKinds.forget()
+	await open_main()
+	press(KEY_B)
+	await frames()
+	main.build_mode.pick("door", true)
+	await frames()
+	press(KEY_C)
+	await frames()
+	t.eq(main.hands.what, "door", "a door has no other kind")
+	t.eq(main.hands.mode, Hands.DRAWING, "and I'm still drawing it")
+	t.ok(main.panel == null, "and C opens nothing")
+	main.build_mode.pick("crate", false)
+	await frames()
+	press(KEY_C)
+	await frames()
+	t.eq(main.hands.what, "crate", "a crate stays a crate")
+	t.eq(main.hands.mode, Hands.PLACING, "still placing it")
+	main.build_mode.pick_tool(BuildMode.TAKE_DOWN)
+	await frames()
+	press(KEY_C)
+	await frames()
+	t.eq(main.hands.mode, Hands.TAKING_DOWN, "taking down stays")
+	t.ok(main.panel == null, "and nothing opens")
+	main.build_mode.pick_tool(BuildMode.PLACE)
+	await frames()
+	t.eq(main.hands.mode, "", "nothing in hand")
+	press(KEY_C)
+	await frames()
+	t.ok(main.panel == null, "C doesn't open crafting with nothing in hand")
+	press(KEY_B)
+	await frames()
+	press(KEY_C)
+	await frames()
+	t.ok(main.panel is CraftPanel, "outside build mode C still opens crafting: %s" % main.panel)
 	close_main()
 
 

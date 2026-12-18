@@ -412,7 +412,7 @@ func _has_nearby(counter: Dictionary, dish: String) -> bool:
 	var state := _home().state
 	if _home().staff.walkers.any(func(one): return one.carries == dish):
 		return true
-	return state.builds.values().any(func(build): return build.what == "fridge" and Bag.count(build.slots, dish) > 0 and Plot.middle_of(build).distance_to(Plot.middle_of(counter)) < Staff.LOOKS_WITHIN)
+	return Kitchen.fridges_for_counter(state, counter).any(func(id): return Bag.count(state.builds[id].slots, dish) > 0)
 
 
 func _give_up(shopper: Dictionary, words: String) -> void:
