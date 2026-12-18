@@ -315,7 +315,7 @@ func test_a_sign_outside_every_zone_says_so(t):
 	t.eq(land.state.zones.size(), 8, "")
 	var ninth := put("sign", NINTH)
 	t.eq(zone_of(ninth), 0, "")
-	t.eq(await warning(ninth), "Not in a shop. Make room in Storage.", "eight zones already")
+	t.eq(await warning(ninth), "Not in a shop. 8 shops is the most.", "eight zones already")
 	t.eq(paint(1, Zones.cell_of(land.state, land.state.builds[signs[0]]), false), "", "")
 	t.eq([zone_of(signs[0]), land.state.zones.size()], [0, 8], "")
 	t.eq(await warning(signs[0]), "Not in a shop", "making room wouldn't help one that's rubbed out")

@@ -11,7 +11,7 @@ const ABOUT := "Pick up to three. Drivers stop for what's on the sign and in sto
 # For a sign in no zone, which sells nothing. With eight zones already, it can only have one once there's room. One
 # that's been rubbed out of its zone stays out, so making room wouldn't help.
 const NOT_IN_A_SHOP := "Not in a shop"
-const MAKE_ROOM := "Not in a shop. Make room in Storage."
+const MAKE_ROOM := "Not in a shop. 8 shops is the most."
 
 var id: int
 var _rows := {}

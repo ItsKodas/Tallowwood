@@ -250,7 +250,7 @@ func test_menu_panel_says_not_in_a_shop(t):
 	kitchen = a_kitchen()
 	t.eq(zone_of(kitchen[0]), 0, "eight zones already")
 	var full: MenuPanel = await shown(MenuPanel.new(kitchen[1]))
-	t.eq(warning(full), "Not in a shop. Make room in Storage.", "")
+	t.eq(warning(full), "Not in a shop. 8 shops is the most.", "")
 	full.free()
 	leave_session()
 
@@ -299,7 +299,7 @@ func test_the_widest_zone_name_fits(t):
 		land.request(SAM, "zone", {"do": "make"})
 	var kitchen := a_kitchen()
 	var board: MenuPanel = await shown(MenuPanel.new(kitchen[1]))
-	t.eq(warning(board), "Not in a shop. Make room in Storage.", "")
+	t.eq(warning(board), "Not in a shop. 8 shops is the most.", "")
 	fits(t, board, "menu board")
 	board.free()
 	leave_session()

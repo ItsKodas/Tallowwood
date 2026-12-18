@@ -557,7 +557,7 @@ func test_delete_asks_first(t):
 	zone(1, "Cafe", [AT])
 	var phone: PhonePanel = await opened()
 	var side: ZonesSide = await picked(phone, 1)
-	var question := "Delete Cafe? Its storage goes back to the back store."
+	var question := "Delete Cafe? Its signs and storage stop selling."
 	t.eq(side.delete_button.parts[0].words, "Delete zone", "")
 	t.eq(side.all_button.parts[0].words, "All zones", "")
 	t.ok(side.delete_button.is_visible_in_tree() and side.all_button.is_visible_in_tree(), "")
@@ -578,7 +578,7 @@ func test_delete_asks_first(t):
 	t.eq(land.request(JO, "zone", {"do": "rename", "id": 1, "name": "Diner"}), "", "")
 	side.delete_button.pressed.emit()
 	await laid_out(phone)
-	t.ok("Delete Diner? Its storage goes back to the back store." in side.words_shown(), "by its name now")
+	t.ok("Delete Diner? Its signs and storage stop selling." in side.words_shown(), "by its name now")
 	side.yes_button.pressed.emit()
 	t.eq(asked, [["zone", {"do": "delete", "id": 1}]], "Delete deletes it")
 	t.ok(not land.state.zones.has(1), "")
@@ -732,7 +732,7 @@ func test_the_widest_name_fits_the_zone_panel(t):
 	t.ok(name <= room, "the whole name shows in its box: %s in %s" % [name, room])
 	side.delete_button.pressed.emit()
 	await laid_out(phone)
-	t.ok("Delete WWWWWWWWWWWW? Its storage goes back to the back store." in side.words_shown(), "%s" % [side.words_shown()])
+	t.ok("Delete WWWWWWWWWWWW? Its signs and storage stop selling." in side.words_shown(), "%s" % [side.words_shown()])
 	_fits(t, phone, side, [side.name_field, side._question, side.yes_button, side.keep_button, side.note])
 	phone.free()
 	leave_session()
