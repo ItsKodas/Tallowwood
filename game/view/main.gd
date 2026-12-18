@@ -762,6 +762,8 @@ func _on_changed(change: Dictionary) -> void:
 		"made_dish":
 			if change.by == Session.me:
 				_overlay.float_up(change.dish, "+%d" % change.many, Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot)
+				if panel is PrepStrip and change.id == panel.id:
+					panel.made(change.dish, change.many)
 		"emptied":
 			var box: Vector2 = Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot
 			if change.money > 0:

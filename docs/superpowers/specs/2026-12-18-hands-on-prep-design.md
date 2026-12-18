@@ -267,6 +267,7 @@ with staff slowed down. Two fresh reviewers read the rework, one on balance and 
 | (Code review) Carrying by click, then moving onto the world, froze the piece at the board's edge | It goes back when the mouse leaves the board |
 | (Code review) A click's wobble was measured in fractions of the board, so 4 px up and down counted as a drag | Measured the same up and down as across |
 | (Code review) Rolling a wrap needed a drag | Three clicks roll it too |
+| (Code review) The pile flew into the fridge with "+5" even when the host turned the lot away | It flies only when the host says it made it, with the host's count |
 
 **Not changed:** the fun reviewer suggested letting you drag from what's chopped before everything is; with only 6 to 9 cuts,
 I kept chopping first. It suggested cutting the roll and the four kinds of packing; the roll is what makes the wrap its own,

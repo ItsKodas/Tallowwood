@@ -36,9 +36,12 @@ var _stop := ChunkyButton.new([{"words": "Stop"}], stop)
 var _rustled := 0.0
 var _is_refreshing := false
 var _is_settling := false
-# The servings on their way to the fridge: {texture, from (on screen), dot, t}, the first to land first. t below 0 is still
+# The servings on their way to the fridge: {texture, k (its place on the pile), t}, the top first. t below 0 is still
 # waiting its turn.
 var flights: Array = []
+# A finished pile waits here till the host says it made the lot, which can come before or after the board moves on.
+var _waiting: PrepSteps = null
+var _made := 0
 # Plates that just went in, shown over the fridge till it's 0 again.
 var into_fridge := 0
 var _counted := 0.0
@@ -128,6 +131,9 @@ func _count() -> void:
 func pick(dish: String) -> void:
 	if steps != null:
 		return
+	# A pile the host turned away is never coming.
+	_waiting = null
+	_made = 0
 	_begin(dish, 0)
 	Session.ask("prep", {"id": id, "dish": dish})
 	refresh()
@@ -147,7 +153,7 @@ func _is_at_table() -> bool:
 
 func _begin(dish: String, lot: int) -> void:
 	if steps != null and steps.is_done():
-		_send_to_fridge(steps)
+		_finished(steps)
 	steps = PrepSteps.new(dish, mini(Dishes.RECIPES[dish].gives, PrepSteps.MOST))
 	board.steps = steps
 	_lot = lot
@@ -156,7 +162,7 @@ func _begin(dish: String, lot: int) -> void:
 
 func _end(was_made: bool) -> void:
 	if was_made and steps != null:
-		_send_to_fridge(steps)
+		_finished(steps)
 	steps = null
 	board.steps = null
 	_lot = 0
@@ -225,6 +231,8 @@ func _hear_answer(action: String, why: String) -> void:
 
 func _process(delta: float) -> void:
 	_rustled += delta
+	if flights.is_empty() and into_fridge == 0 and _bump == 0.0:
+		return
 	if not flights.is_empty():
 		for flight in flights:
 			flight.t += delta
@@ -242,13 +250,31 @@ func _process(delta: float) -> void:
 	_sky.queue_redraw()
 
 
-# The host's put the pile in the fridge: off it goes, from where it lies on the board.
-func _send_to_fridge(packed: PrepSteps) -> void:
-	var texture := PrepPictures.texture(PrepBoard.PACKED[packed.dish])
+# Main tells me the host made a lot of mine at this table, with how many plates went in.
+func made(dish: String, many: int) -> void:
+	if _waiting != null and _waiting.dish == dish:
+		_send_to_fridge(_waiting, many)
+		_waiting = null
+	elif steps != null and steps.is_done() and steps.dish == dish:
+		_made = many
+
+
+# The board's moved on from a finished pile. It flies into the fridge once the host says it made it, and not if it didn't.
+func _finished(packed: PrepSteps) -> void:
+	if _made > 0:
+		_send_to_fridge(packed, _made)
+		_made = 0
+	else:
+		_waiting = packed
+
+
+# Off the pile it goes, the top one first, from where each lies on the board.
+func _send_to_fridge(packed: PrepSteps, many: int) -> void:
+	_waiting = null
 	flights.clear()
-	for k in packed.stacked:
-		flights.append({"texture": texture, "from": board.get_global_transform() * board.pile_point(k), "dot": board.dot(), "t": -k * FLY_GAP})
-	into_fridge = Dishes.RECIPES[packed.dish].gives
+	for k in range(packed.stacked - 1, -1, -1):
+		flights.append({"texture": PrepPictures.texture(PrepBoard.PACKED[packed.dish]), "k": k, "t": -(packed.stacked - 1 - k) * FLY_GAP})
+	into_fridge = many
 	_counted = 0.0
 
 
@@ -256,12 +282,13 @@ func _draw_sky() -> void:
 	var to_sky := _sky.get_global_transform().affine_inverse()
 	var fridge := _fridge.get_global_rect()
 	var to := to_sky * fridge.get_center()
+	var dot := board.dot()
 	for flight in flights:
 		var along := clampf(flight.t / FLY, 0.0, 1.0)
-		var from: Vector2 = to_sky * flight.from
+		var from: Vector2 = to_sky * (board.get_global_transform() * board.pile_point(flight.k))
 		# Up and over, smaller as it goes in.
-		var at := from.lerp(to, along) - Vector2(0.0, sin(along * PI) * flight.dot * 8.0)
-		var big: Vector2 = flight.texture.get_size() * flight.dot * lerpf(1.0, 0.5, along)
+		var at := from.lerp(to, along) - Vector2(0.0, sin(along * PI) * dot * 8.0)
+		var big: Vector2 = flight.texture.get_size() * dot * lerpf(1.0, 0.5, along)
 		_sky.draw_texture_rect(flight.texture, Rect2((at - big / 2.0).round(), big), false)
 	if into_fridge > 0 and flights.is_empty():
 		var rise := _counted / COUNT_FOR

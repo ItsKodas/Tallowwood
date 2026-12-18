@@ -45,11 +45,18 @@ func _end(tree: SceneTree) -> void:
 # Time passes on the host, and the strip hears what changed, and settles at the end of the frame.
 func _pass(seconds: float) -> void:
 	kitchen.drive(seconds)
-	kitchen.land.take_changes()
+	_tell_strip(kitchen.land.take_changes())
 	strip.refresh()
 	var tree: SceneTree = Engine.get_main_loop()
 	await tree.process_frame
 	await tree.process_frame
+
+
+# What Main does with the host's news of a lot made.
+func _tell_strip(changes: Array) -> void:
+	for change in changes:
+		if change.get("do", "") == "made_dish" and change.by == SAM and change.id == strip.id:
+			strip.made(change.dish, change.many)
 
 
 func _salads() -> int:
@@ -118,6 +125,44 @@ func test_the_pile_flies_into_the_fridge(t):
 	for i in 40:
 		strip._process(0.05)
 	t.eq(strip.into_fridge, 0, "the count's gone")
+	await _end(tree)
+
+
+func test_nothing_flies_when_the_host_turns_it_away(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree)
+	strip.pick("garden_salad")
+	await _pass(0.5)
+	_make_a_salad(strip.board)
+	# A friend takes the lettuce while I'm finishing.
+	var bar: Array = kitchen.land.state.people[SAM].bar.duplicate(true)
+	Bag.take(bar, "lettuces", Bag.count(bar, "lettuces"))
+	kitchen.land.set_person(SAM, {"bar": bar})
+	await _pass(Dishes.HAND_SECONDS + 0.5)
+	t.eq(_salads(), 0, "")
+	t.eq([strip.flights.size(), strip.into_fridge], [0, 0], "no pile going into the fridge")
+	kitchen.land.set_person(SAM, {"bar": kitchen.land.state.people[SAM].bar.duplicate(true)})
+	var more: Array = kitchen.land.state.people[SAM].bar.duplicate(true)
+	Bag.put(more, "lettuces", 4)
+	kitchen.land.set_person(SAM, {"bar": more})
+	strip.pick("garden_salad")
+	await _pass(0.5)
+	_make_a_salad(strip.board)
+	strip.steps.stacked = 2
+	await _pass(Dishes.HAND_SECONDS + 0.5)
+	t.eq(_salads(), 5, "the next one's made")
+	t.eq(strip.flights.size(), 2, "its own pile flies, not the one turned away")
+	await _end(tree)
+
+
+func test_the_top_of_the_pile_goes_first(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree)
+	strip.pick("garden_salad")
+	await _pass(0.5)
+	_make_a_salad(strip.board)
+	await _pass(Dishes.HAND_SECONDS + 0.5)
+	t.eq(strip.flights[0].k, PrepSteps.MOST - 1, "")
 	await _end(tree)
 
 
@@ -203,6 +248,7 @@ func _as_a_client() -> void:
 func _deliver(tree: SceneTree) -> void:
 	for change in kitchen.land.take_changes():
 		Homestead.apply(Session.state, change)
+		_tell_strip([change])
 		strip.refresh()
 	await tree.process_frame
 	await tree.process_frame
@@ -223,6 +269,7 @@ func test_keep_going_on_a_client(t):
 	t.eq(_salads(), 5, "the first lot's in the fridge")
 	t.eq(kitchen.land.state.prepping.get(SAM, {}).get("lot", 0), 2, "and the host started the next")
 	t.ok(strip.steps != null and strip.steps.step == PrepSteps.CHOP, "so my board's on the next lot too")
+	t.eq(strip.flights.size(), PrepSteps.MOST, "and the last lot's pile flies into the fridge")
 	await _end(tree)
 
 
