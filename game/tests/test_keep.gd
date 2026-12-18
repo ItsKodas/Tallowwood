@@ -77,7 +77,7 @@ func test_signs_in_other_zones_dont_share_storage(t):
 	t.eq(near.call(sign), 10, "")
 	t.eq(Homestead.on_offer(land.state), {"wood": [far]}, "so nobody walks to it for nothing")
 	land.request(SAM, "paint", {"id": sign, "sells": ["stone"]})
-	t.eq(Homestead.can_spare(land.state, "wood", far), 40, "a sign in another zone doesn't hold it back")
+	t.eq(Homestead.can_spare(land.state, "wood", far), 40, "the ten kept come out of the far crate's 50")
 	t.eq(land.sell("wood", 9, crate, Vector2.ZERO), 0, "and the other zone's sign doesn't sell from this one")
 
 
@@ -104,7 +104,7 @@ func test_what_is_on_offer_is_what_can_be_spared(t):
 			if id < 5:
 				one.merge({"what": "sign", "sells": [["wood"], ["wood", "stone"], ["stone"], []][luck.randi() % 4]}, true)
 			else:
-				one.merge({"slots": [{"item": ["wood", "stone"][luck.randi() % 2], "count": luck.randi_range(1, 20)}, null, null, null], "is_private": luck.randf() < 0.2})
+				one.merge({"slots": [{"item": ["wood", "stone"][luck.randi() % 2], "count": luck.randi_range(1, 20)}, null, null, null]})
 			land.state.builds[id] = one
 		land.state.keeps = [{}, {"wood": 15}, {"wood": 30, "stone": 8}][round % 3]
 		var offer := Homestead.on_offer(land.state)
@@ -168,26 +168,29 @@ func test_kept_while_someone_is_walking_over(t):
 	t.eq([land.state.money, Bag.count(land.state.builds[crate].slots, "wood"), land.traffic.vehicles.size()], [0, 10, 0], "they leave with nothing")
 
 
-func test_private_storage_is_left_alone(t):
+# Not for sale, it's in the back store.
+func test_storage_not_for_sale_is_left_alone(t):
 	open_up({"wood": 10})
-	t.eq(land.request(SAM, "private", {"id": crate, "is_private": true}), "", "")
+	var shop := Zones.zone_of(land.state, sign)
+	t.eq(land.request(SAM, "not_for_sale", {"id": crate}), "", "")
+	t.eq(Zones.zone_of(land.state, crate), 0, "")
 	land.traffic.add(true, "car", ["wood"])
 	drive(40.0)
 	t.eq([land.today.stopped, land.sell("wood", 3, crate, Vector2.ZERO)], [0, 0], "nobody stops, and nothing's sold")
 	give(SAM, {"sticks": 4})
 	t.ok(Homestead.can_afford(land.state, SAM, Plot.START_SPOTS[0] + PLAYS_AT, "wood_rack"), "we can still build with it")
-	land.request(SAM, "private", {"id": crate, "is_private": false})
+	t.eq(land.request(SAM, "put_in_zone", {"id": crate, "zone": shop}), "", "")
 	t.eq(Homestead.on_offer(land.state), {"wood": [crate]}, "for sale again")
-	t.eq(land.request(SAM, "private", {"id": sign, "is_private": true}), Homestead.GONE, "a sign isn't storage")
-	t.eq(land.request(SAM, "private", {"id": crate, "is_private": 1}), Homestead.NONSENSE, "")
+	t.eq(land.request(SAM, "not_for_sale", {"id": sign}), Homestead.NONSENSE, "a sign isn't storage")
+	t.eq(land.request(SAM, "not_for_sale", {"id": str(crate)}), Homestead.NONSENSE, "")
 
 
-func test_made_private_while_someone_is_walking_over(t):
+func test_made_not_for_sale_while_someone_is_walking_over(t):
 	open_up({"wood": 10})
 	land.traffic.add(true, "car", ["wood"])
 	while land.traffic.shoppers.is_empty():
 		drive(0.1)
-	land.request(SAM, "private", {"id": crate, "is_private": true})
+	land.request(SAM, "not_for_sale", {"id": crate})
 	drive(60.0)
 	t.eq([land.state.money, land.traffic.vehicles.size()], [0, 0], "they leave with nothing")
 

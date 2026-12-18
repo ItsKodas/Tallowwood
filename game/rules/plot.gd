@@ -300,11 +300,12 @@ static func next_to(build: Dictionary, cell: Vector2i) -> Vector2i:
 	return cell.clamp(rect.position, rect.end - Vector2i.ONE)
 
 
-# {cell: who} for the cells where people stand to use a build, whether or not there's anything in the way.
-static func access(build: Dictionary) -> Dictionary:
+# {cell: who} for the cells where people stand to use a build, whether or not there's anything in the way. is_back is for
+# storage in the back store, which only we use.
+static func access(build: Dictionary, is_back := false) -> Dictionary:
 	var out := {}
 	var rect := area(build)
-	var sides := Things.sides_of(build)
+	var sides := Things.sides_of(build, is_back)
 	for side in sides:
 		for cell in cells(Rect2i(rect.position + side_way(side, build.turn) * rect.size, rect.size)):
 			if not rect.has_point(cell) and (cell - next_to(build, cell)).length_squared() == 1:

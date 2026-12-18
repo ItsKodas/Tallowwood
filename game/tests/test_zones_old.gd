@@ -341,7 +341,7 @@ func test_old_plank_stockpiles_arent_kept_out(t):
 	var wood := put(state, "wood_stockpile", Vector2i(14, 3), {"is_private": true})
 	stock(state, wood, {"wood": 50})
 	open(state)
-	t.eq(land.state.builds[planks].is_private, true, "the fix-ups left it private")
+	t.ok(not land.state.builds[planks].has("is_private"), "nothing's private once it's sorted")
 	t.ok(not Plot.cells_of(land.state.builds[planks]).any(func(cell): return land.state.kept_out.has(cell)), "planks aren't kept out")
 	t.eq(zone_of(planks), zone_of(sign), "so they're in the shop")
 	t.ok(Plot.cells_of(land.state.builds[wood]).all(func(cell): return land.state.kept_out.has(cell)), "wood made private is")

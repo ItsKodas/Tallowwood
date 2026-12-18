@@ -93,8 +93,8 @@ const LISTS := ["bar", "pack"]
 # work is what's being made, by hand or at a workbench: see Making.
 # wanted: {id: {what, cell, turn, by}} are builds that are only planned so far, numbered along with the real ones.
 # orders: {id: order} is what's on its way: see Orders. soil: {cell: soil} is what's dug and growing: see Garden.
-# A build is {what, cell, turn, left, slots, sells, is_private}. left is how many more hits finish it. Drivers leave private
-# storage alone.
+# A build is {what, cell, turn, left, slots, sells, is_private}. left is how many more hits finish it. is_private is only on
+# seats, kept for us. Drivers leave storage in no shop, the back store, alone: see Zones.
 # See _buildings_in.
 static var _buildings := []
 static var _buildings_of := {}
@@ -203,6 +203,11 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		state.piles_sell = true
 	if is_old:
 		Zones.from_old(state)
+	# Storage isn't private any more: zones say what sells, and the fix-ups above only count for a save from before zones.
+	# Seats can still be kept for us.
+	for build in state.builds.values():
+		if Things.BUILDS.has(build.what) and Things.BUILDS[build.what].has("slots"):
+			build.erase("is_private")
 	# Everyone from before backpacks gets one, and from before watering cans, no water.
 	for person in state.people.values():
 		Carry.fill_in(person)
@@ -1378,10 +1383,6 @@ func _place(name: String, build: Dictionary) -> String:
 	build.left = Things.BUILDS[what].hits
 	if Things.BUILDS[what].has("slots"):
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
-	# Planks and bricks are for building with, so drivers leave them alone. A stockpile of what goes on the sign sells like any
-	# storage until someone makes it private.
-	if Things.is_stockpile(what):
-		build.is_private = not Things.sells_from(what)
 	if what == "sign":
 		build.sells = []
 	if what == "donation_box":
@@ -1954,9 +1955,12 @@ func _empty_box(name: String, id: int) -> String:
 	return ""
 
 
+# Only a seat: storage sells or not by its zone.
 func _make_private(name: String, id: int, is_private: bool) -> String:
-	if not state.builds.has(id) or not (state.builds[id].has("slots") or Things.BUILDS[state.builds[id].what].has("seats")) or Things.is_loose(state.builds[id].what) or state.builds[id].left > 0:
+	if not state.builds.has(id) or state.builds[id].left > 0:
 		return GONE
+	if not Things.BUILDS[state.builds[id].what].has("seats"):
+		return NONSENSE
 	var off := why_not_reach(name, state.builds[id])
 	if off != "":
 		return off
@@ -2086,7 +2090,8 @@ static func shelves_near(in_state: Dictionary, sign: Dictionary) -> Array:
 		return []
 	var middle := Plot.middle_of(sign)
 	var far := {}
-	for id in Zones.storage_in(in_state, zone):
+	# Storage with no slots yet holds nothing.
+	for id in Zones.storage_in(in_state, zone).filter(func(id): return in_state.builds[id].has("slots")):
 		far[id] = Plot.far_from(middle, Plot.area(in_state.builds[id]))
 	var out := far.keys()
 	out.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)

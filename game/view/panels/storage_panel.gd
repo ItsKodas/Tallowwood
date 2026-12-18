@@ -27,8 +27,6 @@ var _many := Chunky.label("", Chunky.TITLE)
 var _bar := WorkBar.new()
 var _slots: SlotRow
 var _is_pallet := false
-var _who := Chunky.label("")
-var _switch := ChunkyButton.new([])
 # What it takes, if it can be set up, and what's in it that doesn't belong. {line: all it says, and in how many lines at
 # most}, and {line: that and the width it was last fitted to}.
 var _takes: PixelLabel = null
@@ -62,16 +60,11 @@ func _init(build_id: int) -> void:
 	var shown: Control = _slots
 	var hint := PALLET_HINT if _is_pallet else HINT
 	var buttons := [put_matching, put_all]
-	# Nobody buys planks or bricks.
-	var sells := _heap == "" or _heap in Things.GOODS
 	if _heap != "":
 		_bar.custom_minimum_size = Vector2(300.0, 12.0)
 		shown = Chunky.stack([Chunky.row([ChunkyLine.new([{"icon": _heap}]), _many]), _bar], 6)
 		hint = ON_ITS_OWN if Homestead.buildings_beside(Session.state, Plot.area(build)).is_empty() else WITH_BUILDING
 		buttons = [put_matching, take_one, take_lots]
-	_who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_switch.pressed.connect(func(): Session.ask("private", {"id": id, "is_private": not _is_private()}))
 	var close := ChunkyButton.new([{"words": "Close"}, {"key": "Esc"}], func(): closed.emit())
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var all := ChunkyButton.new([{"words": "Take everything"}, {"key": "Hold F"}], take_all, true)
@@ -98,9 +91,9 @@ func _init(build_id: int) -> void:
 		if mine != null:
 			Session.ask("store", {"id": id, "slot": slot, "many": Clicks.of_stack(mine.count, is_right), "list": "pack"}))
 	var pack := Chunky.stack([Chunky.label("Your backpack", Brush.WORDS - 1, Chunky.FAINT), pack_row], 4)
-	super(parts + ([Chunky.row([all])] if _is_pallet else ([Chunky.row([_who, _switch])] if sells else []) + [Chunky.row(buttons), pack]) + [bottom])
-	var unuseds: Array = [_who, _switch, put_matching, put_all] if _is_pallet else [all]
-	unuseds += [take_one, take_lots, _many, _bar] if _heap == "" else [_slots, put_all] + ([] if sells else [_who, _switch])
+	super(parts + ([Chunky.row([all])] if _is_pallet else [Chunky.row(buttons), pack]) + [bottom])
+	var unuseds: Array = [put_matching, put_all] if _is_pallet else [all]
+	unuseds += [take_one, take_lots, _many, _bar] if _heap == "" else [_slots, put_all]
 	for unused: Node in unuseds:
 		unused.queue_free()
 	refresh()
@@ -181,12 +174,6 @@ func refresh() -> void:
 		_strays.visible = not strays.is_empty()
 		_fit(_takes)
 		_fit(_strays)
-	if _is_pallet:
-		return
-	if _heap != "" and not _heap in Things.GOODS:
-		return
-	_who.text = "Private" if _is_private() else "Drivers can buy these"
-	_switch.parts = [{"words": "Let drivers buy" if _is_private() else "Make private"}]
 
 
 # What a setup takes, in words: the tags, then the items. No setup is Anything. An item with a tag's name, such as wood
@@ -226,10 +213,6 @@ static func fitted(words: String, width: float, font_size := Brush.WORDS - 1, li
 		if Brush.words_size(out, width, font_size).y <= most:
 			return out
 	return Brush.trimmed(words, width, font_size)
-
-
-func _is_private() -> bool:
-	return Session.state.builds.has(id) and Session.state.builds[id].get("is_private", false)
 
 
 # One of my own was clicked.
