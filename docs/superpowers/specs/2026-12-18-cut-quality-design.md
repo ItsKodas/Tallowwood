@@ -1,7 +1,7 @@
 # Cut quality at the prep table: a first taste of trade levels
 
-**Status:** talked through with the owner on 18 December 2026, then reviewed by a builder check and three critics, whose
-fixes are in, and the owner answered the four questions the reviews raised. Not yet approved by the owner. Their choices are
+**Status:** approved by the owner on 18 December 2026 ("Approve and build"), after a builder check and three critics, whose
+fixes are in, and the owner answered the four questions the reviews raised. Their choices are
 marked *(owner)*; the rest are mine, marked *(my call)*, for them to change. It builds on the hands-on prep design,
 `2026-12-18-hands-on-prep-design.md`, and changes only its first step, Chop.
 
