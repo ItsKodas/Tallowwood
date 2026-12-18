@@ -527,6 +527,8 @@ func test_a_rubbed_out_shed_stocks_another_shop(t):
 	var trip := plan()
 	t.eq(trip.zone, stall_zone, "")
 	t.eq(trip.pickups.map(func(pick): return pick.id), [shed], "")
+	t.eq(Stocking.note(land.state, stall_zone), "%s is short: 20 tomatoes. 40 on the shelves by the road." % land.state.zones[stall_zone].name,
+		"the note names the shed")
 	# A crate marked "Not for sale" is back store just the same.
 	fill(shed, {})
 	var crate := put("crate", Vector2i(38, 5))

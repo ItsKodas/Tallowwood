@@ -829,3 +829,152 @@ static func _entry(list: Array, id: int, item: String, kind: String) -> Dictiona
 		if one.id == id and one.item == item and one.get("kind", "") == kind:
 			return one
 	return {}
+
+
+# The short note: what a shop's short of first, and where some is.
+
+# Builds the where part names a storage by, as the nearest finished one near it.
+const LANDMARKS := ["workbench", "tank", "campfire", "bbq", "pond", "bed", "swag", "help_wanted", "sign", "counter", "prep_table"]
+# By the garden with soil this near its middle, by a landmark this near (middle to middle), and by the road with its middle
+# this far down or less.
+const GARDEN_WITHIN := 4.0
+const LANDMARK_WITHIN := 6.0
+const ROAD_UNTIL := 4.0
+
+# The finished landmarks, kept while the zones' index stays the same object (a build coming, going, moving or being finished
+# makes it again): {Vector2i(middle / CHUNK): [[middle, id], ...]}.
+static var _landmarks := {}
+static var _landmarks_from: Array = []
+
+
+# What a stocked zone is short of first, and where some is, or "" for the back store or a zone with no finished shop.
+static func note(state: Dictionary, zone: int) -> String:
+	if zone == 0:
+		return ""
+	var shops := Zones.shops_in(state, zone)
+	if shops.is_empty():
+		return ""
+	var name: String = state.zones[zone].name
+	var given := survey(state, no_holds())
+	var first := {}
+	for need in needs(state, given):
+		if need.zone == zone and need.tier <= 2 and (first.is_empty() or _is_noted_before(need, first)):
+			first = need
+	if first.is_empty():
+		return ALL_IT_NEEDS % name
+	var item: String = first.item
+	var middle := Plot.middle_of(state.builds[shops.min()])
+	var nearest := sources_for(given, first, middle, middle, 1)
+	var where := where_words(state, nearest[0][0], item) if not nearest.is_empty() else _in_another_zone(state, zone, item)
+	if first.kind == "menu" and first.have == 0:
+		var words: Dictionary = Things.ITEMS[item]
+		return NONE_HERE % [Things.ITEMS[first.dish].name, words.get("many", words.name.to_lower()), where]
+	return SHORT % [name, Things.some(item, first.short), where]
+
+
+# How many of the item are in this storage, and where it is.
+static func where_words(state: Dictionary, id: int, item: String) -> String:
+	var build: Dictionary = state.builds[id]
+	var many := Bag.count(build.get("slots", []), item)
+	match build.what:
+		"pile":
+			return ON_PILE % many
+		"pallet":
+			return ON_PALLET % many
+	var name: String = Things.BUILDS[build.what].name.to_lower()
+	var is_on: bool = build.what == "shelves" or Things.is_stockpile(build.what)
+	var near := landmark(state, build)
+	if near == "":
+		return (ON_BACK if is_on else IN_BACK) % [many, name]
+	return (ON_BY if is_on else IN_BY) % [many, name, near]
+
+
+# What a build is by: "garden", the nearest finished landmark's name (a tie to the lower id), "road", or "".
+static func landmark(state: Dictionary, build: Dictionary) -> String:
+	var middle := Plot.middle_of(build)
+	var soil: Dictionary = state.get("soil", {})
+	if not soil.is_empty():
+		# A tile touching the circle has its corner no further than one tile past it.
+		var low := Vector2i((middle - Vector2.ONE * (GARDEN_WITHIN + 1.0)).floor())
+		var high := Vector2i((middle + Vector2.ONE * GARDEN_WITHIN).floor())
+		for x in range(low.x, high.x + 1):
+			for y in range(low.y, high.y + 1):
+				var cell := Vector2i(x, y)
+				if soil.has(cell) and Plot.far_from(middle, Rect2i(cell, Vector2i.ONE)) <= GARDEN_WITHIN:
+					return "garden"
+	var chunks := _landmarks_of(state)
+	var best := 0
+	var least := INF
+	var corner := Vector2i(((middle - Vector2.ONE * LANDMARK_WITHIN) / CHUNK).floor())
+	var last := Vector2i(((middle + Vector2.ONE * LANDMARK_WITHIN) / CHUNK).floor())
+	for x in range(corner.x, last.x + 1):
+		for y in range(corner.y, last.y + 1):
+			for one in chunks.get(Vector2i(x, y), []):
+				var far: float = middle.distance_to(one[0])
+				if far <= LANDMARK_WITHIN and (far < least or far == least and one[1] < best):
+					least = far
+					best = one[1]
+	if best != 0:
+		return Things.BUILDS[state.builds[best].what].name.to_lower()
+	return "road" if middle.y <= ROAD_UNTIL else ""
+
+
+static func _landmarks_of(state: Dictionary) -> Dictionary:
+	var index := Zones.index(state)
+	if not _landmarks_from.is_empty() and is_same(_landmarks_from[0], index) and is_same(_landmarks_from[1], state.builds):
+		return _landmarks
+	var out := {}
+	for id: int in state.builds:
+		var build: Dictionary = state.builds[id]
+		if build.get("left", 0) <= 0 and LANDMARKS.has(build.what):
+			var middle := Plot.middle_of(build)
+			out.get_or_add(Vector2i((middle / CHUNK).floor()), []).append([middle, id])
+	_landmarks = out
+	_landmarks_from = [index, state.builds]
+	return out
+
+
+# Which of a zone's needs its note names first: a menu ingredient there's none of (by dish, then item), then the rest of what
+# comes first in tier 1, then tier 1's top-ups, then tier 2, each most short first.
+static func _is_noted_before(a: Dictionary, b: Dictionary) -> bool:
+	var one := _noted_group(a)
+	var other := _noted_group(b)
+	if one != other:
+		return one < other
+	if one == 0:
+		var dish := Dishes.ALL.find(a.dish)
+		var other_dish := Dishes.ALL.find(b.dish)
+		if dish != other_dish:
+			return dish < other_dish
+	elif a.short != b.short:
+		return a.short > b.short
+	var first := Things.STORABLE.find(a.item)
+	var second := Things.STORABLE.find(b.item)
+	if first != second:
+		return first < second
+	return a.kind < b.kind
+
+
+static func _noted_group(need: Dictionary) -> int:
+	if need.kind == "menu" and need.have == 0:
+		return 0
+	return _group(need) + 1
+
+
+# With none in the back store: how many the other zone holding the most of the item has in its storage (a tie to the lower
+# id), or that there's none.
+static func _in_another_zone(state: Dictionary, zone: int, item: String) -> String:
+	var zones: Array = state.get("zones", {}).keys()
+	zones.sort()
+	var best := 0
+	var most := 0
+	for other: int in zones:
+		if other == zone:
+			continue
+		var many := 0
+		for id in Zones.storage_in(state, other):
+			many += Bag.count(state.builds[id].get("slots", []), item)
+		if many > most:
+			most = many
+			best = other
+	return IN_SHOP % [most, state.zones[best].name] if best != 0 else NONE_SPARE

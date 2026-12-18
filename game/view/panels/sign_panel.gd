@@ -22,7 +22,13 @@ var _open := Chunky.label("")
 var _switch := ChunkyButton.new([])
 var _rest := ChunkyButton.new([])
 var _rest_words := Chunky.label("")
-var _where := Chunky.label("", Brush.WORDS - 1, News.COLORS[News.WARNING])
+# Not in a shop, or what the shop is short of. It's worked out when the panel opens and the zone changes, and then every
+# NOTE_EVERY seconds, as working it out takes a few milliseconds.
+const NOTE_EVERY := 0.5
+var _where := Chunky.paragraph("", WIDTH, Brush.WORDS - 1, News.COLORS[News.WARNING])
+var _key: Variant = null
+var _left := 0.0
+var _tall := 0.0
 
 
 func _init(build_id: int) -> void:
@@ -45,8 +51,15 @@ func _init(build_id: int) -> void:
 	var title := Chunky.label("What are we selling?", Chunky.TITLE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_open.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_where.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	super([Chunky.row([title, _open, _switch], 10), Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), _where, _list, Chunky.row([_rest_words, _rest], 10), close])
 	refresh()
+
+
+func _process(delta: float) -> void:
+	_left -= delta
+	if _left <= 0.0:
+		_say()
 
 
 func _ready() -> void:
@@ -70,18 +83,40 @@ func refresh() -> void:
 	_rest.parts = [{"words": "Take it down" if rests else "Hang it up"}]
 	_switch.parts = [{"words": "Open up" if state.is_closed else "Close up"}]
 	_switch.is_main = state.is_closed
-	var was := _where.visible
-	_where.text = not_in_a_shop(state, state.builds[id])
-	_where.visible = _where.text != ""
-	# The list makes room for it.
-	if _where.visible != was and is_inside_tree():
-		_fit.call_deferred()
+	_say()
 	for item in _rows:
 		_rows[item].stock = Homestead.stock_near(state, state.builds[id], item)
 		_rows[item].kept = state.keeps.get(item, 0)
 		_keeps[item].show_many(_rows[item].kept)
 		_rows[item].is_on = item in state.builds[id].sells
 		_rows[item].queue_redraw()
+
+
+# Where the sign's shop is, or what it's short of, at once if the zone's changed and otherwise only when it's due.
+func _say() -> void:
+	if not Session.state.builds.has(id):
+		return
+	var state := Session.state
+	var away := not_in_a_shop(state, state.builds[id])
+	var zone := Zones.zone_of(state, id)
+	var key := [away, zone]
+	if key != _key or _left <= 0.0:
+		_key = key
+		_left = NOTE_EVERY
+		_where.text = away if away != "" else Stocking.note(state, zone)
+		_where.color = ink_for(_where.text)
+	_where.visible = _where.text != ""
+	var tall := _where.custom_minimum_size.y if _where.visible else 0.0
+	# The list makes room for it.
+	if tall != _tall:
+		_tall = tall
+		if is_inside_tree():
+			_fit.call_deferred()
+
+
+# The colour for a note: a warning, unless the shop has all it needs.
+static func ink_for(words: String) -> Color:
+	return Chunky.FAINT if words.ends_with(Stocking.ALL_IT_NEEDS.trim_prefix("%s")) else News.COLORS[News.WARNING]
 
 
 # What a sign, counter or bell in no zone says, or "" for one in a zone. A menu board says it for its counter or bell.
