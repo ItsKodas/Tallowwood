@@ -14,8 +14,9 @@ const SPILLS_WITHIN := 12
 
 # What's held for the trips being walked (see Stocking.no_holds). Every plan is given it.
 var held := Stocking.no_holds()
-# Planning rounds, for tests.
+# Planning rounds, and helpers called back to their posts, for tests.
 var plans_made := 0
+var went_back := 0
 var _land: WeakRef
 # How long the step being worked is.
 var _seconds := 0.0
@@ -240,6 +241,60 @@ func _put_away_into(state: Dictionary, zone: int, kind: String, item: String, ne
 	return out
 
 
+# A helper called back to their post, at to. With nothing picked up, the trip's over. With goods, it's one drop on the way:
+# into whichever storage of the trip's zone (for ingredients, only what its tables reach) or the back store wants them with
+# room and is least out of the way, if that's at most Staff.DETOUR further than going straight back; or else back where
+# they came from; or else on piles beside them. back is set, so they're never called back again on this trip.
+func go_back(walker: Dictionary, to: Vector2) -> void:
+	went_back += 1
+	var trip: Dictionary = walker.trip
+	trip.back = true
+	walker.way = []
+	if walker.get("loads", []).is_empty():
+		_finish(walker)
+		return
+	var item: String = walker.loads[0].item
+	var kind := _kind_of(trip, item)
+	# The stops already done stay as they were, and the rest go.
+	_release_all(trip)
+	var done: int = trip.stage
+	if done < trip.pickups.size():
+		trip.pickups.resize(done)
+		trip.drops.clear()
+	else:
+		trip.drops.resize(done - trip.pickups.size())
+	trip.stage = trip.pickups.size() + trip.drops.size()
+	_new_stop(trip)
+	var state := _home().state
+	var id := _on_the_way(state, trip, kind, item, walker.at, to)
+	if id != 0:
+		_add_stop(trip, id, item, mini(_loaded(walker, item), _room(state, id, item)), kind if Zones.zone_of(state, id) != 0 else "back")
+	elif not _back_where_from(walker, item):
+		_spill(walker, item, _loaded(walker, item))
+
+
+# The storage go_back can put the item in that's least out of the way from at to to, if it's at most Staff.DETOUR out of
+# it, or 0. A tie goes to the lower id.
+func _on_the_way(state: Dictionary, trip: Dictionary, kind: String, item: String, at: Vector2, to: Vector2) -> int:
+	var reach := Stocking.reach(state, trip.zone) if kind == "menu" else []
+	var longest := at.distance_to(to) + Staff.DETOUR
+	var best := 0
+	var least := INF
+	for zone in ([trip.zone, 0] if trip.zone != 0 else [0]):
+		for id: int in Zones.storage_in(state, zone):
+			var build: Dictionary = state.builds[id]
+			var middle := Plot.middle_of(build)
+			var way := at.distance_to(middle) + middle.distance_to(to)
+			if way > longest or way > least or way == least and id > best:
+				continue
+			if build.what == "fridge" or zone != 0 and kind == "menu" and not reach.has(id) or trip.tried.has(id) or held.skip.has(id) \
+					or Homestead.carried_by(state, id) != "" or not Storing.wants(build, item) or _room(state, id, item) <= 0:
+				continue
+			best = id
+			least = way
+	return best
+
+
 # Every walker's loads, copied.
 func carried() -> Array:
 	var out := []
@@ -386,14 +441,22 @@ func _fall_back(walker: Dictionary) -> void:
 		ids.sort_custom(func(a, b): return near[a] < near[b] if near[a] != near[b] else a < b)
 		_add_stop(trip, ids[0], item, mini(many, _room(state, ids[0], item)), kind)
 		return
+	if not _back_where_from(walker, item):
+		_spill(walker, item, many)
+
+
+# A stop back where some of the item came from, if it's still there with room and not tried yet. Gives whether there was one.
+func _back_where_from(walker: Dictionary, item: String) -> bool:
+	var trip: Dictionary = walker.trip
+	var state := _home().state
 	for load in walker.loads:
 		var from: Dictionary = state.builds.get(load.from, {})
 		if load.item == item and not trip.tried.has(load.from) and not from.is_empty() and from.get("left", 0) <= 0 \
 				and Homestead.carried_by(state, load.from) == "" and _room(state, load.from, item) > 0:
 			var back := _loaded_from(walker, item, load.from)
 			_add_stop(trip, load.from, item, mini(back, _room(state, load.from, item)), "back")
-			return
-	_spill(walker, item, many)
+			return true
+	return false
 
 
 func _add_stop(trip: Dictionary, id: int, item: String, many: int, kind: String) -> void:

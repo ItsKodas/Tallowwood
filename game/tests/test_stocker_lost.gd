@@ -183,6 +183,33 @@ func test_a_save_at_any_moment_counts_the_same(t):
 	t.eq(hit.keys().map(func(key): return String(key)), ["carrying", "other", "back", "spill"], "every fall-back")
 	t.eq(on_piles("pumpkins", land.state), 60, "")
 	t.eq(land.staff.trips.held, Stocking.no_holds(), "")
+	# A helper at the counter, called back with goods in their arms.
+	shop()
+	land._spots[SAM] = Vector2(5.5, 30.5)
+	sign_selling("pumpkins")
+	out_back(Vector2i(33, 8), {"pumpkins": 40})
+	var kim := worker("counter", counter)
+	var helped := []
+	var check_kim := func():
+		var live := everywhere("pumpkins")
+		var kept := everywhere("pumpkins", land.saved().state)
+		if live != 40 or kept != 40:
+			helped.append("%.2f s: %d live, %d saved" % [_time, live, kept])
+	var is_called := false
+	var is_back := false
+	for i in int(60.0 / 0.05):
+		step()
+		check_kim.call()
+		if not is_called and kim.has("trip") and kim.trip.stage >= kim.trip.pickups.size() and not kim.get("loads", []).is_empty():
+			is_called = true
+			land.set_build(counter, {"ticket": {"id": 1, "dish": "garden_salad"}})
+		elif is_called and not kim.has("trip"):
+			is_back = true
+			break
+	t.eq(helped, [], "a helper's never more or less than 40, live or saved")
+	t.ok(is_called and is_back, "called back, and the trip ended")
+	t.eq(land.staff.trips.went_back, 1, "")
+	t.eq(land.staff.trips.held, Stocking.no_holds(), "")
 
 
 func test_saving_twice_counts_nothing_twice(t):

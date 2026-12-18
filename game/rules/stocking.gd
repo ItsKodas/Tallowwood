@@ -310,7 +310,8 @@ static func guarded(state: Dictionary) -> Dictionary:
 # {id: many}}, lowest id first, as sources gives them; guarded; counts: {zone: {item: many}} of its menus' ingredients in
 # what the zone's tables reach; and in_reach, reached_by, at and back_chunks from the places cache}. Unless with_guarded,
 # sources leave out guarded goods: no need can use them (see _can_use), as the kitchen they're guarded for reaches them.
-static func survey(state: Dictionary, held: Dictionary, with_guarded := false) -> Dictionary:
+# With only, sources are only from the back store in it {id: true}.
+static func survey(state: Dictionary, held: Dictionary, with_guarded := false, only: Variant = null) -> Dictionary:
 	var places := _places(state)
 	var menu := menus(state)
 	# {zone: {item: true}}: the ingredients of the zone's menus, for a zone with a prep table.
@@ -343,7 +344,7 @@ static func survey(state: Dictionary, held: Dictionary, with_guarded := false) -
 		if slots == null:
 			continue
 		var zones: Array = reached_by.get(id, none)
-		var is_source: bool = not skip.has(id) and not carried.has(id)
+		var is_source: bool = not skip.has(id) and not carried.has(id) and (only == null or only.has(id))
 		for slot: Variant in slots:
 			if slot == null:
 				continue
@@ -522,21 +523,20 @@ static func plan(state: Dictionary, from: Vector2, held: Dictionary) -> Dictiona
 static func help(state: Dictionary, zone: int, post: Vector2, from: Vector2, held: Dictionary) -> Dictionary:
 	if zone == 0:
 		return {}
-	var given := survey(state, held)
-	var at: Dictionary = given.at
-	# Nothing in the back store is more than 3 across, so one whose middle is further than this is too far.
-	var rough := (HELPS_WITHIN + 3.0) * (HELPS_WITHIN + 3.0)
+	var places := _places(state)
+	var at: Dictionary = places.at
+	# Nothing in the back store is more than 3 across, so one whose middle is further than this is too far. Only the squares
+	# of the back store that could hold one that near are looked through.
+	var rough := HELPS_WITHIN + 3.0
 	var near := {}
-	for item in given.sources:
-		var has: Dictionary = given.sources[item]
-		var kept := {}
-		for id: int in has:
-			if at[id].distance_squared_to(post) <= rough and Plot.far_from(post, Plot.area(state.builds[id])) <= HELPS_WITHIN:
-				kept[id] = has[id]
-		if not kept.is_empty():
-			near[item] = kept
-	given.sources = near
-	return _plan(state, from, held, given, zone, [HELPER_STACKS, 1, 1])
+	var corner := Vector2i(((post - Vector2.ONE * rough) / CHUNK).floor())
+	var last := Vector2i(((post + Vector2.ONE * rough) / CHUNK).floor())
+	for x in range(corner.x, last.x + 1):
+		for y in range(corner.y, last.y + 1):
+			for id: int in places.back_chunks.get(Vector2i(x, y), []):
+				if at[id].distance_squared_to(post) <= rough * rough and Plot.far_from(post, Plot.area(state.builds[id])) <= HELPS_WITHIN:
+					near[id] = true
+	return _plan(state, from, held, survey(state, held, false, near), zone, [HELPER_STACKS, 1, 1])
 
 
 # For one zone only when only isn't 0, which plans tiers 1 and 2 only. limits: [stacks, things, stops].
@@ -552,8 +552,14 @@ static func _plan(state: Dictionary, from: Vector2, held: Dictionary, given: Dic
 			all.append(need)
 	if only == 0:
 		all.append_array(_fills(p))
-	# 2. Only what there's room and goods for.
-	var kept := all.filter(func(need): return _has_source(p, need) and _has_room(p, need))
+	# 2. Only what there's room and goods for. For one zone, another zone's need only matters when it's for something this
+	# one can be stocked with (see 3), so the rest aren't looked into.
+	var items := {}
+	if only != 0:
+		for need in all:
+			if need.zone == only and _has_source(p, need) and _has_room(p, need):
+				items[need.item] = true
+	var kept := all.filter(func(need): return (only == 0 or items.has(need.item)) and _has_source(p, need) and _has_room(p, need))
 	# 3. The one with fewer first.
 	var contested := _contested(kept)
 	kept = _fewer_first(p, kept, contested)

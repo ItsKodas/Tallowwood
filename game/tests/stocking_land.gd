@@ -40,6 +40,33 @@ func stocker(name := "Mo", at := Vector2(30.5, 5.5)) -> String:
 	return ""
 
 
+# Someone on staff at a counter or prep table, standing at their post already and about to look for something to do. Gives
+# their walker.
+func worker(job: String, post: int, name := "Kim") -> Dictionary:
+	_staffed += 1
+	var look := 900 + _staffed
+	land.change({"do": "staff", "name": name, "by": SAM, "staff": {"look": look, "job": job, "post": post, "start": 8, "end": 16, "worked": 0.0}})
+	var build: Dictionary = land.state.builds[post]
+	var at: Vector2 = land.staff._spot_at({"at": Plot.middle_of(build)}, land.state.staff[name], build)
+	land.staff.arrived({"staff": name, "id": look, "door": at})
+	var walker := land.staff.walker_of(name)
+	walker.wait = 0.0
+	walker.plan_in = 0.0
+	return walker
+
+
+# A crate out the back, in no zone, holding these goods. Gives it.
+func out_back(cell: Vector2i, goods := {}) -> int:
+	var id := put("crate", cell)
+	var was := Zones.zone_of(land.state, id)
+	if was != 0:
+		var why := land.request(SAM, "zone_paint", {"id": was, "from": cell, "to": cell, "is_on": false})
+		assert(why == "", why)
+	assert(Zones.zone_of(land.state, id) == 0)
+	fill(id, goods)
+	return id
+
+
 func drive_staff(seconds: float) -> void:
 	for i in int(seconds / 0.05):
 		land.traffic.step(0.05)
