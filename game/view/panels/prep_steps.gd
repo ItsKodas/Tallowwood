@@ -8,8 +8,9 @@ extends RefCounted
 # a click on the finished one sends it to the pile, and clicks on a filled wrap roll it. Nothing can be lost: a piece or
 # bowl let go in the wrong place, or clicked when the bowl can't take it, goes back.
 # Spots on the board go from (0, 0) at the top left to (1, 1) at the bottom right. Each call says what happened, for the
-# sounds and pictures: "cut", "pick", "drop", "miss", "roll", "pack" (a serving's finished), "stack", "next" when the step
-# changes, and "done".
+# sounds and pictures: "cut", "pick" (once a drag gets going, so a click is heard just once), "drop", "nope" (the bowl won't
+# take that yet), "miss" (it went back), "roll", "pack" (a serving's finished), "stack", "next" when the step changes, and
+# "done".
 
 const CUTS := 3
 # A lot is built in at most this many servings, each a bowl's worth, whatever it makes, so a big lot is no longer to make.
@@ -144,11 +145,9 @@ func press(at: Vector2) -> Array[String]:
 				_rolled_before = rolled
 			elif food_at(at) >= 0 and left_of(foods[food_at(at)]) > 0:
 				held = foods[food_at(at)]
-				said.append("pick")
 		STACK:
 			if is_on_bowl(at):
 				held = "bowl"
-				said.append("pick")
 	return said
 
 
@@ -156,7 +155,9 @@ func press(at: Vector2) -> Array[String]:
 func drag_to(at: Vector2) -> Array[String]:
 	hand = at
 	var said: Array[String] = []
-	if held != "" and ((at - _picked_at) * shape).length() >= CLICK:
+	if held != "" and held != "roll" and not _wandered and _is_far(at):
+		said.append("pick")
+	if held != "" and _is_far(at):
 		_wandered = true
 	if held == "roll":
 		var now := clampf(_rolled_before + absf(at.x - _roll_from) / ROLL_SPAN, 0.0, 1.0)
@@ -173,6 +174,8 @@ func drag_to(at: Vector2) -> Array[String]:
 func release(at: Vector2) -> Array[String]:
 	hand = at
 	var said: Array[String] = []
+	if held != "" and _is_far(at):
+		_wandered = true
 	if held == "roll":
 		held = ""
 		if not _wandered:
@@ -217,7 +220,7 @@ func _put(at: Vector2) -> Array[String]:
 					said.append("pack")
 					_next(STACK, said)
 			else:
-				said.append("miss")
+				said.append("nope" if is_on_bowl(at) else "miss")
 	return said
 
 
@@ -228,6 +231,11 @@ func let_go() -> Array[String]:
 		return [] as Array[String]
 	held = ""
 	return ["miss"] as Array[String]
+
+
+# Further from the press than a click goes.
+func _is_far(at: Vector2) -> bool:
+	return ((at - _picked_at) * shape).length() >= CLICK
 
 
 func _next(to: int, said: Array[String]) -> void:

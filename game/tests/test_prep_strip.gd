@@ -289,3 +289,37 @@ func test_closing_on_a_client_after_a_lot_frees_the_table(t):
 	await tree.process_frame
 	t.eq(kitchen.land.state.prepping.has(SAM), false, "the table's free when I close the strip")
 	await _end(tree)
+
+
+func test_clicks_alone_make_a_salad_and_sound_right(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	await _start(tree)
+	strip.pick("garden_salad")
+	await _pass(0.1)
+	var board := strip.board
+	var steps := board.steps
+	for i in steps.foods.size():
+		for j in PrepSteps.CUTS:
+			board.feed_press(Vector2(steps.food_x(i), 0.5))
+			board.feed_release(Vector2(steps.food_x(i), 0.5))
+	heard.clear()
+	var lettuce := Vector2(steps.food_x(steps.foods.find("lettuces")), 0.5)
+	board.feed_press(lettuce)
+	board.feed_release(lettuce)
+	t.eq(heard, ["put_leafy"], "one sound for one click")
+	heard.clear()
+	board.feed_press(lettuce)
+	board.feed_release(lettuce)
+	t.eq(heard, ["cant"], "a second lettuce won't go in, and it sounds like it")
+	for k in steps.plates:
+		for food in PrepSteps.NEEDS[steps.dish]:
+			if k == 0 and food == "lettuces":
+				continue
+			var from := Vector2(steps.food_x(steps.foods.find(food)), 0.5)
+			board.feed_press(from)
+			board.feed_release(from)
+		board.feed_press(PrepSteps.BOWL)
+		board.feed_release(PrepSteps.BOWL)
+	t.ok(steps.is_done(), "every serving on the pile")
+	t.ok("finished" in heard, "%s" % [heard])
+	await _end(tree)

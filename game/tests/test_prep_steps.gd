@@ -104,7 +104,7 @@ func test_a_salad_takes_one_of_each_in_any_order(t):
 	var steps := PrepSteps.new("garden_salad", 5)
 	chop_all(steps)
 	t.ok("drop" in drag(steps, "radishes"), "")
-	t.ok("miss" in drag(steps, "radishes"), "only one radish")
+	t.ok("nope" in drag(steps, "radishes"), "only one radish")
 	t.ok("drop" in drag(steps, "lettuces"), "")
 	t.eq(steps.step, PrepSteps.TOGETHER, "")
 	var said := drag(steps, "tomatoes")
@@ -125,8 +125,8 @@ func test_a_piece_let_go_off_the_bowl_goes_back(t):
 func test_what_is_held_follows_the_mouse(t):
 	var steps := PrepSteps.new("fruit_cup", 8)
 	chop_all(steps)
-	t.ok("pick" in steps.press(food_spot(steps, "pineapples")), "")
-	steps.drag_to(Vector2(0.55, 0.3))
+	steps.press(food_spot(steps, "pineapples"))
+	t.ok("pick" in steps.drag_to(Vector2(0.55, 0.3)), "picked up as the drag starts")
 	t.eq(steps.held, "pineapples", "")
 	t.eq(steps.hand, Vector2(0.55, 0.3), "")
 
@@ -134,9 +134,9 @@ func test_what_is_held_follows_the_mouse(t):
 func test_a_sandwich_has_bread_first_and_last(t):
 	var steps := PrepSteps.new("salad_sandwich", 6)
 	chop_all(steps)
-	t.ok("miss" in drag(steps, "tomatoes"), "bread first")
+	t.ok("nope" in drag(steps, "tomatoes"), "bread first")
 	t.ok("drop" in drag(steps, "loaves"), "")
-	t.ok("miss" in drag(steps, "loaves"), "not the top before the filling")
+	t.ok("nope" in drag(steps, "loaves"), "not the top before the filling")
 	t.ok("drop" in drag(steps, "tomatoes"), "")
 	t.ok("drop" in drag(steps, "lettuces"), "either order")
 	t.ok("drop" in drag(steps, "loaves"), "the top")
@@ -296,13 +296,13 @@ func test_a_click_the_bowl_cant_take_leaves_the_piece_on_its_pile(t):
 	var steps := PrepSteps.new("salad_sandwich", 4)
 	chop_all(steps)
 	var said := click(steps, food_spot(steps, "tomatoes"))
-	t.ok("miss" in said, "bread goes first: %s" % [said])
+	t.ok("nope" in said, "bread goes first: %s" % [said])
 	t.eq(steps.in_bowl, [], "")
 	t.eq(steps.held, "", "")
 	t.eq(steps.left_of("tomatoes"), 4, "still on its pile")
 	click(steps, food_spot(steps, "loaves"))
 	click(steps, food_spot(steps, "lettuces"))
-	t.ok("miss" in click(steps, food_spot(steps, "lettuces")), "one lettuce a sandwich")
+	t.ok("nope" in click(steps, food_spot(steps, "lettuces")), "one lettuce a sandwich")
 	t.eq(steps.in_bowl, ["loaves", "lettuces"], "")
 
 
@@ -365,4 +365,50 @@ func test_a_refused_click_shakes_its_pile(t):
 	board.feed_press(food_spot(board.steps, "loaves"))
 	board.feed_release(food_spot(board.steps, "loaves"))
 	t.eq(board.refused, "", "a piece that goes in shakes nothing")
+	board.free()
+
+
+func test_a_click_makes_one_sound_and_a_drag_picks_up_as_it_goes(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	chop_all(steps)
+	var spot := food_spot(steps, "tomatoes")
+	t.eq(steps.press(spot), [], "nothing heard yet: it may be a click")
+	t.eq(steps.release(spot), ["drop"], "just the drop")
+	spot = food_spot(steps, "lettuces")
+	steps.press(spot)
+	t.eq(steps.drag_to(spot + Vector2(0.01, 0.0)), [], "a wobble isn't a drag")
+	t.eq(steps.drag_to(spot + Vector2(0.1, 0.0)), ["pick"], "picked up once it moves")
+	t.eq(steps.drag_to(spot + Vector2(0.15, 0.0)), [], "only once")
+
+
+func test_a_press_while_something_is_held_puts_it_back(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	chop_all(steps)
+	steps.press(food_spot(steps, "tomatoes"))
+	# Its let-go never came.
+	steps.press(PrepSteps.BOWL)
+	t.eq(steps.held, "", "")
+	t.eq(steps.left_of("tomatoes"), 4, "back on its pile")
+	steps.release(PrepSteps.BOWL)
+	t.eq(steps.in_bowl, [], "the lost one doesn't drop in")
+
+
+func test_a_far_let_go_is_a_drag_even_without_moves(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	chop_all(steps)
+	steps.press(food_spot(steps, "tomatoes"))
+	t.ok("miss" in steps.release(OFF_THE_BOARD), "it goes back, not into the bowl")
+	t.eq(steps.in_bowl, [], "")
+
+
+func test_a_refused_click_shakes_for_a_moment(t):
+	var board := PrepBoard.new()
+	board.steps = PrepSteps.new("salad_sandwich", 4)
+	chop_all(board.steps)
+	var spot := food_spot(board.steps, "tomatoes")
+	board.feed_press(spot)
+	board.feed_release(spot)
+	t.ok(board._shake > 0.0, "it shakes")
+	board._process(PrepBoard.SHAKE + 0.01)
+	t.eq(board._shake, 0.0, "and stops")
 	board.free()

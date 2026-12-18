@@ -84,7 +84,7 @@ func feed_release(at: Vector2) -> void:
 	if steps == null:
 		return
 	var said := steps.release(at)
-	refused = _from if "miss" in said and steps.foods.has(_from) else ""
+	refused = _from if ("nope" in said or "miss" in said) and steps.foods.has(_from) else ""
 	_shake = SHAKE if refused != "" else 0.0
 	_from = ""
 	_tell(said)
@@ -202,8 +202,8 @@ func _heap_spot(food: String, spot: Vector2, k: int) -> Vector2:
 # A chopped food's pile, one picture for each piece left.
 func _draw_heap(food: String, spot: Vector2) -> void:
 	if food == refused and _shake > 0.0:
-		# A board pixel either way, a few times over.
-		spot.x += (1.0 if int(_shake * 32.0) % 2 == 0 else -1.0) * _dot() / maxf(size.x, 1.0)
+		# Two board pixels either way, a few times over.
+		spot.x += (2.0 if int(_shake * 32.0) % 2 == 0 else -2.0) * _dot() / maxf(size.x, 1.0)
 	for k in steps.left_of(food):
 		_picture(PrepPictures.piece_of(food), _heap_spot(food, spot, k))
 
