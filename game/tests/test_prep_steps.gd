@@ -314,3 +314,23 @@ func test_the_last_serving_empties_every_pile(t):
 			stack(steps)
 		for food in steps.foods:
 			t.eq(steps.left_of(food), 0, "%s: no %s left over" % [dish, food])
+
+
+func test_an_empty_pile_gives_nothing(t):
+	var steps := PrepSteps.new("garden_salad", 1)
+	chop_all(steps)
+	drag(steps, "lettuces")
+	t.eq(steps.left_of("lettuces"), 0, "")
+	t.eq(steps.press(food_spot(steps, "lettuces")), [], "")
+	t.eq(steps.held, "", "nothing to pick up")
+
+
+func test_a_piece_picked_up_by_a_click_is_off_its_pile(t):
+	var steps := PrepSteps.new("fruit_cup", 4)
+	chop_all(steps)
+	var spot := food_spot(steps, "pineapples")
+	steps.press(spot)
+	steps.release(spot)
+	t.eq(steps.left_of("pineapples"), 3, "")
+	build_one(steps)
+	t.eq(steps.step, PrepSteps.TOGETHER, "the cup still wanted a strawberry")

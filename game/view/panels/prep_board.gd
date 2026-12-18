@@ -187,10 +187,13 @@ func _pieces(food: String, spot: Vector2, tint := Color.WHITE) -> void:
 func _heap_spot(food: String, spot: Vector2, k: int) -> Vector2:
 	var dot := _dot()
 	var piece := PrepPictures.texture(PrepPictures.piece_of(food)).get_size() * dot / size.max(Vector2.ONE)
+	# Steps are whole chunky pixels, so every piece's edges stay crisp and they're easy to count.
 	if food == "loaves":
-		return spot + Vector2((k % 2) * dot / maxf(size.x, 1.0), 0.18 - k * dot * 1.5 / maxf(size.y, 1.0))
+		return spot + Vector2((k % 2) * dot / maxf(size.x, 1.0), 0.18 - k * dot * 2.0 / maxf(size.y, 1.0))
 	var row := k / 3
-	return spot + Vector2(((k % 3) - 1 + (row % 2) * 0.5) * piece.x * 1.1, 0.16 - row * piece.y * 0.8)
+	var across := roundf(piece.x * size.x * 1.1 / dot) * dot / maxf(size.x, 1.0)
+	var up := roundf(piece.y * size.y * 0.8 / dot) * dot / maxf(size.y, 1.0)
+	return spot + Vector2(((k % 3) - 1 + (row % 2) * 0.5) * across, 0.16 - row * up)
 
 
 # A chopped food's pile, one picture for each piece left.
