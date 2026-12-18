@@ -7,6 +7,8 @@ extends Control
 
 signal picked(what: String)
 signal piece_picked(what: String)
+# A kind chip was clicked, for the piece it names. Not said when C picks the kind.
+signal kind_chosen(piece: String)
 signal tool_picked(tool: String)
 signal side_changed(is_build: bool)
 signal top_down_pressed
@@ -15,10 +17,9 @@ const BUILDINGS := "Buildings"
 const TAB_ICONS := {"Buildings": "house", "Storage": "crate", "Selling": "sign", "Kitchen": "fruit_cup", "Sleeping": "bed", "Making": "hammer", "Garden": "watering_can", "Ground": "path", "Fences": "fence", "Comforts": "flame", "Parking": "parking"}
 const ROOM := 8.0
 const GAP := 6
-const TOOLS := [BuildMode.PLACE, BuildMode.TAKE_DOWN, BuildMode.MOVE, BuildMode.ROOF]
-const TOOL_WORDS := {BuildMode.PLACE: "Place", BuildMode.TAKE_DOWN: "Take down", BuildMode.MOVE: "Move", BuildMode.ROOF: "Roof"}
-const TOOL_ICONS := {BuildMode.PLACE: "plus", BuildMode.TAKE_DOWN: "bin", BuildMode.MOVE: "up", BuildMode.ROOF: "house"}
-const TOOL_KEYS := {BuildMode.TAKE_DOWN: "X"}
+const TOOLS := [BuildMode.MOVE, BuildMode.ROOF]
+const TOOL_WORDS := {BuildMode.MOVE: "Move", BuildMode.ROOF: "Roof"}
+const TOOL_ICONS := {BuildMode.MOVE: "up", BuildMode.ROOF: "house"}
 # Move and Roof only work from where my character is, so they're for Build.
 const BUILD_ONLY := [BuildMode.MOVE, BuildMode.ROOF]
 const SWITCH := "Switch to Build"
@@ -42,20 +43,36 @@ var _sides := {}
 var _long_sides := Chunky.row([], 4)
 var _short_sides := Chunky.row([], 4)
 var _tabs := Chunky.row([], 4)
-# {tool: [with words, with only an icon]}. One row or the other shows, whichever fits.
+# {tool: [with words, with only an icon]} for Move and Roof. One row or the other shows, whichever fits.
 var _tools := {}
+# Place and Take down are one switch: [with words, with only an icon].
+var _switches: Array = []
 var _long_tools := Chunky.row([], 4)
 var _short_tools := Chunky.row([], 4)
 var _tiles := Chunky.row([], GAP)
 var _scroll := ScrollContainer.new()
-# Keys for what I'm placing, just above the tray: [] for none.
+# The holding card, just above the tray, says what I've picked and how many I can build.
+var _card := HoldingCard.new()
+# Set when what's held or the keys changed, so the card is made again once in _process, not on every assignment.
+var _card_is_old := false
+# Keys for what I'm placing, shown on the card: [] for none.
 var hint := []:
 	set(value):
 		if hint != value:
 			hint = value
-			_hint.parts = value
-			_hint.visible = not value.is_empty()
-var _hint := ChunkyButton.new([])
+			_card_is_old = true
+# Whether the card says how many I can build. Not while moving something I've already built, as that count is no use to me.
+var is_counted := true:
+	set(value):
+		if is_counted != value:
+			is_counted = value
+			_card_is_old = true
+# What I'm holding: a piece or build id, BuildMode.TAKE_DOWN, or "" for nothing.
+var holding := "":
+	set(value):
+		if holding != value:
+			holding = value
+			_card_is_old = true
 
 
 # has says how many of something I have to build with.
@@ -88,10 +105,12 @@ func _init(shots: Node, has: Callable) -> void:
 		_tabs.add_child(tab)
 	for is_short in [false, true]:
 		var row := _short_tools if is_short else _long_tools
+		var place := PlaceSwitch.new(is_short)
+		place.pressed.connect(func(): tool_picked.emit(place.flipped()))
+		_switches.append(place)
+		row.add_child(place)
 		for tool in TOOLS:
 			var parts := [{"icon": TOOL_ICONS[tool]}] if is_short else [{"words": TOOL_WORDS[tool]}]
-			if TOOL_KEYS.has(tool):
-				parts.append({"key": TOOL_KEYS[tool]})
 			var button := ChunkyButton.new(parts, func(): tool_picked.emit(tool))
 			button.tooltip_text = TOOL_WORDS[tool]
 			if is_short:
@@ -109,6 +128,8 @@ func _init(shots: Node, has: Callable) -> void:
 	for part in [_long_sides, _short_sides, _tabs, space, _long_tools, _short_tools]:
 		_strip.add_child(part)
 	_strip.minimum_size_changed.connect(_fit)
+	# A card's size can change after the row is rebuilt, so the strip follows the row as well.
+	_tiles.minimum_size_changed.connect(_fit)
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_scroll.focus_mode = Control.FOCUS_NONE
@@ -120,17 +141,18 @@ func _init(shots: Node, has: Callable) -> void:
 	_box.offset_right = -Hud.MARGIN
 	_box.offset_bottom = -Hud.MARGIN
 	add_child(_box)
-	_hint.visible = false
-	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_hint)
+	add_child(_card)
 	set_side(true)
 	open_category(category)
 
 
 func _process(_delta: float) -> void:
-	if _hint.visible:
-		_hint.size = _hint.get_combined_minimum_size()
-		_hint.position = Vector2(_box.position.x, _box.position.y - _hint.size.y - GAP).round()
+	if _card_is_old:
+		_card_is_old = false
+		_card.show_holding(holding, hint, _has, is_counted)
+	if _card.visible:
+		_card.size = _card.get_combined_minimum_size()
+		_card.position = Vector2(_box.position.x, _box.position.y - _card.size.y - GAP).round()
 
 
 static func names() -> Array:
@@ -138,7 +160,9 @@ static func names() -> Array:
 
 
 static func _whats(name: String) -> Array:
-	return Things.PIECES.keys() if name == BUILDINGS else Things.builds_in(name)
+	if name == BUILDINGS:
+		return range(PieceKinds.SHAPES.size()).map(PieceKinds.picked)
+	return Things.builds_in(name)
 
 
 func _ready() -> void:
@@ -196,6 +220,8 @@ func set_tool(tool: String) -> void:
 	for one in _tools:
 		for button in _tools[one]:
 			button.is_main = one == tool
+	for place in _switches:
+		place.on = tool if tool in PlaceSwitch.HALVES else ""
 
 
 func open_category(name: String) -> void:
@@ -208,17 +234,45 @@ func open_category(name: String) -> void:
 		_tiles.remove_child(tile)
 		tile.queue_free()
 	for what in _whats(name):
-		var tile := Tile.new(what, BuildShot.of(what, _shots), func(): (piece_picked if name == BUILDINGS else picked).emit(what))
+		var tile: Tile
+		if name == BUILDINGS:
+			tile = Tile.new(what, BuildShot.of(what, _shots), piece_picked.emit, PieceKinds.kinds_of(what), _chip_clicked, func(kind: String): return BuildShot.of(kind, _shots))
+		else:
+			tile = Tile.new(what, BuildShot.of(what, _shots), picked.emit)
 		tile.refresh(_has, _is_build)
 		_tiles.add_child(tile)
 	_fit()
+
+
+# Remembers a kind for its shape and shows it on the shape's card. It doesn't start drawing.
+func choose_kind(piece: String) -> void:
+	PieceKinds.remember(piece)
+	for tile in tiles():
+		if tile.kinds.has(piece) and tile.what != piece:
+			tile.set_kind(piece)
+			tile.refresh(_has, _is_build)
+
+
+# A click on a chip: the card shows it, and what I'm drawing of that shape follows.
+func _chip_clicked(piece: String) -> void:
+	choose_kind(piece)
+	kind_chosen.emit(piece)
+
+
+func card() -> HoldingCard:
+	return _card
 
 
 func tiles() -> Array:
 	return _tiles.get_children()
 
 
-# The one showing.
+# The Place and Take down switch showing.
+func place_switch() -> PlaceSwitch:
+	return _switches[1 if _short_tools.visible else 0]
+
+
+# The Move or Roof button showing.
 func tool_button(tool: String) -> ChunkyButton:
 	return _tools[tool][1 if _short_tools.visible else 0]
 
@@ -232,6 +286,8 @@ func show_counts(has: Callable) -> void:
 	_has = has
 	for tile in tiles():
 		tile.refresh(_has, _is_build)
+	_card_is_old = false
+	_card.show_holding(holding, hint, _has, is_counted)
 
 
 # One thing to build: its picture, with how many I could make in its corner, its name under it, and under that each thing
@@ -253,33 +309,99 @@ class Tile:
 	const PARTS_GAP := 8.0
 	# Between a part's picture and its words.
 	const PART_GAP := 2.0
+	# Between one chip and the next.
+	const CHIP_GAP := 3.0
+	const TIMBER := Color("b07a45")
+	const STONE := Color("9a9aa0")
+	const PANE := Color("a8dcf0")
 
 	# Room beside the longest line, as drawn words can come out a little wider than measured.
 	const SLACK := 8.0
 
-	# How wide the widest name needs, worked out once.
+	# How wide the widest name needs, worked out again when the screen's scale changes.
 	static var _names_need := -1.0
+	static var _names_scale := -1.0
 
 	var what: String
+	# The kinds of the card's shape, [] for a card that isn't a shape. With two or more, chips show along its bottom.
+	var kinds: Array = []
+	var _on_kind: Callable
+	var _shot_of: Callable
 	var _shot: Texture2D
 	var _make := ""
 	var _is_short := false
 	# {item, text, is_short} for each thing it takes.
 	var _parts: Array = []
 
-	func _init(build: String, shot: Texture2D, on_press: Callable) -> void:
+	func _init(build: String, shot: Texture2D, on_press: Callable, shape_kinds: Array = [], on_kind := Callable(), shot_of := Callable()) -> void:
 		what = build
 		_shot = shot
+		kinds = shape_kinds
+		_on_kind = on_kind
+		_shot_of = shot_of
 		focus_mode = Control.FOCUS_NONE
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		for changed in [mouse_entered, mouse_exited]:
 			changed.connect(queue_redraw)
-		pressed.connect(on_press)
+		pressed.connect(func(): on_press.call(what))
 
 	func _ready() -> void:
 		get_window().size_changed.connect(_fit)
 		_fit()
+
+	# What the card is called: its shape, or the one thing it builds.
+	func title() -> String:
+		return PieceKinds.shape_name(what) if not kinds.is_empty() else kind().name
+
+	func set_kind(piece: String) -> void:
+		what = piece
+		_shot = _shot_of.call(piece)
+		_fit()
+
+	# Every card of a shape reserves the row for chips, so the cards in the row line up.
+	static func chip_side() -> float:
+		return ceilf(Brush.words_size("Ag", -1.0, WORDS).y * 0.7)
+
+	# How many I could make of something that takes this, or -1 for something that takes nothing.
+	static func can_make(cost: Dictionary, has: Callable) -> int:
+		var most := -1
+		for item: String in cost:
+			var each: int = has.call(item) / cost[item]
+			most = each if most < 0 else mini(most, each)
+		return most
+
+	# A shape's name is short, so its card gives it one line and leaves the room to the chips.
+	func _name_rows() -> int:
+		return 1 if not kinds.is_empty() else LINES
+
+	func _chips_height() -> float:
+		return chip_side() + 2.0 if not kinds.is_empty() else 0.0
+
+	# Where chip i is drawn, in the card's own space.
+	func chip_rect(i: int) -> Rect2:
+		var side := chip_side()
+		var wide := side * kinds.size() + CHIP_GAP * (kinds.size() - 1)
+		var line := Brush.words_size("Ag", -1.0, WORDS).y
+		var top := BuildShot.CELLS.y * _each() + PAD * 2.0 + line * _name_rows() + 1.0
+		return Rect2(Vector2(roundf((size.x - wide) / 2.0) + (side + CHIP_GAP) * i, top), Vector2(side, side))
+
+	func _chip_at(at: Vector2) -> int:
+		if kinds.size() < 2:
+			return -1
+		for i in kinds.size():
+			if chip_rect(i).has_point(at):
+				return i
+		return -1
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			var chip := _chip_at(event.position)
+			# Taking the press here keeps the card from also being pressed when the button is let go.
+			if chip >= 0:
+				accept_event()
+				if _on_kind.is_valid():
+					_on_kind.call(kinds[chip])
 
 	func kind() -> Dictionary:
 		return Things.PIECES[what] if Things.PIECES.has(what) else Things.BUILDS[what]
@@ -287,7 +409,9 @@ class Tile:
 	# As wide as the picture, or as every name needs on its two lines, so no name is ever cut, or as the widest row of what
 	# something takes.
 	static func inner_width(each: float) -> float:
-		if _names_need < 0.0:
+		if _names_need < 0.0 or _names_scale != Brush.screen_scale():
+			_names_need = 0.0
+			_names_scale = Brush.screen_scale()
 			for name in Things.PIECES.values().map(func(kind): return kind.name) + Things.BUILDS.values().map(func(kind): return kind.name):
 				_names_need = maxf(_names_need, _widest(lines_of(name)))
 		var parts := 0.0
@@ -312,7 +436,7 @@ class Tile:
 
 	# One line when it fits across, as most do.
 	func _lines() -> Array:
-		var name: String = kind().name
+		var name := title()
 		if Brush.words_size(name, -1.0, WORDS).x + SLACK <= inner_width(_each()):
 			return [name]
 		return lines_of(name)
@@ -321,20 +445,27 @@ class Tile:
 		return lines.reduce(func(most, line): return maxf(most, Brush.words_size(line, -1.0, WORDS).x), 0.0)
 
 	func _each() -> float:
+		return each_of(self)
+
+	# How big one pixel of a picture is on this screen.
+	static func each_of(node: Control) -> float:
 		var screen := Brush.screen_scale()
-		return maxf(roundf(Pixels.of(self) * screen * 0.5), 1.0) / screen
+		return maxf(roundf(Pixels.of(node) * screen * 0.5), 1.0) / screen
 
 	func _fit() -> void:
 		if not is_inside_tree():
 			return
 		var each := _each()
 		var line := Brush.words_size("Ag", -1.0, WORDS).y
-		custom_minimum_size = Vector2(inner_width(each) + PAD * 2.0, BuildShot.CELLS.y * each + line * LINES + _part_size({"item": "planks", "text": "0/0"}).y + PAD * 3.0).ceil()
+		# A shape's card swaps a name line for its chips, and every card is as tall as the taller way, so switching tabs
+		# never moves the tray.
+		var under := maxf(line * LINES, line + chip_side() + 2.0)
+		custom_minimum_size = Vector2(inner_width(each) + PAD * 2.0, BuildShot.CELLS.y * each + under + _part_size({"item": "planks", "text": "0/0"}).y + PAD * 3.0).ceil()
 		queue_redraw()
 
 	func words_fit() -> bool:
 		var lines := _lines()
-		return lines.size() <= LINES and _widest(lines) + SLACK <= inner_width(_each())
+		return lines.size() <= _name_rows() and _widest(lines) + SLACK <= inner_width(_each())
 
 	func make_text() -> String:
 		return _make
@@ -372,12 +503,11 @@ class Tile:
 	func refresh(has: Callable, is_build: bool) -> void:
 		var cost: Dictionary = kind().cost
 		_parts = []
-		var most := -1
 		for item: String in cost:
 			var got: int = has.call(item)
 			var shown := "%d+" % MOST_SHOWN if got > MOST_SHOWN else str(got)
 			_parts.append({"item": item, "text": "%s/%d" % [shown, cost[item]], "is_short": got < cost[item]})
-			most = got / cost[item] if most < 0 else mini(most, got / cost[item])
+		var most := can_make(cost, has)
 		_make = "" if cost.is_empty() else CAN_MAKE % most
 		_is_short = most == 0
 		# Radios and bells go on a table, and strings hang from hooks, from where my character stands. None of them can be a plan.
@@ -385,6 +515,13 @@ class Tile:
 		disabled = not is_build and (what in Tops.RIDERS or is_hung)
 		tooltip_text = (TO_HANG if is_hung else ON_A_TABLE) if disabled else "%s: %s" % [kind().name, ", ".join(cost.keys().map(func(item): return Things.some(item, cost[item])))]
 		queue_redraw()
+
+	# Over a chip it names that kind; anywhere else it's the card's own.
+	func _get_tooltip(at_position: Vector2) -> String:
+		var chip := _chip_at(at_position)
+		if chip >= 0:
+			return Things.PIECES[kinds[chip]].name
+		return tooltip_text
 
 	func _make_custom_tooltip(for_text: String) -> Object:
 		return Brush.tip(for_text)
@@ -403,6 +540,9 @@ class Tile:
 		var lines := _lines()
 		for i in lines.size():
 			_write_middle(lines[i], below + line * i, color)
+		if kinds.size() > 1:
+			for i in kinds.size():
+				_draw_chip(i)
 		# How many, in the picture's top right corner, edged so it reads over the picture.
 		if _make != "":
 			var wide := Brush.words_size(_make, -1.0, WORDS)
@@ -410,8 +550,20 @@ class Tile:
 		var x := roundf((size.x - _parts_width()) / 2.0)
 		for part in _parts:
 			var wide := _part_size(part)
-			_draw_part(part, Vector2(x, below + line * LINES), Chunky.FAINT if disabled else SHORT if part.is_short else ENOUGH)
+			_draw_part(part, Vector2(x, below + line * _name_rows() + _chips_height()), Chunky.FAINT if disabled else SHORT if part.is_short else ENOUGH)
 			x += wide.x + PARTS_GAP
+
+	# A swatch of what the kind is made of, with a pane of glass in it for the glass ones. The picked one has a bright edge.
+	func _draw_chip(i: int) -> void:
+		Tile.draw_chip(self, chip_rect(i), kinds[i], kinds[i] == what, disabled)
+
+	# Also drawn on the holding card.
+	static func draw_chip(canvas: Control, box: Rect2, kind: String, is_picked: bool, is_dim: bool) -> void:
+		var fill := STONE if kind.begins_with("stone") else TIMBER
+		Brush.new(canvas).box(box, fill.darkened(0.5) if is_dim else fill, Brush.LIGHT if is_picked else PlainLook.FAINT.darkened(0.4))
+		if kind.contains("glass"):
+			var pane := PANE.darkened(0.5) if is_dim else PANE
+			canvas.draw_rect(box.grow(-roundf(box.size.x / 3.0)), pane)
 
 	func _write_middle(text: String, top: float, color: Color) -> void:
 		var x := roundf((size.x - Brush.words_size(text, -1.0, WORDS).x) / 2.0)
