@@ -386,7 +386,9 @@ func _draw_bowl(spot: Vector2) -> void:
 				var left_to_roll := 1.0 - steps.rolled
 				if left_to_roll > 0.02:
 					_picture("wrap_flat", spot, Color.WHITE, maxf(left_to_roll, 0.15))
-				_picture("wrap_rolled", spot + Vector2(0.0, -0.3 * left_to_roll))
+				var log := log_at(spot)
+				if log != Vector2.INF:
+					_picture("wrap_rolled", log)
 				# Marks either side say to drag across.
 				for side in [-1.0, 1.0]:
 					draw_rect(Rect2(_at(spot + Vector2(side * 0.1, 0.0)), Vector2(_dot() * 2.0, _dot())), PENCIL)
@@ -398,6 +400,16 @@ func _draw_bowl(spot: Vector2) -> void:
 			_picture(BASE[dish], spot)
 			for i in steps.in_bowl.size():
 				_pieces(steps.in_bowl[i], spot + Vector2((i - (steps.in_bowl.size() - 1) * 0.5) * 0.035, -0.14 - i * 0.03))
+
+
+# Where the rolled-up part of a filled wrap at spot is drawn: on the flat wrap's top edge, which comes down as it rolls, and
+# no lower than its middle. INF before rolling starts, when there's only the flat wrap.
+func log_at(spot: Vector2) -> Vector2:
+	if steps == null or steps.rolled <= 0.0:
+		return Vector2.INF
+	var high := _high("wrap_flat")
+	var top := spot.y + high * 0.5 - high * maxf(1.0 - steps.rolled, 0.15)
+	return Vector2(spot.x, minf(top, spot.y))
 
 
 # What's carried goes with the mouse.

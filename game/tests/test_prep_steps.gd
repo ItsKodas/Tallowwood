@@ -354,6 +354,26 @@ func test_a_click_never_leaves_anything_in_hand(t):
 	board.free()
 
 
+func test_the_rolled_wrap_shows_only_once_rolling_starts_and_sits_on_the_flat_one(t):
+	var board := PrepBoard.new()
+	board.size = Vector2(936, 279)
+	board.steps = PrepSteps.new("pumpkin_wrap", 4)
+	chop_all(board.steps)
+	drag(board.steps, "pumpkins")
+	drag(board.steps, "tomatoes")
+	t.eq(board.log_at(PrepSteps.BOWL), Vector2.INF, "filled but not rolled: just the flat wrap")
+	var high := board._high("wrap_flat")
+	for clicks in [1, 2]:
+		board.steps.press(PrepSteps.BOWL)
+		board.steps.release(PrepSteps.BOWL)
+		var left := 1.0 - board.steps.rolled
+		var top := PrepSteps.BOWL.y + high * 0.5 - high * left
+		var at := board.log_at(PrepSteps.BOWL)
+		t.ok(at.y >= minf(top, PrepSteps.BOWL.y) - 0.0001, "after %d: on the flat wrap's top edge or lower, not floating over it (%s, top %s)" % [clicks, at.y, top])
+		t.ok(at.y <= PrepSteps.BOWL.y + 0.0001, "after %d: never below the wrap's middle" % clicks)
+	board.free()
+
+
 func test_a_refused_click_shakes_its_pile(t):
 	var board := PrepBoard.new()
 	board.steps = PrepSteps.new("salad_sandwich", 4)
