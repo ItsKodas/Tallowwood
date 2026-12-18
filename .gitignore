@@ -1,1 +1,14 @@
 .superpowers/
+.claude/
+.worktrees/
+*.stackdump
+sounds/*.log
+
+# The Steam login session, SteamCMD itself and its build output stay on this PC.
+steam/steamcmd/
+steam/output/
+steam/app_build_5902640.vdf
+
+# The original and sketch songs are kept on Google Drive: too big for git.
+music/originals/
+music/sketches/
