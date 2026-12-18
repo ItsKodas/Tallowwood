@@ -97,17 +97,50 @@ func on_zones(phone: PhonePanel) -> StorageApp:
 	return app
 
 
-func mouse(map: StorageMap, ground: Vector2, pressed: bool) -> void:
+func mouse(map: StorageMap, ground: Vector2, pressed: bool, button := MOUSE_BUTTON_LEFT) -> void:
 	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
+	event.button_index = button
 	event.pressed = pressed
 	event.position = map.to_window(ground) / map._scale
 	map._gui_input(event)
 
 
-func click(map: StorageMap, ground: Vector2) -> void:
-	mouse(map, ground, true)
-	mouse(map, ground, false)
+func move(map: StorageMap, ground: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = map.to_window(ground) / map._scale
+	map._gui_input(event)
+
+
+func click(map: StorageMap, ground: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
+	mouse(map, ground, true, button)
+	mouse(map, ground, false, button)
+
+
+# Pressed at one spot, moved through the middle to another, and let go there.
+func drag(map: StorageMap, from: Vector2, to: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
+	mouse(map, from, true, button)
+	move(map, from.lerp(to, 0.5))
+	move(map, to)
+	mouse(map, to, false, button)
+
+
+# Whether a spot on the ground is on the map, so a click there goes to it.
+func on_map(map: StorageMap, ground: Vector2) -> bool:
+	return Rect2(Vector2.ZERO, map.size).has_point(map.to_window(ground) / map._scale)
+
+
+# The zone's tiles, in order.
+func tiles(id: int) -> Array:
+	var out: Array = land.state.zones[id].cells.keys()
+	out.sort()
+	return out
+
+
+# Every tile from one corner to the other, in order.
+func rectangle(from: Vector2i, to: Vector2i) -> Array:
+	var out := Plot.cells(Rect2i(from, to - from + Vector2i.ONE))
+	out.sort()
+	return out
 
 
 func test_zones_tab_lists_zones_and_makes_one(t):
@@ -207,7 +240,7 @@ func test_a_new_zone_is_picked_when_it_arrives(t):
 func test_clicking_the_map_picks_a_zone(t):
 	in_session()
 	zone(1, "Cafe", [AT, AT + Vector2i(1, 0), AT + Vector2i(0, 1), AT + Vector2i(1, 1)])
-	zone(2, "Bakery", [AT + Vector2i(6, 0)])
+	zone(2, "Bakery", [AT + Vector2i(6, 0), AT + Vector2i(7, 0)])
 	var crate := put("crate", AT)
 	var phone: PhonePanel = await opened()
 	var app := phone.storage()
@@ -228,8 +261,9 @@ func test_clicking_the_map_picks_a_zone(t):
 	t.eq(app.picked_ids, [crate], "and leaves the storage picked")
 	click(map, Vector2(AT) + Vector2(6.5, 0.5))
 	t.eq(got, [1], "with a zone picked, a click doesn't pick another")
+	t.eq(asked.back()[0], "zone_paint", "it paints")
 	app.zones.pick(0)
-	click(map, Vector2(AT) + Vector2(6.5, 0.5))
+	click(map, Vector2(AT) + Vector2(7.5, 0.5))
 	t.eq(got, [1, 2], "")
 	t.eq(map.zone_id, 2, "")
 	phone.free()
@@ -660,7 +694,7 @@ func test_typing_a_name_doesnt_move_the_map(t):
 	mouse(map, Vector2(AT) + Vector2(3.5, 3.5), true)
 	mouse(map, Vector2(AT) + Vector2(3.5, 3.5), false)
 	t.ok(not edit.has_focus(), "a click on the map stops the typing")
-	t.eq(asked, [["zone", {"do": "rename", "id": 1, "name": "p"}]], "and sends it")
+	t.eq(asked[0], ["zone", {"do": "rename", "id": 1, "name": "p"}], "and sends it, before painting where it clicked")
 	key(phone, KEY_P, "p".unicode_at(0))
 	t.eq(keys.heard, [KEY_P], "then P is everyone's again")
 	keys.free()
@@ -670,12 +704,25 @@ func test_typing_a_name_doesnt_move_the_map(t):
 
 func test_the_widest_name_fits_the_zone_panel(t):
 	in_session()
-	zone(1, WIDEST, [AT])
+	# 600 tiles, the most, with ten storage, and no shop yet.
+	zone(1, WIDEST, rectangle(AT, AT + Vector2i(29, 19)))
+	for i in 10:
+		put("crate", AT + Vector2i(i * 3, 0))
 	var phone: PhonePanel = await opened()
 	var side: ZonesSide = await picked(phone, 1)
 	Session.answered.emit("zone", Zones.FULL % WIDEST)
 	await laid_out(phone)
 	t.ok(ZonesSide.NO_SHOP in side.words_shown(), "")
+	t.ok("600 tiles (600 at most)" in side.words_shown() and "Storage: 10" in side.words_shown(), "%s" % [side.words_shown()])
+	_fits(t, phone, side, [side.name_field, side.all_button, side.delete_button, side.note])
+	# Ten of everything.
+	for i in 10:
+		put("sign", AT + Vector2i(i * 3, 4))
+		put("counter", AT + Vector2i(i * 3, 8))
+		put("prep_table", AT + Vector2i(i * 3, 12))
+	await laid_out(phone)
+	for line in ["Signs: 10", "Counters and bells: 10", "Prep tables: 10", "Storage: 10", "600 tiles (600 at most)"]:
+		t.ok(line in side.words_shown(), "%s: %s" % [line, side.words_shown()])
 	_fits(t, phone, side, [side.name_field, side.all_button, side.delete_button, side.note])
 	var room := (side.name_edit.get_parent() as Control).size.x
 	var name := Brush.words_size(WIDEST, -1.0, ZonesSide.FIELD_WORDS).x
@@ -713,3 +760,258 @@ func _fits(t, phone: PhonePanel, side: ZonesSide, parts: Array) -> void:
 	for part: Control in parts:
 		t.ok(part.is_visible_in_tree(), "%s shows" % part.get_class())
 		t.ok(panel.encloses(part.get_global_rect()) and window.encloses(part.get_global_rect()), "%s in the panel and window: %s" % [part.get_class(), part.get_global_rect()])
+
+
+func test_a_drag_sends_one_rectangle_on_release(t):
+	in_session()
+	zone(1, "Cafe", [AT])
+	var crate := put("crate", AT + Vector2i(3, 2))
+	var phone: PhonePanel = await opened()
+	var app := phone.storage()
+	var map := app.map
+	var side: ZonesSide = await picked(phone, 1)
+	map.look_at(Vector2(AT) + Vector2(3.0, 2.0))
+	var storage := []
+	map.picked.connect(func(ids): storage.append(ids))
+	var from := Vector2(AT) + Vector2(2.3, 1.6)
+	var to := Vector2(AT) + Vector2(4.8, 3.2)
+	t.ok(on_map(map, from) and on_map(map, to), "")
+	mouse(map, from, true)
+	move(map, from.lerp(to, 0.5))
+	move(map, to)
+	t.eq(asked, [], "nothing's sent while it's dragged")
+	t.eq(map.painting(), Rect2i(AT + Vector2i(2, 1), Vector2i(3, 3)), "the tiles it would paint")
+	await laid_out(phone)
+	t.eq(map.paint_drawn(), [Rect2i(AT + Vector2i(2, 1), Vector2i(3, 3)), StorageMap.zone_color(land.state, 1)], "drawn as a box in the zone's colour")
+	mouse(map, to, false)
+	t.eq(asked, [["zone_paint", {"id": 1, "from": AT + Vector2i(2, 1), "to": AT + Vector2i(4, 3), "is_on": true}]], "sent once, let go")
+	t.eq(tiles(1), [AT] + rectangle(AT + Vector2i(2, 1), AT + Vector2i(4, 3)), "painted")
+	t.eq(map.painting(), Rect2i(), "")
+	t.eq(storage, [], "it picks no storage")
+	t.eq(app.picked_ids, [], "")
+	arrive()
+	await laid_out(phone)
+	t.eq(map.paint_drawn(), [], "the box goes")
+	t.ok(ZonesSide.TILES % 10 in side.words_shown(), "%s" % [side.words_shown()])
+	# Dragged up and left, it's the same rectangle.
+	asked = []
+	drag(map, Vector2(AT) + Vector2(1.5, 5.5), Vector2(AT) + Vector2(0.5, 4.5))
+	t.eq(asked, [["zone_paint", {"id": 1, "from": AT + Vector2i(0, 4), "to": AT + Vector2i(1, 5), "is_on": true}]], "any way round")
+	arrive()
+	# A friend's repaint shows at once.
+	await laid_out(phone)
+	var was := map.tinted()
+	t.eq(land.request(JO, "zone_paint", {"id": 1, "from": AT + Vector2i(6, 0), "to": AT + Vector2i(7, 0), "is_on": true}), "", "Jo paints")
+	arrive()
+	await laid_out(phone)
+	t.eq(map.tinted(), was + 2, "a friend's paint shows")
+	# The middle button still looks round, and the wheel zooms, sending nothing.
+	asked = []
+	map.look_at(Vector2(Plot.SIZE) / 2.0)
+	var middle := map.middle()
+	mouse(map, from, true, MOUSE_BUTTON_MIDDLE)
+	var event := InputEventMouseMotion.new()
+	event.position = map.to_window(to) / map._scale
+	event.relative = Vector2(-40.0, 0.0)
+	map._gui_input(event)
+	mouse(map, to, false, MOUSE_BUTTON_MIDDLE)
+	t.ok(absf(map.middle().x - middle.x) > 0.5, "a middle drag pans: %s, was %s" % [map.middle(), middle])
+	var tile := map.tile
+	click(map, Vector2(AT) + Vector2(3.0, 2.0), MOUSE_BUTTON_WHEEL_DOWN)
+	t.ok(map.tile < tile, "the wheel zooms")
+	t.eq(asked, [], "")
+	# The Storage tab's drags pick storage, and paint nothing.
+	app.tab_buttons[StorageApp.STORAGE_TAB].pressed.emit()
+	await laid_out(phone)
+	map.look_at(Vector2(AT) + Vector2(3.0, 2.0))
+	drag(map, from, to)
+	t.eq(storage, [[crate]], "a drag on the Storage tab picks storage")
+	drag(map, from, to, MOUSE_BUTTON_RIGHT)
+	t.eq(asked, [], "and never paints, nor does a right drag")
+	t.eq(storage.size(), 1, "")
+	phone.free()
+	leave_session()
+
+
+func test_right_drag_rubs_out(t):
+	in_session()
+	var cells := rectangle(AT, AT + Vector2i(3, 3))
+	zone(1, "Cafe", cells)
+	var phone: PhonePanel = await opened()
+	var map := phone.storage().map
+	var side: ZonesSide = await picked(phone, 1)
+	map.look_at(Vector2(AT) + Vector2(2.0, 2.0))
+	var from := Vector2(AT) + Vector2(1.5, 0.5)
+	var to := Vector2(AT) + Vector2(2.5, 4.5)
+	mouse(map, from, true, MOUSE_BUTTON_RIGHT)
+	move(map, to)
+	t.eq(map.painting(), Rect2i(AT + Vector2i(1, 0), Vector2i(2, 5)), "")
+	await laid_out(phone)
+	t.eq(map.paint_drawn(), [Rect2i(AT + Vector2i(1, 0), Vector2i(2, 5)), StorageMap.STRAY], "drawn in the rubbing-out colour")
+	mouse(map, to, false, MOUSE_BUTTON_RIGHT)
+	t.eq(asked, [["zone_paint", {"id": 1, "from": AT + Vector2i(1, 0), "to": AT + Vector2i(2, 4), "is_on": false}]], "a right drag rubs out")
+	var left := cells.filter(func(cell): return cell.x != AT.x + 1 and cell.x != AT.x + 2)
+	t.eq(tiles(1), left, "")
+	t.ok(land.state.kept_out.has(AT + Vector2i(1, 0)), "kept out")
+	arrive()
+	await laid_out(phone)
+	t.ok(ZonesSide.TILES % 8 in side.words_shown(), "%s" % [side.words_shown()])
+	t.eq(side.zone_id, 1, "still picked")
+	# With no zone picked, a right drag does nothing.
+	side.pick(0)
+	await laid_out(phone)
+	asked = []
+	drag(map, Vector2(AT) + Vector2(0.5, 0.5), Vector2(AT) + Vector2(3.5, 3.5), MOUSE_BUTTON_RIGHT)
+	click(map, Vector2(AT) + Vector2(0.5, 0.5), MOUSE_BUTTON_RIGHT)
+	t.eq(asked, [], "nothing to rub out of")
+	t.eq(side.zone_id, 0, "nor a zone picked")
+	phone.free()
+	leave_session()
+
+
+func test_a_click_paints_one_tile(t):
+	in_session()
+	zone(1, "Cafe", [AT])
+	zone(2, "Grill", [AT + Vector2i(4, 0)])
+	var phone: PhonePanel = await opened()
+	var map := phone.storage().map
+	var side: ZonesSide = await picked(phone, 1)
+	map.look_at(Vector2(AT) + Vector2(2.0, 1.0))
+	click(map, Vector2(AT) + Vector2(1.5, 0.5))
+	t.eq(asked, [["zone_paint", {"id": 1, "from": AT + Vector2i(1, 0), "to": AT + Vector2i(1, 0), "is_on": true}]], "a click paints its tile")
+	# A wobble too small to be a drag is still a click, on the tile it went down on.
+	var at := Vector2(AT) + Vector2(2.95, 0.5)
+	mouse(map, at, true)
+	move(map, at + Vector2(0.1, 0.0))
+	t.ok(not map.is_boxing(), "")
+	mouse(map, at + Vector2(0.1, 0.0), false)
+	t.eq(asked.back(), ["zone_paint", {"id": 1, "from": AT + Vector2i(2, 0), "to": AT + Vector2i(2, 0), "is_on": true}], "")
+	click(map, Vector2(AT) + Vector2(4.5, 0.5))
+	t.eq(asked.back(), ["zone_paint", {"id": 1, "from": AT + Vector2i(4, 0), "to": AT + Vector2i(4, 0), "is_on": true}], "a click on another zone paints it, not picks it")
+	t.eq(side.zone_id, 1, "")
+	t.eq(tiles(1), rectangle(AT, AT + Vector2i(2, 0)) + [AT + Vector2i(4, 0)], "")
+	t.eq(tiles(2), [], "taken from Grill")
+	click(map, Vector2(AT) + Vector2(0.5, 0.5), MOUSE_BUTTON_RIGHT)
+	t.eq(asked.back(), ["zone_paint", {"id": 1, "from": AT, "to": AT, "is_on": false}], "a right click rubs one out")
+	t.eq(tiles(1), [AT + Vector2i(1, 0), AT + Vector2i(2, 0), AT + Vector2i(4, 0)], "")
+	# Off the plot, on the road, there's nothing to paint.
+	map.look_at(Vector2(AT.x, -2.0))
+	var many := asked.size()
+	t.ok(on_map(map, Vector2(AT.x + 0.5, -3.5)), "")
+	click(map, Vector2(AT.x + 0.5, -3.5))
+	t.eq(asked.size(), many, "a click on the road sends nothing")
+	# Dragged from the road onto the plot, only the plot's part is sent.
+	drag(map, Vector2(AT.x + 0.5, -3.5), Vector2(AT.x + 1.5, 0.5))
+	t.eq(asked.back(), ["zone_paint", {"id": 1, "from": Vector2i(AT.x, 0), "to": Vector2i(AT.x + 1, 0), "is_on": true}], "")
+	phone.free()
+	leave_session()
+
+
+func test_painting_past_600_shows_the_refusal(t):
+	in_session()
+	zone(1, "Cafe", [AT])
+	var phone: PhonePanel = await opened()
+	var map := phone.storage().map
+	var side: ZonesSide = await picked(phone, 1)
+	map.zoom(-5)
+	map.look_at(Vector2(AT) + Vector2(15.0, 10.0))
+	var from := Vector2(AT) + Vector2(0.5, 0.5)
+	var to := Vector2(AT) + Vector2(29.5, 20.5)
+	t.ok(on_map(map, from) and on_map(map, to), "")
+	t.ok(not side.note_shows(), "")
+	drag(map, from, to)
+	t.eq(asked, [["zone_paint", {"id": 1, "from": AT, "to": AT + Vector2i(29, 20), "is_on": true}]], "630 tiles asked for")
+	t.eq(tiles(1), [AT], "and refused")
+	t.eq(side.note.text, "Cafe is full (600 tiles)", "")
+	t.ok(side.note_shows(), "the refusal shows")
+	await laid_out(phone)
+	var note := side.note.get_global_rect()
+	t.ok(side.get_global_rect().encloses(note) and Rect2(Vector2.ZERO, UiSize.LEAST_ROOM).encloses(note), "in the panel and window: %s" % note)
+	asked = []
+	drag(map, from, Vector2(AT) + Vector2(29.5, 19.5))
+	t.eq(asked.size(), 1, "")
+	t.eq(land.state.zones[1].cells.size(), 600, "600 fits")
+	phone.free()
+	leave_session()
+
+
+func test_zooming_or_panning_while_typing_keeps_the_name(t):
+	in_session()
+	zone(1, "Cafe", [AT])
+	var phone: PhonePanel = await opened()
+	var map := phone.storage().map
+	var side: ZonesSide = await picked(phone, 1)
+	var edit := side.name_edit
+	edit.grab_focus()
+	edit.text = "Caf"
+	click(map, Vector2(AT) + Vector2(3.5, 3.5), MOUSE_BUTTON_WHEEL_UP)
+	t.ok(edit.has_focus(), "the wheel leaves me typing")
+	mouse(map, Vector2(AT) + Vector2(3.5, 3.5), true, MOUSE_BUTTON_MIDDLE)
+	mouse(map, Vector2(AT) + Vector2(3.5, 3.5), false, MOUSE_BUTTON_MIDDLE)
+	t.ok(edit.has_focus(), "so does the middle button")
+	t.eq(asked, [], "and nothing half typed is sent")
+	click(map, Vector2(AT) + Vector2(3.5, 3.5), MOUSE_BUTTON_RIGHT)
+	t.ok(not edit.has_focus(), "a right click stops the typing")
+	t.eq(asked[0], ["zone", {"do": "rename", "id": 1, "name": "Caf"}], "and sends it")
+	phone.free()
+	leave_session()
+
+
+func test_a_rename_is_sent_once_while_it_is_on_its_way(t):
+	in_session()
+	zone(1, "Cafe", [AT])
+	var phone: PhonePanel = await opened()
+	var side: ZonesSide = await picked(phone, 1)
+	# The host hasn't heard yet.
+	side.ask = func(action: String, args: Dictionary) -> void: asked.append([action, args.duplicate(true)])
+	var edit := side.name_edit
+	edit.grab_focus()
+	edit.text = "Bakery"
+	edit.release_focus()
+	t.eq(asked, [["zone", {"do": "rename", "id": 1, "name": "Bakery"}]], "")
+	await laid_out(phone)
+	t.eq(edit.text, "Bakery", "the box keeps it while it's on its way")
+	edit.grab_focus()
+	edit.release_focus()
+	t.eq(asked.size(), 1, "clicking in and out again doesn't send it twice")
+	t.eq(land.request(SAM, "zone", {"do": "rename", "id": 1, "name": "Bakery"}), "", "it arrives")
+	arrive()
+	await laid_out(phone)
+	t.eq(edit.text, "Bakery", "")
+	edit.grab_focus()
+	edit.text = "Grill"
+	edit.release_focus()
+	t.eq(asked.back(), ["zone", {"do": "rename", "id": 1, "name": "Grill"}], "the next one's sent")
+	Session.answered.emit("zone", Zones.NAME_TAKEN)
+	await laid_out(phone)
+	t.eq(edit.text, "Bakery", "refused, the box goes back")
+	edit.grab_focus()
+	edit.release_focus()
+	t.eq(asked.size(), 2, "")
+	edit.grab_focus()
+	edit.text = "Pies"
+	edit.release_focus()
+	t.eq(asked.size(), 3, "")
+	edit.grab_focus()
+	Session.answered.emit("zone", Zones.NAME_TAKEN)
+	t.eq(edit.text, "Pies", "refused while I'm back in the box, it's left")
+	edit.release_focus()
+	t.eq(asked.size(), 4, "and leaving it tries again, rather than keep a name the zone hasn't got")
+	phone.free()
+	leave_session()
+
+
+func test_a_bell_on_a_counter_is_one_place_to_serve(t):
+	in_session()
+	zone(1, "Cafe", rectangle(AT, AT + Vector2i(8, 3)))
+	var counter := put("counter", AT + Vector2i(2, 1))
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": Tops.riding("bell", {"on": counter, "at": Vector2(AT) + Vector2(2.5, 1.5)}, 0).merged({"left": 0})})
+	put("bell", AT + Vector2i(6, 1))
+	t.eq(Zones.zone_of(land.state, id), 1, "")
+	var phone: PhonePanel = await opened()
+	var side: ZonesSide = await picked(phone, 1)
+	t.ok(ZonesSide.SERVING % 2 in side.words_shown(), "a counter with its bell, and a bell on its own: %s" % [side.words_shown()])
+	t.eq(ZonesSide.SERVING, "Counters and bells: %d", "")
+	phone.free()
+	leave_session()

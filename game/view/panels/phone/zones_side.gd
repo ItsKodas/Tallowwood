@@ -64,8 +64,10 @@ var _asking: Control = null
 var _hint: PixelLabel = null
 var _buttons_row: Control = null
 var _is_asking := false
-# What the name's box was last given, so leaving it untouched sends nothing, and the colour it's in.
+# What the name's box was last given, or last sent, so leaving it untouched sends nothing; the zone's name it last
+# caught up with, so a name on its way stays in the box until it arrives; and the colour it's in.
 var _given := ""
+var _called := ""
 var _ink := Color.TRANSPARENT
 
 
@@ -80,6 +82,7 @@ func _init(map: StorageMap) -> void:
 	new_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	super([scroll, _note_room, new_button], StorageApp.PAD, 8)
 	line = PhonePanel.EDGE
+	map.painted.connect(paint)
 	custom_minimum_size.x = StorageApp.WIDE
 	size_flags_vertical = Control.SIZE_FILL
 	_show()
@@ -190,6 +193,7 @@ func _show_zone() -> void:
 	name_edit.max_length = Zones.NAME_LETTERS
 	name_edit.text = called
 	_given = called
+	_called = called
 	_ink = Color.TRANSPARENT
 	name_edit.text_submitted.connect(func(_text): _submitted())
 	name_edit.focus_exited.connect(_leave_name.bind(name_edit, zone_id))
@@ -231,9 +235,10 @@ func _small(words: String, on_press: Callable) -> ChunkyButton:
 func _update() -> void:
 	var state := Session.state
 	var zone: Dictionary = state.zones[zone_id]
-	if not name_edit.has_focus() and zone.name != _given:
+	if not name_edit.has_focus() and zone.name != _called:
 		name_edit.text = zone.name
 		_given = zone.name
+		_called = zone.name
 	var ink := StorageMap.zone_color(state, zone_id).lightened(0.4)
 	if ink != _ink:
 		_ink = ink
@@ -253,8 +258,9 @@ func _update() -> void:
 		_question.text = asks
 
 
-# What's in a zone: its finished signs, counters and bells, and prep tables and storage. A fridge or prep table in a
-# zone with nowhere to serve from is the back store's, as Zones.kitchen_zone has it.
+# What's in a zone: its finished signs, places to serve from, and prep tables and storage. A bell on a counter is one
+# place to serve, with its counter. A fridge or prep table in a zone with nowhere to serve from is the back store's, as
+# Zones.kitchen_zone has it.
 static func counts(state: Dictionary, id: int) -> Dictionary:
 	var out := {"signs": 0, "serving": 0, "prep_tables": 0, "storage": 0, "has_shop": false}
 	var serves := Zones.serves(state, id)
@@ -266,7 +272,7 @@ static func counts(state: Dictionary, id: int) -> Dictionary:
 			continue
 		if build.what == "sign":
 			out.signs += 1
-		elif build.what == "counter" or build.what == "bell":
+		elif Dishes.is_serving_spot(state, build):
 			out.serving += 1
 		if Zones.is_shop(state, build):
 			out.has_shop = true
@@ -287,19 +293,29 @@ func _submitted() -> void:
 		_leave_name(name_edit, zone_id)
 
 
-# What's typed is sent as the zone's new name, if it's still there and the name's changed. Otherwise the box shows the
-# name again.
+# What's typed is sent as the zone's new name, if it's still there and the name's changed. Left untouched, it's left as it
+# is, and catches up with the zone's name when that changes. Otherwise the box shows the name again.
 func _leave_name(edit: LineEdit, id: int) -> void:
 	var zones: Dictionary = Session.state.get("zones", {}) if Session.is_in() else {}
-	if not zones.has(id):
+	if not zones.has(id) or edit.text == _given:
 		return
 	var called: String = zones[id].name
 	var typed := Looks.tidy(edit.text, Zones.NAME_LETTERS)
-	if edit.text != _given and typed != "" and typed != called:
+	if typed != "" and typed != called:
 		ask.call("zone", {"do": "rename", "id": id, "name": typed})
+		# Sent: clicking in and out again before it arrives doesn't send it twice, and the box keeps it till then.
+		_given = edit.text
 		return
 	edit.text = called
 	_given = called
+	_called = called
+
+
+# A rectangle dragged on the map, painted into the picked zone, or rubbed out of it. The host clips it to the plot, and
+# refuses one that would take the zone past 600 tiles.
+func paint(from: Vector2i, to: Vector2i, is_on: bool) -> void:
+	if zone_id != 0 and Session.is_in() and Session.state.get("zones", {}).has(zone_id):
+		ask.call("zone_paint", {"id": zone_id, "from": from, "to": to, "is_on": is_on})
 
 
 func _delete() -> void:
@@ -328,10 +344,13 @@ func _hear_answer(action: String, why: String) -> void:
 		return
 	if action == "zone":
 		_before = null
-		# A name that was refused: the box shows the zone's own again.
-		if name_edit != null and not name_edit.has_focus() and Session.is_in() and Session.state.get("zones", {}).has(zone_id):
-			name_edit.text = Session.state.zones[zone_id].name
-			_given = name_edit.text
+		# A name that was refused: the box shows the zone's own again. If I'm back in the box, what's in it is left, and
+		# counts as typed, so leaving it never keeps a name the zone hasn't got.
+		if name_edit != null and Session.is_in() and Session.state.get("zones", {}).has(zone_id):
+			_given = Session.state.zones[zone_id].name
+			_called = _given
+			if not name_edit.has_focus():
+				name_edit.text = _given
 	note.text = why
 	note.self_modulate.a = 1.0
 	_note_left = NOTE_SECONDS

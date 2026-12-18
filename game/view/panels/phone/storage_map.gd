@@ -3,11 +3,13 @@ extends MapView
 
 # The land from above on the sideways phone, drawn the way the M map draws it, for picking storage. A click picks one, a
 # box picks all in it, and Shift-click adds or takes one away. Each storage shows how full it is, a mark if it holds
-# something it doesn't take, and everyone about is a dot. On the Zones tab a click picks a zone instead. It sends
-# nothing: the app does.
+# something it doesn't take, and everyone about is a dot. On the Zones tab a click picks a zone instead, and with a zone
+# picked, a drag paints a rectangle into it and a right drag rubs one out. It sends nothing: the app does.
 
 signal picked(ids: Array)
 signal zone_picked(id: int)
+# The corners of a rectangle of tiles on the plot, to paint into the picked zone, or rub out of it.
+signal painted(from: Vector2i, to: Vector2i, is_on: bool)
 
 # What it's for, as the app's tabs.
 const STORAGE := "storage"
@@ -53,9 +55,10 @@ var has_keys := false
 var _step := TILES.find(LEAST_TILE)
 # Where the pointer is, in window pixels, or INF when it's off the map.
 var _pointer := Vector2.INF
-# Where a left click went down on the ground, until it's let go.
+# Where a left click went down on the ground, until it's let go. On the Zones tab a right click too, rubbing out.
 var _box_from := Vector2.INF
 var _adds := false
+var _rubs := false
 var _is_fitted := false
 # What the last drawing showed: dots on the ground, and storage marked as holding what it doesn't take.
 var _dots := []
@@ -67,6 +70,8 @@ var shows_kept_out := false
 var _names := {}
 var _tinted := 0
 var _kept_drawn := 0
+# The tiles a drag would paint and the colour they were drawn in, or nothing.
+var _paint_drawn := []
 # Each zone's tiles, edges, name spot and width, worked out again only when Zones.lookup is.
 var _zones_of: Variant = null
 var _zone_shapes := {}
@@ -228,6 +233,20 @@ func is_boxing() -> bool:
 	return _box_from.is_finite() and _pointer.is_finite() and to_window(_box_from).distance_to(_pointer) >= BOX_FROM * _scale
 
 
+# The tiles on the plot a drag on the Zones tab would paint or rub out if it were let go now: the box's, or the tile it
+# went down on if it's only a click. Empty when there's nothing to paint.
+func painting() -> Rect2i:
+	if mode != ZONES or zone_id == 0 or not _box_from.is_finite():
+		return Rect2i()
+	var from := Vector2i(_box_from.floor())
+	var to := Vector2i(to_ground(_pointer).floor()) if is_boxing() else from
+	return Rect2i(from.min(to), (to - from).abs() + Vector2i.ONE).intersection(Rect2i(Vector2i.ZERO, Plot.SIZE))
+
+
+func paint_drawn() -> Array:
+	return _paint_drawn.duplicate()
+
+
 func dots() -> Array:
 	return _dots.duplicate()
 
@@ -258,17 +277,22 @@ func _gui_input(event: InputEvent) -> void:
 		queue_redraw()
 	elif event is InputEventMouseButton:
 		_pointer = event.position * _scale
-		# A click on the map stops any typing, so the keys are the map's again.
-		if event.pressed and is_inside_tree():
+		var picks: bool = event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT and mode == ZONES and zone_id != 0
+		# A click that picks or paints stops any typing, so the keys are the map's again. Looking round doesn't: the
+		# wheel and the middle button leave a name half typed.
+		if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] and is_inside_tree():
 			get_viewport().gui_release_focus()
 		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1, _pointer)
 		elif event.button_index == MOUSE_BUTTON_MIDDLE:
 			_is_dragging = event.pressed
-		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			_box_from = to_ground(_pointer)
-			_adds = event.shift_pressed
-		elif event.button_index == MOUSE_BUTTON_LEFT and _box_from.is_finite():
+		elif picks and event.pressed:
+			# One drag at a time: the other button's ignored until it's let go.
+			if not _box_from.is_finite():
+				_box_from = to_ground(_pointer)
+				_adds = event.shift_pressed
+				_rubs = event.button_index == MOUSE_BUTTON_RIGHT
+		elif not event.pressed and _box_from.is_finite() and event.button_index == (MOUSE_BUTTON_RIGHT if _rubs else MOUSE_BUTTON_LEFT):
 			_let_go()
 			# Let go off the map, it isn't pointing at anything here any more.
 			if not Rect2(Vector2.ZERO, size).has_point(event.position):
@@ -278,15 +302,20 @@ func _gui_input(event: InputEvent) -> void:
 
 
 # A box picks what's in it, and with Shift adds it to what's picked. A click picks what's under it, or nothing, and with
-# Shift adds or takes that one away. On the Zones tab, with no zone picked, a click picks the zone under it.
+# Shift adds or takes that one away. On the Zones tab, with no zone picked, a click picks the zone under it, and with one
+# picked, the box or the click's tile is painted, or rubbed out with the right button, once it's let go.
 func _let_go() -> void:
 	var was_box := is_boxing()
+	var cells := painting()
 	var from := _box_from
 	_box_from = Vector2.INF
 	var state := Session.state
 	if mode == ZONES:
 		var zone := Zones.zone_at(state, Vector2i(from.floor()))
-		if not was_box and zone_id == 0 and zone != 0:
+		if zone_id != 0:
+			if cells.has_area():
+				painted.emit(cells.position, cells.end - Vector2i.ONE, not _rubs)
+		elif not was_box and not _rubs and zone != 0:
 			zone_picked.emit(zone)
 		return
 	if was_box:
@@ -333,6 +362,7 @@ func _draw() -> void:
 	_draw_marks(state)
 	_draw_dots()
 	_draw_box()
+	_draw_paint(state)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -488,6 +518,19 @@ func _draw_box() -> void:
 	var box := Rect2(to_window(_box_from).round(), Vector2.ZERO).expand(_pointer.round())
 	draw_rect(box, Color(GHOST, 0.15))
 	draw_rect(box, GHOST, false, 1.0)
+
+
+# The tiles a drag on the Zones tab would paint, in the zone's colour, or rub out, in STRAY.
+func _draw_paint(state: Dictionary) -> void:
+	_paint_drawn = []
+	var cells := painting()
+	if not cells.has_area():
+		return
+	var color := STRAY if _rubs else zone_color(state, zone_id)
+	var box := Rect2(to_window(Vector2(cells.position)).round(), Vector2.ZERO).expand(to_window(Vector2(cells.end)).round())
+	draw_rect(box, Color(color, 0.2))
+	draw_rect(box, color, false, maxf(floorf(tile / 12.0), 1.0) * 2.0)
+	_paint_drawn = [cells, color]
 
 
 func _outline(build: Dictionary, color: Color, width: float) -> void:
