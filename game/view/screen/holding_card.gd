@@ -11,11 +11,14 @@ const CHIP_GAP := 3.0
 const TAKE_DOWN := "Take down"
 const BIN := "bin"
 
+# How many times it has been made again, for tests.
+var refreshes := 0
 var _what := ""
 var _name := ""
 var _make := ""
 var _is_short := false
 var _kinds: Array = []
+var _cost := {}
 var _shot: Texture2D
 var _keys := ChunkyButton.new([])
 
@@ -35,6 +38,7 @@ func _ready() -> void:
 
 # what is a piece, a build, BuildMode.TAKE_DOWN, or "" to hide the card. has says how many of something I have.
 func show_holding(what: String, keys: Array, has: Callable) -> void:
+	refreshes += 1
 	_what = what
 	visible = what != ""
 	_keys.parts = keys
@@ -42,13 +46,15 @@ func show_holding(what: String, keys: Array, has: Callable) -> void:
 	_make = ""
 	_is_short = false
 	_kinds = []
+	_cost = {}
 	_shot = null
 	if what == BuildMode.TAKE_DOWN:
 		_name = TAKE_DOWN
 	elif what != "":
 		var kind: Dictionary = Things.PIECES[what] if Things.PIECES.has(what) else Things.BUILDS[what]
 		_name = kind.name
-		var most := BuildTray.Tile.can_make(kind.get("cost", {}), has)
+		_cost = kind.get("cost", {})
+		var most := BuildTray.Tile.can_make(_cost, has)
 		if most >= 0:
 			_make = BuildTray.Tile.CAN_MAKE % most
 			_is_short = most == 0
@@ -58,6 +64,16 @@ func show_holding(what: String, keys: Array, has: Callable) -> void:
 		# Made once and kept, and the tray has asked for it already, so this is usually only looking it up.
 		_shot = BuildShot.of(what, self)
 	_fit()
+
+
+# Which chip is lit, or -1 with none showing.
+func lit_chip() -> int:
+	return _kinds.find(_what)
+
+
+# What one takes, for tests.
+func cost_items() -> Array:
+	return _cost.keys()
 
 
 func name_text() -> String:

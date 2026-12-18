@@ -51,17 +51,20 @@ var _tiles := Chunky.row([], GAP)
 var _scroll := ScrollContainer.new()
 # The holding card, just above the tray, says what I've picked and how many I can build.
 var _card := HoldingCard.new()
+# Set when what's held or the keys changed, so the card is made again once in _process, not on every assignment.
+var _card_is_old := false
 # Keys for what I'm placing, shown on the card: [] for none.
 var hint := []:
 	set(value):
 		if hint != value:
 			hint = value
-			_card.show_holding(holding, hint, _has)
+			_card_is_old = true
 # What I'm holding: a piece or build id, BuildMode.TAKE_DOWN, or "" for nothing.
 var holding := "":
 	set(value):
-		holding = value
-		_card.show_holding(holding, hint, _has)
+		if holding != value:
+			holding = value
+			_card_is_old = true
 
 
 # has says how many of something I have to build with.
@@ -136,6 +139,9 @@ func _init(shots: Node, has: Callable) -> void:
 
 
 func _process(_delta: float) -> void:
+	if _card_is_old:
+		_card_is_old = false
+		_card.show_holding(holding, hint, _has)
 	if _card.visible:
 		_card.size = _card.get_combined_minimum_size()
 		_card.position = Vector2(_box.position.x, _box.position.y - _card.size.y - GAP).round()
@@ -266,6 +272,7 @@ func show_counts(has: Callable) -> void:
 	_has = has
 	for tile in tiles():
 		tile.refresh(_has, _is_build)
+	_card_is_old = false
 	_card.show_holding(holding, hint, _has)
 
 

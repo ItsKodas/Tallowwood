@@ -36,12 +36,13 @@ func test_tray_fits_at_every_ui_size(t):
 				t.ok(tile.words_fit(), "%s fits its picture at %s" % [tile.what, scale])
 		# The holding card, with a window's chips and its key, stays inside the window and above the box.
 		tray.holding = "stone_glass_window"
-		tray.hint = [{"key": "C"}, {"words": "Kind"}]
-		await tree.process_frame
-		await tree.process_frame
-		var card := tray.card().get_global_rect()
-		t.ok(card.position.x >= 0.0 and card.end.x <= room.x and card.position.y >= 0.0, "the holding card is inside the window at %s: %s of %s" % [scale, card, room])
-		t.ok(card.end.y <= tray.get_viewport_rect().size.y - tray.height(), "and above the box at %s" % scale)
+		for keys in [[{"key": "C"}, {"words": "Kind"}], [{"key": "R"}, {"words": "Turn"}, {"words": "or hold it to spin"}, {"key": "Shift"}, {"words": "Place freely"}]]:
+			tray.hint = keys
+			await tree.process_frame
+			await tree.process_frame
+			var card := tray.card().get_global_rect()
+			t.ok(card.position.x >= 0.0 and card.end.x <= room.x and card.position.y >= 0.0, "the holding card is inside the window at %s: %s of %s" % [scale, card, room])
+			t.ok(card.end.y <= tray.get_viewport_rect().size.y / scale - tray.height(), "and above the box at %s" % scale)
 		tray.free()
 	for name: String in BuildTray.names():
 		t.ok(IconPictures.PICTURES.has(BuildTray.TAB_ICONS[name]), "%s has a picture" % name)
@@ -268,4 +269,26 @@ func test_holding_card(t):
 	t.ok(not card.visible, "nothing held hides it again")
 	t.eq(BuildTray.Tile.can_make({"wood": 3, "bricks": 2}, func(item: String) -> int: return 7 if item == "wood" else 3), 1, "the scarcest part sets how many")
 	t.eq(BuildTray.Tile.can_make({}, func(_item: String) -> int: return 9), -1, "nothing to make from")
+	tray.free()
+
+
+# Holding the same thing again doesn't make the card again.
+func test_holding_card_isnt_remade_for_nothing(t):
+	var tray := make_tray(func(_item: String) -> int: return 9)
+	await frames()
+	var card := tray.card()
+	tray.holding = "stone_wall"
+	tray.hint = [{"key": "C"}, {"words": "Kind"}]
+	await frames(2)
+	var made := card.refreshes
+	t.ok(made > 0, "it was made")
+	for i in 5:
+		tray.holding = "stone_wall"
+		tray.hint = [{"key": "C"}, {"words": "Kind"}]
+		await frames()
+	t.eq(card.refreshes, made, "the same again, and it's left alone")
+	tray.holding = "crate"
+	tray.hint = []
+	await frames(2)
+	t.eq(card.refreshes, made + 1, "a change to both makes it once")
 	tray.free()
