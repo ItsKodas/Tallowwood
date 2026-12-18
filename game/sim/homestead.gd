@@ -2075,28 +2075,36 @@ func set_build(id: int, fields: Dictionary) -> void:
 	change({"do": "build", "id": id, "build": null if is_gone else build})
 
 
-# Storage near this sign that drivers can buy from, nearest first, or only the private ones.
-static func shelves_near(in_state: Dictionary, sign: Dictionary, private := false) -> Array:
-	return storage_near(in_state, Plot.middle_of(sign), SELLS_WITHIN).filter(
-		func(id): return in_state.builds[id].get("is_private", false) == private and not Things.is_loose(in_state.builds[id].what))
+# The storage in this sign's zone, which drivers can buy from, nearest the sign first. None for a sign in no zone.
+static func shelves_near(in_state: Dictionary, sign: Dictionary) -> Array:
+	var zone := Zones.zone_at(in_state, Zones.cell_of(in_state, sign))
+	if zone == 0:
+		return []
+	var middle := Plot.middle_of(sign)
+	var far := {}
+	for id in Zones.storage_in(in_state, zone):
+		far[id] = Plot.far_from(middle, Plot.area(in_state.builds[id]))
+	var out := far.keys()
+	out.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)
+	return out
 
 
 # How many there are in it.
-static func stock_near(in_state: Dictionary, sign: Dictionary, item: String, private := false) -> int:
-	return shelves_near(in_state, sign, private).reduce(func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), 0)
+static func stock_near(in_state: Dictionary, sign: Dictionary, item: String) -> int:
+	return shelves_near(in_state, sign).reduce(func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), 0)
 
 
-# Whether drivers can't get this here, because there's none near the sign or the rest is being kept.
+# Whether drivers can't get this here, because there's none in the sign's zone or the rest is being kept.
 static func is_sold_out(in_state: Dictionary, sign: Dictionary, item: String) -> bool:
 	return stock_near(in_state, sign, item) <= in_state.keeps.get(item, 0)
 
 
-# What's really for sale from here: {item: [storage, nearest a sign first]}. Goods that are on a sign but nowhere near it
+# What's really for sale from here: {item: [storage, nearest a sign first]}. Goods that are on a sign but not in its zone
 # don't count, and neither do the ones being kept. There's nothing while the store's closed.
 static func on_offer(in_state: Dictionary) -> Dictionary:
 	if in_state.get("is_closed", false):
 		return {}
-	# {item: {storage: how many the strictest sign near it can spare}}. Counted once for each sign, because it's asked often.
+	# {item: {storage: how many the strictest sign in its zone can spare}}. Counted once for each sign, because it's asked often.
 	var spare := {}
 	for build in in_state.builds.values():
 		if not build.has("sells") or build.left > 0 or build.sells.is_empty():
@@ -2119,23 +2127,26 @@ static func on_offer(in_state: Dictionary) -> Dictionary:
 	return out
 
 
-# How many of this can go out of this storage and still leave enough near every sign that sells it. Nothing kept means all
-# of it, even if the sign changed while they were walking over.
+# How many of this can go out of this storage and still leave enough in its zone for every sign there that sells it.
+# Nothing kept means all of it.
 static func can_spare(in_state: Dictionary, item: String, id: int) -> int:
 	var here := Bag.count(in_state.builds[id].slots, item)
 	var kept: int = in_state.keeps.get(item, 0)
 	if kept == 0 or here == 0:
 		return here
+	var zone := Zones.zone_of(in_state, id)
 	var spare := []
-	for build in in_state.builds.values():
-		if item in build.get("sells", []) and build.left <= 0 and Plot.far_from(Plot.middle_of(build), Plot.area(in_state.builds[id])) <= SELLS_WITHIN:
+	for shop in Zones.shops_in(in_state, zone) if zone != 0 else []:
+		var build: Dictionary = in_state.builds[shop]
+		if item in build.get("sells", []):
 			spare.append(stock_near(in_state, build, item) - kept)
 	return clampi(here - kept if spare.is_empty() else spare.min(), 0, here)
 
 
-# Someone off the road takes up to this many and pays. Gives how many they got.
+# Someone off the road takes up to this many and pays. Gives how many they got. Only from storage in a zone with a sign
+# selling it, which may have changed while they walked over: the back store never sells.
 func sell(item: String, many: int, id: int, at: Vector2) -> int:
-	if not state.builds.has(id) or not state.builds[id].has("slots") or state.builds[id].get("is_private", false) or Things.is_loose(state.builds[id].what):
+	if not state.builds.has(id) or not state.builds[id].has("slots") or Things.is_loose(state.builds[id].what) or not Zones.sells(state, Zones.zone_of(state, id), item):
 		return 0
 	var slots: Array = state.builds[id].slots.duplicate(true)
 	var got := Bag.take(slots, item, mini(many, can_spare(state, item, id)))

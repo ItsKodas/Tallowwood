@@ -2,12 +2,16 @@ class_name SignPanel
 extends ChunkyPanel
 
 # Choosing what the road sign says, and how many of each thing drivers have to leave for us. Each shows its price and how
-# many are in storage near enough to sell.
+# many are in storage in the sign's shop, its zone.
 
 signal closed
 
 const WIDTH := 540.0
-const ABOUT := "Pick up to three. Drivers only stop for what's on the sign and in storage near it. Drivers never take what you keep, which is the same at every sign."
+const ABOUT := "Pick up to three. Drivers stop for what's on the sign and in storage in its shop. Drivers never take what you keep."
+# For a sign in no zone, which sells nothing. With eight zones already, it can only have one once there's room. One
+# that's been rubbed out of its zone stays out, so making room wouldn't help.
+const NOT_IN_A_SHOP := "Not in a shop"
+const MAKE_ROOM := "Not in a shop. Make room in Storage."
 
 var id: int
 var _rows := {}
@@ -18,6 +22,7 @@ var _open := Chunky.label("")
 var _switch := ChunkyButton.new([])
 var _rest := ChunkyButton.new([])
 var _rest_words := Chunky.label("")
+var _where := Chunky.label("", Brush.WORDS - 1, News.COLORS[News.WARNING])
 
 
 func _init(build_id: int) -> void:
@@ -40,7 +45,7 @@ func _init(build_id: int) -> void:
 	var title := Chunky.label("What are we selling?", Chunky.TITLE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_open.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	super([Chunky.row([title, _open, _switch], 10), Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), _list, Chunky.row([_rest_words, _rest], 10), close])
+	super([Chunky.row([title, _open, _switch], 10), Chunky.paragraph(ABOUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT), _where, _list, Chunky.row([_rest_words, _rest], 10), close])
 	refresh()
 
 
@@ -65,9 +70,15 @@ func refresh() -> void:
 	_rest.parts = [{"words": "Take it down" if rests else "Hang it up"}]
 	_switch.parts = [{"words": "Open up" if state.is_closed else "Close up"}]
 	_switch.is_main = state.is_closed
+	var own := Zones.cell_of(state, state.builds[id])
+	var was := _where.visible
+	_where.visible = Zones.zone_at(state, own) == 0
+	_where.text = MAKE_ROOM if state.get("zones", {}).size() >= Zones.MOST and not state.get("kept_out", {}).has(own) else NOT_IN_A_SHOP
+	# The list makes room for it.
+	if _where.visible != was and is_inside_tree():
+		_fit.call_deferred()
 	for item in _rows:
 		_rows[item].stock = Homestead.stock_near(state, state.builds[id], item)
-		_rows[item].is_private = Homestead.stock_near(state, state.builds[id], item, true) > 0
 		_rows[item].kept = state.keeps.get(item, 0)
 		_keeps[item].show_many(_rows[item].kept)
 		_rows[item].is_on = item in state.builds[id].sells
