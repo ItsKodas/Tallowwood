@@ -79,7 +79,6 @@ var shown_roll := 0.0
 # For the cook trial's knife: each food's left edge and how wide its columns are, in board spots, as last measured.
 var _lefts: Array = []
 var _column := 0.0
-var _hid_pointer := false
 
 
 func _init() -> void:
@@ -105,6 +104,9 @@ func pile_point(k: int) -> Vector2:
 func feed_press(at: Vector2) -> void:
 	if steps == null:
 		return
+	# What's still going into the bowl is in before the bowl can be picked up.
+	if steps.is_on_bowl(at) and steps.step == PrepSteps.STACK:
+		_land("bowl")
 	_is_held = true
 	_mouse = at
 	if size.x > 0.0:
@@ -259,14 +261,9 @@ func hides_pointer() -> bool:
 	return knife_edge() != INF
 
 
-func _hide_pointer(hide: bool) -> void:
-	if hide == _hid_pointer:
-		return
-	_hid_pointer = hide
-	if hide:
-		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	elif Input.mouse_mode == Input.MOUSE_MODE_HIDDEN:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+# Where what's carried is drawn: with the mouse, but never off the board.
+func held_at() -> Vector2:
+	return steps.hand.clamp(Vector2.ZERO, Vector2.ONE) if steps != null else Vector2.ZERO
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -287,13 +284,10 @@ func _notification(what: int) -> void:
 	# Whatever's held goes back when the window loses the mouse, so nothing's left stuck to it.
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and steps != null:
 		_is_held = false
+		_mouse = Vector2(-1.0, -1.0)
 		_tell(steps.let_go())
-		_hide_pointer(false)
 	elif what == NOTIFICATION_MOUSE_EXIT:
 		_mouse = Vector2(-1.0, -1.0)
-		_hide_pointer(false)
-	elif what == NOTIFICATION_EXIT_TREE:
-		_hide_pointer(false)
 
 
 func _process(delta: float) -> void:
@@ -312,8 +306,9 @@ func _process(delta: float) -> void:
 			shown_roll = steps.rolled
 		else:
 			shown_roll = move_toward(shown_roll, steps.rolled, delta / ROLL_TIME)
-	if is_inside_tree():
-		_hide_pointer(is_visible_in_tree() and hides_pointer())
+	var shape := Cursors.NONE if hides_pointer() else Control.CURSOR_POINTING_HAND
+	if mouse_default_cursor_shape != shape:
+		mouse_default_cursor_shape = shape
 	if is_visible_in_tree():
 		queue_redraw()
 
@@ -367,6 +362,8 @@ func _draw() -> void:
 		return
 	if steps.is_done():
 		_draw_pile(steps, 0.0, 1.0)
+		# The last serving, still hopping on.
+		_draw_glides()
 		return
 	_draw_food()
 	if steps.held != "bowl":
@@ -645,9 +642,9 @@ func _draw_held() -> void:
 		"", "roll":
 			pass
 		"bowl":
-			_draw_bowl(steps.hand)
+			_draw_bowl(held_at())
 		_:
-			_picture(PrepPictures.piece_of(steps.held), steps.hand)
+			_picture(PrepPictures.piece_of(steps.held), held_at())
 
 
 # Where a serving on the pile goes: two side by side, then up.

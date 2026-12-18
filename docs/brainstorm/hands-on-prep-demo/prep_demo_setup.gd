@@ -159,9 +159,9 @@ func run(on: SceneTree, watches: bool) -> void:
 					await _shot("%s-3-stack" % dish)
 				board.feed_press(PrepSteps.BOWL)
 				board.feed_release(PrepSteps.BOWL)
-				if k == 0:
+				if k == 0 or k == steps.plates - 1:
 					await _wait(PrepBoard.GLIDE * 0.5)
-					await _shot("%s-3-hop" % dish)
+					await _shot("%s-3-hop%s" % [dish, "-last" if k > 0 else ""])
 				await _wait(PrepBoard.GLIDE + PrepBoard.LAND + 0.05)
 				continue
 			board.feed_press(PrepSteps.BOWL)

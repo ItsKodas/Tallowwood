@@ -195,6 +195,43 @@ func test_a_wrap_rolled_by_clicks_is_bagged_once_it_is_rolled(t):
 	board.free()
 
 
+func test_hops_land_in_the_order_they_went(t):
+	var board := _board("garden_salad")
+	_chop_all(board)
+	_click(board, _food(board, "radishes"))
+	_wait(board, 0.1)
+	_click(board, _food(board, "lettuces"))
+	_wait(board, PrepBoard.GLIDE + PrepBoard.LAND - 0.1 + 0.001)
+	t.eq(board.shown_in_bowl(), 1, "the first's in")
+	t.eq(board.glides.size(), 1, "the second's still on its way")
+	_click(board, _food(board, "tomatoes"))
+	_wait(board, PrepBoard.GLIDE + PrepBoard.LAND)
+	t.eq(board.shown_in_bowl(), 3, "")
+	t.ok(board.is_packed_shown(), "")
+	board.free()
+
+
+func test_picking_up_the_bowl_lands_what_is_going_into_it(t):
+	var board := _board("fruit_cup")
+	_chop_all(board)
+	_click(board, _food(board, "strawberries"))
+	_click(board, _food(board, "pineapples"))
+	board.feed_press(PrepSteps.BOWL)
+	t.eq(board.glides.size(), 0, "in before it's carried off")
+	t.ok(board.is_packed_shown(), "")
+	board.free()
+
+
+func test_what_is_carried_stays_on_the_board(t):
+	var board := _board("garden_salad")
+	_chop_all(board)
+	board.feed_press(_food(board, "radishes"))
+	board.feed_drag(Vector2(1.4, -0.3))
+	var at := board.held_at()
+	t.ok(at.x <= 1.0 and at.y >= 0.0, "drawn at the board's edge, not over the panel: %s" % at)
+	board.free()
+
+
 # ---- The knife, in the cook trial
 
 func _trial(dish: String) -> PrepBoard:
@@ -265,6 +302,27 @@ func test_the_pointer_hides_only_over_a_food_to_chop_in_the_trial(t):
 	_chop_all(board)
 	board.feed_drag(_food(board, "lettuces"))
 	t.ok(not board.hides_pointer(), "not once it's chopped")
+	CookTrial.forced = -1
+	board.free()
+
+
+func test_the_arrow_hides_over_a_food_and_comes_back(t):
+	var board := _trial("garden_salad")
+	board.feed_drag(_food(board, "lettuces"))
+	board._process(0.01)
+	t.eq(board.mouse_default_cursor_shape, Cursors.NONE, "the knife is the pointer")
+	board.feed_drag(Vector2(0.65, 0.6))
+	board._process(0.01)
+	t.eq(board.mouse_default_cursor_shape, Control.CURSOR_POINTING_HAND, "over the bowl")
+	board.feed_drag(_food(board, "lettuces"))
+	board._process(0.01)
+	board.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	board._process(0.01)
+	t.eq(board.mouse_default_cursor_shape, Control.CURSOR_POINTING_HAND, "back when the window loses the mouse")
+	board.feed_drag(_food(board, "lettuces"))
+	board.notification(Control.NOTIFICATION_MOUSE_EXIT)
+	board._process(0.01)
+	t.eq(board.mouse_default_cursor_shape, Control.CURSOR_POINTING_HAND, "and when the mouse leaves the board")
 	CookTrial.forced = -1
 	board.free()
 

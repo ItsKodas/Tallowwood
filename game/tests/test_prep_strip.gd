@@ -356,6 +356,8 @@ func test_a_clicked_lot_goes_off_once_its_last_serving_lands(t):
 	_click_a_salad(strip.board)
 	t.ok(strip.steps.is_done(), "")
 	t.ok(not strip._sent_done, "the host isn't told while it's in the air")
+	strip.refresh()
+	t.ok(not strip._sent_done, "not even when something else changes meanwhile (Main refreshes on every change)")
 	strip.board.land_now()
 	t.ok(strip._sent_done, "told once it lands")
 	await _pass(Dishes.HAND_SECONDS + 0.5)
