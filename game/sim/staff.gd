@@ -4,16 +4,17 @@ extends RefCounted
 # The people we've hired, on the host. Staff repeat and players respond: they take orders at a counter or make what's on the
 # menu at a prep table, and step aside when one of us comes over.
 #
-# state.staff is {name: {look, job, post, start, end, worked}}. look is the id their face comes from, job is "counter" or
-# "prep", post the build they work at (0 for nowhere yet), start and end whole hours, and worked the hours since they were last
+# state.staff is {name: {look, job, post, start, end, worked}}. look is the id their face comes from, job is "counter",
+# "prep" or "stocker", post the build they work at (0 for nowhere yet), start and end whole hours, and worked the hours since they were last
 # paid. state.applicant is whoever's waiting by the Help Wanted sign: {id, name, sign}, or nothing.
 
 const MOST := 2
 const WAGE := 6
 const LONGEST := 8
-const JOBS := ["counter", "prep"]
-# What each job is done at. A counter job's post is any serving spot (Dishes.is_serving_spot).
-const POSTS := {"counter": ["counter", "bell"], "prep": ["prep_table"]}
+const JOBS := ["counter", "prep", "stocker"]
+# What each job is done at. A counter job's post is any serving spot (Dishes.is_serving_spot). A Stocker has no post: they go
+# where the stock is.
+const POSTS := {"counter": ["counter", "bell"], "prep": ["prep_table"], "stocker": []}
 const ASKS := "Any work going?"
 const ASKS_EVERY := 25.0
 # Two game hours, then they try somewhere else.
@@ -28,6 +29,9 @@ const LOW := 1.0
 const MAKES_UNTIL := 19.0
 const LOOKS_WITHIN := 14.0
 const WALK := 2.1
+# How often a walker looks for something to carry, and how long with nothing to do before a Stocker steps over to the sign.
+const PLANS_EVERY := 2.0
+const IDLE_SECONDS := 10.0
 
 const FULL := "There's two working here already."
 const NOBODY := "Nobody's there now."
@@ -35,8 +39,8 @@ const TOO_LONG := "Eight hours a day at most."
 const WRONG_POST := "That's not somewhere for that job."
 const LEFT_UNPAID := "%s left this morning. Wages came to $%d and there wasn't enough."
 
-# {name, id, at, facing, way, doing, carries, wait, seen}: the staff who are here now. A plate they carry is_old when
-# it was made yesterday.
+# {name, id, at, facing, way, doing, carries, wait, seen, loads, plan_in}: the staff who are here now. A plate they carry is_old
+# when it was made yesterday. loads is the goods in their arms, and plan_in the seconds until they next look for work to do.
 var walkers: Array[Dictionary] = []
 var _until_applicant := 40.0
 var _until_ask := 0.0
@@ -53,6 +57,7 @@ func _home() -> Homestead:
 	return _land.get_ref()
 
 
+# Walkers dropped here outside end_day (tests, the trailer tool) lose whatever they carry. end_day puts it away first.
 func clear() -> void:
 	walkers.clear()
 
@@ -129,7 +134,12 @@ func parks_by(vehicle: Dictionary) -> Variant:
 
 # Out of the car and off to work.
 func arrived(vehicle: Dictionary) -> void:
-	walkers.append({"name": vehicle.staff, "id": vehicle.id, "at": Traffic._door_of(vehicle), "facing": PI / 2.0, "way": [], "doing": "to_post", "carries": "", "wait": 0.6, "seen": 0})
+	walkers.append(_new_walker(vehicle.staff, vehicle.id, Traffic._door_of(vehicle), PI / 2.0, 0.6))
+
+
+func _new_walker(name: String, id: int, at: Vector2, facing: float, wait: float) -> Dictionary:
+	return {"name": name, "id": id, "at": at, "facing": facing, "way": [], "doing": "to_post", "carries": "", "wait": wait, "seen": 0,
+		"loads": [], "plan_in": _luck.randf() * PLANS_EVERY}
 
 
 func _go_home(walker: Dictionary) -> void:
@@ -148,6 +158,8 @@ func _go_home(walker: Dictionary) -> void:
 
 
 func _work(walker: Dictionary, seconds: float) -> void:
+	walker.plan_in = walker.get("plan_in", 0.0) - seconds
+	walker.idle = walker.get("idle", 0.0) + seconds if walker.doing == "idle" else 0.0
 	if walker.wait > 0.0:
 		walker.wait -= seconds
 		return
@@ -165,6 +177,9 @@ func _work(walker: Dictionary, seconds: float) -> void:
 	var one: Dictionary = state.get("staff", {}).get(walker.name, {})
 	if one.is_empty():
 		_go_home(walker)
+		return
+	if one.job == "stocker":
+		_stock(walker)
 		return
 	if walker.doing == "fetching":
 		_take_plate(walker)
@@ -195,6 +210,22 @@ func _work(walker: Dictionary, seconds: float) -> void:
 		_counter(walker, post_id, post)
 	else:
 		_prep(walker, one.post, post)
+
+
+# A Stocker has no post. With nothing to carry they wait, and after a while step over by the Help Wanted sign, out of the way.
+func _stock(walker: Dictionary) -> void:
+	walker.doing = "idle"
+	if walker.idle < IDLE_SECONDS or _sign() == 0:
+		return
+	var home := _home()
+	var cells := round_about(home.state.builds[_sign()], home.in_the_way()).keys()
+	if cells.is_empty():
+		return
+	cells.sort_custom(func(a, b): return walker.at.distance_to(Vector2(a)) < walker.at.distance_to(Vector2(b)))
+	var spot := Vector2(cells[0]) + Vector2.ONE * 0.5
+	if walker.at.distance_to(spot) > 0.3:
+		_go_to(walker, spot)
+		walker.wait = 0.2
 
 
 # Players come first.
@@ -435,7 +466,7 @@ func waiting(shopper: Dictionary, sign: int) -> void:
 func interview(id: int) -> Array:
 	return [
 		{"who": "them", "mood": "happy", "says": "G'day. Saw your sign. I'm {name}."},
-		{"who": "them", "mood": "plain", "says": "I can take orders at a counter or make food at a prep table. It'd be $%d an hour, paid at the end of the day." % WAGE},
+		{"who": "them", "mood": "plain", "says": "I can take orders at a counter, make food at a prep table or keep the shops stocked. It'd be $%d an hour, paid at the end of the day." % WAGE},
 		{"who": "me", "choices": [
 			{"mood": "happy", "says": "You're hired. Can you start now?", "does": "hire", "then": [
 				{"who": "them", "mood": "happy", "says": "Too right. Show me where."}]},
@@ -472,7 +503,7 @@ func hire(by: String, id: int) -> String:
 		home.phone.add_contact(by, id, home.traffic._car_of(shopper).get("kind", "car"), false)
 	# They get started straight away, and their car stays where it is.
 	home.traffic.take_on(shopper, name)
-	walkers.append({"name": name, "id": id, "at": shopper.at, "facing": shopper.facing, "way": [], "doing": "to_post", "carries": "", "wait": 0.8, "seen": 0})
+	walkers.append(_new_walker(name, id, shopper.at, shopper.facing, 0.8))
 	return ""
 
 

@@ -402,9 +402,17 @@ func _queues(seconds: float) -> void:
 			front.ordered = wanted[_luck.randi() % wanted.size()]
 			home.set_build(counter, {"ticket": {"id": front.id, "dish": front.ordered}, "served_by": ""})
 			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and Dishes.is_behind(state, build, home.spot_of(one))) \
-				or (home.staff.walkers.any(func(one): return Dishes.is_behind(state, build, one.at)) and _has_nearby(build, front.ordered))
+				or (home.staff.walkers.any(func(one): return Dishes.is_behind(state, build, one.at) and _serves_at(one, counter)) and _has_nearby(build, front.ordered))
 			if not is_served:
 				home.change({"do": "bell", "id": counter, "at": Plot.middle_of(build)})
+
+
+# Whether this staff walker works this counter: someone whose job is the counter, and it's their own post. A Stocker
+# standing behind it doesn't serve anyone.
+func _serves_at(walker: Dictionary, counter: int) -> bool:
+	var state := _home().state
+	var one: Dictionary = state.get("staff", {}).get(walker.name, {})
+	return one.get("job", "") == "counter" and Dishes.spot_for(state, one.post) == counter
 
 
 # Whether staff could fetch this for the counter. If not, the bell rings for one of us.

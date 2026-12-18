@@ -966,6 +966,9 @@ func _in_the_open(people: Dictionary) -> Dictionary:
 # Hired help: who, what and when.
 func _pick_post() -> void:
 	var one: Dictionary = Session.state.get("staff", {}).get(_picking_post, {})
+	if one.get("job", "") == "stocker":
+		_picking_post = ""
+		return
 	var id := hands.build_at_pointer(Staff.POSTS[one.job]) if not one.is_empty() else 0
 	# A bell on a counter is the counter.
 	if id != 0 and one.job == "counter":
@@ -1296,7 +1299,7 @@ func _what_now() -> Array:
 		return [{"key": "B"}, {"words": "Build mode"}]
 	if _picking_post != "":
 		var one: Dictionary = Session.state.get("staff", {}).get(_picking_post, {})
-		if one.is_empty():
+		if one.is_empty() or one.job == "stocker":
 			_picking_post = ""
 		else:
 			return [{"words": "Click the %s %s will work at" % ["counter or bell" if one.job == "counter" else "prep table", _picking_post]}, {"key": "Esc"}, {"words": "Cancel"}]

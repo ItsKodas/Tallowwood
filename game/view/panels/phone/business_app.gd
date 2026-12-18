@@ -10,7 +10,7 @@ signal pick(name: String)
 const WIDTH := PhonePanel.SCREEN_WIDTH
 const NOBODY := "Nobody works here yet. Put up a Help Wanted sign, or ring a contact and offer work."
 const WAGES := "Staff come by car for the hours set here, and get $%d an hour from the shared money at the end of each day. Staff make way for any of us. Anyone can hire or let go, two at most."
-const JOB_NAMES := {"counter": "Serving customers", "prep": "Making food at a prep table"}
+const JOB_NAMES := {"counter": "Serving customers", "prep": "Making food at a prep table", "stocker": "Carrying stock"}
 
 var _today := Chunky.stack([], 4)
 var _staff := Chunky.stack([], 14)
@@ -98,7 +98,7 @@ func _person(name: String, one: Dictionary) -> Control:
 	var face := StaffFace.new([{"picture": Faces.of(Known.look_of(Session.state, one.look, "car"))}, {"words": name}])
 	face.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var go := ChunkyButton.new([{"words": "Let go"}], func(): Session.ask("let_go", {"name": name}))
-	var other: String = "prep" if one.job == "counter" else "counter"
+	var other: String = "prep" if one.job == "counter" else "counter"  # until the three-way switch
 	var job := ChunkyButton.new([{"words": JOB_NAMES[one.job]}], func(): Session.ask("staff_set", {"name": name, "fields": {"job": other}}))
 	job.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_jobs[name] = job
