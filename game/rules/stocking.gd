@@ -64,6 +64,7 @@ static func _places(state: Dictionary) -> Dictionary:
 				union[id] = true
 		var ids := union.keys()
 		ids.sort()
+		ids.make_read_only()
 		reach[zone] = ids
 	var back := []
 	var boards := []
@@ -82,7 +83,13 @@ static func _places(state: Dictionary) -> Dictionary:
 			slotless.append(id)
 	back.sort()
 	boards.sort()
+	# Handed out as they are, so nobody changes them by mistake.
+	for board in boards:
+		board.make_read_only()
+	for list in [reach, back, boards]:
+		list.make_read_only()
 	_cache = {"reach": reach, "back": back, "boards": boards}
+	_cache.make_read_only()
 	_made_from = [index, buildings, state.builds]
 	_slotless = slotless
 	return _cache
@@ -104,7 +111,7 @@ static func menus(state: Dictionary) -> Dictionary:
 	return out
 
 
-# The storage every prep table working for the zone cooks from, lowest id first.
+# The storage every prep table working for the zone cooks from, lowest id first. Read only.
 static func reach(state: Dictionary, zone: int) -> Array:
 	return _places(state).reach.get(zone, [])
 

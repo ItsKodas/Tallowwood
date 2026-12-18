@@ -59,12 +59,27 @@ func test_menus_go_by_zone(t):
 	land.set_build(board, {"is_open": false})
 	t.eq(Stocking.menus(land.state), {}, "a closed board adds nothing")
 	land.set_build(board, {"is_open": true})
-	var far := put("counter", Vector2i(23, 30))
-	var between := put("menu_board", Vector2i(25, 29), {"menu": ["fruit_cup"], "is_open": true})
-	t.eq(Dishes.counter_for(land.state, land.state.builds[between]), far, "the board between is for the nearer counter")
-	var far_zone := Zones.zone_of(land.state, far)
-	t.ok(far_zone != zone and far_zone != 0, "in a zone of its own")
-	t.eq(Stocking.menus(land.state), {zone: ["garden_salad"], far_zone: ["fruit_cup"]}, "under that counter's zone")
+	# A counter 5 tiles along, in a zone painted for it, and a board between the two.
+	t.eq(land.request(SAM, "zone", {"do": "make"}), "", "")
+	var other_zone: int = land.state.next_zone - 1
+	t.eq(land.request(SAM, "zone_paint", {"id": other_zone, "from": Vector2i(28, 5), "to": Vector2i(30, 10), "is_on": true}), "", "")
+	var other := put("counter", Vector2i(28, 8))
+	t.eq(Zones.zone_of(land.state, other), other_zone, "in a zone of its own")
+	var between := put("menu_board", Vector2i(26, 7), {"menu": ["fruit_cup"], "is_open": true})
+	var near := Dishes.spots_near(land.state, land.state.builds[between])
+	near.sort()
+	t.eq(near, [counter, other], "both counters are near enough the board")
+	t.eq(Dishes.counter_for(land.state, land.state.builds[between]), other, "it's for the nearer")
+	t.eq(Dishes.counter_for(land.state, land.state.builds[board]), counter, "the first board is still the kitchen's")
+	t.eq(Stocking.menus(land.state), {zone: ["garden_salad"], other_zone: ["fruit_cup"]}, "each under its counter's zone")
+
+
+func test_what_the_cache_hands_out_cant_be_changed(t):
+	shop()
+	t.ok(Stocking.reach(land.state, zone).is_read_only(), "reach")
+	var places := Stocking._places(land.state)
+	t.ok(places.is_read_only() and places.reach.is_read_only() and places.back.is_read_only() and places.boards.is_read_only(), "the cache")
+	t.ok(places.boards.all(func(one): return one.is_read_only()), "each board")
 
 
 func test_reach_is_what_the_tables_cook_from(t):
@@ -97,9 +112,12 @@ func test_the_cache_follows_builds_zones_and_walls(t):
 	t.ok(out in Stocking.reach(land.state, zone), "painted in 19 tiles off, it's in reach")
 	paint(Vector2i(40, 9), false)
 	t.ok(not out in Stocking.reach(land.state, zone), "rubbed out and more than 16 from the table, it leaves")
-	# A fridge that gets its slots later is in reach.
-	var late := put("fridge", Vector2i(22, 13))
-	t.ok(late in Stocking.reach(land.state, zone), "")
+	# A fridge with no slots yet isn't in reach, and is once it gets them, though nothing about where things are changes.
+	var late: int = land.state.next_id
+	land.change({"do": "build", "id": late, "build": {"what": "fridge", "cell": Vector2i(22, 13), "turn": 0, "left": 0, "by": SAM}})
+	t.ok(not late in Stocking.reach(land.state, zone), "no slots, so nothing to cook from")
+	land.set_build(late, {"slots": Bag.empty(Things.BUILDS.fridge.slots)})
+	t.ok(late in Stocking.reach(land.state, zone), "with its slots it's in reach")
 	# Walls closing the table in change what the back store it reaches is.
 	var near_back := back_crate(Vector2i(24, 14))
 	t.ok(near_back in Stocking.reach(land.state, zone), "")
