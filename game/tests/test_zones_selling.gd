@@ -68,6 +68,15 @@ func drive(seconds: float) -> void:
 		land.traffic.step(0.05)
 
 
+# Drives on until every car's gone, up to most seconds. How long a driver takes to walk over, find nothing and drive off
+# depends on where the car stopped and on each driver's speeds, which are random, so it's not a set time.
+func drive_until_gone(most := 300.0) -> void:
+	var took := 0.0
+	while not land.traffic.vehicles.is_empty() and took < most:
+		drive(1.0)
+		took += 1.0
+
+
 # A driver who wants this is on the way to some storage. Gives where to.
 func walking_over(item: String) -> int:
 	land.traffic.add(true, "car", [item])
@@ -197,7 +206,7 @@ func test_sell_refuses_storage_rubbed_out_of_its_zone(t):
 	var crate: int = a_shop()[1]
 	t.eq(walking_over("wood"), crate, "on the way")
 	t.eq(paint(1, Vector2i(24, 3), false), "", "")
-	drive(60.0)
+	drive_until_gone()
 	t.eq([land.state.money, count(crate, "wood"), land.traffic.vehicles.size()], [0, 10, 0], "they leave with nothing")
 	# The sign taken down while they walk over, which deletes the zone.
 	begin()
@@ -205,16 +214,17 @@ func test_sell_refuses_storage_rubbed_out_of_its_zone(t):
 	t.eq(walking_over("wood"), shop[1], "")
 	land.change({"do": "build", "id": shop[0], "build": null})
 	t.eq(zone_of(shop[1]), 0, "")
-	drive(60.0)
+	drive_until_gone()
 	t.eq([land.state.money, count(shop[1], "wood"), land.traffic.vehicles.size()], [0, 10, 0], "nothing's sold without the sign")
-	# Painted into another zone, whose sign doesn't sell wood.
+	# Painted into another zone, whose sign doesn't sell wood. Coming along the road, the car reaches that sign first and
+	# stops by it, so the driver walks the furthest here: about 50 to 60 seconds there and back and off the land.
 	begin()
 	shop = a_shop()
 	put("sign", Vector2i(60, 1), {"sells": ["stone"]})
 	t.eq(walking_over("wood"), shop[1], "")
 	t.eq(paint(2, Vector2i(24, 3)), "", "")
 	t.eq(zone_of(shop[1]), 2, "")
-	drive(60.0)
+	drive_until_gone()
 	t.eq([land.state.money, count(shop[1], "wood"), land.traffic.vehicles.size()], [0, 10, 0], "the other sign doesn't sell wood")
 	# And it does sell when nothing changes.
 	begin()
