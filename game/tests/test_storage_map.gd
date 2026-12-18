@@ -260,8 +260,19 @@ func test_zone_name_sits_on_its_own_tile(t):
 	leave_session()
 
 
-# The name's trimmed to the zone's own tiles along the row it's on, either side of it, not to how wide the zone is.
-func test_zone_name_stays_on_its_row(t):
+# The names drawn for a zone, one for each piece named.
+func names_of(map: StorageMap, id: int) -> Array:
+	return map.names_drawn().get(id, []).map(func(one): return one.name)
+
+
+# Whether every name drawn sits wholly on the map.
+func all_on_map(map: StorageMap) -> bool:
+	var room := Rect2(Vector2.ZERO, map.size)
+	return map.names_drawn().values().all(func(names): return names.all(func(one): return room.encloses(one.box)))
+
+
+# A name too wide for the zone's own tiles along its row is drawn whole on a dark plate over the zone, never trimmed.
+func test_a_name_too_wide_for_its_row_sits_whole_on_a_plate(t):
 	small_window()
 	in_session()
 	var cells := []
@@ -270,28 +281,21 @@ func test_zone_name_stays_on_its_row(t):
 		cells.append(Vector2i(20, 24 + i))
 	zone(1, "Shop 1", cells)
 	var spot := StorageMap.zone_spot(land.state, 1)
-	var at := Vector2i(spot.floor())
-	var left := at.x
-	while Vector2i(left - 1, at.y) in cells:
-		left -= 1
-	var right := at.x
-	while Vector2i(right + 1, at.y) in cells:
-		right += 1
 	var map: StorageMap = await shown_map(spot)
 	map.zoom(StorageMap.TILES.size())
 	map.queue_redraw()
 	await frames()
-	var room := 2.0 * minf(spot.x - left, right + 1 - spot.x) * map.tile / map._scale
-	var name: String = map.names_drawn().get(1, "")
-	t.ok(name != "" and name != "Shop 1", "trimmed: %s, in %s" % [name, room])
-	t.ok(Brush.words_size(name, -1.0, StorageMap.NAMES).x <= room + 0.5, "to the run of its own tiles round it")
-	t.ok(Brush.words_size("Shop 1", -1.0, StorageMap.NAMES).x <= 7.0 * map.tile / map._scale, "though it's wide enough for all of it")
+	var drawn: Array = map.names_drawn().get(1, [])
+	t.eq(drawn.map(func(one): return [one.name, one.has_plate]), [["Shop 1", true]], "whole, on a plate: %s" % [drawn])
+	var middle := map.to_window(spot) / map._scale
+	t.ok(drawn.size() == 1 and drawn[0].box.get_center().distance_to(middle) < 1.0, "centred on its spot")
+	t.ok(all_on_map(map), "on the map")
 	map.free()
 	leave_session()
 	restore_window()
 
 
-# Each zone's tinted and named on the map, a narrow one's name trimmed to fit it, and tiles kept out only show on the Zones
+# Each zone's tinted and named on the map, a narrow one's name whole on a plate, and tiles kept out only show on the Zones
 # tab.
 func test_zones_drawn_and_named(t):
 	small_window()
@@ -311,15 +315,92 @@ func test_zones_drawn_and_named(t):
 	map.queue_redraw()
 	await frames()
 	var names := map.names_drawn()
-	t.eq(names.get(1), "Shop 1", "a wide zone's whole name")
-	t.ok(names.get(2, "").begins_with("W") and names.get(2, "").ends_with("…"), "a narrow one's trimmed: %s" % names.get(2))
-	t.ok(Brush.words_size(names.get(2, ""), -1.0, StorageMap.NAMES).x <= 3.0 * map.tile / map._scale + 0.5, "to its width")
+	t.eq(names.get(1, []).map(func(one): return [one.name, one.has_plate]), [["Shop 1", false]], "a wide zone's whole name")
+	t.eq(names.get(2, []).map(func(one): return [one.name, one.has_plate]), [["WWWWWWWWWWWW", true]], "a narrow one's whole too, on a plate")
+	t.ok(all_on_map(map), "")
 	t.eq(map.tinted(), 32 + 12, "every tile of both is tinted")
 	t.eq(map.kept_out_drawn(), 0, "kept out tiles don't show on the Storage tab")
 	map.shows_kept_out = true
 	map.queue_redraw()
 	await frames()
 	t.eq(map.kept_out_drawn(), 1, "they do on the Zones tab")
+	map.free()
+	leave_session()
+	restore_window()
+
+
+# A sign and a counter's shop grows as two pieces whose rooms don't touch: each piece big enough has the name, and a
+# zone whose pieces are all small still has it on its biggest.
+func test_each_big_piece_of_a_zone_is_named(t):
+	small_window()
+	in_session()
+	var cells := []
+	for x in 5:
+		for y in 4:
+			cells.append(AT + Vector2i(x, y))
+			cells.append(AT + Vector2i(x + 8, y + 1))
+	cells.append(AT + Vector2i(0, 7))
+	zone(1, "Cafe", cells)
+	zone(2, "Shop 2", [AT + Vector2i(0, 10), AT + Vector2i(1, 10), AT + Vector2i(4, 10), AT + Vector2i(4, 11)])
+	var map: StorageMap = await shown_map(Vector2(16.0, 13.0))
+	map.queue_redraw()
+	await frames()
+	t.eq(names_of(map, 1), ["Cafe", "Cafe"], "both big pieces, not the lone tile")
+	t.eq(names_of(map, 2), ["Shop 2"], "only the biggest of the small pieces")
+	t.ok(all_on_map(map), "")
+	map.free()
+	leave_session()
+	restore_window()
+
+
+# A zone at the map's edge has its name pulled in whole, rather than cut off.
+func test_a_name_at_the_maps_edge_stays_on_it(t):
+	# As the first test here, the window only takes its size once it's been drawn.
+	await frames()
+	small_window()
+	in_session()
+	var cells := []
+	for x in 6:
+		for y in 4:
+			cells.append(Vector2i(40 + x, 30 + y))
+	zone(1, "WWWWWWWWWWWW", cells)
+	# The map's turned to face the road, so the zone's at its right.
+	var map: StorageMap = await shown_map(Vector2(65.0, 31.5))
+	map.queue_redraw()
+	await frames()
+	t.ok(map.to_window(Vector2(42.5, 31.5)).x > map.window.x * 0.8, "the zone's at the right of the map")
+	var spot := map.to_window(StorageMap.zone_spot(land.state, 1)) / map._scale
+	t.ok(spot.x + Brush.words_size("WWWWWWWWWWWW", -1.0, StorageMap.NAMES).x / 2.0 > map.size.x, "centred there, the name would run off: %s" % spot)
+	t.eq(names_of(map, 1), ["WWWWWWWWWWWW"], "whole")
+	t.ok(all_on_map(map), "and on the map: %s" % [map.names_drawn()])
+	map.free()
+	leave_session()
+	restore_window()
+
+
+# On the Zones tab, storage in no zone is crossed with a dark hatch, so a crate kept out inside a shop's tint plainly
+# isn't selling. The Storage tab shows storage as it always has.
+func test_back_store_storage_is_hatched_on_the_zones_tab(t):
+	small_window()
+	in_session()
+	var selling := put("crate", AT)
+	var kept := put("crate", AT + Vector2i(2, 0))
+	var away := put("crate", AT + Vector2i(6, 0))
+	var cells := []
+	for x in 4:
+		for y in 3:
+			cells.append(AT + Vector2i(x, y))
+	zone(1, "Cafe", cells)
+	land.request(SAM, "not_for_sale", {"id": kept})
+	t.eq([Zones.zone_of(land.state, selling), Zones.zone_of(land.state, kept), Zones.zone_of(land.state, away)], [1, 0, 0], "")
+	var map: StorageMap = await shown_map(Vector2(13.0, 11.0))
+	map.queue_redraw()
+	await frames()
+	t.eq(map.back_store_drawn(), [], "not on the Storage tab")
+	map.mode = StorageMap.ZONES
+	map.queue_redraw()
+	await frames()
+	t.eq(map.back_store_drawn(), [kept, away], "the kept-out crate and the one away from the shop, not the one that sells")
 	map.free()
 	leave_session()
 	restore_window()

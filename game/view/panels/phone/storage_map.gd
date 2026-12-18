@@ -33,6 +33,12 @@ const TINT := 0.32
 const KEPT_OUT := Color(PlainLook.DUSK, 0.45)
 # How big zones' names are.
 const NAMES := Brush.WORDS - 1
+# A piece of a zone this many tiles or more has its name, as does every zone's biggest piece. Its plate's edge, round a
+# name too wide for its piece.
+const NAMED_FROM := 12
+const PLATE_PAD := 2.0
+# Over back-store storage on the Zones tab.
+const HATCH := Color(PlainLook.DUSK, 0.85)
 # The tile beside each side of a tile, and that side's ends.
 const SIDES := [[Vector2i.UP, Vector2(0, 0), Vector2(1, 0)], [Vector2i.DOWN, Vector2(0, 1), Vector2(1, 1)],
 	[Vector2i.LEFT, Vector2(0, 0), Vector2(0, 1)], [Vector2i.RIGHT, Vector2(1, 0), Vector2(1, 1)]]
@@ -65,14 +71,16 @@ var _dots := []
 var _marked := []
 # Kept-out tiles are shown only on the Zones tab.
 var shows_kept_out := false
-# What the last drawing showed of zones: {id: the name as it was drawn, "" when there wasn't room}, how many of their
-# tiles were tinted, and how many kept-out tiles were shown.
+# What the last drawing showed of zones: {id: [{name, box, has_plate}]}, a name for each piece named, with the box the
+# words or plate took up; how many of their tiles were tinted; how many kept-out tiles were shown; and the back-store
+# storage hatched.
 var _names := {}
 var _tinted := 0
 var _kept_drawn := 0
+var _back_drawn := []
 # The tiles a drag would paint and the colour they were drawn in, or nothing.
 var _paint_drawn := []
-# Each zone's tiles, edges, name spot and width, worked out again only when Zones.lookup is.
+# Each zone's tiles, edges and pieces, worked out again only when Zones.lookup is.
 var _zones_of: Variant = null
 var _zone_shapes := {}
 
@@ -203,11 +211,38 @@ static func zone_color(state: Dictionary, id: int) -> Color:
 	return ZONE_COLORS[maxi(ids.find(id), 0) % ZONE_COLORS.size()]
 
 
-# Where a zone's name is drawn: the middle of its tile nearest the middle of all its tiles, or INF for a zone that's gone
-# or has none. Its tiles are as Zones.lookup has them, as they're drawn.
+# Where a zone's name is drawn on its biggest piece: the middle of the piece's tile nearest the middle of all its tiles,
+# or INF for a zone that's gone or has none. Its tiles are as Zones.lookup has them, as they're drawn.
 static func zone_spot(state: Dictionary, id: int) -> Vector2:
 	var lookup := Zones.lookup(state)
-	return _spot_of(lookup.keys().filter(func(cell): return lookup[cell] == id))
+	var pieces := _pieces_of(lookup, lookup.keys().filter(func(cell): return lookup[cell] == id))
+	return Vector2.INF if pieces.is_empty() else _spot_of(pieces[0])
+
+
+# A zone's tiles in pieces that touch along a side, biggest first, then the one with the top-left tile.
+static func _pieces_of(lookup: Dictionary, cells: Array) -> Array:
+	var out := []
+	var seen := {}
+	for first: Vector2i in cells:
+		if seen.has(first):
+			continue
+		var id: int = lookup[first]
+		var piece := [first]
+		seen[first] = true
+		var i := 0
+		while i < piece.size():
+			for side in SIDES:
+				var next: Vector2i = piece[i] + side[0]
+				if not seen.has(next) and lookup.get(next, 0) == id:
+					seen[next] = true
+					piece.append(next)
+			i += 1
+		out.append(piece)
+	for piece: Array in out:
+		piece.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or a.y == b.y and a.x < b.x)
+	out.sort_custom(func(a: Array, b: Array) -> bool:
+		return a.size() > b.size() if a.size() != b.size() else a[0].y < b[0].y or a[0].y == b[0].y and a[0].x < b[0].x)
+	return out
 
 
 # A tie goes to the top one, then the left.
@@ -256,7 +291,11 @@ func marked() -> Array:
 
 
 func names_drawn() -> Dictionary:
-	return _names.duplicate()
+	return _names.duplicate(true)
+
+
+func back_store_drawn() -> Array:
+	return _back_drawn.duplicate()
 
 
 func tinted() -> int:
@@ -366,11 +405,13 @@ func _draw() -> void:
 		_draw_build(state.builds[id], false)
 	_draw_pieces(state.walls, state.floors, false)
 	_draw_edge()
-	_draw_zone_names(state)
+	_draw_back_store(state)
 	_draw_fill(state)
 	_draw_picked(state)
 	_draw_marks(state)
 	_draw_dots()
+	# Over the builds, so they're always read.
+	_draw_zone_names(state)
 	_draw_box()
 	_draw_paint(state)
 	draw_set_transform(Vector2.ZERO)
@@ -395,8 +436,12 @@ func _shapes(state: Dictionary) -> Dictionary:
 				if lookup.get(cell + side[0], 0) != id:
 					edges.append(Vector2(cell) + side[1])
 					edges.append(Vector2(cell) + side[2])
-		var spot := _spot_of(cells)
-		_zone_shapes[id] = {"cells": cells, "edges": edges, "spot": spot, "across": _across(lookup, id, Vector2i(spot.floor()))}
+		var pieces := []
+		for piece: Array in _pieces_of(lookup, cells):
+			if pieces.is_empty() or piece.size() >= NAMED_FROM:
+				var spot := _spot_of(piece)
+				pieces.append({"spot": spot, "across": _across(lookup, id, Vector2i(spot.floor()))})
+		_zone_shapes[id] = {"cells": cells, "edges": edges, "pieces": pieces}
 	return _zone_shapes
 
 
@@ -445,27 +490,56 @@ func _draw_edge_of(state: Dictionary, shape: Dictionary, id: int, width: float) 
 		draw_multiline(points, zone_color(state, id), width)
 
 
-# Each zone's name on its tile nearest its middle, in pixel letters, trimmed when the zone's narrow so it stays over the
-# zone's own tiles along that row. A zone too narrow for a letter has none.
+# Each zone's name on each piece of it that's named, on the piece's tile nearest its middle, in pixel letters, whole. A
+# name wider than the piece's own tiles along that row is on a plate. Kept wholly on the map, and only for a piece whose
+# spot is on it.
 func _draw_zone_names(state: Dictionary) -> void:
 	_names = {}
 	var zones: Dictionary = state.get("zones", {})
 	var shapes := _shapes(state)
 	draw_set_transform(Vector2.ZERO)
 	var brush := Brush.new(self)
+	var room := Rect2(Vector2.ZERO, Vector2(window) / _scale)
 	for id: int in shapes:
 		if not zones.has(id):
 			continue
 		var name: String = zones[id].name
-		var width: float = shapes[id].across * tile / _scale
-		if Brush.words_size(name, -1.0, NAMES).x > width:
-			name = Brush.trimmed(name, width, NAMES)
-			if name == "…" or Brush.words_size(name, -1.0, NAMES).x > width:
-				name = ""
-		_names[id] = name
-		if name != "":
-			brush.words(name, to_window(shapes[id].spot) / _scale, NAMES, zone_color(state, id).lightened(0.4))
+		var wide := Brush.words_size(name, -1.0, NAMES)
+		var color := zone_color(state, id)
+		for piece: Dictionary in shapes[id].pieces:
+			var at := to_window(piece.spot) / _scale
+			if not room.has_point(at):
+				continue
+			var has_plate: bool = wide.x > piece.across * tile / _scale
+			var pad := PLATE_PAD if has_plate else 0.0
+			var box := Rect2((at - wide / 2.0 - Vector2.ONE * pad).round(), (wide + Vector2.ONE * pad * 2.0).ceil())
+			box.position = box.position.clamp(room.position, (room.end - box.size).max(room.position))
+			if has_plate:
+				brush.box(box, Brush.DARK, color)
+			brush.words(name, box.get_center(), NAMES, color.lightened(0.4))
+			_names.get_or_add(id, []).append({"name": name, "box": box, "has_plate": has_plate})
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / _scale)
+
+
+# On the Zones tab, storage in no zone, the back store, has a dark hatch over it, so storage that isn't selling never
+# looks like storage that is.
+func _draw_back_store(state: Dictionary) -> void:
+	_back_drawn = []
+	if mode != ZONES:
+		return
+	var step := maxf(roundf(tile * 0.3), 3.0)
+	var width := maxf(floorf(tile / 12.0), 1.0)
+	_back_drawn = Zones.storage_in(state, 0)
+	for id: int in _back_drawn:
+		var box := _around(state.builds[id])
+		var points := PackedVector2Array()
+		var d := step
+		while d < box.size.x + box.size.y:
+			# Each line from the top or right side down to the left or bottom one.
+			points.append(box.position + (Vector2(d, 0.0) if d <= box.size.x else Vector2(box.size.x, d - box.size.x)))
+			points.append(box.position + (Vector2(0.0, d) if d <= box.size.y else Vector2(d - box.size.y, box.size.y)))
+			d += step
+		draw_multiline(points, HATCH, width)
 
 
 # How full each storage is, as a bar along its foot.
