@@ -85,7 +85,7 @@ func test_plan_greys_move_roof_and_table_tops(t):
 	for tool in [BuildMode.MOVE, BuildMode.ROOF]:
 		t.ok(tray.tool_button(tool).disabled, "%s can't in Plan" % tool)
 		t.eq(tray.tool_button(tool).tooltip_text, "Switch to Build", "")
-	t.ok(not tray.tool_button(BuildMode.TAKE_DOWN).disabled, "take down can")
+	t.ok(not tray.place_switch().disabled, "take down can")
 	tray.open_category("Comforts")
 	var radio: Variant = tray.tiles().filter(func(tile): return tile.what == "wireless")[0]
 	t.ok(radio.disabled, "a radio goes on a table")
@@ -98,6 +98,28 @@ func test_plan_greys_move_roof_and_table_tops(t):
 	tray.side_changed.connect(func(is_build): sides.append(is_build))
 	tray.side_button(false).pressed.emit()
 	t.eq(sides, [false], "the switch says so")
+	tray.free()
+
+
+func test_place_switch(t):
+	PieceKinds.forget()
+	var tray := make_tray(func(_item: String) -> int: return 9)
+	await frames()
+	var picked := []
+	tray.tool_picked.connect(func(tool): picked.append(tool))
+	tray.set_tool(BuildMode.PLACE)
+	t.eq(tray.place_switch().on, BuildMode.PLACE, "Place is on")
+	tray.place_switch().pressed.emit()
+	t.eq(picked, [BuildMode.TAKE_DOWN], "pressing it takes down")
+	tray.set_tool(BuildMode.TAKE_DOWN)
+	t.eq(tray.place_switch().on, BuildMode.TAKE_DOWN, "Take down is on")
+	tray.place_switch().pressed.emit()
+	t.eq(picked, [BuildMode.TAKE_DOWN, BuildMode.PLACE], "and back to Place")
+	tray.set_tool(BuildMode.MOVE)
+	t.eq(tray.place_switch().on, "", "neither is on for Move")
+	t.ok(tray.tool_button(BuildMode.MOVE).is_main, "Move is lit")
+	tray.place_switch().pressed.emit()
+	t.eq(picked.back(), BuildMode.TAKE_DOWN, "from Move it takes down")
 	tray.free()
 
 

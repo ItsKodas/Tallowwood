@@ -15,10 +15,9 @@ const BUILDINGS := "Buildings"
 const TAB_ICONS := {"Buildings": "house", "Storage": "crate", "Selling": "sign", "Kitchen": "fruit_cup", "Sleeping": "bed", "Making": "hammer", "Garden": "watering_can", "Ground": "path", "Fences": "fence", "Comforts": "flame", "Parking": "parking"}
 const ROOM := 8.0
 const GAP := 6
-const TOOLS := [BuildMode.PLACE, BuildMode.TAKE_DOWN, BuildMode.MOVE, BuildMode.ROOF]
-const TOOL_WORDS := {BuildMode.PLACE: "Place", BuildMode.TAKE_DOWN: "Take down", BuildMode.MOVE: "Move", BuildMode.ROOF: "Roof"}
-const TOOL_ICONS := {BuildMode.PLACE: "plus", BuildMode.TAKE_DOWN: "bin", BuildMode.MOVE: "up", BuildMode.ROOF: "house"}
-const TOOL_KEYS := {BuildMode.TAKE_DOWN: "X"}
+const TOOLS := [BuildMode.MOVE, BuildMode.ROOF]
+const TOOL_WORDS := {BuildMode.MOVE: "Move", BuildMode.ROOF: "Roof"}
+const TOOL_ICONS := {BuildMode.MOVE: "up", BuildMode.ROOF: "house"}
 # Move and Roof only work from where my character is, so they're for Build.
 const BUILD_ONLY := [BuildMode.MOVE, BuildMode.ROOF]
 const SWITCH := "Switch to Build"
@@ -42,8 +41,10 @@ var _sides := {}
 var _long_sides := Chunky.row([], 4)
 var _short_sides := Chunky.row([], 4)
 var _tabs := Chunky.row([], 4)
-# {tool: [with words, with only an icon]}. One row or the other shows, whichever fits.
+# {tool: [with words, with only an icon]} for Move and Roof. One row or the other shows, whichever fits.
 var _tools := {}
+# Place and Take down are one switch: [with words, with only an icon].
+var _switches: Array = []
 var _long_tools := Chunky.row([], 4)
 var _short_tools := Chunky.row([], 4)
 var _tiles := Chunky.row([], GAP)
@@ -88,10 +89,12 @@ func _init(shots: Node, has: Callable) -> void:
 		_tabs.add_child(tab)
 	for is_short in [false, true]:
 		var row := _short_tools if is_short else _long_tools
+		var place := PlaceSwitch.new(is_short)
+		place.pressed.connect(func(): tool_picked.emit(place.flipped()))
+		_switches.append(place)
+		row.add_child(place)
 		for tool in TOOLS:
 			var parts := [{"icon": TOOL_ICONS[tool]}] if is_short else [{"words": TOOL_WORDS[tool]}]
-			if TOOL_KEYS.has(tool):
-				parts.append({"key": TOOL_KEYS[tool]})
 			var button := ChunkyButton.new(parts, func(): tool_picked.emit(tool))
 			button.tooltip_text = TOOL_WORDS[tool]
 			if is_short:
@@ -200,6 +203,8 @@ func set_tool(tool: String) -> void:
 	for one in _tools:
 		for button in _tools[one]:
 			button.is_main = one == tool
+	for place in _switches:
+		place.on = tool if tool in PlaceSwitch.HALVES else ""
 
 
 func open_category(name: String) -> void:
@@ -235,7 +240,12 @@ func tiles() -> Array:
 	return _tiles.get_children()
 
 
-# The one showing.
+# The Place and Take down switch showing.
+func place_switch() -> PlaceSwitch:
+	return _switches[1 if _short_tools.visible else 0]
+
+
+# The Move or Roof button showing.
 func tool_button(tool: String) -> ChunkyButton:
 	return _tools[tool][1 if _short_tools.visible else 0]
 

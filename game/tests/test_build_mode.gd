@@ -471,6 +471,17 @@ func wall_card() -> Variant:
 	return null
 
 
+func test_x_flips_the_switch(t):
+	await open_main()
+	press(KEY_B)
+	t.eq(main.tray.place_switch().on, BuildMode.PLACE, "Place to start")
+	press(KEY_X)
+	t.eq(main.tray.place_switch().on, BuildMode.TAKE_DOWN, "X takes down")
+	press(KEY_X)
+	t.eq(main.tray.place_switch().on, BuildMode.PLACE, "and back")
+	close_main()
+
+
 func test_c_cycles_the_kind(t):
 	PieceKinds.forget()
 	await open_main()
