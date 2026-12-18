@@ -12,16 +12,22 @@ const DELIVERY := "delivery"
 const BUSINESS := "business"
 const CONTACTS := "contacts"
 const PARKING := "parking"
+const STORAGE := "storage"
 # In the order they're on the home screen.
 const APPS := {
 	DELIVERY: {"name": "Delivery", "icon": "truck"},
 	BUSINESS: {"name": "Business", "icon": "shop"},
 	CONTACTS: {"name": "Contacts", "icon": "contacts"},
 	PARKING: {"name": "Parking", "icon": "parking"},
+	STORAGE: {"name": "Storage", "icon": "crate"},
 }
 const SCREEN_WIDTH := 330.0
 # How tall the glass gets when there's room.
 const TALLEST := 460.0
+# Sideways, the whole phone is this share of the window, and never more than the room there is.
+const WIDE_SHARE := Vector2(0.85, 0.8)
+# How long it takes to turn, either way.
+const TURN_SECONDS := 0.25
 const BODY := Color("26222e")
 const EDGE := Color("6b6178")
 const GLASS := Color("1e2a3a")
@@ -30,29 +36,52 @@ const GLASS := Color("1e2a3a")
 static var last_app := HOME
 
 var app := HOME
+# Storage turns it sideways. Every other app has it upright.
+var is_sideways := false
 var _clock := Chunky.label("")
 var _money := Chunky.label("")
 var _holder := Chunky.stack([], 0)
 var _scroll := ChunkyScroll.new(_holder)
 var _shown: Control = null
+# Where a sideways app goes. It fills the glass and never scrolls: the wheel is the app's.
+var _wide := Chunky.stack([], 0)
+var _glass: VBoxContainer
+var _screen: ChunkyPanel
+var _slot := Slot.new()
+var _close: ChunkyButton
+# The earpiece, the screen and Close, down the phone, or across it when it's sideways.
+var _body := BoxContainer.new()
+# How far through a turn it is, and 1 once it's done.
+var _turned := 1.0
+# Its size when it started turning, and which way it turns.
+var _turn_from := Vector2.ZERO
+var _turn_way := 0.0
 # What room there is on screen, which Main says. Otherwise the whole window.
 var room := Vector2.INF
 
 
 func _init(open_on := HOME) -> void:
-	var slot := Slot.new()
-	slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var screen := ChunkyPanel.new([Chunky.stack([Chunky.row([_clock, _money], 8), _scroll], 10)], 10.0)
-	screen.fill = GLASS
-	screen.line = EDGE
+	_wide.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_glass = Chunky.stack([Chunky.row([_clock, _money], 8), _scroll, _wide], 10)
+	_screen = ChunkyPanel.new([_glass], 10.0)
+	_screen.fill = GLASS
+	_screen.line = EDGE
 	_holder.custom_minimum_size.x = SCREEN_WIDTH
-	var close := ChunkyButton.new([{"words": "Close"}, {"key": "P"}], func(): closed.emit())
-	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	super([slot, screen, close], 12.0, 10)
+	_close = ChunkyButton.new([{"words": "Close"}, {"key": "P"}], func(): closed.emit())
+	_body.add_theme_constant_override("separation", 10)
+	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for part in [_slot, _screen, _close]:
+		_body.add_child(part)
+	super([_body], 12.0)
 	fill = BODY
 	line = EDGE
+	_lay_out()
 	show_app(open_on)
+
+
+func _ready() -> void:
+	fit(_room())
 
 
 # Opens an app, or the home screen.
@@ -60,7 +89,7 @@ func show_app(which: String) -> void:
 	app = which if APPS.has(which) else HOME
 	last_app = app
 	if _shown != null:
-		_holder.remove_child(_shown)
+		_shown.get_parent().remove_child(_shown)
 		_shown.queue_free()
 	match app:
 		DELIVERY:
@@ -69,6 +98,8 @@ func show_app(which: String) -> void:
 			_shown = ContactsApp.new()
 		PARKING:
 			_shown = ParkingApp.new()
+		STORAGE:
+			_shown = StorageApp.new()
 		BUSINESS:
 			var business := BusinessApp.new()
 			business.pick.connect(func(name): pick.emit(name))
@@ -77,7 +108,13 @@ func show_app(which: String) -> void:
 			_shown = _home_screen()
 	if _shown.has_signal("back"):
 		_shown.back.connect(show_app.bind(HOME))
-	_holder.add_child(_shown)
+	var was_sideways := is_sideways
+	is_sideways = app == STORAGE
+	(_wide if is_sideways else _holder).add_child(_shown)
+	if is_sideways != was_sideways:
+		_lay_out()
+		if is_inside_tree():
+			_turn()
 	_scroll.scroll_vertical = 0
 	refresh()
 
@@ -96,6 +133,10 @@ func contacts() -> ContactsApp:
 
 func parking() -> ParkingApp:
 	return _shown as ParkingApp
+
+
+func storage() -> StorageApp:
+	return _shown as StorageApp
 
 
 func _home_screen() -> Control:
@@ -133,19 +174,75 @@ func screen_width() -> float:
 	return _holder.get_combined_minimum_size().x
 
 
-# As tall as it can be in room, and no taller: the screen scrolls past that.
+# Upright, as tall as it can be in room, and no taller: the screen scrolls past that. Sideways, a share of the window.
 func fit(within: Vector2) -> void:
+	if is_sideways:
+		custom_minimum_size = (get_viewport_rect().size * WIDE_SHARE).min(within).floor()
+		return
+	custom_minimum_size = Vector2.ZERO
 	var others := get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
 	# The glass is the same height on every app, so it's always an upright handset.
 	_scroll.fills = true
 	_scroll.at_most = clampf(within.y - others, 80.0, TALLEST)
 
 
-func _process(_delta: float) -> void:
+func _room() -> Vector2:
+	return room if room.is_finite() else get_viewport_rect().size - Vector2.ONE * Hud.MARGIN * 2.0
+
+
+func _process(delta: float) -> void:
+	if _turned < 1.0:
+		_turned = minf(_turned + delta / TURN_SECONDS, 1.0)
+		_show_turn()
 	if not Session.is_in():
 		return
-	fit(room if room.is_finite() else get_viewport_rect().size - Vector2.ONE * Hud.MARGIN * 2.0)
+	fit(_room())
 	refresh()
+
+
+# Upright, or sideways with the earpiece on the left and Close on the right. Only ever laid out one way up: words are
+# never drawn turned.
+func _lay_out() -> void:
+	_body.vertical = not is_sideways
+	_scroll.visible = not is_sideways
+	_wide.visible = is_sideways
+	_slot.custom_minimum_size = Vector2(Slot.SIZE.y, Slot.SIZE.x) if is_sideways else Slot.SIZE
+	for part: Control in [_slot, _close]:
+		part.size_flags_horizontal = Control.SIZE_FILL if is_sideways else Control.SIZE_SHRINK_CENTER
+		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER if is_sideways else Control.SIZE_FILL
+	_screen.size_flags_horizontal = Control.SIZE_EXPAND_FILL if is_sideways else Control.SIZE_FILL
+	if not is_sideways:
+		custom_minimum_size = Vector2.ZERO
+
+
+# It's laid out the new way at once, with the glass blank, and turns a quarter about its middle while it grows or shrinks
+# from the size it was. The app shows once it's still.
+func _turn() -> void:
+	_turn_from = size
+	fit(_room())
+	reset_size()
+	_turn_way = PI / 2.0 if is_sideways else -PI / 2.0
+	_turned = 0.0
+	_show_turn()
+
+
+func _show_turn() -> void:
+	var is_turning := _turned < 1.0
+	for part: Control in [_glass, _close]:
+		part.modulate.a = 0.0 if is_turning else 1.0
+	pivot_offset = size / 2.0
+	if not is_turning:
+		rotation = 0.0
+		scale = Vector2.ONE
+		return
+	# Eased, with no bounce.
+	var eased := 1.0 - pow(1.0 - _turned, 3.0)
+	rotation = _turn_way * (1.0 - eased)
+	# A quarter turn swaps across and down, so it starts as big as it was. It grows once it's mostly turned, and shrinks
+	# before it turns much, so its corners never sweep far past the window.
+	var was := Vector2(_turn_from.y, _turn_from.x) / size.max(Vector2.ONE)
+	var grown := pow(eased, 3.0) if is_sideways else 1.0 - pow(1.0 - eased, 3.0)
+	scale = was.lerp(Vector2.ONE, grown)
 
 
 # Time goes by while it's open, so it looks every frame and only writes what's changed.
@@ -162,10 +259,12 @@ func refresh() -> void:
 		_shown.refresh()
 
 
-# The earpiece, at the top.
+# The earpiece, at the top, or down the left side when it's sideways.
 class Slot extends Control:
+	const SIZE := Vector2(56.0, 8.0)
+
 	func _init() -> void:
-		custom_minimum_size = Vector2(56.0, 8.0)
+		custom_minimum_size = SIZE
 
 	func _draw() -> void:
 		Brush.new(self).box(Rect2(Vector2.ZERO, size), PhonePanel.EDGE, PhonePanel.EDGE)

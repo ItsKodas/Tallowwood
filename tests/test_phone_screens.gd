@@ -454,3 +454,159 @@ func test_parking_app_hover_words(t):
 	t.eq(app._pointing.text, why, "and pointing at it says why")
 	phone.free()
 	leave_session()
+
+
+# The Storage app turns the phone sideways.
+
+# Sized and placed as Main does it, in the room it's given.
+func laid(phone: PhonePanel, within := ROOM) -> void:
+	phone.room = within
+	phone.fit(within)
+	phone.reset_size()
+	phone.position = ((within - phone.size) / 2.0).round().max(Vector2.ZERO)
+
+
+# Once it's finished turning.
+func turned(phone: PhonePanel, within := ROOM) -> void:
+	var tree: SceneTree = Engine.get_main_loop()
+	await tree.create_timer(PhonePanel.TURN_SECONDS + 0.1).timeout
+	for frame in 3:
+		laid(phone, within)
+		await tree.process_frame
+	laid(phone, within)
+
+
+func is_near(size: Vector2, want: Vector2) -> bool:
+	return absf(size.x - want.x) <= 4.0 and absf(size.y - want.y) <= 4.0
+
+
+# How much of it shows, with everything it's in.
+func shows(item: CanvasItem) -> float:
+	var alpha := 1.0
+	while item != null:
+		alpha *= item.modulate.a * item.self_modulate.a
+		item = item.get_parent() as CanvasItem
+	return alpha
+
+
+# Every control showing in the phone that isn't inside it.
+func spilled(phone: PhonePanel) -> Array:
+	var outside := phone.get_global_rect().grow(0.5)
+	return phone.find_children("*", "Control", true, false).filter(func(part: Control) -> bool:
+		return part.is_visible_in_tree() and not outside.encloses(part.get_global_rect())).map(func(part: Control) -> String:
+			return "%s %s" % [part.get_class(), part.get_global_rect()])
+
+
+func test_storage_turns_the_phone_sideways(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new())
+	laid(phone)
+	var upright := phone.size
+	t.ok(PhonePanel.APPS.keys().find(PhonePanel.STORAGE) == PhonePanel.APPS.keys().find(PhonePanel.PARKING) + 1, "on the home screen after Parking")
+	t.eq(PhonePanel.APPS[PhonePanel.STORAGE], {"name": "Storage", "icon": "crate"}, "")
+	phone.show_app(PhonePanel.STORAGE)
+	t.ok(phone.is_sideways, "sideways for Storage")
+	t.ok(phone.storage() != null, "the Storage app is open")
+	await Engine.get_main_loop().process_frame
+	t.ok(phone.rotation != 0.0, "it turns")
+	var words := phone.find_children("*", "PixelLabel", true, false).filter(func(label: PixelLabel) -> bool: return label.is_visible_in_tree() and shows(label) > 0.0)
+	t.eq(words.map(func(label: PixelLabel) -> String: return label.text), [], "no words show while it's turning")
+	await turned(phone)
+	t.eq(phone.rotation, 0.0, "and it's done turning")
+	t.eq(phone.scale, Vector2.ONE, "")
+	var wide := (UiSize.LEAST_ROOM * PhonePanel.WIDE_SHARE).min(ROOM)
+	t.ok(is_near(phone.size, wide), "%s, near %s" % [phone.size, wide])
+	t.ok(Rect2(Vector2.ZERO, UiSize.LEAST_ROOM).encloses(phone.get_global_rect()), "inside the window: %s" % phone.get_global_rect())
+	t.ok(not phone._scroll.is_ancestor_of(phone.storage()), "the screen doesn't scroll: the wheel's for the map")
+	t.eq(shows(phone.storage()), 1.0, "the app shows once it's sideways")
+	t.eq(spilled(phone), [], "nothing spills out")
+	phone.storage().back.emit()
+	t.ok(not phone.is_sideways, "Back turns it upright")
+	t.eq(phone.app, PhonePanel.HOME, "")
+	await turned(phone)
+	t.eq(phone.rotation, 0.0, "")
+	t.ok(absf(phone.size.x - upright.x) <= 0.5, "as wide as before: %s, was %s" % [phone.size, upright])
+	fits(t, phone, "home after Storage")
+	phone.free()
+	leave_session()
+
+
+func test_sideways_phone_fits_the_smallest_window(t):
+	in_session()
+	var root: Window = Engine.get_main_loop().root
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.STORAGE))
+	t.ok(phone.is_sideways, "opens sideways on Storage")
+	for window in [UiSize.LEAST_ROOM, Vector2(1600.0, 900.0), UiSize.LEAST_ROOM]:
+		root.size = Vector2i(window)
+		root.content_scale_size = Vector2i(window)
+		var room: Vector2 = window - Vector2.ONE * Hud.MARGIN * 2.0
+		for frame in 3:
+			laid(phone, room)
+			await Engine.get_main_loop().process_frame
+		laid(phone, room)
+		var want: Vector2 = (window * PhonePanel.WIDE_SHARE).min(room)
+		t.ok(is_near(phone.size, want), "at %s: %s, near %s" % [window, phone.size, want])
+		t.ok(Rect2(Vector2.ZERO, window).encloses(phone.get_global_rect()), "inside the window at %s" % window)
+		t.eq(spilled(phone), [], "nothing spills out at %s" % window)
+	phone.free()
+	leave_session()
+
+
+func test_other_apps_stay_upright(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new())
+	t.ok(not phone.is_sideways, "home")
+	for which in [PhonePanel.PARKING, PhonePanel.BUSINESS, PhonePanel.DELIVERY, PhonePanel.CONTACTS]:
+		phone.show_app(PhonePanel.STORAGE)
+		await turned(phone)
+		phone.show_app(which)
+		t.eq(phone.is_sideways, false, which)
+		await turned(phone)
+		t.eq(phone.rotation, 0.0, "")
+		fits(t, phone, which + " after Storage")
+	phone.free()
+	leave_session()
+
+
+func test_reopening_comes_back_sideways(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	in_session()
+	var main: Main = load("res://view/main.tscn").instantiate()
+	main.reads_command_line = false
+	main.uses_router = false
+	main.uses_discord = false
+	main.moves_mouse = false
+	main.settings_path = "user://test_view.cfg"
+	await tree.process_frame
+	tree.root.add_child(main)
+	main.around.arrives = false
+	main._on_joined(Plot.START, 0.0)
+	for frame in 2:
+		await tree.process_frame
+	main.toggle_phone(PhonePanel.STORAGE)
+	await tree.process_frame
+	t.ok(main.panel is PhonePanel and main.panel.is_sideways, "Storage, sideways")
+	var p := InputEventKey.new()
+	p.physical_keycode = KEY_P
+	p.pressed = true
+	main._hear_key(p)
+	await tree.process_frame
+	t.eq(main.panel, null, "P closes it")
+	main._hear_key(p)
+	for frame in 3:
+		await tree.process_frame
+	t.ok(main.panel is PhonePanel, "P opens it again")
+	t.eq(main.panel.app, PhonePanel.STORAGE, "on Storage")
+	t.ok(main.panel.is_sideways, "sideways")
+	# Between the clock in the corner and the hotbar.
+	var top := main.hud.corner().end.y
+	var room := Vector2(main.size.x, main.hud.top_of_bar() - top) - Vector2.ONE * Hud.MARGIN
+	var wide := (UiSize.LEAST_ROOM * PhonePanel.WIDE_SHARE).min(room)
+	t.ok(is_near(main.panel.size, wide), "%s, near %s" % [main.panel.size, wide])
+	var phone_rect: Rect2 = main.panel.get_global_rect()
+	t.ok(Rect2(0.0, top, main.size.x, main.hud.top_of_bar() - top).encloses(phone_rect), "under the clock and above the hotbar: %s" % phone_rect)
+	t.ok(not phone_rect.intersects(main.hud.corner()), "the clock shows: %s" % main.hud.corner())
+	main.close_panel()
+	main.free()
+	DirAccess.remove_absolute("user://test_view.cfg")
+	leave_session()

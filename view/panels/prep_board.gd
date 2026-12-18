@@ -1,0 +1,300 @@
+class_name PrepBoard
+extends Control
+
+# The cutting board in the prep strip: draws what PrepSteps says is happening, and turns the mouse into its presses, drags
+# and let-gos. The food is on the left, the bowl in the middle and the pile on the right. Spots on it go from (0, 0) at the
+# top left to (1, 1) at the bottom right, whatever size it is.
+
+signal happened(words: Array[String])
+
+# How long the knife takes to come down.
+const KNIFE_DOWN := 0.12
+# Board pictures are this many chunky pixels for each of theirs.
+const BIG := 2.0
+const WOOD := Color("d9a074")
+const WOOD_EDGE := Color("a5673d")
+const WOOD_GRAIN := Color("c98f5e")
+const PENCIL := Color("5c3524")
+const STICKER := Color("ffd45c")
+# What each dish is built in, and what it looks like finished and packed.
+const BASE := {"garden_salad": "bowl", "salad_sandwich": "plate", "pumpkin_wrap": "wrap_plain", "fruit_cup": "cup"}
+const PACKED := {"garden_salad": "bowl_lid", "salad_sandwich": "sandwich_paper", "pumpkin_wrap": "wrap_bag", "fruit_cup": "cup_lid"}
+const LAYER_PICTURES := {"loaves": "slice_bread", "lettuces": "layer_lettuce", "tomatoes": "layer_tomato"}
+# How see-through what the bowl still takes is drawn over it.
+const STILL_TAKES := 0.3
+
+var steps: PrepSteps:
+	set(value):
+		steps = value
+		_is_held = false
+		queue_redraw()
+# Whose name goes on the stickers.
+var maker := ""
+var _is_held := false
+# Where the mouse is, for the knife over the food it's on.
+var _mouse := Vector2(-1.0, -1.0)
+var _knife := 0.0
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	clip_contents = true
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+
+# How big a board pixel is, on screen.
+func dot() -> float:
+	return _dot()
+
+
+# The middle of serving k on the pile, in the board's own units: where it flies to the fridge from.
+func pile_point(k: int) -> Vector2:
+	return _at(_pile_spot(k, 0.0))
+
+
+func feed_press(at: Vector2) -> void:
+	if steps == null:
+		return
+	_is_held = true
+	_mouse = at
+	if size.x > 0.0:
+		steps.shape = Vector2(1.0, size.y / size.x)
+	_tell(steps.press(at))
+
+
+# The mouse moved over the board, with the button down or not: something picked up with a click follows it too.
+func feed_drag(at: Vector2) -> void:
+	_mouse = at
+	if steps != null and (_is_held or steps.held != ""):
+		_tell(steps.drag_to(at))
+
+
+func feed_release(at: Vector2) -> void:
+	_is_held = false
+	if steps != null:
+		_tell(steps.release(at))
+
+
+func _gui_input(event: InputEvent) -> void:
+	if size.x <= 0.0 or size.y <= 0.0:
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			feed_press(event.position / size)
+		else:
+			feed_release(event.position / size)
+		accept_event()
+	elif event is InputEventMouseMotion:
+		feed_drag(event.position / size)
+		accept_event()
+
+
+func _notification(what: int) -> void:
+	# Whatever's held goes back when the window loses the mouse, so nothing's left stuck to it.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and steps != null:
+		_is_held = false
+		_tell(steps.let_go())
+	elif what == NOTIFICATION_MOUSE_EXIT:
+		_mouse = Vector2(-1.0, -1.0)
+		# Something picked up with a click can't follow the mouse off the board, and a click out there is the world's.
+		if steps != null and not _is_held and steps.held != "":
+			_tell(steps.let_go())
+
+
+func _process(delta: float) -> void:
+	_knife = maxf(_knife - delta, 0.0)
+	if is_visible_in_tree():
+		queue_redraw()
+
+
+func _tell(words: Array[String]) -> void:
+	if "cut" in words:
+		_knife = KNIFE_DOWN
+	if not words.is_empty():
+		happened.emit(words)
+	queue_redraw()
+
+
+# ---- Drawing
+
+func _dot() -> float:
+	return Pixels.of(self) * BIG if is_inside_tree() else 6.0
+
+
+func _at(spot: Vector2) -> Vector2:
+	return spot * size
+
+
+# A board picture with its middle at a board spot.
+func _picture(name: String, spot: Vector2, tint := Color.WHITE, squash := 1.0) -> void:
+	_texture(PrepPictures.texture(name), spot, tint, squash)
+
+
+func _texture(texture: Texture2D, spot: Vector2, tint := Color.WHITE, squash := 1.0) -> void:
+	var dot := _dot()
+	var big := texture.get_size() * dot * Vector2(1.0, squash)
+	var corner := (_at(spot) - Vector2(big.x * 0.5, big.y - texture.get_size().y * dot * 0.5)).round()
+	draw_texture_rect(texture, Rect2(corner, big), false, tint)
+
+
+# How high a picture is, in board spots.
+func _high(name: String) -> float:
+	return PrepPictures.texture(name).get_size().y * _dot() / maxf(size.y, 1.0)
+
+
+func _draw() -> void:
+	var dot := _dot()
+	# The board, with a few lines of grain.
+	draw_rect(Rect2(Vector2.ZERO, size), WOOD_EDGE)
+	draw_rect(Rect2(Vector2.ONE * dot, size - Vector2.ONE * dot * 2.0), WOOD)
+	for i in 5:
+		var y := roundf(size.y * (0.15 + i * 0.17) / dot) * dot
+		var from := fposmod(i * 97.0, size.x * 0.5)
+		draw_rect(Rect2(Vector2(from, y), Vector2(size.x * 0.3, dot * 0.5)), WOOD_GRAIN)
+	if steps == null:
+		return
+	if steps.is_done():
+		_draw_pile(steps, 0.0, 1.0)
+		return
+	_draw_food()
+	if steps.held != "bowl":
+		_draw_bowl(PrepSteps.BOWL)
+	_draw_pile(steps, 0.0, 1.0)
+	_draw_held()
+
+
+# A chopped food's pile of pieces: its own picture, or slices for bread.
+func _pieces(food: String, spot: Vector2, tint := Color.WHITE) -> void:
+	var pieces := PrepPictures.pieces_of(food)
+	if pieces != "":
+		_picture(pieces, spot, tint)
+	else:
+		_picture("slice_bread", spot, tint)
+
+
+# Where piece k of a pile lies, around a food's spot: rows of three from the bottom, each row nudged along, so it looks
+# heaped. Bread's slices lean in a stack instead.
+func _heap_spot(food: String, spot: Vector2, k: int) -> Vector2:
+	var dot := _dot()
+	var piece := PrepPictures.texture(PrepPictures.piece_of(food)).get_size() * dot / size.max(Vector2.ONE)
+	# Steps are whole chunky pixels, so every piece's edges stay crisp and they're easy to count.
+	if food == "loaves":
+		return spot + Vector2((k % 2) * dot / maxf(size.x, 1.0), 0.18 - k * dot * 2.0 / maxf(size.y, 1.0))
+	var row := k / 3
+	var across := roundf(piece.x * size.x * 1.1 / dot) * dot / maxf(size.x, 1.0)
+	var up := roundf(piece.y * size.y * 0.8 / dot) * dot / maxf(size.y, 1.0)
+	return spot + Vector2(((k % 3) - 1 + (row % 2) * 0.5) * across, 0.16 - row * up)
+
+
+# A chopped food's pile, one picture for each piece left.
+func _draw_heap(food: String, spot: Vector2) -> void:
+	for k in steps.left_of(food):
+		_picture(PrepPictures.piece_of(food), _heap_spot(food, spot, k))
+
+
+func _draw_food() -> void:
+	var dot := _dot()
+	for i in steps.foods.size():
+		var spot := Vector2(steps.food_x(i), 0.6)
+		if steps.is_cut(i):
+			_draw_heap(steps.foods[i], spot)
+			continue
+		var icon := Icons.texture(steps.foods[i])
+		_texture(icon, spot)
+		# Each cut so far is a gap across it.
+		var wide := icon.get_size().x * dot
+		for j in steps.cuts[i]:
+			var x := roundf(_at(spot).x - wide * 0.5 + wide * (j + 1) / (PrepSteps.CUTS + 1.0))
+			draw_rect(Rect2(Vector2(x, size.y * 0.3), Vector2(dot * 0.5, size.y * 0.55)), WOOD)
+	if steps.step != PrepSteps.CHOP:
+		return
+	# The knife hangs over the food under the mouse, and comes down when it cuts.
+	var over := steps.food_at(_mouse) if _mouse.y >= 0.0 else -1
+	if over < 0 or steps.is_cut(over):
+		return
+	var lift := 0.0 if _knife > 0.0 else 0.12
+	_picture("knife", Vector2(clampf(_mouse.x, steps.food_x(over) - 0.04, steps.food_x(over) + 0.04), 0.4 - lift))
+
+
+# What's in the bowl so far, or the packed serving once it's finished, at spot.
+func _draw_bowl(spot: Vector2) -> void:
+	var dish := steps.dish
+	if steps.step == PrepSteps.STACK:
+		_picture(PACKED[dish], spot)
+		return
+	# What it still takes, faint, above it, in the order a sandwich goes.
+	var left: Array = PrepSteps.NEEDS[dish].duplicate()
+	for had in steps.in_bowl:
+		left.erase(had)
+	for i in left.size():
+		_pieces(left[i], Vector2(spot.x + (i - (left.size() - 1) * 0.5) * 0.06, 0.16), Color(1.0, 1.0, 1.0, STILL_TAKES))
+	match dish:
+		"salad_sandwich":
+			var y := spot.y + 0.2
+			_picture("plate", Vector2(spot.x, y))
+			y -= _high("plate") * 0.6
+			for food in steps.in_bowl:
+				var name: String = LAYER_PICTURES[food]
+				_picture(name, Vector2(spot.x, y))
+				y -= _high(name) * 0.8
+		"pumpkin_wrap":
+			if steps.is_filled():
+				var left_to_roll := 1.0 - steps.rolled
+				if left_to_roll > 0.02:
+					_picture("wrap_flat", spot, Color.WHITE, maxf(left_to_roll, 0.15))
+				_picture("wrap_rolled", spot + Vector2(0.0, -0.3 * left_to_roll))
+				# Marks either side say to drag across.
+				for side in [-1.0, 1.0]:
+					draw_rect(Rect2(_at(spot + Vector2(side * 0.1, 0.0)), Vector2(_dot() * 2.0, _dot())), PENCIL)
+			else:
+				_picture("wrap_plain", spot)
+				for i in steps.in_bowl.size():
+					_pieces(steps.in_bowl[i], spot + Vector2((i - 0.5) * 0.04, -0.02))
+		_:
+			_picture(BASE[dish], spot)
+			for i in steps.in_bowl.size():
+				_pieces(steps.in_bowl[i], spot + Vector2((i - (steps.in_bowl.size() - 1) * 0.5) * 0.035, -0.14 - i * 0.03))
+
+
+# What's carried goes with the mouse.
+func _draw_held() -> void:
+	match steps.held:
+		"", "roll":
+			pass
+		"bowl":
+			_draw_bowl(steps.hand)
+		_:
+			_picture(PrepPictures.piece_of(steps.held), steps.hand)
+
+
+# Where a serving on the pile goes: two side by side, then up.
+func _pile_spot(k: int, off: float) -> Vector2:
+	return Vector2(0.86 + (k % 2) * 0.09 + off, 0.78 - (k / 2) * 0.34)
+
+
+# The finished servings on the pile, with the maker's sticker on the top one. An empty pile shows faintly where they go.
+func _draw_pile(on: PrepSteps, off: float, fade: float) -> void:
+	var tint := Color(1.0, 1.0, 1.0, fade if off > 0.0 else 1.0)
+	var packed: String = PACKED[on.dish]
+	if on.stacked == 0:
+		_picture(packed, _pile_spot(0, off), Color(1.0, 1.0, 1.0, STILL_TAKES * 0.6))
+		return
+	for k in on.stacked:
+		_picture(packed, _pile_spot(k, off), tint)
+	if maker != "":
+		_sticker(_pile_spot(on.stacked - 1, off), tint)
+
+
+# A small sticker with the maker's first letter on it.
+func _sticker(spot: Vector2, tint: Color) -> void:
+	var dot := _dot()
+	var words := maker.left(1).to_upper()
+	var font_size := Brush.WORDS - 5
+	var wide := Brush.words_size(words, -1.0, font_size).x + dot
+	var high := Brush.capital(font_size) + dot
+	var corner := (_at(spot) + Vector2(-wide * 0.5, dot * 1.5)).round()
+	draw_rect(Rect2(corner, Vector2(wide, high)), STICKER * tint)
+	Brush.write(self, words, corner + Vector2(dot * 0.5, high - dot * 0.5), Brush.DARK * tint, font_size)

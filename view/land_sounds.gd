@@ -15,6 +15,9 @@ const MAKING := {"planks": ["saw", 0.62], "bricks": ["chisel", 0.48], "wood": ["
 # After this many of those in a row they're quieter, and further apart.
 const LOUD_STROKES := 5
 const QUIET_STROKE := 0.4
+# Someone else chopping at a prep table: how often, and how loud.
+const KNIFE_EVERY := 0.5
+const KNIFE_LOUD := 0.3
 const QUIET_EVERY := 1.7
 const ON_PATHS := {"gravel_path": "step_gravel", "stone_path": "step_stone", "deck": "step_boards", "timber_floor": "step_boards", "stone_floor": "step_stone"}
 # The sum of these is how much quieter other people's boots are, so a crowd isn't a stampede.
@@ -58,6 +61,7 @@ var _houses: Houses
 var _luck := RandomNumberGenerator.new()
 var _steps := {}
 var _until_stroke := {}
+var _until_chop := {}
 var _strokes := {}
 var _until_call := {}
 var _doing := {}
@@ -216,6 +220,7 @@ func step(seconds: float, hour: float, weather: WeatherView, shut: float) -> voi
 	_now += seconds
 	_hear_boots()
 	_hear_work(seconds)
+	_hear_prep(seconds)
 	_hear_road()
 	_hear_bush(seconds, fposmod(hour, 24.0), weather.wet)
 	var heard := weather_at(weather.wet, weather.heavy, weather.storm, shut)
@@ -322,6 +327,23 @@ func _hear_work(seconds: float) -> void:
 		if is_settled:
 			_until_stroke[who] *= QUIET_EVERY
 		_sounds.play_at(how[0], at, 0.9 * (QUIET_STROKE if is_settled else 1.0))
+
+
+# A quiet knife on the board from anyone else making food by hand. My own board makes its own sounds.
+func _hear_prep(seconds: float) -> void:
+	var prepping: Dictionary = Session.state.get("prepping", {})
+	for who in _until_chop.keys():
+		if not prepping.has(who):
+			_until_chop.erase(who)
+	for who in prepping:
+		if who == Session.me or not prepping[who].get("by_hand", false):
+			continue
+		_until_chop[who] = _until_chop.get(who, 0.0) - seconds
+		var at: Variant = _work_at(who)
+		if _until_chop[who] > 0.0 or at == null:
+			continue
+		_until_chop[who] = KNIFE_EVERY * _luck.randf_range(0.8, 1.3)
+		_sounds.play_at("chop", at, KNIFE_LOUD)
 
 
 func _work_at(who: Variant) -> Variant:

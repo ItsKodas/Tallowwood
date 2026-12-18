@@ -67,6 +67,31 @@ func test_under_open_panels(t):
 	await _end(tree, main, started[2])
 
 
+# The sideways phone fills most of the window, so news goes over the middle at its usual width, not in a sliver beside it.
+func test_full_width_over_the_sideways_phone(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var main: Main = started[1]
+	var news := main.around.news
+	news.say("Hollow Hill: Rocks are on the way, and here's a good deal more to say so it wraps.")
+	news.beside = 0.0
+	var usual := news._size_of(news._lines[0])
+	main.toggle_phone(PhonePanel.HOME)
+	for frame in 3:
+		await tree.process_frame
+	t.ok(news.beside > 0.0, "beside the upright phone, as before: %s" % news.beside)
+	main.panel.show_app(PhonePanel.STORAGE)
+	for frame in 3:
+		await tree.process_frame
+	t.ok(main.panel.is_sideways, "")
+	t.eq(news.beside, 0.0, "not beside the sideways phone")
+	var box := news._size_of(news._lines[0])
+	t.eq(box, usual, "its usual width")
+	t.eq(news.left_of(box), (news.size.x - box.x) / 2.0, "in the middle")
+	main.close_panel()
+	await _end(tree, main, started[2])
+
+
 func _begin(tree: SceneTree) -> Array:
 	var land := Homestead.start(7)
 	land.arrive(SAM, Looks.clean({"name": SAM}))

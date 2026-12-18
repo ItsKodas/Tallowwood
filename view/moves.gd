@@ -69,6 +69,12 @@ const SWINGS := {
 		0.45: {"lean": 0.18, "twist": -0.12, "drop": 0.02, "at": Vector3(-0.16, 0.7, 0.3), "along": Vector3(-0.3, 0.1, 0.95), "edge": Vector3(0.95, 0.0, 0.3), "slide": 0.04, "left": Vector3(0.2, 0.62, 0.26), "fast": 0.5},
 		0.7: {"lean": 0.22, "twist": 0.0, "drop": 0.03, "at": Vector3(-0.12, 0.62, 0.3), "along": Vector3(0.0, -0.75, 0.66), "edge": Vector3(0.0, -0.66, -0.75), "slide": 0.04, "left": Vector3(0.2, 0.62, 0.26)},
 	},
+	# Chopping on the prep table: a short lift and a quick chop down onto the board, the other hand holding what's cut.
+	"knife": {
+		0.0: {"lean": 0.24, "twist": 0.04, "drop": 0.03, "at": Vector3(-0.12, 0.64, 0.3), "along": Vector3(0.0, -0.35, 0.94), "edge": Vector3(0.0, -0.94, -0.35), "slide": 0.02, "left": Vector3(0.16, 0.6, 0.3)},
+		0.35: {"lean": 0.2, "twist": 0.0, "drop": 0.02, "at": Vector3(-0.12, 0.74, 0.28), "along": Vector3(0.0, -0.05, 1.0), "edge": Vector3(0.0, -1.0, -0.05), "slide": 0.02, "left": Vector3(0.16, 0.6, 0.3)},
+		0.5: {"lean": 0.26, "twist": 0.06, "drop": 0.04, "at": Vector3(-0.12, 0.6, 0.31), "along": Vector3(0.0, -0.5, 0.86), "edge": Vector3(0.0, -0.86, -0.5), "slide": 0.02, "left": Vector3(0.16, 0.6, 0.3), "fast": 3.0},
+	},
 	# Back and forth, leaning on the plank with the other hand.
 	"saw": {
 		0.0: {"lean": 0.38, "twist": -0.22, "drop": 0.05, "at": Vector3(-0.2, 0.78, 0.12), "along": Vector3(0.06, -0.3, 1.0), "edge": Vector3(0.0, -1.0, -0.3), "slide": 0.06, "left": Vector3(0.2, 0.64, 0.3)},

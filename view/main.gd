@@ -32,6 +32,8 @@ const TANK_SAYS := "Rainwater tank: %d of %d. Fill a watering can here."
 # How bright the lamps' pools are before the night closes in, at dusk or in a storm by day, so they stay small spots.
 const DUSK_SHARE := 0.25
 
+# How long each chop of the knife takes at the prep table.
+const KNIFE_PACE := 0.45
 var screen := PixelScreen.new()
 var folks := Folks.new()
 var hands: Hands
@@ -300,6 +302,7 @@ func _process(delta: float) -> void:
 	if arrival != null:
 		arrival.step(delta)
 		arrival.show_box(not around.has_menu())
+	_keep_storage_map()
 	if not Session.is_paused() or arrival != null and not around.has_menu():
 		hands.step(delta, _pointer, _hands_free())
 		# Both are kept maps, so this only draws again when something changed.
@@ -307,6 +310,7 @@ func _process(delta: float) -> void:
 		_car_parks.show_map(LaneMap.of(state) if placing.is_empty() else LaneMap.preview(state, placing.ghosts, placing.moving))
 		folks.point_at(hands.person_at_pointer(folks.everyone() + _highway.everyone()) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
 		folks.is_thinking = panel is CraftPanel
+		_chop_while_prepping()
 		_walk_to_bed(delta)
 		if folks.keys.are_free() and Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO:
 			take_over()
@@ -758,6 +762,8 @@ func _on_changed(change: Dictionary) -> void:
 		"made_dish":
 			if change.by == Session.me:
 				_overlay.float_up(change.dish, "+%d" % change.many, Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot)
+				if panel is PrepStrip and change.id == panel.id:
+					panel.made(change.dish, change.many)
 		"emptied":
 			var box: Vector2 = Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot
 			if change.money > 0:
@@ -846,7 +852,9 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == "fridge" and not Session.state.people[Session.me].get("plates", []).is_empty() and many == Things.STACK:
 		Session.ask("put_plates", {"id": id})
 	elif build.has("slots"):
-		_open(StoragePanel.new(id))
+		var storage := StoragePanel.new(id)
+		storage.set_up.connect(_set_up)
+		_open(storage)
 	elif build.has("sells"):
 		_open(SignPanel.new(id))
 	elif Things.BUILDS[build.what].get("makes", false):
@@ -856,7 +864,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == "donation_box":
 		Session.ask("empty_box", {"id": id})
 	elif build.what == "prep_table":
-		_open(PrepPanel.new(id))
+		_open(PrepStrip.new(id, _sounds.play))
 	elif build.what == "menu_board":
 		_open(MenuPanel.new(id))
 	elif Parking.is_bay(build.what):
@@ -966,6 +974,43 @@ func toggle_phone(app := "") -> void:
 			close_panel()
 			_picking_post = name)
 		_open(phone)
+
+
+# The world's Set up: the phone, sideways on Storage, with that one picked.
+func _set_up(id: int) -> void:
+	close_panel()
+	toggle_phone(PhonePanel.STORAGE)
+	if panel is PhonePanel and panel.storage() != null:
+		panel.storage().pick([id])
+
+
+# The Storage app's map, while it's open on the phone, or null.
+func _storage_map() -> StorageMap:
+	return panel.storage().map if panel is PhonePanel and panel.storage() != null else null
+
+
+# While Storage is open, WASD looks round its map and I stay put, unless the M map or build mode has the keys. The keys
+# come back by themselves once the app's gone.
+func _keep_storage_map() -> void:
+	var storing := _storage_map()
+	if storing == null:
+		return
+	panel.storage().spots_from = _storage_spots
+	if map.visible or build_mode.is_on:
+		folks.keys.give_back(storing)
+	else:
+		folks.keys.take(storing)
+	storing.has_keys = folks.keys.are_free_but(storing)
+
+
+# Everyone here and every staff walker, for the Storage map's dots.
+func _storage_spots() -> Array:
+	var out: Array = folks.all_places().values()
+	for one: Dictionary in Session.state.get("staff", {}).values():
+		var above: Variant = _highway.above(one.get("look", 0))
+		if above is Vector3:
+			out.append(Vector2(above.x, above.z))
+	return out
 
 
 # E: sits me down beside a seat, and otherwise shows me and my backpack. With something open, it closes it.
@@ -1141,11 +1186,16 @@ func _place_panel() -> void:
 	if panel == null:
 		hud.make_way(0.0)
 		return
-	var room := Vector2(size.x, hud.top_of_bar())
+	if panel is PrepStrip:
+		_place_strip()
+		return
+	# A sideways phone goes under the clock in the corner, so it never covers it.
+	var top := hud.corner().end.y if panel is PhonePanel and panel.is_sideways else 0.0
+	var room := Vector2(size.x, hud.top_of_bar() - top)
 	if panel is PhonePanel:
 		panel.room = room - Vector2.ONE * Hud.MARGIN
 	panel.reset_size()
-	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO)
+	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO) + Vector2(0.0, top)
 	hud.make_way(0.0)
 	if panel is CharacterPanel:
 		return
@@ -1167,6 +1217,28 @@ func _place_panel() -> void:
 		return
 	if Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
+
+
+# Making food goes along the bottom, so the counter and the road stay in view. Walking off closes it, which frees the table
+# before the host notices I've gone.
+func _place_strip() -> void:
+	if not Session.state.builds.has(panel.id) or Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
+		close_panel()
+		return
+	panel.custom_minimum_size.x = minf(size.x - Hud.MARGIN * 2.0, PrepStrip.WIDE)
+	panel.reset_size()
+	panel.position = Vector2((size.x - panel.size.x) / 2.0, hud.top_of_bar() - panel.size.y - Hud.MARGIN).round()
+	hud.make_way(0.0)
+
+
+# While I'm making food by hand, my character chops at the table, for everyone to see.
+func _chop_while_prepping() -> void:
+	var is_prepping: bool = Session.state.get("prepping", {}).get(Session.me, {}).get("by_hand", false)
+	if is_prepping and folks.work in ["", "knife"]:
+		folks.work = "knife"
+		folks.pace = KNIFE_PACE
+	elif not is_prepping and folks.work == "knife":
+		folks.work = ""
 
 
 # What I can do right now, for the line above the hotbar.
@@ -1467,6 +1539,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo and map.visible:
 		if folks.keys.are_free_but(map):
 			_hear_map_key(event)
+	elif event is InputEventKey and event.pressed and not event.echo and _storage_map() != null:
+		# Only walking is the map's: P and the rest still work.
+		if folks.keys.are_free_but(_storage_map()):
+			_hear_key(event)
 	elif event is InputEventKey and event.pressed and not event.echo and folks.keys.are_free():
 		_hear_key(event)
 

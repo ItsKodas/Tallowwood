@@ -172,7 +172,7 @@ func test_staff_make_whats_low(t):
 	# What they make with is in the crate by the table.
 	var crate := put("crate", Vector2i(19, 9))
 	land.set_build(crate, {"slots": [{"item": "lettuces", "count": 4}, {"item": "tomatoes", "count": 4}, {"item": "radishes", "count": 4}, null]})
-	drive_all(40.0)
+	drive_all(Dishes.PREP_SECONDS * Dishes.STAFF_SLOWER + 10.0)
 	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 5, "a lot of salads, slower than us")
 	t.eq(Bag.count(land.state.builds[crate].slots, "lettuces"), 3, "")
 
@@ -299,3 +299,40 @@ func test_a_reload_clears_the_counter(t):
 	var save := land.saved()
 	land = Homestead.new(save.state, save.today)
 	t.eq([land.state.builds[counter].get("ticket"), land.state.builds[counter].get("waiting", 0)], [null, 0], "")
+
+
+func test_staff_still_wait_out_the_bar(t):
+	kitchen()
+	sign_up()
+	var name := hired()
+	land.request(SAM, "staff_set", {"name": name, "fields": {"job": "prep", "post": table}})
+	land._spots[SAM] = Vector2(30.0, 3.0)
+	var crate := put("crate", Vector2i(19, 9))
+	land.set_build(crate, {"slots": [{"item": "lettuces", "count": 8}, {"item": "tomatoes", "count": 8}, {"item": "radishes", "count": 8}, null]})
+	for i in 600:
+		drive_all(0.05)
+		if land.state.prepping.has(name):
+			break
+	var job: Dictionary = land.state.prepping.get(name, {})
+	t.ok(job.has("left") and not job.get("by_hand", false), "on the bar")
+	drive_all(Dishes.PREP_SECONDS * Dishes.STAFF_SLOWER + 0.2)
+	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 5, "made on their own")
+
+
+func test_we_take_over_by_hand(t):
+	kitchen()
+	sign_up()
+	var name := hired()
+	land.request(SAM, "staff_set", {"name": name, "fields": {"job": "prep", "post": table}})
+	land._spots[SAM] = Vector2(30.0, 3.0)
+	var crate := put("crate", Vector2i(19, 9))
+	land.set_build(crate, {"slots": [{"item": "lettuces", "count": 8}, {"item": "tomatoes", "count": 8}, {"item": "radishes", "count": 8}, null]})
+	for i in 60:
+		drive_all(0.5)
+		if land.state.prepping.has(name):
+			break
+	land._spots[SAM] = Vector2(21.0, 8.6)
+	t.eq(land.request(SAM, "prep", {"id": table, "dish": "garden_salad"}), "", "")
+	t.ok(land.state.prepping[SAM].get("by_hand", false), "ours is by hand")
+	drive_all(5.0)
+	t.ok(not land.state.prepping.has(name), "they've stepped aside")

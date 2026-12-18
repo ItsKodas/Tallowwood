@@ -680,6 +680,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return staff.set_up(name, args.name, args.fields) if _are(args, {"name": TYPE_STRING, "fields": TYPE_DICTIONARY}) else NONSENSE
 		"stop_prep":
 			return kitchen.stop(name)
+		"prep_done":
+			return kitchen.prep_done(name, args.id, args.dish, args.again) if _are(args, {"id": TYPE_INT, "dish": TYPE_STRING, "again": TYPE_BOOL}) else NONSENSE
 		"take_plate":
 			return kitchen.take_plate(name, args.id, args.dish) if _are(args, {"id": TYPE_INT, "dish": TYPE_STRING}) else NONSENSE
 		"put_plates":
@@ -706,6 +708,17 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return ""
 		"private":
 			return _make_private(name, args.id, args.is_private) if _are(args, {"id": TYPE_INT, "is_private": TYPE_BOOL}) else NONSENSE
+		"takes", "paste_takes":
+			# Anyone, from anywhere: it's what storage takes, not a hand on it.
+			if not _are(args, {"ids": TYPE_ARRAY}) or args.ids.size() > Storing.MOST_AT_ONCE or not args.ids.all(func(id): return id is int):
+				return NONSENSE
+			if action == "takes":
+				if not _are(args, {"tag": TYPE_STRING, "item": TYPE_STRING, "is_on": TYPE_BOOL}):
+					return NONSENSE
+				return _set_takes(name, args.ids, args.tag, args.item, args.is_on)
+			if not args.has("takes") or not (args.takes == null or args.takes is Dictionary):
+				return NONSENSE
+			return _paste_takes(name, args.ids, args.takes)
 		"open_up":
 			return _open_up(name, args.id, args.is_closed) if _are(args, {"id": TYPE_INT, "is_closed": TYPE_BOOL}) else NONSENSE
 		"keep":
@@ -1718,7 +1731,7 @@ func _store(name: String, id: int, slot: int, many: int, list := "bar") -> Strin
 	if slot < 0 or slot >= bar.size() or bar[slot] == null or many < 1:
 		return NONSENSE
 	var build: Dictionary = state.builds[id]
-	if not takes(build.what, bar[slot].item):
+	if not Storing.wants(build, bar[slot].item):
 		return WONT_TAKE
 	var slots: Array = build.slots.duplicate(true)
 	if Bag.pour_like(bar, slot, slots, many) == 0:
@@ -1782,13 +1795,17 @@ func _store_all(name: String, id: int, only_matching: bool, from_near := false) 
 	var carry := carried(name)
 	var slots: Array = build.slots.duplicate(true)
 	var found := false
+	var refused := false
 	var moved := 0
 	for bar in [carry.bar, carry.pack]:
 		var goes_in := range(bar.size()).filter(func(i): return bar[i] != null and puts_in(build, bar[i].item, only_matching))
 		found = found or not goes_in.is_empty()
+		refused = refused or range(bar.size()).any(func(i): return bar[i] != null and not stays_on_you(bar[i].item) and takes(build.what, bar[i].item) and not Storing.wants(build, bar[i].item))
 		for i in goes_in:
 			moved += Bag.pour(bar, i, slots, bar[i].count)
 	if not found:
+		if refused:
+			return WONT_TAKE
 		return NOTHING_MATCHES if only_matching and not Things.is_stockpile(build.what) else NOTHING_TO_STORE
 	if moved == 0:
 		return FULL
@@ -1799,7 +1816,7 @@ func _store_all(name: String, id: int, only_matching: bool, from_near := false) 
 
 # Whether this goes in, putting everything in or only what it already has. A stockpile takes all of its own kind.
 static func puts_in(build: Dictionary, item: String, only_matching: bool) -> bool:
-	return not stays_on_you(item) and takes(build.what, item) and (not only_matching or Things.is_stockpile(build.what) or Bag.count(build.slots, item) > 0)
+	return not stays_on_you(item) and Storing.wants(build, item) and (not only_matching or Things.is_stockpile(build.what) or Bag.count(build.slots, item) > 0)
 
 
 # What putting in what matches would leave someone carrying, or {} if none of it would go in.
@@ -1949,6 +1966,46 @@ func set_no_parking(name: String, from: int, to: int, is_on: bool) -> String:
 		return NONSENSE
 	change({"do": "no_parking", "by": name, "from": mini(from, to), "to": maxi(from, to), "is_on": is_on})
 	return ""
+
+
+# One tag or item switched on or off for each of these that can be set up. A bad tag or item changes nothing.
+func _set_takes(name: String, ids: Array, tag: String, item: String, is_on: bool) -> String:
+	if (tag == "") == (item == "") or (tag != "" and not tag in Storing.TAGS) or (item != "" and not Things.ITEMS.has(item)):
+		return NONSENSE
+	for id in ids:
+		if state.builds.has(id) and Storing.can_set(state.builds[id].what):
+			_write_takes(name, id, Storing.toggled(state.builds[id], tag, item, is_on))
+	return ""
+
+
+# A setup copied from somewhere else, or null to open them to Anything. Each keeps to what it can take, and any that can
+# take none of it is left as it is.
+func _paste_takes(name: String, ids: Array, takes: Variant) -> String:
+	if not Storing.is_sound(takes):
+		return NONSENSE
+	for id in ids:
+		if state.builds.has(id) and Storing.can_set(state.builds[id].what):
+			var kept: Variant = Storing.cleaned(takes, state.builds[id].what)
+			if takes == null or kept != null:
+				_write_takes(name, id, kept)
+	return ""
+
+
+# Sets the setup, with whoever set it, if it's different from what's there.
+func _write_takes(name: String, id: int, takes: Variant) -> void:
+	var build: Dictionary = state.builds[id]
+	var now: Variant = build.get("takes")
+	if now != null:
+		now = {"tags": now.tags, "items": now.items}
+	if takes == now:
+		return
+	if takes == null:
+		# set_build merges, so it can't erase the key.
+		var rest := build.duplicate(true)
+		rest.erase("takes")
+		change({"do": "build", "id": id, "build": rest})
+	else:
+		set_build(id, {"takes": {"tags": takes.tags, "items": takes.items, "by": name}})
 
 
 func set_build(id: int, fields: Dictionary) -> void:
@@ -2185,17 +2242,26 @@ func _look_after_the_absent() -> Array:
 		if person.here:
 			continue
 		var carry := carried(name)
+		var ids := []
+		var copies := {}
 		for id in state.builds:
 			var build: Dictionary = state.builds[id]
 			if not build.has("slots") or build.left > 0 or Things.is_loose(build.what):
 				continue
-			var slots: Array = build.slots.duplicate(true)
-			for bar in [carry.bar, carry.pack]:
-				for i in bar.size():
-					if bar[i] != null and not stays_on_you(bar[i].item) and takes(build.what, bar[i].item):
-						Bag.pour(bar, i, slots, bar[i].count)
-			if slots != build.slots:
-				set_build(id, {"slots": slots})
+			ids.append(id)
+			copies[id] = build.slots.duplicate(true)
+		for bar in [carry.bar, carry.pack]:
+			for i in bar.size():
+				if bar[i] == null or stays_on_you(bar[i].item):
+					continue
+				for id in Storing.wanting_first(state, ids, bar[i].item):
+					if takes(state.builds[id].what, bar[i].item):
+						Bag.pour(bar, i, copies[id], bar[i].count)
+						if bar[i] == null:
+							break
+		for id in ids:
+			if copies[id] != state.builds[id].slots:
+				set_build(id, {"slots": copies[id]})
 		var were_making := making.store_for(name)
 		var has_changed: bool = carry.bar != person.bar or carry.pack != person.pack
 		if has_changed or were_making:

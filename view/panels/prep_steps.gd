@@ -1,0 +1,258 @@
+class_name PrepSteps
+extends RefCounted
+
+# What's happening on the prep board, with nothing drawn. Three places, left to right: the food, the bowl and the pile.
+# 1 Chop: click each food a few times and it falls into pieces. 2 Put together: drag a piece of each kind into the bowl (a
+# wrap is then rolled with a drag across it). 3 Stack: drag the finished one onto the pile, and a fresh bowl comes. Steps 2
+# and 3 go round until the lot's all on the pile. Nothing can be lost: a piece or bowl let go in the wrong place goes back.
+# Spots on the board go from (0, 0) at the top left to (1, 1) at the bottom right. Each call says what happened, for the
+# sounds and pictures: "cut", "pick", "drop", "miss", "roll", "pack" (a serving's finished), "stack", "next" when the step
+# changes, and "done".
+
+const CUTS := 3
+# A lot is built in at most this many servings, each a bowl's worth, whatever it makes, so a big lot is no longer to make.
+const MOST := 4
+# A press and let go with the mouse never further apart than this (of the board's width, up and down too) is a click, which
+# keeps hold of what it picked up until the next click.
+const CLICK := 0.03
+# Clicks on a filled wrap that roll it, for whoever doesn't drag.
+const ROLL_CLICKS := 3
+# What each serving takes, in the order a sandwich is stacked. The flat wrap and the bowl, plate and cup aren't cut.
+const NEEDS := {
+	"garden_salad": ["lettuces", "tomatoes", "radishes"],
+	"salad_sandwich": ["loaves", "lettuces", "tomatoes", "loaves"],
+	"pumpkin_wrap": ["pumpkins", "tomatoes"],
+	"fruit_cup": ["strawberries", "pineapples"],
+}
+# The foods sit side by side across this much of the board, and anywhere up and down their slot is on them.
+const FOOD_FROM := 0.02
+const FOOD_TO := 0.5
+const BOWL := Vector2(0.65, 0.62)
+# How far either side of the bowl still drops into it, top to bottom.
+const BOWL_REACH := 0.11
+# Right of this is the pile.
+const PILE_FROM := 0.8
+# How far across a drag rolls a whole wrap.
+const ROLL_SPAN := 0.16
+
+const CHOP := 0
+const TOGETHER := 1
+const STACK := 2
+const DONE := 3
+
+var dish: String
+var plates: int
+var step := CHOP
+var foods: Array[String] = []
+var cuts: Array[int] = []
+# What's in the bowl now, in the order it went in.
+var in_bowl: Array[String] = []
+# How far the wrap's rolled, from 0 to 1.
+var rolled := 0.0
+var stacked := 0
+# What's being carried: a food, "bowl", or "roll" while a wrap's being rolled. Where it is.
+var held := ""
+var hand := Vector2.ZERO
+# How high the board is for its width, so a click's wobble is measured the same up and down as across.
+var shape := Vector2.ONE
+var _picked_at := Vector2.ZERO
+# The mouse has gone further than a click since the press.
+var _wandered := false
+# The click that put something down has its let-go still to come, which does nothing.
+var _is_put_down := false
+var _roll_from := 0.0
+var _rolled_before := 0.0
+
+
+func _init(for_dish: String, many: int) -> void:
+	dish = for_dish
+	plates = many
+	for food in NEEDS[dish]:
+		if not food in foods:
+			foods.append(food)
+			cuts.append(0)
+
+
+func is_done() -> bool:
+	return step == DONE
+
+
+# The middle of food i.
+func food_x(i: int) -> float:
+	return FOOD_FROM + (i + 0.5) * (FOOD_TO - FOOD_FROM) / foods.size()
+
+
+func food_at(at: Vector2) -> int:
+	var half := (FOOD_TO - FOOD_FROM) * 0.5 / foods.size()
+	for i in foods.size():
+		if absf(at.x - food_x(i)) <= half:
+			return i
+	return -1
+
+
+func is_cut(i: int) -> bool:
+	return cuts[i] >= CUTS
+
+
+# How many pieces of food are left on its pile, once it's chopped: what the lot takes, less what's in the bowl, on the pile
+# of finished ones, and in hand.
+func left_of(food: String) -> int:
+	var each: int = NEEDS[dish].count(food)
+	return each * (plates - stacked) - in_bowl.count(food) - (1 if held == food else 0)
+
+
+func is_on_bowl(at: Vector2) -> bool:
+	return absf(at.x - BOWL.x) <= BOWL_REACH and at.y >= 0.0 and at.y <= 1.0
+
+
+# Everything's in. A wrap still has to be rolled.
+func is_filled() -> bool:
+	return in_bowl.size() == NEEDS[dish].size()
+
+
+func can_take(food: String) -> bool:
+	var left: Array = NEEDS[dish].duplicate()
+	for had in in_bowl:
+		left.erase(had)
+	if not food in left:
+		return false
+	if dish == "salad_sandwich":
+		# Bread on the bottom, the filling, then bread on top.
+		return food == "loaves" if in_bowl.is_empty() else (food != "loaves" or left.size() == 1)
+	return true
+
+
+func press(at: Vector2) -> Array[String]:
+	if held != "" and held != "roll":
+		# Picked up with a click: this click puts it down, back on its own pile too.
+		var put := _put(at)
+		_is_put_down = true
+		return put
+	hand = at
+	_picked_at = at
+	_wandered = false
+	var said: Array[String] = []
+	match step:
+		CHOP:
+			var i := food_at(at)
+			if i >= 0 and not is_cut(i):
+				cuts[i] += 1
+				said.append("cut")
+				if not cuts.any(func(n): return n < CUTS):
+					_next(TOGETHER, said)
+		TOGETHER:
+			if dish == "pumpkin_wrap" and is_filled() and is_on_bowl(at):
+				held = "roll"
+				_roll_from = at.x
+				_rolled_before = rolled
+			elif food_at(at) >= 0 and left_of(foods[food_at(at)]) > 0:
+				held = foods[food_at(at)]
+				said.append("pick")
+		STACK:
+			if is_on_bowl(at):
+				held = "bowl"
+				said.append("pick")
+	return said
+
+
+# The mouse moved, with the button down or not.
+func drag_to(at: Vector2) -> Array[String]:
+	hand = at
+	var said: Array[String] = []
+	if held != "" and ((at - _picked_at) * shape).length() >= CLICK:
+		_wandered = true
+	if held == "roll":
+		var now := clampf(_rolled_before + absf(at.x - _roll_from) / ROLL_SPAN, 0.0, 1.0)
+		if now > rolled + 0.001:
+			rolled = now
+			said.append("roll")
+			if rolled >= 0.999:
+				held = ""
+				said.append("pack")
+				_next(STACK, said)
+	return said
+
+
+func release(at: Vector2) -> Array[String]:
+	hand = at
+	var said: Array[String] = []
+	if _is_put_down:
+		_is_put_down = false
+		return said
+	if held == "roll":
+		held = ""
+		if not _wandered:
+			rolled = minf(rolled + 1.0 / ROLL_CLICKS + 0.001, 1.0)
+			said.append("roll")
+			if rolled >= 0.999:
+				said.append("pack")
+				_next(STACK, said)
+		return said
+	if held != "" and not _wandered:
+		# A click: it stays in hand till the next one.
+		return said
+	return _put(at)
+
+
+# Puts down what's held at at: onto the bowl or the pile if it goes there, or back where it came from.
+func _put(at: Vector2) -> Array[String]:
+	var said: Array[String] = []
+	var was := held
+	held = ""
+	match was:
+		"", "roll":
+			pass
+		"bowl":
+			if at.x >= PILE_FROM:
+				stacked += 1
+				in_bowl.clear()
+				rolled = 0.0
+				said.append("stack")
+				if stacked >= plates:
+					step = DONE
+					said.append("done")
+				else:
+					_next(TOGETHER, said)
+			else:
+				said.append("miss")
+		_:
+			if is_on_bowl(at) and can_take(was):
+				in_bowl.append(was)
+				said.append("drop")
+				if is_filled() and dish != "pumpkin_wrap":
+					said.append("pack")
+					_next(STACK, said)
+			else:
+				said.append("miss")
+	return said
+
+
+# The mouse has gone (the window lost focus): whatever's held goes back.
+func let_go() -> Array[String]:
+	_is_put_down = false
+	if held == "roll" or held == "":
+		held = ""
+		return [] as Array[String]
+	held = ""
+	return ["miss"] as Array[String]
+
+
+func _next(to: int, said: Array[String]) -> void:
+	step = to
+	said.append("next")
+
+
+# The line under the board: what to do now.
+func words() -> String:
+	match step:
+		CHOP:
+			return "Click each one to chop it"
+		TOGETHER:
+			if dish == "pumpkin_wrap" and is_filled():
+				return "Drag across to roll it"
+			if dish == "salad_sandwich":
+				return "Drag in a slice of bread" if in_bowl.is_empty() else ("Bread on top" if can_take("loaves") else "Drag in the filling")
+			return "Drag the pieces in"
+		STACK:
+			return "Drag it onto the pile"
+	return "Into the fridge"
