@@ -242,10 +242,15 @@ const BACK := -0.13
 const MOST_HELD := 6
 const HELD_RADIO := 0.5
 const HELD_BELL := 0.8
+const BOX_CARD := Color("b98a55")
+const BOX_TAPE := Color("d9c08f")
 
 
 static func _make_handful(item: String, count: int) -> Mesh:
 	var blocks := Blocks.new()
+	if item == "boxes":
+		_boxes(blocks)
+		return blocks.mesh(Blocks.person())
 	var many := mini(count, MOST_HELD)
 	var luck := RandomNumberGenerator.new()
 	luck.seed = hash(item)
@@ -320,6 +325,17 @@ static func _make_handful(item: String, count: int) -> Mesh:
 					GoodsLook._lump(blocks, item, at, piece, luck, number)
 			number += 1
 	return blocks.mesh(Blocks.person())
+
+
+# Three closed cardboard boxes, one on another, each a little off square, with a strip of tape along the lid. Whatever
+# is in them stays inside, so this never reads Things.ITEMS.
+static func _boxes(blocks: Blocks) -> void:
+	var size := Vector3(0.34, 0.14, 0.24)
+	for i in 3:
+		var slip := (i - 1) * 0.015
+		var at := Vector3(slip, BOTTOM + (i + 0.5) * size.y, BACK + size.z / 2.0)
+		blocks.box(at, size - Vector3(0.0, 0.01, 0.0), BOX_CARD.darkened(0.06 * (i % 2)))
+		blocks.box(at + Vector3(0.0, size.y / 2.0 - 0.005, 0.0), Vector3(0.05, 0.012, size.z + 0.004), BOX_TAPE)
 
 
 # How many go in each row of an armful, from the bottom up: a neat heap, with no more than most to a row.

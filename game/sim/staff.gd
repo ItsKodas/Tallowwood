@@ -625,5 +625,5 @@ func pay() -> Dictionary:
 func packed() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for one in walkers:
-		out.append_array(PackedFloat32Array([one.id, one.at.x, one.at.y, one.facing, Traffic.carry_code(one.carries), -1.0]))
+		out.append_array(PackedFloat32Array([one.id, one.at.x, one.at.y, one.facing, Traffic.BOXES_CODE if not one.get("loads", []).is_empty() else Traffic.carry_code(one.carries), -1.0]))
 	return out

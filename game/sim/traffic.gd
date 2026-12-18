@@ -1666,6 +1666,10 @@ const DISHES_FROM := 100
 const GRILLED_CODE := DISHES_FROM - 1
 
 
+# Boxes in the arms of someone carrying goods about, whatever the goods are.
+const BOXES_CODE := DISHES_FROM - 2
+
+
 static func carry_code(item: String) -> int:
 	if item == GRILLED:
 		return GRILLED_CODE
@@ -1675,6 +1679,8 @@ static func carry_code(item: String) -> int:
 static func carried(code: int) -> String:
 	if code == GRILLED_CODE:
 		return GRILLED
+	if code == BOXES_CODE:
+		return "boxes"
 	return "" if code < 0 else Dishes.ALL[code - DISHES_FROM] if code >= DISHES_FROM else Things.GOODS[code]
 
 
