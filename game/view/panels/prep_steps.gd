@@ -10,7 +10,7 @@ extends RefCounted
 # Spots on the board go from (0, 0) at the top left to (1, 1) at the bottom right. Each call says what happened, for the
 # sounds and pictures: "cut", "pick" (once a drag gets going, so a click is heard just once), "drop", "nope" (the bowl won't
 # take that yet), "miss" (it went back), "roll", "pack" (a serving's finished), "stack", "next" when the step changes, and
-# "done".
+# "done". A cut also says how close it landed to its mark, for the cook trial: "spot_on", "near_enough" or "bit_off".
 
 const CUTS := 3
 # A lot is built in at most this many servings, each a bowl's worth, whatever it makes, so a big lot is no longer to make.
@@ -37,6 +37,11 @@ const BOWL_REACH := 0.11
 const PILE_FROM := 0.8
 # How far across a drag rolls a whole wrap.
 const ROLL_SPAN := 0.16
+# A cut this close to its mark, in shares of the gap between marks, is spot on, and this close near enough.
+const SPOT_ON := 0.25
+const NEAR_ENOUGH := 0.5
+# How far either side of its middle a food reaches, when the board hasn't measured it.
+const FOOD_HALF := 0.05
 
 const CHOP := 0
 const TOGETHER := 1
@@ -48,6 +53,14 @@ var plates: int
 var step := CHOP
 var foods: Array[String] = []
 var cuts: Array[int] = []
+# For the cook trial: for each food, where its cuts should go and how far across it reaches, as the board draws it (see
+# marks_of and span_of), and where each cut landed.
+var marks: Array = []
+var spans: Array = []
+var cut_spots: Array = []
+# The food last cut.
+var last_cut := -1
+var _used: Array = []
 # What's in the bowl now, in the order it went in.
 var in_bowl: Array[String] = []
 # How far the wrap's rolled, from 0 to 1.
@@ -59,6 +72,8 @@ var hand := Vector2.ZERO
 # How high the board is for its width, so a click's wobble is measured the same up and down as across.
 var shape := Vector2.ONE
 var _picked_at := Vector2.ZERO
+# The last let-go was a click, not the end of a drag.
+var clicked := false
 # The mouse has gone further than a click since the press.
 var _wandered := false
 var _roll_from := 0.0
@@ -72,6 +87,8 @@ func _init(for_dish: String, many: int) -> void:
 		if not food in foods:
 			foods.append(food)
 			cuts.append(0)
+			cut_spots.append([])
+			_used.append([])
 
 
 func is_done() -> bool:
@@ -93,6 +110,51 @@ func food_at(at: Vector2) -> int:
 
 func is_cut(i: int) -> bool:
 	return cuts[i] >= CUTS
+
+
+# How far across food i reaches: what the board measured, or a guess.
+func span_of(i: int) -> Vector2:
+	if i < spans.size() and spans[i] is Vector2:
+		return spans[i]
+	return Vector2(food_x(i) - FOOD_HALF, food_x(i) + FOOD_HALF)
+
+
+# Where food i's cuts should go, left to right: what the board measured, or evenly across it.
+func marks_of(i: int) -> Array:
+	if i < marks.size() and marks[i] is Array and marks[i].size() == CUTS:
+		return marks[i]
+	var span := span_of(i)
+	var out := []
+	for k in CUTS:
+		out.append(span.x + (span.y - span.x) * (k + 1) / (CUTS + 1.0))
+	return out
+
+
+# How a cut at x on food i would go, against the nearest of its marks not cut yet.
+func rate(i: int, x: float) -> String:
+	var k := _nearest(i, x)
+	var at: Array = marks_of(i)
+	var gap: float = (at[CUTS - 1] - at[0]) / (CUTS - 1.0)
+	var off: float = absf(x - at[k]) / maxf(gap, 0.0001)
+	if off <= SPOT_ON:
+		return "spot_on"
+	return "near_enough" if off <= NEAR_ENOUGH else "bit_off"
+
+
+# A cut's used up this mark of food i (the cook trial).
+func is_mark_used(i: int, k: int) -> bool:
+	return k in _used[i]
+
+
+func _nearest(i: int, x: float) -> int:
+	var at: Array = marks_of(i)
+	var best := -1
+	for k in CUTS:
+		if k in _used[i]:
+			continue
+		if best < 0 or absf(x - at[k]) < absf(x - at[best]):
+			best = k
+	return best
 
 
 # How many pieces of food are left on its pile, once it's chopped: what the lot takes, less what's in the bowl, on the pile
@@ -134,8 +196,17 @@ func press(at: Vector2) -> Array[String]:
 		CHOP:
 			var i := food_at(at)
 			if i >= 0 and not is_cut(i):
+				var span := span_of(i)
+				var x := clampf(at.x, span.x, span.y)
+				var rating := rate(i, x)
+				# A cut that's a bit off didn't hit any mark, so it leaves them all for the next.
+				if rating != "bit_off":
+					_used[i].append(_nearest(i, x))
+				cut_spots[i].append(x)
 				cuts[i] += 1
+				last_cut = i
 				said.append("cut")
+				said.append(rating)
 				if not cuts.any(func(n): return n < CUTS):
 					_next(TOGETHER, said)
 		TOGETHER:
@@ -176,6 +247,7 @@ func release(at: Vector2) -> Array[String]:
 	var said: Array[String] = []
 	if held != "" and _is_far(at):
 		_wandered = true
+	clicked = held != "" and not _wandered
 	if held == "roll":
 		held = ""
 		if not _wandered:

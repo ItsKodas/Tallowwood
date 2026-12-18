@@ -32,6 +32,9 @@ version, and the title screen says which one you've got.
   it.
 - Old saves keep selling what they sold, and anything private goes to the back store. Saves from this version don't
   open in older versions.
+- Making food by hand: a click sends a piece into the bowl, or the finished serving onto the pile, in a quick hop that
+  lands with a bounce, and it's heard as it lands. Clicks roll a wrap smoothly, and the rolled part now sits on the flat
+  part, staying in the middle as it rolls, instead of floating above it.
 
 ## 0.5.0 (18 December 2026)
 
