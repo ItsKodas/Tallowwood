@@ -5,8 +5,9 @@ extends RefCounted
 # what's held for them meanwhile so two never plan the same goods.
 #
 # A walker on a trip has trip: the plan ({zone, pickups, drops}) plus stage (which stop they're at: the pick-ups, then the
-# drops), job (theirs when it started), help (a helper at a post), back (going back to the post), tried {id: true} (storage
-# that didn't take the goods), and waited, leg and too_long for the stop they're on. loads is the goods in their arms:
+# drops), job (theirs when it started), help (a helper at a post, with post, its middle), back (going back to the post, with
+# to, where they stand there, and kinds {item: kind}, see go_back), tried {id: true} (storage that didn't take the goods),
+# and waited, leg and too_long for the stop they're on. loads is the goods in their arms:
 # [{item, many, from, cell}], cell being the middle tile of where they came from, in case it's gone.
 
 # How far from the walker goods with nowhere else to go are put down, before looking further.
@@ -95,7 +96,10 @@ func work(walker: Dictionary) -> void:
 	var trip: Dictionary = walker.trip
 	var stop := _stop(trip)
 	if stop.is_empty():
-		_fall_back(walker)
+		if trip.get("back", false):
+			_next_back(walker)
+		else:
+			_fall_back(walker)
 		return
 	var home := _home()
 	var state := home.state
@@ -241,20 +245,22 @@ func _put_away_into(state: Dictionary, zone: int, kind: String, item: String, ne
 	return out
 
 
-# A helper called back to their post, at to. With nothing picked up, the trip's over. With goods, it's one drop on the way:
-# into whichever storage of the trip's zone (for ingredients, only what its tables reach) or the back store wants them with
-# room and is least out of the way, if that's at most Staff.DETOUR further than going straight back; or else back where
-# they came from; or else on piles beside them. back is set, so they're never called back again on this trip.
+# A helper called back to their post, at to. With nothing picked up, the trip's over. With goods, the stops not yet done go,
+# and they drop what they carry on the way back (see _next_back). back is set, so they're never called back again on this
+# trip, and kinds keeps what each item was carried for, as the drops that said so are gone.
 func go_back(walker: Dictionary, to: Vector2) -> void:
 	went_back += 1
 	var trip: Dictionary = walker.trip
 	trip.back = true
+	trip.to = to
 	walker.way = []
 	if walker.get("loads", []).is_empty():
 		_finish(walker)
 		return
-	var item: String = walker.loads[0].item
-	var kind := _kind_of(trip, item)
+	var kinds := {}
+	for load in walker.loads:
+		kinds[load.item] = _kind_of(trip, load.item)
+	trip.kinds = kinds
 	# The stops already done stay as they were, and the rest go.
 	_release_all(trip)
 	var done: int = trip.stage
@@ -265,33 +271,76 @@ func go_back(walker: Dictionary, to: Vector2) -> void:
 		trip.drops.resize(done - trip.pickups.size())
 	trip.stage = trip.pickups.size() + trip.drops.size()
 	_new_stop(trip)
+	_next_back(walker)
+
+
+# A helper going back: the next drop for what's left, one at a time. Of storage within HELPS_WITHIN of the post, whichever is
+# least out of the way from where they are to their post: the trip's zone's that may take it (for ingredients, only what its
+# tables reach), where it came from, or back store at most Staff.DETOUR out of the way. Or else the back store nearest the
+# post; or else back where it came from, however far; or else piles beside them.
+func _next_back(walker: Dictionary) -> void:
+	if walker.loads.is_empty():
+		_finish(walker)
+		return
+	var trip: Dictionary = walker.trip
 	var state := _home().state
-	var id := _on_the_way(state, trip, kind, item, walker.at, to)
+	var item: String = walker.loads[0].item
+	var kind := _kind_of(trip, item)
+	var id := _back_to(state, walker, kind, item)
 	if id != 0:
 		_add_stop(trip, id, item, mini(_loaded(walker, item), _room(state, id, item)), kind if Zones.zone_of(state, id) != 0 else "back")
 	elif not _back_where_from(walker, item):
 		_spill(walker, item, _loaded(walker, item))
 
 
-# The storage go_back can put the item in that's least out of the way from at to to, if it's at most Staff.DETOUR out of
-# it, or 0. A tie goes to the lower id.
-func _on_the_way(state: Dictionary, trip: Dictionary, kind: String, item: String, at: Vector2, to: Vector2) -> int:
+# See _next_back. 0 for none.
+func _back_to(state: Dictionary, walker: Dictionary, kind: String, item: String) -> int:
+	var trip: Dictionary = walker.trip
+	var to: Vector2 = trip.to
+	var post: Vector2 = trip.get("post", to)
+	var at: Vector2 = walker.at
 	var reach := Stocking.reach(state, trip.zone) if kind == "menu" else []
+	var froms := {}
+	for load in walker.loads:
+		if load.item == item:
+			froms[load.from] = true
 	var longest := at.distance_to(to) + Staff.DETOUR
 	var best := 0
 	var least := INF
+	var ids: Array = froms.keys()
 	for zone in ([trip.zone, 0] if trip.zone != 0 else [0]):
-		for id: int in Zones.storage_in(state, zone):
-			var build: Dictionary = state.builds[id]
-			var middle := Plot.middle_of(build)
-			var way := at.distance_to(middle) + middle.distance_to(to)
-			if way > longest or way > least or way == least and id > best:
+		ids.append_array(Zones.storage_in(state, zone))
+	for id: int in ids:
+		var build: Dictionary = state.builds.get(id, {})
+		if build.is_empty() or Plot.far_from(post, Plot.area(build)) > Stocking.HELPS_WITHIN:
+			continue
+		var middle := Plot.middle_of(build)
+		var way := at.distance_to(middle) + middle.distance_to(to)
+		if way > least or way == least and id > best:
+			continue
+		var zone := Zones.zone_of(state, id)
+		if froms.has(id):
+			if build.get("left", 0) > 0:
 				continue
-			if build.what == "fridge" or zone != 0 and kind == "menu" and not reach.has(id) or trip.tried.has(id) or held.skip.has(id) \
-					or Homestead.carried_by(state, id) != "" or not Storing.wants(build, item) or _room(state, id, item) <= 0:
-				continue
-			best = id
-			least = way
+		elif build.what == "fridge" or not Storing.wants(build, item) or zone == 0 and way > longest or zone != 0 and kind == "menu" and not reach.has(id):
+			continue
+		if trip.tried.has(id) or held.skip.has(id) or Homestead.carried_by(state, id) != "" or _room(state, id, item) <= 0:
+			continue
+		best = id
+		least = way
+	if best != 0:
+		return best
+	var far := INF
+	for id: int in Zones.storage_in(state, 0):
+		var build: Dictionary = state.builds[id]
+		var off := Plot.far_from(post, Plot.area(build))
+		if off > far or off == far and id > best:
+			continue
+		if build.what == "fridge" or not Storing.wants(build, item) or trip.tried.has(id) or held.skip.has(id) \
+				or Homestead.carried_by(state, id) != "" or _room(state, id, item) <= 0:
+			continue
+		best = id
+		far = off
 	return best
 
 
@@ -466,6 +515,8 @@ func _add_stop(trip: Dictionary, id: int, item: String, many: int, kind: String)
 
 # The kind of need the item was carried for.
 static func _kind_of(trip: Dictionary, item: String) -> String:
+	if trip.get("kinds", {}).has(item):
+		return trip.kinds[item]
 	for drop in trip.drops:
 		if drop.item == item and drop.kind != "back":
 			return drop.kind

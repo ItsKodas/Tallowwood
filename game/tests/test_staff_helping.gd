@@ -192,12 +192,16 @@ func test_helpers_go_back_when_someone_queues(t):
 	t.ok(until(func(): return walker.has("trip") and walker.trip.stage == 0 and not walker.way.is_empty(), 5.0), "on the way to the goods")
 	land.traffic.shoppers.append(shopper)
 	var over := false
+	var lost := []
 	for i in 20:
 		drive_staff(0.05)
+		if everywhere("pumpkins") != 40:
+			lost.append(everywhere("pumpkins"))
 		if not walker.has("trip"):
 			over = true
 			break
 	t.ok(over, "within 1 s the trip's over")
+	t.eq(lost, [], "never more or less than 40 anywhere")
 	t.ok(land.state.builds[counter].get("waiting", 0) > 0, "someone's queueing")
 	t.eq(land.staff.trips.went_back, 1, "")
 	t.eq(walker.get("loads", []), [], "")
@@ -217,7 +221,7 @@ func test_helpers_go_back_when_someone_queues(t):
 		return is_carrying(walker) and walker.at.distance_to(middle) + middle.distance_to(spot) <= walker.at.distance_to(spot) + Staff.DETOUR - 0.5
 	t.ok(until(on_the_way, 20.0), "carrying, with the shop's crate on the way")
 	land.traffic.shoppers.append(shopper)
-	var lost := []
+	lost = []
 	var turned := false
 	for i in 20:
 		drive_staff(0.05)
@@ -353,3 +357,118 @@ func test_helping_is_quick_on_a_full_land(t):
 		warm = mini(warm, Time.get_ticks_usec() - began)
 	print("  help took %d us warm" % warm)
 	t.ok(warm < 5000, "warm under 5 ms: %d us" % warm)
+
+
+# A crate of the shop's, painted into it wherever it is. Gives it.
+func shop_crate(cell: Vector2i) -> int:
+	var id := put("crate", cell)
+	if Zones.zone_of(land.state, id) != zone:
+		var why := land.request(SAM, "zone_paint", {"id": zone, "from": cell, "to": cell, "is_on": true})
+		assert(why == "", why)
+	assert(Zones.zone_of(land.state, id) == zone)
+	return id
+
+
+func test_helpers_only_carry_to_within_20_tiles(t):
+	shop()
+	land._spots[SAM] = AWAY
+	sign_selling("pumpkins")
+	# The only storage of the shop's that takes pumpkins is 25 from the counter.
+	land.set_build(crate_in, {"takes": {"tags": [], "items": ["wood"]}})
+	var far := shop_crate(Vector2i(49, 8))
+	t.ok(far_from_counter(far) > Stocking.HELPS_WITHIN, "%s from the counter" % far_from_counter(far))
+	out_back(Vector2i(33, 8), {"pumpkins": 40})
+	var trip := Stocking.plan(land.state, Vector2(30.5, 5.5), Stocking.no_holds())
+	t.ok(trip.get("drops", []).any(func(drop): return drop.id == far), "a Stocker would take them there: %s" % [trip])
+	worker("counter", counter)
+	t.ok(not goes_in(30.0), "no trip")
+	t.ok(land.staff.trips.plans_made > 0, "they looked")
+
+
+func test_a_helper_called_back_from_the_farthest_drop_off_is_soon_back(t):
+	shop()
+	land._spots[SAM] = AWAY
+	sign_selling("pumpkins")
+	land.set_build(crate_in, {"takes": {"tags": [], "items": ["wood"]}})
+	# The goods on one side of the counter, nearly 20 off, and the only place for them nearly 20 off the other way.
+	var far := shop_crate(Vector2i(42, 8))
+	var crate := out_back(Vector2i(4, 8), {"pumpkins": 40})
+	t.ok(far_from_counter(far) <= Stocking.HELPS_WITHIN and far_from_counter(crate) <= Stocking.HELPS_WITHIN, "")
+	var walker := worker("counter", counter)
+	var spot: Vector2 = walker.at
+	var at_far := func(): return is_carrying(walker) and walker.at.distance_to(Plot.middle_of(land.state.builds[far])) <= 1.5
+	t.ok(until(at_far, 60.0), "carrying, at the drop-off")
+	land.set_build(counter, {"ticket": {"id": 1, "dish": "garden_salad"}})
+	var took := 0.0
+	var lost := []
+	while took < 30.0 and (walker.has("trip") or walker.at.distance_to(spot) > 0.3):
+		step()
+		took += 0.05
+		if everywhere("pumpkins") != 40:
+			lost.append(everywhere("pumpkins"))
+	var most := (Stocking.HELPS_WITHIN + 2.0) / Staff.WALK
+	print("  back at the counter %.1f s after the call, at most %.1f" % [took, most])
+	t.ok(took <= most, "back at the counter in %.1f s, at most %.1f" % [took, most])
+	t.eq(land.staff.trips.went_back, 1, "")
+	t.eq(lost, [], "never more or less than 40 anywhere")
+	t.eq(count(far, "pumpkins"), 20, "dropped where they were")
+
+
+# Kim, a prep helper, called back with 20 tomatoes. Out back on the way there's a crate with room for 5, past it a crate of
+# the shop's that the table can't reach, and the shop's crate the table reaches now takes only wood. Gives [the crate they
+# came from, the one on the way, the shop's far crate], once the 5 are in.
+func partly_dropped(t) -> Array:
+	var crate := quiet_table(Vector2i(38, 13))
+	var far := shop_crate(Vector2i(57, 12))
+	t.ok(not far in Stocking.reach(land.state, zone), "out of reach")
+	var walker := kim()
+	t.ok(until(func(): return is_carrying(walker), 30.0), "carrying")
+	t.eq(walker.loads[0].from, crate, "")
+	land.set_build(crate_in, {"takes": {"tags": [], "items": ["wood"]}})
+	var on_way := out_back(Vector2i(35, 12), {"tomatoes": 15, "wood": 60})
+	land.set_build(fridge, {"slots": Bag.empty(Things.BUILDS.fridge.slots)})
+	walker.plan_in = 0.0
+	step()
+	t.eq(land.staff.trips.went_back, 1, "called back")
+	t.ok(is_one_drop(walker), "one drop: %s" % [walker.get("trip")])
+	t.eq(walker.trip.drops[0].id, on_way, "into the crate on the way")
+	t.ok(until(func(): return count(on_way, "tomatoes") == 20, 10.0), "5 in")
+	t.eq(loaded(walker), 15, "15 left")
+	t.eq(Trips._kind_of(walker.trip, "tomatoes"), "menu", "still for the kitchen")
+	return [crate, on_way, far]
+
+
+func test_ingredients_called_back_stay_in_reach_after_a_partial_drop(t):
+	var ids := partly_dropped(t)
+	var lost := []
+	for i in int(60.0 / 0.05):
+		step()
+		if everywhere("tomatoes") != 36:
+			lost.append(everywhere("tomatoes"))
+		if not kim().has("trip"):
+			break
+	t.eq(lost, [], "never more or less than 36 anywhere")
+	t.eq(count(ids[2], "tomatoes"), 0, "nothing in the far crate")
+	t.eq(count(ids[0], "tomatoes"), 15, "the rest back where they came from")
+	# And the same when they're let go with them.
+	ids = partly_dropped(t)
+	t.eq(land.staff.let_go(SAM, "Kim"), "", "")
+	for i in 4:
+		step()
+	t.eq(everywhere("tomatoes"), 36, "")
+	t.eq(count(ids[2], "tomatoes"), 0, "nothing in the far crate")
+
+
+func test_prep_staff_help_after_the_last_meal_and_arent_called_back(t):
+	var crate := quiet_table()
+	land.state.hour = Staff.MAKES_UNTIL + 0.5
+	land.state.staff["Kim"].start = 12
+	land.state.staff["Kim"].end = 20
+	land.set_build(fridge, {"slots": Bag.empty(Things.BUILDS.fridge.slots)})
+	t.ok(Staff.wanted_dish(land, "Kim", land.state.builds[table]) != "", "a dish is low")
+	var walker := kim()
+	t.ok(until(func(): return walker.has("trip"), 5.0), "they help")
+	t.eq(walker.trip.pickups[0].id, crate, "")
+	t.ok(until(func(): return not walker.has("trip"), 60.0), "the trip ends")
+	t.eq(land.staff.trips.went_back, 0, "never called back")
+	t.ok(not land.state.get("prepping", {}).has("Kim"), "and nothing made")

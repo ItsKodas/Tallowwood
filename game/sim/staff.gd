@@ -289,6 +289,8 @@ func _help(walker: Dictionary, zone: int, post: Vector2) -> void:
 	var trip := Stocking.help(_home().state, zone, post, walker.at, trips.held)
 	if not trip.is_empty():
 		trips.start(walker, trip, true)
+		if walker.has("trip"):
+			walker.trip.post = post
 
 
 # A helper goes back to their post the moment someone queues at their counter or there's something for their table to make,

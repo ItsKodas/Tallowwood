@@ -519,7 +519,7 @@ static func plan(state: Dictionary, from: Vector2, held: Dictionary) -> Dictiona
 
 
 # A counter or prep worker's trip in a quiet moment: the same, for their own zone's tiers 1 and 2 only, one stack of one item
-# from one pick-up, from back store within HELPS_WITHIN of their post.
+# from one pick-up, from back store within HELPS_WITHIN of their post to storage within HELPS_WITHIN of it.
 static func help(state: Dictionary, zone: int, post: Vector2, from: Vector2, held: Dictionary) -> Dictionary:
 	if zone == 0:
 		return {}
@@ -536,14 +536,16 @@ static func help(state: Dictionary, zone: int, post: Vector2, from: Vector2, hel
 			for id: int in places.back_chunks.get(Vector2i(x, y), []):
 				if at[id].distance_squared_to(post) <= rough * rough and Plot.far_from(post, Plot.area(state.builds[id])) <= HELPS_WITHIN:
 					near[id] = true
-	return _plan(state, from, held, survey(state, held, false, near), zone, [HELPER_STACKS, 1, 1])
+	return _plan(state, from, held, survey(state, held, false, near), zone, [HELPER_STACKS, 1, 1], post)
 
 
-# For one zone only when only isn't 0, which plans tiers 1 and 2 only. limits: [stacks, things, stops].
-static func _plan(state: Dictionary, from: Vector2, held: Dictionary, given: Dictionary, only: int, limits: Array) -> Dictionary:
+# For one zone only when only isn't 0, which plans tiers 1 and 2 only. limits: [stacks, things, stops]. post is a helper's,
+# whose own zone's goods only go to storage within HELPS_WITHIN of it.
+static func _plan(state: Dictionary, from: Vector2, held: Dictionary, given: Dictionary, only: int, limits: Array, post: Variant = null) -> Dictionary:
 	# What the plan works with: rooms {id: its slots, with what's held and planned put in}, ways {need key: destinations},
 	# near (see destinations), froms {need key: its sources, nearest first}, taken {id: {item: many}} by this plan.
-	var p := {"state": state, "held": held, "given": given, "rooms": {}, "ways": {}, "near": {}, "froms": {}, "taken": {}}
+	var p := {"state": state, "held": held, "given": given, "rooms": {}, "ways": {}, "near": {}, "froms": {}, "taken": {}, "only": only,
+		"post": post}
 	# 1. What every zone needs, less what's on its way there.
 	var all := []
 	for need in needs(state, given):
@@ -631,7 +633,14 @@ static func _fills(p: Dictionary) -> Array:
 static func _ways(p: Dictionary, need: Dictionary) -> Array:
 	var key := "%d %s %s" % [need.zone, need.kind, need.item]
 	if not p.ways.has(key):
-		p.ways[key] = destinations(p.state, need, p.held, p.near)
+		var ids := destinations(p.state, need, p.held, p.near)
+		# A helper's own zone's only within HELPS_WITHIN of their post. Another zone's needs are only weighed against it (see
+		# _plan), wherever their storage is.
+		if p.post != null and need.zone == p.only:
+			var post: Vector2 = p.post
+			var builds: Dictionary = p.state.builds
+			ids = ids.filter(func(id): return Plot.far_from(post, Plot.area(builds[id])) <= HELPS_WITHIN)
+		p.ways[key] = ids
 	return p.ways[key]
 
 
