@@ -23,8 +23,8 @@ version, and the title screen says which one you've got.
   it first.
 - Storage in a shop says so, and Not for sale moves it to the back store. It replaces Make private. Storage in the back
   store beside a shop has Put in to move it back.
-- Kitchens use their whole zone: a prep table cooks from any storage in its shop, and counter staff fetch from any
-  fridge in it.
+- Kitchens use their zone: a prep table cooks from storage in its shop, and counter staff fetch from any fridge in
+  it.
 - Old saves keep selling what they sold, and anything private goes to the back store. Saves from this version don't
   open in older versions.
 
