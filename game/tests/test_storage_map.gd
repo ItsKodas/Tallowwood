@@ -203,6 +203,16 @@ func test_zone_colours_are_distinct_from_kinds(t):
 			t.ok(far >= 0.15, "%s is well away from %s: %.3f" % [color.to_html(false), mark.to_html(false), far])
 
 
+# The second zone's pink, tinted over grass as zones are, still reads as pink, not brown dirt.
+func test_the_pink_zone_reads_as_pink_on_grass(t):
+	var pink: Color = StorageMap.ZONE_COLORS[1]
+	var tinted := MapView.GRASS.lerp(pink, StorageMap.TINT)
+	var off := absf(tinted.h - pink.h)
+	off = minf(off, 1.0 - off)
+	t.ok(off < 0.1, "its hue's %.3f, and %.3f over grass" % [pink.h, tinted.h])
+	t.ok(tinted.r > tinted.g and tinted.b > tinted.g, "more red and blue than green: %s" % tinted)
+
+
 # Ids are never used again, so colours go by a zone's place among the zones there are: with 8 at most, no two share one.
 func test_zone_colours_go_by_place(t):
 	in_session()

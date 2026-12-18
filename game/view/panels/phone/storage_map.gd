@@ -25,8 +25,8 @@ const FILLED := PlainLook.CREAM
 const FULL := Color("fbb54a")
 const STRAY := Color("ff8a75")
 # Zones' colours, none of them a build's or near the map's own marks. Its tiles are tinted with it, and its edge drawn in
-# it. See zone_color.
-const ZONE_COLORS: Array[Color] = [Color("4ec9c0"), Color("f472b6"), Color("e6e65c"), Color("9b7bff"), Color("86e06a"),
+# it. See zone_color. The pink's strong, so it still reads as pink over grass.
+const ZONE_COLORS: Array[Color] = [Color("4ec9c0"), Color("ff00dd"), Color("e6e65c"), Color("9b7bff"), Color("86e06a"),
 	Color("4fa3ff"), Color("d14d6f"), Color("c9b8ff")]
 const TINT := 0.32
 # Kept-out tiles, faintly, on the Zones tab.
