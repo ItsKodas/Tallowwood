@@ -626,14 +626,32 @@ func _draw_glides() -> void:
 		_texture(texture, glide_at(glide), Color.WHITE, 1.0 - 0.25 * give, grow, 1.0 + 0.25 * give)
 
 
-# Where the rolled-up part of a filled wrap at spot is drawn: on the flat wrap's top edge, which comes down as it rolls, and
-# no lower than its middle. INF before rolling starts, when there's only the flat wrap.
+# Where the rolled-up part of a filled wrap at spot is drawn: it starts on the flat wrap's top edge and comes down evenly as
+# it rolls, always on the shrinking flat part, till it lies on the wrap's bottom line, where the bag's bottom will be. INF
+# before rolling starts, when there's only the flat wrap.
 func log_at(spot: Vector2) -> Vector2:
 	if steps == null or shown_roll <= 0.0:
 		return Vector2.INF
 	var high := _high("wrap_flat")
-	var top := spot.y + high * 0.5 - high * maxf(1.0 - shown_roll, 0.15)
-	return Vector2(spot.x, minf(top, spot.y))
+	var start := spot.y - high * 0.5
+	var rest := spot.y + high * 0.5 - _seen_below("wrap_rolled")
+	return Vector2(spot.x, lerpf(start, rest, shown_roll))
+
+
+# How far below its middle a board picture's lowest row you can see ends, in board spots.
+func _seen_below(name: String) -> float:
+	var image := PrepPictures.texture(name).get_image()
+	var last := image.get_height() - 1
+	while last > 0 and not _is_row_seen(image, last):
+		last -= 1
+	return (last + 1 - image.get_height() * 0.5) * _dot() / maxf(size.y, 1.0)
+
+
+static func _is_row_seen(image: Image, y: int) -> bool:
+	for x in image.get_width():
+		if image.get_pixel(x, y).a > 0.0:
+			return true
+	return false
 
 
 # What's carried goes with the mouse.

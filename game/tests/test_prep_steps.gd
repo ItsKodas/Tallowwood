@@ -354,6 +354,18 @@ func test_a_click_never_leaves_anything_in_hand(t):
 	board.free()
 
 
+# The first and last rows of a board picture you can see.
+func seen_rows(name: String) -> Vector2i:
+	var image := PrepPictures.texture(name).get_image()
+	var rows := Vector2i(image.get_height(), -1)
+	for y in image.get_height():
+		for x in image.get_width():
+			if image.get_pixel(x, y).a > 0.0:
+				rows = Vector2i(mini(rows.x, y), maxi(rows.y, y))
+				break
+	return rows
+
+
 func test_the_rolled_wrap_shows_only_once_rolling_starts_and_sits_on_the_flat_one(t):
 	var board := PrepBoard.new()
 	board.size = Vector2(936, 279)
@@ -362,16 +374,28 @@ func test_the_rolled_wrap_shows_only_once_rolling_starts_and_sits_on_the_flat_on
 	drag(board.steps, "pumpkins")
 	drag(board.steps, "tomatoes")
 	t.eq(board.log_at(PrepSteps.BOWL), Vector2.INF, "filled but not rolled: just the flat wrap")
+	# In board spots: a picture's row, the flat wrap's height and where its bottom lies, as drawn.
+	var row := board._dot() / board.size.y
 	var high := board._high("wrap_flat")
-	for clicks in [1, 2]:
+	var log_high := board._high("wrap_rolled")
+	var bottom := PrepSteps.BOWL.y + high * 0.5
+	var flat_rows := seen_rows("wrap_flat")
+	var log_rows := seen_rows("wrap_rolled")
+	var was := -INF
+	for clicks in [1, 2, 3]:
 		board.steps.press(PrepSteps.BOWL)
 		board.steps.release(PrepSteps.BOWL)
 		board._process(1.0)
-		var left := 1.0 - board.steps.rolled
-		var top := PrepSteps.BOWL.y + high * 0.5 - high * left
+		var squash := maxf(1.0 - board.steps.rolled, 0.15)
+		var flat_top := bottom - high * squash + flat_rows.x * row * squash
 		var at := board.log_at(PrepSteps.BOWL)
-		t.ok(at.y >= minf(top, PrepSteps.BOWL.y) - 0.0001, "after %d: on the flat wrap's top edge or lower, not floating over it (%s, top %s)" % [clicks, at.y, top])
-		t.ok(at.y <= PrepSteps.BOWL.y + 0.0001, "after %d: never below the wrap's middle" % clicks)
+		var log_top := at.y - log_high * 0.5 + log_rows.x * row
+		var log_bottom := at.y - log_high * 0.5 + (log_rows.y + 1) * row
+		t.ok(log_bottom >= flat_top - 0.0001, "after %d: touching the flat wrap, no gap (bottom %s, flat's top %s)" % [clicks, log_bottom, flat_top])
+		t.ok(log_top <= flat_top + 0.0001, "after %d: on top of it, not sunk into it" % clicks)
+		t.ok(log_bottom <= bottom + 0.0001, "after %d: not below where the wrap lies" % clicks)
+		t.ok(at.y > was, "after %d: rolled further down than before" % clicks)
+		was = at.y
 	board.free()
 
 

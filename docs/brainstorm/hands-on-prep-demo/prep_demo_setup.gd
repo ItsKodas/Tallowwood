@@ -141,9 +141,10 @@ func run(on: SceneTree, watches: bool) -> void:
 				for f in PrepSteps.ROLL_CLICKS:
 					board.feed_press(PrepSteps.BOWL)
 					board.feed_release(PrepSteps.BOWL)
-					if k == 0 and f == 0:
-						await _wait(0.4)
-						await _shot("%s-2-roll" % dish)
+					if k == 0:
+						# Each roll once it's caught up, and the last one just before the bag goes on.
+						await _wait(0.4 if f < PrepSteps.ROLL_CLICKS - 1 else PrepBoard.ROLL_TIME / PrepSteps.ROLL_CLICKS * 0.8)
+						await _shot("%s-2-roll-%d" % [dish, f + 1])
 					await _wait(0.3)
 			elif dish == "pumpkin_wrap":
 				var left := PrepSteps.BOWL - Vector2(PrepSteps.ROLL_SPAN * 0.5, 0.0)
