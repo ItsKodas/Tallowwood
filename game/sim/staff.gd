@@ -164,6 +164,8 @@ func _go_home(walker: Dictionary) -> void:
 	if home.state.get("prepping", {}).has(walker.name):
 		home.kitchen.stop(walker.name)
 	_put_back(walker)
+	# Whatever they carry is put away before they set off, so nothing goes home with them.
+	trips.put_away_now(walker)
 	walker.doing = "home"
 	var cars := home.traffic.vehicles.filter(func(one): return one.get("staff", "") == walker.name and one.doing == Traffic.PARKED)
 	for car in cars:
@@ -198,6 +200,12 @@ func _work(walker: Dictionary, seconds: float) -> void:
 	if one.is_empty():
 		_go_home(walker)
 		return
+	# A new job: what the old one had them carrying is put away at once.
+	if walker.has("trip") and walker.trip.job != one.job:
+		trips.put_away_now(walker)
+	if one.job != "counter" and (walker.carries != "" or walker.doing == "fetching"):
+		_put_back(walker)
+		walker.doing = "idle"
 	# Whatever their job, a trip's walked to the end before anything else, so nothing else takes over its way.
 	if walker.has("trip"):
 		trips.work(walker)
@@ -398,6 +406,12 @@ func _put_back(walker: Dictionary) -> bool:
 # were thrown out.
 func put_plates_back() -> int:
 	return walkers.filter(func(walker): return not _put_back(walker)).size()
+
+
+# At bedtime, the goods they're carrying are put away too.
+func put_goods_away() -> void:
+	for walker in walkers:
+		trips.put_away_now(walker)
 
 
 func _prep(walker: Dictionary, id: int, table: Dictionary) -> void:

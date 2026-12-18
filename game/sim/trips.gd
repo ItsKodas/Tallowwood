@@ -165,12 +165,118 @@ func _new_stop(trip: Dictionary) -> void:
 
 # Every hold left goes, and they're idle where they are.
 func _finish(walker: Dictionary) -> void:
-	var trip: Dictionary = walker.trip
-	for stage in range(trip.stage, trip.pickups.size() + trip.drops.size()):
-		_release(trip, stage)
+	_release_all(walker.trip)
 	walker.erase("trip")
 	walker.way = []
 	walker.doing = "idle"
+
+
+func _release_all(trip: Dictionary) -> void:
+	for stage in range(trip.stage, trip.pickups.size() + trip.drops.size()):
+		_release(trip, stage)
+
+
+# At once, with no walk, when their shift ends, they're let go, their job changes or it's bedtime: each load into storage
+# that wants it with room, the trip's shop's nearest them first (only what its tables reach, for ingredients), then the back
+# store's (not goods on the ground, not a fridge), never another shop's; what's left on piles beside them. Every hold goes,
+# and the trip's over.
+func put_away_now(walker: Dictionary) -> void:
+	var trip: Dictionary = walker.get("trip", {})
+	if not trip.is_empty():
+		_release_all(trip)
+		walker.erase("trip")
+		walker.way = []
+		walker.doing = "idle"
+	var loads: Array = walker.get("loads", [])
+	if loads.is_empty():
+		return
+	walker.loads = []
+	var home := _home()
+	var state := home.state
+	var zone: int = trip.get("zone", 0)
+	var left := {}
+	for load in loads:
+		left[load.item] = left.get(load.item, 0) + load.many
+	for item: String in left:
+		var kind := _kind_of(trip, item) if not trip.is_empty() else ""
+		for id in _put_away_into(state, zone, kind, item, walker.at):
+			var build: Dictionary = state.builds[id]
+			var slots: Array = build.get("slots", Bag.empty(Things.BUILDS[build.what].slots)).duplicate(true)
+			var want := mini(left[item], _room(state, id, item))
+			var many: int = want - Bag.put(slots, item, want)
+			if many > 0:
+				home.set_build(id, {"slots": slots})
+				left[item] -= many
+			if left[item] <= 0:
+				break
+	var used := {}
+	for item: String in left:
+		if left[item] <= 0:
+			continue
+		for spot in spill_plan(state, Vector2i(walker.at.floor()), item, left[item], used):
+			if spot.id != 0:
+				var slots: Array = state.builds[spot.id].slots.duplicate(true)
+				Bag.put(slots, item, spot.many)
+				home.set_build(spot.id, {"slots": slots})
+			else:
+				home.change({"do": "build", "id": state.next_id, "build": {"what": "pile", "cell": spot.cell, "turn": 0, "left": 0, "slots": [{"item": item, "count": spot.many}]}})
+
+
+# Where put_away_now puts the item, best first: the zone's storage that wants it, nearest first, then the back store's. Room
+# held for other trips is left for them.
+func _put_away_into(state: Dictionary, zone: int, kind: String, item: String, near: Vector2) -> Array:
+	var reach := Stocking.reach(state, zone) if kind == "menu" else []
+	var out := []
+	for in_zone in ([zone, 0] if zone != 0 else [0]):
+		var ids: Array = Zones.storage_in(state, in_zone).filter(func(id):
+			var build: Dictionary = state.builds[id]
+			return build.what != "fridge" and Storing.wants(build, item) and Homestead.carried_by(state, id) == "" \
+				and (in_zone == 0 or kind != "menu" or reach.has(id)) and _room(state, id, item) > 0)
+		var far := {}
+		for id in ids:
+			far[id] = Plot.middle_of(state.builds[id]).distance_to(near)
+		ids.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)
+		out.append_array(ids)
+	return out
+
+
+# Every walker's loads, copied.
+func carried() -> Array:
+	var out := []
+	for walker in _home().staff.walkers:
+		for load in walker.get("loads", []):
+			out.append(load.duplicate())
+	return out
+
+
+# A save never has goods in anyone's arms: into the copy only, never through change, so the walkers, what they carry and
+# what's held for them go on as they were. Each load goes back where it came from as far as it fits, then on piles beside
+# it. Where there's ground is judged by live, which has the same builds on the same cells as the copy; the piles' room by
+# the copy.
+static func put_back_in(copy: Dictionary, live: Dictionary, loads: Array) -> void:
+	var rest := []
+	var rooms := {}
+	for load in loads:
+		var from: Dictionary = copy.builds.get(load.from, {})
+		var many: int = load.many
+		if from.has("slots"):
+			many = Bag.put(from.slots, load.item, many)
+			if Things.is_pile(from.what) and from.slots[0] != null:
+				rooms[load.from] = Bag.stack_of(from.slots[0].item) - from.slots[0].count
+		if many > 0:
+			rest.append({"item": load.item, "many": many, "cell": load.cell})
+	var used := {}
+	for one in rest:
+		var item: String = one.item
+		for spot in spill_plan(live, one.cell, item, one.many, used, rooms):
+			var id: int = spot.id
+			if id == 0:
+				id = copy.next_id
+				copy.next_id += 1
+				copy.builds[id] = {"what": "pile", "cell": spot.cell, "turn": 0, "left": 0, "slots": [{"item": item, "count": spot.many}]}
+			else:
+				Bag.put(copy.builds[id].slots, item, spot.many)
+			rooms[id] = Bag.stack_of(item) - copy.builds[id].slots[0].count
 
 
 func _hold(into: Dictionary, id: int, item: String, many: int) -> void:
@@ -360,26 +466,28 @@ func _unload(walker: Dictionary, item: String, many: int, from: int) -> void:
 
 
 # Where goods with nowhere else to go are put down: [{id, cell, many}], a stack at most each, onto a pile of the item with room
-# (id) or a new pile (id 0), nearest near first, out to SPILLS_WITHIN tiles, then anywhere on the plot. Bare ground comes
-# before long grass and flowers. rooms is {pile id: its room} when what's in the piles isn't the state's. Cells in used are
-# passed over, and those picked are added to it.
+# (id) or a new pile (id 0), nearest near first, out to SPILLS_WITHIN tiles, then twice as far each time until it's all
+# down or the whole plot's been looked at, so a crowded plot is never gone through all at once. Within each, bare ground
+# comes before long grass and flowers. rooms is {pile id: its room} when what's in the piles isn't the state's. Cells in
+# used are passed over, and those picked are added to it.
 static func spill_plan(state: Dictionary, near: Vector2i, item: String, many: int, used: Dictionary, rooms := {}) -> Array:
 	var out := []
 	var known := {"on": Parking.index_of(state)}
 	var middle := Vector2(near) + Vector2.ONE * 0.5
 	var wild: Dictionary = state.wild
 	var off := func(cell: Vector2i) -> float: return middle.distance_squared_to(Vector2(cell) + Vector2.ONE * 0.5) + (100.0 if wild.has(cell) else 0.0)
-	var close := Plot.cells(Rect2i(near, Vector2i.ONE).grow(SPILLS_WITHIN)).filter(func(cell): return Plot.is_land(cell) \
-		and middle.distance_to(Vector2(cell) + Vector2.ONE * 0.5) <= SPILLS_WITHIN)
-	close.sort_custom(func(a, b): return off.call(a) < off.call(b))
-	var left := _spill_onto(state, close, item, many, used, rooms, known, out)
-	if left > 0:
-		var looked := {}
-		for cell in close:
-			looked[cell] = true
-		var rest := Plot.cells(Rect2i(Vector2i.ZERO, Plot.SIZE)).filter(func(cell): return not looked.has(cell))
-		rest.sort_custom(func(a, b): return off.call(a) < off.call(b))
-		_spill_onto(state, rest, item, left, used, rooms, known, out)
+	var plot := Rect2i(Vector2i.ZERO, Plot.SIZE)
+	var widest := Vector2(Plot.SIZE).length()
+	var inside := -1.0
+	var within := float(SPILLS_WITHIN)
+	while many > 0 and inside < widest:
+		var ring := Plot.cells(Rect2i(near, Vector2i.ONE).grow(ceili(within)).intersection(plot)).filter(func(cell):
+			var far := middle.distance_to(Vector2(cell) + Vector2.ONE * 0.5)
+			return far > inside and far <= within and Plot.is_land(cell))
+		ring.sort_custom(func(a, b): return off.call(a) < off.call(b))
+		many = _spill_onto(state, ring, item, many, used, rooms, known, out)
+		inside = within
+		within *= 2.0
 	return out
 
 
@@ -398,9 +506,11 @@ static func _spill_onto(state: Dictionary, cells: Array, item: String, many: int
 				pile = id
 			else:
 				is_free = false
+		if not is_free:
+			continue
 		var room := 0
 		if pile != 0:
-			if not is_free or Homestead.carried_by(state, pile) != "":
+			if Homestead.carried_by(state, pile) != "":
 				continue
 			var slot: Variant = state.builds[pile].slots[0]
 			if slot == null or slot.item != item:

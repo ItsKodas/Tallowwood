@@ -2322,6 +2322,7 @@ func end_day() -> void:
 	if not state.get("in_spaces", {}).is_empty():
 		change({"do": "in_space", "space": 0, "car": {}})
 	var dropped := staff.put_plates_back()
+	staff.put_goods_away()
 	traffic.clear()
 	staff.clear()
 	rescue.clear()
@@ -2433,6 +2434,9 @@ static func _what_comes_up(cell: Vector2i, roll: float) -> String:
 	return "grass" if small < 0.55 else "weeds" if small < 0.8 else "flowers"
 
 
-# Everything a save needs. Vehicles and whoever's shopping just drive on.
+# Everything a save needs. Vehicles and whoever's shopping just drive on. What staff are carrying is put back in the copy,
+# and they carry on with it here.
 func saved() -> Dictionary:
-	return {"state": state.duplicate(true), "today": today.duplicate(true)}
+	var copy := state.duplicate(true)
+	Trips.put_back_in(copy, state, staff.trips.carried())
+	return {"state": copy, "today": today.duplicate(true)}
