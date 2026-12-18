@@ -176,9 +176,10 @@ static func index(state: Dictionary) -> Dictionary:
 			kind = _kinds.get_or_add(what, _kind_of(what))
 		if kind == "":
 			continue
-		var is_shop: bool = kind == "sign" or kind == "counter" or kind == "bell" and Dishes.is_serving_spot(state, build)
-		var holds := _holds(build)
-		if not is_shop and not holds and kind != "prep_table" and kind != "menu_board" and kind != "loose":
+		# Only "storage" holds things (_holds): nothing else _kind_of names has slots.
+		var holds: bool = kind == "storage"
+		var is_shop: bool = not holds and (kind == "sign" or kind == "counter" or kind == "bell" and Dishes.is_serving_spot(state, build))
+		if kind == "bell" and not is_shop:
 			continue
 		var at: int = 0 if kind == "loose" else cells.get(cell_of(state, build), 0)
 		var zone: Variant = into.get(at)

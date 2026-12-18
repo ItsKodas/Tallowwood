@@ -487,6 +487,30 @@ func test_another_kitchens_stash_is_left_alone(t):
 	t.eq(plan(), {}, "the kitchen's tomatoes stay by its table")
 
 
+func test_a_fill_leaves_the_kitchens_own_stash(t):
+	shop()
+	var stash := back_crate(Vector2i(24, 14))
+	fill(stash, {"tomatoes": 20, "lettuces": 2, "radishes": 2})
+	t.eq(Stocking.guarded(land.state).get(stash, {}).get("tomatoes"), zone, "the kitchen's own stash")
+	var far := put("crate", Vector2i(60, 12))
+	paint(Vector2i(60, 12), true)
+	t.eq(Zones.zone_of(land.state, far), zone, "")
+	t.ok(not far in Stocking.reach(land.state, zone), "too far from the table to cook from")
+	land.set_build(far, {"takes": {"tags": ["Produce"], "items": []}})
+	t.eq(Stocking.needs(land.state), [], "the kitchen has all it needs")
+	t.eq(plan(), {}, "the stash stays by the table, not in a crate it can't cook from")
+
+
+func test_a_sign_leaves_its_own_kitchens_stash(t):
+	shop()
+	var stash := back_crate(Vector2i(24, 14))
+	fill(stash, {"tomatoes": 20, "lettuces": 2, "radishes": 2})
+	t.eq(Stocking.guarded(land.state).get(stash, {}).get("tomatoes"), zone, "")
+	sign_selling("tomatoes")
+	t.ok(Stocking.needs(land.state).any(func(need): return need.kind == "sign" and need.item == "tomatoes"), "the sign is short")
+	t.eq(plan(), {}, "only the kitchen's menu may use its stash")
+
+
 func test_a_rubbed_out_shed_stocks_another_shop(t):
 	shop()
 	fill(crate_in, {"lettuces": 2, "tomatoes": 2, "radishes": 2})
@@ -560,6 +584,23 @@ func test_the_zone_with_fewer_gets_it_first(t):
 	trip = plan(held)
 	t.eq(trip.zone, zone, "")
 	t.eq(many_of(trip.pickups, "tomatoes"), 10, "the other 10")
+
+
+# Step 3 alone decides: without it the shop, short of two things, would win and take the tomatoes.
+func test_the_zone_with_fewer_keeps_a_contested_item(t):
+	shop()
+	no_menu()
+	put("sign", Vector2i(24, 4), {"sells": ["tomatoes", "wood"]})
+	fill(crate_in, {"tomatoes": 5, "wood": 5})
+	var stall_zone := stall(["tomatoes"])
+	fill(stall_crate, {"tomatoes": 2})
+	fill(back, {"tomatoes": 20, "wood": 40})
+	var needs := Stocking.needs(land.state)
+	t.ok(needs.all(func(need): return need.tier == 2), "nothing sold out: %s" % [needs])
+	t.eq(needs.filter(func(need): return need.zone == zone).size(), 2, "the shop is short of two things")
+	var trip := plan()
+	t.eq(trip.zone, stall_zone, "the stall has fewer tomatoes, so they're its; the shop is left one thing short")
+	t.eq(items_of(trip.drops), ["tomatoes"], "")
 
 
 func test_the_zone_missing_most_goes_first(t):

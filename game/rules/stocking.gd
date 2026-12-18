@@ -292,7 +292,7 @@ static func uses(state: Dictionary, zone: int) -> Dictionary:
 # The back store's goods, never dishes: {item: [[id, many], ...]}, lowest id first. Less what's held at each place and not
 # from one in held.skip or one someone's carrying.
 static func sources(state: Dictionary, held: Dictionary) -> Dictionary:
-	var found: Dictionary = survey(state, held).sources
+	var found: Dictionary = survey(state, held, true).sources
 	var out := {}
 	for item in found:
 		var have: Dictionary = found[item]
@@ -308,8 +308,9 @@ static func guarded(state: Dictionary) -> Dictionary:
 
 # One look through the back store and what the kitchens reach, for a plan or a note, as it's asked often: {sources: {item:
 # {id: many}}, lowest id first, as sources gives them; guarded; counts: {zone: {item: many}} of its menus' ingredients in
-# what the zone's tables reach; and in_reach, reached_by, at and back_chunks from the places cache}.
-static func survey(state: Dictionary, held: Dictionary) -> Dictionary:
+# what the zone's tables reach; and in_reach, reached_by, at and back_chunks from the places cache}. Unless with_guarded,
+# sources leave out guarded goods: no need can use them (see _can_use), as the kitchen they're guarded for reaches them.
+static func survey(state: Dictionary, held: Dictionary, with_guarded := false) -> Dictionary:
 	var places := _places(state)
 	var menu := menus(state)
 	# {zone: {item: true}}: the ingredients of the zone's menus, for a zone with a prep table.
@@ -348,23 +349,26 @@ static func survey(state: Dictionary, held: Dictionary) -> Dictionary:
 				continue
 			var item: String = slot.item
 			var many: int = slot.count
+			var is_guarded := false
+			if not zones.is_empty() and any_wants.has(item):
+				for zone: int in zones:
+					if wanted[zone].has(item):
+						var have: Dictionary = counts[zone]
+						have[item] = have.get(item, 0) + many
+						if not is_guarded:
+							is_guarded = true
+							var mine: Variant = stash.get(id)
+							if mine == null:
+								stash[id] = {item: zone}
+							elif not mine.has(item):
+								mine[item] = zone
 			# Never dishes (Dishes.is_dish).
-			if is_source and not recipes.has(item):
+			if is_source and (with_guarded or not is_guarded) and not recipes.has(item):
 				var has: Variant = out.get(item)
 				if has == null:
 					out[item] = {id: many}
 				else:
 					has[id] = has.get(id, 0) + many
-			if zones.is_empty() or not any_wants.has(item):
-				continue
-			for zone: int in zones:
-				if wanted[zone].has(item):
-					var have: Dictionary = counts[zone]
-					have[item] = have.get(item, 0) + many
-					if not stash.has(id):
-						stash[id] = {item: zone}
-					elif not stash[id].has(item):
-						stash[id][item] = zone
 	# What the tables reach that isn't back store: their own zone's storage.
 	for zone in places.reach:
 		var have: Dictionary = counts[zone]
@@ -401,10 +405,12 @@ static func stacks_of(goods: Dictionary) -> int:
 	return out
 
 
-# Whether a need can be stocked from this back store: never from goods guarded for another zone, and for a "menu" need never
-# from what the zone's tables already reach.
+# Whether a need can be stocked from this back store: never from goods guarded as a kitchen's stash, unless it's that
+# kitchen's own "menu" need (a sign or a fill would starve the kitchen, even its own), and for a "menu" need never from what
+# the zone's tables already reach.
 static func _can_use(given: Dictionary, need: Dictionary, id: int) -> bool:
-	if given.guarded.get(id, {}).get(need.item, need.zone) != need.zone:
+	var guard: int = given.guarded.get(id, {}).get(need.item, 0)
+	if guard != 0 and (need.kind != "menu" or guard != need.zone):
 		return false
 	return need.kind != "menu" or not given.in_reach.get(need.zone, {}).has(id)
 
@@ -680,11 +686,21 @@ static func _fewer_first(p: Dictionary, needs: Array, contested: Dictionary) -> 
 		for need in wanting:
 			wants += need.short
 			has[need.zone] = mini(has.get(need.zone, need.have), need.have)
+		# Zones with a "menu" need for it, the only ones that may take from their own stash (see _can_use).
+		var cooking := {}
+		for need in wanting:
+			if need.kind == "menu":
+				cooking[need.zone] = true
 		var there := 0
 		var stock: Dictionary = given.sources.get(item, {})
 		for id: int in stock:
-			if not given.guarded.has(id) and not given.reached_by.has(id) \
-					or wanting.any(func(need): return _can_use(given, need, id)):
+			var guard: int = given.guarded.get(id, {}).get(item, 0)
+			var is_usable: bool
+			if guard != 0:
+				is_usable = cooking.has(guard) and not given.in_reach.get(guard, {}).has(id)
+			else:
+				is_usable = not given.reached_by.has(id) or wanting.any(func(need): return _can_use(given, need, id))
+			if is_usable:
 				there += stock[id]
 				if there >= wants:
 					break
