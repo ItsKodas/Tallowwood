@@ -258,6 +258,10 @@ with staff slowed down. Two fresh reviewers read the rework, one on balance and 
 | Three minutes lets an idle player hold a table through a meal rush | Two minutes |
 | Tests that wait out the old times | They use the constants |
 | Ten players outrun one staffed table | Said plainly: a big crew needs a second table |
+| (Code review) Dragging a piece back onto its pile, or clicking its pile again, left it stuck to the mouse | It goes back |
+| (Code review) Carrying by click, then moving onto the world, froze the piece at the board's edge | It goes back when the mouse leaves the board |
+| (Code review) A click's wobble was measured in fractions of the board, so 4 px up and down counted as a drag | Measured the same up and down as across |
+| (Code review) Rolling a wrap needed a drag | Three clicks roll it too |
 
 **Not changed:** the fun reviewer suggested letting you drag from what's chopped before everything is; with only 6 to 9 cuts,
 I kept chopping first. It suggested cutting the roll and the four kinds of packing; the roll is what makes the wrap its own,

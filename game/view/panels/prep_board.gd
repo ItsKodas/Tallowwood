@@ -35,7 +35,6 @@ var _is_held := false
 # Where the mouse is, for the knife over the food it's on.
 var _mouse := Vector2(-1.0, -1.0)
 var _knife := 0.0
-var _time := 0.0
 var _leaving: PrepSteps = null
 var _leaving_for := 0.0
 
@@ -61,6 +60,8 @@ func feed_press(at: Vector2) -> void:
 		return
 	_is_held = true
 	_mouse = at
+	if size.x > 0.0:
+		steps.shape = Vector2(1.0, size.y / size.x)
 	_tell(steps.press(at))
 
 
@@ -98,10 +99,12 @@ func _notification(what: int) -> void:
 		_tell(steps.let_go())
 	elif what == NOTIFICATION_MOUSE_EXIT:
 		_mouse = Vector2(-1.0, -1.0)
+		# Something picked up with a click can't follow the mouse off the board, and a click out there is the world's.
+		if steps != null and not _is_held and steps.held != "":
+			_tell(steps.let_go())
 
 
 func _process(delta: float) -> void:
-	_time += delta
 	_knife = maxf(_knife - delta, 0.0)
 	if _leaving != null:
 		_leaving_for -= delta

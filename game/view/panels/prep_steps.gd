@@ -12,8 +12,11 @@ extends RefCounted
 const CUTS := 3
 # A lot is built in at most this many servings, each a bowl's worth, whatever it makes, so a big lot is no longer to make.
 const MOST := 4
-# A press and let go closer together than this is a click, which keeps hold of what it picked up until the next click.
+# A press and let go with the mouse never further apart than this (of the board's width, up and down too) is a click, which
+# keeps hold of what it picked up until the next click.
 const CLICK := 0.03
+# Clicks on a filled wrap that roll it, for whoever doesn't drag.
+const ROLL_CLICKS := 3
 # What each serving takes, in the order a sandwich is stacked. The flat wrap and the bowl, plate and cup aren't cut.
 const NEEDS := {
 	"garden_salad": ["lettuces", "tomatoes", "radishes"],
@@ -50,7 +53,11 @@ var stacked := 0
 # What's being carried: a food, "bowl", or "roll" while a wrap's being rolled. Where it is.
 var held := ""
 var hand := Vector2.ZERO
+# How high the board is for its width, so a click's wobble is measured the same up and down as across.
+var shape := Vector2.ONE
 var _picked_at := Vector2.ZERO
+# The mouse has gone further than a click since the press.
+var _wandered := false
 # The click that put something down has its let-go still to come, which does nothing.
 var _is_put_down := false
 var _roll_from := 0.0
@@ -110,12 +117,13 @@ func can_take(food: String) -> bool:
 
 func press(at: Vector2) -> Array[String]:
 	if held != "" and held != "roll":
-		# Picked up with a click: this click puts it down.
-		var put := release(at)
+		# Picked up with a click: this click puts it down, back on its own pile too.
+		var put := _put(at)
 		_is_put_down = true
 		return put
 	hand = at
 	_picked_at = at
+	_wandered = false
 	var said: Array[String] = []
 	match step:
 		CHOP:
@@ -144,6 +152,8 @@ func press(at: Vector2) -> Array[String]:
 func drag_to(at: Vector2) -> Array[String]:
 	hand = at
 	var said: Array[String] = []
+	if held != "" and ((at - _picked_at) * shape).length() >= CLICK:
+		_wandered = true
 	if held == "roll":
 		var now := clampf(_rolled_before + absf(at.x - _roll_from) / ROLL_SPAN, 0.0, 1.0)
 		if now > rolled + 0.001:
@@ -162,8 +172,24 @@ func release(at: Vector2) -> Array[String]:
 	if _is_put_down:
 		_is_put_down = false
 		return said
-	if held != "" and held != "roll" and at.distance_to(_picked_at) < CLICK:
+	if held == "roll":
+		held = ""
+		if not _wandered:
+			rolled = minf(rolled + 1.0 / ROLL_CLICKS + 0.001, 1.0)
+			said.append("roll")
+			if rolled >= 0.999:
+				said.append("pack")
+				_next(STACK, said)
 		return said
+	if held != "" and not _wandered:
+		# A click: it stays in hand till the next one.
+		return said
+	return _put(at)
+
+
+# Puts down what's held at at: onto the bowl or the pile if it goes there, or back where it came from.
+func _put(at: Vector2) -> Array[String]:
+	var said: Array[String] = []
 	var was := held
 	held = ""
 	match was:

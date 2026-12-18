@@ -37,21 +37,6 @@ rrrrrrR
 yYyyYyY
 yyYyyyY
 .YY.YY.""",
-	"board": """
-........................
-.tttttttttttttttttttttt.
-tccttcctttcctttttccttttB
-ttttttttttttttttttttttBB
-tttcctttttttcctttttcttbB
-ttttttttttttttttttttttbB
-tctttttccttttttttcctttbB
-ttttttttttttttttttttttbB
-ttccttttttttcctttttttttB
-tttttttttcctttttcttttttB
-ttttcttttttttttttttctttB
-tttttttttttttttttttttttB
-.bbbbbbbbbbbbbbbbbbbbbb.
-........................""",
 	"knife": """
 .BB.
 .BB.
@@ -73,16 +58,6 @@ tttttttttttttttttttttttB
 ...........
 ...........
 wwwwwwwwwww
-swwwwwwwwws
-.swwwwwwws.
-..swwwwws..
-...sssss...""",
-	"bowl_full": """
-...........
-...g.r.l...
-..glrglgr..
-.lgrlgwlgl.
-wglgrlgrwlw
 swwwwwwwwws
 .swwwwwwws.
 ..swwwwws..
@@ -124,16 +99,6 @@ glglgllglgl
 .rrr...rrr.
 rrwrrrrrwrR
 .RRR...RRR.""",
-	"sandwich": """
-...........
-..tttttttt.
-.tcccccccct
-.tcccccccct
-.gglgglgggl
-.rrrrrrrrr.
-.gglgglggl.
-.tcccccccct
-..tttttttt.""",
 	"sandwich_paper": """
 ...........
 ..wwwwwwww.
@@ -183,16 +148,6 @@ ccccccccorc
 .s.......s.
 ..s.....s..
 ..s.....s..
-...sssss...""",
-	"cup_full": """
-...........
-...r...y...
-.syryrryrs.
-.syyrrryys.
-.srryyyrrs.
-.syyrryyrs.
-..srrryys..
-..syyrrrs..
 ...sssss...""",
 	"cup_lid": """
 ...........

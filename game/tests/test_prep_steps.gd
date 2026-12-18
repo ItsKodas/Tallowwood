@@ -230,3 +230,60 @@ func test_let_go_drops_whatever_is_held(t):
 	t.ok("miss" in steps.let_go(), "")
 	t.eq(steps.held, "", "")
 	t.eq(steps.in_bowl, [], "")
+
+
+func test_dragging_a_piece_back_to_its_pile_puts_it_back(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	chop_all(steps)
+	var spot := food_spot(steps, "tomatoes")
+	steps.press(spot)
+	steps.drag_to(PrepSteps.BOWL)
+	steps.drag_to(spot)
+	t.ok("miss" in steps.release(spot), "")
+	t.eq(steps.held, "", "not stuck to the mouse")
+
+
+func test_clicking_the_pile_again_puts_it_back(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	chop_all(steps)
+	var spot := food_spot(steps, "tomatoes")
+	steps.press(spot)
+	steps.release(spot)
+	t.ok("miss" in steps.press(spot), "")
+	t.eq(steps.held, "", "")
+
+
+func test_a_click_is_as_far_up_as_across(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	steps.shape = Vector2(1.0, 112.0 / 420.0)
+	chop_all(steps)
+	var spot := food_spot(steps, "tomatoes")
+	steps.press(spot)
+	t.eq(steps.release(spot + Vector2(0.0, 0.04)), [], "a 4 px wobble up and down is still a click")
+	t.eq(steps.held, "tomatoes", "")
+
+
+func test_clicks_roll_a_wrap_too(t):
+	var steps := PrepSteps.new("pumpkin_wrap", 4)
+	chop_all(steps)
+	drag(steps, "pumpkins")
+	drag(steps, "tomatoes")
+	var said := []
+	for i in 3:
+		said.append_array(steps.press(PrepSteps.BOWL))
+		said.append_array(steps.release(PrepSteps.BOWL))
+	t.ok("roll" in said and "pack" in said, "%s" % [said])
+	t.eq(steps.step, PrepSteps.STACK, "")
+
+
+func test_the_mouse_leaving_the_board_drops_what_a_click_picked_up(t):
+	var board := PrepBoard.new()
+	board.steps = PrepSteps.new("garden_salad", 4)
+	chop_all(board.steps)
+	var spot := food_spot(board.steps, "radishes")
+	board.feed_press(spot)
+	board.feed_release(spot)
+	t.eq(board.steps.held, "radishes", "carried by a click")
+	board.notification(Control.NOTIFICATION_MOUSE_EXIT)
+	t.eq(board.steps.held, "", "back to its pile, so a click on the world doesn't leave it stuck")
+	board.free()
