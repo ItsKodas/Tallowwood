@@ -11,6 +11,9 @@ extends RefCounted
 # and go off tonight. They're taken first. A fridge without one, as in saves from before, has nothing from yesterday.
 
 const SOMEONE_THERE := "Someone's using it."
+# How far a table reaches into its zone's storage, middle to middle: about corner to corner of a compact zone of 600
+# tiles, so a tile painted far away doesn't bring a crate across the land in reach.
+const COOKS_WITHIN := 34.0
 
 var _land: WeakRef
 
@@ -124,15 +127,16 @@ static func fridges(state: Dictionary, table: Dictionary) -> Array:
 		return spots.any(func(spot): return at.distance_to(spot) < Staff.LOOKS_WITHIN))
 
 
-# The storage a table cooks from. In a zone with a counter or bell, all the zone's, nearest first, then the back store's
-# near the table, and never another zone's. Otherwise what's near the table, as anyone's.
+# The storage a table cooks from. In a zone with a counter or bell, the zone's within COOKS_WITHIN, nearest first, then
+# the back store's near the table, and never another zone's. Otherwise what's near the table, as anyone's.
 static func cooks_from(state: Dictionary, table: Dictionary) -> Array:
 	var middle := Plot.middle_of(table)
 	var near := Homestead.storage_for(state, middle, true)
 	var zone := Zones.kitchen_zone(state, table)
 	if zone == 0:
 		return near
-	return _nearest_first(state, middle, Zones.storage_in(state, zone)) + _back_store(state, near)
+	var own := Zones.storage_in(state, zone).filter(func(id): return Plot.middle_of(state.builds[id]).distance_to(middle) <= COOKS_WITHIN)
+	return _nearest_first(state, middle, own) + _back_store(state, near)
 
 
 # The fridges a counter or bell's staff fetch from: those in its zone, and the back store's within 14. Outside every zone,

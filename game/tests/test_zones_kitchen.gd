@@ -78,6 +78,34 @@ func test_a_table_cooks_from_a_crate_across_its_zone(t):
 	t.eq([count(fridge, "garden_salad"), count(crate, "lettuces")], [5, 3], "made from the crate across the zone")
 
 
+# A zone's 600 tiles can be painted anywhere, but a table only cooks from its zone's storage within 34 of it, about a
+# compact zone's corner to corner, so a single painted tile can't reach a crate across the land.
+func test_a_table_cooks_from_its_zone_only_within_34(t):
+	begin()
+	var counter := put("counter", Vector2i(30, 20))
+	var table := put("prep_table", Vector2i(17, 20))
+	var fridge := put("fridge", Vector2i(18, 22))
+	var middle := Plot.middle_of(land.state.builds[table])
+	var far := put("crate", Vector2i(roundi(middle.x + 54.5), 20))
+	var near := put("crate", Vector2i(roundi(middle.x + 29.5), 22))
+	var zone := zone_of(counter)
+	for crate in [far, near]:
+		var cell := Zones.cell_of(land.state, land.state.builds[crate])
+		t.eq(land.request(SAM, "zone_paint", {"id": zone, "from": cell, "to": cell, "is_on": true}), "", "painted in")
+		t.eq(zone_of(crate), zone, "in the counter's zone")
+	var away := [Plot.middle_of(land.state.builds[far]).distance_to(middle), Plot.middle_of(land.state.builds[near]).distance_to(middle)]
+	t.ok(away[0] >= 55.0 and away[1] > 30.0 and away[1] < 31.0, "55 and 30 away: %s" % [away])
+	stock(far, SALAD)
+	var why := prep_at(table)
+	t.ok(why.begins_with("Needs"), "the crate 55 away isn't in reach: %s" % why)
+	prepped()
+	t.eq([count(fridge, "garden_salad"), count(far, "lettuces")], [0, 4], "nothing's made from it")
+	stock(near, SALAD)
+	t.eq(prep_at(table), "", "")
+	prepped()
+	t.eq([count(fridge, "garden_salad"), count(near, "lettuces"), count(far, "lettuces")], [5, 3, 4], "made from the one 30 away")
+
+
 func test_a_table_never_cooks_from_another_zone(t):
 	begin()
 	var counter := put("counter", Vector2i(30, 20))
