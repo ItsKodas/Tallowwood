@@ -716,10 +716,10 @@ func test_planning_is_quick_on_a_full_land(t):
 	var state := land.state
 	var none := Stocking.no_holds()
 	t.ok(not Stocking.plan(state, Vector2(44, 30), none).is_empty(), "")
-	# The best of three, so a busy PC doesn't fail it: it's the code being timed.
+	# The best of five, so a busy PC doesn't fail it: it's the code being timed.
 	var cold := 1 << 30
 	var warm := 1 << 30
-	for i in 3:
+	for i in 5:
 		Zones.builds_changed()
 		var began := Time.get_ticks_usec()
 		Stocking.plan(state, Vector2(44, 30), none)
