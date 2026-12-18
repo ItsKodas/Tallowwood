@@ -74,9 +74,9 @@ func test_the_business_app_shows_a_stocker(t):
 	Session.world = land
 	land.state.staff = {"Mo": {"look": 7, "job": "stocker", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
 	var app := BusinessApp.new()
-	t.ok(app.job_button("Mo") != null, "a button for their job")
-	app.job_button("Mo").pressed.emit()
-	t.eq(land.state.staff.Mo.job, "counter", "the stopgap switch goes to the counter")
+	t.ok(app.job_button("Mo", "stocker").is_main, "a button for their job")
+	app.job_button("Mo", "counter").pressed.emit()
+	t.eq(land.state.staff.Mo.job, "counter", "the switch goes to the counter")
 	app.free()
 	Session.state = was[0]
 	Session.me = was[1]
