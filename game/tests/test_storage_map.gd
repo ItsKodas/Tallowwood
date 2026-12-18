@@ -197,8 +197,35 @@ func test_zone_colours_are_distinct_from_kinds(t):
 	for color: Color in StorageMap.ZONE_COLORS:
 		t.ok(not color in MapView.KINDS.values(), "%s isn't a kind's colour" % color.to_html(false))
 		t.eq(StorageMap.ZONE_COLORS.count(color), 1, "nor another zone's")
-	t.eq(StorageMap.zone_color(1), StorageMap.ZONE_COLORS[0], "the first zone has the first")
-	t.eq(StorageMap.zone_color(9), StorageMap.ZONE_COLORS[0], "and the ninth goes round again")
+		# Nor near the map's own marks: how full, what doesn't belong, what's pointed at or picked, and its ink.
+		for mark: Color in [StorageMap.STRAY, StorageMap.FULL, StorageMap.FILLED, StorageMap.HOVER, MapView.GHOST, MapView.INK]:
+			var far := Vector3(color.r, color.g, color.b).distance_to(Vector3(mark.r, mark.g, mark.b))
+			t.ok(far >= 0.15, "%s is well away from %s: %.3f" % [color.to_html(false), mark.to_html(false), far])
+
+
+# Ids are never used again, so colours go by a zone's place among the zones there are: with 8 at most, no two share one.
+func test_zone_colours_go_by_place(t):
+	in_session()
+	for i in 8:
+		t.eq(land.request(SAM, "zone", {"do": "make"}), "", "")
+	var ids: Array = land.state.zones.keys()
+	ids.sort()
+	for id in ids.slice(1):
+		t.eq(land.request(SAM, "zone", {"do": "delete", "id": id}), "", "")
+	t.eq(land.request(SAM, "zone", {"do": "make"}), "", "")
+	var live: Array = land.state.zones.keys()
+	live.sort()
+	t.eq(live, [ids[0], ids[0] + 8], "two zones, eight ids apart")
+	var state := land.state
+	t.eq(StorageMap.zone_color(state, live[0]), StorageMap.ZONE_COLORS[0], "the first has the first")
+	t.eq(StorageMap.zone_color(state, live[1]), StorageMap.ZONE_COLORS[1], "the other the second")
+	for i in 6:
+		t.eq(land.request(SAM, "zone", {"do": "make"}), "", "")
+	live = state.zones.keys()
+	t.eq(live.size(), 8, "")
+	var colours := live.map(func(id): return StorageMap.zone_color(state, id))
+	t.ok(colours.all(func(one): return colours.count(one) == 1), "eight zones, eight colours: %s" % [live])
+	leave_session()
 
 
 # An L's middle isn't on it: the name goes on the zone's tile nearest it.
@@ -222,7 +249,46 @@ func test_zone_name_sits_on_its_own_tile(t):
 	zone(2, "Shop 2", [Vector2i(30, 5), Vector2i(31, 5), Vector2i(32, 5), Vector2i(33, 5), Vector2i(34, 5)])
 	t.eq(StorageMap.zone_spot(land.state, 2), Vector2(32.5, 5.5), "a row's in its middle")
 	t.eq(StorageMap.zone_spot(land.state, 3), Vector2.INF, "a zone that's gone has no spot")
+	# A tile in two zones is the lower id's, for its name as when it's drawn.
+	land.state.zones[3] = {"name": "Shop 3", "cells": {}, "by": SAM, "is_auto": false, "is_painted": true}
+	for x in range(30, 37):
+		land.state.zones[3].cells[Vector2i(x, 5)] = true
+	Zones.changed()
+	t.eq(StorageMap.zone_spot(land.state, 3), Vector2(35.5, 5.5), "only its own tiles count")
+	land.state.zones.erase(3)
+	Zones.changed()
 	leave_session()
+
+
+# The name's trimmed to the zone's own tiles along the row it's on, either side of it, not to how wide the zone is.
+func test_zone_name_stays_on_its_row(t):
+	small_window()
+	in_session()
+	var cells := []
+	for i in 7:
+		cells.append(Vector2i(20 + i, 30))
+		cells.append(Vector2i(20, 24 + i))
+	zone(1, "Shop 1", cells)
+	var spot := StorageMap.zone_spot(land.state, 1)
+	var at := Vector2i(spot.floor())
+	var left := at.x
+	while Vector2i(left - 1, at.y) in cells:
+		left -= 1
+	var right := at.x
+	while Vector2i(right + 1, at.y) in cells:
+		right += 1
+	var map: StorageMap = await shown_map(spot)
+	map.zoom(StorageMap.TILES.size())
+	map.queue_redraw()
+	await frames()
+	var room := 2.0 * minf(spot.x - left, right + 1 - spot.x) * map.tile / map._scale
+	var name: String = map.names_drawn().get(1, "")
+	t.ok(name != "" and name != "Shop 1", "trimmed: %s, in %s" % [name, room])
+	t.ok(Brush.words_size(name, -1.0, StorageMap.NAMES).x <= room + 0.5, "to the run of its own tiles round it")
+	t.ok(Brush.words_size("Shop 1", -1.0, StorageMap.NAMES).x <= 7.0 * map.tile / map._scale, "though it's wide enough for all of it")
+	map.free()
+	leave_session()
+	restore_window()
 
 
 # Each zone's tinted and named on the map, a narrow one's name trimmed to fit it, and tiles kept out only show on the Zones

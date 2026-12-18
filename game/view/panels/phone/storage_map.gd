@@ -17,9 +17,10 @@ const HOVER := Color("fff3c4")
 const FILLED := PlainLook.CREAM
 const FULL := Color("fbb54a")
 const STRAY := Color("ff8a75")
-# A zone's colour is the (id - 1) % 8th, none of them a build's. Its tiles are tinted with it, and its edge drawn in it.
-const ZONE_COLORS: Array[Color] = [Color("4ec9c0"), Color("f472b6"), Color("ffd84d"), Color("9b7bff"), Color("86e06a"),
-	Color("4fa3ff"), Color("ff9a4d"), Color("e8e4f4")]
+# Zones' colours, none of them a build's or near the map's own marks. Its tiles are tinted with it, and its edge drawn in
+# it. See zone_color.
+const ZONE_COLORS: Array[Color] = [Color("4ec9c0"), Color("f472b6"), Color("e6e65c"), Color("9b7bff"), Color("86e06a"),
+	Color("4fa3ff"), Color("d14d6f"), Color("c9b8ff")]
 const TINT := 0.32
 # Kept-out tiles, faintly, on the Zones tab.
 const KEPT_OUT := Color(PlainLook.DUSK, 0.45)
@@ -175,14 +176,19 @@ static func fullness(build: Dictionary) -> float:
 	return float(slots.filter(func(slot): return slot != null).size()) / slots.size()
 
 
-static func zone_color(id: int) -> Color:
-	return ZONE_COLORS[posmod(id - 1, ZONE_COLORS.size())]
+# By its place among the zones there are, lowest id first, as ids are never used again: with 8 at most, no two share
+# one. A zone that's gone has the first.
+static func zone_color(state: Dictionary, id: int) -> Color:
+	var ids: Array = state.get("zones", {}).keys()
+	ids.sort()
+	return ZONE_COLORS[maxi(ids.find(id), 0) % ZONE_COLORS.size()]
 
 
 # Where a zone's name is drawn: the middle of its tile nearest the middle of all its tiles, or INF for a zone that's gone
-# or has none.
+# or has none. Its tiles are as Zones.lookup has them, as they're drawn.
 static func zone_spot(state: Dictionary, id: int) -> Vector2:
-	return _spot_of(state.get("zones", {}).get(id, {}).get("cells", {}).keys())
+	var lookup := Zones.lookup(state)
+	return _spot_of(lookup.keys().filter(func(cell): return lookup[cell] == id))
 
 
 # A tie goes to the top one, then the left.
@@ -308,8 +314,8 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-# Each zone's tiles, the ends of the sides along its edge, where its name goes, and how many tiles across it is, from
-# Zones.lookup, so no zone's tiles are gone through on every drawing. Worked out again when the zones change.
+# Each zone's tiles, the ends of the sides along its edge, where its name goes, and how many tiles wide its name can be,
+# from Zones.lookup, so no zone's tiles are gone through on every drawing. Worked out again when the zones change.
 func _shapes(state: Dictionary) -> Dictionary:
 	var lookup := Zones.lookup(state)
 	if is_same(lookup, _zones_of):
@@ -322,17 +328,25 @@ func _shapes(state: Dictionary) -> Dictionary:
 	for id: int in cells_of:
 		var cells: Array = cells_of[id]
 		var edges := PackedVector2Array()
-		var left: int = cells[0].x
-		var right: int = cells[0].x
 		for cell: Vector2i in cells:
-			left = mini(left, cell.x)
-			right = maxi(right, cell.x)
 			for side in SIDES:
 				if lookup.get(cell + side[0], 0) != id:
 					edges.append(Vector2(cell) + side[1])
 					edges.append(Vector2(cell) + side[2])
-		_zone_shapes[id] = {"cells": cells, "edges": edges, "spot": _spot_of(cells), "across": right - left + 1}
+		var spot := _spot_of(cells)
+		_zone_shapes[id] = {"cells": cells, "edges": edges, "spot": spot, "across": _across(lookup, id, Vector2i(spot.floor()))}
 	return _zone_shapes
+
+
+# How wide a name centred on this tile can be, in tiles, without leaving the zone's own tiles along its row.
+static func _across(lookup: Dictionary, id: int, at: Vector2i) -> int:
+	var left := at.x
+	while lookup.get(Vector2i(left - 1, at.y), 0) == id:
+		left -= 1
+	var right := at.x
+	while lookup.get(Vector2i(right + 1, at.y), 0) == id:
+		right += 1
+	return mini(at.x - left, right - at.x) * 2 + 1
 
 
 # Zones tinted under the storage, each edged in its colour. The back store isn't. On the Zones tab, tiles kept out are
@@ -342,7 +356,7 @@ func _draw_zones(state: Dictionary, shown: Rect2i) -> void:
 	var shapes := _shapes(state)
 	var line := maxf(floorf(tile / 12.0), 1.0)
 	for id: int in shapes:
-		var color := zone_color(id)
+		var color := zone_color(state, id)
 		var tint := Color(color, TINT)
 		for cell: Vector2i in shapes[id].cells:
 			if shown.has_point(cell):
@@ -362,8 +376,8 @@ func _draw_zones(state: Dictionary, shown: Rect2i) -> void:
 			_kept_drawn += 1
 
 
-# Each zone's name on its tile nearest its middle, in pixel letters, trimmed to the zone's width when it's narrow. A zone
-# too narrow for a letter has none.
+# Each zone's name on its tile nearest its middle, in pixel letters, trimmed when the zone's narrow so it stays over the
+# zone's own tiles along that row. A zone too narrow for a letter has none.
 func _draw_zone_names(state: Dictionary) -> void:
 	_names = {}
 	var zones: Dictionary = state.get("zones", {})
@@ -381,7 +395,7 @@ func _draw_zone_names(state: Dictionary) -> void:
 				name = ""
 		_names[id] = name
 		if name != "":
-			brush.words(name, to_window(shapes[id].spot) / _scale, NAMES, zone_color(id).lightened(0.4))
+			brush.words(name, to_window(shapes[id].spot) / _scale, NAMES, zone_color(state, id).lightened(0.4))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / _scale)
 
 
