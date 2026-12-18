@@ -3,9 +3,11 @@ extends MapView
 
 # The land from above on the sideways phone, drawn the way the M map draws it, for picking storage. A click picks one, a
 # box picks all in it, and Shift-click adds or takes one away. Each storage shows how full it is, a mark if it holds
-# something it doesn't take, and everyone about is a dot. It sends nothing: the app does.
+# something it doesn't take, and everyone about is a dot. On the Zones tab a click picks a zone instead. It sends
+# nothing: the app does.
 
 signal picked(ids: Array)
+signal zone_picked(id: int)
 
 # Window pixels a tile at each step of the wheel, in units. It starts where a crate is easy to click, and goes out far
 # enough to see most of the land.
@@ -30,8 +32,17 @@ const NAMES := Brush.WORDS - 1
 const SIDES := [[Vector2i.UP, Vector2(0, 0), Vector2(1, 0)], [Vector2i.DOWN, Vector2(0, 1), Vector2(1, 1)],
 	[Vector2i.LEFT, Vector2(0, 0), Vector2(0, 1)], [Vector2i.RIGHT, Vector2(1, 0), Vector2(1, 1)]]
 
+# "storage" or "zones", for the app's tab. Kept-out tiles show only on the Zones tab.
+var mode := "storage":
+	set(value):
+		mode = value
+		shows_kept_out = value == "zones"
+		_box_from = Vector2.INF
+		queue_redraw()
 # The storage picked in the app, by id.
 var picked_ids: Array = []
+# The zone picked on the Zones tab, or 0.
+var zone_id := 0
 # Everyone here and every staff walker, on the ground. The app sets it each frame.
 var spots: Array = []
 # Whether WASD is mine: Main says, so it never pans while something else has the keys.
@@ -261,12 +272,17 @@ func _gui_input(event: InputEvent) -> void:
 
 
 # A box picks what's in it, and with Shift adds it to what's picked. A click picks what's under it, or nothing, and with
-# Shift adds or takes that one away.
+# Shift adds or takes that one away. On the Zones tab, with no zone picked, a click picks the zone under it.
 func _let_go() -> void:
 	var was_box := is_boxing()
 	var from := _box_from
 	_box_from = Vector2.INF
 	var state := Session.state
+	if mode == "zones":
+		var zone := Zones.zone_at(state, Vector2i(from.floor()))
+		if not was_box and zone_id == 0 and zone != 0:
+			zone_picked.emit(zone)
+		return
 	if was_box:
 		var inside := storage_in(state, Rect2(from, Vector2.ZERO).expand(to_ground(_pointer)))
 		if _adds:
@@ -366,7 +382,8 @@ func _draw_zones(state: Dictionary, shown: Rect2i) -> void:
 		for end: Vector2 in shapes[id].edges:
 			points.append(to_window(end).round())
 		if not points.is_empty():
-			draw_multiline(points, color, line)
+			# The zone picked on the Zones tab is edged twice as thick.
+			draw_multiline(points, color, line * 2.0 if mode == "zones" and id == zone_id else line)
 	_kept_drawn = 0
 	if not shows_kept_out:
 		return
@@ -414,8 +431,10 @@ func _draw_fill(state: Dictionary) -> void:
 			draw_rect(Rect2(bar.position, Vector2(maxf(roundf(bar.size.x * full), 1.0), bar.size.y)), FULL if full >= 1.0 else FILLED)
 
 
-# What's picked, and the storage under the pointer.
+# What's picked, and the storage under the pointer. Not on the Zones tab.
 func _draw_picked(state: Dictionary) -> void:
+	if mode != "storage":
+		return
 	for id in picked_ids:
 		if state.builds.has(id):
 			_outline(state.builds[id], GHOST, 2.0)
@@ -452,7 +471,7 @@ func _draw_dots() -> void:
 
 # A box being dragged.
 func _draw_box() -> void:
-	if not is_boxing():
+	if mode != "storage" or not is_boxing():
 		return
 	var box := Rect2(to_window(_box_from).round(), Vector2.ZERO).expand(_pointer.round())
 	draw_rect(box, Color(GHOST, 0.15))
