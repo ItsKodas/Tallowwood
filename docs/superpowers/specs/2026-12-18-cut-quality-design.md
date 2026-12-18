@@ -1,7 +1,8 @@
 # Cut quality at the prep table: a first taste of trade levels
 
-**Status:** talked through with the owner on 18 December 2026; not yet approved by them, and not reviewed yet. Their choices
-are marked *(owner)*; the rest are mine, marked *(my call)*, for them to change. It builds on the hands-on prep design,
+**Status:** talked through with the owner on 18 December 2026, then reviewed by a builder check and three critics, whose
+fixes are in. Not yet approved by the owner, and four questions for them are still open (marked **Open**). Their choices are
+marked *(owner)*; the rest are mine, marked *(my call)*, for them to change. It builds on the hands-on prep design,
 `2026-12-18-hands-on-prep-design.md`, and changes only its first step, Chop.
 
 ## Why
@@ -15,23 +16,44 @@ never lose a skill, only one trade can be at the top level at a time, and the to
 levels really work isn't designed yet. This is a trial: something the owner can play to feel what doing a trade well and
 levelling up might be like, before the real thing is designed.
 
+**This trial is not a proposal for how real levels should be earned.** Here, better aim earns more XP. Real levels follow
+"you become your trade by doing it", and a friend on a trackpad doing the same work mustn't fall far behind. That's for the
+real levels design to weigh. *(from the fun critic)*
+
 ## What the owner decided
 
 - **Each cut is rated Poor, Good or Perfect**, with a little pop-up. *(owner)*
 - **A cut is rated by how close it lands to a mark** on the food, not by timing. *(owner, choosing "Aim at the mark" over a
   bobbing knife)*
 - **It gives XP that's only for show**, kept nowhere. *(owner: "for now it can be fake xp just for the concept")*
-- **A small Cook level bar** shows the XP filling up and a fake level going up. *(owner, choosing it over pop-ups alone)*
+- **A small level bar** shows the XP filling up and a fake level going up. *(owner, choosing it over pop-ups alone)*
 - **It's built inside the prep strip**, as a trial that's easy to take out, not as the start of a shared levels system.
   *(owner, choosing it over a shared XP keeper or real saved XP)*
 
 This overrides one line of the hands-on prep design, whose "Not doing" listed "Grades, stars, scores or a countdown". The
 owner's new idea brings in grades for cuts. There's still no countdown and no overall score for a lot.
 
+## Open: for the owner
+
+1. **The foods are tiny for aiming.** Each food picture is 11 pixels across (13 with its dark edge), and a radish is about
+   6 of those. Three marks on it are only 1.5 to 3 picture pixels apart, about 9 to 16 screen pixels at 1080p. *My pick:* draw
+   each whole food **twice as big** while it waits to be chopped (it still falls into the same small pieces), so the marks
+   are about 18 to 33 screen pixels apart. The three foods still fit side by side. The other ways: one food at a time, big in the
+   middle of the board; or keep the size and accept fine aiming.
+2. **Who gets the trial?** *My pick:* only the owner for now: it's off unless switched on, nothing goes in the changelog,
+   and friends and Steam players don't see it. The other way is everyone in the next release, marked as a trial, which
+   needs a setting to turn it off and a note in the changelog.
+3. **The words.** The owner said "poor, good, perfect!". The closeness critic says a yellow "Perfect!" floating up is the
+   signature of rhythm and arcade games, and suggests the game's own plainer voice: "Spot on", "Near enough" and "Bit off".
+   "Bit off" is also gentler than "Poor".
+4. **Whose level is it?** The owner said levels belong to trades. The game plan's trades table gives "preps fresh plates"
+   to the **Grower** at dusk, and the Cook does slow dishes and new recipes. *My pick:* call the bar "Cook" anyway, since a
+   trial label sets no rule, but the owner may want "Grower", or just "Prep".
+
 ## Goals
 
-- Chopping has something to get good at: a practised hand gets mostly Perfect, and it feels good when it does.
-- The owner can feel a level go up within their first couple of lots.
+- Chopping has something to get good at: a practised hand gets mostly the top rating, and it feels good when it does.
+- The owner feels a level go up in their first lot.
 - A lot is no slower than now for a practised hand.
 - It's obviously a trial: easy to change, easy to take out.
 
@@ -42,32 +64,34 @@ owner's new idea brings in grades for cuts. There's still no countdown and no ov
 - Staff get no ratings and no XP. They still use their 45-second bar. *(my call)*
 - No XP for the other steps (putting together, stacking) or for other trades.
 - No overall grade for a lot, no stars, no countdown.
+- No new sounds in this first version. *(my call, from the scope critic: the pop-up and the bar carry it, and a level-up
+  chime is easily confused with the customer bell)*
 - No real level rules: what levels unlock, how fast they come, the top level, ten friends at different levels. Those come
   with the real trade levels, and their own design and review.
 
 ## Anti-goals
 
 - Chopping becomes slow and fiddly: you squint at tiny marks on the 300th lot. (The first prep reviewers took "aiming at
-  small marks" out for exactly this. The zones here must be generous.)
-- A Poor feels like a telling-off, so a friend dreads the prep table.
+  small marks" out for exactly this.)
+- A poor cut feels like a telling-off, so a friend dreads the prep table.
 - The pop-ups or the bar cover the board, or hold up the next cut.
 - It looks like the real levels system, so friends expect their XP to be kept.
 
 ## The approaches we considered
 
 **What makes a cut good:**
-1. **Aim at the mark** *(chosen)*: a faint pencil mark shows where the next slice goes, and the closer your click, the better
+1. **Aim at the mark** *(chosen)*: a faint pencil mark shows where each slice goes, and the closer your click, the better
    the cut. Uneven slices really look uneven, and you never wait for anything.
 2. Timing: the knife bobs up and down and you click as it lines up. More of a rhythm, but you wait on the knife for every
    cut, which slows down a practised lot.
 
 **Where the XP goes:**
-1. Pop-ups only, with "+10 XP" on each cut.
-2. **Pop-ups and a Cook level bar** *(chosen)*: a fake level that goes up, so the owner can feel a level-up.
+1. Pop-ups only.
+2. **Pop-ups and a level bar** *(chosen)*: a fake level that goes up, so the owner can feel a level-up.
 
 **How it's built:**
-1. **All inside the prep strip** *(chosen)*: the rules judge each cut, the board draws it, and the strip keeps the XP until
-   the game closes. Clearly a trial, and easy to take out.
+1. **All inside the prep strip** *(chosen)*: the rules judge each cut, the board draws it, and one small trial file keeps
+   the XP and draws the bar. Clearly a trial, and easy to take out.
 2. A small shared "trade XP" keeper that other trades' minigames could use. It starts to look like the real levels system
    before that's been designed.
 3. Real XP in the save and on the host. That needs every hard question about levels answered first.
@@ -76,69 +100,110 @@ owner's new idea brings in grades for cuts. There's still no countdown and no ov
 
 ### The marks
 
-Each whole food on the board shows **three faint pencil marks** across it, evenly spaced, where the three slices should go,
-as now: the cuts are at a quarter, a half and three quarters of the food's drawn width. *(my call)*
+Each whole food shows **three short pencil ticks**, at its top and bottom edges, like a carpenter marking timber, rather than
+a line across it. They're spaced evenly across the **part of the picture you can see**, not the whole square it sits in, so
+a radish gets its marks on the radish. Each tick sits on a whole pixel column. *(my call, from the closeness critic and the
+builder check)*
 
-Only the **next** mark is the target. Cuts go left to right, so the first click aims at the left mark, the second at the
-middle one and the third at the right. The next mark is drawn a little darker than the others, so there's one clear target
-at a time. *(my call)*
+The ticks stay after a cut, so you can see how far off you landed.
 
 ### A cut
 
-A click on a food still cuts it, anywhere on its slot, as now, and a cut is never refused. What's new is that the cut lands
-**where you clicked across the food** (the knife already hangs over the mouse), and how far that is from the next mark
-gives the rating. Distances are measured as a share of the food's drawn width: *(my call, to tune by playing)*
+A click on a food still cuts it, anywhere on its slot, and a cut is never refused. What's new:
+
+- The cut lands **where you clicked across the food**, snapped to a whole pixel column and kept on the food: a click past
+  its edge cuts at the edge. The knife can reach the whole food, with its blade at the mouse. *(my call, from the critics)*
+- It's rated against **the nearest mark not yet cut**, so you can halve a food first and still do well. *(my call, from the
+  fun critic)*
+- How far off it is counts in shares of the gap between two marks: *(my call, to tune by playing)*
 
 | Rating | How far from the mark | XP |
 |---|---|---|
-| **Perfect!** | within 6% of the food's width | 10 |
-| **Good** | within 16% | 5 |
-| **Poor** | further off, or off the food altogether but still in its slot | 1 |
+| top | within a quarter of the gap between marks | 10 |
+| middle | within half the gap | 7 |
+| bottom | further off (past the outer marks, or off the food) | 4 |
 
-A food's picture is 18 of its own pixels wide (16 and its dark edge), so Perfect is about one of the picture's pixels either
-side of the mark and Good about three. On screen that's roughly a fingertip's width for Perfect, at the usual window size. *(my call: generous, so a practised hand gets mostly Perfect without slowing down; the numbers are the
-first thing to tune)*
+Most clicks near the food score the middle rating or better, so the top one is something to get good at without the
+bottom one being common. The bottom one still gives a fair share of XP, so it never reads as nothing. *(my call, from the fun
+critic: 10, 5 and 1 made a poor cut feel like near zero)*
 
-The gap is drawn **where the cut really landed**, so a Poor leaves a slice that's visibly too thin or too fat. Once a food
-has its three cuts it falls into its pile of pieces as now, the same number of pieces whatever the cuts were. *(my call)*
+The gap is drawn where the cut really landed, so an off cut leaves a slice that's visibly too thin or too fat. Once a food
+has its three cuts it falls into its pile of pieces as now, the same number of pieces whatever the cuts were.
+
+The rules keep the number of cuts as now, and where each cut landed separately. *(my call: tests and the drawing rely on
+the count)*
 
 ### The pop-up
 
-Each cut shows its rating in pixel letters just above the cut: "Perfect!" in yellow, "Good" in white, "Poor" in a soft
-grey, with "+10", "+5" or "+1" beside it. It floats up and fades over about half a second and never blocks the next click;
-a quick second cut simply shows its own pop-up. *(my call)*
+Each cut shows its rating in pixel letters above the food. Top in warm yellow, middle in white, bottom in a soft grey, with
+no "+XP" numbers: "+5" and "+6" already mean plates in the strip. *(my call, from the closeness critic)* The next cut on the
+same food replaces it, so three quick cuts don't pile up. It floats up and fades over about half a second, drawn over the
+board so it's never cut off at the board's edge, and never blocks a click.
 
-Sounds: a cut keeps its chop. A Perfect adds a small bright note on top. Good and Poor add nothing. *(my call: Poor never
-sounds like a mistake)*
+### The level bar
 
-### The Cook level bar
+A slim pencil-on-paper bar in the strip shows the trade name, the level and how full it is, such as "Cook 2" with the bar a
+third full, and a small "trial" mark. It goes somewhere the strip already has room, so the strip doesn't get taller.
+*(my call: the builder measures; the right-hand column or the title row)*
 
-A slim bar in the strip, under the list of dishes, shows **Cook, the level, and how full the bar is**, such as "Cook 2" with
-the bar a third full. *(my call: under the dish list, so it's never over the board)*
-
-- The fake levels start at **Cook 1**. Level 2 takes **100 XP**, and each level after takes **50 more** than the last
-  (100, 150, 200 and so on). *(my call)*
-- A lot of all-Perfect cuts gives 60 to 90 XP (6 to 9 cuts a lot), so the first level-up comes in the first or second lot.
-- On a level-up, "Cook 3!" shows over the bar for about a second and a small bell plays. *(my call)*
-- The XP is kept only in this copy of the game until it closes: closing the strip and opening it again keeps it, quitting
-  the game loses it. It's never saved, never sent to the host, and friends never see it. *(owner: fake XP)*
-- The bar has a small "trial" mark so nobody mistakes it for the real levels. *(my call)*
+- The fake levels start at **1**. Level 2 takes **50 XP**, and each level after takes **25 more** than the last (50, 75,
+  100 and so on). *(my call, from the fun critic: a first level-up in the first lot)*
+- A lot gives about 40 to 90 XP (6 to 9 cuts), so the first level-up comes in the first lot. A two-hour solo session of
+  about 20 lots reaches roughly level 9.
+- On a level-up, the bar shows "Cook 3" with a short plain line, "Getting the hang of it", for about a second. *(my call,
+  from the closeness critic)*
+- The XP is kept in this copy of the game until it closes. It outlives the strip, which is rebuilt each time it opens, but
+  leaving to the menu or joining another game doesn't reset it. It's never saved, never sent to the host, and friends never
+  see it. *(owner: fake XP)*
 
 ## Multiplayer, saves and staff
 
 - Everything here happens on the player's own screen. Nothing new is sent to the host or saved, so it works the same for
-  one player or ten, for someone who joined midway, and with old saves.
+  one player or ten, a client or the host, someone who joined midway, and old saves. The six-second floor on a lot is
+  untouched.
 - Friends still see the character chopping and hear the knife, as now. They don't see ratings or levels.
 - Staff don't chop on the board, so they get no ratings and no XP.
+- Click-to-send doesn't touch chopping, so it's unchanged.
 
 ## Left to the builder
 
-- Exact pixel spots for the marks, the pop-ups and the bar, as long as nothing covers the board's working area.
-- Which existing sound is the Perfect note and which is the level-up bell (from `game/sounds/`).
-- How the rules part learns the food's drawn width (the board knows it; the rules don't draw).
-- Tests: the rating for each distance, cuts landing where clicked, XP and level sums, a level-up, XP surviving the strip
-  being closed and opened, and nothing new reaching the host.
+- Exact pixel spots for the ticks, the pop-ups and the bar, as long as nothing covers the board's working area and the strip
+  stays 190 high.
+- How the rules learn each food's drawn width and visible part: the board tells them, the way it already tells them the
+  board's shape.
+- Rating words added to what each cut says (beside "cut"), so a sound can be added later without touching the rules.
+- The demo's click-only run aims at the marks, so it doesn't score low on purpose.
+- Tests: each rating by distance, the nearest-uncut-mark rule, cuts landing where clicked and kept on the food, XP and level
+  sums, a level-up, XP surviving the strip being closed and opened (with a reset between tests), and nothing new reaching
+  the host.
 
 ## What the reviewers found
 
-Not reviewed yet.
+A builder check and three critics (fun and balance, multiplayer and scope, closeness to other games) read the first draft.
+I checked their claims against the code before acting.
+
+| Found | Fix |
+|---|---|
+| The XP would reset every visit: the strip is freed when it closes | Kept in one small trial file that outlives the strip |
+| The food is 13 pixels wide, not 18, so the zones were far tighter than "a fingertip" | Zones measured in shares of the gap between marks; the food size is **Open** question 1 |
+| Marks on a 13-pixel picture fall between pixels, and on a radish the outer ones miss the radish | Ticks on whole columns, across the visible part |
+| A cut off the food would draw its gap on bare wood | A cut past the edge cuts at the edge |
+| The knife can't reach the outer marks | It reaches the whole food, blade at the mouse |
+| Strict left-to-right order marks a natural "halve it first" cut as poor | Rated against the nearest uncut mark |
+| An all-Perfect lot gave 60 to 90 XP, so no level-up in the first lot | Level 2 at 50 XP |
+| 10, 5 and 1 XP made a poor cut feel like nothing | 10, 7 and 4 |
+| Three quick pop-ups stack over the next food | One per food, replaced by the next cut |
+| Pop-ups rising from the board get clipped at its edge | Drawn over the board |
+| A bar under the dish list would make the 190-high strip taller | Placed where there's room |
+| "+10 XP" floating up is RuneScape's XP drops, and clashes with "+5" plates | No numbers in the pop-up |
+| "Cook 3!" with a chime is RuneScape's level-up | A plain line, no chime, no "!" |
+| A line across the food is Cooking Mama's dotted guide | Carpenter's ticks at the edges, kept after the cut |
+| "Poor / Good / Perfect!" is the rhythm-game judgement line | **Open** question 3 |
+| The trades table gives prep to the Grower, not the Cook | **Open** question 4 |
+| It isn't clear whether friends and Steam players get it | **Open** question 2 |
+| Aiming may slow a practised lot | Bigger zones and the nearest-mark rule; bigger foods if the owner agrees |
+| The trial teaches that levels reward aim | Said plainly above that it isn't a proposal for real levels |
+
+What the reviewers said is worth protecting: a poor cut costs nothing and makes no bad sound; the cut lands where you click,
+so the slices really are uneven; there's no grade for a lot, no medals and no timer; nothing reaches the host or the save;
+staff are left alone; aiming beats timing; and it's all in the strip, easy to take out.
