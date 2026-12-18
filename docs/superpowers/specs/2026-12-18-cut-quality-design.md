@@ -245,3 +245,10 @@ showed above the flat one. The owner chose "Slide across above" for the knife.
 
 My calls: the hop's length (about a quarter of a second) and size, the bounce, the guide's look, and snapping cuts to
 columns.
+
+A fresh reviewer checked it. Fixed: the last serving's hop wasn't drawn; a change elsewhere in the game during the hop
+could send the lot off early and cut the hop short; the arrow could stay hidden after the window lost focus (now the board
+asks for a see-through cursor of its own instead of hiding the mouse for the whole window). Also fixed: picking up the
+bowl lands what's going into it, and what's carried is drawn on the board. Left as is: when clicks roll a wrap, its
+wrapping sound comes a moment before the bag shows. With the board no longer clipped, the raised knife's handle pokes a
+little past the top of the strip.
