@@ -209,17 +209,36 @@ func test_the_sign_shows_its_shops_note(t):
 	leave_session()
 
 
-# Counting how often the note is worked out: once for a stable panel each half second, never each frame.
-func test_the_note_isnt_worked_out_each_frame(t):
+# Frames for this long, each one asking all three screens to refresh, as a change arriving would.
+func refresh_all(seconds: float, app: StorageApp, menu: MenuPanel, sign: SignPanel) -> void:
+	var tree: SceneTree = Engine.get_main_loop()
+	var end := Time.get_ticks_msec() + seconds * 1000.0
+	while Time.get_ticks_msec() < end:
+		app.refresh()
+		menu.refresh()
+		sign.refresh()
+		await tree.process_frame
+
+
+# The note is worked out once each half second, not on each refresh: a fill with nothing else changing shows only after it.
+func test_the_note_is_worked_out_only_each_half_second(t):
 	in_session()
-	var panel: SignPanel = await shown(SignPanel.new(_sign))
-	var before := Time.get_ticks_usec()
-	for i in 20:
-		panel.refresh()
-	var spent := Time.get_ticks_usec() - before
-	print("  20 refreshes of the sign panel: %d ms" % (spent / 1000))
-	t.ok(spent < 20 * 1000 * 8, "refreshing again and again doesn't work the note out each time: %d us" % spent)
-	panel.free()
+	var phone := await opened()
+	var app := await picks(phone, [crate_in])
+	var menu: MenuPanel = await shown(MenuPanel.new(board))
+	var sign: SignPanel = await shown(SignPanel.new(_sign))
+	var short := Stocking.note(land.state, zone)
+	t.eq([the_line(app), said(menu._shop), said(sign._where)], [short, short, short], "")
+	fill(crate_in, FOOD)
+	var all := Stocking.ALL_IT_NEEDS % land.state.zones[zone].name
+	# The phone and the panels count their own half second from when they last worked it out, a few frames ago.
+	await refresh_all(0.25, app, menu, sign)
+	t.eq([the_line(app), said(menu._shop), said(sign._where)], [short, short, short], "still the old note inside the half second")
+	await refresh_all(0.5, app, menu, sign)
+	t.eq([the_line(app), said(menu._shop), said(sign._where)], [all, all, all], "and the new one after it")
+	menu.free()
+	sign.free()
+	phone.free()
 	leave_session()
 
 
@@ -272,10 +291,13 @@ func test_the_widest_note_fits(t):
 	await tree.process_frame
 	await tree.process_frame
 	var row_tall := tabs.size.y
+	# The phone keeps refreshing the app, so its own note is held off while the widest are measured.
+	app._short_at = Time.get_ticks_msec() + 1000000000
 	for words in notes:
 		app.short_note.text = words
 		await tree.process_frame
 		await tree.process_frame
+		t.eq(app.short_note.text, words, "it's the widest note that's measured")
 		var tall := Brush.words_size(" ", -1.0, StorageApp.WORDS).y
 		var lines := roundi(app.short_note.size.y / tall)
 		print("  app note %s wide, %d lines: %s" % [app.short_note.size.x, lines, words])
@@ -299,6 +321,9 @@ func test_the_widest_note_fits(t):
 				tree.root.add_child(panel)
 				panel.position = Vector2(Hud.MARGIN, Hud.MARGIN)
 			var lines := [board_panel._shop, sign_panel._where]
+			# Not refreshed while the widest are measured.
+			board_panel.set_process(false)
+			sign_panel.set_process(false)
 			for line: PixelLabel in lines:
 				line.text = words
 				line.visible = true
@@ -310,6 +335,7 @@ func test_the_widest_note_fits(t):
 				panel.reset_size()
 			await tree.process_frame
 			for line: PixelLabel in lines:
+				t.eq(line.text, words, "it's the widest note that's measured")
 				t.ok(line.size.x <= line.wraps_at + 0.5, "the paragraph is no wider than its panel: %s" % words)
 			fits(t, board_panel, room, "menu board at %s: %s" % [scale, words])
 			fits(t, sign_panel, room, "sign at %s: %s" % [scale, words])
