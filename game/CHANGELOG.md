@@ -358,8 +358,8 @@ version, and the title screen says which one you've got.
   front. For a bed or swag it points out the head end.
   The arrows also show on top of the coloured tiles now, where before they were hidden underneath.
 - Fixed: the menu board stood upside down, as a V instead of an A.
-- Make food by hand: pick a dish at a prep table and a strip opens above the hotbar. Click each food to chop it, drag the
-  pieces into the bowl to put each serving together, then drag it onto the pile. When the pile's done it goes in the fridge,
+- Make food by hand: pick a dish at a prep table and a strip opens above the hotbar. Click each food to chop it, click or
+  drag the pieces into the bowl to put each serving together, then click it or drag it onto the pile. When the pile's done it goes in the fridge,
   and the same dish starts again while there's enough. Friends see you chopping and hear the knife.
 - Staff at a prep table take longer now, 45 seconds a lot, so doing it yourself is quicker. They start the next lot sooner
   to make up for it.

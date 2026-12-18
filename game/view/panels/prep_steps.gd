@@ -4,7 +4,9 @@ extends RefCounted
 # What's happening on the prep board, with nothing drawn. Three places, left to right: the food, the bowl and the pile.
 # 1 Chop: click each food a few times and it falls into pieces. 2 Put together: drag a piece of each kind into the bowl (a
 # wrap is then rolled with a drag across it). 3 Stack: drag the finished one onto the pile, and a fresh bowl comes. Steps 2
-# and 3 go round until the lot's all on the pile. Nothing can be lost: a piece or bowl let go in the wrong place goes back.
+# and 3 go round until the lot's all on the pile. A click does a drag's work: a click on a pile sends a piece to the bowl,
+# a click on the finished one sends it to the pile, and clicks on a filled wrap roll it. Nothing can be lost: a piece or
+# bowl let go in the wrong place, or clicked when the bowl can't take it, goes back.
 # Spots on the board go from (0, 0) at the top left to (1, 1) at the bottom right. Each call says what happened, for the
 # sounds and pictures: "cut", "pick", "drop", "miss", "roll", "pack" (a serving's finished), "stack", "next" when the step
 # changes, and "done".
@@ -13,7 +15,7 @@ const CUTS := 3
 # A lot is built in at most this many servings, each a bowl's worth, whatever it makes, so a big lot is no longer to make.
 const MOST := 4
 # A press and let go with the mouse never further apart than this (of the board's width, up and down too) is a click, which
-# keeps hold of what it picked up until the next click.
+# sends what it picked up to where it goes.
 const CLICK := 0.03
 # Clicks on a filled wrap that roll it, for whoever doesn't drag.
 const ROLL_CLICKS := 3
@@ -58,8 +60,6 @@ var shape := Vector2.ONE
 var _picked_at := Vector2.ZERO
 # The mouse has gone further than a click since the press.
 var _wandered := false
-# The click that put something down has its let-go still to come, which does nothing.
-var _is_put_down := false
 var _roll_from := 0.0
 var _rolled_before := 0.0
 
@@ -123,11 +123,8 @@ func can_take(food: String) -> bool:
 
 
 func press(at: Vector2) -> Array[String]:
-	if held != "" and held != "roll":
-		# Picked up with a click: this click puts it down, back on its own pile too.
-		var put := _put(at)
-		_is_put_down = true
-		return put
+	# Nothing's carried between clicks, so anything still held lost its let-go: it goes back.
+	held = ""
 	hand = at
 	_picked_at = at
 	_wandered = false
@@ -176,9 +173,6 @@ func drag_to(at: Vector2) -> Array[String]:
 func release(at: Vector2) -> Array[String]:
 	hand = at
 	var said: Array[String] = []
-	if _is_put_down:
-		_is_put_down = false
-		return said
 	if held == "roll":
 		held = ""
 		if not _wandered:
@@ -189,8 +183,8 @@ func release(at: Vector2) -> Array[String]:
 				_next(STACK, said)
 		return said
 	if held != "" and not _wandered:
-		# A click: it stays in hand till the next one.
-		return said
+		# A click: it goes where it's needed, or back if it isn't.
+		return _put(Vector2(PILE_FROM + 0.1, BOWL.y) if held == "bowl" else BOWL)
 	return _put(at)
 
 
@@ -229,7 +223,6 @@ func _put(at: Vector2) -> Array[String]:
 
 # The mouse has gone (the window lost focus): whatever's held goes back.
 func let_go() -> Array[String]:
-	_is_put_down = false
 	if held == "roll" or held == "":
 		held = ""
 		return [] as Array[String]
@@ -249,10 +242,12 @@ func words() -> String:
 			return "Click each one to chop it"
 		TOGETHER:
 			if dish == "pumpkin_wrap" and is_filled():
-				return "Drag across to roll it"
+				return "Click it or drag across to roll it"
 			if dish == "salad_sandwich":
-				return "Drag in a slice of bread" if in_bowl.is_empty() else ("Bread on top" if can_take("loaves") else "Drag in the filling")
-			return "Drag the pieces in"
+				if in_bowl.is_empty():
+					return "Click or drag in a slice of bread"
+				return "Bread on top" if can_take("loaves") else "Click or drag in the filling"
+			return "Click or drag the pieces in"
 		STACK:
-			return "Drag it onto the pile"
+			return "Click it or drag it onto the pile"
 	return "Into the fridge"
