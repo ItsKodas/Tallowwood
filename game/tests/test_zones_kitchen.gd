@@ -43,8 +43,10 @@ func prep_at(id: int) -> String:
 	return land.request(SAM, "prep", {"id": id, "dish": "garden_salad"})
 
 
-func prepped() -> void:
-	drive(Dishes.PREP_SECONDS + 1.0)
+# Sam says the lot at this table is packed, and the host's floor passes, so it's made. With no lot open, time just passes.
+func prepped(id: int) -> void:
+	land.request(SAM, "prep_done", {"id": id, "dish": "garden_salad", "again": false})
+	drive(Dishes.HAND_SECONDS + 0.5)
 
 
 # Counter staff with someone waiting for this at a serving spot: the walker, as they set off.
@@ -74,7 +76,7 @@ func test_a_table_cooks_from_a_crate_across_its_zone(t):
 	t.eq([zone_of(table), zone_of(fridge), zone_of(crate)], [zone_of(counter), zone_of(counter), zone_of(counter)], "all in the counter's zone")
 	t.eq(Plot.far_from(Plot.middle_of(land.state.builds[table]), Plot.area(land.state.builds[crate])), 22.0, "22 away")
 	t.eq(prep_at(table), "", "")
-	prepped()
+	prepped(table)
 	t.eq([count(fridge, "garden_salad"), count(crate, "lettuces")], [5, 3], "made from the crate across the zone")
 
 
@@ -98,11 +100,11 @@ func test_a_table_cooks_from_its_zone_only_within_34(t):
 	stock(far, SALAD)
 	var why := prep_at(table)
 	t.ok(why.begins_with("Needs"), "the crate 55 away isn't in reach: %s" % why)
-	prepped()
+	prepped(table)
 	t.eq([count(fridge, "garden_salad"), count(far, "lettuces")], [0, 4], "nothing's made from it")
 	stock(near, SALAD)
 	t.eq(prep_at(table), "", "")
-	prepped()
+	prepped(table)
 	t.eq([count(fridge, "garden_salad"), count(near, "lettuces"), count(far, "lettuces")], [5, 3, 4], "made from the one 30 away")
 
 
@@ -131,7 +133,7 @@ func test_a_table_uses_nearby_back_store(t):
 	stock(crate, SALAD)
 	t.eq([zone_of(table), zone_of(crate)], [zone_of(counter), 0], "")
 	t.eq(prep_at(table), "", "")
-	prepped()
+	prepped(table)
 	t.eq([count(fridge, "garden_salad"), count(crate, "lettuces")], [5, 3], "")
 
 
@@ -145,7 +147,7 @@ func test_prep_puts_dishes_only_where_a_counter_can_fetch_them(t):
 	t.eq([zone_of(table), zone_of(fridge), zone_of(back)], [zone_of(counter), zone_of(counter), 0], "")
 	give(SAM, SALAD)
 	t.eq(prep_at(table), "", "")
-	prepped()
+	prepped(table)
 	t.eq([count(fridge, "garden_salad"), count(back, "garden_salad")], [5, 0], "in the zone's fridge, not the nearer one")
 	stock(fridge, {"fruit_cup": Bag.stack_of("fruit_cup"), "pumpkin_wrap": Bag.stack_of("pumpkin_wrap"),
 		"salad_sandwich": Bag.stack_of("salad_sandwich"), "garden_salad": Bag.stack_of("garden_salad")})
@@ -238,7 +240,7 @@ func test_a_fridge_on_a_signs_room_still_serves_a_counter_13_away(t):
 	t.eq([zone_of(fridge), zone_of(table)], [zone_of(sign), zone_of(counter)], "the fridge stays in the sign's")
 	give(SAM, SALAD)
 	t.eq(prep_at(table), "", "")
-	prepped()
+	prepped(table)
 	t.eq(count(fridge, "garden_salad"), 5, "prep puts dishes in it")
 	t.eq(fetches_from(counter), fridge, "staff fetch from it")
 	t.ok(land.traffic._has_nearby(land.state.builds[counter], "garden_salad"), "")
@@ -279,7 +281,7 @@ func test_a_table_in_a_zone_with_no_counter_works_as_today(t):
 	t.ok(zone_of(counter) != zone_of(sign), "")
 	t.eq(Staff.wanted_dish(land, "Kim", land.state.builds[table]), "garden_salad", "every menu")
 	t.eq(prep_at(table), "", "")
-	prepped()
+	prepped(table)
 	t.eq([count(fridge, "garden_salad"), count(crate, "lettuces")], [5, 3], "from the storage near it, into the fridge near it")
 
 
@@ -293,7 +295,7 @@ func test_outside_every_zone_the_kitchen_works_as_today(t):
 	stock(crate, SALAD)
 	t.eq([zone_of(fridge), zone_of(crate), zone_of(table)], [zone_of(counter), zone_of(counter), 0], "")
 	t.eq(prep_at(table), "", "")
-	prepped()
+	prepped(table)
 	t.eq([count(fridge, "garden_salad"), count(crate, "lettuces")], [5, 3], "from a zone's crate, into a zone's fridge")
 	# A counter rubbed out of its zone, 8.9 from that fridge.
 	var alone := put("counter", Vector2i(20, 28))
