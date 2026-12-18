@@ -9,6 +9,9 @@ extends MapView
 signal picked(ids: Array)
 signal zone_picked(id: int)
 
+# What it's for, as the app's tabs.
+const STORAGE := "storage"
+const ZONES := "zones"
 # Window pixels a tile at each step of the wheel, in units. It starts where a crate is easy to click, and goes out far
 # enough to see most of the land.
 const TILES := [6, 9, 12, 18, 24, 36]
@@ -32,11 +35,11 @@ const NAMES := Brush.WORDS - 1
 const SIDES := [[Vector2i.UP, Vector2(0, 0), Vector2(1, 0)], [Vector2i.DOWN, Vector2(0, 1), Vector2(1, 1)],
 	[Vector2i.LEFT, Vector2(0, 0), Vector2(0, 1)], [Vector2i.RIGHT, Vector2(1, 0), Vector2(1, 1)]]
 
-# "storage" or "zones", for the app's tab. Kept-out tiles show only on the Zones tab.
-var mode := "storage":
+# STORAGE or ZONES, for the app's tab. Kept-out tiles show only on the Zones tab.
+var mode := STORAGE:
 	set(value):
 		mode = value
-		shows_kept_out = value == "zones"
+		shows_kept_out = value == ZONES
 		_box_from = Vector2.INF
 		queue_redraw()
 # The storage picked in the app, by id.
@@ -45,7 +48,7 @@ var picked_ids: Array = []
 var zone_id := 0
 # Everyone here and every staff walker, on the ground. The app sets it each frame.
 var spots: Array = []
-# Whether WASD is mine: Main says, so it never pans while something else has the keys.
+# Whether WASD is mine: Main says, so it never pans while something else has the keys. A box being typed in has them too.
 var has_keys := false
 var _step := TILES.find(LEAST_TILE)
 # Where the pointer is, in window pixels, or INF when it's off the map.
@@ -136,7 +139,7 @@ func _process(delta: float) -> void:
 		return
 	if not is_equal_approx(Brush.screen_scale(), _scale):
 		_fit_phone()
-	if has_keys:
+	if has_keys and not get_viewport().gui_get_focus_owner() is LineEdit:
 		var keys := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 		if keys != Vector2.ZERO:
 			pan(-keys * PAN_TILES * tile * delta)
@@ -255,6 +258,9 @@ func _gui_input(event: InputEvent) -> void:
 		queue_redraw()
 	elif event is InputEventMouseButton:
 		_pointer = event.position * _scale
+		# A click on the map stops any typing, so the keys are the map's again.
+		if event.pressed and is_inside_tree():
+			get_viewport().gui_release_focus()
 		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1, _pointer)
 		elif event.button_index == MOUSE_BUTTON_MIDDLE:
@@ -278,7 +284,7 @@ func _let_go() -> void:
 	var from := _box_from
 	_box_from = Vector2.INF
 	var state := Session.state
-	if mode == "zones":
+	if mode == ZONES:
 		var zone := Zones.zone_at(state, Vector2i(from.floor()))
 		if not was_box and zone_id == 0 and zone != 0:
 			zone_picked.emit(zone)
@@ -378,12 +384,10 @@ func _draw_zones(state: Dictionary, shown: Rect2i) -> void:
 			if shown.has_point(cell):
 				_fill(Rect2(Vector2(cell), Vector2.ONE), tint)
 				_tinted += 1
-		var points := PackedVector2Array()
-		for end: Vector2 in shapes[id].edges:
-			points.append(to_window(end).round())
-		if not points.is_empty():
-			# The zone picked on the Zones tab is edged twice as thick.
-			draw_multiline(points, color, line * 2.0 if mode == "zones" and id == zone_id else line)
+		_draw_edge_of(state, shapes[id], id, line)
+	# The zone picked on the Zones tab is edged twice as thick, last, so no zone beside it covers its edge.
+	if mode == ZONES and shapes.has(zone_id):
+		_draw_edge_of(state, shapes[zone_id], zone_id, line * 2.0)
 	_kept_drawn = 0
 	if not shows_kept_out:
 		return
@@ -391,6 +395,14 @@ func _draw_zones(state: Dictionary, shown: Rect2i) -> void:
 		if shown.has_point(cell):
 			_fill(Rect2(Vector2(cell), Vector2.ONE), KEPT_OUT)
 			_kept_drawn += 1
+
+
+func _draw_edge_of(state: Dictionary, shape: Dictionary, id: int, width: float) -> void:
+	var points := PackedVector2Array()
+	for end: Vector2 in shape.edges:
+		points.append(to_window(end).round())
+	if not points.is_empty():
+		draw_multiline(points, zone_color(state, id), width)
 
 
 # Each zone's name on its tile nearest its middle, in pixel letters, trimmed when the zone's narrow so it stays over the
@@ -433,7 +445,7 @@ func _draw_fill(state: Dictionary) -> void:
 
 # What's picked, and the storage under the pointer. Not on the Zones tab.
 func _draw_picked(state: Dictionary) -> void:
-	if mode != "storage":
+	if mode != STORAGE:
 		return
 	for id in picked_ids:
 		if state.builds.has(id):
@@ -471,7 +483,7 @@ func _draw_dots() -> void:
 
 # A box being dragged.
 func _draw_box() -> void:
-	if mode != "storage" or not is_boxing():
+	if mode != STORAGE or not is_boxing():
 		return
 	var box := Rect2(to_window(_box_from).round(), Vector2.ZERO).expand(_pointer.round())
 	draw_rect(box, Color(GHOST, 0.15))

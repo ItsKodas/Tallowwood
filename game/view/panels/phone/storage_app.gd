@@ -8,8 +8,8 @@ extends VBoxContainer
 signal back
 
 # The tabs, as the map's modes.
-const STORAGE_TAB := "storage"
-const ZONES_TAB := "zones"
+const STORAGE_TAB := StorageMap.STORAGE
+const ZONES_TAB := StorageMap.ZONES
 const ANYTHING := "Anything"
 const ADD_ITEM := "+ Item"
 const ONLY_THIS := "Only this"
