@@ -301,7 +301,8 @@ func _leave_name(edit: LineEdit, id: int) -> void:
 		return
 	var called: String = zones[id].name
 	var typed := Looks.tidy(edit.text, Zones.NAME_LETTERS)
-	if typed != "" and typed != called:
+	# While a name I sent is on its way, the zone's old name typed back is sent too, or the sent one would win.
+	if typed != "" and (typed != called or _given != _called):
 		ask.call("zone", {"do": "rename", "id": id, "name": typed})
 		# Sent: clicking in and out again before it arrives doesn't send it twice, and the box keeps it till then.
 		_given = edit.text

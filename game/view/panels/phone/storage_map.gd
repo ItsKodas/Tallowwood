@@ -277,11 +277,16 @@ func _gui_input(event: InputEvent) -> void:
 		queue_redraw()
 	elif event is InputEventMouseButton:
 		_pointer = event.position * _scale
-		var picks: bool = event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT and mode == ZONES and zone_id != 0
-		# A click that picks or paints stops any typing, so the keys are the map's again. Looking round doesn't: the
-		# wheel and the middle button leave a name half typed.
-		if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] and is_inside_tree():
+		# The buttons that pick or paint: the left always, and the right on the Zones tab with a zone picked, to rub out.
+		var picks: bool = event.button_index == MOUSE_BUTTON_LEFT or (event.button_index == MOUSE_BUTTON_RIGHT and mode == ZONES and zone_id != 0)
+		# A left or right press while a name's being typed only stops the typing, so the keys are the map's again, and
+		# nothing's picked or painted by a click meant to leave the box. The wheel and the middle button only look round,
+		# and leave a name half typed.
+		if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] and is_inside_tree() and get_viewport().gui_get_focus_owner() is LineEdit:
 			get_viewport().gui_release_focus()
+			accept_event()
+			queue_redraw()
+			return
 		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1, _pointer)
 		elif event.button_index == MOUSE_BUTTON_MIDDLE:
@@ -302,8 +307,10 @@ func _gui_input(event: InputEvent) -> void:
 
 
 # A box picks what's in it, and with Shift adds it to what's picked. A click picks what's under it, or nothing, and with
-# Shift adds or takes that one away. On the Zones tab, with no zone picked, a click picks the zone under it, and with one
-# picked, the box or the click's tile is painted, or rubbed out with the right button, once it's let go.
+# Shift adds or takes that one away. On the Zones tab, with no zone picked, a click picks the zone under it. With one
+# picked, the box is painted, or rubbed out with the right button, once it's let go, and so is a click's tile, unless
+# it's another zone's: a click there picks that zone instead, and a right click does nothing. Taking another zone's tiles
+# takes a drag.
 func _let_go() -> void:
 	var was_box := is_boxing()
 	var cells := painting()
@@ -312,7 +319,10 @@ func _let_go() -> void:
 	var state := Session.state
 	if mode == ZONES:
 		var zone := Zones.zone_at(state, Vector2i(from.floor()))
-		if zone_id != 0:
+		if zone_id != 0 and not was_box and zone != 0 and zone != zone_id:
+			if not _rubs:
+				zone_picked.emit(zone)
+		elif zone_id != 0:
 			if cells.has_area():
 				painted.emit(cells.position, cells.end - Vector2i.ONE, not _rubs)
 		elif not was_box and not _rubs and zone != 0:
