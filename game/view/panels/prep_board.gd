@@ -578,7 +578,7 @@ func _draw_bowl(spot: Vector2) -> void:
 			if steps.is_filled() and shown == steps.in_bowl.size():
 				var left_to_roll := 1.0 - shown_roll
 				if left_to_roll > 0.02:
-					_picture("wrap_flat", spot, Color.WHITE, maxf(left_to_roll, 0.15))
+					_picture("wrap_flat", flat_at(spot), Color.WHITE, maxf(left_to_roll, 0.15))
 				var log := log_at(spot)
 				if log != Vector2.INF:
 					_picture("wrap_rolled", log)
@@ -626,25 +626,66 @@ func _draw_glides() -> void:
 		_texture(texture, glide_at(glide), Color.WHITE, 1.0 - 0.25 * give, grow, 1.0 + 0.25 * give)
 
 
-# Where the rolled-up part of a filled wrap at spot is drawn: it starts on the flat wrap's top edge and comes down evenly as
-# it rolls, always on the shrinking flat part, till it lies on the wrap's bottom line, where the bag's bottom will be. INF
-# before rolling starts, when there's only the flat wrap.
+# Where the rolled-up part of a filled wrap at spot is drawn: it starts on the flat part's top edge and comes down it as it
+# rolls, and the two together are kept in the middle of spot (see flat_at). INF before rolling starts, when there's only
+# the flat wrap.
 func log_at(spot: Vector2) -> Vector2:
 	if steps == null or shown_roll <= 0.0:
 		return Vector2.INF
+	return Vector2(spot.x, _log_y(spot) + _wrap_shift(spot))
+
+
+# Where the flat part of a filled wrap at spot is drawn, as it shrinks up towards its bottom edge: moved up or down so that
+# it and the rolled part together, as you see them, stay in the middle of spot.
+func flat_at(spot: Vector2) -> Vector2:
+	return Vector2(spot.x, spot.y + _wrap_shift(spot))
+
+
+# Where the rolled part would be with the flat part standing at spot.
+func _log_y(spot: Vector2) -> float:
 	var high := _high("wrap_flat")
 	var start := spot.y - high * 0.5
 	var rest := spot.y + high * 0.5 - _seen_below("wrap_rolled")
-	return Vector2(spot.x, lerpf(start, rest, shown_roll))
+	return lerpf(start, rest, shown_roll) + 2.0 * _dot() / size.y
+
+
+# How far up or down the wrap's two parts move together to keep what you see of them in the middle of spot.
+func _wrap_shift(spot: Vector2) -> float:
+	if steps == null or shown_roll <= 0.0:
+		return 0.0
+	var row := _dot() / maxf(size.y, 1.0)
+	var bottom := spot.y + _high("wrap_flat") * 0.5
+	var log_y := _log_y(spot)
+	var log_rows := _seen("wrap_rolled")
+	var log_corner := log_y - _high("wrap_rolled") * 0.5
+	var top := log_corner + log_rows.x * row
+	var low := log_corner + (log_rows.y + 1) * row
+	var left_to_roll := 1.0 - shown_roll
+	if left_to_roll > 0.02:
+		# The flat part stands on its bottom, squashed upwards.
+		var squash := maxf(left_to_roll, 0.15)
+		var flat_rows := _seen("wrap_flat")
+		var flat_corner := bottom - _high("wrap_flat") * squash
+		top = minf(top, flat_corner + flat_rows.x * row * squash)
+		low = maxf(low, flat_corner + (flat_rows.y + 1) * row * squash)
+	return spot.y - (top + low) * 0.5
 
 
 # How far below its middle a board picture's lowest row you can see ends, in board spots.
 func _seen_below(name: String) -> float:
 	var image := PrepPictures.texture(name).get_image()
-	var last := image.get_height() - 1
-	while last > 0 and not _is_row_seen(image, last):
-		last -= 1
-	return (last + 1 - image.get_height() * 0.5) * _dot() / maxf(size.y, 1.0)
+	return (_seen(name).y + 1 - image.get_height() * 0.5) * _dot() / maxf(size.y, 1.0)
+
+
+# The first and last rows of a board picture you can see.
+func _seen(name: String) -> Vector2i:
+	var image := PrepPictures.texture(name).get_image()
+	var rows := Vector2i(0, image.get_height() - 1)
+	while rows.x < rows.y and not _is_row_seen(image, rows.x):
+		rows.x += 1
+	while rows.y > rows.x and not _is_row_seen(image, rows.y):
+		rows.y -= 1
+	return rows
 
 
 static func _is_row_seen(image: Image, y: int) -> bool:

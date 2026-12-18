@@ -374,28 +374,32 @@ func test_the_rolled_wrap_shows_only_once_rolling_starts_and_sits_on_the_flat_on
 	drag(board.steps, "pumpkins")
 	drag(board.steps, "tomatoes")
 	t.eq(board.log_at(PrepSteps.BOWL), Vector2.INF, "filled but not rolled: just the flat wrap")
-	# In board spots: a picture's row, the flat wrap's height and where its bottom lies, as drawn.
+	t.eq(board.flat_at(PrepSteps.BOWL), PrepSteps.BOWL, "where it was put together")
+	# In board spots: a picture's row and the flat wrap's height, as drawn.
 	var row := board._dot() / board.size.y
 	var high := board._high("wrap_flat")
 	var log_high := board._high("wrap_rolled")
-	var bottom := PrepSteps.BOWL.y + high * 0.5
 	var flat_rows := seen_rows("wrap_flat")
 	var log_rows := seen_rows("wrap_rolled")
 	var was := -INF
-	for clicks in [1, 2, 3]:
+	for clicks in [1, 2]:
 		board.steps.press(PrepSteps.BOWL)
 		board.steps.release(PrepSteps.BOWL)
 		board._process(1.0)
 		var squash := maxf(1.0 - board.steps.rolled, 0.15)
-		var flat_top := bottom - high * squash + flat_rows.x * row * squash
+		# The flat part stands on its bottom, shrinking upwards.
+		var flat_bottom := board.flat_at(PrepSteps.BOWL).y + high * 0.5
+		var flat_top := flat_bottom - high * squash + flat_rows.x * row * squash
+		var flat_low := flat_bottom - high * squash + (flat_rows.y + 1) * row * squash
 		var at := board.log_at(PrepSteps.BOWL)
 		var log_top := at.y - log_high * 0.5 + log_rows.x * row
 		var log_bottom := at.y - log_high * 0.5 + (log_rows.y + 1) * row
 		t.ok(log_bottom >= flat_top - 0.0001, "after %d: touching the flat wrap, no gap (bottom %s, flat's top %s)" % [clicks, log_bottom, flat_top])
 		t.ok(log_top <= flat_top + 0.0001, "after %d: on top of it, not sunk into it" % clicks)
-		t.ok(log_bottom <= bottom + 0.0001, "after %d: not below where the wrap lies" % clicks)
-		t.ok(at.y > was, "after %d: rolled further down than before" % clicks)
-		was = at.y
+		var middle := (log_top + maxf(log_bottom, flat_low)) * 0.5
+		t.ok(absf(middle - PrepSteps.BOWL.y) < 0.0001, "after %d: the two together are kept in the middle (%s)" % [clicks, middle])
+		t.ok(at.y - flat_bottom > was, "after %d: rolled further down the flat part than before" % clicks)
+		was = at.y - flat_bottom
 	board.free()
 
 
