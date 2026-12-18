@@ -35,6 +35,8 @@ static var _cache := {}
 static var _made_from: Array = []
 # Storage that held no slots when the cache was made. One getting its slots later doesn't change the zones.
 static var _slotless: Array = []
+# Tiles a side of the squares storage is sorted into, to find what's near a table quickly.
+const CHUNK := 8
 
 
 # Nothing held yet. from: goods held at sources {id: {item: many}}, into: room held at destinations {id: {item: many}},
@@ -44,15 +46,74 @@ static func no_holds() -> Dictionary:
 
 
 # What depends only on where things are, made again when a build comes, goes, moves or is finished, a zone changes or a wall
-# changes which building is closed in: {reach: {zone: [id]}, back: [id], boards: [[id, serving spot, zone]]}.
+# changes which building is closed in: {reach: {zone: [id]}, in_reach: {zone: {id: true}}, reached_by: {id: [zone, ...]}
+# (lowest first, for storage in any zone's reach), tables: {zone: [the middle of each prep table working for it]}, back: [id],
+# at: {back store id: its middle}, back_chunks: {Vector2i(middle / CHUNK): [back store id, ...]}, boards: [[id, serving
+# spot, zone]]}. All read only.
 static func _places(state: Dictionary) -> Dictionary:
 	var index := Zones.index(state)
 	var buildings := Homestead._buildings_in(state)
 	if not _made_from.is_empty() and is_same(_made_from[0], index) and is_same(_made_from[1], buildings) and is_same(_made_from[2], state.builds) \
 			and not _slotless.any(func(id): return state.builds.get(id, {}).has("slots")):
 		return _cache
-	var reach := {}
+	# What's needed below, from the zones' index rather than every build.
+	var back := []
+	var boards := []
+	var slotless := []
+	# Finished storage, and where each is by its corner: {Vector2i(corner / CHUNK): [the place in slotted, ...]}. And
+	# serving spots, lowest first.
+	var slotted := []
+	var corners := []
+	var chunks := {}
+	var serving := []
+	var at := {}
+	# {Vector2i(middle / CHUNK): [id, ...]} of the back store.
+	var back_chunks := {}
+	var builds: Dictionary = state.builds
 	for zone: int in index:
+		var lists: Dictionary = index[zone]
+		for id: int in lists.boards:
+			if builds[id].left <= 0:
+				boards.append(id)
+		for id: int in lists.shops:
+			var build: Dictionary = builds[id]
+			if build.what != "sign" and build.left <= 0:
+				serving.append(id)
+		for list in [lists.storage, lists.loose]:
+			for id: int in list:
+				var build: Dictionary = builds[id]
+				if build.left > 0:
+					continue
+				var corner: Vector2i = build.cell
+				var chunk := corner / CHUNK
+				if chunks.has(chunk):
+					chunks[chunk].append(slotted.size())
+				else:
+					chunks[chunk] = [slotted.size()]
+				slotted.append(id)
+				corners.append(Vector2(corner))
+				if zone == 0 and build.what != "fridge":
+					back.append(id)
+					var middle := Plot.middle_of(build)
+					at[id] = middle
+					var square := Vector2i((middle / CHUNK).floor())
+					if back_chunks.has(square):
+						back_chunks[square].append(id)
+					else:
+						back_chunks[square] = [id]
+				if not build.has("slots"):
+					slotless.append(id)
+	serving.sort()
+	boards = boards.map(func(id): return [id, Dishes.counter_for(state, state.builds[id], serving)]) \
+		.filter(func(one): return one[1] != 0) \
+		.map(func(one): return [one[0], one[1], Zones.zone_of(state, one[1])])
+	var reach := {}
+	var in_reach := {}
+	var reached_by := {}
+	var middles := {}
+	var zones: Array = index.keys()
+	zones.sort()
+	for zone: int in zones:
 		if zone == 0:
 			continue
 		var tables := Zones.prep_tables_in(state, zone).filter(func(id): return Zones.kitchen_zone(state, state.builds[id]) == zone)
@@ -60,35 +121,48 @@ static func _places(state: Dictionary) -> Dictionary:
 			continue
 		var union := {}
 		for table in tables:
-			for id in Kitchen.cooks_from(state, state.builds[table]):
+			var middle := Plot.middle_of(state.builds[table])
+			# Storage is used from as far as this (see Homestead.storage_for). Nothing with slots is more than 3 across, so
+			# storage whose corner is more than 4.25 further off is out of reach.
+			var cell := Vector2i(middle.floor())
+			var is_inside := buildings.any(func(building): return building.has(cell))
+			var within := (Homestead.USES_INDOORS_WITHIN if is_inside else Homestead.USES_STORAGE_WITHIN) + 4.25
+			var places_in := []
+			var corner := Vector2i(middle - Vector2.ONE * within) / CHUNK
+			var last := Vector2i(middle + Vector2.ONE * within) / CHUNK
+			for x in range(corner.x - 1, last.x + 1):
+				for y in range(corner.y - 1, last.y + 1):
+					for i in chunks.get(Vector2i(x, y), []):
+						if corners[i].distance_squared_to(middle) <= within * within:
+							places_in.append(i)
+			places_in.sort()
+			var among := places_in.map(func(i): return slotted[i])
+			for id in Kitchen.cooks_from(state, state.builds[table], among):
 				union[id] = true
 		var ids := union.keys()
 		ids.sort()
 		ids.make_read_only()
 		reach[zone] = ids
-	var back := []
-	var boards := []
-	var slotless := []
-	for id: int in state.builds:
-		var build: Dictionary = state.builds[id]
-		if build.left > 0:
-			continue
-		if build.what == "menu_board":
-			var spot := Dishes.counter_for(state, build)
-			if spot != 0:
-				boards.append([id, spot, Zones.zone_of(state, spot)])
-		elif Things.BUILDS[build.what].has("slots") and build.what != "fridge" and Zones.zone_of(state, id) == 0:
-			back.append(id)
-		if Things.BUILDS[build.what].has("slots") and not build.has("slots"):
-			slotless.append(id)
+		union.make_read_only()
+		in_reach[zone] = union
+		for id in ids:
+			reached_by.get_or_add(id, []).append(zone)
+		var spots := tables.map(func(id): return Plot.middle_of(state.builds[id]))
+		spots.make_read_only()
+		middles[zone] = spots
 	back.sort()
 	boards.sort()
 	# Handed out as they are, so nobody changes them by mistake.
 	for board in boards:
 		board.make_read_only()
-	for list in [reach, back, boards]:
+	for zones_of in reached_by.values():
+		zones_of.make_read_only()
+	for ids in back_chunks.values():
+		ids.make_read_only()
+	for list in [reach, in_reach, reached_by, middles, back, at, back_chunks, boards]:
 		list.make_read_only()
-	_cache = {"reach": reach, "back": back, "boards": boards}
+	_cache = {"reach": reach, "in_reach": in_reach, "reached_by": reached_by, "tables": middles, "back": back, "at": at,
+		"back_chunks": back_chunks, "boards": boards}
 	_cache.make_read_only()
 	_made_from = [index, buildings, state.builds]
 	_slotless = slotless
@@ -116,14 +190,6 @@ static func reach(state: Dictionary, zone: int) -> Array:
 	return _places(state).reach.get(zone, [])
 
 
-# How many of the item are in this storage.
-static func _in(state: Dictionary, ids: Array, item: String) -> int:
-	var total := 0
-	for id in ids:
-		total += Bag.count(state.builds[id].get("slots", []), item)
-	return total
-
-
 static func _zones_stocked(state: Dictionary) -> Array:
 	var out := []
 	for zone: int in Zones.index(state):
@@ -139,19 +205,21 @@ static func _signs_in(state: Dictionary, zone: int) -> Array:
 
 # Every need of every stocked zone: {zone, kind, tier, first, item, short, have, dish}, by zone, tier, first before the rest,
 # then the item's place in Things.STORABLE. "menu" needs are two lots of each ingredient of a dish on the menu, for a zone
-# with a prep table; "sign" needs a stack above what's kept. The sources decide the "fill" ones, in plan.
-static func needs(state: Dictionary) -> Array:
+# with a prep table; "sign" needs a stack above what's kept. The sources decide the "fill" ones, in plan. given is a survey
+# already made, if there is one.
+static func needs(state: Dictionary, given := {}) -> Array:
 	var out := []
 	var menu := menus(state)
+	var counts: Dictionary = (given if not given.is_empty() else survey(state, no_holds())).counts
 	for zone in _zones_stocked(state):
-		if _places(state).reach.has(zone):
-			var table: Array = reach(state, zone)
+		if counts.has(zone):
+			var in_reach: Dictionary = counts[zone]
 			# {item: need}
 			var found := {}
 			for dish in menu.get(zone, []):
 				var takes: Dictionary = Dishes.RECIPES[dish].takes
 				for item in takes:
-					var have := _in(state, table, item)
+					var have: int = in_reach.get(item, 0)
 					var short: int = BATCHES * takes[item] - have
 					if short <= 0:
 						continue
@@ -167,9 +235,13 @@ static func needs(state: Dictionary) -> Array:
 		var wanted := {}
 		for id in _signs_in(state, zone):
 			var sign: Dictionary = state.builds[id]
+			# Homestead.stock_near, with the shelves found once for the sign.
+			var shelves := Homestead.shelves_near(state, sign)
 			for item in sign.get("sells", []):
 				var keep: int = state.keeps.get(item, 0)
-				var have := Homestead.stock_near(state, sign, item)
+				var have := 0
+				for shelf in shelves:
+					have += Bag.count(state.builds[shelf].slots, item)
 				var short := keep + Bag.stack_of(item) - have
 				if short <= 0:
 					continue
@@ -220,40 +292,518 @@ static func uses(state: Dictionary, zone: int) -> Dictionary:
 # The back store's goods, never dishes: {item: [[id, many], ...]}, lowest id first. Less what's held at each place and not
 # from one in held.skip or one someone's carrying.
 static func sources(state: Dictionary, held: Dictionary) -> Dictionary:
+	var found: Dictionary = survey(state, held).sources
 	var out := {}
-	var taken: Dictionary = held.from
-	for id in _places(state).back:
-		if held.skip.has(id) or Homestead.carried_by(state, id) != "":
-			continue
-		var counts := {}
-		for slot in state.builds[id].get("slots", []):
-			if slot != null and not Dishes.is_dish(slot.item):
-				counts[slot.item] = counts.get(slot.item, 0) + slot.count
-		for item in counts:
-			var many: int = counts[item] - taken.get(id, {}).get(item, 0)
-			if many > 0:
-				out.get_or_add(item, []).append([id, many])
+	for item in found:
+		var have: Dictionary = found[item]
+		out[item] = have.keys().map(func(id): return [id, have[id]])
 	return out
 
 
 # {id: {item: zone}}: back store in some zone's reach that holds an ingredient of that zone's menus. A kitchen's stash, which
 # the Stocker never plans for another zone. The lowest zone has it when two want the same.
 static func guarded(state: Dictionary) -> Dictionary:
-	var out := {}
+	return survey(state, no_holds()).guarded
+
+
+# One look through the back store and what the kitchens reach, for a plan or a note, as it's asked often: {sources: {item:
+# {id: many}}, lowest id first, as sources gives them; guarded; counts: {zone: {item: many}} of its menus' ingredients in
+# what the zone's tables reach; and in_reach, reached_by, at and back_chunks from the places cache}.
+static func survey(state: Dictionary, held: Dictionary) -> Dictionary:
 	var places := _places(state)
-	var zones: Array = places.reach.keys()
-	zones.sort()
-	for zone: int in zones:
-		var wanted := {}
-		for dish in menus(state).get(zone, []):
+	var menu := menus(state)
+	# {zone: {item: true}}: the ingredients of the zone's menus, for a zone with a prep table.
+	var wanted := {}
+	# {item: true} wanted by any of them.
+	var any_wants := {}
+	var counts := {}
+	for zone in places.reach:
+		var items := {}
+		for dish in menu.get(zone, []):
 			for item in Dishes.RECIPES[dish].takes:
-				wanted[item] = true
+				items[item] = true
+		wanted[zone] = items
+		any_wants.merge(items)
+		counts[zone] = {}
+	var carried := {}
+	var carrying: Dictionary = state.get("carrying", {})
+	for name in carrying:
+		carried[carrying[name]] = true
+	var out := {}
+	var stash := {}
+	var reached_by: Dictionary = places.reached_by
+	# Done for every stack in the back store, so kept to as little as can be.
+	var none := []
+	var builds: Dictionary = state.builds
+	var skip: Dictionary = held.skip
+	var recipes: Dictionary = Dishes.RECIPES
+	for id: int in places.back:
+		var slots: Variant = builds[id].get("slots")
+		if slots == null:
+			continue
+		var zones: Array = reached_by.get(id, none)
+		var is_source: bool = not skip.has(id) and not carried.has(id)
+		for slot: Variant in slots:
+			if slot == null:
+				continue
+			var item: String = slot.item
+			var many: int = slot.count
+			# Never dishes (Dishes.is_dish).
+			if is_source and not recipes.has(item):
+				var has: Variant = out.get(item)
+				if has == null:
+					out[item] = {id: many}
+				else:
+					has[id] = has.get(id, 0) + many
+			if zones.is_empty() or not any_wants.has(item):
+				continue
+			for zone: int in zones:
+				if wanted[zone].has(item):
+					var have: Dictionary = counts[zone]
+					have[item] = have.get(item, 0) + many
+					if not stash.has(id):
+						stash[id] = {item: zone}
+					elif not stash[id].has(item):
+						stash[id][item] = zone
+	# What the tables reach that isn't back store: their own zone's storage.
+	for zone in places.reach:
+		var have: Dictionary = counts[zone]
 		for id in places.reach[zone]:
-			if not id in places.back:
+			if places.at.has(id):
 				continue
 			for slot in state.builds[id].get("slots", []):
-				if slot != null and wanted.has(slot.item):
-					var mine: Dictionary = out.get_or_add(id, {})
-					if not mine.has(slot.item):
-						mine[slot.item] = zone
+				if slot != null and wanted[zone].has(slot.item):
+					have[slot.item] = have.get(slot.item, 0) + slot.count
+	for id in held.from:
+		for item in held.from[id]:
+			var has: Dictionary = out.get(item, {})
+			if not has.has(id):
+				continue
+			var left: int = has[id] - held.from[id][item]
+			if left > 0:
+				has[id] = left
+			else:
+				has.erase(id)
+				if has.is_empty():
+					out.erase(item)
+	return {"sources": out, "guarded": stash, "counts": counts, "in_reach": places.in_reach, "reached_by": reached_by, "at": places.at,
+		"back_chunks": places.back_chunks}
+
+
+# Planning a trip. A trip is {zone, pickups: [{id, item, many}], drops: [{id, item, many, kind}]}, or {} for nothing to do.
+
+
+# How many stacks these goods take: {item: many}.
+static func stacks_of(goods: Dictionary) -> int:
+	var out := 0
+	for item in goods:
+		out += ceili(float(goods[item]) / Bag.stack_of(item))
 	return out
+
+
+# Whether a need can be stocked from this back store: never from goods guarded for another zone, and for a "menu" need never
+# from what the zone's tables already reach.
+static func _can_use(given: Dictionary, need: Dictionary, id: int) -> bool:
+	if given.guarded.get(id, {}).get(need.item, need.zone) != need.zone:
+		return false
+	return need.kind != "menu" or not given.in_reach.get(need.zone, {}).has(id)
+
+
+# The back store a need can be stocked from, [[id, many], ...] of its item from given (a survey), nearest first by the walk
+# from `from` to it and on to `to`, a tie to the lower id. With most above 0, only the nearest most.
+static func sources_for(given: Dictionary, need: Dictionary, from: Vector2, to: Vector2, most := 0) -> Array:
+	var has: Dictionary = given.sources.get(need.item, {})
+	var at: Dictionary = given.at
+	# [how far, id, many], nearest first.
+	var found := []
+	if most <= 0 or has.size() <= 4 * CHUNK:
+		for id: int in has:
+			if _can_use(given, need, id):
+				var spot: Vector2 = at[id]
+				found.append([from.distance_to(spot) + spot.distance_to(to), id, has[id]])
+		found.sort_custom(_is_nearer)
+		if most > 0 and found.size() > most:
+			found.resize(most)
+		return found.map(func(one): return [one[1], one[2]])
+	# Square by square, those the walk passes nearest first, until none could hold one nearer than the furthest found.
+	var squares := []
+	for square: Vector2i in given.back_chunks:
+		var corner := Vector2(square * CHUNK)
+		var end := corner + Vector2.ONE * CHUNK
+		squares.append([from.distance_to(from.clamp(corner, end)) + to.distance_to(to.clamp(corner, end)), square])
+	squares.sort()
+	for one in squares:
+		if found.size() >= most and one[0] > found[-1][0]:
+			break
+		for id: int in given.back_chunks[one[1]]:
+			var many: Variant = has.get(id)
+			if many == null:
+				continue
+			var spot: Vector2 = at[id]
+			var entry := [from.distance_to(spot) + spot.distance_to(to), id, many]
+			if found.size() >= most and not _is_nearer(entry, found[-1]) or not _can_use(given, need, id):
+				continue
+			var i := found.size()
+			while i > 0 and _is_nearer(entry, found[i - 1]):
+				i -= 1
+			found.insert(i, entry)
+			if found.size() > most:
+				found.pop_back()
+	return found.map(func(one): return [one[1], one[2]])
+
+
+static func _is_nearer(one: Array, other: Array) -> bool:
+	return one[0] < other[0] if one[0] != other[0] else one[1] < other[1]
+
+
+# The zone's storage a need's goods can go in, best first: set up for the item, then set to Anything, then the rest, and in
+# each band nearest one of the zone's prep tables (for "menu") or its signs, counters and bells. A "menu" need's only in
+# what the tables reach; a "fill" only in storage set up for the item, never a stockpile. Never a fridge, a build in
+# held.skip or one someone's carrying. kept is for what one plan works out once for each zone and kind.
+static func destinations(state: Dictionary, need: Dictionary, held: Dictionary, kept := {}) -> Array:
+	var places := _places(state)
+	var item: String = need.item
+	var zone: int = need.zone
+	var is_menu: bool = need.kind == "menu"
+	# [[id, build, how far from the nearest table, or sign, counter or bell], ...] that could take something.
+	var key := "%d %s" % [zone, is_menu]
+	var near: Variant = kept.get(key)
+	if near == null:
+		near = []
+		var anchors: Array = places.tables.get(zone, []) if is_menu \
+			else Zones.shops_in(state, zone).map(func(id): return Plot.middle_of(state.builds[id]))
+		var reached: Dictionary = places.in_reach.get(zone, {})
+		var carried: Array = state.get("carrying", {}).values()
+		for id in Zones.storage_in(state, zone):
+			var build: Dictionary = state.builds[id]
+			if build.what == "fridge" or held.skip.has(id) or id in carried or is_menu and not reached.has(id):
+				continue
+			var middle := Plot.middle_of(build)
+			near.append([id, build, anchors.reduce(func(least, spot): return minf(least, middle.distance_to(spot)), INF)])
+		kept[key] = near
+	var far := {}
+	for one in near:
+		var id: int = one[0]
+		var build: Dictionary = one[1]
+		var is_wanted: bool
+		if need.kind == "fill":
+			is_wanted = not Things.is_stockpile(build.what) and Storing.is_set_for(build, item)
+		else:
+			is_wanted = Storing.wants(build, item)
+		if is_wanted:
+			far[id] = one[2]
+	var ids := far.keys()
+	ids.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)
+	return Storing.wanting_first(state, ids, item)
+
+
+# A need's place in what comes first: 0 for an ingredient a kitchen can't make one lot from or a sign sold out, 1 for the
+# rest of tier 1, 2 for tier 2 and 3 for filling up.
+static func _group(need: Dictionary) -> int:
+	if need.tier == 1:
+		return 0 if need.first else 1
+	return need.tier
+
+
+# A Stocker's trip from here: for the zone missing the most of what it uses, up to STACKS stacks of THINGS items from STOPS
+# pick-ups. Nothing held in held is planned again.
+static func plan(state: Dictionary, from: Vector2, held: Dictionary) -> Dictionary:
+	return _plan(state, from, held, survey(state, held), 0, [STACKS, THINGS, STOPS])
+
+
+# A counter or prep worker's trip in a quiet moment: the same, for their own zone's tiers 1 and 2 only, one stack of one item
+# from one pick-up, from back store within HELPS_WITHIN of their post.
+static func help(state: Dictionary, zone: int, post: Vector2, from: Vector2, held: Dictionary) -> Dictionary:
+	if zone == 0:
+		return {}
+	var given := survey(state, held)
+	var at: Dictionary = given.at
+	# Nothing in the back store is more than 3 across, so one whose middle is further than this is too far.
+	var rough := (HELPS_WITHIN + 3.0) * (HELPS_WITHIN + 3.0)
+	var near := {}
+	for item in given.sources:
+		var has: Dictionary = given.sources[item]
+		var kept := {}
+		for id: int in has:
+			if at[id].distance_squared_to(post) <= rough and Plot.far_from(post, Plot.area(state.builds[id])) <= HELPS_WITHIN:
+				kept[id] = has[id]
+		if not kept.is_empty():
+			near[item] = kept
+	given.sources = near
+	return _plan(state, from, held, given, zone, [HELPER_STACKS, 1, 1])
+
+
+# For one zone only when only isn't 0, which plans tiers 1 and 2 only. limits: [stacks, things, stops].
+static func _plan(state: Dictionary, from: Vector2, held: Dictionary, given: Dictionary, only: int, limits: Array) -> Dictionary:
+	# What the plan works with: rooms {id: its slots, with what's held and planned put in}, ways {need key: destinations},
+	# near (see destinations), froms {need key: its sources, nearest first}, taken {id: {item: many}} by this plan.
+	var p := {"state": state, "held": held, "given": given, "rooms": {}, "ways": {}, "near": {}, "froms": {}, "taken": {}}
+	# 1. What every zone needs, less what's on its way there.
+	var all := []
+	for need in needs(state, given):
+		_count_held(state, given, need, held)
+		if need.short > 0:
+			all.append(need)
+	if only == 0:
+		all.append_array(_fills(p))
+	# 2. Only what there's room and goods for.
+	var kept := all.filter(func(need): return _has_source(p, need) and _has_room(p, need))
+	# 3. The one with fewer first.
+	var contested := _contested(kept)
+	kept = _fewer_first(p, kept, contested)
+	# 4. Which zone.
+	var by_zone := {}
+	for need in kept:
+		if only != 0 and need.zone != only:
+			continue
+		var group := _group(need)
+		var was: Variant = by_zone.get(need.zone)
+		if was == null or group < was.group:
+			by_zone[need.zone] = {"group": group, "items": {need.item: true}, "short": need.short, "needs": []}
+		elif group == was.group:
+			was.items[need.item] = true
+			was.short += need.short
+		by_zone[need.zone].needs.append(need)
+	var zones := by_zone.keys()
+	zones.sort_custom(func(a, b):
+		var one: Dictionary = by_zone[a]
+		var other: Dictionary = by_zone[b]
+		if one.group != other.group:
+			return one.group < other.group
+		if one.items.size() != other.items.size():
+			return one.items.size() > other.items.size()
+		if one.short != other.short:
+			return one.short > other.short
+		return a < b)
+	# 5. The load.
+	for zone in zones:
+		var trip := _load(p, from, zone, kept.filter(func(need): return need.zone == zone), contested, limits)
+		if not trip.is_empty():
+			return trip
+	return {}
+
+
+# What's already on its way to the need's storage counts as there.
+static func _count_held(state: Dictionary, given: Dictionary, need: Dictionary, held: Dictionary) -> void:
+	var reached: Dictionary = given.in_reach.get(need.zone, {})
+	for id in held.into:
+		var many: int = held.into[id].get(need.item, 0)
+		if many > 0 and (reached.has(id) if need.kind == "menu" else Zones.zone_of(state, id) == need.zone):
+			need.have += many
+			need.short -= many
+
+
+# Tier 3: for each stocked zone with storage set up for something, each item in the back store that isn't in another zone's
+# uses, as much as the storage set up for it has room for.
+static func _fills(p: Dictionary) -> Array:
+	var state: Dictionary = p.state
+	var out := []
+	var zones := _zones_stocked(state)
+	var used := {}
+	for zone in zones:
+		used[zone] = uses(state, zone)
+	for zone in zones:
+		if not Zones.storage_in(state, zone).any(func(id): return state.builds[id].get("takes") != null):
+			continue
+		for item in p.given.sources:
+			if zones.any(func(other): return other != zone and used[other].has(item)):
+				continue
+			var need := {"zone": zone, "kind": "fill", "tier": 3, "first": false, "item": item, "short": 0, "have": 0, "dish": ""}
+			for id in _ways(p, need):
+				need.short += _room(p, id, item, true)
+			if need.short > 0:
+				out.append(need)
+	return out
+
+
+static func _ways(p: Dictionary, need: Dictionary) -> Array:
+	var key := "%d %s %s" % [need.zone, need.kind, need.item]
+	if not p.ways.has(key):
+		p.ways[key] = destinations(p.state, need, p.held, p.near)
+	return p.ways[key]
+
+
+# Room for the item in this storage, less what's held for it and what this plan puts in. With may_start false, only on
+# stacks of the item already started.
+static func _room(p: Dictionary, id: int, item: String, may_start: bool) -> int:
+	var slots: Variant = p.rooms.get(id)
+	if slots == null:
+		var build: Dictionary = p.state.builds[id]
+		slots = build.get("slots", Bag.empty(Things.BUILDS[build.what].slots)).duplicate(true)
+		var holding: Dictionary = p.held.into.get(id, {})
+		for each in holding:
+			Bag.put(slots, each, holding[each])
+		p.rooms[id] = slots
+	if may_start:
+		return Bag.room_for(slots, item)
+	var out := 0
+	for slot in slots:
+		if slot != null and slot.item == item:
+			out += Bag.stack_of(item) - slot.count
+	return out
+
+
+static func _has_room(p: Dictionary, need: Dictionary) -> bool:
+	return _ways(p, need).any(func(id): return _room(p, id, need.item, true) > 0)
+
+
+static func _has_source(p: Dictionary, need: Dictionary) -> bool:
+	for id: int in p.given.sources.get(need.item, {}):
+		if _can_use(p.given, need, id):
+			return true
+	return false
+
+
+# {item: true}: items needed in tiers 1 and 2 by two zones or more.
+static func _contested(needs: Array) -> Dictionary:
+	var zones := {}
+	for need in needs:
+		if need.tier <= 2:
+			zones.get_or_add(need.item, {})[need.zone] = true
+	var out := {}
+	for item in zones:
+		if zones[item].size() >= 2:
+			out[item] = true
+	return out
+
+
+# An item wanted in tiers 1 and 2 by more than one zone, more than the back store has for them, is left to the zone with
+# the least of it (a tie to the lower zone).
+static func _fewer_first(p: Dictionary, needs: Array, contested: Dictionary) -> Array:
+	var given: Dictionary = p.given
+	var out := needs
+	for item in contested:
+		var wanting := out.filter(func(need): return need.tier <= 2 and need.item == item)
+		var wants := 0
+		# {zone: the least it has}
+		var has := {}
+		for need in wanting:
+			wants += need.short
+			has[need.zone] = mini(has.get(need.zone, need.have), need.have)
+		var there := 0
+		var stock: Dictionary = given.sources.get(item, {})
+		for id: int in stock:
+			if not given.guarded.has(id) and not given.reached_by.has(id) \
+					or wanting.any(func(need): return _can_use(given, need, id)):
+				there += stock[id]
+				if there >= wants:
+					break
+		if wants <= there:
+			continue
+		var zones := has.keys()
+		zones.sort_custom(func(a, b): return has[a] < has[b] if has[a] != has[b] else a < b)
+		out = out.filter(func(need): return need.tier > 2 or need.item != item or need.zone == zones[0])
+	return out
+
+
+# The trip for one zone, from its needs: each its short first, then a top-up with the stacks left. {} if nothing fits.
+static func _load(p: Dictionary, from: Vector2, zone: int, needs: Array, contested: Dictionary, limits: Array) -> Dictionary:
+	needs.sort_custom(func(a, b):
+		var one := _group(a)
+		var other := _group(b)
+		if one != other:
+			return one < other
+		if a.short != b.short:
+			return a.short > b.short
+		var first := Things.STORABLE.find(a.item)
+		var second := Things.STORABLE.find(b.item)
+		if first != second:
+			return first < second
+		return a.kind < b.kind)
+	var trip := {"zone": zone, "pickups": [], "drops": []}
+	# {item: many} in this trip.
+	var load := {}
+	var given := []
+	var is_left_out := false
+	for need in needs:
+		var got := _give(p, from, trip, load, need, need.short, true, limits)
+		given.append(maxi(got, 0))
+		if got < 0 and need.tier <= 2:
+			is_left_out = true
+	for i in needs.size():
+		var need: Dictionary = needs[i]
+		var want := 1 << 30
+		if need.tier <= 2 and contested.has(need.item):
+			want = need.short - given[i]
+		if want > 0:
+			given[i] += maxi(_give(p, from, trip, load, need, want, not is_left_out, limits), 0)
+	return trip if not trip.pickups.is_empty() else {}
+
+
+# Adds up to want of the need's item to the trip, as far as room, goods and the limits go, and says how many. -1 when it was
+# left out for the trip's limit of things or pick-ups. With may_start false, only onto stacks of the item already started.
+static func _give(p: Dictionary, from: Vector2, trip: Dictionary, load: Dictionary, need: Dictionary, want: int, may_start: bool, limits: Array) -> int:
+	var item: String = need.item
+	var ways := _ways(p, need).filter(func(id): return _room(p, id, item, may_start) > 0)
+	if ways.is_empty():
+		return 0
+	if not load.has(item) and load.size() >= limits[1]:
+		return -1
+	var size := Bag.stack_of(item)
+	var mine: int = load.get(item, 0)
+	var others := stacks_of(load) - ceili(float(mine) / size)
+	var room := 0
+	for id in ways:
+		room += _room(p, id, item, may_start)
+	want = mini(want, mini(room, (limits[0] - others) * size - mine))
+	if want <= 0:
+		return 0
+	var stops: int = limits[2] - trip.pickups.size()
+	var got := 0
+	var is_stopped := false
+	for entry in _froms(p, from, need, limits[2]):
+		if got >= want:
+			break
+		var id: int = entry[0]
+		var taken: Dictionary = p.taken.get_or_add(id, {})
+		var left: int = entry[1] - taken.get(item, 0)
+		if left <= 0:
+			continue
+		var pick := _entry(trip.pickups, id, item, "")
+		if pick.is_empty():
+			if stops <= 0:
+				is_stopped = true
+				continue
+			stops -= 1
+			pick = {"id": id, "item": item, "many": 0}
+			trip.pickups.append(pick)
+		var many := mini(left, want - got)
+		pick.many += many
+		taken[item] = taken.get(item, 0) + many
+		got += many
+	if got == 0:
+		return -1 if is_stopped else 0
+	load[item] = mine + got
+	var left := got
+	for id in ways:
+		var many := mini(left, _room(p, id, item, may_start))
+		if many <= 0:
+			continue
+		Bag.put(p.rooms[id], item, many)
+		var drop := _entry(trip.drops, id, item, need.kind)
+		if drop.is_empty():
+			drop = {"id": id, "item": item, "many": 0, "kind": need.kind}
+			trip.drops.append(drop)
+		drop.many += many
+		left -= many
+		if left <= 0:
+			break
+	return got
+
+
+# The nearest sources a need can use, worked out once a plan: as far as the walk to the first of its destinations. most is the
+# trip's limit of pick-ups: a need never takes from more new ones than that, and each that's used up has a pick-up of its own.
+static func _froms(p: Dictionary, from: Vector2, need: Dictionary, most: int) -> Array:
+	var key := "%d %s %s" % [need.zone, need.kind, need.item]
+	if not p.froms.has(key):
+		var to := Plot.middle_of(p.state.builds[_ways(p, need)[0]])
+		p.froms[key] = sources_for(p.given, need, from, to, most)
+	return p.froms[key]
+
+
+# The pick-up (kind "") or drop of this item at this build, or {}.
+static func _entry(list: Array, id: int, item: String, kind: String) -> Dictionary:
+	for one in list:
+		if one.id == id and one.item == item and one.get("kind", "") == kind:
+			return one
+	return {}

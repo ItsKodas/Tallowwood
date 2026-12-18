@@ -1286,17 +1286,33 @@ static func has_storage(in_state: Dictionary) -> bool:
 	return in_state.builds.values().any(func(build): return build.has("slots") and build.left <= 0 and not Things.is_loose(build.what))
 
 
-# The finished storage this close to a spot, nearest first, and any piles.
-static func storage_near(in_state: Dictionary, spot: Vector2, within: float) -> Array:
+# The finished storage this close to a spot, nearest first (the lower id on a tie), and any piles. among, when given, is
+# every id worth looking at, in the order the builds are in, so a caller asking often needn't go through every build.
+static func storage_near(in_state: Dictionary, spot: Vector2, within: float, among: Variant = null) -> Array:
+	return _nearest_of(_far_from_each(in_state, spot, within, among))
+
+
+# {id: how far} for storage_near.
+static func _far_from_each(in_state: Dictionary, spot: Vector2, within: float, among: Variant) -> Dictionary:
 	var far := {}
-	for id in in_state.builds:
+	for id in in_state.builds if among == null else among:
 		var build: Dictionary = in_state.builds[id]
 		if build.has("slots") and build.left <= 0:
 			var distance := Plot.far_from(spot, Plot.area(build))
 			if distance <= within:
 				far[id] = distance
-	var out := far.keys()
-	out.sort_custom(func(a, b): return far[a] < far[b])
+	return far
+
+
+# Nearest first, the lower id on a tie.
+static func _nearest_of(far: Dictionary) -> Array:
+	var pairs := []
+	for id in far:
+		pairs.append([far[id], id])
+	pairs.sort()
+	var out := []
+	for pair in pairs:
+		out.append(pair[1])
 	return out
 
 
@@ -1304,15 +1320,16 @@ static func storage_near(in_state: Dictionary, spot: Vector2, within: float) -> 
 # building. Indoors it's the stockpiles that go with the building, then the rest of what's in it, then stockpiles nearby that
 # aren't shut in another building. Someone who isn't a bench can use whatever's close through the walls as well, so closing in
 # a house doesn't cut them off.
-static func storage_for(in_state: Dictionary, spot: Vector2, is_bench := false) -> Array:
+static func storage_for(in_state: Dictionary, spot: Vector2, is_bench := false, among: Variant = null) -> Array:
 	var cell := Vector2i(spot.floor())
 	var around := _buildings_in(in_state).filter(func(building): return building.has(cell))
 	var mine: Dictionary = {} if around.is_empty() else around[0]
 	var kinds := [[], [], [], []]
-	for id in storage_near(in_state, spot, USES_STORAGE_WITHIN if mine.is_empty() else USES_INDOORS_WITHIN):
+	# storage_near, keeping how far each is.
+	var how_far := _far_from_each(in_state, spot, USES_STORAGE_WITHIN if mine.is_empty() else USES_INDOORS_WITHIN, among)
+	for id in _nearest_of(how_far):
 		var build: Dictionary = in_state.builds[id]
-		var area := Plot.area(build)
-		var far := Plot.far_from(spot, area)
+		var far: float = how_far[id]
 		var shut_in := _building_of(in_state, build)
 		var is_pile := Things.is_stockpile(build.what)
 		if mine.is_empty():
@@ -1322,7 +1339,7 @@ static func storage_for(in_state: Dictionary, spot: Vector2, is_bench := false) 
 				kinds[1].append(id)
 			elif not is_bench and far <= PEOPLE_REACH:
 				kinds[3].append(id)
-		elif is_pile and buildings_beside(in_state, area).any(func(one): return is_same(one, mine)):
+		elif is_pile and buildings_beside(in_state, Plot.area(build)).any(func(one): return is_same(one, mine)):
 			kinds[0].append(id)
 		elif is_same(shut_in, mine):
 			kinds[1].append(id)
@@ -1335,8 +1352,11 @@ static func storage_for(in_state: Dictionary, spot: Vector2, is_bench := false) 
 
 # The closed-in building something's in, or {}.
 static func _building_of(in_state: Dictionary, build: Dictionary) -> Dictionary:
+	var buildings := _buildings_in(in_state)
+	if buildings.is_empty():
+		return {}
 	var cells := Plot.cells_of(build)
-	for building: Dictionary in _buildings_in(in_state):
+	for building: Dictionary in buildings:
 		if cells.any(func(one): return building.has(one)):
 			return building
 	return {}

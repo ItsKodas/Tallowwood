@@ -78,3 +78,52 @@ func everywhere(item: String, in_state := {}) -> int:
 				if load.item == item:
 					total += load.count
 	return total
+
+
+# A crew's whole land of 6000 builds: eight shops, each a 12x12 zone with a sign selling pumpkins, wood and stone, a counter,
+# a prep table, a fridge, an open menu board and six empty crates set to Food; then fences, posts, crates and flower boxes
+# everywhere else, a quarter of them crates of 5 wood and 5 pumpkins. Straight into the state, then the zones are worked out.
+func full_land() -> void:
+	start([SAM])
+	clear_land()
+	land.traffic._until_next = [1e9, 1e9]
+	land.traffic._until_hungry = 1e9
+	land.state.hour = 12.0
+	var state := land.state
+	var squares := []
+	for y in [6, 36]:
+		for x in [2, 24, 46, 68]:
+			squares.append(Rect2i(x, y, 12, 12))
+	for i in squares.size():
+		var square: Rect2i = squares[i]
+		var cells := {}
+		for cell in Plot.cells(square):
+			cells[cell] = true
+		state.zones[i + 1] = {"name": Zones.NEW_NAME % (i + 1), "cells": cells, "by": SAM, "is_auto": false, "is_painted": true}
+		var at := square.position
+		_full_land_build({"what": "sign", "cell": at + Vector2i(1, 1), "sells": ["pumpkins", "wood", "stone"]})
+		_full_land_build({"what": "counter", "cell": at + Vector2i(6, 4)})
+		_full_land_build({"what": "menu_board", "cell": at + Vector2i(8, 3), "menu": ["pumpkin_wrap", "fruit_cup"], "is_open": true})
+		_full_land_build({"what": "prep_table", "cell": at + Vector2i(3, 5)})
+		_full_land_build({"what": "fridge", "cell": at + Vector2i(3, 6), "slots": Bag.empty(Things.BUILDS.fridge.slots)})
+		for c in 6:
+			_full_land_build({"what": "crate", "cell": at + Vector2i(1 + c, 9), "takes": {"tags": ["Food"], "items": []}, "slots": Bag.empty(4)})
+	state.next_zone = squares.size() + 1
+	var kinds := ["fence", "light_post", "crate", "planter"]
+	var k := 0
+	var spot := 0
+	while state.builds.size() < 6000:
+		var cell := Vector2i(spot % Plot.SIZE.x, (spot / Plot.SIZE.x) % Plot.SIZE.y)
+		spot += 1
+		if squares.any(func(square): return square.has_point(cell)):
+			continue
+		var build := {"what": kinds[k % 4], "cell": cell}
+		if build.what == "crate":
+			build.slots = [{"item": "wood", "count": 5}, {"item": "pumpkins", "count": 5}, null, null]
+		_full_land_build(build)
+		k += 1
+	Zones.changed()
+
+
+func _full_land_build(build: Dictionary) -> void:
+	Homestead.apply(land.state, {"do": "build", "id": land.state.next_id, "build": {"turn": 0, "left": 0, "by": SAM}.merged(build)})

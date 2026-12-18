@@ -222,11 +222,12 @@ static func faced(state: Dictionary, build: Dictionary) -> Dictionary:
 	return build.merged({"angle": angle, "turn": Plot.anywhere(build.what, build.at, angle).turn}, true)
 
 
-# The serving spot a menu board is for: the nearest whose front is close enough, or 0.
-static func counter_for(state: Dictionary, board: Dictionary) -> int:
+# The serving spot a menu board is for: the nearest whose front is close enough, or 0. among, when given, is every id worth
+# looking at, in the order the builds are in.
+static func counter_for(state: Dictionary, board: Dictionary, among: Variant = null) -> int:
 	var best := 0
 	var least := MENU_WITHIN
-	for id in state.builds:
+	for id in state.builds if among == null else among:
 		var build: Dictionary = state.builds[id]
 		if build.left <= 0 and is_serving_spot(state, build):
 			var far: float = queue_spots(state, build)[0].distance_to(Plot.middle_of(board))
