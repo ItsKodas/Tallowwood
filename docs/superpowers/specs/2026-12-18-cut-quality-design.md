@@ -205,3 +205,22 @@ I checked their claims against the code before acting.
 What the reviewers said is worth protecting: a poor cut costs nothing and makes no bad sound; the cut lands where you click,
 so the slices really are uneven; there's no grade for a lot, no medals and no timer; nothing reaches the host or the save;
 staff are left alone; aiming beats timing; and it's all in the strip, easy to take out.
+
+### Building it
+
+Seen in the demo while building: marks rounded to columns came out unevenly spaced, so a sloppy middle cut could claim the
+last mark and a later cut right on its tick read Bit off. Marks are now evenly apart, and a Bit off cut uses up no mark.
+
+A fresh reviewer then checked the build:
+
+| Found | Fix |
+|---|---|
+| (Important) A Near enough cut uses up a tick that still looks untouched, so a click right on it reads Bit off | A used-up tick fades |
+| The level-up line ran past the bar into the fridge column | The bar is wider |
+| Big foods weren't whole screen pixels, and could poke over the board's top on a short board | Whole screen pixels, capped to fit the slot and under the top |
+| The trial would be on in a debug export | Off in any exported build, tested |
+| Nothing tested that the board does nothing extra with the trial off | Tested |
+| Test settings could leak from one test to the next | Reset at the start of each |
+| The note on taking it out was incomplete | It lists everything |
+
+The full suite passed, 1734 tests.
