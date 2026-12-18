@@ -148,8 +148,8 @@ static func _tiles_of(build: Dictionary) -> Array:
 
 # After any change to a build, once it's applied and queued, so everyone has the build before the zone change it caused.
 # Only a build that was finished, or is now, matters. A shop moved or taken away takes its zone with it if the zone made
-# itself and has no shop left, and then a shop that missed out on a zone can have one. A shop finished or moved grows a
-# zone round it, and storage or a fridge or prep table finished or moved joins the zone of a shop beside it.
+# itself and has no shop left. A shop finished or moved grows a zone round it, and then any room left goes to shops that
+# missed out on a zone. And storage or a fridge or prep table finished or moved joins the zone of a shop beside it.
 func after_build(was: Variant, id: int) -> void:
 	var state := _home().state
 	var now: Dictionary = state.builds.get(id, {})
@@ -158,19 +158,20 @@ func after_build(was: Variant, id: int) -> void:
 	if not was_done and not is_done:
 		return
 	var is_new := is_done and (not was_done or not Homestead.same_place(was, now))
+	var waiting := []
 	if was_done and (now.is_empty() or is_new) and Zones.is_shop(state, was):
-		# Only its own zone can have lost its last shop. The shop that moved is never one that waits: it grows below.
-		var waiting := _waiting(id)
+		# Only its own zone can have lost its last shop. The shop that moved is never one that waits: it grows below,
+		# before them, so moving it never hands its zone to another.
+		var others := _waiting(id)
 		if _clear([Zones.zone_at(state, Zones.cell_of(state, was))], _by(was)):
-			_grow(waiting)
-	if not is_new:
-		return
-	if Zones.is_shop(state, now):
+			waiting = others
+	if is_new and Zones.is_shop(state, now):
 		_grow_round(now)
-	elif Zones.is_storage(now) or Zones.is_kitchen(now):
+	elif is_new and (Zones.is_storage(now) or Zones.is_kitchen(now)):
 		var zone := Zones.joins(state, now, id)
 		if zone != 0:
 			_change({"do": "zone_cells", "id": zone, "cells": [Zones.cell_of(state, now)], "is_on": true, "by_hand": false}, _by(now))
+	_grow(waiting)
 
 
 # The finished signs, counters and bells in no zone, lowest id first.

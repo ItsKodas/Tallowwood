@@ -277,8 +277,19 @@ func test_taking_a_shop_down_lets_a_waiting_sign_make_one(t):
 	t.ok(zone_of(waiting) != 0, "the lowest id waiting gets a zone")
 	t.eq([zone_of(later), land.state.zones.size()], [0, 8], "while there's room")
 	move(signs[3], NINTH + Vector2i(20, 20))
-	t.ok(zone_of(later) != 0, "a shop moved away lets the next one have its zone")
-	t.eq(zone_of(signs[3]), 0, "and isn't waiting itself")
+	t.ok(zone_of(signs[3]) != 0, "a shop moved away keeps a zone")
+	t.eq(zone_of(later), 0, "and doesn't hand its slot to one waiting")
+	t.eq(land.state.zones.size(), 8, "")
+
+
+func test_painting_over_a_zones_last_sign_lets_a_waiting_sign_make_one(t):
+	begin()
+	var signs := eight_signs()
+	var waiting := put("sign", NINTH)
+	t.eq([land.state.zones.size(), zone_of(waiting)], [8, 0], "a ninth sign waits")
+	t.eq(paint(2, Vector2i(6, 0), Vector2i(6, 0)), "", "the first sign's tile painted into the second's zone")
+	t.eq([zone_of(signs[0]), land.state.zones.has(1)], [2, false], "the first zone went")
+	t.ok(zone_of(waiting) != 0, "the waiting sign gets a zone")
 	t.eq(land.state.zones.size(), 8, "")
 
 
