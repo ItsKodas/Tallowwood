@@ -6,6 +6,8 @@ extends RefCounted
 
 const SHOTS := "C:/Users/koda/AppData/Local/Temp/claude/s/528400524746/scratchpad/shots/"
 var watch := false
+# Watch it work with clicks alone, no drags.
+var clicks := false
 var main: Main
 var tree: SceneTree
 var root: Window
@@ -89,8 +91,23 @@ func run(on: SceneTree, watches: bool) -> void:
 				await _frames(4)
 		for k in steps.plates:
 			var needs: Array = PrepSteps.NEEDS[dish]
+			if clicks and k == 0 and dish == "salad_sandwich":
+				# The filling first: the bowl won't take it, and its pile shakes.
+				var tomato := Vector2(steps.food_x(steps.foods.find("tomatoes")), 0.5)
+				board.feed_press(tomato)
+				board.feed_release(tomato)
+				await _frames(2)
+				await _shot("%s-2-refused" % dish)
 			for n in needs.size():
 				var from := Vector2(steps.food_x(steps.foods.find(needs[n])), 0.5)
+				if clicks:
+					board.feed_drag(from)
+					board.feed_press(from)
+					board.feed_release(from)
+					await _frames(3)
+					if k == 0 and n == needs.size() - 2:
+						await _shot("%s-2-together" % dish)
+					continue
 				board.feed_press(from)
 				for f in 6:
 					board.feed_drag(from.lerp(PrepSteps.BOWL, (f + 1) / 6.0))
@@ -101,7 +118,14 @@ func run(on: SceneTree, watches: bool) -> void:
 				await _frames(3)
 				if k == 0 and n == needs.size() - 2:
 					await _shot("%s-2-together" % dish)
-			if dish == "pumpkin_wrap":
+			if dish == "pumpkin_wrap" and clicks:
+				for f in PrepSteps.ROLL_CLICKS:
+					board.feed_press(PrepSteps.BOWL)
+					board.feed_release(PrepSteps.BOWL)
+					if k == 0 and f == 1:
+						await _shot("%s-2-roll" % dish)
+					await _frames(3)
+			elif dish == "pumpkin_wrap":
 				var left := PrepSteps.BOWL - Vector2(PrepSteps.ROLL_SPAN * 0.5, 0.0)
 				board.feed_press(left)
 				for f in 8:
@@ -110,6 +134,13 @@ func run(on: SceneTree, watches: bool) -> void:
 						await _shot("%s-2-roll" % dish)
 					await _frames(1)
 				board.feed_release(left + Vector2(PrepSteps.ROLL_SPAN, 0.0))
+			if clicks:
+				if k == steps.plates - 2:
+					await _shot("%s-3-stack" % dish)
+				board.feed_press(PrepSteps.BOWL)
+				board.feed_release(PrepSteps.BOWL)
+				await _frames(3)
+				continue
 			board.feed_press(PrepSteps.BOWL)
 			for f in 6:
 				board.feed_drag(PrepSteps.BOWL.lerp(Vector2(0.92, 0.5), (f + 1) / 6.0))

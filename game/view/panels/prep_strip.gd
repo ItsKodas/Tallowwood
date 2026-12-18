@@ -315,6 +315,8 @@ func _heard(words: Array[String]) -> void:
 				_sound("put_leafy", 0.5)
 			"miss":
 				_sound("tick", 0.3)
+			"nope":
+				_sound("cant", 0.3)
 			"roll":
 				if _rustled >= RUSTLE_EVERY:
 					_rustled = 0.0

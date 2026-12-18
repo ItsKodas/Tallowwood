@@ -31,6 +31,14 @@ func drag(steps: PrepSteps, food: String, to := PrepSteps.BOWL) -> Array:
 	return said
 
 
+# Presses and lets go on one spot: a click.
+func click(steps: PrepSteps, at: Vector2) -> Array:
+	var said := []
+	said.append_array(steps.press(at))
+	said.append_array(steps.release(at))
+	return said
+
+
 func roll(steps: PrepSteps) -> Array:
 	var said := []
 	said.append_array(steps.press(PrepSteps.BOWL - Vector2(PrepSteps.ROLL_SPAN * 0.5, 0.0)))
@@ -96,7 +104,7 @@ func test_a_salad_takes_one_of_each_in_any_order(t):
 	var steps := PrepSteps.new("garden_salad", 5)
 	chop_all(steps)
 	t.ok("drop" in drag(steps, "radishes"), "")
-	t.ok("miss" in drag(steps, "radishes"), "only one radish")
+	t.ok("nope" in drag(steps, "radishes"), "only one radish")
 	t.ok("drop" in drag(steps, "lettuces"), "")
 	t.eq(steps.step, PrepSteps.TOGETHER, "")
 	var said := drag(steps, "tomatoes")
@@ -117,8 +125,8 @@ func test_a_piece_let_go_off_the_bowl_goes_back(t):
 func test_what_is_held_follows_the_mouse(t):
 	var steps := PrepSteps.new("fruit_cup", 8)
 	chop_all(steps)
-	t.ok("pick" in steps.press(food_spot(steps, "pineapples")), "")
-	steps.drag_to(Vector2(0.55, 0.3))
+	steps.press(food_spot(steps, "pineapples"))
+	t.ok("pick" in steps.drag_to(Vector2(0.55, 0.3)), "picked up as the drag starts")
 	t.eq(steps.held, "pineapples", "")
 	t.eq(steps.hand, Vector2(0.55, 0.3), "")
 
@@ -126,9 +134,9 @@ func test_what_is_held_follows_the_mouse(t):
 func test_a_sandwich_has_bread_first_and_last(t):
 	var steps := PrepSteps.new("salad_sandwich", 6)
 	chop_all(steps)
-	t.ok("miss" in drag(steps, "tomatoes"), "bread first")
+	t.ok("nope" in drag(steps, "tomatoes"), "bread first")
 	t.ok("drop" in drag(steps, "loaves"), "")
-	t.ok("miss" in drag(steps, "loaves"), "not the top before the filling")
+	t.ok("nope" in drag(steps, "loaves"), "not the top before the filling")
 	t.ok("drop" in drag(steps, "tomatoes"), "")
 	t.ok("drop" in drag(steps, "lettuces"), "either order")
 	t.ok("drop" in drag(steps, "loaves"), "the top")
@@ -143,7 +151,7 @@ func test_a_wrap_is_rolled_once_it_is_filled(t):
 	drag(steps, "pumpkins")
 	drag(steps, "tomatoes")
 	t.eq(steps.step, PrepSteps.TOGETHER, "filled but not rolled")
-	t.eq(steps.words(), "Drag across to roll it", "")
+	t.eq(steps.words(), "Click it or drag across to roll it", "")
 	var said := roll(steps)
 	t.ok("roll" in said and "pack" in said and "next" in said, "%s" % [said])
 	t.eq(steps.step, PrepSteps.STACK, "")
@@ -191,35 +199,17 @@ func test_the_words_say_what_to_do(t):
 	var steps := PrepSteps.new("salad_sandwich", 6)
 	t.eq(steps.words(), "Click each one to chop it", "")
 	chop_all(steps)
-	t.eq(steps.words(), "Drag in a slice of bread", "")
+	t.eq(steps.words(), "Click or drag in a slice of bread", "")
 	drag(steps, "loaves")
-	t.eq(steps.words(), "Drag in the filling", "")
+	t.eq(steps.words(), "Click or drag in the filling", "")
 	drag(steps, "lettuces")
 	drag(steps, "tomatoes")
 	t.eq(steps.words(), "Bread on top", "")
 	drag(steps, "loaves")
-	t.eq(steps.words(), "Drag it onto the pile", "")
+	t.eq(steps.words(), "Click it or drag it onto the pile", "")
 	var salad := PrepSteps.new("garden_salad", 5)
 	chop_all(salad)
-	t.eq(salad.words(), "Drag the pieces in", "")
-
-
-func test_click_to_pick_up_and_click_to_put_down(t):
-	var steps := PrepSteps.new("garden_salad", 5)
-	chop_all(steps)
-	var spot := food_spot(steps, "tomatoes")
-	steps.press(spot)
-	t.eq(steps.release(spot), [], "a click keeps hold of it")
-	t.eq(steps.held, "tomatoes", "")
-	steps.drag_to(Vector2(0.6, 0.4))
-	t.eq(steps.hand, Vector2(0.6, 0.4), "it follows the mouse with the button up")
-	t.ok("drop" in steps.press(PrepSteps.BOWL), "the next click puts it down")
-	t.eq(steps.release(PrepSteps.BOWL), [], "")
-	t.eq(steps.in_bowl, ["tomatoes"], "")
-	steps.press(food_spot(steps, "lettuces"))
-	steps.release(food_spot(steps, "lettuces"))
-	t.ok("miss" in steps.press(OFF_THE_BOARD), "a click off the board sends it back")
-	t.eq(steps.held, "", "")
+	t.eq(salad.words(), "Click or drag the pieces in", "")
 
 
 func test_let_go_drops_whatever_is_held(t):
@@ -243,26 +233,6 @@ func test_dragging_a_piece_back_to_its_pile_puts_it_back(t):
 	t.eq(steps.held, "", "not stuck to the mouse")
 
 
-func test_clicking_the_pile_again_puts_it_back(t):
-	var steps := PrepSteps.new("garden_salad", 4)
-	chop_all(steps)
-	var spot := food_spot(steps, "tomatoes")
-	steps.press(spot)
-	steps.release(spot)
-	t.ok("miss" in steps.press(spot), "")
-	t.eq(steps.held, "", "")
-
-
-func test_a_click_is_as_far_up_as_across(t):
-	var steps := PrepSteps.new("garden_salad", 4)
-	steps.shape = Vector2(1.0, 112.0 / 420.0)
-	chop_all(steps)
-	var spot := food_spot(steps, "tomatoes")
-	steps.press(spot)
-	t.eq(steps.release(spot + Vector2(0.0, 0.04)), [], "a 4 px wobble up and down is still a click")
-	t.eq(steps.held, "tomatoes", "")
-
-
 func test_clicks_roll_a_wrap_too(t):
 	var steps := PrepSteps.new("pumpkin_wrap", 4)
 	chop_all(steps)
@@ -274,19 +244,6 @@ func test_clicks_roll_a_wrap_too(t):
 		said.append_array(steps.release(PrepSteps.BOWL))
 	t.ok("roll" in said and "pack" in said, "%s" % [said])
 	t.eq(steps.step, PrepSteps.STACK, "")
-
-
-func test_the_mouse_leaving_the_board_drops_what_a_click_picked_up(t):
-	var board := PrepBoard.new()
-	board.steps = PrepSteps.new("garden_salad", 4)
-	chop_all(board.steps)
-	var spot := food_spot(board.steps, "radishes")
-	board.feed_press(spot)
-	board.feed_release(spot)
-	t.eq(board.steps.held, "radishes", "carried by a click")
-	board.notification(Control.NOTIFICATION_MOUSE_EXIT)
-	t.eq(board.steps.held, "", "back to its pile, so a click on the world doesn't leave it stuck")
-	board.free()
 
 
 func test_each_pile_holds_just_what_the_lot_takes(t):
@@ -325,12 +282,133 @@ func test_an_empty_pile_gives_nothing(t):
 	t.eq(steps.held, "", "nothing to pick up")
 
 
-func test_a_piece_picked_up_by_a_click_is_off_its_pile(t):
+func test_a_click_on_a_pile_sends_a_piece_to_the_bowl(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	chop_all(steps)
+	var said := click(steps, food_spot(steps, "tomatoes"))
+	t.ok("drop" in said, "%s" % [said])
+	t.eq(steps.in_bowl, ["tomatoes"], "")
+	t.eq(steps.held, "", "nothing left in hand")
+	t.eq(steps.left_of("tomatoes"), 3, "one off its pile")
+
+
+func test_a_click_the_bowl_cant_take_leaves_the_piece_on_its_pile(t):
+	var steps := PrepSteps.new("salad_sandwich", 4)
+	chop_all(steps)
+	var said := click(steps, food_spot(steps, "tomatoes"))
+	t.ok("nope" in said, "bread goes first: %s" % [said])
+	t.eq(steps.in_bowl, [], "")
+	t.eq(steps.held, "", "")
+	t.eq(steps.left_of("tomatoes"), 4, "still on its pile")
+	click(steps, food_spot(steps, "loaves"))
+	click(steps, food_spot(steps, "lettuces"))
+	t.ok("nope" in click(steps, food_spot(steps, "lettuces")), "one lettuce a sandwich")
+	t.eq(steps.in_bowl, ["loaves", "lettuces"], "")
+
+
+func test_a_click_is_as_far_up_as_across(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	steps.shape = Vector2(1.0, 112.0 / 420.0)
+	chop_all(steps)
+	var spot := food_spot(steps, "tomatoes")
+	steps.press(spot)
+	t.ok("drop" in steps.release(spot + Vector2(0.0, 0.04)), "a 4 px wobble up and down is still a click")
+	t.eq(steps.in_bowl, ["tomatoes"], "")
+
+
+func test_a_click_on_the_finished_serving_stacks_it(t):
 	var steps := PrepSteps.new("fruit_cup", 4)
 	chop_all(steps)
-	var spot := food_spot(steps, "pineapples")
-	steps.press(spot)
-	steps.release(spot)
-	t.eq(steps.left_of("pineapples"), 3, "")
 	build_one(steps)
-	t.eq(steps.step, PrepSteps.TOGETHER, "the cup still wanted a strawberry")
+	var said := click(steps, PrepSteps.BOWL)
+	t.ok("stack" in said, "%s" % [said])
+	t.eq(steps.stacked, 1, "")
+	t.eq(steps.step, PrepSteps.TOGETHER, "a fresh cup")
+
+
+func test_a_whole_lot_of_every_dish_by_clicks_alone(t):
+	for dish in PrepSteps.NEEDS:
+		var steps := PrepSteps.new(dish, PrepSteps.MOST)
+		chop_all(steps)
+		for i in PrepSteps.MOST:
+			for food in PrepSteps.NEEDS[dish]:
+				t.ok("drop" in click(steps, food_spot(steps, food)), "%s: %s goes in" % [dish, food])
+			if dish == "pumpkin_wrap":
+				for j in PrepSteps.ROLL_CLICKS:
+					click(steps, PrepSteps.BOWL)
+			t.ok("stack" in click(steps, PrepSteps.BOWL), "%s: serving %d on the pile" % [dish, i + 1])
+		t.ok(steps.is_done(), dish)
+		for food in steps.foods:
+			t.eq(steps.left_of(food), 0, "%s: no %s left over" % [dish, food])
+
+
+func test_a_click_never_leaves_anything_in_hand(t):
+	var board := PrepBoard.new()
+	board.steps = PrepSteps.new("garden_salad", 4)
+	chop_all(board.steps)
+	var spot := food_spot(board.steps, "radishes")
+	board.feed_press(spot)
+	board.feed_release(spot)
+	t.eq(board.steps.held, "", "nothing follows the mouse after a click")
+	t.eq(board.steps.in_bowl, ["radishes"], "")
+	board.free()
+
+
+func test_a_refused_click_shakes_its_pile(t):
+	var board := PrepBoard.new()
+	board.steps = PrepSteps.new("salad_sandwich", 4)
+	chop_all(board.steps)
+	var spot := food_spot(board.steps, "tomatoes")
+	board.feed_press(spot)
+	board.feed_release(spot)
+	t.eq(board.refused, "tomatoes", "shows which one can't go in yet")
+	board.feed_press(food_spot(board.steps, "loaves"))
+	board.feed_release(food_spot(board.steps, "loaves"))
+	t.eq(board.refused, "", "a piece that goes in shakes nothing")
+	board.free()
+
+
+func test_a_click_makes_one_sound_and_a_drag_picks_up_as_it_goes(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	chop_all(steps)
+	var spot := food_spot(steps, "tomatoes")
+	t.eq(steps.press(spot), [], "nothing heard yet: it may be a click")
+	t.eq(steps.release(spot), ["drop"], "just the drop")
+	spot = food_spot(steps, "lettuces")
+	steps.press(spot)
+	t.eq(steps.drag_to(spot + Vector2(0.01, 0.0)), [], "a wobble isn't a drag")
+	t.eq(steps.drag_to(spot + Vector2(0.1, 0.0)), ["pick"], "picked up once it moves")
+	t.eq(steps.drag_to(spot + Vector2(0.15, 0.0)), [], "only once")
+
+
+func test_a_press_while_something_is_held_puts_it_back(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	chop_all(steps)
+	steps.press(food_spot(steps, "tomatoes"))
+	# Its let-go never came.
+	steps.press(PrepSteps.BOWL)
+	t.eq(steps.held, "", "")
+	t.eq(steps.left_of("tomatoes"), 4, "back on its pile")
+	steps.release(PrepSteps.BOWL)
+	t.eq(steps.in_bowl, [], "the lost one doesn't drop in")
+
+
+func test_a_far_let_go_is_a_drag_even_without_moves(t):
+	var steps := PrepSteps.new("garden_salad", 4)
+	chop_all(steps)
+	steps.press(food_spot(steps, "tomatoes"))
+	t.ok("miss" in steps.release(OFF_THE_BOARD), "it goes back, not into the bowl")
+	t.eq(steps.in_bowl, [], "")
+
+
+func test_a_refused_click_shakes_for_a_moment(t):
+	var board := PrepBoard.new()
+	board.steps = PrepSteps.new("salad_sandwich", 4)
+	chop_all(board.steps)
+	var spot := food_spot(board.steps, "tomatoes")
+	board.feed_press(spot)
+	board.feed_release(spot)
+	t.ok(board._shake > 0.0, "it shakes")
+	board._process(PrepBoard.SHAKE + 0.01)
+	t.eq(board._shake, 0.0, "and stops")
+	board.free()

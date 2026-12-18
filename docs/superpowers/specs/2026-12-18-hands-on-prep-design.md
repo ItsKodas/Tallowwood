@@ -107,14 +107,18 @@ shows in the bowl as it goes in. Each serving takes one piece of each kind, so t
 
 A piece dropped anywhere but the bowl, or one the bowl doesn't take yet (a second tomato in a salad, the top slice before
 the filling), slides back to its pile. That costs a moment, never food. **What the bowl still takes shows faintly above it**,
-so nobody has to guess the order. A drag works, and so does a click to pick a piece up and another click to put it down, for
-trackpads. If the window loses the mouse mid-drag, the piece goes back. Chopping makes just what's needed, so nothing is
+so nobody has to guess the order. A drag works, and so does **a single click on a pile, which sends a piece straight into
+the bowl**. A click on a piece the bowl can't take yet leaves it on its pile, which gives a little shake, and the words
+under the board say what goes in next. Clicks on a filled wrap roll it, three to a wrap. If the window loses the mouse
+mid-drag, the piece goes back. *(owner, 18 December: "can you make it so you can just click the ingredient or thing to do
+to move it to where it needs to go?" This replaced the first click-to-pick-up, click-to-put-down way for trackpads, since
+one click now does the whole move.)* Chopping makes just what's needed, so nothing is
 left over. *(my call, after the reviewers)*
 
 **Each pile shows one piece for every piece left** (8 slices for a sandwich lot, 4 of everything else), going down as they
 go into the bowl and back up when one slides back. *(owner, 18 December)*
 
-**3. Stack.** When a serving is finished, **drag it to the pile** at the right. It lands on top with a small sticker with your
+**3. Stack.** When a serving is finished, **drag it to the pile** at the right, **or click it**. It lands on top with a small sticker with your
 name on it, and a fresh empty bowl appears in the middle. Steps 2 and 3 repeat until the lot's 5 to 8 servings are on the
 pile. **A lot is built in at most 4 servings**, each a bowl's worth, so a fruit cup lot (8 cups) is 4 cups to build, not 8.
 Then, once the host has put the plates in the real fridge, **each serving flies off the pile into the fridge beside the
@@ -267,6 +271,7 @@ with staff slowed down. Two fresh reviewers read the rework, one on balance and 
 | (Code review) Carrying by click, then moving onto the world, froze the piece at the board's edge | It goes back when the mouse leaves the board |
 | (Code review) A click's wobble was measured in fractions of the board, so 4 px up and down counted as a drag | Measured the same up and down as across |
 | (Code review) Rolling a wrap needed a drag | Three clicks roll it too |
+| (Owner, after playing) Every piece and serving had to be dragged, or picked up and put down with two clicks | One click sends it where it goes |
 | (Code review) The pile flew into the fridge with "+5" even when the host turned the lot away | It flies only when the host says it made it, with the host's count |
 
 **Not changed:** the fun reviewer suggested letting you drag from what's chopped before everything is; with only 6 to 9 cuts,

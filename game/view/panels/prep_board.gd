@@ -22,6 +22,8 @@ const PACKED := {"garden_salad": "bowl_lid", "salad_sandwich": "sandwich_paper",
 const LAYER_PICTURES := {"loaves": "slice_bread", "lettuces": "layer_lettuce", "tomatoes": "layer_tomato"}
 # How see-through what the bowl still takes is drawn over it.
 const STILL_TAKES := 0.3
+# How long a pile shakes when the bowl won't take a piece from it.
+const SHAKE := 0.25
 
 var steps: PrepSteps:
 	set(value):
@@ -34,6 +36,10 @@ var _is_held := false
 # Where the mouse is, for the knife over the food it's on.
 var _mouse := Vector2(-1.0, -1.0)
 var _knife := 0.0
+# The food whose piece last went back to its pile, and how long it still shakes.
+var refused := ""
+var _shake := 0.0
+var _from := ""
 
 
 func _init() -> void:
@@ -63,19 +69,25 @@ func feed_press(at: Vector2) -> void:
 	if size.x > 0.0:
 		steps.shape = Vector2(1.0, size.y / size.x)
 	_tell(steps.press(at))
+	_from = steps.held
 
 
-# The mouse moved over the board, with the button down or not: something picked up with a click follows it too.
+# The mouse moved over the board, with the button down or not.
 func feed_drag(at: Vector2) -> void:
 	_mouse = at
-	if steps != null and (_is_held or steps.held != ""):
+	if steps != null and _is_held:
 		_tell(steps.drag_to(at))
 
 
 func feed_release(at: Vector2) -> void:
 	_is_held = false
-	if steps != null:
-		_tell(steps.release(at))
+	if steps == null:
+		return
+	var said := steps.release(at)
+	refused = _from if ("nope" in said or "miss" in said) and steps.foods.has(_from) else ""
+	_shake = SHAKE if refused != "" else 0.0
+	_from = ""
+	_tell(said)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -99,13 +111,11 @@ func _notification(what: int) -> void:
 		_tell(steps.let_go())
 	elif what == NOTIFICATION_MOUSE_EXIT:
 		_mouse = Vector2(-1.0, -1.0)
-		# Something picked up with a click can't follow the mouse off the board, and a click out there is the world's.
-		if steps != null and not _is_held and steps.held != "":
-			_tell(steps.let_go())
 
 
 func _process(delta: float) -> void:
 	_knife = maxf(_knife - delta, 0.0)
+	_shake = maxf(_shake - delta, 0.0)
 	if is_visible_in_tree():
 		queue_redraw()
 
@@ -191,6 +201,9 @@ func _heap_spot(food: String, spot: Vector2, k: int) -> Vector2:
 
 # A chopped food's pile, one picture for each piece left.
 func _draw_heap(food: String, spot: Vector2) -> void:
+	if food == refused and _shake > 0.0:
+		# Two board pixels either way, a few times over.
+		spot.x += (2.0 if int(_shake * 32.0) % 2 == 0 else -2.0) * _dot() / maxf(size.x, 1.0)
 	for k in steps.left_of(food):
 		_picture(PrepPictures.piece_of(food), _heap_spot(food, spot, k))
 
