@@ -87,12 +87,15 @@ static func tiles_for(build: Dictionary, blocked: Obstacles) -> Dictionary:
 	return out
 
 
-# Whether it's storage in the back store, which only we use: in no shop, and not going to join one where it is. A crate
-# being placed beside a shop shows the shop's sides.
+# Whether it's storage in the back store, which only we use. One being placed or moved (with no left), or still being
+# built, is when it's in no shop and isn't going to join one where it is, so a crate being placed beside a shop shows the
+# shop's sides. A finished one goes by its own zone, and a fridge or prep table by the zone it works for.
 static func is_back(build: Dictionary, state := Session.state) -> bool:
 	if not Things.BUILDS[build.what].has("slots") or Things.is_loose(build.what) or not build.has("cell") or not state.has("builds"):
 		return false
-	return _zone_here(build, state) == 0 and Zones.joins(state, build) == 0
+	if build.get("left", 1) > 0:
+		return _zone_here(build, state) == 0 and Zones.joins(state, build) == 0
+	return (Zones.kitchen_zone(state, build) if Zones.is_kitchen(build) else _zone_here(build, state)) == 0
 
 
 # The zone it's in, or 0.

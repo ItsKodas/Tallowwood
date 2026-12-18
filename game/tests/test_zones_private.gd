@@ -120,3 +120,31 @@ func test_a_crate_placed_beside_a_shop_shows_the_shops_sides(t):
 	land.state.kept_out[BESIDE] = true
 	Zones.changed()
 	t.ok(all_are(colors(beside), SideMarks.COLORS[Things.US]), "not for sale there, so blue")
+
+
+# A build that's finished, where it is, goes by its own zone: a crate beside a shop that was painted round it, with no
+# growing, is still the back store's until it's put in, and a fridge in a zone with nowhere to serve from works as back
+# store. Only one being placed or moved goes by the shop it would join.
+func test_a_finished_build_goes_by_its_own_zone(t):
+	begin()
+	var state := land.state
+	var sign := 100
+	var crate := 101
+	var fridge := 102
+	var fridge_at := SIGN_AT + Vector2i(-4, 3)
+	Homestead.apply(state, {"do": "build", "id": sign, "build": {"what": "sign", "cell": SIGN_AT, "turn": 0, "left": 0, "sells": []}})
+	Homestead.apply(state, {"do": "build", "id": crate, "build": {"what": "crate", "cell": BESIDE, "turn": 0, "left": 0, "slots": Bag.empty(Things.BUILDS.crate.slots)}})
+	Homestead.apply(state, {"do": "build", "id": fridge, "build": {"what": "fridge", "cell": fridge_at, "turn": 0, "left": 0}})
+	t.eq(land.request(SAM, "zone", {"do": "make", "id": 0, "name": ""}), "", "")
+	for build in [sign, fridge]:
+		var cell := Zones.cell_of(state, state.builds[build])
+		t.eq(land.request(SAM, "zone_paint", {"id": 1, "from": cell, "to": cell, "is_on": true}), "", "")
+	t.eq([Zones.zone_of(state, sign), Zones.zone_of(state, crate), Zones.zone_of(state, fridge)], [1, 0, 1], "the sign and fridge are painted in")
+	t.ok(Zones.joins(state, state.builds[crate]) == 1, "it would join if it were placed now")
+	t.ok(SideMarks.is_back(state.builds[crate], state), "but finished, it's the back store's")
+	t.ok(all_are(colors(state.builds[crate]), SideMarks.COLORS[Things.US]), "so blue")
+	t.ok(SideMarks.is_back(state.builds[fridge], state), "a fridge in a shop with nowhere to serve from works as back store")
+	var placing := {"what": "crate", "cell": BESIDE + Vector2i(0, 1), "turn": 0}
+	t.ok(not SideMarks.is_back(placing, state), "one being placed beside the shop will join it")
+	var half: Dictionary = state.builds[crate].merged({"left": 2}, true)
+	t.ok(not SideMarks.is_back(half, state), "and so will one still being built, once it's finished")
