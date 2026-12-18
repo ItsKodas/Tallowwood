@@ -3,7 +3,12 @@
 Built overnight on 18 December 2026, while the owner slept. The owner's words before bed: "Have a demo ready for me when
 i wake up, just go with what you think, ill tweak anything i want to change later."
 
-The design isn't approved yet. It lives in `docs/superpowers/specs/2026-12-18-hands-on-prep-design.md`, and the plan in
+**Update, later on 18 December:** the owner played this first version and found it too simple. It was reworked as the owner
+set it (chop each food, drag pieces into the bowl, stack each serving on the pile, staff slowed to 45 seconds), then piles
+showing each piece left and servings flying into the fridge, and merged into local main at the owner's word. The spec has
+the current design; the description below is of the first version.
+
+The design wasn't approved yet at first. It lives in `docs/superpowers/specs/2026-12-18-hands-on-prep-design.md`, and the plan in
 `docs/superpowers/plans/2026-12-18-hands-on-prep.md`. Everything is on the branch `claude/hands-on-prep`, in the worktree
 `.claude/worktrees/hands-on-prep`. Nothing is merged into main and nothing is pushed.
 
@@ -25,8 +30,8 @@ Walk up to the prep table and press F.
 
 To watch it make every dish by itself and save pictures, add `-- watch` to the end.
 
-The two demo scripts (`game/tools/prep_demo.gd` and `prep_demo_setup.gd`) aren't committed, so they don't go to GitHub
-with `game/`. They only exist in this worktree.
+The two demo scripts are kept in `docs/brainstorm/hands-on-prep-demo/`, outside `game/`, so they don't go to GitHub. To
+run them, copy both into `game/tools/` first (and don't commit them there).
 
 ## What you'll see
 
