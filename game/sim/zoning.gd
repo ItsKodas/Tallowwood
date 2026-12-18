@@ -29,9 +29,21 @@ func ask_zone(name: String, args: Dictionary) -> String:
 	if not _zones().has(args.id):
 		return Zones.GONE
 	if does == "delete":
-		_send(name, {"do": "zone", "id": args.id, "zone": null}, _zones()[args.id].name)
+		_delete(name, args.id)
 		return ""
 	return _rename(name, args.id, args.get("name"))
+
+
+# Its own signs and counters are kept out, so they stay out of every shop until someone paints them in, moves them or
+# builds them again, and it isn't made again. Then any shop that missed out on a zone can have one.
+func _delete(name: String, id: int) -> void:
+	var state := _home().state
+	var waiting := _waiting()
+	var own := Zones.shops_in(state, id).map(func(shop): return Zones.cell_of(state, state.builds[shop]))
+	if not own.is_empty():
+		_home().change({"do": "zone_cells", "by": name, "id": id, "cells": own, "is_on": false, "by_hand": true})
+	_send(name, {"do": "zone", "id": id, "zone": null}, _zones()[id].name)
+	_grow(waiting)
 
 
 func _make(name: String) -> String:
@@ -110,18 +122,107 @@ func put_in_zone(name: String, id: int, zone: int) -> String:
 	return _change_cells(name, zone, _tiles_of(build).filter(func(cell): return not has.has(cell)), true)
 
 
-# By hand. Nothing changes, so nothing's sent, when there are no cells.
+# By hand. Nothing changes, so nothing's sent, when there are no cells. A zone that made itself goes when its last sign or
+# counter is painted into another, and a shop that missed out on a zone can have one then. Rubbing out never removes one.
 func _change_cells(name: String, id: int, cells: Array, is_on: bool) -> String:
+	var state := _home().state
 	if cells.is_empty():
 		return ""
-	if is_on and not Zones.fits(_home().state, id, cells.size()):
+	if is_on and not Zones.fits(state, id, cells.size()):
 		return Zones.FULL % _zones()[id].name
+	var losing := {}
+	for cell in cells if is_on else []:
+		var other := Zones.zone_at(state, cell)
+		if other != 0 and other != id:
+			losing[other] = true
+	var waiting := _waiting() if not losing.is_empty() else []
 	_send(name, {"do": "zone_cells", "id": id, "cells": cells, "is_on": is_on, "by_hand": true}, _zones()[id].name)
+	if _clear(losing.keys(), name):
+		_grow(waiting)
 	return ""
 
 
 static func _tiles_of(build: Dictionary) -> Array:
 	return Plot.cells_of(build).filter(func(cell): return Plot.is_land(cell))
+
+
+# After any change to a build, once it's applied and queued, so everyone has the build before the zone change it caused.
+# Only a build that was finished, or is now, matters. A shop moved or taken away takes its zone with it if the zone made
+# itself and has no shop left, and then a shop that missed out on a zone can have one. A shop finished or moved grows a
+# zone round it, and storage or a fridge or prep table finished or moved joins the zone of a shop beside it.
+func after_build(was: Variant, id: int) -> void:
+	var state := _home().state
+	var now: Dictionary = state.builds.get(id, {})
+	var was_done: bool = was is Dictionary and was.get("left", 0) <= 0
+	var is_done: bool = not now.is_empty() and now.get("left", 0) <= 0
+	if not was_done and not is_done:
+		return
+	var is_new := is_done and (not was_done or not Homestead.same_place(was, now))
+	if was_done and (now.is_empty() or is_new) and Zones.is_shop(state, was):
+		# Only its own zone can have lost its last shop. The shop that moved is never one that waits: it grows below.
+		var waiting := _waiting(id)
+		if _clear([Zones.zone_at(state, Zones.cell_of(state, was))], _by(was)):
+			_grow(waiting)
+	if not is_new:
+		return
+	if Zones.is_shop(state, now):
+		_grow_round(now)
+	elif Zones.is_storage(now) or Zones.is_kitchen(now):
+		var zone := Zones.joins(state, now, id)
+		if zone != 0:
+			_change({"do": "zone_cells", "id": zone, "cells": [Zones.cell_of(state, now)], "is_on": true, "by_hand": false}, _by(now))
+
+
+# The finished signs, counters and bells in no zone, lowest id first.
+func _waiting(moved := 0) -> Array:
+	return Zones.shops_in(_home().state, 0).filter(func(id): return id != moved)
+
+
+# Each of these zones that made itself, and isn't painted or named, goes if it has no shop left. Whether any went.
+func _clear(zones: Array, by: String) -> bool:
+	var state := _home().state
+	var any := false
+	for id in zones:
+		var zone: Dictionary = _zones().get(id, {})
+		if not zone.is_empty() and zone.is_auto and not zone.is_painted and Zones.shops_in(state, id).is_empty():
+			_change({"do": "zone", "id": id, "zone": null}, by)
+			any = true
+	return any
+
+
+# Shops that missed out on a zone, while there's room, except any whose own tile is kept out, or that's in a zone by now.
+func _grow(waiting: Array) -> void:
+	var state := _home().state
+	for id in waiting:
+		var build: Dictionary = state.builds.get(id, {})
+		if not build.is_empty() and Zones.is_shop(state, build) and Zones.zone_of(state, id) == 0 and not state.kept_out.has(Zones.cell_of(state, build)):
+			_grow_round(build)
+
+
+# A new zone first if it needs one, then its tiles. Nothing when no more zones can be made.
+func _grow_round(build: Dictionary) -> void:
+	var state := _home().state
+	var grown := Zones.growth(state, build)
+	var zone: int = grown.zone
+	if zone < 0 or grown.cells.is_empty():
+		return
+	var by := _by(build)
+	if zone == 0:
+		zone = state.next_zone
+		_change({"do": "zone", "id": zone, "zone": {"name": Zones.next_name(state), "cells": {}, "by": by, "is_auto": true, "is_painted": false}}, by)
+	var cells := []
+	cells.assign(grown.cells)
+	_change({"do": "zone_cells", "id": zone, "cells": cells, "is_on": true, "by_hand": false}, by)
+
+
+# Whoever asked for what caused it, or else whoever's build it is.
+func _by(build: Dictionary) -> String:
+	return _home().asker if _home().asker != "" else build.get("by", "")
+
+
+# A change zones made by themselves: nobody hears of it.
+func _change(change: Dictionary, by: String) -> void:
+	_home().change(change.merged({"by": by}))
 
 
 # A change made for a request: with who asked, and the zone's name, read before it's applied, so a delete still has it.

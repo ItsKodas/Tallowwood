@@ -116,6 +116,8 @@ var farming: Farming
 var watering: Watering
 var rescue: Rescue
 var zoning: Zoning
+# Whoever's request is being carried out, or "" for what happens by itself.
+var asker := ""
 
 var _changes: Array[Dictionary] = []
 var _spots := {}
@@ -512,13 +514,17 @@ func change(what: Dictionary) -> void:
 		change({"do": "wild", "cell": cell, "what": ""})
 	# Something taken from a shelf or a ticket handed out leaves what's in the way as it was, and what's been worked
 	# out about it.
+	var was: Variant = state.builds.get(what.id) if what.do == "build" else null
 	var moves: bool = what.do in ["wild", "piece"] or (
-		what.do == "build" and Plot.place_of(state.builds.get(what.id)) != Plot.place_of(what.build))
+		what.do == "build" and Plot.place_of(was) != Plot.place_of(what.build))
 	apply(state, what)
 	if moves:
 		_in_the_way = null
 	# Copied, so nothing that happens later alters what's waiting to be sent.
 	_changes.append(what.duplicate(true))
+	# Zones grow or go after the build, so everyone has the build before the zone change it caused.
+	if what.do == "build" and zoning != null:
+		zoning.after_build(was, what.id)
 
 
 # The cells of long grass and flowers a change puts something down on.
@@ -625,6 +631,15 @@ static func swing_seconds(person: Dictionary, hour: float) -> float:
 # What people ask for. Each gives "" if it's done, or why not.
 
 func request(name: String, action: String, args: Dictionary) -> String:
+	# Put back as it was after, as starting a planned build asks again, to place it, part way through.
+	var before := asker
+	asker = name
+	var said := _request(name, action, args)
+	asker = before
+	return said
+
+
+func _request(name: String, action: String, args: Dictionary) -> String:
 	if not state.people.has(name) or not _spots.has(name):
 		return NONSENSE
 	if state.people[name].asleep and action != "get_up" or Rescue.is_out(state.people[name]):
