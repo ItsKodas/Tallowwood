@@ -239,7 +239,7 @@ func _draw_heap(food: String, spot: Vector2) -> void:
 func measure_food() -> void:
 	if steps == null or size.x <= 0.0:
 		return
-	var px := _dot() * FOOD_BIG / size.x
+	var px := _food_px() / size.x
 	var spans := []
 	var marks := []
 	for i in steps.foods.size():
@@ -262,6 +262,13 @@ func measure_food() -> void:
 	steps.spans = spans
 	steps.marks = marks
 	_measured = size
+
+
+# How big a pixel of a whole food is drawn in the cook trial: FOOD_BIG times the usual, or less if that wouldn't fit its slot.
+func _food_px() -> float:
+	var slot := (PrepSteps.FOOD_TO - PrepSteps.FOOD_FROM) * size.x / maxf(steps.foods.size(), 1.0)
+	var wide := Icons.texture(steps.foods[0]).get_size().x
+	return minf(_dot() * FOOD_BIG, floorf(slot * 0.9 / wide))
 
 
 func _measure() -> void:
@@ -308,8 +315,8 @@ func _draw_food() -> void:
 # where each cut really landed.
 func _draw_big_food(i: int, icon: Texture2D, spot: Vector2) -> void:
 	var dot := _dot()
-	var px := dot * FOOD_BIG
-	_texture(icon, spot, Color.WHITE, 1.0, FOOD_BIG)
+	var px := _food_px()
+	_texture(icon, spot, Color.WHITE, 1.0, px / dot)
 	var bottom := _at(spot).y + icon.get_size().y * dot * 0.5
 	var top := bottom - icon.get_size().y * px
 	var left := roundf(_at(spot).x - icon.get_size().x * px * 0.5)
@@ -334,7 +341,7 @@ func _draw_popups() -> void:
 		var font_size := Brush.WORDS - 2
 		var wide := Brush.words_size(text, -1.0, font_size).x
 		var icon := Icons.texture(steps.foods[i])
-		var top := _at(Vector2(0.0, 0.6)).y + icon.get_size().y * dot * (0.5 - FOOD_BIG)
+		var top := _at(Vector2(0.0, 0.6)).y + icon.get_size().y * (dot * 0.5 - _food_px())
 		var x := clampf(steps.food_x(i) * size.x - wide * 0.5, dot, size.x - wide - dot)
 		var base := maxf(top - dot * 3.0 - along * dot * 4.0, Brush.capital(font_size) + dot * 2.0)
 		Brush.write_edged(self, text, Vector2(x, base), ink, font_size)

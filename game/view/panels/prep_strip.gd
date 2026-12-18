@@ -49,6 +49,8 @@ var _bump := 0.0
 var _fridge := TextureRect.new()
 # Over everything in the strip, so a serving can fly out of the board.
 var _sky := Control.new()
+# The cook trial's level bar, at the end of the step titles; null when the trial's off (see CookTrial).
+var cook: CookTrial = null
 
 
 func _init(build_id: int, play := Callable()) -> void:
@@ -68,6 +70,12 @@ func _init(build_id: int, play := Callable()) -> void:
 		var title := Chunky.label(words, Brush.WORDS - 1, Chunky.FAINT)
 		_titles.append(title)
 		titles.add_child(title)
+	if CookTrial.is_on():
+		var gap := Control.new()
+		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		titles.add_child(gap)
+		cook = CookTrial.new()
+		titles.add_child(cook)
 	board.custom_minimum_size = BOARD_SIZE
 	board.happened.connect(_heard)
 	board.maker = Session.me
@@ -306,6 +314,8 @@ func _draw_sky() -> void:
 
 func _heard(words: Array[String]) -> void:
 	for word in words:
+		if cook != null and CookTrial.XP.has(word) and CookTrial.add(word):
+			cook.shout()
 		match word:
 			"cut":
 				_sound("chop", 0.35)

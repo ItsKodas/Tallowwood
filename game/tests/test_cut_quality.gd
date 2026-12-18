@@ -171,3 +171,15 @@ func test_nothing_pops_up_when_the_trial_is_off(t):
 	t.eq(board.popups, {}, "")
 	CookTrial.forced = -1
 	board.free()
+
+
+func test_a_narrow_board_keeps_each_food_in_its_slot(t):
+	var board := _board("garden_salad")
+	board.size = Vector2(600.0, 160.0)
+	board.measure_food()
+	var steps := board.steps
+	var half := (PrepSteps.FOOD_TO - PrepSteps.FOOD_FROM) * 0.5 / steps.foods.size()
+	for i in steps.foods.size():
+		var span := steps.span_of(i)
+		t.ok(span.x >= steps.food_x(i) - half and span.y <= steps.food_x(i) + half, "%s fits: %s" % [steps.foods[i], span])
+	board.free()
