@@ -106,15 +106,20 @@ shows in the bowl as it goes in. Each serving takes one piece of each kind, so t
 | Fruit cup | strawberry and pineapple, into a cup | the lid goes on | a lidded cup |
 
 A piece dropped anywhere but the bowl, or one the bowl doesn't take yet (a second tomato in a salad, the top slice before
-the filling), slides back to its pile. That costs a moment, never food. *(my call)*
+the filling), slides back to its pile. That costs a moment, never food. **What the bowl still takes shows faintly above it**,
+so nobody has to guess the order. A drag works, and so does a click to pick a piece up and another click to put it down, for
+trackpads. If the window loses the mouse mid-drag, the piece goes back. Chopping makes just what's needed, so nothing is
+left over. *(my call, after the reviewers)*
 
 **3. Stack.** When a serving is finished, **drag it to the pile** at the right. It lands on top with a small sticker with your
 name on it, and a fresh empty bowl appears in the middle. Steps 2 and 3 repeat until the lot's 5 to 8 servings are on the
-pile. Then the pile slides into the fridge and the plates go into the real fridge. "+6" floats up from the table as it does
+pile. **A lot is built in at most 4 servings**, each a bowl's worth, so a fruit cup lot (8 cups) is 4 cups to build, not 8.
+Then the pile slides into the fridge and the plates go into the real fridge. "+6" floats up from the table as it does
 today. *(owner: stack them into a pile; my call: the sticker carries over from the first version)*
 
-- **Practised, a lot takes about 25 to 35 seconds:** 9 cuts, then 3 to 5 drags for each of 5 to 8 servings. A first try
-  takes longer, maybe a minute, and that's fine. *(my call)*
+- **Practised, a lot takes about 15 to 25 seconds:** 6 to 9 cuts, then 3 to 5 drags for each of 4 servings. A first try
+  takes longer, maybe a minute, and that's fine. *(my call, after the reviewers: building all 8 fruit cups one by one made a
+  dozen lots a day about 300 drags for the cook)*
 - A line of words under the board says what to do on each step, such as "Click each one to chop it". *(my call)*
 - **Keep going:** when a lot is stacked, the same dish starts again by itself if there's enough for another. Stop goes back
   to the list, and Done or walking away ends it. If there isn't enough for another, it quietly goes back to the list.
@@ -125,9 +130,9 @@ today. *(owner: stack them into a pile; my call: the sticker carries over from t
 - If something runs out partway through, such as a friend taking the tomatoes or filling the fridge, you find out when you
   finish packing, with the same messages as today. You lose the time you spent, never the food. *(my call: checking
   mid-run isn't worth the extra work)*
-- A lot not finished within **three minutes** of starting ends by itself, so nobody can hold a table, and the staff who
+- A lot not finished within **two minutes** of starting ends by itself, so nobody can hold a table, and the staff who
   work it, for the whole day by wandering off with the strip open. A first, slow sandwich lot fits well inside it.
-  *(my call; it was one minute when a lot took 5 seconds)*
+  *(my call, after the reviewers; it was one minute when a lot took 5 seconds)*
 
 ### What friends see
 - **Your character works at the table** while you're making food: their arms move as if chopping, with a soft knock of the
@@ -142,6 +147,8 @@ today. *(owner: stack them into a pile; my call: the sticker carries over from t
 - Staff work the table as now, waiting out a bar, making what's on the menu and running low. *(owner)*
 - **Staff are slowed down so your hands stay quicker:** their bar goes from 12 seconds to **45 seconds** a lot. *(owner, 18
   December: "slow the staff down"; my call: 45 seconds, a little slower than a practised player)*
+- **Staff start a lot sooner:** when the fridge has less than a whole lot of a dish, not half a lot, so a 45-second lot is
+  ready before the last plates go in a busy hour. *(my call, after the balance reviewer)*
 - A player still comes first: if you pick a dish at a table where staff are working, they stop and step aside, as now.
 - When it keeps going, the next lot starts in the same message that finishes the last one, so staff don't walk back in between
   lots and get bumped again. *(my call, after the reviewers)*
@@ -167,10 +174,12 @@ today. *(owner: stack them into a pile; my call: the sticker carries over from t
 
 - A game hour is a real minute. Solo, at most about 25 hungry drivers come in a day, each wanting one plate. That's about four
   lots, or about two minutes of making food a day. With six on, about three times as many come, so it's about 75 plates, 12
-  lots and six minutes of making food, shared between whoever's cooking. With ten, it's about 18 lots.
-- **Staff at 45 seconds have to keep up.** A table with staff makes about 8 plates a game hour. Whether that keeps up with a
-  busy hour, and what it does to hiring, is for the balance reviewer to recompute. If it doesn't, a second table or a second
-  cook fixes it, and the first number to change is the staff bar, not the player's steps.
+  lots and four minutes of making food, shared between whoever's cooking. With ten, it's about 18 lots.
+- **Staff at 45 seconds keep up, mostly.** A table with staff makes about 8 plates a game hour. A meal hour wants 3 solo, 9
+  with six and about 14 with ten (the balance reviewer's sums from the code). Solo is easy; with six, what's in the fridge
+  covers the gap; **with ten, one table can't keep up and a second table is needed.** Staff at the table were never the
+  money-maker (counter staff earn more), and that doesn't change. If it hurts, the first number to change is the staff bar,
+  not the player's steps.
 - **It's a real job now.** A friend who wants to be the cook gets a dozen half-minute goes a day. That's closer to Schedule I's
   bagging, which the owner pointed to, but still short, because the cook also carries, serves and grows.
 - What keeps it fresh: the four dishes build differently, a lot is short, there's no failing, and the sounds land well.
@@ -185,7 +194,7 @@ Tastes that depend on your cuts, two at a table, new dishes, hot food, the hotbo
 
 - **Host (sim):** `Kitchen.prep` starts a player's lot with no timer: `{id, dish, by_hand: true, took: 0.0}`. `Kitchen.step`
   adds to `took` for by-hand lots and counts down the others (staff) as now. A by-hand lot whose `took` passes
-  `Dishes.HAND_LONGEST` (180 s) stops quietly. A new request, `prep_done {id, dish, again}`, must match the job's table and
+  `Dishes.HAND_LONGEST` (120 s) stops quietly. A new request, `prep_done {id, dish, again}`, must match the job's table and
   dish. Once `took >= Dishes.HAND_SECONDS` (6), it finishes through the existing `_finish`, called unchanged so the storage
   session's change to it merges cleanly. Before then, it's marked `done: true` and `step` finishes it at 6. The staff bar is `Dishes.PREP_SECONDS * Dishes.STAFF_SLOWER`, now 30 × 1.5 = 45 s. With `again`,
   the host starts the same dish again straight after finishing, if it can. `Kitchen.prep` returns quietly for a player
@@ -235,6 +244,32 @@ closeness to other games.
 | Slides between steps could push a lot past 5 seconds | A quarter-second at most, and clicks during them count |
 | Cooking Mama is the closest game, with its dotted cut guides | Pencil ticks on our own board, no grades, no timer, no failing |
 | Names on the receipt could start here | A small sticker with your name on each packed plate |
+
+**After the owner played it (18 December).** The owner set new steps: chop each food, build each serving, stack the pile,
+with staff slowed down. Two fresh reviewers read the rework, one on balance and one on fun, holes and closeness.
+
+| Found | Changed |
+|---|---|
+| Building all 5 to 8 servings one by one is about 300 drags a day for a cook with six friends | At most 4 servings to build a lot |
+| Click, hold and move is hard on a trackpad | A click picks a piece up and the next puts it down |
+| Newcomers can't see why a piece slides back | What the bowl still takes shows faintly above it |
+| A drag outside the window could leave a piece stuck | It goes back when the window loses the mouse |
+| At 45 s, a dish's lot started at half a lot left runs out before it's made in a busy hour | Staff start at less than a whole lot |
+| Three minutes lets an idle player hold a table through a meal rush | Two minutes |
+| Tests that wait out the old times | They use the constants |
+| Ten players outrun one staffed table | Said plainly: a big crew needs a second table |
+
+**Not changed:** the fun reviewer suggested letting you drag from what's chopped before everything is; with only 6 to 9 cuts,
+I kept chopping first. It suggested cutting the roll and the four kinds of packing; the roll is what makes the wrap its own,
+and the pictures were already drawn. Esc during a drag still ends the lot, not just the drag, and changing the hotbar mid-lot
+can still make the lot fail at the end, as before. Ending a lot a minute after the last serving instead of two minutes after
+the start needs a new message, so it waits.
+
+**Games it resembles, after the rework:** Schedule I's packaging (filling containers by dragging, then setting them aside) is
+now the closest, which is what the owner asked for. Ours is a flat strip under the world, with food. The sandwich is close to
+the Papa's games' build station, so there's no ticket of the order and no score. Cooking Mama is still close for chopping.
+What's ours: no grades or failing, nothing taken till the end, your name on the pile, friends hearing your knife, and staff
+keeping the bar.
 
 **Games it resembles:** Cooking Mama (separate gestures for each step of a recipe), the Papa's games (stacking in an order on
 a ticket), Schedule I (filling containers by hand), and Good Pizza, Great Pizza and Unpacking (satisfying drags and sounds).

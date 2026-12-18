@@ -5,7 +5,7 @@ extends RefCounted
 const NAMES := [
 	"pieces_lettuce", "pieces_tomato", "pieces_radish", "pieces_pumpkin", "pieces_strawberry", "pieces_pineapple",
 	"board", "knife", "bowl", "bowl_full", "bowl_lid", "slice_bread", "layer_lettuce", "layer_tomato", "sandwich",
-	"sandwich_paper", "wrap_flat", "wrap_rolled", "wrap_bag", "cup", "cup_full", "cup_lid", "fridge", "docket",
+	"sandwich_paper", "wrap_flat", "wrap_rolled", "wrap_bag", "cup", "cup_full", "cup_lid", "fridge", "plate", "wrap_plain",
 ]
 
 

@@ -172,7 +172,7 @@ func test_staff_make_whats_low(t):
 	# What they make with is in the crate by the table.
 	var crate := put("crate", Vector2i(19, 9))
 	land.set_build(crate, {"slots": [{"item": "lettuces", "count": 4}, {"item": "tomatoes", "count": 4}, {"item": "radishes", "count": 4}, null]})
-	drive_all(40.0)
+	drive_all(Dishes.PREP_SECONDS * Dishes.STAFF_SLOWER + 10.0)
 	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 5, "a lot of salads, slower than us")
 	t.eq(Bag.count(land.state.builds[crate].slots, "lettuces"), 3, "")
 

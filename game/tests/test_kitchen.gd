@@ -4,7 +4,7 @@ extends "res://tests/kitchen_land.gd"
 func test_making_a_salad(t):
 	kitchen()
 	t.eq(land.request(SAM, "prep", {"id": table, "dish": "garden_salad"}), "", "")
-	drive(3.0)
+	drive(Dishes.HAND_SECONDS + 0.5)
 	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 0, "not till I've packed it")
 	t.eq(land.request(SAM, "prep_done", {"id": table, "dish": "garden_salad", "again": false}), "", "")
 	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 5, "five in the fridge")

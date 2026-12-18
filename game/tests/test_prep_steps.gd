@@ -1,130 +1,232 @@
 extends RefCounted
 
-# The prep board's rules: chop, put it together, pack it, for each dish. Board spots go from (0, 0) at the top left to (1, 1)
-# at the bottom right.
+# The prep board's rules: chop each food, build each serving in the bowl, stack it on the pile. Board spots go from (0, 0)
+# at the top left to (1, 1) at the bottom right.
+
+# Above the board, over the world, in line with the bowl.
+const OFF_THE_BOARD := Vector2(0.65, -0.4)
+const PILE := Vector2(0.92, 0.5)
 
 
-func chopped(dish: String, plates := 5) -> PrepSteps:
-	var steps := PrepSteps.new(dish, plates)
-	for i in PrepSteps.CUTS:
-		steps.press(Vector2(0.4, 0.4))
-		steps.release()
-	return steps
+func food_spot(steps: PrepSteps, food: String) -> Vector2:
+	return Vector2(steps.food_x(steps.foods.find(food)), 0.6)
 
 
-func along_the_row(steps: PrepSteps) -> Array:
+func chop_all(steps: PrepSteps) -> Array:
 	var said := []
-	said.append_array(steps.press(Vector2(0.02, PrepSteps.ROW_Y)))
-	for i in 41:
-		said.append_array(steps.drag_to(Vector2(0.02 + i * 0.024, PrepSteps.ROW_Y)))
-	steps.release()
+	for i in steps.foods.size():
+		for j in PrepSteps.CUTS:
+			said.append_array(steps.press(Vector2(steps.food_x(i), 0.5)))
+			steps.release(Vector2(steps.food_x(i), 0.5))
 	return said
 
 
-func test_four_clicks_chop_anything(t):
-	for dish in PrepSteps.GESTURES:
-		var steps := PrepSteps.new(dish, 5)
-		var last := []
-		for i in PrepSteps.CUTS:
-			t.eq(steps.step, 0, "%s still chopping" % dish)
-			last = steps.press(Vector2(0.1 + i * 0.2, 0.3))
-			steps.release()
-		t.ok("cut" in last and "next" in last, "%s: %s" % [dish, last])
-		t.eq(steps.step, 1, dish)
-		t.eq(steps.cuts, PrepSteps.CUTS, "")
+# Drags a piece of food from its pile and lets go at to.
+func drag(steps: PrepSteps, food: String, to := PrepSteps.BOWL) -> Array:
+	var said := []
+	said.append_array(steps.press(food_spot(steps, food)))
+	said.append_array(steps.drag_to((food_spot(steps, food) + to) / 2.0))
+	said.append_array(steps.drag_to(to))
+	said.append_array(steps.release(to))
+	return said
 
 
-func test_toss_is_a_hold(t):
-	var steps := chopped("garden_salad")
-	steps.press(Vector2(0.5, 0.5))
-	steps.hold(0.5)
-	t.eq(steps.step, 1, "")
-	t.ok(absf(steps.together - 0.5 / PrepSteps.TOSS_SECONDS) < 0.01, "part tossed")
-	steps.release()
-	steps.hold(0.5)
-	t.ok(absf(steps.together - 0.5 / PrepSteps.TOSS_SECONDS) < 0.01, "not while let go")
-	steps.press(Vector2(0.5, 0.5))
-	var said := steps.hold(0.45)
-	t.eq(steps.step, 2, "")
-	t.ok("next" in said, "")
+func roll(steps: PrepSteps) -> Array:
+	var said := []
+	said.append_array(steps.press(PrepSteps.BOWL - Vector2(PrepSteps.ROLL_SPAN * 0.5, 0.0)))
+	for i in 11:
+		said.append_array(steps.drag_to(PrepSteps.BOWL + Vector2(PrepSteps.ROLL_SPAN * (i / 10.0 - 0.5) + 0.01, 0.0)))
+	said.append_array(steps.release(PrepSteps.BOWL + Vector2(PrepSteps.ROLL_SPAN * 0.5, 0.0)))
+	return said
 
 
-func test_stack_drops_layers_in_order(t):
-	var steps := chopped("salad_sandwich")
-	for i in PrepSteps.LAYERS.size():
-		t.eq(steps.step, 1, "")
-		var said := steps.press(Vector2(0.9, 0.1))
-		steps.release()
-		t.ok("layer" in said, "")
-	t.eq(steps.step, 2, "")
+func build_one(steps: PrepSteps) -> Array:
+	var said := []
+	for food in PrepSteps.NEEDS[steps.dish]:
+		said.append_array(drag(steps, food))
+	if steps.dish == "pumpkin_wrap":
+		said.append_array(roll(steps))
+	return said
 
 
-func test_roll_is_a_drag_up(t):
-	var steps := chopped("pumpkin_wrap")
-	steps.press(Vector2(0.5, 0.2))
-	steps.drag_to(Vector2(0.5, 0.9))
-	steps.release()
-	t.eq(steps.together, 0.0, "down does nothing")
-	steps.press(Vector2(0.5, 0.9))
-	steps.drag_to(Vector2(0.5, 0.6))
-	steps.release()
-	t.ok(steps.together > 0.4 and steps.together < 0.6, "halfway: %s" % steps.together)
-	steps.press(Vector2(0.5, 0.9))
-	steps.drag_to(Vector2(0.5, 0.75))
-	steps.release()
-	t.ok(steps.together > 0.4, "never goes back")
-	steps.press(Vector2(0.5, 0.6))
-	var said := steps.drag_to(Vector2(0.5, 0.25))
-	t.eq(steps.step, 2, "rolled")
-	t.ok("next" in said, "")
+func stack(steps: PrepSteps, to := PILE) -> Array:
+	var said := []
+	said.append_array(steps.press(PrepSteps.BOWL))
+	said.append_array(steps.drag_to(to))
+	said.append_array(steps.release(to))
+	return said
 
 
-func test_spoon_and_pack_follow_the_pointer(t):
-	var steps := chopped("fruit_cup", 8)
-	var said: Array = along_the_row(steps)
-	t.eq(said.count("fill"), 8, "every cup")
-	t.eq(steps.step, 2, "")
-	said = along_the_row(steps)
-	t.eq(said.count("pack"), 8, "")
-	t.eq(steps.step, 3, "")
-	t.ok(steps.is_done() and "done" in said, "")
+func test_each_food_takes_three_cuts(t):
+	var steps := PrepSteps.new("garden_salad", 5)
+	t.eq(steps.foods, ["lettuces", "tomatoes", "radishes"], "")
+	for i in steps.foods.size():
+		for j in PrepSteps.CUTS:
+			t.eq(steps.step, PrepSteps.CHOP, "still chopping")
+			var said := steps.press(Vector2(steps.food_x(i), 0.4))
+			steps.release(Vector2(steps.food_x(i), 0.4))
+			t.ok("cut" in said, "%s cut %d: %s" % [steps.foods[i], j, said])
+		t.ok(steps.is_cut(i), "%s in pieces" % steps.foods[i])
+	t.eq(steps.step, PrepSteps.TOGETHER, "all chopped")
 
 
-func test_pack_a_few_at_a_time(t):
-	var steps := chopped("pumpkin_wrap", 5)
-	steps.press(Vector2(0.5, 0.9))
-	steps.drag_to(Vector2(0.5, 0.2))
-	steps.release()
-	t.eq(steps.step, 2, "")
-	var said: Array = steps.press(Vector2(steps.plate_x(0), PrepSteps.ROW_Y))
-	said.append_array(steps.drag_to(Vector2(steps.plate_x(1), PrepSteps.ROW_Y)))
-	steps.release()
-	t.eq(said.count("pack"), 2, "")
-	t.eq(steps.packed, [true, true, false, false, false], "")
-	said = along_the_row(steps)
-	t.eq(said.count("pack"), 3, "only the rest")
-	t.ok(steps.is_done(), "")
+func test_a_click_off_the_food_cuts_nothing(t):
+	var steps := PrepSteps.new("garden_salad", 5)
+	t.eq(steps.press(PrepSteps.BOWL), [], "the bowl isn't food")
+	t.eq(steps.press(PILE), [], "nor the pile")
+	t.eq(steps.cuts, [0, 0, 0], "")
 
 
-func test_presses_off_the_row_do_nothing_when_packing(t):
-	var steps := chopped("salad_sandwich", 6)
-	for i in PrepSteps.LAYERS.size():
-		steps.press(Vector2(0.5, 0.5))
-		steps.release()
-	t.eq(steps.step, 2, "")
-	t.eq(steps.press(Vector2(0.5, 0.1)), [], "")
-	t.eq(steps.drag_to(Vector2(0.9, 0.1)), [], "")
-	t.eq(steps.packed.count(true), 0, "")
-
-
-func test_plates_sit_along_the_row(t):
+func test_a_chopped_food_takes_no_more_cuts(t):
 	var steps := PrepSteps.new("fruit_cup", 8)
-	t.ok(steps.plate_x(0) > 0.0 and steps.plate_x(7) < 1.0 and steps.plate_x(0) < steps.plate_x(7), "")
+	var spot := food_spot(steps, "strawberries")
+	for i in PrepSteps.CUTS + 2:
+		steps.press(spot)
+		steps.release(spot)
+	t.eq(steps.cuts, [PrepSteps.CUTS, 0], "")
+	t.eq(steps.step, PrepSteps.CHOP, "the pineapple's still whole")
 
 
-func test_words_for_every_step(t):
-	for dish in PrepSteps.GESTURES:
-		var steps := PrepSteps.new(dish, 5)
-		for step in 4:
-			steps.step = step
-			t.ok(steps.words() != "", "%s step %d" % [dish, step])
+func test_bread_is_sliced_and_wraps_are_not_cut(t):
+	t.eq(PrepSteps.new("salad_sandwich", 6).foods, ["loaves", "lettuces", "tomatoes"], "")
+	t.eq(PrepSteps.new("pumpkin_wrap", 7).foods, ["pumpkins", "tomatoes"], "the wrap is what it's built on")
+
+
+func test_a_salad_takes_one_of_each_in_any_order(t):
+	var steps := PrepSteps.new("garden_salad", 5)
+	chop_all(steps)
+	t.ok("drop" in drag(steps, "radishes"), "")
+	t.ok("miss" in drag(steps, "radishes"), "only one radish")
+	t.ok("drop" in drag(steps, "lettuces"), "")
+	t.eq(steps.step, PrepSteps.TOGETHER, "")
+	var said := drag(steps, "tomatoes")
+	t.ok("drop" in said and "pack" in said and "next" in said, "%s" % [said])
+	t.eq(steps.in_bowl, ["radishes", "lettuces", "tomatoes"], "")
+	t.eq(steps.step, PrepSteps.STACK, "")
+
+
+func test_a_piece_let_go_off_the_bowl_goes_back(t):
+	var steps := PrepSteps.new("garden_salad", 5)
+	chop_all(steps)
+	t.ok("miss" in drag(steps, "lettuces", OFF_THE_BOARD), "")
+	t.ok("miss" in drag(steps, "lettuces", PILE), "not into the pile either")
+	t.eq(steps.in_bowl, [], "")
+	t.eq(steps.held, "", "")
+
+
+func test_what_is_held_follows_the_mouse(t):
+	var steps := PrepSteps.new("fruit_cup", 8)
+	chop_all(steps)
+	t.ok("pick" in steps.press(food_spot(steps, "pineapples")), "")
+	steps.drag_to(Vector2(0.55, 0.3))
+	t.eq(steps.held, "pineapples", "")
+	t.eq(steps.hand, Vector2(0.55, 0.3), "")
+
+
+func test_a_sandwich_has_bread_first_and_last(t):
+	var steps := PrepSteps.new("salad_sandwich", 6)
+	chop_all(steps)
+	t.ok("miss" in drag(steps, "tomatoes"), "bread first")
+	t.ok("drop" in drag(steps, "loaves"), "")
+	t.ok("miss" in drag(steps, "loaves"), "not the top before the filling")
+	t.ok("drop" in drag(steps, "tomatoes"), "")
+	t.ok("drop" in drag(steps, "lettuces"), "either order")
+	t.ok("drop" in drag(steps, "loaves"), "the top")
+	t.eq(steps.step, PrepSteps.STACK, "")
+
+
+func test_a_wrap_is_rolled_once_it_is_filled(t):
+	var steps := PrepSteps.new("pumpkin_wrap", 7)
+	chop_all(steps)
+	roll(steps)
+	t.eq(steps.rolled, 0.0, "nothing to roll yet")
+	drag(steps, "pumpkins")
+	drag(steps, "tomatoes")
+	t.eq(steps.step, PrepSteps.TOGETHER, "filled but not rolled")
+	t.eq(steps.words(), "Drag across to roll it", "")
+	var said := roll(steps)
+	t.ok("roll" in said and "pack" in said and "next" in said, "%s" % [said])
+	t.eq(steps.step, PrepSteps.STACK, "")
+
+
+func test_an_unfinished_serving_stays_put(t):
+	var steps := PrepSteps.new("garden_salad", 5)
+	chop_all(steps)
+	drag(steps, "lettuces")
+	t.eq(stack(steps), [], "")
+	t.eq(steps.stacked, 0, "")
+
+
+func test_a_finished_serving_goes_on_the_pile(t):
+	var steps := PrepSteps.new("fruit_cup", 8)
+	chop_all(steps)
+	build_one(steps)
+	t.ok("miss" in stack(steps, OFF_THE_BOARD), "")
+	t.eq(steps.step, PrepSteps.STACK, "still to stack")
+	var said := stack(steps)
+	t.ok("stack" in said and "next" in said, "%s" % [said])
+	t.eq(steps.stacked, 1, "")
+	t.eq(steps.in_bowl, [], "a fresh cup")
+	t.eq(steps.step, PrepSteps.TOGETHER, "")
+
+
+func test_a_whole_lot_of_every_dish(t):
+	for dish in PrepSteps.NEEDS:
+		var plates: int = Dishes.RECIPES[dish].gives
+		var steps := PrepSteps.new(dish, plates)
+		chop_all(steps)
+		var said := []
+		for i in plates:
+			t.ok(not steps.is_done(), dish)
+			said.append_array(build_one(steps))
+			said.append_array(stack(steps))
+		t.ok(steps.is_done(), dish)
+		t.eq(steps.stacked, plates, dish)
+		t.eq(said.count("done"), 1, dish)
+		t.eq(said.count("stack"), plates, dish)
+		t.eq(steps.press(PrepSteps.BOWL), [], "%s: nothing more to do" % dish)
+
+
+func test_the_words_say_what_to_do(t):
+	var steps := PrepSteps.new("salad_sandwich", 6)
+	t.eq(steps.words(), "Click each one to chop it", "")
+	chop_all(steps)
+	t.eq(steps.words(), "Drag in a slice of bread", "")
+	drag(steps, "loaves")
+	t.eq(steps.words(), "Drag in the filling", "")
+	drag(steps, "lettuces")
+	drag(steps, "tomatoes")
+	t.eq(steps.words(), "Bread on top", "")
+	drag(steps, "loaves")
+	t.eq(steps.words(), "Drag it onto the pile", "")
+	var salad := PrepSteps.new("garden_salad", 5)
+	chop_all(salad)
+	t.eq(salad.words(), "Drag the pieces in", "")
+
+
+func test_click_to_pick_up_and_click_to_put_down(t):
+	var steps := PrepSteps.new("garden_salad", 5)
+	chop_all(steps)
+	var spot := food_spot(steps, "tomatoes")
+	steps.press(spot)
+	t.eq(steps.release(spot), [], "a click keeps hold of it")
+	t.eq(steps.held, "tomatoes", "")
+	steps.drag_to(Vector2(0.6, 0.4))
+	t.eq(steps.hand, Vector2(0.6, 0.4), "it follows the mouse with the button up")
+	t.ok("drop" in steps.press(PrepSteps.BOWL), "the next click puts it down")
+	t.eq(steps.release(PrepSteps.BOWL), [], "")
+	t.eq(steps.in_bowl, ["tomatoes"], "")
+	steps.press(food_spot(steps, "lettuces"))
+	steps.release(food_spot(steps, "lettuces"))
+	t.ok("miss" in steps.press(OFF_THE_BOARD), "a click off the board sends it back")
+	t.eq(steps.held, "", "")
+
+
+func test_let_go_drops_whatever_is_held(t):
+	var steps := PrepSteps.new("fruit_cup", 8)
+	chop_all(steps)
+	steps.press(food_spot(steps, "pineapples"))
+	steps.drag_to(Vector2(0.55, 0.2))
+	t.ok("miss" in steps.let_go(), "")
+	t.eq(steps.held, "", "")
+	t.eq(steps.in_bowl, [], "")

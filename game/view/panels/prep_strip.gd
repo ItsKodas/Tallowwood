@@ -2,7 +2,7 @@ class_name PrepStrip
 extends ChunkyPanel
 
 # Making food by hand at a prep table, in a strip along the bottom of the screen so the counter and the road stay in view.
-# Pick a dish on the left and make it on the board: chop, put it together, pack it. The host puts it in the fridge, and while
+# Pick a dish on the left and make it on the board: chop each food, put each serving together, stack them up. The host puts it in the fridge, and while
 # there's enough the same dish starts again. Staff at the table wait out a bar instead (see Kitchen).
 
 signal closed
@@ -46,7 +46,7 @@ func _init(build_id: int, play := Callable()) -> void:
 		list.add_child(button)
 	list.custom_minimum_size.x = LIST_WIDE
 	var titles := Chunky.row([], 16)
-	for words in ["1 Chop", "2 Put together", "3 Pack"]:
+	for words in ["1 Chop", "2 Put together", "3 Stack"]:
 		var title := Chunky.label(words, Brush.WORDS - 1, Chunky.FAINT)
 		_titles.append(title)
 		titles.add_child(title)
@@ -130,7 +130,7 @@ func _is_at_table() -> bool:
 func _begin(dish: String, lot: int) -> void:
 	if steps != null and steps.is_done():
 		board.slide_out(steps)
-	steps = PrepSteps.new(dish, Dishes.RECIPES[dish].gives)
+	steps = PrepSteps.new(dish, mini(Dishes.RECIPES[dish].gives, PrepSteps.MOST))
 	board.steps = steps
 	_lot = lot
 	_sent_done = false
@@ -192,7 +192,7 @@ func _show() -> void:
 	for i in _titles.size():
 		_titles[i].color = PlainLook.HIGHLIGHT if i == at else Chunky.FAINT
 	_words.text = steps.words() if steps != null else "Pick something to make. It goes in the fridge."
-	_plates.text = "%d plates" % steps.plates if steps != null else ""
+	_plates.text = "%d of %d" % [steps.stacked, steps.plates] if steps != null else ""
 	_stop.visible = steps != null
 	for dish in _buttons:
 		_buttons[dish].disabled = steps != null
@@ -214,16 +214,20 @@ func _heard(words: Array[String]) -> void:
 		match word:
 			"cut":
 				_sound("chop", 0.35)
-			"layer", "fill":
+			"pick":
+				_sound("tick", 0.2)
+			"drop":
 				_sound("put_leafy", 0.5)
-			"toss", "roll":
+			"miss":
+				_sound("tick", 0.3)
+			"roll":
 				if _rustled >= RUSTLE_EVERY:
 					_rustled = 0.0
-					_sound("put_leafy" if word == "toss" else "cloth", 0.3)
+					_sound("cloth", 0.3)
 			"pack":
 				_sound("press" if steps != null and steps.dish in ["garden_salad", "fruit_cup"] else "cloth", 0.45)
-			"next":
-				_sound("tick", 0.4)
+			"stack":
+				_sound("stacked", 0.5)
 			"done":
 				_sound("finished", 0.6)
 	if "done" in words:

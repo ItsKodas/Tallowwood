@@ -56,18 +56,22 @@ func _salads() -> int:
 	return Bag.count(kitchen.land.state.builds[kitchen.fridge].slots, "garden_salad")
 
 
-# A whole garden salad by hand: four chops, a toss and a drag along the row.
+# A whole garden salad by hand, through the board: chop each food, then build each bowl and stack it.
 func _make_a_salad(board: PrepBoard) -> void:
-	for i in PrepSteps.CUTS:
-		board.feed_press(Vector2(0.5, 0.4))
-		board.feed_release()
-	board.feed_press(Vector2(0.5, 0.4))
-	for i in 20:
-		board._process(0.05)
-	board.feed_release()
-	board.feed_press(Vector2(0.0, PrepSteps.ROW_Y))
-	board.feed_drag(Vector2(1.0, PrepSteps.ROW_Y))
-	board.feed_release()
+	var steps := board.steps
+	for i in steps.foods.size():
+		for j in PrepSteps.CUTS:
+			board.feed_press(Vector2(steps.food_x(i), 0.5))
+			board.feed_release(Vector2(steps.food_x(i), 0.5))
+	for k in steps.plates:
+		for food in PrepSteps.NEEDS[steps.dish]:
+			var from := Vector2(steps.food_x(steps.foods.find(food)), 0.5)
+			board.feed_press(from)
+			board.feed_drag(PrepSteps.BOWL)
+			board.feed_release(PrepSteps.BOWL)
+		board.feed_press(PrepSteps.BOWL)
+		board.feed_drag(Vector2(0.92, 0.5))
+		board.feed_release(Vector2(0.92, 0.5))
 
 
 func test_picking_a_dish_starts_the_board(t):
@@ -75,6 +79,7 @@ func test_picking_a_dish_starts_the_board(t):
 	await _start(tree)
 	strip.pick("garden_salad")
 	t.ok(strip.steps != null and strip.steps.dish == "garden_salad", "")
+	t.eq(strip.steps.plates, PrepSteps.MOST, "four bowls make the five salads")
 	t.ok(Session.state.prepping.get(SAM, {}).get("by_hand", false), "the host knows")
 	await _end(tree)
 
@@ -87,11 +92,11 @@ func test_a_whole_lot_by_hand(t):
 	_make_a_salad(strip.board)
 	t.ok(strip.steps.is_done(), "packed")
 	t.ok("chop" in heard and "finished" in heard, "%s" % [heard])
-	await _pass(3.0)
+	await _pass(Dishes.HAND_SECONDS + 0.5)
 	t.eq(_salads(), 5, "in the fridge")
 	t.ok(strip.steps != null and not strip.steps.is_done() and strip.steps.dish == "garden_salad", "straight into the next lot")
 	_make_a_salad(strip.board)
-	await _pass(3.0)
+	await _pass(Dishes.HAND_SECONDS + 0.5)
 	t.eq(_salads(), 10, "two lots")
 	await _end(tree)
 
@@ -101,7 +106,7 @@ func test_back_to_the_list_when_theres_not_enough(t):
 	await _start(tree, false)
 	strip.pick("garden_salad")
 	_make_a_salad(strip.board)
-	await _pass(3.0)
+	await _pass(Dishes.HAND_SECONDS + 0.5)
 	t.eq(_salads(), 5, "")
 	t.eq(strip.steps, null, "nothing more to make")
 	await _end(tree)
@@ -112,12 +117,13 @@ func test_refresh_keeps_the_board(t):
 	await _start(tree)
 	strip.pick("garden_salad")
 	await _pass(0.2)
+	var lettuce := Vector2(strip.steps.food_x(0), 0.5)
 	for i in 2:
-		strip.board.feed_press(Vector2(0.5, 0.4))
-		strip.board.feed_release()
+		strip.board.feed_press(lettuce)
+		strip.board.feed_release(lettuce)
 	for i in 50:
 		strip.refresh()
-	t.eq(strip.steps.cuts, 2, "")
+	t.eq(strip.steps.cuts, [2, 0, 0], "")
 	await _end(tree)
 
 
@@ -135,7 +141,7 @@ func test_stopped_by_the_host_goes_back_to_the_list(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	await _start(tree)
 	strip.pick("garden_salad")
-	await _pass(61.0)
+	await _pass(Dishes.HAND_LONGEST + 1.0)
 	t.eq(strip.steps, null, "forgotten, so it ended")
 	await _end(tree)
 
@@ -188,7 +194,7 @@ func test_keep_going_on_a_client(t):
 	_as_a_client()
 	strip.pick("garden_salad")
 	await _deliver(tree)
-	kitchen.drive(3.0)
+	kitchen.drive(Dishes.HAND_SECONDS + 0.5)
 	await _deliver(tree)
 	_make_a_salad(strip.board)
 	await _deliver(tree)
@@ -206,7 +212,7 @@ func test_closing_on_a_client_after_a_lot_frees_the_table(t):
 	_as_a_client()
 	strip.pick("garden_salad")
 	await _deliver(tree)
-	kitchen.drive(3.0)
+	kitchen.drive(Dishes.HAND_SECONDS + 0.5)
 	await _deliver(tree)
 	_make_a_salad(strip.board)
 	await _deliver(tree)

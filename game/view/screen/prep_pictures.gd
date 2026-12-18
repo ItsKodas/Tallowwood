@@ -97,6 +97,20 @@ swwwwwwwwws
 .swwwwwwws.
 ..swwwwws..
 ...sssss...""",
+	"plate": """
+wwwwwwwwwww
+swwwwwwwwws
+.sssssssss.""",
+	"wrap_plain": """
+...........
+.ccccccccc.
+ccccccccccc
+ccccccccccc
+ccccccccccc
+ccccccccccc
+ccccccccccc
+.ccccccccc.
+...........""",
 	"slice_bread": """
 .ttttttttt.
 tcccccccccb
@@ -206,18 +220,6 @@ swwwwwwwwwwSs
 swwwwwwwwwwSs
 sSSSSSSSSSSSs
 .S.........S.""",
-	"docket": """
-...SSS...
-..SsssS..
-.wwwwwwww
-.wSSSSwww
-.wwwwwwww
-.wSSSSSww
-.wwwwwwww
-.wSSSwwww
-.wwwwwwww
-.wSSSSwww
-.wwwwwwww""",
 }
 
 
