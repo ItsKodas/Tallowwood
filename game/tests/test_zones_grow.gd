@@ -199,7 +199,7 @@ func test_painting_over_a_zones_last_sign_removes_it(t):
 	t.eq(zone_of(sign), 2, "")
 	var changes := land.take_changes().filter(func(one): return one.do in ZONE_KINDS)
 	t.eq(changes.map(func(one): return [one.do, one.id]), [["zone_cells", 2], ["zone", 1]], "the paint, then the delete")
-	t.eq([changes[1].zone, changes[1].by, changes[1].has("says")], [null, SAM, false], "")
+	t.eq([changes[1].zone, changes[1].by, changes[1].get("says"), changes[1].get("name")], [null, SAM, true, "Shop 1"], "everyone hears it went")
 
 
 func test_moving_a_sign_about_doesnt_use_up_zones(t):

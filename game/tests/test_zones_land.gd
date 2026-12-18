@@ -139,10 +139,46 @@ func test_painting_a_rectangle_takes_tiles_from_another_zone(t):
 	t.eq(tiles(2), rect(Vector2i(12, 10), Vector2i(13, 11)), "")
 	t.eq(tiles(1), rect(Vector2i(10, 10), Vector2i(11, 11)), "zone 1 lost its column")
 	var changes := zone_changes()
-	t.eq(changes.size(), 1, "")
-	var cells: Array = changes[0].cells.duplicate()
+	t.eq(changes.size(), 2, "")
+	var lost: Array = changes[0].cells.duplicate()
+	lost.sort()
+	t.eq([changes[0].do, changes[0].id, changes[0].is_on, changes[0].by_hand, lost], ["zone_cells", 1, false, false, rect(Vector2i(12, 10), Vector2i(12, 11))], "zone 1's column leaves it first, without being kept out")
+	var cells: Array = changes[1].cells.duplicate()
 	cells.sort()
-	t.eq([changes[0].do, changes[0].id, changes[0].is_on, changes[0].by_hand, cells], ["zone_cells", 2, true, true, rect(Vector2i(12, 10), Vector2i(13, 11))], "")
+	t.eq([changes[1].do, changes[1].id, changes[1].is_on, changes[1].by_hand, cells], ["zone_cells", 2, true, true, rect(Vector2i(12, 10), Vector2i(13, 11))], "")
+
+
+# A paint that takes another zone's tiles is heard for that zone too, so a friend's shop never loses tiles, or goes,
+# without a word: "Jo changed Shop 1", or "Jo deleted Shop 3" when it took the zone's last sign.
+func test_a_zone_losing_tiles_to_a_paint_is_heard(t):
+	begin()
+	make()
+	make()
+	t.eq(paint(1, Vector2i(10, 10), Vector2i(12, 11)), "", "")
+	zone_changes()
+	t.eq(paint(2, Vector2i(12, 10), Vector2i(13, 11), true, JO), "", "")
+	var changes := zone_changes()
+	t.eq(changes.map(func(one): return Main.zone_line(one, SAM)), ["Jo changed Shop 1", "Jo changed Shop 2"], "both zones are heard")
+	t.eq([tiles(1), tiles(2), kept()], [rect(Vector2i(10, 10), Vector2i(11, 11)), rect(Vector2i(12, 10), Vector2i(13, 11)), []], "")
+	var sign := put("sign", Vector2i(40, 0))
+	t.eq(Zones.zone_of(land.state, sign), 3, "a shop of its own")
+	var own := Zones.cell_of(land.state, land.state.builds[sign])
+	zone_changes()
+	t.eq(paint(2, own, own, true, JO), "", "")
+	changes = zone_changes()
+	t.eq(changes.map(func(one): return Main.zone_line(one, SAM)), ["Jo changed Shop 2", "Jo deleted Shop 3"], "a zone that went with its last sign")
+	t.eq([land.state.zones.has(3), Zones.zone_of(land.state, sign)], [false, 2], "")
+	# Another PC, given the changes, ends up where the host is.
+	var other := land.state.duplicate(true)
+	t.eq(paint(1, Vector2i(11, 10), Vector2i(12, 11), true, SAM), "", "")
+	for change in land.take_changes():
+		Homestead.apply(other, change)
+	Zones.changed()
+	t.eq(zone_state_of_state(other), zone_state(), "")
+
+
+func zone_state_of_state(state: Dictionary) -> Array:
+	return [state.zones.duplicate(true), state.kept_out.duplicate(), state.next_zone]
 
 
 func test_rubbing_out_keeps_tiles_out_and_painting_clears_that(t):
@@ -332,6 +368,7 @@ func test_the_lookup_follows_applied_changes(t):
 		[0, 0, 0, 0], # made 1
 		[0, 0, 0, 0], # made 2
 		[1, 1, 0, 0], # painted 1
+		[1, 0, 0, 0], # 1 lost a tile to 2
 		[1, 2, 2, 0], # painted 2 over it
 		[1, 2, 0, 0], # rubbed out
 		[1, 2, 0, 0], # renamed

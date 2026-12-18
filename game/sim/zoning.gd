@@ -124,22 +124,34 @@ func put_in_zone(name: String, id: int, zone: int) -> String:
 
 # By hand. Nothing changes, so nothing's sent, when there are no cells. A zone that made itself goes when its last sign or
 # counter is painted into another, and a shop that missed out on a zone can have one then. Rubbing out never removes one.
+# Everyone hears of a zone that loses tiles to it: that it changed, first, as its tiles leave it, or that it went.
 func _change_cells(name: String, id: int, cells: Array, is_on: bool) -> String:
 	var state := _home().state
 	if cells.is_empty():
 		return ""
 	if is_on and not Zones.fits(state, id, cells.size()):
 		return Zones.FULL % _zones()[id].name
+	# {zone: its tiles being taken}
 	var losing := {}
 	for cell in cells if is_on else []:
 		var other := Zones.zone_at(state, cell)
 		if other != 0 and other != id:
-			losing[other] = true
+			losing.get_or_add(other, []).append(cell)
 	var waiting := _waiting() if not losing.is_empty() else []
+	for other: int in losing:
+		if not _goes(other, losing[other]):
+			_send(name, {"do": "zone_cells", "id": other, "cells": losing[other], "is_on": false, "by_hand": false}, _zones()[other].name)
 	_send(name, {"do": "zone_cells", "id": id, "cells": cells, "is_on": is_on, "by_hand": true}, _zones()[id].name)
-	if _clear(losing.keys(), name):
+	if _clear(losing.keys(), name, true):
 		_grow(waiting)
 	return ""
+
+
+# Whether a zone goes once it's lost these tiles: one that made itself, unpainted and unnamed, left with no shop.
+func _goes(id: int, losing: Array) -> bool:
+	var state := _home().state
+	var zone: Dictionary = _zones()[id]
+	return zone.is_auto and not zone.is_painted and Zones.shops_in(state, id).all(func(shop): return Zones.cell_of(state, state.builds[shop]) in losing)
 
 
 static func _tiles_of(build: Dictionary) -> Array:
@@ -179,14 +191,18 @@ func _waiting(moved := 0) -> Array:
 	return Zones.shops_in(_home().state, 0).filter(func(id): return id != moved)
 
 
-# Each of these zones that made itself, and isn't painted or named, goes if it has no shop left. Whether any went.
-func _clear(zones: Array, by: String) -> bool:
+# Each of these zones that made itself, and isn't painted or named, goes if it has no shop left. Whether any went. When
+# it went for something someone asked, everyone hears it.
+func _clear(zones: Array, by: String, says := false) -> bool:
 	var state := _home().state
 	var any := false
 	for id in zones:
 		var zone: Dictionary = _zones().get(id, {})
 		if not zone.is_empty() and zone.is_auto and not zone.is_painted and Zones.shops_in(state, id).is_empty():
-			_change({"do": "zone", "id": id, "zone": null}, by)
+			if says:
+				_send(by, {"do": "zone", "id": id, "zone": null}, zone.name)
+			else:
+				_change({"do": "zone", "id": id, "zone": null}, by)
 			any = true
 	return any
 
