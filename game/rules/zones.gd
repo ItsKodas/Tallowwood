@@ -285,9 +285,10 @@ static func beside(state: Dictionary, build: Dictionary) -> int:
 static func from_old(state: Dictionary) -> void:
 	var zones: Dictionary = state.zones
 	var kept: Dictionary = state.kept_out
-	# Private storage is kept out, but not stockpiles of what drivers never buy, which were private by default.
+	# Private storage is kept out, but not stockpiles of what drivers never buy, which were private by default, nor a
+	# fridge, which only ever held dishes and has to stay with its counter.
 	for build in state.builds.values():
-		if is_storage(build) and build.get("is_private", false) and (Things.sells_from(build.what) or not Things.is_stockpile(build.what)):
+		if is_storage(build) and build.get("is_private", false) and not is_kitchen(build) and (Things.sells_from(build.what) or not Things.is_stockpile(build.what)):
 			for cell in Plot.cells_of(build):
 				if Plot.is_land(cell):
 					kept[cell] = true

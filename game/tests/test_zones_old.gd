@@ -189,11 +189,13 @@ func test_an_old_kitchen_goes_with_its_counter(t):
 	# A counter with no sign at all.
 	state = old()
 	var alone := put(state, "counter", Vector2i(40, 30))
-	var cold := put(state, "fridge", Vector2i(42, 30))
+	# Made private, which a fridge could be. It only ever held dishes, so it never sold.
+	var cold := put(state, "fridge", Vector2i(42, 30), {"is_private": true})
 	var table := put(state, "prep_table", Vector2i(40, 32))
 	open(state)
 	t.eq(zone_ids(), [1], "")
 	t.eq([zone_of(alone), zone_of(cold), zone_of(table)], [1, 1, 1], "a counter on its own gets a zone with its kitchen")
+	t.eq(land.state.kept_out, {}, "a private fridge isn't kept out")
 
 
 func test_an_old_counter_and_bell_share_a_zone(t):
