@@ -486,6 +486,7 @@ The first release. It's an early look at the start of the game, so there's nothi
    files beside it: `libgodotsteam.windows.template_release.x86_64.dll` and `steam_api64.dll`.
 7. With Steam open, check it still talks to Steam: `godot --headless --path . -s tools/steam_check.gd`. Every line says
    PASS.
-8. Zip everything in `dist`, and put the zip on a GitHub release tagged with the version, like `v0.1.0`. Without the two
-   Steam files the game still runs, just without Steam.
+8. Push `main` to GitHub (`git push origin main`, from the project folder). Then zip everything in `dist`, and put the
+   zip on a GitHub release tagged with the version, like `v0.1.0`. Without the two Steam files the game still runs, just
+   without Steam.
 9. For Steam, the upload has to take the two Steam files too, as well as `Tallowwood.exe` and `GODOT-LICENSE.txt`.
