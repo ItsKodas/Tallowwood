@@ -111,7 +111,7 @@ func test_the_storage_app_shows_a_picked_crates_shop(t):
 	t.eq(Stocking.note(land.state, zone) != "", true, "the kitchen is short of something")
 	t.eq(the_line(app), Stocking.note(land.state, zone), "")
 	t.eq(app.short_note.color, News.COLORS[News.WARNING], "")
-	t.ok(app.short_note.can_trim, "")
+	t.ok(not app.short_note.can_trim, "it's never cut")
 	fill(crate_in, FOOD)
 	await wait(0.6, app)
 	t.eq(the_line(app), Stocking.ALL_IT_NEEDS % land.state.zones[zone].name, "")
@@ -261,18 +261,28 @@ func test_the_widest_note_fits(t):
 	t.eq(in_shop, WIDE + " is short: 20 strawberries. None spare. 20 in " + OTHER + ".", "")
 	# What the brief says is widest, whatever's really there.
 	var notes := [strawberries, none_here, in_shop, WIDE + " is short: 20 strawberries." + BY_THE_SIGN,
-		"Pumpkin and tomato wraps: no pineapples here." + BY_THE_SIGN]
+		"Pumpkin and tomato wraps: no pineapples here." + BY_THE_SIGN,
+		"Pumpkin and tomato wraps: no packs of wraps here. 20 on the gravel stockpile by the help wanted sign."]
 	# The app's line, in the smallest window: not trimmed.
 	var phone := await opened()
 	var app := await picks(phone, [stall[2]])
 	t.eq(the_line(app), in_shop, "")
+	var tabs: Control = app.tab_buttons[StorageApp.STORAGE_TAB].get_parent()
+	app.short_note.text = " "
+	await tree.process_frame
+	await tree.process_frame
+	var row_tall := tabs.size.y
 	for words in notes:
 		app.short_note.text = words
 		await tree.process_frame
-		var is_cut: bool = Brush.trimmed(words, app.short_note.size.x, StorageApp.WORDS) != words
-		print("  app line %s wide, \"%s\" is %s wide%s" % [app.short_note.size.x, words, Brush.words_size(words, -1.0, StorageApp.WORDS).x, ", CUT" if is_cut else ""])
-		if words != notes[-1]:
-			t.ok(not is_cut, "the app's line isn't trimmed: %s in %s" % [words, app.short_note.size.x])
+		await tree.process_frame
+		var tall := Brush.words_size(" ", -1.0, StorageApp.WORDS).y
+		var lines := roundi(app.short_note.size.y / tall)
+		print("  app note %s wide, %d lines: %s" % [app.short_note.size.x, lines, words])
+		t.ok(lines <= 2, "two lines at most: %s" % words)
+		t.ok(Brush.words_size(words, app.short_note.size.x, StorageApp.WORDS).x <= app.short_note.size.x + 0.5, "no word is cut: %s" % words)
+		t.eq(tabs.size.y, row_tall, "the row's no taller: %s" % words)
+		t.ok(phone.get_global_rect().grow(0.5).encloses(app.short_note.get_global_rect()), "inside the phone: %s" % words)
 	phone.free()
 	# The panels, at the largest size and the usual one.
 	var was := [window.content_scale_mode, window.content_scale_factor, window.size]

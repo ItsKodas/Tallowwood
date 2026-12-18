@@ -29,6 +29,8 @@ const PAD := 8.0
 # What's in the panel is this wide, leaving room for the scroll bar.
 const INNER := WIDE - PAD * 2.0 - ChunkyScroll.ROOM - ChunkyScroll.BAR
 const WORDS := Brush.WORDS - 1
+# The gap under the tabs, which the tab row keeps itself.
+const GAP := 10.0
 
 # What Copy took, while the game's open, and only mine. Null is Anything, once something's been copied.
 static var copied: Variant = null
@@ -45,11 +47,11 @@ var map := StorageMap.new()
 var panel: ChunkyPanel
 var zones: ZonesSide
 var title := Chunky.label("", Brush.WORDS)
-# What the shop picked is short of, in one line under the map and the panel. Its line is always there, blank when there's
-# nothing to say, so nothing moves. It's worked out at once when the pick or the tab changes, and otherwise every
+# What the shop picked is short of, beside the tabs, in up to two lines. It's always there, blank when there's nothing to
+# say, so nothing moves. It's worked out at once when the pick or the tab changes, and otherwise every
 # NOTE_EVERY ms, as working it out takes a few milliseconds.
 const NOTE_EVERY := 500
-var short_note := Chunky.label(" ", WORDS, Chunky.FAINT)
+var short_note := Chunky.paragraph(" ", 1.0, WORDS, Chunky.FAINT)
 var _short_key: Variant = null
 var _short_at := 0
 # What's in what's picked, a stack for each item with them all added up.
@@ -88,7 +90,7 @@ var _held: Variant = null
 
 
 func _init() -> void:
-	add_theme_constant_override("separation", 10)
+	add_theme_constant_override("separation", 0)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -119,9 +121,6 @@ func _init() -> void:
 	zones.visible = false
 	map.zone_picked.connect(zones.pick)
 	body.add_child(zones)
-	short_note.can_trim = true
-	short_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	add_child(short_note)
 	_show()
 
 
@@ -133,7 +132,17 @@ func _tabs() -> Control:
 		button.is_main = each[0] == tab
 		tab_buttons[each[0]] = button
 		row.append(button)
-	return Chunky.row(row, 10)
+	# Beside the tabs, so it costs the panels below no height. It wraps to a second line rather than being cut.
+	short_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	short_note.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var tall := (row[0] as Control).get_combined_minimum_size().y + GAP
+	for button: Control in row:
+		button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.append(short_note)
+	var out := Chunky.row(row, 10)
+	# As tall as the tabs and the gap under them were, or two lines of note, so the note never moves the body down.
+	out.custom_minimum_size.y = maxf(tall, ceilf(Brush.words_size("A\nA", -1.0, WORDS).y))
+	return out
 
 
 # Each tab keeps what's picked on it. The map picks storage or zones to match.

@@ -25,7 +25,7 @@ const SCREEN_WIDTH := 330.0
 # How tall the glass gets when there's room.
 const TALLEST := 460.0
 # Sideways, the whole phone is this share of the window, and never more than the room there is.
-const WIDE_SHARE := Vector2(0.85, 0.84)
+const WIDE_SHARE := Vector2(0.85, 0.8)
 # How long it takes to turn, either way.
 const TURN_SECONDS := 0.25
 const BODY := Color("26222e")
