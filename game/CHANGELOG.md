@@ -8,6 +8,8 @@ version, and the title screen says which one you've got.
 - Build mode: the Buildings tab has one card for each shape, with chips for its kinds. Pick a chip, or press C while
   drawing to change kind. Place and Take down are one switch, and X flips it. A card above the tray shows what you've
   picked, its name and how many you can build.
+- Parking turns the phone sideways too, as Storage does. The map of the road and the front of the land fills most of
+  the phone, so bays are bigger to click, and how it works, the warnings and the picked bay's buttons sit beside it.
 - Storage: a new app on the phone turns it sideways and shows the plot from above, with all your storage on it and a
   bar for how full each is. Click one, or drag a box around several, and set what they take: kinds of things like Food,
   Wood or Gear, or single items. Copy one's setup and Paste it onto others.
