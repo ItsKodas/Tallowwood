@@ -182,6 +182,21 @@ func test_counter_staff_fetch_from_zone_and_nearby_back_store_fridges(t):
 # Task 5's two-sign kitchen, from a save before zones: sign A's middle at (1, 0.5), sign B's at (19, 0.5), a counter's
 # at (19, 6.5), and a fridge's at (9, 3.5), 9 from sign A and 10 from the counter. That test has the fridge off the grid at
 # (9.5, 3.4), but a fridge only goes on the grid, and staff can't walk round one that isn't.
+# A fridge with no slots yet holds nothing, so counter staff never look in it, in the zone or the back store.
+func test_counter_staff_skip_a_fridge_with_no_slots(t):
+	begin()
+	var counter := put("counter", Vector2i(30, 20))
+	var fridge := put("fridge", Vector2i(32, 22))
+	var bare := []
+	for cell in [Vector2i(28, 22), Vector2i(30, 30)]:
+		bare.append(land.state.next_id)
+		land.change({"do": "build", "id": bare.back(), "build": {"what": "fridge", "cell": cell, "turn": 0, "left": 0, "by": SAM}})
+	land.request(SAM, "not_for_sale", {"id": bare[1]})
+	t.eq(bare.map(zone_of), [zone_of(counter), 0], "one in the zone, one in the back store within 14")
+	t.ok(bare.all(func(id): return not land.state.builds[id].has("slots")), "")
+	t.eq(Kitchen.fridges_for_counter(land.state, land.state.builds[counter]), [fridge], "only the one that holds something")
+
+
 func test_an_old_counter_still_fetches_from_its_fridge(t):
 	var state: Dictionary = Homestead.start(7).state
 	for field in ["zones", "kept_out", "next_zone"]:

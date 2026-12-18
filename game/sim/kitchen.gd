@@ -140,10 +140,10 @@ static func cooks_from(state: Dictionary, table: Dictionary) -> Array:
 
 
 # The fridges a counter or bell's staff fetch from: those in its zone, and the back store's within 14. Outside every zone,
-# any within 14.
+# any within 14. Not one with no slots yet, which holds nothing.
 static func fridges_for_counter(state: Dictionary, counter: Dictionary) -> Array:
 	var middle := Plot.middle_of(counter)
-	var all: Array = state.builds.keys().filter(func(id): return state.builds[id].what == "fridge")
+	var all: Array = state.builds.keys().filter(func(id): return state.builds[id].what == "fridge" and state.builds[id].has("slots"))
 	var near := all.filter(func(id): return Plot.middle_of(state.builds[id]).distance_to(middle) < Staff.LOOKS_WITHIN)
 	var zone := Zones.zone_at(state, Zones.cell_of(state, counter))
 	if zone == 0:
