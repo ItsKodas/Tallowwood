@@ -224,3 +224,24 @@ A fresh reviewer then checked the build:
 | The note on taking it out was incomplete | It lists everything |
 
 The full suite passed, 1734 tests.
+
+## After the first try (18 Dec)
+
+The owner tried it and asked for three things: clicks should move things with "a cute satisfying animation", it should be
+more obvious where the knife cuts ("maybe the mouse can be the knife? and a clear line on the blade"), and the rolled wrap
+showed above the flat one. The owner chose "Slide across above" for the knife.
+
+- **Rolled wrap:** only once rolling starts, on the flat wrap's top edge, never above it. (A plain bug, fixed.)
+- **Clicks glide:** what a click sends hops in a quick arc to where it goes and lands with a squash and a bounce: a piece
+  into the bowl, the finished one onto the pile. Where it lands shows it only once it's there: the bowl gets its lid and the
+  pile grows on landing. The drop, lid, stack and finished sounds play on landing. The last serving lands before the lot is
+  sent off to the fridge; closing the strip or Stop mid-hop lands it at once, so nothing is lost. Clicks on a wrap roll it
+  smoothly. Drags don't glide: the thing is already where it was let go. This is in the real game, not only the trial.
+- **Knife as the pointer** (cook trial only, chop step): over a food the mouse arrow hides and the knife slides across
+  above it. A bright line on the blade's edge, carried down through the food as a dotted guide, is exactly where the cut
+  lands. The cut snaps to the food's pixel columns, so the line, the gap the cut leaves and the rating agree: on a tick is
+  Spot on, one column off Near enough, further Bit off. With the trial off, cuts land evenly whatever, so the knife and
+  pointer stay as they were.
+
+My calls: the hop's length (about a quarter of a second) and size, the bounce, the guide's look, and snapping cuts to
+columns.
