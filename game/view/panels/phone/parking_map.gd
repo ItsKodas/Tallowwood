@@ -8,9 +8,13 @@ extends MapView
 signal picked(id: int)
 signal marked(from: int, to: int, is_on: bool)
 
-# How much of the road it shows at once, in tiles: as much as the land was wide before it grew, so a bay is still big enough to
-# click. It starts round where I am, and the wheel slides it along.
+# The least of the road it shows at once, in tiles: as much as the land was wide before it grew, so a bay is still big
+# enough to click. It shows more if there's room left over at that size. It starts round where I am, and the wheel slides
+# it along.
 const WIDE := 44.0
+# The least of the road, the strip and the front of the land it shows, from the far side of the road back, in tiles.
+const TALL := 28.0
+const FROM := -8.0
 const SLIDES := 4.0
 const HOVER := Color("fff3c4")
 const KEPT_CLEAR := Color("86dcff")
@@ -27,7 +31,7 @@ var _drag_from := -1
 var _drag_to := -1
 var _drag_on := true
 # The road, the strip and the front of the land that's shown, in tiles.
-var view := Rect2(0, -8, WIDE, 28)
+var view := Rect2(0, FROM, WIDE, TALL)
 
 
 func _init() -> void:
@@ -37,7 +41,8 @@ func _init() -> void:
 	visible = true
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	clip_contents = true
-	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	# It fills the room the app gives it, and never holds the phone bigger than that.
+	custom_minimum_size = Vector2(WIDE, TALL) * 2.0
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 
@@ -47,15 +52,18 @@ func _ready() -> void:
 	look_along(_my_x())
 
 
-# Whole window pixels a tile, as wide as the phone's screen allows.
+# Whole window pixels a tile, as big as fits the least it shows in the room it has, still looking along the same bit of road.
+# Whatever room's left over shows more road, and more of the land behind.
 func _fit_phone() -> void:
 	_scale = Brush.screen_scale()
-	tile = maxi(floori(PhonePanel.SCREEN_WIDTH * _scale / view.size.x), 2)
-	var pixels := view.size * tile
-	window = Vector2i(pixels)
-	_origin = view.end * tile
-	custom_minimum_size = (pixels / _scale).ceil()
-	queue_redraw()
+	window = Vector2i((size * _scale).floor())
+	if window.x <= 0 or window.y <= 0:
+		return
+	tile = maxi(floori(minf(window.x / WIDE, window.y / TALL)), 2)
+	var middle := view.get_center().x
+	# Never wider than the road. Up the map, past the back of the land is only dark, keeping the road along the bottom.
+	view.size = Vector2(minf(window.x / float(tile), Plot.SIZE.x), window.y / float(tile))
+	look_along(middle)
 
 
 func _process(_delta: float) -> void:
@@ -63,10 +71,19 @@ func _process(_delta: float) -> void:
 		_fit_phone()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_fit_phone()
+	elif what == NOTIFICATION_MOUSE_EXIT and _drag_from < 0:
+		hover = Vector2.INF
+		queue_redraw()
+
+
 # Shows the road round x, kept on the land.
 func look_along(x: float) -> void:
-	view.position.x = clampf(floorf(x - WIDE / 2.0), 0.0, Plot.SIZE.x - WIDE)
-	_origin = view.end * tile
+	view.position.x = clampf(floorf(x - view.size.x / 2.0), 0.0, maxf(Plot.SIZE.x - view.size.x, 0.0))
+	# Always whole, as MapView has it.
+	_origin = (view.end * tile).round()
 	queue_redraw()
 
 
@@ -120,7 +137,7 @@ func _gui_input(event: InputEvent) -> void:
 		hover = to_ground(event.position * _scale)
 		if _drag_from >= 0:
 			_drag_to = column(hover.x)
-		# At the end of the road, the wheel scrolls the phone instead.
+		# At the end of the road it stays put.
 		if view.position.x != was:
 			accept_event()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -142,12 +159,6 @@ func _gui_input(event: InputEvent) -> void:
 			_drag_from = -1
 			marked.emit(from, _drag_to, _drag_on)
 		accept_event()
-		queue_redraw()
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_MOUSE_EXIT and _drag_from < 0:
-		hover = Vector2.INF
 		queue_redraw()
 
 
