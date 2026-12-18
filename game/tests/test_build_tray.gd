@@ -102,6 +102,7 @@ func test_plan_greys_move_roof_and_table_tops(t):
 
 
 func test_counts_show_have_and_need(t):
+	PieceKinds.forget()
 	var has := {"planks": 3}
 	var tray := make_tray(func(item: String) -> int: return has.get(item, 0))
 	await frames()
@@ -161,16 +162,28 @@ func test_choosing_a_kind_changes_the_card(t):
 	tray.free()
 
 
-func click_at(tile: Control, at: Vector2, is_down: bool) -> void:
-	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
-	event.pressed = is_down
-	event.position = at
-	tile._gui_input(event)
+# A real click, through the viewport's own input, at a point in the card's space.
+func click_on(tile: Control, at: Vector2) -> void:
+	var viewport := tile.get_viewport()
+	var where := tile.get_global_transform() * at
+	for is_down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = is_down
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if is_down else 0
+		event.position = where
+		event.global_position = where
+		viewport.push_input(event)
 
 
 func test_clicking_a_chip_picks_not_draws(t):
 	PieceKinds.forget()
+	var window := (Engine.get_main_loop() as SceneTree).root
+	var was_size := window.size
+	window.size = Vector2i(1280, 720)
+	# The widest name is worked out once, at whatever size the first card was made, so work it out again at this one.
+	BuildTray.Tile._names_need = -1.0
+	await frames(2)
 	var tray := make_tray(func(_item: String) -> int: return 9)
 	await frames(3)
 	var drawn := []
@@ -178,16 +191,17 @@ func test_clicking_a_chip_picks_not_draws(t):
 	tray.open_category(BuildTray.BUILDINGS)
 	await frames(3)
 	var wall: Variant = shape_card(tray, "Wall")
-	click_at(wall, wall.chip_rect(1).get_center(), true)
-	wall.pressed.emit()
-	click_at(wall, wall.chip_rect(1).get_center(), false)
-	t.eq(wall.what, "stone_wall", "")
-	t.eq(drawn, [], "a chip doesn't draw")
-	click_at(wall, Vector2(wall.size.x / 2.0, 20.0), true)
-	wall.pressed.emit()
-	t.eq(drawn, ["stone_wall"], "the picture does")
+	click_on(wall, wall.chip_rect(1).get_center())
+	await frames(2)
+	t.eq(wall.what, "stone_wall", "a click on a chip picks it")
+	t.eq(drawn, [], "and doesn't draw")
+	click_on(wall, Vector2(wall.size.x / 2.0, 20.0))
+	await frames(2)
+	t.eq(drawn, ["stone_wall"], "a click on the picture draws the picked kind")
 	PieceKinds.forget()
 	tray.free()
+	BuildTray.Tile._names_need = -1.0
+	window.size = was_size
 
 
 func test_piece_kinds_cycle(t):
