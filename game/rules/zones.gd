@@ -279,12 +279,15 @@ static func _tile_from(cell: Vector2i, spot: Vector2) -> float:
 
 
 # For a shop build just finished or moved: {zone, cells}. zone is the zone that grows, 0 to make a new one, or -1 when
-# no more can be made. It grows the zone its own tile's in, or else the zone with a shop whose room it's within 10 of
-# (the nearest, or the lower id), and never over kept-out tiles or another zone's.
-static func growth(state: Dictionary, build: Dictionary) -> Dictionary:
+# no more can be made. It grows the zone its own tile's in; or else, for one that's moved, was, the zone it came from,
+# if it's still there, has room and is near (see _takes_back); or else the zone with a shop whose room it's within 10 of
+# (the nearest, or the lower id). Never over kept-out tiles or another zone's.
+static func growth(state: Dictionary, build: Dictionary, was := {}) -> Dictionary:
 	var own := cell_of(state, build)
 	var middle := Plot.middle_of(build)
 	var zone := zone_at(state, own)
+	if zone == 0 and not was.is_empty():
+		zone = _takes_back(state, build, was)
 	if zone == 0:
 		zone = _nearest(state, func(_id, shop):
 			var far := Plot.far_from(middle, Plot.area(shop).grow(ROOM))
@@ -302,6 +305,21 @@ static func growth(state: Dictionary, build: Dictionary) -> Dictionary:
 		if (cell == own or not kept.has(cell)) and zone_at(state, cell) == 0:
 			cells.append(cell)
 	return {"zone": zone, "cells": cells}
+
+
+# The zone a shop build moved from was goes on having it, so nudging a named or painted shop's sign doesn't end the shop:
+# when the zone's still there with room, and the build's within 10 of the room round where it was or round another of
+# the zone's shops, or touching one of its tiles. Or else 0.
+static func _takes_back(state: Dictionary, build: Dictionary, was: Dictionary) -> int:
+	var zone := zone_at(state, cell_of(state, was))
+	if zone == 0 or not fits(state, zone, 1):
+		return 0
+	var middle := Plot.middle_of(build)
+	var rooms: Array = [Plot.area(was)] + shops_in(state, zone).map(func(id): return Plot.area(state.builds[id]))
+	if rooms.any(func(area): return Plot.far_from(middle, area.grow(ROOM)) <= 10.0):
+		return zone
+	var cells := lookup(state)
+	return zone if Plot.cells(Plot.area(build).grow(1)).any(func(cell): return cells.get(cell, 0) == zone) else 0
 
 
 # The zone of the nearest shop build that's in a zone. how_far(id, shop) is INF for one that's too far or doesn't count.

@@ -166,7 +166,7 @@ func after_build(was: Variant, id: int) -> void:
 		if _clear([Zones.zone_at(state, Zones.cell_of(state, was))], _by(was)):
 			waiting = others
 	if is_new and Zones.is_shop(state, now):
-		_grow_round(now)
+		_grow_round(now, was if was_done and Zones.is_shop(state, was) else {})
 	elif is_new and (Zones.is_storage(now) or Zones.is_kitchen(now)):
 		var zone := Zones.joins(state, now, id)
 		if zone != 0:
@@ -200,10 +200,11 @@ func _grow(waiting: Array) -> void:
 			_grow_round(build)
 
 
-# A new zone first if it needs one, then its tiles. Nothing when no more zones can be made.
-func _grow_round(build: Dictionary) -> void:
+# A new zone first if it needs one, then its tiles. Nothing when no more zones can be made. was is where a shop that
+# moved was, so it can go back to its own zone.
+func _grow_round(build: Dictionary, was := {}) -> void:
 	var state := _home().state
-	var grown := Zones.growth(state, build)
+	var grown := Zones.growth(state, build, was)
 	var zone: int = grown.zone
 	if zone < 0 or grown.cells.is_empty():
 		return

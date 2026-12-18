@@ -223,6 +223,38 @@ func test_moving_a_sign_about_doesnt_use_up_zones(t):
 	t.ok(land.state.kept_out.has(Vector2i(43, 2)), "and kept out")
 
 
+# A named, painted or "Put in" shop's sign nudged a few tiles, out of its tinted tiles, goes back to its own shop rather
+# than making a new one, so the shop goes on selling. Moved far away, it's a new shop, as before.
+func test_a_kept_shops_sign_nudged_out_of_it_stays_its_shop(t):
+	for how in ["named", "painted", "put in"]:
+		begin()
+		var sign := put("sign", Vector2i(20, 1), false, {"sells": ["wood"]})
+		var crate := put("crate", Vector2i(18, 4), false, {"slots": [{"item": "wood", "count": 20}, null, null, null]})
+		t.eq(zone_of(crate), 1, how)
+		if how == "named":
+			t.eq(land.request(SAM, "zone", {"do": "rename", "id": 1, "name": "Cafe"}), "", how)
+		elif how == "painted":
+			t.eq(paint(1, Vector2i(10, 10), Vector2i(10, 10)), "", how)
+		else:
+			var other := put("crate", Vector2i(26, 8))
+			t.eq(land.request(SAM, "not_for_sale", {"id": other}), "", how)
+			t.eq(land.request(SAM, "put_in_zone", {"id": other, "zone": 1}), "", how)
+		t.ok(not land.state.zones[1].cells.has(Vector2i(26, 1)), "%s: where it's going is out of the shop" % how)
+		move(sign, Vector2i(25, 1))
+		t.eq(zone_ids(), [1], "%s: no new zone" % how)
+		t.eq(zone_of(sign), 1, "%s: the sign's still in its shop" % how)
+		t.eq(Homestead.on_offer(land.state), {"wood": [crate]}, "%s: and the crate still sells" % how)
+	begin()
+	var cafe := put("sign", Vector2i(20, 1))
+	t.eq(land.request(SAM, "zone", {"do": "rename", "id": 1, "name": "Cafe"}), "", "")
+	var far := put("sign", Vector2i(70, 1))
+	t.eq(zone_ids(), [1, 2], "")
+	move(far, Vector2i(30, 30))
+	t.eq([zone_ids(), zone_of(far)], [[1, 3], 3], "a sign moved far from its shop makes a new one")
+	move(cafe, Vector2i(45, 20))
+	t.eq([zone_ids(), zone_of(cafe)], [[1, 3, 4], 4], "and a kept one's sign too")
+
+
 func test_rubbing_out_a_signs_tile_leaves_the_zone_and_its_storage(t):
 	begin()
 	var sign := put("sign", Vector2i(40, 0))
