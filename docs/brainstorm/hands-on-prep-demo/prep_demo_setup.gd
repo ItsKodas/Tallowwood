@@ -8,6 +8,7 @@ const SHOTS := "C:/Users/koda/AppData/Local/Temp/claude/s/528400524746/scratchpa
 var watch := false
 # Watch it work with clicks alone, no drags.
 var clicks := false
+var _shouted := false
 var main: Main
 var tree: SceneTree
 var root: Window
@@ -80,14 +81,26 @@ func run(on: SceneTree, watches: bool) -> void:
 		await _frames(3)
 		var board := strip.board
 		var steps := board.steps
+		if CookTrial.is_on():
+			board.measure_food()
 		for i in steps.foods.size():
 			for j in PrepSteps.CUTS:
-				var spot := Vector2(steps.food_x(i), 0.5)
+				# On each food's marks (the cook trial), with a few off on purpose on the first dish.
+				var spot := Vector2(steps.marks_of(i)[j], 0.5)
+				if dish == Dishes.ALL[0] and j == 1:
+					spot.x += (steps.marks_of(i)[1] - steps.marks_of(i)[0]) * (0.4 if i == 0 else -0.8)
 				board.feed_drag(spot)
 				if i == steps.foods.size() - 1 and j == 1:
 					await _shot("%s-1-chop" % dish)
 				board.feed_press(spot)
 				board.feed_release(spot)
+				if i == steps.foods.size() - 1 and j == 1:
+					await _frames(4)
+					await _shot("%s-1-rated" % dish)
+				if strip.cook != null and strip.cook._shout > 0.0 and not _shouted:
+					_shouted = true
+					await _frames(2)
+					await _shot("%s-1-level-up" % dish)
 				await _frames(4)
 		for k in steps.plates:
 			var needs: Array = PrepSteps.NEEDS[dish]
