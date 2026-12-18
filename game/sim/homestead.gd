@@ -115,6 +115,7 @@ var phone: Phone
 var farming: Farming
 var watering: Watering
 var rescue: Rescue
+var zoning: Zoning
 
 var _changes: Array[Dictionary] = []
 var _spots := {}
@@ -139,7 +140,7 @@ static func start(number: int, waits := false) -> Homestead:
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "marks": {}, "is_closed": false, "place_name": "",
-		"plot_size": Plot.SIZE, "awaits_start": waits,
+		"plot_size": Plot.SIZE, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1,
 	}, _blank_day())
 
 
@@ -149,8 +150,10 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# for a save it opens, and moved everyone too.
 	OldLand.grow(state)
 	# Older saves don't have them.
-	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking", "strings", "marks"]:
+	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking", "strings", "marks", "zones", "kept_out"]:
 		state.get_or_add(field, {})
+	# Mends a broken zone, and works out next_zone.
+	Zones.drop_bad(state)
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
 	# Before plans are checked, so old plans for string lights become plans for posts.
@@ -214,6 +217,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	farming = Farming.new(self)
 	watering = Watering.new(self)
 	rescue = Rescue.new(self)
+	zoning = Zoning.new(self)
 
 
 # A full rainwater tank, so the first crops can be watered before anyone's built one. New land has room for it at
@@ -443,6 +447,41 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 					to.no_parking[x] = change.by
 				else:
 					to.no_parking.erase(x)
+		# A whole zone, or null when it's deleted. Its id is never used again.
+		"zone":
+			var zones: Dictionary = to.get_or_add("zones", {})
+			if change.zone == null:
+				zones.erase(change.id)
+			else:
+				# Copied, as its tiles change where it is.
+				zones[change.id] = change.zone.duplicate(true)
+			to.next_zone = maxi(to.get("next_zone", 1), change.id + 1)
+			Zones.changed()
+		# Naming a zone keeps it, as painting it does.
+		"zone_name":
+			var zone: Dictionary = to.get("zones", {}).get(change.id, {})
+			if not zone.is_empty():
+				zone.name = change.name
+				zone.is_painted = true
+			Zones.changed()
+		# Tiles joining a zone, from any other and from being kept out, or leaving it. Taken out by hand, they're kept out.
+		"zone_cells":
+			var zones: Dictionary = to.get_or_add("zones", {})
+			var kept: Dictionary = to.get_or_add("kept_out", {})
+			var zone: Dictionary = zones.get(change.id, {})
+			for cell in change.cells if not zone.is_empty() else []:
+				if change.is_on:
+					for other in zones.values():
+						other.cells.erase(cell)
+					kept.erase(cell)
+					zone.cells[cell] = true
+				else:
+					zone.cells.erase(cell)
+					if change.by_hand:
+						kept[cell] = true
+			if change.is_on and change.by_hand and not zone.is_empty():
+				zone.is_painted = true
+			Zones.changed()
 		"keep":
 			if change.many > 0:
 				to.keeps[change.item] = change.many
@@ -704,6 +743,15 @@ func request(name: String, action: String, args: Dictionary) -> String:
 				return ""
 			change({"do": "chat_line", "by": name, "id": args.id, "words": args.words.left(200), "is_me": args.is_me})
 			return ""
+		# Anyone, from anywhere, as storage's setup is.
+		"zone":
+			return zoning.ask_zone(name, args)
+		"zone_paint":
+			return zoning.paint(name, args.id, args.from, args.to, args.is_on) if _are(args, {"id": TYPE_INT, "from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I, "is_on": TYPE_BOOL}) else NONSENSE
+		"not_for_sale":
+			return zoning.not_for_sale(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"put_in_zone":
+			return zoning.put_in_zone(name, args.id, args.zone) if _are(args, {"id": TYPE_INT, "zone": TYPE_INT}) else NONSENSE
 		"private":
 			return _make_private(name, args.id, args.is_private) if _are(args, {"id": TYPE_INT, "is_private": TYPE_BOOL}) else NONSENSE
 		"takes", "paste_takes":

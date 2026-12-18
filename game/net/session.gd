@@ -35,10 +35,11 @@ const MOST_CHANGES_AT_ONCE := 100
 # Goes up whenever an older save can't be read any more.
 # 2 has buildings in it. Both open here, but a game from before buildings must never open a 2.
 # 3 has the bigger land, which an older game would read as all in the wrong place.
-const SAVE_FORMAT := 3
+# 4 has shop zones, and an older game would sell what was private.
+const SAVE_FORMAT := 4
 # The longest tag the host sends back with an answer.
 const MOST_TAG := 48
-const OPENS := [1, 2, 3]
+const OPENS := [1, 2, 3, 4]
 # Everything anyone can be seen holding.
 static var _IN_HAND: Array = Things.ITEMS.keys() + [Things.HAMMER]
 # The last few mornings of each land are kept here too, in case an evening goes wrong.
@@ -738,6 +739,9 @@ static func _is_usable(found: Dictionary) -> bool:
 	if not ["builds", "people"].all(func(field): return land.get(field) is Dictionary and land[field].values().all(func(one): return one is Dictionary)):
 		return false
 	if not Carpentry.is_sound(land):
+		return false
+	# A broken zone is mended when it opens. See Zones.drop_bad.
+	if not ["zones", "kept_out"].all(func(field): return land.get(field, {}) is Dictionary):
 		return false
 	return (found.today.has_all(["sold", "gathered"]) and land.has_all(["number", "day", "hour", "money", "wild", "dents", "builds", "next_id", "people", "report"])
 		and land.wild.values().all(func(what): return Things.WILD.has(what)) and land.builds.values().all(func(build): return Things.BUILDS.has(build.what))
