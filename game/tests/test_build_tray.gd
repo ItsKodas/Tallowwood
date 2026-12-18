@@ -123,3 +123,74 @@ func test_counts_show_have_and_need(t):
 	t.eq(fridge.parts(), [{"item": "planks", "text": "40/8", "is_short": false}, {"item": "glass", "text": "0/1", "is_short": true}], "")
 	t.ok(fridge.parts_fit(), "both fit across the card: %s of %s" % [fridge._parts_width(), BuildTray.Tile.inner_width(fridge._each())])
 	tray.free()
+
+
+func shape_card(tray: BuildTray, name: String) -> Variant:
+	return tray.tiles().filter(func(tile): return tile.title() == name)[0]
+
+
+func test_buildings_has_one_card_per_shape(t):
+	PieceKinds.forget()
+	var tray := make_tray(func(_item: String) -> int: return 9)
+	await frames()
+	tray.open_category(BuildTray.BUILDINGS)
+	t.eq(tray.tiles().map(func(tile): return tile.what), ["timber_floor", "timber_wall", "timber_window", "door", "serving_window"], "")
+	t.eq(shape_card(tray, "Window").kinds.size(), 4, "a window comes in four")
+	t.eq(shape_card(tray, "Door").kinds.size(), 1, "a door in one")
+	tray.free()
+
+
+func test_choosing_a_kind_changes_the_card(t):
+	PieceKinds.forget()
+	var has := {"bricks": 5, "glass": 0}
+	var tray := make_tray(func(item: String) -> int: return has.get(item, 0))
+	await frames()
+	var drawn := []
+	tray.piece_picked.connect(func(what): drawn.append(what))
+	tray.open_category(BuildTray.BUILDINGS)
+	tray.choose_kind("stone_glass_window")
+	var window: Variant = shape_card(tray, "Window")
+	t.eq(window.what, "stone_glass_window", "")
+	t.eq(window.parts(), [{"item": "bricks", "text": "5/2", "is_short": false}, {"item": "glass", "text": "0/1", "is_short": true}], "")
+	t.ok(window.tooltip_text.contains("Stone glass window"), window.tooltip_text)
+	t.eq(drawn, [], "choosing doesn't start drawing")
+	tray.open_category("Storage")
+	tray.open_category(BuildTray.BUILDINGS)
+	t.eq(shape_card(tray, "Window").what, "stone_glass_window", "reopening keeps it")
+	PieceKinds.forget()
+	tray.free()
+
+
+func click_at(tile: Control, at: Vector2, is_down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = is_down
+	event.position = at
+	tile._gui_input(event)
+
+
+func test_clicking_a_chip_picks_not_draws(t):
+	PieceKinds.forget()
+	var tray := make_tray(func(_item: String) -> int: return 9)
+	await frames(3)
+	var drawn := []
+	tray.piece_picked.connect(func(what): drawn.append(what))
+	tray.open_category(BuildTray.BUILDINGS)
+	await frames(3)
+	var wall: Variant = shape_card(tray, "Wall")
+	click_at(wall, wall.chip_rect(1).get_center(), true)
+	wall.pressed.emit()
+	click_at(wall, wall.chip_rect(1).get_center(), false)
+	t.eq(wall.what, "stone_wall", "")
+	t.eq(drawn, [], "a chip doesn't draw")
+	click_at(wall, Vector2(wall.size.x / 2.0, 20.0), true)
+	wall.pressed.emit()
+	t.eq(drawn, ["stone_wall"], "the picture does")
+	PieceKinds.forget()
+	tray.free()
+
+
+func test_piece_kinds_cycle(t):
+	t.eq(PieceKinds.next("stone_glass_window"), "timber_window", "wraps round")
+	t.eq(PieceKinds.next("door"), "door", "")
+	t.eq(PieceKinds.kinds_of("crate"), ["crate"], "")
