@@ -195,4 +195,4 @@
     - X and clicks on the switch;
     - the holding card for a wall, a crate and Take down.
   - Take a screenshot.
-- [ ] **Step 6: Commit** with the message "Build mode: a holding card shows what's picked and how many I can build".
+- [ ] **Step 6: Add a line to `game/CHANGELOG.md` under the version in progress, then commit** with the message "Build mode: a holding card shows what's picked and how many I can build".
