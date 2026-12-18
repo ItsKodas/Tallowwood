@@ -371,6 +371,14 @@ func start_drawing(piece: String) -> void:
 	what = piece
 
 
+# Another kind of what I'm drawing, such as stone for timber. Unlike start_drawing this keeps a drag in progress.
+func swap_piece(piece: String) -> void:
+	if mode != DRAWING:
+		return
+	drafting.swap(piece)
+	what = piece
+
+
 func pick_shape(shape: String) -> void:
 	drafting.shape = shape
 	if mode == DRAWING:

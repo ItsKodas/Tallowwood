@@ -200,6 +200,34 @@ func test_line_drag_becomes_jobs(t):
 	finish()
 
 
+# C swaps the kind part-way through a line, and the whole line is the new kind.
+func test_c_mid_drag_keeps_the_line(t):
+	PieceKinds.forget()
+	await begin()
+	main.build_mode.pick("timber_wall", true)
+	main.hands.pick_shape(Drafting.LINE)
+	var from := Edges.between(near(2, 3), near(2, 4))
+	var to := Edges.between(near(5, 3), near(5, 4))
+	point_at_wall(from)
+	_mouse(true)
+	await frames(1)
+	point_at(Edges.middle(to), 0.3)
+	await frames(2)
+	press(KEY_C)
+	await frames(2)
+	t.eq(main.hands.what, "stone_wall", "swapped part-way")
+	t.ok(main.hands.drafting.is_dragging(), "and the drag goes on")
+	_mouse(false)
+	await frames(1)
+	tell()
+	await frames(2)
+	tell()
+	var laid := Pieces.laid("stone_wall", from, to, false)
+	t.eq(land.state.plans.size(), laid.size(), "as many planned as without the C")
+	t.ok(land.state.plans.values().all(func(plan): return plan.what == "stone_wall"), "and all stone")
+	finish()
+
+
 func test_drag_over_friend_walls_and_new_floors_puts_floors_first(t):
 	await begin()
 	var low := near(2, 3)
