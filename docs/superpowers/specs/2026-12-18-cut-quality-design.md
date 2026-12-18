@@ -1,7 +1,7 @@
 # Cut quality at the prep table: a first taste of trade levels
 
 **Status:** talked through with the owner on 18 December 2026, then reviewed by a builder check and three critics, whose
-fixes are in. Not yet approved by the owner, and four questions for them are still open (marked **Open**). Their choices are
+fixes are in, and the owner answered the four questions the reviews raised. Not yet approved by the owner. Their choices are
 marked *(owner)*; the rest are mine, marked *(my call)*, for them to change. It builds on the hands-on prep design,
 `2026-12-18-hands-on-prep-design.md`, and changes only its first step, Chop.
 
@@ -22,7 +22,8 @@ real levels design to weigh. *(from the fun critic)*
 
 ## What the owner decided
 
-- **Each cut is rated Poor, Good or Perfect**, with a little pop-up. *(owner)*
+- **Each cut is rated on three steps**, with a little pop-up. *(owner, who first said "poor, good, perfect!"; the words were
+  then changed, below)*
 - **A cut is rated by how close it lands to a mark** on the food, not by timing. *(owner, choosing "Aim at the mark" over a
   bobbing knife)*
 - **It gives XP that's only for show**, kept nowhere. *(owner: "for now it can be fake xp just for the concept")*
@@ -33,22 +34,19 @@ real levels design to weigh. *(from the fun critic)*
 This overrides one line of the hands-on prep design, whose "Not doing" listed "Grades, stars, scores or a countdown". The
 owner's new idea brings in grades for cuts. There's still no countdown and no overall score for a lot.
 
-## Open: for the owner
+## The owner's answers to the reviewers' questions
 
-1. **The foods are tiny for aiming.** Each food picture is 11 pixels across (13 with its dark edge), and a radish is about
-   6 of those. Three marks on it are only 1.5 to 3 picture pixels apart, about 9 to 16 screen pixels at 1080p. *My pick:* draw
-   each whole food **twice as big** while it waits to be chopped (it still falls into the same small pieces), so the marks
-   are about 18 to 33 screen pixels apart. The three foods still fit side by side. The other ways: one food at a time, big in the
-   middle of the board; or keep the size and accept fine aiming.
-2. **Who gets the trial?** *My pick:* only the owner for now: it's off unless switched on, nothing goes in the changelog,
-   and friends and Steam players don't see it. The other way is everyone in the next release, marked as a trial, which
-   needs a setting to turn it off and a note in the changelog.
-3. **The words.** The owner said "poor, good, perfect!". The closeness critic says a yellow "Perfect!" floating up is the
-   signature of rhythm and arcade games, and suggests the game's own plainer voice: "Spot on", "Near enough" and "Bit off".
-   "Bit off" is also gentler than "Poor".
-4. **Whose level is it?** The owner said levels belong to trades. The game plan's trades table gives "preps fresh plates"
-   to the **Grower** at dusk, and the Cook does slow dishes and new recipes. *My pick:* call the bar "Cook" anyway, since a
-   trial label sets no rule, but the owner may want "Grower", or just "Prep".
+1. **Each whole food is drawn twice as big** while it waits to be chopped, so the marks are about 18 to 33 screen pixels
+   apart at 1080p. It still falls into the same small pieces, and the three foods still fit side by side. *(owner)* Each
+   food picture is 11 pixels across (13 with its dark edge), and a radish is about 6 of those, so at the old size three
+   marks were only 9 to 16 screen pixels apart.
+2. **Only the owner gets it for now.** *(owner)* It's on when the game runs from the project folder, as the owner runs it,
+   and off in exported builds, so the Steam build and the release zip don't have it, and nothing goes in the changelog.
+   *(my call, for how)*
+3. **The words are "Spot on", "Near enough" and "Bit off"**, in the game's plainer voice, rather than "Perfect!", "Good"
+   and "Poor". *(owner, taking the closeness critic's suggestion)*
+4. **The bar says "Cook".** *(owner)* The game plan's trades table gives "preps fresh plates" to the Grower; a trial label
+   sets no rule for the real levels.
 
 ## Goals
 
@@ -100,7 +98,7 @@ owner's new idea brings in grades for cuts. There's still no countdown and no ov
 
 ### The marks
 
-Each whole food shows **three short pencil ticks**, at its top and bottom edges, like a carpenter marking timber, rather than
+Each whole food is drawn **twice as big** as now while it waits to be chopped, and shows **three short pencil ticks**, at its top and bottom edges, like a carpenter marking timber, rather than
 a line across it. They're spaced evenly across the **part of the picture you can see**, not the whole square it sits in, so
 a radish gets its marks on the radish. Each tick sits on a whole pixel column. *(my call, from the closeness critic and the
 builder check)*
@@ -119,12 +117,12 @@ A click on a food still cuts it, anywhere on its slot, and a cut is never refuse
 
 | Rating | How far from the mark | XP |
 |---|---|---|
-| top | within a quarter of the gap between marks | 10 |
-| middle | within half the gap | 7 |
-| bottom | further off (past the outer marks, or off the food) | 4 |
+| **Spot on** | within a quarter of the gap between marks | 10 |
+| **Near enough** | within half the gap | 7 |
+| **Bit off** | further off (past the outer marks, or off the food) | 4 |
 
-Most clicks near the food score the middle rating or better, so the top one is something to get good at without the
-bottom one being common. The bottom one still gives a fair share of XP, so it never reads as nothing. *(my call, from the fun
+Most clicks near the food score Near enough or better, so Spot on is something to get good at without Bit off being common.
+Bit off still gives a fair share of XP, so it never reads as nothing. *(my call, from the fun
 critic: 10, 5 and 1 made a poor cut feel like near zero)*
 
 The gap is drawn where the cut really landed, so an off cut leaves a slice that's visibly too thin or too fat. Once a food
@@ -135,7 +133,7 @@ the count)*
 
 ### The pop-up
 
-Each cut shows its rating in pixel letters above the food. Top in warm yellow, middle in white, bottom in a soft grey, with
+Each cut shows its rating in pixel letters above the food. "Spot on" in warm yellow, "Near enough" in white, "Bit off" in a soft grey, with
 no "+XP" numbers: "+5" and "+6" already mean plates in the strip. *(my call, from the closeness critic)* The next cut on the
 same food replaces it, so three quick cuts don't pile up. It floats up and fades over about half a second, drawn over the
 board so it's never cut off at the board's edge, and never blocks a click.
@@ -185,7 +183,7 @@ I checked their claims against the code before acting.
 | Found | Fix |
 |---|---|
 | The XP would reset every visit: the strip is freed when it closes | Kept in one small trial file that outlives the strip |
-| The food is 13 pixels wide, not 18, so the zones were far tighter than "a fingertip" | Zones measured in shares of the gap between marks; the food size is **Open** question 1 |
+| The food is 13 pixels wide, not 18, so the zones were far tighter than "a fingertip" | Zones measured in shares of the gap between marks, and the owner chose foods drawn twice as big |
 | Marks on a 13-pixel picture fall between pixels, and on a radish the outer ones miss the radish | Ticks on whole columns, across the visible part |
 | A cut off the food would draw its gap on bare wood | A cut past the edge cuts at the edge |
 | The knife can't reach the outer marks | It reaches the whole food, blade at the mouse |
@@ -198,10 +196,10 @@ I checked their claims against the code before acting.
 | "+10 XP" floating up is RuneScape's XP drops, and clashes with "+5" plates | No numbers in the pop-up |
 | "Cook 3!" with a chime is RuneScape's level-up | A plain line, no chime, no "!" |
 | A line across the food is Cooking Mama's dotted guide | Carpenter's ticks at the edges, kept after the cut |
-| "Poor / Good / Perfect!" is the rhythm-game judgement line | **Open** question 3 |
-| The trades table gives prep to the Grower, not the Cook | **Open** question 4 |
-| It isn't clear whether friends and Steam players get it | **Open** question 2 |
-| Aiming may slow a practised lot | Bigger zones and the nearest-mark rule; bigger foods if the owner agrees |
+| "Poor / Good / Perfect!" is the rhythm-game judgement line | The owner chose "Spot on / Near enough / Bit off" |
+| The trades table gives prep to the Grower, not the Cook | The owner kept "Cook" |
+| It isn't clear whether friends and Steam players get it | The owner only, for now: off in exported builds |
+| Aiming may slow a practised lot | Bigger zones, the nearest-mark rule and foods twice as big |
 | The trial teaches that levels reward aim | Said plainly above that it isn't a proposal for real levels |
 
 What the reviewers said is worth protecting: a poor cut costs nothing and makes no bad sound; the cut lands where you click,
