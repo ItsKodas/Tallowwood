@@ -290,18 +290,24 @@ func store_for(name: String) -> bool:
 		return false
 	var state := _home().state
 	var over := goods.duplicate()
+	var ids := []
+	var copies := {}
 	for id in state.builds:
 		var build: Dictionary = state.builds[id]
 		if not build.has("slots") or build.left > 0 or Things.is_loose(build.what):
 			continue
-		var slots: Array = build.slots.duplicate(true)
-		for item in over.keys():
-			if Homestead.takes(build.what, item):
-				over[item] = Bag.put(slots, item, over[item])
+		ids.append(id)
+		copies[id] = build.slots.duplicate(true)
+	for item in over.keys():
+		for id in Storing.wanting_first(state, ids, item):
+			if Homestead.takes(state.builds[id].what, item):
+				over[item] = Bag.put(copies[id], item, over[item])
 				if over[item] == 0:
 					over.erase(item)
-		if slots != build.slots:
-			_home().set_build(id, {"slots": slots})
+					break
+	for id in ids:
+		if copies[id] != state.builds[id].slots:
+			_home().set_build(id, {"slots": copies[id]})
 	if over == goods:
 		return false
 	_put(name, {"jobs": [], "ready": over, "left": 0.0})
@@ -385,7 +391,7 @@ func _find_room(who: Variant) -> void:
 		var stores := Homestead.storage_for(land.state, Plot.middle_of(land.state.builds[who]), true)
 		for item in work.ready:
 			var left: int = work.ready[item]
-			for id in stores:
+			for id in Storing.wanting_first(land.state, stores, item):
 				var build: Dictionary = land.state.builds[id]
 				if left == 0 or Things.is_loose(build.what) or not Homestead.takes(build.what, item):
 					continue

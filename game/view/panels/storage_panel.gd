@@ -5,8 +5,12 @@ extends ChunkyPanel
 # in. The right button moves one.
 
 signal closed
+# Open the phone's Storage app on this one.
+signal set_up(id: int)
 
 const HINT := "Click to move a stack, or right click for one. " + Clicks.HINT + "."
+
+const SET_UP := "Set up"
 
 const PALLET_HINT := "Click a stack to take it, or right click for one. The pallet's gone once it's empty."
 
@@ -25,6 +29,12 @@ var _slots: SlotRow
 var _is_pallet := false
 var _who := Chunky.label("")
 var _switch := ChunkyButton.new([])
+# What it takes, if it can be set up, and what's in it that doesn't belong. {line: all it says, and in how many lines at
+# most}, and {line: that and the width it was last fitted to}.
+var _takes: PixelLabel = null
+var _strays: PixelLabel = null
+var _says := {}
+var _was := {}
 # Mine, so it can be put in from as well as the hotbar.
 var pack_row := SlotRow.new(8)
 
@@ -66,7 +76,21 @@ func _init(build_id: int) -> void:
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var all := ChunkyButton.new([{"words": "Take everything"}, {"key": "Hold F"}], take_all, true)
 	_hold_button = all if _is_pallet else put_matching
-	var parts := [Chunky.label(Things.BUILDS[build.what].name, Chunky.TITLE), shown, Chunky.paragraph(hint, 300.0, Brush.WORDS - 1, Chunky.FAINT)]
+	var parts := [Chunky.label(Things.BUILDS[build.what].name, Chunky.TITLE), shown]
+	var bottom: Control = close
+	if Storing.can_set(build.what):
+		_takes = Chunky.paragraph("", 300.0, Brush.WORDS - 1)
+		_strays = Chunky.paragraph("", 300.0, Brush.WORDS - 1, StorageMap.STRAY)
+		# They're wider once they're laid out, and more of the list fits.
+		for line in [_takes, _strays]:
+			line.resized.connect(_fit.bind(line))
+		parts += [_takes, _strays]
+		# Set up goes beside Close, so the tallest panel still fits above the hotbar in the smallest room.
+		var gap := Control.new()
+		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bottom = Chunky.row([ChunkyButton.new([{"words": SET_UP}], func(): set_up.emit(id)), gap, close])
+	parts.append(Chunky.paragraph(hint, 300.0, Brush.WORDS - 1, Chunky.FAINT))
 	pack_row.list = "pack"
 	pack_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	pack_row.clicked.connect(func(slot, is_right):
@@ -74,7 +98,7 @@ func _init(build_id: int) -> void:
 		if mine != null:
 			Session.ask("store", {"id": id, "slot": slot, "many": Clicks.of_stack(mine.count, is_right), "list": "pack"}))
 	var pack := Chunky.stack([Chunky.label("Your backpack", Brush.WORDS - 1, Chunky.FAINT), pack_row], 4)
-	super(parts + ([Chunky.row([all])] if _is_pallet else ([Chunky.row([_who, _switch])] if sells else []) + [Chunky.row(buttons), pack]) + [close])
+	super(parts + ([Chunky.row([all])] if _is_pallet else ([Chunky.row([_who, _switch])] if sells else []) + [Chunky.row(buttons), pack]) + [bottom])
 	var unuseds: Array = [_who, _switch, put_matching, put_all] if _is_pallet else [all]
 	unuseds += [take_one, take_lots, _many, _bar] if _heap == "" else [_slots, put_all] + ([] if sells else [_who, _switch])
 	for unused: Node in unuseds:
@@ -147,12 +171,61 @@ func refresh() -> void:
 		var most := most_in(slots.size(), _heap)
 		_many.text = "%d of %d" % [Bag.count(slots, _heap), most]
 		_bar.share = float(Bag.count(slots, _heap)) / most
+	if _takes != null:
+		var build: Dictionary = Session.state.builds[id]
+		var strays := Storing.strays(build)
+		# Two lines of what it takes and one of what doesn't belong, so the tallest panel still fits above the hotbar in the
+		# smallest room. Set up shows the rest.
+		_says[_takes] = ["Takes: %s" % takes_words(build.get("takes")), 2]
+		_says[_strays] = [StorageApp.strays_words(strays), 1]
+		_strays.visible = not strays.is_empty()
+		_fit(_takes)
+		_fit(_strays)
 	if _is_pallet:
 		return
 	if _heap != "" and not _heap in Things.GOODS:
 		return
 	_who.text = "Private" if _is_private() else "Drivers can buy these"
 	_switch.parts = [{"words": "Let drivers buy" if _is_private() else "Make private"}]
+
+
+# What a setup takes, in words: the tags, then the items. No setup is Anything. An item with a tag's name, such as wood
+# after Wood, isn't said twice.
+static func takes_words(takes: Variant) -> String:
+	if takes == null:
+		return StorageApp.ANYTHING
+	var names: Array = takes.tags.duplicate()
+	var tags: Array = takes.tags.map(func(tag: String) -> String: return tag.to_lower())
+	for item: String in takes.items:
+		var name: String = Things.ITEMS[item].name
+		if not name.to_lower() in tags:
+			names.append(name)
+	return ", ".join(names) if not names.is_empty() else "Nothing"
+
+
+func _fit(line: PixelLabel) -> void:
+	if not _says.has(line):
+		return
+	var width := maxf(line.wraps_at, line.size.x)
+	var says: Array = _says[line]
+	if says + [width] != _was.get(line):
+		_was[line] = says + [width]
+		line.text = fitted(says[0], width, line.font_size, says[1])
+
+
+# A list of names in two lines at most, or as many as it's given, ending in dots after the last name that fits. Set up
+# shows the rest.
+static func fitted(words: String, width: float, font_size := Brush.WORDS - 1, lines := 2) -> String:
+	var most := Brush.words_size("\n".join(range(lines).map(func(_i): return "A")), -1.0, font_size).y
+	if Brush.words_size(words, width, font_size).y <= most:
+		return words
+	var names := words.split(", ")
+	while names.size() > 1:
+		names.resize(names.size() - 1)
+		var out := ", ".join(names) + "…"
+		if Brush.words_size(out, width, font_size).y <= most:
+			return out
+	return Brush.trimmed(words, width, font_size)
 
 
 func _is_private() -> bool:

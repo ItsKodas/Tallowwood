@@ -741,7 +741,7 @@ static func _is_usable(found: Dictionary) -> bool:
 		return false
 	return (found.today.has_all(["sold", "gathered"]) and land.has_all(["number", "day", "hour", "money", "wild", "dents", "builds", "next_id", "people", "report"])
 		and land.wild.values().all(func(what): return Things.WILD.has(what)) and land.builds.values().all(func(build): return Things.BUILDS.has(build.what))
-		and land.people.values().all(func(person): return _are_goods(person.bar) and _are_goods(person.get("pack") if person.get("pack") is Array else [])) and land.builds.values().all(func(build): return _are_goods(build.get("slots", [])) and build.get("is_private", false) is bool)
+		and land.people.values().all(func(person): return _are_goods(person.bar) and _are_goods(person.get("pack") if person.get("pack") is Array else [])) and land.builds.values().all(func(build): return _are_goods(build.get("slots", [])) and build.get("is_private", false) is bool and Storing.is_sound(build.get("takes")))
 		and found.places.has_all(land.people.keys()) and found.tokens.has_all(land.people.keys()))
 
 
