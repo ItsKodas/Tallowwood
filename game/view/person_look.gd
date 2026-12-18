@@ -16,7 +16,7 @@ const SCYTHE_SLOPE := 0.55
 # Tools are made as big as they are on the ground and at the bench. In someone's hands they're smaller, to suit them.
 # Steel tongs with darker tips.
 const TONGS_TIPS := Color("5d666b")
-const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 1.0, "hoe": 0.72, "tongs": 0.82, "watering_can": 0.8}
+const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 1.0, "hoe": 0.72, "tongs": 0.82, "watering_can": 0.8, "knife": 0.5}
 # A larger build is the same shapes made wider, side to side and front to back, so it needs no shapes of its own. The head
 # stays as it is.
 const LARGER := {"torso": 1.18, "limbs": 1.12, "boots": 1.05}
@@ -350,6 +350,12 @@ static func _make_tool(what: String) -> Mesh:
 		_scythe(blocks)
 		return blocks.mesh(Blocks.person())
 	var long: float = {"hammer": 0.42, "saw": 0.16, "hoe": 0.92, "tongs": 0.58}.get(what, 0.8)
+	if what == "knife":
+		# A short dark handle and a broad blade, its sharp edge to the front.
+		blocks.box(Vector3(0.0, 0.06, 0.0), Vector3(0.06, 0.13, 0.06), Paint.BLANKET)
+		blocks.box(Vector3(0.0, 0.25, 0.02), Vector3(0.025, 0.26, 0.1), Paint.STEEL)
+		blocks.box(Vector3(0.0, 0.25, 0.08), Vector3(0.03, 0.26, 0.025), Paint.CHINA)
+		return blocks.mesh(Blocks.person())
 	if what == "tongs":
 		# Two steel arms from a grip, splitting into two dark prongs at the end.
 		blocks.box(Vector3(0.0, 0.07, 0.0), Vector3(0.08, 0.14, 0.08), Paint.SLATS)

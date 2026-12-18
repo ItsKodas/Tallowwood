@@ -680,6 +680,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return staff.set_up(name, args.name, args.fields) if _are(args, {"name": TYPE_STRING, "fields": TYPE_DICTIONARY}) else NONSENSE
 		"stop_prep":
 			return kitchen.stop(name)
+		"prep_done":
+			return kitchen.prep_done(name, args.id, args.dish, args.again) if _are(args, {"id": TYPE_INT, "dish": TYPE_STRING, "again": TYPE_BOOL}) else NONSENSE
 		"take_plate":
 			return kitchen.take_plate(name, args.id, args.dish) if _are(args, {"id": TYPE_INT, "dish": TYPE_STRING}) else NONSENSE
 		"put_plates":

@@ -4,7 +4,8 @@ extends RefCounted
 # Making food, carrying plates and serving it, on the host. Customers are in Traffic.
 #
 # state.prepping is {name: {id, dish, left, of}}: who's at a prep table, making what, with how many seconds to go out of how
-# many. A person's plates are what's in their hands, and old_plates which of those are from yesterday. A counter's ticket
+# many. That's staff, who wait out a bar. Players make a lot by hand on their own PC instead: {id, dish, by_hand, took, lot},
+# with how long it's taken so far and which lot in a row it is, and done and again once they've said it's packed. A person's plates are what's in their hands, and old_plates which of those are from yesterday. A counter's ticket
 # is {id, dish}: who's at the front and what they want.
 #
 # A fridge keeps what's made one night. Its yesterdays is {dish: how many}: how many of its plates were made yesterday,
@@ -32,6 +33,13 @@ func step(seconds: float) -> void:
 		if table.is_empty() or at == null or Plot.far_from(at, Plot.area(table)) > Dishes.STAYS_WITHIN:
 			_stop(name, Dishes.MOVED_AWAY)
 			continue
+		if job.get("by_hand", false):
+			job.took += seconds
+			if job.get("done", false) and job.took >= Dishes.HAND_SECONDS:
+				_finish_by_hand(name, job)
+			elif job.took > Dishes.HAND_LONGEST:
+				_stop(name, "")
+			continue
 		job.left -= seconds
 		if job.left <= 0.0:
 			_finish(name, job)
@@ -56,6 +64,10 @@ func prep(name: String, id: int, dish: String) -> String:
 	var off := "" if is_staff else home.why_not_reach(name, table)
 	if off != "":
 		return off
+	# Asking again for what I'm already making changes nothing.
+	var mine: Dictionary = state.get("prepping", {}).get(name, {})
+	if not is_staff and mine.get("by_hand", false) and mine.id == id and mine.dish == dish:
+		return ""
 	var in_the_way := ""
 	for other in state.get("prepping", {}).keys():
 		if other != name and state.prepping[other].id == id:
@@ -71,9 +83,33 @@ func prep(name: String, id: int, dish: String) -> String:
 	# Staff make way for us, once we can really start.
 	if in_the_way != "":
 		_stop(in_the_way, "")
-	var seconds := Dishes.PREP_SECONDS * (Dishes.STAFF_SLOWER if is_staff else 1.0)
-	home.change({"do": "prepping", "name": name, "job": {"id": id, "dish": dish, "left": seconds, "of": seconds}})
+	if is_staff:
+		var seconds := Dishes.PREP_SECONDS * Dishes.STAFF_SLOWER
+		home.change({"do": "prepping", "name": name, "job": {"id": id, "dish": dish, "left": seconds, "of": seconds}})
+	else:
+		home.change({"do": "prepping", "name": name, "job": {"id": id, "dish": dish, "by_hand": true, "took": 0.0, "lot": 1}})
 	return ""
+
+
+# A player's lot is packed. Never refused for being quick: it's held till the host's floor, then made. With again, the same
+# dish starts over straight after, if there's enough, so staff at the table don't step back in between lots.
+func prep_done(name: String, id: int, dish: String, again: bool) -> String:
+	var home := _home()
+	var job: Dictionary = home.state.get("prepping", {}).get(name, {})
+	if not job.get("by_hand", false) or job.id != id or job.dish != dish or job.get("done", false):
+		return Homestead.NONSENSE
+	if job.took < Dishes.HAND_SECONDS:
+		home.change({"do": "prepping", "name": name, "job": job.merged({"done": true, "again": again}, true)})
+		return ""
+	_finish_by_hand(name, job.merged({"again": again}, true))
+	return ""
+
+
+func _finish_by_hand(name: String, job: Dictionary) -> void:
+	_finish(name, job)
+	if job.get("again", false) and not _home().state.get("prepping", {}).has(name) and prep(name, job.id, job.dish) == "":
+		var next: Dictionary = _home().state.prepping[name]
+		_home().change({"do": "prepping", "name": name, "job": next.merged({"lot": job.lot + 1}, true)})
 
 
 func stop(name: String) -> String:
