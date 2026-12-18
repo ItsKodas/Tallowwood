@@ -63,7 +63,7 @@ func prep(name: String, id: int, dish: String) -> String:
 				return SOMEONE_THERE
 			in_the_way = other
 	var recipe: Dictionary = Dishes.RECIPES[dish]
-	var pockets := Pockets.new(home, name, 0, Plot.middle_of(table))
+	var pockets := Pockets.new(home, name, 0, Plot.middle_of(table), cooks_from(state, table))
 	if not recipe.takes.keys().all(func(item): return pockets.count(item) >= recipe.takes[item]):
 		return Carpentry.still_needs(recipe.takes, pockets.count)
 	if fridge_room(state, table, dish) < recipe.gives:
@@ -90,7 +90,7 @@ func _finish(name: String, job: Dictionary) -> void:
 	var home := _home()
 	var table: Dictionary = home.state.builds[job.id]
 	var recipe: Dictionary = Dishes.RECIPES[job.dish]
-	var pockets := Pockets.new(home, name, 0, Plot.middle_of(table))
+	var pockets := Pockets.new(home, name, 0, Plot.middle_of(table), cooks_from(home.state, table))
 	if not pockets.take(recipe.takes):
 		_stop(name, Dishes.RAN_OUT)
 		return
@@ -109,9 +109,67 @@ func _finish(name: String, job: Dictionary) -> void:
 	home.change({"do": "made_dish", "by": name, "id": job.id, "dish": job.dish, "many": recipe.gives, "at": Plot.middle_of(table)})
 
 
-# The fridges a table puts what it makes in, nearest first.
+# The fridges a table puts what it makes in. In a zone with a counter or bell, the zone's, nearest first, then the back
+# store's near the table that a counter or bell of the zone can fetch from. Otherwise those near the table, nearest first.
 static func fridges(state: Dictionary, table: Dictionary) -> Array:
-	return Homestead.storage_for(state, Plot.middle_of(table), true).filter(func(id): return state.builds[id].what == "fridge")
+	var middle := Plot.middle_of(table)
+	var near: Array = Homestead.storage_for(state, middle, true).filter(func(id): return state.builds[id].what == "fridge")
+	var zone := Zones.kitchen_zone(state, table)
+	if zone == 0:
+		return near
+	var spots: Array = Zones.shops_in(state, zone).filter(func(id): return state.builds[id].what != "sign").map(func(id): return Plot.middle_of(state.builds[id]))
+	var own := _nearest_first(state, middle, Zones.storage_in(state, zone).filter(func(id): return state.builds[id].what == "fridge"))
+	return own + _back_store(state, near).filter(func(id):
+		var at := Plot.middle_of(state.builds[id])
+		return spots.any(func(spot): return at.distance_to(spot) < Staff.LOOKS_WITHIN))
+
+
+# The storage a table cooks from. In a zone with a counter or bell, all the zone's, nearest first, then the back store's
+# near the table, and never another zone's. Otherwise what's near the table, as anyone's.
+static func cooks_from(state: Dictionary, table: Dictionary) -> Array:
+	var middle := Plot.middle_of(table)
+	var near := Homestead.storage_for(state, middle, true)
+	var zone := Zones.kitchen_zone(state, table)
+	if zone == 0:
+		return near
+	return _nearest_first(state, middle, Zones.storage_in(state, zone)) + _back_store(state, near)
+
+
+# The fridges a counter or bell's staff fetch from: those in its zone, and the back store's within 14. Outside every zone,
+# any within 14.
+static func fridges_for_counter(state: Dictionary, counter: Dictionary) -> Array:
+	var middle := Plot.middle_of(counter)
+	var all: Array = state.builds.keys().filter(func(id): return state.builds[id].what == "fridge")
+	var near := all.filter(func(id): return Plot.middle_of(state.builds[id]).distance_to(middle) < Staff.LOOKS_WITHIN)
+	var zone := Zones.zone_at(state, Zones.cell_of(state, counter))
+	if zone == 0:
+		return near
+	var own := all.filter(func(id): return Zones.zone_of(state, id) == zone) if Zones.serves(state, zone) else []
+	return own + _back_store(state, near)
+
+
+# Storage in no zone, or a fridge or prep table in one with nowhere to serve from, which works as back store.
+static func _back_store(state: Dictionary, ids: Array) -> Array:
+	# {zone: whether it serves}, so each is only worked out once.
+	var serves := {}
+	return ids.filter(func(id):
+		var build: Dictionary = state.builds[id]
+		var zone := Zones.zone_of(state, id)
+		if zone == 0 or not Zones.is_kitchen(build):
+			return zone == 0
+		if not serves.has(zone):
+			serves[zone] = Zones.serves(state, zone)
+		return not serves[zone])
+
+
+# Storage that has its slots, nearest the spot first, the lower id on a tie.
+static func _nearest_first(state: Dictionary, spot: Vector2, ids: Array) -> Array:
+	var out := ids.filter(func(id): return state.builds[id].has("slots"))
+	out.sort_custom(func(a, b):
+		var far_a := Plot.far_from(spot, Plot.area(state.builds[a]))
+		var far_b := Plot.far_from(spot, Plot.area(state.builds[b]))
+		return far_a < far_b if far_a != far_b else a < b)
+	return out
 
 
 static func fridge_room(state: Dictionary, table: Dictionary, dish: String) -> int:

@@ -272,11 +272,11 @@ func _counter(walker: Dictionary, id: int, counter: Dictionary) -> void:
 	walker.way = fridge.way
 
 
-# The nearest fridge with this in it that they can walk to: {id, way}.
+# The nearest fridge the counter fetches from with this in it, that they can walk to: {id, way}.
 func _fridge_with(counter: Dictionary, dish: String, from: Vector2) -> Dictionary:
 	var state := _home().state
 	var blocked := _home().in_the_way()
-	var ids: Array = state.builds.keys().filter(func(id): return state.builds[id].what == "fridge" and Bag.count(state.builds[id].slots, dish) > 0 and Plot.middle_of(state.builds[id]).distance_to(Plot.middle_of(counter)) < LOOKS_WITHIN)
+	var ids: Array = Kitchen.fridges_for_counter(state, counter).filter(func(id): return Bag.count(state.builds[id].slots, dish) > 0)
 	ids.sort_custom(func(a, b): return Plot.middle_of(state.builds[a]).distance_to(from) < Plot.middle_of(state.builds[b]).distance_to(from))
 	for id in ids:
 		var goals := Plot.beside(state.builds[id], blocked)
@@ -334,12 +334,14 @@ func _prep(walker: Dictionary, id: int, table: Dictionary) -> void:
 		home.kitchen.prep(walker.name, id, dish)
 
 
-# What's on a menu and running low in this table's fridges, that there's enough to make. The lowest first.
+# What's on a menu and running low in this table's fridges, that there's enough to make. The lowest first. A table in a
+# zone with a counter or bell only makes for the zone's menus.
 static func wanted_dish(home: Homestead, name: String, table: Dictionary) -> String:
 	var state := home.state
+	var zone := Zones.kitchen_zone(state, table)
 	var menu := []
 	for id in state.builds:
-		if Dishes.is_serving_spot(state, state.builds[id]):
+		if Dishes.is_serving_spot(state, state.builds[id]) and (zone == 0 or Zones.zone_of(state, id) == zone):
 			for dish in Dishes.menu_at(state, id):
 				if not dish in menu:
 					menu.append(dish)
@@ -348,7 +350,7 @@ static func wanted_dish(home: Homestead, name: String, table: Dictionary) -> Str
 	for dish in menu:
 		have[dish] = fridges.reduce(func(sum, id): return sum + Bag.count(state.builds[id].slots, dish), 0)
 	menu.sort_custom(func(a, b): return have[a] < have[b])
-	var pockets := Pockets.new(home, name, 0, Plot.middle_of(table))
+	var pockets := Pockets.new(home, name, 0, Plot.middle_of(table), Kitchen.cooks_from(state, table))
 	for dish in menu:
 		var recipe: Dictionary = Dishes.RECIPES[dish]
 		if have[dish] < recipe.gives * LOW and Kitchen.fridge_room(state, table, dish) >= recipe.gives and recipe.takes.keys().all(func(item): return pockets.count(item) >= recipe.takes[item]):
