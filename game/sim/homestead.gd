@@ -2202,7 +2202,7 @@ static func why_no_bin(on: Dictionary, build: Dictionary) -> String:
 	return NO_BIN
 
 
-# All the rotten and burnt food in some storage, to a bin near it.
+# All the rotten and burnt food in some storage, and a hotbox's dried-out food, to a bin near it.
 func throw_out(name: String, id: int) -> String:
 	if not state.builds.has(id) or state.builds[id].left > 0:
 		return GONE
@@ -2218,6 +2218,11 @@ func throw_out(name: String, id: int) -> String:
 	var many := 0
 	for item: String in [Ages.ROTTEN, Ages.BURNT]:
 		many += Bag.take(slots, item, Bag.count(slots, item))
+	if Hot.dried_in(state.builds[id]) > 0:
+		for i in slots.size():
+			if slots[i] != null and Dishes.is_hot(slots[i].item) and not Hot.slot_is_hot(slots[i]):
+				many += slots[i].count
+				slots[i] = null
 	if many <= 0:
 		return NOTHING_ROTTEN_IN
 	set_build(id, {"slots": slots})

@@ -24,7 +24,7 @@ const WATER_UP := 2
 const WATER_COLOR := Color("5f9fe0")
 # The bright fridge mark's cold blue, apart from the salmon of StorageMap.STRAY.
 const BRIGHT_MARK := Color("7fd0ff")
-# The hotbox's flame mark: orange round a yellow core, as Sparks.flames burn.
+# The hotbox's bright flame mark: orange round a yellow core, as Sparks.flames burn.
 const FLAME := Color("f58f34")
 const FLAME_CORE := Color("fdd97a")
 # Its pixels, 3 by 4 from the top left: a tip, then wider, with the core low down where a flame burns hottest.
@@ -40,6 +40,7 @@ var slots := []:
 		if slots != value:
 			var is_resized: bool = value.size() != slots.size()
 			slots = value
+			_next_hot = _soonest_hot()
 			# So the words under the mouse keep up.
 			if _under >= 0 and _under < slots.size():
 				_look_at(_under)
@@ -105,6 +106,8 @@ var _pressed := -1
 var _pressed_at := Vector2.ZERO
 var _under := -1
 var _hour := -1
+# The soonest a hot stack shown here dries out, so its wisp, colour and words change then, not at the next hour.
+var _next_hot := INF
 
 
 func _init(columns: int) -> void:
@@ -118,15 +121,26 @@ func _ready() -> void:
 	_fit()
 
 
-# Food crosses into "use it today" and "on the turn" as the clock runs, so the look and the words follow it.
+# Food crosses into "use it today" and "on the turn" as the clock runs, and hot food dries out, so the look and the words
+# follow it.
 func _process(_delta: float) -> void:
 	var hour := floori(Ages.now)
-	if hour == _hour:
+	if hour == _hour and Ages.now < _next_hot:
 		return
 	_hour = hour
+	_next_hot = _soonest_hot()
 	queue_redraw()
 	if _under >= 0 and _under < slots.size():
 		_look_at(_under)
+
+
+# The hour the first hot stack here that's still hot dries out, or INF.
+func _soonest_hot() -> float:
+	var out := INF
+	for slot in slots:
+		if slot != null and Dishes.is_hot(slot.item) and Hot.slot_is_hot(slot):
+			out = minf(out, float(slot.hot))
+	return out
 
 
 func fit_to(count: int) -> void:
@@ -284,15 +298,25 @@ func _draw() -> void:
 func _draw_mark(rect: Rect2, each: float, level: int, best: String) -> void:
 	var corner := Vector2(rect.end.x - 5.0 * each, rect.position.y + 2.0 * each)
 	if best == "hotbox":
-		var alpha := 1.0 if level == 2 else FAINT_ALPHA
+		var colours := flame_colours(level)
 		for pixel in FLAME_PIXELS:
-			draw_rect(Rect2(corner + Vector2(pixel) * each, Vector2.ONE * each), Color(FLAME, alpha))
+			draw_rect(Rect2(corner + Vector2(pixel) * each, Vector2.ONE * each), colours[0])
 		for pixel in FLAME_CORE_PIXELS:
-			draw_rect(Rect2(corner + Vector2(pixel) * each, Vector2.ONE * each), Color(FLAME_CORE, alpha))
+			draw_rect(Rect2(corner + Vector2(pixel) * each, Vector2.ONE * each), colours[1])
 		return
-	var colour := BRIGHT_MARK if level == 2 else Color(PlainLook.FAINT, FAINT_ALPHA)
+	var colour := BRIGHT_MARK if level == 2 else faint_mark()
 	draw_rect(Rect2(corner, Vector2(3, 4) * each), colour)
 	draw_rect(Rect2(corner + Vector2(0, 1) * each, Vector2(3, 1) * each), Color(Brush.DARK, 0.7))
+
+
+# What every faint mark is drawn in: a see-through grey, so a mark where the food should be stays quiet.
+static func faint_mark() -> Color:
+	return Color(PlainLook.FAINT, FAINT_ALPHA)
+
+
+# The flame's [outside, core]: orange round yellow when bright, the faint grey when faint, like the fridge.
+static func flame_colours(level: int) -> Array:
+	return [FLAME, FLAME_CORE] if level == 2 else [faint_mark(), faint_mark()]
 
 
 # Steam off hot food: two pale pixels above the picture, one up and to the side of the other, swapping sides each game hour so

@@ -31,5 +31,27 @@ static func slot_words(slot: Dictionary) -> String:
 		return "Gone cold. It can't be served. Throw it in a bin."
 	var left := float(slot.hot) - Ages.now
 	if left > 1.0:
-		return "Keeps hot here for about %d more hours." % int(left)
+		var hours := int(left)
+		return "Keeps hot here for about %d more %s." % [hours, "hour" if hours == 1 else "hours"]
 	return "Dries out within the hour."
+
+
+# How many of a hot dish are still hot in these slots. Use it for every count of a hot dish: Bag.count counts dried stacks
+# too, which Bag.take never takes.
+static func hot_count(slots: Array, dish: String) -> int:
+	var total := 0
+	for slot in slots:
+		if slot != null and slot.item == dish and slot_is_hot(slot):
+			total += slot.count
+	return total
+
+
+# How many hot dishes in a hotbox have dried out: they can't be served, so they're thrown out with the rotten food.
+static func dried_in(build: Dictionary) -> int:
+	if build.get("what", "") != "hotbox":
+		return 0
+	var total := 0
+	for slot in build.get("slots", []):
+		if slot != null and Dishes.is_hot(slot.item) and not slot_is_hot(slot):
+			total += slot.count
+	return total

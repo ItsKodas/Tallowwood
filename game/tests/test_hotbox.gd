@@ -77,6 +77,32 @@ func test_hot_stacks_by_hour(t):
 	t.eq(Bag.stamp_of(row[1]), {"day": 5, "hot": 131.1}, "the stamp keeps hot")
 	t.eq(Ages.older({"day": 5, "hot": 131.1}, {"day": 5, "hot": 130.2}).hot, 130.2, "older takes the earlier hot")
 	t.ok(not Bag.same_stack(row[0], "hot_chips", {"day": 5}), "no hot is no hour")
+	t.eq(Ages.older({"day": 5, "hot": 131.1}, {"day": 5}).hot, 0.0, "no hot is cold, so the worse")
+	_reset()
+
+
+func test_never_onto_a_dried_stack_in_the_same_hour(t):
+	Ages.today = 5
+	Ages.now = 130.5
+	var row := Bag.empty(8)
+	row[0] = chips(2, 130.3, 5)
+	t.ok(not Bag.same_stack(row[0], "hot_chips", {"day": 5, "hot": 130.8}), "dried and hot don't stack")
+	t.eq(Bag.put(row, "hot_chips", 1, {"day": 5, "hot": 130.8}), 0, "")
+	t.eq([row[0], row[1]], [chips(2, 130.3, 5), chips(1, 130.8, 5)], "a stack of its own, still hot")
+	t.ok(Bag.same_stack(row[0], "hot_chips", {"day": 5, "hot": 130.1}), "two dried stacks of the hour still stack")
+	_reset()
+
+
+func test_hot_count_skips_dried_stacks(t):
+	Ages.today = 5
+	Ages.now = 125.0
+	var row := [chips(2, 124.0, 5), null, chips(3, 131.0, 5), {"item": "chicken_wings", "count": 4, "day": 5, "hot": 130.0}, chips(1, 125.5, 5)]
+	t.eq(Hot.hot_count(row, "hot_chips"), 4, "the two hot stacks")
+	t.eq(Bag.count(row, "hot_chips"), 6, "where Bag.count counts the dried one too")
+	t.eq(Hot.hot_count(row, "chicken_wings"), 4, "")
+	t.eq(Hot.hot_count([], "hot_chips"), 0, "")
+	Ages.now = 125.5
+	t.eq(Hot.hot_count(row, "hot_chips"), 3, "dry at its hour")
 	_reset()
 
 
@@ -93,10 +119,11 @@ func test_take_skips_cold_stacks(t):
 	t.eq(took, [{"day": 5, "hot": 131.0, "count": 1}], "")
 	t.eq(Bag.take(row, "hot_chips", 5), 1, "never the cold one, however many are asked for")
 	t.eq(row[0].count, 2, "")
-	row[1] = chips(3, 133.0, 5)
-	row[2] = chips(3, 130.5, 5)
+	# The one that dries sooner is at the lower index, so the ordinary food order (last slots first) would miss it.
+	row[1] = chips(3, 130.5, 5)
+	row[2] = chips(3, 133.0, 5)
 	t.eq(Bag.take(row, "hot_chips", 1), 1, "")
-	t.eq([row[1].count, row[2].count], [3, 2], "from the one that dries sooner")
+	t.eq([row[1].count, row[2].count], [2, 3], "from the one that dries sooner")
 	_reset()
 
 
@@ -123,6 +150,8 @@ func test_hot_words_and_stage(t):
 	t.eq(Hot.slot_words(hot), "Keeps hot here for about 6 more hours.", "")
 	t.eq(Ages.words(hot, "hotbox"), "Keeps hot here for about 6 more hours.", "")
 	t.eq(Ages.stage(hot), 0, "")
+	t.eq(Hot.slot_words(chips(2, 61.5, 2)), "Keeps hot here for about 1 more hour.", "one hour")
+	t.eq(Hot.slot_words(chips(2, 62.5, 2)), "Keeps hot here for about 2 more hours.", "two hours")
 	var drying := chips(2, 60.5, 2)
 	t.eq(Ages.words(drying, "hotbox"), "Dries out within the hour.", "")
 	t.eq(Ages.stage(drying), 0, "still hot")
@@ -254,4 +283,48 @@ func test_steams_while_food_is_hot(t):
 	var steam := Sparks.steam(0.25)
 	t.ok(not steam.emitting, "off until a hotbox has hot food")
 	steam.free()
+	_reset()
+
+
+func test_a_row_follows_food_drying_mid_hour(t):
+	Ages.today = 2
+	Ages.now = 60.2
+	var row := Spy.new(4)
+	row.place = "hotbox"
+	row.slots = [chips(2, 60.6, 2), chips(1, 66.0, 2), null, null]
+	row._process(0.0)
+	row._look_at(0)
+	t.eq(row.tooltip_text, "Hot chips\nDries out within the hour.", "")
+	Ages.now = 60.5
+	row._process(0.0)
+	t.eq(row.tooltip_text, "Hot chips\nDries out within the hour.", "not yet")
+	Ages.now = 60.7
+	row._process(0.0)
+	t.eq(row.tooltip_text, "Hot chips\nGone cold. It can't be served. Throw it in a bin.", "dried, in the same game hour")
+	t.eq(row.stage_of(row.slots[0]), 1, "")
+	t.eq(row._next_hot, 66.0, "the next one to dry")
+	row.free()
+	_reset()
+
+
+func test_faint_flame_is_grey_like_the_fridge(t):
+	t.eq(SlotRow.flame_colours(1), [SlotRow.faint_mark(), SlotRow.faint_mark()], "faint is the fridge's grey")
+	t.eq(SlotRow.faint_mark(), Color(PlainLook.FAINT, SlotRow.FAINT_ALPHA), "")
+	t.eq(SlotRow.flame_colours(2), [SlotRow.FLAME, SlotRow.FLAME_CORE], "bright is orange round yellow")
+
+
+func test_dried_food_can_be_thrown_out(t):
+	kitchen()
+	_at(2, 10.0)
+	var cell := Vector2i(30, 12)
+	var box := hotbox_of([chips(3, 9.5 + 48.0, 2), chips(2, 16.0 + 48.0, 2), {"item": "rotten_food", "count": 1}, {"item": "chicken_wings", "count": 2, "day": 2, "hot": 9.0 + 48.0}], cell)
+	put("bin", Vector2i(33, 12))
+	land._spots[SAM] = Vector2(cell) + Vector2(0.5, 1.5)
+	land.today.thrown_out = 0
+	t.eq(Hot.dried_in(land.state.builds[box]), 5, "the dried stacks")
+	t.eq(land.request(SAM, "throw_out", {"id": box}), "", "")
+	var slots: Array = land.state.builds[box].slots
+	t.eq(slots, [null, chips(2, 64.0, 2), null, null, null, null, null, null], "only the hot stack stays")
+	t.eq(land.today.thrown_out, 6, "dried and rotten, into the bin")
+	t.eq(Hot.dried_in({"what": "crate", "slots": [chips(1, 1.0, 2)]}), 0, "only a hotbox's")
 	_reset()

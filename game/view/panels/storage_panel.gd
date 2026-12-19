@@ -220,7 +220,7 @@ func refresh() -> void:
 
 # Only while there's rotten food in it. With no bin close, the button's greyed, and the tip says why.
 func _show_throw(build: Dictionary) -> void:
-	throw_button.visible = not _is_pallet and Ages.rotten_in(build.slots) > 0
+	throw_button.visible = not _is_pallet and Ages.rotten_in(build.slots) + Hot.dried_in(build) > 0
 	var why := Homestead.why_no_bin(Session.state, build)
 	throw_button.disabled = why != ""
 	throw_button.tooltip_text = why if why != "" else "Into the bin nearby"

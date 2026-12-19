@@ -43,7 +43,7 @@ static func stamp_of(slot: Dictionary) -> Dictionary:
 
 
 # True if this slot holds the item and, for food, of the same day as like (a stamp; {} is fresh today). Hot food also went in
-# within the same game hour.
+# within the same game hour, and is hot or dried out alike, so nothing put back goes cold at once on a dried stack.
 static func same_stack(slot: Variant, item: String, like: Dictionary) -> bool:
 	if slot == null or slot.item != item:
 		return false
@@ -51,7 +51,9 @@ static func same_stack(slot: Variant, item: String, like: Dictionary) -> bool:
 		return true
 	if Ages.day_of(slot) != Ages.day_of(like):
 		return false
-	return not Dishes.is_hot(item) or floori(slot.get("hot", 0.0)) == floori(like.get("hot", 0.0))
+	if not Dishes.is_hot(item):
+		return true
+	return floori(slot.get("hot", 0.0)) == floori(like.get("hot", 0.0)) and Hot.slot_is_hot(slot) == Hot.slot_is_hot(like)
 
 
 # The slot with this many in it, keeping its other fields. A stack that takes goods keeps the older stamp: an empty like is
