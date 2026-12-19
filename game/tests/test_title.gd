@@ -89,6 +89,7 @@ func test_the_signs_fit_every_window(t):
 			parts["exit"] = screen._exit
 			parts["settings"] = screen._settings
 			parts["newer"] = screen.newer
+			t.ok(not screen.newer.get_global_rect().intersects(view._sign.get_global_rect()), "the newer sign clears the title, %s" % where)
 			parts["music"] = music_button
 			parts["credit"] = screen._credit
 			if screen._version.visible:
