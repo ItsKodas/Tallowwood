@@ -1291,8 +1291,6 @@ func _what_now() -> Array:
 		return [{"words": "Going to bed"}, {"key": "Esc"}, {"words": "Stop"}]
 	if folks.is_seated() and hands.mode == "" and panel == null and not map.visible:
 		return [{"words": "Walk to get up"}, {"key": "C"}, {"words": "Craft"}]
-	if hands.mode == Hands.TAKING_DOWN:
-		return [{"words": "Click what to take down. You get everything back."}, {"key": "X"}, {"words": "Stop"}]
 	if hands.mode == Hands.HANGING:
 		var words := hands.note if hands.note != "" else "Click the next post or wall" if hands.is_hanging_from() else Hands.HOOK_HINT
 		var undo := [{"key": "Backspace"}, {"words": "Undo"}] if hands.can_undo() else []
@@ -1558,7 +1556,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Placing from the map stops first, and the map closes with the next one.
 		if _to_bed != null:
 			_to_bed = null
-		elif build_mode.is_on and not around.has_menu() and hands.selection() != Rect2i():
+		elif build_mode.is_on and not around.has_menu() and hands.is_dragging():
+			hands.call_off_drag()
+		elif build_mode.is_on and not around.has_menu() and hands.has_selection():
 			hands.clear_selection()
 		elif build_mode.is_on and not around.has_menu():
 			build_mode.back()
@@ -1582,7 +1582,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		_hear_mouse(event)
 	elif event is InputEventKey and event.pressed and not event.echo and build_mode.is_on:
-		if folks.keys.are_free_but(build_mode) and event.keycode == KEY_DELETE and hands.selection() != Rect2i():
+		if folks.keys.are_free_but(build_mode) and event.keycode == KEY_DELETE and hands.has_selection():
 			hands.delete_selection()
 		elif folks.keys.are_free_but(build_mode):
 			build_mode.hear_key(event)
@@ -1618,10 +1618,7 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 				return
 			hands.press(event.pressed)
 		MOUSE_BUTTON_RIGHT:
-			# In build mode a right click on something takes hold of it to move it, whatever tool's picked.
-			if event.pressed and build_mode.is_on and hands.mode != Hands.MOVING and hands.take_hold_at_pointer():
-				_stopped_at = Time.get_ticks_msec()
-			elif event.pressed and hands.mode == Hands.MOVING:
+			if event.pressed and hands.mode == Hands.MOVING:
 				hands.grab()
 				_stopped_at = Time.get_ticks_msec()
 			elif event.pressed and hands.mode != "":

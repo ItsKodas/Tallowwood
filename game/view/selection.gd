@@ -32,6 +32,8 @@ const TAKE_DOWN := "Take down"
 const MARK := "Mark to come down"
 const CLEAR_MARKS := "Clear marks"
 const CALL_OFF := "Call off the move"
+# Taking down more than this many built things and pieces in Build asks first.
+const ASKS_OVER := 10
 
 
 static func _empty() -> Dictionary:

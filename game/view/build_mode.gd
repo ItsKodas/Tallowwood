@@ -107,10 +107,7 @@ func pick_tool(picked: String) -> void:
 	tool = picked
 	_main.tray.set_tool(picked)
 	_main.hands.build_tool = picked
-	if picked == TAKE_DOWN:
-		_main.hands.start_taking_down()
-	else:
-		_main.hands.stop()
+	_main.hands.stop()
 
 
 # Something from the tray to place, or a piece of a building to draw.
