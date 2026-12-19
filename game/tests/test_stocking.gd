@@ -764,3 +764,38 @@ func test_a_stockpile_is_used_by_its_own_zone_and_the_back_store_by_all(t):
 	t.eq(Zones.zone_of(land.state, home), 0, "in the back store")
 	var trip := Stocking.plan(land.state, Vector2(30, 5), Stocking.no_holds())
 	t.eq(trip.get("pickups", []).map(func(p): return p.id), [home], "the back store's pile is used")
+
+
+# A stockpile in the back store, a whole trip: the wood ends up in the crate.
+func test_a_trip_from_a_back_store_stockpile_fills_the_crate(t):
+	shop()
+	land.set_build(crate_in, {"takes": {"tags": [], "items": ["wood"]}})
+	var home := put("wood_stockpile", Vector2i(70, 40))
+	fill(home, {"wood": 40})
+	t.eq(Zones.zone_of(land.state, home), 0, "in the back store")
+	stocker()
+	trip_done()
+	var moved := Bag.count(land.state.builds[crate_in].slots, "wood")
+	t.ok(moved > 0, "wood landed in the crate")
+	t.eq(Bag.count(land.state.builds[home].slots, "wood"), 40 - moved, "and left the stockpile")
+
+
+# A trip planned before the stockpile's zone changed, with a pick-up from another zone's stockpile: it takes nothing.
+func test_a_stale_pickup_from_another_zones_stockpile_takes_nothing(t):
+	shop()
+	land.change({"do": "zone", "id": land.state.next_zone, "zone": {"name": "Shed", "cells": {Vector2i(50, 20): true, Vector2i(51, 20): true, Vector2i(52, 20): true, Vector2i(50, 21): true, Vector2i(51, 21): true, Vector2i(52, 21): true}, "by": SAM, "is_auto": false, "is_painted": true}})
+	var other := put("wood_stockpile", Vector2i(50, 20))
+	fill(other, {"wood": 40})
+	t.ok(Zones.zone_of(land.state, other) not in [0, zone], "in another zone")
+	stocker()
+	var walker: Dictionary = land.staff.walker_of("Mo")
+	walker.loads = []
+	walker.trip = {"zone": zone, "pickups": [{"id": other, "item": "wood", "many": 10}], "drops": [{"id": crate_in, "item": "wood", "many": 10, "kind": "fill"}], "stage": 0}
+	land.staff.trips._pick_up(walker, walker.trip.pickups[0], land.state.builds[other])
+	t.eq(walker.loads, [], "nothing picked up")
+	t.eq(Bag.count(land.state.builds[other].slots, "wood"), 40, "all still there")
+	var own := put("wood_stockpile", Vector2i(25, 12))
+	fill(own, {"wood": 40})
+	t.eq(Zones.zone_of(land.state, own), zone, "")
+	land.staff.trips._pick_up(walker, {"id": own, "item": "wood", "many": 10}, land.state.builds[own])
+	t.eq(Bag.count(land.state.builds[own].slots, "wood"), 30, "the trip's own zone's stockpile gives")

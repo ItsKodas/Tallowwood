@@ -188,5 +188,5 @@ func test_a_good_in_a_crate_and_the_pile_gives_no_pile_note(t):
 	fill(pile, {"wood": 40})
 	for id in land.state.builds:
 		if land.state.builds[id].what == "crate":
-			fill(id, {"wood": 5})
-	t.ok(Stocking.note(land.state, zone_here) != Stocking.only_in_pile("wood"), "")
+			fill(id, {"wood": Bag.stack_of("wood")})
+	t.eq(Stocking.note(land.state, zone_here), Stocking.ALL_IT_NEEDS % "Stall", "no pile note: it's in a crate")
