@@ -5,6 +5,9 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
+- The big 4WD wagons on the highway look like a real Aussie bush 4WD now: a black bull bar with round amber and white
+  driving lights, tinted windows, side steps, two black roof bars, tall tail lights, mud flaps and chunky all-terrain
+  tyres. Half of them are silver.
 - Build mode: the Buildings tab has one card for each shape, with chips for its kinds. Pick a chip, or press C while
   drawing to change kind. Place and Take down are one switch, and X flips it. A card above the tray shows what you've
   picked, its name and how many you can build.

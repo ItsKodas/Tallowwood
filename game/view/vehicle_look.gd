@@ -29,6 +29,14 @@ const COLS_STRIPE := Color("f4c94f")
 const CURTAIN := [Color("ded0bb"), Color("96bcd0"), Color("c06c43")]
 const FLASHES: Array[Color] = [Color("ff3b30"), Color("3d6bff")]
 const BEAM_LENGTH := 4.5
+# The 4WD's, after the owner's own: silver paint, tinted windows, black plastic bull bar, steps and mud flaps, amber and
+# white driving lights, and tall red tail lights.
+const SILVER := Color("a9b2b9")
+const TINT := Color("47536d")
+const PLASTIC := Color("3b3641")
+const AMBER := Color("f5a03a")
+const TAIL := Color("d94a3d")
+const STEP := Color("8f979b")
 
 var kind: String
 # What it's towing, which turns round the hitch, or null.
@@ -47,6 +55,8 @@ var _turning: Array[MeshInstance3D] = []
 var _rolled := 0.0
 var _was: Variant = null
 var _flash: OmniLight3D
+# The hub every wheel has, if it's always the same one for this kind.
+var _hub := ""
 
 
 func _init(vehicle: Dictionary) -> void:
@@ -66,7 +76,7 @@ func _init(vehicle: Dictionary) -> void:
 			_caravan(towed, cab)
 		"car":
 			if is_four_wd(vehicle):
-				_four_wd(blocks, cab)
+				_four_wd(blocks, four_wd_paint(vehicle.id))
 			else:
 				_car(blocks, cab)
 		"truck":
@@ -82,7 +92,7 @@ func _init(vehicle: Dictionary) -> void:
 		add_child(trailer)
 	for spot in _wheel_spots:
 		var wheel := MeshInstance3D.new()
-		wheel.mesh = wheel_mesh(spot[2], HUBS[(vehicle.id * 7 + _kind_number()) % HUBS.size()])
+		wheel.mesh = wheel_mesh(spot[2], _hub if _hub != "" else HUBS[(vehicle.id * 7 + _kind_number()) % HUBS.size()])
 		wheel.set_meta("from", fposmod(vehicle.id * 2.3 + _turning.size() * 1.7, TAU))
 		wheel.position = Vector3(spot[1], spot[2], 0.0)
 		wheel.set_meta("radius", spot[2])
@@ -255,30 +265,85 @@ static func is_four_wd(vehicle: Dictionary) -> bool:
 	return vehicle.kind == "car" and not vehicle.get("col", false) and int(vehicle.id / CABS.size()) % 3 == 1
 
 
-# A tall, square 4WD wagon: big tyres, a stripe along the side, a roof rack, a bull bar and a spare wheel on the back door.
-func _four_wd(blocks: Blocks, color: Color) -> void:
-	_wheels(blocks, [FRONT_WHEELS.car + 0.02, BACK_WHEELS.car - 0.02], 0.21)
-	# Wheel arches, a shade darker.
-	for x in [FRONT_WHEELS.car + 0.02, BACK_WHEELS.car - 0.02]:
-		blocks.box(Vector3(x, 0.44, 0.0), Vector3(0.5, 0.06, 0.84), color.darkened(0.2))
-	blocks.box(Vector3(0.0, 0.43, 0.0), Vector3(1.84, 0.28, 0.78), color)
-	blocks.box(Vector3(0.0, 0.4, 0.0), Vector3(1.86, 0.06, 0.8), Color("f2e8d4"))
-	blocks.box(Vector3(0.0, 0.32, 0.0), Vector3(1.82, 0.06, 0.79), color.darkened(0.35))
-	blocks.box(Vector3(0.68, 0.59, 0.0), Vector3(0.46, 0.05, 0.7), color.lightened(0.08))
-	blocks.box(Vector3(-0.24, 0.72, 0.0), Vector3(1.3, 0.3, 0.68), GLASS)
-	for x in [-0.86, -0.42, 0.04, 0.4]:
-		blocks.box(Vector3(x, 0.72, 0.0), Vector3(0.07, 0.31, 0.7), color)
-	blocks.box(Vector3(-0.24, 0.9, 0.0), Vector3(1.32, 0.07, 0.7), color.lightened(0.15))
-	# A roof rack.
-	for x in [-0.72, -0.24, 0.24]:
-		blocks.box(Vector3(x, 0.97, 0.0), Vector3(0.04, 0.05, 0.72), CHROME)
-	for z in [-0.34, 0.34]:
-		blocks.box(Vector3(-0.24, 1.0, z), Vector3(1.04, 0.03, 0.03), CHROME)
-	# The spare on the back door.
-	blocks.tube(Vector3(-1.06, 0.56, 0.0), 0.12, 0.17, 0.17, TYRE, 8, Basis(Vector3.FORWARD, PI / 2.0))
-	blocks.tube(Vector3(-1.08, 0.56, 0.0), 0.02, 0.09, 0.09, color.lightened(0.1), 6, Basis(Vector3.FORWARD, PI / 2.0))
-	blocks.box(Vector3(-0.93, 0.5, 0.0), Vector3(0.04, 0.08, 0.7), Blocks.lamp(Color("d94a3d")))
-	_front(blocks, 0.93, 0.46, 0.64)
+# Half of them are silver, like the owner's. The rest come in the colour the car would have been.
+static func four_wd_paint(id: int) -> Color:
+	return SILVER if id % 2 == 0 else CABS[id % CABS.size()]
+
+
+# A tall, square 4WD wagon, drawn after the owner's: a long band of tinted windows, a black plastic bull bar with round
+# driving lights, side steps, a roof rack of two black bars, a spare wheel on the back door, tall tail lights and mud
+# flaps, on chunky all-terrain tyres. The car's right is +z.
+func _four_wd(blocks: Blocks, paint: Color) -> void:
+	_hub = "all_terrain"
+	var axles := [FRONT_WHEELS.car + 0.02, BACK_WHEELS.car - 0.02]
+	_wheels(blocks, axles, 0.21)
+	blocks.box(Vector3(0.0, 0.27, 0.0), Vector3(1.66, 0.06, 0.66), TYRE.lightened(0.1))
+	blocks.box(Vector3(0.0, 0.46, 0.0), Vector3(1.84, 0.3, 0.78), paint)
+	# Flared wheel arches, and a black rubbing strip along the doors between them.
+	for x in axles:
+		blocks.box(Vector3(x, 0.47, 0.0), Vector3(0.52, 0.09, 0.83), paint.darkened(0.1))
+	blocks.box(Vector3(0.0, 0.41, 0.0), Vector3(0.66, 0.035, 0.8), PLASTIC)
+	# Side steps between the wheels.
+	for z in [-0.41, 0.41]:
+		blocks.box(Vector3(0.0, 0.3, z), Vector3(0.66, 0.035, 0.07), STEP)
+	blocks.box(Vector3(0.68, 0.625, 0.0), Vector3(0.5, 0.03, 0.72), paint.lightened(0.08))
+	# The windows, all tinted, with black pillars between them so they read as one long band, and a raked windscreen in
+	# a frame of the paint.
+	blocks.box(Vector3(-0.3, 0.745, 0.0), Vector3(1.18, 0.27, 0.7), TINT)
+	for x in [-0.06, -0.48]:
+		blocks.box(Vector3(x, 0.745, 0.0), Vector3(0.05, 0.27, 0.71), PLASTIC)
+	for z in [-0.33, 0.33]:
+		blocks.box(Vector3(-0.87, 0.745, z), Vector3(0.06, 0.27, 0.06), paint)
+	var rake := Basis(Vector3.BACK, 0.42)
+	blocks.box(Vector3(0.35, 0.745, 0.0), Vector3(0.12, 0.29, 0.72), paint, rake)
+	blocks.box(Vector3(0.355, 0.745, 0.0), Vector3(0.12, 0.25, 0.62), TINT, rake)
+	blocks.box(Vector3(-0.28, 0.895, 0.0), Vector3(1.24, 0.05, 0.72), paint.lightened(0.12))
+	# Big black mirrors.
+	for z in [-0.42, 0.42]:
+		blocks.box(Vector3(0.42, 0.67, z), Vector3(0.05, 0.09, 0.07), PLASTIC)
+	# A roof rack: low rails and two black bars across.
+	for z in [-0.32, 0.32]:
+		blocks.box(Vector3(-0.3, 0.93, z), Vector3(1.06, 0.025, 0.04), PLASTIC)
+	for x in [0.06, -0.62]:
+		blocks.box(Vector3(x, 0.955, 0.0), Vector3(0.05, 0.03, 0.76), PLASTIC)
+	_four_wd_front(blocks, 0.92)
+	_four_wd_back(blocks, paint, -0.92)
+
+
+# A black grille between big clear headlights, and a black plastic bull bar: a bumper with round amber and white driving
+# lights each side, a hoop over the grille, and a small one round each corner.
+func _four_wd_front(blocks: Blocks, x: float) -> void:
+	blocks.box(Vector3(x + 0.005, 0.52, 0.0), Vector3(0.03, 0.15, 0.34), TYRE)
+	blocks.box(Vector3(x + 0.015, 0.52, 0.0), Vector3(0.01, 0.02, 0.32), PLASTIC.lightened(0.15))
+	for z in [-1.0, 1.0]:
+		blocks.box(Vector3(x + 0.005, 0.535, z * 0.265), Vector3(0.04, 0.1, 0.15), Blocks.lamp(HEADLIGHT))
+		blocks.box(Vector3(x + 0.005, 0.47, z * 0.32), Vector3(0.04, 0.035, 0.06), Blocks.lamp(AMBER))
+	blocks.box(Vector3(x + 0.05, 0.37, 0.0), Vector3(0.1, 0.14, 0.82), PLASTIC)
+	blocks.box(Vector3(x + 0.03, 0.28, 0.0), Vector3(0.08, 0.05, 0.6), PLASTIC.darkened(0.15))
+	for z in [-1.0, 1.0]:
+		blocks.box(Vector3(x + 0.08, 0.52, z * 0.19), Vector3(0.05, 0.2, 0.05), PLASTIC)
+		blocks.box(Vector3(x + 0.06, 0.5, z * 0.39), Vector3(0.05, 0.14, 0.04), PLASTIC)
+		for light in [[0.34, AMBER], [0.25, HEADLIGHT]]:
+			blocks.tube(Vector3(x + 0.1, 0.375, z * light[0]), 0.01, 0.035, 0.035, Blocks.lamp(light[1]), 6, Basis(Vector3.BACK, -PI / 2.0))
+	blocks.box(Vector3(x + 0.08, 0.61, 0.0), Vector3(0.05, 0.04, 0.43), PLASTIC)
+
+
+# The back door with the spare on it, right of the middle, and a black housing for the plate left of it. Tall red tail
+# lights up the corners, a bumper with a tow bar, and black mud flaps behind the back wheels.
+func _four_wd_back(blocks: Blocks, paint: Color, x: float) -> void:
+	for z in [-1.0, 1.0]:
+		blocks.box(Vector3(x - 0.005, 0.53, z * 0.34), Vector3(0.04, 0.16, 0.08), Blocks.lamp(TAIL))
+		blocks.box(Vector3(x - 0.005, 0.625, z * 0.34), Vector3(0.04, 0.03, 0.08), Paint.CHINA)
+		blocks.box(Vector3(x - 0.065, 0.35, z * 0.3), Vector3(0.02, 0.03, 0.1), Blocks.lamp(TAIL))
+		blocks.box(Vector3(BACK_WHEELS.car - 0.26, 0.29, z * 0.37), Vector3(0.02, 0.13, 0.12), PLASTIC)
+	blocks.box(Vector3(x - 0.02, 0.34, 0.0), Vector3(0.08, 0.08, 0.8), paint.darkened(0.15))
+	blocks.box(Vector3(x - 0.07, 0.3, 0.0), Vector3(0.06, 0.04, 0.05), TYRE)
+	blocks.box(Vector3(x - 0.01, 0.48, -0.12), Vector3(0.03, 0.12, 0.17), PLASTIC)
+	blocks.box(Vector3(x - 0.025, 0.5, -0.12), Vector3(0.01, 0.045, 0.12), Paint.POST)
+	var facing_back := Basis(Vector3.BACK, PI / 2.0)
+	blocks.tube(Vector3(x - 0.02, 0.52, 0.12), 0.11, 0.17, 0.17, TYRE, 8, facing_back)
+	blocks.tube(Vector3(x - 0.13, 0.52, 0.12), 0.015, 0.1, 0.1, SILVER.lightened(0.1), 6, facing_back)
+	blocks.tube(Vector3(x - 0.145, 0.52, 0.12), 0.01, 0.035, 0.035, PLASTIC, 6, facing_back)
 
 
 # A station wagon with roof racks.
@@ -315,7 +380,8 @@ func _wheels(blocks: Blocks, along: Array, radius: float) -> void:
 
 
 # A pair of wheels on an axle, centred on it. Hubs differ from one vehicle to the next: chrome with a ring of nuts, plain
-# white steel ones with holes round them, or dark alloys with spokes. Nothing's painted right across, so they don't all
+# white steel ones with holes round them, or dark alloys with spokes. A 4WD always has dark alloys on chunky all-terrain
+# tyres. Nothing's painted right across, so they don't all
 # flash the same line as they turn.
 const HUBS := ["chrome", "steel", "alloy"]
 const STEEL := Color("e9e2d2")
@@ -326,18 +392,27 @@ static func wheel_mesh(radius: float, hub: String) -> Mesh:
 	return Blocks.keep("vehicle wheels %.3f %s" % [radius, hub], func():
 		var blocks := Blocks.new()
 		var across := Basis(Vector3.RIGHT, PI / 2.0)
-		var color: Color = {"chrome": CHROME, "steel": STEEL, "alloy": ALLOY}[hub]
-		var marks: Color = {"chrome": CHROME.darkened(0.45), "steel": TYRE.lightened(0.05), "alloy": CHROME.darkened(0.1)}[hub]
-		var many: int = {"chrome": 5, "steel": 4, "alloy": 5}[hub]
-		var out_at: float = {"chrome": 0.28, "steel": 0.4, "alloy": 0.32}[hub]
+		var color: Color = {"chrome": CHROME, "steel": STEEL, "alloy": ALLOY, "all_terrain": ALLOY}[hub]
+		var marks: Color = {"chrome": CHROME.darkened(0.45), "steel": TYRE.lightened(0.05), "alloy": CHROME.darkened(0.1), "all_terrain": CHROME.darkened(0.2)}[hub]
+		var many: int = {"chrome": 5, "steel": 4, "alloy": 5, "all_terrain": 6}[hub]
+		var out_at: float = {"chrome": 0.28, "steel": 0.4, "alloy": 0.32, "all_terrain": 0.32}[hub]
 		for side in [[-0.43, -0.44], [0.29, 0.43]]:
 			blocks.tube(Vector3(0.0, 0.0, side[0]), 0.14, radius, radius, TYRE, 8, across)
 			blocks.tube(Vector3(0.0, 0.0, side[1]), 0.02, radius * 0.58, radius * 0.58, color, 8, across)
 			var face: float = side[1] - 0.005 if side[1] < 0.0 else side[1] + 0.025
 			for i in many:
 				var round_it := Vector2.UP.rotated(TAU * i / many) * radius * out_at
-				var big: float = radius * (0.2 if hub == "alloy" else 0.13)
-				blocks.box(Vector3(round_it.x, round_it.y, face), Vector3(big, big if hub != "alloy" else radius * 0.3, 0.02), marks, Basis(Vector3.BACK, TAU * i / many))
+				var is_spoked: bool = hub in ["alloy", "all_terrain"]
+				var big: float = radius * (0.2 if is_spoked else 0.13)
+				blocks.box(Vector3(round_it.x, round_it.y, face), Vector3(big, big if not is_spoked else radius * 0.3, 0.02), marks, Basis(Vector3.BACK, TAU * i / many))
+			# Chunky tread: blocks that stand out of the tyre all round, so its edge is knobbly, and show on its wall.
+			if hub == "all_terrain":
+				var tyre_middle: float = side[0] + 0.07
+				var outer: float = side[0] - 0.005 if side[0] < 0.0 else side[0] + 0.145
+				for i in 10:
+					var turn := Basis(Vector3.BACK, TAU * (i + 0.25) / 10.0)
+					blocks.box(turn * Vector3(0.0, radius * 0.97, tyre_middle), Vector3(radius * 0.32, radius * 0.16, 0.15), TYRE.lightened(0.06), turn)
+					blocks.box(turn * Vector3(0.0, radius * 0.86, outer), Vector3(radius * 0.24, radius * 0.12, 0.01), TYRE.lightened(0.14), turn)
 		return blocks.mesh())
 
 

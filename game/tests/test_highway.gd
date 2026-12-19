@@ -73,15 +73,44 @@ func test_the_first_look_traffic_is_whole(t):
 	highway.free()
 
 
-# Some cars are a tall 4WD wagon, the same length on the road, in every colour.
+# Some cars are a tall 4WD wagon, the same length on the road. Half of them are silver, like the owner's, and the rest
+# come in the other cars' colours.
 func test_some_cars_are_a_four_wd(t):
 	var fours := range(60).filter(func(id): return VehicleLook.is_four_wd({"kind": "car", "id": id, "col": false}))
 	t.ok(fours.size() >= 15 and fours.size() <= 25, "about a third: %d" % fours.size())
-	t.eq(fours.map(func(id): return id % VehicleLook.CABS.size()).reduce(func(seen, c): seen[c] = true; return seen, {}).size(), VehicleLook.CABS.size(), "in every colour")
 	t.ok(not VehicleLook.is_four_wd({"kind": "ute", "id": 6, "col": false}), "never a ute")
+	var paints := fours.map(func(id): return VehicleLook.four_wd_paint(id))
+	t.eq(paints.count(VehicleLook.SILVER), fours.size() / 2, "half are silver")
+	var others := {}
+	for paint in paints:
+		if paint != VehicleLook.SILVER:
+			t.ok(paint in VehicleLook.CABS, "the rest in a car colour: %s" % paint)
+			others[paint] = true
+	t.ok(others.size() >= 3, "and not all the same one: %d" % others.size())
+	t.ok(not range(60).any(func(id): return VehicleLook.CABS[id % VehicleLook.CABS.size()] == VehicleLook.SILVER), "no station wagon is silver")
 	var look := VehicleLook.new({"kind": "car", "id": fours[0], "col": false})
 	t.ok(look.shapes()[0].mesh.get_aabb().end.y > 0.95, "taller than a station wagon")
 	look.free()
+
+
+# The 4WD is drawn after the owner's: tinted windows, a black bull bar with amber and white driving lights, tall red tail
+# lights, and chunky all-terrain tyres on dark alloys.
+func test_the_four_wd_looks_like_the_owners(t):
+	var id: int = range(60).filter(func(id): return VehicleLook.is_four_wd({"kind": "car", "id": id, "col": false}))[0]
+	var look := VehicleLook.new({"kind": "car", "id": id, "col": false})
+	var colors: PackedColorArray = look.shapes()[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	t.ok(VehicleLook.SILVER in colors, "silver")
+	t.ok(VehicleLook.TINT in colors and not VehicleLook.GLASS in colors, "tinted glass")
+	t.ok(VehicleLook.PLASTIC in colors and not VehicleLook.CHROME in colors, "black plastic, no chrome")
+	for lamp in [VehicleLook.AMBER, VehicleLook.HEADLIGHT, VehicleLook.TAIL]:
+		t.ok(Blocks.lamp(lamp) in colors, "lights up at night: %s" % lamp)
+	for wheel in look._turning:
+		t.eq(wheel.mesh, VehicleLook.wheel_mesh(0.21, "all_terrain"), "all-terrain tyres")
+	look.free()
+	var wagon := VehicleLook.new({"kind": "car", "id": 1, "col": false})
+	t.ok(wagon._turning[0].mesh != VehicleLook.wheel_mesh(0.17, "all_terrain"), "a station wagon's are ordinary")
+	t.ok(VehicleLook.GLASS in wagon.shapes()[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR], "and its glass is clear")
+	wagon.free()
 
 
 # Wheels turn as it rolls along, the other way when it backs up, and still while it's stopped.
