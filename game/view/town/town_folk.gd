@@ -1,0 +1,120 @@
+class_name TownFolk
+extends Node3D
+
+# Tallowwood's own people, the same on every PC and never in the save: Lorna and Bert behind their counters, two locals on the
+# benches and one looking in the newsagency's window. They're figures in fixed looks, drawn as everyone is. A keeper says
+# hello once a visit, when I first come within HELLO_WITHIN of them while their shop is open.
+
+const LORNA := "town:lorna"
+const BERT := "town:bert"
+const HELLO_WITHIN := 4.0
+# Strangers' soft shades, so they never look like one of us.
+const LOOKS := {
+	LORNA: {"gender": "female", "skin": "honey", "build": "regular", "height": "middle", "hair": "bun", "hair_color": "grey",
+		"top": "cardigan", "color": "rose", "pants": "jeans", "pants_color": "navy", "glasses": "plain", "eyes": "round"},
+	BERT: {"gender": "male", "skin": "sand", "build": "larger", "height": "tall", "hair": "thinning", "hair_color": "white",
+		"beard": "mustache", "top": "button", "color": "stone", "pants": "cargo", "pants_color": "khaki", "nose": "broad"},
+	"town:local 0": {"gender": "male", "skin": "brown", "build": "regular", "height": "short", "hair": "short", "hair_color": "grey",
+		"hat": "widebrim", "top": "flannel", "color": "brick", "pants": "jeans", "pants_color": "charcoal"},
+	"town:local 1": {"gender": "female", "skin": "ivory", "build": "regular", "height": "middle", "hair": "long", "hair_color": "red",
+		"top": "tee", "color": "sage", "pants": "shorts", "pants_color": "olive", "glasses": "sunnies"},
+	"town:local 2": {"gender": "male", "skin": "bronze", "build": "larger", "height": "middle", "hair": "buzz", "hair_color": "black",
+		"hat": "cap", "top": "polo", "color": "denim", "pants": "track", "pants_color": "navy"},
+}
+const KEEPERS := {LORNA: "lornas", BERT: "berts"}
+# Where the locals are: on a bench, by its index in Town.BENCHES, or standing, facing the newsagency's window.
+const LOCALS := [
+	{"id": "town:local 0", "bench": 0},
+	{"id": "town:local 1", "bench": 1},
+	{"id": "town:local 2", "at": Vector2(43.5, 16.6), "facing": -PI / 2.0},
+]
+
+var _people := {}
+# Where each one is, and the way they face: fixed.
+var _places := {}
+# The shops whose keeper has said hello this visit.
+var _greeted := {}
+
+
+func _init() -> void:
+	visible = false
+
+
+# Into town: everyone in place and dressed, and the keepers ready to say hello again.
+func arrive() -> void:
+	visible = true
+	_greeted.clear()
+	if not _people.is_empty():
+		return
+	var builds: Dictionary = Town.layout().builds
+	for id in KEEPERS:
+		var shop: String = KEEPERS[id]
+		var counter: Dictionary = builds[Town.counter(shop)]
+		var way := Vector2(Plot.side_way("front", counter.turn))
+		_places[id] = {"at": Town.keeper_spot(shop), "facing": way.angle(), "high": -1.0}
+	for one in LOCALS:
+		if one.has("bench"):
+			var bench := _bench(builds, Town.BENCHES[one.bench])
+			var seat := Plot.seat(bench, 0, false)
+			var sits: Array = Rest.SITS["bench"]
+			_places[one.id] = {"at": seat.at + Vector2.from_angle(seat.facing) * sits[1], "facing": seat.facing, "high": sits[0]}
+		else:
+			_places[one.id] = {"at": one.at, "facing": one.facing, "high": -1.0}
+	for id in LOOKS:
+		var look: Dictionary = Looks.filled(LOOKS[id])
+		while not PersonLook.is_ready(look):
+			PersonLook.make_one(look)
+		var person := Person.new()
+		person.wear(look)
+		person.sit(_places[id].high)
+		add_child(person)
+		_people[id] = person
+		person.stand_at(_places[id].at, _places[id].facing, 0.0)
+
+
+func leave() -> void:
+	visible = false
+
+
+func keepers() -> Array:
+	return KEEPERS.keys().filter(func(id): return _people.has(id)).map(func(id): return _people[id])
+
+
+func locals() -> Array:
+	return LOCALS.filter(func(one): return _people.has(one.id)).map(func(one): return _people[one.id])
+
+
+# Once a frame, with where I am and the hour: they breathe and shift as anyone standing does. Gives [[who, words]] for each
+# keeper who says hello now.
+func step(seconds: float, me: Vector2, hour: float) -> Array:
+	var out := []
+	if not visible:
+		return out
+	for id in _people:
+		_people[id].stand_at(_places[id].at, _places[id].facing, seconds)
+	if not Town.is_open(hour):
+		return out
+	for id in KEEPERS:
+		var shop: String = KEEPERS[id]
+		if not _greeted.has(shop) and _people.has(id) and me.distance_to(_places[id].at) <= HELLO_WITHIN and Town.shop_at(me) == shop:
+			_greeted[shop] = true
+			var hellos: Array = Town.SHOPS[shop].hellos
+			out.append([id, hellos[randi() % hellos.size()]])
+	return out
+
+
+# Where to write over one of them, or null for anyone else.
+func above(id: String) -> Variant:
+	return _people[id].above_head() if _people.has(id) else null
+
+
+# Everyone's spots for Hiding.
+func spots() -> Array:
+	return _people.values().map(func(person): return person.spots())
+
+
+func _bench(builds: Dictionary, cell: Vector2i) -> Dictionary:
+	for id in builds:
+		if builds[id].what == "bench" and builds[id].cell == cell:
+			return builds[id]
+	return {"what": "bench", "cell": cell, "turn": 0}

@@ -55,6 +55,9 @@ const REST_AREA := {"color": Color("2b4f8f"), "edge": Color("f4ecd8"), "rows": [
 # The one I'm moving, which is drawn where it's going instead.
 # How far down whatever's on a window's ledge goes, while that window's dropped low. See Houses.ledge_drop().
 var lowered := func(_edge: Vector2i) -> float: return 0.0
+# The world being drawn, for what stands on a ledge or a table: the stop's state, or the town's layout. Main sets it to its
+# shown, and the builds drawn are always that world's.
+var shown := func() -> Dictionary: return Session.state
 var lifted := 0
 # What's being carried, and where whoever's carrying it stands: {id: Vector2}. It rides along above them.
 var carried := {}
@@ -338,7 +341,7 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 		_drawn[id].node.visible = id != lifted
 		var build: Dictionary = _drawn[id].build
 		if build.has("ledge"):
-			_drawn[id].node.position.y = Tops.high_of(Session.state, build, lowered)
+			_drawn[id].node.position.y = Tops.high_of(shown.call(), build, lowered)
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
 		if one.has("covers"):
@@ -455,7 +458,7 @@ func _make(build: Dictionary) -> Dictionary:
 	var shape := MeshInstance3D.new()
 	var inside := MeshInstance3D.new()
 	var stakes := _stakes(build).node() if Things.BUILDS[build.what].hits > 0 else MeshInstance3D.new()
-	node.transform = BuildLook.standing_at(build, Tops.high_of(Session.state, build, lowered))
+	node.transform = BuildLook.standing_at(build, Tops.high_of(shown.call(), build, lowered))
 	for part in [shape, inside, stakes]:
 		node.add_child(part)
 	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "glow": null, "lit": 0.0, "fires": [], "faces": [], "says": []}

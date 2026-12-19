@@ -73,7 +73,10 @@ func forget(id: Variant) -> void:
 
 # "+4" beside a picture, going up from a spot on the map. Ones from the same spot stack. step puts it that many above where
 # it starts instead, for a few that start close together.
-func float_up(icon: String, text: String, at: Vector2, step := -1) -> void:
+# at is a spot at the stop unless is_stop is false. What rises at the stop isn't seen from town.
+func float_up(icon: String, text: String, at: Vector2, step := -1, is_stop := true) -> void:
+	if is_stop and not _main.is_at_stop():
+		return
 	var same := _floating.filter(func(one): return one.at.distance_to(at) < 1.0 and one.left > SECONDS * 0.6)
 	var up := step if step >= 0 else same.size()
 	_floating.append({"icon": icon, "text": text, "at": at, "left": SECONDS, "up": up * STACKED * Pixels.of(self)})
@@ -95,8 +98,11 @@ func _draw() -> void:
 	if not Session.is_in():
 		return
 	var brush := Brush.new(self)
+	# What's marked at the stop is only seen there. In town, only names, speech and the note are over the street.
+	var is_at_stop: bool = _main.is_at_stop()
 	# Under names, so they're never hidden.
-	_draw_open(brush)
+	if is_at_stop:
+		_draw_open(brush)
 	var places := _main.folks.name_places()
 	var names := shown_names()
 	for player in places:
@@ -112,7 +118,7 @@ func _draw() -> void:
 		if player in names:
 			brush.words(player, at - Vector2(0.0, 8.0), Brush.WORDS - 1, Folks.colour_of(person).lightened(0.35))
 	# On a little dark tag edged in their colour, as it sits on a plan's checks.
-	for tag in on_it():
+	for tag in on_it() if is_at_stop else []:
 		var at := _main.screen.on_screen(Vector3(tag.ground.x, 0.6, tag.ground.y))
 		var room := Brush.words_size(tag.words, -1.0, Brush.WORDS - 1) + TAG_PAD * 2.0
 		brush.box(Rect2((at - room / 2.0).round(), room.round()), Brush.DARK, tag.colour.lightened(0.2))
@@ -120,10 +126,11 @@ func _draw() -> void:
 	var arrow: Variant = edge_arrow()
 	if arrow != null:
 		_draw_arrow(arrow.at, arrow.angle, _main.folks.marker_colour())
-	_draw_benches(brush)
-	_draw_counters(brush)
-	_draw_storage_marks(brush)
-	_draw_rings(brush)
+	if is_at_stop:
+		_draw_benches(brush)
+		_draw_counters(brush)
+		_draw_storage_marks(brush)
+		_draw_rings(brush)
 	for id in _sayings:
 		var head: Variant = _main.above_speaker(id)
 		if head == null:
@@ -146,7 +153,9 @@ func _draw() -> void:
 # host's console, or any box, is only a letter.
 func shown_names() -> Array:
 	var asks_names := Input.is_action_pressed("show_names") and not _main.around.console.visible and not get_viewport().gui_get_focus_owner() is LineEdit
-	var shows_all := Session.people_here().size() > 1 or asks_names
+	# Anyone else here: at the stop, or in town with me.
+	var others: int = Session.people_here().size() if _main.is_at_stop() else _main.folks.name_places().size()
+	var shows_all := others > 1 or asks_names
 	var out := []
 	for player in _main.folks.name_places():
 		if Session.state.people.has(player) and shows_all and (player != Session.me or asks_names):

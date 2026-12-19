@@ -50,6 +50,10 @@ const FOOTPATHS: Array[Rect2i] = [Rect2i(0, 16, 64, 2), Rect2i(0, 24, 64, 2)]
 const SIGN := Vector2(2.0, 21.0)
 const GUMS: Array[Vector2] = [Vector2(6.5, 25.5), Vector2(24.5, 25.5), Vector2(34.5, 25.5), Vector2(54.5, 25.5)]
 const BENCHES: Array[Vector2i] = [Vector2i(14, 25), Vector2i(44, 25)]
+# The verandahs' timber posts stand along the kerb side of the north footpath, this far apart at most, and this big.
+const POSTS_EVERY := 3.0
+const POST_Y := 17.9
+const POST := Vector2(0.11, 0.11)
 
 # What Lorna shows, in display order: four shelves along the north wall, two on the east wall, then two tables.
 const LORNAS_SHOWS: Array[String] = ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow", "board_welcome", "board_drive_safe", "board_roos"]
@@ -134,13 +138,30 @@ static func layout() -> Dictionary:
 	return _layout
 
 
-# What nobody can walk through in town.
+# What nobody can walk through in town, the town's edge included: a ring of tiles round SIZE, as it's drawn inside the stop's
+# frame, where walking alone would go as far as Plot.can_wander_to.
 static func blocked() -> Obstacles:
 	if _blocked == null:
 		_blocked = Plot.blocked(layout())
 		for gum in GUMS:
 			_blocked.grown[Vector2i(gum.floor())] = "gum"
+		for cell in Plot.cells(Rect2i(Vector2i(-1, -1), SIZE + Vector2i(2, 2))):
+			if not Rect2i(Vector2i.ZERO, SIZE).has_point(cell):
+				_blocked.cells[cell] = true
+		var posts := posts()
+		for i in posts.size():
+			_blocked.add_box(-1 - i, Box.of(posts[i], POST))
 	return _blocked
+
+
+# Where each verandah's posts stand: at both ends of it and evenly between, no more than POSTS_EVERY apart.
+static func posts() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for rect: Rect2i in street().verandahs:
+		var many := maxi(ceili(rect.size.x / POSTS_EVERY), 1)
+		for i in many + 1:
+			out.append(Vector2(lerpf(rect.position.x + 0.15, rect.end.x - 0.15, float(i) / many), POST_Y))
+	return out
 
 
 # What TownGround draws that isn't in layout().

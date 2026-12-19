@@ -1,0 +1,341 @@
+class_name TownGround
+extends Node3D
+
+# Tallowwood's main street, round the shops Houses and Builds draw from Town.layout(): the ground, the kerbs, verandahs on
+# timber posts under low iron roofs, the painted fronts above them, the newsagency's neon kookaburra in its window, the
+# TALLOWWOOD sign, the gums, and the bush round the town. It's all made once, the first time it's shown, since the street
+# never changes. Everything's in the town's own cells.
+
+# How far the ground and the bush go on past the town, in cells.
+const AROUND := 40.0
+const PIECE := 10.0
+const BUSH_AROUND := 26
+# A verandah's iron roof, against the front wall and at its front edge, and how far its posts are apart at most.
+const ROOF_BACK := 2.3
+const ROOF_FRONT := 2.08
+# The false front over each shop's wall, and the raised middle of it, peeking over the verandah.
+const FRONT_TOP := 3.4
+const FRONT_MIDDLE := 3.8
+const FRONT_THICK := 0.1
+# It stands this far out from the wall, in front of a gable's trim.
+const FRONT_OUT := 0.2
+# The painted sign standing along the verandah's front edge, where it's seen from the street: from and to how high, and how
+# thick. The words on it are as tall as this at most, and in from its ends by this much.
+const SIGN_FROM := 1.96
+const SIGN_TO := 2.72
+const SIGN_THICK := 0.06
+const WORDS_HIGH := 0.56
+const WORDS_IN := 0.5
+const KERB := Vector2(0.14, 0.1)
+const IRON := [Color("9aa5ab"), Color("7f898f")]
+const RED_IRON := [Color("a4574a"), Color("87463c")]
+const IRON_STRIP := 0.12
+const KERB_COLOR := Color("b9b2a4")
+# How each front's painted: the board, its trim and the words, and the iron over it. By its x.
+const FRONTS := {
+	4: {"board": Color("e8dcc0"), "trim": Color("8c3b2e"), "words": Color("7a2e24"), "iron": RED_IRON},
+	18: {"board": Color("4f7f78"), "trim": Color("e8dcc0"), "words": Color("f4ecd8"), "iron": IRON},
+	28: {"board": Color("c9a46a"), "trim": Color("6b4a2e"), "words": Color("4a3020"), "iron": IRON},
+	40: {"board": Color("9fb8c4"), "trim": Color("f4ecd8"), "words": Color("2c3f5a"), "iron": IRON},
+	50: {"board": Color("d8b0a4"), "trim": Color("7a3a3f"), "words": Color("6a2a33"), "iron": RED_IRON},
+}
+const SIGN_BOARD := Color("2f6b46")
+const SIGN_WORDS := Color("f4ecd8")
+const SIGN_HIGH := Vector2(1.15, 1.95)
+# A kookaburra on a branch, in neon: h head, e eye, k beak, b body, w wing, t tail, f feet, - the branch. The eye isn't lit.
+const KOOKABURRA := [
+	"......hhhh........",
+	".....hhhhhh.......",
+	"....hhehhhhkkkk...",
+	"....hhhhhhhkkkkk..",
+	"....hhhhhh........",
+	"...bbbwwwbb.......",
+	"..bbbwwwwwbb......",
+	"..bbbbwwwwbb......",
+	"...bbbbbbbb.......",
+	"....bbbb.tttt.....",
+	"....bbbb..tttt....",
+	"--f---f-------....",
+]
+const NEON := {
+	"h": Color("fff1c4"), "k": Color("ffd36b"), "b": Color("ff8a3d"), "w": Color("5ec8ff"), "t": Color("ff6a3d"),
+	"f": Color("ffd36b"), "-": Color("7ee06a"),
+}
+const EYE := Color("2a2230")
+const NEON_DOT := 0.07
+const NEON_GLOW := Color("ff9a40") * 0.5
+# The light it throws on the footpath at night, as LampList has lights.
+const NEON_LIGHT := Color(2.6, 1.5, 0.9)
+const NEON_REACH := 3.2
+
+var _street := {}
+var _material := ShaderMaterial.new()
+# Each front's verandah and painted board, by its rect, so the one I'm in can go while I'm inside.
+var _fronts := {}
+# [[mesh, transform]] of what could cover someone: the fronts and the trees.
+var _covers := []
+var _glow: MeshInstance3D
+
+
+func _init() -> void:
+	_material.shader = preload("res://view/town/town_ground.gdshader")
+	_material.set_shader_parameter("grain", Land._noise(Land.GRAIN_DOTS, 0.35))
+	_material.set_shader_parameter("patches", Land._noise(Land.GRAIN_DOTS, 0.02))
+	visible = false
+
+
+# The street, as Town.street() has it. Made the first time only.
+func show_street(street: Dictionary) -> void:
+	visible = true
+	if _street == street:
+		return
+	for child in get_children():
+		child.queue_free()
+	_fronts.clear()
+	_covers.clear()
+	_street = street
+	_ground(street)
+	var blocks := Blocks.new()
+	_kerbs(blocks, street)
+	_sign(blocks, street.sign)
+	add_child(blocks.node())
+	for facade in street.facades:
+		_front(facade.rect, facade.words)
+	for key in Town.SHOPS:
+		_front(Town.SHOPS[key].rect, Town.SHOPS[key].name.to_upper())
+	var neon: Array = street.facades.filter(func(facade): return facade.get("neon", "") == "kookaburra")
+	if not neon.is_empty():
+		_kookaburra(neon[0].rect)
+	_trees(street)
+
+
+# How soaked the ground is after rain, from 0 to 1, as the stop's.
+func soak(amount: float) -> void:
+	_material.set_shader_parameter("soaked", amount)
+
+
+# Once a frame. Inside a shop its verandah and board go, as its walls in front do, so the room can be seen. The neon glows at
+# night.
+func step(me: Vector2, lamps: float) -> void:
+	for rect: Rect2i in _fronts:
+		_fronts[rect].visible = not Rect2(rect).has_point(me)
+	if _glow != null:
+		_glow.visible = lamps > 0.1
+
+
+# The lights it throws at night, as LampList wants them: the neon on the footpath.
+func lights() -> Array:
+	if _glow == null or not _glow.visible or not visible:
+		return []
+	return [{"at": Vector3(_glow.position.x, 0.4, _glow.position.z + 1.2), "reach": NEON_REACH, "color": NEON_LIGHT}]
+
+
+# What could cover someone here, for Hiding.
+func before(spot: Vector2) -> Array:
+	var out := []
+	if not visible:
+		return out
+	for one: Array in _covers:
+		var points: Array = one[2]
+		if points.any(func(point): return Hiding.could_cover(point, spot)):
+			out.append([one[0], one[1]])
+	return out
+
+
+func _ground(street: Dictionary) -> void:
+	var bitumen: Rect2i = street.bitumen
+	var paths: Array = street.footpaths
+	_material.set_shader_parameter("bitumen", _rect(bitumen))
+	_material.set_shader_parameter("north_path", _rect(paths[0]))
+	_material.set_shader_parameter("south_path", _rect(paths[1]))
+	_material.set_shader_parameter("size", Vector2(Town.SIZE))
+	_material.set_shader_parameter("gravel", ImageTexture.create_from_image(gravel_of(street)))
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2.ONE * PIECE
+	mesh.material = _material
+	var corner := -Vector2.ONE * AROUND
+	var count := Vector2i(((Vector2(Town.SIZE) + Vector2.ONE * AROUND * 2.0) / PIECE).ceil())
+	for cell in Plot.cells(Rect2i(Vector2i.ZERO, count)):
+		var piece := MeshInstance3D.new()
+		piece.mesh = mesh
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var middle := corner + (Vector2(cell) + Vector2.ONE * 0.5) * PIECE
+		piece.position = Vector3(middle.x, 0.0, middle.y)
+		add_child(piece)
+
+
+static func _rect(rect: Rect2i) -> Vector4:
+	return Vector4(rect.position.x, rect.position.y, rect.end.x, rect.end.y)
+
+
+# One dot a cell, lit for gravel: the lane behind the shops, and the ways between them out to the footpath.
+static func gravel_of(street: Dictionary) -> Image:
+	var out := Image.create_empty(Town.SIZE.x, Town.SIZE.y, false, Image.FORMAT_R8)
+	var fronts: Array[Rect2i] = []
+	for facade in street.facades:
+		fronts.append(facade.rect)
+	for key in Town.SHOPS:
+		fronts.append(Town.SHOPS[key].rect)
+	var path: Rect2i = street.footpaths[0]
+	var back: int = fronts.reduce(func(least, rect): return mini(least, rect.position.y), path.position.y)
+	for cell in Plot.cells(Rect2i(0, back - 3, Town.SIZE.x, path.position.y - back + 3)):
+		if fronts.all(func(rect): return not rect.has_point(cell)):
+			out.set_pixelv(cell, Color.WHITE)
+	return out
+
+
+func _kerbs(blocks: Blocks, street: Dictionary) -> void:
+	var bitumen: Rect2i = street.bitumen
+	for y in [bitumen.position.y, bitumen.end.y]:
+		var side := -1.0 if y == bitumen.position.y else 1.0
+		blocks.box(Vector3(Town.SIZE.x / 2.0, KERB.y / 2.0, y + side * KERB.x / 2.0), Vector3(Town.SIZE.x, KERB.y, KERB.x), KERB_COLOR)
+
+
+# A verandah on timber posts under a low iron roof, and the painted board above it with the words on.
+func _front(rect: Rect2i, words: String) -> void:
+	var look: Dictionary = FRONTS.get(rect.position.x, FRONTS[4])
+	var blocks := Blocks.new()
+	var wall := float(rect.end.y)
+	var depth := 2.0
+	var front := Town.POST_Y + 0.04
+	var x0 := float(rect.position.x)
+	var x1 := float(rect.end.x)
+	var width := x1 - x0
+	# The roof: strips of corrugated iron down the slope, one high and one low by turns.
+	var slope := Vector3(0.0, ROOF_FRONT - ROOF_BACK, front - wall)
+	var along := slope.length()
+	var tilt := Basis(Vector3.RIGHT, -atan2(ROOF_FRONT - ROOF_BACK, front - wall))
+	var strips := int(width / IRON_STRIP)
+	for i in strips:
+		var x := x0 + (i + 0.5) * width / strips
+		var is_ridge := i % 2 == 0
+		var middle := Vector3(x, (ROOF_BACK + ROOF_FRONT) / 2.0 + (0.02 if is_ridge else 0.0), (wall + front) / 2.0)
+		blocks.box(middle, Vector3(width / strips, 0.03, along), look.iron[0 if is_ridge else 1], tilt)
+	# Posts, where Town keeps people from walking through them.
+	for post in Town.posts():
+		if post.x < x0 or post.x > x1:
+			continue
+		blocks.box(Vector3(post.x, ROOF_FRONT / 2.0, post.y), Vector3(Town.POST.x, ROOF_FRONT, Town.POST.y), Paint.POST)
+	# The false front over the wall, with a raised middle and a cap along its top.
+	var board_low := PieceLook.HIGH
+	var middle_x := (x0 + x1) / 2.0
+	var out := wall + FRONT_OUT
+	blocks.box(Vector3(middle_x, (board_low + FRONT_TOP) / 2.0, out), Vector3(width, FRONT_TOP - board_low, FRONT_THICK), look.board)
+	var raised := minf(width * 0.4, 4.0)
+	blocks.box(Vector3(middle_x, (FRONT_TOP + FRONT_MIDDLE) / 2.0, out), Vector3(raised, FRONT_MIDDLE - FRONT_TOP, FRONT_THICK), look.board)
+	blocks.box(Vector3(middle_x, FRONT_TOP + 0.03, out), Vector3(width + 0.1, 0.07, FRONT_THICK + 0.06), look.trim)
+	blocks.box(Vector3(middle_x, FRONT_MIDDLE + 0.03, out), Vector3(raised + 0.1, 0.07, FRONT_THICK + 0.06), look.trim)
+	# The sign along the verandah's front, edged top and bottom, with the words.
+	blocks.box(Vector3(middle_x, (SIGN_FROM + SIGN_TO) / 2.0, front), Vector3(width, SIGN_TO - SIGN_FROM, SIGN_THICK), look.board)
+	for high in [SIGN_FROM + 0.03, SIGN_TO - 0.03]:
+		blocks.box(Vector3(middle_x, high, front), Vector3(width + 0.04, 0.06, SIGN_THICK + 0.03), look.trim)
+	var rows := PixelFont.rows_of(words)
+	if not rows.is_empty():
+		var wide: int = rows[0].length()
+		var dot := minf(WORDS_HIGH / rows.size(), (width - WORDS_IN * 2.0) / wide)
+		var top_left := Vector3(middle_x - wide * dot / 2.0, (SIGN_FROM + SIGN_TO) / 2.0 + rows.size() * dot / 2.0, front + SIGN_THICK / 2.0 + 0.01)
+		paint(blocks, rows, {"#": look.words}, top_left, Vector3.RIGHT, Vector3.BACK, dot)
+	var node := blocks.node()
+	add_child(node)
+	_fronts[rect] = node
+	var points := []
+	for x in range(rect.position.x, rect.end.x + 1, 2):
+		points.append(Vector2(x, wall + depth / 2.0))
+	_covers.append([node.mesh, node.transform, points])
+
+
+# The newsagency's neon kookaburra, on the raised middle of its false front where it's seen over the verandah, lit up at
+# night with a glow round it. Its window is under the verandah, where the street can't see in.
+func _kookaburra(rect: Rect2i) -> void:
+	var blocks := Blocks.new()
+	var wide: int = KOOKABURRA[0].length()
+	var middle_x := rect.position.x + rect.size.x / 2.0
+	var wall := float(rect.end.y)
+	var top_left := Vector3(middle_x - wide * NEON_DOT / 2.0, FRONT_MIDDLE - 0.06, wall + FRONT_OUT + FRONT_THICK / 2.0 + 0.03)
+	var colors := {"e": EYE}
+	for key in NEON:
+		colors[key] = Blocks.lamp(NEON[key])
+	paint(blocks, KOOKABURRA, colors, top_left, Vector3.RIGHT, Vector3.BACK, NEON_DOT)
+	add_child(blocks.node())
+	_glow = Sparks.glow(NEON_GLOW, 1.8)
+	_glow.position = Vector3(middle_x, FRONT_MIDDLE - 0.06 - KOOKABURRA.size() * NEON_DOT / 2.0, wall + FRONT_OUT + 0.3)
+	_glow.visible = false
+	add_child(_glow)
+
+
+# TALLOWWOOD on a green board on two posts, on the verge as the road comes into town at its west end, facing down the road
+# both ways. It stands just outside where anyone walks, so nobody walks through its posts.
+func _sign(blocks: Blocks, sign_at: Vector2) -> void:
+	var at := Vector2(minf(sign_at.x, -1.5), sign_at.y)
+	var y := float(Town.BITUMEN.end.y) + 0.6
+	var long := 3.6
+	var middle := Vector3(at.x, (SIGN_HIGH.x + SIGN_HIGH.y) / 2.0, y + long / 2.0)
+	blocks.box(middle, Vector3(0.08, SIGN_HIGH.y - SIGN_HIGH.x, long), SIGN_BOARD)
+	for end in [-1.0, 1.0]:
+		blocks.box(Vector3(at.x, SIGN_HIGH.y / 2.0, middle.z + end * (long / 2.0 - 0.25)), Vector3(0.1, SIGN_HIGH.y, 0.1), Paint.POST)
+	var rows := PixelFont.rows_of(Town.NAME.to_upper())
+	var wide: int = rows[0].length()
+	var dot := minf((SIGN_HIGH.y - SIGN_HIGH.x - 0.24) / rows.size(), (long - 0.5) / wide)
+	var top := middle.y + rows.size() * dot / 2.0
+	# Read from the west, the words run along +y, and from the east along -y.
+	paint(blocks, rows, {"#": SIGN_WORDS}, Vector3(at.x - 0.05, top, middle.z - wide * dot / 2.0), Vector3.BACK, Vector3.LEFT, dot)
+	paint(blocks, rows, {"#": SIGN_WORDS}, Vector3(at.x + 0.05, top, middle.z + wide * dot / 2.0), Vector3.FORWARD, Vector3.RIGHT, dot)
+
+
+# Rows of dots as flat faces, one for each run of the same letter: top_left is the first row's first dot's corner, right the
+# way along a row, out the way the faces look, and dot how big each one is.
+static func paint(blocks: Blocks, rows: Array, colors: Dictionary, top_left: Vector3, right: Vector3, out: Vector3, dot: float) -> void:
+	for y in rows.size():
+		var row: String = rows[y]
+		var x := 0
+		while x < row.length():
+			var letter := row[x]
+			var run := 1
+			while x + run < row.length() and row[x + run] == letter:
+				run += 1
+			if colors.has(letter):
+				var from := top_left + right * (x * dot) + Vector3.DOWN * (y * dot)
+				var to := from + right * (run * dot)
+				var down := Vector3.DOWN * dot
+				blocks.face([from, to, to + down, from + down], out, colors[letter])
+			x += run
+
+
+# The four gums along the south footpath, and the bush all round the town, the same every time.
+func _trees(street: Dictionary) -> void:
+	var standing := {}
+	for gum: Vector2 in street.gums:
+		standing[Vector2i(gum.floor())] = "gum"
+	var luck := RandomNumberGenerator.new()
+	luck.seed = hash(Town.NAME)
+	var town := Rect2i(Vector2i(-2, -2), Town.SIZE + Vector2i(4, 4))
+	var road: Rect2i = street.bitumen.grow(2)
+	for cell in Plot.cells(town.grow(BUSH_AROUND)):
+		if town.has_point(cell) or cell.y >= road.position.y and cell.y < road.end.y:
+			continue
+		var roll := luck.randf()
+		if roll < 0.09:
+			standing[cell] = "gum" if roll < 0.055 else "wattle"
+		elif roll < 0.17:
+			standing[cell] = "bush"
+		elif roll < 0.42:
+			standing[cell] = "grass" if roll < 0.34 else "weeds"
+	var alike := {}
+	for cell: Vector2i in standing:
+		var stands := WildLook.standing(cell, standing[cell])
+		alike.get_or_add([standing[cell], stands.variant], []).append([cell, stands.transform])
+	for key in alike:
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.mesh = WildLook.mesh(key[0], key[1])
+		many.instance_count = alike[key].size()
+		for i in alike[key].size():
+			var stands: Transform3D = alike[key][i][1]
+			many.set_instance_transform(i, stands)
+			if key[0] in ["gum", "wattle"]:
+				_covers.append([many.mesh, stands, [Vector2(stands.origin.x, stands.origin.z)]])
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = many
+		if key[0] in WildLook.FINE:
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
