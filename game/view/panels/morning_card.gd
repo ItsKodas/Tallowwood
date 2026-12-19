@@ -69,8 +69,6 @@ static func notes(report: Dictionary) -> Array:
 		out.append("%d %s stopped." % [report.stopped, "driver" if report.stopped == 1 else "drivers"])
 	if report.no_space > 0:
 		out.append("%d wanted to, but there was nowhere left to park." % report.no_space)
-	if report.get("car_park_busy", 0) > 0:
-		out.append("%d drove on while a car was coming or going in the car park." % report.car_park_busy)
 	if report.no_way > 0:
 		out.append("%d couldn't get to the storage. Clear its green side, or turn it around." % report.no_way)
 	if report.get("drove_on", 0) > 0:

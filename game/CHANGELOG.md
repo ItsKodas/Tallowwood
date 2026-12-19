@@ -5,6 +5,9 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
+- Lots of cars can use your car parks at once now. Each books the lane ahead so nobody meets head on, takes its turn,
+  waits for people in the way (with a toot), and keeps left until just before turning into a space. Drivers walk round
+  parked cars, and the ambulance stops clear of driveways.
 - Characters have their own place on the title screen. Make up to six, change them and delete them there.
 - The title screen has two rows: New, Load and Co-op big along the bottom, and Characters, Settings and Exit smaller under
   them.

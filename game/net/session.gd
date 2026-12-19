@@ -393,7 +393,7 @@ func _step_host(seconds: float) -> void:
 		_tell_everyone("places", {"places": _places_here()})
 	if _is_time("traffic", seconds, TRAFFIC_SECONDS):
 		var traffic: Dictionary = world.traffic.packed()
-		_tell_everyone("traffic", fitted_traffic(traffic))
+		_tell_everyone("traffic", fitted_traffic(traffic, world.rescue.packed().size() + world.staff.packed().size()))
 		traffic_moved.emit(traffic)
 	if state.day != day:
 		_waits.save = 0.0
@@ -405,16 +405,20 @@ func _step_host(seconds: float) -> void:
 
 # The road's news, small enough that everyone opens it: with too many about, the last of the people are left out of it, a
 # whole one at a time, never a car.
-static func fitted_traffic(traffic: Dictionary) -> Dictionary:
+# kept is how many numbers at the end of people are staff and the rescue crew, who are never left out, only shoppers.
+static func fitted_traffic(traffic: Dictionary, kept := 0) -> Dictionary:
 	var most: int = Messages.KINDS.traffic.most_bytes
 	var over := Messages.pack("traffic", traffic).size() - most
 	if over <= 0:
 		return traffic
 	var out := traffic.duplicate()
 	var person := Traffic.SHOPPER_FIELDS * 4
-	while over > 0 and not out.people.is_empty():
-		var fewer := mini(ceili(float(over) / person), out.people.size() / Traffic.SHOPPER_FIELDS)
-		out.people = out.people.slice(0, out.people.size() - fewer * Traffic.SHOPPER_FIELDS)
+	var tail: PackedFloat32Array = out.people.slice(out.people.size() - kept) if kept > 0 else PackedFloat32Array()
+	var shoppers: PackedFloat32Array = out.people.slice(0, out.people.size() - kept)
+	while over > 0 and not shoppers.is_empty():
+		var fewer := mini(ceili(float(over) / person), shoppers.size() / Traffic.SHOPPER_FIELDS)
+		shoppers = shoppers.slice(0, shoppers.size() - fewer * Traffic.SHOPPER_FIELDS)
+		out.people = shoppers + tail
 		over = Messages.pack("traffic", out).size() - most
 	return out
 
