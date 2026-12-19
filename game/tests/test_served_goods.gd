@@ -207,7 +207,7 @@ func test_reaching_a_line_full_by_then_routes_once_more(t):
 	drive_until(func(): return box_coins() == 4)
 
 
-func test_the_back_of_the_queue_walks_to_the_box_when_nobody_could_serve(t):
+func test_everyone_in_the_queue_walks_to_the_box_when_nobody_could_serve(t):
 	a_counter_stall()
 	till_selling([], Vector2i(26, 8))
 	for i in 3:
@@ -217,11 +217,23 @@ func test_the_back_of_the_queue_walks_to_the_box_when_nobody_could_serve(t):
 	away()
 	drive(2.0)
 	var walking: Array = land.traffic.shoppers.filter(func(s): return s.doing in ["to_box", "at_box"])
-	t.eq(walking.size(), 2, "the two behind")
-	t.ok(not walking.any(func(s): return s.id == front), "the front one keeps their place")
-	drive_until(func(): return box_coins() == 8)
-	t.eq(land.state.builds[counter].ticket.id, front, "still waiting at the counter")
+	t.eq(walking.size(), 3, "all three, the one at the front too")
+	t.ok(walking.any(func(s): return s.id == front), "the one holding the ticket")
+	t.eq(land.state.builds[counter].get("ticket"), null, "the ticket is put down")
+	drive_until(func(): return box_coins() == 12)
 	t.eq(land.today.get("gave_up", 0), 0, "")
+
+
+func test_a_diner_with_a_ticket_keeps_their_place_when_nobody_could_serve(t):
+	a_counter_stall()
+	till_selling([], Vector2i(26, 8))
+	land.traffic.add_hungry(["garden_salad"])
+	drive_until(func(): return land.state.builds[counter].get("ticket", {}).get("dish", "") == "garden_salad", 240.0)
+	var ticket: Dictionary = land.state.builds[counter].ticket
+	away()
+	drive(3.0)
+	t.eq(land.state.builds[counter].get("ticket"), ticket, "still waiting at the counter")
+	t.ok(queued().any(func(s): return s.id == ticket.id), "")
 
 
 func test_a_giving_up_buyer_takes_nothing(t):

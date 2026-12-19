@@ -2544,18 +2544,22 @@ func _send_to_box(shopper: Dictionary) -> bool:
 
 
 # Once a second: goods buyers in a line at a counter or bell nobody could serve walk to a box in the zone that sells what
-# they hold, if there is one. Whoever has a ticket out keeps their place.
+# they hold, if there is one, the one at the front with the counter's ticket too: they put it down first, since nobody is
+# serving it. A diner with a meal ticket keeps their place.
 func _to_boxes_when_nobody_could_serve() -> void:
 	var state := _home().state
 	var nobody := {}
 	for one in shoppers:
-		if not one.doing in ["to_queue", "queued"] or one.get("item", "") == "" or one.get("ticketed", false):
+		if not one.doing in ["to_queue", "queued"] or one.get("item", "") == "":
 			continue
 		var till: int = one.counter
 		if not nobody.has(till):
 			nobody[till] = state.builds.has(till) and not could_serve(till)
 		if nobody[till]:
-			_send_to_box(one)
+			var ticket: Variant = state.builds[till].get("ticket")
+			var holds_it: bool = ticket != null and ticket.id == one.id
+			if _send_to_box(one) and holds_it:
+				_home().set_build(till, {"ticket": null, "served_by": ""})
 
 
 # The cash goes in (or some of it, or none), the goods leave the shelf, and maybe a note. If a friend took the last
