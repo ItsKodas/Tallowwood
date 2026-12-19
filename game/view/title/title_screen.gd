@@ -5,6 +5,7 @@ extends Control
 
 signal chosen(way: String)
 signal exit_pressed
+signal settings_pressed
 
 # In small pixels of the picture behind.
 const BETWEEN := 8
@@ -23,6 +24,7 @@ static var opener := func(page: String): OS.shell_open(page)
 var _view: TitleView
 var _buttons: Array[SignButton] = []
 var _exit: SignButton
+var _settings: SignButton
 var _credit: Control
 var _version: Control
 # Up in the top corner, once there's a newer version out.
@@ -39,6 +41,9 @@ func _init(view: TitleView, can_load: bool) -> void:
 	_exit = SignButton.new("Exit", exit_pressed.emit, SignButton.SMALL)
 	_exit.tooltip_text = "Close the game"
 	add_child(_exit)
+	_settings = SignButton.new("Settings", settings_pressed.emit, SignButton.SMALL_WIDE)
+	_settings.tooltip_text = "Sound, keys and online"
+	add_child(_settings)
 	_buttons[1].disabled = not can_load
 	_credit = _corner(CREDIT, Control.PRESET_BOTTOM_LEFT, Control.GROW_DIRECTION_END)
 	_version = _corner("%s, version %s" % [Brand.NAME, Session.version], Control.PRESET_BOTTOM_RIGHT, Control.GROW_DIRECTION_BEGIN)
@@ -70,6 +75,13 @@ func _fit() -> void:
 	for i in _buttons.size():
 		_put(_buttons[i], left + wide * i)
 	_put(_exit, _view.cells.x - MARGIN - _exit.cells.x)
+	# Left of Exit, or above it where the big signs leave no room.
+	var beside := _view.cells.x - MARGIN - _exit.cells.x - BETWEEN - _settings.cells.x
+	if beside >= left + wide * _buttons.size():
+		_put(_settings, beside)
+	else:
+		_put(_settings, _view.cells.x - MARGIN - _settings.cells.x)
+		_settings.position.y -= (_exit.cells.y + BETWEEN) * _view.unit()
 	if newer != null:
 		newer.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, MARGIN * _view.unit())
 

@@ -1,9 +1,9 @@
 class_name BuildMode
 extends Node
 
-# B: planning and building from above. The camera roams the land on the arrows, or by dragging with the right button,
-# while WASD still walks my character (or the other way round, from Esc's Camera keys), and the tray stays open until B or
-# Esc. With nothing picked from the tray, clicking and dragging select. It never pauses the game.
+# B: planning and building from above. The camera roams the land on the Pan keys (the arrows), or by dragging with the
+# right button, while the walking keys still walk my character (or the other way round, with Swap with walking in Settings
+# → Controls), and the tray stays open until B or Esc. With nothing picked from the tray, clicking and dragging select. It never pauses the game.
 
 signal opened
 signal closed
@@ -13,9 +13,6 @@ const PLACE := "place"
 const ROOF := "roof"
 # Tiles a second the camera roams.
 const PAN_SPEED := 14.0
-# Which keys move the camera. The others walk.
-const ARROWS := "arrows"
-const WASD := "wasd"
 
 var is_on := false
 # Build, rather than Plan: my character walks over and does the jobs.
@@ -24,8 +21,6 @@ var tool := PLACE
 # Where the camera looks, on the ground.
 var eye := Vector2.ZERO
 var top_down := false
-# ARROWS or WASD, read from the view settings as build mode opens, as Esc's menu can't be open while it is.
-var camera_keys := ARROWS
 
 var _main: Main
 # Where the right button went down, or null while it's up.
@@ -60,9 +55,7 @@ func open() -> void:
 	is_on = true
 	eye = _main.folks.spot
 	_main.folks.keys.take(self)
-	camera_keys = ViewSettings.load_camera_keys(_main.settings_path)
 	_main.folks.lets_walk = self
-	_main.folks.arrows_walk = camera_keys == WASD
 	_right_from = null
 	_is_panning = false
 	_main.hands.in_build = true
@@ -89,7 +82,6 @@ func close() -> void:
 	_main.tray.visible = false
 	_main.folks.keys.give_back(self)
 	_main.folks.lets_walk = null
-	_main.folks.arrows_walk = false
 	_right_from = null
 	_is_panning = false
 	closed.emit()
@@ -151,40 +143,41 @@ func toggle_top_down() -> void:
 
 # Build mode's keys. Turning and zooming the picture work as ever, and so do turning, spinning and freely placing what I'm
 # putting down; nothing else from the game does, so no panel opens under the tray.
-func hear_key(event: InputEventKey) -> void:
-	match event.physical_keycode:
-		KEY_B:
-			close()
-		KEY_SPACE:
-			eye = _main.folks.spot
-		KEY_TAB:
-			set_side(not is_build)
-		KEY_V:
-			toggle_top_down()
-		KEY_R:
-			if _main.hands.mode in [Hands.PLACING, Hands.MOVING]:
-				_main.hands.start_spinning()
-			# A door opens another way. Stone or timber walls, floors and windows are each picked from the tray here, so R
-			# doesn't swap them.
-			elif _main.hands.mode == Hands.DRAWING and _main.hands.what == "door":
-				_main.hands.turn_it()
-		# The next kind of what I'm drawing, even part-way through a drag.
-		KEY_C:
-			if _main.hands.mode == Hands.DRAWING and PieceKinds.kinds_of(_main.hands.what).size() > 1:
-				var kind := PieceKinds.next(_main.hands.what)
-				_main.hands.swap_piece(kind)
-				_main.tray.choose_kind(kind)
-		KEY_SHIFT:
-			if _main.hands.can_tilt():
-				_main.hands.toggle_grid()
-		KEY_Q:
-			_main.turn_camera(-1)
-		KEY_E:
-			_main.turn_camera(1)
-		KEY_MINUS, KEY_KP_SUBTRACT:
-			_main.screen.zoom(-1)
-		KEY_EQUAL, KEY_KP_ADD:
-			_main.screen.zoom(1)
+func hear_key(event: InputEvent) -> void:
+	if event.is_action_pressed("build_mode"):
+		close()
+	elif event.is_action_pressed("back_to_me"):
+		eye = _main.folks.spot
+	elif event.is_action_pressed("plan_build"):
+		set_side(not is_build)
+	elif event.is_action_pressed("top_down"):
+		toggle_top_down()
+	elif event.is_action_pressed("turn"):
+		if _main.hands.mode in [Hands.PLACING, Hands.MOVING]:
+			_main.hands.start_spinning()
+		# A door opens another way. Stone or timber walls, floors and windows are each picked from the tray here, so Turn
+		# doesn't swap them.
+		elif _main.hands.mode == Hands.DRAWING and _main.hands.what == "door":
+			_main.hands.turn_it()
+	# The next kind of what I'm drawing, even part-way through a drag.
+	elif event.is_action_pressed("next_kind"):
+		if _main.hands.mode == Hands.DRAWING and PieceKinds.kinds_of(_main.hands.what).size() > 1:
+			var kind := PieceKinds.next(_main.hands.what)
+			_main.hands.swap_piece(kind)
+			_main.tray.choose_kind(kind)
+	elif event.is_action_pressed("place_freely"):
+		if _main.hands.can_tilt():
+			_main.hands.toggle_grid()
+	elif event.is_action_pressed("turn_left"):
+		_main.turn_camera(-1)
+	elif event.is_action_pressed("turn_right"):
+		_main.turn_camera(1)
+	elif event.is_action_pressed("zoom_out"):
+		_main.screen.zoom(-1)
+	elif event.is_action_pressed("zoom_in"):
+		_main.screen.zoom(1)
+	elif event.is_action_pressed("expressions"):
+		_main.open_wheel_if_free()
 
 
 func step(seconds: float) -> void:
@@ -203,9 +196,9 @@ func step(seconds: float) -> void:
 	eye = eye.clamp(MapView.AREA.position, MapView.AREA.end)
 
 
-# Where the keys that move the camera point, on the screen.
+# Where the keys that move the camera point, on the screen: the Pan keys, or the walking keys with Swap with walking on.
 func pan_keys() -> Vector2:
-	return Folks.wasd() if camera_keys == WASD else Folks.arrows()
+	return Folks.wasd() if Keys.build_swap else Folks.pans()
 
 
 # Whether I'm walking my character with the keys. Its jobs wait while I do, in Plan as in Build, or the two would pull it

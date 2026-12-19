@@ -46,6 +46,7 @@ var _sounds: Sounds
 var _radio: RadioVolume
 var _night: NightBrightness
 var _menu: EscMenu = null
+var _settings: SettingsPanel = null
 var _way := Opening.COOP
 # What I joined with, a tidy code or address, and the password for an address.
 var _way_in := ""
@@ -133,12 +134,15 @@ func _can_open_console() -> bool:
 
 
 func has_menu() -> bool:
-	return _menu != null
+	return _menu != null or _settings != null
 
 
 # Esc, once nothing else wants it.
 func press_esc() -> void:
-	if _menu != null:
+	if _settings != null:
+		if not _settings.back():
+			close_settings()
+	elif _menu != null:
 		close_menu()
 	# Until the day starts, Esc opens the menu over the morning card, so there's still a way out.
 	elif showing == "morning" and not awaits_start():
@@ -146,15 +150,46 @@ func press_esc() -> void:
 	elif Session.is_in() and not notice.visible:
 		# Before the menu asks whether it's paused.
 		Session.wants_pause = true
-		_menu = EscMenu.new(_music, _sounds, _radio, _night, _main.ui, router, _main.discord, _main.settings_path, _main.steam)
+		_menu = EscMenu.new(router, _main.steam)
 		_menu.closed.connect(close_menu)
 		_menu.left.connect(open)
+		_menu.settings_pressed.connect(open_settings)
 		add_child(_menu)
 		_main.folks.keys.take(_menu)
 		move_child(notice, -1)
 
 
+# The settings, over the Esc menu, or over the title screen.
+func open_settings() -> void:
+	if _settings != null:
+		return
+	_settings = SettingsPanel.new({
+		"music": _music, "sounds": _sounds, "radio": _radio, "all": _main.all_volume, "night": _night, "ui": _main.ui,
+		"full_screen": _main.full_screen, "discord": _main.discord, "steam": _main.steam,
+		"settings_path": _main.settings_path, "folder": Session.folder,
+	})
+	_settings.closed.connect(close_settings)
+	add_child(_settings)
+	_settings.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_main.folks.keys.take(_settings)
+	if _menu != null:
+		_menu.hears_enter = false
+		_menu.modulate.a = 0.5
+	move_child(notice, -1)
+
+
+func close_settings() -> void:
+	if _settings != null:
+		_main.folks.keys.give_back(_settings)
+		_settings.queue_free()
+		_settings = null
+	if _menu != null:
+		_menu.hears_enter = true
+		_menu.modulate.a = 1.0
+
+
 func close_menu() -> void:
+	close_settings()
 	if _menu != null:
 		_main.folks.keys.give_back(_menu)
 		_menu.queue_free()
@@ -196,6 +231,7 @@ func _make(wanted: String) -> Control:
 			var title := TitleScreen.new(_main.title, not Session.saves().is_empty() or Session.skipped > 0)
 			title.chosen.connect(open_way)
 			title.exit_pressed.connect(_main.close_game)
+			title.settings_pressed.connect(open_settings)
 			return title
 		"opening":
 			var out := Opening.new(_main.stage, _way, Remembered.read(Session.folder), Session.saves(), Session.skipped)
@@ -255,10 +291,13 @@ func _process(delta: float) -> void:
 	# Not over the phone's Close button. A sideways phone fills most of the window, so news goes over it in the middle.
 	var is_upright_phone: bool = _main.panel is PhonePanel and not _main.panel.is_sideways
 	news.beside = _main.panel.get_global_rect().end.x - news.get_global_rect().position.x if is_upright_phone else 0.0
-	for card in [screen, _menu]:
+	for card in [screen, _menu, _settings]:
 		if card is ChunkyPanel:
 			card.reset_size()
 			card.position = ((size - card.size) / 2.0).round()
+	# With Settings open, the Esc panel waits at the left edge, faded.
+	if _menu != null and _settings != null:
+		_menu.position = Vector2(News.MARGIN, roundf((size.y - _menu.size.y) / 2.0))
 
 
 # Hosting and joining.
@@ -276,6 +315,7 @@ func _host(save: Dictionary) -> void:
 		notice.say(ConnectWords.BAD_PORT, {"OK": func(): pass})
 		return
 	port = wanted
+	_read_router_switch()
 	if not Session.keep_unopened(save):
 		notice.say(CANT_KEEP, {"OK": func(): pass})
 		return
@@ -322,10 +362,17 @@ func _start(look: Dictionary, save: Dictionary) -> void:
 		notice.say(ConnectWords.PORT_IN_USE, {"OK": func(): pass})
 
 
+# Whether to ask the router is decided as hosting starts, and stays that way until the next time.
+func _read_router_switch() -> void:
+	if router != null:
+		router.asks_router = ViewSettings.load_open_router(_main.settings_path)
+
+
 # False if this PC can't.
 func host(look: Dictionary, save := {}, is_open := true) -> bool:
 	_asked_look = look
 	_is_new = save.is_empty()
+	_read_router_switch()
 	return Session.host(look, save, port, is_open) == OK
 
 

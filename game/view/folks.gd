@@ -53,8 +53,6 @@ var facing := -PI / 4.0
 var keys := KeySwitch.new()
 # Build mode has the keys for its camera but lets my character walk on the others: build mode while it does, or null.
 var lets_walk: Object = null
-# Whether the arrows walk instead of WASD, while build mode's camera has WASD.
-var arrows_walk := false
 # What I'm holding, from Things.ITEMS, how many, and what I'm doing, from Messages.WORK.
 var held := ""
 var held_count := 1
@@ -651,17 +649,17 @@ func can_walk() -> bool:
 	return keys.are_free() or lets_walk != null and keys.are_free_but(lets_walk)
 
 
-# Where the keys I walk with point, on the screen.
+# Where the keys I walk with point, on the screen. In build mode, Swap with walking has the Pan keys walk me instead.
 func walking_keys() -> Vector2:
-	return arrows() if arrows_walk else wasd()
+	return pans() if lets_walk != null and Keys.build_swap else wasd()
 
 
 static func wasd() -> Vector2:
 	return Input.get_vector("move_left", "move_right", "move_up", "move_down")
 
 
-static func arrows() -> Vector2:
-	return Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+static func pans() -> Vector2:
+	return Input.get_vector("pan_left", "pan_right", "pan_up", "pan_down")
 
 
 func _walk(seconds: float) -> void:

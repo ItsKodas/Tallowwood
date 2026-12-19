@@ -92,7 +92,6 @@ const POINTS_AT_HIGHS := [3.4, 2.7, 2.1, 0.0]
 # E sits down on a seat this close.
 const SITS_WITHIN := 0.9
 const TOO_FAR_SECONDS := 1.5
-const DIG_IT_UP := "Something's growing there. To dig it up, press B, click it, then Del."
 const NEEDS_SOIL := "Seeds go in soil. Dig some with a hoe first."
 const SHOWS_SIDES_FOR := 2.0
 const CLOSER := "Walk a bit closer."
@@ -111,8 +110,26 @@ const OFF_ROOF := "Rain off %d tiles of roof\n%d an hour of rain"
 const NO_ROOF := "No roof beside it\n%d an hour of rain"
 const UNDER_ROOF := "Under a roof, so no rain"
 
+# How to take down what's in the way, with the key I have for build mode.
+static func dig_it_up() -> String:
+	return "Something's growing there. To dig it up, press %s, click it, then %s." % [Keys.cap("build_mode"), Keys.cap("delete_picked")]
+
+
+static func clear_dead() -> String:
+	return "To clear it, press %s, click it, then %s" % [Keys.cap("build_mode"), Keys.cap("delete_picked")]
+
+
+# What the host says of a dead crop, and how I clear it.
+static func dead_words() -> String:
+	return Farming.DEAD + " " + clear_dead() + "."
+
+
 # Which slot of the hotbar is in my hand, unless the hammer is.
 var slot := 0
+# 0 picks the Off hand: my hands are empty, so they only pick what's ripe, and a click on nothing turns the flashlight on or
+# off if it's there. slot stays where it
+# was, so the wheel and 1 to 9 carry on from it.
+var is_off_hand := false
 # Whether I know how, so it needn't be said again.
 var has_put_down := false
 var mode := ""
@@ -350,6 +367,7 @@ func _ground(pointer: Vector2) -> Vector2:
 
 func reset() -> void:
 	slot = 0
+	is_off_hand = false
 	stop()
 
 
@@ -486,7 +504,28 @@ func string_changed(id: int) -> void:
 
 func pick_slot(number: int) -> void:
 	slot = posmod(number, Things.BAR)
+	is_off_hand = false
 	stop()
+
+
+func pick_off_hand() -> void:
+	is_off_hand = true
+	stop()
+
+
+# The next along the hotbar, the Off hand after 9 and before 1. by is 1 or -1.
+func pick_next(by: int) -> void:
+	if is_off_hand:
+		pick_slot(0 if by > 0 else Things.BAR - 1)
+	elif slot + by < 0 or slot + by >= Things.BAR:
+		pick_off_hand()
+	else:
+		pick_slot(slot + by)
+
+
+# The stack in my hand, or null: the picked hotbar slot, and nothing while the Off hand is picked.
+func in_hand() -> Variant:
+	return null if is_off_hand else Session.my_bar()[slot]
 
 
 func turn_it() -> void:
@@ -772,10 +811,9 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		_just_hit[cell] -= seconds
 		if _just_hit[cell] <= 0.0:
 			_just_hit.erase(cell)
-	var bar := Session.my_bar()
-	var in_hand: Variant = bar[slot]
-	_folks.held = "" if in_hand == null else in_hand.item
-	_folks.held_count = 1 if in_hand == null else in_hand.count
+	var holding: Variant = in_hand()
+	_folks.held = "" if holding == null else holding.item
+	_folks.held_count = 1 if holding == null else holding.count
 	_pointer = pointer
 	is_spinning = is_spinning and can_tilt() and is_free
 	_sides.step(seconds)
@@ -1479,13 +1517,20 @@ func _stop_working() -> void:
 	target = {}
 
 
+# A click with the Off hand picked, on nothing I could use or pick: the flashlight on or off, if it's there.
+func _click_off_hand() -> void:
+	var off: Variant = Session.state.people[Session.me].get("off_hand")
+	if off != null and off.item == "flashlight":
+		Session.ask("light")
+
+
 func _is_by_hand(tool: String) -> bool:
 	return target.has("soil") and not Farming.job(Session.state, target.soil, tool) in Farming.DIGS
 
 
 func _step_working(seconds: float) -> void:
 	var tool: String = _folks.held if Things.is_a_tool(_folks.held) else ""
-	var by_keys := Input.is_physical_key_pressed(KEY_SPACE) and _folks.keys.are_free()
+	var by_keys := Input.is_action_pressed("use_ahead") and _folks.keys.are_free()
 	var aim := _folks.spot + Vector2.from_angle(_folks.facing) * 1.2 if by_keys and not _is_pressed else _ground(_pointer)
 	if _was_pressed or not _is_pressed and not by_keys:
 		_is_gathering = false
@@ -1523,7 +1568,9 @@ func _step_working(seconds: float) -> void:
 	if door == null:
 		cursor = _cursor_for(tool)
 	var why := ""
-	if _was_pressed and target.is_empty():
+	if _was_pressed and is_off_hand and target.is_empty():
+		_click_off_hand()
+	elif _was_pressed and target.is_empty():
 		_explain()
 	elif why != "" and _was_pressed:
 		_say(why)
@@ -1839,14 +1886,14 @@ func _wall_in_front(area: Rect2i, only_built := false, build := {}) -> Variant:
 
 # Whether what's in my hand is something that can go on the ground.
 func can_put_down() -> bool:
-	var stack: Variant = Session.my_bar()[slot]
+	var stack: Variant = in_hand()
 	return mode == "" and stack != null and Homestead.takes("pile", stack.item)
 
 
 # Puts it down as a pile, in the nearest clear place to the pointer.
 func _put_down() -> void:
 	if not can_put_down():
-		if Session.my_bar()[slot] != null:
+		if in_hand() != null:
 			_say(Homestead.KEEP_TOOLS)
 		return
 	var at := _ground(_pointer)
@@ -1888,7 +1935,7 @@ func put_in_at_pointer() -> void:
 	if why != "":
 		_say(why)
 		_point_out_sides(Session.state.builds[id], why)
-	elif Session.my_bar()[slot] == null:
+	elif in_hand() == null:
 		_say(Homestead.NOTHING_TO_STORE)
 	elif Session.state.builds[id].what == "pond":
 		Session.ask("fill", {"id": id, "slot": slot})
@@ -1900,7 +1947,7 @@ func put_in_at_pointer() -> void:
 
 # A pile only takes more of the same, so anything else goes beside it.
 func _is_full_for(build: Dictionary) -> bool:
-	var stack: Variant = Session.my_bar()[slot]
+	var stack: Variant = in_hand()
 	if not Things.is_pile(build.what):
 		return Things.is_loose(build.what)
 	return (stack == null or build.slots[0].item != stack.item or build.slots[0].count >= Bag.stack_of(stack.item))
@@ -1949,11 +1996,11 @@ func _explain_soil() -> void:
 	if _why_not_touch({"what": "pile", "cell": cell, "turn": 0}) != "":
 		_say(CLOSER)
 	elif Garden.is_dead(soil):
-		_say(Farming.DEAD)
+		_say(dead_words())
 	elif is_can:
 		_say(Watering.NOTHING_TO_WATER)
 	elif _folks.held == Things.PICKAXE:
-		_say(DIG_IT_UP)
+		_say(dig_it_up())
 	elif Garden.is_planted(soil):
 		_say(Farming.NOTHING_TO_PICK)
 	elif is_seed:
@@ -2041,7 +2088,7 @@ func _tell_of_crop() -> String:
 		return "Click to plant" if target.get("soil") == cell and Garden.crop_of(_folks.held) != "" else ""
 	var crop: String = Things.ITEMS[soil.what].name
 	if Garden.is_dead(soil):
-		return "Dead %s\n%s" % [crop.to_lower(), Farming.CLEAR_DEAD]
+		return "Dead %s\n%s" % [crop.to_lower(), clear_dead()]
 	var days := Garden.days_left(soil, state.day)
 	var when := "Ready to pick" if days == 0 else "Ready tomorrow" if days == 1 else "Ready in %d days" % days
 	if Garden.is_growing(soil, state.day):
@@ -2451,7 +2498,7 @@ func keeps_placing() -> bool:
 func sets_down() -> String:
 	if mode != "" or not Session.is_in():
 		return ""
-	var stack: Variant = Session.my_bar()[slot]
+	var stack: Variant = in_hand()
 	if stack == null:
 		return ""
 	var item: String = stack.item
@@ -2506,7 +2553,7 @@ func _step_setting_down(down: String, seconds: float) -> void:
 # What I'd do with anything else in my hand comes first: something to use or a door under the pointer, something still going
 # up or a plan, Space, or a swing that's already going.
 func _is_working_instead() -> bool:
-	if _swing > 0.0 or Input.is_physical_key_pressed(KEY_SPACE) and _folks.keys.are_free() or _door_at_pointer() != null or _is_on_unbuilt():
+	if _swing > 0.0 or Input.is_action_pressed("use_ahead") and _folks.keys.are_free() or _door_at_pointer() != null or _is_on_unbuilt():
 		return true
 	var use := _build_at_pointer(_can_use_held)
 	if use == 0:
@@ -2947,5 +2994,7 @@ func hear_answer(why: String, action := "") -> void:
 		_planned_it()
 	if why != "":
 		_just_hit.clear()
+	if why == Farming.DEAD:
+		why = dead_words()
 	if why != "" and why != Homestead.NONSENSE:
 		_say(why)

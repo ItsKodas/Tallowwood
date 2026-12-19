@@ -18,6 +18,7 @@ func make_panel(count: int) -> TakeDownPanel:
 func key(code: Key, is_echo := false, is_down := true) -> InputEventKey:
 	var event := InputEventKey.new()
 	event.keycode = code
+	event.physical_keycode = code
 	event.pressed = is_down
 	event.echo = is_echo
 	return event

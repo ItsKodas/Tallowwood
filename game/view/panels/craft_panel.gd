@@ -74,7 +74,7 @@ func _init(folks: Folks, hands: Hands) -> void:
 	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for part in [title, about]:
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var close := ChunkyButton.new([{"words": "Close"}, {"key": "C"}], func(): closed.emit())
+	var close := ChunkyButton.new([{"words": "Close"}, Keys.part("craft")], func(): closed.emit())
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var grid := GridContainer.new()
 	grid.columns = clampi(ceili(recipes.size() / 2.0), COLUMNS, MOST_COLUMNS)

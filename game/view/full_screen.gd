@@ -8,6 +8,9 @@ extends Node
 # It also keeps how the window was for next time: its size, and whether it was maximised or filled the screen. The game
 # starts the same way.
 
+# When the window goes to or from the full screen, however that was asked.
+signal changed
+
 var _before := Window.MODE_WINDOWED
 var settings_path: String
 # Only the real game keeps its window. A test window may share the player's settings and mustn't take over their screen.
@@ -74,6 +77,11 @@ func _input(event: InputEvent) -> void:
 		switch()
 
 
+# Whether it's full screen, as asked.
+func is_full() -> bool:
+	return _full
+
+
 static func is_switch(event: InputEvent) -> bool:
 	return event is InputEventKey and (event.physical_keycode == KEY_F11 or event.alt_pressed and event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER])
 
@@ -94,6 +102,7 @@ func switch() -> void:
 	_full = full
 	_maximized = _before == Window.MODE_MAXIMIZED
 	_keep()
+	changed.emit()
 
 
 func _notification(what: int) -> void:
@@ -105,6 +114,7 @@ func _notification(what: int) -> void:
 func _note(window: Window) -> void:
 	if _switching:
 		return
+	var was_full := _full
 	match window.mode:
 		Window.MODE_WINDOWED:
 			_size = window.size
@@ -119,6 +129,8 @@ func _note(window: Window) -> void:
 			_screen = window.current_screen
 			_maximized = _before == Window.MODE_MAXIMIZED
 			_full = true
+	if _full != was_full:
+		changed.emit()
 
 
 func _keep() -> void:

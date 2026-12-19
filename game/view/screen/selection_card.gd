@@ -8,7 +8,6 @@ signal pressed
 
 const ROOM := 8.0
 const GAP := 8.0
-const KEY := "Del"
 # What the pictures that aren't builds are drawn from, in the same chunky pixels as the other icons.
 const ICONS := {
 	"roof": """
@@ -82,7 +81,7 @@ func show_for(card: Dictionary) -> void:
 	var what: String = card.get("what", "")
 	if visible and what != "" and _icon == "":
 		_shot = BuildShot.of(what, self)
-	_button.parts = [{"words": _words}, {"key": KEY}]
+	_button.parts = [{"words": _words}, Keys.part("delete_picked")]
 	var why: String = card.get("greyed", "")
 	_button.disabled = why != ""
 	_button.tooltip_text = why

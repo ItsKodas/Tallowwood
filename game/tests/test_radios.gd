@@ -702,19 +702,22 @@ func test_radio_volume_row(t):
 	var discord := Discord.new()
 	discord.opener = func(): return null
 	main.add_child(discord)
-	var menu := EscMenu.new(main.around._music, main._sounds, main._radios.volume, night, main.ui, null, discord, "user://test_discord_view.cfg")
+	var menu := SettingsPanel.new({"music": main.around._music, "sounds": main._sounds, "radio": main._radios.volume, "all": main.all_volume, "night": night, "ui": main.ui, "discord": discord, "settings_path": "user://test_discord_view.cfg"})
 	main.around.add_child(menu)
+	menu.show_tab("Sound")
 	await tree.process_frame
 	await tree.process_frame
-	t.ok(_words(menu).has("Radio"), "the Esc menu has a Radio row: %s" % [_words(menu)])
+	t.ok(_words(menu).has("Radio"), "Settings has a Radio row: %s" % [_words(menu)])
+	menu.show_tab("Online")
+	await tree.process_frame
 	t.ok(_words(menu).has("Discord"), "and a Discord row")
 	var room := Rect2(Vector2.ZERO, main.get_viewport_rect().size)
-	t.ok(room.encloses(menu.get_global_rect()), "the Esc menu fits: %s in %s" % [menu.get_global_rect(), room])
-	menu._show_page("How to play", EscMenu._keys())
+	t.ok(room.encloses(menu.get_global_rect()), "Settings fits: %s in %s" % [menu.get_global_rect(), room])
+	menu.show_tab("Controls")
 	await tree.process_frame
 	await tree.process_frame
-	t.ok(room.encloses(menu.get_global_rect()), "How to play fits: %s in %s" % [menu.get_global_rect(), room])
-	t.ok(_words(menu).any(func(words: String) -> bool: return words.contains("radio")), "F mentions a radio")
+	t.ok(room.encloses(menu.get_global_rect()), "the keys fit: %s in %s" % [menu.get_global_rect(), room])
+	t.ok(menu.controls() != null and Keys.tip("use_facing").contains("radio"), "F mentions a radio")
 	menu.queue_free()
 	var button: MusicButton = main._music_button
 	t.ok(not button.visible, "in game there's no corner note: Esc has the volumes")

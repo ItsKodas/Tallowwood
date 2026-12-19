@@ -1,0 +1,396 @@
+# The code map
+
+A guide to Tallowwood's code for someone new to it. The game is a Godot 4.8 project in `game/`, written in GDScript. This
+page says where things are, how one action travels between PCs, how saves work, how playing together works, and how to
+work on it. It was checked against the code in December 2026. If this page and the code disagree, the code is right.
+
+For playing the game and its credits, see `game/README.md`.
+
+## The big idea
+
+One PC hosts. It runs the only world, a `Homestead`. Everyone else, and the host's own hands too, only asks for things. The
+host checks each request, changes the world, and sends every change to everyone. Each PC keeps its own copy of the state and
+applies the same changes to it, so all the copies stay the same.
+
+Playing alone is the same thing: you host a game that nobody else can join.
+
+## The folders in `game/`
+
+### `net/`: playing together, and saving
+
+- `Session` (`session.gd`) is the one autoload, registered in `project.godot`. It holds `Session.state`, `Session.me` (my
+  name in this game) and, on the host only, `Session.world` (the `Homestead`). It hosts, joins, sends requests, hears
+  changes, and saves. Its signals are how the rest of the game hears what happened: `joined`, `changed`, `answered`,
+  `player_moved`, `traffic_moved`, `could_not_join`, `lost_host`, and on the host `keeping_changed` (whether saving works).
+- `Link` (`link.gd`) is the connection. It carries messages, notices who has gone quiet, and cuts off anyone who breaks the
+  limits. It doesn't know what messages mean.
+- `EnetRoute` and `SteamRoute` are the two ways messages travel: straight to an address and port, or through Steam's
+  relays. `Link` treats them the same.
+- `Messages` lists every kind of message, who may send it, its fields and its size limit.
+- `Door` (who may come in), `JoinCode` (the join code), `Router` (UPnP and finding the public address) and `Saves`
+  (writing files safely, and this PC's token).
+- `Looks` cleans up what a person looks like and their name. Anything typed or received goes through `Looks.clean()`.
+- `SteamApp` is the only place that names GodotSteam's `Steam` class. `SteamWire`, `Discord` and `DiscordWire` show what
+  you're doing to friends on Steam and Discord. `Updates` asks GitHub once a run whether there's a newer release.
+
+### `rules/`: what's true on every PC
+
+Mostly static functions and data, the same on every PC. Both the host's world and every PC's view use them.
+
+- `Things` says what everything is: goods, tools, what grows, and what can be built. Names in it are never changed once a
+  save could have them.
+- `Plot` is the shape of the land. `Edges` names the places a wall or floor piece can go. `Bag` and `Carry` handle hotbars,
+  backpacks and storage slots.
+- Some rules work things out instead of saving or sending them. `Weather` and `Water` come from the land's number and the
+  day. `LaneMap` and `CarParkRoute` come from the driveway and car spaces. `Kinds` comes from a stranger's number.
+- `Known` keeps the kind and look of everyone we've met, in `state.known`, so they stay as they were.
+- `Zones`, `Storing`, `Stocking`, `Parking`, `Roofs`, `Strings`, `Tops` and `Garden` are the rules for those systems.
+- `OldLand` grows land from before the plot got bigger. See Saves below.
+
+### `sim/`: the world, on the host
+
+- `Homestead` (`homestead.gd`) is the world. It owns `state`, handles every request in `request()`, and makes every change
+  through `change()`. Its static `apply()` is how every PC applies a change.
+- It hands systems to helpers it creates in `_init`: `Traffic`, `Carpentry`, `Making`, `Kitchen`, `Staff`, `Orders`,
+  `Phone`, `Farming`, `Watering`, `Rescue` and `Zoning`, plus `Crowd`. Each runs on the host only. Any static functions
+  in them are plain rules that every PC may call.
+- `Trips` walks staff through the stocking trips `Stocking` plans. `Walking` is getting about on foot round anything solid.
+  `Moving` is how a stranger walks, worked out the same on every PC from their number.
+- `Pockets` is a working copy of what someone can use, so taking or giving goods either all works or changes nothing.
+- `ConsoleCommands` is what the host can type in the console. The console only opens for the host.
+
+### `view/`: what each PC draws and hears
+
+- `Main` (`main.gd`, scene `main.tscn`) is the game's scene. It passes what `Session` says to the land and the people, and
+  what's pressed to my hands. It creates most of the rest.
+- `Hands` is what I do: swinging tools, placing, drawing walls, taking down, using what's close. `BuildMode` is build mode
+  (B). `Builder` and `Jobs` are my character's list of build jobs, on my PC only. `Drafting` draws buildings with the mouse.
+- `Folks` is the players on the land: mine walks with the keys, and the others go where `Session` says. `Builds`, `Land`,
+  `Houses`, `WildLand` and `Fields` draw what's there. `Highway` draws who's on the road and who's shopping.
+  `PixelScreen` and `Iso` are the camera and the pixel look.
+- `Around` (`around/`) is everything around playing: the title, hosting and joining, the Esc menu, notices and news.
+- Other folders: `screen/` (HUD, build tray, map), `panels/` (storage, crafting, the phone and its apps), `title/`,
+  `creator/` (making a character), `talk/` (conversations), `arrival/` (the first minute on new land) and `radio/` (the
+  internet radio, including the AAC decoder under the MPL 2.0).
+- `Music` and `Sounds` play the songs and the sounds.
+
+### The rest
+
+- `tests/`: the test runner `run.gd`, the tests (`test_*.gd`), and what they share: `helper.gd` for land tests,
+  `build_main.gd` for tests that open a whole `Main`, and pretend Steam and Discord (`fake_steam.gd`, `fake_discord.gd`).
+  `bench_people.gd` is a speed bench, not a test, and the runner skips it.
+- `tools/`: scripts run by hand. `make_icons.gd`, `make_splash.gd` and `make_license.gd` make the icon, the splash and the
+  license file. `steam_check.gd` checks the game against the real Steam. `steam_rich_presence.vdf` is the wording Steam shows
+  friends. `trailer/` makes the trailer, and has its own `README.md`.
+- `addons/godotsteam/`: the GodotSteam add-on, Windows DLLs only. The game runs without it, just without Steam.
+- `music/` and `sounds/`: the `.ogg` files the game plays. The sounds are made by `sounds/make-sounds.py` and
+  `sounds/rain-sounds.py` in the project's top folder. The songs are the owner's. Their originals and sketches are kept
+  outside git, and `music/ready/make-loops.py` makes looping copies of some of them.
+- The export leaves out `tests/`, `tools/`, `dist/` and `*.md` (see `export_presets.cfg`).
+
+## Where the state lives
+
+`Homestead.state` is one dictionary. On the host, `Session.state` is the same dictionary. On everyone else's PC it's a copy
+that arrived when they joined and changes only through `Homestead.apply()`. The comment above `var state` in
+`homestead.gd` describes it. The main fields:
+
+- `number` (the land's random number), `day`, `hour`, `money`, `place_name`, `plot_size`, `awaits_start`, `report`.
+- `wild` (`{cell: what}`: trees, rocks, grass) and `dents` (hits so far).
+- `builds` (`{id: build}`). A build is `{what, cell, turn, left, ...}`, where `left` is how many more hammer hits finish
+  it. `next_id` numbers builds, planned builds, orders and strings of lights together.
+- `people` (`{name: {look, bar, pack, asleep, here, ...}}`). Anyone who's ever been here stays in it, with `here` false
+  while away.
+- Buildings: `floors`, `walls`, `plans` (pieces only drawn so far) and `roofs`. Planned builds are in `wanted`, and
+  take-down marks in `marks`.
+- `staff` (`{name: {look, job, post, ...}}`: who we've hired and what they do), `known`, `contacts` (whose numbers each
+  player has) and `phone` (today's calls).
+- `work` (crafting), `orders`, `soil`, `zones`, `kept_out`, `keeps`, `strings`, `no_parking`.
+
+**Host only:** `Session.world` and all its helpers. Also `world.today` (what today has come to, for the evening report),
+where each person stands (`Homestead._spots`), the traffic itself, who's connected (`Session._peer_of`), each player's
+token (`Session._tokens`), the door's password and key, and saving.
+
+**On every PC:** `Session.state`, `Session.me`, everything in `rules/`, and the whole of `view/`. The traffic reaches
+other PCs as a packed list several times a second, not as changes. One thing runs on its own on a joiner's PC:
+`Making.run_down()` counts crafting timers down between the host's messages (`Session._step_player`).
+
+Change `state` only through `Homestead.change()` on the host. A change made by hand is never sent, so the PCs drift
+apart. `apply()` also clears some static caches, such as `LaneMap.changed()`, `Parking.builds_changed()` and
+`Zones.builds_changed()`, which a hand edit leaves stale.
+
+## One action, end to end: build mode
+
+This follows a click in build mode, from the mouse to every PC's screen.
+
+**1. Opening build mode.** B reaches `Main`'s key handler, which calls `build_mode.toggle()`. `BuildMode.open()` sets
+`hands.in_build`, shows the `BuildTray`, and picks the Place tool. Build mode has two sides, kept in `BuildMode.is_build`
+and copied to `hands.is_build_side`. On the Plan side you only plan. On the Build side your character also walks over and
+does the work.
+
+**2. Picking.** `Main` connects the tray's signals to `BuildMode`, so a tray card calls `BuildMode.pick(what, is_piece)`.
+That calls `hands.start_placing(what)`, `start_drawing()` for walls and floors, or `start_hanging()` for string lights.
+With nothing picked from the tray, a click or a drag selects instead (`Hands._step_select()`), and dragging what's selected
+plans a move.
+
+**3. The click.** `Main._process` calls `hands.step()` every frame, and `Main._hear_mouse` passes the left button to
+`hands.press()`. `Hands.step()` sends each mode to its own step.
+
+- Placing: `Hands._step_placing()` works out why it can't go there with `why_not()`. That uses the same static checks the
+  host uses, such as `Homestead.why_not_there()` and `Homestead.can_afford()`, so the ghost and the note are right before
+  anything is sent. In build mode a placement is a plan (`would_plan()`, `_plans_from_afar()`), so a click sends
+  `Session.ask("want", _to)`. On the Build side it first tells `worker` (the `Builder`) to expect the plan, so it becomes
+  a job. The exception is a radio or bell on a table or window ledge on the Build side, which sends `place` straight away.
+- Taking down: Del (the `delete_picked` action) or the selection card's button calls `Hands.delete_selection()`, which
+  runs `Selection.to_clear()` on what's selected. On the Plan side that marks or unmarks with `Session.ask("mark", ...)` or
+  `Session.ask("unmark", ...)`. On the Build side it adds `Jobs.TAKE_DOWN` jobs instead.
+- Other things work the same way. Walls and floors are drawn by `Drafting`, which sends `plan` or `plan_these`, and
+  `Builder` then sends `build_piece`. String lights send `hang`.
+
+**4. Jobs (Build side only).** `Builder` walks my character into reach and swings the hammer. As each blow lands,
+`Builder._ask()` sends the request for that job, with the tag `"job:<serial>"`. A planned build sends `start`, a half
+built one `hammer`, and a take-down `take_down`. Once a planned build appears on the land, `Jobs.prune()` turns its job
+into a `FINISH` job, which sends `hammer`.
+
+**5. The request.** `Session.ask(action, args, tag)`:
+
+- On the host it calls `world.request(me, action, args)` straight away and emits `answered`.
+- On anyone else's PC it checks the message with `Messages.fits()`, then sends a `request` message
+  `{action, args, tag}` to the host. It returns false if it couldn't be sent at all.
+
+**6. The host checks it.** The host's `Link` checks the message's kind, size and rate, then `Session._hear_player()`
+calls `world.request(player, action, args)` and sends back an `answer` `{action, why, tag}`. In `Homestead._request()`:
+
+- Someone not here, asleep or knocked out gets `NONSENSE`. Before the day starts, only a few actions work
+  (`BEFORE_THE_DAY`).
+- A `match` on the action checks every argument's type, with `_are()` or in the helper the request is handed to (as for
+  `zone`, `heading`, and parts of `place_these` and `unplan`). Wrong types get `NONSENSE`.
+- `want` goes to `Carpentry.want()`: it checks the place, clashes with other plans and how many plans you have.
+- `start` goes to `Carpentry.start()`. If the plan's gone, it returns `""`. It checks you're in reach (`REACH` plus
+  `REACH_SLACK`, with no wall in the way) and that you could pay, using a working copy of your goods that it never keeps.
+  A blow that comes too soon (`is_too_soon`) returns `""`. Then it calls `request(name, "place", want)`.
+- `Homestead._place()` checks again: reach (`BUILD_REACH` plus `REACH_SLACK`), the place and the cost. It pays with
+  `_pay()`, then `_put_up()` gives the build a new id from `next_id` and removes any plans it clashes with, its own plan
+  included.
+- `take_down` goes to `Homestead._take_down()`: it checks the build is there, nobody else is carrying it, it's in reach,
+  nothing's parked on it and it's empty. Then it gives back what it cost.
+- `mark` goes to `Carpentry.mark()`.
+
+Each returns `""` if nothing was wrong, or a short reason why not, like `TOO_FAR`. `""` doesn't mean the thing was done:
+a blow that came too soon, `hammer` on a finished build, `chat_over` and `said` all return `""` too. That's why `Builder`
+reads the land to see what's done.
+
+**7. The answer.** `Session.answered` always fires before the `changed` that the request caused. On the host's own PC,
+`ask()` answers at once, and the changes go out on the next step. For a joiner, the host sends the answer while
+`link.step()` is handling the request, before `_tell_changes()` sends the changes. So never read the result from `state`
+in an answer handler. The tag isn't passed with the signal: read it from `Session.answer_tag`. `Main` sends answers tagged
+`job:` to `worker.hear()`. Others go to `hands.hear_answer(why)`, which shows the reason.
+
+**8. The change.** Everything that happens goes through `Homestead.change()`. It applies the change to the host's
+`state` with `apply()`, keeps a copy to send, and lets zones follow builds. A change is a plain dictionary with `do` saying
+what kind. For example:
+
+- `{"do": "wanted", "id": 12, "want": {...}}` adds a plan, and `"want": null` removes it.
+- `{"do": "build", "id": 12, "build": {...}}` puts up or changes a build, and `"build": null` takes it away.
+- `{"do": "marks", "keys": [...], "on": true, "by": "Sam"}` sets or clears take-down marks.
+- Some changes are only news and alter nothing, like `placed` and `removed`, so everyone hears who did what.
+
+**9. Sending it.** Each frame, `Session._step_host()` ticks the world, then `_tell_changes()` takes the waiting changes
+with `world.take_changes()`. It sends them to everyone in `changes` messages, up to 100 at a time, and emits
+`Session.changed` for each on the host.
+
+**10. Every PC hears it.** On anyone else's PC, `Session._hear_host()` gets `changes`, applies each with
+`Homestead.apply(state, change)`, then emits `Session.changed`. So when `changed` fires, `state` already has the change, on
+every PC. `Main._on_changed()` passes it on: `_builds.change(id)` redraws a build, `_crosses` redraws marks, and
+`worker.heard()` lets my jobs see what's done. Other panels and the map listen to `Session.changed` themselves.
+
+### Adding a request
+
+1. Add the action to the `match` in `Homestead._request()`, checking its arguments with `_are()`.
+2. Its helper returns `""` or a reason why not.
+3. It makes what happens with `change({"do": ...})`.
+4. Add a case for that `do` to `Homestead.apply()`, unless it's only news.
+5. Show it in `Main._on_changed()` or in a listener of `Session.changed`.
+6. A new `state` field needs a default in `Homestead.start()`, a `get_or_add` or `fill_in` for older saves, and maybe a
+   `SAVE_FORMAT` bump (see below).
+
+## Saves
+
+**Where:** in Godot's `user://` folder. `project.godot` names it `Godot/app_userdata/Plan Ahead`, so on Windows that's
+`%APPDATA%\Godot\app_userdata\Plan Ahead\`. The old name stays so saves don't move when the game is renamed (see
+`Brand`).
+
+**What's in the folder:**
+
+- `land_<time>.save`: one file per land.
+- `earlier/`: the last 3 mornings of each land, kept in case an evening goes wrong, and copies of saves that couldn't be
+  opened (`_unopened_`). `earlier/older/` holds mornings from before a format change.
+- `token`: this PC's secret, which the host uses to know someone who comes back. `door`: the password and join-code key
+  this PC uses when it hosts. `connection_test.cfg`: what was last typed to join, such as the
+  address and password.
+- Settings: `view.cfg`, `ui_size.cfg`, `music.json`, `night.json`, `radio.json` and `sounds.json`.
+
+A second copy on one PC, started with `-- --copy=2`, moves `Session.folder` to `user://copy_2/` (`Main._start_from`).
+That moves the saves, `token`, `door` and `connection_test.cfg`. The settings files stay in `user://`, shared by every
+copy.
+
+**How it's written:** `Saves.write()` stores the dictionary with Godot's `store_var`, to a `.new` file first, then swaps
+it in only if it's whole. So a crash leaves the old save or the new one, never half of one. Only the host saves: every 2
+minutes, as a new day starts, and when it leaves. A failed save tries again after 10 seconds.
+
+**What's in a save:** `Session.save()` writes `world.saved()` plus a few fields:
+
+- `state` (a deep copy of all of it, with anything staff are carrying put back) and `today`.
+- `format` (`SAVE_FORMAT`), `saved_at`, `tokens` (`{name: token}`) and `places` (where everyone was).
+
+**What doesn't last:** the traffic lives in `Traffic`, not in `state`, so it isn't saved. Some of `state` is saved but
+cleared when the save is opened (`Homestead._init`): `visitors_on`, `in_spaces`, `heading`, `carrying`, `rest_open`,
+`applicant`, `prepping`, and builds' `ticket`, `waiting` and `served_by`. The weather isn't saved: it's worked out from the
+land's number and the day. The exception is weather the host forces from the console, which is kept in
+`state.forced_weather` and lasts until the morning.
+
+**The format number.** `Session.SAVE_FORMAT` is 4 now, and `Session.OPENS` is `[1, 2, 3, 4]`. The comment says what each
+added: 2 buildings, 3 the bigger land, 4 shop zones. Bump it when an older version would misread a save from this one, and
+add the new number to `OPENS`. A save is always written in the current format, so once a newer version saves it, older
+versions can't open it. When a save from an older format is opened, its kept mornings move to `earlier/older/`
+(`_put_mornings_away`), so an older game that can't open the save doesn't carry on from one of them.
+
+**Which versions open which saves,** from the releases:
+
+| Version | Writes | Opens |
+| --- | --- | --- |
+| 0.1.0 | 1 | 1 |
+| 0.3.0 to 0.4.1 | 2 | 1, 2 |
+| 0.4.2 to 0.5.0 | 3 | 1 to 3 |
+| next (not released) | 4 | 1 to 4 |
+
+0.4.2 has no tag. Its release commit is `31be52f`. The tags have `game/` as their top folder, so paths in them have no
+`game/` in front: `git show v0.5.0:net/session.gd`.
+
+**Opening a save.** `Session.saves()` lists them and checks each with `_is_usable()`: the right fields and types, a known
+format, and known goods and builds. A save that fails falls back to its latest usable morning, and if there's none it's
+skipped. Then `Session.host()` calls `OldLand.grow()` on land from before 0.4.2. What's there (and where everyone stood)
+moves along the road to the middle, and new land goes on at both ends of the road and at the back. `Homestead._init` then
+fills in whatever older saves lack:
+
+- Empty fields that are missing get `{}`.
+- `drop_bad` functions in `Zones`, `Carpentry`, `Making`, `Orders`, `Tops`, `Phone`, `Known`, `Strings`, `Farming` and
+  `Parking` drop what no longer makes sense.
+- `Strings.convert_old`, `Known.fill_old` and `Zones.from_old` turn old data into new. `Carry.fill_in` gives each person
+  a backpack. `Watering.fill_in` sets their water to 0 if it's missing, and keeps it within what a can holds.
+- An old save without the starter tank gets one (`_give_tank`).
+
+## Playing together
+
+**Hosting.** `Session.host(look, save, port, is_open)`. A solo game hosts closed, so nobody can join and nothing needs the
+network. A new Co-op game hosts open, and so does a save with more than one person in it. Invite friends calls
+`Session.open_up()`, which opens a closed game later. Opening listens on a UDP port, 24680 unless another is typed
+(`Session.PORT`), and, if Steam is on, through Steam too. Either is enough.
+
+**The router.** `Router` asks the home router to open the port with UPnP, on a thread, and finds the public address. If
+the router doesn't know the address, it asks `api.ipify.org`. If UPnP doesn't work, the Invite friends page says which
+port to forward.
+
+**Joining.** There are three ways in:
+
+- A join code: 20 letters and digits holding the host's IPv4 address, the port and the door's key (`JoinCode`). No server
+  is needed.
+- An address and the host's password.
+- Steam: the current invite or Join, through Steam's relays (`Session.join_steam`). An old one is refused as `STALE`.
+  The host's Steam friends get in, and so does anyone who's been on that land before. With friends of friends on, anyone
+  holding the invite gets in.
+
+Discord's Join button is also handled, in `Discord` and `Around`.
+
+**At the door:** the joiner sends `hello` `{version, token, look}`. The host checks the version, that it isn't the host's
+own PC, and that there's room (10 at most). A `hello` with a malformed token is cut off without a reason. Otherwise the
+host sends `door` with some salt, and the joiner sends `knock` with proof that it knows the password, the key, or the
+Steam party. The password and key are never sent. Five wrong passwords from one address means a minute's wait. At most 4
+from one address can wait at the door (`MOST_AT_DOOR`), and anyone who hasn't got in after 5 seconds is cut off.
+
+**What a joiner receives.** A `welcome` with their name, where they stand, and the whole `state`, squeezed with zstd (up
+to 1 MB). The host refuses if the land is too big to send. After that the joiner gets `changes`, `places` (everyone's
+position about 15 times a second) and `traffic` (about 10 times a second). They don't get `today`. A joiner whose token
+the host knows comes back as the same person, with their own name and look.
+
+**Versions must match exactly.** The host compares `hello.version` with its own `config/version`. Any difference is
+refused with "You've got an older version", even if the joiner's is newer. `hello` and `refused` stay first in
+`Messages.KINDS` so an old build can still be told it's old.
+
+**Leaving and pausing.** When the host leaves, the game ends for everyone else: they get `lost_host`. A closed game
+pauses while the host is in a menu. An open one never pauses.
+
+**Trying it on one PC.** Start a second copy with `-- --copy=2`, so it has its own token. In the first, pick Co-op and
+host. In the second, join `127.0.0.1` on port 24680 with the password shown on the first's Invite friends page.
+
+**Limits on requests:**
+
+- A request over 2048 bytes is refused before it's sent, and `ask()` returns false. That's why a mark is limited to
+  `Carpentry.MOST_IN_A_MARK` (120) things, and other batches have their own `MOST_AT_ONCE`.
+- Over 30 requests a second, the host drops the extras without a word. That's one reason `Builder` asks again if no
+  answer comes.
+- A malformed message cuts the sender off.
+
+**The rules the code keeps:**
+
+- The host is the authority. Nobody else changes the world. They ask, and the host checks.
+- Nothing from a player is trusted unchecked. `Messages.open()` refuses unknown kinds, kinds a player may not send,
+  messages over their size limit, and anything but plain values (no objects, no typed dictionaries, at most 8 deep).
+- The host's `Link` limits each kind of message per second, and cuts off anyone flooding it. Anyone quiet for 8 seconds
+  is dropped.
+- `Homestead._request()` checks every argument's type, and each action checks reach, cost and what's there.
+- A player's position comes from their own PC. The host checks it's a real number and clamps it to the land, then uses it
+  for reach checks. It doesn't check how fast they moved.
+- Changes are plain dictionaries, applied the same way everywhere by `Homestead.apply()`.
+- What can be worked out the same on every PC is worked out, not sent: weather, lanes, strangers' kinds.
+
+Steam, Discord and `Updates` only run in an exported game (`OS.has_feature("template")`), so they're off when you run
+from the editor.
+
+## Working on it
+
+**Opening it.** Open `game/project.godot` in Godot 4.8. The main scene is `view/main.tscn`, and `Session` is the
+autoload. The commands below call Godot `godot`, as `game/CHANGELOG.md` does, and run from inside `game/`.
+
+`Main` reads options after `--` on the command line. Only `--copy` does anything: the rest are meant for
+`tools/try_out.gd`, which isn't in the repo, so they're ignored.
+
+**After a fresh copy, or a new `class_name`.** Godot keeps its list of `class_name`s in `.godot/`, which isn't in git.
+Run `godot --headless --path . --import` first, or scripts that use the new class won't load from the command line.
+
+**Running the tests.** The runner is `tests/run.gd`:
+
+- All of them: `godot --headless --path . -s tests/run.gd`
+- Another folder, or one file, after `--`: `godot --headless --path . -s tests/run.gd -- res://tests/test_zones.gd`
+- A second extra is a time limit in seconds. The default is 900: `-- res://tests 300`
+
+What the runner does:
+
+- It runs every `test_*` function in every `test_*.gd` file, in name order. Each test gets a checker, usually called `t`,
+  with `t.eq()`, `t.near()` and `t.ok()`.
+- A test fails if a check fails, if it checks nothing, or if the engine logs an error, unless the test expects it with
+  `t.expect_error()`.
+- It prints how many passed and failed, and exits with 1 if any failed. If time runs out, it crashes the process on
+  purpose, since nothing gentler gets out of a stuck loop.
+
+Traps:
+
+- Between tests the runner only puts back the camera's turn, the window and `Session.wants_pause`. It also keeps the UI
+  size in its own file for the whole run. A test that sets `Session.state`, `me` or `world` must put them back, as
+  `build_main.gd` does.
+- `t.eq` fails if the types differ, so 3 isn't 3.0. `t.near` allows 0.001 either way.
+- An error expected with `t.expect_error()` that never comes fails the test.
+- Land tests from `helper.gd` play at the offset `PLAYS_AT`, 22 tiles back along the road (-22, 0).
+- Tests use the same `user://` folder as the game. Tests that save through `Session` should set `Session.folder` to a
+  folder of their own and put it back after, as `test_prep_strip.gd` does, so they don't touch real saves.
+
+**Making a release.** The steps are at the bottom of `game/CHANGELOG.md`, under "Making a new release". Each version's
+changes go at the top of that file.
+
+**Designs and plans.**
+
+- `docs/game-plan.md` is the main plan. Its Part 1 holds the owner's decisions.
+- `docs/superpowers/specs/` holds designs, and `docs/superpowers/plans/` the build plans made from them.
+- `docs/brainstorm/` and `docs/critique/` hold ideas and reviews.
+
+Plans and designs are records of what was planned at the time. Things changed as they were built and tested, so not
+everything in them is in the game. The code is the truth.

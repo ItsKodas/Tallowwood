@@ -46,7 +46,9 @@ From the first approval:
   WASD walks my character; in Build my job list pauses while I walk and carries on when I stop. Space still brings the
   camera back to my character.
 - A setting under Esc → Settings, "Camera keys: Arrows / WASD", swaps WASD and the arrows in build mode. Saved in the view
-  settings file.
+  settings file. *(Folded into the Esc menu overhaul when main merged in, 19 Dec 2026: the arrows are the Build mode
+  group's Pan up / left / down / right actions, and the setting is the "Swap with walking" switch at the top of that group
+  on Settings → Controls, kept in `keys.cfg`. An old `view.cfg` choice is copied over once.)*
 
 **Removed:** the Take down tool, the Place/Take down switch and X, the Move tool, and right-click to pick something up.
 Roof stays.
@@ -171,7 +173,8 @@ From the review round (owner's answers, 19 Dec), replacing "it moves straight aw
 - **Arrows** pan, as WASD did. **WASD** walks my character, as outside build mode. While my character's walking in Build,
   the job list pauses (my character stops where it is and doesn't walk off to a job), and carries on once I let go.
 - The setting "Camera keys" under Esc → Settings swaps them: "Arrows" (the default: arrows pan, WASD walks) or "WASD"
-  (WASD pans, arrows walk). Saved in `view.cfg` with the other view settings. Outside build mode nothing changes.
+  (WASD pans, arrows walk). Saved in `view.cfg` with the other view settings. Outside build mode nothing changes. *(As built after the merge with the Esc menu overhaul: "Swap with walking" on Settings → Controls, kept in
+  `keys.cfg` as `build_swap`; WASD here means the swap is on.)*
 
 ### Gone
 

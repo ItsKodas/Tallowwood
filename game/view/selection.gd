@@ -347,7 +347,8 @@ static func describe(out: Dictionary) -> String:
 		parts.append("%d to clear" % clearing)
 	if out.at_once > 0:
 		parts.append("%d to come off" % out.at_once)
-	return "Del: " + ", ".join(parts) if not parts.is_empty() else "Nothing here for Del"
+	var key := Keys.cap("delete_picked")
+	return "%s: %s" % [key, ", ".join(parts)] if not parts.is_empty() else "Nothing here for %s" % key
 
 
 # As many marks as there's room for.

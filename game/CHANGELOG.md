@@ -5,6 +5,9 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
+- The big 4WD wagons on the highway look like a real Aussie bush 4WD now: a black bull bar with round amber and white
+  driving lights, tinted windows, side steps, two black roof bars, tall tail lights, mud flaps and chunky all-terrain
+  tyres. Half of them are silver.
 - Build mode: the Buildings tab has one card for each shape, with chips for its kinds. Pick a chip, or press C while
   drawing to change kind. A card above the tray shows what you've picked, its name and how many you can build.
 - Build mode selects: with nothing picked from the tray, click a thing to select it, or drag a box over many. A card
@@ -16,7 +19,8 @@ version, and the title screen says which one you've got.
   it and press Del to call it off. Up to 400 things a move, and 20 planned moves each.
 - The Take down and Move tools are gone, with the Place/Take down switch and X in build mode. Roof stays.
 - In build mode, right drag looks around, and so do the arrows. WASD walks your character, and its jobs wait while you
-  walk. Camera keys in the Esc menu swaps the two.
+  walk. Swap with walking, in Settings → Controls under Build mode, swaps the two. The arrows are Pan keys you can
+  change there too.
 - Parking turns the phone sideways too, as Storage does. The map of the road and the front of the land fills most of
   the phone, so bays are bigger to click, and how it works, the warnings and the picked bay's buttons sit beside it.
 - Storage: a new app on the phone turns it sideways and shows the plot from above, with all your storage on it and a

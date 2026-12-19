@@ -20,7 +20,7 @@ var _choices := []
 var _covers := {}
 var _about := Chunky.paragraph(" ", WIDTH, Brush.WORDS - 1, Chunky.FAINT)
 var _cost := Chunky.label("")
-var _turn := ChunkyButton.new([{"words": "Turn it"}, {"key": "R"}])
+var _turn := ChunkyButton.new([{"words": "Turn it"}, Keys.part("turn")])
 var _put_on := ChunkyButton.new([{"words": "Put it on"}], Callable(), true)
 var _take_off := ChunkyButton.new([{"words": "Take the roof off"}])
 

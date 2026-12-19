@@ -37,10 +37,11 @@ func test_arrows_move_the_camera_not_me(t):
 	await open_main()
 	var me := main.folks.spot
 	press(KEY_B)
-	t.eq(main.build_mode.camera_keys, BuildMode.ARROWS, "arrows pan to start with")
-	Input.action_press("ui_up")
+	t.ok(not Keys.build_swap, "the Pan keys pan to start with")
+	t.eq(Keys.cap("pan_up"), "Up", "and they're the arrows")
+	Input.action_press("pan_up")
 	await frames(10)
-	Input.action_release("ui_up")
+	Input.action_release("pan_up")
 	await frames()
 	t.ok(main.folks.spot.distance_to(me) < 0.01, "I stayed put")
 	t.ok(main.build_mode.eye.distance_to(me) > 0.5, "the camera moved: %s" % main.build_mode.eye)
@@ -53,8 +54,8 @@ func test_arrows_move_the_camera_not_me(t):
 func test_camera_stays_on_the_land(t):
 	await open_main()
 	press(KEY_B)
-	Input.action_press("ui_up")
-	Input.action_press("ui_left")
+	Input.action_press("pan_up")
+	Input.action_press("pan_left")
 	for i in 40:
 		main.build_mode.step(0.5)
 	t.ok(MapView.AREA.has_point(main.build_mode.eye) or main.build_mode.eye.is_equal_approx(main.build_mode.eye.clamp(MapView.AREA.position, MapView.AREA.end)), "")
@@ -264,7 +265,7 @@ func test_no_hammer(t):
 	t.ok(not "has_hammer_out" in main.hands and not "hammer" in main.hud, "no hammer to pick")
 	main.hud.off_hand._look_at(0)
 	t.eq(main.hud.off_hand.tooltip_text, "Off hand", "an Off hand slot in its place")
-	t.eq([main.hud.off_hand.keys, main.hud.off_hand.chosen], [[], -1], "with no key, never chosen")
+	t.eq([main.hud.off_hand.keys, main.hud.off_hand.chosen], [[Keys.cap("off_hand")], -1], "with only its own key, never chosen")
 	# Holding the mouse on a plan beside me, with the planks for it, builds nothing.
 	var at := Edges.of_cell(Vector2i(main.folks.spot.floor()) + Vector2i(1, 0))
 	give(SAM, {"planks": 5})
@@ -280,10 +281,10 @@ func test_no_hammer(t):
 	# X only stops.
 	press(KEY_X)
 	t.eq(main.hands.mode, "", "X takes nothing down")
-	t.ok(Hands.DIG_IT_UP.contains("press B, click it, then Del") and Farming.CLEAR_DEAD == "To clear it, press B, click it, then Del", "")
-	t.ok(EscMenu.KEYS.has(["Del", "Take down or mark what's selected in build mode"]), "Del in the Esc menu's keys")
-	t.ok(EscMenu.KEYS.has(["Right drag", "Look around in build mode. Arrows too"]), "and the right drag")
-	t.ok(not EscMenu.KEYS.any(func(line): return "hammer" in str(line)), "no hammer in the Esc menu's help")
+	t.ok(Hands.dig_it_up().contains("press B, click it, then Del") and Hands.clear_dead() == "To clear it, press B, click it, then Del", "")
+	t.ok(Keys.tip("delete_picked").contains("selected"), "Del in the Controls page's keys: %s" % Keys.tip("delete_picked"))
+	t.ok(ControlsPage.FIXED.any(func(line): return line[0] == "Right drag"), "and the right drag")
+	t.ok(not (Keys.ACTIONS + ControlsPage.FIXED).any(func(line): return "hammer" in str(line)), "no hammer in the Esc menu's help")
 	close_main()
 
 
@@ -543,27 +544,29 @@ func hold(action: String, seconds := 0.3) -> void:
 	Input.action_release(action)
 
 
-# With the camera on WASD, the arrows walk instead.
-func test_camera_keys_on_wasd(t):
+# With Swap with walking on, the walking keys pan and the Pan keys walk instead.
+func test_swap_with_walking(t):
 	await open_main()
-	ViewSettings.save_camera_keys(BuildMode.WASD, main.settings_path)
+	Keys.build_swap = true
 	press(KEY_B)
-	t.eq(main.build_mode.camera_keys, BuildMode.WASD, "read as build mode opens")
 	var me := main.folks.spot
 	await hold("move_up")
 	t.ok(main.folks.spot.distance_to(me) < 0.01, "WASD doesn't walk")
 	t.ok(main.build_mode.eye.distance_to(me) > 0.5, "it pans: %s from %s, I am at %s" % [main.build_mode.eye, me, main.folks.spot])
 	var eye := main.build_mode.eye
-	await hold("ui_right")
+	await hold("pan_right")
 	t.ok(main.folks.spot.distance_to(me) > 0.1, "the arrows walk")
 	t.ok(main.build_mode.eye.is_equal_approx(eye), "and don't pan")
 	press(KEY_B)
 	# Outside build mode nothing changes: WASD walks and the arrows do nothing.
 	me = main.folks.spot
-	await hold("ui_right")
-	t.ok(main.folks.spot.distance_to(me) < 0.01, "arrows don't walk outside build mode")
+	await hold("pan_right")
+	var arrows_walk := main.folks.spot.distance_to(me) > 0.01
 	await hold("move_up")
-	t.ok(main.folks.spot.distance_to(me) > 0.1, "WASD does")
+	var wasd_walks := main.folks.spot.distance_to(me) > 0.1
+	Keys.build_swap = false
+	t.ok(not arrows_walk, "arrows don't walk outside build mode")
+	t.ok(wasd_walks, "WASD does")
 	close_main()
 
 

@@ -278,7 +278,8 @@ func _name_it() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and doing in [DRIVING, OUT, LOOKING] and event.physical_keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
+	var is_fixed: bool = event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]
+	if doing in [DRIVING, OUT, LOOKING] and (event.is_action_pressed("use_ahead") or is_fixed):
 		get_viewport().set_input_as_handled()
 		skip()
 
@@ -291,7 +292,7 @@ func _draw() -> void:
 	var line := size.y - high / 2.0
 	if SAYS.has(doing):
 		brush.words(SAYS[doing], Vector2(size.x / 2.0, line), Brush.WORDS + 1, Color(Brush.LIGHT, ceilf(clampf(_since / SAID_IN, 0.0, 1.0) * 4.0) / 4.0))
-		var parts := [{"key": "Space"}, {"words": "Skip", "size": Brush.WORDS - 2}]
+		var parts := [Keys.part("use_ahead"), {"words": "Skip", "size": Brush.WORDS - 2}]
 		var box := brush.line_size(parts)
 		brush.line(parts, Vector2(size.x - box.x - 16.0, line - box.y / 2.0), Chunky.FAINT)
 	elif doing in [NAMED, OVER]:
