@@ -311,15 +311,26 @@ func _finish(shard: Shard) -> void:
 		printerr("FAIL a run passed everything, then stopped with exit %d. Its log: %s/log.txt" % [shard.exit_code, shard.home])
 
 
+# One timings file for every worktree, since a test file is called the same in each, and most worktrees run the
+# whole suite only once.
+func _timings_file() -> String:
+	return "%s/timings.json" % _work_dir.get_base_dir()
+
+
 func _load_timings() -> Dictionary:
-	var text := FileAccess.get_file_as_string("%s/timings.json" % _work_dir)
+	var text := FileAccess.get_file_as_string(_timings_file())
 	var parsed = JSON.parse_string(text) if text != "" else null
 	return parsed if parsed is Dictionary else {}
 
 
+# Read again first, in case another worktree's run saved since, and written whole before it takes the old one's place.
 func _save_timings() -> void:
-	_timings.merge(_new_timings, true)
-	var file := FileAccess.open("%s/timings.json" % _work_dir, FileAccess.WRITE)
-	if file != null:
-		file.store_string(JSON.stringify(_timings, "\t", true))
-		file.close()
+	var timings := _load_timings()
+	timings.merge(_new_timings, true)
+	var part := "%s.%d" % [_timings_file(), OS.get_process_id()]
+	var file := FileAccess.open(part, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_string(JSON.stringify(timings, "\t", true))
+	file.close()
+	DirAccess.rename_absolute(part, _timings_file())
