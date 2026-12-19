@@ -44,3 +44,11 @@ the cosy dusk feel the game is built on.
 ## Left to the builder
 
 The exact numbers of each pose, and where the hips go in a bed so the head is on the pillow above the covers.
+
+## Later (from the reviews, 19 Dec)
+
+- A row of beds side by side (a bunkroom) means everyone but the end ones gets in over the foot. Fine for one-person
+  beds; a double bed for two would need its own rule.
+- Each new outfit, hairstyle, worn backpack or body shape should be seen lying down and in bed once before a release.
+- Each PC lays a ground sleeper across its own screen, so friends with the camera turned differently see them lying
+  different ways. That's on purpose: it reads best on each screen.
