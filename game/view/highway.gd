@@ -45,6 +45,8 @@ var may_make := true
 var _is_fresh := true
 # The barbecues someone's cooking at, from the host: [id].
 var _grilling := []
+# Everyone in a queue: {id: [item, left, of]}.
+var rings := {}
 var _time := 0.0
 # Strangers have gone since faces were last let go, and when they can be let go next: at most once a second.
 var _has_forgotten := false
@@ -74,6 +76,7 @@ func clear() -> void:
 	_parked = {}
 	_waiting.clear()
 	_grilling = []
+	rings = {}
 	_is_fresh = true
 
 
@@ -126,6 +129,7 @@ func hear(traffic: Dictionary) -> void:
 			_dress(id, true)
 	_is_fresh = false
 	_hear_grills(traffic.get("grills", PackedFloat32Array()))
+	_hear_rings(traffic.get("rings", PackedFloat32Array()))
 
 
 func _heard(id: int, at: Vector2, facing: float, carries: int, sits: float) -> void:
@@ -154,6 +158,13 @@ func _dress(id: int, at_once := false) -> void:
 	if _time - waited.heard_at <= Moving.STRETCH_SECONDS:
 		_stretch_after_the_drive(id, waited.first)
 	_heard(id, waited.at, waited.facing, waited.carries, waited.sits)
+
+
+# Who's waiting in a queue, as {id: [item, left, of]}: how much patience they have left of what they started with.
+func _hear_rings(sent: PackedFloat32Array) -> void:
+	rings = {}
+	for from in range(0, sent.size() - Traffic.RING_FIELDS + 1, Traffic.RING_FIELDS):
+		rings[int(sent[from])] = [Traffic.carried(int(sent[from + 1])), sent[from + 2], sent[from + 3]]
 
 
 # Whoever's cooking works the tongs, and everyone else puts them down. News from before there was any cooking has none.

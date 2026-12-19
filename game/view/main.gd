@@ -1032,6 +1032,11 @@ func can_see(at: Vector2) -> bool:
 
 
 # Where to write over a visitor, or a friend by name, or null once they've gone.
+# Everyone waiting in a queue: {id: [item, left, of]}.
+func queue_rings() -> Dictionary:
+	return _highway.rings
+
+
 func above_speaker(who: Variant) -> Variant:
 	return _highway.above(who) if who is int else folks.name_places().get(who)
 

@@ -220,3 +220,19 @@ func test_behind_a_bell_on_a_top(t):
 
 func bar_lettuces(land: Homestead) -> int:
 	return Bag.count(land.state.people[SAM].bar, "lettuces")
+
+
+func test_ring_marks_hide_in_build_mode_and_behind_a_panel(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var main: Main = started[1]
+	main._highway.rings = {7: ["garden_salad", 30.0, 90.0]}
+	t.eq(main._overlay.ring_marks(), [{"id": 7, "icon": "garden_salad", "share": 30.0 / 90.0}], "shown")
+	main.build_mode.is_on = true
+	t.eq(main._overlay.ring_marks(), [], "not in build mode")
+	main.build_mode.is_on = false
+	main.panel = Control.new()
+	t.eq(main._overlay.ring_marks(), [], "not with a panel open")
+	main.panel.free()
+	main.panel = null
+	await _end(tree, main, started[2])

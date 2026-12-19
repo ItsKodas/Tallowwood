@@ -39,6 +39,8 @@ var _floating: Array[Dictionary] = []
 var _time := 0.0
 # What visitors are saying: {id: {words, left}}.
 var _sayings := {}
+const RING_RED := 0.25
+const RING_SIZE := 14.0
 const SAYS_FOR := 5.0
 const SAYS_WIDTH := 220.0
 const COUNTER_NEAR := 7.0
@@ -118,6 +120,7 @@ func _draw() -> void:
 	_draw_benches(brush)
 	_draw_counters(brush)
 	_draw_storage_marks(brush)
+	_draw_rings(brush)
 	for id in _sayings:
 		var head: Variant = _main.above_speaker(id)
 		if head == null:
@@ -236,6 +239,43 @@ func _draw_storage_marks(brush: Brush) -> void:
 		var corner := (at - room * Vector2(0.5, 1.0)).round()
 		brush.box(Rect2(corner, room), Brush.DARK, STORE_EDGE)
 		brush.line(parts, corner + TAG_PAD)
+
+
+# Over everyone waiting in a queue, as {id, icon, share}: what they want and how much patience is left. Not in build mode or
+# behind a panel.
+func ring_marks() -> Array:
+	if _main.build_mode.is_on or _main.panel != null:
+		return []
+	var out := []
+	var rings: Dictionary = _main.queue_rings()
+	for id in rings:
+		var one: Array = rings[id]
+		if one[0] != "" and one[2] > 0.0:
+			out.append({"id": id, "icon": one[0], "share": clampf(one[1] / one[2], 0.0, 1.0)})
+	return out
+
+
+# Yellow, then red in the last quarter.
+static func ring_color(share: float) -> Color:
+	return PlainLook.RATINGS.okay if share >= RING_RED else PlainLook.RATINGS.poor
+
+
+func _draw_rings(brush: Brush) -> void:
+	for mark in ring_marks():
+		var head: Variant = _main.above_speaker(mark.id)
+		if head == null:
+			continue
+		var tip := _main.screen.on_screen(head)
+		var icon: Texture2D = Icons.texture(mark.icon)
+		var width := icon.get_size().x * brush.each
+		var corner := (tip - Vector2(width + RING_SIZE, icon.get_size().y * brush.each + 10.0)).round()
+		brush.picture(icon, corner)
+		var middle := corner + Vector2(width + RING_SIZE * 0.7, icon.get_size().y * brush.each / 2.0)
+		# A pixel-crisp arc: dots round a circle, as many as the patience left.
+		var dots := 16
+		for i in range(int(ceil(dots * mark.share))):
+			var angle := -PI / 2.0 + TAU * i / dots
+			draw_rect(Rect2((middle + Vector2.from_angle(angle) * RING_SIZE * 0.5).round() - Vector2.ONE * brush.each, Vector2.ONE * brush.each * 2.0), ring_color(mark.share))
 
 
 # What each one's making and how far along it is, or what's waiting to be taken away.
