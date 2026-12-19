@@ -53,3 +53,16 @@ func test_it_draws_as_bales_inside_its_footprint(t):
 	t.ok(box.position.y >= 0.09, "sitting on the bearers")
 	# A full one has even layers: three of ten bales, flat on top.
 	t.ok(absf(box.end.y - (0.1 + 3 * 0.4)) < 0.02, "three bales high: %s" % box.end.y)
+
+
+func test_grass_from_it_goes_on_sale(t):
+	start([SAM])
+	clear_land()
+	land.traffic._until_next = [1e9, 1e9]
+	var sign := build(SAM, "sign", Vector2i(20, 1))
+	t.eq(land.request(SAM, "paint", {"id": sign, "sells": ["grass"]}), "", "")
+	land.stand(SAM, Vector2(25.5, 6.5))
+	var pile := build(SAM, "grass_stockpile", Vector2i(24, 4))
+	give(SAM, {"grass": 30})
+	land.request(SAM, "store_matching", {"id": pile})
+	t.eq(Homestead.on_offer(land.state), {"grass": [pile]}, "the hay's for sale")
