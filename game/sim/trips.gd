@@ -595,7 +595,8 @@ func _fall_back(walker: Dictionary) -> void:
 
 # Rotten food in their arms, one stop at a time, never into a shop's storage it didn't come from: a bin not tried yet,
 # least out of the way (nearest them, or on their way to `to`), else back where it came from, else back-store storage that
-# takes it (not a fridge), least out of the way, else piles beside them.
+# takes it (not a fridge), least out of the way, else piles beside them. On their way back to `to`, a helper called back
+# only goes to that bin when it's at most Staff.DETOUR out of the way; otherwise back where it came from comes first.
 func _rotten_next(walker: Dictionary, to: Variant = null) -> void:
 	var trip: Dictionary = walker.trip
 	var state := _home().state
@@ -607,10 +608,15 @@ func _rotten_next(walker: Dictionary, to: Variant = null) -> void:
 		return at.distance_to(middle) + (middle.distance_to(to) if to is Vector2 else 0.0)
 	var bins := Stocking.bins(state).filter(func(id): return not trip.tried.has(id) and not held.skip.has(id) \
 		and Homestead.carried_by(state, id) == "")
-	if not bins.is_empty():
-		_add_stop(trip, _least(bins, off), item, many, "bin", {})
+	var bin := _least(bins, off) if not bins.is_empty() else 0
+	# On their way back to `to`, a bin more than Staff.DETOUR out of the way comes after where it came from.
+	if bin != 0 and (not (to is Vector2) or off.call(bin) - at.distance_to(to) <= Staff.DETOUR):
+		_add_stop(trip, bin, item, many, "bin", {})
 		return
 	if _back_where_from(walker, item, {}):
+		return
+	if bin != 0:
+		_add_stop(trip, bin, item, many, "bin", {})
 		return
 	var ids := Zones.storage_in(state, 0).filter(func(id):
 		var build: Dictionary = state.builds[id]

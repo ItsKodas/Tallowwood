@@ -48,8 +48,11 @@ const TOO_LONG := "Eight hours a day at most."
 const WRONG_POST := "That's not somewhere for that job."
 const LEFT_UNPAID := "%s left this morning. Wages came to $%d and there wasn't enough."
 
-# {name, id, at, facing, way, doing, carries, wait, seen, loads, plan_in}: the staff who are here now. A plate they carry is_old
-# when it was made before today. loads is the goods in their arms, and plan_in the seconds until they next look for work to do.
+# {name, id, at, facing, way, doing, carries, wait, seen, loads, plan_in}: the staff who are here now. carries is the dish of
+# a plate in their hands, or "". Fetching one, fridge is the fridge they're going to, dish what for and counter the counter
+# they set off from; once it's in their hands, from is the fridge it came out of, and it is_old when it was made before
+# today. counter stays until their next fetch, so a plate still finds the counter's fridges after a job change. loads is the
+# goods in their arms, and plan_in the seconds until they next look for work to do.
 # On a trip they have trip (see Trips); marker is Homestead.plan_marker when they last planned, and since the seconds since.
 # helping is true from when they set off on a help trip until they're back at their post or go home: a counter worker out
 # helping still serves their counter (Traffic._queues), so it doesn't ring the bell for us.
@@ -539,7 +542,7 @@ func _plate_back(walker: Dictionary) -> void:
 	if _put_back(walker):
 		return
 	var home := _home()
-	home.put_down_rotten(1, walker.at)
+	home.put_down_rotten(1, walker.at, true)
 	home.today.rotted = home.today.get("rotted", 0) + 1
 
 
@@ -550,8 +553,44 @@ func put_plates_back() -> int:
 	for walker in walkers:
 		if not _put_back(walker):
 			rotted += 1
-			_home().put_down_rotten(1, walker.at)
+			_home().put_down_rotten(1, walker.at, true)
 	return rotted
+
+
+# A save never has plates in anyone's hands: into the copy only, never through change, so the walkers carry on as they
+# were. Each into a fridge of the copy's as _put_back would, else it's rotten food. Gives the rotten food as loads for
+# Trips.put_back_in to pile: [{item, many, from, cell, like}].
+func put_plates_in(copy: Dictionary) -> Array:
+	var out := []
+	for walker in walkers:
+		var dish: String = walker.get("carries", "")
+		if dish == "":
+			continue
+		var is_old: bool = walker.get("is_old", false)
+		var from: int = walker.get("from", 0)
+		var ids: Array = [from]
+		var at: Vector2 = walker.at
+		var far := {}
+		for id: int in copy.builds:
+			if id != from and copy.builds[id].what == "fridge":
+				far[id] = at.distance_to(Plot.middle_of(copy.builds[id]))
+		var rest := far.keys()
+		rest.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)
+		ids.append_array(rest)
+		var went := false
+		for id: int in ids:
+			var fridge: Dictionary = copy.builds.get(id, {})
+			if fridge.get("what", "") != "fridge" or fridge.get("left", 0) > 0 or not fridge.has("slots") \
+					or not Storing.wants(fridge, dish) or Homestead.carried_by(copy, id) != "":
+				continue
+			var into := Kitchen.plate_in(fridge, dish, is_old)
+			if not into.is_empty():
+				fridge.slots = into.slots
+				went = true
+				break
+		if not went:
+			out.append({"item": Ages.ROTTEN, "many": 1, "from": 0, "cell": Vector2i(at.floor()), "like": {}})
+	return out
 
 
 # At bedtime, the goods they're carrying are put away too.

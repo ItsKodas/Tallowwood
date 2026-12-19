@@ -55,6 +55,22 @@ func shop_rotten() -> Dictionary:
 	return out
 
 
+# Fills every empty slot with wood.
+func stuff(id: int) -> void:
+	var slots: Array = land.state.builds[id].slots.duplicate(true)
+	for i in slots.size():
+		if slots[i] == null:
+			slots[i] = {"item": "wood", "count": Bag.stack_of("wood")}
+	land.set_build(id, {"slots": slots})
+
+
+# How many rotten food is in each pile of it.
+func rotten_piles(in_state := {}) -> Array:
+	var state: Dictionary = land.state if in_state.is_empty() else in_state
+	return state.builds.values().filter(func(build): return build.what == "pile" and build.slots[0] != null \
+		and build.slots[0].item == ROTTEN).map(func(pile): return pile.slots[0].count)
+
+
 # Every dish of this anywhere: in fridges and in staff's hands.
 func plates(dish := SALAD) -> int:
 	var total := everywhere(dish)
@@ -116,7 +132,8 @@ func test_they_come_back_for_a_customer(t):
 		shop()
 		land._spots[SAM] = AWAY
 		var crate := out_back(Vector2i(38, 8), {ROTTEN: 5})
-		var bin := put("bin", Vector2i(40, 13))
+		# On the way back to the counter.
+		var bin := put("bin", Vector2i(31, 9))
 		var walker := worker("counter", counter)
 		var spot: Vector2 = walker.at
 		t.ok(until(func(): return is_carrying(walker), 30.0), "%s: carrying" % has_bin)
@@ -199,8 +216,20 @@ func test_a_plate_with_no_fridge_at_all_rots(t):
 	t.eq(walker.carries, "", "")
 	t.eq(everywhere(ROTTEN), 1, "1 rotten food, stored or piled")
 	t.eq(land.today.rotted, 1, "counted")
+	t.eq(shop_rotten(), {}, "not in the shop's storage")
+	t.eq(count(back, ROTTEN), 1, "in the crate out the back")
 	drive_quiet(5.0)
 	t.eq([everywhere(ROTTEN), land.today.rotted], [1, 1], "once")
+	# Only the shop's storage has room: on a pile beside them.
+	shop()
+	land._spots[SAM] = AWAY
+	stuff(back)
+	walker = holding_a_plate()
+	land.change({"do": "build", "id": fridge, "build": null})
+	step()
+	t.eq([everywhere(ROTTEN), land.today.rotted], [1, 1], "")
+	t.eq(shop_rotten(), {}, "not in the shop's storage")
+	t.eq(rotten_piles(), [1], "a pile of it")
 	# Going home with it is the same.
 	shop()
 	land._spots[SAM] = AWAY
@@ -221,6 +250,7 @@ func test_bedtime_counts_a_lost_plate_once(t):
 	var report: Dictionary = land.take_changes().filter(func(one): return one.do == "morning").back().report
 	t.eq(report.rotted, 1, "counted once")
 	t.eq(everywhere(ROTTEN), 1, "1 rotten food, stored or piled")
+	t.eq(shop_rotten(), {}, "not in the shop's storage")
 	t.eq(walker.carries, "", "")
 
 
@@ -240,3 +270,48 @@ func test_job_change_keeps_the_plate(t):
 	t.eq(count(other, SALAD), 1, "in the counter's other fridge")
 	t.eq(plates(), 1, "")
 	t.eq([land.today.rotted, everywhere(ROTTEN)], [0, 0], "nothing rotten")
+
+
+# Called back just after the pick-up, with the only bin on the far side of their post: back where it came from, not the long
+# way round by the bin, and soon back at the counter.
+func test_a_called_back_helper_skips_a_bin_out_of_the_way(t):
+	shop()
+	land._spots[SAM] = AWAY
+	var crate := out_back(Vector2i(33, 8), {ROTTEN: 5})
+	var bin := put("bin", Vector2i(13, 12))
+	t.ok(far_from(counter, crate) <= Stocking.HELPS_WITHIN and far_from(counter, bin) <= Stocking.HELPS_WITHIN, "both near")
+	var walker := worker("counter", counter)
+	var spot: Vector2 = walker.at
+	t.ok(until(func(): return is_carrying(walker), 30.0), "carrying")
+	var middle := Plot.middle_of(land.state.builds[bin])
+	t.ok(walker.at.distance_to(middle) + middle.distance_to(spot) - walker.at.distance_to(spot) > Staff.DETOUR, "the bin's out of the way")
+	var most: float = (walker.at.distance_to(spot) + Staff.DETOUR) / Staff.WALK + 2.0
+	land.set_build(counter, {"waiting": 1})
+	var took := 0.0
+	var lost := []
+	while took < 30.0 and (walker.has("trip") or walker.at.distance_to(spot) > 0.3):
+		step()
+		took += 0.05
+		if all_rotten() != 5:
+			lost.append(all_rotten())
+	print("  back at the counter %.1f s after the call, at most %.1f" % [took, most])
+	t.ok(took <= most, "back in %.1f s, at most %.1f" % [took, most])
+	t.eq(land.staff.trips.went_back, 1, "")
+	t.eq(lost, [], "never more or less than 5")
+	t.eq(count(crate, ROTTEN), 5, "back where it came from")
+	t.eq(land.today.thrown_out, 0, "")
+
+
+# A save while a plate's in their hands: in the saved fridge, or with no fridge, rotten food on a pile.
+func test_a_save_keeps_the_plate(t):
+	shop()
+	land._spots[SAM] = AWAY
+	var walker := holding_a_plate()
+	var saved: Dictionary = land.saved().state
+	t.eq(Bag.count(saved.builds[fridge].slots, SALAD), 1, "in the saved fridge")
+	t.eq(walker.carries, SALAD, "still in their hands here")
+	t.eq(Bag.count(land.state.builds[fridge].slots, SALAD), 0, "and not in the live fridge")
+	land.change({"do": "build", "id": fridge, "build": null})
+	saved = land.saved().state
+	t.eq([everywhere(SALAD, saved), everywhere(ROTTEN, saved)], [0, 1], "rotten food in the save")
+	t.eq(rotten_piles(saved), [1], "on a pile")

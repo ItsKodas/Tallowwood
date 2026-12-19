@@ -2613,16 +2613,45 @@ func _store_anywhere(rows: Array) -> void:
 
 # Rotten food with nowhere else to go, such as plates nobody could put back at bedtime: into storage anywhere on the land
 # with room, as what those away leave behind is, then on piles on the ground nearest near, when there's a near. Gives how
-# many there was nowhere for.
-func put_down_rotten(many: int, near: Variant) -> int:
-	var row := [{"item": Ages.ROTTEN, "count": many}]
-	_store_anywhere([row])
-	var left: int = 0 if row[0] == null else row[0].count
+# many there was nowhere for. With back_store_only, as for what staff had in their hands, never into a shop's storage: only
+# back-store storage that takes it (not a fridge), nearest near first.
+func put_down_rotten(many: int, near: Variant, back_store_only := false) -> int:
+	var left := many
+	if back_store_only:
+		left = _store_rotten_out_back(many, near)
+	else:
+		var row := [{"item": Ages.ROTTEN, "count": many}]
+		_store_anywhere([row])
+		left = 0 if row[0] == null else row[0].count
 	if left > 0 and near is Vector2:
 		for spot in Trips.spill_plan(state, Vector2i(near.floor()), Ages.ROTTEN, left, {}):
 			Trips.lay(self, spot, Ages.ROTTEN, {})
 			left -= spot.many
 	return left
+
+
+# Rotten food into finished back-store storage that takes it, with room, not a fridge and not being carried, nearest near
+# first (a tie to the lower id; by id alone with no near). Gives how many didn't fit.
+func _store_rotten_out_back(many: int, near: Variant) -> int:
+	var item := Ages.ROTTEN
+	var far := {}
+	for id: int in Zones.storage_in(state, 0):
+		var build: Dictionary = state.builds[id]
+		if build.what == "fridge" or Things.is_loose(build.what) or build.get("left", 0) > 0 or not build.has("slots") \
+				or not Storing.wants(build, item) or carried_by(state, id) != "" or Bag.room_for(build.slots, item) <= 0:
+			continue
+		far[id] = near.distance_to(Plot.middle_of(build)) if near is Vector2 else 0.0
+	var ids := far.keys()
+	ids.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)
+	for id: int in ids:
+		var slots: Array = state.builds[id].slots.duplicate(true)
+		var put: int = many - Bag.put(slots, item, many)
+		if put > 0:
+			set_build(id, {"slots": slots})
+			many -= put
+		if many <= 0:
+			break
+	return many
 
 
 func _grow_overnight() -> void:
@@ -2666,9 +2695,11 @@ static func _what_comes_up(cell: Vector2i, roll: float) -> String:
 	return "grass" if small < 0.55 else "weeds" if small < 0.8 else "flowers"
 
 
-# Everything a save needs. Vehicles and whoever's shopping just drive on. What staff are carrying is put back in the copy,
-# and they carry on with it here.
+# Everything a save needs. Vehicles and whoever's shopping just drive on. What staff are carrying, plates too, is put back
+# in the copy, and they carry on with it here.
 func saved() -> Dictionary:
 	var copy := state.duplicate(true)
-	Trips.put_back_in(copy, state, staff.trips.carried())
+	var loads := staff.put_plates_in(copy)
+	loads.append_array(staff.trips.carried())
+	Trips.put_back_in(copy, state, loads)
 	return {"state": copy, "today": today.duplicate(true)}

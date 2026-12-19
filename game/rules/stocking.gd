@@ -1229,6 +1229,9 @@ static func bin_run(state: Dictionary, from: Vector2, held: Dictionary, only: Va
 	for list: Array in lists_of:
 		for id: int in list:
 			var build: Dictionary = builds[id]
+			# A helper's: only what's in range is counted.
+			if within > 0.0 and (build.get("left", 0) > 0 or skip.has(id) or carried.has(id) or not is_near.call(build)):
+				continue
 			var slots: Variant = build.get("slots")
 			if slots == null:
 				continue
@@ -1241,7 +1244,7 @@ static func bin_run(state: Dictionary, from: Vector2, held: Dictionary, only: Va
 			var holding: Variant = holds.get(id)
 			if holding != null:
 				many -= holding.get(rotten, 0)
-			if many > 0 and is_near.call(build):
+			if many > 0:
 				found.append([from.distance_to(Plot.middle_of(build)), id, many])
 	found.sort()
 	var most: int = limits[0] * Bag.stack_of(Ages.ROTTEN)
