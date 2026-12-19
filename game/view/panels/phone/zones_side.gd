@@ -17,7 +17,7 @@ const SERVING := "Counters and bells: %d"
 const PREP_TABLES := "Prep tables: %d"
 const STORAGE := "Storage: %d"
 const TILES := "%d tiles (600 at most)"
-const NO_SHOP := "No counter, bell or honesty box"
+const NO_SHOP := "Nothing sells here: add a counter, bell or honesty box"
 # How big the name is in its box.
 const FIELD_WORDS := Brush.WORDS
 # How long a refusal shows.

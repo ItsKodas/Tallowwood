@@ -30,6 +30,8 @@ const ON_PALLET := "%d on the pallet."
 const ON_PILE := "%d on a pile."
 const IN_SHOP := "None spare. %d in %s."
 const NONE_SPARE := "None in the back store."
+const NO_TILL := "Nothing sells here: add a counter, bell or honesty box"
+const ONLY_IN_PILE := "%s is only in a stockpile. Stockpiles don't sell: put some in a crate"
 
 # What's kept while the zones, builds and walls stay the same objects, as at _places.
 static var _cache := {}
@@ -69,6 +71,9 @@ static func _places(state: Dictionary) -> Dictionary:
 	var at := {}
 	# {Vector2i(middle / CHUNK): [id, ...]} of the back store.
 	var back_chunks := {}
+	# Stockpiles in a zone: sources for that zone's needs, never destinations. {id: its middle}, {id: its zone}.
+	var piles := {}
+	var pile_zone := {}
 	var builds: Dictionary = state.builds
 	for zone: int in index:
 		var lists: Dictionary = index[zone]
@@ -98,6 +103,9 @@ static func _places(state: Dictionary) -> Dictionary:
 						back_chunks[square].append(id)
 					else:
 						back_chunks[square] = [id]
+				if zone != 0 and Things.is_stockpile(build.what):
+					piles[id] = Plot.middle_of(build)
+					pile_zone[id] = zone
 				if not build.has("slots"):
 					slotless.append(id)
 	serving.sort()
@@ -152,10 +160,11 @@ static func _places(state: Dictionary) -> Dictionary:
 		zones_of.make_read_only()
 	for ids in back_chunks.values():
 		ids.make_read_only()
-	for list in [reach, in_reach, reached_by, middles, back, at, back_chunks, serving]:
+	var at_all := at.merged(piles)
+	for list in [reach, in_reach, reached_by, middles, back, at, back_chunks, serving, piles, pile_zone, at_all]:
 		list.make_read_only()
 	_cache = {"reach": reach, "in_reach": in_reach, "reached_by": reached_by, "tables": middles, "back": back, "at": at,
-		"back_chunks": back_chunks, "serving": serving}
+		"back_chunks": back_chunks, "serving": serving, "piles": piles, "pile_zone": pile_zone, "at_all": at_all}
 	_cache.make_read_only()
 	_made_from = [index, buildings, state.builds]
 	_slotless = slotless
@@ -327,11 +336,14 @@ static func survey(state: Dictionary, held: Dictionary, with_guarded := false, o
 	var builds: Dictionary = state.builds
 	var skip: Dictionary = held.skip
 	var recipes: Dictionary = Dishes.RECIPES
-	for id: int in places.back:
+	var sourced: Array = places.back.duplicate()
+	sourced.append_array(places.piles.keys())
+	for id: int in sourced:
+		var is_pile: bool = places.piles.has(id)
 		var slots: Variant = builds[id].get("slots")
 		if slots == null:
 			continue
-		var zones: Array = reached_by.get(id, none)
+		var zones: Array = none if is_pile else reached_by.get(id, none)
 		var is_source: bool = not skip.has(id) and not carried.has(id) and (only == null or only.has(id))
 		for slot: Variant in slots:
 			if slot == null:
@@ -379,8 +391,8 @@ static func survey(state: Dictionary, held: Dictionary, with_guarded := false, o
 				has.erase(id)
 				if has.is_empty():
 					out.erase(item)
-	return {"sources": out, "guarded": stash, "counts": counts, "in_reach": places.in_reach, "reached_by": reached_by, "at": places.at,
-		"back_chunks": places.back_chunks}
+	return {"sources": out, "guarded": stash, "counts": counts, "in_reach": places.in_reach, "reached_by": reached_by, "at": places.at_all,
+		"back_chunks": places.back_chunks, "pile_zone": places.pile_zone}
 
 
 # Planning a trip. A trip is {zone, pickups: [{id, item, many}], drops: [{id, item, many, kind}]}, or {} for nothing to do.
@@ -398,6 +410,9 @@ static func stacks_of(goods: Dictionary) -> int:
 # kitchen's own "menu" need (a sign or a fill would starve the kitchen, even its own), and for a "menu" need never from what
 # the zone's tables already reach.
 static func _can_use(given: Dictionary, need: Dictionary, id: int) -> bool:
+	# A stockpile in a zone is for that zone's needs alone.
+	if given.pile_zone.get(id, need.zone) != need.zone:
+		return false
 	var guard: int = given.guarded.get(id, {}).get(need.item, 0)
 	if guard != 0 and (need.kind != "menu" or guard != need.zone):
 		return false
@@ -420,6 +435,17 @@ static func sources_for(given: Dictionary, need: Dictionary, from: Vector2, to: 
 		if most > 0 and found.size() > most:
 			found.resize(most)
 		return found.map(func(one): return [one[1], one[2]])
+	# Stockpiles aren't in the squares: they're weighed first.
+	for id: int in has:
+		if given.pile_zone.has(id) and _can_use(given, need, id):
+			var spot: Vector2 = at[id]
+			var entry := [from.distance_to(spot) + spot.distance_to(to), id, has[id]]
+			var i := found.size()
+			while i > 0 and _is_nearer(entry, found[i - 1]):
+				i -= 1
+			found.insert(i, entry)
+			if found.size() > most:
+				found.pop_back()
 	# Square by square, those the walk passes nearest first, until none could hold one nearer than the furthest found.
 	var squares := []
 	for square: Vector2i in given.back_chunks:
@@ -452,10 +478,12 @@ static func _is_nearer(one: Array, other: Array) -> bool:
 
 
 # Whether a shop's storage takes the item for this kind of need: wanting it, and for a "fill", set up for it (not open to
-# Anything) and not a stockpile. Planning, drops and putting away at once all go by this.
+# Anything). Never a stockpile, which sells nothing. Planning, drops and putting away at once all go by this.
 static func is_wanted_for(build: Dictionary, kind: String, item: String) -> bool:
+	if Things.is_stockpile(build.what):
+		return false
 	if kind == "fill":
-		return not Things.is_stockpile(build.what) and Storing.is_set_for(build, item)
+		return Storing.is_set_for(build, item)
 	return Storing.wants(build, item)
 
 
@@ -527,6 +555,9 @@ static func help(state: Dictionary, zone: int, post: Vector2, from: Vector2, hel
 			for id: int in places.back_chunks.get(Vector2i(x, y), []):
 				if at[id].distance_squared_to(post) <= rough * rough and Plot.far_from(post, Plot.area(state.builds[id])) <= HELPS_WITHIN:
 					near[id] = true
+	for id: int in places.piles:
+		if places.pile_zone[id] == zone and Plot.far_from(post, Plot.area(state.builds[id])) <= HELPS_WITHIN:
+			near[id] = true
 	return _plan(state, from, held, survey(state, held, false, near), zone, [HELPER_STACKS, 1, 1], post)
 
 
@@ -705,7 +736,7 @@ static func _fewer_first(p: Dictionary, needs: Array, contested: Dictionary) -> 
 			if guard != 0:
 				is_usable = cooking.has(guard) and not given.in_reach.get(guard, {}).has(id)
 			else:
-				is_usable = not given.reached_by.has(id) or wanting.any(func(need): return _can_use(given, need, id))
+				is_usable = not (given.reached_by.has(id) or given.pile_zone.has(id)) or wanting.any(func(need): return _can_use(given, need, id))
 			if is_usable:
 				there += stock[id]
 				if there >= wants:
@@ -1055,7 +1086,7 @@ static func _cooks_with(state: Dictionary, places: Dictionary) -> Dictionary:
 # The short note: what a shop's short of first, and where some is.
 
 # Builds the where part names a storage by, as the nearest finished one near it.
-const LANDMARKS := ["workbench", "tank", "campfire", "bbq", "pond", "bed", "swag", "help_wanted", "sign", "counter", "prep_table"]
+const LANDMARKS := ["workbench", "tank", "campfire", "bbq", "pond", "bed", "swag", "help_wanted", "sign", "counter", "honesty_box", "prep_table"]
 # By the garden with soil this near its middle, by a landmark this near (middle to middle), and by the road with its middle
 # this far down or less.
 const GARDEN_WITHIN := 4.0
@@ -1072,10 +1103,15 @@ static var _landmarks_from: Array = []
 static func note(state: Dictionary, zone: int) -> String:
 	if zone == 0:
 		return ""
-	var shops := Zones.shops_in(state, zone)
-	if shops.is_empty():
+	if not state.zones.has(zone):
 		return ""
+	if Tills.in_zone(state, zone).is_empty():
+		return NO_TILL
+	var shops := Zones.shops_in(state, zone)
 	var name: String = state.zones[zone].name
+	var stuck := _only_in_a_pile(state, zone)
+	if stuck != "":
+		return only_in_pile(stuck)
 	var given := survey(state, no_holds())
 	var first := {}
 	for need in needs(state, given):
@@ -1091,6 +1127,31 @@ static func note(state: Dictionary, zone: int) -> String:
 		var words: Dictionary = Things.ITEMS[item]
 		return NONE_HERE % [Things.ITEMS[first.dish].name, words.get("many", words.name.to_lower()), where]
 	return SHORT % [name, Things.some(item, first.short), where]
+
+
+# The ONLY_IN_PILE note for this item.
+static func only_in_pile(item: String) -> String:
+	return ONLY_IN_PILE % Things.ITEMS[item].name
+
+
+# The first good (in Things.GOODS order) an open till in the zone sells that a stockpile in it holds and none of its shop
+# storage does, or "".
+static func _only_in_a_pile(state: Dictionary, zone: int) -> String:
+	var listed := {}
+	var is_all := false
+	for id in _tills_in(state, zone):
+		var list := Tills.list_of(state, id)
+		is_all = is_all or list.everything
+		for item in list.items:
+			listed[item] = true
+	var heaps := Zones.storage_in(state, zone).filter(func(id): return Things.is_stockpile(state.builds[id].what))
+	if heaps.is_empty():
+		return ""
+	for item in Things.GOODS:
+		if (is_all or listed.has(item)) and Tills.stock_in(state, zone, item) == 0 \
+				and heaps.any(func(id): return Bag.count(state.builds[id].get("slots", []), item) > 0):
+			return item
+	return ""
 
 
 # The colour for a note: a warning, unless the shop has all it needs.

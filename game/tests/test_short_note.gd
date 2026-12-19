@@ -108,7 +108,7 @@ func test_none_in_the_back_store(t):
 	t.eq(Stocking.note(land.state, zone), "Cafe is short: 6 tomatoes. None in the back store.")
 
 
-func test_a_zone_with_no_shop_has_no_note(t):
+func test_a_zone_with_no_finished_till_has_the_no_till_note(t):
 	shop()
 	t.eq(Stocking.note(land.state, 0), "", "the back store")
 	# A zone with only a crate of tomatoes in it, and an honesty box still being built.
@@ -119,7 +119,7 @@ func test_a_zone_with_no_shop_has_no_note(t):
 	var box := till_selling(["tomatoes"], Vector2i(50, 20))
 	land.set_build(box, {"left": 5})
 	t.eq([Zones.zone_of(land.state, crate), Zones.zone_of(land.state, box)], [other, other], "")
-	t.eq(Stocking.note(land.state, other), "", "no finished shop")
+	t.eq(Stocking.note(land.state, other), Stocking.NO_TILL, "no finished till")
 	t.eq(Stocking.note(land.state, other + 1), "", "no zone at all")
 
 
@@ -143,3 +143,32 @@ func test_the_note_is_quick_on_a_full_land(t):
 	print("  the note took %d us cold (budget 20 ms), %d us warm (budget 5 ms)" % [cold, warm])
 	t.ok(cold < 40000, "cold under 40 ms: %d us" % cold)
 	t.ok(warm < 10000, "warm under 10 ms: %d us" % warm)
+
+
+# A zone painted by hand round a crate, with whatever till is asked for. Gives the zone.
+func painted(till := "") -> int:
+	start()
+	clear_land()
+	var cells := {}
+	for cell in Plot.cells(Rect2i(20, 4, 10, 8)):
+		cells[cell] = true
+	land.state.zones[1] = {"name": "Stall", "cells": cells, "by": SAM, "is_auto": false, "is_painted": true}
+	land.state.next_zone = 2
+	Zones.changed()
+	put("crate", Vector2i(24, 6))
+	if till != "":
+		till_selling(["wood"], Vector2i(22, 6), till)
+	return 1
+
+
+func test_a_zone_with_no_till_says_so(t):
+	var zone_here := painted()
+	t.eq(Stocking.note(land.state, zone_here), Stocking.NO_TILL, "")
+
+
+func test_goods_only_in_a_stockpile_say_so(t):
+	var zone_here := painted("honesty_box")
+	var pile := put("wood_stockpile", Vector2i(26, 8))
+	fill(pile, {"wood": 40})
+	t.eq(Stocking.note(land.state, zone_here), Stocking.only_in_pile("wood"), "")
+	t.eq(Stocking.only_in_pile("wood"), "Wood is only in a stockpile. Stockpiles don't sell: put some in a crate", "")

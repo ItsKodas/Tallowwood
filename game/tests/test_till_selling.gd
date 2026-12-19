@@ -70,7 +70,7 @@ func test_stockpiles_never_sell(t):
 func test_the_back_store_never_sells(t):
 	start()
 	clear_land()
-	till_selling([], Vector2i(22, 3))
+	till_selling(["wood"], Vector2i(22, 3))
 	var crate := put_pile("crate", Vector2i(60, 40), {"wood": 10})
 	t.eq(Zones.zone_of(land.state, crate), 0, "far from the box")
 	t.eq(Homestead.on_offer(land.state), {}, "")
@@ -102,7 +102,7 @@ func test_a_closed_counter_sells_nothing(t):
 	t.eq(Homestead.on_offer(land.state).keys(), ["wood", "stone"], "")
 	land.request(SAM, "till_open", {"id": counter, "is_open": false})
 	t.eq(Homestead.on_offer(land.state).keys(), ["wood"], "")
-	t.eq(Homestead.can_spare(land.state, "stone", crate), 5, "a till switched off still leaves it for sale elsewhere")
+	t.eq(Homestead.can_spare(land.state, "stone", crate), 5, "can_spare ignores whether a till is open")
 	t.eq(land.sell("stone", 1, crate, Vector2(24, 3)), 0, "")
 
 

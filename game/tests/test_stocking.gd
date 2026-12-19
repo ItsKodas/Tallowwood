@@ -732,3 +732,18 @@ func test_planning_is_quick_on_a_full_land(t):
 	print("  plan took %d us cold (budget 20 ms), %d us warm (budget 5 ms)" % [cold, warm])
 	t.ok(cold < 40000, "cold under 40 ms: %d us" % cold)
 	t.ok(warm < 10000, "warm under 10 ms: %d us" % warm)
+
+
+func test_a_stocker_carries_from_a_stockpile_in_the_zone(t):
+	shop()
+	var pile := put("wood_stockpile", Vector2i(25, 12))
+	fill(pile, {"wood": 40})
+	t.eq(Zones.zone_of(land.state, pile), zone, "")
+	land.set_build(crate_in, {"takes": {"tags": [], "items": ["wood"]}})
+	stocker()
+	trip_done()
+	var moved := Bag.count(land.state.builds[crate_in].slots, "wood")
+	t.ok(moved > 0, "carried into the crate")
+	t.eq(Bag.count(land.state.builds[pile].slots, "wood"), 40 - moved, "out of the stockpile")
+	trip_done()
+	t.ok(Bag.count(land.state.builds[pile].slots, "wood") <= 40 - moved, "nothing tidied back into it")

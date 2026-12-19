@@ -87,7 +87,7 @@ func test_storage_is_decided_by_kind(t):
 	t.ok(not Zones.is_storage(crate.merged({"left": 2}, true)), "an unfinished crate")
 	t.ok(Zones.is_storage({"what": "fridge", "cell": Vector2i(5, 5), "turn": 0, "left": 0}), "a fridge")
 	t.ok(not Zones.is_storage({"what": "pile", "cell": Vector2i(5, 5), "turn": 0, "left": 0, "slots": []}), "a pile")
-	t.ok(not Zones.is_storage({"what": "sign", "cell": Vector2i(5, 0), "turn": 0, "left": 0, "sells": []}), "a sign")
+	t.ok(not Zones.is_storage({"what": "sign", "cell": Vector2i(5, 0), "turn": 0, "left": 0}), "a sign")
 	t.ok(Zones.is_kitchen({"what": "fridge"}) and Zones.is_kitchen({"what": "prep_table"}), "fridges and prep tables")
 	t.ok(not Zones.is_kitchen({"what": "crate"}) and not Zones.is_kitchen({"what": "counter"}), "not crates or counters")
 	var counter := _build(state, "counter", Vector2i(30, 20))
