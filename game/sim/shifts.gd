@@ -199,7 +199,7 @@ func call_off(name: String, id: int) -> String:
 	if not state.moves.has(id):
 		return Homestead.GONE
 	var move: Dictionary = state.moves[id]
-	if move.by != name and not _has_theirs(state, name, move):
+	if move.by != name and not has_theirs(state, name, move):
 		var spot := home.spot_of(name)
 		if not ends_of(state, move).any(func(rect): return Plot.far_from(spot, rect) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK):
 			return Homestead.TOO_FAR
@@ -207,7 +207,7 @@ func call_off(name: String, id: int) -> String:
 	return ""
 
 
-static func _has_theirs(state: Dictionary, name: String, move: Dictionary) -> bool:
+static func has_theirs(state: Dictionary, name: String, move: Dictionary) -> bool:
 	for one in move.ids + Shifting.riders(state, move).ids:
 		if state.builds.has(one) and state.builds[one].get("by", "") == name:
 			return true

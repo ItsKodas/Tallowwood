@@ -859,7 +859,7 @@ func _step_box() -> bool:
 		return false
 	_put_mark(_box, MARK)
 	if _box_count[0] != _box or Engine.get_process_frames() % 30 == 0:
-		_box_count = [_box, Selection.describe(Selection.to_clear(Session.state, Session.me, _box, _adds_jobs()))]
+		_box_count = [_box, Selection.describe(Selection.to_clear(Session.state, Session.me, Selection.of_box(Session.state, _box), _adds_jobs()))]
 	note = _box_count[1]
 	return true
 
@@ -879,9 +879,9 @@ func delete_selection() -> void:
 	if _box == Rect2i():
 		return
 	var state := Session.state
-	var out := Selection.to_clear(state, Session.me, _box, _adds_jobs())
-	if out.unplan:
-		Session.ask("unplan", {"from": _box.position * 2, "to": _box.end * 2, "mine_only": true, "my_wants": true})
+	var out := Selection.to_clear(state, Session.me, Selection.of_box(state, _box), _adds_jobs())
+	for ask in out.asks:
+		Session.ask(ask[0], ask[1])
 	var mine: int = state.get("marks", {}).values().filter(func(one): return one.by == Session.me).size()
 	var room := Selection.trimmed(out.marks, Carpentry.MOST_MARKED - mine)
 	if room.ids.size() + room.ats.size() < out.marks.ids.size() + out.marks.ats.size():
