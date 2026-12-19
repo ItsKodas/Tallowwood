@@ -5,6 +5,15 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
+- Characters have their own place on the title screen: a CHARACTERS sign beside New, Load and Co-op. Make up to six, change
+  them and delete them there. Exit moved to the top left corner.
+- New, Co-op and Load say who you're Playing as, with a Change button. Load shows "New here" for a land that character
+  hasn't been in. Joining with no character makes one first, then goes straight in.
+- A character is the same person in every land, yours or a friend's. Their name and body come with them. Their clothes,
+  hotbar and backpack stay with each land. The Clothes tab is now Outfit, and it's what you first arrive in.
+- Rename a character and it's renamed in every land the next time they arrive, for everyone there: "Sam is Samuel now."
+- Coming back to a land from before this, your name and looks are brought in line with your character's the first time
+  you return, so a name or look you picked differently in some lands changes there. Your clothes stay.
 - The big 4WD wagons on the highway look like a real Aussie bush 4WD now: a black bull bar with round amber and white
   driving lights, tinted windows, side steps, two black roof bars, tall tail lights, mud flaps and chunky all-terrain
   tyres. Half of them are silver.

@@ -28,7 +28,7 @@ Playing alone is the same thing: you host a game that nobody else can join.
   relays. `Link` treats them the same.
 - `Messages` lists every kind of message, who may send it, its fields and its size limit.
 - `Door` (who may come in), `JoinCode` (the join code), `Router` (UPnP and finding the public address) and `Saves`
-  (writing files safely, and this PC's token).
+  (writing files safely, and slot 1's token).
 - `Looks` cleans up what a person looks like and their name. Anything typed or received goes through `Looks.clean()`.
 - `SteamApp` is the only place that names GodotSteam's `Steam` class. `SteamWire`, `Discord` and `DiscordWire` show what
   you're doing to friends on Steam and Discord. `Updates` asks GitHub once a run whether there's a newer release.
@@ -224,13 +224,14 @@ every PC. `Main._on_changed()` passes it on: `_builds.change(id)` redraws a buil
 - `land_<time>.save`: one file per land.
 - `earlier/`: the last 3 mornings of each land, kept in case an evening goes wrong, and copies of saves that couldn't be
   opened (`_unopened_`). `earlier/older/` holds mornings from before a format change.
-- `token`: this PC's secret, which the host uses to know someone who comes back. `door`: the password and join-code key
+- `characters`: the characters made on the title screen (see below). `token`: the secret of this PC's first character
+  (slot 1), kept so old saves and friends' games still know them. `door`: the password and join-code key
   this PC uses when it hosts. `connection_test.cfg`: what was last typed to join, such as the
   address and password.
 - Settings: `view.cfg`, `ui_size.cfg`, `music.json`, `night.json`, `radio.json` and `sounds.json`.
 
 A second copy on one PC, started with `-- --copy=2`, moves `Session.folder` to `user://copy_2/` (`Main._start_from`).
-That moves the saves, `token`, `door` and `connection_test.cfg`. The settings files stay in `user://`, shared by every
+That moves the saves, `characters`, `token`, `door` and `connection_test.cfg`. The settings files stay in `user://`, shared by every
 copy.
 
 **How it's written:** `Saves.write()` stores the dictionary with Godot's `store_var`, to a `.new` file first, then swaps
@@ -279,6 +280,50 @@ fills in whatever older saves lack:
   a backpack. `Watering.fill_in` sets their water to 0 if it's missing, and keeps it within what a can holds.
 - An old save without the starter tank gets one (`_give_tank`).
 
+## Characters
+
+A character is made on the title screen (`Around` showing `"characters"`, drawn by `CharactersScreen`, the maker is
+`Creator`) and is the same person in every save. The body and name come from the character; the clothes belong to each
+save (`Looks.BODY` and `Looks.CLOTHES`, which together are `Looks.CHOICES`).
+
+**The file.** `Characters` (`view/around/characters.gd`, static functions) keeps up to 6 (`MOST`) in `characters` in
+`Session.folder`, written by `Saves.write`:
+
+- `format` (1), `characters` (a list of `{id, token, name, look}`), `playing` (the id played as) and `retired` (tokens
+  of deleted characters). `look` is the body and the first outfit, kept as stored and cleaned with `Looks.clean()` only
+  when used. Unknown fields stay.
+- Each write keeps the file before as `characters.old`. A damaged file is kept aside as `characters_unopened` (then
+  `_unopened_2`...), never written over, and `characters.old` is read instead. A whole `characters.new` left by a crash
+  is swapped in first. A higher `format` is read but never written.
+- **Slot 1 keeps this PC's token** (`Saves.token(folder)`), so old saves and friends' games know them with nothing
+  converted. With no file, it's made from `connection_test.cfg`'s name and look, or failing that from the newest save
+  in the folder with that token. A new character gets this PC's token if no character or `retired` holds it, and a
+  fresh one (`Saves.new_token()`) otherwise. A deleted character's token goes to `retired`, so it still counts as this
+  PC's.
+
+**Tokens.** `Session.host()`, `join()` and `join_steam()` take the character's token beside the look. It goes in
+`hello` and in `_tokens[me]`. `Session.my_token` is the one played as, for `look_in()` and `stored_look_in()` on the
+Load list. `Around` sets it from `Characters` at start, and on Play as, delete and Done. `Session` counts a loaded
+save as a game with friends only for people whose token isn't one of this PC's (live or `retired`), so two of your
+characters in one save stay closed.
+
+**Coming back.** The body is brought, the clothes are kept (see Joining above). A character the save has never seen is
+someone new there, in their first outfit, and the one this PC played before stays away with their things.
+
+**Renaming.** Done in the maker doesn't touch saves. The next time that character arrives in a save, `_let_in` renames
+them there if the name differs (`Looks.unused_name`, so "Sam 2" if taken, and staff and applicant names too). `Session`
+moves `_tokens`, `_places` and `_peer_of`, `Homestead.rename_person` moves what the host keeps (`today`, `_spots`...),
+and one `renamed` change makes `People.rename(state, from, to)` (`rules/people.gd`) move every place in `state` that
+holds that player's name. It does nothing unless `from` is a player and `to` isn't, so it's safe to apply twice. The
+views forget the old name on `renamed`.
+
+**Rule:** any new state field that holds a player's name, as a key or a value, must be added to `People.rename` and to
+its whole-game sweep test, or a rename leaves the old name behind (crafting dropped on load, a save that won't open).
+Staff and applicant names are never renamed.
+
+**Old names and looks.** The first time a character comes back to a save from before this, their body and name are
+brought in line with the character's, and friends see "Sam is Sammy now."
+
 ## Playing together
 
 **Hosting.** `Session.host(look, save, port, is_open)`. A solo game hosts closed, so nobody can join and nothing needs the
@@ -301,7 +346,7 @@ port to forward.
 
 Discord's Join button is also handled, in `Discord` and `Around`.
 
-**At the door:** the joiner sends `hello` `{version, token, look}`. The host checks the version, that it isn't the host's
+**At the door:** the joiner sends `hello` `{version, token, look}`, where `token` is the character's, not this PC's, and `look` is their whole look. The host checks the version, that it isn't the host's
 own PC, and that there's room (10 at most). A `hello` with a malformed token is cut off without a reason. Otherwise the
 host sends `door` with some salt, and the joiner sends `knock` with proof that it knows the password, the key, or the
 Steam party. The password and key are never sent. Five wrong passwords from one address means a minute's wait. At most 4
@@ -309,9 +354,11 @@ from one address can wait at the door (`MOST_AT_DOOR`), and anyone who hasn't go
 
 **What a joiner receives.** A `welcome` with their name, where they stand, and the whole `state`, squeezed with zstd (up
 to 1 MB). The host refuses if the land is too big to send. After that the joiner gets `changes`, `places` (everyone's
-position about 15 times a second) and `traffic` (about 10 times a second). They don't get `today`. A joiner whose token
-the host knows comes back as the same person, with their own clothes there. If their character's been renamed since,
-they're renamed there too (`Homestead.rename_person`, one `renamed` change), unless someone else has the name. Changes
+position about 15 times a second) and `traffic` (about 10 times a second). They don't get `today`. `is_new` says the host made a new
+person for them. A joiner whose token the host knows comes back as the same person: the body they bring (`Looks.BODY`)
+replaces the save's, and the clothes the save kept (`Looks.CLOTHES`) stay, in `Session._let_in`. A new person gets
+everything they bring, their first outfit. If their character's been renamed since, they're renamed there too
+(`Session._rename`, `Homestead.rename_person` and one `renamed` change), unless someone else has the name. Changes
 waiting at the welcome go to everyone else first, so nobody gets a change older than their welcome.
 
 **Versions must match exactly.** The host compares `hello.version` with its own `config/version`. Any difference is
@@ -321,7 +368,7 @@ refused with "You've got an older version", even if the joiner's is newer. `hell
 **Leaving and pausing.** When the host leaves, the game ends for everyone else: they get `lost_host`. A closed game
 pauses while the host is in a menu. An open one never pauses.
 
-**Trying it on one PC.** Start a second copy with `-- --copy=2`, so it has its own token. In the first, pick Co-op and
+**Trying it on one PC.** Start a second copy with `-- --copy=2`, so it has its own characters and tokens. In the first, pick Co-op and
 host. In the second, join `127.0.0.1` on port 24680 with the password shown on the first's Invite friends page.
 
 **Limits on requests:**
