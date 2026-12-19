@@ -434,10 +434,16 @@ func _is_player_at(build: Dictionary) -> bool:
 	return false
 
 
-# As many as are there, up to what was planned. Never from a shop's storage, and never dishes.
+# As many as are there, up to what was planned. Never dishes, and never from a shop's storage, except marked goods when
+# tidying: then only what's still marked, or on the ground.
 func _pick_up(walker: Dictionary, stop: Dictionary, build: Dictionary) -> void:
 	var state := _home().state
-	if Zones.zone_of(state, stop.id) != 0 or Dishes.is_dish(stop.item) or not build.has("slots"):
+	if Dishes.is_dish(stop.item) or not build.has("slots"):
+		return
+	if _kind_of(walker.trip, stop.item) == "tidy":
+		if not Things.is_loose(build.what) and Storing.wants(build, stop.item):
+			return
+	elif Zones.zone_of(state, stop.id) != 0:
 		return
 	var slots: Array = build.slots.duplicate(true)
 	var got := Bag.take(slots, stop.item, stop.many)
@@ -471,7 +477,8 @@ static func _is_for(state: Dictionary, zone: int, kind: String, id: int, build: 
 
 
 # What's left after the planned drops: into the zone's other storage, nearest first, then back where it came from, then on
-# piles beside them. One stop at a time.
+# piles beside them. One stop at a time. A tidy trip's zone is the back store, and an ingredient it carries stays where the
+# kitchens that reached it reach (Stocking.kept_in_reach).
 func _fall_back(walker: Dictionary) -> void:
 	var trip: Dictionary = walker.trip
 	if walker.loads.is_empty():
@@ -481,8 +488,11 @@ func _fall_back(walker: Dictionary) -> void:
 	var item: String = walker.loads[0].item
 	var many := _loaded(walker, item)
 	var kind := _kind_of(trip, item)
+	var keep := []
+	if kind == "tidy":
+		keep = Stocking.kept_in_reach(state, walker.loads.filter(func(load): return load.item == item).map(func(load): return load.from), item)
 	var ids := Stocking.destinations(state, {"zone": trip.zone, "kind": kind, "item": item}, held) \
-		.filter(func(id): return not trip.tried.has(id) and _room(state, id, item) > 0)
+		.filter(func(id): return not trip.tried.has(id) and _room(state, id, item) > 0 and keep.all(func(reach): return reach.has(id)))
 	if not ids.is_empty():
 		var near := {}
 		for id in ids:

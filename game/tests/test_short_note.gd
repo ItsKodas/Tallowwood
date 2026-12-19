@@ -8,25 +8,6 @@ func paint(cell: Vector2i, is_on: bool) -> void:
 	assert(land.request(SAM, "zone_paint", {"id": zone, "from": cell, "to": cell, "is_on": is_on}) == "")
 
 
-# A pile of this, put straight down: an empty one wouldn't stay.
-func pile_of(item: String, many: int, cell: Vector2i) -> int:
-	var id: int = land.state.next_id
-	land.change({"do": "build", "id": id, "build": {"what": "pile", "cell": cell, "turn": 0, "left": 0, "slots": [{"item": item, "count": many}]}})
-	return id
-
-
-# A pallet put down holding exactly these goods: an empty one wouldn't stay.
-func pallet_of(goods: Dictionary, cell: Vector2i) -> int:
-	var id: int = land.state.next_id
-	var slots: Array = Bag.empty(Things.BUILDS.pallet.slots)
-	var at := 0
-	for item in goods:
-		slots[at] = {"item": item, "count": goods[item]}
-		at += 1
-	land.change({"do": "build", "id": id, "build": {"what": "pallet", "cell": cell, "turn": 0, "left": 0, "slots": slots}})
-	return id
-
-
 # The shop named Cafe, selling tomatoes with 14 on hand and no menu: 6 short of a stack.
 func cafe_short_of_tomatoes() -> void:
 	shop()

@@ -67,6 +67,25 @@ func out_back(cell: Vector2i, goods := {}) -> int:
 	return id
 
 
+# A pile of this, put straight down: an empty one wouldn't stay.
+func pile_of(item: String, many: int, cell: Vector2i) -> int:
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": "pile", "cell": cell, "turn": 0, "left": 0, "slots": [{"item": item, "count": many}]}})
+	return id
+
+
+# A pallet put down holding exactly these goods: an empty one wouldn't stay.
+func pallet_of(goods: Dictionary, cell: Vector2i) -> int:
+	var id: int = land.state.next_id
+	var slots: Array = Bag.empty(Things.BUILDS.pallet.slots)
+	var at := 0
+	for item in goods:
+		slots[at] = {"item": item, "count": goods[item]}
+		at += 1
+	land.change({"do": "build", "id": id, "build": {"what": "pallet", "cell": cell, "turn": 0, "left": 0, "slots": slots}})
+	return id
+
+
 func drive_staff(seconds: float) -> void:
 	for i in int(seconds / 0.05):
 		land.traffic.step(0.05)
