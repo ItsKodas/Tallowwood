@@ -89,12 +89,12 @@ func clear() -> void:
 		list.clear()
 
 
-# What putting some of this down sounds like.
 # Whether a sale's heard: only when something was paid.
 static func rings_up(news: Dictionary) -> bool:
 	return news.get("paid", 0) > 0
 
 
+# What putting some of this down sounds like.
 static func put(item: String) -> String:
 	return "put_stone" if item in STONES else "put_leafy" if item in LEAFY else "put_wood"
 

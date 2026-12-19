@@ -98,7 +98,8 @@ func test_someone_queueing_is_served_after_closing(t):
 	t.eq(land.kitchen.serve(SAM, counter), "", "")
 	drive(20.0)
 	t.eq([land.today.get("gave_up", 0), land.today.sold.get("garden_salad", {}).get("many", 0)], [0, 1], "")
-	t.ok(land.traffic.shopper(car.id).get("carries", "") == "garden_salad" or land.traffic.shopper(car.id).get("doing", "back") in ["to_seat", "sitting", "to_eat", "eating", "back"], "off with it")
+	t.ok(not land.traffic.shopper(car.id).is_empty(), "still here, eating")
+	t.eq(land.traffic.shopper(car.id).get("carries", ""), "garden_salad", "with the dish they were served")
 
 func test_a_list_change_after_deciding_still_gets_their_dish(t):
 	kitchen()

@@ -267,6 +267,33 @@ func test_a_till_taken_down_sends_its_queue_home(t):
 	t.eq(land.today.get("gave_up", 0), 0, "nobody counted as giving up")
 
 
+# A bell put on a counter serves as the counter, so its own line goes: the goods buyer's ticket goes with them.
+func test_a_bell_put_on_a_counter_drops_the_goods_ticket(t):
+	a_counter_stall()
+	land.request(SAM, "till_sells", {"id": counter, "what": "wood", "is_on": false})
+	var bell := put_bell(Vector2i(26, 7))
+	sell(bell, ["wood"])
+	land._spots[SAM] = Dishes.behind(land.state, land.state.builds[bell])
+	buyer()
+	drive_until(func(): return land.state.builds[bell].get("ticket") != null)
+	land.set_build(bell, {"on": counter})
+	drive_until(func(): return land.traffic.shoppers.all(func(s): return s.doing == "back"))
+	t.eq([land.state.builds[bell].get("ticket"), land.today.get("gave_up", 0)], [null, 0], "")
+
+
+# The box is walled in by rocks: with nobody who could serve, they queue at the counter anyway rather than give up.
+func test_a_box_they_cant_reach_means_the_counter_anyway(t):
+	a_counter_stall()
+	var box := till_selling([], Vector2i(30, 9))
+	t.eq(Zones.zone_of(land.state, box), Zones.zone_of(land.state, counter), "in the one zone")
+	for side in Plot.SIDES + Plot.CORNERS:
+		grow(Vector2i(30, 9) + side, "rock")
+	away()
+	var car := buyer()
+	drive_until(func(): return land.state.builds[counter].get("ticket") != null)
+	t.eq([land.state.builds[counter].ticket.id, land.today.no_way], [car.id, 0], "")
+
+
 func test_a_save_mid_queue_loses_no_goods(t):
 	var crate := a_counter_stall()
 	buyer()

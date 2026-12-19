@@ -414,6 +414,9 @@ func _queues(seconds: float) -> void:
 		if not state.builds.has(counter) or not Dishes.is_serving_spot(state, state.builds[counter]):
 			for one in _in_queue(counter):
 				if one.get("item", "") != "":
+					# Their ticket goes with them, as for anyone giving up.
+					if state.builds.has(counter) and state.builds[counter].get("ticket") != null and state.builds[counter].ticket.id == one.id:
+						home.set_build(counter, {"ticket": null, "served_by": ""})
 					one.erase("counter")
 					_head_back(one)
 				else:
@@ -1442,7 +1445,11 @@ func _route_to_pay(shopper: Dictionary) -> void:
 		return
 	if _send_to_box(shopper):
 		return
-	# A box they can't get to: they put it back.
+	# A box they can't get to: a counter or bell with room in its line, anyway, or else they put it back.
+	var counter := _nearest_with_room(shopper.zone, shopper.item, shopper.at)
+	if counter != 0:
+		_queue_at(shopper, counter)
+		return
 	_home().today.no_way += 1
 	_home().change({"do": "no_way", "at": shopper.at})
 	_head_back(shopper)
@@ -1472,6 +1479,21 @@ func till_for(zone: int, item: String, from: Vector2) -> int:
 	for id in by_near.call(counters.filter(has_room)):
 		return id
 	return 0
+
+
+# The nearest open counter or bell in the zone that sells this, with room in its line (the lower id on a tie), or 0.
+func _nearest_with_room(zone: int, item: String, from: Vector2) -> int:
+	var state := _home().state
+	var best := 0
+	var least := INF
+	for id in Tills.in_zone(state, zone):
+		if Tills.is_box(state.builds[id]) or not Tills.is_open(state, id) or not item in Tills.sells(state, id) or _in_queue(id).size() >= Dishes.QUEUE:
+			continue
+		var far := Plot.middle_of(state.builds[id]).distance_to(from)
+		if far < least or far == least and id < best:
+			best = id
+			least = far
+	return best
 
 
 # Whether a driver could pay for this in the zone: an honesty box there sells it, or an open counter or bell does with
