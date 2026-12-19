@@ -23,6 +23,8 @@ const OVERLAP := 34.0
 const LETTERS_A_SECOND := 44.0
 const STOPS_FOR := {".": 0.22, "!": 0.22, "?": 0.24, ",": 0.1}
 const WORDS := Brush.WORDS + 4
+# Where what's said starts on the board.
+const SAYS_AT := Vector2(OVERLAP + 16.0, 26.0)
 const QUIET := Color(0.56, 0.53, 0.66)
 const RISES_IN := 0.22
 const LEANS := 12.0
@@ -146,9 +148,8 @@ func _draw_board() -> void:
 		brush.words(PRACTICE, Vector2(_board.size.x / 2.0, 15.0), Brush.WORDS - 1, PlainLook.FAINT)
 	if not _line.has("says"):
 		return
-	var room := Vector2(OVERLAP + 16.0, 26.0)
 	# The whole of it is laid out first, so a word never starts on one line and jumps to the next.
-	_write(_line.says, int(_shown), room, _board.size.x - room.x * 2.0)
+	_write(_line.says, int(_shown), SAYS_AT, _board.size.x - SAYS_AT.x * 2.0)
 	if not _is_writing():
 		var parts := [{"key": "F"}, {"words": "Next" if not _left.is_empty() else "See ya"}]
 		var small := brush.line_size(parts)
@@ -156,20 +157,33 @@ func _draw_board() -> void:
 
 
 func _write(text: String, letters: int, at: Vector2, width: float) -> void:
-	var line := ""
 	var so_far := 0
 	var y := at.y
+	for line in wrapped(text, width):
+		Brush.write(_board, line.left(letters - so_far), Vector2(at.x, y + Brush.line_up(WORDS)), Brush.LIGHT, WORDS)
+		so_far += line.length() + 1
+		if so_far >= letters:
+			return
+		y += line_high()
+
+
+# What's said, a line at a time, each no wider than width unless one word is.
+static func wrapped(text: String, width: float) -> Array[String]:
+	var out: Array[String] = []
+	var line := ""
 	for word in text.split(" "):
 		if line != "" and Brush.words_size(line + " " + word, -1.0, WORDS).x > width:
-			Brush.write(_board, line.left(letters - so_far), Vector2(at.x, y + Brush.line_up(WORDS)), Brush.LIGHT, WORDS)
-			so_far += line.length() + 1
-			if so_far >= letters:
-				return
-			y += Brush.words_size("A", -1.0, WORDS).y + 5.0
+			out.append(line)
 			line = word
 		else:
 			line = word if line == "" else line + " " + word
-	Brush.write(_board, line.left(letters - so_far), Vector2(at.x, y + Brush.line_up(WORDS)), Brush.LIGHT, WORDS)
+	out.append(line)
+	return out
+
+
+# From the top of one line of what's said to the next.
+static func line_high() -> float:
+	return Brush.words_size("A", -1.0, WORDS).y + 5.0
 
 
 # Finishes what's being said, or goes on to what's next.
