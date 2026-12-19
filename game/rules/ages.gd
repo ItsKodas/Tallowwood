@@ -117,10 +117,41 @@ static func stage(slot: Dictionary, in_fridge := false) -> int:
 	return 0
 
 
-static func words(slot: Dictionary, in_fridge := false) -> String:
+# Where food lasts longest: "fridge" for a dish, the place with the longest life for an item that has lives, and "" when
+# places tie or it isn't food that keeps.
+static func best_place(item: String) -> String:
+	if Dishes.is_dish(item):
+		return "fridge"
+	if not LIVES.has(item):
+		return ""
+	var best := ""
+	var longest := -1.0
+	var tied := false
+	for at in LIVES[item]:
+		var hours: float = LIVES[item][at]
+		if hours > longest:
+			longest = hours
+			best = at
+			tied = false
+		elif hours == longest:
+			tied = true
+	return "" if tied else best
+
+
+# The words for food kept at a place ("" for hands and the like). Food that keeps better elsewhere is told so first.
+static func words(slot: Dictionary, place := "") -> String:
 	var item: String = slot.get("item", "")
 	if item == ROTTEN:
 		return "Rotten. Throw it in a bin."
+	var in_fridge := place == "fridge"
+	var best := best_place(item)
+	if place != "" and best != "" and place != best:
+		return "Keep it in a fridge. " + _time_words(slot, in_fridge)
+	return _time_words(slot, in_fridge)
+
+
+static func _time_words(slot: Dictionary, in_fridge: bool) -> String:
+	var item: String = slot.get("item", "")
 	if Dishes.is_dish(item):
 		if in_fridge and day_of(slot) >= today:
 			return "Keep it in a fridge. Good till tomorrow night."

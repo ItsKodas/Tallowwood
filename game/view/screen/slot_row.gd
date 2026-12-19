@@ -67,8 +67,20 @@ var water := -1:
 			water = value
 			queue_redraw()
 
+# Where this row keeps things, for the food in it: "fridge", "shelf" (any other storage), or "" for hands, the hotbar, the
+# backpack and the Storage app.
+var place := "":
+	set(value):
+		if place != value:
+			place = value
+			queue_redraw()
+
 # Set for a fridge's row: food keeps longer in there, and says so.
-var in_fridge := false
+var in_fridge: bool:
+	get:
+		return place == "fridge"
+	set(value):
+		place = "fridge" if value else ""
 
 static var _spots := {}
 var _columns: int
@@ -164,7 +176,7 @@ func _look_at(slot: int) -> void:
 func _tip_of(stack: Dictionary) -> String:
 	var tip: String = "Hammer" if stack.item == Things.HAMMER else Things.ITEMS[stack.item].name
 	if Ages.is_food(stack.item) or stack.item == Ages.ROTTEN:
-		tip += "\n" + Ages.words(stack, in_fridge)
+		tip += "\n" + Ages.words(stack, place)
 	return tip
 
 
@@ -176,6 +188,17 @@ func stage_of(slot: Dictionary) -> int:
 # What the picture in a slot is drawn with: tinted by how old its food is, plain for anything else.
 func colour_for(slot: Dictionary) -> Color:
 	return tint_of(stage_of(slot))
+
+
+# The corner mark of a slot: 0 for none, 1 faint, 2 bright. Food that keeps best somewhere gets one; it's bright when it's in
+# a storage slot that isn't that place.
+static func mark_of(slot: Variant, at: String) -> int:
+	if slot == null:
+		return 0
+	var best := Ages.best_place(slot.item)
+	if best == "":
+		return 0
+	return 2 if at != "" and at != best else 1
 
 
 # What a food's picture is coloured by, as it ages: 0 fresh, 1 use it today, 2 on the turn, 3 rotten.
@@ -232,6 +255,17 @@ func _draw() -> void:
 			var text := str(slots[i].count)
 			var wide := Brush.words_size(text).x
 			brush.words(text, rect.end - Vector2(wide / 2.0 + brush.each * 1.5, brush.each * 4.0))
+		var mark := mark_of(slots[i], place)
+		if mark > 0:
+			_draw_mark(rect, brush.each, mark)
+
+
+# A tiny fridge, 3 by 4 pixels, in the top right corner a pixel in from the border: a door with a line across it.
+func _draw_mark(rect: Rect2, each: float, level: int) -> void:
+	var colour := StorageMap.STRAY if level == 2 else Color(PlainLook.FAINT, 0.5)
+	var corner := Vector2(rect.end.x - 5.0 * each, rect.position.y + 2.0 * each)
+	draw_rect(Rect2(corner, Vector2(3, 4) * each), colour)
+	draw_rect(Rect2(corner + Vector2(0, 1) * each, Vector2(3, 1) * each), Color(Brush.DARK, 0.7))
 
 
 # Dark specks on top of the picture, each one of its own pixels.

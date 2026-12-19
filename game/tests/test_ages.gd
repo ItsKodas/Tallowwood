@@ -75,10 +75,10 @@ func test_dish_stages(t):
 	var today := {"item": "garden_salad", "day": 4}
 	var old := {"item": "garden_salad", "day": 3}
 	t.eq(Ages.stage(today, true), 0, "made today in a fridge")
-	t.eq(Ages.words(today, true), "Keep it in a fridge. Good till tomorrow night.", "fridge words")
+	t.eq(Ages.words(today, "fridge"), "Keep it in a fridge. Good till tomorrow night.", "fridge words")
 	t.eq(Ages.stage(old, true), 1, "made yesterday in a fridge")
 	t.eq(Ages.stage(today, false), 1, "out of a fridge")
-	t.eq(Ages.words(today, false), "Goes off tonight unless it's in a fridge.", "outside words")
+	t.eq(Ages.words(today, ""), "Goes off tonight unless it's in a fridge.", "outside words")
 	_reset()
 
 
