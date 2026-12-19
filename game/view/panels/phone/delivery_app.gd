@@ -51,7 +51,7 @@ func show_all() -> void:
 	from = ""
 	_clear()
 	_coming = Chunky.stack([], 6)
-	add_child(PhonePanel.head(Pages.TITLE, go_back))
+	add_child(PhonePanel.head(Pages.TITLE))
 	add_child(_coming)
 	add_child(PhonePanel.words(ABOUT))
 	for who in Pages.BUSINESSES:
@@ -65,7 +65,7 @@ func show_one(who: String) -> void:
 	way = Pages.STANDARD
 	_clear()
 	var kind: Dictionary = Pages.BUSINESSES[who]
-	add_child(PhonePanel.head(kind.short, go_back))
+	add_child(PhonePanel.head(kind.short))
 	add_child(PhonePanel.words(kind.about))
 	if who == "seeds":
 		add_child(PhonePanel.words(SEEDS_NEED))

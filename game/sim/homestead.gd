@@ -118,6 +118,7 @@ var farming: Farming
 var watering: Watering
 var rescue: Rescue
 var zoning: Zoning
+var shifts: Shifts
 # Whoever's request is being carried out, or "" for what happens by itself.
 var asker := ""
 # Goes up by one with every change that could alter what staff would carry (see PLAN_CHANGES), so they only plan again when
@@ -146,7 +147,7 @@ static func start(number: int, waits := false) -> Homestead:
 		wild.erase(cell)
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
-		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "marks": {}, "is_closed": false, "place_name": "",
+		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "marks": {}, "moves": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1,
 	}, _blank_day())
 
@@ -159,7 +160,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# A save from before zones gets them once its stockpiles are sorted out, below.
 	var is_old := not state.has("zones")
 	# Older saves don't have them.
-	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking", "strings", "marks", "zones", "kept_out"]:
+	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking", "strings", "marks", "moves", "zones", "kept_out"]:
 		state.get_or_add(field, {})
 	# Mends a broken zone, and works out next_zone.
 	Zones.drop_bad(state)
@@ -182,6 +183,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Strings.drop_bad(state)
 	Farming.drop_bad_soil(state)
 	Parking.drop_bad_marks(state)
+	Shifts.drop_bad(state)
 	# Visitors don't last past a save, nor do the cars in car spaces.
 	state.visitors_on = {}
 	state.in_spaces = {}
@@ -236,6 +238,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	watering = Watering.new(self)
 	rescue = Rescue.new(self)
 	zoning = Zoning.new(self)
+	shifts = Shifts.new(self)
 
 
 # A full rainwater tank, so the first crops can be watered before anyone's built one. New land has room for it at
@@ -405,6 +408,14 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				in_spaces.clear()
 			else:
 				in_spaces.erase(change.space)
+		# A planned move, or null when it's done or called off. See Shifts. "moved", "move_tap" and "move_off" are only news.
+		"move_plan":
+			var moves: Dictionary = to.get_or_add("moves", {})
+			if change.move == null:
+				moves.erase(change.id)
+			else:
+				moves[change.id] = change.move.duplicate(true)
+				to.next_id = maxi(to.next_id, change.id + 1)
 		"marks":
 			var marks: Dictionary = to.get_or_add("marks", {})
 			for key in change.keys:
@@ -556,6 +567,8 @@ func change(what: Dictionary) -> void:
 	# Zones grow or go after the build, so everyone has the build before the zone change it caused.
 	if what.do == "build" and zoning != null:
 		zoning.after_build(was, what.id)
+	if shifts != null:
+		shifts.after_change(what, was)
 
 
 # The cells of long grass and flowers a change puts something down on.
@@ -647,6 +660,15 @@ func spots_here() -> Array:
 	return people_here().filter(func(one): return _spots.has(one)).map(func(one): return _spots[one])
 
 
+# Everyone standing on the land: us, staff, and drivers out of their cars.
+func standing() -> Array:
+	var out := spots_here()
+	for one in traffic.shoppers + staff.walkers:
+		if one.get("doing", "") != "gone" and one.get("at") is Vector2:
+			out.append(one.at)
+	return out
+
+
 func people_here() -> Array:
 	return state.people.keys().filter(func(name): return state.people[name].here)
 
@@ -726,6 +748,12 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return _move(name, args.id, args) if _are(args, {"id": TYPE_INT, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"take_down":
 			return _take_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"plan_move":
+			return shifts.plan(name, args)
+		"work_move":
+			return shifts.work(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"call_off_move":
+			return shifts.call_off(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"place_these":
 			if args.has("plan") and not args.plan is bool:
 				return NONSENSE
@@ -1055,10 +1083,12 @@ func _spill_spots(name: String, goods: Dictionary) -> Dictionary:
 			piles[build.cell] = id
 	var out := {}
 	var used := {}
+	# Not where a planned move's landing, or on a floor that's moving.
+	var held := Shifts.holds(state)
 	for item in goods:
 		for one in cells:
 			var pile := {"what": "pile", "cell": one, "turn": 0}
-			if used.has(one) or why_not_touch(name, pile) != "":
+			if used.has(one) or why_not_touch(name, pile) != "" or Shifts.is_held_cell(held, one):
 				continue
 			if piles.has(one):
 				var stack: Variant = state.builds[piles[one]].slots[0]
@@ -1263,8 +1293,14 @@ func place_these(name: String, what: String, cells: Array, only_plan := false) -
 	var shown := lay_out(state, what, cells, spots_here())
 	var placed := 0
 	var planned := 0
+	var held := ""
 	for cell: Vector2i in shown.fits + shown.waits:
 		var build := {"what": what, "cell": cell, "turn": 0}
+		# Not where a planned move is landing.
+		var why := Shifts.why_not_put(state, build)
+		if why != "":
+			held = why
+			continue
 		var is_near := Plot.far_from(_spots[name], Plot.area(build)) <= BUILD_REACH + REACH_SLACK
 		if not only_plan and cell in shown.fits and is_near and can_afford(state, name, _spots[name], what):
 			_pay(name, Things.BUILDS[what].cost)
@@ -1279,7 +1315,7 @@ func place_these(name: String, what: String, cells: Array, only_plan := false) -
 		change({"do": "placed", "by": name, "id": placed})
 	if placed != 0 or planned > 0:
 		return ""
-	return shown.why if shown.why != "" else NOT_CLEAR
+	return shown.why if shown.why != "" else held if held != "" else NOT_CLEAR
 
 
 # Where someone wants something, as a build, or {} if it makes no sense. at and angle are only for what can go anywhere. on (a
@@ -1438,6 +1474,8 @@ func _place(name: String, build: Dictionary) -> String:
 	if _is_on_a_way(build):
 		return Parking.PARKED_THERE
 	var why := why_not_there(state, build, spots_here())
+	if why == "":
+		why = Shifts.why_not_put(state, build)
 	if why != "":
 		return why
 	if not can_afford(state, name, _spots[name], what):
@@ -1485,6 +1523,8 @@ func _set_down(name: String, slot: int, args: Dictionary) -> String:
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
 		return TOO_FAR
 	var why := why_not_there(state, build, spots_here())
+	if why == "":
+		why = Shifts.why_not_put(state, build)
 	if why != "":
 		return why
 	Bag.take_from(bar, slot, 1)
@@ -1539,7 +1579,11 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 		return TOO_FAR
 	if _is_in_use(build, id) or _is_on_a_way(to):
 		return Parking.PARKED_THERE
+	if Shifts.is_moving(state, id):
+		return Shifting.ALREADY
 	var why := why_not_move(state, id, to, spots_here())
+	if why == "":
+		why = Shifts.why_not_put(state, to)
 	if why != "":
 		return why
 	if same_place(build, to):
@@ -1616,6 +1660,8 @@ static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: A
 func _take_down(name: String, id: int) -> String:
 	if not state.builds.has(id):
 		return GONE
+	if Shifts.is_moving(state, id):
+		return Shifting.CALL_OFF_FIRST
 	var build: Dictionary = state.builds[id]
 	if carried_by(state, id) not in ["", name]:
 		return CARRIED
@@ -1686,6 +1732,9 @@ static func why_not_strings_follow(in_state: Dictionary, post: int, spot: Vector
 
 # A string of lights from one hook to another. See Strings.
 func _hang(name: String, what: String, from: Variant, to: Variant) -> String:
+	# Nothing new hangs from what's moving.
+	if Shifts.is_moving(state, from) or Shifts.is_moving(state, to):
+		return Shifting.MOVE_HERE
 	var why := Strings.why_not(state, what, from, to)
 	if why != "":
 		return why
@@ -1706,6 +1755,8 @@ func _unhang(name: String, id: int) -> String:
 	if not state.strings.has(id):
 		return GONE
 	var string: Dictionary = state.strings[id]
+	if Shifts.is_moving(state, string.from) and Shifts.is_moving(state, string.to):
+		return Shifting.CALL_OFF_FIRST
 	if Strings.far_from(state, string, _spots[name]) > BUILD_REACH + REACH_SLACK:
 		return TOO_FAR
 	var cost: Dictionary = Things.BUILDS[string.what].cost.duplicate()
@@ -1903,6 +1954,8 @@ func _drop(name: String, cell: Vector2i, slot: int, many: int) -> String:
 	if not takes("pile", bar[slot].item):
 		return KEEP_TOOLS
 	var why := why_not_here(state, "pile", cell, 0, [])
+	if why == "":
+		why = Shifts.why_not_put(state, {"what": "pile", "cell": cell, "turn": 0})
 	if why == "":
 		why = why_not_reach(name, {"what": "pile", "cell": cell, "turn": 0})
 	if why != "":
@@ -2432,6 +2485,8 @@ func _grow_overnight() -> void:
 				taken[cell] = true
 	for cell in state.soil:
 		taken[cell] = true
+	# Where a planned move is landing stays clear for it.
+	taken.merge(Shifting.landing(state).cells)
 	for spot in _spots.values():
 		for cell in Plot.cells(Rect2i(Vector2i(spot.floor()), Vector2i.ONE).grow(1)):
 			taken[cell] = true

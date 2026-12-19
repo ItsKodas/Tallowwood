@@ -158,7 +158,7 @@ func _draw_board() -> void:
 	# The whole of it is laid out first, so a word never starts on one line and jumps to the next.
 	_write(_line.says, int(_shown), SAYS_AT, _board.size.x - SAYS_AT.x * 2.0)
 	if not _is_writing():
-		var parts := [{"key": "F"}, {"words": "Next" if not _left.is_empty() else "See ya"}]
+		var parts := [Keys.part("use_facing"), {"words": "Next" if not _left.is_empty() else "See ya"}]
 		var small := brush.line_size(parts)
 		brush.line(parts, _board.size - small - Vector2(OVERLAP + 6.0, 12.0))
 
@@ -243,17 +243,20 @@ func _pick(choice: Dictionary) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT or _goes_on(event):
 		go_on()
 	accept_event()
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if not event.pressed or event.echo:
-		return
-	if event.physical_keycode in [KEY_SPACE, KEY_F]:
+func _unhandled_input(event: InputEvent) -> void:
+	if _goes_on(event):
 		go_on()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel"):
 		finished.emit()
 		get_viewport().set_input_as_handled()
+
+
+# Use ahead or Use facing, on a key or a mouse button.
+static func _goes_on(event: InputEvent) -> bool:
+	return event.is_action_pressed("use_ahead") or event.is_action_pressed("use_facing")

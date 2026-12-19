@@ -108,6 +108,21 @@ static func hung_at(state: Dictionary, news: Dictionary) -> Variant:
 		return null
 	return Strings.middle(state, string)
 
+# Where a planned move's heard once it's made: the middle of what moved, where it is now. null if none of it's there.
+static func moved_at(state: Dictionary, news: Dictionary) -> Variant:
+	var half: Vector2i = news.off * 2 if news.get("off") is Vector2i else Vector2i.ZERO
+	var sum := Vector2.ZERO
+	var many := 0
+	for id in news.get("ids", []):
+		if state.builds.has(id):
+			sum += Plot.middle_of(state.builds[id])
+			many += 1
+	for at: Vector2i in news.get("ats", []):
+		sum += Edges.middle(at + half)
+		many += 1
+	return sum / many if many > 0 else null
+
+
 # Where water's heard for this news, and for how long: {at, seconds}, or {} if it's not about water.
 static func splash_of(state: Dictionary, news: Dictionary) -> Dictionary:
 	match news.do:
@@ -129,6 +144,9 @@ static func splash_of(state: Dictionary, news: Dictionary) -> Dictionary:
 
 func hear(news: Dictionary) -> void:
 	var state := Session.state
+	# A planned move is a lot of changes at once, heard as one.
+	if news.get("moved", false) and news.do != "moved":
+		return
 	var splash := splash_of(state, news)
 	if not splash.is_empty():
 		var at: Vector2 = splash.at
@@ -155,6 +173,12 @@ func hear(news: Dictionary) -> void:
 				_sounds.play_at("stacked", _build_at(news.id), 1.0, 1.0, 0.3)
 		"ordered":
 			_sounds.play("pencil")
+		"moved":
+			var at: Variant = moved_at(state, news)
+			if at != null:
+				_sounds.play_at("finished", at)
+		"move_tap":
+			_sounds.play_at("hammer", news.at)
 		"tap":
 			if state.builds.has(news.id):
 				_sounds.play_at("finished" if news.is_last else "hammer", _build_at(news.id))

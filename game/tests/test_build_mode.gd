@@ -33,13 +33,15 @@ func test_esc_drops_then_closes(t):
 	close_main()
 
 
-func test_wasd_moves_the_camera_not_me(t):
+func test_arrows_move_the_camera_not_me(t):
 	await open_main()
 	var me := main.folks.spot
 	press(KEY_B)
-	Input.action_press("move_up")
+	t.ok(not Keys.build_swap, "the Pan keys pan to start with")
+	t.eq(Keys.cap("pan_up"), "Up", "and they're the arrows")
+	Input.action_press("pan_up")
 	await frames(10)
-	Input.action_release("move_up")
+	Input.action_release("pan_up")
 	await frames()
 	t.ok(main.folks.spot.distance_to(me) < 0.01, "I stayed put")
 	t.ok(main.build_mode.eye.distance_to(me) > 0.5, "the camera moved: %s" % main.build_mode.eye)
@@ -52,8 +54,8 @@ func test_wasd_moves_the_camera_not_me(t):
 func test_camera_stays_on_the_land(t):
 	await open_main()
 	press(KEY_B)
-	Input.action_press("move_up")
-	Input.action_press("move_left")
+	Input.action_press("pan_up")
+	Input.action_press("pan_left")
 	for i in 40:
 		main.build_mode.step(0.5)
 	t.ok(MapView.AREA.has_point(main.build_mode.eye) or main.build_mode.eye.is_equal_approx(main.build_mode.eye.clamp(MapView.AREA.position, MapView.AREA.end)), "")
@@ -263,7 +265,7 @@ func test_no_hammer(t):
 	t.ok(not "has_hammer_out" in main.hands and not "hammer" in main.hud, "no hammer to pick")
 	main.hud.off_hand._look_at(0)
 	t.eq(main.hud.off_hand.tooltip_text, "Off hand", "an Off hand slot in its place")
-	t.eq([main.hud.off_hand.keys, main.hud.off_hand.chosen], [[], -1], "with no key, never chosen")
+	t.eq([main.hud.off_hand.keys, main.hud.off_hand.chosen], [[Keys.cap("off_hand")], -1], "with only its own key, never chosen")
 	# Holding the mouse on a plan beside me, with the planks for it, builds nothing.
 	var at := Edges.of_cell(Vector2i(main.folks.spot.floor()) + Vector2i(1, 0))
 	give(SAM, {"planks": 5})
@@ -279,8 +281,10 @@ func test_no_hammer(t):
 	# X only stops.
 	press(KEY_X)
 	t.eq(main.hands.mode, "", "X takes nothing down")
-	t.ok(Hands.DIG_IT_UP.contains("press B, then Take down") and Farming.CLEAR_DEAD == "To clear it, press B, then Take down", "")
-	t.ok(not EscMenu.KEYS.any(func(line): return "hammer" in str(line)), "no hammer in the Esc menu's help")
+	t.ok(Hands.dig_it_up().contains("press B, click it, then Del") and Hands.clear_dead() == "To clear it, press B, click it, then Del", "")
+	t.ok(Keys.tip("delete_picked").contains("selected"), "Del in the Controls page's keys: %s" % Keys.tip("delete_picked"))
+	t.ok(ControlsPage.FIXED.any(func(line): return line[0] == "Right drag"), "and the right drag")
+	t.ok(not (Keys.ACTIONS + ControlsPage.FIXED).any(func(line): return "hammer" in str(line)), "no hammer in the Esc menu's help")
 	close_main()
 
 
@@ -472,14 +476,168 @@ func wall_card() -> Variant:
 	return null
 
 
-func test_x_flips_the_switch(t):
+# The Take down and Move tools are gone, and X with them: with nothing picked, build mode selects.
+func test_take_down_and_move_are_gone(t):
+	await open_main()
+	var tools := (BuildMode as Script).get_script_constant_map()
+	t.ok(not tools.has("TAKE_DOWN") and not tools.has("MOVE"), "only Place and Roof: %s" % [tools.keys()])
+	press(KEY_B)
+	t.eq(main.build_mode.tool, BuildMode.PLACE, "Place to start")
+	press(KEY_X)
+	t.eq([main.build_mode.tool, main.hands.mode], [BuildMode.PLACE, ""], "X does nothing")
+	close_main()
+
+
+# Roof toggles from the tray, and Esc puts it away before it closes build mode.
+func test_roof_toggles_and_esc_puts_it_away(t):
 	await open_main()
 	press(KEY_B)
-	t.eq(main.tray.place_switch().on, BuildMode.PLACE, "Place to start")
-	press(KEY_X)
-	t.eq(main.tray.place_switch().on, BuildMode.TAKE_DOWN, "X takes down")
-	press(KEY_X)
-	t.eq(main.tray.place_switch().on, BuildMode.PLACE, "and back")
+	await frames()
+	main.tray.tool_button(BuildMode.ROOF).pressed.emit()
+	t.eq([main.build_mode.tool, main.hands.build_tool], [BuildMode.ROOF, BuildMode.ROOF], "Roof picked")
+	main.tray.tool_button(BuildMode.ROOF).pressed.emit()
+	t.eq([main.build_mode.tool, main.hands.build_tool], [BuildMode.PLACE, BuildMode.PLACE], "pressed again, it's put away")
+	main.tray.tool_button(BuildMode.ROOF).pressed.emit()
+	press(KEY_ESCAPE)
+	t.eq(main.build_mode.tool, BuildMode.PLACE, "Esc puts Roof away")
+	t.ok(main.build_mode.is_on, "and leaves build mode open")
+	press(KEY_ESCAPE)
+	t.ok(not main.build_mode.is_on, "then closes it")
+	close_main()
+
+
+# WASD walks my character in build mode, as outside it, and the camera stays where it is. In Build the job list waits
+# while I walk, and carries on once I let go.
+func test_wasd_walks_and_the_jobs_wait(t):
+	await open_main()
+	await set_to_work()
+	press(KEY_B)
+	main.build_mode.set_side(true)
+	await frames(3)
+	t.ok(main.worker.is_working(), "working to start with")
+	var me := main.folks.spot
+	var eye := main.build_mode.eye
+	Input.action_press("move_down")
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.3).timeout
+	t.ok(not main.worker.is_working(), "walking holds the jobs")
+	t.eq(main.worker.jobs.list.size(), 1, "and keeps them")
+	Input.action_release("move_down")
+	t.ok(main.folks.spot.distance_to(me) > 0.1, "I walked: %s to %s" % [me, main.folks.spot])
+	t.ok(main.build_mode.eye.is_equal_approx(eye), "the camera stayed")
+	await frames(3)
+	t.ok(main.worker.is_working(), "let go, the jobs carry on")
+	# In Plan too, or my character and the list would pull it two ways.
+	main.build_mode.set_side(false)
+	await frames(3)
+	t.ok(main.worker.is_working(), "working in Plan")
+	Input.action_press("move_down")
+	await frames(3)
+	t.ok(not main.worker.is_working(), "walking holds them in Plan too")
+	Input.action_release("move_down")
+	close_main()
+
+
+# Holds a key down for a while of real time, as frames can be short with no window.
+func hold(action: String, seconds := 0.3) -> void:
+	Input.action_press(action)
+	await (Engine.get_main_loop() as SceneTree).create_timer(seconds).timeout
+	Input.action_release(action)
+
+
+# With Swap with walking on, the walking keys pan and the Pan keys walk instead.
+func test_swap_with_walking(t):
+	await open_main()
+	Keys.build_swap = true
+	press(KEY_B)
+	var me := main.folks.spot
+	await hold("move_up")
+	t.ok(main.folks.spot.distance_to(me) < 0.01, "WASD doesn't walk")
+	t.ok(main.build_mode.eye.distance_to(me) > 0.5, "it pans: %s from %s, I am at %s" % [main.build_mode.eye, me, main.folks.spot])
+	var eye := main.build_mode.eye
+	await hold("pan_right")
+	t.ok(main.folks.spot.distance_to(me) > 0.1, "the arrows walk")
+	t.ok(main.build_mode.eye.is_equal_approx(eye), "and don't pan")
+	press(KEY_B)
+	# Outside build mode nothing changes: WASD walks and the arrows do nothing.
+	me = main.folks.spot
+	await hold("pan_right")
+	var arrows_walk := main.folks.spot.distance_to(me) > 0.01
+	await hold("move_up")
+	var wasd_walks := main.folks.spot.distance_to(me) > 0.1
+	Keys.build_swap = false
+	t.ok(not arrows_walk, "arrows don't walk outside build mode")
+	t.ok(wasd_walks, "WASD does")
+	close_main()
+
+
+func right(is_down: bool, at: Vector2) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_RIGHT
+	event.pressed = is_down
+	event.button_mask = MOUSE_BUTTON_MASK_RIGHT if is_down else 0
+	event.position = at
+	event.global_position = at
+	main._input(event)
+	main._unhandled_input(event)
+
+
+func slide(at: Vector2, mask := MOUSE_BUTTON_MASK_RIGHT) -> void:
+	var event := InputEventMouseMotion.new()
+	event.button_mask = mask
+	event.position = at
+	event.global_position = at
+	main._input(event)
+	main._unhandled_input(event)
+
+
+# A right drag pans, with the ground under the pointer staying under it. Short of the drag distance it's a click, which
+# drops what's picked as I let go.
+func test_right_drag_pans(t):
+	await open_main()
+	press(KEY_B)
+	await frames()
+	main.hands.ground_under = func(pointer: Vector2) -> Vector2: return pointer / 20.0
+	main.hands.start_placing("crate")
+	var eye := main.build_mode.eye
+	var from := Vector2(300, 200)
+	right(true, from)
+	t.eq(main.hands.mode, Hands.PLACING, "pressing drops nothing")
+	slide(from + Vector2(Hands.DRAGS_FROM - 2.0, 0))
+	t.eq(main.build_mode.eye, eye, "not past the drag distance, no pan")
+	slide(from + Vector2(40, 0))
+	t.ok(main.build_mode.eye.is_equal_approx(eye - Vector2(2, 0)), "the ground under the pointer stays under it: %s" % main.build_mode.eye)
+	slide(from + Vector2(40, 60))
+	t.ok(main.build_mode.eye.is_equal_approx(eye - Vector2(2, 3)), "and keeps following: %s" % main.build_mode.eye)
+	right(false, from + Vector2(40, 60))
+	t.eq(main.hands.mode, Hands.PLACING, "a drag isn't a click: still placing")
+	slide(from, 0)
+	t.ok(main.build_mode.eye.is_equal_approx(eye - Vector2(2, 3)), "let go, moving the mouse doesn't pan")
+	# A click, a little wobbly, drops it as I let go.
+	right(true, from)
+	slide(from + Vector2(5, 5))
+	t.eq(main.hands.mode, Hands.PLACING, "still placing while it's down")
+	right(false, from + Vector2(5, 5))
+	t.eq(main.hands.mode, "", "dropped on letting go")
+	t.ok(main.build_mode.eye.is_equal_approx(eye - Vector2(2, 3)), "and no pan")
+	close_main()
+
+
+# A drag whose letting go never reached the land (it came up over a panel) ends with the next move of the mouse.
+func test_lost_let_go_stops_panning(t):
+	await open_main()
+	press(KEY_B)
+	await frames()
+	main.hands.ground_under = func(pointer: Vector2) -> Vector2: return pointer / 20.0
+	var eye := main.build_mode.eye
+	right(true, Vector2(300, 200))
+	slide(Vector2(340, 200))
+	var panned := main.build_mode.eye
+	t.ok(not panned.is_equal_approx(eye), "panned")
+	slide(Vector2(400, 200), 0)
+	t.ok(main.build_mode.eye.is_equal_approx(panned), "the button's up: no more pan")
+	main.hands.start_placing("crate")
+	right(false, Vector2(400, 200))
+	t.eq(main.hands.mode, Hands.PLACING, "and its letting go is no click")
 	close_main()
 
 
@@ -544,10 +702,10 @@ func test_holding_follows_c(t):
 		await frames()
 		t.eq(card.make_text(), wall_card().make_text(), "back to timber, the counts agree again")
 		t.eq(card.cost_items(), ["planks"], "and the cost follows")
-	main.build_mode.pick_tool(BuildMode.TAKE_DOWN)
+	main.build_mode.set_side(true)
+	main.build_mode.pick_tool(BuildMode.ROOF)
 	await frames()
-	t.eq(main.tray.card().name_text(), "Take down", "Take down shows on it")
-	t.eq(main.tray.card().make_text(), "", "with no count")
+	t.ok(not main.tray.card().visible, "nothing held with Roof picked")
 	press(KEY_B)
 	await frames()
 	close_main()
@@ -571,11 +729,11 @@ func test_c_does_nothing_else(t):
 	await frames()
 	t.eq(main.hands.what, "crate", "a crate stays a crate")
 	t.eq(main.hands.mode, Hands.PLACING, "still placing it")
-	main.build_mode.pick_tool(BuildMode.TAKE_DOWN)
+	main.build_mode.pick_tool(BuildMode.ROOF)
 	await frames()
 	press(KEY_C)
 	await frames()
-	t.eq(main.hands.mode, Hands.TAKING_DOWN, "taking down stays")
+	t.eq(main.build_mode.tool, BuildMode.ROOF, "Roof stays")
 	t.ok(main.panel == null, "and nothing opens")
 	main.build_mode.pick_tool(BuildMode.PLACE)
 	await frames()

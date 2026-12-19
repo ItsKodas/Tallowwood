@@ -384,6 +384,19 @@ func test_short_words(t):
 		t.eq(Jobs.short_words(why), words[why], why)
 
 
+# Whatever holds a planned move up has its own few words on the sheet, no wider than the widest there were before, so the
+# sheet stays as wide as it was.
+func test_a_held_up_move_says_why_in_few_words(t):
+	var whys := [Homestead.SITTING, Parking.PARKED_THERE, Homestead.CARRIED, Shifting.NOT_YOURS, Homestead.SOMEONE_THERE,
+		Shifting.ROOF, Shifting.STRINGS, Shifting.NO_FLOOR, Shifting.WHATS_ON, Shifting.PATH, Homestead.PLANNED,
+		Shifting.MOVE_HERE, Shifting.FINISH_FIRST, Shifting.ALREADY, Shifting.CAR_PARKS, Homestead.NOT_CLEAR]
+	var widest := Brush.words_size(Jobs.short_words(Homestead.NOT_CLEAR), -1.0, JobSheet.WORDS).x
+	for why: String in whys:
+		var words := Jobs.short_words(why)
+		t.ok(words != "can't do it", "%s: %s" % [why, words])
+		t.ok(Brush.words_size(words, -1.0, JobSheet.WORDS).x <= widest, "%s fits: %s" % [words, Brush.words_size(words, -1.0, JobSheet.WORDS).x])
+
+
 func test_wake_land_only_for_land(t):
 	begin()
 	var jobs := walls_in_a_row(4)
@@ -480,3 +493,113 @@ func test_clearing_a_friends_plans_follows_a_rename(t):
 	land.change({"do": "plans", "what": "", "by": "Joanne", "list": [Edges.of_cell(Vector2i(22, ROW))]})
 	jobs.prune(land.state)
 	t.eq(jobs.list.map(func(job): return job.kind), [Jobs.PIECE], "done once they're cleared")
+
+
+func move_job(id: int) -> Dictionary:
+	return {"kind": Jobs.SHIFT, "place": {"move": id}}
+
+
+func cell_middle(cell: Vector2i) -> Vector2:
+	return Vector2(cell) + Vector2.ONE * 0.5
+
+
+# A planned move on my list: worked from where it is while there's packing up, then from where it's going, never standing
+# on either, and done once it's moved or called off.
+func test_a_planned_move_job(t):
+	begin()
+	var crate := put_build("crate", Vector2i(10, ROW))
+	var from := Plot.area(land.state.builds[crate])
+	var to := Rect2i(from.position + Vector2i(20, 0), from.size)
+	var id: int = land.state.next_id
+	t.eq(land.request(SAM, "plan_move", {"ids": [crate], "ats": [], "off": Vector2i(20, 0)}), "", "")
+	var jobs := Jobs.new()
+	t.eq(jobs.add_batch(land.state, [move_job(id)], Vector2(12.5, ROW)), 1, "")
+	t.eq(jobs.add_batch(land.state, [move_job(id)], Vector2(12.5, ROW)), 0, "never twice")
+	var job: Dictionary = jobs.list[0]
+	t.ok(not Jobs.is_done(land.state, job), "")
+	t.eq(Jobs.cost_of(land.state, job), {}, "costs nothing")
+	var reach := Homestead.BUILD_REACH - Jobs.STAND_IN
+	var goals := goals_for(job)
+	t.ok(not goals.is_empty(), "")
+	t.ok(goals.keys().all(func(cell): return Plot.far_from(cell_middle(cell), from) <= reach), "packing up where it is first")
+	t.ok(not goals.has(from.position), "never on it")
+	t.near(Jobs.middle(land.state, job).distance_to(Vector2(from.position) + Vector2(from.size) * 0.5), 0.0, "")
+	land.state.moves[id].pack = 0
+	goals = goals_for(job)
+	t.ok(not goals.is_empty(), "")
+	t.ok(goals.keys().all(func(cell): return Plot.far_from(cell_middle(cell), to) <= reach), "then setting up where it's going")
+	t.ok(not goals.has(to.position), "never where it lands, which would hold it up")
+	t.near(Jobs.middle(land.state, job).distance_to(Vector2(to.position) + Vector2(to.size) * 0.5), 0.0, "")
+	t.eq(land.request(SAM, "call_off_move", {"id": id}), "", "")
+	t.ok(Jobs.is_done(land.state, job), "called off")
+
+
+# A big move is reached from anywhere round its edge, not only near its middle.
+func test_a_big_move_is_reached_round_its_edge(t):
+	begin()
+	var job := move_job(99)
+	land.state.moves = {99: {"by": SAM, "ids": [], "ats": [Edges.of_cell(Vector2i(10, 10)), Edges.of_cell(Vector2i(29, 25))], "off": Vector2i(0, 1), "pack": 3, "set_up": 3, "of": "2 things"}}
+	raise("timber_floor", Edges.of_cell(Vector2i(10, 10)))
+	raise("timber_floor", Edges.of_cell(Vector2i(29, 25)))
+	var goals := goals_for(job)
+	t.ok(goals.has(Vector2i(9, 9)) and goals.has(Vector2i(30, 27)), "by either corner")
+	t.ok(not goals.has(Vector2i(20, 18)), "never inside it")
+
+
+# A box moved one tile along: what was next to it has moved in where it was. Jobs on what was there go, so nobody takes down
+# the wrong crate or floor, and jobs on anything else stay.
+func test_moved_news_drops_jobs_where_it_was(t):
+	begin()
+	var a := put_build("crate", Vector2i(10, ROW))
+	var b := put_build("crate", Vector2i(11, ROW))
+	var stays := put_build("crate", Vector2i(16, ROW))
+	for x in [10, 11]:
+		raise("timber_floor", Edges.of_cell(Vector2i(x, ROW + 2)))
+	var jobs := Jobs.new()
+	jobs.add_batch(land.state, [
+		{"kind": Jobs.TAKE_DOWN, "place": Jobs.place_of(land.state.builds[b])},
+		{"kind": Jobs.TAKE_PIECE, "place": {"at": Edges.of_cell(Vector2i(11, ROW + 2)), "what": "timber_floor"}},
+		{"kind": Jobs.TAKE_DOWN, "place": Jobs.place_of(land.state.builds[stays])},
+	], Vector2(12.5, ROW))
+	var move := {"ids": [a, b], "ats": [Edges.of_cell(Vector2i(10, ROW + 2)), Edges.of_cell(Vector2i(11, ROW + 2))], "off": Vector2i(1, 0)}
+	var news := {}
+	for change in Shifting.changes(land.state, SAM, move):
+		land.change(change)
+		if change.do == "moved":
+			news = change
+	jobs.prune(land.state)
+	t.eq(jobs.list.size(), 3, "the land alone can't tell: a crate and a floor are there again")
+	jobs.drop_moved(land.state, news)
+	t.eq(jobs.list.map(func(job): return job.place.get("cell")), [Vector2i(16, ROW)], "only the crate that stayed")
+	t.eq(jobs.add_batch(land.state, [{"kind": Jobs.TAKE_DOWN, "place": Jobs.place_of(land.state.builds[b])}], Vector2(12.5, ROW)), 1, "and what went can go on again")
+	# One build moved by its ghost leaves nothing where it was.
+	jobs.clear()
+	jobs.add_batch(land.state, [{"kind": Jobs.TAKE_DOWN, "place": Jobs.place_of(land.state.builds[stays])}], Vector2(12.5, ROW))
+	var one := {"ids": [stays], "ats": [], "to": {"cell": Vector2i(16, ROW + 4), "turn": 0}}
+	for change in Shifting.changes(land.state, SAM, one):
+		land.change(change)
+		if change.do == "moved":
+			jobs.drop_moved(land.state, change)
+	jobs.prune(land.state)
+	t.eq(jobs.list, [], "")
+
+
+# Waiting on a planned move tries again now and then, whatever held it up, except not being able to get there, but only
+# once my character's not on another job. News of the land wakes it only for what's in the way on the land.
+func test_a_held_up_move_tries_again(t):
+	begin()
+	var jobs := Jobs.new()
+	jobs.list.assign([
+		move_job(5).merged({"why": Homestead.SITTING, "in_budget": true, "serial": 1}),
+		move_job(6).merged({"why": Jobs.CANT_GET_THERE, "in_budget": true, "serial": 2}),
+		floor_job(Vector2i(10, ROW)).merged({"why": "", "in_budget": true, "serial": 3}),
+	])
+	jobs.wake(land.state, "land", null, true)
+	t.eq(jobs.list.map(func(job): return job.why), [Homestead.SITTING, "", ""], "the land's no reason for a seat to be free")
+	jobs.list[1].why = Jobs.CANT_GET_THERE
+	jobs.wake(land.state, "timer", null, true)
+	t.eq(jobs.list.map(func(job): return job.why), ["", Jobs.CANT_GET_THERE, ""], "")
+	t.eq(jobs.next(land.state, SAM, false, 3), 2, "the floor I'm on comes first")
+	t.eq(jobs.next(land.state, SAM, false, -1), 0, "the move, when I'm on nothing")
+	jobs.wake_all()
+	t.eq(jobs.next(land.state, SAM, false, 3), 0, "back in build mode, everything goes in order")

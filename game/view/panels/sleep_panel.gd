@@ -25,7 +25,7 @@ func _init(bed_id: int, walks_from: Variant = null) -> void:
 	bed = bed_id
 	is_over_there = walks_from != null
 	asked_at = walks_from if is_over_there else Vector2.ZERO
-	var yes := ChunkyButton.new([{"icon": "bed"}, {"words": "Sleep"}, {"key": "Z"}], func(): sure.emit(bed))
+	var yes := ChunkyButton.new([{"icon": "bed"}, {"words": "Sleep"}, Keys.part("sleep")], func(): sure.emit(bed))
 	yes.is_main = true
 	var no := ChunkyButton.new([{"words": "Not yet"}, {"key": "Esc"}], func(): closed.emit())
 	var title := "Sleep in that bed?" if is_over_there else "Go to sleep in this bed?" if bed != 0 else "Go to sleep here?"

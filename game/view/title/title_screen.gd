@@ -1,11 +1,13 @@
 class_name TitleScreen
 extends Control
 
-# The first thing anyone sees: New, Load, Co-op and Characters along the bottom, and a small Exit in the top left corner. The picture behind them is TitleView.
+# The first thing anyone sees: New, Load, Co-op and Characters along the bottom, and small Exit and Settings signs in the top left
+# corner. The picture behind them is TitleView.
 
 signal chosen(way: String)
 signal exit_pressed
 signal characters_pressed
+signal settings_pressed
 
 # In small pixels of the picture behind.
 const BETWEEN := 5
@@ -25,6 +27,7 @@ static var opener := func(page: String): OS.shell_open(page)
 var _view: TitleView
 var _buttons: Array[SignButton] = []
 var _exit: SignButton
+var _settings: SignButton
 var _credit: Control
 var _version: Control
 # Up in the top corner, once there's a newer version out.
@@ -42,6 +45,9 @@ func _init(view: TitleView, can_load: bool) -> void:
 	_exit = SignButton.new("Exit", exit_pressed.emit, SignButton.SMALL)
 	_exit.tooltip_text = "Close the game"
 	add_child(_exit)
+	_settings = SignButton.new("Settings", settings_pressed.emit, SignButton.SMALL_WIDE)
+	_settings.tooltip_text = "Sound, keys and online"
+	add_child(_settings)
 	_buttons[1].disabled = not can_load
 	_credit = _corner(CREDIT, Control.PRESET_BOTTOM_LEFT, Control.GROW_DIRECTION_END)
 	_version = _corner("%s, version %s" % [Brand.NAME, Session.version], Control.PRESET_BOTTOM_RIGHT, Control.GROW_DIRECTION_BEGIN)
@@ -75,7 +81,9 @@ func _fit() -> void:
 	for button in _buttons:
 		_put(button, next, _view.cells.y - BUTTONS_FROM_BOTTOM - button.cells.y)
 		next += button.cells.x + BETWEEN
+	# Exit and Settings in the top left corner, opposite the music button.
 	_put(_exit, MARGIN, MARGIN)
+	_put(_settings, MARGIN + _exit.cells.x + BETWEEN, MARGIN)
 	if newer != null:
 		# Just under Exit.
 		newer.position = Vector2(MARGIN, MARGIN * 2 + _exit.cells.y) * _view.unit()

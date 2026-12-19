@@ -1,7 +1,7 @@
 class_name BuildTray
 extends Control
 
-# Build mode's tray, along the bottom while it's open. One strip holds the Plan/Build switch, the categories and the tools,
+# Build mode's tray, along the bottom while it's open. One strip holds the Plan/Build switch, the categories and Roof,
 # and under it a row of pictures of what's in the open category, each with what I have of its first part and what one
 # takes. The edge is warm for Build and faint for Plan, so it's always plain which.
 
@@ -9,6 +9,7 @@ signal picked(what: String)
 signal piece_picked(what: String)
 # A kind chip was clicked, for the piece it names. Not said when C picks the kind.
 signal kind_chosen(piece: String)
+# Roof was pressed: BuildMode.ROOF to pick it, or BuildMode.PLACE to put it away again.
 signal tool_picked(tool: String)
 signal side_changed(is_build: bool)
 signal top_down_pressed
@@ -17,11 +18,11 @@ const BUILDINGS := "Buildings"
 const TAB_ICONS := {"Buildings": "house", "Storage": "crate", "Selling": "sign", "Kitchen": "fruit_cup", "Sleeping": "bed", "Making": "hammer", "Garden": "watering_can", "Ground": "path", "Fences": "fence", "Comforts": "flame", "Parking": "parking"}
 const ROOM := 8.0
 const GAP := 6
-const TOOLS := [BuildMode.MOVE, BuildMode.ROOF]
-const TOOL_WORDS := {BuildMode.MOVE: "Move", BuildMode.ROOF: "Roof"}
-const TOOL_ICONS := {BuildMode.MOVE: "up", BuildMode.ROOF: "house"}
-# Move and Roof only work from where my character is, so they're for Build.
-const BUILD_ONLY := [BuildMode.MOVE, BuildMode.ROOF]
+const TOOLS := [BuildMode.ROOF]
+const TOOL_WORDS := {BuildMode.ROOF: "Roof"}
+const TOOL_ICONS := {BuildMode.ROOF: "house"}
+# Roof only works from where my character is, so it's for Build.
+const BUILD_ONLY := [BuildMode.ROOF]
 const SWITCH := "Switch to Build"
 const ON_A_TABLE := "Switch to Build to put this on a table"
 const TO_HANG := "Switch to Build to hang these"
@@ -43,18 +44,24 @@ var _sides := {}
 var _long_sides := Chunky.row([], 4)
 var _short_sides := Chunky.row([], 4)
 var _tabs := Chunky.row([], 4)
-# {tool: [with words, with only an icon]} for Move and Roof. One row or the other shows, whichever fits.
+# {tool: [with words, with only an icon]} for Roof. One row or the other shows, whichever fits.
 var _tools := {}
-# Place and Take down are one switch: [with words, with only an icon].
-var _switches: Array = []
+# The tool that's picked, so pressing it again puts it away.
+var _tool := BuildMode.PLACE
 var _long_tools := Chunky.row([], 4)
 var _short_tools := Chunky.row([], 4)
 var _tiles := Chunky.row([], GAP)
 var _scroll := ScrollContainer.new()
 # The holding card, just above the tray, says what I've picked and how many I can build.
 var _card := HoldingCard.new()
+# In the same corner, what's picked out with nothing from the tray in hand, and its one button. Main says what it shows.
+var selection_card := SelectionCard.new()
 # Set when what's held or the keys changed, so the card is made again once in _process, not on every assignment.
 var _card_is_old := false
+# The keys I had when the caps and tooltips here were made.
+var _keys_were := -1
+var _flips: Array = []
+var _top_downs: Array = []
 # Keys for what I'm placing, shown on the card: [] for none.
 var hint := []:
 	set(value):
@@ -67,7 +74,7 @@ var is_counted := true:
 		if is_counted != value:
 			is_counted = value
 			_card_is_old = true
-# What I'm holding: a piece or build id, BuildMode.TAKE_DOWN, or "" for nothing.
+# What I'm holding: a piece or build id, or "" for nothing.
 var holding := "":
 	set(value):
 		if holding != value:
@@ -87,15 +94,16 @@ func _init(shots: Node, has: Callable) -> void:
 			var side := ChunkyButton.new([icon] if is_short else [icon, {"words": "Build" if is_build else "Plan"}], func():
 				set_side(is_build)
 				side_changed.emit(is_build))
-			side.tooltip_text = "%s (Tab)" % ("Build" if is_build else "Plan")
+			side.tooltip_text = _side_tip(is_build)
 			if is_short:
 				side.pad = ICON_PAD
 			_sides.get_or_add(is_build, []).append(side)
 			(_short_sides if is_short else _long_sides).add_child(side)
-	var flip := ChunkyButton.new([{"key": "Tab"}], func():
+	var flip := ChunkyButton.new([Keys.part("plan_build")], func():
 		set_side(not _is_build)
 		side_changed.emit(_is_build))
 	flip.tooltip_text = "Plan or Build"
+	_flips.append(flip)
 	_long_sides.add_child(flip)
 	_short_sides.visible = false
 	for name in names():
@@ -105,22 +113,19 @@ func _init(shots: Node, has: Callable) -> void:
 		_tabs.add_child(tab)
 	for is_short in [false, true]:
 		var row := _short_tools if is_short else _long_tools
-		var place := PlaceSwitch.new(is_short)
-		place.pressed.connect(func(): tool_picked.emit(place.flipped()))
-		_switches.append(place)
-		row.add_child(place)
 		for tool in TOOLS:
 			var parts := [{"icon": TOOL_ICONS[tool]}] if is_short else [{"words": TOOL_WORDS[tool]}]
-			var button := ChunkyButton.new(parts, func(): tool_picked.emit(tool))
+			var button := ChunkyButton.new(parts, func(): tool_picked.emit(BuildMode.PLACE if _tool == tool else tool))
 			button.tooltip_text = TOOL_WORDS[tool]
 			if is_short:
 				button.pad = ICON_PAD
 			_tools.get_or_add(tool, []).append(button)
 			row.add_child(button)
-		var top_down := ChunkyButton.new([{"key": "V"}] if is_short else [{"words": "Top-down"}, {"key": "V"}], func(): top_down_pressed.emit())
+		var top_down := ChunkyButton.new([Keys.part("top_down")] if is_short else [{"words": "Top-down"}, Keys.part("top_down")], func(): top_down_pressed.emit())
 		top_down.tooltip_text = "Look straight down"
 		if is_short:
 			top_down.pad = ICON_PAD
+		_top_downs.append(top_down)
 		row.add_child(top_down)
 	_short_tools.visible = false
 	var space := Control.new()
@@ -142,17 +147,39 @@ func _init(shots: Node, has: Callable) -> void:
 	_box.offset_bottom = -Hud.MARGIN
 	add_child(_box)
 	add_child(_card)
+	add_child(selection_card)
 	set_side(true)
 	open_category(category)
+	_keys_were = Keys.version
 
 
 func _process(_delta: float) -> void:
+	if _keys_were != Keys.version:
+		_remake_caps()
 	if _card_is_old:
 		_card_is_old = false
 		_card.show_holding(holding, hint, _has, is_counted)
 	if _card.visible:
 		_card.size = _card.get_combined_minimum_size()
 		_card.position = Vector2(_box.position.x, _box.position.y - _card.size.y - GAP).round()
+	if selection_card.visible:
+		selection_card.position = Vector2(_box.position.x, _box.position.y - selection_card.size.y - GAP).round()
+
+
+static func _side_tip(is_build: bool) -> String:
+	return "%s (%s)" % [("Build" if is_build else "Plan"), Keys.cap("plan_build")]
+
+
+# The caps and tooltips that name keys, again, for the keys I have now.
+func _remake_caps() -> void:
+	_keys_were = Keys.version
+	for side in _sides:
+		for button in _sides[side]:
+			button.tooltip_text = _side_tip(side)
+	for flip in _flips:
+		flip.parts = [Keys.part("plan_build")]
+	for i in _top_downs.size():
+		_top_downs[i].parts = [Keys.part("top_down")] if i == 1 else [{"words": "Top-down"}, Keys.part("top_down")]
 
 
 static func names() -> Array:
@@ -198,8 +225,11 @@ func height() -> float:
 	return _box.get_combined_minimum_size().y + Hud.MARGIN
 
 
+# The tray, or the selection card above it.
 func covers(pointer: Vector2) -> bool:
-	return visible and _box.get_global_rect().has_point(pointer)
+	if not visible:
+		return false
+	return _box.get_global_rect().has_point(pointer) or selection_card.visible and selection_card.get_global_rect().has_point(pointer)
 
 
 func set_side(is_build: bool) -> void:
@@ -217,11 +247,10 @@ func set_side(is_build: bool) -> void:
 
 
 func set_tool(tool: String) -> void:
+	_tool = tool
 	for one in _tools:
 		for button in _tools[one]:
 			button.is_main = one == tool
-	for place in _switches:
-		place.on = tool if tool in PlaceSwitch.HALVES else ""
 
 
 func open_category(name: String) -> void:
@@ -267,12 +296,7 @@ func tiles() -> Array:
 	return _tiles.get_children()
 
 
-# The Place and Take down switch showing.
-func place_switch() -> PlaceSwitch:
-	return _switches[1 if _short_tools.visible else 0]
-
-
-# The Move or Roof button showing.
+# The Roof button showing.
 func tool_button(tool: String) -> ChunkyButton:
 	return _tools[tool][1 if _short_tools.visible else 0]
 

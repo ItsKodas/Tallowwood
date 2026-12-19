@@ -22,7 +22,7 @@ func test_one_train_at_a_time(t):
 
 
 func test_every_sign_can_be_written(t):
-	for words in ["NEW", "LOAD", "CO-OP", "EXIT", "CHARACTERS"]:
+	for words in ["NEW", "LOAD", "CO-OP", "EXIT", "SETTINGS", "CHARACTERS"]:
 		for letter in words:
 			t.ok(letter in SignLetters.LETTERS, letter)
 			for sizes in [SignButton.BIG, SignButton.SMALL]:
@@ -87,12 +87,14 @@ func test_the_signs_fit_every_window(t):
 				parts["sign %d" % i] = screen._buttons[i]
 				t.ok(room.encloses(screen._buttons[i].get_global_rect()), "sign %d is in the window, %s: %s in %s" % [i, where, screen._buttons[i].get_global_rect(), room])
 			parts["exit"] = screen._exit
+			parts["settings"] = screen._settings
 			parts["newer"] = screen.newer
 			parts["music"] = music_button
 			parts["credit"] = screen._credit
 			if screen._version.visible:
 				parts["version"] = screen._version
 			t.ok(room.encloses(screen._exit.get_global_rect()), "exit is in the window, %s" % where)
+			t.ok(room.encloses(screen._settings.get_global_rect()), "settings is in the window, %s" % where)
 			var names := parts.keys()
 			for i in names.size():
 				for j in range(i + 1, names.size()):

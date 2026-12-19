@@ -217,7 +217,7 @@ func test_phone_back_after_a_call(t):
 	t.ok(main.talk != null, "the call shows")
 	main.talk.finished.emit()
 	await tree.process_frame
-	t.ok(main.panel is PhonePanel and main.panel.app == PhonePanel.CONTACTS, "back on Contacts after")
+	t.ok(main.panel is PocketPanel and main.panel.phone.app == PhonePanel.CONTACTS, "back on Contacts after")
 	main.close_panel()
 	Session.changed.emit(call)
 	await tree.process_frame
@@ -525,7 +525,7 @@ func test_storage_turns_the_phone_sideways(t):
 	t.ok(not phone._scroll.is_ancestor_of(phone.storage()), "the screen doesn't scroll: the wheel's for the map")
 	t.eq(shows(phone.storage()), 1.0, "the app shows once it's sideways")
 	t.eq(spilled(phone), [], "nothing spills out")
-	phone.storage().back.emit()
+	phone.back_button.pressed.emit()
 	t.ok(not phone.is_sideways, "Back turns it upright")
 	t.eq(phone.app, PhonePanel.HOME, "")
 	await turned(phone)
@@ -573,7 +573,7 @@ func test_parking_turns_the_phone_sideways(t):
 	for frame in 2:
 		await Engine.get_main_loop().process_frame
 	t.eq(spilled(phone), [], "nothing spills out with a bay picked")
-	app.back.emit()
+	phone.back_button.pressed.emit()
 	t.ok(not phone.is_sideways, "Back turns it upright")
 	t.eq(phone.app, PhonePanel.HOME, "")
 	await turned(phone)
@@ -700,7 +700,7 @@ func test_reopening_comes_back_sideways(t):
 		await tree.process_frame
 	main.toggle_phone(PhonePanel.STORAGE)
 	await tree.process_frame
-	t.ok(main.panel is PhonePanel and main.panel.is_sideways, "Storage, sideways")
+	t.ok(main.panel is PocketPanel and main.panel.phone.is_sideways, "Storage, sideways")
 	var p := InputEventKey.new()
 	p.physical_keycode = KEY_P
 	p.pressed = true
@@ -710,18 +710,91 @@ func test_reopening_comes_back_sideways(t):
 	main._hear_key(p)
 	for frame in 3:
 		await tree.process_frame
-	t.ok(main.panel is PhonePanel, "P opens it again")
-	t.eq(main.panel.app, PhonePanel.STORAGE, "on Storage")
-	t.ok(main.panel.is_sideways, "sideways")
+	t.ok(main.panel is PocketPanel, "P opens it again")
+	t.eq(main.panel.phone.app, PhonePanel.STORAGE, "on Storage")
+	t.ok(main.panel.phone.is_sideways, "sideways")
 	# Between the clock in the corner and the hotbar.
 	var top := main.hud.corner().end.y
 	var room := Vector2(main.size.x, main.hud.top_of_bar() - top) - Vector2.ONE * Hud.MARGIN
 	var wide := (UiSize.LEAST_ROOM * PhonePanel.WIDE_SHARE).min(room)
-	t.ok(is_near(main.panel.size, wide), "%s, near %s" % [main.panel.size, wide])
-	var phone_rect: Rect2 = main.panel.get_global_rect()
+	t.ok(is_near(main.panel.phone.size, wide), "%s, near %s" % [main.panel.phone.size, wide])
+	var phone_rect: Rect2 = main.panel.phone.get_global_rect()
 	t.ok(Rect2(0.0, top, main.size.x, main.hud.top_of_bar() - top).encloses(phone_rect), "under the clock and above the hotbar: %s" % phone_rect)
 	t.ok(not phone_rect.intersects(main.hud.corner()), "the clock shows: %s" % main.hud.corner())
 	main.close_panel()
 	main.free()
 	DirAccess.remove_absolute("user://test_view.cfg")
+	leave_session()
+
+
+func test_back_goes_up_one_screen(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.DELIVERY))
+	phone.delivery().show_one(Pages.BUSINESSES.keys()[0])
+	phone.go_back()
+	t.eq([phone.app, phone.delivery().from], [PhonePanel.DELIVERY, ""], "back to the delivery list")
+	phone.go_back()
+	t.eq(phone.app, PhonePanel.HOME, "then home")
+	phone.free()
+	# What it let go of is freed by the next frame, and mustn't hear the window shrink first.
+	await Engine.get_main_loop().process_frame
+	leave_session()
+
+
+func test_back_on_home_does_nothing_and_is_faded(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new())
+	t.ok(phone.back_button.disabled, "faded on the home screen")
+	phone.go_back()
+	t.eq(phone.app, PhonePanel.HOME, "and does nothing there")
+	phone.show_app(PhonePanel.BUSINESS)
+	t.ok(not phone.back_button.disabled, "lit in an app")
+	phone.free()
+	await Engine.get_main_loop().process_frame
+	leave_session()
+
+
+func test_home_goes_home_from_any_app(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new())
+	for which in PhonePanel.APPS:
+		phone.show_app(which)
+		phone.go_home()
+		await turned(phone)
+		t.eq([phone.app, phone.is_sideways], [PhonePanel.HOME, false], "home from %s" % which)
+	phone.free()
+	leave_session()
+
+
+func test_no_back_at_the_top(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new())
+	for which in PhonePanel.APPS:
+		phone.show_app(which)
+		await turned(phone)
+		var backs := phone.find_children("*", "ChunkyButton", true, false).filter(func(button: ChunkyButton) -> bool: return button.parts.has({"words": "Back"}))
+		t.eq(backs.size(), 0, "no Back button in %s" % which)
+	phone.free()
+	leave_session()
+
+
+func test_close_names_the_backpack_key(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new())
+	t.eq(phone.close_button.parts, [{"words": "Close"}, Keys.part("backpack")], "Close and the key that opens the screen")
+	var shut := [0]
+	phone.closed.connect(func(): shut[0] += 1)
+	phone.close_button.pressed.emit()
+	t.eq(shut[0], 1, "closed once")
+	phone.free()
+	leave_session()
+
+
+func test_bar_tips_are_pixel_text(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new())
+	var want: String = Brush.tip("x").get_class()
+	t.eq(phone.back_button._make_custom_tooltip("Back").get_class(), want, "Back's tip is pixel text")
+	t.eq(phone.home_button._make_custom_tooltip("Home").get_class(), want, "Home's tip is pixel text")
+	phone.free()
 	leave_session()

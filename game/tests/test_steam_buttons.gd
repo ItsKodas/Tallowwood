@@ -70,8 +70,19 @@ const PATH := "user://test_steam_buttons.cfg"
 const SMALLEST := Vector2i(1090, 617)
 
 
-func _menu(main: Main, steam: SteamApp) -> EscMenu:
-	var menu := EscMenu.new(main.around._music, main._sounds, main._radios.volume, NightBrightness.new(), main.ui, null, null, PATH, steam)
+func _menu(main: Main, steam: SteamApp, tab := "Online") -> SettingsPanel:
+	var menu := SettingsPanel.new(_parts(main, null, steam))
+	main.around.add_child(menu)
+	menu.show_tab(tab)
+	return menu
+
+
+func _parts(main: Main, discord: Discord, steam: SteamApp) -> Dictionary:
+	return {"music": main.around._music, "sounds": main._sounds, "radio": main._radios.volume, "all": main.all_volume, "night": NightBrightness.new(), "ui": main.ui, "discord": discord, "steam": steam, "settings_path": PATH}
+
+
+func _esc(main: Main, steam: SteamApp) -> EscMenu:
+	var menu := EscMenu.new(null, steam)
 	main.around.add_child(menu)
 	return menu
 
@@ -97,14 +108,19 @@ func test_no_steam_rows_without_steam(t):
 	var menu := _menu(main, null)
 	await tree.process_frame
 	t.ok(not _words(menu).has("Friends of friends"), "not for the host")
-	t.eq(_button(menu, "Invite Steam friends"), null)
 	menu.queue_free()
+	var esc := _esc(main, null)
+	t.eq(_button(esc, "Invite Steam friends"), null)
+	esc.queue_free()
 	Session.world = null
 	Session._steam_host = "765"
 	menu = _menu(main, null)
+	esc = _esc(main, null)
 	await tree.process_frame
-	t.eq(_button(menu, "Invite Steam friends"), null, "nor for a friend")
+	t.ok(not _words(menu).has("Friends of friends"), "nor for a friend")
+	t.eq(_button(esc, "Invite Steam friends"), null, "no invite button for a friend either")
 	menu.queue_free()
+	esc.queue_free()
 	Session.world = started[0]
 	await _end(tree, main, started[2])
 
@@ -120,7 +136,8 @@ func test_friends_of_friends_switch(t):
 	t.ok(_words(menu).has("Friends of friends"))
 	var switch := _button(menu, "Can't join")
 	t.ok(switch != null, "off to start")
-	t.eq(switch.tooltip_text, EscMenu.FRIENDS_OF_FRIENDS_TIP)
+	switch.mouse_entered.emit()
+	t.eq(menu._help.text, SettingsPanel.FRIENDS_OF_FRIENDS_TIP, "the help strip says what it does")
 	switch.pressed.emit()
 	t.eq([Session.friends_of_friends, switch.parts, ViewSettings.load_friends_of_friends(PATH)], [true, [{"words": "Can join"}], true])
 	menu.queue_free()
@@ -141,11 +158,13 @@ func test_joiner_invite_button(t):
 	Session._steam_host = "765"
 	Session._party = PARTY
 	var menu := _menu(main, made[0])
+	var esc := _esc(main, made[0])
 	await tree.process_frame
-	t.ok(not _words(menu).has("Friends of friends"), "only the host decides")
-	_button(menu, "Invite Steam friends").pressed.emit()
+	t.ok(_words(menu).has("Friends of friends"), "a friend has it too, for when they host")
+	_button(esc, "Invite Steam friends").pressed.emit()
 	t.eq(made[1].calls_to("activateGameOverlayInviteDialogConnectString"), [["activateGameOverlayInviteDialogConnectString", _connect()]])
 	menu.queue_free()
+	esc.queue_free()
 	Session.world = started[0]
 	await _end(tree, main, started[2])
 
@@ -203,13 +222,22 @@ func test_menu_fits_the_smallest_window(t):
 	var discord := Discord.new()
 	discord.opener = func(): return null
 	main.add_child(discord)
-	var menu := EscMenu.new(main.around._music, main._sounds, main._radios.volume, NightBrightness.new(), main.ui, null, discord, PATH, _steam(main)[0])
-	main.around.add_child(menu)
-	await tree.process_frame
-	await tree.process_frame
-	t.ok(_words(menu).has("Friends of friends") and _words(menu).has("Discord"))
+	var steam: SteamApp = _steam(main)[0]
 	var room := Rect2(Vector2.ZERO, main.get_viewport_rect().size)
-	t.ok(room.encloses(menu.get_global_rect()), "the Esc menu fits: %s in %s" % [menu.get_global_rect(), room])
+	var esc := _esc(main, steam)
+	await tree.process_frame
+	t.ok(room.encloses(esc.get_global_rect()), "the Esc menu fits: %s in %s" % [esc.get_global_rect(), room])
+	esc.queue_free()
+	var menu := SettingsPanel.new(_parts(main, discord, steam))
+	main.around.add_child(menu)
+	for tab in SettingsPanel.TABS:
+		menu.show_tab(tab)
+		await tree.process_frame
+		await tree.process_frame
+		await tree.process_frame
+		t.ok(room.encloses(menu.get_global_rect()), "%s fits: %s in %s" % [tab, menu.get_global_rect(), room])
+		if tab == "Online":
+			t.ok(_words(menu).has("Friends of friends") and _words(menu).has("Discord"))
 	menu.queue_free()
 	discord.queue_free()
 	await _end(tree, main, started[2])

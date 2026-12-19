@@ -14,12 +14,38 @@ version, and the title screen says which one you've got.
 - Rename a character and it's renamed in every land the next time they arrive, for everyone there: "Sam is Samuel now."
 - Coming back to a land from before this, your name and looks are brought in line with your character's the first time
   you return, so a name or look you picked differently in some lands changes there. Your clothes stay.
+- Tab opens your backpack and your phone side by side, with your clothes stacked beside you (their names show when you
+  point at them). P and the phone button open it too. The phone has a back arrow, a home button and Close along the
+  bottom, and the Back buttons at the top of apps are gone. While the phone is sideways the backpack hides.
+
+## 0.6.0 (19 December 2026)
+
+- The Esc menu is short now: Keep playing, Settings, Invite friends, and Save and leave. Settings opens in the middle
+  with four tabs: Sound, Game, Controls and Online. It's on the title screen too.
+- Controls: change any key, and the middle and side mouse buttons can be keys too. Taking a key another action uses
+  swaps the two, or marks both if that can't be done cleanly. Reset puts one group, or everything, back. Every key cap
+  and hint in the game shows your own keys, and friends see theirs.
+- Online has the game's port, and a switch for whether it opens the port on the router.
+- 0 picks your Off hand, the same as the mouse wheel past either end of the hotbar, or clicking the box. With the Off
+  hand picked and nothing in it, you hold nothing; holding the flashlight, a click turns it on or off.
+- Holding something, any storage with some of it inside shows a small tag over it with how many it holds.
+- A Hay stockpile, under Storage: 600 grass, baled, for 20 wood. Cut grass stacks up as square bales.
 - The big 4WD wagons on the highway look like a real Aussie bush 4WD now: a black bull bar with round amber and white
   driving lights, tinted windows, side steps, two black roof bars, tall tail lights, mud flaps and chunky all-terrain
   tyres. Half of them are silver.
 - Build mode: the Buildings tab has one card for each shape, with chips for its kinds. Pick a chip, or press C while
-  drawing to change kind. Place and Take down are one switch, and X flips it. A card above the tray shows what you've
-  picked, its name and how many you can build.
+  drawing to change kind. A card above the tray shows what you've picked, its name and how many you can build.
+- Build mode selects: with nothing picked from the tray, click a thing to select it, or drag a box over many. A card
+  above the tray says what's selected and has one button: Take down in Build, Mark to come down in Plan (Clear marks
+  once it's all marked), or Call off the move. Del does the same. Taking down more than 10 things at once asks first.
+- Drag what's selected to plan a move. Everyone sees where it's going as an outline with a line back, and it stays put
+  until it's worked on in Build: packing up where it is, then setting up where it's going. Bigger moves and ones full
+  of goods take longer, and two at each end halve it. Click an outline in Build to add the move to your jobs, or select
+  it and press Del to call it off. Up to 400 things a move, and 20 planned moves each.
+- The Take down and Move tools are gone, with the Place/Take down switch and X in build mode. Roof stays.
+- In build mode, right drag looks around, and so do the arrows. WASD walks your character, and its jobs wait while you
+  walk. Swap with walking, in Settings → Controls under Build mode, swaps the two. The arrows are Pan keys you can
+  change there too.
 - Parking turns the phone sideways too, as Storage does. The map of the road and the front of the land fills most of
   the phone, so bays are bigger to click, and how it works, the warnings and the picked bay's buttons sit beside it.
 - Storage: a new app on the phone turns it sideways and shows the plot from above, with all your storage on it and a
