@@ -31,6 +31,49 @@ func test_everyone_is_told_its_closed(t):
 	t.ok("closed" in MorningCard.notes(land.state.report)[0] and not "Drivers need a sign" in str(MorningCard.notes(land.state.report)), "")
 
 
+func sign_id() -> int:
+	return land.state.builds.keys().filter(func(id): return land.state.builds[id].what == "sign")[0]
+
+
+func test_the_guide_points_to_business_while_closed(t):
+	begin()
+	land.state.money = 0
+	open_up(true)
+	t.eq(Guide.next(land.state), [{"icon": "sign"}, {"words": "We're closed, so nobody will stop. Open up in Business"}, Keys.part("business")], "")
+	land.change({"do": "build", "id": sign_id(), "build": null})
+	t.ok(Guide.next(land.state)[0] != {"icon": "sign"} or not "closed" in str(Guide.next(land.state)), "no sign, nothing to open")
+
+
+func test_coins_in_a_box_count_as_paid_for_the_guide(t):
+	begin()
+	land.state.money = 0
+	t.eq(Guide.next(land.state).back().get("words", ""), "Keep gathering. Drivers will stop.", "nothing paid yet, but goods are on offer")
+	land.set_build(box, {"coins": 3})
+	t.eq(Guide.next(land.state), Guide._next_building(land.state), "a box with coins and no money is paid")
+
+
+func test_the_guide_asks_for_a_sign_then_a_till(t):
+	begin()
+	land.state.money = 0
+	land.change({"do": "build", "id": sign_id(), "build": null})
+	t.eq(Guide.next(land.state), [{"icon": "sign"}] + Guide._build("a road sign beside the highway"), "")
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "sign", "cell": Vector2i(22, 1), "turn": 0, "left": 0}})
+	land.change({"do": "build", "id": box, "build": null})
+	t.eq(Tills.BOX, "honesty_box", "")
+	t.eq(Guide.next(land.state), [{"icon": "honesty_box"}] + Guide._build("an honesty box near your crate"), "")
+
+
+func test_the_guide_says_when_nothing_is_on_offer(t):
+	begin()
+	land.state.money = 0
+	land.set_build(box, {"till": land.state.builds[box].till.merged({"items": ["stone"]}, true)})
+	t.eq(Guide.next(land.state), [{"icon": "crate"}, {"words": "Put goods for sale in a crate near your till"}], "the box sells stone, the crate holds wood")
+	land.set_build(box, {"till": land.state.builds[box].till.merged({"items": ["wood"]}, true)})
+	land.state.keeps["wood"] = 5
+	t.eq(Homestead.on_offer(land.state), {}, "")
+	t.eq(Guide.next(land.state), [{"icon": "crate"}, {"words": "Store more than you're keeping, or keep less in Business"}, Keys.part("business")], "")
+
+
 func test_nothing_is_on_offer_while_closed(t):
 	begin()
 	t.eq(Homestead.on_offer(land.state).keys(), ["wood"], "")

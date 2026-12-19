@@ -64,11 +64,11 @@ static func notes(report: Dictionary) -> Array:
 	if not ripe.is_empty():
 		out.append("Ready to pick: %s." % ", ".join(ripe.keys().map(func(what): return "%s on %d %s" % [Things.ITEMS[what].name.to_lower(), ripe[what], "tile" if ripe[what] == 1 else "tiles"])))
 	if report.get("is_closed", false):
-		out.append("The store's closed, so nobody will stop. Open up at the sign.")
+		out.append("The store's closed, so nobody will stop. Open up in Business.")
 	if report.stopped == 0 and report.get("is_closed", false):
 		pass
 	elif report.stopped == 0:
-		out.append("Nobody stopped. Drivers need a sign by the highway, and what's on it in storage nearby.")
+		out.append("Nobody stopped. Drivers need a road sign, a till, and goods in a crate near it.")
 	else:
 		out.append("%d %s stopped." % [report.stopped, "driver" if report.stopped == 1 else "drivers"])
 	if report.no_space > 0:

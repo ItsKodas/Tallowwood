@@ -154,4 +154,4 @@ func test_the_guide_asks_for_a_till(t):
 	var says := func(): return " ".join(Guide.next(land.state).filter(func(part): return part.has("words")).map(func(part): return part.words))
 	t.ok(not "honesty box" in says.call(), says.call())
 	land.change({"do": "build", "id": box, "build": null})
-	t.ok("Build an honesty box near your storage" in says.call(), says.call())
+	t.ok("Build an honesty box near your crate" in says.call(), says.call())
