@@ -70,7 +70,7 @@ func test_tab_c_i_q_and_e(t):
 	var main: Main = started[1]
 	_key(main, KEY_TAB)
 	await _frames(tree)
-	t.ok(main.panel is PocketPanel and main.panel.column.visible, "Tab shows me")
+	t.ok(main.panel is CharacterPanel, "Tab shows me")
 	var room := Vector2(main.size.x, main.hud.top_of_bar())
 	t.ok(main.panel.get_rect().get_center().distance_to(room / 2.0) <= 2.0, "in the middle: %s in %s" % [main.panel.get_rect(), room])
 	_key(main, KEY_C)
@@ -78,7 +78,7 @@ func test_tab_c_i_q_and_e(t):
 	t.ok(main.panel is CraftPanel, "C crafts")
 	_key(main, KEY_TAB)
 	await _frames(tree)
-	t.ok(main.panel is PocketPanel and main.panel.column.visible, "Tab goes back to me")
+	t.ok(main.panel is CharacterPanel, "Tab goes back to me")
 	_key(main, KEY_TAB)
 	await _frames(tree)
 	t.eq(main.panel, null, "and Tab again closes it")
@@ -91,7 +91,7 @@ func test_tab_c_i_q_and_e(t):
 	t.eq(Iso.turn, turn, "and Q turns it back")
 	_key(main, KEY_I)
 	await _frames(tree)
-	t.ok(main.panel is PocketPanel and main.panel.column.visible, "and I shows me")
+	t.ok(main.panel is CharacterPanel, "and I shows me")
 	await _end(tree, main, started[2])
 
 
@@ -109,104 +109,10 @@ func test_fits_the_smallest_window(t):
 		for opens in [main.open_character, main.open_crafting]:
 			opens.call()
 			await _frames(tree, 3)
-			var rect: Rect2 = main.panel.shown_rect() if main.panel is PocketPanel else main.panel.get_global_rect()
+			var rect: Rect2 = main.panel.get_global_rect()
 			var at := "%s on %dx%d" % [main.panel.get_class(), size.x, size.y]
 			t.ok(Rect2(Vector2.ZERO, Vector2(main.get_viewport_rect().size.x, main.hud.top_of_bar())).encloses(rect), "above the hotbar: %s, %s" % [rect, at])
 	window.size = was
-	await _end(tree, main, started[2])
-
-
-func test_the_column_is_narrow(t):
-	var tree: SceneTree = Engine.get_main_loop()
-	var started: Array = await _start(tree)
-	var main: Main = started[1]
-	main.open_character()
-	await _frames(tree, 3)
-	var me: CharacterPanel = main.panel.column
-	# The whole row: the clothes, the portrait and the backpack.
-	var worn: Control = me.back_slot.get_parent().get_parent()
-	var wide := maxf(me.pack_row.get_combined_minimum_size().x, worn.get_combined_minimum_size().x)
-	var edges := 28.0
-	t.ok(me.get_combined_minimum_size().x <= wide + edges + 1.0, "no wider than the grid or the worn row: %s vs %s" % [me.get_combined_minimum_size().x, wide + edges])
-	t.ok(me.get_combined_minimum_size().x < 360.0, "and narrow: %s" % me.get_combined_minimum_size().x)
-	await _end(tree, main, started[2])
-
-
-func test_clothes_stack_beside_me(t):
-	var tree: SceneTree = Engine.get_main_loop()
-	var started: Array = await _start(tree)
-	var main: Main = started[1]
-	main.open_character()
-	await _frames(tree, 3)
-	var me: CharacterPanel = main.panel.column
-	var boxes := me.find_children("*", "WearSlot", true, false)
-	t.eq(boxes.size(), 5, "five worn boxes")
-	var portrait: Rect2 = me.find_children("*", "Portrait", true, false)[0].get_global_rect()
-	var clothes := boxes.filter(func(box): return box != me.back_slot)
-	t.eq(clothes.map(func(box): return box._caption), ["Hat", "Shirt", "Pants", "Boots"], "the four clothes, in order")
-	var xs := {}
-	var last := -INF
-	var down := true
-	for box in clothes:
-		var rect: Rect2 = box.get_global_rect()
-		xs[rect.position.x] = true
-		down = down and rect.position.y >= last - 0.5
-		last = rect.end.y
-		t.ok(rect.end.x <= portrait.position.x + 0.5, "%s is left of me: %s, %s" % [box._caption, rect, portrait])
-	t.eq(xs.size(), 1, "one above the other")
-	t.ok(down, "each below the last")
-	t.ok(me.back_slot.get_global_rect().position.x >= portrait.end.x - 0.5, "the backpack's right of me: %s, %s" % [me.back_slot.get_global_rect(), portrait])
-	await _end(tree, main, started[2])
-
-
-# The names and the hint show on hover, so the column has room for the clothes stacked beside me.
-func test_names_and_the_hint_on_hover(t):
-	var tree: SceneTree = Engine.get_main_loop()
-	var started: Array = await _start(tree)
-	var land: Homestead = started[0]
-	var main: Main = started[1]
-	land.set_person(SAM, {"back": "day_pack"})
-	var look: Dictionary = land.state.people[SAM].look.duplicate()
-	look.hat = "none"
-	land.set_person(SAM, {"look": look})
-	_tell(land)
-	main.open_character()
-	await _frames(tree, 3)
-	var me: CharacterPanel = main.panel.column
-	var boxes := me.find_children("*", "WearSlot", true, false)
-	var tips: Array = boxes.map(func(box): return box.tooltip_text)
-	t.eq(tips[0], "Hat", "an empty hat box just says Hat")
-	for i in range(1, 4):
-		t.ok(tips[i].begins_with(["", "Shirt: ", "Pants: ", "Boots: "][i]) and tips[i].length() > 7, "the name, then what it is: %s" % tips[i])
-	t.ok(tips[4].begins_with("Backpack: Day pack, "), "the backpack's too: %s" % tips[4])
-	for box in boxes:
-		t.ok(box.get_combined_minimum_size().y <= box.cells.y * Pixels.of(box) + 0.5, "no caption under %s: %s" % [box.tooltip_text, box.get_combined_minimum_size()])
-	var hint := "Drag things around. Hold Shift and click a stack to send it across."
-	var said: Array = me.find_children("*", "PixelLabel", true, false).map(func(label): return label.text)
-	t.ok(not said.has(hint), "the hint isn't in the column: %s" % [said])
-	t.ok(me.pack_row.tooltip_text.contains(hint), "it's the grid's tooltip: %s" % me.pack_row.tooltip_text)
-	me.pack_row._look_at(0)
-	t.eq(me.pack_row.tooltip_text, "Gravel\n" + hint, "under a stack's name")
-	await _end(tree, main, started[2])
-
-
-func test_a_bigger_backpack_moves_nothing(t):
-	var tree: SceneTree = Engine.get_main_loop()
-	var started: Array = await _start(tree)
-	var land: Homestead = started[0]
-	var main: Main = started[1]
-	land.set_person(SAM, {"back": "day_pack"})
-	_tell(land)
-	main.open_character()
-	await _frames(tree, 3)
-	var me: CharacterPanel = main.panel.column
-	var grid := me.pack_row.get_global_rect().position
-	var size := me.size
-	land.set_person(SAM, {"back": "hiking_pack", "pack": range(16).map(func(_i): return Bag.empty(1)[0])})
-	_tell(land)
-	await _frames(tree, 3)
-	t.eq(me.pack_row.slots.size(), 16, "the big one's on")
-	t.eq([me.size, me.pack_row.get_global_rect().position], [size, grid], "nothing moved")
 	await _end(tree, main, started[2])
 
 
@@ -217,7 +123,7 @@ func test_ctrl_click_sends_across(t):
 	var main: Main = started[1]
 	main.open_character()
 	await _frames(tree)
-	var me: CharacterPanel = main.panel.column
+	var me: CharacterPanel = main.panel
 	me.pack_row.quick_clicked.emit(0)
 	_tell(land)
 	t.eq(Bag.count(land.state.people[SAM].bar, "gravel"), 3, "from the backpack to the hotbar")
@@ -238,7 +144,7 @@ func test_dragging_settles_where_it_is_dropped(t):
 	var main: Main = started[1]
 	main.open_character()
 	await _frames(tree, 3)
-	var me: CharacterPanel = main.panel.column
+	var me: CharacterPanel = main.panel
 	main.drag.start("bar", main.hud.bar, 1)
 	t.eq([main.drag.state, main.hud.bar.faded], ["dragging", 1], "picked up")
 	main.drag.let_go(me.pack_row.global_rect_of(5).get_center())
@@ -266,7 +172,7 @@ func test_a_refused_drop_glides_home(t):
 	var main: Main = started[1]
 	main.open_character()
 	await _frames(tree, 3)
-	var me: CharacterPanel = main.panel.column
+	var me: CharacterPanel = main.panel
 	main.drag.start("bar", main.hud.bar, 0)
 	main.drag.let_go(me.back_slot.get_global_rect().get_center())
 	t.eq(main.drag.state, "gliding", "wood can't be worn, so it goes home")
@@ -309,7 +215,7 @@ func test_a_bigger_pack_worn_while_its_open_makes_room(t):
 	main.get_window().size = SMALLEST
 	main.open_character()
 	await _frames(tree, 3)
-	var me: CharacterPanel = main.panel.column
+	var me: CharacterPanel = main.panel
 	land.set_person(SAM, {"back": "hiking_pack", "pack": land.state.people[SAM].pack + Bag.empty(8)})
 	_tell(land)
 	await _frames(tree, 4)
@@ -338,7 +244,7 @@ func test_on_a_joined_client_it_waits_for_the_change(t):
 	var main: Main = started[1]
 	main.open_character()
 	await _frames(tree, 3)
-	var me: CharacterPanel = main.panel.column
+	var me: CharacterPanel = main.panel
 	_held_on_a_client(main, me)
 	t.eq([main.drag.state != "", main.drag.waits, main.hud.bar.faded], [true, true, 1], "answered, still held")
 	main.drag.start("pack", me.pack_row, 0)
@@ -384,7 +290,7 @@ func test_not_onto_the_spare_slots(t):
 	_tell(land)
 	main.open_character()
 	await _frames(tree, 3)
-	var me: CharacterPanel = main.panel.column
+	var me: CharacterPanel = main.panel
 	main.drag.start("bar", main.hud.bar, 0)
 	t.eq(main.drag.target_at(me.pack_row.global_rect_of(10).get_center()), {}, "past the small backpack's eight")
 	t.eq(main.drag.target_at(me.pack_row.global_rect_of(7).get_center()).get("slot"), 7, "")
@@ -401,7 +307,7 @@ func test_a_lost_answer_doesnt_jam_it(t):
 	var main: Main = started[1]
 	main.open_character()
 	await _frames(tree, 3)
-	var me: CharacterPanel = main.panel.column
+	var me: CharacterPanel = main.panel
 	main.drag.start("bar", main.hud.bar, 1)
 	main._drop_asks = 1
 	Session.world = null

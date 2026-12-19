@@ -1,5 +1,9 @@
 # Phone and backpack on one screen
 
+> **Rolled back, 19 December 2026.** The owner tried it and asked for the pairing to be undone: Tab (or P) now opens the
+> phone alone and I opens the backpack screen as before. Only the phone's bottom bar (Task 1: back arrow, home button,
+> Close) was kept. This file stays as the record of what was tried.
+
 Owner's request, 19 December 2026. Approved in conversation the same day.
 
 ## Why
