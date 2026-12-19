@@ -39,13 +39,12 @@ const GETS_UP_SPEED := 5.5
 # How high they sit on the edge, and how far down they lie: under the blanket, head on the pillow.
 const BED_HEIGHTS := {"swag": 0.14, "bed": 0.42}
 const LIES_IN := {"swag": 0.14, "bed": 0.42}
-# Into bed: walk to its side, sit on the edge, swing in and lie back. Out the same way, backwards.
-# How far across from the middle they sit, how long they sit there and how long the swing takes.
-const BED_EDGE := {"swag": 0.3, "bed": 0.36}
-const SITS_ON_EDGE := 0.4
-const SWINGS_IN := 0.45
-const STANDS_OFF := 0.42
-const LIES_DOWN := Person.LIES_DOWN_IN
+# Into bed: walk round to a side that's free (see ToBed.way_in), sit on the edge, swing in and lie back (see Lying). Out the
+# same way, backwards. How long they sit on the edge, and how far from the middle towards the foot their hips are, lying in it.
+const SITS_ON_EDGE := 0.35
+# How much slower than walking they step back onto the edge.
+const BACKS_UP := 0.5
+const IN_BED := {"swag": -0.12, "bed": -0.12}
 
 var spot := Plot.START
 var facing := -PI / 4.0
@@ -90,8 +89,14 @@ var _ring_since := 0.0
 var _until_look := 0.0
 # {player: {at, facing}} for everyone on a seat, or getting on or off one.
 var _sliding := {}
-# Who's getting into or out of bed: {player: {bed, what, middle, side, feet, start, edge, t, is_in, high}}.
+# Who's getting into or out of bed, or in it: {player: {bed, what, middle, feet, side, edge, stand, lies_at, route, at,
+# facing, t, is_in, done, high, lies}}. side, edge and stand are as in ToBed.way_in(). t is less than 0 on the way there.
 var _bedding := {}
+# Whoever's lying on the ground, or getting up off it: {player: {flip, facing}}. They lie across the screen, head to whichever
+# side they were nearer facing, and turn to it as they go down.
+var _lay := {}
+# Whoever's off to bed but still getting up off the ground first.
+var _up_for_bed := {}
 var _my_seat := {}
 var _has_got_up := false
 # The keys I walked up to a seat with are still down.
@@ -200,12 +205,21 @@ func change(player: String) -> void:
 	if not Rescue.is_out(person) and not bed.is_empty() and going.is_empty() and _people[player].visible and _people[player].lying() == 0.0:
 		_into_bed(player, bed)
 		return
+	# Off to bed while still getting up off the ground: up first, then over to it.
+	elif not Rescue.is_out(person) and not bed.is_empty() and going.is_empty() and _people[player].visible and _people[player].lying() > 0.0:
+		_people[player].lie(-1.0, true)
+		_up_for_bed[player] = true
+		return
 	elif not going.is_empty() and going.is_in and going.t >= 0.0 and not person.asleep:
 		_out_of_bed(player)
 		return
 	elif not going.is_empty():
 		return
-	_people[player].lie(0.0 if Rescue.is_out(person) else -1.0 if not person.asleep else LIES_IN.get(bed.get("what", ""), 0.0))
+	var how := "fall" if Rescue.is_out(person) else "ground" if bed.is_empty() else "bed"
+	_people[player].lie(0.0 if Rescue.is_out(person) else -1.0 if not person.asleep else LIES_IN.get(bed.get("what", ""), 0.0), false, how)
+	# Asleep in bed already when I first see them: they'll get out of it the proper way.
+	if not bed.is_empty() and _people[player].lying() >= 1.0 and not _bedding.has(player):
+		_into_bed(player, bed, true)
 
 
 # Someone's been renamed: whatever's kept under the old name goes, and the next change about them shows them again. They're
@@ -213,7 +227,7 @@ func change(player: String) -> void:
 func forget(player: String) -> void:
 	if _people.has(player):
 		_remove(player)
-	for list in [_walks, _looks, _dressing, _sliding, _bedding]:
+	for list in [_walks, _looks, _dressing, _sliding, _bedding, _lay, _up_for_bed]:
 		list.erase(player)
 	for both in _met.keys():
 		if player in both:
@@ -408,7 +422,7 @@ func step(seconds: float) -> void:
 	_look_about(seconds)
 	if not _people.has(Session.me):
 		return
-	if not is_asleep() and not _bedding.has(Session.me):
+	if not is_asleep() and not _bedding.has(Session.me) and not _lay.has(Session.me):
 		var was := spot
 		_walk(minf(seconds, LONGEST_STEP))
 		if not is_seated() and shows_me:
@@ -469,22 +483,47 @@ func _off_hand_of(player: String) -> Dictionary:
 
 func _put(player: String, place: Vector2, their_facing: float, seconds: float) -> void:
 	var person: Dictionary = Session.state.people[player]
-	var bed := _bed_of(person)
-	if _bedding.has(player) and _bedtime(player, place, seconds):
+	if _up_for_bed.has(player) and _people[player].lying() <= 0.0:
+		_up_for_bed.erase(player)
+		change(player)
+	var bed := {} if _up_for_bed.has(player) else _bed_of(person)
+	if _bedding.has(player) and _bedtime(player, seconds):
 		_people[player].visible = sees.call(_bedding[player].at)
 		return
 	if not bed.is_empty():
-		place = Plot.middle_of(bed)
+		place = _bedding[player].lies_at if _bedding.has(player) else Plot.middle_of(bed)
 		# Heads go at the end with the pillow.
 		their_facing = PI / 2.0 + bed.turn * PI / 2.0
-	elif person.asleep or Rescue.is_out(person):
-		their_facing = ACROSS + Iso.angle()
+	elif person.asleep or Rescue.is_out(person) or _lay.has(player):
+		their_facing = _lay_facing(player, their_facing, seconds)
 	if bed.is_empty() and not person.asleep and not Rescue.is_out(person) and _sit(player, place, their_facing, seconds):
 		pass
 	else:
 		_people[player].stand_at(place, their_facing, seconds)
 	var person_at: Vector3 = _people[player].position
 	_people[player].visible = sees.call(Vector2(person_at.x, person_at.z))
+
+
+# Which way someone lying on the ground faces: across the screen, turning to it as they go down. Once they're up again, my own
+# character faces the way they got up, and anyone else turns to the way they're heard facing: each PC's screen is turned its
+# own way.
+func _lay_facing(player: String, heard: float, seconds: float) -> float:
+	var person: Person = _people[player]
+	var person_info: Dictionary = Session.state.people[player]
+	var across := ACROSS + Iso.angle()
+	if not _lay.has(player):
+		var now := person.aim() if person.visible else across
+		var flip := absf(angle_difference(now, across)) > PI / 2.0
+		_lay[player] = {"flip": flip, "facing": now}
+	var lay: Dictionary = _lay[player]
+	var is_up: bool = not person_info.asleep and not Rescue.is_out(person_info) and person.lying() <= 0.0
+	var to: float = heard if is_up else across + (PI if lay.flip else 0.0)
+	lay.facing = lerp_angle(lay.facing, to, 1.0 - exp(-TURN_SPEED * 0.6 * seconds))
+	if is_up and (player == Session.me or absf(angle_difference(lay.facing, heard)) < 0.05):
+		_lay.erase(player)
+		if player == Session.me:
+			facing = lay.facing
+	return lay.facing
 
 
 # The beds with someone lying in them, for the covers.
@@ -500,19 +539,28 @@ func tucked_in() -> Array:
 
 # Whether anyone's still on their way into bed, so night waits for them.
 func is_getting_into_bed() -> bool:
-	return _bedding.values().any(func(going): return going.is_in and not going.get("done", false))
+	return not _up_for_bed.is_empty() or _bedding.values().any(func(going): return going.is_in and not going.get("done", false))
 
 
-# Off to the side of the bed nearest them.
-func _into_bed(player: String, bed: Dictionary) -> void:
+# Over to a side of the bed that's free, then sit on its edge, swing in and lie back. Joining while they're asleep in it,
+# they're in it already, and get out of the side that's free.
+func _into_bed(player: String, bed: Dictionary, is_in := false) -> void:
 	var person: Person = _people[player]
-	var middle := Plot.middle_of(bed)
-	var feet: float = PI / 2.0 + bed.turn * PI / 2.0
-	var side := Vector2.from_angle(feet + PI / 2.0)
-	var from := Vector2(person.position.x, person.position.z)
-	if (from - middle).dot(side) < 0.0:
-		side = -side
-	_bedding[player] = {"what": bed.what, "middle": middle, "side": side, "feet": feet, "at": from, "facing": (middle - from).angle(), "t": -1.0, "is_in": true, "high": BED_HEIGHTS.get(bed.what, 0.0), "lies": LIES_IN.get(bed.what, 0.0)}
+	var from := _heard_at(player) if is_in else Vector2(person.position.x, person.position.z)
+	var way := _way_in(bed, _heard_at(player))
+	var feet := Plot.angle_of(bed) + PI / 2.0
+	_lay.erase(player)
+	var going := {"bed": Session.state.people[player].bed, "what": bed.what, "middle": Plot.middle_of(bed), "feet": feet, "at": from,
+		"facing": person.aim() if person.visible else (way.stand - from).angle(), "t": -1.0, "is_in": true, "high": BED_HEIGHTS.get(bed.what, 0.0), "lies": LIES_IN.get(bed.what, 0.0),
+		"route": null if is_in or way.get("is_straight", false) else Route.find(from, {Vector2i(way.stand.floor()): true}, blocked())}
+	going.merge(way)
+	going.lies_at = going.middle + Vector2.from_angle(feet) * IN_BED.get(bed.what, 0.0)
+	if is_in:
+		going.merge({"at": going.lies_at, "facing": feet, "t": 0.0, "done": true}, true)
+	# Walled off from every side of it, where nobody could walk: on its edge at once, never through the wall.
+	elif way.get("is_walled_off", false):
+		going.merge({"at": going.edge, "facing": going.side.angle(), "t": 0.0}, true)
+	_bedding[player] = going
 
 
 func _out_of_bed(player: String) -> void:
@@ -520,72 +568,113 @@ func _out_of_bed(player: String) -> void:
 	going.is_in = false
 	going.done = false
 	going.t = 0.0
-	# Out the side that's open, if only one is.
-	var front: Vector2 = going.middle + going.side * (BED_EDGE.get(going.what, 0.3) + STANDS_OFF)
-	var back: Vector2 = going.middle - going.side * (BED_EDGE.get(going.what, 0.3) + STANDS_OFF)
-	if not Walking.is_free(front, blocked()) and Walking.is_free(back, blocked()):
-		going.side = -going.side
+	# Out the side they got in, unless something's been built there while they slept.
+	if Session.state.builds.has(going.bed):
+		going.merge(_way_in(Session.state.builds[going.bed], _heard_at(player)), true)
+	_people[player].lie(-1.0, true, "bed")
+
+
+# Round the short way to where they stand beside the bed, then a step back to its edge, turning round to sit on it. Stuck on
+# the way, or with no way round, they go to the edge from wherever they are, or else they're at where they'd stand: never
+# through a wall.
+func _to_the_edge(going: Dictionary, seconds: float) -> void:
+	var route: Route = going.route
+	var turns := 1.0 - exp(-TURN_SPEED * seconds)
+	if route != null and not route.is_there() and not route.is_stuck():
+		going.at = route.step(going.at, seconds, blocked())
+		going.facing = lerp_angle(going.facing, route.facing, turns)
+		return
+	if (route == null or route.is_stuck()) and not going.get("has_stood", false):
+		if Edges.is_clear(going.at, going.edge, blocked().edges):
+			going.stand = going.at
+		else:
+			going.at = going.stand
+		going.has_stood = true
+	if not going.get("has_stood", false):
+		going.at = going.at.move_toward(going.stand, Walking.SPEED * seconds)
+		if going.at.distance_to(going.stand) > 0.02:
+			going.facing = lerp_angle(going.facing, (going.stand - going.at).angle(), turns)
+			return
+		going.has_stood = true
+	var out_to: float = going.side.angle()
+	going.at = going.at.move_toward(going.edge, Walking.SPEED * BACKS_UP * seconds)
+	going.facing = lerp_angle(going.facing, out_to, turns)
+	if going.at.distance_to(going.edge) < 0.02 and absf(angle_difference(going.facing, out_to)) < 0.15:
+		going.t = 0.0
+
+
+func _way_in(bed: Dictionary, from: Vector2) -> Dictionary:
+	return ToBed.way_in(bed, from, blocked(), ToBed.beds_of(Session.state))
+
+
+# Where someone is as far as everyone knows: where they last said they were, not where they're drawn on the way there. Each
+# PC works out the same way into bed from it.
+func _heard_at(player: String) -> Vector2:
+	if player == Session.me:
+		return spot
+	if _walks.has(player) and _walks[player].is_known():
+		return _walks[player].latest()
+	return Vector2(_people[player].position.x, _people[player].position.z)
 
 
 # Getting in or out of bed. Whether that's still going on.
-func _bedtime(player: String, place: Vector2, seconds: float) -> bool:
+func _bedtime(player: String, seconds: float) -> bool:
 	var going: Dictionary = _bedding[player]
 	if going.get("done", false):
 		return false
 	var person: Person = _people[player]
-	var edge: Vector2 = going.middle + going.side * BED_EDGE.get(going.what, 0.3)
 	var out_to: float = going.side.angle()
-	var high: float = going.high
 	if going.is_in:
 		if not Session.state.people[player].asleep:
-			# Up before they got in.
+			# Up before they got in: they stay where they'd got to.
 			_bedding.erase(player)
+			if player == Session.me and Walking.is_free(going.at, blocked()):
+				spot = going.at
+				facing = going.facing
+			# Stepping back onto the edge of a bed: off it again, to where they stood.
+			elif player == Session.me and Walking.is_free(going.stand, blocked()):
+				spot = going.stand
+				facing = going.facing
+			person.lie(-1.0, true, "bed")
 			person.sit(-1.0)
 			_sliding[player] = {"at": going.at, "facing": going.facing}
 			return false
 		if going.t < 0.0:
-			# Over to the edge, then turn round to sit on it.
-			going.at = going.at.move_toward(edge, Walking.SPEED * seconds)
-			var far: float = going.at.distance_to(edge)
-			going.facing = lerp_angle(going.facing, out_to if far < 0.3 else (edge - going.at).angle(), 1.0 - exp(-TURN_SPEED * seconds))
-			person.lie(-1.0, true)
+			_to_the_edge(going, seconds)
+			person.lie(-1.0, true, "bed")
 			person.sit(-1.0)
 			person.stand_at(going.at, going.facing, seconds)
-			if far < 0.02:
-				going.t = 0.0
 			return true
 		going.t += seconds
-		var t: float = going.t - SITS_ON_EDGE
-		var swing := smoothstep(0.0, SWINGS_IN, t)
-		going.at = edge.lerp(going.middle, swing)
+		person.sit(going.high)
+		if going.t >= SITS_ON_EDGE:
+			person.lie(going.lies, true, "bed")
+		var swing := Lying.swung(person.lying())
+		going.at = going.edge.lerp(going.lies_at, swing)
 		going.facing = lerp_angle(out_to, going.feet, swing)
-		person.sit(high)
-		person.lie(going.lies if t >= SWINGS_IN * 0.6 else -1.0, true)
 		person.stand_at(going.at, going.facing, seconds)
 		if person.lying() >= 1.0:
 			person.sit(-1.0)
-			person.lie(going.lies, true)
-			going.t = 0.0
-			going.at = going.middle
 			# Still in bed, so they know which side to get out of.
-			_bedding[player] = going.merged({"is_in": true, "t": 0.0, "done": true})
+			_bedding[player] = going.merged({"t": 0.0, "done": true}, true)
 			return false
 		return true
 	# Sit up, swing out to the edge, and stand.
 	going.t += seconds
-	person.lie(-1.0, true)
-	person.sit(high)
-	var swing := smoothstep(LIES_DOWN, LIES_DOWN + SWINGS_IN, going.t)
-	going.at = going.middle.lerp(edge, swing)
-	going.facing = lerp_angle(going.feet, out_to, swing)
+	person.lie(-1.0, true, "bed")
+	person.sit(going.high)
+	var swing := Lying.swung(person.lying())
+	going.at = going.edge.lerp(going.lies_at, swing)
+	going.facing = lerp_angle(out_to, going.feet, swing)
 	person.stand_at(going.at, going.facing, seconds)
-	if going.t >= LIES_DOWN + SWINGS_IN + SITS_ON_EDGE * 0.5:
+	if person.lying() <= 0.0:
+		going.sat = going.get("sat", 0.0) + seconds
+	if going.get("sat", 0.0) >= SITS_ON_EDGE * 0.5:
 		person.sit(-1.0)
 		person.manner.then("stretch")
 		_bedding.erase(player)
-		var up: Vector2 = going.middle + going.side * (BED_EDGE.get(going.what, 0.3) + STANDS_OFF)
-		if player == Session.me and Walking.is_free(up, blocked()):
-			spot = up
+		if player == Session.me and Walking.is_free(going.stand, blocked()):
+			spot = going.stand
 			facing = out_to
 		_sliding[player] = {"at": going.at, "facing": going.facing}
 		# Back to bed already, while they were getting out.
@@ -722,7 +811,7 @@ static func walking_speed(is_strolling: bool, is_working: bool, direction: Vecto
 func _remove(player: String) -> void:
 	_people[player].queue_free()
 	_has_removed = true
-	for list in [_people, _walks, _looks, _sliding, _bedding]:
+	for list in [_people, _walks, _looks, _sliding, _bedding, _lay, _up_for_bed]:
 		list.erase(player)
 
 

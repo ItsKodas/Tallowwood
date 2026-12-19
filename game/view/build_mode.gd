@@ -1,9 +1,9 @@
 class_name BuildMode
 extends Node
 
-# B: planning and building from above. The camera roams the land on the Pan keys (the arrows), or by dragging with the
-# right button, while the walking keys still walk my character (or the other way round, with Swap with walking in Settings
-# → Controls), and the tray stays open until B or Esc. With nothing picked from the tray, clicking and dragging select. It never pauses the game.
+# B: planning and building from above. The camera roams the land on the walking keys, or by dragging with the right
+# button, while the Pan keys (the arrows) walk my character. That's Swap with walking, on to start with; turned off in
+# Settings → Controls, it's the other way round. The tray stays open until B or Esc. With nothing picked from the tray, clicking and dragging select. It never pauses the game.
 
 signal opened
 signal closed

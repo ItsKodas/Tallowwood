@@ -70,19 +70,97 @@ func wait_for_turning() -> void:
 		await frames(1)
 
 
+# A real key, down and up, through the viewport's own input, so anything focused would have it first, as in the game.
+func tap(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = true
+	main.get_viewport().push_input(event)
+	event = event.duplicate()
+	event.pressed = false
+	main.get_viewport().push_input(event)
+
+
+func test_tab_opens_and_closes_the_phone(t):
+	await open_main()
+	tap(KEY_TAB)
+	await frames()
+	t.ok(main.panel is PhonePanel, "Tab opens the phone")
+	if main.panel is PhonePanel:
+		t.eq(main.panel.close_button.parts, [{"words": "Close"}, {"key": "Tab"}], "its Close says Tab")
+	tap(KEY_TAB)
+	await frames()
+	t.eq(main.panel, null, "and Tab again closes it")
+	tap(KEY_P)
+	await frames()
+	t.ok(main.panel is PhonePanel, "P opens it too")
+	tap(KEY_TAB)
+	await frames()
+	t.eq(main.panel, null, "and Tab closes that")
+	main.toggle_phone(PhonePanel.STORAGE)
+	await frames()
+	t.ok(main.panel is PhonePanel and main.panel.app == PhonePanel.STORAGE, "on Storage, with the keys on its map")
+	tap(KEY_TAB)
+	await frames()
+	t.eq(main.panel, null, "Tab closes it there too")
+	close_main()
+
+
+func test_i_opens_and_closes_the_backpack(t):
+	await open_main()
+	tap(KEY_I)
+	await frames()
+	t.ok(main.panel is CharacterPanel, "I shows me and my backpack")
+	tap(KEY_I)
+	await frames()
+	t.eq(main.panel, null, "and I again closes it")
+	tap(KEY_I)
+	await frames()
+	tap(KEY_TAB)
+	await frames()
+	t.ok(main.panel is PhonePanel, "Tab with the backpack open goes to the phone")
+	tap(KEY_I)
+	await frames()
+	t.ok(main.panel is CharacterPanel, "and I goes back")
+	close_main()
+
+
+func test_tab_in_build_mode_flips_plan_and_build(t):
+	await open_main()
+	tap(KEY_B)
+	await frames()
+	t.ok(main.build_mode.is_on, "B opens build mode")
+	var was: bool = main.build_mode.is_build
+	tap(KEY_TAB)
+	await frames()
+	t.eq(main.build_mode.is_build, not was, "Tab flips Plan and Build")
+	t.eq(main.panel, null, "and opens no phone")
+	tap(KEY_TAB)
+	await frames()
+	t.eq(main.build_mode.is_build, was, "and flips back")
+	tap(KEY_B)
+	await frames()
+	t.ok(not main.build_mode.is_on, "out of build mode")
+	tap(KEY_TAB)
+	await frames()
+	t.ok(main.panel is PhonePanel, "on foot, Tab is the phone again")
+	close_main()
+
+
 func test_defaults_still_work(t):
 	await open_main()
 	press(KEY_C)
 	t.ok(main.panel is CraftPanel, "C crafts")
 	main.close_panel()
-	press(KEY_TAB)
-	t.ok(main.panel is PocketPanel and main.panel.column.visible, "Tab shows the backpack")
-	main.close_panel()
 	press(KEY_I)
-	t.ok(main.panel is PocketPanel and main.panel.column.visible, "and so does I")
+	t.ok(main.panel is CharacterPanel, "I shows the backpack")
+	main.close_panel()
+	press(KEY_TAB)
+	t.ok(main.panel is PhonePanel, "Tab the phone")
 	main.close_panel()
 	press(KEY_P)
-	t.ok(main.panel is PocketPanel and main.panel.phone != null, "P the phone")
+	t.ok(main.panel is PhonePanel, "and so does P")
 	main.close_panel()
 	await frames()
 	press(KEY_M)
@@ -198,9 +276,9 @@ func test_mouse4_map_closes_map(t):
 func test_mouse4_craft_over_panel(t):
 	await open_main()
 	bind("craft", {"mouse": MOUSE_BUTTON_XBUTTON1})
-	press(KEY_TAB)
+	press(KEY_I)
 	await frames()
-	var backpack: bool = main.panel is PocketPanel and main.panel.column.visible
+	var backpack: bool = main.panel is CharacterPanel
 	var over: Vector2 = main.panel.get_global_rect().get_center() if main.panel != null else middle_of_screen()
 	click(MOUSE_BUTTON_XBUTTON1, over)
 	await frames()
