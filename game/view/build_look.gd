@@ -412,10 +412,12 @@ static func _stockpile(blocks: Blocks, item: String) -> void:
 		blocks.box(Vector3(x, 0.05, 0.0), Vector3(0.16, 0.1, 1.8), Paint.TIMBER_SHADE)
 	for z in [-0.7, 0.7]:
 		blocks.box(Vector3(0.0, 0.05, z), Vector3(2.8, 0.08, 0.14), Paint.TIMBER)
-	if item == "wood":
+	# Posts at the ends, as high as a full one, for what would roll.
+	if item in ["wood", "sticks"]:
+		var high := 1.7 if item == "wood" else 1.2
 		for x in [-1.44, 1.44]:
 			for z in [-0.6, 0.6]:
-				blocks.box(Vector3(x, 0.85, z), Vector3(0.1, 1.7, 0.1), Paint.TIMBER)
+				blocks.box(Vector3(x, high / 2.0, z), Vector3(0.1, high, 0.1), Paint.TIMBER)
 
 
 # A round corrugated tank on a low stand of bricks and boards, with a tap and a level strip up the front. The water in the strip

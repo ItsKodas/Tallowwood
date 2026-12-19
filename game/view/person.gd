@@ -64,6 +64,8 @@ const MOUTH := Vector3(-0.03, 0.12, 0.16)
 const BITES_EVERY := 4.5
 const BITE_TAKES := 1.4
 const CRAFT_PACE := 0.5
+# What every pose has unless it says otherwise: hips over their feet, soles flat and knees bending forward. See Lying.
+const UNBENT := {"back": 0.0, "toes": [0.0, 0.0], "knees": [Lying.KNEES_FORWARD, Lying.KNEES_FORWARD]}
 
 var _body := Node3D.new()
 # Everything from the hips up, which is what bends.
@@ -123,6 +125,10 @@ var _still_for := 0.0
 var _was_idle := false
 var _lies := -1.0
 var _lying := 0.0
+# How they lie down: "ground" and "bed" are as in Lying, and "fall" is knocked flat all at once.
+var _lie_how := "ground"
+# How high what they lie on is, kept while they get up off it.
+var _lie_on := 0.0
 # How high off the ground they're sitting, or less than 0.
 var _sits := -1.0
 var _reaching := 0.0
@@ -234,7 +240,8 @@ func stand_at(spot: Vector2, facing: float, seconds: float) -> void:
 			_craft_left = 0.0
 			_start("")
 	_reaching = maxf(_reaching - seconds, 0.0)
-	_lying = move_toward(_lying, 1.0 if _lies >= 0.0 else 0.0, seconds / LIES_DOWN_IN)
+	var is_down := _lies >= 0.0
+	_lying = move_toward(_lying, 1.0 if is_down else 0.0, seconds / (LIES_DOWN_IN if _lie_how == "fall" else Lying.takes(_lie_how, is_down)))
 	_since += seconds
 	var is_still := not is_walking and _work == "" and _reaching <= 0.0 and _lies < 0.0 and _lying == 0.0
 	_still_for = _still_for + seconds if is_still else 0.0
@@ -368,14 +375,19 @@ func aim() -> float:
 	return PI / 2.0 - _body.rotation.y
 
 
-# On their back this high off the ground, or up again for less than 0.
+# On their back this high off the ground, or up again for less than 0. how is "ground", "bed" or "fall": see _lie_how.
 # is_quiet is for getting in and out of bed, which has its own moves.
-func lie(high: float, is_quiet := false) -> void:
+func lie(high: float, is_quiet := false, how := "ground") -> void:
 	# Whoever's asleep as I arrive is lying down already.
 	if high >= 0.0 and not visible:
 		_lying = 1.0
 	if high < 0.0 and _lies >= 0.0 and not is_quiet:
 		manner.then("stretch")
+	# Knocked flat, they stay that way until they're up again, even falling asleep there.
+	if high >= 0.0 and not (_lie_how == "fall" and _lying > 0.0) or _lying == 0.0:
+		_lie_how = how
+	if high >= 0.0:
+		_lie_on = high
 	_lies = high
 
 
@@ -444,6 +456,9 @@ func _show_tool() -> void:
 # Goes some of the way from how they are to how they should be.
 func _take_pose(seconds: float) -> void:
 	var wanted := _wanted_pose()
+	wanted.merge(UNBENT)
+	if not _pose.is_empty():
+		_pose.merge(UNBENT)
 	if _pose.is_empty() or seconds <= 0.0:
 		_pose = wanted
 	else:
@@ -472,6 +487,10 @@ func _hanging(side: float) -> Vector3:
 
 
 func _wanted_pose() -> Dictionary:
+	# Lying down or getting up, as Lying has it.
+	if _lie_how != "fall" and (_lies >= 0.0 or _lying > 0.0):
+		var body := {"shoulders": _shoulders, "arm_long": _arm_long, "breath": manner.breath}
+		return Lying.pose(_lie_how, _lying, _lie_on / _tall, body)
 	# Whatever was in their hands is put away while they sleep.
 	if _lies >= 0.0:
 		return Moves.resting("").merged({"lift": 0.0, "grip": 0.0, "at": _hanging(-1.0), "left": _hanging(1.0), "feet": _feet_apart(), "elbows": [ELBOWS_HANGING, ELBOWS_HANGING]}).merged(HEAD_UP)
@@ -591,7 +610,7 @@ func _with_steps(pose: Dictionary) -> Dictionary:
 	out.hips = Vector3(0.0, out.lift if out.lift > 0.0 else 0.0, 0.0)
 	out.hips.x = out.sway
 	out.roll = -out.sway
-	out.soles = out.feet.map(func(foot): return {"x": foot.x, "z": foot.z, "y": foot.y, "toes": 0.0})
+	out.soles = range(2).map(func(i): return {"x": out.feet[i].x, "z": out.feet[i].z, "y": out.feet[i].y, "toes": out.toes[i]})
 	if _walking > 0.0:
 		_add_steps(out, smoothstep(0.0, 1.0, _walking))
 	# Their eyes stay on what they're doing.
@@ -632,7 +651,7 @@ func _add_steps(out: Dictionary, much: float) -> void:
 func _show_pose() -> void:
 	posed += 1
 	var pose := _with_steps(_pose)
-	var up := smoothstep(0.0, 1.0, _lying)
+	var up := smoothstep(0.0, 1.0, _lying) if _lie_how == "fall" else 0.0
 	var facing := _body.rotation.y
 	_body.rotation = Vector3(-PI / 2.0 * up, facing, 0.0)
 	# Their feet stay towards where they faced, with their middle where they stand.
@@ -646,7 +665,7 @@ func _show_pose() -> void:
 		_sweat.mesh = FarFace.drop(PersonLook.HEAD, drop) if drop >= 0 else null
 	_tool.visible = _lying == 0.0 and _sits < 0.0 and not _is_making()
 	_held.visible = _lying == 0.0 and (_sits < 0.0 or _has_food()) and _work == ""
-	var hips: Vector3 = pose.hips + Vector3.UP * (PersonLook.HIP - pose.drop * DROPS)
+	var hips: Vector3 = pose.hips + Vector3(0.0, PersonLook.HIP - pose.drop * DROPS, pose.back)
 	_chest.position = hips
 	_chest.rotation = Vector3(pose.lean, pose.twist, pose.roll)
 	_neck.rotation = Vector3(pose.nod, pose.look, pose.tilt - pose.roll * 0.7)
@@ -675,5 +694,5 @@ func _show_pose() -> void:
 		var sole: Dictionary = pose.soles[i]
 		var ankle := Gait.ankle(sole)
 		var at := Vector3(sole.x, ankle.x, ankle.y)
-		_legs[i].reach(hips + Vector3(side * _hips, 0.0, 0.0), at, Vector3(side * 0.15, 0.0, 1.0))
+		_legs[i].reach(hips + Vector3(side * _hips, 0.0, 0.0), at, pose.knees[i] * Vector3(side, 1.0, 1.0))
 		_boots[i].transform = Transform3D(Basis(Vector3.RIGHT, -sole.toes) * Basis.from_scale(Vector3(_wide.boots, 1.0, _wide.boots)), at)

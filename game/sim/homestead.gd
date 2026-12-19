@@ -197,6 +197,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	for build in state.builds.values():
 		for field in ["ticket", "waiting", "served_by"]:
 			build.erase(field)
+	# Old wood racks become stick stockpiles where there's room, once everything above is sound and nobody's carrying anything.
+	OldRacks.convert(state)
 	# Stockpiles from before they started out private.
 	for build in state.builds.values():
 		if Things.BUILDS.has(build.what) and Things.is_stockpile(build.what) and not build.has("is_private"):

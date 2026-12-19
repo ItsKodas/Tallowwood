@@ -8,7 +8,9 @@ var _was := []
 var _folder_was := "user://"
 
 
-func open_main() -> void:
+# Swap with walking is on by default, but most tests are written for the Pan keys panning, so it starts off here. Pass
+# null to keep it as Keys has it.
+func open_main(swap: Variant = false) -> void:
 	var tree: SceneTree = Engine.get_main_loop()
 	land = Homestead.start(7)
 	land.arrive(SAM, Looks.clean({"name": SAM}))
@@ -28,6 +30,8 @@ func open_main() -> void:
 	main.settings_path = "user://test_view.cfg"
 	await tree.process_frame
 	tree.root.add_child(main)
+	if swap != null:
+		Keys.build_swap = swap
 	main.around.arrives = false
 	main._on_joined(Plot.START, 0.0)
 	for frame in 2:
