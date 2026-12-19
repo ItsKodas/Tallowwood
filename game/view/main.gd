@@ -2068,7 +2068,11 @@ static func fryer_words(fryer: Dictionary, next: String, person: Dictionary, hel
 			var room: int = Dishes.PLATES - person.get("plates", []).size()
 			if room <= 0:
 				return [{"words": Dishes.HANDS_FULL}]
-			return [{"words": "Click to take %s" % Things.some(hanging.item, mini(room, hanging.count))}]
+			var some := Things.some(hanging.item, mini(room, hanging.count))
+			# Gone cold, a batch never went in a hotbox, so none will take it back: it's for the bin.
+			if float(hanging.get("cold_at", 0.0)) <= now:
+				return [{"words": "Click to take %s. %s" % [some.replace(" hot ", " "), Hot.CANT_SERVE]}]
+			return [{"words": "Click to take %s" % some}]
 	return [{"words": Frying.waiting_words(fryer, now)}]
 
 

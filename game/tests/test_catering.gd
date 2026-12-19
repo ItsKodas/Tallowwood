@@ -133,7 +133,7 @@ func test_delivery_rows(t):
 	t.eq(app.goods(), {"wings": 8}, "2 packs make 8 wings")
 	t.eq(app._boxes.wings.most, Bag.stack_of("wings") * Pages.STACKS / 4, "as many packs as a pallet takes")
 	app.show_one("catering")
-	t.eq(DeliveryApp.note("catering"), "A fryer and a hotbox go together. Without a hotbox, fried food comes out two at a time and goes cold in about a minute.", "")
+	t.eq(DeliveryApp.note("catering"), "Fried food sells only with a hotbox in the shop. Without one, it comes out two at a time and goes cold in about a minute.", "")
 	t.eq(DeliveryApp.note("butcher"), "", "")
 	t.eq(DeliveryApp.about("fryer"), "Fries 1 to 4 at a time. Set it down anywhere", "")
 	t.eq(DeliveryApp.about("hotbox"), "Keeps fried food hot. Set it down anywhere", "")

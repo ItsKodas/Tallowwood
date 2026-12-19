@@ -14,7 +14,7 @@ const ABOUT := "One fee covers a whole pallet, and a truck brings it to the road
 # As many kinds of goods as fit on a card.
 const MOST_KINDS := 3
 const IN_BULK := "Hold + to go faster. " + Clicks.HINT + "."
-const PAIR := "A fryer and a hotbox go together. Without a hotbox, fried food comes out two at a time and goes cold in about a minute."
+const PAIR := "Fried food sells only with a hotbox in the shop. Without one, it comes out two at a time and goes cold in about a minute."
 const SEEDS_NEED := "Dig soil with a hoe, which you make at a workbench. Then hold the seeds and click it."
 
 # Who I'm looking at, or "" for the list of everyone.

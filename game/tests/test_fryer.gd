@@ -481,7 +481,7 @@ func test_bad_asks(t):
 	land.set_build(fryer, {"basket": {"food": "wings", "count": 4, "in_by": [SAM], "down_at": 0.0, "down_by": SAM}})
 	_clock(30.0)
 	var was := acts()
-	t.eq(fry(SAM, "shake"), "", "")
+	t.eq(fry(SAM, "shake"), Frying.LIFT_WORDS, "told it's cooking")
 	t.eq([the().basket.has("shaken_by"), acts()], [false, was], "wings aren't shaken")
 	t.eq(fry(SAM, "wait"), Homestead.NONSENSE, "not a step")
 	t.eq(fry(SAM, "put_in", false, 0, 99), Homestead.NONSENSE, "no such slot")
@@ -572,4 +572,22 @@ func test_a_rename_mid_fry(t):
 	_clock(50.0)
 	t.eq(fry(JO, "lift"), "", "")
 	t.eq(land.today.fried[0].shaken_by, "Sammy", "")
+	_reset()
+
+
+# A click from a PC whose cook clock is ahead of the host's: the host judges it at its own time, when it's still cooking, so
+# the clicker is told so, not nothing.
+func test_a_click_ahead_of_the_host_hears_it_is_cooking(t):
+	begin()
+	four_in(false)
+	_clock(19.5)
+	var seen := acts()
+	t.eq(fry(SAM, "shake", false, 0, 0, seen, 20.5), Frying.SHAKE_WORDS, "still cooking here")
+	t.eq(acts(), seen, "nothing done")
+	t.ok(not the().basket.has("shaken_by"), "not shaken")
+	_clock(21.0)
+	t.eq(fry(SAM, "shake"), "", "due now")
+	_clock(44.0)
+	t.eq(fry(SAM, "lift", false, 0, 0, acts(), 45.5), Frying.LIFT_WORDS, "not cooked yet here")
+	t.eq(the().get("hanging", {}).get("count", 0), 0, "not lifted")
 	_reset()

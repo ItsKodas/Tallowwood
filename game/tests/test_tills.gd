@@ -59,14 +59,16 @@ func test_a_box_never_lists_a_dish_and_a_crate_is_no_till(t):
 	t.eq(land.request(SAM, "till_sells", {"id": crate, "what": "wood", "is_on": true}), Homestead.GONE, "")
 
 # Only a good or a dish can be listed: rotten food has no price, and cut chips are an ingredient.
-func test_only_goods_and_dishes_are_listed(t):
+func test_waste_and_cut_chips_are_never_listed(t):
 	kitchen()
-	for thing in [Ages.ROTTEN, "cut_chips"]:
+	for thing in [Ages.ROTTEN, Ages.BURNT, "cut_chips"]:
 		t.ok(Things.ITEMS.has(thing), "%s is an item" % thing)
 		t.ok(not Tills.can_list("counter", thing), "%s can't be listed" % thing)
 		t.eq(land.request(SAM, "till_sells", {"id": counter, "what": thing, "is_on": true}), Tills.NOT_SOLD_THERE, thing)
 	t.ok(not Tills.list_of(land.state, counter).items.has(Ages.ROTTEN), "")
 	t.ok(Tills.can_list("counter", "tomatoes") and Tills.can_list("counter", "hot_chips"), "a good and a dish still can")
+	t.ok(Tills.can_list("counter", "planks") and Tills.can_list(Tills.BOX, "planks"), "and planks")
+	t.ok(Tills.can_list(Tills.BOX, "bricks"), "and bricks")
 
 func test_emptying_an_honesty_box(t):
 	kitchen()

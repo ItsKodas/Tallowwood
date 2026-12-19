@@ -1,4 +1,4 @@
-extends "res://tests/kitchen_land.gd"
+extends "res://tests/stocking_land.gd"
 
 # Who wants what, wired into traffic: hungry drivers draw half of all the dishes, by the hour.
 
@@ -74,26 +74,96 @@ func test_no_hotbox_no_hot_order(t):
 	drive(20.0)
 	t.ok(not driver.has("hungry_for"), "they drive on")
 	t.ok(land.state.builds[counter].get("ticket") == null, "no ticket is made")
-	# With a hotbox in the zone it's on.
-	put("hotbox", Vector2i(24, 10))
-	t.ok(land.traffic._open_counters().get(counter, []).has("hot_chips"), "a hotbox makes it orderable")
+	# With a hotbox in the zone holding hot chips it's on.
+	_clocks(18.0, 100.0)
+	hot_chips_in(put("hotbox", Vector2i(24, 10)), 2, Ages.now + 8.0)
+	t.ok(land.traffic._open_counters().get(counter, []).has("hot_chips"), "a hotbox of hot chips makes it orderable")
+	_reset()
 
 
 # Only hot chips listed by name, no hotbox: it's not on the menu, nobody cuts or brings for it, and the counter says so.
+# There's a fryer by the table and potatoes in the zone, so only the missing hotbox stops it.
 func test_hot_dish_with_no_hotbox_is_not_on_the_menu(t):
-	kitchen()
+	shop()
 	land.state.hour = 12.0
 	sell(counter, [])
 	land.request(SAM, "till_sells", {"id": counter, "what": "hot_chips", "is_on": true})
+	put("fryer", Vector2i(20, 15))
+	fill(fridge, {"cut_chips": 1})
+	fill(crate_in, {"potatoes": 4})
 	t.eq(Tills.list_of(land.state, counter).items, ["hot_chips"], "the list keeps what was ticked")
 	t.ok(Tills.menu(land.state, counter).is_empty(), "nothing on the menu")
 	t.ok(not Tills.sells(land.state, counter).has("hot_chips"), "not sold")
 	t.eq(Tills.why_shown_closed(land.state, counter), Tills.SELLS_NOTHING, "sells nothing yet")
 	t.ok(not land.traffic._open_counters().has(counter), "no one orders")
-	t.ok(Staff.wanted_dish(land, "Kim", land.state.builds[table]) != "hot_chips", "no chips cut for it")
-	var zone := Zones.zone_of(land.state, counter)
+	t.eq(Staff.wanted_dish(land, "Kim", land.state.builds[table]), "", "no chips cut for it")
 	t.ok(not Stocking.menus(land.state).has(zone), "no menu to stock for")
 	t.ok(not Stocking._cooks_with(land.state, Stocking._places(land.state)).get(zone, {}).has("potatoes"), "no potatoes brought")
 	put("hotbox", Vector2i(24, 10))
 	t.eq(Tills.menu(land.state, counter), ["hot_chips"], "with a hotbox it's on the menu")
 	t.eq(Tills.why_shown_closed(land.state, counter), "", "and open")
+	t.eq(Staff.wanted_dish(land, "Kim", land.state.builds[table]), "cut_chips", "chips are cut for it")
+	t.ok(Stocking.menus(land.state).has(zone), "a menu to stock for")
+	t.ok(Stocking._cooks_with(land.state, Stocking._places(land.state)).get(zone, {}).has("potatoes"), "potatoes brought")
+
+
+func _clocks(hour: float, cook: float) -> void:
+	land.state.hour = hour
+	land.state.cook_clock = cook
+	Ages.set_clock(land.state)
+
+
+func _reset() -> void:
+	Ages.today = 0
+	Ages.now = 0.0
+	Ages.cook_now = 0.0
+
+
+# This hotbox holds this many hot chips, drying at this game hour, and nothing else.
+func hot_chips_in(box: int, many: int, hot: float) -> void:
+	var slots: Array = Bag.empty(Things.BUILDS.hotbox.slots)
+	slots[0] = {"item": "hot_chips", "count": many, "day": Ages.today, "hot": hot}
+	land.set_build(box, {"slots": slots})
+
+
+# Every dish on, and an empty hotbox in the zone: the menu has the hot dishes, but nobody orders one until there's a hot plate
+# to hand over, in the hotbox or in someone's hands. The cold dishes are ordered all along.
+func test_hot_orders_only_with_hot_food_to_hand_over(t):
+	kitchen()
+	_clocks(18.0, 100.0)
+	t.eq(land.request(SAM, "till_sells", {"id": counter, "what": Tills.EVERY_DISH, "is_on": true}), "", "Every dish on")
+	fill(fridge, {"garden_salad": 2, "fruit_cup": 2})
+	var box := put("hotbox", Vector2i(24, 10))
+	t.eq(Tills.menu(land.state, counter), Dishes.ALL, "the menu has every dish")
+	t.eq(land.traffic._open_counters()[counter], Dishes.COLD, "an empty hotbox: only the cold dishes are ordered")
+	hot_chips_in(box, 2, Ages.now + 8.0)
+	t.ok(land.traffic._open_counters()[counter].has("hot_chips"), "hot chips in the hotbox: ordered")
+	t.ok(not land.traffic._open_counters()[counter].has("chicken_wings"), "but not wings")
+	hot_chips_in(box, 2, Ages.now - 1.0)
+	t.ok(not land.traffic._open_counters()[counter].has("hot_chips"), "dried out: not ordered")
+	t.eq(land.traffic._open_counters()[counter], Dishes.COLD, "the cold ones still are")
+	# A hot plate in a player's hands counts, the hotbox empty.
+	land.set_build(box, {"slots": Bag.empty(Things.BUILDS.hotbox.slots)})
+	land.set_person(SAM, {"plates": ["chicken_wings"], "warm": [{"dish": "chicken_wings", "cold_at": Ages.cook_now + 30.0}]})
+	t.ok(land.traffic._open_counters()[counter].has("chicken_wings"), "wings in hand: ordered")
+	t.ok(not land.traffic._open_counters()[counter].has("hot_chips"), "chips aren't")
+	# Gone cold in their hands, it doesn't.
+	land.set_person(SAM, {"warm": [{"dish": "chicken_wings", "cold_at": Ages.cook_now - 1.0}]})
+	t.ok(not land.traffic._open_counters()[counter].has("chicken_wings"), "cold wings: not ordered")
+	_reset()
+
+
+# A hot plate in a staff member's hands counts too, while it's hot.
+func test_staff_hot_plate_makes_it_orderable(t):
+	shop()
+	_clocks(18.0, 100.0)
+	land.request(SAM, "till_sells", {"id": counter, "what": Tills.EVERY_DISH, "is_on": true})
+	put("hotbox", Vector2i(24, 10))
+	var walker := worker("counter", counter)
+	t.ok(not land.traffic._open_counters()[counter].has("hot_chips"), "nothing hot yet")
+	walker.carries = "hot_chips"
+	walker.warm = {"cold_at": Ages.cook_now + 30.0, "dries": Ages.now + 5.0}
+	t.ok(land.traffic._open_counters()[counter].has("hot_chips"), "chips in their hands: ordered")
+	walker.warm = {"cold_at": Ages.cook_now - 1.0, "dries": Ages.now + 5.0}
+	t.ok(not land.traffic._open_counters()[counter].has("hot_chips"), "gone cold: not ordered")
+	_reset()

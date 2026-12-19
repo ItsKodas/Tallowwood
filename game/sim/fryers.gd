@@ -54,7 +54,10 @@ func fry(name: String, id: int, does: String, all: bool, slot: int, seen: int, n
 		and fryer.get("hanging", {}).get("count", 0) <= 0)
 	if next != does and not lowers_part:
 		var by: String = fryer.get("last_by", "")
-		return Dishes.BEATEN % by if fryer.get("acts", 0) > seen and by != "" and by != name else ""
+		if fryer.get("acts", 0) > seen and by != "" and by != name:
+			return Dishes.BEATEN % by
+		# A click from a PC whose cook clock ran ahead of ours: it's still cooking here, so they're told so.
+		return Frying.waiting_words(fryer, at) if next == "wait" else ""
 	var done: Variant
 	match does:
 		"put_in":

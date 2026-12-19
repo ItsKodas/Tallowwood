@@ -193,6 +193,34 @@ func test_a_wait_click_asks_nothing(t):
 	_close()
 
 
+# A batch hanging gone cold: the hint drops "hot" and says it's for the bin.
+func test_a_cold_batch_hint_says_bin(t):
+	var person := {"plates": []}
+	var cold := {"hanging": {"item": "hot_chips", "count": 2, "cold_at": NOW - 1.0}}
+	t.eq(Main.fryer_words(cold, "take", person, "", NOW), [{"words": "Click to take 2 bags of chips. %s" % Hot.CANT_SERVE}], "")
+	t.eq(Hot.CANT_SERVE, "Gone cold. It can't be served. Throw it in a bin.", "")
+	var wings := {"hanging": {"item": "chicken_wings", "count": 1, "cold_at": NOW}}
+	t.eq(Main.fryer_words(wings, "take", person, "", NOW), [{"words": "Click to take 1 box of chicken wings. %s" % Hot.CANT_SERVE}], "cold at now")
+	var hot := {"hanging": {"item": "hot_chips", "count": 2, "cold_at": NOW + 1.0}}
+	t.eq(Main.fryer_words(hot, "take", person, "", NOW), [{"words": "Click to take 2 bags of hot chips"}], "still hot")
+
+
+# My cook clock a moment ahead of the host's: a shake click the host judges too soon is told it's still cooking.
+func test_a_click_ahead_of_the_host_is_told(t):
+	await _open()
+	_hand({})
+	var fryer: int = await _fryer({"basket": _down(NOW - 19.5)})
+	Ages.cook_now = NOW + 1.0
+	_asked().clear()
+	main.around.news.clear()
+	main.open_build(fryer)
+	t.eq(_asked().size(), 1, "asked")
+	t.eq(_asked()[0][1].does, "shake", "")
+	t.ok(not land.state.builds[fryer].basket.has("shaken_by"), "the host says it's too soon")
+	t.eq(main.around.news.showing(), [Frying.SHAKE_WORDS], "and I'm told")
+	_close()
+
+
 func test_fry_loop_follows_the_cue(t):
 	await _open()
 	var fryer: int = await _fryer()

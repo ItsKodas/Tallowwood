@@ -4,6 +4,8 @@ extends RefCounted
 # Hot food's second clock: how long it stays hot. A hot slot is {item, count, day, hot}, hot being the game hour it dries out
 # in a hotbox. Plates in hands run on the cook clock instead (Ages.cook_now), which is never hurried at night.
 
+# Hot food gone cold that no hotbox takes back.
+const CANT_SERVE := "Gone cold. It can't be served. Throw it in a bin."
 # In your hands, in real seconds on the cook clock.
 const HANDS_SECONDS := 60.0
 # In a hotbox, in game hours.
@@ -28,7 +30,7 @@ static func slot_is_hot(slot: Dictionary) -> bool:
 # What hovering over hot food in a hotbox says.
 static func slot_words(slot: Dictionary) -> String:
 	if not slot_is_hot(slot):
-		return "Gone cold. It can't be served. Throw it in a bin."
+		return CANT_SERVE
 	var left := float(slot.hot) - Ages.now
 	if left > 1.0:
 		var hours := int(left)
@@ -90,7 +92,7 @@ static func plate_words(plate: Dictionary) -> String:
 		return "Hot for a little while yet."
 	if can_go_back(plate):
 		return "Gone cold. A hotbox will take it back."
-	return "Gone cold. It can't be served. Throw it in a bin."
+	return CANT_SERVE
 
 
 # Someone holding a hot plate steams.
