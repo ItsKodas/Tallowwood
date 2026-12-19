@@ -82,8 +82,7 @@ func test_close_names_the_backpack_key(t):
 	# close_button.parts == [{"words": "Close"}, Keys.part("backpack")]; pressing it emits closed once.
 ```
 
-  Also update existing tests that pressed an app's top Back (grep `"Back"` and `back.emit` in `tests/`) to call
-  `phone.go_back()` instead.
+  (No existing test presses an app's top Back, so none need changing for that.)
 
 - [ ] **Step 2: Run them and see them fail**
 
@@ -94,7 +93,8 @@ Expected: the five new tests FAIL (no `go_back`, `back_button` …).
 
 - The bar replaces `_close` in `_body`: back arrow on the left, a round home button centred under the screen, Close on the
   right. Upright it runs across under the screen; sideways it runs down the right side, as `_close` does now
-  (`_lay_out`). The arrow keeps pointing left when sideways. `_show_turn` hides the bar while turning, as it hid `_close`.
+  (`_lay_out`), top to bottom: back, home, Close. The arrow keeps pointing left when sideways. Every place that used
+  `_close` (`_lay_out`'s size flags loop, `_show_turn`'s fade loop) uses the bar instead.
 - `back_button` and `home_button` are small `BaseButton`s drawn with `Brush` in the style of `Slot`/`AppTile`: a ring for
   home, a left arrow for back, `ChunkyButton.LIT` when hovered, `focus_mode = FOCUS_NONE`, tooltips "Back" and "Home".
   `back_button.disabled` (drawn faded) while `app == HOME`.
@@ -122,7 +122,7 @@ Expected: all pass.
 **Interfaces:**
 - Produces (unchanged names, used by Task 3): `CharacterPanel.pack_row: SlotRow`, `CharacterPanel.back_slot: WearSlot`,
   `signal crafting_pressed`. New: `const ME := Vector2(78.0, 200.0)`, `const PACK_ROWS := 4`.
-- `signal closed` and the Close button go (Task 3's phone bar closes the screen).
+- `signal closed` and its Close button stay for now, in their own row under the title; Task 3 removes them.
 
 - [ ] **Step 1: Write the failing tests** in `tests/test_backpack_screen.gd` (its `_start`, `_tell`, `_frames`, `_end`
   helpers):
@@ -150,7 +150,9 @@ Expected: the three new tests FAIL.
 - [ ] **Step 3: Implement** the column, top to bottom: `title` (the backpack's name and fill), the portrait (`ME`, still
   turnable), one row of the four clothes boxes and `back_slot`, `pack_row` (4 across, its height always `PACK_ROWS` rows),
   the hint (wrapped to the column's width), Crafting. Make the clothes boxes smaller (`WearSlot.cells`) if the row would
-  be much wider than the grid. Remove `closed` and the Close button.
+  be much wider than the grid. The column's width is fixed to the wider of the grid and the worn row: the title trims
+  (`can_trim`) rather than widening it, so a longer backpack name never moves anything. Close moves to its own row
+  under the title (Task 3 removes it).
 
 - [ ] **Step 4: Run** `tests/test_backpack_screen.gd`. Expected: all pass, `test_fits_the_smallest_window` included.
 
@@ -177,15 +179,31 @@ Expected: the three new tests FAIL.
 - Produces:
   - `class_name PocketPanel extends Control` with `signal closed`, `var column: CharacterPanel`, `var phone: PhonePanel`,
     `func _init(folks: Folks, open_on: String)`, `func place(room: Rect2, sideways_top: float) -> void`,
-    `func is_sideways() -> bool`, `func pack_shows() -> bool`, `func shown_rect() -> Rect2` (the union of what's visible).
+    `func is_sideways() -> bool`, `func pack_shows() -> bool` (true only once the phone is upright and still:
+    `not phone.is_sideways and phone._turned >= 1.0`, so the column never pops in beside a turning phone),
+    `func shown_rect() -> Rect2` (the union of what's visible), `func refresh() -> void` (refreshes both:
+    `main.gd` calls `panel.refresh()` on many changes, ~line 809).
+  - `place()` calls `reset_size()` on both parts, positions them, then sets the pocket's own `position` and `size` to
+    `shown_rect()`, so `main.panel.get_global_rect()` (used by `around.gd` and several tests) still means "what's on
+    screen".
   - In `Main`: `var panel: Control`; `func _phone() -> PhonePanel` (the pocket's phone, or null);
     `func open_pocket(app: String) -> void`; `toggle_phone(app := "")` and `toggle_character(sits := true)` and
     `open_character()` keep their names and callers.
 
 - [ ] **Step 1: Write the failing tests** in `tests/test_pocket.gd` (copy `_start`/`_end`/`_tell`/`_frames` from
-  `test_backpack_screen.gd`; send keys through `main._unhandled_input` with an `InputEventKey` so `Keys` actions fire):
+  `test_backpack_screen.gd`; send keys through `main._unhandled_input` with an `InputEventKey` so `Keys` actions fire).
+  `PhonePanel.last_app` is static: every test sets it to `PhonePanel.HOME` before opening anything.
+  In `test_backpack_screen.gd`'s `test_fits_the_smallest_window`, the pocket is checked with `shown_rect()` and the
+  CraftPanel branch keeps `get_global_rect()`.
 
 ```gdscript
+func test_the_column_waits_for_the_turn(t):
+	# Open on STORAGE; phone.go_home(); on the very next frame pack_shows() is false and column not visible;
+	# after the turn (0.25 s of frames) both are true.
+
+func test_tab_closes_it_sideways_too(t):
+	# Open on STORAGE (P then show_app); Tab: panel == null.
+
 func test_tab_opens_both_upright(t):
 	# Tab: main.panel is PocketPanel; column.visible; not is_sideways(); phone.app == PhonePanel.last_app (an upright one).
 	# The column's right edge is left of the phone's left edge, and their global tops are equal (± 1).
@@ -229,15 +247,22 @@ Run: `timeout 300 godot_console --headless --path . -s tests/run.gd -- tests/tes
 Expected: FAIL (`PocketPanel` not found).
 
 - [ ] **Step 3: Implement**
-  - `PocketPanel`: `mouse_filter = MOUSE_FILTER_IGNORE`, so clicks between and around the two parts reach the world.
+  - `PocketPanel`: `mouse_filter = MOUSE_FILTER_IGNORE`.
     Children `column` and `phone` are placed by hand in `place()`, never by a `Container`. Upright: side by side, a gap
     of 16, tops level, the pair centred in `room`. Sideways: `column.visible = false`; the phone gets
     `phone.room = room.size - Vector2.ONE * Hud.MARGIN` and sits as the sideways phone does today (centred, below
     `sideways_top`). Re-emit `phone.closed` and `phone.pick` as its own; `column.crafting_pressed` goes to
     `Main.open_crafting`.
-  - `Main`: `var panel: Control`. `toggle_character`: open the pocket on `PhonePanel.last_app` if that is upright, else
-    on `HOME`; close it if open. `toggle_phone(app)`: as today but on the pocket (`last_app` when `app == ""`). Every old
-    `panel is PhonePanel` uses `_phone()`; every `panel is CharacterPanel` uses `panel is PocketPanel and panel.pack_shows()`.
+  - `Main`: `var panel: Control` and `func _open(with: Control)`. `toggle_character`: if `panel is PocketPanel`, close it
+    (upright or sideways); otherwise open the pocket on `PhonePanel.last_app` if that is upright, else on `HOME`. The
+    `sits` path (F beside a seat) is unchanged. `toggle_phone(app)`: as today but on the pocket (`last_app` when `app == ""`). Every old
+    `panel is PhonePanel` uses `_phone()`. Where the old code asked `panel is CharacterPanel`:
+    - the hotbar's `quick_clicked` (~line 265) and `_send_across` use `panel is PocketPanel and panel.pack_shows()`, and
+      `_send_across` takes `panel.column.pack_row` instead of casting `panel as CharacterPanel`;
+    - `close_panel` and `_place_panel`'s early return use plain `panel is PocketPanel` (sideways or not), so a sideways
+      pocket never falls through to `Session.state.builds[panel.id]`.
+    - The staff post: connect `pocket.phone.pick` (or the pocket's re-emitted `pick`) as `toggle_phone` connects it today.
+    - Remove `CharacterPanel`'s `closed` signal and Close row (kept through Task 2).
     `_place_panel` calls `panel.place(Rect2(0, 0, size.x, hud.top_of_bar()), hud.corner().end.y)` and sets `drag.targets`
     to `_slot_targets()` plus the pack and backpack box only while `pack_shows()`; when the column hides mid-drag,
     `drag.settle()` first.
