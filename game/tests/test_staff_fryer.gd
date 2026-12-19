@@ -272,3 +272,33 @@ func test_staff_never_work_a_fryer(t):
 	for job in Staff.JOBS:
 		t.ok(not Staff.is_post_for(land.state, job, land.state.builds[fryer]), "%s: not a post" % job)
 
+
+# A till on Every dish sells a hot dish only with a hotbox in its zone: a fridge alone never takes a hot order, and a
+# hotbox out of the zone doesn't count.
+func test_every_dish_needs_a_hotbox(t):
+	shop()
+	_clocks(12.0, 100.0)
+	t.eq(land.request(SAM, "till_sells", {"id": counter, "what": Tills.EVERY_DISH, "is_on": true}), "", "Every dish on")
+	var cold_only := Tills.menu(land.state, counter)
+	t.eq(cold_only, Dishes.COLD, "a fridge: the cold dishes, and no hot one")
+	t.ok(not land.traffic._open_counters().get(counter, []).has(CHIPS), "nobody orders hot chips here")
+	# A hotbox with hot chips, out the back in no zone.
+	var far := hotbox_of([chips(2, Ages.now + 8.0)], Vector2i(60, 42))
+	t.eq(Zones.zone_of(land.state, far), 0, "")
+	t.eq(Tills.menu(land.state, counter), Dishes.COLD, "a hotbox out of the zone doesn't count")
+	# One beside the counter, holding hot chips.
+	var box := hotbox_of([chips(2, Ages.now + 8.0)])
+	t.eq(Zones.zone_of(land.state, box), zone, "in the counter's zone")
+	t.eq(Tills.menu(land.state, counter), Dishes.ALL, "the hot dishes too")
+	t.ok(land.traffic._open_counters()[counter].has(CHIPS), "hot chips can be ordered")
+	t.ok(land.traffic._has_nearby(land.state.builds[counter], CHIPS), "and there are some")
+	# Emptied, it still counts, as an empty fridge does, so the kitchen still makes for it.
+	land.set_build(box, {"slots": Bag.empty(Things.BUILDS.hotbox.slots)})
+	t.ok(Tills.menu(land.state, counter).has(CHIPS), "an empty hotbox still counts")
+	t.ok(not land.traffic._has_nearby(land.state.builds[counter], CHIPS), "though there's none to fetch")
+	# Taken away, hot dishes go with it; a hot dish can't be listed by name until it's offered.
+	land.change({"do": "build", "id": box, "build": null})
+	t.eq(Tills.menu(land.state, counter), Dishes.COLD, "no hotbox, no hot dishes")
+	if not CHIPS in Dishes.OFFERED:
+		t.eq(land.request(SAM, "till_sells", {"id": counter, "what": CHIPS, "is_on": true}), Tills.NOT_SOLD_THERE, "not by name yet")
+	_reset()

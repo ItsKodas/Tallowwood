@@ -102,7 +102,7 @@ func test_a_counters_chips_follow_the_zone(t):
 	land.set_build(crate, {"slots": [{"item": "tomatoes", "count": 3}, null, null, null]})
 	t.eq(Tills.sells(land.state, counter_here), ["tomatoes"], "no kitchen: goods only")
 	put("fridge", Vector2i(24, 9))
-	t.eq(Tills.sells(land.state, counter_here).size(), 1 + Dishes.ALL.size(), "a fridge: every dish too")
+	t.eq(Tills.sells(land.state, counter_here).size(), 1 + Dishes.COLD.size(), "a fridge: every cold dish too (a hot one needs a hotbox)")
 	put("prep_table", Vector2i(26, 10))
 	t.ok(not "tomatoes" in Tills.sells(land.state, counter_here), "a prep table: never its own ingredients")
 
