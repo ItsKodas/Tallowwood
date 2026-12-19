@@ -170,11 +170,13 @@ static func why_not_plan(state: Dictionary, me: String, move: Dictionary, busy: 
 
 # Whether it can go where it's going, and leave what stays as it should be: "" or why not. Everything's judged on the land
 # with the whole move made, so a shed nudged one tile never bumps into itself. spots, where people are, only stop
-# something solid landing on them. own is the move's id once it's planned, so its own landing doesn't stop it.
-static func why_not_land(state: Dictionary, _me: String, move: Dictionary, spots: Array, own := 0) -> String:
+# something solid landing on them. own is the move's id once it's planned, so its own landing doesn't stop it. at_done is
+# for the host when the work's done: only then does a bed or seat someone's in, or something being carried, hold it up, so
+# a busy pub can still be planned while it trades.
+static func why_not_land(state: Dictionary, _me: String, move: Dictionary, spots: Array, own := 0, at_done := false) -> String:
 	if not move.ids.all(func(id): return state.builds.has(id)) or move.get("ats", []).any(func(at): return Carpentry.piece_at(state, at).is_empty()):
 		return Homestead.GONE
-	return _why_not_shift(state, move, spots, own) if is_group(move) else _why_not_go(state, move, spots, own)
+	return _why_not_shift(state, move, spots, own, at_done) if is_group(move) else _why_not_go(state, move, spots, own)
 
 
 # One build by its ghost: as Move was, and not onto another planned move.
@@ -198,7 +200,7 @@ static func _why_not_go(state: Dictionary, move: Dictionary, spots: Array, own: 
 	return ""
 
 
-static func _why_not_shift(state: Dictionary, move: Dictionary, spots: Array, own: int) -> String:
+static func _why_not_shift(state: Dictionary, move: Dictionary, spots: Array, own: int, at_done: bool) -> String:
 	var off: Vector2i = move.off
 	var half := off * 2
 	var ats: Array = move.ats
@@ -288,11 +290,11 @@ static func _why_not_shift(state: Dictionary, move: Dictionary, spots: Array, ow
 	for id: int in all_ids:
 		var why := Homestead.why_not_there(after, after.builds[id], spots, id, {"on": on})
 		if why == "":
-			why = Homestead.why_not_touch_seat(state, id)
-		if why == "" and Homestead.carried_by(state, id) != "":
-			why = Homestead.CARRIED
-		if why == "":
 			why = Parking.why_not_lift(state, id)
+		if why == "" and at_done:
+			why = Homestead.why_not_touch_seat(state, id)
+		if why == "" and at_done and Homestead.carried_by(state, id) != "":
+			why = Homestead.CARRIED
 		if why != "":
 			return why
 	# What's left behind.

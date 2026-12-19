@@ -269,7 +269,20 @@ func test_blocked_by_what_is_there(t):
 	t.eq(lands(whole_shed(Vector2i(-40, 0))), Homestead.NOT_CLEAR, "off the land")
 	t.eq(lands(whole_shed(Vector2i(0, -21))), Homestead.NOT_CLEAR, "onto the road")
 	land.state.people[JO].bed = crate
-	t.eq(lands(whole_shed(Vector2i.LEFT)), Homestead.TAKEN, "something in use")
+	t.eq(lands(whole_shed(Vector2i.LEFT)), "", "something in use can still be planned")
+	t.eq(Shifting.why_not_land(land.state, SAM, whole_shed(Vector2i.LEFT), [], 0, true), Homestead.TAKEN, "but holds it up when the work's done")
+	land.state.people[JO].bed = 0
+	land.state.visitors_on = {shelves: true}
+	t.eq(lands(whole_shed(Vector2i.LEFT)), "", "a shopper sitting doesn't stop it being planned")
+	t.eq(Shifting.why_not_land(land.state, SAM, whole_shed(Vector2i.LEFT), [], 0, true), Homestead.SITTING, "")
+	land.state.visitors_on = {}
+	land.state.carrying = {JO: crate}
+	t.eq(lands(whole_shed(Vector2i.LEFT)), "", "nor something being carried")
+	t.eq(Shifting.why_not_land(land.state, SAM, whole_shed(Vector2i.LEFT), [], 0, true), Homestead.CARRIED, "")
+	land.state.carrying = {}
+	var drive := put({"what": "driveway", "cell": Vector2i(40, 0), "turn": 0})
+	put({"what": "car_space", "cell": Vector2i(40, 0), "turn": 0})
+	t.eq(lands({"ids": [drive], "ats": [], "off": Vector2i.RIGHT}), Parking.SPACE_ON_IT, "driveway under a car space stays, planned or done")
 
 
 func test_blocked_by_what_is_left(t):
