@@ -375,8 +375,8 @@ static func survey(state: Dictionary, held: Dictionary, with_guarded := false, o
 								stash[id] = {item: zone}
 							elif not mine.has(item):
 								mine[item] = zone
-			# Never dishes (Dishes.is_dish).
-			if is_source and (with_guarded or not is_guarded) and not recipes.has(item):
+			# Never dishes (Dishes.is_dish), nor rotten food (only a bin run moves it).
+			if is_source and (with_guarded or not is_guarded) and not recipes.has(item) and item != Ages.ROTTEN:
 				var has: Variant = out.get(item)
 				if has == null:
 					out[item] = {id: many}
@@ -982,7 +982,7 @@ static func tidy(state: Dictionary, from: Vector2, held: Dictionary) -> Dictiona
 			if slot == null:
 				continue
 			var item: String = slot.item
-			if does == STORAGE and (holds.has(item) if takes == null else Storing.wants(build, item)) or dishes.has(item):
+			if does == STORAGE and (holds.has(item) if takes == null else Storing.wants(build, item)) or dishes.has(item) or item == Ages.ROTTEN:
 				continue
 			if goods == null:
 				goods = {item: slot.count}

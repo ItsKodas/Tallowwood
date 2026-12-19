@@ -14,7 +14,7 @@ func _reset() -> void:
 func test_rotten_food_is_waste_not_food(t):
 	t.eq(Storing.tags_of("rotten_food"), ["Waste"], "")
 	t.ok(not Ages.is_food("rotten_food"), "not food")
-	t.ok(not "Waste" in Storing.TAGS, "no chip for it yet")
+	t.eq(Storing.TAGS.back(), "Waste", "it has a chip, the last")
 	t.ok(not Stocking.is_wanted_for({"what": "crate", "takes": {"tags": ["Food"], "items": []}}, "fill", "rotten_food"), "a Food crate doesn't want it")
 
 

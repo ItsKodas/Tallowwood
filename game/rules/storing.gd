@@ -4,7 +4,7 @@ extends RefCounted
 # What a piece of storage can be set up to take. A setup is {tags, items, by} in the build's takes: anything with one of the
 # tags, or on the list of items. No takes at all means Anything the kind can hold. See Homestead.takes for what it can hold.
 
-const TAGS := ["Raw", "Wood", "Stone", "Building", "Farming", "Produce", "Food", "Meal", "Gear"]
+const TAGS := ["Raw", "Wood", "Stone", "Building", "Farming", "Produce", "Food", "Meal", "Gear", "Waste"]
 # Most ids in one request, so it stays small enough to send.
 const MOST_AT_ONCE := 120
 
@@ -75,13 +75,14 @@ static func wanting_first(state: Dictionary, ids: Array, item: String) -> Array:
 	return set_up + open + rest
 
 
-# What's in it that it doesn't want. A fridge only ever holds dishes, so it has none.
+# What's in it that it doesn't want. A fridge only ever holds dishes, so it has none. Rotten food is never one: it stays put until
+# a bin run takes it.
 static func strays(build: Dictionary) -> Array:
 	var out := []
 	if build.what == "fridge":
 		return out
 	for slot in build.get("slots", []):
-		if slot != null and not wants(build, slot.item) and not slot.item in out:
+		if slot != null and slot.item != Ages.ROTTEN and not wants(build, slot.item) and not slot.item in out:
 			out.append(slot.item)
 	return out
 
