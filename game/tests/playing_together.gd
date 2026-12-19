@@ -69,11 +69,11 @@ func run(seconds: float) -> void:
 		OS.delay_msec(2)
 
 
-# Until the check comes true, or for at most so long: what friends say takes longer to get through on a busy PC.
+# Until the check comes true, or for at most so many real seconds: what friends say takes longer to get through on a
+# busy PC.
 func run_until(check: Callable, seconds := 5.0) -> void:
-	for i in ceili(seconds / STEP):
-		if check.call():
-			return
+	var stop_at := Time.get_ticks_msec() + int(seconds * 1000)
+	while not check.call() and Time.get_ticks_msec() < stop_at:
 		run(STEP)
 
 

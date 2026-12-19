@@ -293,6 +293,10 @@ func _finish(shard: Shard) -> void:
 				var path := parts[1].get_slice("#", 0)
 				_new_timings[path] = int(_new_timings.get(path, 0)) + int(parts[2])
 	if summary == null:
+		# What it timed is short of the truth, so the next run goes by the time before.
+		for piece in shard.files:
+			if not shard.out.contains("TIME %s " % piece):
+				_new_timings.erase(piece.get_slice("#", 0))
 		_failed += 1
 		var tail := shard.out.right(1500)
 		var unfinished := shard.files.filter(func(path): return not shard.out.contains("TIME %s " % path))

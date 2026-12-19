@@ -205,7 +205,7 @@ func _run_file(entry: String) -> void:
 	var names: Array[String] = []
 	var all_tests: Array[String] = []
 	for method in script.get_script_method_list():
-		if method.name.begins_with("test_"):
+		if method.name.begins_with("test_") and not method.name in all_tests:
 			all_tests.append(method.name)
 	all_tests.sort()
 	var run_alone: Array = script.get_script_constant_map().get("RUN_ALONE", [])
