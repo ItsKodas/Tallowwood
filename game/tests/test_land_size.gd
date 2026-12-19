@@ -1,5 +1,8 @@
 extends "res://tests/helper.gd"
 
+# These keep to the clock, so they run on their own, after the rest (see tests/run.gd).
+const RUN_ALONE := ["test_no_way_is_only_looked_for_once"]
+
 # The land is 88 by 68 since 0.4.2. Whatever's on it has to fit in what someone who joins is sent.
 
 const SIDES_ROUND: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]

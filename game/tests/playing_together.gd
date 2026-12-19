@@ -7,8 +7,10 @@ const SESSION := preload("res://net/session.gd")
 const STEP := 0.05
 
 static var FOLDER := "user://test_session_%d/" % OS.get_process_id()
-# tests/all.gd runs several at once and numbers each, so each gets its own thousand ports.
-static var _next_port := 27100 + (int(OS.get_environment("TALLOWWOOD_TEST_SHARD")) * 1000 if OS.has_environment("TALLOWWOOD_TEST_SHARD") else OS.get_process_id() / 4 % 220 * 100)
+# A block of a hundred ports each. tests/all.gd runs several at once and numbers each, and two worktrees' runs can go
+# at once too, so its block comes from both its number and the run's.
+static var _next_port := 27100 + (OS.get_process_id() / 4 if not OS.has_environment("TALLOWWOOD_TEST_RUN")
+		else int(OS.get_environment("TALLOWWOOD_TEST_RUN")) / 4 + int(OS.get_environment("TALLOWWOOD_TEST_SHARD"))) % 220 * 100
 
 var _port := 0
 var _sessions := []

@@ -3,7 +3,8 @@ extends SceneTree
 # Optional extras after "--": another folder of tests, one file, or "@" and a file listing test files one to a
 # line; then another time limit in seconds. Options anywhere among them:
 #   --speed=skip   leave out the speed tests      --speed=only   run nothing else
-#   --times        print how long each file took, as "TIME <file> <ms>"
+#   --times        print how long each file took, as "TIME <file> <ms>", and each file whose speed tests were
+#                  left out, as "SPEED <file>"
 # The whole suite is quicker through tests/all.gd, which runs this several times at once.
 const TEST_DIR := "res://tests"
 const TIME_LIMIT_SECONDS := 900
@@ -11,7 +12,8 @@ const TEST_UI_SIZE := "user://test_ui_size.cfg"
 const TEST_ALL_VOLUME := "user://test_all.json"
 const TEST_KEYS := "user://test_keys.cfg"
 # A speed test times something and fails when it's slow, so it only means much on a PC with little else to do.
-# Name one so: test_..._is_quick, test_..._are_quick, test_..._is_cheap or test_..._are_cheap.
+# Name one so: test_..._is_quick, test_..._are_quick, test_..._is_cheap or test_..._are_cheap. Any other test that
+# keeps to the clock goes in its file's list: const RUN_ALONE := ["test_..."].
 const SPEED_TEST := "^test_\\w*_(is|are)_(quick|cheap)"
 
 
@@ -132,6 +134,10 @@ func _initialize() -> void:
 			_is_timing = true
 		else:
 			extras.append(extra)
+	if not _speed in ["all", "skip", "only"]:
+		_fail("--speed=%s: it's all, skip or only" % _speed)
+		quit(1)
+		return
 	_test_dir = extras[0] if extras.size() > 0 else TEST_DIR
 	_time_limit = TimeLimit.new(int(extras[1]) if extras.size() > 1 else TIME_LIMIT_SECONDS)
 	OS.add_logger(_catcher)
@@ -190,16 +196,26 @@ func _run_file(path: String) -> void:
 		_fail("%s: errors while loading%s" % [path, _join(load_errors)])
 		return
 	var names: Array[String] = []
-	var all_tests := 0
+	var all_tests: Array[String] = []
 	for method in script.get_script_method_list():
 		if method.name.begins_with("test_"):
-			all_tests += 1
-			var is_speed := _speed_test.search(method.name) != null
-			if _speed == "all" or (_speed == "only") == is_speed:
-				names.append(method.name)
+			all_tests.append(method.name)
+	var run_alone: Array = script.get_script_constant_map().get("RUN_ALONE", [])
+	for name in run_alone:
+		if not name in all_tests:
+			_fail("%s: RUN_ALONE names %s, which isn't a test here" % [path, name])
+	var left_out := 0
+	for name in all_tests:
+		var is_speed := _speed_test.search(name) != null or name in run_alone
+		if _speed == "all" or (_speed == "only") == is_speed:
+			names.append(name)
+		else:
+			left_out += 1
 	names.sort()
-	if all_tests == 0:
+	if all_tests.is_empty():
 		_fail("%s: no tests found" % path)
+	if _is_timing and _speed == "skip" and left_out > 0:
+		print("SPEED %s" % path)
 	for test_name in names:
 		await _run_test(path, script, test_name)
 

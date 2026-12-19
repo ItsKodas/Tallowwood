@@ -1,5 +1,8 @@
 extends "res://tests/helper.gd"
 
+# These keep to the clock, so they run on their own, after the rest (see tests/run.gd).
+const RUN_ALONE := ["test_giving_up_for_the_day"]
+
 # Where the delivery truck puts a pallet down, and what happens when there's nowhere.
 
 

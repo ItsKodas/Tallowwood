@@ -16,7 +16,6 @@ extends SceneTree
 
 const TEST_DIR := "res://tests"
 const RUNNER := "res://tests/run.gd"
-const SPEED_TEST := "(?m)^func test_\\w*_(is|are)_(quick|cheap)"
 # A file never timed yet counts as this long, in milliseconds.
 const UNTIMED_MS := 5000
 const PROGRESS_EVERY_MS := 30000
@@ -26,13 +25,53 @@ class Shard:
 	var files: Array[String] = []
 	var planned_ms := 0
 	var pid := -1
-	var stdio: FileAccess
-	var stderr: FileAccess
 	var out := ""
+	var out_part := PackedByteArray()
+	var err_part := PackedByteArray()
 	var err := ""
 	var err_line := ""
 	var is_in_failure := false
 	var home := ""
+	# Each pipe is read on a thread of its own, so a test that says a lot never waits for room in its pipe.
+	var _lock := Mutex.new()
+	var _out_bytes := PackedByteArray()
+	var _err_bytes := PackedByteArray()
+	var _threads: Array[Thread] = []
+
+	func listen(stdio: FileAccess, stderr: FileAccess) -> void:
+		for pipe in [stdio, stderr]:
+			var thread := Thread.new()
+			thread.start(_pump.bind(pipe, pipe == stderr))
+			_threads.append(thread)
+
+	func _pump(pipe: FileAccess, is_err: bool) -> void:
+		while true:
+			var piece := pipe.get_buffer(4096)
+			if piece.is_empty():
+				if pipe.get_error() != OK:
+					return
+				OS.delay_msec(5)
+				continue
+			_lock.lock()
+			if is_err:
+				_err_bytes.append_array(piece)
+			else:
+				_out_bytes.append_array(piece)
+			_lock.unlock()
+
+	# What the pipes have brought since last time: [out, err].
+	func take() -> Array:
+		_lock.lock()
+		var taken := [_out_bytes, _err_bytes]
+		_out_bytes = PackedByteArray()
+		_err_bytes = PackedByteArray()
+		_lock.unlock()
+		return taken
+
+	func stop_listening() -> void:
+		for thread in _threads:
+			thread.wait_to_finish()
+		_threads.clear()
 	var is_done := false
 	var exit_code := 0
 
@@ -64,14 +103,20 @@ func _initialize() -> void:
 		return
 	var groups := _share_out(files, mini(shards, files.size()))
 	print("%d test files in %d at once" % [files.size(), groups.size()])
-	await _run_all(groups, ["--speed=skip", "--times"], true)
+	await _run_all(groups, ["--speed=skip", "--times"], true, 0)
 	if is_speed:
-		var speed_files := files.filter(_has_speed_tests)
+		# Each run names the files whose speed tests it left out.
+		var speed_files: Array[String] = []
+		for shard: Shard in groups:
+			for line in shard.out.split("\n"):
+				if line.begins_with("SPEED "):
+					speed_files.append(line.strip_edges().trim_prefix("SPEED "))
+		speed_files.sort()
 		if not speed_files.is_empty():
 			print("Speed tests, on their own: %d files" % speed_files.size())
 			var alone := Shard.new()
-			alone.files.assign(speed_files)
-			await _run_all([alone], ["--speed=only"], false)
+			alone.files = speed_files
+			await _run_all([alone], ["--speed=only"], false, groups.size(), "speed")
 	_save_timings()
 	var seconds := (Time.get_ticks_msec() - began) / 1000
 	print("%d passed, %d failed, in %d min %02d s" % [_passed, _failed, seconds / 60, seconds % 60])
@@ -98,10 +143,6 @@ func _test_files(test_dir: String) -> Array[String]:
 	return found
 
 
-func _has_speed_tests(path: String) -> bool:
-	return RegEx.create_from_string(SPEED_TEST).search(FileAccess.get_file_as_string(path)) != null
-
-
 # The longest first, each to whichever share is shortest so far.
 func _share_out(files: Array[String], count: int) -> Array:
 	var groups := []
@@ -123,12 +164,13 @@ func _length_of(path: String) -> int:
 	return int(_timings.get(path, UNTIMED_MS))
 
 
-func _run_all(groups: Array, options: Array, is_counted: bool) -> void:
+# The first is numbered from, for ports; the folder name, when there's one, is for a run on its own.
+func _run_all(groups: Array, options: Array, is_counted: bool, first: int, folder := "") -> void:
 	var total := 0
 	for i in groups.size():
 		var shard: Shard = groups[i]
 		total += shard.files.size()
-		_start(shard, i, options)
+		_start(shard, first + i, folder if folder != "" else "shard_%d" % (first + i), options)
 	var last_note := Time.get_ticks_msec()
 	while groups.any(func(shard: Shard): return not shard.is_done):
 		for shard: Shard in groups:
@@ -145,8 +187,8 @@ func _run_all(groups: Array, options: Array, is_counted: bool) -> void:
 		_finish(shard)
 
 
-func _start(shard: Shard, index: int, options: Array) -> void:
-	var home := "%s/shard_%d" % [_work_dir, index]
+func _start(shard: Shard, index: int, folder: String, options: Array) -> void:
+	var home := "%s/%s" % [_work_dir, folder]
 	shard.home = home
 	DirAccess.make_dir_recursive_absolute(home)
 	var list := "%s/files.txt" % home
@@ -156,42 +198,47 @@ func _start(shard: Shard, index: int, options: Array) -> void:
 	# Started processes take these with them: their own user folder, and their own block of ports.
 	OS.set_environment("APPDATA", home)
 	OS.set_environment("TALLOWWOOD_TEST_SHARD", str(index))
+	OS.set_environment("TALLOWWOOD_TEST_RUN", str(OS.get_process_id()))
 	var args := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "-s", RUNNER, "--", "@" + list]
 	args.append_array(options)
-	var started := OS.execute_with_pipe(OS.get_executable_path(), PackedStringArray(args), false)
+	var started := OS.execute_with_pipe(OS.get_executable_path(), PackedStringArray(args), true)
 	if started.is_empty():
 		shard.is_done = true
 		shard.exit_code = -1
 		return
 	shard.pid = started.pid
-	shard.stdio = started.stdio
-	shard.stderr = started.stderr
+	shard.listen(started.stdio, started.stderr)
 
 
 func _read(shard: Shard) -> void:
 	if shard.is_done:
 		return
 	var is_running := OS.is_process_running(shard.pid)
-	shard.out += _take(shard.stdio)
-	_show_errors(shard, _take(shard.stderr))
 	if not is_running:
-		shard.out += _take(shard.stdio)
-		_show_errors(shard, _take(shard.stderr))
+		shard.stop_listening()
+	var taken := shard.take()
+	shard.out_part.append_array(taken[0])
+	shard.err_part.append_array(taken[1])
+	shard.out += _whole_lines(shard, false, not is_running)
+	_show_errors(shard, _whole_lines(shard, true, not is_running))
+	if not is_running:
 		_show_errors(shard, "\n")
 		shard.exit_code = OS.get_process_exit_code(shard.pid)
 		shard.is_done = true
 
 
-func _take(pipe: FileAccess) -> String:
-	if pipe == null:
+# Up to the last line break, so a letter that came in two pieces is read whole; all of it once the run is over.
+func _whole_lines(shard: Shard, is_err: bool, is_all: bool) -> String:
+	var bytes: PackedByteArray = shard.err_part if is_err else shard.out_part
+	var end := bytes.size() if is_all else bytes.rfind(10) + 1
+	if end <= 0:
 		return ""
-	var taken := PackedByteArray()
-	while true:
-		var piece := pipe.get_buffer(65536)
-		if piece.is_empty():
-			break
-		taken.append_array(piece)
-	return taken.get_string_from_utf8()
+	var text := bytes.slice(0, end).get_string_from_utf8()
+	if is_err:
+		shard.err_part = bytes.slice(end)
+	else:
+		shard.out_part = bytes.slice(end)
+	return text
 
 
 # Failures come out as they happen, whole lines at a time. The engine's own notes as it closes, about what it
@@ -234,6 +281,9 @@ func _finish(shard: Shard) -> void:
 		return
 	_passed += int(summary.get_string(1))
 	_failed += int(summary.get_string(2))
+	if shard.exit_code != 0 and int(summary.get_string(2)) == 0:
+		_failed += 1
+		printerr("FAIL a run passed everything, then stopped with exit %d. Its log: %s/log.txt" % [shard.exit_code, shard.home])
 
 
 func _load_timings() -> Dictionary:

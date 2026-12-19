@@ -421,7 +421,8 @@ The whole suite runs once, at the end of a step before merging, and the owner is
 - A second extra is a time limit in seconds. The default is 900: `-- res://tests 300`
 - `--speed=skip` leaves out the speed tests, and `--speed=only` runs nothing else. `--times` prints how long each file
   took. A speed test fails when something is slow, so it's named `test_..._is_quick`, `_are_quick`, `_is_cheap` or
-  `_are_cheap`, and it only means much on a quiet PC.
+  `_are_cheap`, and it only means much on a quiet PC. Any other test that keeps to the clock goes in its file's
+  `const RUN_ALONE := ["test_..."]`.
 - The whole suite: `godot --headless --path . -s tests/all.gd`. It runs `tests/run.gd` several times at once, half the
   PC's cores to start with (`-- --shards=4` for another number), each on its share of the files. Then it runs the speed
   tests on their own. Each run gets its own user folder through `APPDATA`, and its own block of ports. How long each file
