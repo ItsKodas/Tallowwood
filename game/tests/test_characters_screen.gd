@@ -63,10 +63,29 @@ func _on_disk(name: String) -> Dictionary:
 	return {}
 
 
-func test_fits_every_window(t):
+# The longest a name can be, in letters as wide as most names have.
+const LONG_NAME := "Maximilian Woods"
+
+
+# Six, the first with the longest name, in their own folder. newer makes it a file from a newer version.
+func _six(newer := false) -> void:
 	_make()
+	var characters := []
 	for n in Characters.MOST:
-		_add("Character %d" % n, "male" if n % 2 == 0 else "female")
+		characters.append({"id": "id%d" % n, "token": Saves.new_token(), "name": LONG_NAME if n == 0 else "Character %d" % n,
+			"look": Looks.surprise("male" if n % 2 == 0 else "female")})
+	Saves.write(_folder + Characters.FILE, {"format": 2 if newer else 1, "characters": characters, "playing": "id0", "retired": []})
+
+
+func _damaged() -> void:
+	_make()
+	var file := FileAccess.open(_folder + Characters.FILE, FileAccess.WRITE)
+	file.store_string("{ not whole")
+	file.close()
+
+
+# The list, the newer list, every page of the maker, and the maker with the lost line: all inside the window.
+func test_fits_every_window(t):
 	var window := _tree().root
 	var was := [window.content_scale_mode, window.content_scale_factor, window.size]
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
@@ -79,26 +98,40 @@ func test_fits_every_window(t):
 	for scale: float in scales:
 		window.content_scale_factor = scale
 		var room := Rect2(Vector2.ZERO, Vector2(SMALLEST) / scale)
-		var made := _screen()
-		var screen: CharactersScreen = made.screen
+		for newer in [false, true]:
+			_six(newer)
+			var made := _screen()
+			var screen: CharactersScreen = made.screen
+			await _frames()
+			var which := "the newer list" if newer else "the list"
+			t.ok(room.encloses(screen._side.get_global_rect()), "%s at %.2f: %s in %s" % [which, scale, screen._side.get_global_rect(), room.size])
+			t.ok(screen._side.size.x <= room.size.x * 0.82, "room beside %s at %.2f: %s of %s" % [which, scale, screen._side.size.x, room.size.x])
+			for row in screen._rows.values():
+				t.ok(room.encloses(row.get_global_rect()), "a row at %.2f: %s" % [scale, row.get_global_rect()])
+			var longest: Variant = screen._rows["id0"]
+			t.eq(Brush.trimmed(LONG_NAME, longest.name_room()), LONG_NAME, "the longest name isn't cut at %.2f" % scale)
+			t.eq(longest.about, CharactersScreen.PLAYING_AS, "and is played as")
+			if not newer:
+				screen._change.pressed.emit()
+				await _frames()
+				for page: String in screen._creator._pages:
+					screen._creator.show_page(page)
+					await _frames(2)
+					t.ok(room.encloses(screen._side.get_global_rect()), "the maker on %s at %.2f: %s in %s" % [page, scale, screen._side.get_global_rect(), room.size])
+					t.ok(room.encloses(screen._done.get_global_rect()), "Done on %s at %.2f" % [page, scale])
+			made.holder.free()
+			_remove()
+		_damaged()
+		var made := _screen(true, "Join")
 		await _frames()
-		t.ok(room.encloses(screen._side.get_global_rect()), "the list at %.2f: %s in %s" % [scale, screen._side.get_global_rect(), room.size])
-		t.ok(screen._side.size.x <= room.size.x * 0.82, "room beside it at %.2f: %s of %s" % [scale, screen._side.size.x, room.size.x])
-		for row in screen._rows.values():
-			t.ok(room.encloses(row.get_global_rect()), "a row at %.2f: %s" % [scale, row.get_global_rect()])
-		screen._change.pressed.emit()
-		await _frames()
-		for page: String in screen._creator._pages:
-			screen._creator.show_page(page)
-			await _frames(2)
-			t.ok(room.encloses(screen._side.get_global_rect()), "the maker on %s at %.2f: %s in %s" % [page, scale, screen._side.get_global_rect(), room.size])
-			t.ok(room.encloses(screen._done.get_global_rect()), "Done on %s at %.2f" % [page, scale])
+		t.ok(_shows(made.screen, CharactersScreen.LOST), "the lost line at %.2f" % scale)
+		t.ok(room.encloses(made.screen._side.get_global_rect()), "the maker beside the lost line at %.2f: %s in %s" % [scale, made.screen._side.get_global_rect(), room.size])
 		made.holder.free()
+		_remove()
 	window.content_scale_mode = was[0]
 	window.content_scale_factor = was[1]
 	window.size = was[2]
 	await _frames(1)
-	_remove()
 
 
 func test_rows_say_who_is_played(t):
@@ -285,10 +318,7 @@ func test_newer_file_only_plays(t):
 
 
 func test_lost_characters_are_said_once(t):
-	_make()
-	var file := FileAccess.open(_folder + Characters.FILE, FileAccess.WRITE)
-	file.store_string("{ not whole")
-	file.close()
+	_damaged()
 	var made := _screen()
 	await _frames()
 	t.ok(Characters.read(_folder).lost, "they were lost")
@@ -341,6 +371,49 @@ func test_esc_cancels_then_goes_back(t):
 	t.eq(played, [], "still here")
 	screen._input(esc)
 	t.eq(played, [false], "Esc in the list is Back")
-	t.eq(sam.name, "Sam", "")
+	t.eq(Characters.read(_folder).playing, sam.id, "Back plays nobody new")
+	made.holder.free()
+	_remove()
+
+
+# Both files damaged and nobody left, so it opens straight into the maker: it's said there, once.
+func test_lost_characters_are_said_in_the_maker(t):
+	_damaged()
+	var made := _screen(true, "Join")
+	await _frames()
+	t.ok(made.screen._creator != null, "the maker")
+	t.ok(_shows(made.screen, "Some characters couldn't be read."), "says it beside Done")
+	made.holder.free()
+	made = _screen(true, "Join")
+	await _frames()
+	t.ok(not _shows(made.screen, "Some characters couldn't be read."), "not the second time")
+	made.holder.free()
+	_remove()
+
+
+# Made, but who's played as couldn't be kept: Done again keeps trying, and never makes them twice.
+func test_done_again_never_makes_two(t):
+	_make()
+	# A folder where characters.old should go, so copying the file there before a write fails.
+	DirAccess.make_dir_absolute(_folder + Characters.FILE + Characters.OLD)
+	t.expect_error("Failed to open")
+	var made := _screen(true, "Join")
+	var screen: CharactersScreen = made.screen
+	var heard := []
+	screen.made.connect(func(): heard.append("made"))
+	await _frames()
+	screen._name.text = "Mia"
+	screen._done.pressed.emit()
+	t.eq(made.asked.back().words if not made.asked.is_empty() else "", CharactersScreen.CANT_SAVE, "says it couldn't save")
+	t.eq(heard, [], "not made yet")
+	t.ok(screen._creator != null, "the maker stays")
+	screen._done.pressed.emit()
+	t.eq(Characters.read(_folder).characters.size(), 1, "Done again doesn't make her twice")
+	DirAccess.remove_absolute(_folder + Characters.FILE + Characters.OLD)
+	screen._done.pressed.emit()
+	t.eq(heard, ["made"], "made once it can be kept")
+	var data := Characters.read(_folder)
+	t.eq(data.characters.size(), 1, "still only one")
+	t.eq(Characters.playing(data).get("name"), "Mia", "and she's played as")
 	made.holder.free()
 	_remove()

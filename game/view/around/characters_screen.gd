@@ -19,7 +19,7 @@ const NAME_FIRST := "Choose a name first"
 const DELETE := "Delete %s? %s stays in the saves %s's played, but you can't play %s there again."
 const CANT_SAVE := "Your characters couldn't be saved. Is there room on the disk?"
 # Of the rows, and of the lines that wrap beside them.
-const WIDTH := 330.0
+const WIDTH := 430.0
 
 # Folders whose lost characters have been told about. It's said once, until the game closes.
 static var _said_lost := {}
@@ -250,13 +250,17 @@ func _open_maker(id: String) -> void:
 	_name.text_submitted.connect(func(_text): _finish())
 	var starts_as := Looks.surprise(Looks.CHOICES.gender.pick_random()) if character.is_empty() else Characters.look_of(character)
 	var says := _done_words if _makes_first else "Done"
-	var done_parts: Array = [Creator.words(says)]
-	if says == "Join":
-		done_parts.push_front({"icon": "ute"})
-	_done = ChunkyButton.new(done_parts, _finish, true)
+	_done = ChunkyButton.new([Creator.words(says)], _finish, true)
 	_cancel = ChunkyButton.new([Creator.words("Cancel")], _cancel_maker)
+	var ends: Array = [_done, _cancel]
+	# Someone sent straight here might have lost the ones they had, and is told so once, beside Done, where there's room.
+	if _makes_first and _tells_lost:
+		_said_lost[_folder] = true
+		var lost := Chunky.label(LOST, Brush.WORDS, Chunky.FAINT)
+		lost.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ends.append(lost)
 	_stage.figure.visible = true
-	_creator = Creator.new(_stage.figure, _name, starts_as, character.is_empty(), Chunky.row([_done, _cancel]))
+	_creator = Creator.new(_stage.figure, _name, starts_as, character.is_empty(), Chunky.row(ends, 8))
 	_rows.clear()
 	_new_button = null
 	_play = null
@@ -274,14 +278,19 @@ func _finish() -> void:
 	var id := _changing
 	if id == "":
 		var character := Characters.add(_folder, _name.text, _creator.look)
-		if character.is_empty() or (_makes_first and Characters.play_as(_folder, character.id) != OK):
+		if character.is_empty():
 			_ask.call(CANT_SAVE, {"OK": func(): pass}, -1)
 			return
 		id = character.id
+		# Made now, so pressing Done again changes them rather than making another.
+		_changing = id
 	elif Characters.change(_folder, id, _name.text, _creator.look) != OK:
 		_ask.call(CANT_SAVE, {"OK": func(): pass}, -1)
 		return
 	if _makes_first:
+		if Characters.play_as(_folder, id) != OK:
+			_ask.call(CANT_SAVE, {"OK": func(): pass}, -1)
+			return
 		made.emit()
 		return
 	_read()
@@ -296,10 +305,12 @@ func _cancel_maker() -> void:
 	_show_list()
 
 
-# One character: their face, their name with Male or Female, and on the right whether they're the one played as.
+# One character: their face, their name with Male or Female, and under the name whether they're the one played as.
 class Row extends BaseButton:
 	const PAD := Vector2(8.0, 6.0)
 	const BETWEEN := 10.0
+	# Between the name and the line under it.
+	const LINES := 6.0
 	const SMALL := Brush.WORDS - 2
 
 	var about: String
@@ -313,7 +324,7 @@ class Row extends BaseButton:
 	var _gender: Texture2D
 
 
-	# look is theirs, with the name. about is the faint words on the right, or "".
+	# look is theirs, with the name. about is the faint line under the name, or "".
 	func _init(look: Dictionary, says: String) -> void:
 		_name = look.name
 		about = says
@@ -332,11 +343,27 @@ class Row extends BaseButton:
 		_fit()
 
 
+	# Every row is as tall as one with a line under the name, so they all line up.
 	func _fit() -> void:
 		var each := Pixels.of(self)
-		var high := maxf(_face.get_height() * each, Brush.capital() + 4.0) + PAD.y * 2.0
+		var high := maxf(_face.get_height() * each, _words_high()) + PAD.y * 2.0
 		custom_minimum_size = Vector2(CharactersScreen.WIDTH, high).ceil()
 		queue_redraw()
+
+
+	# The name with Male or Female, then the line under it.
+	func _words_high() -> float:
+		return _name_line().y + LINES + Brush.capital(SMALL)
+
+
+	func _name_line() -> Vector2:
+		return Brush.new(self).line_size([{"words": _name}, {"picture": _gender}])
+
+
+	# How wide the name can be before it's cut short.
+	func name_room() -> float:
+		var each := Pixels.of(self)
+		return size.x - PAD.x * 2.0 - _face.get_width() * each - BETWEEN - _gender.get_width() * each - Brush.BETWEEN
 
 
 	func _draw() -> void:
@@ -346,18 +373,13 @@ class Row extends BaseButton:
 			fill = fill.lightened(0.2) if is_chosen else ChunkyButton.LIT
 		brush.box(Rect2(Vector2.ZERO, size), fill)
 		var ink := Brush.DARK if is_chosen else Brush.LIGHT
-		var right := size.x - PAD.x
+		var face := _face.get_size() * brush.each
+		brush.picture(_face, Vector2(PAD.x, (size.y - face.y) / 2.0).round())
+		var x := PAD.x + face.x + BETWEEN
+		var top := ((size.y - _words_high()) / 2.0)
+		brush.line([{"words": Brush.trimmed(_name, name_room())}, {"picture": _gender}], Vector2(x, top).round(), ink)
 		if about != "":
-			var wide := Brush.words_size(about, -1.0, SMALL).x
-			Brush.write(self, about, Vector2(right - wide, (size.y + Brush.capital(SMALL)) / 2.0), ink if is_chosen else Chunky.FAINT, SMALL)
-			right -= wide + BETWEEN
-		var pictures := brush.line_size([{"picture": _face}, {"picture": _gender}]).x + Brush.BETWEEN * 2.0
-		var parts := [{"picture": _face}, {"words": Brush.trimmed(_name, right - PAD.x - pictures)}, {"picture": _gender}]
-		brush.line(parts, Vector2(PAD.x, ((size.y - brush.line_size(parts).y) / 2.0)).round(), ink)
-
-
-	func _make_custom_tooltip(for_text: String) -> Object:
-		return Brush.tip(for_text)
+			Brush.write(self, about, Vector2(x, top + _words_high()).round(), ink if is_chosen else Chunky.FAINT, SMALL)
 
 
 	func _notification(what: int) -> void:
