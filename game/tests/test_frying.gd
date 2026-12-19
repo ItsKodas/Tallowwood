@@ -40,12 +40,14 @@ func test_chip_stages(t) -> void:
 func test_wing_stages(t) -> void:
 	t.eq(Frying.stage(_down(74.0, "wings"), NOW), Frying.RAW, "wings at 74")
 	t.eq(Frying.stage(_down(75.0, "wings"), NOW), Frying.COOKED, "wings at 75")
+	t.eq(Frying.stage(_down(94.9, "wings"), NOW), Frying.COOKED, "wings at 94.9")
 	t.eq(Frying.stage(_down(95.0, "wings"), NOW), Frying.OVERCOOKED, "wings at 95")
 	t.eq(Frying.stage(_down(115.0, "wings"), NOW), Frying.BURNT, "wings at 115")
 
 
 func test_cues(t) -> void:
 	t.eq(Frying.cue(_down(10.0), NOW), "busy", "chips at 10")
+	t.eq(Frying.cue(_down(19.9), NOW), "busy", "chips at 19.9")
 	t.eq(Frying.cue(_down(20.0), NOW), "thick", "chips at 20, not shaken")
 	t.eq(Frying.cue(_shaken(30.0), NOW), "busy", "chips at 30, shaken")
 	t.eq(Frying.cue(_shaken(50.0), NOW), "calm", "chips at 50")
@@ -62,6 +64,8 @@ func test_cues(t) -> void:
 	t.ok(Frying.smokes(_shaken(70.0), NOW), "smoke at 70")
 	t.ok(Frying.smokes(_shaken(100.0), NOW), "smoke at 100")
 	t.ok(not Frying.smokes(_shaken(64.0), NOW), "no smoke while cooked")
+	t.ok(Frying.smokes(_shaken(104.9), NOW), "smoke at 104.9")
+	t.ok(not Frying.smokes(_shaken(105.0), NOW), "no smoke at exactly 105")
 	t.ok(not Frying.smokes(_shaken(106.0), NOW), "no smoke at 106")
 	t.ok(not Frying.smokes(_up("cut_chips", 4), NOW), "no smoke while up")
 
@@ -90,6 +94,9 @@ func test_next(t) -> void:
 	t.eq(Frying.next(_fryer(_up("cut_chips", 2)), "axe", {"axe": 1, "wings": 3}, NOW), "lower", "chips and wings don't mix")
 	t.eq(Frying.next(_fryer(_up("cut_chips", 4)), "cut_chips", {"cut_chips": 2}, NOW), "lower", "4 in, chips in hand")
 	t.eq(Frying.next(_fryer(), "axe", {"axe": 1}, NOW), "nothing", "nothing carried, an empty basket")
+	t.eq(Frying.next(_fryer(_down(19.9)), "axe", {}, NOW), "wait", "just before the shake")
+	t.eq(Frying.next(_fryer({"down_at": NOW - 5.0, "down_by": "Sam"}), "axe", {}, NOW), "lift", "lowered with no food")
+	t.eq(Frying.next(_fryer(_down(5.0, "cut_chips", 0)), "axe", {}, NOW), "lift", "lowered with a count of 0")
 
 
 func test_waiting_words(t) -> void:
@@ -172,3 +179,20 @@ func test_hotboxes_for(t) -> void:
 	t.eq(got, [one, two], "the 1.0 one, then the 2.0 one")
 	t.ok(not unfinished in got, "an unfinished one is skipped")
 	t.ok(not three in got, "3 tiles is too far")
+
+
+# Hotboxes set down off the grid, so their middles can be anywhere.
+func test_hotboxes_at_the_edge(t) -> void:
+	var state := _land()
+	var fryer := _put(state, "fryer", Vector2i(10, 10), {"basket": {}, "hanging": {}})
+	var edge := _put(state, "hotbox", Vector2i(13, 10), {"at": Vector2(13.0, 10.5), "angle": 0})
+	var beyond := _put(state, "hotbox", Vector2i(10, 13), {"at": Vector2(10.5, 13.01), "angle": 0})
+	t.eq(Frying.hotboxes_for(state, state.builds[fryer]), [edge], "exactly 2.5 tiles is in, just beyond isn't")
+	t.ok(not beyond in Frying.hotboxes_for(state, state.builds[fryer]), "just beyond")
+	state.builds.erase(edge)
+	var low := _put(state, "hotbox", Vector2i(10, 11), {"at": Vector2(10.5, 11.5), "angle": 0})
+	var high := _put(state, "hotbox", Vector2i(9, 10), {"at": Vector2(9.5, 10.5), "angle": 0})
+	var kept: Dictionary = state.builds[low]
+	state.builds.erase(low)
+	state.builds[low] = kept  # so the lower id is gone through last
+	t.eq(Frying.hotboxes_for(state, state.builds[fryer]), [low, high], "as near: the lower id first")

@@ -112,7 +112,8 @@ static func next(fryer: Dictionary, held: String, carries: Dictionary, now: floa
 		return "take"
 	var basket: Dictionary = fryer.get("basket", {})
 	if is_down(basket):
-		if stage(basket, now) != RAW:
+		# A lowered basket with no food in it can always be lifted, so it never gets stuck.
+		if _times(basket).is_empty() or basket.get("count", 0) <= 0 or stage(basket, now) != RAW:
 			return "lift"
 		return "shake" if is_shake_due(basket, now) else "wait"
 	var food := food_to_put(held, carries, basket)
@@ -122,7 +123,7 @@ static func next(fryer: Dictionary, held: String, carries: Dictionary, now: floa
 	return "put_in" if basket.count < BASKET and has_more else "lower"
 
 
-# Shown on hover and said on a click that has nothing to do.
+# Shown on hover and said on a click that has nothing to do. Only for when next gives "wait" or "nothing".
 static func waiting_words(fryer: Dictionary, now: float) -> String:
 	var basket: Dictionary = fryer.get("basket", {})
 	if not is_down(basket):
