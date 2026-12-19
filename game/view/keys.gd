@@ -53,26 +53,261 @@ const ACTIONS := [
 	{"id": "delete_picked", "group": "Build mode", "name": "Take down what's picked", "tip": "Take down what's picked", "keys": [{"key": KEY_DELETE}], "heard": [BUILD]},
 ]
 
+# Pairs that may share a key: both are Shift, held for different things.
+const SHARED := [["walk", "place_freely"]]
+# The keys nobody can bind: Esc, Enter, the keypad's Enter, the backtick, and the modifiers.
+const FIXED := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_QUOTELEFT, KEY_CTRL, KEY_ALT, KEY_META]
+const BINDABLE_BUTTONS := [MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]
+const FIXED_SAY := "That key's fixed"
+const VERSION := 1
+
 static var kept_in := "user://keys.cfg"
+static var build_swap := false
 static var _drawn := {}
+# What I have now: id -> [main, spare?]. Anything I'm not holding is still at its default.
+static var _now := {}
+# Entries in keys.cfg I don't know (from a later build): kept, and written back.
+static var _unknown := {}
 
 
-# Puts every action into the input map with the keys I have for it.
+# Puts every action into the input map with the keys I have for it, after reading what I kept.
 static func start(path := kept_in) -> void:
+	_now.clear()
+	_unknown.clear()
+	build_swap = false
 	for action in ACTIONS:
-		var id: String = action["id"]
-		if not InputMap.has_action(id):
-			InputMap.add_action(id)
-		InputMap.action_erase_events(id)
-		for binding in bindings(id):
-			InputMap.action_add_event(id, event_for(binding))
+		_now[action["id"]] = action["keys"].duplicate(true)
+	load_from(path)
+	for action in ACTIONS:
+		_register(action["id"])
+
+
+static func _register(id: String) -> void:
+	if not InputMap.has_action(id):
+		InputMap.add_action(id)
+	InputMap.action_erase_events(id)
+	for binding in bindings(id):
+		InputMap.action_add_event(id, event_for(binding))
 
 
 static func bindings(id: String) -> Array:
+	if _now.has(id):
+		return _now[id]
+	return defaults(id)
+
+
+static func defaults(id: String) -> Array:
 	for action in ACTIONS:
 		if action["id"] == id:
 			return action["keys"]
 	return []
+
+
+static func _heard(id: String) -> Array:
+	for action in ACTIONS:
+		if action["id"] == id:
+			return action["heard"]
+	return []
+
+
+# Whether two actions can both be listening at once, so one key for both would be a clash.
+static func heard_together(a: String, b: String) -> bool:
+	if a == b:
+		return false
+	for pair in SHARED:
+		if pair.has(a) and pair.has(b):
+			return false
+	return _heard(a).any(func(place): return _heard(b).has(place))
+
+
+# The binding for a press I can use, rebuilt from the physical key alone. Anything else is {}.
+static func binding_from(event: InputEvent) -> Dictionary:
+	if event is InputEventKey:
+		if not event.pressed or event.echo:
+			return {}
+		var code: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+		if code == KEY_NONE or FIXED.has(code):
+			return {}
+		return {"key": code}
+	if event is InputEventMouseButton:
+		if event.pressed and BINDABLE_BUTTONS.has(event.button_index):
+			return {"mouse": event.button_index}
+	return {}
+
+
+# Why a press can't be used, or "" if it can (or it isn't a press at all).
+static func refusal(event: InputEvent) -> String:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var code: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+		return FIXED_SAY if FIXED.has(code) else ""
+	if event is InputEventMouseButton and event.pressed and not BINDABLE_BUTTONS.has(event.button_index):
+		return FIXED_SAY
+	return ""
+
+
+static func _same(a: Dictionary, b: Dictionary) -> bool:
+	return not a.is_empty() and a.keys() == b.keys() and a.values() == b.values()
+
+
+static func _holds(id: String, binding: Dictionary) -> bool:
+	return bindings(id).any(func(have): return _same(have, binding))
+
+
+# Whether this key on this action would share a key with something heard at the same time.
+static func _clashes_with_any(id: String, binding: Dictionary, leaving := "") -> bool:
+	for action in ACTIONS:
+		var other: String = action["id"]
+		if other != leaving and heard_together(id, other) and _holds(other, binding):
+			return true
+	return false
+
+
+# Puts binding on id's main (slot 0) or spare (slot 1). Whoever has it already is moved if that's clean, else both are marked.
+static func give(id: String, slot: int, binding: Dictionary) -> Dictionary:
+	var moved: Array[String] = []
+	var clashing: Array[String] = []
+	var out := {"moved": moved, "clashing": clashing}
+	if binding.is_empty() or not _now.has(id):
+		return out
+	var mine: Array = _now[id]
+	slot = clampi(slot, 0, 1)
+	var old: Dictionary = mine[slot] if slot < mine.size() else {}
+	# Already mine, in the other slot: the two just trade places.
+	var other_slot := 1 - slot
+	if other_slot < mine.size() and _same(mine[other_slot], binding):
+		if slot >= mine.size():
+			return out
+		mine[other_slot] = old
+		mine[slot] = binding
+		_register(id)
+		save()
+		return out
+	if slot < mine.size():
+		mine[slot] = binding
+	else:
+		mine.append(binding)
+	var touched: Array[String] = [id]
+	for action in ACTIONS:
+		var other: String = action["id"]
+		if other == id or not heard_together(id, other) or not _holds(other, binding):
+			continue
+		var theirs: Array = _now[other]
+		if theirs.size() > 1 and _same(theirs[1], binding):
+			theirs.remove_at(1)
+			moved.append(other)
+			touched.append(other)
+		elif not old.is_empty() and not _holds(other, old) and not _clashes_with_any(other, old, other):
+			theirs[0] = old
+			moved.append(other)
+			touched.append(other)
+		else:
+			if not clashing.has(id):
+				clashing.append(id)
+			clashing.append(other)
+	for each in touched:
+		_register(each)
+	save()
+	return out
+
+
+# Lets go of the spare, if there is one. The main stays.
+static func clear_spare(id: String) -> void:
+	if _now.has(id) and _now[id].size() > 1:
+		_now[id].remove_at(1)
+		_register(id)
+		save()
+
+
+# Every pair heard together that shares a key, each once, sorted.
+static func clashes() -> Array:
+	var found := []
+	for i in ACTIONS.size():
+		for j in range(i + 1, ACTIONS.size()):
+			var a: String = ACTIONS[i]["id"]
+			var b: String = ACTIONS[j]["id"]
+			if heard_together(a, b) and bindings(a).any(func(binding): return _holds(b, binding)):
+				found.append([a, b] if a < b else [b, a])
+	found.sort()
+	return found
+
+
+# Puts these back to their defaults. Nobody else moves, so a clash may show up; that's marked, not fixed.
+static func reset(ids: Array) -> void:
+	for id in ids:
+		if _now.has(id):
+			_now[id] = defaults(id).duplicate(true)
+			_register(id)
+	save()
+
+
+static func reset_all() -> void:
+	reset(ACTIONS.map(func(action): return action["id"]))
+
+
+static func _valid(binding) -> bool:
+	if not binding is Dictionary or binding.size() != 1:
+		return false
+	if binding.has("key"):
+		return binding["key"] is int and binding["key"] > 0 and not FIXED.has(binding["key"])
+	if binding.has("mouse"):
+		return binding["mouse"] is int and BINDABLE_BUTTONS.has(binding["mouse"])
+	return false
+
+
+static func _usable(value) -> bool:
+	if not value is Array or value.size() < 1 or value.size() > 2:
+		return false
+	if not value.all(_valid):
+		return false
+	return value.size() == 1 or not _same(value[0], value[1])
+
+
+# Reads keys.cfg. Anything I can't make sense of is left at its default, and what I don't know is kept for save().
+static func load_from(path: String) -> void:
+	if not FileAccess.file_exists(path):
+		return
+	var file := ConfigFile.new()
+	if file.load(path) != OK or not file.has_section("keys"):
+		return
+	for entry in file.get_section_keys("keys"):
+		var value = file.get_value("keys", entry)
+		if entry == "version":
+			continue
+		if entry == "build_swap":
+			build_swap = value is bool and value
+		elif _now.has(entry):
+			if _usable(value):
+				_now[entry] = value.duplicate(true)
+		else:
+			_unknown[entry] = value
+
+
+# Writes only the actions that aren't at their defaults, and the entries I didn't know.
+static func save(path := kept_in) -> void:
+	var file := ConfigFile.new()
+	file.set_value("keys", "version", VERSION)
+	if build_swap:
+		file.set_value("keys", "build_swap", true)
+	for action in ACTIONS:
+		var id: String = action["id"]
+		if _now.has(id) and _now[id] != action["keys"]:
+			file.set_value("keys", id, _now[id])
+	for entry in _unknown:
+		file.set_value("keys", entry, _unknown[entry])
+	file.save(path)
+
+
+# Build mode used to keep a swap of its own keys in the view file. Reserved: reads it once, if keys.cfg hasn't one.
+static func load_build_swap_from_view(settings_path: String) -> void:
+	if not FileAccess.file_exists(settings_path):
+		return
+	var file := ConfigFile.new()
+	if file.load(settings_path) != OK:
+		return
+	var value = file.get_value("view", "build_swap", false)
+	if value is bool and value:
+		build_swap = true
+		save()
 
 
 static func event_for(binding: Dictionary) -> InputEvent:
