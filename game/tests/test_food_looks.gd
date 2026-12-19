@@ -65,3 +65,33 @@ func test_spots_stay_put_and_differ_by_item(t):
 	t.ok(a != SlotRow.spots_of("lettuces"), "different item, different spots")
 	for spot in a:
 		t.ok(spot.x >= 0 and spot.x < SlotRow.ICON and spot.y >= 0 and spot.y < SlotRow.ICON, "inside the picture: %s" % spot)
+
+
+func test_the_picture_is_drawn_with_the_stage_tint(t):
+	Ages.today = 0
+	Ages.now = 10.0
+	var row := _row(null)
+	t.eq(row.colour_for({"item": "tomatoes", "count": 1, "off": 15.0, "at": "shelf", "day": 0}), SlotRow.tint_of(2), "on the turn")
+	t.eq(row.colour_for({"item": "tomatoes", "count": 1, "off": 30.0, "at": "shelf", "day": 0}), SlotRow.tint_of(1), "today")
+	t.eq(row.colour_for({"item": "planks", "count": 1}), Color.WHITE, "planks")
+	t.eq(row.colour_for({"item": "rotten_food", "count": 1}), Color.WHITE, "rotten")
+	row.free()
+	_reset()
+
+
+func test_draw_uses_the_stage(t):
+	var source := FileAccess.get_file_as_string("res://view/screen/slot_row.gd")
+	var draw := source.substr(source.find("func _draw()"), 1400)
+	t.ok("colour_for(" in draw and "_draw_spots(" in draw, "_draw tints and spots")
+
+
+func test_the_tip_follows_a_changed_slot(t):
+	Ages.today = 0
+	Ages.now = 10.0
+	var row := _row({"item": "tomatoes", "count": 1})
+	row._look_at(0)
+	var before := row.tooltip_text
+	row.slots = [{"item": "tomatoes", "count": 1, "off": 15.0, "at": "shelf", "day": 0}]
+	t.ok(row.tooltip_text != before and "On the turn" in row.tooltip_text, row.tooltip_text)
+	row.free()
+	_reset()

@@ -28,6 +28,9 @@ var slots := []:
 		if slots != value:
 			var is_resized: bool = value.size() != slots.size()
 			slots = value
+			# So the words under the mouse keep up.
+			if _under >= 0 and _under < slots.size():
+				_look_at(_under)
 			# A bigger backpack, worn while it's open.
 			if is_resized:
 				_fit()
@@ -153,6 +156,16 @@ func _tip_of(stack: Dictionary) -> String:
 	return tip
 
 
+# The stage of a slot's food, 0 for anything that isn't food.
+func stage_of(slot: Dictionary) -> int:
+	return Ages.stage(slot, in_fridge) if Ages.is_food(slot.item) else 0
+
+
+# What the picture in a slot is drawn with: tinted by how old its food is, plain for anything else.
+func colour_for(slot: Dictionary) -> Color:
+	return tint_of(stage_of(slot))
+
+
 # What a food's picture is coloured by, as it ages: 0 fresh, 1 use it today, 2 on the turn, 3 rotten.
 static func tint_of(stage: int) -> Color:
 	if stage == 1:
@@ -189,7 +202,13 @@ func _draw() -> void:
 		var is_spare := usable >= 0 and i >= usable
 		brush.box(rect, ChunkyButton.LIT if i == _under else Brush.DARK.darkened(0.3) if is_spare else Brush.DARK, PlainLook.HIGHLIGHT if i == chosen else Brush.LIGHT if i == _under else PlainLook.FAINT.darkened(0.6 if is_spare else 0.35))
 		if slots[i] != null:
-			brush.picture(Icons.texture(slots[i].item), rect.position + Vector2.ONE * (CELL - ICON) / 2.0 * brush.each, Color(1.0, 1.0, 1.0, 0.3) if i == faded else Color.WHITE)
+			var corner := rect.position + Vector2.ONE * (CELL - ICON) / 2.0 * brush.each
+			var tint := colour_for(slots[i])
+			if i == faded:
+				tint.a = 0.3
+			brush.picture(Icons.texture(slots[i].item), corner, tint)
+			if stage_of(slots[i]) == 2:
+				_draw_spots(slots[i].item, corner, brush.each, tint.a)
 		# On top, so a picture never hides part of it.
 		if i < keys.size():
 			brush.words(keys[i], rect.position + Vector2(4.0, 5.0) * brush.each, Brush.WORDS - 4, Chunky.FAINT)
