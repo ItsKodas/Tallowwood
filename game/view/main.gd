@@ -448,9 +448,9 @@ func _job_spots() -> Array:
 			out.append(Edges.middle(job.place.at))
 		elif job.kind == Jobs.WANT:
 			out.append(Plot.middle_of(job.place))
-		# On where a planned move's going, once it's drawn.
-		elif job.kind == Jobs.SHIFT and _move_looks.middle_of(job.place.move) != null:
-			out.append(_move_looks.middle_of(job.place.move))
+		# On the end of a planned move with work left, where my character works.
+		elif job.kind == Jobs.SHIFT and Jobs.end_rect(Session.state, job).has_area():
+			out.append(Jobs.middle(Session.state, job))
 	return out
 
 

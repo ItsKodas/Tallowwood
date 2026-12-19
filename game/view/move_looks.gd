@@ -22,7 +22,7 @@ const GHOST_AMOUNT := 0.75
 
 # {move id: Node3D}
 var _drawn := {}
-# What was drawn of each move: {move id: {by, colour, ghosts, turns, floors, walls, line, middle, ids, ats, plan}}.
+# What was drawn of each move: {move id: {by, colour, ghosts, turns, floors, walls, bounds, line, ids, ats, plan}}.
 var _shown := {}
 # What's in the moves drawn, so a change to any of it draws its move again: {build id: move id}, {piece place: move id}.
 var _of_build := {}
@@ -64,11 +64,13 @@ func heard(change: Dictionary, state: Dictionary) -> void:
 			for at in change.ats:
 				if _of_at.has(at):
 					_old[_of_at[at]] = true
+		# As a move's made, the host sends its builds and pieces a chunk at a time before the news it's made: drawn then, it
+		# would flash twice as far off.
 		"build":
-			if _of_build.has(change.id) and (change.build == null or _stance(change.build) != _stood.get(change.id)):
+			if not change.get("moved", false) and _of_build.has(change.id) and (change.build == null or _stance(change.build) != _stood.get(change.id)):
 				_old[_of_build[change.id]] = true
 		"piece":
-			if _of_at.has(change.at):
+			if not change.get("moved", false) and _of_at.has(change.at):
 				_old[_of_at[change.at]] = true
 		# A new colour for whoever planned it.
 		"person":
@@ -90,30 +92,32 @@ func redraw(state: Dictionary) -> void:
 			ids[id] = true
 	_old.clear()
 	_all_old = false
-	# What rides on what's moving, found once for all of them.
-	var riders := {}
-	if not moves.is_empty():
-		var moving: Dictionary = Shifting.moving(state).ids
-		for one in moving:
-			var id: int = moving[one]
-			if not moves[id].ids.has(one):
-				riders.get_or_add(id, []).append(one)
+	# What rides on what's moving, looked up once, for only the moves drawn again.
+	var index := Shifting._riding(state) if not moves.is_empty() else {}
 	for id in ids:
-		_draw(state, id, riders.get(id, []))
+		_draw(state, id, _riders_of(state, moves[id], index) if moves.has(id) else [])
 
 
 func has(id: int) -> bool:
 	return _drawn.has(id)
 
 
-# What's drawn of a move, for tests: {colour, ghosts: [middle], turns: [turn], floors, walls, line: [from, to]}.
+# What's drawn of a move, for tests: {colour, ghosts: [middle], turns: [turn], floors, walls, bounds, line: [from, to]}.
 func shown(id: int) -> Dictionary:
 	return _shown[id]
 
 
-# The middle of where it's going, for the mark on my jobs, or null if it isn't drawn.
-func middle_of(id: int) -> Variant:
-	return _shown[id].middle if _shown.has(id) else null
+# What rides on a move's builds and walls that isn't in it itself, once each.
+static func _riders_of(state: Dictionary, move: Dictionary, index: Dictionary) -> Array:
+	var seen := {}
+	for one in move.ids:
+		seen[one] = true
+	var out := []
+	for one in Shifting._rider_ids(state, move, index):
+		if not seen.has(one):
+			seen[one] = true
+			out.append(one)
+	return out
 
 
 func _forget(id: int) -> void:
@@ -142,7 +146,7 @@ func _draw(state: Dictionary, id: int, rider_ids: Array) -> void:
 	var colour := _colour_of(state, move.by)
 	var node := Node3D.new()
 	var ats: Array = move.get("ats", [])
-	var shown := {"by": move.by, "colour": colour, "ghosts": [], "turns": [], "floors": 0, "walls": 0, "line": [], "middle": Plot.middle(ends[1]), "ids": [], "ats": ats.duplicate(), "plan": _plan_of(move)}
+	var shown := {"by": move.by, "colour": colour, "ghosts": [], "turns": [], "floors": 0, "walls": 0, "line": [], "bounds": Rect2(), "ids": [], "ats": ats.duplicate(), "plan": _plan_of(move)}
 	_ghosts(state, id, rider_ids, colour, node, shown)
 	if Shifting.is_group(move):
 		_outline(move, colour, node, shown)
@@ -233,7 +237,10 @@ func _outline(move: Dictionary, colour: Color, node: Node3D, shown: Dictionary) 
 	shown.floors = floors.size()
 	shown.walls = walls
 	if floors.size() + walls > 0:
-		node.add_child(_part(blocks.mesh(null), outline_paint(colour)))
+		var mesh := blocks.mesh(null)
+		var box := mesh.get_aabb()
+		shown.bounds = Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+		node.add_child(_part(mesh, outline_paint(colour)))
 
 
 static func _part(mesh: Mesh, paint: Material) -> MeshInstance3D:
@@ -276,6 +283,15 @@ static func outline_paint(colour: Color) -> ShaderMaterial:
 		out.set_shader_parameter("tint", colour)
 		out.set_shader_parameter("amount", 1.0)
 		return out)
+
+
+# Every move ghost's and outline's paint made so far, for the cut-away indoors. See Blocks.cut_away.
+static func paints() -> Array:
+	var out := []
+	for name: String in Blocks.kept:
+		if name.begins_with("move ghost ") or name.begins_with("move outline "):
+			out.append(Blocks.kept[name])
+	return out
 
 
 static func line_paint(colour: Color) -> StandardMaterial3D:
