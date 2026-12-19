@@ -66,6 +66,13 @@ func roomy(seed := -1, leave: Array = []) -> void:
 	pave(Vector2i(36, 10), Vector2i(39, 15))
 
 
+# The roomy car park with a second crossing at x 36..41, down to the lane's east end, which it widens to x 41.
+func two_ways() -> void:
+	roomy()
+	pave(Vector2i(36, -2), Vector2i(41, 9))
+	pave(Vector2i(40, 10), Vector2i(41, 15))
+
+
 # Spaces side on: a crossing at x 20..25 down to a lane at y 10..15 running x 10..49, and from it a lane at x 40..45
 # running down to y 45, with 11 spaces each side of it facing it, 4 tiles of lane past the last.
 func sideways() -> void:
@@ -457,3 +464,284 @@ func test_routing_the_biggest_car_park_is_quick(t):
 	print("  its furthest space's way in (%d points) and out (%d) took %d us" % [way_in.points.size(), way_out.points.size(), then])
 	t.ok(not way_in.is_empty() and not way_out.is_empty(), "it has both")
 	t.ok(then < 30000, "under 30 ms more: %d us" % then)
+
+
+# Whether the run of lane tiles along way through tile reaches the strip: a crossing, not a lane.
+func is_crossing(lanes: LaneMap, tile: Vector2i, way: Vector2i) -> bool:
+	for step in [way, -way]:
+		var at := tile
+		while lanes.lanes.has(at):
+			if at.y <= -2:
+				return true
+			at += step
+	return false
+
+
+# The narrowest run of lane tiles across way, from tile on along the lane both ways: [from, to] across, both included.
+func lane_across(lanes: LaneMap, tile: Vector2i, way: Vector2i) -> Vector2i:
+	var side := Vector2i(absi(way.y), absi(way.x))
+	var best := Vector2i(0, 1 << 20)
+	for step in [way, -way]:
+		var at := tile
+		while lanes.lanes.has(at):
+			var lo := at
+			while lanes.lanes.has(lo - side):
+				lo -= side
+			var hi := at
+			while lanes.lanes.has(hi + side):
+				hi += side
+			var from := lo.x * side.x + lo.y * side.y
+			var to := hi.x * side.x + hi.y * side.y
+			if to - from < best.y - best.x:
+				best = Vector2i(from, to)
+			at += step
+	return best
+
+
+# The way along the lane point i faces, within 0.1 rad, on a lane run (not a crossing), or (0, 0). Facing across a lane,
+# as a car does turning into a space, isn't along one.
+func lane_way(lanes: LaneMap, route: Dictionary, i: int) -> Vector2i:
+	var p: Vector2 = route.points[i]
+	var tile := Vector2i(floori(p.x), floori(p.y))
+	if not lanes.lanes.has(tile):
+		return Vector2i.ZERO
+	for way: Vector2i in Plot.SIDES:
+		if absf(angle_difference(route.facings[i], Vector2(way).angle())) < 0.1:
+			var across := lane_across(lanes, tile, way)
+			if is_crossing(lanes, tile, way) or across.y - across.x + 1 >= LaneMap.TOO_WIDE:
+				return Vector2i.ZERO
+			return way
+	return Vector2i.ZERO
+
+
+# How far point i is from the lane's middle towards the side its way keeps to.
+func keep_offset(lanes: LaneMap, route: Dictionary, i: int, way: Vector2i) -> float:
+	var p: Vector2 = route.points[i]
+	var across := lane_across(lanes, Vector2i(floori(p.x), floori(p.y)), way)
+	var middle := (across.x + across.y + 1) / 2.0
+	var left := LaneMap.keep_left(way)
+	return (p.x - middle) * left.x if way.y != 0 else (p.y - middle) * left.y
+
+
+# Point i is on a lane run, facing along it, and more than a quarter tile over the middle on the side the other way keeps to.
+func wrong_side(lanes: LaneMap, route: Dictionary, i: int) -> bool:
+	var way := lane_way(lanes, route, i)
+	return way != Vector2i.ZERO and keep_offset(lanes, route, i, way) < -0.25
+
+
+# The stretches of a route on the wrong side: [first point, last point, how far] each.
+func wrong_stretches(lanes: LaneMap, route: Dictionary) -> Array:
+	var out := []
+	var along: PackedFloat32Array = route.along
+	for i in along.size():
+		if not wrong_side(lanes, route, i):
+			continue
+		var gone := along[i] - along[i - 1] if i > 0 else 0.0
+		if not out.is_empty() and out[-1][1] == i - 1:
+			out[-1][1] = i
+			out[-1][2] += gone
+		else:
+			out.append([i, i, gone])
+	return out
+
+
+# Whether a way in comes onto the lane already on the wrong side: no point on its side of the lane, facing the same way,
+# before it first crosses over. That's the far-line leg of step 2.
+func comes_on_wrong(lanes: LaneMap, route: Dictionary) -> bool:
+	var stretches := wrong_stretches(lanes, route)
+	if stretches.is_empty():
+		return false
+	var first: int = stretches[0][0]
+	var way := lane_way(lanes, route, first)
+	for i in first:
+		if lane_way(lanes, route, i) == way and keep_offset(lanes, route, i, way) > -0.25:
+			return false
+	return true
+
+
+# The move point i is in, as [from, to], or [].
+func move_of(route: Dictionary, i: int) -> Array:
+	var moves: PackedInt32Array = route.moves
+	for m in range(0, moves.size(), 2):
+		if moves[m] <= i and i <= moves[m + 1]:
+			return [moves[m], moves[m + 1]]
+	return []
+
+
+# Whether any of a route's cells at point i is on the half of the lane across [from, to] that the other way keeps to.
+func on_far_half(lanes: LaneMap, cells: Array, way: Vector2i, across: Vector2i) -> bool:
+	var middle := (across.x + across.y + 1) / 2.0
+	var left := LaneMap.keep_left(way)
+	for tile: Vector2i in cells:
+		var at := tile.x if way.y != 0 else tile.y
+		var side := float(left.x if way.y != 0 else left.y)
+		if lanes.lanes.has(tile) and at >= across.x and at <= across.y and (at + 0.5 - middle) * side < 0.0:
+			return true
+	return false
+
+
+func test_every_wrong_side_stretch_is_booked_whole(t):
+	var longest := 0.0
+	for name in ["roomy", "two_ways"]:
+		if name == "roomy":
+			roomy()
+		else:
+			two_ways()
+		var lanes := map()
+		var used := 0
+		for cell in cells_of(lanes):
+			if not CarParkRoute.is_routable(lanes, cell):
+				continue
+			used += 1
+			var route := CarParkRoute.way_in(lanes, cell)
+			var stretches := wrong_stretches(lanes, route)
+			for stretch: Array in stretches:
+				longest = maxf(longest, stretch[2])
+			t.ok(route.has("moves") and route.has("cells"), "%s %s says what's booked" % [name, cell])
+			if not route.has("moves"):
+				continue
+			for stretch: Array in stretches:
+				var way := lane_way(lanes, route, stretch[0])
+				var p: Vector2 = route.points[stretch[0]]
+				var across := lane_across(lanes, Vector2i(floori(p.x), floori(p.y)), way)
+				for i in range(stretch[0], stretch[1] + 1):
+					var move := move_of(route, i)
+					t.ok(not move.is_empty(), "%s %s: wrong side at point %d, inside a move" % [name, cell, i])
+					if not move.is_empty():
+						t.ok(not on_far_half(lanes, route.cells[move[0]], way, across), "%s %s: the move with point %d starts on its own half" % [name, cell, i])
+		print("  %s: %d of %d spaces routable" % [name, used, lanes.spaces.size()])
+		if name == "two_ways":
+			roomy()
+			var before := map()
+			for cell in cells_of(before):
+				t.ok(CarParkRoute.is_routable(lanes, cell), "two_ways %s is still used: %s" % [cell, CarParkRoute.why_not(lanes, cell)])
+	print("  the longest wrong-side stretch is %.2f tiles" % longest)
+
+
+func test_cars_keep_left_where_there_is_room(t):
+	roomy()
+	var lanes := map()
+	var falls_back: Array[Vector2i] = []
+	var cells := cells_of(lanes)
+	cells.sort()
+	for cell in cells:
+		var route := CarParkRoute.way_in(lanes, cell)
+		if comes_on_wrong(lanes, route):
+			falls_back.append(cell)
+	print("  these spaces fall back to the far-line leg: %s" % [falls_back])
+	for cell: Vector2i in [Vector2i(10, 16), Vector2i(12, 16), Vector2i(34, 6)]:
+		var route := CarParkRoute.way_in(lanes, cell)
+		t.ok(not comes_on_wrong(lanes, route), "%s keeps left, then S-bends" % cell)
+		var most := 0.0
+		for stretch: Array in wrong_stretches(lanes, route):
+			most = maxf(most, stretch[2])
+		t.ok(most > 0.0 and most <= 7.0, "%s: on the wrong side for at most 7 tiles: %.2f" % [cell, most])
+
+
+func test_moves_cover_every_join(t):
+	roomy()
+	var lanes := map()
+	var half: float = Traffic.LENGTHS.ute / 2.0
+	for cell in cells_of(lanes):
+		var way_in := CarParkRoute.way_in(lanes, cell)
+		var way_out := CarParkRoute.way_out(lanes, cell, "car")
+		for route: Dictionary in [way_in, way_out]:
+			var is_in := is_same(route, way_in)
+			var name := "%s %s" % [cell, "in" if is_in else "out"]
+			if not route.has("moves"):
+				t.ok(false, "%s has moves" % name)
+				continue
+			var moves: PackedInt32Array = route.moves
+			var facings: PackedFloat32Array = route.facings
+			var points: PackedVector2Array = route.points
+			var n := points.size()
+			var is_sorted := moves.size() >= 2 and moves.size() % 2 == 0
+			for m in range(0, moves.size(), 2):
+				is_sorted = is_sorted and moves[m] <= moves[m + 1] and moves[m + 1] < n and (m == 0 or moves[m] > moves[m - 1])
+			t.ok(is_sorted, "%s: moves sorted and apart: %s" % [name, moves])
+			for i in range(1, n):
+				if absf(angle_difference(facings[i - 1], facings[i])) > 0.001:
+					var move := move_of(route, i)
+					t.ok(not move.is_empty() and move[0] <= i - 1, "%s: the turn at point %d is inside a move" % [name, i])
+			if is_in:
+				var k := 0
+				while k < n - 1:
+					var lowest := INF
+					for a in [1.0, -1.0]:
+						for b in [1.0, -1.0]:
+							lowest = minf(lowest, points[k].y + sin(facings[k]) * half * a + cos(facings[k]) * Traffic.HALF_WIDE * b)
+					if lowest >= 0.0:
+						break
+					k += 1
+				t.ok(moves[0] == 0 and moves[1] >= k, "%s: off the road and the strip in one move, to point %d: %s" % [name, k, moves])
+				t.eq(moves[-1], n - 1, "%s: the last move runs to the end" % name)
+			else:
+				t.ok(moves[0] == 0 and moves[1] >= route.backs, "%s: backing out is one move, to %d: %s" % [name, route.backs, moves])
+			t.eq(route.cells.size(), n, "%s: cells for every point" % name)
+
+
+func test_body_cells_are_exact(t):
+	var car := CarParkRoute.body_cells(Vector2(10.5, 10.5), 0.0, "car", 0.0)
+	var want: Array[Vector2i] = []
+	for y in range(9, 12):
+		for x in range(9, 12):
+			want.append(Vector2i(x, y))
+	t.eq(car, want, "a car facing along x")
+	var ute := CarParkRoute.body_cells(Vector2(10.5, 10.5), 0.3, "ute", 0.0)
+	var tilted: Array[Vector2i] = [Vector2i(8, 9), Vector2i(9, 9), Vector2i(10, 9), Vector2i(11, 9), Vector2i(8, 10),
+			Vector2i(9, 10), Vector2i(10, 10), Vector2i(11, 10), Vector2i(12, 10), Vector2i(9, 11), Vector2i(10, 11),
+			Vector2i(11, 11), Vector2i(12, 11)]
+	t.eq(ute, tilted, "a ute turned 0.3")
+	var padded := CarParkRoute.body_cells(Vector2(10.5, 10.5), 0.0, "car", CarParkRoute.PAD)
+	t.eq(padded.size(), 15, "padded, the car's ends reach into the next tiles: %s" % [padded])
+
+
+func test_route_cells_cover_the_body_between_points(t):
+	roomy()
+	var lanes := map()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var half: float = Traffic.LENGTHS.ute / 2.0
+	var wide: float = Traffic.HALF_WIDE
+	var misses := 0
+	var checked := 0
+	for cell in cells_of(lanes):
+		for route: Dictionary in [CarParkRoute.way_in(lanes, cell), CarParkRoute.way_out(lanes, cell, "car")]:
+			if not route.has("cells"):
+				t.ok(false, "%s has cells" % cell)
+				continue
+			var points: PackedVector2Array = route.points
+			var facings: PackedFloat32Array = route.facings
+			var n := points.size()
+			var sets: Array[Dictionary] = []
+			for i in n:
+				var seen := {}
+				for tile: Vector2i in route.cells[i]:
+					seen[tile] = true
+				sets.append(seen)
+			for i in n:
+				var j := mini(i + 1, n - 1)
+				for s in ([0.0] if i == n - 1 else [0.0, 0.25, 0.5, 0.75, 1.0]):
+					var at := points[i].lerp(points[j], s)
+					var facing := lerp_angle(facings[i], facings[j], s)
+					var f := Vector2.from_angle(facing)
+					var side := Vector2(-f.y, f.x)
+					for k in 50:
+						var p := at + f * rng.randf_range(-half, half) + side * rng.randf_range(-wide, wide)
+						var tile := Vector2i(floori(p.x), floori(p.y))
+						if tile.y < -2:
+							continue
+						checked += 1
+						if not sets[i].has(tile) and not sets[j].has(tile):
+							misses += 1
+							if misses <= 5:
+								t.ok(false, "%s: %s at point %d + %.2f isn't in its cells" % [cell, tile, i, s])
+	t.ok(checked > 10000, "checked %d" % checked)
+	t.eq(misses, 0, "every bit of the body is in its cells")
+	var out := CarParkRoute.way_out(lanes, Vector2i(12, 16), "ute")
+	t.eq(CarParkRoute.way_out(lanes, Vector2i(12, 16), "car").cells, out.cells, "the same cells for every kind")
+	var any_road := false
+	for cells: Array in out.cells:
+		for tile: Vector2i in cells:
+			any_road = any_road or tile.y < -2
+	t.ok(not any_road, "no road tiles")
