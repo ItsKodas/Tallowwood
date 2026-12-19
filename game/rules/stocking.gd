@@ -1213,22 +1213,36 @@ static func bin_run(state: Dictionary, from: Vector2, held: Dictionary, only: Va
 	var open := bins(state).filter(func(id): return not skip.has(id) and not carried.has(id) and is_near.call(builds[id]))
 	if open.is_empty():
 		return {}
-	var ids := []
+	# Lists of ids that are all on the land.
+	var lists_of := []
 	if only != null:
-		ids = only.keys()
+		lists_of.append(only.keys().filter(func(id): return builds.has(id)))
 	else:
 		for lists: Dictionary in Zones.index(state).values():
-			ids.append_array(lists.storage)
-			ids.append_array(lists.loose)
-	# [how far from `from`, id, many], nearest first, a tie to the lower id.
+			lists_of.append(lists.storage)
+			lists_of.append(lists.loose)
+	# [how far from `from`, id, many], nearest first, a tie to the lower id. Done for every storage on the land, so the rotten
+	# food is counted first and the rest only looked at where there's some.
 	var found := []
-	for id: int in ids:
-		var build: Dictionary = builds.get(id, {})
-		if build.is_empty() or build.get("left", 0) > 0 or skip.has(id) or carried.has(id):
-			continue
-		var many: int = Bag.count(build.get("slots", []), Ages.ROTTEN) - held.from.get(id, {}).get(Ages.ROTTEN, 0)
-		if many > 0 and is_near.call(build):
-			found.append([from.distance_to(Plot.middle_of(build)), id, many])
+	var rotten := Ages.ROTTEN
+	var holds: Dictionary = held.from
+	for list: Array in lists_of:
+		for id: int in list:
+			var build: Dictionary = builds[id]
+			var slots: Variant = build.get("slots")
+			if slots == null:
+				continue
+			var many := 0
+			for slot: Variant in slots:
+				if slot != null and slot.item == rotten:
+					many += slot.count
+			if many <= 0 or build.left > 0 or skip.has(id) or carried.has(id):
+				continue
+			var holding: Variant = holds.get(id)
+			if holding != null:
+				many -= holding.get(rotten, 0)
+			if many > 0 and is_near.call(build):
+				found.append([from.distance_to(Plot.middle_of(build)), id, many])
 	found.sort()
 	var most: int = limits[0] * Bag.stack_of(Ages.ROTTEN)
 	var trip := {"zone": 0, "pickups": [], "drops": []}

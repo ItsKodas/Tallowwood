@@ -53,7 +53,7 @@ func skip(id: int) -> void:
 	held.skip[id] = Stocking.SKIPS_FOR
 
 
-# Off on a trip, holding its goods and room, if the first pick-up can be walked to.
+# Off on a trip, holding its goods and room, if the first pick-up can be walked to, and a bin it goes to.
 func start(walker: Dictionary, trip: Dictionary, is_help := false) -> void:
 	starts += 1
 	var state := _home().state
@@ -62,6 +62,11 @@ func start(walker: Dictionary, trip: Dictionary, is_help := false) -> void:
 	if way == null:
 		skip(first)
 		return
+	# A bin there's no way to would only have the rotten food lifted and put back: it's left out for a while instead.
+	for drop in trip.drops:
+		if drop.kind == "bin" and _way_to(walker, state.builds.get(drop.id, {})) == null:
+			skip(drop.id)
+			return
 	var one: Dictionary = trip.duplicate(true)
 	one.merge({"stage": 0, "job": state.get("staff", {}).get(walker.name, {}).get("job", ""), "help": is_help, "back": false, "tried": {}})
 	_new_stop(one)
@@ -640,11 +645,13 @@ func _put_away_rotten(loads: Array, many: int, near: Vector2) -> int:
 	if Stocking.bins(state).any(func(id): return Homestead.carried_by(state, id) == ""):
 		home.throw_away(many)
 		return 0
-	var ids := []
+	# {from: how many came from there}: each place only takes back what it gave.
+	var gave := {}
 	for load in loads:
-		if load.item == item and not ids.has(load.from):
-			ids.append(load.from)
-	var back := Zones.storage_in(state, 0).filter(func(id): return not ids.has(id) and state.builds[id].what != "fridge" \
+		if load.item == item:
+			gave[load.from] = gave.get(load.from, 0) + load.many
+	var ids := gave.keys()
+	var back := Zones.storage_in(state, 0).filter(func(id): return not gave.has(id) and state.builds[id].what != "fridge" \
 		and Storing.wants(state.builds[id], item))
 	var far := {}
 	for id in back:
@@ -656,7 +663,7 @@ func _put_away_rotten(loads: Array, many: int, near: Vector2) -> int:
 		if build.is_empty() or build.get("left", 0) > 0 or Homestead.carried_by(state, id) != "":
 			continue
 		var slots: Array = build.get("slots", Bag.empty(Things.BUILDS[build.what].slots)).duplicate(true)
-		var want := mini(many, _room(state, id, item, {}))
+		var want := mini(mini(many, gave.get(id, many)), _room(state, id, item, {}))
 		var put: int = want - Bag.put(slots, item, want, {})
 		if put > 0:
 			home.set_build(id, {"slots": slots})

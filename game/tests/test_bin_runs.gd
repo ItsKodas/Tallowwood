@@ -240,18 +240,43 @@ func test_an_unreachable_bin_is_skipped(t):
 	stocker()
 	var held: Dictionary = land.staff.trips.held
 	var lost := []
+	var lifted := []
 	t.ok(until(func():
 		if all_rotten() != 5:
 			lost.append(_time)
+		if count(crate, ROTTEN) != 5:
+			lifted.append(_time)
 		return held.skip.has(bin) and not mo().has("trip"), 120.0), "tried once, then skipped")
 	t.eq(lost, [], "")
-	t.eq(count(crate, ROTTEN), 5, "back where it came from")
+	t.eq(lifted, [], "never lifted, as there's no way to the bin")
+	t.eq(count(crate, ROTTEN), 5, "")
 	t.eq(Stocking.bin_run(land.state, FROM, held), {}, "no run while it's skipped")
 	drive_quiet(10.0)
 	t.ok(not mo().has("trip"), "not tried again yet")
 	land.staff.trips.step(Stocking.SKIPS_FOR)
 	t.ok(not held.skip.has(bin), "")
 	t.eq(Stocking.bin_run(land.state, FROM, held).get("drops", [{}])[0].get("id", 0), bin, "a run once the skip's over")
+
+
+# The shop's rotten food can't be got at: that run is refused, and the Stocker stocks the shop in the same round.
+func test_a_refused_bin_run_falls_through_to_stocking(t):
+	shop()
+	fill(back, {"tomatoes": 20})
+	var cell := Vector2i(22, 14)
+	var walled := put("crate", cell)
+	t.eq(Zones.zone_of(land.state, walled), zone, "")
+	fill(walled, {ROTTEN: 4})
+	for side in Plot.SIDES:
+		land.change({"do": "piece", "at": Edges.between(cell, cell + side), "piece": {"what": "timber_wall", "drew": SAM, "built": SAM}})
+	put("bin", Vector2i(40, 20))
+	var shops := Stocking.shop_storage(land.state)
+	t.eq(Stocking.bin_run(land.state, FROM, Stocking.no_holds(), shops).get("pickups", [{}])[0].get("id", 0), walled, "the shop-only run")
+	stocker()
+	t.ok(until(func(): return mo().has("trip"), 10.0), "a trip starts")
+	t.eq(land.staff.trips.plans_made, 1, "in the first round")
+	t.eq(land.staff.trips.starts, 2, "the bin run was refused, then stocking set off")
+	t.ok(land.staff.trips.held.skip.has(walled), "the walled-in crate is left out for a while")
+	t.eq(mo().trip.drops[0].kind, "menu", "%s" % [mo().trip])
 
 
 func test_two_stockers_one_stack(t):
@@ -325,6 +350,41 @@ func test_old_save_food_crate(t):
 	t.eq(count(plain_crate, ROTTEN), 0, "not the back store")
 
 
+# The best of five, as test_planning_is_quick_on_a_full_land, with a bin and some rotten food on the land. The bar is twice
+# a 5 ms budget, so another Godot running doesn't fail it.
+func test_bin_runs_are_quick_on_a_full_land(t):
+	full_land()
+	var state := land.state
+	_full_land_build({"what": "bin", "cell": Vector2i(40, 30)})
+	var rotten := 0
+	for id: int in state.builds:
+		var build: Dictionary = state.builds[id]
+		if build.what == "crate" and build.slots[2] == null:
+			build.slots[2] = {"item": ROTTEN, "count": 2}
+			rotten += 1
+			if rotten >= 20:
+				break
+	var none := Stocking.no_holds()
+	t.ok(not Stocking.bin_run(state, Vector2(44, 30), none).is_empty(), "")
+	var warm := 1 << 30
+	var shop := 1 << 30
+	var tidy := 1 << 30
+	var shops := Stocking.shop_storage(state)
+	for i in 5:
+		Stocking.bin_run(state, Vector2(44, 30), none)
+		var began := Time.get_ticks_usec()
+		Stocking.bin_run(state, Vector2(44, 30), none)
+		warm = mini(warm, Time.get_ticks_usec() - began)
+		began = Time.get_ticks_usec()
+		Stocking.bin_run(state, Vector2(44, 30), none, shops)
+		shop = mini(shop, Time.get_ticks_usec() - began)
+		began = Time.get_ticks_usec()
+		Stocking.tidy(state, Vector2(44, 30), none)
+		tidy = mini(tidy, Time.get_ticks_usec() - began)
+	print("  bin_run took %d us warm anywhere, %d us shop-only (budget 5 ms); tidy %d us" % [warm, shop, tidy])
+	t.ok(warm < 10000, "warm under 10 ms: %d us" % warm)
+
+
 # Let go at once: rotten food in their arms goes in a bin if there's one, else back where it came from, else out back, never
 # into the shop's other storage.
 func test_put_away_now_with_rotten(t):
@@ -344,6 +404,22 @@ func test_put_away_now_with_rotten(t):
 		t.eq(land.today.thrown_out, 4 if case == "bin" else 0, case)
 		t.eq(count(crate_in, ROTTEN), 4 if case == "from" else 0, case)
 		t.eq(count(back, ROTTEN), 4 if case == "back" else 0, case)
+
+
+# Rotten food from a shop crate and from out back, let go at once with no bin: each place only takes back what it gave.
+func test_put_away_now_gives_back_only_what_came_from_there(t):
+	shop()
+	var shelves := put("shelves", Vector2i(26, 10))
+	stocker()
+	var walker := mo()
+	walker.loads = [{"item": ROTTEN, "many": 4, "from": crate_in, "cell": Vector2i(22, 11)},
+		{"item": ROTTEN, "many": 6, "from": back, "cell": Vector2i(60, 40)}]
+	land.staff.trips.put_away_now(walker)
+	t.eq(walker.loads, [], "")
+	t.eq(count(crate_in, ROTTEN), 4, "the shop crate gets back only its own")
+	t.eq(count(back, ROTTEN), 6, "")
+	t.eq(shop_rotten(), {crate_in: 4}, "no shop storage gains rot it didn't give")
+	t.eq(count(shelves, ROTTEN), 0, "")
 
 
 # A helper called back with rotten food in their arms: a bin, else where it came from, else out back.
