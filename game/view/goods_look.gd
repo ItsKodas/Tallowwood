@@ -291,6 +291,23 @@ static func _flower(blocks: Blocks, foot: Vector3, high: float, number: int) -> 
 	blocks.box(foot + Vector3.UP * high, Vector3(0.12, 0.07, 0.12), Paint.FLOWERS[number % Paint.FLOWERS.size()])
 
 
+# Straight on a hotbox's tray, with no plate: hot chips standing in red and white paper bags, gold at the top, and wings
+# heaped in open brown boxes.
+const CHIP_BAG := Color("d8402f")
+const WING_BOX := Color("b08a5a")
+
+
+static func _hot_snack(blocks: Blocks, item: String, at: Vector3, size: Vector3, number: int) -> void:
+	var colors: Array = DISH_COLORS[item]
+	if item == "hot_chips":
+		blocks.box(at + Vector3.DOWN * size.y * 0.12, size * Vector3(0.7, 0.66, 0.55), CHIP_BAG)
+		blocks.box(at + Vector3.DOWN * size.y * 0.06, size * Vector3(0.72, 0.18, 0.57), Paint.CHINA)
+		blocks.lump(at + Vector3.UP * size.y * 0.27, size * Vector3(0.62, 0.3, 0.46), colors[number % 2], 6)
+		return
+	blocks.box(at + Vector3.DOWN * size.y * 0.32, size * Vector3(0.88, 0.26, 0.82), WING_BOX)
+	blocks.lump(at + Vector3.DOWN * size.y * 0.12, size * Vector3(0.74, 0.34, 0.66), colors[number % 2], 6)
+
+
 static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck: RandomNumberGenerator, number: int) -> void:
 	var off := Vector3(luck.randf_range(-0.1, 0.1), 0.0, luck.randf_range(-0.1, 0.1)) * size
 	if COLORS.has(item):
@@ -313,6 +330,9 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 		blocks.box(at + Vector3(-size.x * 0.14, -size.y * 0.16, 0.0), size * Vector3(0.4, 0.3, 0.6), BREAD)
 		for i in 2:
 			blocks.box(at + Vector3(size.x * (0.1 + i * 0.18), -size.y * 0.08, 0.0), size * Vector3(0.14, 0.26, 0.7), SNAGS[i])
+		return
+	if Dishes.is_hot(item):
+		_hot_snack(blocks, item, at, size, number)
 		return
 	if Dishes.is_dish(item):
 		# On a white plate.

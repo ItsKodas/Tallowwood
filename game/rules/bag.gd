@@ -33,20 +33,25 @@ static func is_empty(slots: Array) -> bool:
 	return slots.all(func(slot): return slot == null)
 
 
-# The slot's day, off and at, and nothing else.
+# The slot's day, off, at and hot, and nothing else.
 static func stamp_of(slot: Dictionary) -> Dictionary:
 	var out := {}
-	for key in ["day", "off", "at"]:
+	for key in ["day", "off", "at", "hot"]:
 		if slot.has(key):
 			out[key] = slot[key]
 	return out
 
 
-# True if this slot holds the item and, for food, of the same day as like (a stamp; {} is fresh today).
+# True if this slot holds the item and, for food, of the same day as like (a stamp; {} is fresh today). Hot food also went in
+# within the same game hour.
 static func same_stack(slot: Variant, item: String, like: Dictionary) -> bool:
 	if slot == null or slot.item != item:
 		return false
-	return not Ages.is_food(item) or Ages.day_of(slot) == Ages.day_of(like)
+	if not Ages.is_food(item):
+		return true
+	if Ages.day_of(slot) != Ages.day_of(like):
+		return false
+	return not Dishes.is_hot(item) or floori(slot.get("hot", 0.0)) == floori(like.get("hot", 0.0))
 
 
 # The slot with this many in it, keeping its other fields. A stack that takes goods keeps the older stamp: an empty like is
@@ -116,13 +121,22 @@ static func fits(slots: Array, goods: Dictionary) -> bool:
 
 
 # Takes up to this many and says how many it got. Food goes oldest first, then from the last slots; anything else from the last
-# slots. Adds a {count, ...stamp} record to took for each stack it took from.
+# slots. Hot food comes only from stacks still hot, the one that dries soonest first. Adds a {count, ...stamp} record to took
+# for each stack it took from.
 static func take(slots: Array, item: String, many: int, took: Array = []) -> int:
 	var order := []
+	var is_hot := Dishes.is_hot(item)
 	for i in range(slots.size() - 1, -1, -1):
-		if slots[i] != null and slots[i].item == item:
+		if slots[i] != null and slots[i].item == item and (not is_hot or Hot.slot_is_hot(slots[i])):
 			order.append(i)
-	if Ages.is_food(item):
+	if is_hot:
+		order.sort_custom(func(a, b):
+			var ha: float = slots[a].hot
+			var hb: float = slots[b].hot
+			if ha != hb:
+				return ha < hb
+			return a > b)
+	elif Ages.is_food(item):
 		order.sort_custom(func(a, b):
 			var da := Ages.day_of(slots[a])
 			var db := Ages.day_of(slots[b])

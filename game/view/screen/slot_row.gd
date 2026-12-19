@@ -24,6 +24,16 @@ const WATER_UP := 2
 const WATER_COLOR := Color("5f9fe0")
 # The bright fridge mark's cold blue, apart from the salmon of StorageMap.STRAY.
 const BRIGHT_MARK := Color("7fd0ff")
+# The hotbox's flame mark: orange round a yellow core, as Sparks.flames burn.
+const FLAME := Color("f58f34")
+const FLAME_CORE := Color("fdd97a")
+# Its pixels, 3 by 4 from the top left: a tip, then wider, with the core low down where a flame burns hottest.
+const FLAME_PIXELS := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2), Vector2i(2, 2), Vector2i(0, 3), Vector2i(2, 3)]
+const FLAME_CORE_PIXELS := [Vector2i(1, 2), Vector2i(1, 3)]
+# A faint mark is see-through, so it's there without shouting.
+const FAINT_ALPHA := 0.5
+# The wisp over hot food: pale and a little see-through.
+const WISP := Color(0.94, 0.93, 0.9, 0.8)
 
 var slots := []:
 	set(value):
@@ -69,8 +79,8 @@ var water := -1:
 			water = value
 			queue_redraw()
 
-# Where this row keeps things, for the food in it: "fridge", "shelf" (any other storage), or "" for hands, the hotbar, the
-# backpack and the Storage app.
+# Where this row keeps things, for the food in it: "fridge", "hotbox", "shelf" (any other storage), or "" for hands, the
+# hotbar, the backpack and the Storage app.
 var place := "":
 	set(value):
 		if place != value:
@@ -251,6 +261,8 @@ func _draw() -> void:
 			brush.picture(Icons.texture(slots[i].item), corner, tint)
 			if stage_of(slots[i]) == 2:
 				_draw_spots(slots[i].item, corner, brush.each, tint.a)
+			if i != faded and Dishes.is_hot(slots[i].item) and Hot.slot_is_hot(slots[i]):
+				_draw_wisp(rect, brush.each)
 		# On top, so a picture never hides part of it.
 		if i < keys.size():
 			brush.words(keys[i], rect.position + Vector2(4.0, 5.0) * brush.each, Brush.WORDS - 4, Chunky.FAINT)
@@ -264,15 +276,32 @@ func _draw() -> void:
 			brush.words(text, rect.end - Vector2(wide / 2.0 + brush.each * 1.5, brush.each * 4.0))
 		var mark := mark_of(slots[i], place, in_shop)
 		if mark > 0:
-			_draw_mark(rect, brush.each, mark)
+			_draw_mark(rect, brush.each, mark, Ages.best_place(slots[i].item))
 
 
-# A tiny fridge, 3 by 4 pixels, in the top right corner a pixel in from the border: a door with a line across it.
-func _draw_mark(rect: Rect2, each: float, level: int) -> void:
-	var colour := BRIGHT_MARK if level == 2 else Color(PlainLook.FAINT, 0.5)
+# Where the food keeps best, 3 by 4 pixels in the top right corner a pixel in from the border: for "hotbox" a flame, and
+# otherwise a tiny fridge, a door with a line across it. Bright at level 2, faint at 1.
+func _draw_mark(rect: Rect2, each: float, level: int, best: String) -> void:
 	var corner := Vector2(rect.end.x - 5.0 * each, rect.position.y + 2.0 * each)
+	if best == "hotbox":
+		var alpha := 1.0 if level == 2 else FAINT_ALPHA
+		for pixel in FLAME_PIXELS:
+			draw_rect(Rect2(corner + Vector2(pixel) * each, Vector2.ONE * each), Color(FLAME, alpha))
+		for pixel in FLAME_CORE_PIXELS:
+			draw_rect(Rect2(corner + Vector2(pixel) * each, Vector2.ONE * each), Color(FLAME_CORE, alpha))
+		return
+	var colour := BRIGHT_MARK if level == 2 else Color(PlainLook.FAINT, FAINT_ALPHA)
 	draw_rect(Rect2(corner, Vector2(3, 4) * each), colour)
 	draw_rect(Rect2(corner + Vector2(0, 1) * each, Vector2(3, 1) * each), Color(Brush.DARK, 0.7))
+
+
+# Steam off hot food: two pale pixels above the picture, one up and to the side of the other, swapping sides each game hour so
+# it reads as rising. The HUD's plates box draws the same.
+func _draw_wisp(rect: Rect2, each: float) -> void:
+	var side := 1 if posmod(floori(Ages.now), 2) == 0 else -1
+	var middle := rect.position + Vector2(floorf(CELL / 2.0), 0.0) * each
+	draw_rect(Rect2(middle + Vector2(0, 2) * each, Vector2.ONE * each), WISP)
+	draw_rect(Rect2(middle + Vector2(side, 1) * each, Vector2.ONE * each), WISP)
 
 
 # Dark specks on top of the picture, each one of its own pixels.

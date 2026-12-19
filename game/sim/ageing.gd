@@ -3,7 +3,8 @@ extends RefCounted
 
 # Food getting older, on the host only: once a game hour and at the end of the day. Food nobody's stamped yet gets its day
 # and the hour it goes off where it's kept; food that's changed place is rated again for where it is now; and produce whose
-# hour has come turns into rotten food, onto rotten food in the same row where there's room, and the rest in its own slot.
+# hour has come, or a hot dish dried out in a hotbox, turns into rotten food, onto rotten food in the same row where there's
+# room, and the rest in its own slot.
 # Dishes only get a day: Kitchen.spoil counts their nights. Only builds and people whose slots really changed are sent.
 # Every PC reads ages off the stamps and the synced clock (Ages.set_clock), so nothing else is.
 
@@ -85,6 +86,11 @@ func _aged(row: Array, at: String) -> Variant:
 			continue
 		var item: String = slot.item
 		var now_slot: Dictionary = slot
+		if at == "hotbox" and Dishes.is_hot(item) and not Hot.slot_is_hot(slot):
+			if out == null:
+				out = row.duplicate()
+			_rot(out, i)
+			continue
 		if Ages.LIVES.has(item):
 			if not slot.has("off") or slot.get("at", "") != at:
 				now_slot = slot.merged(Ages.moved(slot, at), true)

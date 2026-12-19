@@ -338,6 +338,8 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 	for id in _drawn:
 		if _drawn[id].has("smoke"):
 			_drawn[id].smoke.emitting = id in cooking and _drawn[id].build.left <= 0
+		if _drawn[id].has("steam"):
+			_drawn[id].steam.emitting = steams(_drawn[id].build)
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
 		if one.pop > 0.0:
@@ -359,6 +361,11 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 	if _halo != null:
 		var share := lerpf(HALO_DUSK, 1.0, dark)
 		_halo.albedo_color = Color(HALO.r * share, HALO.g * share, HALO.b * share, HALO.a)
+
+
+# A finished hotbox steams while any food in it is still hot, by the clock every PC reads.
+static func steams(build: Dictionary) -> bool:
+	return build.left <= 0 and build.get("slots", []).any(func(slot): return slot != null and Dishes.is_hot(slot.item) and Hot.slot_is_hot(slot))
 
 
 # Of the barbecues someone's grilling at, the ones that are here and finished.
@@ -464,6 +471,10 @@ func _make(build: Dictionary) -> Dictionary:
 		out.smoke = Sparks.smoke(0.2)
 		out.smoke.position = Vector3.UP * 0.72
 		node.add_child(out.smoke)
+	if build.what == "hotbox":
+		out.steam = Sparks.steam(0.25)
+		out.steam.position = Vector3.UP * (BuildLook.HOTBOX_TO + 0.1)
+		node.add_child(out.steam)
 	if Things.BUILDS[build.what].get("is_bed", false):
 		out.covers = MeshInstance3D.new()
 		out.covers.mesh = BuildLook.covers(build.what)

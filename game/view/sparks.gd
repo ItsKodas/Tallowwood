@@ -1,7 +1,7 @@
 class_name Sparks
 extends RefCounted
 
-# Small moving things made of little cubes: flames, embers and chips. And the soft glow around a light.
+# Small moving things made of little cubes: flames, embers, smoke, steam and chips. And the soft glow around a light.
 
 
 static func flames(width: float) -> CPUParticles3D:
@@ -34,6 +34,18 @@ static func smoke(width: float) -> CPUParticles3D:
 	out.gravity = Vector3(0.14, 0.05, 0.06)
 	out.scale_amount_curve = _curve(0.6, 1.7)
 	out.color_ramp = _ramp([Color(0.86, 0.85, 0.83, 0.75), Color(0.74, 0.74, 0.76, 0.4), Color(0.7, 0.7, 0.72, 0.0)])
+	return out
+
+
+# Pale and see-through, a few at a time, rising slowly off hot food.
+static func steam(width: float) -> CPUParticles3D:
+	var out := _cubes(6, 2.0, 0.1, width)
+	out.direction = Vector3.UP
+	out.spread = 6.0
+	out.initial_velocity_min = 0.18
+	out.initial_velocity_max = 0.32
+	out.scale_amount_curve = _curve(0.8, 1.5)
+	out.color_ramp = _ramp([Color(0.97, 0.96, 0.94, 0.0), Color(0.97, 0.96, 0.94, 0.65), Color(0.93, 0.93, 0.95, 0.0)])
 	return out
 
 

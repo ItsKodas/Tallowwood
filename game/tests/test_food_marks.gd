@@ -6,9 +6,9 @@ extends RefCounted
 class Spy extends SlotRow:
 	var marked := []
 
-	func _draw_mark(rect: Rect2, each: float, level: int) -> void:
+	func _draw_mark(rect: Rect2, each: float, level: int, best: String) -> void:
 		marked.append(level)
-		super(rect, each, level)
+		super(rect, each, level, best)
 
 
 func _reset() -> void:

@@ -105,7 +105,8 @@ static func moved(slot: Dictionary, to: String) -> Dictionary:
 	return {"day": day_of(slot), "off": now + share_left * life(item, to), "at": to}
 
 
-# Of two stamps, the worse: the earlier day and the earlier time it goes off. The place stays the first's.
+# Of two stamps, the worse: the earlier day, the earlier time it goes off and the earlier time it dries out (no hot is cold).
+# The place stays the first's.
 static func older(a: Dictionary, b: Dictionary) -> Dictionary:
 	var got := {"day": mini(day_of(a), day_of(b))}
 	if a.has("off") and b.has("off"):
@@ -116,6 +117,8 @@ static func older(a: Dictionary, b: Dictionary) -> Dictionary:
 		got["at"] = a.at
 	elif b.has("at"):
 		got["at"] = b.at
+	if a.has("hot") or b.has("hot"):
+		got["hot"] = minf(a.get("hot", 0.0), b.get("hot", 0.0))
 	return got
 
 
@@ -129,10 +132,13 @@ static func hours_left(slot: Dictionary) -> float:
 
 
 # 0 fresh, 1 use it today, 2 on the turn, 3 rotten. A dish made today in a fridge is fresh; any other dish is to be used today.
+# A hot dish is fresh while it's hot, and gone cold it's dull.
 static func stage(slot: Dictionary, in_fridge := false) -> int:
 	var item: String = slot.get("item", "")
 	if is_waste(item):
 		return 3
+	if Dishes.is_hot(item):
+		return 0 if Hot.slot_is_hot(slot) else 1
 	if by_nights(item):
 		return 0 if in_fridge and day_of(slot) >= today else 1
 	if not LIVES.has(item):
@@ -169,14 +175,16 @@ static func best_place(item: String) -> String:
 
 
 # The words for food kept at a place ("" for hands and the like). Food that keeps better elsewhere is told so first, unless
-# it's in a shop's storage, where the Stocker never fills a fridge; a dish's own
-# time words already name the fridge.
+# it's in a shop's storage, where the Stocker never fills a fridge; a dish's own time words already name the fridge. Hot food
+# says how long it keeps hot in its hotbox (Hot.slot_words).
 static func words(slot: Dictionary, place := "", in_shop := false) -> String:
 	var item: String = slot.get("item", "")
 	if item == ROTTEN:
 		return "Rotten. Throw it in a bin."
 	if item == BURNT:
 		return "Burnt. Throw it in a bin."
+	if Dishes.is_hot(item):
+		return Hot.slot_words(slot)
 	var in_fridge := place == "fridge"
 	var best := best_place(item)
 	if place != "" and not in_shop and best != "" and place != best and not by_nights(item):
@@ -186,8 +194,6 @@ static func words(slot: Dictionary, place := "", in_shop := false) -> String:
 
 static func _time_words(slot: Dictionary, in_fridge: bool) -> String:
 	var item: String = slot.get("item", "")
-	if Dishes.is_hot(item):
-		return ""
 	if by_nights(item):
 		if in_fridge and day_of(slot) >= today:
 			return "Keep it in a fridge. Good till tomorrow night."
