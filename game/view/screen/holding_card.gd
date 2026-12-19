@@ -2,14 +2,12 @@ class_name HoldingCard
 extends Control
 
 # A small card above the tray's left corner that says what I'm holding: its picture and name, how many I could build with
-# what I have, the kinds of its shape, and the keys that work on it. Taking down shows the bin and no count.
+# what I have, the kinds of its shape, and the keys that work on it.
 
 const ROOM := 8.0
 # Between the picture and the words beside it, and between one row and the next.
 const GAP := 8.0
 const CHIP_GAP := 3.0
-const TAKE_DOWN := "Take down"
-const BIN := "bin"
 
 # How many times it has been made again, for tests.
 var refreshes := 0
@@ -36,7 +34,7 @@ func _ready() -> void:
 	_fit()
 
 
-# what is a piece, a build, BuildMode.TAKE_DOWN, or "" to hide the card. has says how many of something I have, and is_counted is false to leave the count off.
+# what is a piece, a build, or "" to hide the card. has says how many of something I have, and is_counted is false to leave the count off.
 func show_holding(what: String, keys: Array, has: Callable, is_counted := true) -> void:
 	refreshes += 1
 	_what = what
@@ -48,9 +46,7 @@ func show_holding(what: String, keys: Array, has: Callable, is_counted := true) 
 	_kinds = []
 	_cost = {}
 	_shot = null
-	if what == BuildMode.TAKE_DOWN:
-		_name = TAKE_DOWN
-	elif what != "":
+	if what != "":
 		var kind: Dictionary = Things.PIECES[what] if Things.PIECES.has(what) else Things.BUILDS[what]
 		_name = kind.name
 		_cost = kind.get("cost", {})
@@ -144,11 +140,7 @@ func _draw() -> void:
 	brush.box(Rect2(Vector2.ZERO, size), Brush.DARK, Brush.LIGHT)
 	var picture := _picture()
 	var corner := Vector2(ROOM, ROOM)
-	if _what == BuildMode.TAKE_DOWN:
-		var bin := Icons.texture(BIN)
-		var big := bin.get_size() * maxf(roundf(picture.y / bin.get_size().y), 1.0)
-		draw_texture_rect(bin, Rect2(Brush.snapped_on(self, corner + ((picture - big) / 2.0).round()), big), false)
-	elif _shot != null:
+	if _shot != null:
 		draw_texture_rect(_shot, Rect2(Brush.snapped_on(self, corner), picture), false)
 	var words := _words_size()
 	var left := ROOM + picture.x + GAP

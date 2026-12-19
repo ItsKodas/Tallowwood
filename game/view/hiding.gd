@@ -42,6 +42,11 @@ func clear() -> void:
 	Blocks.go_thin([])
 
 
+# Someone's been renamed. Under the new name they're looked for again.
+func forget(player: String) -> void:
+	_people.erase(player)
+
+
 # people is {player: where their spots are, from spots_on()}.
 func step(seconds: float, people: Dictionary) -> void:
 	for player in _people.keys():

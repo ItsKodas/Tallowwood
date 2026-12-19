@@ -3,7 +3,9 @@ extends "res://tests/helper.gd"
 # A whole game screen with Sam on the land, for build mode tests. Everything goes through main's own input.
 
 var main: Main
+const TEST_FOLDER := "user://build_main_tests/"
 var _was := []
+var _folder_was := "user://"
 
 
 func open_main() -> void:
@@ -15,6 +17,9 @@ func open_main() -> void:
 	Session.state = land.state
 	Session.me = SAM
 	Session.world = land
+	_folder_was = Session.folder
+	Session.folder = TEST_FOLDER
+	DirAccess.make_dir_recursive_absolute(TEST_FOLDER)
 	main = load("res://view/main.tscn").instantiate()
 	main.reads_command_line = false
 	main.uses_router = false
@@ -30,13 +35,27 @@ func open_main() -> void:
 
 
 func close_main() -> void:
-	for action in ["move_left", "move_right", "move_up", "move_down"]:
+	for action in ["move_left", "move_right", "move_up", "move_down", "pan_left", "pan_right", "pan_up", "pan_down"]:
 		Input.action_release(action)
 	main.free()
+	Keys.build_swap = false
 	DirAccess.remove_absolute("user://test_view.cfg")
+	remove_folder(TEST_FOLDER)
+	Session.folder = _folder_was
 	Session.state = _was[0]
 	Session.me = _was[1]
 	Session.world = _was[2]
+
+
+# A folder and everything in it, so a test leaves nothing in the user folder.
+func remove_folder(path: String) -> void:
+	if not DirAccess.dir_exists_absolute(path):
+		return
+	for file in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(file))
+	for sub in DirAccess.get_directories_at(path):
+		remove_folder(path.path_join(sub))
+	DirAccess.remove_absolute(path)
 
 
 func press(key: Key) -> void:

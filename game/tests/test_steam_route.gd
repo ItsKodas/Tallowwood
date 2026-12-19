@@ -86,7 +86,7 @@ func test_big_message_arrives_whole(t) -> void:
 	land.resize(900000)
 	for i in land.size():
 		land[i] = randi() % 256
-	var welcome := {"player": "Jo", "position": Vector2.ZERO, "facing": 0.0, "state": {"bytes": land}, "party": "", "steam_host": ""}
+	var welcome := {"player": "Jo", "position": Vector2.ZERO, "facing": 0.0, "state": {"bytes": land}, "party": "", "steam_host": "", "is_new": false}
 	t.ok(Messages.pack("welcome", welcome).size() > SteamRoute.PART_BYTES * 1.5, "too big for one Steam message")
 	t.ok(Messages.pack("welcome", welcome).size() < Messages.KINDS.welcome.most_bytes, "but not for a welcome")
 	host.send([2], "welcome", welcome)

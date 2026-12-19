@@ -19,7 +19,7 @@ const COUNTDOWN_SECONDS := 30.0
 const EXPECT_SECONDS := 5.0
 # How quickly my character turns to face the job.
 const TURN_SPEED := 12.0
-# Jobs done with one blow. Finishing a build takes as many as it has left.
+# Jobs done with one blow. Finishing a build takes as many as it has left, and so does working at a planned move.
 const _ONE_BLOW := [Jobs.PIECE, Jobs.WANT, Jobs.TAKE_DOWN, Jobs.TAKE_PIECE, Jobs.CLEAR_SOIL, Jobs.UNPLAN]
 
 var jobs := Jobs.new()
@@ -59,6 +59,10 @@ var _until_unwant := 0.0
 var _is_held := false
 # Asked to put back what I was carrying, once, till it's down.
 var _putting_back := false
+# Asked to pause for this step: I'm walking my character myself in Build.
+var _is_paused := false
+# For a planned move, the end my character's way was found for: 0 where it is, 1 where it's going.
+var _end := -1
 # Plans I've asked for in Build and am waiting to see arrive, one for each drag or click:
 # {pending: {match: job}, ready: [job], from, left: seconds}. A job here is {kind, place}.
 var _batches: Array[Dictionary] = []
@@ -79,22 +83,28 @@ func step(seconds: float, in_build: bool, is_waiting := false) -> void:
 	_keep_or_put_back()
 
 
-# Whatever I'm carrying goes back where it was unless I'm on the job of carrying it.
+# Whatever I'm carrying goes back where it was: nothing on my jobs carries anything now, but a save from before may have
+# my character holding something.
 func _keep_or_put_back() -> void:
 	var carried: int = _session.state.get("carrying", {}).get(_session.me, 0)
 	if carried == 0:
 		_putting_back = false
-		return
-	var job := _job(_serial)
-	if not job.is_empty() and job.kind == Jobs.MOVE and Jobs.id_of(_session.state, job) == carried and not _is_held:
 		return
 	if not _putting_back:
 		_putting_back = true
 		_session.ask("carry", {"id": 0}, "carry")
 
 
+# Called every frame while I'm walking my character myself in Build: it stops where it is and goes to no job, and carries on
+# down the list once this isn't called.
+func pause() -> void:
+	_is_paused = true
+
+
 func _step_jobs(seconds: float, in_build: bool) -> void:
 	_step_batches(seconds)
+	var is_paused := _is_paused
+	_is_paused = false
 	var state: Dictionary = _session.state
 	var me: String = _session.me
 	var person: Dictionary = state.get("people", {}).get(me, {})
@@ -113,6 +123,9 @@ func _step_jobs(seconds: float, in_build: bool) -> void:
 	if in_build:
 		_is_held = false
 	if _is_held:
+		return
+	if is_paused:
+		_stop()
 		return
 	_until_retry -= seconds
 	if _until_retry <= 0.0:
@@ -214,10 +227,14 @@ func _settle() -> void:
 
 
 # News from the host: what's done drops off the list, and what's waiting may be able to go on. What I planned in Build
-# arriving goes on the list.
-func heard(change: Dictionary, in_build: bool) -> void:
+# arriving goes on the list. on_build_side: in build mode, I'm on the Build side, not Plan, where a move is left for whoever
+# does it.
+func heard(change: Dictionary, in_build: bool, on_build_side := true) -> void:
 	var state: Dictionary = _session.state
 	match change.get("do", ""):
+		# Before the list is pruned, or clearing their plans would look done.
+		"renamed":
+			jobs.renamed(change.from, change.to)
 		"plans":
 			if change.what != "" and change.by == _session.me:
 				for at in change.list:
@@ -225,15 +242,21 @@ func heard(change: Dictionary, in_build: bool) -> void:
 		"wanted":
 			if change.want != null and change.want.get("by", "") == _session.me:
 				_arrived({"kind": Jobs.WANT, "place": Jobs.place_of(change.want)})
-		# Picked up: now it's carried to where it's going.
-		"carrying":
-			var job := _job(_serial)
-			if change.name == _session.me and change.id != 0 and not job.is_empty() and job.kind == Jobs.MOVE:
-				_awaiting = 0.0
-				_closer.erase(_serial)
-				_find_way(state, job, _goals(state, job))
+		# A move I've just planned in Build goes on my jobs. Only its planning is new: every swing at it is news too.
+		"move_plan":
+			if change.move != null and change.get("new", false) and change.move.by == _session.me and in_build and on_build_side:
+				add(Jobs.SHIFT, {"move": change.id}, _body.spot)
+		# What's moved has gone from where it was, and something else may have moved in there.
+		"moved":
+			jobs.drop_moved(state, change)
 	_settle()
 	jobs.prune(state)
+	# All packed up: on to where it's going.
+	var job := _job(_serial)
+	if change.get("do", "") == "move_plan" and not job.is_empty() and job.kind == Jobs.SHIFT and job.place.move == change.id and Jobs.end_of(state, job) != _end:
+		_swing = 0.0
+		_closer.erase(_serial)
+		_find_way(state, job, _goals(state, job))
 	match change.get("do", ""):
 		"piece", "wild", "plans", "roof", "unroof", "door", "soil", "garden", "wanted":
 			jobs.wake(state, "land", null, in_build)
@@ -244,6 +267,13 @@ func heard(change: Dictionary, in_build: bool) -> void:
 		"person":
 			if change.name == _session.me:
 				jobs.wake(state, "goods", null, in_build)
+		# Someone's swung at it: whatever it was waiting for, my job at it tries again.
+		"move_plan":
+			if in_build:
+				for one in jobs.list:
+					if one.kind == Jobs.SHIFT and one.place.move == change.id:
+						one.why = ""
+						one.erase("later")
 
 
 # I've taken over: stop at once, and keep the list for when I'm back in build mode.
@@ -291,18 +321,28 @@ func _pick(state: Dictionary, me: String, in_build: bool) -> Dictionary:
 
 func _start(state: Dictionary, job: Dictionary) -> void:
 	_let_go()
+	job.erase("later")
 	_serial = job.serial
 	_find_way(state, job, _goals(state, job))
 	_head_for(state, job)
 
 
 func _goals(state: Dictionary, job: Dictionary) -> Dictionary:
+	if job.kind == Jobs.SHIFT:
+		_end = Jobs.end_of(state, job)
 	return Jobs.goals(state, job, _blocked.call(), _body.spot)
 
 
 func _find_way(state: Dictionary, job: Dictionary, goals: Dictionary) -> void:
 	_route = null
-	_is_there = goals.has(Vector2i(_body.spot.floor()))
+	var cell := Vector2i(_body.spot.floor())
+	_is_there = goals.has(cell)
+	# At a planned move, somewhere in the tile isn't enough: right by where it lands, my character's in its way.
+	if _is_there and job.kind == Jobs.SHIFT and not Jobs.is_clear_of_move(state, job, _body.spot):
+		_is_there = false
+		var way: Array[Vector2] = [_body.spot, Vector2(cell) + Vector2.ONE * 0.5]
+		_route = Route.new(way)
+		return
 	if _is_there:
 		return
 	_route = Route.find(_body.spot, goals, _blocked.call())
@@ -346,14 +386,6 @@ func _walk(state: Dictionary, job: Dictionary, seconds: float) -> void:
 func _work(state: Dictionary, job: Dictionary, seconds: float) -> void:
 	_doing = Jobs.BUILDING
 	_awaiting -= seconds
-	# Picking up and setting down take no hammer.
-	if job.kind == Jobs.MOVE:
-		_doing = Jobs.CARRYING
-		_body.work = ""
-		if _awaiting <= 0.0 and not Jobs.is_done(state, job):
-			_ask(state, job)
-			_awaiting = ANSWER_SECONDS
-		return
 	var person: Dictionary = state.people[_session.me]
 	var pace := Homestead.swing_seconds(person, state.hour)
 	if _swing <= 0.0:
@@ -396,14 +428,8 @@ func _ask(state: Dictionary, job: Dictionary) -> void:
 			_session.ask("hammer", {"id": Jobs.id_of(state, job)}, tag)
 		Jobs.TAKE_DOWN:
 			_session.ask("take_down", {"id": Jobs.id_of(state, job)}, tag)
-		Jobs.MOVE:
-			var id := Jobs.id_of(state, job)
-			if Homestead.carried_by(state, id) == _session.me:
-				var to: Dictionary = place.to.duplicate()
-				to.erase("what")
-				_session.ask("move", to.merged({"id": id}), tag)
-			else:
-				_session.ask("carry", {"id": id}, tag)
+		Jobs.SHIFT:
+			_session.ask("work_move", {"id": place.move}, tag)
 		Jobs.CLEAR_SOIL:
 			_session.ask("clear_soil", {"cell": place.cell, "what": place.what}, tag)
 		Jobs.UNPLAN:
@@ -473,6 +499,7 @@ func _let_go() -> void:
 	_swing = 0.0
 	_awaiting = 0.0
 	_doing = ""
+	_end = -1
 
 
 func _stop() -> void:

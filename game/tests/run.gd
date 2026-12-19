@@ -4,6 +4,8 @@ extends SceneTree
 const TEST_DIR := "res://tests"
 const TIME_LIMIT_SECONDS := 900
 const TEST_UI_SIZE := "user://test_ui_size.cfg"
+const TEST_ALL_VOLUME := "user://test_all.json"
+const TEST_KEYS := "user://test_keys.cfg"
 
 
 class ErrorCatcher extends Logger:
@@ -118,6 +120,11 @@ func _initialize() -> void:
 	# The UI size picked while playing on this PC stays out of the tests: every Main here starts at the usual size.
 	UiSize.kept_in = TEST_UI_SIZE
 	DirAccess.remove_absolute(TEST_UI_SIZE)
+	AllVolume.kept_in = TEST_ALL_VOLUME
+	DirAccess.remove_absolute(TEST_ALL_VOLUME)
+	Keys.kept_in = TEST_KEYS
+	DirAccess.remove_absolute(TEST_KEYS)
+	Keys.start()
 	_window = [root.size, root.content_scale_size, root.content_scale_factor, root.mode]
 	var files := _test_files()
 	if files.is_empty():
@@ -144,6 +151,8 @@ func _test_files() -> Array[String]:
 
 
 func _run_file(path: String) -> void:
+	# Settings opens on the tab last used, which mustn't carry from one file to the next.
+	load("res://view/around/settings_panel.gd").set("last_tab", "Sound")
 	_catcher.take()
 	var script = load(path)
 	var load_errors := _catcher.take()

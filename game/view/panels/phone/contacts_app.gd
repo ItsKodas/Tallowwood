@@ -40,7 +40,7 @@ func _book() -> Dictionary:
 func show_all() -> void:
 	id = 0
 	_clear()
-	add_child(PhonePanel.head("Contacts", go_back))
+	add_child(PhonePanel.head("Contacts"))
 	var book := _book()
 	if book.is_empty():
 		add_child(PhonePanel.words(EMPTY, Brush.WORDS, Brush.LIGHT))
@@ -64,7 +64,7 @@ func show_one(who: int) -> void:
 	id = who
 	_clear()
 	var name := RestTalk.name_of(who)
-	add_child(PhonePanel.head(name, go_back))
+	add_child(PhonePanel.head(name))
 	add_child(Chunky.row([StaffFaceBig.new(Faces.of(Known.look_of(Session.state, who, book[who].kind))), PhonePanel.words("Drives %s.%s" % [KINDS.get(book[who].kind, "a car"), " Works here." if _works_here(who) else ""], Brush.WORDS, Brush.LIGHT, PhonePanel.SCREEN_WIDTH - 90.0)], 12))
 	if not _works_here(who):
 		ring_button = ChunkyButton.new([{"words": "Ring: come by"}], func(): Session.ask("ring", {"id": who}), true)

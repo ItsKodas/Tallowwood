@@ -3,7 +3,7 @@ extends RefCounted
 
 # Letters for road signs, worked out from simple shapes so the same ones come in any size. Only the ones our signs use.
 
-const LETTERS := "ACDEHIKLNOPSTUWX1-"
+const LETTERS := "ACDEGHIKLNOPRSTUWX1-"
 
 
 # One letter in a box, with lines this thick. All in small pixels.
@@ -47,6 +47,12 @@ static func _has_ink(letter: String, at: Vector2, size: Vector2, thick: float) -
 			return out < edge and (out > edge - thick * 1.1 or is_bar)
 		"P":
 			return is_left or _is_on_the_loop(at, Vector2(size.x, ceilf(size.y * 0.58)), thick, 0.0)
+		"R":
+			# Like P, with a leg that runs down and out from the bottom of the loop.
+			var loop_foot := ceilf(size.y * 0.58)
+			var leg_top := loop_foot - thick
+			var leg := lerpf(size.x * 0.35, size.x - thick / 2.0, clampf((at.y - leg_top) / (size.y - leg_top), 0.0, 1.0))
+			return is_left or _is_on_the_loop(at, Vector2(size.x, loop_foot), thick, 0.0) or at.y > leg_top and absf(at.x - leg) < thick * 0.6
 		"D":
 			return is_left or _is_on_the_loop(at, size, thick, 0.0)
 		"O":
@@ -59,6 +65,10 @@ static func _has_ink(letter: String, at: Vector2, size: Vector2, thick: float) -
 		"K":
 			var arm := lerpf(thick * 0.8, size.x, absf(at.y - size.y / 2.0) / (size.y / 2.0))
 			return is_left or at.x < arm and at.x > arm - thick * 1.5
+		"G":
+			var is_gap := at.x > size.x * 0.5 and at.y > size.y * 0.28 and at.y < size.y * 0.5
+			var is_bar := at.x > size.x * 0.5 and at.y >= size.y * 0.5 and at.y < size.y * 0.5 + thick * 0.9
+			return _is_on_the_loop(at, size, thick, 1.0) and not is_gap or is_bar
 		"S":
 			var is_side := is_left if at.y < size.y / 2.0 else is_right
 			return (is_top or is_middle or is_bottom or is_side) and _is_in_round(at, Rect2(Vector2.ZERO, size), thick * 1.25, 1.0)

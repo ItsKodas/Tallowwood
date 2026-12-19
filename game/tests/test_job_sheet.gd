@@ -242,3 +242,16 @@ func test_the_sheet_totals_what_it_needs(t):
 	await frames()
 	t.ok(sheet.words_fit(), "")
 	sheet.free()
+
+
+# A planned move's line: what it's called, one thing or how many.
+func test_a_planned_move_is_named(t):
+	begin_land()
+	var crate: int = land.state.next_id
+	land.change({"do": "build", "id": crate, "build": {"what": "crate", "cell": Vector2i(14, 8), "turn": 0, "left": 0, "by": SAM}})
+	land.stand(SAM, Vector2(15.5, 10.5))
+	var id: int = land.state.next_id
+	t.eq(land.request(SAM, "plan_move", {"ids": [crate], "ats": [], "off": Vector2i(0, 3)}), "", "")
+	t.eq(JobSheet.name_of(land.state, {"kind": Jobs.SHIFT, "place": {"move": id}}), "Move Crate", "")
+	land.state.moves[id].of = Shifts.name_of(land.state, {"ids": [1, 2], "ats": [Vector2i.ZERO]})
+	t.eq(JobSheet.name_of(land.state, {"kind": Jobs.SHIFT, "place": {"move": id}}), "Move 3 things", "")

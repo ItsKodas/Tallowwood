@@ -12,6 +12,8 @@ extends RefCounted
 const APART := 0.56
 # How much room is left for one of us.
 const PLAYER_ROOM := 0.9
+# Before a player's name, for who someone's held up by or walking through.
+const PLAYER := "player "
 # How far ahead they look for someone in the way.
 const LOOKS_AHEAD := 0.9
 # How far they step aside for someone who steps aside too. For someone who doesn't, as far as it takes, up to their room.
@@ -52,6 +54,17 @@ func new_frame(seconds := 1.0 / 60.0) -> void:
 	_given = false
 	_everyone = null
 	_boxes = null
+
+
+# A player's new name, here and with whoever's held up by them or walking through them. walkers are everyone who steps round
+# each other.
+func rename(from: String, to: String, walkers: Array) -> void:
+	People.rekey(_players, from, to)
+	_everyone = null
+	for walker: Dictionary in walkers:
+		for field in ["held_by", "through"]:
+			if walker.get(field, "") == PLAYER + from:
+				walker[field] = PLAYER + to
 
 
 # Where each of us is now: {name: spot}. Which way we're going is guessed from how far we've come since we were last heard of
@@ -229,7 +242,7 @@ func _everyone_of(others: Array) -> Array:
 		var one: Dictionary = _players[name]
 		# Not heard of anywhere new for a while, they've stopped.
 		var heading: Vector2 = Vector2.ZERO if _time - one.changed > 0.5 else one.heading
-		out.append({"key": "player " + name, "of": null, "at": one.at + heading * GUESSES_AHEAD, "room": PLAYER_ROOM, "is_walking": heading != Vector2.ZERO, "steps_aside": false, "is_player": true, "is_staff": false, "id": -1, "line": 0})
+		out.append({"key": PLAYER + name, "of": null, "at": one.at + heading * GUESSES_AHEAD, "room": PLAYER_ROOM, "is_walking": heading != Vector2.ZERO, "steps_aside": false, "is_player": true, "is_staff": false, "id": -1, "line": 0})
 	for one in others:
 		if not one.has("at"):
 			continue

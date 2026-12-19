@@ -48,7 +48,7 @@ Each of you has your own craft, and the place only runs because all of you are d
 - *(15 December 2026)* Things can be ordered from a phone or a phone book. They arrive on a pallet from another truck.
 - *(15 December 2026; private storage replaced by shop zones 18 December 2026)* You can keep some of anything back from drivers. Paths join up with each other and the road.
 - *(15 December 2026)* Across the game, Shift and click means 10 and Ctrl + Shift and click 100. On your own, opening the menu pauses the game.
-- *(16 December 2026)* What you gather goes in your hotbar, then in a backpack you wear, kept separate from the hotbar. Bigger backpacks hold more. E shows your character and backpack in the middle of the screen, C opens crafting, and B opens build mode. Things drag between hotbar and backpack, and Ctrl and click sends a stack across. ([The design](superpowers/specs/2026-12-16-backpack-design.md).)
+- *(16 December 2026; the key corrected 19 December 2026)* What you gather goes in your hotbar, then in a backpack you wear, kept separate from the hotbar. Bigger backpacks hold more. Tab (or I) shows your character and backpack in the middle of the screen, C opens crafting, and B opens build mode. Things drag between hotbar and backpack, and Ctrl and click sends a stack across. Q and E turn the view. ([The design](superpowers/specs/2026-12-16-backpack-design.md).)
 - *(17 December 2026)* B opens build mode, with a tray along the bottom and a camera that roams and glides into a straight-down view. In Plan you put down plans for free; in Build your own character walks over and builds them, using what you carry and storage nearby. Everyone has a hammer, but only in the animation: it's never an item, and its box beside the hotbar is now an Off hand slot. Building from the M map is gone. ([The design](superpowers/specs/2026-12-17-build-mode-design.md).)
 - *(18 December 2026)* Every item has tags (Food, Wood, Meal and so on). A Storage app on the phone turns it sideways to show the plot from above, where you see and set what each storage takes, by tag or item, one or many at once, with copy and paste. A shop is a zone of tiles that reaches all of itself, up to 600 tiles: its storage is that shop's, and storage outside every zone is the back store, which never sells. This replaces private storage. A Stocker on staff, and counter and prep staff in quiet moments, carry goods from the back store into shops; players carry too. ([The design](superpowers/specs/2026-12-18-storage-app-and-zones-design.md).)
 - You create shops and run them with friends, or on your own with hired employees.
@@ -105,7 +105,7 @@ It's dusk. You have a crate of tools, a patch of forest and a road. Before anyon
 
 ### Your character
 
-You make your character before you arrive, and can change anything later at a mirror.
+You make your characters on the title screen and use any of them in any save. Their clothes are kept per save.
 
 - **Gender:** choose Male or Female. It sets your figure and whether people call you he or she. Drivers talk about you when you're away ("Tell her the bread was worth the drive"), so the game needs to get it right.
 - **Looks:** body shape, skin, hair, facial hair, face, hats and work clothes. Nothing is locked to a gender.

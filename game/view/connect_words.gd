@@ -14,7 +14,9 @@ const PASSWORD_IS_FOR := "The password is for joining by IP address. If you chan
 const PASSWORD_CHANGED := "Done. Old join codes don't work any more, so send the new one."
 const PRESS_CHANGE := "Press Change to use this password."
 const BAD_PORT := "The port has to be a number from %d to %d. Leave it empty for the usual one, %d." % [PcAddresses.LOWEST_PORT, PcAddresses.HIGHEST_PORT, Session.PORT]
-const NO_NAME := "Type your name first, so the others know who you are."
+const NO_NAME := "Make your character first: press Change."
+# After NOT_FRIEND, when this PC has more than one character. The host lets in anyone who's been there before.
+const ANOTHER_CHARACTER := "You might be known there as another of your characters."
 const LOST_HOST := "Lost the connection to the host. Wait a few seconds, then press Try again. If the host's game closed, ask the host to press Load and carry on first."
 const HOST_FINISHED := "The host has closed the game. Thanks for playing!"
 # Once the router has answered, while playing.
@@ -25,6 +27,8 @@ const ROUTER_OPEN := "Your router's letting friends in."
 # For a router that didn't. The port, then where to send it.
 const ROUTER_CLOSED := "Couldn't open your router by itself. On its settings page, turn on UPnP, or forward port %d (UDP) to %s. If you've already forwarded it, you're set."
 const THIS_PC := "this PC"
+# With Open it on my router off. The port, then where to send it.
+const BY_HAND := "Open port %d (UDP) on your router to this PC, %s."
 const ROUTER_SHARED := "Friends in other houses probably can't join. Your internet provider shares this address between homes, or you have two routers. Ask your provider for a public IP address, or forward the port on both routers."
 const NO_PUBLIC_ADDRESS := "Can't find your public IP address. Check the internet's working."
 # With Steam, friends can come in through Steam whatever the port and router do.
@@ -46,6 +50,9 @@ static func about(router: Router) -> String:
 			return ROUTER_CLOSED % [router.port, router.here if router.here != "" else THIS_PC]
 		Router.SHARED:
 			return ROUTER_SHARED
+		Router.BY_HAND:
+			var at_home := PcAddresses.at_home()
+			return BY_HAND % [router.port, router.here if router.here != "" else at_home[0] if not at_home.is_empty() else THIS_PC]
 	return ASKING_ROUTER
 
 

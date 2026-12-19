@@ -13,6 +13,8 @@ const OPEN := "open"
 const CLOSED := "closed"
 # The router has no address of its own on the internet, so opening it isn't enough.
 const SHARED := "shared"
+# I turned Open it on my router off. The game doesn't touch the router, and says which port to open.
+const BY_HAND := "by_hand"
 
 # Plain text with this home's address, for when the router doesn't know it. Nothing is sent but the question.
 const ASK_WEB := "https://api.ipify.org"
@@ -39,6 +41,8 @@ var here := ""
 # Finds the router's UPNPDevice, or null. Tests have their own.
 var find := _find
 var web := ASK_WEB
+# False when I'd rather open the port on the router myself. Read when hosting starts, so it can't change under a game.
+var asks_router := true
 
 var _wanted := 0
 # The port on this PC that _thread or the last answer is about.
@@ -100,12 +104,35 @@ func _exit_tree() -> void:
 
 
 func _ask() -> void:
+	if not asks_router:
+		if _held == 0:
+			_by_hand()
+			return
+		# A port from the last host is still open. It's only closed here, and nothing new is opened.
+		var left := {"gate": _gate, "held": _held, "until": _until, "here": here, "is_same": false}
+		_asked = 0
+		_thread = Thread.new()
+		_thread.start(_work.bind(0, left, find))
+		return
 	if _wanted != _asked:
 		_say(TRYING if _wanted != 0 else "", "", _wanted)
 	var old := {"gate": _gate, "held": _held, "until": _until, "here": here, "is_same": _wanted == _asked}
 	_asked = _wanted
 	_thread = Thread.new()
 	_thread.start(_work.bind(_asked, old, find))
+
+
+# Only the web is asked, for the address. The router is left alone.
+func _by_hand() -> void:
+	_asked = _wanted
+	_since_check = 0.0
+	# Sooner while the web hasn't said the address yet, since a failed try isn't asked again by anything else.
+	_until_check = CHECK_SECONDS if _from_web != "" else TRY_AGAIN_SECONDS
+	if _wanted == 0:
+		_say("", "", 0)
+		return
+	_ask_web()
+	_say(BY_HAND, _from_web, _wanted)
 
 
 func _take(answer: Dictionary) -> void:
@@ -225,7 +252,7 @@ func _on_web_answer(result: int, code: int, _headers: PackedStringArray, body: P
 	var told := body.get_string_from_ascii().strip_edges()
 	if result == HTTPRequest.RESULT_SUCCESS and code == 200 and is_public(told):
 		_from_web = told
-		if how in [CLOSED, SHARED] or (how == OPEN and address == ""):
+		if how in [CLOSED, SHARED, BY_HAND] or (how == OPEN and address == ""):
 			_say(how, told, port)
 	else:
 		_until_web = TRY_AGAIN_SECONDS

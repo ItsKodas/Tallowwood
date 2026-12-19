@@ -51,6 +51,8 @@ var spot := Plot.START
 var facing := -PI / 4.0
 # Nobody walks while someone else has these.
 var keys := KeySwitch.new()
+# Build mode has the keys for its camera but lets my character walk on the others: build mode while it does, or null.
+var lets_walk: Object = null
 # What I'm holding, from Things.ITEMS, how many, and what I'm doing, from Messages.WORK.
 var held := ""
 var held_count := 1
@@ -204,6 +206,18 @@ func change(player: String) -> void:
 	elif not going.is_empty():
 		return
 	_people[player].lie(0.0 if Rescue.is_out(person) else -1.0 if not person.asleep else LIES_IN.get(bed.get("what", ""), 0.0))
+
+
+# Someone's been renamed: whatever's kept under the old name goes, and the next change about them shows them again. They're
+# away, so there's seldom anything.
+func forget(player: String) -> void:
+	if _people.has(player):
+		_remove(player)
+	for list in [_walks, _looks, _dressing, _sliding, _bedding]:
+		list.erase(player)
+	for both in _met.keys():
+		if player in both:
+			_met.erase(both)
 
 
 func hear(player: String, place: Dictionary) -> void:
@@ -642,10 +656,28 @@ static func _bed_of(person: Dictionary) -> Dictionary:
 	return Session.state.builds.get(person.bed, {}) if person.asleep else {}
 
 
+# Whether the keys are mine to walk with: nobody has them, or only build mode, which lets me.
+func can_walk() -> bool:
+	return keys.are_free() or lets_walk != null and keys.are_free_but(lets_walk)
+
+
+# Where the keys I walk with point, on the screen. In build mode, Swap with walking has the Pan keys walk me instead.
+func walking_keys() -> Vector2:
+	return pans() if lets_walk != null and Keys.build_swap else wasd()
+
+
+static func wasd() -> Vector2:
+	return Input.get_vector("move_left", "move_right", "move_up", "move_down")
+
+
+static func pans() -> Vector2:
+	return Input.get_vector("pan_left", "pan_right", "pan_up", "pan_down")
+
+
 func _walk(seconds: float) -> void:
 	if is_seated():
 		# Whoever walked up to it lets go first, or they'd be straight off again.
-		var is_going := keys.are_free() and Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO
+		var is_going := can_walk() and walking_keys() != Vector2.ZERO
 		_holds_on = _holds_on and is_going
 		if not is_going or _holds_on:
 			return
@@ -653,9 +685,9 @@ func _walk(seconds: float) -> void:
 	if not Walking.is_free(spot, blocked()):
 		spot = spot.move_toward(Walking.way_out(spot, blocked()), GET_OUT_SPEED * seconds)
 		return
-	if not keys.are_free():
+	if not can_walk():
 		return
-	var direction := Iso.map_direction(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
+	var direction := Iso.map_direction(walking_keys())
 	if direction == Vector2.ZERO:
 		return
 	spot = Walking.step(spot, direction, seconds, blocked(), walking_speed(Input.is_action_pressed("walk"), work != "", direction, facing))

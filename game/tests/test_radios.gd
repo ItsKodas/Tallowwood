@@ -209,7 +209,10 @@ func _scene(tree: SceneTree) -> Array:
 	land.arrive(SAM, Looks.clean({"name": SAM}))
 	land.stand(SAM, Plot.START)
 	land.take_changes()
-	var was := [Session.state, Session.me, Session.world]
+	# Leaving opens the title, which reads the characters: from a folder of its own.
+	var was := [Session.state, Session.me, Session.world, Session.folder]
+	Session.folder = "user://test_radios_%d_%d/" % [OS.get_process_id(), Time.get_ticks_usec()]
+	DirAccess.make_dir_recursive_absolute(Session.folder)
 	Session.state = land.state
 	Session.me = SAM
 	Session.world = land
@@ -235,9 +238,13 @@ func _scene(tree: SceneTree) -> Array:
 func _end_scene(tree: SceneTree, main: Main, was: Array) -> void:
 	main.queue_free()
 	await tree.process_frame
+	for file in DirAccess.get_files_at(Session.folder):
+		DirAccess.remove_absolute(Session.folder + file)
+	DirAccess.remove_absolute(Session.folder)
 	Session.state = was[0]
 	Session.me = was[1]
 	Session.world = was[2]
+	Session.folder = was[3]
 
 
 # A radio beside me, playing (streaming, for Triple J). Gives its id.
@@ -702,19 +709,22 @@ func test_radio_volume_row(t):
 	var discord := Discord.new()
 	discord.opener = func(): return null
 	main.add_child(discord)
-	var menu := EscMenu.new(main.around._music, main._sounds, main._radios.volume, night, main.ui, null, discord, "user://test_discord_view.cfg")
+	var menu := SettingsPanel.new({"music": main.around._music, "sounds": main._sounds, "radio": main._radios.volume, "all": main.all_volume, "night": night, "ui": main.ui, "discord": discord, "settings_path": "user://test_discord_view.cfg"})
 	main.around.add_child(menu)
+	menu.show_tab("Sound")
 	await tree.process_frame
 	await tree.process_frame
-	t.ok(_words(menu).has("Radio"), "the Esc menu has a Radio row: %s" % [_words(menu)])
+	t.ok(_words(menu).has("Radio"), "Settings has a Radio row: %s" % [_words(menu)])
+	menu.show_tab("Online")
+	await tree.process_frame
 	t.ok(_words(menu).has("Discord"), "and a Discord row")
 	var room := Rect2(Vector2.ZERO, main.get_viewport_rect().size)
-	t.ok(room.encloses(menu.get_global_rect()), "the Esc menu fits: %s in %s" % [menu.get_global_rect(), room])
-	menu._show_page("How to play", EscMenu._keys())
+	t.ok(room.encloses(menu.get_global_rect()), "Settings fits: %s in %s" % [menu.get_global_rect(), room])
+	menu.show_tab("Controls")
 	await tree.process_frame
 	await tree.process_frame
-	t.ok(room.encloses(menu.get_global_rect()), "How to play fits: %s in %s" % [menu.get_global_rect(), room])
-	t.ok(_words(menu).any(func(words: String) -> bool: return words.contains("radio")), "F mentions a radio")
+	t.ok(room.encloses(menu.get_global_rect()), "the keys fit: %s in %s" % [menu.get_global_rect(), room])
+	t.ok(menu.controls() != null and Keys.tip("use_facing").contains("radio"), "F mentions a radio")
 	menu.queue_free()
 	var button: MusicButton = main._music_button
 	t.ok(not button.visible, "in game there's no corner note: Esc has the volumes")

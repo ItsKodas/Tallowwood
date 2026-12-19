@@ -12,7 +12,6 @@ const AREA := Rect2(0, -Plot.WANDERS - 1, Plot.SIZE.x, Plot.SIZE.y + Plot.WANDER
 # Seeing the whole plot at once comes first, so in a small window tiles go down to this. The wheel zooms in for detail.
 const SMALLEST_TILE := 4
 const STEPS := 3
-const KEY := "M or Esc to close\nB for build mode\nWheel to zoom\nWASD to look around"
 # From the window's edges, in units, as the hud's.
 const MARGIN := 12.0
 const PAN_TILES := 16.0
@@ -146,10 +145,15 @@ static func fit_tile(window_size: Vector2i) -> int:
 	return layout(window_size).tile
 
 
+# What the map says of its keys, as I have them now.
+static func key() -> String:
+	return "%s or Esc to close\n%s for build mode\nWheel to zoom\n%s to look around" % [Keys.cap("map"), Keys.cap("build_mode"), Keys.walk_caps()]
+
+
 # As Brush.note_size works it out, in window pixels.
 static func key_size(scale: float) -> Vector2:
 	var dot := maxi(roundi(Brush.WORDS * Brush.CAPITALS / PixelFont.TALL * scale), Brush.SMALLEST_DOT)
-	var words := Brush.font().get_multiline_string_size(KEY, HORIZONTAL_ALIGNMENT_LEFT, -1, dot * PixelFont.DOTS)
+	var words := Brush.font().get_multiline_string_size(key(), HORIZONTAL_ALIGNMENT_LEFT, -1, dot * PixelFont.DOTS)
 	return (words + Brush.PAD * 2.0 * scale).ceil() + Vector2.ONE * 2.0
 
 
@@ -654,7 +658,7 @@ static func _shirt(person: Dictionary) -> Color:
 
 func _draw_key() -> void:
 	var brush := Brush.new(self)
-	var room := Brush.note_size(KEY, size.x)
+	var room := Brush.note_size(key(), size.x)
 	var rect := Rect2(Vector2(_key.end.x / _scale - room.x, _key.position.y / _scale).round(), room)
 	brush.box(rect)
-	brush.note_words(KEY, rect, Brush.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
+	brush.note_words(key(), rect, Brush.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)

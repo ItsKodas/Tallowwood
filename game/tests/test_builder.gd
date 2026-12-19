@@ -580,3 +580,203 @@ func test_waiting_puts_back_what_is_carried(t):
 	land.state["carrying"] = {SAM: 5}
 	sam[0].step(STEP, false, true)
 	t.eq(sam[1].asked.map(func(one): return [one.action, one.args]), [["carry", {"id": 0}]], "")
+
+
+# Jo comes back as Joanne while my character's on its way to clear her plans: it still clears them, under her new name.
+func test_clearing_a_friends_plans_follows_a_rename(t):
+	begin()
+	var from := Edges.of_cell(Vector2i(40, 12))
+	land.stand(JO, Vector2(40.5, 10.5))
+	t.eq(draw("timber_floor", from, from + Vector2i(4, 0), false, JO), "", "Jo plans some floor")
+	land.take_changes()
+	var sam := hire(SAM)
+	sam[0].add(Jobs.UNPLAN, {"rect": Rect2i(from, Vector2i(5, 1)), "who": JO}, sam[2].spot)
+	land.go_away(JO)
+	land.rename_person(JO, "Joanne")
+	# As Session tells the view, before the next step.
+	for change in land.take_changes():
+		sam[0].heard(change, true)
+	t.ok(land.state.plans.values().all(func(plan): return plan.by == "Joanne"), "her plans are under her new name")
+	work(30.0, true, func(): return sam[0].jobs.list.is_empty())
+	t.eq(land.state.plans.size(), 0, "and they're cleared")
+
+
+func put_crate(cell: Vector2i, by := SAM) -> int:
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": cell, "turn": 0, "left": 0, "by": by}})
+	land.take_changes()
+	return id
+
+
+func plan_move(name: String, id: int, off: Vector2i) -> int:
+	var move: int = land.state.next_id
+	var why := land.request(name, "plan_move", {"ids": [id], "ats": [], "off": off})
+	assert(why == "", why)
+	return move
+
+
+# A move I plan in Build goes on my jobs, and my character packs it up where it is, walks over and sets it up where it's
+# going, a swing at a time.
+func test_works_a_planned_move_from_both_ends(t):
+	begin()
+	var crate := put_crate(Vector2i(16, 8))
+	var sam := hire(SAM)
+	var id := plan_move(SAM, crate, Vector2i(20, 0))
+	var landing := Rect2i(Vector2i(36, 8), Vector2i.ONE)
+	work(STEP)
+	t.eq(sam[0].jobs.list.map(func(job): return [job.kind, job.place]), [[Jobs.SHIFT, {"move": id}]], "on my jobs")
+	# Where my character was as the last of the packing up was done.
+	var seen := {}
+	work(60.0, true, func():
+		if not seen.has("packed") and land.state.moves.has(id) and land.state.moves[id].pack == 0:
+			seen.packed = sam[2].spot
+		return not land.state.moves.has(id))
+	var packed_from: Vector2 = seen.get("packed", Vector2.INF)
+	t.ok(not land.state.moves.has(id), "moved")
+	t.eq(land.state.builds[crate].cell, landing.position, "")
+	t.ok(Plot.far_from(packed_from, Rect2i(Vector2i(16, 8), Vector2i.ONE)) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK, "packed up by where it was: %s" % packed_from)
+	t.ok(Plot.far_from(sam[2].spot, landing) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK, "set up where it's going")
+	t.ok(not landing.has_point(Vector2i(sam[2].spot.floor())), "standing off where it landed")
+	var asked: Array = sam[1].jobs_asked().map(func(one): return [one.action, one.args])
+	t.ok(not asked.is_empty() and asked.all(func(one): return one == ["work_move", {"id": id}]), "%s" % [asked])
+	work(STEP)
+	t.eq(sam[0].jobs.list, [], "done")
+
+
+# Only my own moves, planned in Build, go on my jobs, and only as they're planned: a swing at one I've dropped doesn't put it
+# back.
+func test_only_moves_i_plan_in_build_go_on_my_jobs(t):
+	begin()
+	var a := put_crate(Vector2i(16, 8))
+	var b := put_crate(Vector2i(16, 10))
+	var jos := put_crate(Vector2i(18, 10), JO)
+	var sam := hire(SAM)
+	plan_move(SAM, a, Vector2i(0, 6))
+	work(STEP, false)
+	t.eq(sam[0].jobs.list, [], "not in Build")
+	var id := plan_move(SAM, b, Vector2i(0, 6))
+	plan_move(JO, jos, Vector2i(0, 6))
+	var news := land.take_changes()
+	for change in news:
+		sam[0].heard(change, true)
+	t.eq(sam[0].jobs.list.map(func(job): return job.place), [{"move": id}], "mine, not Jo's")
+	sam[0].jobs.drop(0)
+	land._time += 1.0
+	t.eq(land.request(JO, "work_move", {"id": id}), "", "Jo helps")
+	for change in land.take_changes():
+		sam[0].heard(change, true)
+	t.eq(sam[0].jobs.list, [], "dropped stays dropped")
+
+
+# A box moved one tile along: the crate next to the one I was taking down has moved in where it was, and my job goes rather
+# than taking that one down.
+func test_a_moved_box_drops_my_jobs_on_it(t):
+	begin()
+	var a := put_crate(Vector2i(16, 8))
+	var b := put_crate(Vector2i(17, 8))
+	var sam := hire(SAM)
+	sam[0].add(Jobs.TAKE_DOWN, Jobs.place_of(land.state.builds[b]), sam[2].spot)
+	var id: int = land.state.next_id
+	t.eq(land.request(SAM, "plan_move", Shifts.box_request(land.state, Rect2i(Vector2i(16, 8), Vector2i(2, 1)), Vector2i(1, 0))), "", "")
+	for i in 20:
+		land._time += 1.0
+		land.request(SAM, "work_move", {"id": id})
+	t.ok(not land.state.moves.has(id), "moved")
+	t.eq(land.state.builds[a].cell, Vector2i(17, 8), "a is where b was")
+	for change in land.take_changes():
+		sam[0].heard(change, true)
+	t.eq(sam[0].jobs.list, [], "")
+
+
+# While I walk my character myself in Build, it stops where it is and goes to no job. It carries on once I let go.
+func test_pause_while_i_walk(t):
+	begin()
+	draw("timber_floor", Edges.of_cell(Vector2i(23, 14)))
+	give(SAM, {"planks": 2})
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	work(0.5)
+	t.eq(sam[0].doing().values(), [Jobs.WALKING], "on its way")
+	var at: Vector2 = sam[2].spot
+	for i in 20:
+		sam[0].pause()
+		work(STEP)
+	t.eq(sam[2].spot, at, "stopped where it is")
+	t.ok(not sam[0].is_working(), "")
+	t.eq(sam[2].work, "", "")
+	t.eq(sam[0].jobs.list.size(), 1, "the list's kept")
+	work(30.0, true, func(): return land.state.plans.is_empty())
+	t.eq(land.state.plans.size(), 0, "and carried on")
+
+
+# Someone standing where it lands holds the move up once the work's done: the job says so, and tries again till they've
+# gone.
+func test_a_move_held_up_waits_and_tries_again(t):
+	begin()
+	var crate := put_crate(Vector2i(20, 8))
+	var sam := hire(SAM)
+	var id := plan_move(SAM, crate, Vector2i(2, 0))
+	land.staff.walkers.append({"name": "Kim", "id": 1, "at": Vector2(22.5, 8.5), "doing": "stock", "way": []})
+	work(20.0, true, func(): return sam[0].jobs.list.any(func(job): return job.why != ""))
+	t.eq(sam[0].jobs.list.map(func(job): return job.why), [Homestead.SOMEONE_THERE], "")
+	t.eq(Jobs.short_words(sam[0].jobs.list[0].why), "someone there", "on the job sheet")
+	t.ok(land.state.moves.has(id), "")
+	land.staff.walkers.clear()
+	work(20.0, true, func(): return not land.state.moves.has(id))
+	t.eq(land.state.builds[crate].cell, Vector2i(22, 8), "then it goes")
+
+
+# On the Plan side, a move I plan is left for whoever does it: it doesn't go on my jobs.
+func test_a_move_planned_on_the_plan_side_isnt_my_job(t):
+	begin()
+	var crate := put_crate(Vector2i(16, 8))
+	var sam := hire(SAM)
+	plan_move(SAM, crate, Vector2i(0, 6))
+	for change in land.take_changes():
+		sam[0].heard(change, true, false)
+	t.eq(sam[0].jobs.list, [], "")
+
+
+# A move held up by someone sitting on it waits without pulling my character away from the floors after it, again and
+# again: it's tried again once there's nothing else to do.
+func test_a_held_up_move_doesnt_pull_me_off_other_jobs(t):
+	begin()
+	var bench := put_crate(Vector2i(20, 8))
+	land.state.builds[bench].what = "bench"
+	var sam := hire(SAM)
+	var id := plan_move(SAM, bench, Vector2i(0, 3))
+	land.take_changes()
+	land.state.visitors_on = {bench: [0]}
+	sam[0].add(Jobs.SHIFT, {"move": id}, sam[2].spot)
+	for x in 6:
+		draw("timber_floor", Edges.of_cell(Vector2i(26 + x * 2, 16)))
+	give(SAM, {"planks": 20})
+	piece_jobs(sam[0], sam[2].spot)
+	var shift_serial: int = sam[0].jobs.list[0].serial
+	var seen := {"held": false, "back": false}
+	work(40.0, true, func():
+		var job: Dictionary = sam[0].jobs.list[0] if not sam[0].jobs.list.is_empty() else {}
+		if not seen.held and not job.is_empty() and job.why == Homestead.SITTING:
+			seen.held = true
+		elif seen.held and sam[0]._serial == shift_serial and not land.state.plans.is_empty():
+			seen.back = true
+		return land.state.plans.is_empty())
+	t.ok(seen.held, "held up by someone sitting")
+	t.ok(not seen.back, "never back to it while there were floors to lay")
+	t.eq(land.state.plans.size(), 0, "the floors went down")
+	t.ok(land.state.moves.has(id), "the move still waits")
+
+
+# Standing just off where it lands, but close enough to be in the way, my character steps clear rather than holding up its
+# own move.
+func test_never_holds_up_its_own_move(t):
+	begin()
+	var crate := put_crate(Vector2i(20, 8))
+	var id := plan_move(SAM, crate, Vector2i(2, 0))
+	land.take_changes()
+	land.stand(SAM, Vector2(21.9, 8.5))
+	var sam := hire(SAM)
+	sam[0].add(Jobs.SHIFT, {"move": id}, sam[2].spot)
+	work(20.0, true, func(): return not land.state.moves.has(id))
+	t.ok(not land.state.moves.has(id), "moved: %s" % [sam[0].jobs.list.map(func(job): return job.why)])
+	t.eq(land.state.builds[crate].cell, Vector2i(22, 8), "")

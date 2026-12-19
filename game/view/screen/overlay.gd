@@ -1,7 +1,8 @@
 class_name Overlay
 extends Control
 
-# Words right on the world: names, what I just got, what someone paid, what a workbench is making, and who's asleep.
+# Words right on the world: names, what I just got, what someone paid, what a workbench is making, who's asleep, and which
+# storage holds what's in my hand.
 
 const RISE := 34.0
 const SECONDS := 1.5
@@ -24,6 +25,9 @@ const ARROW_IN := 26.0
 const ARROW_SIZE := 11.0
 const ON_IT := "%s's on it"
 const TAG_PAD := Vector2(5.0, 3.0)
+# Over storage that holds some of what's in my hand.
+const STORE_HIGH := 1.8
+const STORE_EDGE := Color("8a7a5a")
 
 # For beside the pointer, or "".
 var note := ""
@@ -55,6 +59,11 @@ func clear() -> void:
 # A speech bubble over a visitor, for a few seconds.
 func say_over(id: Variant, words: String) -> void:
 	_sayings[id] = {"words": words, "left": SAYS_FOR}
+
+
+# A friend's been renamed: what they were saying goes with the old name.
+func forget(id: Variant) -> void:
+	_sayings.erase(id)
 
 
 # "+4" beside a picture, going up from a spot on the map. Ones from the same spot stack. step puts it that many above where
@@ -108,6 +117,7 @@ func _draw() -> void:
 		_draw_arrow(arrow.at, arrow.angle, _main.folks.marker_colour())
 	_draw_benches(brush)
 	_draw_counters(brush)
+	_draw_storage_marks(brush)
 	for id in _sayings:
 		var head: Variant = _main.above_speaker(id)
 		if head == null:
@@ -197,6 +207,35 @@ func _draw_arrow(at: Vector2, angle: float, colour: Color) -> void:
 		turned.append((at + point.rotated(angle)).round())
 	draw_colored_polygon(turned, colour)
 	draw_polyline(turned + PackedVector2Array([turned[0]]), PlainLook.DUSK, 2.0)
+
+
+# Storage that holds some of what's in my hand, as {id, item, count}: where the rest of it is. Not from the Off hand, in
+# build mode or behind a panel, and only storage I can see. Goods on the ground aren't storage.
+func storage_marks() -> Array:
+	var holding: Variant = _main.hands.in_hand()
+	if holding == null or _main.build_mode.is_on or _main.panel != null:
+		return []
+	var out := []
+	for id in Session.state.builds:
+		var build: Dictionary = Session.state.builds[id]
+		if not Zones.is_storage(build):
+			continue
+		# A kitchen's fridge has no slots until something goes in.
+		var count := Bag.count(build.get("slots", []), holding.item)
+		if count > 0 and _main.can_see(Plot.middle_of(build)):
+			out.append({"id": id, "item": holding.item, "count": count})
+	return out
+
+
+func _draw_storage_marks(brush: Brush) -> void:
+	for mark in storage_marks():
+		var middle := Plot.middle_of(Session.state.builds[mark.id])
+		var at := _main.screen.on_screen(Vector3(middle.x, STORE_HIGH, middle.y))
+		var parts := [{"icon": mark.item}, {"words": str(mark.count)}]
+		var room := brush.line_size(parts) + TAG_PAD * 2.0
+		var corner := (at - room * Vector2(0.5, 1.0)).round()
+		brush.box(Rect2(corner, room), Brush.DARK, STORE_EDGE)
+		brush.line(parts, corner + TAG_PAD)
 
 
 # What each one's making and how far along it is, or what's waiting to be taken away.

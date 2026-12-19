@@ -87,6 +87,39 @@ func test_an_old_character_keeps_todays_look(t):
 	DirAccess.remove_absolute(FOLDER)
 
 
+func test_body_and_clothes_split_every_choice(t):
+	var both: Array = Looks.BODY + Looks.CLOTHES
+	var sorted_both := both.duplicate()
+	sorted_both.sort()
+	var keys: Array = Looks.CHOICES.keys()
+	keys.sort()
+	t.eq(sorted_both, keys, "every choice is body or clothes")
+	t.ok(Looks.BODY.all(func(field): return not Looks.CLOTHES.has(field)), "no field in both")
+
+
+func test_remembered_keeps_the_old_look(t):
+	DirAccess.make_dir_recursive_absolute(FOLDER)
+	var file := ConfigFile.new()
+	for field: String in OLD_FIELDS:
+		file.set_value(Remembered.PART, field, _old_look()[field])
+	file.set_value(Remembered.PART, "name", "Koda")
+	file.set_value(Remembered.PART, "hair", "bun")
+	file.save(FOLDER + Remembered.FILE)
+	Remembered.save(FOLDER, "203.0.113.5:30000", "pies", "30001")
+	var back := Remembered.read(FOLDER)
+	t.eq(back.look.name, "Koda", "name")
+	t.eq(back.look.hair, "bun", "hair")
+	t.eq([back.address, back.password, back.port], ["203.0.113.5:30000", "pies", "30001"], "way in")
+	DirAccess.remove_absolute(FOLDER + Remembered.FILE)
+	DirAccess.remove_absolute(FOLDER)
+
+
+func test_new_tokens_are_tokens(t):
+	var a := Saves.new_token()
+	t.ok(Saves.is_token(a), "is a token")
+	t.ok(a != Saves.new_token(), "two differ")
+
+
 # The connection test and builds before 13 kept a colour and what to call me, but no Male or Female.
 func test_an_early_character_keeps_she(t):
 	DirAccess.make_dir_recursive_absolute(FOLDER)

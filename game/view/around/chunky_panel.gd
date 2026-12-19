@@ -4,6 +4,8 @@ extends PanelContainer
 # A small dark box with nicked corners, as big as what's in it.
 
 var fill := Brush.DARK
+# Nothing behind shows through.
+var solid := false
 var line := Brush.LIGHT:
 	set(value):
 		line = value
@@ -20,7 +22,7 @@ func _init(children: Array, room := 14.0, gap := 10) -> void:
 
 
 func _draw() -> void:
-	Brush.new(self).box(Rect2(Vector2.ZERO, size), fill, line)
+	Brush.new(self).box(Rect2(Vector2.ZERO, size), fill, line, solid)
 
 
 func _notification(what: int) -> void:

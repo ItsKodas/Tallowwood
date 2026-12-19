@@ -36,6 +36,18 @@ static func save_discord(on: bool, path := SETTINGS_FILE) -> void:
 	_keep("discord", on, path)
 
 
+# Whether I open the router for friends to join, when I host. On unless it's been turned off.
+static func load_open_router(path := SETTINGS_FILE) -> bool:
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return true
+	return file.get_value(PART, "open_router", true) != false
+
+
+static func save_open_router(on: bool, path := SETTINGS_FILE) -> void:
+	_keep("open_router", on, path)
+
+
 # Whether, while I host, people who aren't my Steam friends can come in through Steam. Off unless it's been turned on.
 static func load_friends_of_friends(path := SETTINGS_FILE) -> bool:
 	var file := ConfigFile.new()
@@ -98,6 +110,30 @@ static func load_build_top_down(path := SETTINGS_FILE) -> bool:
 
 static func save_build_top_down(top_down: bool, path := SETTINGS_FILE) -> void:
 	_keep("build_top_down", top_down, path)
+
+
+# Follow me, in build mode: the camera stays on my character.
+static func load_build_follow(path := SETTINGS_FILE) -> bool:
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return false
+	return file.get_value(PART, "build_follow", false) == true
+
+
+static func save_build_follow(follows: bool, path := SETTINGS_FILE) -> void:
+	_keep("build_follow", follows, path)
+
+
+# Build mode's old Camera keys choice, kept here before it moved to keys.cfg as Swap with walking: true for "wasd" (WASD
+# moved the view, the arrows walked), false for "arrows", null if it was never picked. Only read to copy it over once.
+static func load_camera_keys(path := SETTINGS_FILE) -> Variant:
+	var file := ConfigFile.new()
+	if file.load(path) != OK or not file.has_section_key(PART, "camera_keys"):
+		return null
+	var kept: Variant = file.get_value(PART, "camera_keys")
+	if kept is String and kept in ["wasd", "arrows"]:
+		return kept == "wasd"
+	return null
 
 
 # Keeps the rest of what's there.

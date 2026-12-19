@@ -22,12 +22,110 @@ func test_one_train_at_a_time(t):
 
 
 func test_every_sign_can_be_written(t):
-	for words in ["NEW", "LOAD", "CO-OP", "EXIT"]:
+	for words in ["NEW", "LOAD", "CO-OP", "EXIT", "SETTINGS", "CHARACTERS"]:
 		for letter in words:
 			t.ok(letter in SignLetters.LETTERS, letter)
-			var image := Image.create_empty(11, 12, false, Image.FORMAT_RGBA8)
-			SignLetters.paint(image, letter, Rect2i(0, 0, 11, 12), 3.0, Color.WHITE)
-			t.ok(not image.get_used_rect().size == Vector2i.ZERO, letter)
+			for sizes in [SignButton.BIG, SignButton.SMALL]:
+				var size: Vector2i = sizes.letter
+				var image := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+				SignLetters.paint(image, letter, Rect2i(Vector2i.ZERO, size), sizes.thick, Color.WHITE)
+				t.ok(not image.get_used_rect().size == Vector2i.ZERO, letter)
+
+
+func _frames(count := 3) -> void:
+	for i in count:
+		await Engine.get_main_loop().process_frame
+
+
+# The title as the game builds it, with the music button in its corner, in a window this size at this UI scale.
+func test_the_signs_fit_every_window(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	# The first test of a run starts before the window's in the tree.
+	await _frames(1)
+	var window := tree.root
+	var was := [window.content_scale_mode, window.content_scale_factor, window.size, window.content_scale_size, window.content_scale_aspect]
+	# As the project stretches, so a unit is what UiSize.pixels says it is.
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	window.content_scale_size = Vector2i(1280, 720)
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	# It's what sets the window's stretch, as it does in the game.
+	var ui := UiSize.new()
+	tree.root.add_child(ui)
+	for size in [Vector2i(740, 620), Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(3840, 2160)]:
+		window.size = size
+		var scales := []
+		var scale_steps := {}
+		for steps in range(-4, 9):
+			var scale := UiSize.pixels(Vector2(size), steps)
+			if not scales.any(func(was_scale): return is_equal_approx(was_scale, scale)):
+				scales.append(scale)
+				scale_steps[scale] = steps
+		for scale: float in scales:
+			ui.steps = scale_steps[scale]
+			ui._fit()
+			# The window takes the new size on the next frame.
+			await _frames(2)
+			var room := Rect2(Vector2.ZERO, window.get_visible_rect().size)
+			var holder := Control.new()
+			holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			var view := TitleView.new()
+			holder.add_child(view)
+			var screen := TitleScreen.new(view, true)
+			holder.add_child(screen)
+			var music := Music.new()
+			var sounds := Sounds.new()
+			var radio := RadioVolume.new()
+			var music_button := MusicButton.new(music, sounds, radio, ui)
+			holder.add_child(music_button)
+			tree.root.add_child(holder)
+			screen.show_newer("9.9.9", "https://example.com")
+			music_button._toggle()
+			await _frames()
+			var where := "%s at %.2f" % [size, scale]
+			var parts := {}
+			for i in screen._buttons.size():
+				parts["sign %d" % i] = screen._buttons[i]
+				t.ok(room.encloses(screen._buttons[i].get_global_rect()), "sign %d is in the window, %s: %s in %s" % [i, where, screen._buttons[i].get_global_rect(), room])
+			parts["exit"] = screen._exit
+			parts["settings"] = screen._settings
+			parts["newer"] = screen.newer
+			parts["music"] = music_button
+			parts["credit"] = screen._credit
+			if screen._version.visible:
+				parts["version"] = screen._version
+			t.ok(room.encloses(screen._exit.get_global_rect()), "exit is in the window, %s" % where)
+			t.ok(room.encloses(screen._settings.get_global_rect()), "settings is in the window, %s" % where)
+			var names := parts.keys()
+			for i in names.size():
+				for j in range(i + 1, names.size()):
+					var a: Control = parts[names[i]]
+					var b: Control = parts[names[j]]
+					t.ok(not a.get_global_rect().intersects(b.get_global_rect()), "%s and %s overlap, %s: %s %s" % [names[i], names[j], where, a.get_global_rect(), b.get_global_rect()])
+			holder.free()
+			for each in [music, sounds, radio]:
+				each.free()
+	ui.free()
+	window.content_scale_mode = was[0]
+	window.content_scale_factor = was[1]
+	window.size = was[2]
+	window.content_scale_size = was[3]
+	window.content_scale_aspect = was[4]
+	await _frames(1)
+
+
+func test_characters_sign_says_where_it_goes(t):
+	var view := TitleView.new()
+	var screen := TitleScreen.new(view, true)
+	var heard := []
+	screen.chosen.connect(func(way): heard.append(way))
+	screen.characters_pressed.connect(func(): heard.append("characters"))
+	var sign: SignButton = screen._buttons[3]
+	t.eq(sign.words, "Characters", "it's the fourth sign")
+	t.eq(sign.tooltip_text, "Make and change your characters", "what it says")
+	sign.pressed.emit()
+	t.eq(heard, ["characters"], "to its own signal, not chosen")
+	screen.free()
+	view.free()
 
 
 func test_the_name_can_be_written(t):

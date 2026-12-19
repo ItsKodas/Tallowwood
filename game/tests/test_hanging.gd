@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Hanging strings of lights by clicking one hook and then the next, and taking them down with the hammer.
+# Hanging strings of lights by clicking one hook and then the next, and in build mode picking them out to take down.
 
 const SAM := "Sam"
 # Where I stand, with the posts a few tiles round.
@@ -184,13 +184,16 @@ func test_take_down_picks_the_string_in_the_middle_and_the_post_at_the_end(t):
 	land.change({"do": "string", "id": land.state.next_id, "string": {"what": "string_lights", "from": a, "to": b, "by": SAM}})
 	_tell(land)
 	var string: int = land.state.strings.keys()[0]
-	main.hands.start_taking_down()
+	main.hands.in_build = true
 	var bulbs := Strings.bulbs(land.state, land.state.strings[string])
 	_point(main, bulbs[bulbs.size() / 2])
 	t.eq(main.hands.string_at_pointer(), string, "the middle")
 	_point(main, _top(Vector2(24.5, 6.5)) + Vector3.DOWN * 0.5)
 	t.eq(main.hands.string_at_pointer(), 0, "the post, by the end")
 	_click(land, main, bulbs[bulbs.size() / 2])
+	t.eq(main.hands.selection().get("strings"), [string], "picked out")
+	main.hands.delete_selection()
+	_tell(land)
 	t.eq(land.state.strings.size(), 0, "taken down")
 	t.eq(land.state.builds.has(a) and land.state.builds.has(b), true, "posts left standing")
 	await _end(tree, main, started[2])
@@ -256,7 +259,7 @@ func test_a_build_under_a_string_wins(t):
 	_tell(land)
 	var string: Dictionary = land.state.strings.values()[0]
 	var bulbs := Strings.bulbs(land.state, string)
-	main.hands.start_taking_down()
+	main.hands.in_build = true
 	_point(main, bulbs[bulbs.size() / 2])
 	var behind := Vector2i(main.screen.on_ground(main._pointer).floor())
 	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "crate", "cell": behind, "turn": 0, "left": 0, "by": SAM, "slots": Bag.empty(Things.BUILDS.crate.get("slots", 6))}})
@@ -282,7 +285,7 @@ func test_a_string_over_a_path_can_be_taken_down(t):
 			land.change({"do": "build", "id": land.state.next_id, "build": {"what": "gravel_path", "cell": Vector2i(x, y), "turn": 0, "left": 0, "by": SAM}})
 	_tell(land)
 	await tree.process_frame
-	main.hands.start_taking_down()
+	main.hands.in_build = true
 	var bulbs := Strings.bulbs(land.state, land.state.strings[string])
 	for i in [2, bulbs.size() / 2, bulbs.size() - 3]:
 		_point(main, bulbs[i])

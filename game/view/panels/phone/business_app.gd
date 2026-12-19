@@ -3,7 +3,6 @@ extends VBoxContainer
 
 # Running the place: how today's going, and who works here and what they do. Where people park has its own app.
 
-signal back
 # Click where this person on staff works.
 signal pick(name: String)
 
@@ -23,7 +22,7 @@ var _shown_staff := {}
 func _init() -> void:
 	add_theme_constant_override("separation", 12)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(PhonePanel.head("Business", func(): back.emit()))
+	add_child(PhonePanel.head("Business"))
 	add_child(_today)
 	add_child(Chunky.label("Staff", Brush.WORDS + 2))
 	add_child(_staff)
