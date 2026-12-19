@@ -4,6 +4,9 @@ extends Control
 # The game's scene. It passes on what Session says to the land and the people, and what's pressed to my hands.
 
 # Starts a game from the command line, for testing. Friends' copies don't have it.
+# What F says at the road sign: it opens Y on the Sign tab.
+const SIGN_HINT := "Open, close or name the place"
+
 # A lit flashlight's pool: how far ahead of the one holding it, how far it reaches, and its whiter light than a lamp's. The glow
 # round them reaches less.
 const FLASHLIGHT_AHEAD := 2.8
@@ -1507,7 +1510,7 @@ func _what_now() -> Array:
 		if build.what == "pond":
 			return [{"words": "Click to fill the can"}]
 		if build.what == "sign":
-			return [Keys.part("use_facing"), {"words": "Open or close up"}] + ([{"words": BusinessPanel.CLOSED}] if state.is_closed else [])
+			return [Keys.part("use_facing"), {"words": SIGN_HINT}] + ([{"words": BusinessPanel.CLOSED}] if state.is_closed else [])
 		return [Keys.part("use_facing"), {"words": "Sleep here"}]
 	if panel is RoofPanel:
 		return []
@@ -1535,6 +1538,10 @@ static func _away_first(state: Dictionary, till: Dictionary, line: Array) -> Arr
 func _serving_hint(state: Dictionary, serves: int, build: Dictionary) -> Array:
 	var ticket: Variant = build.get("ticket")
 	var shut: String = Tills.why_shown_closed(state, serves)
+	# Whoever's already queueing is still served, so the closed words only fit when nobody's waiting.
+	var is_idle: bool = build.get("waiting", 0) == 0 and ticket == null
+	if not is_idle:
+		shut = ""
 	if not Dishes.is_behind(state, build, folks.spot):
 		return [{"words": "Stand behind it to serve" if shut == "" else shut}]
 	if ticket == null:
