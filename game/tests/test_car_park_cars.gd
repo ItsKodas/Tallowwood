@@ -1701,3 +1701,448 @@ func test_booking_is_quick(t):
 	print("  busy, while timed: at least %d car park cars moving at every step, %.1f on average; %d people walking" % [fewest, average, land.traffic.shoppers.size()])
 	t.ok(average >= 15.0, "15 or more moving on average while timed: %.1f" % average)
 	t.ok(best.busy - best.bare <= 1.5, "at most 1.5 ms more than the bare land: %.3f against %.3f" % [best.busy, best.bare])
+
+
+# People in the way, the toot, and the backstop.
+
+
+# A car booked into the space at this cell, on the road a little before its turn.
+func booked(cell: Vector2i, before := 6.0) -> Dictionary:
+	var car := quiet_car()
+	land.traffic._book(car, space_at(cell))
+	car.x = car.spot + before
+	return car
+
+
+# The first point of the car's way in that's on the lane west of x, where someone can stand in its way.
+func on_its_way(car: Dictionary, x: float) -> Vector2:
+	var points: PackedVector2Array = car.route
+	for at in points:
+		if at.x <= x and at.y >= 10.0:
+			return at
+	return Vector2.ZERO
+
+
+# How far the car's body is from a spot.
+func body_from(car: Dictionary, spot: Vector2) -> float:
+	return Box.of(Vector2(car.x, car.y), Vector2(Traffic.LENGTHS[car.kind], Traffic.HALF_WIDE * 2.0), car.get("facing", 0.0)).far_from(spot)
+
+
+# How many toots have gone out since the changes were last taken.
+func toots() -> int:
+	return land._changes.filter(func(one: Dictionary) -> bool: return one.do == "toot").size()
+
+
+# Steps until the car's stopped for someone, for at most this long. Whether it did.
+func until_stopped_for_people(car: Dictionary, seconds := 40.0) -> bool:
+	for i in int(seconds / 0.05):
+		if car.get("stopped_for", "") == "person" and car.speed == 0.0:
+			return true
+		land.traffic.step(0.05)
+	return false
+
+
+func test_a_car_waits_for_someone_standing_in_its_way(t):
+	busy_car_park()
+	var car := booked(Vector2i(12, 16))
+	var sam := on_its_way(car, 16.0)
+	land.stand(SAM, sam)
+	land.take_changes()
+	t.ok(until_stopped_for_people(car), "it stopped for Sam, doing %d, stopped for %s" % [car.doing, car.get("stopped_for", "")])
+	t.ok(body_from(car, sam) >= Walking.ELBOW - 0.01, "an elbow short of Sam: %.3f" % body_from(car, sam))
+	var stopped_at: float = car.at
+	drive(Traffic.CREEPS_AFTER - 0.2)
+	t.eq([toots(), car.at], [0, stopped_at], "no toot yet, and still")
+	drive(0.4)
+	t.eq(toots(), 1, "a toot")
+	var toot: Dictionary = land._changes.filter(func(one: Dictionary) -> bool: return one.do == "toot")[0]
+	t.eq([toot.id, toot.kind], [car.id, car.kind], "from the car")
+	t.ok(toot.at.distance_to(Vector2(car.x, car.y)) < 0.1, "at its middle: %s" % toot.at)
+	var fastest := 0.0
+	for i in int(5.0 / 0.05):
+		land.traffic.step(0.05)
+		fastest = maxf(fastest, car.speed)
+	t.ok(car.at - stopped_at <= Traffic.CREEP + 0.05, "then it creeps at most a little: %.3f" % (car.at - stopped_at))
+	t.ok(fastest <= Traffic.CREEP + 0.001, "slowly: %.3f" % fastest)
+	t.ok(body_from(car, sam) >= Walking.ELBOW - 0.02, "still an elbow short: %.3f" % body_from(car, sam))
+	t.eq(toots(), 1, "and toots once")
+
+
+func test_someone_who_never_moves_is_driven_through(t):
+	busy_car_park()
+	var car := booked(Vector2i(12, 16))
+	var sam := on_its_way(car, 16.0)
+	land.stand(SAM, sam)
+	t.ok(until_stopped_for_people(car), "it stopped for Sam")
+	var stopped_at: float = car.at
+	var moved := -1.0
+	var time := 0.0
+	var passed := false
+	while time < 40.0 and car.doing != Traffic.IN_SPACE:
+		land.traffic.step(0.05)
+		time += 0.05
+		if moved < 0.0 and car.speed > Traffic.CREEP + 0.01:
+			moved = time
+		passed = passed or car.has("facing") and (sam - Vector2(car.x, car.y)).dot(Vector2.from_angle(car.facing)) < -Traffic.LENGTHS.car / 2.0
+	print("  it drove on %.2f s after it stopped" % moved)
+	t.ok(moved > 0.0 and moved <= 11.0, "moving again by 11 s: %.2f" % moved)
+	t.ok(car.at > stopped_at + 1.0 or car.doing == Traffic.IN_SPACE, "it went on")
+	t.ok(passed, "past Sam")
+	t.eq(car.doing, Traffic.IN_SPACE, "and parked")
+	t.eq(land.traffic.pushed_through, 1, "pushing through once")
+
+
+func test_a_driver_standing_in_the_lane_steps_aside(t):
+	busy_car_park()
+	var parked := parked_car(Vector2i(30, 16))
+	var car := booked(Vector2i(12, 16))
+	var spot := on_its_way(car, 16.0)
+	var driver := {"id": parked.id, "at": spot, "facing": 0.0, "way": [], "doing": "eating", "item": "", "many": 1, "from": 0, "wait": 60.0,
+		"carries": "", "rests": false, "seat": {}, "sat": 0.0, "rung": false, "speed": Traffic.WALK}
+	land.traffic.shoppers.append(driver)
+	t.ok(until_stopped_for_people(car), "it stopped for them")
+	var watch := {}
+	for i in int(40.0 / 0.05):
+		land.traffic.step(0.05)
+		invariants(watch)
+		if car.doing == Traffic.IN_SPACE:
+			break
+	var way_in := tiles_of(car.cells, 0, car.cells.size() - 1) if car.has("cells") else tiles_of(CarParkRoute.way_in(map(), Vector2i(12, 16)).cells, 0, CarParkRoute.way_in(map(), Vector2i(12, 16)).cells.size() - 1)
+	var tile := Vector2i(driver.at.floor())
+	t.ok(tile != Vector2i(spot.floor()), "they stepped aside, to %s" % driver.at)
+	t.ok(driver.way.is_empty() and driver.doing == "eating", "and went on eating")
+	t.ok(not way_in.has(tile), "off its way in: %s" % tile)
+	t.eq(car.doing, Traffic.IN_SPACE, "it parked")
+	t.eq(land.traffic.pushed_through, 0, "without pushing")
+	t.eq(watch.get("bad", {}), {}, "the rules held")
+
+
+func test_a_queue_behind_a_waiting_car_never_pushes(t):
+	busy_car_park()
+	# Sam stands on the front car's way, west of where the car behind turns into its space.
+	var front := booked(Vector2i(10, 16))
+	land.stand(SAM, on_its_way(front, 13.0))
+	var behind := booked(Vector2i(18, 16), 20.0)
+	behind.cruise = front.cruise
+	var pushed := {}
+	var parked := {}
+	var touched := ""
+	var waited := false
+	for i in int(60.0 / 0.05):
+		land.traffic.step(0.05)
+		for car in [front, behind]:
+			if car.get("pushes", false):
+				pushed[car.id] = true
+			if car.doing == Traffic.IN_SPACE:
+				parked[car.id] = true
+		waited = waited or behind.get("stopped_for", "") == "claim" and behind.get("blocked_by", 0) == front.id and behind.speed == 0.0
+		if touched == "" and bodies_touch(front, behind):
+			touched = "at %s and %s" % [Vector2(front.x, front.y), Vector2(behind.x, behind.y)]
+		if parked.size() == 2:
+			break
+	t.ok(waited, "the car behind waited on the one in front")
+	t.eq(pushed.keys(), [front.id], "only the front car pushed")
+	t.eq(land.traffic.pushed_through, 1, "once")
+	t.eq(touched, "", "never touching")
+	t.eq([parked.has(front.id), parked.has(behind.id)], [true, true], "both parked")
+	# Two leavers queued at one exit, with the road busy.
+	busy_car_park()
+	var leavers := [parked_car(Vector2i(26, 6)), parked_car(Vector2i(28, 6))]
+	for one in leavers:
+		land.traffic._leave(one)
+	var watch := {}
+	var time := 0.0
+	var next := 0.0
+	while time < 90.0:
+		if time >= next and time < 20.0:
+			next += 1.5
+			quiet_car()
+		land.traffic.step(0.05)
+		time += 0.05
+		invariants(watch)
+		if leavers.all(func(one: Dictionary) -> bool: return not one.has("lot")):
+			break
+	t.ok(leavers.all(func(one: Dictionary) -> bool: return not one.has("lot")), "both leavers went")
+	t.eq(land.traffic.pushed_through, 0, "and nobody pushed")
+	t.eq(watch.get("bad", {}), {}, "the rules held")
+
+
+# On two_ways, a space come to from the west crossing and one from the east crossing, and for each, a tile its first move
+# goes over early on that the other's way in doesn't use and that it doesn't park on: [cell, cell, tile, tile], or [] for
+# none. (Every way in from one crossing starts with the same move off the road.)
+func jammed_pair() -> Array:
+	var lanes := map()
+	var cells: Array = lanes.spaces.keys()
+	cells.sort()
+	for one: Vector2i in cells:
+		for other: Vector2i in cells:
+			var a: Dictionary = CarParkRoute.way_in(lanes, one)
+			var b: Dictionary = CarParkRoute.way_in(lanes, other)
+			if a.is_empty() or b.is_empty() or a.starts > 30.0 or b.starts < 35.0:
+				continue
+			var tile_a: Variant = only_on(a, b)
+			var tile_b: Variant = only_on(b, a)
+			if tile_a != null and tile_b != null:
+				return [one, other, tile_a, tile_b]
+	return []
+
+
+# The tile on the land that way's first move goes over soonest, that the other way doesn't, and that isn't under the
+# parked car, or null.
+func only_on(way: Dictionary, other: Dictionary) -> Variant:
+	var theirs := tiles_of(other.cells, 0, other.cells.size() - 1)
+	var parked := tiles_of(way.cells, way.cells.size() - 1, way.cells.size() - 1)
+	for i in range(0, way.moves[1] + 1):
+		for tile: Vector2i in way.cells[i]:
+			if tile.y >= 0 and not theirs.has(tile) and not parked.has(tile):
+				return tile
+	return null
+
+
+func test_a_jam_always_clears(t):
+	busy_car_park(true)
+	var pair := jammed_pair()
+	t.ok(not pair.is_empty(), "two ways in, each with a tile the other doesn't use")
+	if pair.is_empty():
+		return
+	var a := booked(pair[0])
+	var b := booked(pair[1])
+	# Each one's next tiles held under the other's id, so each waits on the other.
+	var fake := {pair[2]: b.id, pair[3]: a.id}
+	for tile: Vector2i in fake:
+		land.traffic.claims()[tile] = {fake[tile]: 1}
+	land.traffic._bump()
+	var both := -1.0
+	var pushed := -1.0
+	var pusher := {}
+	var went := 0.0
+	var ended := -1.0
+	var touched := ""
+	var parked := {}
+	var time := 0.0
+	while time < 60.0 and parked.size() < 2:
+		land.traffic.step(0.05)
+		time += 0.05
+		for car in [a, b]:
+			if car.doing == Traffic.IN_SPACE:
+				parked[car.id] = true
+		var is_still := func(car: Dictionary) -> bool: return car.speed < 0.05 and car.get("stopped_for", "") == "claim"
+		if both < 0.0 and is_still.call(a) and is_still.call(b):
+			both = time
+		for car in [a, b]:
+			if pusher.is_empty() and car.get("pushes", false):
+				pusher = car
+				pushed = time
+		if not pusher.is_empty() and pusher.get("pushes", false):
+			went += pusher.speed * 0.05
+		if not pusher.is_empty() and ended < 0.0 and not pusher.get("pushes", false):
+			ended = time
+			if bodies_touch(a, b):
+				touched = "at %s and %s" % [Vector2(a.x, a.y), Vector2(b.x, b.y)]
+		# The test lets go of its own claims: one on the pusher's way once it's past it, the other's once the push is over.
+		for tile: Vector2i in fake.keys():
+			if pusher.is_empty():
+				continue
+			var is_mine: bool = pusher.has("cells") and tiles_of(pusher.cells, 0, pusher.cells.size() - 1).has(tile)
+			var is_past: bool = is_mine and pusher.held_to >= 0 and not tiles_of(pusher.cells, pusher.held_from, pusher.cells.size() - 1).has(tile)
+			if is_past or not is_mine and ended >= 0.0 or not pusher.has("cells"):
+				var by: Dictionary = land.traffic.claims().get(tile, {})
+				by.erase(fake[tile])
+				if by.is_empty():
+					land.traffic.claims().erase(tile)
+				fake.erase(tile)
+				land.traffic._bump()
+	print("  both stopped at %.2f s, one pushed at %.2f s and went %.2f tiles" % [both, pushed, went])
+	t.ok(both >= 0.0, "both stopped")
+	t.ok(pushed >= 0.0 and pushed - both <= 10.5, "one pushed within 10.5 s: %.2f" % (pushed - both))
+	t.eq(land.traffic.pushed_through, 1, "just one")
+	t.ok(went > 1.0, "more than a tile: %.2f" % went)
+	t.eq(touched, "", "ending clear of the other")
+	t.eq([parked.has(a.id), parked.has(b.id)], [true, true], "both parked")
+
+
+func test_a_car_waits_for_a_car_stopped_across_its_way(t):
+	for kind in ["car", "ambulance"]:
+		busy_car_park()
+		var across := parked_on_roadside(22.0)
+		across.kind = kind
+		var leaver := parked_car(Vector2i(16, 16))
+		land.traffic._leave(leaver)
+		var stopped := -1.0
+		var pushed := -1.0
+		var time := 0.0
+		while time < 40.0 and leaver.has("lot"):
+			land.traffic.step(0.05)
+			time += 0.05
+			if stopped < 0.0 and leaver.get("stopped_for", "") == "strip" and leaver.speed < 0.05:
+				stopped = time
+			if pushed < 0.0 and leaver.get("pushes", false):
+				pushed = time
+		t.ok(stopped >= 0.0, "%s: it stopped for the car across its way" % kind)
+		if kind == "car":
+			t.ok(pushed - stopped >= Traffic.BACKSTOP - 0.1 and pushed - stopped <= Traffic.BACKSTOP + 0.5, "then pushed through after %.2f s" % (pushed - stopped))
+			t.ok(not leaver.has("lot"), "and went")
+			t.eq(land.traffic.pushed_through, 1, "once")
+		else:
+			t.ok(pushed < 0.0 and leaver.has("lot"), "it waits for an ambulance")
+			t.eq(land.traffic.pushed_through, 0, "without pushing")
+
+
+# Players standing about: each arrives, and stands there.
+func players_at(spots: Array) -> void:
+	for i in spots.size():
+		var name := "Player %d" % i
+		land.arrive(name, Looks.clean({"name": name}))
+		land.stand(name, spots[i])
+
+
+# Ten customers 3 s apart, with these players standing about. Gives [the time the last of them left or -1, the cars, the
+# watch].
+func crowd_run(spots: Array, seconds: float) -> Array:
+	busy_car_park()
+	players_at(spots)
+	land.take_changes()
+	var watch := {"gone": -1.0}
+	var cars := customers(10, 3.0, seconds, func(time: float) -> void:
+		invariants(watch)
+		if watch.gone < 0.0 and time > 40.0 and not land.traffic.vehicles.any(func(one: Dictionary) -> bool: return one.has("lot")):
+			watch.gone = time)
+	return [watch.gone, cars, watch]
+
+
+# Players who never move (the host can't move a player) are driven through, one by one, and the car park still empties.
+# With nobody about, the last of these ten has gone at 144 to 158 s: one way out, and drivers waiting in their spaces for
+# the cars coming in. Each car driving through someone waits BACKSTOP first, about sixteen times, one after another on
+# the one way out: gone at 280 to 300 s. So it's given 420 s.
+func test_a_crowd_in_the_car_park(t):
+	var nobody: Array = crowd_run([], 420.0)
+	# About the lanes: between the two ways along them, at the edges by the spaces, and at the ends. Some are in the way of
+	# cars turning in or out of the spaces beside them.
+	var run := crowd_run([Vector2(8.0, 12.5), Vector2(14.0, 12.5), Vector2(30.0, 12.5), Vector2(37.5, 12.5), Vector2(16.0, 10.2),
+		Vector2(28.0, 14.8), Vector2(11.0, 14.8), Vector2(33.0, 10.2), Vector2(7.0, 14.5), Vector2(38.5, 10.5)], 420.0)
+	var cars: Array = run[1]
+	print("  ten players about: the last customer gone at %.0f s, against %.0f s with nobody about; %d pushed through, %d toots" % [run[0], nobody[0], land.traffic.pushed_through, toots()])
+	t.ok(cars.all(func(car: Dictionary) -> bool: return land._changes.any(func(one): return one.do == "in_space" and one.car.get("id", 0) == car.id)), "every car parked")
+	t.eq(cars.filter(func(car: Dictionary) -> bool: return land.traffic.vehicles.has(car)).size(), 0, "and left within 420 s")
+	t.eq(land.state.in_spaces, {}, "the spaces are empty")
+	t.eq(run[2].get("bad", {}), {}, "the rules held")
+
+
+# Each step, people are only sorted into squares as far as the cars on their routes could look. A car that looks further
+# than that has them sorted again, so nobody's missed.
+func test_people_further_off_are_found_when_a_car_looks_there(t):
+	fresh()
+	var traffic := land.traffic
+	traffic.shoppers.append({"id": 77, "at": Vector2(60.5, 30.5), "doing": "in", "way": []})
+	traffic._people = null
+	var near := traffic._people_by_square(Rect2(10.0, 10.0, 2.0, 2.0))
+	t.ok(not near.values().any(func(here: Array) -> bool: return here.has(77)), "nobody that far off is sorted")
+	var far := traffic._people_by_square(Rect2(59.0, 29.0, 3.0, 3.0))
+	t.ok(far.values().any(func(here: Array) -> bool: return here.has(77)), "until a car looks there")
+	t.ok(traffic._people_in.encloses(Rect2(10.0, 10.0, 2.0, 2.0)), "and it still covers the first")
+
+
+# The biggest car park, with ten players and 300 people walking about its edges and below it. Busy: as in timed_land,
+# cars backing out of spaces all over it and more booked in. Bare: no car park cars.
+func people_land(how: String) -> void:
+	timed_land(how)
+	var spots := []
+	for i in 10:
+		spots.append(Vector2(8.5 + i * 7.0, 66.5 + i % 2))
+	players_at(spots)
+	var traffic := land.traffic
+	for i in 300:
+		var way := []
+		var at := Vector2.ZERO
+		if i < 150:
+			# Along the grass below the car park, towards its further end.
+			var y := 66 + i % 2
+			var x := 2 + (i * 7) % 80
+			var way_x := 1 if x < Plot.SIZE.x / 2 else -1
+			at = Vector2(x + 0.5, y + 0.5)
+			for step in range(1, 30):
+				way.append(Vector2i(x + step * way_x, y))
+		else:
+			# Up or down the ends of the lanes, past the ends of the rows of spaces.
+			var x: int = [1, 3, 84, 86][i % 4]
+			var y := 6 + (i * 5) % 50
+			var way_y := 1 if y < 34 else -1
+			at = Vector2(x + 0.5, y + 0.5)
+			for step in range(1, 25):
+				way.append(Vector2i(x, y + step * way_y))
+		traffic.shoppers.append({"id": 3000000 + i, "at": at, "facing": 0.0, "way": way, "doing": "in", "item": "", "many": 1, "from": 0,
+			"wait": 0.0, "carries": "", "rests": false, "seat": {}, "sat": 0.0, "rung": false, "speed": Traffic.WALK})
+	traffic.lively = false
+
+
+func test_people_checks_are_quick(t):
+	var took := {"bare": [], "busy": []}
+	var average := 1e9
+	# Taking turns, each first every other round as steps get slower round by round, and the best of six each, as other
+	# programs on the PC slow some rounds.
+	for round in 6:
+		for how: String in (["bare", "busy"] if round % 2 == 0 else ["busy", "bare"]):
+			people_land(how)
+			var timed := step_time()
+			took[how].append(timed[0])
+			if how == "busy":
+				average = minf(average, timed[2])
+	var walking := land.traffic.shoppers.filter(func(one: Dictionary) -> bool: return not one.way.is_empty()).size()
+	var best := {}
+	for how: String in took:
+		best[how] = took[how].min()
+		print("  a step with %d people walking and ten players, %s: %s ms" % [walking, how, took[how].map(func(ms: float) -> String: return "%.3f" % ms)])
+	print("  busy: %.1f car park cars moving on average" % average)
+	t.ok(walking >= 300, "300 walking: %d" % walking)
+	t.ok(average >= 15.0, "15 or more moving on average while timed: %.1f" % average)
+	t.ok(best.busy - best.bare <= 1.5, "at most 1.5 ms more than with no car park cars: %.3f against %.3f" % [best.busy, best.bare])
+
+
+func test_a_dusk_with_a_counter_by_the_car_park(t):
+	busy_car_park()
+	for name in ["Jo", "Kit", "Lee", "Max"]:
+		land.arrive(name, Looks.clean({"name": name}))
+		land.stand(name, Vector2(42.5, 20.5))
+	land.stand(SAM, Vector2(43.5, 20.5))
+	pave(Vector2i(40, 10), Vector2i(41, 15))
+	var counter := put("counter", Vector2i(42, 12))
+	put("menu_board", Vector2i(42, 10), 0, {"menu": ["garden_salad"], "is_open": true})
+	t.ok(land.traffic._open_counters().has(counter), "the counter's open")
+	land.state.hour = 18.5
+	land.traffic._until_next = [1.0, 2.5]
+	land.traffic._until_hungry = 5.0
+	land.take_changes()
+	var watch := {}
+	var visits := {}
+	var stops := {}
+	var on_road := {}
+	var time := 0.0
+	while time < 480.0:
+		if time >= 240.0:
+			land.traffic._until_next = [1e9, 1e9]
+			land.traffic._until_hungry = 1e9
+		land.traffic.step(0.05)
+		time += 0.05
+		invariants(watch)
+		for one in land.traffic.vehicles:
+			if not one.has("lot"):
+				continue
+			visits[one.id] = true
+			var is_stopped: bool = one.get("stopped_for", "") == "person" and one.speed == 0.0
+			if is_stopped and not stops.get(one.id, {}).get("now", false):
+				stops.get_or_add(one.id, {}).many = stops.get(one.id, {}).get("many", 0) + 1
+			stops.get_or_add(one.id, {}).now = is_stopped
+			if one.doing == Traffic.DRIVING and one.speed < 0.1:
+				on_road[one.id] = on_road.get(one.id, 0.0) + 0.05
+		if time > 240.0 and not land.traffic.vehicles.any(func(one: Dictionary) -> bool: return one.has("lot")):
+			break
+	var stopped := 0
+	for id: int in stops:
+		stopped += stops[id].get("many", 0)
+	print("  a dusk by the counter: %d visits to the car park, %.2f stops for people a visit, %d toots, %d backstops, the longest wait on the road %.1f s, all gone at %.0f s" % [
+		visits.size(), stopped / maxf(visits.size(), 1.0), toots(), land.traffic.pushed_through, on_road.values().max() if not on_road.is_empty() else 0.0, time])
+	t.ok(visits.size() >= 5, "cars came: %d" % visits.size())
+	t.ok(not land.traffic.vehicles.any(func(one: Dictionary) -> bool: return one.has("lot")), "every car left")
+	t.eq(land.state.in_spaces, {}, "the spaces are empty")
+	t.eq(watch.get("bad", {}), {}, "the rules held")
+

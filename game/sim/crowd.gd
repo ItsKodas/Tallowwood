@@ -25,6 +25,9 @@ const GUESSES_AHEAD := 0.35
 const STEPS_ASIDE := 2.5
 # Never this close to a vehicle by stepping aside.
 const CLEAR_OF_VEHICLES := 0.5
+# Vehicles' bodies are kept by the squares of this many tiles a side that anyone this close to them is in.
+const BOX_SQUARES := 8.0
+const NO_BOXES := []
 # Held up by someone walking for this long, they walk through too, so nobody's ever stuck.
 const GIVES_UP_AFTER := 4.0
 # How far from the middle of a cell they start curving into a turn there, and come out of it. Under half a cell, so the curve
@@ -97,7 +100,7 @@ func next_spot(me: Dictionary, to: Vector2, speed: float, seconds: float, others
 	var left := Vector2(ahead.y, -ahead.x)
 	if _boxes == null:
 		_boxes = _boxes_of(vehicles)
-	var boxes: Array = _boxes
+	var boxes: Dictionary = _boxes
 	var other := _in_the_way(me, ahead, left, others)
 	var wanted := Vector2.ZERO
 	var is_held := false
@@ -243,7 +246,7 @@ static func _line_of(one: Dictionary) -> int:
 
 # Whether I go on while they wait. Players always go first, then staff, then whoever's somewhere they can't step aside, then
 # the lower number. Nobody goes first past someone who isn't walking: they wait, and walk through after a while.
-func _goes_first(me: Dictionary, other: Dictionary, on_way: Vector2, ahead: Vector2, blocked: Obstacles, boxes: Array) -> bool:
+func _goes_first(me: Dictionary, other: Dictionary, on_way: Vector2, ahead: Vector2, blocked: Obstacles, boxes: Dictionary) -> bool:
 	var left := Vector2(ahead.y, -ahead.x)
 	var is_narrow := not _is_clear(on_way + left * SIDESTEP, on_way, blocked, boxes) and not _is_clear(on_way - left * SIDESTEP, on_way, blocked, boxes)
 	me.narrow = is_narrow
@@ -258,7 +261,7 @@ func _goes_first(me: Dictionary, other: Dictionary, on_way: Vector2, ahead: Vect
 
 
 # Where to step aside to: to their own left, or to the right if they're already on the left, or if that's blocked, or nowhere.
-func _aside_for(at: Vector2, aside: Vector2, other: Dictionary, left: Vector2, far: float, from: Vector2, ahead: Vector2, blocked: Obstacles, boxes: Array) -> Vector2:
+func _aside_for(at: Vector2, aside: Vector2, other: Dictionary, left: Vector2, far: float, from: Vector2, ahead: Vector2, blocked: Obstacles, boxes: Dictionary) -> Vector2:
 	var across: float = (other.at - at).dot(left)
 	var now := aside.dot(left)
 	var sides := [1.0, -1.0] if across <= 0.05 else [-1.0, 1.0]
@@ -276,21 +279,29 @@ func _aside_for(at: Vector2, aside: Vector2, other: Dictionary, left: Vector2, f
 
 
 # Whether someone can stand at spot, stepped aside from on_way: on open ground, and no nearer any vehicle than they'd be anyway.
-static func _is_clear(spot: Vector2, on_way: Vector2, blocked: Obstacles, boxes: Array) -> bool:
+static func _is_clear(spot: Vector2, on_way: Vector2, blocked: Obstacles, boxes: Dictionary) -> bool:
 	if spot.is_equal_approx(on_way):
 		return true
 	if not Walking.is_free(spot, blocked) and Walking.is_free(on_way, blocked):
 		return false
-	for box: Box in boxes:
-		if box.far_from(spot) < CLEAR_OF_VEHICLES and box.far_from(spot) < box.far_from(on_way):
+	for box: Box in boxes.get(Vector2i((spot / BOX_SQUARES).floor()), NO_BOXES):
+		var far := box.far_from(spot)
+		if far < CLEAR_OF_VEHICLES and far < box.far_from(on_way):
 			return false
 	return true
 
 
-# The vehicles' bodies, turned the way they face. Cars in spaces are left out: they're in the way already (Obstacles' cars).
-static func _boxes_of(vehicles: Array) -> Array:
-	var out := []
+# The vehicles' bodies, turned the way they face, by the squares that anyone within CLEAR_OF_VEHICLES of them is in:
+# {square: [Box, ...]}. Cars in spaces are left out: they're in the way already (Obstacles' cars).
+static func _boxes_of(vehicles: Array) -> Dictionary:
+	var out := {}
 	for one in vehicles:
 		if one.has("x") and one.has("y") and one.get("doing", -1) != Traffic.IN_SPACE:
-			out.append(Box.of(Vector2(one.x, one.y), Vector2(Traffic.LENGTHS.get(one.kind, 3.0), Traffic.HALF_WIDE * 2.0), one.get("facing", 0.0)))
+			var box := Box.of(Vector2(one.x, one.y), Vector2(Traffic.LENGTHS.get(one.kind, 3.0), Traffic.HALF_WIDE * 2.0), one.get("facing", 0.0))
+			var reach := Vector2.ONE * (box.half.x + box.half.y + CLEAR_OF_VEHICLES)
+			var from := Vector2i(((box.middle - reach) / BOX_SQUARES).floor())
+			var to := Vector2i(((box.middle + reach) / BOX_SQUARES).floor())
+			for y in range(from.y, to.y + 1):
+				for x in range(from.x, to.x + 1):
+					out.get_or_add(Vector2i(x, y), []).append(box)
 	return out
