@@ -229,6 +229,12 @@ func _room() -> Vector2:
 	return room if room.is_finite() else get_viewport_rect().size - Vector2.ONE * Hud.MARGIN * 2.0
 
 
+# How far through its turn it's drawn this frame. Whatever places it each frame does so before my _process moves the turn
+# on, so this is where the turn will be once it has.
+func turned_this_frame() -> float:
+	return _turned if _turned >= 1.0 else minf(_turned + get_process_delta_time() / TURN_SECONDS, 1.0)
+
+
 func _process(delta: float) -> void:
 	if _turned < 1.0:
 		_turned = minf(_turned + delta / TURN_SECONDS, 1.0)

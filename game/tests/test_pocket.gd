@@ -317,3 +317,46 @@ func test_picking_a_post_closes_it(t):
 	main.panel.phone.pick.emit("Ali")
 	t.eq([main.panel, main._picking_post], [null, "Ali"], "closed, and picking Ali's post")
 	await _end(tree, main, started[2])
+
+
+# The phone's middle on screen. Its pivot is its middle, so its turn and its scale don't move it.
+func _centre(pocket: PocketPanel) -> Vector2:
+	return pocket.phone.get_global_transform() * (pocket.phone.size / 2.0)
+
+
+# Every frame of a turn, until it's still: the phone's middle never jumps.
+func _steps(tree: SceneTree, pocket: PocketPanel, from: Vector2) -> Array:
+	var out := []
+	var was := from
+	for i in 60:
+		await tree.process_frame
+		var now := _centre(pocket)
+		out.append(was.distance_to(now))
+		was = now
+		if pocket.phone._turned >= 1.0 and i > 1:
+			break
+	await tree.process_frame
+	out.append(was.distance_to(_centre(pocket)))
+	return out
+
+
+func test_the_phone_turns_in_place(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var main: Main = started[1]
+	_press(main, KEY_TAB)
+	await _frames(tree, 3)
+	var pocket: PocketPanel = main.panel
+	var start := _centre(pocket)
+	pocket.phone.show_app(PhonePanel.STORAGE)
+	var steps: Array = await _steps(tree, pocket, start)
+	t.ok(steps[0] <= 40.0, "the first frame of the turn is where it was: %s" % [steps])
+	t.ok(steps.all(func(step): return step <= 40.0), "and it glides to its place sideways: %s" % [steps])
+	t.ok(pocket.is_sideways() and pocket.phone._turned >= 1.0, "sideways and still")
+	start = _centre(pocket)
+	pocket.phone.go_home()
+	steps = await _steps(tree, pocket, start)
+	t.ok(steps[0] <= 40.0, "going home, the first frame's where it was: %s" % [steps])
+	t.ok(steps.all(func(step): return step <= 40.0), "and it glides back upright: %s" % [steps])
+	await _end(tree, main, started[2])
+
