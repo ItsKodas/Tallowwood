@@ -4,8 +4,8 @@ extends RefCounted
 # The people we've hired, on the host. Staff repeat and players respond: they take orders at a counter or make what's on the
 # menu at a prep table, and step aside when one of us comes over.
 #
-# state.staff is {name: {look, job, post, start, end, worked}}. look is the id their face comes from, job is "counter",
-# "prep" or "stocker", post the build they work at (0 for nowhere yet), start and end whole hours, and worked the hours since they were last
+# state.staff is {name: {look, job, post, start, end, worked}}. look is the id their face comes from, job is "needed"
+# (Whatever's needed), "counter", "prep" or "stocker", post the build they work at (0 for nowhere yet), start and end whole hours, and worked the hours since they were last
 # paid, and works_in the zone they work in (ANYWHERE, or missing, for every zone; see works_in). state.applicant is whoever's waiting by the Help Wanted sign: {id, name, sign}, or nothing.
 
 const MOST := 4
@@ -13,10 +13,11 @@ const MOST := 4
 const ANYWHERE := 0
 const WAGE := 6
 const LONGEST := 8
-const JOBS := ["counter", "prep", "stocker"]
+# In the Staff tab's order.
+const JOBS := ["needed", "counter", "prep", "stocker"]
 # What each job is done at. A counter job's post is any serving spot (Dishes.is_serving_spot). A Stocker has no post: they go
-# where the stock is.
-const POSTS := {"counter": ["counter", "bell"], "prep": ["prep_table"], "stocker": []}
+# where the stock is. Nor does Whatever's needed: they go where they're needed.
+const POSTS := {"needed": [], "counter": ["counter", "bell"], "prep": ["prep_table"], "stocker": []}
 const ASKS := "Any work going?"
 const ASKS_EVERY := 25.0
 # Two game hours, then they try somewhere else.
@@ -197,6 +198,7 @@ func spot_of(name: String) -> Variant:
 func step(seconds: float) -> void:
 	var home := _home()
 	var state := home.state
+	_planned = false
 	_applicants(seconds)
 	for name in state.get("staff", {}):
 		var one: Dictionary = state.staff[name]
@@ -209,6 +211,7 @@ func step(seconds: float) -> void:
 		elif not on and not walker.is_empty() and walker.doing != "home":
 			_go_home(walker)
 	trips.step(seconds)
+	_claim_tills()
 	for walker in walkers:
 		_work(walker, seconds)
 	walkers = walkers.filter(func(one): return one.doing != "gone")
@@ -253,6 +256,9 @@ func _new_walker(name: String, id: int, at: Vector2, facing: float, wait: float)
 
 func _go_home(walker: Dictionary) -> void:
 	var home := _home()
+	if walker.get("till", 0) != 0:
+		_release(walker)
+	walker.erase("table")
 	if home.state.get("prepping", {}).has(walker.name):
 		home.kitchen.stop(walker.name)
 	_put_back(walker)
@@ -299,7 +305,13 @@ func _work(walker: Dictionary, seconds: float) -> void:
 	# A new job: what the old one had them carrying is put away at once.
 	if walker.has("trip") and walker.trip.job != one.job:
 		trips.put_away_now(walker)
-	if one.job != "counter" and (walker.carries != "" or walker.doing == "fetching"):
+	# Off Whatever's needed: the till and table they were using are let go.
+	if one.job != "needed":
+		if walker.get("till", 0) != 0:
+			_release(walker)
+		walker.erase("table")
+		walker.erase("lot")
+	if not one.job in ["counter", "needed"] and (walker.carries != "" or walker.doing == "fetching"):
 		_put_back(walker)
 		walker.doing = "idle"
 	# Whatever their job, a trip's walked to the end before anything else, so nothing else takes over its way.
@@ -311,6 +323,9 @@ func _work(walker: Dictionary, seconds: float) -> void:
 		return
 	if walker.doing == "fetching":
 		_take_plate(walker)
+		return
+	if one.job == "needed":
+		_needed(walker, one)
 		return
 	# A bell that's been put on a counter means the counter.
 	var post_id: int = Dishes.spot_for(state, one.post) if one.job == "counter" else one.post
@@ -384,12 +399,17 @@ func _stock(walker: Dictionary) -> void:
 # Whether to look for a trip: something on the plot has changed since they last looked, or it's been a while. Counts the
 # round when they do.
 func _looks_again(walker: Dictionary) -> bool:
+	# One plan a step, whatever the crew: anyone else tries again next step.
+	if _planned:
+		walker.plan_in = 0.0
+		return false
 	var home := _home()
 	if home.plan_marker == walker.get("marker", -1) and walker.get("since", 0.0) < REPLANS_AFTER:
 		return false
 	walker.marker = home.plan_marker
 	walker.since = 0.0
 	trips.plans_made += 1
+	_planned = true
 	return true
 
 
@@ -467,9 +487,23 @@ func _is_player_at(one: Dictionary, post: Dictionary) -> bool:
 	return false
 
 
+# The same for a till or prep table whoever's asking: one of us here behind a serving spot, or prepping at this table.
+func _is_player_at_build(id: int, post: Dictionary) -> bool:
+	var home := _home()
+	var is_serving := Dishes.is_serving_spot(home.state, post)
+	for name in home.state.people:
+		if not home.state.people[name].get("here", false) or not home.has_spot(name):
+			continue
+		if is_serving and Dishes.is_behind(home.state, post, home.spot_of(name)):
+			return true
+		if not is_serving and home.state.get("prepping", {}).get(name, {}).get("id", 0) == id:
+			return true
+	return false
+
+
 func _spot_at(walker: Dictionary, one: Dictionary, post: Dictionary) -> Vector2:
-	if one.job == "counter":
-		return Vector2(Vector2i(Dishes.behind(_home().state, post).floor())) + Vector2.ONE * 0.5
+	if Dishes.is_serving_spot(_home().state, post):
+		return _behind_spot(post)
 	var cells := round_about(post, _home().in_the_way()).keys()
 	if cells.is_empty():
 		return walker.at
@@ -743,16 +777,10 @@ func hire(by: String, id: int) -> String:
 	if shopper.is_empty():
 		return NOBODY
 	var name := _name_for(app.name)
-	var counters: Array = Dishes.serving_spots(state)
-	var tables: Array = state.builds.keys().filter(func(one): return state.builds[one].what == "prep_table" and state.builds[one].left <= 0)
-	var at_counters: Array = state.get("staff", {}).values().filter(func(one): return one.job == "counter").map(func(one): return one.post)
-	var free: Array = counters.filter(func(one): return not one in at_counters)
-	var job := "counter" if not free.is_empty() or tables.is_empty() else "prep"
-	var posts: Array = (free if not free.is_empty() else counters) if job == "counter" else tables
 	var start := floori(state.hour)
 	# Whatever they drive to work from now on, they're who they were when they were hired.
 	Known.remember(home, id, home.traffic._car_of(shopper).get("kind", "car"))
-	home.change({"do": "staff", "name": name, "by": by, "is_new": true, "staff": {"look": id, "job": job, "works_in": ANYWHERE, "post": posts[0] if not posts.is_empty() else 0, "start": start, "end": (start + LONGEST) % 24, "worked": 0.0}})
+	home.change({"do": "staff", "name": name, "by": by, "is_new": true, "staff": {"look": id, "job": "needed", "works_in": ANYWHERE, "post": 0, "start": start, "end": (start + LONGEST) % 24, "worked": 0.0}})
 	home.change({"do": "applicant", "applicant": {}})
 	# Whoever hired them has their number now.
 	if Phone.book_of(state, by).size() < Phone.MOST_CONTACTS:
@@ -879,7 +907,8 @@ func is_free(walker: Dictionary) -> bool:
 		and walker.doing != "fetching" and not state.get("prepping", {}).has(walker.name)
 
 
-# Whether some free walker works this till, or a free Whatever's-needed one with no till of their own could.
+# Whether some free walker works this till, or a free Whatever's-needed one with no till of their own could: one it's
+# covered by who can walk to it. A till nobody can get to sends goods buyers to the honesty box.
 func could_serve(till: int) -> bool:
 	var state := _home().state
 	for walker in walkers:
@@ -888,6 +917,264 @@ func could_serve(till: int) -> bool:
 		if works(walker, till):
 			return true
 		var one: Dictionary = state.staff[walker.name]
-		if one.get("job", "") == "needed" and walker.get("till", 0) == 0 and covers(state, one, till):
+		if one.get("job", "") == "needed" and walker.get("till", 0) == 0 and covers(state, one, till) and _can_reach(walker, till):
 			return true
 	return false
+
+
+# Whatever's needed. A hand on this job has no post. Once a step _claim_tills gives each till with someone waiting that
+# nobody works the nearest free hand it's covered by. The hand serves there until nobody's waiting; otherwise they restock
+# their zone, and with nothing to carry make what's wanted at a prep table. On their walker, host only (never saved or
+# sent): till, the till they've claimed, table, the prep table they're using, and lot, true while they make a lot there.
+
+# Whether someone has planned (Stocking.plan, help or tidy) this step already: one plan a step, whatever the crew.
+var _planned := false
+# Tills a hand standing on a tile could walk to, while the plot's unchanged: {Vector3i(till, x, y): true}.
+var _reaches := {}
+var _reaches_for := []
+# Prep tables found with nothing wanted: {id: [plan_marker, hour]}. See _is_wanted.
+var _unwanted := {}
+
+
+# Once a step, before anyone works. Claims that no longer hold go first. Then each till with someone waiting (or a ticket)
+# that nobody works and none of us is behind gets the nearest free Whatever's-needed hand it's covered by who can walk to
+# it, a tie to the earlier walker. Zones lowest first, tills lowest id first. Claims are only made while a Whatever's-needed
+# hand is here.
+func _claim_tills() -> void:
+	var state := _home().state
+	# Anyone's, as someone let go or given a new job may still hold one.
+	for walker in walkers:
+		if walker.get("till", 0) != 0 and not _still_claims(walker):
+			_release(walker)
+	var hands := walkers.filter(func(w): return state.get("staff", {}).get(w.name, {}).get("job", "") == "needed")
+	if hands.is_empty():
+		return
+	var zones: Array = Zones.index(state).keys()
+	zones.sort()
+	for zone: int in zones:
+		if zone == 0:
+			continue
+		var tills: Array = Zones.serving_in(state, zone)
+		tills.sort()
+		for till: int in tills:
+			var build: Dictionary = state.builds[till]
+			if build.left > 0 or build.get("waiting", 0) <= 0 and build.get("ticket") == null:
+				continue
+			if walkers.any(func(w): return works(w, till)) or _is_player_at_build(till, build):
+				continue
+			var middle := Plot.middle_of(build)
+			# The nearest who could; one who can't get there is passed over for the next nearest.
+			var passed := {}
+			while true:
+				var best: Dictionary = {}
+				for walker in hands:
+					if not passed.has(walker.name) and walker.get("till", 0) == 0 and is_free(walker) and covers(state, state.staff[walker.name], till) \
+							and (best.is_empty() or walker.at.distance_to(middle) < best.at.distance_to(middle)):
+						best = walker
+				if best.is_empty():
+					break
+				if _can_reach(best, till):
+					_claim(best, till)
+					break
+				passed[best.name] = true
+
+
+# Whether their claim on a till still holds: on shift, not going home, still on Whatever's needed, the till still a finished
+# serving spot in their zone that no Counter hand here keeps (Staff.keeper_of), and someone waiting, a ticket, or a plate in
+# hand or being fetched. One of us behind it ends the claim, but not before a plate they have is handed over.
+func _still_claims(walker: Dictionary) -> bool:
+	var state := _home().state
+	var one: Dictionary = state.get("staff", {}).get(walker.name, {})
+	var till: int = walker.get("till", 0)
+	var build: Dictionary = state.builds.get(till, {})
+	if one.get("job", "") != "needed" or not is_on(one, state.hour) or walker.doing in ["home", "gone"]:
+		return false
+	if build.is_empty() or build.left > 0 or not Dishes.is_serving_spot(state, build) or not covers(state, one, till):
+		return false
+	if keeper_of(state, till, walkers) != walker.name:
+		return false
+	if walker.carries != "" or walker.doing == "fetching":
+		return true
+	if _is_player_at_build(till, build):
+		return false
+	return build.get("waiting", 0) > 0 or build.get("ticket") != null
+
+
+# Theirs now. Off on a trip, they turn back for it, putting down what they carry on the way.
+func _claim(walker: Dictionary, till: int) -> void:
+	walker.till = till
+	walker.erase("table")
+	walker.erase("lot")
+	if not walker.has("trip"):
+		return
+	var spot := _behind_spot(_home().state.builds[till])
+	if walker.trip.get("back", false):
+		walker.trip.to = spot
+	else:
+		trips.go_back(walker, spot)
+
+
+# The claim's over: a plate in hand goes back, one they were off to fetch is left, and if they're behind the till they step
+# aside, out of the way of whoever's there or coming.
+func _release(walker: Dictionary) -> void:
+	var state := _home().state
+	var build: Dictionary = state.builds.get(walker.get("till", 0), {})
+	walker.erase("till")
+	walker.way = []
+	# Merge note: on claude/deeper-cooking this is _plate_back, so a plate with nowhere to go becomes rotten food.
+	_put_back(walker)
+	if walker.doing == "fetching":
+		walker.doing = "idle"
+	if not build.is_empty() and Dishes.is_behind(state, build, walker.at):
+		walker.doing = "aside"
+		_go_to(walker, _aside(_behind_spot(build), build))
+
+
+# What a Whatever's-needed hand does, after a trip and a plate to fetch: the till they've claimed; the lot they're making;
+# every PLANS_EVERY a restock, or else a table with something wanted; the table; or nothing, and over by the sign.
+func _needed(walker: Dictionary, one: Dictionary) -> void:
+	var home := _home()
+	var state := home.state
+	var till: int = walker.get("till", 0)
+	if till != 0 and not state.builds.has(till):
+		_release(walker)
+		till = 0
+	if till != 0:
+		var build: Dictionary = state.builds[till]
+		var spot := _behind_spot(build)
+		if walker.at.distance_to(spot) > 0.3:
+			walker.doing = "to_post"
+			_go_to(walker, spot)
+			return
+		walker.doing = "at_post"
+		walker.facing = (Plot.middle_of(build) - walker.at).angle()
+		if build.get("ticket") != null or build.get("waiting", 0) > 0 or walker.carries != "":
+			_counter(walker, till, build)
+		else:
+			_release(walker)
+		return
+	# A lot's finished before anything else. Once it's done they look for a restock before making another.
+	if state.get("prepping", {}).has(walker.name):
+		walker.lot = true
+		walker.wait = 1.0
+		return
+	if walker.get("lot", false):
+		walker.erase("lot")
+		walker.erase("table")
+		walker.plan_in = 0.0
+	if not walker.has("table") and walker.get("plan_in", 0.0) <= 0.0:
+		# Someone's planned this step already: try again next step.
+		if _planned:
+			walker.doing = "idle"
+			return
+		walker.plan_in = PLANS_EVERY
+		if _looks_again(walker):
+			# Merge note: on claude/deeper-cooking, run the zoned shop bin_run before this plan, as a Stocker does.
+			var trip := Stocking.plan(state, walker.at, trips.held, zones_for(state, one))
+			if not trip.is_empty():
+				trips.start(walker, trip)
+				if walker.has("trip"):
+					return
+		var picked := _table_for(walker, one)
+		if picked != 0:
+			walker.table = picked
+	var table: int = walker.get("table", 0)
+	if table != 0:
+		if _is_table_free(walker, table):
+			var post: Dictionary = state.builds[table]
+			var spot := _spot_at(walker, one, post)
+			if walker.at.distance_to(spot) > 0.3:
+				walker.doing = "to_post"
+				_go_to(walker, spot)
+				return
+			walker.doing = "at_post"
+			walker.facing = (Plot.middle_of(post) - walker.at).angle()
+			var dish := wanted_dish(home, walker.name, post) if state.hour < MAKES_UNTIL else ""
+			if dish != "" and home.kitchen.prep(walker.name, table, dish) == "":
+				walker.wait = 1.0
+				return
+		walker.erase("table")
+	walker.doing = "idle"
+	# _step_over looks through every build for the sign, so only once it's time.
+	if walker.get("idle", 0.0) >= IDLE_SECONDS:
+		_step_over(walker)
+
+
+# The nearest prep table in their Works in (any for Anywhere) that's free for them and has something wanted, before
+# MAKES_UNTIL, a tie to the lower id. 0 for none. wanted_dish is asked only as often as it takes.
+func _table_for(walker: Dictionary, one: Dictionary) -> int:
+	var home := _home()
+	var state := home.state
+	if state.hour >= MAKES_UNTIL:
+		return 0
+	var zone := works_in(state, one)
+	var tables := []
+	for each: int in ([zone] if zone != ANYWHERE else Zones.index(state).keys()):
+		for id: int in Zones.prep_tables_in(state, each):
+			if (zone == ANYWHERE or Zones.kitchen_zone(state, state.builds[id]) == zone) and _is_table_free(walker, id):
+				tables.append(id)
+	var at: Vector2 = walker.at
+	tables.sort_custom(func(a, b):
+		var near := at.distance_to(Plot.middle_of(state.builds[a]))
+		var far := at.distance_to(Plot.middle_of(state.builds[b]))
+		return near < far if near != far else a < b)
+	for id: int in tables:
+		if _is_wanted(walker, id):
+			return id
+	return 0
+
+
+# Whether this table has something wanted (wanted_dish). One found with nothing isn't asked about again until something on
+# the plot changes or REPLANS_AFTER passes, the rule a Stocker plans by: wanted_dish looks through the table's storage, too
+# slow to ask of every table each time a hand looks for one.
+func _is_wanted(walker: Dictionary, id: int) -> bool:
+	var home := _home()
+	var was: Array = _unwanted.get(id, [])
+	if not was.is_empty() and was[0] == home.plan_marker and fposmod(home.state.hour - was[1], 24.0) * Day.SECONDS_AN_HOUR < REPLANS_AFTER:
+		return false
+	if wanted_dish(home, walker.name, home.state.builds[id]) != "":
+		_unwanted.erase(id)
+		return true
+	_unwanted[id] = [home.plan_marker, home.state.hour]
+	return false
+
+
+# A finished prep table nobody else (staff or us) is making something at, that's no Prep hand's post and no other walker's
+# table.
+func _is_table_free(walker: Dictionary, id: int) -> bool:
+	var state := _home().state
+	var build: Dictionary = state.builds.get(id, {})
+	if build.is_empty() or build.left > 0 or build.what != "prep_table":
+		return false
+	var prepping: Dictionary = state.get("prepping", {})
+	for name: String in prepping:
+		if name != walker.name and prepping[name].get("id", 0) == id:
+			return false
+	for one: Dictionary in state.get("staff", {}).values():
+		if one.get("job", "") == "prep" and one.get("post", 0) == id:
+			return false
+	return not walkers.any(func(w): return w.name != walker.name and w.get("table", 0) == id)
+
+
+# Where someone serving at a counter or bell stands: the middle of the tile behind it.
+func _behind_spot(build: Dictionary) -> Vector2:
+	return Vector2(Vector2i(Dishes.behind(_home().state, build).floor())) + Vector2.ONE * 0.5
+
+
+# Whether they could walk from where they are to stand behind this till. A way found is remembered until the plot changes;
+# one that isn't there is cheap to ask about again anyway, since Plot.way remembers where it's looked.
+func _can_reach(walker: Dictionary, till: int) -> bool:
+	var home := _home()
+	var blocked := home.in_the_way()
+	if _reaches_for.size() != 2 or _reaches_for[0] != home.plan_marker or not is_same(_reaches_for[1], blocked):
+		_reaches.clear()
+		_reaches_for = [home.plan_marker, blocked]
+	var from := Vector2i(walker.at.floor())
+	var key := Vector3i(till, from.x, from.y)
+	if _reaches.has(key):
+		return true
+	var goal := Vector2i(_behind_spot(home.state.builds[till]).floor())
+	if Plot.way(from, {goal: true}, blocked) == null:
+		return false
+	_reaches[key] = true
+	return true

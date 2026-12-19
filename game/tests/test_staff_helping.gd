@@ -157,22 +157,6 @@ func test_helpers_only_help_their_own_zone(t):
 	t.eq(in_zone("pumpkins", other), 0, "")
 
 
-# A hungry driver out of their car, held out of the queue: traffic isn't stepped while they're held, and the counter has
-# nobody waiting. Gives them, to put back in land.traffic.shoppers.
-func held_shopper() -> Dictionary:
-	var before := land.traffic.shoppers.size()
-	land.traffic.add_hungry(["garden_salad"])
-	for i in 4000:
-		if land.traffic.shoppers.size() > before:
-			break
-		land.traffic.step(0.05)
-	var shopper: Dictionary = land.traffic.shoppers[-1]
-	land.traffic.shoppers.erase(shopper)
-	# As the queues would, with nobody in this one.
-	land.set_build(counter, {"waiting": 0})
-	return shopper
-
-
 func test_helpers_go_back_when_someone_queues(t):
 	# Still on the way to the goods.
 	shop()

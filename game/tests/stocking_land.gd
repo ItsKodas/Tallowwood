@@ -52,6 +52,22 @@ func handy(name := "Ash", works_in := Staff.ANYWHERE, at := Vector2(30.5, 5.5)) 
 	return walker
 
 
+# A hungry driver out of their car, held out of the queue: traffic isn't stepped while they're held, and the counter has
+# nobody waiting. Gives them, to put back in land.traffic.shoppers.
+func held_shopper() -> Dictionary:
+	var before := land.traffic.shoppers.size()
+	land.traffic.add_hungry(["garden_salad"])
+	for i in 4000:
+		if land.traffic.shoppers.size() > before:
+			break
+		land.traffic.step(0.05)
+	var shopper: Dictionary = land.traffic.shoppers[-1]
+	land.traffic.shoppers.erase(shopper)
+	# As the queues would, with nobody in this one.
+	land.set_build(counter, {"waiting": 0})
+	return shopper
+
+
 func count(id: int, item: String) -> int:
 	return Bag.count(land.state.builds[id].get("slots", []), item)
 

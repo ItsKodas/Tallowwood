@@ -9,7 +9,7 @@ signal pick(name: String)
 const WIDTH := TillCard.WIDTH
 const NOBODY := "Nobody works here yet. Put up a Help Wanted sign, or ring a contact and offer work."
 const WAGES := "Staff come by car for the hours set here, and get $%d an hour from the shared money at the end of each day. Staff make way for any of us. Anyone can hire or let go, two at most."
-const JOB_NAMES := {"counter": "Counter", "prep": "Prep", "stocker": "Stocker"}
+const JOB_NAMES := {"needed": "Whatever's needed", "counter": "Counter", "prep": "Prep", "stocker": "Stocker"}
 
 var _staff := Chunky.stack([], 14)
 # {name: {job: the button for that job}}

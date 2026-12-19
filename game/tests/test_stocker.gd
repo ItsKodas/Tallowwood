@@ -8,7 +8,7 @@ func sign_up() -> int:
 
 
 func test_stocker_is_a_job(t):
-	t.eq(Staff.JOBS, ["counter", "prep", "stocker"], "")
+	t.eq(Staff.JOBS, ["needed", "counter", "prep", "stocker"], "")
 	shop()
 	land.change({"do": "staff", "name": "Mo", "by": SAM, "staff": {"look": 5, "job": "counter", "post": counter, "start": 8, "end": 16, "worked": 0.0}})
 	t.eq(land.request(SAM, "staff_set", {"name": "Mo", "fields": {"job": "stocker"}}), "", "")

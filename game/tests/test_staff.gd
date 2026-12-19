@@ -41,28 +41,40 @@ func test_nobody_asks_without_a_sign(t):
 	t.eq(land.state.get("applicant", {}), {}, "")
 
 
-func hired() -> String:
+# Someone hired. New hires do Whatever's needed; unless that's the job asked for, they're then given it at the counter, so
+# the Counter tests stay Counter tests.
+func hired(job := "counter") -> String:
 	var app := applicant()
 	land._spots[SAM] = land.traffic.shopper(app.id).at
 	t_hire = land.request(SAM, "hire", {"id": app.id})
-	return land.state.staff.keys()[0] if not land.state.get("staff", {}).is_empty() else ""
+	var name: String = land.state.staff.keys()[0] if not land.state.get("staff", {}).is_empty() else ""
+	if name != "" and job != "needed":
+		var why := land.request(SAM, "staff_set", {"name": name, "fields": {"job": job, "post": counter}})
+		assert(why == "", why)
+	return name
 
 
 var t_hire := ""
 
 
-func test_hiring_puts_them_at_the_counter(t):
+func test_new_hires_do_whatevers_needed_anywhere(t):
 	kitchen()
 	sign_up()
-	var name := hired()
+	var name := hired("needed")
 	t.eq(t_hire, "", "")
 	var one: Dictionary = land.state.staff[name]
-	t.eq([one.job, one.post, Staff.hours_of(one)], ["counter", counter, 8], "at the counter for eight hours")
-	t.eq(one.works_in, Staff.ANYWHERE, "")
+	t.eq([one.job, one.post, one.works_in, Staff.hours_of(one)], ["needed", 0, Staff.ANYWHERE, 8], "Whatever's needed, Anywhere, for eight hours")
 	t.eq(land.state.applicant, {}, "nobody waiting now")
 	land._spots[SAM] = Vector2(30.0, 3.0)
+	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
 	drive_all(20.0)
-	t.ok(Dishes.is_behind(land.state, land.state.builds[counter], land.staff.spot_of(name)), "behind it: %s" % [land.staff.spot_of(name)])
+	land.traffic.add_hungry(["garden_salad"])
+	for i in 2400:
+		if land.today.sold.has("garden_salad"):
+			break
+		drive_all(0.05)
+	t.ok(land.today.sold.has("garden_salad"), "a hungry driver's served")
+	t.eq(land.state.builds[counter].served_by, name, "by them")
 
 
 func test_staff_serve_from_the_fridge(t):
