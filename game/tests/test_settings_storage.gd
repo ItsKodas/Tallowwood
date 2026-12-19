@@ -28,6 +28,22 @@ func test_all_volume_sets_master_bus_and_restores(t) -> void:
 	DirAccess.remove_absolute(ALL_FILE)
 
 
+func test_all_volume_starts_full_without_a_file(t) -> void:
+	DirAccess.remove_absolute(ALL_FILE)
+	AudioServer.set_bus_volume_db(0, -20.0)
+	var all := AllVolume.new()
+	all.settings_path = ALL_FILE
+	all.load_settings()
+	var got := [all.volume, all.muted, AudioServer.get_bus_volume_db(0), AudioServer.is_bus_mute(0)]
+	AudioServer.set_bus_volume_db(0, 0.0)
+	AudioServer.set_bus_mute(0, false)
+	t.eq(got[0], 1.0, "full")
+	t.ok(not got[1], "not muted")
+	t.near(got[2], 0.0, "the bus matches")
+	t.ok(not got[3], "and is on")
+	all.free()
+
+
 func test_all_volume_saves_and_loads(t) -> void:
 	DirAccess.remove_absolute(ALL_FILE)
 	var all := AllVolume.new()
