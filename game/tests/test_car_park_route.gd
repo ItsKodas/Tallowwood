@@ -657,7 +657,7 @@ func test_moves_cover_every_join(t):
 			var n := points.size()
 			var is_sorted := moves.size() >= 2 and moves.size() % 2 == 0
 			for m in range(0, moves.size(), 2):
-				is_sorted = is_sorted and moves[m] <= moves[m + 1] and moves[m + 1] < n and (m == 0 or moves[m] > moves[m - 1])
+				is_sorted = is_sorted and moves[m] <= moves[m + 1] and moves[m + 1] < n and (m == 0 or moves[m] > moves[m - 1] + 1)
 			t.ok(is_sorted, "%s: moves sorted and apart: %s" % [name, moves])
 			for i in range(1, n):
 				if absf(angle_difference(facings[i - 1], facings[i])) > 0.001:
@@ -678,6 +678,10 @@ func test_moves_cover_every_join(t):
 			else:
 				t.ok(moves[0] == 0 and moves[1] >= route.backs, "%s: backing out is one move, to %d: %s" % [name, route.backs, moves])
 			t.eq(route.cells.size(), n, "%s: cells for every point" % name)
+		var again_in := CarParkRoute.way_in(lanes, cell)
+		var again_out := CarParkRoute.way_out(lanes, cell, "ute")
+		t.ok(is_same(again_in.cells, way_in.cells) and is_same(again_in.moves, way_in.moves), "%s: the way in's cells and moves are shared" % cell)
+		t.ok(is_same(again_out.cells, way_out.cells) and is_same(again_out.moves, way_out.moves), "%s: the way out's are too" % cell)
 
 
 func test_body_cells_are_exact(t):
@@ -745,3 +749,111 @@ func test_route_cells_cover_the_body_between_points(t):
 		for tile: Vector2i in cells:
 			any_road = any_road or tile.y < -2
 	t.ok(not any_road, "no road tiles")
+
+
+# Two lanes in the same rows, y 10..15: A1 at x 10..30 under the crossing at x 20..25, and A2 at x 36..60, reached only
+# by going down from A1's west end at x 10..15 to a lane at y 20..25 and up again at x 50..55. Four spaces below A2,
+# west of the way up, so a car turns into them heading west along A2.
+func split_lanes() -> LaneMap:
+	var drive: Array[Vector2i] = []
+	for r: Rect2i in [Rect2i(20, -2, 6, 12), Rect2i(10, 10, 21, 6), Rect2i(10, 16, 6, 4), Rect2i(10, 20, 51, 6),
+			Rect2i(50, 16, 6, 4), Rect2i(36, 10, 25, 6)]:
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				drive.append(Vector2i(x, y))
+	var spaces: Array[Dictionary] = []
+	for x in [40, 42, 44, 46]:
+		spaces.append({"cell": Vector2i(x, 16), "turn": 0})
+	return LaneMap.make(drive, spaces)
+
+
+func test_another_lane_in_the_same_rows_isnt_the_far_half(t):
+	var lanes := split_lanes()
+	var used := 0
+	for cell in cells_of(lanes):
+		if not CarParkRoute.is_routable(lanes, cell):
+			continue
+		used += 1
+		var route := CarParkRoute.way_in(lanes, cell)
+		var points: PackedVector2Array = route.points
+		var through_a1 := false
+		for p in points:
+			through_a1 = through_a1 or p.x < 31.0 and p.y >= 10.0 and p.y < 13.0
+		t.ok(through_a1, "%s: the way in goes through A1's north half" % cell)
+		var moves: PackedInt32Array = route.moves
+		var from: int = moves[-2]
+		t.ok(points[from].x > 35.0, "%s: its last move starts past A1, at %s: %s" % [cell, points[from], moves])
+	t.eq(used, 4, "every space used: %s" % [CarParkRoute.unused_words(lanes)])
+
+
+# A way in's moves without the far-half rule: every turn, carried on SETTLES past its end, and [0, k], with any that touch
+# or overlap made one. As [from, to] pairs.
+func turn_moves(route: Dictionary, k: int) -> Array:
+	var facings: PackedFloat32Array = route.facings
+	var along: PackedFloat32Array = route.along
+	var n := facings.size()
+	var pairs := [[0, k]]
+	var i := 1
+	while i < n:
+		if absf(angle_difference(facings[i - 1], facings[i])) <= 0.001:
+			i += 1
+			continue
+		var from := i - 1
+		while i < n and absf(angle_difference(facings[i - 1], facings[i])) > 0.001:
+			i += 1
+		var to := i - 1
+		var turned := to
+		while to + 1 < n and along[to + 1] - along[turned] <= CarParkRoute.SETTLES + 0.000001:
+			to += 1
+		pairs.append([from, to])
+	pairs.sort()
+	var out := []
+	for one: Array in pairs:
+		if not out.is_empty() and one[0] <= out[-1][1] + 1:
+			out[-1][1] = maxi(out[-1][1], one[1])
+		else:
+			out.append(one.duplicate())
+	return out
+
+
+# On the biggest land, a way in is one move from the road only where its turns run into each other all the way, or where
+# its first move, off the road and the strip, already takes its body onto the far half of the lane it turns from.
+func test_the_biggest_car_parks_last_moves(t):
+	var lanes := biggest()
+	var half: float = Traffic.LENGTHS.ute / 2.0
+	var whole := 0
+	var chained := 0
+	var longest := 0.0
+	for cell in cells_of(lanes):
+		var route := CarParkRoute.way_in(lanes, cell)
+		var moves: PackedInt32Array = route.moves
+		var points: PackedVector2Array = route.points
+		var facings: PackedFloat32Array = route.facings
+		longest = maxf(longest, route.along[moves[-1]] - route.along[moves[-2]])
+		if moves[-2] != 0:
+			continue
+		whole += 1
+		var k := 0
+		while k < points.size() - 1:
+			var lowest := INF
+			for a in [1.0, -1.0]:
+				for b in [1.0, -1.0]:
+					lowest = minf(lowest, points[k].y + sin(facings[k]) * half * a + cos(facings[k]) * Traffic.HALF_WIDE * b)
+			if lowest >= 0.0:
+				break
+			k += 1
+		var turns := turn_moves(route, k)
+		if turns.size() == 1:
+			chained += 1
+			continue
+		var last := points.size() - 1
+		while last > 0 and lane_way(lanes, route, last) == Vector2i.ZERO:
+			last -= 1
+		var way := lane_way(lanes, route, last)
+		var across := lane_across(lanes, Vector2i(floori(points[last].x), floori(points[last].y)), way)
+		var reaches := false
+		for j in mini(turns[0][1] + 3, points.size()):
+			reaches = reaches or on_far_half(lanes, route.cells[j], way, across)
+		t.ok(way != Vector2i.ZERO and reaches, "%s: one move, but its first move %s doesn't reach the far half: %s" % [cell, turns[0], moves])
+	print("  biggest: %d ways in are one move (%d of them turn all the way); the longest last move is %.1f tiles" % [whole, chained, longest])
+	t.ok(whole < lanes.spaces.size() / 4, "most ways in are more than one move: %d are one" % whole)

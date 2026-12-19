@@ -623,8 +623,9 @@ class _Routes:
 		var side := Vector2(-f.y, f.x).normalized() * Traffic.HALF_WIDE
 		return minf(minf((at + f + side).y, (at + f - side).y), minf((at - f + side).y, (at - f - side).y)) >= 0.0
 
-	# The last point before the first whose cells have a tile on the far half of the lane heading k from tile i: the half
-	# the other way keeps to, measured on line_of's cross-section, without keeping left. The last point if none do.
+	# The last point before the first whose cells have a tile on the far half of the lane heading k through tile i: the
+	# half the other way keeps to, measured on line_of's cross-section, without keeping left. Only tiles along the
+	# drivable stretch through tile i count, so another lane in the same rows elsewhere doesn't. The last point if none.
 	func _before_far_half(cells: Array, i: int, k: int) -> int:
 		var slot := _section(_narrowest(i, k), k)
 		var from := across_from[slot]
@@ -632,11 +633,22 @@ class _Routes:
 		var middle := (from + to + 1) / 2.0
 		var left := LaneMap.keep_left(Plot.SIDES[k])
 		var side := left.x if k < 2 else left.y
+		var ends := PackedInt32Array()
+		for way in [k, k ^ 1]:
+			var j := i
+			var next := _next(j, way)
+			while next >= 0 and _drivable(next):
+				j = next
+				next = _next(j, way)
+			ends.append(j % w if k >= 2 else j / w + LaneMap.GRID.position.y)
+		var first := mini(ends[0], ends[1])
+		var last := maxi(ends[0], ends[1])
 		for j in cells.size():
 			for tile: Vector2i in cells[j]:
 				var at := tile.x if k < 2 else tile.y
-				if at >= from and at <= to and (at + 0.5 - middle) * side < 0.0 and LaneMap.GRID.has_point(tile) \
-						and width[LaneMap._index(tile)] > 0:
+				var along := tile.y if k < 2 else tile.x
+				if at >= from and at <= to and along >= first and along <= last and (at + 0.5 - middle) * side < 0.0 \
+						and LaneMap.GRID.has_point(tile) and width[LaneMap._index(tile)] > 0:
 					return maxi(j - 1, 0)
 		return cells.size() - 1
 
