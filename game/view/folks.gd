@@ -59,6 +59,9 @@ var work := ""
 var pace := Homestead.SWING_SECONDS
 # Working out what to make. Everyone can see that.
 var is_thinking := false
+# How many times I've been sent somewhere, as I last took it: it goes with every place I send, so the host can drop one from
+# before. See Homestead.send_to.
+var moves := 0
 
 # Off while I'm still on my way here, and while there's nothing for me to do.
 var shows_me := true
@@ -139,6 +142,8 @@ func enter(place: Vector2, my_facing: float) -> void:
 	clear()
 	spot = place
 	facing = my_facing
+	# Main isn't made again between games, so it's taken afresh with each one.
+	moves = Session.state.people[Session.me].get("moves", 0) if Session.state.get("people", {}).has(Session.me) else 0
 	held = ""
 	work = ""
 	_my_seat = {}
@@ -435,7 +440,7 @@ func step(seconds: float) -> void:
 				Session.ask("knocked", {"id": hit})
 	elif is_out():
 		spot = spot.move_toward(Session.state.people[Session.me].out.at, FLIES * seconds)
-	Session.move(spot, facing, held, Messages.THINKS if is_thinking and work == "" else work)
+	Session.move(spot, facing, held, Messages.THINKS if is_thinking and work == "" else work, moves)
 	_people[Session.me].manner.is_thinking = is_thinking and work == ""
 	_people[Session.me].carry(held, held_count, Session.state.people[Session.me].get("plates", []))
 	_people[Session.me].hold_off(_off_hand_of(Session.me))

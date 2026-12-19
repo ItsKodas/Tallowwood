@@ -86,6 +86,18 @@ const ONLY_FLASHLIGHT := "Only a flashlight goes in your Off hand."
 const HANDS_HAVE_PLATES := "Your Off hand's full of plates."
 const NOTHING_TO_LIGHT := "Put a flashlight in your Off hand to light it."
 const WONT_FIT := "Your things won't fit in a smaller pack."
+const AWAY := "You're not at the stop."
+const IN_THE_CAB := "You're in the cab."
+# What can be done from town or from a cab: the phone, and setting things up, Business (Y) included. Never a hand on anything
+# at the stop.
+const ANYWHERE: Array[String] = [
+	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "cancel_order", "zone", "zone_paint", "not_for_sale",
+	"put_in_zone", "private", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
+	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "open_up",
+]
+# And besides those, what can be done in town (the cab's and the shops' own, as Wal's Cabs and buying come), and in a cab.
+const IN_TOWN_TOO: Array[String] = []
+const RIDING_TOO: Array[String] = ["taxi_go", "taxi_hop_out"]
 const LISTS := ["bar", "pack"]
 # The changes that move plan_marker: builds, walls and floors, zones, what's kept back, staff and who's carrying what.
 const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kept_out", "keep", "staff", "carrying"]
@@ -230,6 +242,10 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	for person in state.people.values():
 		Carry.fill_in(person)
 		Watering.fill_in(person)
+		# Nobody's ever opened in town or in a cab: everyone's at the stop, and Session puts them there.
+		person.where = Town.STOP
+		person.erase("landed")
+		person.moves = 0
 	if state.get("gave_tank") != true:
 		_give_tank(state)
 	# A save from before tills: signs stop selling, so every shop gets what it needs to carry on.
@@ -657,7 +673,10 @@ func arrive(name: String, look: Dictionary) -> void:
 	var person: Dictionary = state.people.get(name, {"bar": Bag.starting_bar(), "sore_until": 0.0}).duplicate(true)
 	Carry.fill_in(person)
 	Watering.fill_in(person)
-	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "out": {}, "here": true}, true)
+	# Whoever comes is at the stop, wherever they were when they went.
+	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "out": {}, "here": true, "where": Town.STOP}, true)
+	person.erase("landed")
+	person.get_or_add("moves", 0)
 	var was_here: bool = state.people.get(name, {}).get("here", false)
 	change({"do": "person", "name": name, "person": person})
 	if state.hour >= Day.CAN_SLEEP_FROM and not name in today.get_or_add("been_here", []):
@@ -668,17 +687,47 @@ func arrive(name: String, look: Dictionary) -> void:
 		change({"do": "came", "name": name})
 
 
+# Away, from wherever they were, and back at the stop next time, with no fare home.
 func go_away(name: String) -> void:
+	_let_go(name)
+	if state.people.has(name) and state.people[name].here:
+		set_person(name, {"here": false, "where": Town.STOP})
+		change({"do": "went", "name": name})
+	_spots.erase(name)
+	_till_edits.erase(name)
+
+
+# Lets go of everything someone has hold of at the stop, as they leave it or go away: what they carry goes back, they head
+# nowhere, what they're making by hand goes in their bag, nobody's coming for them, they're off their seat or bed, and any chat
+# is over. Where they stand and their Business edits stay, because Y works from town and the cab.
+func _let_go(name: String) -> void:
 	_put_back(name)
 	if state.get("heading", {}).has(name):
 		change({"do": "heading", "name": name, "to": {}})
 	if state.people.has(name) and state.people[name].here:
 		making.put_away(name)
 		rescue.forget(name)
-		set_person(name, {"here": false, "asleep": false, "bed": 0, "seat": {}, "out": {}})
-		change({"do": "went", "name": name})
-	_spots.erase(name)
-	_till_edits.erase(name)
+		set_person(name, {"asleep": false, "bed": 0, "seat": {}, "out": {}})
+	for shopper in traffic.shoppers:
+		if shopper.get("chatting", "") == name:
+			traffic.chat_over(name, shopper.id)
+
+
+# Someone off somewhere: Town.STOP, Town.RIDING or Town.IN_TOWN, landing at spot (the host's, so in town it's
+# Town.to_sim of the town's own). Leaving the stop lets go of it first. moves goes up by one each time, so a place sent from
+# where they were before is known as old, and dropped.
+func send_to(name: String, place_to: String, spot: Vector2) -> void:
+	if where_of(state, name) == Town.STOP and place_to != Town.STOP:
+		_let_go(name)
+	var person: Dictionary = state.people[name]
+	set_person(name, {"where": place_to, "landed": spot, "moves": person.get("moves", 0) + 1})
+	_spots[name] = spot
+
+
+# Where someone is. Nobody's anywhere but the stop until they go somewhere.
+static func where_of(in_state: Dictionary, name: String) -> String:
+	var where_now: Variant = in_state.get("people", {}).get(name, {}).get("where", "")
+	return Town.STOP if not where_now is String or where_now == "" else where_now
 
 
 # For someone away, as they come back under a new name: everywhere they're known by the old one, on every PC, and in what only
@@ -725,8 +774,19 @@ func standing() -> Array:
 	return out
 
 
+# Everyone here and at the stop: what being at the stop counts, such as how many hands there are.
 func people_here() -> Array:
+	return state.people.keys().filter(func(name): return state.people[name].here and where_of(state, name) == Town.STOP)
+
+
+# Everyone here, wherever they are: what the clock and the night go by.
+func connected() -> Array:
 	return state.people.keys().filter(func(name): return state.people[name].here)
+
+
+# Everyone here who's in town or on the way there or back.
+func in_town() -> Array:
+	return connected().filter(func(name): return where_of(state, name) != Town.STOP)
 
 
 func set_person(name: String, fields: Dictionary) -> void:
@@ -772,6 +832,12 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		return NONSENSE
 	if state.people[name].asleep and action != "get_up" or Rescue.is_out(state.people[name]):
 		return NONSENSE
+	# Away from the stop, only what isn't a hand on anything there.
+	var where_now := where_of(state, name)
+	if where_now == Town.IN_TOWN and not (action in ANYWHERE or action in IN_TOWN_TOO):
+		return AWAY
+	if where_now == Town.RIDING and not (action in ANYWHERE or action in RIDING_TOO):
+		return IN_THE_CAB
 	# Nothing gets a head start behind the morning card.
 	if state.get("awaits_start", false) and not action in BEFORE_THE_DAY and not (action == "carry" and args.get("id") == 0):
 		return NOT_STARTED
@@ -2418,7 +2484,7 @@ func _sweep_boxes() -> int:
 func tick(seconds: float) -> void:
 	_time += seconds
 	# The day hasn't started yet: the clock, traffic and everything else wait at dawn.
-	if people_here().is_empty() or state.get("awaits_start", false):
+	if connected().is_empty() or state.get("awaits_start", false):
 		return
 	state.hour += seconds / Day.SECONDS_AN_HOUR * (FAST_FORWARD if is_fast_forward(state) else HURRY if is_hurrying(state) else 1.0)
 	_until_clock -= seconds
@@ -2439,7 +2505,7 @@ func tick(seconds: float) -> void:
 	making.step(seconds)
 	# An early night still has the rest of the day to get through, going by fast, so days can't be skipped for free.
 	var is_night: bool = state.hour >= Day.CAN_SLEEP_FROM
-	_asleep_for = _asleep_for + seconds if is_night and people_here().all(func(name): return state.people[name].asleep) else 0.0
+	_asleep_for = _asleep_for + seconds if is_night and connected().all(func(name): return state.people[name].asleep) else 0.0
 	if state.hour >= Day.PASS_OUT or _asleep_for >= NIGHT_SECONDS:
 		end_day()
 
@@ -2518,6 +2584,7 @@ func force_weather(what: String) -> void:
 
 
 func end_day() -> void:
+	_bring_everyone_home()
 	# The cars in car spaces go with the rest of the traffic.
 	if not state.get("in_spaces", {}).is_empty():
 		change({"do": "in_space", "space": 0, "car": {}})
@@ -2557,6 +2624,14 @@ func end_day() -> void:
 	today = _blank_day()
 	today.been_here = people_here()
 	change({"do": "morning", "report": report})
+
+
+# Anyone in town or in a cab is back at the stop for the night, each at a start spot. Wal's Cabs takes this over, with the last
+# cab home.
+func _bring_everyone_home() -> void:
+	var away := in_town()
+	for i in away.size():
+		send_to(away[i], Town.STOP, Walking.way_out(Plot.START_SPOTS[i % Plot.START_SPOTS.size()], in_the_way()))
 
 
 # Anyone away when the day ends has rested, and what they were carrying goes into storage where there's room, so it's there

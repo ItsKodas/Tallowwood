@@ -60,10 +60,23 @@ static func state_with_zed() -> Dictionary:
 			7: {"what": "workbench", "cell": Vector2i(8, 8), "turn": 0, "left": 0, "by": ZED, "takes": {"tags": [], "items": ["wood"], "by": ZED}},
 			8: {"what": "wireless", "cell": Vector2i(9, 9), "turn": 0, "left": 0, "by": "Jo", "tuned_by": ZED},
 			14: {"what": "counter", "cell": Vector2i(10, 9), "turn": 0, "left": 0, "by": "Sam", "served_by": ZED},
+			# Tomorrow's pallet from town, for whoever bought what's on it.
+			16: {"what": "pallet", "cell": Vector2i(12, 2), "turn": 0, "left": 0, "slots": [], "from_town": [ZED, "Jo"]},
 		},
 		"strings": {10: {"what": "string_lights", "from": 7, "to": 8, "by": ZED}},
 		"soil": {Vector2i(5, 5): {"what": "lettuce", "by": ZED}},
-		"orders": {11: {"from": "hardware", "goods": {}, "paid": 3, "by": ZED, "due": 1.0, "is_out": false}},
+		"orders": {
+			11: {"from": "hardware", "goods": {}, "paid": 3, "by": ZED, "due": 1.0, "is_out": false},
+			15: {"from": "town", "goods": {"neon_star": 1}, "paid": 0, "by": "Jo", "buyers": ["Jo", ZED], "due": 32.0, "is_out": false},
+		},
+		# The town's finds, who's been there today, and Wal's cabs.
+		"town": {"shown": ["find_bowser", ""], "since": [1, 1], "found": {"find_kero_lamp": {"by": ZED, "day": 1}, "find_mile_post": {"by": "Jo", "day": 1}},
+			"changes_on": 4, "trips": {ZED: {"carried": ["neon_star"], "coming": []}, "Jo": {"carried": [], "coming": []}}, "told": false},
+		"taxi": {
+			"out": {"by": ZED, "doing": "waiting", "at": 10.0, "until": 10.5, "warned": false, "riders": [ZED, "Jo"], "holds": {ZED: 10.4, "Sam": 10.3}},
+			"home": {"by": "Jo", "doing": "going", "at": 11.0, "until": 11.2, "warned": true, "riders": ["Jo"], "holds": {}},
+			"last": {}, "empty_until": 0.0,
+		},
 		"zones": {1: {"name": "Shop", "cells": {}, "by": ZED, "is_auto": false, "is_painted": false}},
 		"floors": {Vector2i(6, 6): {"what": "floor", "drew": ZED, "built": ZED}},
 		"walls": {Vector2i(7, 7): {"what": "wall", "drew": ZED, "built": "Jo"}},
