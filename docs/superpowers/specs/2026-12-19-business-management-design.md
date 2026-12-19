@@ -653,8 +653,8 @@ The owner asked that calls reviewers raised while building be made and recorded 
 - **Call made for the owner: someone who had put Y on another key before this keeps it.** If Y was already given to
   something heard with Business, Business is left with no key (Settings shows it unset, and F on the road sign still
   opens Y's screen).
-- **Call made for the owner: while a counter shows the front buyer's ticket, that buyer's icon and ring aren't drawn**,
-  since both say the same thing in the same place.
+- **Call made for the owner: while a counter shows the front buyer's ticket, that buyer's icon isn't drawn** (the ring
+  still is), since the icon and the ticket say the same thing in the same place.
 - **Call made for the owner: the road sign's F hint says what F does now** (it opens Business on the Sign tab).
 - **Call made for the owner: the patience ring is a little larger**, drawn as sixteen chunky dots round a hole so it
   reads as a ring in the smallest window.
