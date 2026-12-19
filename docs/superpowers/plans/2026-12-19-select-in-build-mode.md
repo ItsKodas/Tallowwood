@@ -52,8 +52,8 @@ Read it in full before any task. Code is Godot 4.8 GDScript in `game/`. Local ma
 - Words, exactly (constants where the task says):
   - Card buttons: `"Take down"`, `"Mark to come down"`, `"Clear marks"`, `"Call off the move"`; key cap `Del`.
   - Card names: one thing's name (`Things.BUILDS/PIECES[what].name`), `"Plan: %s"`, `"Roof"`, `"Tilled soil"` or the
-    crop's `Things.ITEMS[what].name`, `"Move: %s"`; many: `"%d things"`.
-  - Greyed reasons: `"Not yours: mark it in Plan first"`, `"%s's marks"`, `Hands.TOO_FAR_IN_BUILD`,
+    crop's `Things.ITEMS[what].name`, `"%s's move: %s"`; many: `"%d things"`.
+  - Greyed reasons: `"Not yours: mark it in Plan first"`, `"Marked by %s: take it down in Build"`, `Hands.TOO_FAR_IN_BUILD`,
     `"Switch to Build to take this down"`.
   - Confirm: `"Take down %d things?"`, buttons `"Take down"` (Enter) and `"Keep them"` (Esc).
   - Move notes: `"Finish it first, or clear its plans"`, `"Not yours: someone else has to mark it"`,
@@ -208,7 +208,7 @@ flags), `game/net/...` only if welcome validation lists fields; tests `game/test
   selection + drag → box (today's `_step_box`); press inside → move drag; click on nothing clears.
 - [ ] Move drag: one build → `start_moving`-style ghost on the *left* button (R turns, Shift free), letting go sends
   `plan_move` with `to`; else tile marks following whole-tile `off` with `Shifting.why_not_plan` + `why_not_land`
-  (players' spots) cached per offset; letting go on off == 0 does nothing; letting go elsewhere sends `plan_move` (box
+  (no spots: people only hold a move up at the finish) cached per offset; letting go on off == 0 does nothing; letting go elsewhere sends `plan_move` (box
   form for a box selection) and clears the selection. In Plan the same (no job). Esc during the drag calls it off.
   Dragging a selection of one roof, string, soil or move says "Select what it's on to move it" / "Soil stays where it
   is". The note also shows `Shifting.zone_note`.

@@ -90,15 +90,15 @@ From the review round (owner's answers, 19 Dec), replacing "it moves straight aw
 - It sits where the holding card sits, above the tray's left corner. The holding card shows only while something from the
   tray is picked, and the selection card only while nothing is, so they never show together.
 - One thing: its picture (the tray's picture of it; an icon for soil, a roof and a planned move) and its name ("Shelves",
-  "Plan: Timber wall", "Roof", "Tilled soil" or the crop's name, "Move: Shelves"). Many: "23 things".
+  "Plan: Timber wall", "Roof", "Tilled soil" or the crop's name, "Kim's move: Shelves", with how far it's got: "Packed 3/8 · Set up 0/8"). Many: "23 things".
 - One button, with its key cap:
   - Build: "Take down" (Del).
   - Plan: "Mark to come down" (Del), or "Clear marks" (Del) when all of it is already marked.
   - A roof or a string of lights, Plan or Build: "Take down" (Del): they come off at once, as with the old tool.
   - A planned move: "Call off the move" (Del).
 - When the button would do nothing, it's greyed and its tooltip and the note say why: a friend's things that aren't marked
-  in Build ("Not yours: mark it in Plan first"), marks that are all a friend's ("Kim's marks"), a roof or string out of
-  reach ("Too far: leave build mode and walk closer"), soil in Plan ("Switch to Build to take this down").
+  in Build ("Not yours: mark it in Plan first"), marks that are all a friend's ("Marked by Kim: take it down in Build"), anything in a planned move ("Call off the move first"), a roof or string out of
+  reach ("Too far: walk closer"), soil in Plan ("Switch to Build to take this down").
 - The note by the pointer keeps saying what Del does, as today ("Del: 2 of yours go, 5 marked to come down").
 
 ### Take down
@@ -137,7 +137,7 @@ From the review round (owner's answers, 19 Dec), replacing "it moves straight aw
     neighbour's shared wall stays with the neighbour;
   - every string hooked to it has all its hooks moving too ("A string of lights is hung from something staying");
   - every roof over it has all its floors moving too, and a radio or bell on a table or ledge moves only with what it's on;
-  - when the work's done: no one standing where a moved wall or build lands, players, staff, shoppers and drivers alike,
+  - when the work's done (not when it's planned): no one standing where a moved wall or build lands, players, staff, shoppers and drivers alike,
     and nothing in it in use (a bed or seat someone's on, a car park a car's using). People inside a building that moves
     away are left in the open; staff and shoppers using what moved follow it, as when one build is moved now. Until then
     the job waits, as a build does when someone's in the way.
