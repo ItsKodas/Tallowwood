@@ -1,14 +1,16 @@
 class_name TitleScreen
 extends Control
 
-# The first thing anyone sees: New, Load and Co-op along the bottom, and a small Exit in the corner. The picture behind them is TitleView.
+# The first thing anyone sees: New, Load, Co-op and Characters along the bottom, and a small Exit in the top left corner. The picture behind them is TitleView.
 
 signal chosen(way: String)
 signal exit_pressed
+signal characters_pressed
 
 # In small pixels of the picture behind.
-const BETWEEN := 8
-const BUTTONS_FROM_BOTTOM := 12
+const BETWEEN := 5
+# Enough to clear the credit and the version along the bottom edge, even at the smallest UI size.
+const BUTTONS_FROM_BOTTOM := 14
 # Close to the edge, so the words stay under the buttons.
 const MARGIN := 5
 const CREDIT := "The Glass House Mountains are on the Country of the Jinibara and Kabi Kabi peoples."
@@ -33,9 +35,10 @@ func _init(view: TitleView, can_load: bool) -> void:
 	_view = view
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_add("New", chosen.emit.bind(Opening.NEW), "Start on fresh land")
-	_add("Load", chosen.emit.bind(Opening.LOAD), "Carry on with saved land" if can_load else NOTHING_SAVED)
-	_add("Co-op", chosen.emit.bind(Opening.COOP), "Host for your friends, or join a friend's game")
+	_add("New", chosen.emit.bind(Opening.NEW), "Start on fresh land", SignButton.SLIM)
+	_add("Load", chosen.emit.bind(Opening.LOAD), "Carry on with saved land" if can_load else NOTHING_SAVED, SignButton.SLIM)
+	_add("Co-op", chosen.emit.bind(Opening.COOP), "Host for your friends, or join a friend's game", SignButton.SLIM)
+	_add("Characters", characters_pressed.emit, "Make and change your characters", SignButton.LONG)
 	_exit = SignButton.new("Exit", exit_pressed.emit, SignButton.SMALL)
 	_exit.tooltip_text = "Close the game"
 	add_child(_exit)
@@ -65,24 +68,29 @@ func show_newer(version: String, page: String) -> void:
 func _fit() -> void:
 	# There's only room for one in a small window. The next screen says the version too.
 	_version.visible = _credit.get_combined_minimum_size().x + _version.get_combined_minimum_size().x + MARGIN * 3.0 < size.x
-	var wide: int = SignButton.BIG.cells.x + BETWEEN
-	var left := roundi((_view.cells.x - wide * _buttons.size() + BETWEEN) / 2.0)
-	for i in _buttons.size():
-		_put(_buttons[i], left + wide * i)
-	_put(_exit, _view.cells.x - MARGIN - _exit.cells.x)
+	var across := BETWEEN * (_buttons.size() - 1)
+	for button in _buttons:
+		across += button.cells.x
+	var next := roundi((_view.cells.x - across) / 2.0)
+	for button in _buttons:
+		_put(button, next, _view.cells.y - BUTTONS_FROM_BOTTOM - button.cells.y)
+		next += button.cells.x + BETWEEN
+	_put(_exit, MARGIN, MARGIN)
 	if newer != null:
-		newer.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, MARGIN * _view.unit())
+		# Just under Exit.
+		newer.position = Vector2(MARGIN, MARGIN * 2 + _exit.cells.y) * _view.unit()
+		newer.size = newer.get_combined_minimum_size()
 
 
-# This far across, with its foot in line with all the others.
-func _put(button: SignButton, across: int) -> void:
-	button.position = Vector2(across, _view.cells.y - BUTTONS_FROM_BOTTOM - button.cells.y) * _view.unit()
+# This far across and down, in small pixels.
+func _put(button: SignButton, across: int, down: int) -> void:
+	button.position = Vector2(across, down) * _view.unit()
 	button.size = button.cells * _view.unit()
 	button.queue_redraw()
 
 
-func _add(words: String, on_press: Callable, tip: String) -> void:
-	var button := SignButton.new(words, on_press)
+func _add(words: String, on_press: Callable, tip: String, sizes: Dictionary) -> void:
+	var button := SignButton.new(words, on_press, sizes)
 	button.tooltip_text = tip
 	_buttons.append(button)
 	add_child(button)
