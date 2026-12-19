@@ -9,7 +9,6 @@ signal closed
 const TABS := ["Sound", "Game", "Controls", "Online"]
 const WIDTH := 760.0
 const NAME_WIDTH := 190.0
-const KEY_WORDS := 340.0
 # Left round the panel, so it never touches the window's edge.
 const ROOM := 24.0
 const DISCORD_TIP := "Whether Discord shows you playing, and friends can join from there"
@@ -17,12 +16,6 @@ const FRIENDS_OF_FRIENDS_TIP := "Whether people who aren't your Steam friends ca
 const PORT_TIP := "The port friends join on, from 1024 to 65535"
 const ROUTER_TIP := "Whether I ask your router to let friends in when you host"
 const NEXT_HOST := "Used from the next time you host"
-const KEYS := [
-	["WASD", "Jog. Hold Shift to walk"], ["Mouse", "Use what's in your hand. Hold to keep going"], ["Space", "Use it on what's ahead of you"], ["1-9", "Pick from the hotbar, or use the wheel"],
-	["B", "Build mode"], ["X", "Stop what you're doing"], ["Tab", "Your character and backpack. I does it too"], ["C", "Craft, by hand or at a workbench beside you"], ["R", "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Shift puts them off the grid"], ["Click", "Open storage, pick up a pile, or fill the can at a pond or tank"], ["Middle click", "Hold it to pick an expression, and try a chat"], ["Right click", "Put what's in your hand in storage, or on the ground"],
-	["F", "Use what you're facing: storage, a sign, bed or radio. Or sit on a bench beside you. Hold it to put in what matches, there and nearby"], ["Ctrl", "Click for 10 at once, Shift for 100, or both for 1,000"], ["Shift", "Drag to draw a line or water a row. Ctrl + Shift for an area"], ["Z", "Sleep, from 8:00 pm"], ["P", "Your phone: order deliveries, run the business, ring people"],
-	["Q E", "Turn the view"], ["- +", "Zoom. Ctrl + scroll does it too"], ["N", "Hold to see names"], ["F11", "Full screen and back. Alt + Enter does it too"],
-]
 
 # The tab I had open last, until the game closes.
 static var last_tab := "Sound"
@@ -35,9 +28,14 @@ var _tab_buttons := {}
 var _content := Chunky.stack([], 14)
 var _scroll := ChunkyScroll.new(_content)
 var _help := Chunky.paragraph("", WIDTH, Brush.WORDS - 1, Chunky.FAINT)
+# The strip's room: two lines on Controls, whose tips are long, so pointing at one never makes the panel taller.
+var _help_room := Chunky.stack([_help], 0)
 var _body := Chunky.stack([], 12)
 var _full_switch: ChunkyButton = null
 var _port: LineEdit = null
+var _controls: ControlsPage = null
+# Along the bottom: Back, and Reset all while Controls shows.
+var _bottom: HBoxContainer
 # The last port that was fine, for when I type something that isn't.
 var _good_port := ""
 
@@ -65,8 +63,9 @@ func _init(parts: Dictionary) -> void:
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.add_child(tabs)
 	_body.add_child(_scroll)
-	_body.add_child(_help)
-	_body.add_child(Chunky.row([spacer, back], 8))
+	_body.add_child(_help_room)
+	_bottom = Chunky.row([spacer, back], 8)
+	_body.add_child(_bottom)
 	show_tab(last_tab if last_tab in TABS else TABS[0])
 
 
@@ -87,6 +86,7 @@ func _refit() -> void:
 	if not is_inside_tree():
 		return
 	_scroll.at_most = INF
+	_help_room.custom_minimum_size.y = Brush.words_size("Mg\nMg" if _controls != null else "Mg", -1.0, Brush.WORDS - 1).y
 	await get_tree().process_frame
 	if not is_inside_tree():
 		return
@@ -103,6 +103,12 @@ func show_tab(name: String) -> void:
 		_check_port()
 		_port = null
 	_full_switch = null
+	if _controls != null:
+		_controls.cancel()
+		# The page frees it as it goes.
+		if is_instance_valid(_controls.reset_all) and _controls.reset_all.get_parent() == _bottom:
+			_bottom.remove_child(_controls.reset_all)
+		_controls = null
 	for tab: String in _tab_buttons:
 		_tab_buttons[tab].set_pressed_no_signal(tab == name)
 	for row in _content.get_children():
@@ -110,12 +116,20 @@ func show_tab(name: String) -> void:
 		row.queue_free()
 	for row in _rows(name):
 		_content.add_child(row)
+	if _controls != null:
+		_bottom.add_child(_controls.reset_all)
+		_bottom.move_child(_controls.reset_all, 0)
 	help("")
 	_refit()
 
 
 func tab() -> String:
 	return _tab
+
+
+# The Controls page while its tab is open, else null.
+func controls() -> ControlsPage:
+	return _controls
 
 
 # What the strip along the bottom says.
@@ -125,6 +139,9 @@ func help(words: String) -> void:
 
 # Esc steps back inside here first. False when there's nothing here to step back from.
 func back() -> bool:
+	if _controls != null and _controls.is_waiting():
+		_controls.cancel()
+		return true
 	if _port != null and _port.has_focus():
 		_port.release_focus()
 		return true
@@ -138,7 +155,8 @@ func _rows(name: String) -> Array:
 		"Game":
 			return _game_rows()
 		"Controls":
-			return [_keys()]
+			_controls = ControlsPage.new(help)
+			return [_controls]
 		"Online":
 			return _online_rows()
 	return []
@@ -253,18 +271,3 @@ func _check_port() -> void:
 		_good_port = str(port)
 		if _folder != "":
 			Remembered.save_port(_folder, _good_port)
-
-
-static func _keys() -> Control:
-	# Two to a page's width, or it's taller than a small window.
-	var half := ceili(KEYS.size() / 2.0)
-	return Chunky.row([KEYS.slice(0, half), KEYS.slice(half)].map(func(some):
-		var out := Chunky.stack(some.map(func(row): return Chunky.row([_key(row[0]), Chunky.paragraph(row[1], KEY_WORDS, Brush.WORDS - 1)], 10)), 8)
-		out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		return out), 24)
-
-
-static func _key(words: String) -> Control:
-	var out := ChunkyLine.new([{"key": words}])
-	out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	return out

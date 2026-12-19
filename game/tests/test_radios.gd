@@ -717,7 +717,7 @@ func test_radio_volume_row(t):
 	await tree.process_frame
 	await tree.process_frame
 	t.ok(room.encloses(menu.get_global_rect()), "the keys fit: %s in %s" % [menu.get_global_rect(), room])
-	t.ok(_words(menu).any(func(words: String) -> bool: return words.contains("radio")), "F mentions a radio")
+	t.ok(menu.controls() != null and Keys.tip("use_facing").contains("radio"), "F mentions a radio")
 	menu.queue_free()
 	var button: MusicButton = main._music_button
 	t.ok(not button.visible, "in game there's no corner note: Esc has the volumes")
