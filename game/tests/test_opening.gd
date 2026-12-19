@@ -8,7 +8,7 @@ const LONG_NAME := "Maximilian Woods"
 const FIRST_TIME_HERE := "First time here as Mia."
 
 var _folder := ""
-# Session as it was before the folder was changed: state, me, world, folder, my_token.
+# Session as it was before the folder was changed: state, me, world, folder.
 var _was := []
 
 
@@ -25,7 +25,7 @@ func _frames(count := 3) -> void:
 func _use_folder() -> void:
 	_folder = "user://test_opening_%d_%d/" % [OS.get_process_id(), Time.get_ticks_usec()]
 	DirAccess.make_dir_recursive_absolute(_folder)
-	_was = [Session.state, Session.me, Session.world, Session.folder, Session.my_token]
+	_was = [Session.state, Session.me, Session.world, Session.folder]
 	Session.folder = _folder
 
 
@@ -101,7 +101,6 @@ func _end(main: Main) -> void:
 	Session.me = _was[1]
 	Session.world = _was[2]
 	Session.folder = _was[3]
-	Session.my_token = _was[4]
 	Characters._played_in_memory.erase(_folder)
 	CharactersScreen._said_lost.erase(_folder)
 	Characters._lost.erase(_folder)
@@ -132,7 +131,7 @@ func test_no_characters_makes_one_first(t):
 		t.eq([around.showing, around._way], ["opening", way], "%s: Done goes on to that way" % way)
 		t.ok(around.screen is Opening, "%s: its screen" % way)
 		t.eq((around.screen as Opening).look().name, "Sam", "%s: playing as Sam" % way)
-		t.eq(Session.my_token, Characters.playing(Characters.read(_folder)).token, "%s: and Session knows it" % way)
+		t.eq((around.screen as Opening)._character.token, Characters.playing(Characters.read(_folder)).token, "%s: with his token" % way)
 	for way in [Opening.NEW, Opening.LOAD, Opening.COOP]:
 		_empty_folder()
 		around.open()
@@ -165,7 +164,7 @@ func test_the_characters_sign_opens_the_list(t):
 	screen._back.pressed.emit()
 	await _frames()
 	t.eq(around.showing, "title", "Back goes to the title")
-	t.eq(Session.my_token, sam.token, "")
+	t.eq(Characters.playing(Characters.read(_folder)).token, sam.token, "still Sam")
 	await _end(main)
 
 
@@ -196,7 +195,7 @@ func test_change_keeps_what_was_typed(t):
 	t.eq([opening.address(), opening.port()], typed, "with what was typed still there")
 	t.eq(opening.look(), Characters.look_of(mia), "playing as Mia")
 	t.eq(main.stage.figure._look.hair, "ponytail", "and she stands there")
-	t.eq(Session.my_token, mia.token, "Session knows")
+	t.eq(opening._character.token, mia.token, "with her token")
 	t.eq(around._typed, {}, "nothing's kept once it's back in the boxes")
 	await _end(main)
 
@@ -351,7 +350,6 @@ func test_new_here_never_cuts_the_save_line(t):
 	Session.me = _was[1]
 	Session.world = _was[2]
 	Session.folder = _was[3]
-	Session.my_token = _was[4]
 	Characters._played_in_memory.erase(_folder)
 	_remove_all(_folder)
 
@@ -633,5 +631,4 @@ func test_fits_every_window(t):
 	window.size = was[2]
 	await _frames(1)
 	Session.folder = _was[3]
-	Session.my_token = _was[4]
 	_remove_all(_folder)

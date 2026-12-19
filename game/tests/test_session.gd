@@ -468,13 +468,12 @@ func test_every_save_keeps_its_own_me(t):
 	sam.name_place("  Sammy's\tStop ")
 	sam.leave()
 	var all: Array = sam.saves()
-	var names := func(): return all.map(func(save): return sam.look_in(save).get("name", ""))
-	t.eq(names.call(), ["", "Sam"], "this PC's first character")
-	sam.my_token = sammy
-	t.eq(names.call(), ["Sammy", ""], "the character played as")
-	t.eq(sam.look_in(all[0]).hat, "straw", "")
+	var names := func(token): return all.map(func(save): return Opening._name_in(save, token))
+	t.eq(names.call(Saves.token(sam.folder)), ["", "Sam"], "this PC's first character")
+	t.eq(names.call(sammy), ["Sammy", ""], "the other character")
+	t.eq(all[0].state.people.Sammy.look.hat, "straw", "")
 	t.eq(all.map(func(save): return sam.name_of(save)), ["Sammy'sStop", ""], "")
-	t.eq(pc("Jo").look_in(all[0]), {}, "someone else's PC isn't anyone there")
+	t.eq(names.call(Saves.token(pc("Jo").folder)), ["", ""], "someone else's PC isn't anyone there")
 
 
 func test_whoever_comes_back_brings_their_body(t):
@@ -770,7 +769,7 @@ func test_hosting_an_old_world_takes_new_choices(t):
 	sam.leave()
 	var save: Dictionary = sam.saves()[0]
 	_from_before(save.state.people.Sam.look)
-	t.ok(not sam.stored_look_in(save).has("glasses"), "as it was saved")
+	t.ok(not save.state.people.Sam.look.has("glasses"), "as it was saved")
 	t.eq(sam.host({"name": "Sam", "glasses": "sunnies", "hat": "cap"}, save, _port), OK, "")
 	t.eq([sam.state.people.Sam.look.glasses, sam.state.people.Sam.look.hat], ["sunnies", "none"], "")
 

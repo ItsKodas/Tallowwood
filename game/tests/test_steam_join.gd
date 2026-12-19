@@ -40,7 +40,7 @@ func _begin(tree: SceneTree, characters := [JO]) -> Array:
 			land.change({"do": "wild", "cell": cell, "what": ""})
 	land.set_person(SAM, {"bar": [{"item": "wood", "count": 12}, {"item": "stone", "count": 4}] + Bag.empty(Things.BAR - 2), "pack": [{"item": "gravel", "count": 3}, {"item": "day_pack", "count": 1}] + Bag.empty(6)})
 	land.take_changes()
-	var was := [Session.state, Session.me, Session.world, Session.folder, Session.my_token]
+	var was := [Session.state, Session.me, Session.world, Session.folder]
 	Session.folder = _folder
 	Session.state = land.state
 	Session.me = SAM
@@ -70,7 +70,6 @@ func _end(tree: SceneTree, main: Main, was: Array) -> void:
 	Session.me = was[1]
 	Session.world = was[2]
 	Session.folder = was[3]
-	Session.my_token = was[4]
 	for file in DirAccess.get_files_at(_folder):
 		DirAccess.remove_absolute(_folder + file)
 	DirAccess.remove_absolute(_folder)

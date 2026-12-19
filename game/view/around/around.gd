@@ -161,12 +161,10 @@ func _leave_characters() -> void:
 		_swap("opening")
 
 
-# The character played as, or {} with nobody yet, and Session's my_token made theirs. The very first time, the saves are
-# searched for whoever played on this PC before.
+# The character played as, or {} with nobody yet. The very first time, the saves are searched for whoever played on
+# this PC before.
 func _playing() -> Dictionary:
-	var character := Characters.playing(Characters.read(Session.folder, Session.saves))
-	Session.my_token = character.get("token", "")
-	return character
+	return Characters.playing(Characters.read(Session.folder, Session.saves))
 
 
 # Every token of this PC's characters, live and deleted, and this PC's first, which is never anyone else's.

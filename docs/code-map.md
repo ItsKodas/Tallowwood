@@ -293,29 +293,35 @@ save (`Looks.BODY` and `Looks.CLOTHES`, which together are `Looks.CHOICES`).
   of deleted characters). `look` is the body and the first outfit, kept as stored and cleaned with `Looks.clean()` only
   when used. Unknown fields stay.
 - Each write keeps the file before as `characters.old`. A damaged file is kept aside as `characters_unopened` (then
-  `_unopened_2`...), never written over, and `characters.old` is read instead. A whole `characters.new` left by a crash
-  is swapped in first. A higher `format` is read but never written.
+  `_unopened_2`...), never written over, and `characters.old` is read instead. If it can't be moved aside it stays,
+  counts as lost, and nothing writes over it. A whole `characters.new` left by a crash is swapped in first. A higher
+  `format` is read but never written.
+- When characters are lost, `read` keeps saying so (`lost`) until the Characters screen has said "Some characters
+  couldn't be read." (`Characters.said_lost`), even after slot 1 is rebuilt and written.
 - **Slot 1 keeps this PC's token** (`Saves.token(folder)`), so old saves and friends' games know them with nothing
   converted. With no file, it's made from `connection_test.cfg`'s name and look, or failing that from the newest save
-  in the folder with that token. A new character gets this PC's token if no character or `retired` holds it, and a
-  fresh one (`Saves.new_token()`) otherwise. A deleted character's token goes to `retired`, so it still counts as this
-  PC's.
+  in the folder with that token. A cfg name with no look (builds before 13) takes the body from that newest save too.
+  A new character gets this PC's token if no character or `retired` holds it, and a fresh one (`Saves.new_token()`)
+  otherwise. A deleted character's token goes to `retired`, so it still counts as this PC's.
 
 **Tokens.** `Session.host()`, `join()` and `join_steam()` take the character's token beside the look. It goes in
-`hello` and in `_tokens[me]`. `Session.my_token` is the one played as, for `look_in()` and `stored_look_in()` on the
-Load list. `Around` sets it from `Characters` at start, and on Play as, delete and Done. `Session` counts a loaded
-save as a game with friends only for people whose token isn't one of this PC's (live or `retired`), so two of your
-characters in one save stay closed.
+`hello` and in `_tokens[me]`. `Around._playing()` reads who's played as from `Characters` on every way in to the title,
+New, Co-op, Load and the Characters screen. The Load list (`Opening`) finds the one played as in each save by their
+token (`Opening.look_in`), and for a save they're new to says "New here." on a line of its own, naming another of this
+PC's live characters who's in it only if it fits (always on the tooltip). `Session` counts a loaded save as a game with
+friends only for people whose token isn't one of this PC's (live or `retired`), so two of your characters in one save
+stay closed.
 
 **Coming back.** The body is brought, the clothes are kept (see Joining above). A character the save has never seen is
 someone new there, in their first outfit, and the one this PC played before stays away with their things.
 
 **Renaming.** Done in the maker doesn't touch saves. The next time that character arrives in a save, `_let_in` renames
-them there if the name differs (`Looks.unused_name`, so "Sam 2" if taken, and staff and applicant names too). `Session`
-moves `_tokens`, `_places` and `_peer_of`, `Homestead.rename_person` moves what the host keeps (`today`, `_spots`...),
-and one `renamed` change makes `People.rename(state, from, to)` (`rules/people.gd`) move every place in `state` that
-holds that player's name. It does nothing unless `from` is a player and `to` isn't, so it's safe to apply twice. The
-views forget the old name on `renamed`.
+them there if the name differs (`People.name_back`: the same name if nothing changed, else the brought name, or "Sam 2"
+if someone there has it, staff and applicant names too; the Load list shows the same name). `Session` moves `_tokens`,
+`_places` and `_peer_of`, `Homestead.rename_person` moves what the host keeps (`today`, `_spots`...), and one `renamed`
+change makes `People.rename(state, from, to)` (`rules/people.gd`) move every place in `state` that holds that player's
+name. It does nothing unless `from` is a player and `to` isn't, so it's safe to apply twice. The views forget the old
+name on `renamed`, and my character's queued clearing of a friend's plans (`Jobs.UNPLAN`) follows them to the new name.
 
 **Rule:** any new state field that holds a player's name, as a key or a value, must be added to `People.rename` and to
 its whole-game sweep test, or a rename leaves the old name behind (crafting dropped on load, a save that won't open).
@@ -326,7 +332,7 @@ brought in line with the character's, and friends see "Sam is Sammy now."
 
 ## Playing together
 
-**Hosting.** `Session.host(look, save, port, is_open)`. A solo game hosts closed, so nobody can join and nothing needs the
+**Hosting.** `Session.host(look, save, port, is_open, token)`, token being the character's ("" is this PC's first). A solo game hosts closed, so nobody can join and nothing needs the
 network. A new Co-op game hosts open, and so does a save with more than one person in it. Invite friends calls
 `Session.open_up()`, which opens a closed game later. Opening listens on a UDP port, 24680 unless another is typed
 (`Session.PORT`), and, if Steam is on, through Steam too. Either is enough.

@@ -73,7 +73,7 @@ func test_asked_once_a_run(t):
 func test_the_title_says_so_and_opens_the_page(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var root := tree.root
-	var was := [root.size, root.content_scale_size, TitleScreen.opener, Session.folder, Session.my_token]
+	var was := [root.size, root.content_scale_size, TitleScreen.opener, Session.folder]
 	# The title reads the characters: from a folder of its own.
 	Session.folder = "user://test_updates_%d_%d/" % [OS.get_process_id(), Time.get_ticks_usec()]
 	DirAccess.make_dir_recursive_absolute(Session.folder)
@@ -118,4 +118,3 @@ func test_the_title_says_so_and_opens_the_page(t):
 		DirAccess.remove_absolute(Session.folder + file)
 	DirAccess.remove_absolute(Session.folder)
 	Session.folder = was[3]
-	Session.my_token = was[4]

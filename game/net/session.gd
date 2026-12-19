@@ -84,8 +84,6 @@ var version: String = ProjectSettings.get_setting("application/config/version")
 var test_speed := 1.0
 # While I'm in the menu. Time only stops if nobody else could be here.
 var wants_pause := false
-# The character I play as, for look_in and stored_look_in. "" is this PC's first, Saves.token(folder).
-var my_token := ""
 # Whether the host made someone new for me when I came in.
 var is_new_here := false
 
@@ -737,20 +735,6 @@ func saves() -> Array[Dictionary]:
 			skipped += 1
 	out.sort_custom(func(a, b): return a.saved_at > b.saved_at)
 	return out
-
-
-# What I look like in a save, as the character in my_token, or {} if they've never played it.
-func look_in(save: Dictionary) -> Dictionary:
-	var look := stored_look_in(save)
-	return Looks.clean(look) if not look.is_empty() else {}
-
-
-# My look in a save just as it was kept, which may be from before some of today's choices. {} if the character in
-# my_token has never played it.
-func stored_look_in(save: Dictionary) -> Dictionary:
-	var name: Variant = save.get("tokens", {}).find_key(_token_or_first(my_token))
-	var look: Variant = save.state.people.get(name, {}).get("look") if name != null else null
-	return look if look is Dictionary else {}
 
 
 # What a save is called is what the place is called. "" if nobody's named it yet.
