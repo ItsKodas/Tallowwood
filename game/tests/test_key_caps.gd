@@ -140,8 +140,8 @@ func test_tips_name_the_keys_i_have(t):
 	Keys.start()
 	t.eq(jog, "Jog. Hold V to walk", "")
 	t.ok(turn.contains("Hold V to put"), turn)
-	t.eq(also, "Your phone: order deliveries, run the business, ring people", "one key left on it, so nothing more said")
-	t.eq(Keys.tip("phone"), "Your phone: order deliveries, run the business, ring people. P does it too", "by default Tab and P")
+	t.eq(also, "Your phone: order deliveries, ring people", "one key left on it, so nothing more said")
+	t.eq(Keys.tip("phone"), "Your phone: order deliveries, ring people. P does it too", "by default Tab and P")
 	t.eq(Keys.tip("backpack"), "Your character and backpack", "and I alone for the backpack")
 	for action in Keys.ACTIONS:
 		var words := Keys.tip(action["id"])

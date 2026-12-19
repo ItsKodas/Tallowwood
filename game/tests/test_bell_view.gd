@@ -231,7 +231,7 @@ func test_ring_marks_hide_in_build_mode_and_behind_a_panel(t):
 	main.build_mode.is_on = true
 	t.eq(main._overlay.ring_marks(), [], "not in build mode")
 	main.build_mode.is_on = false
-	main.panel = Control.new()
+	main.panel = ChunkyPanel.new([])
 	t.eq(main._overlay.ring_marks(), [], "not with a panel open")
 	main.panel.free()
 	main.panel = null
