@@ -111,6 +111,7 @@ var crowd := Crowd.new()
 var carpentry: Carpentry
 var making: Making
 var kitchen: Kitchen
+var ageing: Ageing
 var staff: Staff
 var orders: Orders
 var phone: Phone
@@ -228,11 +229,13 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	today = so_far
 	# Days saved before it was counted.
 	today.get_or_add("car_park_busy", 0)
+	today.get_or_add("rotted", 0)
 	_luck.randomize()
 	traffic = Traffic.new(self)
 	carpentry = Carpentry.new(self)
 	making = Making.new(self)
 	kitchen = Kitchen.new(self)
+	ageing = Ageing.new(self)
 	staff = Staff.new(self)
 	orders = Orders.new(self)
 	phone = Phone.new(self)
@@ -289,7 +292,7 @@ static func _is_tank_spot(in_state: Dictionary, tank: Dictionary, blocked: Obsta
 
 
 static func _blank_day() -> Dictionary:
-	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "car_park_busy": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0}
+	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "car_park_busy": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0, "rotted": 0}
 
 
 # Changes the state on every PC. Some changes are only news, such as a hit or a sale, and alter nothing.
@@ -395,8 +398,10 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 		# Someone back under a new name, everywhere they were known by the old one. See People.
 		"renamed":
 			People.rename(to, change.from, change.to)
+		# Every PC's food ages by the clock it's been sent.
 		"clock":
 			to.hour = change.hour
+			Ages.set_clock(to)
 		"money":
 			to.money = change.money
 		"visitors_on":
@@ -543,6 +548,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 		"morning":
 			to.day = change.report.day + 1
 			to.hour = Day.STARTS
+			Ages.set_clock(to)
 			to.report = change.report
 			# Nothing goes on until someone presses Start day.
 			to.awaits_start = true
@@ -2315,6 +2321,7 @@ func tick(seconds: float) -> void:
 	crowd.players_at(players)
 	traffic.step(seconds)
 	kitchen.step(seconds)
+	ageing.step(seconds)
 	staff.step(seconds)
 	phone.step(seconds)
 	rescue.step(seconds)
@@ -2411,6 +2418,9 @@ func end_day() -> void:
 	orders.call_back()
 	_asleep_for = 0.0
 	making.finish_all()
+	# Food's aged up to bedtime before the dishes' nights are counted.
+	Ages.set_clock(state)
+	ageing.run()
 	var spoiled := kitchen.spoil() + dropped
 	var wages := staff.pay()
 	var passed_out := []
@@ -2431,6 +2441,9 @@ func end_day() -> void:
 	var stored_for := _look_after_the_absent()
 	watering.morning(state.hour, today.get("been_here", []))
 	_grow_overnight()
+	# And through the night to the morning, so what went off while everyone slept is rotten when they wake, and on the card.
+	Ages.set_clock({"day": state.day + 1, "hour": Day.STARTS})
+	ageing.run()
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
 	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed, "spoiled": spoiled})
 	report.erase("been_here")

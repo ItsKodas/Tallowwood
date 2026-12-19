@@ -180,6 +180,8 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true, token := 
 		for name in world.state.people:
 			world.go_away(name)
 	state = world.state
+	# Food ages by the land's clock from the start.
+	Ages.set_clock(state)
 	_door = Door.read(folder)
 	_waits.save = SAVE_SECONDS
 	_my_token = _token_or_first(token)
@@ -911,6 +913,8 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 			_steam_host = body.steam_host
 			is_new_here = body.is_new
 			state = body.state
+			# The host's clock, for reading how old food is, until its clock changes come.
+			Ages.set_clock(state)
 			me = body.player
 			_places[me] = {"position": body.position, "facing": body.facing, "held": "", "work": ""}
 			joined.emit(body.position, body.facing)
