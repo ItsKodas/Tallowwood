@@ -250,7 +250,7 @@ func test_helpers_go_back_when_someone_queues(t):
 
 # The counter's own worker out helping is called back the moment someone's out of their car, but the shopper can order
 # before they're back: the counter's served, so the bell doesn't ring for us. Once they're let go or on another job, it
-# rings as before.
+# rings as before. The shopper's put at the front of the queue, so they always order while Kim's away.
 func test_no_bell_while_the_counter_worker_is_out_helping(t):
 	for how in ["out helping", "let go", "a new job"]:
 		shop()
@@ -267,6 +267,12 @@ func test_no_bell_while_the_counter_worker_is_out_helping(t):
 		elif how == "a new job":
 			t.eq(land.request(SAM, "staff_set", {"name": "Kim", "fields": {"job": "stocker"}}), "", "")
 		land.take_changes()
+		# Right at the front of the queue, so they order at once, while Kim's still far off.
+		t.eq([shopper.get("counter", 0), shopper.doing], [counter, "to_queue"], "%s: on the way to the counter" % how)
+		var front := Vector2i(Dishes.queue_spots(land.state, land.state.builds[counter])[0].floor())
+		shopper.at = Vector2(front) + Vector2.ONE * 0.5
+		shopper.goal = front
+		shopper.way = []
 		land.traffic.shoppers.append(shopper)
 		var was_behind: Variant = null
 		for i in int(20.0 / 0.05):
