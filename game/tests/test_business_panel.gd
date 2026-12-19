@@ -620,6 +620,27 @@ func test_show_me_where_under_works_in(t):
 	await close_main()
 
 
+# Scrolling Y's list past its end lets the wheel through: over Y it mustn't change what's picked on the hotbar. Off Y it
+# still does.
+func test_the_wheel_over_y_leaves_the_hotbar(t):
+	await open_main()
+	main.hands.pick_slot(0)
+	main.open_business(BusinessPanel.STAFF)
+	await frames()
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	main._pointer = main.panel.get_global_rect().get_center()
+	main._hear_mouse(wheel)
+	main._hear_mouse(wheel)
+	t.eq(main.hands.slot, 0, "over Y")
+	main._pointer = main.panel.get_global_rect().position - Vector2(10.0, 10.0)
+	t.ok(not main.panel.get_global_rect().has_point(main._pointer), "off Y: %s" % main._pointer)
+	main._hear_mouse(wheel)
+	t.eq(main.hands.slot, 1, "off Y")
+	await close_main()
+
+
 # A new day redraws Today with yesterday's profit, if Y's still open.
 func test_today_follows_the_morning(t):
 	in_session()
