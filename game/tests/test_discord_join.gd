@@ -7,7 +7,16 @@ extends "res://tests/helper.gd"
 func _code() -> String:
 	return JoinCode.make("127.0.0.1", 24997, "a1b2c3d4e5")
 
-func _begin(tree: SceneTree) -> Array:
+# Session.folder, a folder of its own while each test runs, so no characters file lands anywhere else.
+var _folder := ""
+
+
+# A whole game, with these characters made in a folder of its own, the first played as.
+func _begin(tree: SceneTree, characters := [JO]) -> Array:
+	_folder = "user://test_discord_join_%d_%d/" % [OS.get_process_id(), Time.get_ticks_usec()]
+	DirAccess.make_dir_recursive_absolute(_folder)
+	for name: String in characters:
+		Characters.add(_folder, name, Looks.surprise("female"))
 	var land := Homestead.start(7)
 	land.arrive(SAM, Looks.clean({"name": SAM}))
 	land.stand(SAM, Plot.START)
@@ -19,7 +28,8 @@ func _begin(tree: SceneTree) -> Array:
 			land.change({"do": "wild", "cell": cell, "what": ""})
 	land.set_person(SAM, {"bar": [{"item": "wood", "count": 12}, {"item": "stone", "count": 4}] + Bag.empty(Things.BAR - 2), "pack": [{"item": "gravel", "count": 3}, {"item": "day_pack", "count": 1}] + Bag.empty(6)})
 	land.take_changes()
-	var was := [Session.state, Session.me, Session.world]
+	var was := [Session.state, Session.me, Session.world, Session.folder, Session.my_token]
+	Session.folder = _folder
 	Session.state = land.state
 	Session.me = SAM
 	Session.world = land
@@ -46,6 +56,12 @@ func _end(tree: SceneTree, main: Main, was: Array) -> void:
 	Session.state = was[0]
 	Session.me = was[1]
 	Session.world = was[2]
+	Session.folder = was[3]
+	Session.my_token = was[4]
+	for file in DirAccess.get_files_at(_folder):
+		DirAccess.remove_absolute(_folder + file)
+	DirAccess.remove_absolute(_folder)
+	CharactersScreen._said_lost.erase(_folder)
 
 
 func _tell(land: Homestead) -> void:
@@ -111,16 +127,35 @@ func test_joins_from_the_menus(t):
 	var around := main.around
 	around.open_way(Opening.COOP)
 	await tree.process_frame
-	var screen: Opening = around.screen
 	around.on_discord_join("nonsense")
 	await tree.process_frame
 	t.eq([around.notice.visible, around.notice._text.text], [true, Around.BAD_DISCORD_JOIN], "a bad code says so")
 	around.notice.hide()
-	screen._name.text = ""
+	around.on_discord_join(_code())
+	t.eq(main.loading._words, "Finding your friends", "straight in")
+	var jo := Characters.playing(Characters.read(_folder))
+	t.eq([around._asked_look, around._asked_token], [Characters.look_of(jo), jo.token], "as the character played as")
+	main.loading.hide()
+	around.notice.hide()
+	await _end(tree, main, started[2])
+
+
+# With nobody to play as yet, the maker comes first, then Co-op with the code put in.
+func test_join_needs_a_character_first(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree, [])
+	var main: Main = started[1]
+	var around := main.around
+	around.open()
+	await tree.process_frame
 	around.on_discord_join(_code())
 	await tree.process_frame
-	t.eq(around.screen, screen, "a character being made stays")
-	t.eq(JoinCode.tidy(screen.address()), JoinCode.tidy(_code()), "with the code put in")
-	t.eq(around.notice._text.text, Around.NAME_FIRST)
+	t.eq([around.notice._text.text, around.showing], [Around.NAME_FIRST, "characters"], "the maker first")
 	around.notice.hide()
+	var screen: CharactersScreen = around.screen
+	screen._name.text = "Jo"
+	screen._done.pressed.emit()
+	await tree.process_frame
+	t.eq(around.showing, "opening", "then Co-op")
+	t.eq(JoinCode.tidy((around.screen as Opening).address()), JoinCode.tidy(_code()), "with the code put in")
 	await _end(tree, main, started[2])

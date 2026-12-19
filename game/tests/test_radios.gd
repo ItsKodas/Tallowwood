@@ -209,7 +209,10 @@ func _scene(tree: SceneTree) -> Array:
 	land.arrive(SAM, Looks.clean({"name": SAM}))
 	land.stand(SAM, Plot.START)
 	land.take_changes()
-	var was := [Session.state, Session.me, Session.world]
+	# Leaving opens the title, which reads the characters: from a folder of its own.
+	var was := [Session.state, Session.me, Session.world, Session.folder, Session.my_token]
+	Session.folder = "user://test_radios_%d_%d/" % [OS.get_process_id(), Time.get_ticks_usec()]
+	DirAccess.make_dir_recursive_absolute(Session.folder)
 	Session.state = land.state
 	Session.me = SAM
 	Session.world = land
@@ -235,9 +238,14 @@ func _scene(tree: SceneTree) -> Array:
 func _end_scene(tree: SceneTree, main: Main, was: Array) -> void:
 	main.queue_free()
 	await tree.process_frame
+	for file in DirAccess.get_files_at(Session.folder):
+		DirAccess.remove_absolute(Session.folder + file)
+	DirAccess.remove_absolute(Session.folder)
 	Session.state = was[0]
 	Session.me = was[1]
 	Session.world = was[2]
+	Session.folder = was[3]
+	Session.my_token = was[4]
 
 
 # A radio beside me, playing (streaming, for Triple J). Gives its id.

@@ -1,8 +1,8 @@
 class_name Opening
 extends Control
 
-# What comes after the title: me beside the highway, changing as I choose, and the way on. New land has Start, co-op has
-# Host and Join, and Load has what's been saved.
+# What comes after the title: me beside the highway, who I'm playing as with Change, and the way on. New land has Start,
+# co-op has Host and Join, and Load has what's been saved.
 
 signal host_pressed
 signal join_pressed
@@ -10,11 +10,16 @@ signal carry_on_pressed(save: Dictionary)
 signal rename_pressed(save: Dictionary)
 signal delete_pressed(save: Dictionary)
 signal back_pressed
+# For the Characters screen, to play as someone else or change them.
+signal change_pressed
 
 const NEW := "new"
 const LOAD := "load"
 const COOP := "coop"
 const ON_YOUR_OWN := "On your own is fine. Friends can join any time"
+const PLAYING_AS := "Playing as %s"
+const NEW_HERE := "New here"
+const IN_THIS_ONE := "%s's in this one"
 
 # Of the saves.
 const WIDTH := 400.0
@@ -25,12 +30,11 @@ const MARGIN := 18
 const MOST_SAVES := 4
 
 var _stage: Stage
-var _name := LineEdit.new()
 var _address := LineEdit.new()
 var _port := LineEdit.new()
-# null for a saved game, where I'm whoever I was there.
-var _creator: Creator = null
-var _last_look: Dictionary
+# The one played as, as Characters keeps them, and every token of this PC's characters, live and deleted.
+var _character: Dictionary
+var _mine: Array
 # Everything there is to fill in and press, down the right.
 var _side: Control
 var _list: VBoxContainer
@@ -39,15 +43,15 @@ var _host: ChunkyButton
 var _join: ChunkyButton
 
 
-# stage is the picture behind, where I show. way is one of the three above. last_time is from Remembered.read(), saves from Session.saves() and skipped is how many more can't be opened.
-func _init(stage: Stage, way: String, last_time: Dictionary, saves: Array, skipped: int) -> void:
+# stage is the picture behind, where I show. way is one of the three above. last_time has the address and port to start
+# with, as Remembered.read() gives them, saves are from Session.saves() and skipped is how many more can't be opened.
+# character is the one played as, from Characters, and mine is every token of this PC's characters.
+func _init(stage: Stage, way: String, last_time: Dictionary, saves: Array, skipped: int, character: Dictionary, mine: Array) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage = stage
-	_last_look = last_time.look
-	_name.text = _last_look.name
-	_name.max_length = Looks.NAME_LETTERS
-	_name.placeholder_text = "Your name"
+	_character = character
+	_mine = mine
 	_address.text = last_time.address
 	_address.placeholder_text = "Join code or IP address"
 	_port.text = last_time.port
@@ -56,8 +60,8 @@ func _init(stage: Stage, way: String, last_time: Dictionary, saves: Array, skipp
 	if way == LOAD:
 		_side = _build_saves(saves, skipped)
 	else:
-		_creator = Creator.new(_stage.figure, _name, _last_look, _name.text == "", _build_join() if way == COOP else _build_start())
-		_side = _creator
+		_stage.figure.wear(look())
+		_side = ChunkyPanel.new([_playing_as(), _build_join() if way == COOP else _build_start()], 16.0)
 	_side.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	_side.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_side.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -76,8 +80,6 @@ func _ready() -> void:
 	_side.item_rect_changed.connect(_make_room)
 	get_window().size_changed.connect(_fit)
 	_fit()
-	if _name.text == "" and _name.is_visible_in_tree():
-		_name.grab_focus()
 
 
 # Before the box I'm typing in, which would only stop the typing.
@@ -87,17 +89,16 @@ func _input(event: InputEvent) -> void:
 		back_pressed.emit()
 
 
+# The whole look of the one played as: name, body and first outfit.
 func look() -> Dictionary:
-	var out := _last_look.duplicate() if _creator == null else _creator.look.duplicate()
-	out.name = _name.text.strip_edges()
-	return out
+	return Characters.look_of(_character)
 
 
 func address() -> String:
 	return _address.text
 
 
-# A join code from Discord, waiting for a name.
+# A join code from Discord.
 func set_address(text: String) -> void:
 	_address.text = text
 	_show_next_step()
@@ -118,6 +119,17 @@ func _fit() -> void:
 func _make_room() -> void:
 	_stage.stand_beside(_side)
 	_build.visible = not _stage.buttons_at().grow(4.0).intersects(_build.get_global_rect()) and not _side.get_global_rect().intersects(_build.get_global_rect())
+
+
+# My face, my name with Male or Female, and Change.
+func _playing_as() -> Control:
+	var mine := look()
+	var who := ChunkyLine.new([{"picture": Faces.of(mine)}, {"words": PLAYING_AS % mine.name},
+		{"picture": Creator.drawn(Creator.MALE if mine.gender == "male" else Creator.FEMALE)}])
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var change := ChunkyButton.new([Creator.words("Change")], change_pressed.emit)
+	change.tooltip_text = "Play as someone else, or change your character"
+	return Chunky.row([who, change], 16)
 
 
 func _build_start() -> Control:
@@ -147,10 +159,7 @@ func _port_row() -> Control:
 
 
 func _build_saves(saves: Array, skipped: int) -> Control:
-	var rows := []
-	# Only if this PC has forgotten.
-	if _name.text == "":
-		rows.append(Chunky.field(_name, WIDTH))
+	var rows := [_playing_as()]
 	rows.append(Chunky.label("Carry on with", Chunky.TITLE))
 	_list = Chunky.stack([], 8)
 	rows.append(_list)
@@ -174,8 +183,13 @@ func _show_saves(saves: Array, from: int) -> void:
 	_wear(saves[from] if from < saves.size() else {})
 	for save in saves.slice(from, from + MOST_SAVES):
 		var when := SavedWords.when(save.saved_at, Time.get_unix_time_from_system(), zone)
-		var button := SaveButton.new(Session.name_of(save), "Day %d, $%d. %s" % [save.state.day, save.state.money, "An earlier morning" if save.is_earlier else when.left(1).to_upper() + when.substr(1)], look_in(save), is_same(save, saves[0]))
-		button.tooltip_text = ("The last save can't be opened, so this is from before it. " if save.is_earlier else "") + "With %s" % ", ".join(save.state.people.keys())
+		var about := "Day %d, $%d. %s" % [save.state.day, save.state.money, "An earlier morning" if save.is_earlier else when.left(1).to_upper() + when.substr(1)]
+		var there := look_in(save)
+		var new_here := _new_here(save) if there.is_empty() else ""
+		if new_here != "":
+			about = new_here + " " + about
+		var button := SaveButton.new(Session.name_of(save), about, look() if there.is_empty() else there, is_same(save, saves[0]))
+		button.tooltip_text = ("The last save can't be opened, so this is from before it. " if save.is_earlier else "") + (new_here + " " if new_here != "" else "") + "With %s" % ", ".join(save.state.people.keys())
 		button.pressed.connect(carry_on_pressed.emit.bind(save))
 		button.pointed_at.connect(_wear.bind(save))
 		var rename := ChunkyButton.new([{"icon": "pencil"}], rename_pressed.emit.bind(save))
@@ -191,17 +205,38 @@ func _show_saves(saves: Array, from: int) -> void:
 		_list.add_child(Chunky.row([newer, older]))
 
 
-# Beside the saves stands whoever I am in the one I'm pointing at.
+# Beside the saves stands whoever I'd be in the one I'm pointing at: as I'd be there, or new there in my first outfit.
 func _wear(save: Dictionary) -> void:
-	var look := {} if save.is_empty() else look_in(save)
-	_stage.figure.wear(_last_look if look.is_empty() else look)
+	var there := {} if save.is_empty() else look_in(save)
+	_stage.figure.wear(look() if there.is_empty() else there)
 
 
-# Who I'd be carrying on in a save: as it kept me, with anything newer it never had from what I picked last. {} if this PC
-# has never played it.
+# Who I'd be carrying on in a save: my body, with the clothes it kept for me and anything it never had from my first
+# outfit. {} if the one played as has never been there.
 func look_in(save: Dictionary) -> Dictionary:
-	var stored := Session.stored_look_in(save)
-	return {} if stored.is_empty() else Looks.clean(Looks.fill_from(stored, _last_look))
+	var stored: Variant = save.state.people.get(_name_in(save, _character.get("token", "")), {}).get("look")
+	if not stored is Dictionary:
+		return {}
+	var mine := look()
+	var out := Looks.fill_from(stored, mine)
+	for field in Looks.BODY:
+		out[field] = mine[field]
+	return Looks.clean(out)
+
+
+# For a save the one played as has never been in: "New here.", and who else of mine is in it, if anyone.
+func _new_here(save: Dictionary) -> String:
+	for token: String in _mine:
+		var other := _name_in(save, token)
+		if token != _character.get("token", "") and other != "":
+			return "%s. %s." % [NEW_HERE, IN_THIS_ONE % other]
+	return NEW_HERE + "."
+
+
+# The name a character has in a save, or "" if they've never been there.
+static func _name_in(save: Dictionary, token: String) -> String:
+	var name: Variant = save.get("tokens", {}).find_key(token) if token != "" else null
+	return name if name is String and save.state.people.has(name) else ""
 
 
 func _back() -> ChunkyButton:
@@ -219,6 +254,6 @@ func _show_next_step() -> void:
 # The boxes that aren't on this screen would be left over.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
-		for box in [_name, _address, _port]:
+		for box in [_address, _port]:
 			if is_instance_valid(box) and box.get_parent() == null:
 				box.free()

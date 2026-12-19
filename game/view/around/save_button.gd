@@ -1,7 +1,7 @@
 class_name SaveButton
 extends BaseButton
 
-# One save: who I am there, what the place is called, and how far along it is.
+# One save: who I am there, what the place is called, and how far along it is, or that I'd be new there.
 
 signal pointed_at
 
@@ -20,7 +20,7 @@ var _face: Texture2D
 var _is_main: bool
 
 
-# look is mine there, or {} if I've never been.
+# look is mine there, or how I'd arrive if I've never been, or {} for no face. about's first words say if I'd be new there.
 func _init(name: String, about: String, look: Dictionary, main: bool) -> void:
 	_name = NO_NAME if name == "" else name
 	_about = about
