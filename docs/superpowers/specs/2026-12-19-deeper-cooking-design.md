@@ -515,9 +515,11 @@ Each step can be played and reviewed on its own. *(my call, split further after 
    step,** because it changes how every storage slot works (about 500 places in the code read or write a slot, and today's
    code rebuilds a slot from just its item and count, which would drop an age without a sound). It needs one "same stack"
    rule used everywhere, slots changed by merging rather than rebuilding, and moving goods carrying their ages.
-2. **Food that keeps, part two.** The freezer, fridges taking any food, the corner marks, staff throwing out,
-   the Storage app warning, the sign clearing rotten stock.
-3. **The fryer and the hotbox.** Potatoes as a crop, cut chips at the prep table, hot chips, wings, Hollis's and Hillcrest on
+2. **Food that keeps, part two.** Fridges taking any food, the corner marks, staff throwing out,
+   the Storage app warning, the sign clearing rotten stock. *(Call made for the owner, 20 December: the freezer and the
+   Frozen tag move to step 3, with wings, the first food that goes in one. An empty freezer in the tray would only
+   confuse.)*
+3. **The fryer and the hotbox.** The freezer and the Frozen tag, potatoes as a crop, cut chips at the prep table, hot chips, wings, Hollis's and Hillcrest on
    the phone, the stages and burning, the smoke alarm, staying hot, Prep staff cutting chips, who wants what.
 4. **The stove and the oven,** once the business-management design's ordering exists. The shared station machinery drawn out
    of the fryer, steak and chips plated at the prep table, the ham, cheese and tomato sandwich, toasties, the wind-up timer,
