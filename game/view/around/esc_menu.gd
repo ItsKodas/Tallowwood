@@ -14,7 +14,7 @@ const FRIENDS_OF_FRIENDS_TIP := "Whether people who aren't your Steam friends ca
 const CAMERA_KEYS_TIP := "In build mode, which keys move the view. The others walk"
 const KEYS := [
 	["WASD", "Jog. Hold Shift to walk"], ["Mouse", "Use what's in your hand. Hold to keep going"], ["Space", "Use it on what's ahead of you"], ["1-9", "Pick from the hotbar, or use the wheel"],
-	["B", "Build mode"], ["X", "Stop what you're doing"], ["Tab", "Your character and backpack. I does it too"], ["C", "Craft, by hand or at a workbench beside you"], ["R", "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Shift puts them off the grid"], ["Click", "Open storage, pick up a pile, or fill the can at a pond or tank"], ["Middle click", "Hold it to pick an expression, and try a chat"], ["Right click", "Put what's in your hand in storage, or on the ground"],
+	["B", "Build mode"], ["Del", "Take down or mark what's selected in build mode"], ["Right drag", "Look around in build mode. Arrows too"], ["X", "Stop what you're doing"], ["Tab", "Your character and backpack. I does it too"], ["C", "Craft, by hand or at a workbench beside you"], ["R", "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Shift puts them off the grid"], ["Click", "Open storage, pick up a pile, or fill the can at a pond or tank"], ["Middle click", "Hold it to pick an expression, and try a chat"], ["Right click", "Put what's in your hand in storage, or on the ground"],
 	["F", "Use what you're facing: storage, a sign, bed or radio. Or sit on a bench beside you. Hold it to put in what matches, there and nearby"], ["Ctrl", "Click for 10 at once, Shift for 100, or both for 1,000"], ["Shift", "Drag to draw a line or water a row. Ctrl + Shift for an area"], ["Z", "Sleep, from 8:00 pm"], ["P", "Your phone: order deliveries, run the business, ring people"],
 	["Q E", "Turn the view"], ["- +", "Zoom. Ctrl + scroll does it too"], ["N", "Hold to see names"], ["F11", "Full screen and back. Alt + Enter does it too"],
 ]
@@ -119,10 +119,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 static func _keys() -> Control:
-	# Two to a page's width, or it's taller than a small window.
+	# Two to a page's width, and the rows a little closer than elsewhere, or it's taller than a small window.
 	var half := ceili(KEYS.size() / 2.0)
 	return Chunky.row([KEYS.slice(0, half), KEYS.slice(half)].map(func(some):
-		var out := Chunky.stack(some.map(func(row): return Chunky.row([_key(row[0]), Chunky.paragraph(row[1], KEY_WORDS, Brush.WORDS - 1)], 10)), 8)
+		var out := Chunky.stack(some.map(func(row): return Chunky.row([_key(row[0]), Chunky.paragraph(row[1], KEY_WORDS, Brush.WORDS - 1)], 10)), 6)
 		out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		return out), 24)
 

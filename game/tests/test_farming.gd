@@ -198,6 +198,6 @@ func test_dead_soil_does_nothing(t):
 		t.eq(Farming.job(land.state, HERE, item), "", "nothing with %s" % item)
 	for item in ["radish_seeds", "hoe"]:
 		t.eq(tend(slot_of(item)), Farming.DEAD, "%s is told how to clear it" % item)
-	t.ok(Farming.DEAD.contains(Farming.CLEAR_DEAD) and Hands.DIG_IT_UP.contains("press B, then Take down"), "in the same words as digging up")
+	t.ok(Farming.DEAD.contains(Farming.CLEAR_DEAD) and Hands.DIG_IT_UP.contains("press B, click it, then Del"), "in the same words as digging up")
 	t.eq(land.request(SAM, "clear_soil", {"cell": HERE}), "", "cleared")
 	t.eq([land.state.soil[HERE], bar_count(SAM, "radish_seeds")], [Garden.BARE, 1], "bare, and no seeds back")

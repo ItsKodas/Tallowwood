@@ -1134,3 +1134,272 @@ func test_soil_and_a_planned_move_stay_where_they_are(t):
 	t.eq(land.state.moves, {}, "Del calls it off")
 	finish()
 
+
+
+# The selection card and the take-down panel, through the whole game.
+
+func card() -> SelectionCard:
+	return main.tray.selection_card
+
+
+func right(is_down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_RIGHT
+	event.pressed = is_down
+	event.button_mask = MOUSE_BUTTON_MASK_RIGHT if is_down else 0
+	event.position = main._pointer
+	event.global_position = main._pointer
+	main._input(event)
+	main._unhandled_input(event)
+
+
+func key(code: Key, is_echo := false) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = true
+	event.echo = is_echo
+	main._unhandled_input(event)
+
+
+# Twelve crates of mine, boxed and Del pressed: the panel asks. The second time, the same crates.
+func ask_about_twelve(here := Vector2i(-1, -1)) -> Vector2i:
+	if here == Vector2i(-1, -1):
+		here = far_seen([Vector2i(5, 1)])
+		for cell in Plot.cells(Rect2i(here, Vector2i(6, 2))):
+			put_build("crate", cell)
+		tell()
+	await box_over(here, here + Vector2i(5, 1))
+	await del()
+	return here
+
+
+func test_the_card_shows_while_something_is_picked_out(t):
+	await begin()
+	var here := far_seen([Vector2i(2, 0)])
+	put_build("crate", here)
+	tell()
+	await frames(1)
+	t.ok(not card().visible, "nothing picked out, no card")
+	point_at_cell(here)
+	await click()
+	await frames(1)
+	t.ok(card().visible, "a card for the crate")
+	t.eq([card().name_text(), card().button_text(), card().is_greyed()], [Things.BUILDS.crate.name, Selection.TAKE_DOWN, false], "")
+	t.ok(not main.tray.card().visible, "and no holding card")
+	main.build_mode.set_side(false)
+	await frames(2)
+	t.ok(not card().visible, "switching sides lets go of it")
+	point_at_cell(here)
+	await click()
+	await frames(1)
+	t.eq(card().button_text(), Selection.MARK, "in Plan it marks")
+	main.tray.picked.emit("crate")
+	await frames(2)
+	t.ok(not card().visible and main.tray.card().visible, "picking from the tray: the holding card instead")
+	main.hands.stop()
+	point_at_cell(here)
+	await click()
+	await frames(1)
+	t.ok(card().visible, "")
+	point_at_cell(here + Vector2i(1, 0))
+	await click()
+	await frames(1)
+	t.ok(not card().visible, "a click on nothing lets go")
+	point_at_cell(here)
+	await click()
+	press(KEY_B)
+	await frames(2)
+	t.ok(not card().visible, "gone with build mode")
+	finish()
+
+
+func test_the_cards_button_takes_it_down(t):
+	await begin()
+	var here := far_seen([Vector2i(2, 0)])
+	put_build("crate", here)
+	tell()
+	point_at_cell(here)
+	await click()
+	await frames(1)
+	card().press()
+	await frames(1)
+	tell()
+	t.eq(kinds(), [Jobs.TAKE_DOWN], "on my jobs")
+	finish()
+
+
+# A friend's crate in Build: greyed, and pointing at the button says why.
+func test_a_greyed_card_says_why_by_the_pointer(t):
+	await begin()
+	var here := far_seen([Vector2i(2, 0)])
+	var crate: int = land.state.next_id
+	land.change({"do": "build", "id": crate, "build": {"what": "crate", "cell": here, "turn": 0, "left": 0, "by": JO}})
+	tell()
+	point_at_cell(here)
+	await click()
+	await frames(2)
+	t.ok(card().visible and card().is_greyed(), "greyed")
+	t.eq(card().why_greyed(), Selection.NOT_YOURS, "")
+	main._pointer = card().get_global_transform() * (card().button_rect().get_center())
+	await frames(2)
+	t.ok(main.tray.covers(main._pointer), "the card isn't the land")
+	t.eq(main._overlay.note, Selection.NOT_YOURS, "the note says why")
+	card().press()
+	await frames(1)
+	t.eq(kinds(), [], "and it does nothing")
+	finish()
+
+
+func test_del_over_ten_asks_and_enter_says_yes(t):
+	await begin()
+	await ask_about_twelve()
+	t.ok(main.panel is TakeDownPanel, "the panel asks")
+	if main.panel is TakeDownPanel:
+		t.eq(main.panel.count, 12, "about twelve")
+	t.eq(kinds(), [], "nothing yet")
+	key(KEY_DELETE, true)
+	await frames(1)
+	t.ok(main.panel is TakeDownPanel and kinds().is_empty(), "Del still held from before does nothing")
+	key(KEY_ENTER)
+	await frames(1)
+	tell()
+	t.eq(kinds().size(), 12, "Enter takes them down")
+	t.ok(main.panel == null, "and it closes")
+	finish()
+
+
+func test_a_fresh_del_says_yes_and_esc_keeps_them(t):
+	await begin()
+	var here := await ask_about_twelve()
+	key(KEY_ESCAPE)
+	await frames(1)
+	t.ok(main.panel == null, "Esc closes it")
+	t.ok(main.build_mode.is_on, "only it")
+	t.eq(main.hands.selection().get("box"), Rect2i(here, Vector2i(6, 2)), "still picked out")
+	t.eq(kinds(), [], "nothing taken down")
+	await del()
+	t.ok(main.panel is TakeDownPanel, "asked again")
+	await del()
+	t.eq(kinds().size(), 12, "a fresh Del says yes")
+	t.ok(main.panel == null, "")
+	finish()
+
+
+func test_a_change_of_selection_closes_the_panel(t):
+	await begin()
+	var here := await ask_about_twelve()
+	main.hands.clear_selection()
+	await frames(1)
+	t.ok(main.panel == null, "let go of, it closes")
+	key(KEY_ENTER)
+	await frames(1)
+	t.eq(kinds(), [], "doing nothing")
+	await ask_about_twelve(here)
+	t.ok(main.panel is TakeDownPanel, "")
+	press(KEY_TAB)
+	await frames(2)
+	t.ok(main.panel == null, "switching to Plan closes it")
+	t.eq(kinds(), [], "")
+	finish()
+
+
+# The smallest window, at the smallest and largest UI size: the card and the panel are on screen and clear of the tray.
+func test_the_card_and_panel_fit_in_the_game(t):
+	await begin()
+	var window := main.get_window()
+	var was := [window.content_scale_mode, window.content_scale_factor, window.size]
+	var here := far_seen([Vector2i(5, 1)])
+	for cell in Plot.cells(Rect2i(here, Vector2i(6, 2))):
+		put_build("crate", cell)
+	tell()
+	await box_over(here, here + Vector2i(5, 1))
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	window.size = Vector2i(UiSize.LEAST_ROOM)
+	for steps in [-4, 8]:
+		await frames(2)
+		window.content_scale_factor = UiSize.pixels(UiSize.LEAST_ROOM, steps)
+		await frames(3)
+		var room := main.get_viewport().get_visible_rect()
+		var tray: Rect2 = main.tray._box.get_global_rect()
+		t.ok(card().visible, "the card at %s" % steps)
+		var rect := card().get_global_rect()
+		t.ok(room.encloses(rect) and not rect.intersects(tray), "the card fits above the tray at %s: %s in %s" % [steps, rect, room])
+		main.hands.delete_selection()
+		await frames(2)
+		t.ok(main.panel is TakeDownPanel, "")
+		if main.panel is TakeDownPanel:
+			rect = main.panel.get_global_rect()
+			t.ok(room.encloses(rect), "the panel fits at %s: %s in %s" % [steps, rect, room])
+			t.ok(not rect.intersects(tray), "and sits above the tray at %s" % steps)
+		key(KEY_ESCAPE)
+	window.content_scale_mode = was[0]
+	window.content_scale_factor = was[1]
+	window.size = was[2]
+	finish()
+
+
+# The right button while a crate's ghost is being dragged calls the drag off, rather than planning the move there.
+func test_a_right_click_mid_drag_calls_it_off(t):
+	await begin()
+	var here := far_seen([Vector2i(2, 0)])
+	var crate := put_build("crate", here)
+	tell()
+	point_at_cell(here)
+	await click()
+	await hold_and_move_to(Vector2(here + Vector2i(2, 0)) + Vector2.ONE * 0.5)
+	t.ok(main.hands.is_dragging(), "dragging it")
+	t.eq(main._builds.lifted, crate, "the ghost in its place")
+	right(true)
+	await frames(1)
+	right(false)
+	await frames(2)
+	tell()
+	t.eq(land.state.moves, {}, "no move planned")
+	t.ok(not main.hands.is_dragging(), "called off")
+	t.eq(main._builds.lifted, 0, "the crate's back")
+	t.eq(held(), {"builds": [crate]}, "still picked out")
+	_mouse(false)
+	await frames(2)
+	tell()
+	t.eq(land.state.moves, {}, "letting go after does nothing")
+	finish()
+
+
+# While a crate's ghost is dragged, the card above the tray says how to turn it, and the line says to let go.
+func test_dragging_a_ghost_says_let_go(t):
+	await begin()
+	var here := far_seen([Vector2i(2, 0)])
+	put_build("crate", here)
+	tell()
+	point_at_cell(here)
+	await click()
+	await hold_and_move_to(Vector2(here + Vector2i(2, 0)) + Vector2.ONE * 0.5)
+	t.eq(main.hands.mode, Hands.MOVING, "")
+	t.eq(main._placing_keys().slice(0, 2), [{"key": "R"}, {"words": "Turn"}], "R turns it")
+	t.eq(main._what_now()[0], {"words": "Let go where it goes"}, "")
+	t.ok(not card().visible, "no selection card while dragging")
+	_mouse(false)
+	await frames(2)
+	tell()
+	finish()
+
+
+# Esc with Roof picked and its panel open: the panel goes, then Roof, then build mode.
+func test_esc_closes_the_roof_panel_first(t):
+	await begin()
+	var at := near(2, 2)
+	await shed(at)
+	main.build_mode.pick_tool(BuildMode.ROOF)
+	main.open_roofs(at)
+	await frames(1)
+	t.ok(main.panel is RoofPanel, "the roof panel")
+	press(KEY_ESCAPE)
+	t.ok(main.panel == null, "Esc closes it")
+	t.eq(main.build_mode.tool, BuildMode.ROOF, "and Roof stays")
+	press(KEY_ESCAPE)
+	t.eq(main.build_mode.tool, BuildMode.PLACE, "then Roof's put away")
+	t.ok(main.build_mode.is_on, "")
+	press(KEY_ESCAPE)
+	t.ok(not main.build_mode.is_on, "then build mode closes")
+	finish()

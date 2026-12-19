@@ -93,7 +93,7 @@ func redraw(state: Dictionary) -> void:
 	_old.clear()
 	_all_old = false
 	# What rides on what's moving, looked up once, for only the moves drawn again.
-	var index := Shifting._riding(state) if not moves.is_empty() else {}
+	var index := Shifting.riding(state) if not moves.is_empty() else {}
 	for id in ids:
 		_draw(state, id, _riders_of(state, moves[id], index) if moves.has(id) else [])
 
@@ -113,7 +113,7 @@ static func _riders_of(state: Dictionary, move: Dictionary, index: Dictionary) -
 	for one in move.ids:
 		seen[one] = true
 	var out := []
-	for one in Shifting._rider_ids(state, move, index):
+	for one in Shifting.rider_ids(state, move, index):
 		if not seen.has(one):
 			seen[one] = true
 			out.append(one)

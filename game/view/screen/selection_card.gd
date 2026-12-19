@@ -112,6 +112,13 @@ func button_rect() -> Rect2:
 	return Rect2(_button.position, _button.size)
 
 
+# Why the button's greyed, for the note by the pointer while it's on the button, or "".
+func note_at(pointer: Vector2) -> String:
+	if not is_visible_in_tree() or not _button.disabled or not _button.get_global_rect().has_point(pointer):
+		return ""
+	return _button.tooltip_text
+
+
 func _each() -> float:
 	return BuildTray.Tile.each_of(self)
 
@@ -165,4 +172,8 @@ func _draw() -> void:
 func _icon_texture() -> Texture2D:
 	if not ICONS.has(_icon):
 		return Icons.texture(_icon)
-	return Icons.kept.get_or_add("selection " + _icon, Icons.make(ICONS[_icon].strip_edges().split("\n")))
+	var key := "selection " + _icon
+	# Made once and kept, not on every draw.
+	if not Icons.kept.has(key):
+		Icons.kept[key] = Icons.make(ICONS[_icon].strip_edges().split("\n"))
+	return Icons.kept[key]

@@ -6,8 +6,17 @@ version, and the title screen says which one you've got.
 ## Next version
 
 - Build mode: the Buildings tab has one card for each shape, with chips for its kinds. Pick a chip, or press C while
-  drawing to change kind. Place and Take down are one switch, and X flips it. A card above the tray shows what you've
-  picked, its name and how many you can build.
+  drawing to change kind. A card above the tray shows what you've picked, its name and how many you can build.
+- Build mode selects: with nothing picked from the tray, click a thing to select it, or drag a box over many. A card
+  above the tray says what's selected and has one button: Take down in Build, Mark to come down in Plan (Clear marks
+  once it's all marked), or Call off the move. Del does the same. Taking down more than 10 things at once asks first.
+- Drag what's selected to plan a move. Everyone sees where it's going as an outline with a line back, and it stays put
+  until it's worked on in Build: packing up where it is, then setting up where it's going. Bigger moves and ones full
+  of goods take longer, and two at each end halve it. Click an outline in Build to add the move to your jobs, or select
+  it and press Del to call it off. Up to 400 things a move, and 20 planned moves each.
+- The Take down and Move tools are gone, with the Place/Take down switch and X in build mode. Roof stays.
+- In build mode, right drag looks around, and so do the arrows. WASD walks your character, and its jobs wait while you
+  walk. Camera keys in the Esc menu swaps the two.
 - Parking turns the phone sideways too, as Storage does. The map of the road and the front of the land fills most of
   the phone, so bays are bigger to click, and how it works, the warnings and the picked bay's buttons sit beside it.
 - Storage: a new app on the phone turns it sideways and shows the plot from above, with all your storage on it and a

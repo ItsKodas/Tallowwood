@@ -54,6 +54,8 @@ var _tiles := Chunky.row([], GAP)
 var _scroll := ScrollContainer.new()
 # The holding card, just above the tray, says what I've picked and how many I can build.
 var _card := HoldingCard.new()
+# In the same corner, what's picked out with nothing from the tray in hand, and its one button. Main says what it shows.
+var selection_card := SelectionCard.new()
 # Set when what's held or the keys changed, so the card is made again once in _process, not on every assignment.
 var _card_is_old := false
 # Keys for what I'm placing, shown on the card: [] for none.
@@ -139,6 +141,7 @@ func _init(shots: Node, has: Callable) -> void:
 	_box.offset_bottom = -Hud.MARGIN
 	add_child(_box)
 	add_child(_card)
+	add_child(selection_card)
 	set_side(true)
 	open_category(category)
 
@@ -150,6 +153,8 @@ func _process(_delta: float) -> void:
 	if _card.visible:
 		_card.size = _card.get_combined_minimum_size()
 		_card.position = Vector2(_box.position.x, _box.position.y - _card.size.y - GAP).round()
+	if selection_card.visible:
+		selection_card.position = Vector2(_box.position.x, _box.position.y - selection_card.size.y - GAP).round()
 
 
 static func names() -> Array:
@@ -195,8 +200,11 @@ func height() -> float:
 	return _box.get_combined_minimum_size().y + Hud.MARGIN
 
 
+# The tray, or the selection card above it.
 func covers(pointer: Vector2) -> bool:
-	return visible and _box.get_global_rect().has_point(pointer)
+	if not visible:
+		return false
+	return _box.get_global_rect().has_point(pointer) or selection_card.visible and selection_card.get_global_rect().has_point(pointer)
 
 
 func set_side(is_build: bool) -> void:

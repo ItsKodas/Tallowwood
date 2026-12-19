@@ -63,10 +63,10 @@ static func _wall_goes(state: Dictionary, edge: Vector2i, floors: Dictionary) ->
 
 
 # What comes along: {"ids": what rides on moved tables and moved windows' ledges, "roofs": [cell] over moved floors,
-# "strings": [id] with every hook moving, "marks": {key: by} on anything moving, rider or not}. index is from _riding(),
+# "strings": [id] with every hook moving, "marks": {key: by} on anything moving, rider or not}. index is from riding(),
 # only for speed.
 static func riders(state: Dictionary, move: Dictionary, index := {}) -> Dictionary:
-	var ids := _rider_ids(state, move, index)
+	var ids := rider_ids(state, move, index)
 	var ats: Array = move.get("ats", [])
 	var roofs := []
 	for at: Vector2i in ats:
@@ -94,9 +94,10 @@ static func _keys(ids: Array, ats: Array) -> Dictionary:
 	return out
 
 
-static func _rider_ids(state: Dictionary, move: Dictionary, index := {}) -> Array:
+# What rides on the move's tables and windows' ledges. index is from riding(), only for speed.
+static func rider_ids(state: Dictionary, move: Dictionary, index := {}) -> Array:
 	if index.is_empty():
-		index = _riding(state)
+		index = riding(state)
 	var out := []
 	for id in move.ids:
 		out.append_array(index.on.get(id, []))
@@ -107,7 +108,7 @@ static func _rider_ids(state: Dictionary, move: Dictionary, index := {}) -> Arra
 
 
 # {"on": {table id: [id]}, "ledge": {edge: [id]}}: everything riding, found once.
-static func _riding(state: Dictionary) -> Dictionary:
+static func riding(state: Dictionary) -> Dictionary:
 	var out := {"on": {}, "ledge": {}}
 	for id: int in state.builds:
 		var build: Dictionary = state.builds[id]
@@ -123,7 +124,7 @@ static func _riding(state: Dictionary) -> Dictionary:
 static func work(state: Dictionary, move: Dictionary) -> int:
 	var hits: int = move.get("ats", []).size()
 	var goods := 0
-	for id in move.ids + _rider_ids(state, move):
+	for id in move.ids + rider_ids(state, move):
 		var build: Dictionary = state.builds.get(id, {})
 		if build.is_empty():
 			continue
@@ -153,7 +154,7 @@ static func why_not_plan(state: Dictionary, me: String, move: Dictionary, busy: 
 		return Homestead.GONE
 	if ids.size() + ats.size() > MOST:
 		return TOO_MUCH % MOST
-	var all_ids: Array = ids + _rider_ids(state, move)
+	var all_ids: Array = ids + rider_ids(state, move)
 	var busy_ids: Dictionary = busy.get("ids", {})
 	var busy_ats: Dictionary = busy.get("ats", {})
 	if all_ids.any(func(id): return busy_ids.has(id)) or ats.any(func(at): return busy_ats.has(at)):
@@ -430,10 +431,10 @@ static func moving(state: Dictionary) -> Dictionary:
 	var moves: Dictionary = state.get("moves", {})
 	if moves.is_empty():
 		return out
-	var index := _riding(state)
+	var index := riding(state)
 	for id in moves:
 		var move: Dictionary = moves[id]
-		for one in move.ids + _rider_ids(state, move, index):
+		for one in move.ids + rider_ids(state, move, index):
 			out.ids[one] = id
 		for at: Vector2i in move.get("ats", []):
 			out.ats[at] = id

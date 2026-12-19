@@ -76,6 +76,11 @@ func test_card_fits_at_every_ui_size(t):
 		names.append("Plan: %s" % Things.BUILDS[what].name)
 	for what: String in Things.PIECES:
 		names.append("Plan: %s" % Things.PIECES[what].name)
+		names.append("Move: %s" % Things.PIECES[what].name)
+	names.append("Move: %d things" % Shifting.MOST)
+	# Planted soil goes by its crop's name.
+	for crop: String in Things.CROPS:
+		names.append(Things.ITEMS[crop].name)
 	names.sort_custom(func(a: String, b: String) -> bool: return a.length() > b.length())
 	var longest: String = names[0]
 	for steps in [-4, 0, 8]:

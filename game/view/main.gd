@@ -144,6 +144,10 @@ var _chat_id := 0
 var _stopped_at := -SECOND_CLICK_MSEC
 # On my way to bed after Z, or null.
 var _to_bed: ToBed = null
+# The selection card is made again when what's picked out or the land changes, or what it was made for: whether it shows,
+# the side, and where I stand for a roof, a string or a move, which go by reach.
+var _card_is_old := true
+var _card_for := []
 
 
 func _ready() -> void:
@@ -181,6 +185,9 @@ func _ready() -> void:
 	tray.tool_picked.connect(build_mode.pick_tool)
 	tray.side_changed.connect(build_mode.set_side)
 	tray.top_down_pressed.connect(build_mode.toggle_top_down)
+	tray.selection_card.pressed.connect(func(): hands.delete_selection())
+	hands.selection_changed.connect(_on_selection_changed)
+	hands.asks_to_take_down.connect(_ask_to_take_down)
 	job_sheet.dropped.connect(func(from, many):
 		for i in many:
 			worker.jobs.drop(from))
@@ -341,6 +348,7 @@ func _process(delta: float) -> void:
 		tray.hint = _placing_keys() if build_mode.is_on else []
 		tray.holding = _holding() if build_mode.is_on else ""
 		tray.is_counted = hands.mode != Hands.MOVING
+		_show_selection_card()
 		if build_mode.is_on and _tray_is_old:
 			_tray_is_old = false
 			tray.show_counts(tray_counts())
@@ -399,6 +407,9 @@ func _process(delta: float) -> void:
 	hud.line = _what_now()
 	hud.show_shapes(hands.mode, hands.what, hands.drafting.wants())
 	_overlay.note = hands.note
+	# Over the card's greyed button, the note says why, as its tooltip does.
+	if tray.selection_card.note_at(_pointer) != "":
+		_overlay.note = tray.selection_card.note_at(_pointer)
 	_overlay.pointer = _pointer
 	_guide.show_state(state, hud.corner())
 	_hear_hands()
@@ -455,6 +466,36 @@ func _job_spots() -> Array:
 		elif job.kind == Jobs.SHIFT and Jobs.end_rect(Session.state, job).has_area():
 			out.append(Jobs.middle(Session.state, job))
 	return out
+
+
+# The card for what's picked out, above the tray, while build mode has nothing from the tray in hand and nothing's being
+# dragged, so it never shows with the holding card.
+func _show_selection_card() -> void:
+	var shows := build_mode.is_on and hands.mode == "" and build_mode.tool == BuildMode.PLACE and not hands.is_dragging() and hands.has_selection()
+	var held := hands.selection() if shows else {}
+	var by_reach: bool = shows and not (held.roofs + held.strings + held.moves).is_empty()
+	var now := [shows, hands.is_build_side, Vector2i((folks.spot * 4.0).floor()) if by_reach else Vector2i.ZERO]
+	if not _card_is_old and now == _card_for:
+		return
+	_card_is_old = false
+	_card_for = now
+	tray.selection_card.show_for(Selection.card(Session.state, Session.me, held, hands.is_build_side, folks.spot) if shows else {})
+
+
+func _on_selection_changed() -> void:
+	_card_is_old = true
+	# Asking about taking down what was picked out stops once that's changed.
+	if panel is TakeDownPanel:
+		close_panel()
+
+
+# Del in Build on more than Selection.ASKS_OVER things to take down asks first. Esc keeps them picked out.
+func _ask_to_take_down(count: int) -> void:
+	var asking := TakeDownPanel.new(count)
+	asking.sure.connect(func():
+		hands.confirm_take_down()
+		close_panel())
+	_open(asking)
 
 
 # Picking something else from the hotbar, and taking hold of something.
@@ -621,6 +662,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 
 
 func _on_changed(change: Dictionary) -> void:
+	_card_is_old = true
 	if change.do in ["marks", "build", "piece", "plans", "wanted"]:
 		_crosses.changed()
 	_tray_is_old = true
@@ -1251,6 +1293,15 @@ func _place_panel() -> void:
 	hud.make_way(0.0)
 	if panel is CharacterPanel:
 		return
+	# Asking about taking down sits over the land above the tray. It stops if build mode closes, I switch to Plan or
+	# nothing's picked out.
+	if panel is TakeDownPanel:
+		if not build_mode.is_on or not hands.is_build_side or not hands.has_selection():
+			close_panel()
+			return
+		var land := Vector2(size.x, size.y - tray.height())
+		panel.position = ((land - panel.size) / 2.0).round().max(Vector2.ZERO)
+		return
 	# Always from the same place, and it only grows downwards, so what's under the mouse never moves.
 	if panel is CraftPanel or panel is RoofPanel:
 		panel.position = Vector2(Hud.MARGIN, hud.corner().end.y + Guide.GAP)
@@ -1316,9 +1367,10 @@ func _what_now() -> Array:
 		if other != hands.what:
 			parts += [{"key": "R"}, {"words": Things.PIECES[other].name.get_slice(" ", 0)}]
 		return parts + [{"key": "Esc"}, {"words": "Stop"}]
+	# Dragging one build's ghost to plan its move.
 	if hands.mode == Hands.MOVING:
 		var why_not := hands.why_not_put() if state.builds.has(hands.moving) else ""
-		return [{"words": "Click where it goes" if why_not == "" else why_not}, {"key": "R"}, {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Put it back"}]
+		return [{"words": "Let go where it goes" if why_not == "" else why_not}, {"key": "R"}, {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Put it back"}]
 	if hands.mode == Hands.PLACING:
 		var why := hands.why_not()
 		if hands.would_plan():
@@ -1402,15 +1454,16 @@ func _what_now() -> Array:
 	return []
 
 
-# What the tray's card says I'm holding: what I'm drawing, placing, hanging or moving, or "" for nothing.
+# What the tray's holding card says I'm holding: what I'm drawing, placing or hanging, or the build whose ghost I'm dragging
+# to plan its move, so its keys show; or "" for nothing.
 func _holding() -> String:
 	if hands.mode in [Hands.DRAWING, Hands.PLACING, Hands.HANGING, Hands.MOVING]:
 		return hands.what
 	return ""
 
 
-# For what can go anywhere.
-# In build mode, above the tray: how to turn what I'm placing or moving, and place it freely.
+# In build mode, on the holding card: how to turn what I'm placing or dragging to plan its move, and, for what can go
+# anywhere, place it freely.
 func _placing_keys() -> Array:
 	if hands.mode == Hands.DRAWING and hands.what == "door":
 		return [{"key": "R"}, {"words": "Opens another way"}]
@@ -1565,6 +1618,10 @@ func _stop_spinning() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Asking about taking down hears Enter, Del and Esc first.
+	if panel is TakeDownPanel and event is InputEventKey and panel.hear_key(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		# Placing from the map stops first, and the map closes with the next one.
@@ -1574,6 +1631,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			hands.call_off_drag()
 		elif build_mode.is_on and not around.has_menu() and hands.has_selection():
 			hands.clear_selection()
+		# The roof panel, then Roof, then build mode.
+		elif build_mode.is_on and not around.has_menu() and panel is RoofPanel:
+			close_panel()
 		elif build_mode.is_on and not around.has_menu():
 			build_mode.back()
 		elif map.visible and hands.mode != "":
@@ -1656,8 +1716,9 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 
 # Drops what's picked, or puts what's in my hand in storage or on the ground.
 func _right_click() -> void:
-	if hands.mode == Hands.MOVING:
-		hands.grab()
+	# Mid-drag in build mode, it calls the drag off, as Esc does, so a move is never planned where the button happened to be.
+	if build_mode.is_on and hands.is_dragging():
+		hands.call_off_drag()
 		_stopped_at = Time.get_ticks_msec()
 	elif hands.mode != "":
 		hands.stop()

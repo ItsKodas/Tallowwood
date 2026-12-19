@@ -88,7 +88,7 @@ const POINTS_AT_HIGHS := [3.4, 2.7, 2.1, 0.0]
 # E sits down on a seat this close.
 const SITS_WITHIN := 0.9
 const TOO_FAR_SECONDS := 1.5
-const DIG_IT_UP := "Something's growing there. To dig it up, press B, then Take down."
+const DIG_IT_UP := "Something's growing there. To dig it up, press B, click it, then Del."
 const NEEDS_SOIL := "Seeds go in soil. Dig some with a hoe first."
 const SHOWS_SIDES_FOR := 2.0
 const CLOSER := "Walk a bit closer."
@@ -572,12 +572,6 @@ func press(is_down: bool) -> void:
 	_was_pressed = _was_pressed or is_down
 
 
-# The right button while moving something: puts it down.
-func grab() -> void:
-	if mode == MOVING:
-		_was_pressed = true
-
-
 # In the middle of something that can go anywhere on the screen, even behind a panel, or of a box or a move dragged with
 # nothing picked. Esc calls it off.
 func is_dragging() -> bool:
@@ -787,7 +781,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	if not is_free or _folks.is_asleep():
 		_is_pressed = false
 		_was_pressed = false
-		_is_dragging = _is_dragging and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+		_is_dragging = false
 		_ghost.visible = false
 		_row_from = null
 		_lay_from = null
@@ -837,8 +831,8 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	_was_pressed = false
 
 
-# Whether the ring for how far my character can reach shows: in Build, while Move or Roof is picked, or something that sits
-# on a table, which only goes down from where my character stands.
+# Whether the ring for how far my character can reach shows: in Build, while Roof is picked, or something that sits on a
+# table, which only goes down from where my character stands.
 func reach_ring_shows() -> bool:
 	if not in_build or not is_build_side:
 		return false
@@ -1035,7 +1029,7 @@ func _tiles_of(kind: String, key: Variant) -> Rect2i:
 	return Rect2i()
 
 
-# What a click would pick out, looked for in the order the Take down tool looked: a planned move's outline, a planned
+# What a click would pick out, looked for in the order the old Take down tool looked: a planned move's outline, a planned
 # thing, a string of lights, a roof from outside, a build, a piece or a plan of one, then tilled soil. {"kind", "key"},
 # kind one of Selection.KINDS, or {}.
 func _thing_at_pointer() -> Dictionary:
