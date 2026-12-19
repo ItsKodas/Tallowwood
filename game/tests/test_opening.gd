@@ -236,9 +236,9 @@ func test_load_shows_who_youd_be(t):
 	await _frames()
 	var buttons := _save_buttons(around.screen)
 	t.eq(buttons.size(), 1, "the one save")
-	var about: String = buttons[0]._about
-	t.ok(about.begins_with("New here"), "Bob's new there: %s" % about)
-	t.ok(about.contains("Ann's in this one"), "and Ann's in it: %s" % about)
+	t.eq(buttons[0]._new_here, "New here.", "Bob's new there")
+	t.ok(buttons[0]._fuller.contains("Ann's in this one"), "and Ann's in it, if there's room: %s" % buttons[0]._fuller)
+	t.ok(buttons[0].tooltip_text.contains("Ann's in this one"), "and always on the tooltip: %s" % buttons[0].tooltip_text)
 	buttons[0].pointed_at.emit()
 	t.eq(main.stage.figure._look.hat, "cap", "Bob in his first outfit")
 	t.eq(main.stage.figure._look.hair, "buzz", "")
@@ -246,13 +246,114 @@ func test_load_shows_who_youd_be(t):
 	around.open_way(Opening.LOAD)
 	await _frames()
 	buttons = _save_buttons(around.screen)
-	about = buttons[0]._about
-	t.ok(not about.begins_with("New here"), "Ann's been there: %s" % about)
-	t.ok(not about.contains("in this one"), "")
+	t.eq([buttons[0]._new_here, buttons[0]._fuller], ["", ""], "Ann's been there")
+	t.ok(not buttons[0].tooltip_text.contains("in this one"), "")
 	buttons[0].pointed_at.emit()
 	t.eq(main.stage.figure._look.hair, "bun", "her body as it is now")
 	t.eq(main.stage.figure._look.hat, "straw", "with the hat the save kept")
 	await _end(main)
+
+
+# A deleted character can't be played, so the Load list never points at them: not Bob, nor this PC's first, which was his.
+func test_new_here_never_names_the_deleted(t):
+	_use_folder()
+	var bob := _add("Bob", "male")
+	var ann := _add("Ann", "female")
+	t.eq(bob.token, Saves.token(_folder), "Bob has this PC's first token")
+	_save_with([bob])
+	Characters.remove(_folder, bob.id)
+	Characters.play_as(_folder, ann.id)
+	var main := await _begin()
+	var around := main.around
+	around.open_way(Opening.LOAD)
+	await _frames()
+	var button: SaveButton = _save_buttons(around.screen)[0]
+	t.eq(button._new_here, "New here.", "Ann's new there")
+	for words: String in [button.shown_new_here(), button._fuller, button.tooltip_text]:
+		t.ok(not words.contains("in this one"), "nobody to switch to: %s" % words)
+	await _end(main)
+
+
+# A page of saves Mia's new to, with the longest everything, in the smallest window and the usual one at every UI size:
+# the save's own line is always whole, "New here." goes first, and who else of mine is in it only if there's room. The
+# rest is on the tooltip.
+func test_new_here_never_cuts_the_save_line(t):
+	_use_folder()
+	var sam := _add(LONG_NAME, "male")
+	var mia := _add("Mia", "female")
+	# A page of them and more, so Newer and Older are there too.
+	for n in Opening.MOST_SAVES + 1:
+		_save_with([sam])
+	var zone: int = Time.get_time_zone_from_system().bias
+	var now := Time.get_unix_time_from_system()
+	var midnight := floorf((now + zone * 60.0) / 86400.0) * 86400.0 - zone * 60.0
+	var all := Session.saves()
+	t.eq(all.size(), Opening.MOST_SAVES + 1, "")
+	for n in all.size():
+		var stored := Saves.read(all[n].path)
+		stored.state.day = 999
+		stored.state.money = 9999999
+		stored.state.place_name = "Wwwwwwwwwwwwwwwwwwww"
+		# Three days ago at 12:59 pm and just before: the longest way of saying when.
+		stored.saved_at = midnight - 3 * 86400.0 + 12 * 3600.0 + (59 - n) * 60.0
+		Saves.write(all[n].path, stored)
+	var window := _tree().root
+	var was := [window.content_scale_mode, window.content_scale_factor, window.size]
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	for window_size: Vector2i in [SMALLEST, Vector2i(1280, 720)]:
+		window.size = window_size
+		var scales := []
+		for steps in range(-4, 9):
+			var scale := UiSize.pixels(Vector2(window_size), steps)
+			if not scales.any(func(was_scale): return is_equal_approx(was_scale, scale)):
+				scales.append(scale)
+		for scale: float in scales:
+			window.content_scale_factor = scale
+			var room := Rect2(Vector2.ZERO, Vector2(window_size) / scale)
+			var at := "%s at %.2f" % [window_size, scale]
+			var holder := Control.new()
+			holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var stage := Stage.new()
+			holder.add_child(stage)
+			var screen := Opening.new(stage, Opening.LOAD, Remembered.read(_folder), Session.saves(), 0, mia, [sam.token, mia.token])
+			holder.add_child(screen)
+			window.add_child(holder)
+			await _frames()
+			t.eq(_save_buttons(screen).size(), Opening.MOST_SAVES, "a page of them")
+			for button: SaveButton in _save_buttons(screen):
+				t.ok(button._about.begins_with("Day 999, $9999999. ") and button._about.contains(", 12:5"), "the longest save line: %s" % button._about)
+				t.ok(button.shown_new_here() in [Opening.NEW_HERE + ".", button._fuller], "%s: New here: %s" % [at, button.shown_new_here()])
+				for line: String in [button.shown_new_here(), button._about]:
+					t.ok(Brush.words_size(line, -1.0, SaveButton.SMALL).x <= button.about_room(), "%s: whole: %s" % [at, line])
+				t.ok(button.tooltip_text.contains("%s's in this one" % LONG_NAME), "%s: who's in it, on the tooltip" % at)
+			t.ok(room.encloses(screen._side.get_global_rect()), "%s: the list fits: %s in %s" % [at, screen._side.get_global_rect(), room.size])
+			t.ok(screen._side.size.x <= room.size.x * 0.82, "%s: with room beside it: %s of %s" % [at, screen._side.size.x, room.size.x])
+			# A save with a short line under it, as narrow as they come: the name only if it fits.
+			for fuller: String in ["New here. Sam's in this one.", "New here. %s's in this one." % LONG_NAME]:
+				var row := SaveButton.new("", "Day 1, $0. Just now", {}, false, Opening.NEW_HERE + ".", fuller)
+				holder.add_child(row)
+				await _frames(1)
+				var shown := row.shown_new_here()
+				t.ok(Brush.words_size(shown, -1.0, SaveButton.SMALL).x <= row.about_room(), "%s: %s fits" % [at, shown])
+				var fits := Brush.words_size(fuller, -1.0, SaveButton.SMALL).x <= row.about_room()
+				t.eq(shown, fuller if fits else Opening.NEW_HERE + ".", "%s: %s" % [at, fuller])
+				if is_equal_approx(scale, 1.0) and fuller.contains("Sam'"):
+					t.ok(fits, "%s: a short name fits" % at)
+				row.free()
+			holder.free()
+	window.content_scale_mode = was[0]
+	window.content_scale_factor = was[1]
+	window.size = was[2]
+	await _frames(1)
+	Session.leave()
+	Session.state = _was[0]
+	Session.me = _was[1]
+	Session.world = _was[2]
+	Session.folder = _was[3]
+	Session.my_token = _was[4]
+	Characters._played_in_memory.erase(_folder)
+	_remove_all(_folder)
 
 
 # Renamed since, Ann is shown as she'll be there: with her new name, or as near as is free in that save.

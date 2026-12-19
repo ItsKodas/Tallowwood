@@ -270,7 +270,8 @@ func _make(wanted: String) -> Control:
 			last_time.merge(_typed, true)
 			_typed = {}
 			var data := Characters.read(Session.folder)
-			var out := Opening.new(_main.stage, _way, last_time, Session.saves(), Session.skipped, Characters.playing(data), _mine())
+			var live: Array = data.characters.map(func(c): return c.token)
+			var out := Opening.new(_main.stage, _way, last_time, Session.saves(), Session.skipped, Characters.playing(data), live)
 			out.change_pressed.connect(_change_character)
 			out.host_pressed.connect(func(): _host({}))
 			out.join_pressed.connect(_join_typed_address)

@@ -32,7 +32,7 @@ const MOST_SAVES := 4
 var _stage: Stage
 var _address := LineEdit.new()
 var _port := LineEdit.new()
-# The one played as, as Characters keeps them, and every token of this PC's characters, live and deleted.
+# The one played as, as Characters keeps them, and the tokens of every character this PC can still play as.
 var _character: Dictionary
 var _mine: Array
 # Everything there is to fill in and press, down the right.
@@ -45,7 +45,7 @@ var _join: ChunkyButton
 
 # stage is the picture behind, where I show. way is one of the three above. last_time has the address and port to start
 # with, as Remembered.read() gives them, saves are from Session.saves() and skipped is how many more can't be opened.
-# character is the one played as, from Characters, and mine is every token of this PC's characters.
+# character is the one played as, from Characters, and mine is the token of every character this PC can still play as.
 func _init(stage: Stage, way: String, last_time: Dictionary, saves: Array, skipped: int, character: Dictionary, mine: Array) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -185,10 +185,10 @@ func _show_saves(saves: Array, from: int) -> void:
 		var when := SavedWords.when(save.saved_at, Time.get_unix_time_from_system(), zone)
 		var about := "Day %d, $%d. %s" % [save.state.day, save.state.money, "An earlier morning" if save.is_earlier else when.left(1).to_upper() + when.substr(1)]
 		var there := look_in(save)
+		# New here goes first, on its own line, and who else of mine is in it only if there's room. The save's own line is
+		# always whole.
 		var new_here := _new_here(save) if there.is_empty() else ""
-		if new_here != "":
-			about = new_here + " " + about
-		var button := SaveButton.new(Session.name_of(save), about, look() if there.is_empty() else there, is_same(save, saves[0]))
+		var button := SaveButton.new(Session.name_of(save), about, look() if there.is_empty() else there, is_same(save, saves[0]), NEW_HERE + "." if new_here != "" else "", new_here)
 		# Under the name I'll have there.
 		var names: Array = save.state.people.keys() if there.is_empty() else People.swapped(save.state.people.keys(), _name_in(save, _character.get("token", "")), there.name)
 		button.tooltip_text = ("The last save can't be opened, so this is from before it. " if save.is_earlier else "") + (new_here + " " if new_here != "" else "") + "With %s" % ", ".join(names)
@@ -229,7 +229,8 @@ func look_in(save: Dictionary) -> Dictionary:
 	return Looks.clean(out)
 
 
-# For a save the one played as has never been in: "New here.", and who else of mine is in it, if anyone.
+# For a save the one played as has never been in: "New here.", and who else of mine is in it, if anyone. Only one I can
+# still play as: a deleted character would be no help.
 func _new_here(save: Dictionary) -> String:
 	for token: String in _mine:
 		var other := _name_in(save, token)
