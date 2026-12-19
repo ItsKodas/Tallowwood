@@ -276,6 +276,40 @@ counters, building and pallets. Suggested way through, the builder's to confirm:
 - **Town stock that changes with the seasons,** once there are seasons.
 - **A shorter ride** after the first few trips.
 
+## Settled on 19 December 2026
+
+The owner said "Go with your calls" on these, when the build was planned
+([the step 1 plan](../plans/2026-12-19-town-step-1-taxi-and-finds.md)):
+
+- **The town stays Tallowwood,** the same name as the game, which was named after it on 17 December. A quick web search
+  found no Queensland locality by that name. There is a Tallowwood walkers' camp in the Conondale Range. The official
+  place-names register check still happens before release.
+- **The taxi is Wal's Cabs** ($10 a cab each way, 8:30 am to 4 pm to town, the last one home at 5 pm). A quick web search
+  found no real business by that name.
+- **The two new shops** are **Lorna's Signs & Neon** and **Bert's Old Wares**.
+- **Lorna's sells:**
+  - a neon OPEN sign, lit while the place is open;
+  - four neon shapes (gum leaf, kookaburra, star, road arrow), lit at night;
+  - three painted boards (WELCOME, DRIVE SAFE, MIND THE ROOS).
+  The neon counts as string lights, and the boards count for nothing.
+- **Bert's shows six finds at a time:** 12 finds in step 1, growing to 30 by step 3. Ordinary second-hand pieces fill the
+  rest.
+- **Three build steps:**
+  1. The taxi, the street, Lorna's and Bert's.
+  2. Ray's, Col's and Dot's in person.
+  3. About eight townsfolk, things on show around the street, and shopkeepers who remember orders.
+- **Town step 1 is built after Business Management step 1.**
+
+**Business Management** (designed 19 December, not yet approved) changes parts of this design. Where they disagree, these
+lines win:
+
+- **While you're away:** goods sell only at a counter or bell with someone behind it, or through an honesty box. Staff go
+  up to four, with a "Whatever's needed" job. So cover for a trip comes from staff and honesty boxes, not bare shelves.
+- **Who's in town** shows on the phone's Taxi screen, because the Business app goes.
+- **Town items can't be sold or promoted.** They never go on a till's list or the road sign's promoted things. Lorna never
+  sells a road sign or a menu board; everything she sells is decoration.
+- **The radio has no news reader yet,** so "something new at Bert's" is a line on the morning card instead.
+
 ## Calls I made that the owner should check
 
 - **The town starts with about eight townsfolk,** and grows as far as testing on the slowest PC allows.
