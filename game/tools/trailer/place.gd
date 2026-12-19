@@ -90,7 +90,6 @@ static func build(stage, step: String, by := "") -> Array:
 			Session.world.set_build(box, {"till": Tills.only(GOODS), "coins": 0, "notes": []})
 			ids.append(box)
 			var board: int = stage.put("menu_board", MENU_BOARD)
-			Session.world.set_build(board, {"menu": MENU, "is_open": true})
 			ids.append(board)
 		"bbq":
 			ids.append(stage.put("bbq", BBQ))
@@ -205,7 +204,6 @@ static func grow(stage, step: String, ago := 0) -> Array:
 			ids.append(stage.put("prep_table", PREP_TABLE_TWO))
 			ids.append(stage.put("fridge", FRIDGE_TWO))
 			var board: int = stage.put("menu_board", MENU_BOARD_TWO)
-			Session.world.set_build(board, {"menu": MENU_TWO, "is_open": true})
 			ids.append(board)
 			stock()
 		"yard":
