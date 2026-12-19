@@ -99,6 +99,8 @@ var _builds := Builds.new()
 var _strings := StringsLook.new()
 var _houses := Houses.new()
 var _wishes := Wishes.new()
+# Everyone's planned moves.
+var _move_looks := MoveLooks.new()
 var _crosses := Crosses.new()
 # How dark it's gone since I was hit by a car, from 0 to 1.
 var _out := 0.0
@@ -159,6 +161,7 @@ func _ready() -> void:
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut)))
 	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _sky, folks, hands]:
 		screen.world.add_child(part)
+	screen.world.add_child(_move_looks)
 	_hiding = Hiding.new([_wild.before, _builds.before, _houses.before, _highway.before])
 	_builds.lowered = _houses.ledge_drop
 	_overlay = Overlay.new(self)
@@ -308,6 +311,7 @@ func _process(delta: float) -> void:
 		_walls_are_old = false
 		_houses.change()
 		_strings.walls_changed()
+	_move_looks.redraw(state)
 	var arrival := around.arrival
 	if arrival != null:
 		arrival.step(delta)
@@ -368,6 +372,7 @@ func _process(delta: float) -> void:
 		_wishes.mark_jobs(job_spots, folks.marker_colour() if build_mode.is_on else Folks.colour_of(state.people[Session.me]))
 		_houses.mark_jobs(job_spots)
 		_wishes.visible = _houses.shut < 1.0
+		_move_looks.visible = _wishes.visible
 		_crosses.show_all(state)
 		screen.show_through(_houses.seen_through, _houses.gone)
 		_shut = smoothstep(0.0, 1.0, _houses.shut)
@@ -443,6 +448,9 @@ func _job_spots() -> Array:
 			out.append(Edges.middle(job.place.at))
 		elif job.kind == Jobs.WANT:
 			out.append(Plot.middle_of(job.place))
+		# On the end of a planned move with work left, where my character works.
+		elif job.kind == Jobs.SHIFT and Jobs.end_rect(Session.state, job).has_area():
+			out.append(Jobs.middle(Session.state, job))
 	return out
 
 
@@ -603,6 +611,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 	_houses.show_all(state)
 	hands.pieces_changed()
 	_wishes.show_all(state.wanted)
+	_move_looks.show_all(state)
 	_no_parking.show_marks(state.get("no_parking", {}))
 	folks.enter(spot, facing)
 	around.arrive()
@@ -616,6 +625,7 @@ func _on_changed(change: Dictionary) -> void:
 	hands.forget_catches()
 	Hands.heard(change)
 	_land_sounds.hear(change)
+	_move_looks.heard(change, Session.state)
 	if drag.waits and change.do == "person" and change.name == Session.me:
 		drag.settle_after_glide()
 	match change.do:
