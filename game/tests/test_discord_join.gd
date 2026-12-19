@@ -89,8 +89,9 @@ func test_the_switch_turns_discord_off_and_is_kept(t):
 	var discord := Discord.new()
 	discord.opener = func(): return null
 	main.add_child(discord)
-	var menu := EscMenu.new(main.around._music, main._sounds, main._radios.volume, NightBrightness.new(), main.ui, null, discord, path)
+	var menu := SettingsPanel.new({"music": main.around._music, "sounds": main._sounds, "radio": main._radios.volume, "all": main.all_volume, "night": NightBrightness.new(), "ui": main.ui, "discord": discord, "settings_path": path})
 	main.around.add_child(menu)
+	menu.show_tab("Online")
 	await tree.process_frame
 	var switch: ChunkyButton = menu.find_children("*", "ChunkyButton", true, false).filter(func(button): return button.parts == [{"words": "Shown"}])[0]
 	switch.pressed.emit()

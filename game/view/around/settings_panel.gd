@@ -1,0 +1,266 @@
+class_name SettingsPanel
+extends ChunkyPanel
+
+# The settings, in tabs: Sound, Game, Controls and Online. It opens from the Esc menu, and from the title screen too. A line
+# along the bottom says what's under the pointer. What doesn't fit a small window scrolls.
+
+signal closed
+
+const TABS := ["Sound", "Game", "Controls", "Online"]
+const WIDTH := 760.0
+const NAME_WIDTH := 190.0
+const KEY_WORDS := 340.0
+# Left round the panel, so it never touches the window's edge.
+const ROOM := 24.0
+const DISCORD_TIP := "Whether Discord shows you playing, and friends can join from there"
+const FRIENDS_OF_FRIENDS_TIP := "Whether people who aren't your Steam friends can join through someone here."
+const PORT_TIP := "The port friends join on, from 1024 to 65535"
+const ROUTER_TIP := "Whether I ask your router to let friends in when you host"
+const NEXT_HOST := "Used from the next time you host"
+const KEYS := [
+	["WASD", "Jog. Hold Shift to walk"], ["Mouse", "Use what's in your hand. Hold to keep going"], ["Space", "Use it on what's ahead of you"], ["1-9", "Pick from the hotbar, or use the wheel"],
+	["B", "Build mode"], ["X", "Stop what you're doing"], ["Tab", "Your character and backpack. I does it too"], ["C", "Craft, by hand or at a workbench beside you"], ["R", "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Shift puts them off the grid"], ["Click", "Open storage, pick up a pile, or fill the can at a pond or tank"], ["Middle click", "Hold it to pick an expression, and try a chat"], ["Right click", "Put what's in your hand in storage, or on the ground"],
+	["F", "Use what you're facing: storage, a sign, bed or radio. Or sit on a bench beside you. Hold it to put in what matches, there and nearby"], ["Ctrl", "Click for 10 at once, Shift for 100, or both for 1,000"], ["Shift", "Drag to draw a line or water a row. Ctrl + Shift for an area"], ["Z", "Sleep, from 8:00 pm"], ["P", "Your phone: order deliveries, run the business, ring people"],
+	["Q E", "Turn the view"], ["- +", "Zoom. Ctrl + scroll does it too"], ["N", "Hold to see names"], ["F11", "Full screen and back. Alt + Enter does it too"],
+]
+
+# The tab I had open last, until the game closes.
+static var last_tab := "Sound"
+
+var _parts: Dictionary
+var _folder := ""
+var _settings_path := ViewSettings.SETTINGS_FILE
+var _tab := ""
+var _tab_buttons := {}
+var _content := Chunky.stack([], 14)
+var _scroll := ChunkyScroll.new(_content)
+var _help := Chunky.paragraph("", WIDTH, Brush.WORDS - 1, Chunky.FAINT)
+var _body := Chunky.stack([], 12)
+var _full_switch: ChunkyButton = null
+var _port: LineEdit = null
+# The last port that was fine, for when I type something that isn't.
+var _good_port := ""
+
+
+# parts: music, sounds, radio and all (Volumes), night, ui, full_screen (null in tests), discord and steam (null without),
+# settings_path, and folder, where the port is kept.
+func _init(parts: Dictionary) -> void:
+	_parts = parts
+	_folder = parts.get("folder", "")
+	_settings_path = parts.get("settings_path", ViewSettings.SETTINGS_FILE)
+	super([_body], 18.0)
+	_content.custom_minimum_size.x = WIDTH
+	_help.at_least = WIDTH
+	_help.custom_minimum_size.y = Brush.words_size("Mg", -1.0, Brush.WORDS - 1).y
+	var tabs := Chunky.row([], 8)
+	for name: String in TABS:
+		var tab := ChunkyButton.new([{"words": name}], show_tab.bind(name))
+		tab.toggle_mode = true
+		tab.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_tab_buttons[name] = tab
+		tabs.add_child(tab)
+	var back := ChunkyButton.new([{"words": "Back"}], closed.emit)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_body.add_child(tabs)
+	_body.add_child(_scroll)
+	_body.add_child(_help)
+	_body.add_child(Chunky.row([spacer, back], 8))
+	show_tab(last_tab if last_tab in TABS else TABS[0])
+
+
+func _ready() -> void:
+	var ui: UiSize = _parts.get("ui")
+	if ui != null:
+		ui.changed.connect(_refit)
+	var full_screen: FullScreen = _parts.get("full_screen")
+	if full_screen != null:
+		full_screen.changed.connect(_follow_full_screen)
+	_refit()
+
+
+# What this much window leaves for the rows: what's above and below them stays, and the rest scrolls.
+func _refit() -> void:
+	if not is_inside_tree():
+		return
+	_scroll.at_most = INF
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	var chrome := _body.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y + 36.0
+	_scroll.at_most = maxf(60.0, get_viewport_rect().size.y - chrome - ROOM * 2.0)
+
+
+func show_tab(name: String) -> void:
+	if not name in TABS:
+		return
+	_tab = name
+	last_tab = name
+	if _port != null:
+		_check_port()
+		_port = null
+	_full_switch = null
+	for tab: String in _tab_buttons:
+		_tab_buttons[tab].set_pressed_no_signal(tab == name)
+	for row in _content.get_children():
+		_content.remove_child(row)
+		row.queue_free()
+	for row in _rows(name):
+		_content.add_child(row)
+	help("")
+	_refit()
+
+
+func tab() -> String:
+	return _tab
+
+
+# What the strip along the bottom says.
+func help(words: String) -> void:
+	_help.text = words
+
+
+# Esc steps back inside here first. False when there's nothing here to step back from.
+func back() -> bool:
+	if _port != null and _port.has_focus():
+		_port.release_focus()
+		return true
+	return false
+
+
+func _rows(name: String) -> Array:
+	match name:
+		"Sound":
+			return _sound_rows()
+		"Game":
+			return _game_rows()
+		"Controls":
+			return [_keys()]
+		"Online":
+			return _online_rows()
+	return []
+
+
+func _sound_rows() -> Array:
+	return [
+		_row("All", MusicRow.new(_parts.all), "How loud everything is. Music, Sounds and Radio are each a share of it"),
+		_row("Music", MusicRow.new(_parts.music), "How loud the music is"),
+		_row("Sounds", MusicRow.new(_parts.sounds), "How loud the sounds are"),
+		_row("Radio", MusicRow.new(_parts.radio), "How loud the radios are"),
+	]
+
+
+func _game_rows() -> Array:
+	var rows := [
+		_row("UI size", SizeRow.new(_parts.ui), "How big words and boxes are"),
+		_row("Night", NightRow.new(_parts.night), "How bright nights are"),
+	]
+	var full_screen: FullScreen = _parts.get("full_screen")
+	_full_switch = _switch("On", "Off", func() -> bool: return full_screen != null and full_screen.is_full(), func() -> void:
+		if full_screen != null:
+			full_screen.switch())
+	var key := Chunky.label("F11", Brush.WORDS - 1, Chunky.FAINT)
+	key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rows.append(_row("Full screen", Chunky.row([_full_switch, key], 10), "F11 or Alt + Enter does it too"))
+	return rows
+
+
+func _online_rows() -> Array:
+	var rows := []
+	var discord: Discord = _parts.get("discord")
+	if discord != null:
+		rows.append(_row("Discord", _switch("Shown", "Hidden", discord.is_on, func() -> void:
+			discord.set_on(not discord.is_on())
+			ViewSettings.save_discord(discord.is_on(), _settings_path)), DISCORD_TIP))
+	var steam: SteamApp = _parts.get("steam")
+	if steam != null and steam.is_on():
+		rows.append(_row("Friends of friends", _switch("Can join", "Can't join", func() -> bool: return Session.friends_of_friends, func() -> void:
+			Session.friends_of_friends = not Session.friends_of_friends
+			ViewSettings.save_friends_of_friends(Session.friends_of_friends, _settings_path)), FRIENDS_OF_FRIENDS_TIP, "Through Steam, while you host"))
+	rows.append(_row("Port", _port_row(), PORT_TIP, NEXT_HOST))
+	rows.append(_row("Open it on my router", _switch("On", "Off", func() -> bool: return ViewSettings.load_open_router(_settings_path), func() -> void:
+		ViewSettings.save_open_router(not ViewSettings.load_open_router(_settings_path), _settings_path)), ROUTER_TIP, NEXT_HOST))
+	return rows
+
+
+# A name, what it works, and under that anything it needs said. Pointing at the working part puts the tip in the strip.
+func _row(name: String, part: Control, tip: String, under := "") -> Control:
+	var label := Chunky.label(name)
+	label.at_least = NAME_WIDTH
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var work: Control = part
+	if under != "":
+		work = Chunky.stack([part, Chunky.label(under, Brush.WORDS - 1, Chunky.FAINT)], 4)
+	_tipped(part, tip)
+	return Chunky.row([label, work], 12)
+
+
+func _tipped(part: Control, tip: String) -> void:
+	for one: Control in [part] + part.find_children("*", "Control", true, false):
+		if one.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			one.mouse_entered.connect(help.bind(tip))
+			one.mouse_exited.connect(help.bind(""))
+
+
+# Two words on a button that flips what it says.
+func _switch(words_on: String, words_off: String, is_on: Callable, flip: Callable) -> ChunkyButton:
+	var button := ChunkyButton.new([{"words": words_on if is_on.call() else words_off}])
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.pressed.connect(func() -> void:
+		flip.call()
+		button.parts = [{"words": words_on if is_on.call() else words_off}])
+	return button
+
+
+# F11 and Alt + Enter flip it while this is open.
+func _follow_full_screen() -> void:
+	if _full_switch != null and is_instance_valid(_full_switch):
+		var full: FullScreen = _parts.get("full_screen")
+		_full_switch.parts = [{"words": "On" if full.is_full() else "Off"}]
+
+
+func _port_row() -> Control:
+	var kept: String = Remembered.read(_folder).port if _folder != "" else ""
+	_good_port = kept if PcAddresses.port_from(kept) != 0 and kept.strip_edges() != "" else str(Session.PORT)
+	_port = LineEdit.new()
+	_port.max_length = str(PcAddresses.HIGHEST_PORT).length()
+	_port.text = _good_port
+	_port.text_submitted.connect(func(_text: String) -> void: _check_port())
+	_port.focus_exited.connect(_check_port)
+	var field := Chunky.field(_port, 110.0)
+	var default := ChunkyButton.new([{"words": "Default"}], func() -> void:
+		_port.text = str(Session.PORT)
+		_check_port())
+	default.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	field.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return Chunky.row([field, default], 10)
+
+
+# A port that's no good goes back to the last one that was.
+func _check_port() -> void:
+	if _port == null:
+		return
+	var port := PcAddresses.port_from(_port.text)
+	if port == 0:
+		_port.text = _good_port
+		return
+	_good_port = str(port)
+	_port.text = _good_port
+	if _folder != "":
+		Remembered.save_port(_folder, _good_port)
+
+
+static func _keys() -> Control:
+	# Two to a page's width, or it's taller than a small window.
+	var half := ceili(KEYS.size() / 2.0)
+	return Chunky.row([KEYS.slice(0, half), KEYS.slice(half)].map(func(some):
+		var out := Chunky.stack(some.map(func(row): return Chunky.row([_key(row[0]), Chunky.paragraph(row[1], KEY_WORDS, Brush.WORDS - 1)], 10)), 8)
+		out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		return out), 24)
+
+
+static func _key(words: String) -> Control:
+	var out := ChunkyLine.new([{"key": words}])
+	out.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	return out
