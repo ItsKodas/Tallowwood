@@ -1,8 +1,8 @@
 class_name TitleScreen
 extends Control
 
-# The first thing anyone sees: New, Load, Co-op and Characters along the bottom, and small Exit and Settings signs in the top left
-# corner. The picture behind them is TitleView.
+# The first thing anyone sees: New, Load and Co-op big along the bottom, and Characters, Settings and Exit smaller under
+# them. The picture behind them is TitleView.
 
 signal chosen(way: String)
 signal exit_pressed
@@ -11,6 +11,8 @@ signal settings_pressed
 
 # In small pixels of the picture behind.
 const BETWEEN := 5
+# Between the big row and the small one.
+const ROWS_APART := 3
 # Enough to clear the credit and the version along the bottom edge, even at the smallest UI size.
 const BUTTONS_FROM_BOTTOM := 14
 # Close to the edge, so the words stay under the buttons.
@@ -38,16 +40,16 @@ func _init(view: TitleView, can_load: bool) -> void:
 	_view = view
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_add("New", chosen.emit.bind(Opening.NEW), "Start on fresh land", SignButton.SLIM)
-	_add("Load", chosen.emit.bind(Opening.LOAD), "Carry on with saved land" if can_load else NOTHING_SAVED, SignButton.SLIM)
-	_add("Co-op", chosen.emit.bind(Opening.COOP), "Host for your friends, or join a friend's game", SignButton.SLIM)
-	_add("Characters", characters_pressed.emit, "Make and change your characters", SignButton.LONG)
-	_exit = SignButton.new("Exit", exit_pressed.emit, SignButton.SMALL)
-	_exit.tooltip_text = "Close the game"
-	add_child(_exit)
+	_add("New", chosen.emit.bind(Opening.NEW), "Start on fresh land", SignButton.BIG)
+	_add("Load", chosen.emit.bind(Opening.LOAD), "Carry on with saved land" if can_load else NOTHING_SAVED, SignButton.BIG)
+	_add("Co-op", chosen.emit.bind(Opening.COOP), "Host for your friends, or join a friend's game", SignButton.BIG)
+	_add("Characters", characters_pressed.emit, "Make and change your characters", SignButton.SMALL_LONG)
 	_settings = SignButton.new("Settings", settings_pressed.emit, SignButton.SMALL_WIDE)
 	_settings.tooltip_text = "Sound, keys and online"
 	add_child(_settings)
+	_exit = SignButton.new("Exit", exit_pressed.emit, SignButton.SMALL)
+	_exit.tooltip_text = "Close the game"
+	add_child(_exit)
 	_buttons[1].disabled = not can_load
 	_credit = _corner(CREDIT, Control.PRESET_BOTTOM_LEFT, Control.GROW_DIRECTION_END)
 	_version = _corner("%s, version %s" % [Brand.NAME, Session.version], Control.PRESET_BOTTOM_RIGHT, Control.GROW_DIRECTION_BEGIN)
@@ -74,20 +76,25 @@ func show_newer(version: String, page: String) -> void:
 func _fit() -> void:
 	# There's only room for one in a small window. The next screen says the version too.
 	_version.visible = _credit.get_combined_minimum_size().x + _version.get_combined_minimum_size().x + MARGIN * 3.0 < size.x
-	var across := BETWEEN * (_buttons.size() - 1)
-	for button in _buttons:
+	var under: Array[SignButton] = [_buttons[3], _settings, _exit]
+	var under_top := _view.cells.y - BUTTONS_FROM_BOTTOM - _exit.cells.y
+	_row(under, under_top)
+	_row(_buttons.slice(0, 3), under_top - ROWS_APART - _buttons[0].cells.y)
+	if newer != null:
+		# In the top left corner, opposite the music button.
+		newer.position = Vector2(MARGIN, MARGIN) * _view.unit()
+		newer.size = newer.get_combined_minimum_size()
+
+
+# Side by side in the middle, this far down.
+func _row(signs: Array[SignButton], down: int) -> void:
+	var across := BETWEEN * (signs.size() - 1)
+	for button in signs:
 		across += button.cells.x
 	var next := roundi((_view.cells.x - across) / 2.0)
-	for button in _buttons:
-		_put(button, next, _view.cells.y - BUTTONS_FROM_BOTTOM - button.cells.y)
+	for button in signs:
+		_put(button, next, down)
 		next += button.cells.x + BETWEEN
-	# Exit and Settings in the top left corner, opposite the music button.
-	_put(_exit, MARGIN, MARGIN)
-	_put(_settings, MARGIN + _exit.cells.x + BETWEEN, MARGIN)
-	if newer != null:
-		# Just under Exit.
-		newer.position = Vector2(MARGIN, MARGIN * 2 + _exit.cells.y) * _view.unit()
-		newer.size = newer.get_combined_minimum_size()
 
 
 # This far across and down, in small pixels.

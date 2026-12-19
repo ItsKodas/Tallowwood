@@ -113,6 +113,34 @@ func test_the_signs_fit_every_window(t):
 	await _frames(1)
 
 
+# Two rows: the three ways to play big along the top, and Characters, Settings and Exit smaller under them, Exit last.
+func test_two_rows_play_on_top(t):
+	var holder := Control.new()
+	holder.size = Vector2(1280, 720)
+	var view := TitleView.new()
+	holder.add_child(view)
+	var screen := TitleScreen.new(view, true)
+	holder.add_child(screen)
+	(Engine.get_main_loop() as SceneTree).root.add_child(holder)
+	await _frames()
+	var top: Array = screen._buttons.slice(0, 3)
+	var under: Array = [screen._buttons[3], screen._settings, screen._exit]
+	t.eq(top.map(func(b): return b.words), ["New", "Load", "Co-op"], "the ways to play on top")
+	t.eq(under.map(func(b): return b.words), ["Characters", "Settings", "Exit"], "the rest under them, Exit last")
+	for row in [top, under]:
+		for i in range(1, row.size()):
+			t.near(row[i].position.y, row[0].position.y, "%s lines up with %s" % [row[i].words, row[0].words])
+			t.ok(row[i].position.x > row[i - 1].position.x + row[i - 1].size.x, "%s is right of %s" % [row[i].words, row[i - 1].words])
+		var middle: float = (row[0].position.x + row[-1].position.x + row[-1].size.x) / 2.0
+		t.ok(absf(middle - screen.size.x / 2.0) <= view.unit() * 1.01, "%s's row is in the middle: %s" % [row[0].words, middle])
+	t.ok(under[0].position.y >= top[0].position.y + top[0].size.y, "the small row is under the big one")
+	t.ok(under[0].size.y < top[0].size.y, "and smaller")
+	t.eq(under[0].cells.y, screen._settings.cells.y, "Characters is the size of the small signs")
+	var letters: Vector2i = under[0]._sizes.letter
+	t.ok(SignLetters.width("CHARACTERS", letters, under[0]._sizes.gap) < under[0].cells.x - 4, "CHARACTERS fits its sign")
+	holder.free()
+
+
 func test_characters_sign_says_where_it_goes(t):
 	var view := TitleView.new()
 	var screen := TitleScreen.new(view, true)
