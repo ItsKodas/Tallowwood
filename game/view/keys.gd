@@ -311,10 +311,14 @@ static func load_from(path: String) -> void:
 
 
 # Before version 2, Tab and I were the backpack's and P the phone's. Only changed keys were written, so a backpack or
-# phone not in the file takes the new defaults. A backpack still on Tab was changed and kept it: it stays as it was, and
-# so does the phone, on P alone, so Tab isn't on both. A phone that was changed is left as it was set.
+# phone not in the file takes the new defaults. If Tab was kept on the backpack, or given to anything else heard with the
+# phone, it stays where it was set, and the phone stays on P alone, so Tab isn't on both. A phone that was changed is left
+# as it was set.
 static func _from_before_tab() -> void:
-	if _holds("backpack", {"key": KEY_TAB}) and _now["phone"] == defaults("phone"):
+	if _now["phone"] != defaults("phone"):
+		return
+	var tab := {"key": KEY_TAB}
+	if ACTIONS.any(func(action): return heard_together("phone", action["id"]) and _holds(action["id"], tab)):
 		_now["phone"] = [{"key": KEY_P}]
 
 

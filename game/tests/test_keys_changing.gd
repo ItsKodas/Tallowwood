@@ -314,6 +314,19 @@ func test_an_old_file_gets_the_new_keys(t):
 	_done()
 
 
+# Someone who gave Tab to something else in 0.6.0 keeps it there: the phone stays on P alone, so nothing clashes and their
+# own key still works.
+func test_an_old_file_with_tab_on_something_else_keeps_it(t):
+	_old_file({"backpack": [{"key": KEY_C}, {"key": KEY_I}], "craft": [{"key": KEY_TAB}]})
+	t.eq(_main("craft"), {"key": KEY_TAB}, "craft keeps Tab")
+	t.eq(Keys.bindings("phone"), [{"key": KEY_P}], "the phone stays on P")
+	t.eq(Keys.clashes(), [], "nothing clashes")
+	_old_file({"stop": [{"key": KEY_TAB}]})
+	t.eq(Keys.bindings("phone"), [{"key": KEY_P}], "the same for a key heard after the phone")
+	t.eq(Keys.clashes(), [], "")
+	_done()
+
+
 # Someone who changed the backpack in 0.6.0 and kept Tab on it keeps their keys: the phone stays on P alone, so Tab
 # isn't on both.
 func test_an_old_file_with_tab_on_the_backpack_keeps_it(t):
