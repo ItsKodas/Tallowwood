@@ -28,6 +28,9 @@ const SETTLES := 6.0
 # A rush, but nobody's flustered: an order's handed over this long after it's made, so each counter hands over one in the shot
 # and its line of three is two at the end.
 const SERVES_AFTER := 5.5
+# Drivers decide at the road sign, and can only pull in about 20 tiles past it. Where the stall's sign stands, the last of
+# the six would have nowhere it could reach, so for this shot the sign stands past the new room.
+const SIGN := Vector2i(51, 0)
 
 # In the new room, so the roof and front wall make way, as they do for whoever's in it, and both counters are seen. Far
 # enough from the wall between the rooms that its drift never reaches it: the camera is the host's spot, and the game would
@@ -45,6 +48,7 @@ func setup(stage) -> void:
 	stage.look(CAMERA, stage.turn, stage.zoom)
 	Place.quiet_traffic(LUCK, FIRST_ID)
 	Place.build_grown(stage)
+	Session.world.set_build(Place.find("sign"), {"cell": SIGN})
 	_pose(stage)
 	Place.bring(TRAVELLERS, SETTLES)
 
