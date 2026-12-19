@@ -245,11 +245,11 @@ func _draw_storage_marks(brush: Brush) -> void:
 
 
 # Over everyone waiting in a queue, as {id, icon, share}: what they want and how much patience is left. Not in build mode or
-# behind a panel, and not over whoever's order is pinned up at their counter: the ticket says the same.
+# behind a panel, and with no icon over whoever's order is pinned up at their counter (the ticket says the same), but their ring stays.
 func ring_marks() -> Array:
 	if _main.build_mode.is_on or _main.panel != null:
 		return []
-	return without_tickets(out_of(_main.queue_rings()), Session.state)
+	return mark_tickets(out_of(_main.queue_rings()), Session.state)
 
 
 # The marks for these rings, {id: [item, left, of]}.
@@ -262,14 +262,14 @@ static func out_of(rings: Dictionary) -> Array:
 	return out
 
 
-# The marks, less those for anyone whose order a counter or bell shows on its ticket.
-static func without_tickets(marks: Array, state: Dictionary) -> Array:
+# The marks, each with is_ticketed: whether a counter or bell shows that person's order on its ticket.
+static func mark_tickets(marks: Array, state: Dictionary) -> Array:
 	var ticketed := {}
 	for id in state.builds:
 		var ticket: Variant = state.builds[id].get("ticket")
 		if ticket != null:
 			ticketed[ticket.id] = true
-	return marks.filter(func(mark: Dictionary) -> bool: return not ticketed.has(mark.id))
+	return marks.map(func(mark: Dictionary) -> Dictionary: return mark.merged({"is_ticketed": ticketed.has(mark.id)}))
 
 
 # Yellow, then red in the last quarter.
@@ -287,7 +287,8 @@ func _draw_rings(brush: Brush) -> void:
 		var width := icon.get_size().x * brush.each
 		var ring := (RING_REACH * 2.0 + 1.0) * brush.each
 		var corner := (tip - Vector2(width + ring, icon.get_size().y * brush.each + 10.0)).round()
-		brush.picture(icon, corner)
+		if not mark.is_ticketed:
+			brush.picture(icon, corner)
 		var middle := Brush.snapped_on(self, corner + Vector2(width + brush.each + ring / 2.0, icon.get_size().y * brush.each / 2.0))
 		# A pixel-crisp arc, as many dots as the patience left. Each dot is a plain draw_rect on purpose: Brush.box would give
 		# each dot an edge and a weave.

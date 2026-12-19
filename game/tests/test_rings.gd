@@ -80,10 +80,12 @@ func test_a_ring_has_a_hole_at_every_size(t):
 	t.eq(Overlay.ring_dots(Vector2.ZERO, 0.0, 2.0).size(), 0, "")
 
 
-# The counter's ticket says what the front buyer wants, so their icon and ring would only sit over it saying the same.
-func test_no_ring_over_whoever_the_counters_ticket_shows(t):
+# The counter's ticket says what the front buyer wants, so their icon is left off; their patience ring stays.
+func test_no_icon_but_a_ring_for_whoever_the_counters_ticket_shows(t):
 	var marks := Overlay.out_of({7: ["wood", 40.0, 90.0], 8: ["wood", 80.0, 90.0], 9: ["", 10.0, 90.0]})
 	t.eq(marks.map(func(m): return m.id), [7, 8], "a ring for each who wants something")
 	var state := {"builds": {1: {"what": "counter", "ticket": {"id": 7, "item": "wood", "many": 2}}, 2: {"what": "counter", "ticket": null}, 3: {"what": "crate"}}}
-	t.eq(Overlay.without_tickets(marks, state).map(func(m): return m.id), [8], "none over the one whose ticket is up")
-	t.eq(Overlay.without_tickets(marks, {"builds": {}}).size(), 2, "all of them with no ticket up")
+	var marked := Overlay.mark_tickets(marks, state)
+	t.eq(marked.map(func(m): return [m.id, m.is_ticketed]), [[7, true], [8, false]], "both still have a mark; only the ticketed one skips its icon")
+	t.ok(marked[0].share > 0.0, "the ring is kept")
+	t.ok(not Overlay.mark_tickets(marks, {"builds": {}}).any(func(m): return m.is_ticketed), "no ticket up, every icon drawn")
