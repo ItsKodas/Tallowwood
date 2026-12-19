@@ -64,6 +64,13 @@ func _plan_all(name: String, what: String, places: Array, way := 0) -> String:
 	var new := places.filter(func(at): return is_new(state, what, at, way))
 	if new.is_empty():
 		return ALREADY
+	# Nothing's drawn where a planned move is landing, or on what's moving.
+	var held := Shifts.holds(state)
+	if not held.is_empty():
+		var why: String = Shifts.why_not_draw(state, new[0], held)
+		new = new.filter(func(at): return Shifts.why_not_draw(state, at, held) == "")
+		if new.is_empty():
+			return why
 	var mine: int = state.plans.keys().filter(func(at): return state.plans[at].by == name and not at in new).size()
 	new = new.slice(0, maxi(MOST_PLANNED - mine, 0))
 	if new.is_empty():
@@ -121,6 +128,9 @@ func unroof(name: String, at: Vector2i) -> String:
 	var cells := Roofs.under(land.state, at)
 	if cells.is_empty():
 		return Homestead.GONE
+	var busy := Shifting.moving(land.state)
+	if cells.keys().any(func(cell): return busy.cells.has(cell)):
+		return Shifting.CALL_OFF_FIRST
 	if not _is_near(name, cells):
 		return Homestead.TOO_FAR
 	var gives := Roofs.worth(land.state, cells)
@@ -183,6 +193,9 @@ func want(name: String, build: Dictionary) -> String:
 		return why
 	if is_wanted_in(land.state, build):
 		return Homestead.NOT_CLEAR
+	why = Shifts.why_not_put(land.state, build)
+	if why != "":
+		return why
 	if land.state.wanted.values().filter(func(one): return one.by == name).size() >= MOST_WANTED:
 		return TOO_MANY
 	land.change({"do": "wanted", "id": land.state.next_id, "want": build.merged({"by": name})})
@@ -343,6 +356,8 @@ func take_down(name: String, at: Vector2i) -> String:
 	var piece := piece_at(land.state, at)
 	if piece.is_empty():
 		return Homestead.GONE
+	if Shifts.is_moving(land.state, at):
+		return Shifting.CALL_OFF_FIRST
 	if Pieces.far_from(land.spot_of(name), at) > Homestead.BUILD_REACH + Homestead.REACH_SLACK:
 		return Homestead.TOO_FAR
 	if Edges.is_cell(at):

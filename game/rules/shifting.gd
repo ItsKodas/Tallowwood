@@ -26,6 +26,7 @@ const PATH := "There's a path there"
 const CHANGED := "Something's changed. Try again"
 const OFF := "The move of %s is off: something in it went"
 const MOVE_HERE := "A move is planned here"
+const CALL_OFF_FIRST := "Call off the move first"
 const LEAVES := "Leaves %s"
 
 

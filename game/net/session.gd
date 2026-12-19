@@ -740,8 +740,8 @@ static func _is_usable(found: Dictionary) -> bool:
 		return false
 	if not Carpentry.is_sound(land):
 		return false
-	# A broken zone is mended when it opens. See Zones.drop_bad.
-	if not ["zones", "kept_out"].all(func(field): return land.get(field, {}) is Dictionary):
+	# A broken zone is mended when it opens, and a bad planned move dropped. See Zones.drop_bad and Shifts.drop_bad.
+	if not ["zones", "kept_out", "moves"].all(func(field): return land.get(field, {}) is Dictionary):
 		return false
 	return (found.today.has_all(["sold", "gathered"]) and land.has_all(["number", "day", "hour", "money", "wild", "dents", "builds", "next_id", "people", "report"])
 		and land.wild.values().all(func(what): return Things.WILD.has(what)) and land.builds.values().all(func(build): return Things.BUILDS.has(build.what))

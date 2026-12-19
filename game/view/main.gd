@@ -58,6 +58,8 @@ var talk: Talk
 var _picking_post := ""
 var _wheel: MoodWheel
 var _signs_are_old := false
+# A planned move's walls, floors and roofs, drawn again once the frame after rather than once a piece.
+var _walls_are_old := false
 var _sounds := Sounds.new()
 var _land_sounds: LandSounds
 # The radios I hear, and how loud I like them.
@@ -302,6 +304,10 @@ func _process(delta: float) -> void:
 		_keep_warm()
 		return
 	var state := Session.state
+	if _walls_are_old:
+		_walls_are_old = false
+		_houses.change()
+		_strings.walls_changed()
 	var arrival := around.arrival
 	if arrival != null:
 		arrival.step(delta)
@@ -684,8 +690,11 @@ func _on_changed(change: Dictionary) -> void:
 			_strings.change(change.id)
 			hands.string_changed(change.id)
 		"piece":
-			_houses.change()
-			_strings.walls_changed()
+			if change.get("moved", false):
+				_walls_are_old = true
+			else:
+				_houses.change()
+				_strings.walls_changed()
 			if Edges.is_cell(change.at):
 				_fields.change(Edges.cell_of(change.at))
 			hands.pieces_changed()
@@ -706,13 +715,17 @@ func _on_changed(change: Dictionary) -> void:
 		"wanted":
 			_wishes.change(change.id)
 		"roof", "unroof":
-			_houses.change()
 			# The rain does or doesn't reach the soil under it now.
 			var cells: Array = change.cells
 			for cell: Vector2i in cells:
 				_fields.change(cell)
-			folks.reach_for(change.by)
-			_float_goods(change.gives, Vector2(change.at) + Vector2.ONE * 0.5)
+			# A roof that went with a planned move was nobody's work just now.
+			if change.get("moved", false):
+				_walls_are_old = true
+			else:
+				_houses.change()
+				folks.reach_for(change.by)
+				_float_goods(change.gives, Vector2(change.at) + Vector2.ONE * 0.5)
 		"piece_removed":
 			folks.reach_for(change.by)
 			_float_goods(change.gives, Edges.middle(change.at))
@@ -723,6 +736,10 @@ func _on_changed(change: Dictionary) -> void:
 		"tap":
 			folks.land(change.by)
 			_builds.tap(change.id)
+		"move_tap":
+			folks.land(change.by)
+		"move_off":
+			around.news.say(Shifting.OFF % change.of, 5.0, News.WARNING)
 		"started":
 			if change.id == 0:
 				folks.reach_for(change.by)
