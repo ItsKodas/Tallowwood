@@ -177,7 +177,7 @@ func test_hotbar_flashlight_and_delete_follow(t):
 	Keys.version += 1
 	var hud: Hud = main.hud
 	hud.show_state(Session.state, Session.me, 0)
-	hud._show_off_hand({"off_hand": "flashlight", "plates": []})
+	hud._show_off_hand({"off_hand": "flashlight", "plates": []}, false)
 	var numbers: Array = hud.bar.keys.duplicate()
 	var light: Array = hud.off_hand.keys.duplicate()
 	var marked := _empty_clear()
@@ -188,7 +188,7 @@ func test_hotbar_flashlight_and_delete_follow(t):
 	hud.show_state(Session.state, Session.me, 0)
 	t.eq(numbers[2], "T", "hotbar 3's corner says my key")
 	t.eq(numbers[0], "1", "and the others stay")
-	t.eq(light, ["Y"], "the off hand says my Flashlight key")
+	t.eq(light, ["0 Y"], "the off hand says my Off hand key and my Flashlight key")
 	t.eq(hud.bar.keys[2], "3", "and back to 3 once the keys are put back")
 	t.ok(said.begins_with("Backspace: "), "the delete note says my key: %s" % said)
 	t.eq(nothing, "Nothing here for Backspace", "so does the empty note")

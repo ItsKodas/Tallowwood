@@ -34,6 +34,7 @@ const ACTIONS := [
 	{"id": "hotbar_7", "group": "Hands", "name": "Hotbar 7", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_7}], "heard": [ON_FOOT, MAP]},
 	{"id": "hotbar_8", "group": "Hands", "name": "Hotbar 8", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_8}], "heard": [ON_FOOT, MAP]},
 	{"id": "hotbar_9", "group": "Hands", "name": "Hotbar 9", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_9}], "heard": [ON_FOOT, MAP]},
+	{"id": "off_hand", "group": "Hands", "name": "Off hand", "tip": "Pick the Off hand, beside the hotbar", "keys": [{"key": KEY_0}], "heard": [ON_FOOT, MAP]},
 	{"id": "backpack", "group": "Panels", "name": "Backpack", "tip": "Your character and backpack{also}", "keys": [{"key": KEY_TAB}, {"key": KEY_I}], "heard": [ON_FOOT]},
 	{"id": "craft", "group": "Panels", "name": "Craft", "tip": "Craft, by hand or at a workbench beside you", "keys": [{"key": KEY_C}], "heard": [ON_FOOT]},
 	{"id": "phone", "group": "Panels", "name": "Phone", "tip": "Your phone: order deliveries, run the business, ring people", "keys": [{"key": KEY_P}], "heard": [ON_FOOT]},

@@ -257,6 +257,9 @@ func _ready() -> void:
 		_sounds.play("boobook", 2.5))
 	hands.opened.connect(open_build)
 	hud.slot_clicked.connect(_on_slot_clicked)
+	hud.off_hand_clicked.connect(func():
+		take_over()
+		hands.pick_off_hand())
 	hud.bar.drag_started.connect(func(slot): drag.start("bar", hud.bar, slot))
 	hud.bar.quick_clicked.connect(func(slot):
 		if panel is CharacterPanel:
@@ -388,7 +391,7 @@ func _process(delta: float) -> void:
 	_radios.step(delta, _sounds.ears)
 	_look_at_middle()
 	_show_night()
-	hud.show_state(state, Session.me, hands.slot)
+	hud.show_state(state, Session.me, -1 if hands.is_off_hand else hands.slot)
 	hud.line = _what_now()
 	hud.show_shapes(hands.mode, hands.what, hands.drafting.wants())
 	_overlay.note = hands.note
@@ -451,7 +454,7 @@ func _job_spots() -> Array:
 
 # Picking something else from the hotbar, and taking hold of something.
 func _hear_hands() -> void:
-	var now := [hands.slot, hands.moving]
+	var now := [-1 if hands.is_off_hand else hands.slot, hands.moving]
 	if now != _in_hands and not _in_hands.is_empty():
 		_sounds.play("lifted" if hands.moving != 0 and hands.moving != _in_hands[1] else "tick")
 	_in_hands = now
@@ -1673,11 +1676,11 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_WHEEL_UP:
 			if event.pressed:
 				take_over()
-				hands.pick_slot(hands.slot - 1)
+				hands.pick_next(-1)
 		MOUSE_BUTTON_WHEEL_DOWN:
 			if event.pressed:
 				take_over()
-				hands.pick_slot(hands.slot + 1)
+				hands.pick_next(1)
 
 
 func _hear_key(event: InputEvent) -> void:
@@ -1757,6 +1760,9 @@ func _hear_key(event: InputEvent) -> void:
 		screen.zoom(1)
 	elif event.is_action_pressed("expressions"):
 		open_wheel_if_free()
+	elif event.is_action_pressed("off_hand"):
+		take_over()
+		hands.pick_off_hand()
 	elif _hotbar_slot(event) >= 0:
 		take_over()
 		hands.pick_slot(_hotbar_slot(event))
@@ -1769,6 +1775,9 @@ func _hear_map_key(event: InputEvent) -> void:
 	elif event.is_action_pressed("build_mode"):
 		map.close()
 		build_mode.open()
+	elif event.is_action_pressed("off_hand"):
+		take_over()
+		hands.pick_off_hand()
 	elif _hotbar_slot(event) >= 0:
 		take_over()
 		hands.pick_slot(_hotbar_slot(event))
