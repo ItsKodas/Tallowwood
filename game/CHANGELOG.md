@@ -25,6 +25,12 @@ version, and the title screen says which one you've got.
   store beside a shop has Put in to move it back.
 - Kitchens use their zone: a prep table cooks from storage in its shop, and counter staff fetch from any fridge in
   it.
+- Staff can be a Stocker now, beside Counter and Prep. A Stocker carries six stacks at a time from the back store into
+  whichever shop needs them most: what its kitchen needs and what its signs have run out of first, then the rest of
+  what's on its signs, then whatever its storage is set up for. With nothing to carry, a Stocker tidies up.
+- Counter and prep staff carry a stack in for their own shop when it's quiet, and go straight back when someone comes.
+- The Storage app, the menu board and the road sign say what a shop is short of and where some is.
+- Nothing staff are carrying is lost when the game saves, a shift ends or someone's let go.
 - Old saves keep selling what they sold, and anything private goes to the back store. Saves from this version don't
   open in older versions.
 
