@@ -45,8 +45,11 @@ var _body := Chunky.stack([], 6)
 var _drawn: Variant = null
 
 
-func _init(till_id: int) -> void:
+# kept is {picked, is_adding} from the card it takes over from, when the list is drawn again.
+func _init(till_id: int, kept := {}) -> void:
 	till = till_id
+	picked = kept.get("picked", "")
+	is_adding = kept.get("is_adding", false)
 	super([_body], 8.0)
 	line = EDGE
 	custom_minimum_size.x = WIDTH

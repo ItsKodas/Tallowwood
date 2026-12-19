@@ -124,6 +124,9 @@ var zoning: Zoning
 var shifts: Shifts
 # Whoever's request is being carried out, or "" for what happens by itself.
 var asker := ""
+# The tills each of us has changed since our last till_news, each with its list as it was before our first change:
+# {name: {id: list}}. Only the host keeps it, and it isn't saved.
+var _till_edits := {}
 # Goes up by one with every change that could alter what staff would carry (see PLAN_CHANGES), so they only plan again when
 # something has. Not saved.
 var plan_marker := 0
@@ -634,6 +637,7 @@ func go_away(name: String) -> void:
 		set_person(name, {"here": false, "asleep": false, "bed": 0, "seat": {}, "out": {}})
 		change({"do": "went", "name": name})
 	_spots.erase(name)
+	_till_edits.erase(name)
 
 
 # For someone away, as they come back under a new name: everywhere they're known by the old one, on every PC, and in what only
@@ -2055,33 +2059,48 @@ static func stays_on_you(item: String) -> bool:
 
 
 # What a till sells. Anyone, from anywhere.
-func _till_sells(_name: String, id: int, what: String, is_on: bool) -> String:
+func _till_sells(name: String, id: int, what: String, is_on: bool) -> String:
 	if not state.builds.has(id) or state.builds[id].left > 0 or not Tills.is_till(state, state.builds[id]):
 		return GONE
 	if not Tills.can_list(state.builds[id].what, what):
 		return Tills.NOT_SOLD_THERE
+	_note_till_edit(name, id)
 	set_build(id, {"till": Tills.set_on(Tills.list_of(state, id), what, is_on)})
 	return ""
 
 
-func _till_open(_name: String, id: int, is_open: bool) -> String:
+func _till_open(name: String, id: int, is_open: bool) -> String:
 	if not state.builds.has(id) or state.builds[id].left > 0 or not Tills.is_till(state, state.builds[id]):
 		return GONE
 	if Tills.is_box(state.builds[id]):
 		return NONSENSE
+	_note_till_edit(name, id)
 	set_build(id, {"till": Tills.list_of(state, id).merged({"is_open": is_open}, true)})
 	return ""
 
 
-# The lines everyone else sees once someone's closed Y: one per finished till in a zone that they changed there.
+# Before someone's first change to a till since their last till_news: its list as it was.
+func _note_till_edit(name: String, id: int) -> void:
+	var edits: Dictionary = _till_edits.get_or_add(name, {})
+	if not edits.has(id):
+		edits[id] = Tills.list_of(state, id).duplicate(true)
+
+
+# The lines everyone else sees once someone's closed Y: one per finished till in a zone that they really changed there,
+# as the host saw it, and whose list isn't back as it was. Ids for tills they never touched are ignored. Their record
+# starts again.
 func _till_news(name: String, ids: Array) -> String:
 	if ids.size() > TILL_NEWS_MOST or not ids.all(func(id): return id is int):
 		return NONSENSE
+	var edits: Dictionary = _till_edits.get(name, {})
+	_till_edits.erase(name)
 	var told := {}
 	for id: int in ids:
 		var build: Dictionary = state.builds.get(id, {})
 		var zone := Zones.zone_of(state, id)
-		if told.has(id) or build.is_empty() or not Zones.is_shop(state, build) or zone == 0:
+		if told.has(id) or not edits.has(id) or build.is_empty() or not Zones.is_shop(state, build) or zone == 0:
+			continue
+		if Tills.list_of(state, id) == edits[id]:
 			continue
 		told[id] = true
 		change({"do": "till_changed", "by": name, "id": id, "zone": zone, "name": state.zones[zone].name, "what": build.what})

@@ -149,7 +149,10 @@ func refresh_for(change: Dictionary) -> void:
 				var ids := _zone_ids()
 				zone = ids[0] if not ids.is_empty() else 0
 			_draw_head()
-			if tab == COUNTERS and _tills() != _shown:
+			# With no zones left, as it opens with none.
+			if zone == 0 and tab == COUNTERS:
+				show_tab(SIGN)
+			elif tab == COUNTERS and _tills() != _shown:
 				_draw_body()
 
 
@@ -180,13 +183,17 @@ func _draw_head() -> void:
 
 
 func _draw_body() -> void:
+	# What's picked on each card and whether its + Add is open stay, so a friend's till finishing shuts nothing.
+	var kept := {}
+	for id in _cards:
+		kept[id] = {"picked": _cards[id].picked, "is_adding": _cards[id].is_adding}
 	for part in _list.get_children():
 		_list.remove_child(part)
 		part.queue_free()
 	_cards = {}
 	_shown = _tills() if tab == COUNTERS else []
 	for id in _shown:
-		var card := TillCard.new(id)
+		var card := TillCard.new(id, kept.get(id, {}))
 		card.hovered.connect(_hovered)
 		card.touched.connect(func(till: int): changed[till] = true)
 		_cards[id] = card

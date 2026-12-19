@@ -210,9 +210,70 @@ func test_till_news_is_only_for_finished_tills(t):
 	var crate := put("crate", Vector2i(26, 8))
 	t.eq(land.request(SAM, "till_news", {"ids": "nope"}), Homestead.NONSENSE, "")
 	t.eq(land.request(SAM, "till_news", {"ids": ["nope"]}), Homestead.NONSENSE, "")
+	land.request(SAM, "till_sells", {"id": box_id, "what": "wood", "is_on": true})
 	land.take_changes()
 	t.eq(land.request(SAM, "till_news", {"ids": [box_id, crate, 999]}), "", "")
 	t.eq(land.take_changes().map(func(c): return [c.do, c.id, c.name, c.what]), [["till_changed", box_id, "Cafe", Tills.BOX]], "")
+	t.eq(land.request(SAM, "till_news", {"ids": [box_id]}), "", "")
+	t.eq(land.take_changes(), [], "said once: the record starts again")
+	leave_session()
+
+
+func test_till_news_ignores_tills_never_touched(t):
+	in_session()
+	a_cafe()
+	land.request(JO, "till_sells", {"id": counter_id, "what": "wood", "is_on": true})
+	land.request(SAM, "till_sells", {"id": box_id, "what": "wood", "is_on": true})
+	land.take_changes()
+	t.eq(land.request(SAM, "till_news", {"ids": [counter_id, bell_id, box_id]}), "", "")
+	t.eq(land.take_changes().map(func(c): return c.id), [box_id], "Jo's counter and the untouched bell make no news of Sam's")
+	t.eq(land.request(JO, "till_news", {"ids": [counter_id]}), "", "")
+	t.eq(land.take_changes().map(func(c): return [c.by, c.id]), [[JO, counter_id]], "")
+	leave_session()
+
+
+func test_an_undone_change_makes_no_news(t):
+	in_session()
+	a_cafe()
+	land.request(SAM, "till_sells", {"id": box_id, "what": "wood", "is_on": true})
+	land.request(SAM, "till_sells", {"id": box_id, "what": Tills.EVERYTHING, "is_on": true})
+	land.request(SAM, "till_open", {"id": counter_id, "is_open": false})
+	land.request(SAM, "till_open", {"id": counter_id, "is_open": true})
+	land.take_changes()
+	t.eq(land.request(SAM, "till_news", {"ids": [counter_id, box_id]}), "", "")
+	t.eq(land.take_changes(), [], "back as they were")
+	leave_session()
+
+
+func test_a_friends_till_finishing_leaves_add_open(t):
+	in_session()
+	var zone := a_cafe()
+	land.request(SAM, "till_sells", {"id": counter_id, "what": "wood", "is_on": true})
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, zone))
+	panel.card_of(counter_id).add_button.pressed.emit()
+	panel.card_of(counter_id).chips.wood.pressed.emit()
+	land.take_changes()
+	var other := put("honesty_box", Vector2i(26, 12))
+	t.eq(zone_of(other), zone, "")
+	for change in land.take_changes():
+		panel.refresh_for(change)
+	t.eq(panel.cards().size(), 4, "drawn again with the new box")
+	var card: TillCard = panel.card_of(counter_id)
+	t.ok(card.is_adding and card.grid_button("tomatoes") != null, "+ Add is still open")
+	t.ok(card.picked == "wood" and card.keep_box.is_visible_in_tree(), "wood's still picked")
+	panel.free()
+	leave_session()
+
+
+func test_deleting_the_last_zone_goes_to_sign(t):
+	in_session()
+	var zone := a_cafe()
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, zone))
+	t.eq(land.request(SAM, "zone", {"do": "delete", "id": zone}), "", "")
+	for change in land.take_changes():
+		panel.refresh_for(change)
+	t.eq([panel.zone, panel.tab, panel.cards()], [0, BusinessPanel.SIGN, []], "")
+	panel.free()
 	leave_session()
 
 
