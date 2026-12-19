@@ -97,6 +97,13 @@ func test_a_set_fridge_by_the_kitchen_is_never_filled(t):
 	var trip := Stocking.plan(land.state, Vector2(30.5, 5.5), Stocking.no_holds())
 	t.ok(not trip.is_empty(), "something is carried")
 	t.eq(trip.get("drops", []).filter(func(d): return d.id == fridge), [], "none into the fridge")
+	# A menu need (lettuces on the menu, the back store holding some) and a fill need, still never into the fridge.
+	land.set_build(board, {"menu": ["garden_salad"], "is_open": true})
+	fill(back, {"tomatoes": 40, "lettuces": 40})
+	var needs := Stocking.needs(land.state)
+	t.ok(needs.any(func(n): return n.kind == "menu" and n.item == "lettuces"), "the menu needs lettuces")
+	var again := Stocking.plan(land.state, Vector2(30.5, 5.5), Stocking.no_holds())
+	t.eq(again.get("drops", []).filter(func(d): return d.id == fridge), [], "no menu or fill drop into the fridge")
 	var more := Stocking.tidy(land.state, Vector2(30.5, 5.5), Stocking.no_holds())
 	t.eq(more.get("drops", []).filter(func(d): return d.id == fridge), [], "nor a tidy drop")
 
@@ -163,3 +170,16 @@ func test_prep_cooks_from_a_fridge(t):
 	land.set_person(SAM, {"bar": Bag.starting_bar()})
 	hold_slots(fridge, [{"item": "lettuces", "count": 4}, {"item": "tomatoes", "count": 4}, {"item": "radishes", "count": 4}])
 	t.eq(land.request(SAM, "prep", {"id": table, "dish": "garden_salad"}), "", "made from what's in the fridge")
+
+
+func test_an_unset_fridge_out_the_back_still_counts_for_the_kitchen(t):
+	shop()
+	# The kitchen's own fridge out of its zone, in the prep table's reach, holding lettuces.
+	t.eq(land.request(SAM, "zone_paint", {"id": zone, "from": Vector2i(20, 10), "to": Vector2i(21, 10), "is_on": false}), "", "")
+	t.eq(Zones.zone_of(land.state, fridge), 0, "the fridge is in the back store")
+	hold_slots(fridge, [{"item": "lettuces", "count": 7}])
+	var survey := Stocking.survey(land.state, Stocking.no_holds())
+	t.eq(survey.counts[zone].get("lettuces", 0), 7, "counted for the kitchen")
+	t.eq(survey.sources.has("lettuces"), false, "though not a source")
+	var need := Stocking.needs(land.state).filter(func(n): return n.kind == "menu" and n.item == "lettuces")
+	t.ok(need.is_empty() or need[0].have >= 7, "the kitchen doesn't look short of what it has: %s" % [need])

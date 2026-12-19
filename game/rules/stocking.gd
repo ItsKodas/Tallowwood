@@ -353,11 +353,12 @@ static func survey(state: Dictionary, held: Dictionary, with_guarded := false, o
 	var recipes: Dictionary = Dishes.RECIPES
 	for id: int in places.back:
 		var slots: Variant = builds[id].get("slots")
-		# A fridge out the back is only somewhere to take from once it's set up, like a crate.
-		if slots == null or builds[id].what == "fridge" and builds[id].get("takes") == null:
+		if slots == null:
 			continue
+		# A fridge out the back still counts for a kitchen, but is only somewhere to take from once it's set up, like a crate.
+		var is_unset: bool = builds[id].what == "fridge" and builds[id].get("takes") == null
 		var zones: Array = reached_by.get(id, none)
-		var is_source: bool = not skip.has(id) and not carried.has(id) and (only == null or only.has(id))
+		var is_source: bool = not is_unset and not skip.has(id) and not carried.has(id) and (only == null or only.has(id))
 		for slot: Variant in slots:
 			if slot == null:
 				continue
@@ -369,7 +370,7 @@ static func survey(state: Dictionary, held: Dictionary, with_guarded := false, o
 					if wanted[zone].has(item):
 						var have: Dictionary = counts[zone]
 						have[item] = have.get(item, 0) + many
-						if not is_guarded:
+						if not is_guarded and not is_unset:
 							is_guarded = true
 							var mine: Variant = stash.get(id)
 							if mine == null:
