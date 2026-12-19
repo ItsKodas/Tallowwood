@@ -27,11 +27,14 @@ static func in_box(state: Dictionary, box: Rect2i) -> Dictionary:
 const KINDS := ["plans", "wants", "builds", "pieces", "strings", "roofs", "soil", "moves"]
 
 const NOT_YOURS := "Not yours: mark it in Plan first"
-const MARKS_OF := "%s's marks"
+const MARKS_OF := "Marked by %s: take it down in Build"
 const TAKE_DOWN := "Take down"
 const MARK := "Mark to come down"
 const CLEAR_MARKS := "Clear marks"
 const CALL_OFF := "Call off the move"
+# A planned move's card: whose it is, and how many swings are done of each end's.
+const MOVE_OF := "%s's move: %s"
+const PROGRESS := "Packed %d/%d, set up %d/%d"
 # Taking down more than this many built things and pieces in Build asks first.
 const ASKS_OVER := 10
 
@@ -211,10 +214,15 @@ static func to_clear(state: Dictionary, me: String, held: Dictionary, in_build: 
 	var keys: Array = out.marks.ids + out.marks.ats
 	if not keys.is_empty() and keys.all(func(key): return marks.has(key)):
 		var my_own := keys.filter(func(key): return marks[key].by == me)
+		# A move may need its marks, so they stay till it's called off.
+		var moving := my_own.filter(func(key): return _is_busy(busy, key))
+		out.in_moves += moving.size()
+		if not moving.is_empty():
+			my_own = my_own.filter(func(key): return not moving.has(key))
 		out.unmarks = {"ids": my_own.filter(func(key): return key is int), "ats": my_own.filter(func(key): return key is Vector2i)}
 		out.marks = {"ids": [], "ats": []}
 		out.all_marked = true
-		if my_own.is_empty():
+		if my_own.is_empty() and moving.is_empty():
 			out.marker = marks[keys[0]].by
 	else:
 		out.marks = {"ids": out.marks.ids.filter(func(key): return not marks.has(key)), "ats": out.marks.ats.filter(func(key): return not marks.has(key))}
@@ -230,10 +238,10 @@ static func takes_down(out: Dictionary) -> int:
 	return out.jobs.filter(func(job): return job.kind in [Jobs.TAKE_DOWN, Jobs.TAKE_PIECE]).size()
 
 
-# The card: {"name", "what" (to draw it as the tray does) or "icon" ("roof", "soil" or "move"), "button", "greyed": why the
-# button does nothing, or ""}. spot is where I'm standing. {} when nothing's held.
+# The card: {"name", "line": a second line under it, or "", "what" (to draw it as the tray does) or "icon" ("roof", "soil" or
+# "move"), "button", "greyed": why the button does nothing, or ""}. spot is where I'm standing. {} when nothing's held.
 static func card(state: Dictionary, me: String, held: Dictionary, in_build: bool, spot: Vector2) -> Dictionary:
-	var out := {"name": "", "what": "", "icon": "", "button": "", "greyed": ""}
+	var out := {"name": "", "line": "", "what": "", "icon": "", "button": "", "greyed": ""}
 	var many := count(held)
 	if many == 0:
 		return out
@@ -265,13 +273,15 @@ static func card(state: Dictionary, me: String, held: Dictionary, in_build: bool
 		return out
 	out.button = CLEAR_MARKS if did.all_marked and did.mine == 0 else MARK
 	if did.all_marked and did.mine == 0 and did.unmarks.ids.is_empty() and did.unmarks.ats.is_empty():
-		out.greyed = MARKS_OF % did.marker
+		out.greyed = MARKS_OF % did.marker if did.marker != "" else Shifting.CALL_OFF_FIRST
 	return out
 
 
 static func _name_one(state: Dictionary, held: Dictionary, out: Dictionary) -> void:
 	if not held.moves.is_empty():
-		out.name = "Move: %s" % Shifts.name_of(state, state.moves[held.moves[0]])
+		var move: Dictionary = state.moves[held.moves[0]]
+		out.name = MOVE_OF % [move.by, Shifts.name_of(state, move)]
+		out.line = progress(state, move)
 		out.icon = "move"
 	elif not held.roofs.is_empty():
 		out.name = "Roof"
@@ -295,6 +305,15 @@ static func _name_one(state: Dictionary, held: Dictionary, out: Dictionary) -> v
 	else:
 		out.what = state.wanted[held.wants[0]].what
 		out.name = "Plan: %s" % Things.BUILDS[out.what].name
+
+
+# How far the work on a move has got at each end. What's done is worked out from what's left, as the move only keeps that,
+# so if goods are taken out partway it never comes out as less than nothing.
+static func progress(state: Dictionary, move: Dictionary) -> String:
+	var whole := Shifting.halves(Shifting.work(state, move))
+	var pack := maxi(whole.x, move.pack)
+	var set_up := maxi(whole.y, move.set_up)
+	return PROGRESS % [pack - move.pack, pack, set_up - move.set_up, set_up]
 
 
 # Whether a roof or string is within build reach.

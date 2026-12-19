@@ -49,6 +49,12 @@ const _SHORT := {
 	Carpentry.FLOOR_FIRST: "floor first", Carpentry.WALLS_FIRST: "walls first", Farming.GROWING: "crop growing",
 	Carpentry.NO_FIRES: "campfire there", Carpentry.ON_A_FLOOR: "floor there", Carpentry.MOVE_IT_FIRST: "move what's on it",
 	CANT_GET_THERE: "can't get there", Homestead.TOO_FAR: "can't reach", Homestead.BEHIND_WALL: "can't reach",
+	# What holds a planned move up.
+	Homestead.SITTING: "someone sitting", Parking.PARKED_THERE: "car parked", Homestead.CARRIED: "being carried",
+	Shifting.NOT_YOURS: "needs a mark", Shifting.ROOF: "roof stays", Shifting.STRINGS: "lights hung there",
+	Shifting.NO_FLOOR: "wall left bare", Shifting.WHATS_ON: "move what's on it", Shifting.PATH: "path there",
+	Homestead.PLANNED: "planned there", Shifting.MOVE_HERE: "move planned there", Shifting.FINISH_FIRST: "finish it first",
+	Shifting.ALREADY: "already moving", Shifting.CAR_PARKS: "car park piece",
 }
 
 const _BUILD_FIELDS := ["what", "cell", "turn", "at", "angle", "on", "ledge"]

@@ -50,6 +50,8 @@ wwwwwwwwwww
 }
 
 var _name := ""
+# A second line under the name, or "".
+var _line := ""
 var _words := ""
 var _icon := ""
 var _shot: Texture2D
@@ -69,9 +71,10 @@ func _ready() -> void:
 	_fit()
 
 
-# card is what Selection.card gives: name, what (a build or piece), icon, button, greyed. {} hides it.
+# card is what Selection.card gives: name, line, what (a build or piece), icon, button, greyed. {} hides it.
 func show_for(card: Dictionary) -> void:
 	_name = card.get("name", "")
+	_line = card.get("line", "")
 	visible = _name != ""
 	_words = card.get("button", "")
 	_icon = card.get("icon", "")
@@ -88,6 +91,10 @@ func show_for(card: Dictionary) -> void:
 
 func name_text() -> String:
 	return _name
+
+
+func line_text() -> String:
+	return _line
 
 
 func button_text() -> String:
@@ -123,12 +130,24 @@ func _each() -> float:
 	return BuildTray.Tile.each_of(self)
 
 
+# How big the picture is: none for many things, so the name starts at the left.
 func _picture() -> Vector2:
-	return Vector2(BuildShot.CELLS) * _each()
+	return Vector2(BuildShot.CELLS) * _each() if _icon != "" or _shot != null else Vector2.ZERO
+
+
+func _text() -> String:
+	return _name if _line == "" else _name + "\n" + _line
 
 
 func _words_size() -> Vector2:
-	return Brush.words_size(_name)
+	return Brush.words_size(_text())
+
+
+# Where the words stand: past the picture, if there is one, and level with its middle.
+func words_at() -> Vector2:
+	var picture := _picture()
+	var top := ROOM + maxf(picture.y - _words_size().y, 0.0) / 2.0
+	return Vector2(ROOM + (picture.x + GAP if picture.x > 0.0 else 0.0), top + Brush.line_up(Brush.WORDS))
 
 
 func _get_minimum_size() -> Vector2:
@@ -136,7 +155,7 @@ func _get_minimum_size() -> Vector2:
 		return Vector2.ZERO
 	var picture := _picture()
 	var words := _words_size()
-	var top := Vector2(picture.x + GAP + words.x, maxf(picture.y, words.y))
+	var top := Vector2((picture.x + GAP if picture.x > 0.0 else 0.0) + words.x, maxf(picture.y, words.y))
 	var button := _button.get_combined_minimum_size()
 	return (Vector2(maxf(top.x, button.x), top.y + GAP / 2.0 + button.y) + Vector2(ROOM, ROOM) * 2.0).ceil()
 
@@ -164,9 +183,7 @@ func _draw() -> void:
 		draw_texture_rect(icon, Rect2(Brush.snapped_on(self, corner + ((picture - big) / 2.0).round()), big), false)
 	elif _shot != null:
 		draw_texture_rect(_shot, Rect2(Brush.snapped_on(self, corner), picture), false)
-	var words := _words_size()
-	var top := ROOM + maxf(picture.y - words.y, 0.0) / 2.0
-	Brush.write(self, _name, Vector2(ROOM + picture.x + GAP, top + Brush.line_up(Brush.WORDS)), Brush.LIGHT)
+	Brush.write(self, _text(), words_at(), Brush.LIGHT)
 
 
 func _icon_texture() -> Texture2D:

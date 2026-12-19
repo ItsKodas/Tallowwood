@@ -182,7 +182,7 @@ func test_in_plan_everything_else_is_marked_or_the_marks_cleared(t):
 	out = Selection.to_clear(land.state, SAM, held, false)
 	t.eq([out.unmarks.ids, out.marker], [[], KIM], "not mine to clear")
 	card = Selection.card(land.state, SAM, held, false, Vector2(41.0, 23.0))
-	t.eq([card.button, card.greyed], ["Clear marks", "Kim's marks"], "")
+	t.eq([card.button, card.greyed], ["Clear marks", "Marked by Kim: take it down in Build"], "")
 
 
 func test_strings_roofs_soil_and_moves_are_asked_for_one_off(t):
@@ -235,7 +235,7 @@ func test_a_friends_unmarked_things_are_greyed_in_build(t):
 	card = Selection.card(land.state, SAM, held, true, spot)
 	t.eq(card.greyed, "", "marked, it's open")
 	card = Selection.card(land.state, SAM, held, false, spot)
-	t.eq([card.button, card.greyed], ["Clear marks", "Kim's marks"], "in Plan, all a friend's marks")
+	t.eq([card.button, card.greyed], ["Clear marks", "Marked by Kim: take it down in Build"], "in Plan, all a friend's marks")
 
 
 func test_a_roof_or_string_out_of_reach_is_greyed(t):
@@ -273,7 +273,8 @@ func test_soil_and_moves_on_the_card(t):
 	var id := 90
 	land.state.moves[id] = {"by": SAM, "ids": [crate], "ats": [], "off": Vector2i(10, 0), "pack": 1, "set_up": 1}
 	card = Selection.card(land.state, SAM, Selection.of_one("moves", id), true, spot)
-	t.eq([card.name, card.icon, card.button, card.greyed], ["Move: %s" % Things.BUILDS.crate.name, "move", "Call off the move", ""], "")
+	t.eq([card.name, card.icon, card.button, card.greyed], ["Sam's move: %s" % Things.BUILDS.crate.name, "move", "Call off the move", ""], "")
+	t.eq(card.line, "Packed 0/1, set up 0/1", "how far it's got")
 	land.state.moves[id].by = KIM
 	card = Selection.card(land.state, SAM, Selection.of_one("moves", id), true, Vector2(41.0, 40.0))
 	t.eq(card.greyed, Hands.TOO_FAR_IN_BUILD, "someone else's, far from both ends")
@@ -288,3 +289,30 @@ func test_describe_covers_the_one_offs(t):
 	land.state.strings[5] = {"what": "string_lights", "from": 1, "to": 2, "by": KIM}
 	var out := Selection.to_clear(land.state, SAM, Selection.of_one("strings", 5), true)
 	t.ok(Selection.describe(out).contains("1 to come off"), Selection.describe(out))
+
+
+# Jo marks a crate of Jo's and Sam plans its move: Jo's Clear marks is greyed, as the host would refuse it.
+func test_marks_in_a_move_cant_be_cleared(t):
+	begin()
+	var crate := put({"what": "crate", "cell": AT, "slots": Bag.empty(4)}, JO)
+	mark(crate, JO)
+	var held := Selection.of_one("builds", crate)
+	var card := Selection.card(land.state, JO, held, false, Vector2(41.0, 23.0))
+	t.eq([card.button, card.greyed], ["Clear marks", ""], "Jo can clear Jo's mark")
+	land.state.moves[90] = {"by": SAM, "ids": [crate], "ats": [], "off": Vector2i(0, 3), "pack": 1, "set_up": 1, "of": "Crate"}
+	var out := Selection.to_clear(land.state, JO, held, false)
+	t.eq([out.unmarks.ids, out.in_moves], [[], 1], "not while it's in a move")
+	card = Selection.card(land.state, JO, held, false, Vector2(41.0, 23.0))
+	t.eq([card.button, card.greyed], ["Clear marks", Shifting.CALL_OFF_FIRST], "")
+
+
+# A planned move's card says whose it is and how far the work's got at each end.
+func test_a_moves_card_says_whose_and_how_far(t):
+	begin()
+	var crate := put({"what": "shelves", "cell": AT, "slots": Bag.empty(8)}, KIM)
+	var whole := Shifting.halves(Shifting.work(land.state, {"ids": [crate], "ats": []}))
+	land.state.moves[90] = {"by": KIM, "ids": [crate], "ats": [], "off": Vector2i(0, 3), "pack": whole.x - 1, "set_up": whole.y, "of": "Shelves"}
+	var card := Selection.card(land.state, SAM, Selection.of_one("moves", 90), true, Vector2(41.0, 23.0))
+	t.eq(card.name, "Kim's move: %s" % Things.BUILDS.shelves.name, "")
+	t.eq(card.line, "Packed 1/%d, set up 0/%d" % [whole.x, whole.y], "")
+	t.eq(Selection.card(land.state, SAM, Selection.of_one("builds", crate), true, Vector2(41.0, 23.0)).line, "", "only a move has a second line")

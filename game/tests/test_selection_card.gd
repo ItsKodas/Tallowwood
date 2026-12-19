@@ -37,10 +37,10 @@ func test_card_shows_what_it_is_given(t):
 	card.pressed.connect(func(): got.append(1))
 	card.press()
 	t.eq(got.size(), 1, "pressing it says so")
-	card.show_for({"name": "Roof", "what": "", "icon": "roof", "button": "Take down", "greyed": "Too far: leave build mode and walk closer"})
+	card.show_for({"name": "Roof", "what": "", "icon": "roof", "button": "Take down", "greyed": "Too far: walk closer"})
 	await frames()
 	t.ok(card.is_greyed(), "greyed when there's a reason")
-	t.eq(card.why_greyed(), "Too far: leave build mode and walk closer", "the reason is its tooltip")
+	t.eq(card.why_greyed(), "Too far: walk closer", "the reason is its tooltip")
 	card.press()
 	t.eq(got.size(), 1, "a greyed button does nothing")
 	card.show_for({})
@@ -78,6 +78,13 @@ func test_card_fits_at_every_ui_size(t):
 		names.append("Plan: %s" % Things.PIECES[what].name)
 		names.append("Move: %s" % Things.PIECES[what].name)
 	names.append("Move: %d things" % Shifting.MOST)
+	# A planned move's card names whoever planned it, and the longest name has the widest letters.
+	var planner := "W".repeat(Looks.NAME_LETTERS)
+	for what: String in Things.BUILDS:
+		names.append(Selection.MOVE_OF % [planner, Things.BUILDS[what].name])
+	for what: String in Things.PIECES:
+		names.append(Selection.MOVE_OF % [planner, Things.PIECES[what].name])
+	names.append(Selection.MOVE_OF % [planner, "%d things" % Shifting.MOST])
 	# Planted soil goes by its crop's name.
 	for crop: String in Things.CROPS:
 		names.append(Things.ITEMS[crop].name)
@@ -89,7 +96,7 @@ func test_card_fits_at_every_ui_size(t):
 		var room := UiSize.LEAST_ROOM / scale
 		var card := make_card()
 		for words: String in [Selection.CALL_OFF, "Mark to come down", "Take down"]:
-			card.show_for({"name": longest, "what": "", "icon": "move", "button": words, "greyed": ""})
+			card.show_for({"name": longest, "line": Selection.PROGRESS % [999, 999, 999, 999], "what": "", "icon": "move", "button": words, "greyed": ""})
 			await frames()
 			await frames()
 			var rect := card.get_global_rect()
@@ -98,6 +105,9 @@ func test_card_fits_at_every_ui_size(t):
 			t.ok(Rect2(Vector2.ZERO, card.size).encloses(card.button_rect()), "the button is inside the card at %s" % scale)
 			t.ok(card.button_rect().size.x > 0.0 and card.button_rect().position.x >= 0.0, "and has a size")
 			t.ok(Brush.words_size(longest).x + SelectionCard.ROOM * 2.0 <= card.size.x, "the name is inside the card at %s" % scale)
+			t.ok(card.words_at().x + Brush.words_size(card.name_text()).x <= card.size.x - SelectionCard.ROOM, "and drawn inside it at %s" % scale)
+			var top := card.words_at().y - Brush.line_up(Brush.WORDS) + Brush.words_size(card.name_text() + "\n" + card.line_text()).y
+			t.ok(top <= card.button_rect().position.y, "the second line is above the button at %s" % scale)
 		card.free()
 	window.content_scale_mode = was[0]
 	window.content_scale_factor = was[1]
@@ -143,3 +153,21 @@ func test_panel_fits_at_every_ui_size(t):
 	window.content_scale_factor = was[1]
 	window.size = was[2]
 	await tree.process_frame
+
+
+# Many things have no picture, so the name starts at the left rather than past an empty space. A second line goes under it.
+func test_a_card_with_no_picture_starts_at_the_left(t):
+	var card := make_card()
+	card.show_for({"name": "22 things", "what": "", "icon": "", "button": "Take down", "greyed": ""})
+	await frames()
+	t.eq(card.words_at().x, SelectionCard.ROOM, "from the left")
+	var bare := card.size.x
+	card.show_for({"name": "22 things", "what": "", "icon": "move", "button": "Take down", "greyed": ""})
+	await frames()
+	t.ok(card.words_at().x > SelectionCard.ROOM, "past the picture when there is one")
+	card.show_for({"name": "Kim's move: Shelves", "line": "Packed 1/5, set up 0/5", "what": "", "icon": "move", "button": Selection.CALL_OFF, "greyed": ""})
+	await frames()
+	t.eq(card.line_text(), "Packed 1/5, set up 0/5", "")
+	t.ok(card.size.x >= card.words_at().x + Brush.words_size("Packed 1/5, set up 0/5").x, "the second line fits across")
+	t.ok(bare < card.size.x, "")
+	card.free()
