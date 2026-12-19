@@ -78,6 +78,9 @@ class Shard:
 
 var _work_dir := ""
 var _timings := {}
+var _new_timings := {}
+# A part of a file, "<file>#1/3", and how long it's thought to take.
+var _part_ms := {}
 var _failed := 0
 var _passed := 0
 
@@ -109,8 +112,9 @@ func _initialize() -> void:
 		var speed_files: Array[String] = []
 		for shard: Shard in groups:
 			for line in shard.out.split("\n"):
-				if line.begins_with("SPEED "):
-					speed_files.append(line.strip_edges().trim_prefix("SPEED "))
+				var speed_file := line.strip_edges().trim_prefix("SPEED ")
+				if line.begins_with("SPEED ") and not speed_file in speed_files:
+					speed_files.append(speed_file)
 		speed_files.sort()
 		if not speed_files.is_empty():
 			print("Speed tests, on their own: %d files" % speed_files.size())
@@ -143,12 +147,26 @@ func _test_files(test_dir: String) -> Array[String]:
 	return found
 
 
-# The longest first, each to whichever share is shortest so far.
+# The longest first, each to whichever share is shortest so far. A file longer than a fair share is split in parts,
+# so no one run is left with far more than the others.
 func _share_out(files: Array[String], count: int) -> Array:
 	var groups := []
 	for i in count:
 		groups.append(Shard.new())
-	var by_length := files.duplicate()
+	var total := 0
+	for path in files:
+		total += _length_of(path)
+	var fair := maxi(1, total / count)
+	var by_length: Array[String] = []
+	for path in files:
+		var parts := mini(count, ceili(float(_length_of(path)) / fair))
+		if parts <= 1:
+			by_length.append(path)
+			continue
+		for part in parts:
+			var piece := "%s#%d/%d" % [path, part, parts]
+			_part_ms[piece] = _length_of(path) / parts
+			by_length.append(piece)
 	by_length.sort_custom(func(a, b): return _length_of(a) > _length_of(b))
 	for path in by_length:
 		var shortest: Shard = groups[0]
@@ -161,6 +179,8 @@ func _share_out(files: Array[String], count: int) -> Array:
 
 
 func _length_of(path: String) -> int:
+	if _part_ms.has(path):
+		return _part_ms[path]
 	return int(_timings.get(path, UNTIMED_MS))
 
 
@@ -270,7 +290,8 @@ func _finish(shard: Shard) -> void:
 		if line.begins_with("TIME "):
 			var parts := line.strip_edges().split(" ")
 			if parts.size() == 3:
-				_timings[parts[1]] = int(parts[2])
+				var path := parts[1].get_slice("#", 0)
+				_new_timings[path] = int(_new_timings.get(path, 0)) + int(parts[2])
 	if summary == null:
 		_failed += 1
 		var tail := shard.out.right(1500)
@@ -293,6 +314,7 @@ func _load_timings() -> Dictionary:
 
 
 func _save_timings() -> void:
+	_timings.merge(_new_timings, true)
 	var file := FileAccess.open("%s/timings.json" % _work_dir, FileAccess.WRITE)
 	if file != null:
 		file.store_string(JSON.stringify(_timings, "\t", true))

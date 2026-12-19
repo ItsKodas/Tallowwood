@@ -69,6 +69,14 @@ func run(seconds: float) -> void:
 		OS.delay_msec(2)
 
 
+# Until the check comes true, or for at most so long: what friends say takes longer to get through on a busy PC.
+func run_until(check: Callable, seconds := 5.0) -> void:
+	for i in ceili(seconds / STEP):
+		if check.call():
+			return
+		run(STEP)
+
+
 # With the day started, as most tests want it going.
 func hosting(owner := "Sam", save := {}) -> Node:
 	var out := pc(owner)

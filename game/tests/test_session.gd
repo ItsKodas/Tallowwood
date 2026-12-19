@@ -244,7 +244,9 @@ func test_everyone_sees_where_the_others_are(t):
 	var al := joining("Al")
 	al.move(Vector2(12.5, 7.25), 1.5, "stone", "pickaxe")
 	jo.move(Vector2(30.0, 3.0), -1.0, "", "")
-	run(0.5)
+	var al_at := func(session): return _seen[session].places.get("Al", {}).get("position") == Vector2(12.5, 7.25)
+	var jo_at := func(): return _seen[al].places.get("Jo", {}).get("position") == Vector2(30.0, 3.0)
+	run_until(func(): return al_at.call(sam) and al_at.call(jo) and jo_at.call())
 	for session in [sam, jo]:
 		t.eq(_seen[session].places["Al"], {"position": Vector2(12.5, 7.25), "facing": 1.5, "held": "stone", "work": "pickaxe"}, "")
 	t.eq(_seen[al].places["Jo"], {"position": Vector2(30.0, 3.0), "facing": -1.0, "held": "", "work": ""}, "")

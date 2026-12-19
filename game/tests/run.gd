@@ -3,6 +3,7 @@ extends SceneTree
 # Optional extras after "--": another folder of tests, one file, or "@" and a file listing test files one to a
 # line; then another time limit in seconds. Options anywhere among them:
 #   --speed=skip   leave out the speed tests      --speed=only   run nothing else
+# A line of the list can be part of a file, as "<file>#1/3": every third test, from the second (0 is the first).
 #   --times        print how long each file took, as "TIME <file> <ms>", and each file whose speed tests were
 #                  left out, as "SPEED <file>"
 # The whole suite is quicker through tests/all.gd, which runs this several times at once.
@@ -183,7 +184,13 @@ func _test_files() -> Array[String]:
 	return found
 
 
-func _run_file(path: String) -> void:
+func _run_file(entry: String) -> void:
+	var path := entry.get_slice("#", 0)
+	var part := 0
+	var parts := 1
+	if entry.contains("#"):
+		part = int(entry.get_slice("#", 1).get_slice("/", 0))
+		parts = maxi(1, int(entry.get_slice("#", 1).get_slice("/", 1)))
 	# Settings opens on the tab last used, which mustn't carry from one file to the next.
 	load("res://view/around/settings_panel.gd").set("last_tab", "Sound")
 	_catcher.take()
@@ -200,12 +207,16 @@ func _run_file(path: String) -> void:
 	for method in script.get_script_method_list():
 		if method.name.begins_with("test_"):
 			all_tests.append(method.name)
+	all_tests.sort()
 	var run_alone: Array = script.get_script_constant_map().get("RUN_ALONE", [])
 	for name in run_alone:
-		if not name in all_tests:
+		if part == 0 and not name in all_tests:
 			_fail("%s: RUN_ALONE names %s, which isn't a test here" % [path, name])
 	var left_out := 0
-	for name in all_tests:
+	for i in all_tests.size():
+		var name := all_tests[i]
+		if i % parts != part:
+			continue
 		var is_speed := _speed_test.search(name) != null or name in run_alone
 		if _speed == "all" or (_speed == "only") == is_speed:
 			names.append(name)
