@@ -5,8 +5,9 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
-- Characters have their own place on the title screen: a CHARACTERS sign beside New, Load and Co-op. Make up to six, change
-  them and delete them there. Exit moved to the top left corner.
+- Characters have their own place on the title screen. Make up to six, change them and delete them there.
+- The title screen has two rows: New, Load and Co-op big along the bottom, and Characters, Settings and Exit smaller under
+  them.
 - New, Co-op and Load say who you're Playing as, with a Change button. Load shows "New here" for a land that character
   hasn't been in. Joining with no character makes one first, then goes straight in.
 - A character is the same person in every land, yours or a friend's. Their name and body come with them. Their clothes,

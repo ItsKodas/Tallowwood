@@ -6,13 +6,11 @@ extends BaseButton
 
 # In small pixels. All the big ones are as wide as the longest one needs.
 const BIG := {"cells": Vector2i(83, 22), "letter": Vector2i(11, 12), "thick": 3.0, "gap": 3}
-# The slimmer ones for New, Load and Co-op, so four fit across the narrowest window. CO-OP's letters need 67.
-const SLIM := {"cells": Vector2i(75, 22), "letter": Vector2i(11, 12), "thick": 3.0, "gap": 3}
-# A board as tall as the big ones, with the small letters, for a long word.
-const LONG := {"cells": Vector2i(96, 22), "letter": Vector2i(7, 7), "thick": 2.0, "gap": 2}
 const SMALL := {"cells": Vector2i(45, 15), "letter": Vector2i(7, 7), "thick": 2.0, "gap": 2}
 # The small kind, wide enough for eight letters.
 const SMALL_WIDE := {"cells": Vector2i(81, 15), "letter": Vector2i(7, 7), "thick": 2.0, "gap": 2}
+# The small kind, wide enough for ten. CHARACTERS needs 88.
+const SMALL_LONG := {"cells": Vector2i(99, 15), "letter": Vector2i(7, 7), "thick": 2.0, "gap": 2}
 const LIT := Color("f4d03f")
 const CANT := [Color("3c4756"), Color("83929a")]
 
