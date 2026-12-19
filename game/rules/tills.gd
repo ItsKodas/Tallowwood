@@ -120,16 +120,26 @@ static func sells(state: Dictionary, id: int) -> Array:
 	var list := list_of(state, id)
 	var is_box_here := is_box(build)
 	var added := []
-	if list.everything and (is_box_here or Zones.prep_tables_in(state, zone).is_empty()):
+	if everything_applies(state, build, zone, list):
 		for storage in shop_storage(state, zone):
 			for slot in state.builds[storage].slots:
 				if slot != null and slot.count > 0 and slot.item in Things.GOODS and not slot.item in added:
 					added.append(slot.item)
-	if list.every_dish and not is_box_here and _has_kitchen(state, zone):
+	if every_dish_applies(state, build, zone, list):
 		added.append_array(Dishes.ALL)
 	var out: Array = list.items.filter(func(item): return not item in added)
 	out.append_array(added)
 	return out
+
+
+# Whether a till's Everything here chip counts: always for a box, for a counter or bell only with no prep table in the zone.
+static func everything_applies(state: Dictionary, build: Dictionary, zone: int, list: Dictionary) -> bool:
+	return list.everything and (is_box(build) or Zones.prep_tables_in(state, zone).is_empty())
+
+
+# Whether a till's Every dish chip counts: a counter or bell with a fridge or prep table in the zone.
+static func every_dish_applies(state: Dictionary, build: Dictionary, zone: int, list: Dictionary) -> bool:
+	return list.every_dish and not is_box(build) and _has_kitchen(state, zone)
 
 
 static func _has_kitchen(state: Dictionary, zone: int) -> bool:
@@ -162,7 +172,10 @@ static func why_shown_closed(state: Dictionary, id: int) -> String:
 	if state.get("is_closed", false):
 		return Dishes.SWITCHED_OFF
 	var list := list_of(state, id)
-	if list.items.is_empty() and not list.every_dish and not list.everything:
+	var build: Dictionary = state.builds.get(id, {})
+	var zone := Zones.zone_of(state, id)
+	if list.items.is_empty() and not everything_applies(state, build, zone, list) \
+			and not every_dish_applies(state, build, zone, list):
 		return SELLS_NOTHING
 	return ""
 

@@ -1141,7 +1141,7 @@ static func _only_in_a_pile(state: Dictionary, zone: int) -> String:
 	var is_all := false
 	for id in _tills_in(state, zone):
 		var list := Tills.list_of(state, id)
-		is_all = is_all or list.everything
+		is_all = is_all or Tills.everything_applies(state, state.builds[id], zone, list)
 		for item in list.items:
 			listed[item] = true
 	var heaps := Zones.storage_in(state, zone).filter(func(id): return Things.is_stockpile(state.builds[id].what))

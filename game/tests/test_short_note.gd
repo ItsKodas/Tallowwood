@@ -182,6 +182,17 @@ func test_an_everything_here_till_names_a_good_only_in_a_pile(t):
 	t.eq(Stocking.note(land.state, zone_here), Stocking.only_in_pile("wood"), "")
 
 
+func test_a_cafes_counter_on_everything_here_names_no_pile(t):
+	var zone_here := painted()
+	till_selling([], Vector2i(22, 6), "counter")
+	var pile := put("wood_stockpile", Vector2i(26, 8))
+	fill(pile, {"wood": 40})
+	t.eq(Stocking.note(land.state, zone_here), Stocking.only_in_pile("wood"), "no prep table: Everything here counts")
+	put("prep_table", Vector2i(24, 9))
+	Zones.changed()
+	t.ok(Stocking.note(land.state, zone_here) != Stocking.only_in_pile("wood"), "a prep table turns Everything here off, so wood never sells")
+
+
 func test_a_good_in_a_crate_and_the_pile_gives_no_pile_note(t):
 	var zone_here := painted("honesty_box")
 	var pile := put("wood_stockpile", Vector2i(26, 8))
