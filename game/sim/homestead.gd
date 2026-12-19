@@ -77,7 +77,7 @@ const FULL := "It's full."
 const WONT_TAKE := "That doesn't go in here."
 const NOTHING_TO_STORE := "Nothing to put in."
 const EMPTY_BOX := "Nothing in it yet."
-const NOTHING_ROTTEN := "Nothing rotten on you."
+const NOTHING_ROTTEN := "Nothing rotten, burnt or cold on you."
 const NOTHING_ROTTEN_IN := "Nothing rotten in there."
 const NO_BIN := "No bin within 4 tiles."
 # How far, in tiles, from the middle of storage to the middle of a finished bin.
@@ -2023,7 +2023,7 @@ func _fetch(name: String, id: int, slot: int, many: int) -> String:
 	if why != "":
 		return why
 	# Food comes out a plate at a time, into your hands.
-	if state.builds[id].what == "fridge":
+	if state.builds[id].what in Kitchen.PLATES_FROM:
 		var slots_now: Array = state.builds[id].slots
 		if slot < 0 or slot >= slots_now.size() or slots_now[slot] == null:
 			return GONE
@@ -2172,7 +2172,7 @@ func _empty_box(name: String, id: int) -> String:
 	return ""
 
 
-# Everything rotten or burnt they carry, into a wheelie bin they can reach.
+# Everything rotten or burnt they carry, and hot plates gone cold in their hands, into a wheelie bin they can reach.
 func throw_in_bin(name: String, id: int) -> String:
 	if not state.builds.has(id) or state.builds[id].left > 0:
 		return GONE
@@ -2185,11 +2185,39 @@ func throw_in_bin(name: String, id: int) -> String:
 	var many := 0
 	for item: String in [Ages.ROTTEN, Ages.BURNT]:
 		many += Carry.take(carry, item, Carry.count(carry, item))
-	if many <= 0:
+	var hands := _cold_plates_gone(state.people[name])
+	if many <= 0 and hands.is_empty():
 		return NOTHING_ROTTEN
-	set_carried(name, carry)
+	if many > 0:
+		set_carried(name, carry)
+	if not hands.is_empty():
+		many += state.people[name].get("plates", []).size() - hands.plates.size()
+		set_person(name, hands)
 	throw_away(many)
 	return ""
+
+
+# Someone's hands with every hot plate gone cold taken away: {plates, old_plates, warm} for set_person, or {} when there's none.
+# A hot dish with no warm plate to go with it is cold.
+static func _cold_plates_gone(person: Dictionary) -> Dictionary:
+	var plates: Array = person.get("plates", [])
+	var hot: Array = person.get("warm", []).filter(func(plate): return Hot.plate_is_hot(plate))
+	var kept := []
+	var warm := []
+	var old: Array = person.get("old_plates", []).duplicate()
+	for dish in plates:
+		if not Dishes.is_hot(dish):
+			kept.append(dish)
+			continue
+		var which := hot.find_custom(func(plate): return plate.get("dish", "") == dish)
+		if which >= 0:
+			kept.append(dish)
+			warm.append(hot.pop_at(which))
+		else:
+			old.erase(dish)
+	if kept.size() == plates.size():
+		return {}
+	return {"plates": kept, "old_plates": old, "warm": warm}
 
 
 # Whether a finished wheelie bin is close enough to this storage to throw its rotten food into. "" if so. The client asks

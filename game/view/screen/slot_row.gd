@@ -88,6 +88,16 @@ var place := "":
 			place = value
 			queue_redraw()
 
+# The plate in hand shown here, {cold_at, dries} as in Hot.out_of_hotbox, set by the HUD, or {}. While it's set, a hot dish's
+# stage, wisp and words go by it, and the row is redrawn each second on the cook clock.
+var warm := {}:
+	set(value):
+		if warm != value:
+			warm = value
+			if _under >= 0 and _under < slots.size():
+				_look_at(_under)
+			queue_redraw()
+
 # Set when this storage is in a shop's zone: the Stocker never fills fridges, so a mark there stays faint.
 var in_shop := false:
 	set(value):
@@ -108,6 +118,8 @@ var _under := -1
 var _hour := -1
 # The soonest a hot stack shown here dries out, so its wisp, colour and words change then, not at the next hour.
 var _next_hot := INF
+# The cook clock's second last drawn, while a plate in hand is shown.
+var _cook_second := -1
 
 
 func _init(columns: int) -> void:
@@ -125,9 +137,11 @@ func _ready() -> void:
 # follow it.
 func _process(_delta: float) -> void:
 	var hour := floori(Ages.now)
-	if hour == _hour and Ages.now < _next_hot:
+	var second := floori(Ages.cook_now) if not warm.is_empty() else -1
+	if hour == _hour and Ages.now < _next_hot and second == _cook_second:
 		return
 	_hour = hour
+	_cook_second = second
 	_next_hot = _soonest_hot()
 	queue_redraw()
 	if _under >= 0 and _under < slots.size():
@@ -206,14 +220,29 @@ func _look_at(slot: int) -> void:
 
 func _tip_of(stack: Dictionary) -> String:
 	var tip: String = "Hammer" if stack.item == Things.HAMMER else Things.ITEMS[stack.item].name
-	if Ages.is_food(stack.item) or Ages.is_waste(stack.item):
+	if Dishes.is_hot(stack.item) and not warm.is_empty():
+		tip += "\n" + Hot.plate_words(warm)
+	# A hot dish with nothing to say how hot it is says nothing, rather than that it's cold.
+	elif Dishes.is_hot(stack.item) and not stack.has("hot"):
+		pass
+	elif Ages.is_food(stack.item) or Ages.is_waste(stack.item):
 		tip += "\n" + Ages.words(stack, place, in_shop)
 	return tip
 
 
 # The stage of a slot's food, 0 for anything that isn't food.
 func stage_of(slot: Dictionary) -> int:
+	if Dishes.is_hot(slot.item) and not warm.is_empty():
+		return 0 if Hot.plate_is_hot(warm) else 1
 	return Ages.stage(slot, in_fridge) if Ages.is_food(slot.item) else 0
+
+
+# Whether the food in a slot is hot, so it steams: a plate in hand by warm, and a hotbox's stack by its hot.
+func is_hot_at(slot: int) -> bool:
+	var stack: Variant = slots[slot]
+	if stack == null or not Dishes.is_hot(stack.item):
+		return false
+	return Hot.plate_is_hot(warm) if not warm.is_empty() else Hot.slot_is_hot(stack)
 
 
 # What the picture in a slot is drawn with: tinted by how old its food is, plain for anything else.
@@ -275,7 +304,7 @@ func _draw() -> void:
 			brush.picture(Icons.texture(slots[i].item), corner, tint)
 			if stage_of(slots[i]) == 2:
 				_draw_spots(slots[i].item, corner, brush.each, tint.a)
-			if i != faded and Dishes.is_hot(slots[i].item) and Hot.slot_is_hot(slots[i]):
+			if i != faded and is_hot_at(i):
 				_draw_wisp(rect, brush.each)
 		# On top, so a picture never hides part of it.
 		if i < keys.size():
@@ -320,9 +349,10 @@ static func flame_colours(level: int) -> Array:
 
 
 # Steam off hot food: two pale pixels above the picture, one up and to the side of the other, swapping sides each game hour so
-# it reads as rising. The HUD's plates box draws the same.
+# it reads as rising, and each second on the cook clock for a plate in hand. The HUD's plates box draws the same.
 func _draw_wisp(rect: Rect2, each: float) -> void:
-	var side := 1 if posmod(floori(Ages.now), 2) == 0 else -1
+	var tick := floori(Ages.cook_now) if not warm.is_empty() else floori(Ages.now)
+	var side := 1 if posmod(tick, 2) == 0 else -1
 	var middle := rect.position + Vector2(floorf(CELL / 2.0), 0.0) * each
 	draw_rect(Rect2(middle + Vector2(0, 2) * each, Vector2.ONE * each), WISP)
 	draw_rect(Rect2(middle + Vector2(side, 1) * each, Vector2.ONE * each), WISP)

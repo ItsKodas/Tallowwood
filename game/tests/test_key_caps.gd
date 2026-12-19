@@ -180,7 +180,7 @@ func test_hotbar_flashlight_and_delete_follow(t):
 	Keys.version += 1
 	var hud: Hud = main.hud
 	hud.show_state(Session.state, Session.me, 0)
-	hud._show_off_hand({"off_hand": "flashlight", "plates": []}, false)
+	hud._show_off_hand({"off_hand": {"item": "flashlight", "count": 1}, "plates": []}, false)
 	var numbers: Array = hud.bar.keys.duplicate()
 	var light: Array = hud.off_hand.keys.duplicate()
 	var marked := _empty_clear()

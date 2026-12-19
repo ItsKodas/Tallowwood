@@ -17,6 +17,9 @@ const HANGS_OUT := 0.02
 const HANGS := 0.975
 # What's carried, in front of them, with a hand under each side.
 const IN_HAND := Vector3(0.0, 0.66, 0.26)
+# Steam off a hot plate: from just over the top of it, as off a hotbox but narrower.
+const STEAM_AT := Vector3(0.0, 0.12, -0.07)
+const STEAM_WIDE := 0.1
 # Where the left hand holds a flashlight.
 const HOLDS_OUT := Vector3(0.17, 0.6, 0.24)
 const UNDER := Vector3(0.19, -0.12, 0.02)
@@ -83,6 +86,8 @@ var _tool := MeshInstance3D.new()
 # The flashlight in the left hand.
 var _off := MeshInstance3D.new()
 var _off_item := ""
+# Off a hot plate in their hands, or null till there's been one.
+var _steam: CPUParticles3D = null
 var _face := MeshInstance3D.new()
 var _sweat := MeshInstance3D.new()
 var _look := {}
@@ -696,3 +701,17 @@ func _show_pose() -> void:
 		var at := Vector3(sole.x, ankle.x, ankle.y)
 		_legs[i].reach(hips + Vector3(side * _hips, 0.0, 0.0), at, pose.knees[i] * Vector3(side, 1.0, 1.0))
 		_boots[i].transform = Transform3D(Basis(Vector3.RIGHT, -sole.toes) * Basis.from_scale(Vector3(_wide.boots, 1.0, _wide.boots)), at)
+
+
+# Steam rising off a hot plate in their hands, or not. Made the first time it's wanted.
+func steam(on: bool) -> void:
+	if on and _steam == null:
+		_steam = Sparks.steam(STEAM_WIDE)
+		_steam.position = STEAM_AT
+		_held.add_child(_steam)
+	if _steam != null and _steam.emitting != on:
+		_steam.emitting = on
+
+
+func is_steaming() -> bool:
+	return _steam != null and _steam.emitting

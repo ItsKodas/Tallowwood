@@ -93,13 +93,17 @@ func _show_caps() -> void:
 		_pages.parts = [{"icon": "phone"}, {"words": "Phone"}, Keys.part("phone")]
 
 
-# The flashlight, or the plates I'm carrying. Faded while empty, and lit up while the flashlight's on.
+# The flashlight, or the plates I'm carrying. Faded while empty, and lit up while the flashlight's on. With a hot plate in hand,
+# the one going cold soonest is shown, steaming while it's hot, and its words say how hot it is.
 func _show_off_hand(person: Dictionary, is_off_hand: bool) -> void:
 	var off: Variant = person.get("off_hand")
 	var plates: Array = person.get("plates", [])
-	var shown: Array = [{"item": plates[0], "count": plates.size()} if not plates.is_empty() else off]
+	var warm := soonest_plate(person)
+	var shown: Array = [{"item": warm.dish if not warm.is_empty() else plates[0], "count": plates.size()} if not plates.is_empty() else off]
 	if off_hand.slots != shown:
 		off_hand.slots = shown
+	if off_hand.warm != warm:
+		off_hand.warm = warm
 	# Warm while the flashlight's on. The bright edge is for the picked box, as on the hotbar.
 	off_hand.modulate = Color(1.0, 1.0, 1.0, 0.5) if shown[0] == null else LIGHT_ON if off != null and person.get("light_on", false) else Color.WHITE
 	# The key that picks the box.
@@ -108,6 +112,16 @@ func _show_off_hand(person: Dictionary, is_off_hand: bool) -> void:
 		off_hand.keys = keys
 		off_hand.queue_redraw()
 	off_hand.chosen = 0 if is_off_hand else -1
+
+
+# Of the hot plates in someone's hands, the one going cold soonest, cold or not, or {}. Only one with its dish in hand.
+static func soonest_plate(person: Dictionary) -> Dictionary:
+	var plates: Array = person.get("plates", [])
+	var out := {}
+	for plate: Dictionary in person.get("warm", []):
+		if plate.get("dish", "") in plates and (out.is_empty() or Kitchen.cold_in(plate) < Kitchen.cold_in(out)):
+			out = plate
+	return out
 
 
 # slot is the hotbar's picked box, or -1 while the Off hand is picked, which H does.

@@ -246,6 +246,16 @@ const BOX_CARD := Color("b98a55")
 const BOX_TAPE := Color("d9c08f")
 const BOX_CARD_ALT := Color("8a5f3a")
 const BOX_SEAM := Color("2e2118")
+# A bag of hot chips and a box of wings in someone's hands: each one's room, as a piece of an armful.
+const HELD_CHIPS := Vector3(0.13, 0.17, 0.12)
+const CHIP_PAPER := Color("f2e6c8")
+const HELD_WINGS := Vector3(0.17, 0.11, 0.15)
+# The box in hand is lighter card than the hotbox's, so it stands out against a shirt.
+const WING_CARD := Color("d2b07a")
+# Chips out of the top of the bag: across and front to back as shares of the bag, and how far each stands out.
+const CHIPS_OUT := [Vector3(-0.3, 0.04, 0.15), Vector3(-0.08, 0.065, -0.2), Vector3(0.12, 0.05, 0.2), Vector3(0.3, 0.07, -0.1), Vector3(0.02, 0.08, 0.02)]
+# Wings in the box: across and front to back as shares of it, and a little more height for some.
+const WINGS_IN := [Vector3(-0.22, 0.0, 0.1), Vector3(0.2, 0.01, 0.12), Vector3(0.0, 0.015, -0.15)]
 
 
 static func _make_handful(item: String, count: int) -> Mesh:
@@ -295,8 +305,13 @@ static func _make_handful(item: String, count: int) -> Mesh:
 			most = 2
 			many = mini(many, 4)
 		_:
+			# Hot food side by side, one in each hand.
+			if Dishes.is_hot(item):
+				piece = HELD_CHIPS if item == "hot_chips" else HELD_WINGS
+				most = 2
+				many = mini(many, Dishes.PLATES)
 			# A stack of plates, no higher than the chest.
-			if Dishes.is_dish(item) or item == Traffic.GRILLED:
+			elif Dishes.is_dish(item) or item == Traffic.GRILLED:
 				piece = Vector3(0.22, 0.08, 0.22)
 				most = 1
 				many = mini(many, 3)
@@ -324,9 +339,41 @@ static func _make_handful(item: String, count: int) -> Mesh:
 				"flowers":
 					GoodsLook._flower(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.03 * (number % 2)), piece.y * luck.randf_range(0.8, 1.0), number)
 				_:
-					GoodsLook._lump(blocks, item, at, piece, luck, number)
+					if Dishes.is_hot(item):
+						_held_hot(blocks, item, at, piece, number)
+					else:
+						GoodsLook._lump(blocks, item, at, piece, luck, number)
 			number += 1
 	return blocks.mesh(Blocks.person())
+
+
+# A hot snack in the hand, in a piece's room centred on at: hot chips in a paper bag striped red and white, as on its picture,
+# with chips standing up out of it, or chicken wings heaped in an open cardboard box with its lid standing up behind them.
+static func _held_hot(blocks: Blocks, item: String, at: Vector3, piece: Vector3, number: int) -> void:
+	var colors: Array = GoodsLook.DISH_COLORS[item]
+	if item == "hot_chips":
+		var bag := piece * Vector3(0.86, 0.66, 0.86)
+		var middle := at + Vector3.DOWN * (piece.y - bag.y) / 2.0
+		blocks.box(middle, bag, CHIP_PAPER)
+		# Red stripes down it, standing just proud of the paper so no two faces lie in one plane.
+		for across in [-0.3, 0.3]:
+			blocks.box(middle + Vector3.RIGHT * across * bag.x, Vector3(bag.x * 0.22, bag.y * 0.98, bag.z + 0.006), GoodsLook.CHIP_BAG)
+		blocks.box(middle, Vector3(bag.x + 0.006, bag.y * 0.98, bag.z * 0.3), GoodsLook.CHIP_BAG)
+		var top := middle.y + bag.y / 2.0
+		for i in CHIPS_OUT.size():
+			var chip: Vector3 = CHIPS_OUT[i]
+			var tall := piece.y - bag.y + chip.y
+			blocks.box(Vector3(at.x + chip.x * bag.x, top + tall / 2.0 - 0.025, at.z + chip.z * bag.z), Vector3(0.02, tall, 0.02), colors[(i + number) % 2])
+		return
+	var tray := piece * Vector3(0.92, 0.42, 0.8)
+	var floor_at := at + Vector3.DOWN * (piece.y - tray.y) / 2.0
+	blocks.box(floor_at, tray, WING_CARD)
+	# The lid, open, standing up at the back.
+	var lid_tall := piece.y - tray.y * 0.5
+	blocks.box(Vector3(at.x, floor_at.y + tray.y / 2.0 + lid_tall / 2.0 - 0.01, at.z - tray.z / 2.0 + 0.006), Vector3(tray.x, lid_tall, 0.012), WING_CARD.darkened(0.12))
+	for i in WINGS_IN.size():
+		var wing: Vector3 = WINGS_IN[i]
+		blocks.lump(floor_at + Vector3(wing.x * tray.x, tray.y * 0.45, wing.z * tray.z), Vector3(0.06, 0.04 + wing.y, 0.045), colors[(i + number) % 2], 6)
 
 
 # Three closed cardboard boxes, one on another, each a little off square, with a strip of tape along the lid. Whatever

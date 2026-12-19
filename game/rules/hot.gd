@@ -55,3 +55,44 @@ static func dried_in(build: Dictionary) -> int:
 		if slot != null and Dishes.is_hot(slot.item) and not slot_is_hot(slot):
 			total += slot.count
 	return total
+
+
+# A plate taken out of a hotbox stack that dries at slot_hot, at now on the cook clock: hot for HANDS_SECONDS, and never past
+# when its stack would have dried. A person's warm holds one of these, with its dish, for each hot dish in their hands. now is
+# passed in: on the host it's state.cook_clock, never Ages.cook_now.
+static func out_of_hotbox(slot_hot: float, now: float) -> Dictionary:
+	return {"cold_at": now + HANDS_SECONDS, "dries": slot_hot}
+
+
+# A plate in hand still hot: by the cook clock, and before its stack would have dried, if it came from one.
+static func plate_is_hot(plate: Dictionary) -> bool:
+	return float(plate.get("cold_at", 0.0)) > Ages.cook_now and (not plate.has("dries") or float(plate.dries) > Ages.now)
+
+
+# Whether a hotbox takes a plate back: before its stack would have dried, or, for one never in a hotbox, while it's hot.
+static func can_go_back(plate: Dictionary) -> bool:
+	if plate.has("dries"):
+		return float(plate.dries) > Ages.now
+	return plate_is_hot(plate)
+
+
+# The hour a plate put back in a hotbox dries out: its stack's, so moving it never makes it hotter. One never in a hotbox
+# keeps the share of its minute it has left, of the hotbox's ten hours.
+static func into_hotbox(plate: Dictionary) -> float:
+	if plate.has("dries"):
+		return float(plate.dries)
+	return Ages.now + clampf((float(plate.get("cold_at", 0.0)) - Ages.cook_now) / HANDS_SECONDS, 0.0, 1.0) * HOTBOX_HOURS
+
+
+# What hovering over a hot plate in your hands says.
+static func plate_words(plate: Dictionary) -> String:
+	if plate_is_hot(plate):
+		return "Hot for a little while yet."
+	if can_go_back(plate):
+		return "Gone cold. A hotbox will take it back."
+	return "Gone cold. It can't be served. Throw it in a bin."
+
+
+# Someone holding a hot plate steams.
+static func steams(person: Dictionary) -> bool:
+	return person.get("warm", []).any(func(plate): return plate_is_hot(plate))

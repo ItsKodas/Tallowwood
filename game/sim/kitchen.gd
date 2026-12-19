@@ -5,13 +5,19 @@ extends RefCounted
 #
 # state.prepping is {name: {id, dish, left, of}}: who's at a prep table, making what, with how many seconds to go out of how
 # many. That's staff, who wait out a bar. Players make a lot by hand on their own PC instead: {id, dish, by_hand, took, lot},
-# with how long it's taken so far and which lot in a row it is, and done and again once they've said it's packed. A person's plates are what's in their hands, and old_plates which of those are from yesterday. A counter's ticket
-# is {id, dish}: who's at the front and what they want.
+# with how long it's taken so far and which lot in a row it is, and done and again once they've said it's packed. A person's
+# plates are what's in their hands, and old_plates which of those are from yesterday. warm has one {dish, cold_at, dries} for
+# each hot dish in plates: see Hot.out_of_hotbox. Missing is []. A counter's ticket is {id, dish}: who's at the front and what
+# they want.
 #
 # A dish counts its nights by the day it was made (Ages.day_of): a fridge keeps it one night, and anywhere else it goes
 # rotten the night it's made. The oldest plates are taken first.
 
 const SOMEONE_THERE := "Someone's using it."
+const COLD_PLATE := "It's gone cold, so it can't be served."
+const DRIED := "It's dried out. Throw it in a bin."
+# Where plates are taken from, and put back.
+const PLATES_FROM := ["fridge", "hotbox"]
 # How far a table reaches into its zone's storage, middle to middle: about corner to corner of a compact zone of 600
 # tiles, so a tile painted far away doesn't bring a crate across the land in reach.
 const COOKS_WITHIN := 34.0
@@ -219,11 +225,12 @@ static func fridge_room(state: Dictionary, table: Dictionary, dish: String) -> i
 	return fridges(state, table).reduce(func(sum, id): return sum + Bag.room_for(state.builds[id].slots, dish), 0)
 
 
-# A plate from the fridge into my hands.
+# A plate from a fridge, or a hotbox, into my hands. One from a hotbox is hot for a minute on the cook clock, and no longer
+# than its stack would have been.
 func take_plate(name: String, id: int, dish: String) -> String:
 	var home := _home()
 	var state := home.state
-	if not state.builds.has(id) or state.builds[id].what != "fridge" or not Dishes.is_dish(dish):
+	if not state.builds.has(id) or not state.builds[id].what in PLATES_FROM or not Dishes.is_dish(dish):
 		return Homestead.NONSENSE
 	var off := home.why_not_reach(name, state.builds[id])
 	if off != "":
@@ -231,31 +238,54 @@ func take_plate(name: String, id: int, dish: String) -> String:
 	var plates: Array = state.people[name].get("plates", [])
 	if plates.size() >= Dishes.PLATES:
 		return Dishes.HANDS_FULL
-	# Plates go in the Off hand, so a flashlight there goes in the bag.
-	var in_off: Variant = state.people[name].get("off_hand")
-	var carry: Dictionary = home.carried(name)
-	if in_off != null and Carry.put(carry, in_off.item, in_off.count) > 0:
+	if not light_fits(name):
 		return Dishes.NO_ROOM_FOR_LIGHT
 	var out := plate_out(state.builds[id], dish)
 	if out.is_empty():
-		return Homestead.GONE
+		# Only dried-out food of it left.
+		return DRIED if Dishes.is_hot(dish) and Bag.count(state.builds[id].slots, dish) > 0 else Homestead.GONE
 	home.set_build(id, {"slots": out.slots})
-	if in_off != null:
-		home.set_carried(name, carry)
-		home.set_person(name, {"off_hand": null, "light_on": false})
+	free_off_hand(name)
 	var old: Array = state.people[name].get("old_plates", [])
-	home.set_person(name, {"plates": plates + [dish], "old_plates": old + [dish] if out.is_old else old})
+	var change := {"plates": plates + [dish], "old_plates": old + [dish] if out.is_old else old}
+	if out.has("hot"):
+		change["warm"] = state.people[name].get("warm", []) + [Hot.out_of_hotbox(out.hot, state.get("cook_clock", 0.0)).merged({"dish": dish})]
+	home.set_person(name, change)
 	return ""
 
 
-# A plate of this out of a fridge, the oldest first: {slots} for the fridge after, and is_old when it was made before
-# today. Empty when there's none.
+# Plates go in the Off hand, so a flashlight there goes in the bag. Whether there's room in the bag for it, if there's one.
+func light_fits(name: String) -> bool:
+	var home := _home()
+	var in_off: Variant = home.state.people[name].get("off_hand")
+	return in_off == null or Carry.put(home.carried(name), in_off.item, in_off.count) == 0
+
+
+# The flashlight out of the Off hand and into the bag, turned off, so plates can go there. See light_fits first: with no room it
+# stays where it is.
+func free_off_hand(name: String) -> void:
+	var home := _home()
+	var in_off: Variant = home.state.people[name].get("off_hand")
+	if in_off == null:
+		return
+	var carry: Dictionary = home.carried(name)
+	if Carry.put(carry, in_off.item, in_off.count) > 0:
+		return
+	home.set_carried(name, carry)
+	home.set_person(name, {"off_hand": null, "light_on": false})
+
+
+# A plate of this out of a fridge or hotbox, the oldest first, and from a hotbox the hot stack that dries soonest: {slots} for it
+# after, is_old when it was made before today, and hot, the hour its stack dries, for a hot dish. Empty when there's none.
 static func plate_out(fridge: Dictionary, dish: String) -> Dictionary:
 	var slots: Array = fridge.slots.duplicate(true)
 	var took := []
 	if Bag.take(slots, dish, 1, took) == 0:
 		return {}
-	return {"slots": slots, "is_old": Ages.day_of(took[0]) < Ages.today}
+	var out := {"slots": slots, "is_old": Ages.day_of(took[0]) < Ages.today}
+	if Dishes.is_hot(dish):
+		out["hot"] = float(took[0].get("hot", 0.0))
+	return out
 
 
 # A plate back in a fridge, as old as it was: made yesterday, or today. {slots} for the fridge after, or empty when there's
@@ -267,37 +297,73 @@ static func plate_in(fridge: Dictionary, dish: String, is_old: bool) -> Dictiona
 	return {"slots": slots}
 
 
-# Whatever's in my hands back in the fridge.
+# Whatever's in my hands back in the fridge, or a hotbox: a hot plate as hot as it was, never hotter, and one that's dried out
+# stays in my hands.
 func put_plates(name: String, id: int) -> String:
 	var home := _home()
 	var state := home.state
-	if not state.builds.has(id) or state.builds[id].what != "fridge":
+	if not state.builds.has(id) or not state.builds[id].what in PLATES_FROM:
 		return Homestead.NONSENSE
 	var off := home.why_not_reach(name, state.builds[id])
 	if off != "":
 		return off
 	var fridge: Dictionary = state.builds[id].duplicate()
 	var old: Array = state.people[name].get("old_plates", []).duplicate()
+	var warm: Array = state.people[name].get("warm", []).duplicate()
 	var still := []
 	var refused := false
 	var went_in := false
 	var was_full := false
+	var dried := false
 	for dish in state.people[name].get("plates", []):
 		if not Storing.wants(fridge, dish):
 			still.append(dish)
 			refused = true
 			continue
-		var into := plate_in(fridge, dish, dish in old)
+		var into := {}
+		var which := -1
+		if Dishes.is_hot(dish):
+			which = _goes_back(warm, dish)
+			if which == -1:
+				still.append(dish)
+				dried = true
+				continue
+			into = _hot_in(fridge, dish, warm[which])
+		else:
+			into = plate_in(fridge, dish, dish in old)
 		if into.is_empty():
 			still.append(dish)
 			was_full = true
 			continue
 		went_in = true
 		old.erase(dish)
+		if which >= 0:
+			warm.remove_at(which)
 		fridge.merge(into, true)
 	home.set_build(id, {"slots": fridge.slots})
-	home.set_person(name, {"plates": still, "old_plates": old})
+	var change := {"plates": still, "old_plates": old}
+	if state.people[name].has("warm"):
+		change["warm"] = warm
+	home.set_person(name, change)
+	if dried:
+		return DRIED
 	return Homestead.WONT_TAKE if refused and not went_in and not was_full else ""
+
+
+# Which of my warm plates of this dish a hotbox takes back: the first that can go back, or -1.
+static func _goes_back(warm: Array, dish: String) -> int:
+	for i in warm.size():
+		if warm[i].get("dish", "") == dish and Hot.can_go_back(warm[i]):
+			return i
+	return -1
+
+
+# A hot plate into a hotbox, drying when it would have: {slots} for it after, or empty when there's no room.
+static func _hot_in(hotbox: Dictionary, dish: String, plate: Dictionary) -> Dictionary:
+	var slots: Array = hotbox.slots.duplicate(true)
+	if Bag.put(slots, dish, 1, {"day": Ages.today, "hot": Hot.into_hotbox(plate)}) > 0:
+		return {}
+	return {"slots": slots}
 
 
 # Handing over what the one at the front ordered.
@@ -316,11 +382,21 @@ func serve(name: String, id: int) -> String:
 	var plates: Array = state.people[name].get("plates", []).duplicate()
 	if not dish in plates:
 		return Dishes.NO_PLATE
+	var change := {}
+	if Dishes.is_hot(dish):
+		# Only a hot one, the one going cold first.
+		var warm: Array = state.people[name].get("warm", []).duplicate()
+		var which := soonest_cold(warm, dish)
+		if which == -1:
+			return COLD_PLATE
+		warm.remove_at(which)
+		change["warm"] = warm
 	plates.erase(dish)
 	# Yesterday's goes first.
 	var old: Array = state.people[name].get("old_plates", []).duplicate()
 	old.erase(dish)
-	home.set_person(name, {"plates": plates, "old_plates": old})
+	change.merge({"plates": plates, "old_plates": old})
+	home.set_person(name, change)
 	hand_over(name, id, dish)
 	return ""
 
@@ -400,7 +476,7 @@ func spoil() -> int:
 		var carry := home.carried(name)
 		var left := Carry.put(carry, Ages.ROTTEN, plates.size())
 		home.set_carried(name, carry)
-		home.set_person(name, {"plates": [], "old_plates": []})
+		home.set_person(name, {"plates": [], "old_plates": [], "warm": []})
 		var spot: Variant = home.spot_of(name) if home.state.people[name].here and home.has_spot(name) else null
 		if left > 0 and spot != null:
 			for spilled in home.spill(name, {Ages.ROTTEN: left}):
@@ -414,3 +490,27 @@ func spoil() -> int:
 		for name in home.state.prepping.keys():
 			_stop(name, "")
 	return rotted
+
+
+# Which of someone's warm plates of this dish is served: the still-hot one that goes cold soonest, or -1 for none. Going cold is
+# by the cook clock or when its stack would have dried, whichever comes first, in real seconds from now.
+static func soonest_cold(warm: Array, dish: String) -> int:
+	var out := -1
+	var soonest := INF
+	for i in warm.size():
+		var plate: Dictionary = warm[i]
+		if plate.get("dish", "") != dish or not Hot.plate_is_hot(plate):
+			continue
+		var left := cold_in(plate)
+		if left < soonest:
+			soonest = left
+			out = i
+	return out
+
+
+# Real seconds till a plate in hand goes cold, at the usual pace of the game clock: less than 0 once it has.
+static func cold_in(plate: Dictionary) -> float:
+	var left := float(plate.get("cold_at", 0.0)) - Ages.cook_now
+	if plate.has("dries"):
+		left = minf(left, (float(plate.dries) - Ages.now) * Day.SECONDS_AN_HOUR)
+	return left
