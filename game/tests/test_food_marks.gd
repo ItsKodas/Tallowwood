@@ -46,6 +46,8 @@ func test_words_name_the_place(t):
 	t.ok(Ages.words(slot, "shelf").begins_with("Keep it in a fridge. "), "on a shelf: %s" % Ages.words(slot, "shelf"))
 	t.ok(not Ages.words(slot, "fridge").begins_with("Keep it in a fridge."), "in a fridge")
 	t.ok(not Ages.words(slot, "").begins_with("Keep it in a fridge."), "in hands")
+	var salad := Ages.words({"item": "garden_salad", "day": 0}, "shelf")
+	t.ok(not salad.begins_with("Keep it in a fridge."), "a dish says the fridge once: %s" % salad)
 	t.ok(not Ages.words({"item": "pumpkins", "count": 1}, "shelf").begins_with("Keep it"), "pumpkins have no best place")
 
 

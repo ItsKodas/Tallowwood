@@ -138,14 +138,15 @@ static func best_place(item: String) -> String:
 	return "" if tied else best
 
 
-# The words for food kept at a place ("" for hands and the like). Food that keeps better elsewhere is told so first.
+# The words for food kept at a place ("" for hands and the like). Food that keeps better elsewhere is told so first; a dish's own
+# time words already name the fridge.
 static func words(slot: Dictionary, place := "") -> String:
 	var item: String = slot.get("item", "")
 	if item == ROTTEN:
 		return "Rotten. Throw it in a bin."
 	var in_fridge := place == "fridge"
 	var best := best_place(item)
-	if place != "" and best != "" and place != best:
+	if place != "" and best != "" and place != best and not Dishes.is_dish(item):
 		return "Keep it in a fridge. " + _time_words(slot, in_fridge)
 	return _time_words(slot, in_fridge)
 

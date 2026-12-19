@@ -81,5 +81,5 @@ func test_a_dish_made_yesterday_in_a_fridge_says_so(t):
 	Ages.today = 3
 	t.eq(Ages.words({"item": "garden_salad", "day": 3}, "fridge"), "Keep it in a fridge. Good till tomorrow night.", "today, in a fridge")
 	t.eq(Ages.words({"item": "garden_salad", "day": 2}, "fridge"), "Made yesterday. Goes off tonight.", "yesterday, in a fridge")
-	t.eq(Ages.words({"item": "garden_salad", "day": 3}, ""), "Goes off tonight unless it's in a fridge.", "out of a fridge")
+	t.eq(Ages.words({"item": "garden_salad", "day": 3}, "shelf"), "Goes off tonight unless it's in a fridge.", "out of a fridge")
 	_reset()
