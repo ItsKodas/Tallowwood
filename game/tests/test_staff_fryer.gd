@@ -67,6 +67,8 @@ func wanted() -> String:
 # these potatoes.
 func chip_shop(cut: int, potatoes: int, fryer := true) -> void:
 	shop()
+	# A hot dish is on the menu only with a hotbox in the zone.
+	put("hotbox", Vector2i(24, 10))
 	on_menu([CHIPS])
 	if fryer:
 		put("fryer", Vector2i(20, 15))

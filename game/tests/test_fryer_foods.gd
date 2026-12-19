@@ -219,6 +219,7 @@ func _click(tray: BuildTray, tile: Control) -> void:
 
 func test_hot_dishes_on_a_menu(t):
 	shop()
+	put("hotbox", Vector2i(24, 10))
 	sell(counter, [])
 	for dish in ["hot_chips", "garden_salad"]:
 		land.request(SAM, "till_sells", {"id": counter, "what": dish, "is_on": true})

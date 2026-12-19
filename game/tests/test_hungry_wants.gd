@@ -68,7 +68,7 @@ func test_no_hotbox_no_hot_order(t):
 	land.state.hour = 18.0
 	sell(counter, [])
 	t.eq(land.request(SAM, "till_sells", {"id": counter, "what": "hot_chips", "is_on": true}), "", "listed by name")
-	t.ok(Tills.menu(land.state, counter).has("hot_chips"), "the till lists it")
+	t.ok(Tills.list_of(land.state, counter).items.has("hot_chips"), "the till lists it")
 	t.ok(not land.traffic._open_counters().has(counter), "but nobody can order it here")
 	var driver := land.traffic.add_hungry(["hot_chips"])
 	drive(20.0)
@@ -77,3 +77,23 @@ func test_no_hotbox_no_hot_order(t):
 	# With a hotbox in the zone it's on.
 	put("hotbox", Vector2i(24, 10))
 	t.ok(land.traffic._open_counters().get(counter, []).has("hot_chips"), "a hotbox makes it orderable")
+
+
+# Only hot chips listed by name, no hotbox: it's not on the menu, nobody cuts or brings for it, and the counter says so.
+func test_hot_dish_with_no_hotbox_is_not_on_the_menu(t):
+	kitchen()
+	land.state.hour = 12.0
+	sell(counter, [])
+	land.request(SAM, "till_sells", {"id": counter, "what": "hot_chips", "is_on": true})
+	t.eq(Tills.list_of(land.state, counter).items, ["hot_chips"], "the list keeps what was ticked")
+	t.ok(Tills.menu(land.state, counter).is_empty(), "nothing on the menu")
+	t.ok(not Tills.sells(land.state, counter).has("hot_chips"), "not sold")
+	t.eq(Tills.why_shown_closed(land.state, counter), Tills.SELLS_NOTHING, "sells nothing yet")
+	t.ok(not land.traffic._open_counters().has(counter), "no one orders")
+	t.ok(Staff.wanted_dish(land, "Kim", land.state.builds[table]) != "hot_chips", "no chips cut for it")
+	var zone := Zones.zone_of(land.state, counter)
+	t.ok(not Stocking.menus(land.state).has(zone), "no menu to stock for")
+	t.ok(not Stocking._cooks_with(land.state, Stocking._places(land.state)).get(zone, {}).has("potatoes"), "no potatoes brought")
+	put("hotbox", Vector2i(24, 10))
+	t.eq(Tills.menu(land.state, counter), ["hot_chips"], "with a hotbox it's on the menu")
+	t.eq(Tills.why_shown_closed(land.state, counter), "", "and open")

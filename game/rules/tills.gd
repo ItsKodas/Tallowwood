@@ -127,9 +127,16 @@ static func sells(state: Dictionary, id: int) -> Array:
 					added.append(slot.item)
 	if every_dish_applies(state, build, zone, list):
 		added.append_array(dishes_kept(state, zone))
-	var out: Array = list.items.filter(func(item): return not item in added)
+	var out: Array = listed_here(state, zone, list).filter(func(item): return not item in added)
 	out.append_array(added)
 	return out
+
+
+# What a till lists by name that its zone can sell: a hot dish only with a hotbox there (dishes_kept), so a counter with none
+# is never staffed, stocked or shown open for one nobody can fetch. The list itself keeps what the player ticked.
+static func listed_here(state: Dictionary, zone: int, list: Dictionary) -> Array:
+	var kept := dishes_kept(state, zone)
+	return list.items.filter(func(item): return not Dishes.is_hot(item) or item in kept)
 
 
 # Whether a till's Everything here chip counts: always for a box, for a counter or bell only with no prep table in the zone.
@@ -188,7 +195,7 @@ static func why_shown_closed(state: Dictionary, id: int) -> String:
 	var list := list_of(state, id)
 	var build: Dictionary = state.builds.get(id, {})
 	var zone := Zones.zone_of(state, id)
-	if list.items.is_empty() and not everything_applies(state, build, zone, list) \
+	if listed_here(state, zone, list).is_empty() and not everything_applies(state, build, zone, list) \
 			and not every_dish_applies(state, build, zone, list):
 		return SELLS_NOTHING
 	return ""
