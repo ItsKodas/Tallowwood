@@ -227,7 +227,7 @@ func test_ring_marks_hide_in_build_mode_and_behind_a_panel(t):
 	var started: Array = await _start(tree)
 	var main: Main = started[1]
 	main._highway.rings = {7: ["garden_salad", 30.0, 90.0]}
-	t.eq(main._overlay.ring_marks(), [{"id": 7, "icon": "garden_salad", "share": 30.0 / 90.0}], "shown")
+	t.eq(main._overlay.ring_marks(), [{"id": 7, "icon": "garden_salad", "share": 30.0 / 90.0, "is_ticketed": false}], "shown")
 	main.build_mode.is_on = true
 	t.eq(main._overlay.ring_marks(), [], "not in build mode")
 	main.build_mode.is_on = false
