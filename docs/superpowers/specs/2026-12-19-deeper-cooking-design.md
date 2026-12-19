@@ -517,13 +517,14 @@ Each step can be played and reviewed on its own. *(my call, split further after 
    rule used everywhere, slots changed by merging rather than rebuilding, and moving goods carrying their ages.
 2. **Food that keeps, part two.** Fridges taking any food, the corner marks, staff throwing out,
    the Storage app warning, the sign clearing rotten stock. *(Call made for the owner, 20 December: the freezer and the
-   Frozen tag move to step 3, with wings, the first food that goes in one. An empty freezer in the tray would only
-   confuse.)*
-3. **The fryer and the hotbox.** The freezer and the Frozen tag, potatoes as a crop, cut chips at the prep table, hot chips, wings, Hollis's and Hillcrest on
+   Frozen tag move out of step 2. An empty freezer in the tray would only confuse.)*
+3. **The fryer and the hotbox.** Potatoes as a crop, cut chips at the prep table, hot chips, wings, Hollis's and Hillcrest on
    the phone, the stages and burning, the smoke alarm, staying hot, Prep staff cutting chips, who wants what.
 4. **The stove and the oven,** once the business-management design's ordering exists. The shared station machinery drawn out
    of the fryer, steak and chips plated at the prep table, the ham, cheese and tomato sandwich, toasties, the wind-up timer,
-   dish routes, the Cook staff job.
+   dish routes, the Cook staff job. The freezer and the Frozen tag come here, with steak, ham and cheese, the foods that
+   need one. *(Call made for the owner, 20 December, after the step 3 plan's design review: in step 3 a freezer would only
+   hold wings, which keep 3 days in a fridge.)*
 5. **Frozen meals and the microwave.** Snowy's on the phone, frozen chips, pies and lasagne, reheating snacks.
 
 ## Left to the builder
