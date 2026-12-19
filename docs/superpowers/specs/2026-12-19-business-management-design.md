@@ -660,3 +660,52 @@ The owner asked that calls reviewers raised while building be made and recorded 
   reads as a ring in the smallest window.
 - **Call made for the owner: old saves with no room for a pallet keep the goods owed** and put them down the next
   morning there's room, saying so on the morning card.
+
+## Calls made for the owner while building step 1b
+
+As with step 1a, these are calls the plan and its reviewers made while building. Each says how to undo it.
+
+- **Call made for the owner: "Anywhere means any zone, nearest first" is read as the nearest till and the nearest prep
+  table.** Restocking keeps the trip planner's order, the zone missing the most first, so a far shop that's sold out
+  isn't starved, and a Stocker from an old save works as before. *Undo:* sort a hand's restocking trips by distance
+  instead.
+- **Call made for the owner: Works in and a Counter or Prep hand's post never disagree.** Picking a post in another zone
+  moves Works in there, and the Staff card says so in a short line. Picking a zone that doesn't hold the post clears the
+  post, so Show me where comes back. Anywhere keeps the post, and the tab lights the post's zone while there is one. A
+  post in no zone leaves Works in alone. *Undo:* let the two differ, with the post winning for serving or prepping.
+- **Call made for the owner: two Counter hands posted at one till.** The one hired first serves it. The other helps carry
+  and never serves it, and that hand's card says who already works it. *Undo:* refuse a second Counter hand on a post
+  that's taken.
+- **Call made for the owner: a Whatever's-needed hand finishes a lot at the prep table before going to a till.** The
+  spec's "the moment someone queues" means anyone free to come. A trip is cut short at once, and what's carried is put
+  down on the way, as helpers do. *Undo:* stop the lot at once, as a trip is (see "For the owner to decide later").
+- **Call made for the owner: Whatever's needed restocks in Stocker-sized trips** for their zone, and never tidies.
+  *Undo:* give them helper-sized trips (one stack), or let them tidy too.
+- **Call made for the owner: one of us stepping behind a till a Whatever's-needed hand is working.** The hand hands over
+  a plate already in hand, then steps aside and goes to other work, rather than waiting beside it as a Counter hand does.
+  *Undo:* have them wait beside it, as a Counter hand does.
+- **Call made for the owner: a dish ticket no fridge can fill.** The Whatever's-needed hand stays at the till, as a
+  Counter hand does, and the bell rings. They don't go and make it; step 2's Orders list covers that. The driver's
+  patience ring still drains, so the queue moves on. *Undo:* send them to the prep table for it.
+- **Call made for the owner: `could_serve` no longer counts a knocked-out player, or one with no spot yet.** A queue
+  doesn't wait on someone who can't come. *Undo:* count them again.
+- **Call made for the owner: the new words.** "There's four working here already." when hiring a fifth. The Staff tab's
+  wages note ends "four at most." The tab has a "Job" heading, and under the cards a note: "Whatever's needed serves
+  anyone waiting, then restocks, then preps. A set job does that job first, and helps out when it's quiet." The Help
+  Wanted interview keeps its words. *Undo:* reword any of them.
+- **Call made for the owner: two short lines on a Staff card.** "Works in Cafe now, to match the post." shows after
+  picking a post in another zone, while that zone exists. "Kim already works this counter. Helping out instead." (or
+  "bell") shows on a second Counter hand at a taken post, while they're on shift. *Undo:* drop either line.
+- **Call made for the owner: old saves aren't converted.** A missing Works in reads as Anywhere. Staff keep their jobs and
+  posts, so Counter hands stay Counter, not Whatever's needed. *Undo:* move old staff to Whatever's needed on load.
+
+### For the owner to decide later (not built in 1b)
+
+Raised by the reviewers. Each is a call for the owner.
+
+1. **A speed handicap for hired hands** compared with us (slower walking or serving), so a full crew doesn't beat a
+   group of friends at their own shop.
+2. **Who may let a hand go:** today anyone can. In a group, should it be only the one who hired them, or the host?
+3. **A "paid for itself?" line** on the Staff card: what they cost today beside the sales they served.
+4. **Stopping a lot at once when called to a till,** instead of finishing it first. It costs only the time spent on the
+   lot: ingredients are taken when a lot finishes, so none are lost.
