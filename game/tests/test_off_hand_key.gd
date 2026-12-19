@@ -210,7 +210,7 @@ func test_with_a_slot_picked_a_click_leaves_the_light(t):
 	await settle()
 	main.hands.press(false)
 	await settle()
-	t.eq(land.state.people[SAM].get("light_on", false), false, "H does that, not a click")
+	t.eq(land.state.people[SAM].get("light_on", false), false, "a click with a hotbar box picked leaves it")
 	close_main()
 
 
@@ -228,4 +228,25 @@ func test_h_leaves_the_light_alone(t):
 	t.ok(main.hands.is_off_hand, "the Off hand is picked")
 	t.eq(land.state.people[SAM].get("light_on", false), false, "and the light's still off")
 	t.ok(not ("flashlight" in Keys.ACTIONS.map(func(action): return action["id"])), "there's no Flashlight key")
+	close_main()
+
+
+
+# The hint line says how to light it, while the Off hand's picked with the flashlight in it.
+func test_the_hint_says_click_for_the_light(t):
+	await open_main()
+	give(SAM, {"flashlight": 1})
+	land.request(SAM, "carry_move", {"from_list": "bar", "from": bar_slot_of("flashlight"), "to_list": "off", "to": 0, "item": "flashlight"})
+	await settle()
+	press(KEY_H)
+	await settle()
+	t.eq(main._what_now(), [{"words": "Click to turn the flashlight on"}], "how to light it")
+	main.hands.press(true)
+	await settle()
+	main.hands.press(false)
+	await settle()
+	t.eq(main._what_now(), [{"words": "Click to turn the flashlight off"}], "and how to put it out")
+	press(KEY_1)
+	await settle()
+	t.ok(main._what_now() != [{"words": "Click to turn the flashlight off"}], "not with a hotbar box picked")
 	close_main()

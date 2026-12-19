@@ -67,7 +67,8 @@ const FIXED_SAY := "That key's fixed"
 # 2: Tab moved from the backpack to the phone. A file from before is read as it would have been then (_from_before_tab).
 # 3: the Off hand moved from 0 to H, and the Flashlight key went: a click with the Off hand turns it on (_from_before_h).
 const VERSION := 3
-# Actions there used to be. What a file says for them is dropped, not kept for a later build.
+# Actions there used to be. What a file up to this version says for them is dropped. A later build's file may have brought
+# one back, so it's kept for that.
 const RETIRED := ["flashlight"]
 
 static var kept_in := "user://keys.cfg"
@@ -304,7 +305,7 @@ static func load_from(path: String) -> void:
 			if value is bool:
 				build_swap = value
 				_swap_kept = true
-		elif entry in RETIRED:
+		elif entry in RETIRED and _file_version <= VERSION:
 			continue
 		elif _now.has(entry):
 			if _usable(value):

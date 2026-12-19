@@ -81,7 +81,7 @@ func _init(open_on := HOME) -> void:
 	_screen.line = EDGE
 	_holder.custom_minimum_size.x = SCREEN_WIDTH
 	close_button = ChunkyButton.new([{"words": "Close"}, Keys.part("phone")], func(): closed.emit())
-	back_button.tooltip_text = "Back"
+	back_button.tooltip_text = "Back (%s)" % Keys.cap("phone_back")
 	for big: NavButton in [back_button, home_button]:
 		big.grow = BIG_BAR
 	home_button.tooltip_text = "Home"

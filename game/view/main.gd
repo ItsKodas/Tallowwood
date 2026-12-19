@@ -1471,6 +1471,11 @@ func _what_now() -> Array:
 		return []
 	if panel == null and hands.can_put_down() and not hands.has_put_down:
 		return [{"words": "Right click the ground to put it down"}]
+	# The Off hand picked, with the flashlight in it: a click lights it.
+	var me: Dictionary = state.people[Session.me]
+	var off: Variant = me.get("off_hand")
+	if panel == null and hands.is_off_hand and off != null and off.item == "flashlight":
+		return [{"words": "Click to turn the flashlight %s" % ("off" if me.get("light_on", false) else "on")}]
 	return []
 
 
