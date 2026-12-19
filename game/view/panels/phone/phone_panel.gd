@@ -397,6 +397,9 @@ class NavButton extends BaseButton:
 		custom_minimum_size = (_dots() + (Vector2(GAP * 2.0, GAP) if _boxed else Vector2.ZERO)) * each
 		queue_redraw()
 
+	func _make_custom_tooltip(for_text: String) -> Object:
+		return Brush.tip(for_text)
+
 	func _draw() -> void:
 		var brush := Brush.new(self)
 		self_modulate = ChunkyButton.CANT if disabled else Color.WHITE

@@ -788,3 +788,13 @@ func test_close_names_the_phone_key(t):
 	t.eq(shut[0], 1, "closed once")
 	phone.free()
 	leave_session()
+
+
+func test_bar_tips_are_pixel_text(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new())
+	var want: String = Brush.tip("x").get_class()
+	t.eq(phone.back_button._make_custom_tooltip("Back").get_class(), want, "Back's tip is pixel text")
+	t.eq(phone.home_button._make_custom_tooltip("Home").get_class(), want, "Home's tip is pixel text")
+	phone.free()
+	leave_session()
