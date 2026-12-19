@@ -74,6 +74,7 @@ func _end(tree: SceneTree, main: Main, was: Array) -> void:
 	for file in DirAccess.get_files_at(_folder):
 		DirAccess.remove_absolute(_folder + file)
 	DirAccess.remove_absolute(_folder)
+	Characters._played_in_memory.erase(_folder)
 	CharactersScreen._said_lost.erase(_folder)
 
 
@@ -162,8 +163,8 @@ func test_steam_join_asks_before_leaving_and_waits_for_loading(t):
 	await _end(tree, main, started[2])
 
 
-# With nobody to play as yet, the maker comes first, then Join goes by Steam with the address box left as it was.
-func test_steam_join_needs_a_character_first(t):
+# With nobody to play as yet, the maker comes first, and its Join goes straight in by Steam as the one just made.
+func test_steam_join_with_no_character(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var started: Array = await _begin(tree, [])
 	var main: Main = started[1]
@@ -173,18 +174,23 @@ func test_steam_join_needs_a_character_first(t):
 	around.on_steam_join(_connect())
 	await tree.process_frame
 	t.eq([around.notice._text.text, around.showing], [Around.NAME_FIRST, "characters"], "the maker first")
+	t.eq(Around.NAME_FIRST, "Make your character, then press Join.", "")
+	t.eq(around._waiting_join, {"from": "steam", "way": {"host": 765, "party": PARTY}}, "the Join waits in Around")
 	around.notice.hide()
 	var screen: CharactersScreen = around.screen
+	t.ok(screen._makes_first and screen._creator != null, "in the maker")
+	t.ok(screen._done.parts.any(func(part): return part.get("words") == "Join"), "its Done says Join")
 	screen._name.text = "Jo"
 	screen._done.pressed.emit()
 	await tree.process_frame
-	t.eq([around.showing, (around.screen as Opening).address()], ["opening", ""], "then Co-op, the address box as it was")
-	around._join_typed_address()
-	t.eq(main.loading._words, "Finding your friends", "it starts loading")
-	t.eq(around._asked_token, Characters.playing(Characters.read(_folder)).token, "as Jo")
+	t.eq(main.loading._words, "Finding your friends", "straight in")
+	var jo := Characters.playing(Characters.read(_folder))
+	t.eq(jo.name, "Jo", "Jo was made")
+	t.eq([around._asked_look, around._asked_token], [Characters.look_of(jo), jo.token], "as Jo")
+	t.eq(around._waiting_join, {}, "nothing waits any more")
 	await _loaded(tree, main)
-	t.eq(around._steam_way, {"host": 765, "party": PARTY})
-	t.eq(around.notice._text.text, ConnectWords.advice(Session.CANT_REACH, "", true), "then in by Steam")
+	t.eq(around._steam_way, {"host": 765, "party": PARTY}, "by Steam")
+	t.eq(around.notice._text.text, ConnectWords.advice(Session.CANT_REACH, "", true), "Steam's own words when it can't get through")
 	around.notice.hide()
 	await _end(tree, main, started[2])
 

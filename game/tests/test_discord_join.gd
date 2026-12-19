@@ -61,6 +61,7 @@ func _end(tree: SceneTree, main: Main, was: Array) -> void:
 	for file in DirAccess.get_files_at(_folder):
 		DirAccess.remove_absolute(_folder + file)
 	DirAccess.remove_absolute(_folder)
+	Characters._played_in_memory.erase(_folder)
 	CharactersScreen._said_lost.erase(_folder)
 
 
@@ -140,8 +141,8 @@ func test_joins_from_the_menus(t):
 	await _end(tree, main, started[2])
 
 
-# With nobody to play as yet, the maker comes first, then Co-op with the code put in.
-func test_join_needs_a_character_first(t):
+# With nobody to play as yet, the maker comes first, and its Join goes straight in with the code, as the one just made.
+func test_discord_join_with_no_character(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var started: Array = await _begin(tree, [])
 	var main: Main = started[1]
@@ -151,11 +152,46 @@ func test_join_needs_a_character_first(t):
 	around.on_discord_join(_code())
 	await tree.process_frame
 	t.eq([around.notice._text.text, around.showing], [Around.NAME_FIRST, "characters"], "the maker first")
+	t.eq(around._waiting_join, {"from": "discord", "code": JoinCode.tidy(_code())}, "the code waits in Around")
 	around.notice.hide()
 	var screen: CharactersScreen = around.screen
+	t.ok(screen._makes_first and screen._creator != null, "in the maker")
+	t.ok(screen._done.parts.any(func(part): return part.get("words") == "Join"), "its Done says Join")
 	screen._name.text = "Jo"
 	screen._done.pressed.emit()
 	await tree.process_frame
-	t.eq(around.showing, "opening", "then Co-op")
-	t.eq(JoinCode.tidy((around.screen as Opening).address()), JoinCode.tidy(_code()), "with the code put in")
+	t.eq(main.loading._words, "Finding your friends", "straight in")
+	var jo := Characters.playing(Characters.read(_folder))
+	t.eq(jo.name, "Jo", "Jo was made")
+	t.eq([around._asked_look, around._asked_token], [Characters.look_of(jo), jo.token], "as Jo")
+	t.eq([around._way_in, around._steam_way], [JoinCode.tidy(_code()), {}], "with the code kept")
+	t.eq(around._waiting_join, {}, "nothing waits any more")
+	main.loading.hide()
+	around.notice.hide()
+	await _end(tree, main, started[2])
+
+
+# A newer Join while the maker's open for one takes its place, with no second notice.
+func test_a_newer_join_takes_the_waiting_ones_place(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree, [])
+	var main: Main = started[1]
+	var around := main.around
+	around.open()
+	await tree.process_frame
+	around.on_discord_join(_code())
+	await tree.process_frame
+	around.notice.hide()
+	var screen: CharactersScreen = around.screen
+	var newer := JoinCode.make("127.0.0.1", 24998, "f6e7d8c9b0")
+	around.on_discord_join(newer)
+	await tree.process_frame
+	t.eq([around.showing, around.screen, around.notice.visible], ["characters", screen, false], "the same maker, nothing asked")
+	t.eq(around._waiting_join, {"from": "discord", "code": JoinCode.tidy(newer)}, "the newer code waits")
+	screen._name.text = "Jo"
+	screen._done.pressed.emit()
+	await tree.process_frame
+	t.eq(around._way_in, JoinCode.tidy(newer), "and it's the one joined")
+	main.loading.hide()
+	around.notice.hide()
 	await _end(tree, main, started[2])

@@ -5,6 +5,7 @@ extends "res://tests/helper.gd"
 
 const SMALLEST := Vector2i(740, 620)
 const LONG_NAME := "Maximilian Woods"
+const FIRST_TIME_HERE := "First time here as Mia."
 
 var _folder := ""
 # Session as it was before the folder was changed: state, me, world, folder, my_token.
@@ -325,6 +326,99 @@ func test_back_to_the_title_forgets_half_typing(t):
 	around.open_way(Opening.COOP)
 	await _frames()
 	t.eq((around.screen as Opening).address(), before, "half an address doesn't come back")
+	await _end(main)
+
+
+# A Discord code for this PC, so nothing here ever reaches anywhere else.
+func _code() -> String:
+	return JoinCode.make("127.0.0.1", 24997, "a1b2c3d4e5")
+
+
+func test_join_waits_on_the_characters_screen(t):
+	_use_folder()
+	var sam := _add("Sam", "male")
+	var mia := _add("Mia", "female")
+	var main := await _begin()
+	var around := main.around
+	around.open()
+	await _frames()
+	(around.screen as TitleScreen).characters_pressed.emit()
+	await _frames()
+	var screen: CharactersScreen = around.screen
+	around.on_discord_join(_code())
+	await _frames()
+	t.eq([around.showing, around.screen, around.notice.visible], ["characters", screen, false], "it waits in the list")
+	t.eq(around._held_join, {"from": "discord", "text": _code()}, "held")
+	screen._rows[mia.id].pressed.emit()
+	screen._play.pressed.emit()
+	await _frames()
+	t.eq(main.loading._words, "Finding your friends", "Play as, then it joins")
+	t.eq([around._asked_look, around._asked_token], [Characters.look_of(mia), mia.token], "as Mia, not %s" % sam.name)
+	t.eq([around._held_join, around._way_in], [{}, JoinCode.tidy(_code())], "")
+	await _end(main)
+
+
+func test_cancel_drops_the_waiting_join(t):
+	_use_folder()
+	var main := await _begin()
+	var around := main.around
+	around.open()
+	await _frames()
+	around.on_discord_join(_code())
+	await _frames()
+	t.eq(around.showing, "characters", "the maker for the Join")
+	t.ok(not around._waiting_join.is_empty(), "the Join waits")
+	around.notice.hide()
+	var screen: CharactersScreen = around.screen
+	screen._name.text = "Jo"
+	screen._cancel.pressed.emit()
+	await _frames()
+	t.eq(around.showing, "title", "Cancel goes to the title")
+	t.eq(around._waiting_join, {}, "and the Join's dropped")
+	t.eq(Characters.read(_folder).characters, [], "nobody made")
+	t.ok(not main.loading.visible, "nothing joined")
+	await _end(main)
+
+
+# Joining, after the welcome: a word when the host made someone new for this character, only if there's another it could
+# have been.
+func test_first_time_here_is_said(t):
+	_use_folder()
+	var mia := _add("Mia", "female")
+	var main := await _begin()
+	var around := main.around
+	Session.world.arrive("Mia", Looks.clean({"name": "Mia"}))
+	# A joiner's: no world of its own.
+	Session.world = null
+	Session.me = "Mia"
+	around._asked_look = Characters.look_of(mia)
+	for count in [1, 2]:
+		if count == 2:
+			_add("Sam", "male")
+		Session.is_new_here = true
+		around.news.clear()
+		around._on_joined(Plot.START, 0.0)
+		t.eq(FIRST_TIME_HERE in around.news.showing(), count == 2, "%d characters: %s" % [count, around.news.showing()])
+	Session.is_new_here = false
+	around.news.clear()
+	around._on_joined(Plot.START, 0.0)
+	t.ok(not FIRST_TIME_HERE in around.news.showing(), "nothing when she's been here")
+	await _end(main)
+
+
+func test_not_friend_hints_at_other_characters(t):
+	_use_folder()
+	_add("Mia", "female")
+	var main := await _begin()
+	var around := main.around
+	around._on_could_not_join(Session.NOT_FRIEND)
+	t.eq(around.notice._text.text, ConnectWords.advice(Session.NOT_FRIEND, ""), "one character: as it was")
+	around.notice.hide()
+	_add("Sam", "male")
+	around._on_could_not_join(Session.NOT_FRIEND)
+	var words: String = around.notice._text.text
+	t.ok(words.begins_with(ConnectWords.advice(Session.NOT_FRIEND, "")), words)
+	t.ok(words.ends_with(" You might be known there as another of your characters."), words)
 	await _end(main)
 
 
