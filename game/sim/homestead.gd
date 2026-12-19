@@ -154,7 +154,7 @@ static func start(number: int, waits := false) -> Homestead:
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "marks": {}, "moves": {}, "is_closed": false, "place_name": "",
-		"plot_size": Plot.SIZE, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1,
+		"plot_size": Plot.SIZE, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true,
 	}, _blank_day())
 
 
@@ -232,9 +232,19 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		Watering.fill_in(person)
 	if state.get("gave_tank") != true:
 		_give_tank(state)
+	# A save from before tills: signs stop selling, so every shop gets what it needs to carry on.
+	var old_lines := []
+	if state.get("has_tills") != true:
+		old_lines = OldShops.convert(state)
+		state.has_tills = true
 	# Builds were mended above without changes.
 	Zones.builds_changed()
 	today = so_far
+	if not old_lines.is_empty():
+		var news: Array = state.report.get_or_add("news", [])
+		news.append_array(old_lines)
+		if not state.get("awaits_start", false):
+			today.get_or_add("news", []).append_array(old_lines)
 	_luck.randomize()
 	traffic = Traffic.new(self)
 	carpentry = Carpentry.new(self)
@@ -255,24 +265,33 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 # planned, not where anyone arrives, and not in the only way through to somewhere. If there's nowhere at all, it tries again
 # next time the land's opened.
 static func _give_tank(in_state: Dictionary) -> void:
+	var spot := free_spot_near(in_state, {"what": "tank", "turn": 0}, Water.STARTER_CELL)
+	if not spot.is_empty():
+		apply(in_state, {"do": "build", "id": in_state.next_id, "build": spot.merged({"left": 0, "water": Water.TANK_HOLDS, "is_gift": true, "by": ""})})
+		in_state.gave_tank = true
+
+
+# Where this build could go nearest to near, as a copy of it with its cell, or {}: as clear as the starter tank needs. With
+# inside, every tile of it has to be one of inside's cells. Nearest first, then by y, then by x, so it's always the same.
+static func free_spot_near(in_state: Dictionary, build: Dictionary, near: Vector2i, inside := {}) -> Dictionary:
 	var blocked := Plot.blocked(in_state)
 	for ring in maxi(Plot.SIZE.x, Plot.SIZE.y):
 		var cells: Array[Vector2i] = []
 		for y in range(-ring, ring + 1):
 			for x in range(-ring, ring + 1):
 				if maxi(absi(x), absi(y)) == ring:
-					cells.append(Water.STARTER_CELL + Vector2i(x, y))
-		# Nearest first, then by y, then by x, so it's always the same one.
+					cells.append(near + Vector2i(x, y))
 		cells.sort_custom(func(one: Vector2i, other: Vector2i) -> bool:
-			var near := (one - Water.STARTER_CELL).length_squared()
-			var far := (other - Water.STARTER_CELL).length_squared()
-			return near < far if near != far else one.y < other.y if one.y != other.y else one.x < other.x)
+			var close := (one - near).length_squared()
+			var far := (other - near).length_squared()
+			return close < far if close != far else one.y < other.y if one.y != other.y else one.x < other.x)
 		for cell in cells:
-			var tank := {"what": "tank", "cell": cell, "turn": 0}
-			if _is_tank_spot(in_state, tank, blocked):
-				apply(in_state, {"do": "build", "id": in_state.next_id, "build": tank.merged({"left": 0, "water": Water.TANK_HOLDS, "is_gift": true, "by": ""})})
-				in_state.gave_tank = true
-				return
+			var spot := build.merged({"cell": cell})
+			if not inside.is_empty() and not Plot.cells_of(spot).all(func(each: Vector2i) -> bool: return inside.has(each)):
+				continue
+			if _is_tank_spot(in_state, spot, blocked):
+				return spot
+	return {}
 
 
 static func _is_tank_spot(in_state: Dictionary, tank: Dictionary, blocked: Obstacles) -> bool:

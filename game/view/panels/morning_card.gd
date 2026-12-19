@@ -13,9 +13,12 @@ const NAMING := "Waiting for the place to be named."
 # sore_until is when my back stops hurting. On the first day there's no report yet, so it just waits to start day.
 # Until the host's named the place, there's no button: the day can't start yet.
 func _init(report: Dictionary, sore_until := 0.0, day := 1, is_named := true) -> void:
-	if report.is_empty():
+	if not report.has("day"):
 		var words := Chunky.paragraph(FIRST_DAY if is_named else NAMING, WIDTH, Brush.WORDS - 1, Chunky.FAINT)
-		super([Chunky.label("Day %d" % day, Chunky.TITLE), words] + ([_go(day)] if is_named else []), 18.0)
+		var first := [Chunky.label("Day %d" % day, Chunky.TITLE), words]
+		for line in report.get("news", []):
+			first.append(Chunky.paragraph(line, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
+		super(first + ([_go(day)] if is_named else []), 18.0)
 		return
 	var rows := [Chunky.label("Day %d is done" % report.day, Chunky.TITLE)]
 	for item in report.sold:
@@ -55,7 +58,7 @@ static func sold_words(item: String, many: int) -> String:
 
 # Whatever else is worth knowing, most useful first.
 static func notes(report: Dictionary) -> Array:
-	var out := []
+	var out: Array = report.get("news", []).duplicate()
 	var ripe: Dictionary = report.get("ripe", {})
 	if not ripe.is_empty():
 		out.append("Ready to pick: %s." % ", ".join(ripe.keys().map(func(what): return "%s on %d %s" % [Things.ITEMS[what].name.to_lower(), ripe[what], "tile" if ripe[what] == 1 else "tiles"])))

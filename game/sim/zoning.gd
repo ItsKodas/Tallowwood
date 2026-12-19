@@ -151,7 +151,7 @@ func _change_cells(name: String, id: int, cells: Array, is_on: bool) -> String:
 func _goes(id: int, losing: Array) -> bool:
 	var state := _home().state
 	var zone: Dictionary = _zones()[id]
-	return zone.is_auto and not zone.is_painted and Zones.shops_in(state, id).all(func(shop): return Zones.cell_of(state, state.builds[shop]) in losing)
+	return zone.is_auto and not zone.is_painted and not zone.get("from_sign", false) and Zones.shops_in(state, id).all(func(shop): return Zones.cell_of(state, state.builds[shop]) in losing)
 
 
 static func _tiles_of(build: Dictionary) -> Array:
@@ -198,7 +198,8 @@ func _clear(zones: Array, by: String, says := false) -> bool:
 	var any := false
 	for id in zones:
 		var zone: Dictionary = _zones().get(id, {})
-		if not zone.is_empty() and zone.is_auto and not zone.is_painted and Zones.shops_in(state, id).is_empty():
+		# A zone made from an old road sign keeps its tiles, and says there's no till (see OldShops).
+		if not zone.is_empty() and zone.is_auto and not zone.is_painted and not zone.get("from_sign", false) and Zones.shops_in(state, id).is_empty():
 			if says:
 				_send(by, {"do": "zone", "id": id, "zone": null}, zone.name)
 			else:
