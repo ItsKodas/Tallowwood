@@ -25,11 +25,13 @@ static func read(folder: String, find_saves := Callable()) -> Dictionary:
 		data = _usable(Saves.read(path))
 		if data.is_empty():
 			_keep_aside(folder)
-			data = _usable(Saves.read(path + OLD))
-			if data.is_empty():
-				lost = true
-			else:
-				DirAccess.copy_absolute(path + OLD, path)
+	# Missing, or just kept aside: the copy from before the last write is still whole.
+	if data.is_empty():
+		data = _usable(Saves.read(path + OLD))
+		if not data.is_empty():
+			_restore(path, data)
+		elif FileAccess.file_exists(path + OLD) or FileAccess.file_exists(folder + FILE + ASIDE):
+			lost = true
 	var is_missing := data.is_empty()
 	if is_missing:
 		data = _rebuilt(folder, find_saves)
@@ -132,8 +134,11 @@ static func _write(folder: String, data: Dictionary) -> Error:
 	if data.get("is_newer", false):
 		return ERR_UNAUTHORIZED
 	var path := folder + FILE
-	if FileAccess.file_exists(path):
-		DirAccess.copy_absolute(path, path + OLD)
+	# Only a file that can be read replaces the copy before it, so a good copy is never lost to a bad one.
+	if FileAccess.file_exists(path) and not _usable(Saves.read(path)).is_empty():
+		var error := DirAccess.copy_absolute(path, path + OLD)
+		if error != OK:
+			return error
 	var stored := data.duplicate(true)
 	stored.erase("is_newer")
 	stored.erase("lost")
@@ -146,6 +151,14 @@ static func _usable(data: Dictionary) -> Dictionary:
 	return data if data.get("characters") is Array else {}
 
 
+# Puts the copy back as the file, crash-safe. If that fails the characters are still used from memory, and the copy
+# stays as it is.
+static func _restore(path: String, data: Dictionary) -> void:
+	var error := Saves.write(path, data)
+	if error != OK:
+		push_warning("Couldn't put the old characters file back: %s" % error_string(error))
+
+
 # A damaged file is never written over: it keeps its own name with _unopened, and _2 and so on after it.
 static func _keep_aside(folder: String) -> void:
 	var name := FILE + ASIDE
@@ -153,7 +166,9 @@ static func _keep_aside(folder: String) -> void:
 	while FileAccess.file_exists(folder + name):
 		n += 1
 		name = "%s%s_%d" % [FILE, ASIDE, n]
-	DirAccess.rename_absolute(folder + FILE, folder + name)
+	var error := DirAccess.rename_absolute(folder + FILE, folder + name)
+	if error != OK:
+		push_warning("Couldn't keep a damaged characters file aside: %s" % error_string(error))
 
 
 # The first character of someone who's played before, if anyone: from the last name typed, else from a save.

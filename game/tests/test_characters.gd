@@ -14,6 +14,7 @@ func _make() -> String:
 func _remove() -> void:
 	for file in DirAccess.get_files_at(_folder):
 		DirAccess.remove_absolute(_folder + file)
+	DirAccess.remove_absolute(_folder + Characters.FILE)
 	DirAccess.remove_absolute(_folder)
 
 
@@ -238,4 +239,35 @@ func test_change_keeps_token(c) -> void:
 	c.eq(now.look.hair, "bun", "look")
 	c.eq(now.token, mia.token, "token")
 	c.eq(Characters.change(folder, mia.id, "  ", _look()), ERR_INVALID_PARAMETER, "blank")
+	_remove()
+
+
+func test_good_old_copy_with_no_file_is_used(c) -> void:
+	var folder := _make()
+	Characters.add(folder, "Mia", _look())
+	Characters.add(folder, "Sam", _look())
+	Characters.add(folder, "Zed", _look())
+	DirAccess.remove_absolute(folder + Characters.FILE)
+	var data := Characters.read(folder, func(): return [])
+	c.eq(data.characters.size(), 2, "the old copy's characters, no rebuild")
+	c.eq(data.characters[0].name, "Mia", "first one there")
+	c.eq(data.characters[1].name, "Sam", "second one there")
+	c.ok(FileAccess.file_exists(folder + Characters.FILE), "put back")
+	c.eq(Characters.read(folder).characters.size(), 2, "and stays")
+	_remove()
+
+
+func test_failed_put_back_leaves_old_copy_alone(c) -> void:
+	var folder := _make()
+	Characters.add(folder, "Mia", _look())
+	Characters.add(folder, "Sam", _look())
+	Characters.add(folder, "Zed", _look())
+	DirAccess.remove_absolute(folder + Characters.FILE)
+	# A folder where the file belongs: nothing can be swapped in there.
+	DirAccess.make_dir_absolute(folder + Characters.FILE)
+	var before := FileAccess.get_file_as_bytes(folder + Characters.FILE + Characters.OLD)
+	var data := Characters.read(folder, func(): return [])
+	c.eq(data.characters.size(), 2, "still the old copy's, from memory")
+	Characters.add(folder, "Nia", _look())
+	c.eq(FileAccess.get_file_as_bytes(folder + Characters.FILE + Characters.OLD), before, "old copy untouched")
 	_remove()
