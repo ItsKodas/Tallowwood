@@ -3,8 +3,18 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
-## Next version
+## 0.6.0 (19 December 2026)
 
+- The Esc menu is short now: Keep playing, Settings, Invite friends, and Save and leave. Settings opens in the middle
+  with four tabs: Sound, Game, Controls and Online. It's on the title screen too.
+- Controls: change any key, and the middle and side mouse buttons can be keys too. Taking a key another action uses
+  swaps the two, or marks both if that can't be done cleanly. Reset puts one group, or everything, back. Every key cap
+  and hint in the game shows your own keys, and friends see theirs.
+- Online has the game's port, and a switch for whether it opens the port on the router.
+- 0 picks your Off hand, the same as the mouse wheel past either end of the hotbar, or clicking the box. With the Off
+  hand picked and nothing in it, you hold nothing; holding the flashlight, a click turns it on or off.
+- Holding something, any storage with some of it inside shows a small tag over it with how many it holds.
+- A Hay stockpile, under Storage: 600 grass, baled, for 20 wood. Cut grass stacks up as square bales.
 - The big 4WD wagons on the highway look like a real Aussie bush 4WD now: a black bull bar with round amber and white
   driving lights, tinted windows, side steps, two black roof bars, tall tail lights, mud flaps and chunky all-terrain
   tyres. Half of them are silver.
