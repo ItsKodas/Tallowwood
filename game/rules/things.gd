@@ -157,6 +157,8 @@ const BUILDS := {
 		"about": "600 bricks, for the building beside it and anything near."},
 	"gravel_stockpile": {"name": "Gravel stockpile", "in": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["gravel"], "is_stockpile": true,
 		"about": "600 gravel, for the building beside it and anything near."},
+	"grass_stockpile": {"name": "Hay stockpile", "in": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["grass"], "is_stockpile": true,
+		"about": "600 grass, baled, for the building beside it and anything near."},
 	"sign": {"name": "Road sign", "in": "Selling", "cost": {"wood": 5, "sticks": 2}, "hits": 4, "size": Vector2i(2, 1), "by_road": true,
 		"about": "Goes beside the highway, so drivers stop."},
 	"prep_table": {"name": "Prep table", "in": "Kitchen", "cost": {"planks": 6, "wood": 2}, "hits": 3, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.7),

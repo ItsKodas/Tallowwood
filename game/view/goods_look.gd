@@ -204,6 +204,15 @@ static func heap(blocks: Blocks, item: String, pieces: int) -> void:
 				var at := Vector3((i % 5 - 2) * size.x, 0.1 + i / 20 * size.y, (i / 5 % 4 - 1.5) * size.z)
 				for course in 2:
 					blocks.box(at + Vector3.UP * (course + 0.5) * size.y / 2.0, Vector3(size.x - 0.03 - course * 0.02, size.y / 2.0 - 0.015, size.z - 0.03), Paint.BRICKS[(i + i / 5 + course) % 3])
+		"grass":
+			# Square bales in rows, three deep and four along, each with two ties round it. Two pieces make a bale.
+			var bale := Vector3(HEAP_WIDE / 4.0, 0.4, 0.54)
+			for i in ceili(pieces / 2.0):
+				var at := Vector3((i % 4 - 1.5) * bale.x, 0.1 + (i / 12 + 0.5) * bale.y, (i / 4 % 3 - 1.0) * bale.z)
+				at.x += luck.randf_range(-0.03, 0.03)
+				blocks.box(at, bale - Vector3(0.05, 0.02, 0.04), Paint.HAY.darkened(0.06 * ((i + i / 4 + i / 12) % 3)))
+				for tie in [-0.22, 0.22]:
+					blocks.box(at + Vector3(tie * bale.x, 0.0, 0.0), Vector3(0.04, bale.y - 0.01, bale.z - 0.02), Paint.HAY.darkened(0.35))
 		_:
 			# A mound, with each layer smaller than the one below.
 			var done := 0
