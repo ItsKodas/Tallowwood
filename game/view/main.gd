@@ -193,6 +193,7 @@ func _ready() -> void:
 	tray.tool_picked.connect(build_mode.pick_tool)
 	tray.side_changed.connect(build_mode.set_side)
 	tray.top_down_pressed.connect(build_mode.toggle_top_down)
+	tray.follow_toggled.connect(build_mode.set_follow)
 	tray.selection_card.pressed.connect(func(): hands.delete_selection())
 	hands.selection_changed.connect(_on_selection_changed)
 	hands.asks_to_take_down.connect(_ask_to_take_down)
