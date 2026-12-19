@@ -96,6 +96,25 @@ func test_called_back_from_a_trip_the_moment_someone_queues(t):
 	t.eq(everywhere("pumpkins"), 40, "nothing lost on the way")
 
 
+# Called away mid-walk: a hand on their way to a table turns for the till the step it's theirs, not once they get there.
+func test_a_claim_stops_a_walk_under_way(t):
+	shop()
+	land._spots[SAM] = AWAY
+	fill(crate_in, {"lettuces": 2, "tomatoes": 2, "radishes": 2})
+	var shopper := held_shopper()
+	var ash := handy("Ash", Staff.ANYWHERE, Vector2(40.5, 5.5))
+	t.ok(drive_until(func(): return ash.get("table", 0) == table and ash.way.size() > 3, 30.0), "on the way to the table")
+	land.traffic.shoppers.append(shopper)
+	t.ok(drive_until(func(): return ash.get("till", 0) == counter, 1.0), "claimed")
+	var behind := Vector2i(Dishes.behind(land.state, land.state.builds[counter]).floor())
+	var was: float = ash.at.distance_to(Vector2(behind) + Vector2.ONE * 0.5)
+	drive(0.1)
+	t.ok(not ash.has("table"), "the table's dropped")
+	t.ok(ash.way.is_empty() or ash.way[-1] == behind, "heading for the till: %s" % [ash.way])
+	drive(1.0)
+	t.ok(ash.at.distance_to(Vector2(behind) + Vector2.ONE * 0.5) < was - 1.0, "and nearer it")
+
+
 func test_with_nobody_waiting_they_restock_their_zone(t):
 	shop()
 	land._spots[SAM] = AWAY
@@ -305,6 +324,7 @@ func test_four_hands_step_quickly_on_a_full_land(t):
 			one.marker = -1
 			one.wait = 0.0
 			one.erase("table")
+			one.erase("looking")
 			land.staff.trips.put_away_now(one)
 		var made: int = land.staff.trips.plans_made
 		var began := Time.get_ticks_usec()
@@ -315,3 +335,74 @@ func test_four_hands_step_quickly_on_a_full_land(t):
 	# uses) plus 1 ms for the claim pass (test_claiming_is_quick_on_a_full_land), 6 ms in all.
 	print("  four hands' step took %d us warm (budget 6 ms)" % warm)
 	t.ok(warm < 12000, "warm under 12 ms: %d us" % warm)
+
+
+# Cold, as on a busy shop: nothing remembered, and the plot just changed (any set_build moves plan_marker). Each step does
+# at most one slow look across the crew, a Stocking.plan or a wanted_dish, never both, and the counts check that directly.
+# The hands stand in the first shop, with someone waiting at its counter, so the claim pass finds a way too.
+#
+# The bar comes from this land's own costs, timed here on the same PC, so a busy PC moves it too: the steps with no slow
+# look (the claim pass, the Help Wanted look in _applicants and the rest), plus the slower of one Stocking.plan just after
+# a change and the slowest single wanted_dish of the eight tables, plus half the quicker of those two for noise. A step that
+# did both would need the whole of the quicker one on top, so it wouldn't fit.
+func test_a_cold_step_does_one_slow_look(t):
+	full_land()
+	land.state.hour = 12.0
+	var names := ["Ash", "Bo", "Cy", "Di"]
+	for i in names.size():
+		handy(names[i], Staff.ANYWHERE, Vector2(10.5 + i, 16.5))
+	var spot: int = Zones.serving_in(land.state, 1)[0]
+	var staff: Staff = land.staff
+	var best := 1 << 30
+	var quiet := 1 << 30
+	var both := 0
+	var looks := 0
+	for run in 5:
+		for one in staff.walkers:
+			for field in ["till", "table", "looking", "lot"]:
+				one.erase(field)
+			one.plan_in = 0.0
+			one.marker = -1
+			one.wait = 0.0
+			staff.trips.put_away_now(one)
+		staff._unwanted.clear()
+		staff._reaches.clear()
+		var marker: int = land.plan_marker
+		land.set_build(spot, {"waiting": 1})
+		assert(land.plan_marker != marker)
+		var worst := 0
+		var worst_quiet := 0
+		for step in 14:
+			var plans: int = staff.trips.plans_made
+			var asks: int = staff.asks_made
+			var began := Time.get_ticks_usec()
+			staff.step(0.05)
+			var took := Time.get_ticks_usec() - began
+			var did: int = staff.trips.plans_made - plans + staff.asks_made - asks
+			looks += did
+			if did > 1:
+				both += 1
+			if did == 0:
+				worst_quiet = maxi(worst_quiet, took)
+			worst = maxi(worst, took)
+		best = mini(best, worst)
+		if worst_quiet > 0:
+			quiet = mini(quiet, worst_quiet)
+	var plan_us := 1 << 30
+	var at: Vector2 = staff.walkers[0].at
+	for i in 5:
+		land.set_build(spot, {"waiting": 1 + i % 2})
+		var began := Time.get_ticks_usec()
+		Stocking.plan(land.state, at, staff.trips.held, [])
+		plan_us = mini(plan_us, Time.get_ticks_usec() - began)
+	var ask_us := 0
+	for zone in range(1, 9):
+		land.set_build(spot, {"waiting": 1 + zone % 2})
+		var began := Time.get_ticks_usec()
+		Staff.wanted_dish(land, "Ash", land.state.builds[Zones.prep_tables_in(land.state, zone)[0]])
+		ask_us = maxi(ask_us, Time.get_ticks_usec() - began)
+	var bar := quiet + maxi(plan_us, ask_us) + mini(plan_us, ask_us) / 2
+	print("  a cold step took %d us at worst (best of 5): quiet steps %d us, one plan %d us, one wanted_dish %d us at most; bar %d us" % [best, quiet, plan_us, ask_us, bar])
+	t.eq(both, 0, "never a plan and a wanted_dish in one step")
+	t.ok(looks > 0 and quiet < 1 << 30, "they looked, and had quiet steps")
+	t.ok(best < bar, "a cold step under %d us: %d us" % [bar, best])

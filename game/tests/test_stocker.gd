@@ -33,8 +33,14 @@ func test_a_stocker_is_one_of_the_four(t):
 	t.eq(land.state.get("applicant", {}), {}, "four on staff, nobody asks")
 	land.change({"do": "staff", "name": "Other", "staff": {}})
 	land.staff._until_applicant = 0.0
-	drive_staff(300.0)
-	t.ok(not land.state.get("applicant", {}).is_empty() or land.traffic.vehicles.any(func(one): return one.has("applying")), "with room for one, someone comes")
+	# Watched the whole time: one who came and went before the end still came.
+	var came := false
+	for i in int(300.0 / 0.05):
+		drive_staff(0.05)
+		if not land.state.get("applicant", {}).is_empty() or land.traffic.vehicles.any(func(one): return one.has("applying")):
+			came = true
+			break
+	t.ok(came, "with room for one, someone comes")
 
 
 func test_a_stocker_parks_by_the_help_wanted_sign(t):

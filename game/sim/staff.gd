@@ -78,6 +78,8 @@ func _home() -> Homestead:
 func clear() -> void:
 	walkers.clear()
 	trips.clear()
+	_unwanted.clear()
+	_reaches.clear()
 
 
 # A build's been moved: anyone carrying to it or from it looks for it again.
@@ -259,6 +261,7 @@ func _go_home(walker: Dictionary) -> void:
 	if walker.get("till", 0) != 0:
 		_release(walker)
 	walker.erase("table")
+	walker.erase("looking")
 	if home.state.get("prepping", {}).has(walker.name):
 		home.kitchen.stop(walker.name)
 	_put_back(walker)
@@ -310,6 +313,7 @@ func _work(walker: Dictionary, seconds: float) -> void:
 		if walker.get("till", 0) != 0:
 			_release(walker)
 		walker.erase("table")
+		walker.erase("looking")
 		walker.erase("lot")
 	if not one.job in ["counter", "needed"] and (walker.carries != "" or walker.doing == "fetching"):
 		_put_back(walker)
@@ -927,12 +931,15 @@ func could_serve(till: int) -> bool:
 # their zone, and with nothing to carry make what's wanted at a prep table. On their walker, host only (never saved or
 # sent): till, the till they've claimed, table, the prep table they're using, and lot, true while they make a lot there.
 
-# Whether someone has planned (Stocking.plan, help or tidy) this step already: one plan a step, whatever the crew.
+# Whether someone has had this step's slow look already: a plan (Stocking.plan, help or tidy) or a wanted_dish. One a step,
+# whatever the crew.
 var _planned := false
-# Tills a hand standing on a tile could walk to, while the plot's unchanged: {Vector3i(till, x, y): true}.
+# How many times a Whatever's-needed hand has asked wanted_dish, as trips.plans_made counts plans.
+var asks_made := 0
+# Tills a hand standing on a tile could walk to, while what's in the way is unchanged: {Vector3i(till, x, y): true}.
 var _reaches := {}
 var _reaches_for := []
-# Prep tables found with nothing wanted: {id: [plan_marker, hour]}. See _is_wanted.
+# Prep tables found with nothing wanted: {id: [plan_marker, hour]}. See _look_at_tables.
 var _unwanted := {}
 
 
@@ -1004,8 +1011,11 @@ func _still_claims(walker: Dictionary) -> bool:
 func _claim(walker: Dictionary, till: int) -> void:
 	walker.till = till
 	walker.erase("table")
+	walker.erase("looking")
 	walker.erase("lot")
+	# Whatever walk they're on, to a table, the sign or aside, stops here: they turn for the till next.
 	if not walker.has("trip"):
+		walker.way = []
 		return
 	var spot := _behind_spot(_home().state.builds[till])
 	if walker.trip.get("back", false):
@@ -1062,12 +1072,16 @@ func _needed(walker: Dictionary, one: Dictionary) -> void:
 		walker.erase("lot")
 		walker.erase("table")
 		walker.plan_in = 0.0
-	if not walker.has("table") and walker.get("plan_in", 0.0) <= 0.0:
-		# Someone's planned this step already: try again next step.
+	# Partway through the tables, one a step.
+	if walker.has("looking") and not walker.has("table"):
+		_look_at_tables(walker)
+	elif not walker.has("table") and walker.get("plan_in", 0.0) <= 0.0:
+		# Someone's had this step's slow look already: try again next step.
 		if _planned:
 			walker.doing = "idle"
 			return
 		walker.plan_in = PLANS_EVERY
+		var tables := _tables_for(walker, one)
 		if _looks_again(walker):
 			# Merge note: on claude/deeper-cooking, run the zoned shop bin_run before this plan, as a Stocker does.
 			var trip := Stocking.plan(state, walker.at, trips.held, zones_for(state, one))
@@ -1075,9 +1089,10 @@ func _needed(walker: Dictionary, one: Dictionary) -> void:
 				trips.start(walker, trip)
 				if walker.has("trip"):
 					return
-		var picked := _table_for(walker, one)
-		if picked != 0:
-			walker.table = picked
+		# The tables are looked at from next step on if this one's had its plan.
+		if not tables.is_empty():
+			walker.looking = tables
+			_look_at_tables(walker)
 	var table: int = walker.get("table", 0)
 	if table != 0:
 		if _is_table_free(walker, table):
@@ -1089,7 +1104,10 @@ func _needed(walker: Dictionary, one: Dictionary) -> void:
 				return
 			walker.doing = "at_post"
 			walker.facing = (Plot.middle_of(post) - walker.at).angle()
-			var dish := wanted_dish(home, walker.name, post) if state.hour < MAKES_UNTIL else ""
+			# What to make is a slow look too: with this step's had, next step.
+			if _planned:
+				return
+			var dish := _ask(walker, post) if state.hour < MAKES_UNTIL else ""
 			if dish != "" and home.kitchen.prep(walker.name, table, dish) == "":
 				walker.wait = 1.0
 				return
@@ -1100,13 +1118,12 @@ func _needed(walker: Dictionary, one: Dictionary) -> void:
 		_step_over(walker)
 
 
-# The nearest prep table in their Works in (any for Anywhere) that's free for them and has something wanted, before
-# MAKES_UNTIL, a tie to the lower id. 0 for none. wanted_dish is asked only as often as it takes.
-func _table_for(walker: Dictionary, one: Dictionary) -> int:
-	var home := _home()
-	var state := home.state
+# The prep tables they could make something at, nearest first (a tie to the lower id): in their Works in (any for Anywhere)
+# and free for them, before MAKES_UNTIL. Nothing's asked of them yet; _look_at_tables does that.
+func _tables_for(walker: Dictionary, one: Dictionary) -> Array:
+	var state := _home().state
 	if state.hour >= MAKES_UNTIL:
-		return 0
+		return []
 	var zone := works_in(state, one)
 	var tables := []
 	for each: int in ([zone] if zone != ANYWHERE else Zones.index(state).keys()):
@@ -1118,25 +1135,43 @@ func _table_for(walker: Dictionary, one: Dictionary) -> int:
 		var near := at.distance_to(Plot.middle_of(state.builds[a]))
 		var far := at.distance_to(Plot.middle_of(state.builds[b]))
 		return near < far if near != far else a < b)
-	for id: int in tables:
-		if _is_wanted(walker, id):
-			return id
-	return 0
+	return tables
 
 
-# Whether this table has something wanted (wanted_dish). One found with nothing isn't asked about again until something on
-# the plot changes or REPLANS_AFTER passes, the rule a Stocker plans by: wanted_dish looks through the table's storage, too
-# slow to ask of every table each time a hand looks for one.
-func _is_wanted(walker: Dictionary, id: int) -> bool:
+# The next of the tables they're looking through (walker.looking), at most one wanted_dish a step across the crew, and
+# never in a step someone's planned: wanted_dish looks through the table's storage, as slow as a plan on a big land. Tables
+# no longer free, and those found with nothing wanted since the plot last changed (within REPLANS_AFTER), are passed over
+# without asking. The first with something wanted is their table.
+func _look_at_tables(walker: Dictionary) -> void:
 	var home := _home()
-	var was: Array = _unwanted.get(id, [])
-	if not was.is_empty() and was[0] == home.plan_marker and fposmod(home.state.hour - was[1], 24.0) * Day.SECONDS_AN_HOUR < REPLANS_AFTER:
-		return false
-	if wanted_dish(home, walker.name, home.state.builds[id]) != "":
-		_unwanted.erase(id)
-		return true
-	_unwanted[id] = [home.plan_marker, home.state.hour]
-	return false
+	var state := home.state
+	var looking: Array = walker.looking
+	while not looking.is_empty():
+		var id: int = looking[0]
+		var was: Array = _unwanted.get(id, [])
+		var is_known: bool = not was.is_empty() and was[0] == home.plan_marker and fposmod(state.hour - was[1], 24.0) * Day.SECONDS_AN_HOUR < REPLANS_AFTER
+		if state.hour >= MAKES_UNTIL or is_known or not _is_table_free(walker, id):
+			looking.pop_front()
+			continue
+		if _planned:
+			return
+		looking.pop_front()
+		if _ask(walker, state.builds[id]) != "":
+			_unwanted.erase(id)
+			walker.table = id
+			walker.erase("looking")
+			return
+		_unwanted[id] = [home.plan_marker, state.hour]
+		break
+	if looking.is_empty():
+		walker.erase("looking")
+
+
+# wanted_dish, counted as this step's slow look.
+func _ask(walker: Dictionary, table: Dictionary) -> String:
+	_planned = true
+	asks_made += 1
+	return wanted_dish(_home(), walker.name, table)
 
 
 # A finished prep table nobody else (staff or us) is making something at, that's no Prep hand's post and no other walker's
@@ -1161,14 +1196,15 @@ func _behind_spot(build: Dictionary) -> Vector2:
 	return Vector2(Vector2i(Dishes.behind(_home().state, build).floor())) + Vector2.ONE * 0.5
 
 
-# Whether they could walk from where they are to stand behind this till. A way found is remembered until the plot changes;
-# one that isn't there is cheap to ask about again anyway, since Plot.way remembers where it's looked.
+# Whether they could walk from where they are to stand behind this till. A way found is remembered until what's in the way
+# changes: it's worked out again (anything built, moved or taken down, walls, floors) or a car parks or leaves. Sales and
+# queues don't touch it. One that isn't there is cheap to ask about again anyway, since Plot.way remembers where it's looked.
 func _can_reach(walker: Dictionary, till: int) -> bool:
 	var home := _home()
 	var blocked := home.in_the_way()
-	if _reaches_for.size() != 2 or _reaches_for[0] != home.plan_marker or not is_same(_reaches_for[1], blocked):
+	if _reaches_for.size() != 2 or not is_same(_reaches_for[0], blocked) or _reaches_for[1] != blocked._cars_changed:
 		_reaches.clear()
-		_reaches_for = [home.plan_marker, blocked]
+		_reaches_for = [blocked, blocked._cars_changed]
 	var from := Vector2i(walker.at.floor())
 	var key := Vector3i(till, from.x, from.y)
 	if _reaches.has(key):
