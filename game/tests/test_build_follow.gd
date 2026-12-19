@@ -86,6 +86,7 @@ func test_a_right_drag_stops_following(t):
 	await open_main()
 	press(KEY_B)
 	await switch()
+	t.ok(main.build_mode.follows, "on before the drag")
 	var middle := Vector2(main.get_viewport().get_visible_rect().size / 2.0)
 	main.build_mode.press_right(middle)
 	main.build_mode.slide_right(middle + Vector2(2, 1), true)
@@ -123,4 +124,35 @@ func test_both_rows_have_it(t):
 	for button in main.tray._follows:
 		t.ok(button.button_pressed, "both show it")
 		t.ok(button.tooltip_text != "", "")
+	close_main()
+
+
+func test_with_swap_the_walking_keys_pan_away(t):
+	await open_main()
+	Keys.build_swap = true
+	press(KEY_B)
+	await switch()
+	Input.action_press("pan_up")
+	await frames(10)
+	Input.action_release("pan_up")
+	await frames()
+	t.ok(main.build_mode.follows, "the Pan keys walk me now, and the camera comes along")
+	t.ok(main.build_mode.eye.is_equal_approx(main.folks.spot), "%s" % main.build_mode.eye)
+	Input.action_press("move_up")
+	await frames(10)
+	Input.action_release("move_up")
+	await frames()
+	t.ok(not main.build_mode.follows, "the walking keys pan, so they let go of me")
+	t.ok(not follow_button().button_pressed, "")
+	close_main()
+
+
+func test_at_the_edge_it_keeps_following(t):
+	await open_main()
+	press(KEY_B)
+	await switch()
+	main.folks.spot = MapView.AREA.end + Vector2(5, 5)
+	main.build_mode.step(0.016)
+	t.ok(main.build_mode.follows, "")
+	t.eq(main.build_mode.eye, MapView.AREA.end, "the camera stops at the edge of the land")
 	close_main()
