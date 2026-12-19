@@ -160,9 +160,15 @@ var _tickets := 0
 # Bumped whenever a tile stops being claimed, wanted or under a strip vehicle, or the lane map changes: when a car that
 # was refused might not be. A car that was refused only tries again once it has been.
 var _version := 0
+# Counts up whenever a car's wants go, so a waiting car marks its own again: some may be free to it now.
+var _dropped := 0
 # {tile: id}: strip tiles under a vehicle on the strip, or that one pulling in can't stop short of now. Kept while any car
 # has a route.
 var _strip := {}
+# Every strip vehicle's id, x, y and speed pulling in, as last step: unchanged, so is _strip.
+var _strip_key := []
+# {id: [[x, y, speed], tiles]}: each strip vehicle's tiles, as last worked out.
+var _strip_of := {}
 var _map: LaneMap
 # cells_in_use(), worked out when it's first asked for in a step, or null.
 var _in_use: Variant = null
@@ -183,6 +189,8 @@ func clear() -> void:
 	_wanted.clear()
 	_wanting.clear()
 	_strip.clear()
+	_strip_key.clear()
+	_strip_of.clear()
 	_bump()
 	_home().staff.clear()
 	shoppers.clear()
@@ -808,13 +816,14 @@ func _room_ahead(vehicle: Dictionary) -> float:
 		var is_let_in: bool = other.kind == "ambulance" and other.doing == LEAVING and other.speed > 0.0 and vehicle.way < 0
 		var is_in_lane: bool = absf(other.y - vehicle.y) < 1.2 or is_let_in
 		# One in a car park is only in the way while some of it's still in the near lane, or it's going out onto it.
-		if is_in_car_park(other):
+		var is_other_in: bool = is_in_car_park(other)
+		if is_other_in:
 			is_in_lane = vehicle.way < 0 and (other.y < Plot.ROAD_EDGE + LENGTHS[other.kind] / 2.0 or other.doing == BACKING_OUT and other.get("goes", false))
 		# And one turning off the road goes across the strip, not along it, so nobody on the strip is in its way, once
 		# they're out of the lane.
 		elif is_in_car_park(vehicle) and is_on_strip(other) and other.y > Plot.ROAD_EDGE:
 			is_in_lane = false
-		var is_crossing: bool = crossing.has(other.id) and is_in_car_park(other)
+		var is_crossing: bool = is_other_in and not crossing.is_empty() and crossing.has(other.id)
 		if other.id != vehicle.id and (is_in_lane or is_crossing) and not (vehicle.doing in [PULLING_IN, LEAVING] and _is_waiting(other) and other.doing != DRIVING):
 			var ahead: float = (other.x - vehicle.x) * vehicle.way
 			if ahead > 0.0 and ahead - (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0 < room:
@@ -1256,13 +1265,31 @@ func _watch_strip() -> void:
 	var map := LaneMap.of(_home().state)
 	if map != _map:
 		_map = map
+		# A way out worked out again may not go over where it was blocked.
+		for one in vehicles:
+			one.erase("blocked_at")
 		_bump()
-	var strip := {}
+	# Where every strip vehicle is, and how fast one pulling in goes: the same as last step, the same tiles.
+	var key := []
 	if vehicles.any(func(one: Dictionary) -> bool: return one.has("lot") and (one.doing != IN_SPACE or one.has("wants_out"))):
 		for one in vehicles:
 			if is_on_strip(one):
-				for tile in _on_strip(one):
-					strip[tile] = one.id
+				key.append_array([one.id, one.x, one.y, one.speed if one.doing == PULLING_IN else 0.0])
+	if key == _strip_key:
+		return
+	_strip_key = key
+	var strip := {}
+	var kept := {}
+	for one in vehicles:
+		if not key.is_empty() and is_on_strip(one):
+			# Most of them haven't moved since last step.
+			var at := [one.x, one.y, one.speed if one.doing == PULLING_IN else 0.0]
+			var was: Array = _strip_of.get(one.id, [])
+			var tiles: Array = was[1] if not was.is_empty() and was[0] == at else _on_strip(one)
+			kept[one.id] = [at, tiles]
+			for tile: Vector2i in tiles:
+				strip[tile] = one.id
+	_strip_of = kept
 	var is_freed := false
 	for tile: Vector2i in _strip:
 		if not strip.has(tile):
@@ -1320,13 +1347,16 @@ func _hold(vehicle: Dictionary, _seconds: float) -> void:
 		vehicle.blocked_by = 0
 
 
-# Adds 1 to, or takes 1 from, its hold on each tile of point i. Whether it let go of any tile altogether. Neighbouring
-# points share most of their tiles, so mostly it doesn't.
+# Adds 1 to, or takes 1 from, its hold on each tile of point i. Whether this car let go of a tile. Neighbouring points
+# share most of their tiles, so mostly it doesn't.
 func _hold_point(vehicle: Dictionary, i: int, by: int) -> bool:
 	var id: int = vehicle.id
 	var is_freed := false
 	for tile: Vector2i in vehicle.cells[i]:
-		var holders: Dictionary = _claims.get_or_add(tile, {})
+		var holders: Variant = _claims.get(tile)
+		if holders == null:
+			holders = {}
+			_claims[tile] = holders
 		var many: int = holders.get(id, 0) + by
 		if many > 0:
 			holders[id] = many
@@ -1345,6 +1375,26 @@ func _hold_point(vehicle: Dictionary, i: int, by: int) -> bool:
 func _claim(vehicle: Dictionary, i: int, tier: int) -> bool:
 	if vehicle.get("tried", -1) == _version:
 		return false
+	# Still blocked on the tile it was last refused for, with no wants dropped since it marked its own: refused again,
+	# without going over the whole move.
+	var last: Variant = vehicle.get("blocked_at")
+	if last != null and last[0] == i and vehicle.get("marked", -1) == _dropped:
+		var at: Vector2i = last[1]
+		var on_it: Variant = _claims.get(at)
+		var by := 0
+		if on_it != null and (on_it.size() > 1 or not on_it.has(vehicle.id)):
+			for other: int in on_it:
+				if other != vehicle.id:
+					by = other
+					break
+			vehicle.stopped_for = "claim"
+		elif _strip.has(at):
+			by = _strip[at]
+			vehicle.stopped_for = "strip"
+		if by != 0:
+			vehicle.blocked_by = by
+			vehicle.tried = _version
+			return false
 	var moves: PackedInt32Array = vehicle.moves
 	var to := i
 	var is_move := false
@@ -1363,21 +1413,26 @@ func _claim(vehicle: Dictionary, i: int, tier: int) -> bool:
 	var holder := 0
 	var wanter := 0
 	var why := "claim"
+	var blocked_at := Vector2i.ZERO
 	for j in range(i, to + 1):
 		for tile: Vector2i in cells[j]:
-			if seen.has(tile):
-				continue
-			seen[tile] = true
-			var holders: Dictionary = _claims.get(tile, {})
-			if holders.size() > 1 or holders.size() == 1 and not holders.has(id):
+			# A point's own tiles are each there once; a move's points share most of theirs.
+			if to > i:
+				if seen.has(tile):
+					continue
+				seen[tile] = true
+			var holders: Variant = _claims.get(tile)
+			if holders != null and (holders.size() > 1 or not holders.has(id)):
 				for other: int in holders:
 					if other != id:
 						holder = other
 						break
+				blocked_at = tile
 				break
 			if _strip.has(tile):
 				holder = _strip[tile]
 				why = "strip"
+				blocked_at = tile
 				break
 			if holds_nothing and wanter == 0:
 				var wants: Variant = _wanted.get(tile)
@@ -1389,7 +1444,8 @@ func _claim(vehicle: Dictionary, i: int, tier: int) -> bool:
 		for j in range(i, to + 1):
 			_hold_point(vehicle, j, 1)
 		vehicle.held_to = to
-		vehicle.erase("tried")
+		for key in ["tried", "blocked_at", "marked"]:
+			vehicle.erase(key)
 		if is_move:
 			_drop_wants(vehicle)
 		# More claimed can't let a refused car through, so it isn't a change for them.
@@ -1397,6 +1453,11 @@ func _claim(vehicle: Dictionary, i: int, tier: int) -> bool:
 		return true
 	vehicle.stopped_for = why
 	vehicle.blocked_by = holder if holder != 0 else wanter
+	if holder != 0:
+		vehicle.blocked_at = [i, blocked_at]
+	else:
+		vehicle.erase("blocked_at")
+	vehicle.marked = _dropped
 	if is_move and ticket == null:
 		# With a ticket now, it may come before the car that refused it, so it tries again next step.
 		_want(vehicle, tier, i, to)
@@ -1443,6 +1504,7 @@ func _drop_wants(vehicle: Dictionary) -> void:
 	for tile: Vector2i in mine:
 		if _wanted.get(tile, [0, 0, 0])[2] == id:
 			_wanted.erase(tile)
+	_dropped += 1
 	_bump()
 
 
@@ -1455,7 +1517,7 @@ func _let_go(vehicle: Dictionary) -> void:
 		if is_freed:
 			_bump()
 	_drop_wants(vehicle)
-	for key in ["cells", "moves", "held_from", "held_to", "ticket", "tried", "stopped_for", "blocked_by"]:
+	for key in ["cells", "moves", "held_from", "held_to", "ticket", "tried", "stopped_for", "blocked_by", "blocked_at", "marked"]:
 		vehicle.erase(key)
 	_in_use = null
 
