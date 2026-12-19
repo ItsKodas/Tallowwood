@@ -36,7 +36,8 @@ of the lane, and parked cars in a cheap layer. A fourth reviewer then checked th
 (`review-fixes.md`, model in `review-fixes/`). It found three more, now fixed here: waiting turns that stopped cars
 already on their way froze the car park for good in 23 of 24 model runs (now only cars that hold nothing wait for
 turns: 0 freezes, 0 backstops); a push ended the moment it began; and a roadside car pulling in could wait forever on a
-leaver that waited for it.
+leaver that waited for it. A fifth check (`review-fixes-2.md`) confirmed the model's numbers under these rules and found
+a timing race in that last fix, a test that couldn't pass, and a test that spaces-last broke; all fixed here.
 
 **The owner decided (19 December 2026):**
 - A car that can't get its turn in yet waits in the near lane, holding up the traffic behind it.
@@ -229,8 +230,8 @@ leaver that waited for it.
       below). Wants don't stop a car that already holds tiles: only claims do.
     - **Speed.** Its target speed is at most `sqrt(2 * BRAKES * maxf(along[held_to] - at, 0.0))` while `held_to` isn't
       the last point, and `at` is clamped to `along[held_to]` (Task 4's push excepted).
-    - A move that was refused is tried again only when `_claims`, `_wanted` or the strip tiles changed since (one
-      version number, bumped by all three), so a car waiting for 60 tiles doesn't test them every frame. That includes
+    - A move that was refused is tried again only when `_claims`, `_wanted`, the strip tiles or the `LaneMap` changed
+      since (one version number, bumped by all four), so a car waiting for 60 tiles doesn't test them every frame. That includes
       `_start_out` for a car waiting in its space.
   - **Waiting turns (they only hold back cars that hold nothing).** A car refused a move takes a ticket, if it has
     none: `[0, n]` for a booked car on the road (the near lane has priority), `[1, n]` for a car already on its way,
@@ -263,13 +264,21 @@ leaver that waited for it.
     `even_if_busy`. `_no_place` always counts `today.no_space`.
   - **Strip vehicles.** While any car has a route, the tiles under every vehicle that `is_on_strip` (an axis-aligned
     rectangle at its x, y, `LENGTHS[kind]` by `2 * HALF_WIDE`, rows -2 and -1 only) can't be claimed. A car refused for
-    one has `stopped_for = "strip"`. The other way round: in `_room_ahead`, a car `PULLING_IN` or `LEAVING` counts a
-    car-park car whose body reaches the strip (any `cells` tile it holds with `y < 0`, in the mover's x range) as in its
-    way, and while it's stopped for one it keeps `waits_for`, that car's id.
+    one has `stopped_for = "strip"`.
+  - **A car pulling in that can't stop in time goes first.** For claims, the row -2/-1 tiles a `PULLING_IN` car will
+    still sweep on its way to its spot count as under it as soon as it couldn't stop before them
+    (`x - speed² / (4 * BRAKES)` is past their east edge minus `GAP`, for a car heading west). So a leaver about to
+    claim its strip tiles waits a moment (`"strip"`) instead of backing into a car that can't stop.
+  - **The other way round.** In `_room_ahead`, a car `PULLING_IN` or `LEAVING` counts as in its way any car
+    `is_in_car_park` holding a tile in rows -2/-1 that the mover's own body will sweep on its way. While that is the
+    nearest limit in `_room_ahead` (at any speed: a car closing on its stop never reaches exactly 0), it keeps
+    `waits_for`, that car's id, and clears it otherwise.
   - **No waiting on each other at the road.** In `_road_clear_at`, a car `BACKING_OUT` doesn't count a car whose
-    `waits_for` is its own id. (A roadside spot can be 2 tiles from a crossing, so a car pulling in to it crosses the
-    exit half while a leaver waits there for the road. Without this, each waits for the other for good: the fix
-    check, C-C.)
+    `waits_for` is its own id, when that car's nearer end is at least `GAP` from the leaver's furthest point on the road
+    (the way out's points with `y < -2`). (A roadside spot can be 2 tiles from a crossing, so a car pulling in to it
+    crosses the exit half while a leaver waits there for the road. Without this, each waits for the other for good: the
+    fix check, C-C. The two rules together also close the race where a fast pull-in car stops inside the leaver's
+    turn: review-fixes-2 I-1.)
   - **Stopped traffic lets a car out.** In `_road_clear_at`, when `vehicle` is `BACKING_OUT`, a near-lane `DRIVING` car
     with `speed < 0.1` whose nearer end is past the leaver's turn
     (`other.x - LENGTHS[other.kind] / 2 > x + CarParkRoute.TURNS + LENGTHS[vehicle.kind] / 2 + GAP`) doesn't count.
@@ -299,7 +308,8 @@ leaver that waited for it.
       park, and both are `IN_SPACE` within 60 s.
     - `test_many_cars_never_touch` (on `roomy` and on `two_ways`): `customers(24, 3.0, 420.0)` with `invariants`, and a
       `quiet_car()` every 6 s for the first 300 s. Also assert that some car moves in the car park in every 30 s window
-      while any car is in it (a frozen car park otherwise passes the invariants). Every customer booked a `lot` (assert); at least 4 cars were moving in the car parks at
+      while any car is in it (a frozen car park otherwise passes the invariants). Every customer booked a `lot` or was counted in
+      `today.no_space` (with drivers waiting in their spaces last, the odd one finds the car park full); at least 4 cars were moving in the car parks at
       once at some step (assert, and print the most); at the end every car has gone, `in_spaces`, `claims()` and
       `wanted()` are empty, and `pushed_through == 0`. On `two_ways`, some ways in start on each crossing.
     - The same on the biggest car park, with 40 customers: `invariants` hold and every car leaves (junctions with
@@ -322,9 +332,11 @@ leaver that waited for it.
     - `test_stopped_traffic_lets_a_car_out`: a car at its hold point, and a `quiet_car()` held still (`speed 0`,
       `cruise 0`) 10 tiles behind where it joins: it goes, and never `bodies_touch`es it. Held 3 tiles behind: it waits.
       The same held car beside a roadside car pulling out (`parked_on_roadside`, driver back): that car waits, as before.
-    - `test_strip_cars_and_car_park_cars_keep_apart`: a roadside car pulling in to the spot nearest the crossing on its
-      west side (2 tiles from the kept-clear columns) while a car backs out and waits at its hold point: `invariants`
-      hold throughout, and both have finished (one parked, one back on the road) within 30 s.
+    - `test_strip_cars_and_car_park_cars_keep_apart`: a roadside **car** (not a ute) pulling in to the spot nearest the
+      crossing on its west side (next to the kept-clear columns, 2 tiles from the driveway) while a car backs out of the
+      car park towards its hold point. Sweep the roadside car's start over 20 offsets 0.25 s apart: in every one,
+      `invariants` hold, no two bodies touch on the road either, and both have finished (one parked, one back on the
+      road) within 30 s.
     - `test_claims_go_with_the_car`: after each of these, the car's id is in no `claims()` or `wanted()` entry and no inner
       dictionary is empty: (a) a car parks; (b) a car rejoins the road; (c) a rung visitor with no seat parks and backs
       out in one step (only its way out is held, right after); (d) `end_day()` with three cars moving.
@@ -442,9 +454,9 @@ leaver that waited for it.
     stay put; and the stopped-car push (`fast <= 0`) only moves someone to a spot that `is_free`.
   - **The toot (owner).** `land_sounds.gd` plays `"toot"` at `news.at` on a `"toot"` change, as for `"bell"`, so every
     PC hears it.
-  - **Who counts as stuck (the backstop's clock).** Each step, a car with a route and `speed < 0.05`:
-    - counts `stuck` when `stopped_for` is `"person"` (at any speed up to `CREEP`, so creeping up to them counts) or
-      `"strip"` (not a stopped ambulance: it always leaves);
+  - **Who counts as stuck (the backstop's clock).** Each step, a car with a route:
+    - counts `stuck` when `stopped_for` is `"person"`, at any speed up to `CREEP` (so creeping up to them counts);
+    - counts when `stopped_for` is `"strip"` and `speed < 0.05` (not for a stopped ambulance: it always leaves);
     - when `stopped_for` is `"claim"`, counts only if following `blocked_by` from car to car comes back to itself (a
       real deadlock); a chain that ends at a moving car, a car waiting for the road, a person, or the strip doesn't
       count;
@@ -475,9 +487,10 @@ leaver that waited for it.
     claim. Only the front car ever pushes (`pushed_through == 1`), and the cars never `bodies_touch`. Also two leavers
     queued at one exit with a `quiet_car()` every 1.5 s for 20 s: `pushed_through == 0`.
   - `test_a_jam_always_clears`: two cars made to wait on each other: fake claims under each **other** car's id on each
-    one's next tiles (so `blocked_by` makes a cycle), removed by the test as soon as one pushes and before either car
-    lets go of those tiles. One pushes within 10.5 s of both stopping,
-    ends clear of the other (no `bodies_touch`) with its push longer than 1 tile, and both reach their spaces.
+    one's next tiles (so `blocked_by` makes a cycle), removed by the test as below. One pushes within 10.5 s of both stopping,
+    ends clear of the other (no `bodies_touch`) with its push longer than 1 tile, and both reach their spaces. Remove
+    each fake claim only once the pusher's `held_from` is past its tile (removing them as the push starts would end the
+    push at once), and pick two cars whose routes don't share the fake tiles.
   - `test_a_car_waits_for_a_car_stopped_across_its_way`: a roadside car forced `PARKED` across the crossing (x 22,
     `Plot.LAYBY`). A car leaving the car park stops short of it, then pushes through after `BACKSTOP`. With an ambulance
     there instead, it waits and doesn't push.
