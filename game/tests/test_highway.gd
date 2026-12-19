@@ -227,6 +227,151 @@ func test_a_car_park_car_is_drawn_where_the_host_has_it(t):
 	t.ok(most_turn <= 0.2, "nor turns more than %.3f rad" % most_turn)
 
 
+# The busy car park with wood for sale by it, as test_car_park_cars has it. Gives test_car_park_cars' helpers, on this land.
+func busy_open(is_two_ways := false) -> RefCounted:
+	var lot := CAR_PARK_CARS.new()
+	lot.busy_car_park(is_two_ways)
+	land = lot.land
+	return lot
+
+
+# Many customers, one more every few seconds, drawn from the host's news. Every car in the car park is drawn where the
+# host had it a moment before, and no frame moves any of them far. Gives what it saw.
+func watch_many(many: int, every: float, seconds: float) -> Dictionary:
+	var highway := Highway.new()
+	var out := {"worst": 0.0, "step": 0.0, "most_moving": 0, "checked": 0, "lost": 0, "seen": {}}
+	var cars := []
+	var pasts := {}
+	var lasts := {}
+	var shown := {"never": true}
+	var next := 0.0
+	var time := 0.0
+	for frame in int(seconds / FRAME):
+		if cars.size() < many and time >= next - 0.001:
+			cars.append(land.traffic.add(true, "car", ["wood"]))
+			next += every
+		land.traffic.step(FRAME)
+		time += FRAME
+		if land.state.in_spaces != shown:
+			shown = land.state.in_spaces.duplicate(true)
+			highway.show_parked(land.state.in_spaces, land.state.builds)
+		if frame % roundi(NEWS_EVERY / FRAME) == 0:
+			highway.hear(land.traffic.packed())
+		highway.step(FRAME, 0.0)
+		var moving := 0
+		for car: Dictionary in cars:
+			if not land.traffic.vehicles.has(car):
+				continue
+			if car.doing in [Traffic.TURNING_IN, Traffic.BACKING_OUT]:
+				moving += 1
+			var past: Array = pasts.get_or_add(car.id, [])
+			past.append({"time": time, "at": Vector2(car.x, car.y), "doing": car.doing})
+			if not highway._vehicles.has(car.id):
+				if lasts.has(car.id):
+					out.lost += 1
+				continue
+			var now := drawn(highway, car.id)
+			if lasts.has(car.id):
+				var jump: float = now.at.distance_to(lasts[car.id])
+				if jump > out.step:
+					out.step = jump
+					out.where_step = "car %d doing %d at %s at %.2f s" % [car.id, car.doing, now.at, time]
+			lasts[car.id] = now.at
+			var then := host_at(past, time - SmoothWalk.BEHIND_SECONDS)
+			if car.doing in IN_CAR_PARK and then.doing in IN_CAR_PARK:
+				out.checked += 1
+				out.seen[car.doing] = true
+				var off: float = now.at.distance_to(then.at)
+				if off > out.worst:
+					out.worst = off
+					out.where_worst = "car %d doing %d at %s at %.2f s" % [car.id, car.doing, now.at, time]
+		out.most_moving = maxi(out.most_moving, moving)
+	out.parked = land.state.in_spaces.size()
+	out.cars = cars
+	highway.free()
+	return out
+
+
+func test_many_moving_cars_are_drawn_where_the_host_has_them(t):
+	busy_open()
+	var saw := watch_many(8, 2.0, 60.0)
+	print("  %d cars moving at once: drawn %.2f tiles at most from the host's car %.2f s before, at most %.2f tiles a frame" % [saw.most_moving, saw.worst, SmoothWalk.BEHIND_SECONDS, saw.step])
+	t.ok(saw.most_moving >= 2, "several moved in the car park at once: %d" % saw.most_moving)
+	t.ok(saw.seen.has(Traffic.TURNING_IN) and saw.seen.has(Traffic.IN_SPACE) and saw.seen.has(Traffic.BACKING_OUT), "turning in, parked and backing out: %s" % [saw.seen.keys()])
+	t.eq(saw.lost, 0, "none vanished")
+	t.ok(saw.worst <= 0.6, "at most %.2f tiles from where the host had it: %s" % [saw.worst, saw.get("where_worst", "")])
+	t.ok(saw.step <= 0.35, "no frame moves one more than %.2f tiles: %s" % [saw.step, saw.get("where_step", "")])
+
+
+# A car held at its turn by someone else's claim stops where it is drawn, and turns in when the claim's gone, never
+# jumping.
+func test_a_car_waiting_at_its_turn_is_drawn_without_a_jump(t):
+	var lot := busy_open()
+	var car: Dictionary = lot.quiet_car()
+	land.traffic._book(car, lot.space_at(Vector2i(28, 6)))
+	car.x = car.spot + 30.0
+	var moves: PackedInt32Array = car.moves
+	var cell: Vector2i = car.cells[moves[1]][-1]
+	land.traffic.claims()[cell] = {999: 1}
+	land.traffic._bump()
+	var highway := Highway.new()
+	var shown := {"never": true}
+	var last := Vector2.INF
+	var most_step := 0.0
+	var held := 0.0
+	var turned := false
+	for frame in 60 * 25:
+		land.traffic.step(FRAME)
+		if car.get("stopped_for", "") == "claim" and car.speed < 0.01:
+			held += FRAME
+			if held >= 3.0 and land.traffic.claims().has(cell):
+				land.traffic.claims().erase(cell)
+				land.traffic._bump()
+		if land.state.in_spaces != shown:
+			shown = land.state.in_spaces.duplicate(true)
+			highway.show_parked(land.state.in_spaces, land.state.builds)
+		if frame % roundi(NEWS_EVERY / FRAME) == 0:
+			highway.hear(land.traffic.packed())
+		highway.step(FRAME, 0.0)
+		turned = turned or car.doing == Traffic.TURNING_IN
+		if highway._vehicles.has(car.id):
+			var now: Vector2 = drawn(highway, car.id).at
+			if last != Vector2.INF:
+				most_step = maxf(most_step, now.distance_to(last))
+			last = now
+		if car.doing == Traffic.IN_SPACE:
+			break
+	highway.free()
+	print("  held %.2f s at its turn, at most %.3f tiles a frame" % [held, most_step])
+	t.ok(held >= 3.0, "it waited at its turn: %.2f s" % held)
+	t.ok(turned, "then it turned in")
+	t.ok(most_step <= 0.35, "never moves more than %.3f tiles in a frame" % most_step)
+
+
+# Thirty cars moving in the biggest car park, and the rest parked, with the road and a shopper to each car, still fit in
+# one message with nobody left out.
+func test_many_moving_and_the_biggest_full_fit_the_message(t):
+	var lot := CAR_PARK_CARS.new()
+	lot.biggest_full()
+	land = lot.land
+	var moved := 0
+	for one: Dictionary in land.traffic.vehicles:
+		if moved < 30 and one.kind == "car":
+			var bay: int = one.bay
+			land.state.in_spaces.erase(bay)
+			one.merge({"doing": Traffic.TURNING_IN, "speed": Traffic.IN_CAR_PARK, "way": -1.0, "spot": 20.0}, true)
+			moved += 1
+	for one: Dictionary in land.traffic.shoppers:
+		one.merge({"way": [], "wait": 0.0}, true)
+	var traffic := land.traffic.packed()
+	var size := Messages.pack("traffic", traffic).size()
+	print("  30 moving among %d parked, 60 on the road and a shopper to each car: %d bytes of traffic news (at most %d)" % [land.state.in_spaces.size(), size, Messages.KINDS.traffic.most_bytes])
+	t.eq(moved, 30, "thirty moving")
+	t.eq(traffic.vehicles.size(), (60 + 30) * Traffic.VEHICLE_FIELDS, "with the road's cars: only those not parked are sent")
+	t.ok(size <= Messages.KINDS.traffic.most_bytes, "fits in %d bytes: %d" % [Messages.KINDS.traffic.most_bytes, size])
+	t.eq(Session.fitted_traffic(traffic), traffic, "without trimming")
+
+
 # Turning off the road and back onto it, the drawn car keeps about the host's speed of a moment before: it doesn't stop
 # for a moment as it turns in, nor spurt to catch up as it rejoins the road.
 func test_a_car_park_car_never_stalls_or_spurts(t):

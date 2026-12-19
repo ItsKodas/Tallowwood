@@ -3,6 +3,7 @@ extends RefCounted
 # Several PCs playing together, each a Session of its own, over a real connection on this one.
 
 const SESSION := preload("res://net/session.gd")
+const CAR_PARK_CARS := preload("res://tests/test_car_park_cars.gd")
 const STEP := 0.05
 
 static var FOLDER := "user://test_session_%d/" % OS.get_process_id()
@@ -168,6 +169,58 @@ func test_a_joiner_sees_the_parked_car(t):
 		var one: Dictionary = highway._vehicles[car.id]
 		t.eq([one.doing, one.bay], [Traffic.IN_SPACE, space], "parked in its space")
 		t.ok(Vector2(one.look.position.x, one.look.position.z).distance_to(Plot.middle_of(jo.state.builds[space])) < 0.01, "in the middle of it")
+	highway.free()
+
+
+# Three cars moving in the car park and two parked when someone joins: they draw all five, the moving ones where the host
+# has them a moment before.
+func test_a_joiner_sees_every_moving_car(t):
+	var sam := hosting()
+	var layout := CAR_PARK_CARS.new()
+	layout.busy_car_park()
+	for id: int in layout.land.state.builds:
+		sam.world.change({"do": "build", "id": id, "build": layout.land.state.builds[id].duplicate(true)})
+	sam.state.next_id = layout.land.state.next_id
+	sam.world.change({"do": "no_parking", "from": 0, "to": Plot.SIZE.x - 1, "is_on": true, "by": "Sam"})
+	sam.world.traffic._until_next = [1e9, 1e9]
+	for i in 6:
+		sam.world.traffic.add(true, "car", ["wood"])
+		run(1.0)
+	var moving := func() -> Array: return sam.world.traffic.vehicles.filter(func(one: Dictionary) -> bool: return one.doing in [Traffic.TURNING_IN, Traffic.BACKING_OUT])
+	# Until three are moving and two are parked.
+	for i in 600:
+		if moving.call().size() >= 3 and sam.state.in_spaces.size() >= 2:
+			break
+		run(STEP)
+	var jo := pc("Jo")
+	var highway := Highway.new()
+	jo.traffic_moved.connect(func(traffic): highway.hear(traffic))
+	var past := {}
+	var time := 0.0
+	var moving_at_join: Array = moving.call().map(func(one: Dictionary) -> int: return one.id)
+	var parked_at_join: Array = sam.state.in_spaces.values().map(func(one: Dictionary) -> int: return one.id)
+	let_in(jo, "Jo")
+	highway.clear()
+	highway.show_parked(jo.state.in_spaces, jo.state.builds)
+	var worst := 0.0
+	for i in 12:
+		run(STEP)
+		time += STEP
+		highway.step(STEP, 0.0)
+		for car: Dictionary in sam.world.traffic.vehicles:
+			past.get_or_add(car.id, []).append({"time": time, "at": Vector2(car.x, car.y)})
+	for id: int in moving_at_join:
+		var then: Array = past.get(id, [])
+		if then.is_empty() or not highway._vehicles.has(id):
+			continue
+		var back: Dictionary = then[maxi(0, then.size() - 1 - roundi(SmoothWalk.BEHIND_SECONDS / STEP))]
+		var look: Node3D = highway._vehicles[id].look
+		worst = maxf(worst, Vector2(look.position.x, look.position.z).distance_to(back.at))
+	print("  %d moving and %d parked with Jo in: moving ones drawn at most %.2f tiles from the host's" % [moving_at_join.size(), parked_at_join.size(), worst])
+	t.ok(moving_at_join.size() >= 3 and parked_at_join.size() >= 2, "three moving and two parked: %d, %d" % [moving_at_join.size(), parked_at_join.size()])
+	var everyone := moving_at_join + parked_at_join
+	t.ok(everyone.all(func(id: int) -> bool: return highway._vehicles.has(id)), "Jo draws them all: %d of %d" % [everyone.filter(func(id: int) -> bool: return highway._vehicles.has(id)).size(), everyone.size()])
+	t.ok(worst <= 0.6, "the moving ones within %.2f tiles of the host's" % worst)
 	highway.free()
 
 
