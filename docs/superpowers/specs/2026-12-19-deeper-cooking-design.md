@@ -127,7 +127,7 @@ today's counters can't hold an order while it's cooked.
 | What | Where it comes from | Buy price |
 |---|---|---|
 | Potatoes | A new crop: seed potatoes from Dot's ($2), 5 days, 4 a plant. $3 each at the sign | $6 at Kerr's |
-| Steak | Hollis Butchery & Deli, a new business in the phone book | $14 each |
+| Steak | Hollis Butchery & Deli, a new business in the phone book | $16 each |
 | Chicken wings | Hollis's. One is a serve, and they come in fours | $26 for 4 |
 | Ham | Hollis's. One pack makes one lot of sandwiches | $8 a pack |
 | Cheese | Hollis's. One block makes one lot of sandwiches | $6 a block |
@@ -148,8 +148,8 @@ Cocky until the paddock arrives. The names are made up. *(my call)*
 | Chicken wings | Fryer: 1 to 4 serves | Kept warm in the hotbox | $8 |
 | Meat pie | Oven or microwave: a frozen pie | Kept warm in the hotbox | $6 |
 | Ham, cheese and tomato sandwich | Prep table: 1 loaf, 1 ham, 1 cheese, 2 tomatoes make 6 | Cold, from the fridge | $7 |
-| Toastie | Oven: one ham, cheese and tomato sandwich | Cooked to order | $10 |
-| Steak and chips | Stove: a steak. Then plated at the prep table with a serve of hot chips | Cooked to order | $20 |
+| Toastie | Oven: one ham, cheese and tomato sandwich | Cooked to order | $9 |
+| Steak and chips | Stove: a steak. Then plated at the prep table with a serve of hot chips | Cooked to order | $24 |
 | Lasagne | Oven or microwave: a frozen lasagne | Cooked to order | $12 |
 | The four cold dishes | As now | Cold, from the fridge | As now |
 
@@ -159,15 +159,17 @@ Cocky until the paddock arrives. The names are made up. *(my call)*
 |---|---|---|
 | What you grew, cold | Garden salad, over selling the crops at the sign | $3 to $4.50 (as now) |
 | What you grew, hot | Hot chips from your potatoes, over selling them at the sign | $3 |
-| Part grown | Steak and your own chips | $3 |
-| Part grown | Ham, cheese and your own tomatoes, toasted | $5.33 ($2.33 cold, and $3 more for the oven trip) |
+| Part grown | Steak and your own chips | $5: $2 more than selling the chips alone, for the stove work |
+| Part grown | Ham, cheese and your own tomatoes, toasted | $4.33 ($2.33 cold, and $2 more for the oven trip) |
+| Bought | Ham, cheese and Kerr's tomatoes, toasted | $2.67 ($0.67 cold) |
 | Bought | Frozen chips, wings, a pie | $1 to $1.50 |
-| Bought | Lasagne, steak with frozen chips | $1.50 to $2 |
+| Bought | Lasagne, steak with frozen chips | $2 to $3.50 |
 | Bought from Kerr's | Chips from a bought potato | $0, as bought produce is today |
 
-So growing still wins, the toastie pays for the oven trip, and bought food earns a little for the cook's work. A cooked-to-
-order meal brings the most money in for each customer, but takes a cook's attention for each plate, so it can't feed a
-rush. A hotbox snack earns less, but one basket feeds four. Cold food still feeds a rush fastest. That's "different, not
+So growing still wins, the toastie pays for the oven trip, and bought food earns a little for the cook's work. Frozen chips
+($4.50 a serve) are still cheaper than chips from a Kerr's potato ($6), as frozen chips are in real life, but chips from your
+own potatoes beat both. A cooked-to-order meal brings the most money in for each customer, and steak and chips is there more
+for drawing tea drivers than for its margin. It takes a cook's attention for each plate, so it can't feed a rush. A hotbox snack earns less, but one basket feeds four. Cold food still feeds a rush fastest. That's "different, not
 better": hot meals are for a quiet table, snacks and cold food for a crowd.
 
 **Builds** *(my call)*:
@@ -176,7 +178,7 @@ better": hot meals are for a quiet table, snacks and cold food for a crowd.
 |---|---|---|---|
 | Stove | Built: 4 bricks, 2 planks | 1 tile | A pan with room for 2 steaks |
 | Oven | Built: 6 bricks, 1 glass | 1 tile | A tray of 4 things |
-| Freezer | Built: 8 planks, 2 bricks, 1 glass | 2 tiles | 8 stacks of raw meat, cheese and frozen food |
+| Freezer | Built: 8 planks, 2 bricks, 1 glass | 2 tiles | 8 stacks of meat (steak, wings, ham), cheese and frozen food |
 | Bin | Built: 3 planks. A wheelie bin | 1 tile | Takes rotten and burnt food, and it's gone |
 | Deep fryer | Ordered: $60 from Hillcrest Catering, a new business. Set down from your hands, like the radio | 1 tile | One basket of 1 to 4 portions |
 | Microwave | Ordered: $40 from Hillcrest. Set down on a counter, table or prep table, like the bell | – | One thing |
@@ -205,20 +207,23 @@ better": hot meals are for a quiet table, snacks and cold food for a crowd.
 | Stove | Take it off | The sizzle drops in pitch | Both sides brown at the edge |
 | Fryer | Shake the basket | The oil goes quiet and thick | The chips bunch in the basket |
 | Fryer | Lift the basket | The bubbling calms, as the water cooks out | Gold in the oil |
-| Oven | Take it out | The wind-up timer rings | The glass glows golden |
+| Oven | Take it out | The wind-up timer rings | The food browns through the oven's window |
 | Microwave | Take it out | The ding | The light goes off |
 
 - **Every moment is one click, or F, at the station.** Flip, shake, lift and take out all work in the world without opening
   anything. So anyone standing at a station can save the food on it, and a solo cook can juggle. *(my call, after the
   closeness reviewer: with a strip only one person can open, a friend at the stove could stop you flipping your own steak)*
-- **The strip is the close-up.** Click and hold, or click the station with your hands empty, to open its strip along the
+- **One click, one thing.** A click (or F) at a station does whichever comes first: put in the food you're holding, do the
+  moment that's due, or take out what's done. *(my call, after the fix check: a click never opens anything)*
+- **The strip is the close-up.** Click and hold, only, to open its strip along the
   bottom of the screen, in the same place as the prep strip. It shows the food close up and side-on, so you can see its colour
   properly and do the moment exactly. It's the way to do it well, never the only way to do it. One person at a time has a
   station's strip open; the clicks in the world still work for everyone else.
 - **Closing the strip doesn't stop the cooking.** Walking away doesn't either. That's the point: you put the steak on, go and
   drop the chips, and come back.
 - **Taking it out** puts the cooked food in your hands as plates, two at most, as now. A fried batch tips into the hotbox if
-  one is within reach of the fryer, or goes into your hands two at a time.
+  one is within reach of the fryer. With no hotbox, lifting the basket stops it cooking, and the batch waits in the hanging
+  basket, going cold as it would in your hands, for anyone to take two at a time.
 - **Who did what goes with it.** Whoever put the food in and whoever flipped, shook or lifted it are kept on what it makes,
   the same way the prep table puts your name on each serving. A steak and chips knows who cooked the steak, who fried the chips
   and who grew the potatoes. *(my call, after the closeness reviewer: this feeds "Who grew these?", the thing the game plan
@@ -241,8 +246,8 @@ better": hot meals are for a quiet table, snacks and cold food for a crowd.
   enough to serve one customer and come back. It's not enough to go and water the garden. *(my call, to tune by playing)*
 - **Burning loses the food, nothing more.** The station is fine, nothing spreads, and nobody is told off. The morning card
   counts what burnt.
-- **At the end of the day,** anything still on a station is taken off: what's cooked becomes a plate in the nearest fridge
-  if it'll keep, and what isn't is counted on the morning card as burnt. *(my call, after the scope reviewer)*
+- **At the end of the day,** anything still on a station has cooked all night: it's burnt food, left on the station for the
+  bin, and counted on the morning card. Nothing vanishes. *(my call, after the scope reviewer and the fix check)*
 - **The prep table stays forgiving.** Its rule, that a slip never costs food, stays. Only the hot stations can burn.
 
 ### Each station's moment
@@ -261,9 +266,10 @@ bubbling calms and they're gold, **lift it**: it hangs to drain for a moment, th
 with no bunching, but they take longer. **No mouse wiggling:** clicks or holds only. *(my call, after the closeness reviewer:
 the prep table's reviewers took wiggling out for sore wrists)*
 
-**The oven: set the timer.** Put things on the tray and close the door. The oven has a **wind-up kitchen timer**: wind it to
-how long you think it needs, with one click for each 10 seconds or by turning it in the strip. It rings when it's done, and
-you take it out. Get the timer wrong and it rings early (still raw) or late (it keeps cooking, and overcooks). A toastie
+**The oven: set the timer.** Click with food in your hands to put it on the tray. With your hands empty, a click closes the
+door and the oven has a **wind-up kitchen timer**: each click after that winds it on 10 seconds, or turn it to any time in
+the strip. Wind it to how long you think it needs. It rings when it's done, and a click then takes everything out. Taking it
+out before the ring is done in the strip. Get the timer wrong and it rings early (still raw) or late (it keeps cooking, and overcooks). A toastie
 takes about 50 seconds, a pie about 90, and a lasagne about 2 and a half minutes. The tray holds 4, so the oven is the way
 to heat several at once. *(my call, after both reviewers: turning the tray had no cue you could see at world scale, and by
 day 20 nobody would bother. Setting a timer ahead is a guess you make and live with, which suits a game about planning
@@ -275,8 +281,9 @@ cold, once. It can't reheat a cooked-to-order meal. *(owner: frozen meals heat i
 so one station is plain on purpose; one at a time, so the oven is for several and the microwave is for one; no reheating
 meals, after the balance reviewer, or a crew could plate ten steaks in the morning and microwave them to order)*
 
-**The prep table: plating.** Steak and chips is put together at the prep table, from what's in your hands: open the strip,
-click the plate, the steak, the chips, done. It's a separate small mode of the prep board: it takes from your hands, makes one
+**The prep table: plating.** Steak and chips is put together at the prep table, from what's in your hands: the cooked steak
+in one, a serve of hot chips in the other, which fills your two. Open the strip, click the steak onto the plate, then the
+chips, and it's done, as one plate in your hands. There's no plate item: the plate comes with the table. It's a separate small mode of the prep board: it takes from your hands, makes one
 serving, and gives it to your hands, never to a fridge. *(my call, after the builder check: today's prep lots take from
 storage and need fridge room, the opposite of plating)* The ham, cheese and tomato sandwich and the cut chips are new
 prep-table lots, made the way the cold dishes are now.
@@ -308,16 +315,18 @@ menu. A crew running today's four cold dishes would lose about 38% of its hungry
   menu, and order one of those.
 - **Which five depends on the time of day:**
 
-| Time | More likely among their five |
+| Time | Three times as likely among their five |
 |---|---|
 | Breakfast | Toasties, meat pies, hot chips |
-| Lunch | Cold dishes, sandwiches, toasties, snacks |
+| Lunch | The four cold dishes, the sandwich, toasties |
 | Tea | Steak and chips, lasagne, wings, hot chips |
-| Other times | Anything, evenly |
+| Other times | Nothing: every dish evenly |
 
-- So, with every dish known, a menu of one dish catches about 45% of drivers, two dishes about 73%, and four about 95%. Today
-  the same menus catch 50%, 83% and 100%. A menu that suits the hour catches more. More on the menu still brings more people,
-  and nobody needs every dish.
+- Their five are drawn from every dish in the game, whether or not anyone here can make it yet.
+- Between meals, a menu of one dish catches about 45% of drivers, two dishes about 73%, and four about 95%. Today the same
+  menus catch 50%, 83% and 100%. At meals, a menu that suits the hour catches more and one that doesn't catches less: a crew
+  with only today's four cold dishes catches about 85% at tea and 89% at breakfast, against 100% today. That's the nudge to
+  add a hot dish, not a penalty for skipping one. More on the menu still brings more people, and nobody needs every dish.
 - The number five is worked out from how many dishes there are (half, rounded down), so it keeps step as dishes are added.
 
 ## Food that keeps
@@ -333,7 +342,8 @@ menu. A crew running today's four cold dishes would lose about 38% of its hungry
 | Lettuces, radishes, strawberries | 3 days | 6 days | – |
 | Tomatoes, loaves, wraps | 4 days | 8 days | – |
 | Pumpkins, pineapples, potatoes | 10 days | 10 days | – |
-| Cold dishes, the sandwich, cut chips | goes off overnight | to tomorrow night *(today's rule, kept)* | – |
+| Cold dishes, the sandwich, cut chips | 1 night | 2 nights *(today's rule, kept)* | – |
+| Hot dishes and cooked food (hot chips, wings, pies, toasties, steak and chips, lasagne, a cooked steak) | 1 night | not taken: hot food doesn't go in a fridge | – |
 | Steak, wings, ham, cheese | 1 day | 3 days | 30 days |
 | Frozen chips, pies, lasagne | thaws, then 1 day | 2 days | 30 days |
 | Rotten food, burnt food | forever | forever | – |
@@ -341,6 +351,8 @@ menu. A crew running today's four cold dishes would lose about 38% of its hungry
   *(my call, agreed by the owner. "Days" are game days, about 24 real minutes each, and the night counts too.)*
 - **The age is a share of its life used up.** A food uses up its life at the rate of wherever it is. A tomato that spends a
   day on a shelf and then goes in the fridge has a quarter of its life gone, and the rest goes half as fast.
+- **Dishes count nights, not hours,** as they do now. Each night, a cold dish in a fridge uses one of its two nights, and any
+  dish anywhere else goes off. So what's made today sells tomorrow if it spends tonight in a fridge, and never the day after.
 - **When its life runs out, it turns into rotten food,** in the same slot, the same count. *(owner)*
 
 ### Staying hot
@@ -355,7 +367,7 @@ Hot food has a second clock: how long it stays hot.
 
 - **Gone cold, it can't be served.** A hot snack can be reheated once in the microwave. A cooked-to-order meal can't, and goes
   in the bin. *(my call)*
-- **It also ages** like any food, and goes off overnight unless it's in a fridge.
+- **It also ages:** like any dish, it goes off overnight, and the fridge won't take it.
 - **A hot snack left in the hotbox past its time** has dried out, and turns into rotten food. *(my call: one kind of waste,
   not three)*
 
@@ -383,13 +395,16 @@ chore is met with these.)*
   and prep staff do the same in quiet moments.
 - **Rotten food has its own tag, Waste,** not Food. Storage set up for Food doesn't take it, the Stocker never carries it into
   a shop, and tidying sends stray waste to a bin, not the back store. *(my call, after the scope reviewer)*
-- **What rots on the sign** is taken away at the end of the day by itself, and counted. *(my call, after the balance reviewer)*
+- **What rots on the sign** stays rotten food in its stockpile, which drivers ignore, and the Stocker carries it to a bin
+  first. *(my call: the owner's rule that food rots rather than vanishing holds everywhere)*
+- **Plates that go off overnight** in your hands turn into rotten food in your bag, or a pile at your feet if there's no room.
+  Staff put plates back as now, so theirs rot in the fridge.
 - **The morning card** says how much went rotten and how much burnt, instead of today's "thrown out".
 
 ### Where food can go
 
-- **Fridges take any food,** not only dishes, and hold 8 stacks.
-- **Freezers take raw meat, cheese and frozen food.** Frozen food has a new Frozen tag, for the Storage app.
+- **Fridges take any food but hot food,** not only dishes, and hold 8 stacks.
+- **Freezers take meat (steak, wings, ham), cheese and frozen food.** Frozen food has a new Frozen tag, for the Storage app.
 - **The hotbox takes hot chips, wings and meat pies,** hot.
 - **Plates are still carried by hand, two at most.** Dishes and cooked food never go in the hotbar or bag. Ingredients do:
   cut chips, steaks, wings, ham, cheese and frozen food are carried like produce. *(my call, after the builder check: meals
@@ -426,7 +441,7 @@ you hover. The owner chooses.
 *(my calls)*
 
 - **A new job, Cook,** at a chosen station: at a fryer, they keep its hotbox topped up; at a stove or oven, they cook what's
-  been ordered, and plate it. The Cook comes with the stove and oven (step 3).
+  been ordered, and plate it. The Cook comes with the stove and oven (step 4).
 - **Prep staff cut chips** when a fryer they're near has a Cook or hot chips on the menu and the cut chips are running low,
   as they make cold dishes now. *(my call, after the builder check: otherwise solo with two staff can't keep the fryer fed)*
 - Staff are slower, as at the prep table: they wait out a bar for each thing, half again as long as a practised player.
@@ -450,9 +465,9 @@ you hover. The owner chooses.
 - **Joining midway:** you see what's on every station, as it is, and hear the alarm if it's going.
 - **Leaving midway:** what you put on a station stays there and keeps cooking. A friend can save it. If nobody does, it burns,
   and the morning card says so. If you had a station's strip open, it closes and frees the station. Hot plates in your hands
-  go cold and age like any others, and the night clears them as it clears plates now.
+  go cold and age like any others, and overnight they turn into rotten food, as anyone's do.
 - **Old saves:** every food already stored is stamped as made on the day the save is opened. A fridge's old "yesterday's"
-  count becomes half its life used. A food with no stamp is never read as fresh forever. No stations exist yet, so there's
+  count becomes plates that have used one of their two nights. A food with no stamp is never read as fresh forever. No stations exist yet, so there's
   nothing else to carry over.
 
 ## What's recorded for quality later
@@ -478,7 +493,7 @@ steak_and_chips: [
 toastie: [{at: "oven", takes: {ham_sandwich: 1}, makes: "toastie"}]
 ```
 
-The routes go in with the stove (step 3). The shared rule that answers "for this order, what's next?" (**Ready** if a plate
+The routes go in with the stove (step 4). The shared rule that answers "for this order, what's next?" (**Ready** if a plate
 exists, **Needs making** with the next station, **Can't make** with what's missing) is written when the business-management
 design's Orders list is built to read it, so it's shaped by what that list needs. *(my call, after the scope reviewer)*
 
@@ -487,11 +502,12 @@ design's Orders list is built to read it, so it's shaped by what that list needs
 Each step can be played and reviewed on its own. *(my call, split further after the scope reviewer)*
 
 1. **Food that keeps, part one.** Ages on every food, stacks by day, oldest first, rotten food and its Waste tag, the bin and
-   "throw out the rotten", the stage pictures and hover words, the morning card, old saves. **This is the biggest and riskiest
+   "throw out the rotten", the indicator the owner picks and the hover words, fridges holding 8 stacks (stacks split by day
+   would otherwise fill a 4-stack fridge with two days of dishes), the morning card, old saves. **This is the biggest and riskiest
    step,** because it changes how every storage slot works (about 500 places in the code read or write a slot, and today's
    code rebuilds a slot from just its item and count, which would drop an age without a sound). It needs one "same stack"
    rule used everywhere, slots changed by merging rather than rebuilding, and moving goods carrying their ages.
-2. **Food that keeps, part two.** The freezer, fridges taking any food with 8 stacks, the corner marks, staff throwing out,
+2. **Food that keeps, part two.** The freezer, fridges taking any food, the corner marks, staff throwing out,
    the Storage app warning, the sign clearing rotten stock.
 3. **The fryer and the hotbox.** Potatoes as a crop, cut chips at the prep table, hot chips, wings, Hollis's and Hillcrest on
    the phone, the stages and burning, the smoke alarm, staying hot, Prep staff cutting chips, who wants what.
@@ -510,6 +526,7 @@ Each step can be played and reviewed on its own. *(my call, split further after 
 - Where the new builds sit in the build tray's Kitchen category, and where the hotbox goes in counter staff's list of places
   to fetch from.
 - How long frozen food takes to thaw before its one day starts.
+- Hillcrest's delivery: like Gully Road Timber's, two days standard and one day express, with fees to match.
 
 ## Stay clear of
 
@@ -524,7 +541,11 @@ food did earn as much a plate as grown food.
 
 | Found | Changed |
 |---|---|
-| Bought hot food earned $3 to $5 a plate, as much as grown cold food, and frozen chips were cheaper than a raw potato. Phoning Snowy's beat the garden | Bought ingredients cost more, so bought food earns $1 to $2 a plate and grown food $3 or more |
+| Bought hot food earned $3 to $5 a plate, as much as grown cold food, and frozen chips beat chips from your own potatoes. Phoning Snowy's beat the garden | Bought ingredients cost more, so bought food earns $1 to $3.50 a plate and food with what you grew in it more |
+| (Fix check) The toastie at $10 earned more from bought food than grown chips, and the steak earned nothing over the chips alone | Toastie $9; steak $16 and the meal $24, earning $2 for the stove work |
+| (Fix check) Clicks meant both "do the moment" and "open the strip", and the oven's click did four things | A click does one thing in order; only click-and-hold opens the strip; the oven's clicks are spelled out |
+| (Fix check) The sign, the night and stations still made food vanish | Everything becomes rotten or burnt food, as the owner asked |
+| (Fix check) Hot food had no lives, "goes off overnight" wasn't a share of a life, the fridge's 8 stacks came a step late, and two step numbers were stale | All fixed |
 | Eleven dishes, not eight. Each driver wanting 2 of 11 would cost a four-dish crew about 38% of its diners | Each driver is happy with half the dishes, weighted by the hour |
 | A cooked-to-order meal at today's counter holds the front of the queue for 4 minutes and empties the line | Cooked-to-order dishes wait for the business-management design's ordering |
 | Reheating let a crew plate ten steaks in the morning and microwave them to order | Only hot snacks reheat |
