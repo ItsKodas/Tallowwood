@@ -1135,11 +1135,38 @@ func invariants(watch: Dictionary, seconds := 0.05) -> void:
 				stopped.erase(car.id)
 		elif car.doing == Traffic.IN_SPACE and car.has("wants_out") or car.doing == Traffic.DRIVING and car.has("lot") and car.speed < 0.1:
 			waiting = true
+	# Nobody's against the body of a car moving in the car park, unless it's pushing through: not us, not visitors walking
+	# about, not staff.
+	if not bad.has("person"):
+		var near := []
+		for car in cars:
+			if car.doing in [Traffic.TURNING_IN, Traffic.BACKING_OUT] and not car.get("pushes", false):
+				near.append(car)
+		var people := people_about() if not near.is_empty() else []
+		for car: Dictionary in near:
+			var box := Box.of(Vector2(car.x, car.y), Vector2(Traffic.LENGTHS[car.kind], Traffic.HALF_WIDE * 2.0), car.facing)
+			for one: Array in people:
+				if not (one[0] is int and one[0] == car.id) and box.far_from(one[1]) < 0.05 and not bad.has("person"):
+					bad.person = "%s at %s against %d (doing %d at %s, %s) at %.2f s" % [one[0], one[1], car.id, car.doing, Vector2(car.x, car.y), car.get("stopped_for", ""), watch.time]
 	watch.still = watch.get("still", 0.0) + seconds if waiting and not moving else 0.0
 	watch.stillest = maxf(watch.get("stillest", 0.0), watch.still)
 	if watch.still >= 30.0 and not bad.has("still"):
 		bad.still = "nobody moved in the car park for 30 s, to %.2f s" % watch.time
 
+
+# Everyone the host knows of standing or walking about: [[key, at], ...], for us with a spot, visitors not gone and staff
+# walking about.
+func people_about() -> Array:
+	var out := []
+	for name: String in land.people_here():
+		if land.has_spot(name):
+			out.append([name, land.spot_of(name)])
+	for one: Dictionary in land.traffic.shoppers:
+		if one.doing != "gone":
+			out.append([one.id, one.at])
+	for one in land.staff.walkers:
+		out.append([one.id, one.at])
+	return out
 
 # Whether the car's strictly inside one of its moves: past its first point and short of its last.
 func is_inside_a_move(car: Dictionary) -> bool:
@@ -1196,6 +1223,15 @@ func many_cars(t, layout: String, many: int, every: float, seconds: float) -> Di
 	# {id: seconds}: how long each car has waited stopped on the road at its turn, and in its space to leave.
 	var on_road := {}
 	var in_space := {}
+	# Booked cars that turned in, and those that gave up at their turn and drove on.
+	var turned := {}
+	var gave_up := {}
+	# {what for: how many} of the pushes through, and who's pushing now.
+	var pushes := {}
+	var pushing := {}
+	# How to have this run again.
+	var again := "luck %d, ids from %d" % [land.traffic._luck.seed, land.traffic._next_id]
+	print("  %s: %s" % [layout, again])
 	var cars := customers(many, every, seconds, func(time: float) -> void:
 		invariants(watch)
 		seen.most = maxi(seen.most, moving_now())
@@ -1203,6 +1239,16 @@ func many_cars(t, layout: String, many: int, every: float, seconds: float) -> Di
 			if one.has("lot") and not booked.has(one.id):
 				booked[one.id] = true
 				starts[roundi(one.spot)] = true
+			if one.get("pushes", false) and not pushing.has(one.id):
+				pushes[one.push_for] = pushes.get(one.push_for, 0) + 1
+			if one.get("pushes", false):
+				pushing[one.id] = true
+			else:
+				pushing.erase(one.id)
+			if one.doing != Traffic.DRIVING:
+				turned[one.id] = true
+			elif booked.has(one.id) and not one.has("lot") and not turned.has(one.id):
+				gave_up[one.id] = true
 			if one.has("lot") and one.doing == Traffic.DRIVING and one.speed < 0.1:
 				on_road[one.id] = on_road.get(one.id, 0.0) + 0.05
 			if one.doing == Traffic.IN_SPACE and one.has("wants_out"):
@@ -1214,12 +1260,14 @@ func many_cars(t, layout: String, many: int, every: float, seconds: float) -> Di
 			quiet_car())
 	var most: int = seen.most
 	print("  %s: at most %d cars moving in the car park at once, the longest it stood still %.1f s, %d of %d booked a space, %d had nowhere" % [layout, most, watch.get("stillest", 0.0), booked.size(), many, land.today.no_space])
-	print("  %s: the longest wait on the road %.1f s, in a space %.1f s, the last customer gone at %.0f s" % [layout, on_road.values().max() if not on_road.is_empty() else 0.0, in_space.values().max() if not in_space.is_empty() else 0.0, seen.gone])
-	t.eq(watch.get("bad", {}), {}, "%s: the rules held" % layout)
-	t.eq(cars.filter(func(car: Dictionary) -> bool: return not booked.has(car.id)).size(), land.today.no_space, "%s: everyone booked a space or had nowhere to park" % layout)
-	t.ok(most >= 4, "%s: %d moving at once" % [layout, most])
-	t.eq(cars.filter(func(car: Dictionary) -> bool: return land.traffic.vehicles.has(car)).size(), 0, "%s: everyone left" % layout)
-	t.eq([land.state.in_spaces, land.traffic.claims(), land.traffic.wanted(), land.traffic.pushed_through], [{}, {}, {}, 0], "%s: nothing left held" % layout)
+	print("  %s: the longest wait on the road %.1f s, in a space %.1f s, the last customer gone at %.0f s, %d gave up at their turn, pushed through %s" % [layout, on_road.values().max() if not on_road.is_empty() else 0.0, in_space.values().max() if not in_space.is_empty() else 0.0, seen.gone, gave_up.size(), pushes])
+	t.eq(watch.get("bad", {}), {}, "%s: the rules held (%s)" % [layout, again])
+	t.eq(cars.filter(func(car: Dictionary) -> bool: return not booked.has(car.id)).size() + gave_up.size(), land.today.no_space, "%s: everyone booked a space or had nowhere to park (%s)" % [layout, again])
+	t.ok(most >= 4, "%s: %d moving at once (%s)" % [layout, most, again])
+	t.eq(cars.filter(func(car: Dictionary) -> bool: return land.traffic.vehicles.has(car)).size(), 0, "%s: everyone left (%s)" % [layout, again])
+	t.eq([land.state.in_spaces, land.traffic.claims(), land.traffic.wanted()], [{}, {}, {}], "%s: nothing left held (%s)" % [layout, again])
+	# Someone walking that a car stops dead can still be pushed past, as the backstop's for. Never a car.
+	t.eq([pushes.get("claim", 0), pushes.get("strip", 0)], [0, 0], "%s: no car pushed through a car (%s)" % [layout, again])
 	return starts
 
 
@@ -1297,6 +1345,7 @@ func test_the_car_park_takes_many_cars_a_minute(t):
 	print("  two_ways: %s in spaces in a minute, %.1f on average" % [counts, average])
 	print("  roomy: %d in spaces in a minute" % a_minute_of_customers(false, 0))
 	t.ok(average >= 12.0, "at least 12 in a minute on average: %.1f" % average)
+	t.ok(counts.all(func(many: int) -> bool: return many >= 9), "and at least 9 with every luck: %s" % [counts])
 
 
 # Two cars heading opposite ways along the lane between two_ways' crossings, each turning into a space on the far side of
@@ -2138,7 +2187,7 @@ func test_a_wait_through_the_road_clears(t):
 		traffic.step(0.05)
 		time += 0.05
 	traffic.vehicles.erase(road)
-	var setup := "the first %s, the second %s by %d, the booked car %s by %d at x %.2f, behind %s by %d" % [first.get("stopped_for", ""), second.get("stopped_for", ""), second.get("waits_on", 0), car.get("stopped_for", ""), car.get("blocked_by", 0), car.x, behind.get("stopped_for", ""), behind.get("blocked_by", 0)]
+	var setup := "the first %s, the second %s, the booked car %s by %d at x %.2f, behind %s by %d" % [first.get("stopped_for", ""), second.get("stopped_for", ""), car.get("stopped_for", ""), car.get("blocked_by", 0), car.x, behind.get("stopped_for", ""), behind.get("blocked_by", 0)]
 	t.eq([first.get("stopped_for", ""), second.get("stopped_for", ""), car.get("stopped_for", ""), car.get("blocked_by", 0), car.doing], ["road", "road", "claim", first.id, Traffic.DRIVING], "set up: %s" % setup)
 	var watch := {}
 	var cleared := -1.0
@@ -2202,6 +2251,169 @@ func test_a_car_waiting_at_the_roads_edge_doesnt_hold_up_one_leaving_by_another_
 	t.eq(touched, "", "and nobody touches")
 
 
+# A booked car held at its turn by a claim nothing ever lets go gives up after WAITS_AT_TURN: it lets go of all it held, and
+# drives on as a car on the road, counted as nowhere to park, and the cars behind it on the road go on too.
+func test_a_car_held_at_its_turn_for_ever_gives_up_and_drives_on(t):
+	busy_car_park()
+	var traffic := land.traffic
+	var car := booked(Vector2i(28, 6))
+	var spot: float = car.spot
+	var moves: PackedInt32Array = car.moves
+	var cell: Vector2i = car.cells[moves[1]][-1]
+	traffic.claims()[cell] = {999999: 1}
+	traffic._bump()
+	var behind := [quiet_car(), quiet_car()]
+	behind[0].x = spot + 20.0
+	behind[1].x = spot + 30.0
+	var time := 0.0
+	var gave_up := -1.0
+	var turned := false
+	var waited := 0.0
+	while time < 100.0 and gave_up < 0.0:
+		traffic.step(0.05)
+		time += 0.05
+		turned = turned or car.doing != Traffic.DRIVING
+		if behind[0].speed < 0.05:
+			waited += 0.05
+		if not car.has("lot"):
+			gave_up = time
+	print("  held at its turn for ever, it gave up at %.1f s; the car behind waited %.1f s" % [gave_up, waited])
+	t.ok(gave_up >= Traffic.WAITS_AT_TURN and gave_up <= 95.0, "it gave up at %.1f s" % gave_up)
+	t.ok(waited >= 60.0, "the car behind was held up on the road meanwhile: %.1f s" % waited)
+	t.ok(not turned, "it never turned in")
+	t.eq(land.today.no_space, 1, "counted as nowhere to park")
+	t.eq([traffic.claims(), traffic.wanted()], [{cell: {999999: 1}}, {}], "it holds and wants nothing")
+	t.ok(not traffic.vehicles.any(func(one: Dictionary) -> bool: return one.get("waits_for", 0) == car.id or one.get("blocked_by", 0) == car.id), "nobody waits on it")
+	var start := time
+	while time < start + 15.0:
+		traffic.step(0.05)
+		time += 0.05
+	t.ok(car.doing == Traffic.DRIVING and car.x < spot - 10.0 and car.wants.is_empty(), "it's driven on, to x %.1f" % car.x)
+	t.ok(behind.all(func(one: Dictionary) -> bool: return not traffic.vehicles.has(one) or one.x < spot - 5.0), "and the cars behind it have gone on: %s" % [behind.map(func(one): return one.x)])
+
+
+# Visitors whose ways cross a car turning in, held still in the lane, never walk into it: they slide round it, or wait an
+# elbow from it, and go on when it's gone. Across it, along it head on, and slantwise, one at a time.
+func test_a_walker_never_walks_into_a_car_turning_in(t):
+	busy_car_park()
+	var traffic := land.traffic
+	var car := booked(Vector2i(28, 6))
+	car.merge({"doing": Traffic.TURNING_IN, "x": 30.0, "y": 12.5, "facing": 0.0, "speed": 0.0}, true)
+	var box := Box.of(Vector2(car.x, car.y), Vector2(Traffic.LENGTHS[car.kind], Traffic.HALF_WIDE * 2.0), car.facing)
+	var nearest := INF
+	var most_step := 0.0
+	var ends := []
+	var arrived := 0
+	var ways := [[Vector2i(30, 10), Vector2i(30, 15)], [Vector2i(29, 15), Vector2i(29, 10)], [Vector2i(24, 12), Vector2i(36, 12)],
+		[Vector2i(27, 10), Vector2i(33, 15)], [Vector2i(36, 13), Vector2i(24, 11)]]
+	for way: Array in ways:
+		traffic.shoppers.clear()
+		var found: Variant = Plot.way(way[0], {way[1]: true}, land.in_the_way())
+		var one := {"id": 5, "at": Vector2(way[0]) + Vector2.ONE * 0.5, "facing": 0.0, "way": found if found != null else [], "doing": "in", "item": "",
+			"wait": 0.0, "carries": "", "seat": {}, "speed": Traffic.WALK}
+		traffic.shoppers.append(one)
+		# 15 s with the car there, and then 10 s with it gone.
+		for frame in 60 * 25:
+			if frame == 60 * 15:
+				ends.append("%s to %s: at %s" % [way[0], way[1], one.at])
+				traffic.vehicles.erase(car)
+			if one.way.is_empty():
+				break
+			traffic.crowd_frame()
+			var was: Vector2 = one.at
+			traffic._walk(one, 1.0 / 60.0)
+			if traffic.vehicles.has(car):
+				nearest = minf(nearest, box.far_from(one.at))
+			if not one.way.is_empty():
+				most_step = maxf(most_step, was.distance_to(one.at))
+		if one.way.is_empty():
+			arrived += 1
+		traffic.vehicles.append(car)
+	print("  walkers crossing a car turning in: at nearest %.3f from it, at most %.3f a frame; %s" % [nearest, most_step, ends])
+	t.ok(nearest >= Walking.ELBOW - 0.01, "never nearer than an elbow: %.3f" % nearest)
+	t.ok(most_step <= 0.1, "and never jumping: %.3f a frame" % most_step)
+	t.eq(arrived, ways.size(), "everyone got there once it had gone")
+
+
+# A visitor walking up the crossing to the crate as a car turns in down it, on the side where they meet, to spaces each
+# way: they keep an elbow from it, both go on, and nobody pushes.
+func test_a_walker_up_the_crossing_and_a_car_turning_in_both_go_on(t):
+	busy_car_park()
+	var traffic := land.traffic
+	var crate := 0
+	for id: int in land.state.builds:
+		if land.state.builds[id].what == "crate":
+			crate = id
+	var blocked := land.in_the_way()
+	var results := []
+	var tries := []
+	for x in [20, 21]:
+		for cell in [Vector2i(28, 6), Vector2i(14, 6), Vector2i(30, 16), Vector2i(12, 16)]:
+			tries.append([x, cell])
+	for each: Array in tries:
+		var x: int = each[0]
+		var cell: Vector2i = each[1]
+		busy_car_park()
+		traffic = land.traffic
+		blocked = land.in_the_way()
+		# Their own car's parked down the lane.
+		var theirs := parked_car(Vector2i(14, 16))
+		var car := booked(cell, 2.0)
+		var from := Vector2i(x, 9)
+		var way: Variant = Plot.way(from, Plot.beside(land.state.builds[crate], blocked), blocked)
+		var one := {"id": theirs.id, "at": Vector2(from) + Vector2.ONE * 0.5, "facing": -PI / 2.0, "way": way, "doing": "in", "item": "wood", "many": 1,
+			"from": crate, "wait": 0.0, "carries": "", "rests": false, "seat": {}, "sat": 0.0, "rung": false, "speed": Traffic.WALK}
+		var nearest := INF
+		var got_there := -1.0
+		var time := 0.0
+		while time < 40.0 and (got_there < 0.0 or car.doing != Traffic.IN_SPACE):
+			# They set off up the crossing as it turns in at the top.
+			if car.doing == Traffic.TURNING_IN and not traffic.shoppers.has(one):
+				traffic.shoppers.append(one)
+			traffic.step(1.0 / 60.0)
+			time += 1.0 / 60.0
+			if car.doing in [Traffic.TURNING_IN, Traffic.BACKING_OUT] and one.doing != "gone":
+				var box := Box.of(Vector2(car.x, car.y), Vector2(Traffic.LENGTHS[car.kind], Traffic.HALF_WIDE * 2.0), car.facing)
+				nearest = minf(nearest, box.far_from(one.at))
+			if got_there < 0.0 and traffic.shoppers.has(one) and one.doing != "in":
+				got_there = time
+		results.append([x, nearest, got_there, car.doing == Traffic.IN_SPACE, traffic.pushed_through, cell])
+	print("  head on up the crossing, [from x, nearest, got there, parked, pushes]: %s" % [results])
+	for one: Array in results:
+		t.ok(one[1] >= Walking.ELBOW - 0.01, "from x %d, never inside an elbow of it: %.3f" % [one[0], one[1]])
+		t.ok(one[2] >= 0.0 and one[3], "from x %d, they got there and it parked: %s" % [one[0], one])
+		t.eq(one[4], 0, "from x %d, nobody pushed" % one[0])
+
+
+# Someone who doesn't move, standing just behind where a car backing out of its space stops backing: it creeps up to them
+# going slower than creeping, as it's about to stop there anyway, and still counts as stopped for them, so in the end it
+# pushes past. It once waited there for good.
+func test_a_car_creeping_back_to_where_it_turns_still_pushes_past(t):
+	busy_car_park()
+	var car := parked_car(Vector2i(18, 6))
+	back_now(car)
+	var traffic := land.traffic
+	var cusp: float = car.along[car.backs]
+	var pose := traffic._pose_at(car, cusp)
+	var forward := Vector2.from_angle(pose[1])
+	var spot: Vector2 = pose[0] - forward * (Traffic.LENGTHS[car.kind] / 2.0 + Walking.ELBOW - 0.005)
+	players_at([spot])
+	var time := 0.0
+	var slow := 0.0
+	while time < 60.0 and car.doing == Traffic.BACKING_OUT and traffic.pushed_through == 0:
+		traffic.step(0.05)
+		time += 0.05
+		if car.get("creeps", false) and car.speed < 0.05 and car.at < cusp:
+			slow = maxf(slow, cusp - car.at)
+	print("  creeping back to where it turns: stopped %.3f short of it, pushed past at %.1f s" % [slow, time])
+	t.ok(slow > 0.0 and slow < 0.1, "it crept to just short of where it turns: %.3f" % slow)
+	t.eq(traffic.pushed_through, 1, "and pushed past them, at %.1f s" % time)
+
+
+# Seconds to spare in test_a_crowd_in_the_car_park, for the two runs' different luck.
+const CROWD_SPARE := 20.0
+
+
 # Players standing about: each arrives, and stands there.
 func players_at(spots: Array) -> void:
 	for i in spots.size():
@@ -2216,7 +2428,8 @@ func crowd_run(spots: Array, seconds: float) -> Array:
 	busy_car_park()
 	players_at(spots)
 	land.take_changes()
-	var watch := {"gone": -1.0}
+	var watch := {"gone": -1.0, "again": "luck %d, ids from %d" % [land.traffic._luck.seed, land.traffic._next_id]}
+	print("  %d players about: %s" % [spots.size(), watch.again])
 	var cars := customers(10, 3.0, seconds, func(time: float) -> void:
 		invariants(watch)
 		if watch.gone < 0.0 and time > 40.0 and not land.traffic.vehicles.any(func(one: Dictionary) -> bool: return one.has("lot")):
@@ -2226,20 +2439,25 @@ func crowd_run(spots: Array, seconds: float) -> Array:
 
 # Players who never move (the host can't move a player) are driven through, one by one, and the car park still empties.
 # With nobody about, the last of these ten has gone at 144 to 158 s: one way out, and drivers waiting in their spaces for
-# the cars coming in. Each car driving through someone waits BACKSTOP first, about sixteen times, one after another on
-# the one way out: gone at 280 to 300 s. So it's given 420 s.
+# the cars coming in. Each car driving through someone waits BACKSTOP first and then goes slowly, and they go one after
+# another on the one way out. So they're given as long as with nobody about, BACKSTOP and 2 s more for each push, and
+# CROWD_SPARE for the luck being different in the two runs.
 func test_a_crowd_in_the_car_park(t):
-	var nobody: Array = crowd_run([], 420.0)
+	var nobody: Array = crowd_run([], 300.0)
+	t.ok(nobody[0] >= 0.0, "with nobody about, the last customer's gone at %.0f s (%s)" % [nobody[0], nobody[2].again])
 	# About the lanes: between the two ways along them, at the edges by the spaces, and at the ends. Some are in the way of
 	# cars turning in or out of the spaces beside them.
 	var run := crowd_run([Vector2(8.0, 12.5), Vector2(14.0, 12.5), Vector2(30.0, 12.5), Vector2(37.5, 12.5), Vector2(16.0, 10.2),
-		Vector2(28.0, 14.8), Vector2(11.0, 14.8), Vector2(33.0, 10.2), Vector2(7.0, 14.5), Vector2(38.5, 10.5)], 420.0)
+		Vector2(28.0, 14.8), Vector2(11.0, 14.8), Vector2(33.0, 10.2), Vector2(7.0, 14.5), Vector2(38.5, 10.5)], 600.0)
 	var cars: Array = run[1]
-	print("  ten players about: the last customer gone at %.0f s, against %.0f s with nobody about; %d pushed through, %d toots" % [run[0], nobody[0], land.traffic.pushed_through, toots()])
-	t.ok(cars.all(func(car: Dictionary) -> bool: return land._changes.any(func(one): return one.do == "in_space" and one.car.get("id", 0) == car.id)), "every car parked")
-	t.eq(cars.filter(func(car: Dictionary) -> bool: return land.traffic.vehicles.has(car)).size(), 0, "and left within 420 s")
-	t.eq(land.state.in_spaces, {}, "the spaces are empty")
-	t.eq(run[2].get("bad", {}), {}, "the rules held")
+	var pushes: int = land.traffic.pushed_through
+	var most: float = nobody[0] + pushes * (Traffic.BACKSTOP + 2.0) + CROWD_SPARE
+	var again: String = run[2].again
+	print("  ten players about: the last customer gone at %.0f s, against %.0f s with nobody about; %d pushed through, %d toots; given %.0f s" % [run[0], nobody[0], pushes, toots(), most])
+	t.ok(cars.all(func(car: Dictionary) -> bool: return land._changes.any(func(one): return one.do == "in_space" and one.car.get("id", 0) == car.id)), "every car parked (%s)" % again)
+	t.ok(run[0] >= 0.0 and run[0] <= most, "and the last left at %.0f s, within %.0f s (%s)" % [run[0], most, again])
+	t.eq(land.state.in_spaces, {}, "the spaces are empty (%s)" % again)
+	t.eq(run[2].get("bad", {}), {}, "the rules held (%s)" % again)
 
 
 # Each step, people are only sorted into squares as far as the cars on their routes could look. A car that looks further
@@ -2334,10 +2552,13 @@ func test_a_dusk_with_a_counter_by_the_car_park(t):
 	land.traffic._until_next = [1.0, 2.5]
 	land.traffic._until_hungry = 5.0
 	land.take_changes()
+	var again := "luck %d, ids from %d" % [land.traffic._luck.seed, land.traffic._next_id]
+	print("  a dusk by the counter: %s" % again)
 	var watch := {}
 	var visits := {}
 	var stops := {}
 	var on_road := {}
+	var in_space := {}
 	var time := 0.0
 	while time < 480.0:
 		if time >= 240.0:
@@ -2356,15 +2577,18 @@ func test_a_dusk_with_a_counter_by_the_car_park(t):
 			stops.get_or_add(one.id, {}).now = is_stopped
 			if one.doing == Traffic.DRIVING and one.speed < 0.1:
 				on_road[one.id] = on_road.get(one.id, 0.0) + 0.05
+			if one.doing == Traffic.IN_SPACE and one.has("wants_out"):
+				in_space[one.id] = in_space.get(one.id, 0.0) + 0.05
 		if time > 240.0 and not land.traffic.vehicles.any(func(one: Dictionary) -> bool: return one.has("lot")):
 			break
 	var stopped := 0
 	for id: int in stops:
 		stopped += stops[id].get("many", 0)
-	print("  a dusk by the counter: %d visits to the car park, %.2f stops for people a visit, %d toots, %d backstops, the longest wait on the road %.1f s, all gone at %.0f s" % [
-		visits.size(), stopped / maxf(visits.size(), 1.0), toots(), land.traffic.pushed_through, on_road.values().max() if not on_road.is_empty() else 0.0, time])
-	t.ok(visits.size() >= 5, "cars came: %d" % visits.size())
-	t.ok(not land.traffic.vehicles.any(func(one: Dictionary) -> bool: return one.has("lot")), "every car left")
-	t.eq(land.state.in_spaces, {}, "the spaces are empty")
-	t.eq(watch.get("bad", {}), {}, "the rules held")
+	print("  a dusk by the counter: %d visits to the car park, %.2f stops for people a visit, %d toots, %d backstops, the longest wait on the road %.1f s, in a space to leave %.1f s, all gone at %.0f s" % [
+		visits.size(), stopped / maxf(visits.size(), 1.0), toots(), land.traffic.pushed_through, on_road.values().max() if not on_road.is_empty() else 0.0,
+		in_space.values().max() if not in_space.is_empty() else 0.0, time])
+	t.ok(visits.size() >= 5, "cars came: %d (%s)" % [visits.size(), again])
+	t.ok(not land.traffic.vehicles.any(func(one: Dictionary) -> bool: return one.has("lot")), "every car left (%s)" % again)
+	t.eq(land.state.in_spaces, {}, "the spaces are empty (%s)" % again)
+	t.eq(watch.get("bad", {}), {}, "the rules held (%s)" % again)
 

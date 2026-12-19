@@ -47,6 +47,8 @@ var _given := false
 var _everyone: Variant = null
 var _everyone_from := 0
 var _boxes: Variant = null
+# Of those, the cars moving in a car park, turning in or backing out: {Box: true}.
+var _moving := {}
 
 
 func new_frame(seconds := 1.0 / 60.0) -> void:
@@ -112,7 +114,8 @@ func next_spot(me: Dictionary, to: Vector2, speed: float, seconds: float, others
 		next_on_way = _bend(corner, minf(corner.s + speed * seconds / corner.long, 1.0))
 	var left := Vector2(ahead.y, -ahead.x)
 	if _boxes == null:
-		_boxes = _boxes_of(vehicles)
+		_moving = {}
+		_boxes = _boxes_of(vehicles, _moving)
 	var boxes: Dictionary = _boxes
 	var other := _in_the_way(me, ahead, left, others)
 	var wanted := Vector2.ZERO
@@ -138,12 +141,65 @@ func next_spot(me: Dictionary, to: Vector2, speed: float, seconds: float, others
 			me.held = 0.0
 	elif other.is_empty():
 		me.erase("held_by")
-	next_on_way = _along_way(me, on_way, to, 0.0 if is_held else speed * seconds)
+	var walks := 0.0 if is_held else speed * seconds
+	# Into a car turning in or backing out, they only go on as far as they can slide round it, and then step aside the rest.
+	# Their way doesn't go on into it either, so they're never stepped aside far from it: they wait for the car to go.
+	var is_pinned := false
+	if walks > 0.0 and not _moving.is_empty():
+		var probe := next_on_way + aside.move_toward(wanted, STEPS_ASIDE * seconds)
+		var slid := _off_moving(probe, me.at, blocked, boxes)
+		if slid != probe:
+			walks = clampf((slid - me.at).dot(ahead), 0.0, walks)
+		if walks > 0.0 and _is_into_moving(on_way.move_toward(to, walks), on_way, boxes):
+			walks = 0.0
+		is_pinned = walks <= 0.0
+	# Held up by a car like that, they're as good as standing still, so it can ask them to step aside.
+	if is_pinned:
+		me.pinned = true
+	else:
+		me.erase("pinned")
+	next_on_way = _along_way(me, on_way, to, walks)
 	var new_aside := aside.move_toward(wanted, STEPS_ASIDE * seconds)
 	if not _is_clear(next_on_way + new_aside, next_on_way, blocked, boxes):
 		new_aside = aside if _is_clear(next_on_way + aside, next_on_way, blocked, boxes) else Vector2.ZERO
+	var spot := next_on_way + new_aside
+	if not _moving.is_empty():
+		spot = _off_moving(spot, me.at, blocked, boxes)
+		new_aside = spot - next_on_way
 	me.aside = new_aside
-	return next_on_way + new_aside
+	return spot
+
+
+# Whether spot's inside a car turning into a space or backing out, and from isn't.
+func _is_into_moving(spot: Vector2, from: Vector2, boxes: Dictionary) -> bool:
+	for box: Box in boxes.get(Vector2i((spot / BOX_SQUARES).floor()), NO_BOXES):
+		if _moving.has(box) and box.far_from(spot) <= 0.0 and box.far_from(from) > 0.0:
+			return true
+	return false
+
+
+# Never into a car turning into a space or backing out: going nearer one than an elbow, they slide straight away from its
+# side to an elbow from it, so they go round it. If that's not open ground, or they'd be inside it, they stay where they
+# are. A car coming at them is left to stop for them.
+func _off_moving(spot: Vector2, from: Vector2, blocked: Obstacles, boxes: Dictionary) -> Vector2:
+	var is_slid := false
+	for again in 3:
+		var is_clear := true
+		for box: Box in boxes.get(Vector2i((spot / BOX_SQUARES).floor()), NO_BOXES):
+			if not _moving.has(box):
+				continue
+			var nearest := box.nearest(spot)
+			var far := spot.distance_to(nearest)
+			if far >= Walking.ELBOW or far >= box.far_from(from):
+				continue
+			if far <= 0.0:
+				return from
+			spot = nearest + (spot - nearest) / far * (Walking.ELBOW + Walking.CLOSE)
+			is_clear = false
+			is_slid = true
+		if is_clear:
+			break
+	return spot if not is_slid or Walking.is_free(spot, blocked) else from
 
 
 # Along their way by far, curving round a corner rather than turning on the spot. Where they get to on the way. Once round,
@@ -305,8 +361,9 @@ static func _is_clear(spot: Vector2, on_way: Vector2, blocked: Obstacles, boxes:
 
 
 # The vehicles' bodies, turned the way they face, by the squares that anyone within CLEAR_OF_VEHICLES of them is in:
-# {square: [Box, ...]}. Cars in spaces are left out: they're in the way already (Obstacles' cars).
-static func _boxes_of(vehicles: Array) -> Dictionary:
+# {square: [Box, ...]}. Cars in spaces are left out: they're in the way already (Obstacles' cars). Those of cars turning
+# into a space or backing out go in moving too.
+static func _boxes_of(vehicles: Array, moving := {}) -> Dictionary:
 	var out := {}
 	for one in vehicles:
 		if one.has("x") and one.has("y") and one.get("doing", -1) != Traffic.IN_SPACE:
@@ -317,4 +374,6 @@ static func _boxes_of(vehicles: Array) -> Dictionary:
 			for y in range(from.y, to.y + 1):
 				for x in range(from.x, to.x + 1):
 					out.get_or_add(Vector2i(x, y), []).append(box)
+			if one.get("doing", -1) in [Traffic.TURNING_IN, Traffic.BACKING_OUT]:
+				moving[box] = true
 	return out
