@@ -6,7 +6,6 @@ extends RefCounted
 const GROWING := "Something's growing there."
 const NO_HOE_HERE := "That's no good for digging."
 const NOTHING_TO_PICK := "It isn't ready to pick yet."
-# How a dead crop's cleared, as build mode's Take down does it.
 # How to clear it is said by whoever reads this, in their own keys.
 const DEAD := "It's dead."
 

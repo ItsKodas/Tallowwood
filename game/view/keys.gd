@@ -55,6 +55,8 @@ const ACTIONS := [
 
 static var kept_in := "user://keys.cfg"
 static var _drawn := {}
+# Bumped whenever the keys change, so a cap built earlier knows to be made again.
+static var version := 0
 
 
 # Puts every action into the input map with the keys I have for it.
@@ -66,6 +68,7 @@ static func start(path := kept_in) -> void:
 		InputMap.action_erase_events(id)
 		for binding in bindings(id):
 			InputMap.action_add_event(id, event_for(binding))
+	version += 1
 
 
 static func bindings(id: String) -> Array:

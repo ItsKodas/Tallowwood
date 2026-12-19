@@ -163,3 +163,67 @@ func _gd_files(folder: String) -> Array:
 	for name in DirAccess.get_directories_at(folder):
 		out += _gd_files(folder.path_join(name))
 	return out
+
+
+func _empty_clear() -> Dictionary:
+	return {"unplan": false, "mine": 0, "marks": {"ids": [], "ats": []}, "unmarks": {"ids": [], "ats": []}, "friends": 0, "jobs": []}
+
+
+func test_hotbar_flashlight_and_delete_follow(t):
+	await open_main()
+	_bind("flashlight", KEY_Y)
+	_bind("hotbar_3", KEY_T)
+	_bind("delete_picked", KEY_BACKSPACE)
+	Keys.version += 1
+	var hud: Hud = main.hud
+	hud.show_state(Session.state, Session.me, 0)
+	hud._show_off_hand({"off_hand": "flashlight", "plates": []})
+	var numbers: Array = hud.bar.keys.duplicate()
+	var light: Array = hud.off_hand.keys.duplicate()
+	var marked := _empty_clear()
+	marked.marks.ids = [1]
+	var said := Selection.describe(marked)
+	var nothing := Selection.describe(_empty_clear())
+	Keys.start()
+	hud.show_state(Session.state, Session.me, 0)
+	t.eq(numbers[2], "T", "hotbar 3's corner says my key")
+	t.eq(numbers[0], "1", "and the others stay")
+	t.eq(light, ["Y"], "the off hand says my Flashlight key")
+	t.eq(hud.bar.keys[2], "3", "and back to 3 once the keys are put back")
+	t.ok(said.begins_with("Backspace: "), "the delete note says my key: %s" % said)
+	t.eq(nothing, "Nothing here for Backspace", "so does the empty note")
+	close_main()
+
+
+func test_caps_built_once_follow_a_rebind_while_alive(t):
+	await open_main()
+	var hud: Hud = main.hud
+	hud.show_state(Session.state, Session.me, 0)
+	var tray := BuildTray.new(Node.new(), func(_what): return 0)
+	main.add_child(tray)
+	await frames()
+	_bind("phone", KEY_O)
+	_bind("plan_build", KEY_BACKSPACE)
+	_bind("top_down", KEY_U)
+	var narrow: float = tray._switches[0].custom_minimum_size.x
+	_bind("take_down", KEY_BACKSPACE)
+	Keys.version += 1
+	hud.show_state(Session.state, Session.me, 0)
+	await frames()
+	var phone: Array = hud._pages.parts.duplicate()
+	var flip: Array = tray._flips[0].parts.duplicate()
+	var top: Array = tray._top_downs[0].parts.duplicate()
+	var tip: String = tray._sides[true][0].tooltip_text
+	var wide: float = tray._switches[0].custom_minimum_size.x
+	Keys.start()
+	hud.show_state(Session.state, Session.me, 0)
+	await frames()
+	t.ok(phone.has({"key": "O"}), "the Phone button says my key: %s" % str(phone))
+	t.eq(flip, [{"key": "Backspace"}], "the flip cap says my key")
+	t.ok(top.has({"key": "U"}), "the Top-down cap says my key")
+	t.ok(tip.contains("Backspace"), "the side tooltip says my key: %s" % tip)
+	t.ok(hud._pages.parts.has({"key": "P"}), "and the Phone button goes back")
+	t.eq(tray._flips[0].parts, [{"key": "Tab"}], "and so does the flip")
+	t.ok(wide > narrow, "the switch is wider for a longer key: %s then %s" % [narrow, wide])
+	tray.free()
+	close_main()

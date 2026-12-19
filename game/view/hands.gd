@@ -80,20 +80,6 @@ const POINTS_AT_HIGHS := [3.4, 2.7, 2.1, 0.0]
 const SITS_WITHIN := 0.9
 const TOO_FAR_SECONDS := 1.5
 
-# How to take down what's in the way, with the key I have for build mode.
-static func dig_it_up() -> String:
-	return "Something's growing there. To dig it up, press %s, then Take down." % Keys.cap("build_mode")
-
-
-static func clear_dead() -> String:
-	return "To clear it, press %s, then Take down" % Keys.cap("build_mode")
-
-
-# What the host says of a dead crop, and how I clear it.
-static func dead_words() -> String:
-	return Farming.DEAD + " " + clear_dead() + "."
-
-
 const NEEDS_SOIL := "Seeds go in soil. Dig some with a hoe first."
 const CLEAR_PLAN := "Clear this plan"
 const SHOWS_SIDES_FOR := 2.0
@@ -112,6 +98,20 @@ const SPRINKLES := "Waters %d tiles each morning"
 const OFF_ROOF := "Rain off %d tiles of roof\n%d an hour of rain"
 const NO_ROOF := "No roof beside it\n%d an hour of rain"
 const UNDER_ROOF := "Under a roof, so no rain"
+
+# How to take down what's in the way, with the key I have for build mode.
+static func dig_it_up() -> String:
+	return "Something's growing there. To dig it up, press %s, then Take down." % Keys.cap("build_mode")
+
+
+static func clear_dead() -> String:
+	return "To clear it, press %s, then Take down" % Keys.cap("build_mode")
+
+
+# What the host says of a dead crop, and how I clear it.
+static func dead_words() -> String:
+	return Farming.DEAD + " " + clear_dead() + "."
+
 
 # Which slot of the hotbar is in my hand, unless the hammer is.
 var slot := 0
