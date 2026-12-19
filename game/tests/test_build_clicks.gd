@@ -662,7 +662,46 @@ func test_the_note_says_what_del_does(t):
 	await box_over(here, here + Vector2i(1, 0))
 	point_at_cell(here)
 	await frames(2)
-	t.eq(main.hands.note, "Del: 1 of yours goes, 1 marked to come down", "")
+	t.eq(main.hands.note, "Plan: Del: 1 of yours goes, 1 marked to come down", "")
+	finish()
+
+
+# While picking things out the note says which side I'm on, as it does with anything else in hand.
+func test_the_note_says_which_side_while_picking(t):
+	await begin()
+	var here := far_seen([Vector2i(1, 0)])
+	put_build("crate", here)
+	tell()
+	point_at_cell(here)
+	await frames(2)
+	t.ok(main.hands.note.begins_with("Build: "), main.hands.note)
+	main.build_mode.set_side(false)
+	await frames(2)
+	t.ok(main.hands.note.begins_with("Plan: "), main.hands.note)
+	point_at_cell(here + Vector2i(0, 3))
+	await frames(2)
+	t.eq(main.hands.note, "Plan", "pointing at nothing")
+	finish()
+
+
+# Esc after pressing but before it's a drag: what was picked out goes, and letting go doesn't pick it out again.
+func test_esc_before_a_drag_starts_stays_cleared(t):
+	await begin()
+	var here := far_seen([Vector2i(1, 0)])
+	put_build("crate", here)
+	tell()
+	point_at_cell(here)
+	await click()
+	t.ok(main.hands.has_selection(), "picked out")
+	_mouse(true)
+	await frames(1)
+	press(KEY_ESCAPE)
+	await frames(1)
+	t.ok(not main.hands.has_selection(), "Esc lets it go")
+	_mouse(false)
+	await frames(2)
+	t.ok(not main.hands.has_selection(), "and letting go doesn't pick it again: %s" % [held()])
+	t.ok(main.build_mode.is_on, "")
 	finish()
 
 
@@ -811,6 +850,18 @@ func test_a_click_on_a_roof_picks_it(t):
 	point_at_cell(here)
 	await click()
 	t.eq(held().keys(), ["roofs"], "%s" % [held()])
+	# Anywhere on the same roof is on what's picked out.
+	var other := here + Vector2i(1, 1)
+	point_at_cell(other)
+	await frames(2)
+	t.eq(main.hands._thing_at_pointer().get("kind"), "roofs", "")
+	t.ok("Del: " in main.hands.note, "the hover says what Del does: %s" % main.hands.note)
+	await hold_and_move_to(Vector2(other + Vector2i(2, 0)) + Vector2.ONE * 0.5)
+	t.ok(Hands.SELECT_WHAT_ITS_ON in main.hands.note, main.hands.note)
+	_mouse(false)
+	await frames(2)
+	t.eq(held().keys(), ["roofs"], "still the roof, not a box: %s" % [held()])
+	point_at_cell(here)
 	await del()
 	t.eq(land.state.roofs, {}, "Del takes it off at once")
 	finish()

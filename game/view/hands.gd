@@ -303,6 +303,7 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	ring_paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_ring.material_override = ring_paint
 	Session.changed.connect(_hear_change)
+	Session.joined.connect(func(_at, _facing) -> void: _held_is_old = true)
 	for part in [_ghost, _mark, _far_mark, _box_mark, _edge, _string_ghost, _ring]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.visible = false
@@ -828,7 +829,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 			else:
 				_stop_setting_down()
 				_step_working(seconds)
-	if in_build and mode != "":
+	if in_build:
 		_say_which_side()
 	_ring.visible = reach_ring_shows()
 	if _ring.visible:
@@ -875,7 +876,8 @@ func has_selection() -> bool:
 func clear_selection() -> void:
 	_box_from = null
 	_box = Rect2i()
-	if _drag in [BOXING, SHIFTING]:
+	# Let go of mid-press too, or letting go would pick it out again.
+	if _drag in [PRESSED, BOXING, SHIFTING]:
 		_drag = WAITING
 	_hold({})
 
@@ -897,8 +899,13 @@ func _look_again() -> void:
 	_held_is_old = false
 
 
-func _hear_change(_change: Dictionary) -> void:
-	_held_is_old = true
+# The changes that can take away something that's picked out. Anything else, and there's a lot of it, isn't looked at.
+const TAKES_AWAY := ["build", "string", "piece", "soil", "garden", "plans", "roof", "unroof", "wanted", "move_plan"]
+
+
+func _hear_change(change: Dictionary) -> void:
+	if change.get("do") in TAKES_AWAY:
+		_held_is_old = true
 
 
 func _step_select() -> void:
@@ -948,7 +955,12 @@ func _is_on_held(under: Dictionary, cell: Vector2i) -> bool:
 		return false
 	if _held.box != Rect2i():
 		return _held.box.has_point(cell)
-	return not under.is_empty() and _held.get(under.kind, []).has(under.key)
+	if under.is_empty():
+		return false
+	# A roof is picked out by one tile of it and stands for the whole stretch.
+	if under.kind == "roofs":
+		return _held.get("roofs", []).any(func(at: Vector2i) -> bool: return Roofs.under(Session.state, at).has(under.key))
+	return _held.get(under.kind, []).has(under.key)
 
 
 # What Del would do, for the note: with box, what's in it; with Rect2i(), what's picked out. Counted again when it changes and
