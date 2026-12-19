@@ -138,7 +138,7 @@ func test_business_sets_staff(t):
 	var asked := []
 	var hear := func(action, _why): asked.append(action)
 	Session.answered.connect(hear)
-	phone.business().job_button("Narelle").pressed.emit()
+	phone.business().job_button("Narelle", "prep").pressed.emit()
 	Session.answered.disconnect(hear)
 	t.eq(asked, ["staff_set"], "")
 	t.eq(land.state.staff.Narelle.job, "prep", "swapped to the other job")

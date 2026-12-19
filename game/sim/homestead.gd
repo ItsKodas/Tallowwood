@@ -85,6 +85,8 @@ const HANDS_HAVE_PLATES := "Your Off hand's full of plates."
 const NOTHING_TO_LIGHT := "Put a flashlight in your Off hand to light it."
 const WONT_FIT := "Your things won't fit in a smaller pack."
 const LISTS := ["bar", "pack"]
+# The changes that move plan_marker: builds, walls and floors, zones, what's kept back, staff and who's carrying what.
+const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kept_out", "keep", "staff", "carrying"]
 
 # Shared with everyone: {number, day, hour, money, wild: {cell: what}, dents: {cell: hits}, builds: {id: build}, next_id,
 # people: {name: {look, bar, sore_until, asleep, bed, here}}, report, keeps: {item: how many to hold back from drivers}}.
@@ -118,6 +120,9 @@ var rescue: Rescue
 var zoning: Zoning
 # Whoever's request is being carried out, or "" for what happens by itself.
 var asker := ""
+# Goes up by one with every change that could alter what staff would carry (see PLAN_CHANGES), so they only plan again when
+# something has. Not saved.
+var plan_marker := 0
 
 var _changes: Array[Dictionary] = []
 var _spots := {}
@@ -541,6 +546,8 @@ func change(what: Dictionary) -> void:
 	apply(state, what)
 	if moves:
 		_in_the_way = null
+	if what.do in PLAN_CHANGES:
+		plan_marker += 1
 	# Copied, so nothing that happens later alters what's waiting to be sent.
 	_changes.append(what.duplicate(true))
 	# Zones grow or go after the build, so everyone has the build before the zone change it caused.
@@ -1286,17 +1293,33 @@ static func has_storage(in_state: Dictionary) -> bool:
 	return in_state.builds.values().any(func(build): return build.has("slots") and build.left <= 0 and not Things.is_loose(build.what))
 
 
-# The finished storage this close to a spot, nearest first, and any piles.
-static func storage_near(in_state: Dictionary, spot: Vector2, within: float) -> Array:
+# The finished storage this close to a spot, nearest first (the lower id on a tie), and any piles. among, when given, is
+# every id worth looking at, in the order the builds are in, so a caller asking often needn't go through every build.
+static func storage_near(in_state: Dictionary, spot: Vector2, within: float, among: Variant = null) -> Array:
+	return _nearest_of(_far_from_each(in_state, spot, within, among))
+
+
+# {id: how far} for storage_near.
+static func _far_from_each(in_state: Dictionary, spot: Vector2, within: float, among: Variant) -> Dictionary:
 	var far := {}
-	for id in in_state.builds:
+	for id in in_state.builds if among == null else among:
 		var build: Dictionary = in_state.builds[id]
 		if build.has("slots") and build.left <= 0:
 			var distance := Plot.far_from(spot, Plot.area(build))
 			if distance <= within:
 				far[id] = distance
-	var out := far.keys()
-	out.sort_custom(func(a, b): return far[a] < far[b])
+	return far
+
+
+# Nearest first, the lower id on a tie.
+static func _nearest_of(far: Dictionary) -> Array:
+	var pairs := []
+	for id in far:
+		pairs.append([far[id], id])
+	pairs.sort()
+	var out := []
+	for pair in pairs:
+		out.append(pair[1])
 	return out
 
 
@@ -1304,15 +1327,16 @@ static func storage_near(in_state: Dictionary, spot: Vector2, within: float) -> 
 # building. Indoors it's the stockpiles that go with the building, then the rest of what's in it, then stockpiles nearby that
 # aren't shut in another building. Someone who isn't a bench can use whatever's close through the walls as well, so closing in
 # a house doesn't cut them off.
-static func storage_for(in_state: Dictionary, spot: Vector2, is_bench := false) -> Array:
+static func storage_for(in_state: Dictionary, spot: Vector2, is_bench := false, among: Variant = null) -> Array:
 	var cell := Vector2i(spot.floor())
 	var around := _buildings_in(in_state).filter(func(building): return building.has(cell))
 	var mine: Dictionary = {} if around.is_empty() else around[0]
 	var kinds := [[], [], [], []]
-	for id in storage_near(in_state, spot, USES_STORAGE_WITHIN if mine.is_empty() else USES_INDOORS_WITHIN):
+	# storage_near, keeping how far each is.
+	var how_far := _far_from_each(in_state, spot, USES_STORAGE_WITHIN if mine.is_empty() else USES_INDOORS_WITHIN, among)
+	for id in _nearest_of(how_far):
 		var build: Dictionary = in_state.builds[id]
-		var area := Plot.area(build)
-		var far := Plot.far_from(spot, area)
+		var far: float = how_far[id]
 		var shut_in := _building_of(in_state, build)
 		var is_pile := Things.is_stockpile(build.what)
 		if mine.is_empty():
@@ -1322,7 +1346,7 @@ static func storage_for(in_state: Dictionary, spot: Vector2, is_bench := false) 
 				kinds[1].append(id)
 			elif not is_bench and far <= PEOPLE_REACH:
 				kinds[3].append(id)
-		elif is_pile and buildings_beside(in_state, area).any(func(one): return is_same(one, mine)):
+		elif is_pile and buildings_beside(in_state, Plot.area(build)).any(func(one): return is_same(one, mine)):
 			kinds[0].append(id)
 		elif is_same(shut_in, mine):
 			kinds[1].append(id)
@@ -1335,8 +1359,11 @@ static func storage_for(in_state: Dictionary, spot: Vector2, is_bench := false) 
 
 # The closed-in building something's in, or {}.
 static func _building_of(in_state: Dictionary, build: Dictionary) -> Dictionary:
+	var buildings := _buildings_in(in_state)
+	if buildings.is_empty():
+		return {}
 	var cells := Plot.cells_of(build)
-	for building: Dictionary in _buildings_in(in_state):
+	for building: Dictionary in buildings:
 		if cells.any(func(one): return building.has(one)):
 			return building
 	return {}
@@ -1505,6 +1532,7 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 		for rider in Tops.riders_on(state, id):
 			change({"do": "build", "id": rider, "build": state.builds[rider].merged(Tops.carried(state.builds[rider], build, moved), true)})
 	traffic.has_moved(id)
+	staff.has_moved(id)
 	if carrier == name:
 		_put_back(name)
 	change({"do": "placed", "by": name, "id": id})
@@ -2294,6 +2322,7 @@ func end_day() -> void:
 	if not state.get("in_spaces", {}).is_empty():
 		change({"do": "in_space", "space": 0, "car": {}})
 	var dropped := staff.put_plates_back()
+	staff.put_goods_away()
 	traffic.clear()
 	staff.clear()
 	rescue.clear()
@@ -2405,6 +2434,9 @@ static func _what_comes_up(cell: Vector2i, roll: float) -> String:
 	return "grass" if small < 0.55 else "weeds" if small < 0.8 else "flowers"
 
 
-# Everything a save needs. Vehicles and whoever's shopping just drive on.
+# Everything a save needs. Vehicles and whoever's shopping just drive on. What staff are carrying is put back in the copy,
+# and they carry on with it here.
 func saved() -> Dictionary:
-	return {"state": state.duplicate(true), "today": today.duplicate(true)}
+	var copy := state.duplicate(true)
+	Trips.put_back_in(copy, state, staff.trips.carried())
+	return {"state": copy, "today": today.duplicate(true)}

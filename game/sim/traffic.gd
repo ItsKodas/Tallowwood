@@ -402,9 +402,19 @@ func _queues(seconds: float) -> void:
 			front.ordered = wanted[_luck.randi() % wanted.size()]
 			home.set_build(counter, {"ticket": {"id": front.id, "dish": front.ordered}, "served_by": ""})
 			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and Dishes.is_behind(state, build, home.spot_of(one))) \
-				or (home.staff.walkers.any(func(one): return Dishes.is_behind(state, build, one.at)) and _has_nearby(build, front.ordered))
+				or (home.staff.walkers.any(func(one): return _serves_at(one, counter) and (Dishes.is_behind(state, build, one.at) or one.get("helping", false))) \
+					and _has_nearby(build, front.ordered))
 			if not is_served:
 				home.change({"do": "bell", "id": counter, "at": Plot.middle_of(build)})
+
+
+# Whether this staff walker works this counter: someone whose job is the counter, and it's their own post. A Stocker
+# standing behind it doesn't serve anyone. With _queues, they serve it from behind it, or while out helping (Staff's walker
+# helping): they've been called back already.
+func _serves_at(walker: Dictionary, counter: int) -> bool:
+	var state := _home().state
+	var one: Dictionary = state.get("staff", {}).get(walker.name, {})
+	return one.get("job", "") == "counter" and Dishes.spot_for(state, one.post) == counter
 
 
 # Whether staff could fetch this for the counter. If not, the bell rings for one of us.
@@ -1658,6 +1668,10 @@ const DISHES_FROM := 100
 const GRILLED_CODE := DISHES_FROM - 1
 
 
+# Boxes in the arms of someone carrying goods about, whatever the goods are.
+const BOXES_CODE := DISHES_FROM - 2
+
+
 static func carry_code(item: String) -> int:
 	if item == GRILLED:
 		return GRILLED_CODE
@@ -1667,6 +1681,8 @@ static func carry_code(item: String) -> int:
 static func carried(code: int) -> String:
 	if code == GRILLED_CODE:
 		return GRILLED
+	if code == BOXES_CODE:
+		return "boxes"
 	return "" if code < 0 else Dishes.ALL[code - DISHES_FROM] if code >= DISHES_FROM else Things.GOODS[code]
 
 

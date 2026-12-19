@@ -10,11 +10,11 @@ signal pick(name: String)
 const WIDTH := PhonePanel.SCREEN_WIDTH
 const NOBODY := "Nobody works here yet. Put up a Help Wanted sign, or ring a contact and offer work."
 const WAGES := "Staff come by car for the hours set here, and get $%d an hour from the shared money at the end of each day. Staff make way for any of us. Anyone can hire or let go, two at most."
-const JOB_NAMES := {"counter": "Serving customers", "prep": "Making food at a prep table"}
+const JOB_NAMES := {"counter": "Counter", "prep": "Prep", "stocker": "Stocker"}
 
 var _today := Chunky.stack([], 4)
 var _staff := Chunky.stack([], 14)
-# {name: the button that swaps their job}
+# {name: {job: the button for that job}}
 var _jobs := {}
 var _shown_today := []
 var _shown_staff := {}
@@ -40,8 +40,8 @@ static func taken_today(state: Dictionary) -> int:
 	return takings.get("paid", 0) if takings.get("day", -1) == state.day else 0
 
 
-func job_button(name: String) -> ChunkyButton:
-	return _jobs.get(name)
+func job_button(name: String, job: String) -> ChunkyButton:
+	return _jobs.get(name, {}).get(job)
 
 
 func refresh() -> void:
@@ -98,12 +98,17 @@ func _person(name: String, one: Dictionary) -> Control:
 	var face := StaffFace.new([{"picture": Faces.of(Known.look_of(Session.state, one.look, "car"))}, {"words": name}])
 	face.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var go := ChunkyButton.new([{"words": "Let go"}], func(): Session.ask("let_go", {"name": name}))
-	var other: String = "prep" if one.job == "counter" else "counter"
-	var job := ChunkyButton.new([{"words": JOB_NAMES[one.job]}], func(): Session.ask("staff_set", {"name": name, "fields": {"job": other}}))
+	var choices := []
+	_jobs[name] = {}
+	for choice: String in Staff.JOBS:
+		var button := ChunkyButton.new([{"words": JOB_NAMES[choice]}], func(): _pick_job(name, choice), choice == one.job)
+		_jobs[name][choice] = button
+		choices.append(button)
+	var job := Chunky.row(choices, 6)
 	job.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_jobs[name] = job
 	var post: Dictionary = Session.state.builds.get(one.post, {})
 	var where := ChunkyButton.new([{"words": "Show me where" if post.is_empty() else "Move"}], func(): pick.emit(name), post.is_empty())
+	where.visible = one.job != "stocker"
 	var long := Staff.hours_of(one)
 	# Earlier or later moves the whole shift, and shorter or longer moves when it ends.
 	var starts := Chunky.row([
@@ -119,6 +124,12 @@ func _person(name: String, one: Dictionary) -> Control:
 	var paid := PhonePanel.words("Until %s, $%d a day" % [clock(one.end), long * Staff.WAGE])
 	where.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	return Chunky.stack([Chunky.row([face, go], 8), job, where, starts, lasts, paid], 6)
+
+
+# Their own job is already theirs, so pressing it asks for nothing.
+func _pick_job(name: String, job: String) -> void:
+	if Session.state.get("staff", {}).get(name, {}).get("job") != job:
+		Session.ask("staff_set", {"name": name, "fields": {"job": job}})
 
 
 func _nudge(sign: String, name: String, start: int, end: int) -> ChunkyButton:

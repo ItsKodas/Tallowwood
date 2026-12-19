@@ -4,16 +4,17 @@ extends RefCounted
 # The people we've hired, on the host. Staff repeat and players respond: they take orders at a counter or make what's on the
 # menu at a prep table, and step aside when one of us comes over.
 #
-# state.staff is {name: {look, job, post, start, end, worked}}. look is the id their face comes from, job is "counter" or
-# "prep", post the build they work at (0 for nowhere yet), start and end whole hours, and worked the hours since they were last
+# state.staff is {name: {look, job, post, start, end, worked}}. look is the id their face comes from, job is "counter",
+# "prep" or "stocker", post the build they work at (0 for nowhere yet), start and end whole hours, and worked the hours since they were last
 # paid. state.applicant is whoever's waiting by the Help Wanted sign: {id, name, sign}, or nothing.
 
 const MOST := 2
 const WAGE := 6
 const LONGEST := 8
-const JOBS := ["counter", "prep"]
-# What each job is done at. A counter job's post is any serving spot (Dishes.is_serving_spot).
-const POSTS := {"counter": ["counter", "bell"], "prep": ["prep_table"]}
+const JOBS := ["counter", "prep", "stocker"]
+# What each job is done at. A counter job's post is any serving spot (Dishes.is_serving_spot). A Stocker has no post: they go
+# where the stock is.
+const POSTS := {"counter": ["counter", "bell"], "prep": ["prep_table"], "stocker": []}
 const ASKS := "Any work going?"
 const ASKS_EVERY := 25.0
 # Two game hours, then they try somewhere else.
@@ -28,6 +29,18 @@ const LOW := 1.0
 const MAKES_UNTIL := 19.0
 const LOOKS_WITHIN := 14.0
 const WALK := 2.1
+# How often a walker looks for something to carry, and how long with nothing to do before a Stocker steps over to the sign.
+const PLANS_EVERY := 2.0
+const IDLE_SECONDS := 10.0
+# With nothing changed on the plot, they plan again after this long anyway.
+const REPLANS_AFTER := 30.0
+# Someone this near storage is using it, and staff carrying wait a moment for them, at most this long.
+const AT_STORAGE := 1.5
+const WAITS_FOR_US := 3.0
+# The longest a walk to one stop of a trip takes before they give up on it.
+const LEG_SECONDS := 60.0
+# A helper called back to their post puts what they carry somewhere at most this much further than the straight way back.
+const DETOUR := 4.0
 
 const FULL := "There's two working here already."
 const NOBODY := "Nobody's there now."
@@ -35,9 +48,13 @@ const TOO_LONG := "Eight hours a day at most."
 const WRONG_POST := "That's not somewhere for that job."
 const LEFT_UNPAID := "%s left this morning. Wages came to $%d and there wasn't enough."
 
-# {name, id, at, facing, way, doing, carries, wait, seen}: the staff who are here now. A plate they carry is_old when
-# it was made yesterday.
+# {name, id, at, facing, way, doing, carries, wait, seen, loads, plan_in}: the staff who are here now. A plate they carry is_old
+# when it was made yesterday. loads is the goods in their arms, and plan_in the seconds until they next look for work to do.
+# On a trip they have trip (see Trips); marker is Homestead.plan_marker when they last planned, and since the seconds since.
+# helping is true from when they set off on a help trip until they're back at their post or go home: a counter worker out
+# helping still serves their counter (Traffic._queues), so it doesn't ring the bell for us.
 var walkers: Array[Dictionary] = []
+var trips: Trips
 var _until_applicant := 40.0
 var _until_ask := 0.0
 var _luck := RandomNumberGenerator.new()
@@ -47,14 +64,22 @@ var _land: WeakRef
 func _init(land: Homestead) -> void:
 	_land = weakref(land)
 	_luck.randomize()
+	trips = Trips.new(land)
 
 
 func _home() -> Homestead:
 	return _land.get_ref()
 
 
+# Walkers dropped here outside end_day (tests, the trailer tool) lose whatever they carry. end_day puts it away first.
 func clear() -> void:
 	walkers.clear()
+	trips.clear()
+
+
+# A build's been moved: anyone carrying to it or from it looks for it again.
+func has_moved(id: int) -> void:
+	trips.has_moved(id)
 
 
 # Whether someone with this job can work there: a prep table, or anywhere to serve from.
@@ -98,6 +123,7 @@ func step(seconds: float) -> void:
 			_send_for(name, one)
 		elif not on and not walker.is_empty() and walker.doing != "home":
 			_go_home(walker)
+	trips.step(seconds)
 	for walker in walkers:
 		_work(walker, seconds)
 	walkers = walkers.filter(func(one): return one.doing != "gone")
@@ -129,7 +155,12 @@ func parks_by(vehicle: Dictionary) -> Variant:
 
 # Out of the car and off to work.
 func arrived(vehicle: Dictionary) -> void:
-	walkers.append({"name": vehicle.staff, "id": vehicle.id, "at": Traffic._door_of(vehicle), "facing": PI / 2.0, "way": [], "doing": "to_post", "carries": "", "wait": 0.6, "seen": 0})
+	walkers.append(_new_walker(vehicle.staff, vehicle.id, Traffic._door_of(vehicle), PI / 2.0, 0.6))
+
+
+func _new_walker(name: String, id: int, at: Vector2, facing: float, wait: float) -> Dictionary:
+	return {"name": name, "id": id, "at": at, "facing": facing, "way": [], "doing": "to_post", "carries": "", "wait": wait, "seen": 0,
+		"loads": [], "plan_in": _luck.randf() * PLANS_EVERY}
 
 
 func _go_home(walker: Dictionary) -> void:
@@ -137,6 +168,9 @@ func _go_home(walker: Dictionary) -> void:
 	if home.state.get("prepping", {}).has(walker.name):
 		home.kitchen.stop(walker.name)
 	_put_back(walker)
+	# Whatever they carry is put away before they set off, so nothing goes home with them.
+	trips.put_away_now(walker)
+	walker.erase("helping")
 	walker.doing = "home"
 	var cars := home.traffic.vehicles.filter(func(one): return one.get("staff", "") == walker.name and one.doing == Traffic.PARKED)
 	for car in cars:
@@ -148,11 +182,19 @@ func _go_home(walker: Dictionary) -> void:
 
 
 func _work(walker: Dictionary, seconds: float) -> void:
+	walker.plan_in = walker.get("plan_in", 0.0) - seconds
+	walker.since = walker.get("since", 0.0) + seconds
+	walker.idle = walker.get("idle", 0.0) + seconds if walker.doing == "idle" else 0.0
 	if walker.wait > 0.0:
 		walker.wait -= seconds
 		return
+	# Checked while they walk, so they turn back the moment they're wanted.
+	if walker.has("trip"):
+		_call_back(walker)
 	if not walker.way.is_empty():
 		_walk(walker, seconds)
+		if walker.has("trip"):
+			trips.walked(walker, seconds)
 		return
 	var state := _home().state
 	if walker.doing == "home":
@@ -165,6 +207,19 @@ func _work(walker: Dictionary, seconds: float) -> void:
 	var one: Dictionary = state.get("staff", {}).get(walker.name, {})
 	if one.is_empty():
 		_go_home(walker)
+		return
+	# A new job: what the old one had them carrying is put away at once.
+	if walker.has("trip") and walker.trip.job != one.job:
+		trips.put_away_now(walker)
+	if one.job != "counter" and (walker.carries != "" or walker.doing == "fetching"):
+		_put_back(walker)
+		walker.doing = "idle"
+	# Whatever their job, a trip's walked to the end before anything else, so nothing else takes over its way.
+	if walker.has("trip"):
+		trips.work(walker)
+		return
+	if one.job == "stocker":
+		_stock(walker)
 		return
 	if walker.doing == "fetching":
 		_take_plate(walker)
@@ -190,11 +245,102 @@ func _work(walker: Dictionary, seconds: float) -> void:
 		_go_to(walker, spot)
 		return
 	walker.doing = "at_post"
+	walker.erase("helping")
 	walker.facing = (Plot.middle_of(post) - walker.at).angle()
 	if one.job == "counter":
 		_counter(walker, post_id, post)
 	else:
 		_prep(walker, one.post, post)
+
+
+# A Stocker has no post. Every PLANS_EVERY they look for a trip, when something on the plot has changed since they last
+# looked, or it's been a while: what a shop needs, or else tidying up. With nothing to carry they wait, and after a while
+# step over by the Help Wanted sign, out of the way.
+func _stock(walker: Dictionary) -> void:
+	walker.doing = "idle"
+	if walker.get("plan_in", 0.0) > 0.0:
+		return
+	walker.plan_in = PLANS_EVERY
+	if _looks_again(walker):
+		var state := _home().state
+		var trip := Stocking.plan(state, walker.at, trips.held)
+		if trip.is_empty():
+			trip = Stocking.tidy(state, walker.at, trips.held)
+		if not trip.is_empty():
+			trips.start(walker, trip)
+			if walker.has("trip"):
+				return
+	_step_over(walker)
+
+
+# Whether to look for a trip: something on the plot has changed since they last looked, or it's been a while. Counts the
+# round when they do.
+func _looks_again(walker: Dictionary) -> bool:
+	var home := _home()
+	if home.plan_marker == walker.get("marker", -1) and walker.get("since", 0.0) < REPLANS_AFTER:
+		return false
+	walker.marker = home.plan_marker
+	walker.since = 0.0
+	trips.plans_made += 1
+	return true
+
+
+# A counter or prep worker with nothing to do at their post carries a stack in for their own shop, on the same rule a
+# Stocker looks for trips by. Zone 0: no help.
+func _help(walker: Dictionary, zone: int, post: Vector2) -> void:
+	if zone == 0 or walker.get("plan_in", 0.0) > 0.0:
+		return
+	walker.plan_in = PLANS_EVERY
+	if not _looks_again(walker):
+		return
+	var trip := Stocking.help(_home().state, zone, post, walker.at, trips.held)
+	if not trip.is_empty():
+		trips.start(walker, trip, true)
+		if walker.has("trip"):
+			walker.trip.post = post
+			walker.helping = true
+
+
+# A helper goes back to their post the moment someone queues at their counter or there's something for their table to make,
+# once a trip: a counter is checked every time, a table every PLANS_EVERY.
+func _call_back(walker: Dictionary) -> void:
+	var trip: Dictionary = walker.trip
+	if not trip.get("help", false) or trip.get("back", false):
+		return
+	var home := _home()
+	var state := home.state
+	var one: Dictionary = state.get("staff", {}).get(walker.name, {})
+	if one.get("job", "") != trip.job:
+		return
+	var post_id: int = Dishes.spot_for(state, one.post) if one.job == "counter" else one.post
+	var post: Dictionary = state.builds.get(post_id, {})
+	if post.is_empty():
+		return
+	if one.job == "counter":
+		if post.get("waiting", 0) <= 0 and post.get("ticket") == null:
+			return
+	else:
+		if walker.get("plan_in", 0.0) > 0.0:
+			return
+		walker.plan_in = PLANS_EVERY
+		if state.hour >= MAKES_UNTIL or wanted_dish(home, walker.name, post) == "":
+			return
+	trips.go_back(walker, _spot_at(walker, one, post))
+
+
+# Over by the Help Wanted sign, once they've been idle a while. Somewhere beside it they can walk to, or they stay put.
+func _step_over(walker: Dictionary) -> void:
+	var sign := _sign()
+	if walker.get("idle", 0.0) < IDLE_SECONDS or sign == 0:
+		return
+	var blocked := _home().in_the_way()
+	var cells := round_about(_home().state.builds[sign], blocked)
+	var cell := Vector2i(walker.at.floor())
+	if cells.is_empty() or cells.has(cell):
+		return
+	var way: Variant = Plot.way(cell, cells, blocked)
+	if way != null:
+		walker.way = way
 
 
 # Players come first.
@@ -256,6 +402,12 @@ func _counter(walker: Dictionary, id: int, counter: Dictionary) -> void:
 		walker.wait = 0.5
 		return
 	if ticket == null:
+		# Nobody queueing: a hand for the shop the counter serves.
+		if counter.get("waiting", 0) == 0:
+			var zone := Zones.zone_of(home.state, id)
+			_help(walker, zone if Zones.serves(home.state, zone) else 0, Plot.middle_of(counter))
+			if walker.has("trip"):
+				return
 		walker.wait = 0.5
 		return
 	# They take a moment to see it.
@@ -325,14 +477,25 @@ func put_plates_back() -> int:
 	return walkers.filter(func(walker): return not _put_back(walker)).size()
 
 
+# At bedtime, the goods they're carrying are put away too.
+func put_goods_away() -> void:
+	for walker in walkers:
+		trips.put_away_now(walker)
+
+
 func _prep(walker: Dictionary, id: int, table: Dictionary) -> void:
 	var home := _home()
 	walker.wait = 1.0
-	if home.state.get("prepping", {}).has(walker.name) or home.state.hour >= MAKES_UNTIL:
+	if home.state.get("prepping", {}).has(walker.name):
 		return
-	var dish := wanted_dish(home, walker.name, table)
+	var dish := wanted_dish(home, walker.name, table) if home.state.hour < MAKES_UNTIL else ""
 	if dish != "":
 		home.kitchen.prep(walker.name, id, dish)
+		return
+	# Nothing to make: a hand for the shop the table works for.
+	_help(walker, Zones.kitchen_zone(home.state, table), Plot.middle_of(table))
+	if walker.has("trip"):
+		walker.wait = 0.0
 
 
 # What's on a menu and running low in this table's fridges, that there's enough to make. The lowest first. A table in a
@@ -435,7 +598,7 @@ func waiting(shopper: Dictionary, sign: int) -> void:
 func interview(id: int) -> Array:
 	return [
 		{"who": "them", "mood": "happy", "says": "G'day. Saw your sign. I'm {name}."},
-		{"who": "them", "mood": "plain", "says": "I can take orders at a counter or make food at a prep table. It'd be $%d an hour, paid at the end of the day." % WAGE},
+		{"who": "them", "mood": "plain", "says": "I can take orders at a counter, make food at a prep table or keep the shops stocked. It'd be $%d an hour, paid at the end of the day." % WAGE},
 		{"who": "me", "choices": [
 			{"mood": "happy", "says": "You're hired. Can you start now?", "does": "hire", "then": [
 				{"who": "them", "mood": "happy", "says": "Too right. Show me where."}]},
@@ -472,7 +635,7 @@ func hire(by: String, id: int) -> String:
 		home.phone.add_contact(by, id, home.traffic._car_of(shopper).get("kind", "car"), false)
 	# They get started straight away, and their car stays where it is.
 	home.traffic.take_on(shopper, name)
-	walkers.append({"name": name, "id": id, "at": shopper.at, "facing": shopper.facing, "way": [], "doing": "to_post", "carries": "", "wait": 0.8, "seen": 0})
+	walkers.append(_new_walker(name, id, shopper.at, shopper.facing, 0.8))
 	return ""
 
 
@@ -550,5 +713,5 @@ func pay() -> Dictionary:
 func packed() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for one in walkers:
-		out.append_array(PackedFloat32Array([one.id, one.at.x, one.at.y, one.facing, Traffic.carry_code(one.carries), -1.0]))
+		out.append_array(PackedFloat32Array([one.id, one.at.x, one.at.y, one.facing, Traffic.BOXES_CODE if not one.get("loads", []).is_empty() else Traffic.carry_code(one.carries), -1.0]))
 	return out

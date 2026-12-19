@@ -242,10 +242,17 @@ const BACK := -0.13
 const MOST_HELD := 6
 const HELD_RADIO := 0.5
 const HELD_BELL := 0.8
+const BOX_CARD := Color("b98a55")
+const BOX_TAPE := Color("d9c08f")
+const BOX_CARD_ALT := Color("8a5f3a")
+const BOX_SEAM := Color("2e2118")
 
 
 static func _make_handful(item: String, count: int) -> Mesh:
 	var blocks := Blocks.new()
+	if item == "boxes":
+		_boxes(blocks)
+		return blocks.mesh(Blocks.person())
 	var many := mini(count, MOST_HELD)
 	var luck := RandomNumberGenerator.new()
 	luck.seed = hash(item)
@@ -320,6 +327,26 @@ static func _make_handful(item: String, count: int) -> Mesh:
 					GoodsLook._lump(blocks, item, at, piece, luck, number)
 			number += 1
 	return blocks.mesh(Blocks.person())
+
+
+# Three closed cardboard boxes, one on another, each a little off square, with a strip of tape along the lid. Whatever
+# is in them stays inside, so this never reads Things.ITEMS.
+static func _boxes(blocks: Blocks) -> void:
+	# Wider than the chest and well above the shoulders, with a dark gap between boxes and the card colour alternating, so
+	# it reads as a stack in their arms and never as a brown shirt. The top box is shorter and the stack not so deep, so it
+	# stays clear of the nose.
+	var tall := [0.12, 0.12, 0.09]
+	var wide := 0.44
+	var deep := 0.24
+	var step := 0.14
+	var slips := [-0.025, 0.025, -0.025]
+	# The seam stays inside the cards top and bottom, so no two faces lie in one plane.
+	var core := Vector3(wide - 0.06, step * 2.0 + tall[2] - 0.02, deep - 0.04)
+	blocks.box(Vector3(0.0, BOTTOM + 0.01 + core.y / 2.0, BACK + deep / 2.0), core, BOX_SEAM)
+	for i in 3:
+		var at := Vector3(slips[i], BOTTOM + i * step + tall[i] / 2.0, BACK + deep / 2.0)
+		blocks.box(at, Vector3(wide, tall[i], deep), BOX_CARD if i % 2 == 0 else BOX_CARD_ALT)
+		blocks.box(at + Vector3(0.0, tall[i] / 2.0 - 0.005, 0.0), Vector3(0.06, 0.012, deep + 0.004), BOX_TAPE)
 
 
 # How many go in each row of an armful, from the bottom up: a neat heap, with no more than most to a row.

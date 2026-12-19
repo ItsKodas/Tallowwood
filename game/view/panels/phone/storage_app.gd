@@ -29,6 +29,8 @@ const PAD := 8.0
 # What's in the panel is this wide, leaving room for the scroll bar.
 const INNER := WIDE - PAD * 2.0 - ChunkyScroll.ROOM - ChunkyScroll.BAR
 const WORDS := Brush.WORDS - 1
+# The gap under the tabs, which the tab row keeps itself.
+const GAP := 10.0
 
 # What Copy took, while the game's open, and only mine. Null is Anything, once something's been copied.
 static var copied: Variant = null
@@ -45,6 +47,13 @@ var map := StorageMap.new()
 var panel: ChunkyPanel
 var zones: ZonesSide
 var title := Chunky.label("", Brush.WORDS)
+# What the shop picked is short of, beside the tabs, in up to two lines. It's always there, blank when there's nothing to
+# say, so nothing moves. It's worked out at once when the pick or the tab changes, and otherwise every
+# NOTE_EVERY ms, as working it out takes a few milliseconds.
+const NOTE_EVERY := 500
+var short_note := Chunky.paragraph(" ", 1.0, WORDS, Chunky.FAINT)
+var _short_key: Variant = null
+var _short_at := 0
 # What's in what's picked, a stack for each item with them all added up.
 var stacks: SlotRow = null
 # How many of what's picked can't take the chip I'm pointing at or last clicked. It's above Copy and Paste, out of the
@@ -81,7 +90,7 @@ var _held: Variant = null
 
 
 func _init() -> void:
-	add_theme_constant_override("separation", 10)
+	add_theme_constant_override("separation", 0)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -123,7 +132,18 @@ func _tabs() -> Control:
 		button.is_main = each[0] == tab
 		tab_buttons[each[0]] = button
 		row.append(button)
-	return Chunky.row(row, 10)
+	# Beside the tabs, so it costs the panels below no height. It wraps to a second line rather than being cut. The tabs and the
+	# note are centred in the row, so a one-line note sits level with the tabs' words and two lines use the whole height.
+	short_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	short_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var tall := (row[0] as Control).get_combined_minimum_size().y + GAP
+	for button: Control in row:
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.append(short_note)
+	var out := Chunky.row(row, 10)
+	# As tall as the tabs and the gap under them were, or two lines of note, so the note never moves the body down.
+	out.custom_minimum_size.y = maxf(tall, ceilf(Brush.words_size("A\nA", -1.0, WORDS).y))
+	return out
 
 
 # Each tab keeps what's picked on it. The map picks storage or zones to match.
@@ -155,6 +175,7 @@ func pick(ids: Array) -> void:
 # Each frame the phone's open. Storage a friend has taken down drops out, so it's never counted or sent. On the Zones tab
 # only the zones' side is kept up, and the Storage side catches up when it's back.
 func refresh() -> void:
+	_say_short()
 	map.spots = spots_from.call()
 	if not Session.is_in():
 		return
@@ -175,6 +196,34 @@ func refresh() -> void:
 		_held = held
 		_fill()
 	_say()
+
+
+# The zone whose note shows: the one picked on the Zones tab, or on the Storage tab the one every picked storage is in. The
+# back store, or storage in different shops, has none.
+func _short_zone() -> int:
+	var state := Session.state
+	var zone := 0
+	if tab == ZONES_TAB:
+		zone = zones.zone_id
+	elif not picked_ids.is_empty() and _standing(picked_ids) == picked_ids:
+		var each := _zones()
+		zone = each[0] if each.all(func(one): return one == each[0]) else 0
+	return zone if state.get("zones", {}).has(zone) else 0
+
+
+func _say_short() -> void:
+	if not Session.is_in():
+		return
+	var zone := _short_zone()
+	var key := [tab, zone]
+	var now := Time.get_ticks_msec()
+	if key == _short_key and now - _short_at < NOTE_EVERY:
+		return
+	_short_key = key
+	_short_at = now
+	var words := Stocking.note(Session.state, zone) if zone != 0 else ""
+	short_note.text = words if words != "" else " "
+	short_note.color = SignPanel.ink_for(words)
 
 
 func _standing(ids: Array) -> Array:

@@ -33,6 +33,8 @@ static var _index_of: Array = []
 static var _index_is_old := true
 # {what: how it can be in the index, "" for never}. See _kind_of.
 static var _kinds := {}
+# {id: zone} for every build in the index.
+static var _zone_ids := {}
 
 
 # The lookup has to be worked out again, and so does the index.
@@ -46,11 +48,14 @@ static func builds_changed() -> void:
 	_index_is_old = true
 
 
-# A sign, counter, bell or prep table by its name, "storage" for any other that holds things, or "".
+# A sign, counter, bell, prep table or menu board by its name, "storage" for any other that holds things, "loose" for goods
+# on the ground, or "".
 static func _kind_of(what: String) -> String:
-	if what in ["sign", "counter", "bell", "prep_table"]:
+	if what in ["sign", "counter", "bell", "prep_table", "menu_board"]:
 		return what
-	return "storage" if Things.BUILDS[what].has("slots") and not Things.is_loose(what) else ""
+	if not Things.BUILDS[what].has("slots"):
+		return ""
+	return "loose" if Things.is_loose(what) else "storage"
 
 
 # Whether a build changing from was to now can change what's in a zone. Filling it or building it up doesn't.
@@ -96,8 +101,8 @@ static func cell_of(state: Dictionary, build: Dictionary) -> Vector2i:
 
 # 0 for the back store, a loose build and an id that's gone.
 static func zone_of(state: Dictionary, id: int) -> int:
-	var build: Dictionary = state.builds.get(id, {})
-	return 0 if build.is_empty() else _zone_of(state, build)
+	var build: Variant = state.builds.get(id)
+	return 0 if build == null else _zone_of(state, build)
 
 
 static func _zone_of(state: Dictionary, build: Dictionary) -> int:
@@ -149,8 +154,9 @@ static func _done(state: Dictionary, zone: int, kind: String) -> Array:
 	return index(state).get(zone, {}).get(kind, []).filter(func(id): return _is_done(state.builds[id]))
 
 
-# Every zone's signs, counters, bells that aren't on a counter, storage and prep tables, finished or not, by id, lowest
-# first: {zone: {shops, storage, prep_tables}}, with 0 for those in no zone. Kept until the zones change or a build
+# Every zone's signs, counters, bells that aren't on a counter, storage, prep tables and menu boards, finished or not, by
+# id, lowest first: {zone: {shops, storage, prep_tables, boards, loose}}, with 0 for those in no zone, where goods on the
+# ground (loose) always are. Kept until the zones change or a build
 # comes, goes, moves, changes what it is or is finished, so selling and cooking never go through every build to find
 # them. Whatever changes where a build is without Homestead.apply calls builds_changed.
 static func index(state: Dictionary) -> Dictionary:
@@ -159,6 +165,7 @@ static func index(state: Dictionary) -> Dictionary:
 	if not _index_is_old and is_same(_index_of[0], builds) and is_same(_index_of[1], zones) and _index_of[2] == builds.size():
 		return _index
 	var into := {}
+	_zone_ids = {}
 	var cells := lookup(state)
 	for id: int in builds:
 		var build: Dictionary = builds[id]
@@ -169,18 +176,27 @@ static func index(state: Dictionary) -> Dictionary:
 			kind = _kinds.get_or_add(what, _kind_of(what))
 		if kind == "":
 			continue
-		var kinds := []
-		if kind == "sign" or kind == "counter" or kind == "bell" and Dishes.is_serving_spot(state, build):
-			kinds.append("shops")
-		if _holds(build):
-			kinds.append("storage")
-		if kind == "prep_table":
-			kinds.append("prep_tables")
-		if kinds.is_empty():
+		# Only "storage" holds things (_holds): nothing else _kind_of names has slots.
+		var holds: bool = kind == "storage"
+		var is_shop: bool = not holds and (kind == "sign" or kind == "counter" or kind == "bell" and Dishes.is_serving_spot(state, build))
+		if kind == "bell" and not is_shop:
 			continue
-		var zone: Dictionary = into.get_or_add(cells.get(cell_of(state, build), 0), {"shops": [], "storage": [], "prep_tables": []})
-		for each in kinds:
-			zone[each].append(id)
+		var at: int = 0 if kind == "loose" else cells.get(cell_of(state, build), 0)
+		var zone: Variant = into.get(at)
+		if zone == null:
+			zone = {"shops": [], "storage": [], "prep_tables": [], "boards": [], "loose": []}
+			into[at] = zone
+		if is_shop:
+			zone.shops.append(id)
+		if holds:
+			zone.storage.append(id)
+		if kind == "prep_table":
+			zone.prep_tables.append(id)
+		elif kind == "menu_board":
+			zone.boards.append(id)
+		elif kind == "loose":
+			zone.loose.append(id)
+		_zone_ids[id] = at
 	for zone in into.values():
 		for kind in zone:
 			zone[kind].sort()
@@ -188,6 +204,13 @@ static func index(state: Dictionary) -> Dictionary:
 	_index_of = [builds, zones, builds.size()]
 	_index_is_old = false
 	return _index
+
+
+# The zone of a build in the index (a sign, counter, serving bell, prep table or storage that isn't loose), as zone_of
+# gives it but without working it out again, or -1 for one that isn't in it.
+static func indexed_zone(state: Dictionary, id: int) -> int:
+	index(state)
+	return _zone_ids.get(id, -1)
 
 
 # Lowest first.

@@ -8,6 +8,9 @@ const TAGS := ["Raw", "Wood", "Stone", "Building", "Farming", "Produce", "Food",
 # Most ids in one request, so it stays small enough to send.
 const MOST_AT_ONCE := 120
 
+# {kind: {item: true}}: what each kind can hold, made the first time it's asked (see holds).
+static var _holds := {}
+
 
 static func tags_of(item: String) -> Array:
 	return Things.ITEMS.get(item, {}).get("tags", [])
@@ -30,8 +33,20 @@ static func can_set(what: String) -> bool:
 	return (kind.get("in", "") == "Storage" or what == "fridge") and not kind.get("is_loose", false) and not kind.get("is_stockpile", false)
 
 
+# What the kind can hold (items_for, Homestead.takes) as a set, {item: true}, for looking up often. Read only.
+static func holds(what: String) -> Dictionary:
+	var out: Variant = _holds.get(what)
+	if out == null:
+		out = {}
+		for item in items_for(what):
+			out[item] = true
+		out.make_read_only()
+		_holds[what] = out
+	return out
+
+
 static func wants(build: Dictionary, item: String) -> bool:
-	if not Homestead.takes(build.what, item):
+	if not holds(build.what).has(item):
 		return false
 	var takes: Variant = build.get("takes")
 	if takes == null:
