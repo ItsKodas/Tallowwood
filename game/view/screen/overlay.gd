@@ -290,6 +290,9 @@ func _draw_rings(brush: Brush) -> void:
 		if not mark.is_ticketed:
 			brush.picture(icon, corner)
 		var middle := Brush.snapped_on(self, corner + Vector2(width + brush.each + ring / 2.0, icon.get_size().y * brush.each / 2.0))
+		if mark.is_ticketed:
+			# No icon beside it, so the ring comes down to just over their head, clear of the ticket above the counter.
+			middle = Brush.snapped_on(self, tip - Vector2(0.0, 6.0 + ring / 2.0))
 		# A pixel-crisp arc, as many dots as the patience left. Each dot is a plain draw_rect on purpose: Brush.box would give
 		# each dot an edge and a weave.
 		for dot in ring_dots(middle, mark.share, brush.each):
