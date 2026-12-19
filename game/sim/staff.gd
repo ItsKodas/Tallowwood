@@ -51,6 +51,8 @@ const LEFT_UNPAID := "%s left this morning. Wages came to $%d and there wasn't e
 # {name, id, at, facing, way, doing, carries, wait, seen, loads, plan_in}: the staff who are here now. A plate they carry is_old
 # when it was made yesterday. loads is the goods in their arms, and plan_in the seconds until they next look for work to do.
 # On a trip they have trip (see Trips); marker is Homestead.plan_marker when they last planned, and since the seconds since.
+# helping is true from when they set off on a help trip until they're back at their post or go home: a counter worker out
+# helping still serves their counter (Traffic._queues), so it doesn't ring the bell for us.
 var walkers: Array[Dictionary] = []
 var trips: Trips
 var _until_applicant := 40.0
@@ -168,6 +170,7 @@ func _go_home(walker: Dictionary) -> void:
 	_put_back(walker)
 	# Whatever they carry is put away before they set off, so nothing goes home with them.
 	trips.put_away_now(walker)
+	walker.erase("helping")
 	walker.doing = "home"
 	var cars := home.traffic.vehicles.filter(func(one): return one.get("staff", "") == walker.name and one.doing == Traffic.PARKED)
 	for car in cars:
@@ -242,6 +245,7 @@ func _work(walker: Dictionary, seconds: float) -> void:
 		_go_to(walker, spot)
 		return
 	walker.doing = "at_post"
+	walker.erase("helping")
 	walker.facing = (Plot.middle_of(post) - walker.at).angle()
 	if one.job == "counter":
 		_counter(walker, post_id, post)
@@ -294,6 +298,7 @@ func _help(walker: Dictionary, zone: int, post: Vector2) -> void:
 		trips.start(walker, trip, true)
 		if walker.has("trip"):
 			walker.trip.post = post
+			walker.helping = true
 
 
 # A helper goes back to their post the moment someone queues at their counter or there's something for their table to make,

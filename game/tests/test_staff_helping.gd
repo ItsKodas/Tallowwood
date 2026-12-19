@@ -248,6 +248,34 @@ func test_helpers_go_back_when_someone_queues(t):
 	t.eq(land.staff.trips.held, Stocking.no_holds(), "nothing held")
 
 
+# The counter's own worker out helping is called back the moment someone's out of their car, but the shopper can order
+# before they're back: the counter's served, so the bell doesn't ring for us. Once they're let go or on another job, it
+# rings as before.
+func test_no_bell_while_the_counter_worker_is_out_helping(t):
+	for how in ["out helping", "let go", "a new job"]:
+		shop()
+		land._spots[SAM] = AWAY
+		sign_selling("pumpkins")
+		out_back(Vector2i(38, 8), {"pumpkins": 40})
+		land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
+		var shopper := held_shopper()
+		var walker := worker("counter", counter)
+		var spot: Vector2 = walker.at
+		t.ok(until(func(): return walker.has("trip") and walker.at.distance_to(spot) >= 12.0, 30.0), "%s: far off on a help trip" % how)
+		if how == "let go":
+			t.eq(land.request(SAM, "let_go", {"name": "Kim"}), "", "")
+		elif how == "a new job":
+			t.eq(land.request(SAM, "staff_set", {"name": "Kim", "fields": {"job": "stocker"}}), "", "")
+		land.take_changes()
+		land.traffic.shoppers.append(shopper)
+		var was_behind: Variant = null
+		for i in int(20.0 / 0.05):
+			drive_staff(0.05)
+			if was_behind == null and land.state.builds[counter].get("ticket") != null:
+				was_behind = Dishes.is_behind(land.state, land.state.builds[counter], walker.at)
+		t.eq(was_behind, false, "%s: the shopper ordered before they were back" % how)
+		t.eq(land._changes.any(func(one): return one.do == "bell"), how != "out helping", "%s: the bell" % how)
+
 func test_ingredients_called_back_stay_in_reach(t):
 	var crate := quiet_table(Vector2i(38, 13))
 	# The shop's crate 40 from the table, too far for it to reach.
