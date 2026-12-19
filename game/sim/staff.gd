@@ -167,7 +167,7 @@ func _go_home(walker: Dictionary) -> void:
 	var home := _home()
 	if home.state.get("prepping", {}).has(walker.name):
 		home.kitchen.stop(walker.name)
-	_put_back(walker)
+	_plate_back(walker)
 	# Whatever they carry is put away before they set off, so nothing goes home with them.
 	trips.put_away_now(walker)
 	walker.erase("helping")
@@ -212,7 +212,7 @@ func _work(walker: Dictionary, seconds: float) -> void:
 	if walker.has("trip") and walker.trip.job != one.job:
 		trips.put_away_now(walker)
 	if one.job != "counter" and (walker.carries != "" or walker.doing == "fetching"):
-		_put_back(walker)
+		_plate_back(walker)
 		walker.doing = "idle"
 	# Whatever their job, a trip's walked to the end before anything else, so nothing else takes over its way.
 	if walker.has("trip"):
@@ -294,19 +294,29 @@ func _looks_again(walker: Dictionary) -> bool:
 
 
 # A counter or prep worker with nothing to do at their post carries a stack in for their own shop, on the same rule a
-# Stocker looks for trips by. Zone 0: no help.
+# Stocker looks for trips by, or else takes a stack of rotten food within HELPS_WITHIN of their post to a bin within it.
+# Zone 0: no stack carried in, but rotten food still goes to the bin.
 func _help(walker: Dictionary, zone: int, post: Vector2) -> void:
-	if zone == 0 or walker.get("plan_in", 0.0) > 0.0:
+	if walker.get("plan_in", 0.0) > 0.0:
 		return
 	walker.plan_in = PLANS_EVERY
 	if not _looks_again(walker):
 		return
-	var trip := Stocking.help(_home().state, zone, post, walker.at, trips.held)
-	if not trip.is_empty():
+	var state := _home().state
+	var plans := [
+		func() -> Dictionary: return Stocking.help(state, zone, post, walker.at, trips.held) if zone != 0 else {},
+		func() -> Dictionary: return Stocking.bin_run(state, walker.at, trips.held, null, [Stocking.HELPER_STACKS, 1, 1], post,
+			Stocking.HELPS_WITHIN),
+	]
+	for plan: Callable in plans:
+		var trip: Dictionary = plan.call()
+		if trip.is_empty():
+			continue
 		trips.start(walker, trip, true)
 		if walker.has("trip"):
 			walker.trip.post = post
 			walker.helping = true
+			return
 
 
 # A helper goes back to their post the moment someone queues at their counter or there's something for their table to make,
@@ -406,7 +416,7 @@ func _counter(walker: Dictionary, id: int, counter: Dictionary) -> void:
 			home.kitchen.hand_over(walker.name, id, walker.carries)
 			walker.carries = ""
 		else:
-			_put_back(walker)
+			_plate_back(walker)
 		walker.wait = 0.5
 		return
 	if ticket == null:
@@ -428,6 +438,7 @@ func _counter(walker: Dictionary, id: int, counter: Dictionary) -> void:
 		walker.wait = 2.0
 		return
 	walker.doing = "fetching"
+	walker.counter = id
 	walker.fridge = fridge.id
 	walker.dish = ticket.dish
 	walker.way = fridge.way
@@ -465,22 +476,75 @@ func _take_plate(walker: Dictionary) -> void:
 	walker.wait = 0.6
 
 
-# Back where it came from, if there's room, as if it hadn't been taken: as old as it was. Gives false when it had nowhere
-# to go.
+# The plate in their hands into a fridge, as if it hadn't been taken: as old as it was. Back where it came from, else
+# another fridge the counter fetches from, else the nearest fridge on the land, each one finished, set for the dish and with
+# room. Their hands are empty after. Gives false when it had nowhere to go: it never makes rotten food itself (see
+# _plate_back and put_plates_back).
 func _put_back(walker: Dictionary) -> bool:
 	if walker.carries == "":
 		return true
-	var home := _home()
-	var fridge: Dictionary = home.state.builds.get(walker.get("from", 0), {})
-	var into := {} if fridge.is_empty() else Kitchen.plate_in(fridge, walker.carries, walker.get("is_old", false))
-	if not into.is_empty():
-		home.set_build(walker.from, into)
+	var state := _home().state
+	var dish: String = walker.carries
+	var is_old: bool = walker.get("is_old", false)
 	walker.carries = ""
-	return not into.is_empty()
+	var from: int = walker.get("from", 0)
+	if _plate_into(from, dish, is_old):
+		return true
+	var tried := {from: true}
+	var counter: Dictionary = state.builds.get(_counter_of(walker), {})
+	if not counter.is_empty():
+		for id: int in Kitchen.fridges_for_counter(state, counter):
+			if not tried.has(id) and _plate_into(id, dish, is_old):
+				return true
+			tried[id] = true
+	var at: Vector2 = walker.at
+	var far := {}
+	for id: int in state.builds:
+		if not tried.has(id) and state.builds[id].what == "fridge":
+			far[id] = at.distance_to(Plot.middle_of(state.builds[id]))
+	var rest := far.keys()
+	rest.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)
+	for id: int in rest:
+		if _plate_into(id, dish, is_old):
+			return true
+	return false
+
+
+# The counter the plate in their hands was fetched for: the one they set off from, or else the one they work at. 0 for none.
+func _counter_of(walker: Dictionary) -> int:
+	if walker.has("counter"):
+		return walker.counter
+	var state := _home().state
+	var one: Dictionary = state.get("staff", {}).get(walker.name, {})
+	return Dishes.spot_for(state, one.post) if one.get("job", "") == "counter" else 0
+
+
+# A plate into this fridge, if it's a finished one on the land, set for the dish, with room. Gives whether it went in.
+func _plate_into(id: int, dish: String, is_old: bool) -> bool:
+	var home := _home()
+	var fridge: Dictionary = home.state.builds.get(id, {})
+	if fridge.get("what", "") != "fridge" or fridge.get("left", 0) > 0 or not fridge.has("slots") or not Storing.wants(fridge, dish) \
+			or Homestead.carried_by(home.state, id) != "":
+		return false
+	var into := Kitchen.plate_in(fridge, dish, is_old)
+	if into.is_empty():
+		return false
+	home.set_build(id, into)
+	return true
+
+
+# During the day: the plate back in a fridge (see _put_back), or with nowhere to go, rotten food now, into storage or on a pile
+# beside them, and counted as gone rotten.
+func _plate_back(walker: Dictionary) -> void:
+	if _put_back(walker):
+		return
+	var home := _home()
+	home.put_down_rotten(1, walker.at)
+	home.today.rotted = home.today.get("rotted", 0) + 1
 
 
 # At bedtime, before what's made goes rotten, the plates they're carrying go back. One with nowhere to go goes rotten now,
-# as it would tonight anyway: into storage, or on a pile beside them. Gives how many went rotten.
+# as it would tonight anyway: into storage, or on a pile beside them. Gives how many went rotten, for end_day to count.
 func put_plates_back() -> int:
 	var rotted := 0
 	for walker in walkers:
