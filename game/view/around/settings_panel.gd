@@ -71,6 +71,8 @@ func _init(parts: Dictionary) -> void:
 
 
 func _ready() -> void:
+	# A port typed and never entered is kept when this closes.
+	tree_exiting.connect(_check_port)
 	var ui: UiSize = _parts.get("ui")
 	if ui != null:
 		ui.changed.connect(_refit)
@@ -245,10 +247,12 @@ func _check_port() -> void:
 	if port == 0:
 		_port.text = _good_port
 		return
-	_good_port = str(port)
-	_port.text = _good_port
-	if _folder != "":
-		Remembered.save_port(_folder, _good_port)
+	_port.text = str(port)
+	# Only a port that's changed is written, so leaving a tab or the panel never touches the file for nothing.
+	if str(port) != _good_port:
+		_good_port = str(port)
+		if _folder != "":
+			Remembered.save_port(_folder, _good_port)
 
 
 static func _keys() -> Control:

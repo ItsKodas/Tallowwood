@@ -295,6 +295,9 @@ func _process(delta: float) -> void:
 		if card is ChunkyPanel:
 			card.reset_size()
 			card.position = ((size - card.size) / 2.0).round()
+	# With Settings open, the Esc panel waits at the left edge, faded.
+	if _menu != null and _settings != null:
+		_menu.position = Vector2(News.MARGIN, roundf((size.y - _menu.size.y) / 2.0))
 
 
 # Hosting and joining.

@@ -147,6 +147,8 @@ func _test_files() -> Array[String]:
 
 
 func _run_file(path: String) -> void:
+	# Settings opens on the tab last used, which mustn't carry from one file to the next.
+	load("res://view/around/settings_panel.gd").set("last_tab", "Sound")
 	_catcher.take()
 	var script = load(path)
 	var load_errors := _catcher.take()

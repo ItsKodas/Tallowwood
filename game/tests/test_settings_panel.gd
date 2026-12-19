@@ -194,6 +194,47 @@ func test_title_screen_opens_settings(t):
 	close_main()
 
 
+func test_full_screen_switch_follows_changes(t):
+	await open_main()
+	var full := FullScreen.new("user://test_view.cfg")
+	main.add_child(full)
+	var panel := SettingsPanel.new({"music": main.around._music, "sounds": main._sounds, "radio": main._radios.volume, "all": main.all_volume, "night": NightBrightness.new(), "ui": main.ui, "full_screen": full, "settings_path": "user://test_view.cfg"})
+	main.around.add_child(panel)
+	panel.show_tab("Game")
+	await frames(1)
+	t.ok(_button(panel, "Off") != null, "Off to start")
+	full._full = true
+	full.changed.emit()
+	t.ok(_button(panel, "On") != null and _button(panel, "Off") == null, "On once it changes")
+	full._full = false
+	full.changed.emit()
+	t.ok(_button(panel, "Off") != null, "and back")
+	panel.queue_free()
+	full.free()
+	close_main()
+
+
+func test_esc_panel_waits_at_the_left_behind_settings(t):
+	await open_main()
+	main.get_window().size = SMALLEST
+	await frames(2)
+	var alone := (await _open_menu_only()).get_global_rect()
+	t.ok(absf(alone.get_center().x - main.get_viewport_rect().size.x / 2.0) < 2.0, "centred when alone")
+	main.around._menu.settings_pressed.emit()
+	await frames(3)
+	var menu: Rect2 = main.around._menu.get_global_rect()
+	var settings: Rect2 = main.around._settings.get_global_rect()
+	t.ok(menu.position.x < 30.0, "at the left edge: %s" % menu)
+	t.ok(not settings.encloses(menu), "not wholly under Settings: %s under %s" % [menu, settings])
+	close_main()
+
+
+func _open_menu_only() -> EscMenu:
+	main.around.press_esc()
+	await frames(3)
+	return main.around._menu
+
+
 func test_all_slider_moves_master(t):
 	await open_main()
 	var panel := await _open_settings()
