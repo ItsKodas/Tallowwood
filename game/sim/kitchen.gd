@@ -8,8 +8,8 @@ extends RefCounted
 # with how long it's taken so far and which lot in a row it is, and done and again once they've said it's packed. A person's plates are what's in their hands, and old_plates which of those are from yesterday. A counter's ticket
 # is {id, dish}: who's at the front and what they want.
 #
-# A fridge keeps what's made one night. Its yesterdays is {dish: how many}: how many of its plates were made yesterday,
-# and go off tonight. They're taken first. A fridge without one, as in saves from before, has nothing from yesterday.
+# A dish counts its nights by the day it was made (Ages.day_of): a fridge keeps it one night, and anywhere else it goes
+# rotten the night it's made. The oldest plates are taken first.
 
 const SOMEONE_THERE := "Someone's using it."
 # How far a table reaches into its zone's storage, middle to middle: about corner to corner of a compact zone of 600
@@ -239,7 +239,7 @@ func take_plate(name: String, id: int, dish: String) -> String:
 	var out := plate_out(state.builds[id], dish)
 	if out.is_empty():
 		return Homestead.GONE
-	home.set_build(id, {"slots": out.slots, "yesterdays": out.yesterdays})
+	home.set_build(id, {"slots": out.slots})
 	if in_off != null:
 		home.set_carried(name, carry)
 		home.set_person(name, {"off_hand": null, "light_on": false})
@@ -248,35 +248,23 @@ func take_plate(name: String, id: int, dish: String) -> String:
 	return ""
 
 
-# A plate of this out of a fridge, yesterday's first: {slots, yesterdays} for the fridge after, and is_old. Empty when
-# there's none.
+# A plate of this out of a fridge, the oldest first: {slots} for the fridge after, and is_old when it was made before
+# today. Empty when there's none.
 static func plate_out(fridge: Dictionary, dish: String) -> Dictionary:
 	var slots: Array = fridge.slots.duplicate(true)
-	if Bag.take(slots, dish, 1) == 0:
+	var took := []
+	if Bag.take(slots, dish, 1, took) == 0:
 		return {}
-	var yesterdays: Dictionary = fridge.get("yesterdays", {}).duplicate()
-	var is_old: bool = yesterdays.get(dish, 0) > 0
-	_add_yesterdays(yesterdays, dish, -1)
-	return {"slots": slots, "yesterdays": yesterdays, "is_old": is_old}
+	return {"slots": slots, "is_old": Ages.day_of(took[0]) < Ages.today}
 
 
-# A plate back in a fridge, as old as it was: {slots, yesterdays} for the fridge after. Empty when there's no room.
+# A plate back in a fridge, as old as it was: made yesterday, or today. {slots} for the fridge after, or empty when there's
+# no room.
 static func plate_in(fridge: Dictionary, dish: String, is_old: bool) -> Dictionary:
 	var slots: Array = fridge.slots.duplicate(true)
-	if Bag.put(slots, dish, 1) > 0:
+	if Bag.put(slots, dish, 1, {"day": Ages.today - 1 if is_old else Ages.today}) > 0:
 		return {}
-	var yesterdays: Dictionary = fridge.get("yesterdays", {}).duplicate()
-	if is_old:
-		_add_yesterdays(yesterdays, dish, 1)
-	return {"slots": slots, "yesterdays": yesterdays}
-
-
-static func _add_yesterdays(yesterdays: Dictionary, dish: String, many: int) -> void:
-	var now: int = yesterdays.get(dish, 0) + many
-	if now > 0:
-		yesterdays[dish] = now
-	else:
-		yesterdays.erase(dish)
+	return {"slots": slots}
 
 
 # Whatever's in my hands back in the fridge.
@@ -307,7 +295,7 @@ func put_plates(name: String, id: int) -> String:
 		went_in = true
 		old.erase(dish)
 		fridge.merge(into, true)
-	home.set_build(id, {"slots": fridge.slots, "yesterdays": fridge.get("yesterdays", {})})
+	home.set_build(id, {"slots": fridge.slots})
 	home.set_person(name, {"plates": still, "old_plates": old})
 	return Homestead.WONT_TAKE if refused and not went_in and not was_full else ""
 
@@ -365,33 +353,46 @@ func set_menu(name: String, id: int, menu: Array, is_open: bool) -> String:
 	return ""
 
 
-# Overnight, what's made goes off: everything outside a fridge, and in one, what was made yesterday. What's left there is
-# yesterday's in the morning. Gives how many went.
+# At the end of the day, before it changes: what's made goes rotten where it is. Every dish out of a fridge, and in one,
+# what was made before today. What's left in a fridge is stamped today, so it's never fresh for ever. Plates in anyone's
+# hands go rotten in their bag, or in a pile at their feet when there's no room. Gives how many went rotten.
 func spoil() -> int:
 	var home := _home()
-	var thrown := 0
+	var rotted := 0
 	for id in home.state.builds:
 		var build: Dictionary = home.state.builds[id]
-		var is_fridge: bool = build.what == "fridge"
-		var has_dishes: bool = build.has("slots") and build.slots.any(func(slot): return slot != null and Dishes.is_dish(slot.item))
-		if has_dishes or not build.get("yesterdays", {}).is_empty():
-			var slots: Array = build.slots.duplicate(true)
-			var yesterdays := {}
-			for dish in Dishes.ALL:
-				var here := Bag.count(slots, dish)
-				var going := mini(build.get("yesterdays", {}).get(dish, 0), here) if is_fridge else here
-				thrown += Bag.take(slots, dish, going)
-				if is_fridge and here > going:
-					yesterdays[dish] = here - going
-			home.set_build(id, {"slots": slots, "yesterdays": yesterdays} if is_fridge else {"slots": slots})
+		if build.has("slots") and build.slots.any(func(slot): return slot != null and Dishes.is_dish(slot.item)):
+			var is_fridge: bool = build.what == "fridge"
+			var slots: Array = build.slots.duplicate()
+			var changed := false
+			for i in slots.size():
+				var slot: Variant = slots[i]
+				if slot == null or not Dishes.is_dish(slot.item):
+					continue
+				if is_fridge and Ages.day_of(slot) >= Ages.today:
+					if not slot.has("day"):
+						slots[i] = slot.merged({"day": Ages.today})
+						changed = true
+					continue
+				rotted += Ageing.rot(slots, i)
+				changed = true
+			if changed:
+				home.set_build(id, {"slots": slots})
 		if build.get("ticket") != null:
 			home.set_build(id, {"ticket": null})
 	for name in home.state.people:
 		var plates: Array = home.state.people[name].get("plates", [])
-		if not plates.is_empty():
-			thrown += plates.size()
-			home.set_person(name, {"plates": [], "old_plates": []})
+		if plates.is_empty():
+			continue
+		rotted += plates.size()
+		var carry := home.carried(name)
+		var left := Carry.put(carry, Ages.ROTTEN, plates.size())
+		home.set_carried(name, carry)
+		home.set_person(name, {"plates": [], "old_plates": []})
+		# Somebody away has no feet to put it at, and it's only rotten food.
+		if left > 0 and home.state.people[name].here and home.has_spot(name):
+			home.spill(name, {Ages.ROTTEN: left})
 	if not home.state.get("prepping", {}).is_empty():
 		for name in home.state.prepping.keys():
 			_stop(name, "")
-	return thrown
+	return rotted

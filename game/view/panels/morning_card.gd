@@ -79,7 +79,10 @@ static func notes(report: Dictionary) -> Array:
 		out.append("Wages came to $%d." % report.wages)
 	for line in report.get("staff_left", []):
 		out.append(line)
-	if report.get("spoiled", 0) > 0:
+	if report.get("rotted", 0) > 0:
+		out.append("%d %s went rotten." % [report.rotted, "thing" if report.rotted == 1 else "things"])
+	# A report from before food went rotten.
+	elif not report.has("rotted") and report.get("spoiled", 0) > 0:
 		out.append("%d %s went off overnight and got thrown out." % [report.spoiled, "dish" if report.spoiled == 1 else "dishes"])
 	var praised: Dictionary = report.get("praised", {})
 	if not praised.is_empty():

@@ -224,6 +224,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		Watering.fill_in(person)
 	if state.get("gave_tank") != true:
 		_give_tank(state)
+	_mend_fridges(state)
 	# Builds were mended above without changes.
 	Zones.builds_changed()
 	today = so_far
@@ -244,6 +245,40 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	rescue = Rescue.new(self)
 	zoning = Zoning.new(self)
 	shifts = Shifts.new(self)
+
+
+# Fridges from before dishes counted their nights: a fridge's yesterdays, {dish: how many}, was how many of its plates were
+# made yesterday. That many of each, as far as there are, become a stack from yesterday, and the rest are today's. Older
+# fridges had fewer slots. Done once: after it there's no yesterdays, and the slots are all there.
+static func _mend_fridges(in_state: Dictionary) -> void:
+	var day := int(in_state.get("day", 1))
+	for build in in_state.builds.values():
+		if build.get("what") != "fridge" or not build.get("slots") is Array:
+			continue
+		var slots: Array = build.slots
+		while slots.size() < Things.BUILDS.fridge.slots:
+			slots.append(null)
+		if not build.has("yesterdays"):
+			continue
+		var yesterdays: Variant = build.yesterdays
+		build.erase("yesterdays")
+		for i in slots.size():
+			if slots[i] != null and Dishes.is_dish(slots[i].item) and not slots[i].has("day"):
+				slots[i].day = day
+		if not yesterdays is Dictionary:
+			continue
+		for dish in yesterdays:
+			if not Dishes.is_dish(dish) or not (yesterdays[dish] is int or yesterdays[dish] is float):
+				continue
+			var old := Bag.take(slots, dish, mini(int(yesterdays[dish]), Bag.count(slots, dish)))
+			var left := Bag.put(slots, dish, old, {"day": day - 1})
+			# No room for a stack of its own: back onto today's, which goes off tonight with it, so nothing's lost.
+			for i in slots.size():
+				if left > 0 and slots[i] != null and slots[i].item == dish and slots[i].count < Bag.stack_of(dish):
+					var moved := mini(Bag.stack_of(dish) - slots[i].count, left)
+					slots[i].count += moved
+					slots[i].day = day - 1
+					left -= moved
 
 
 # A full rainwater tank, so the first crops can be watered before anyone's built one. New land has room for it at
@@ -1109,6 +1144,16 @@ func _spill_spots(name: String, goods: Dictionary) -> Dictionary:
 				used[one] = true
 				break
 	return out
+
+
+# Puts what it can by my feet, as when what's gathered doesn't fit, and says how much went on which pile. What there's
+# nowhere for is left out.
+func spill(name: String, goods: Dictionary) -> Array:
+	var spots := _spill_spots(name, goods)
+	var going := {}
+	for item in spots:
+		going[item] = goods[item]
+	return _spill(name, going, spots)
 
 
 # Puts it down where _spill_spots said, and says how much went on which pile: [{item, many, cell}].
@@ -2410,7 +2455,9 @@ func end_day() -> void:
 	# The cars in car spaces go with the rest of the traffic.
 	if not state.get("in_spaces", {}).is_empty():
 		change({"do": "in_space", "space": 0, "car": {}})
-	var dropped := staff.put_plates_back()
+	# Food's aged by today's clock, plates staff carry going back as old as they were.
+	Ages.set_clock(state)
+	staff.put_plates_back()
 	staff.put_goods_away()
 	traffic.clear()
 	staff.clear()
@@ -2418,10 +2465,10 @@ func end_day() -> void:
 	orders.call_back()
 	_asleep_for = 0.0
 	making.finish_all()
-	# Food's aged up to bedtime before the dishes' nights are counted.
+	# Food's aged up to bedtime before the dishes' nights are counted, while it's still today.
 	Ages.set_clock(state)
 	ageing.run()
-	var spoiled := kitchen.spoil() + dropped
+	today.rotted += kitchen.spoil()
 	var wages := staff.pay()
 	var passed_out := []
 	var is_rushed := is_hurrying(state)
@@ -2445,7 +2492,7 @@ func end_day() -> void:
 	Ages.set_clock({"day": state.day + 1, "hour": Day.STARTS})
 	ageing.run()
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
-	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed, "spoiled": spoiled})
+	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
 	report.erase("been_here")
 	today = _blank_day()
 	today.been_here = people_here()

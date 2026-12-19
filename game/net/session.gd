@@ -172,6 +172,8 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true, token := 
 	else:
 		OldLand.grow(save.state, save.places)
 		world = Homestead.new(save.state, save.today)
+		# Food ages by the land's clock from the start, even what goes into storage for those away.
+		Ages.set_clock(world.state)
 		_tokens = save.tokens
 		_places = save.places
 		_save_path = save.path

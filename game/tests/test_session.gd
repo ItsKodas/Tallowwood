@@ -109,6 +109,19 @@ func test_a_friend_keeps_some_back_and_it_is_saved(t):
 	t.eq(sam.state.keeps, {}, "with nothing kept")
 
 
+# Food ages by the day of the land that's opened, from the start.
+func test_an_opened_save_sets_the_food_clock(t):
+	var sam := hosting()
+	sam.state.day = 6
+	sam.leave()
+	var save: Dictionary = sam.saves()[0]
+	Ages.today = 0
+	t.eq(sam.host({"name": "Sam"}, save, _port), OK, "")
+	t.eq(Ages.today, 6, "")
+	Ages.today = 0
+	Ages.now = 0.0
+
+
 func test_the_menu_only_stops_time_when_alone(t):
 	var sam := hosting()
 	sam.wants_pause = true

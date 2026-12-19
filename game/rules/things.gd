@@ -168,7 +168,7 @@ const BUILDS := {
 		"about": "Goes beside the highway, so drivers stop."},
 	"prep_table": {"name": "Prep table", "in": "Kitchen", "cost": {"planks": 6, "wood": 2}, "hits": 3, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.7),
 		"about": "Make salads, sandwiches, wraps and fruit cups from what you grow. Stand at it while it's made."},
-	"fridge": {"name": "Fridge", "in": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 4, "only": Dishes.ALL,
+	"fridge": {"name": "Fridge", "in": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 8, "only": Dishes.ALL,
 		"about": "Keeps what's made till tomorrow night. Anywhere else it goes off overnight."},
 	"counter": {"name": "Counter", "in": "Kitchen", "cost": {"planks": 4}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.6),
 		"about": "Customers queue at the front. Stand behind it to serve."},

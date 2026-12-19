@@ -80,45 +80,74 @@ func test_nobody_waits_forever(t):
 	t.eq(land.today.get("gave_up", 0), 1, "")
 
 
-func test_a_fridge_keeps_food_one_night(t):
+# The kitchen, with food's clock set to its day.
+func kitchen_today() -> void:
 	kitchen()
+	Ages.set_clock(land.state)
+
+
+# The end of the day, then the next one. Gives how many went rotten.
+func night() -> int:
+	Ages.set_clock(land.state)
+	var rotted := land.kitchen.spoil()
+	land.state.day += 1
+	Ages.set_clock(land.state)
+	return rotted
+
+
+func rotten_in(id: int) -> int:
+	return Bag.count(land.state.builds[id].slots, Ages.ROTTEN)
+
+
+func _reset() -> void:
+	Ages.today = 0
+	Ages.now = 0.0
+
+
+func test_a_fridge_keeps_food_one_night(t):
+	kitchen_today()
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
-	t.eq(land.kitchen.spoil(), 0, "the first night it keeps")
+	t.eq(night(), 0, "the first night it keeps")
 	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 5, "")
-	t.eq(land.kitchen.spoil(), 5, "the second night it goes off")
-	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 0, "")
+	t.eq(night(), 5, "the second night it goes rotten")
+	t.eq([Bag.count(land.state.builds[fridge].slots, "garden_salad"), rotten_in(fridge)], [0, 5], "")
+	_reset()
 
 
 func test_only_yesterdays_goes_off(t):
-	kitchen()
+	kitchen_today()
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 5}, {"item": "fruit_cup", "count": 2}, null, null]})
-	land.kitchen.spoil()
-	# Made today, on top of what's left from yesterday.
+	night()
+	# Made today, beside what's left from yesterday.
 	var slots: Array = land.state.builds[fridge].slots.duplicate(true)
 	Bag.put(slots, "garden_salad", 3)
 	land.set_build(fridge, {"slots": slots})
-	t.eq(land.kitchen.spoil(), 7, "yesterday's five salads and two fruit cups")
-	t.eq([Bag.count(land.state.builds[fridge].slots, "garden_salad"), Bag.count(land.state.builds[fridge].slots, "fruit_cup")], [3, 0], "today's three keep")
-	t.eq(land.kitchen.spoil(), 3, "then they go too")
+	t.eq(night(), 7, "yesterday's five salads and two fruit cups")
+	t.eq([Bag.count(land.state.builds[fridge].slots, "garden_salad"), Bag.count(land.state.builds[fridge].slots, "fruit_cup"), rotten_in(fridge)], [3, 0, 7], "today's three keep")
+	t.eq(night(), 3, "then they go too")
+	t.eq(rotten_in(fridge), 10, "")
+	_reset()
 
 
 func test_out_of_a_fridge_it_goes_off_the_first_night(t):
-	kitchen()
+	kitchen_today()
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
 	land.state.people[SAM].plates = ["fruit_cup", "garden_salad"]
 	land.set_build(counter, {"ticket": {"id": 5, "dish": "garden_salad"}})
 	var crate := put("crate", Vector2i(18, 12))
 	land.state.builds[crate].slots[0] = {"item": "garden_salad", "count": 2}
-	t.eq(land.kitchen.spoil(), 4, "the plates in my hands and what's not in a fridge")
+	t.eq(night(), 4, "the plates in my hands and what's not in a fridge")
 	t.eq([land.state.people[SAM].plates, land.state.builds[counter].ticket, Bag.count(land.state.builds[crate].slots, "garden_salad")], [[], null, 0], "")
+	t.eq([Carry.count(land.state.people[SAM], Ages.ROTTEN), rotten_in(crate)], [2, 2], "rotten in my bag and in the crate")
 	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 5, "the fridge keeps its own")
+	_reset()
 
 
 # Two salads from yesterday in the fridge, and five made today.
 func two_old_five_new() -> void:
-	kitchen()
+	kitchen_today()
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 2}, null, null, null]})
-	land.kitchen.spoil()
+	night()
 	var slots: Array = land.state.builds[fridge].slots.duplicate(true)
 	Bag.put(slots, "garden_salad", 5)
 	land.set_build(fridge, {"slots": slots})
@@ -128,8 +157,10 @@ func test_the_old_plates_go_first(t):
 	two_old_five_new()
 	for i in 2:
 		t.eq(land.request(SAM, "take_plate", {"id": fridge, "dish": "garden_salad"}), "", "")
-	t.eq(land.kitchen.spoil(), 2, "the two I took, in my hands")
+	t.eq(land.state.people[SAM].old_plates, ["garden_salad", "garden_salad"], "")
+	t.eq(night(), 2, "the two I took, in my hands")
 	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 5, "today's five are left")
+	_reset()
 
 
 func test_put_back_they_stay_yesterdays(t):
@@ -137,42 +168,46 @@ func test_put_back_they_stay_yesterdays(t):
 	for i in 2:
 		land.request(SAM, "take_plate", {"id": fridge, "dish": "garden_salad"})
 	t.eq(land.request(SAM, "put_plates", {"id": fridge}), "", "")
-	t.eq(land.kitchen.spoil(), 2, "")
-	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 5, "")
+	t.eq(night(), 2, "")
+	t.eq([Bag.count(land.state.builds[fridge].slots, "garden_salad"), rotten_in(fridge)], [5, 2], "")
+	_reset()
 
 
 func test_put_back_into_a_full_fridge(t):
-	kitchen()
+	kitchen_today()
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 1}, null, null, null]})
-	land.kitchen.spoil()
+	night()
 	var slots: Array = land.state.builds[fridge].slots.duplicate(true)
 	Bag.put(slots, "garden_salad", 1)
 	land.set_build(fridge, {"slots": slots})
 	for i in 2:
 		land.request(SAM, "take_plate", {"id": fridge, "dish": "garden_salad"})
-	# Filled up meanwhile with what was made today, but for room for one plate.
-	land.set_build(fridge, {"slots": [{"item": "fruit_cup", "count": 20}, {"item": "fruit_cup", "count": 20}, {"item": "fruit_cup", "count": 20}, {"item": "garden_salad", "count": 19}]})
+	# Filled up meanwhile with what was made today, but for room for one plate. Yesterday's doesn't go on today's stack.
+	var fruit := {"item": "fruit_cup", "count": 20}
+	land.set_build(fridge, {"slots": [fruit, fruit, fruit, {"item": "garden_salad", "count": 20}, fruit, fruit, fruit, null]})
 	t.eq(land.request(SAM, "put_plates", {"id": fridge}), "", "")
-	t.eq(land.state.people[SAM].plates, ["garden_salad"], "one went back")
-	t.eq(land.request(SAM, "put_plates", {"id": fridge}), "", "and the other has nowhere to go")
+	t.eq([land.state.people[SAM].plates, land.state.people[SAM].old_plates], [["garden_salad"], []], "yesterday's went back")
+	t.eq(land.request(SAM, "put_plates", {"id": fridge}), "", "and today's has nowhere to go")
 	t.eq(land.state.people[SAM].plates, ["garden_salad"], "")
-	t.eq(land.kitchen.spoil(), 2, "yesterday's, back in the fridge, and today's in my hands")
-	t.eq([Bag.count(land.state.builds[fridge].slots, "garden_salad"), Bag.count(land.state.builds[fridge].slots, "fruit_cup")], [19, 60], "")
+	t.eq(night(), 2, "yesterday's, back in the fridge, and today's in my hands")
+	t.eq([Bag.count(land.state.builds[fridge].slots, "garden_salad"), Bag.count(land.state.builds[fridge].slots, "fruit_cup"), rotten_in(fridge)], [20, 120, 1], "")
+	_reset()
 
 
 func test_a_moved_fridge_keeps_yesterdays(t):
-	kitchen()
+	kitchen_today()
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
-	land.kitchen.spoil()
+	night()
 	t.eq(land.request(SAM, "move", {"id": fridge, "cell": Vector2i(18, 11), "turn": 0}), "", "")
 	t.eq(land.state.builds[fridge].cell, Vector2i(18, 11), "")
-	t.eq(land.kitchen.spoil(), 5, "still yesterday's")
+	t.eq(night(), 5, "still yesterday's")
+	_reset()
 
 
 func test_a_served_plate_is_the_old_one(t):
-	kitchen()
+	kitchen_today()
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 1}, null, null, null]})
-	land.kitchen.spoil()
+	night()
 	var slots: Array = land.state.builds[fridge].slots.duplicate(true)
 	Bag.put(slots, "garden_salad", 1)
 	land.set_build(fridge, {"slots": slots})
@@ -183,30 +218,33 @@ func test_a_served_plate_is_the_old_one(t):
 	t.eq(land.request(SAM, "serve", {"id": counter}), "", "")
 	land._spots[SAM] = Vector2(21.0, 8.6)
 	t.eq(land.request(SAM, "put_plates", {"id": fridge}), "", "")
-	t.eq(land.kitchen.spoil(), 0, "the one left was today's")
+	t.eq(night(), 0, "the one left was today's")
+	_reset()
 
 
 func test_a_fridge_from_an_old_save(t):
-	kitchen()
+	kitchen_today()
 	# Saved before fridges kept anything: nothing in it is from yesterday.
 	land.state.builds[fridge] = {"what": "fridge", "cell": Vector2i(20, 10), "turn": 0, "left": 0, "by": SAM, "slots": [{"item": "garden_salad", "count": 5}, null, null, null]}
 	t.eq(land.request(SAM, "take_plate", {"id": fridge, "dish": "garden_salad"}), "", "")
 	t.eq(land.request(SAM, "put_plates", {"id": fridge}), "", "")
-	t.eq(land.kitchen.spoil(), 0, "")
-	t.eq(land.kitchen.spoil(), 5, "")
+	t.eq(night(), 0, "")
+	t.eq(night(), 5, "")
+	_reset()
 
 
-func test_the_morning_card_counts_whats_thrown_out(t):
+func test_the_morning_card_counts_what_went_rotten(t):
 	kitchen()
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
 	land.state.people[SAM].plates = ["fruit_cup"]
 	land.take_changes()
 	land.end_day()
 	var reports: Array = land.take_changes().filter(func(one): return one.do == "morning")
-	t.eq(reports.back().report.spoiled, 1, "only the plate in my hands")
+	t.eq(reports.back().report.rotted, 1, "only the plate in my hands")
 	land.end_day()
 	reports = land.take_changes().filter(func(one): return one.do == "morning")
-	t.eq(reports.back().report.spoiled, 5, "then the salads")
+	t.eq(reports.back().report.rotted, 5, "then the salads")
+	_reset()
 
 
 func test_a_menu_board_belongs_to_the_nearest_counter(t):

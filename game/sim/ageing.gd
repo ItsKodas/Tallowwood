@@ -70,7 +70,7 @@ func run() -> int:
 	# host's own, so nothing's sent.
 	for walker in home.staff.walkers:
 		for load in walker.get("loads", []):
-			if Ages.LIVES.has(load.item) and load.get("like", {}).is_empty():
+			if Ages.is_food(load.item) and load.get("like", {}).is_empty():
 				load.like = Ages.stamp(load.item, "shelf")
 	home.today["rotted"] = home.today.get("rotted", 0) + _rotted
 	return _rotted
@@ -104,8 +104,13 @@ func _aged(row: Array, at: String) -> Variant:
 
 # The slot turns into rotten food: onto rotten food in the row first, where there's room, and the rest stays in the slot.
 func _rot(row: Array, i: int) -> void:
-	var left: int = row[i].count
-	_rotted += left
+	_rotted += rot(row, i)
+
+
+# The same for anyone, such as Kitchen.spoil. Gives how many turned rotten.
+static func rot(row: Array, i: int) -> int:
+	var many: int = row[i].count
+	var left := many
 	var most := Bag.stack_of(Ages.ROTTEN)
 	for j in row.size():
 		if left <= 0:
@@ -119,3 +124,4 @@ func _rot(row: Array, i: int) -> void:
 		row[j] = topped
 		left -= moved
 	row[i] = null if left <= 0 else {"item": Ages.ROTTEN, "count": left}
+	return many

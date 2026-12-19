@@ -149,8 +149,12 @@ func test_prep_puts_dishes_only_where_a_counter_can_fetch_them(t):
 	t.eq(prep_at(table), "", "")
 	prepped(table)
 	t.eq([count(fridge, "garden_salad"), count(back, "garden_salad")], [5, 0], "in the zone's fridge, not the nearer one")
-	stock(fridge, {"fruit_cup": Bag.stack_of("fruit_cup"), "pumpkin_wrap": Bag.stack_of("pumpkin_wrap"),
-		"salad_sandwich": Bag.stack_of("salad_sandwich"), "garden_salad": Bag.stack_of("garden_salad")})
+	# Every slot full.
+	var full := Bag.empty(Things.BUILDS.fridge.slots)
+	for i in full.size():
+		var dish: String = Dishes.ALL[i % Dishes.ALL.size()]
+		full[i] = {"item": dish, "count": Bag.stack_of(dish)}
+	land.set_build(fridge, {"slots": full})
 	t.eq(Kitchen.fridge_room(land.state, land.state.builds[table], "garden_salad"), 0, "no room it can use")
 	t.eq(prep_at(table), Dishes.NO_FRIDGE, "")
 

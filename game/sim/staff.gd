@@ -49,7 +49,7 @@ const WRONG_POST := "That's not somewhere for that job."
 const LEFT_UNPAID := "%s left this morning. Wages came to $%d and there wasn't enough."
 
 # {name, id, at, facing, way, doing, carries, wait, seen, loads, plan_in}: the staff who are here now. A plate they carry is_old
-# when it was made yesterday. loads is the goods in their arms, and plan_in the seconds until they next look for work to do.
+# when it was made before today. loads is the goods in their arms, and plan_in the seconds until they next look for work to do.
 # On a trip they have trip (see Trips); marker is Homestead.plan_marker when they last planned, and since the seconds since.
 # helping is true from when they set off on a help trip until they're back at their post or go home: a counter worker out
 # helping still serves their counter (Traffic._queues), so it doesn't ring the bell for us.
@@ -450,7 +450,7 @@ func _take_plate(walker: Dictionary) -> void:
 	walker.facing = (Plot.middle_of(fridge) - walker.at).angle()
 	var out := Kitchen.plate_out(fridge, walker.dish)
 	if not out.is_empty():
-		home.set_build(walker.fridge, {"slots": out.slots, "yesterdays": out.yesterdays})
+		home.set_build(walker.fridge, {"slots": out.slots})
 		walker.carries = walker.dish
 		walker.from = walker.fridge
 		walker.is_old = out.is_old
@@ -471,7 +471,7 @@ func _put_back(walker: Dictionary) -> bool:
 	return not into.is_empty()
 
 
-# At bedtime, before what's made goes off, the plates they're carrying go back. Gives how many had nowhere to go, and
+# At bedtime, before what's made goes rotten, the plates they're carrying go back. Gives how many had nowhere to go, and
 # were thrown out.
 func put_plates_back() -> int:
 	return walkers.filter(func(walker): return not _put_back(walker)).size()

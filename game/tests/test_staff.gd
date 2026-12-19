@@ -8,6 +8,20 @@ func drive_all(seconds: float) -> void:
 		land.staff.step(0.05)
 
 
+# The end of the day, then the next one, by food's clock. Gives how many went rotten.
+func night() -> int:
+	Ages.set_clock(land.state)
+	var rotted := land.kitchen.spoil()
+	land.state.day += 1
+	Ages.set_clock(land.state)
+	return rotted
+
+
+func _reset() -> void:
+	Ages.today = 0
+	Ages.now = 0.0
+
+
 func sign_up() -> int:
 	return put("help_wanted", Vector2i(18, 7))
 
@@ -85,8 +99,9 @@ func test_staff_fetch_the_old_plate_first(t):
 	hired()
 	land._spots[SAM] = Vector2(30.0, 3.0)
 	# One salad from yesterday and four made today.
+	Ages.set_clock(land.state)
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 1}, null, null, null]})
-	land.kitchen.spoil()
+	night()
 	var slots: Array = land.state.builds[fridge].slots.duplicate(true)
 	Bag.put(slots, "garden_salad", 4)
 	land.set_build(fridge, {"slots": slots})
@@ -95,20 +110,23 @@ func test_staff_fetch_the_old_plate_first(t):
 	land.traffic.add_hungry(["garden_salad", "fruit_cup"])
 	drive_all(90.0)
 	t.eq(land.state.money, money + 8, "they served one")
-	t.eq(land.kitchen.spoil(), 0, "yesterday's")
+	t.eq(night(), 0, "yesterday's")
 	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 4, "")
+	_reset()
 
 
 func test_staff_put_a_plate_back_as_old_as_it_was(t):
 	kitchen()
+	Ages.set_clock(land.state)
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 1}, null, null, null]})
-	land.kitchen.spoil()
+	night()
 	var walker := {"name": "Kim", "fridge": fridge, "dish": "garden_salad", "at": Vector2(21.0, 11.5), "facing": 0.0, "carries": "", "wait": 0.0}
 	land.staff._take_plate(walker)
-	t.eq([walker.carries, Bag.count(land.state.builds[fridge].slots, "garden_salad")], ["garden_salad", 0], "")
+	t.eq([walker.carries, walker.is_old, Bag.count(land.state.builds[fridge].slots, "garden_salad")], ["garden_salad", true, 0], "")
 	land.staff._put_back(walker)
 	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 1, "")
-	t.eq(land.kitchen.spoil(), 1, "still yesterday's")
+	t.eq(night(), 1, "still yesterday's")
+	_reset()
 
 
 # Someone fetching a plate from the fridge, who has it in their hands.
@@ -119,32 +137,38 @@ func fetched(name: String) -> Dictionary:
 	return walker
 
 
-func spoiled_tonight() -> int:
+func rotted_tonight() -> int:
 	land.take_changes()
 	land.end_day()
-	return land.take_changes().filter(func(one): return one.do == "morning").back().report.spoiled
+	return land.take_changes().filter(func(one): return one.do == "morning").back().report.rotted
 
 
 func test_plates_staff_carry_at_bedtime_go_back(t):
 	kitchen()
 	# One salad from yesterday and one made today, both in someone's hands.
+	Ages.set_clock(land.state)
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 1}, null, null, null]})
-	land.kitchen.spoil()
+	night()
 	var slots: Array = land.state.builds[fridge].slots.duplicate(true)
 	Bag.put(slots, "garden_salad", 1)
 	land.set_build(fridge, {"slots": slots})
 	t.eq([fetched("Kim").carries, fetched("Lee").carries], ["garden_salad", "garden_salad"], "")
 	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 0, "")
-	t.eq(spoiled_tonight(), 1, "yesterday's went back and off")
-	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 1, "today's went back and keeps")
+	t.eq(rotted_tonight(), 1, "yesterday's went back and rotten")
+	t.eq([Bag.count(land.state.builds[fridge].slots, "garden_salad"), Bag.count(land.state.builds[fridge].slots, Ages.ROTTEN)], [1, 1], "today's went back and keeps")
+	_reset()
 
 
-func test_a_plate_with_nowhere_to_go_at_bedtime_is_counted(t):
+# It's thrown out, not rotten food anywhere, so it's not on the card.
+func test_a_plate_with_nowhere_to_go_at_bedtime_is_thrown_out(t):
 	kitchen()
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 1}, null, null, null]})
-	fetched("Kim")
+	var walker := fetched("Kim")
 	land.change({"do": "build", "id": fridge, "build": null})
-	t.eq(spoiled_tonight(), 1, "")
+	t.eq(land.staff.put_plates_back(), 1, "")
+	t.eq(walker.carries, "", "")
+	t.eq(rotted_tonight(), 0, "")
+	_reset()
 
 
 func test_players_come_first(t):
