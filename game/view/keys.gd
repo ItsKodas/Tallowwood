@@ -63,6 +63,12 @@ const VERSION := 1
 
 static var kept_in := "user://keys.cfg"
 static var build_swap := false
+# Bumped whenever a binding changes, so a screen showing them knows to redraw.
+static var version := 0
+# Whether keys.cfg itself said anything about build_swap.
+static var _swap_kept := false
+# The version the file said it was, if a later build wrote it.
+static var _file_version := 0
 static var _drawn := {}
 # What I have now: id -> [main, spare?]. Anything I'm not holding is still at its default.
 static var _now := {}
@@ -75,11 +81,23 @@ static func start(path := kept_in) -> void:
 	_now.clear()
 	_unknown.clear()
 	build_swap = false
+	_swap_kept = false
+	_file_version = 0
 	for action in ACTIONS:
 		_now[action["id"]] = action["keys"].duplicate(true)
 	load_from(path)
 	for action in ACTIONS:
 		_register(action["id"])
+	version += 1
+
+
+# Every change to a binding ends here: into the input map, a new version, and onto disk.
+static func _changed(ids: Array) -> void:
+	for id in ids:
+		_register(id)
+		_unknown.erase(id)
+	version += 1
+	save()
 
 
 static func _register(id: String) -> void:
@@ -92,8 +110,8 @@ static func _register(id: String) -> void:
 
 static func bindings(id: String) -> Array:
 	if _now.has(id):
-		return _now[id]
-	return defaults(id)
+		return _now[id].duplicate(true)
+	return defaults(id).duplicate(true)
 
 
 static func defaults(id: String) -> Array:
@@ -154,10 +172,10 @@ static func _holds(id: String, binding: Dictionary) -> bool:
 
 
 # Whether this key on this action would share a key with something heard at the same time.
-static func _clashes_with_any(id: String, binding: Dictionary, leaving := "") -> bool:
+static func _clashes_with_any(id: String, binding: Dictionary) -> bool:
 	for action in ACTIONS:
 		var other: String = action["id"]
-		if other != leaving and heard_together(id, other) and _holds(other, binding):
+		if heard_together(id, other) and _holds(other, binding):
 			return true
 	return false
 
@@ -167,7 +185,7 @@ static func give(id: String, slot: int, binding: Dictionary) -> Dictionary:
 	var moved: Array[String] = []
 	var clashing: Array[String] = []
 	var out := {"moved": moved, "clashing": clashing}
-	if binding.is_empty() or not _now.has(id):
+	if not _valid(binding) or not _now.has(id):
 		return out
 	var mine: Array = _now[id]
 	slot = clampi(slot, 0, 1)
@@ -179,8 +197,7 @@ static func give(id: String, slot: int, binding: Dictionary) -> Dictionary:
 			return out
 		mine[other_slot] = old
 		mine[slot] = binding
-		_register(id)
-		save()
+		_changed([id])
 		return out
 	if slot < mine.size():
 		mine[slot] = binding
@@ -196,7 +213,7 @@ static func give(id: String, slot: int, binding: Dictionary) -> Dictionary:
 			theirs.remove_at(1)
 			moved.append(other)
 			touched.append(other)
-		elif not old.is_empty() and not _holds(other, old) and not _clashes_with_any(other, old, other):
+		elif not old.is_empty() and not _holds(other, old) and not _clashes_with_any(other, old):
 			theirs[0] = old
 			moved.append(other)
 			touched.append(other)
@@ -204,9 +221,7 @@ static func give(id: String, slot: int, binding: Dictionary) -> Dictionary:
 			if not clashing.has(id):
 				clashing.append(id)
 			clashing.append(other)
-	for each in touched:
-		_register(each)
-	save()
+	_changed(touched)
 	return out
 
 
@@ -214,8 +229,7 @@ static func give(id: String, slot: int, binding: Dictionary) -> Dictionary:
 static func clear_spare(id: String) -> void:
 	if _now.has(id) and _now[id].size() > 1:
 		_now[id].remove_at(1)
-		_register(id)
-		save()
+		_changed([id])
 
 
 # Every pair heard together that shares a key, each once, sorted.
@@ -236,8 +250,7 @@ static func reset(ids: Array) -> void:
 	for id in ids:
 		if _now.has(id):
 			_now[id] = defaults(id).duplicate(true)
-			_register(id)
-	save()
+	_changed(ids.filter(func(id): return _now.has(id)))
 
 
 static func reset_all() -> void:
@@ -248,7 +261,7 @@ static func _valid(binding) -> bool:
 	if not binding is Dictionary or binding.size() != 1:
 		return false
 	if binding.has("key"):
-		return binding["key"] is int and binding["key"] > 0 and not FIXED.has(binding["key"])
+		return binding["key"] is int and binding["key"] > 0 and binding["key"] <= KEY_CODE_MASK and not FIXED.has(binding["key"])
 	if binding.has("mouse"):
 		return binding["mouse"] is int and BINDABLE_BUTTONS.has(binding["mouse"])
 	return false
@@ -269,15 +282,22 @@ static func load_from(path: String) -> void:
 	var file := ConfigFile.new()
 	if file.load(path) != OK or not file.has_section("keys"):
 		return
+	var written = file.get_value("keys", "version", 0)
+	_file_version = written if written is int else 0
 	for entry in file.get_section_keys("keys"):
 		var value = file.get_value("keys", entry)
 		if entry == "version":
 			continue
 		if entry == "build_swap":
-			build_swap = value is bool and value
+			if value is bool:
+				build_swap = value
+				_swap_kept = true
 		elif _now.has(entry):
 			if _usable(value):
 				_now[entry] = value.duplicate(true)
+			elif _file_version > VERSION:
+				# A later build may know what this means. I keep it as it was.
+				_unknown[entry] = value
 		else:
 			_unknown[entry] = value
 
@@ -285,9 +305,10 @@ static func load_from(path: String) -> void:
 # Writes only the actions that aren't at their defaults, and the entries I didn't know.
 static func save(path := kept_in) -> void:
 	var file := ConfigFile.new()
-	file.set_value("keys", "version", VERSION)
-	if build_swap:
-		file.set_value("keys", "build_swap", true)
+	file.set_value("keys", "version", maxi(VERSION, _file_version))
+	if build_swap or _swap_kept:
+		file.set_value("keys", "build_swap", build_swap)
+		_swap_kept = true
 	for action in ACTIONS:
 		var id: String = action["id"]
 		if _now.has(id) and _now[id] != action["keys"]:
@@ -298,15 +319,16 @@ static func save(path := kept_in) -> void:
 
 
 # Build mode used to keep a swap of its own keys in the view file. Reserved: reads it once, if keys.cfg hasn't one.
+# The name of the setting in the view file is a guess, for the build-mode task to confirm.
 static func load_build_swap_from_view(settings_path: String) -> void:
-	if not FileAccess.file_exists(settings_path):
+	if _swap_kept or not FileAccess.file_exists(settings_path):
 		return
 	var file := ConfigFile.new()
 	if file.load(settings_path) != OK:
 		return
 	var value = file.get_value("view", "build_swap", false)
-	if value is bool and value:
-		build_swap = true
+	if value is bool:
+		build_swap = value
 		save()
 
 

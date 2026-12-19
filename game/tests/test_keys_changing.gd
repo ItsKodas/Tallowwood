@@ -152,11 +152,20 @@ func test_load_bad_entries_falls_back_and_keeps_unknown(t):
 	file.set_value("keys", "craft", "C")
 	file.set_value("keys", "phone", [{"mouse": 1}])
 	file.set_value("keys", "old_thing", [{"key": 75}])
+	file.set_value("keys", "flashlight", [{"key": 99999999999}])
+	file.set_value("keys", "stop", [{"key": KEY_K | KEY_MASK_CTRL}])
+	file.set_value("keys", "sleep", [{"key": -5}])
+	file.set_value("keys", "map", [{"mouse": 5}])
+	file.set_value("keys", "build_mode", [{"key": KEY_B}, "x"])
+	file.set_value("keys", "show_names", [5])
+	file.set_value("keys", "top_down", [{"key": "V"}])
 	file.save(MINE)
 	Keys.kept_in = MINE
 	Keys.start()
 	t.eq(_main("craft"), {"key": KEY_C}, "craft default")
 	t.eq(_main("phone"), {"key": KEY_P}, "phone default")
+	for id in ["flashlight", "stop", "sleep", "map", "build_mode", "show_names", "top_down"]:
+		t.eq(Keys.bindings(id), Keys.defaults(id), "%s default" % id)
 	Keys.give("flashlight", 0, {"key": KEY_J})
 	var after := ConfigFile.new()
 	after.load(MINE)
@@ -176,4 +185,105 @@ func test_loaded_clash_is_marked_not_moved(t):
 	t.eq(_main("craft"), {"key": KEY_C}, "craft still C")
 	t.eq(_main("zoom_in"), {"key": KEY_C}, "zoom in still C")
 	t.ok(Keys.clashes().has(["craft", "zoom_in"]), "marked")
+	_done()
+
+
+func test_clear_spare_and_reset_write_the_file_and_bump_version(t):
+	_fresh()
+	var before := Keys.version
+	Keys.clear_spare("backpack")
+	t.ok(Keys.version > before, "clear_spare bumps version")
+	var file := ConfigFile.new()
+	file.load(MINE)
+	t.eq(file.get_value("keys", "backpack", null), [{"key": KEY_TAB}], "spare gone on disk")
+	before = Keys.version
+	Keys.reset(["backpack"])
+	t.ok(Keys.version > before, "reset bumps version")
+	file = ConfigFile.new()
+	file.load(MINE)
+	t.ok(not file.has_section_key("keys", "backpack"), "back to default on disk")
+	before = Keys.version
+	Keys.give("craft", 0, {"key": KEY_J})
+	t.ok(Keys.version > before, "give bumps version")
+	_done()
+
+
+func test_give_refuses_nonsense(t):
+	_fresh()
+	var before := Keys.version
+	Keys.give("craft", 0, {"key": KEY_ESCAPE})
+	Keys.give("craft", 0, {"mouse": MOUSE_BUTTON_LEFT})
+	Keys.give("craft", 0, {"key": "K"})
+	Keys.give("nobody", 0, {"key": KEY_K})
+	t.eq(_main("craft"), {"key": KEY_C}, "craft unchanged")
+	t.eq(Keys.version, before, "nothing changed")
+	_done()
+
+
+func test_bindings_is_a_copy(t):
+	_fresh()
+	var got := Keys.bindings("craft")
+	got[0]["key"] = KEY_Y
+	got.append({"key": KEY_U})
+	t.eq(Keys.bindings("craft"), [{"key": KEY_C}], "untouched")
+	_done()
+
+
+func test_giving_my_main_into_my_spare_trades_them(t):
+	_fresh()
+	var got := Keys.give("backpack", 1, {"key": KEY_TAB})
+	t.eq(Keys.bindings("backpack"), [{"key": KEY_I}, {"key": KEY_TAB}], "traded")
+	t.eq(got["moved"], [] as Array[String], "nobody else moved")
+	_done()
+
+
+func test_giving_a_spare_a_key_that_is_anothers_main(t):
+	_fresh()
+	# Craft's spare takes phone's P. Craft has no spare to swap with, so it's marked.
+	var got := Keys.give("craft", 1, {"key": KEY_P})
+	t.eq(Keys.bindings("craft"), [{"key": KEY_C}, {"key": KEY_P}], "craft has a spare")
+	t.eq(_main("phone"), {"key": KEY_P}, "phone stays")
+	t.ok(got["clashing"].has("craft") and got["clashing"].has("phone"), "marked")
+	t.eq(Keys.clashes(), [["craft", "phone"]], "one clash")
+	_done()
+
+
+func test_build_swap_is_copied_once(t):
+	var view := "user://test_keys_changing_view.cfg"
+	var vf := ConfigFile.new()
+	vf.set_value("view", "build_swap", true)
+	vf.save(view)
+	_fresh()
+	Keys.load_build_swap_from_view(view)
+	t.ok(Keys.build_swap, "copied from the view file")
+	Keys.build_swap = false
+	Keys.save()
+	Keys.start()
+	Keys.load_build_swap_from_view(view)
+	t.ok(not Keys.build_swap, "turned off stays off")
+	var file := ConfigFile.new()
+	file.load(MINE)
+	t.eq(file.get_value("keys", "build_swap", null), false, "false is written")
+	DirAccess.remove_absolute(view)
+	_done()
+
+
+func test_a_later_builds_entries_are_kept(t):
+	DirAccess.remove_absolute(MINE)
+	var file := ConfigFile.new()
+	file.set_value("keys", "version", 2)
+	file.set_value("keys", "craft", {"chord": [KEY_C, KEY_CTRL]})
+	file.save(MINE)
+	Keys.kept_in = MINE
+	Keys.start()
+	t.eq(_main("craft"), {"key": KEY_C}, "default for now")
+	Keys.give("flashlight", 0, {"key": KEY_J})
+	var after := ConfigFile.new()
+	after.load(MINE)
+	t.eq(after.get_value("keys", "craft", null), {"chord": [KEY_C, KEY_CTRL]}, "kept for the later build")
+	t.eq(after.get_value("keys", "version"), 2, "its version kept")
+	Keys.give("craft", 0, {"key": KEY_L})
+	after = ConfigFile.new()
+	after.load(MINE)
+	t.eq(after.get_value("keys", "craft", null), [{"key": KEY_L}], "my own choice replaces it")
 	_done()
