@@ -309,10 +309,27 @@ func test_a_drop_with_no_room_is_skipped_a_while(t):
 	hold_slots(back, [old("tomatoes", 20)])
 	stocker()
 	t.ok(until_carrying(), "on the way with them")
-	# The shop's crate fills with wood while they walk.
-	hold_slots(crate_in, range(4).map(func(_i): return {"item": "wood", "count": Bag.stack_of("wood")}))
+	# While they walk, the shop's crate fills with wood but for a stack of today's, which yesterday's won't go on.
+	var wood := {"item": "wood", "count": Bag.stack_of("wood")}
+	hold_slots(crate_in, [wood.duplicate(), wood.duplicate(), wood.duplicate(), {"item": "tomatoes", "count": 5}])
 	trip_done(120.0)
 	t.ok(land.staff.trips.held.skip.has(crate_in), "left out of plans for a while")
+	t.eq(everywhere("tomatoes"), 25, "none lost")
+	_reset()
+
+
+func test_a_full_drop_isnt_skipped(t):
+	_clock()
+	shop()
+	land.set_build(board, {"is_open": false})
+	sign_selling("tomatoes")
+	hold_slots(back, [old("tomatoes", 20)])
+	stocker()
+	t.ok(until_carrying(), "on the way with them")
+	# Full of wood: planning sees that too, so there's nothing to keep away from.
+	hold_slots(crate_in, range(4).map(func(_i): return {"item": "wood", "count": Bag.stack_of("wood")}))
+	trip_done(120.0)
+	t.eq(land.staff.trips.held, Stocking.no_holds(), "nothing held or skipped")
 	t.eq(everywhere("tomatoes"), 20, "none lost")
 	_reset()
 

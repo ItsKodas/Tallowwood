@@ -86,14 +86,6 @@ func pallet_of(goods: Dictionary, cell: Vector2i) -> int:
 	return id
 
 
-# What's held for the trips being walked, but for what's left out of plans a while: a drop that placed nothing leaves its
-# storage skipped.
-func held_but_skips() -> Dictionary:
-	var out: Dictionary = land.staff.trips.held.duplicate()
-	out.skip = {}
-	return out
-
-
 func drive_staff(seconds: float) -> void:
 	for i in int(seconds / 0.05):
 		land.traffic.step(0.05)

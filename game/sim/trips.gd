@@ -510,9 +510,13 @@ func _drop(walker: Dictionary, stop: Dictionary, build: Dictionary) -> bool:
 	var slots: Array = build.get("slots", Bag.empty(Things.BUILDS[build.what].slots)).duplicate(true)
 	var want := mini(stop.many, _loaded(walker, stop.item))
 	var put := want - Bag.put(slots, stop.item, want, _like_of(walker.loads, stop.item))
-	# Nothing went in: it's left out of plans for a while, so a plan that can't work isn't walked again and again.
+	# No food went in though a stack of it had room: a stack of another day, which a plan may have counted on. It's left out
+	# of plans for a while, so a plan that can't work isn't walked again and again. Anything else, and storage that's simply
+	# full, is planned with the same room it finds, so it's only tried elsewhere.
 	if put <= 0:
-		skip(stop.id)
+		var size := Bag.stack_of(stop.item)
+		if Ages.is_food(stop.item) and slots.any(func(slot): return slot != null and slot.item == stop.item and slot.count < size):
+			skip(stop.id)
 		return false
 	_unload(walker, stop.item, put, stop.id if stop.kind == "back" else 0)
 	_home().set_build(stop.id, {"slots": slots})
