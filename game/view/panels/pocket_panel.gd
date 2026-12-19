@@ -36,10 +36,11 @@ func pack_shows() -> bool:
 	return not phone.is_sideways and phone._turned >= 1.0
 
 
-# Upright: the column and the phone side by side, tops level, the pair in the middle of room. Sideways: the phone alone, in
-# the middle of what's below sideways_top, as the sideways phone has always been. Then I'm as big as what shows, so my rect
-# is what's on screen.
-func place(room: Rect2, sideways_top: float) -> void:
+# Upright: the column and the phone side by side, tops level, the pair in the middle of room, but never over clear_of (the
+# clock in the corner): it moves right of it, or below it if there's no room to the right. Sideways: the phone alone, in the
+# middle of what's below sideways_top, as the sideways phone has always been. Then I'm as big as what shows, so my rect is
+# what's on screen.
+func place(room: Rect2, sideways_top: float, clear_of := Rect2()) -> void:
 	column.visible = pack_shows()
 	var spare := room.size - Vector2.ONE * Hud.MARGIN
 	column.room = spare
@@ -56,6 +57,12 @@ func place(room: Rect2, sideways_top: float) -> void:
 		phone.reset_size()
 		var both := Vector2(column.size.x + GAP + phone.size.x, maxf(column.size.y, phone.size.y))
 		column_at = room.position + ((room.size - both) / 2.0).round().max(Vector2.ZERO)
+		if clear_of.has_area() and Rect2(column_at, both).intersects(clear_of.grow(Guide.GAP)):
+			var right := ceilf(clear_of.end.x + Guide.GAP)
+			if right + both.x <= room.end.x:
+				column_at.x = right
+			else:
+				column_at.y = maxf(column_at.y, ceilf(clear_of.end.y + Guide.GAP))
 		phone_at = column_at + Vector2(column.size.x + GAP, 0.0)
 	var shown := Rect2(phone_at, phone.size)
 	if column.visible:

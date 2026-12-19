@@ -277,6 +277,36 @@ func test_fits_the_smallest_window(t):
 	await _end(tree, main, started[2])
 
 
+func test_upright_never_covers_the_clock(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var main: Main = started[1]
+	var window := main.get_window()
+	var was := window.size
+	var steps_was := main.ui.steps
+	for each in [[Vector2i(1280, 720), 0], [SMALLEST, 0], [SMALLEST, 20]]:
+		window.size = each[0]
+		main.ui.steps = each[1]
+		main.ui._fit()
+		await _frames(tree, 3)
+		_press(main, KEY_TAB)
+		await _frames(tree, 3)
+		var at := "%dx%d at %d steps" % [each[0].x, each[0].y, each[1]]
+		var shown: Rect2 = main.panel.shown_rect()
+		var clock: Rect2 = main.hud.corner().grow(1.0)
+		t.ok(main.panel is PocketPanel and main.panel.column.visible, "both open, %s" % at)
+		t.ok(not shown.intersects(clock), "clear of the clock: %s, %s, %s" % [shown, clock, at])
+		var room := Rect2(Vector2.ZERO, Vector2(main.get_viewport_rect().size.x, main.hud.top_of_bar()))
+		t.ok(room.encloses(shown), "and above the hotbar: %s in %s, %s" % [shown, room, at])
+		var tops: Array = [main.panel.column.get_global_rect().position.y, main.panel.phone.get_global_rect().position.y]
+		t.ok(absf(tops[0] - tops[1]) <= 1.0, "tops level: %s, %s" % [tops, at])
+		main.close_panel()
+	main.ui.steps = steps_was
+	main.ui._fit()
+	window.size = was
+	await _end(tree, main, started[2])
+
+
 func test_picking_a_post_closes_it(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var started: Array = await _start(tree)

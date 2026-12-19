@@ -1243,9 +1243,9 @@ func _place_panel() -> void:
 		_place_strip()
 		return
 	hud.make_way(0.0)
-	# A sideways phone goes under the clock in the corner, so it never covers it.
+	# It never covers the clock in the corner: upright it moves aside, and a sideways phone goes under it.
 	if panel is PocketPanel:
-		panel.place(Rect2(0.0, 0.0, size.x, hud.top_of_bar()), hud.corner().end.y)
+		panel.place(Rect2(0.0, 0.0, size.x, hud.top_of_bar()), hud.corner().end.y, hud.corner())
 		_keep_pack_targets()
 		return
 	var room := Vector2(size.x, hud.top_of_bar())
