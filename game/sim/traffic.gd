@@ -299,22 +299,32 @@ func _in_queue(counter: int) -> Array:
 	return out
 
 
-# Whether to pull in for something to eat, decided at the road sign: something they want on an open counter's list, room
-# in its queue, and not too many already. They pick the counter with the shortest queue, and what they'll have, there.
+# Whether to pull in for something to eat: only with a road sign ahead, and something they want on an open counter's list,
+# room in its queue, and not too many already. They decide at the sign, or further up the road at a counter with their dish
+# if they'd come to that first, so the roadside by it is still in reach. They pick the counter with the shortest queue, and
+# what they'll have, there.
 func _think_about_eating(vehicle: Dictionary) -> void:
 	var home := _home()
 	var state := home.state
 	if state.is_closed:
 		vehicle.hungry = []
 		return
-	if _sign_ahead(vehicle) == null:
+	var sign: Variant = _sign_ahead(vehicle, false)
+	if sign == null:
 		return
 	var counters := _open_counters()
-	var ids := counters.keys()
+	var ids := counters.keys().filter(func(id): return vehicle.hungry.any(func(dish): return dish in counters[id]))
 	ids.sort()
+	var at: float = sign
+	for id: int in ids:
+		var x: float = Plot.middle_of(state.builds[id]).x
+		if x < vehicle.x:
+			at = maxf(at, x)
+	if not _can_decide(vehicle, at):
+		return
 	var best := 0
 	for id: int in ids:
-		if vehicle.hungry.any(func(dish): return dish in counters[id]) and (best == 0 or _in_queue(id).size() < _in_queue(best).size()):
+		if best == 0 or _in_queue(id).size() < _in_queue(best).size():
 			best = id
 	if best == 0:
 		# Nothing for them, and they've made up their mind.

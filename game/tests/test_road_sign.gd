@@ -104,3 +104,18 @@ func test_an_old_rest_board_is_forgotten(t):
 	var loaded := Homestead.new(land.state.duplicate(true), land.today.duplicate(true))
 	t.ok(not loaded.state.builds[id].has("rests"), "")
 	t.eq(land.request(SAM, "rest_board", {"id": id, "is_up": true}), Homestead.NONSENSE, "no board to put up")
+
+# Only the roadside, with the counter well up the road from the sign: the hungry still reach the spots by the counter,
+# further along than they could stop from where they read the sign.
+func test_a_counter_up_the_road_from_the_sign_keeps_its_roadside(t):
+	kitchen()
+	land.set_build(sign, {"cell": Vector2i(4, 1)})
+	var sign_at := Plot.middle(Plot.area(land.state.builds[sign])).x
+	var counter_at: float = Plot.middle_of(land.state.builds[counter]).x
+	# Nowhere to stop until well past the counter.
+	land.change({"do": "no_parking", "from": 0, "to": int(counter_at) + 8, "is_on": true, "by": SAM})
+	t.ok(Parking.usable(land.state, "car").is_empty() and Traffic.routable_spaces(LaneMap.of(land.state)) == 0, "only the roadside")
+	var car := land.traffic.add_hungry(["garden_salad"])
+	t.ok(drive_until(func(): return car.doing == Traffic.PARKED or not car in land.traffic.vehicles), "it stopped or went")
+	t.eq(car.get("hungry_for", 0), counter, "it stopped for a feed")
+	t.ok(car.get("spot", 0.0) > sign_at + 16.0, "beyond the sign's reach: spot %s, sign %s" % [car.get("spot"), sign_at])
