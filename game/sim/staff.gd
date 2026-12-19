@@ -246,8 +246,22 @@ func parks_by(vehicle: Dictionary) -> Variant:
 	return Plot.middle_of(state.builds[sign]).x if sign != 0 else Plot.SIZE.x / 2.0
 
 
+# Whether this hand's car found nowhere at all to park, so their card can say so. Only changes the state when it differs.
+func set_no_park(name: String, is_stuck: bool) -> void:
+	var one: Dictionary = _home().state.get("staff", {}).get(name, {})
+	if one.is_empty() or one.get("no_park", false) == is_stuck:
+		return
+	one = one.duplicate()
+	if is_stuck:
+		one.no_park = true
+	else:
+		one.erase("no_park")
+	_home().change({"do": "staff", "name": name, "by": "", "staff": one})
+
+
 # Out of the car and off to work.
 func arrived(vehicle: Dictionary) -> void:
+	set_no_park(vehicle.staff, false)
 	walkers.append(_new_walker(vehicle.staff, vehicle.id, Traffic._door_of(vehicle), PI / 2.0, 0.6))
 
 
@@ -341,6 +355,9 @@ func _work(walker: Dictionary, seconds: float) -> void:
 	if one.job == "counter" and not works(walker, post_id):
 		# Someone else works this till: a plate they hold (the till changed hands mid-fetch) goes back, then they lend a hand.
 		if walker.carries != "":
+			# MERGE NOTE (claude/deeper-cooking, hot food): there `_put_back` silently loses a plate with nowhere to go, so
+			# this becomes `_plate_back`. And the zoned Stocker's zone must be passed into all four of that branch's `_stock`
+			# plans: both bin runs, plus `plan` and `tidy`.
 			_put_back(walker)
 			walker.wait = 0.5
 			return

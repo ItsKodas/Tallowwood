@@ -698,6 +698,10 @@ As with step 1a, these are calls the plan and its reviewers made while building.
   "bell") shows on a second Counter hand at a taken post, while they're on shift. *Undo:* drop either line.
 - **Call made for the owner: old saves aren't converted.** A missing Works in reads as Anywhere. Staff keep their jobs and
   posts, so Counter hands stay Counter, not Whatever's needed. *Undo:* move old staff to Whatever's needed on load.
+- **Call made for the owner: a hand's car with no free spot near its place takes any free roadside spot on the plot.**
+  The hand walks from there. Staff never take car park spaces. If there is no free roadside spot anywhere, their Staff
+  card says "Can't find a park. Clear a spot by the road." while they're on shift, until they park. *Undo:* take out the
+  fallback (`Traffic._roadside_anywhere`), so a hand with no spot near drives by as before, and drop the card line.
 
 ### For the owner to decide later (not built in 1b)
 
@@ -709,3 +713,12 @@ Raised by the reviewers. Each is a call for the owner.
 3. **A "paid for itself?" line** on the Staff card: what they cost today beside the sales they served.
 4. **Stopping a lot at once when called to a till,** instead of finishing it first. It costs only the time spent on the
    lot: ingredients are taken when a lot finishes, so none are lost.
+5. **Should staff cars get car park spaces?** They use only roadside spots, so a busy road can leave a hand with nowhere
+   to park. Spaces, or bays kept for staff, would reverse a reviewed car-parks call.
+6. **Idle staff wait by the Help Wanted sign,** even a zoned Stocker. A zoned hand could wait by their zone's first till
+   instead, so they're nearer when called.
+7. **An Anywhere hand can take every restock in a zone,** leaving its own Stocker idle. It could skip zones whose own
+   Stocker is there and free.
+8. **Performance on a busy big land:** hands looking through prep tables cost about one `wanted_dish` (10 to 18 ms) a step
+   on the host. To be made cheaper (cache menu and fridge counts per `plan_marker`) after the hot food merge; measure
+   before a Steam release.

@@ -362,6 +362,26 @@ func test_the_staff_tab_follows_a_post_gaining_a_zone(t):
 	leave_session()
 
 
+# A hand whose car found nowhere to park says so on their card while they're on shift, and it goes once they've parked.
+func test_the_staff_tab_says_when_a_hand_cant_park(t):
+	in_session()
+	var zone := a_cafe()
+	land.state.hour = 10.0
+	land.state.staff = {"Mo": {"look": 7, "job": "needed", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.STAFF, zone))
+	var says := func() -> Array: return panel.staff_tab.find_children("*", "PixelLabel", true, false).filter(func(l): return l.text == StaffTab.NO_PARK)
+	t.eq(says.call().size(), 0, "no line while they park")
+	land.state.staff.Mo.no_park = true
+	panel.refresh_for({"do": "staff"})
+	t.eq(says.call().size(), 1, "the line when nothing is free")
+	t.ok(not StaffTab.NO_PARK.contains("they"), "and no \"they\"")
+	land.state.staff.Mo.erase("no_park")
+	panel.refresh_for({"do": "staff"})
+	t.eq(says.call().size(), 0, "gone once they've parked")
+	panel.free()
+	leave_session()
+
+
 # Who works a till follows the hour, so the TAKEN line comes and goes as shifts start and end.
 func test_the_staff_tab_follows_the_hour(t):
 	in_session()

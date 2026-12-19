@@ -15,6 +15,7 @@ const ANYWHERE := "Anywhere"
 const JOB := "Job"
 const NOTE := "Whatever's needed serves anyone waiting, then restocks, then preps. A set job does that job first, and helps out when it's quiet."
 const MOVED := "Works in %s now, to match the post."
+const NO_PARK := "Can't find a park. Clear a spot by the road."
 const TAKEN := "%s already works this %s. Helping out instead."
 
 var _staff := Chunky.stack([], 14)
@@ -134,6 +135,8 @@ func _person(name: String, one: Dictionary) -> Control:
 	var keeper := Staff.shares_post(state, name)
 	if keeper != "" and Staff.is_on(one, state.hour):
 		parts.append(_words(TAKEN % [keeper, "bell" if post.get("what", "") == "bell" else "counter"]))
+	if one.get("no_park", false) and Staff.is_on(one, state.hour):
+		parts.append(_words(NO_PARK, Brush.WORDS - 1, Brush.LIGHT))
 	parts.append_array([starts, lasts, paid])
 	return Chunky.stack(parts, 6)
 

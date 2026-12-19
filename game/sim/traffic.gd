@@ -9,6 +9,8 @@ const KINDS := ["car", "car", "car", "ute", "ute", "caravan", "semi"]
 const LENGTHS := {"car": 3.0, "ute": 3.2, "caravan": 6.4, "semi": 8.0, "truck": 4.8, "ambulance": 4.0}
 # Vehicles come and go well past the edge of what anyone can see.
 const BEYOND := 34.0
+# The nearest spot to the road's end that spots_for gives, and so how far a car can look.
+const LAST_SPOT := 4.0
 const CRUISE := 8.5
 const BRAKES := 3.2
 const PICKS_UP := 2.6
@@ -303,15 +305,59 @@ func _think_about_work(vehicle: Dictionary) -> void:
 	if at == null:
 		vehicle.passes = true
 		return
+	# A hand with nothing free near their place keeps looking by the road as they drive on.
+	if vehicle.get("looks_further", false):
+		_park_anywhere(vehicle, at)
+		return
+	# A hand looks as they arrive too, so a free spot further along the road, behind them by the time they read the road by
+	# their place, is still to be had.
+	if vehicle.has("staff") and not vehicle.get("looked", false) and vehicle.x < Plot.SIZE.x + DECIDES_BEFORE:
+		vehicle.looked = true
+		if places_for(vehicle, Vector2(at, 0.0), at).is_empty():
+			vehicle.looks_further = true
+			_park_anywhere(vehicle, at)
+			return
 	if not _can_decide(vehicle, at):
 		return
 	var places := places_for(vehicle, Vector2(at, 0.0), at)
+	if places.is_empty() and vehicle.has("staff"):
+		vehicle.looks_further = true
+		_park_anywhere(vehicle, at)
+		return
 	if places.is_empty():
 		vehicle.passes = true
 		# Whoever rang them about the job hears why they never came.
 		_drove_by(vehicle, "park")
 		return
 	_pull_in(vehicle, places[0])
+
+
+# A hand never takes a car park space, but any free spot by the road will do, and they walk from there. Until there's none
+# left that this car could still reach, when the card says so.
+func _park_anywhere(vehicle: Dictionary, near: float) -> void:
+	var places := _roadside_anywhere(vehicle, near)
+	if not places.is_empty():
+		_pull_in(vehicle, places[0])
+		return
+	if vehicle.x - LAST_SPOT > 12.0 + 0.5:
+		return
+	vehicle.passes = true
+	_home().staff.set_no_park(vehicle.staff, true)
+	_drove_by(vehicle, "park")
+
+
+# Every free spot by the road on the whole plot, nearest to this column first.
+func _roadside_anywhere(vehicle: Dictionary, near: float) -> Array:
+	var state := _home().state
+	var spots := []
+	var at := 4.0
+	while at < Plot.SIZE.x:
+		for spot: float in spots_for(vehicle, at):
+			if not spot in spots and Parking.is_clear_behind(state, spot, vehicle.kind):
+				spots.append(spot)
+		at += 16.0
+	spots.sort_custom(func(a: float, b: float) -> bool: return absf(a - near) < absf(b - near))
+	return spots.map(func(spot: float) -> Dictionary: return {"spot": spot, "bay": 0})
 
 
 func _to_apply(shopper: Dictionary, sign: int) -> void:
