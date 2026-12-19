@@ -6,9 +6,8 @@ extends RefCounted
 const GROWING := "Something's growing there."
 const NO_HOE_HERE := "That's no good for digging."
 const NOTHING_TO_PICK := "It isn't ready to pick yet."
-# How a dead crop's cleared, as build mode's Take down does it.
-const CLEAR_DEAD := "To clear it, press B, then Take down"
-const DEAD := "It's dead. " + CLEAR_DEAD + "."
+# How to clear it is said by whoever reads this, in their own keys.
+const DEAD := "It's dead."
 
 # The ones a tool does, instead of a hand.
 const DIGS := ["till", "untill"]

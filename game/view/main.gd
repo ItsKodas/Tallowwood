@@ -1278,37 +1278,37 @@ func _what_now() -> Array:
 	if state.people[Session.me].asleep:
 		var here := Session.people_here()
 		var asleep := here.filter(func(name): return state.people[name].asleep).size()
-		return [{"words": "%d of %d asleep" % [asleep, here.size()] if here.size() > 1 else "Good night"}, {"key": "Z"}, {"words": "Get up"}]
+		return [{"words": "%d of %d asleep" % [asleep, here.size()] if here.size() > 1 else "Good night"}, Keys.part("sleep"), {"words": "Get up"}]
 	if _to_bed != null:
 		return [{"words": "Going to bed"}, {"key": "Esc"}, {"words": "Stop"}]
 	if folks.is_seated() and hands.mode == "" and panel == null and not map.visible:
-		return [{"words": "Walk to get up"}, {"key": "C"}, {"words": "Craft"}]
+		return [{"words": "Walk to get up"}, Keys.part("craft"), {"words": "Craft"}]
 	if hands.mode == Hands.TAKING_DOWN:
-		return [{"words": "Click what to take down. You get everything back."}, {"key": "X"}, {"words": "Stop"}]
+		return [{"words": "Click what to take down. You get everything back."}, Keys.part("take_down"), {"words": "Stop"}]
 	if hands.mode == Hands.HANGING:
 		var words := hands.note if hands.note != "" else "Click the next post or wall" if hands.is_hanging_from() else Hands.HOOK_HINT
-		var undo := [{"key": "Backspace"}, {"words": "Undo"}] if hands.can_undo() else []
+		var undo := [Keys.part("undo_string"), {"words": "Undo"}] if hands.can_undo() else []
 		return [{"words": words}, {"key": "Ctrl"}, {"words": "Same start"}] + undo + [{"key": "Esc"}, {"words": "Stop"}]
 	if hands.mode == Hands.DRAWING:
 		var other := Hands.other_kind(hands.what)
 		var parts := [{"words": Things.PIECES[hands.what].name}]
 		if hands.what == "door":
-			parts += [{"key": "R"}, {"words": "Opens another way"}]
+			parts += [Keys.part("turn"), {"words": "Opens another way"}]
 		if other != hands.what:
-			parts += [{"key": "R"}, {"words": Things.PIECES[other].name.get_slice(" ", 0)}]
+			parts += [Keys.part("turn"), {"words": Things.PIECES[other].name.get_slice(" ", 0)}]
 		return parts + [{"key": "Esc"}, {"words": "Stop"}]
 	if hands.mode == Hands.MOVING:
 		var why_not := hands.why_not_put() if state.builds.has(hands.moving) else ""
-		return [{"words": "Click where it goes" if why_not == "" else why_not}, {"key": "R"}, {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Put it back"}]
+		return [{"words": "Click where it goes" if why_not == "" else why_not}, Keys.part("turn"), {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Put it back"}]
 	if hands.mode == Hands.PLACING:
 		var why := hands.why_not()
 		if hands.would_plan():
 			var short := Carpentry.still_needs(Things.BUILDS[hands.what].cost, hands.has_of)
 			why = "%s You can still plan it" % short if short != "" else "%s, as a plan" % hands.name_to_place()
-		return [{"words": hands.name_to_place() if why == "" else why}, {"key": "R"}, {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Stop"}]
+		return [{"words": hands.name_to_place() if why == "" else why}, Keys.part("turn"), {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Stop"}]
 	# Only plans are made from the map, so nothing else is offered there.
 	if map.visible:
-		return [{"key": "B"}, {"words": "Build mode"}]
+		return [Keys.part("build_mode"), {"words": "Build mode"}]
 	if _picking_post != "":
 		var one: Dictionary = Session.state.get("staff", {}).get(_picking_post, {})
 		if one.is_empty() or one.job == "stocker":
@@ -1326,21 +1326,21 @@ func _what_now() -> Array:
 	# Something made already, in my hand, that goes down as it is.
 	if hands.is_setting_down():
 		var why := hands.why_not_set_down()
-		return [{"words": "Click to set it down" if why == "" else why}, {"key": "R"}, {"words": "Turn"}] + _tilts()
+		return [{"words": "Click to set it down" if why == "" else why}, Keys.part("turn"), {"words": "Turn"}] + _tilts()
 	if panel == null and hands.seat_beside() != 0:
 		var is_ours: bool = state.builds[hands.seat_beside()].get("is_private", false)
-		return [{"key": "F"}, {"words": "Sit down"}, {"key": "Tab"}, {"words": "Backpack"}, {"key": "G"}, {"words": "Let visitors sit here" if is_ours else "Keep it just for us"}]
+		return [Keys.part("use_facing"), {"words": "Sit down"}, Keys.part("backpack"), {"words": "Backpack"}, Keys.part("private_seat"), {"words": "Let visitors sit here" if is_ours else "Keep it just for us"}]
 	if panel == null and hands.usable() != 0:
 		var build: Dictionary = state.builds[hands.usable()]
 		if build.what == "pallet":
-			return [{"key": "F"}, {"words": "Open"}, {"key": "Hold F"}, {"words": "Take everything"}]
+			return [Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Take everything"}]
 		if build.what == "fridge":
 			var plates: Array = state.people[Session.me].get("plates", [])
-			return [{"words": "Click to take a plate"}] + ([{"key": "F"}, {"words": "Put the plates back"}] if not plates.is_empty() else [])
+			return [{"words": "Click to take a plate"}] + ([Keys.part("use_facing"), {"words": "Put the plates back"}] if not plates.is_empty() else [])
 		if Things.is_pile(build.what):
-			return [{"key": "F"}, {"words": "Pick up %s" % Things.some(build.slots[0].item, build.slots[0].count)}]
+			return [Keys.part("use_facing"), {"words": "Pick up %s" % Things.some(build.slots[0].item, build.slots[0].count)}]
 		if build.has("slots"):
-			return [{"key": "F"}, {"words": "Open"}, {"key": "Hold F"}, {"words": "Put it all in" if Things.is_stockpile(build.what) else "Put in what matches"}]
+			return [Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Put it all in" if Things.is_stockpile(build.what) else "Put in what matches"}]
 		if Things.BUILDS[build.what].get("makes", false):
 			return [{"words": "Click to open"}]
 		if build.what == "prep_table":
@@ -1359,23 +1359,23 @@ func _what_now() -> Array:
 			if ticket == null:
 				return [{"words": "Open. Nobody's waiting" if shut == "" else shut}]
 			var has_it: bool = ticket.dish in state.people[Session.me].get("plates", [])
-			return [{"key": "F"}, {"words": "Serve the %s" % Things.ITEMS[ticket.dish].one}] if has_it else [{"words": "Wants a %s. It's in the fridge" % Things.ITEMS[ticket.dish].one}]
+			return [Keys.part("use_facing"), {"words": "Serve the %s" % Things.ITEMS[ticket.dish].one}] if has_it else [{"words": "Wants a %s. It's in the fridge" % Things.ITEMS[ticket.dish].one}]
 		if Parking.is_bay(build.what):
 			return [{"words": "Click to choose who parks here"}]
 		if build.what == "donation_box":
 			return [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
 		if build.what == "wireless":
-			return [{"key": "F"}, {"words": "Tune the radio"}]
+			return [Keys.part("use_facing"), {"words": "Tune the radio"}]
 		if build.what == "tank" and _has_can():
 			# Only tank water goes back in, so there's nothing to pour with only pond water in the can.
 			var me: Dictionary = Session.state.people.get(Session.me, {})
 			var can_pour: bool = int(me.get("water", 0)) > int(me.get("pond", 0))
-			return [{"words": "Click to fill the can"}, {"key": "F"}, {"words": "Pour it in"}] if can_pour else [{"words": "Click to fill the can"}]
+			return [{"words": "Click to fill the can"}, Keys.part("use_facing"), {"words": "Pour it in"}] if can_pour else [{"words": "Click to fill the can"}]
 		if build.what == "tank":
 			return [{"words": "%d of %d. Fill a watering can here" % [build.get("water", 0), Water.TANK_HOLDS]}]
 		if build.what == "pond":
 			return [{"words": "Click to fill the can"}]
-		return [{"key": "F"}, {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
+		return [Keys.part("use_facing"), {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
 	if panel is RoofPanel:
 		return []
 	if panel == null and hands.can_put_down() and not hands.has_put_down:
@@ -1396,18 +1396,18 @@ func _holding() -> String:
 # In build mode, above the tray: how to turn what I'm placing or moving, and place it freely.
 func _placing_keys() -> Array:
 	if hands.mode == Hands.DRAWING and hands.what == "door":
-		return [{"key": "R"}, {"words": "Opens another way"}]
+		return [Keys.part("turn"), {"words": "Opens another way"}]
 	if hands.mode == Hands.DRAWING and PieceKinds.kinds_of(hands.what).size() > 1:
-		return [{"key": "C"}, {"words": "Kind"}]
+		return [Keys.part("next_kind"), {"words": "Kind"}]
 	if not hands.mode in [Hands.PLACING, Hands.MOVING]:
 		return []
-	return [{"key": "R"}, {"words": "Turn"}] + _tilts()
+	return [Keys.part("turn"), {"words": "Turn"}] + _tilts()
 
 
 func _tilts() -> Array:
 	if not hands.can_tilt():
 		return []
-	return [{"words": "or hold it to spin"}, {"key": "Shift"}, {"words": "Line it up" if hands.is_off_grid else "Place freely"}]
+	return [{"words": "or hold it to spin"}, Keys.part("place_freely"), {"words": "Line it up" if hands.is_off_grid else "Place freely"}]
 
 
 # What's pressed.

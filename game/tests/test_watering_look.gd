@@ -326,13 +326,13 @@ func test_a_dead_crop_says_how_to_clear_it(t):
 	var folks: Folks = made[1]
 	var heard := []
 	hands.said.connect(func(text: String) -> void: heard.append(text))
-	t.eq(hands._tell_of_crop(), "Dead tomatoes\n" + Farming.CLEAR_DEAD, "pointing at it")
+	t.eq(hands._tell_of_crop(), "Dead tomatoes\n" + Hands.clear_dead(), "pointing at it")
 	for item: String in [Things.HOE, "tomato_seeds", Things.WATERING_CAN, Things.PICKAXE]:
 		heard.clear()
 		hands._quiet_for.clear()
 		folks.held = item
 		hands._explain_soil()
-		t.eq(heard, [Farming.DEAD], "clicking with %s" % item)
+		t.eq(heard, [Hands.dead_words()], "clicking with %s" % item)
 	_put_back(was, made)
 
 

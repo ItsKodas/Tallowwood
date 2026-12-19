@@ -14,7 +14,11 @@ const CAP_PAD := 6.0
 const HALVES := [BuildMode.PLACE, BuildMode.TAKE_DOWN]
 const WORDS := {BuildMode.PLACE: "Place", BuildMode.TAKE_DOWN: "Take down"}
 const ICONS := {BuildMode.PLACE: "plus", BuildMode.TAKE_DOWN: "bin"}
-const KEY := [{"key": "X"}]
+
+# The cap on the switch: my key for taking things down.
+static func key() -> Array:
+	return [Keys.part("take_down")]
+
 
 # Which half is on: Place, Take down, or "" for neither.
 var on := "":
@@ -66,7 +70,7 @@ func _half_size(brush: Brush) -> Vector2:
 
 # The key cap has room round it inside the frame, on the right.
 func _cap_width(brush: Brush) -> float:
-	return brush.line_size(KEY).x + CAP_PAD * 2.0
+	return brush.line_size(key()).x + CAP_PAD * 2.0
 
 
 func _fit() -> void:
@@ -106,8 +110,8 @@ func _draw() -> void:
 			draw_rect(Rect2(Brush.snapped_on(self, Vector2(edge, rect.position.y + each * 2.0)), knob), Brush.DARK)
 		brush.line(_parts(name), at + Vector2(knob.x + KNOB_GAP if i == 1 else 0.0, 0.0), ink)
 		draw_rect(Rect2(Brush.snapped_on(self, Vector2(rect.end.x, top)), Vector2(each, high)), Brush.LIGHT)
-	var keys := brush.line_size(KEY)
-	brush.line(KEY, Vector2(each * 3.0 + half.x * 2.0 + CAP_PAD, roundf((size.y - keys.y) / 2.0)))
+	var keys := brush.line_size(key())
+	brush.line(key(), Vector2(each * 3.0 + half.x * 2.0 + CAP_PAD, roundf((size.y - keys.y) / 2.0)))
 
 
 func _make_custom_tooltip(for_text: String) -> Object:
