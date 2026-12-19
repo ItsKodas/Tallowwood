@@ -311,7 +311,8 @@ func _draw_counters(brush: Brush) -> void:
 		brush.line(words, corner + Vector2(10.0, 6.0))
 
 
-# OPEN or CLOSED over each counter and bell, the same colours as the shop sign's. Not while it shows an order.
+# OPEN or CLOSED over each counter and bell, the same colours as the shop sign's: CLOSED too while the whole place is, or
+# it has nothing on its list. Not while it shows an order.
 func _draw_open(brush: Brush) -> void:
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
@@ -320,7 +321,7 @@ func _draw_open(brush: Brush) -> void:
 		var middle := Plot.middle_of(build)
 		if not _main.can_see(middle):
 			continue
-		var is_open := Dishes.why_counter_closed(Session.state, id) == ""
+		var is_open := Tills.why_shown_closed(Session.state, id) == ""
 		var words := [{"words": "OPEN" if is_open else "CLOSED"}]
 		var room := brush.line_size(words) + Vector2(12.0, 8.0)
 		var corner := (_main.screen.on_screen(Vector3(middle.x, OPEN_HIGH, middle.y)) - room * Vector2(0.5, 1.0)).round()

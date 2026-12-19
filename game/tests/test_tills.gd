@@ -135,3 +135,18 @@ func test_names_count_each_kind_in_the_zone(t):
 	var other := put("honesty_box", Vector2i(28, 9))
 	t.eq([Tills.name_of(land.state, counter), Tills.name_of(land.state, box), Tills.name_of(land.state, other)], ["Counter 1", "Honesty box 1", "Honesty box 2"], "")
 	t.eq([Tills.kind_word("counter"), Tills.kind_word("bell"), Tills.kind_word("honesty_box")], ["counter", "bell", "honesty box"], "")
+
+# What a counter or bell says over it and on hover. Closed at the road sign, the counters say so too, and so does one with
+# nothing on its list. Whoever's already queueing is still served (test_open): this is only what they say.
+func test_what_a_counter_says_follows_the_sign_and_its_list(t):
+	kitchen()
+	t.eq(Tills.why_shown_closed(land.state, counter), "", "open, with a salad on its list")
+	land.state.is_closed = true
+	t.eq(Tills.why_shown_closed(land.state, counter), Dishes.SWITCHED_OFF, "the whole place is closed")
+	land.state.is_closed = false
+	land.set_build(counter, {"till": only([])})
+	t.eq(Tills.why_shown_closed(land.state, counter), Tills.SELLS_NOTHING, "nothing on its list")
+	land.set_build(counter, {"till": Tills.set_on(only([]), Tills.EVERYTHING, true)})
+	t.eq(Tills.why_shown_closed(land.state, counter), "", "Everything here is on its list, even with nothing in stock")
+	land.request(SAM, "till_open", {"id": counter, "is_open": false})
+	t.eq(Tills.why_shown_closed(land.state, counter), Dishes.SWITCHED_OFF, "switched off")

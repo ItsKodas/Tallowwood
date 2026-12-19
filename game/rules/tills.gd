@@ -153,6 +153,20 @@ static func is_open(state: Dictionary, id: int) -> bool:
 	return Dishes.why_counter_closed(state, id) == ""
 
 
+# Why a counter or bell says CLOSED over it and on hover, or "" for OPEN: shut by itself, the whole place closed at the
+# road sign, or nothing on its list. Only what it says: whoever's already queueing is still served.
+static func why_shown_closed(state: Dictionary, id: int) -> String:
+	var shut := Dishes.why_counter_closed(state, id)
+	if shut != "":
+		return shut
+	if state.get("is_closed", false):
+		return Dishes.SWITCHED_OFF
+	var list := list_of(state, id)
+	if list.items.is_empty() and not list.every_dish and not list.everything:
+		return SELLS_NOTHING
+	return ""
+
+
 # What a finished till's called in Y: "Counter 1", "Bell 1", "Honesty box 2", counting the finished ones of its kind in its
 # zone, lowest id first.
 static func name_of(state: Dictionary, id: int) -> String:

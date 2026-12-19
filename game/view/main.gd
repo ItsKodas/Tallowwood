@@ -1534,7 +1534,7 @@ static func _away_first(state: Dictionary, till: Dictionary, line: Array) -> Arr
 # What a counter or bell says on hover: how to serve, or why I can't.
 func _serving_hint(state: Dictionary, serves: int, build: Dictionary) -> Array:
 	var ticket: Variant = build.get("ticket")
-	var shut: String = Dishes.why_counter_closed(state, serves)
+	var shut: String = Tills.why_shown_closed(state, serves)
 	if not Dishes.is_behind(state, build, folks.spot):
 		return [{"words": "Stand behind it to serve" if shut == "" else shut}]
 	if ticket == null:
