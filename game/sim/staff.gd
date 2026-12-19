@@ -96,6 +96,14 @@ static func hours_of(one: Dictionary) -> int:
 	return LONGEST if long == 0 else long
 
 
+# What today's staff cost for their hours, paid at the end of the day.
+static func day_cost(state: Dictionary) -> int:
+	var hours := 0
+	for one: Dictionary in state.get("staff", {}).values():
+		hours += hours_of(one)
+	return hours * WAGE
+
+
 func walker_of(name: String) -> Dictionary:
 	for walker in walkers:
 		if walker.name == name:
@@ -394,7 +402,7 @@ func _counter(walker: Dictionary, id: int, counter: Dictionary) -> void:
 	var home := _home()
 	var ticket: Variant = counter.get("ticket")
 	if walker.carries != "":
-		if ticket != null and ticket.dish == walker.carries:
+		if ticket != null and ticket.get("dish", "") == walker.carries:
 			home.kitchen.hand_over(walker.name, id, walker.carries)
 			walker.carries = ""
 		else:
@@ -414,6 +422,11 @@ func _counter(walker: Dictionary, id: int, counter: Dictionary) -> void:
 	if walker.seen != ticket.id:
 		walker.seen = ticket.id
 		walker.wait = SERVES_AFTER
+		return
+	# Goods come off the shelf, so there's nothing to fetch.
+	if ticket.has("item"):
+		home.kitchen.hand_over_goods(walker.name, id)
+		walker.wait = 0.5
 		return
 	var fridge := _fridge_with(counter, ticket.dish, walker.at)
 	if fridge.is_empty():
@@ -506,7 +519,7 @@ static func wanted_dish(home: Homestead, name: String, table: Dictionary) -> Str
 	var menu := []
 	var spots: Array = Zones.serving_in(state, zone) if zone != 0 else state.builds.keys().filter(func(id): return Dishes.is_serving_spot(state, state.builds[id]))
 	for id in spots:
-		for dish in Dishes.menu_at(state, id):
+		for dish in Tills.menu(state, id):
 			if not dish in menu:
 				menu.append(dish)
 	var fridges := Kitchen.fridges(state, table)
@@ -530,8 +543,17 @@ func _go_to(walker: Dictionary, spot: Vector2) -> void:
 
 func _walk(walker: Dictionary, seconds: float) -> void:
 	var home := _home()
-	var to: Vector2 = Vector2(walker.way[0]) + Vector2.ONE * 0.5
 	var on_way: Vector2 = walker.at - walker.get("aside", Vector2.ZERO)
+	var here := Vector2i(on_way.floor())
+	# Something's come across their way since, like a car parking: round it to the same place. With no way round, they
+	# go straight there, as ever, and only look again once they're beside it.
+	var next: Vector2i = walker.way[0]
+	var apart := (next - here).abs()
+	if here != next and apart.x <= 1 and apart.y <= 1 and not home.in_the_way().is_open_any(here, next):
+		var goal: Vector2i = walker.way[-1]
+		var way: Variant = Plot.way(here, {goal: true}, home.in_the_way())
+		walker.way = [goal] if way == null or way.is_empty() else way
+	var to: Vector2 = Vector2(walker.way[0]) + Vector2.ONE * 0.5
 	if on_way.distance_to(to) > 0.02:
 		walker.facing = (to - on_way).angle()
 	walker.at = home.crowd.next_spot(walker, to, WALK, seconds, home.traffic.crowd_others(), home.in_the_way(), home.traffic.vehicles)

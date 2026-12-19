@@ -1,5 +1,9 @@
 # Phone and Backpack on One Screen Implementation Plan
 
+> **Rolled back, 19 December 2026.** The owner tried it and asked for the pairing to be undone: Tab (or P) now opens the
+> phone alone and I opens the backpack screen as before. Only the phone's bottom bar (Task 1: back arrow, home button,
+> Close) was kept. This file stays as the record of what was tried.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Tab opens one screen with a narrow column (me and my backpack) on the left and the upright phone on its right; the

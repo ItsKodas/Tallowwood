@@ -231,8 +231,6 @@ func put(what: String, cell: Vector2i, build_turn := 0) -> int:
 	var build := {"what": what, "cell": cell, "turn": build_turn, "left": 0}
 	if Things.BUILDS[what].has("slots"):
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
-	if what == "sign":
-		build.sells = []
 	var id: int = Session.state.next_id
 	Session.world.change({"do": "build", "id": id, "build": build})
 	return id

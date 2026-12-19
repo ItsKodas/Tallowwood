@@ -28,6 +28,14 @@ const TAG_PAD := Vector2(5.0, 3.0)
 # Over storage that holds some of what's in my hand.
 const STORE_HIGH := 1.8
 const STORE_EDGE := Color("8a7a5a")
+# The ring of patience over someone queueing: red in its last quarter, drawn as this many dots of one chunky pixel, this
+# many chunky pixels out from its middle (so nine across).
+const RING_RED := 0.25
+const RING_DOTS := 16
+const RING_REACH := 4.0
+const SAYS_FOR := 5.0
+const SAYS_WIDTH := 220.0
+const COUNTER_NEAR := 7.0
 
 # For beside the pointer, or "".
 var note := ""
@@ -39,9 +47,6 @@ var _floating: Array[Dictionary] = []
 var _time := 0.0
 # What visitors are saying: {id: {words, left}}.
 var _sayings := {}
-const SAYS_FOR := 5.0
-const SAYS_WIDTH := 220.0
-const COUNTER_NEAR := 7.0
 
 
 func _init(main: Main) -> void:
@@ -118,6 +123,7 @@ func _draw() -> void:
 	_draw_benches(brush)
 	_draw_counters(brush)
 	_draw_storage_marks(brush)
+	_draw_rings(brush)
 	for id in _sayings:
 		var head: Variant = _main.above_speaker(id)
 		if head == null:
@@ -238,6 +244,71 @@ func _draw_storage_marks(brush: Brush) -> void:
 		brush.line(parts, corner + TAG_PAD)
 
 
+# Over everyone waiting in a queue, as {id, icon, share}: what they want and how much patience is left. Not in build mode or
+# behind a panel, and with no icon over whoever's order is pinned up at their counter (the ticket says the same), but their ring stays.
+func ring_marks() -> Array:
+	if _main.build_mode.is_on or _main.panel != null:
+		return []
+	return mark_tickets(out_of(_main.queue_rings()), Session.state)
+
+
+# The marks for these rings, {id: [item, left, of]}.
+static func out_of(rings: Dictionary) -> Array:
+	var out := []
+	for id in rings:
+		var one: Array = rings[id]
+		if one[0] != "" and one[2] > 0.0:
+			out.append({"id": id, "icon": one[0], "share": clampf(one[1] / one[2], 0.0, 1.0)})
+	return out
+
+
+# The marks, each with is_ticketed: whether a counter or bell shows that person's order on its ticket.
+static func mark_tickets(marks: Array, state: Dictionary) -> Array:
+	var ticketed := {}
+	for id in state.builds:
+		var ticket: Variant = state.builds[id].get("ticket")
+		if ticket != null:
+			ticketed[ticket.id] = true
+	return marks.map(func(mark: Dictionary) -> Dictionary: return mark.merged({"is_ticketed": ticketed.has(mark.id)}))
+
+
+# Yellow, then red in the last quarter.
+static func ring_color(share: float) -> Color:
+	return PlainLook.RATINGS.okay if share >= RING_RED else PlainLook.RATINGS.poor
+
+
+func _draw_rings(brush: Brush) -> void:
+	for mark in ring_marks():
+		var head: Variant = _main.above_speaker(mark.id)
+		if head == null:
+			continue
+		var tip := _main.screen.on_screen(head)
+		var icon: Texture2D = Icons.texture(mark.icon)
+		var width := icon.get_size().x * brush.each
+		var ring := (RING_REACH * 2.0 + 1.0) * brush.each
+		var corner := (tip - Vector2(width + ring, icon.get_size().y * brush.each + 10.0)).round()
+		if not mark.is_ticketed:
+			brush.picture(icon, corner)
+		var middle := Brush.snapped_on(self, corner + Vector2(width + brush.each + ring / 2.0, icon.get_size().y * brush.each / 2.0))
+		if mark.is_ticketed:
+			# No icon beside it, so the ring comes down to just over their head, clear of the ticket above the counter.
+			middle = Brush.snapped_on(self, tip - Vector2(0.0, 6.0 + ring / 2.0))
+		# A pixel-crisp arc, as many dots as the patience left. Each dot is a plain draw_rect on purpose: Brush.box would give
+		# each dot an edge and a weave.
+		for dot in ring_dots(middle, mark.share, brush.each):
+			draw_rect(dot, ring_color(mark.share))
+
+
+# The dots of a ring this full, clockwise from the top: each one chunky pixel (each) square, a whole number of chunky
+# pixels from middle, so the ring keeps its hole at any size of window.
+static func ring_dots(middle: Vector2, share: float, each: float) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for i in range(int(ceil(RING_DOTS * share))):
+		var angle := -PI / 2.0 + TAU * i / RING_DOTS
+		out.append(Rect2(middle + (Vector2.from_angle(angle) * RING_REACH).round() * each, Vector2.ONE * each))
+	return out
+
+
 # What each one's making and how far along it is, or what's waiting to be taken away.
 # A ticket pinned at each counter with someone waiting, and a line at the top while I'm away from it.
 func _draw_counters(brush: Brush) -> void:
@@ -255,7 +326,8 @@ func _draw_counters(brush: Brush) -> void:
 		var ticket: Variant = build.get("ticket")
 		if ticket != null and _main.can_see(middle):
 			var at := _main.screen.on_screen(Vector3(middle.x, 1.5, middle.y))
-			var parts := [{"icon": ticket.dish}, {"words": Things.ITEMS[ticket.dish].one}]
+			var item: String = ticket.get("dish", ticket.get("item"))
+			var parts := [{"icon": item}, {"words": Things.ITEMS[item].one if Dishes.is_dish(item) else Things.some(item, ticket.many)}]
 			var room := brush.line_size(parts) + Vector2(16.0, 10.0)
 			var corner := (at - room * Vector2(0.5, 1.0)).round()
 			brush.box(Rect2(corner, room), Color("f4ecd8"), Color("8a6a4a"))
@@ -268,7 +340,8 @@ func _draw_counters(brush: Brush) -> void:
 		brush.line(words, corner + Vector2(10.0, 6.0))
 
 
-# OPEN or CLOSED over each counter and bell, the same colours as the shop sign's. Not while it shows an order.
+# OPEN or CLOSED over each counter and bell, the same colours as the shop sign's: CLOSED too while the whole place is, or
+# it has nothing on its list. Not while it shows an order.
 func _draw_open(brush: Brush) -> void:
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
@@ -277,7 +350,7 @@ func _draw_open(brush: Brush) -> void:
 		var middle := Plot.middle_of(build)
 		if not _main.can_see(middle):
 			continue
-		var is_open := Dishes.why_counter_closed(Session.state, id) == ""
+		var is_open := Tills.why_shown_closed(Session.state, id) == ""
 		var words := [{"words": "OPEN" if is_open else "CLOSED"}]
 		var room := brush.line_size(words) + Vector2(12.0, 8.0)
 		var corner := (_main.screen.on_screen(Vector3(middle.x, OPEN_HIGH, middle.y)) - room * Vector2(0.5, 1.0)).round()

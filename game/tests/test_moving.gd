@@ -36,8 +36,8 @@ func test_it_keeps_everything(t):
 	var before: Dictionary = land.state.builds[id].duplicate(true)
 	t.eq(move(id, THERE, 3), "", "")
 	t.eq(land.state.builds[id], before.merged({"cell": THERE, "turn": 3}, true), "only where it is has changed")
-	var sign := put("sign", Vector2i(22, 1), {"sells": ["wood"]})
-	t.eq([move(sign, Vector2i(24, 1)), land.state.builds[sign].sells], ["", ["wood"]], "")
+	var sign := put("sign", Vector2i(22, 1))
+	t.eq([move(sign, Vector2i(24, 1)), land.state.builds[sign].cell], ["", Vector2i(24, 1)], "")
 	t.eq(move(sign, Vector2i(24, 8)), Homestead.BY_THE_ROAD, "a sign still has to be by the road")
 
 

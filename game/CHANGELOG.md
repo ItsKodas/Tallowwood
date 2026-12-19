@@ -5,8 +5,27 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
-- Characters have their own place on the title screen: a CHARACTERS sign beside New, Load and Co-op. Make up to six, change
-  them and delete them there. Exit moved to the top left corner.
+- Drivers pay at tills now: counters, service bells, and the new honesty box (4 wood, in Selling). Each till has its own
+  list of what it sells; a new one sells what's in its zone's crates and shelves, and a counter by a kitchen sells
+  every dish too. Zones grow from tills, not the road sign.
+- Goods buyers queue at a counter when someone's around to serve: press F, no plate needed, and sometimes they ask for
+  one more thing. With nobody around they pay at the honesty box, though not everyone pays in full. Empty it with F;
+  what's left goes into the wallet at the end of the day.
+- There's one road sign, and nobody stops without it. It shows the place's name and REST AREA when there's a free seat
+  at a good spot. Hungry drivers decide at the sign too, and stay away while the place is closed.
+- Stockpiles never sell: staff carry from them into crates and shelves in the zone.
+- Y opens Business: what each till sells and keeps back, its Open switch, staff, the sign, and today's takings. The
+  phone's Business app, the sign's panel and the menu board's panel are gone; menu boards are decoration for now.
+- A ring over everyone queueing shows how long they'll wait.
+- Opening a land from before this, it keeps selling: one road sign stays (the rest come down onto a pallet), each shop
+  that sold from the sign gets an honesty box, counters keep their menus, and goods that sold from a stockpile get a
+  crate. The morning card says what changed.
+- Lots of cars can use your car parks at once now. Each books the lane ahead so nobody meets head on, takes its turn,
+  waits for people in the way (with a toot), and keeps left until just before turning into a space. Drivers walk round
+  parked cars, and the ambulance stops clear of driveways.
+- Characters have their own place on the title screen. Make up to six, change them and delete them there.
+- The title screen has two rows: New, Load and Co-op big along the bottom, and Characters, Settings and Exit smaller under
+  them.
 - New, Co-op and Load say who you're Playing as, with a Change button. Load shows "New here" for a land that character
   hasn't been in. Joining with no character makes one first, then goes straight in.
 - A character is the same person in every land, yours or a friend's. Their name and body come with them. Their clothes,
@@ -14,11 +33,26 @@ version, and the title screen says which one you've got.
 - Rename a character and it's renamed in every land the next time they arrive, for everyone there: "Sam is Samuel now."
 - Coming back to a land from before this, your name and looks are brought in line with your character's the first time
   you return, so a name or look you picked differently in some lands changes there. Your clothes stay.
-- Tab opens your backpack and your phone side by side, with your clothes stacked beside you (their names show when you
-  point at them). P and the phone button open it too. The phone has a back arrow, a home button and Close along the
-  bottom, and the Back buttons at the top of apps are gone. While the phone is sideways the backpack hides.
 - Build mode has a Follow me switch beside Top-down: while it's on, the camera stays on you as you walk. Panning away
   switches it off, and it remembers how you left it.
+- A stick stockpile holds 600 sticks in tied bundles, like the log and hay stockpiles. It takes the wood rack's place in
+  the Storage tab, and the stone bay goes too. Racks and bays already built keep working.
+- Opening a land from before this, each wood rack becomes a stockpile where one fits over it: a log stockpile if it held
+  mostly wood, otherwise a stick stockpile. What the stockpile doesn't hold goes on piles beside it. A rack with no room
+  stays a rack, with everything still in it.
+- Lying down to sleep looks right now: on the ground you crouch, sit and lie back with a hand under your head, and into a
+  bed or swag you sit on its edge, swing your legs up and lie back. Getting up is the same backwards.
+- Getting into bed, you walk round to a side with no wall, or climb in over the foot if both sides are walled. Nobody
+  walks through a wall to bed any more, and everyone playing sees you get in the same side.
+- Tab (or P) opens the phone and I opens your backpack. In build mode Tab still switches between Plan and Build. If you'd
+  put Tab on something yourself, it stays there and the phone keeps P.
+- The phone has a bigger back arrow and home button, and Close along the bottom, and the Back buttons at the top of apps
+  are gone. Turned sideways they run down the side: Back at the top, Home in the middle and Close at the bottom.
+- Backspace goes back a screen on the phone. It's Phone back in Settings → Controls.
+- H picks the Off hand, beside the hotbar, and with it picked a click on nothing turns the flashlight on or off. The
+  Flashlight key is gone. If you'd put something else on H yourself, it keeps H and the Off hand stays on 0.
+- Swap with walking is now on to start with: in build mode the walking keys move the view and the arrows walk you. If
+  you'd turned it off yourself it stays off, and Reset in Settings → Controls turns it back on.
 
 ## 0.6.0 (19 December 2026)
 

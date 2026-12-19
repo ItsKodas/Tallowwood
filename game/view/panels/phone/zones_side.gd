@@ -9,15 +9,15 @@ const HINT := "Pick a zone, then drag on the map to paint it. Right drag rubs ou
 const NEW_ZONE := "New zone"
 const ALL_ZONES := "All zones"
 const DELETE_ZONE := "Delete zone"
-const ASKS := "Delete %s? Its signs and storage stop selling."
+const ASKS := "Delete %s? Its storage stops selling."
 const DELETE := "Delete"
 const KEEP_IT := "Keep it"
-const SIGNS := "Signs: %d"
+const BOXES := "Honesty boxes: %d"
 const SERVING := "Counters and bells: %d"
 const PREP_TABLES := "Prep tables: %d"
 const STORAGE := "Storage: %d"
 const TILES := "%d tiles (600 at most)"
-const NO_SHOP := "No sign or counter here"
+const NO_SHOP := "Nothing sells here: add a counter, bell or honesty box"
 # How big the name is in its box.
 const FIELD_WORDS := Brush.WORDS
 # How long a refusal shows.
@@ -54,8 +54,8 @@ var _before: Variant = null
 var _note_left := 0.0
 # Always two lines tall, so the scroll above never changes height when a refusal shows.
 var _note_room := Chunky.stack([note], 0)
-# Signs, counters and bells, prep tables, storage and tiles, as lines; "No sign or counter here"; and Delete's question,
-# with its buttons.
+# Honesty boxes, counters and bells, prep tables, storage and tiles, as lines; NO_SHOP; and Delete's question, with its
+# buttons.
 var _counts: Array[PixelLabel] = []
 var _no_shop: PixelLabel = null
 var _question: PixelLabel = null
@@ -244,7 +244,7 @@ func _update() -> void:
 		_ink = ink
 		name_edit.add_theme_color_override("font_color", ink)
 	var count := counts(state, zone_id)
-	var words := [SIGNS % count.signs, SERVING % count.serving, PREP_TABLES % count.prep_tables, STORAGE % count.storage,
+	var words := [BOXES % count.boxes, SERVING % count.serving, PREP_TABLES % count.prep_tables, STORAGE % count.storage,
 		TILES % zone.cells.size()]
 	for i in words.size():
 		if _counts[i].text != words[i]:
@@ -258,15 +258,15 @@ func _update() -> void:
 		_question.text = asks
 
 
-# What's in a zone: its finished signs, places to serve from, and prep tables and storage. A bell on a counter is one
-# place to serve, with its counter. A fridge or prep table in a zone with nowhere to serve from is the back store's, as
+# What's in a zone: its finished honesty boxes, places to serve from, and prep tables and storage. A bell on a counter is
+# one place to serve, with its counter. A fridge or prep table in a zone with nowhere to serve from is the back store's, as
 # Zones.kitchen_zone has it. From Zones.index, so it's cheap enough for every frame.
 static func counts(state: Dictionary, id: int) -> Dictionary:
 	var shops := Zones.shops_in(state, id)
-	var signs := shops.filter(func(shop): return state.builds[shop].what == "sign").size()
-	var serves := signs < shops.size()
+	var boxes := shops.filter(func(shop): return Tills.is_box(state.builds[shop])).size()
+	var serves := boxes < shops.size()
 	var storage := Zones.storage_in(state, id)
-	return {"signs": signs, "serving": shops.size() - signs, "has_shop": not shops.is_empty(),
+	return {"boxes": boxes, "serving": shops.size() - boxes, "has_shop": not shops.is_empty(),
 		"prep_tables": Zones.prep_tables_in(state, id).size() if serves else 0,
 		"storage": storage.size() if serves else storage.filter(func(one): return not Zones.is_kitchen(state.builds[one])).size()}
 

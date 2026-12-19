@@ -34,7 +34,7 @@ func ask_zone(name: String, args: Dictionary) -> String:
 	return _rename(name, args.id, args.get("name"))
 
 
-# Its own signs and counters are kept out, so they stay out of every shop until someone paints them in, moves them or
+# Its own tills are kept out, so they stay out of every shop until someone paints them in, moves them or
 # builds them again, and it isn't made again. Then any shop that missed out on a zone can have one.
 func _delete(name: String, id: int) -> void:
 	var state := _home().state
@@ -151,7 +151,7 @@ func _change_cells(name: String, id: int, cells: Array, is_on: bool) -> String:
 func _goes(id: int, losing: Array) -> bool:
 	var state := _home().state
 	var zone: Dictionary = _zones()[id]
-	return zone.is_auto and not zone.is_painted and Zones.shops_in(state, id).all(func(shop): return Zones.cell_of(state, state.builds[shop]) in losing)
+	return zone.is_auto and not zone.is_painted and not zone.get("from_sign", false) and Zones.shops_in(state, id).all(func(shop): return Zones.cell_of(state, state.builds[shop]) in losing)
 
 
 static func _tiles_of(build: Dictionary) -> Array:
@@ -186,7 +186,7 @@ func after_build(was: Variant, id: int) -> void:
 	_grow(waiting)
 
 
-# The finished signs, counters and bells in no zone, lowest id first.
+# The finished tills in no zone, lowest id first.
 func _waiting(moved := 0) -> Array:
 	return Zones.shops_in(_home().state, 0).filter(func(id): return id != moved)
 
@@ -198,7 +198,8 @@ func _clear(zones: Array, by: String, says := false) -> bool:
 	var any := false
 	for id in zones:
 		var zone: Dictionary = _zones().get(id, {})
-		if not zone.is_empty() and zone.is_auto and not zone.is_painted and Zones.shops_in(state, id).is_empty():
+		# A zone made from an old road sign keeps its tiles, and says there's no till (see OldShops).
+		if not zone.is_empty() and zone.is_auto and not zone.is_painted and not zone.get("from_sign", false) and Zones.shops_in(state, id).is_empty():
 			if says:
 				_send(by, {"do": "zone", "id": id, "zone": null}, zone.name)
 			else:

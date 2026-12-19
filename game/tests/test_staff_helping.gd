@@ -7,8 +7,9 @@ extends "res://tests/stocking_land.gd"
 const AWAY := Vector2(5.5, 30.5)
 
 
-func sign_selling(item: String, cell := Vector2i(24, 4)) -> int:
-	var id := put("sign", cell, {"sells": [item]})
+# An honesty box in the shop that lists just this.
+func box_selling(item: String, cell := Vector2i(24, 4)) -> int:
+	var id := till_selling([item], cell)
 	assert(Zones.zone_of(land.state, id) == zone)
 	return id
 
@@ -65,11 +66,11 @@ func goes_in(seconds: float) -> bool:
 	return went
 
 
-# A sign short of pumpkins, 40 in a crate out the back, and Kim at the counter. Gives the crate.
+# A box short of pumpkins, 40 in a crate out the back, and Kim at the counter. Gives the crate.
 func quiet_counter(cell := Vector2i(33, 8)) -> int:
 	shop()
 	land._spots[SAM] = AWAY
-	sign_selling("pumpkins")
+	box_selling("pumpkins")
 	var crate := out_back(cell, {"pumpkins": 40})
 	worker("counter", counter)
 	return crate
@@ -127,7 +128,7 @@ func test_helpers_carry_one_stack_of_needs_1_and_2(t):
 	# Short of pumpkins and wood: one stack of one of them.
 	shop()
 	land._spots[SAM] = AWAY
-	put("sign", Vector2i(24, 4), {"sells": ["pumpkins", "wood"]})
+	till_selling(["pumpkins", "wood"], Vector2i(24, 4))
 	out_back(Vector2i(33, 8), {"pumpkins": 40, "wood": 40})
 	worker("counter", counter)
 	t.ok(until(func(): return kim().has("trip"), 5.0), "a trip")
@@ -150,8 +151,8 @@ func test_helpers_carry_one_stack_of_needs_1_and_2(t):
 func test_helpers_only_help_their_own_zone(t):
 	shop()
 	land._spots[SAM] = AWAY
-	var other_sign := put("sign", Vector2i(44, 4), {"sells": ["pumpkins"]})
-	var other := Zones.zone_of(land.state, other_sign)
+	var other_box := till_selling(["pumpkins"], Vector2i(44, 4))
+	var other := Zones.zone_of(land.state, other_box)
 	t.ok(other != 0 and other != zone, "another shop: zone %d" % other)
 	var theirs := put("crate", Vector2i(44, 7))
 	t.eq(Zones.zone_of(land.state, theirs), other, "")
@@ -185,7 +186,7 @@ func test_helpers_go_back_when_someone_queues(t):
 	# Still on the way to the goods.
 	shop()
 	land._spots[SAM] = AWAY
-	sign_selling("pumpkins")
+	box_selling("pumpkins")
 	out_back(Vector2i(33, 8), {"pumpkins": 40})
 	var shopper := held_shopper()
 	var walker := worker("counter", counter)
@@ -210,7 +211,7 @@ func test_helpers_go_back_when_someone_queues(t):
 	# With goods in their arms.
 	shop()
 	land._spots[SAM] = AWAY
-	sign_selling("pumpkins")
+	box_selling("pumpkins")
 	out_back(Vector2i(33, 8), {"pumpkins": 40})
 	shopper = held_shopper()
 	walker = worker("counter", counter)
@@ -255,7 +256,7 @@ func test_no_bell_while_the_counter_worker_is_out_helping(t):
 	for how in ["out helping", "let go", "a new job"]:
 		shop()
 		land._spots[SAM] = AWAY
-		sign_selling("pumpkins")
+		box_selling("pumpkins")
 		out_back(Vector2i(38, 8), {"pumpkins": 40})
 		land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
 		var shopper := held_shopper()
@@ -357,16 +358,16 @@ func test_helpers_dont_tidy(t):
 func test_a_helper_never_takes_what_a_stocker_holds(t):
 	shop()
 	land._spots[SAM] = AWAY
-	sign_selling("pumpkins")
-	var other_sign := put("sign", Vector2i(44, 4), {"sells": ["pumpkins"]})
-	var other := Zones.zone_of(land.state, other_sign)
+	box_selling("pumpkins")
+	var other_box := till_selling(["pumpkins"], Vector2i(44, 4))
+	var other := Zones.zone_of(land.state, other_box)
 	var theirs := put("crate", Vector2i(44, 7))
 	t.ok(other != zone and Zones.zone_of(land.state, theirs) == other, "")
 	var crate := out_back(Vector2i(33, 8), {"pumpkins": 20})
 	# A Stocker far off, on their way to take all 20 to the other shop.
 	stocker("Mo", Vector2(70.5, 40.5))
 	var mo := land.staff.walker_of("Mo")
-	land.staff.trips.start(mo, {"zone": other, "pickups": [{"id": crate, "item": "pumpkins", "many": 20}], "drops": [{"id": theirs, "item": "pumpkins", "many": 20, "kind": "sign"}]})
+	land.staff.trips.start(mo, {"zone": other, "pickups": [{"id": crate, "item": "pumpkins", "many": 20}], "drops": [{"id": theirs, "item": "pumpkins", "many": 20, "kind": "till"}]})
 	t.ok(mo.has("trip"), "")
 	var walker := worker("counter", counter)
 	t.ok(not Stocking.help(land.state, zone, Plot.middle_of(land.state.builds[counter]), walker.at, Stocking.no_holds()).is_empty(), "they'd fetch them if they weren't held")
@@ -407,7 +408,7 @@ func shop_crate(cell: Vector2i) -> int:
 func test_helpers_only_carry_to_within_20_tiles(t):
 	shop()
 	land._spots[SAM] = AWAY
-	sign_selling("pumpkins")
+	box_selling("pumpkins")
 	# The only storage of the shop's that takes pumpkins is 25 from the counter.
 	land.set_build(crate_in, {"takes": {"tags": [], "items": ["wood"]}})
 	var far := shop_crate(Vector2i(49, 8))
@@ -423,7 +424,7 @@ func test_helpers_only_carry_to_within_20_tiles(t):
 func test_a_helper_called_back_from_the_farthest_drop_off_is_soon_back(t):
 	shop()
 	land._spots[SAM] = AWAY
-	sign_selling("pumpkins")
+	box_selling("pumpkins")
 	land.set_build(crate_in, {"takes": {"tags": [], "items": ["wood"]}})
 	# The goods on one side of the counter, nearly 20 off, and the only place for them nearly 20 off the other way.
 	var far := shop_crate(Vector2i(42, 8))

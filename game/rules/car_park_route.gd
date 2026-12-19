@@ -9,6 +9,9 @@ extends RefCounted
 # It's made of pieces, straights and arcs, each sampled every STEP. It fits when a ute's four corners are always on lane,
 # on the space itself or on the road. A space with no way in or no way out that fits isn't used, and says why.
 #
+# A route also says which tiles a car's body is on at each point, and which stretches of it are moves: driven whole, so
+# a car that books its way never stops halfway round a turn or on the wrong side of a lane.
+#
 # Checking every point of every route is slow on a big car park, so the check works on the pieces instead: a straight by
 # counting bad tiles along the rows its corners run down, an arc by the tiles its shape covers, worked out once for each
 # shape and kept. Pieces and points are kept to 1/SNAP of a tile, so the check and the points agree to the last bit.
@@ -30,6 +33,10 @@ const LEAD := 1.0
 # A corner this close short of a tile's edge counts as on the tile past it, so float noise can't change an answer.
 const NUDGE := 0.001
 const SNAP := 4096.0
+# How much bigger than a car's body the tiles it's on are worked out for, all round.
+const PAD := 0.1
+# A move goes on this far past the end of a turn, so a car that's turned is straight again before it can be held up.
+const SETTLES: float = Traffic.LENGTHS["ute"]
 
 const _META := "car_park_routes"
 const _BIG := 1 << 30
@@ -56,6 +63,48 @@ static func parked_at(map: LaneMap, cell: Vector2i) -> Dictionary:
 	return {"position": Plot.middle_of(_space_build(cell, faces)), "facing": Vector2(-faces).angle()}
 
 
+# Every tile a car's body, made pad bigger all round, overlaps by more than NUDGE, standing at at and facing facing. Sorted
+# by y, then x.
+static func body_cells(at: Vector2, facing: float, kind: String, pad := PAD) -> Array[Vector2i]:
+	var long: float = Traffic.LENGTHS[kind] / 2.0 + pad
+	return _under(PackedFloat64Array([at.x, at.y, facing]), long, Traffic.HALF_WIDE + pad, -_BIG)
+
+
+# The tiles from row lowest on that a body, half_long by half_wide each way from its middle, overlaps by more than NUDGE
+# standing at any of the poses (x, y, facing each), sorted by y, then x. Exact: each tile round them is tested against
+# the body on the four axes that could part them.
+static func _under(poses: PackedFloat64Array, half_long: float, half_wide: float, lowest: int) -> Array[Vector2i]:
+	var long := half_long - NUDGE
+	var wide := half_wide - NUDGE
+	# For each pose: x, y, its way's x and y, how far it reaches along x and y, and half a tile measured along its
+	# length or across it.
+	var at := PackedFloat64Array()
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for p in range(0, poses.size(), 3):
+		var fx := cos(poses[p + 2])
+		var fy := sin(poses[p + 2])
+		var ex := long * absf(fx) + wide * absf(fy)
+		var ey := long * absf(fy) + wide * absf(fx)
+		at.append_array([poses[p], poses[p + 1], fx, fy, ex, ey, 0.5 * (absf(fx) + absf(fy))])
+		lo = lo.min(Vector2(poses[p] - ex, poses[p + 1] - ey))
+		hi = hi.max(Vector2(poses[p] + ex, poses[p + 1] + ey))
+	var out: Array[Vector2i] = []
+	for y in range(maxi(floori(lo.y), lowest), floori(hi.y) + 1):
+		for x in range(floori(lo.x), floori(hi.x) + 1):
+			for q in range(0, at.size(), 7):
+				var dx := x + 0.5 - at[q]
+				var dy := y + 0.5 - at[q + 1]
+				var fx := at[q + 2]
+				var fy := at[q + 3]
+				var tile := at[q + 6]
+				if absf(dx) < at[q + 4] + 0.5 and absf(dy) < at[q + 5] + 0.5 and absf(dx * fx + dy * fy) < long + tile \
+						and absf(dy * fx - dx * fy) < wide + tile:
+					out.append(Vector2i(x, y))
+					break
+	return out
+
+
 static func is_routable(map: LaneMap, cell: Vector2i) -> bool:
 	return why_not(map, cell) == ""
 
@@ -80,18 +129,24 @@ static func unused_words(map: LaneMap) -> Array[String]:
 
 
 # The way from the road into the space: {points, facings, along (the distance to each point), starts (the road x it
-# starts at, LEAD before its turn)}, or {} if the space isn't used.
+# starts at, LEAD before its turn), cells, moves}, or {} if the space isn't used.
+#
+# cells has, for each point, the tiles on the strip or land (y -2 or more) under a ute's body made PAD bigger, standing
+# there or halfway to the next point, sorted. moves is pairs of point numbers, [from, to] with both included, sorted and
+# apart: the stretches driven whole. Every turn is in one, carried on SETTLES past its end; so is getting off the road
+# and the strip, and the last stretch, from before the body first reaches the far half of the lane it turns in from.
 static func way_in(map: LaneMap, cell: Vector2i) -> Dictionary:
 	if why_not(map, cell) != "":
 		return {}
 	if map.base != null:
 		return way_in(map.base, cell)
-	return _routes_of(map).way_in(cell).duplicate(true)
+	return _given(_routes_of(map).way_in(cell))
 
 
-# The way from the space back out to the road: {points, facings, along, backs, holds, joins}, or {} if there's none. Points
-# up to backs are driven in reverse. holds is the last point where this kind's nose is still HOLDS_BACK short of the road's
-# edge, and joins the road x where it reaches the near lane. Worked out for a ute, the longest.
+# The way from the space back out to the road: {points, facings, along, backs, holds, joins, cells, moves}, or {} if
+# there's none. Points up to backs are driven in reverse. holds is the last point where this kind's nose is still
+# HOLDS_BACK short of the road's edge, and joins the road x where it reaches the near lane. Worked out for a ute, the
+# longest, so cells are a ute's whatever the kind. Backing out and swinging round is the first move.
 static func way_out(map: LaneMap, cell: Vector2i, kind: String) -> Dictionary:
 	if not map.spaces.has(cell):
 		return {}
@@ -100,16 +155,32 @@ static func way_out(map: LaneMap, cell: Vector2i, kind: String) -> Dictionary:
 	var route := _routes_of(map).way_out(cell)
 	if route.is_empty():
 		return {}
-	var out := route.duplicate(true)
+	var out := _given(route)
 	out.holds = _holds(route, Traffic.LENGTHS[kind] / 2.0)
 	return out
 
 
 # Every way in and out tried for the space at this cell, in the order they're tried, each as its points or {} where its
-# joins don't fit their legs. The first whose ute fits is the one used. For tests.
+# joins don't fit their legs (or a way in that keeps left has no room to). The first whose ute fits is the one used. For
+# tests.
 static func tries(map: LaneMap, cell: Vector2i) -> Dictionary:
 	var routes := _routes_of(map)
 	return {"in": routes.tries_in(cell), "out": routes.tries_out(cell)}
+
+
+# A kept route, handed out: a copy the caller may change, except cells and moves. Those are the kept ones, shared, since
+# a car waiting to go asks for its route every frame. Callers mustn't change them.
+static func _given(route: Dictionary) -> Dictionary:
+	if route.is_empty():
+		return {}
+	var out := {}
+	for key: String in route:
+		if key != "cells" and key != "moves":
+			out[key] = route[key]
+	out = out.duplicate(true)
+	out.cells = route.cells
+	out.moves = route.moves
+	return out
 
 
 static func _routes_of(map: LaneMap) -> _Routes:
@@ -185,6 +256,35 @@ static func _corners(px: float, py: float, facing: float) -> Array[Vector2i]:
 			var qx: float = px + fx * long * a - fy * wide * b
 			var qy: float = py + fy * long * a + fx * wide * b
 			out.append(Vector2i(floori(qx + NUDGE), floori(qy + NUDGE)))
+	return out
+
+
+# For each point of a route, the tiles on the strip or land under a ute's padded body there and halfway to the next point
+# (as a car between them is put, so a corner sweeping round a tight arc is covered), sorted by y, then x.
+static func _cells_along(points: PackedVector2Array, facings: PackedFloat32Array) -> Array:
+	var out := []
+	var n := points.size()
+	for i in n:
+		var poses := PackedFloat64Array([points[i].x, points[i].y, facings[i]])
+		if i + 1 < n:
+			var halfway := points[i].lerp(points[i + 1], 0.5)
+			poses.append_array([halfway.x, halfway.y, lerp_angle(facings[i], facings[i + 1], 0.5)])
+		out.append(_under(poses, _half_long + PAD, Traffic.HALF_WIDE + PAD, -2))
+	return out
+
+
+# Pairs [from, to] of point numbers, sorted, with any that overlap or touch made one.
+static func _merged(pairs: PackedInt32Array) -> PackedInt32Array:
+	var order: Array[Vector2i] = []
+	for p in range(0, pairs.size(), 2):
+		order.append(Vector2i(pairs[p], pairs[p + 1]))
+	order.sort()
+	var out := PackedInt32Array()
+	for one in order:
+		if not out.is_empty() and one.x <= out[-1] + 1:
+			out[-1] = maxi(out[-1], one.y)
+		else:
+			out.append_array([one.x, one.y])
 	return out
 
 
@@ -422,9 +522,12 @@ class _Routes:
 			var route := {}
 			var chosen := fit_in(cell)
 			if not chosen.is_empty():
-				route = CarParkRoute._sampled(_build_in(cell, chosen[1], chosen[2]))
+				var k: int = chosen[1]
+				route = CarParkRoute._sampled(_build_in(cell, k, chosen[2], chosen[3]))
 				route.erase("backs")
 				route.starts = route.points[0].x
+				route.cells = CarParkRoute._cells_along(route.points, route.facings)
+				route.moves = _moves(route, true, run_in[chosen[2] * 4 + k] >> 2, k)
 			routes_in[cell] = route
 		return routes_in[cell]
 
@@ -436,13 +539,15 @@ class _Routes:
 				var pieces := _build_out(cell, chosen[0], chosen[1], chosen[2])
 				route = CarParkRoute._sampled(pieces)
 				route.joins = pieces[pieces.size() - 6]
+				route.cells = CarParkRoute._cells_along(route.points, route.facings)
+				route.moves = _moves(route, false, -1, -1)
 			routes_out[cell] = route
 		return routes_out[cell]
 
 	func tries_in(cell: Vector2i) -> Array[Dictionary]:
 		var out: Array[Dictionary] = []
 		for one: Array in _in_tries(cell):
-			var pieces := _build_in(cell, one[1], one[2])
+			var pieces := _build_in(cell, one[1], one[2], one[3])
 			out.append({} if pieces.is_empty() else CarParkRoute._sampled(pieces))
 		return out
 
@@ -459,7 +564,7 @@ class _Routes:
 			var got := []
 			_mark(cell, true)
 			for one: Array in _in_tries(cell):
-				if _in_fits(cell, one[1], one[2]):
+				if _in_fits(cell, one[1], one[2], one[3]):
 					got = one
 					break
 			_mark(cell, false)
@@ -477,6 +582,75 @@ class _Routes:
 			_mark(cell, false)
 			outs[cell] = got
 		return outs[cell]
+
+	# Moves.
+
+	# The stretches of a route driven whole, as CarParkRoute.way_in says. For a way in, last_tile is the first tile of its
+	# last straight run and k that run's heading: the lane it turns in from.
+	func _moves(route: Dictionary, is_in: bool, last_tile: int, k: int) -> PackedInt32Array:
+		var points: PackedVector2Array = route.points
+		var facings: PackedFloat32Array = route.facings
+		var along: PackedFloat32Array = route.along
+		var n := points.size()
+		var pairs := PackedInt32Array()
+		var i := 1
+		while i < n:
+			if absf(angle_difference(facings[i - 1], facings[i])) <= 0.001:
+				i += 1
+				continue
+			var from := i - 1
+			while i < n and absf(angle_difference(facings[i - 1], facings[i])) > 0.001:
+				i += 1
+			var turned := i - 1
+			var to := turned
+			while to + 1 < n and along[to + 1] - along[turned] <= CarParkRoute.SETTLES + 0.000001:
+				to += 1
+			pairs.append_array([from, to])
+		if not is_in:
+			pairs.append_array([0, route.backs])
+			return CarParkRoute._merged(pairs)
+		var off := 0
+		while off < n - 1 and not _off_strip(points[off], facings[off]):
+			off += 1
+		pairs.append_array([0, off])
+		var last_from := CarParkRoute._merged(pairs)[-2]
+		pairs.append_array([mini(last_from, _before_far_half(route.cells, last_tile, k)), n - 1])
+		return CarParkRoute._merged(pairs)
+
+	# Whether all four of a ute's corners are off the road and the strip.
+	func _off_strip(at: Vector2, facing: float) -> bool:
+		var f := Vector2.from_angle(facing) * CarParkRoute._half_long
+		var side := Vector2(-f.y, f.x).normalized() * Traffic.HALF_WIDE
+		return minf(minf((at + f + side).y, (at + f - side).y), minf((at - f + side).y, (at - f - side).y)) >= 0.0
+
+	# The last point before the first whose cells have a tile on the far half of the lane heading k through tile i: the
+	# half the other way keeps to, measured on line_of's cross-section, without keeping left. Only tiles along the
+	# drivable stretch through tile i count, so another lane in the same rows elsewhere doesn't. The last point if none.
+	func _before_far_half(cells: Array, i: int, k: int) -> int:
+		var slot := _section(_narrowest(i, k), k)
+		var from := across_from[slot]
+		var to := across_to[slot]
+		var middle := (from + to + 1) / 2.0
+		var left := LaneMap.keep_left(Plot.SIDES[k])
+		var side := left.x if k < 2 else left.y
+		var ends := PackedInt32Array()
+		for way in [k, k ^ 1]:
+			var j := i
+			var next := _next(j, way)
+			while next >= 0 and _drivable(next):
+				j = next
+				next = _next(j, way)
+			ends.append(j % w if k >= 2 else j / w + LaneMap.GRID.position.y)
+		var first := mini(ends[0], ends[1])
+		var last := maxi(ends[0], ends[1])
+		for j in cells.size():
+			for tile: Vector2i in cells[j]:
+				var at := tile.x if k < 2 else tile.y
+				var along := tile.y if k < 2 else tile.x
+				if at >= from and at <= to and along >= first and along <= last and (at + 0.5 - middle) * side < 0.0 \
+						and LaneMap.GRID.has_point(tile) and width[LaneMap._index(tile)] > 0:
+					return maxi(j - 1, 0)
+		return cells.size() - 1
 
 	# The searches.
 
@@ -715,39 +889,32 @@ class _Routes:
 	func _bend_long(lines: Array[float], j: int) -> float:
 		return maxf(3.0, 2.0 * absf(lines[j + 1] - lines[j]))
 
-	# Each corner's radius: TURNS, or less if a neighbouring leg is short. A leg between two corners is shared half and
-	# half; one beside an S-bend, a turn in or out of a space or the road gives a corner all of what's left. None if one
-	# would be tighter than TIGHTEST. starts and ends are how far along the first and last legs go.
+	# Each corner's radius, or 0 for an S-bend. None if one would be tighter than TIGHTEST. starts and ends are how far
+	# along the first and last legs go.
 	func _radii(heads: Array[int], lines: Array[float], bends: Array[float], starts: float, ends: float) -> Array[float]:
-		var m := heads.size() - 1
-		var from: Array[float] = []
-		var to: Array[float] = []
-		for j in m + 1:
-			var d := Vector2(Plot.SIDES[heads[j]])
-			var a := starts
-			if j > 0:
-				a = _vertex(heads, lines, j - 1).dot(d) if is_inf(bends[j - 1]) else bends[j - 1] + _bend_long(lines, j - 1) / 2.0
-			var b := ends
-			if j < m:
-				b = _vertex(heads, lines, j).dot(d) if is_inf(bends[j]) else bends[j] - _bend_long(lines, j) / 2.0
-			from.append(a)
-			to.append(b)
 		var out: Array[float] = []
-		for j in m:
+		for j in heads.size() - 1:
 			if not is_inf(bends[j]):
 				out.append(0.0)
 				continue
-			var before := to[j] - from[j]
-			if j > 0 and is_inf(bends[j - 1]):
-				before /= 2.0
-			var after := to[j + 1] - from[j + 1]
-			if j + 1 < m and is_inf(bends[j + 1]):
-				after /= 2.0
-			var radius := CarParkRoute._snap(minf(CarParkRoute.TURNS, minf(before, after)))
+			var radius := _corner_radius(heads, lines, bends, j, starts, ends)
 			if radius < CarParkRoute.TIGHTEST - 0.001:
 				return []
 			out.append(radius)
 		return out
+
+	# The radius of the corner after leg j: TURNS, or less if a leg beside it is short. A leg between two corners is shared
+	# half and half; one beside an S-bend, a turn in or out of a space or the road gives the corner all of what's left.
+	# The quick checks use it too, so they always agree with what's built.
+	func _corner_radius(heads: Array[int], lines: Array[float], bends: Array[float], j: int, starts: float, ends: float) -> float:
+		var m := heads.size() - 1
+		var before := _leg_to(heads, lines, bends, j, ends) - _leg_from(heads, lines, bends, j, starts)
+		if j > 0 and is_inf(bends[j - 1]):
+			before /= 2.0
+		var after := _leg_to(heads, lines, bends, j + 1, ends) - _leg_from(heads, lines, bends, j + 1, starts)
+		if j + 1 < m and is_inf(bends[j + 1]):
+			after /= 2.0
+		return CarParkRoute._snap(minf(CarParkRoute.TURNS, minf(before, after)))
 
 	func _drive(turtle: _Turtle, heads: Array[int], lines: Array[float], bends: Array[float], radii: Array[float]) -> void:
 		for j in heads.size() - 1:
@@ -788,12 +955,18 @@ class _Routes:
 
 	# Ways in.
 
-	# The ways tried, cheapest first, as [cost, heading, mouth tile]: a turn in from either way along the lane, and straight
-	# in. For each, the cheaper mouth tile, the first if they cost the same; equal costs go in Plot.SIDES order.
+	# The ways tried, cheapest first, as [cost, heading, mouth tile, keeps left]: a turn in from either way along the lane,
+	# and straight in. For each, the cheaper mouth tile, the first if they cost the same; equal costs go in Plot.SIDES
+	# order. A turn in is tried keeping left until just before it first, then on the far line all the way.
 	func _in_tries(cell: Vector2i) -> Array:
 		var sp := _space(cell)
 		var way: int = sp.way
-		return _cheapest(cell, [2, 3, way ^ 1] if way < 2 else [0, 1, way ^ 1], cost_in)
+		var out := []
+		for one: Array in _cheapest(cell, [2, 3, way ^ 1] if way < 2 else [0, 1, way ^ 1], cost_in):
+			if one[1] != way ^ 1:
+				out.append(one + [true])
+			out.append(one + [false])
+		return out
 
 	func _cheapest(cell: Vector2i, ways: Array, cost: PackedInt32Array) -> Array:
 		var out := []
@@ -809,18 +982,20 @@ class _Routes:
 		out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or a[0] == b[0] and a[1] < b[1])
 		return out
 
-	# A way in reaching the mouth tile heading k. Along the lane it turns in: it runs on the far line, at three quarters of
-	# the lane's depth, and turns so it ends facing in STRAIGHT_IN or more before the mouth. Straight at the space, it
-	# S-bends onto the space's middle line, ending STRAIGHT_IN before the mouth. Then it drives in to the middle.
-	func _build_in(cell: Vector2i, k: int, mouth_tile: int) -> PackedFloat64Array:
+	# A way in reaching the mouth tile heading k. Along the lane it turns in: it turns from the far line, at three quarters
+	# of the lane's depth, so it ends facing in STRAIGHT_IN or more before the mouth. Keeping left, it keeps to its own
+	# line until an S-bend onto the far line just before the turn; otherwise it runs on the far line all along its last
+	# leg. Straight at the space, it S-bends onto the space's middle line, ending STRAIGHT_IN before the mouth. Then it
+	# drives in to the middle.
+	func _build_in(cell: Vector2i, k: int, mouth_tile: int, keeps: bool) -> PackedFloat64Array:
 		var heads: Array[int] = [CarParkRoute._LEFT]
 		var lines: Array[float] = [Plot.NEAR_LANE]
 		var bends: Array[float] = []
 		_add_legs(runs_in(mouth_tile * 4 + k), heads, lines, bends)
-		var ending := _ending(cell, k, heads, lines, bends)
+		var ending := _ending(cell, k, heads, lines, bends, keeps)
 		if ending.is_empty():
 			return PackedFloat64Array()
-		var radii := _radii(heads, lines, bends, -INF, ending[0].dot(Vector2(Plot.SIDES[k])))
+		var radii := _radii(heads, lines, bends, -INF, _ends(ending, k))
 		if radii.is_empty():
 			return PackedFloat64Array()
 		var turtle := _Turtle.new(Vector2(_vertex(heads, lines, 0).x + radii[0] + CarParkRoute.LEAD, Plot.NEAR_LANE), CarParkRoute._LEFT)
@@ -828,9 +1003,11 @@ class _Routes:
 		_go_in(turtle, cell, k, ending)
 		return PackedFloat64Array() if turtle.failed else turtle.pieces
 
-	# Where the last leg of a way in ends and how it gets into the space from there: [where, the turn's radius (0 for
-	# straight in), the S-bend's length]. For a turn in, the last leg moves to the far line. None if the turn's too tight.
-	func _ending(cell: Vector2i, k: int, heads: Array[int], lines: Array[float], bends: Array[float]) -> Array:
+	# Where a way in's turn or S-bend into the space starts and how it gets in from there: [where, the turn's radius (0 for
+	# straight in), the S-bend's length, the length of the S-bend onto the far line before it (0 for none)]. For a turn in
+	# not keeping left, the last leg moves to the far line. None if the turn's too tight, or when keeping left, if the
+	# lines are the same or the leg has no room for the S-bend and a TIGHTEST corner before it (as _drive_off).
+	func _ending(cell: Vector2i, k: int, heads: Array[int], lines: Array[float], bends: Array[float], keeps: bool) -> Array:
 		var sp := _space(cell)
 		var f := Vector2(sp.faces)
 		var mouth: Vector2 = sp.mouth
@@ -838,9 +1015,9 @@ class _Routes:
 		var d := Vector2(Plot.SIDES[k])
 		if k == sp.way ^ 1:
 			var long := maxf(3.0, 2.0 * absf(_across(sp.middle, k) - lines[last]))
-			return [_on_line(k, lines[last], (mouth + f * (CarParkRoute.STRAIGHT_IN + long)).dot(d)), 0.0, long]
+			return [_on_line(k, lines[last], (mouth + f * (CarParkRoute.STRAIGHT_IN + long)).dot(d)), 0.0, long, 0.0]
 		var depth: float = 3.0 * sp.deep / 4.0
-		lines[last] = _across(mouth + f * depth, k)
+		var far := _across(mouth + f * depth, k)
 		var r_in := minf(CarParkRoute.TURNS, depth - CarParkRoute.STRAIGHT_IN)
 		# Beside a crossing there's little room across for the corner before and the turn in: they share it.
 		if last >= 1 and is_inf(bends[last - 1]):
@@ -850,10 +1027,26 @@ class _Routes:
 		r_in = CarParkRoute._snap(r_in)
 		if r_in < CarParkRoute.TIGHTEST - 0.001:
 			return []
-		return [mouth + f * depth - d * r_in, r_in, 0.0]
+		var where := mouth + f * depth - d * r_in
+		if not keeps:
+			lines[last] = far
+			return [where, r_in, 0.0, 0.0]
+		var aside := absf(far - lines[last])
+		var bend := maxf(3.0, 2.0 * aside)
+		if aside < 0.0001 or where.dot(d) - _leg_from(heads, lines, bends, last, -INF) < bend + CarParkRoute.TIGHTEST:
+			return []
+		return [where, r_in, 0.0, bend]
+
+	# How far along its way a way in's last leg goes, before what ending says comes after it.
+	func _ends(ending: Array, k: int) -> float:
+		return ending[0].dot(Vector2(Plot.SIDES[k])) - ending[3]
 
 	func _go_in(turtle: _Turtle, cell: Vector2i, k: int, ending: Array) -> void:
 		var sp := _space(cell)
+		if ending[3] > 0.0:
+			var keep := _across(Vector2(turtle.x, turtle.y), k)
+			turtle.go_to(_on_line(k, keep, _ends(ending, k)))
+			turtle.s_bend(ending[3], _across(ending[0], k) - keep)
 		turtle.go_to(ending[0])
 		if ending[1] > 0.0:
 			turtle.corner(ending[1], sp.way ^ 1)
@@ -864,7 +1057,7 @@ class _Routes:
 	# Whether a way in fits, quickly. Every way in whose last straight run starts at the same state has the same legs
 	# before that run, so what it drives up to the end of its last corner is the same whenever that corner is too: that's
 	# checked once (without this space, so it holds for every space) and kept. Only the rest is checked for each space.
-	func _in_fits(cell: Vector2i, k: int, mouth_tile: int) -> bool:
+	func _in_fits(cell: Vector2i, k: int, mouth_tile: int, keeps: bool) -> bool:
 		var first := run_in[mouth_tile * 4 + k]
 		if not in_legs.has(first):
 			var start_heads: Array[int] = [CarParkRoute._LEFT]
@@ -876,28 +1069,24 @@ class _Routes:
 		var heads: Array[int] = legs[0]
 		var lines: Array[float] = legs[1].duplicate()
 		var bends: Array[float] = legs[2]
-		var ending := _ending(cell, k, heads, lines, bends)
+		var ending := _ending(cell, k, heads, lines, bends, keeps)
 		if ending.is_empty():
 			return false
 		var last := heads.size() - 1
 		var d := Vector2(Plot.SIDES[k])
-		var target: Vector2 = ending[0]
+		var ends := _ends(ending, k)
 		var start: Vector2
 		var radius := 0.0
 		if is_inf(bends[last - 1]):
-			var v := _vertex(heads, lines, last - 1)
-			var before := v.dot(Vector2(Plot.SIDES[heads[last - 1]])) - _leg_from(heads, lines, bends, last - 1, -INF)
-			if last - 1 > 0 and is_inf(bends[last - 2]):
-				before /= 2.0
-			radius = CarParkRoute._snap(minf(CarParkRoute.TURNS, minf(before, target.dot(d) - v.dot(d))))
+			radius = _corner_radius(heads, lines, bends, last - 1, -INF, ends)
 			if radius < CarParkRoute.TIGHTEST - 0.001:
 				return false
-			start = v + d * radius
+			start = _vertex(heads, lines, last - 1) + d * radius
 		else:
 			start = _on_line(k, lines[last], bends[last - 1] + _bend_long(lines, last - 1) / 2.0)
 		var key := Vector3i(first, roundi(lines[last] * CarParkRoute.SNAP), roundi(radius * CarParkRoute.SNAP))
 		if not shared_ok.has(key):
-			var radii := _radii(heads, lines, bends, -INF, target.dot(d))
+			var radii := _radii(heads, lines, bends, -INF, ends)
 			var is_ok := not radii.is_empty()
 			if is_ok:
 				var head := _Turtle.new(Vector2(_vertex(heads, lines, 0).x + radii[0] + CarParkRoute.LEAD, Plot.NEAR_LANE), CarParkRoute._LEFT)
@@ -905,7 +1094,7 @@ class _Routes:
 				is_ok = not head.failed and _fits_alone(head.pieces)
 			shared_ok[key] = is_ok
 		if not shared_ok[key]:
-			var whole := _build_in(cell, k, mouth_tile)
+			var whole := _build_in(cell, k, mouth_tile, keeps)
 			return not whole.is_empty() and fits(whole)
 		var turtle := _Turtle.new(start, k)
 		_go_in(turtle, cell, k, ending)
@@ -1014,15 +1203,10 @@ class _Routes:
 		var radius := 0.0
 		var start: Vector2
 		if is_inf(bends[0]):
-			var v := _vertex(heads, lines, 0)
-			var d1 := Vector2(Plot.SIDES[heads[1]])
-			var after := _leg_to(heads, lines, bends, 1, INF) - v.dot(d1)
-			if 1 < heads.size() - 1 and is_inf(bends[1]):
-				after /= 2.0
-			radius = CarParkRoute._snap(minf(CarParkRoute.TURNS, minf(v.dot(db) - starts, after)))
+			radius = _corner_radius(heads, lines, bends, 0, starts, INF)
 			if radius < CarParkRoute.TIGHTEST - 0.001:
 				return false
-			start = v - db * radius
+			start = _vertex(heads, lines, 0) - db * radius
 		else:
 			start = _on_line(b, lines[0], bends[0] - _bend_long(lines, 0) / 2.0)
 		turtle.go_to(start)

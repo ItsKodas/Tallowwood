@@ -141,6 +141,26 @@ func test_clicking_a_bell_serves(t):
 	await _end(tree, main, started[2])
 
 
+# A goods buyer's ticket: the hint offers to serve what they picked up, with no plate in hand, and the ticket over the bell
+# draws.
+func test_a_goods_ticket_needs_no_plate(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": Dishes.faced(land.state, Tops.riding("bell", {"ledge": HATCH}, 0)).merged({"left": 0, "by": SAM})})
+	land.set_build(id, {"ticket": {"id": 125, "item": "wood", "many": 4}, "waiting": 1})
+	land.state.people[SAM].plates = []
+	_tell(land)
+	await tree.process_frame
+	_stand(land, main, Vector2(24.5, 9.4))
+	t.eq(main._what_now(), [{"key": "F"}, {"words": "Serve 4 wood"}], "")
+	for frame in 3:
+		await tree.process_frame
+	await _end(tree, main, started[2])
+
+
 func test_small_and_brass(t):
 	var box := BuildLook.mesh("bell", 0).get_aabb()
 	t.ok(box.size.y < 0.3 and box.size.x <= 0.31 and box.size.z <= 0.31, "small: %s" % box)
@@ -200,3 +220,58 @@ func test_behind_a_bell_on_a_top(t):
 
 func bar_lettuces(land: Homestead) -> int:
 	return Bag.count(land.state.people[SAM].bar, "lettuces")
+
+
+func test_ring_marks_hide_in_build_mode_and_behind_a_panel(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var main: Main = started[1]
+	main._highway.rings = {7: ["garden_salad", 30.0, 90.0]}
+	t.eq(main._overlay.ring_marks(), [{"id": 7, "icon": "garden_salad", "share": 30.0 / 90.0, "is_ticketed": false}], "shown")
+	main.build_mode.is_on = true
+	t.eq(main._overlay.ring_marks(), [], "not in build mode")
+	main.build_mode.is_on = false
+	main.panel = ChunkyPanel.new([])
+	t.eq(main._overlay.ring_marks(), [], "not with a panel open")
+	main.panel.free()
+	main.panel = null
+	await _end(tree, main, started[2])
+
+
+# While the place is closed, a counter with people queued still serves them, so hovering it from the front says so; only an
+# idle one says why it's shut.
+func test_a_closed_place_still_says_to_serve_whoever_queues(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": Dishes.faced(land.state, Tops.riding("bell", {"ledge": HATCH}, 0)).merged({"left": 0, "by": SAM})})
+	land.change({"do": "build", "id": id + 1, "build": {"what": "menu_board", "cell": Vector2i(26, 11), "turn": 0, "left": 0, "by": SAM, "menu": ["garden_salad"], "is_open": true}})
+	land.state.is_closed = true
+	_tell(land)
+	await tree.process_frame
+	_stand(land, main, Vector2(24.5, 11.5))
+	t.eq(main._what_now()[0], {"words": Dishes.SWITCHED_OFF}, "closed and nobody waiting")
+	land.set_build(id, {"waiting": 2})
+	t.eq(main._what_now()[0], {"words": "Stand behind it to serve"}, "closed with two queued")
+	land.set_build(id, {"waiting": 0, "ticket": {"id": 123, "dish": "garden_salad"}})
+	t.eq(main._what_now()[0], {"words": "Stand behind it to serve"}, "closed with a ticket out")
+	await _end(tree, main, started[2])
+
+
+# F at the road sign opens Y on the Sign tab, and the hint says all of that.
+func test_the_signs_hint_says_what_f_does(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": "sign", "cell": Vector2i(26, 11), "turn": 0, "left": 0, "by": SAM}})
+	_tell(land)
+	await tree.process_frame
+	_stand(land, main, Vector2(26.5, 12.8))
+	main.folks.facing = -PI / 2.0
+	t.eq(main.hands.usable(), id, "")
+	t.eq(main._what_now()[1], {"words": "Open, close or name the place"}, "")
+	await _end(tree, main, started[2])

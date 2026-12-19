@@ -17,15 +17,14 @@ func until(check: Callable, seconds: float) -> bool:
 	return false
 
 
-# A sign with the REST AREA board up, a bench and a fire, after dark, and a barbecue nearby. Gives the barbecue's id.
+# A road sign, a bench and a fire, after dark, and a barbecue nearby. Gives the barbecue's id.
 func rest_stop(with_bbq := true, bbq_at := Vector2i(25, 5), turn := 0) -> int:
 	start([SAM, JO])
 	clear_land()
 	land.traffic._until_next = [1e9, 1e9]
 	land.traffic._until_hungry = 1e9
 	land.state.hour = 20.0
-	var sign := build(SAM, "sign", Vector2i(20, 1))
-	land.request(SAM, "rest_board", {"id": sign, "is_up": true})
+	build(SAM, "sign", Vector2i(20, 1))
 	build(SAM, "bench", Vector2i(22, 6))
 	build(SAM, "campfire", Vector2i(22, 8))
 	land.traffic.grill_odds = 1.0

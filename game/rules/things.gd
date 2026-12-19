@@ -141,14 +141,18 @@ const BUILDS := {
 		"about": "Whatever the truck brought."},
 	"crate": {"name": "Crate", "in": "Storage", "cost": {"wood": 6}, "hits": 3, "size": Vector2i(1, 1), "slots": 4,
 		"about": "Four stacks of anything."},
-	"wood_rack": {"name": "Wood rack", "in": "Storage", "cost": {"wood": 4, "sticks": 4}, "hits": 3, "size": Vector2i(2, 1), "slots": 4,
+	# The wood rack and the stone bay are retired, as stockpiles hold far more. Old wood racks become stick stockpiles where
+	# there's room (see OldRacks), and the rest keep working, as old stone bays do.
+	"wood_rack": {"name": "Wood rack", "in": "Storage", "cost": {"wood": 4, "sticks": 4}, "hits": 3, "size": Vector2i(2, 1), "slots": 4, "is_retired": true,
 		"only": ["wood", "sticks"], "about": "Four stacks of wood or sticks."},
-	"bay": {"name": "Stone bay", "in": "Storage", "cost": {"wood": 4, "stone": 2}, "hits": 3, "size": Vector2i(2, 1), "slots": 4, "sides": {"front": ANYONE},
+	"bay": {"name": "Stone bay", "in": "Storage", "cost": {"wood": 4, "stone": 2}, "hits": 3, "size": Vector2i(2, 1), "slots": 4, "sides": {"front": ANYONE}, "is_retired": true,
 		"only": ["stone", "gravel"], "about": "Four stacks of stone or gravel."},
 	"shelves": {"name": "Shelves", "in": "Storage", "cost": {"wood": 12, "sticks": 4}, "hits": 5, "size": Vector2i(2, 1), "slots": 8, "sides": {"front": ANYONE},
 		"about": "Eight stacks of anything."},
 	"wood_stockpile": {"name": "Wood stockpile", "in": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["wood"], "is_stockpile": true,
 		"about": "600 wood, for the building beside it and anything near."},
+	"sticks_stockpile": {"name": "Stick stockpile", "in": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["sticks"], "is_stockpile": true,
+		"about": "600 sticks, tied in bundles, for the building beside it and anything near."},
 	"planks_stockpile": {"name": "Plank stockpile", "in": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["planks"], "is_stockpile": true,
 		"about": "600 planks, for the building beside it and anything near."},
 	"stone_stockpile": {"name": "Stone stockpile", "in": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["stone"], "is_stockpile": true,
@@ -173,7 +177,7 @@ const BUILDS := {
 	"help_wanted": {"name": "Help Wanted sign", "in": "Kitchen", "cost": {"wood": 2, "planks": 1}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3),
 		"about": "Now and then someone who stops asks for work. Click it to see who works here, each job and the hours."},
 	"menu_board": {"name": "Menu board", "in": "Kitchen", "cost": {"wood": 2, "planks": 2}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3),
-		"about": "Goes near a counter's or bell's front. Click it to choose what's for sale, and to open or close."},
+		"about": "Decoration for now. What's sold is chosen in Business."},
 	"swag": {"name": "Swag", "in": "Sleeping", "cost": {"grass": 8, "sticks": 2}, "hits": 2, "size": Vector2i(1, 2), "is_solid": false, "is_bed": true, "sore_until": Day.SORE_AFTER_SWAG,
 		"about": "A bedroll for one. Better than the ground."},
 	"bed": {"name": "Bed", "in": "Sleeping", "cost": {"wood": 8, "grass": 12}, "hits": 4, "size": Vector2i(1, 2), "is_bed": true,
@@ -218,6 +222,9 @@ const BUILDS := {
 	"donation_box": {"name": "Donation box", "in": "Comforts", "cost": {"wood": 4}, "hits": 2, "size": Vector2i(1, 1),
 		"foot": Vector2(0.36, 0.36),
 		"about": "Visitors who liked the stop leave a few coins. Click it to empty it."},
+	"honesty_box": {"name": "Honesty box", "in": "Selling", "cost": {"wood": 4}, "hits": 2, "size": Vector2i(1, 1),
+		"foot": Vector2(0.36, 0.36),
+		"about": "Drivers pay here when nobody's serving. Click it to empty it."},
 	# Two on each side, facing the table. across is how far each seat is from the middle, turned which way it faces.
 	"picnic_table": {"name": "Picnic table", "in": "Comforts", "cost": {"wood": 6}, "hits": 3, "size": Vector2i(2, 2), "foot": Vector2(1.8, 0.8),
 		"seats": [-0.45, 0.45, -0.45, 0.45], "across": [0.62, 0.62, -0.62, -0.62], "turned": [false, false, true, true], "has_back": true,
@@ -315,7 +322,7 @@ static func sells_from(what: String) -> bool:
 
 # Things that look different from the front, so it matters which way they're turned. The rest look much the same any way round,
 # or face whatever's near, like a log bench round a fire. A counter's queue already shows its front.
-const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "lantern", "car_space"]
+const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "honesty_box", "lantern", "car_space"]
 
 
 static func has_front(what: String) -> bool:

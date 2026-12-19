@@ -69,3 +69,40 @@ func test_the_night_ends_it(t):
 	hit(car)
 	land.rescue.clear()
 	t.ok(not Rescue.is_out(land.state.people[SAM]), "")
+
+
+# A 6-wide driveway crossing the strip at x 20..25.
+func cross_the_strip() -> void:
+	for y in range(-2, 1):
+		for x in range(20, 26):
+			land.change({"do": "build", "id": land.state.next_id, "build": {"what": "driveway", "cell": Vector2i(x, y), "turn": 0, "left": 0}})
+
+
+func test_an_ambulance_stops_clear_of_a_driveway(t):
+	var car := open_up()
+	cross_the_strip()
+	land.stand(SAM, Vector2(23.5, -3.95))
+	car.merge({"x": 23.0, "speed": 8.0}, true)
+	t.eq(hit(car), "", "knocked down")
+	var ends: Dictionary = Parking.driveway_ends(land.state)
+	t.ok(not ends.is_empty(), "there is a driveway")
+	var ambulance: Dictionary = land.traffic.vehicles.filter(func(one): return one.kind == "ambulance")[0]
+	t.ok(not Parking.covers(ends, ambulance.spot, "ambulance"), "it stops clear of the driveway")
+
+
+func test_an_ambulance_still_comes_when_only_driveway_is_left(t):
+	var car := open_up()
+	cross_the_strip()
+	# Parked cars right up to either side of the driveway, so the only room left is on it.
+	var ends: Dictionary = Parking.driveway_ends(land.state)
+	var xs := range(4, 14, 3) + range(33, int(Plot.SIZE.x) + 1, 3)
+	for x in xs:
+		var parked := land.traffic.add(true, "car")
+		parked.merge({"x": float(x), "spot": float(x), "y": Plot.LAYBY, "doing": Traffic.PARKED, "speed": 0.0}, true)
+	land.stand(SAM, Vector2(23.5, -3.95))
+	car.merge({"x": 23.0, "speed": 8.0}, true)
+	t.eq(hit(car), "", "knocked down")
+	var ambulances: Array = land.traffic.vehicles.filter(func(one): return one.kind == "ambulance")
+	t.eq(ambulances.size(), 1, "it still comes")
+	t.ok(land.rescue.calls[0].car != 0, "and is sent")
+	t.ok(Parking.covers(ends, ambulances[0].spot, "ambulance"), "it has to stop on the driveway")

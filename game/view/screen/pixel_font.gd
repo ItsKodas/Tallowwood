@@ -125,6 +125,33 @@ static func make() -> Font:
 	return out
 
 
+# A line of words in these letters, as rows of "#" and ".", without the empty rows over and under them. A letter that
+# isn't drawn here leaves a space.
+static func rows_of(words: String) -> Array:
+	var letters := _letters()
+	# From the top of a mark over a capital to the bottom of a tail.
+	var tall := OVER + UP
+	var rows := []
+	rows.resize(tall)
+	rows.fill("")
+	for i in words.length():
+		var letter: Array = letters.get(words[i], [])
+		if i > 0:
+			rows = rows.map(func(row): return row + ".")
+		if letter.is_empty():
+			rows = rows.map(func(row): return row + ".".repeat(SPACE))
+			continue
+		var over := OVER if letter.size() > UP else 0
+		for y in tall:
+			var at: int = y - OVER + over
+			rows[y] += letter[at] if at >= 0 and at < letter.size() else ".".repeat(letter[0].length())
+	while not rows.is_empty() and not rows[0].contains("#"):
+		rows.pop_front()
+	while not rows.is_empty() and not rows[-1].contains("#"):
+		rows.pop_back()
+	return rows
+
+
 # {letter: its rows}. Those with a mark have OVER more rows on top.
 static func _letters() -> Dictionary:
 	var out := {}

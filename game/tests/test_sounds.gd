@@ -80,3 +80,40 @@ func test_hanging_is_heard(t):
 	t.eq(LandSounds.hung_at(state, {"do": "hung", "by": "Sam", "id": 5}), Vector2(22.5, 6.5), "")
 	t.eq(LandSounds.hung_at(state, {"do": "hung", "by": "Sam", "id": 6}), null, "not one that's gone")
 	t.ok(Sounds.TAKES.has(LandSounds.HUNG), "a sound that's there")
+
+
+func test_a_sale_with_nothing_paid_makes_no_ca_ching(t):
+	t.eq([LandSounds.rings_up({"do": "sale", "paid": 4}), LandSounds.rings_up({"do": "sale", "paid": 0})], [true, false], "")
+
+
+# Remembers what it was asked to play instead of playing it.
+class Spy:
+	extends Sounds
+	var played := []
+	var pitches := []
+
+	func play_at(name: String, at: Vector2, loud := 1.0, high := 1.0, least := 0.0) -> void:
+		played.append([name, at])
+		pitches.append(high)
+
+
+# A car tooting is news for every PC, like the bell: it alters nothing.
+func test_a_toot_is_heard_and_changes_nothing(t):
+	start()
+	var before := land.state.duplicate(true)
+	land.change({"do": "toot", "id": 7, "at": Vector2(22.5, -3.0), "kind": "truck"})
+	t.eq(land.state, before, "nothing changed")
+	var spy := Spy.new()
+	var houses := Houses.new()
+	var builds := Builds.new()
+	var folks := Folks.new()
+	var highway := Highway.new()
+	var heard := LandSounds.new(spy, folks, highway, houses, builds)
+	heard.hear({"do": "toot", "id": 7, "at": Vector2(22.5, -3.0), "kind": "car"})
+	heard.hear({"do": "toot", "id": 8, "at": Vector2(22.5, -3.0), "kind": "truck"})
+	heard.hear({"do": "toot", "id": 9, "at": Vector2(22.5, -3.0)})
+	t.eq(spy.played.size(), 3, "each toot, where it was")
+	t.eq(spy.played[0], ["toot", Vector2(22.5, -3.0)], "the toot, where it was")
+	t.eq(spy.pitches, [1.0, 0.72, 1.0], "a truck's is deeper; no kind is a car's")
+	for one in [spy, houses, builds, folks, highway]:
+		one.free()

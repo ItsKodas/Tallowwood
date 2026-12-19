@@ -20,6 +20,11 @@ func hear(now: float, position: Vector2, facing: float) -> void:
 	_heard.append({"at": now, "position": position, "facing": facing})
 
 
+# The last place they were heard at, which the drawing hasn't caught up with yet.
+func latest() -> Vector2:
+	return _heard.back().position
+
+
 # Starts the drawing from here, rather than from where it was first heard: for something already drawn, so it carries on
 # from where it is.
 func draw_from(position: Vector2, facing: float) -> void:

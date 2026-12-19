@@ -80,10 +80,10 @@ func test_full_width_over_the_sideways_phone(t):
 	for frame in 3:
 		await tree.process_frame
 	t.ok(news.beside > 0.0, "beside the upright phone, as before: %s" % news.beside)
-	main.panel.phone.show_app(PhonePanel.STORAGE)
+	main.panel.show_app(PhonePanel.STORAGE)
 	for frame in 3:
 		await tree.process_frame
-	t.ok(main.panel.phone.is_sideways, "")
+	t.ok(main.panel.is_sideways, "")
 	t.eq(news.beside, 0.0, "not beside the sideways phone")
 	var box := news._size_of(news._lines[0])
 	t.eq(box, usual, "its usual width")

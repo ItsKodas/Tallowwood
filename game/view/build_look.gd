@@ -350,6 +350,15 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.0, 0.9, -0.15), Vector3(0.26, 0.14, 0.02), Paint.CHINA)
 			blocks.box(Vector3(-0.06, 0.92, -0.165), Vector3(0.1, 0.02, 0.01), Paint.BLANKET)
 			blocks.box(Vector3(0.04, 0.88, -0.165), Vector3(0.12, 0.02, 0.01), Paint.BLANKET)
+		"honesty_box":
+			# A post with a locked wooden box and a coin slot, and a painted "$" plate.
+			blocks.box(Vector3(0.0, 0.4, 0.0), Vector3(0.12, 0.8, 0.12), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 0.88, 0.0), Vector3(0.36, 0.26, 0.3), Paint.TIMBER_SHADE)
+			blocks.box(Vector3(0.0, 1.02, 0.0), Vector3(0.2, 0.02, 0.04), Color("3a3533"))
+			blocks.box(Vector3(0.0, 0.88, -0.16), Vector3(0.2, 0.18, 0.02), Paint.CHINA)
+			blocks.box(Vector3(0.0, 0.88, -0.175), Vector3(0.03, 0.14, 0.01), Paint.BLANKET)
+			blocks.box(Vector3(0.0, 0.92, -0.175), Vector3(0.1, 0.03, 0.01), Paint.BLANKET)
+			blocks.box(Vector3(0.0, 0.84, -0.175), Vector3(0.1, 0.03, 0.01), Paint.BLANKET)
 		"lantern":
 			blocks.box(Vector3(0.0, 0.9, 0.0), Vector3(0.13, 1.8, 0.13), Paint.TIMBER)
 			blocks.box(Vector3(0.0, 1.72, -0.16), Vector3(0.09, 0.09, 0.4), Paint.TIMBER)
@@ -412,10 +421,12 @@ static func _stockpile(blocks: Blocks, item: String) -> void:
 		blocks.box(Vector3(x, 0.05, 0.0), Vector3(0.16, 0.1, 1.8), Paint.TIMBER_SHADE)
 	for z in [-0.7, 0.7]:
 		blocks.box(Vector3(0.0, 0.05, z), Vector3(2.8, 0.08, 0.14), Paint.TIMBER)
-	if item == "wood":
+	# Posts at the ends, as high as a full one, for what would roll.
+	if item in ["wood", "sticks"]:
+		var high := 1.7 if item == "wood" else 1.2
 		for x in [-1.44, 1.44]:
 			for z in [-0.6, 0.6]:
-				blocks.box(Vector3(x, 0.85, z), Vector3(0.1, 1.7, 0.1), Paint.TIMBER)
+				blocks.box(Vector3(x, high / 2.0, z), Vector3(0.1, high, 0.1), Paint.TIMBER)
 
 
 # A round corrugated tank on a low stand of bricks and boards, with a tap and a level strip up the front. The water in the strip

@@ -55,14 +55,15 @@ func test_it_draws_as_bales_inside_its_footprint(t):
 	t.ok(absf(box.end.y - (0.1 + 3 * 0.4)) < 0.02, "three bales high: %s" % box.end.y)
 
 
-func test_grass_from_it_goes_on_sale(t):
+func test_grass_in_it_never_sells(t):
 	start([SAM])
 	clear_land()
 	land.traffic._until_next = [1e9, 1e9]
-	var sign := build(SAM, "sign", Vector2i(20, 1))
-	t.eq(land.request(SAM, "paint", {"id": sign, "sells": ["grass"]}), "", "")
+	build(SAM, "sign", Vector2i(20, 1))
+	var box := till_selling(["grass"], Vector2i(22, 3))
 	land.stand(SAM, Vector2(25.5, 6.5))
 	var pile := build(SAM, "grass_stockpile", Vector2i(24, 4))
 	give(SAM, {"grass": 30})
 	land.request(SAM, "store_matching", {"id": pile})
-	t.eq(Homestead.on_offer(land.state), {"grass": [pile]}, "the hay's for sale")
+	t.eq([Zones.zone_of(land.state, pile), Bag.count(land.state.builds[pile].slots, "grass")], [Zones.zone_of(land.state, box), 30], "in the shop")
+	t.eq(Homestead.on_offer(land.state), {}, "but a stockpile never sells")

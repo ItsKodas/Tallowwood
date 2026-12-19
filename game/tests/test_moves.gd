@@ -74,8 +74,12 @@ func test_limbs_stay_whole(t):
 		one.stand_at(spot, 0.3, 1.0 / 60.0)
 	t.eq(one._work, "", "")
 	one.lie(0.4)
-	for i in 60:
+	# Lying down takes a little longer than a second: see Lying.TAKES.
+	for i in 100:
 		one.stand_at(spot, 0.3, 1.0 / 60.0)
+		for limb in one._arms + one._legs:
+			var basis: Basis = limb.lower.transform.basis
+			t.ok(basis.is_finite() and basis.determinant() > 0.5 and basis.y.length() <= Limb.STRETCH + 0.01, "lying down")
 	t.eq([one._lying, one._tool.visible], [1.0, false], "")
 	one.free()
 

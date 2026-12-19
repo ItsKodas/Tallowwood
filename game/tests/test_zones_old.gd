@@ -77,6 +77,14 @@ func offered_before(state: Dictionary) -> Dictionary:
 	return _sorted(found)
 
 
+# Each old sign's goods on an honesty box just behind it, as if someone put one there after loading: signs don't sell now.
+func box_behind_each_sign() -> void:
+	for id: int in land.state.builds.keys():
+		var build: Dictionary = land.state.builds[id]
+		if build.what == "sign" and not build.get("sells", []).is_empty():
+			till_selling(build.sells, build.cell + Vector2i(0, 1))
+
+
 func offered_now() -> Dictionary:
 	var found := {}
 	var offer := Homestead.on_offer(land.state)
@@ -140,6 +148,7 @@ func test_an_old_save_keeps_its_promise(t):
 	open(state)
 	t.eq(zone_ids(), [1, 2], "a zone for each sign")
 	t.ok(zone_of(wood_sign) != zone_of(pumpkin_sign), "")
+	box_behind_each_sign()
 	var now := offered_now()
 	t.ok(now.values().all(func(ids): return not private in ids), "nothing private starts selling: %s" % now)
 	t.eq(zone_of(private), 0, "the private crate's in the back store")
@@ -170,6 +179,7 @@ func test_an_old_save_with_signs_side_by_side_keeps_selling(t):
 	t.eq(zone_ids(), [1], "signs side by side are one shop")
 	t.eq(signs.map(zone_of), [1, 1, 1], "")
 	t.eq(crates.map(zone_of), [1, 1, 1, 1, 1, 1], "")
+	box_behind_each_sign()
 	t.eq(stopped(before, offered_now()), [], "every good in every crate still sells")
 
 
@@ -232,7 +242,7 @@ func test_a_zone_made_after_loading_gets_a_fresh_id(t):
 	t.eq(land.state.zones.values().map(func(zone): return [zone.name, zone.by, zone.is_auto, zone.is_painted]),
 		[["Shop 1", "", true, false], ["Shop 2", "", true, false]], "made by the game itself")
 	var id: int = land.state.next_id
-	land.change({"do": "build", "id": id, "build": {"what": "sign", "cell": Vector2i(70, 0), "turn": 0, "left": 0, "sells": []}})
+	land.change({"do": "build", "id": id, "build": {"what": Tills.BOX, "cell": Vector2i(70, 0), "turn": 0, "left": 0, "till": Tills.only([])}})
 	t.eq([zone_ids(), zone_of(id), land.state.zones[3].name], [[1, 2, 3], 3, "Shop 3"], "")
 
 
@@ -325,6 +335,7 @@ func test_a_crate_built_beside_an_old_sign_afterwards_sells(t):
 	var state := old()
 	var sign := put(state, "sign", Vector2i(20, 0), {"sells": ["wood"]})
 	open(state)
+	box_behind_each_sign()
 	var id: int = land.state.next_id
 	land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": Vector2i(24, 3), "turn": 0, "left": 0,
 		"slots": [{"item": "wood", "count": 5}, null, null, null]}})
