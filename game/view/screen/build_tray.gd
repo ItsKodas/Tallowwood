@@ -13,6 +13,8 @@ signal kind_chosen(piece: String)
 signal tool_picked(tool: String)
 signal side_changed(is_build: bool)
 signal top_down_pressed
+# Follow me was switched, on or off.
+signal follow_toggled(on: bool)
 
 const BUILDINGS := "Buildings"
 const TAB_ICONS := {"Buildings": "house", "Storage": "crate", "Selling": "sign", "Kitchen": "fruit_cup", "Sleeping": "bed", "Making": "hammer", "Garden": "watering_can", "Ground": "path", "Fences": "fence", "Comforts": "flame", "Parking": "parking"}
@@ -62,6 +64,8 @@ var _card_is_old := false
 var _keys_were := -1
 var _flips: Array = []
 var _top_downs: Array = []
+# Follow me, with words and with only an icon. Switches: lit while the camera stays on me.
+var _follows: Array = []
 # Keys for what I'm placing, shown on the card: [] for none.
 var hint := []:
 	set(value):
@@ -127,6 +131,14 @@ func _init(shots: Node, has: Callable) -> void:
 			top_down.pad = ICON_PAD
 		_top_downs.append(top_down)
 		row.add_child(top_down)
+		var follow := ChunkyButton.new([{"icon": "follow"}] if is_short else [{"words": "Follow me"}])
+		follow.toggle_mode = true
+		follow.toggled.connect(func(on: bool): follow_toggled.emit(on))
+		follow.tooltip_text = "Keep the view on me as I walk"
+		if is_short:
+			follow.pad = ICON_PAD
+		_follows.append(follow)
+		row.add_child(follow)
 	_short_tools.visible = false
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -164,6 +176,13 @@ func _process(_delta: float) -> void:
 		_card.position = Vector2(_box.position.x, _box.position.y - _card.size.y - GAP).round()
 	if selection_card.visible:
 		selection_card.position = Vector2(_box.position.x, _box.position.y - selection_card.size.y - GAP).round()
+
+
+# Lights Follow me, or not, without saying it was switched.
+func show_follow(on: bool) -> void:
+	for button in _follows:
+		button.set_pressed_no_signal(on)
+		button.queue_redraw()
 
 
 static func _side_tip(is_build: bool) -> String:

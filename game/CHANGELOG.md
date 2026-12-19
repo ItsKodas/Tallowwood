@@ -8,6 +8,8 @@ version, and the title screen says which one you've got.
 - Tab opens your backpack and your phone side by side, with your clothes stacked beside you (their names show when you
   point at them). P and the phone button open it too. The phone has a back arrow, a home button and Close along the
   bottom, and the Back buttons at the top of apps are gone. While the phone is sideways the backpack hides.
+- Build mode has a Follow me switch beside Top-down: while it's on, the camera stays on you as you walk. Panning away
+  switches it off, and it remembers how you left it.
 
 ## 0.6.0 (19 December 2026)
 
