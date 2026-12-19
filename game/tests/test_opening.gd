@@ -476,6 +476,29 @@ func test_back_to_the_title_forgets_half_typing(t):
 	await _end(main)
 
 
+# Whether these words are up anywhere on it.
+func _shows(on: Node, text: String) -> bool:
+	return on.find_children("*", "PixelLabel", true, false).any(func(label): return label.text == text and label.is_visible_in_tree())
+
+
+# With no Join waiting, nothing's said about one.
+func test_no_join_no_word(t):
+	_use_folder()
+	_add("Sam", "male")
+	var main := await _begin()
+	var around := main.around
+	around.open()
+	await _frames()
+	(around.screen as TitleScreen).characters_pressed.emit()
+	await _frames()
+	var screen: CharactersScreen = around.screen
+	t.ok(not _shows(screen, CharactersScreen.JOIN_WAITS), "not in the list")
+	screen._change.pressed.emit()
+	await _frames()
+	t.ok(not _shows(screen, CharactersScreen.JOIN_WAITS_SHORT), "nor in the maker")
+	await _end(main)
+
+
 # A Discord code for this PC, so nothing here ever reaches anywhere else.
 func _code() -> String:
 	return JoinCode.make("127.0.0.1", 24997, "a1b2c3d4e5")
@@ -496,6 +519,13 @@ func test_join_waits_on_the_characters_screen(t):
 	await _frames()
 	t.eq([around.showing, around.screen, around.notice.visible], ["characters", screen, false], "it waits in the list")
 	t.eq(around._held_join, {"from": "discord", "text": _code()}, "held")
+	t.ok(_shows(screen, CharactersScreen.JOIN_WAITS), "and says so")
+	screen._change.pressed.emit()
+	await _frames()
+	t.ok(_shows(screen, CharactersScreen.JOIN_WAITS_SHORT), "in the maker too")
+	screen._cancel.pressed.emit()
+	await _frames()
+	t.ok(_shows(screen, CharactersScreen.JOIN_WAITS), "and back in the list")
 	screen._rows[mia.id].pressed.emit()
 	screen._play.pressed.emit()
 	await _frames()

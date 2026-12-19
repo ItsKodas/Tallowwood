@@ -306,6 +306,9 @@ func _process(delta: float) -> void:
 		if _main.steam != null:
 			_main.steam.show_now(SteamWire.presence_for(steam_now()))
 	_act_on_join()
+	# A Join that waits for me to finish on the Characters screen says so there.
+	if screen is CharactersScreen:
+		(screen as CharactersScreen).join_waits = not _held_join.is_empty()
 	if router != null:
 		router.want(Session.port() if Session.has_codes() else 0)
 	if not Session.is_host():

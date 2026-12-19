@@ -18,6 +18,9 @@ const NAME_FIRST := "Choose a name first"
 # Name, name, he or she, him or her.
 const DELETE := "Delete %s? %s stays in the saves %s's played, but you can't play %s there again."
 const CANT_SAVE := "Your characters couldn't be saved. Is there room on the disk?"
+# While a friend's Join waits for me to finish here: under the title in the list, and beside Done in the maker.
+const JOIN_WAITS := "Joining once you press Play as or Back."
+const JOIN_WAITS_SHORT := "A Join is waiting."
 # Of the rows, and of the lines that wrap beside them.
 const WIDTH := 430.0
 
@@ -51,6 +54,14 @@ var _done: ChunkyButton
 var _cancel: ChunkyButton
 # Who the maker is changing, or "" for someone new.
 var _changing := ""
+# Whether a friend's Join is waiting for me to finish here. Around says, every frame.
+var join_waits := false:
+	set(value):
+		join_waits = value
+		if is_instance_valid(_join_line):
+			_join_line.visible = value
+# The words saying so, in the list or the maker, and only seen while it waits.
+var _join_line: Control
 
 
 # stage is the picture behind. makes_first opens straight into the maker for someone new, whose Done says done_words.
@@ -148,6 +159,9 @@ func _show_list() -> void:
 		_said_lost[_folder] = true
 		Characters.said_lost(_folder)
 		lines.append(Chunky.paragraph(LOST, WIDTH, Brush.WORDS, Chunky.FAINT))
+	_join_line = Chunky.paragraph(JOIN_WAITS, WIDTH, Brush.WORDS, Chunky.FAINT)
+	_join_line.visible = join_waits
+	lines.append(_join_line)
 	if _data.is_newer:
 		lines.append(Chunky.paragraph(NEWER, WIDTH, Brush.WORDS, Chunky.FAINT))
 	var list := Chunky.stack([], 6)
@@ -261,6 +275,10 @@ func _open_maker(id: String) -> void:
 		var lost := Chunky.label(LOST, Brush.WORDS, Chunky.FAINT)
 		lost.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ends.append(lost)
+	_join_line = Chunky.label(JOIN_WAITS_SHORT, Brush.WORDS, Chunky.FAINT)
+	_join_line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_join_line.visible = join_waits
+	ends.append(_join_line)
 	_stage.figure.visible = true
 	_creator = Creator.new(_stage.figure, _name, starts_as, character.is_empty(), Chunky.row(ends, 8))
 	_rows.clear()

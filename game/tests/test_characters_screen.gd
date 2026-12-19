@@ -103,7 +103,10 @@ func test_fits_every_window(t):
 			_six(newer)
 			var made := _screen()
 			var screen: CharactersScreen = made.screen
+			# With everything there can be: a Join waiting too.
+			screen.join_waits = true
 			await _frames()
+			t.ok(_shows(screen, CharactersScreen.JOIN_WAITS), "the Join line at %.2f" % scale)
 			var which := "the newer list" if newer else "the list"
 			t.ok(room.encloses(screen._side.get_global_rect()), "%s at %.2f: %s in %s" % [which, scale, screen._side.get_global_rect(), room.size])
 			t.ok(screen._side.size.x <= room.size.x * 0.82, "room beside %s at %.2f: %s of %s" % [which, scale, screen._side.size.x, room.size.x])
@@ -120,12 +123,15 @@ func test_fits_every_window(t):
 					await _frames(2)
 					t.ok(room.encloses(screen._side.get_global_rect()), "the maker on %s at %.2f: %s in %s" % [page, scale, screen._side.get_global_rect(), room.size])
 					t.ok(room.encloses(screen._done.get_global_rect()), "Done on %s at %.2f" % [page, scale])
+					t.ok(room.encloses(screen._join_line.get_global_rect()), "the Join line on %s at %.2f" % [page, scale])
 			made.holder.free()
 			_remove()
 		_damaged()
 		var made := _screen(true, "Join")
+		made.screen.join_waits = true
 		await _frames()
 		t.ok(_shows(made.screen, CharactersScreen.LOST), "the lost line at %.2f" % scale)
+		t.ok(_shows(made.screen, CharactersScreen.JOIN_WAITS_SHORT), "and the Join line at %.2f" % scale)
 		t.ok(room.encloses(made.screen._side.get_global_rect()), "the maker beside the lost line at %.2f: %s in %s" % [scale, made.screen._side.get_global_rect(), room.size])
 		made.holder.free()
 		_remove()
