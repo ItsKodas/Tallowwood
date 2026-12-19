@@ -7,6 +7,8 @@ const EDGE := Color("2a2438")
 
 # Made once each. Main lets go of them when the game closes.
 static var kept := {}
+# Names already warned about, so a missing picture warns once.
+static var warned := {}
 
 
 # What a thing with no picture of its own yet is drawn as: nothing, so the screen still draws. Tests check each thing has one.
@@ -15,6 +17,9 @@ const MISSING := "...........\n...........\n...........\n...........\n..........
 
 # With its dark edge, one pixel bigger all round.
 static func texture(name: String) -> ImageTexture:
+	if not IconPictures.PICTURES.has(name) and not warned.has(name):
+		warned[name] = true
+		push_warning("Icons: no picture for \"%s\"" % name)
 	return _kept(name, IconPictures.PICTURES.get(name, MISSING))
 
 
