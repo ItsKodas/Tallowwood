@@ -116,6 +116,64 @@ func test_fits_the_smallest_window(t):
 	await _end(tree, main, started[2])
 
 
+func test_the_column_is_narrow(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var main: Main = started[1]
+	main.open_character()
+	await _frames(tree, 3)
+	var me: CharacterPanel = main.panel
+	var worn: Control = me.back_slot.get_parent()
+	var wide := maxf(me.pack_row.get_combined_minimum_size().x, worn.get_combined_minimum_size().x)
+	var edges := 28.0
+	t.ok(me.get_combined_minimum_size().x <= wide + edges + 1.0, "no wider than the grid or the worn row: %s vs %s" % [me.get_combined_minimum_size().x, wide + edges])
+	t.ok(me.get_combined_minimum_size().x < 360.0, "and narrow: %s" % me.get_combined_minimum_size().x)
+	await _end(tree, main, started[2])
+
+
+func test_worn_boxes_in_one_row_under_me(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var main: Main = started[1]
+	main.open_character()
+	await _frames(tree, 3)
+	var me: CharacterPanel = main.panel
+	var boxes := me.find_children("*", "WearSlot", true, false)
+	t.eq(boxes.size(), 5, "five worn boxes")
+	var portrait: Portrait = me.find_children("*", "Portrait", true, false)[0]
+	var ys := {}
+	var last := -1.0
+	var in_order := true
+	for box in boxes:
+		ys[box.get_global_rect().position.y] = true
+		in_order = in_order and box.get_global_rect().position.x > last
+		last = box.get_global_rect().position.x
+		t.ok(box.get_global_rect().position.y >= portrait.get_global_rect().end.y - 0.5, "below me")
+	t.eq(ys.size(), 1, "one row")
+	t.ok(in_order and boxes[4] == me.back_slot, "Hat, Shirt, Pants, Boots, Backpack")
+	await _end(tree, main, started[2])
+
+
+func test_a_bigger_backpack_moves_nothing(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	land.set_person(SAM, {"back": "day_pack"})
+	_tell(land)
+	main.open_character()
+	await _frames(tree, 3)
+	var me: CharacterPanel = main.panel
+	var grid := me.pack_row.get_global_rect().position
+	var size := me.size
+	land.set_person(SAM, {"back": "hiking_pack", "pack": range(16).map(func(_i): return Bag.empty(1)[0])})
+	_tell(land)
+	await _frames(tree, 3)
+	t.eq(me.pack_row.slots.size(), 16, "the big one's on")
+	t.eq([me.size, me.pack_row.get_global_rect().position], [size, grid], "nothing moved")
+	await _end(tree, main, started[2])
+
+
 func test_ctrl_click_sends_across(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var started: Array = await _start(tree)

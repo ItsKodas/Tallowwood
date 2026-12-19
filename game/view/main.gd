@@ -1228,6 +1228,8 @@ func _place_panel() -> void:
 	var room := Vector2(size.x, hud.top_of_bar() - top)
 	if panel is PhonePanel:
 		panel.room = room - Vector2.ONE * Hud.MARGIN
+	elif panel is CharacterPanel:
+		panel.room = room - Vector2.ONE * Hud.MARGIN
 	panel.reset_size()
 	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO) + Vector2(0.0, top)
 	hud.make_way(0.0)
