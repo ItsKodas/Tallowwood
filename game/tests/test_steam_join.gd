@@ -76,6 +76,7 @@ func _end(tree: SceneTree, main: Main, was: Array) -> void:
 	DirAccess.remove_absolute(_folder)
 	Characters._played_in_memory.erase(_folder)
 	CharactersScreen._said_lost.erase(_folder)
+	Characters._lost.erase(_folder)
 
 
 func _tell(land: Homestead) -> void:

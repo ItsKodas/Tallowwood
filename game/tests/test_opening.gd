@@ -43,6 +43,7 @@ func _empty_folder() -> void:
 		DirAccess.remove_absolute(_folder + file)
 	Characters._played_in_memory.erase(_folder)
 	CharactersScreen._said_lost.erase(_folder)
+	Characters._lost.erase(_folder)
 
 
 # Made as the file makes them, each with a look of their own.
@@ -103,6 +104,7 @@ func _end(main: Main) -> void:
 	Session.my_token = _was[4]
 	Characters._played_in_memory.erase(_folder)
 	CharactersScreen._said_lost.erase(_folder)
+	Characters._lost.erase(_folder)
 	_remove_all(_folder)
 
 

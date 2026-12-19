@@ -15,7 +15,9 @@ func _remove() -> void:
 	for file in DirAccess.get_files_at(_folder):
 		DirAccess.remove_absolute(_folder + file)
 	DirAccess.remove_absolute(_folder + Characters.FILE)
+	DirAccess.remove_absolute(_folder + Characters.FILE + Characters.ASIDE)
 	DirAccess.remove_absolute(_folder)
+	Characters._lost.erase(_folder)
 
 
 func _put(path: String, text: String) -> void:
@@ -270,4 +272,71 @@ func test_failed_put_back_leaves_old_copy_alone(c) -> void:
 	c.eq(data.characters.size(), 2, "still the old copy's, from memory")
 	Characters.add(folder, "Nia", _look())
 	c.eq(FileAccess.get_file_as_bytes(folder + Characters.FILE + Characters.OLD), before, "old copy untouched")
+	_remove()
+
+
+# Someone who's played before, with both files damaged: slot 1 is rebuilt from the cfg and written, and the next read is
+# still told they were lost, until the Characters screen has said so.
+func test_lost_is_kept_until_said(c) -> void:
+	var folder := _make()
+	_cfg(folder, "Koda")
+	_put(folder + Characters.FILE, "bad")
+	_put(folder + Characters.FILE + Characters.OLD, "bad")
+	var first := Characters.read(folder, func(): return [])
+	c.ok(first.lost, "lost")
+	c.eq(first.characters.size(), 1, "slot 1 rebuilt from the cfg")
+	c.ok(not _is_damaged(folder + Characters.FILE), "and written")
+	c.ok(Characters.read(folder, func(): return []).lost, "still lost on the next read, which finds a good file")
+	c.ok(Characters.read(folder).lost, "and on any read")
+	Characters.said_lost(folder)
+	c.ok(not Characters.read(folder).lost, "not once it's been said")
+	_remove()
+
+
+func _is_damaged(path: String) -> bool:
+	return Saves.read(path).get("characters") == null
+
+
+# A damaged file that can't be kept aside is never written over, and the characters are said to be lost.
+func test_damaged_file_that_cant_be_kept_aside(c) -> void:
+	var folder := _make()
+	_cfg(folder, "Koda")
+	_put(folder + Characters.FILE, "bad")
+	# A folder where the file would be kept aside, so it can't be renamed there.
+	DirAccess.make_dir_absolute(folder + Characters.FILE + Characters.ASIDE)
+	var before := FileAccess.get_file_as_bytes(folder + Characters.FILE)
+	var data := Characters.read(folder, func(): return [])
+	c.ok(data.lost, "lost")
+	c.eq(FileAccess.get_file_as_bytes(folder + Characters.FILE), before, "not written over by the rebuild")
+	c.eq(Characters.add(folder, "Mia", _look()), {}, "nor by adding someone")
+	c.eq(FileAccess.get_file_as_bytes(folder + Characters.FILE), before, "still as it was")
+	c.ok(Characters.read(folder).lost, "still lost")
+	_remove()
+
+
+# A cfg from before looks were kept has a name and no look: slot 1 keeps the name, with the body the newest save that
+# knows this PC's token has, not a surprise.
+func test_slot_one_name_without_a_look(c) -> void:
+	var folder := _make()
+	var file := ConfigFile.new()
+	file.set_value(Remembered.PART, "name", "Koda")
+	file.set_value(Remembered.PART, "pronoun", "she")
+	file.save(folder + Remembered.FILE)
+	var token := Saves.token(folder)
+	var kept := Looks.clean({"gender": "female", "hair": "bun", "skin": Looks.CHOICES.skin[2], "top": "flannel"})
+	var older := Looks.clean({"gender": "female", "hair": "long"})
+	var save := {"tokens": {"Ko": token}, "saved_at": 5, "state": {"people": {"Ko": {"look": kept}}}}
+	var old := {"tokens": {"Old": token}, "saved_at": 1, "state": {"people": {"Old": {"look": older}}}}
+	var other := {"tokens": {"Jo": Saves.new_token()}, "saved_at": 9, "state": {"people": {"Jo": {"look": Looks.clean({"hair": "buzz"})}}}}
+	var data := Characters.read(folder, func(): return [old, save, other])
+	c.eq(data.characters.size(), 1, "one")
+	c.eq(data.characters[0].name, "Koda", "the cfg's name")
+	for field in ["gender", "hair", "skin", "top"]:
+		c.eq(data.characters[0].look.get(field), kept[field], "the newest save's %s" % field)
+	_remove()
+	folder = _make()
+	file.save(folder + Remembered.FILE)
+	data = Characters.read(folder, func(): return [other])
+	c.eq(data.characters[0].name, "Koda", "with no save, still the cfg's name")
+	c.eq(data.characters[0].look.gender, "female", "as the cfg's she")
 	_remove()

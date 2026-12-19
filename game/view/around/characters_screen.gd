@@ -146,6 +146,7 @@ func _show_list() -> void:
 	var lines: Array = [Chunky.label(TITLE, Chunky.TITLE)]
 	if _tells_lost:
 		_said_lost[_folder] = true
+		Characters.said_lost(_folder)
 		lines.append(Chunky.paragraph(LOST, WIDTH, Brush.WORDS, Chunky.FAINT))
 	if _data.is_newer:
 		lines.append(Chunky.paragraph(NEWER, WIDTH, Brush.WORDS, Chunky.FAINT))
@@ -256,6 +257,7 @@ func _open_maker(id: String) -> void:
 	# Someone sent straight here might have lost the ones they had, and is told so once, beside Done, where there's room.
 	if _makes_first and _tells_lost:
 		_said_lost[_folder] = true
+		Characters.said_lost(_folder)
 		var lost := Chunky.label(LOST, Brush.WORDS, Chunky.FAINT)
 		lost.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ends.append(lost)

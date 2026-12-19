@@ -12,6 +12,8 @@ const FORMAT := 1
 
 # Who is played as in a file made by a newer version, which can't be written: folder -> id. Until the game closes.
 static var _played_in_memory := {}
+# Folders whose characters were lost, until the Characters screen has said so: folder -> true. Until the game closes.
+static var _lost := {}
 
 
 # {characters, playing, retired, is_newer, lost} and whatever else the file holds. find_saves is only for the very
@@ -20,31 +22,42 @@ static func read(folder: String, find_saves := Callable()) -> Dictionary:
 	var path := folder + FILE
 	Saves.keep_only_copy(path)
 	var lost := false
+	# A damaged file that couldn't be kept aside stays where it is, and nothing is written over it.
+	var is_stuck := false
 	var data := {}
 	if FileAccess.file_exists(path):
 		data = _usable(Saves.read(path))
-		if data.is_empty():
-			_keep_aside(folder)
+		if data.is_empty() and not _keep_aside(folder):
+			is_stuck = true
+			lost = true
 	# Missing, or just kept aside: the copy from before the last write is still whole.
 	if data.is_empty():
 		data = _usable(Saves.read(path + OLD))
 		if not data.is_empty():
-			_restore(path, data)
+			if not is_stuck:
+				_restore(path, data)
 		elif FileAccess.file_exists(path + OLD) or FileAccess.file_exists(folder + FILE + ASIDE):
 			lost = true
 	var is_missing := data.is_empty()
 	if is_missing:
 		data = _rebuilt(folder, find_saves)
 	data = _tidied(data)
-	data.lost = lost
+	if lost:
+		_lost[folder] = true
+	data.lost = _lost.has(folder)
 	data.is_newer = int(data.get("format", FORMAT)) > FORMAT
 	if data.is_newer and _played_in_memory.has(folder):
 		var chosen: String = _played_in_memory[folder]
 		if data.characters.any(func(c): return c.id == chosen):
 			data.playing = chosen
-	if is_missing and find_saves.is_valid() and not data.characters.is_empty():
+	if is_missing and find_saves.is_valid() and not data.characters.is_empty() and not is_stuck:
 		_write(folder, data)
 	return data
+
+
+# Once the Characters screen has said some were lost, read stops saying it.
+static func said_lost(folder: String) -> void:
+	_lost.erase(folder)
 
 
 # The character played as, or {}.
@@ -134,8 +147,11 @@ static func _write(folder: String, data: Dictionary) -> Error:
 	if data.get("is_newer", false):
 		return ERR_UNAUTHORIZED
 	var path := folder + FILE
-	# Only a file that can be read replaces the copy before it, so a good copy is never lost to a bad one.
-	if FileAccess.file_exists(path) and not _usable(Saves.read(path)).is_empty():
+	# Only a file that can be read replaces the copy before it, so a good copy is never lost to a bad one. A damaged
+	# file still here couldn't be kept aside, and is never written over.
+	if FileAccess.file_exists(path):
+		if _usable(Saves.read(path)).is_empty():
+			return ERR_FILE_CORRUPT
 		var error := DirAccess.copy_absolute(path, path + OLD)
 		if error != OK:
 			return error
@@ -159,8 +175,9 @@ static func _restore(path: String, data: Dictionary) -> void:
 		push_warning("Couldn't put the old characters file back: %s" % error_string(error))
 
 
-# A damaged file is never written over: it keeps its own name with _unopened, and _2 and so on after it.
-static func _keep_aside(folder: String) -> void:
+# A damaged file is never written over: it keeps its own name with _unopened, and _2 and so on after it. False if it
+# couldn't be moved.
+static func _keep_aside(folder: String) -> bool:
 	var name := FILE + ASIDE
 	var n := 1
 	while FileAccess.file_exists(folder + name):
@@ -169,25 +186,27 @@ static func _keep_aside(folder: String) -> void:
 	var error := DirAccess.rename_absolute(folder + FILE, folder + name)
 	if error != OK:
 		push_warning("Couldn't keep a damaged characters file aside: %s" % error_string(error))
+	return error == OK
 
 
-# The first character of someone who's played before, if anyone: from the last name typed, else from a save.
+# The first character of someone who's played before, if anyone: from the last name typed, else from a save. A name
+# typed before looks were kept takes its body from the newest save that knows this PC, and is only a surprise without one.
 static func _rebuilt(folder: String, find_saves: Callable) -> Dictionary:
 	var data := {"format": FORMAT, "characters": [], "playing": "", "retired": []}
 	var token := Saves.token(folder)
-	var kept: Dictionary = Remembered.read(folder).look
+	var last_time := Remembered.read(folder)
+	var kept: Dictionary = last_time.look
 	var name: String = kept.name
-	var look := {}
-	if name != "":
-		look = kept
-	elif find_saves.is_valid():
+	var look := kept if name != "" else {}
+	if (name == "" or not last_time.has_look) and find_saves.is_valid():
 		var newest := -1.0
 		for save: Dictionary in find_saves.call():
 			var who: Variant = save.get("tokens", {}).find_key(token)
 			var found: Variant = save.get("state", {}).get("people", {}).get(who, {}).get("look") if who != null else null
 			if found is Dictionary and float(save.get("saved_at", 0)) > newest:
 				newest = float(save.get("saved_at", 0))
-				name = str(who)
+				if kept.name == "":
+					name = str(who)
 				look = found
 	if name == "":
 		return data

@@ -28,6 +28,7 @@ func _remove() -> void:
 	DirAccess.remove_absolute(_folder)
 	Characters._played_in_memory.erase(_folder)
 	CharactersScreen._said_lost.erase(_folder)
+	Characters._lost.erase(_folder)
 
 
 # Made as the file makes them, each with a look of their own.
@@ -372,6 +373,32 @@ func test_esc_cancels_then_goes_back(t):
 	screen._input(esc)
 	t.eq(played, [false], "Esc in the list is Back")
 	t.eq(Characters.read(_folder).playing, sam.id, "Back plays nobody new")
+	made.holder.free()
+	_remove()
+
+
+# Someone who's played before, with both files damaged: the title rebuilds slot 1 from the cfg and writes it before the
+# screen opens, and the screen still says some were lost, once.
+func test_lost_characters_are_said_after_a_rebuild(t):
+	_damaged()
+	var file := ConfigFile.new()
+	file.set_value(Remembered.PART, "name", "Koda")
+	file.set_value(Remembered.PART, "hair", "bun")
+	file.save(_folder + Remembered.FILE)
+	var old := FileAccess.open(_folder + Characters.FILE + Characters.OLD, FileAccess.WRITE)
+	old.store_string("not whole either")
+	old.close()
+	# As the title reads it, with the saves.
+	t.eq(Characters.read(_folder, func(): return []).characters.size(), 1, "slot 1 rebuilt")
+	var made := _screen()
+	await _frames()
+	t.eq(made.screen._rows.size(), 1, "the list, with Koda")
+	t.ok(_shows(made.screen, CharactersScreen.LOST), "says some were lost")
+	made.holder.free()
+	t.ok(not Characters.read(_folder).lost, "said, so not again")
+	made = _screen()
+	await _frames()
+	t.ok(not _shows(made.screen, CharactersScreen.LOST), "not the second time")
 	made.holder.free()
 	_remove()
 
