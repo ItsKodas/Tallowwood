@@ -75,11 +75,11 @@ static func wanting_first(state: Dictionary, ids: Array, item: String) -> Array:
 	return set_up + open + rest
 
 
-# What's in it that it doesn't want. Rotten food is never one: it stays put until a bin run takes it.
+# What's in it that it doesn't want. Rotten and burnt food are never one: they stay put until a bin run takes it.
 static func strays(build: Dictionary) -> Array:
 	var out := []
 	for slot in build.get("slots", []):
-		if slot != null and slot.item != Ages.ROTTEN and not wants(build, slot.item) and not slot.item in out:
+		if slot != null and not Ages.is_waste(slot.item) and not wants(build, slot.item) and not slot.item in out:
 			out.append(slot.item)
 	return out
 

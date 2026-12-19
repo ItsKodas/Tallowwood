@@ -20,6 +20,7 @@ const LIVES := {
 # Made food that keeps by nights, like a dish, not by hours: a lot of cut chips.
 const NIGHTS := ["cut_chips"]
 const ROTTEN := "rotten_food"
+const BURNT := "burnt_food"
 # Hours left at or under which food is to be used today, and on the turn.
 const TODAY_HOURS := 24.0
 const TURN_HOURS := 8.0
@@ -53,6 +54,11 @@ static func life(item: String, at: String) -> float:
 # A dish, or a lot of cut chips: kept by the night. They only carry the day they were made.
 static func by_nights(item: String) -> bool:
 	return Dishes.is_dish(item) or item in NIGHTS
+
+
+# Rotten or burnt: waste, thrown in a bin, never stocked, and never of any day.
+static func is_waste(item: String) -> bool:
+	return item == ROTTEN or item == BURNT
 
 
 static func is_food(item: String) -> bool:
@@ -125,7 +131,7 @@ static func hours_left(slot: Dictionary) -> float:
 # 0 fresh, 1 use it today, 2 on the turn, 3 rotten. A dish made today in a fridge is fresh; any other dish is to be used today.
 static func stage(slot: Dictionary, in_fridge := false) -> int:
 	var item: String = slot.get("item", "")
-	if item == ROTTEN:
+	if is_waste(item):
 		return 3
 	if by_nights(item):
 		return 0 if in_fridge and day_of(slot) >= today else 1
@@ -169,6 +175,8 @@ static func words(slot: Dictionary, place := "", in_shop := false) -> String:
 	var item: String = slot.get("item", "")
 	if item == ROTTEN:
 		return "Rotten. Throw it in a bin."
+	if item == BURNT:
+		return "Burnt. Throw it in a bin."
 	var in_fridge := place == "fridge"
 	var best := best_place(item)
 	if place != "" and not in_shop and best != "" and place != best and not by_nights(item):
@@ -216,10 +224,10 @@ static func goes_off_soon(slots: Array, place: String) -> int:
 	return total
 
 
-# How much rotten food is in these slots.
+# How much rotten or burnt food is in these slots.
 static func rotten_in(slots: Array) -> int:
 	var total := 0
 	for slot in slots:
-		if slot != null and slot.item == ROTTEN:
+		if slot != null and is_waste(slot.item):
 			total += slot.count
 	return total

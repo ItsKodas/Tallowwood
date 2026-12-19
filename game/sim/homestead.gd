@@ -238,6 +238,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# Days saved before they were counted.
 	today.get_or_add("rotted", 0)
 	today.get_or_add("thrown_out", 0)
+	today.get_or_add("burnt", 0)
+	today.get_or_add("fried", [])
 	_luck.randomize()
 	traffic = Traffic.new(self)
 	carpentry = Carpentry.new(self)
@@ -334,7 +336,7 @@ static func _is_tank_spot(in_state: Dictionary, tank: Dictionary, blocked: Obsta
 
 
 static func _blank_day() -> Dictionary:
-	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0, "rotted": 0, "thrown_out": 0}
+	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0, "rotted": 0, "thrown_out": 0, "burnt": 0, "fried": []}
 
 
 # Changes the state on every PC. Some changes are only news, such as a hit or a sale, and alter nothing.
@@ -2170,7 +2172,7 @@ func _empty_box(name: String, id: int) -> String:
 	return ""
 
 
-# Everything rotten they carry, into a wheelie bin they can reach.
+# Everything rotten or burnt they carry, into a wheelie bin they can reach.
 func throw_in_bin(name: String, id: int) -> String:
 	if not state.builds.has(id) or state.builds[id].left > 0:
 		return GONE
@@ -2180,7 +2182,9 @@ func throw_in_bin(name: String, id: int) -> String:
 	if off != "":
 		return off
 	var carry := Carry.copy(state.people[name])
-	var many := Carry.take(carry, Ages.ROTTEN, Carry.count(carry, Ages.ROTTEN))
+	var many := 0
+	for item: String in [Ages.ROTTEN, Ages.BURNT]:
+		many += Carry.take(carry, item, Carry.count(carry, item))
 	if many <= 0:
 		return NOTHING_ROTTEN
 	set_carried(name, carry)
@@ -2198,7 +2202,7 @@ static func why_no_bin(on: Dictionary, build: Dictionary) -> String:
 	return NO_BIN
 
 
-# All the rotten food in some storage, to a bin near it.
+# All the rotten and burnt food in some storage, to a bin near it.
 func throw_out(name: String, id: int) -> String:
 	if not state.builds.has(id) or state.builds[id].left > 0:
 		return GONE
@@ -2211,7 +2215,9 @@ func throw_out(name: String, id: int) -> String:
 	if off != "":
 		return off
 	var slots: Array = state.builds[id].slots.duplicate(true)
-	var many := Bag.take(slots, Ages.ROTTEN, Bag.count(slots, Ages.ROTTEN))
+	var many := 0
+	for item: String in [Ages.ROTTEN, Ages.BURNT]:
+		many += Bag.take(slots, item, Bag.count(slots, item))
 	if many <= 0:
 		return NOTHING_ROTTEN_IN
 	set_build(id, {"slots": slots})
@@ -2219,7 +2225,7 @@ func throw_out(name: String, id: int) -> String:
 	return ""
 
 
-# Rotten food gone in a bin, by hand or by staff: counted for the morning.
+# Rotten or burnt food gone in a bin, by hand or by staff: counted for the morning.
 func throw_away(many: int) -> void:
 	today.thrown_out += many
 

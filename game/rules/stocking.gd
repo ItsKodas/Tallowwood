@@ -377,8 +377,8 @@ static func survey(state: Dictionary, held: Dictionary, with_guarded := false, o
 								stash[id] = {item: zone}
 							elif not mine.has(item):
 								mine[item] = zone
-			# Never what a kitchen makes (Dishes.MADE), nor rotten food (only a bin run moves it).
-			if is_source and (with_guarded or not is_guarded) and not recipes.has(item) and item != Ages.ROTTEN:
+			# Never what a kitchen makes (Dishes.MADE), nor rotten or burnt food (only a bin run moves it).
+			if is_source and (with_guarded or not is_guarded) and not recipes.has(item) and not Ages.is_waste(item):
 				var has: Variant = out.get(item)
 				if has == null:
 					out[item] = {id: many}
@@ -988,7 +988,7 @@ static func tidy(state: Dictionary, from: Vector2, held: Dictionary) -> Dictiona
 			if slot == null:
 				continue
 			var item: String = slot.item
-			if does == STORAGE and (holds.has(item) if takes == null else Storing.wants(build, item)) or dishes.has(item) or item == Ages.ROTTEN:
+			if does == STORAGE and (holds.has(item) if takes == null else Storing.wants(build, item)) or dishes.has(item) or Ages.is_waste(item):
 				continue
 			if goods == null:
 				goods = {item: slot.count}
@@ -1196,7 +1196,7 @@ static func shop_storage(state: Dictionary) -> Dictionary:
 	return out
 
 
-# A trip taking rotten food to a bin, with zone 0 and one drop of kind "bin", or {}. From rotten stacks in any finished
+# A trip taking rotten and burnt food to a bin, with zone 0 and a drop of kind "bin" for each of the two, or {}. From waste stacks in any finished
 # storage (fridges and stockpiles too), piles and pallets, less what's held at each, nearest from first, up to limits'
 # [stacks, _, stops] (the middle one, things, isn't read here); never from one skipped or someone's carrying, and with only ({id: true}, as survey's),
 # only from those. Into the bin nearest the last pick-up (a tie to the lower id), never one skipped or carried. With within
@@ -1221,10 +1221,10 @@ static func bin_run(state: Dictionary, from: Vector2, held: Dictionary, only: Va
 		for lists: Dictionary in Zones.index(state).values():
 			lists_of.append(lists.storage)
 			lists_of.append(lists.loose)
-	# [how far from `from`, id, many], nearest first, a tie to the lower id. Done for every storage on the land, so the rotten
-	# food is counted first and the rest only looked at where there's some.
+	# [how far from `from`, id, which waste (0 rotten, 1 burnt), many, its item], nearest first, a tie to the lower id. Done for
+	# every storage on the land, so the waste is counted first and the rest only looked at where there's some.
 	var found := []
-	var rotten := Ages.ROTTEN
+	var wastes := [Ages.ROTTEN, Ages.BURNT]
 	var holds: Dictionary = held.from
 	for list: Array in lists_of:
 		for id: int in list:
@@ -1235,27 +1235,31 @@ static func bin_run(state: Dictionary, from: Vector2, held: Dictionary, only: Va
 			var slots: Variant = build.get("slots")
 			if slots == null:
 				continue
-			var many := 0
+			var counts := [0, 0]
 			for slot: Variant in slots:
-				if slot != null and slot.item == rotten:
-					many += slot.count
-			if many <= 0 or build.left > 0 or skip.has(id) or carried.has(id):
+				if slot != null and Ages.is_waste(slot.item):
+					counts[wastes.find(slot.item)] += slot.count
+			if counts[0] + counts[1] <= 0 or build.left > 0 or skip.has(id) or carried.has(id):
 				continue
 			var holding: Variant = holds.get(id)
-			if holding != null:
-				many -= holding.get(rotten, 0)
-			if many > 0:
-				found.append([from.distance_to(Plot.middle_of(build)), id, many])
+			for which in 2:
+				var many: int = counts[which]
+				if holding != null:
+					many -= holding.get(wastes[which], 0)
+				if many > 0:
+					found.append([from.distance_to(Plot.middle_of(build)), id, which, many, wastes[which]])
 	found.sort()
 	var most: int = limits[0] * Bag.stack_of(Ages.ROTTEN)
 	var trip := {"zone": 0, "pickups": [], "drops": []}
 	var total := 0
+	var sums := {}
 	var last := from
 	for one: Array in found:
 		if trip.pickups.size() >= limits[2] or total >= most:
 			break
-		var many := mini(one[2], most - total)
-		trip.pickups.append({"id": one[1], "item": Ages.ROTTEN, "many": many})
+		var many := mini(one[3], most - total)
+		trip.pickups.append({"id": one[1], "item": one[4], "many": many})
+		sums[one[4]] = sums.get(one[4], 0) + many
 		total += many
 		last = Plot.middle_of(builds[one[1]])
 	if total <= 0:
@@ -1267,7 +1271,8 @@ static func bin_run(state: Dictionary, from: Vector2, held: Dictionary, only: Va
 		if far < least:
 			best = id
 			least = far
-	trip.drops.append({"id": best, "item": Ages.ROTTEN, "many": total, "kind": "bin"})
+	for item: String in sums:
+		trip.drops.append({"id": best, "item": item, "many": sums[item], "kind": "bin"})
 	return trip
 
 

@@ -217,8 +217,8 @@ func put_away_now(walker: Dictionary) -> void:
 	for item: String in left:
 		likes[item] = _like_of(loads, item)
 	for item: String in left:
-		if item == Ages.ROTTEN:
-			left[item] = _put_away_rotten(loads, left[item], walker.at)
+		if Ages.is_waste(item):
+			left[item] = _put_away_rotten(loads, item, left[item], walker.at)
 			continue
 		var kind := _kind_of(trip, item) if not trip.is_empty() else ""
 		var keep := _keep_of(loads, item)
@@ -308,7 +308,7 @@ func _next_back(walker: Dictionary) -> void:
 	var trip: Dictionary = walker.trip
 	var state := _home().state
 	var item: String = walker.loads[0].item
-	if item == Ages.ROTTEN:
+	if Ages.is_waste(item):
 		_rotten_next(walker, trip.to)
 		return
 	var kind := _kind_of(trip, item)
@@ -494,9 +494,9 @@ func _pick_up(walker: Dictionary, stop: Dictionary, build: Dictionary) -> void:
 	if Dishes.MADE.has(stop.item) or not build.has("slots"):
 		return
 	var kind := _kind_of(walker.trip, stop.item)
-	# A bin run takes rotten food from anywhere, a shop's storage too, and nothing else.
+	# A bin run takes rotten and burnt food from anywhere, a shop's storage too, and nothing else.
 	if kind == "bin":
-		if stop.item != Ages.ROTTEN:
+		if not Ages.is_waste(stop.item):
 			return
 	elif kind == "tidy":
 		if not Things.is_loose(build.what) and Storing.wants(build, stop.item):
@@ -524,8 +524,8 @@ func _drop(walker: Dictionary, stop: Dictionary, build: Dictionary) -> bool:
 	var state := _home().state
 	if stop.kind == "bin":
 		return _throw_in(walker, stop, build)
-	# Rotten food never goes in a shop's storage it didn't come from.
-	if stop.item == Ages.ROTTEN and Zones.zone_of(state, stop.id) != 0 and _loaded_from(walker, stop.item, stop.id) <= 0:
+	# Rotten and burnt food never go in a shop's storage they didn't come from.
+	if Ages.is_waste(stop.item) and Zones.zone_of(state, stop.id) != 0 and _loaded_from(walker, stop.item, stop.id) <= 0:
 		return false
 	if stop.kind != "back" and not _is_for(state, trip.zone, stop.kind, stop.id, build, stop.item):
 		return false
@@ -548,7 +548,7 @@ func _drop(walker: Dictionary, stop: Dictionary, build: Dictionary) -> bool:
 # Into the bin: the rotten food planned for it, as much as they still have. Gives whether any went in.
 func _throw_in(walker: Dictionary, stop: Dictionary, build: Dictionary) -> bool:
 	var many := mini(stop.many, _loaded(walker, stop.item))
-	if build.what != "bin" or stop.item != Ages.ROTTEN or many <= 0:
+	if build.what != "bin" or not Ages.is_waste(stop.item) or many <= 0:
 		return false
 	_unload(walker, stop.item, many, 0)
 	_home().throw_away(many)
@@ -573,7 +573,7 @@ func _fall_back(walker: Dictionary) -> void:
 		return
 	var state := _home().state
 	var item: String = walker.loads[0].item
-	if item == Ages.ROTTEN:
+	if Ages.is_waste(item):
 		_rotten_next(walker)
 		return
 	var many := _loaded(walker, item)
@@ -600,7 +600,7 @@ func _fall_back(walker: Dictionary) -> void:
 func _rotten_next(walker: Dictionary, to: Variant = null) -> void:
 	var trip: Dictionary = walker.trip
 	var state := _home().state
-	var item := Ages.ROTTEN
+	var item: String = walker.loads[0].item
 	var many := _loaded(walker, item)
 	var at: Vector2 = walker.at
 	var off := func(id: int) -> float:
@@ -644,10 +644,9 @@ static func _least(ids: Array, cost: Callable) -> int:
 # put_away_now for rotten food: all of it in a bin, if there's one; else back where it came from, as far as it fits; else
 # back-store storage that takes it (not a fridge), nearest them first. Never a shop's storage it didn't come from. Gives how
 # many are left for piles.
-func _put_away_rotten(loads: Array, many: int, near: Vector2) -> int:
+func _put_away_rotten(loads: Array, item: String, many: int, near: Vector2) -> int:
 	var home := _home()
 	var state := home.state
-	var item := Ages.ROTTEN
 	if Stocking.bins(state).any(func(id): return Homestead.carried_by(state, id) == ""):
 		home.throw_away(many)
 		return 0

@@ -182,7 +182,7 @@ func _look_at(slot: int) -> void:
 
 func _tip_of(stack: Dictionary) -> String:
 	var tip: String = "Hammer" if stack.item == Things.HAMMER else Things.ITEMS[stack.item].name
-	if Ages.is_food(stack.item) or stack.item == Ages.ROTTEN:
+	if Ages.is_food(stack.item) or Ages.is_waste(stack.item):
 		tip += "\n" + Ages.words(stack, place, in_shop)
 	return tip
 

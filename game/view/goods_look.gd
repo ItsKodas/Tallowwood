@@ -18,6 +18,8 @@ const SOIL := Color("a08560")
 const GRAVEL := Color("b9a891")
 const ROT := Color("6f7a4a")
 const ROT_MOULD := Color("8a9a62")
+const CHAR := Color("2b2623")
+const CHAR_ASH := Color("4a423c")
 
 
 # Piles this many into a space, from the bottom up, with room left for a full stack. The front is towards z 0.
@@ -337,6 +339,10 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 		"rotten_food":
 			blocks.lump(at + off * 0.5, size * Vector3(0.9, 0.7, 0.9), ROT.darkened(0.12 * (number % 2)), 6)
 			blocks.box(at + Vector3.UP * size.y * 0.3, size * Vector3(0.4, 0.1, 0.4), ROT_MOULD)
+		"burnt_food":
+			# A black heap with grey ash on top.
+			blocks.lump(at + off * 0.5, size * Vector3(0.9, 0.65, 0.9), CHAR.lightened(0.05 * (number % 2)), 6)
+			blocks.box(at + Vector3.UP * size.y * 0.28, size * Vector3(0.4, 0.1, 0.4), CHAR_ASH)
 		"gravel":
 			blocks.lump(at + off, size * Vector3(0.95, 0.8, 0.95), Paint.STONES[number % 3], 5)
 		_:
