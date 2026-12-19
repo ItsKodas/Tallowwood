@@ -34,7 +34,7 @@ func ask_zone(name: String, args: Dictionary) -> String:
 	return _rename(name, args.id, args.get("name"))
 
 
-# Its own signs and counters are kept out, so they stay out of every shop until someone paints them in, moves them or
+# Its own tills are kept out, so they stay out of every shop until someone paints them in, moves them or
 # builds them again, and it isn't made again. Then any shop that missed out on a zone can have one.
 func _delete(name: String, id: int) -> void:
 	var state := _home().state
@@ -186,7 +186,7 @@ func after_build(was: Variant, id: int) -> void:
 	_grow(waiting)
 
 
-# The finished signs, counters and bells in no zone, lowest id first.
+# The finished tills in no zone, lowest id first.
 func _waiting(moved := 0) -> Array:
 	return Zones.shops_in(_home().state, 0).filter(func(id): return id != moved)
 

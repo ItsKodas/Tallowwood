@@ -192,13 +192,25 @@ static func _zones_stocked(state: Dictionary) -> Array:
 	return out
 
 
-static func _signs_in(state: Dictionary, zone: int) -> Array:
-	return Zones.shops_in(state, zone).filter(func(id): return state.builds[id].what == "sign")
+# The zone's open tills, lowest id first.
+static func _tills_in(state: Dictionary, zone: int) -> Array:
+	return Tills.in_zone(state, zone).filter(func(id): return Tills.is_open(state, id))
+
+
+# The goods an open till in the zone lists by name: {item: true}, in the order they're listed. Everything here adds none,
+# as _fills already stocks the crates and shelves set up for it.
+static func _listed_in(state: Dictionary, zone: int) -> Dictionary:
+	var out := {}
+	for id in _tills_in(state, zone):
+		for item in Tills.list_of(state, id).items:
+			if item in Things.GOODS:
+				out[item] = true
+	return out
 
 
 # Every need of every stocked zone: {zone, kind, tier, first, item, short, have, dish}, by zone, tier, first before the rest,
 # then the item's place in Things.STORABLE. "menu" needs are two lots of each ingredient of a dish on the menu, for a zone
-# with a prep table; "sign" needs a stack above what's kept. The sources decide the "fill" ones, in plan. given is a survey
+# with a prep table; "till" needs a stack above what's kept in shop storage, for each good a till lists. The sources decide the "fill" ones, in plan. given is a survey
 # already made, if there is one.
 static func needs(state: Dictionary, given := {}) -> Array:
 	var out := []
@@ -225,31 +237,18 @@ static func needs(state: Dictionary, given := {}) -> Array:
 							found[item].short = short
 							found[item].dish = dish
 			out.append_array(found.values())
-		var wanted := {}
-		for id in _signs_in(state, zone):
-			var sign: Dictionary = state.builds[id]
-			# Homestead.stock_near, with the shelves found once for the sign.
-			var shelves := Homestead.shelves_near(state, sign)
-			for item in sign.get("sells", []):
-				var keep: int = state.keeps.get(item, 0)
-				var have := 0
-				for shelf in shelves:
-					have += Bag.count(state.builds[shelf].slots, item)
-				var short := keep + Bag.stack_of(item) - have
-				if short <= 0:
-					continue
-				var is_sold_out := have <= keep
-				if not wanted.has(item):
-					wanted[item] = {"zone": zone, "kind": "sign", "tier": 1 if is_sold_out else 2, "first": is_sold_out, "item": item, "short": short, "have": have, "dish": ""}
-				else:
-					var was: Dictionary = wanted[item]
-					if is_sold_out:
-						was.tier = 1
-						was.first = true
-					if short > was.short:
-						was.short = short
-						was.have = have
-		out.append_array(wanted.values())
+		var listed := _listed_in(state, zone)
+		var shelves := Tills.shop_storage(state, zone) if not listed.is_empty() else []
+		for item in listed:
+			var keep: int = state.keeps.get(item, 0)
+			var have := 0
+			for shelf in shelves:
+				have += Bag.count(state.builds[shelf].slots, item)
+			var short := keep + Bag.stack_of(item) - have
+			if short <= 0:
+				continue
+			var is_sold_out := have <= keep
+			out.append({"zone": zone, "kind": "till", "tier": 1 if is_sold_out else 2, "first": is_sold_out, "item": item, "short": short, "have": have, "dish": ""})
 	out.sort_custom(_is_before)
 	return out
 
@@ -268,17 +267,15 @@ static func _is_before(a: Dictionary, b: Dictionary) -> bool:
 	return a.kind < b.kind
 
 
-# {item: true}: every ingredient of the zone's menu dishes (when a prep table works for it) and every item on its signs, short
-# or not.
+# {item: true}: every ingredient of the zone's menu dishes (when a prep table works for it) and every good its open tills
+# list by name, short or not.
 static func uses(state: Dictionary, zone: int) -> Dictionary:
 	var out := {}
 	if _places(state).reach.has(zone):
 		for dish in menus(state).get(zone, []):
 			for item in Dishes.RECIPES[dish].takes:
 				out[item] = true
-	for id in _signs_in(state, zone):
-		for item in state.builds[id].get("sells", []):
-			out[item] = true
+	out.merge(_listed_in(state, zone))
 	return out
 
 
@@ -465,7 +462,7 @@ static func is_wanted_for(build: Dictionary, kind: String, item: String) -> bool
 
 
 # The zone's storage a need's goods can go in, best first: set up for the item, then set to Anything, then the rest, and in
-# each band nearest one of the zone's prep tables (for "menu") or its signs, counters and bells. A "menu" need's only in
+# each band nearest one of the zone's prep tables (for "menu") or its tills. A "menu" need's only in
 # what the tables reach; a "fill" only in storage set up for the item, never a stockpile. Never a fridge, a build in
 # held.skip or one someone's carrying. kept is for what one plan works out once for each zone and kind.
 static func destinations(state: Dictionary, need: Dictionary, held: Dictionary, kept := {}) -> Array:
@@ -1096,6 +1093,11 @@ static func note(state: Dictionary, zone: int) -> String:
 		var words: Dictionary = Things.ITEMS[item]
 		return NONE_HERE % [Things.ITEMS[first.dish].name, words.get("many", words.name.to_lower()), where]
 	return SHORT % [name, Things.some(item, first.short), where]
+
+
+# The colour for a note: a warning, unless the shop has all it needs.
+static func ink_for(words: String) -> Color:
+	return Chunky.FAINT if words.ends_with(ALL_IT_NEEDS.trim_prefix("%s")) else News.COLORS[News.WARNING]
 
 
 # How many of the item are in this storage, and where it is.

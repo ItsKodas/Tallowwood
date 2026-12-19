@@ -25,7 +25,7 @@ func _init() -> void:
 static func next(state: Dictionary) -> Array:
 	var builds: Array = state.builds.values()
 	var storage := builds.filter(func(build): return build.has("slots") and not Things.is_loose(build.what))
-	var signs := builds.filter(func(build): return build.has("sells"))
+	var signs := builds.filter(func(build): return build.what == "sign")
 	if state.is_closed and not signs.is_empty():
 		return [{"icon": "sign"}, {"words": "We're closed, so nobody will stop. Open up at the sign"}]
 	if state.money > 0:
@@ -43,13 +43,24 @@ static func next(state: Dictionary) -> Array:
 		return [{"icon": "crate"}, {"words": "Pick what to store below, then right click your storage"}]
 	if signs.is_empty():
 		return [{"icon": "sign"}] + _build("a sign beside the highway")
-	if signs.all(func(build): return build.sells.is_empty()):
-		return [{"icon": "sign"}, {"words": "Choose what to sell at the sign"}, Keys.part("use_facing")]
+	if not builds.any(func(build): return Tills.is_till(state, build) and build.get("left", 0) <= 0):
+		return [{"icon": "sign"}] + _build("an honesty box near your storage")
 	if Homestead.on_offer(state).is_empty():
-		if signs.any(func(sign): return sign.sells.any(func(item): return Homestead.stock_near(state, sign, item) > 0)):
-			return [{"icon": "sign"}, {"words": "Store more than you're keeping, or keep less at the sign"}, Keys.part("use_facing")]
-		return [{"icon": "crate"}, {"words": "Put what's on the sign in storage near it"}]
+		if _is_kept_back(state):
+			return [{"icon": "crate"}, {"words": "Store more than you're keeping, or keep less"}]
+		return [{"icon": "crate"}, {"words": "Put goods for sale in a crate near your till"}]
 	return [{"icon": "ute"}, {"words": "Keep gathering. Drivers will stop."}]
+
+
+# Whether an open till sells a good that's in its zone's shop storage, but all of it's being kept.
+static func _is_kept_back(state: Dictionary) -> bool:
+	for zone: int in Zones.index(state):
+		for id in Tills.in_zone(state, zone).filter(func(till): return Tills.is_open(state, till)):
+			for item in Tills.sells(state, id):
+				var have: int = Tills.shop_storage(state, zone).reduce(func(sum, shelf): return sum + Bag.count(state.builds[shelf].slots, item), 0)
+				if item in Things.GOODS and have > 0 and have <= state.keeps.get(item, 0):
+					return true
+	return false
 
 
 static func _next_building(state: Dictionary) -> Array:

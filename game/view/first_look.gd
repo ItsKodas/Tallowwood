@@ -130,8 +130,6 @@ static func _build(what: String, cell: Vector2i) -> Dictionary:
 	var out := {"what": what, "cell": cell, "turn": 0, "left": 0}
 	if Things.BUILDS[what].has("slots"):
 		out.slots = Bag.empty(Things.BUILDS[what].slots)
-	if what == "sign":
-		out.sells = [Things.GOODS[0]]
 	return out
 
 

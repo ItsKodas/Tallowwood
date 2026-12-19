@@ -558,7 +558,7 @@ static func _kind_of(trip: Dictionary, item: String) -> String:
 	for drop in trip.drops:
 		if drop.item == item and drop.kind != "back":
 			return drop.kind
-	return "sign"
+	return "till"
 
 
 # Room for the item, less what's held for other trips.

@@ -3,10 +3,10 @@ extends "res://tests/build_main.gd"
 # The world's panels say which shop they're in. Storage that can hold what drivers buy says its zone, with Not for sale,
 # or that it's in the back store, with Put in for the zone beside it. A menu board says when its counter's in no shop.
 
-const SIGN_AT := Vector2i(20, 1)
-# On the room round the sign, so in its shop.
+const BOX_AT := Vector2i(21, 1)
+# On the room round the honesty box, so in its shop.
 const IN_SHOP := Vector2i(22, 4)
-# Within 10 of the sign, but not on its room.
+# Within 10 of the box, but not on its room.
 const BESIDE := Vector2i(28, 3)
 # Nowhere near it.
 const AWAY := Vector2i(40, 12)
@@ -64,8 +64,8 @@ func put(what: String, cell: Vector2i, more := {}) -> int:
 	var build := {"what": what, "cell": cell, "turn": 0, "left": 0, "by": SAM}
 	if Things.BUILDS[what].has("slots"):
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
-	if what == "sign":
-		build.sells = []
+	if what == Tills.BOX:
+		build.merge({"till": Tills.fresh(what), "coins": 0, "notes": []})
 	land.change({"do": "build", "id": id, "build": build.merged(more, true)})
 	return id
 
@@ -78,9 +78,9 @@ func rename(zone: int, called: String) -> void:
 	assert(land.request(SAM, "zone", {"do": "rename", "id": zone, "name": called}) == "")
 
 
-# A sign with its shop, called Cafe. Gives the zone.
+# An honesty box with its shop, called Cafe. Gives the zone.
 func a_cafe(called := "Cafe") -> int:
-	var zone := zone_of(put("sign", SIGN_AT))
+	var zone := zone_of(put(Tills.BOX, BOX_AT))
 	assert(zone != 0)
 	rename(zone, called)
 	return zone
@@ -316,10 +316,10 @@ func test_storage_panel_follows_a_friends_paint(t):
 	land.arrive(JO, Looks.clean({"name": JO}))
 	land.stand(JO, Vector2(60.5, 30.5))
 	var at := Vector2i(Plot.START)
-	var sign := put("sign", at + Vector2i(4, -3))
+	var box := put(Tills.BOX, at + Vector2i(5, -3))
 	# In reach, or the panel closes.
 	var crate := put("crate", at + Vector2i(1, 0))
-	var zone := zone_of(sign)
+	var zone := zone_of(box)
 	t.ok(zone != 0 and zone_of(crate) == zone, "")
 	land.take_changes()
 	main.open_build(crate)

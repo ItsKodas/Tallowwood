@@ -761,7 +761,7 @@ func _why_not_touch(build: Dictionary) -> String:
 static func can_use(build: Dictionary, held := "") -> bool:
 	if build.what == "pond":
 		return build.left <= 0 and held == Things.WATERING_CAN
-	return build.left <= 0 and (build.what == "tank" or is_seat(build) or build.has("slots") or build.has("sells") or build.what in ["donation_box", "honesty_box", "prep_table", "menu_board", "counter", "bell", "help_wanted", "wireless"] or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
+	return build.left <= 0 and (build.what == "tank" or is_seat(build) or build.has("slots") or build.what in ["sign", "donation_box", "honesty_box", "prep_table", "menu_board", "counter", "bell", "help_wanted", "wireless"] or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
 
 
 func _can_use_held(build: Dictionary) -> bool:

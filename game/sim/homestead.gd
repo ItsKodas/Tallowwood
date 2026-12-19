@@ -22,7 +22,6 @@ const PEOPLE_REACH := 8.0
 # Holding F at storage carries on to the rest of the storage this close, as long as no wall's in the way.
 const NEAR_STORAGE := 8.0
 const SELLS_WITHIN := 10.0
-const MOST_GOODS := 3
 const MOST_KEPT := 999
 const SWEEP := 5
 const SWING_SECONDS := 0.42
@@ -95,8 +94,9 @@ const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kep
 # work is what's being made, by hand or at a workbench: see Making.
 # wanted: {id: {what, cell, turn, by}} are builds that are only planned so far, numbered along with the real ones.
 # orders: {id: order} is what's on its way: see Orders. soil: {cell: soil} is what's dug and growing: see Garden.
-# A build is {what, cell, turn, left, slots, sells, is_private}. left is how many more hits finish it. is_private is only on
-# seats, kept for us. Drivers leave storage in no shop, the back store, alone: see Zones.
+# A build is {what, cell, turn, left, slots, till, is_private}. left is how many more hits finish it. till is what a till
+# sells: see Tills. is_private is only on seats, kept for us. Drivers leave storage in no shop, the back store, alone: see
+# Zones.
 # See _buildings_in.
 static var _buildings := []
 static var _buildings_of := {}
@@ -788,8 +788,6 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return _store_all(name, args.id, true) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"store_matching_near":
 			return _store_all(name, args.id, true, true) if _are(args, {"id": TYPE_INT}) else NONSENSE
-		"paint":
-			return _paint(name, args.id, args.sells) if _are(args, {"id": TYPE_INT, "sells": TYPE_ARRAY}) else NONSENSE
 		"rest_board":
 			return _rest_board(name, args.id, args.is_up) if _are(args, {"id": TYPE_INT, "is_up": TYPE_BOOL}) else NONSENSE
 		"empty_box":
@@ -867,9 +865,9 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 				return NONSENSE
 			return _paste_takes(name, args.ids, args.takes)
 		"open_up":
-			return _open_up(name, args.id, args.is_closed) if _are(args, {"id": TYPE_INT, "is_closed": TYPE_BOOL}) else NONSENSE
+			return _open_up(name, args.is_closed) if _are(args, {"is_closed": TYPE_BOOL}) else NONSENSE
 		"keep":
-			return _keep(name, args.id, args.item, args.many) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING, "many": TYPE_INT}) else NONSENSE
+			return _keep(args.item, args.many) if _are(args, {"item": TYPE_STRING, "many": TYPE_INT}) else NONSENSE
 		"make":
 			return making.make(name, args.id, args.item, args.many) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING, "many": TYPE_INT}) else NONSENSE
 		"stop_making":
@@ -1490,8 +1488,6 @@ func _place(name: String, build: Dictionary) -> String:
 	build.left = Things.BUILDS[what].hits
 	if Things.BUILDS[what].has("slots"):
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
-	if what == "sign":
-		build.sells = []
 	if what == "donation_box" or what == Tills.BOX:
 		build.merge({"coins": 0, "notes": []})
 	if what == "wireless":
@@ -2036,23 +2032,9 @@ static func stays_on_you(item: String) -> bool:
 	return Things.is_a_tool(item) or item in Things.PACKS
 
 
-func _paint(name: String, id: int, sells: Array) -> String:
-	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
-		return GONE
-	var off := why_not_reach(name, state.builds[id])
-	if off != "":
-		return off
-	var clean := []
-	for item in sells:
-		if item in Things.GOODS and not item in clean and clean.size() < MOST_GOODS:
-			clean.append(item)
-	set_build(id, {"sells": clean})
-	return ""
-
-
 # The REST AREA board under a sign.
 func _rest_board(name: String, id: int, is_up: bool) -> String:
-	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
+	if not state.builds.has(id) or state.builds[id].what != "sign" or state.builds[id].left > 0:
 		return GONE
 	var off := why_not_reach(name, state.builds[id])
 	if off != "":
@@ -2112,23 +2094,15 @@ func _make_private(name: String, id: int, is_private: bool) -> String:
 	return ""
 
 
-# The whole place, whichever sign it's done at. Drivers who are already walking over still get what they came for.
-func _open_up(name: String, id: int, is_closed: bool) -> String:
-	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
-		return GONE
-	var off := why_not_reach(name, state.builds[id])
-	if off == "" and is_closed != state.is_closed:
+# The whole place, from anywhere. Drivers who are already walking over still get what they came for.
+func _open_up(name: String, is_closed: bool) -> String:
+	if is_closed != state.is_closed:
 		change({"do": "shop", "by": name, "is_closed": is_closed})
-	return off
+	return ""
 
 
-# The same for every sign, so two of them never disagree.
-func _keep(name: String, id: int, item: String, many: int) -> String:
-	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
-		return GONE
-	var off := why_not_reach(name, state.builds[id])
-	if off != "":
-		return off
+# How many of a good drivers leave for us, the same in every zone. From anywhere.
+func _keep(item: String, many: int) -> String:
 	if not item in Things.GOODS or many < 0 or many > MOST_KEPT:
 		return NONSENSE
 	change({"do": "keep", "item": item, "many": many})
@@ -2225,79 +2199,57 @@ func set_build(id: int, fields: Dictionary) -> void:
 	change({"do": "build", "id": id, "build": null if is_gone else build})
 
 
-# The storage in this sign's zone, which drivers can buy from, nearest the sign first. None for a sign in no zone.
-static func shelves_near(in_state: Dictionary, sign: Dictionary) -> Array:
-	var zone := Zones.zone_at(in_state, Zones.cell_of(in_state, sign))
-	if zone == 0:
-		return []
-	var middle := Plot.middle_of(sign)
-	var far := {}
-	# Storage with no slots yet holds nothing.
-	for id in Zones.storage_in(in_state, zone).filter(func(id): return in_state.builds[id].has("slots")):
-		far[id] = Plot.far_from(middle, Plot.area(in_state.builds[id]))
-	var out := far.keys()
-	out.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)
-	return out
-
-
-# How many there are in it.
-static func stock_near(in_state: Dictionary, sign: Dictionary, item: String) -> int:
-	return shelves_near(in_state, sign).reduce(func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), 0)
-
-
-# Whether drivers can't get this here, because there's none in the sign's zone or the rest is being kept.
-static func is_sold_out(in_state: Dictionary, sign: Dictionary, item: String) -> bool:
-	return stock_near(in_state, sign, item) <= in_state.keeps.get(item, 0)
-
-
-# What's really for sale from here: {item: [storage, nearest a sign first]}. Goods that are on a sign but not in its zone
-# don't count, and neither do the ones being kept. There's nothing while the store's closed.
-static func on_offer(in_state: Dictionary) -> Dictionary:
+# What's for sale: {item: [shop storage holding it]}, over every zone. Only goods an open till there sells, and only while
+# the zone's shop storage has more than what's kept and what drivers are already carrying to a till there (carried:
+# {zone: {item: many}}). Each zone's storage comes nearest its first till first, zones lowest first. Nothing while we're
+# closed.
+static func on_offer(in_state: Dictionary, carried := {}) -> Dictionary:
 	if in_state.get("is_closed", false):
 		return {}
-	# {item: {storage: how many the strictest sign in its zone can spare}}. Counted once for each sign, because it's asked often.
-	var spare := {}
-	for build in in_state.builds.values():
-		if not build.has("sells") or build.left > 0 or build.sells.is_empty():
-			continue
-		var shelves := shelves_near(in_state, build)
-		for item in build.sells:
-			var here := {}
-			for id in shelves:
-				here[id] = Bag.count(in_state.builds[id].slots, item)
-			var left: int = here.values().reduce(func(sum, many): return sum + many, 0) - in_state.keeps.get(item, 0)
-			for id in here:
-				if here[id] > 0:
-					var so_far: Dictionary = spare.get_or_add(item, {})
-					so_far[id] = mini(so_far.get(id, left), left)
 	var out := {}
-	for item in spare:
-		var ids: Array = spare[item].keys().filter(func(id): return spare[item][id] > 0)
-		if not ids.is_empty():
-			out[item] = ids
+	var zones: Array = Zones.index(in_state).keys()
+	zones.sort()
+	for zone: int in zones:
+		var tills := Tills.in_zone(in_state, zone)
+		# {item: true}, in the order the tills list them.
+		var items := {}
+		for id in tills.filter(func(till): return Tills.is_open(in_state, till)):
+			for item in Tills.sells(in_state, id):
+				if item in Things.GOODS:
+					items[item] = true
+		if items.is_empty():
+			continue
+		var shelves := Tills.shop_storage(in_state, zone, Plot.middle_of(in_state.builds[tills[0]]))
+		var gone: Dictionary = carried.get(zone, {})
+		for item in items:
+			var holding := []
+			var total := 0
+			for id in shelves:
+				var many := Bag.count(in_state.builds[id].slots, item)
+				if many > 0:
+					holding.append(id)
+					total += many
+			if total - in_state.keeps.get(item, 0) - gone.get(item, 0) > 0:
+				out.get_or_add(item, []).append_array(holding)
 	return out
 
 
-# How many of this can go out of this storage and still leave enough in its zone for every sign there that sells it.
-# Nothing kept means all of it.
-static func can_spare(in_state: Dictionary, item: String, id: int) -> int:
-	var here := Bag.count(in_state.builds[id].slots, item)
-	var kept: int = in_state.keeps.get(item, 0)
-	if kept == 0 or here == 0:
-		return here
+# How many of this can go out of this storage and still leave what's kept and what drivers are already carrying in its
+# zone (carried: {zone: {item: many}}). None from storage that isn't shop storage, or is in the back store.
+static func can_spare(in_state: Dictionary, item: String, id: int, carried := {}) -> int:
+	var build: Dictionary = in_state.builds[id]
 	var zone := Zones.zone_of(in_state, id)
-	var spare := []
-	for shop in Zones.shops_in(in_state, zone) if zone != 0 else []:
-		var build: Dictionary = in_state.builds[shop]
-		if item in build.get("sells", []):
-			spare.append(stock_near(in_state, build, item) - kept)
-	return clampi(here - kept if spare.is_empty() else spare.min(), 0, here)
+	if zone == 0 or not Tills.is_shop_storage(build):
+		return 0
+	var here := Bag.count(build.slots, item)
+	var total: int = Tills.shop_storage(in_state, zone).reduce(func(sum, shelf): return sum + Bag.count(in_state.builds[shelf].slots, item), 0)
+	return clampi(mini(here, total - in_state.keeps.get(item, 0) - carried.get(zone, {}).get(item, 0)), 0, here)
 
 
-# Someone off the road takes up to this many and pays. Gives how many they got. Only from storage in a zone with a sign
-# selling it, which may have changed while they walked over: the back store never sells.
+# Someone off the road takes up to this many and pays. Gives how many they got. Only from shop storage in a zone with an
+# open till selling it, which may have changed while they walked over: the back store and stockpiles never sell.
 func sell(item: String, many: int, id: int, at: Vector2) -> int:
-	if not state.builds.has(id) or not state.builds[id].has("slots") or Things.is_loose(state.builds[id].what) or not Zones.sells(state, Zones.zone_of(state, id), item):
+	if not state.builds.has(id) or not Tills.is_shop_storage(state.builds[id]) or not Zones.sells(state, Zones.zone_of(state, id), item):
 		return 0
 	var slots: Array = state.builds[id].slots.duplicate(true)
 	var got := Bag.take(slots, item, mini(many, can_spare(state, item, id)))

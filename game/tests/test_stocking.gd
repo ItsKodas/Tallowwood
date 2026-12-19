@@ -30,8 +30,9 @@ func back_crate(cell: Vector2i) -> int:
 	return id
 
 
-func sign_selling(item: String, cell := Vector2i(24, 4)) -> int:
-	return put("sign", cell, {"sells": [item]})
+# An honesty box that lists just this.
+func box_selling(item: String, cell := Vector2i(24, 4)) -> int:
+	return till_selling([item], cell)
 
 
 func test_menus_go_by_zone(t):
@@ -132,17 +133,17 @@ func test_a_zone_with_no_prep_table_has_no_need_1(t):
 
 func test_need_2_is_a_stack_above_the_kept_amount(t):
 	shop()
-	var sign := sign_selling("pumpkins")
-	t.eq(Zones.zone_of(land.state, sign), zone, "")
+	var box := box_selling("pumpkins")
+	t.eq(Zones.zone_of(land.state, box), zone, "")
 	t.eq(Zones.zone_of(land.state, crate_in), zone, "")
 	land.state.keeps["pumpkins"] = 40
-	var signs := func() -> Array: return Stocking.needs(land.state).filter(func(one): return one.kind == "sign")
+	var tills := func() -> Array: return Stocking.needs(land.state).filter(func(one): return one.kind == "till")
 	fill(crate_in, {"pumpkins": 30})
-	t.eq(signs.call(), [{"zone": zone, "kind": "sign", "tier": 1, "first": true, "item": "pumpkins", "short": 30, "have": 30, "dish": ""}], "sold out: 30 is under the 40 kept")
+	t.eq(tills.call(), [{"zone": zone, "kind": "till", "tier": 1, "first": true, "item": "pumpkins", "short": 30, "have": 30, "dish": ""}], "sold out: 30 is under the 40 kept")
 	fill(crate_in, {"pumpkins": 45})
-	t.eq(signs.call(), [{"zone": zone, "kind": "sign", "tier": 2, "first": false, "item": "pumpkins", "short": 15, "have": 45, "dish": ""}], "")
+	t.eq(tills.call(), [{"zone": zone, "kind": "till", "tier": 2, "first": false, "item": "pumpkins", "short": 15, "have": 45, "dish": ""}], "")
 	fill(crate_in, {"pumpkins": 60})
-	t.eq(signs.call(), [], "a stack above what's kept is enough")
+	t.eq(tills.call(), [], "a stack above what's kept is enough")
 
 
 func test_zones_with_no_shop_have_no_needs(t):
@@ -153,7 +154,7 @@ func test_zones_with_no_shop_have_no_needs(t):
 	var id: int = land.state.next_zone - 1
 	t.eq(land.request(SAM, "zone_paint", {"id": id, "from": Vector2i(22, 11), "to": Vector2i(22, 11), "is_on": true}), "", "")
 	t.eq(Zones.zone_of(land.state, crate), id, "a painted zone with a crate")
-	t.eq(Stocking.needs(land.state), [], "and no sign or counter")
+	t.eq(Stocking.needs(land.state), [], "and no till")
 
 
 func test_sources_are_the_back_store_less_whats_held(t):
@@ -193,9 +194,23 @@ func test_guarded_is_a_kitchens_stash(t):
 	t.eq(Stocking.guarded(land.state), {}, "with the counter closed they're free")
 
 
-func test_uses_lists_menu_ingredients_and_sign_goods(t):
+func test_a_tills_items_are_stocked(t):
 	shop()
-	sign_selling("pumpkins")
+	fill(back, {"tomatoes": 10})
+	land.request(SAM, "till_sells", {"id": counter, "what": "tomatoes", "is_on": true})
+	var tomatoes: Array = Stocking.needs(land.state).filter(func(n): return n.kind == "till" and n.item == "tomatoes")
+	t.eq([tomatoes.size(), tomatoes[0].tier], [1, 1], "sold out, so first")
+
+
+func test_everything_here_adds_no_till_needs(t):
+	shop()
+	till_selling([], Vector2i(24, 11))
+	t.eq(Stocking.needs(land.state).filter(func(n): return n.kind == "till"), [], "")
+
+
+func test_uses_lists_menu_ingredients_and_till_goods(t):
+	shop()
+	box_selling("pumpkins")
 	t.eq(Stocking.uses(land.state, zone), {"lettuces": true, "tomatoes": true, "radishes": true, "pumpkins": true}, "short or not")
 	land.request(SAM, "till_open", {"id": counter, "is_open": false})
 	t.eq(Stocking.uses(land.state, zone), {"pumpkins": true}, "a closed counter's dishes aren't used")
@@ -210,11 +225,12 @@ var other_counter := 0
 var other_crate := 0
 
 
-# A stall far from the kitchen: a sign selling these, in a zone of its own, and a crate beside it. Gives the stall's zone.
+# A stall far from the kitchen: an honesty box selling these, in a zone of its own, and a crate beside it. Gives the
+# stall's zone.
 func stall(sells: Array, cell := Vector2i(50, 20)) -> int:
-	var sign := put("sign", cell, {"sells": sells})
+	var box := till_selling(sells, cell)
 	stall_crate = put("crate", cell + Vector2i(0, 2))
-	var id := Zones.zone_of(land.state, sign)
+	var id := Zones.zone_of(land.state, box)
 	assert(id != 0 and id != zone and Zones.zone_of(land.state, stall_crate) == id)
 	return id
 
@@ -278,7 +294,7 @@ func plan(held := Stocking.no_holds()) -> Dictionary:
 
 func test_menu_ingredients_come_first(t):
 	shop()
-	sign_selling("wood")
+	box_selling("wood")
 	fill(crate_in, {"wood": 10})
 	fill(back, {"lettuces": 20, "tomatoes": 20, "radishes": 20, "wood": 20})
 	var trip := plan()
@@ -305,7 +321,7 @@ func test_a_one_crate_kitchen_gets_every_ingredient(t):
 
 func test_a_one_crate_kitchen_leaves_room_for_the_fourth_thing(t):
 	shop()
-	sign_selling("pumpkins")
+	box_selling("pumpkins")
 	var more := put("crate", Vector2i(62, 40))
 	fill(back, {"lettuces": 40, "tomatoes": 40})
 	fill(more, {"radishes": 40, "pumpkins": 40})
@@ -319,7 +335,7 @@ func test_a_one_crate_kitchen_leaves_room_for_the_fourth_thing(t):
 		t.ok(Bag.count(land.state.builds[crate_in].slots, item) > 0, "%s: %s" % [item, land.state.builds[crate_in].slots])
 
 
-func test_a_sold_out_sign_comes_before_a_kitchen_top_up(t):
+func test_a_sold_out_till_comes_before_a_kitchen_top_up(t):
 	shop()
 	var stall_zone := stall(["pumpkins"])
 	fill(crate_in, {"lettuces": 1, "tomatoes": 1, "radishes": 2})
@@ -332,7 +348,7 @@ func test_a_sold_out_sign_comes_before_a_kitchen_top_up(t):
 func test_a_trip_fills_the_room_up_to_six_stacks(t):
 	shop()
 	no_menu()
-	sign_selling("pumpkins")
+	box_selling("pumpkins")
 	var shelves := put("shelves", Vector2i(26, 10))
 	t.eq(Zones.zone_of(land.state, shelves), zone, "")
 	var stores := [put("shelves", Vector2i(60, 30)), put("shelves", Vector2i(60, 33)), put("shelves", Vector2i(60, 36))]
@@ -349,7 +365,7 @@ func test_a_trip_fills_the_room_up_to_six_stacks(t):
 func test_brings_a_full_stack_above_the_kept_amount(t):
 	shop()
 	no_menu()
-	var sign := sign_selling("pumpkins")
+	box_selling("pumpkins")
 	land.state.keeps["pumpkins"] = 40
 	fill(crate_in, {"pumpkins": 30})
 	put("shelves", Vector2i(26, 10))
@@ -358,7 +374,8 @@ func test_brings_a_full_stack_above_the_kept_amount(t):
 	var trip := plan()
 	t.ok(many_of(trip.pickups, "pumpkins") >= 30, "%s" % [trip])
 	carry_out(trip)
-	t.ok(Homestead.stock_near(land.state, land.state.builds[sign], "pumpkins") >= 60, "40 kept and a stack to sell")
+	var stock: int = Tills.shop_storage(land.state, zone).reduce(func(sum, id): return sum + Bag.count(land.state.builds[id].slots, "pumpkins"), 0)
+	t.ok(stock >= 60, "40 kept and a stack to sell")
 
 
 func test_anything_storage_is_only_filled_with_needs(t):
@@ -372,7 +389,7 @@ func test_anything_storage_is_only_filled_with_needs(t):
 func test_set_up_storage_fills_until_full(t):
 	shop()
 	no_menu()
-	sign_selling("pumpkins")
+	box_selling("pumpkins")
 	var shelves := put("shelves", Vector2i(26, 10))
 	fill(shelves, {"pumpkins": 40})
 	land.set_build(crate_in, {"takes": {"tags": ["Wood"], "items": []}})
@@ -405,8 +422,8 @@ func test_another_zones_needs_are_left_alone(t):
 func test_a_need_with_no_source_is_skipped(t):
 	shop()
 	no_menu()
-	sign_selling("loaves")
-	put("sign", Vector2i(24, 1), {"sells": ["wood"]})
+	box_selling("loaves")
+	till_selling(["wood"], Vector2i(24, 1))
 	fill(back, {"wood": 20})
 	t.eq(items_of(plan().drops), ["wood"], "no loaves anywhere, so the wood")
 
@@ -414,7 +431,7 @@ func test_a_need_with_no_source_is_skipped(t):
 func test_a_full_shop_doesnt_hold_up_another(t):
 	shop()
 	no_menu()
-	sign_selling("stone")
+	box_selling("stone")
 	fill(crate_in, {"tomatoes": 80})
 	var stall_zone := stall(["wood"])
 	fill(stall_crate, {"wood": 2})
@@ -427,7 +444,7 @@ func test_a_full_shop_doesnt_hold_up_another(t):
 func test_the_zone_with_fewer_but_no_room_gives_way(t):
 	shop()
 	no_menu()
-	sign_selling("tomatoes")
+	box_selling("tomatoes")
 	fill(crate_in, {"wood": 80})
 	var stall_zone := stall(["tomatoes"])
 	fill(stall_crate, {"tomatoes": 5})
@@ -440,7 +457,7 @@ func test_the_zone_with_fewer_but_no_room_gives_way(t):
 func test_never_from_a_zone(t):
 	shop()
 	no_menu()
-	sign_selling("tomatoes")
+	box_selling("tomatoes")
 	stall(["tomatoes"])
 	fill(stall_crate, {"tomatoes": 40})
 	t.eq(plan(), {}, "the stall's tomatoes are the stall's")
@@ -482,21 +499,21 @@ func test_a_fill_leaves_the_kitchens_own_stash(t):
 	t.eq(plan(), {}, "the stash stays by the table, not in a crate it can't cook from")
 
 
-func test_a_sign_leaves_its_own_kitchens_stash(t):
+func test_a_till_leaves_its_own_kitchens_stash(t):
 	shop()
 	var stash := back_crate(Vector2i(24, 14))
 	fill(stash, {"tomatoes": 20, "lettuces": 2, "radishes": 2})
 	t.eq(Stocking.guarded(land.state).get(stash, {}).get("tomatoes"), zone, "")
-	sign_selling("tomatoes")
-	t.ok(Stocking.needs(land.state).any(func(need): return need.kind == "sign" and need.item == "tomatoes"), "the sign is short")
+	box_selling("tomatoes")
+	t.ok(Stocking.needs(land.state).any(func(need): return need.kind == "till" and need.item == "tomatoes"), "the box is short")
 	t.eq(plan(), {}, "only the kitchen's menu may use its stash")
 
 
 func test_a_rubbed_out_shed_stocks_another_shop(t):
 	shop()
 	fill(crate_in, {"lettuces": 2, "tomatoes": 2, "radishes": 2})
-	var sign := put("sign", Vector2i(30, 3), {"sells": ["wood"]})
-	t.eq(Zones.zone_of(land.state, sign), zone, "")
+	var box := till_selling(["wood"], Vector2i(30, 3))
+	t.eq(Zones.zone_of(land.state, box), zone, "")
 	var shed := put("shelves", Vector2i(38, 3))
 	t.eq(Zones.zone_of(land.state, shed), zone, "the shelves join the shop")
 	paint(Vector2i(38, 3), false)
@@ -536,24 +553,24 @@ func test_ingredients_go_where_the_table_reaches(t):
 	t.eq(plan(), {}, "the crate by the table is full, so nothing's carried to the far one")
 
 
-func test_sign_goods_go_nearest_the_sign(t):
+func test_till_goods_go_nearest_the_till(t):
 	shop()
 	no_menu()
-	sign_selling("pumpkins")
+	box_selling("pumpkins")
 	var near := put("crate", Vector2i(27, 4))
 	t.eq(Zones.zone_of(land.state, near), zone, "")
 	var store := put("shelves", Vector2i(60, 30))
 	fill(store, {"pumpkins": 120})
 	var trip := plan()
 	t.eq(trip.drops[0].id, near, "")
-	t.eq(many_of(trip.drops, "pumpkins", near), 80, "the crate by the sign is filled first")
+	t.eq(many_of(trip.drops, "pumpkins", near), 80, "the crate by the box is filled first")
 	t.eq(many_of(trip.drops, "pumpkins", crate_in), 40, "then the next nearest")
 
 
 func test_the_zone_with_fewer_gets_it_first(t):
 	shop()
 	no_menu()
-	sign_selling("tomatoes")
+	box_selling("tomatoes")
 	fill(crate_in, {"tomatoes": 5})
 	put("shelves", Vector2i(26, 10))
 	var stall_zone := stall(["tomatoes"])
@@ -573,7 +590,7 @@ func test_the_zone_with_fewer_gets_it_first(t):
 func test_the_zone_with_fewer_keeps_a_contested_item(t):
 	shop()
 	no_menu()
-	put("sign", Vector2i(24, 4), {"sells": ["tomatoes", "wood"]})
+	till_selling(["tomatoes", "wood"], Vector2i(24, 4))
 	fill(crate_in, {"tomatoes": 5, "wood": 5})
 	var stall_zone := stall(["tomatoes"])
 	fill(stall_crate, {"tomatoes": 2})
@@ -591,9 +608,9 @@ func test_the_zone_missing_most_goes_first(t):
 	no_menu()
 	var kitchen_b := second_kitchen()
 	land.request(SAM, "till_open", {"id": other_counter, "is_open": false})
-	put("sign", Vector2i(24, 1), {"sells": ["wood"]})
+	till_selling(["wood"], Vector2i(24, 1))
 	fill(crate_in, {"wood": 15})
-	put("sign", Vector2i(24, 34), {"sells": ["stone"]})
+	till_selling(["stone"], Vector2i(24, 34))
 	fill(other_crate, {"stone": 2})
 	var more := put("crate", Vector2i(62, 40))
 	fill(back, {"wood": 40, "stone": 40})
@@ -635,7 +652,7 @@ func test_held_goods_and_room_arent_planned_twice(t):
 func test_skipped_builds_arent_planned(t):
 	shop()
 	no_menu()
-	sign_selling("pumpkins")
+	box_selling("pumpkins")
 	var shelves := put("shelves", Vector2i(26, 10))
 	var more := put("crate", Vector2i(62, 40))
 	fill(back, {"pumpkins": 40})
@@ -652,7 +669,7 @@ func test_skipped_builds_arent_planned(t):
 func test_sources_nearest_first(t):
 	shop()
 	no_menu()
-	sign_selling("pumpkins")
+	box_selling("pumpkins")
 	var near := back_crate(Vector2i(30, 15))
 	var far := back_crate(Vector2i(70, 5))
 	fill(near, {"pumpkins": 20})
@@ -665,7 +682,7 @@ func test_sources_nearest_first(t):
 func test_helpers_plan_one_stack_from_within_20(t):
 	shop()
 	no_menu()
-	sign_selling("pumpkins")
+	box_selling("pumpkins")
 	var post := Plot.middle_of(land.state.builds[counter])
 	var helping := func() -> Dictionary: return Stocking.help(land.state, zone, post, post, Stocking.no_holds())
 	var far := back_crate(Vector2i(49, 8))

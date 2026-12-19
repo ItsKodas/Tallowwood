@@ -91,49 +91,50 @@ func test_storage_is_decided_by_kind(t):
 	t.ok(Zones.is_kitchen({"what": "fridge"}) and Zones.is_kitchen({"what": "prep_table"}), "fridges and prep tables")
 	t.ok(not Zones.is_kitchen({"what": "crate"}) and not Zones.is_kitchen({"what": "counter"}), "not crates or counters")
 	var counter := _build(state, "counter", Vector2i(30, 20))
-	var sign := _build(state, "sign", Vector2i(40, 0), 0, {"sells": []})
-	var planned := _build(state, "sign", Vector2i(50, 0), 0, {"sells": [], "left": 4})
+	var sign := _build(state, "sign", Vector2i(40, 0))
+	var box := _build(state, Tills.BOX, Vector2i(45, 0))
+	var planned := _build(state, Tills.BOX, Vector2i(50, 0), 0, {"left": 2})
 	var on_counter := _put(state, Tops.riding("bell", {"on": counter, "at": Vector2(30.5, 20.5)}, 0))
 	var alone := _put(state, Tops.riding("bell", {"ledge": Edges.between(Vector2i(20, 10), Vector2i(20, 11))}, 0))
-	var shops := [sign, planned, counter, on_counter, alone].map(func(id): return Zones.is_shop(state, state.builds[id]))
-	t.eq(shops, [true, false, true, false, true], "a finished sign, counter or bell not on a counter")
+	var shops := [sign, box, planned, counter, on_counter, alone].map(func(id): return Zones.is_shop(state, state.builds[id]))
+	t.eq(shops, [false, true, false, true, false, true], "a finished till: a box, a counter or a bell not on a counter; never the road sign")
 
 
-func test_a_new_sign_makes_a_zone_with_room_round_it(t):
+func test_a_new_till_makes_a_zone_with_room_round_it(t):
 	var state := _land()
-	var sign := _build(state, "sign", Vector2i(40, 0), 0, {"sells": []})
-	var grown := Zones.growth(state, state.builds[sign])
+	var box := _build(state, Tills.BOX, Vector2i(41, 0))
+	var grown := Zones.growth(state, state.builds[box])
 	t.eq(grown.zone, 0, "a new zone")
 	t.eq(grown.cells[0], Vector2i(41, 0), "its own tile first")
-	var room := Rect2i(37, 0, 8, 4)
+	var room := Rect2i(38, 0, 7, 4)
 	t.eq(grown.cells.size(), room.get_area(), "every tile of its room on the plot")
 	t.ok(Plot.cells(room).all(func(cell): return cell in grown.cells), "its room")
 	t.ok(grown.cells.all(func(cell): return Plot.is_land(cell)), "none off the plot")
 
 
-func test_a_signs_growth_leaves_kitchen_builds_out(t):
+func test_a_tills_growth_leaves_kitchen_builds_out(t):
 	var state := _land()
 	var fridge := _build(state, "fridge", Vector2i(40, 3))
-	var prep := _build(state, "prep_table", Vector2i(36, 0))
-	var sign := _build(state, "sign", Vector2i(40, 0), 0, {"sells": []})
-	var grown := Zones.growth(state, state.builds[sign])
+	var prep := _build(state, "prep_table", Vector2i(37, 0))
+	var box := _build(state, Tills.BOX, Vector2i(41, 0))
+	var grown := Zones.growth(state, state.builds[box])
 	t.ok(not Zones.cell_of(state, state.builds[fridge]) in grown.cells, "the fridge's middle tile")
 	t.ok(not Zones.cell_of(state, state.builds[prep]) in grown.cells, "the prep table's middle tile")
 	t.ok(Vector2i(40, 3) in grown.cells, "the fridge's other tile is only room")
 
 
-func test_a_counter_12_from_a_sign_grows_its_zone_and_takes_its_kitchen(t):
+func test_a_counter_12_from_a_box_grows_its_zone_and_takes_its_kitchen(t):
 	var state := _land()
-	var sign := _build(state, "sign", Vector2i(40, 0), 0, {"sells": []})
-	_zone(state, 1, Zones.growth(state, state.builds[sign]).cells)
+	var box := _build(state, Tills.BOX, Vector2i(41, 0))
+	_zone(state, 1, Zones.growth(state, state.builds[box]).cells)
 	var counter := _build(state, "counter", Vector2i(41, 12))
 	var middle := Plot.middle_of(state.builds[counter])
-	t.near(snappedf(middle.distance_to(Plot.middle_of(state.builds[sign])), 0.1), 12.0, "12 from the sign")
+	t.near(snappedf(middle.distance_to(Plot.middle_of(state.builds[box])), 0.1), 12.0, "12 from the box")
 	var fridge := _build(state, "fridge", Vector2i(41, 24))
 	var near := _put(state, Plot.anywhere("prep_table", middle + Vector2(13.9, 0.0), 0))
 	var far := _put(state, Plot.anywhere("prep_table", middle - Vector2(14.0, 0.0), 0))
 	var grown := Zones.growth(state, state.builds[counter])
-	t.eq(grown.zone, 1, "the sign's zone grows")
+	t.eq(grown.zone, 1, "the box's zone grows")
 	t.eq(grown.cells[0], Vector2i(41, 12), "its own tile first")
 	t.ok(Vector2i(42, 24) in grown.cells, "a fridge 12 away")
 	t.ok(Zones.cell_of(state, state.builds[near]) in grown.cells, "a prep table 13.9 away")
@@ -143,14 +144,14 @@ func test_a_counter_12_from_a_sign_grows_its_zone_and_takes_its_kitchen(t):
 
 func test_zones_dont_chain_through_crates(t):
 	var state := _land()
-	var sign := _build(state, "sign", Vector2i(40, 0), 0, {"sells": []})
+	var box := _build(state, Tills.BOX, Vector2i(41, 0))
 	var crate := _build(state, "crate", Vector2i(41, 6))
-	_zone(state, 1, Zones.growth(state, state.builds[sign]).cells + [Vector2i(41, 6)])
-	t.eq(Zones.zone_of(state, crate), 1, "the crate's in the sign's zone")
+	_zone(state, 1, Zones.growth(state, state.builds[box]).cells + [Vector2i(41, 6)])
+	t.eq(Zones.zone_of(state, crate), 1, "the crate's in the box's zone")
 	var counter := _build(state, "counter", Vector2i(41, 15))
 	var middle := Plot.middle_of(state.builds[counter])
 	t.ok(Plot.far_from(middle, Plot.area(state.builds[crate])) <= 10.0, "9 from the crate")
-	t.ok(middle.distance_to(Plot.middle_of(state.builds[sign])) >= 15.0, "15 from the sign")
+	t.ok(middle.distance_to(Plot.middle_of(state.builds[box])) >= 15.0, "15 from the box")
 	var grown := Zones.growth(state, state.builds[counter])
 	t.eq(grown.zone, 0, "its own zone")
 	t.ok(not Vector2i(41, 6) in grown.cells, "the other zone's crate stays there")
@@ -158,17 +159,17 @@ func test_zones_dont_chain_through_crates(t):
 
 func test_growth_skips_kept_out_and_other_zones_but_not_its_own_tile(t):
 	var state := _land()
-	var sign := _build(state, "sign", Vector2i(40, 0), 0, {"sells": []})
+	var box := _build(state, Tills.BOX, Vector2i(41, 0))
 	state.kept_out = {Vector2i(41, 0): true, Vector2i(38, 1): true}
 	_zone(state, 2, [Vector2i(43, 2)])
-	var grown := Zones.growth(state, state.builds[sign])
+	var grown := Zones.growth(state, state.builds[box])
 	t.eq(grown.zone, 0, "a new zone: zone 2 has no shop")
 	t.ok(Vector2i(41, 0) in grown.cells, "its own tile, kept out or not")
 	t.ok(not Vector2i(38, 1) in grown.cells, "a kept-out tile")
 	t.ok(not Vector2i(43, 2) in grown.cells, "another zone's tile")
 	t.ok(Vector2i(39, 1) in grown.cells, "the room beside them")
 	_zone(state, 3, [Vector2i(41, 0), Vector2i(40, 1)])
-	grown = Zones.growth(state, state.builds[sign])
+	grown = Zones.growth(state, state.builds[box])
 	t.eq(grown.zone, 3, "its own tile's zone")
 	t.ok(not Vector2i(41, 0) in grown.cells and not Vector2i(40, 1) in grown.cells, "tiles already in the zone")
 	t.ok(Vector2i(42, 1) in grown.cells, "the rest of the room")
@@ -176,15 +177,15 @@ func test_growth_skips_kept_out_and_other_zones_but_not_its_own_tile(t):
 
 func test_growth_stops_at_600_and_a_full_zone_makes_a_new_one(t):
 	var state := _land()
-	var sign := _build(state, "sign", Vector2i(40, 0), 0, {"sells": []})
+	var box := _build(state, Tills.BOX, Vector2i(41, 0))
 	_zone(state, 1, [Vector2i(41, 0)] + _filler(597))
 	var counter := _build(state, "counter", Vector2i(41, 8))
 	var grown := Zones.growth(state, state.builds[counter])
-	t.eq(grown.zone, 1, "the sign's zone grows")
+	t.eq(grown.zone, 1, "the box's zone grows")
 	t.eq(grown.cells.size(), 2, "to 600 and no more")
 	t.eq(grown.cells[0], Vector2i(41, 8), "its own tile first")
 	_zone(state, 1, [Vector2i(41, 0)] + _filler(599))
-	t.eq(Zones.zone_of(state, sign), 1)
+	t.eq(Zones.zone_of(state, box), 1)
 	grown = Zones.growth(state, state.builds[counter])
 	t.eq(grown.zone, 0, "a full zone: a new one")
 	t.eq(grown.cells[0], Vector2i(41, 8), "with its own tile")
@@ -196,19 +197,19 @@ func test_growth_is_minus_one_with_8_zones(t):
 	var state := _land()
 	for id in range(1, 9):
 		_zone(state, id, [Vector2i(id, 60)])
-	var sign := _build(state, "sign", Vector2i(40, 0), 0, {"sells": []})
-	var grown := Zones.growth(state, state.builds[sign])
+	var box := _build(state, Tills.BOX, Vector2i(41, 0))
+	var grown := Zones.growth(state, state.builds[box])
 	t.eq(grown.zone, -1, "no zone can be made")
 	t.eq(grown.cells.size(), 0, "and nothing taken")
 
 
 func test_storage_joins_the_nearer_of_two_zones(t):
 	var state := _land()
-	var west := _build(state, "sign", Vector2i(24, 0), 0, {"sells": []})
-	var east := _build(state, "sign", Vector2i(35, 0), 0, {"sells": []})
+	var west := _build(state, Tills.BOX, Vector2i(25, 0))
+	var east := _build(state, Tills.BOX, Vector2i(35, 0))
 	_zone(state, 2, [Zones.cell_of(state, state.builds[west])])
 	_zone(state, 1, [Zones.cell_of(state, state.builds[east])])
-	t.eq(Zones.joins(state, state.builds[_build(state, "crate", Vector2i(28, 3))]), 2, "nearer the west sign")
+	t.eq(Zones.joins(state, state.builds[_build(state, "crate", Vector2i(28, 3))]), 2, "nearer the west box")
 	var halfway := _build(state, "crate", Vector2i(30, 3))
 	t.eq(Zones.joins(state, state.builds[halfway], halfway), 1, "a tie goes to the lower id")
 	t.eq(Zones.joins(state, state.builds[_build(state, "crate", Vector2i(30, 14))]), 0, "too far from both")
@@ -219,14 +220,14 @@ func test_storage_joins_the_nearer_of_two_zones(t):
 	t.eq(Zones.joins(state, state.builds[halfway], halfway), 0, "its tile is in a zone already")
 
 
-func test_a_fridge_joins_a_counter_within_14_but_never_a_sign(t):
+func test_a_fridge_joins_a_counter_within_14_but_never_a_box(t):
 	var state := _land()
-	var sign := _build(state, "sign", Vector2i(40, 0), 0, {"sells": []})
-	_zone(state, 1, Zones.growth(state, state.builds[sign]).cells)
+	var box := _build(state, Tills.BOX, Vector2i(40, 0))
+	_zone(state, 1, Zones.growth(state, state.builds[box]).cells)
 	var fridge := _build(state, "fridge", Vector2i(40, 5))
-	t.near(Plot.middle_of(state.builds[fridge]).distance_to(Plot.middle_of(state.builds[sign])), 5.0, "5 from the sign")
+	t.near(snappedf(Plot.middle_of(state.builds[fridge]).distance_to(Plot.middle_of(state.builds[box])), 0.1), 5.0, "5 from the box")
 	t.eq(Zones.zone_at(state, Zones.cell_of(state, state.builds[fridge])), 0, "outside its room")
-	t.eq(Zones.joins(state, state.builds[fridge]), 0, "a fridge never joins for a sign")
+	t.eq(Zones.joins(state, state.builds[fridge]), 0, "a fridge never joins for a box")
 	t.eq(Zones.joins(state, {"what": "crate", "cell": Vector2i(41, 5), "turn": 0}), 1, "a crate there would")
 	var counter := _build(state, "counter", Vector2i(60, 20))
 	_zone(state, 2, [Vector2i(60, 20)])
@@ -237,12 +238,12 @@ func test_a_fridge_joins_a_counter_within_14_but_never_a_sign(t):
 	t.eq(counter, Zones.shops_in(state, 2)[0])
 
 
-func test_a_fridge_on_a_signs_room_works_for_no_zone(t):
+func test_a_fridge_on_a_tills_room_works_for_no_zone(t):
 	var state := _land()
-	var sign := _build(state, "sign", Vector2i(40, 0), 0, {"sells": []})
-	_zone(state, 1, Zones.growth(state, state.builds[sign]).cells)
+	var box := _build(state, Tills.BOX, Vector2i(41, 0))
+	_zone(state, 1, Zones.growth(state, state.builds[box]).cells)
 	var fridge := _build(state, "fridge", Vector2i(40, 3))
-	t.eq(Zones.zone_of(state, fridge), 1, "in the sign's zone")
+	t.eq(Zones.zone_of(state, fridge), 1, "in the box's zone")
 	t.eq(Zones.kitchen_zone(state, state.builds[fridge]), 0, "but back store for the kitchen")
 	_build(state, "counter", Vector2i(38, 2))
 	t.eq(Zones.kitchen_zone(state, state.builds[fridge]), 1, "until a counter's in the zone")
@@ -250,17 +251,17 @@ func test_a_fridge_on_a_signs_room_works_for_no_zone(t):
 
 func test_a_build_being_placed_can_ask_what_it_joins(t):
 	var state := _land()
-	var sign := _build(state, "sign", Vector2i(40, 0), 0, {"sells": []})
+	var box := _build(state, Tills.BOX, Vector2i(41, 0))
 	_zone(state, 1, [Vector2i(41, 0)])
 	t.eq(Zones.joins(state, {"what": "crate", "cell": Vector2i(41, 6), "turn": 0}), 1, "a crate being placed")
 	t.eq(Zones.joins(state, {"what": "shelves", "cell": Vector2i(41, 20), "turn": 0}), 0, "too far")
 	t.eq(Zones.joins(state, {"what": "workbench", "cell": Vector2i(41, 4), "turn": 0}), 0, "not storage")
-	t.eq(Zones.shops_in(state, 1), [sign])
+	t.eq(Zones.shops_in(state, 1), [box])
 
 
 func test_nothing_joins_a_full_zone(t):
 	var state := _land()
-	_build(state, "sign", Vector2i(40, 0), 0, {"sells": []})
+	_build(state, Tills.BOX, Vector2i(41, 0))
 	var crate := {"what": "crate", "cell": Vector2i(41, 4), "turn": 0}
 	_zone(state, 1, [Vector2i(41, 0)] + _filler(598))
 	t.eq(Zones.joins(state, crate), 1, "599 tiles")
@@ -297,13 +298,13 @@ func test_the_lookup_follows_changes(t):
 
 func test_a_zone_says_what_it_has(t):
 	var state := _land()
-	var sign := _build(state, "sign", Vector2i(40, 0), 0, {"sells": ["tomatoes"]})
+	var box := _build(state, Tills.BOX, Vector2i(41, 0), 0, {"till": Tills.only(["tomatoes"])})
 	var crate := _build(state, "crate", Vector2i(42, 2))
 	var fridge := _build(state, "fridge", Vector2i(38, 2))
 	_zone(state, 1, [Vector2i(41, 0), Vector2i(42, 2), Vector2i(39, 2)])
-	t.eq(Zones.shops_in(state, 1), [sign])
+	t.eq(Zones.shops_in(state, 1), [box])
 	t.eq(Zones.storage_in(state, 1), [crate, fridge])
-	t.ok(Zones.sells(state, 1) and Zones.sells(state, 1, "tomatoes"), "a sign for tomatoes")
+	t.ok(Zones.sells(state, 1) and Zones.sells(state, 1, "tomatoes"), "a box for tomatoes")
 	t.ok(not Zones.sells(state, 1, "pumpkins"), "not pumpkins")
 	t.ok(not Zones.serves(state, 1), "no counter")
 	var counter := _build(state, "counter", Vector2i(44, 3), 0, {"left": 2})

@@ -13,7 +13,7 @@ func cafe_short_of_tomatoes() -> void:
 	shop()
 	land.change({"do": "zone_name", "by": SAM, "id": zone, "name": "Cafe"})
 	sell(counter, [])
-	put("sign", Vector2i(24, 1), {"sells": ["tomatoes"]})
+	till_selling(["tomatoes"], Vector2i(24, 1))
 	fill(crate_in, {"tomatoes": 14})
 
 
@@ -22,7 +22,7 @@ func test_the_notes_words(t):
 	shop()
 	land.change({"do": "zone_name", "by": SAM, "id": zone, "name": "Cafe"})
 	sell(counter, [])
-	put("sign", Vector2i(24, 1), {"sells": ["tomatoes"]})
+	till_selling(["tomatoes"], Vector2i(24, 1))
 	fill(crate_in, {"tomatoes": 14})
 	land.state.soil[Vector2i(61, 42)] = {"what": ""}
 	fill(back, {"tomatoes": 9})
@@ -54,17 +54,17 @@ func test_the_note_counts_what_the_tables_reach(t):
 	t.eq(Stocking.note(land.state, zone), "Garden salads: no radishes here. None in the back store.", "")
 
 
-func test_ingredients_come_before_sign_goods(t):
+func test_ingredients_come_before_till_goods(t):
 	shop()
 	land.change({"do": "zone_name", "by": SAM, "id": zone, "name": "Cafe"})
-	put("sign", Vector2i(24, 1), {"sells": ["wood"]})
+	till_selling(["wood"], Vector2i(24, 1))
 	pile_of("wood", 7, Vector2i(40, 30))
 	fill(crate_in, {"tomatoes": 2, "radishes": 2})
 	t.eq(Stocking.note(land.state, zone), "Garden salads: no lettuces here. None in the back store.", "an ingredient it can't make a lot without")
 	fill(crate_in, {"lettuces": 1, "tomatoes": 2, "radishes": 2})
-	t.eq(Stocking.note(land.state, zone), "Cafe is short: 20 wood. 7 on a pile.", "a sold-out sign before a top-up")
+	t.eq(Stocking.note(land.state, zone), "Cafe is short: 20 wood. 7 on a pile.", "a sold-out till before a top-up")
 	fill(crate_in, {"lettuces": 1, "tomatoes": 2, "radishes": 2, "wood": 5})
-	t.eq(Stocking.note(land.state, zone), "Cafe is short: 1 lettuce. None in the back store.", "a top-up before a sign that has some")
+	t.eq(Stocking.note(land.state, zone), "Cafe is short: 1 lettuce. None in the back store.", "a top-up before a till that has some")
 
 
 func test_where_words(t):
@@ -93,8 +93,8 @@ func test_where_words(t):
 
 func test_another_shop_has_some(t):
 	cafe_short_of_tomatoes()
-	var sign := put("sign", Vector2i(50, 20), {"sells": ["pumpkins"]})
-	var farm := Zones.zone_of(land.state, sign)
+	var box := till_selling(["pumpkins"], Vector2i(50, 20))
+	var farm := Zones.zone_of(land.state, box)
 	t.ok(farm != 0 and farm != zone, "")
 	land.change({"do": "zone_name", "by": SAM, "id": farm, "name": "Farm"})
 	var crate := put("crate", Vector2i(50, 22))
@@ -111,14 +111,14 @@ func test_none_in_the_back_store(t):
 func test_a_zone_with_no_shop_has_no_note(t):
 	shop()
 	t.eq(Stocking.note(land.state, 0), "", "the back store")
-	# A zone with only a crate of tomatoes in it, and a sign still being built.
+	# A zone with only a crate of tomatoes in it, and an honesty box still being built.
 	var other: int = land.state.next_zone
 	land.change({"do": "zone", "id": other, "zone": {"name": "Shed", "cells": {Vector2i(50, 20): true, Vector2i(51, 20): true, Vector2i(50, 22): true}, "by": SAM, "is_auto": false, "is_painted": true}})
 	var crate := put("crate", Vector2i(50, 22))
 	fill(crate, {"tomatoes": 3})
-	var sign := put("sign", Vector2i(50, 20), {"sells": ["tomatoes"]})
-	land.set_build(sign, {"left": 5})
-	t.eq([Zones.zone_of(land.state, crate), Zones.zone_of(land.state, sign)], [other, other], "")
+	var box := till_selling(["tomatoes"], Vector2i(50, 20))
+	land.set_build(box, {"left": 5})
+	t.eq([Zones.zone_of(land.state, crate), Zones.zone_of(land.state, box)], [other, other], "")
 	t.eq(Stocking.note(land.state, other), "", "no finished shop")
 	t.eq(Stocking.note(land.state, other + 1), "", "no zone at all")
 

@@ -75,15 +75,16 @@ func drive(seconds: float) -> void:
 		land.traffic.step(0.05)
 
 
-# Without wiping the land: a crate of stock on free grass, and a sign by the road selling it. Gives the crate's id.
+# Without wiping the land: a crate of stock on free grass, an honesty box beside it selling it, and a sign by the road.
+# Gives the crate's id.
 func stock_up(sells: Array, stock: Dictionary, crate_at := Vector2i(27, 2), sign_at := Vector2i(28, 0)) -> int:
 	land.stand(SAM, Vector2(crate_at) + Vector2(0.5, 1.5))
 	var crate := build(SAM, "crate", crate_at)
 	give(SAM, stock)
 	land.request(SAM, "store_all", {"id": crate})
 	land.stand(SAM, Vector2(sign_at) + Vector2(1.0, 1.5))
-	var sign := build(SAM, "sign", sign_at)
-	land.request(SAM, "paint", {"id": sign, "sells": sells})
+	build(SAM, "sign", sign_at)
+	till_selling(sells, crate_at + Vector2i(1, 0))
 	return crate
 
 
@@ -451,7 +452,7 @@ func test_the_driver_gets_out_behind_the_car_and_comes_back(t):
 	t.ok(was_parked, "it parked in a space")
 	t.eq(first, door, "the driver got out at its door")
 	t.ok(map().lanes.has(Vector2i(door.floor())), "in the lane behind it, at %s" % door)
-	t.eq(land.state.money, 16, "four at 4 each")
+	t.eq(paid(), 16, "four at 4 each")
 	t.eq([land.traffic.vehicles.size(), land.traffic.shoppers.size()], [0, 0], "and drove off")
 	t.eq(land.state.in_spaces, {}, "leaving the space empty")
 
@@ -711,7 +712,7 @@ func test_a_hungry_driver_turned_away_while_a_car_moves(t):
 	strip_full()
 	land.state.hour = 12.0
 	land.traffic._until_hungry = 1e9
-	put("counter", Vector2i(31, 2), 0, {"till": {"items": ["garden_salad"], "every_dish": false, "everything": false, "is_open": true}})
+	put("counter", Vector2i(31, 2), 0, {"till": Tills.only(["garden_salad"])})
 	var first := land.traffic.add_hungry(["garden_salad"])
 	t.ok(until(first, Traffic.TURNING_IN), "the first turns in, doing %d" % first.doing)
 	var next := land.traffic.add_hungry(["garden_salad"])
@@ -824,7 +825,7 @@ func test_resting_and_hungry_visitors_use_spaces_too(t):
 	t.eq(land.state.in_spaces, {}, "")
 	land.state.hour = 12.0
 	land.traffic._until_hungry = 1e9
-	var counter := put("counter", Vector2i(31, 2), 0, {"till": {"items": ["garden_salad"], "every_dish": false, "everything": false, "is_open": true}})
+	var counter := put("counter", Vector2i(31, 2), 0, {"till": Tills.only(["garden_salad"])})
 	t.ok(land.traffic._open_counters().has(counter), "the counter's open")
 	var hungry := land.traffic.add_hungry(["garden_salad"])
 	var ate := until_gone(hungry, Dishes.PATIENCE + Dishes.PATIENCE_SEAT + 90.0)

@@ -68,14 +68,14 @@ func _say() -> void:
 		return
 	var state := Session.state
 	var spot := Dishes.counter_for(state, state.builds[id])
-	var away := SignPanel.not_in_a_shop(state, state.builds[spot]) if spot != 0 else ""
+	var away := Zones.not_in_a_shop(state, state.builds[spot]) if spot != 0 else ""
 	var zone := Zones.zone_of(state, spot) if spot != 0 else 0
 	var key := [away, zone]
 	if key != _key or _left <= 0.0:
 		_key = key
 		_left = NOTE_EVERY
 		_shop.text = away if away != "" else Stocking.note(state, zone) if zone != 0 else ""
-		_shop.color = SignPanel.ink_for(_shop.text)
+		_shop.color = Stocking.ink_for(_shop.text)
 	_shop.visible = _shop.text != ""
 
 

@@ -530,7 +530,7 @@ func _things_to_see() -> Array:
 	var state: Dictionary = Session.state
 	for build in state.get("builds", {}).values():
 		if build.get("left", 0) <= 0:
-			out.append({"at": Plot.middle_of(build), "worth": Glances.OURS if build.has("sells") else Glances.BUILT, "what": "build"})
+			out.append({"at": Plot.middle_of(build), "worth": Glances.OURS if build.what in ["sign", "counter", "bell", Tills.BOX] else Glances.BUILT, "what": "build"})
 	for cell in state.get("soil", {}):
 		out.append({"at": Vector2(cell) + Vector2.ONE * 0.5, "worth": Glances.OURS, "what": "soil"})
 	_things = out

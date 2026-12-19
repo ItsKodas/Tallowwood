@@ -15,8 +15,8 @@ func open_up(sells: Array, stock: Dictionary) -> int:
 	var crate := build(SAM, "crate", Vector2i(24, 3))
 	give(SAM, stock)
 	land.request(SAM, "store_all", {"id": crate})
-	var sign := build(SAM, "sign", Vector2i(20, 1))
-	land.request(SAM, "paint", {"id": sign, "sells": sells})
+	build(SAM, "sign", Vector2i(20, 1))
+	till_selling(sells, Vector2i(22, 3))
 	return crate
 
 
@@ -34,7 +34,7 @@ func test_someone_stops_buys_and_leaves(t):
 	var car := land.traffic.add(true, "car", ["wood"])
 	car.many = 4
 	drive(60.0)
-	t.eq(land.state.money, 16, "four at 4 each")
+	t.eq(paid(), 16, "four at 4 each")
 	t.eq(Bag.count(land.state.builds[crate].slots, "wood"), 6, "taken out of the crate")
 	t.eq(land.today.sold, {"wood": {"many": 4, "paid": 16}}, "")
 	t.eq([land.traffic.vehicles.size(), land.traffic.shoppers.size()], [0, 0], "and drove off")
@@ -68,7 +68,7 @@ func test_walled_off_goods_are_not_sold(t):
 			grow(cell, "rock")
 	land.traffic.add(true, "car", ["wood"])
 	drive(60.0)
-	t.eq([land.state.money, land.today.no_way], [0, 1], "couldn't get to it")
+	t.eq([paid(), land.today.no_way], [0, 1], "couldn't get to it")
 	t.eq(land.traffic.vehicles.size(), 0, "and left")
 
 
@@ -79,7 +79,7 @@ func test_taking_the_storage_away_while_someone_shops(t):
 		drive(0.1)
 	land.change({"do": "build", "id": crate, "build": null})
 	drive(60.0)
-	t.eq([land.state.money, land.traffic.vehicles.size()], [0, 0], "they leave with nothing")
+	t.eq([paid(), land.traffic.vehicles.size()], [0, 0], "they leave with nothing")
 
 
 # However busy it gets, nobody's stuck and no two park in one place.
@@ -125,7 +125,8 @@ func test_no_sign_jams_the_highway(t):
 		var crate := build(SAM, "crate", Vector2i(clampi(x, 3, 40), 3))
 		land.set_build(crate, {"slots": [{"item": "wood", "count": 9999}, {"item": "stone", "count": 9999}, null, null]})
 		var sign: int = land.state.next_id
-		land.change({"do": "build", "id": sign, "build": {"what": "sign", "cell": Vector2i(x, 0), "turn": 0, "left": 0, "sells": ["wood", "stone"]}})
+		land.change({"do": "build", "id": sign, "build": {"what": "sign", "cell": Vector2i(x, 0), "turn": 0, "left": 0}})
+		till_selling(["wood", "stone"], Vector2i(clampi(x, 3, 40), 4))
 		land.state.hour = 18.5
 		land.traffic._luck.seed = x
 		drive(600.0)

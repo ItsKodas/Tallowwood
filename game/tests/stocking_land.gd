@@ -126,9 +126,9 @@ func everywhere(item: String, in_state := {}) -> int:
 	return total
 
 
-# A crew's whole land of 6000 builds: eight shops, each a 12x12 zone with a sign selling pumpkins, wood and stone, a counter,
-# a prep table, a fridge, an open menu board and six empty crates set to Food; then fences, posts, crates and flower boxes
-# everywhere else, a quarter of them crates of 5 wood and 5 pumpkins. Straight into the state, then the zones are worked out.
+# A crew's whole land of 6000 builds: eight shops, each a 12x12 zone with an honesty box selling pumpkins, wood and stone,
+# a counter, a prep table, a fridge, an open menu board and six empty crates set to Food; then fences, posts, crates and
+# flower boxes everywhere else, a quarter of them crates of 5 wood and 5 pumpkins. Straight into the state, then the zones are worked out.
 func full_land() -> void:
 	start([SAM])
 	clear_land()
@@ -147,8 +147,8 @@ func full_land() -> void:
 			cells[cell] = true
 		state.zones[i + 1] = {"name": Zones.NEW_NAME % (i + 1), "cells": cells, "by": SAM, "is_auto": false, "is_painted": true}
 		var at := square.position
-		_full_land_build({"what": "sign", "cell": at + Vector2i(1, 1), "sells": ["pumpkins", "wood", "stone"]})
-		_full_land_build({"what": "counter", "cell": at + Vector2i(6, 4), "till": {"items": ["pumpkin_wrap", "fruit_cup"], "every_dish": false, "everything": false, "is_open": true}})
+		_full_land_build({"what": Tills.BOX, "cell": at + Vector2i(1, 1), "till": Tills.only(["pumpkins", "wood", "stone"]), "coins": 0, "notes": []})
+		_full_land_build({"what": "counter", "cell": at + Vector2i(6, 4), "till": Tills.only(["pumpkin_wrap", "fruit_cup"])})
 		_full_land_build({"what": "menu_board", "cell": at + Vector2i(8, 3), "menu": ["pumpkin_wrap", "fruit_cup"], "is_open": true})
 		_full_land_build({"what": "prep_table", "cell": at + Vector2i(3, 5)})
 		_full_land_build({"what": "fridge", "cell": at + Vector2i(3, 6), "slots": Bag.empty(Things.BUILDS.fridge.slots)})

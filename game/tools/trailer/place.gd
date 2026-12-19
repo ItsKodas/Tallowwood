@@ -17,9 +17,10 @@ const FRIDGE := Vector2i(44, 5)
 # Near the front of the counter's queue, so it's the counter's.
 const MENU_BOARD := Vector2i(46, 2)
 const SIGN := Vector2i(38, 0)
-# What the sign shows on its top board, from a crate beside it: what the garden grows.
+# What the honesty box beside the crate sells, from the crate: what the garden grows.
 const GOODS := ["lettuces", "pumpkins"]
 const CRATE := Vector2i(40, 1)
+const BOX := Vector2i(41, 1)
 # Out front and to the side, clear of the queue, for travellers to cook on.
 const BBQ := Vector2i(48, 2)
 const MENU := ["garden_salad", "fruit_cup"]
@@ -72,21 +73,22 @@ static func build(stage, step: String, by := "") -> Array:
 			ids.append(stage.put("fridge", FRIDGE))
 		"counter":
 			var counter: int = stage.put("counter", COUNTER)
-			Session.world.set_build(counter, {"till": _sells_only(MENU)})
+			Session.world.set_build(counter, {"till": Tills.only(MENU)})
 			ids.append(counter)
 		"roof":
 			Session.world.change({"do": "roof", "at": FLOOR.position, "cells": Plot.cells(FLOOR), "what": ROOF.what, "of": ROOF.of,
 					"turn": ROOF.turn, "by": by if by != "" else Session.me, "gives": {}})
 		"sign":
-			var sign: int = stage.put("sign", SIGN)
-			Session.world.set_build(sign, {"sells": GOODS.duplicate()})
-			ids.append(sign)
+			ids.append(stage.put("sign", SIGN))
 			var crate: int = stage.put("crate", CRATE)
 			var slots: Array = Session.state.builds[crate].slots.duplicate(true)
 			for item in GOODS:
 				Bag.put(slots, item, Bag.stack_of(item))
 			Session.world.set_build(crate, {"slots": slots})
 			ids.append(crate)
+			var box: int = stage.put(Tills.BOX, BOX)
+			Session.world.set_build(box, {"till": Tills.only(GOODS), "coins": 0, "notes": []})
+			ids.append(box)
 			var board: int = stage.put("menu_board", MENU_BOARD)
 			Session.world.set_build(board, {"menu": MENU, "is_open": true})
 			ids.append(board)
@@ -198,7 +200,7 @@ static func grow(stage, step: String, ago := 0) -> Array:
 			Session.world.change({"do": "roof", "at": FLOOR.position, "cells": Plot.cells(ROOM), "what": ROOF.what, "of": ROOF.of,
 					"turn": ROOF.turn, "by": Session.me, "gives": {}})
 			var counter_two: int = stage.put("counter", COUNTER_TWO)
-			Session.world.set_build(counter_two, {"till": _sells_only(MENU_TWO)})
+			Session.world.set_build(counter_two, {"till": Tills.only(MENU_TWO)})
 			ids.append(counter_two)
 			ids.append(stage.put("prep_table", PREP_TABLE_TWO))
 			ids.append(stage.put("fridge", FRIDGE_TWO))
@@ -322,8 +324,3 @@ static func build_grown(stage, last_step := "lights") -> void:
 		if step == last_step:
 			break
 	stock()
-
-
-# A till that sells just these dishes.
-static func _sells_only(items: Array) -> Dictionary:
-	return {"items": items.duplicate(), "every_dish": false, "everything": false, "is_open": true}

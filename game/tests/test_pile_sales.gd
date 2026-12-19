@@ -1,16 +1,16 @@
 extends "res://tests/helper.gd"
 
-# Selling from stockpiles, and using them from close by.
+# Stockpiles never sell, even in a shop, and are used from close by.
 
-var sign := 0
+var box := 0
 
 
 func begin() -> void:
 	start([SAM, JO])
 	clear_land()
 	land.traffic._until_next = [1e9, 1e9]
-	sign = build(SAM, "sign", Vector2i(20, 1))
-	land.request(SAM, "paint", {"id": sign, "sells": ["wood"]})
+	build(SAM, "sign", Vector2i(20, 1))
+	box = till_selling(["wood"], Vector2i(22, 3))
 
 
 func drive(seconds: float) -> void:
@@ -25,20 +25,18 @@ func wood_pile(many: int) -> int:
 	return pile
 
 
-func test_a_new_stockpile_beside_a_sign_sells(t):
+func test_a_stockpile_beside_a_till_never_sells(t):
 	begin()
 	var pile := wood_pile(30)
-	t.eq(Bag.count(land.state.builds[pile].slots, "wood"), 30, "")
-	t.eq(Homestead.on_offer(land.state), {"wood": [pile]}, "it's for sale straight away")
+	t.eq([Zones.zone_of(land.state, pile), Bag.count(land.state.builds[pile].slots, "wood")], [Zones.zone_of(land.state, box), 30], "in the shop")
+	t.eq(Homestead.on_offer(land.state), {}, "but not for sale")
 	land.traffic.add(true, "car", ["wood"]).many = 4
 	drive(60.0)
-	t.eq([land.state.money, Bag.count(land.state.builds[pile].slots, "wood")], [4 * Things.ITEMS.wood.price, 26], "a driver bought from it")
-	t.eq(land.request(SAM, "not_for_sale", {"id": pile}), "", "")
-	t.eq(Homestead.on_offer(land.state), {}, "and it can still be kept back")
+	t.eq([paid(), Bag.count(land.state.builds[pile].slots, "wood")], [0, 30], "nobody bought from it")
 
 
-# Every stockpile beside the sign is in its shop, but only what drivers buy goes on the sign.
-func test_only_stockpiles_of_what_drivers_buy_sell(t):
+# Every stockpile beside the till is in its shop, and none of them sell, whatever the till lists.
+func test_no_stockpile_sells(t):
 	begin()
 	# Out of the way.
 	land.stand(JO, Vector2(40.5, 12.5))
@@ -52,23 +50,18 @@ func test_only_stockpiles_of_what_drivers_buy_sell(t):
 		var item: String = Things.BUILDS[what].only[0]
 		give(SAM, {item: 20})
 		land.request(SAM, "store_matching", {"id": id})
-		t.eq([Zones.zone_of(land.state, id), Bag.count(land.state.builds[id].slots, item)], [Zones.zone_of(land.state, sign), 20], what)
+		t.eq([Zones.zone_of(land.state, id), Bag.count(land.state.builds[id].slots, item)], [Zones.zone_of(land.state, box), 20], what)
 		piles[item] = id
-		# Side by side, so every one is near enough the sign to be in its shop.
+		# Side by side, so every one is near enough the box to be in its shop.
 		x += 3
-	land.stand(SAM, Plot.START_SPOTS[0] + PLAYS_AT)
-	t.eq(land.request(SAM, "paint", {"id": sign, "sells": piles.keys()}), "", "")
-	# A sign holds only so many goods, the first it's given.
-	var goods := piles.keys().filter(func(item): return item in Things.GOODS).slice(0, Homestead.MOST_GOODS)
-	t.eq(land.state.builds[sign].sells, goods, "the sign only takes what drivers buy")
-	var offered := {}
-	for item in goods:
-		offered[item] = [piles[item]]
-	t.eq(Homestead.on_offer(land.state), offered, "")
+	for item in piles:
+		t.eq(land.request(SAM, "till_sells", {"id": box, "what": item, "is_on": true}), "", item)
+	t.eq(Homestead.on_offer(land.state), {}, "")
+	t.eq(piles.values().map(func(id): return land.sell(Things.BUILDS[land.state.builds[id].what].only[0], 1, id, Vector2.ZERO)), piles.values().map(func(_id): return 0), "")
 
 
-# Saves from before zones: stockpiles of what drivers buy, which all started out private and never sold, go on sale
-# once, and any made private after that stay out of every shop.
+# Saves from before zones: stockpiles of what drivers buy, which all started out private, go in a shop once, and any made
+# private after that stay out of every shop.
 func test_old_stockpiles_go_on_sale_once(t):
 	begin()
 	var pile := wood_pile(10)
@@ -84,11 +77,11 @@ func test_old_stockpiles_go_on_sale_once(t):
 	var later: Dictionary = old.duplicate(true)
 	var loaded := Homestead.new(old, land.today)
 	t.eq([pile, planks, bare].filter(func(id): return loaded.state.builds[id].has("is_private")), [], "nothing's private any more")
-	t.eq(Homestead.on_offer(loaded.state), {"wood": [pile]}, "")
+	t.ok(Zones.zone_of(loaded.state, pile) != 0, "in a shop")
 	# Made private again after that, it stays out.
 	later.piles_sell = true
 	var again := Homestead.new(later, land.today)
-	t.eq([Zones.zone_of(again.state, pile), Homestead.on_offer(again.state)], [0, {}], "")
+	t.eq(Zones.zone_of(again.state, pile), 0, "")
 
 
 func lay(tiles: Rect2i) -> void:

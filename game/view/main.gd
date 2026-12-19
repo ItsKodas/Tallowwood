@@ -768,10 +768,9 @@ func _on_changed(change: Dictionary) -> void:
 			folks.ground_changed()
 		"plans":
 			_houses.change()
-		"keep", "rest_open":
+		"rest_open", "called":
 			_signs_are_old = true
 		"zone", "zone_name", "zone_cells", "kept_out":
-			_signs_are_old = true
 			var line := zone_line(change, Session.me)
 			if line != "":
 				around.news.say(line, 4.0)
@@ -968,8 +967,9 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		var storage := StoragePanel.new(id)
 		storage.set_up.connect(_set_up)
 		_open(storage)
-	elif build.has("sells"):
-		_open(SignPanel.new(id))
+	elif build.what == "sign":
+		# Until there's somewhere to choose more, the sign only opens and closes the place.
+		Session.ask("open_up", {"is_closed": not Session.state.is_closed})
 	elif Things.BUILDS[build.what].get("makes", false):
 		open_crafting()
 	elif Hands.is_seat(build):
@@ -1298,7 +1298,7 @@ func _open(with: Control) -> void:
 	close_panel()
 	panel = with
 	panel.connect("closed", close_panel)
-	_sounds.play("store_open" if panel is StoragePanel else "sign" if panel is SignPanel else "open_up")
+	_sounds.play("store_open" if panel is StoragePanel else "open_up")
 	add_child(panel)
 	move_child(panel, around.get_index())
 
@@ -1496,7 +1496,9 @@ func _what_now() -> Array:
 			return [{"words": "%d of %d. Fill a watering can here" % [build.get("water", 0), Water.TANK_HOLDS]}]
 		if build.what == "pond":
 			return [{"words": "Click to fill the can"}]
-		return [Keys.part("use_facing"), {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
+		if build.what == "sign":
+			return [Keys.part("use_facing"), {"words": "Open up" if state.is_closed else "Close up"}]
+		return [Keys.part("use_facing"), {"words": "Sleep here"}]
 	if panel is RoofPanel:
 		return []
 	if panel == null and hands.can_put_down() and not hands.has_put_down:

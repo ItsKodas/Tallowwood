@@ -95,3 +95,20 @@ func all_of(item: String) -> int:
 	for one in land.state.builds.values():
 		sum += Bag.count(one.get("slots", []), item)
 	return sum
+
+
+# A finished till that sells these, or Everything here with none. Gives its id.
+func till_selling(items: Array, cell: Vector2i, what := Tills.BOX) -> int:
+	var id: int = land.state.next_id
+	var till := {"items": items.duplicate(), "every_dish": false, "everything": items.is_empty(), "is_open": true}
+	var build := {"what": what, "cell": cell, "turn": 0, "left": 0, "by": SAM, "till": till}
+	if what == Tills.BOX:
+		build.merge({"coins": 0, "notes": []})
+	land.change({"do": "build", "id": id, "build": build})
+	return id
+
+
+# What drivers have paid: the wallet, and every honesty box's coins.
+func paid() -> int:
+	var boxes: Array = land.state.builds.values().filter(func(build): return Tills.is_box(build))
+	return land.state.money + boxes.reduce(func(sum, box): return sum + box.get("coins", 0), 0)

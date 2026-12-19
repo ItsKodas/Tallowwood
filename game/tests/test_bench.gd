@@ -252,10 +252,10 @@ func test_shelves_hold_planks_and_racks_do_not(t):
 func test_drivers_never_buy_planks(t):
 	begin({"planks": 20})
 	var crate := build(SAM, "crate", Vector2i(21, 6))
-	var sign := build(SAM, "sign", Vector2i(22, 1))
+	build(SAM, "sign", Vector2i(22, 1))
 	land.request(SAM, "store_all", {"id": crate})
-	land.request(SAM, "paint", {"id": sign, "sells": ["planks", "wood"]})
-	t.eq([land.state.builds[sign].sells, Homestead.on_offer(land.state)], [["wood"], {}], "")
+	till_selling(["planks", "wood"], Vector2i(22, 6))
+	t.eq([Bag.count(land.state.builds[crate].slots, "planks"), Homestead.on_offer(land.state)], [20, {}], "")
 
 
 func test_making_nonsense(t):

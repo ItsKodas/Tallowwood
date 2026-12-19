@@ -19,6 +19,11 @@ static func is_box(build: Dictionary) -> bool:
 	return build.get("what", "") == BOX
 
 
+# A list of just these, with neither chip on.
+static func only(items: Array) -> Dictionary:
+	return {"items": items.duplicate(), "every_dish": false, "everything": false, "is_open": true}
+
+
 static func fresh(what: String) -> Dictionary:
 	var is_box_kind := what == BOX
 	return {"items": [], "every_dish": not is_box_kind, "everything": true, "is_open": true}

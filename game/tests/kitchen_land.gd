@@ -11,7 +11,7 @@ func drive(seconds: float) -> void:
 
 # What a counter or bell sells when it's to sell just these.
 func only(items: Array) -> Dictionary:
-	return {"items": items, "every_dish": false, "everything": false, "is_open": true}
+	return Tills.only(items)
 
 
 # A counter or bell sells just these from now on.

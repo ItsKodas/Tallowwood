@@ -1186,11 +1186,11 @@ static func _leaves_room(other: Dictionary, vehicle: Dictionary, spot: float, in
 	return between >= needs - 0.001
 
 
-# The middle of the nearest painted sign that's ahead and close enough to read, or any sign at all, or null.
+# The middle of the nearest finished sign that's ahead and close enough to read, or any finished sign at all, or null.
 func _sign_ahead(vehicle: Dictionary, is_read := true) -> Variant:
 	var out: Variant = null
 	for build in _home().state.builds.values():
-		if build.has("sells") and build.left <= 0 and not (is_read and build.sells.is_empty()):
+		if build.what == "sign" and build.left <= 0:
 			var at := Plot.middle(Plot.area(build)).x
 			if vehicle.x > at and (not is_read or _can_decide(vehicle, at)) and (out == null or at > out):
 				out = at
@@ -1345,7 +1345,7 @@ func _rest_chance(hour: float) -> float:
 # A sign with the REST AREA board up that's ahead and close enough to read, or null.
 func _rest_sign_ahead(vehicle: Dictionary) -> Variant:
 	for build in _home().state.builds.values():
-		if build.has("sells") and build.left <= 0 and build.get("rests", false):
+		if build.what == "sign" and build.left <= 0 and build.get("rests", false):
 			var at := Plot.middle(Plot.area(build)).x
 			if _can_decide(vehicle, at):
 				return at
@@ -1353,7 +1353,7 @@ func _rest_sign_ahead(vehicle: Dictionary) -> Variant:
 
 
 func _has_rest_board() -> bool:
-	return _home().state.builds.values().any(func(build): return build.has("sells") and build.left <= 0 and build.get("rests", false))
+	return _home().state.builds.values().any(func(build): return build.what == "sign" and build.left <= 0 and build.get("rests", false))
 
 
 # Whether to pull in for a rest. Only with room left for a semi, and not too many at once.

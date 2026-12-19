@@ -190,8 +190,8 @@ func test_aside_still_moves_on(t):
 	var crate := build(SAM, "crate", Vector2i(24, 3))
 	give(SAM, {"wood": 10})
 	land.request(SAM, "store_all", {"id": crate})
-	var sign := build(SAM, "sign", Vector2i(20, 1))
-	land.request(SAM, "paint", {"id": sign, "sells": ["wood"]})
+	build(SAM, "sign", Vector2i(20, 1))
+	till_selling(["wood"], Vector2i(22, 3))
 	land.traffic.add(true, "car", ["wood"])
 	for i in 4000:
 		if not land.traffic.shoppers.is_empty():
