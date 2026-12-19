@@ -760,7 +760,7 @@ and how to undo it.
 - Test: `game/tests/test_fryer.gd`
 
 **Interfaces:**
-- Consumes: `Frying` (Task 7), `Hot` (Tasks 9 and 10), `home.kitchen.free_off_hand`, `Carry`, `Bag.put`,
+- Consumes: `Frying` (Task 7), `Hot` (Tasks 9 and 10), `home.kitchen.light_fits` and `home.kitchen.free_off_hand`, `Carry`, `Bag.put`,
   `Dishes.HANDS_FULL`, `Dishes.BEATEN`.
 - Produces:
   - The request `"fry"`, checked with `_are(args, {"id": TYPE_INT, "does": TYPE_STRING, "all": TYPE_BOOL, "slot":
@@ -784,7 +784,7 @@ and how to undo it.
         in_by, down_by, shaken_by, lifted_by, well}`, and the news `{"do": "fried", ...}` goes out with the same record
         and `"to_hotbox": n`.
       - `basket` becomes `{}`.
-    - take: `home.kitchen.free_off_hand` first. A dish goes into `plates` (and `warm` gets `{dish, cold_at}`, the hanging batch's own `cold_at`) up to
+    - take: `home.kitchen.light_fits(name)` first (else `Dishes.NO_ROOM_FOR_LIGHT`, nothing changed), then `home.kitchen.free_off_hand`. A dish goes into `plates` (and `warm` gets `{dish, cold_at}`, the hanging batch's own `cold_at`) up to
       `Dishes.PLATES`, else `HANDS_FULL`. Burnt or rotten food goes into the carry as far as it fits, else `no_room()`.
       `hanging` becomes `{}` once it's empty.
     - Every action adds 1 to `acts`, sets `last_by` and sends the news `{"do": "fryer", "id", "did", "by", "at", "many"}`.
