@@ -231,15 +231,16 @@ func put_away_now(walker: Dictionary) -> void:
 				home.change({"do": "build", "id": state.next_id, "build": {"what": "pile", "cell": spot.cell, "turn": 0, "left": 0, "slots": [{"item": item, "count": spot.many}]}})
 
 
-# Where put_away_now puts the item, best first: the zone's storage that wants it, nearest first, then the back store's. Room
-# held for other trips is left for them.
+# Where put_away_now puts the item, best first: the zone's storage that wants it as planning would (Stocking.is_wanted_for),
+# nearest first, then the back store's. Room held for other trips is left for them.
 func _put_away_into(state: Dictionary, zone: int, kind: String, item: String, near: Vector2) -> Array:
 	var reach := Stocking.reach(state, zone) if kind == "menu" else []
 	var out := []
 	for in_zone in ([zone, 0] if zone != 0 else [0]):
 		var ids: Array = Zones.storage_in(state, in_zone).filter(func(id):
 			var build: Dictionary = state.builds[id]
-			return build.what != "fridge" and Storing.wants(build, item) and Homestead.carried_by(state, id) == "" \
+			var is_wanted := Storing.wants(build, item) if in_zone == 0 else Stocking.is_wanted_for(build, kind, item)
+			return build.what != "fridge" and is_wanted and Homestead.carried_by(state, id) == "" \
 				and (in_zone == 0 or kind != "menu" or reach.has(id)) and _room(state, id, item) > 0)
 		var far := {}
 		for id in ids:
@@ -476,9 +477,10 @@ func _drop(walker: Dictionary, stop: Dictionary, build: Dictionary) -> bool:
 	return true
 
 
-# Still in the trip's zone, in reach of its tables for a "menu" drop, and wanting the item.
+# Still in the trip's zone, in reach of its tables for a "menu" drop, and wanting the item as planning would
+# (Stocking.is_wanted_for: a "fill" never goes in storage open to Anything).
 static func _is_for(state: Dictionary, zone: int, kind: String, id: int, build: Dictionary, item: String) -> bool:
-	if Zones.zone_of(state, id) != zone or not Storing.wants(build, item):
+	if Zones.zone_of(state, id) != zone or not Stocking.is_wanted_for(build, kind, item):
 		return false
 	return kind != "menu" or Stocking.reach(state, zone).has(id)
 

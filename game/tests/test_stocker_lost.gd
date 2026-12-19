@@ -343,6 +343,40 @@ func test_a_shift_ends_with_nothing_lost(t):
 	t.eq(land.staff.trips.held, Stocking.no_holds(), "")
 
 
+# A shop that sells stone with none anywhere, a crate of its set up for wood, and its other crate open to Anything: the
+# Stocker carries wood out of the back store to fill the wood crate. Gives the wood crate.
+func wood_fill() -> int:
+	shop()
+	put("sign", Vector2i(24, 4), {"sells": ["stone"]})
+	var wood_crate := put("crate", Vector2i(26, 10))
+	assert(Zones.zone_of(land.state, wood_crate) == zone)
+	land.set_build(wood_crate, {"takes": {"tags": ["Wood"], "items": []}})
+	assert(land.state.builds[crate_in].get("takes") == null)
+	fill(back, {"wood": 40})
+	stocker()
+	return wood_crate
+
+
+# Filling up is only ever for storage set up for the goods, never storage open to Anything: not even put away at once.
+func test_a_fill_put_away_never_goes_in_storage_open_to_anything(t):
+	var wood_crate := wood_fill()
+	t.ok(until(is_carrying, 60.0), "")
+	t.ok(mo().trip.drops.all(func(drop): return drop.kind == "fill"), "a fill: %s" % [mo().trip.drops])
+	var carried := loaded(mo())
+	stuff(wood_crate)
+	var total := everywhere("wood")
+	# Right beside the Anything crate when the shift ends.
+	var walker := mo()
+	walker.way = []
+	walker.at = Vector2(22.5, 12.5)
+	land.state.hour = 16.5
+	t.eq(lost_until_done("wood", total), [], "")
+	t.eq(walker.get("loads", []), [], "nothing in their arms")
+	t.eq(count(crate_in, "wood"), 0, "nothing in the Anything crate")
+	t.eq(count(back, "wood"), 40, "back in the back store, %d of them carried" % carried)
+	t.eq(piles_of("wood"), [], "")
+	t.eq(land.staff.trips.held, Stocking.no_holds(), "")
+
 func test_ingredients_put_away_stay_in_reach(t):
 	shop()
 	var far := put("crate", Vector2i(60, 12))

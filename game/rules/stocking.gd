@@ -464,6 +464,14 @@ static func _is_nearer(one: Array, other: Array) -> bool:
 	return one[0] < other[0] if one[0] != other[0] else one[1] < other[1]
 
 
+# Whether a shop's storage takes the item for this kind of need: wanting it, and for a "fill", set up for it (not open to
+# Anything) and not a stockpile. Planning, drops and putting away at once all go by this.
+static func is_wanted_for(build: Dictionary, kind: String, item: String) -> bool:
+	if kind == "fill":
+		return not Things.is_stockpile(build.what) and Storing.is_set_for(build, item)
+	return Storing.wants(build, item)
+
+
 # The zone's storage a need's goods can go in, best first: set up for the item, then set to Anything, then the rest, and in
 # each band nearest one of the zone's prep tables (for "menu") or its signs, counters and bells. A "menu" need's only in
 # what the tables reach; a "fill" only in storage set up for the item, never a stockpile. Never a fridge, a build in
@@ -493,12 +501,7 @@ static func destinations(state: Dictionary, need: Dictionary, held: Dictionary, 
 	for one in near:
 		var id: int = one[0]
 		var build: Dictionary = one[1]
-		var is_wanted: bool
-		if need.kind == "fill":
-			is_wanted = not Things.is_stockpile(build.what) and Storing.is_set_for(build, item)
-		else:
-			is_wanted = Storing.wants(build, item)
-		if is_wanted:
+		if is_wanted_for(build, need.kind, item):
 			far[id] = one[2]
 	var ids := far.keys()
 	ids.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)

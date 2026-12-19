@@ -135,6 +135,28 @@ func test_a_full_crate_sends_goods_to_the_zones_other_storage(t):
 	t.eq(count(first, "pumpkins"), 0, "")
 
 
+# Wood carried to fill a crate set up for it, which is switched to Anything on the way: it isn't filled, and nor is the
+# shop's other Anything crate. The wood goes back.
+func test_a_fill_never_goes_in_storage_open_to_anything(t):
+	shop()
+	put("sign", Vector2i(24, 4), {"sells": ["stone"]})
+	var wood_crate := put("crate", Vector2i(26, 10))
+	t.eq(Zones.zone_of(land.state, wood_crate), zone, "")
+	land.set_build(wood_crate, {"takes": {"tags": ["Wood"], "items": []}})
+	t.eq(land.state.builds[crate_in].get("takes"), null, "")
+	fill(back, {"wood": 40})
+	stocker()
+	t.ok(until(is_carrying, 60.0), "")
+	t.ok(mo().trip.drops.all(func(drop): return drop.kind == "fill" and drop.id == wood_crate), "a fill: %s" % [mo().trip.drops])
+	land.set_build(wood_crate, {"takes": null})
+	var lost := []
+	t.ok(finish_trip(func(): if everywhere("wood") != 40: lost.append(everywhere("wood"))), "")
+	t.eq(lost, [], "")
+	t.eq(count(wood_crate, "wood"), 0, "not in the crate now open to Anything")
+	t.eq(count(crate_in, "wood"), 0, "nor the other one")
+	t.eq(count(back, "wood"), 40, "back where it came from")
+	t.eq(piles_of("wood"), [], "")
+
 func test_with_no_room_in_the_zone_goods_go_back(t):
 	pumpkin_shop()
 	stocker()
