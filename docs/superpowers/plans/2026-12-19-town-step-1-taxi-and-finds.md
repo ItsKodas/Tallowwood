@@ -9,39 +9,47 @@ pallet. The stop keeps running while you're away, everyone is home by about 5:15
 and what came back.
 
 **Architecture:**
-- **One world, two places.** Each person gets `where`: `"stop"`, `"riding"` or `"town"`. Everyone connected stays `here`,
-  so the clock never stops (`Homestead.tick` returns early when nobody is here, homestead.gd:2296). Only people at the
-  stop count for anything at the stop (`Homestead.at_stop()`).
+- **One world, two places.** Each person gets `where`: `"stop"`, `"riding"` or `"town"`.
+  - Everyone connected stays `here`, so the clock never stops (`Homestead.tick` returns early when nobody is here,
+    homestead.gd:2296).
+  - `people_here()` changes meaning to "here and at the stop", so every check at the stop, including ones Business
+    Management adds, leaves out friends in town.
+  - A new `connected()` (everyone here, wherever they are) drives only the clock, sleep and fast-forward.
 - **Far off in the host's eyes.** The host keeps town players at `Town.OFFSET` (1,000 cells along) plus their place in
-  the town, and riders at `Town.RIDING`. Every reach, serving, pallet and blocking check is then simply too far, and the
-  host refuses stop actions from anyone who isn't there.
-- **Drawn in its own frame.** A PC whose player is in town hides the stop's world nodes and shows `TownView`. TownView
-  draws the town at local cells 0..`Town.SIZE`, inside `Plot.SIZE`, so the indoor and roof shader maps (houses.gd:103-106,
-  sized to `Plot.SIZE` from 0) still cover it. `Folks` is the one boundary: it adds or takes away `Town.OFFSET` between
-  what's drawn and what's sent.
+  the town, and riders at `Town.RIDING_SPOT`. Every reach, serving, pallet and blocking check is then simply too far, and
+  the host refuses stop actions from anyone who isn't there.
+- **One renderer, two worlds.**
+  - A PC whose player is in town shows the town through the same `Houses` and `Builds` Main already has, fed
+    `Town.layout()`, drawn at local cells 0..`Town.SIZE` inside `Plot.SIZE`. So the indoor, roof and lights globals
+    (houses.gd:103-140) have one owner at a time.
+  - While you're in town, changes to the stop still update `Session.state`, but Main doesn't redraw the stop. Coming home
+    redraws it in full, the way joining does.
+  - `Folks` is the one boundary: it adds or takes away `Town.OFFSET` between what's drawn and what's sent.
 - **The town is fixed data** (`Town.layout()`) in the stop's own format (`floors`, `walls`, `roofs`, `builds`), never in
-  the shared state. TownView draws it with its own `Houses` and `Builds`. Only the town's lasting facts are in state:
-  `state.town` (Bert's shelves, who found what, today's trips).
-- **The cab** is game-time data in `state.taxi`: one cab to town, one home. At the stop it's a parked `Traffic` vehicle
-  of a new kind, `"taxi"`, as the ambulance waits (rescue.gd:89-151). At the town rank it's a prop that's always there.
+  the shared state. Only the town's lasting facts are in state: `state.town` (Bert's shelves, who found what, today's
+  trips).
+- **The cab** is game-time data in `state.taxi`. Every PC draws it from that state, at the stop and at the rank. It's never
+  a `Traffic` vehicle, so it can't take anyone's spot, block a car or need traffic's per-kind tables.
 - **Town things are ordinary items** with build kinds that carry `"item"` (as the radio and bell do, things.gd:171, 216),
-  so they're set down at the stop from the hotbar. They have no price and aren't in `Things.GOODS`, so they can never be
-  sold.
+  so they're set down at the stop from the hotbar and only that way. They have no price and aren't in `Things.GOODS`, so
+  they can never be sold.
 
 **Tech Stack:** Godot 4.8, GDScript, gl_compatibility. Tests run headless with `tests/run.gd`.
 
-**Spec:** `docs/superpowers/specs/2026-12-16-town-design.md` (approved 16 December 2026). Read its new section,
-"Settled on 19 December 2026": the owner's calls, and the parts that Business Management changes, win over older lines.
-This plan is the spec's step 1, "first the taxi, a bare street, the sign writer and the second-hand shop, using today's
-people". Steps 2 and 3 are outlined at the end.
+**Spec:** `docs/superpowers/specs/2026-12-16-town-design.md` (approved 16 December 2026). Read its section "Settled on
+19 December 2026": the owner's calls, and the parts that Business Management changes, win over older lines. This plan is
+the spec's step 1, "first the taxi, a bare street, the sign writer and the second-hand shop, using today's people". Steps 2
+and 3 are outlined at the end.
 
-**Depends on:** Business Management step 1 (`docs/superpowers/specs/2026-12-19-business-management-design.md`, branch
-`claude/business-management`, not approved when this was written). The owner chose to build the town after it. If its
-step 1 isn't on `main` when building starts, stop and ask the owner. This plan names what to check once it's in: the
-Business app gone from the phone, `Staff.MOST` = 4, and how tills' lists choose what they may sell.
+**Depends on:**
+- **Business Management step 1a** (tills, the Y screen, the Business app gone), merged into local main. If it isn't, stop
+  and ask. Step 1b (`Staff.MOST` = 4, staff zones) is wanted but doesn't block.
+- **Car parks step 3,** if it has merged by then: re-check every `sim/traffic.gd` line this plan cites (`_get_up`,
+  `_listeners`, the bell) against main before Task 3.
+- After both merge, re-list every `people_here()` call (13 today) and decide each one: at the stop, or `connected()`.
 
 **Where to work:**
-- A fresh worktree from `main`, made when building starts. Never commit to `main`, merge or push.
+- A fresh worktree from `main`, made when building starts. Never push.
 - Paths below are relative to the worktree's `game/` folder.
 - Before the first run, write a git-excluded `game/override.cfg` with:
   - `[application] config/custom_user_dir_name="Godot/app_userdata/Plan Ahead town"`
@@ -51,7 +59,7 @@ Business app gone from the phone, `Staff.MOST` = 4, and how tills' lists choose 
   `timeout 900 godot_console --headless --path . -s tests/run.gd -- res://tests/<file>.gd`.
   - After adding a `class_name`, first run `timeout 300 godot_console --headless --path . --import`.
   - The whole suite is the same command without the file. Run it before each task's commit.
-- Game windows go on the side monitor: `--position 4640,90`.
+- Game windows go on the side monitor: `--position 4640,90`. Try-out scripts go in the scratchpad, never in git.
 - Commit the `.gd.uid` file Godot makes beside each new script.
 - Reference photos never go in git.
 
@@ -60,28 +68,34 @@ Business app gone from the phone, `Staff.MOST` = 4, and how tills' lists choose 
 - **The host decides everything.**
   - Requests go through `Session.ask` → `Homestead.request`.
   - State changes go through `change()` and the static `Homestead.apply`.
-  - New news-only changes (`taxi`, `back_from_town`, `town_bought`) are change kinds `apply` ignores, as `delivered` is.
+  - New news-only changes (`taxi`, `town_bought`) are change kinds `apply` ignores, as `delivered` is.
 - **Three places, one word each:** `Town.STOP := "stop"`, `Town.RIDING := "riding"`, `Town.IN_TOWN := "town"`. A person
   with no `where` is at the stop.
+- **One clock.** Every cab time (`at`, `until`, holds) is in `Pages.now()` units (day × 24 + hour). Hours of the day
+  (`RINGS_FROM`, `LEAVES_BY`, `LAST_HOME`, …) are turned into that with `Taxi.today_at(state, hour)`.
 - **Numbers (owner's or spec's unless marked):**
   - **Fare:** `Taxi.FARE := 10`, a cab each way however many are in it.
+    - Paid as the cab leaves, both ways, as `mini(FARE, state.money)`: money never goes below 0, and nobody is stranded.
   - **When it runs:**
     - Ringing for town from `Taxi.RINGS_FROM := 8.5` until `Taxi.RINGS_UNTIL := 16.0`.
     - The last cab home, `Taxi.LAST_HOME := 17.0`, takes everyone still in town.
+    - `Taxi.LAST_WARNING := 16.75`: town players hear "Wal's last cab goes at five." (*my call*).
   - **Times, in game hours.** A game minute is a real second (`Day.SECONDS_AN_HOUR` 60), so they read as real seconds too:
     - `Taxi.COMES := 5.0 / 60.0`
     - `Taxi.WAITS := 30.0 / 60.0`
-    - `Taxi.HOLDS := 15.0 / 60.0` for each "Coming!" (*my call*)
+    - `Taxi.HOLDS := 25.0 / 60.0` for each "Coming!" (*my call*: walking from the far end of the land to the cab takes
+      about 25 s)
     - `Taxi.HOLDS_AT_MOST := 90.0 / 60.0` after it pulls up (*my call*)
     - `Taxi.WARNS := 10.0 / 60.0`
     - `Taxi.RIDE := 10.0 / 60.0`
     - `Taxi.LEAVES_BY := 16.25`: the latest a cab leaves for town, so nobody arrives after 4:35 pm (*my call*)
-    - `Taxi.DROPS_OFF := 3.0 / 60.0`: how long the cab home stays at the stand once it has dropped people off (*my call*)
-  - **Where the cab waits:** `Taxi.STAND := Vector2(Plot.SIZE.x + 1.0, Plot.LAYBY)`.
-    - The cab is 3 tiles long, from x 87.5 to 90.5. Roadside spots stop at x 84 (`spots_for` clamps to 4..`SIZE.x`-4), and
-      a car parked there ends at 85.5.
-    - So it never takes a diner's spot, a bay or the truck's place (*my call*, from the spec's "verge at the end of your
-      land").
+    - `Taxi.DROPS_OFF := 3.0 / 60.0`: how long the cab home stays drawn at the stand after dropping people off (*my call*)
+    - `Taxi.AFTER_EMPTY := 15.0 / 60.0`: after a cab leaves empty, nobody can ring for this long (*my call*)
+  - **Where the cab waits at the stop:** `Taxi.STAND := Vector2(-6.0, Plot.LAYBY)`.
+    - That's past the land's west end, where traffic on our side has already gone by (it drives towards x 0,
+      traffic.gd:1180), so no car turns in or out across it.
+    - It's within `Plot.WANDERS` (8), so players can walk to it.
+    - (*my call*, replacing the spec's "verge at the end of your land" at the east end, where cars turn in.)
   - **Shops:** open from `Town.OPENS := 9.0` to `Town.SHUTS := 17.0`.
   - **Bert's shelves:**
     - `TownStock.SHOWS := 6` on show at a time.
@@ -90,59 +104,64 @@ Business app gone from the phone, `Staff.MOST` = 4, and how tills' lists choose 
   - **The town pallet:**
     - It comes the next morning at `TownStock.PALLET_HOUR := 8.0`, free.
     - It's one order per day, up to `Pages.STACKS` (8).
-    - It never counts towards `Pages.MOST_ORDERS`.
+    - It never counts towards `Pages.MOST_ORDERS`, and it only ever carries town items.
   - **Drivers noticing finds:** `Traffic.NOTICES_FIND := 0.35`, the chance a driver getting up remarks on a find near
-    their seat instead of the usual remark (*my call*).
-  - **Prices** are in Task 2's table, *my calls* for the balance reviewers.
+    their seat when they would otherwise have given a hint or said nothing (*my call*).
+  - **Prices** are in Task 2's table, *my calls*, checked by the balance reviewer.
 - **The frame.**
   - `Town.SIZE := Vector2i(64, 40)` local cells.
   - The host's town is `Town.OFFSET := Vector2(1000.0, 0.0)` plus local.
   - Riders are kept at `Town.RIDING_SPOT := Vector2(-500.0, 0.0)`.
-- **Town things count the same, and only once** (spec, "What town things do"):
-  - A town build may carry `"counts_as"`: `"string_lights"`, `"lantern"` or `"planter"`, or nothing.
-  - At most one town build counts near any seat: the nearest.
+- **Town things count the same, after what friends made, and only once** (spec, "What town things do"):
+  - A town build may carry `"counts_as"`: `"string_lights"`, `"lantern"` or `"planter"`, or nothing. Seats from town
+    (the bus bench, the tractor-seat stool) have `"seats"` and no `counts_as`.
+  - Near any seat, at most one town build counts: whichever is worth most at that hour, and only if no made build of the
+    same kind is within reach of that seat.
+  - A town build gives no praise to anyone, ever.
   - Nothing in town adds a kind to `Rest.WORTH`, draws a driver, changes patience or pay, or can be sold or promoted.
+  - Town builds are made only by setting down the item. `_place` and the carpentry `want` refuse town kinds.
 - **No real brands, places used respectfully.**
-  - No peak names. The mile post says BRISBANE.
+  - No peak names, and no mountains on the ride card or the town's skyline. The mile post says BRISBANE.
   - Town and shop names exactly: "Tallowwood", "Wal's Cabs", "Lorna's Signs & Neon", "Bert's Old Wares".
 - **Words.**
   - Every word in the game is pixel text, in Australian English.
-  - Nothing overflows at 1090×617.
+  - Nothing overflows at 1090×617 with ten players named with `Looks.NAME_LETTERS` (16) letters each.
+  - `TownWords.names()` lists up to three names, then "and N others".
   - The exact copy is in each task.
 - **Saves.**
   - `SAVE_FORMAT` stays 4. New fields are filled in by `Homestead._init`, and old saves load with a fresh town.
   - Nobody is ever saved in town or riding.
-  - `state.taxi` is emptied on load and at the end of the day.
-  - `state.town` lasts.
+  - `state.taxi` is emptied on load and at the end of the day. `state.town.trips` is emptied at the end of the day.
+  - `state.town` otherwise lasts.
 - **Names.** Anything new holding a player's name goes into `People.rename`: `state.town.found[*].by`,
-  `state.town.trips` keys, `state.taxi.*.by` and `riders`, and town orders' `buyers`. `test_rename`'s sweep must pass.
-- **A stop nobody leaves plays exactly as before.** Every existing test passes unchanged, apart from tests that assert
-  the full list of `Traffic.LENGTHS` keys or the phone's apps. Those gain `"taxi"` and the Taxi app.
+  `state.town.trips` keys, `state.taxi.*.by`, `riders` and `holds` keys, town orders' `buyers`, and town pallets'
+  `from_town`. `test_rename`'s sweep must pass.
+- **A stop nobody leaves plays exactly as before.** Existing tests pass. The only expected edits to existing tests: the
+  phone's app list gains Taxi, `Storing.TAGS` gains "Town", and any test listing every build kind skips `"in": "Town"`.
 
 ## Review Focus
 
-1. **A place message that arrives after the place changed.**
-   - A friend's client sends one more stop position after the host has put them in the cab.
-   - The host drops it, rather than clamping it into the wrong place, so nobody flashes at the stop or lands in town on
-     the wrong tile.
-   - Pinned in Task 3: `test_stale_place_is_dropped`.
+1. **A place message that arrives after the place changed, either way.**
+   - A friend's client sends one more stop position after the host has put them in the cab, or one more town position
+     after the cab home has landed them at the stop.
+   - The host drops it, rather than clamping it, so nobody flashes at the land's edge or lands on the wrong tile.
+   - Pinned in Task 3: `test_stale_place_is_dropped` and `test_stale_town_place_after_home_is_dropped`.
 2. **The day ends, the host saves or quits, or a friend drops out, with people in town or riding.**
-   - Everyone is back at the stop, the cab is gone, and nobody is charged twice.
+   - Everyone is back at the stop, the cab is gone, nobody is charged twice, and nobody offline is carried to town.
    - What they carried follows the usual rule for someone away.
-   - Pinned in Task 3 (`test_saved_in_town_loads_at_stop`, `test_leaving_in_town`) and Task 4
-     (`test_end_of_day_brings_everyone_home`).
+   - Pinned in Task 3 (`test_saved_in_town_loads_at_stop`, `test_leaving_in_town`) and Task 6
+     (`test_end_of_day_brings_everyone_home`, `test_dropping_out_in_the_cab`).
 3. **Money runs short.**
-   - Ringing needs the fare.
-   - The cab home never strands anyone: it takes what's there, down to nothing.
-   - Pinned in Task 4: `test_home_fare_never_strands`.
+   - Ringing needs the fare. Either fare takes what's there, down to nothing, never below.
+   - Pinned in Task 6: `test_fares_never_go_below_zero`.
 4. **Two friends buy the same one-off find in the same tick.**
    - The first gets it. The second hears "Someone's just bought that." and isn't charged.
-   - Pinned in Task 5: `test_one_find_two_buyers`.
+   - Pinned in Task 8: `test_one_find_two_buyers`.
 5. **Joining midway while friends are in town, or while the cab waits.**
    - The joiner arrives at the stop.
-   - They see the waiting cab and its prompt, and the note "Sam and Jo are in town. Ring Wal's Cabs on your phone to join
-     them."
-   - Pinned in Task 11: `test_join_while_friends_in_town`.
+   - They see the waiting cab and its strip, and the note "Sam and Jo are in town. Ring Wal's Cabs on your phone to join
+     them." (after 4 pm: "Sam and Jo are in town, back by five.").
+   - Pinned in Task 12: `test_join_while_friends_in_town`.
 
 ---
 
@@ -158,38 +177,43 @@ Business app gone from the phone, `Staff.MOST` = 4, and how tills' lists choose 
   - `Town.RANK := Vector2(12.0, 19.0)`: the cab at the town rank, facing along +x.
   - `Town.ARRIVES: Array[Vector2]`: ten local spots on the north footpath beside the rank, one per player, as
     `Plot.START_SPOTS`.
-  - `Town.SHOPS := {"lornas": {name, short, rect: Rect2i, keeper: String, hello: String}, "berts": {...}}`.
+  - `Town.SHOPS := {"lornas": {name, short, rect: Rect2i, keeper: String, hellos: Array[String]}, "berts": {...}}`.
   - `static func layout() -> Dictionary`, cached: `{floors, walls, roofs, builds, wild: {}, soil: {}, plans: {},
     wanted: {}, strings: {}}`. Builds are keyed from 1, their own numbering, never the stop's. Display builds carry
     `{"shop": key, "shows": item}` (Lorna's) or `{"shop": "berts", "slot": int}` (Bert's).
   - `static func blocked() -> Obstacles`, cached: `Plot.blocked(layout())`.
   - `static func to_sim(local: Vector2) -> Vector2` and `static func to_local(sim: Vector2) -> Vector2`.
   - `static func is_town_spot(sim: Vector2) -> bool`: within `Rect2(OFFSET, SIZE)`.
-  - `static func clamp_town(sim: Vector2) -> Vector2`: into that rect.
+  - `static func can_walk(local: Vector2) -> bool`: inside `SIZE` (the town's `Plot.can_wander_to`).
   - `static func displays(shop: String) -> Array[int]`: ids of the display builds in that shop, in slot order for Bert's.
   - `static func shop_at(local: Vector2) -> String`: the shop whose rect holds that spot, or "".
   - `static func is_open(hour: float) -> bool`: `OPENS <= hour and hour < SHUTS`.
+  - `static func street() -> Dictionary`: what `TownGround` draws, which isn't in `layout()`: `{"bitumen": Rect2i,
+    "footpaths": [Rect2i], "verandahs": [Rect2i], "facades": [{rect, words}], "sign": Vector2, "gums": [Vector2]}`.
 
 The look, within these rules:
-- **The street:** one main street running along x.
-  - Bitumen on rows y 18..23.
-  - Concrete footpaths on y 16..17 (north) and y 24..25 (south). These are new floor pieces in `Things.PIECES`,
-    `"footpath"` and `"bitumen"`, which nothing at the stop can build (no `"in"` menu entry).
+- **The street:** one main street running along x. `street()` holds it, and Task 4's `TownGround` draws it, so the stop's
+  pieces never change.
+  - Bitumen on rows y 18..23, with a kerb.
+  - Concrete footpaths on y 16..17 (north) and y 24..25 (south).
 - **Shopfronts on the north side** (spec: verandahs on timber posts, painted signs, big front windows, corrugated iron):
-  - Their front walls run along y 16 with glass windows and a door.
-  - Each has a verandah: roof cells over y 16..17 on a row of new `"verandah_post"` builds at y 17.
-  - If `Roofs` won't roof cells with no walls around them, draw the verandah as a TownView prop instead, and say so in the
-    task's report.
+  - Their front walls run along y 16 with glass windows and a door: ordinary stop wall pieces in `layout()`.
+  - Their roofs are ordinary roofs in `layout()`.
+  - Each verandah, over y 16..17, is a `street()` rect that `TownGround` draws as posts and an iron roof of its own,
+    lower than and apart from the shop's roof.
 - **The two shops:**
-  - **Lorna's:** `Rect2i(18, 8, 8, 8)`, keeper "Lorna", hello "Morning! Have a look around, love."
-  - **Bert's:** `Rect2i(28, 7, 10, 9)`, keeper "Bert", hello "G'day. Everything's got a story. Ask me."
-- **Other shopfronts are closed facades**, with no door that opens: a bank, a newsagent and a haberdasher at
+  - **Lorna's:** `Rect2i(18, 8, 8, 8)`, keeper "Lorna", hellos "Have a look around, love.", "Mind the cords, they're
+    live.", "Everything's lit up for you to see.".
+  - **Bert's:** `Rect2i(28, 7, 10, 9)`, keeper "Bert", hellos "G'day. Everything's got a story.", "Have a squiz. No
+    rush.", "Some of this lot's older than me.".
+- **Other shopfronts are closed facades**, with no door that opens: a bank, a newsagency and a haberdasher at
   `Rect2i(4, 8, 12, 8)`, `Rect2i(40, 8, 8, 8)` and `Rect2i(50, 8, 10, 8)`.
-  - The newsagent's window has a lit neon kookaburra (spec: "a neon sign in the window of a shopfront you can't go
+  - Their painted words are BANK, NEWSAGENCY and HABERDASHERY, as pixel textures. No real brands.
+  - The newsagency's window has a lit neon kookaburra (spec: "a neon sign in the window of a shopfront you can't go
     into").
-  - Painted words on facades are pixel textures, never real brands.
   - Step 2 opens three of them as Ray's, Col's and Dot's, so keep their rects.
-- **The south side:** a few closed buildings and two side lanes for looks.
+- **The south side:** the footpath, two benches (the stop's `"bench"` kind) and four gums (the stop's tree look). No
+  buildings.
 - **"TALLOWWOOD":** a town sign at local (2, 21), at the street's west end, where the cab comes in.
 - **Bert's displays:** six display builds (new kinds `"town_table"` 2×1 and `"town_shelf"` 2×1 against a wall), slots
   0..5.
@@ -206,8 +230,8 @@ func test_town_fits_the_drawn_frame(t):
 		t.ok(Rect2i(Vector2i.ZERO, Town.SIZE).has_point(cell), "floor %s inside" % cell)
 
 func test_every_display_and_counter_can_be_walked_to(t):
-	# From every arrival spot, a walker (Walking.step towards it, blocked by Town.blocked()) gets within Homestead.REACH of
-	# the front of every display and both counters, through the shop's door.
+	# From every arrival spot, Route.find(spot, goals, Town.blocked()) reaches within Homestead.REACH of the front of every
+	# display and both counters.
 	...
 
 func test_frames_go_both_ways(t):
@@ -236,20 +260,20 @@ func test_shops_and_hours(t):
 - [ ] **Step 2:** Run `--import`, then `test_town_layout.gd`. Expect FAIL: `Town` not found.
 - [ ] **Step 3: Implement `rules/town.gd`.**
   - Build `layout()` with loops over the rects above.
-  - Walls are edge pieces (`Edges.between`); floors are `{what, drew: "", built: ""}`.
+  - Walls are edge pieces (`Edges.between`); floors are `{what, drew: "", built: ""}` of the stop's floor kinds.
   - Use `Pieces.goes_at` rules, but not `Plot.is_land`, because the town is never land.
-  - Add the new pieces and builds to `Things` with no `"in"`, so build mode never offers them. The stop's
-    `Things.BUILDS` checks must ignore any kind with `"town_only": true`.
+  - `"town_table"` and `"town_shelf"` are added to `Things.BUILDS` in Task 2 with the rest of the town kinds.
 - [ ] **Step 4:** Run `test_town_layout.gd` and the whole suite. Expect PASS, apart from the Bert/Lorna test until Task 2.
 - [ ] **Step 5: Commit** "Town: Tallowwood's main street as fixed data, in its own frame".
 
 ---
 
-### Task 2: What Lorna and Bert sell
+### Task 2: What Lorna and Bert sell, and what it counts for
 
 **Files:**
 - Create: `rules/town_stock.gd` (`class_name TownStock`).
-- Modify: `rules/things.gd` (items and builds), `rules/rest.gd` (counts_as, one town thing a seat).
+- Modify: `rules/things.gd` (items and builds), `rules/rest.gd` (the town rule), `rules/storing.gd` (`TAGS` gains
+  "Town" at the end), `sim/homestead.gd` (`_place` and `_set_down`), `sim/carpentry.gd` (`want`).
 - Test: `tests/test_town_stock.gd`.
 
 **Interfaces:**
@@ -257,23 +281,22 @@ func test_shops_and_hours(t):
   - `TownStock.LORNAS: Array[String]`: Lorna's items, in display order.
   - `TownStock.FINDS: Array[String]`: the 12 one-offs, pool order.
   - `TownStock.ORDINARY: Array[String]`: the 3 repeatable pieces.
-  - `TownStock.ABOUT := {item: {price: int, line: String, the: String, big: bool}}`. `line` is the one line about where
-    it came from (finds and ordinary only). `the` is "the old bowser".
-  - `static func is_town(item: String) -> bool`
-  - `static func is_big(item: String) -> bool`
-  - `static func is_find(item: String) -> bool`
-  - `static func shop_of(item: String) -> String`
-  - `static func price(item: String) -> int`
+  - `TownStock.ABOUT := {item: {price: int, line: String, big: bool}}`. `line` is the one line about where it came from
+    (finds and ordinary only).
+  - `static func is_town(item: String) -> bool`, `is_big`, `is_find`, `shop_of`, `price`.
+  - `static func the(item: String) -> String`: "the old bowser" (the name with its first letter lowered, then "the ").
+  - `static func a(item: String) -> String`: "an old bowser", "a neon star".
   - Every town item is in `Things.ITEMS` with `"stack": 1` and `"tags": ["Town"]`.
-  - Each has a build kind in `Things.BUILDS` with `"item": id`, `"town": true`, an optional `"counts_as"`, and seats or a
-    light where the table says.
+  - Each has a build kind of the same id in `Things.BUILDS` with every field a stop build has, plus `"item": id`,
+    `"in": "Town"`, an optional `"counts_as"`, and `"seats"` or a light where the table says. Build mode's menus never list
+    `"Town"`.
   - Town items join `Things.STORABLE` (they can be kept), never `Things.GOODS`.
-  - `Rest.around()` returns at most one town build: the nearest, counted as its `counts_as`. Town builds with no
-    `counts_as` aren't returned.
+  - `static func Rest.town_counts(in_state: Dictionary, seat: Vector2, hour: float) -> Dictionary`: the one town build
+    that counts near that seat as `{kind, worth}`, or `{}`.
 
 | Item id | Name | Shop | Price | Big | Counts as | Line |
 |---|---|---|---|---|---|---|
-| `neon_open` | Neon OPEN sign | Lorna's | 60 | no | string_lights | Lit while you're open, dark when you're shut. |
+| `neon_open` | Neon OPEN sign | Lorna's | 60 | no | string_lights | |
 | `neon_leaf` | Neon gum leaf | Lorna's | 45 | no | string_lights | |
 | `neon_kookaburra` | Neon kookaburra | Lorna's | 45 | no | string_lights | |
 | `neon_star` | Neon star | Lorna's | 45 | no | string_lights | |
@@ -284,24 +307,31 @@ func test_shops_and_hours(t):
 | `find_bowser` | Old bowser | Bert's | 150 | yes | – | Off a servo that shut in '78. |
 | `find_enamel_sign` | Enamel SERVICE sign | Bert's | 90 | yes | – | Hung over a garage workshop on the old road. |
 | `find_mile_post` | Old mile post | Bert's | 60 | yes | – | BRISBANE 38. Dug up when the road went metric. |
-| `find_bus_bench` | Bus-stop bench | Bert's | 70 | yes | seat | Sat outside the general store till the bus stopped coming. |
+| `find_bus_bench` | Bus-stop bench | Bert's | 70 | yes | – (seats 2) | Sat outside the general store till the bus stopped coming. |
 | `find_drum_planter` | Oil-drum planter | Bert's | 50 | yes | planter | Painted by the kids at the old school in '83. |
 | `find_kero_lamp` | Kerosene lamp | Bert's | 45 | no | lantern | Lit a farmhouse kitchen before the power came through. |
 | `find_rail_lamp` | Railway lamp | Bert's | 55 | no | lantern | Swung on the platform when the line still ran to the coast. |
-| `find_tractor_seat` | Tractor-seat stool | Bert's | 40 | no | seat | A dairy farmer's milking stool, made from his old tractor. |
+| `find_tractor_seat` | Tractor-seat stool | Bert's | 40 | no | – (seats 1) | A dairy farmer's milking stool, made from his old tractor. |
 | `find_cream_can` | Cream can | Bert's | 35 | no | – | Left at the farm gate for the cream truck every morning. |
 | `find_road_map` | Framed road map | Bert's | 40 | no | – | The old highway before the motorway, from a servo window. |
 | `find_servo_clock` | Servo clock | Bert's | 50 | no | – | Kept time over a counter for forty years. Still a bit slow. |
-| `find_esky` | Old metal esky | Bert's | 35 | no | – | Went to every cricket match in the district. |
+| `find_cooler` | Old tin cooler | Bert's | 35 | no | – | Went to every cricket match in the district. |
 | `old_milk_crate` | Milk crate | Bert's | 10 | no | – | There's always one more milk crate. |
 | `old_enamel_jug` | Enamel jug | Bert's | 15 | no | – | Chipped, but it pours. |
 | `old_kero_tin` | Kero tin | Bert's | 10 | no | – | Empty. Bert checked. |
 
-- "seat" means the build has `"seats"`, as the bench and stump do (things.gd:200, rest.gd:29 `SITS`). It adds a seat, not
-  a `WORTH` kind.
-- `neon_open` lights only while `state.is_closed` is false. The other neon and both lamps light at night, as the lantern
-  does.
-- `counts_as` adds nothing to `Rest.WORTH` and gives no `Rest.PRAISE` (nobody built it).
+- `neon_open` lights, and counts, only while the place is open (`state.is_closed` false). The other neon and both lamps
+  light, and count, at night, as the lantern does.
+- Small things go on tables and window ledges the way the radio does (copy `wireless`'s `"rides"` rules). There's no
+  hanging on walls.
+
+The rule in `Rest` (where `around()` gathers what's near a seat):
+1. Town builds are taken out of what `around()` returns.
+2. `town_counts` picks, from town builds within `Rest.WITHIN` with a `counts_as` that's lit (or needs no light), the one
+   worth most at `hour` (`Rest.WORTH[counts_as]` for that time of day), leaving out any kind a made build near the seat
+   already has. Ties go to the nearer.
+3. That one is added back as its `counts_as`, with no `by`.
+4. `Rest.remark` and praise skip any build with `"in": "Town"`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -312,93 +342,121 @@ func test_town_things_can_never_be_sold(t):
 		t.ok(not Things.ITEMS[item].has("price") and not Things.ITEMS[item].has("on_sign"), item)
 		t.eq(Things.ITEMS[item].tags, ["Town"])
 		t.ok(item in Things.STORABLE, item)
-		t.eq(Things.BUILDS[item].item, item)  # a town item's build kind has the same id, as the radio's does
+		t.eq(Things.BUILDS[item].item, item)
 
 func test_twelve_finds_and_three_ordinary(t):
 	t.eq(TownStock.FINDS.size(), 12)
 	t.eq(TownStock.ORDINARY.size(), 3)
 	for item in TownStock.FINDS + TownStock.ORDINARY:
 		t.ok(TownStock.ABOUT[item].line != "", item)
+	t.eq(TownStock.a("find_bowser"), "an old bowser")
+	t.eq(TownStock.the("neon_star"), "the neon star")
 
 func test_a_town_thing_counts_as_what_it_looks_like(t):
-	# A bench and a neon star beside it, at night: the star counts as string_lights, 0.6.
+	# A bench and a neon star beside it, at night: the star counts as string_lights.
 	...
-	t.near(Rest.score(state, seat, 21.0), 0.6, 0.001)
+	t.eq(Rest.town_counts(state, seat, 21.0).kind, "string_lights")
 
-func test_only_one_town_thing_counts_near_a_seat(t):
-	# A drum planter and a kero lamp near one bench, by day: only the nearer counts.
+func test_only_the_best_town_thing_counts(t):
+	# A bench at night with a kero lamp and a neon star within reach: only one counts, the one worth more at night.
+	# Its score equals the score with that one alone.
 	...
-	t.ok(Rest.score(state, seat, 12.0) < Rest.GOOD)
+
+func test_by_day_the_planter_beats_a_nearer_lamp(t):
+	# Kero lamp nearer the seat than the drum planter, at noon: the planter counts.
+	...
+
+func test_a_friends_flowers_come_first(t):
+	# JO's flower box and a drum planter both near one bench: the planter doesn't count, and praise still names JO.
+	...
 
 func test_town_things_alone_never_make_a_good_spot(t):
-	# Every town build within reach of one seat, day and night: below Rest.GOOD.
+	# On bare ground, every town build within reach of one town seat, day and night: below Rest.GOOD.
 	...
 
 func test_boards_and_bowser_count_for_nothing(t):
-	# Only a bowser and a WELCOME board near a seat: Rest.around is empty.
+	# Only a bowser and a WELCOME board near a seat: town_counts is empty.
+	...
+
+func test_neon_open_counts_only_while_open(t):
+	...
+
+func test_town_things_cant_be_placed_or_planned(t):
+	t.eq(land.request(SAM, "place", {"build": {"what": "find_bowser", "at": Vector2i(10, 10)}}), Homestead.NONSENSE)
+	t.eq(land.request(SAM, "want", {"build": {"what": "neon_star", "at": Vector2i(10, 10)}}), Homestead.NONSENSE)
+
+func test_setting_one_down_gives_no_credit(t):
+	# SAM sets a neon star down from the hotbar: the build has by "", and Rest.remark beside it never names SAM.
 	...
 ```
 
 - [ ] **Step 2:** Run. Expect FAIL.
 - [ ] **Step 3: Implement.**
-  - Add the items, builds, `TownStock` and the `Rest.around` rule.
+  - Add the items, builds, `TownStock` and the `Rest` rule.
   - Town builds are 1×1, apart from the bowser, the bus bench and the boards (2×1).
-  - The neon goes on a wall or window ledge the way the radio rides a table: copy `wireless`'s `"rides"` rules.
-- [ ] **Step 4:** Run `test_town_stock.gd`, `test_town_layout.gd` and the whole suite. Expect PASS.
-- [ ] **Step 5:** **After Business Management:** find where a till's list takes items (its `till_sells` request). If it
-  accepts anything outside `Things.GOODS` and the dishes, add `TownStock.is_town(item)` → refuse with "That's not for
-  sale.", plus a test. The road sign's promoted things come from tills' lists, so that covers them too.
-- [ ] **Step 6: Commit** "Town: Lorna's neon and boards, Bert's finds, counted as what they look like, once".
+  - `_place` and carpentry's `want` return `NONSENSE` for `"in": "Town"`. `_set_down` sets `by: ""` for them.
+  - Update `test_storing.gd` for the new tag, and any test listing build kinds to skip `"in": "Town"`.
+- [ ] **Step 4:** Run `test_town_stock.gd`, `test_town_layout.gd`, `test_storing.gd`, `test_rest*.gd` and the whole suite.
+  Expect PASS.
+- [ ] **Step 5: Business Management's tills.** Find where a till's sell list takes items. If it accepts anything outside
+  `Things.GOODS` and the dishes, refuse `TownStock.is_town(item)` with "That's not for sale.", plus a test. The road sign
+  promotes from tills' lists, so that covers it too.
+- [ ] **Step 6: Commit** "Town: Lorna's neon and boards, Bert's finds, counted after what friends made, and only once".
 
 ---
 
 ### Task 3: Where everyone is
 
 **Files:**
-- Modify: `sim/homestead.gd`, `net/session.gd`, `sim/traffic.gd` (listeners, queues), `rules/people.gd`.
+- Modify: `sim/homestead.gd`, `net/session.gd`, `sim/traffic.gd` (listeners, the bell), `rules/people.gd`.
 - Test: `tests/test_where.gd`; existing `tests/test_rename.gd` extended.
 
 **Interfaces:**
 - Consumes: `Town` (Task 1).
 - Produces:
   - `static func Homestead.where_of(in_state: Dictionary, name: String) -> String`, with "" read as `Town.STOP`.
-  - `func Homestead.at_stop() -> Array`: names here and at the stop.
+  - `func Homestead.people_here() -> Array`: **now** names here and at the stop.
+  - `func Homestead.connected() -> Array`: names here, wherever they are.
   - `func Homestead.in_town() -> Array`: names here, in town or riding.
-  - `func Homestead.send_to(name: String, where: String, spot: Vector2) -> void`: sets
-    `person.where = where`, `person.landed = spot` (sim coords), and `_spots[name] = spot`. Clients move their own figure
-    to `landed` when their `where` changes. On the host, Session sets `_places[name].position` to `landed` when it hears
-    that `person` change, so the next places broadcast is right.
+  - `func Homestead.send_to(name: String, where: String, spot: Vector2) -> void`:
+    - Lets go of what the stop holds for them (`_let_go`, below) when leaving the stop.
+    - Sets `person.where`, `person.landed = spot` (sim coords), bumps `person.moves`, and sets `_spots[name] = spot`.
+  - `func Homestead._let_go(name: String) -> void`: the part of `go_away` that frees what someone holds at the stop
+    (`_put_back`, `heading`, `making.put_away`, `rescue.forget`, seat, bed, `out`), shared by both.
   - `Homestead.ANYWHERE: Array[String]`: actions allowed from town or a cab.
   - `Homestead.AWAY := "You're not at the stop."` and `Homestead.IN_THE_CAB := "You're in the cab."`
 
 Rules:
-- **`at_stop()` replaces `people_here()` wherever the stop is meant:**
-  - `more_hands()` (homestead.gd:2503)
-  - `spots_here()` (:659)
-  - the players passed to `crowd.players_at` (:2304-2308)
-  - `Traffic._listeners` (traffic.gd:526) and the bell's "player behind the counter" (traffic.gd:404-408)
-- **`people_here()` stays everywhere else:** the clock gate (:2296), sleep and fast-forward, `end_day`'s sore and
-  passed-out (nobody is in town by then).
+- **`people_here()` means the stop.** `connected()` replaces it at the clock gate (homestead.gd:2296), sleep and
+  fast-forward. Every other call keeps `people_here()`. Re-check all calls after Business Management and car parks
+  merge, and list each decision in the task's report.
+- **`spots_here()`, `more_hands()`, the crowd's players, `Traffic._listeners` and the bell** use `people_here()`, so friends
+  in town are never near anything at the stop.
 - **`ANYWHERE`:** `carry_move`, `carry_send`, `wear_pack`, `shift`, `light`, `order`, `cancel_order`, `zone`,
   `zone_paint`, `not_for_sale`, `put_in_zone`, `private`, `takes`, `paste_takes`, `keep`, `let_go`, `staff_set`,
   `drop_contact`, `ring`, `offer_work`, `parking`, `no_parking`, `chat_over`.
   - Phone and setup things only.
-  - **After Business Management,** add its "from anywhere" requests (its Y screen's) to this list.
+  - Add Business Management's Y-screen requests, by the names its session gives.
 - **The gate in `_request`,** after the asleep check:
-  - Someone in town may use `ANYWHERE` plus Task 4's and Task 5's town actions. Anything else gets `AWAY`.
+  - Someone in town may use `ANYWHERE` plus the town's own actions (Tasks 6 and 8). Anything else gets `AWAY`.
   - A rider may use `ANYWHERE` plus `taxi_go` and `taxi_hop_out`. Anything else gets `IN_THE_CAB`.
-- **Session's place messages:**
-  - In `_hear_player`, a place is checked against the sender's `where`:
-    - **At the stop:** clamp as now.
-    - **In town:** drop it unless `Town.is_town_spot`, then `Town.clamp_town` it.
-    - **Riding:** drop it.
-  - The host's own `move()` follows the same rule.
-  - A dropped place is not stood, and `player_moved` is not emitted for it.
+- **Place messages carry `moves`.**
+  - The client's place message includes `"moves"`: its own person's `moves` as it last saw them.
+  - In `_hear_player`, a place whose `moves` isn't the person's current `moves` is dropped: not stood, no
+    `player_moved`.
+  - A place that passes is checked against `where`: at the stop it's clamped as now; in town it's dropped unless
+    `Town.is_town_spot`; riding, it's dropped.
+  - The host's own `move()` follows the same rules.
+  - On the host, when a `person` change bumps `moves`, Session sets `_places[name].position` to `landed`, so the next
+    places broadcast is right at once.
 - **Coming back:**
   - `_let_in` and `arrive` always set `where = STOP`.
-  - A saved `_places` position that's in town or at `RIDING_SPOT` becomes the player's `START_SPOTS` spot.
-  - `go_away` sets `where = STOP` (they're away, and back at the stop next time, without the fare home).
-- **On load:** `Homestead._init` sets every person's `where` to `STOP`, erases `landed`, and empties `state.taxi`.
+  - A saved `_places` position that's in town or at `RIDING_SPOT` becomes that player's own `START_SPOTS` spot, in the
+    order players are let in.
+  - `go_away` sets `where = STOP` (they're away, and back at the stop next time, with no fare home).
+- **On load:** `Homestead._init` sets every person's `where` to `STOP`, erases `landed`, sets `moves` to 0, and empties
+  `state.taxi`.
+- **Traffic messages** go only to peers at the stop: Session skips players whose `where` isn't `STOP`.
 
 - [ ] **Step 1: Write the failing tests** (`extends "res://tests/helper.gd"` style, two players SAM and JO)
 
@@ -406,8 +464,8 @@ Rules:
 func test_friends_in_town_dont_make_the_stop_busier(t):
 	land.send_to(JO, Town.IN_TOWN, Town.to_sim(Town.ARRIVES[1]))
 	t.near(land.more_hands(), 1.0, 0.001)
-	t.eq(land.at_stop(), [SAM])
-	t.eq(land.people_here().size(), 2)
+	t.eq(land.people_here(), [SAM])
+	t.eq(land.connected().size(), 2)
 
 func test_the_clock_runs_with_everyone_in_town(t):
 	for name in [SAM, JO]: land.send_to(name, Town.IN_TOWN, Town.to_sim(Town.ARRIVES[0]))
@@ -416,6 +474,7 @@ func test_the_clock_runs_with_everyone_in_town(t):
 	t.near(land.state.hour, hour + 1.0, 0.01)
 
 func test_town_refuses_stop_actions(t):
+	land.change({"do": "money", "money": 100})
 	land.send_to(JO, Town.IN_TOWN, Town.to_sim(Town.ARRIVES[1]))
 	t.eq(land.request(JO, "swing", {"slot": 0, "cells": []}), Homestead.AWAY)
 	t.eq(land.request(JO, "order", {"from": "seeds", "goods": {"radish_seeds": 1}, "way": "standard"}), "")
@@ -424,112 +483,247 @@ func test_riders_refuse_stop_actions(t):
 	land.send_to(JO, Town.RIDING, Town.RIDING_SPOT)
 	t.eq(land.request(JO, "store", {"id": crate, "slot": 0, "many": 1}), Homestead.IN_THE_CAB)
 
-func test_no_counter_is_served_from_town(t):
-	# JO's town spot, minus OFFSET, is exactly behind the stop's counter: the bell still rings, and serve fails.
-	...
-
-func test_pallet_drops_where_a_town_friend_would_be(t):
-	# A town spot whose local x, y equal a free roadside tile: Orders.place_by still uses that tile.
+func test_getting_in_lets_go_of_the_stop(t):
+	# JO sits on a bench, then is sent riding: JO's seat is empty and the bench is free for SAM.
 	...
 
 func test_stale_place_is_dropped(t):
-	# Two sessions (playing_together.gd): JO's client sends a stop place after the host put JO in the cab.
+	# Two sessions (playing_together.gd): JO's client sends a stop place with the old moves after the host sent JO riding.
 	# The host's spot for JO stays Town.RIDING_SPOT, and no player_moved is heard for it.
 	...
 
+func test_stale_town_place_after_home_is_dropped(t):
+	# JO in town, then sent to the stop at (2, 1): a late town place with the old moves leaves JO at (2, 1), never at the
+	# land's edge.
+	...
+
 func test_saved_in_town_loads_at_stop(t):
-	# Save with JO in town and the cab waiting; load: JO's where is "stop", state.taxi is empty, JO's place is a START_SPOT.
+	# Save with JO in town; load: JO's where is "stop", state.taxi is empty, JO's place is JO's START_SPOT.
 	...
 
 func test_leaving_in_town(t):
 	# JO drops out in town: here false, where "stop". At day's end JO's carried things go to storage (report.stored_for).
 	...
+
+func test_no_traffic_for_town_players(t):
+	# Two sessions: JO in town hears no traffic messages; SAM at the stop does.
+	...
 ```
 
-Extend `test_rename` so `state.town.found`, `state.town.trips`, `state.taxi` and a town order's `buyers` are all
-renamed.
+Extend `test_rename` so `state.town.found`, `state.town.trips`, `state.taxi` (by, riders, holds), a town order's
+`buyers` and a town pallet's `from_town` are all renamed. (The `state.taxi` and order shapes are Task 6's and Task 8's;
+fill them by hand here.)
 
 - [ ] **Step 2:** Run. Expect FAIL.
 - [ ] **Step 3:** Implement the functions, the gate, the session rules and the rename entries.
-- [ ] **Step 4:** Run `test_where.gd`, `test_rename.gd`, `test_session.gd` and the whole suite. Expect PASS.
+- [ ] **Step 4:** Run `test_where.gd`, `test_rename.gd`, `test_session.gd`, `test_playing_together*.gd` and the whole
+  suite. Expect PASS.
 - [ ] **Step 5: Commit** "Town: three places, and only the stop's people count at the stop".
 
 ---
 
-### Task 4: Wal's Cabs
+### Task 4: The town on screen, and walking in it
+
+**Files:**
+- Create: `view/town/town_ground.gd` (`class_name TownGround`), `view/town/town_folk.gd` (`class_name TownFolk`: the
+  keepers and three locals).
+- Modify: `view/main.gd`, `view/folks.gd`, `view/builds.gd`, `view/houses.gd` (only if a hidden-world flag is needed),
+  `view/hands.gd` and the builder worker (stand down away from the stop), `view/radio/radios.gd` (stop radios silent in
+  town).
+- Test: `tests/test_town_view.gd`, a headless check of the logic. The picture is checked in a window.
+
+**Interfaces:**
+- Consumes: `Town` (Task 1), `where`, `landed` and `moves` (Task 3).
+- Produces:
+  - `Folks.place: String` (`Town.STOP` or `Town.IN_TOWN`).
+  - `Folks.to_sent(spot: Vector2) -> Vector2` and `Folks.to_drawn(sim: Vector2) -> Vector2`, which add or take away
+    `Town.OFFSET` in town.
+  - `Folks.go_to_place(where: String, landed: Vector2) -> void`: switches `place` and puts my figure at `landed` in one
+    call, snapping, never gliding. Other players whose `where` changed snap too.
+  - In town, `Folks.blocked()` returns `Town.blocked()` and walking is bounded by `Town.can_walk`.
+  - Folks draws only players whose `where` matches its `place`. Riders are drawn nowhere.
+  - `Main.shown: Dictionary`: the world being drawn, `Session.state` or `Town.layout()`. `Builds` reads ledge heights
+    and the like from it, never from `Session.state` directly.
+  - `Main.show_place(where: String) -> void`: the only way the screen switches.
+    - **To `IN_TOWN`:**
+      - `empty()`'s panel and build-mode closing.
+      - Hide and stop stepping the stop-only nodes: `_wild, _fields, _strings, _wishes, _move_looks, _crosses, _highway,
+        _no_parking, _car_parks, _land`, and silence `_radios` and `_land_sounds`.
+      - `shown = Town.layout()`; `_houses.show_all(shown)` and `_builds.show_all(shown.builds)`; lights from the town's
+        builds.
+      - Show `TownGround` and `TownFolk`.
+    - **To `STOP`:** hide the town, `shown = Session.state`, and redraw the stop in full the way `_on_joined` does.
+  - **While in town,** `_on_changed` keeps `Session.state` up to date but skips every call that redraws the stop
+    (`_houses.change()` at main.gd:333, 763, 770, 793, `_builds`, lights, sale coins and drivers' words over heads).
+  - **Hands stands down away from the stop.** Tools, swinging, build mode (B), the map (M), crafting (C), storage panels and
+    the Last Table are off, with `Homestead.AWAY` as the hint where a key is pressed. In town, walking, the phone, the
+    backpack (I), Esc and F still work. Riding, only the phone, the backpack and Esc work, and my figure doesn't move.
+  - `TownGround.show(street: Dictionary)`: bitumen, kerbs, footpaths, verandahs (timber posts and a low iron roof), the
+    facades' painted words, the newsagency's neon kookaburra, the TALLOWWOOD sign and the gums.
+  - `TownFolk`:
+    - Lorna and Bert behind their counters, and three locals (one on each bench, one at the newsagency window), as
+      `Person` figures in fixed looks of the existing kinds, still or seated. Drawn on each PC; nothing is sent.
+    - A keeper says one of their hellos over their head when I walk into their shop, once per visit.
+
+- [ ] **Step 1: Write the failing tests**
+
+```gdscript
+func test_folks_sends_town_spots_far_off(t):
+	var folks := Folks.new()
+	folks.place = Town.IN_TOWN
+	t.eq(folks.to_sent(Vector2(20.0, 17.0)), Town.to_sim(Vector2(20.0, 17.0)))
+	t.eq(folks.to_drawn(Town.to_sim(Vector2(20.0, 17.0))), Vector2(20.0, 17.0))
+	folks.free()
+
+func test_folks_draws_only_my_place(t):
+	# JO in town, SAM at the stop: a Folks in town draws JO, and one at the stop draws SAM. A rider is drawn by neither.
+	...
+
+func test_hands_stand_down_in_town(t):
+	# A swing or a build key in town asks nothing of the session.
+	...
+
+func test_stop_changes_wait_while_in_town(t):
+	# In town, a wall built at the stop changes Session.state but not the roof map; back at the stop, the wall is drawn.
+	...
+```
+
+- [ ] **Step 2:** Run. Expect FAIL.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** Run `test_town_view.gd`, `test_folks*.gd`, `test_hands*.gd`, `test_houses*.gd` and the whole suite.
+  Expect PASS.
+- [ ] **Step 5: In a game window, see it working.** Write a try-out script in the scratchpad that hosts alone and calls
+  `send_to(me, IN_TOWN, …)` and back.
+  - Walk the street: verandahs, shop windows, the TALLOWWOOD sign, the benches and the locals.
+  - Go into Lorna's and Bert's: their insides show, and the keepers say hello.
+  - Go back to the stop: it's exactly as it was, with the clock still moving, and a wall built meanwhile is drawn.
+  - Take pictures at dusk light and midday. Time how long the switch takes, and say so in the report.
+- [ ] **Step 6: Commit** "Town: the main street on screen, drawn by the stop's own renderer".
+
+---
+
+### Task 5: The town things themselves
+
+**Files:**
+- Create: `view/town/town_things_look.gd` (`class_name TownThingsLook`).
+- Modify: `view/build_look.gd` (town builds draw through `TownThingsLook`), `view/builds.gd` (neon glow and lamps at
+  night), `view/screen/icon_pictures.gd` (an icon for each town item and a `taxi` icon).
+- Test: `tests/test_town_looks.gd`.
+
+**Interfaces:**
+- Consumes: `TownStock` (Task 2).
+- Produces:
+  - `static func TownThingsLook.make(item: String) -> Node3D`: each of the 23 town items in the One Dusk look (low-poly,
+    drawn at low resolution, dithered). The same model on the town's displays and at the stop.
+  - Families, one maker each:
+    - **Neon:** emissive tube shapes on a dark backing, pink or blue, from one function given a shape's points.
+    - **Boards:** painted timber on two legs, one model with the words as a pixel texture.
+    - **Lamps:** the kero and railway lamps from one maker, with a warm light at night.
+    - **The rest,** one each: bowser (tall rounded pump, glass globe), enamel sign, mile post, bus bench, drum planter,
+      tractor-seat stool, cream can, framed map, servo clock, tin cooler, milk crate, enamel jug, kero tin.
+  - Display builds (`town_table`, `town_shelf`) draw as plain timber.
+
+- [ ] **Step 1: Write the failing test**
+
+```gdscript
+func test_every_town_item_has_a_look_and_icon(t):
+	for item in TownStock.LORNAS + TownStock.FINDS + TownStock.ORDINARY:
+		var node := TownThingsLook.make(item)
+		t.ok(node != null and node.get_child_count() > 0, item)
+		node.free()
+		t.ok(IconPictures.PICTURES.has(item), item)
+	t.ok(IconPictures.PICTURES.has("taxi"))
+```
+
+- [ ] **Step 2:** Run. Expect FAIL.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** Run the test and the whole suite. Expect PASS.
+- [ ] **Step 5: In a game window,** set every item down at the stop with a try-out script, by day and at night. Take
+  pictures, and **show the owner the pictures before the task counts as done.**
+- [ ] **Step 6: Commit** "Town: neon, boards and Bert's finds, drawn in the One Dusk look".
+
+---
+
+### Task 6: Wal's Cabs
 
 **Files:**
 - Create: `sim/taxi.gd` (`class_name Taxi`, held by `Homestead` as `taxi`, stepped in `tick` after `phone`).
-- Modify: `sim/homestead.gd` (requests, `_init`, `end_day`), `sim/traffic.gd` (`LENGTHS` gains `"taxi": 3.0` at the
-  end, `AT_WORK` gains `"taxi"`).
+- Modify: `sim/homestead.gd` (requests, `_init`, `end_day`, `go_away`).
 - Test: `tests/test_taxi.gd`.
 
 **Interfaces:**
-- Consumes: `Homestead.send_to`, `at_stop`, `in_town` (Task 3); `Town` (Task 1).
+- Consumes: `Homestead.send_to`, `people_here`, `in_town` (Task 3); `Town` (Task 1).
 - Produces:
-  - **`state.taxi = {"out": cab, "home": cab}`**, each `{}` when there's none. A cab is
-    `{by: String, doing: "coming"|"waiting"|"going", at: float, until: float, warned: bool, riders: Array}`.
-    - `at` is `Pages.now()` when the cab arrives, or when the ride ends.
+  - **`state.taxi = {"out": cab, "home": cab, "last": cab}`**, each `{}` when there's none. A cab is
+    `{by: String, doing: "coming"|"waiting"|"going", at: float, until: float, warned: bool, riders: Array,
+    holds: {name: float}}`.
+    - `at` is `Pages.now()` when the cab pulls up, or when the ride ends.
     - `until` is when it leaves.
     - `riders` are names, in the order they got in.
+    - `holds` are who pressed "Coming!", and until when.
+  - `state.taxi.empty_until: float`: no ringing before this.
+  - `static func Taxi.today_at(in_state: Dictionary, hour: float) -> float`
   - `Taxi.ring(name: String) -> String`: request `"ring_taxi"`, at the stop only.
   - `Taxi.hop_in(name: String) -> String`: request `"taxi_hop_in"`. At the stop, within `Homestead.REACH +
-    Homestead.REACH_SLACK` of the cab at `STAND`. In town, near `Town.RANK`.
+    Homestead.REACH_SLACK` of the cab's box at `STAND`. In town, near `Town.RANK`.
   - `Taxi.hop_out(name: String) -> String`: request `"taxi_hop_out"`, while the cab is waiting.
-  - `Taxi.coming(name: String) -> String`: request `"taxi_coming"`, anyone at the stop while the out cab waits.
-  - `Taxi.go(name: String) -> String`: request `"taxi_go"`. Only the cab's `by`, who must be in it.
+  - `Taxi.coming(name: String) -> String`: request `"taxi_coming"`, anyone in the cab's place while it waits.
+  - `Taxi.go(name: String) -> String`: request `"taxi_go"`, by the cab's `by`, who is always a rider once anyone's in.
+  - `Taxi.forget(name: String) -> void`: takes someone out of every cab (riders, holds, `by`).
   - `Taxi.step(seconds: float) -> void`
-  - `static func Taxi.home_spot(i: int) -> Vector2`: the i-th landing spot on the verge beside the stand, inside the land.
-  - `Taxi.who_is_in_town(in_state: Dictionary) -> Array` (static)
+  - `static func Taxi.home_spot(i: int) -> Vector2`: the i-th landing spot on the land near the stand, from (1.5, 0.5)
+    along x, freed with `Walking.way_out`.
+  - `static func Taxi.who_is_in_town(in_state: Dictionary) -> Array`: names `here` and in town or riding.
   - News changes:
-    - `{"do": "taxi", "what": "coming"|"here"|"leaving"|"left"|"in_town"|"home", "by": name, "riders": [...]}`
-    - `{"do": "taxi_cab", "cab": "out"|"home", "taxi": cab}`: the state change, applied as `state.taxi[cab] = taxi`.
+    - `{"do": "taxi", "what": "coming"|"here"|"leaving"|"left"|"in_town"|"home"|"last"|"last_warning", "cab": key,
+      "by": name, "riders": [...]}`
+    - `{"do": "taxi_cab", "cab": key, "taxi": cab}`: the state change, applied as `state.taxi[cab] = taxi`.
 
 The life of a cab to town:
 1. **`ring`:**
-   - Refused outside `RINGS_FROM..RINGS_UNTIL`: "Wal's runs to town from 8:30 am to 4 pm."
-   - Refused while there's an out cab: "Wal's already on the way." or "Wal's cab is waiting by the road."
+   - Refused outside `RINGS_FROM..RINGS_UNTIL`: `NOT_RUNNING`.
+   - Refused while there's an out cab: `ON_ITS_WAY` or `WAITING`.
+   - Refused before `empty_until`: `JUST_BEEN`.
    - Refused when `state.money < FARE`: `Orders.TOO_DEAR`.
    - Refused while `awaits_start`.
    - Otherwise the out cab is `{by, doing: "coming", at: now + COMES}`, plus news `coming`.
    - It takes no contact slot and isn't the day's call (spec).
-2. **Pulling up:** on ringing, `traffic.add(true, "taxi")` is merged to pull in at `STAND.x` (the ambulance's way,
-   rescue.gd:89-101). When it parks, or at `at` if it's still short (then force-parked), the cab is `doing: "waiting"`,
-   with `until = now + WAITS`, plus news `here`.
+2. **Pulling up:** at `at`, `doing: "waiting"`, `until = min(now + WAITS, today_at(LEAVES_BY))`, plus news `here`.
 3. **While it waits:**
-   - `hop_in` sends the person to `RIDING` at `RIDING_SPOT` and adds them to `riders`.
-   - `hop_out` sends them back to the stop beside the stand.
-   - `coming` sets `until = min(max(until, now + HOLDS), at + HOLDS_AT_MOST, LEAVES_BY)`.
-   - `go` sets `until = now + WARNS` and `warned = true`, plus news `leaving`.
-   - If `by` hops out, `by` passes to the first rider left.
+   - `hop_in` sends the person to `RIDING` at `RIDING_SPOT` and adds them to `riders`. The first to hop in becomes `by` if
+     `by` isn't riding.
+   - `hop_out` sends them back to the stop at a `home_spot`. If they were `by`, `by` passes to the first rider left.
+   - `coming` sets `holds[name] = now + HOLDS`, then `until = min(max(until, holds[name]), at + HOLDS_AT_MOST,
+     today_at(LEAVES_BY))`.
+   - `go`:
+     - If everyone `people_here()` is a rider, or nobody holds it, the cab leaves now.
+     - Otherwise `until = max(now + WARNS, the latest hold still running)`, still capped as above, `warned = true`, plus
+       news `leaving`.
+   - **When someone drops out** (`go_away` calls `forget`), they leave `riders` and `holds`, and `by` passes on.
 4. **At `until`, with riders:**
-   - The fare is paid (as `Orders._pay`).
-   - The vehicle's `doing` becomes `Traffic.LEAVING`.
+   - The fare, `mini(FARE, state.money)`, is paid (as `Orders._pay`).
    - The cab is `doing: "going"`, `at = now + RIDE`, plus news `left`.
-5. **At `until`, with none:** the vehicle leaves, the cab is emptied, and there's no fare.
+5. **At `until`, with none:** the cab is emptied, there's no fare, and `empty_until = now + AFTER_EMPTY`.
 6. **When the ride ends:**
-   - Each rider is sent to `IN_TOWN` at `Town.to_sim(Town.ARRIVES[i])`, in rider order.
-   - `state.town.trips[name] = {"carried": [], "coming": []}` for each rider.
+   - Each rider still `here` is sent to `IN_TOWN` at `Town.to_sim(Town.ARRIVES[i])`, in rider order.
+   - `state.town.trips[name] = {"carried": [], "coming": []}` for each.
    - The out cab is emptied, plus news `in_town`.
 
-The cab home:
-- `hop_in` in town makes the home cab `{by: first rider, doing: "waiting", until: now + WAITS}` if there's none.
-  The same `hop_in`, `hop_out`, `go` and `coming` rules apply: town players press "Coming!" there.
-- **At `until`:**
-  - The fare is `mini(FARE, state.money)`, never below 0.
-  - The cab is `going`, `at = now + RIDE`.
+The cabs home:
+- `hop_in` in town makes the home cab `{by: name, doing: "waiting", at: now, until: now + WAITS}` if there's none. The
+  same `hop_in`, `hop_out`, `go` and `coming` rules apply, for players in town.
+- **At `until`:** the fare is `mini(FARE, state.money)`; the cab is `going`, `at = now + RIDE`.
 - **When the ride ends:**
-  - Each rider is sent to `STOP` at `Taxi.home_spot(i)`: on the verge beside the stand, freed with `Walking.way_out`.
-  - A `"taxi"` vehicle is added parked at the stand and leaves after `DROPS_OFF`.
-  - News `home`, which Task 7 turns into "back from town".
-- **At `LAST_HOME`:**
-  - Everyone in town who isn't riding goes into a home cab that leaves at once, with news
-    `{"what": "last", ...}`: "Better get you back before the trucks."
-  - A home cab already waiting leaves now.
-- **`end_day` and load:** anyone still riding or in town is sent to the stop at `home_spot`, the cab vehicle goes with
-  the traffic, and `state.taxi` is emptied.
+  - Each rider still `here` is sent to `STOP` at `home_spot(i)`.
+  - The cab stays drawn at the stand for `DROPS_OFF`, plus news `home`.
+- **At `LAST_WARNING`:** news `last_warning`, to players in town.
+- **From `LAST_HOME`, checked every tick:**
+  - A home cab that's waiting leaves now.
+  - Anyone in town who isn't riding goes into the `last` cab, which leaves at once with news `last`, and is a cab home in
+    every other way.
+- **`end_day` and load:** anyone still riding or in town is sent to the stop at `home_spot`, and `state.taxi` is emptied.
 
-- [ ] **Step 1: Write the failing tests**
+- [ ] **Step 1: Write the failing tests** (money set to 100 first in each)
 
 ```gdscript
 func test_ring_and_ride_to_town(t):
@@ -537,13 +731,12 @@ func test_ring_and_ride_to_town(t):
 	t.eq(land.request(SAM, "ring_taxi", {}), "")
 	pass_time(6.0)  # this file's helper: land.tick(0.1) in a loop. COMES is five game minutes, five seconds at speed 1
 	t.eq(land.state.taxi.out.doing, "waiting")
-	t.ok(land.traffic.vehicles.any(func(v): return v.kind == "taxi" and v.doing == Traffic.PARKED))
 	land.stand(SAM, Taxi.home_spot(0))
 	t.eq(land.request(SAM, "taxi_hop_in", {}), "")
 	t.eq(Homestead.where_of(land.state, SAM), Town.RIDING)
 	var money: int = land.state.money
-	t.eq(land.request(SAM, "taxi_go", {}), "")
-	pass_time(11.0)
+	t.eq(land.request(SAM, "taxi_go", {}), "")  # alone, so it leaves now
+	pass_time(1.0)
 	t.eq(land.state.money, money - Taxi.FARE)
 	pass_time(11.0)
 	t.eq(Homestead.where_of(land.state, SAM), Town.IN_TOWN)
@@ -563,80 +756,177 @@ func test_taxis_only_run_in_the_day(t):
 	land.state.hour = 16.0
 	t.eq(land.request(SAM, "ring_taxi", {}), Taxi.NOT_RUNNING)
 
+func test_times_hold_on_any_day(t):
+	# On day 5 at 10 am, a "Coming!" keeps the cab waiting: it doesn't leave at once.
+	...
+
 func test_coming_holds_it_but_not_forever(t):
 	# Presses every 10 s: it leaves by HOLDS_AT_MOST after pulling up, and never after LEAVES_BY.
 	...
 
-func test_lets_go_warns_first(t):
-	# After go, the cab leaves WARNS later, not at once. A friend who hops in during the warning rides too.
+func test_lets_go_never_cuts_a_hold_short(t):
+	# JO presses Coming! and SAM, in the cab, presses go 2 s later: the cab waits for JO's hold, then leaves with JO in it.
 	...
 
-func test_empty_cab_costs_nothing(t):
+func test_lets_go_warns_when_someone_could_still_come(t):
+	# SAM in the cab, JO at the stop, no hold: go leaves WARNS later. A JO who hops in during the warning rides too.
 	...
 
-func test_only_whoever_rang_says_go(t):
-	t.eq(land.request(JO, "taxi_go", {}), Taxi.NOT_YOURS)
-	# ...then SAM hops out, and JO, the first rider left, may.
+func test_empty_cab_costs_nothing_and_rests(t):
+	# The cab waits with nobody in it: it leaves, no fare, and ringing within AFTER_EMPTY is JUST_BEEN.
+	...
+
+func test_whoever_is_in_the_cab_says_go(t):
+	# SAM rings but JO hops in first: JO is by, and may say go. SAM's go is NOT_YOURS until SAM hops in.
+	...
+
+func test_dropping_out_in_the_cab(t):
+	# JO and SAM in the cab, JO is by and drops out: JO isn't in riders, SAM is by, and only SAM arrives in town.
+	...
 
 func test_cab_home_from_the_rank(t):
-	# Both in town: JO hops in at the rank, SAM presses coming, JO goes. After WARNS + RIDE, both are at the stop on the
-	# verge, one fare is paid, and state.taxi.home is empty.
+	# Both in town: JO hops in at the rank, SAM presses coming, JO goes. After the hold and RIDE, both are at the stop on
+	# the land, one fare is paid, and state.taxi.home is empty.
 	...
 
 func test_last_cab_home_takes_everyone(t):
-	# 16:59 with SAM in town and JO riding home: at 17:00 SAM is put in a cab at once. By 17:15 both are at the stop.
+	# 16:59 with SAM in town and JO riding home in the home cab: at 17:00 SAM goes in the last cab. By 17:15 both are home.
 	...
 
-func test_home_fare_never_strands(t):
-	land.change({"do": "money", "money": 4})
-	# ...the cab home still goes, money ends at 0, never below.
+func test_fares_never_go_below_zero(t):
+	# Ring with $25, then $23 of orders before the cab leaves: the out fare takes $2, money is 0. Home from town with $4:
+	# money is 0, never below.
+	...
 
 func test_end_of_day_brings_everyone_home(t):
 	# JO in town, SAM riding: end_day() sends both to the stop and empties state.taxi.
 	...
 
-func test_taxi_stand_never_takes_a_spot(t):
-	# Every Traffic.spots_for() stop's car, parked, ends short of the cab's back at STAND.x - LENGTHS.taxi / 2.
+func test_the_stand_is_clear_of_traffic(t):
+	# For every Traffic.LENGTHS kind parked at spot 4.0, its turn-out ends before STAND.x + 1.5, and STAND is within reach
+	# of the land (Plot.can_wander_to).
 	...
 ```
 
 - [ ] **Step 2:** Run. Expect FAIL.
 - [ ] **Step 3: Implement `sim/taxi.gd`.**
-  - Messages: `NOT_RUNNING := "Wal's runs to town from 8:30 am to 4 pm."`, `ON_ITS_WAY := "Wal's already on the
-    way."`, `WAITING := "Wal's cab is waiting by the road."`, `NOT_YOURS := "Whoever rang Wal says when to go."`,
-    `NO_CAB := "There's no cab to get into."`, `TOO_FAR_CAB := Homestead.TOO_FAR`.
+  - Messages:
+    - `NOT_RUNNING := "Wal's runs to town from 8:30 am to 4 pm."`
+    - `ON_ITS_WAY := "Wal's already on the way."`
+    - `WAITING := "Wal's cab is waiting by the road."`
+    - `JUST_BEEN := "Wal's only just left. Give him a minute."`
+    - `NOT_YOURS := "Whoever's in the cab first says when to go."`
+    - `NO_CAB := "There's no cab to get into."`
   - Requests in `_request`: `ring_taxi`, `taxi_hop_in`, `taxi_hop_out`, `taxi_coming`, `taxi_go`, all with no args.
-  - Town players may use `taxi_hop_in`, `taxi_hop_out`, `taxi_coming` and `taxi_go`.
-- [ ] **Step 4:** Run `test_taxi.gd`, `test_where.gd`, `test_traffic*.gd`, `test_rescue.gd` and the whole suite. Expect
-  PASS.
+- [ ] **Step 4:** Run `test_taxi.gd`, `test_where.gd` and the whole suite. Expect PASS.
 - [ ] **Step 5: Commit** "Town: Wal's Cabs, $10 a cab each way, to town and home again".
 
 ---
 
-### Task 5: Buying in town, and the town pallet
+### Task 7: The cab on screen: the Taxi app, the strip and the ride
+
+**Files:**
+- Create: `view/panels/phone/taxi_app.gd` (`class_name TaxiApp`), `view/town/cab_strip.gd` (`class_name CabStrip`),
+  `view/town/ride_card.gd` (`class_name RideCard`), `view/town/cab_look.gd` (`class_name CabLook`).
+- Modify: `view/panels/phone/phone_panel.gd` (`APPS` gains `TAXI: {"name": "Taxi", "icon": "taxi"}`, a match arm),
+  `view/main.gd`, `view/hands.gd` (F at the cab at the stop), `view/town/town_folk.gd` or Task 4's town hands (F at the
+  rank).
+- Test: `tests/test_taxi_view.gd`.
+
+**Interfaces:**
+- Consumes: `state.taxi`, `Taxi.who_is_in_town`, the requests (Task 6).
+- Produces:
+  - **The Taxi app:**
+    - Top: "Wal's Cabs" and "To Tallowwood, $10 a cab."
+    - One big button: **Ring Wal**, greyed with the reason when it can't (the request's own words).
+    - The cab's state: "On its way", "Waiting by the road: 0:22", "On the road to town".
+    - After 3 pm: "You'd have about 40 minutes in town." (the minutes from arrival to `LAST_HOME`).
+    - "In town: Sam and Jo", or "Nobody's in town." The spec put this on the Business app, which Business Management
+      removes.
+  - **`CabStrip`:** one small pixel-text strip over the hotbar, for whoever is in the cab's place while it waits:
+    - Not in it: "Wal's cab is here for town. 0:22" with **Coming!** (sends `taxi_coming`). After pressing: "You're
+      coming. 0:22".
+    - In it: "In Wal's cab: Sam, Jo. Jo's coming. 0:22", with **Let's go** (only for `by`) and **Hop out**.
+    - After `go`: "Leaving in 0:08…" and no Let's go.
+    - The countdown is worked out from `Pages.now()` and `until` on each PC.
+    - The `here` news shows only on the strip, never in News too.
+  - **F at the cab** is the usual hold-F hint, "[F] Hop in", at the stop (Hands) and at the rank (town).
+  - **`CabLook`:** a cream sedan with a darker stripe and a roof light reading TAXI in pixel letters. No firm livery, no
+    real brand.
+    - Drawn by each PC from `state.taxi`: at `STAND` while waiting or dropping off, and at `Town.RANK` always in town.
+    - Pulling up: it rolls the last 12 tiles along the road and onto the verge over its final 2 s. Leaving: the
+      reverse, onward towards −x.
+  - **`RideCard`:** full screen while `where == RIDING` and the cab is `going`.
+    - A still, dithered dusk-palette picture: gum trunks along the road and the TALLOWWOOD sign ahead (home: the stop's
+      roadside), with "Wal's Cabs. Next stop: Tallowwood." or "Wal's Cabs. Back to the stop." and the riders' names.
+    - No mountains. The game's own music plays through `Music` at the radio's level. The driver isn't seen.
+    - It closes when `where` becomes `IN_TOWN` or `STOP`, and `show_place` runs under it.
+
+- [ ] **Step 1: Write the failing tests** (panel logic as plain functions on each class)
+
+```gdscript
+func test_app_says_whats_happening(t):
+	var day := 3
+	var state := {"day": day, "hour": 9.0 + 8.0 / 60.0, "taxi": {"out": {"doing": "waiting", "until": day * 24 + 9.5}, "home": {}, "last": {}}}
+	t.eq(TaxiApp.status(state), "Waiting by the road: 0:22")
+	t.eq(TaxiApp.in_town_line(["Sam", "Jo"]), "In town: Sam and Jo")
+	t.eq(TaxiApp.in_town_line([]), "Nobody's in town.")
+
+func test_only_by_sees_lets_go(t):
+	t.ok(CabStrip.shows_go({"by": "Sam", "riders": ["Sam", "Jo"]}, "Sam"))
+	t.ok(not CabStrip.shows_go({"by": "Sam", "riders": ["Sam", "Jo"]}, "Jo"))
+
+func test_strip_names_whos_coming(t):
+	t.eq(CabStrip.line({"by": "Sam", "riders": ["Sam"], "holds": {"Jo": 99.0}, "until": 99.0, "warned": false}, "Sam", 98.9 + 0.0), "In Wal's cab: Sam. Jo's coming. 0:06")
+
+func test_strip_only_where_the_cab_is(t):
+	# Out cab waiting: the strip shows at the stop, not in town. Home cab waiting: in town, not at the stop.
+	...
+
+func test_ten_long_names_fit(t):
+	# Ten 16-letter names: the strip, the app and the ride card each fit at 1090×617.
+	...
+```
+
+- [ ] **Step 2:** Run. Expect FAIL.
+- [ ] **Step 3:** Implement. Confirm the phone has no Business app; if it still does, leave it be.
+- [ ] **Step 4:** Run the test, the phone tests and the whole suite. Expect PASS.
+- [ ] **Step 5: In a game window, see it working:**
+  - Ring Wal, watch the cab pull up past the land's west end, walk to it and hop in.
+  - See the strip, press Let's go, see the ride card, and arrive on the main street.
+  - Hop in at the rank and ride home.
+  - Take pictures.
+- [ ] **Step 6: Commit** "Town: ring Wal on the phone, hop in, ride there and back".
+
+---
+
+### Task 8: Buying in town, and the town pallet
 
 **Files:**
 - Create: `sim/town_trade.gd` (`class_name TownTrade`, held by `Homestead` as `town_trade`).
 - Modify: `sim/homestead.gd` (request `"buy"`; `_init` fills `state.town`), `rules/pages.gd` (a hidden `"town"`
-  business), `sim/orders.gd` (town orders don't count or cancel), `view/panels/phone/delivery_app.gd` (skips hidden).
+  business), `sim/orders.gd` (town orders don't count or cancel; the delivered news carries `buyers`),
+  `view/panels/phone/delivery_app.gd` and every phone screen that lists businesses (skip `hidden`, and skip
+  `from == "town"` orders in lists and counts).
 - Test: `tests/test_town_trade.gd`.
 
 **Interfaces:**
 - Consumes: `Town.layout()`, `Town.displays`, `TownStock` (Tasks 1-2); `where_of` (Task 3).
 - Produces:
-  - **`state.town = {shown: Array, found: {item: {by, day}}, changes_on: int, trips: {name: {carried: [items],
-    coming: [items]}}}`.**
+  - **`state.town = {shown: Array, since: Array, found: {item: {by, day}}, changes_on: int, trips: {name: {carried:
+    [items], coming: [items]}}, told: bool}`.**
     - `shown` has `TownStock.SHOWS` entries, one per Bert's slot: a find or ordinary item, or "" for a sold slot until the
       next change.
+    - `since` is the day each slot's item went on show.
   - `TownTrade.buy(name: String, display: int, deliver: bool) -> String`: request `"buy"` with
     `{"display": int, "deliver": bool}`.
   - `static func TownTrade.on_display(in_state: Dictionary, display: int) -> String`: the item there now, or "".
-  - `Pages.BUSINESSES["town"] = {"name": "From town", "short": "Town", "hidden": true, "sells": {}, "standard":
-    {"days": 1, "hour": TownStock.PALLET_HOUR, "fee": 0}, "express": {"days": 1, "hour": TownStock.PALLET_HOUR,
-    "fee": 0}}`
+  - `Pages.BUSINESSES["town"]`: every field the phone screens read (`name: "From town"`, `short: "Town"`, `about: ""`,
+    `sells: {}`), plus `"hidden": true`, and both ways at `{"days": 1, "hour": TownStock.PALLET_HOUR, "fee": 0}`.
   - Today's town order: `{from: "town", goods, paid, by: first buyer, buyers: [names], due, is_out: false}`. There's at
     most one with `from == "town"` and `due` tomorrow.
   - News: `{"do": "town_bought", "by": name, "item": item, "is_coming": bool}`.
+  - The `delivered` change gains `"buyers"` for a town order.
 
 `buy`, in order:
 1. **The buyer:** must be in town. Otherwise `Homestead.AWAY`.
@@ -654,11 +944,12 @@ func test_taxi_stand_never_takes_a_spot(t):
    - A find goes into `found` with `{by: name, day}`, and its `shown` slot becomes "". Ordinary pieces stay shown.
    - Add it to `trips[name].carried` or `.coming`, plus `town_bought` news.
 - **The pallet:**
-  - `Orders.order` and `cancel` refuse `from == "town"` with `NONSENSE`.
+  - `Orders.order` and `cancel` refuse `from == "town"` with `NONSENSE`. Only `buy` makes town orders, and only with town
+    items.
   - `MOST_ORDERS` counts orders whose `from` isn't `"town"`.
   - `Orders.unload` copies `buyers` onto the pallet build as `from_town`.
 
-- [ ] **Step 1: Write the failing tests**
+- [ ] **Step 1: Write the failing tests** (money set to 500 first)
 
 ```gdscript
 func test_small_thing_goes_in_your_bag(t):
@@ -690,7 +981,12 @@ func test_six_phone_orders_still_go_with_a_town_pallet(t):
 	...
 
 func test_town_pallet_is_tagged_with_buyers(t):
-	# SAM and JO both buy big things: one order, buyers [SAM, JO]. Unloaded, the pallet's from_town is [SAM, JO].
+	# SAM and JO both buy big things: one order, buyers [SAM, JO]. Delivered news has buyers; the pallet's from_town is
+	# [SAM, JO].
+	...
+
+func test_phone_never_shows_the_town_order(t):
+	# With a town order due: the Delivery app's orders list and its count leave it out, with no Cancel.
 	...
 
 func test_buying_from_the_stop_is_refused(t):
@@ -699,32 +995,34 @@ func test_buying_from_the_stop_is_refused(t):
 
 - [ ] **Step 2:** Run. Expect FAIL.
 - [ ] **Step 3:** Implement `TownTrade`, the hidden business and the order rules.
-- [ ] **Step 4:** Run `test_town_trade.gd`, `test_orders*.gd`, `test_delivery*.gd` and the whole suite. Expect PASS.
+- [ ] **Step 4:** Run `test_town_trade.gd`, `test_orders*.gd`, `test_delivery*.gd`, `test_phone*.gd` and the whole suite.
+  Expect PASS.
 - [ ] **Step 5: Commit** "Town: buy what you find, carry it home or get it on tomorrow's free town pallet".
 
 ---
 
-### Task 6: Bert's shelves change, and never run dry
+### Task 9: Bert's shelves change, and never run dry
 
 **Files:**
-- Modify: `sim/town_trade.gd`, `sim/homestead.gd` (`end_day` calls `town_trade.morning()`; `_init` fills new and old
-  saves).
+- Modify: `sim/town_trade.gd`, `sim/homestead.gd` (`end_day` calls `town_trade.morning()` and empties `trips`; `_init`
+  fills new and old saves).
 - Test: `tests/test_berts.gd`.
 
 **Interfaces:**
-- Consumes: `state.town` (Task 5).
+- Consumes: `state.town` (Task 8).
 - Produces:
   - `TownTrade.morning() -> Array`: called in `end_day` before the report. Returns the finds newly on show.
-  - `static func TownTrade.fresh_shelves(found: Dictionary, luck: RandomNumberGenerator) -> Array`: six slots for a new
-    or old save.
-  - The morning report gains `"at_berts": [items]` when anything new is on show.
+  - `static func TownTrade.fresh_shelves(found: Dictionary, day: int, luck: RandomNumberGenerator) -> Dictionary`:
+    `{shown, since}` for a new or old save.
+  - The morning report gains `"at_berts": [items]` when anything new is on show, and `"town_news": true` once per save
+    (while `state.town.told` is false, then it's set).
 
 Rules:
 - **A new or old save:** `shown` = up to six unfound finds, from `TownStock.FINDS` in a shuffled order. Any slots left
   get ordinary pieces, in turn. `changes_on = day + CHANGES_EVERY`.
 - **On `changes_on`:**
-  - `CHANGES` slots are refilled with finds that are neither found nor shown. Sold ("") slots go first, then the
-    longest-shown finds.
+  - `CHANGES` slots are refilled with finds that are neither found nor shown. Sold ("") slots go first, then the slots
+    with the oldest `since`.
   - Unsold finds taken off go back to the pool.
   - Any slot that can't get a find gets an ordinary piece.
   - Then `changes_on += CHANGES_EVERY`.
@@ -739,15 +1037,19 @@ func test_six_on_show_from_the_start(t):
 	t.eq(shown.filter(func(i): return TownStock.is_find(i)).size(), 6)
 
 func test_a_couple_change_every_three_days(t):
-	# Days 1..3: no change. End of day 3: exactly 2 slots differ, and at_berts names them.
+	# Days 1..3: no change. End of day 3: exactly 2 slots differ, the two oldest, and at_berts names them.
 	...
 
 func test_never_runs_dry(t):
 	# Mark 11 of 12 found: the shelves show 1 find and 5 ordinary pieces. Mark all 12: 6 ordinary.
 	...
 
-func test_old_save_gets_fresh_shelves(t):
-	# A state without "town": Homestead._init fills it, six on show, nothing found.
+func test_old_save_gets_fresh_shelves_and_one_note(t):
+	# A state without "town": Homestead._init fills it, six on show, nothing found. The first morning report has town_news;
+	# the second doesn't.
+	...
+
+func test_trips_are_forgotten_overnight(t):
 	...
 ```
 
@@ -758,26 +1060,28 @@ func test_old_save_gets_fresh_shelves(t):
 
 ---
 
-### Task 7: Who went, what came back, and who found it
+### Task 10: Who went, what came back, and who found it
 
 **Files:**
 - Modify: `rules/rest.gd` (find remarks), `sim/traffic.gd` (`_get_up`), `view/main.gd` (`_on_changed` cases),
-  `view/panels/morning_card.gd` (the Bert's line), the selection card text for town builds and town pallets.
+  `view/panels/morning_card.gd` (the Bert's line and the once-only town line), the selection card text for town builds
+  and town pallets.
 - Create: `rules/town_words.gd` (`class_name TownWords`: every line below as a static function, so tests check text
   without a window).
 - Test: `tests/test_town_words.gd`.
 
 **Interfaces:**
-- Consumes: the news from Tasks 4-6; `state.town.found`.
+- Consumes: the news from Tasks 6, 8 and 9; `state.town.found`.
 - Produces:
-  - `static func TownWords.taxi(change: Dictionary, me: String) -> String`. Lines, with `%s` names joined by
-    `TownWords.names()` ("Sam", "Sam and Jo", "Sam, Jo and Kim"):
+  - `static func TownWords.names(names: Array) -> String`: "Sam", "Sam and Jo", "Sam, Jo and Kim", "Sam, Jo, Kim and 7
+    others".
+  - `static func TownWords.taxi(change: Dictionary, me: String) -> String`. Lines:
     - `coming`: "%s rang Wal's Cabs. The cab's on its way."
-    - `here`: "Wal's cab is here for town. Hop in?"
     - `leaving`: "Wal's leaving for town in 10 seconds."
-    - `left`: "%s went to town."
+    - `left`: "%s went to town." To everyone, wherever they are, apart from the riders.
+    - `last_warning`: "Wal's last cab goes at five."
     - `last`: "Better get you back before the trucks."
-    - The rider's own `in_town` and `home` have no line: the ride card says it.
+    - `here`, `in_town` and `home` have no line: the strip and the ride card say them.
   - `static func TownWords.back(name: String, trip: Dictionary) -> String`, for `home`, once per rider, to everyone at the
     stop:
     - "%s's back from town with a neon star."
@@ -788,17 +1092,22 @@ func test_old_save_gets_fresh_shelves(t):
   - `static func TownWords.pallet(buyers: Array) -> String`: "From town: Sam and Jo".
   - `static func TownWords.at_berts(items: Array) -> String`: "Something new at Bert's: an old bowser." (one line on the
     morning card).
+  - `static func TownWords.town_news() -> String`: "Wal's Cabs runs to Tallowwood now. Ring him from your phone." (once,
+    on the morning card).
+  - `static func TownWords.join_note(in_town: Array, hour: float) -> String`: "Sam and Jo are in town. Ring Wal's Cabs on
+    your phone to join them.", or from 4 pm "Sam and Jo are in town, back by five."
   - `static func Rest.find_remark(in_state: Dictionary, at: Vector2, luck: RandomNumberGenerator) -> String`:
     - For a finished find build within `Rest.WITHIN`, one of:
-      - "Who found the {thing}?"
-      - "{by} found the {thing}? Good eye."
-      - "Haven't seen {thing_a} like that since I was a kid."
-    - `{thing}` is `TownStock.ABOUT[item].the` without "the ". `thing_a` is "an old bowser".
+      - "Who found {the}?"
+      - "{by} found {the}? Good eye."
+      - "Haven't seen {a} like that since I was a kid."
+    - `{the}` and `{a}` are `TownStock.the` and `TownStock.a`. `{by}` is `state.town.found[item].by`; when that person
+      isn't known any more, the first line is used.
     - "" when there's no find nearby.
-- **In `_get_up`:** with chance `NOTICES_FIND`, a non-empty `find_remark` is said instead of `Rest.remark`. It adds
-  nothing to `today.praised` (spec: a remark with no numbers behind it).
+- **In `_get_up`:** with chance `NOTICES_FIND`, a non-empty `find_remark` is said **only when** `Rest.remark` would have
+  given a hint or nothing. Praise for a friend's build is never replaced. It adds nothing to `today.praised`.
 - **Where each line shows (Main `_on_changed`):**
-  - `taxi` lines show through `around.news.say` to players at the stop. `here` lasts until the cab goes.
+  - `taxi` lines show through `around.news.say` to the players each names.
   - `back` shows to everyone at the stop.
   - The `delivered` line for `from == "town"` uses `TownWords.pallet(change.buyers)` + ". Click the pallet by the road
     to unpack it".
@@ -809,6 +1118,7 @@ func test_old_save_gets_fresh_shelves(t):
 func test_names_read_naturally(t):
 	t.eq(TownWords.names(["Sam"]), "Sam")
 	t.eq(TownWords.names(["Sam", "Jo", "Kim"]), "Sam, Jo and Kim")
+	t.eq(TownWords.names(["A", "B", "C", "D", "E"]), "A, B, C and 2 others")
 
 func test_back_from_town(t):
 	t.eq(TownWords.back("Koda", {"carried": ["neon_star"], "coming": ["find_bowser"]}),
@@ -816,15 +1126,20 @@ func test_back_from_town(t):
 	t.eq(TownWords.back("Koda", {"carried": [], "coming": []}), "Koda's back from town.")
 
 func test_drivers_ask_who_found_it(t):
-	# A finished find_bowser found by SAM beside a bench: find_remark is one of the three, with "old bowser" and "Sam".
+	# A finished find_bowser found by SAM beside a bench: find_remark is one of the three, with "the old bowser" and "Sam".
+	...
+
+func test_find_remarks_never_replace_praise(t):
+	# JO's planted flower box and SAM's bowser beside one bench: 200 visitors get up; every remark that would have praised
+	# JO still does.
 	...
 
 func test_finds_add_no_praise(t):
-	# A visitor gets up beside the bowser 50 times: today.praised has no new entry for SAM from it.
+	# A visitor gets up beside the bowser 50 times: today.praised has no new entry from it.
 	...
 
 func test_every_town_line_fits(t):
-	# Each line with the longest player name (Homestead.PLACE_LETTERS letters) fits News at 1090×617.
+	# Each line with ten 16-letter names fits News at 1090×617.
 	...
 ```
 
@@ -835,196 +1150,44 @@ func test_every_town_line_fits(t):
 
 ---
 
-### Task 8: The Taxi app, the cab and the prompts
+### Task 11: Looking closer, and buying
 
 **Files:**
-- Create: `view/panels/phone/taxi_app.gd` (`class_name TaxiApp`), `view/town/taxi_prompt.gd` (`class_name TaxiPrompt`),
-  `view/town/cab_panel.gd` (`class_name CabPanel`).
-- Modify: `view/panels/phone/phone_panel.gd` (`APPS` gains `TAXI: {"name": "Taxi", "icon": "taxi"}`, a match arm),
-  `view/screen/icon_pictures.gd` (a `taxi` icon), `view/vehicle_look.gd` (`_taxi` builder and constants),
-  `view/main.gd`, `view/folks.gd` (riders aren't drawn).
-- Test: `tests/test_taxi_view.gd`.
+- Create: `view/town/buy_card.gd` (`class_name BuyCard`), `view/town/town_hands.gd` (`class_name TownHands`).
+- Modify: `view/main.gd`, `view/town/town_folk.gd` (price tags).
+- Test: `tests/test_buy_card.gd`.
 
 **Interfaces:**
-- Consumes: `state.taxi`, `Taxi.who_is_in_town`, the requests (Task 4).
+- Consumes: `TownTrade.on_display`, `TownStock.ABOUT`, the `buy` request and its words (Task 8), `TownThingsLook` (Task 5).
 - Produces:
-  - **The Taxi app:**
-    - Top: "Wal's Cabs" and "To Tallowwood, $10 a cab."
-    - One big button: **Ring Wal**, greyed with the reason when it can't (the request's own words).
-    - The cab's state: "On its way", "Waiting by the road: 0:22", "On the road to town".
-    - "In town: Sam, Jo", or "Nobody's in town." The spec put this on the Business app, which goes with Business
-      Management.
-  - **`TaxiPrompt`:** a small pixel-text strip over the hotbar for players at the stop while the out cab waits.
-    - "Wal's cab is here for town. Hop in? 0:22" with a **Coming!** button, which sends `taxi_coming`.
-    - The countdown is worked out from `state.hour` and `until` on each PC.
-    - F at the cab is the usual hold-F hint: "[F] Hop in".
-  - **`CabPanel`:** for riders while their cab waits, at the stop or at the rank.
-    - "In Wal's cab: Sam, Jo. Leaving in 0:22", with **Let's go** (only for `by`) and **Hop out**.
-    - After `go`: "Leaving now…" and no buttons.
-  - **`VehicleLook._taxi`:** a cream sedan with a darker stripe and a roof light reading TAXI in pixel letters. No firm
-    livery, no real brand.
-
-- [ ] **Step 1: Write the failing tests** (panel logic as plain functions on each class)
-
-```gdscript
-func test_app_says_whats_happening(t):
-	t.eq(TaxiApp.status({"out": {"doing": "waiting", "until": 9.5}, "home": {}}, 9.0 + 8.0 / 60.0), "Waiting by the road: 0:22")
-	t.eq(TaxiApp.in_town_line(["Sam", "Jo"]), "In town: Sam and Jo")
-	t.eq(TaxiApp.in_town_line([]), "Nobody's in town.")
-
-func test_only_whoever_rang_sees_lets_go(t):
-	t.ok(CabPanel.shows_go({"by": "Sam", "riders": ["Sam", "Jo"]}, "Sam"))
-	t.ok(not CabPanel.shows_go({"by": "Sam", "riders": ["Sam", "Jo"]}, "Jo"))
-
-func test_prompt_only_at_the_stop_while_it_waits(t):
-	...
-```
-
-- [ ] **Step 2:** Run. Expect FAIL.
-- [ ] **Step 3:** Implement.
-  - **After Business Management,** confirm the phone has no Business app; if it still does, leave it be.
-  - Riders aren't drawn on any PC: `Folks.change` skips `where != STOP` at the stop.
-- [ ] **Step 4:** Run the test, the phone tests and the whole suite. Expect PASS.
-- [ ] **Step 5: In a game window, see it working:**
-  - Ring Wal, watch the cab pull up at the stand, and hop in.
-  - See the panel, press Let's go, and see the cab drive off.
-  - Take pictures with a try-out script in the scratchpad, as `characters-try_out.gd` in the notes folder does.
-- [ ] **Step 6: Commit** "Town: ring Wal on the phone, hop in, and say when to go".
-
----
-
-### Task 9: Going there: the ride, the town on screen, and walking in it
-
-**Files:**
-- Create:
-  - `view/town/ride_card.gd` (`class_name RideCard`)
-  - `view/town/town_view.gd` (`class_name TownView`, a Node3D)
-  - `view/town/town_ground.gd` (`class_name TownGround`)
-  - `view/town/keepers.gd` (`class_name Keepers`): Lorna and Bert behind their counters.
-- Modify: `view/main.gd`, `view/folks.gd`, `view/hands.gd` (stands down in town), `view/radio/radios.gd` (stop radios
-  silent in town).
-- Test: `tests/test_town_view.gd`, a headless check of the logic. The picture is checked in a window.
-
-**Interfaces:**
-- Consumes: `Town` (Task 1), `where` and `landed` (Task 3), the cab (Task 4).
-- Produces:
-  - `Folks.place: String` (`Town.STOP` or `Town.IN_TOWN`).
-  - `Folks.to_sent(spot: Vector2) -> Vector2` and `Folks.to_drawn(sim: Vector2) -> Vector2`, which add or take away
-    `Town.OFFSET` in town.
-  - `Folks.blocked()` returns `Town.blocked()` in town.
-  - Folks draws only players whose `where` matches its `place`.
-  - `Main.show_place(where: String) -> void`: the only way the screen switches.
-    - **To `IN_TOWN`:**
-      - `empty()`'s panel and build-mode closing.
-      - Hide `Main._stop_world()`: `_wild, _fields, _builds, _strings, _houses, _wishes, _move_looks, _crosses,
-        _highway, _no_parking, _car_parks, _land`.
-      - Stop stepping them, and silence `_radios` and `_land_sounds`.
-      - `town_view.show_town(local_spot, facing)`.
-    - **To `STOP`:** the reverse, then `_houses.show_all(Session.state)` to put the stop's indoor and roof maps back.
-  - `Main._on_changed` still applies every change to the hidden stop, so coming home needs no rejoin.
-  - `TownView`:
-    - `show_town(at: Vector2, facing: float)`, `hide_town()` and `step(seconds, hour)`.
-    - Its own `Houses` (with `show_all(Town.layout())`), `Builds` (`show_all(Town.layout().builds)`), `TownGround`, and its
-      own `Hiding` made as Main makes it, so shop insides show when you walk in.
-    - The rank cab as a parked `VehicleLook` of kind `"taxi"`, and the TALLOWWOOD sign.
-    - Price tags over displays: "$45", or "Sold".
-    - The item on each display, drawn with its build look (Task 10).
-  - `RideCard`: full screen, about 10 s, shown while `where == RIDING` and the cab is `going`.
-    - A dithered dusk-palette scene: gum trunks sliding past in two layers, the TALLOWWOOD sign passing near the end of
-      the ride to town, and a line of pixel text, "Wal's Cabs. Next stop: Tallowwood." (home: "Wal's Cabs. Back to the
-      stop.").
-    - The game's own music plays through `Music` at the radio's level while it shows. The driver isn't seen.
-    - It closes when `where` becomes `IN_TOWN` or `STOP`, and `show_place` runs under it.
-  - **In town, Hands stands down.** Tools, swinging, build mode (B), the map (M), crafting (C), storage panels and the
-    Last Table are off, with `Homestead.AWAY` as the hint where a key is pressed. Walking, the phone, the backpack (I),
-    Esc and F still work. F is Task 10's.
-  - **Keepers:**
-    - Two `Person` figures in fixed looks of the existing kinds (no new art), standing behind their counters.
-    - They face whoever is nearest.
-    - Their hello (Task 1) is said over their head once per visit, when you walk in.
-
-- [ ] **Step 1: Write the failing tests**
-
-```gdscript
-func test_folks_sends_town_spots_far_off(t):
-	var folks := Folks.new()
-	folks.place = Town.IN_TOWN
-	t.eq(folks.to_sent(Vector2(20.0, 17.0)), Town.to_sim(Vector2(20.0, 17.0)))
-	t.eq(folks.to_drawn(Town.to_sim(Vector2(20.0, 17.0))), Vector2(20.0, 17.0))
-	folks.free()
-
-func test_folks_draws_only_my_place(t):
-	# JO in town, SAM at the stop: a Folks in town draws JO, and one at the stop draws SAM.
-	...
-
-func test_hands_stand_down_in_town(t):
-	# A swing or a build key in town asks nothing of the session.
-	...
-```
-
-- [ ] **Step 2:** Run. Expect FAIL.
-- [ ] **Step 3:** Implement.
-  - TownView uses the same lamp and string-light globals as the stop (`LampList.show`, `StringList.show`), set from the
-    town's lights while it's showing.
-  - On the way home, `show_place(STOP)` runs under the ride card, so the stop's own lights come back.
-- [ ] **Step 4:** Run `test_town_view.gd`, `test_folks*.gd`, `test_hands*.gd` and the whole suite. Expect PASS.
-- [ ] **Step 5: In a game window, see it working:**
-  - Ride to town and walk the street: verandahs, shop windows, the TALLOWWOOD sign and the rank cab.
-  - Go into Lorna's and Bert's: their insides show and the keepers say hello.
-  - Ride home, and see the stop exactly as it was, with the clock still moving.
-  - Take pictures at dusk light and midday.
-- [ ] **Step 6: Commit** "Town: ride to Tallowwood, walk the main street, and come home".
-
----
-
-### Task 10: Looking closer, buying, and the things themselves
-
-**Files:**
-- Create: `view/town/buy_card.gd` (`class_name BuyCard`), `view/town/town_hands.gd` (`class_name TownHands`),
-  `view/town/town_things_look.gd` (`class_name TownThingsLook`).
-- Modify: `view/build_look.gd` (town builds draw through `TownThingsLook`), `view/builds.gd` (town lights: neon glow and
-  lamps), `view/screen/icon_pictures.gd` (an icon for each town item), `view/main.gd`.
-- Test: `tests/test_buy_card.gd`, `tests/test_town_looks.gd`.
-
-**Interfaces:**
-- Consumes: `TownTrade.on_display`, `TownStock.ABOUT`, the `buy` request and its words (Task 5).
-- Produces:
-  - **`TownHands.step(...)`:** in town, picks the display, cab or keeper in front of me within `Homestead.REACH`.
-    - The F hint: "[F] Look closer", "[F] Hop in" or "[F] Say g'day".
-    - F on a display opens the BuyCard. F on the rank cab asks `taxi_hop_in`. F on a keeper says their hello again.
+  - **The displays:** each shows its item drawn by `TownThingsLook`, with a price tag over it: "$45", or "Sold".
+  - **`TownHands.step(...)`:** in town, picks the display or the rank cab in front of me within `Homestead.REACH`.
+    - The F hint: "[F] Look closer" or "[F] Hop in".
+    - F on a display opens the BuyCard. F on the rank cab asks `taxi_hop_in`.
   - **`BuyCard`,** a pixel-text panel in the middle of the screen:
     - the item's icon, large;
     - its name;
     - Bert's things: its line ("Off a servo that shut in '78.");
     - the price;
     - "Fits in your bag", or "Comes on tomorrow's town pallet, free";
+    - "You've got $230. Tonight's wages: $96." (money and the staff's wages tonight, as the Staff screen totals them);
+    - a one-off ends with "One of a kind. Bert won't see another.";
     - **Buy** and **Leave it**.
     - After a `FULL` answer, the Buy button becomes **Put it on the pallet**, which asks again with `deliver: true`.
     - Other answers show in the card's red line.
-    - A one-off ends with "One of a kind. Once it's gone, it's gone."
-  - **`TownThingsLook.make(item: String) -> Node3D`:** each of the 23 town items in the One Dusk look (low-poly, drawn at
-    low resolution, dithered). The same model is used on Bert's display and at the stop.
-    - Neon is emissive tube shapes on a dark backing, pink or blue.
-    - The boards are painted timber on two legs.
-    - The bowser is a tall rounded pump with a glass globe.
-    - Lamps carry a warm light at night.
 
 - [ ] **Step 1: Write the failing tests**
 
 ```gdscript
 func test_card_reads_right(t):
 	var lines := BuyCard.lines_for("find_bowser")
-	t.eq(lines, ["Old bowser", "Off a servo that shut in '78.", "$150", "Comes on tomorrow's town pallet, free", "One of a kind. Once it's gone, it's gone."])
+	t.eq(lines, ["Old bowser", "Off a servo that shut in '78.", "$150", "Comes on tomorrow's town pallet, free", "One of a kind. Bert won't see another."])
+
+func test_card_shows_money_and_wages(t):
+	t.eq(BuyCard.money_line(230, 96), "You've got $230. Tonight's wages: $96.")
 
 func test_full_bag_turns_buy_into_pallet(t):
 	t.eq(BuyCard.button_after(TownTrade.FULL), "Put it on the pallet")
-
-func test_every_town_item_has_a_look_and_icon(t):
-	for item in TownStock.LORNAS + TownStock.FINDS + TownStock.ORDINARY:
-		var node := TownThingsLook.make(item)
-		t.ok(node != null and node.get_child_count() > 0, item)
-		node.free()
-		t.ok(IconPictures.has(item), item)
 ```
 
 - [ ] **Step 2:** Run. Expect FAIL.
@@ -1034,18 +1197,18 @@ func test_every_town_item_has_a_look_and_icon(t):
   - Buy a neon star (into the bar) and the bowser (to the pallet).
   - Ride home and set the star on a window ledge: it glows at night.
   - Next morning, open the town pallet and set the bowser down: its card says "Found by" the buyer.
-  - Take pictures of every item at the stop and on Bert's shelves.
-  - Show the owner the pictures before the task counts as done.
-- [ ] **Step 6: Commit** "Town: look closer, buy it, and see it at the stop".
+  - Take pictures.
+- [ ] **Step 6: Commit** "Town: look closer and buy it".
 
 ---
 
-### Task 11: Ten friends, joining midway, old saves, and the record
+### Task 12: Ten friends, joining midway, old saves, and the record
 
 **Files:**
 - Test: `tests/test_town_together.gd` (two and three sessions via `playing_together.gd`).
-- Modify: `view/around/around.gd` (`arrive()` says who's in town); `CHANGELOG.md`; `docs/game-plan.md` (Part 4: the
-  stress test gains "five at the stop, five in town, host in town").
+- Modify: `view/around/around.gd` (`arrive()` says who's in town); `CHANGELOG.md` (under `## Next version`);
+  `docs/game-plan.md` (Part 4: the stress test gains "five at the stop, five in town, host in town"; the playtest
+  checklist gains "does one keen friend buy all the finds?").
 
 **Interfaces:**
 - Consumes: everything above.
@@ -1054,8 +1217,9 @@ func test_every_town_item_has_a_look_and_icon(t):
 
 ```gdscript
 func test_join_while_friends_in_town(t):
-	# Host SAM and JO in town, cab waiting at the stand. KIM joins: arrives at a START_SPOT (where "stop"), sees the
-	# waiting cab in traffic, and around's news says "Sam and Jo are in town. Ring Wal's Cabs on your phone to join them."
+	# Host SAM and JO in town, cab waiting at the stand. KIM joins: arrives at a START_SPOT (where "stop"), state.taxi.out
+	# is waiting in KIM's state, and around's news says "Sam and Jo are in town. Ring Wal's Cabs on your phone to join
+	# them."
 	...
 
 func test_host_in_town_runs_the_stop(t):
@@ -1070,9 +1234,13 @@ func test_ten_in_town(t):
 	# Ten players ride in one cab: all arrive in town at distinct ARRIVES spots, and one fare is paid.
 	...
 
+func test_rejoining_mid_ride(t):
+	# JO drops out while riding, and rejoins before the ride ends: JO is at the stop, not pulled into town.
+	...
+
 func test_old_save_plays_the_same(t):
-	# A state as saved before this step (no town, no where, no taxi) loads: state.town filled, everyone at the stop, no taxi,
-	# and six phone orders still allowed.
+	# A state as saved before this step (no town, no where, no taxi) loads: state.town filled, everyone at the stop, no
+	# taxi, and six phone orders still allowed.
 	...
 ```
 
@@ -1086,7 +1254,8 @@ func test_old_save_plays_the_same(t):
 - [ ] **Step 4:** Run the whole suite. Expect PASS.
 - [ ] **Step 5: Two game windows, two PCs' worth:**
   - Host plus one joiner on this PC, with the joiner's window at `--position 4640,90`.
-  - One rides to town while the other serves at the stop, then the rider comes home.
+  - **The host rides to town** while the joiner serves at the stop, then the host comes home.
+  - Then the joiner rides while the host stays.
   - Check the notes, the "back from town" line, and the Taxi app's "In town" on both.
 - [ ] **Step 6: Commit** "Town: tested with friends joining midway, and old saves".
 
@@ -1094,38 +1263,48 @@ func test_old_save_plays_the_same(t):
 
 ## Later steps (outline only, planned when step 1 is played)
 
+**Step 1 isn't released to players on its own.** Twelve finds are enough to test with, but a keen crew buys them in a
+few evenings. It goes out with step 2 and its bigger pool.
+
 **Step 2: Ray's, Col's and Dot's in person.**
 - Three of the closed facades open, with insides and keepers (the phone's voices, now with faces).
 - **What they sell:**
-  - They sell their phone stock (`Pages.BUSINESSES[...].sells`) at the same prices, carried home with no fee.
+  - They sell their phone stock (`Pages.BUSINESSES[...].sells`) at the same prices, carried home in your bag. Phone stock
+    never goes on the town pallet.
   - Their town-only things:
     - Ray's valve radio, as a radio with a look of its own.
     - Col's camp chair (a seat), bunting (string lights) and canvas awning (counts for nothing).
     - Dot's potted plants (planters).
-  - At most one counts near a seat, as in Task 2. The finds pool grows to about 20.
+  - The same counting rule as Task 2. The finds pool grows to about 20.
+- **Shopkeepers remember orders** and name who placed them ("Your mate Jo got the radio off me"), moved here from step 3
+  because it's about these three.
 - **Checks for that step's reviewers:**
-  - Phone things bought in town never go on the town pallet. They all fit a bag, so the town is never the free way
-    round the 8-stack pallet.
-  - The delivery-fee saving against the $20 round trip: going alone saves at most $38 over three shops, so it pays only
-    when you go for finds too.
+  - The $20 round trip beats express from Ray's or Col's ($35) and ties Dot's ($20), and beats standard whenever two
+    shops are needed. Is going to town for phone stock then always the best way to buy? If so: carrying is limited to
+    what fits in your bag, and town prices for phone stock could carry a small markup.
 
 **Step 3: Townsfolk and the lived-in street.**
-- About eight townsfolk from the livelier-people looks.
+- About eight townsfolk from the livelier-people looks, in place of step 1's three still locals.
   - They walk, window-shop, chat in pairs and sit on benches.
   - They're simulated only while someone is in town, and sent only to PCs in town.
   - The number goes up only as far as testing on the slowest PC allows.
 - Things on show around the street: bunting across it, a local in one of Col's chairs.
-- Shopkeepers remember orders and name who placed them ("Your mate Jo got the radio off me").
 - The finds pool reaches 30.
 - The stress test's "five at the stop, five in town" case runs here.
 
 ## Self-review notes
 
-- **Spec coverage:** taxi (Task 4), street and look (Tasks 1 and 9), Lorna's and Bert's (Tasks 2, 5, 6 and 10), what town
-  things do (Task 2), bringing it home and the free pallet (Task 5), everyone sees what came back (Task 7), while you're
-  away and three states (Task 3), joining, leaving and saves (Tasks 3 and 11), and finds noticed (Task 7).
-- **Left to later steps, as the spec orders:** Ray's, Col's and Dot's; townsfolk; things on show beyond the one neon
-  window; and shopkeepers remembering orders.
+- **Spec coverage:** taxi (Tasks 6 and 7), street and look (Tasks 1, 4 and 5), Lorna's and Bert's (Tasks 2, 8, 9 and
+  11), what town things do (Task 2), bringing it home and the free pallet (Task 8), everyone sees what came back (Task 10),
+  while you're away and three states (Task 3), joining, leaving and saves (Tasks 3, 6 and 12), and finds noticed (Task
+  10).
+- **Left to later steps, as the spec orders:** Ray's, Col's and Dot's; townsfolk who move; things on show beyond the one
+  neon window; and shopkeepers remembering orders.
 - **Changed from the spec, recorded in its 19 December section:**
   - The radio mention of Bert's becomes a morning-card line.
   - "Who's in town" moves to the Taxi app.
+- **Changed from the spec in review (19 December):**
+  - The cab waits past the land's west end, not the east, where cars turn in.
+  - A few still locals and two benches are on the street from step 1, so it isn't empty.
+  - Step 1 isn't released on its own.
+- **Drop first if over time:** drivers noticing finds (Task 10), then the locals (Task 4).

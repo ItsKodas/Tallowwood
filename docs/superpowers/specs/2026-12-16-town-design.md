@@ -279,26 +279,44 @@ counters, building and pallets. Suggested way through, the builder's to confirm:
 ## Settled on 19 December 2026
 
 The owner said "Go with your calls" on these, when the build was planned
-([the step 1 plan](../plans/2026-12-19-town-step-1-taxi-and-finds.md)):
+([the step 1 plan](../plans/2026-12-19-town-step-1-taxi-and-finds.md)). Each is a call made for the owner, with why, and
+how to undo it.
 
-- **The town stays Tallowwood,** the same name as the game, which was named after it on 17 December. A quick web search
-  found no Queensland locality by that name. There is a Tallowwood walkers' camp in the Conondale Range. The official
-  place-names register check still happens before release.
-- **The taxi is Wal's Cabs** ($10 a cab each way, 8:30 am to 4 pm to town, the last one home at 5 pm). A quick web search
-  found no real business by that name.
-- **The two new shops** are **Lorna's Signs & Neon** and **Bert's Old Wares**.
-- **Lorna's sells:**
-  - a neon OPEN sign, lit while the place is open;
-  - four neon shapes (gum leaf, kookaburra, star, road arrow), lit at night;
-  - three painted boards (WELCOME, DRIVE SAFE, MIND THE ROOS).
-  The neon counts as string lights, and the boards count for nothing.
-- **Bert's shows six finds at a time:** 12 finds in step 1, growing to 30 by step 3. Ordinary second-hand pieces fill the
-  rest.
-- **Three build steps:**
+- **Call made for the owner: the town stays Tallowwood,** the same name as the game, which was named after it on 17
+  December.
+  - *Why:* a "TALLOWWOOD" sign as you arrive ties the town to the game's name. A quick web search found no Queensland
+    locality by that name; there is a Tallowwood walkers' camp in the Conondale Range. The official place-names register
+    check stays open for before release.
+  - *Undo:* change `Town.NAME` and the sign's words. Nothing in saves holds the name.
+- **Call made for the owner: the taxi is Wal's Cabs,** at $10 a cab each way, running 8:30 am to 4 pm to town, with the
+  last cab home at 5 pm.
+  - *Why:* the spec's suggestion. A quick web search found no real business by that name. The times and fare are the
+    spec's.
+  - *Undo:* the name is in `TownWords` and the Taxi app; the numbers are `Taxi` constants.
+- **Call made for the owner: the two new shops are Lorna's Signs & Neon and Bert's Old Wares.**
+  - *Why:* they match the phone's "Ray's", "Col's" and "Dot's", with a person behind each counter.
+  - *Undo:* `Town.SHOPS` holds the names.
+- **Call made for the owner: what Lorna sells.**
+  - The list:
+    - a neon OPEN sign, lit while the place is open;
+    - four neon shapes (gum leaf, kookaburra, star, road arrow), lit at night;
+    - three painted boards (WELCOME, DRIVE SAFE, MIND THE ROOS).
+  - The neon counts as string lights, and the boards count for nothing.
+  - *Why:* decoration only, so she never sells a road sign or menu board (Business Management makes those promote things).
+  - *Undo:* `TownStock.LORNAS`. Bought items stay in saves under their ids, so add rather than remove.
+- **Call made for the owner: Bert's shows six finds at a time,** 12 finds in step 1, growing to 30 by step 3. Ordinary
+  second-hand pieces fill the rest.
+  - *Why:* each find needs its own model, so 30 at once would make step 1 much bigger.
+  - *Undo:* `TownStock.FINDS`. The pool can grow at any time.
+- **Call made for the owner: three build steps:**
   1. The taxi, the street, Lorna's and Bert's.
   2. Ray's, Col's and Dot's in person.
   3. About eight townsfolk, things on show around the street, and shopkeepers who remember orders.
-- **Town step 1 is built after Business Management step 1.**
+  - *Why:* the spec's suggested order. The first playtest is about finding things you can't order.
+  - *Undo:* the steps are separate plans and can be reordered before each is built.
+- **Call made for the owner: town step 1 is built after Business Management step 1.**
+  - *Why:* both change the phone and how goods sell. Building in this order avoids doing that work twice.
+  - *Undo:* none needed. It only sets the order.
 
 **Business Management** (designed 19 December, not yet approved) changes parts of this design. Where they disagree, these
 lines win:
@@ -309,6 +327,29 @@ lines win:
 - **Town items can't be sold or promoted.** They never go on a till's list or the road sign's promoted things. Lorna never
   sells a road sign or a menu board; everything she sells is decoration.
 - **The radio has no news reader yet,** so "something new at Bert's" is a line on the morning card instead.
+
+### Changed when the step 1 plan was reviewed (19 December 2026)
+
+Five fresh reviewers read the plan (builder, scope, balance, multiplayer and saves, friends and closeness to other games).
+These changes to the spec followed. Each is a call made for the owner.
+
+- **The cab waits past the west end of your land,** not the east. Traffic on our side drives west, so cars turn in at the
+  east end, and a cab there would take spots. *Undo:* `Taxi.STAND`.
+- **The cab at the stop is drawn on each PC from the cab's state,** never a traffic vehicle. *Why:* it can then never
+  block a car or a spot. *Undo:* none needed; it looks the same.
+- **Three still locals and two benches** are on the street from step 1. *Why:* livelier people is already in, and an empty
+  street was the friends reviewer's main let-down. Step 3's townsfolk who move replace them. *Undo:* `TownFolk`.
+- **Step 1 isn't released to players on its own.** *Why:* twelve finds go in a few evenings. It ships with step 2.
+  *Undo:* release it anyway; nothing breaks.
+- **Shopkeepers remembering orders moves to step 2,** with Ray's, Col's and Dot's, whose orders they'd remember.
+- **The old metal esky is an "old tin cooler",** because Esky is a registered trade mark. The join-code word list in
+  `net/door.gd` also has "esky": a follow-up outside the town.
+- **Town things count after what friends made.** If a friend's flower box is near a seat, a bought planter there counts
+  for nothing, and town things never take praise. Of the town things near a seat, the one worth most at that hour counts.
+- **Fares never take the money below zero,** both ways.
+- **Bought things can still help make a good spot** with something nobody built (a wild gum's shade and a drum planter
+  reach 1.0). The spec's "a friend always has to do the rest" is true only for town things alone. It costs about five
+  times what building it would, so it's left, and the owner can tighten it.
 
 ## Calls I made that the owner should check
 
