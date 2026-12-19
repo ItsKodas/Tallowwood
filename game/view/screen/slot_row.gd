@@ -42,6 +42,11 @@ var chosen := -1:
 var keys := []
 # What pointing at an empty one says, or nothing.
 var empty_tip := ""
+# What pointing anywhere on the row says, under what the slot says: how to use it.
+var hint := "":
+	set(value):
+		hint = value
+		_look_at(_under if _under < slots.size() else -1)
 # Which of mine these are: "bar" or "pack".
 var list := "bar"
 # The one being dragged out, drawn faded, or -1.
@@ -138,7 +143,8 @@ func _gui_input(event: InputEvent) -> void:
 
 func _look_at(slot: int) -> void:
 	_under = slot
-	tooltip_text = "" if slot == -1 else empty_tip if slots[slot] == null else "Hammer" if slots[slot].item == Things.HAMMER else Things.ITEMS[slots[slot].item].name
+	var says: String = "" if slot == -1 else empty_tip if slots[slot] == null else "Hammer" if slots[slot].item == Things.HAMMER else Things.ITEMS[slots[slot].item].name
+	tooltip_text = says if hint == "" else hint if says == "" else says + "\n" + hint
 	queue_redraw()
 
 

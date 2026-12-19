@@ -131,7 +131,7 @@ func test_the_column_is_narrow(t):
 	await _end(tree, main, started[2])
 
 
-func test_worn_boxes_in_one_row_under_me(t):
+func test_clothes_stack_beside_me(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var started: Array = await _start(tree)
 	var main: Main = started[1]
@@ -140,17 +140,52 @@ func test_worn_boxes_in_one_row_under_me(t):
 	var me: CharacterPanel = main.panel.column
 	var boxes := me.find_children("*", "WearSlot", true, false)
 	t.eq(boxes.size(), 5, "five worn boxes")
-	var portrait: Portrait = me.find_children("*", "Portrait", true, false)[0]
-	var ys := {}
-	var last := -1.0
-	var in_order := true
+	var portrait: Rect2 = me.find_children("*", "Portrait", true, false)[0].get_global_rect()
+	var clothes := boxes.filter(func(box): return box != me.back_slot)
+	t.eq(clothes.map(func(box): return box._caption), ["Hat", "Shirt", "Pants", "Boots"], "the four clothes, in order")
+	var xs := {}
+	var last := -INF
+	var down := true
+	for box in clothes:
+		var rect: Rect2 = box.get_global_rect()
+		xs[rect.position.x] = true
+		down = down and rect.position.y >= last - 0.5
+		last = rect.end.y
+		t.ok(rect.end.x <= portrait.position.x + 0.5, "%s is left of me: %s, %s" % [box._caption, rect, portrait])
+	t.eq(xs.size(), 1, "one above the other")
+	t.ok(down, "each below the last")
+	t.ok(me.back_slot.get_global_rect().position.x >= portrait.end.x - 0.5, "the backpack's right of me: %s, %s" % [me.back_slot.get_global_rect(), portrait])
+	await _end(tree, main, started[2])
+
+
+# The names and the hint show on hover, so the column has room for the clothes stacked beside me.
+func test_names_and_the_hint_on_hover(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	land.set_person(SAM, {"back": "day_pack"})
+	var look: Dictionary = land.state.people[SAM].look.duplicate()
+	look.hat = "none"
+	land.set_person(SAM, {"look": look})
+	_tell(land)
+	main.open_character()
+	await _frames(tree, 3)
+	var me: CharacterPanel = main.panel.column
+	var boxes := me.find_children("*", "WearSlot", true, false)
+	var tips: Array = boxes.map(func(box): return box.tooltip_text)
+	t.eq(tips[0], "Hat", "an empty hat box just says Hat")
+	for i in range(1, 4):
+		t.ok(tips[i].begins_with(["", "Shirt: ", "Pants: ", "Boots: "][i]) and tips[i].length() > 7, "the name, then what it is: %s" % tips[i])
+	t.ok(tips[4].begins_with("Backpack: Day pack, "), "the backpack's too: %s" % tips[4])
 	for box in boxes:
-		ys[box.get_global_rect().position.y] = true
-		in_order = in_order and box.get_global_rect().position.x > last
-		last = box.get_global_rect().position.x
-		t.ok(box.get_global_rect().position.y >= portrait.get_global_rect().end.y - 0.5, "below me")
-	t.eq(ys.size(), 1, "one row")
-	t.ok(in_order and boxes[4] == me.back_slot, "Hat, Shirt, Pants, Boots, Backpack")
+		t.ok(box.get_combined_minimum_size().y <= box.cells.y * Pixels.of(box) + 0.5, "no caption under %s: %s" % [box.tooltip_text, box.get_combined_minimum_size()])
+	var hint := "Drag things around. Hold Shift and click a stack to send it across."
+	var said: Array = me.find_children("*", "PixelLabel", true, false).map(func(label): return label.text)
+	t.ok(not said.has(hint), "the hint isn't in the column: %s" % [said])
+	t.ok(me.pack_row.tooltip_text.contains(hint), "it's the grid's tooltip: %s" % me.pack_row.tooltip_text)
+	me.pack_row._look_at(0)
+	t.eq(me.pack_row.tooltip_text, "Gravel\n" + hint, "under a stack's name")
 	await _end(tree, main, started[2])
 
 

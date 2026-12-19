@@ -75,14 +75,18 @@ back button a back icon to the left of the home button".
 
 ### The left column
 
-- From the top: the backpack's name and fill ("Small backpack 0/8"), then me (the portrait, turnable as now), then one row of
-  the five worn boxes (Hat, Shirt, Pants, Boots and Backpack) under the portrait, then the backpack grid, 4 slots across,
-  then the hint ("Drag things around..."), then the Crafting button. *(My call: the boxes in a row under me keep the column
-  narrow. The clothes picker the character slots work plans hangs off the four clothes boxes, which stay together.)*
-- About as wide as the 4-slot grid plus the panel's padding, or the row of five boxes if that's wider (smaller boxes if
-  needed): roughly half today's width.
-- The portrait is about 200 px tall instead of 330, so the column fits beside the phone at 1090 x 617 with the biggest
-  backpack (16 slots, 4 rows).
+- From the top: the backpack's name and fill ("Small backpack 0/8"), then a row of the four clothes boxes (Hat, Shirt,
+  Pants and Boots) stacked down the left of me, me (the portrait, turnable as now), and the Backpack box on my right; then
+  the backpack grid, 4 slots across, then the Crafting button. *(The owner asked on 19 December for the clothes to stay
+  stacked beside the character, as on the old backpack screen, instead of in a row under me. The clothes picker the
+  character slots work plans hangs off the four clothes boxes, which stay together.)*
+- The boxes' names (Hat, Shirt, Pants, Boots, Backpack) and the hint ("Drag things around...") show on hover: each name
+  starts its box's tooltip ("Shirt: Work shirt", or just "Hat" with nothing on), and the hint is the grid's tooltip, under
+  a stack's name. *(The owner's choice, 19 December: with captions and the hint written out, the stacked clothes didn't
+  fit at 1090 x 617.)*
+- As wide as the wider of the 4-slot grid and the row of clothes, me and the Backpack box, plus the panel's padding.
+- I'm as tall as the clothes stack. A short window shrinks the clothes boxes (19 chunky pixels, down to 10 at most) before
+  anything else, so the column fits beside the phone at 1090 x 617 with the biggest backpack (16 slots, 4 rows).
 - The column always keeps room for 4 rows of the grid, so swapping to a bigger backpack on this screen never moves anything
   under the mouse.
 
