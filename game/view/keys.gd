@@ -67,8 +67,10 @@ const FIXED_SAY := "That key's fixed"
 const VERSION := 2
 
 static var kept_in := "user://keys.cfg"
-# Swap with walking: in build mode the walking keys move the view and the Pan keys walk. Nothing else changes.
-static var build_swap := false
+# Swap with walking: in build mode the walking keys move the view and the Pan keys walk. Nothing else changes. On for
+# anyone who never set it.
+const SWAP_DEFAULT := true
+static var build_swap := SWAP_DEFAULT
 # Bumped whenever a binding changes, so a screen showing them knows to redraw.
 static var version := 0
 # Whether keys.cfg itself said anything about build_swap.
@@ -86,7 +88,7 @@ static var _unknown := {}
 static func start(path := kept_in) -> void:
 	_now.clear()
 	_unknown.clear()
-	build_swap = false
+	build_swap = SWAP_DEFAULT
 	_swap_kept = false
 	_file_version = 0
 	for action in ACTIONS:
@@ -326,7 +328,7 @@ static func _from_before_tab() -> void:
 static func save(path := kept_in) -> void:
 	var file := ConfigFile.new()
 	file.set_value("keys", "version", maxi(VERSION, _file_version))
-	if build_swap or _swap_kept:
+	if build_swap != SWAP_DEFAULT or _swap_kept:
 		file.set_value("keys", "build_swap", build_swap)
 		_swap_kept = true
 	for action in ACTIONS:

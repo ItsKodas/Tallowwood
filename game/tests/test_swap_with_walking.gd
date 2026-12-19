@@ -26,9 +26,9 @@ func _done() -> void:
 
 func _kept() -> Variant:
 	var file := ConfigFile.new()
-	if file.load(MINE) != OK:
+	if file.load(MINE) != OK or not file.has_section_key("keys", "build_swap"):
 		return null
-	return file.get_value("keys", "build_swap", null)
+	return file.get_value("keys", "build_swap")
 
 
 func _old_view(camera_keys: Variant, path := VIEW) -> void:
@@ -41,7 +41,7 @@ func _old_view(camera_keys: Variant, path := VIEW) -> void:
 
 # Esc, Settings, Controls, as a player gets there.
 func _open() -> ControlsPage:
-	await open_main()
+	await open_main(null)
 	_size_was = main.get_window().size
 	main.get_window().size = Vector2i(1280, 720)
 	main.around.press_esc()
@@ -65,6 +65,30 @@ func _labels(under: Node) -> Array:
 			out.append(child.text)
 		out += _labels(child)
 	return out
+
+
+# On for anyone who never set it: the walking keys move the view in build mode, and the Pan keys walk.
+func test_on_to_start_with(t):
+	_fresh()
+	t.ok(Keys.build_swap, "on")
+	Keys.save()
+	t.eq(_kept(), null, "the default isn't written down")
+	_done()
+
+
+# Someone who turned it off keeps it off. Someone who turned it on before it was the default is on either way.
+func test_a_kept_choice_stays(t):
+	_fresh()
+	var file := ConfigFile.new()
+	file.set_value("keys", "build_swap", false)
+	file.save(MINE)
+	Keys.start(MINE)
+	t.ok(not Keys.build_swap, "off stays off")
+	file.set_value("keys", "build_swap", true)
+	file.save(MINE)
+	Keys.start(MINE)
+	t.ok(Keys.build_swap, "on stays on")
+	_done()
 
 
 func test_the_pan_keys_are_build_mode_actions(t):
@@ -114,14 +138,14 @@ func test_copied_over_once(t):
 	_fresh()
 	_old_view(null)
 	Keys.load_build_swap_from_view(VIEW)
-	t.eq([Keys.build_swap, _kept()], [false, null], "nothing to copy")
+	t.eq([Keys.build_swap, _kept()], [true, null], "nothing to copy: it stays at the default, on")
 	_done()
 
 
 func test_main_copies_it_as_the_game_starts(t):
 	_fresh()
 	_old_view("wasd", "user://test_view.cfg")
-	await open_main()
+	await open_main(null)
 	var swapped := Keys.build_swap
 	var kept: Variant = _kept()
 	press(KEY_B)
@@ -144,14 +168,14 @@ func test_the_switch_on_controls(t):
 	var group: Control = page._groups["Build mode"]
 	var rows := group.get_children()
 	t.eq(_labels(rows[1]), ["Swap with walking"], "the first row of the Build mode group: %s" % [_labels(rows[1])])
-	t.eq(page.swap.parts, [{"words": "Off"}], "off to start with")
+	t.eq(page.swap.parts, [{"words": "On"}], "on to start with")
 	t.ok(_labels(group).has("Pan up"), "the Pan keys are in the group too")
 	page.swap.pressed.emit()
 	await frames()
-	t.ok(Keys.build_swap, "pressed, it's on")
-	t.eq(page.swap.parts, [{"words": "On"}], "and says so")
-	t.eq(_kept(), true, "kept in keys.cfg")
-	# Build mode's Reset puts it back off, with the keys.
+	t.ok(not Keys.build_swap, "pressed, it's off")
+	t.eq(page.swap.parts, [{"words": "Off"}], "and says so")
+	t.eq(_kept(), false, "kept in keys.cfg")
+	# Build mode's Reset puts it back on, with the keys.
 	page.reset_button("Build mode").pressed.emit()
 	await frames()
 	var after_reset := [Keys.build_swap, page.swap.parts, _kept()]
@@ -159,11 +183,11 @@ func test_the_switch_on_controls(t):
 	await frames()
 	var pressed_again := Keys.build_swap
 	_close()
-	t.eq(after_reset, [false, [{"words": "Off"}], false], "Reset turns it off")
-	t.ok(pressed_again, "and it turns on again")
+	t.eq(after_reset, [true, [{"words": "On"}], true], "Reset turns it back on")
+	t.ok(not pressed_again, "and it turns off again")
 	# A new page says how it's kept.
 	Keys.start(MINE)
-	t.ok(Keys.build_swap, "read back from keys.cfg")
+	t.ok(not Keys.build_swap, "read back from keys.cfg")
 	_done()
 
 
@@ -171,7 +195,7 @@ func test_the_switch_on_controls(t):
 func test_the_switch_swaps_build_modes_keys(t):
 	_fresh()
 	Keys.set_build_swap(true)
-	await open_main()
+	await open_main(null)
 	press(KEY_B)
 	var me := main.folks.spot
 	Input.action_press("move_up")

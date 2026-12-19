@@ -21,6 +21,9 @@ version, and the title screen says which one you've got.
 - The phone has a back arrow, a home button and Close along the bottom, and the Back buttons at the top of apps are
   gone.
 
+- Swap with walking is now on to start with: in build mode the walking keys move the view and the arrows walk you. If
+  you'd turned it off yourself it stays off, and Reset in Settings → Controls turns it back on.
+
 ## 0.6.0 (19 December 2026)
 
 - The Esc menu is short now: Keep playing, Settings, Invite friends, and Save and leave. Settings opens in the middle
