@@ -12,8 +12,8 @@ func test_they_turn_smoothly(t):
 		land.traffic._until_next = [1e9, 1e9]
 		var crate := build(SAM, "crate", Vector2i(24, 3))
 		land.set_build(crate, {"slots": [{"item": "wood", "count": 20}, null, null, null]})
-		var sign := build(SAM, "sign", Vector2i(20, 1))
-		land.request(SAM, "paint", {"id": sign, "sells": ["wood"]})
+		build(SAM, "sign", Vector2i(20, 1))
+		till_selling(["wood"], Vector2i(22, 3))
 		var vehicle := land.traffic.add(true, kind, ["wood"])
 		var highway := Highway.new()
 		var last := {}
@@ -730,8 +730,8 @@ func _semi_for_wood() -> Dictionary:
 	land.traffic._until_next = [1e9, 1e9]
 	var crate := build(SAM, "crate", Vector2i(24, 3))
 	land.set_build(crate, {"slots": [{"item": "wood", "count": 20}, null, null, null]})
-	var sign := build(SAM, "sign", Vector2i(20, 1))
-	land.request(SAM, "paint", {"id": sign, "sells": ["wood"]})
+	build(SAM, "sign", Vector2i(20, 1))
+	till_selling(["wood"], Vector2i(22, 3))
 	return land.traffic.add(true, "semi", ["wood"])
 
 

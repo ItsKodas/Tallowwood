@@ -64,7 +64,7 @@ func test_someone_hungry_queues_orders_and_eats(t):
 
 func test_nobody_stops_while_closed(t):
 	kitchen()
-	land.set_build(board, {"is_open": false})
+	land.request(SAM, "till_open", {"id": counter, "is_open": false})
 	land.traffic.add_hungry(["garden_salad", "fruit_cup"])
 	drive(40.0)
 	t.eq(land.traffic.shoppers.size(), 0, "")
@@ -247,12 +247,11 @@ func test_the_morning_card_counts_what_went_rotten(t):
 	_reset()
 
 
-func test_a_menu_board_belongs_to_the_nearest_counter(t):
+# What a counter sells is its own list: a board near it or far from it changes nothing.
+func test_a_counter_sells_its_own_list(t):
 	kitchen()
-	t.eq(Dishes.counter_for(land.state, land.state.builds[board]), counter, "")
-	var far := put("menu_board", Vector2i(35, 7), {"menu": ["fruit_cup"], "is_open": true})
-	t.eq(Dishes.counter_for(land.state, land.state.builds[far]), 0, "too far from any")
-	t.eq(Dishes.menu_at(land.state, counter), ["garden_salad"], "")
+	put("menu_board", Vector2i(35, 7), {"menu": ["fruit_cup"], "is_open": true})
+	t.eq(Tills.menu(land.state, counter), ["garden_salad"], "")
 
 
 func test_no_customers_through_a_wall(t):
@@ -265,21 +264,17 @@ func test_no_customers_through_a_wall(t):
 	t.ok(Dishes.has_open_front(land.state, land.state.builds[counter]), "a serving window isn't")
 
 
-func test_why_a_board_is_closed(t):
-	var state := {"walls": {}, "builds": {1: {"what": "menu_board", "left": 0, "cell": Vector2i(10, 10), "turn": 0, "menu": [], "is_open": false}}}
-	t.eq(Dishes.why_closed(state, state.builds[1]), "Closed: switched off", "")
-	state.builds[1].is_open = true
-	t.eq(Dishes.why_closed(state, state.builds[1]), "Closed: nothing's on the menu", "")
-	state.builds[1].menu = ["garden_salad"]
-	t.eq(Dishes.why_closed(state, state.builds[1]), "Closed: no counter or bell near it", "")
+func test_why_a_counter_is_closed(t):
+	var state := {"walls": {}, "builds": {1: {"what": "menu_board", "left": 0, "cell": Vector2i(10, 10), "turn": 0, "menu": ["garden_salad"], "is_open": true}}}
 	state.builds[2] = {"what": "counter", "left": 0, "cell": Vector2i(10, 12), "turn": 0}
-	t.eq(Dishes.why_closed(state, state.builds[1]), "", "open")
-	t.eq(Dishes.why_counter_closed(state, 2), "", "the counter's open too")
+	t.eq(Dishes.why_counter_closed(state, 2), "", "the counter's open")
 	state.builds[1].is_open = false
-	t.eq(Dishes.why_counter_closed(state, 2), "Closed. Open up at a menu board", "")
+	t.eq(Dishes.why_counter_closed(state, 2), "", "a closed board doesn't close the counter")
+	state.builds[2].till = Tills.fresh("counter").merged({"is_open": false}, true)
+	t.eq(Dishes.why_counter_closed(state, 2), Dishes.SWITCHED_OFF, "switched off at the counter")
+	state.builds[2].till.is_open = true
 	state.builds[1].is_open = true
 	var inside := Vector2i(Plot.middle_of(state.builds[2]).floor())
 	var outside := Vector2i(Dishes.queue_spots(state, state.builds[2])[0].floor())
 	state.walls[Edges.between(inside, outside)] = {"what": "timber_wall"}
 	t.eq(Dishes.why_counter_closed(state, 2), Dishes.FRONT_SHUT, "walled in")
-	t.eq(Dishes.why_closed(state, state.builds[1]), Dishes.FRONT_SHUT, "the board says so too")

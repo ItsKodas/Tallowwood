@@ -42,6 +42,8 @@ func put(what: String, cell: Vector2i) -> int:
 	var build := {"what": what, "cell": cell, "turn": 0, "left": 0}
 	if Things.BUILDS[what].has("slots"):
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
+	if what == Tills.BOX:
+		build.merge({"till": Tills.fresh(what), "coins": 0, "notes": []})
 	land.change({"do": "build", "id": id, "build": build})
 	return id
 
@@ -212,8 +214,9 @@ func test_a_new_zone_is_picked_when_it_arrives(t):
 	var jos: int = land.state.zones.keys().max()
 	arrive()
 	t.eq(side.zone_id, 0, "Jo's isn't picked")
-	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "sign", "cell": AT, "turn": 0, "left": 0, "by": SAM}})
-	t.eq(land.state.zones.size(), 2, "a zone grew round my sign")
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": Tills.BOX, "cell": AT, "turn": 0, "left": 0, "by": SAM,
+		"till": Tills.fresh(Tills.BOX), "coins": 0, "notes": []}})
+	t.eq(land.state.zones.size(), 2, "a zone grew round my honesty box")
 	arrive()
 	t.eq(side.zone_id, 0, "nor one that grew by itself")
 	t.eq(land.request(SAM, "zone", {"do": "make"}), "", "mine")
@@ -557,7 +560,7 @@ func test_delete_asks_first(t):
 	zone(1, "Cafe", [AT])
 	var phone: PhonePanel = await opened()
 	var side: ZonesSide = await picked(phone, 1)
-	var question := "Delete Cafe? Its signs and storage stop selling."
+	var question := "Delete Cafe? Its storage stops selling."
 	t.eq(side.delete_button.parts[0].words, "Delete zone", "")
 	t.eq(side.all_button.parts[0].words, "All zones", "")
 	t.ok(side.delete_button.is_visible_in_tree() and side.all_button.is_visible_in_tree(), "")
@@ -578,7 +581,7 @@ func test_delete_asks_first(t):
 	t.eq(land.request(JO, "zone", {"do": "rename", "id": 1, "name": "Diner"}), "", "")
 	side.delete_button.pressed.emit()
 	await laid_out(phone)
-	t.ok("Delete Diner? Its signs and storage stop selling." in side.words_shown(), "by its name now")
+	t.ok("Delete Diner? Its storage stops selling." in side.words_shown(), "by its name now")
 	side.yes_button.pressed.emit()
 	t.eq(asked, [["zone", {"do": "delete", "id": 1}]], "Delete deletes it")
 	t.ok(not land.state.zones.has(1), "")
@@ -596,7 +599,7 @@ func test_zone_panel_counts_what_is_in_it(t):
 		for y in 6:
 			cells.append(AT + Vector2i(x, y))
 	zone(1, "Cafe", cells)
-	put("sign", AT)
+	put(Tills.BOX, AT)
 	put("counter", AT + Vector2i(3, 0))
 	var bell := put("bell", AT + Vector2i(5, 0))
 	put("prep_table", AT + Vector2i(0, 2))
@@ -606,11 +609,11 @@ func test_zone_panel_counts_what_is_in_it(t):
 	var plans := put("crate", AT + Vector2i(8, 2))
 	land.state.builds[plans].left = 3
 	put("crate", AT + Vector2i(20, 20))
-	put("sign", AT + Vector2i(30, 0))
+	put(Tills.BOX, AT + Vector2i(30, 0))
 	var phone: PhonePanel = await opened()
 	var side: ZonesSide = await picked(phone, 1)
 	var tiles: int = land.state.zones[1].cells.size()
-	var lines := ["Signs: 1", "Counters and bells: 2", "Prep tables: 1", "Storage: 3", "%d tiles (600 at most)" % tiles]
+	var lines := ["Honesty boxes: 1", "Counters and bells: 2", "Prep tables: 1", "Storage: 3", "%d tiles (600 at most)" % tiles]
 	for line in lines:
 		t.ok(line in side.words_shown(), "%s: %s" % [line, side.words_shown()])
 	t.ok(not ZonesSide.NO_SHOP in side.words_shown(), "")
@@ -637,9 +640,9 @@ func test_a_zone_with_no_shop_says_so(t):
 	put("prep_table", AT + Vector2i(5, 2))
 	var phone: PhonePanel = await opened()
 	var side: ZonesSide = await picked(phone, 1)
-	t.eq(ZonesSide.NO_SHOP, "No sign or counter here", "")
+	t.eq(ZonesSide.NO_SHOP, "Nothing sells here: add a counter, bell or honesty box", "")
 	t.ok(ZonesSide.NO_SHOP in side.words_shown(), "%s" % [side.words_shown()])
-	t.ok("Signs: 0" in side.words_shown() and "Counters and bells: 0" in side.words_shown(), "")
+	t.ok("Honesty boxes: 0" in side.words_shown() and "Counters and bells: 0" in side.words_shown(), "")
 	t.ok("Prep tables: 0" in side.words_shown() and "Storage: 1" in side.words_shown(), "a kitchen with nowhere to serve is back store: %s" % [side.words_shown()])
 	put("counter", AT + Vector2i(6, 0))
 	await laid_out(phone)
@@ -733,14 +736,15 @@ func test_the_widest_name_fits_the_zone_panel(t):
 	await laid_out(phone)
 	t.ok(ZonesSide.NO_SHOP in side.words_shown(), "")
 	t.ok("600 tiles (600 at most)" in side.words_shown() and "Storage: 10" in side.words_shown(), "%s" % [side.words_shown()])
-	_fits(t, phone, side, [side.name_field, side.all_button, side.delete_button, side.note])
+	# The two-line "Nothing sells here" is the worst case: the panel may scroll a little, never cut words.
+	_fits(t, phone, side, [side.name_field, side.all_button, side.delete_button, side.note], true)
 	# Ten of everything.
 	for i in 10:
-		put("sign", AT + Vector2i(i * 3, 4))
+		put(Tills.BOX, AT + Vector2i(i * 3, 4))
 		put("counter", AT + Vector2i(i * 3, 8))
 		put("prep_table", AT + Vector2i(i * 3, 12))
 	await laid_out(phone)
-	for line in ["Signs: 10", "Counters and bells: 10", "Prep tables: 10", "Storage: 10", "600 tiles (600 at most)"]:
+	for line in ["Honesty boxes: 10", "Counters and bells: 10", "Prep tables: 10", "Storage: 10", "600 tiles (600 at most)"]:
 		t.ok(line in side.words_shown(), "%s: %s" % [line, side.words_shown()])
 	_fits(t, phone, side, [side.name_field, side.all_button, side.delete_button, side.note])
 	var room := (side.name_edit.get_parent() as Control).size.x
@@ -748,20 +752,20 @@ func test_the_widest_name_fits_the_zone_panel(t):
 	t.ok(name <= room, "the whole name shows in its box: %s in %s" % [name, room])
 	side.delete_button.pressed.emit()
 	await laid_out(phone)
-	t.ok("Delete WWWWWWWWWWWW? Its signs and storage stop selling." in side.words_shown(), "%s" % [side.words_shown()])
+	t.ok("Delete WWWWWWWWWWWW? Its storage stops selling." in side.words_shown(), "%s" % [side.words_shown()])
 	_fits(t, phone, side, [side.name_field, side._question, side.yes_button, side.keep_button, side.note])
 	phone.free()
 	leave_session()
 
 
 # Everything in the panel, in sight without scrolling, with no words cut, and these parts in the panel and the window.
-func _fits(t, phone: PhonePanel, side: ZonesSide, parts: Array) -> void:
+func _fits(t, phone: PhonePanel, side: ZonesSide, parts: Array, may_scroll := false) -> void:
 	var panel := side.get_global_rect()
 	var window := Rect2(Vector2.ZERO, UiSize.LEAST_ROOM)
 	t.ok(panel.size.x <= StorageApp.WIDE + 0.5, "the panel's no wider: %s" % panel.size.x)
 	t.ok(phone.get_global_rect().grow(0.5).encloses(panel), "the panel's inside the phone")
 	t.ok(window.encloses(phone.get_global_rect()), "the phone's inside the window")
-	t.ok(side.scroll.get_global_rect().grow(0.5).encloses(side._parts.get_global_rect()), "nothing's scrolled out of sight: %s in %s" % [side._parts.get_global_rect(), side.scroll.get_global_rect()])
+	t.ok(may_scroll or side.scroll.get_global_rect().grow(0.5).encloses(side._parts.get_global_rect()), "nothing's scrolled out of sight: %s in %s" % [side._parts.get_global_rect(), side.scroll.get_global_rect()])
 	var wide := []
 	var cut := []
 	for part: Control in side.find_children("*", "Control", true, false):

@@ -22,8 +22,9 @@ const PEOPLE_REACH := 8.0
 # Holding F at storage carries on to the rest of the storage this close, as long as no wall's in the way.
 const NEAR_STORAGE := 8.0
 const SELLS_WITHIN := 10.0
-const MOST_GOODS := 3
 const MOST_KEPT := 999
+# The most tills one till_news can name: more than any plot has.
+const TILL_NEWS_MOST := 200
 const SWEEP := 5
 const SWING_SECONDS := 0.42
 const SORE_SWING_SECONDS := 0.6
@@ -59,6 +60,7 @@ const CLEAR_IT := "Clear the land there first."
 const SOMEONE_THERE := "Someone's standing there."
 const NOT_ENOUGH := "You don't have enough to build that."
 const BY_THE_ROAD := "A sign goes right beside the highway."
+const ONE_SIGN := "There's already a road sign."
 const NOT_EMPTY := "Empty it first."
 const FINISH_IT := "Finish building it first."
 const DUG := "That's dug for planting. Put it somewhere else."
@@ -100,8 +102,9 @@ const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kep
 # work is what's being made, by hand or at a workbench: see Making.
 # wanted: {id: {what, cell, turn, by}} are builds that are only planned so far, numbered along with the real ones.
 # orders: {id: order} is what's on its way: see Orders. soil: {cell: soil} is what's dug and growing: see Garden.
-# A build is {what, cell, turn, left, slots, sells, is_private}. left is how many more hits finish it. is_private is only on
-# seats, kept for us. Drivers leave storage in no shop, the back store, alone: see Zones.
+# A build is {what, cell, turn, left, slots, till, is_private}. left is how many more hits finish it. till is what a till
+# sells: see Tills. is_private is only on seats, kept for us. Drivers leave storage in no shop, the back store, alone: see
+# Zones.
 # See _buildings_in.
 static var _buildings := []
 static var _buildings_of := {}
@@ -128,6 +131,9 @@ var zoning: Zoning
 var shifts: Shifts
 # Whoever's request is being carried out, or "" for what happens by itself.
 var asker := ""
+# The tills each of us has changed since our last till_news, each with its list as it was before our first change:
+# {name: {id: list}}. Only the host keeps it, and it isn't saved.
+var _till_edits := {}
 # Goes up by one with every change that could alter what staff would carry (see PLAN_CHANGES), so they only plan again when
 # something has. Not saved.
 var plan_marker := 0
@@ -155,7 +161,7 @@ static func start(number: int, waits := false) -> Homestead:
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "marks": {}, "moves": {}, "is_closed": false, "place_name": "",
-		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1,
+		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true,
 	}, _blank_day())
 
 
@@ -184,6 +190,9 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	for build in state.builds.values():
 		if build.get("what") == "wireless":
 			build.merge(RadioDial.fields(build), true)
+		# The REST AREA board went: the sign shows it by itself.
+		if build.get("what") == "sign":
+			build.erase("rests")
 	Tops.drop_bad(state)
 	Phone.drop_bad(state)
 	Known.drop_bad(state)
@@ -233,6 +242,13 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	if state.get("gave_tank") != true:
 		_give_tank(state)
 	_mend_fridges(state)
+	# A save from before tills: signs stop selling, so every shop gets what it needs to carry on.
+	var old_lines := []
+	if state.get("has_tills") != true:
+		old_lines = OldShops.convert(state)
+		state.has_tills = true
+	elif OldShops.put_owed(state, OldShops.applied(state)):
+		old_lines.append(OldShops.down_line(state))
 	# Builds were mended above without changes.
 	Zones.builds_changed()
 	today = so_far
@@ -241,6 +257,11 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	today.get_or_add("thrown_out", 0)
 	today.get_or_add("burnt", 0)
 	today.get_or_add("fried", [])
+	if not old_lines.is_empty():
+		var news: Array = state.report.get_or_add("news", [])
+		news.append_array(old_lines)
+		if not state.get("awaits_start", false):
+			today.get_or_add("news", []).append_array(old_lines)
 	_luck.randomize()
 	traffic = Traffic.new(self)
 	carpentry = Carpentry.new(self)
@@ -297,24 +318,33 @@ static func _mend_fridges(in_state: Dictionary) -> void:
 # planned, not where anyone arrives, and not in the only way through to somewhere. If there's nowhere at all, it tries again
 # next time the land's opened.
 static func _give_tank(in_state: Dictionary) -> void:
+	var spot := free_spot_near(in_state, {"what": "tank", "turn": 0}, Water.STARTER_CELL)
+	if not spot.is_empty():
+		apply(in_state, {"do": "build", "id": in_state.next_id, "build": spot.merged({"left": 0, "water": Water.TANK_HOLDS, "is_gift": true, "by": ""})})
+		in_state.gave_tank = true
+
+
+# Where this build could go nearest to near, as a copy of it with its cell, or {}: as clear as the starter tank needs. With
+# inside, every tile of it has to be one of inside's cells. Nearest first, then by y, then by x, so it's always the same.
+static func free_spot_near(in_state: Dictionary, build: Dictionary, near: Vector2i, inside := {}) -> Dictionary:
 	var blocked := Plot.blocked(in_state)
 	for ring in maxi(Plot.SIZE.x, Plot.SIZE.y):
 		var cells: Array[Vector2i] = []
 		for y in range(-ring, ring + 1):
 			for x in range(-ring, ring + 1):
 				if maxi(absi(x), absi(y)) == ring:
-					cells.append(Water.STARTER_CELL + Vector2i(x, y))
-		# Nearest first, then by y, then by x, so it's always the same one.
+					cells.append(near + Vector2i(x, y))
 		cells.sort_custom(func(one: Vector2i, other: Vector2i) -> bool:
-			var near := (one - Water.STARTER_CELL).length_squared()
-			var far := (other - Water.STARTER_CELL).length_squared()
-			return near < far if near != far else one.y < other.y if one.y != other.y else one.x < other.x)
+			var close := (one - near).length_squared()
+			var far := (other - near).length_squared()
+			return close < far if close != far else one.y < other.y if one.y != other.y else one.x < other.x)
 		for cell in cells:
-			var tank := {"what": "tank", "cell": cell, "turn": 0}
-			if _is_tank_spot(in_state, tank, blocked):
-				apply(in_state, {"do": "build", "id": in_state.next_id, "build": tank.merged({"left": 0, "water": Water.TANK_HOLDS, "is_gift": true, "by": ""})})
-				in_state.gave_tank = true
-				return
+			var spot := build.merged({"cell": cell})
+			if not inside.is_empty() and not Plot.cells_of(spot).all(func(each: Vector2i) -> bool: return inside.has(each)):
+				continue
+			if _is_tank_spot(in_state, spot, blocked):
+				return spot
+	return {}
 
 
 static func _is_tank_spot(in_state: Dictionary, tank: Dictionary, blocked: Obstacles) -> bool:
@@ -632,6 +662,9 @@ func change(what: Dictionary) -> void:
 	# Zones grow or go after the build, so everyone has the build before the zone change it caused.
 	if what.do == "build" and zoning != null:
 		zoning.after_build(was, what.id)
+	# An honesty box taken down, or made something else: what was in it goes into the wallet, not into thin air.
+	if what.do == "build" and was is Dictionary and Tills.is_box(was) and was.get("coins", 0) > 0 and not (what.build is Dictionary and Tills.is_box(what.build)):
+		change({"do": "money", "money": state.money + was.coins})
 	if shifts != null:
 		shifts.after_change(what, was)
 
@@ -700,6 +733,7 @@ func go_away(name: String) -> void:
 		set_person(name, {"here": false, "asleep": false, "bed": 0, "seat": {}, "out": {}})
 		change({"do": "went", "name": name})
 	_spots.erase(name)
+	_till_edits.erase(name)
 
 
 # For someone away, as they come back under a new name: everywhere they're known by the old one, on every PC, and in what only
@@ -863,16 +897,18 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return _store_all(name, args.id, true) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"store_matching_near":
 			return _store_all(name, args.id, true, true) if _are(args, {"id": TYPE_INT}) else NONSENSE
-		"paint":
-			return _paint(name, args.id, args.sells) if _are(args, {"id": TYPE_INT, "sells": TYPE_ARRAY}) else NONSENSE
-		"rest_board":
-			return _rest_board(name, args.id, args.is_up) if _are(args, {"id": TYPE_INT, "is_up": TYPE_BOOL}) else NONSENSE
 		"empty_box":
 			return _empty_box(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"bin":
 			return throw_in_bin(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"throw_out":
 			return throw_out(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"till_sells":
+			return _till_sells(name, args.id, args.what, args.is_on) if _are(args, {"id": TYPE_INT, "what": TYPE_STRING, "is_on": TYPE_BOOL}) else NONSENSE
+		"till_open":
+			return _till_open(name, args.id, args.is_open) if _are(args, {"id": TYPE_INT, "is_open": TYPE_BOOL}) else NONSENSE
+		"till_news":
+			return _till_news(name, args.ids) if _are(args, {"ids": TYPE_ARRAY}) else NONSENSE
 		"chat":
 			return traffic.chat(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"prep":
@@ -907,8 +943,6 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return set_parking(name, args.id, args.parks) if _are(args, {"id": TYPE_INT, "parks": TYPE_STRING}) else NONSENSE
 		"no_parking":
 			return set_no_parking(name, args.from, args.to, args.is_on) if _are(args, {"from": TYPE_INT, "to": TYPE_INT, "is_on": TYPE_BOOL}) else NONSENSE
-		"menu":
-			return kitchen.set_menu(name, args.id, args.menu, args.is_open) if _are(args, {"id": TYPE_INT, "menu": TYPE_ARRAY, "is_open": TYPE_BOOL}) else NONSENSE
 		"chat_over":
 			if _are(args, {"id": TYPE_INT}):
 				traffic.chat_over(name, args.id)
@@ -944,9 +978,9 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 				return NONSENSE
 			return _paste_takes(name, args.ids, args.takes)
 		"open_up":
-			return _open_up(name, args.id, args.is_closed) if _are(args, {"id": TYPE_INT, "is_closed": TYPE_BOOL}) else NONSENSE
+			return _open_up(name, args.is_closed) if _are(args, {"is_closed": TYPE_BOOL}) else NONSENSE
 		"keep":
-			return _keep(name, args.id, args.item, args.many) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING, "many": TYPE_INT}) else NONSENSE
+			return _keep(args.item, args.many) if _are(args, {"item": TYPE_STRING, "many": TYPE_INT}) else NONSENSE
 		"make":
 			return making.make(name, args.id, args.item, args.many) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING, "many": TYPE_INT}) else NONSENSE
 		"stop_making":
@@ -1002,6 +1036,9 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			if state.place_name == "":
 				return NOT_NAMED
 			change({"do": "day_started", "by": name})
+			# Room may have been made since the old signs came down.
+			if OldShops.put_owed(state, func(id: int, build: Dictionary) -> void: change({"do": "build", "id": id, "build": build})):
+				today.get_or_add("news", []).append(OldShops.down_line(state))
 			return ""
 		"knocked":
 			return rescue.knock_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
@@ -1245,6 +1282,8 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	if Tops.rides(build):
 		return why_not_on(in_state, build, moving)
 	var what: String = build.what
+	if what == "sign" and _is_another_sign(in_state, build, moving):
+		return ONE_SIGN
 	var is_anywhere := build.has("at")
 	if is_anywhere and not Plot.box_of(build).corners().all(func(corner): return Plot.is_land(Vector2i(corner.floor()))):
 		return NOT_CLEAR
@@ -1309,6 +1348,17 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	if Things.is_solid_build(what) and spots.any(func(spot): return Plot.box_of(build).far_from(spot) < Walking.ELBOW):
 		return SOMEONE_THERE
 	return ""
+
+
+# One road sign per plot: another one built, half-built or planned, other than the one being moved, or the plan this is.
+static func _is_another_sign(in_state: Dictionary, build: Dictionary, moving: int) -> bool:
+	for id: int in in_state.builds:
+		if id != moving and in_state.builds[id].what == "sign":
+			return true
+	for plan: Dictionary in in_state.wanted.values():
+		if plan.what == "sign" and not same_place(plan, build):
+			return true
+	return false
 
 
 # The same, using what's on each tile as kept on this PC: for what's asked every frame while placing.
@@ -1579,9 +1629,7 @@ func _place(name: String, build: Dictionary) -> String:
 	build.left = Things.BUILDS[what].hits
 	if Things.BUILDS[what].has("slots"):
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
-	if what == "sign":
-		build.sells = []
-	if what == "donation_box":
+	if what == "donation_box" or what == Tills.BOX:
 		build.merge({"coins": 0, "notes": []})
 	if what == "wireless":
 		build.merge(RadioDial.fields({}))
@@ -2136,33 +2184,57 @@ static func stays_on_you(item: String) -> bool:
 	return Things.is_a_tool(item) or item in Things.PACKS
 
 
-func _paint(name: String, id: int, sells: Array) -> String:
-	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
+# What a till sells. Anyone, from anywhere.
+func _till_sells(name: String, id: int, what: String, is_on: bool) -> String:
+	if not state.builds.has(id) or state.builds[id].left > 0 or not Tills.is_till(state, state.builds[id]):
 		return GONE
-	var off := why_not_reach(name, state.builds[id])
-	if off != "":
-		return off
-	var clean := []
-	for item in sells:
-		if item in Things.GOODS and not item in clean and clean.size() < MOST_GOODS:
-			clean.append(item)
-	set_build(id, {"sells": clean})
+	if not Tills.can_list(state.builds[id].what, what):
+		return Tills.NOT_SOLD_THERE
+	_note_till_edit(name, id)
+	set_build(id, {"till": Tills.set_on(Tills.list_of(state, id), what, is_on)})
 	return ""
 
 
-# The REST AREA board under a sign.
-func _rest_board(name: String, id: int, is_up: bool) -> String:
-	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
+func _till_open(name: String, id: int, is_open: bool) -> String:
+	if not state.builds.has(id) or state.builds[id].left > 0 or not Tills.is_till(state, state.builds[id]):
 		return GONE
-	var off := why_not_reach(name, state.builds[id])
-	if off != "":
-		return off
-	set_build(id, {"rests": is_up})
+	if Tills.is_box(state.builds[id]):
+		return NONSENSE
+	_note_till_edit(name, id)
+	set_build(id, {"till": Tills.list_of(state, id).merged({"is_open": is_open}, true)})
+	return ""
+
+
+# Before someone's first change to a till since their last till_news: its list as it was.
+func _note_till_edit(name: String, id: int) -> void:
+	var edits: Dictionary = _till_edits.get_or_add(name, {})
+	if not edits.has(id):
+		edits[id] = Tills.list_of(state, id).duplicate(true)
+
+
+# The lines everyone else sees once someone's closed Y: one per finished till in a zone that they really changed there,
+# as the host saw it, and whose list isn't back as it was. Ids for tills they never touched are ignored. Their record
+# starts again.
+func _till_news(name: String, ids: Array) -> String:
+	if ids.size() > TILL_NEWS_MOST or not ids.all(func(id): return id is int):
+		return NONSENSE
+	var edits: Dictionary = _till_edits.get(name, {})
+	_till_edits.erase(name)
+	var told := {}
+	for id: int in ids:
+		var build: Dictionary = state.builds.get(id, {})
+		var zone := Zones.zone_of(state, id)
+		if told.has(id) or not edits.has(id) or build.is_empty() or not Zones.is_shop(state, build) or zone == 0:
+			continue
+		if Tills.list_of(state, id) == edits[id]:
+			continue
+		told[id] = true
+		change({"do": "till_changed", "by": name, "id": id, "zone": zone, "name": state.zones[zone].name, "what": build.what})
 	return ""
 
 
 func _empty_box(name: String, id: int) -> String:
-	if not state.builds.has(id) or state.builds[id].what != "donation_box" or state.builds[id].left > 0:
+	if not state.builds.has(id) or not state.builds[id].what in ["donation_box", Tills.BOX] or state.builds[id].left > 0:
 		return GONE
 	var off := why_not_reach(name, state.builds[id])
 	if off != "":
@@ -2171,7 +2243,7 @@ func _empty_box(name: String, id: int) -> String:
 	var coins: int = build.get("coins", 0)
 	if coins <= 0 and build.get("notes", []).is_empty():
 		return EMPTY_BOX
-	change({"do": "emptied", "by": name, "id": id, "money": coins, "notes": build.get("notes", [])})
+	change({"do": "emptied", "by": name, "id": id, "what": build.what, "money": coins, "notes": build.get("notes", [])})
 	set_build(id, {"coins": 0, "notes": []})
 	if coins > 0:
 		change({"do": "money", "money": state.money + coins})
@@ -2284,23 +2356,15 @@ func _make_private(name: String, id: int, is_private: bool) -> String:
 	return ""
 
 
-# The whole place, whichever sign it's done at. Drivers who are already walking over still get what they came for.
-func _open_up(name: String, id: int, is_closed: bool) -> String:
-	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
-		return GONE
-	var off := why_not_reach(name, state.builds[id])
-	if off == "" and is_closed != state.is_closed:
+# The whole place, from anywhere. Drivers who are already walking over still get what they came for.
+func _open_up(name: String, is_closed: bool) -> String:
+	if is_closed != state.is_closed:
 		change({"do": "shop", "by": name, "is_closed": is_closed})
-	return off
+	return ""
 
 
-# The same for every sign, so two of them never disagree.
-func _keep(name: String, id: int, item: String, many: int) -> String:
-	if not state.builds.has(id) or not state.builds[id].has("sells") or state.builds[id].left > 0:
-		return GONE
-	var off := why_not_reach(name, state.builds[id])
-	if off != "":
-		return off
+# How many of a good drivers leave for us, the same in every zone. From anywhere.
+func _keep(item: String, many: int) -> String:
 	if not item in Things.GOODS or many < 0 or many > MOST_KEPT:
 		return NONSENSE
 	change({"do": "keep", "item": item, "many": many})
@@ -2397,79 +2461,52 @@ func set_build(id: int, fields: Dictionary) -> void:
 	change({"do": "build", "id": id, "build": null if is_gone else build})
 
 
-# The storage in this sign's zone, which drivers can buy from, nearest the sign first. None for a sign in no zone.
-static func shelves_near(in_state: Dictionary, sign: Dictionary) -> Array:
-	var zone := Zones.zone_at(in_state, Zones.cell_of(in_state, sign))
-	if zone == 0:
-		return []
-	var middle := Plot.middle_of(sign)
-	var far := {}
-	# Storage with no slots yet holds nothing.
-	for id in Zones.storage_in(in_state, zone).filter(func(id): return in_state.builds[id].has("slots")):
-		far[id] = Plot.far_from(middle, Plot.area(in_state.builds[id]))
-	var out := far.keys()
-	out.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)
-	return out
-
-
-# How many there are in it.
-static func stock_near(in_state: Dictionary, sign: Dictionary, item: String) -> int:
-	return shelves_near(in_state, sign).reduce(func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), 0)
-
-
-# Whether drivers can't get this here, because there's none in the sign's zone or the rest is being kept.
-static func is_sold_out(in_state: Dictionary, sign: Dictionary, item: String) -> bool:
-	return stock_near(in_state, sign, item) <= in_state.keeps.get(item, 0)
-
-
-# What's really for sale from here: {item: [storage, nearest a sign first]}. Goods that are on a sign but not in its zone
-# don't count, and neither do the ones being kept. There's nothing while the store's closed.
-static func on_offer(in_state: Dictionary) -> Dictionary:
+# What's for sale: {item: [shop storage holding it]}, over every zone. Only goods an open till there sells, and only while
+# the zone's shop storage has more than what's kept and what drivers are already carrying to a till there (carried:
+# {zone: {item: many}}). Each zone's storage comes nearest its first till first, zones lowest first. Nothing while we're
+# closed.
+static func on_offer(in_state: Dictionary, carried := {}) -> Dictionary:
 	if in_state.get("is_closed", false):
 		return {}
-	# {item: {storage: how many the strictest sign in its zone can spare}}. Counted once for each sign, because it's asked often.
-	var spare := {}
-	for build in in_state.builds.values():
-		if not build.has("sells") or build.left > 0 or build.sells.is_empty():
-			continue
-		var shelves := shelves_near(in_state, build)
-		for item in build.sells:
-			var here := {}
-			for id in shelves:
-				here[id] = Bag.count(in_state.builds[id].slots, item)
-			var left: int = here.values().reduce(func(sum, many): return sum + many, 0) - in_state.keeps.get(item, 0)
-			for id in here:
-				if here[id] > 0:
-					var so_far: Dictionary = spare.get_or_add(item, {})
-					so_far[id] = mini(so_far.get(id, left), left)
 	var out := {}
-	for item in spare:
-		var ids: Array = spare[item].keys().filter(func(id): return spare[item][id] > 0)
-		if not ids.is_empty():
-			out[item] = ids
+	var zones: Array = Zones.index(in_state).keys()
+	zones.sort()
+	for zone: int in zones:
+		var tills := Tills.in_zone(in_state, zone)
+		# {item: true}, in the order the tills list them.
+		var items := {}
+		for id in tills.filter(func(till): return Tills.is_open(in_state, till)):
+			for item in Tills.sells(in_state, id):
+				if item in Things.GOODS:
+					items[item] = true
+		if items.is_empty():
+			continue
+		var shelves := Tills.shop_storage(in_state, zone, Plot.middle_of(in_state.builds[tills[0]]))
+		var gone: Dictionary = carried.get(zone, {})
+		var held := Tills.stock(in_state, zone)
+		for item in items:
+			if held.get(item, 0) - in_state.keeps.get(item, 0) - gone.get(item, 0) > 0:
+				out.get_or_add(item, []).append_array(shelves.filter(func(id): return Bag.count(in_state.builds[id].slots, item) > 0))
 	return out
 
 
-# How many of this can go out of this storage and still leave enough in its zone for every sign there that sells it.
-# Nothing kept means all of it.
-static func can_spare(in_state: Dictionary, item: String, id: int) -> int:
-	var here := Bag.count(in_state.builds[id].slots, item)
-	var kept: int = in_state.keeps.get(item, 0)
-	if kept == 0 or here == 0:
-		return here
+# How many of this can go out of this storage and still leave what's kept and what drivers are already carrying in its
+# zone (carried: {zone: {item: many}}). None from storage that isn't shop storage, or is in the back store.
+static func can_spare(in_state: Dictionary, item: String, id: int, carried := {}) -> int:
+	if not in_state.builds.has(id):
+		return 0
+	var build: Dictionary = in_state.builds[id]
 	var zone := Zones.zone_of(in_state, id)
-	var spare := []
-	for shop in Zones.shops_in(in_state, zone) if zone != 0 else []:
-		var build: Dictionary = in_state.builds[shop]
-		if item in build.get("sells", []):
-			spare.append(stock_near(in_state, build, item) - kept)
-	return clampi(here - kept if spare.is_empty() else spare.min(), 0, here)
+	if zone == 0 or not Tills.is_shop_storage(build):
+		return 0
+	var here := Bag.count(build.slots, item)
+	return clampi(mini(here, Tills.stock_in(in_state, zone, item) - in_state.keeps.get(item, 0) - carried.get(zone, {}).get(item, 0)), 0, here)
 
 
-# Someone off the road takes up to this many and pays. Gives how many they got. Only from storage in a zone with a sign
-# selling it, which may have changed while they walked over: the back store never sells.
+# Someone off the road takes up to this many and pays. Gives how many they got. Only from shop storage in a zone with an
+# open till selling it, which may have changed while they walked over: the back store and stockpiles never sell.
 func sell(item: String, many: int, id: int, at: Vector2) -> int:
-	if not state.builds.has(id) or not state.builds[id].has("slots") or Things.is_loose(state.builds[id].what) or not Zones.sells(state, Zones.zone_of(state, id), item):
+	if not state.builds.has(id) or not Tills.is_shop_storage(state.builds[id]) or not Zones.sells(state, Zones.zone_of(state, id), item):
 		return 0
 	var slots: Array = state.builds[id].slots.duplicate(true)
 	var got := Bag.take(slots, item, mini(many, can_spare(state, item, id)))
@@ -2479,10 +2516,74 @@ func sell(item: String, many: int, id: int, at: Vector2) -> int:
 	set_build(id, {"slots": slots})
 	change({"do": "money", "money": state.money + paid})
 	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at})
-	var line: Dictionary = today.sold.get_or_add(item, {"many": 0, "paid": 0})
-	line.many += got
-	line.paid += paid
+	_count_sale(item, got, paid)
 	return got
+
+
+# Served goods at a counter or bell: up to this many, from the till's zone's shop storage nearest it, paid in full into
+# the wallet. Gives how many.
+func sell_goods(item: String, many: int, till: int, by: String) -> int:
+	if not state.builds.has(till):
+		return 0
+	var at := Plot.middle_of(state.builds[till])
+	var got := _take_goods(item, many, Zones.zone_of(state, till), at)
+	if got == 0:
+		return 0
+	var paid: int = got * Things.ITEMS[item].price
+	change({"do": "money", "money": state.money + paid})
+	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at, "by": by})
+	_count_sale(item, got, paid)
+	return got
+
+
+# Someone pays at an honesty box for up to this many, with share of the price (rounded down). The goods leave the zone's
+# shop storage nearest the box now, and the cash goes into the box, not the wallet: the wallet gets it when the box is
+# emptied. Today's takings count it now. Gives how many.
+func box_sale(item: String, many: int, box: int, share: float) -> int:
+	if not state.builds.has(box) or not Tills.is_box(state.builds[box]):
+		return 0
+	var at := Plot.middle_of(state.builds[box])
+	var got := _take_goods(item, many, Zones.zone_of(state, box), at)
+	if got == 0:
+		return 0
+	var paid := floori(got * Things.ITEMS[item].price * share)
+	set_build(box, {"coins": state.builds[box].get("coins", 0) + paid})
+	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at, "in_box": true})
+	_count_sale(item, got, paid)
+	return got
+
+
+# Takes up to many from the zone's shop storage, nearest first, leaving what's kept. Gives how many.
+func _take_goods(item: String, many: int, zone: int, near: Vector2) -> int:
+	var got := 0
+	for id in Tills.shop_storage(state, zone, near):
+		if got >= many:
+			break
+		var slots: Array = state.builds[id].slots.duplicate(true)
+		var took := Bag.take(slots, item, mini(many - got, can_spare(state, item, id)))
+		if took > 0:
+			set_build(id, {"slots": slots})
+			got += took
+	return got
+
+
+func _count_sale(item: String, many: int, paid: int) -> void:
+	var line: Dictionary = today.sold.get_or_add(item, {"many": 0, "paid": 0})
+	line.many += many
+	line.paid += paid
+
+
+# What's in the honesty boxes goes into the wallet at the end of the day; the notes stay. Gives how much.
+func _sweep_boxes() -> int:
+	var swept := 0
+	for id in state.builds.keys():
+		var coins: int = state.builds[id].get("coins", 0)
+		if Tills.is_box(state.builds[id]) and coins > 0:
+			set_build(id, {"coins": 0})
+			swept += coins
+	if swept > 0:
+		change({"do": "money", "money": state.money + swept})
+	return swept
 
 
 # Time.
@@ -2616,6 +2717,8 @@ func end_day() -> void:
 	today.rotted += fried.rotted
 	ageing.run()
 	today.rotted += kitchen.spoil()
+	# Before wages, so a shop nobody emptied still pays them.
+	_sweep_boxes()
 	var wages := staff.pay()
 	var passed_out := []
 	var is_rushed := is_hurrying(state)

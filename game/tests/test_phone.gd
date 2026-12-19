@@ -10,13 +10,11 @@ func drive_all(seconds: float) -> void:
 		land.staff.step(0.05)
 
 
-# A kitchen with a REST AREA sign and a bench, and someone sitting on it. Sam and Jo are both beside them.
+# A kitchen (with its road sign) and a bench, and someone sitting on it. Sam and Jo are both beside them.
 func sat_visitor() -> Dictionary:
 	kitchen([SAM, JO])
 	land.state.hour = 21.0
 	land._spots[SAM] = Plot.START_SPOTS[0] + PLAYS_AT
-	var sign := build(SAM, "sign", Vector2i(20, 1))
-	land.request(SAM, "rest_board", {"id": sign, "is_up": true})
 	build(SAM, "bench", Vector2i(22, 6))
 	build(SAM, "campfire", Vector2i(22, 8))
 	land.traffic.add(true, "car").rests = true
@@ -293,7 +291,7 @@ func test_a_yes_pulls_in_with_nothing_wanted(t):
 	sat_visitor()
 	build(SAM, "bench", Vector2i(24, 5))
 	land.phone.add_contact(SAM, DEB, "ute", false)
-	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "sign", "cell": Vector2i(20, 0), "turn": 0, "left": 0, "sells": ["wood"]}})
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "sign", "cell": Vector2i(20, 0), "turn": 0, "left": 0}})
 	var car := land.traffic.call_in(DEB, "ute")
 	car.wants = ["strawberries"]
 	var came := false
@@ -316,7 +314,7 @@ func test_no_ringing_your_own_staff(t):
 func test_no_they_or_them(t):
 	var said := [Phone.FULL, Phone.ONE_A_DAY, Phone.NOT_TALKING, Phone.NOT_A_CONTACT, Phone.NOBODY_PICKS_UP, Phone.CLOSED, Phone.HERE, Phone.ON_THE_WAY,
 		Phone.SAID_NO, Phone.RANG, Phone.DROVE_BY, Phone.DROVE_BY_PARK, Phone.NO_SIGN, Phone.AT_THE_SIGN, Phone.WORKS_HERE, Phone.ASK, Phone.GIVES, Phone.BYE, ContactsApp.EMPTY, ContactsApp.ABOUT,
-		BusinessApp.NOBODY, BusinessApp.WAGES]
+		StaffTab.NOBODY, StaffTab.WAGES]
 	for answer in ["yes", "later", "no", "work"]:
 		said.append_array(Phone.call_lines(answer, DEB).map(func(line): return line.get("says", "")))
 	var bad := RegEx.create_from_string("(?i)\\b(he|she|him|her|his|hers|they|them|their|theirs|they're|they'll|they've)\\b")
@@ -389,7 +387,7 @@ func drove_by() -> Array:
 # With nothing to buy and nowhere to sit, there's no point stopping.
 func test_no_seat_and_nothing_wanted_drives_on(t):
 	with_numbers()
-	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "sign", "cell": Vector2i(20, 0), "turn": 0, "left": 0, "sells": ["wood"]}})
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "sign", "cell": Vector2i(20, 0), "turn": 0, "left": 0}})
 	rang_deb()
 	var car := land.traffic.call_in(DEB, "ute", SAM)
 	car.wants = ["strawberries"]
@@ -422,7 +420,7 @@ func test_no_getting_out_when_the_seats_went(t):
 # Rung late, here after the night, and still the one who rang hears about it.
 func test_drove_by_after_the_night(t):
 	with_numbers()
-	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "sign", "cell": Vector2i(20, 0), "turn": 0, "left": 0, "sells": ["wood"]}})
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "sign", "cell": Vector2i(20, 0), "turn": 0, "left": 0}})
 	land.phone.says_yes = 1.0
 	land.state.hour = 20.9
 	land.request(SAM, "ring", {"id": DEB})
@@ -443,7 +441,7 @@ func test_drove_by_after_the_night(t):
 	t.eq(drove_by(), [], "nobody to tell about someone nobody rang")
 
 
-# A wood sign with wood to sell, one parking bay with a car in it, and something built behind the whole strip, so there's
+# A till listing wood with wood to sell, one parking bay with a car in it, and something built behind the whole strip, so there's
 # nowhere left to park.
 func nowhere_to_park() -> void:
 	with_numbers()
@@ -455,12 +453,13 @@ func nowhere_to_park() -> void:
 		var crate := put("crate", Vector2i(x, 1))
 		if x >= 18 and x <= 23:
 			land.set_build(crate, {"slots": [{"item": "wood", "count": 20}, null, null, null]})
-	put("sign", Vector2i(20, 0), {"sells": ["wood"]})
+	put("sign", Vector2i(20, 0))
+	till_selling(["wood"], Vector2i(21, 2))
 
 
 func test_rung_hears_theres_nowhere_to_park(t):
 	nowhere_to_park()
-	t.ok(Homestead.on_offer(land.state).has("wood"), "wood on the sign")
+	t.ok(Homestead.on_offer(land.state).has("wood"), "wood on a till's list")
 	rang_deb()
 	var car := land.traffic.call_in(DEB, "ute", SAM)
 	car.wants = ["wood"]

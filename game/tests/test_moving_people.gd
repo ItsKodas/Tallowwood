@@ -19,8 +19,8 @@ func open_up(sells: Array, stock: Dictionary) -> int:
 	var crate := build(SAM, "crate", Vector2i(24, 3))
 	give(SAM, stock)
 	land.request(SAM, "store_all", {"id": crate})
-	var sign := build(SAM, "sign", Vector2i(20, 1))
-	land.request(SAM, "paint", {"id": sign, "sells": sells})
+	build(SAM, "sign", Vector2i(20, 1))
+	till_selling(sells, Vector2i(22, 3))
 	return crate
 
 

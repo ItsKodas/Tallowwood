@@ -1,15 +1,16 @@
 extends "res://tests/helper.gd"
 
-# Zones growing by themselves: round a sign, counter or bell when it's finished or moved, taking in storage and kitchens
-# built beside them, and going again when their last shop goes. Builds go straight in as changes, as the host's own do.
+# Zones growing by themselves: round a till (a counter, bell or honesty box) when it's finished or moved, taking in
+# storage and kitchens built beside them, and going again when their last shop goes. Builds go straight in as changes, as
+# the host's own do.
 
 const ZONE_KINDS := ["zone", "zone_name", "zone_cells"]
-# Eight signs, each further than 10 from the others' rooms, so each has a zone of its own, and a ninth that waits.
+# Eight boxes, each further than 10 from the others' rooms, so each has a zone of its own, and a ninth that waits.
 const APART: Array[Vector2i] = [
-	Vector2i(5, 0), Vector2i(25, 0), Vector2i(45, 0), Vector2i(65, 0),
-	Vector2i(5, 20), Vector2i(25, 20), Vector2i(45, 20), Vector2i(65, 20),
+	Vector2i(6, 0), Vector2i(26, 0), Vector2i(46, 0), Vector2i(66, 0),
+	Vector2i(6, 20), Vector2i(26, 20), Vector2i(46, 20), Vector2i(66, 20),
 ]
-const NINTH := Vector2i(45, 40)
+const NINTH := Vector2i(46, 40)
 
 
 func begin() -> void:
@@ -25,8 +26,8 @@ func put(what: String, cell: Vector2i, is_planned := false, more := {}) -> int:
 	var build := {"what": what, "cell": cell, "turn": 0, "left": Things.BUILDS[what].hits if is_planned else 0}
 	if Things.BUILDS[what].has("slots"):
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
-	if what == "sign":
-		build.sells = []
+	if what == Tills.BOX:
+		build.merge({"till": Tills.fresh(what), "coins": 0, "notes": []})
 	land.change({"do": "build", "id": id, "build": build.merged(more, true)})
 	return id
 
@@ -74,24 +75,24 @@ func fill(id: int, many: int) -> void:
 	Zones.changed()
 
 
-# A sign at each of APART, one zone each. Gives their ids.
-func eight_signs() -> Array:
+# A box at each of APART, one zone each. Gives their ids.
+func eight_boxes() -> Array:
 	var out := []
 	for cell in APART:
-		out.append(put("sign", cell))
+		out.append(put(Tills.BOX, cell))
 	return out
 
 
-func test_a_finished_sign_makes_a_zone_but_a_planned_one_doesnt(t):
+func test_a_finished_box_makes_a_zone_but_a_planned_one_doesnt(t):
 	begin()
-	var sign := put("sign", Vector2i(40, 0), true)
-	t.eq(land.state.zones, {}, "a planned sign")
-	finish(sign)
+	var box := put(Tills.BOX, Vector2i(41, 0), true)
+	t.eq(land.state.zones, {}, "a planned box")
+	finish(box)
 	t.eq(zone_ids(), [1], "")
-	t.eq(zone_of(sign), 1, "")
+	t.eq(zone_of(box), 1, "")
 	var zone: Dictionary = land.state.zones[1]
 	t.eq([zone.name, zone.is_auto, zone.is_painted], ["Shop 1", true, false], "a zone that made itself")
-	t.ok(Plot.cells(Rect2i(37, 0, 8, 4)).all(func(cell): return zone.cells.has(cell)), "with room round it")
+	t.ok(Plot.cells(Rect2i(38, 0, 7, 4)).all(func(cell): return zone.cells.has(cell)), "with room round it")
 	var counter := put("counter", Vector2i(20, 30), true)
 	t.eq(zone_ids(), [1], "a planned counter")
 	finish(counter)
@@ -104,38 +105,38 @@ func test_a_finished_sign_makes_a_zone_but_a_planned_one_doesnt(t):
 	t.eq([zone_ids(), zone_of(on_counter)], [[1, 2, 3], 2], "a bell on a counter goes with it")
 
 
-func test_a_sign_built_on_a_kept_out_tile_clears_it(t):
+func test_a_box_built_on_a_kept_out_tile_clears_it(t):
 	begin()
 	land.state.kept_out = {Vector2i(40, 0): true, Vector2i(41, 0): true, Vector2i(42, 0): true}
-	var sign := put("sign", Vector2i(40, 0))
-	t.eq(zone_of(sign), 1, "its own tile")
+	var box := put(Tills.BOX, Vector2i(41, 0))
+	t.eq(zone_of(box), 1, "its own tile")
 	t.ok(not land.state.kept_out.has(Vector2i(41, 0)), "is no longer kept out")
 	t.ok(land.state.kept_out.has(Vector2i(40, 0)) and land.state.kept_out.has(Vector2i(42, 0)), "the tiles beside it still are")
 	t.ok(not land.state.zones[1].cells.has(Vector2i(40, 0)), "and aren't grown over")
 
 
-func test_a_counter_12_from_a_sign_grows_its_zone_and_takes_its_kitchen(t):
+func test_a_counter_12_from_a_box_grows_its_zone_and_takes_its_kitchen(t):
 	begin()
-	var sign := put("sign", Vector2i(40, 0))
+	var box := put(Tills.BOX, Vector2i(41, 0))
 	var fridge := put("fridge", Vector2i(41, 24))
 	var middle := Vector2(41.5, 12.5)
 	var near := put_whole(Plot.anywhere("prep_table", middle + Vector2(13.9, 0.0), 0))
 	var far := put_whole(Plot.anywhere("prep_table", middle - Vector2(14.0, 0.0), 0))
-	t.eq([zone_of(fridge), zone_of(near), zone_of(far)], [0, 0, 0], "no counter yet, and a sign never takes a kitchen")
+	t.eq([zone_of(fridge), zone_of(near), zone_of(far)], [0, 0, 0], "no counter yet, and a box never takes a kitchen")
 	var counter := put("counter", Vector2i(41, 12))
 	t.eq(zone_ids(), [1], "no second zone")
-	t.eq(zone_of(counter), zone_of(sign), "the sign's zone grows")
+	t.eq(zone_of(counter), zone_of(box), "the box's zone grows")
 	t.eq([zone_of(fridge), zone_of(near), zone_of(far)], [1, 1, 0], "a fridge 12 away and a prep table 13.9, not 14")
 
 
 func test_a_crate_built_beside_a_shop_joins_it(t):
 	begin()
-	put("sign", Vector2i(40, 0))
+	put(Tills.BOX, Vector2i(41, 0))
 	var crate := put("crate", Vector2i(48, 6), true)
 	var too_far := put("crate", Vector2i(52, 6))
 	t.eq(zone_of(crate), 0, "a planned crate")
 	finish(crate)
-	t.eq(zone_of(crate), 1, "a finished crate 9 from the sign")
+	t.eq(zone_of(crate), 1, "a finished crate 9 from the box")
 	t.eq(zone_of(too_far), 0, "not one 12 away")
 	t.eq(land.state.zones[1].is_painted, false, "joining doesn't keep a zone")
 
@@ -158,77 +159,77 @@ func test_a_fridge_or_prep_table_built_later_within_14_of_a_counter_joins_its_zo
 
 func test_a_build_near_two_zones_joins_the_nearer(t):
 	begin()
-	put("sign", Vector2i(30, 0))
-	put("sign", Vector2i(50, 0))
+	put(Tills.BOX, Vector2i(31, 0))
+	put(Tills.BOX, Vector2i(50, 0))
 	t.eq(zone_ids(), [1, 2], "two shops")
-	t.eq(zone_of(put("crate", Vector2i(40, 0))), 1, "9 from the first and 10 from the second")
-	t.eq(zone_of(put("crate", Vector2i(41, 0))), 2, "10 from the first and 9 from the second")
+	t.eq(zone_of(put("crate", Vector2i(40, 0))), 1, "8.5 from the first and 9.5 from the second")
+	t.eq(zone_of(put("crate", Vector2i(41, 0))), 2, "9.5 from the first and 8.5 from the second")
 
 
 func test_an_emptied_auto_zone_removes_itself_but_a_painted_or_named_one_stays(t):
 	begin()
-	var one := put("sign", Vector2i(20, 0))
-	var also := put("sign", Vector2i(23, 0))
+	var one := put(Tills.BOX, Vector2i(21, 0))
+	var also := put(Tills.BOX, Vector2i(24, 0))
 	var crate := put("crate", Vector2i(21, 3))
-	var painted := put("sign", Vector2i(40, 0))
-	var named := put("sign", Vector2i(60, 0))
+	var painted := put(Tills.BOX, Vector2i(41, 0))
+	var named := put(Tills.BOX, Vector2i(61, 0))
 	t.eq(zone_ids(), [1, 2, 3], "")
-	t.eq([zone_of(also), zone_of(crate)], [1, 1], "the second sign grows the first's zone")
+	t.eq([zone_of(also), zone_of(crate)], [1, 1], "the second box grows the first's zone")
 	t.eq(paint(2, Vector2i(40, 20), Vector2i(40, 20)), "", "")
 	t.eq(land.request(SAM, "zone", {"do": "rename", "id": 3, "name": "Cafe"}), "", "")
 	take_down(one)
-	t.eq(zone_ids(), [1, 2, 3], "a zone with a sign left")
+	t.eq(zone_ids(), [1, 2, 3], "a zone with a box left")
 	take_down(also)
-	t.eq(zone_ids(), [2, 3], "its last sign gone")
+	t.eq(zone_ids(), [2, 3], "its last box gone")
 	t.eq(zone_of(crate), 0, "its crate's back store")
 	take_down(painted)
 	take_down(named)
 	t.eq(zone_ids(), [2, 3], "a painted zone and a named one stay")
 
 
-func test_painting_over_a_zones_last_sign_removes_it(t):
+func test_painting_over_a_zones_last_box_removes_it(t):
 	begin()
-	var sign := put("sign", Vector2i(20, 0))
+	var box := put(Tills.BOX, Vector2i(21, 0))
 	t.eq(land.request(SAM, "zone", {"do": "make", "id": 0, "name": ""}), "", "")
 	land.take_changes()
 	t.eq(paint(2, Vector2i(18, 2), Vector2i(18, 2)), "", "")
-	t.eq(zone_ids(), [1, 2], "a tile that isn't the sign's")
+	t.eq(zone_ids(), [1, 2], "a tile that isn't the box's")
 	land.take_changes()
 	t.eq(paint(2, Vector2i(21, 0), Vector2i(21, 0)), "", "")
-	t.eq(zone_ids(), [2], "its last sign's painted into another zone")
-	t.eq(zone_of(sign), 2, "")
+	t.eq(zone_ids(), [2], "its last box's painted into another zone")
+	t.eq(zone_of(box), 2, "")
 	var changes := land.take_changes().filter(func(one): return one.do in ZONE_KINDS)
 	t.eq(changes.map(func(one): return [one.do, one.id]), [["zone_cells", 2], ["zone", 1]], "the paint, then the delete")
 	t.eq([changes[1].zone, changes[1].by, changes[1].get("says"), changes[1].get("name")], [null, SAM, true, "Shop 1"], "everyone hears it went")
 
 
-func test_moving_a_sign_about_doesnt_use_up_zones(t):
+func test_moving_a_box_about_doesnt_use_up_zones(t):
 	begin()
-	var sign := put("sign", Vector2i(40, 0))
+	var box := put(Tills.BOX, Vector2i(41, 0))
 	var crate := put("crate", Vector2i(43, 2))
 	t.eq(zone_of(crate), 1, "")
 	t.eq(land.request(SAM, "not_for_sale", {"id": crate}), "", "")
 	t.eq(zone_of(crate), 0, "not for sale")
 	for i in 5:
-		move(sign, Vector2i(60, 0))
+		move(box, Vector2i(61, 0))
 		t.eq(land.state.zones.size(), 1, "moved away")
-		move(sign, Vector2i(40, 0))
+		move(box, Vector2i(41, 0))
 		t.eq(land.state.zones.size(), 1, "moved back")
-	take_down(sign)
+	take_down(box)
 	t.eq(land.state.zones, {}, "taken down")
-	var again := put("sign", Vector2i(40, 0))
+	var again := put(Tills.BOX, Vector2i(41, 0))
 	t.eq(land.state.zones.size(), 1, "one zone at the end")
 	t.ok(zone_of(again) != 0, "")
 	t.eq(zone_of(crate), 0, "the crate's still not for sale")
 	t.ok(land.state.kept_out.has(Vector2i(43, 2)), "and kept out")
 
 
-# A named, painted or "Put in" shop's sign nudged a few tiles, out of its tinted tiles, goes back to its own shop rather
+# A named, painted or "Put in" shop's box nudged a few tiles, out of its tinted tiles, goes back to its own shop rather
 # than making a new one, so the shop goes on selling. Moved far away, it's a new shop, as before.
-func test_a_kept_shops_sign_nudged_out_of_it_stays_its_shop(t):
+func test_a_kept_shops_box_nudged_out_of_it_stays_its_shop(t):
 	for how in ["named", "painted", "put in"]:
 		begin()
-		var sign := put("sign", Vector2i(20, 1), false, {"sells": ["wood"]})
+		var box := put(Tills.BOX, Vector2i(21, 1), false, {"till": Tills.only(["wood"])})
 		var crate := put("crate", Vector2i(18, 4), false, {"slots": [{"item": "wood", "count": 20}, null, null, null]})
 		t.eq(zone_of(crate), 1, how)
 		if how == "named":
@@ -240,37 +241,37 @@ func test_a_kept_shops_sign_nudged_out_of_it_stays_its_shop(t):
 			t.eq(land.request(SAM, "not_for_sale", {"id": other}), "", how)
 			t.eq(land.request(SAM, "put_in_zone", {"id": other, "zone": 1}), "", how)
 		t.ok(not land.state.zones[1].cells.has(Vector2i(26, 1)), "%s: where it's going is out of the shop" % how)
-		move(sign, Vector2i(25, 1))
+		move(box, Vector2i(26, 1))
 		t.eq(zone_ids(), [1], "%s: no new zone" % how)
-		t.eq(zone_of(sign), 1, "%s: the sign's still in its shop" % how)
+		t.eq(zone_of(box), 1, "%s: the box's still in its shop" % how)
 		t.eq(Homestead.on_offer(land.state), {"wood": [crate]}, "%s: and the crate still sells" % how)
 	begin()
-	var cafe := put("sign", Vector2i(20, 1))
+	var cafe := put(Tills.BOX, Vector2i(21, 1))
 	t.eq(land.request(SAM, "zone", {"do": "rename", "id": 1, "name": "Cafe"}), "", "")
-	var far := put("sign", Vector2i(70, 1))
+	var far := put(Tills.BOX, Vector2i(71, 1))
 	t.eq(zone_ids(), [1, 2], "")
 	move(far, Vector2i(30, 30))
-	t.eq([zone_ids(), zone_of(far)], [[1, 3], 3], "a sign moved far from its shop makes a new one")
+	t.eq([zone_ids(), zone_of(far)], [[1, 3], 3], "a box moved far from its shop makes a new one")
 	move(cafe, Vector2i(45, 20))
-	t.eq([zone_ids(), zone_of(cafe)], [[1, 3, 4], 4], "and a kept one's sign too")
+	t.eq([zone_ids(), zone_of(cafe)], [[1, 3, 4], 4], "and a kept one's box too")
 
 
-func test_rubbing_out_a_signs_tile_leaves_the_zone_and_its_storage(t):
+func test_rubbing_out_a_boxes_tile_leaves_the_zone_and_its_storage(t):
 	begin()
-	var sign := put("sign", Vector2i(40, 0))
+	var box := put(Tills.BOX, Vector2i(41, 0))
 	var crate := put("crate", Vector2i(43, 2))
 	t.eq(paint(1, Vector2i(41, 0), Vector2i(41, 0), false), "", "")
 	t.eq(zone_ids(), [1], "the zone stays")
-	t.eq([zone_of(sign), zone_of(crate)], [0, 1], "with its crate")
-	t.eq(Zones.shops_in(land.state, 1), [], "and no sign")
-	put("sign", Vector2i(20, 0))
+	t.eq([zone_of(box), zone_of(crate)], [0, 1], "with its crate")
+	t.eq(Zones.shops_in(land.state, 1), [], "and no box")
+	put(Tills.BOX, Vector2i(21, 0))
 	take_down(land.state.next_id - 1)
 	t.eq(zone_ids(), [1], "taking another shop down leaves it too")
 
 
 func test_joining_and_growing_are_refused_at_600(t):
 	begin()
-	put("sign", Vector2i(40, 0))
+	put(Tills.BOX, Vector2i(41, 0))
 	fill(1, 599)
 	var counter := put("counter", Vector2i(41, 8))
 	t.eq([zone_of(counter), land.state.zones[1].cells.size()], [1, 600], "only its own tile fits")
@@ -281,21 +282,21 @@ func test_joining_and_growing_are_refused_at_600(t):
 	t.eq(land.state.zones[1].cells.size(), 600, "")
 
 
-func test_deleting_a_zone_lets_a_waiting_sign_make_one_but_not_its_own(t):
+func test_deleting_a_zone_lets_a_waiting_box_make_one_but_not_its_own(t):
 	begin()
-	var signs := eight_signs()
+	var boxes := eight_boxes()
 	var crates := [put("crate", Vector2i(8, 2)), put("crate", Vector2i(3, 2))]
 	t.eq(zone_ids(), [1, 2, 3, 4, 5, 6, 7, 8], "")
 	t.eq(crates.map(zone_of), [1, 1], "")
-	var waiting := put("sign", NINTH)
-	t.eq([land.state.zones.size(), zone_of(waiting)], [8, 0], "a ninth sign waits")
+	var waiting := put(Tills.BOX, NINTH)
+	t.eq([land.state.zones.size(), zone_of(waiting)], [8, 0], "a ninth box waits")
 	t.eq(land.request(SAM, "zone", {"do": "delete", "id": 1, "name": ""}), "", "")
-	t.ok(zone_of(waiting) != 0, "the waiting sign gets a zone")
-	t.eq(zone_of(signs[0]), 0, "the deleted zone's sign doesn't")
+	t.ok(zone_of(waiting) != 0, "the waiting box gets a zone")
+	t.eq(zone_of(boxes[0]), 0, "the deleted zone's box doesn't")
 	t.eq(crates.map(zone_of), [0, 0], "its crates are back store")
 	t.eq(land.state.zones.size(), 8, "")
-	take_down(signs[1])
-	t.eq(zone_of(signs[0]), 0, "still no zone after another shop's taken down")
+	take_down(boxes[1])
+	t.eq(zone_of(boxes[0]), 0, "still no zone after another shop's taken down")
 	t.eq(land.state.zones.size(), 7, "")
 
 
@@ -303,21 +304,21 @@ func test_deleting_a_zone_lets_a_waiting_sign_make_one_but_not_its_own(t):
 # for it, so it gets one once there's room.
 func test_a_shop_on_a_kept_out_tile_at_eight_zones_has_it_back(t):
 	begin()
-	eight_signs()
-	var own := Zones.cell_of(land.state, {"what": "sign", "cell": NINTH, "turn": 0})
-	var there := Zones.cell_of(land.state, {"what": "sign", "cell": NINTH + Vector2i(0, 10), "turn": 0})
+	eight_boxes()
+	var own := Zones.cell_of(land.state, {"what": Tills.BOX, "cell": NINTH, "turn": 0})
+	var there := Zones.cell_of(land.state, {"what": Tills.BOX, "cell": NINTH + Vector2i(0, 10), "turn": 0})
 	land.state.kept_out[own] = true
 	land.state.kept_out[there] = true
 	land.take_changes()
 	var client: Dictionary = land.state.duplicate(true)
-	var waiting := put("sign", NINTH)
+	var waiting := put(Tills.BOX, NINTH)
 	t.eq([land.state.zones.size(), zone_of(waiting)], [8, 0], "no zone for it")
 	t.ok(not land.state.kept_out.has(own), "its own tile isn't kept out")
-	t.eq(SignPanel.not_in_a_shop(land.state, land.state.builds[waiting]), SignPanel.MAKE_ROOM, "so it says there are 8 shops")
-	var later := put("sign", NINTH + Vector2i(20, 0))
+	t.eq(Zones.not_in_a_shop(land.state, land.state.builds[waiting]), Zones.MAKE_ROOM, "so it says there are 8 shops")
+	var later := put(Tills.BOX, NINTH + Vector2i(20, 0))
 	move(later, NINTH + Vector2i(0, 10))
 	t.eq(zone_of(later), 0, "")
-	t.ok(not land.state.kept_out.has(there), "a sign moved onto a kept-out tile has it back too")
+	t.ok(not land.state.kept_out.has(there), "a box moved onto a kept-out tile has it back too")
 	for change in land.take_changes():
 		Homestead.apply(client, change)
 	t.eq(client.kept_out, land.state.kept_out, "on every PC")
@@ -326,61 +327,61 @@ func test_a_shop_on_a_kept_out_tile_at_eight_zones_has_it_back(t):
 	t.ok(zone_of(waiting) != 0, "it gets a zone once there's room")
 
 
-func test_taking_a_shop_down_lets_a_waiting_sign_make_one(t):
+func test_taking_a_shop_down_lets_a_waiting_box_make_one(t):
 	begin()
-	var signs := eight_signs()
-	var waiting := put("sign", NINTH)
-	var later := put("sign", NINTH + Vector2i(20, 0))
+	var boxes := eight_boxes()
+	var waiting := put(Tills.BOX, NINTH)
+	var later := put(Tills.BOX, NINTH + Vector2i(20, 0))
 	t.eq([zone_of(waiting), zone_of(later)], [0, 0], "")
-	take_down(signs[2])
+	take_down(boxes[2])
 	t.ok(zone_of(waiting) != 0, "the lowest id waiting gets a zone")
 	t.eq([zone_of(later), land.state.zones.size()], [0, 8], "while there's room")
-	move(signs[3], NINTH + Vector2i(20, 20))
-	t.ok(zone_of(signs[3]) != 0, "a shop moved away keeps a zone")
+	move(boxes[3], NINTH + Vector2i(20, 20))
+	t.ok(zone_of(boxes[3]) != 0, "a shop moved away keeps a zone")
 	t.eq(zone_of(later), 0, "and doesn't hand its slot to one waiting")
 	t.eq(land.state.zones.size(), 8, "")
 
 
-func test_painting_over_a_zones_last_sign_lets_a_waiting_sign_make_one(t):
+func test_painting_over_a_zones_last_box_lets_a_waiting_box_make_one(t):
 	begin()
-	var signs := eight_signs()
-	var waiting := put("sign", NINTH)
-	t.eq([land.state.zones.size(), zone_of(waiting)], [8, 0], "a ninth sign waits")
-	t.eq(paint(2, Vector2i(6, 0), Vector2i(6, 0)), "", "the first sign's tile painted into the second's zone")
-	t.eq([zone_of(signs[0]), land.state.zones.has(1)], [2, false], "the first zone went")
-	t.ok(zone_of(waiting) != 0, "the waiting sign gets a zone")
+	var boxes := eight_boxes()
+	var waiting := put(Tills.BOX, NINTH)
+	t.eq([land.state.zones.size(), zone_of(waiting)], [8, 0], "a ninth box waits")
+	t.eq(paint(2, Vector2i(6, 0), Vector2i(6, 0)), "", "the first box's tile painted into the second's zone")
+	t.eq([zone_of(boxes[0]), land.state.zones.has(1)], [2, false], "the first zone went")
+	t.ok(zone_of(waiting) != 0, "the waiting box gets a zone")
 	t.eq(land.state.zones.size(), 8, "")
 
 
 func test_growth_says_who_finished_it(t):
 	begin()
-	give(SAM, Things.BUILDS.sign.cost)
-	t.eq(land.request(SAM, "place", {"what": "sign", "cell": Vector2i(20, 1), "turn": 0}), "", "Sam places it")
-	var sign: int = land.state.next_id - 1
-	for i in Things.BUILDS.sign.hits:
+	give(SAM, Things.BUILDS.honesty_box.cost)
+	t.eq(land.request(SAM, "place", {"what": Tills.BOX, "cell": Vector2i(20, 3), "turn": 0}), "", "Sam places it")
+	var box: int = land.state.next_id - 1
+	for i in Things.BUILDS.honesty_box.hits:
 		land._time += 1.0
-		t.eq(land.request(JO, "hammer", {"id": sign}), "", "Jo hammers it")
-	t.eq(zone_of(sign), 1, "")
+		t.eq(land.request(JO, "hammer", {"id": box}), "", "Jo hammers it")
+	t.eq(zone_of(box), 1, "")
 	t.eq(land.state.zones[1].by, JO, "")
 	var changes := land.take_changes().filter(func(one): return one.do in ZONE_KINDS)
 	t.ok(not changes.is_empty() and changes.all(func(one): return one.by == JO and not one.has("says")), "every change is Jo's, and says nothing")
 	t.eq(land.asker, "", "only while asking")
-	put("sign", Vector2i(60, 0), false, {"by": SAM})
+	put(Tills.BOX, Vector2i(61, 0), false, {"by": SAM})
 	t.eq(land.state.zones[2].by, SAM, "with nobody asking, whoever's build it is")
 
 
 func test_zone_changes_come_after_the_build_that_caused_them(t):
 	begin()
-	put("sign", Vector2i(40, 0))
+	put(Tills.BOX, Vector2i(41, 0))
 	var crate := put("crate", Vector2i(48, 6), true)
 	land.take_changes()
 	finish(crate)
 	var changes := land.take_changes()
 	t.eq(changes.map(func(one): return one.do), ["build", "zone_cells"], "the crate, then its joining")
 	t.eq([changes[1].by_hand, changes[1].is_on, changes[1].has("says")], [false, true, false], "")
-	var sign := put("sign", Vector2i(20, 0), true)
+	var box := put(Tills.BOX, Vector2i(21, 0), true)
 	land.take_changes()
-	finish(sign)
+	finish(box)
 	changes = land.take_changes()
-	t.eq(changes.map(func(one): return one.do), ["build", "zone", "zone_cells"], "the sign, then its new zone, then its tiles")
+	t.eq(changes.map(func(one): return one.do), ["build", "zone", "zone_cells"], "the box, then its new zone, then its tiles")
 	t.eq(changes[1].zone.is_auto, true, "")

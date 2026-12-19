@@ -11,6 +11,12 @@ func test_every_sold_thing_has_words(t):
 		t.ok(not MorningCard.sold_words(item, 2).contains("null"), "words for %s" % item)
 
 
+func test_the_two_lines_about_selling(t):
+	var base := {"day": 2, "sold": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drove_on": 0, "gathered": {}, "passed_out": []}
+	t.ok("The store's closed, so nobody will stop. Open up in Business." in MorningCard.notes(base.merged({"is_closed": true}, true)), "")
+	t.ok("Nobody stopped. Drivers need a road sign, a till, and goods in a crate near it." in MorningCard.notes(base), "")
+
+
 # A busy evening, with big numbers on each line, still fits on the smallest window it's played in, with a
 # little room round the edge. The game's 1280x720 is shrunk to fit the window, and the letters are drawn on whole pixels at
 # that size. A run with no screen has a tiny window, so it's shrunk by as much as the smallest window would shrink it.

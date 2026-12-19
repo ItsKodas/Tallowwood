@@ -134,7 +134,7 @@ func test_piles_only_when_marked_goods_have_nowhere_to_go(t):
 func test_tidying_waits_while_a_shop_needs_something(t):
 	marked_shop()
 	back_store("wood_rack", Vector2i(40, 24), WOOD)
-	put("sign", Vector2i(24, 4), {"sells": ["pumpkins"]})
+	till_selling(["pumpkins"], Vector2i(24, 4))
 	fill(back, {"pumpkins": 60})
 	stocker()
 	t.ok(until(func(): return mo().has("trip"), 10.0), "a trip starts")
@@ -330,8 +330,8 @@ func test_a_full_rack_sends_tidied_goods_to_other_back_store(t):
 # Two shops with needs, marked goods, piles and a pallet: the Stocker settles, and nothing is lost on the way.
 func test_stocking_and_tidying_settle(t):
 	marked_shop()
-	var other_sign := put("sign", Vector2i(44, 4), {"sells": ["pumpkins"]})
-	var other := Zones.zone_of(land.state, other_sign)
+	var other_box := till_selling(["pumpkins"], Vector2i(44, 4))
+	var other := Zones.zone_of(land.state, other_box)
 	var theirs := put("crate", Vector2i(44, 7))
 	t.ok(other != zone and other != 0 and Zones.zone_of(land.state, theirs) == other, "")
 	land.set_build(theirs, {"takes": FOOD})

@@ -1,7 +1,7 @@
 class_name Zones
 extends RefCounted
 
-# Shop zones: areas of tiles. Signs, counters and bells sell from the storage in their own zone, and anything in no zone
+# Shop zones: areas of tiles. Tills sell from the shop storage in their own zone, and anything in no zone
 # is the back store, which never sells. A zone grows round a shop when the shop's finished, and storage or a kitchen
 # built beside one joins it.
 # state.zones: {id: {name, cells: {cell: true}, by, is_auto, is_painted}}. is_auto is for a zone that made itself, and
@@ -22,6 +22,10 @@ const FULL := "%s is full (600 tiles)"
 const TOO_MANY := "8 zones at most."
 const GONE := "That zone's gone."
 const NAME_TAKEN := "Another zone has that name."
+# For a till in no zone, which sells nothing. With eight zones already, it can only have one once there's room. One that's
+# been rubbed out of its zone stays out, so making room wouldn't help.
+const NOT_IN_A_SHOP := "Not in a shop"
+const MAKE_ROOM := "Not in a shop. 8 shops is the most."
 
 # See lookup.
 static var _lookup := {}
@@ -48,10 +52,10 @@ static func builds_changed() -> void:
 	_index_is_old = true
 
 
-# A sign, counter, bell, prep table or menu board by its name, "storage" for any other that holds things, "loose" for goods
-# on the ground, or "".
+# A counter, bell, honesty box, prep table or menu board by its name, "storage" for any other that holds things, "loose" for
+# goods on the ground, or "".
 static func _kind_of(what: String) -> String:
-	if what in ["sign", "counter", "bell", "prep_table", "menu_board"]:
+	if what in ["counter", "bell", "honesty_box", "prep_table", "menu_board"]:
 		return what
 	if not Things.BUILDS[what].has("slots"):
 		return ""
@@ -123,8 +127,13 @@ static func is_storage(build: Dictionary) -> bool:
 	return _is_done(build) and _holds(build)
 
 
-# A finished sign, counter, or bell that isn't on a counter.
+# A finished till: a counter, a bell that isn't on a counter, or an honesty box. The road sign isn't one.
 static func is_shop(state: Dictionary, build: Dictionary) -> bool:
+	return _is_done(build) and Tills.is_till(state, build)
+
+
+# What was a shop before honesty boxes: a finished sign or serving spot. Old saves group by it.
+static func _was_shop(state: Dictionary, build: Dictionary) -> bool:
 	return _is_done(build) and (build.what == "sign" or Dishes.is_serving_spot(state, build))
 
 
@@ -147,15 +156,15 @@ static func prep_tables_in(state: Dictionary, zone: int) -> Array:
 
 # Counters, and bells that aren't on a counter, finished or not.
 static func serving_in(state: Dictionary, zone: int) -> Array:
-	return index(state).get(zone, {}).get("shops", []).filter(func(id): return state.builds[id].what != "sign")
+	return index(state).get(zone, {}).get("shops", []).filter(func(id): return Dishes.is_serving_spot(state, state.builds[id]))
 
 
 static func _done(state: Dictionary, zone: int, kind: String) -> Array:
 	return index(state).get(zone, {}).get(kind, []).filter(func(id): return _is_done(state.builds[id]))
 
 
-# Every zone's signs, counters, bells that aren't on a counter, storage, prep tables and menu boards, finished or not, by
-# id, lowest first: {zone: {shops, storage, prep_tables, boards, loose}}, with 0 for those in no zone, where goods on the
+# Every zone's counters, bells that aren't on a counter, honesty boxes, storage, prep tables and menu boards, finished or
+# not, by id, lowest first: {zone: {shops, storage, prep_tables, boards, loose}}, with 0 for those in no zone, where goods on the
 # ground (loose) always are. Kept until the zones change or a build
 # comes, goes, moves, changes what it is or is finished, so selling and cooking never go through every build to find
 # them. Whatever changes where a build is without Homestead.apply calls builds_changed.
@@ -178,7 +187,7 @@ static func index(state: Dictionary) -> Dictionary:
 			continue
 		# Only "storage" holds things (_holds): nothing else _kind_of names has slots.
 		var holds: bool = kind == "storage"
-		var is_shop: bool = not holds and (kind == "sign" or kind == "counter" or kind == "bell" and Dishes.is_serving_spot(state, build))
+		var is_shop: bool = not holds and (kind == "counter" or kind == "honesty_box" or kind == "bell" and Dishes.is_serving_spot(state, build))
 		if kind == "bell" and not is_shop:
 			continue
 		var at: int = 0 if kind == "loose" else cells.get(cell_of(state, build), 0)
@@ -206,8 +215,8 @@ static func index(state: Dictionary) -> Dictionary:
 	return _index
 
 
-# The zone of a build in the index (a sign, counter, serving bell, prep table or storage that isn't loose), as zone_of
-# gives it but without working it out again, or -1 for one that isn't in it.
+# The zone of a build in the index (a counter, serving bell, honesty box, prep table or storage that isn't loose), as
+# zone_of gives it but without working it out again, or -1 for one that isn't in it.
 static func indexed_zone(state: Dictionary, id: int) -> int:
 	index(state)
 	return _zone_ids.get(id, -1)
@@ -220,16 +229,26 @@ static func _ids(state: Dictionary, is_wanted: Callable) -> Array:
 	return out
 
 
-# Whether it has a finished sign, with this on it if there's an item. The back store never sells.
+# Whether an open till in it sells this, or anything with no item. The back store never sells.
 static func sells(state: Dictionary, zone: int, item := "") -> bool:
-	return zone != 0 and shops_in(state, zone).any(func(id):
-		var build: Dictionary = state.builds[id]
-		return build.what == "sign" and (item == "" or item in build.get("sells", [])))
+	return zone != 0 and Tills.in_zone(state, zone).any(func(id):
+		if not Tills.is_open(state, id):
+			return false
+		var list := Tills.sells(state, id)
+		return item in list if item != "" else not list.is_empty())
+
+
+# What a till in no zone says, or "" for one in a zone. A menu board says it for its counter or bell.
+static func not_in_a_shop(state: Dictionary, build: Dictionary) -> String:
+	var own := cell_of(state, build)
+	if zone_at(state, own) != 0:
+		return ""
+	return MAKE_ROOM if state.get("zones", {}).size() >= MOST and not state.get("kept_out", {}).has(own) else NOT_IN_A_SHOP
 
 
 # Whether it has a finished counter or bell.
 static func serves(state: Dictionary, zone: int) -> bool:
-	return zone != 0 and shops_in(state, zone).any(func(id): return state.builds[id].what != "sign")
+	return zone != 0 and shops_in(state, zone).any(func(id): return Dishes.is_serving_spot(state, state.builds[id]))
 
 
 # The zone a fridge or prep table works for: its own if that has somewhere to serve from, or else 0, the back store.
@@ -330,7 +349,7 @@ static func growth(state: Dictionary, build: Dictionary, was := {}) -> Dictionar
 	return {"zone": zone, "cells": cells}
 
 
-# The zone a shop build moved from was goes on having it, so nudging a named or painted shop's sign doesn't end the shop:
+# The zone a shop build moved from was goes on having it, so nudging a named or painted shop's till doesn't end the shop:
 # when the zone's still there with room, and the build's within 10 of the room round where it was or round another of
 # the zone's shops, or touching one of its tiles. Or else 0.
 static func _takes_back(state: Dictionary, build: Dictionary, was: Dictionary) -> int:
@@ -365,7 +384,7 @@ static func _nearest(state: Dictionary, how_far: Callable) -> int:
 
 
 # The zone storage or a fridge or prep table joins when it's finished or moved, or 0. It can be asked of a build that's
-# still being placed, with no id. Storage joins the zone of the nearest sign, counter or bell within 10; a fridge or prep
+# still being placed, with no id. Storage joins the zone of the nearest till within 10; a fridge or prep
 # table only the nearest counter or bell within 14. Never when its tile's in a zone or kept out, or the zone's full.
 static func joins(state: Dictionary, build: Dictionary, id := 0) -> int:
 	var own := cell_of(state, build)
@@ -416,7 +435,7 @@ static func from_old(state: Dictionary) -> void:
 					kept[cell] = true
 	# Signs, counters and bells grouped as growing groups them: chained, each within 10 of another's room. A zone for
 	# each group, in order of its lowest id.
-	var shops := _ids(state, func(build): return is_shop(state, build))
+	var shops := _ids(state, func(build): return _was_shop(state, build))
 	var zone_for := {}
 	var id: int = state.next_zone
 	for first in shops:

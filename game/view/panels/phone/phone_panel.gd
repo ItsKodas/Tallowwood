@@ -4,19 +4,15 @@ extends ChunkyPanel
 # The phone in my pocket: a home screen of apps, and whichever one I've got open. P brings it back where I left it.
 
 signal closed
-# Business wants me to click where someone on staff works.
-signal pick(name: String)
 
 const HOME := ""
 const DELIVERY := "delivery"
-const BUSINESS := "business"
 const CONTACTS := "contacts"
 const PARKING := "parking"
 const STORAGE := "storage"
 # In the order they're on the home screen.
 const APPS := {
 	DELIVERY: {"name": "Delivery", "icon": "truck"},
-	BUSINESS: {"name": "Business", "icon": "shop"},
 	CONTACTS: {"name": "Contacts", "icon": "contacts"},
 	PARKING: {"name": "Parking", "icon": "parking"},
 	STORAGE: {"name": "Storage", "icon": "crate"},
@@ -129,10 +125,6 @@ func show_app(which: String) -> void:
 			_shown = ParkingApp.new()
 		STORAGE:
 			_shown = StorageApp.new()
-		BUSINESS:
-			var business := BusinessApp.new()
-			business.pick.connect(func(name): pick.emit(name))
-			_shown = business
 		_:
 			_shown = _home_screen()
 	if _shown.has_signal("back"):
@@ -164,10 +156,6 @@ func go_home() -> void:
 
 func delivery() -> DeliveryApp:
 	return _shown as DeliveryApp
-
-
-func business() -> BusinessApp:
-	return _shown as BusinessApp
 
 
 func contacts() -> ContactsApp:

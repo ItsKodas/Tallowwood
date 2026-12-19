@@ -112,8 +112,8 @@ func test_a_car_parking_across_a_walker_doesnt_send_them_home(t):
 	lot.strip_full()
 	land.state.hour = 12.0
 	land.traffic._until_hungry = 1e9
-	lot.put("counter", Vector2i(31, 2))
-	lot.put("menu_board", Vector2i(33, 1), 0, {"menu": ["garden_salad"], "is_open": true})
+	lot.put("sign", Vector2i(28, 0))
+	lot.put("counter", Vector2i(31, 2), 0, {"till": Tills.only(["garden_salad"])})
 	# Every top-row space taken while it books, so it books one in the bottom row and walks across the top row.
 	var top := spaces().filter(func(id): return land.state.builds[id].cell.y == 6)
 	for id in top:

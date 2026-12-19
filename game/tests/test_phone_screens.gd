@@ -67,14 +67,7 @@ func test_every_screen_fits(t):
 		phone.delivery().show_one(who)
 		await Engine.get_main_loop().process_frame
 		fits(t, phone, who)
-	phone.show_app(PhonePanel.BUSINESS)
-	await Engine.get_main_loop().process_frame
-	fits(t, phone, "business with nobody")
 	land.state.staff = {"Narelle": {"look": 7, "job": "counter", "post": 0, "start": 9, "end": 17, "worked": 0.0}, "Stavros": {"look": 8, "job": "prep", "post": 0, "start": 22, "end": 6, "worked": 0.0}}
-	land.state.report = {"day": 1, "profit": -1234}
-	land.state.takings = {"day": land.state.day, "paid": 98765}
-	await Engine.get_main_loop().process_frame
-	fits(t, phone, "business with two staff")
 	phone.show_app(PhonePanel.CONTACTS)
 	await Engine.get_main_loop().process_frame
 	fits(t, phone, "contacts with nobody")
@@ -127,21 +120,6 @@ func test_offer_work_greyed(t):
 	phone.contacts().show_one(300)
 	await Engine.get_main_loop().process_frame
 	t.eq(phone.contacts().work_button, null, "nobody offers work to someone who works here")
-	phone.free()
-	leave_session()
-
-
-func test_business_sets_staff(t):
-	in_session()
-	land.state.staff = {"Narelle": {"look": 7, "job": "counter", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
-	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.BUSINESS))
-	var asked := []
-	var hear := func(action, _why): asked.append(action)
-	Session.answered.connect(hear)
-	phone.business().job_button("Narelle", "prep").pressed.emit()
-	Session.answered.disconnect(hear)
-	t.eq(asked, ["staff_set"], "")
-	t.eq(land.state.staff.Narelle.job, "prep", "swapped to the other job")
 	phone.free()
 	leave_session()
 
@@ -305,16 +283,6 @@ func test_parking_app_asks(t):
 	click_map(app.map, Vector2(33.5, 5.0), false)
 	t.eq(asked.size(), 3, "a click on the land does nothing")
 	Session.answered.disconnect(hear)
-	phone.free()
-	leave_session()
-
-
-func test_business_has_no_parking_placeholder(t):
-	in_session()
-	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.BUSINESS))
-	var found := phone.find_children("*", "PixelLabel", true, false).filter(func(label): return label.text.contains("Coming soon"))
-	t.eq(found, [], "parking has its own app now")
-	t.ok(PhonePanel.APPS.has(PhonePanel.PARKING), "")
 	phone.free()
 	leave_session()
 
@@ -671,7 +639,7 @@ func test_other_apps_stay_upright(t):
 	in_session()
 	var phone: PhonePanel = await shown(PhonePanel.new())
 	t.ok(not phone.is_sideways, "home")
-	for which in [PhonePanel.BUSINESS, PhonePanel.DELIVERY, PhonePanel.CONTACTS]:
+	for which in [PhonePanel.DELIVERY, PhonePanel.CONTACTS]:
 		phone.show_app(PhonePanel.STORAGE)
 		await turned(phone)
 		phone.show_app(which)
@@ -747,7 +715,7 @@ func test_back_on_home_does_nothing_and_is_faded(t):
 	t.ok(phone.back_button.disabled, "faded on the home screen")
 	phone.go_back()
 	t.eq(phone.app, PhonePanel.HOME, "and does nothing there")
-	phone.show_app(PhonePanel.BUSINESS)
+	phone.show_app(PhonePanel.DELIVERY)
 	t.ok(not phone.back_button.disabled, "lit in an app")
 	phone.free()
 	await Engine.get_main_loop().process_frame

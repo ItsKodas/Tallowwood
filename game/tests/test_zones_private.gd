@@ -3,8 +3,8 @@ extends "res://tests/helper.gd"
 # The end of private storage: storage in no shop is the back store, which drivers leave alone and only we use. Seats can
 # still be kept for ourselves.
 
-const SIGN_AT := Vector2i(20, 1)
-# Beside the sign's shop, within 10 of the sign, but not on its room.
+const BOX_AT := Vector2i(21, 1)
+# Beside the honesty box's shop, within 10 of the box, but not on its room.
 const BESIDE := Vector2i(28, 3)
 # Nowhere near it.
 const AWAY := Vector2i(40, 12)
@@ -108,8 +108,8 @@ func test_back_store_storage_gets_the_us_sides(t):
 
 func test_a_crate_placed_beside_a_shop_shows_the_shops_sides(t):
 	begin()
-	var sign := put("sign", SIGN_AT)
-	t.ok(Zones.zone_of(land.state, sign) != 0, "the sign has a shop")
+	var box := put(Tills.BOX, BOX_AT)
+	t.ok(Zones.zone_of(land.state, box) != 0, "the box has a shop")
 	var beside := {"what": "crate", "cell": BESIDE, "turn": 0}
 	t.eq(Zones.zone_at(land.state, BESIDE), 0, "not in it yet")
 	t.ok(all_are(colors(beside), SideMarks.COLORS[Things.ANYONE]), "it'll join, so green")
@@ -128,18 +128,18 @@ func test_a_crate_placed_beside_a_shop_shows_the_shops_sides(t):
 func test_a_finished_build_goes_by_its_own_zone(t):
 	begin()
 	var state := land.state
-	var sign := 100
+	var box := 100
 	var crate := 101
 	var fridge := 102
-	var fridge_at := SIGN_AT + Vector2i(-4, 3)
-	Homestead.apply(state, {"do": "build", "id": sign, "build": {"what": "sign", "cell": SIGN_AT, "turn": 0, "left": 0, "sells": []}})
+	var fridge_at := BOX_AT + Vector2i(-5, 3)
+	Homestead.apply(state, {"do": "build", "id": box, "build": {"what": Tills.BOX, "cell": BOX_AT, "turn": 0, "left": 0, "till": Tills.only([])}})
 	Homestead.apply(state, {"do": "build", "id": crate, "build": {"what": "crate", "cell": BESIDE, "turn": 0, "left": 0, "slots": Bag.empty(Things.BUILDS.crate.slots)}})
 	Homestead.apply(state, {"do": "build", "id": fridge, "build": {"what": "fridge", "cell": fridge_at, "turn": 0, "left": 0}})
 	t.eq(land.request(SAM, "zone", {"do": "make", "id": 0, "name": ""}), "", "")
-	for build in [sign, fridge]:
+	for build in [box, fridge]:
 		var cell := Zones.cell_of(state, state.builds[build])
 		t.eq(land.request(SAM, "zone_paint", {"id": 1, "from": cell, "to": cell, "is_on": true}), "", "")
-	t.eq([Zones.zone_of(state, sign), Zones.zone_of(state, crate), Zones.zone_of(state, fridge)], [1, 0, 1], "the sign and fridge are painted in")
+	t.eq([Zones.zone_of(state, box), Zones.zone_of(state, crate), Zones.zone_of(state, fridge)], [1, 0, 1], "the box and fridge are painted in")
 	t.ok(Zones.joins(state, state.builds[crate]) == 1, "it would join if it were placed now")
 	t.ok(SideMarks.is_back(state.builds[crate], state), "but finished, it's the back store's")
 	t.ok(all_are(colors(state.builds[crate]), SideMarks.COLORS[Things.US]), "so blue")

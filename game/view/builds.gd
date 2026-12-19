@@ -11,7 +11,6 @@ signal goods_moved(at: Vector2, item: String)
 const POP_SECONDS := 0.25
 const FIRE_FROM := 17.0
 const FIRE_TO := 7.0
-const ICON_SIZE := 0.56
 # How far each kind of light reaches, in tiles. Strings of lights have their own, in StringList.
 const LANTERN_REACH := 5.5
 const FIRE_REACH := 6.0
@@ -39,6 +38,11 @@ const CLOSED := {"color": Color("b23a34"), "edge": Color("f4ecd8"), "rows": [
 	"w...w...w.w...w.w...w.w",
 	".ww.www..w..ww..www.ww.",
 ]}
+# The sign's first line: no taller than this, and no wider than the board, with its top this high.
+const SIGN_LINE := 0.24
+const SIGN_WIDE := 1.74
+const SIGN_TOP := 1.82
+const SIGN_INK := Color("3b2f3f")
 # Hung under a sign while visitors can stop for a rest. Blue and white, like the real ones.
 const REST_AREA := {"color": Color("2b4f8f"), "edge": Color("f4ecd8"), "rows": [
 	"ww..www..ww.www.....w..ww..www..w.",
@@ -289,14 +293,37 @@ func _index(id: int, build: Dictionary, is_in: bool) -> void:
 				_cells.erase(cell)
 
 
-# What each sign says: what's for sale, what's sold out and whether we're open.
+# The lines the road sign shows, top first: the place's name, or with none OPEN or CLOSED; under a name, CLOSED while
+# we're closed; then REST AREA while there's a free seat somewhere nice, open or closed.
+static func sign_says(state: Dictionary) -> Array:
+	return sign_rows(state).map(func(row: Dictionary) -> String: return row.text)
+
+
+# The same, as {text, kind}, kind "name", "open", "closed" or "rest", so a place named OPEN is still drawn as a name.
+static func sign_rows(state: Dictionary) -> Array:
+	var name: String = state.get("place_name", "")
+	var is_closed: bool = state.get("is_closed", false)
+	var closed := {"text": "CLOSED", "kind": "closed"}
+	var out := []
+	if name != "":
+		out.append({"text": name, "kind": "name"})
+		if is_closed:
+			out.append(closed)
+	else:
+		out.append(closed if is_closed else {"text": "OPEN", "kind": "open"})
+	if state.get("rest_open", false):
+		out.append({"text": "REST AREA", "kind": "rest"})
+	return out
+
+
+# What each sign says.
 func show_signs(state: Dictionary) -> void:
+	var lines := sign_rows(state)
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
-		if not one.build.has("sells"):
+		if one.build.what != "sign":
 			continue
-		var gone: Array = one.build.sells.filter(func(item): return Homestead.is_sold_out(state, one.build, item))
-		var says := [one.build.sells.duplicate(), gone, state.is_closed, one.build.left > 0, one.build.get("rests", false) and state.get("rest_open", false)]
+		var says := [lines, one.build.left > 0]
 		if one.says != says:
 			one.says = says
 			_paint_sign(one)
@@ -573,48 +600,63 @@ static func _stakes(build: Dictionary) -> Blocks:
 	return out
 
 
-# A picture of each thing that's for sale, struck through if there's none left. Closed goes right across all of them.
+# The first line goes across the top of the board, with room under it for three more. CLOSED under a name hangs between
+# the posts, and REST AREA under that.
 func _paint_sign(one: Dictionary) -> void:
 	for face in one.faces:
 		face.queue_free()
 	one.faces = []
-	var sells: Array = one.says[0]
-	var is_unfinished: bool = one.says[3]
+	var lines: Array = one.says[0]
+	var is_unfinished: bool = one.says[1]
 	if is_unfinished:
 		return
-	if one.says[4]:
-		var rest := MeshInstance3D.new()
-		rest.mesh = QuadMesh.new()
-		rest.mesh.size = Vector2(1.38, 0.3)
-		rest.material_override = Blocks.keep("sign rest area", _plate_paint.bind(REST_AREA))
-		rest.rotation.y = PI
-		rest.position = Vector3(0.0, 0.34, -0.1)
-		one.node.add_child(rest)
-		one.faces.append(rest)
-	var plate := MeshInstance3D.new()
-	plate.mesh = QuadMesh.new()
-	plate.mesh.size = Vector2(1.96, 0.75) if one.says[2] else Vector2(1.18, 0.45)
-	plate.material_override = Blocks.keep("sign closed", _plate_paint.bind(CLOSED)) if one.says[2] else Blocks.keep("sign open", _plate_paint.bind(OPEN))
-	plate.rotation.y = PI
-	plate.position = Vector3(0.0, 1.45, -0.16) if one.says[2] else Vector3(0.0, 0.72, -0.1)
-	one.node.add_child(plate)
-	one.faces.append(plate)
-	if one.says[2]:
-		return
-	for i in sells.size():
+	for i in lines.size():
+		var row: Dictionary = lines[i]
 		var face := MeshInstance3D.new()
 		face.mesh = QuadMesh.new()
-		face.mesh.size = Vector2.ONE * ICON_SIZE
-		face.material_override = Blocks.keep("sign %s %s" % [sells[i], sells[i] in one.says[1]], _sign_paint.bind(sells[i], sells[i] in one.says[1]))
+		if row.kind == "rest":
+			face.mesh.size = Vector2(1.38, 0.3)
+			face.material_override = Blocks.keep("sign rest area", _plate_paint.bind(REST_AREA))
+			face.position = Vector3(0.0, 0.34, -0.1)
+		elif i > 0:
+			face.mesh.size = Vector2(1.08, 0.36)
+			face.material_override = Blocks.keep("sign closed", _plate_paint.bind(CLOSED))
+			face.position = Vector3(0.0, 0.76, -0.1)
+		else:
+			var picture: StandardMaterial3D = _name_picture(row.text) if row.kind == "name" \
+				else Blocks.keep("sign %s" % row.kind, _plate_paint.bind(OPEN if row.kind == "open" else CLOSED))
+			var wide := Vector2(picture.albedo_texture.get_size())
+			var dot := minf(SIGN_LINE / wide.y, SIGN_WIDE / wide.x)
+			face.mesh.size = wide * dot
+			face.material_override = picture
+			face.position = Vector3(0.0, SIGN_TOP - SIGN_LINE / 2.0, -0.13)
 		# A quad faces +z. The road's the other way.
 		face.rotation.y = PI
-		face.position = Vector3(((sells.size() - 1) / 2.0 - i) * 0.6, 1.45, -0.13)
 		one.node.add_child(face)
 		one.faces.append(face)
 
 
-static func _sign_paint(item: String, is_gone: bool) -> StandardMaterial3D:
-	return _flat(Icons.struck(item) if is_gone else Icons.texture(item))
+# The place's name as painted, kept only while it's the name: {words: material}.
+static var _names := {}
+
+
+static func _name_picture(words: String) -> StandardMaterial3D:
+	if not _names.has(words):
+		_names = {words: _name_paint(words)}
+	return _names[words]
+
+
+# The place's name in the game's letters, painted on the board.
+static func _name_paint(words: String) -> StandardMaterial3D:
+	var rows := PixelFont.rows_of(words)
+	var wide: int = rows[0].length() if not rows.is_empty() else 1
+	var image := Image.create_empty(wide + 2, rows.size() + 2, false, Image.FORMAT_RGBA8)
+	image.fill(Color(Paint.CHINA, 0.0))
+	for y in rows.size():
+		for x in rows[y].length():
+			if rows[y][x] == "#":
+				image.set_pixel(x + 1, y + 1, SIGN_INK)
+	return _flat(ImageTexture.create_from_image(image))
 
 
 # w is the writing and everything else is the plate.

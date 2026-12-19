@@ -448,6 +448,15 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.0, 0.6, -0.21), Vector3(0.3, 0.05, 0.02), Color("233f2b"))
 			for x in [-0.2, 0.2]:
 				blocks.box(Vector3(x, 0.07, 0.17), Vector3(0.06, 0.14, 0.14), Paint.IRON)
+		"honesty_box":
+			# A post with a locked wooden box and a coin slot, and a painted "$" plate.
+			blocks.box(Vector3(0.0, 0.4, 0.0), Vector3(0.12, 0.8, 0.12), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 0.88, 0.0), Vector3(0.36, 0.26, 0.3), Paint.TIMBER_SHADE)
+			blocks.box(Vector3(0.0, 1.02, 0.0), Vector3(0.2, 0.02, 0.04), Color("3a3533"))
+			blocks.box(Vector3(0.0, 0.88, -0.16), Vector3(0.2, 0.18, 0.02), Paint.CHINA)
+			blocks.box(Vector3(0.0, 0.88, -0.175), Vector3(0.03, 0.14, 0.01), Paint.BLANKET)
+			blocks.box(Vector3(0.0, 0.92, -0.175), Vector3(0.1, 0.03, 0.01), Paint.BLANKET)
+			blocks.box(Vector3(0.0, 0.84, -0.175), Vector3(0.1, 0.03, 0.01), Paint.BLANKET)
 		"lantern":
 			blocks.box(Vector3(0.0, 0.9, 0.0), Vector3(0.13, 1.8, 0.13), Paint.TIMBER)
 			blocks.box(Vector3(0.0, 1.72, -0.16), Vector3(0.09, 0.09, 0.4), Paint.TIMBER)

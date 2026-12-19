@@ -1,6 +1,6 @@
 extends "res://tests/helper.gd"
 
-# The job switch in the Business app: Counter, Prep or Stocker, and what it shows for each.
+# The job switch on Y's Staff tab: Counter, Prep or Stocker, and what it shows for each.
 
 const ROOM := UiSize.LEAST_ROOM - Vector2.ONE * Hud.MARGIN * 2.0
 
@@ -37,7 +37,7 @@ func person(job: String, look := 7) -> Dictionary:
 
 func test_the_job_switch_has_three_choices(t):
 	in_session({"Mo": person("prep")})
-	var app := BusinessApp.new()
+	var app := StaffTab.new()
 	var words := []
 	for job in Staff.JOBS:
 		var button := app.job_button("Mo", job)
@@ -50,7 +50,7 @@ func test_the_job_switch_has_three_choices(t):
 
 func test_picking_stocker_sends_the_job(t):
 	in_session({"Mo": person("counter")})
-	var app := BusinessApp.new()
+	var app := StaffTab.new()
 	var asked := []
 	var hear := func(action, _why): asked.append(action)
 	Session.answered.connect(hear)
@@ -66,7 +66,7 @@ func test_picking_stocker_sends_the_job(t):
 
 func test_a_stocker_has_no_show_me_where(t):
 	in_session({"Mo": person("stocker"), "Jo": person("counter", 8)})
-	var app := BusinessApp.new()
+	var app := StaffTab.new()
 	var wheres := {}
 	for button in app.find_children("*", "ChunkyButton", true, false):
 		var words: String = button.parts[0].get("words", "")
@@ -77,7 +77,7 @@ func test_a_stocker_has_no_show_me_where(t):
 	leave_session()
 
 
-# The smallest window at every UI size, the biggest included: the three buttons sit in the screen's width, whole.
+# The smallest window at every UI size, the biggest included: Y fits, and the three buttons sit in the tab's width, whole.
 func test_the_job_switch_fits(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var window := tree.root
@@ -94,24 +94,21 @@ func test_the_job_switch_fits(t):
 		Session.me = SAM
 		Session.world = land
 		land.state.staff = {"Neville": person("stocker"), "Neville 2": person("prep", 8)}
-		var phone := PhonePanel.new()
-		window.add_child(phone)
-		await tree.process_frame
-		phone.show_app(PhonePanel.BUSINESS)
+		var panel := BusinessPanel.new(BusinessPanel.STAFF, 0)
+		panel.room = room
+		window.add_child(panel)
 		for frame in 3:
-			phone.fit(room)
 			await tree.process_frame
-		var size := phone.get_combined_minimum_size()
+		var size := panel.get_combined_minimum_size()
 		t.ok(size.x <= room.x and size.y <= room.y, "fits the window at %s: %s of %s" % [scale, size, room])
-		t.ok(phone.screen_width() <= PhonePanel.SCREEN_WIDTH + 0.5, "no wider than the screen at %s: %s" % [scale, phone.screen_width()])
 		for name in land.state.staff:
 			var row := 0.0
 			for job in Staff.JOBS:
-				var button: ChunkyButton = phone.business().job_button(name, job)
+				var button: ChunkyButton = panel.staff_tab.job_button(name, job)
 				row += button.get_combined_minimum_size().x
 				t.ok(button.size.x + 0.5 >= Brush.new(button).line_size(button.parts).x, "%s's %s isn't trimmed at %s" % [name, job, scale])
-			t.ok(row + 12.0 <= PhonePanel.SCREEN_WIDTH, "%s's row fits the screen at %s: %s" % [name, scale, row])
-		phone.free()
+			t.ok(row + 12.0 <= StaffTab.WIDTH, "%s's row fits the tab at %s: %s" % [name, scale, row])
+		panel.free()
 		Session.state = _was[0]
 		Session.me = _was[1]
 		Session.world = _was[2]

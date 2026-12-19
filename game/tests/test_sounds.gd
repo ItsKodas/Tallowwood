@@ -82,6 +82,10 @@ func test_hanging_is_heard(t):
 	t.ok(Sounds.TAKES.has(LandSounds.HUNG), "a sound that's there")
 
 
+func test_a_sale_with_nothing_paid_makes_no_ca_ching(t):
+	t.eq([LandSounds.rings_up({"do": "sale", "paid": 4}), LandSounds.rings_up({"do": "sale", "paid": 0})], [true, false], "")
+
+
 # Remembers what it was asked to play instead of playing it.
 class Spy:
 	extends Sounds

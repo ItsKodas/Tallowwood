@@ -123,7 +123,7 @@ func work(walker: Dictionary) -> void:
 		return
 	var cell := Vector2i(walker.at.floor())
 	var blocked := home.in_the_way()
-	var goals := _beside(build, blocked)
+	var goals := beside(build, blocked)
 	if not goals.has(cell):
 		var way: Variant = Plot.way(cell, goals, blocked)
 		if way == null:
@@ -460,7 +460,7 @@ func _release(trip: Dictionary, stage: int) -> void:
 
 
 # Where they stand to use it. Goods on the ground can be got at from any side.
-static func _beside(build: Dictionary, blocked: Obstacles) -> Dictionary:
+static func beside(build: Dictionary, blocked: Obstacles) -> Dictionary:
 	if not Things.sides_of(build).is_empty():
 		return Plot.beside(build, blocked)
 	var out := {}
@@ -475,7 +475,7 @@ func _way_to(walker: Dictionary, build: Dictionary) -> Variant:
 	if build.is_empty():
 		return null
 	var blocked := _home().in_the_way()
-	return Plot.way(Vector2i(walker.at.floor()), _beside(build, blocked), blocked)
+	return Plot.way(Vector2i(walker.at.floor()), beside(build, blocked), blocked)
 
 
 func _is_player_at(build: Dictionary) -> bool:
@@ -487,8 +487,8 @@ func _is_player_at(build: Dictionary) -> bool:
 	return false
 
 
-# As many as are there, up to what was planned. Never dishes, and never from a shop's storage, except marked goods when
-# tidying (then only what's still marked, or on the ground) and rotten food on a bin run.
+# As many as are there, up to what was planned. Never dishes, and never from a shop's storage, except a stockpile in the
+# trip's own zone, marked goods when tidying (then only what's still marked, or on the ground) and rotten food on a bin run.
 func _pick_up(walker: Dictionary, stop: Dictionary, build: Dictionary) -> void:
 	var state := _home().state
 	if Dishes.MADE.has(stop.item) or not build.has("slots"):
@@ -501,7 +501,7 @@ func _pick_up(walker: Dictionary, stop: Dictionary, build: Dictionary) -> void:
 	elif kind == "tidy":
 		if not Things.is_loose(build.what) and Storing.wants(build, stop.item):
 			return
-	elif Zones.zone_of(state, stop.id) != 0:
+	elif Zones.zone_of(state, stop.id) != 0 and not (Things.is_stockpile(build.what) and Zones.zone_of(state, stop.id) == walker.trip.zone):
 		return
 	var slots: Array = build.slots.duplicate(true)
 	var took := []
@@ -713,7 +713,7 @@ static func _kind_of(trip: Dictionary, item: String) -> String:
 	for drop in trip.drops:
 		if drop.item == item and drop.kind != "back":
 			return drop.kind
-	return "sign"
+	return "till"
 
 
 # Room for the item going in as old as like, less what's held for other trips.

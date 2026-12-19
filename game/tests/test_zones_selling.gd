@@ -1,17 +1,17 @@
 extends "res://tests/helper.gd"
 
-# Selling by zone: a sign sells from the storage in its own zone, however far that is, and storage in no zone (the back
-# store) never sells. Builds go straight in as changes, as the host's own do, so zones grow round them by themselves.
+# Selling by zone: a till sells from the shop storage in its own zone, however far that is, and storage in no zone (the
+# back store) never sells. Builds go straight in as changes, as the host's own do, so zones grow round them by themselves.
 
-# Eight signs, each further than 10 from the others' rooms, so each has a zone of its own, and a ninth that waits.
+# Eight honesty boxes, each further than 10 from the others' rooms, so each has a zone of its own, and a ninth that waits.
 const APART: Array[Vector2i] = [
 	Vector2i(5, 0), Vector2i(25, 0), Vector2i(45, 0), Vector2i(65, 0),
 	Vector2i(5, 20), Vector2i(25, 20), Vector2i(45, 20), Vector2i(65, 20),
 ]
 const NINTH := Vector2i(45, 40)
-const SIGN_AT := Vector2i(20, 1)
-
-var _was := []
+const BOX_AT := Vector2i(20, 1)
+# The road sign drivers stop at, which is in no zone.
+const SIGN_AT := Vector2i(17, 0)
 
 
 func begin() -> void:
@@ -27,8 +27,8 @@ func put(what: String, cell: Vector2i, more := {}) -> int:
 	var build := {"what": what, "cell": cell, "turn": 0, "left": 0}
 	if Things.BUILDS[what].has("slots"):
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
-	if what == "sign":
-		build.sells = []
+	if what == Tills.BOX:
+		build.merge({"till": Tills.only([]), "coins": 0, "notes": []})
 	land.change({"do": "build", "id": id, "build": build.merged(more, true)})
 	return id
 
@@ -63,6 +63,16 @@ func count(id: int, item: String) -> int:
 	return Bag.count(land.state.builds[id].slots, item)
 
 
+# How many of it there are in the zone's shop storage.
+func stock_in(zone: int, item: String) -> int:
+	return Tills.shop_storage(land.state, zone).reduce(func(sum, id): return sum + count(id, item), 0)
+
+
+# An honesty box selling these. Gives its id.
+func box_selling(items: Array, cell := BOX_AT) -> int:
+	return put(Tills.BOX, cell, {"till": Tills.only(items)})
+
+
 func drive(seconds: float) -> void:
 	for i in int(seconds / 0.05):
 		land.traffic.step(0.05)
@@ -87,80 +97,79 @@ func walking_over(item: String) -> int:
 	return land.traffic.shoppers[0].get("from", 0) if not land.traffic.shoppers.is_empty() else 0
 
 
-# A sign selling wood, and a crate of wood four tiles away in its zone. Gives [sign, crate].
+# The road sign, a box selling wood, and a crate of wood four tiles away in its zone. Gives [box, crate].
 func a_shop() -> Array:
-	var sign := put("sign", SIGN_AT, {"sells": ["wood"]})
+	put("sign", SIGN_AT)
+	var box := box_selling(["wood"])
 	var crate := put("crate", Vector2i(24, 3))
 	stock(crate, "wood", 10)
-	return [sign, crate]
+	return [box, crate]
 
 
-func test_a_sign_sells_only_from_its_zone(t):
+func test_a_till_sells_only_from_its_zone(t):
 	begin()
 	var shop := a_shop()
-	var sign: int = shop[0]
+	var box: int = shop[0]
 	var near: int = shop[1]
-	t.eq([zone_of(sign), zone_of(near)], [1, 1], "the crate beside it is in its zone")
+	t.eq([zone_of(box), zone_of(near)], [1, 1], "the crate beside it is in its zone")
 	t.eq(paint(1, Vector2i(24, 3), false), "", "")
 	t.eq(zone_of(near), 0, "rubbed out, so it's in the back store")
 	var far := put("crate", Vector2i(36, 1))
 	stock(far, "wood", 10)
 	t.eq(zone_of(far), 0, "15 away is too far to join by itself")
-	var at: Dictionary = land.state.builds[sign]
-	t.eq([Homestead.shelves_near(land.state, at), Homestead.stock_near(land.state, at, "wood")], [[], 0], "nothing in its zone")
+	t.eq([Tills.shop_storage(land.state, 1), stock_in(1, "wood")], [[], 0], "nothing in its zone")
 	t.eq(Homestead.on_offer(land.state), {}, "so nothing's on offer")
 	t.eq(sell(near, "wood", 3), 0, "four tiles away in the back store doesn't sell")
 	t.eq(paint(1, Vector2i(36, 1)), "", "")
 	t.eq(zone_of(far), 1, "painted in")
-	t.eq([Homestead.shelves_near(land.state, at), Homestead.stock_near(land.state, at, "wood")], [[far], 10], "")
+	t.eq([Tills.shop_storage(land.state, 1), stock_in(1, "wood")], [[far], 10], "")
 	t.eq(Homestead.on_offer(land.state), {"wood": [far]}, "15 tiles away in its zone does")
 	t.eq(sell(far, "wood", 3), 3, "")
 	t.eq([count(near, "wood"), count(far, "wood")], [10, 7], "")
 
 
-func test_shelves_are_nearest_the_sign_first(t):
+func test_shop_storage_is_nearest_the_till_first(t):
 	begin()
-	var sign := put("sign", SIGN_AT, {"sells": ["wood"]})
+	var box := box_selling(["wood"])
 	var far := put("crate", Vector2i(28, 1))
 	var near := put("crate", Vector2i(23, 1))
 	var middle := put("crate", Vector2i(25, 1))
-	t.eq(Homestead.shelves_near(land.state, land.state.builds[sign]), [near, middle, far], "")
+	t.eq(Tills.shop_storage(land.state, zone_of(box), Plot.middle_of(land.state.builds[box])), [near, middle, far], "")
 
 
 func test_the_back_store_never_sells(t):
 	begin()
-	var sign := put("sign", SIGN_AT, {"sells": ["wood"]})
+	put("sign", SIGN_AT)
+	var box := box_selling(["wood"])
 	var crate := put("crate", Vector2i(50, 30))
 	stock(crate, "wood", 10)
 	t.eq(zone_of(crate), 0, "far from every zone")
 	t.eq([Homestead.on_offer(land.state), sell(crate, "wood", 3)], [{}, 0], "")
 	land.traffic.add(true, "car", ["wood"])
 	drive(40.0)
-	t.eq([land.today.stopped, land.state.money, count(crate, "wood")], [0, 0, 10], "nobody stops for it")
-	# Deleting the zone puts the sign and its crate in the back store, right beside each other.
+	t.eq([land.today.stopped, paid(), count(crate, "wood")], [0, 0, 10], "nobody stops for it")
+	# Deleting the zone puts the box and its crate in the back store, right beside each other.
 	var beside := put("crate", Vector2i(23, 1))
 	stock(beside, "wood", 10)
 	t.eq(zone_of(beside), 1, "")
 	t.eq(land.request(SAM, "zone", {"do": "delete", "id": 1, "name": ""}), "", "")
-	t.eq([zone_of(sign), zone_of(beside)], [0, 0], "")
-	t.eq(Homestead.shelves_near(land.state, land.state.builds[sign]), [], "a sign in no zone has no storage")
+	t.eq([zone_of(box), zone_of(beside)], [0, 0], "")
+	t.eq(Tills.sells(land.state, box), [], "a box in no zone sells nothing")
 	t.eq([Homestead.on_offer(land.state), sell(beside, "wood", 3)], [{}, 0], "")
-	t.ok(Homestead.is_sold_out(land.state, land.state.builds[sign], "wood"), "")
 
 
 func test_keep_back_holds_the_kept_amount_in_the_zone(t):
 	begin()
-	var sign := put("sign", SIGN_AT, {"sells": ["pumpkins"]})
+	box_selling(["pumpkins"])
 	var shop := put("crate", Vector2i(23, 1))
 	var back := put("crate", Vector2i(24, 3))
 	t.eq(paint(1, Vector2i(24, 3), false), "", "")
 	stock(shop, "pumpkins", 30)
 	stock(back, "pumpkins", 50)
 	keep("pumpkins", 40)
-	t.eq(Homestead.stock_near(land.state, land.state.builds[sign], "pumpkins"), 30, "the back store isn't counted")
+	t.eq(stock_in(1, "pumpkins"), 30, "the back store isn't counted")
 	t.eq(Homestead.on_offer(land.state), {}, "30 in the zone is under the 40 kept")
 	t.eq([Homestead.can_spare(land.state, "pumpkins", shop), sell(shop, "pumpkins", 99)], [0, 0], "")
-	t.ok(Homestead.is_sold_out(land.state, land.state.builds[sign], "pumpkins"), "")
 	stock(shop, "pumpkins", 50)
 	t.eq(Homestead.on_offer(land.state), {"pumpkins": [shop]}, "50 in the zone")
 	t.eq(Homestead.can_spare(land.state, "pumpkins", shop), 10, "leaves 10 to spare")
@@ -168,18 +177,17 @@ func test_keep_back_holds_the_kept_amount_in_the_zone(t):
 	t.eq([count(shop, "pumpkins"), count(back, "pumpkins")], [40, 50], "")
 
 
-# Every sign in a zone holds back the same, as they all count the whole zone.
-func test_two_signs_in_one_zone_share_its_storage(t):
+# Every till in a zone holds back the same, as they all count the whole zone.
+func test_two_tills_in_one_zone_share_its_storage(t):
 	begin()
-	var one := put("sign", SIGN_AT, {"sells": ["wood"]})
-	var two := put("sign", Vector2i(27, 1), {"sells": ["wood"]})
+	var one := box_selling(["wood"])
+	var two := box_selling(["wood"], Vector2i(27, 1))
 	var near_one := put("crate", Vector2i(16, 1))
 	var far_from_one := put("crate", Vector2i(34, 1))
 	t.eq([zone_of(two), zone_of(near_one), zone_of(far_from_one)], [1, 1, 1], "one zone")
 	stock(near_one, "wood", 3)
 	stock(far_from_one, "wood", 50)
-	var near := func(id): return Homestead.stock_near(land.state, land.state.builds[id], "wood")
-	t.eq([near.call(one), near.call(two)], [53, 53], "")
+	t.eq([stock_in(zone_of(one), "wood"), stock_in(zone_of(two), "wood")], [53, 53], "")
 	keep("wood", 50)
 	t.eq(sell(far_from_one, "wood", 9), 3, "")
 	t.eq(Homestead.on_offer(land.state), {}, "")
@@ -191,13 +199,13 @@ func test_not_for_sale_tiles_stay_out_when_the_zone_grows(t):
 	var crate: int = shop[1]
 	t.eq(land.request(SAM, "not_for_sale", {"id": crate}), "", "")
 	t.eq([zone_of(crate), Homestead.on_offer(land.state)], [0, {}], "not for sale")
-	put("sign", Vector2i(16, 1), {"sells": ["wood"]})
+	box_selling(["wood"], Vector2i(16, 1))
 	put("counter", Vector2i(22, 6))
 	move(shop[0], Vector2i(21, 1))
 	t.eq(land.state.zones.size(), 1, "the zone grew")
 	t.ok(land.state.zones[1].cells.has(Vector2i(25, 3)), "beside the crate")
 	t.eq(zone_of(crate), 0, "but not over it")
-	t.eq([Homestead.on_offer(land.state), sell(crate, "wood", 3), land.state.money], [{}, 0, 0], "it still doesn't sell")
+	t.eq([Homestead.on_offer(land.state), sell(crate, "wood", 3), paid()], [{}, 0, 0], "it still doesn't sell")
 
 
 func test_sell_refuses_storage_rubbed_out_of_its_zone(t):
@@ -207,34 +215,33 @@ func test_sell_refuses_storage_rubbed_out_of_its_zone(t):
 	t.eq(walking_over("wood"), crate, "on the way")
 	t.eq(paint(1, Vector2i(24, 3), false), "", "")
 	drive_until_gone()
-	t.eq([land.state.money, count(crate, "wood"), land.traffic.vehicles.size()], [0, 10, 0], "they leave with nothing")
-	# The sign taken down while they walk over, which deletes the zone.
+	t.eq([paid(), count(crate, "wood"), land.traffic.vehicles.size()], [0, 10, 0], "they leave with nothing")
+	# The box taken down while they walk over, which deletes the zone.
 	begin()
 	var shop := a_shop()
 	t.eq(walking_over("wood"), shop[1], "")
 	land.change({"do": "build", "id": shop[0], "build": null})
 	t.eq(zone_of(shop[1]), 0, "")
 	drive_until_gone()
-	t.eq([land.state.money, count(shop[1], "wood"), land.traffic.vehicles.size()], [0, 10, 0], "nothing's sold without the sign")
-	# Painted into another zone, whose sign doesn't sell wood. Coming along the road, the car reaches that sign first and
-	# stops by it, so the driver walks the furthest here: about 50 to 60 seconds there and back and off the land.
+	t.eq([paid(), count(shop[1], "wood"), land.traffic.vehicles.size()], [0, 10, 0], "nothing's sold without the box")
+	# Painted into another zone, whose box doesn't sell wood.
 	begin()
 	shop = a_shop()
-	put("sign", Vector2i(60, 1), {"sells": ["stone"]})
+	box_selling(["stone"], Vector2i(60, 1))
 	t.eq(walking_over("wood"), shop[1], "")
 	t.eq(paint(2, Vector2i(24, 3)), "", "")
 	t.eq(zone_of(shop[1]), 2, "")
 	drive_until_gone()
-	t.eq([land.state.money, count(shop[1], "wood"), land.traffic.vehicles.size()], [0, 10, 0], "the other sign doesn't sell wood")
+	t.eq([paid(), count(shop[1], "wood"), land.traffic.vehicles.size()], [0, 10, 0], "the other box doesn't sell wood")
 	# And it does sell when nothing changes.
 	begin()
 	shop = a_shop()
 	t.eq(walking_over("wood"), shop[1], "")
 	drive(60.0)
-	t.ok(land.state.money > 0 and count(shop[1], "wood") < 10, "sold")
+	t.ok(paid() > 0 and count(shop[1], "wood") < 10, "sold")
 
 
-# A crew's land of 6000 builds, with eight signs side by side in one shop and a quarter of the rest crates: working out
+# A crew's land of 6000 builds, with eight honesty boxes side by side in one shop and a quarter of the rest crates: working out
 # what's on offer and what a prep table wants is quick, as every shopper and idle cook asks often. The zones' storage is
 # kept, not looked for through every build on each ask. Before it was, these took about 64 ms and 55 ms.
 func test_selling_and_cooking_are_quick_on_a_full_land(t):
@@ -242,7 +249,7 @@ func test_selling_and_cooking_are_quick_on_a_full_land(t):
 	var both := [{"item": "wood", "count": 20}, {"item": "stone", "count": 20}, null, null]
 	for i in 8:
 		var x := 4 + i * 4
-		put("sign", Vector2i(x, 1), {"sells": ["wood", "stone", "pumpkins"]})
+		box_selling(["wood", "stone", "pumpkins"], Vector2i(x, 1))
 		for c in 6:
 			put("crate", Vector2i(x - 2 + c % 3, 3 + c / 3), {"slots": both.duplicate(true)})
 	put("counter", Vector2i(10, 14))
@@ -260,7 +267,7 @@ func test_selling_and_cooking_are_quick_on_a_full_land(t):
 		k += 1
 	t.eq(land.state.zones.size(), 1, "one shop")
 	var state := land.state
-	t.eq(Homestead.on_offer(state).get("wood", []).size(), 48, "every crate by the signs is on offer, and no other")
+	t.eq(Homestead.on_offer(state).get("wood", []).size(), 48, "every crate by the boxes is on offer, and no other")
 	# The best of three, so a busy PC doesn't fail it: it's the code being timed.
 	var offer := 1 << 30
 	var cook := 1 << 30
@@ -276,57 +283,21 @@ func test_selling_and_cooking_are_quick_on_a_full_land(t):
 	t.ok(cook < 25000, "what a prep table wants in under 25 ms: %d us" % cook)
 
 
-# A real window, so the panel lays out as it would.
-func in_session() -> void:
+func test_a_till_outside_every_zone_says_so(t):
 	begin()
-	_was = [Session.state, Session.me, Session.world]
-	Session.state = land.state
-	Session.me = SAM
-	Session.world = land
-
-
-func leave_session() -> void:
-	Session.state = _was[0]
-	Session.me = _was[1]
-	Session.world = _was[2]
-
-
-# What the panel says above the goods, or "" for nothing.
-func warning(id: int) -> String:
-	var tree: SceneTree = Engine.get_main_loop()
-	var panel := SignPanel.new(id)
-	tree.root.add_child(panel)
-	await tree.process_frame
-	var out := ""
-	for label: PixelLabel in panel.find_children("*", "PixelLabel", true, false):
-		if label.is_visible_in_tree() and label.text.begins_with("Not in a shop"):
-			out = label.text
-	var said := panel.find_children("*", "PixelLabel", true, false).map(func(label): return label.text)
-	panel.free()
-	return out if SignPanel.ABOUT in said else "no help line"
-
-
-func test_a_sign_outside_every_zone_says_so(t):
-	in_session()
-	t.eq(SignPanel.ABOUT, "Pick up to three. Drivers stop for what's on the sign and in storage in its shop. Drivers never take what you keep.", "")
-	var row := GoodsRow.new("wood", func(): pass)
-	t.ok(not "is_private" in row, "nothing's private any more")
-	row.free()
-	var lone := put("sign", SIGN_AT)
-	t.eq(await warning(lone), "", "in a shop")
+	var lone := box_selling([])
+	t.eq(Zones.not_in_a_shop(land.state, land.state.builds[lone]), "", "in a shop")
 	t.eq(paint(1, Zones.cell_of(land.state, land.state.builds[lone]), false), "", "")
 	t.eq([zone_of(lone), land.state.zones.size()], [0, 1], "")
-	t.eq(await warning(lone), "Not in a shop", "rubbed out, with room for more zones")
-	leave_session()
-	in_session()
-	var signs := []
+	t.eq(Zones.not_in_a_shop(land.state, land.state.builds[lone]), Zones.NOT_IN_A_SHOP, "rubbed out, with room for more zones")
+	begin()
+	var boxes := []
 	for cell in APART:
-		signs.append(put("sign", cell))
+		boxes.append(box_selling([], cell))
 	t.eq(land.state.zones.size(), 8, "")
-	var ninth := put("sign", NINTH)
+	var ninth := box_selling([], NINTH)
 	t.eq(zone_of(ninth), 0, "")
-	t.eq(await warning(ninth), "Not in a shop. 8 shops is the most.", "eight zones already")
-	t.eq(paint(1, Zones.cell_of(land.state, land.state.builds[signs[0]]), false), "", "")
-	t.eq([zone_of(signs[0]), land.state.zones.size()], [0, 8], "")
-	t.eq(await warning(signs[0]), "Not in a shop", "making room wouldn't help one that's rubbed out")
-	leave_session()
+	t.eq(Zones.not_in_a_shop(land.state, land.state.builds[ninth]), "Not in a shop. 8 shops is the most.", "eight zones already")
+	t.eq(paint(1, Zones.cell_of(land.state, land.state.builds[boxes[0]]), false), "", "")
+	t.eq([zone_of(boxes[0]), land.state.zones.size()], [0, 8], "")
+	t.eq(Zones.not_in_a_shop(land.state, land.state.builds[boxes[0]]), "Not in a shop", "making room wouldn't help one that's rubbed out")

@@ -4,6 +4,9 @@ extends Control
 # The game's scene. It passes on what Session says to the land and the people, and what's pressed to my hands.
 
 # Starts a game from the command line, for testing. Friends' copies don't have it.
+# What F says at the road sign: it opens Y on the Sign tab.
+const SIGN_HINT := "Open, close or name the place"
+
 # A lit flashlight's pool: how far ahead of the one holding it, how far it reaches, and its whiter light than a lamp's. The glow
 # round them reaches less.
 const FLASHLIGHT_AHEAD := 2.8
@@ -299,7 +302,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_keep_holding_f(delta)
 	var is_in := Session.is_in()
-	Session.wants_pause = around.has_menu() or around.arrival != null
+	# Y waits for me on my own, as the menus do.
+	Session.wants_pause = around.has_menu() or around.arrival != null or panel is BusinessPanel
 	screen.rests = not is_in
 	# The game goes on under the map, only the drawing stops. It starts again the frame the map goes, before it is drawn.
 	screen.is_covered = map.visible
@@ -769,11 +773,14 @@ func _on_changed(change: Dictionary) -> void:
 			folks.ground_changed()
 		"plans":
 			_houses.change()
-		"keep", "rest_open":
+		"rest_open", "called":
 			_signs_are_old = true
 		"zone", "zone_name", "zone_cells", "kept_out":
-			_signs_are_old = true
 			var line := zone_line(change, Session.me)
+			if line != "":
+				around.news.say(line, 4.0)
+		"till_changed":
+			var line := till_line(change, Session.me)
 			if line != "":
 				around.news.say(line, 4.0)
 		"shop":
@@ -828,7 +835,9 @@ func _on_changed(change: Dictionary) -> void:
 			if change.do == "hung":
 				hands.string_hung(change)
 		"sale":
-			_overlay.float_up("coin", "+$%d" % change.paid, change.at)
+			# Someone who put nothing in the honesty box gets no coin.
+			if change.paid > 0:
+				_overlay.float_up("coin", "+$%d" % change.paid, change.at)
 			folks.please_near(change.at)
 		"says":
 			_overlay.say_over(change.id, change.words)
@@ -875,7 +884,7 @@ func _on_changed(change: Dictionary) -> void:
 				for note in change.notes:
 					around.news.say("A note in the box: \"%s\"" % note, 8.0)
 			elif change.money > 0:
-				around.news.say("%s emptied the donation box: $%d" % [change.by, change.money], 5.0)
+				around.news.say("%s emptied the %s: $%d" % [change.by, Things.BUILDS[change.what].name.to_lower(), change.money], 5.0)
 		"removed":
 			folks.reach_for(change.by)
 			_float_goods(change.gives, Plot.middle_of(change))
@@ -889,8 +898,17 @@ func _on_changed(change: Dictionary) -> void:
 			_darkness = 1.0
 	if change.do in ["build", "wild"]:
 		_houses.look_in_front()
-	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "staff", "zone", "zone_name", "zone_cells", "kept_out"]:
+	if panel is BusinessPanel:
+		panel.refresh_for(change)
+	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "staff", "zone", "zone_name", "zone_cells", "kept_out"]:
 		panel.refresh()
+
+
+# What everyone else hears once someone's closed Y, for each till they changed there. Nothing for my own.
+static func till_line(change: Dictionary, me: String) -> String:
+	if change.by == me:
+		return ""
+	return "%s changed the %s's %s" % [change.by, change.name, Tills.kind_word(change.what)]
 
 
 # What everyone else hears of a zone someone changed, read from the change, as the zone may be gone. Nothing for one that
@@ -969,13 +987,13 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		var storage := StoragePanel.new(id)
 		storage.set_up.connect(_set_up)
 		_open(storage)
-	elif build.has("sells"):
-		_open(SignPanel.new(id))
+	elif build.what == "sign":
+		open_business(BusinessPanel.SIGN)
 	elif Things.BUILDS[build.what].get("makes", false):
 		open_crafting()
 	elif Hands.is_seat(build):
 		sit_on(id, true)
-	elif build.what == "donation_box":
+	elif build.what in ["donation_box", Tills.BOX]:
 		Session.ask("empty_box", {"id": id})
 	elif build.what == "bin":
 		Session.ask("bin", {"id": id})
@@ -985,13 +1003,15 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == "prep_table":
 		_open(PrepStrip.new(id, _sounds.play))
 	elif build.what == "menu_board":
-		_open(MenuPanel.new(id))
+		# What's sold is chosen in Y now: the board opens it on its own zone.
+		var zone := Zones.zone_of(Session.state, id)
+		open_business(BusinessPanel.COUNTERS, zone if zone != 0 else BusinessPanel.zone_for(Session.state, Plot.middle_of(build)))
 	elif Parking.is_bay(build.what):
 		_open(ParkingPanel.new(id))
 	elif Dishes.spot_for(Session.state, id) != 0:
 		Session.ask("serve", {"id": Dishes.spot_for(Session.state, id)})
 	elif build.what == "help_wanted":
-		toggle_phone(PhonePanel.BUSINESS)
+		open_business(BusinessPanel.STAFF)
 	elif build.what == "wireless":
 		_open(RadioPanel.new(id, _radios.status_of, _radios.song_of))
 	elif build.what in ["tank", "pond"] and _has_can():
@@ -1033,6 +1053,11 @@ func _toggle_roofs() -> bool:
 # Not under a roof, unless I'm in it.
 func can_see(at: Vector2) -> bool:
 	return _houses.can_point_at(Vector2i(at.floor()))
+
+
+# Everyone waiting in a queue: {id: [item, left, of]}.
+func queue_rings() -> Dictionary:
+	return _highway.rings
 
 
 # Where to write over a visitor, or a friend by name, or null once they've gone.
@@ -1090,12 +1115,7 @@ func toggle_phone(app := "") -> void:
 		close_panel()
 	elif not folks.is_asleep():
 		hands.stop()
-		var phone := PhonePanel.new(app if app != "" else PhonePanel.last_app)
-		# Choosing where someone on staff works.
-		phone.pick.connect(func(name):
-			close_panel()
-			_picking_post = name)
-		_open(phone)
+		_open(PhonePanel.new(app if app != "" else PhonePanel.last_app))
 
 
 # The world's Set up: the phone, sideways on Storage, with that one picked.
@@ -1170,6 +1190,28 @@ func toggle_crafting() -> void:
 func open_crafting() -> void:
 	hands.stop()
 	_open(CraftPanel.new(folks, hands))
+
+
+# Y opens the business, and closes it again.
+func toggle_business() -> void:
+	if panel is BusinessPanel:
+		close_panel()
+	else:
+		open_business()
+
+
+# The business, at a tab, on a zone: by itself on the zone I'm in or the nearest, as BusinessPanel.zone_for has it.
+func open_business(open_tab := "", open_zone := -1) -> void:
+	if folks.is_asleep():
+		return
+	hands.stop()
+	var business := BusinessPanel.new(open_tab, open_zone if open_zone != -1 else BusinessPanel.zone_for(Session.state, folks.spot))
+	business.outline.connect(hands.show_outlines)
+	# Show me where: Y closes, and the next click on the land picks where someone on staff works.
+	business.pick.connect(func(name):
+		close_panel()
+		_picking_post = name)
+	_open(business)
 
 
 # Where a dragged stack can go without the character screen open: the hotbar and the Off hand.
@@ -1288,12 +1330,14 @@ func _open(with: ChunkyPanel) -> void:
 	close_panel()
 	panel = with
 	panel.connect("closed", close_panel)
-	_sounds.play("store_open" if panel is StoragePanel else "sign" if panel is SignPanel else "open_up")
+	_sounds.play("store_open" if panel is StoragePanel else "open_up")
 	add_child(panel)
 	move_child(panel, around.get_index())
 
 
 func close_panel() -> void:
+	if panel is BusinessPanel:
+		hands.show_outlines([])
 	if panel is CharacterPanel:
 		drag.settle()
 		drag.targets = _slot_targets()
@@ -1303,7 +1347,8 @@ func close_panel() -> void:
 		panel = null
 
 
-# Building and crafting stay to the left, so there's land to look at. Walking away from storage or a sign closes it.
+# Building and crafting stay to the left, so there's land to look at. Walking away from storage, or whatever else a
+# panel's for, closes it.
 func _place_panel() -> void:
 	if panel == null:
 		hud.make_way(0.0)
@@ -1316,10 +1361,13 @@ func _place_panel() -> void:
 	var room := Vector2(size.x, hud.top_of_bar() - top)
 	if panel is PhonePanel:
 		panel.room = room - Vector2.ONE * Hud.MARGIN
+	if panel is BusinessPanel:
+		panel.room = room - Vector2.ONE * Hud.MARGIN * 2.0
 	panel.reset_size()
 	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO) + Vector2(0.0, top)
 	hud.make_way(0.0)
-	if panel is CharacterPanel:
+	# Y works from anywhere, so walking never closes it.
+	if panel is CharacterPanel or panel is BusinessPanel:
 		return
 	# Asking about taking down sits over the land above the tray. It stops if build mode closes, I switch to Plan or
 	# nothing's picked out.
@@ -1449,23 +1497,19 @@ func _what_now() -> Array:
 		if build.what == "prep_table":
 			return [{"words": "Click to make food"}]
 		if build.what == "menu_board":
-			var why: String = Dishes.why_closed(state, build)
-			return [{"words": ("Open. " if why == "" else why + ". ") + "Click to choose the menu"}]
+			return [{"words": "Click to choose what's sold"}]
+		if build.what == "help_wanted":
+			return [{"words": "Click to see who works here"}]
 		var serves := Dishes.spot_for(state, hands.usable())
 		if serves != 0:
 			# A bell on a counter is the counter.
 			build = state.builds[serves]
-			var ticket: Variant = build.get("ticket")
-			var shut: String = Dishes.why_counter_closed(state, serves)
-			if not Dishes.is_behind(state, build, folks.spot):
-				return [{"words": "Stand behind it to serve" if shut == "" else shut}]
-			if ticket == null:
-				return [{"words": "Open. Nobody's waiting" if shut == "" else shut}]
-			return wants_words(state, Session.me, ticket.dish)
+			return _away_first(state, build, _serving_hint(state, serves, build))
 		if Parking.is_bay(build.what):
 			return [{"words": "Click to choose who parks here"}]
-		if build.what == "donation_box":
-			return [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
+		if build.what in ["donation_box", Tills.BOX]:
+			var emptying := [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
+			return _away_first(state, build, emptying) if build.what == Tills.BOX else emptying
 		if build.what == "bin":
 			return [{"words": "Click to throw out rotten, burnt or cold food you carry"}]
 		if build.what == "fryer":
@@ -1482,7 +1526,9 @@ func _what_now() -> Array:
 			return [{"words": "%d of %d. Fill a watering can here" % [build.get("water", 0), Water.TANK_HOLDS]}]
 		if build.what == "pond":
 			return [{"words": "Click to fill the can"}]
-		return [Keys.part("use_facing"), {"words": "Choose what to sell" if build.has("sells") else "Sleep here"}]
+		if build.what == "sign":
+			return [Keys.part("use_facing"), {"words": SIGN_HINT}] + ([{"words": BusinessPanel.CLOSED}] if state.is_closed else [])
+		return [Keys.part("use_facing"), {"words": "Sleep here"}]
 	if panel is RoofPanel:
 		return []
 	if panel == null and hands.can_put_down() and not hands.has_put_down:
@@ -1492,7 +1538,34 @@ func _what_now() -> Array:
 	var off: Variant = me.get("off_hand")
 	if panel == null and hands.is_off_hand and off != null and off.item == "flashlight":
 		return [{"words": "Click to turn the flashlight %s" % ("off" if me.get("light_on", false) else "on")}]
+	# Standing in a zone with nothing else open, Y is its business.
+	var zone := Zones.zone_at(state, Vector2i(folks.spot.floor()))
+	if (panel == null or panel is BusinessPanel) and zone != 0 and state.zones.has(zone):
+		return [Keys.part("business"), {"words": state.zones[zone].name}] + ([{"words": BusinessPanel.CLOSED}] if state.is_closed else [])
 	return []
+
+
+# A till outside every zone sells nothing, and Y can't show it, so its hint says so before anything else.
+static func _away_first(state: Dictionary, till: Dictionary, line: Array) -> Array:
+	var away := Zones.not_in_a_shop(state, till)
+	return ([{"words": away}] if away != "" else []) + line
+
+
+# What a counter or bell says on hover: how to serve, or why I can't.
+func _serving_hint(state: Dictionary, serves: int, build: Dictionary) -> Array:
+	var ticket: Variant = build.get("ticket")
+	var shut: String = Tills.why_shown_closed(state, serves)
+	# Whoever's already queueing is still served, so the closed words only fit when nobody's waiting.
+	var is_idle: bool = build.get("waiting", 0) == 0 and ticket == null
+	if not is_idle:
+		shut = ""
+	if not Dishes.is_behind(state, build, folks.spot):
+		return [{"words": "Stand behind it to serve" if shut == "" else shut}]
+	if ticket == null:
+		return [{"words": "Open. Nobody's waiting" if shut == "" else shut}]
+	if ticket.has("item"):
+		return [Keys.part("use_facing"), {"words": "Serve %s" % Things.some(ticket.item, ticket.many)}]
+	return wants_words(state, Session.me, ticket.dish)
 
 
 # What the tray's holding card says I'm holding: what I'm drawing, placing or hanging, or the build whose ghost I'm dragging
@@ -1885,6 +1958,8 @@ func _hear_key(event: InputEvent) -> void:
 		toggle_map()
 	elif event.is_action_pressed("phone"):
 		toggle_phone()
+	elif event.is_action_pressed("business"):
+		toggle_business()
 	elif event.is_action_pressed("stop"):
 		hands.stop()
 	elif event.is_action_pressed("sleep"):

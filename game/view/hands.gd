@@ -256,6 +256,14 @@ var _edge := MeshInstance3D.new()
 # Round the tiles a sprinkler waters and the tanks it draws from, while I'm placing one or pointing at it. Made as they're
 # needed, and kept.
 var _sprinkle_marks: Array[MeshInstance3D] = []
+# The builds outlined now, dotted as the box picked out in build mode is: a till hovered in Y, or the shop storage a till I'm
+# placing would sell from. One mark each, made as they're needed, and kept.
+var outlined: Array = []
+var _outline_marks: Array[MeshInstance3D] = []
+# Whether placing a till put the outlines up, so they go when it's put away.
+var _outlines_placing := false
+# Where the till I'm placing is, and the storage it would sell from there.
+var _would_sell := [{}, []]
 var _off_paint := StandardMaterial3D.new()
 # A drag of driveway, Shift for a line and Ctrl+Shift for a rectangle: the tile it began on, or null.
 var _lay_from: Variant = null
@@ -644,14 +652,13 @@ func call_off_drag() -> void:
 	stop()
 
 
-# Whoever's under the pointer, the closest to the camera, or null.
-# A finished build of one of these kinds under the mouse, or 0.
+# A finished build of one of these kinds drawn under the mouse, or 0: a bell up on a counter or table is picked by where
+# it's drawn, as a click to use it is.
 func build_at_pointer(whats: Array) -> int:
-	for id in Session.state.builds:
-		var build: Dictionary = Session.state.builds[id]
-		if build.what in whats and build.left <= 0 and Plot.area(build).grow(0.3).has_point(_pointer):
-			return id
-	return 0
+	return _build_at_pointer(func(build: Dictionary) -> bool: return build.what in whats and build.left <= 0)
+
+
+# Whoever's under the pointer, the closest to the camera, or null.
 
 
 func person_at_pointer(people: Array) -> Person:
@@ -761,7 +768,7 @@ func _why_not_touch(build: Dictionary) -> String:
 static func can_use(build: Dictionary, held := "") -> bool:
 	if build.what == "pond":
 		return build.left <= 0 and held == Things.WATERING_CAN
-	return build.left <= 0 and (build.what == "tank" or is_seat(build) or build.has("slots") or build.has("sells") or build.what in ["donation_box", "bin", "prep_table", "fryer", "menu_board", "counter", "bell", "help_wanted", "wireless"] or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
+	return build.left <= 0 and (build.what == "tank" or is_seat(build) or build.has("slots") or build.what in ["sign", "donation_box", "honesty_box", "bin", "prep_table", "fryer", "menu_board", "counter", "bell", "help_wanted", "wireless"] or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
 
 
 func _can_use_held(build: Dictionary) -> bool:
@@ -824,6 +831,9 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	_hide_hanging()
 	for one in _sprinkle_marks:
 		one.visible = false
+	if _outlines_placing:
+		_outlines_placing = false
+		show_outlines([])
 	note = ""
 	cursor = Cursors.ARROW
 	# Picking from the tray or a tool, or leaving build mode, lets go of what's picked out. The pointer's on the tray when
@@ -2227,6 +2237,29 @@ func _mark_sprinkles(sprinkler: Dictionary) -> Array:
 	return tanks
 
 
+# Dotted boxes over these builds, as over what's picked out in build mode, until they're shown again. [] takes them away.
+func show_outlines(ids: Array) -> void:
+	var builds: Dictionary = Session.state.get("builds", {})
+	outlined = ids.filter(func(id): return builds.has(id))
+	while _outline_marks.size() < outlined.size():
+		var one := MeshInstance3D.new()
+		one.mesh = _box_mark.mesh
+		one.material_override = _box_mark.material_override
+		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var corners := _box_mark.get_child(0).duplicate()
+		one.add_child(corners)
+		add_child(one)
+		_outline_marks.append(one)
+	for i in _outline_marks.size():
+		var one := _outline_marks[i]
+		one.visible = i < outlined.size()
+		if one.visible:
+			var rect := Plot.area(builds[outlined[i]])
+			var middle := Plot.middle(rect)
+			one.position = Vector3(middle.x, 0.0, middle.y)
+			one.scale = Vector3(rect.size.x, 1.0, rect.size.y)
+
+
 # Corners round each [rect, paint], a hair lower than the mark on what I'm pointing at, so that one shows where they meet.
 func _show_tile_marks(marks: Array) -> void:
 	while _sprinkle_marks.size() < marks.size():
@@ -2273,6 +2306,13 @@ func _step_placing() -> void:
 	if in_build:
 		note = Things.BUILDS[what].name if _why == "" else _why
 	_show_ghost(is_plan)
+	# What a till would sell from, so nobody puts one down beside a friend's crates by surprise. Worked out again when it
+	# moves, and now and then, as it looks through everything built.
+	if what in ["counter", "bell", Tills.BOX] and not _to.is_empty():
+		if _would_sell[0] != _to or Engine.get_process_frames() % 30 == 0:
+			_would_sell = [_to.duplicate(), Tills.would_sell_from(Session.state, _to)]
+		show_outlines(_would_sell[1])
+		_outlines_placing = true
 	if what == "sprinkler" and _mark_sprinkles(_to).is_empty():
 		note = "\n".join([note, Water.NO_TANK].filter(func(words: String) -> bool: return words != ""))
 	elif what == "tank":

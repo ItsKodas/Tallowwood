@@ -45,7 +45,6 @@ const HAND_LONGEST := 120.0
 const PLATES := 2
 # The queue goes straight out from a counter's or bell's front.
 const QUEUE := 5
-const MENU_WITHIN := 4.0
 # Seconds at the front before they give up, and more for each place further back, and when there's somewhere good to sit.
 const PATIENCE := 90.0
 const PATIENCE_BACK := 25.0
@@ -274,47 +273,10 @@ static func faced(state: Dictionary, build: Dictionary) -> Dictionary:
 	return build.merged({"angle": angle, "turn": Plot.anywhere(build.what, build.at, angle).turn}, true)
 
 
-# The serving spot a menu board is for: the nearest whose front is close enough, or 0. among, when given, is every id worth
-# looking at, in the order the builds are in.
-static func counter_for(state: Dictionary, board: Dictionary, among: Variant = null) -> int:
-	var best := 0
-	var least := MENU_WITHIN
-	for id in state.builds if among == null else among:
-		var build: Dictionary = state.builds[id]
-		if build.left <= 0 and is_serving_spot(state, build):
-			var far: float = queue_spots(state, build)[0].distance_to(Plot.middle_of(board))
-			if far <= least:
-				best = id
-				least = far
-	return best
-
-
-# Every finished serving spot whose front is close enough to a menu board, nearest first. It's for the nearest (counter_for).
-static func spots_near(state: Dictionary, board: Dictionary) -> Array:
-	var near := serving_spots(state).filter(func(id): return queue_spots(state, state.builds[id])[0].distance_to(Plot.middle_of(board)) <= MENU_WITHIN)
-	near.sort_custom(func(a, b): return queue_spots(state, state.builds[a])[0].distance_to(Plot.middle_of(board)) < queue_spots(state, state.builds[b])[0].distance_to(Plot.middle_of(board)))
-	return near
-
-
+const SWITCHED_OFF := "Closed. Open it in Business"
 const FRONT_SHUT := "Closed: the counter's front is walled in"
 const BELL_FRONT_SHUT := "Closed: nowhere to queue in front"
 const BELL_BACK_SHUT := "Closed: nowhere to stand behind it"
-
-
-# Why a menu board isn't selling anything, or "" when it is.
-static func why_closed(state: Dictionary, board: Dictionary) -> String:
-	if not board.get("is_open", false):
-		return "Closed: switched off"
-	if board.get("menu", []).is_empty():
-		return "Closed: nothing's on the menu"
-	var counter := counter_for(state, board)
-	if counter == 0:
-		return "Closed: no counter or bell near it"
-	if not has_open_front(state, state.builds[counter]):
-		return _front_shut(state.builds[counter])
-	if not has_room_behind(state, state.builds[counter]):
-		return BELL_BACK_SHUT
-	return ""
 
 
 # Why nobody can order at a counter or bell, or "" when they can. The same test drivers use.
@@ -326,8 +288,8 @@ static func why_counter_closed(state: Dictionary, id: int) -> String:
 		return _front_shut(counter)
 	if not has_room_behind(state, counter):
 		return BELL_BACK_SHUT
-	if menu_at(state, id).is_empty():
-		return "Closed. Open up at a menu board"
+	if not Tills.list_of(state, id).is_open:
+		return SWITCHED_OFF
 	return ""
 
 
@@ -338,15 +300,3 @@ static func has_room_behind(state: Dictionary, spot: Dictionary) -> bool:
 
 static func _front_shut(spot: Dictionary) -> String:
 	return BELL_FRONT_SHUT if spot.what == "bell" else FRONT_SHUT
-
-
-# What's on sale at a counter or bell: whatever's ticked on open boards for it.
-static func menu_at(state: Dictionary, counter: int) -> Array:
-	var out := []
-	for id in state.builds:
-		var build: Dictionary = state.builds[id]
-		if build.what == "menu_board" and build.left <= 0 and build.get("is_open", false) and counter_for(state, build) == counter:
-			for dish in build.get("menu", []):
-				if not dish in out:
-					out.append(dish)
-	return out

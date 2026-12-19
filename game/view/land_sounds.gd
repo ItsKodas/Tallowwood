@@ -101,6 +101,11 @@ func clear() -> void:
 		list.clear()
 
 
+# Whether a sale's heard: only when something was paid.
+static func rings_up(news: Dictionary) -> bool:
+	return news.get("paid", 0) > 0
+
+
 # What putting some of this down sounds like.
 static func put(item: String) -> String:
 	return "put_stone" if item in STONES else "put_leafy" if item in LEAFY else "put_wood"
@@ -225,8 +230,9 @@ func hear(news: Dictionary) -> void:
 				if at != null:
 					_sounds.play_at("stacked" if news.who is int else put(news.item), at)
 		"sale":
-			# The money's everyone's, so everyone hears it, wherever they are.
-			_sounds.play_at("ca_ching", news.at, 1.0, 1.0, 0.4)
+			# The money's everyone's, so everyone hears it, wherever they are. Nothing paid, no ca-ching.
+			if rings_up(news):
+				_sounds.play_at("ca_ching", news.at, 1.0, 1.0, 0.4)
 		"bell":
 			_sounds.play_at("bell", news.at, 1.0, 1.0, 0.5)
 		"toot":
