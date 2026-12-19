@@ -484,6 +484,13 @@ game plan keeps out. How long food has left is still told, in words when you hov
 
 ## For the Orders list
 
+**Agreed with the business-management session (19 December):** every dish carries two plain fields its Orders list reads.
+`plates_in` is a list of storage kinds where its ready plates are found (today `["fridge"]` for every dish; `["hotbox"]` for
+hot chips, wings and pies; `[]` for cooked-to-order dishes, whose plates are only ever in someone's hands). `made_at` is the
+station kind that makes it last (`"prep_table"` today; `"fryer"`, `"oven"` or `"microwave"` for the new dishes; steak and
+chips is `"prep_table"`, where it's plated). These go in `Dishes` with the first step that adds a dish, and the
+business-management design's restaurant step builds against them. The fuller route below stays for the stove step.
+
 Each dish has a route, as data: the steps, each at a kind of station, taking some things and making one. For example:
 
 ```
