@@ -333,7 +333,7 @@ lines win:
 Five fresh reviewers read the plan (builder, scope, balance, multiplayer and saves, friends and closeness to other games).
 These changes to the spec followed. Each is a call made for the owner.
 
-- **The cab waits past the west end of your land,** not the east. Traffic on our side drives west, so cars turn in at the
+- **The cab waits on the verge just past the west end of your land,** not the east. Traffic on our side drives west, so cars turn in at the
   east end, and a cab there would take spots. *Undo:* `Taxi.STAND`.
 - **The cab at the stop is drawn on each PC from the cab's state,** never a traffic vehicle. *Why:* it can then never
   block a car or a spot. *Undo:* none needed; it looks the same.
