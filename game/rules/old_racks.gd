@@ -121,7 +121,7 @@ static func _place_for(state: Dictionary, old: Dictionary, what: String, is_buil
 
 
 # As placing it or planning it would allow, never across a planned wall, and for one that's built, never shutting the only
-# way somewhere or the way to use anything beside it.
+# way somewhere or the way to use anything built beside it. Plans are left to whoever made them, as they can be changed.
 static func _fits(state: Dictionary, place: Dictionary, old: Rect2i, blocked: Obstacles) -> bool:
 	var why := Homestead.why_not_there(state, place, [])
 	if not (why == "" if blocked != null else why in Carpentry.CAN_WAIT):
@@ -135,19 +135,23 @@ static func _fits(state: Dictionary, place: Dictionary, old: Rect2i, blocked: Ob
 				return false
 	if blocked == null:
 		return true
+	var taken := {}
 	var new := {}
 	for cell in cells:
+		taken[cell] = true
 		if not old.has_point(cell):
 			new[cell] = true
-	return Orders.leaves_a_way(place, blocked) and state.builds.values().all(func(other): return _still_usable(state, other, new, blocked))
+	if new.is_empty():
+		return true
+	return Orders.leaves_a_way(place, blocked) and state.builds.values().all(func(other): return _still_usable(state, other, new, taken, blocked))
 
 
-# Whether something beside the new tiles can still be used: from a tile on a side it's used from, by whoever could before. A
-# counter's or bell's queue and where its server stands are never covered.
-static func _still_usable(state: Dictionary, other: Dictionary, new: Dictionary, blocked: Obstacles) -> bool:
+# Whether something beside the new tiles can still be used: from a tile on a side it's used from, by whoever could before, that
+# the stockpile doesn't cover and no wall cuts off. A serving spot's queue and where its server stands are never covered.
+static func _still_usable(state: Dictionary, other: Dictionary, new: Dictionary, taken: Dictionary, blocked: Obstacles) -> bool:
 	if Things.is_loose(other.what) or Tops.rides(other) and other.what != "bell" or Things.BUILDS[other.what].in in ["Ground", "Parking"]:
 		return true
-	if other.what in ["counter", "bell"]:
+	if Dishes.is_serving_spot(state, other):
 		var spots: Array = Dishes.queue_spots(state, other) + [Dishes.behind(state, other)]
 		if spots.any(func(spot): return new.has(Vector2i(spot.floor()))):
 			return false
@@ -160,9 +164,13 @@ static func _still_usable(state: Dictionary, other: Dictionary, new: Dictionary,
 		var had := around.keys().filter(func(cell): return around[cell] == who)
 		if had.is_empty() or not had.any(func(cell): return new.has(cell)):
 			continue
-		if not had.any(func(cell): return not new.has(cell) and Plot.can_walk_on(cell) and not blocked.is_taken(cell)):
+		if not had.any(func(cell): return _can_stand(other, cell, taken, blocked)):
 			return false
 	return true
+
+
+static func _can_stand(other: Dictionary, cell: Vector2i, taken: Dictionary, blocked: Obstacles) -> bool:
+	return not taken.has(cell) and Plot.can_walk_on(cell) and not blocked.is_taken(cell) and not blocked.edges.has(Edges.between(cell, Plot.next_to(other, cell)))
 
 
 static func _bounds(cells: Dictionary) -> Rect2i:

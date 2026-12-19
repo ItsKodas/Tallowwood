@@ -242,6 +242,10 @@ func test_it_never_covers_a_counters_queue(t):
 	var counter := put("counter", Vector2i(24, 9))
 	t.ok(Dishes.queue_spots(land.state, land.state.builds[counter]).any(func(spot): return Vector2i(spot.floor()).y == 7), "the queue's under it")
 	t.eq(reopen().state.builds[rack].what, "wood_rack", "")
+	# Turned to face away, its queue's clear and so is where its server stands.
+	land.state.builds[counter].cell = Vector2i(24, 10)
+	land.state.builds[counter].turn = 2
+	t.eq(reopen().state.builds[rack].what, "sticks_stockpile", "")
 
 
 func test_it_never_goes_across_a_planned_wall(t):
@@ -280,3 +284,36 @@ func test_kept_out_stays_kept_out(t):
 	# With that place taken, every other place's middle isn't kept out.
 	put("crate", AT + Vector2i(2, -1))
 	t.eq(reopen().state.builds[rack].what, "wood_rack", "")
+
+
+# The shelves face the rack's end, so they're used from the tile beside the rack and the rack's own end tile. The stockpile
+# would cover both, so it doesn't go there, and with the other places taken it stays a rack.
+func test_the_racks_own_tiles_are_no_way_in(t):
+	begin()
+	var rack := put("wood_rack", AT, 0, {"sticks": 4})
+	var shelves := put("shelves", Vector2i(26, 5), 3)
+	t.eq(Plot.access(land.state.builds[shelves]).keys().filter(func(cell): return cell.x == 25).size(), 2, "used from (25, 5) and (25, 6)")
+	for x in range(23, 26):
+		put("crate", Vector2i(x, 7))
+	t.eq(reopen().state.builds[rack].what, "wood_rack", "")
+	# Turned to face up, they're used from above, and it can go.
+	land.state.builds[shelves].merge({"cell": Vector2i(26, 3), "turn": 0}, true)
+	t.eq(reopen().state.builds[rack].what, "sticks_stockpile", "")
+
+
+# A crate in the corner of a room, used only from the tile the stockpile would cover. The tiles past its walls are no way in.
+func test_a_tile_past_a_wall_is_no_way_in(t):
+	begin()
+	var rack := put("wood_rack", AT, 0, {"sticks": 4})
+	for x in range(23, 27):
+		put("crate", Vector2i(x, 5))
+	put("crate", Vector2i(26, 6))
+	var corner := Vector2i(26, 7)
+	put("crate", corner)
+	for side in [Vector2i.RIGHT, Vector2i.DOWN]:
+		land.state.walls[Edges.between(corner, corner + side)] = WALL.duplicate()
+	t.eq(reopen().state.builds[rack].what, "wood_rack", "")
+	# Without the walls, it can be used from past them.
+	for side in [Vector2i.RIGHT, Vector2i.DOWN]:
+		land.state.walls.erase(Edges.between(corner, corner + side))
+	t.eq(reopen().state.builds[rack].what, "sticks_stockpile", "")
