@@ -1,6 +1,21 @@
 # Business Management: serving at counters, the Y screen, and signs that promote
 
-Status: **talked through with the owner on 19 December 2026, waiting for the owner's approval.** The parts the owner chose are marked
+Status: **talked through with the owner on 19 December 2026; not approved by the owner in person.** On 19 December the
+owner told the coordinator that every session should keep going until completely finished, taking its own recommended
+call wherever it would wait on them. So it's being built as written, with these **calls made for the owner**:
+
+- **The design as a whole**, without the owner's "approved". *Undo:* the owner reads it and names what to change; each
+  step is its own commits.
+- **A zone with a counter and an honesty box** uses the box only while nobody could serve the counter (why: a solo player
+  in the garden still earns, and anyone nearby is still called to serve). *Undo:* make zones with a counter or bell never
+  use a box, one check in the routing.
+- **Old saves' goods go through honesty boxes**, at about 87%, until the crew adds a counter (why: keeps old saves
+  selling with no work). *Undo:* give old saves a counter instead, which needs someone serving.
+- **The ring shows on everyone waiting**, as the owner chose, not only in the last third as one reviewer suggested.
+- **Part 1 of the game plan is not edited.** The game now works as below, and the two dated Part 1 lines are asked in
+  Part 6 of the game plan instead, for the owner to approve or turn down.
+
+The parts the owner chose are marked
 *(owner)*. Parts marked *(my call)* are mine, for the owner to change. A builder check and four reviewers (balance and
 fun, scope and multiplayer, closeness to other games, fit with the code) read the first draft; their findings are folded
 in and listed at the end, with what was left for the owner.

@@ -469,6 +469,13 @@ Two complaints came up repeatedly in the negative player reviews it read: the ga
 3. **Drawing:** for now, each player draws one small mark and the game draws the rest of a shirt. Would your group want to draw whole shirts later?
 4. **Shop order:** groceries, clothes and gifts start as shelves in the servo. Is it OK for the full-size shops, plus the bakery, fast food and supermarket, to come after the first year?
 5. **The look:** to be chosen from a test picture.
+6. **Business Management (19 December 2026):** two Part 1 lines would change, and the game is being built that way while
+   you're away ([the design](superpowers/specs/2026-12-19-business-management-design.md)). Approve or turn down:
+   - "Drivers only stop once a sign advertises what you're selling" becomes: *One road sign, required for anyone to stop,
+     opens and closes the whole place. It shows the place's name and REST AREA when there is one, and promotes up to
+     three things. What's sold is set per counter in Business Management (Y).*
+   - Added to the shop zones line: *A zone sells through its counters and bells, served by players or staff, or through
+     an honesty box. Stockpiles never sell; staff move goods from them to shelves.*
 
 ---
 
