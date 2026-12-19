@@ -159,15 +159,30 @@ func test_plates_staff_carry_at_bedtime_go_back(t):
 	_reset()
 
 
-# It's thrown out, not rotten food anywhere, so it's not on the card.
-func test_a_plate_with_nowhere_to_go_at_bedtime_is_thrown_out(t):
+# It goes rotten where they are, as it would have tonight anyway, and it's on the card.
+func test_a_plate_with_nowhere_to_go_at_bedtime_goes_rotten_beside_them(t):
 	kitchen()
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 1}, null, null, null]})
 	var walker := fetched("Kim")
 	land.change({"do": "build", "id": fridge, "build": null})
-	t.eq(land.staff.put_plates_back(), 1, "")
+	t.eq(rotted_tonight(), 1, "")
 	t.eq(walker.carries, "", "")
-	t.eq(rotted_tonight(), 0, "")
+	var piles: Array = land.state.builds.values().filter(func(build): return build.what == "pile" and build.slots[0] != null and build.slots[0].item == Ages.ROTTEN)
+	t.eq(piles.map(func(pile): return pile.slots[0].count), [1], "a pile of rotten food")
+	if piles.size() == 1:
+		t.ok(Plot.far_from(Vector2(21.0, 11.5), Plot.area(piles[0])) < 2.0, "beside where they stood")
+	_reset()
+
+
+func test_a_plate_with_nowhere_to_go_at_bedtime_goes_rotten_into_storage(t):
+	kitchen()
+	var crate := put("crate", Vector2i(34, 16))
+	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 1}, null, null, null]})
+	fetched("Kim")
+	land.change({"do": "build", "id": fridge, "build": null})
+	t.eq(rotted_tonight(), 1, "")
+	t.eq(Bag.count(land.state.builds[crate].slots, Ages.ROTTEN), 1, "in the crate, far as it is")
+	t.ok(not land.state.builds.values().any(func(build): return build.what == "pile"), "no pile")
 	_reset()
 
 

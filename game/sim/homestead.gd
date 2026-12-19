@@ -2455,9 +2455,9 @@ func end_day() -> void:
 	# The cars in car spaces go with the rest of the traffic.
 	if not state.get("in_spaces", {}).is_empty():
 		change({"do": "in_space", "space": 0, "car": {}})
-	# Food's aged by today's clock, plates staff carry going back as old as they were.
+	# Food's aged by today's clock, plates staff carry going back as old as they were. Any with nowhere to go go rotten.
 	Ages.set_clock(state)
-	staff.put_plates_back()
+	today.rotted += staff.put_plates_back()
 	staff.put_goods_away()
 	traffic.clear()
 	staff.clear()
@@ -2508,26 +2508,7 @@ func _look_after_the_absent() -> Array:
 		if person.here:
 			continue
 		var carry := carried(name)
-		var ids := []
-		var copies := {}
-		for id in state.builds:
-			var build: Dictionary = state.builds[id]
-			if not build.has("slots") or build.left > 0 or Things.is_loose(build.what):
-				continue
-			ids.append(id)
-			copies[id] = build.slots.duplicate(true)
-		for bar in [carry.bar, carry.pack]:
-			for i in bar.size():
-				if bar[i] == null or stays_on_you(bar[i].item):
-					continue
-				for id in Storing.wanting_first(state, ids, bar[i].item):
-					if takes(state.builds[id].what, bar[i].item):
-						Bag.pour(bar, i, copies[id], bar[i].count)
-						if bar[i] == null:
-							break
-		for id in ids:
-			if copies[id] != state.builds[id].slots:
-				set_build(id, {"slots": copies[id]})
+		_store_anywhere([carry.bar, carry.pack])
 		var were_making := making.store_for(name)
 		var has_changed: bool = carry.bar != person.bar or carry.pack != person.pack
 		if has_changed or were_making:
@@ -2535,6 +2516,45 @@ func _look_after_the_absent() -> Array:
 		if has_changed or person.sore_until > 0.0:
 			set_person(name, {"bar": carry.bar, "pack": carry.pack, "sore_until": 0.0})
 	return out
+
+
+# Pours what's in these rows into finished storage anywhere on the land that takes it and has room, the storage that wants
+# it most first. What stays on you stays. The rows are changed in place.
+func _store_anywhere(rows: Array) -> void:
+	var ids := []
+	var copies := {}
+	for id in state.builds:
+		var build: Dictionary = state.builds[id]
+		if not build.has("slots") or build.left > 0 or Things.is_loose(build.what):
+			continue
+		ids.append(id)
+		copies[id] = build.slots.duplicate(true)
+	for bar in rows:
+		for i in bar.size():
+			if bar[i] == null or stays_on_you(bar[i].item):
+				continue
+			for id in Storing.wanting_first(state, ids, bar[i].item):
+				if takes(state.builds[id].what, bar[i].item):
+					Bag.pour(bar, i, copies[id], bar[i].count)
+					if bar[i] == null:
+						break
+	for id in ids:
+		if copies[id] != state.builds[id].slots:
+			set_build(id, {"slots": copies[id]})
+
+
+# Rotten food with nowhere else to go, such as plates nobody could put back at bedtime: into storage anywhere on the land
+# with room, as what those away leave behind is, then on piles on the ground nearest near, when there's a near. Gives how
+# many there was nowhere for.
+func put_down_rotten(many: int, near: Variant) -> int:
+	var row := [{"item": Ages.ROTTEN, "count": many}]
+	_store_anywhere([row])
+	var left: int = 0 if row[0] == null else row[0].count
+	if left > 0 and near is Vector2:
+		for spot in Trips.spill_plan(state, Vector2i(near.floor()), Ages.ROTTEN, left, {}):
+			Trips.lay(self, spot, Ages.ROTTEN, {})
+			left -= spot.many
+	return left
 
 
 func _grow_overnight() -> void:

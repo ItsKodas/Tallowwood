@@ -78,6 +78,42 @@ func test_plates_in_hands_with_a_full_bag_go_at_my_feet(t):
 	_reset()
 
 
+# Somebody away with plates in their hands and a full bag: the rotten food goes into storage, as what they left behind does.
+func test_plates_of_someone_away_go_into_storage(t):
+	kitchen([SAM, JO])
+	Ages.set_clock(land.state)
+	var crate := put("crate", Vector2i(18, 12))
+	land.go_away(JO)
+	var carry := land.carried(JO)
+	for list in ["bar", "pack"]:
+		for i in carry[list].size():
+			if carry[list][i] == null:
+				carry[list][i] = {"item": "stone", "count": Bag.stack_of("stone")}
+	land.set_carried(JO, carry)
+	land.set_person(JO, {"plates": ["garden_salad", "fruit_cup"]})
+	t.eq(_morning().rotted, 2, "")
+	t.eq(Bag.count(land.state.builds[crate].slots, Ages.ROTTEN), 2, "in the crate")
+	t.eq(land.state.people[JO].plates, [], "")
+	_reset()
+
+
+# With nowhere at all: counted, though there's nowhere to put it.
+func test_plates_of_someone_away_with_nowhere_to_go_are_still_counted(t):
+	kitchen([SAM, JO])
+	Ages.set_clock(land.state)
+	land.go_away(JO)
+	var carry := land.carried(JO)
+	for list in ["bar", "pack"]:
+		for i in carry[list].size():
+			if carry[list][i] == null:
+				carry[list][i] = {"item": "stone", "count": Bag.stack_of("stone")}
+	land.set_carried(JO, carry)
+	land.set_person(JO, {"plates": ["garden_salad"]})
+	t.eq(_morning().rotted, 1, "")
+	t.eq(land.state.people[JO].plates, [], "")
+	_reset()
+
+
 func test_oldest_plate_first(t):
 	kitchen()
 	land.state.day = 2

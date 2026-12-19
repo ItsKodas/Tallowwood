@@ -471,10 +471,15 @@ func _put_back(walker: Dictionary) -> bool:
 	return not into.is_empty()
 
 
-# At bedtime, before what's made goes rotten, the plates they're carrying go back. Gives how many had nowhere to go, and
-# were thrown out.
+# At bedtime, before what's made goes rotten, the plates they're carrying go back. One with nowhere to go goes rotten now,
+# as it would tonight anyway: into storage, or on a pile beside them. Gives how many went rotten.
 func put_plates_back() -> int:
-	return walkers.filter(func(walker): return not _put_back(walker)).size()
+	var rotted := 0
+	for walker in walkers:
+		if not _put_back(walker):
+			rotted += 1
+			_home().put_down_rotten(1, walker.at)
+	return rotted
 
 
 # At bedtime, the goods they're carrying are put away too.

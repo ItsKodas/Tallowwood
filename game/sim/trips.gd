@@ -629,16 +629,22 @@ func _spill(walker: Dictionary, item: String, many: int) -> void:
 	var like := _like_of(walker.loads, item)
 	for spot in spill_plan(state, Vector2i(walker.at.floor()), item, many, {}, {}, like):
 		_unload(walker, item, spot.many, 0)
-		if spot.id != 0:
-			var slots: Array = state.builds[spot.id].slots.duplicate(true)
-			Bag.put(slots, item, spot.many, like)
-			home.set_build(spot.id, {"slots": slots})
-		else:
-			home.change({"do": "build", "id": state.next_id, "build": {"what": "pile", "cell": spot.cell, "turn": 0, "left": 0, "slots": _pile_slots(item, spot.many, like)}})
+		lay(home, spot, item, like)
 	if _loaded(walker, item) > 0:
 		walker.wait = Staff.PLANS_EVERY
 	elif walker.loads.is_empty():
 		_finish(walker)
+
+
+# Puts one of spill_plan's spots down: onto its pile, or a new one.
+static func lay(home: Homestead, spot: Dictionary, item: String, like: Dictionary) -> void:
+	var state := home.state
+	if spot.id != 0:
+		var slots: Array = state.builds[spot.id].slots.duplicate(true)
+		Bag.put(slots, item, spot.many, like)
+		home.set_build(spot.id, {"slots": slots})
+	else:
+		home.change({"do": "build", "id": state.next_id, "build": {"what": "pile", "cell": spot.cell, "turn": 0, "left": 0, "slots": _pile_slots(item, spot.many, like)}})
 
 
 func _loaded(walker: Dictionary, item: String) -> int:

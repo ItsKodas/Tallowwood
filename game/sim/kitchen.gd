@@ -389,9 +389,15 @@ func spoil() -> int:
 		var left := Carry.put(carry, Ages.ROTTEN, plates.size())
 		home.set_carried(name, carry)
 		home.set_person(name, {"plates": [], "old_plates": []})
-		# Somebody away has no feet to put it at, and it's only rotten food.
-		if left > 0 and home.state.people[name].here and home.has_spot(name):
-			home.spill(name, {Ages.ROTTEN: left})
+		var spot: Variant = home.spot_of(name) if home.state.people[name].here and home.has_spot(name) else null
+		if left > 0 and spot != null:
+			for spilled in home.spill(name, {Ages.ROTTEN: left}):
+				left -= spilled.many
+		# What's still left is counted and lost. That's only somebody away, who has no spot to put it down at, with plates in
+		# their hands, a full bag, and no storage on the land with room for rotten food; someone here always finds ground
+		# somewhere on the plot.
+		if left > 0:
+			home.put_down_rotten(left, spot)
 	if not home.state.get("prepping", {}).is_empty():
 		for name in home.state.prepping.keys():
 			_stop(name, "")
