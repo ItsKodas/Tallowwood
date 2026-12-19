@@ -5,6 +5,9 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
+- Lots of cars can use your car parks at once now. Each books the lane ahead so nobody meets head on, takes its turn,
+  waits for people in the way (with a toot), and keeps left until just before turning into a space. Drivers walk round
+  parked cars, and the ambulance stops clear of driveways.
 - Build mode: the Buildings tab has one card for each shape, with chips for its kinds. Pick a chip, or press C while
   drawing to change kind. Place and Take down are one switch, and X flips it. A card above the tray shows what you've
   picked, its name and how many you can build.
