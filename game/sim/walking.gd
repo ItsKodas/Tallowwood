@@ -163,9 +163,7 @@ static func round_vehicles(was: Vector2, spot: Vector2, seconds: float, vehicles
 			var goes := Vector2.from_angle(box.angle) * (-1.0 if off_road and one.get("backwards", false) else 1.0)
 			var all := Box.of(box.middle + goes * ahead / 2.0, box.half * 2.0 + Vector2(ahead, 0.0), box.angle)
 			if all.far_from(spot) < ELBOW:
-				var aside := spot + aside_way * NUDGE_SPEED * seconds
-				if is_free(aside, blocked):
-					spot = aside
+				spot = _steps_aside(spot, aside_way, seconds, blocked, box)
 		var near := box.nearest(spot)
 		var far := spot.distance_to(near)
 		if far >= ELBOW:
@@ -176,7 +174,24 @@ static func round_vehicles(was: Vector2, spot: Vector2, seconds: float, vehicles
 			spot = out if is_free(out, blocked) and box.far_from(out) >= ELBOW - CLOSE else was
 		elif fast <= 0.0:
 			# It stopped on them, or they came in beside it.
-			spot = spot + aside_way * NUDGE_SPEED * seconds
+			spot = _steps_aside(spot, aside_way, seconds, blocked, box)
+	return spot
+
+
+# A step out of the way: out of the side they're nearer, or if there's no room to stand clear of the car on that side, out of
+# the other. Whether there's room is worked out from the car, not from where they are, so they don't shuffle back and forth
+# against a wall. If neither, any step that's free, else none.
+static func _steps_aside(spot: Vector2, aside_way: Vector2, seconds: float, blocked: Obstacles, box: Box) -> Vector2:
+	var across := (spot - box.middle).rotated(-box.angle).y
+	for need_room in [true, false]:
+		for way in [aside_way, -aside_way]:
+			var aside: Vector2 = spot + way * NUDGE_SPEED * seconds
+			if not is_free(aside, blocked):
+				continue
+			var goes := signf(way.rotated(-box.angle).y)
+			var clear := maxf(box.half.y + ELBOW - goes * across, 0.0)
+			if not need_room or is_free(spot + way * clear, blocked):
+				return aside
 	return spot
 
 
