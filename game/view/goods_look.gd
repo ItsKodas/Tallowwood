@@ -183,6 +183,8 @@ static func bell(blocks: Blocks, foot: Vector3, by := 1.0) -> void:
 # A stockpile, where each piece stands for a few of them. It fills up from the ground.
 const HEAP := 60
 const HEAP_WIDE := 2.76
+# Where each stick in a bundle lies, across and up from the bundle's middle.
+const STICKS_IN_BUNDLE := [Vector2(-0.06, -0.045), Vector2(0.0, -0.05), Vector2(0.06, -0.045), Vector2(-0.032, 0.04), Vector2(0.032, 0.04)]
 
 
 static func heap(blocks: Blocks, item: String, pieces: int) -> void:
@@ -193,6 +195,18 @@ static func heap(blocks: Blocks, item: String, pieces: int) -> void:
 			var each := HEAP_WIDE / 10.0
 			for i in pieces:
 				_log(blocks, item, Vector3((i % 10 - 4.5) * each, 0.1 + (i / 10 + 0.5) * each * 0.94, -0.86 + luck.randf() * 0.08), 1.64, each)
+		"sticks":
+			# Bundles of five, tied twice, lying front to back: twelve along and five high when it's full. Each is ten sticks.
+			var wide := HEAP_WIDE / 12.0
+			for i in pieces:
+				var at := Vector3((i % 12 - 5.5) * wide, 0.19 + i / 12 * 0.2, 0.0)
+				for j in STICKS_IN_BUNDLE.size():
+					var long := luck.randf_range(1.48, 1.66)
+					var end := Vector3(STICKS_IN_BUNDLE[j].x, STICKS_IN_BUNDLE[j].y, -long / 2.0 + luck.randf_range(-0.04, 0.04))
+					var color: Color = [Paint.TIMBER, Paint.BARK, Paint.TIMBER_SHADE][(i + j) % 3]
+					blocks.tube(at + end, long, 0.034, 0.03, color, 5, Basis(Vector3.RIGHT, PI / 2.0))
+				for tie in [-0.42, 0.42]:
+					blocks.box(at + Vector3(0.0, 0.0, tie), Vector3(0.2, 0.18, 0.05), Paint.ROPE)
 		"planks":
 			var wide := HEAP_WIDE / 4.0
 			for i in pieces:
