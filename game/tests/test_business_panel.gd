@@ -340,6 +340,28 @@ func test_the_staff_tab_follows_zone_changes(t):
 	leave_session()
 
 
+# A post that gains a zone under it (zone cells growing) lights that zone's chip with no staff change.
+func test_the_staff_tab_follows_a_post_gaining_a_zone(t):
+	in_session()
+	var zone := a_cafe()
+	land.state.staff = {"Mo": {"look": 7, "job": "counter", "post": counter_id, "start": 9, "end": 17, "worked": 0.0}}
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.STAFF, zone))
+	var anywhere: Callable = func() -> bool: return panel.staff_tab.zone_button("Mo", Staff.ANYWHERE).is_main
+	t.ok(not anywhere.call(), "the counter's zone is lit")
+	# The cells leave the zone with no change to the staff.
+	var cells: Dictionary = land.state.zones[zone].cells.duplicate()
+	land.state.zones[zone].cells = {}
+	Zones.changed()
+	panel.refresh_for({"do": "zone_cells"})
+	t.ok(anywhere.call(), "Anywhere, with the post in no zone")
+	land.state.zones[zone].cells = cells
+	Zones.changed()
+	panel.refresh_for({"do": "zone_cells"})
+	t.ok(not anywhere.call(), "and the zone it came back to")
+	panel.free()
+	leave_session()
+
+
 # Who works a till follows the hour, so the TAKEN line comes and goes as shifts start and end.
 func test_the_staff_tab_follows_the_hour(t):
 	in_session()

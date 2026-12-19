@@ -50,13 +50,17 @@ func _shown() -> Dictionary:
 	var state: Dictionary = Session.state
 	var staff: Dictionary = state.get("staff", {}).duplicate(true)
 	var on := {}
+	# Where each is shown working, and whether their post is still there: zone cells moving under a post change the first,
+	# and a post taken down the second, with no change to the staff.
+	var where := {}
 	for name in staff:
 		staff[name].erase("worked")
 		on[name] = Staff.is_on(state.staff[name], state.hour)
+		where[name] = [Staff.zone_shown(state, state.staff[name]), state.builds.has(state.staff[name].get("post", 0))]
 	var zones := {}
 	for id in state.get("zones", {}):
 		zones[id] = state.zones[id].name
-	return {"staff": staff, "zones": zones, "on": on}
+	return {"staff": staff, "zones": zones, "on": on, "where": where}
 
 
 func refresh() -> void:
