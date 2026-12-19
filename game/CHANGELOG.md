@@ -24,6 +24,10 @@ version, and the title screen says which one you've got.
 - Opening a land from before this, each wood rack becomes a stockpile where one fits over it: a log stockpile if it held
   mostly wood, otherwise a stick stockpile. What the stockpile doesn't hold goes on piles beside it. A rack with no room
   stays a rack, with everything still in it.
+- Lying down to sleep looks right now: on the ground you crouch, sit and lie back with a hand under your head, and into a
+  bed or swag you sit on its edge, swing your legs up and lie back. Getting up is the same backwards.
+- Getting into bed, you walk round to a side with no wall, or climb in over the foot if both sides are walled. Nobody
+  walks through a wall to bed any more, and everyone playing sees you get in the same side.
 
 ## 0.6.0 (19 December 2026)
 
