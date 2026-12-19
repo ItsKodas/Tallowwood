@@ -11,10 +11,10 @@ func test_every_sold_thing_has_words(t):
 		t.ok(not MorningCard.sold_words(item, 2).contains("null"), "words for %s" % item)
 
 
-# A busy evening at the car park, with big numbers on each line, still fits on the smallest window it's played in, with a
+# A busy evening, with big numbers on each line, still fits on the smallest window it's played in, with a
 # little room round the edge. The game's 1280x720 is shrunk to fit the window, and the letters are drawn on whole pixels at
 # that size. A run with no screen has a tiny window, so it's shrunk by as much as the smallest window would shrink it.
-func test_a_busy_car_park_fits_the_smallest_window(t):
+func test_a_busy_evening_fits_the_smallest_window(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var smallest := Vector2(1090, 617)
 	var shrinks := minf(smallest.x / 1280.0, smallest.y / 720.0)

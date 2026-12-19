@@ -637,7 +637,7 @@ func test_turned_away_from_a_full_car_park_is_nowhere_to_park(t):
 	var both := one_turning_in(true)
 	t.eq(both[0].doing, Traffic.TURNING_IN, "the first is turning in")
 	t.ok(not both[1].has("lot") and both[1].doing == Traffic.DRIVING and both[1].wants.is_empty(), "the next made up its mind and drove on")
-	t.eq([land.today.get("car_park_busy", 0), land.today.no_space], [0, 1], "because there was nowhere left")
+	t.eq(land.today.no_space, 1, "because there was nowhere left")
 
 
 # The car park, and a rest stop well along the road from it, with room on the roadside by the sign for this many cars.
@@ -1627,34 +1627,55 @@ func step_time() -> float:
 	return took / 300.0 / 1000.0
 
 
+# The biggest car park, for timing a step, with the same drivers walking from the roadside to the crate. Busy: twenty-four
+# cars backing out of spaces all over it at once, and six more booked in along its long lanes, queued at their turn.
+# Quiet: as many cars held still in the far lane instead. Bare: neither. Gives how many cars are moving in the car park,
+# after 11 s, when the first leavers are out on the road and the rest are on their way.
+func timed_land(how: String) -> int:
+	biggest_open()
+	for x in range(8, 84, 4):
+		var parked := parked_on_roadside(float(x))
+		parked.merge({"many": 2, "wants": ["wood"]}, true)
+		land.traffic._send_in(parked)
+	if how == "quiet":
+		for i in 30:
+			var car := quiet_car()
+			car.merge({"x": -20.0 + i * 4.0, "y": Plot.FAR_LANE, "way": 1, "speed": 0.0, "cruise": 0.0, "passes": true}, true)
+	elif how == "busy":
+		var lanes := map()
+		var cells: Array = lanes.spaces.keys().filter(func(cell: Vector2i) -> bool: return CarParkRoute.is_routable(lanes, cell))
+		cells.sort()
+		var leavers := []
+		for i in 24:
+			leavers.append(parked_car(cells[int(i * cells.size() / 24.0)]))
+		for car in leavers:
+			land.traffic._leave(car)
+		# The furthest spaces in from the east crossing, every so many.
+		var long := cells.filter(func(cell: Vector2i) -> bool: return CarParkRoute.way_in(lanes, cell).along[-1] > 60.0 and not land.state.in_spaces.has(space_at(cell)))
+		for i in 6:
+			var car := quiet_car()
+			land.traffic._book(car, space_at(long[int(i * long.size() / 6.0)]))
+			car.x = car.spot + 1.0 + i * 4.0
+	for i in 110:
+		land.traffic.step(0.1)
+	return land.traffic.vehicles.filter(func(one: Dictionary) -> bool: return Traffic.is_in_car_park(one) and one.doing != Traffic.IN_SPACE and one.speed > 0.05).size()
+
+
+# Taking turns, so a busy moment on the PC hits each alike, and the quickest of each counts. The car park cars are
+# measured against as many cars elsewhere; the bare land shows what they cost over nothing at all.
 func test_booking_is_quick(t):
-	var took := {}
-	for with_car_park in [false, true]:
-		biggest_open()
-		# Drivers out of their cars on the roadside, walking to the crate.
-		for x in range(8, 84, 4):
-			var parked := parked_on_roadside(float(x))
-			parked.merge({"many": 2, "wants": ["wood"]}, true)
-			land.traffic._send_in(parked)
-		var moving := 0
-		if with_car_park:
-			# Twenty customers booked into spaces all over the car park, close to their turns.
-			var cells: Array = map().spaces.keys().filter(func(cell: Vector2i) -> bool: return CarParkRoute.is_routable(map(), cell))
-			cells.sort()
-			var behind := {}
-			for i in 20:
-				var car := land.traffic.add(true, "car", ["wood"])
-				land.traffic._book(car, space_at(cells[int(i * cells.size() / 20.0)]))
-				var start := roundi(car.spot)
-				car.x = car.spot + 1.0 + behind.get(start, 0) * 6.0
-				behind[start] = behind.get(start, 0) + 1
-		else:
-			for i in 20:
-				var car := quiet_car()
-				car.x = 10.0 + i * 5.0
-		for i in 60:
-			land.traffic.step(1.0 / 60.0)
-		moving = land.traffic.vehicles.filter(func(one: Dictionary) -> bool: return one.has("lot") and one.doing != Traffic.IN_SPACE).size()
-		took[with_car_park] = step_time()
-		print("  a step %s: %.3f ms, with %d car park cars on their way and %d people walking" % ["with car park cars" if with_car_park else "without", took[with_car_park], moving, land.traffic.shoppers.size()])
-	t.ok(took[true] - took[false] <= 1.5, "at most 1.5 ms more: %.3f against %.3f" % [took[true], took[false]])
+	var took := {"bare": [], "quiet": [], "busy": []}
+	var moving := 99
+	for round in 3:
+		for how: String in took:
+			var now := timed_land(how)
+			if how == "busy":
+				moving = mini(moving, now)
+			took[how].append(step_time())
+	var best := {}
+	for how: String in took:
+		best[how] = took[how].min()
+		print("  a step on the biggest car park, %s: %s ms" % [how, took[how].map(func(ms: float) -> String: return "%.3f" % ms)])
+	print("  with at least %d car park cars moving and %d people walking" % [moving, land.traffic.shoppers.size()])
+	t.ok(moving >= 15, "at least 15 moving: %d" % moving)
+	t.ok(best.busy - best.quiet <= 1.5, "at most 1.5 ms more: %.3f against %.3f" % [best.busy, best.quiet])
