@@ -938,3 +938,23 @@ func test_a_new_game_waits_until_someone_starts_the_day(t):
 	run(1.0)
 	t.eq([sam.state.awaits_start, jo.state.awaits_start], [false, false], "started for both")
 	t.ok(sam.state.hour > hour, "and the clock runs")
+
+
+# People go out as shoppers, then the rescue crew, then staff. When there are too many to send, the shoppers are the ones left out.
+func test_the_trim_keeps_staff_and_the_crew(t):
+	var fields := Traffic.SHOPPER_FIELDS
+	var people := PackedFloat32Array()
+	for i in 1500:
+		people.append_array(PackedFloat32Array([100 + i, 1.0, 2.0, 0.0, 0.0, -1.0]))
+	var tail := PackedFloat32Array()
+	for id in [Rescue.CREW_FROM + 2, Rescue.CREW_FROM + 3, 44, 45, 46]:
+		tail.append_array(PackedFloat32Array([id, 3.0, 4.0, 0.0, 0.0, -1.0]))
+	people.append_array(tail)
+	var traffic := {"vehicles": PackedFloat32Array(), "people": people, "grills": PackedFloat32Array()}
+	t.ok(Messages.pack("traffic", traffic).size() > Messages.KINDS.traffic.most_bytes, "too many to send")
+	var fitted: Dictionary = SESSION.fitted_traffic(traffic, tail.size())
+	t.ok(Messages.pack("traffic", fitted).size() <= Messages.KINDS.traffic.most_bytes, "now it fits")
+	t.eq(fitted.people.slice(fitted.people.size() - tail.size()), tail, "staff and crew all still there, at the end")
+	t.ok(fitted.people.size() > tail.size(), "and some shoppers")
+	t.eq(fitted.people.size() % fields, 0, "whole people")
+	t.eq(fitted.people.slice(0, 6 * fields), people.slice(0, 6 * fields), "the first shoppers kept")
