@@ -101,7 +101,8 @@ const UNDER_ROOF := "Under a roof, so no rain"
 
 # Which slot of the hotbar is in my hand, unless the hammer is.
 var slot := 0
-# 0 picks the Off hand: my hands are empty, and a click turns the flashlight on or off if it's there. slot stays where it
+# 0 picks the Off hand: my hands are empty, so they only pick what's ripe, and a click on nothing turns the flashlight on or
+# off if it's there. slot stays where it
 # was, so the wheel and 1 to 9 carry on from it.
 var is_off_hand := false
 # Whether I know how, so it needn't be said again.
@@ -1024,7 +1025,7 @@ func _stop_working() -> void:
 	target = {}
 
 
-# A click with the Off hand picked, on nothing I could use: the flashlight on or off, if it's there.
+# A click with the Off hand picked, on nothing I could use or pick: the flashlight on or off, if it's there.
 func _click_off_hand() -> void:
 	var off: Variant = Session.state.people[Session.me].get("off_hand")
 	if off != null and off.item == "flashlight":
@@ -1075,13 +1076,13 @@ func _step_working(seconds: float) -> void:
 	if door == null:
 		cursor = _cursor_for(tool)
 	var why := ""
-	if _was_pressed and is_off_hand:
+	if _was_pressed and is_off_hand and target.is_empty():
 		_click_off_hand()
 	elif _was_pressed and target.is_empty():
 		_explain()
 	elif why != "" and _was_pressed:
 		_say(why)
-	var wants := (_is_pressed or by_keys) and not target.is_empty() and why == "" and not is_off_hand
+	var wants := (_is_pressed or by_keys) and not target.is_empty() and why == ""
 	if _swing <= 0.0 and wants:
 		_swing = 1.0
 		_has_hit = false

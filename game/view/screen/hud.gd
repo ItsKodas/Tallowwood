@@ -5,6 +5,7 @@ extends Control
 # do right now.
 
 signal slot_clicked(slot: int, is_right: bool)
+signal off_hand_clicked
 signal pages_pressed
 signal sleep_pressed
 # The way drawing goes: see Drafting.
@@ -12,6 +13,7 @@ signal shape_picked(shape: String)
 
 const MARGIN := 12.0
 const GAP := 8.0
+const LIGHT_ON := Color(1.0, 0.9, 0.6)
 
 var bar := SlotRow.new(Things.BAR)
 # The Off hand slot: empty and faded till there's something to hold in it, like a flashlight.
@@ -51,6 +53,7 @@ func _init() -> void:
 	bar.keys = range(1, Things.BAR + 1).map(func(number): return str(number))
 	bar.fit_to(Things.BAR)
 	bar.clicked.connect(func(slot, is_right): slot_clicked.emit(slot, is_right))
+	off_hand.clicked.connect(func(_slot, is_right): if not is_right: off_hand_clicked.emit())
 	off_hand.fit_to(1)
 	off_hand.slots = [null]
 	off_hand.empty_tip = "Off hand"
@@ -85,11 +88,12 @@ func _show_off_hand(person: Dictionary, is_off_hand: bool) -> void:
 	var shown: Array = [{"item": plates[0], "count": plates.size()} if not plates.is_empty() else off]
 	if off_hand.slots != shown:
 		off_hand.slots = shown
-	off_hand.modulate.a = 0.5 if shown[0] == null else 1.0
+	# Warm while the flashlight's on. The bright edge is for the picked box, as on the hotbar.
+	off_hand.modulate = Color(1.0, 1.0, 1.0, 0.5) if shown[0] == null else LIGHT_ON if off != null and person.get("light_on", false) else Color.WHITE
 	var keys := ["H"] if off != null and plates.is_empty() else []
 	if off_hand.keys != keys:
 		off_hand.keys = keys
-	off_hand.chosen = 0 if is_off_hand or off != null and person.get("light_on", false) else -1
+	off_hand.chosen = 0 if is_off_hand else -1
 
 
 # slot is the hotbar's picked box, or -1 while the Off hand is picked, which 0 does.

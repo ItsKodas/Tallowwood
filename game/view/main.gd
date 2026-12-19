@@ -251,6 +251,9 @@ func _ready() -> void:
 		_sounds.play("boobook", 2.5))
 	hands.opened.connect(open_build)
 	hud.slot_clicked.connect(_on_slot_clicked)
+	hud.off_hand_clicked.connect(func():
+		take_over()
+		hands.pick_off_hand())
 	hud.bar.drag_started.connect(func(slot): drag.start("bar", hud.bar, slot))
 	hud.bar.quick_clicked.connect(func(slot):
 		if panel is CharacterPanel:

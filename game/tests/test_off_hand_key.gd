@@ -114,6 +114,27 @@ func test_empty_hands_swing_nothing(t):
 	close_main()
 
 
+# Empty hands pick what's ripe, as an empty hotbar box does, whatever's in the box I was on.
+func test_empty_hands_pick_what_is_ripe(t):
+	await open_main()
+	var cell := Vector2i(main.folks.spot.floor()) + Vector2i(1, 0)
+	land.change({"do": "soil", "cell": cell, "soil": Garden.plant("radishes", land.state.day - Things.CROPS.radishes.days)})
+	give(SAM, {"radish_seeds": 5})
+	await settle()
+	main.hands.pick_slot(0)
+	press(KEY_0)
+	await frames()
+	main._pointer = main.screen.on_screen(Vector3(cell.x + 0.5, 0.1, cell.y + 0.5))
+	main.hands.press(true)
+	for i in 30:
+		main.hands.step(0.05, main._pointer, true)
+		await settle()
+	main.hands.press(false)
+	t.ok(not Garden.is_planted(land.state.soil.get(cell, {})), "picked")
+	t.eq(land.state.people[SAM].get("light_on", false), false, "and no light")
+	close_main()
+
+
 func test_a_click_with_the_flashlight_turns_it_on(t):
 	await open_main()
 	give(SAM, {"flashlight": 1})
@@ -131,6 +152,52 @@ func test_a_click_with_the_flashlight_turns_it_on(t):
 	main.hands.press(false)
 	await settle()
 	t.eq(land.state.people[SAM].get("light_on", false), false, "and off")
+	close_main()
+
+
+func test_the_box_shows_picked_and_lit_apart(t):
+	await open_main()
+	give(SAM, {"flashlight": 1})
+	land.request(SAM, "carry_move", {"from_list": "bar", "from": bar_slot_of("flashlight"), "to_list": "off", "to": 0, "item": "flashlight"})
+	land.request(SAM, "light", {})
+	await settle()
+	t.eq([main.hud.off_hand.chosen, main.hud.off_hand.modulate], [-1, Hud.LIGHT_ON], "lit, not picked")
+	press(KEY_0)
+	await frames()
+	t.eq([main.hud.off_hand.chosen, main.hud.off_hand.modulate], [0, Hud.LIGHT_ON], "lit and picked")
+	land.request(SAM, "light", {})
+	await settle()
+	t.eq([main.hud.off_hand.chosen, main.hud.off_hand.modulate], [0, Color.WHITE], "picked, not lit")
+	close_main()
+
+
+func test_clicking_the_box_picks_it(t):
+	await open_main()
+	main.hud.off_hand.clicked.emit(0, false)
+	t.ok(main.hands.is_off_hand, "")
+	close_main()
+
+
+func test_0_works_with_the_map_open(t):
+	await open_main()
+	press(KEY_M)
+	await frames()
+	press(KEY_0)
+	t.ok(main.hands.is_off_hand, "")
+	close_main()
+
+
+func test_empty_hands_store_nothing(t):
+	await open_main()
+	give(SAM, {"grass": 20})
+	await settle()
+	main.hands.pick_slot(bar_slot_of("grass"))
+	press(KEY_0)
+	var said := []
+	main.hands.said.connect(func(text): said.append(text))
+	main.hands.put_in_at_pointer()
+	await settle()
+	t.eq(land.state.people[SAM].bar[bar_slot_of("grass")].count, 20, "the grass stays in my bar")
 	close_main()
 
 
