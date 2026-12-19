@@ -26,20 +26,13 @@ func test_a_busy_car_park_fits_the_smallest_window(t):
 	t.near(Brush.screen_scale(), shrinks, "drawn as on the smallest window")
 	var big := 99999
 	var report := {
-		"day": 999, "sold": {}, "spent": big, "profit": -big, "stopped": big, "no_space": big, "car_park_busy": big, "no_way": 0,
+		"day": 999, "sold": {}, "spent": big, "profit": -big, "stopped": big, "no_space": big, "no_way": 0,
 		"drove_on": big, "gathered": {}, "passed_out": [],
 	}
 	for item in ["wood", "lettuces", "garden_salad"]:
 		report.sold[item] = {"many": big, "paid": big}
-	var says := "%d drove on while a car was coming or going in the car park." % big
-	t.ok(MorningCard.notes(report).has(says), "says the car park was busy")
-	t.ok(not MorningCard.notes(report.merged({"car_park_busy": 0}, true)).any(func(line): return "car park" in line), "and only when it was")
-	var older := report.duplicate()
-	older.erase("car_park_busy")
-	t.ok(not MorningCard.notes(older).any(func(line): return "car park" in line), "nor from a day before it was counted")
-	var tall := Brush.words_size(says, MorningCard.WIDTH, Brush.WORDS - 1)
-	var full := Brush.words_size("%d wanted to, but there was nowhere left to park." % big, MorningCard.WIDTH, Brush.WORDS - 1)
-	t.ok(tall.x <= MorningCard.WIDTH and tall.y <= full.y, "no wider than the card and no taller than the line about no room: %s" % tall)
+	# A day saved while cars could be turned away for a busy car park says nothing about it now.
+	t.ok(not MorningCard.notes(report.merged({"car_park_busy": big}, true)).any(func(line): return "car park" in line), "nothing about a busy car park")
 	var card := MorningCard.new(report)
 	tree.root.add_child(card)
 	await tree.process_frame

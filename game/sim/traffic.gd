@@ -116,6 +116,10 @@ const FURTHER_OK := 6.0
 const WAITS_TO_LEAVE := 30.0
 # Who may park in a car space: cars and utes, but not staff, anyone after work, or the delivery truck.
 const USES_SPACES := ["car", "ute"]
+# A car in a car park books its way at least this far past where it could stop. A booked car on the road starts booking
+# its turn off the road this far before it.
+const CLAIM_MARGIN := 1.0
+const CLAIMS_FROM := 12.0
 const _ROUTABLE_SPACES := "routable_spaces"
 
 # {id, kind, x, y, way, speed, cruise, doing, spot, wants, many}. A car that's booked a car space has lot, the space's id,
@@ -145,6 +149,25 @@ var grill_odds := -1.0
 var lively := true
 # Seconds of walking about, for how each stranger's speed wanders.
 var walked := 0.0
+# Car parks. {tile: {id: how many of its points hold it}}: the tiles each car on its way in or out has booked.
+var _claims := {}
+# {tile: [tier, n, id]}: the waiting car with the earliest ticket that wants each tile. The tier is 0 for a car on the
+# road, 1 for one on its way and 2 for one in its space, and n counts up.
+var _wanted := {}
+# {id: {tile: true}}: each waiting car's tiles in _wanted.
+var _wanting := {}
+var _tickets := 0
+# Bumped whenever the claims, the wants, the tiles under strip vehicles or the lane map change. A car that was refused
+# only tries again once it has been.
+var _version := 0
+# {tile: id}: strip tiles under a vehicle on the strip, or that one pulling in can't stop short of now. Kept while any car
+# has a route.
+var _strip := {}
+var _map: LaneMap
+# cells_in_use(), worked out when it's first asked for in a step, or null.
+var _in_use: Variant = null
+# How many cars pushed through after waiting too long.
+var pushed_through := 0
 
 
 func _init(land: Homestead) -> void:
@@ -156,6 +179,11 @@ func _init(land: Homestead) -> void:
 
 func clear() -> void:
 	vehicles.clear()
+	_claims.clear()
+	_wanted.clear()
+	_wanting.clear()
+	_strip.clear()
+	_bump()
 	_home().staff.clear()
 	shoppers.clear()
 	_seats_changed()
@@ -169,9 +197,15 @@ func step(seconds: float) -> void:
 		if _until_next[side] <= 0.0:
 			_until_next[side] = _luck.randf_range(0.5, 1.5) * Day.SECONDS_AN_HOUR / Day.traffic(_home().state.hour)
 			add(side == 0)
+	_in_use = null
+	_watch_strip()
 	for vehicle in vehicles:
 		_drive(vehicle, seconds)
-	vehicles = vehicles.filter(func(one): return one.x > -BEYOND - 1.0 and one.x < Plot.SIZE.x + BEYOND + 1.0 and not one.has("gone"))
+	var stays := func(one): return one.x > -BEYOND - 1.0 and one.x < Plot.SIZE.x + BEYOND + 1.0 and not one.has("gone")
+	for vehicle in vehicles:
+		if not stays.call(vehicle):
+			_let_go(vehicle)
+	vehicles = vehicles.filter(stays)
 	for shopper in shoppers:
 		_shop(shopper, seconds)
 	shoppers = shoppers.filter(func(one): return one.doing != "gone")
@@ -719,7 +753,7 @@ func _drive(vehicle: Dictionary, seconds: float) -> void:
 			_follow(vehicle, seconds)
 			return
 		IN_SPACE:
-			if vehicle.has("wants_out") and not _start_out(vehicle):
+			if vehicle.has("wants_out") and not _start_out(vehicle) and vehicle.get("no_way", false):
 				_wait_to_leave(vehicle, seconds)
 			return
 	vehicle.x += vehicle.way * vehicle.speed * seconds
@@ -757,23 +791,66 @@ static func turns_out(kind: String, in_bay: bool) -> float:
 
 # As fast as it can go without running into whoever's in front. Spots are only
 # picked where there's room to get in and out round anyone parked, so those don't count.
+# One pulling in or out on the strip also stops for a car park car holding strip it's still to go over, and while that's
+# what it's stopped for, it says so in waits_for.
 func _room_ahead(vehicle: Dictionary) -> float:
 	var room := 99.0
+	var crossing := {}
+	if vehicle.doing in [PULLING_IN, LEAVING] and not _claims.is_empty():
+		var reach := _strip_reach(vehicle)
+		if reach.x <= reach.y:
+			for x in range(floori(reach.x + CarParkRoute.NUDGE), floori(reach.y - CarParkRoute.NUDGE) + 1):
+				for y in [-2, -1]:
+					for id: int in _claims.get(Vector2i(x, y), {}):
+						crossing[id] = true
+	var waits_for := 0
 	for other in vehicles:
 		var is_let_in: bool = other.kind == "ambulance" and other.doing == LEAVING and other.speed > 0.0 and vehicle.way < 0
 		var is_in_lane: bool = absf(other.y - vehicle.y) < 1.2 or is_let_in
-		# One in a car park is only in the way while some of it's still in the near lane.
+		# One in a car park is only in the way while some of it's still in the near lane, or it's going out onto it.
 		if is_in_car_park(other):
-			is_in_lane = vehicle.way < 0 and other.y < Plot.ROAD_EDGE + LENGTHS[other.kind] / 2.0
+			is_in_lane = vehicle.way < 0 and (other.y < Plot.ROAD_EDGE + LENGTHS[other.kind] / 2.0 or other.doing == BACKING_OUT and other.get("goes", false))
 		# And one turning off the road goes across the strip, not along it, so nobody on the strip is in its way, once
 		# they're out of the lane.
 		elif is_in_car_park(vehicle) and is_on_strip(other) and other.y > Plot.ROAD_EDGE:
 			is_in_lane = false
-		if other.id != vehicle.id and is_in_lane and not (vehicle.doing in [PULLING_IN, LEAVING] and _is_waiting(other) and other.doing != DRIVING):
+		var is_crossing: bool = crossing.has(other.id) and is_in_car_park(other)
+		if other.id != vehicle.id and (is_in_lane or is_crossing) and not (vehicle.doing in [PULLING_IN, LEAVING] and _is_waiting(other) and other.doing != DRIVING):
 			var ahead: float = (other.x - vehicle.x) * vehicle.way
-			if ahead > 0.0:
-				room = minf(room, ahead - (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0)
+			if ahead > 0.0 and ahead - (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0 < room:
+				room = ahead - (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0
+				waits_for = other.id if is_crossing else 0
+	if waits_for != 0:
+		vehicle.waits_for = waits_for
+	elif vehicle.has("waits_for"):
+		vehicle.erase("waits_for")
 	return maxf(room - GAP, 0.0) * 1.2
+
+
+# The x the strip (rows -2 and -1) runs from and to under where a vehicle pulling in or out is still to go, as Vector2(from,
+# to), or from past to if none.
+static func _strip_reach(vehicle: Dictionary) -> Vector2:
+	var in_bay: bool = vehicle.bay != 0
+	var from: float = vehicle.x
+	var to: float = vehicle.x
+	if vehicle.doing == PULLING_IN:
+		from = vehicle.spot
+		to = minf(vehicle.x, vehicle.spot + rolls_on(vehicle.kind, in_bay) + turns_in(vehicle.kind, in_bay))
+	elif vehicle.doing == LEAVING:
+		from = vehicle.spot - STRAIGHT_OUT - turns_out(vehicle.kind, in_bay)
+		to = minf(vehicle.x, vehicle.spot)
+	var out := Vector2(INF, -INF)
+	if to < from:
+		return out
+	var half: float = LENGTHS[vehicle.kind] / 2.0
+	var at := from
+	while true:
+		if across(vehicle.kind, vehicle.way, vehicle.doing, vehicle.spot, at, in_bay) + HALF_WIDE > -2.0 + CarParkRoute.NUDGE:
+			out = Vector2(minf(out.x, at - half), maxf(out.y, at + half))
+		if at >= to:
+			return out
+		at = minf(at + 0.25, to)
+	return out
 
 
 static func _is_waiting(vehicle: Dictionary) -> bool:
@@ -789,31 +866,21 @@ static func is_in_car_park(vehicle: Dictionary) -> bool:
 	return vehicle.doing in [TURNING_IN, IN_SPACE, BACKING_OUT]
 
 
-# Whether a car's on its way into a space, booked or turning in, or on its way out of one. Only one at a time.
-func is_car_park_busy() -> bool:
-	return vehicles.any(func(one: Dictionary) -> bool: return one.has("lot") and one.doing != IN_SPACE)
-
-
-# {cell: true}, every tile under the body of a car on its way into a space or out of one, all along its way, so nobody
-# takes up driveway from under it. Its four corners and its middle: the body's 1.5 wide, so its middle alone would miss
-# driveway still under a wheel.
+# {cell: true}, every tile on the strip or land a car on its way into a space or out of one is still to drive over, so
+# nobody takes up driveway from under it: its way from where it holds on, or the whole way in for a booked car still on
+# the road. Worked out when it's first asked for in a step.
 func cells_in_use() -> Dictionary:
-	var out := {}
-	for one in vehicles:
-		if not one.has("lot") or one.doing == IN_SPACE:
-			continue
-		var half: float = LENGTHS[one.kind] / 2.0
-		var points: PackedVector2Array = one.route
-		var facings: PackedFloat32Array = one.facings
-		for i in points.size():
-			var at := points[i]
-			var forward := Vector2.from_angle(facings[i])
-			var side := forward.orthogonal()
-			out[Vector2i(at.floor())] = true
-			for a in [1.0, -1.0]:
-				for b in [1.0, -1.0]:
-					out[Vector2i((at + forward * half * a + side * HALF_WIDE * b).floor())] = true
-	return out
+	if _in_use == null:
+		var out := {}
+		for one in vehicles:
+			if not one.has("cells") or one.doing == IN_SPACE:
+				continue
+			var cells: Array = one.cells
+			for i in range(one.held_from, cells.size()):
+				for tile: Vector2i in cells[i]:
+					out[tile] = true
+		_in_use = out
+	return _in_use
 
 
 # Whether a car has this car space: booked, turning in, parked in it or backing out, or in it as far as everyone's heard.
@@ -838,13 +905,38 @@ func _can_pull_out(vehicle: Dictionary) -> bool:
 
 
 # Whether it can come out onto the near lane at x, as for pulling out: nobody coming close behind it, or just in front.
+# One backing out of a car park doesn't wait for a car stopped in the near lane behind where it turns onto the road, nor for
+# one on the strip waiting for it that's clear of where it goes on the road.
 func _road_clear_at(vehicle: Dictionary, x: float) -> bool:
 	var share := PUSHES_IN if vehicle.kind == "ambulance" else 1.0
-	return vehicles.all(func(other):
-		if is_in_car_park(other) and not _is_on_the_road(other):
-			return true
+	var is_leaver: bool = vehicle.doing == BACKING_OUT
+	var road := Vector2(INF, -INF)
+	for other in vehicles:
+		if other.id == vehicle.id or is_in_car_park(other) and not _is_on_the_road(other):
+			continue
 		var halves: float = (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0
-		return other.id == vehicle.id or other.way == 1 or _is_waiting(other) or other.x < x - LOOKS_AHEAD * share - halves or other.x > x + LOOKS_BACK * share + halves)
+		if other.way == 1 or _is_waiting(other) or other.x < x - LOOKS_AHEAD * share - halves or other.x > x + LOOKS_BACK * share + halves:
+			continue
+		if is_leaver and other.doing == DRIVING and other.speed < 0.1 \
+				and other.x - LENGTHS[other.kind] / 2.0 > x + CarParkRoute.TURNS + LENGTHS[vehicle.kind] / 2.0 + GAP:
+			continue
+		if is_leaver and other.get("waits_for", 0) == vehicle.id:
+			if road.x > road.y:
+				road = _on_the_road(vehicle)
+			var half: float = LENGTHS[other.kind] / 2.0
+			if maxf(other.x - half - road.y, road.x - other.x - half) >= GAP:
+				continue
+		return false
+	return true
+
+
+# The x its way out runs from and to on the road, as Vector2(from, to).
+static func _on_the_road(vehicle: Dictionary) -> Vector2:
+	var out := Vector2(INF, -INF)
+	for at: Vector2 in vehicle.route:
+		if at.y < -2.0:
+			out = Vector2(minf(out.x, at.x), maxf(out.y, at.x))
+	return out
 
 
 # Where the driver gets out and comes back to. A car in a space has its own, in the lane behind it.
@@ -878,14 +970,9 @@ func _think_about_stopping(vehicle: Dictionary) -> void:
 	_make_room()
 
 
-# It wanted to stop near here and found nowhere, so it drives on. That's counted for the morning: as the car park being busy
-# if a space was free and only the car coming or going kept it out, or else as nowhere left to park.
-func _no_place(vehicle: Dictionary, near: Vector2) -> void:
-	var today := _home().today
-	if _space_for(vehicle, near, true).is_empty():
-		today.no_space += 1
-	else:
-		today.car_park_busy = today.get("car_park_busy", 0) + 1
+# It wanted to stop near here and found nowhere, so it drives on. That's counted for the morning as nowhere left to park.
+func _no_place(_vehicle: Dictionary, _near: Vector2) -> void:
+	_home().today.no_space += 1
 
 
 # Whether it's time to make up its mind about stopping for something at this x: it's still ahead, and close enough to read,
@@ -937,12 +1024,9 @@ func _places_by_road(vehicle: Dictionary, near: Vector2, by: float) -> Array:
 	return out
 
 
-# The free space nearest what it came for, as {space, far}, with far how far that is, or {}. Only one car may be on its way
-# in or out of a car park at once, and anyone waiting to leave goes first, unless even_if_busy.
-func _space_for(vehicle: Dictionary, near: Vector2, even_if_busy := false) -> Dictionary:
+# The free space nearest what it came for, as {space, far}, with far how far that is, or {}.
+func _space_for(vehicle: Dictionary, near: Vector2) -> Dictionary:
 	if not _may_use_spaces(vehicle):
-		return {}
-	if not even_if_busy and (is_car_park_busy() or vehicles.any(func(one: Dictionary) -> bool: return one.has("wants_out"))):
 		return {}
 	var state := _home().state
 	var map := LaneMap.of(state)
@@ -1004,20 +1088,29 @@ func _book(vehicle: Dictionary, id: int) -> void:
 	var depth: float = Things.BUILDS[Parking.SPACE].size.y
 	var door: Vector2 = parked.position + front * (depth / 2.0 + 0.6) + Vector2(LaneMap.keep_left(Vector2i(front.round()))) * 0.4
 	vehicle.merge({"lot": id, "route": way_in.points, "facings": way_in.facings, "along": way_in.along, "door": door, "spot": way_in.starts, "bay": id}, true)
+	vehicle.merge({"cells": way_in.cells, "moves": way_in.moves, "held_from": 0, "held_to": -1}, true)
+	_in_use = null
 
 
-# A booked car on the road, slowing so it's down to car park speed where its way in starts, and then turning in.
+# A booked car on the road, slowing so it's down to car park speed where its way in starts, and then turning in. Until it's
+# booked its turn off the road, it's ready to stop at it, and waits there on the road, holding up the road behind.
 func _drive_to_turn(vehicle: Dictionary, seconds: float) -> void:
-	var slows := sqrt(IN_CAR_PARK * IN_CAR_PARK + 2.0 * BRAKES * maxf(vehicle.x - vehicle.spot, 0.0))
+	_hold(vehicle, seconds)
+	var left: float = maxf(vehicle.x - vehicle.spot, 0.0)
+	var slows := sqrt(IN_CAR_PARK * IN_CAR_PARK + 2.0 * BRAKES * left)
+	if vehicle.held_to < 0:
+		slows = minf(slows, sqrt(2.0 * BRAKES * left))
 	vehicle.speed = move_toward(vehicle.speed, minf(minf(vehicle.cruise, _room_ahead(vehicle)), slows), BRAKES * 2.0 * seconds)
 	vehicle.x = maxf(vehicle.x + vehicle.way * vehicle.speed * seconds, vehicle.spot)
 	vehicle.y = Plot.NEAR_LANE
-	if vehicle.x <= vehicle.spot:
+	if vehicle.x <= vehicle.spot and vehicle.held_to >= 0:
 		vehicle.merge({"doing": TURNING_IN, "at": 0.0, "facing": PI}, true)
 
 
-# Along its route, at car park speed: in to the space, or out of it and back to the road.
+# Along its route, at car park speed: in to the space, or out of it and back to the road. It never goes past what it's
+# booked, and slows so it could stop there.
 func _follow(vehicle: Dictionary, seconds: float) -> void:
+	_hold(vehicle, seconds)
 	var along: PackedFloat32Array = vehicle.along
 	var last := along.size() - 1
 	var at: float = vehicle.at
@@ -1040,8 +1133,13 @@ func _follow(vehicle: Dictionary, seconds: float) -> void:
 			most = minf(vehicle.cruise, _room_ahead(vehicle))
 		if not vehicle.get("goes", false):
 			most = minf(most, sqrt(2.0 * BRAKES * maxf(holds - at, 0.0)))
+			if at >= holds - 0.3 and vehicle.stopped_for == "":
+				vehicle.stopped_for = "road"
+	var held: float = along[vehicle.held_to]
+	if vehicle.held_to < last:
+		most = minf(most, sqrt(2.0 * BRAKES * maxf(held - at, 0.0)))
 	vehicle.speed = move_toward(vehicle.speed, most, (PICKS_UP if most > vehicle.speed else BRAKES * 2.0) * seconds)
-	vehicle.at = minf(at + vehicle.speed * seconds, along[last])
+	vehicle.at = minf(minf(at + vehicle.speed * seconds, along[last]), held)
 	_put_on_route(vehicle)
 	if vehicle.at < along[last]:
 		return
@@ -1068,6 +1166,7 @@ static func _put_on_route(vehicle: Dictionary) -> void:
 
 # At the end of its way in, nose first in its space. Everyone hears the space is taken, and the driver gets out.
 func _park(vehicle: Dictionary) -> void:
+	_let_go(vehicle)
 	var points: PackedVector2Array = vehicle.route
 	var facings: PackedFloat32Array = vehicle.facings
 	vehicle.merge({"doing": IN_SPACE, "speed": 0.0, "x": points[-1].x, "y": points[-1].y, "facing": facings[-1]}, true)
@@ -1075,8 +1174,8 @@ func _park(vehicle: Dictionary) -> void:
 	_send_in(vehicle)
 
 
-# The driver's back in, and they're off: out from the roadside, or backing out of their space. Only one car moves in the
-# car parks at once, so one in a space may have to wait its turn.
+# The driver's back in, and they're off: out from the roadside, or backing out of their space. One in a space may have
+# to wait its turn.
 func _leave(vehicle: Dictionary) -> void:
 	vehicle.passes = true
 	if not vehicle.has("lot"):
@@ -1086,16 +1185,24 @@ func _leave(vehicle: Dictionary) -> void:
 		vehicle.wants_out = true
 
 
-# Backs out of its space, if nobody else is moving in the car parks and there's a way out. Everyone hears the space is
-# empty. Whether it went.
+# Backs out of its space, if there's a way out and it can book the first move of it, backing out and swinging round.
+# Everyone hears the space is empty. Whether it went. Waiting in its space, it holds nothing, and only tries again once
+# something's changed.
 func _start_out(vehicle: Dictionary) -> bool:
-	if is_car_park_busy():
+	if vehicle.get("tried", -1) == _version:
 		return false
 	var out := _way_out(vehicle)
+	vehicle.no_way = out.is_empty()
 	if out.is_empty():
+		vehicle.tried = _version
+		return false
+	vehicle.merge({"cells": out.cells, "moves": out.moves, "held_from": 0, "held_to": -1}, true)
+	if not _claim(vehicle, 0, 2):
+		for key in ["cells", "moves", "held_from", "held_to"]:
+			vehicle.erase(key)
 		return false
 	vehicle.merge({"doing": BACKING_OUT, "speed": 0.0, "at": 0.0, "route": out.points, "facings": out.facings, "along": out.along, "backs": out.backs, "holds": out.holds, "joins": out.joins}, true)
-	for key in ["wants_out", "waited", "goes"]:
+	for key in ["wants_out", "waited", "goes", "no_way"]:
 		vehicle.erase(key)
 	_home().change({"do": "in_space", "space": vehicle.lot, "car": {}})
 	return true
@@ -1109,10 +1216,8 @@ func _way_out(vehicle: Dictionary) -> Dictionary:
 	return CarParkRoute.way_out(LaneMap.of(_home().state), Vector2i(build.cell), vehicle.kind)
 
 
-# Waiting in its space to leave. With no way out it gives up after a while, and drives off unseen.
+# Waiting in its space to leave with no way out. It gives up after a while, and drives off unseen.
 func _wait_to_leave(vehicle: Dictionary, seconds: float) -> void:
-	if not _way_out(vehicle).is_empty():
-		return
 	vehicle.waited = vehicle.get("waited", 0.0) + seconds
 	if vehicle.waited >= WAITS_TO_LEAVE:
 		_home().change({"do": "in_space", "space": vehicle.lot, "car": {}})
@@ -1121,9 +1226,222 @@ func _wait_to_leave(vehicle: Dictionary, seconds: float) -> void:
 
 # Out of the car park and onto the near lane, at the speed it's doing, a car on the road again.
 func _rejoin(vehicle: Dictionary) -> void:
+	_let_go(vehicle)
 	vehicle.merge({"doing": DRIVING, "y": Plot.NEAR_LANE, "way": -1, "bay": 0, "passes": true}, true)
 	for key in ["lot", "route", "facings", "along", "at", "backs", "holds", "goes", "joins", "facing", "door"]:
 		vehicle.erase(key)
+
+
+# Booking the way ahead. A car with a route holds every tile of cells[i] for held_from <= i <= held_to. A car holding nothing
+# yet waits its turn after cars with earlier tickets for tiles they want. Cars holding tiles never wait for wants, only
+# claims, so they can't wait on each other in a ring.
+
+
+func claims() -> Dictionary:
+	return _claims
+
+
+func wanted() -> Dictionary:
+	return _wanted
+
+
+func _bump() -> void:
+	_version += 1
+	_in_use = null
+
+
+# The tiles under vehicles on the strip while any car has a route, and the lane map, so a change to either is a change.
+func _watch_strip() -> void:
+	var map := LaneMap.of(_home().state)
+	if map != _map:
+		_map = map
+		_bump()
+	var strip := {}
+	if vehicles.any(func(one: Dictionary) -> bool: return one.has("lot") and (one.doing != IN_SPACE or one.has("wants_out"))):
+		for one in vehicles:
+			if is_on_strip(one):
+				for tile in _on_strip(one):
+					strip[tile] = one.id
+	if strip != _strip:
+		_strip = strip
+		_bump()
+
+
+# The strip tiles (rows -2 and -1) under a vehicle on the strip, side on. One pulling in has those it's still to go over
+# too, once it couldn't stop GAP short of them.
+static func _on_strip(vehicle: Dictionary) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for tile in CarParkRoute.body_cells(Vector2(vehicle.x, vehicle.y), 0.0, vehicle.kind, 0.0):
+		if tile.y >= -2 and tile.y <= -1:
+			out.append(tile)
+	if vehicle.doing != PULLING_IN:
+		return out
+	var reach := _strip_reach(vehicle)
+	var stops: float = vehicle.x - vehicle.speed * vehicle.speed / (4.0 * BRAKES) - LENGTHS[vehicle.kind] / 2.0
+	if reach.x <= reach.y:
+		for x in range(floori(reach.x + CarParkRoute.NUDGE), floori(reach.y - CarParkRoute.NUDGE) + 1):
+			if stops < x + 1.0 + GAP:
+				out.append_array([Vector2i(x, -2), Vector2i(x, -1)])
+	return out
+
+
+# Lets go of what it's left behind, and books what's ahead that it could need to stop in. Once a step for each car with
+# a route, before it moves. A booked car on the road books its turn off the road once it's near it.
+func _hold(vehicle: Dictionary, _seconds: float) -> void:
+	var is_refused := false
+	if not is_in_car_park(vehicle):
+		if vehicle.held_to < 0 and vehicle.x - vehicle.spot <= CLAIMS_FROM:
+			is_refused = not _claim(vehicle, 0, 0)
+	else:
+		var along: PackedFloat32Array = vehicle.along
+		var last := along.size() - 1
+		var from := clampi(along.bsearch(vehicle.at, false) - 1, 0, vehicle.held_to)
+		if from > vehicle.held_from:
+			for i in range(vehicle.held_from, from):
+				_hold_point(vehicle, i, -1)
+			vehicle.held_from = from
+			_bump()
+		var reach: float = vehicle.at + vehicle.speed * vehicle.speed / (2.0 * BRAKES) + CLAIM_MARGIN
+		while vehicle.held_to < last and along[vehicle.held_to] < reach:
+			if not _claim(vehicle, vehicle.held_to + 1, 1):
+				is_refused = true
+				break
+	if not is_refused:
+		vehicle.stopped_for = ""
+		vehicle.blocked_by = 0
+
+
+# Adds 1 to, or takes 1 from, its hold on each tile of point i.
+func _hold_point(vehicle: Dictionary, i: int, by: int) -> void:
+	var id: int = vehicle.id
+	for tile: Vector2i in vehicle.cells[i]:
+		var holders: Dictionary = _claims.get_or_add(tile, {})
+		var many: int = holders.get(id, 0) + by
+		if many > 0:
+			holders[id] = many
+		else:
+			holders.erase(id)
+			if holders.is_empty():
+				_claims.erase(tile)
+
+
+# Books point i of its route, or the whole move that starts there. Refused when a tile's held by another car or under a
+# vehicle on the strip, or, for a car holding nothing yet, wanted by one with an earlier ticket. Refused a move, it takes
+# a ticket, of this tier, and wants its tiles. Once refused, it's only tried again when something's changed. Whether it
+# booked it.
+func _claim(vehicle: Dictionary, i: int, tier: int) -> bool:
+	if vehicle.get("tried", -1) == _version:
+		return false
+	var moves: PackedInt32Array = vehicle.moves
+	var to := i
+	var is_move := false
+	for p in range(0, moves.size(), 2):
+		if moves[p] > i:
+			break
+		if moves[p] == i:
+			to = moves[p + 1]
+			is_move = true
+			break
+	var id: int = vehicle.id
+	var cells: Array = vehicle.cells
+	var holds_nothing: bool = vehicle.held_to < 0
+	var ticket: Variant = vehicle.get("ticket")
+	var seen := {}
+	var holder := 0
+	var wanter := 0
+	var why := "claim"
+	for j in range(i, to + 1):
+		for tile: Vector2i in cells[j]:
+			if seen.has(tile):
+				continue
+			seen[tile] = true
+			var holders: Dictionary = _claims.get(tile, {})
+			if holders.size() > 1 or holders.size() == 1 and not holders.has(id):
+				for other: int in holders:
+					if other != id:
+						holder = other
+						break
+				break
+			if _strip.has(tile):
+				holder = _strip[tile]
+				why = "strip"
+				break
+			if holds_nothing and wanter == 0:
+				var wants: Variant = _wanted.get(tile)
+				if wants != null and wants[2] != id and _is_earlier(wants, ticket):
+					wanter = wants[2]
+		if holder != 0:
+			break
+	if holder == 0 and wanter == 0:
+		for j in range(i, to + 1):
+			_hold_point(vehicle, j, 1)
+		vehicle.held_to = to
+		vehicle.erase("tried")
+		if is_move:
+			_drop_wants(vehicle)
+		_bump()
+		return true
+	vehicle.stopped_for = why
+	vehicle.blocked_by = holder if holder != 0 else wanter
+	if is_move:
+		_want(vehicle, tier, i, to)
+	vehicle.tried = _version
+	return false
+
+
+# Whether a ticket, [tier, n, ...], comes before another, or before none.
+static func _is_earlier(ticket: Array, other: Variant) -> bool:
+	return other == null or ticket[0] < other[0] or ticket[0] == other[0] and ticket[1] < other[1]
+
+
+# Takes a ticket of this tier, if it has none, and wants the tiles of points i to to, where no earlier ticket does.
+func _want(vehicle: Dictionary, tier: int, i: int, to: int) -> void:
+	if not vehicle.has("ticket"):
+		_tickets += 1
+		vehicle.ticket = [tier, _tickets]
+	var ticket: Array = vehicle.ticket
+	var id: int = vehicle.id
+	var mine: Dictionary = _wanting.get_or_add(id, {})
+	var is_changed := false
+	for j in range(i, to + 1):
+		for tile: Vector2i in vehicle.cells[j]:
+			if mine.has(tile):
+				continue
+			var was: Variant = _wanted.get(tile)
+			if was == null or _is_earlier(ticket, was):
+				if was != null:
+					_wanting.get(was[2], {}).erase(tile)
+				_wanted[tile] = [ticket[0], ticket[1], id]
+				mine[tile] = true
+				is_changed = true
+	if is_changed:
+		_bump()
+
+
+# Its ticket and wants go: it got its move, or it's letting go.
+func _drop_wants(vehicle: Dictionary) -> void:
+	vehicle.erase("ticket")
+	var id: int = vehicle.id
+	var mine: Dictionary = _wanting.get(id, {})
+	_wanting.erase(id)
+	if mine.is_empty():
+		return
+	for tile: Vector2i in mine:
+		if _wanted.get(tile, [0, 0, 0])[2] == id:
+			_wanted.erase(tile)
+	_bump()
+
+
+# Lets go of every tile it holds and wants, and forgets its booking.
+func _let_go(vehicle: Dictionary) -> void:
+	if vehicle.has("cells") and vehicle.held_to >= vehicle.held_from:
+		for i in range(vehicle.held_from, vehicle.held_to + 1):
+			_hold_point(vehicle, i, -1)
+		_bump()
+	_drop_wants(vehicle)
+	for key in ["cells", "moves", "held_from", "held_to", "ticket", "tried", "stopped_for", "blocked_by"]:
+		vehicle.erase(key)
+	_in_use = null
 
 
 # What someone who wants these came for: the storage nearest the sign that has the first of them, or else the sign.
