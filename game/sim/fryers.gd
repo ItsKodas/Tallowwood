@@ -64,7 +64,7 @@ func fry(name: String, id: int, does: String, all: bool, slot: int, seen: int, n
 		"shake":
 			done = {"basket": basket.merged({"shaken_by": name}, true), "many": basket.count}
 		"lift":
-			done = _lift(name, fryer, at)
+			done = _lift(name, id, fryer, at)
 		"take":
 			done = _take(name, fryer)
 	if done is String:
@@ -102,7 +102,7 @@ func _put_in(name: String, fryer: Dictionary, held: String, slot: int, all: bool
 
 # Out of the oil, judged at at. Burnt, it hangs as burnt food. Cooked, it tips into the hotboxes beside the fryer, nearest
 # first, as far as they have room, and the rest hangs going cold as it would in your hands. Either way the batch is recorded.
-func _lift(name: String, fryer: Dictionary, at: float) -> Dictionary:
+func _lift(name: String, id: int, fryer: Dictionary, at: float) -> Dictionary:
 	var home := _home()
 	var state := home.state
 	var basket: Dictionary = fryer.get("basket", {})
@@ -133,7 +133,8 @@ func _lift(name: String, fryer: Dictionary, at: float) -> Dictionary:
 	if left > 0:
 		out.hanging = {"item": dish, "count": left, "cold_at": at + Hot.HANDS_SECONDS}
 	home.today.fried.append(record)
-	out.news = record.merged({"do": "fried", "to_hotbox": count - left})
+	# A copy, so the news never shares in_by with the day's record.
+	out.news = record.duplicate(true).merged({"do": "fried", "to_hotbox": count - left, "id": id, "at": Plot.middle_of(fryer)})
 	return out
 
 

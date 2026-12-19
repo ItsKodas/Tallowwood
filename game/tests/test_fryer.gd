@@ -196,7 +196,9 @@ func test_lift_into_the_hotbox(t):
 	var record := {"dish": "hot_chips", "many": 4, "in_by": [SAM], "down_by": SAM, "shaken_by": SAM, "lifted_by": SAM, "well": 1.0}
 	t.eq(land.today.fried, [record], "")
 	var news := fried_news(land.take_changes())
-	t.eq(news, [record.merged({"do": "fried", "to_hotbox": 4})], "")
+	t.eq(news, [record.merged({"do": "fried", "to_hotbox": 4, "id": fryer, "at": Plot.middle_of(the())})], "with a place, for the tip")
+	news[0].in_by.append(JO)
+	t.eq(land.today.fried[0].in_by, [SAM], "the news is a copy")
 	t.eq(next(), "nothing", "")
 	_reset()
 
@@ -470,7 +472,104 @@ func test_bad_asks(t):
 	begin()
 	var box := put("hotbox", AT + Vector2i(2, 0))
 	t.eq(fry(SAM, "put_in", false, box), Homestead.NONSENSE, "not a fryer")
+	var unfinished: int = land.state.next_id
+	land.change({"do": "build", "id": unfinished, "build": {"what": "fryer", "cell": AT + Vector2i(0, 2), "turn": 0, "left": 1, "by": SAM}})
+	carry(SAM, "cut_chips", 1)
+	t.eq(fry(SAM, "put_in", false, unfinished), Homestead.NONSENSE, "not finished")
+	t.eq(Carry.count(me(), "cut_chips"), 1, "")
+	# Wings never need a shake.
+	land.set_build(fryer, {"basket": {"food": "wings", "count": 4, "in_by": [SAM], "down_at": 0.0, "down_by": SAM}})
+	_clock(30.0)
+	var was := acts()
+	t.eq(fry(SAM, "shake"), "", "")
+	t.eq([the().basket.has("shaken_by"), acts()], [false, was], "wings aren't shaken")
 	t.eq(fry(SAM, "wait"), Homestead.NONSENSE, "not a step")
 	t.eq(fry(SAM, "put_in", false, 0, 99), Homestead.NONSENSE, "no such slot")
 	t.eq(land.request(SAM, "fry", {"id": fryer, "does": "put_in"}), Homestead.NONSENSE, "")
+	_reset()
+
+
+func test_a_nan_now_is_the_hosts(t):
+	begin()
+	four_in()
+	_clock(50.0)
+	t.eq(fry(SAM, "lift", false, 0, 0, -1, NAN), "", "")
+	t.eq(the().hanging.cold_at, 110.0, "judged at the host's clock")
+	_reset()
+
+
+func test_stale_clicks(t):
+	begin()
+	four_in()
+	_clock(50.0)
+	var seen := acts()
+	t.eq(fry(SAM, "lift", false, 0, 0, seen), "", "")
+	var after := acts()
+	t.eq(fry(SAM, "lift", false, 0, 0, seen), "", "my own double-click is quiet")
+	t.eq(fry(JO, "lift", false, 0, 0, seen), "Sam got there first.", "")
+	t.eq([acts(), land.today.fried.size(), the().hanging.count], [after, 1, 4], "and changes nothing")
+	_reset()
+
+
+func test_burnt_with_no_room(t):
+	begin()
+	four_in()
+	_clock(90.0)
+	fry(SAM, "lift")
+	fill_bar(SAM)
+	fill_pack(SAM)
+	var was := acts()
+	land.take_changes()
+	t.eq(fry(SAM, "take"), land.no_room(), "")
+	t.eq([the().hanging.count, acts(), Carry.count(me(), Ages.BURNT)], [4, was, 0], "nothing changed")
+	t.eq(land.take_changes(), [], "")
+	_reset()
+
+
+func test_fryer_news(t):
+	begin()
+	var at := Plot.middle_of(the())
+	carry(SAM, "cut_chips", 4)
+	var news := func(): return land.take_changes().filter(func(one): return one.do == "fryer")
+	news.call()
+	fry(SAM, "put_in")
+	t.eq(news.call(), [{"do": "fryer", "id": fryer, "did": "put_in", "by": SAM, "at": at, "many": 1}], "")
+	fry(SAM, "put_in", true)
+	t.eq(news.call()[0].many, 3, "")
+	fry(JO, "lower")
+	t.eq(news.call(), [{"do": "fryer", "id": fryer, "did": "lower", "by": JO, "at": at, "many": 4}], "")
+	_clock(21.0)
+	fry(SAM, "shake")
+	t.eq(news.call(), [{"do": "fryer", "id": fryer, "did": "shake", "by": SAM, "at": at, "many": 4}], "")
+	_clock(50.0)
+	fry(SAM, "lift")
+	t.eq(news.call(), [{"do": "fryer", "id": fryer, "did": "lift", "by": SAM, "at": at, "many": 4}], "")
+	fry(JO, "take")
+	t.eq(news.call(), [{"do": "fryer", "id": fryer, "did": "take", "by": JO, "at": at, "many": 2}], "")
+	_reset()
+
+
+func test_a_rename_mid_fry(t):
+	begin()
+	carry(SAM, "cut_chips", 2)
+	carry(JO, "cut_chips", 2)
+	fry(JO, "put_in", true)
+	fry(SAM, "put_in", true)
+	fry(SAM, "lower")
+	_clock(21.0)
+	var seen := acts()
+	fry(SAM, "shake")
+	var copy: Dictionary = land.state.duplicate(true)
+	land.take_changes()
+	land.go_away(SAM)
+	land.rename_person(SAM, "Sammy")
+	for one in land.take_changes():
+		Homestead.apply(copy, one)
+	var basket: Dictionary = the().basket
+	t.eq([basket.in_by, basket.down_by, basket.shaken_by, the().last_by], [[JO, "Sammy"], "Sammy", "Sammy", "Sammy"], "")
+	t.eq(copy.builds[fryer], the(), "every PC renames it")
+	t.eq(fry(JO, "shake", false, 0, 0, seen), "Sammy got there first.", "")
+	_clock(50.0)
+	t.eq(fry(JO, "lift"), "", "")
+	t.eq(land.today.fried[0].shaken_by, "Sammy", "")
 	_reset()
