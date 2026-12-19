@@ -276,6 +276,7 @@ func _host(save: Dictionary) -> void:
 		notice.say(ConnectWords.BAD_PORT, {"OK": func(): pass})
 		return
 	port = wanted
+	_read_router_switch()
 	if not Session.keep_unopened(save):
 		notice.say(CANT_KEEP, {"OK": func(): pass})
 		return
@@ -322,10 +323,17 @@ func _start(look: Dictionary, save: Dictionary) -> void:
 		notice.say(ConnectWords.PORT_IN_USE, {"OK": func(): pass})
 
 
+# Whether to ask the router is decided as hosting starts, and stays that way until the next time.
+func _read_router_switch() -> void:
+	if router != null:
+		router.asks_router = ViewSettings.load_open_router(_main.settings_path)
+
+
 # False if this PC can't.
 func host(look: Dictionary, save := {}, is_open := true) -> bool:
 	_asked_look = look
 	_is_new = save.is_empty()
+	_read_router_switch()
 	return Session.host(look, save, port, is_open) == OK
 
 
