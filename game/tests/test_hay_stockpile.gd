@@ -41,12 +41,15 @@ func test_a_full_one_holds_600(t):
 	t.eq(Bag.count(land.state.builds[pile].slots, "grass"), 600, "and no more")
 
 
-func test_it_draws_as_bales(t):
-	var some := Blocks.new()
-	GoodsLook.heap(some, "grass", 10)
-	var more := Blocks.new()
-	GoodsLook.heap(more, "grass", GoodsLook.HEAP)
-	t.ok(some._points.size() > 0, "a few bales draw")
-	t.ok(more._points.size() > some._points.size(), "more grass, more bales")
-	# Bales are boxes (36 corners each), not the rounded mound the other loose goods make.
-	t.eq(some._points.size() % 36, 0, "made of boxes")
+func test_it_draws_as_bales_inside_its_footprint(t):
+	var some := BuildLook.heap("grass", 10)
+	var full := BuildLook.heap("grass", GoodsLook.HEAP)
+	t.ok(some.get_aabb().size.y > 0.0, "a few bales draw")
+	t.ok(full.get_aabb().size.y > some.get_aabb().size.y, "more grass stacks higher")
+	# Inside the 3 by 2 tiles, and on the bearers.
+	var box := full.get_aabb()
+	t.ok(box.position.x >= -1.5 and box.end.x <= 1.5, "inside along: %s" % box)
+	t.ok(box.position.z >= -1.0 and box.end.z <= 1.0, "inside across: %s" % box)
+	t.ok(box.position.y >= 0.09, "sitting on the bearers")
+	# A full one has even layers: three of ten bales, flat on top.
+	t.ok(absf(box.end.y - (0.1 + 3 * 0.4)) < 0.02, "three bales high: %s" % box.end.y)

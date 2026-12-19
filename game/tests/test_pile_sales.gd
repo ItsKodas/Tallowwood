@@ -54,10 +54,12 @@ func test_only_stockpiles_of_what_drivers_buy_sell(t):
 		land.request(SAM, "store_matching", {"id": id})
 		t.eq([Zones.zone_of(land.state, id), Bag.count(land.state.builds[id].slots, item)], [Zones.zone_of(land.state, sign), 20], what)
 		piles[item] = id
-		x += 4
+		# Side by side, so every one is near enough the sign to be in its shop.
+		x += 3
 	land.stand(SAM, Plot.START_SPOTS[0] + PLAYS_AT)
 	t.eq(land.request(SAM, "paint", {"id": sign, "sells": piles.keys()}), "", "")
-	var goods := piles.keys().filter(func(item): return item in Things.GOODS)
+	# A sign holds only so many goods, the first it's given.
+	var goods := piles.keys().filter(func(item): return item in Things.GOODS).slice(0, Homestead.MOST_GOODS)
 	t.eq(land.state.builds[sign].sells, goods, "the sign only takes what drivers buy")
 	var offered := {}
 	for item in goods:
