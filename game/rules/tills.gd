@@ -41,7 +41,8 @@ static func can_list(what: String, thing: String) -> bool:
 		return true
 	if thing == EVERY_DISH:
 		return what != BOX
-	if not Things.ITEMS.has(thing):
+	# Nothing from town is ever sold.
+	if not Things.ITEMS.has(thing) or TownStock.is_town(thing):
 		return false
 	return what != BOX or not Dishes.is_dish(thing)
 

@@ -1538,7 +1538,8 @@ static func can_afford(in_state: Dictionary, name: String, spot: Vector2, what: 
 
 
 func _place(name: String, build: Dictionary) -> String:
-	if build.is_empty() or Things.is_loose(build.what) or Strings.is_kind(build.what):
+	# Town things are only ever set down from someone's hands.
+	if build.is_empty() or Things.is_loose(build.what) or Strings.is_kind(build.what) or TownStock.is_town_build(build.what):
 		return NONSENSE
 	var what: String = build.what
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
@@ -1602,7 +1603,8 @@ func _set_down(name: String, slot: int, args: Dictionary) -> String:
 	build.left = 0
 	if build.what == "wireless":
 		build.merge(RadioDial.fields({}))
-	build.by = name
+	# Whoever sets down something from town didn't make it, so drivers never praise them for it.
+	build.by = "" if TownStock.is_town_build(build.what) else name
 	_put_up(name, build)
 	return ""
 

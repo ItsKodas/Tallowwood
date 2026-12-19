@@ -2753,9 +2753,9 @@ func _get_up(shopper: Dictionary) -> void:
 		var words := Rest.remark(state, seat.at, state.hour, _luck)
 		if words != "":
 			_home().change({"do": "says", "id": shopper.id, "words": words})
-			var best: Array = Rest.around(state, seat.at, state.hour)
-			if is_good and not best.is_empty() and Homestead.by_of(state, best[0].id) != "":
-				var by := Homestead.by_of(state, best[0].id)
+			var best := Rest.praised(state, Rest.around(state, seat.at, state.hour))
+			if is_good and not best.is_empty() and Homestead.by_of(state, best.id) != "":
+				var by := Homestead.by_of(state, best.id)
 				_home().today.get_or_add("praised", {})[by] = _home().today.get_or_add("praised", {}).get(by, 0) + 1
 	if is_good:
 		_donate(seat.at)

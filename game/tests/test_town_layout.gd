@@ -13,26 +13,17 @@ func test_town_fits_the_drawn_frame(t):
 		t.ok(id >= Town.FIRST_ID, "build %d is numbered on its own" % id)
 	for edge in layout.walls:
 		t.ok(Edges.is_edge(edge), "wall %s is on an edge" % edge)
+		t.ok(Edges.sides(edge).all(func(cell): return Rect2i(Vector2i.ZERO, Town.SIZE).has_point(cell)), "wall %s is inside" % edge)
+		t.ok(Pieces.goes_at(layout.walls[edge].what, edge), "a %s goes at %s" % [layout.walls[edge].what, edge])
+	for cell in layout.roofs:
+		t.ok(Rect2i(Vector2i.ZERO, Town.SIZE).has_point(cell), "roof %s inside" % cell)
 
 
 func test_every_display_and_counter_can_be_walked_to(t):
-	# Their kinds are Task 2's. Until they're in Things, they're counted as solid tiles by hand.
-	var has_kinds := Things.BUILDS.has("town_table") and Things.BUILDS.has("town_shelf")
 	var layout := Town.layout()
-	var blocked: Obstacles
-	if has_kinds:
-		blocked = Town.blocked()
-	else:
-		var bare := layout.duplicate()
-		bare.builds = {}
-		for id in layout.builds:
-			if Things.BUILDS.has(layout.builds[id].what):
-				bare.builds[id] = layout.builds[id]
-		blocked = Plot.blocked(bare)
-		for id in layout.builds:
-			if not Things.BUILDS.has(layout.builds[id].what):
-				for cell in Plot.cells(Town.area_of(layout.builds[id])):
-					blocked.cells[cell] = true
+	var blocked := Town.blocked()
+	for id in layout.builds:
+		t.eq(Town.area_of(layout.builds[id]), Plot.area(layout.builds[id]), "build %d's tiles are its kind's" % id)
 	var fronts := {}
 	for id in layout.builds:
 		var build: Dictionary = layout.builds[id]
@@ -78,10 +69,8 @@ func test_town_is_far_from_the_stop(t):
 
 
 func test_bert_has_six_slots_and_lorna_a_display_each(t):
-	# TownStock is Task 2's. Until it's there this checks the numbers the plan gives, and after that it checks against it.
-	var stock: Variant = load("res://rules/town_stock.gd") if ResourceLoader.exists("res://rules/town_stock.gd") else null
-	t.eq(Town.displays("berts").size(), stock.SHOWS if stock != null else 6)
-	t.eq(Town.displays("lornas").size(), stock.LORNAS.size() if stock != null else 8)
+	t.eq(Town.displays("berts").size(), TownStock.SHOWS)
+	t.eq(Town.displays("lornas").size(), TownStock.LORNAS.size())
 	t.eq(Town.displays("lornas").map(func(id): return Town.layout().builds[id].shows), Town.LORNAS_SHOWS as Array)
 	t.eq(Town.displays("berts").map(func(id): return Town.layout().builds[id].slot), [0, 1, 2, 3, 4, 5])
 

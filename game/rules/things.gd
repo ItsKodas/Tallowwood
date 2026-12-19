@@ -62,14 +62,42 @@ const ITEMS := {
 	"salad_sandwich": {"name": "Salad sandwiches", "one": "salad sandwich", "price": 7, "tags": ["Meal"]},
 	"pumpkin_wrap": {"name": "Pumpkin and tomato wraps", "one": "pumpkin and tomato wrap", "price": 8, "tags": ["Meal"]},
 	"fruit_cup": {"name": "Fruit cups", "one": "fruit cup", "price": 9, "tags": ["Meal"]},
+	# From town (see TownStock). They have no price here, so they're never sold, and each is a build of the same id.
+	"neon_open": {"name": "Neon OPEN sign", "stack": 1, "tags": ["Town"]},
+	"neon_leaf": {"name": "Neon gum leaf", "stack": 1, "tags": ["Town"]},
+	"neon_kookaburra": {"name": "Neon kookaburra", "stack": 1, "tags": ["Town"]},
+	"neon_star": {"name": "Neon star", "stack": 1, "tags": ["Town"]},
+	"neon_arrow": {"name": "Neon road arrow", "stack": 1, "tags": ["Town"]},
+	"board_welcome": {"name": "WELCOME board", "stack": 1, "tags": ["Town"]},
+	"board_drive_safe": {"name": "DRIVE SAFE board", "stack": 1, "tags": ["Town"]},
+	"board_roos": {"name": "MIND THE ROOS board", "stack": 1, "tags": ["Town"]},
+	"find_bowser": {"name": "Old bowser", "stack": 1, "tags": ["Town"]},
+	"find_enamel_sign": {"name": "Enamel SERVICE sign", "stack": 1, "tags": ["Town"]},
+	"find_mile_post": {"name": "Old mile post", "stack": 1, "tags": ["Town"]},
+	"find_bus_bench": {"name": "Bus-stop bench", "stack": 1, "tags": ["Town"]},
+	"find_drum_planter": {"name": "Oil-drum planter", "stack": 1, "tags": ["Town"]},
+	"find_kero_lamp": {"name": "Kerosene lamp", "stack": 1, "tags": ["Town"]},
+	"find_rail_lamp": {"name": "Railway lamp", "stack": 1, "tags": ["Town"]},
+	"find_tractor_seat": {"name": "Tractor-seat stool", "stack": 1, "tags": ["Town"]},
+	"find_cream_can": {"name": "Cream can", "stack": 1, "tags": ["Town"]},
+	"find_road_map": {"name": "Framed road map", "stack": 1, "tags": ["Town"]},
+	"find_servo_clock": {"name": "Servo clock", "stack": 1, "tags": ["Town"]},
+	"find_cooler": {"name": "Old tin cooler", "stack": 1, "tags": ["Town"]},
+	"old_milk_crate": {"name": "Milk crate", "stack": 1, "tags": ["Town"]},
+	"old_enamel_jug": {"name": "Enamel jug", "stack": 1, "tags": ["Town"]},
+	"old_kero_tin": {"name": "Kero tin", "stack": 1, "tags": ["Town"]},
 }
 const GATHERED := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
 const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins", "pineapples"]
 # What can go on the sign.
 const GOODS := GATHERED + PRODUCE
 const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops"]
+# Everything from town, as in TownStock: Lorna's, Bert's finds, then his ordinary pieces.
+const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow", "board_welcome", "board_drive_safe", "board_roos",
+	"find_bowser", "find_enamel_sign", "find_mile_post", "find_bus_bench", "find_drum_planter", "find_kero_lamp", "find_rail_lamp",
+	"find_tractor_seat", "find_cream_can", "find_road_map", "find_servo_clock", "find_cooler", "old_milk_crate", "old_enamel_jug", "old_kero_tin"]
 # What can go in storage.
-const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["loaves", "wraps"] + PACKS
+const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["loaves", "wraps"] + PACKS + FROM_TOWN
 
 # What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
 # plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.
@@ -254,6 +282,59 @@ const BUILDS := {
 		"about": "Holds water for 100 tiles. Rain off a roof beside it fills it. Fill a watering can here."},
 	"sprinkler": {"name": "Sprinkler", "in": "Garden", "cost": {"planks": 2, "stone": 2}, "hits": 2, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Waters 12 tiles around it each morning, from a tank within 8 tiles."},
+	# From town (see TownStock), so in Town, which build mode never lists. They cost nothing, as they're only ever set down
+	# from someone's hands. counts_as is what one counts for beside a seat (see Rest.town_counts), and lit is when it's lit:
+	# while the place is open, or at night. The small ones ride on tables and ledges, as a radio does.
+	"neon_open": {"name": "Neon OPEN sign", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.2), "item": "neon_open",
+		"counts_as": "string_lights", "lit": "open", "about": "Lights up while you're open. From Lorna's."},
+	"neon_leaf": {"name": "Neon gum leaf", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.2), "item": "neon_leaf",
+		"counts_as": "string_lights", "lit": "night", "about": "Lights up after dark. From Lorna's."},
+	"neon_kookaburra": {"name": "Neon kookaburra", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.2), "item": "neon_kookaburra",
+		"counts_as": "string_lights", "lit": "night", "about": "Lights up after dark. From Lorna's."},
+	"neon_star": {"name": "Neon star", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.2), "item": "neon_star",
+		"counts_as": "string_lights", "lit": "night", "about": "Lights up after dark. From Lorna's."},
+	"neon_arrow": {"name": "Neon road arrow", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.2), "item": "neon_arrow",
+		"counts_as": "string_lights", "lit": "night", "about": "Lights up after dark. From Lorna's."},
+	"board_welcome": {"name": "WELCOME board", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "item": "board_welcome",
+		"about": "Painted by hand at Lorna's."},
+	"board_drive_safe": {"name": "DRIVE SAFE board", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "item": "board_drive_safe",
+		"about": "Painted by hand at Lorna's."},
+	"board_roos": {"name": "MIND THE ROOS board", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "item": "board_roos",
+		"about": "Painted by hand at Lorna's."},
+	"find_bowser": {"name": "Old bowser", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "item": "find_bowser",
+		"about": "Off a servo that shut in '78."},
+	"find_enamel_sign": {"name": "Enamel SERVICE sign", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(1, 1), "item": "find_enamel_sign",
+		"about": "Hung over a garage workshop on the old road."},
+	"find_mile_post": {"name": "Old mile post", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(1, 1), "item": "find_mile_post",
+		"about": "BRISBANE 38. Dug up when the road went metric."},
+	"find_bus_bench": {"name": "Bus-stop bench", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "item": "find_bus_bench",
+		"seats": [-0.44, 0.44], "has_back": true, "about": "Sat outside the general store till the bus stopped coming."},
+	"find_drum_planter": {"name": "Oil-drum planter", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(1, 1), "item": "find_drum_planter",
+		"counts_as": "planter", "about": "Painted by the kids at the old school in '83."},
+	"find_kero_lamp": {"name": "Kerosene lamp", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.3, 0.3), "item": "find_kero_lamp",
+		"counts_as": "lantern", "lit": "night", "about": "Lit a farmhouse kitchen before the power came through."},
+	"find_rail_lamp": {"name": "Railway lamp", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.3, 0.3), "item": "find_rail_lamp",
+		"counts_as": "lantern", "lit": "night", "about": "Swung on the platform when the line still ran to the coast."},
+	# A seat, so it stays on the ground.
+	"find_tractor_seat": {"name": "Tractor-seat stool", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.5), "item": "find_tractor_seat",
+		"seats": [0.0], "about": "A dairy farmer's milking stool, made from his old tractor."},
+	"find_cream_can": {"name": "Cream can", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.36, 0.36), "item": "find_cream_can",
+		"about": "Left at the farm gate for the cream truck every morning."},
+	"find_road_map": {"name": "Framed road map", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.12), "item": "find_road_map",
+		"about": "The old highway before the motorway, from a servo window."},
+	"find_servo_clock": {"name": "Servo clock", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.4, 0.16), "item": "find_servo_clock",
+		"about": "Kept time over a counter for forty years. Still a bit slow."},
+	"find_cooler": {"name": "Old tin cooler", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.4), "item": "find_cooler",
+		"about": "Went to every cricket match in the district."},
+	"old_milk_crate": {"name": "Milk crate", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.44, 0.44), "item": "old_milk_crate",
+		"about": "There's always one more milk crate."},
+	"old_enamel_jug": {"name": "Enamel jug", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.26, 0.26), "item": "old_enamel_jug",
+		"about": "Chipped, but it pours."},
+	"old_kero_tin": {"name": "Kero tin", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.3, 0.3), "item": "old_kero_tin",
+		"about": "Empty. Bert checked."},
+	# The shops' own displays in town (see Town.layout), never at the stop.
+	"town_table": {"name": "Shop table", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "about": "What's for sale, laid out."},
+	"town_shelf": {"name": "Shop shelf", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "about": "What's for sale, up where you can see it."},
 }
 
 # What buildings are made of. Floors go on tiles and the rest on the edges of one. stops means nobody gets through it.

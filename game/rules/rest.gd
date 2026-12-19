@@ -41,9 +41,58 @@ static func is_outdoors(in_state: Dictionary, cell: Vector2i) -> bool:
 	return not in_state.floors.has(cell)
 
 
-# What counts around a spot, best first: [{kind, id, worth}]. id is the build's, or -1 for something wild.
+# What counts around a spot, best first: [{kind, id, worth}]. id is the build's, or -1 for something wild. After what's
+# made, at most one thing from town counts too (see town_counts).
 static func around(in_state: Dictionary, at: Vector2, hour: float) -> Array:
 	var side := 1 if is_night(hour) else 0
+	var found := _made(in_state, at)
+	var out := []
+	for kind in found:
+		var list: Array = found[kind]
+		list.sort_custom(func(a, b): return a[0] < b[0])
+		for i in mini(list.size(), COUNTS.size()):
+			var worth: float = WORTH[kind][side] * COUNTS[i]
+			if worth > 0.0:
+				out.append({"kind": kind, "id": list[i][1], "worth": worth})
+	var town := _town_best(in_state, at, hour, found)
+	if not town.is_empty():
+		out.append(town)
+	out.sort_custom(func(a, b): return a.worth > b.worth)
+	return out
+
+
+# The one thing from town that counts near a seat, as {kind, id, worth}, or {}. It counts as what it looks like (its kind's
+# counts_as), and only while it's lit. Of those within reach, it's whichever is worth most at this hour, the nearer on a tie,
+# leaving out any kind something made near the seat already is. So a friend's work always comes first, and money alone can't
+# make a good spot. Where it stands doesn't matter: on a table or a ledge, indoors or out.
+static func town_counts(in_state: Dictionary, seat: Vector2, hour: float) -> Dictionary:
+	return _town_best(in_state, seat, hour, _made(in_state, seat))
+
+
+static func _town_best(in_state: Dictionary, at: Vector2, hour: float, made: Dictionary) -> Dictionary:
+	var side := 1 if is_night(hour) else 0
+	var best := {}
+	var nearest := INF
+	for id in in_state.builds:
+		var build: Dictionary = in_state.builds[id]
+		var kind: Dictionary = Things.BUILDS.get(build.what, {})
+		var counts: String = kind.get("counts_as", "")
+		if kind.get("in", "") != TownStock.IN_TOWN or counts == "" or made.has(counts) or build.left > 0:
+			continue
+		if not TownStock.is_lit(in_state, build.what, hour):
+			continue
+		var far := Plot.far_from(at, Plot.area(build))
+		var worth: float = WORTH[counts][side]
+		if far > WITHIN or worth <= 0.0:
+			continue
+		if best.is_empty() or worth > best.worth or worth == best.worth and (far < nearest or far == nearest and id < best.id):
+			best = {"kind": counts, "id": id, "worth": worth}
+			nearest = far
+	return best
+
+
+# What's made near a spot: {kind: [[how far, id]]}. Builds from town are never in WORTH, so they're never here.
+static func _made(in_state: Dictionary, at: Vector2) -> Dictionary:
 	var found := {}
 	for id in in_state.builds:
 		var build: Dictionary = in_state.builds[id]
@@ -68,16 +117,15 @@ static func around(in_state: Dictionary, at: Vector2, hour: float) -> Array:
 				found.get_or_add("flowers", []).append([far, -1])
 			elif what in SHADY and far <= SHADE_WITHIN:
 				found.get_or_add("shade", []).append([far, -1])
-	var out := []
-	for kind in found:
-		var list: Array = found[kind]
-		list.sort_custom(func(a, b): return a[0] < b[0])
-		for i in mini(list.size(), COUNTS.size()):
-			var worth: float = WORTH[kind][side] * COUNTS[i]
-			if worth > 0.0:
-				out.append({"kind": kind, "id": list[i][1], "worth": worth})
-	out.sort_custom(func(a, b): return a.worth > b.worth)
-	return out
+	return found
+
+
+# What's praised of what's around (from around()): the best that isn't from town, as nobody made those. {} if there's none.
+static func praised(in_state: Dictionary, found: Array) -> Dictionary:
+	for one in found:
+		if one.id < 0 or not TownStock.is_town_build(in_state.builds.get(one.id, {}).get("what", "")):
+			return one
+	return {}
 
 
 static func score(in_state: Dictionary, at: Vector2, hour: float) -> float:
@@ -125,8 +173,8 @@ static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomN
 	var found := around(in_state, at, hour)
 	var worth: float = found.reduce(func(sum, one): return sum + one.worth, 0.0)
 	if worth >= GOOD:
-		var best: Dictionary = found[0]
-		var lines: Array = PRAISE.get(best.kind, [])
+		var best := praised(in_state, found)
+		var lines: Array = PRAISE.get(best.get("kind", ""), [])
 		if lines.is_empty():
 			return ""
 		var by := Homestead.by_of(in_state, best.id)

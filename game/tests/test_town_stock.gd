@@ -1,0 +1,322 @@
+extends "res://tests/helper.gd"
+
+# What Lorna and Bert sell, and what a town thing counts for at the stop: the same as what it looks like, after what friends
+# made, and only once.
+
+
+# A town thing, set down at a cell as if from the hotbar: finished, and nobody's.
+func put_town(what: String, cell: Vector2i) -> int:
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": what, "cell": cell, "turn": 0, "left": 0, "by": ""}})
+	return id
+
+
+# Something a friend made.
+func made(what: String, cell: Vector2i, by: String) -> int:
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": what, "cell": cell, "turn": 0, "left": 0, "by": by}})
+	return id
+
+
+func gone(id: int) -> void:
+	land.change({"do": "build", "id": id, "build": null})
+
+
+# A park bench on bare ground, open, and where its first seat is.
+func bench_seat(cell := Vector2i(22, 6)) -> Vector2:
+	start([SAM, JO])
+	clear_land()
+	land.state.is_closed = false
+	var bench := made("bench", cell, SAM)
+	return seat_of(bench)
+
+
+func seat_of(id: int) -> Vector2:
+	for seat in Rest.seats(land.state, true):
+		if seat.id == id:
+			return seat.at
+	return Vector2.INF
+
+
+func town_ids(at: Vector2, hour: float) -> Array:
+	return Rest.around(land.state, at, hour).filter(func(one): return TownStock.is_town_build(land.state.builds.get(one.id, {}).get("what", "")))
+
+
+func test_town_things_can_never_be_sold(t):
+	for item in TownStock.LORNAS + TownStock.FINDS + TownStock.ORDINARY:
+		t.ok(not item in Things.GOODS, item)
+		t.ok(not Things.ITEMS[item].has("price") and not Things.ITEMS[item].has("on_sign"), item)
+		t.eq(Things.ITEMS[item].tags, ["Town"])
+		t.ok(item in Things.STORABLE, item)
+		t.eq(Things.BUILDS[item].item, item)
+
+
+func test_twelve_finds_and_three_ordinary(t):
+	t.eq(TownStock.FINDS.size(), 12)
+	t.eq(TownStock.ORDINARY.size(), 3)
+	for item in TownStock.FINDS + TownStock.ORDINARY:
+		t.ok(TownStock.ABOUT[item].line != "", item)
+	t.eq(TownStock.a("find_bowser"), "an old bowser")
+	t.eq(TownStock.the("neon_star"), "the neon star")
+
+
+func test_every_town_item_is_described_once(t):
+	var all: Array = TownStock.LORNAS + TownStock.FINDS + TownStock.ORDINARY
+	t.eq(all.size(), 23)
+	var keys: Array = TownStock.ABOUT.keys()
+	keys.sort()
+	var sorted := all.duplicate()
+	sorted.sort()
+	t.eq(keys, sorted, "ABOUT has each, and nothing else")
+	t.eq(TownStock.LORNAS, Town.LORNAS_SHOWS, "Lorna shows what she sells, in order")
+	t.eq(Things.FROM_TOWN, all, "Things has the same, in the same order")
+	for item in all:
+		t.ok(TownStock.is_town(item), item)
+		t.ok(TownStock.price(item) > 0, item)
+		t.eq(TownStock.shop_of(item), "lornas" if item in TownStock.LORNAS else "berts", item)
+		t.eq(TownStock.is_find(item), item in TownStock.FINDS, item)
+		t.eq(Things.ITEMS[item].get("stack"), 1, item)
+		var kind: Dictionary = Things.BUILDS[item]
+		t.eq(kind.in, "Town", item)
+		t.eq(kind.name, Things.ITEMS[item].name, item)
+		if TownStock.ABOUT[item].line != "":
+			t.eq(kind.about, TownStock.ABOUT[item].line, item)
+		t.eq(kind.cost, {}, item)
+		for field in ["name", "hits", "size", "about"]:
+			t.ok(kind.has(field), "%s has %s" % [item, field])
+		t.eq(kind.size, Vector2i(2, 1) if item in ["find_bowser", "find_bus_bench", "board_welcome", "board_drive_safe", "board_roos"] else Vector2i(1, 1), item)
+		t.ok(not kind.has("counts_as") or kind.counts_as in ["string_lights", "lantern", "planter"], item)
+		t.ok(not (kind.has("counts_as") and kind.has("seats")), "%s is a seat or counts, not both" % item)
+		# Small things ride on tables and ledges, as the radio does. A seat stays on the ground.
+		var is_small := not TownStock.is_big(item)
+		t.eq(item in Tops.RIDERS, is_small and not kind.has("seats"), item)
+		if is_small:
+			t.ok(kind.has("foot"), "%s goes anywhere" % item)
+	t.eq(TownStock.a("board_welcome"), "a WELCOME board")
+	t.eq(TownStock.the("neon_open"), "the neon OPEN sign")
+	t.eq(TownStock.a("find_enamel_sign"), "an enamel SERVICE sign")
+	t.ok(not TownStock.is_town("wireless"))
+	t.eq(TownStock.shop_of("wireless"), "")
+	for category in Things.CATEGORIES:
+		t.ok(Things.builds_in(category).all(func(what): return not TownStock.is_town_build(what)), category)
+	t.ok(not "Town" in Things.CATEGORIES, "build mode never lists town things")
+
+
+func test_the_shops_displays_are_two_by_one(t):
+	for what in ["town_table", "town_shelf"]:
+		var kind: Dictionary = Things.BUILDS[what]
+		t.eq([kind.in, kind.size, kind.has("item")], ["Town", Town.DISPLAY, false], what)
+		t.ok(not TownStock.is_town(what), "%s isn't for sale" % what)
+
+
+func test_a_town_thing_counts_as_what_it_looks_like(t):
+	# A bench and a neon star beside it, at night: the star counts as string_lights.
+	var seat := bench_seat()
+	var star := put_town("neon_star", Vector2i(25, 6))
+	t.eq(Rest.town_counts(land.state, seat, 21.0).kind, "string_lights")
+	t.eq(Rest.town_counts(land.state, seat, 21.0).id, star)
+	t.near(Rest.town_counts(land.state, seat, 21.0).worth, 0.6)
+	var around := Rest.around(land.state, seat, 21.0)
+	t.eq(around.map(func(one): return [one.kind, one.id]), [["string_lights", star]], "and that's what's around")
+	t.eq(Rest.town_counts(land.state, seat, 12.0), {}, "unlit by day, it counts for nothing")
+	t.near(Rest.score(land.state, seat, 12.0), 0.0)
+
+
+func test_only_the_best_town_thing_counts(t):
+	# A bench at night with a drum planter and a neon star within reach: only one counts, the one worth more at night (the
+	# star, 0.6 to the planter's 0.1), though the planter's nearer. Its score equals the score with that one alone.
+	var seat := bench_seat()
+	var planter := put_town("find_drum_planter", Vector2i(24, 6))
+	var star := put_town("neon_star", Vector2i(26, 6))
+	t.ok(Plot.far_from(seat, Plot.area(land.state.builds[planter])) < Plot.far_from(seat, Plot.area(land.state.builds[star])), "the planter's nearer")
+	t.ok(Rest.WORTH.string_lights[1] > Rest.WORTH.planter[1], "the star's worth more at night")
+	t.eq(Rest.town_counts(land.state, seat, 21.0).id, star, "the one worth more")
+	t.eq(town_ids(seat, 21.0).size(), 1, "only one counts")
+	var both := Rest.score(land.state, seat, 21.0)
+	gone(planter)
+	t.near(both, Rest.score(land.state, seat, 21.0), "the same as the star alone")
+
+
+func test_on_a_tie_the_nearer_counts(t):
+	# A kero lamp and a neon star are worth the same at night (0.6 each): the nearer one counts, whichever it is.
+	var seat := bench_seat()
+	var lamp := put_town("find_kero_lamp", Vector2i(24, 6))
+	var star := put_town("neon_star", Vector2i(26, 6))
+	t.eq(Rest.town_counts(land.state, seat, 21.0).id, lamp, "the lamp's nearer")
+	t.eq(town_ids(seat, 21.0).size(), 1, "only one counts")
+	gone(lamp)
+	gone(star)
+	star = put_town("neon_star", Vector2i(24, 6))
+	put_town("find_kero_lamp", Vector2i(26, 6))
+	t.eq(Rest.town_counts(land.state, seat, 21.0).id, star, "now the star is")
+
+
+func test_by_day_the_planter_beats_a_nearer_lamp(t):
+	# Kero lamp nearer the seat than the drum planter, at noon: the planter counts.
+	var seat := bench_seat()
+	put_town("find_kero_lamp", Vector2i(24, 6))
+	var planter := put_town("find_drum_planter", Vector2i(26, 6))
+	var counts := Rest.town_counts(land.state, seat, 12.0)
+	t.eq([counts.kind, counts.id], ["planter", planter])
+	t.near(Rest.score(land.state, seat, 12.0), 0.6)
+
+
+func test_a_friends_flowers_come_first(t):
+	# JO's flower box, JO's string lights and lantern, and a drum planter near one bench, at night (a good spot from JO's
+	# things alone): the planter doesn't count, and the praise line names JO.
+	var seat := bench_seat()
+	made("planter", Vector2i(24, 7), JO)
+	made("lantern", Vector2i(20, 7), JO)
+	var a: int = land.state.next_id
+	land.change({"do": "build", "id": a, "build": Plot.anywhere(Strings.POST, Vector2(20.5, 4.5), 0).merged({"left": 0, "by": JO})})
+	var b: int = land.state.next_id
+	land.change({"do": "build", "id": b, "build": Plot.anywhere(Strings.POST, Vector2(24.5, 4.5), 0).merged({"left": 0, "by": JO})})
+	land.change({"do": "string", "id": land.state.next_id, "string": {"what": "string_lights", "from": a, "to": b, "by": JO}})
+	var alone := Rest.score(land.state, seat, 21.0)
+	t.ok(alone >= Rest.GOOD, "a good spot from JO's things alone: %s" % alone)
+	put_town("find_drum_planter", Vector2i(25, 6))
+	t.eq(Rest.town_counts(land.state, seat, 21.0), {}, "JO's flowers are already here")
+	t.eq(town_ids(seat, 21.0), [], "")
+	t.near(Rest.score(land.state, seat, 21.0), alone, "")
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 3
+	var said := {}
+	for i in 40:
+		said[Rest.remark(land.state, seat, 21.0, luck)] = true
+	t.ok(said.keys().any(func(words): return "Jo" in words), "the praise names JO: %s" % [said.keys()])
+	t.ok(said.keys().all(func(words): return "Jo" in words or Rest.PRAISE.values().any(func(lines): return words in lines)), "%s" % [said.keys()])
+
+
+func test_town_things_alone_never_make_a_good_spot(t):
+	# On bare ground, every town build within reach of one town seat, day and night: below Rest.GOOD.
+	start([SAM])
+	clear_land()
+	land.state.is_closed = false
+	var bench := put_town("find_bus_bench", Vector2i(30, 10))
+	var rows := [7, 8, 12, 13, 14]
+	var i := 0
+	for item in TownStock.LORNAS + TownStock.FINDS + TownStock.ORDINARY:
+		if item == "find_bus_bench":
+			continue
+		put_town(item, Vector2i(26 + (i % 5) * 2, rows[i / 5]))
+		i += 1
+	var seats := Rest.seats(land.state, true).filter(func(seat): return seat.id == bench)
+	t.eq(seats.size(), 2, "the bus bench seats two")
+	for seat in seats:
+		for id in land.state.builds:
+			t.ok(Plot.far_from(seat.at, Plot.area(land.state.builds[id])) <= Rest.WITHIN, "%s is within reach" % land.state.builds[id].what)
+		for hour in [6.5, 12.0, 18.5, 21.0, 2.0]:
+			t.ok(Rest.score(land.state, seat.at, hour) < Rest.GOOD, "at %s: %s" % [hour, Rest.score(land.state, seat.at, hour)])
+			t.ok(Rest.score(land.state, seat.at, hour) > 0.0, "but something counts at %s" % hour)
+			t.eq(town_ids(seat.at, hour).size(), 1, "only one at %s" % hour)
+
+
+func test_boards_and_bowser_count_for_nothing(t):
+	# Only a bowser and a WELCOME board near a seat: town_counts is empty.
+	var seat := bench_seat()
+	put_town("find_bowser", Vector2i(24, 6))
+	put_town("board_welcome", Vector2i(22, 8))
+	for hour in [12.0, 21.0]:
+		t.eq(Rest.town_counts(land.state, seat, hour), {}, "at %s" % hour)
+		t.near(Rest.score(land.state, seat, hour), 0.0)
+
+
+func test_neon_open_counts_only_while_open(t):
+	var seat := bench_seat()
+	var sign := put_town("neon_open", Vector2i(25, 6))
+	land.state.is_closed = false
+	for hour in [21.0, 12.0]:
+		var counts := Rest.town_counts(land.state, seat, hour)
+		t.eq([counts.get("kind"), counts.get("id")], ["string_lights", sign], "open, at %s" % hour)
+		t.near(counts.get("worth", 0.0), Rest.WORTH.string_lights[1 if hour > 19.0 else 0], "at %s" % hour)
+	land.state.is_closed = true
+	t.eq(Rest.town_counts(land.state, seat, 21.0), {}, "closed, at night")
+	t.eq(Rest.town_counts(land.state, seat, 12.0), {}, "closed, by day")
+	t.near(Rest.score(land.state, seat, 21.0), 0.0)
+	# Another neon cares for the dark, not the door.
+	var star := put_town("neon_star", Vector2i(24, 7))
+	t.eq(Rest.town_counts(land.state, seat, 21.0).id, star, "the star's lit at night, closed or not")
+	t.eq(Rest.town_counts(land.state, seat, 12.0), {}, "and not by day")
+
+
+func test_town_things_cant_be_placed_or_planned(t):
+	# SAM has plenty of money and every material first, so the only reason left to refuse is the town rule.
+	start([SAM])
+	clear_land()
+	land.state.money = 10000
+	give(SAM, {"wood": 20, "planks": 20, "stone": 20, "glass": 5})
+	land.stand(SAM, Vector2(11.0, 8.6))
+	var were: int = land.state.builds.size() + land.state.wanted.size()
+	for what in ["find_bowser", "neon_star", "town_table"]:
+		var args := {"what": what, "cell": Vector2i(10, 10), "turn": 0}
+		var build := Homestead.where(what, args)
+		t.ok(not build.is_empty(), "%s: the request is sound" % what)
+		t.eq(Homestead.why_not_there(land.state, build, land.spots_here()), "", "%s: and there's room" % what)
+	t.eq(land.request(SAM, "place", {"what": "find_bowser", "cell": Vector2i(10, 10), "turn": 0}), Homestead.NONSENSE)
+	t.eq(land.request(SAM, "want", {"what": "neon_star", "cell": Vector2i(10, 10), "turn": 0}), Homestead.NONSENSE)
+	t.eq(land.request(SAM, "place", {"what": "town_table", "cell": Vector2i(10, 10), "turn": 0}), Homestead.NONSENSE)
+	t.eq(land.request(SAM, "want", {"what": "find_bowser", "cell": Vector2i(10, 10), "turn": 0}), Homestead.NONSENSE)
+	t.eq(land.state.builds.size() + land.state.wanted.size(), were, "nothing's there")
+	# The same request for something from the build menu goes through.
+	t.eq(land.request(SAM, "place", {"what": "crate", "cell": Vector2i(10, 10), "turn": 0}), "")
+
+
+func test_setting_one_down_gives_no_credit(t):
+	# SAM sets a neon star down from the hotbar: the build has by "", and Rest.remark beside it never names SAM.
+	start([SAM, JO])
+	clear_land()
+	land.state.is_closed = false
+	var bar := Bag.empty(Things.BAR)
+	bar[0] = {"item": "neon_star", "count": 1}
+	land.set_person(SAM, {"bar": bar})
+	land.stand(SAM, Vector2(24.5, 4.8))
+	t.eq(land.request(SAM, "set_down", {"slot": 0, "cell": Vector2i(24, 6), "turn": 0}), "")
+	var star: int = land.state.next_id - 1
+	t.eq([land.state.builds[star].what, land.state.builds[star].by, land.state.builds[star].left], ["neon_star", "", 0])
+	t.eq(bar_count(SAM, "neon_star"), 0, "out of the hand")
+	# Nobody's barbecue and flower box beside it: a good spot, with the star the best thing there.
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "bbq", "cell": Vector2i(20, 6), "turn": 0, "left": 0}})
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "planter", "cell": Vector2i(22, 8), "turn": 0, "left": 0}})
+	var at := Vector2(22.5, 6.5)
+	t.ok(Rest.score(land.state, at, 21.0) >= Rest.GOOD, "a good spot")
+	t.eq(Rest.around(land.state, at, 21.0)[0].id, star, "and the star's the best thing there")
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 5
+	for i in 40:
+		t.ok(not "Sam" in Rest.remark(land.state, at, 21.0, luck), "never names SAM")
+	# Even a town thing that says who put it there is never praised.
+	land.set_build(star, {"by": SAM})
+	for i in 40:
+		var words := Rest.remark(land.state, at, 21.0, luck)
+		t.ok(not "Sam" in words and not words in Rest.PRAISE.string_lights, "not about the star: %s" % words)
+
+
+func test_a_till_never_sells_one(t):
+	start([SAM])
+	clear_land()
+	var counter := till_selling([], Vector2i(24, 6), "counter")
+	t.eq(land.request(SAM, "till_sells", {"id": counter, "what": "neon_star", "is_on": true}), Tills.NOT_SOLD_THERE)
+	t.eq(land.request(SAM, "till_sells", {"id": counter, "what": "tomatoes", "is_on": true}), "", "a good still can be")
+	for item in TownStock.LORNAS + TownStock.FINDS + TownStock.ORDINARY:
+		t.ok(not Tills.can_list("counter", item) and not Tills.can_list(Tills.BOX, item), item)
+
+
+func test_storage_takes_town_things_only_by_their_tag(t):
+	start([SAM])
+	clear_land()
+	var crate: int = land.state.next_id
+	land.change({"do": "build", "id": crate, "build": {"what": "crate", "cell": Vector2i(24, 6), "turn": 0, "left": 0, "slots": Bag.empty(4)}})
+	t.ok(Storing.holds("crate").has("neon_star"), "storage holds them")
+	t.ok(not "neon_star" in Storing.nameable("crate") and "glass" in Storing.nameable("crate"), "but never names one on its own")
+	t.eq(Storing.toggled(land.state.builds[crate], "", "neon_star", true), null, "switching one on alone does nothing")
+	t.eq(Storing.cleaned({"tags": [], "items": ["neon_star"]}, "crate"), null, "a paste of one alone is nothing")
+	t.eq(Storing.cleaned({"tags": [], "items": ["neon_star", "glass"]}, "crate"), {"tags": [], "items": ["glass"]}, "and it's left out of one with more")
+	# Asked for anyway, by an old or hand-made paste, it's ignored, not refused.
+	t.eq(land.request(SAM, "takes", {"ids": [crate], "tag": "", "item": "neon_star", "is_on": true}), "")
+	t.eq(land.request(SAM, "paste_takes", {"ids": [crate], "takes": {"tags": [], "items": ["neon_star"]}}), "")
+	t.ok(not land.state.builds[crate].has("takes"), "still Anything")
+	t.eq(land.request(SAM, "paste_takes", {"ids": [crate], "takes": {"tags": [], "items": ["find_bowser", "glass"]}}), "")
+	t.eq(land.state.builds[crate].takes.items, ["glass"], "")
+	t.eq(land.request(SAM, "takes", {"ids": [crate], "tag": "Town", "item": "", "is_on": true}), "")
+	t.eq(land.state.builds[crate].takes.tags, ["Town"], "the Town tag")
+	t.ok(Storing.wants(land.state.builds[crate], "find_bowser") and not Storing.wants(land.state.builds[crate], "wood"), "takes town things")

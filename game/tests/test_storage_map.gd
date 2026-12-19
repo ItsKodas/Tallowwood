@@ -521,9 +521,11 @@ func test_tallest_world_panel_fits_at_1090x617(t):
 			var id := put_build(what, Vector2i(Plot.START) + Vector2i(3, 0))
 			var cells := Plot.cells_of(land.state.builds[id])
 			t.eq(land.request(SAM, "zone_paint", {"id": zone, "from": cells[0], "to": cells[-1], "is_on": true}), "", what)
-			var held := Storing.items_for(what)
+			# What a setup can name: town things go only by their tag.
+			var held := Storing.nameable(what)
 			var strays := []
 			if what != "fridge":
+				# Town things have no icons until the town things are drawn (the town plan's Task 5), so they aren't kept here yet.
 				var named := held.duplicate()
 				named.sort_custom(func(a, b): return Things.ITEMS[a].name.length() > Things.ITEMS[b].name.length())
 				strays = named.slice(0, mini(Things.BUILDS[what].slots, named.size() - 1))

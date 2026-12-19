@@ -94,7 +94,12 @@ func test_the_largest_paste_fits_a_request(t):
 	var ids := []
 	for i in Storing.MOST_AT_ONCE:
 		ids.append(1000000 + i)
-	var takes := {"tags": Storing.TAGS.duplicate(), "items": Things.STORABLE.duplicate()}
+	# Every item a setup can name one by one: town things go only by their tag.
+	var nameable := {}
+	for what in Things.BUILDS:
+		for item in Storing.nameable(what):
+			nameable[item] = true
+	var takes := {"tags": Storing.TAGS.duplicate(), "items": nameable.keys()}
 	t.ok(Messages.fits("request", {"action": "paste_takes", "args": {"ids": ids, "takes": takes}, "tag": ""}), "paste")
 	t.ok(Messages.fits("request", {"action": "takes", "args": {"ids": ids, "tag": "Building", "item": "", "is_on": true}, "tag": ""}), "one tag")
 
