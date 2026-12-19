@@ -151,3 +151,43 @@ static func is_open(state: Dictionary, id: int) -> bool:
 	if is_box(build):
 		return build.left <= 0
 	return Dishes.why_counter_closed(state, id) == ""
+
+
+# What a finished till's called in Y: "Counter 1", "Bell 1", "Honesty box 2", counting the finished ones of its kind in its
+# zone, lowest id first.
+static func name_of(state: Dictionary, id: int) -> String:
+	var build: Dictionary = state.builds.get(id, {})
+	if build.is_empty():
+		return ""
+	var zone := Zones.zone_of(state, id)
+	var ids: Array = state.builds.keys().filter(func(other): return state.builds[other].what == build.what \
+		and Zones.is_shop(state, state.builds[other]) and Zones.zone_of(state, other) == zone)
+	ids.sort()
+	var word := kind_word(build.what)
+	return "%s %d" % [word.left(1).to_upper() + word.substr(1), ids.find(id) + 1]
+
+
+static func kind_word(what: String) -> String:
+	return {"counter": "counter", "bell": "bell", BOX: "honesty box"}.get(what, Things.BUILDS.get(what, {}).get("name", what).to_lower())
+
+
+# The storage a till being placed would sell from, lowest id first: its zone's shop storage, or for one in no zone, what
+# would join the zone it grows (as Zones.growth has it: storage in no zone and not kept out within Homestead.SELLS_WITHIN,
+# or a nearby zone's), that is_shop_storage allows.
+static func would_sell_from(state: Dictionary, build: Dictionary) -> Array:
+	var zone := Zones.zone_at(state, Zones.cell_of(state, build))
+	if zone != 0:
+		return shop_storage(state, zone)
+	var grows: Dictionary = Zones.growth(state, build)
+	if grows.zone == -1:
+		return []
+	var cells := {}
+	for cell in grows.cells:
+		cells[cell] = true
+	var out: Array = shop_storage(state, grows.zone)
+	for id in state.builds:
+		var other: Dictionary = state.builds[id]
+		if is_shop_storage(other) and Zones.zone_of(state, id) == 0 and cells.has(Zones.cell_of(state, other)):
+			out.append(id)
+	out.sort()
+	return out

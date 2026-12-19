@@ -44,3 +44,16 @@ func test_the_traffic_message_carries_rings(t):
 func test_ring_colour(t):
 	t.eq(Overlay.ring_color(0.25), Overlay.ring_color(1.0), "yellow until the last quarter")
 	t.ok(Overlay.ring_color(0.24) != Overlay.ring_color(1.0), "then red")
+
+
+func test_highway_hears_rings(t):
+	var highway := Highway.new()
+	var none := {"vehicles": PackedFloat32Array(), "people": PackedFloat32Array()}
+	highway.hear(none.merged({"rings": PackedFloat32Array([7, Traffic.carry_code("garden_salad"), 30.0, 90.0, 9, Traffic.carry_code("wood"), 5.0, 120.0])}))
+	t.eq(highway.rings, {7: ["garden_salad", 30.0, 90.0], 9: ["wood", 5.0, 120.0]}, "parses")
+	highway.hear(none.merged({"rings": PackedFloat32Array()}))
+	t.eq(highway.rings, {}, "an empty list")
+	highway.hear(none.merged({"rings": PackedFloat32Array([7, Traffic.carry_code("wood"), 1.0, 90.0])}))
+	highway.hear(none)
+	t.eq(highway.rings, {}, "news with no rings: nobody's queueing")
+	highway.free()

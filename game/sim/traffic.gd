@@ -2075,7 +2075,8 @@ func packed() -> Dictionary:
 	var rings := PackedFloat32Array()
 	for one in shoppers:
 		if one.doing in ["to_queue", "queued"]:
-			var wants: String = one.get("ordered", "") if one.get("ordered", "") != "" else one.get("item", "")
+			var ordered: String = one.get("ordered", "")
+			var wants: String = ordered if ordered != "" else one.get("item", "")
 			rings.append_array(PackedFloat32Array([one.id, carry_code(wants), one.get("patience", 0.0), one.get("patience_of", Dishes.PATIENCE)]))
 	return {"vehicles": cars, "people": people, "grills": grills, "rings": rings}
 

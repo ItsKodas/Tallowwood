@@ -301,7 +301,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_keep_holding_f(delta)
 	var is_in := Session.is_in()
-	Session.wants_pause = around.has_menu() or around.arrival != null
+	# Y waits for me on my own, as the menus do.
+	Session.wants_pause = around.has_menu() or around.arrival != null or panel is BusinessPanel
 	screen.rests = not is_in
 	# The game goes on under the map, only the drawing stops. It starts again the frame the map goes, before it is drawn.
 	screen.is_covered = map.visible
@@ -774,6 +775,10 @@ func _on_changed(change: Dictionary) -> void:
 			var line := zone_line(change, Session.me)
 			if line != "":
 				around.news.say(line, 4.0)
+		"till_changed":
+			var line := till_line(change, Session.me)
+			if line != "":
+				around.news.say(line, 4.0)
 		"shop":
 			_signs_are_old = true
 			if change.by != Session.me:
@@ -889,8 +894,17 @@ func _on_changed(change: Dictionary) -> void:
 			_darkness = 1.0
 	if change.do in ["build", "wild"]:
 		_houses.look_in_front()
-	if panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "staff", "zone", "zone_name", "zone_cells", "kept_out"]:
+	if panel is BusinessPanel:
+		panel.refresh_for(change)
+	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "staff", "zone", "zone_name", "zone_cells", "kept_out"]:
 		panel.refresh()
+
+
+# What everyone else hears once someone's closed Y, for each till they changed there. Nothing for my own.
+static func till_line(change: Dictionary, me: String) -> String:
+	if change.by == me:
+		return ""
+	return "%s changed the %s's %s" % [change.by, change.name, Tills.kind_word(change.what)]
 
 
 # What everyone else hears of a zone someone changed, read from the change, as the zone may be gone. Nothing for one that
@@ -1031,12 +1045,12 @@ func can_see(at: Vector2) -> bool:
 	return _houses.can_point_at(Vector2i(at.floor()))
 
 
-# Where to write over a visitor, or a friend by name, or null once they've gone.
 # Everyone waiting in a queue: {id: [item, left, of]}.
 func queue_rings() -> Dictionary:
 	return _highway.rings
 
 
+# Where to write over a visitor, or a friend by name, or null once they've gone.
 func above_speaker(who: Variant) -> Variant:
 	return _highway.above(who) if who is int else folks.name_places().get(who)
 
@@ -1187,6 +1201,24 @@ func open_crafting() -> void:
 	_open(CraftPanel.new(folks, hands))
 
 
+# Y opens the business, and closes it again.
+func toggle_business() -> void:
+	if panel is BusinessPanel:
+		close_panel()
+	else:
+		open_business()
+
+
+# The business, at a tab, on a zone: by itself on the zone I'm in or the nearest, as BusinessPanel.zone_for has it.
+func open_business(open_tab := "", open_zone := -1) -> void:
+	if folks.is_asleep():
+		return
+	hands.stop()
+	var business := BusinessPanel.new(open_tab, open_zone if open_zone != -1 else BusinessPanel.zone_for(Session.state, folks.spot))
+	business.outline.connect(hands.show_outlines)
+	_open(business)
+
+
 # Where a dragged stack can go without the backpack showing: the hotbar and the Off hand.
 func _slot_targets() -> Array:
 	return [{"list": "bar", "row": hud.bar}, {"list": "off", "row": hud.off_hand}]
@@ -1311,6 +1343,8 @@ func _open(with: Control) -> void:
 
 
 func close_panel() -> void:
+	if panel is BusinessPanel:
+		hands.show_outlines([])
 	if panel is PocketPanel:
 		drag.settle()
 		drag.targets = _slot_targets()
@@ -1336,8 +1370,13 @@ func _place_panel() -> void:
 		_keep_pack_targets()
 		return
 	var room := Vector2(size.x, hud.top_of_bar())
+	if panel is BusinessPanel:
+		panel.room = room - Vector2.ONE * Hud.MARGIN * 2.0
 	panel.reset_size()
 	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO)
+	# Y works from anywhere, so walking never closes it.
+	if panel is BusinessPanel:
+		return
 	# Asking about taking down sits over the land above the tray. It stops if build mode closes, I switch to Plan or
 	# nothing's picked out.
 	if panel is TakeDownPanel:
@@ -1512,6 +1551,10 @@ func _what_now() -> Array:
 		return []
 	if panel == null and hands.can_put_down() and not hands.has_put_down:
 		return [{"words": "Right click the ground to put it down"}]
+	# Standing in a zone with nothing else open, Y is its business.
+	var zone := Zones.zone_at(state, Vector2i(folks.spot.floor()))
+	if (panel == null or panel is BusinessPanel) and zone != 0 and state.zones.has(zone):
+		return [Keys.part("business"), {"words": state.zones[zone].name}] + ([{"words": BusinessPanel.CLOSED}] if state.is_closed else [])
 	return []
 
 
@@ -1902,6 +1945,8 @@ func _hear_key(event: InputEvent) -> void:
 		toggle_map()
 	elif event.is_action_pressed("phone"):
 		toggle_phone()
+	elif event.is_action_pressed("business"):
+		toggle_business()
 	elif event.is_action_pressed("stop"):
 		hands.stop()
 	elif event.is_action_pressed("sleep"):

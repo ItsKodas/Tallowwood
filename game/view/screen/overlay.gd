@@ -28,6 +28,13 @@ const TAG_PAD := Vector2(5.0, 3.0)
 # Over storage that holds some of what's in my hand.
 const STORE_HIGH := 1.8
 const STORE_EDGE := Color("8a7a5a")
+# The ring of patience over someone queueing: red in its last quarter, this wide, drawn as this many dots.
+const RING_RED := 0.25
+const RING_SIZE := 14.0
+const RING_DOTS := 16
+const SAYS_FOR := 5.0
+const SAYS_WIDTH := 220.0
+const COUNTER_NEAR := 7.0
 
 # For beside the pointer, or "".
 var note := ""
@@ -39,11 +46,6 @@ var _floating: Array[Dictionary] = []
 var _time := 0.0
 # What visitors are saying: {id: {words, left}}.
 var _sayings := {}
-const RING_RED := 0.25
-const RING_SIZE := 14.0
-const SAYS_FOR := 5.0
-const SAYS_WIDTH := 220.0
-const COUNTER_NEAR := 7.0
 
 
 func _init(main: Main) -> void:
@@ -271,10 +273,10 @@ func _draw_rings(brush: Brush) -> void:
 		var corner := (tip - Vector2(width + RING_SIZE, icon.get_size().y * brush.each + 10.0)).round()
 		brush.picture(icon, corner)
 		var middle := corner + Vector2(width + RING_SIZE * 0.7, icon.get_size().y * brush.each / 2.0)
-		# A pixel-crisp arc: dots round a circle, as many as the patience left.
-		var dots := 16
-		for i in range(int(ceil(dots * mark.share))):
-			var angle := -PI / 2.0 + TAU * i / dots
+		# A pixel-crisp arc: dots round a circle, as many as the patience left. Each dot is a plain draw_rect on purpose, on
+		# Brush's grid (two of brush.each square): Brush.box would give each dot an edge and a weave.
+		for i in range(int(ceil(RING_DOTS * mark.share))):
+			var angle := -PI / 2.0 + TAU * i / RING_DOTS
 			draw_rect(Rect2((middle + Vector2.from_angle(angle) * RING_SIZE * 0.5).round() - Vector2.ONE * brush.each, Vector2.ONE * brush.each * 2.0), ring_color(mark.share))
 
 

@@ -23,6 +23,8 @@ const PEOPLE_REACH := 8.0
 const NEAR_STORAGE := 8.0
 const SELLS_WITHIN := 10.0
 const MOST_KEPT := 999
+# The most tills one till_news can name: more than any plot has.
+const TILL_NEWS_MOST := 200
 const SWEEP := 5
 const SWING_SECONDS := 0.42
 const SORE_SWING_SECONDS := 0.6
@@ -801,6 +803,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return _till_sells(name, args.id, args.what, args.is_on) if _are(args, {"id": TYPE_INT, "what": TYPE_STRING, "is_on": TYPE_BOOL}) else NONSENSE
 		"till_open":
 			return _till_open(name, args.id, args.is_open) if _are(args, {"id": TYPE_INT, "is_open": TYPE_BOOL}) else NONSENSE
+		"till_news":
+			return _till_news(name, args.ids) if _are(args, {"ids": TYPE_ARRAY}) else NONSENSE
 		"chat":
 			return traffic.chat(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"prep":
@@ -2066,6 +2070,21 @@ func _till_open(_name: String, id: int, is_open: bool) -> String:
 	if Tills.is_box(state.builds[id]):
 		return NONSENSE
 	set_build(id, {"till": Tills.list_of(state, id).merged({"is_open": is_open}, true)})
+	return ""
+
+
+# The lines everyone else sees once someone's closed Y: one per finished till in a zone that they changed there.
+func _till_news(name: String, ids: Array) -> String:
+	if ids.size() > TILL_NEWS_MOST or not ids.all(func(id): return id is int):
+		return NONSENSE
+	var told := {}
+	for id: int in ids:
+		var build: Dictionary = state.builds.get(id, {})
+		var zone := Zones.zone_of(state, id)
+		if told.has(id) or build.is_empty() or not Zones.is_shop(state, build) or zone == 0:
+			continue
+		told[id] = true
+		change({"do": "till_changed", "by": name, "id": id, "zone": zone, "name": state.zones[zone].name, "what": build.what})
 	return ""
 
 

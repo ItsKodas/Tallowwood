@@ -117,3 +117,21 @@ func test_switching_a_counter_off_closes_it(t):
 	land.request(SAM, "till_open", {"id": counter, "is_open": false})
 	t.eq(Dishes.why_counter_closed(land.state, counter), Dishes.SWITCHED_OFF, "")
 	t.eq(Tills.menu(land.state, counter), [], "")
+
+func test_would_sell_from(t):
+	start()
+	clear_land()
+	var crate := put("crate", Vector2i(30, 20))
+	put("wood_stockpile", Vector2i(30, 23))
+	put("honesty_box", Vector2i(60, 30))
+	put("crate", Vector2i(62, 30))
+	t.eq(Tills.would_sell_from(land.state, {"what": "honesty_box", "cell": Vector2i(28, 20), "turn": 0}), [crate], "")
+
+func test_names_count_each_kind_in_the_zone(t):
+	start()
+	clear_land()
+	var counter := put("counter", Vector2i(24, 6))
+	var box := put("honesty_box", Vector2i(28, 6))
+	var other := put("honesty_box", Vector2i(28, 9))
+	t.eq([Tills.name_of(land.state, counter), Tills.name_of(land.state, box), Tills.name_of(land.state, other)], ["Counter 1", "Honesty box 1", "Honesty box 2"], "")
+	t.eq([Tills.kind_word("counter"), Tills.kind_word("bell"), Tills.kind_word("honesty_box")], ["counter", "bell", "honesty box"], "")
