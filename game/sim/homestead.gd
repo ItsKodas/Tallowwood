@@ -565,7 +565,7 @@ func change(what: Dictionary) -> void:
 	if what.do == "build" and zoning != null:
 		zoning.after_build(was, what.id)
 	if shifts != null:
-		shifts.after_change(what)
+		shifts.after_change(what, was)
 
 
 # The cells of long grass and flowers a change puts something down on.
@@ -1061,10 +1061,12 @@ func _spill_spots(name: String, goods: Dictionary) -> Dictionary:
 			piles[build.cell] = id
 	var out := {}
 	var used := {}
+	# Not where a planned move's landing, or on a floor that's moving.
+	var held := Shifts.holds(state)
 	for item in goods:
 		for one in cells:
 			var pile := {"what": "pile", "cell": one, "turn": 0}
-			if used.has(one) or why_not_touch(name, pile) != "":
+			if used.has(one) or why_not_touch(name, pile) != "" or Shifts.is_held_cell(held, one):
 				continue
 			if piles.has(one):
 				var stack: Variant = state.builds[piles[one]].slots[0]
@@ -1930,6 +1932,8 @@ func _drop(name: String, cell: Vector2i, slot: int, many: int) -> String:
 	if not takes("pile", bar[slot].item):
 		return KEEP_TOOLS
 	var why := why_not_here(state, "pile", cell, 0, [])
+	if why == "":
+		why = Shifts.why_not_put(state, {"what": "pile", "cell": cell, "turn": 0})
 	if why == "":
 		why = why_not_reach(name, {"what": "pile", "cell": cell, "turn": 0})
 	if why != "":

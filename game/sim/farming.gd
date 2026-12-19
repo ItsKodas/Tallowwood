@@ -56,6 +56,8 @@ static func why_not_till(state: Dictionary, cell: Vector2i) -> String:
 	# A radio on a window ledge only hangs over the ground.
 	if state.builds.values().any(func(build): return not Tops.rides(build) and cell in Plot.cells_of(build)):
 		return Homestead.NOT_CLEAR
+	if Shifts.is_held_cell(Shifts.holds(state), cell):
+		return Shifting.MOVE_HERE
 	return Homestead.PLANNED if state.plans.has(Edges.of_cell(cell)) or Carpentry.is_wanted_in(state, {"what": "pile", "cell": cell, "turn": 0}) else ""
 
 
@@ -79,6 +81,9 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 		return Watering.NOTHING_TO_WATER
 	if does == "":
 		return NOTHING_TO_PICK if Garden.is_planted(land.state.soil.get(cell, {})) else why_not_till(land.state, cell)
+	# Nothing's planted where a move's landing, as it would hold the move up.
+	if does == "plant" and Shifts.is_held_cell(Shifts.holds(land.state), cell):
+		return Shifting.MOVE_HERE
 	# Hands are as quick as whoever's clicking.
 	if does in DIGS and land.is_too_soon(name):
 		return ""

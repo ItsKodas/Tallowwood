@@ -41,7 +41,8 @@ func plan(name: String, args: Dictionary) -> String:
 	move.erase("wants")
 	if state.moves.values().filter(func(one): return one.by == name).size() >= Shifting.MOST_EACH:
 		return Shifting.TOO_MANY
-	why = Shifting.why_not_land(state, name, move, home.spots_here())
+	# Anyone standing where it lands only holds it up once the work's done, so a busy pub can still be planned.
+	why = Shifting.why_not_land(state, name, move, [])
 	if why != "":
 		return why
 	var swings := Shifting.halves(Shifting.work(state, move))
@@ -244,8 +245,10 @@ static func ends_of(state: Dictionary, move: Dictionary) -> Array:
 	return [from, Plot.area(Shifting.placed(state.builds[move.ids[0]], move.to))]
 
 
-# After any change: if something in a move has gone, not by the move itself, the move goes too, and everyone's told.
-func after_change(what: Dictionary) -> void:
+# After any change: if something in a move has gone, not by the move itself, the move goes too, and everyone's told. was is
+# the build as it was before the change. Something loose that's gone because it was emptied, a pile picked up or a pallet
+# opened, only drops out of the move, which goes on with the rest, or goes if that was all of it.
+func after_change(what: Dictionary, was: Variant = null) -> void:
 	if what.get("moved", false):
 		return
 	var key: Variant = null
@@ -257,11 +260,16 @@ func after_change(what: Dictionary) -> void:
 		return
 	var home := _home()
 	var moves: Dictionary = home.state.get("moves", {})
+	var is_loose: bool = was is Dictionary and Things.is_loose(was.what)
 	for id in moves.keys():
 		var move: Dictionary = moves[id]
-		if (move.ids if key is int else move.ats).has(key):
-			home.change({"do": "move_plan", "id": id, "move": null})
-			home.change({"do": "move_off", "id": id, "of": move.of})
+		if not (move.ids if key is int else move.ats).has(key):
+			continue
+		if is_loose and move.ids.size() + move.ats.size() > 1:
+			home.change({"do": "move_plan", "id": id, "move": move.merged({"ids": move.ids.filter(func(one): return one != key)}, true)})
+			continue
+		home.change({"do": "move_plan", "id": id, "move": null})
+		home.change({"do": "move_off", "id": id, "of": move.of})
 
 
 # Why a build can't go here while moves are planned, or "": not on what's moving (a floor, or a table or a window's ledge),
@@ -305,6 +313,12 @@ static func why_not_draw(state: Dictionary, at: Vector2i, held := {}) -> String:
 	if landed.edges.has(at) or both.all(func(cell): return landed.cells.has(cell)):
 		return Homestead.PLANNED
 	return ""
+
+
+# Whether a pile put down on this tile would be in a planned move's way: on a floor that's moving, or where a move's
+# landing. held is from holds(), worked out once for many tiles.
+static func is_held_cell(held: Dictionary, cell: Vector2i) -> bool:
+	return not held.is_empty() and (held.busy.cells.has(cell) or held.landed.cells.has(cell))
 
 
 # What every planned move has in it and where they're landing, or {} if there aren't any.

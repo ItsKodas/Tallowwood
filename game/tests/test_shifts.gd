@@ -386,3 +386,80 @@ func test_moved_is_heard_once_where_it_lands(t):
 	var at: Variant = LandSounds.moved_at(land.state, news)
 	# The shelves' middle and the floor's, where it went.
 	t.ok(at is Vector2 and at.distance_to((Plot.middle_of(land.state.builds[shelves]) + Vector2(AT) + Vector2(0.5, 0.5)) / 2.0) < 0.01, str(at))
+
+
+# A pile in a move that's emptied and goes drops out of the move, and the rest still moves. A move of only that goes.
+func test_a_pile_emptied_mid_move_drops_out(t):
+	begin()
+	shed()
+	var pile := put({"what": "pile", "cell": AT + Vector2i(2, 2), "turn": 0, "slots": [{"item": "wood", "count": 3}]})
+	var id: int = land.state.next_id
+	t.eq(ask(SAM), "", "")
+	t.ok(land.state.moves[id].ids.has(pile), "the pile's in it")
+	var was: Dictionary = land.state.moves[id].duplicate(true)
+	land.take_changes()
+	land.set_build(pile, {"slots": Bag.empty(1)})
+	t.ok(not land.state.builds.has(pile), "picked up, the pile's gone")
+	t.ok(land.state.moves.has(id), "the move stays")
+	t.eq(land.state.moves[id].ids, [shelves], "without the pile")
+	t.eq([land.state.moves[id].pack, land.state.moves[id].set_up, land.state.moves[id].ats.size()], [was.pack, was.set_up, was.ats.size()], "and nothing else changes")
+	var changes := land.take_changes()
+	t.eq(news_of(changes, "move_off"), [], "it isn't called off")
+	t.eq(news_of(changes, "move_plan").size(), 1, "everyone hears of it again")
+	var lone := put({"what": "pile", "cell": Vector2i(40, 26), "turn": 0, "slots": [{"item": "wood", "count": 3}]})
+	land.stand(SAM, Vector2(42.5, 28.5))
+	id = land.state.next_id
+	t.eq(land.request(SAM, "plan_move", {"ids": [lone], "ats": [], "off": Vector2i(2, 0)}), "", "")
+	land.take_changes()
+	land.set_build(lone, {"slots": Bag.empty(1)})
+	t.ok(not land.state.moves.has(id), "nothing's left, so the move goes")
+	t.eq(news_of(land.take_changes(), "move_off").size(), 1, "with a note")
+
+
+# Jo marks a crate of Jo's, and Sam plans its move: Jo can't clear the mark till the move's called off.
+func test_unmarking_whats_in_a_move_is_refused(t):
+	begin()
+	var crate := put({"what": "crate", "cell": Vector2i(52, 26), "turn": 0, "slots": Bag.empty(4)}, JO)
+	t.eq(land.request(JO, "mark", {"ids": [crate], "ats": []}), "", "Jo marks it")
+	var id: int = land.state.next_id
+	t.eq(land.request(SAM, "plan_move", {"ids": [crate], "ats": [], "off": Vector2i(0, 2)}), "", "Sam plans its move")
+	t.eq(land.request(JO, "unmark", {"ids": [crate], "ats": []}), Shifting.CALL_OFF_FIRST, "")
+	t.ok(land.state.marks.has(crate), "the mark stays")
+	t.eq(land.request(JO, "call_off_move", {"id": id}), "", "")
+	t.eq(land.request(JO, "unmark", {"ids": [crate], "ats": []}), "", "once it's called off")
+	t.ok(not land.state.marks.has(crate), "")
+
+
+# Where a move's landing, nothing's dug, planted or dropped, and nothing's spilled there.
+func test_a_landing_is_kept_clear(t):
+	begin()
+	var crate := put({"what": "crate", "cell": Vector2i(40, 26), "turn": 0, "slots": Bag.empty(4)})
+	var to := Vector2i(43, 26)
+	land.state.soil[to + Vector2i(1, 0)] = {"what": ""}
+	t.eq(land.request(SAM, "plan_move", {"ids": [crate], "ats": [], "off": Vector2i(3, 0)}), "", "")
+	t.eq(land.request(SAM, "plan_move", {"ids": [put({"what": "crate", "cell": Vector2i(40, 30), "turn": 0, "slots": Bag.empty(4)})], "ats": [], "off": Vector2i(4, 0)}), "", "")
+	t.eq(Farming.why_not_till(land.state, to), Shifting.MOVE_HERE, "no digging")
+	land.stand(SAM, Vector2(to) + Vector2(0.5, 1.5))
+	give(SAM, {"radish_seeds": 1, "wood": 5})
+	var bar: Array = land.state.people[SAM].bar
+	var seeds: int = bar.find_custom(func(one): return one != null and one.item == "radish_seeds")
+	land.state.soil[to] = {"what": ""}
+	land._time += 1.0
+	t.eq(land.request(SAM, "tend", {"cell": to, "slot": seeds}), Shifting.MOVE_HERE, "no planting")
+	land.state.soil.erase(to)
+	var wood: int = bar.find_custom(func(one): return one != null and one.item == "wood")
+	t.ok(land.request(SAM, "drop", {"cell": to, "slot": wood, "many": 1}) != "", "no dropping")
+	t.ok(not land._spill_spots(SAM, {"wood": 1}).values().has(to), "nothing spilled there")
+	land.stand(SAM, Vector2(44.5, 30.5))
+	t.ok(not land._spill_spots(SAM, {"wood": 1}).values().has(Vector2i(44, 30)), "nor where the other lands")
+	for spot in Trips.spill_plan(land.state, to, "wood", 1, {}):
+		t.ok(spot.cell != to, "staff don't spill there either")
+
+
+# Someone standing where a move lands doesn't stop it being planned; it waits for them at the finish.
+func test_someone_standing_there_doesnt_stop_planning(t):
+	begin()
+	var crate := put({"what": "crate", "cell": Vector2i(40, 26), "turn": 0, "slots": Bag.empty(4)})
+	land.stand(JO, Vector2(42.5, 26.5))
+	t.eq(land.request(SAM, "plan_move", {"ids": [crate], "ats": [], "off": Vector2i(2, 0)}), "", "planned")
+	t.eq(land.request(SAM, "plan_move", {"ids": [put({"what": "crate", "cell": Vector2i(40, 30), "turn": 0, "slots": Bag.empty(4)})], "ats": [], "to": {"cell": Vector2i(42, 26), "turn": 0}}), Homestead.PLANNED, "")

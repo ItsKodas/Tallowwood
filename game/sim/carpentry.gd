@@ -533,12 +533,15 @@ func mark(name: String, ids: Array, ats: Array) -> String:
 	return why
 
 
-# My own marks clear from anywhere, and a friend's only from close by.
+# My own marks clear from anywhere, and a friend's only from close by. Not on anything in a planned move, as the move may
+# need them: that's called off first.
 func unmark(name: String, ids: Array, ats: Array) -> String:
 	var state := _home().state
 	var spot := _home().spot_of(name)
+	var busy := Shifting.moving(state)
+	var in_moves: Array = (ids + ats).filter(func(key): return state.marks.has(key) and (busy.ids.has(key) if key is int else busy.ats.has(key)))
 	var keys: Array = (ids + ats).filter(func(key):
-		if not state.marks.has(key):
+		if not state.marks.has(key) or in_moves.has(key):
 			return false
 		if state.marks[key].by == name:
 			return true
@@ -546,9 +549,9 @@ func unmark(name: String, ids: Array, ats: Array) -> String:
 		return far <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
 	if not keys.is_empty():
 		_home().change({"do": "marks", "by": name, "keys": keys, "on": false})
-	elif (ids + ats).any(func(key): return state.marks.has(key)):
+	elif (ids + ats).any(func(key): return state.marks.has(key) and not in_moves.has(key)):
 		return Homestead.TOO_FAR
-	return ""
+	return Shifting.CALL_OFF_FIRST if not in_moves.is_empty() else ""
 
 
 # The keys of those that are there to mark: builds and planned builds by id, and pieces and plans by where they are.
