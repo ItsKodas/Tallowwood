@@ -2606,8 +2606,7 @@ func dusk_by_the_counter(t, luck := 0, ids := 0) -> void:
 		land.stand(name, Vector2(42.5, 20.5))
 	land.stand(SAM, Vector2(43.5, 20.5))
 	pave(Vector2i(40, 10), Vector2i(41, 15))
-	var counter := put("counter", Vector2i(42, 12))
-	put("menu_board", Vector2i(42, 10), 0, {"menu": ["garden_salad"], "is_open": true})
+	var counter := put("counter", Vector2i(42, 12), 0, {"till": Tills.only(["garden_salad"])})
 	t.ok(land.traffic._open_counters().has(counter), "the counter's open")
 	land.state.hour = 18.5
 	land.traffic._until_next = [1.0, 2.5]
@@ -2629,7 +2628,9 @@ func dusk_by_the_counter(t, luck := 0, ids := 0) -> void:
 	var in_space := {}
 	var at_edge := {}
 	var time := 0.0
-	while time < 480.0:
+	# Nobody serves the counter, so a diner who came just before 240 s waits out all their patience, up to
+	# PATIENCE + PATIENCE_SEAT + PATIENCE_BACK for each one ahead (220 s), then walks back and leaves.
+	while time < 600.0:
 		if time >= 240.0:
 			land.traffic._until_next = [1e9, 1e9]
 			land.traffic._until_hungry = 1e9
