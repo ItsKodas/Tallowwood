@@ -3,7 +3,8 @@ extends RefCounted
 
 # What each shop needs stocked, and what the back store has to give it. Staff who stock work from this: the Stocker plans
 # trips from the needs and sources, and tidies up when nothing's needed, and helpers at a post fetch for the shop they work
-# in. Host only, and nothing here changes the state.
+# in. Trips are planned on the host only, but the note runs on every PC, for the menu board's and sign's panels and the
+# Storage app, through the same caches: so nothing here changes the state or keeps anything only the host has.
 
 # Goods a Stocker carries in a trip (stacks), and a helper at a post (stacks).
 const STACKS := 6
