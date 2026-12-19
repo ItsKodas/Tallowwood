@@ -11,9 +11,10 @@ and what came back.
 **Architecture:**
 - **One world, two places.** Each person gets `where`: `"stop"`, `"riding"` or `"town"`.
   - Everyone connected stays `here`, so the clock never stops (`Homestead.tick` returns early when nobody is here,
-    homestead.gd:2296).
-  - `people_here()` changes meaning to "here and at the stop", so every check at the stop, including ones Business
-    Management adds, leaves out friends in town.
+    homestead.gd:2419).
+  - `people_here()` changes meaning to "here and at the stop". The other checks at the stop, Business Management's
+    included, read `person.here` plus a distance, which a far-off town or riding spot always fails, so they leave out
+    friends in town too.
   - A new `connected()` (everyone here, wherever they are) drives only the clock, sleep and fast-forward.
 - **Far off in the host's eyes.** The host keeps town players at `Town.OFFSET` (1,000 cells along) plus their place in
   the town, and riders at `Town.RIDING_SPOT`. Every reach, serving, pallet and blocking check is then simply too far, and
@@ -42,11 +43,10 @@ the spec's step 1, "first the taxi, a bare street, the sign writer and the secon
 and 3 are outlined at the end.
 
 **Depends on:**
-- **Business Management step 1a** (tills, the Y screen, the Business app gone), merged into local main. If it isn't, stop
-  and ask. Step 1b (`Staff.MOST` = 4, staff zones) is wanted but doesn't block.
-- **Car parks step 3,** if it has merged by then: re-check every `sim/traffic.gd` line this plan cites (`_get_up`,
-  `_listeners`, the bell) against main before Task 3.
-- After both merge, re-list every `people_here()` call (13 today) and decide each one: at the stop, or `connected()`.
+- **Business Management step 1a** (tills, the Y screen, the Business app gone) and **car parks step 3** are merged into
+  local main (9e46469). Step 1b (`Staff.MOST` = 4, staff zones) is wanted but doesn't block.
+- Line numbers were re-checked against the code on 20 December 2026 (`.superpowers/sdd/.../recheck.md`). Deeper cooking
+  isn't merged yet: re-check kitchen.gd and plate lines if it merges first.
 
 **Where to work:**
 - A fresh worktree from `main`, made when building starts. Never push.
@@ -330,7 +330,7 @@ func test_shops_and_hours(t):
 
 - `neon_open` lights, and counts, only while the place is open (`state.is_closed` false). The other neon and both lamps
   light, and count, at night, as the lantern does.
-- Small things go on tables and window ledges the way the radio does (copy `wireless`'s `"rides"` rules). There's no
+- Small things go on tables and window ledges the way the radio does (add their kinds to `Tops.RIDERS`, tops.gd:20, and give their builds a `"foot"`, as `wireless` has, things.gd:220). There's no
   hanging on walls.
 
 The rule in `Rest` (where `around()` gathers what's near a seat):
@@ -394,8 +394,9 @@ func test_neon_open_counts_only_while_open(t):
 	...
 
 func test_town_things_cant_be_placed_or_planned(t):
-	t.eq(land.request(SAM, "place", {"build": {"what": "find_bowser", "at": Vector2i(10, 10)}}), Homestead.NONSENSE)
-	t.eq(land.request(SAM, "want", {"build": {"what": "neon_star", "at": Vector2i(10, 10)}}), Homestead.NONSENSE)
+	# SAM has plenty of money and every material first, so the only reason left to refuse is the town rule.
+	t.eq(land.request(SAM, "place", {"what": "find_bowser", "cell": Vector2i(10, 10), "turn": 0}), Homestead.NONSENSE)
+	t.eq(land.request(SAM, "want", {"what": "neon_star", "cell": Vector2i(10, 10), "turn": 0}), Homestead.NONSENSE)
 
 func test_setting_one_down_gives_no_credit(t):
 	# SAM sets a neon star down from the hotbar: the build has by "", and Rest.remark beside it never names SAM.
@@ -408,11 +409,12 @@ func test_setting_one_down_gives_no_credit(t):
   - Town builds are 1×1, apart from the bowser, the bus bench and the boards (2×1).
   - `_place` and carpentry's `want` return `NONSENSE` for `"in": "Town"`. `_set_down` sets `by: ""` for them.
   - Update `test_storing.gd` for the new tag, and any test listing build kinds to skip `"in": "Town"`.
-- [ ] **Step 4:** Run `test_town_stock.gd`, `test_town_layout.gd`, `test_storing.gd`, `test_rest*.gd` and the whole suite.
-  Expect PASS.
-- [ ] **Step 5: Business Management's tills.** Find where a till's sell list takes items. If it accepts anything outside
-  `Things.GOODS` and the dishes, refuse `TownStock.is_town(item)` with "That's not for sale.", plus a test. The road sign
-  promotes from tills' lists, so that covers it too.
+- [ ] **Step 4:** Run `test_town_stock.gd`, `test_town_layout.gd`, `test_storing.gd`, `test_rest.gd`, `test_strings.gd` and the
+  whole suite. Expect PASS.
+- [ ] **Step 5: Business Management's tills.** In `Tills.can_list` (tills.gd:39), return false for
+  `TownStock.is_town(thing)`. `till_sells` then answers `Tills.NOT_SOLD_THERE` ("That can't be sold there."). Test:
+  `till_sells` with `neon_star` gives `Tills.NOT_SOLD_THERE`. The road sign promotes from tills' lists, so that covers it
+  too.
 - [ ] **Step 6: Commit** "Town: Lorna's neon and boards, Bert's finds, counted after what friends made, and only once".
 
 ---
@@ -435,28 +437,34 @@ func test_setting_one_down_gives_no_credit(t):
     - Calls `_let_go` first, before `where` changes, when leaving the stop.
     - Sets `person.where`, `person.landed = spot` (sim coords), bumps `person.moves`, and sets `_spots[name] = spot`.
   - `func Homestead._let_go(name: String) -> void`: the part of `go_away` that frees what someone holds at the stop
-    (`_put_back`, `heading`, `making.put_away`, `rescue.forget`, seat, bed, `out`), shared by both. Plates never leave
+    (`_put_back`, `heading`, `making.put_away`, `rescue.forget`, seat, bed, `out`, and a chat they're in, as
+    `traffic.chat_over`), shared by both. It leaves `_spots` and `_till_edits` alone: Y works from town and the cab, and
+    `till_news` reads `_till_edits`. Only `go_away` erases them. Plates never leave
     the stop, because `hop_in` refuses while holding them.
   - `Homestead.ANYWHERE: Array[String]`: actions allowed from town or a cab.
   - `Homestead.AWAY := "You're not at the stop."` and `Homestead.IN_THE_CAB := "You're in the cab."`
 
 Rules:
-- **`Homestead.people_here()` means the stop.** Today's calls:
-  - Keep it (the stop): `spots_here` (homestead.gd:660), the crowd's players (:2305), `more_hands` (:2504),
-    `rescue._lands_by` (rescue.gd:80).
-  - Change to `connected()`: the clock gate (:2296) and the night skip (:2317).
-  - `end_day` (:2411, :2431) keeps it, because `end_day` now starts by sending everyone home (Task 6's
+- **`Homestead.people_here()` means the stop.** Its calls on 20 December 2026:
+  - Keep it (the stop): `spots_here` (homestead.gd:716), the crowd's players (:2428), `more_hands` (:2629),
+    `rescue._lands_by` (rescue.gd:80), and car parks' `_people_by_square` (traffic.gd:1751).
+  - Change to `connected()`: the clock gate (:2419) and the night skip (:2440). `is_fast_forward` and `is_hurrying`
+    already read `person.here`, so they need no change.
+  - `end_day` (:2536, :2556) keeps it, because `end_day` now starts by sending everyone home (Task 6's
     `taxi.bring_everyone_home()`, called first).
-  - `Session.people_here()` (session.gd:539, around.gd:362/689/725, main.gd:1401/2184, overlay.gd:143) is a different
-    function and keeps meaning everyone connected.
-  - Re-check every call after Business Management and car parks merge, and list each decision in the task's report.
-- **`spots_here()`, `more_hands()`, the crowd's players, `Traffic._listeners` and the bell** use `people_here()`, so friends
-  in town are never near anything at the stop.
+  - `Session.people_here()` (session.gd:148, :543, around.gd:362/689/725, main.gd:1419/2235, overlay.gd:149) is a
+    different function and keeps meaning everyone connected.
+  - Re-check the lines when building, and list each decision in the task's report.
+- **`spots_here()`, `more_hands()`, the crowd's players and `Traffic._people_by_square`** use `people_here()`.
+  `_listeners`, the bell, `_remark_to_neighbours`, `could_serve` and both `_is_player_at`s (staff.gd, trips.gd) read
+  `person.here` with a distance, which a far-off spot always fails, so leave them. Pin it with a `could_serve` check in
+  `test_friends_in_town_dont_make_the_stop_busier`.
 - **`ANYWHERE`:** `carry_move`, `carry_send`, `wear_pack`, `shift`, `light`, `order`, `cancel_order`, `zone`,
   `zone_paint`, `not_for_sale`, `put_in_zone`, `private`, `takes`, `paste_takes`, `keep`, `let_go`, `staff_set`,
   `drop_contact`, `ring`, `offer_work`, `parking`, `no_parking`, `chat_over`.
   - Phone and setup things only.
-  - Add Business Management's Y-screen requests, by the names its session gives.
+  - Business Management's Y requests: `till_sells`, `till_open`, `till_news`, `open_up` (`keep`, `let_go` and
+    `staff_set` are listed above).
 - **The gate in `_request`,** after the asleep check:
   - Someone in town may use `ANYWHERE` plus the town's own actions (Tasks 6 and 8). Anything else gets `AWAY`.
   - A rider may use `ANYWHERE` plus `taxi_go` and `taxi_hop_out`. Anything else gets `IN_THE_CAB`.
@@ -548,7 +556,8 @@ fill them by hand here.)
 
 - [ ] **Step 2:** Run. Expect FAIL.
 - [ ] **Step 3:** Implement the functions, the gate, the session rules and the rename entries.
-- [ ] **Step 4:** Run `test_where.gd`, `test_rename.gd`, `test_session.gd`, `test_playing_together*.gd` and the whole
+- [ ] **Step 4:** Run `test_where.gd`, `test_rename.gd`, `test_session.gd` (it and `test_rename.gd` use
+  `playing_together.gd`) and the whole
   suite. Expect PASS.
 - [ ] **Step 5: Commit** "Town: three places, and only the stop's people count at the stop".
 
@@ -602,7 +611,8 @@ fill them by hand here.)
     - `_on_changed` keeps `Session.state` up to date but skips every call that redraws the stop (`_houses.change()` at
       main.gd:333, 763, 770, 793, `_builds`, lights).
     - No floating words or coins from the stop: `came_round`, `made`, `made_dish`, `emptied`, `_float_goods`,
-      `chat_line`, sale coins and drivers' words.
+      `chat_line`, sale coins and drivers' words, and Business Management's queue rings and ticket marks
+      (overlay.gd:252, from `Main.queue_rings()`).
     - `strings_shown()`, storm lamps by day (sky.gd:162) and the highway's spots come from the town while it's shown.
     - The per-frame visibility of `_wishes` and `_move_looks` (main.gd:380-381) is also false while away.
     - Hovering and pointing only find people in my place (hands.gd:661 checks `visible` only), and `please_near` on
@@ -611,8 +621,12 @@ fill them by hand here.)
       build at the same cells as my town spot.
     - The host's own road (fed by a local signal, session.gd:394, main.gd:266) isn't stepped while the host is away.
   - **Hands stands down away from the stop.** Tools, swinging, build mode (B), the map (M), crafting (C), storage panels and
-    the Last Table are off, with `Homestead.AWAY` as the hint where a key is pressed. In town, walking, the phone, the
-    backpack (I), Esc and F still work. Riding, only the phone, the backpack and Esc work, and my figure doesn't move.
+    are off, with `Homestead.AWAY` as the hint where a key is pressed. In town, walking, the phone, the backpack (I),
+    Business (Y), Esc and F still work. Riding, only the phone, the backpack, Y and Esc work, and my figure doesn't move.
+  - **Y away from the stop.** Its requests are in ANYWHERE. Away from the stop, Y opens on the first zone (not
+    `BusinessPanel.zone_for(state, folks.spot)`, main.gd:1200), the zone hint (main.gd:1524-1527) is skipped, "Show me
+    where" post picking (main.gd:1202-1205, 1451-1456) is refused with `Homestead.AWAY`, and till outlines
+    (`hands.show_outlines`) aren't drawn.
   - `TownGround.show(street: Dictionary)`: bitumen, kerbs, footpaths, verandahs (timber posts and a low iron roof), the
     facades' painted words, the newsagency's neon kookaburra, the TALLOWWOOD sign and the gums.
   - `TownFolk`:
@@ -649,7 +663,8 @@ func test_stop_changes_wait_while_in_town(t):
 
 - [ ] **Step 2:** Run. Expect FAIL.
 - [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run `test_town_view.gd`, `test_folks*.gd`, `test_hands*.gd`, `test_houses*.gd` and the whole suite.
+- [ ] **Step 4:** Run `test_town_view.gd`, `test_roofs.gd`, `test_hold_f.gd`, `test_pointing.gd`,
+  `test_key_actions.gd`, `test_business_panel.gd`, `test_swap_with_walking.gd`, `test_top_down.gd` and the whole suite.
   Expect PASS.
 - [ ] **Step 5: In a game window, see it working.** Write a try-out script in the scratchpad that hosts alone and calls
   `send_to(me, IN_TOWN, …)` and back.
@@ -764,7 +779,9 @@ The life of a cab to town:
        news `leaving`.
    - **When someone drops out** (`go_away` calls `forget`), they leave `riders` and `holds`, and `by` passes on.
 4. **At `until`, with riders:**
-   - The fare, `mini(FARE, state.money)`, is paid (as `Orders._pay`).
+   - The fare, `mini(FARE, state.money)`, is paid with `Homestead.pay_town(amount: int) -> void`
+     (new, used by Task 8 too): money goes down by `amount` and `today.town` goes up by it, through `change()` (not `today.spent`, which the morning card shows as "Orders"). `_blank_day`
+     (homestead.gd:319) gains `"town": 0`, and profit subtracts it (homestead.gd:2553).
    - The cab is `doing: "going"`, `at = now + RIDE`, plus news `left`.
 5. **At `until`, with none:** the cab is emptied, there's no fare, and `empty_until = now + AFTER_EMPTY`.
 6. **When the ride ends:**
@@ -984,8 +1001,8 @@ func test_ten_long_names_fit(t):
 - Create: `sim/town_trade.gd` (`class_name TownTrade`, held by `Homestead` as `town_trade`).
 - Modify: `sim/homestead.gd` (request `"buy"`; `_init` fills `state.town`), `rules/pages.gd` (a hidden `"town"`
   business), `sim/orders.gd` (town orders don't count or cancel; the delivered news carries `buyers`),
-  `view/panels/phone/delivery_app.gd` and every phone screen that lists businesses (skip `hidden`, and skip
-  `from == "town"` orders in lists and counts).
+  `view/panels/phone/delivery_app.gd` (its business list at :57 skips `hidden`; the order count at :174 and the order
+  cards at :186-199 skip `from == "town"`).
 - Test: `tests/test_town_trade.gd`.
 
 **Interfaces:**
@@ -999,8 +1016,10 @@ func test_ten_long_names_fit(t):
   - `TownTrade.buy(name: String, display: int, deliver: bool) -> String`: request `"buy"` with
     `{"display": int, "deliver": bool}`.
   - `static func TownTrade.on_display(in_state: Dictionary, display: int) -> String`: the item there now, or "".
-  - `Pages.BUSINESSES["town"]`: every field the phone screens read (`name: "From town"`, `short: "Town"`, `about: ""`,
-    `sells: {}`), plus `"hidden": true`, and both ways at `{"days": 1, "hour": TownStock.PALLET_HOUR, "fee": 0}`.
+  - `Pages.BUSINESSES["town"] := {"name": "From town", "short": "Town", "about": "", "phone": "", "righto": "",
+    "icon": "taxi", "sells": {}, "hidden": true, "standard": {"days": 1, "hour": TownStock.PALLET_HOUR, "fee": 0},
+    "express": {"days": 1, "hour": TownStock.PALLET_HOUR, "fee": 0}}`. `BusinessRow`, Main's `ordered` and
+    `delivered` news and `Pages.due`/`Pages.fee` read these fields.
   - Today's town order: `{from: "town", goods, paid, by: first buyer, buyers: [names], due, is_out: false}`. There's at
     most one with `from == "town"` and `due` tomorrow.
   - News: `{"do": "town_bought", "by": name, "item": item, "is_coming": bool}`.
@@ -1019,7 +1038,7 @@ func test_ten_long_names_fit(t):
    `FULL := "No room in your bag. Put it on tomorrow's town pallet?"` without paying.
 8. **Big, or `deliver`:** add it to today's town order, made if there's none. If that would pass `Pages.STACKS`, return
    `PALLET_FULL := "That's tomorrow's town pallet full. Come back another day."`
-9. **Paying:** pay as `Orders._pay`.
+9. **Paying:** `Homestead.pay_town(price)` (Task 6): money down, `today.town` up.
    - A find goes into `found` with `{by: name, day}`, and its `shown` slot becomes "". Ordinary pieces stay shown.
    - Add it to `trips[name].carried` or `.coming`, plus `town_bought` news.
 - **The pallet:**
@@ -1074,7 +1093,7 @@ func test_buying_from_the_stop_is_refused(t):
 
 - [ ] **Step 2:** Run. Expect FAIL.
 - [ ] **Step 3:** Implement `TownTrade`, the hidden business and the order rules.
-- [ ] **Step 4:** Run `test_town_trade.gd`, `test_orders*.gd`, `test_delivery*.gd`, `test_phone*.gd` and the whole suite.
+- [ ] **Step 4:** Run `test_town_trade.gd`, `test_orders.gd`, `test_phone.gd`, `test_phone_screens.gd` and the whole suite.
   Expect PASS.
 - [ ] **Step 5: Commit** "Town: buy what you find, carry it home or get it on tomorrow's free town pallet".
 
@@ -1188,8 +1207,8 @@ func test_trips_are_forgotten_overnight(t):
 - **Where each line shows (Main `_on_changed`):**
   - `taxi` lines show through `around.news.say` to the players each names.
   - `back` shows to everyone at the stop.
-  - The morning card's Orders line leaves out fares and town buys. They show as their own line, "Town: $55", when
-    there were any.
+  - The morning card's Orders line (`today.spent`) never had fares or town buys in it. They show as their own line from
+    `today.town`, "Town: $55", when there were any.
   - The `delivered` line for `from == "town"` uses `TownWords.pallet(change.buyers)` + ". Click the pallet by the road
     to unpack it".
 
@@ -1251,7 +1270,7 @@ func test_every_town_line_fits(t):
     - Bert's things: its line ("Off a servo that shut in '78.");
     - the price;
     - "Fits in your bag", or "Comes on tomorrow's town pallet, free";
-    - "You've got $230. Tonight's wages: $96." (money and the staff's wages tonight, as the Staff screen totals them);
+    - "You've got $230. Tonight's wages: $96." (money, and today's staff cost, `Staff.day_cost(state)`, as Y's Today tab shows it);
     - a one-off ends with "One of a kind. Bert won't see another.";
     - **Buy** and **Leave it**.
     - After a `FULL` answer, the Buy button becomes **Put it on the pallet**, which asks again with `deliver: true`.
