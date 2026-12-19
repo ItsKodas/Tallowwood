@@ -86,8 +86,7 @@ func test_some_cars_are_a_four_wd(t):
 		if paint != VehicleLook.SILVER:
 			t.ok(paint in VehicleLook.CABS, "the rest in a car colour: %s" % paint)
 			others[paint] = true
-	t.ok(others.size() >= 3, "and not all the same one: %d" % others.size())
-	t.ok(not range(60).any(func(id): return VehicleLook.CABS[id % VehicleLook.CABS.size()] == VehicleLook.SILVER), "no station wagon is silver")
+	t.eq(others.size(), VehicleLook.CABS.size(), "in every colour")
 	var look := VehicleLook.new({"kind": "car", "id": fours[0], "col": false})
 	t.ok(look.shapes()[0].mesh.get_aabb().end.y > 0.95, "taller than a station wagon")
 	look.free()
@@ -100,16 +99,20 @@ func test_the_four_wd_looks_like_the_owners(t):
 	var look := VehicleLook.new({"kind": "car", "id": id, "col": false})
 	var colors: PackedColorArray = look.shapes()[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 	t.ok(VehicleLook.SILVER in colors, "silver")
-	t.ok(VehicleLook.TINT in colors and not VehicleLook.GLASS in colors, "tinted glass")
+	t.ok(VehicleLook.TINT in colors and VehicleLook.WINDSCREEN in colors and not VehicleLook.GLASS in colors, "tinted glass")
 	t.ok(VehicleLook.PLASTIC in colors and not VehicleLook.CHROME in colors, "black plastic, no chrome")
 	for lamp in [VehicleLook.AMBER, VehicleLook.HEADLIGHT, VehicleLook.TAIL]:
 		t.ok(Blocks.lamp(lamp) in colors, "lights up at night: %s" % lamp)
 	for wheel in look._turning:
 		t.eq(wheel.mesh, VehicleLook.wheel_mesh(0.21, "all_terrain"), "all-terrain tyres")
+	var tread: Array = Array(look._turning[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]).map(func(p): return Vector2(p.x, p.y).length())
+	t.ok(tread.max() <= 0.21 * 1.01, "the tread reaches the road and no further: %.3f" % tread.max())
 	look.free()
 	var wagon := VehicleLook.new({"kind": "car", "id": 1, "col": false})
 	t.ok(wagon._turning[0].mesh != VehicleLook.wheel_mesh(0.17, "all_terrain"), "a station wagon's are ordinary")
-	t.ok(VehicleLook.GLASS in wagon.shapes()[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR], "and its glass is clear")
+	var wagon_colors: PackedColorArray = wagon.shapes()[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	t.ok(VehicleLook.GLASS in wagon_colors, "and its glass is clear")
+	t.ok(not VehicleLook.SILVER in wagon_colors, "and it's never silver")
 	wagon.free()
 
 
@@ -136,7 +139,8 @@ func test_wheels_turn_as_it_goes(t):
 # Hubs aren't all alike.
 func test_hubs_differ(t):
 	var hubs := {}
-	for id in 12:
+	# Only station wagons: a 4WD always has the same.
+	for id in [0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 16, 17]:
 		var look := VehicleLook.new({"kind": "car", "id": id, "col": false})
 		hubs[look._turning[0].mesh] = true
 		look.free()
