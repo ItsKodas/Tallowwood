@@ -14,9 +14,6 @@ version, and the title screen says which one you've got.
 - Rename a character and it's renamed in every land the next time they arrive, for everyone there: "Sam is Samuel now."
 - Coming back to a land from before this, your name and looks are brought in line with your character's the first time
   you return, so a name or look you picked differently in some lands changes there. Your clothes stay.
-- Tab opens your backpack and your phone side by side, with your clothes stacked beside you (their names show when you
-  point at them). P and the phone button open it too. The phone has a back arrow, a home button and Close along the
-  bottom, and the Back buttons at the top of apps are gone. While the phone is sideways the backpack hides.
 - Build mode has a Follow me switch beside Top-down: while it's on, the camera stays on you as you walk. Panning away
   switches it off, and it remembers how you left it.
 - A stick stockpile holds 600 sticks in tied bundles, like the log and hay stockpiles. It takes the wood rack's place in
@@ -28,6 +25,12 @@ version, and the title screen says which one you've got.
   bed or swag you sit on its edge, swing your legs up and lie back. Getting up is the same backwards.
 - Getting into bed, you walk round to a side with no wall, or climb in over the foot if both sides are walled. Nobody
   walks through a wall to bed any more, and everyone playing sees you get in the same side.
+- Tab (or P) opens the phone and I opens your backpack. In build mode Tab still switches between Plan and Build. If you'd
+  put Tab on something yourself, it stays there and the phone keeps P.
+- The phone has a back arrow, a home button and Close along the bottom, and the Back buttons at the top of apps are
+  gone.
+- Swap with walking is now on to start with: in build mode the walking keys move the view and the arrows walk you. If
+  you'd turned it off yourself it stays off, and Reset in Settings → Controls turns it back on.
 
 ## 0.6.0 (19 December 2026)
 

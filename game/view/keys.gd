@@ -35,9 +35,9 @@ const ACTIONS := [
 	{"id": "hotbar_8", "group": "Hands", "name": "Hotbar 8", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_8}], "heard": [ON_FOOT, MAP]},
 	{"id": "hotbar_9", "group": "Hands", "name": "Hotbar 9", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_9}], "heard": [ON_FOOT, MAP]},
 	{"id": "off_hand", "group": "Hands", "name": "Off hand", "tip": "Pick the Off hand, beside the hotbar", "keys": [{"key": KEY_0}], "heard": [ON_FOOT, MAP]},
-	{"id": "backpack", "group": "Panels", "name": "Backpack", "tip": "Your character, backpack and phone{also}", "keys": [{"key": KEY_TAB}, {"key": KEY_I}], "heard": [ON_FOOT]},
+	{"id": "backpack", "group": "Panels", "name": "Backpack", "tip": "Your character and backpack{also}", "keys": [{"key": KEY_I}], "heard": [ON_FOOT]},
 	{"id": "craft", "group": "Panels", "name": "Craft", "tip": "Craft, by hand or at a workbench beside you", "keys": [{"key": KEY_C}], "heard": [ON_FOOT]},
-	{"id": "phone", "group": "Panels", "name": "Phone", "tip": "Your phone: order deliveries, run the business, ring people", "keys": [{"key": KEY_P}], "heard": [ON_FOOT]},
+	{"id": "phone", "group": "Panels", "name": "Phone", "tip": "Your phone: order deliveries, run the business, ring people{also}", "keys": [{"key": KEY_TAB}, {"key": KEY_P}], "heard": [ON_FOOT]},
 	{"id": "map", "group": "Panels", "name": "Map", "tip": "The big map", "keys": [{"key": KEY_M}], "heard": [ON_FOOT, MAP]},
 	{"id": "build_mode", "group": "Panels", "name": "Build mode", "tip": "Build mode", "keys": [{"key": KEY_B}], "heard": [ON_FOOT, BUILD, MAP]},
 	{"id": "sleep", "group": "Panels", "name": "Sleep", "tip": "Sleep, from 8:00 pm", "keys": [{"key": KEY_Z}], "heard": [ON_FOOT]},
@@ -46,10 +46,10 @@ const ACTIONS := [
 	{"id": "zoom_out", "group": "Camera", "name": "Zoom out", "tip": "Zoom. Ctrl + scroll does it too", "keys": [{"key": KEY_MINUS}, {"key": KEY_KP_SUBTRACT}], "heard": [ON_FOOT, BUILD]},
 	{"id": "zoom_in", "group": "Camera", "name": "Zoom in", "tip": "Zoom. Ctrl + scroll does it too", "keys": [{"key": KEY_EQUAL}, {"key": KEY_KP_ADD}], "heard": [ON_FOOT, BUILD]},
 	{"id": "show_names", "group": "Camera", "name": "Show names", "tip": "Hold to see names", "keys": [{"key": KEY_N}], "heard": [ON_FOOT, BUILD]},
-	{"id": "pan_up", "group": "Build mode", "name": "Pan up", "tip": "Move the view. Swap with walking, above, swaps these and the walking keys", "keys": [{"key": KEY_UP}], "heard": [BUILD]},
-	{"id": "pan_left", "group": "Build mode", "name": "Pan left", "tip": "Move the view. Swap with walking, above, swaps these and the walking keys", "keys": [{"key": KEY_LEFT}], "heard": [BUILD]},
-	{"id": "pan_down", "group": "Build mode", "name": "Pan down", "tip": "Move the view. Swap with walking, above, swaps these and the walking keys", "keys": [{"key": KEY_DOWN}], "heard": [BUILD]},
-	{"id": "pan_right", "group": "Build mode", "name": "Pan right", "tip": "Move the view. Swap with walking, above, swaps these and the walking keys", "keys": [{"key": KEY_RIGHT}], "heard": [BUILD]},
+	{"id": "pan_up", "group": "Build mode", "name": "Pan up", "tip": "Walk me in build mode while Swap with walking, above, is on, as it is to start with. Off, these move the view", "keys": [{"key": KEY_UP}], "heard": [BUILD]},
+	{"id": "pan_left", "group": "Build mode", "name": "Pan left", "tip": "Walk me in build mode while Swap with walking, above, is on, as it is to start with. Off, these move the view", "keys": [{"key": KEY_LEFT}], "heard": [BUILD]},
+	{"id": "pan_down", "group": "Build mode", "name": "Pan down", "tip": "Walk me in build mode while Swap with walking, above, is on, as it is to start with. Off, these move the view", "keys": [{"key": KEY_DOWN}], "heard": [BUILD]},
+	{"id": "pan_right", "group": "Build mode", "name": "Pan right", "tip": "Walk me in build mode while Swap with walking, above, is on, as it is to start with. Off, these move the view", "keys": [{"key": KEY_RIGHT}], "heard": [BUILD]},
 	{"id": "back_to_me", "group": "Build mode", "name": "Back to me", "tip": "Bring the view back to me", "keys": [{"key": KEY_SPACE}], "heard": [BUILD]},
 	{"id": "plan_build", "group": "Build mode", "name": "Plan / Build", "tip": "Switch between planning and building", "keys": [{"key": KEY_TAB}], "heard": [BUILD]},
 	{"id": "top_down", "group": "Build mode", "name": "Top-down", "tip": "Look straight down", "keys": [{"key": KEY_V}], "heard": [BUILD]},
@@ -63,11 +63,14 @@ const SHARED := [["walk", "place_freely"]]
 const FIXED := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_QUOTELEFT, KEY_CTRL, KEY_ALT, KEY_META]
 const BINDABLE_BUTTONS := [MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]
 const FIXED_SAY := "That key's fixed"
-const VERSION := 1
+# 2: Tab moved from the backpack to the phone. A file from before is read as it would have been then (_from_before_tab).
+const VERSION := 2
 
 static var kept_in := "user://keys.cfg"
-# Swap with walking: in build mode the walking keys move the view and the Pan keys walk. Nothing else changes.
-static var build_swap := false
+# Swap with walking: in build mode the walking keys move the view and the Pan keys walk. Nothing else changes. On for
+# anyone who never set it.
+const SWAP_DEFAULT := true
+static var build_swap := SWAP_DEFAULT
 # Bumped whenever a binding changes, so a screen showing them knows to redraw.
 static var version := 0
 # Whether keys.cfg itself said anything about build_swap.
@@ -85,7 +88,7 @@ static var _unknown := {}
 static func start(path := kept_in) -> void:
 	_now.clear()
 	_unknown.clear()
-	build_swap = false
+	build_swap = SWAP_DEFAULT
 	_swap_kept = false
 	_file_version = 0
 	for action in ACTIONS:
@@ -305,13 +308,27 @@ static func load_from(path: String) -> void:
 				_unknown[entry] = value
 		else:
 			_unknown[entry] = value
+	if _file_version < 2:
+		_from_before_tab()
+
+
+# Before version 2, Tab and I were the backpack's and P the phone's. Only changed keys were written, so a backpack or
+# phone not in the file takes the new defaults. If Tab was kept on the backpack, or given to anything else heard with the
+# phone, it stays where it was set, and the phone stays on P alone, so Tab isn't on both. A phone that was changed is left
+# as it was set.
+static func _from_before_tab() -> void:
+	if _now["phone"] != defaults("phone"):
+		return
+	var tab := {"key": KEY_TAB}
+	if ACTIONS.any(func(action): return heard_together("phone", action["id"]) and _holds(action["id"], tab)):
+		_now["phone"] = [{"key": KEY_P}]
 
 
 # Writes only the actions that aren't at their defaults, and the entries I didn't know.
 static func save(path := kept_in) -> void:
 	var file := ConfigFile.new()
 	file.set_value("keys", "version", maxi(VERSION, _file_version))
-	if build_swap or _swap_kept:
+	if build_swap != SWAP_DEFAULT or _swap_kept:
 		file.set_value("keys", "build_swap", build_swap)
 		_swap_kept = true
 	for action in ACTIONS:

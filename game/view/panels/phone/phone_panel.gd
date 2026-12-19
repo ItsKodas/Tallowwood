@@ -77,8 +77,7 @@ func _init(open_on := HOME) -> void:
 	_screen.fill = GLASS
 	_screen.line = EDGE
 	_holder.custom_minimum_size.x = SCREEN_WIDTH
-	# Its cap names Tab, the key that opens the whole pocket. P closes it too.
-	close_button = ChunkyButton.new([{"words": "Close"}, Keys.part("backpack")], func(): closed.emit())
+	close_button = ChunkyButton.new([{"words": "Close"}, Keys.part("phone")], func(): closed.emit())
 	back_button.tooltip_text = "Back"
 	home_button.tooltip_text = "Home"
 	_back_end.add_child(back_button)
@@ -227,12 +226,6 @@ func fit(within: Vector2) -> void:
 
 func _room() -> Vector2:
 	return room if room.is_finite() else get_viewport_rect().size - Vector2.ONE * Hud.MARGIN * 2.0
-
-
-# How far through its turn it's drawn this frame. Whatever places it each frame does so before my _process moves the turn
-# on, so this is where the turn will be once it has.
-func turned_this_frame() -> float:
-	return _turned if _turned >= 1.0 else minf(_turned + get_process_delta_time() / TURN_SECONDS, 1.0)
 
 
 func _process(delta: float) -> void:

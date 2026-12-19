@@ -369,9 +369,9 @@ func _process(delta: float) -> void:
 	news.over = _main.hud.top_of_bar() if Session.is_in() and _main.hud.is_visible_in_tree() else size.y - News.MARGIN
 	if _main.talk != null:
 		news.over = _main.talk.top_of_board()
-	# Not over the pocket's Close button. A sideways phone fills most of the window, so news goes over it in the middle.
-	var is_upright_pocket: bool = _main.panel is PocketPanel and not _main.panel.is_sideways()
-	news.beside = _main.panel.shown_rect().end.x - news.get_global_rect().position.x if is_upright_pocket else 0.0
+	# Not over the phone's Close button. A sideways phone fills most of the window, so news goes over it in the middle.
+	var is_upright_phone: bool = _main.panel is PhonePanel and not _main.panel.is_sideways
+	news.beside = _main.panel.get_global_rect().end.x - news.get_global_rect().position.x if is_upright_phone else 0.0
 	for card in [screen, _menu, _settings]:
 		if card is ChunkyPanel:
 			card.reset_size()
