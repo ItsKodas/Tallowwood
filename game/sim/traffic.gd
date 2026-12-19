@@ -35,6 +35,9 @@ const LOOKS_BACK := 18.5
 const LOOKS_AHEAD := 6.5
 # An ambulance goes as soon as there's half that, and everyone lets it in.
 const PUSHES_IN := 0.5
+# A car leaving a car park that's waited this long at the road's edge goes with half that too. At dusk the near lane is
+# rarely clear for the whole of it, and everyone behind on the one way out waits with it.
+const EDGES_OUT_AFTER := 10.0
 # This far through changing lanes, it's clear of whoever's parked.
 const CLEAR_AFTER := 0.62
 const IN_A_HURRY := 0.6
@@ -953,10 +956,11 @@ func _can_pull_out(vehicle: Dictionary) -> bool:
 
 # Whether it can come out onto the near lane at x, as for pulling out: nobody coming close behind it, or just in front.
 # One backing out of a car park doesn't wait for a car stopped in the near lane behind where it turns onto the road, nor for
-# one on the strip waiting for it that's clear of where it goes on the road.
+# one on the strip waiting for it that's clear of where it goes on the road. One that's waited EDGES_OUT_AFTER at the road's
+# edge needs only half the gap, as an ambulance does.
 func _road_clear_at(vehicle: Dictionary, x: float) -> bool:
-	var share := PUSHES_IN if vehicle.kind == "ambulance" else 1.0
 	var is_leaver: bool = vehicle.doing == BACKING_OUT
+	var share := PUSHES_IN if vehicle.kind == "ambulance" or is_leaver and vehicle.get("at_edge", 0.0) >= EDGES_OUT_AFTER else 1.0
 	var road := Vector2(INF, -INF)
 	for other in vehicles:
 		if other.id == vehicle.id or is_in_car_park(other) and not _is_on_the_road(other):
@@ -1218,6 +1222,8 @@ func _follow(vehicle: Dictionary, seconds: float) -> void:
 			most = minf(most, sqrt(2.0 * BRAKES * maxf(holds - at, 0.0)))
 			if at >= holds - 0.3 and vehicle.stopped_for == "":
 				vehicle.stopped_for = "road"
+			if at >= holds - 0.3 and vehicle.speed < 0.05:
+				vehicle.at_edge = vehicle.get("at_edge", 0.0) + seconds
 	var held: float = along[vehicle.held_to]
 	if vehicle.held_to < last:
 		most = minf(most, sqrt(2.0 * BRAKES * maxf(held - at, 0.0)))
@@ -1348,7 +1354,7 @@ func _wait_to_leave(vehicle: Dictionary, seconds: float) -> void:
 func _rejoin(vehicle: Dictionary) -> void:
 	_let_go(vehicle)
 	vehicle.merge({"doing": DRIVING, "y": Plot.NEAR_LANE, "way": -1, "bay": 0, "passes": true}, true)
-	for key in ["lot", "route", "facings", "along", "at", "backs", "holds", "goes", "joins", "facing", "door"]:
+	for key in ["lot", "route", "facings", "along", "at", "backs", "holds", "goes", "at_edge", "joins", "facing", "door"]:
 		vehicle.erase(key)
 
 

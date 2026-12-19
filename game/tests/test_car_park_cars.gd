@@ -1544,6 +1544,53 @@ func test_stopped_traffic_lets_a_car_out(t):
 	t.ok(roadside.x == 60.0 and roadside.speed == 0.0, "a roadside car still waits for it")
 
 
+# At dusk the near lane is seldom clear for all of LOOKS_BACK and LOOKS_AHEAD at once, and a car leaving a car park holds
+# up everyone behind it on the one way out (test_a_dusk_where_a_leaver_waits_for_the_road). With a car every 22 tiles it's
+# never clear: the leaver waits EDGES_OUT_AFTER, then goes in a gap of half that, as an ambulance does, and nobody
+# touches.
+func test_a_leaver_in_steady_traffic_edges_out(t):
+	car_park_open()
+	var car := parked_in_space()
+	back_now(car)
+	t.ok(until(car, Traffic.BACKING_OUT, 1.0), "backing out")
+	var apart := 22.0
+	var stream := []
+	var x: float = car.joins - 30.0
+	while x < Plot.SIZE.x + Traffic.BEYOND:
+		var one := quiet_car()
+		one.merge({"x": x, "cruise": Traffic.CRUISE, "speed": Traffic.CRUISE, "passes": true}, true)
+		stream.append(one)
+		x += apart
+	var next := (x - Plot.SIZE.x - Traffic.BEYOND) / Traffic.CRUISE
+	var time := 0.0
+	var waited := 0.0
+	var touched := ""
+	while time < 40.0 and car.doing == Traffic.BACKING_OUT:
+		if time >= next:
+			var one := quiet_car()
+			one.merge({"cruise": Traffic.CRUISE, "speed": Traffic.CRUISE, "passes": true}, true)
+			stream.append(one)
+			next += apart / Traffic.CRUISE
+		land.traffic.step(0.05)
+		time += 0.05
+		if not car.get("goes", false) and car.speed == 0.0 and car.at >= car.along[car.holds] - 0.3:
+			waited += 0.05
+		for one: Dictionary in stream:
+			if touched == "" and land.traffic.vehicles.has(one) and bodies_touch(car, one):
+				touched = "%d at %s and the leaver at %s at %.2f s" % [one.id, Vector2(one.x, one.y), Vector2(car.x, car.y), time]
+	# Until it's well on its way. Cars that have driven off the end of the road are gone.
+	for i in int(5.0 / 0.05):
+		land.traffic.step(0.05)
+		for one: Dictionary in stream:
+			if touched == "" and land.traffic.vehicles.has(one) and bodies_touch(car, one):
+				touched = "%d at %s and the leaver at %s after it left" % [one.id, Vector2(one.x, one.y), Vector2(car.x, car.y)]
+	t.ok(waited >= Traffic.EDGES_OUT_AFTER - 0.05, "it waited at the road's edge first: %.2f s" % waited)
+	t.ok(waited <= Traffic.EDGES_OUT_AFTER + 3.0, "and then not long: %.2f s" % waited)
+	t.eq(car.doing, Traffic.DRIVING, "it left")
+	t.eq(touched, "", "nobody touched")
+	t.eq(land.traffic.pushed_through, 0, "nobody pushed")
+
+
 func test_strip_cars_and_car_park_cars_keep_apart(t):
 	var wrong := []
 	for k in 20:
@@ -2539,6 +2586,22 @@ func test_people_checks_are_quick(t):
 
 
 func test_a_dusk_with_a_counter_by_the_car_park(t):
+	dusk_by_the_counter(t)
+
+
+# With this luck and these ids, before EDGES_OUT_AFTER, a car leaving waited 69 s at the road's edge for a gap the dusk
+# traffic seldom left, and the car park stood still behind it for 30 s, to 226 s.
+func test_a_dusk_where_a_leaver_waits_for_the_road(t):
+	dusk_by_the_counter(t, LEAVER_LUCK, 1072561)
+
+
+const LEAVER_LUCK := 1
+
+
+# A busy dusk, with an open counter beside the car park and five players about, for 240 s: the rules hold, and every car
+# leaves. With ids given, a run again: the traffic's luck, and the luck hungry drivers' dishes are shuffled with, both
+# start from luck.
+func dusk_by_the_counter(t, luck := 0, ids := 0) -> void:
 	busy_car_park()
 	for name in ["Jo", "Kit", "Lee", "Max"]:
 		land.arrive(name, Looks.clean({"name": name}))
@@ -2552,6 +2615,13 @@ func test_a_dusk_with_a_counter_by_the_car_park(t):
 	land.traffic._until_next = [1.0, 2.5]
 	land.traffic._until_hungry = 5.0
 	land.take_changes()
+	if ids > 0:
+		land.traffic._luck.seed = luck
+		land.traffic._next_id = ids
+	else:
+		# From the start of its luck, as a run again starts.
+		land.traffic._luck.seed = land.traffic._luck.seed
+	seed(land.traffic._luck.seed)
 	var again := "luck %d, ids from %d" % [land.traffic._luck.seed, land.traffic._next_id]
 	print("  a dusk by the counter: %s" % again)
 	var watch := {}
@@ -2559,6 +2629,7 @@ func test_a_dusk_with_a_counter_by_the_car_park(t):
 	var stops := {}
 	var on_road := {}
 	var in_space := {}
+	var at_edge := {}
 	var time := 0.0
 	while time < 480.0:
 		if time >= 240.0:
@@ -2579,14 +2650,15 @@ func test_a_dusk_with_a_counter_by_the_car_park(t):
 				on_road[one.id] = on_road.get(one.id, 0.0) + 0.05
 			if one.doing == Traffic.IN_SPACE and one.has("wants_out"):
 				in_space[one.id] = in_space.get(one.id, 0.0) + 0.05
+			at_edge[one.id] = maxf(at_edge.get(one.id, 0.0), one.get("at_edge", 0.0))
 		if time > 240.0 and not land.traffic.vehicles.any(func(one: Dictionary) -> bool: return one.has("lot")):
 			break
 	var stopped := 0
 	for id: int in stops:
 		stopped += stops[id].get("many", 0)
-	print("  a dusk by the counter: %d visits to the car park, %.2f stops for people a visit, %d toots, %d backstops, the longest wait on the road %.1f s, in a space to leave %.1f s, all gone at %.0f s" % [
+	print("  a dusk by the counter: %d visits to the car park, %.2f stops for people a visit, %d toots, %d backstops, the longest wait on the road %.1f s, in a space to leave %.1f s, at the road's edge to leave %.1f s, all gone at %.0f s" % [
 		visits.size(), stopped / maxf(visits.size(), 1.0), toots(), land.traffic.pushed_through, on_road.values().max() if not on_road.is_empty() else 0.0,
-		in_space.values().max() if not in_space.is_empty() else 0.0, time])
+		in_space.values().max() if not in_space.is_empty() else 0.0, at_edge.values().max() if not at_edge.is_empty() else 0.0, time])
 	t.ok(visits.size() >= 5, "cars came: %d (%s)" % [visits.size(), again])
 	t.ok(not land.traffic.vehicles.any(func(one: Dictionary) -> bool: return one.has("lot")), "every car left (%s)" % again)
 	t.eq(land.state.in_spaces, {}, "the spaces are empty (%s)" % again)
