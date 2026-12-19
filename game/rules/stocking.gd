@@ -910,8 +910,8 @@ static func tidy(state: Dictionary, from: Vector2, held: Dictionary) -> Dictiona
 			var many: int = goods[item] - holding.get(item, 0)
 			if many > 0:
 				(marked if does == STORAGE else piles).append([far, id, item, many])
-	var p := {"state": state, "held": held, "rooms": {}, "places": places, "menus": menus(state), "carried": carried, "kinds": kinds,
-		"set_up": set_up}
+	var p := {"state": state, "held": held, "rooms": {}, "places": places, "cooks": _cooks_with(state, places), "carried": carried,
+		"kinds": kinds, "set_up": set_up}
 	for sources in [marked, piles]:
 		# Nearest first, a tie to the lower id, then by the item's name.
 		sources.sort()
@@ -951,11 +951,13 @@ static func _tidy_load(p: Dictionary, sources: Array) -> Dictionary:
 		if left <= 0:
 			continue
 		var want := left
-		var keep := _kept_in_reach(p.places, p.menus, [id], item)
+		var keep := _kept_in_reach(p.places, p.cooks, [id], item)
 		var at: Vector2 = p.places.at[id] if p.places.at.has(id) else Plot.middle_of(state.builds[id])
 		var drops := []
+		# The back store's squares, nearest the source first, made the first time they're wanted (see _tidy_into).
+		var squares := []
 		while left > 0:
-			var into := _tidy_into(p, id, item, at, keep)
+			var into := _tidy_into(p, id, item, at, keep, squares)
 			if into == 0:
 				break
 			var many := mini(left, _room(p, into, item, true))
@@ -976,8 +978,9 @@ static func _tidy_load(p: Dictionary, sources: Array) -> Dictionary:
 
 
 # Where the item tidied from this source goes next, or 0: back-store storage that wants it with room, set up for it first,
-# then nearest the source (a tie to the lower id), in every reach in keep.
-static func _tidy_into(p: Dictionary, source: int, item: String, at: Vector2, keep: Array) -> int:
+# then nearest the source (a tie to the lower id), in every reach in keep. squares is kept from one call to the next for the
+# same source.
+static func _tidy_into(p: Dictionary, source: int, item: String, at: Vector2, keep: Array, squares: Array) -> int:
 	var state: Dictionary = p.state
 	var places: Dictionary = p.places
 	var middles: Dictionary = places.at
@@ -987,17 +990,17 @@ static func _tidy_into(p: Dictionary, source: int, item: String, at: Vector2, ke
 		var far: float = at.distance_to(middles[id])
 		if far > least or far == least and id > best or id == source:
 			continue
-		if Storing.wants(state.builds[id], item) and _is_kept(keep, id) and _room(p, id, item, true) > 0:
+		if Storing.wants(state.builds[id], item) and is_kept(keep, id) and _room(p, id, item, true) > 0:
 			best = id
 			least = far
 	if best != 0:
 		return best
 	# Then set to Anything: square by square, nearest the source first, until none could hold one nearer than the best.
-	var squares := []
-	for square: Vector2i in places.back_chunks:
-		var corner := Vector2(square * CHUNK)
-		squares.append([at.distance_to(at.clamp(corner, corner + Vector2.ONE * CHUNK)), square])
-	squares.sort()
+	if squares.is_empty():
+		for square: Vector2i in places.back_chunks:
+			var corner := Vector2(square * CHUNK)
+			squares.append([at.distance_to(at.clamp(corner, corner + Vector2.ONE * CHUNK)), square])
+		squares.sort()
 	var skip: Dictionary = p.held.skip
 	for one: Array in squares:
 		if one[0] > least:
@@ -1012,13 +1015,14 @@ static func _tidy_into(p: Dictionary, source: int, item: String, at: Vector2, ke
 				kind = _tidy_kind(p.kinds, build.what)
 			if kind[0] != STORAGE or build.get("takes") != null or not kind[1].has(item):
 				continue
-			if _is_kept(keep, id) and _room(p, id, item, true) > 0:
+			if is_kept(keep, id) and _room(p, id, item, true) > 0:
 				best = id
 				least = far
 	return best
 
 
-static func _is_kept(keep: Array, id: int) -> bool:
+# Whether this storage is in every reach in keep (see kept_in_reach).
+static func is_kept(keep: Array, id: int) -> bool:
 	for reach: Dictionary in keep:
 		if not reach.has(id):
 			return false
@@ -1026,22 +1030,34 @@ static func _is_kept(keep: Array, id: int) -> bool:
 
 
 # Tidying never takes an ingredient out of a kitchen's reach: the reach ({id: true}) of each zone whose prep tables reach
-# one of these places and whose menus take the item. Wherever the item goes from there has to be in all of them. [] when it
-# can go anywhere.
+# one of these places and whose menus take the item, open or closed (a kitchen closed tonight cooks tomorrow). Wherever the
+# item goes from there has to be in all of them. [] when it can go anywhere. Worked out while the places are still there:
+# a pile picked up is gone.
 static func kept_in_reach(state: Dictionary, ids: Array, item: String) -> Array:
-	return _kept_in_reach(_places(state), menus(state), ids, item)
+	var places := _places(state)
+	return _kept_in_reach(places, _cooks_with(state, places), ids, item)
 
 
-static func _kept_in_reach(places: Dictionary, menu: Dictionary, ids: Array, item: String) -> Array:
+static func _kept_in_reach(places: Dictionary, cooks: Dictionary, ids: Array, item: String) -> Array:
 	var out := []
 	var seen := {}
 	for id in ids:
 		for zone: int in places.reached_by.get(id, []):
-			if seen.has(zone):
-				continue
-			seen[zone] = true
-			if menu.get(zone, []).any(func(dish): return Dishes.RECIPES[dish].takes.has(item)):
-				out.append(places.in_reach[zone])
+			if not seen.has(zone):
+				seen[zone] = true
+				if cooks.get(zone, {}).has(item):
+					out.append(places.in_reach[zone])
+	return out
+
+
+# {zone: {item: true}}: the ingredients of every dish on the zone's menu boards, open or closed.
+static func _cooks_with(state: Dictionary, places: Dictionary) -> Dictionary:
+	var out := {}
+	for board in places.boards:
+		var items: Dictionary = out.get_or_add(board[2], {})
+		for dish in state.builds[board[0]].get("menu", []):
+			for item in Dishes.RECIPES[dish].takes:
+				items[item] = true
 	return out
 
 

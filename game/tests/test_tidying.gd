@@ -257,6 +257,58 @@ func test_tidied_ingredients_never_fall_back_out_of_reach(t):
 	t.eq(land.staff.trips.held, Stocking.no_holds(), "")
 
 
+# A pile of lettuces by the prep table, on its way to the crate out back the table reaches. Picking it all up takes the pile
+# away. Gives the crate.
+func lettuce_pile_picked_up(t) -> int:
+	shop()
+	land._spots[SAM] = AWAY
+	var pile := pile_of("lettuces", 10, Vector2i(26, 12))
+	var near := out_back(Vector2i(33, 8))
+	t.ok(pile in Stocking.reach(land.state, zone) and near in Stocking.reach(land.state, zone), "the table reaches both")
+	t.ok(not back in Stocking.reach(land.state, zone), "but not the crate out back")
+	stocker()
+	t.ok(until(func(): return mo().has("trip") and mo().trip.stage >= 1, 60.0), "picked up")
+	t.eq(mo().trip.drops.map(func(one): return one.id), [near], "")
+	t.ok(not land.state.builds.has(pile), "the pile's gone")
+	return near
+
+
+func test_ingredients_from_a_pile_never_fall_back_out_of_reach(t):
+	var near := lettuce_pile_picked_up(t)
+	fill(near, {"stone": 80})
+	var lost := []
+	t.ok(until(func():
+		if everywhere("lettuces") != 10:
+			lost.append(everywhere("lettuces"))
+		return not mo().has("trip"), 120.0), "the trip ends")
+	t.eq(lost, [], "")
+	t.eq(count(back, "lettuces"), 0, "never out of the kitchen's reach")
+	t.eq(everywhere("lettuces"), 10, "on a pile again")
+	t.eq(land.staff.trips.held, Stocking.no_holds(), "")
+
+
+func test_ingredients_put_away_at_once_stay_in_reach(t):
+	var near := lettuce_pile_picked_up(t)
+	fill(near, {"stone": 80})
+	# The shift ends, or it's bedtime.
+	land.staff.trips.put_away_now(mo())
+	t.eq(mo().get("loads", []), [], "nothing in their arms")
+	t.eq(count(back, "lettuces"), 0, "never out of the kitchen's reach")
+	t.eq(everywhere("lettuces"), 10, "on a pile beside them")
+	t.eq(land.staff.trips.held, Stocking.no_holds(), "")
+
+
+# A kitchen closed for the night cooks again tomorrow: its ingredients stay where it reaches.
+func test_a_closed_kitchens_ingredients_stay_in_reach(t):
+	shop()
+	land._spots[SAM] = AWAY
+	land.set_build(board, {"is_open": false})
+	land.set_build(crate_in, {"takes": WOOD})
+	fill(crate_in, {"lettuces": 10})
+	t.eq(Stocking.kept_in_reach(land.state, [crate_in], "lettuces").size(), 1, "")
+	t.eq(Stocking.tidy(land.state, Vector2(30.5, 5.5), Stocking.no_holds()), {}, "with only the far crate, it stays")
+
+
 func test_a_full_rack_sends_tidied_goods_to_other_back_store(t):
 	marked_shop()
 	var rack := back_store("wood_rack", Vector2i(40, 24), WOOD)
@@ -301,6 +353,10 @@ func test_stocking_and_tidying_settle(t):
 	var last_start := -1.0
 	var had := false
 	var trips := 0
+	# Every start, even one that can't set off or is called off within a step, and every hold taken.
+	var starts := land.staff.trips.starts
+	var last_tried := -1.0
+	var last_held := -1.0
 	for i in int(600.0 / 0.05):
 		step()
 		var has: bool = mo().has("trip")
@@ -308,12 +364,19 @@ func test_stocking_and_tidying_settle(t):
 			last_start = _time
 			trips += 1
 		had = has
+		if land.staff.trips.starts != starts:
+			starts = land.staff.trips.starts
+			last_tried = _time
+		if not land.staff.trips.held.from.is_empty() or not land.staff.trips.held.into.is_empty():
+			last_held = _time
 		for item in items:
 			if everywhere(item) != totals[item]:
 				changed.append([_time, item, everywhere(item)])
-	print("  %d trips, the last started at %.1f s" % [trips, last_start])
+	print("  %d trips (%d starts), the last started at %.1f s" % [trips, starts, last_start])
 	t.ok(trips >= 4, "stocked both and tidied: %d trips" % trips)
 	t.ok(last_start < 480.0, "no trip in the last 2 minutes: the last at %.1f s" % last_start)
+	t.ok(last_tried < 480.0, "nor a start that didn't last: the last at %.1f s" % last_tried)
+	t.ok(last_held < 480.0, "nor a hold: the last at %.1f s" % last_held)
 	t.eq(changed.slice(0, 3), [], "every item's total the same at every step")
 	t.eq(Storing.strays(land.state.builds[crate_in]), [], "marked goods put away")
 	t.eq(Storing.strays(land.state.builds[theirs]), [], "")

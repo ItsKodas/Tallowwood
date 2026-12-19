@@ -8,15 +8,17 @@ extends RefCounted
 # drops), job (theirs when it started), help (a helper at a post, with post, its middle), back (going back to the post, with
 # to, where they stand there, and kinds {item: kind}, see go_back), tried {id: true} (storage that didn't take the goods),
 # and waited, leg and too_long for the stop they're on. loads is the goods in their arms:
-# [{item, many, from, cell}], cell being the middle tile of where they came from, in case it's gone.
+# [{item, many, from, cell, keep}], cell being the middle tile of where they came from, in case it's gone, and keep, for goods
+# picked up tidying, the reaches they stay in (Stocking.kept_in_reach), worked out before a pile picked up is gone.
 
 # How far from the walker goods with nowhere else to go are put down, before looking further.
 const SPILLS_WITHIN := 12
 
 # What's held for the trips being walked (see Stocking.no_holds). Every plan is given it.
 var held := Stocking.no_holds()
-# Planning rounds, and helpers called back to their posts, for tests.
+# Planning rounds, trips set off on (or tried: start called), and helpers called back to their posts, for tests.
 var plans_made := 0
+var starts := 0
 var went_back := 0
 var _land: WeakRef
 # How long the step being worked is.
@@ -51,6 +53,7 @@ func skip(id: int) -> void:
 
 # Off on a trip, holding its goods and room, if the first pick-up can be walked to.
 func start(walker: Dictionary, trip: Dictionary, is_help := false) -> void:
+	starts += 1
 	var state := _home().state
 	var first: int = trip.pickups[0].id
 	var way: Variant = _way_to(walker, state.builds.get(first, {}))
@@ -183,8 +186,8 @@ func _release_all(trip: Dictionary) -> void:
 
 # At once, with no walk, when their shift ends, they're let go, their job changes or it's bedtime: each load into storage
 # that wants it with room, the trip's shop's nearest them first (only what its tables reach, for ingredients), then the back
-# store's (not goods on the ground, not a fridge), never another shop's; what's left on piles beside them. Every hold goes,
-# and the trip's over.
+# store's (not goods on the ground, not a fridge), never another shop's, and for goods picked up tidying, only in the reaches
+# they keep to; what's left on piles beside them. Every hold goes, and the trip's over.
 func put_away_now(walker: Dictionary) -> void:
 	var trip: Dictionary = walker.get("trip", {})
 	if not trip.is_empty():
@@ -204,7 +207,8 @@ func put_away_now(walker: Dictionary) -> void:
 		left[load.item] = left.get(load.item, 0) + load.many
 	for item: String in left:
 		var kind := _kind_of(trip, item) if not trip.is_empty() else ""
-		for id in _put_away_into(state, zone, kind, item, walker.at):
+		var keep := _keep_of(loads, item)
+		for id in _put_away_into(state, zone, kind, item, walker.at).filter(func(id): return Stocking.is_kept(keep, id)):
 			var build: Dictionary = state.builds[id]
 			var slots: Array = build.get("slots", Bag.empty(Things.BUILDS[build.what].slots)).duplicate(true)
 			var want := mini(left[item], _room(state, id, item))
@@ -449,7 +453,10 @@ func _pick_up(walker: Dictionary, stop: Dictionary, build: Dictionary) -> void:
 	var got := Bag.take(slots, stop.item, stop.many)
 	if got <= 0:
 		return
-	walker.loads.append({"item": stop.item, "many": got, "from": stop.id, "cell": Vector2i(Plot.middle_of(build).floor())})
+	var load := {"item": stop.item, "many": got, "from": stop.id, "cell": Vector2i(Plot.middle_of(build).floor())}
+	if _kind_of(walker.trip, stop.item) == "tidy":
+		load.keep = Stocking.kept_in_reach(state, [stop.id], stop.item)
+	walker.loads.append(load)
 	_home().set_build(stop.id, {"slots": slots})
 
 
@@ -478,7 +485,7 @@ static func _is_for(state: Dictionary, zone: int, kind: String, id: int, build: 
 
 # What's left after the planned drops: into the zone's other storage, nearest first, then back where it came from, then on
 # piles beside them. One stop at a time. A tidy trip's zone is the back store, and an ingredient it carries stays where the
-# kitchens that reached it reach (Stocking.kept_in_reach).
+# kitchens that reached it reach (the loads' keep).
 func _fall_back(walker: Dictionary) -> void:
 	var trip: Dictionary = walker.trip
 	if walker.loads.is_empty():
@@ -488,11 +495,9 @@ func _fall_back(walker: Dictionary) -> void:
 	var item: String = walker.loads[0].item
 	var many := _loaded(walker, item)
 	var kind := _kind_of(trip, item)
-	var keep := []
-	if kind == "tidy":
-		keep = Stocking.kept_in_reach(state, walker.loads.filter(func(load): return load.item == item).map(func(load): return load.from), item)
+	var keep := _keep_of(walker.loads, item)
 	var ids := Stocking.destinations(state, {"zone": trip.zone, "kind": kind, "item": item}, held) \
-		.filter(func(id): return not trip.tried.has(id) and _room(state, id, item) > 0 and keep.all(func(reach): return reach.has(id)))
+		.filter(func(id): return not trip.tried.has(id) and _room(state, id, item) > 0 and Stocking.is_kept(keep, id))
 	if not ids.is_empty():
 		var near := {}
 		for id in ids:
@@ -521,6 +526,15 @@ func _back_where_from(walker: Dictionary, item: String) -> bool:
 func _add_stop(trip: Dictionary, id: int, item: String, many: int, kind: String) -> void:
 	trip.drops.append({"id": id, "item": item, "many": many, "kind": kind})
 	_hold(held.into, id, item, many)
+
+
+# The reaches goods of the item picked up tidying stay in: every load's keep.
+static func _keep_of(loads: Array, item: String) -> Array:
+	var out := []
+	for load in loads:
+		if load.item == item:
+			out.append_array(load.get("keep", []))
+	return out
 
 
 # The kind of need the item was carried for.
