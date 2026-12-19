@@ -101,6 +101,9 @@ const UNDER_ROOF := "Under a roof, so no rain"
 
 # Which slot of the hotbar is in my hand, unless the hammer is.
 var slot := 0
+# 0 picks the Off hand: my hands are empty, and a click turns the flashlight on or off if it's there. slot stays where it
+# was, so the wheel and 1 to 9 carry on from it.
+var is_off_hand := false
 # Whether I know how, so it needn't be said again.
 var has_put_down := false
 var mode := ""
@@ -311,6 +314,7 @@ func _ground(pointer: Vector2) -> Vector2:
 
 func reset() -> void:
 	slot = 0
+	is_off_hand = false
 	stop()
 
 
@@ -446,7 +450,28 @@ func string_changed(id: int) -> void:
 
 func pick_slot(number: int) -> void:
 	slot = posmod(number, Things.BAR)
+	is_off_hand = false
 	stop()
+
+
+func pick_off_hand() -> void:
+	is_off_hand = true
+	stop()
+
+
+# The next along the hotbar, the Off hand after 9 and before 1. by is 1 or -1.
+func pick_next(by: int) -> void:
+	if is_off_hand:
+		pick_slot(0 if by > 0 else Things.BAR - 1)
+	elif slot + by < 0 or slot + by >= Things.BAR:
+		pick_off_hand()
+	else:
+		pick_slot(slot + by)
+
+
+# The stack in my hand, or null: the picked hotbar slot, and nothing while the Off hand is picked.
+func in_hand() -> Variant:
+	return null if is_off_hand else Session.my_bar()[slot]
 
 
 func turn_it() -> void:
@@ -718,10 +743,9 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		_just_hit[cell] -= seconds
 		if _just_hit[cell] <= 0.0:
 			_just_hit.erase(cell)
-	var bar := Session.my_bar()
-	var in_hand: Variant = bar[slot]
-	_folks.held = "" if in_hand == null else in_hand.item
-	_folks.held_count = 1 if in_hand == null else in_hand.count
+	var holding: Variant = in_hand()
+	_folks.held = "" if holding == null else holding.item
+	_folks.held_count = 1 if holding == null else holding.count
 	_pointer = pointer
 	is_spinning = is_spinning and can_tilt() and is_free
 	_sides.step(seconds)
@@ -1000,6 +1024,13 @@ func _stop_working() -> void:
 	target = {}
 
 
+# A click with the Off hand picked, on nothing I could use: the flashlight on or off, if it's there.
+func _click_off_hand() -> void:
+	var off: Variant = Session.state.people[Session.me].get("off_hand")
+	if off != null and off.item == "flashlight":
+		Session.ask("light")
+
+
 func _is_by_hand(tool: String) -> bool:
 	return target.has("soil") and not Farming.job(Session.state, target.soil, tool) in Farming.DIGS
 
@@ -1044,11 +1075,13 @@ func _step_working(seconds: float) -> void:
 	if door == null:
 		cursor = _cursor_for(tool)
 	var why := ""
-	if _was_pressed and target.is_empty():
+	if _was_pressed and is_off_hand:
+		_click_off_hand()
+	elif _was_pressed and target.is_empty():
 		_explain()
 	elif why != "" and _was_pressed:
 		_say(why)
-	var wants := (_is_pressed or by_keys) and not target.is_empty() and why == ""
+	var wants := (_is_pressed or by_keys) and not target.is_empty() and why == "" and not is_off_hand
 	if _swing <= 0.0 and wants:
 		_swing = 1.0
 		_has_hit = false
@@ -1360,14 +1393,14 @@ func _wall_in_front(area: Rect2i, only_built := false, build := {}) -> Variant:
 
 # Whether what's in my hand is something that can go on the ground.
 func can_put_down() -> bool:
-	var stack: Variant = Session.my_bar()[slot]
+	var stack: Variant = in_hand()
 	return mode == "" and stack != null and Homestead.takes("pile", stack.item)
 
 
 # Puts it down as a pile, in the nearest clear place to the pointer.
 func _put_down() -> void:
 	if not can_put_down():
-		if Session.my_bar()[slot] != null:
+		if in_hand() != null:
 			_say(Homestead.KEEP_TOOLS)
 		return
 	var at := _ground(_pointer)
@@ -1409,7 +1442,7 @@ func put_in_at_pointer() -> void:
 	if why != "":
 		_say(why)
 		_point_out_sides(Session.state.builds[id], why)
-	elif Session.my_bar()[slot] == null:
+	elif in_hand() == null:
 		_say(Homestead.NOTHING_TO_STORE)
 	elif Session.state.builds[id].what == "pond":
 		Session.ask("fill", {"id": id, "slot": slot})
@@ -1421,7 +1454,7 @@ func put_in_at_pointer() -> void:
 
 # A pile only takes more of the same, so anything else goes beside it.
 func _is_full_for(build: Dictionary) -> bool:
-	var stack: Variant = Session.my_bar()[slot]
+	var stack: Variant = in_hand()
 	if not Things.is_pile(build.what):
 		return Things.is_loose(build.what)
 	return (stack == null or build.slots[0].item != stack.item or build.slots[0].count >= Bag.stack_of(stack.item))
@@ -1999,7 +2032,7 @@ func keeps_placing() -> bool:
 func sets_down() -> String:
 	if mode != "" or not Session.is_in():
 		return ""
-	var stack: Variant = Session.my_bar()[slot]
+	var stack: Variant = in_hand()
 	if stack == null:
 		return ""
 	var item: String = stack.item

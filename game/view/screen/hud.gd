@@ -79,7 +79,7 @@ func _init() -> void:
 
 
 # The flashlight, or the plates I'm carrying. Faded while empty, and lit up while the flashlight's on.
-func _show_off_hand(person: Dictionary) -> void:
+func _show_off_hand(person: Dictionary, is_off_hand: bool) -> void:
 	var off: Variant = person.get("off_hand")
 	var plates: Array = person.get("plates", [])
 	var shown: Array = [{"item": plates[0], "count": plates.size()} if not plates.is_empty() else off]
@@ -89,9 +89,10 @@ func _show_off_hand(person: Dictionary) -> void:
 	var keys := ["H"] if off != null and plates.is_empty() else []
 	if off_hand.keys != keys:
 		off_hand.keys = keys
-	off_hand.chosen = 0 if off != null and person.get("light_on", false) else -1
+	off_hand.chosen = 0 if is_off_hand or off != null and person.get("light_on", false) else -1
 
 
+# slot is the hotbar's picked box, or -1 while the Off hand is picked, which 0 does.
 func show_state(state: Dictionary, me: String, slot: int) -> void:
 	var is_dark: bool = state.hour >= Day.CAN_SLEEP_FROM or state.hour < 5.0
 	var parts := [{"icon": "moon" if is_dark else "sun"}, {"words": "Day %d, %s" % [state.day, Day.words(state.hour)]}, {"icon": "coin"}, {"words": "$%d" % state.money}]
@@ -104,7 +105,7 @@ func show_state(state: Dictionary, me: String, slot: int) -> void:
 	bar.slots = state.people[me].bar
 	bar.water = state.people[me].get("water", 0)
 	bar.chosen = slot
-	_show_off_hand(state.people[me])
+	_show_off_hand(state.people[me], slot < 0)
 	# Before the evening only once someone else has turned in. Z and beds work any time.
 	_sleep.visible = not state.people[me].asleep and (state.hour >= Day.CAN_SLEEP_FROM or state.people.values().any(func(person): return person.here and person.asleep))
 	# Orange once it matters.
