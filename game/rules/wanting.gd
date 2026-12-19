@@ -1,0 +1,79 @@
+class_name Wanting
+extends RefCounted
+
+# Who wants what. A hungry driver is happy with about half of all the dishes, drawn when they arrive. At a meal, some dishes
+# are likelier to be among them. They stop if any of their dishes is on an open menu.
+
+const FAVOURED := {
+	"breakfast": ["toastie", "meat_pie", "hot_chips"],
+	"lunch": ["garden_salad", "salad_sandwich", "pumpkin_wrap", "fruit_cup", "ham_sandwich", "toastie"],
+	"tea": ["steak_and_chips", "lasagne", "chicken_wings", "hot_chips"],
+}
+# How many times likelier a favoured dish is to be drawn.
+const FAVOURED_BY := 3.0
+
+
+# Which meal the hour falls in, by the hours traffic has: "breakfast", "lunch", "tea", or "" between meals.
+static func meal_at(hour: float) -> String:
+	var h := fposmod(hour, 24.0)
+	var names := ["breakfast", "lunch", "tea"]
+	for i in Traffic.MEALS.size():
+		var meal: Vector2 = Traffic.MEALS[i]
+		if h >= meal.x and h < meal.y:
+			return names[i]
+	return ""
+
+
+# Dishes in a driver's draw: half of them, rounded down, and at least one.
+static func how_many(dishes: int) -> int:
+	return maxi(dishes / 2, 1)
+
+
+static func weight(dish: String, hour: float) -> float:
+	var meal := meal_at(hour)
+	if meal != "" and dish in FAVOURED[meal]:
+		return FAVOURED_BY
+	return 1.0
+
+
+# Picks how_many of the dishes, one at a time, each by its weight among those left. No dish twice.
+static func draw(dishes: Array, hour: float, luck: RandomNumberGenerator) -> Array:
+	var left := dishes.duplicate()
+	var picked := []
+	for _i in mini(how_many(dishes.size()), dishes.size()):
+		var total := 0.0
+		for dish in left:
+			total += weight(dish, hour)
+		var roll := luck.randf() * total
+		var at := left.size() - 1
+		for i in left.size():
+			roll -= weight(left[i], hour)
+			if roll < 0.0:
+				at = i
+				break
+		picked.append(left[at])
+		left.remove_at(at)
+	return picked
+
+
+# The exact chance that a draw holds a dish on the menu, over every ordered draw. For tests and tuning, not for play.
+static func catches(menu: Array, dishes: Array, hour: float) -> float:
+	var misses := _misses(menu, dishes.duplicate(), hour, mini(how_many(dishes.size()), dishes.size()))
+	return 1.0 - misses
+
+
+# The chance that the next `picks` draws from `left` are all dishes off the menu.
+static func _misses(menu: Array, left: Array, hour: float, picks: int) -> float:
+	if picks == 0:
+		return 1.0
+	var total := 0.0
+	for dish in left:
+		total += weight(dish, hour)
+	var chance := 0.0
+	for i in left.size():
+		if left[i] in menu:
+			continue
+		var rest := left.duplicate()
+		rest.remove_at(i)
+		chance += weight(left[i], hour) / total * _misses(menu, rest, hour, picks - 1)
+	return chance
