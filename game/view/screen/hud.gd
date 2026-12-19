@@ -114,13 +114,19 @@ func _show_off_hand(person: Dictionary, is_off_hand: bool) -> void:
 	off_hand.chosen = 0 if is_off_hand else -1
 
 
-# Of the hot plates in someone's hands, the one going cold soonest, cold or not, or {}. Only one with its dish in hand.
+# Of the hot plates in someone's hands, the one to show: of the hot ones, the one going cold soonest, which a serve would take
+# (see Kitchen.soonest_cold). A cold one only when none is hot. {} for none. Only one with its dish in hand.
 static func soonest_plate(person: Dictionary) -> Dictionary:
 	var plates: Array = person.get("plates", [])
 	var out := {}
+	var is_hot := false
 	for plate: Dictionary in person.get("warm", []):
-		if plate.get("dish", "") in plates and (out.is_empty() or Kitchen.cold_in(plate) < Kitchen.cold_in(out)):
+		if not plate.get("dish", "") in plates:
+			continue
+		var hot := Hot.plate_is_hot(plate)
+		if out.is_empty() or hot and not is_hot or hot == is_hot and Kitchen.cold_in(plate) < Kitchen.cold_in(out):
 			out = plate
+			is_hot = hot
 	return out
 
 

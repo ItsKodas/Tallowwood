@@ -248,7 +248,6 @@ const BOX_CARD_ALT := Color("8a5f3a")
 const BOX_SEAM := Color("2e2118")
 # A bag of hot chips and a box of wings in someone's hands: each one's room, as a piece of an armful.
 const HELD_CHIPS := Vector3(0.13, 0.17, 0.12)
-const CHIP_PAPER := Color("f2e6c8")
 const HELD_WINGS := Vector3(0.17, 0.11, 0.15)
 # The box in hand is lighter card than the hotbox's, so it stands out against a shirt.
 const WING_CARD := Color("d2b07a")
@@ -354,11 +353,7 @@ static func _held_hot(blocks: Blocks, item: String, at: Vector3, piece: Vector3,
 	if item == "hot_chips":
 		var bag := piece * Vector3(0.86, 0.66, 0.86)
 		var middle := at + Vector3.DOWN * (piece.y - bag.y) / 2.0
-		blocks.box(middle, bag, CHIP_PAPER)
-		# Red stripes down it, standing just proud of the paper so no two faces lie in one plane.
-		for across in [-0.3, 0.3]:
-			blocks.box(middle + Vector3.RIGHT * across * bag.x, Vector3(bag.x * 0.22, bag.y * 0.98, bag.z + 0.006), GoodsLook.CHIP_BAG)
-		blocks.box(middle, Vector3(bag.x + 0.006, bag.y * 0.98, bag.z * 0.3), GoodsLook.CHIP_BAG)
+		GoodsLook.chip_bag(blocks, middle, bag)
 		var top := middle.y + bag.y / 2.0
 		for i in CHIPS_OUT.size():
 			var chip: Vector3 = CHIPS_OUT[i]

@@ -49,9 +49,11 @@ func test_take_from_hotbox(t):
 	var now := Ages.now
 	var box := hotbox_of([chips(3, now + 8.0)])
 	land.set_person(SAM, {"off_hand": {"item": "flashlight", "count": 1}, "light_on": true})
+	# What's read may lag the host's clock: the host stamps by state.cook_clock.
+	Ages.cook_now = 99.0
 	t.eq(land.request(SAM, "take_plate", {"id": box, "dish": "hot_chips"}), "", "")
 	t.eq(me().plates, ["hot_chips"], "in my hands")
-	t.eq(me().warm, [{"dish": "hot_chips", "cold_at": 160.0, "dries": now + 8.0}], "hot for a minute, and no longer than its stack")
+	t.eq(me().warm, [{"dish": "hot_chips", "cold_at": 160.0, "dries": now + 8.0}], "hot for a minute by the host's cook clock, and no longer than its stack")
 	t.eq([me().off_hand, me().light_on], [null, false], "the plate goes in the Off hand")
 	t.eq(Carry.count(me(), "flashlight"), 1, "and the flashlight in the bag")
 	t.eq(Bag.count(land.state.builds[box].slots, "hot_chips"), 2, "")
@@ -246,22 +248,48 @@ func test_hud_words(t):
 	Ages.now = 100.0
 	Ages.cook_now = 50.0
 	var hud := Hud.new()
-	var person := {"plates": ["hot_chips", "hot_chips"], "warm": [plate(110.0, 103.0), plate(80.0, 103.0)], "off_hand": null}
-	hud._show_off_hand(person, false)
 	var row := hud.off_hand
-	t.eq(row.slots, [{"item": "hot_chips", "count": 2}], "")
-	t.eq(row.warm, plate(80.0, 103.0), "the plate going cold soonest")
+	# One plate, as it goes cold.
+	var person := {"plates": ["hot_chips"], "warm": [plate(80.0, 103.0)], "off_hand": null}
+	hud._show_off_hand(person, false)
+	t.eq(row.slots, [{"item": "hot_chips", "count": 1}], "")
+	t.eq(row.warm, plate(80.0, 103.0), "")
 	t.eq(row._tip_of(row.slots[0]), "Hot chips\nHot for a little while yet.", "")
 	t.eq(row.stage_of(row.slots[0]), 0, "")
+	t.ok(row.is_hot_at(0), "it steams")
 	row._under = 0
 	row._process(0.0)
 	Ages.cook_now = 85.0
 	row._process(0.0)
 	t.eq(row.tooltip_text, "Hot chips\nGone cold. A hotbox will take it back.", "the row follows the cook clock")
 	t.eq(row.stage_of(row.slots[0]), 1, "")
+	t.ok(not row.is_hot_at(0), "no wisp")
 	Ages.now = 104.0
 	row._process(0.0)
 	t.eq(row.tooltip_text, "Hot chips\nGone cold. It can't be served. Throw it in a bin.", "")
+	# Two hot: the one going cold soonest, which a serve would take.
+	Ages.now = 100.0
+	Ages.cook_now = 50.0
+	person = {"plates": ["hot_chips", "hot_chips"], "warm": [plate(110.0, 103.0), plate(80.0, 103.0)], "off_hand": null}
+	hud._show_off_hand(person, false)
+	t.eq(row.slots, [{"item": "hot_chips", "count": 2}], "")
+	t.eq(row.warm, plate(80.0, 103.0), "the plate going cold soonest")
+	t.eq(Kitchen.soonest_cold(person.warm, "hot_chips"), 1, "the one served")
+	# One hot, one cold: the hot one, steaming, though the cold one went cold sooner.
+	Ages.cook_now = 85.0
+	hud._show_off_hand(person, false)
+	t.eq(row.warm, plate(110.0, 103.0), "the hot one")
+	t.eq(row._tip_of(row.slots[0]), "Hot chips\nHot for a little while yet.", "")
+	t.ok(row.is_hot_at(0), "")
+	t.eq(row.warm, person.warm[Kitchen.soonest_cold(person.warm, "hot_chips")], "the one a serve would take")
+	# Both cold: the one that went cold first.
+	Ages.cook_now = 115.0
+	hud._show_off_hand(person, false)
+	t.eq(row.warm, plate(80.0, 103.0), "")
+	t.eq(row._tip_of(row.slots[0]), "Hot chips\nGone cold. A hotbox will take it back.", "")
+	# A hot plate in mixed hands is the one shown.
+	hud._show_off_hand({"plates": ["garden_salad", "hot_chips"], "warm": [plate(130.0)], "off_hand": null}, false)
+	t.eq(row.slots, [{"item": "hot_chips", "count": 2}], "")
 	# No hot plates: nothing warm.
 	hud._show_off_hand({"plates": ["garden_salad"], "off_hand": null}, false)
 	t.eq(row.warm, {}, "")
@@ -321,10 +349,33 @@ func test_hints(t):
 	main.open_build(box, Things.STACK)
 	_tell()
 	t.eq([me().plates, Bag.count(land.state.builds[box].slots, "hot_chips")], [[], 3], "F puts them back")
+	# A salad in hand at a hotbox: nothing to put back, so it opens.
+	land.set_person(SAM, {"plates": ["garden_salad"], "warm": []})
+	t.eq(main._what_now(), [{"words": "Click to take a plate"}], "no putting back")
+	main.open_build(box, Things.STACK)
+	_tell()
+	t.ok(main.panel is StoragePanel and main.panel.id == box, "it opens")
+	t.eq(me().plates, ["garden_salad"], "")
+	main.close_panel()
 	# Only dried food: it reads like storage.
 	land.set_build(box, {"slots": [chips(2, Ages.now - 1.0)] + Bag.empty(7)})
 	t.eq(main._what_now().slice(0, 2), [{"key": "F"}, {"words": "Open"}], "")
 	land.change({"do": "build", "id": box, "build": null})
+	# Hot chips in hand at a fridge with a salad in: the same.
+	var fridge_id := _in_front("fridge", {"slots": [{"item": "garden_salad", "count": 2, "day": Ages.today}] + Bag.empty(7)})
+	land.set_person(SAM, {"plates": ["hot_chips"], "warm": [plate(130.0, Ages.now + 5.0)]})
+	await tree.process_frame
+	t.eq(main.hands.usable(), fridge_id, "")
+	t.eq(main._what_now(), [{"words": "Click to take a plate"}], "no putting back")
+	main.open_build(fridge_id, Things.STACK)
+	_tell()
+	t.ok(main.panel is StoragePanel and main.panel.id == fridge_id, "it opens")
+	t.eq(me().plates, ["hot_chips"], "")
+	main.close_panel()
+	land.set_person(SAM, {"plates": ["garden_salad", "hot_chips"]})
+	t.eq(main._what_now(), [{"words": "Click to take a plate"}, {"key": "F"}, {"words": "Put the plates back"}], "the salad goes back")
+	land.set_person(SAM, {"plates": [], "warm": []})
+	land.change({"do": "build", "id": fridge_id, "build": null})
 	var bin := _in_front("bin")
 	await tree.process_frame
 	t.eq(main.hands.usable(), bin, "")

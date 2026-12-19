@@ -963,7 +963,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	var build: Dictionary = Session.state.builds[id]
 	if Things.is_pile(build.what):
 		Session.ask("fetch", {"id": id, "slot": 0, "many": many})
-	elif build.what in Kitchen.PLATES_FROM and not Session.state.people[Session.me].get("plates", []).is_empty() and many == Things.STACK:
+	elif many == Things.STACK and not plates_going_in(Session.state.people[Session.me], build).is_empty():
 		Session.ask("put_plates", {"id": id})
 	elif build.has("slots"):
 		var storage := StoragePanel.new(id)
@@ -1430,14 +1430,13 @@ func _what_now() -> Array:
 		var build: Dictionary = state.builds[hands.usable()]
 		if build.what == "pallet":
 			return [Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Take everything"}]
-		# A fridge with a dish in it is for plates; with only other food, it reads like a crate.
-		var plates: Array = state.people[Session.me].get("plates", []) if build.what == "fridge" else []
-		if build.what == "fridge" and (not plates.is_empty() or build.get("slots", []).any(func(slot): return slot != null and Dishes.is_dish(slot.item))):
-			return [{"words": "Click to take a plate"}] + ([Keys.part("use_facing"), {"words": "Put the plates back"}] if not plates.is_empty() else [])
-		# A hotbox the same, for hot plates, and while it has a hot one to take. With only dried food, it reads like storage.
-		var hot_plates: Array = state.people[Session.me].get("plates", []).filter(func(dish): return Dishes.is_hot(dish)) if build.what == "hotbox" else []
-		if build.what == "hotbox" and (not hot_plates.is_empty() or Dishes.HOT.any(func(dish): return Hot.hot_count(build.get("slots", []), dish) > 0)):
-			return [{"words": "Click to take a plate"}] + ([Keys.part("use_facing"), {"words": "Put the plates back"}] if not hot_plates.is_empty() else [])
+		# A fridge with a dish in it is for plates; with only other food, it reads like a crate. A hotbox the same, while it has a
+		# hot one to take: with only dried food, it reads like storage. Plates go back only where they're kept.
+		var going := plates_going_in(state.people[Session.me], build)
+		var to_take: bool = build.get("slots", []).any(func(slot): return slot != null and Dishes.is_dish(slot.item)) if build.what == "fridge" \
+				else Dishes.HOT.any(func(dish): return Hot.hot_count(build.get("slots", []), dish) > 0) if build.what == "hotbox" else false
+		if build.what in Kitchen.PLATES_FROM and (not going.is_empty() or to_take):
+			return [{"words": "Click to take a plate"}] + ([Keys.part("use_facing"), {"words": "Put the plates back"}] if not going.is_empty() else [])
 		if Things.is_pile(build.what):
 			return [Keys.part("use_facing"), {"words": "Pick up %s" % Things.some(build.slots[0].item, build.slots[0].count)}]
 		if build.has("slots"):
@@ -1930,7 +1929,6 @@ func open_wheel_if_free() -> void:
 		open_wheel()
 
 
-# Storage and pallets, but not piles, which F picks up.
 # What a counter with a ticket for this dish says to me: serve it if I have one to serve, else where it's kept. A hot dish is
 # only served hot.
 static func wants_words(state: Dictionary, me: String, dish: String) -> Array:
@@ -1944,6 +1942,14 @@ static func wants_words(state: Dictionary, me: String, dish: String) -> Array:
 	return [{"words": "Wants a %s. It's in the %s" % [Things.ITEMS[dish].one, kept[0] if not kept.is_empty() else "fridge"]}]
 
 
+# The plates in my hands this fridge or hotbox keeps: what F, or a click, would put back. [] anywhere else.
+static func plates_going_in(person: Dictionary, build: Dictionary) -> Array:
+	if not build.get("what", "") in Kitchen.PLATES_FROM:
+		return []
+	return person.get("plates", []).filter(func(dish): return Storing.wants(build, dish))
+
+
+# Storage and pallets, but not piles, which F picks up.
 static func _can_hold_f_at(build: Dictionary) -> bool:
 	return build.has("slots") and (not Things.is_loose(build.what) or build.what == "pallet")
 

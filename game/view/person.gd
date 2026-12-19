@@ -351,7 +351,9 @@ func carry(item: String, count := 1, plates := []) -> void:
 	var is_new := item != _holding
 	_holding = item
 	if not plates.is_empty():
-		_held.mesh = PersonLook.handful(plates[0], plates.size())
+		# A hot dish shows when there's one, as the HUD's plates box does.
+		var hot := plates.filter(func(dish): return Dishes.is_hot(dish))
+		_held.mesh = PersonLook.handful(hot[0] if not hot.is_empty() else plates[0], plates.size())
 	else:
 		_held.mesh = PersonLook.handful(item, count) if item != "" and not _is_tool(item) else null
 	_show_tool()

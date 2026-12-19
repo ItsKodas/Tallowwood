@@ -291,17 +291,26 @@ static func _flower(blocks: Blocks, foot: Vector3, high: float, number: int) -> 
 	blocks.box(foot + Vector3.UP * high, Vector3(0.12, 0.07, 0.12), Paint.FLOWERS[number % Paint.FLOWERS.size()])
 
 
-# Straight on a hotbox's tray, with no plate: hot chips standing in red and white paper bags, gold at the top, and wings
-# heaped in open brown boxes.
+# Straight on a hotbox's tray, with no plate: hot chips standing in paper bags striped red and white, as on their picture, gold
+# at the top, and wings heaped in open brown boxes.
 const CHIP_BAG := Color("d8402f")
+const CHIP_PAPER := Color("f2e6c8")
 const WING_BOX := Color("b08a5a")
+
+
+# A paper bag of chips, bag big, centred on middle: cream paper with red stripes down it, standing just proud of the paper so no
+# two faces lie in one plane. The same on a tray and in someone's hands.
+static func chip_bag(blocks: Blocks, middle: Vector3, bag: Vector3) -> void:
+	blocks.box(middle, bag, CHIP_PAPER)
+	for across in [-0.3, 0.3]:
+		blocks.box(middle + Vector3.RIGHT * across * bag.x, Vector3(bag.x * 0.22, bag.y * 0.98, bag.z + 0.006), CHIP_BAG)
+	blocks.box(middle, Vector3(bag.x + 0.006, bag.y * 0.98, bag.z * 0.3), CHIP_BAG)
 
 
 static func _hot_snack(blocks: Blocks, item: String, at: Vector3, size: Vector3, number: int) -> void:
 	var colors: Array = DISH_COLORS[item]
 	if item == "hot_chips":
-		blocks.box(at + Vector3.DOWN * size.y * 0.12, size * Vector3(0.7, 0.66, 0.55), CHIP_BAG)
-		blocks.box(at + Vector3.DOWN * size.y * 0.06, size * Vector3(0.72, 0.18, 0.57), Paint.CHINA)
+		chip_bag(blocks, at + Vector3.DOWN * size.y * 0.12, size * Vector3(0.7, 0.66, 0.55))
 		blocks.lump(at + Vector3.UP * size.y * 0.27, size * Vector3(0.62, 0.3, 0.46), colors[number % 2], 6)
 		return
 	blocks.box(at + Vector3.DOWN * size.y * 0.32, size * Vector3(0.88, 0.26, 0.82), WING_BOX)
