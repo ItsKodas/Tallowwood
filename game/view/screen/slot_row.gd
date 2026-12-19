@@ -64,6 +64,10 @@ var water := -1:
 			water = value
 			queue_redraw()
 
+# Set for a fridge's row: food keeps longer in there, and says so.
+var in_fridge := false
+
+static var _spots := {}
 var _columns: int
 var _pressed := -1
 var _pressed_at := Vector2.ZERO
@@ -138,8 +142,44 @@ func _gui_input(event: InputEvent) -> void:
 
 func _look_at(slot: int) -> void:
 	_under = slot
-	tooltip_text = "" if slot == -1 else empty_tip if slots[slot] == null else "Hammer" if slots[slot].item == Things.HAMMER else Things.ITEMS[slots[slot].item].name
+	tooltip_text = "" if slot == -1 else empty_tip if slots[slot] == null else _tip_of(slots[slot])
 	queue_redraw()
+
+
+func _tip_of(stack: Dictionary) -> String:
+	var tip: String = "Hammer" if stack.item == Things.HAMMER else Things.ITEMS[stack.item].name
+	if Ages.is_food(stack.item) or stack.item == Ages.ROTTEN:
+		tip += "\n" + Ages.words(stack, in_fridge)
+	return tip
+
+
+# What a food's picture is coloured by, as it ages: 0 fresh, 1 use it today, 2 on the turn, 3 rotten.
+static func tint_of(stage: int) -> Color:
+	if stage == 1:
+		return Color(0.86, 0.84, 0.72)
+	if stage == 2:
+		return Color(0.72, 0.62, 0.48)
+	return Color.WHITE
+
+
+# Three dark specks on a food that's on the turn, in picture pixels, fixed by the item so they never flicker, and only ever
+# on the food itself.
+static func spots_of(item: String) -> Array:
+	if _spots.has(item):
+		return _spots[item]
+	var image := Icons.texture(item).get_image()
+	var on := []
+	for y in range(2, ICON - 2):
+		for x in range(2, ICON - 2):
+			if image.get_pixel(x, y).a > 0.0:
+				on.append(Vector2i(x, y))
+	var out := []
+	var seed := item.hash()
+	while out.size() < 3 and not on.is_empty():
+		seed = (seed * 1103515245 + 12345) & 0x7fffffff
+		out.append(on.pop_at((seed >> 8) % on.size()))
+	_spots[item] = out
+	return out
 
 
 func _draw() -> void:
@@ -161,6 +201,12 @@ func _draw() -> void:
 			var text := str(slots[i].count)
 			var wide := Brush.words_size(text).x
 			brush.words(text, rect.end - Vector2(wide / 2.0 + brush.each * 1.5, brush.each * 4.0))
+
+
+# Dark specks on top of the picture, each one of its own pixels.
+func _draw_spots(item: String, corner: Vector2, each: float, alpha: float) -> void:
+	for spot in spots_of(item):
+		draw_rect(Rect2(corner + Vector2(spot) * each, Vector2.ONE * each), Color(0.24, 0.15, 0.09, alpha))
 
 
 # A small blue bar along the bottom, under the picture, as full as the can, in a dark groove.
