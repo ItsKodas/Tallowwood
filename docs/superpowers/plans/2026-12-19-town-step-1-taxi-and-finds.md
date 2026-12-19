@@ -69,6 +69,8 @@ and 3 are outlined at the end.
   - Requests go through `Session.ask` → `Homestead.request`.
   - State changes go through `change()` and the static `Homestead.apply`.
   - New news-only changes (`taxi`, `town_bought`) are change kinds `apply` ignores, as `delivered` is.
+  - New applied changes: `{"do": "taxi_cab", "cab", "taxi"}` (Task 6) and `{"do": "town", "town": Dictionary}`, applied as
+    `state.town = town` (Tasks 8 and 9). Money goes through the existing `"money"` change.
 - **Three places, one word each:** `Town.STOP := "stop"`, `Town.RIDING := "riding"`, `Town.IN_TOWN := "town"`. A person
   with no `where` is at the stop.
 - **One clock.** Every cab time (`at`, `until`, holds) is in `Pages.now()` units (day × 24 + hour). Hours of the day
@@ -88,7 +90,7 @@ and 3 are outlined at the end.
     - `Taxi.HOLDS_AT_MOST := 90.0 / 60.0` after it pulls up (*my call*)
     - `Taxi.WARNS := 10.0 / 60.0`
     - `Taxi.RIDE := 10.0 / 60.0`
-    - `Taxi.LEAVES_BY := 16.25`: the latest a cab leaves for town, so nobody arrives after 4:35 pm (*my call*)
+    - `Taxi.LEAVES_BY := 16.25`: the latest a cab leaves for town, so nobody arrives after 4:25 pm (*my call*)
     - `Taxi.DROPS_OFF := 3.0 / 60.0`: how long the cab home stays drawn at the stand after dropping people off (*my call*)
     - `Taxi.AFTER_EMPTY := 15.0 / 60.0`: after a cab leaves empty, nobody can ring for this long (*my call*)
   - **Where the cab waits at the stop:** `Taxi.STAND := Vector2(-6.5, -0.45)`, on the verge just past the land's west
@@ -270,7 +272,8 @@ func test_shops_and_hours(t):
   - Build `layout()` with loops over the rects above.
   - Walls are edge pieces (`Edges.between`); floors are `{what, drew: "", built: ""}` of the stop's floor kinds.
   - Use `Pieces.goes_at` rules, but not `Plot.is_land`, because the town is never land.
-  - `"town_table"` and `"town_shelf"` are added to `Things.BUILDS` in Task 2 with the rest of the town kinds.
+  - `"town_table"` and `"town_shelf"` are added to `Things.BUILDS` in Task 2 with the rest of the town kinds. Lorna's
+    displays use the same two kinds.
 - [ ] **Step 4:** Run `test_town_layout.gd` and the whole suite. Expect PASS, apart from the Bert/Lorna test until Task 2.
 - [ ] **Step 5: Commit** "Town: Tallowwood's main street as fixed data, in its own frame".
 
@@ -722,7 +725,8 @@ func test_every_town_item_has_a_look_and_icon(t):
 
 **Files:**
 - Create: `sim/taxi.gd` (`class_name Taxi`, held by `Homestead` as `taxi`, stepped in `tick` after `phone`).
-- Modify: `sim/homestead.gd` (requests, `_init`, `end_day`, `go_away`).
+- Modify: `sim/homestead.gd` (requests, `_init`, `end_day`, `go_away`, `pay_town`, `_blank_day`, profit),
+  `view/wild_land.gd` (nothing grows on cells inside `Taxi.BOX`).
 - Test: `tests/test_taxi.gd`.
 
 **Interfaces:**
@@ -802,7 +806,8 @@ The cabs home:
   - Anyone in town who isn't riding goes into the `last` cab, which leaves at once with news `last`, and is a cab home in
     every other way.
 - **`end_day` and load:** `end_day` first calls `bring_everyone_home()`: anyone still riding or in town is sent to the
-  stop at `home_spot`, and `state.taxi` is emptied. Load does the same in `_init`.
+  stop at `home_spot`, and `state.taxi` is emptied. On load, `_init` only empties `state.taxi`; where people stand is
+  Task 3's rule (`where = STOP`, `landed` erased, `moves` 0, their `START_SPOTS` spot).
 
 - [ ] **Step 1: Write the failing tests** (money set to 100 first in each)
 
@@ -923,8 +928,8 @@ func test_nothing_grows_under_the_cab(t):
 - Create: `view/panels/phone/taxi_app.gd` (`class_name TaxiApp`), `view/town/cab_strip.gd` (`class_name CabStrip`),
   `view/town/ride_card.gd` (`class_name RideCard`), `view/town/cab_look.gd` (`class_name CabLook`).
 - Modify: `view/panels/phone/phone_panel.gd` (`APPS` gains `TAXI: {"name": "Taxi", "icon": "taxi"}`, a match arm),
-  `view/main.gd`, `view/hands.gd` (F at the cab at the stop), `view/town/town_folk.gd` or Task 4's town hands (F at the
-  rank).
+  `view/main.gd`, `view/hands.gd` (F at the cab at the stop). Create `view/town/town_hands.gd` (`class_name TownHands`)
+  here with only F at the rank cab (within `Homestead.REACH`, hint "[F] Hop in"); Task 11 adds the displays to it.
 - Test: `tests/test_taxi_view.gd`.
 
 **Interfaces:**
@@ -934,7 +939,9 @@ func test_nothing_grows_under_the_cab(t):
     - Top: "Wal's Cabs" and "To Tallowwood, $10 a cab."
     - One big button: **Ring Wal**, greyed with the reason when it can't (the request's own words).
     - The cab's state: "On its way", "Waiting by the road: 0:22", "On the road to town".
-    - After 3 pm: "You'd have about 40 minutes in town." (the minutes from arrival to `LAST_HOME`).
+    - After 3 pm: "You'd have about %d minutes in town." The minutes from arrival (now + `COMES` + `WAITS` + `RIDE`)
+      to `LAST_HOME`, rounded down to 5 (a ring at 3:35 pm gives 40).
+    - Countdowns show whole seconds rounded up: `ceili(snappedf(seconds_left, 0.001))`, as m:ss.
     - "In town: Sam and Jo", or "Nobody's in town." The spec put this on the Business app, which Business Management
       removes.
   - **`CabStrip`:** one small pixel-text strip over the hotbar, for whoever is in the cab's place while it waits:
@@ -1013,6 +1020,9 @@ func test_ten_long_names_fit(t):
     - `shown` has `TownStock.SHOWS` entries, one per Bert's slot: a find or ordinary item, or "" for a sold slot until the
       next change.
     - `since` is the day each slot's item went on show.
+    - `_init` fills a missing `state.town` with `TownTrade.fresh_shelves(found, day, luck)` (built here in Task 8, to
+      Task 9's "A new or old save" rule) plus `changes_on = day + TownStock.CHANGES_EVERY`, `found: {}`, `trips: {}`,
+      `told: false`. Task 9 adds the changes every few days and the morning note.
   - `TownTrade.buy(name: String, display: int, deliver: bool) -> String`: request `"buy"` with
     `{"display": int, "deliver": bool}`.
   - `static func TownTrade.on_display(in_state: Dictionary, display: int) -> String`: the item there now, or "".
@@ -1026,7 +1036,8 @@ func test_ten_long_names_fit(t):
   - The `delivered` change gains `"buyers"` for a town order.
 
 `buy`, in order:
-1. **The buyer:** must be in town. Otherwise `Homestead.AWAY`.
+1. **The buyer:** must be in town. Otherwise `TownTrade.NOT_IN_TOWN := "You're not in town."` (riders never get here:
+   the gate answers `IN_THE_CAB`).
 2. **The display:** `display` must be in `Town.layout().builds` as a display. Otherwise `NONSENSE`.
 3. **Reach:** the buyer's local spot (`Town.to_local(spot)`) within `Homestead.REACH + REACH_SLACK` of it. Otherwise
    `Homestead.TOO_FAR`.
