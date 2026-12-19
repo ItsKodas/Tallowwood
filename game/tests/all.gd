@@ -1,0 +1,249 @@
+extends SceneTree
+
+# The whole suite, quicker: tests/run.gd several times at once, each on its share of the test files, then the
+# speed tests on their own once the rest are done, so nothing else on the PC slows them.
+#
+#   godot_console --headless --path . -s tests/all.gd
+#   godot_console --headless --path . -s tests/all.gd -- --shards=4 --no-speed
+#
+# Options after "--":
+#   --shards=N   how many at once (half the PC's cores to start with)
+#   --no-speed   leave the speed tests out
+#   a folder     another folder of tests
+#
+# Each one gets its own user folder, through APPDATA, so their saves and settings never meet. How long each file took
+# is kept between runs, so the next run shares the files out evenly.
+
+const TEST_DIR := "res://tests"
+const RUNNER := "res://tests/run.gd"
+const SPEED_TEST := "(?m)^func test_\\w*_(is|are)_(quick|cheap)"
+# A file never timed yet counts as this long, in milliseconds.
+const UNTIMED_MS := 5000
+const PROGRESS_EVERY_MS := 30000
+
+
+class Shard:
+	var files: Array[String] = []
+	var planned_ms := 0
+	var pid := -1
+	var stdio: FileAccess
+	var stderr: FileAccess
+	var out := ""
+	var err := ""
+	var err_line := ""
+	var is_in_failure := false
+	var home := ""
+	var is_done := false
+	var exit_code := 0
+
+
+var _work_dir := ""
+var _timings := {}
+var _failed := 0
+var _passed := 0
+
+
+func _initialize() -> void:
+	var shards := maxi(1, OS.get_processor_count() / 2)
+	var is_speed := true
+	var test_dir := TEST_DIR
+	for extra in OS.get_cmdline_user_args():
+		if extra.begins_with("--shards="):
+			shards = maxi(1, int(extra.trim_prefix("--shards=")))
+		elif extra == "--no-speed":
+			is_speed = false
+		else:
+			test_dir = extra
+	_work_dir = _make_work_dir()
+	_timings = _load_timings()
+	var began := Time.get_ticks_msec()
+	var files := _test_files(test_dir)
+	if files.is_empty():
+		printerr("FAIL no test files found in %s" % test_dir)
+		quit(1)
+		return
+	var groups := _share_out(files, mini(shards, files.size()))
+	print("%d test files in %d at once" % [files.size(), groups.size()])
+	await _run_all(groups, ["--speed=skip", "--times"], true)
+	if is_speed:
+		var speed_files := files.filter(_has_speed_tests)
+		if not speed_files.is_empty():
+			print("Speed tests, on their own: %d files" % speed_files.size())
+			var alone := Shard.new()
+			alone.files.assign(speed_files)
+			await _run_all([alone], ["--speed=only"], false)
+	_save_timings()
+	var seconds := (Time.get_ticks_msec() - began) / 1000
+	print("%d passed, %d failed, in %d min %02d s" % [_passed, _failed, seconds / 60, seconds % 60])
+	quit(1 if _failed > 0 else 0)
+
+
+# Out of the way of everything else, and of other worktrees' runs: one folder per project.
+func _make_work_dir() -> String:
+	var temp := OS.get_environment("TEMP")
+	if temp == "":
+		temp = OS.get_user_data_dir()
+	var project := ProjectSettings.globalize_path("res://")
+	var dir := "%s/tallowwood-tests/%s" % [temp.replace("\\", "/"), project.md5_text().substr(0, 10)]
+	DirAccess.make_dir_recursive_absolute(dir)
+	return dir
+
+
+func _test_files(test_dir: String) -> Array[String]:
+	var found: Array[String] = []
+	for name in DirAccess.get_files_at(test_dir):
+		if name.begins_with("test_") and name.ends_with(".gd"):
+			found.append("%s/%s" % [test_dir, name])
+	found.sort()
+	return found
+
+
+func _has_speed_tests(path: String) -> bool:
+	return RegEx.create_from_string(SPEED_TEST).search(FileAccess.get_file_as_string(path)) != null
+
+
+# The longest first, each to whichever share is shortest so far.
+func _share_out(files: Array[String], count: int) -> Array:
+	var groups := []
+	for i in count:
+		groups.append(Shard.new())
+	var by_length := files.duplicate()
+	by_length.sort_custom(func(a, b): return _length_of(a) > _length_of(b))
+	for path in by_length:
+		var shortest: Shard = groups[0]
+		for group: Shard in groups:
+			if group.planned_ms < shortest.planned_ms:
+				shortest = group
+		shortest.files.append(path)
+		shortest.planned_ms += _length_of(path)
+	return groups
+
+
+func _length_of(path: String) -> int:
+	return int(_timings.get(path, UNTIMED_MS))
+
+
+func _run_all(groups: Array, options: Array, is_counted: bool) -> void:
+	var total := 0
+	for i in groups.size():
+		var shard: Shard = groups[i]
+		total += shard.files.size()
+		_start(shard, i, options)
+	var last_note := Time.get_ticks_msec()
+	while groups.any(func(shard: Shard): return not shard.is_done):
+		for shard: Shard in groups:
+			_read(shard)
+		if is_counted and Time.get_ticks_msec() - last_note >= PROGRESS_EVERY_MS:
+			last_note = Time.get_ticks_msec()
+			var done := 0
+			for shard: Shard in groups:
+				done += shard.out.count("\nTIME ") + (1 if shard.out.begins_with("TIME ") else 0)
+			print("  %d of %d files done" % [done, total])
+		await process_frame
+		OS.delay_msec(20)
+	for shard: Shard in groups:
+		_finish(shard)
+
+
+func _start(shard: Shard, index: int, options: Array) -> void:
+	var home := "%s/shard_%d" % [_work_dir, index]
+	shard.home = home
+	DirAccess.make_dir_recursive_absolute(home)
+	var list := "%s/files.txt" % home
+	var file := FileAccess.open(list, FileAccess.WRITE)
+	file.store_string("\n".join(shard.files))
+	file.close()
+	# Started processes take these with them: their own user folder, and their own block of ports.
+	OS.set_environment("APPDATA", home)
+	OS.set_environment("TALLOWWOOD_TEST_SHARD", str(index))
+	var args := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "-s", RUNNER, "--", "@" + list]
+	args.append_array(options)
+	var started := OS.execute_with_pipe(OS.get_executable_path(), PackedStringArray(args), false)
+	if started.is_empty():
+		shard.is_done = true
+		shard.exit_code = -1
+		return
+	shard.pid = started.pid
+	shard.stdio = started.stdio
+	shard.stderr = started.stderr
+
+
+func _read(shard: Shard) -> void:
+	if shard.is_done:
+		return
+	var is_running := OS.is_process_running(shard.pid)
+	shard.out += _take(shard.stdio)
+	_show_errors(shard, _take(shard.stderr))
+	if not is_running:
+		shard.out += _take(shard.stdio)
+		_show_errors(shard, _take(shard.stderr))
+		_show_errors(shard, "\n")
+		shard.exit_code = OS.get_process_exit_code(shard.pid)
+		shard.is_done = true
+
+
+func _take(pipe: FileAccess) -> String:
+	if pipe == null:
+		return ""
+	var taken := PackedByteArray()
+	while true:
+		var piece := pipe.get_buffer(65536)
+		if piece.is_empty():
+			break
+		taken.append_array(piece)
+	return taken.get_string_from_utf8()
+
+
+# Failures come out as they happen, whole lines at a time. The engine's own notes as it closes, about what it
+# hadn't freed, go only to the log.
+func _show_errors(shard: Shard, text: String) -> void:
+	if text == "":
+		return
+	shard.err += text
+	var lines := (shard.err_line + text).split("\n")
+	shard.err_line = lines[lines.size() - 1]
+	for i in lines.size() - 1:
+		var line := lines[i].trim_suffix("\r")
+		if line.begins_with("FAIL "):
+			shard.is_in_failure = true
+		elif not line.begins_with("  ") or line.begins_with("   at:"):
+			shard.is_in_failure = false
+		if shard.is_in_failure:
+			printerr(line)
+
+
+func _finish(shard: Shard) -> void:
+	if shard.home != "":
+		var log := FileAccess.open("%s/log.txt" % shard.home, FileAccess.WRITE)
+		if log != null:
+			log.store_string(shard.out + "\n" + shard.err)
+			log.close()
+	var summary := RegEx.create_from_string("(\\d+) passed, (\\d+) failed").search(shard.out)
+	for line in shard.out.split("\n"):
+		if line.begins_with("TIME "):
+			var parts := line.strip_edges().split(" ")
+			if parts.size() == 3:
+				_timings[parts[1]] = int(parts[2])
+	if summary == null:
+		_failed += 1
+		var tail := shard.out.right(1500)
+		var unfinished := shard.files.filter(func(path): return not shard.out.contains("TIME %s " % path))
+		var during: String = unfinished[0] if not unfinished.is_empty() else "the end"
+		printerr("FAIL a run stopped without finishing (exit %d) during %s; %d of its files never finished. Its log: %s/log.txt. The last it said:\n%s" % [
+			shard.exit_code, during, unfinished.size(), shard.home, tail])
+		return
+	_passed += int(summary.get_string(1))
+	_failed += int(summary.get_string(2))
+
+
+func _load_timings() -> Dictionary:
+	var text := FileAccess.get_file_as_string("%s/timings.json" % _work_dir)
+	var parsed = JSON.parse_string(text) if text != "" else null
+	return parsed if parsed is Dictionary else {}
+
+
+func _save_timings() -> void:
+	var file := FileAccess.open("%s/timings.json" % _work_dir, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(_timings, "\t", true))
+		file.close()
