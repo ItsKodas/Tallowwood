@@ -798,3 +798,74 @@ func test_bar_tips_are_pixel_text(t):
 	t.eq(phone.home_button._make_custom_tooltip("Home").get_class(), want, "Home's tip is pixel text")
 	phone.free()
 	leave_session()
+
+
+# Sideways, the bar runs the whole height of the phone: Back at the top, Home in the middle, Close at the bottom.
+func test_sideways_bar_spreads_end_to_end(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.STORAGE))
+	await turned(phone)
+	t.ok(phone.is_sideways, "sideways")
+	var bar := phone._bar.get_global_rect()
+	var back := phone.back_button.get_global_rect()
+	var home := phone.home_button.get_global_rect()
+	var close := phone.close_button.get_global_rect()
+	t.ok(bar.size.y >= phone._screen.size.y - 1.0, "the bar is as tall as the screen: %s, %s" % [bar.size.y, phone._screen.size.y])
+	t.ok(back.position.y - bar.position.y <= 1.0, "Back at the top: %s in %s" % [back, bar])
+	t.ok(bar.end.y - close.end.y <= 1.0, "Close at the bottom: %s in %s" % [close, bar])
+	t.ok(absf(home.get_center().y - bar.get_center().y) <= 2.0, "Home in the middle: %s in %s" % [home, bar])
+	phone.free()
+	leave_session()
+
+
+# Back and Home are drawn big both ways up, so they're easy to hit.
+func test_back_and_home_are_big(t):
+	in_session()
+	var tree: SceneTree = Engine.get_main_loop()
+	var plain := PhonePanel.ArrowButton.new(func(): pass)
+	var ring := PhonePanel.HomeButton.new(func(): pass)
+	tree.root.add_child(plain)
+	tree.root.add_child(ring)
+	for app in [PhonePanel.HOME, PhonePanel.STORAGE]:
+		var phone: PhonePanel = await shown(PhonePanel.new(app))
+		await turned(phone)
+		t.ok(phone.back_button.get_combined_minimum_size().y >= plain.get_combined_minimum_size().y * 1.3, "Back is big on %s: %s, plain %s" % [app, phone.back_button.get_combined_minimum_size(), plain.get_combined_minimum_size()])
+		t.ok(phone.home_button.get_combined_minimum_size().y >= ring.get_combined_minimum_size().y * 1.3, "Home is big on %s: %s, plain %s" % [app, phone.home_button.get_combined_minimum_size(), ring.get_combined_minimum_size()])
+		phone.free()
+	plain.free()
+	ring.free()
+	leave_session()
+
+
+# Backspace is Back while the phone's open, and on the home screen it does nothing.
+func test_backspace_goes_back(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	in_session()
+	var main: Main = load("res://view/main.tscn").instantiate()
+	main.reads_command_line = false
+	main.uses_router = false
+	main.uses_discord = false
+	main.moves_mouse = false
+	main.settings_path = "user://test_view.cfg"
+	await tree.process_frame
+	tree.root.add_child(main)
+	main.around.arrives = false
+	main._on_joined(Plot.START, 0.0)
+	for frame in 2:
+		await tree.process_frame
+	main.toggle_phone(PhonePanel.DELIVERY)
+	await tree.process_frame
+	var back := InputEventKey.new()
+	back.physical_keycode = KEY_BACKSPACE
+	back.pressed = true
+	main._hear_key(back)
+	await tree.process_frame
+	t.ok(main.panel is PhonePanel, "still open")
+	t.eq(main.panel.app, PhonePanel.HOME, "back to the home screen")
+	main._hear_key(back)
+	await tree.process_frame
+	t.ok(main.panel is PhonePanel, "on the home screen it stays open")
+	t.eq(main.panel.app, PhonePanel.HOME, "")
+	t.eq(Keys.clashes(), [], "Backspace is shared with Undo a string, not a clash")
+	main.free()
+	leave_session()
