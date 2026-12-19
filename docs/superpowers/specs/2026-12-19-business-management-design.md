@@ -639,3 +639,24 @@ From the code review, so the plan starts from the code as it is:
 
 **Not changed:** the scope reviewer suggested cutting the box's notes and the 80/15/5 split for a flat cut; the
 originality reviewer named the notes worth protecting, and the split is no harder to build, so both stay.
+
+## Calls made for the owner while building step 1a
+
+The owner asked that calls reviewers raised while building be made and recorded here. Each can be undone.
+
+- **Call made for the owner: the front goods buyer uses the honesty box too.** When nobody could serve a counter, the
+  buyer at the front (who already has a ticket) walks to the zone's honesty box with everyone behind, rather than waiting
+  out their patience. Part 6 above says "people at the back"; the anti-goal that a solo player still earns while out in
+  the garden outweighed it. A hungry driver waiting on a meal stays.
+- **Call made for the owner: counters and bells say CLOSED while the place is closed or they sell nothing.** Before, the
+  sign said CLOSED while every counter still floated OPEN.
+- **Call made for the owner: someone who had put Y on another key before this keeps it.** If Y was already given to
+  something heard with Business, Business is left with no key (Settings shows it unset, and F on the road sign still
+  opens Y's screen).
+- **Call made for the owner: while a counter shows the front buyer's ticket, that buyer's icon and ring aren't drawn**,
+  since both say the same thing in the same place.
+- **Call made for the owner: the road sign's F hint says what F does now** (it opens Business on the Sign tab).
+- **Call made for the owner: the patience ring is a little larger**, drawn as sixteen chunky dots round a hole so it
+  reads as a ring in the smallest window.
+- **Call made for the owner: old saves with no room for a pallet keep the goods owed** and put them down the next
+  morning there's room, saying so on the morning card.
