@@ -13,7 +13,7 @@ const OPENS := 7.0
 const SHUTS := 21.0
 
 # Left off the phone until the fryer can fry. Their pages work all the same, for whoever reaches them.
-const HIDDEN := ["butcher", "catering"]
+static var HIDDEN: Array = ["butcher", "catering"]
 # Some things only come in packs: the price is for a pack, and an order is a whole number of them.
 const PACKS := {"wings": 4}
 

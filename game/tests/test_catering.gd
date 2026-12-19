@@ -6,9 +6,12 @@ extends "res://tests/helper.gd"
 const HERE := Vector2i(23, 5)
 
 var _was := []
+var _real: Array = Pages.HIDDEN.duplicate()
 
 
 func begin() -> void:
+	# Hidden businesses refuse orders; these tests are about their pages, so they're shown.
+	Pages.HIDDEN = []
 	start([SAM, JO])
 	clear_land()
 	land.traffic._until_next = [1e9, 1e9]
@@ -48,6 +51,7 @@ func test_hollis_sells_wings_in_fours(t):
 	t.eq(Bag.count(pallets[0].slots, "wings"), 8, "with 8 wings")
 	# The old way, for everyone else.
 	t.eq(order("seeds", {"radish_seeds": 3}), "", "")
+	Pages.HIDDEN = _real
 
 
 func test_hillcrest(t):
@@ -64,6 +68,7 @@ func test_hillcrest(t):
 	t.eq([kind.name, kind.short, kind.phone, kind.icon], ["Hillcrest Catering", "Hillcrest", "5550 0195", "fryer"], "")
 	var meat: Dictionary = Pages.BUSINESSES.butcher
 	t.eq([meat.name, meat.short, meat.phone, meat.icon], ["Hollis Butchery & Deli", "Hollis's", "5550 0157", "wings"], "")
+	Pages.HIDDEN = _real
 
 
 func test_potatoes_on_the_phone(t):
@@ -99,6 +104,7 @@ func test_set_down_fryer_and_hotbox(t):
 	# They're ordered, never built.
 	give(SAM, {"planks": 8, "glass": 1})
 	t.eq(land.request(SAM, "place", {"what": "fryer", "cell": HERE, "turn": 0}), Homestead.NONSENSE, "")
+	Pages.HIDDEN = _real
 
 
 func in_session() -> void:
@@ -110,6 +116,7 @@ func in_session() -> void:
 
 
 func leave_session() -> void:
+	Pages.HIDDEN = _real
 	Session.state = _was[0]
 	Session.me = _was[1]
 	Session.world = _was[2]
@@ -138,10 +145,16 @@ func test_delivery_rows(t):
 # Until the fryer can fry, nobody's phone lists them.
 func test_not_on_the_phone_while_hidden(t):
 	in_session()
-	t.eq(Pages.HIDDEN, ["butcher", "catering"], "")
+	Pages.HIDDEN = ["butcher", "catering"]
+	var hidden: Array = Pages.HIDDEN.duplicate()
+	t.eq(order("butcher", {"wings": 4}), Homestead.NONSENSE, "the host refuses it too")
+	t.eq(order("catering", {"fryer": 1}), Homestead.NONSENSE, "")
 	var app := DeliveryApp.new()
 	app.show_all()
-	var listed := app.get_children().filter(func(one): return one is BusinessRow).size()
-	t.eq(listed, Pages.BUSINESSES.size() - Pages.HIDDEN.size(), "")
+	var rows := app.get_children().filter(func(one): return one is BusinessRow)
+	var names: Array = rows.map(func(row): return row._kind.name)
+	t.ok(hidden.all(func(who): return not Pages.BUSINESSES[who].name in names), "none of them is listed")
+	t.eq(rows.size(), Pages.BUSINESSES.size() - hidden.size(), "")
+	Pages.HIDDEN = []
 	app.free()
 	leave_session()

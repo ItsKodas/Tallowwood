@@ -54,7 +54,7 @@ static func drop_bad_orders(state: Dictionary) -> void:
 
 func order(name: String, from: String, goods: Dictionary, way: String) -> String:
 	var land := _home()
-	if not Pages.BUSINESSES.has(from) or not way in [Pages.STANDARD, Pages.EXPRESS] or goods.is_empty():
+	if not Pages.BUSINESSES.has(from) or from in Pages.HIDDEN or not way in [Pages.STANDARD, Pages.EXPRESS] or goods.is_empty():
 		return Homestead.NONSENSE
 	var sells: Dictionary = Pages.BUSINESSES[from].sells
 	if not goods.keys().all(func(item): return sells.has(item) and goods[item] is int and goods[item] > 0 and goods[item] <= Things.STACK * Pages.STACKS and goods[item] % Pages.pack_of(item) == 0):
