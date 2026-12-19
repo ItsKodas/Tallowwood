@@ -274,3 +274,34 @@ func test_round_a_corner_they_look_ahead(t):
 			aside = maxf(aside, leader.get("aside", Vector2.ZERO).length())
 	t.eq(held, 0.0, "the one in front never held up")
 	t.ok(aside < 0.01, "nor stepped aside: %s" % aside)
+
+
+# Each box is kept by the squares round it, so whoever's near it only looks at the boxes in their own square.
+func test_walkers_see_a_turned_car_turned(t):
+	var by_square := Crowd._boxes_of([{"x": 30.0, "y": 12.0, "kind": "car", "facing": PI / 2.0}])
+	var boxes := {}
+	for square: Vector2i in by_square:
+		for box: Box in by_square[square]:
+			boxes[box] = true
+	t.eq(boxes.size(), 1, "one box")
+	t.ok(by_square.has(Vector2i(3, 1)), "in the square it's in: %s" % [by_square.keys()])
+	var corners: Array[Vector2] = boxes.keys()[0].corners()
+	var xs := corners.map(func(one): return one.x)
+	var ys := corners.map(func(one): return one.y)
+	t.ok(is_equal_approx(ys.max() - ys.min(), 3.0), "3.0 long along y: %s" % [corners])
+	t.ok(is_equal_approx(xs.max() - xs.min(), 2.0 * Traffic.HALF_WIDE), "and as wide as a car along x")
+	t.eq(Crowd._boxes_of([{"x": 30.0, "y": 12.0, "kind": "car", "facing": PI / 2.0, "doing": Traffic.IN_SPACE}]), {}, "one in a space is left to the car layer")
+
+
+# Kept by square, a box is still seen from anywhere near enough to it: just over the edge of a square, or at a corner.
+func test_a_walker_near_a_car_over_a_square_edge_keeps_clear(t):
+	start()
+	clear_land()
+	var blocked := land.in_the_way()
+	for at: Vector2 in [Vector2(31.9, 12.0), Vector2(32.1, 12.0), Vector2(23.95, 15.95), Vector2(24.05, 16.05)]:
+		var boxes := Crowd._boxes_of([{"x": at.x, "y": at.y, "kind": "car", "facing": PI / 4.0}])
+		# 0.4 off its long side, closer than CLEAR_OF_VEHICLES, stepping aside from 1.0 off.
+		var side := Vector2.from_angle(PI / 4.0).orthogonal()
+		var spot := at + side * (Traffic.HALF_WIDE + 0.4)
+		t.ok(not Crowd._is_clear(spot, at + side * (Traffic.HALF_WIDE + 1.0), blocked, boxes), "too close to a car at %s" % at)
+		t.ok(Crowd._is_clear(at + side * (Traffic.HALF_WIDE + 0.6), at + side * (Traffic.HALF_WIDE + 1.0), blocked, boxes), "but not further off, at %s" % at)

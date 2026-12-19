@@ -101,13 +101,18 @@ func _send_for(x: float) -> int:
 	return car.id
 
 
-# The nearest room for it, or -1.
+# The nearest room for it that's clear of a driveway, or failing that any room, or -1.
 func _stops_by(x: float, car: Dictionary) -> float:
+	var ends := Parking.driveway_ends(_home().state)
+	var any := -1.0
 	for aside in Plot.SIZE.x:
 		for spot: float in [x + aside, x - aside]:
 			if spot >= 4.0 and spot <= Plot.SIZE.x - 4.0 and _home().traffic.vehicles.all(func(other): return other.id == car.id or Traffic._leaves_room(other, car, spot)):
-				return spot
-	return -1.0
+				if not Parking.covers(ends, spot, car.kind):
+					return spot
+				if any < 0.0:
+					any = spot
+	return any
 
 
 func step(seconds: float) -> void:

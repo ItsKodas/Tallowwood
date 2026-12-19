@@ -226,8 +226,6 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# Builds were mended above without changes.
 	Zones.builds_changed()
 	today = so_far
-	# Days saved before it was counted.
-	today.get_or_add("car_park_busy", 0)
 	_luck.randomize()
 	traffic = Traffic.new(self)
 	carpentry = Carpentry.new(self)
@@ -289,7 +287,7 @@ static func _is_tank_spot(in_state: Dictionary, tank: Dictionary, blocked: Obsta
 
 
 static func _blank_day() -> Dictionary:
-	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "car_park_busy": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0}
+	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0}
 
 
 # Changes the state on every PC. Some changes are only news, such as a hit or a sale, and alter nothing.
@@ -562,6 +560,16 @@ func change(what: Dictionary) -> void:
 	apply(state, what)
 	if moves:
 		_in_the_way = null
+	# Cars come and go from spaces all day, so they're parked in what's in the way, or taken out, rather than it all being
+	# worked out again.
+	elif what.do == "in_space" and _in_the_way != null:
+		if not what.car.is_empty():
+			_park(what.space)
+		elif what.space == 0:
+			for space: int in _in_the_way.car_boxes.keys():
+				_in_the_way.unpark(space)
+		else:
+			_in_the_way.unpark(what.space)
 	if what.do in PLAN_CHANGES:
 		plan_marker += 1
 	# Copied, so nothing that happens later alters what's waiting to be sent.
@@ -587,7 +595,19 @@ func _trampled_by(what: Dictionary) -> Array:
 func in_the_way() -> Obstacles:
 	if _in_the_way == null:
 		_in_the_way = Plot.blocked(state)
+		for space: int in state.get("in_spaces", {}):
+			_park(space)
 	return _in_the_way
+
+
+# The car in this space is in everyone's way, where Highway.show_parked draws it. Not if its space has gone.
+func _park(space: int) -> void:
+	var build: Dictionary = state.builds.get(space, {})
+	var car: Dictionary = state.get("in_spaces", {}).get(space, {})
+	if build.get("what", "") != Parking.SPACE or car.is_empty():
+		return
+	var box := Box.of(Plot.middle_of(build), Vector2(Traffic.LENGTHS.get(car.get("kind", ""), 3.0), 2.0 * Traffic.HALF_WIDE), Vector2(-Plot.side_way("front", build.turn)).angle())
+	_in_the_way.park(space, box)
 
 
 func take_changes() -> Array[Dictionary]:
