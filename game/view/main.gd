@@ -52,6 +52,9 @@ var stage: Stage = null
 var around: Around
 var loading := Loading.new()
 var ui := UiSize.new()
+# The Esc menu's All volume, and the window's Full screen: made in _ready.
+var all_volume: AllVolume
+var full_screen: FullScreen
 # The build menu, some storage or the sign, if one's open.
 var talk: Talk
 # Who I'm choosing a counter or prep table for, from the staff screen.
@@ -192,6 +195,7 @@ func _ready() -> void:
 	var music := Music.new()
 	_radios = Radios.new(music, RadioVolume.new())
 	_music_button = MusicButton.new(music, _sounds, _radios.volume, ui)
+	all_volume = AllVolume.new()
 	var night := NightBrightness.new()
 	night.changed.connect(func(): set_night_brightness(night.volume))
 	_sky.night_brightness = night.volume
@@ -217,7 +221,8 @@ func _ready() -> void:
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + _wild.shapes_on(cells)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, tray, job_sheet, _shots, music, _radios, night, _music_button, around, drag, hold_ring, loading, FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW), _cursors]:
+	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, drag, hold_ring, loading, full_screen, _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)

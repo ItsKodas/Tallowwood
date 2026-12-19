@@ -4,6 +4,7 @@ extends SceneTree
 const TEST_DIR := "res://tests"
 const TIME_LIMIT_SECONDS := 900
 const TEST_UI_SIZE := "user://test_ui_size.cfg"
+const TEST_ALL_VOLUME := "user://test_all.json"
 
 
 class ErrorCatcher extends Logger:
@@ -118,6 +119,8 @@ func _initialize() -> void:
 	# The UI size picked while playing on this PC stays out of the tests: every Main here starts at the usual size.
 	UiSize.kept_in = TEST_UI_SIZE
 	DirAccess.remove_absolute(TEST_UI_SIZE)
+	AllVolume.kept_in = TEST_ALL_VOLUME
+	DirAccess.remove_absolute(TEST_ALL_VOLUME)
 	_window = [root.size, root.content_scale_size, root.content_scale_factor, root.mode]
 	var files := _test_files()
 	if files.is_empty():
