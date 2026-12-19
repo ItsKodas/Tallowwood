@@ -74,7 +74,8 @@ static func fits(when: Dictionary, state: Dictionary, at: Vector2, kind: String,
 	if when.has("hour") and (hour < when.hour[0] or hour >= when.hour[1]):
 		return false
 	if when.has("has"):
-		var here := Rest.around(state, at, state.hour).map(func(one): return one.kind)
+		# Talk keyed on a kind is about something someone made, so never a town thing.
+		var here := Rest.around(state, at, state.hour).filter(func(one): return not Rest.is_from_town(state, one)).map(func(one): return one.kind)
 		if not when.has.all(func(what): return what in here):
 			return false
 	return true

@@ -320,3 +320,78 @@ func test_storage_takes_town_things_only_by_their_tag(t):
 	t.eq(land.request(SAM, "takes", {"ids": [crate], "tag": "Town", "item": "", "is_on": true}), "")
 	t.eq(land.state.builds[crate].takes.tags, ["Town"], "the Town tag")
 	t.ok(Storing.wants(land.state.builds[crate], "find_bowser") and not Storing.wants(land.state.builds[crate], "wood"), "takes town things")
+
+
+func test_every_seat_kind_has_a_sitting_height(t):
+	# Folks seats people by Rest.SITS, so a seat kind without one can't be sat on.
+	for what in Things.BUILDS:
+		if Things.BUILDS[what].has("seats"):
+			t.ok(Rest.SITS.has(what), what)
+
+
+func test_talk_about_lights_is_never_about_neon(t):
+	# One lit neon at night beside a seat and no lights anyone hung: talk about string lights doesn't fit. With a friend's
+	# string lights it does.
+	var seat := bench_seat()
+	land.state.hour = 21.0
+	put_town("neon_kookaburra", Vector2i(25, 6))
+	t.eq(Rest.town_counts(land.state, seat, 21.0).kind, "string_lights", "the neon counts")
+	var when := {"night": true, "has": ["string_lights"]}
+	t.ok(not RestTalk.fits(when, land.state, seat, "ute", "tradie"), "nobody hung lights")
+	var a: int = land.state.next_id
+	land.change({"do": "build", "id": a, "build": Plot.anywhere(Strings.POST, Vector2(20.5, 4.5), 0).merged({"left": 0, "by": JO})})
+	var b: int = land.state.next_id
+	land.change({"do": "build", "id": b, "build": Plot.anywhere(Strings.POST, Vector2(24.5, 4.5), 0).merged({"left": 0, "by": JO})})
+	land.change({"do": "string", "id": land.state.next_id, "string": {"what": "string_lights", "from": a, "to": b, "by": JO}})
+	t.ok(RestTalk.fits(when, land.state, seat, "ute", "tradie"), "JO hung some")
+
+
+func test_an_indoor_lantern_still_comes_first(t):
+	# JO's lantern on a floor within reach of an outdoor seat doesn't count, being indoors, but a town lamp still doesn't
+	# count for the kind someone made.
+	var seat := bench_seat()
+	land.state.floors[Vector2i(24, 8)] = {"what": "timber_floor", "drew": "", "built": ""}
+	var lantern := made("lantern", Vector2i(24, 8), JO)
+	t.ok(not Rest.is_outdoors(land.state, Vector2i(24, 8)), "the lantern's indoors")
+	put_town("find_kero_lamp", Vector2i(25, 6))
+	t.eq(Rest.town_counts(land.state, seat, 21.0), {}, "JO's lantern is within reach")
+	t.near(Rest.score(land.state, seat, 21.0), 0.0, "and neither counts")
+	gone(lantern)
+	t.eq(Rest.town_counts(land.state, seat, 21.0).kind, "lantern", "without it the lamp counts")
+
+
+func test_getting_up_never_credits_a_town_thing(t):
+	# A driver gets up from a good spot whose best thing is a neon star that says SAM put it there, beside JO's barbecue and
+	# flower box: whenever the tally counts praise, it's JO's.
+	start([SAM, JO])
+	clear_land()
+	land.traffic._until_next = [1e9, 1e9]
+	land.state.hour = 21.0
+	land.state.is_closed = false
+	t.ok(build(SAM, "sign", Vector2i(20, 1)) != 0, "the sign's up")
+	var bench := build(SAM, "bench", Vector2i(22, 6))
+	made("bbq", Vector2i(20, 6), JO)
+	made("planter", Vector2i(22, 8), JO)
+	var star := put_town("neon_star", Vector2i(25, 6))
+	land.set_build(star, {"by": SAM})
+	var seat := seat_of(bench)
+	t.ok(Rest.score(land.state, seat, 21.0) >= Rest.GOOD, "a good spot")
+	t.eq(Rest.around(land.state, seat, 21.0)[0].id, star, "with the star the best thing there")
+	land.traffic.step(1.1)
+	var car := land.traffic.add(true, "car")
+	car.rests = true
+	drive(40.0)
+	var sitting: Array = land.traffic.shoppers.filter(func(one): return one.doing == "sitting")
+	t.eq(sitting.size(), 1, "someone's sitting")
+	if sitting.is_empty():
+		return
+	var shopper: Dictionary = sitting[0]
+	var sat: Dictionary = shopper.seat.duplicate(true)
+	for i in 60:
+		shopper.seat = sat.duplicate(true)
+		shopper.doing = "sitting"
+		shopper.rests = false
+		land.traffic._get_up(shopper)
+	var praised: Dictionary = land.today.get("praised", {})
+	t.ok(not praised.has(SAM), "never SAM: %s" % praised)
+	t.ok(praised.get(JO, 0) > 0, "JO, when anyone says so: %s" % praised)

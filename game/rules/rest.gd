@@ -26,7 +26,9 @@ const WORTH := {
 }
 const SHADY := ["gum", "wattle"]
 # Height above the ground and how far forward of the seat's line someone sits on each. Folks uses these too.
-const SITS := {"bench": [0.28, 0.12], "log_bench": [0.29, 0.02], "stump": [0.285, 0.06], "picnic_table": [0.3, 0.0]}
+# The town's seats are as the park bench and the stump seat until their looks are drawn (the town plan's Task 5).
+const SITS := {"bench": [0.28, 0.12], "log_bench": [0.29, 0.02], "stump": [0.285, 0.06], "picnic_table": [0.3, 0.0],
+	"find_bus_bench": [0.28, 0.12], "find_tractor_seat": [0.285, 0.06]}
 # How far in front of a seat someone stands before sitting down.
 const IN_FRONT := 0.72
 # Nobody turns round to face a fire further off than this.
@@ -45,7 +47,8 @@ static func is_outdoors(in_state: Dictionary, cell: Vector2i) -> bool:
 # made, at most one thing from town counts too (see town_counts).
 static func around(in_state: Dictionary, at: Vector2, hour: float) -> Array:
 	var side := 1 if is_night(hour) else 0
-	var found := _made(in_state, at)
+	var near := {}
+	var found := _made(in_state, at, near)
 	var out := []
 	for kind in found:
 		var list: Array = found[kind]
@@ -54,7 +57,7 @@ static func around(in_state: Dictionary, at: Vector2, hour: float) -> Array:
 			var worth: float = WORTH[kind][side] * COUNTS[i]
 			if worth > 0.0:
 				out.append({"kind": kind, "id": list[i][1], "worth": worth})
-	var town := _town_best(in_state, at, hour, found)
+	var town := _town_best(in_state, at, hour, near)
 	if not town.is_empty():
 		out.append(town)
 	out.sort_custom(func(a, b): return a.worth > b.worth)
@@ -63,10 +66,12 @@ static func around(in_state: Dictionary, at: Vector2, hour: float) -> Array:
 
 # The one thing from town that counts near a seat, as {kind, id, worth}, or {}. It counts as what it looks like (its kind's
 # counts_as), and only while it's lit. Of those within reach, it's whichever is worth most at this hour, the nearer on a tie,
-# leaving out any kind something made near the seat already is. So a friend's work always comes first, and money alone can't
+# leaving out any kind something made within reach of the seat already is, indoors or out. So a friend's work always comes first, and money alone can't
 # make a good spot. Where it stands doesn't matter: on a table or a ledge, indoors or out.
 static func town_counts(in_state: Dictionary, seat: Vector2, hour: float) -> Dictionary:
-	return _town_best(in_state, seat, hour, _made(in_state, seat))
+	var near := {}
+	_made(in_state, seat, near)
+	return _town_best(in_state, seat, hour, near)
 
 
 static func _town_best(in_state: Dictionary, at: Vector2, hour: float, made: Dictionary) -> Dictionary:
@@ -77,7 +82,7 @@ static func _town_best(in_state: Dictionary, at: Vector2, hour: float, made: Dic
 		var build: Dictionary = in_state.builds[id]
 		var kind: Dictionary = Things.BUILDS.get(build.what, {})
 		var counts: String = kind.get("counts_as", "")
-		if kind.get("in", "") != TownStock.IN_TOWN or counts == "" or made.has(counts) or build.left > 0:
+		if kind.get("in", "") != TownStock.CATEGORY or counts == "" or made.has(counts) or build.left > 0:
 			continue
 		if not TownStock.is_lit(in_state, build.what, hour):
 			continue
@@ -91,13 +96,17 @@ static func _town_best(in_state: Dictionary, at: Vector2, hour: float, made: Dic
 	return best
 
 
-# What's made near a spot: {kind: [[how far, id]]}. Builds from town are never in WORTH, so they're never here.
-static func _made(in_state: Dictionary, at: Vector2) -> Dictionary:
+# What's made near a spot that counts: {kind: [[how far, id]]}. Only what's outdoors counts. near gets every kind
+# made within reach, indoors or out, as {kind: true}: a town thing never counts for one of those. Builds from town are never
+# in WORTH, so they're never here.
+static func _made(in_state: Dictionary, at: Vector2, near: Dictionary) -> Dictionary:
 	var found := {}
 	for id in in_state.builds:
 		var build: Dictionary = in_state.builds[id]
-		if WORTH.has(build.what) and build.left <= 0 and Plot.far_from(at, Plot.area(build)) <= WITHIN and is_outdoors(in_state, build.cell):
-			found.get_or_add(build.what, []).append([Plot.far_from(at, Plot.area(build)), id])
+		if WORTH.has(build.what) and build.left <= 0 and Plot.far_from(at, Plot.area(build)) <= WITHIN:
+			near[build.what] = true
+			if is_outdoors(in_state, build.cell):
+				found.get_or_add(build.what, []).append([Plot.far_from(at, Plot.area(build)), id])
 	# A string of lights counts from its middle, so one long string doesn't light up seats all over the place.
 	var strings: Dictionary = in_state.get("strings", {})
 	for id in strings:
@@ -105,8 +114,10 @@ static func _made(in_state: Dictionary, at: Vector2) -> Dictionary:
 		if not Strings.is_hook(in_state, string.from) or not Strings.is_hook(in_state, string.to):
 			continue
 		var middle := Strings.middle(in_state, string)
-		if at.distance_to(middle) <= WITHIN and is_outdoors(in_state, Vector2i(middle.floor())):
-			found.get_or_add("string_lights", []).append([at.distance_to(middle), id])
+		if at.distance_to(middle) <= WITHIN:
+			near["string_lights"] = true
+			if is_outdoors(in_state, Vector2i(middle.floor())):
+				found.get_or_add("string_lights", []).append([at.distance_to(middle), id])
 	var cell := Vector2i(at.floor())
 	for x in range(cell.x - int(WITHIN), cell.x + int(WITHIN) + 1):
 		for y in range(cell.y - int(WITHIN), cell.y + int(WITHIN) + 1):
@@ -123,9 +134,14 @@ static func _made(in_state: Dictionary, at: Vector2) -> Dictionary:
 # What's praised of what's around (from around()): the best that isn't from town, as nobody made those. {} if there's none.
 static func praised(in_state: Dictionary, found: Array) -> Dictionary:
 	for one in found:
-		if one.id < 0 or not TownStock.is_town_build(in_state.builds.get(one.id, {}).get("what", "")):
+		if not is_from_town(in_state, one):
 			return one
 	return {}
+
+
+# Whether one of what's around (from around()) is a town build's.
+static func is_from_town(in_state: Dictionary, one: Dictionary) -> bool:
+	return one.id >= 0 and TownStock.is_town_build(in_state.builds.get(one.id, {}).get("what", ""))
 
 
 static func score(in_state: Dictionary, at: Vector2, hour: float) -> float:

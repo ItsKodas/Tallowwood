@@ -5,8 +5,8 @@ extends RefCounted
 # pieces at Bert's. Each is an item in Things.ITEMS, tagged Town, and a build of the same id that's made only by setting it
 # down. None of them has a price in Things, so nothing from town is ever sold at the stop. What they count for is in Rest.
 
-# Where a town build's kind is, in Things.BUILDS. Build mode lists no such category.
-const IN_TOWN := "Town"
+# The category of a town build's kind, in Things.BUILDS. Build mode lists no such category. Not Town.IN_TOWN, which is a place.
+const CATEGORY := "Town"
 
 # Lorna's, in display order.
 const LORNAS: Array[String] = ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow", "board_welcome", "board_drive_safe", "board_roos"]
@@ -61,7 +61,7 @@ static func is_town(item: String) -> bool:
 
 # Whether a build kind is from town: a town thing, or one of the shops' own displays.
 static func is_town_build(what: String) -> bool:
-	return Things.BUILDS.get(what, {}).get("in", "") == IN_TOWN
+	return Things.BUILDS.get(what, {}).get("in", "") == CATEGORY
 
 
 static func is_big(item: String) -> bool:
@@ -101,7 +101,7 @@ static func the(item: String) -> String:
 # "an old bowser", "a neon star", "a WELCOME board".
 static func a(item: String) -> String:
 	var words := _lowered(Things.ITEMS[item].name)
-	return ("an " if words.left(1) in ["a", "e", "i", "o", "u"] else "a ") + words
+	return ("an " if words.left(1).to_lower() in ["a", "e", "i", "o", "u"] else "a ") + words
 
 
 # The name with its first letter lowered, unless its first word is all capitals, as a board's words are.
