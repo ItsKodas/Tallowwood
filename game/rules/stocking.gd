@@ -229,7 +229,7 @@ static func needs(state: Dictionary, given := {}) -> Array:
 			# {item: need}
 			var found := {}
 			for dish in menu.get(zone, []):
-				var takes: Dictionary = Dishes.RECIPES[dish].takes
+				var takes: Dictionary = Dishes.takes(dish)
 				for item in takes:
 					var have: int = in_reach.get(item, 0)
 					var short: int = BATCHES * takes[item] - have
@@ -293,7 +293,7 @@ static func uses(state: Dictionary, zone: int) -> Dictionary:
 	var out := {}
 	if _places(state).reach.has(zone):
 		for dish in menus(state).get(zone, []):
-			for item in Dishes.RECIPES[dish].takes:
+			for item in Dishes.takes(dish):
 				out[item] = true
 	for id in _signs_in(state, zone):
 		for item in state.builds[id].get("sells", []):
@@ -334,7 +334,7 @@ static func survey(state: Dictionary, held: Dictionary, with_guarded := false, o
 	for zone in places.reach:
 		var items := {}
 		for dish in menu.get(zone, []):
-			for item in Dishes.RECIPES[dish].takes:
+			for item in Dishes.takes(dish):
 				items[item] = true
 		wanted[zone] = items
 		any_wants.merge(items)
@@ -350,7 +350,7 @@ static func survey(state: Dictionary, held: Dictionary, with_guarded := false, o
 	var none := []
 	var builds: Dictionary = state.builds
 	var skip: Dictionary = held.skip
-	var recipes: Dictionary = Dishes.RECIPES
+	var recipes: Dictionary = Dishes.MADE
 	for id: int in places.back:
 		var slots: Variant = builds[id].get("slots")
 		if slots == null:
@@ -377,7 +377,7 @@ static func survey(state: Dictionary, held: Dictionary, with_guarded := false, o
 								stash[id] = {item: zone}
 							elif not mine.has(item):
 								mine[item] = zone
-			# Never dishes (Dishes.is_dish), nor rotten food (only a bin run moves it).
+			# Never what a kitchen makes (Dishes.MADE), nor rotten food (only a bin run moves it).
 			if is_source and (with_guarded or not is_guarded) and not recipes.has(item) and item != Ages.ROTTEN:
 				var has: Variant = out.get(item)
 				if has == null:
@@ -961,7 +961,7 @@ static func tidy(state: Dictionary, from: Vector2, held: Dictionary) -> Dictiona
 	# Done for every stack in storage, so kept to as little as can be: for storage set to Anything, Storing.wants is what the
 	# kind holds, and Dishes.is_dish is looked up here.
 	var kinds := {}
-	var dishes: Dictionary = Dishes.RECIPES
+	var dishes: Dictionary = Dishes.MADE
 	var middles: Dictionary = places.at
 	for id: int in ids:
 		var build: Dictionary = builds[id]
@@ -1157,7 +1157,7 @@ static func _cooks_with(state: Dictionary, places: Dictionary) -> Dictionary:
 	for board in places.boards:
 		var items: Dictionary = out.get_or_add(board[2], {})
 		for dish in state.builds[board[0]].get("menu", []):
-			for item in Dishes.RECIPES[dish].takes:
+			for item in Dishes.takes(dish):
 				items[item] = true
 	return out
 

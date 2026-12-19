@@ -60,7 +60,7 @@ func _where(name: String) -> Variant:
 func prep(name: String, id: int, dish: String) -> String:
 	var home := _home()
 	var state := home.state
-	if not Dishes.is_dish(dish) or not state.builds.has(id) or state.builds[id].what != "prep_table" or state.builds[id].left > 0:
+	if not Dishes.RECIPES.has(dish) or not state.builds.has(id) or state.builds[id].what != "prep_table" or state.builds[id].left > 0:
 		return Homestead.NONSENSE
 	var table: Dictionary = state.builds[id]
 	var is_staff: bool = state.get("staff", {}).has(name)
@@ -361,13 +361,13 @@ func spoil() -> int:
 	var rotted := 0
 	for id in home.state.builds:
 		var build: Dictionary = home.state.builds[id]
-		if build.has("slots") and build.slots.any(func(slot): return slot != null and Dishes.is_dish(slot.item)):
+		if build.has("slots") and build.slots.any(func(slot): return slot != null and Ages.by_nights(slot.item)):
 			var is_fridge: bool = build.what == "fridge"
 			var slots: Array = build.slots.duplicate()
 			var changed := false
 			for i in slots.size():
 				var slot: Variant = slots[i]
-				if slot == null or not Dishes.is_dish(slot.item):
+				if slot == null or not Ages.by_nights(slot.item):
 					continue
 				if is_fridge and Ages.day_of(slot) >= Ages.today:
 					if not slot.has("day"):

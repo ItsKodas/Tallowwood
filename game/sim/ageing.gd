@@ -93,7 +93,7 @@ func _aged(row: Array, at: String) -> Variant:
 					out = row.duplicate()
 				_rot(out, i)
 				continue
-		elif Dishes.is_dish(item) and not slot.has("day"):
+		elif Ages.by_nights(item) and not slot.has("day"):
 			now_slot = slot.merged(Ages.stamp(item, at))
 		if not is_same(now_slot, slot):
 			if out == null:

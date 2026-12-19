@@ -10,8 +10,27 @@ const RECIPES := {
 	"salad_sandwich": {"takes": {"loaves": 1, "lettuces": 1, "tomatoes": 2}, "gives": 6},
 	"pumpkin_wrap": {"takes": {"wraps": 1, "pumpkins": 1, "tomatoes": 2}, "gives": 7},
 	"fruit_cup": {"takes": {"strawberries": 4, "pineapples": 1}, "gives": 8},
+	# Not sold: a lot of it is what the fryer cooks into hot chips.
+	"cut_chips": {"takes": {"potatoes": 4}, "gives": 4},
 }
-const ALL := ["garden_salad", "salad_sandwich", "pumpkin_wrap", "fruit_cup"]
+# Sold on a plate, cold ones first: drivers' orders are packed by place in ALL, so new dishes are only ever added at the end.
+const COLD := ["garden_salad", "salad_sandwich", "pumpkin_wrap", "fruit_cup"]
+const HOT := ["hot_chips", "chicken_wings"]
+const ALL := COLD + HOT
+# Everything a kitchen makes: each dish, and each prep-table lot (cut chips). Staff and the Stocker never move these.
+const MADE := {"garden_salad": true, "salad_sandwich": true, "pumpkin_wrap": true, "fruit_cup": true, "hot_chips": true,
+	"chicken_wings": true, "cut_chips": true}
+# Where a dish's plates are kept, and where it's made. A fried dish also says what goes in the fryer for it.
+const ORDERS := {
+	"garden_salad": {"plates_in": ["fridge"], "made_at": "prep_table"},
+	"salad_sandwich": {"plates_in": ["fridge"], "made_at": "prep_table"},
+	"pumpkin_wrap": {"plates_in": ["fridge"], "made_at": "prep_table"},
+	"fruit_cup": {"plates_in": ["fridge"], "made_at": "prep_table"},
+	"hot_chips": {"plates_in": ["hotbox"], "made_at": "fryer", "fried_from": "cut_chips"},
+	"chicken_wings": {"plates_in": ["hotbox"], "made_at": "fryer", "fried_from": "wings"},
+}
+# How many of what goes in the fryer one batch of a fried dish takes from storage.
+const BATCH := 4
 # Staff wait out a bar of PREP_SECONDS * STAFF_SLOWER (45 seconds) for each lot, standing at the table the whole time. That's a
 # little slower than one of us making it by hand, practised.
 const PREP_SECONDS := 30.0
@@ -51,8 +70,39 @@ const BEATEN := "%s got there first."
 const NOTHING_WAITING := "Nobody's waiting."
 
 
+# Sold on a plate. Cut chips are a lot made at a prep table, not a dish.
 static func is_dish(item: String) -> bool:
-	return RECIPES.has(item)
+	return item in ALL
+
+
+static func is_hot(item: String) -> bool:
+	return item in HOT
+
+
+# The storage a dish's plates are kept in, nearest first ([] for what isn't a dish).
+static func plates_in(dish: String) -> Array:
+	return ORDERS.get(dish, {}).get("plates_in", [])
+
+
+# The build a dish is made at ("" for none).
+static func made_at(dish: String) -> String:
+	return ORDERS.get(dish, {}).get("made_at", "")
+
+
+# What the fryer cooks a hot dish from ("" for none).
+static func fried_from(dish: String) -> String:
+	return ORDERS.get(dish, {}).get("fried_from", "")
+
+
+# What a batch of the dish takes from storage, for the Stocker: a recipe's own takes, or for a fried dish what its batch is
+# fried from (through its recipe, if it has one).
+static func takes(dish: String) -> Dictionary:
+	if RECIPES.has(dish):
+		return RECIPES[dish].takes
+	var from := fried_from(dish)
+	if from == "":
+		return {}
+	return RECIPES[from].takes if RECIPES.has(from) else {from: BATCH}
 
 
 static func price(dish: String) -> int:

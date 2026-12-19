@@ -627,6 +627,9 @@ static func wanted_dish(home: Homestead, name: String, table: Dictionary) -> Str
 	menu.sort_custom(func(a, b): return have[a] < have[b])
 	var pockets := Pockets.new(home, name, 0, Plot.middle_of(table), Kitchen.cooks_from(state, table))
 	for dish in menu:
+		# Fried dishes are made at a fryer, not a prep table.
+		if not Dishes.RECIPES.has(dish):
+			continue
 		var recipe: Dictionary = Dishes.RECIPES[dish]
 		if have[dish] < recipe.gives * LOW and Kitchen.fridge_room(state, table, dish) >= recipe.gives and recipe.takes.keys().all(func(item): return pockets.count(item) >= recipe.takes[item]):
 			return dish

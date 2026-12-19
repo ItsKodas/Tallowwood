@@ -17,7 +17,7 @@ const EXPRESS := "express"
 # days is how many mornings off, at that hour. hours is from when it's ordered, or first thing tomorrow if that's too late.
 const BUSINESSES := {
 	"seeds": {"name": "Dot's Seeds & Sprouts", "short": "Dot's", "about": "If it grows, Dot's got it. If it doesn't, Dot wants to hear about it.", "phone": "5550 0142", "righto": "Lovely. They'll be on the truck.", "icon": "tomatoes",
-		"sells": {"radish_seeds": 1, "lettuce_seeds": 2, "tomato_seeds": 4, "strawberry_runners": 6, "pumpkin_seeds": 3, "pineapple_tops": 4},
+		"sells": {"radish_seeds": 1, "lettuce_seeds": 2, "tomato_seeds": 4, "strawberry_runners": 6, "pumpkin_seeds": 3, "pineapple_tops": 4, "seed_potatoes": 2},
 		"standard": {"days": 1, "hour": 8.0, "fee": 8}, "express": {"hours": 3.0, "fee": 20}},
 	"garden": {"name": "Marlene's Garden Supplies", "short": "Marlene's", "about": "Flowers by the armful, grass by the bundle, and advice you didn't ask for.", "phone": "5550 0167", "righto": "Righto. I'll pick you out some nice ones.", "icon": "flowers",
 		"sells": {"flowers": 5, "grass": 2},

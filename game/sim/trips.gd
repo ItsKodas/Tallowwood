@@ -491,7 +491,7 @@ func _is_player_at(build: Dictionary) -> bool:
 # tidying (then only what's still marked, or on the ground) and rotten food on a bin run.
 func _pick_up(walker: Dictionary, stop: Dictionary, build: Dictionary) -> void:
 	var state := _home().state
-	if Dishes.is_dish(stop.item) or not build.has("slots"):
+	if Dishes.MADE.has(stop.item) or not build.has("slots"):
 		return
 	var kind := _kind_of(walker.trip, stop.item)
 	# A bin run takes rotten food from anywhere, a shop's storage too, and nothing else.

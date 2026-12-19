@@ -14,7 +14,11 @@ const LIVES := {
 	"wraps": {"shelf": 96.0, "fridge": 192.0},
 	"pumpkins": {"shelf": 240.0, "fridge": 240.0},
 	"pineapples": {"shelf": 240.0, "fridge": 240.0},
+	"potatoes": {"shelf": 240.0, "fridge": 240.0},
+	"wings": {"shelf": 24.0, "fridge": 72.0},
 }
+# Made food that keeps by nights, like a dish, not by hours: a lot of cut chips.
+const NIGHTS := ["cut_chips"]
 const ROTTEN := "rotten_food"
 # Hours left at or under which food is to be used today, and on the turn.
 const TODAY_HOURS := 24.0
@@ -35,14 +39,21 @@ static func life(item: String, at: String) -> float:
 	return LIVES[item].get(at, LIVES[item].fridge)
 
 
+# A dish, or a lot of cut chips: kept by the night. They only carry the day they were made.
+static func by_nights(item: String) -> bool:
+	return Dishes.is_dish(item) or item in NIGHTS
+
+
 static func is_food(item: String) -> bool:
-	return LIVES.has(item) or Dishes.is_dish(item)
+	return LIVES.has(item) or by_nights(item)
 
 
-# Where something is kept, for its life: a fridge, a freezer, or anywhere else.
+# Where something is kept, for its life: a fridge, a freezer, a hotbox, or anywhere else.
 static func place_of(what: String) -> String:
 	if what == "fridge":
 		return "fridge"
+	if what == "hotbox":
+		return "hotbox"
 	if what == "freezer":
 		return "freezer"
 	return "shelf"
@@ -55,7 +66,7 @@ static func day_of(slot: Dictionary) -> int:
 # What food just made or picked gets.
 static func stamp(item: String, at: String, day := -1) -> Dictionary:
 	var made := today if day < 0 else day
-	if Dishes.is_dish(item):
+	if by_nights(item):
 		return {"day": made}
 	if not LIVES.has(item):
 		return {}
@@ -65,7 +76,7 @@ static func stamp(item: String, at: String, day := -1) -> Dictionary:
 # The slot's stamp, rated for a new place: the share of its life left stays the same.
 static func moved(slot: Dictionary, to: String) -> Dictionary:
 	var item: String = slot.get("item", "")
-	if Dishes.is_dish(item):
+	if by_nights(item):
 		return {"day": day_of(slot)}
 	if not LIVES.has(item):
 		return {}
@@ -105,7 +116,7 @@ static func stage(slot: Dictionary, in_fridge := false) -> int:
 	var item: String = slot.get("item", "")
 	if item == ROTTEN:
 		return 3
-	if Dishes.is_dish(item):
+	if by_nights(item):
 		return 0 if in_fridge and day_of(slot) >= today else 1
 	if not LIVES.has(item):
 		return 0
@@ -117,10 +128,12 @@ static func stage(slot: Dictionary, in_fridge := false) -> int:
 	return 0
 
 
-# Where food lasts longest: "fridge" for a dish, the place with the longest life for an item that has lives, and "" when
+# Where food lasts longest: "hotbox" for a hot dish, "fridge" for any other food kept by nights, the place with the longest life for an item that has lives, and "" when
 # places tie or it isn't food that keeps.
 static func best_place(item: String) -> String:
-	if Dishes.is_dish(item):
+	if Dishes.is_hot(item):
+		return "hotbox"
+	if by_nights(item):
 		return "fridge"
 	if not LIVES.has(item):
 		return ""
@@ -147,14 +160,16 @@ static func words(slot: Dictionary, place := "", in_shop := false) -> String:
 		return "Rotten. Throw it in a bin."
 	var in_fridge := place == "fridge"
 	var best := best_place(item)
-	if place != "" and not in_shop and best != "" and place != best and not Dishes.is_dish(item):
-		return "Keep it in a fridge. " + _time_words(slot, in_fridge)
+	if place != "" and not in_shop and best != "" and place != best and not by_nights(item):
+		return "Keep it in a %s. " % best + _time_words(slot, in_fridge)
 	return _time_words(slot, in_fridge)
 
 
 static func _time_words(slot: Dictionary, in_fridge: bool) -> String:
 	var item: String = slot.get("item", "")
-	if Dishes.is_dish(item):
+	if Dishes.is_hot(item):
+		return ""
+	if by_nights(item):
 		if in_fridge and day_of(slot) >= today:
 			return "Keep it in a fridge. Good till tomorrow night."
 		if in_fridge:
@@ -182,7 +197,7 @@ static func goes_off_soon(slots: Array, place: String) -> int:
 		if slot == null:
 			continue
 		var item: String = slot.item
-		if Dishes.is_dish(item):
+		if by_nights(item):
 			if not (place == "fridge" and day_of(slot) >= today):
 				total += slot.count
 		elif LIVES.has(item) and hours_left(slot) < until:

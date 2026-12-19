@@ -268,7 +268,7 @@ static func _mend_fridges(in_state: Dictionary) -> void:
 		var yesterdays: Variant = build.yesterdays
 		build.erase("yesterdays")
 		for i in slots.size():
-			if slots[i] != null and Dishes.is_dish(slots[i].item) and not slots[i].has("day"):
+			if slots[i] != null and Ages.by_nights(slots[i].item) and not slots[i].has("day"):
 				slots[i].day = day
 		if not yesterdays is Dictionary:
 			continue
@@ -1552,7 +1552,7 @@ static func can_afford(in_state: Dictionary, name: String, spot: Vector2, what: 
 
 
 func _place(name: String, build: Dictionary) -> String:
-	if build.is_empty() or Things.is_loose(build.what) or Strings.is_kind(build.what):
+	if build.is_empty() or Things.is_loose(build.what) or Strings.is_kind(build.what) or Things.is_ordered(build.what):
 		return NONSENSE
 	var what: String = build.what
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:

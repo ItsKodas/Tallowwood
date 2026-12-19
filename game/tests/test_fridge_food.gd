@@ -21,9 +21,9 @@ func hold_slots(id: int, given: Array) -> void:
 	land.set_build(id, {"slots": slots})
 
 
-# What a fridge should hold: every dish, and every food that keeps.
+# What a fridge should hold: every cold dish, and every food that keeps (hot dishes go in a hotbox).
 func food_and_dishes() -> Array:
-	var out: Array = Dishes.ALL.duplicate()
+	var out: Array = Dishes.COLD.duplicate()
 	for item in Things.STORABLE:
 		if Ages.is_food(item) and not out.has(item):
 			out.append(item)

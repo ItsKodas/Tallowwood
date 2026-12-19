@@ -24,7 +24,7 @@ func test_every_picture_is_rectangular_and_known(t):
 
 
 func test_pieces_for_everything_chopped(t):
-	for dish in Dishes.ALL:
+	for dish in Dishes.RECIPES:
 		for item in Dishes.RECIPES[dish].takes:
 			t.ok(PrepPictures.pieces_of(item) == "" or PrepPictures.PICTURES.has(PrepPictures.pieces_of(item)), item)
 

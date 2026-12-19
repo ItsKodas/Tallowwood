@@ -9,9 +9,13 @@ const EDGE := Color("2a2438")
 static var kept := {}
 
 
+# What a thing with no picture of its own yet is drawn as: nothing, so the screen still draws. Tests check each thing has one.
+const MISSING := "...........\n...........\n...........\n...........\n...........\n...........\n...........\n...........\n...........\n...........\n..........."
+
+
 # With its dark edge, one pixel bigger all round.
 static func texture(name: String) -> ImageTexture:
-	return _kept(name, IconPictures.PICTURES[name])
+	return _kept(name, IconPictures.PICTURES.get(name, MISSING))
 
 
 # The same, faded and with a red line through it, for what's sold out.
