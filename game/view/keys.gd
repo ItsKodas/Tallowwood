@@ -67,7 +67,8 @@ const BINDABLE_BUTTONS := [MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1, MOUSE_BUT
 const FIXED_SAY := "That key's fixed"
 # 2: Tab moved from the backpack to the phone. A file from before is read as it would have been then (_from_before_tab).
 # 3: the Off hand moved from 0 to H, and the Flashlight key went: a click with the Off hand turns it on (_from_before_h).
-const VERSION := 3
+# 4: Business took Y (_from_before_y).
+const VERSION := 4
 # Actions there used to be. What a file up to this version says for them is dropped. A later build's file may have brought
 # one back, so it's kept for that.
 const RETIRED := ["flashlight"]
@@ -320,6 +321,8 @@ static func load_from(path: String) -> void:
 		_from_before_tab()
 	if _file_version < 3:
 		_from_before_h()
+	if _file_version < 4:
+		_from_before_y()
 
 
 # Before version 2, Tab and I were the backpack's and P the phone's. Only changed keys were written, so a backpack or
@@ -343,6 +346,17 @@ static func _from_before_h() -> void:
 	var h := {"key": KEY_H}
 	if ACTIONS.any(func(action): return heard_together("off_hand", action["id"]) and _holds(action["id"], h)):
 		_now["off_hand"] = [{"key": KEY_0}]
+
+
+# Before version 4, Y was free, and Business is new on it. A Business not in the file takes Y, unless something else heard with
+# it was given Y, which keeps it, and then Business is left with no key (Settings shows it unset, and the road sign's F still
+# opens it). A Business that was changed is left as it was set.
+static func _from_before_y() -> void:
+	if _now["business"] != defaults("business"):
+		return
+	var y := {"key": KEY_Y}
+	if ACTIONS.any(func(action): return heard_together("business", action["id"]) and _holds(action["id"], y)):
+		_now["business"] = []
 
 
 # Writes only the actions that aren't at their defaults, and the entries I didn't know.

@@ -289,10 +289,10 @@ func test_a_later_builds_entries_are_kept(t):
 	_done()
 
 
-func _old_file(entries: Dictionary) -> void:
+func _old_file(entries: Dictionary, written := 1) -> void:
 	DirAccess.remove_absolute(MINE)
 	var file := ConfigFile.new()
-	file.set_value("keys", "version", 1)
+	file.set_value("keys", "version", written)
 	for id in entries:
 		file.set_value("keys", id, entries[id])
 	file.save(MINE)
@@ -404,4 +404,30 @@ func test_an_old_file_gets_y_for_business(t):
 		t.eq(Keys.clashes(), [], "version %d: nothing clashes" % written)
 		t.ok(InputMap.action_has_event("business", Keys.event_for({"key": KEY_Y})), "version %d: Y is in the input map" % written)
 		t.ok(not InputMap.action_has_event("phone_back", Keys.event_for({"key": KEY_Y})), "version %d: Y isn't Phone back" % written)
+	_done()
+
+
+# Someone on a build from before Business who put Stop on Y keeps Stop there, and Business is left with no key, so nothing
+# clashes and Stop still works.
+func test_an_old_file_with_y_on_something_else_keeps_it(t):
+	_old_file({"stop": [{"key": KEY_Y}]}, 3)
+	t.eq(Keys.bindings("stop"), [{"key": KEY_Y}], "Stop keeps Y")
+	t.eq(Keys.bindings("business"), [], "Business has no key")
+	t.eq(Keys.clashes(), [], "nothing clashes")
+	t.ok(InputMap.action_has_event("stop", Keys.event_for({"key": KEY_Y})), "Y is Stop in the input map")
+	t.ok(not InputMap.action_has_event("business", Keys.event_for({"key": KEY_Y})), "Y isn't Business")
+	_done()
+
+
+# A file that's up to date is left alone: Business with no key stays that way, and Stop keeps Y.
+func test_a_new_file_isnt_given_y_twice(t):
+	DirAccess.remove_absolute(MINE)
+	var file := ConfigFile.new()
+	file.set_value("keys", "version", Keys.VERSION)
+	file.set_value("keys", "stop", [{"key": KEY_Y}])
+	file.save(MINE)
+	Keys.kept_in = MINE
+	Keys.start()
+	t.eq(Keys.bindings("stop"), [{"key": KEY_Y}], "Stop keeps Y")
+	t.eq(Keys.clashes().size(), 1, "this version's clash is marked, not moved")
 	_done()
