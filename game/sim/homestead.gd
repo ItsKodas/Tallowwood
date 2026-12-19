@@ -116,6 +116,7 @@ var crowd := Crowd.new()
 var carpentry: Carpentry
 var making: Making
 var kitchen: Kitchen
+var fryers: Fryers
 var ageing: Ageing
 var staff: Staff
 var orders: Orders
@@ -245,6 +246,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	carpentry = Carpentry.new(self)
 	making = Making.new(self)
 	kitchen = Kitchen.new(self)
+	fryers = Fryers.new(self)
 	ageing = Ageing.new(self)
 	staff = Staff.new(self)
 	orders = Orders.new(self)
@@ -893,6 +895,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return kitchen.stop(name)
 		"prep_done":
 			return kitchen.prep_done(name, args.id, args.dish, args.again) if _are(args, {"id": TYPE_INT, "dish": TYPE_STRING, "again": TYPE_BOOL}) else NONSENSE
+		"fry":
+			return fryers.fry(name, args.id, args.does, args.all, args.slot, args.seen, args.now) if _are(args, {"id": TYPE_INT, "does": TYPE_STRING, "all": TYPE_BOOL, "slot": TYPE_INT, "seen": TYPE_INT, "now": TYPE_FLOAT}) else NONSENSE
 		"take_plate":
 			return kitchen.take_plate(name, args.id, args.dish) if _are(args, {"id": TYPE_INT, "dish": TYPE_STRING}) else NONSENSE
 		"put_plates":
@@ -1769,6 +1773,8 @@ func _take_down(name: String, id: int) -> String:
 		return _fetch(name, id, 0, Things.STACK)
 	if build.has("slots") and not Bag.is_empty(build.slots):
 		return NOT_EMPTY
+	if build.what == "fryer" and (not build.get("basket", {}).is_empty() or build.get("hanging", {}).get("count", 0) > 0):
+		return NOT_EMPTY
 	var used := why_not_touch_seat(state, id)
 	if used != "":
 		return used
@@ -2604,6 +2610,10 @@ func end_day() -> void:
 	making.finish_all()
 	# Food's aged up to bedtime before the dishes' nights are counted, while it's still today.
 	Ages.set_clock(state)
+	# What's still in a fryer has cooked all night, or gone off where it hangs.
+	var fried := fryers.end_of_day()
+	today.burnt += fried.burnt
+	today.rotted += fried.rotted
 	ageing.run()
 	today.rotted += kitchen.spoil()
 	var wages := staff.pay()
