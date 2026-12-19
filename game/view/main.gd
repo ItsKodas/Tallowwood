@@ -146,6 +146,7 @@ var _to_bed: ToBed = null
 
 
 func _ready() -> void:
+	Keys.start()
 	DisplayServer.window_set_min_size(SMALLEST_WINDOW)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	theme = PlainLook.theme()
