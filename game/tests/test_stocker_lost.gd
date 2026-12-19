@@ -473,3 +473,36 @@ func test_the_end_of_the_day_loses_nothing(t):
 	t.eq(walker.get("loads", []), [], "")
 	t.eq(count(crate_in, "pumpkins") + count(back, "pumpkins"), 60, "in the shop or the back store: %d carried" % carried)
 	t.eq(land.staff.trips.held, Stocking.no_holds(), "")
+
+
+# What push_warning says.
+class Warnings extends Logger:
+	var said: Array[String] = []
+	var _lock := Mutex.new()
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_WARNING:
+			_lock.lock()
+			said.append(rationale if rationale != "" else code)
+			_lock.unlock()
+
+
+# With every tile of the plot taken (Ruling T5a: as good as impossible), goods with nowhere to go have no ground to go on
+# and are lost: the log says how many of what, at once and in a save.
+func test_goods_lost_on_a_full_plot_are_in_the_log(t):
+	start([SAM])
+	clear_land()
+	for y in Plot.SIZE.y:
+		for x in Plot.SIZE.x:
+			Homestead.apply(land.state, {"do": "build", "id": land.state.next_id, "build": {"what": "pile", "cell": Vector2i(x, y), "turn": 0, "left": 0, "slots": [{"item": "stone", "count": Bag.stack_of("stone")}]}})
+	var warnings := Warnings.new()
+	OS.add_logger(warnings)
+	var walker := {"name": "Mo", "at": Vector2(5.5, 5.5), "way": [], "doing": "idle", "loads": [{"item": "pumpkins", "many": 7, "from": 0, "cell": Vector2i(5, 5)}]}
+	land.staff.trips.put_away_now(walker)
+	var copy := land.state.duplicate(true)
+	Trips.put_back_in(copy, land.state, [{"item": "wood", "many": 3, "from": 0, "cell": Vector2i(5, 5)}])
+	OS.remove_logger(warnings)
+	t.eq(walker.loads, [], "")
+	t.eq(warnings.said.size(), 2, "%s" % [warnings.said])
+	t.ok(warnings.said.size() == 2 and warnings.said[0].contains("7 pumpkins"), "%s" % [warnings.said])
+	t.ok(warnings.said.size() == 2 and warnings.said[1].contains("3 wood"), "%s" % [warnings.said])

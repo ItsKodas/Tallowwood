@@ -222,7 +222,9 @@ func put_away_now(walker: Dictionary) -> void:
 	for item: String in left:
 		if left[item] <= 0:
 			continue
-		for spot in spill_plan(state, Vector2i(walker.at.floor()), item, left[item], used):
+		var spots := spill_plan(state, Vector2i(walker.at.floor()), item, left[item], used)
+		_say_if_lost(spots, item, left[item], "from %s's arms were lost" % walker.name)
+		for spot in spots:
 			if spot.id != 0:
 				var slots: Array = state.builds[spot.id].slots.duplicate(true)
 				Bag.put(slots, item, spot.many)
@@ -377,7 +379,9 @@ static func put_back_in(copy: Dictionary, live: Dictionary, loads: Array) -> voi
 	var used := {}
 	for one in rest:
 		var item: String = one.item
-		for spot in spill_plan(live, one.cell, item, one.many, used, rooms):
+		var spots := spill_plan(live, one.cell, item, one.many, used, rooms)
+		_say_if_lost(spots, item, one.many, "were left out of the save")
+		for spot in spots:
 			var id: int = spot.id
 			if id == 0:
 				id = copy.next_id
@@ -386,6 +390,14 @@ static func put_back_in(copy: Dictionary, live: Dictionary, loads: Array) -> voi
 			else:
 				Bag.put(copy.builds[id].slots, item, spot.many)
 			rooms[id] = Bag.stack_of(item) - copy.builds[id].slots[0].count
+
+
+# With the whole plot taken there's no ground for goods with nowhere else to go, and they're lost (Ruling T5a: as good as
+# impossible). The log says how many of what, so it's seen if it ever happens.
+static func _say_if_lost(spots: Array, item: String, many: int, how: String) -> void:
+	var down: int = spots.reduce(func(sum, spot): return sum + spot.many, 0)
+	if down < many:
+		push_warning("No ground left on the plot: %d %s %s." % [many - down, item, how])
 
 
 func _hold(into: Dictionary, id: int, item: String, many: int) -> void:
