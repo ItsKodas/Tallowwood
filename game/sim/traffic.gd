@@ -376,9 +376,8 @@ func _send_hungry(seconds: float) -> void:
 
 func add_hungry(wants := []) -> Dictionary:
 	var vehicle := add(true, "car")
-	var dishes := Dishes.OFFERED.duplicate()
-	dishes.shuffle()
-	vehicle.merge({"wants": [], "rests": false, "hungry": wants if not wants.is_empty() else dishes.slice(0, Dishes.WANTS)}, true)
+	var drawn: Array = wants if not wants.is_empty() else Wanting.draw(Dishes.ALL, _home().state.hour, _luck)
+	vehicle.merge({"wants": [], "rests": false, "hungry": drawn}, true)
 	return vehicle
 
 
@@ -388,7 +387,9 @@ func _open_counters() -> Dictionary:
 	var out := {}
 	for id in state.builds:
 		if Dishes.is_serving_spot(state, state.builds[id]):
-			var menu := Tills.menu(state, id)
+			# A hot dish listed by name with no hotbox in the zone can't be fetched, so nobody orders it.
+			var kept := Tills.dishes_kept(state, Zones.zone_of(state, id))
+			var menu := Tills.menu(state, id).filter(func(dish): return not Dishes.is_hot(dish) or dish in kept)
 			if not menu.is_empty():
 				out[id] = menu
 	return out

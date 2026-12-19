@@ -52,9 +52,11 @@ func hotbox_of(given: Array, cell := Vector2i(24, 10)) -> int:
 	return id
 
 
-# The counter sells just these, set straight on its till: a hot dish can't be listed by name until Dishes.OFFERED takes it in.
+# The counter sells just these, listed by name the way a player does it.
 func on_menu(dishes: Array) -> void:
-	sell(counter, dishes)
+	sell(counter, [])
+	for dish in dishes:
+		land.request(SAM, "till_sells", {"id": counter, "what": dish, "is_on": true})
 
 
 func wanted() -> String:
@@ -296,9 +298,7 @@ func test_every_dish_needs_a_hotbox(t):
 	land.set_build(box, {"slots": Bag.empty(Things.BUILDS.hotbox.slots)})
 	t.ok(Tills.menu(land.state, counter).has(CHIPS), "an empty hotbox still counts")
 	t.ok(not land.traffic._has_nearby(land.state.builds[counter], CHIPS), "though there's none to fetch")
-	# Taken away, hot dishes go with it; a hot dish can't be listed by name until it's offered.
+	# Taken away, hot dishes go with it.
 	land.change({"do": "build", "id": box, "build": null})
 	t.eq(Tills.menu(land.state, counter), Dishes.COLD, "no hotbox, no hot dishes")
-	if not CHIPS in Dishes.OFFERED:
-		t.eq(land.request(SAM, "till_sells", {"id": counter, "what": CHIPS, "is_on": true}), Tills.NOT_SOLD_THERE, "not by name yet")
 	_reset()

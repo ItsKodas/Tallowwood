@@ -219,8 +219,9 @@ func _click(tray: BuildTray, tile: Control) -> void:
 
 func test_hot_dishes_on_a_menu(t):
 	shop()
-	# Set straight on the till: a hot dish can't be listed by name until Dishes.OFFERED takes it in.
-	sell(counter, ["hot_chips", "garden_salad"])
+	sell(counter, [])
+	for dish in ["hot_chips", "garden_salad"]:
+		land.request(SAM, "till_sells", {"id": counter, "what": dish, "is_on": true})
 	fill(back, {"potatoes": 20, "wings": 12, "lettuces": 20, "tomatoes": 20})
 	fill(crate_in, {"cut_chips": 8, "radishes": 20})
 	var needs := Stocking.needs(land.state)
@@ -303,15 +304,8 @@ func test_cut_chips_are_never_carried(t):
 		t.ok(not Dishes.MADE.has(stop.item), "a tidy never picks up %s" % stop.item)
 
 
-# Until the hotbox serves, nobody can put a hot dish on a till by name, and no driver wants one.
-func test_hot_dishes_are_not_offered_yet(t):
+# Hot dishes can go on a till by name, and a driver may want them.
+func test_hot_dishes_can_be_listed_by_name(t):
 	kitchen()
-	t.eq(Dishes.OFFERED, Dishes.COLD, "")
-	t.eq(land.request(SAM, "till_sells", {"id": counter, "what": "hot_chips", "is_on": true}), Tills.NOT_SOLD_THERE, "can't be put on a till")
-	t.eq(Tills.list_of(land.state, counter).items, ["garden_salad"], "the list is as it was")
-	t.eq(land.request(SAM, "till_sells", {"id": counter, "what": "fruit_cup", "is_on": true}), "", "a cold one can")
-	t.eq(Tills.list_of(land.state, counter).items, ["garden_salad", "fruit_cup"], "")
-	for i in 40:
-		var wants: Array = land.traffic.add_hungry().hungry
-		for dish in wants:
-			t.ok(dish in Dishes.COLD, "a driver wants %s" % dish)
+	t.eq(land.request(SAM, "till_sells", {"id": counter, "what": "hot_chips", "is_on": true}), "", "put on a till")
+	t.eq(Tills.list_of(land.state, counter).items, ["garden_salad", "hot_chips"], "the list has it")

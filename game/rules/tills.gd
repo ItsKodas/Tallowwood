@@ -43,9 +43,6 @@ static func can_list(what: String, thing: String) -> bool:
 		return what != BOX
 	if not Things.ITEMS.has(thing):
 		return false
-	# A dish is listed by name only once it's offered (Dishes.OFFERED): until then a hot one comes only with Every dish.
-	if Dishes.is_dish(thing) and not thing in Dishes.OFFERED:
-		return false
 	return what != BOX or not Dishes.is_dish(thing)
 
 
