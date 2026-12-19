@@ -32,12 +32,21 @@ func fill(id: int, goods: Dictionary) -> void:
 
 
 # Someone on staff whose job is stocking, here already. Gives the reason it didn't work, or "".
-func stocker(name := "Mo", at := Vector2(30.5, 5.5)) -> String:
+func stocker(name := "Mo", at := Vector2(30.5, 5.5), works_in := Staff.ANYWHERE) -> String:
 	_staffed += 1
 	var look := 900 + _staffed
-	land.change({"do": "staff", "name": name, "by": SAM, "staff": {"look": look, "job": "stocker", "post": 0, "start": 8, "end": 16, "worked": 0.0}})
+	land.change({"do": "staff", "name": name, "by": SAM, "staff": {"look": look, "job": "stocker", "works_in": works_in, "post": 0, "start": 8, "end": 16, "worked": 0.0}})
 	land.staff.arrived({"staff": name, "id": look, "door": at})
 	return ""
+
+
+func count(id: int, item: String) -> int:
+	return Bag.count(land.state.builds[id].get("slots", []), item)
+
+
+# How many of the item are in the zone's storage.
+func in_zone(item: String, of_zone := zone) -> int:
+	return Zones.storage_in(land.state, of_zone).reduce(func(sum, id): return sum + count(id, item), 0)
 
 
 # Someone on staff at a counter or prep table, standing at their post already and about to look for something to do. Gives

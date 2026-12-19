@@ -22,14 +22,15 @@ func test_a_stocker_has_no_post(t):
 	t.eq(land.request(SAM, "staff_set", {"name": "Mo", "fields": {"post": table}}), Staff.WRONG_POST, "")
 
 
-func test_a_stocker_is_one_of_the_two(t):
+func test_a_stocker_is_one_of_the_four(t):
 	shop()
 	sign_up()
-	land.change({"do": "staff", "name": "Other", "staff": {"look": 5, "job": "counter", "post": counter, "start": 8, "end": 16, "worked": 0.0}})
+	for name in ["Other", "Third", "Fourth"]:
+		land.change({"do": "staff", "name": name, "staff": {"look": 5, "job": "counter", "post": counter, "start": 8, "end": 16, "worked": 0.0}})
 	stocker()
 	land.staff._until_applicant = 0.0
 	drive_staff(300.0)
-	t.eq(land.state.get("applicant", {}), {}, "two on staff, nobody asks")
+	t.eq(land.state.get("applicant", {}), {}, "four on staff, nobody asks")
 	land.change({"do": "staff", "name": "Other", "staff": {}})
 	land.staff._until_applicant = 0.0
 	drive_staff(300.0)

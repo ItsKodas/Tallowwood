@@ -533,8 +533,8 @@ static func _group(need: Dictionary) -> int:
 
 # A Stocker's trip from here: for the zone missing the most of what it uses, up to STACKS stacks of THINGS items from STOPS
 # pick-ups. Nothing held in held is planned again.
-static func plan(state: Dictionary, from: Vector2, held: Dictionary) -> Dictionary:
-	return _plan(state, from, held, survey(state, held), 0, [STACKS, THINGS, STOPS])
+static func plan(state: Dictionary, from: Vector2, held: Dictionary, zones := []) -> Dictionary:
+	return _plan(state, from, held, survey(state, held), 0, [STACKS, THINGS, STOPS], null, zones)
 
 
 # A counter or prep worker's trip in a quiet moment: the same, for their own zone's tiers 1 and 2 only, one stack of one item
@@ -563,7 +563,7 @@ static func help(state: Dictionary, zone: int, post: Vector2, from: Vector2, hel
 
 # For one zone only when only isn't 0, which plans tiers 1 and 2 only. limits: [stacks, things, stops]. post is a helper's,
 # whose own zone's goods only go to storage within HELPS_WITHIN of it.
-static func _plan(state: Dictionary, from: Vector2, held: Dictionary, given: Dictionary, only: int, limits: Array, post: Variant = null) -> Dictionary:
+static func _plan(state: Dictionary, from: Vector2, held: Dictionary, given: Dictionary, only: int, limits: Array, post: Variant = null, in_zones := []) -> Dictionary:
 	# What the plan works with: rooms {id: its slots, with what's held and planned put in}, ways {need key: destinations},
 	# near (see destinations), froms {need key: its sources, nearest first}, taken {id: {item: many}} by this plan.
 	var p := {"state": state, "held": held, "given": given, "rooms": {}, "ways": {}, "near": {}, "froms": {}, "taken": {}, "only": only,
@@ -591,6 +591,8 @@ static func _plan(state: Dictionary, from: Vector2, held: Dictionary, given: Dic
 	var by_zone := {}
 	for need in kept:
 		if only != 0 and need.zone != only:
+			continue
+		if not in_zones.is_empty() and not need.zone in in_zones:
 			continue
 		var group := _group(need)
 		var was: Variant = by_zone.get(need.zone)
@@ -874,7 +876,7 @@ enum {STORAGE, PILE, LEFT_ALONE}
 # where it's picked up. An ingredient a kitchen reaches where it is, and cooks with, only goes where that kitchen reaches
 # (see kept_in_reach). What has nowhere to go stays where it is. Nothing held in held, skipped or carried is planned with.
 # A zone's storage is read fresh each time, as the places cache doesn't hold it.
-static func tidy(state: Dictionary, from: Vector2, held: Dictionary) -> Dictionary:
+static func tidy(state: Dictionary, from: Vector2, held: Dictionary, zone := 0) -> Dictionary:
 	var places := _places(state)
 	var builds: Dictionary = state.builds
 	var skip: Dictionary = held.skip
@@ -886,9 +888,9 @@ static func tidy(state: Dictionary, from: Vector2, held: Dictionary) -> Dictiona
 	var marked := []
 	var piles := []
 	var ids := []
-	for zone: int in Zones.index(state):
-		if zone != 0:
-			ids.append_array(Zones.storage_in(state, zone))
+	for each: int in Zones.index(state):
+		if each != 0:
+			ids.append_array(Zones.storage_in(state, each))
 	ids.append_array(places.back)
 	# Back-store storage set up for something, for where things go (see _tidy_into).
 	var set_up := []
@@ -911,6 +913,8 @@ static func tidy(state: Dictionary, from: Vector2, held: Dictionary) -> Dictiona
 		var takes: Variant = build.get("takes")
 		if does == STORAGE and takes != null and middles.has(id):
 			set_up.append(id)
+		if zone != 0 and Zones.indexed_zone(state, id) != zone:
+			continue
 		var holds: Dictionary = kind[1]
 		# {item: many} of what can be taken here.
 		var goods: Variant = null

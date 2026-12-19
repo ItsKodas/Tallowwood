@@ -58,6 +58,7 @@ func test_hiring_puts_them_at_the_counter(t):
 	t.eq(t_hire, "", "")
 	var one: Dictionary = land.state.staff[name]
 	t.eq([one.job, one.post, Staff.hours_of(one)], ["counter", counter, 8], "at the counter for eight hours")
+	t.eq(one.works_in, Staff.ANYWHERE, "")
 	t.eq(land.state.applicant, {}, "nobody waiting now")
 	land._spots[SAM] = Vector2(30.0, 3.0)
 	drive_all(20.0)
@@ -212,14 +213,18 @@ func test_wages_at_the_end_of_the_day(t):
 	t.eq(land.state.get("staff", {}), {}, "")
 
 
-func test_two_at_most(t):
+func test_four_at_most(t):
 	kitchen()
 	sign_up()
 	hired()
-	land.change({"do": "staff", "name": "Other", "staff": {"look": 5, "job": "prep", "post": 0, "start": 8, "end": 16, "worked": 0.0}})
+	for i in 3:
+		land.change({"do": "staff", "name": "Other %d" % i, "staff": {"look": 5 + i, "job": "prep", "post": 0, "start": 8, "end": 16, "worked": 0.0}})
 	land.staff._until_applicant = 0.0
 	drive_all(60.0)
 	t.eq(land.state.get("applicant", {}), {}, "nobody else asks")
+	land.state.applicant = {"id": 77, "name": "Late", "sign": 0}
+	t.eq(land.staff.hire(SAM, 77), "There's four working here already.", "the fifth is turned away")
+	t.eq(Staff.FULL, "There's four working here already.", "")
 
 
 func test_let_go(t):

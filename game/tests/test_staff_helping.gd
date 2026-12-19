@@ -18,17 +18,8 @@ func kim() -> Dictionary:
 	return land.staff.walker_of("Kim")
 
 
-func count(id: int, item: String) -> int:
-	return Bag.count(land.state.builds[id].get("slots", []), item)
-
-
 func loaded(walker: Dictionary) -> int:
 	return walker.get("loads", []).reduce(func(sum, one): return sum + one.many, 0)
-
-
-# How many of the item are in the zone's storage.
-func in_zone(item: String, of_zone := zone) -> int:
-	return Zones.storage_in(land.state, of_zone).reduce(func(sum, id): return sum + count(id, item), 0)
 
 
 # Picked up and on the way with it.

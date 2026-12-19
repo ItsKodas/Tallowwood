@@ -272,7 +272,7 @@ func test_offering_work_waits_its_turn(t):
 	put("help_wanted", Vector2i(18, 7))
 	land.staff.send_applicant(land.staff._sign())
 	t.eq(land.request(SAM, "offer_work", {"id": DEB}), Phone.AT_THE_SIGN, "")
-	land.state.staff = {"A": {}, "B": {}}
+	land.state.staff = {"A": {}, "B": {}, "C": {}, "D": {}}
 	t.eq(land.request(SAM, "offer_work", {"id": DEB}), Staff.FULL, "")
 
 

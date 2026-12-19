@@ -6,9 +6,11 @@ extends RefCounted
 #
 # state.staff is {name: {look, job, post, start, end, worked}}. look is the id their face comes from, job is "counter",
 # "prep" or "stocker", post the build they work at (0 for nowhere yet), start and end whole hours, and worked the hours since they were last
-# paid. state.applicant is whoever's waiting by the Help Wanted sign: {id, name, sign}, or nothing.
+# paid, and works_in the zone they work in (ANYWHERE, or missing, for every zone; see works_in). state.applicant is whoever's waiting by the Help Wanted sign: {id, name, sign}, or nothing.
 
-const MOST := 2
+const MOST := 4
+# Works in: a zone id, or Anywhere (every zone).
+const ANYWHERE := 0
 const WAGE := 6
 const LONGEST := 8
 const JOBS := ["counter", "prep", "stocker"]
@@ -42,7 +44,7 @@ const LEG_SECONDS := 60.0
 # A helper called back to their post puts what they carry somewhere at most this much further than the straight way back.
 const DETOUR := 4.0
 
-const FULL := "There's two working here already."
+const FULL := "There's four working here already."
 const NOBODY := "Nobody's there now."
 const TOO_LONG := "Eight hours a day at most."
 const WRONG_POST := "That's not somewhere for that job."
@@ -104,6 +106,35 @@ static func day_cost(state: Dictionary) -> int:
 	return hours * WAGE
 
 
+# The zone they work in: works_in when it's a zone that's still here, else ANYWHERE.
+static func works_in(state: Dictionary, one: Dictionary) -> int:
+	var zone: Variant = one.get("works_in", ANYWHERE)
+	return zone if zone is int and state.zones.has(zone) else ANYWHERE
+
+
+# The zones they restock and tidy: [] for every zone, else just theirs.
+static func zones_for(state: Dictionary, one: Dictionary) -> Array:
+	var zone := works_in(state, one)
+	return [] if zone == ANYWHERE else [zone]
+
+
+# The zone a Counter or Prep hand's post is in while they have one (a bell on a counter goes by the counter), else works_in.
+static func zone_shown(state: Dictionary, one: Dictionary) -> int:
+	var post_zone := _post_zone(state, one)
+	return post_zone if post_zone != 0 else works_in(state, one)
+
+
+static func _post_zone(state: Dictionary, one: Dictionary) -> int:
+	var post: int = one.get("post", 0)
+	if post == 0 or not state.builds.has(post):
+		return 0
+	if one.get("job", "") == "counter":
+		return Zones.zone_of(state, Dishes.spot_for(state, post))
+	if one.get("job", "") == "prep":
+		return Zones.zone_of(state, post)
+	return 0
+
+
 func walker_of(name: String) -> Dictionary:
 	for walker in walkers:
 		if walker.name == name:
@@ -157,6 +188,9 @@ func parks_by(vehicle: Dictionary) -> Variant:
 		return null
 	if state.builds.has(one.post):
 		return Plot.middle_of(state.builds[one.post]).x
+	var tills := Tills.in_zone(state, works_in(state, one))
+	if works_in(state, one) != ANYWHERE and not tills.is_empty():
+		return Plot.middle_of(state.builds[tills[0]]).x
 	var sign := _sign()
 	return Plot.middle_of(state.builds[sign]).x if sign != 0 else Plot.SIZE.x / 2.0
 
@@ -271,9 +305,12 @@ func _stock(walker: Dictionary) -> void:
 	walker.plan_in = PLANS_EVERY
 	if _looks_again(walker):
 		var state := _home().state
-		var trip := Stocking.plan(state, walker.at, trips.held)
+		var one: Dictionary = state.staff.get(walker.name, {})
+		var zones := zones_for(state, one)
+		var zone := works_in(state, one)
+		var trip := Stocking.plan(state, walker.at, trips.held, zones)
 		if trip.is_empty():
-			trip = Stocking.tidy(state, walker.at, trips.held)
+			trip = Stocking.tidy(state, walker.at, trips.held, zone)
 		if not trip.is_empty():
 			trips.start(walker, trip)
 			if walker.has("trip"):
@@ -650,7 +687,7 @@ func hire(by: String, id: int) -> String:
 	var start := floori(state.hour)
 	# Whatever they drive to work from now on, they're who they were when they were hired.
 	Known.remember(home, id, home.traffic._car_of(shopper).get("kind", "car"))
-	home.change({"do": "staff", "name": name, "by": by, "is_new": true, "staff": {"look": id, "job": job, "post": posts[0] if not posts.is_empty() else 0, "start": start, "end": (start + LONGEST) % 24, "worked": 0.0}})
+	home.change({"do": "staff", "name": name, "by": by, "is_new": true, "staff": {"look": id, "job": job, "works_in": ANYWHERE, "post": posts[0] if not posts.is_empty() else 0, "start": start, "end": (start + LONGEST) % 24, "worked": 0.0}})
 	home.change({"do": "applicant", "applicant": {}})
 	# Whoever hired them has their number now.
 	if Phone.book_of(state, by).size() < Phone.MOST_CONTACTS:
@@ -695,11 +732,24 @@ func set_up(by: String, name: String, fields: Dictionary) -> String:
 		if fields.job != one.job:
 			one.post = 0
 		one.job = fields.job
+	one.erase("moved_to")
+	if fields.has("works_in"):
+		if not fields.works_in is int:
+			return Homestead.NONSENSE
+		if fields.works_in != ANYWHERE and not state.zones.has(fields.works_in):
+			return Zones.GONE
+		one.works_in = fields.works_in
+		if works_in(state, one) != ANYWHERE and _post_zone(state, one) != one.works_in:
+			one.post = 0
 	if fields.has("post") and fields.post is int:
 		var post: Dictionary = state.builds.get(fields.post, {})
 		if post.is_empty() or not is_post_for(state, one.job, post):
 			return WRONG_POST
 		one.post = fields.post
+		var there := _post_zone(state, one)
+		if works_in(state, one) != ANYWHERE and there != 0 and there != works_in(state, one):
+			one.works_in = there
+			one.moved_to = there
 	for hour in ["start", "end"]:
 		if fields.has(hour):
 			if not fields[hour] is int or fields[hour] < 0 or fields[hour] > 23:
