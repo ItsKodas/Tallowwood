@@ -28,7 +28,8 @@ static func next(state: Dictionary) -> Array:
 	var signs := builds.filter(func(build): return build.what == "sign")
 	if state.is_closed and not signs.is_empty():
 		return [{"icon": "sign"}, {"words": "We're closed, so nobody will stop. Open up at the sign"}]
-	if state.money > 0:
+	# Money in an honesty box counts: a driver has paid.
+	if state.money > 0 or builds.any(func(build): return Tills.is_box(build) and build.get("coins", 0) > 0):
 		return _next_building(state)
 	if storage.is_empty():
 		var wood := Bag.count(_everything(state), "wood")
@@ -55,9 +56,10 @@ static func next(state: Dictionary) -> Array:
 # Whether an open till sells a good that's in its zone's shop storage, but all of it's being kept.
 static func _is_kept_back(state: Dictionary) -> bool:
 	for zone: int in Zones.index(state):
+		var held := Tills.stock(state, zone)
 		for id in Tills.in_zone(state, zone).filter(func(till): return Tills.is_open(state, till)):
 			for item in Tills.sells(state, id):
-				var have: int = Tills.shop_storage(state, zone).reduce(func(sum, shelf): return sum + Bag.count(state.builds[shelf].slots, item), 0)
+				var have: int = held.get(item, 0)
 				if item in Things.GOODS and have > 0 and have <= state.keeps.get(item, 0):
 					return true
 	return false

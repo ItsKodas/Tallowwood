@@ -97,8 +97,10 @@ func all_of(item: String) -> int:
 	return sum
 
 
-# A finished till that sells these, or Everything here with none. Gives its id.
+# A finished till that sells these, or Everything here with none. Gives its id. Everyone who pays at an honesty box
+# pays in full, so the takings come out the same every run.
 func till_selling(items: Array, cell: Vector2i, what := Tills.BOX) -> int:
+	land.traffic.box_roll = 0.0
 	var id: int = land.state.next_id
 	var till := {"items": items.duplicate(), "every_dish": false, "everything": items.is_empty(), "is_open": true}
 	var build := {"what": what, "cell": cell, "turn": 0, "left": 0, "by": SAM, "till": till}

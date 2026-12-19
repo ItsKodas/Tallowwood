@@ -75,6 +75,11 @@ const DONATES := Vector2i(1, 5)
 const NOTE_CHANCE := 0.15
 const NOTES := ["Thanks for the fire.", "Lovely spot. Keep it up.", "Best stop between here and Brisbane.", "For the flowers.", "Ta. Needed that.", "From a tired truckie. Cheers.", "The kids loved the birdbath.", "Coming back this way Friday."]
 const CHECKS_EVERY := 1.0
+# Honesty box payers: below BOX_FULL of the roll pay in full, then below BOX_HALF pay half, and the rest pay nothing.
+const BOX_FULL := 0.80
+const BOX_HALF := 0.95
+const OUT := "Oh, you're out"
+const BOX_NOTES := ["Honest as. Ta.", "Fresh as. Cheers.", "Love a roadside box.", "Bit short today. Sorry!", "Back for more Friday.", "Good stuff. Keep it up.", "Ta for trusting us."]
 # Someone stopping for a rest with a free barbecue within easy walking distance may cook on it first, more likely at meal
 # times. They bring their own food, so nothing's paid for or taken from storage. GRILLS_FOR is how long they stand there,
 # and WAITS_FOR_GRILL how long they'll wait nearby for one that's in use before they go and sit. STANDS_OFF is how far
@@ -130,8 +135,11 @@ const MEALS := [Vector2(7.0, 9.0), Vector2(12.0, 14.0), Vector2(17.0, 19.0)]
 const GIVES_UP := ["Can't wait all day, sorry.", "Too slow, mate. Next time.", "I'll grab something in town."]
 var vehicles: Array[Dictionary] = []
 # {id, at, facing, way, doing, item, many, from, wait, carries}, with the same id as their vehicle. doing is "in",
-# "shopping", "back" or "gone". is_stuck means there's no way back, so they go straight through. Someone cooking has grill,
-# the barbecue's id, and grill_side, where they stand at it, while they're one of GRILL_DOINGS. Nobody else has them.
+# "shopping", "to_box", "at_box", "back" or "gone". A goods buyer also has zone (where from is), others (their other
+# wants), and from picking up, till (the honesty box they pay at) and unpaid (holding a look-alike not paid for yet: the
+# goods leave the shelf when they pay). is_stuck means there's no way back, so they go straight through. Someone cooking
+# has grill, the barbecue's id, and grill_side, where they stand at it, while they're one of GRILL_DOINGS. Nobody else
+# has them.
 var shoppers: Array[Dictionary] = []
 
 var _land: WeakRef
@@ -141,6 +149,8 @@ var _luck := RandomNumberGenerator.new()
 var _until_check := 0.0
 # For tests: the chance anyone cooks, whatever the hour. Less than 0 goes by the hour.
 var grill_odds := -1.0
+# At 0 or more, what every honesty box payer rolls, in place of luck. For tests.
+var box_roll := -1.0
 # Off in tests that count the seconds things take: everyone walks at WALK, and nobody wanders, stops for a look or stretches.
 var lively := true
 # Seconds of walking about, for how each stranger's speed wanders.
@@ -882,7 +892,7 @@ func _think_about_stopping(vehicle: Dictionary) -> void:
 	var sign: Variant = _sign_ahead(vehicle)
 	if sign == null:
 		return
-	var offer := Homestead.on_offer(_home().state)
+	var offer := Homestead.on_offer(_home().state, carried_goods())
 	var wanted: Array = vehicle.wants.filter(func(item): return offer.has(item))
 	# They've made up their mind, one way or the other.
 	vehicle.wants = []
@@ -1153,7 +1163,7 @@ func _rejoin(vehicle: Dictionary) -> void:
 # What someone who wants these came for: the storage nearest the sign that has the first of them, or else the sign.
 func _target(wanted: Array, sign: float) -> Vector2:
 	var state := _home().state
-	var offer := Homestead.on_offer(state)
+	var offer := Homestead.on_offer(state, carried_goods())
 	for item in wanted:
 		var out: Variant = null
 		for id: int in offer.get(item, []):
@@ -1261,16 +1271,33 @@ func _send_in(vehicle: Dictionary) -> void:
 	vehicle.wants = []
 
 
+# What an honesty box payer puts in, of the full price, for a roll from 0 to 1.
+static func box_share(roll: float) -> float:
+	return 1.0 if roll < BOX_FULL else 0.5 if roll < BOX_HALF else 0.0
+
+
+# Goods picked up that nobody's paid for yet, as {zone: {item: many}}, leaving out shopper except. They count as gone, so
+# the last stack isn't sold twice.
+func carried_goods(except := -1) -> Dictionary:
+	var out := {}
+	for one in shoppers:
+		if one.get("unpaid", false) and one.id != except:
+			var zone: Dictionary = out.get_or_add(one.zone, {})
+			zone[one.item] = zone.get(one.item, 0) + one.many
+	return out
+
+
 # Off to the nearest storage with something they want that they can walk to.
 func _find_goods(shopper: Dictionary, wants: Array) -> void:
 	var state := _home().state
-	var offer := Homestead.on_offer(state)
+	var offer := Homestead.on_offer(state, carried_goods(shopper.id))
 	var blocked := _home().in_the_way()
 	for item in wants:
 		for id in offer.get(item, []):
 			var way: Variant = Plot.way(Vector2i(shopper.at.floor()), Plot.beside(state.builds[id], blocked), blocked)
 			if way != null:
-				shopper.merge({"way": way, "item": item, "from": id}, true)
+				var others := wants.filter(func(want): return want != item)
+				shopper.merge({"way": way, "item": item, "from": id, "zone": Zones.zone_of(state, id), "others": others}, true)
 				return
 	if wants.any(func(item): return offer.has(item)):
 		_home().today.no_way += 1
@@ -1281,6 +1308,7 @@ func _find_goods(shopper: Dictionary, wants: Array) -> void:
 func _shop(shopper: Dictionary, seconds: float) -> void:
 	_check_seat(shopper)
 	_check_grill(shopper)
+	_check_box(shopper)
 	if shopper.doing == "sitting":
 		shopper.sat += seconds
 	if shopper.wait > 0.0:
@@ -1297,10 +1325,13 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 			if builds.has(shopper.from):
 				shopper.facing = (Plot.middle(Plot.area(builds[shopper.from])) - shopper.at).angle()
 		"shopping":
-			if _home().sell(shopper.item, maxi(shopper.many / Things.ITEMS[shopper.item].get("bulk", 1), 1), shopper.from, shopper.at) > 0:
-				shopper.carries = shopper.item
-			if shopper.rests or (not shopper.get("rung", false) and _luck.randf() >= SITS_AFTER) or not _find_seat(shopper):
-				_head_back(shopper)
+			_pick_up(shopper)
+		"to_box":
+			shopper.doing = "at_box"
+			shopper.wait = SHOP_SECONDS
+			shopper.facing = (Plot.middle_of(_home().state.builds[shopper.till]) - shopper.at).angle()
+		"at_box":
+			_pay_at_box(shopper)
 		"to_seat":
 			_sit_down(shopper)
 		"to_grill":
@@ -1331,6 +1362,86 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 			shopper.doing = "gone"
 			# Once is enough, so they don't pull in again further along.
 			_leave(_car_of(shopper))
+
+
+# At the shelf: they pick up what the zone can spare, leaving what others are carrying to pay for. Nothing leaves the
+# shelf until they pay. With no honesty box to pay at, they pay here, as goods always used to sell.
+func _pick_up(shopper: Dictionary) -> void:
+	var state := _home().state
+	var item: String = shopper.item
+	var many := 0
+	if state.builds.has(shopper.from) and Zones.sells(state, Zones.zone_of(state, shopper.from), item):
+		many = mini(maxi(shopper.many / Things.ITEMS[item].get("bulk", 1), 1), Homestead.can_spare(state, item, shopper.from, carried_goods(shopper.id)))
+	if many <= 0:
+		_home().change({"do": "says", "id": shopper.id, "words": OUT})
+		_head_back(shopper)
+		return
+	shopper.many = many
+	shopper.zone = Zones.zone_of(state, shopper.from)
+	if _route_to_pay(shopper):
+		return
+	if _home().sell(item, many, shopper.from, shopper.at) > 0:
+		shopper.carries = item
+	_sit_or_go(shopper)
+
+
+# Off to pay at the nearest honesty box in the zone that sells it, carrying a look-alike. False with no box there.
+func _route_to_pay(shopper: Dictionary) -> bool:
+	var state := _home().state
+	var boxes: Array = Tills.in_zone(state, shopper.zone).filter(func(id):
+		return Tills.is_box(state.builds[id]) and Tills.is_open(state, id) and shopper.item in Tills.sells(state, id))
+	if boxes.is_empty():
+		return false
+	var at: Vector2 = shopper.at
+	boxes.sort_custom(func(a, b):
+		var near_a := Plot.middle_of(state.builds[a]).distance_to(at)
+		var near_b := Plot.middle_of(state.builds[b]).distance_to(at)
+		return near_a < near_b if near_a != near_b else a < b)
+	var blocked := _home().in_the_way()
+	for id in boxes:
+		var way: Variant = Plot.way(Vector2i(at.floor()), Trips.beside(state.builds[id], blocked), blocked)
+		if way != null:
+			shopper.merge({"way": way, "till": id, "doing": "to_box", "carries": shopper.item, "unpaid": true}, true)
+			return true
+	# A box they can't get to: they put it back.
+	_home().today.no_way += 1
+	_home().change({"do": "no_way", "at": shopper.at})
+	_head_back(shopper)
+	return true
+
+
+# The cash goes in (or some of it, or none), the goods leave the shelf, and maybe a note. If a friend took the last
+# while they walked over, they're out.
+func _pay_at_box(shopper: Dictionary) -> void:
+	var roll := box_roll if box_roll >= 0.0 else _luck.randf()
+	var got := _home().box_sale(shopper.item, shopper.many, shopper.till, box_share(roll))
+	shopper.unpaid = false
+	if got == 0:
+		shopper.carries = ""
+		_home().change({"do": "says", "id": shopper.id, "words": OUT})
+		_head_back(shopper)
+		return
+	var notes: Array = _home().state.builds[shopper.till].get("notes", []).duplicate()
+	if _luck.randf() < NOTE_CHANCE and notes.size() < 5:
+		notes.append(BOX_NOTES[_luck.randi() % BOX_NOTES.size()])
+		_home().set_build(shopper.till, {"notes": notes})
+	_sit_or_go(shopper)
+
+
+# Some sit a while after buying; the rest head back.
+func _sit_or_go(shopper: Dictionary) -> void:
+	if shopper.rests or (not shopper.get("rung", false) and _luck.randf() >= SITS_AFTER) or not _find_seat(shopper):
+		_head_back(shopper)
+
+
+# The box they're paying at was taken down, or is something else now: they put the goods back and go, not giving up.
+func _check_box(shopper: Dictionary) -> void:
+	if not shopper.doing in ["to_box", "at_box"]:
+		return
+	var build: Dictionary = _home().state.builds.get(shopper.till, {})
+	if build.is_empty() or not Tills.is_box(build) or build.left > 0:
+		shopper.wait = 0.0
+		_head_back(shopper)
 
 
 # Someone who's sitting, or on the way to a seat, whose seat has gone or been taken by one of us.
@@ -1556,6 +1667,10 @@ func _car_of(shopper: Dictionary) -> Dictionary:
 # Whatever's been built in the way since, they get back to their car.
 func _head_back(shopper: Dictionary) -> void:
 	_chat_gone(shopper)
+	# Goods not paid for go back on the shelf: it's only a look-alike they put down.
+	if shopper.get("unpaid", false):
+		shopper.unpaid = false
+		shopper.carries = ""
 	shopper.doing = "back"
 	var door := Vector2i(_door_of(_car_of(shopper)).floor())
 	var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {door: true}, _home().in_the_way())
@@ -1593,7 +1708,7 @@ func has_moved(id: int) -> void:
 		# The barbecue they were cooking on, or going to, isn't where it was.
 		if shopper.get("grill", 0) == id and shopper.doing in GRILL_DOINGS:
 			_leave_grill(shopper)
-		elif shopper.doing == "in" and shopper.from == id:
+		elif shopper.doing == "in" and shopper.from == id or shopper.doing == "to_box" and shopper.till == id:
 			_look_again(shopper)
 		# On the way to a seat that's moved: somewhere else, or home.
 		elif shopper.doing == "to_seat" and shopper.seat.get("id", 0) == id:
@@ -1609,8 +1724,9 @@ func _look_again(shopper: Dictionary) -> void:
 	if shopper.doing in GRILL_DOINGS:
 		_leave_grill(shopper)
 		return
-	if shopper.doing == "in" and builds.has(shopper.from):
-		var way: Variant = Plot.way(Vector2i(shopper.at.floor()), Plot.beside(builds[shopper.from], blocked), blocked)
+	var to: int = shopper.from if shopper.doing == "in" else shopper.get("till", 0) if shopper.doing == "to_box" else 0
+	if to != 0 and builds.has(to):
+		var way: Variant = Plot.way(Vector2i(shopper.at.floor()), Trips.beside(builds[to], blocked), blocked)
 		if way != null:
 			shopper.way = way
 			return

@@ -826,7 +826,9 @@ func _on_changed(change: Dictionary) -> void:
 			if change.do == "hung":
 				hands.string_hung(change)
 		"sale":
-			_overlay.float_up("coin", "+$%d" % change.paid, change.at)
+			# Someone who put nothing in the honesty box gets no coin.
+			if change.paid > 0:
+				_overlay.float_up("coin", "+$%d" % change.paid, change.at)
 			folks.please_near(change.at)
 		"says":
 			_overlay.say_over(change.id, change.words)

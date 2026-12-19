@@ -238,12 +238,10 @@ static func needs(state: Dictionary, given := {}) -> Array:
 							found[item].dish = dish
 			out.append_array(found.values())
 		var listed := _listed_in(state, zone)
-		var shelves := Tills.shop_storage(state, zone) if not listed.is_empty() else []
+		var held := Tills.stock(state, zone) if not listed.is_empty() else {}
 		for item in listed:
 			var keep: int = state.keeps.get(item, 0)
-			var have := 0
-			for shelf in shelves:
-				have += Bag.count(state.builds[shelf].slots, item)
+			var have: int = held.get(item, 0)
 			var short := keep + Bag.stack_of(item) - have
 			if short <= 0:
 				continue

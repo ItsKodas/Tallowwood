@@ -116,7 +116,7 @@ func work(walker: Dictionary) -> void:
 		return
 	var cell := Vector2i(walker.at.floor())
 	var blocked := home.in_the_way()
-	var goals := _beside(build, blocked)
+	var goals := beside(build, blocked)
 	if not goals.has(cell):
 		var way: Variant = Plot.way(cell, goals, blocked)
 		if way == null:
@@ -424,7 +424,7 @@ func _release(trip: Dictionary, stage: int) -> void:
 
 
 # Where they stand to use it. Goods on the ground can be got at from any side.
-static func _beside(build: Dictionary, blocked: Obstacles) -> Dictionary:
+static func beside(build: Dictionary, blocked: Obstacles) -> Dictionary:
 	if not Things.sides_of(build).is_empty():
 		return Plot.beside(build, blocked)
 	var out := {}
@@ -439,7 +439,7 @@ func _way_to(walker: Dictionary, build: Dictionary) -> Variant:
 	if build.is_empty():
 		return null
 	var blocked := _home().in_the_way()
-	return Plot.way(Vector2i(walker.at.floor()), _beside(build, blocked), blocked)
+	return Plot.way(Vector2i(walker.at.floor()), beside(build, blocked), blocked)
 
 
 func _is_player_at(build: Dictionary) -> bool:

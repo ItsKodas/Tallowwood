@@ -2225,29 +2225,24 @@ static func on_offer(in_state: Dictionary, carried := {}) -> Dictionary:
 			continue
 		var shelves := Tills.shop_storage(in_state, zone, Plot.middle_of(in_state.builds[tills[0]]))
 		var gone: Dictionary = carried.get(zone, {})
+		var held := Tills.stock(in_state, zone)
 		for item in items:
-			var holding := []
-			var total := 0
-			for id in shelves:
-				var many := Bag.count(in_state.builds[id].slots, item)
-				if many > 0:
-					holding.append(id)
-					total += many
-			if total - in_state.keeps.get(item, 0) - gone.get(item, 0) > 0:
-				out.get_or_add(item, []).append_array(holding)
+			if held.get(item, 0) - in_state.keeps.get(item, 0) - gone.get(item, 0) > 0:
+				out.get_or_add(item, []).append_array(shelves.filter(func(id): return Bag.count(in_state.builds[id].slots, item) > 0))
 	return out
 
 
 # How many of this can go out of this storage and still leave what's kept and what drivers are already carrying in its
 # zone (carried: {zone: {item: many}}). None from storage that isn't shop storage, or is in the back store.
 static func can_spare(in_state: Dictionary, item: String, id: int, carried := {}) -> int:
+	if not in_state.builds.has(id):
+		return 0
 	var build: Dictionary = in_state.builds[id]
 	var zone := Zones.zone_of(in_state, id)
 	if zone == 0 or not Tills.is_shop_storage(build):
 		return 0
 	var here := Bag.count(build.slots, item)
-	var total: int = Tills.shop_storage(in_state, zone).reduce(func(sum, shelf): return sum + Bag.count(in_state.builds[shelf].slots, item), 0)
-	return clampi(mini(here, total - in_state.keeps.get(item, 0) - carried.get(zone, {}).get(item, 0)), 0, here)
+	return clampi(mini(here, Tills.stock_in(in_state, zone, item) - in_state.keeps.get(item, 0) - carried.get(zone, {}).get(item, 0)), 0, here)
 
 
 # Someone off the road takes up to this many and pays. Gives how many they got. Only from shop storage in a zone with an
@@ -2263,10 +2258,74 @@ func sell(item: String, many: int, id: int, at: Vector2) -> int:
 	set_build(id, {"slots": slots})
 	change({"do": "money", "money": state.money + paid})
 	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at})
-	var line: Dictionary = today.sold.get_or_add(item, {"many": 0, "paid": 0})
-	line.many += got
-	line.paid += paid
+	_count_sale(item, got, paid)
 	return got
+
+
+# Served goods at a counter or bell: up to this many, from the till's zone's shop storage nearest it, paid in full into
+# the wallet. Gives how many.
+func sell_goods(item: String, many: int, till: int, by: String) -> int:
+	if not state.builds.has(till):
+		return 0
+	var at := Plot.middle_of(state.builds[till])
+	var got := _take_goods(item, many, Zones.zone_of(state, till), at)
+	if got == 0:
+		return 0
+	var paid: int = got * Things.ITEMS[item].price
+	change({"do": "money", "money": state.money + paid})
+	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at, "by": by})
+	_count_sale(item, got, paid)
+	return got
+
+
+# Someone pays at an honesty box for up to this many, with share of the price (rounded down). The goods leave the zone's
+# shop storage nearest the box now, and the cash goes into the box, not the wallet: the wallet gets it when the box is
+# emptied. Today's takings count it now. Gives how many.
+func box_sale(item: String, many: int, box: int, share: float) -> int:
+	if not state.builds.has(box) or not Tills.is_box(state.builds[box]):
+		return 0
+	var at := Plot.middle_of(state.builds[box])
+	var got := _take_goods(item, many, Zones.zone_of(state, box), at)
+	if got == 0:
+		return 0
+	var paid := floori(got * Things.ITEMS[item].price * share)
+	set_build(box, {"coins": state.builds[box].get("coins", 0) + paid})
+	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at, "in_box": true})
+	_count_sale(item, got, paid)
+	return got
+
+
+# Takes up to many from the zone's shop storage, nearest first, leaving what's kept. Gives how many.
+func _take_goods(item: String, many: int, zone: int, near: Vector2) -> int:
+	var got := 0
+	for id in Tills.shop_storage(state, zone, near):
+		if got >= many:
+			break
+		var slots: Array = state.builds[id].slots.duplicate(true)
+		var took := Bag.take(slots, item, mini(many - got, can_spare(state, item, id)))
+		if took > 0:
+			set_build(id, {"slots": slots})
+			got += took
+	return got
+
+
+func _count_sale(item: String, many: int, paid: int) -> void:
+	var line: Dictionary = today.sold.get_or_add(item, {"many": 0, "paid": 0})
+	line.many += many
+	line.paid += paid
+
+
+# What's in the honesty boxes goes into the wallet at the end of the day; the notes stay. Gives how much.
+func _sweep_boxes() -> int:
+	var swept := 0
+	for id in state.builds.keys():
+		var coins: int = state.builds[id].get("coins", 0)
+		if Tills.is_box(state.builds[id]) and coins > 0:
+			set_build(id, {"coins": 0})
+			swept += coins
+	if swept > 0:
+		change({"do": "money", "money": state.money + swept})
+	return swept
 
 
 # Time.
@@ -2386,6 +2445,8 @@ func end_day() -> void:
 	_asleep_for = 0.0
 	making.finish_all()
 	var spoiled := kitchen.spoil() + dropped
+	# Before wages, so a shop nobody emptied still pays them.
+	_sweep_boxes()
 	var wages := staff.pay()
 	var passed_out := []
 	var is_rushed := is_hurrying(state)

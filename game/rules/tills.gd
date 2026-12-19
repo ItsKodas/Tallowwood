@@ -94,6 +94,21 @@ static func shop_storage(state: Dictionary, zone: int, from := Vector2.INF) -> A
 	return out
 
 
+# How many of this the zone's shop storage holds, all told.
+static func stock_in(state: Dictionary, zone: int, item: String) -> int:
+	return shop_storage(state, zone).reduce(func(sum, id): return sum + Bag.count(state.builds[id].slots, item), 0)
+
+
+# Everything the zone's shop storage holds, as {item: many}, for going through many items at once.
+static func stock(state: Dictionary, zone: int) -> Dictionary:
+	var out := {}
+	for id in shop_storage(state, zone):
+		for slot in state.builds[id].slots:
+			if slot != null and slot.count > 0:
+				out[slot.item] = out.get(slot.item, 0) + slot.count
+	return out
+
+
 # What a till sells now: the items it lists, with, for Everything here, every good in the zone's shop storage (a box
 # always, a counter or bell only with no prep table), and for Every dish every dish (a counter or bell with a fridge or
 # prep table). Nothing for a till in no zone.
