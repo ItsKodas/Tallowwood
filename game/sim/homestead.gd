@@ -1070,8 +1070,8 @@ func _hit(name: String, cell: Vector2i, is_first: bool) -> String:
 
 # Where each of what's spilled would go: {item: a pile of it by my feet with room, or a clear cell there for a pile of its own}.
 # Nearest first, starting with the cell I'm on, but bare ground before flattening long grass or flowers. Anything there's
-# nowhere for is left out. likes is {item: stamp} of what's spilled (see Bag.put): food only goes on a pile of the same day.
-func _spill_spots(name: String, goods: Dictionary, likes := {}) -> Dictionary:
+# nowhere for is left out. What's spilled is fresh, so food only goes on a pile of today's.
+func _spill_spots(name: String, goods: Dictionary) -> Dictionary:
 	var spot: Vector2 = _spots[name]
 	var cells := Plot.cells(Rect2i(Vector2i(spot.floor()), Vector2i.ONE).grow(1))
 	var off := func(cell: Vector2i) -> float: return spot.distance_squared_to(Vector2(cell) + Vector2.ONE * 0.5) + (100.0 if state.wild.has(cell) else 0.0)
@@ -1092,7 +1092,7 @@ func _spill_spots(name: String, goods: Dictionary, likes := {}) -> Dictionary:
 				continue
 			if piles.has(one):
 				var stack: Variant = state.builds[piles[one]].slots[0]
-				if Bag.same_stack(stack, item, likes.get(item, {})) and stack.count + goods[item] <= Bag.stack_of(item):
+				if Bag.same_stack(stack, item, {}) and stack.count + goods[item] <= Bag.stack_of(item):
 					out[item] = piles[one]
 					used[one] = true
 					break
@@ -1103,15 +1103,14 @@ func _spill_spots(name: String, goods: Dictionary, likes := {}) -> Dictionary:
 	return out
 
 
-# Puts it down where _spill_spots said, and says how much went on which pile: [{item, many, cell}]. Each goes as old as likes
-# says, as for _spill_spots.
-func _spill(name: String, goods: Dictionary, spots: Dictionary, likes := {}) -> Array:
+# Puts it down where _spill_spots said, and says how much went on which pile: [{item, many, cell}].
+func _spill(name: String, goods: Dictionary, spots: Dictionary) -> Array:
 	var out := []
 	for item in goods:
 		var where: Variant = spots[item]
 		var id: int = where if where is int else state.next_id
 		var slots: Array = state.builds[id].slots.duplicate(true) if where is int else Bag.empty(1)
-		Bag.put(slots, item, goods[item], likes.get(item, {}))
+		Bag.put(slots, item, goods[item])
 		if where is int:
 			set_build(id, {"slots": slots})
 		else:

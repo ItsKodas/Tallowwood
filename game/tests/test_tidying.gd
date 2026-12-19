@@ -254,7 +254,8 @@ func test_tidied_ingredients_never_fall_back_out_of_reach(t):
 	t.eq(lost, [], "")
 	t.eq(count(back, "lettuces"), 0, "never out of the kitchen's reach")
 	t.eq(count(crate_in, "lettuces"), 10, "back where they came from")
-	t.eq(land.staff.trips.held, Stocking.no_holds(), "")
+	t.eq(held_but_skips(), Stocking.no_holds(), "")
+	t.ok(land.staff.trips.held.skip.has(near), "the full crate's left out of plans a while")
 
 
 # A pile of lettuces by the prep table, on its way to the crate out back the table reaches. Picking it all up takes the pile
@@ -284,7 +285,8 @@ func test_ingredients_from_a_pile_never_fall_back_out_of_reach(t):
 	t.eq(lost, [], "")
 	t.eq(count(back, "lettuces"), 0, "never out of the kitchen's reach")
 	t.eq(everywhere("lettuces"), 10, "on a pile again")
-	t.eq(land.staff.trips.held, Stocking.no_holds(), "")
+	t.eq(held_but_skips(), Stocking.no_holds(), "")
+	t.ok(land.staff.trips.held.skip.has(near), "the full crate's left out of plans a while")
 
 
 func test_ingredients_put_away_at_once_stay_in_reach(t):
@@ -324,7 +326,8 @@ func test_a_full_rack_sends_tidied_goods_to_other_back_store(t):
 	t.eq(lost, [], "")
 	t.eq(count(back, "wood"), 10, "in the other back-store storage, not back in the shop")
 	t.eq(count(crate_in, "wood"), 0, "")
-	t.eq(land.staff.trips.held, Stocking.no_holds(), "")
+	t.eq(held_but_skips(), Stocking.no_holds(), "")
+	t.ok(land.staff.trips.held.skip.has(rack), "the full rack's left out of plans a while")
 
 
 # Two shops with needs, marked goods, piles and a pallet: the Stocker settles, and nothing is lost on the way.

@@ -560,9 +560,10 @@ static func help(state: Dictionary, zone: int, post: Vector2, from: Vector2, hel
 static func _plan(state: Dictionary, from: Vector2, held: Dictionary, given: Dictionary, only: int, limits: Array, post: Variant = null) -> Dictionary:
 	# What the plan works with: rooms {id: its slots, with what's held and planned put in}, ways {need key: destinations},
 	# near (see destinations), froms {need key: its sources, nearest first}, taken {id: {item: many}} by this plan, likes
-	# {need key: how old its goods are} (see _like), and from and most, for the sources.
+	# {need key: how old the goods in its sources are} (see _likes), from and most, for the sources, and days {item: stamp}, how
+	# old the food the trip being loaded carries is (see _give).
 	var p := {"state": state, "held": held, "given": given, "rooms": {}, "ways": {}, "near": {}, "froms": {}, "taken": {}, "only": only,
-		"post": post, "likes": {}, "from": from, "most": limits[2]}
+		"post": post, "likes": {}, "from": from, "most": limits[2], "days": {}}
 	# 1. What every zone needs, less what's on its way there.
 	var all := []
 	for need in needs(state, given):
@@ -640,8 +641,8 @@ static func _fills(p: Dictionary) -> Array:
 			if zones.any(func(other): return other != zone and used[other].has(item)):
 				continue
 			var need := {"zone": zone, "kind": "fill", "tier": 3, "first": false, "item": item, "short": 0, "have": 0, "dish": ""}
-			for id in _ways(p, need):
-				need.short += _room(p, id, item, true, _like(p, need))
+			for like in _likes(p, need):
+				need.short = maxi(need.short, _ways(p, need).reduce(func(sum, id): return sum + _room(p, id, item, true, like), 0))
 			if need.short > 0:
 				out.append(need)
 	return out
@@ -679,22 +680,29 @@ static func _room(p: Dictionary, id: int, item: String, may_start: bool, like: D
 	return out
 
 
-# How old the goods a need is stocked with will be: the oldest of its item in the sources it would use, as a pick-up takes
-# the oldest first and a trip's goods go in as old as the oldest it carries. {} for fresh today, and for what isn't food.
-static func _like(p: Dictionary, need: Dictionary) -> Dictionary:
+# How old the goods a need could be stocked with are: for each day in the sources it would use, nearest first, the oldest
+# stamp there (source_like: a pick-up takes the oldest first). A trip's goods go in as old as the oldest it carries, so a
+# trip only takes food of one day from the sources of that day (see _give). [{}] for what isn't food, or with no sources.
+static func _likes(p: Dictionary, need: Dictionary) -> Array:
 	var item: String = need.item
 	if not Ages.is_food(item):
-		return {}
+		return [{}]
 	var key := "%d %s %s" % [need.zone, need.kind, item]
-	var like: Variant = p.likes.get(key)
-	if like == null:
-		var records := []
+	var out: Variant = p.likes.get(key)
+	if out == null:
+		out = []
+		var days := {}
 		if not _ways(p, need).is_empty():
 			for entry in _froms(p, p.from, need, p.most):
-				records.append(source_like(p.state, entry[0], item))
-		like = Bag.oldest(records)
-		p.likes[key] = like
-	return like
+				var like := source_like(p.state, entry[0], item)
+				var day := Ages.day_of(like)
+				if not days.has(day):
+					days[day] = true
+					out.append(like)
+		if out.is_empty():
+			out.append({})
+		p.likes[key] = out
+	return out
 
 
 # The oldest stamp of the item in this storage, or {} for none.
@@ -716,8 +724,10 @@ static func _has_room(p: Dictionary, need: Dictionary) -> bool:
 	for id in ways:
 		if _room(p, id, need.item, true, {}) > 0 and p.rooms[id].has(null):
 			return true
-	var like := _like(p, need)
-	return ways.any(func(id): return _room(p, id, need.item, true, like) > 0)
+	for like in _likes(p, need):
+		if ways.any(func(id): return _room(p, id, need.item, true, like) > 0):
+			return true
+	return false
 
 
 static func _has_source(p: Dictionary, need: Dictionary) -> bool:
@@ -794,6 +804,7 @@ static func _load(p: Dictionary, from: Vector2, zone: int, needs: Array, contest
 			return first < second
 		return a.kind < b.kind)
 	var trip := {"zone": zone, "pickups": [], "drops": []}
+	p.days = {}
 	# {item: many} in this trip.
 	var load := {}
 	var given := []
@@ -815,10 +826,21 @@ static func _load(p: Dictionary, from: Vector2, zone: int, needs: Array, contest
 
 # Adds up to want of the need's item to the trip, as far as room, goods and the limits go, and says how many. -1 when it was
 # left out for the trip's limit of things or pick-ups. With may_start false, only onto stacks of the item already started.
+# Food is of one day a trip: the day the trip carries already, or else the first day in the sources there's room for, and
+# only from sources whose oldest is that day, so it goes in as old as the room was planned for.
 static func _give(p: Dictionary, from: Vector2, trip: Dictionary, load: Dictionary, need: Dictionary, want: int, may_start: bool, limits: Array) -> int:
 	var item: String = need.item
-	var like := _like(p, need)
-	var ways := _ways(p, need).filter(func(id): return _room(p, id, item, may_start, like) > 0)
+	var all := _ways(p, need)
+	if all.is_empty():
+		return 0
+	var is_food := Ages.is_food(item)
+	var like := {}
+	var ways := []
+	for one: Dictionary in ([p.days[item]] if p.days.has(item) else _likes(p, need)):
+		ways = all.filter(func(id): return _room(p, id, item, may_start, one) > 0)
+		if not ways.is_empty():
+			like = one
+			break
 	if ways.is_empty():
 		return 0
 	if not load.has(item) and load.size() >= limits[1]:
@@ -843,6 +865,8 @@ static func _give(p: Dictionary, from: Vector2, trip: Dictionary, load: Dictiona
 		var left: int = entry[1] - taken.get(item, 0)
 		if left <= 0:
 			continue
+		if is_food and Ages.day_of(source_like(p.state, id, item)) != Ages.day_of(like):
+			continue
 		var pick := _entry(trip.pickups, id, item, "")
 		if pick.is_empty():
 			if stops <= 0:
@@ -858,6 +882,8 @@ static func _give(p: Dictionary, from: Vector2, trip: Dictionary, load: Dictiona
 	if got == 0:
 		return -1 if is_stopped else 0
 	load[item] = mine + got
+	if is_food:
+		p.days[item] = like
 	var left := got
 	for id in ways:
 		var many := mini(left, _room(p, id, item, may_start, like))
@@ -995,8 +1021,10 @@ static func _tidy_kind(kinds: Dictionary, what: String) -> Array:
 static func _tidy_load(p: Dictionary, sources: Array) -> Dictionary:
 	var state: Dictionary = p.state
 	var trip := {"zone": 0, "pickups": [], "drops": []}
-	# {item: many} in this trip.
+	# {item: many} in this trip, and {item: day} of its food: a trip's food goes in as old as the oldest it carries, so it
+	# only carries one day of each.
 	var load := {}
+	var days := {}
 	for source in sources:
 		if trip.pickups.size() >= STOPS:
 			break
@@ -1015,6 +1043,8 @@ static func _tidy_load(p: Dictionary, sources: Array) -> Dictionary:
 		var at: Vector2 = p.places.at[id] if p.places.at.has(id) else Plot.middle_of(state.builds[id])
 		# What's picked up is the oldest there first.
 		var like := source_like(state, id, item)
+		if Ages.is_food(item) and days.get(item, Ages.day_of(like)) != Ages.day_of(like):
+			continue
 		var drops := []
 		# The back store's squares, nearest the source first, made the first time they're wanted (see _tidy_into).
 		var squares := []
@@ -1037,6 +1067,8 @@ static func _tidy_load(p: Dictionary, sources: Array) -> Dictionary:
 			_add_like(drop, like)
 			drop.many += one[1]
 		load[item] = mine + want - left
+		if Ages.is_food(item):
+			days[item] = Ages.day_of(like)
 	return trip if not trip.pickups.is_empty() else {}
 
 

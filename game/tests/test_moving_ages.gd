@@ -257,3 +257,79 @@ func test_pockets_keep_ages(t):
 	other.keep()
 	t.ok(Carry.everything(land.state.people[SAM]).has(old("lettuces", 2)), "given as yesterday's")
 	_reset()
+
+
+# The shop's crate is wood but for one slot of 10 tomatoes of the day given; one crate out back near the shop holds 20 of one
+# day, and the far one 20 of the other. Gives the near crate.
+func _two_days_shop(on_shelf: Dictionary, near: Dictionary, far: Dictionary) -> int:
+	shop()
+	land.set_build(board, {"is_open": false})
+	sign_selling("tomatoes")
+	var wood := {"item": "wood", "count": Bag.stack_of("wood")}
+	hold_slots(crate_in, [wood.duplicate(), wood.duplicate(), wood.duplicate(), {"item": "tomatoes", "count": 10}.merged(on_shelf)])
+	var close := out_back(Vector2i(32, 14))
+	hold_slots(close, [{"item": "tomatoes", "count": 20}.merged(near)])
+	hold_slots(back, [{"item": "tomatoes", "count": 20}.merged(far)])
+	return close
+
+
+func test_the_stocker_fetches_the_day_there_is_room_for(t):
+	_clock()
+	var close := _two_days_shop(OLD, {}, OLD)
+	var trip := Stocking.plan(land.state, Vector2(30.5, 5.5), Stocking.no_holds())
+	t.eq(trip.get("pickups", []).map(func(one): return [one.id, one.many]), [[back, 10]], "yesterday's, from the far crate")
+	stocker()
+	for i in 4:
+		trip_done(120.0)
+	t.eq(tomatoes_in(crate_in), [old("tomatoes", 20)], "yesterday's onto yesterday's")
+	t.eq(Bag.count(land.state.builds[close].slots, "tomatoes"), 20, "today's left where they were")
+	t.eq(land.staff.trips.starts, 1, "one trip, not the same one again and again")
+	_reset()
+
+
+func test_the_stocker_fetches_today_for_todays_room(t):
+	_clock()
+	var close := _two_days_shop({}, OLD, {})
+	var trip := Stocking.plan(land.state, Vector2(30.5, 5.5), Stocking.no_holds())
+	t.eq(trip.get("pickups", []).map(func(one): return [one.id, one.many]), [[back, 10]], "today's, from the far crate")
+	stocker()
+	for i in 4:
+		trip_done(120.0)
+	t.eq(tomatoes_in(crate_in), [{"item": "tomatoes", "count": 20}], "today's onto today's")
+	t.eq(Bag.count(land.state.builds[close].slots, "tomatoes"), 20, "yesterday's left where they were")
+	t.eq(land.staff.trips.starts, 1, "")
+	_reset()
+
+
+func test_a_drop_with_no_room_is_skipped_a_while(t):
+	_clock()
+	shop()
+	land.set_build(board, {"is_open": false})
+	sign_selling("tomatoes")
+	hold_slots(back, [old("tomatoes", 20)])
+	stocker()
+	t.ok(until_carrying(), "on the way with them")
+	# The shop's crate fills with wood while they walk.
+	hold_slots(crate_in, range(4).map(func(_i): return {"item": "wood", "count": Bag.stack_of("wood")}))
+	trip_done(120.0)
+	t.ok(land.staff.trips.held.skip.has(crate_in), "left out of plans for a while")
+	t.eq(everywhere("tomatoes"), 20, "none lost")
+	_reset()
+
+
+func until_carrying() -> bool:
+	for i in int(60.0 / 0.05):
+		var walker := land.staff.walker_of("Mo")
+		if walker.has("trip") and walker.trip.stage >= walker.trip.pickups.size() and not walker.get("loads", []).is_empty():
+			return true
+		drive_quiet(0.05)
+	return false
+
+
+func test_the_pointer_sees_a_pile_of_another_day_as_full(t):
+	_clock()
+	var pile := {"what": "pile", "cell": Vector2i(3, 3), "slots": [old("tomatoes", 5)]}
+	t.ok(Hands.is_full_for(pile, {"item": "tomatoes", "count": 2}), "today's go beside yesterday's")
+	t.ok(not Hands.is_full_for(pile, old("tomatoes", 2)), "yesterday's go on it")
+	t.ok(Hands.is_full_for(pile, {"item": "lettuces", "count": 2}), "")
+	_reset()

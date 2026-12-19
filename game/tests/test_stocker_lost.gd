@@ -182,7 +182,7 @@ func test_a_save_at_any_moment_counts_the_same(t):
 	t.ok(ended, "the trip ended")
 	t.eq(hit.keys().map(func(key): return String(key)), ["carrying", "other", "back", "spill"], "every fall-back")
 	t.eq(on_piles("pumpkins", land.state), 60, "")
-	t.eq(land.staff.trips.held, Stocking.no_holds(), "")
+	t.eq(held_but_skips(), Stocking.no_holds(), "")
 	# A helper at the counter, called back with goods in their arms.
 	shop()
 	land._spots[SAM] = Vector2(5.5, 30.5)

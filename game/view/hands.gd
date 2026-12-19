@@ -1945,12 +1945,15 @@ func put_in_at_pointer() -> void:
 		Session.ask("store", {"id": id, "slot": slot, "many": Clicks.of_stack(Session.my_bar()[slot].count, false)})
 
 
-# A pile only takes more of the same, so anything else goes beside it.
+# A pile only takes more of the same (food of the same day), so anything else goes beside it.
 func _is_full_for(build: Dictionary) -> bool:
-	var stack: Variant = in_hand()
+	return is_full_for(build, in_hand())
+
+
+static func is_full_for(build: Dictionary, stack: Variant) -> bool:
 	if not Things.is_pile(build.what):
 		return Things.is_loose(build.what)
-	return (stack == null or build.slots[0].item != stack.item or build.slots[0].count >= Bag.stack_of(stack.item))
+	return stack == null or not Bag.same_stack(build.slots[0], stack.item, Bag.stamp_of(stack)) or build.slots[0].count >= Bag.stack_of(stack.item)
 
 
 # Higher for what's closer to the camera. At turn 0 it looks from low y and high x.

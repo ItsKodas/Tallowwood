@@ -510,7 +510,9 @@ func _drop(walker: Dictionary, stop: Dictionary, build: Dictionary) -> bool:
 	var slots: Array = build.get("slots", Bag.empty(Things.BUILDS[build.what].slots)).duplicate(true)
 	var want := mini(stop.many, _loaded(walker, stop.item))
 	var put := want - Bag.put(slots, stop.item, want, _like_of(walker.loads, stop.item))
+	# Nothing went in: it's left out of plans for a while, so a plan that can't work isn't walked again and again.
 	if put <= 0:
+		skip(stop.id)
 		return false
 	_unload(walker, stop.item, put, stop.id if stop.kind == "back" else 0)
 	_home().set_build(stop.id, {"slots": slots})
