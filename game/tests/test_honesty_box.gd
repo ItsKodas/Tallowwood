@@ -192,16 +192,41 @@ func test_stock_in_adds_up_the_zone_shop_storage(t):
 	t.eq([Tills.stock_in(land.state, zone, "wood"), Tills.stock_in(land.state, zone, "stone"), Tills.stock_in(land.state, 0, "wood")], [10, 0, 0], "")
 
 
-# A zone with no honesty box still pays at the shelf until counters take goods.
-func test_with_no_box_they_pay_at_the_shelf(t):
+# A zone with no honesty box pays at its counter: nothing leaves the shelf until it's handed over there.
+func test_with_no_box_they_pay_at_the_counter(t):
 	var crate := a_box_stall({"wood": 10})
 	land.change({"do": "build", "id": box, "build": null})
-	till_selling([], Vector2i(22, 3), "counter")
+	var counter := till_selling([], Vector2i(22, 3), "counter")
+	land._spots[SAM] = Dishes.behind(land.state, land.state.builds[counter])
 	t.eq(Homestead.on_offer(land.state).keys(), ["wood"], "the counter sells it")
 	var car := land.traffic.add(true, "car", ["wood"])
 	car.many = 4
-	drive(60.0)
+	drive_until(func(): return land.state.builds[counter].get("ticket") != null)
+	t.eq([land.state.money, Bag.count(land.state.builds[crate].slots, "wood")], [0, 10], "a look-alike to the counter")
+	t.eq(land.kitchen.serve(SAM, counter), "", "")
 	t.eq([land.state.money, Bag.count(land.state.builds[crate].slots, "wood")], [16, 6], "")
+
+
+# What's in a box when it's taken down goes into the wallet, in one money change.
+func test_coins_in_a_box_taken_down_go_into_the_wallet(t):
+	a_box_stall({})
+	land.set_build(box, {"coins": 12, "notes": ["Ta."]})
+	land.take_changes()
+	land.change({"do": "build", "id": box, "build": null})
+	var money := land.take_changes().filter(func(c): return c.do == "money")
+	t.eq([land.state.money, money.size()], [12, 1], "")
+
+
+func test_a_box_moved_while_they_stand_at_it(t):
+	a_box_stall({"wood": 10})
+	var car := land.traffic.add(true, "car", ["wood"])
+	car.many = 4
+	drive_until(buyer_is("at_box"))
+	land.change({"do": "build", "id": box, "build": land.state.builds[box].merged({"cell": Vector2i(22, 6)}, true)})
+	land.traffic.has_moved(box)
+	t.eq(land.traffic.shopper(car.id).doing, "to_box", "they walk over to it")
+	drive_until(func(): return box_coins() > 0)
+	t.ok(land.traffic.shopper(car.id).at.distance_to(Vector2(22.5, 6.5)) < 1.2, "paid where it is now")
 
 
 # Once a driver's paid into the box, the guide moves on, though the wallet's still empty.

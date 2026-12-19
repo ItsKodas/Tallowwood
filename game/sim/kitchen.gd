@@ -6,7 +6,7 @@ extends RefCounted
 # state.prepping is {name: {id, dish, left, of}}: who's at a prep table, making what, with how many seconds to go out of how
 # many. That's staff, who wait out a bar. Players make a lot by hand on their own PC instead: {id, dish, by_hand, took, lot},
 # with how long it's taken so far and which lot in a row it is, and done and again once they've said it's packed. A person's plates are what's in their hands, and old_plates which of those are from yesterday. A counter's ticket
-# is {id, dish}: who's at the front and what they want.
+# is {id, dish}: who's at the front and what they want, or for a goods buyer {id, item, many}.
 #
 # A fridge keeps what's made one night. Its yesterdays is {dish: how many}: how many of its plates were made yesterday,
 # and go off tonight. They're taken first. A fridge without one, as in saves from before, has nothing from yesterday.
@@ -324,6 +324,10 @@ func serve(name: String, id: int) -> String:
 	if counter.get("ticket") == null:
 		var by: String = counter.get("served_by", "")
 		return Dishes.BEATEN % by if by != "" and by != name else Dishes.NOTHING_WAITING
+	# Goods come off the shelf: no plate needed.
+	if counter.ticket.has("item"):
+		hand_over_goods(name, id)
+		return ""
 	var dish: String = counter.ticket.dish
 	var plates: Array = state.people[name].get("plates", []).duplicate()
 	if not dish in plates:
@@ -351,6 +355,26 @@ func hand_over(name: String, id: int, dish: String) -> void:
 	home.change({"do": "money", "money": state.money + paid})
 	home.change({"do": "sale", "item": dish, "many": 1, "paid": paid, "at": Plot.middle_of(counter), "by": name})
 	home.traffic.served(who)
+
+
+# Goods handed over at a counter or bell to the goods buyer at the front, paid in full into the wallet: what they picked
+# up, and maybe one more of something else (Traffic.basket_for). With none of what they picked up left, they say so and go,
+# not giving up, and it's Traffic.OUT. Otherwise "". Staff come here from behind the counter.
+func hand_over_goods(name: String, id: int) -> String:
+	var home := _home()
+	var ticket: Dictionary = home.state.builds[id].ticket
+	var basket := home.traffic.basket_for(ticket.id)
+	var got := home.sell_goods(ticket.item, ticket.many, id, name)
+	if got == 0:
+		home.set_build(id, {"ticket": null, "served_by": ""})
+		home.traffic.sold_out(ticket.id)
+		return Traffic.OUT
+	for item in basket:
+		if item != ticket.item:
+			home.sell_goods(item, basket[item], id, name)
+	home.set_build(id, {"ticket": null, "served_by": name})
+	home.traffic.served(ticket.id)
+	return ""
 
 
 # A menu board's dishes, and whether it's open.

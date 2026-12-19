@@ -141,6 +141,26 @@ func test_clicking_a_bell_serves(t):
 	await _end(tree, main, started[2])
 
 
+# A goods buyer's ticket: the hint offers to serve what they picked up, with no plate in hand, and the ticket over the bell
+# draws.
+func test_a_goods_ticket_needs_no_plate(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": Dishes.faced(land.state, Tops.riding("bell", {"ledge": HATCH}, 0)).merged({"left": 0, "by": SAM})})
+	land.set_build(id, {"ticket": {"id": 125, "item": "wood", "many": 4}, "waiting": 1})
+	land.state.people[SAM].plates = []
+	_tell(land)
+	await tree.process_frame
+	_stand(land, main, Vector2(24.5, 9.4))
+	t.eq(main._what_now(), [{"key": "F"}, {"words": "Serve 4 wood"}], "")
+	for frame in 3:
+		await tree.process_frame
+	await _end(tree, main, started[2])
+
+
 func test_small_and_brass(t):
 	var box := BuildLook.mesh("bell", 0).get_aabb()
 	t.ok(box.size.y < 0.3 and box.size.x <= 0.31 and box.size.z <= 0.31, "small: %s" % box)

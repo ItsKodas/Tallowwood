@@ -255,7 +255,8 @@ func _draw_counters(brush: Brush) -> void:
 		var ticket: Variant = build.get("ticket")
 		if ticket != null and _main.can_see(middle):
 			var at := _main.screen.on_screen(Vector3(middle.x, 1.5, middle.y))
-			var parts := [{"icon": ticket.dish}, {"words": Things.ITEMS[ticket.dish].one}]
+			var item: String = ticket.get("dish", ticket.get("item"))
+			var parts := [{"icon": item}, {"words": Things.ITEMS[item].one if Dishes.is_dish(item) else Things.some(item, ticket.many)}]
 			var room := brush.line_size(parts) + Vector2(16.0, 10.0)
 			var corner := (at - room * Vector2(0.5, 1.0)).round()
 			brush.box(Rect2(corner, room), Color("f4ecd8"), Color("8a6a4a"))

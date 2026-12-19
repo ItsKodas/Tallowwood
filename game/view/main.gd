@@ -1481,6 +1481,8 @@ func _what_now() -> Array:
 				return [{"words": "Stand behind it to serve" if shut == "" else shut}]
 			if ticket == null:
 				return [{"words": "Open. Nobody's waiting" if shut == "" else shut}]
+			if ticket.has("item"):
+				return [Keys.part("use_facing"), {"words": "Serve %s" % Things.some(ticket.item, ticket.many)}]
 			var has_it: bool = ticket.dish in state.people[Session.me].get("plates", [])
 			return [Keys.part("use_facing"), {"words": "Serve the %s" % Things.ITEMS[ticket.dish].one}] if has_it else [{"words": "Wants a %s. It's in the fridge" % Things.ITEMS[ticket.dish].one}]
 		if Parking.is_bay(build.what):

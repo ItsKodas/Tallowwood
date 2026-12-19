@@ -573,6 +573,9 @@ func change(what: Dictionary) -> void:
 	# Zones grow or go after the build, so everyone has the build before the zone change it caused.
 	if what.do == "build" and zoning != null:
 		zoning.after_build(was, what.id)
+	# An honesty box taken down, or made something else: what was in it goes into the wallet, not into thin air.
+	if what.do == "build" and was is Dictionary and Tills.is_box(was) and was.get("coins", 0) > 0 and not (what.build is Dictionary and Tills.is_box(what.build)):
+		change({"do": "money", "money": state.money + was.coins})
 	if shifts != null:
 		shifts.after_change(what, was)
 

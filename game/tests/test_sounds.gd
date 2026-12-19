@@ -80,3 +80,7 @@ func test_hanging_is_heard(t):
 	t.eq(LandSounds.hung_at(state, {"do": "hung", "by": "Sam", "id": 5}), Vector2(22.5, 6.5), "")
 	t.eq(LandSounds.hung_at(state, {"do": "hung", "by": "Sam", "id": 6}), null, "not one that's gone")
 	t.ok(Sounds.TAKES.has(LandSounds.HUNG), "a sound that's there")
+
+
+func test_a_sale_with_nothing_paid_makes_no_ca_ching(t):
+	t.eq([LandSounds.rings_up({"do": "sale", "paid": 4}), LandSounds.rings_up({"do": "sale", "paid": 0})], [true, false], "")

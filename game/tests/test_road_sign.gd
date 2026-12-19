@@ -39,13 +39,19 @@ func test_one_sign_can_never_wait(t):
 func test_no_hungry_driver_stops_without_a_sign(t):
 	kitchen()
 	land.change({"do": "build", "id": sign, "build": null})
-	land.traffic.add_hungry(["garden_salad"])
+	var car := land.traffic.add_hungry(["garden_salad"])
 	drive(60.0)
-	t.eq(land.today.stopped, 0, "")
+	t.eq([land.today.stopped, car.hungry, car.has("hungry_for")], [0, [], false], "made up its mind: nothing to read")
 
+# With the counter well down the road from the sign, it's the sign they decide at, within reading distance of it.
 func test_hungry_drivers_decide_at_the_sign(t):
 	kitchen()
+	land.set_build(sign, {"cell": Vector2i(62, 1)})
+	var sign_at := Plot.middle(Plot.area(land.state.builds[sign])).x
+	t.ok(Plot.middle_of(land.state.builds[counter]).x + Traffic.READS_FROM < sign_at, "the counter's past where the sign can be read")
 	var car := land.traffic.add_hungry(["garden_salad"])
+	drive_until(func(): return car.get("ordered", "") != "")
+	t.ok(car.x > sign_at - 1.0 and car.x <= sign_at + Traffic.READS_FROM, "decided reading the sign: x %s, sign %s" % [car.x, sign_at])
 	drive_until(func(): return land.state.builds[counter].get("ticket") != null)
 	t.eq(car.get("ordered", ""), "garden_salad", "chosen when they decided")
 	t.eq(land.state.builds[counter].ticket.dish, "garden_salad", "")
@@ -53,13 +59,12 @@ func test_hungry_drivers_decide_at_the_sign(t):
 func test_nobody_new_stops_while_closed(t):
 	kitchen()
 	land.request(SAM, "open_up", {"is_closed": true})
-	land.traffic.add_hungry(["garden_salad"])  # add_hungry skips _send_hungry: _think_about_eating must say no too
+	var car := land.traffic.add_hungry(["garden_salad"])  # add_hungry skips _send_hungry: _think_about_eating must say no too
 	drive(60.0)
-	t.eq([land.today.stopped, land.traffic.shoppers.size()], [0, 0], "hungry drivers obey the switch now")
+	t.eq([land.today.stopped, land.traffic.shoppers.size(), car.hungry], [0, 0, []], "hungry drivers obey the switch now")
 
 func test_resting_drivers_still_stop_while_closed(t):
 	kitchen()
-	land.traffic.lively = false
 	land.state.hour = 21.0
 	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "bench", "cell": Vector2i(22, 3), "turn": 0, "left": 0, "by": SAM}})
 	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "campfire", "cell": Vector2i(22, 5), "turn": 0, "left": 0, "by": SAM}})
@@ -80,14 +85,20 @@ func test_rest_area_shows_whenever_theres_a_free_good_seat(t):
 	drive(1.5)
 	t.eq(land.state.rest_open, false, "no sign, no rest area")
 
+# Closing late in their wait still lets them be served, and past when they'd have run out of patience they've eaten.
 func test_someone_queueing_is_served_after_closing(t):
 	kitchen()
-	land.traffic.add_hungry(["garden_salad"])
-	drive_until(func(): return land.traffic.shoppers.any(func(s): return s.doing == "queued"))
+	var car := land.traffic.add_hungry(["garden_salad"])
+	drive_until(func(): return land.state.builds[counter].get("ticket") != null)
 	land.request(SAM, "open_up", {"is_closed": true})
-	drive(20.0)
+	drive(Dishes.PATIENCE - 10.0)
 	t.ok(land.state.builds[counter].get("ticket") != null, "still taken")
-	t.eq(land.today.get("gave_up", 0), 0, "")
+	land.set_person(SAM, {"plates": ["garden_salad"]})
+	land._spots[SAM] = Dishes.behind(land.state, land.state.builds[counter])
+	t.eq(land.kitchen.serve(SAM, counter), "", "")
+	drive(20.0)
+	t.eq([land.today.get("gave_up", 0), land.today.sold.get("garden_salad", {}).get("many", 0)], [0, 1], "")
+	t.ok(land.traffic.shopper(car.id).get("carries", "") == "garden_salad" or land.traffic.shopper(car.id).get("doing", "back") in ["to_seat", "sitting", "to_eat", "eating", "back"], "off with it")
 
 func test_a_list_change_after_deciding_still_gets_their_dish(t):
 	kitchen()
