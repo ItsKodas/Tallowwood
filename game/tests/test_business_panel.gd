@@ -583,6 +583,43 @@ func test_show_me_where_then_a_click_on_a_counter_or_bell(t):
 	await close_main()
 
 
+# Mick on the counter, working in an empty zone: picking the bell on its own moves Works in to the bell's zone. Al on
+# Whatever's needed has no Show me where, and a click picks nothing for Al.
+func test_show_me_where_under_works_in(t):
+	await open_main()
+	var at := Vector2i(main.folks.spot)
+	var alone := Plot.anywhere("bell", Vector2(at + Vector2i(-1, 1)) + Vector2(0.5, 0.5), 0).merged({"left": 0, "by": SAM})
+	var bell: int = land.state.next_id
+	land.change({"do": "build", "id": bell, "build": alone})
+	t.ok(Zones.zone_of(land.state, bell) != 0, "the lone bell has a zone of its own, or this proves nothing")
+	var stall: int = land.state.next_zone
+	land.request(SAM, "zone", {"do": "make"})
+	land.state.staff = {"Mick": {"look": 901, "job": "counter", "post": 0, "works_in": stall, "start": 9, "end": 17, "worked": 0.0},
+		"Al": {"look": 902, "job": "needed", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	await frames()
+	main.open_business(BusinessPanel.STAFF)
+	await frames()
+	var wheres := where_buttons(main.panel).filter(func(b): return b.visible)
+	t.eq(wheres.size(), 1, "Mick's only")
+	wheres[0].pressed.emit()
+	main._pointer = main.screen.on_screen((main._builds._drawn[bell].shape.global_transform * main._builds._drawn[bell].shape.get_aabb()).get_center())
+	main.hands.step(0.016, main._pointer, true)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	main._hear_mouse(click)
+	t.eq([land.state.staff.Mick.post, land.state.staff.Mick.works_in], [bell, Zones.zone_of(land.state, bell)], "picked, and Works in followed")
+	click.pressed = false
+	main._hear_mouse(click)
+	main._picking_post = "Al"
+	click.pressed = true
+	main._hear_mouse(click)
+	t.eq([land.state.staff.Al.post, main._picking_post], [0, ""], "nothing to pick for Al")
+	await close_main()
+
+
 # A new day redraws Today with yesterday's profit, if Y's still open.
 func test_today_follows_the_morning(t):
 	in_session()
