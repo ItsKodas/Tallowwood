@@ -25,7 +25,7 @@ var _left := 0.0
 func _init(build_id: int) -> void:
 	id = build_id
 	var list := Chunky.stack([], 6)
-	for dish in Dishes.ALL:
+	for dish in Dishes.OFFERED:
 		_rows[dish] = ChunkyButton.new([], _toggle.bind(dish))
 		_rows[dish].size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		list.add_child(_rows[dish])
@@ -46,7 +46,7 @@ func refresh() -> void:
 		return
 	var board: Dictionary = Session.state.builds[id]
 	var menu: Array = board.get("menu", [])
-	for dish in Dishes.ALL:
+	for dish in Dishes.OFFERED:
 		_rows[dish].parts = [{"icon": dish}, {"words": "%s, $%d (%s)" % [Things.ITEMS[dish].name, Dishes.price(dish), "on the menu" if dish in menu else "not today"]}]
 		_rows[dish].is_main = dish in menu
 	var is_open: bool = board.get("is_open", false)

@@ -603,7 +603,7 @@ func _draw_marks(state: Dictionary) -> void:
 
 # Whether it holds rot, or produce going off before tomorrow. Yesterday's dishes don't count, or it would be on every morning.
 static func _is_warned(build: Dictionary) -> bool:
-	var slots: Array = build.get("slots", []).filter(func(slot): return slot != null and not Dishes.is_dish(slot.item))
+	var slots: Array = build.get("slots", []).filter(func(slot): return slot != null and not Ages.by_nights(slot.item))
 	return Ages.goes_off_soon(slots, Ages.place_of(build.what)) + Ages.rotten_in(slots) > 0
 
 

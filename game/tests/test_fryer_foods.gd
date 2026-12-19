@@ -54,7 +54,6 @@ func test_dish_lists(t):
 	var made := {}
 	for dish in Dishes.ALL + Dishes.RECIPES.keys():
 		made[dish] = true
-	t.eq(Dishes.MADE.keys().size(), Dishes.MADE.size(), "")
 	t.eq(Dishes.MADE.keys().filter(func(k): return not made.has(k)), [], "nothing extra made")
 	t.eq(made.keys().filter(func(k): return not Dishes.MADE.has(k)), [], "nothing missing")
 
@@ -154,11 +153,19 @@ func test_ordered_builds(t):
 
 
 func test_tray_greys_ordered(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var window := tree.root
+	var was := [window.content_scale_mode, window.content_scale_factor, window.size]
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	window.content_scale_factor = 1.0
+	window.size = Vector2i(1280, 720)
 	var holder := Node.new()
 	var tray := BuildTray.new(holder, func(_item: String) -> int: return 999)
 	tray.add_child(holder)
 	(Engine.get_main_loop() as SceneTree).root.add_child(tray)
 	tray.open_category("Kitchen")
+	await tree.process_frame
+	await tree.process_frame
 	var seen := 0
 	var picked := []
 	tray.picked.connect(func(what: String): picked.append(what))
@@ -167,7 +174,12 @@ func test_tray_greys_ordered(t):
 			seen += 1
 			t.ok(tile.disabled, "%s is dim" % tile.what)
 			t.eq(tile.tooltip_text, "Order it from Hillcrest", "%s's hover" % tile.what)
-			tile.pressed.emit()
+			await _click(tray, tile)
+	t.eq(picked, [], "a click on a greyed tile picks nothing")
+	for tile in tray.tiles():
+		if tile.what == "bin":
+			await _click(tray, tile)
+	t.eq(picked, ["bin"], "the same click on the bin does pick it")
 	for build in [true, false]:
 		tray.set_side(build)
 		for tile in tray.tiles():
@@ -178,6 +190,30 @@ func test_tray_greys_ordered(t):
 	t.eq(seen, 2, "both are shown")
 	t.eq(Things.BUILDS.fryer.about, "One basket of hot chips or wings, 1 to 4 at a time. Click it to put food in, lower, shake and lift.", "")
 	tray.free()
+	window.content_scale_mode = was[0]
+	window.content_scale_factor = was[1]
+	window.size = was[2]
+
+
+# A real left press and release at the middle of a tile, through the viewport.
+func _click(tray: BuildTray, tile: Control) -> void:
+	tray._scroll.ensure_control_visible(tile)
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	var at := tile.get_global_rect().get_center()
+	var move := InputEventMouseMotion.new()
+	move.position = at
+	move.global_position = at
+	tray.get_viewport().push_input(move)
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	for pressed in [true, false]:
+		var press := InputEventMouseButton.new()
+		press.button_index = MOUSE_BUTTON_LEFT
+		press.pressed = pressed
+		press.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		press.position = at
+		press.global_position = at
+		tray.get_viewport().push_input(press)
+		await (Engine.get_main_loop() as SceneTree).process_frame
 
 
 func test_hot_dishes_on_a_menu(t):
@@ -200,6 +236,8 @@ func test_hot_dishes_on_a_menu(t):
 			t.ok(not Dishes.MADE.has(stop.item), "no %s %s in a tidy" % [stop.item, list])
 	var survey := Stocking.survey(land.state, Stocking.no_holds())
 	t.ok(not survey.sources.has("cut_chips"), "cut chips aren't carried")
+	t.ok(survey.sources.has("potatoes"), "but potatoes are")
+	t.ok(not trip.is_empty(), "a trip is planned: %s" % [trip])
 	# A fridge with no hot dishes in it; a table's cook never picks a dish it can't make there.
 	land.set_build(fridge, {"slots": Bag.empty(Things.BUILDS.fridge.slots)})
 	var asked := Staff.wanted_dish(land, "Kim", land.state.builds[table])
@@ -240,3 +278,37 @@ func test_prep_strip_lists_lots(t):
 	Session.state = was[0]
 	Session.me = was[1]
 	Session.world = was[2]
+
+
+# Cut chips lying about out the back, in a crate and in a pile, are left where they are.
+func test_cut_chips_are_never_carried(t):
+	shop()
+	land.set_build(board, {"menu": ["garden_salad"], "is_open": true})
+	# Hot plates can't be stored, but one dropped out the back must still be left alone.
+	fill(back, {"cut_chips": 8, "hot_chips": 3, "lettuces": 20})
+	pile_of("cut_chips", 6, Vector2i(62, 40))
+	pile_of("chicken_wings", 2, Vector2i(64, 40))
+	var survey := Stocking.survey(land.state, Stocking.no_holds(), true)
+	t.ok(not survey.sources.has("cut_chips") and not survey.sources.has("hot_chips") and not survey.sources.has("chicken_wings"), "not a source: %s" % [survey.sources.keys()])
+	t.ok(survey.sources.has("lettuces"), "lettuces are")
+	var trip := Stocking.plan(land.state, Vector2(30.5, 5.5), Stocking.no_holds())
+	t.ok(not trip.is_empty(), "something is carried")
+	for list in ["pickups", "drops"]:
+		for stop in trip.get(list, []):
+			t.ok(not Dishes.MADE.has(stop.item), "no %s in %s" % [stop.item, list])
+	var tidy := Stocking.tidy(land.state, Vector2(30.5, 5.5), Stocking.no_holds())
+	for stop in tidy.get("pickups", []):
+		t.ok(not Dishes.MADE.has(stop.item), "a tidy never picks up %s" % stop.item)
+
+
+# Until the hotbox serves, nobody can put a hot dish on a menu, and no driver wants one.
+func test_hot_dishes_are_not_offered_yet(t):
+	kitchen()
+	t.eq(Dishes.OFFERED, Dishes.COLD, "")
+	t.eq(land.kitchen.set_menu(SAM, board, ["hot_chips"], true), Homestead.NONSENSE, "can't be put on a menu")
+	t.eq(land.state.builds[board].menu, ["garden_salad"], "the menu is as it was")
+	t.eq(land.kitchen.set_menu(SAM, board, ["garden_salad", "fruit_cup"], true), "", "a cold one can")
+	for i in 40:
+		var wants: Array = land.traffic.add_hungry().hungry
+		for dish in wants:
+			t.ok(dish in Dishes.COLD, "a driver wants %s" % dish)

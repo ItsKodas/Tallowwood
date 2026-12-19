@@ -2628,7 +2628,7 @@ func _store_anywhere(rows: Array) -> void:
 		for i in bar.size():
 			if bar[i] == null or stays_on_you(bar[i].item):
 				continue
-			var is_dish := Dishes.is_dish(bar[i].item)
+			var is_dish := Ages.by_nights(bar[i].item)
 			for id in Storing.wanting_first(state, ids, bar[i].item):
 				if state.builds[id].what == "fridge" and not is_dish:
 					continue

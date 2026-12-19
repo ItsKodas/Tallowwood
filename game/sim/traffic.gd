@@ -353,7 +353,7 @@ func _send_hungry(seconds: float) -> void:
 
 func add_hungry(wants := []) -> Dictionary:
 	var vehicle := add(true, "car")
-	var dishes := Dishes.ALL.duplicate()
+	var dishes := Dishes.OFFERED.duplicate()
 	dishes.shuffle()
 	vehicle.merge({"wants": [], "rests": false, "hungry": wants if not wants.is_empty() else dishes.slice(0, Dishes.WANTS)}, true)
 	return vehicle

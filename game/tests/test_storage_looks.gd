@@ -15,7 +15,7 @@ func test_every_slot_has_somewhere_to_show(t):
 func test_a_full_fridge_shows_every_stack(t):
 	var slots := Bag.empty(Things.BUILDS.fridge.slots)
 	for i in slots.size():
-		slots[i] = {"item": Dishes.ALL[i % Dishes.ALL.size()], "count": 5}
+		slots[i] = {"item": Dishes.COLD[i % Dishes.COLD.size()], "count": 5}
 	t.ok(BuildLook.contents("fridge", slots).get_surface_count() > 0, "")
 	var rooms := BuildLook.spaces("fridge")
 	for i in rooms.size():
@@ -25,7 +25,7 @@ func test_a_full_fridge_shows_every_stack(t):
 
 func test_a_full_stack_of_each_dish_fits_on_its_shelf(t):
 	var room: AABB = BuildLook.spaces("fridge")[6]
-	for dish in Dishes.ALL:
+	for dish in Dishes.COLD:
 		var blocks := Blocks.new()
 		GoodsLook.pile(blocks, dish, Bag.stack_of(dish), room)
 		t.ok(room.grow(0.02).encloses(blocks.mesh(Blocks.vivid()).get_aabb()), "%s inside %s" % [dish, room])

@@ -17,6 +17,8 @@ const RECIPES := {
 const COLD := ["garden_salad", "salad_sandwich", "pumpkin_wrap", "fruit_cup"]
 const HOT := ["hot_chips", "chicken_wings"]
 const ALL := COLD + HOT
+# What can be put on a menu and wanted; becomes ALL when the hotbox serves (step 3 Task 14).
+const OFFERED := COLD
 # Everything a kitchen makes: each dish, and each prep-table lot (cut chips). Staff and the Stocker never move these.
 const MADE := {"garden_salad": true, "salad_sandwich": true, "pumpkin_wrap": true, "fruit_cup": true, "hot_chips": true,
 	"chicken_wings": true, "cut_chips": true}

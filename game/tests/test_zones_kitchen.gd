@@ -152,7 +152,7 @@ func test_prep_puts_dishes_only_where_a_counter_can_fetch_them(t):
 	# Every slot full.
 	var full := Bag.empty(Things.BUILDS.fridge.slots)
 	for i in full.size():
-		var dish: String = Dishes.ALL[i % Dishes.ALL.size()]
+		var dish: String = Dishes.COLD[i % Dishes.COLD.size()]
 		full[i] = {"item": dish, "count": Bag.stack_of(dish)}
 	land.set_build(fridge, {"slots": full})
 	t.eq(Kitchen.fridge_room(land.state, land.state.builds[table], "garden_salad"), 0, "no room it can use")

@@ -346,7 +346,7 @@ func set_menu(name: String, id: int, menu: Array, is_open: bool) -> String:
 	var home := _home()
 	if not home.state.builds.has(id) or home.state.builds[id].what != "menu_board":
 		return Homestead.NONSENSE
-	if not menu.all(func(dish): return dish is String and Dishes.is_dish(dish)):
+	if not menu.all(func(dish): return dish is String and dish in Dishes.OFFERED):
 		return Homestead.NONSENSE
 	home.set_build(id, {"menu": menu, "is_open": is_open})
 	home.change({"do": "menu", "by": name, "id": id})
