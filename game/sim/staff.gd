@@ -535,8 +535,11 @@ func _walk(walker: Dictionary, seconds: float) -> void:
 	# Something's come across their way since, like a car parking: round it to the same place. With no way round, they
 	# go straight there, as ever, and only look again once they're beside it.
 	var next: Vector2i = walker.way[0]
-	if here != next and (next - here).abs() <= Vector2i.ONE and not home.in_the_way().is_open_any(here, next):
-		_go_to(walker, Vector2(walker.way[-1]) + Vector2.ONE * 0.5)
+	var apart := (next - here).abs()
+	if here != next and apart.x <= 1 and apart.y <= 1 and not home.in_the_way().is_open_any(here, next):
+		var goal: Vector2i = walker.way[-1]
+		var way: Variant = Plot.way(here, {goal: true}, home.in_the_way())
+		walker.way = [goal] if way == null or way.is_empty() else way
 	var to: Vector2 = Vector2(walker.way[0]) + Vector2.ONE * 0.5
 	if on_way.distance_to(to) > 0.02:
 		walker.facing = (to - on_way).angle()

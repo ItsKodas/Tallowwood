@@ -19,13 +19,13 @@ var paths := {}
 # {cell: what} for the trees, rocks and the rest that grow on their own tiles and keep travellers and staff off them.
 var grown := {}
 # Cars parked in car spaces, kept apart from the rest since they come and go all day: {space: Box}, and how many of them keep
-# people out of each tile and edge. near is {cell: [space]} for the tiles round each car, so walkers only look at the cars
-# beside them.
+# people out of each tile and edge. near is {cell: [space]} for the tiles with some of them within a person's reach of each
+# car, so walkers only look at the cars they could bump into.
 var car_boxes := {}
 var car_covered := {}
 var car_shut := {}
 var car_near := {}
-# {space: [covered, shut]} for each car, so it's taken away just as it was put.
+# {space: [covered, shut, near]} for each car, so it's taken away just as it was put.
 var _car_keeps := {}
 # Counts every car parking or leaving.
 var _cars_changed := 0
@@ -57,7 +57,7 @@ func park(space: int, box: Box) -> void:
 	_car_keeps[space] = keeps
 	_count(car_covered, keeps[0], 1)
 	_count(car_shut, keeps[1], 1)
-	for cell in box.around(1):
+	for cell in keeps[2]:
 		if car_near.has(cell):
 			car_near[cell].append(space)
 		else:
@@ -72,7 +72,7 @@ func unpark(space: int) -> void:
 	var keeps: Array = _car_keeps[space]
 	_count(car_covered, keeps[0], -1)
 	_count(car_shut, keeps[1], -1)
-	for cell in car_boxes[space].around(1):
+	for cell in keeps[2]:
 		var near: Array = car_near[cell]
 		near.erase(space)
 		if near.is_empty():
@@ -100,18 +100,26 @@ static func _known_of(box: Box) -> Array:
 	return _known[key]
 
 
+# The tiles it keeps people out of, the edges they can't get across, and the tiles with some of them within a person's
+# reach of it, whoever's standing there could bump into it.
 static func _keeps_out_of(box: Box) -> Array:
 	var covered := {}
 	var shut := {}
+	var near: Array[Vector2i] = []
 	for cell in box.around(1):
 		var middle := Vector2(cell) + Vector2.ONE * 0.5
-		if box.far_from(middle) < Walking.ELBOW:
+		var far := box.far_from(middle)
+		if far < Walking.ELBOW:
 			covered[cell] = true
+		# Some of the tile is in reach for sure when its middle's this near, and none of it when its middle's further than
+		# half its corner to corner. In between, it's worked out.
+		if far < Walking.ELBOW + 0.5 or far < Walking.ELBOW + Box.SLACK + 0.71 and box.overlaps(Box.of_rect(Rect2(cell, Vector2.ONE).grow(Walking.ELBOW + Box.SLACK))):
+			near.append(cell)
 		for side in [Vector2i.RIGHT, Vector2i.DOWN]:
 			var way := Rect2(middle, Vector2(side)).grow(Walking.ELBOW * 0.8)
 			if box.overlaps(Box.of_rect(way)):
 				shut[Edges.between(cell, cell + side)] = true
-	return [covered, shut]
+	return [covered, shut, near]
 
 
 # All anyone can get to from here, if a search from somewhere they can get to went everywhere. Otherwise null.

@@ -588,9 +588,9 @@ func in_the_way() -> Obstacles:
 func _park(space: int) -> void:
 	var build: Dictionary = state.builds.get(space, {})
 	var car: Dictionary = state.get("in_spaces", {}).get(space, {})
-	if build.is_empty() or car.is_empty():
+	if build.get("what", "") != Parking.SPACE or car.is_empty():
 		return
-	var box := Box.of(Plot.middle_of(build), Vector2(Traffic.LENGTHS[car.kind], 2.0 * Traffic.HALF_WIDE), Vector2(-Plot.side_way("front", build.turn)).angle())
+	var box := Box.of(Plot.middle_of(build), Vector2(Traffic.LENGTHS.get(car.get("kind", ""), 3.0), 2.0 * Traffic.HALF_WIDE), Vector2(-Plot.side_way("front", build.turn)).angle())
 	_in_the_way.park(space, box)
 
 

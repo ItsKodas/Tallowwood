@@ -182,14 +182,21 @@ func test_the_way_opens_when_a_car_leaves(t):
 	t.ok(land.in_the_way().is_taken(under), "built again, the car's still in the way")
 
 
-# Walking.is_free at spots all over the car park, best of 3: microseconds for 1000.
-func is_free_takes(blocked: Obstacles) -> int:
-	var best := 1 << 30
+# Spots all over the biggest car park.
+func spot(i: int) -> Vector2:
+	return Vector2(6.5 + fmod(i * 7.37, Plot.SIZE.x - 12.0), 0.5 + fmod(i * 3.71, 64.0))
+
+
+# Walking.is_free at 1000 spots, for each of these, best of 3: microseconds for 1000. Each round times them all one after
+# the other, so a busy PC slows them alike.
+func is_free_takes(all: Array) -> Array:
+	var best := all.map(func(_one): return 1 << 30)
 	for again in 3:
-		var began := Time.get_ticks_usec()
-		for i in 1000:
-			Walking.is_free(Vector2(6.5 + fmod(i * 7.37, Plot.SIZE.x - 12.0), 0.5 + fmod(i * 3.71, 64.0)), blocked)
-		best = mini(best, Time.get_ticks_usec() - began)
+		for one in all.size():
+			var began := Time.get_ticks_usec()
+			for i in 1000:
+				Walking.is_free(spot(i), all[one])
+			best[one] = mini(best[one], Time.get_ticks_usec() - began)
 	return best
 
 
@@ -200,14 +207,26 @@ func test_parked_cars_are_cheap_for_walkers(t):
 	var full: Dictionary = land.state.in_spaces
 	land.state.in_spaces = {}
 	land._in_the_way = null
-	var empty := is_free_takes(land.in_the_way())
+	var nobody := land.in_the_way()
 	land.state.in_spaces = full
 	land._in_the_way = null
 	var blocked := land.in_the_way()
-	var parked := is_free_takes(blocked)
+	var took := is_free_takes([nobody, blocked])
+	var empty: int = took[0]
+	var parked: int = took[1]
 	print("  Walking.is_free 1000 times over the biggest car park: %d us empty, %d us full" % [empty, parked])
 	t.eq(blocked.car_boxes.size(), full.size(), "every car's in the way")
 	t.ok(parked <= empty * 2, "at most twice as long full: %d us, %d us empty" % [parked, empty])
+	# Only the cars within reach of a spot's tile are looked at, and that gives the same answers as looking at them all.
+	var looked := 0
+	var wrong := []
+	for i in 1000:
+		looked += blocked.car_near.get(Vector2i(spot(i).floor()), []).size()
+		var by_all: bool = Walking._is_free_of_tiles(spot(i), blocked) and blocked.car_boxes.values().all(func(box: Box) -> bool: return box.far_from(spot(i)) >= Walking.ELBOW - Walking.CLOSE)
+		if Walking.is_free(spot(i), blocked) != by_all:
+			wrong.append(spot(i))
+	print("  cars looked at a spot: %.2f" % (looked / 1000.0))
+	t.eq(wrong, [], "the same answers as looking at every car")
 	var space: int = full.keys()[full.size() / 2]
 	var box: Box = blocked.car_boxes[space]
 	var best := 1 << 30
@@ -216,8 +235,34 @@ func test_parked_cars_are_cheap_for_walkers(t):
 		blocked.unpark(space)
 		blocked.park(space, box)
 		best = mini(best, Time.get_ticks_usec() - began)
-	print("  a car leaving and parking again: %d us" % best)
+	# And with nothing known about where cars keep people out, as for a car in a space nobody's parked in yet.
+	var cold := 1 << 30
+	for again in 3:
+		Obstacles._known.clear()
+		var began := Time.get_ticks_usec()
+		blocked.unpark(space)
+		blocked.park(space, box)
+		cold = mini(cold, Time.get_ticks_usec() - began)
+	print("  a car leaving and parking again: %d us, %d us the first time" % [best, cold])
 	t.ok(best < 500, "a car parking and leaving is under 0.5 ms: %d us" % best)
+	t.ok(cold < 500, "even the first time: %d us" % cold)
+
+
+func test_staff_look_again_only_beside_whats_in_the_way(t):
+	roomy()
+	land.state.hour = 12.0
+	land.change({"do": "staff", "name": "Mo", "by": SAM, "staff": {"look": 901, "job": "stocker", "post": 0, "start": 8, "end": 16, "worked": 0.0}})
+	land.staff.arrived({"staff": "Mo", "id": 901, "door": Vector2(27.5, 3.5)})
+	var mo := land.staff.walker_of("Mo")
+	# A rock where they're going, so there's no way there and they go straight for it, down the same column.
+	grow(Vector2i(27, 12), "rock")
+	var way := [Vector2i(27, 12)]
+	mo.merge({"wait": 0.0, "plan_in": 1e9, "way": way}, true)
+	land.staff._walk(mo, FRAME)
+	t.ok(is_same(mo.way, way), "a tile far down the same column isn't looked at again: %s" % [mo.way])
+	mo.at = Vector2(27.5, 11.4)
+	land.staff._walk(mo, FRAME)
+	t.ok(not is_same(mo.way, way) and mo.way == way, "beside it, they look again, and there's still no way round: %s" % [mo.way])
 
 
 func test_staff_walk_round_a_car_that_parks_on_their_way(t):

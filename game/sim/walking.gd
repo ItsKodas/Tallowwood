@@ -46,7 +46,7 @@ static func _bodies_near(spot: Vector2, blocked: Obstacles) -> Array:
 	var out := blocked.bodies_near(spot)
 	for box: Box in blocked.boxes.values():
 		out.append([box, 0.0])
-	# Parked cars only from the tile they're on: any car further off is more than a tile away.
+	# Parked cars only from the tile they're on: no other car is within reach of anywhere on it.
 	for space: int in blocked.car_near.get(Vector2i(spot.floor()), NO_CARS):
 		out.append([blocked.car_boxes[space], 0.0])
 	return out
