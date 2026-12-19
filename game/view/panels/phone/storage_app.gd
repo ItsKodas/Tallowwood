@@ -124,9 +124,9 @@ func _init() -> void:
 	_show()
 
 
-# Back, and a tab for each part of the app. The open one is the main button.
+# A tab for each part of the app. The open one is the main button.
 func _tabs() -> Control:
-	var row := [ChunkyButton.new([{"words": "Back"}], func(): back.emit())]
+	var row := []
 	for each: Array in [[STORAGE_TAB, "Storage"], [ZONES_TAB, "Zones"]]:
 		var button := ChunkyButton.new([{"words": each[1]}], show_tab.bind(each[0]))
 		button.is_main = each[0] == tab

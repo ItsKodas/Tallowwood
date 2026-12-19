@@ -725,3 +725,66 @@ func test_reopening_comes_back_sideways(t):
 	main.free()
 	DirAccess.remove_absolute("user://test_view.cfg")
 	leave_session()
+
+
+func test_back_goes_up_one_screen(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.DELIVERY))
+	phone.delivery().show_one(Pages.BUSINESSES.keys()[0])
+	phone.go_back()
+	t.eq([phone.app, phone.delivery().from], [PhonePanel.DELIVERY, ""], "back to the delivery list")
+	phone.go_back()
+	t.eq(phone.app, PhonePanel.HOME, "then home")
+	phone.free()
+	# What it let go of is freed by the next frame, and mustn't hear the window shrink first.
+	await Engine.get_main_loop().process_frame
+	leave_session()
+
+
+func test_back_on_home_does_nothing_and_is_faded(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new())
+	t.ok(phone.back_button.disabled, "faded on the home screen")
+	phone.go_back()
+	t.eq(phone.app, PhonePanel.HOME, "and does nothing there")
+	phone.show_app(PhonePanel.BUSINESS)
+	t.ok(not phone.back_button.disabled, "lit in an app")
+	phone.free()
+	await Engine.get_main_loop().process_frame
+	leave_session()
+
+
+func test_home_goes_home_from_any_app(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new())
+	for which in PhonePanel.APPS:
+		phone.show_app(which)
+		phone.go_home()
+		await turned(phone)
+		t.eq([phone.app, phone.is_sideways], [PhonePanel.HOME, false], "home from %s" % which)
+	phone.free()
+	leave_session()
+
+
+func test_no_back_at_the_top(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new())
+	for which in PhonePanel.APPS:
+		phone.show_app(which)
+		await turned(phone)
+		var backs := phone.find_children("*", "ChunkyButton", true, false).filter(func(button: ChunkyButton) -> bool: return button.parts.has({"words": "Back"}))
+		t.eq(backs.size(), 0, "no Back button in %s" % which)
+	phone.free()
+	leave_session()
+
+
+func test_close_names_the_phone_key(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new())
+	t.eq(phone.close_button.parts, [{"words": "Close"}, Keys.part("phone")], "Close and its key")
+	var shut := [0]
+	phone.closed.connect(func(): shut[0] += 1)
+	phone.close_button.pressed.emit()
+	t.eq(shut[0], 1, "closed once")
+	phone.free()
+	leave_session()
