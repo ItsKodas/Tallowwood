@@ -24,7 +24,7 @@ const APPS := {
 # Storage and Parking turn it sideways, so their maps have room. Every other app has it upright.
 const SIDEWAYS := [PARKING, STORAGE]
 # Back and Home are drawn with dots this many times the usual size, so they're easy to hit.
-const BIG_BAR := 2
+const BIG_BAR := 1.5
 const SCREEN_WIDTH := 330.0
 # How tall the glass gets when there's room.
 const TALLEST := 460.0
@@ -377,8 +377,8 @@ class AppTile extends BaseButton:
 class NavButton extends BaseButton:
 	const GAP := 3.0
 
-	# Each dot this many times its usual size.
-	var grow := 1:
+	# Each dot this many times its usual size, kept to whole pixels.
+	var grow := 1.0:
 		set(times):
 			grow = times
 			if is_inside_tree():
@@ -407,8 +407,11 @@ class NavButton extends BaseButton:
 
 	func _fit() -> void:
 		var each := Brush.new(self).each
-		custom_minimum_size = (_dots() * grow + (Vector2(GAP * 2.0, GAP) if _boxed else Vector2.ZERO)) * each
+		custom_minimum_size = _dots() * _dot(each) + (Vector2(GAP * 2.0, GAP) * each if _boxed else Vector2.ZERO)
 		queue_redraw()
+
+	func _dot(each: float) -> float:
+		return maxf(1.0, roundf(each * grow))
 
 	func _make_custom_tooltip(for_text: String) -> Object:
 		return Brush.tip(for_text)
@@ -419,7 +422,7 @@ class NavButton extends BaseButton:
 		var fill := ChunkyButton.LIT if is_hovered() and not disabled else Brush.DARK
 		if _boxed:
 			brush.box(Rect2(Vector2.ZERO, size), fill)
-		var each := brush.each * grow
+		var each := _dot(brush.each)
 		var corner := (size - _dots() * each) / 2.0
 		for y in _rows.size():
 			for x in _rows[y].length():

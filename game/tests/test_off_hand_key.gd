@@ -1,6 +1,6 @@
 extends "res://tests/build_main.gd"
 
-# 0 picks the Off hand. With nothing there my hands are empty; with the flashlight there a click turns it on or off.
+# H picks the Off hand. With nothing there my hands are empty; with the flashlight there a click turns it on or off.
 
 
 func settle() -> void:
@@ -24,14 +24,14 @@ func wheel(button: MouseButton) -> void:
 	main._hear_mouse(event)
 
 
-func test_0_picks_the_off_hand(t):
+func test_h_picks_the_off_hand(t):
 	await open_main()
 	give(SAM, {"axe": 1})
 	await settle()
 	main.hands.pick_slot(bar_slot_of("axe"))
 	await frames()
 	t.eq(main.folks.held, "axe", "the axe to start with")
-	press(KEY_0)
+	press(KEY_H)
 	await frames()
 	t.ok(main.hands.is_off_hand, "the Off hand is picked")
 	t.eq([main.hud.bar.chosen, main.hud.off_hand.chosen], [-1, 0], "its box lights up, and no hotbar box does")
@@ -42,7 +42,7 @@ func test_0_picks_the_off_hand(t):
 
 func test_1_to_9_leave_the_off_hand(t):
 	await open_main()
-	press(KEY_0)
+	press(KEY_H)
 	press(KEY_3)
 	await frames()
 	t.ok(not main.hands.is_off_hand, "")
@@ -70,11 +70,11 @@ func test_empty_hands_put_nothing_down(t):
 	await settle()
 	main.hands.pick_slot(bar_slot_of("grass"))
 	t.ok(main.hands.can_put_down(), "grass can go down")
-	press(KEY_0)
+	press(KEY_H)
 	t.ok(not main.hands.can_put_down(), "but not from empty hands")
 	main.hands.pick_slot(bar_slot_of("bell"))
 	t.eq(main.hands.sets_down(), "bell", "a bell sets down")
-	press(KEY_0)
+	press(KEY_H)
 	t.eq(main.hands.sets_down(), "", "but not from empty hands")
 	close_main()
 
@@ -88,7 +88,7 @@ func swing_at_a_tree(t, is_off_hand: bool) -> Vector2i:
 	await settle()
 	main.hands.pick_slot(0)
 	if is_off_hand:
-		press(KEY_0)
+		press(KEY_H)
 	await frames()
 	main._pointer = main.screen.on_screen(Vector3(cell.x + 0.5, 0.3, cell.y + 0.5))
 	main.hands.press(true)
@@ -122,7 +122,7 @@ func test_empty_hands_pick_what_is_ripe(t):
 	give(SAM, {"radish_seeds": 5})
 	await settle()
 	main.hands.pick_slot(0)
-	press(KEY_0)
+	press(KEY_H)
 	await frames()
 	main._pointer = main.screen.on_screen(Vector3(cell.x + 0.5, 0.1, cell.y + 0.5))
 	main.hands.press(true)
@@ -140,7 +140,7 @@ func test_a_click_with_the_flashlight_turns_it_on(t):
 	give(SAM, {"flashlight": 1})
 	land.request(SAM, "carry_move", {"from_list": "bar", "from": bar_slot_of("flashlight"), "to_list": "off", "to": 0, "item": "flashlight"})
 	await settle()
-	press(KEY_0)
+	press(KEY_H)
 	await frames()
 	main.hands.press(true)
 	await settle()
@@ -162,7 +162,7 @@ func test_the_box_shows_picked_and_lit_apart(t):
 	land.request(SAM, "light", {})
 	await settle()
 	t.eq([main.hud.off_hand.chosen, main.hud.off_hand.modulate], [-1, Hud.LIGHT_ON], "lit, not picked")
-	press(KEY_0)
+	press(KEY_H)
 	await frames()
 	t.eq([main.hud.off_hand.chosen, main.hud.off_hand.modulate], [0, Hud.LIGHT_ON], "lit and picked")
 	land.request(SAM, "light", {})
@@ -178,11 +178,11 @@ func test_clicking_the_box_picks_it(t):
 	close_main()
 
 
-func test_0_works_with_the_map_open(t):
+func test_h_works_with_the_map_open(t):
 	await open_main()
 	press(KEY_M)
 	await frames()
-	press(KEY_0)
+	press(KEY_H)
 	t.ok(main.hands.is_off_hand, "")
 	close_main()
 
@@ -192,7 +192,7 @@ func test_empty_hands_store_nothing(t):
 	give(SAM, {"grass": 20})
 	await settle()
 	main.hands.pick_slot(bar_slot_of("grass"))
-	press(KEY_0)
+	press(KEY_H)
 	var said := []
 	main.hands.said.connect(func(text): said.append(text))
 	main.hands.put_in_at_pointer()
@@ -211,4 +211,21 @@ func test_with_a_slot_picked_a_click_leaves_the_light(t):
 	main.hands.press(false)
 	await settle()
 	t.eq(land.state.people[SAM].get("light_on", false), false, "H does that, not a click")
+	close_main()
+
+
+
+# H only picks the Off hand: it never turns the flashlight on by itself. That's a click.
+func test_h_leaves_the_light_alone(t):
+	await open_main()
+	give(SAM, {"flashlight": 1})
+	land.request(SAM, "carry_move", {"from_list": "bar", "from": bar_slot_of("flashlight"), "to_list": "off", "to": 0, "item": "flashlight"})
+	await settle()
+	press(KEY_H)
+	await settle()
+	press(KEY_H)
+	await settle()
+	t.ok(main.hands.is_off_hand, "the Off hand is picked")
+	t.eq(land.state.people[SAM].get("light_on", false), false, "and the light's still off")
+	t.ok(not ("flashlight" in Keys.ACTIONS.map(func(action): return action["id"])), "there's no Flashlight key")
 	close_main()

@@ -99,7 +99,7 @@ func test_rows_and_groups(t):
 	for n in range(1, 10):
 		t.eq(page.cap_for("hotbar_%d" % n, 0).parts, [{"key": str(n)}], "hotbar cap %d" % n)
 	t.eq(page.cap_for("hotbar_1", 1), null, "no spares on the hotbar")
-	t.eq(page.cap_for("off_hand", 0).parts, [{"key": "0"}], "Off hand has its own cap")
+	t.eq(page.cap_for("off_hand", 0).parts, [{"key": "H"}], "Off hand has its own cap")
 	t.eq(page.cap_for("phone", 1).parts, [{"key": "P"}], "Phone's spare is P")
 	t.eq(page.cap_for("backpack", 1).parts, [{"words": "+"}], "Backpack has no spare")
 	t.eq(page.cap_for("craft", 1).parts, [{"words": "+"}], "an empty spare says +")

@@ -138,7 +138,7 @@ func test_saves_only_changes_and_loads_them(t):
 	var keys := file.get_section_keys("keys")
 	keys.sort()
 	t.eq(Array(keys), ["backpack", "craft", "version"], "craft and the backpack it swapped with, and the version")
-	t.eq(file.get_value("keys", "version"), 2, "version 2")
+	t.eq(file.get_value("keys", "version"), Keys.VERSION, "this version")
 	Keys.start()
 	t.eq(_main("craft"), {"key": KEY_I}, "read back")
 	t.eq(_main("backpack"), {"key": KEY_C}, "swap read back")
@@ -152,7 +152,7 @@ func test_load_bad_entries_falls_back_and_keeps_unknown(t):
 	file.set_value("keys", "craft", "C")
 	file.set_value("keys", "phone", [{"mouse": 1}])
 	file.set_value("keys", "old_thing", [{"key": 75}])
-	file.set_value("keys", "flashlight", [{"key": 99999999999}])
+	file.set_value("keys", "private_seat", [{"key": 99999999999}])
 	file.set_value("keys", "stop", [{"key": KEY_K | KEY_MASK_CTRL}])
 	file.set_value("keys", "sleep", [{"key": -5}])
 	file.set_value("keys", "map", [{"mouse": 5}])
@@ -164,9 +164,9 @@ func test_load_bad_entries_falls_back_and_keeps_unknown(t):
 	Keys.start()
 	t.eq(_main("craft"), {"key": KEY_C}, "craft default")
 	t.eq(Keys.bindings("phone"), [{"key": KEY_TAB}, {"key": KEY_P}], "phone default")
-	for id in ["flashlight", "stop", "sleep", "map", "build_mode", "show_names", "top_down"]:
+	for id in ["private_seat", "stop", "sleep", "map", "build_mode", "show_names", "top_down"]:
 		t.eq(Keys.bindings(id), Keys.defaults(id), "%s default" % id)
-	Keys.give("flashlight", 0, {"key": KEY_J})
+	Keys.give("private_seat", 0, {"key": KEY_J})
 	var after := ConfigFile.new()
 	after.load(MINE)
 	t.eq(after.get_value("keys", "old_thing", null), [{"key": 75}], "unknown entry kept")
@@ -271,17 +271,17 @@ func test_build_swap_is_copied_once(t):
 func test_a_later_builds_entries_are_kept(t):
 	DirAccess.remove_absolute(MINE)
 	var file := ConfigFile.new()
-	file.set_value("keys", "version", 3)
+	file.set_value("keys", "version", Keys.VERSION + 1)
 	file.set_value("keys", "craft", {"chord": [KEY_C, KEY_CTRL]})
 	file.save(MINE)
 	Keys.kept_in = MINE
 	Keys.start()
 	t.eq(_main("craft"), {"key": KEY_C}, "default for now")
-	Keys.give("flashlight", 0, {"key": KEY_J})
+	Keys.give("private_seat", 0, {"key": KEY_J})
 	var after := ConfigFile.new()
 	after.load(MINE)
 	t.eq(after.get_value("keys", "craft", null), {"chord": [KEY_C, KEY_CTRL]}, "kept for the later build")
-	t.eq(after.get_value("keys", "version"), 3, "its version kept")
+	t.eq(after.get_value("keys", "version"), Keys.VERSION + 1, "its version kept")
 	Keys.give("craft", 0, {"key": KEY_L})
 	after = ConfigFile.new()
 	after.load(MINE)
@@ -334,10 +334,10 @@ func test_an_old_file_with_tab_on_the_backpack_keeps_it(t):
 	t.eq(Keys.bindings("backpack"), [{"key": KEY_TAB}], "the backpack keeps Tab")
 	t.eq(Keys.bindings("phone"), [{"key": KEY_P}], "the phone stays on P")
 	t.eq(Keys.clashes(), [], "nothing clashes")
-	Keys.give("flashlight", 0, {"key": KEY_J})
+	Keys.give("private_seat", 0, {"key": KEY_J})
 	var file := ConfigFile.new()
 	file.load(MINE)
-	t.eq([file.get_value("keys", "phone", null), file.get_value("keys", "version")], [[{"key": KEY_P}], 2], "written down at the next change")
+	t.eq([file.get_value("keys", "phone", null), file.get_value("keys", "version")], [[{"key": KEY_P}], Keys.VERSION], "written down at the next change")
 	Keys.start()
 	t.eq(Keys.bindings("phone"), [{"key": KEY_P}], "and read back")
 	_old_file({"backpack": [{"key": KEY_I}, {"key": KEY_TAB}], "phone": [{"key": KEY_O}]})
@@ -355,4 +355,34 @@ func test_a_new_file_keeps_its_clash(t):
 	Keys.start()
 	t.eq(Keys.bindings("phone"), [{"key": KEY_TAB}, {"key": KEY_P}], "read back as it was")
 	t.eq(Keys.clashes(), [["backpack", "phone"]], "still marked")
+	_done()
+
+
+
+# keys.cfg from before H was the Off hand's, when the Off hand was 0 and H the flashlight's. Someone who never changed
+# them gets H on the Off hand, and an old Flashlight entry is dropped.
+func test_an_old_file_gets_h_for_the_off_hand(t):
+	_old_file({"flashlight": [{"key": KEY_L}]})
+	t.eq(Keys.bindings("off_hand"), [{"key": KEY_H}], "the Off hand's on H")
+	t.eq(Keys.clashes(), [], "nothing clashes")
+	Keys.give("private_seat", 0, {"key": KEY_J})
+	var file := ConfigFile.new()
+	file.load(MINE)
+	t.ok(not file.has_section_key("keys", "flashlight"), "the old Flashlight key isn't written back")
+	_done()
+
+
+# Someone who'd put something else on H keeps it there, and the Off hand stays on 0.
+func test_an_old_file_with_h_on_something_else_keeps_it(t):
+	_old_file({"flashlight": [{"key": KEY_L}], "stop": [{"key": KEY_H}]})
+	t.eq(Keys.bindings("stop"), [{"key": KEY_H}], "Stop keeps H")
+	t.eq(Keys.bindings("off_hand"), [{"key": KEY_0}], "the Off hand stays on 0")
+	t.eq(Keys.clashes(), [], "nothing clashes")
+	_done()
+
+
+# An Off hand someone set themselves stays where they set it.
+func test_an_old_file_with_the_off_hand_set_keeps_it(t):
+	_old_file({"off_hand": [{"key": KEY_O}]})
+	t.eq(Keys.bindings("off_hand"), [{"key": KEY_O}], "the Off hand keeps O")
 	_done()

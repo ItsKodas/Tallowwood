@@ -1851,9 +1851,6 @@ func _hear_key(event: InputEvent) -> void:
 	elif event.is_action_pressed("place_freely"):
 		if hands.can_tilt():
 			hands.toggle_grid()
-	elif event.is_action_pressed("flashlight"):
-		# Whatever's in the Off hand: the flashlight on or off.
-		Session.ask("light")
 	elif event.is_action_pressed("private_seat"):
 		# Whether visitors may sit there.
 		var seat := hands.seat_beside()
