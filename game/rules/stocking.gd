@@ -104,7 +104,7 @@ static func _places(state: Dictionary) -> Dictionary:
 					chunks[chunk] = [slotted.size()]
 				slotted.append(id)
 				corners.append(Vector2(corner))
-				if zone == 0 and build.what != "fridge":
+				if zone == 0:
 					back.append(id)
 					var middle := Plot.middle_of(build)
 					at[id] = middle
@@ -353,7 +353,8 @@ static func survey(state: Dictionary, held: Dictionary, with_guarded := false, o
 	var recipes: Dictionary = Dishes.RECIPES
 	for id: int in places.back:
 		var slots: Variant = builds[id].get("slots")
-		if slots == null:
+		# A fridge out the back is only somewhere to take from once it's set up, like a crate.
+		if slots == null or builds[id].what == "fridge" and builds[id].get("takes") == null:
 			continue
 		var zones: Array = reached_by.get(id, none)
 		var is_source: bool = not skip.has(id) and not carried.has(id) and (only == null or only.has(id))
@@ -970,10 +971,14 @@ static func tidy(state: Dictionary, from: Vector2, held: Dictionary) -> Dictiona
 		if kind == null:
 			kind = _tidy_kind(kinds, build.what)
 		var does: int = kind[0]
+		var takes: Variant = build.get("takes")
+		# A set-up fridge in the back store is tidied like a crate, but never put into.
+		var is_cold: bool = build.what == "fridge" and takes != null and middles.has(id)
+		if is_cold:
+			does = STORAGE
 		if does == LEFT_ALONE or skip.has(id) or carried.has(id):
 			continue
-		var takes: Variant = build.get("takes")
-		if does == STORAGE and takes != null and middles.has(id):
+		if does == STORAGE and takes != null and middles.has(id) and not is_cold:
 			set_up.append(id)
 		var holds: Dictionary = kind[1]
 		# {item: many} of what can be taken here.
@@ -1007,7 +1012,7 @@ static func tidy(state: Dictionary, from: Vector2, held: Dictionary) -> Dictiona
 	return {}
 
 
-# What tidying does with a kind: [STORAGE, PILE or LEFT_ALONE (a fridge or a pallet), Storing.holds(what)], kept in kinds.
+# What tidying does with a kind: [STORAGE, PILE or LEFT_ALONE (a pallet, or a fridge unless it's set up out the back), Storing.holds(what)], kept in kinds.
 static func _tidy_kind(kinds: Dictionary, what: String) -> Array:
 	var kind: Variant = kinds.get(what)
 	if kind == null:

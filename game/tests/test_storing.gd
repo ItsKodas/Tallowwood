@@ -23,7 +23,7 @@ func test_tags_match_the_spec(t):
 func test_what_each_kind_can_hold(t):
 	t.eq(Storing.tags_for("wood_rack"), ["Raw", "Wood", "Building"])
 	t.eq(Storing.tags_for("bay"), ["Raw", "Stone", "Building"])
-	t.eq(Storing.tags_for("fridge"), ["Meal"])
+	t.eq(Storing.tags_for("fridge"), ["Produce", "Food", "Meal"])
 	var all: Array = Storing.TAGS.duplicate()
 	all.erase("Meal")
 	t.eq(Storing.tags_for("crate"), all)

@@ -1427,8 +1427,9 @@ func _what_now() -> Array:
 		var build: Dictionary = state.builds[hands.usable()]
 		if build.what == "pallet":
 			return [Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Take everything"}]
-		if build.what == "fridge":
-			var plates: Array = state.people[Session.me].get("plates", [])
+		# A fridge with a dish in it is for plates; with only other food, it reads like a crate.
+		var plates: Array = state.people[Session.me].get("plates", []) if build.what == "fridge" else []
+		if build.what == "fridge" and (not plates.is_empty() or build.get("slots", []).any(func(slot): return slot != null and Dishes.is_dish(slot.item))):
 			return [{"words": "Click to take a plate"}] + ([Keys.part("use_facing"), {"words": "Put the plates back"}] if not plates.is_empty() else [])
 		if Things.is_pile(build.what):
 			return [Keys.part("use_facing"), {"words": "Pick up %s" % Things.some(build.slots[0].item, build.slots[0].count)}]
