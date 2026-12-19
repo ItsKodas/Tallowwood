@@ -1,5 +1,8 @@
 extends "res://tests/helper.gd"
 
+# These keep to the clock, so they run on their own, after the rest (see tests/run.gd).
+const RUN_ALONE := ["test_driveway_on_the_strip_says_the_cost"]
+
 # Car parks: driveway you lay, car spaces on it, and the lane map the game works out from them.
 
 

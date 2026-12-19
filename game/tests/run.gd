@@ -1,11 +1,21 @@
 extends SceneTree
 
-# Optional extras after "--": another folder of tests, and another time limit in seconds.
+# Optional extras after "--": another folder of tests, one file, or "@" and a file listing test files one to a
+# line; then another time limit in seconds. Options anywhere among them:
+#   --speed=skip   leave out the speed tests      --speed=only   run nothing else
+# A line of the list can be part of a file, as "<file>#1/3": every third test, from the second (0 is the first).
+#   --times        print how long each file took, as "TIME <file> <ms>", and each file whose speed tests were
+#                  left out, as "SPEED <file>"
+# The whole suite is quicker through tests/all.gd, which runs this several times at once.
 const TEST_DIR := "res://tests"
 const TIME_LIMIT_SECONDS := 900
 const TEST_UI_SIZE := "user://test_ui_size.cfg"
 const TEST_ALL_VOLUME := "user://test_all.json"
 const TEST_KEYS := "user://test_keys.cfg"
+# A speed test times something and fails when it's slow, so it only means much on a PC with little else to do.
+# Name one so: test_..._is_quick, test_..._are_quick, test_..._is_cheap or test_..._are_cheap. Any other test that
+# keeps to the clock goes in its file's list: const RUN_ALONE := ["test_..."].
+const SPEED_TEST := "^test_\\w*_(is|are)_(quick|cheap)"
 
 
 class ErrorCatcher extends Logger:
@@ -110,10 +120,25 @@ var _passed := 0
 # The window as the run started: [size, content_scale_size, content_scale_factor, mode].
 var _window := []
 var _failed := 0
+# "all", "skip" or "only": what happens to the speed tests.
+var _speed := "all"
+var _is_timing := false
+var _speed_test := RegEx.create_from_string(SPEED_TEST)
 
 
 func _initialize() -> void:
-	var extras := OS.get_cmdline_user_args()
+	var extras: Array[String] = []
+	for extra in OS.get_cmdline_user_args():
+		if extra.begins_with("--speed="):
+			_speed = extra.trim_prefix("--speed=")
+		elif extra == "--times":
+			_is_timing = true
+		else:
+			extras.append(extra)
+	if not _speed in ["all", "skip", "only"]:
+		_fail("--speed=%s: it's all, skip or only" % _speed)
+		quit(1)
+		return
 	_test_dir = extras[0] if extras.size() > 0 else TEST_DIR
 	_time_limit = TimeLimit.new(int(extras[1]) if extras.size() > 1 else TIME_LIMIT_SECONDS)
 	OS.add_logger(_catcher)
@@ -130,7 +155,10 @@ func _initialize() -> void:
 	if files.is_empty():
 		_fail("no test files found in %s" % _test_dir)
 	for path in files:
+		var began := Time.get_ticks_msec()
 		await _run_file(path)
+		if _is_timing:
+			print("TIME %s %d" % [path, Time.get_ticks_msec() - began])
 	OS.remove_logger(_catcher)
 	_time_limit.finish()
 	print("%d passed, %d failed" % [_passed, _failed])
@@ -139,6 +167,12 @@ func _initialize() -> void:
 
 func _test_files() -> Array[String]:
 	var found: Array[String] = []
+	# A list of files.
+	if _test_dir.begins_with("@"):
+		for line in FileAccess.get_file_as_string(_test_dir.substr(1)).split("\n", false):
+			if line.strip_edges() != "":
+				found.append(line.strip_edges())
+		return found
 	# One file on its own.
 	if _test_dir.ends_with(".gd"):
 		found.append(_test_dir)
@@ -150,7 +184,13 @@ func _test_files() -> Array[String]:
 	return found
 
 
-func _run_file(path: String) -> void:
+func _run_file(entry: String) -> void:
+	var path := entry.get_slice("#", 0)
+	var part := 0
+	var parts := 1
+	if entry.contains("#"):
+		part = int(entry.get_slice("#", 1).get_slice("/", 0))
+		parts = maxi(1, int(entry.get_slice("#", 1).get_slice("/", 1)))
 	# Settings opens on the tab last used, which mustn't carry from one file to the next.
 	load("res://view/around/settings_panel.gd").set("last_tab", "Sound")
 	_catcher.take()
@@ -163,12 +203,30 @@ func _run_file(path: String) -> void:
 		_fail("%s: errors while loading%s" % [path, _join(load_errors)])
 		return
 	var names: Array[String] = []
+	var all_tests: Array[String] = []
 	for method in script.get_script_method_list():
-		if method.name.begins_with("test_"):
-			names.append(method.name)
+		if method.name.begins_with("test_") and not method.name in all_tests:
+			all_tests.append(method.name)
+	all_tests.sort()
+	var run_alone: Array = script.get_script_constant_map().get("RUN_ALONE", [])
+	for name in run_alone:
+		if part == 0 and not name in all_tests:
+			_fail("%s: RUN_ALONE names %s, which isn't a test here" % [path, name])
+	var left_out := 0
+	for i in all_tests.size():
+		var name := all_tests[i]
+		if i % parts != part:
+			continue
+		var is_speed := _speed_test.search(name) != null or name in run_alone
+		if _speed == "all" or (_speed == "only") == is_speed:
+			names.append(name)
+		else:
+			left_out += 1
 	names.sort()
-	if names.is_empty():
+	if all_tests.is_empty():
 		_fail("%s: no tests found" % path)
+	if _is_timing and _speed == "skip" and left_out > 0:
+		print("SPEED %s" % path)
 	for test_name in names:
 		await _run_test(path, script, test_name)
 

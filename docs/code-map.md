@@ -414,11 +414,21 @@ autoload. The commands below call Godot `godot`, as `game/CHANGELOG.md` does, an
 **After a fresh copy, or a new `class_name`.** Godot keeps its list of `class_name`s in `.godot/`, which isn't in git.
 Run `godot --headless --path . --import` first, or scripts that use the new class won't load from the command line.
 
-**Running the tests.** The runner is `tests/run.gd`:
+**Running the tests.** While building, run only the test files a change touches, one file at a time with `tests/run.gd`.
+The whole suite runs once, at the end of a step before merging, and the owner is asked first.
 
-- All of them: `godot --headless --path . -s tests/run.gd`
-- Another folder, or one file, after `--`: `godot --headless --path . -s tests/run.gd -- res://tests/test_zones.gd`
+- One file, or another folder, after `--`: `godot --headless --path . -s tests/run.gd -- res://tests/test_zones.gd`
 - A second extra is a time limit in seconds. The default is 900: `-- res://tests 300`
+- `--speed=skip` leaves out the speed tests, and `--speed=only` runs nothing else. `--times` prints how long each file
+  took. A speed test fails when something is slow, so it's named `test_..._is_quick`, `_are_quick`, `_is_cheap` or
+  `_are_cheap`, and it only means much on a quiet PC. Any other test that keeps to the clock goes in its file's
+  `const RUN_ALONE := ["test_..."]`.
+- The whole suite: `godot --headless --path . -s tests/all.gd`. It runs `tests/run.gd` several times at once, half the
+  PC's cores to start with (`-- --shards=4` for another number), each on its share of the files. Then it runs the speed
+  tests on their own. Each run gets its own user folder through `APPDATA`, and its own block of ports. How long each file
+  took is kept in `%TEMP%/tallowwood-tests`, so the next run shares the files out evenly, and a file longer than
+  a fair share is split, each part taking every so many of its tests. `-- --no-speed` leaves the
+  speed tests out.
 
 What the runner does:
 
