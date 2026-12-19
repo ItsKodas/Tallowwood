@@ -36,9 +36,11 @@ var _clock := ChunkyButton.new([])
 # What I'm making by hand.
 var _making := ChunkyButton.new([])
 var _line := ChunkyButton.new([])
-var _sleep := ChunkyButton.new([{"icon": "bed"}, {"words": "Sleep"}, {"key": "Z"}], func(): sleep_pressed.emit())
-var _pages := ChunkyButton.new([{"icon": "phone"}, {"words": "Phone"}, {"key": "P"}], func(): pages_pressed.emit())
+var _sleep := ChunkyButton.new([{"icon": "bed"}, {"words": "Sleep"}, Keys.part("sleep")], func(): sleep_pressed.emit())
+var _pages := ChunkyButton.new([{"icon": "phone"}, {"words": "Phone"}, Keys.part("phone")], func(): pages_pressed.emit())
 var _shapes: HBoxContainer
+# The keys I had when the caps here were made.
+var _keys_were := -1
 var _bottom: VBoxContainer
 
 
@@ -50,7 +52,6 @@ func _init() -> void:
 	for part in [_line, _sleep]:
 		part.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		part.visible = false
-	bar.keys = range(1, Things.BAR + 1).map(func(number): return str(number))
 	bar.fit_to(Things.BAR)
 	bar.clicked.connect(func(slot, is_right): slot_clicked.emit(slot, is_right))
 	off_hand.clicked.connect(func(_slot, is_right): if not is_right: off_hand_clicked.emit())
@@ -81,6 +82,17 @@ func _init() -> void:
 	add_child(_bottom)
 
 
+# The hotbar corners and the Phone button, in my keys as they are now.
+func _show_caps() -> void:
+	var numbers := range(1, Things.BAR + 1).map(func(number): return Keys.cap("hotbar_%d" % number))
+	if bar.keys != numbers:
+		bar.keys = numbers
+		bar.queue_redraw()
+	if _keys_were != Keys.version:
+		_keys_were = Keys.version
+		_pages.parts = [{"icon": "phone"}, {"words": "Phone"}, Keys.part("phone")]
+
+
 # The flashlight, or the plates I'm carrying. Faded while empty, and lit up while the flashlight's on.
 func _show_off_hand(person: Dictionary, is_off_hand: bool) -> void:
 	var off: Variant = person.get("off_hand")
@@ -90,9 +102,14 @@ func _show_off_hand(person: Dictionary, is_off_hand: bool) -> void:
 		off_hand.slots = shown
 	# Warm while the flashlight's on. The bright edge is for the picked box, as on the hotbar.
 	off_hand.modulate = Color(1.0, 1.0, 1.0, 0.5) if shown[0] == null else LIGHT_ON if off != null and person.get("light_on", false) else Color.WHITE
-	var keys := ["H"] if off != null and plates.is_empty() else []
+	# The key that picks the box, and the flashlight's key while there's a light in it.
+	var words := [Keys.cap("off_hand")]
+	if off != null and plates.is_empty():
+		words.append(Keys.cap("flashlight"))
+	var keys := [" ".join(words)]
 	if off_hand.keys != keys:
 		off_hand.keys = keys
+		off_hand.queue_redraw()
 	off_hand.chosen = 0 if is_off_hand else -1
 
 
@@ -109,15 +126,16 @@ func show_state(state: Dictionary, me: String, slot: int) -> void:
 	bar.slots = state.people[me].bar
 	bar.water = state.people[me].get("water", 0)
 	bar.chosen = slot
+	_show_caps()
 	_show_off_hand(state.people[me], slot < 0)
 	# Before the evening only once someone else has turned in. Z and beds work any time.
 	_sleep.visible = not state.people[me].asleep and (state.hour >= Day.CAN_SLEEP_FROM or state.people.values().any(func(person): return person.here and person.asleep))
 	# Orange once it matters.
 	var is_late: bool = state.hour >= Tiredness.FROM and _sleep.visible
 	var words := "Sleep before 3 am" if is_late else "Sleep"
-	if _sleep.is_main != is_late or _sleep.parts[1].words != words:
+	if _sleep.is_main != is_late or _sleep.parts[1].words != words or _sleep.parts[2] != Keys.part("sleep"):
 		_sleep.is_main = is_late
-		_sleep.parts = [{"icon": "bed"}, {"words": words}, {"key": "Z"}]
+		_sleep.parts = [{"icon": "bed"}, {"words": words}, Keys.part("sleep")]
 	if _clock.is_main != is_late:
 		_clock.is_main = is_late
 

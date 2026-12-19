@@ -132,42 +132,43 @@ func toggle_top_down() -> void:
 
 # Build mode's keys. Turning and zooming the picture work as ever, and so do turning, spinning and freely placing what I'm
 # putting down; nothing else from the game does, so no panel opens under the tray.
-func hear_key(event: InputEventKey) -> void:
-	match event.physical_keycode:
-		KEY_B:
-			close()
-		KEY_SPACE:
-			eye = _main.folks.spot
-		KEY_TAB:
-			set_side(not is_build)
-		KEY_X:
-			pick_tool(PLACE if tool == TAKE_DOWN else TAKE_DOWN)
-		KEY_V:
-			toggle_top_down()
-		KEY_R:
-			if _main.hands.mode in [Hands.PLACING, Hands.MOVING]:
-				_main.hands.start_spinning()
-			# A door opens another way. Stone or timber walls, floors and windows are each picked from the tray here, so R
-			# doesn't swap them.
-			elif _main.hands.mode == Hands.DRAWING and _main.hands.what == "door":
-				_main.hands.turn_it()
-		# The next kind of what I'm drawing, even part-way through a drag.
-		KEY_C:
-			if _main.hands.mode == Hands.DRAWING and PieceKinds.kinds_of(_main.hands.what).size() > 1:
-				var kind := PieceKinds.next(_main.hands.what)
-				_main.hands.swap_piece(kind)
-				_main.tray.choose_kind(kind)
-		KEY_SHIFT:
-			if _main.hands.can_tilt():
-				_main.hands.toggle_grid()
-		KEY_Q:
-			_main.turn_camera(-1)
-		KEY_E:
-			_main.turn_camera(1)
-		KEY_MINUS, KEY_KP_SUBTRACT:
-			_main.screen.zoom(-1)
-		KEY_EQUAL, KEY_KP_ADD:
-			_main.screen.zoom(1)
+func hear_key(event: InputEvent) -> void:
+	if event.is_action_pressed("build_mode"):
+		close()
+	elif event.is_action_pressed("back_to_me"):
+		eye = _main.folks.spot
+	elif event.is_action_pressed("plan_build"):
+		set_side(not is_build)
+	elif event.is_action_pressed("take_down"):
+		pick_tool(PLACE if tool == TAKE_DOWN else TAKE_DOWN)
+	elif event.is_action_pressed("top_down"):
+		toggle_top_down()
+	elif event.is_action_pressed("turn"):
+		if _main.hands.mode in [Hands.PLACING, Hands.MOVING]:
+			_main.hands.start_spinning()
+		# A door opens another way. Stone or timber walls, floors and windows are each picked from the tray here, so Turn
+		# doesn't swap them.
+		elif _main.hands.mode == Hands.DRAWING and _main.hands.what == "door":
+			_main.hands.turn_it()
+	# The next kind of what I'm drawing, even part-way through a drag.
+	elif event.is_action_pressed("next_kind"):
+		if _main.hands.mode == Hands.DRAWING and PieceKinds.kinds_of(_main.hands.what).size() > 1:
+			var kind := PieceKinds.next(_main.hands.what)
+			_main.hands.swap_piece(kind)
+			_main.tray.choose_kind(kind)
+	elif event.is_action_pressed("place_freely"):
+		if _main.hands.can_tilt():
+			_main.hands.toggle_grid()
+	elif event.is_action_pressed("turn_left"):
+		_main.turn_camera(-1)
+	elif event.is_action_pressed("turn_right"):
+		_main.turn_camera(1)
+	elif event.is_action_pressed("zoom_out"):
+		_main.screen.zoom(-1)
+	elif event.is_action_pressed("zoom_in"):
+		_main.screen.zoom(1)
+	elif event.is_action_pressed("expressions"):
+		_main.open_wheel_if_free()
 
 
 func step(seconds: float) -> void:

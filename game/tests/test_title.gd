@@ -22,7 +22,7 @@ func test_one_train_at_a_time(t):
 
 
 func test_every_sign_can_be_written(t):
-	for words in ["NEW", "LOAD", "CO-OP", "EXIT"]:
+	for words in ["NEW", "LOAD", "CO-OP", "EXIT", "SETTINGS"]:
 		for letter in words:
 			t.ok(letter in SignLetters.LETTERS, letter)
 			var image := Image.create_empty(11, 12, false, Image.FORMAT_RGBA8)

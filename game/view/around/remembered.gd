@@ -34,6 +34,14 @@ static func save(folder: String, look: Dictionary, address: String, password: St
 	file.save(folder + FILE)
 
 
+# Only the port, and everything else as it was.
+static func save_port(folder: String, port: String) -> void:
+	var file := ConfigFile.new()
+	file.load(folder + FILE)
+	file.set_value(PART, "port", port)
+	file.save(folder + FILE)
+
+
 # Builds before 13 only asked what to call people. Without that, someone who's played before is the first, every time.
 static func _gender(file: ConfigFile, otherwise: String) -> String:
 	return {"he": "male", "she": "female"}.get(file.get_value(PART, "pronoun", ""), otherwise)

@@ -7,6 +7,8 @@ extends BaseButton
 # In small pixels. All the big ones are as wide as the longest one needs.
 const BIG := {"cells": Vector2i(83, 22), "letter": Vector2i(11, 12), "thick": 3.0, "gap": 3}
 const SMALL := {"cells": Vector2i(45, 15), "letter": Vector2i(7, 7), "thick": 2.0, "gap": 2}
+# The small kind, wide enough for eight letters.
+const SMALL_WIDE := {"cells": Vector2i(81, 15), "letter": Vector2i(7, 7), "thick": 2.0, "gap": 2}
 const LIT := Color("f4d03f")
 const CANT := [Color("3c4756"), Color("83929a")]
 

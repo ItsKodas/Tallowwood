@@ -110,7 +110,8 @@ static func describe(out: Dictionary) -> String:
 	var taking: int = out.jobs.filter(func(job): return job.kind in [Jobs.TAKE_DOWN, Jobs.TAKE_PIECE]).size()
 	if taking > 0:
 		parts.append("%d to take down" % taking)
-	return "Del: " + ", ".join(parts) if not parts.is_empty() else "Nothing here for Del"
+	var key := Keys.cap("delete_picked")
+	return "%s: %s" % [key, ", ".join(parts)] if not parts.is_empty() else "Nothing here for %s" % key
 
 
 # As many marks as there's room for.

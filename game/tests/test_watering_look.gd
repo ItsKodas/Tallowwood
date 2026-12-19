@@ -81,9 +81,9 @@ func test_the_can_in_hand_and_on_the_ground(t):
 
 
 func test_how_to_play_has_the_can(t):
-	var lines: Array = EscMenu.KEYS.filter(func(row: Array) -> bool: return row[0] == "Shift" and "water a row" in row[1])
+	var lines: Array = ControlsPage.FIXED.filter(func(row: Array) -> bool: return row[0] == "Shift + drag" and "water a row" in row[2])
 	t.eq(lines.size(), 1, "Shift says it waters a row with the can")
-	t.eq(EscMenu.KEYS.filter(func(row: Array) -> bool: return row[0] == "Click" and "fill the can" in row[1]).size(), 1, "and Click says where to fill it")
+	t.eq(ControlsPage.FIXED.filter(func(row: Array) -> bool: return row[0] == "Left click" and "fill the can" in row[2]).size(), 1, "and Click says where to fill it")
 
 
 # Bare land on a clear day, Sam with the can and some water, and tomatoes that want water along y 12 from x 4 to x 22.
@@ -326,13 +326,13 @@ func test_a_dead_crop_says_how_to_clear_it(t):
 	var folks: Folks = made[1]
 	var heard := []
 	hands.said.connect(func(text: String) -> void: heard.append(text))
-	t.eq(hands._tell_of_crop(), "Dead tomatoes\n" + Farming.CLEAR_DEAD, "pointing at it")
+	t.eq(hands._tell_of_crop(), "Dead tomatoes\n" + Hands.clear_dead(), "pointing at it")
 	for item: String in [Things.HOE, "tomato_seeds", Things.WATERING_CAN, Things.PICKAXE]:
 		heard.clear()
 		hands._quiet_for.clear()
 		folks.held = item
 		hands._explain_soil()
-		t.eq(heard, [Farming.DEAD], "clicking with %s" % item)
+		t.eq(heard, [Hands.dead_words()], "clicking with %s" % item)
 	_put_back(was, made)
 
 

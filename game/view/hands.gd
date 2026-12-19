@@ -79,7 +79,7 @@ const POINTS_AT_HIGHS := [3.4, 2.7, 2.1, 0.0]
 # E sits down on a seat this close.
 const SITS_WITHIN := 0.9
 const TOO_FAR_SECONDS := 1.5
-const DIG_IT_UP := "Something's growing there. To dig it up, press B, then Take down."
+
 const NEEDS_SOIL := "Seeds go in soil. Dig some with a hoe first."
 const CLEAR_PLAN := "Clear this plan"
 const SHOWS_SIDES_FOR := 2.0
@@ -98,6 +98,20 @@ const SPRINKLES := "Waters %d tiles each morning"
 const OFF_ROOF := "Rain off %d tiles of roof\n%d an hour of rain"
 const NO_ROOF := "No roof beside it\n%d an hour of rain"
 const UNDER_ROOF := "Under a roof, so no rain"
+
+# How to take down what's in the way, with the key I have for build mode.
+static func dig_it_up() -> String:
+	return "Something's growing there. To dig it up, press %s, then Take down." % Keys.cap("build_mode")
+
+
+static func clear_dead() -> String:
+	return "To clear it, press %s, then Take down" % Keys.cap("build_mode")
+
+
+# What the host says of a dead crop, and how I clear it.
+static func dead_words() -> String:
+	return Farming.DEAD + " " + clear_dead() + "."
+
 
 # Which slot of the hotbar is in my hand, unless the hammer is.
 var slot := 0
@@ -1038,7 +1052,7 @@ func _is_by_hand(tool: String) -> bool:
 
 func _step_working(seconds: float) -> void:
 	var tool: String = _folks.held if Things.is_a_tool(_folks.held) else ""
-	var by_keys := Input.is_physical_key_pressed(KEY_SPACE) and _folks.keys.are_free()
+	var by_keys := Input.is_action_pressed("use_ahead") and _folks.keys.are_free()
 	var aim := _folks.spot + Vector2.from_angle(_folks.facing) * 1.2 if by_keys and not _is_pressed else _ground(_pointer)
 	if _was_pressed or not _is_pressed and not by_keys:
 		_is_gathering = false
@@ -1504,11 +1518,11 @@ func _explain_soil() -> void:
 	if _why_not_touch({"what": "pile", "cell": cell, "turn": 0}) != "":
 		_say(CLOSER)
 	elif Garden.is_dead(soil):
-		_say(Farming.DEAD)
+		_say(dead_words())
 	elif is_can:
 		_say(Watering.NOTHING_TO_WATER)
 	elif _folks.held == Things.PICKAXE:
-		_say(DIG_IT_UP)
+		_say(dig_it_up())
 	elif Garden.is_planted(soil):
 		_say(Farming.NOTHING_TO_PICK)
 	elif is_seed:
@@ -1596,7 +1610,7 @@ func _tell_of_crop() -> String:
 		return "Click to plant" if target.get("soil") == cell and Garden.crop_of(_folks.held) != "" else ""
 	var crop: String = Things.ITEMS[soil.what].name
 	if Garden.is_dead(soil):
-		return "Dead %s\n%s" % [crop.to_lower(), Farming.CLEAR_DEAD]
+		return "Dead %s\n%s" % [crop.to_lower(), clear_dead()]
 	var days := Garden.days_left(soil, state.day)
 	var when := "Ready to pick" if days == 0 else "Ready tomorrow" if days == 1 else "Ready in %d days" % days
 	if Garden.is_growing(soil, state.day):
@@ -2088,7 +2102,7 @@ func _step_setting_down(down: String, seconds: float) -> void:
 # What I'd do with anything else in my hand comes first: something to use or a door under the pointer, something still going
 # up or a plan, Space, or a swing that's already going.
 func _is_working_instead() -> bool:
-	if _swing > 0.0 or Input.is_physical_key_pressed(KEY_SPACE) and _folks.keys.are_free() or _door_at_pointer() != null or _is_on_unbuilt():
+	if _swing > 0.0 or Input.is_action_pressed("use_ahead") and _folks.keys.are_free() or _door_at_pointer() != null or _is_on_unbuilt():
 		return true
 	var use := _build_at_pointer(_can_use_held)
 	if use == 0:
@@ -2759,5 +2773,7 @@ func _say(text: String) -> void:
 func hear_answer(why: String) -> void:
 	if why != "":
 		_just_hit.clear()
+	if why == Farming.DEAD:
+		why = dead_words()
 	if why != "" and why != Homestead.NONSENSE:
 		_say(why)
