@@ -101,16 +101,17 @@ func test_throw_out_takes_burnt(t):
 
 
 func test_stocker_bins_burnt(t):
-	plain()
-	var crate := put("crate", Vector2i(30, 20))
-	fill(crate, {BURNT: 3, ROTTEN: 2, "tomatoes": 5})
+	shop()
+	land.traffic._until_next = [1e9, 1e9]
+	land.traffic._until_hungry = 1e9
+	fill(crate_in, {BURNT: 3, ROTTEN: 2, "tomatoes": 5})
 	var bin := put("bin", Vector2i(40, 20))
 	var trip := Stocking.bin_run(land.state, FROM, Stocking.no_holds())
-	t.eq(trip.pickups.map(func(one): return [one.item, one.many]), [[ROTTEN, 2], [BURNT, 3]], "both are picked up: %s" % [trip])
+	t.eq(trip.pickups.map(func(one): return [one.id, one.item, one.many]), [[crate_in, ROTTEN, 2], [crate_in, BURNT, 3]], "both are picked up: %s" % [trip])
 	t.eq(trip.drops.map(func(one): return [one.id, one.item, one.many, one.kind]), [[bin, ROTTEN, 2, "bin"], [bin, BURNT, 3, "bin"]], "")
 	stocker()
 	t.ok(until(func(): return land.today.thrown_out == 5 and not mo().has("trip"), 180.0), "it's in the bin")
-	t.eq([count(crate, BURNT), count(crate, ROTTEN), count(crate, "tomatoes")], [0, 0, 5], "")
+	t.eq([count(crate_in, BURNT), count(crate_in, ROTTEN)], [0, 0], "")
 	t.eq(everywhere(BURNT) + everywhere(ROTTEN), 0, "nothing lost or dropped")
 
 
@@ -119,12 +120,16 @@ func test_tidy_and_strays_leave_it_alone(t):
 	var crate := put("crate", Vector2i(30, 20))
 	land.set_build(crate, {"takes": FOOD})
 	fill(crate, {BURNT: 3})
+	var open := put("crate", Vector2i(34, 20))
+	var waste := put("crate", Vector2i(38, 20))
+	land.set_build(waste, {"takes": WASTE})
 	t.eq(Storing.strays(land.state.builds[crate]), [], "no stray")
 	var survey := Stocking.survey(land.state, Stocking.no_holds())
 	t.ok(not str(survey).contains(BURNT), "survey leaves it: %s" % [survey])
 	stocker()
 	drive_quiet(30.0)
 	t.eq(count(crate, BURNT), 3, "it stays: no bin, no run")
+	t.eq([count(open, BURNT), count(waste, BURNT)], [0, 0], "not moved to an open or a Waste crate")
 	t.ok(not mo().has("trip"), "")
 
 
@@ -150,3 +155,165 @@ func test_old_today_gets_burnt(t):
 	t.eq(land.today.burnt, 0, "")
 	t.eq(land.today.fried, [], "")
 	t.eq([Homestead._blank_day().burnt, Homestead._blank_day().fried], [0, []], "a new day starts at nothing")
+
+
+# A mixed load of rotten and burnt food, through the trips' waste paths. Everything in storage, in arms and on the ground,
+# plus what's in a bin.
+func all_waste() -> int:
+	return everywhere(ROTTEN) + everywhere(BURNT) + land.today.thrown_out
+
+
+func shop_waste() -> Dictionary:
+	var out := {}
+	for id in land.state.builds:
+		if Zones.zone_of(land.state, id) != 0 and count(id, ROTTEN) + count(id, BURNT) > 0:
+			out[id] = count(id, ROTTEN) + count(id, BURNT)
+	return out
+
+
+func is_carrying() -> bool:
+	var walker := mo()
+	return walker.has("trip") and walker.trip.stage >= walker.trip.pickups.size() and not walker.get("loads", []).is_empty()
+
+
+func finish_trip(check: Callable, seconds := 180.0) -> bool:
+	for i in int(seconds / 0.05):
+		step()
+		check.call()
+		if not mo().has("trip"):
+			return true
+	return false
+
+
+func stuff(id: int) -> void:
+	var slots: Array = land.state.builds[id].slots.duplicate(true)
+	for i in slots.size():
+		if slots[i] == null:
+			slots[i] = {"item": "wood", "count": Bag.stack_of("wood")}
+	land.set_build(id, {"slots": slots})
+
+
+func kept(mix: Dictionary) -> Array:
+	return [mix.get(ROTTEN, 0), mix.get(BURNT, 0)]
+
+
+const MIXES := [{ROTTEN: 3, BURNT: 2}, {BURNT: 5}]
+
+
+func test_mixed_bin_goes_away_midway(t):
+	for mix in MIXES:
+		for has_another in [true, false]:
+			_time = 0.0
+			shop()
+			put("shelves", Vector2i(26, 10))
+			fill(crate_in, mix)
+			var bin := put("bin", Vector2i(28, 14))
+			if has_another:
+				put("bin", Vector2i(44, 20))
+			stocker()
+			t.ok(until(is_carrying, 60.0), "carrying")
+			land.change({"do": "build", "id": bin, "build": null})
+			var lost := []
+			var wrong := []
+			t.ok(finish_trip(func():
+				if all_waste() != 5:
+					lost.append(_time)
+				for id in shop_waste():
+					if id != crate_in:
+						wrong.append(id)), "")
+			t.eq(lost, [], "never more or less")
+			t.eq(wrong, [], "never in another shop crate")
+			if has_another:
+				t.eq(land.today.thrown_out, 5, "into the other bin")
+				t.eq(everywhere(ROTTEN) + everywhere(BURNT), 0, "")
+			else:
+				t.eq([count(crate_in, ROTTEN), count(crate_in, BURNT)], kept(mix), "back where they came from")
+				t.eq(land.today.thrown_out, 0, "")
+
+
+func test_mixed_with_its_crate_full_goes_out_back(t):
+	for mix in MIXES:
+		shop()
+		var shelves := put("shelves", Vector2i(26, 10))
+		fill(crate_in, mix)
+		var bin := put("bin", Vector2i(28, 14))
+		stocker()
+		t.ok(until(is_carrying, 60.0), "carrying")
+		land.change({"do": "build", "id": bin, "build": null})
+		stuff(crate_in)
+		var lost := []
+		t.ok(finish_trip(func(): if all_waste() != 5: lost.append(_time)), "")
+		t.eq(lost, [], "")
+		t.eq(count(shelves, ROTTEN) + count(shelves, BURNT), 0, "not the shop's shelves")
+		t.eq([count(back, ROTTEN), count(back, BURNT)], kept(mix), "out back")
+
+
+func test_mixed_put_away_now(t):
+	for mix in MIXES:
+		for case in ["bin", "from", "back"]:
+			shop()
+			var shelves := put("shelves", Vector2i(26, 10))
+			if case == "bin":
+				put("bin", Vector2i(44, 20))
+			if case == "back":
+				stuff(crate_in)
+			stocker()
+			var walker := mo()
+			walker.loads = []
+			for item in [BURNT, ROTTEN]:
+				if mix.has(item):
+					walker.loads.append({"item": item, "many": mix[item], "from": crate_in, "cell": Vector2i(22, 11)})
+			land.staff.trips.put_away_now(walker)
+			t.eq(walker.loads, [], case)
+			t.eq(count(shelves, ROTTEN) + count(shelves, BURNT), 0, case)
+			t.eq(land.today.thrown_out, 5 if case == "bin" else 0, case)
+			t.eq([count(crate_in, ROTTEN), count(crate_in, BURNT)], kept(mix) if case == "from" else [0, 0], case)
+			t.eq([count(back, ROTTEN), count(back, BURNT)], kept(mix) if case == "back" else [0, 0], case)
+
+
+func test_mixed_going_back(t):
+	for mix in MIXES:
+		shop()
+		var shelves := put("shelves", Vector2i(26, 10))
+		fill(crate_in, mix)
+		var bin := put("bin", Vector2i(28, 14))
+		stocker()
+		t.ok(until(is_carrying, 60.0), "carrying")
+		land.change({"do": "build", "id": bin, "build": null})
+		stuff(crate_in)
+		land.staff.trips.go_back(mo(), Vector2(30.5, 5.5))
+		var lost := []
+		t.ok(finish_trip(func(): if all_waste() != 5: lost.append(_time)), "")
+		t.eq(lost, [], "")
+		t.eq(count(shelves, ROTTEN) + count(shelves, BURNT), 0, "not the shop's shelves")
+		t.eq([count(back, ROTTEN), count(back, BURNT)], kept(mix), "out back")
+
+
+# A helper called back with a bin on the way to their post: waste goes in it, whether rotten, burnt or both.
+func test_mixed_going_back_takes_a_bin_on_the_way(t):
+	for mix in MIXES:
+		shop()
+		fill(crate_in, mix)
+		var bin := put("bin", Vector2i(26, 8))
+		stocker()
+		t.ok(until(is_carrying, 60.0), "carrying")
+		land.staff.trips.go_back(mo(), Vector2(30.5, 5.5))
+		var lost := []
+		t.ok(finish_trip(func(): if all_waste() != 5: lost.append(_time)), "")
+		t.eq(lost, [], "")
+		t.eq(land.today.thrown_out, 5, "into the bin on the way: %s" % [mix])
+		t.ok(land.state.builds.has(bin), "")
+
+
+# Waste is never put in a shop's storage it didn't come from, even by a stop planned for it.
+func test_a_drop_never_puts_waste_in_other_shop_storage(t):
+	for item in [ROTTEN, BURNT]:
+		shop()
+		stocker()
+		var walker := mo()
+		walker.loads = [{"item": item, "many": 2, "from": back, "cell": Vector2i(60, 40)}]
+		walker.trip = {"zone": zone, "pickups": [], "drops": [], "stage": 0, "tried": {}}
+		var stop := {"id": crate_in, "item": item, "many": 2, "kind": "back"}
+		t.ok(not land.staff.trips._drop(walker, stop, land.state.builds[crate_in]), item)
+		t.eq(count(crate_in, item), 0, item)
+		t.eq(walker.loads.size(), 1, "still carried: %s" % item)

@@ -121,3 +121,19 @@ func test_the_button_fits_the_smallest_window(t):
 	window.content_scale_factor = was[1]
 	window.size = was[2]
 	await _end(tree, main, started[2])
+
+
+func test_the_button_shows_for_burnt_food_alone(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	var id := _crate(land, "crate", Vector2i(Plot.START) + Vector2i(1, 0), false)
+	var slots: Array = land.state.builds[id].slots.duplicate(true)
+	slots[0] = {"item": "burnt_food", "count": 4}
+	land.set_build(id, {"slots": slots})
+	_tell(land)
+	main.open_build(id)
+	await _frames(tree)
+	t.ok(main.panel is StoragePanel and main.panel.throw_button.visible, "burnt food alone, a button")
+	await _end(tree, main, started[2])
