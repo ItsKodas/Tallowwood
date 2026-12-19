@@ -98,3 +98,20 @@ func test_no_bell_for_a_till_a_hand_is_coming_to(t):
 	ash.till = counter
 	t.ok(drive_until(func(): return land.state.builds[counter].get("ticket") != null, 180.0), "")
 	t.ok(not land.take_changes().any(func(c): return c.do == "bell"), "Ash is on it")
+
+
+func test_a_plate_goes_back_when_the_till_changes_hands(t):
+	shop()
+	land._spots[SAM] = AWAY
+	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 1}, null, null, null]})
+	var kim := worker("counter", counter, "Kim")
+	var lee := worker("counter", counter, "Lee")
+	# Kim's shift starts at 13; until then Lee has the till alone.
+	land.state.staff.Kim.start = 13
+	land.state.staff.Kim.end = 21
+	t.eq(Staff.keeper_of(land.state, counter, land.staff.walkers), "Lee", "Lee alone")
+	lee.carries = "garden_salad"
+	land.state.hour = 13.5
+	t.eq(Staff.keeper_of(land.state, counter, land.staff.walkers), "Kim", "Kim keeps it now")
+	drive_quiet(3.0)
+	t.eq(lee.carries, "", "Lee's plate is put back")

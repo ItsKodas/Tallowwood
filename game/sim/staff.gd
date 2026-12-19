@@ -320,7 +320,11 @@ func _work(walker: Dictionary, seconds: float) -> void:
 		walker.wait = 2.0
 		return
 	if one.job == "counter" and not works(walker, post_id):
-		# Someone else works this till: lend a hand for the shop it serves instead.
+		# Someone else works this till: a plate they hold (the till changed hands mid-fetch) goes back, then they lend a hand.
+		if walker.carries != "":
+			_put_back(walker)
+			walker.wait = 0.5
+			return
 		if Dishes.is_behind(state, post, walker.at):
 			walker.doing = "aside"
 			_go_to(walker, _aside(_spot_at(walker, one, post), post))
@@ -328,6 +332,7 @@ func _work(walker: Dictionary, seconds: float) -> void:
 			return
 		walker.doing = "idle"
 		var zone := Zones.zone_of(state, post_id)
+		# Merge note: on claude/deeper-cooking zone 0 still does bin runs in _help, so look at this 0 when the branches meet.
 		_help(walker, zone if Zones.serves(state, zone) else 0, Plot.middle_of(post))
 		walker.wait = 0.5
 		return
