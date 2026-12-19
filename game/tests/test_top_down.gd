@@ -318,7 +318,7 @@ func test_from_above_what_stands_on_a_path_is_picked(t):
 				var at: Vector2 = Vector2(here) + spot * Vector2(size)
 				main._pointer = main.screen.on_screen(Vector3(at.x, 0.0, at.y))
 				main.hands._pointer = main._pointer
-				t.eq(main.hands._movable_at_pointer(), id, "%s, %s at %s" % [view, what, spot])
+				t.eq(main.hands._thing_at_pointer(), {"kind": "builds", "key": id}, "%s, %s at %s" % [view, what, spot])
 			land.change({"do": "build", "id": id, "build": null})
 	close_main()
 	window.size = was_size

@@ -129,7 +129,8 @@ does the work.
 
 **2. Picking.** `Main` connects the tray's signals to `BuildMode`, so a tray card calls `BuildMode.pick(what, is_piece)`.
 That calls `hands.start_placing(what)`, `start_drawing()` for walls and floors, or `start_hanging()` for string lights.
-The Take down tool goes through `BuildMode.pick_tool()`, which calls `hands.start_taking_down()`.
+With nothing picked from the tray, a click or a drag selects instead (`Hands._step_select()`), and dragging what's selected
+plans a move.
 
 **3. The click.** `Main._process` calls `hands.step()` every frame, and `Main._hear_mouse` passes the left button to
 `hands.press()`. `Hands.step()` sends each mode to its own step.
@@ -139,8 +140,9 @@ The Take down tool goes through `BuildMode.pick_tool()`, which calls `hands.star
   anything is sent. In build mode a placement is a plan (`would_plan()`, `_plans_from_afar()`), so a click sends
   `Session.ask("want", _to)`. On the Build side it first tells `worker` (the `Builder`) to expect the plan, so it becomes
   a job. The exception is a radio or bell on a table or window ledge on the Build side, which sends `place` straight away.
-- Taking down: `Hands._step_taking_down()`. On the Plan side a click on a build toggles a take-down mark with
-  `Session.ask("mark", ...)` or `Session.ask("unmark", ...)`. On the Build side it adds a `Jobs.TAKE_DOWN` job instead.
+- Taking down: Del (the `delete_picked` action) or the selection card's button calls `Hands.delete_selection()`, which
+  runs `Selection.to_clear()` on what's selected. On the Plan side that marks or unmarks with `Session.ask("mark", ...)` or
+  `Session.ask("unmark", ...)`. On the Build side it adds `Jobs.TAKE_DOWN` jobs instead.
 - Other things work the same way. Walls and floors are drawn by `Drafting`, which sends `plan` or `plan_these`, and
   `Builder` then sends `build_piece`. String lights send `hang`.
 

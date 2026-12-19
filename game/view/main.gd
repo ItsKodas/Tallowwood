@@ -61,11 +61,13 @@ var talk: Talk
 var _picking_post := ""
 var _wheel: MoodWheel
 var _signs_are_old := false
+# A planned move's walls, floors and roofs, drawn again once the frame after rather than once a piece.
+var _walls_are_old := false
 var _sounds := Sounds.new()
 var _land_sounds: LandSounds
 # The radios I hear, and how loud I like them.
 var _radios: Radios
-# The slot I'm on, whether the hammer's out, and what I'm moving.
+# The slot I'm on.
 var _in_hands := []
 var _cursors := Cursors.new()
 var _tiredness := Tiredness.new()
@@ -100,6 +102,8 @@ var _builds := Builds.new()
 var _strings := StringsLook.new()
 var _houses := Houses.new()
 var _wishes := Wishes.new()
+# Everyone's planned moves.
+var _move_looks := MoveLooks.new()
 var _crosses := Crosses.new()
 # How dark it's gone since I was hit by a car, from 0 to 1.
 var _out := 0.0
@@ -143,10 +147,16 @@ var _chat_id := 0
 var _stopped_at := -SECOND_CLICK_MSEC
 # On my way to bed after Z, or null.
 var _to_bed: ToBed = null
+# The selection card is made again when what's picked out or the land changes, or what it was made for: whether it shows,
+# the side, and where I stand for a roof, a string or a move, which go by reach.
+var _card_is_old := true
+var _card_for := []
 
 
 func _ready() -> void:
 	Keys.start()
+	# Build mode's Camera keys, from before it moved to keys.cfg as Swap with walking, comes over once.
+	Keys.load_build_swap_from_view(settings_path)
 	DisplayServer.window_set_min_size(SMALLEST_WINDOW)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	theme = PlainLook.theme()
@@ -161,6 +171,7 @@ func _ready() -> void:
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut)))
 	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _sky, folks, hands]:
 		screen.world.add_child(part)
+	screen.world.add_child(_move_looks)
 	_hiding = Hiding.new([_wild.before, _builds.before, _houses.before, _highway.before])
 	_builds.lowered = _houses.ledge_drop
 	_overlay = Overlay.new(self)
@@ -180,6 +191,9 @@ func _ready() -> void:
 	tray.tool_picked.connect(build_mode.pick_tool)
 	tray.side_changed.connect(build_mode.set_side)
 	tray.top_down_pressed.connect(build_mode.toggle_top_down)
+	tray.selection_card.pressed.connect(func(): hands.delete_selection())
+	hands.selection_changed.connect(_on_selection_changed)
+	hands.asks_to_take_down.connect(_ask_to_take_down)
 	job_sheet.dropped.connect(func(from, many):
 		for i in many:
 			worker.jobs.drop(from))
@@ -244,7 +258,7 @@ func _ready() -> void:
 		if action == "store_matching_near" and why in [Homestead.NOTHING_MATCHES, Homestead.NOTHING_TO_STORE, Homestead.FULL]:
 			return
 		_hear_drop(action, why)
-		hands.hear_answer(why))
+		hands.hear_answer(why, action))
 	Session.player_moved.connect(folks.hear)
 	Session.traffic_moved.connect(_highway.hear)
 	folks.vehicles = _highway.in_the_way
@@ -311,6 +325,11 @@ func _process(delta: float) -> void:
 		_keep_warm()
 		return
 	var state := Session.state
+	if _walls_are_old:
+		_walls_are_old = false
+		_houses.change()
+		_strings.walls_changed()
+	_move_looks.redraw(state)
 	var arrival := around.arrival
 	if arrival != null:
 		arrival.step(delta)
@@ -325,8 +344,11 @@ func _process(delta: float) -> void:
 		folks.is_thinking = panel is CraftPanel
 		_chop_while_prepping()
 		_walk_to_bed(delta)
-		if folks.keys.are_free() and Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO:
+		if folks.can_walk() and folks.walking_keys() != Vector2.ZERO:
 			take_over()
+		# Walking my character myself in build mode holds its jobs where they are.
+		if build_mode.is_walking():
+			worker.pause()
 		# Your character doesn't get a head start on your plans behind the morning card.
 		worker.step(delta, build_mode.is_on, around.awaits_start())
 		build_mode.step(delta)
@@ -337,6 +359,7 @@ func _process(delta: float) -> void:
 		tray.hint = _placing_keys() if build_mode.is_on else []
 		tray.holding = _holding() if build_mode.is_on else ""
 		tray.is_counted = hands.mode != Hands.MOVING
+		_show_selection_card()
 		if build_mode.is_on and _tray_is_old:
 			_tray_is_old = false
 			tray.show_counts(tray_counts())
@@ -354,7 +377,6 @@ func _process(delta: float) -> void:
 		if _signs_are_old:
 			_signs_are_old = false
 			_builds.show_signs(state)
-		_builds.lifted = hands.moving
 		_builds.tucked_in = folks.tucked_in()
 		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling())
 		_builds.carried = _carried_spots()
@@ -367,11 +389,11 @@ func _process(delta: float) -> void:
 		_houses.open_all = build_mode.is_on
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
 		folks.show_marker(build_mode.is_on)
-		_wishes.show_moves(worker.jobs.list.filter(func(job): return job.kind == Jobs.MOVE).map(func(job): return job.place.to))
 		var job_spots := _job_spots()
 		_wishes.mark_jobs(job_spots, folks.marker_colour() if build_mode.is_on else Folks.colour_of(state.people[Session.me]))
 		_houses.mark_jobs(job_spots)
 		_wishes.visible = _houses.shut < 1.0
+		_move_looks.visible = _wishes.visible
 		_crosses.show_all(state)
 		screen.show_through(_houses.seen_through, _houses.gone)
 		_shut = smoothstep(0.0, 1.0, _houses.shut)
@@ -395,6 +417,9 @@ func _process(delta: float) -> void:
 	hud.line = _what_now()
 	hud.show_shapes(hands.mode, hands.what, hands.drafting.wants())
 	_overlay.note = hands.note
+	# Over the card's greyed button, the note says why, as its tooltip does.
+	if tray.selection_card.note_at(_pointer) != "":
+		_overlay.note = tray.selection_card.note_at(_pointer)
 	_overlay.pointer = _pointer
 	_guide.show_state(state, hud.corner())
 	_hear_hands()
@@ -447,16 +472,47 @@ func _job_spots() -> Array:
 			out.append(Edges.middle(job.place.at))
 		elif job.kind == Jobs.WANT:
 			out.append(Plot.middle_of(job.place))
-		elif job.kind == Jobs.MOVE:
-			out.append(Plot.middle_of(job.place.to))
+		# On the end of a planned move with work left, where my character works.
+		elif job.kind == Jobs.SHIFT and Jobs.end_rect(Session.state, job).has_area():
+			out.append(Jobs.middle(Session.state, job))
 	return out
 
 
-# Picking something else from the hotbar, and taking hold of something.
+# The card for what's picked out, above the tray, while build mode has nothing from the tray in hand and nothing's being
+# dragged, so it never shows with the holding card.
+func _show_selection_card() -> void:
+	var shows := build_mode.is_on and hands.mode == "" and build_mode.tool == BuildMode.PLACE and not hands.is_dragging() and hands.has_selection()
+	var held := hands.selection() if shows else {}
+	var by_reach: bool = shows and not (held.roofs + held.strings + held.moves).is_empty()
+	var now := [shows, hands.is_build_side, Vector2i((folks.spot * 4.0).floor()) if by_reach else Vector2i.ZERO]
+	if not _card_is_old and now == _card_for:
+		return
+	_card_is_old = false
+	_card_for = now
+	tray.selection_card.show_for(Selection.card(Session.state, Session.me, held, hands.is_build_side, folks.spot) if shows else {})
+
+
+func _on_selection_changed() -> void:
+	_card_is_old = true
+	# Asking about taking down what was picked out stops once that's changed.
+	if panel is TakeDownPanel:
+		close_panel()
+
+
+# Del in Build on more than Selection.ASKS_OVER things to take down asks first. Esc keeps them picked out.
+func _ask_to_take_down(count: int) -> void:
+	var asking := TakeDownPanel.new(count)
+	asking.sure.connect(func():
+		hands.confirm_take_down()
+		close_panel())
+	_open(asking)
+
+
+# Picking something else from the hotbar. Dragging a ghost to plan a move lifts nothing, so it makes no sound.
 func _hear_hands() -> void:
-	var now := [-1 if hands.is_off_hand else hands.slot, hands.moving]
+	var now := [-1 if hands.is_off_hand else hands.slot]
 	if now != _in_hands and not _in_hands.is_empty():
-		_sounds.play("lifted" if hands.moving != 0 and hands.moving != _in_hands[1] else "tick")
+		_sounds.play("tick")
 	_in_hands = now
 
 
@@ -609,19 +665,24 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 	_houses.show_all(state)
 	hands.pieces_changed()
 	_wishes.show_all(state.wanted)
+	_move_looks.show_all(state)
 	_no_parking.show_marks(state.get("no_parking", {}))
 	folks.enter(spot, facing)
 	around.arrive()
 
 
 func _on_changed(change: Dictionary) -> void:
+	# Only what the selection card reads: what can take away what's picked out, marks, moves, and me, for reach.
+	if change.do in Hands.TAKES_AWAY or change.do == "marks" or change.do == "person" and change.get("name") == Session.me:
+		_card_is_old = true
 	if change.do in ["marks", "build", "piece", "plans", "wanted"]:
 		_crosses.changed()
 	_tray_is_old = true
-	worker.heard(change, build_mode.is_on)
+	worker.heard(change, build_mode.is_on, hands.is_build_side)
 	hands.forget_catches()
 	Hands.heard(change)
 	_land_sounds.hear(change)
+	_move_looks.heard(change, Session.state)
 	if drag.waits and change.do == "person" and change.name == Session.me:
 		drag.settle_after_glide()
 	match change.do:
@@ -693,8 +754,11 @@ func _on_changed(change: Dictionary) -> void:
 			_strings.change(change.id)
 			hands.string_changed(change.id)
 		"piece":
-			_houses.change()
-			_strings.walls_changed()
+			if change.get("moved", false):
+				_walls_are_old = true
+			else:
+				_houses.change()
+				_strings.walls_changed()
 			if Edges.is_cell(change.at):
 				_fields.change(Edges.cell_of(change.at))
 			hands.pieces_changed()
@@ -715,13 +779,17 @@ func _on_changed(change: Dictionary) -> void:
 		"wanted":
 			_wishes.change(change.id)
 		"roof", "unroof":
-			_houses.change()
 			# The rain does or doesn't reach the soil under it now.
 			var cells: Array = change.cells
 			for cell: Vector2i in cells:
 				_fields.change(cell)
-			folks.reach_for(change.by)
-			_float_goods(change.gives, Vector2(change.at) + Vector2.ONE * 0.5)
+			# A roof that went with a planned move was nobody's work just now.
+			if change.get("moved", false):
+				_walls_are_old = true
+			else:
+				_houses.change()
+				folks.reach_for(change.by)
+				_float_goods(change.gives, Vector2(change.at) + Vector2.ONE * 0.5)
 		"piece_removed":
 			folks.reach_for(change.by)
 			_float_goods(change.gives, Edges.middle(change.at))
@@ -732,6 +800,10 @@ func _on_changed(change: Dictionary) -> void:
 		"tap":
 			folks.land(change.by)
 			_builds.tap(change.id)
+		"move_tap":
+			folks.land(change.by)
+		"move_off":
+			around.news.say(Shifting.OFF % change.of, 5.0, News.WARNING)
 		"started":
 			if change.id == 0:
 				folks.reach_for(change.by)
@@ -1233,6 +1305,15 @@ func _place_panel() -> void:
 	hud.make_way(0.0)
 	if panel is CharacterPanel:
 		return
+	# Asking about taking down sits over the land above the tray. It stops if build mode closes, I switch to Plan or
+	# nothing's picked out.
+	if panel is TakeDownPanel:
+		if not build_mode.is_on or not hands.is_build_side or not hands.has_selection():
+			close_panel()
+			return
+		var land := Vector2(size.x, size.y - tray.height())
+		panel.position = ((land - panel.size) / 2.0).round().max(Vector2.ZERO)
+		return
 	# Always from the same place, and it only grows downwards, so what's under the mouse never moves.
 	if panel is CraftPanel or panel is RoofPanel:
 		panel.position = Vector2(Hud.MARGIN, hud.corner().end.y + Guide.GAP)
@@ -1286,8 +1367,6 @@ func _what_now() -> Array:
 		return [{"words": "Going to bed"}, {"key": "Esc"}, {"words": "Stop"}]
 	if folks.is_seated() and hands.mode == "" and panel == null and not map.visible:
 		return [{"words": "Walk to get up"}, Keys.part("craft"), {"words": "Craft"}]
-	if hands.mode == Hands.TAKING_DOWN:
-		return [{"words": "Click what to take down. You get everything back."}, Keys.part("take_down"), {"words": "Stop"}]
 	if hands.mode == Hands.HANGING:
 		var words := hands.note if hands.note != "" else "Click the next post or wall" if hands.is_hanging_from() else Hands.HOOK_HINT
 		var undo := [Keys.part("undo_string"), {"words": "Undo"}] if hands.can_undo() else []
@@ -1300,9 +1379,10 @@ func _what_now() -> Array:
 		if other != hands.what:
 			parts += [Keys.part("turn"), {"words": Things.PIECES[other].name.get_slice(" ", 0)}]
 		return parts + [{"key": "Esc"}, {"words": "Stop"}]
+	# Dragging one build's ghost to plan its move.
 	if hands.mode == Hands.MOVING:
 		var why_not := hands.why_not_put() if state.builds.has(hands.moving) else ""
-		return [{"words": "Click where it goes" if why_not == "" else why_not}, Keys.part("turn"), {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Put it back"}]
+		return [{"words": "Let go where it goes" if why_not == "" else why_not}, Keys.part("turn"), {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Put it back"}]
 	if hands.mode == Hands.PLACING:
 		var why := hands.why_not()
 		if hands.would_plan():
@@ -1386,17 +1466,16 @@ func _what_now() -> Array:
 	return []
 
 
-# What the tray's card says I'm holding: what I'm drawing, placing, hanging or moving, or Take down, or "" for nothing.
+# What the tray's holding card says I'm holding: what I'm drawing, placing or hanging, or the build whose ghost I'm dragging
+# to plan its move, so its keys show; or "" for nothing.
 func _holding() -> String:
-	if build_mode.tool == BuildMode.TAKE_DOWN:
-		return BuildMode.TAKE_DOWN
 	if hands.mode in [Hands.DRAWING, Hands.PLACING, Hands.HANGING, Hands.MOVING]:
 		return hands.what
 	return ""
 
 
-# For what can go anywhere.
-# In build mode, above the tray: how to turn what I'm placing or moving, and place it freely.
+# In build mode, on the holding card: how to turn what I'm placing or dragging to plan its move, and, for what can go
+# anywhere, place it freely.
 func _placing_keys() -> Array:
 	if hands.mode == Hands.DRAWING and hands.what == "door":
 		return [Keys.part("turn"), {"words": "Opens another way"}]
@@ -1528,6 +1607,9 @@ func _input(event: InputEvent) -> void:
 		worker.touched()
 	if event is InputEventMouse:
 		_pointer = event.position
+	# Wherever the pointer goes, even over the tray, a right drag in build mode pans.
+	if event is InputEventMouseMotion:
+		build_mode.slide_right(event.position, event.button_mask & MOUSE_BUTTON_MASK_RIGHT != 0)
 	if event.is_action_released("turn"):
 		_stop_spinning()
 	if event.is_action_released("use_facing"):
@@ -1577,13 +1659,22 @@ func _stop_spinning() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Asking about taking down hears Enter, Del and Esc first.
+	if panel is TakeDownPanel and event is InputEventKey and panel.hear_key(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		# Placing from the map stops first, and the map closes with the next one.
 		if _to_bed != null:
 			_to_bed = null
-		elif build_mode.is_on and not around.has_menu() and hands.selection() != Rect2i():
+		elif build_mode.is_on and not around.has_menu() and hands.is_dragging():
+			hands.call_off_drag()
+		elif build_mode.is_on and not around.has_menu() and hands.has_selection():
 			hands.clear_selection()
+		# The roof panel, then Roof, then build mode.
+		elif build_mode.is_on and not around.has_menu() and panel is RoofPanel:
+			close_panel()
 		elif build_mode.is_on and not around.has_menu():
 			build_mode.back()
 		elif map.visible and hands.mode != "":
@@ -1619,8 +1710,12 @@ func _route(event: InputEvent) -> void:
 		if hands.mode == Hands.HANGING and folks.keys.are_free():
 			hands.undo_hanging()
 		return
+	# Take down given a mouse button: asked about taking down, the button says yes, as Del would.
+	if panel is TakeDownPanel and event is InputEventMouseButton and event.is_action_pressed("delete_picked"):
+		panel.sure.emit()
+		return
 	if build_mode.is_on:
-		if folks.keys.are_free_but(build_mode) and event.is_action_pressed("delete_picked") and hands.selection() != Rect2i():
+		if folks.keys.are_free_but(build_mode) and event.is_action_pressed("delete_picked") and hands.has_selection():
 			hands.delete_selection()
 		elif folks.keys.are_free_but(build_mode):
 			build_mode.hear_key(event)
@@ -1656,19 +1751,11 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 				return
 			hands.press(event.pressed)
 		MOUSE_BUTTON_RIGHT:
-			# In build mode a right click on something takes hold of it to move it, whatever tool's picked.
-			if event.pressed and build_mode.is_on and hands.mode != Hands.MOVING and hands.take_hold_at_pointer():
-				_stopped_at = Time.get_ticks_msec()
-			elif event.pressed and hands.mode == Hands.MOVING:
-				hands.grab()
-				_stopped_at = Time.get_ticks_msec()
-			elif event.pressed and hands.mode != "":
-				hands.stop()
-				_stopped_at = Time.get_ticks_msec()
-			elif event.pressed and Time.get_ticks_msec() - _stopped_at < SECOND_CLICK_MSEC:
-				pass
-			elif event.pressed and panel == null and not folks.is_asleep():
-				hands.put_in_at_pointer()
+			# In build mode dragging pans the camera, so a click there counts as I let go, if it was never a drag.
+			if build_mode.is_on and event.pressed:
+				build_mode.press_right(event.position)
+			elif build_mode.is_on and build_mode.let_go_right() or not build_mode.is_on and event.pressed:
+				_right_click()
 		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN when build_mode.is_on:
 			# Not over the tray or the jobs list: a list that's scrolled as far as it goes lets the wheel through.
 			if event.pressed and _hands_free():
@@ -1681,6 +1768,21 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 			if event.pressed:
 				take_over()
 				hands.pick_next(1)
+
+
+# Drops what's picked, or puts what's in my hand in storage or on the ground.
+func _right_click() -> void:
+	# Mid-drag in build mode, it calls the drag off, as Esc does, so a move is never planned where the button happened to be.
+	if build_mode.is_on and hands.is_dragging():
+		hands.call_off_drag()
+		_stopped_at = Time.get_ticks_msec()
+	elif hands.mode != "":
+		hands.stop()
+		_stopped_at = Time.get_ticks_msec()
+	elif Time.get_ticks_msec() - _stopped_at < SECOND_CLICK_MSEC:
+		pass
+	elif panel == null and not folks.is_asleep():
+		hands.put_in_at_pointer()
 
 
 # The sleep key, but not with Ctrl: on some keyboards that's where Ctrl+Z is, and undo never goes to bed.

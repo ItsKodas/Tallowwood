@@ -624,7 +624,8 @@ func _unload(walker: Dictionary, item: String, many: int, from: int) -> void:
 # used are passed over, and those picked are added to it.
 static func spill_plan(state: Dictionary, near: Vector2i, item: String, many: int, used: Dictionary, rooms := {}) -> Array:
 	var out := []
-	var known := {"on": Parking.index_of(state)}
+	# Never where a planned move's landing, or on a floor that's moving.
+	var known := {"on": Parking.index_of(state), "held": Shifts.holds(state)}
 	var middle := Vector2(near) + Vector2.ONE * 0.5
 	var wild: Dictionary = state.wild
 	var off := func(cell: Vector2i) -> float: return middle.distance_squared_to(Vector2(cell) + Vector2.ONE * 0.5) + (100.0 if wild.has(cell) else 0.0)
@@ -649,7 +650,7 @@ static func _spill_onto(state: Dictionary, cells: Array, item: String, many: int
 	for cell: Vector2i in cells:
 		if many <= 0:
 			break
-		if used.has(cell):
+		if used.has(cell) or Shifts.is_held_cell(known.held, cell):
 			continue
 		var pile := 0
 		var is_free := true

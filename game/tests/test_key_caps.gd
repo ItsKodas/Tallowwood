@@ -35,7 +35,7 @@ func test_caps_follow_a_rebind(t):
 	await open_main()
 	_bind("sleep", KEY_L)
 	_bind("craft", KEY_K)
-	_bind("take_down", KEY_J)
+	_bind("delete_picked", KEY_J)
 	Session.state.people[Session.me].asleep = true
 	var asleep: Array = main._what_now()
 	Session.state.people[Session.me].asleep = false
@@ -45,12 +45,14 @@ func test_caps_follow_a_rebind(t):
 	var crafting := _with_words(panel, "Crafting")
 	var caps: Array = crafting.parts.duplicate() if crafting != null else []
 	var found := crafting != null
-	var made_key := PlaceSwitch.key()
+	var clearing := Hands.clear_dead()
+	var described := Selection.describe(Selection.to_clear(Session.state, Session.me, Selection.of_box(Session.state, Rect2i()), false))
 	panel.free()
 	Keys.start()
 	t.ok(asleep.has({"key": "L"}), "the hint for getting up says my Sleep key")
 	t.ok(found and caps.has({"key": "K"}), "the Crafting button says my Craft key: %s" % str(caps))
-	t.eq(made_key, [{"key": "J"}], "the switch says my Take down key")
+	t.ok(clearing.ends_with("then J"), "clearing a dead crop says my take-down key: %s" % clearing)
+	t.ok(described.contains("for J"), "and so does the note by the pointer: %s" % described)
 	close_main()
 
 
@@ -96,12 +98,12 @@ func test_prose_follows(t):
 	var map_words := MapView.key()
 	Keys.start()
 	t.ok(clear.contains("press K"), "clearing a dead crop says K: %s" % clear)
-	t.ok(dig.contains("press K, then Take down"), "digging up says K: %s" % dig)
+	t.ok(dig.contains("press K, click it, then Del"), "digging up says K: %s" % dig)
 	t.eq(tired, "You're about to pass out! Press L to sleep", "the warning at 26.5")
 	t.ok(map_words.contains("K for build mode"), "the map's words say K")
 	t.ok(MapView.key().begins_with("M or Esc"), "by default the map says M or Esc")
 	t.ok(MapView.key().contains("WASD to look around"), "and WASD")
-	t.eq(Hands.clear_dead(), "To clear it, press B, then Take down", "back to B")
+	t.eq(Hands.clear_dead(), "To clear it, press B, click it, then Del", "back to B")
 
 
 func test_friend_reads_own_key_for_dead_crop(t):
@@ -113,7 +115,7 @@ func test_friend_reads_own_key_for_dead_crop(t):
 	hands.hear_answer(Farming.DEAD)
 	Keys.start()
 	t.eq(heard.size(), 1, "told once")
-	t.ok(heard.size() == 1 and heard[0].begins_with(Farming.DEAD) and heard[0].ends_with("press K, then Take down."), "with my key: %s" % str(heard))
+	t.ok(heard.size() == 1 and heard[0].begins_with(Farming.DEAD) and heard[0].ends_with("press K, click it, then Del."), "with my key: %s" % str(heard))
 	t.eq(Farming.DEAD, "It's dead.", "and the host only says it's dead")
 	for part in made.slice(1):
 		if part is Node:
@@ -166,7 +168,7 @@ func _gd_files(folder: String) -> Array:
 
 
 func _empty_clear() -> Dictionary:
-	return {"unplan": false, "mine": 0, "marks": {"ids": [], "ats": []}, "unmarks": {"ids": [], "ats": []}, "friends": 0, "jobs": []}
+	return {"unplan": false, "mine": 0, "marks": {"ids": [], "ats": []}, "unmarks": {"ids": [], "ats": []}, "friends": 0, "jobs": [], "at_once": 0}
 
 
 func test_hotbar_flashlight_and_delete_follow(t):
@@ -205,8 +207,6 @@ func test_caps_built_once_follow_a_rebind_while_alive(t):
 	_bind("phone", KEY_O)
 	_bind("plan_build", KEY_BACKSPACE)
 	_bind("top_down", KEY_U)
-	var narrow: float = tray._switches[0].custom_minimum_size.x
-	_bind("take_down", KEY_BACKSPACE)
 	Keys.version += 1
 	hud.show_state(Session.state, Session.me, 0)
 	await frames()
@@ -214,7 +214,6 @@ func test_caps_built_once_follow_a_rebind_while_alive(t):
 	var flip: Array = tray._flips[0].parts.duplicate()
 	var top: Array = tray._top_downs[0].parts.duplicate()
 	var tip: String = tray._sides[true][0].tooltip_text
-	var wide: float = tray._switches[0].custom_minimum_size.x
 	Keys.start()
 	hud.show_state(Session.state, Session.me, 0)
 	await frames()
@@ -224,6 +223,5 @@ func test_caps_built_once_follow_a_rebind_while_alive(t):
 	t.ok(tip.contains("Backspace"), "the side tooltip says my key: %s" % tip)
 	t.ok(hud._pages.parts.has({"key": "P"}), "and the Phone button goes back")
 	t.eq(tray._flips[0].parts, [{"key": "Tab"}], "and so does the flip")
-	t.ok(wide > narrow, "the switch is wider for a longer key: %s then %s" % [narrow, wide])
 	tray.free()
 	close_main()

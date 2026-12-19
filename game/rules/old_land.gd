@@ -42,6 +42,14 @@ static func grow(state: Dictionary, places := {}) -> void:
 			for build in state[field].values():
 				if build is Dictionary:
 					_move_build(build, by, by_half)
+	# A planned move's pieces are named by where they are, and a build's ghost by where it's going. How far a group goes
+	# stays the same.
+	if state.get("moves") is Dictionary:
+		for move in state.moves.values():
+			if move is Dictionary and move.get("ats") is Array:
+				move.ats = move.ats.map(func(at): return at + by_half if at is Vector2i else at)
+			if move is Dictionary and move.get("to") is Dictionary:
+				_move_build(move.to, by, by_half)
 	if state.get("people") is Dictionary:
 		for person in state.people.values():
 			if person is Dictionary and person.get("out") is Dictionary and person.out.get("at") is Vector2:

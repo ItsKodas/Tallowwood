@@ -8,8 +8,9 @@ const DEFAULTS := {
 	"flashlight": [KEY_H], "off_hand": [KEY_0], "private_seat": [KEY_G], "undo_string": [KEY_BACKSPACE],
 	"backpack": [KEY_TAB, KEY_I], "craft": [KEY_C], "phone": [KEY_P], "map": [KEY_M], "build_mode": [KEY_B], "sleep": [KEY_Z],
 	"turn_left": [KEY_Q], "turn_right": [KEY_E], "zoom_out": [KEY_MINUS, KEY_KP_SUBTRACT], "zoom_in": [KEY_EQUAL, KEY_KP_ADD],
-	"show_names": [KEY_N], "back_to_me": [KEY_SPACE], "plan_build": [KEY_TAB], "take_down": [KEY_X], "top_down": [KEY_V],
-	"next_kind": [KEY_C], "delete_picked": [KEY_DELETE],
+	"show_names": [KEY_N], "back_to_me": [KEY_SPACE], "plan_build": [KEY_TAB], "top_down": [KEY_V],
+	"next_kind": [KEY_C], "delete_picked": [KEY_DELETE], "pan_up": [KEY_UP], "pan_left": [KEY_LEFT], "pan_down": [KEY_DOWN],
+	"pan_right": [KEY_RIGHT],
 }
 
 
