@@ -35,9 +35,9 @@ const ACTIONS := [
 	{"id": "hotbar_8", "group": "Hands", "name": "Hotbar 8", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_8}], "heard": [ON_FOOT, MAP]},
 	{"id": "hotbar_9", "group": "Hands", "name": "Hotbar 9", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_9}], "heard": [ON_FOOT, MAP]},
 	{"id": "off_hand", "group": "Hands", "name": "Off hand", "tip": "Pick the Off hand, beside the hotbar", "keys": [{"key": KEY_0}], "heard": [ON_FOOT, MAP]},
-	{"id": "backpack", "group": "Panels", "name": "Backpack", "tip": "Your character and backpack{also}", "keys": [{"key": KEY_TAB}, {"key": KEY_I}], "heard": [ON_FOOT]},
+	{"id": "backpack", "group": "Panels", "name": "Backpack", "tip": "Your character and backpack{also}", "keys": [{"key": KEY_I}], "heard": [ON_FOOT]},
 	{"id": "craft", "group": "Panels", "name": "Craft", "tip": "Craft, by hand or at a workbench beside you", "keys": [{"key": KEY_C}], "heard": [ON_FOOT]},
-	{"id": "phone", "group": "Panels", "name": "Phone", "tip": "Your phone: order deliveries, run the business, ring people", "keys": [{"key": KEY_P}], "heard": [ON_FOOT]},
+	{"id": "phone", "group": "Panels", "name": "Phone", "tip": "Your phone: order deliveries, run the business, ring people{also}", "keys": [{"key": KEY_TAB}, {"key": KEY_P}], "heard": [ON_FOOT]},
 	{"id": "map", "group": "Panels", "name": "Map", "tip": "The big map", "keys": [{"key": KEY_M}], "heard": [ON_FOOT, MAP]},
 	{"id": "build_mode", "group": "Panels", "name": "Build mode", "tip": "Build mode", "keys": [{"key": KEY_B}], "heard": [ON_FOOT, BUILD, MAP]},
 	{"id": "sleep", "group": "Panels", "name": "Sleep", "tip": "Sleep, from 8:00 pm", "keys": [{"key": KEY_Z}], "heard": [ON_FOOT]},
@@ -63,7 +63,8 @@ const SHARED := [["walk", "place_freely"]]
 const FIXED := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_QUOTELEFT, KEY_CTRL, KEY_ALT, KEY_META]
 const BINDABLE_BUTTONS := [MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]
 const FIXED_SAY := "That key's fixed"
-const VERSION := 1
+# 2: Tab moved from the backpack to the phone. A file from before is read as it would have been then (_from_before_tab).
+const VERSION := 2
 
 static var kept_in := "user://keys.cfg"
 # Swap with walking: in build mode the walking keys move the view and the Pan keys walk. Nothing else changes.
@@ -305,6 +306,16 @@ static func load_from(path: String) -> void:
 				_unknown[entry] = value
 		else:
 			_unknown[entry] = value
+	if _file_version < 2:
+		_from_before_tab()
+
+
+# Before version 2, Tab and I were the backpack's and P the phone's. Only changed keys were written, so a backpack or
+# phone not in the file takes the new defaults. A backpack still on Tab was changed and kept it: it stays as it was, and
+# so does the phone, on P alone, so Tab isn't on both. A phone that was changed is left as it was set.
+static func _from_before_tab() -> void:
+	if _holds("backpack", {"key": KEY_TAB}) and _now["phone"] == defaults("phone"):
+		_now["phone"] = [{"key": KEY_P}]
 
 
 # Writes only the actions that aren't at their defaults, and the entries I didn't know.

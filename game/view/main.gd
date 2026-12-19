@@ -1066,7 +1066,7 @@ func _pick_post() -> void:
 		_sounds.play("tick")
 
 
-# P opens it where I left it. app opens it at that app, or goes to it if it's open.
+# The phone key (Tab or P) opens it where I left it. app opens it at that app, or goes to it if it's open.
 func toggle_phone(app := "") -> void:
 	if panel is PhonePanel and app != "" and panel.app != app:
 		panel.show_app(app)

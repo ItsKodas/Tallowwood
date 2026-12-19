@@ -41,20 +41,20 @@ func _main(id: String) -> Dictionary:
 
 func test_take_from_a_spare(t):
 	_fresh()
-	var got := Keys.give("move_up", 0, {"key": KEY_I})
-	t.eq(got["moved"], ["backpack"] as Array[String], "backpack let go of I")
-	t.eq(Keys.bindings("backpack"), [{"key": KEY_TAB}], "backpack keeps Tab")
-	t.eq(_main("move_up"), {"key": KEY_I}, "walk up is I")
+	var got := Keys.give("move_up", 0, {"key": KEY_P})
+	t.eq(got["moved"], ["phone"] as Array[String], "phone let go of P")
+	t.eq(Keys.bindings("phone"), [{"key": KEY_TAB}], "phone keeps Tab")
+	t.eq(_main("move_up"), {"key": KEY_P}, "walk up is P")
 	t.eq(got["clashing"], [] as Array[String], "no clash")
 	_done()
 
 
 func test_swap_mains_when_clean(t):
 	_fresh()
-	var got := Keys.give("craft", 0, {"key": KEY_P})
-	t.eq(_main("phone"), {"key": KEY_C}, "phone took craft's old key")
-	t.eq(_main("craft"), {"key": KEY_P}, "craft is P")
-	t.eq(got["moved"], ["phone"] as Array[String], "phone moved")
+	var got := Keys.give("craft", 0, {"key": KEY_I})
+	t.eq(_main("backpack"), {"key": KEY_C}, "backpack took craft's old key")
+	t.eq(_main("craft"), {"key": KEY_I}, "craft is I")
+	t.eq(got["moved"], ["backpack"] as Array[String], "backpack moved")
 	t.eq(Keys.clashes(), [], "no clashes")
 	_done()
 
@@ -82,14 +82,14 @@ func test_shared_pair_doesnt_clash(t):
 
 func test_reset_never_moves_others(t):
 	_fresh()
-	Keys.give("craft", 0, {"key": KEY_P})
+	Keys.give("craft", 0, {"key": KEY_I})
 	Keys.reset(["craft"])
 	t.eq(_main("craft"), {"key": KEY_C}, "craft back on C")
-	t.eq(_main("phone"), {"key": KEY_C}, "phone stays where it was")
-	t.eq(Keys.clashes(), [["craft", "phone"]], "marked, not moved")
+	t.eq(_main("backpack"), {"key": KEY_C}, "backpack stays where it was")
+	t.eq(Keys.clashes(), [["backpack", "craft"]], "marked, not moved")
 	Keys.reset_all()
 	t.eq(Keys.clashes(), [], "all reset")
-	t.eq(_main("phone"), {"key": KEY_P}, "phone default")
+	t.eq(_main("backpack"), {"key": KEY_I}, "backpack default")
 	_done()
 
 
@@ -97,10 +97,10 @@ func test_main_never_empty(t):
 	_fresh()
 	Keys.clear_spare("craft")
 	t.eq(Keys.bindings("craft"), [{"key": KEY_C}], "no spare, nothing happens")
-	Keys.clear_spare("backpack")
-	t.eq(Keys.bindings("backpack"), [{"key": KEY_TAB}], "spare cleared")
-	Keys.give("move_up", 0, {"key": KEY_I})
-	Keys.give("craft", 0, {"key": KEY_P})
+	Keys.clear_spare("phone")
+	t.eq(Keys.bindings("phone"), [{"key": KEY_TAB}], "spare cleared")
+	Keys.give("move_up", 0, {"key": KEY_P})
+	Keys.give("craft", 0, {"key": KEY_I})
 	Keys.give("craft", 0, {"key": KEY_Q})
 	for action in Keys.ACTIONS:
 		t.ok(not Keys.bindings(action["id"]).is_empty(), "%s has a main" % action["id"])
@@ -132,17 +132,17 @@ func test_binding_from_rebuilds_and_refuses(t):
 
 func test_saves_only_changes_and_loads_them(t):
 	_fresh()
-	Keys.give("craft", 0, {"key": KEY_P})
+	Keys.give("craft", 0, {"key": KEY_I})
 	var file := ConfigFile.new()
 	t.eq(file.load(MINE), OK, "file written")
 	var keys := file.get_section_keys("keys")
 	keys.sort()
-	t.eq(Array(keys), ["craft", "phone", "version"], "craft and the phone it swapped with, and the version")
-	t.eq(file.get_value("keys", "version"), 1, "version 1")
+	t.eq(Array(keys), ["backpack", "craft", "version"], "craft and the backpack it swapped with, and the version")
+	t.eq(file.get_value("keys", "version"), 2, "version 2")
 	Keys.start()
-	t.eq(_main("craft"), {"key": KEY_P}, "read back")
-	t.eq(_main("phone"), {"key": KEY_C}, "swap read back")
-	t.ok(InputMap.action_has_event("craft", Keys.event_for({"key": KEY_P})), "and in the input map")
+	t.eq(_main("craft"), {"key": KEY_I}, "read back")
+	t.eq(_main("backpack"), {"key": KEY_C}, "swap read back")
+	t.ok(InputMap.action_has_event("craft", Keys.event_for({"key": KEY_I})), "and in the input map")
 	_done()
 
 
@@ -163,7 +163,7 @@ func test_load_bad_entries_falls_back_and_keeps_unknown(t):
 	Keys.kept_in = MINE
 	Keys.start()
 	t.eq(_main("craft"), {"key": KEY_C}, "craft default")
-	t.eq(_main("phone"), {"key": KEY_P}, "phone default")
+	t.eq(Keys.bindings("phone"), [{"key": KEY_TAB}, {"key": KEY_P}], "phone default")
 	for id in ["flashlight", "stop", "sleep", "map", "build_mode", "show_names", "top_down"]:
 		t.eq(Keys.bindings(id), Keys.defaults(id), "%s default" % id)
 	Keys.give("flashlight", 0, {"key": KEY_J})
@@ -191,17 +191,17 @@ func test_loaded_clash_is_marked_not_moved(t):
 func test_clear_spare_and_reset_write_the_file_and_bump_version(t):
 	_fresh()
 	var before := Keys.version
-	Keys.clear_spare("backpack")
+	Keys.clear_spare("phone")
 	t.ok(Keys.version > before, "clear_spare bumps version")
 	var file := ConfigFile.new()
 	file.load(MINE)
-	t.eq(file.get_value("keys", "backpack", null), [{"key": KEY_TAB}], "spare gone on disk")
+	t.eq(file.get_value("keys", "phone", null), [{"key": KEY_TAB}], "spare gone on disk")
 	before = Keys.version
-	Keys.reset(["backpack"])
+	Keys.reset(["phone"])
 	t.ok(Keys.version > before, "reset bumps version")
 	file = ConfigFile.new()
 	file.load(MINE)
-	t.ok(not file.has_section_key("keys", "backpack"), "back to default on disk")
+	t.ok(not file.has_section_key("keys", "phone"), "back to default on disk")
 	before = Keys.version
 	Keys.give("craft", 0, {"key": KEY_J})
 	t.ok(Keys.version > before, "give bumps version")
@@ -231,20 +231,20 @@ func test_bindings_is_a_copy(t):
 
 func test_giving_my_main_into_my_spare_trades_them(t):
 	_fresh()
-	var got := Keys.give("backpack", 1, {"key": KEY_TAB})
-	t.eq(Keys.bindings("backpack"), [{"key": KEY_I}, {"key": KEY_TAB}], "traded")
+	var got := Keys.give("phone", 1, {"key": KEY_TAB})
+	t.eq(Keys.bindings("phone"), [{"key": KEY_P}, {"key": KEY_TAB}], "traded")
 	t.eq(got["moved"], [] as Array[String], "nobody else moved")
 	_done()
 
 
 func test_giving_a_spare_a_key_that_is_anothers_main(t):
 	_fresh()
-	# Craft's spare takes phone's P. Craft has no spare to swap with, so it's marked.
-	var got := Keys.give("craft", 1, {"key": KEY_P})
-	t.eq(Keys.bindings("craft"), [{"key": KEY_C}, {"key": KEY_P}], "craft has a spare")
-	t.eq(_main("phone"), {"key": KEY_P}, "phone stays")
-	t.ok(got["clashing"].has("craft") and got["clashing"].has("phone"), "marked")
-	t.eq(Keys.clashes(), [["craft", "phone"]], "one clash")
+	# Craft's spare takes the backpack's I. Craft has no spare to swap with, so it's marked.
+	var got := Keys.give("craft", 1, {"key": KEY_I})
+	t.eq(Keys.bindings("craft"), [{"key": KEY_C}, {"key": KEY_I}], "craft has a spare")
+	t.eq(_main("backpack"), {"key": KEY_I}, "backpack stays")
+	t.ok(got["clashing"].has("craft") and got["clashing"].has("backpack"), "marked")
+	t.eq(Keys.clashes(), [["backpack", "craft"]], "one clash")
 	_done()
 
 
@@ -271,7 +271,7 @@ func test_build_swap_is_copied_once(t):
 func test_a_later_builds_entries_are_kept(t):
 	DirAccess.remove_absolute(MINE)
 	var file := ConfigFile.new()
-	file.set_value("keys", "version", 2)
+	file.set_value("keys", "version", 3)
 	file.set_value("keys", "craft", {"chord": [KEY_C, KEY_CTRL]})
 	file.save(MINE)
 	Keys.kept_in = MINE
@@ -281,9 +281,65 @@ func test_a_later_builds_entries_are_kept(t):
 	var after := ConfigFile.new()
 	after.load(MINE)
 	t.eq(after.get_value("keys", "craft", null), {"chord": [KEY_C, KEY_CTRL]}, "kept for the later build")
-	t.eq(after.get_value("keys", "version"), 2, "its version kept")
+	t.eq(after.get_value("keys", "version"), 3, "its version kept")
 	Keys.give("craft", 0, {"key": KEY_L})
 	after = ConfigFile.new()
 	after.load(MINE)
 	t.eq(after.get_value("keys", "craft", null), [{"key": KEY_L}], "my own choice replaces it")
+	_done()
+
+
+func _old_file(entries: Dictionary) -> void:
+	DirAccess.remove_absolute(MINE)
+	var file := ConfigFile.new()
+	file.set_value("keys", "version", 1)
+	for id in entries:
+		file.set_value("keys", id, entries[id])
+	file.save(MINE)
+	Keys.kept_in = MINE
+	Keys.start()
+
+
+# keys.cfg from 0.6.0, when Tab and I were the backpack's and P the phone's. Only changed keys were written, so someone
+# who never changed the backpack gets Tab and P on the phone and I on the backpack.
+func test_an_old_file_gets_the_new_keys(t):
+	_old_file({"craft": [{"key": KEY_K}]})
+	t.eq(Keys.bindings("backpack"), [{"key": KEY_I}], "the backpack's on I")
+	t.eq(Keys.bindings("phone"), [{"key": KEY_TAB}, {"key": KEY_P}], "the phone's on Tab and P")
+	t.eq(_main("craft"), {"key": KEY_K}, "craft as it was set")
+	t.eq(Keys.clashes(), [], "nothing clashes")
+	_old_file({"backpack": [{"key": KEY_K}, {"key": KEY_I}]})
+	t.eq(Keys.bindings("phone"), [{"key": KEY_TAB}, {"key": KEY_P}], "a backpack moved off Tab leaves Tab to the phone")
+	t.eq(Keys.clashes(), [], "")
+	_done()
+
+
+# Someone who changed the backpack in 0.6.0 and kept Tab on it keeps their keys: the phone stays on P alone, so Tab
+# isn't on both.
+func test_an_old_file_with_tab_on_the_backpack_keeps_it(t):
+	_old_file({"backpack": [{"key": KEY_TAB}]})
+	t.eq(Keys.bindings("backpack"), [{"key": KEY_TAB}], "the backpack keeps Tab")
+	t.eq(Keys.bindings("phone"), [{"key": KEY_P}], "the phone stays on P")
+	t.eq(Keys.clashes(), [], "nothing clashes")
+	Keys.give("flashlight", 0, {"key": KEY_J})
+	var file := ConfigFile.new()
+	file.load(MINE)
+	t.eq([file.get_value("keys", "phone", null), file.get_value("keys", "version")], [[{"key": KEY_P}], 2], "written down at the next change")
+	Keys.start()
+	t.eq(Keys.bindings("phone"), [{"key": KEY_P}], "and read back")
+	_old_file({"backpack": [{"key": KEY_I}, {"key": KEY_TAB}], "phone": [{"key": KEY_O}]})
+	t.eq([Keys.bindings("backpack"), Keys.bindings("phone")], [[{"key": KEY_I}, {"key": KEY_TAB}], [{"key": KEY_O}]], "a phone they'd set is left alone")
+	_done()
+
+
+# Only old files are changed: a clash made in this version, by Reset, stays marked.
+func test_a_new_file_keeps_its_clash(t):
+	_fresh()
+	Keys.give("backpack", 0, {"key": KEY_TAB})
+	t.eq(Keys.bindings("phone"), [{"key": KEY_I}, {"key": KEY_P}], "the phone took I")
+	Keys.reset(["phone"])
+	t.eq(Keys.clashes(), [["backpack", "phone"]], "Reset makes a clash")
+	Keys.start()
+	t.eq(Keys.bindings("phone"), [{"key": KEY_TAB}, {"key": KEY_P}], "read back as it was")
+	t.eq(Keys.clashes(), [["backpack", "phone"]], "still marked")
 	_done()
