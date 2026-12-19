@@ -112,9 +112,10 @@ static func spaces(what: String) -> Array[AABB]:
 			for x in 4:
 				out.append(AABB(Vector3(-0.86 + x * 0.435, 0.02, -0.4), Vector3(0.42, 0.72, 0.76)))
 		"fridge":
-			for y in 2:
+			# Four shelves of two, one stack a side.
+			for y in 4:
 				for x in 2:
-					out.append(AABB(Vector3(-0.82 + x * 0.84, 0.3 + y * 0.62, -0.26), Vector3(0.78, 0.4, 0.5)))
+					out.append(AABB(Vector3(-0.82 + x * 0.84, 0.3 + y * 0.31, -0.26), Vector3(0.78, 0.27, 0.5)))
 		"shelves":
 			for y in 4:
 				for x in 2:
@@ -290,7 +291,7 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.0, 0.86, 0.31), Vector3(1.8, 1.56, 0.08), white)
 			for x in [-0.87, 0.0, 0.87]:
 				blocks.box(Vector3(x, 0.86, 0.0), Vector3(0.06 if x == 0.0 else 0.08, 1.56, 0.7), white)
-			for y in [0.27, 0.89]:
+			for y in [0.27, 0.58, 0.89, 1.2]:
 				blocks.box(Vector3(0.0, y, 0.0), Vector3(1.74, 0.03, 0.62), Color("a9d3d8"))
 			blocks.box(Vector3(0.0, 1.62, -0.36), Vector3(1.5, 0.1, 0.02), Color("5f9fe0"))
 		"counter":
