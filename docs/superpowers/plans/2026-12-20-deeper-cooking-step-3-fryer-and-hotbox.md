@@ -242,7 +242,8 @@ and how to undo it.
 
 - Tasks 1 and 2 go first, in order.
 - **The parallel group: Tasks 3, 4, 5, 6 and 7** share no files with each other. The controller merges main once before
-  the group starts; nobody merges during it.
+  the group starts; nobody merges during it. They share one worktree, so implementers run one at a time (a task's review
+  may overlap the next task's build); each runs `--import` after adding a class_name.
 - Then in order: 8, 9, 10, 11, 12, 13, 14, 15.
 
 ---
@@ -702,7 +703,8 @@ and how to undo it.
   - The person field `warm: Array` of `{"dish": String, "cold_at": float, "dries": float}` (`cold_at` on the cook clock;
     `dries` in game hours, only for plates from a hotbox). One entry for each hot dish in `plates`; missing means `[]`.
   - In `Hot`:
-    - `static func out_of_hotbox(slot_hot: float) -> Dictionary`: `{"cold_at": in_hands(), "dries": slot_hot}`;
+    - `static func out_of_hotbox(slot_hot: float, now: float) -> Dictionary`: `{"cold_at": now + HANDS_SECONDS, "dries": slot_hot}`.
+      `now` is passed in: on the host it's `state.cook_clock`, never `Ages.cook_now`, which may lag a tick;
     - `static func plate_is_hot(plate: Dictionary) -> bool`: `cold_at > Ages.cook_now` and `dries` (if any) `> Ages.now`;
     - `static func can_go_back(plate: Dictionary) -> bool`: before `dries` if it has one, else while hot;
     - `static func into_hotbox(plate: Dictionary) -> float`: `dries` if it has one, else
@@ -751,7 +753,6 @@ and how to undo it.
   - the `"fry"` request;
   - `_take_down` gives `NOT_EMPTY` for a fryer with a basket or hanging food;
   - `end_day` runs `fryers.end_of_day()` before `ageing.run()`;
-  - `_blank_day` gets `"burnt": 0` and `"fried": []` (Task 8 added the load side).
 - Test: `game/tests/test_fryer.gd`
 
 **Interfaces:**
@@ -765,7 +766,8 @@ and how to undo it.
     - It judges at `at := clampf(now, cook_clock - 1.5, cook_clock)` and works out `Frying.next` there, with the item in
       `slot` and everything carried.
     - When that isn't `does`: if `acts > seen` and `last_by != name`, it gives `BEATEN % last_by`; otherwise "". Nothing
-      changes.
+      changes. One exception (call 14): `does: "lower"` is accepted whenever the basket is up and holds raw food, even
+      when `next` says "put_in" because more is carried. That's F lowering a part-full basket.
     - put_in: the food is `Frying.food_to_put`. It takes one (or, with `all`, as many as fit up to 4) from the hand slot
       first if it holds that food, then the oldest carried first. `in_by` gets the name once.
     - lower: `down_at = at`, `down_by = name`.
@@ -774,11 +776,11 @@ and how to undo it.
       - burnt: `hanging {burnt_food, count, cold_at: 0}`, `today.burnt += count`, and `today.fried` gets the record with
         `well` 0. No `fried` news.
       - a dish: it goes into each of `Frying.hotboxes_for` in turn with `{"day": today, "hot": Hot.in_hotbox()}` as far
-        as it fits. The rest goes to `hanging {dish, rest, cold_at: Hot.in_hands()}`. `today.fried` gets `{dish, many,
+        as it fits. The rest goes to `hanging {dish, rest, cold_at: at + Hot.HANDS_SECONDS}`. `today.fried` gets `{dish, many,
         in_by, down_by, shaken_by, lifted_by, well}`, and the news `{"do": "fried", ...}` goes out with the same record
         and `"to_hotbox": n`.
       - `basket` becomes `{}`.
-    - take: `home.kitchen.free_off_hand` first. A dish goes into `plates` (and `warm` gets `{dish, cold_at}`) up to
+    - take: `home.kitchen.free_off_hand` first. A dish goes into `plates` (and `warm` gets `{dish, cold_at}`, the hanging batch's own `cold_at`) up to
       `Dishes.PLATES`, else `HANDS_FULL`. Burnt or rotten food goes into the carry as far as it fits, else `no_room()`.
       `hanging` becomes `{}` once it's empty.
     - Every action adds 1 to `acts`, sets `last_by` and sends the news `{"do": "fryer", "id", "did", "by", "at", "many"}`.
@@ -819,7 +821,9 @@ and how to undo it.
   - `test_take_down_needs_it_empty`: `NOT_EMPTY` while there's food; once it's empty, the fryer comes back.
   - `test_a_client_sees_the_same` (RF5): a copy is built from the host's changes with `Homestead.apply`. At the same cook
     clock, the copy's `Frying.stage`, `cue`, `smokes` and `alarms` equal the host's, at 30, 70 and 80 s.
-  - `test_a_joiner_hears_the_alarm`: from a deep copy of `state` at 78 s, `Frying.alarms` isn't empty.
+  - `test_a_joiner_hears_the_alarm`: from a deep copy of `state` at 78 s, `Frying.alarms` isn't empty; and a person
+    holding a hot plate in the copy still has its `warm` entry, so a joiner sees the steam.
+  - `test_f_lowers_a_part_basket`: 1 portion in, 3 more carried; `fry` with `does: "lower"` lowers it with 1 in.
   - `test_old_save_loads`: a save made before this step (no `burnt` or `fried` in today, no `warm`, no `cook_clock`)
     loads, and `end_day` runs.
 - [ ] Step 2: Implement.
