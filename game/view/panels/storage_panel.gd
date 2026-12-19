@@ -62,7 +62,7 @@ func _init(build_id: int) -> void:
 		if stack != null:
 			Session.ask("fetch", {"id": id, "slot": slot, "many": Clicks.of_stack(stack.count, is_right)}))
 	_slots.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var put_matching := ChunkyButton.new([{"words": "Put it all in" if _heap != "" else "Put in what matches"}, {"key": "Hold F"}], func(): Session.ask("store_matching", {"id": id}), true)
+	var put_matching := ChunkyButton.new([{"words": "Put it all in" if _heap != "" else "Put in what matches"}, Keys.part("use_facing", true)], func(): Session.ask("store_matching", {"id": id}), true)
 	put_matching.tooltip_text = "All the %s you're carrying" % Things.ITEMS[_heap].name.to_lower() if _heap != "" else "Everything you're carrying that's already in here"
 	var put_all := ChunkyButton.new([{"words": "Put everything in"}], func(): Session.ask("store_all", {"id": id}))
 	var stack := Bag.stack_of(_heap)
@@ -78,7 +78,7 @@ func _init(build_id: int) -> void:
 		buttons = [put_matching, take_one, take_lots]
 	var close := ChunkyButton.new([{"words": "Close"}, {"key": "Esc"}], func(): closed.emit())
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
-	var all := ChunkyButton.new([{"words": "Take everything"}, {"key": "Hold F"}], take_all, true)
+	var all := ChunkyButton.new([{"words": "Take everything"}, Keys.part("use_facing", true)], take_all, true)
 	_hold_button = all if _is_pallet else put_matching
 	var parts := [Chunky.label(Things.BUILDS[build.what].name, Chunky.TITLE), shown]
 	var bottom: Control = close

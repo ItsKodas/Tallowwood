@@ -650,7 +650,7 @@ func test_a_zone_with_no_shop_says_so(t):
 
 
 # Takes any key nothing else did, as Main does.
-class Keys extends Node:
+class KeyHolder extends Node:
 	var heard := []
 
 	func _unhandled_input(event: InputEvent) -> void:
@@ -677,7 +677,7 @@ func test_typing_a_name_doesnt_move_the_map(t):
 	var phone: PhonePanel = await opened()
 	var side: ZonesSide = await picked(phone, 1)
 	var map := phone.storage().map
-	var keys := Keys.new()
+	var keys := KeyHolder.new()
 	phone.add_child(keys)
 	map.has_keys = true
 	Input.action_press("move_right")

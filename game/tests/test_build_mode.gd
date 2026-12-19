@@ -263,7 +263,7 @@ func test_no_hammer(t):
 	t.ok(not "has_hammer_out" in main.hands and not "hammer" in main.hud, "no hammer to pick")
 	main.hud.off_hand._look_at(0)
 	t.eq(main.hud.off_hand.tooltip_text, "Off hand", "an Off hand slot in its place")
-	t.eq([main.hud.off_hand.keys, main.hud.off_hand.chosen], [[], -1], "with no key, never chosen")
+	t.eq([main.hud.off_hand.keys, main.hud.off_hand.chosen], [[Keys.cap("off_hand")], -1], "with only its own key, never chosen")
 	# Holding the mouse on a plan beside me, with the planks for it, builds nothing.
 	var at := Edges.of_cell(Vector2i(main.folks.spot.floor()) + Vector2i(1, 0))
 	give(SAM, {"planks": 5})
@@ -279,8 +279,8 @@ func test_no_hammer(t):
 	# X only stops.
 	press(KEY_X)
 	t.eq(main.hands.mode, "", "X takes nothing down")
-	t.ok(Hands.DIG_IT_UP.contains("press B, then Take down") and Farming.CLEAR_DEAD == "To clear it, press B, then Take down", "")
-	t.ok(not EscMenu.KEYS.any(func(line): return "hammer" in str(line)), "no hammer in the Esc menu's help")
+	t.ok(Hands.dig_it_up().contains("press B, then Take down") and Hands.clear_dead() == "To clear it, press B, then Take down", "")
+	t.ok(not (Keys.ACTIONS + ControlsPage.FIXED).any(func(line): return "hammer" in str(line)), "no hammer in the Esc menu's help")
 	close_main()
 
 

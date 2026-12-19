@@ -125,17 +125,23 @@ func words(text: String, at: Vector2, font_size := WORDS, color := LIGHT) -> voi
 
 
 # With its corners nicked, like something made of chunky pixels.
-func box(rect: Rect2, fill := DARK, line := LIGHT) -> void:
+# solid: nothing behind shows through, however dark.
+func box(rect: Rect2, fill := DARK, line := LIGHT, solid := false) -> void:
 	var corner := snapped_on(_on, rect.position)
 	rect = Rect2(corner, snapped_on(_on, rect.end) - corner)
 	var inside := rect.grow(-each)
 	for edge in [Rect2(inside.position.x, rect.position.y, inside.size.x, each), Rect2(inside.position.x, inside.end.y, inside.size.x, each),
 		Rect2(rect.position.x, inside.position.y, each, inside.size.y), Rect2(inside.end.x, inside.position.y, each, inside.size.y)]:
 		_on.draw_rect(edge, line)
-	# The world shows through the dark ones a little. Words are only ever on something this dark or quite solid.
-	_on.draw_rect(inside, Color(fill, SEE_THROUGH) if fill.get_luminance() < DARK_ENOUGH else fill)
+	_on.draw_rect(inside, inside_of(fill, solid))
 	if fill != LIGHT and inside.size.x > 0.0 and inside.size.y > 0.0:
 		_weave(inside)
+
+
+# What a box is filled with. The world shows through the dark ones a little. Words are only ever on something this dark
+# or quite solid.
+static func inside_of(fill: Color, solid := false) -> Color:
+	return Color(fill, SEE_THROUGH) if fill.get_luminance() < DARK_ENOUGH and not solid else fill
 
 
 # Flecks of lighter and darker over the whole of it, one chunky pixel each.

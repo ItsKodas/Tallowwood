@@ -55,6 +55,10 @@ var _scroll := ScrollContainer.new()
 var _card := HoldingCard.new()
 # Set when what's held or the keys changed, so the card is made again once in _process, not on every assignment.
 var _card_is_old := false
+# The keys I had when the caps and tooltips here were made.
+var _keys_were := -1
+var _flips: Array = []
+var _top_downs: Array = []
 # Keys for what I'm placing, shown on the card: [] for none.
 var hint := []:
 	set(value):
@@ -87,15 +91,16 @@ func _init(shots: Node, has: Callable) -> void:
 			var side := ChunkyButton.new([icon] if is_short else [icon, {"words": "Build" if is_build else "Plan"}], func():
 				set_side(is_build)
 				side_changed.emit(is_build))
-			side.tooltip_text = "%s (Tab)" % ("Build" if is_build else "Plan")
+			side.tooltip_text = _side_tip(is_build)
 			if is_short:
 				side.pad = ICON_PAD
 			_sides.get_or_add(is_build, []).append(side)
 			(_short_sides if is_short else _long_sides).add_child(side)
-	var flip := ChunkyButton.new([{"key": "Tab"}], func():
+	var flip := ChunkyButton.new([Keys.part("plan_build")], func():
 		set_side(not _is_build)
 		side_changed.emit(_is_build))
 	flip.tooltip_text = "Plan or Build"
+	_flips.append(flip)
 	_long_sides.add_child(flip)
 	_short_sides.visible = false
 	for name in names():
@@ -117,10 +122,11 @@ func _init(shots: Node, has: Callable) -> void:
 				button.pad = ICON_PAD
 			_tools.get_or_add(tool, []).append(button)
 			row.add_child(button)
-		var top_down := ChunkyButton.new([{"key": "V"}] if is_short else [{"words": "Top-down"}, {"key": "V"}], func(): top_down_pressed.emit())
+		var top_down := ChunkyButton.new([Keys.part("top_down")] if is_short else [{"words": "Top-down"}, Keys.part("top_down")], func(): top_down_pressed.emit())
 		top_down.tooltip_text = "Look straight down"
 		if is_short:
 			top_down.pad = ICON_PAD
+		_top_downs.append(top_down)
 		row.add_child(top_down)
 	_short_tools.visible = false
 	var space := Control.new()
@@ -144,15 +150,36 @@ func _init(shots: Node, has: Callable) -> void:
 	add_child(_card)
 	set_side(true)
 	open_category(category)
+	_keys_were = Keys.version
 
 
 func _process(_delta: float) -> void:
+	if _keys_were != Keys.version:
+		_remake_caps()
 	if _card_is_old:
 		_card_is_old = false
 		_card.show_holding(holding, hint, _has, is_counted)
 	if _card.visible:
 		_card.size = _card.get_combined_minimum_size()
 		_card.position = Vector2(_box.position.x, _box.position.y - _card.size.y - GAP).round()
+
+
+static func _side_tip(is_build: bool) -> String:
+	return "%s (%s)" % [("Build" if is_build else "Plan"), Keys.cap("plan_build")]
+
+
+# The caps and tooltips that name keys, again, for the keys I have now.
+func _remake_caps() -> void:
+	_keys_were = Keys.version
+	for side in _sides:
+		for button in _sides[side]:
+			button.tooltip_text = _side_tip(side)
+	for flip in _flips:
+		flip.parts = [Keys.part("plan_build")]
+	for i in _top_downs.size():
+		_top_downs[i].parts = [Keys.part("top_down")] if i == 1 else [{"words": "Top-down"}, Keys.part("top_down")]
+	for place in _switches:
+		place._fit()
 
 
 static func names() -> Array:

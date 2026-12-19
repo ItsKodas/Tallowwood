@@ -33,21 +33,21 @@ static func next(state: Dictionary) -> Array:
 	if storage.is_empty():
 		var wood := Bag.count(_everything(state), "wood")
 		if wood == 0:
-			return [{"key": "WASD"}, {"words": "Walk to a tree, then hold the mouse on it to cut it down"}]
+			return [{"key": Keys.walk_caps()}, {"words": "Walk to a tree, then hold the mouse on it to cut it down"}]
 		if wood < Things.BUILDS.crate.cost.wood:
 			return [{"icon": "axe"}, {"words": "Cut down more trees: %d of %d wood for a crate" % [wood, Things.BUILDS.crate.cost.wood]}]
 		return [{"icon": "crate"}] + _build("a crate")
 	if builds.any(func(build): return build.left > 0):
-		return [{"icon": "hammer"}, {"words": "Finish what you're building: B, then click it"}]
+		return [{"icon": "hammer"}, {"words": "Finish what you're building: %s, then click it" % Keys.cap("build_mode")}]
 	if storage.all(func(build): return Bag.is_empty(build.slots)):
 		return [{"icon": "crate"}, {"words": "Pick what to store below, then right click your storage"}]
 	if signs.is_empty():
 		return [{"icon": "sign"}] + _build("a sign beside the highway")
 	if signs.all(func(build): return build.sells.is_empty()):
-		return [{"icon": "sign"}, {"words": "Choose what to sell at the sign"}, {"key": "F"}]
+		return [{"icon": "sign"}, {"words": "Choose what to sell at the sign"}, Keys.part("use_facing")]
 	if Homestead.on_offer(state).is_empty():
 		if signs.any(func(sign): return sign.sells.any(func(item): return Homestead.stock_near(state, sign, item) > 0)):
-			return [{"icon": "sign"}, {"words": "Store more than you're keeping, or keep less at the sign"}, {"key": "F"}]
+			return [{"icon": "sign"}, {"words": "Store more than you're keeping, or keep less at the sign"}, Keys.part("use_facing")]
 		return [{"icon": "crate"}, {"words": "Put what's on the sign in storage near it"}]
 	return [{"icon": "ute"}, {"words": "Keep gathering. Drivers will stop."}]
 
@@ -63,11 +63,11 @@ static func _next_building(state: Dictionary) -> Array:
 				return [{"icon": short}] + _build("a workbench, to make %s for what's drawn" % Things.ITEMS[short].name.to_lower())
 			if state.work.values().any(func(work): return work.jobs.any(func(job): return job.item == short)):
 				return [{"icon": short}, {"words": "%s are being made. Gather more while you wait" % Things.ITEMS[short].name}]
-			return [{"icon": short}, {"words": "Stand by the workbench and make %s, for what's drawn" % Things.ITEMS[short].name.to_lower()}, {"key": "C"}]
+			return [{"icon": short}, {"words": "Stand by the workbench and make %s, for what's drawn" % Things.ITEMS[short].name.to_lower()}, Keys.part("craft")]
 		return [{"icon": "hammer"}, {"words": "In build mode, click a plan to build it, floors first"}]
 	if not state.walls.is_empty() and not state.floors.is_empty():
-		return [{"icon": "house"}, {"words": "Draw a door in a wall"}, {"key": "B"}]
-	return [{"icon": "house"}, {"words": "Draw a floor, walls and a door"}, {"key": "B"}]
+		return [{"icon": "house"}, {"words": "Draw a door in a wall"}, Keys.part("build_mode")]
+	return [{"icon": "house"}, {"words": "Draw a floor, walls and a door"}, Keys.part("build_mode")]
 
 
 # What has to be made before any of the plans can go up, or "".
@@ -101,7 +101,7 @@ static func _everything(state: Dictionary) -> Array:
 
 
 static func _build(what: String) -> Array:
-	return [{"words": "Build %s" % what}, {"key": "B"}]
+	return [{"words": "Build %s" % what}, Keys.part("build_mode")]
 
 
 func show_state(state: Dictionary, corner: Rect2) -> void:

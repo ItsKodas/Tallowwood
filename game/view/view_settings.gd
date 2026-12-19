@@ -36,6 +36,18 @@ static func save_discord(on: bool, path := SETTINGS_FILE) -> void:
 	_keep("discord", on, path)
 
 
+# Whether I open the router for friends to join, when I host. On unless it's been turned off.
+static func load_open_router(path := SETTINGS_FILE) -> bool:
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return true
+	return file.get_value(PART, "open_router", true) != false
+
+
+static func save_open_router(on: bool, path := SETTINGS_FILE) -> void:
+	_keep("open_router", on, path)
+
+
 # Whether, while I host, people who aren't my Steam friends can come in through Steam. Off unless it's been turned on.
 static func load_friends_of_friends(path := SETTINGS_FILE) -> bool:
 	var file := ConfigFile.new()
