@@ -974,6 +974,8 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		sit_on(id, true)
 	elif build.what == "donation_box":
 		Session.ask("empty_box", {"id": id})
+	elif build.what == "bin":
+		Session.ask("bin", {"id": id})
 	elif build.what == "prep_table":
 		_open(PrepStrip.new(id, _sounds.play))
 	elif build.what == "menu_board":
@@ -1455,6 +1457,8 @@ func _what_now() -> Array:
 			return [{"words": "Click to choose who parks here"}]
 		if build.what == "donation_box":
 			return [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
+		if build.what == "bin":
+			return [{"words": "Click to throw out the rotten food you carry"}]
 		if build.what == "wireless":
 			return [Keys.part("use_facing"), {"words": "Tune the radio"}]
 		if build.what == "tank" and _has_can():

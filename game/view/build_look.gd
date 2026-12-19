@@ -350,6 +350,16 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.0, 0.9, -0.15), Vector3(0.26, 0.14, 0.02), Paint.CHINA)
 			blocks.box(Vector3(-0.06, 0.92, -0.165), Vector3(0.1, 0.02, 0.01), Paint.BLANKET)
 			blocks.box(Vector3(0.04, 0.88, -0.165), Vector3(0.12, 0.02, 0.01), Paint.BLANKET)
+		"bin":
+			# A small dark-green wheelie bin: a body, a lid with a lip, a handle bar at the back, and two wheels.
+			var green := Color("2f5a3c")
+			var lid := Color("3b6e4a")
+			blocks.box(Vector3(0.0, 0.42, 0.0), Vector3(0.44, 0.74, 0.4), green)
+			blocks.box(Vector3(0.0, 0.82, -0.01), Vector3(0.5, 0.08, 0.46), lid)
+			blocks.box(Vector3(0.0, 0.89, 0.2), Vector3(0.4, 0.04, 0.06), lid)
+			blocks.box(Vector3(0.0, 0.6, -0.21), Vector3(0.3, 0.05, 0.02), Color("233f2b"))
+			for x in [-0.2, 0.2]:
+				blocks.box(Vector3(x, 0.07, 0.17), Vector3(0.06, 0.14, 0.14), Paint.IRON)
 		"lantern":
 			blocks.box(Vector3(0.0, 0.9, 0.0), Vector3(0.13, 1.8, 0.13), Paint.TIMBER)
 			blocks.box(Vector3(0.0, 1.72, -0.16), Vector3(0.09, 0.09, 0.4), Paint.TIMBER)

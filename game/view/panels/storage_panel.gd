@@ -22,6 +22,7 @@ const ON_ITS_OWN := "Benches nearby use it. Put one beside a building and the wh
 const IN := "In %s"
 const NOT_FOR_SALE := "Not for sale"
 const PUT_IN := "Put in %s"
+const THROW_OUT := "Throw out the rotten"
 
 var id: int
 # What holding F does, for the ring to go beside.
@@ -44,6 +45,8 @@ var pack_row := SlotRow.new(8)
 # beside it. Both null on any other.
 var zone_words: PixelLabel = null
 var zone_button: ChunkyButton = null
+# Throws the rotten food out to a bin nearby. Shown only while this holds some.
+var throw_button: ChunkyButton = null
 # What the button asks: [action, args].
 var _zone_asks := []
 
@@ -82,6 +85,7 @@ func _init(build_id: int) -> void:
 	_hold_button = all if _is_pallet else put_matching
 	var parts := [Chunky.label(Things.BUILDS[build.what].name, Chunky.TITLE), shown]
 	var bottom: Control = close
+	throw_button = ChunkyButton.new([{"words": THROW_OUT}], func(): Session.ask("throw_out", {"id": id}))
 	if Storing.can_set(build.what):
 		_takes = Chunky.paragraph("", 300.0, Brush.WORDS - 1)
 		_strays = Chunky.paragraph("", 300.0, Brush.WORDS - 1, StorageMap.STRAY)
@@ -93,7 +97,12 @@ func _init(build_id: int) -> void:
 		var gap := Control.new()
 		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bottom = Chunky.row([ChunkyButton.new([{"words": SET_UP}], func(): set_up.emit(id)), gap, close])
+		bottom = Chunky.row([ChunkyButton.new([{"words": SET_UP}], func(): set_up.emit(id)), throw_button, gap, close])
+	else:
+		var space := Control.new()
+		space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bottom = Chunky.row([throw_button, space, close])
 	parts.append(Chunky.paragraph(hint, 300.0, Brush.WORDS - 1, Chunky.FAINT))
 	pack_row.list = "pack"
 	pack_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -202,8 +211,17 @@ func refresh() -> void:
 		_strays.visible = not strays.is_empty()
 		_fit(_takes)
 		_fit(_strays)
+	_show_throw(Session.state.builds[id])
 	if zone_words != null:
 		_show_zone(Session.state, Session.state.builds[id])
+
+
+# Only while there's rotten food in it. With no bin close, the button's greyed, and the tip says why.
+func _show_throw(build: Dictionary) -> void:
+	throw_button.visible = not _is_pallet and Bag.count(build.slots, Ages.ROTTEN) > 0
+	var why := Homestead.why_no_bin(Session.state, build)
+	throw_button.disabled = why != ""
+	throw_button.tooltip_text = why if why != "" else "Into the bin nearby"
 
 
 # In a zone, it can be taken out. In the back store, it can be put in the zone beside it, if there's room.

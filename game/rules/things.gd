@@ -170,6 +170,8 @@ const BUILDS := {
 		"about": "Make salads, sandwiches, wraps and fruit cups from what you grow. Stand at it while it's made."},
 	"fridge": {"name": "Fridge", "in": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 8, "only": Dishes.ALL,
 		"about": "Keeps what's made till tomorrow night. Anywhere else it goes off overnight."},
+	"bin": {"name": "Wheelie bin", "in": "Kitchen", "cost": {"planks": 3}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.6),
+		"about": "Rotten food goes in here, and it's gone."},
 	"counter": {"name": "Counter", "in": "Kitchen", "cost": {"planks": 4}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.6),
 		"about": "Customers queue at the front. Stand behind it to serve."},
 	# Anywhere a radio goes, and it makes that somewhere to serve from. Taking it down gives the bell back.
@@ -320,7 +322,7 @@ static func sells_from(what: String) -> bool:
 
 # Things that look different from the front, so it matters which way they're turned. The rest look much the same any way round,
 # or face whatever's near, like a log bench round a fire. A counter's queue already shows its front.
-const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "lantern", "car_space"]
+const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "bin", "lantern", "car_space"]
 
 
 static func has_front(what: String) -> bool:

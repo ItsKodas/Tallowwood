@@ -81,6 +81,8 @@ static func notes(report: Dictionary) -> Array:
 		out.append(line)
 	if report.get("rotted", 0) > 0:
 		out.append("%d %s went rotten." % [report.rotted, "thing" if report.rotted == 1 else "things"])
+	if report.get("thrown_out", 0) > 0:
+		out.append("%d thrown out." % report.thrown_out)
 	# A report from before food went rotten.
 	elif not report.has("rotted") and report.get("spoiled", 0) > 0:
 		out.append("%d %s went off overnight and got thrown out." % [report.spoiled, "dish" if report.spoiled == 1 else "dishes"])

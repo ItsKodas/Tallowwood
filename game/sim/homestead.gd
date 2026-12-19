@@ -77,6 +77,11 @@ const FULL := "It's full."
 const WONT_TAKE := "That doesn't go in here."
 const NOTHING_TO_STORE := "Nothing to put in."
 const EMPTY_BOX := "Nothing in it yet."
+const NOTHING_ROTTEN := "Nothing rotten on you."
+const NOTHING_ROTTEN_IN := "Nothing rotten in there."
+const NO_BIN := "No bin within 4 tiles."
+# How far, in tiles, from the middle of storage to the middle of a finished bin.
+const BIN_REACH := 4.0
 const KEEP_TOOLS := "Tools stay with you."
 const NOTHING_MATCHES := "You aren't carrying anything that's already in there."
 const NO_ROOM_THERE := "There's no room for it there."
@@ -231,6 +236,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# Days saved before it was counted.
 	today.get_or_add("car_park_busy", 0)
 	today.get_or_add("rotted", 0)
+	today.get_or_add("thrown_out", 0)
 	_luck.randomize()
 	traffic = Traffic.new(self)
 	carpentry = Carpentry.new(self)
@@ -327,7 +333,7 @@ static func _is_tank_spot(in_state: Dictionary, tank: Dictionary, blocked: Obsta
 
 
 static func _blank_day() -> Dictionary:
-	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "car_park_busy": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0, "rotted": 0}
+	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "car_park_busy": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0, "rotted": 0, "thrown_out": 0}
 
 
 # Changes the state on every PC. Some changes are only news, such as a hit or a sale, and alter nothing.
@@ -835,6 +841,10 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return _rest_board(name, args.id, args.is_up) if _are(args, {"id": TYPE_INT, "is_up": TYPE_BOOL}) else NONSENSE
 		"empty_box":
 			return _empty_box(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"bin":
+			return throw_in_bin(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"throw_out":
+			return throw_out(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"chat":
 			return traffic.chat(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"prep":
@@ -2127,6 +2137,55 @@ func _empty_box(name: String, id: int) -> String:
 	set_build(id, {"coins": 0, "notes": []})
 	if coins > 0:
 		change({"do": "money", "money": state.money + coins})
+	return ""
+
+
+# Everything rotten they carry, into a wheelie bin they can reach.
+func throw_in_bin(name: String, id: int) -> String:
+	if not state.builds.has(id) or state.builds[id].left > 0:
+		return GONE
+	if state.builds[id].what != "bin":
+		return NONSENSE
+	var off := why_not_reach(name, state.builds[id])
+	if off != "":
+		return off
+	var carry := Carry.copy(state.people[name])
+	var many := Carry.take(carry, Ages.ROTTEN, Carry.count(carry, Ages.ROTTEN))
+	if many <= 0:
+		return NOTHING_ROTTEN
+	set_carried(name, carry)
+	today.thrown_out += many
+	return ""
+
+
+# Whether a finished wheelie bin is close enough to this storage to throw its rotten food into. "" if so. The client asks
+# this too, to show the button, and the host checks it again.
+static func why_no_bin(on: Dictionary, build: Dictionary) -> String:
+	var from := Plot.middle_of(build)
+	for other: Dictionary in on.builds.values():
+		if other.what == "bin" and other.left <= 0 and from.distance_to(Plot.middle_of(other)) <= BIN_REACH:
+			return ""
+	return NO_BIN
+
+
+# All the rotten food in some storage, to a bin near it.
+func throw_out(name: String, id: int) -> String:
+	if not state.builds.has(id) or state.builds[id].left > 0:
+		return GONE
+	if not state.builds[id].has("slots") or Things.is_loose(state.builds[id].what):
+		return NONSENSE
+	var off := why_not_reach(name, state.builds[id])
+	if off != "":
+		return off
+	off = why_no_bin(state, state.builds[id])
+	if off != "":
+		return off
+	var slots: Array = state.builds[id].slots.duplicate(true)
+	var many := Bag.take(slots, Ages.ROTTEN, Bag.count(slots, Ages.ROTTEN))
+	if many <= 0:
+		return NOTHING_ROTTEN_IN
+	set_build(id, {"slots": slots})
+	today.thrown_out += many
 	return ""
 
 
