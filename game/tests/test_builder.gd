@@ -580,3 +580,22 @@ func test_waiting_puts_back_what_is_carried(t):
 	land.state["carrying"] = {SAM: 5}
 	sam[0].step(STEP, false, true)
 	t.eq(sam[1].asked.map(func(one): return [one.action, one.args]), [["carry", {"id": 0}]], "")
+
+
+# Jo comes back as Joanne while my character's on its way to clear her plans: it still clears them, under her new name.
+func test_clearing_a_friends_plans_follows_a_rename(t):
+	begin()
+	var from := Edges.of_cell(Vector2i(40, 12))
+	land.stand(JO, Vector2(40.5, 10.5))
+	t.eq(draw("timber_floor", from, from + Vector2i(4, 0), false, JO), "", "Jo plans some floor")
+	land.take_changes()
+	var sam := hire(SAM)
+	sam[0].add(Jobs.UNPLAN, {"rect": Rect2i(from, Vector2i(5, 1)), "who": JO}, sam[2].spot)
+	land.go_away(JO)
+	land.rename_person(JO, "Joanne")
+	# As Session tells the view, before the next step.
+	for change in land.take_changes():
+		sam[0].heard(change, true)
+	t.ok(land.state.plans.values().all(func(plan): return plan.by == "Joanne"), "her plans are under her new name")
+	work(30.0, true, func(): return sam[0].jobs.list.is_empty())
+	t.eq(land.state.plans.size(), 0, "and they're cleared")

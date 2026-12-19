@@ -460,3 +460,23 @@ func test_a_big_drag_is_quick_and_goes_along_the_rows(t):
 	var cells := cells_in_order(jobs)
 	t.eq(cells.slice(0, 3), [Vector2i(4, 20), Vector2i(5, 20), Vector2i(6, 20)], "along the nearest row")
 	t.eq(cells.slice(49, 51), [Vector2i(53, 20), Vector2i(53, 21)], "and back along the next")
+
+
+# A friend who comes back under a new name keeps their plans, and clearing them is still on my list, under the new name.
+func test_clearing_a_friends_plans_follows_a_rename(t):
+	begin()
+	plan_floor(Vector2i(10, ROW))
+	plan_floor(Vector2i(22, ROW), JO)
+	var jobs := Jobs.new()
+	var rect := Rect2i(Edges.of_cell(Vector2i(21, ROW)), Vector2i(4, 2))
+	jobs.add_batch(land.state, [{"kind": Jobs.UNPLAN, "place": {"rect": rect, "who": JO}}, floor_job(Vector2i(10, ROW))], Vector2(9.5, ROW))
+	People.rename(land.state, JO, "Joanne")
+	jobs.renamed("Joanne", "Someone")
+	jobs.renamed(JO, "Joanne")
+	t.eq(jobs.list.filter(func(job): return job.kind == Jobs.UNPLAN).map(func(job): return job.place.who), ["Joanne"], "under her new name")
+	jobs.prune(land.state)
+	t.eq(jobs.list.size(), 2, "still to do")
+	t.eq(jobs.add_batch(land.state, [{"kind": Jobs.UNPLAN, "place": {"rect": rect, "who": "Joanne"}}], Vector2(9.5, ROW)), 0, "and not on the list twice")
+	land.change({"do": "plans", "what": "", "by": "Joanne", "list": [Edges.of_cell(Vector2i(22, ROW))]})
+	jobs.prune(land.state)
+	t.eq(jobs.list.map(func(job): return job.kind), [Jobs.PIECE], "done once they're cleared")

@@ -218,6 +218,9 @@ func _settle() -> void:
 func heard(change: Dictionary, in_build: bool) -> void:
 	var state: Dictionary = _session.state
 	match change.get("do", ""):
+		# Before the list is pruned, or clearing their plans would look done.
+		"renamed":
+			jobs.renamed(change.from, change.to)
 		"plans":
 			if change.what != "" and change.by == _session.me:
 				for at in change.list:
