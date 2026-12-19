@@ -44,7 +44,7 @@ var hold_ring := HoldRing.new()
 # The storage F's being held at: {id, held, in_panel}, or nothing.
 var f_hold := {}
 # A drop the host has said yes to, and its change hasn't come yet.
-# Drops and Ctrl + clicks asked of the host and not answered yet. Answers come in the order asked, so the last one is the drop on screen.
+# Drops and Shift or Ctrl + clicks asked of the host and not answered yet. Answers come in the order asked, so the last one is the drop on screen.
 var _drop_asks := 0
 # The picture behind the title screen, and the one behind the opening. null until they're first needed.
 var title: TitleView = null
@@ -1139,8 +1139,8 @@ func _storage_spots() -> Array:
 	return out
 
 
-# Tab (sits false): shows me, my backpack and my phone, and closes them, upright or sideways. sits: sits me down beside a
-# seat first, and closes anything else that's open.
+# Tab (sits false): shows me, my backpack and my phone, and closes them, upright or sideways. Nothing calls it with sits
+# true now, because F sits me down; with it, it would sit me down beside a seat first, and close anything else that's open.
 func toggle_character(sits := true) -> void:
 	if sits and panel == null and hands.mode == "" and not folks.is_seated():
 		var seat := hands.seat_beside()
@@ -1201,7 +1201,7 @@ func _hear_drop(action: String, why: String) -> void:
 		drag.wait_for_change()
 
 
-# Ctrl + click with my backpack showing: the stack flies to the other list.
+# Shift or Ctrl + click with my backpack showing: the stack flies to the other list.
 func _send_across(list: String, slot: int) -> void:
 	if not (panel is PocketPanel and panel.pack_shows()):
 		return

@@ -360,3 +360,25 @@ func test_the_phone_turns_in_place(t):
 	t.ok(steps.all(func(step): return step <= 40.0), "and it glides back upright: %s" % [steps])
 	await _end(tree, main, started[2])
 
+
+# Turning sideways in the middle of a drag out of my backpack: the drag's dropped, nothing moves, and the hidden backpack
+# takes no drops.
+func test_turning_mid_drag_drops_the_drag(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _start(tree)
+	var land: Homestead = started[0]
+	var main: Main = started[1]
+	_press(main, KEY_TAB)
+	await _frames(tree, 3)
+	var pocket: PocketPanel = main.panel
+	var pack: Array = land.state.people[SAM].pack.duplicate(true)
+	t.ok(pocket.pack_shows() and pocket.column.pack_row.slots[0] != null, "upright, with gravel in the backpack's first slot")
+	main.drag.start("pack", pocket.column.pack_row, 0)
+	t.eq(main.drag.state, "dragging", "it's picked up")
+	pocket.phone.show_app(PhonePanel.STORAGE)
+	await tree.process_frame
+	_tell(land)
+	t.eq(main.drag.state, "", "the drag's settled")
+	t.eq(land.state.people[SAM].pack, pack, "and my backpack's as it was")
+	t.ok(not "pack" in _lists(main) and not "back" in _lists(main), "nothing drops into it while it's hidden: %s" % [_lists(main)])
+	await _end(tree, main, started[2])

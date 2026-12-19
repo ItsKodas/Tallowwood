@@ -123,7 +123,8 @@ func test_the_column_is_narrow(t):
 	main.open_character()
 	await _frames(tree, 3)
 	var me: CharacterPanel = main.panel.column
-	var worn: Control = me.back_slot.get_parent()
+	# The whole row: the clothes, the portrait and the backpack.
+	var worn: Control = me.back_slot.get_parent().get_parent()
 	var wide := maxf(me.pack_row.get_combined_minimum_size().x, worn.get_combined_minimum_size().x)
 	var edges := 28.0
 	t.ok(me.get_combined_minimum_size().x <= wide + edges + 1.0, "no wider than the grid or the worn row: %s vs %s" % [me.get_combined_minimum_size().x, wide + edges])
