@@ -218,3 +218,27 @@ func test_the_switch_swaps_build_modes_keys(t):
 	t.ok(walked_off, "off: WASD walks")
 	t.ok(not panned_off, "and doesn't pan")
 	_done()
+
+
+# As a new player gets it: in build mode WASD moves the view and I stay put, and the arrows walk me.
+func test_a_new_player_pans_on_wasd(t):
+	_fresh()
+	await open_main(null)
+	press(KEY_B)
+	var me := main.folks.spot
+	Input.action_press("move_up")
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.3).timeout
+	Input.action_release("move_up")
+	var stayed := main.folks.spot.distance_to(me) < 0.01
+	var panned := main.build_mode.eye.distance_to(me) > 0.5
+	me = main.folks.spot
+	Input.action_press("pan_up")
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.3).timeout
+	Input.action_release("pan_up")
+	var walked := main.folks.spot.distance_to(me) > 0.1
+	press(KEY_B)
+	close_main()
+	t.ok(stayed, "WASD doesn't walk me")
+	t.ok(panned, "it moves the view")
+	t.ok(walked, "the arrows walk me")
+	_done()
