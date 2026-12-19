@@ -104,8 +104,15 @@ func _exit_tree() -> void:
 
 
 func _ask() -> void:
-	if not asks_router and _held == 0:
-		_by_hand()
+	if not asks_router:
+		if _held == 0:
+			_by_hand()
+			return
+		# A port from the last host is still open. It's only closed here, and nothing new is opened.
+		var left := {"gate": _gate, "held": _held, "until": _until, "here": here, "is_same": false}
+		_asked = 0
+		_thread = Thread.new()
+		_thread.start(_work.bind(0, left, find))
 		return
 	if _wanted != _asked:
 		_say(TRYING if _wanted != 0 else "", "", _wanted)
@@ -119,7 +126,8 @@ func _ask() -> void:
 func _by_hand() -> void:
 	_asked = _wanted
 	_since_check = 0.0
-	_until_check = CHECK_SECONDS
+	# Sooner while the web hasn't said the address yet, since a failed try isn't asked again by anything else.
+	_until_check = CHECK_SECONDS if _from_web != "" else TRY_AGAIN_SECONDS
 	if _wanted == 0:
 		_say("", "", 0)
 		return

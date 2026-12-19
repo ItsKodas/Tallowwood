@@ -74,6 +74,44 @@ func test_by_hand_words_name_port_and_home(t):
 	router.free()
 
 
+func test_by_hand_closes_a_held_port_and_opens_nothing(t):
+	var gate := ROUTERS.Pretend.new()
+	var calls := []
+	var router := _by_hand(gate, calls)
+	router.asks_router = true
+	router.want(24680)
+	_settle(router)
+	t.eq([router.how, gate.opened], [Router.OPEN, {24680: 24680}], "open from the last host")
+	router.asks_router = false
+	var leases: int = gate.leases.size()
+	calls.clear()
+	router.want(24681)
+	for i in 3:
+		_settle(router)
+	t.eq(gate.opened, {}, "the old one is closed")
+	t.eq([gate.leases.size(), calls.size()], [leases, 0], "nothing new asked of the router")
+	t.eq([router.how, router.port, router.is_busy()], [Router.BY_HAND, 24681, false], "")
+	router.free()
+
+
+func test_by_hand_asks_the_web_again_after_a_failure(t):
+	var router := _by_hand(null, [])
+	router.want(24680)
+	_settle(router)
+	router._on_web_answer(HTTPRequest.RESULT_SUCCESS, 200, [], "<html>Log in".to_ascii_buffer())
+	t.eq(router.address, "", "no address yet")
+	router._process(Router.TRY_AGAIN_SECONDS - 1.0)
+	t.ok(router._since_check > Router.TRY_AGAIN_SECONDS - 2.0, "not yet")
+	router._process(2.0)
+	t.ok(router._since_check < 1.0, "asked again after a short while, not ten minutes")
+	router._on_web_answer(HTTPRequest.RESULT_SUCCESS, 200, [], "198.51.100.7".to_ascii_buffer())
+	router._process(Router.TRY_AGAIN_SECONDS + 1.0)
+	t.eq(router.address, "198.51.100.7", "")
+	router._process(Router.TRY_AGAIN_SECONDS + 1.0)
+	t.ok(router._since_check > Router.TRY_AGAIN_SECONDS, "with an address it waits the long time")
+	router.free()
+
+
 func _begin(tree: SceneTree) -> Array:
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	var was := [Session.state, Session.me, Session.world, Session.folder]
