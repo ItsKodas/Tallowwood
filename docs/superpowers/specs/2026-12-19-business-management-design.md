@@ -61,14 +61,16 @@ why; the owner agreed with the summary of the idea and didn't correct it.)*
 
 ## Anti-goals (it fails if this happens, even if it works)
 
-- **A solo player can't earn while out in the garden.** The honesty box exists for this, and drivers only queue at a
-  counter someone is serving when there's a box to use instead.
+- **A solo player can't earn while out in the garden.** The honesty box exists for this: while nobody could serve a
+  counter, drivers pay at the box instead of queueing for no one.
 - **The first ten minutes stop working.** A new crew with a road sign, an honesty box and a crate sells straight away.
 - **The till becomes a chore one friend is stuck with.** Serving is quick, staff take it over, and the honesty box covers
   quiet shops.
 - **It looks like PlateUp or Overcooked.** See "Games close to this".
-- **Y becomes a screen someone has to live in.** A crew that never opens Y earns at least 90% of what a crew that sets
-  everything up earns, from the same builds; a test checks this. *(After review.)*
+- **Y becomes a screen someone has to live in.** A crew that never opens Y still sells the goods in its crates and
+  shelves and serves meals, with every till working from its starting list; setting things up in Y earns more, but is
+  never needed. A test checks that a fresh counter, bell and honesty box each sell with nobody touching Y. *(After
+  review; the fix check found a fixed 90% figure couldn't hold once serving earns more than the box.)*
 
 ## What the owner decided
 
@@ -140,8 +142,12 @@ behaviour makes problems harder to trace.)*
   inside a zone. They're where goods wait, as the back store is.
 - **Staff carry goods from stockpiles to shop storage** in the zone: the Stocker's job, and counter staff's quiet
   moments, as they carry from the back store today. Players carry too.
-- A crate or shelf set to take Wood in a zone is how wood gets sold. The Storage app's short note says when a zone sells
-  something that's only in stockpiles ("Cafe sells Wood: none on shelves"). *(my call)*
+- A crate or shelf set to take Wood in a zone is how wood gets sold. *(my call)*
+- **Saying so, so a new crew isn't puzzled** *(after the fix check)*: the Storage app's short note and the till's card in
+  Y say when a zone has goods that are only in stockpiles ("Wood is only in a stockpile. Stockpiles don't sell: put some
+  in a crate"). The new-game guide says to put goods for sale in a crate.
+- **What staff stock for Everything here:** the zone's crates and shelves, as their setups say, from stockpiles and the
+  back store. It never means "fill this zone with everything".
 - Taking out of stockpiles for building and crafting is unchanged.
 
 ### The road sign
@@ -153,7 +159,7 @@ behaviour makes problems harder to trace.)*
   *(owner; hungry drivers my call, after the builder check)*
 - **Open and closed for the whole plot.** *(owner)* `state.is_closed` stays one switch, set from Y's Sign tab, or F on the
   sign, which opens Y on the Sign tab. *(my call)* While closed:
-  - nobody stops to buy. This is new for hungry drivers, who ignore the switch today;
+  - nobody stops to buy. This is new for hungry drivers, who ignore the switch today. Contacts can't be rung, as today;
   - people already walking to a till, queueing or waiting for food are still served; nobody new joins *(my call)*;
   - **resting drivers still stop**, as the rest area works while the shop is closed today. They only give through the
     donation box. *(my call)*
@@ -185,8 +191,10 @@ the server stands.
   - an **honesty box** starts on **Everything here**: every good (`Things.GOODS`, never dishes) in its zone's shop
     storage, as far as keep back allows. It works like a storage's "Anything" chip: picking a single thing turns it off;
     turning it back on clears the single things;
-  - a **counter or bell** starts with **every dish** if a fridge or prep table is in its zone, and otherwise empty, so a
-    till by the produce never draws hungry drivers it can't feed. Goods are added in Y.
+  - a **counter or bell** starts with **every dish** if a fridge or prep table is in its zone, so a till by the produce
+    never draws hungry drivers it can't feed; and with **Everything here** for goods if there's **no** prep table in its
+    zone, so a produce counter sells straight away but a café counter never sells its own ingredients by surprise.
+    *(after the fix check)*
   - A till whose list is empty says so in Y ("Sells nothing yet").
 - **The build preview** of a till outlines the shop storage it will sell from, so nobody puts a box down beside a
   friend's crates by surprise. *(after review)*
@@ -214,17 +222,21 @@ or honesty box". An honesty box is not a serving spot: a box-only zone has no ki
    counter's queue. *(after review)*
 2. They walk to shop storage in that zone holding it, stand a moment, and pick it up; you see them carrying it, as
    shoppers already do. How many stays as today.
-3. **Where they pay** *(after review)*: a counter or bell in the zone that sells it **and is being served** (a player
-   behind it, or staff working it), if one has room in its queue; otherwise the honesty box; otherwise a counter or bell
-   that sells it even with nobody there, where they queue and the ding calls someone, as for meals today.
+3. **Where they pay** *(after review and the fix check)*: a counter or bell in the zone that sells it and **someone could
+   serve**, if one has room in its queue. Someone could serve means a player is in the zone, or a staff member on shift
+   whose job covers that till (Counter at it, or Whatever's needed in that zone) is free to come. They queue there, and
+   the ding and the staff call-back bring someone. Only when nobody could serve do they use the honesty box; with no box
+   either, they queue at the counter anyway and the ding calls whoever is near. So the owner's "served whenever there's a
+   counter" holds whenever anyone is around to serve, and the box takes over only while everyone's away.
 4. **At a counter or bell** they queue. At the front, a player behind it presses F (no plate needed for goods), or staff
-   serve them after the usual moment. **"Anything else?"** *(after review)*: a served driver adds one more of their wants
-   that this till sells and the zone can spare, so a served sale is a small basket. They pay for all of it, the ca-ching
-   plays, and they head back to their car (or sit a while, as today).
+   serve them after the usual moment. **"Anything else?"** *(after review)*: a served driver sometimes adds **one unit**
+   of another of their wants that this till sells and the zone can spare (starting figure: 1 in 4), so serving is worth
+   a little more than the box (about 1.2 to 1.4 times), not so much that the box feels like losing. They pay for all of
+   it, the ca-ching plays, and they head back to their car (or sit a while, as today).
 5. **At an honesty box** they stand a moment, drop the cash in, and go. The sale counts in today's takings when the cash
    goes in; the wallet gets it when the box is emptied.
-6. **If nobody's serving** a queue and there's an honesty box in the zone, people at the back walk over to it instead.
-   *(after review)*
+6. **If nobody could serve** a queue any more (everyone left the zone, staff went off shift) and there's an honesty box in
+   the zone, people at the back walk over to it instead. *(after review)*
 7. **If they give up** (the ring runs out), they put the goods back and leave with a giving-up line, counted as today.
    If they find the queue full on arrival, they leave politely ("Busy, eh. Next time"), counted with the cars that found
    no room, not as giving up. *(after review)*
@@ -325,7 +337,9 @@ and never on a new game. *(after the code review)*
   is the sign's goods. So goods that sold self-serve still do, at the box's rate.
 - **Menu boards:** a counter's dishes are those of the boards that served it, and it's Open if any of them was. A counter
   or bell with no board was closed, and stays closed with an empty list. Boards stay, as decoration until step 3.
-- **Stockpiles** in zones stop selling. Stocking moves their goods to shop storage, as it moves back-store goods today.
+- **Stockpiles** in zones stop selling. A zone that sold something from a stockpile and has no crate or rack taking it
+  gets a **free crate** set to take that item, placed as the box is, and the morning card names it, so a solo save with
+  no staff keeps selling once someone moves some in. *(after the fix check)*
 - **Staff** keep their jobs and posts.
 - Zones made before zones existed are still worked out from old signs first, then converted. A zone that grew from a sign
   and now has no till keeps its tiles, sells nothing, and says so.
@@ -458,7 +472,12 @@ it.** Today that's "a fridge" and "the prep table".
   ("Sign said pies, mate"), and it counts in the morning card's let-downs.
 - **What it does** *(owner: more likely to buy; the mechanism my call, after the balance review)*: a passing driver who
   wasn't going to stop may stop for a lit promoted thing (starting figure: 1 in 12 for each, so three lit things bring in
-  about a third more goods stops). They come for that thing. Hungry drivers work the same way with a promoted dish.
+  about a third more goods stops in a well-stocked place, and more where little is on offer). They come for that thing,
+  with their usual other wants too, so "Anything else?" can apply. *(after the fix check)*
+- **A promoted dish** draws less, since every passing car could be hungry: it raises how many hungry drivers come an hour
+  by a fifth for each lit dish (starting figure), rather than pulling from all traffic. *(after the fix check: at 1 in
+  12, three promoted dishes would have nearly doubled meals at dusk)*
+- Goods on an Everything here list count as sold, so they can be promoted. *(after the fix check)*
   Drivers who were already stopping are unaffected, so promotion is about which three things to push, not a solved
   "promote the dearest".
 - Promoted things can be changed any time in Y. *(my call: the game plan's "repaint only at the Last Table" waits until
@@ -472,10 +491,14 @@ it.** Today that's "a fridge" and "the prep table".
   steers what gets made more than what's earned. *(owner, figure my call)*
 - **Tempting others** *(owner; how, after the balance review)*:
   - a goods driver being served at a till that also sells the board's meal may add it to the same visit, with no second
-    queue (starting figure: 1 in 5);
+    queue (starting figure: 1 in 10). They become a hungry customer at the front: a ticket for the meal, served with the
+    plate like anyone else (or on the Orders list at a Take orders only till), and they eat at a seat afterwards; if
+    it's out, they just pay for their goods and go *(after the fix check)*;
   - a resting driver, or a goods driver who paid elsewhere, who walks within a few tiles of a menu board may decide to
-    order its meal (starting figure: 1 in 10), if its till is open and the meal isn't out. They join the queue like a
-    hungry driver, and count towards the cap on hungry drivers parked at once.
+    order its meal (starting figure: 1 in 20), if its till is open and the meal isn't out. They join the queue like a
+    hungry driver.
+  - Both count towards the cap on hungry drivers parked at once: a tempted driver over the cap just doesn't order.
+    Together they add about a fifth more meals, not two fifths. *(after the fix check)*
 - A board with no meal picked, or whose meal isn't on its till's list, shows blank and does nothing.
 
 ### Old saves
@@ -556,10 +579,10 @@ From the code review, so the plan starts from the code as it is:
 
 | Found | Changed |
 |---|---|
-| A counter nobody's at took sales away from the honesty box, so a solo player in the garden lost most dusk sales (balance, scope) | Drivers only queue at a counter someone is serving, unless there's no box; people at the back of an unserved queue walk to the box |
-| The honesty box beat serving: 87% with no work, against 100% for constant attention (balance) | "Anything else?" at a counter adds one more of their wants, so a served sale is a small basket |
+| A counter nobody's at took sales away from the honesty box, so a solo player in the garden lost most dusk sales (balance, scope) | Drivers queue at a counter when someone could serve it (a player in the zone, or staff on shift free to come); while nobody could, they use the box |
+| The honesty box beat serving: 87% with no work, against 100% for constant attention (balance) | "Anything else?" at a counter sometimes adds one more unit (1 in 4 after the fix check, so serving is worth about 1.2 to 1.4 times the box) |
 | Promotion's "half again as likely to stop" had no base chance; one reading added nothing, the other nearly doubled stops; "buy promoted first" made it a solved choice (balance, builder) | Promotion brings in drivers who weren't stopping, 1 in 12 per lit thing; no "buy first" |
-| Menu board temptation added about 40% more meals, mostly at dusk, and a second queue (balance) | Tempted at the till they're already at, with no second queue; others 1 in 10, within the parking cap |
+| Menu board temptation added about 40% more meals, mostly at dusk, and a second queue (balance) | Tempted at the till they're already at, with no second queue; after the fix check 1 in 10 there and 1 in 20 elsewhere, both within the parking cap, about a fifth more meals |
 | Take orders only always earned less (balance) | A $1 tip at the table, and taking an order needs no plate |
 | Four staff on "Anywhere" would all run to one queue (balance, code) | One staff member per till |
 | Full queues weren't covered for goods buyers, and grow with players (scope) | Drivers check for somewhere to pay at the sign; a full queue on arrival means leaving politely |
@@ -573,9 +596,17 @@ From the code review, so the plan starts from the code as it is:
 | "Hungry drivers stop while closed" isn't how it works today; till lists in `sells` would turn counters into signs; many more traps in the code (code) | Fixed in the text, and listed under "For the builder" |
 | "Today's wages so far" would be wrong on friends' PCs (code) | Today shows what today's staff cost for their hours |
 | Rings had no data before the front of the queue (code) | Hungry drivers choose when they join; rings go in their own small list |
+| The first routing fix meant staff were never called, since drivers skipped any counter nobody was standing at (fix check) | "Someone could serve" counts staff on shift free to come and players in the zone |
+| A fixed "90% without Y" couldn't hold once serving earns more (fix check) | The anti-goal now says every fresh till sells with nobody touching Y; counters by produce start on Everything here |
+| Old saves that sold from stockpiles would stop selling, and new crews would be puzzled by stockpiles not selling (fix check) | A free crate in old saves; the till card and Storage note say when goods are only in a stockpile |
+| Three promoted dishes nearly doubled dusk meals (fix check) | A promoted dish raises hungry drivers an hour by a fifth each |
 
 **Left for the owner:**
 
+- **When a zone has both a counter and an honesty box.** You decided every sale in a zone with a counter is served. As
+  written now, drivers are served whenever a friend is in the zone or staff on shift could come, and use the box only
+  while everyone is away. The other way keeps your rule word for word: a counter's zone never uses a box, and a solo
+  player who wants to earn from the garden puts the box in a zone of its own by the produce.
 - **When the ring shows.** The originality reviewer suggested showing the ring only in the last third of patience, with
   the customer's mood (tapping a foot, glancing at the car) before that, and no ring on goods buyers unless the queue is
   long. That's further from PlateUp's look, but it's less than the owner asked for. I kept the owner's version: a ring
