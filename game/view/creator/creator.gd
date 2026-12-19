@@ -245,11 +245,20 @@ static func words(text: String) -> Dictionary:
 	return {"words": text, "size": Brush.AS_ICONS}
 
 
-# Once the buttons have had their turn.
+# Once the buttons have had their turn. Not once I've been taken away, which can be in the same frame the window changes.
 func _fit_pages() -> void:
+	if not is_inside_tree():
+		return
 	for room in _labels:
 		room.custom_minimum_size.x = maxf(LABEL, LABEL_CELLS * Pixels.of(self))
-	await get_tree().process_frame
+	# Forgotten if I'm freed first.
+	if not get_tree().process_frame.is_connected(_fit_holder):
+		get_tree().process_frame.connect(_fit_holder, CONNECT_ONE_SHOT)
+
+
+func _fit_holder() -> void:
+	if not is_inside_tree():
+		return
 	_outfit_line.visible = false
 	_outfit_line.wraps_at = _pages[CLOTHES].get_combined_minimum_size().x
 	_outfit_line.visible = true
