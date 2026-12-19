@@ -23,7 +23,7 @@ and what came back.
     `Town.layout()`, drawn at local cells 0..`Town.SIZE` inside `Plot.SIZE`. So the indoor, roof and lights globals
     (houses.gd:103-140) have one owner at a time.
   - While you're in town, changes to the stop still update `Session.state`, but Main doesn't redraw the stop. Coming home
-    redraws it in full, the way joining does.
+    redraws it with `_draw_stop()`, the same drawing joining uses.
   - `Folks` is the one boundary: it adds or takes away `Town.OFFSET` between what's drawn and what's sent.
 - **The town is fixed data** (`Town.layout()`) in the stop's own format (`floors`, `walls`, `roofs`, `builds`), never in
   the shared state. Only the town's lasting facts are in state: `state.town` (Bert's shelves, who found what, today's
@@ -91,12 +91,15 @@ and 3 are outlined at the end.
     - `Taxi.LEAVES_BY := 16.25`: the latest a cab leaves for town, so nobody arrives after 4:35 pm (*my call*)
     - `Taxi.DROPS_OFF := 3.0 / 60.0`: how long the cab home stays drawn at the stand after dropping people off (*my call*)
     - `Taxi.AFTER_EMPTY := 15.0 / 60.0`: after a cab leaves empty, nobody can ring for this long (*my call*)
-  - **Where the cab waits at the stop:** `Taxi.STAND := Vector2(-4.5, -0.45)`, on the verge just past the land's west
-    end, facing −x.
+  - **Where the cab waits at the stop:** `Taxi.STAND := Vector2(-5.5, -0.45)`, on the verge just past the land's west
+    end, facing −x. Its box is x −7 to −4.
     - Traffic on our side drives towards x 0 (traffic.gd:1180), so cars turn in at the east end, never here.
     - It's off the layby (y −1.75), so cars and semis leaving spots 4 to 7 pass beside it, not through it.
-    - Players can't walk past x 0 (`Plot.can_wander_to`, plot.gd:43), so hopping in is measured from the nearest
-      standing spot, about (0.3, −0.45), to the cab's box (x −6 to −3): 3.3, inside `REACH + REACH_SLACK` (3.5).
+    - Players can't walk past x 0 (`Plot.can_wander_to`, plot.gd:43; walking stops at x 0.28, walking.gd:117), so
+      reach isn't a distance. `static func Taxi.at_the_stand(spot: Vector2) -> bool`: `spot.x <= 1.0 and -2.0 <= spot.y
+      and spot.y <= 1.5`. Both `hop_in` at the stop and Hands' "[F] Hop in" use it.
+    - At x −5.5 a semi leaving spot 4 is further out on the road than at −4.5, where it missed by only 0.07 of a tile.
+    - `WildLand.grow_around` (view/wild_land.gd) grows nothing on the cab's cells.
     - (*my call*, replacing the spec's "verge at the end of your land" at the east end.)
   - **Shops:** open from `Town.OPENS := 9.0` to `Town.SHUTS := 17.0`.
   - **Bert's shelves:**
@@ -414,7 +417,8 @@ func test_setting_one_down_gives_no_credit(t):
 ### Task 3: Where everyone is
 
 **Files:**
-- Modify: `sim/homestead.gd`, `net/session.gd`, `sim/traffic.gd` (listeners, the bell), `rules/people.gd`.
+- Modify: `sim/homestead.gd`, `net/session.gd`, `net/messages.gd`, `view/folks.gd` (the `moves` it sends),
+  `sim/traffic.gd` (listeners, the bell), `rules/people.gd`.
 - Test: `tests/test_where.gd`; existing `tests/test_rename.gd` extended.
 
 **Interfaces:**
@@ -428,8 +432,8 @@ func test_setting_one_down_gives_no_credit(t):
     - Calls `_let_go` first, before `where` changes, when leaving the stop.
     - Sets `person.where`, `person.landed = spot` (sim coords), bumps `person.moves`, and sets `_spots[name] = spot`.
   - `func Homestead._let_go(name: String) -> void`: the part of `go_away` that frees what someone holds at the stop
-    (`_put_back`, `heading`, `making.put_away`, `rescue.forget`, seat, bed, `out`), shared by both. Plates in hand are
-    put back as the end of the day puts them back (find that path in `end_day`), so none go to town.
+    (`_put_back`, `heading`, `making.put_away`, `rescue.forget`, seat, bed, `out`), shared by both. Plates never leave
+    the stop, because `hop_in` refuses while holding them.
   - `Homestead.ANYWHERE: Array[String]`: actions allowed from town or a cab.
   - `Homestead.AWAY := "You're not at the stop."` and `Homestead.IN_THE_CAB := "You're in the cab."`
 
@@ -455,6 +459,10 @@ Rules:
   - A rider may use `ANYWHERE` plus `taxi_go` and `taxi_hop_out`. Anything else gets `IN_THE_CAB`.
 - **Place messages carry `moves`.**
   - `Messages.KINDS.place.fields` gains `"moves": TYPE_INT` (unlisted fields are ignored).
+  - `Folks.moves: int` is set from my person's `moves` (default 0) whenever Folks enters a game (`folks.enter`, on every
+    join, rejoin and load, since Main is never reloaded between games), and by `go_to_place`. `Session.move`'s `moves`
+    argument defaults to Folks' value, so existing callers and tests don't change.
+  - On the host, a dropped place also isn't written to `_places`, so the host never flashes back for a frame.
   - The client's place message includes `"moves"`: the value Folks last applied with `go_to_place`, never the value in
     state. On the host that matters: `send_to` changes state at once, but Folks applies it only at the next
     `_tell_changes` (session.gd:409-416), so a place sent in between carries the old count and is dropped.
@@ -472,8 +480,7 @@ Rules:
   - `go_away` sets `where = STOP` (they're away, and back at the stop next time, with no fare home).
 - **On load:** `Homestead._init` sets every person's `where` to `STOP`, erases `landed`, sets `moves` to 0, and empties
   `state.taxi`.
-- **Traffic messages** are skipped for players in town, and for riders whose cab is `going`. Riders waiting in the cab at
-  the stand still get them.
+- **Traffic messages** go only to players at the stop and to riders of the out cab while it waits at the stand.
 
 - [ ] **Step 1: Write the failing tests** (`extends "res://tests/helper.gd"` style, two players SAM and JO)
 
@@ -507,6 +514,11 @@ func test_getting_in_lets_go_of_the_stop(t):
 func test_stale_place_is_dropped(t):
 	# Two sessions (playing_together.gd): JO's client sends a stop place with the old moves after the host sent JO riding.
 	# The host's spot for JO stays Town.RIDING_SPOT, and no player_moved is heard for it.
+	...
+
+func test_rejoin_and_reload_never_freeze_anyone(t):
+	# JO rides, drops out and rejoins from a fresh client: JO's places are heard. The host rides, then loads another save:
+	# the host's own moves are heard. After a rejoin, the first person change doesn't snap JO anywhere.
 	...
 
 func test_stale_town_place_after_home_is_dropped(t):
@@ -555,8 +567,11 @@ fill them by hand here.)
   - `Folks.place: String` (`Town.STOP` or `Town.IN_TOWN`).
   - `Folks.to_sent(spot: Vector2) -> Vector2` and `Folks.to_drawn(sim: Vector2) -> Vector2`, which add or take away
     `Town.OFFSET` in town.
-  - `Folks.go_to_place(where: String, landed: Vector2) -> void`: switches `place` and puts my figure at `landed` in one
-    call, snapping, never gliding. Other players whose `where` changed snap too.
+  - `Folks.go_to_place(where: String, landed: Vector2, moves: int) -> void`: sets `moves`; for `STOP` or `IN_TOWN`,
+    switches `place` and puts my figure at `landed` in one call, snapping, never gliding; for `RIDING`, keeps `place` and
+    the camera and hides my figure. Other players whose `where` changed snap too.
+  - `folks.enter` (every join, rejoin and load) sets `place = STOP` and `moves` from state, and Main shows the stop, so
+    leaving a game while in town never leaves the town on screen.
   - In town, `Folks.blocked()` returns `Town.blocked()` and walking is bounded by `Town.can_walk`.
   - Folks draws only players whose `where` matches its `place`. Riders are drawn nowhere.
   - `Main.shown: Dictionary`: the world being drawn, `Session.state` or `Town.layout()`. `Builds` reads ledge heights
@@ -569,12 +584,14 @@ fill them by hand here.)
       - `shown = Town.layout()`; `_houses.show_all(shown)` and `_builds.show_all(shown.builds)`; lights from the town's
         builds.
       - Show `TownGround` and `TownFolk`.
-    - **To `STOP`:** hide the town, `shown = Session.state`, and redraw the stop in full the way `_on_joined` does.
+    - **To `STOP`:** hide the town, `shown = Session.state`, and `_draw_stop()`.
   - **What triggers it:** in `_on_changed`, a `person` change for me that bumps my `moves` calls
-    `show_place(where)` and `folks.go_to_place(where, landed)`. `RIDING` keeps the current place and camera, and hides my
-    figure; the screen switches only when the ride ends.
-  - **The way home** redraws only what `_on_joined` draws (houses, builds, strings, lights, wild, fields, highway). It
-    doesn't run `empty()`, `folks.enter` or `around.arrive()`, so the joining note isn't said again.
+    `folks.go_to_place(where, landed, moves)`, then `show_place(where)` unless `where` is `RIDING`. The screen switches
+    only when the ride ends.
+  - **`Main._draw_stop()`** is taken out of main.gd:656-672 (`_on_joined`'s drawing), starting with `_highway.clear()`, and
+    covers everything drawn from the stop's state: houses, builds, signs, strings, lights, wild, fields, wishes, planned
+    moves, no-parking marks and pieces. `_on_joined` and the way home both call it. The way home doesn't run `empty()`,
+    `folks.enter` or `around.arrive()`, so the joining note isn't said again.
   - **Town build ids start at 1,000,000** in `Town.layout()`, so they never share an id with a stop build (main.gd:460,
     builds.gd:237 move builds by id).
   - **While away from the stop,** one check, `Main.is_at_stop()`, blanks everything from the stop:
@@ -583,6 +600,9 @@ fill them by hand here.)
     - No floating words or coins from the stop: `came_round`, `made`, `made_dish`, `emptied`, `_float_goods`,
       `chat_line`, sale coins and drivers' words.
     - `strings_shown()`, storm lamps by day (sky.gd:162) and the highway's spots come from the town while it's shown.
+    - The per-frame visibility of `_wishes` and `_move_looks` (main.gd:380-381) is also false while away.
+    - Hovering and pointing only find people in my place (hands.gd:661 checks `visible` only), and `please_near` on
+      sales and `_thin_spots` skip while away.
   - **Hands stands down away from the stop.** Tools, swinging, build mode (B), the map (M), crafting (C), storage panels and
     the Last Table are off, with `Homestead.AWAY` as the hint where a key is pressed. In town, walking, the phone, the
     backpack (I), Esc and F still work. Riding, only the phone, the backpack and Esc work, and my figure doesn't move.
@@ -609,6 +629,10 @@ func test_folks_draws_only_my_place(t):
 
 func test_hands_stand_down_in_town(t):
 	# A swing or a build key in town asks nothing of the session.
+	...
+
+func test_leaving_in_town_shows_the_stop_next_game(t):
+	# In town, leave the game, then host a new one: Folks.place is STOP and the town is hidden.
 	...
 
 func test_stop_changes_wait_while_in_town(t):
@@ -692,8 +716,8 @@ func test_every_town_item_has_a_look_and_icon(t):
   - `state.taxi.empty_until: float`: no ringing before this.
   - `static func Taxi.today_at(in_state: Dictionary, hour: float) -> float`
   - `Taxi.ring(name: String) -> String`: request `"ring_taxi"`, at the stop only.
-  - `Taxi.hop_in(name: String) -> String`: request `"taxi_hop_in"`. At the stop, within `Homestead.REACH +
-    Homestead.REACH_SLACK` of the cab's box at `STAND`. In town, near `Town.RANK`.
+  - `Taxi.hop_in(name: String) -> String`: request `"taxi_hop_in"`. At the stop, `at_the_stand(spot)`. In town, within
+    `Homestead.REACH + REACH_SLACK` of the rank cab's box. Refused with `HANDS_HAVE_PLATES` while holding plates.
   - `Taxi.hop_out(name: String) -> String`: request `"taxi_hop_out"`, while the cab is waiting.
   - `Taxi.coming(name: String) -> String`: request `"taxi_coming"`, anyone in the cab's place while it waits.
   - `Taxi.go(name: String) -> String`: request `"taxi_go"`, by the cab's `by`, who is always a rider once anyone's in.
@@ -764,7 +788,7 @@ func test_ring_and_ride_to_town(t):
 	t.eq(land.request(SAM, "ring_taxi", {}), "")
 	pass_time(6.0)  # this file's helper: land.tick(0.1) in a loop. COMES is five game minutes, five seconds at speed 1
 	t.eq(land.state.taxi.out.doing, "waiting")
-	land.stand(SAM, Taxi.home_spot(0))
+	land.stand(SAM, Vector2(0.3, -0.45))
 	t.eq(land.request(SAM, "taxi_hop_in", {}), "")
 	t.eq(Homestead.where_of(land.state, SAM), Town.RIDING)
 	var money: int = land.state.money
@@ -810,7 +834,7 @@ func test_empty_cab_costs_nothing_and_rests(t):
 	...
 
 func test_whoever_is_in_the_cab_says_go(t):
-	# SAM rings but JO hops in first: JO is by, and may say go. SAM's go is NOT_YOURS until SAM hops in.
+	# SAM rings but JO hops in first: JO is by, and may say go. SAM, not in the cab, gets NOT_YOURS.
 	...
 
 func test_dropping_out_in_the_cab(t):
@@ -820,6 +844,10 @@ func test_dropping_out_in_the_cab(t):
 func test_cab_home_from_the_rank(t):
 	# Both in town: JO hops in at the rank, SAM presses coming, JO goes. After the hold and RIDE, both are at the stop on
 	# the land, one fare is paid, and state.taxi.home is empty.
+	...
+
+func test_cab_home_runs_after_quarter_past_four(t):
+	# 16:30, JO at the rank presses Coming! while SAM waits in the home cab: it doesn't leave at once.
 	...
 
 func test_last_cab_home_takes_everyone(t):
@@ -837,11 +865,15 @@ func test_end_of_day_brings_everyone_home(t):
 
 func test_the_stand_is_clear_of_traffic(t):
 	# For every Traffic.LENGTHS kind leaving spots 4 to 7, at every x across the cab's box, its drawn body (Traffic.across,
-	# with highway.gd's front offset) misses the box.
+	# with Highway's steering and pulled back wheels) misses the box by at least 0.3.
 	...
 
 func test_the_cab_can_be_reached_on_foot(t):
-	# A walker heading west along y -0.45 stops where Walking stops it; from there, taxi_hop_in is "".
+	# A walker heading west along y -0.45 stops where Walking stops it; there, Taxi.at_the_stand is true and taxi_hop_in
+	# is "".
+	...
+
+func test_nothing_grows_under_the_cab(t):
 	...
 ```
 
@@ -854,6 +886,7 @@ func test_the_cab_can_be_reached_on_foot(t):
     - `JUST_BEEN := "Wal's only just left. Give him a minute."`
     - `NOT_YOURS := "Whoever's in the cab first says when to go."`
     - `NO_CAB := "There's no cab to get into."`
+    - `HANDS_HAVE_PLATES := "Put the plates down first."`
   - Requests in `_request`: `ring_taxi`, `taxi_hop_in`, `taxi_hop_out`, `taxi_coming`, `taxi_go`, all with no args.
 - [ ] **Step 4:** Run `test_taxi.gd`, `test_where.gd` and the whole suite. Expect PASS.
 - [ ] **Step 5: Commit** "Town: Wal's Cabs, $10 a cab each way, to town and home again".
@@ -892,8 +925,8 @@ func test_the_cab_can_be_reached_on_foot(t):
   - **`CabLook`:** a cream sedan with a darker stripe and a roof light reading TAXI in pixel letters. No firm livery, no
     real brand.
     - Drawn by each PC from `state.taxi`: at `STAND` while waiting or dropping off, and at `Town.RANK` always in town.
-    - Pulling up: it rolls the last 12 tiles along the road and onto the verge over its final 2 s. Leaving: the
-      reverse, onward towards −x.
+    - Pulling up: it rolls in along the verge from x −11 to `STAND` over its final 2 s, never on the strip or road.
+      Leaving: it rolls on west along the verge and out of sight.
   - **`RideCard`:** full screen while `where == RIDING` and the cab is `going`.
     - A still, dithered dusk-palette picture: gum trunks along the road and the TALLOWWOOD sign ahead (home: the stop's
       roadside), with "Wal's Cabs. Next stop: Tallowwood." or "Wal's Cabs. Back to the stop." and the riders' names.

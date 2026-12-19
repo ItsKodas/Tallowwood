@@ -347,6 +347,9 @@ These changes to the spec followed. Each is a call made for the owner.
 - **Town things count after what friends made.** If a friend's flower box is near a seat, a bought planter there counts
   for nothing, and town things never take praise. Of the town things near a seat, the one worth most at that hour counts.
 - **Fares never take the money below zero,** both ways.
+- **Let's go leaves at once** when everyone who could come is already in the cab, solo included. Otherwise it gives the
+  10-second warning, and never cuts short a friend's "Coming!".
+- **You can't hop in holding plates:** "Put the plates down first."
 - **Bought things can still help make a good spot** with something nobody built (a wild gum's shade and a drum planter
   reach 1.0). The spec's "a friend always has to do the rest" is true only for town things alone. It costs about five
   times what building it would, so it's left, and the owner can tighten it.
