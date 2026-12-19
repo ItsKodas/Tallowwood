@@ -52,6 +52,17 @@ func until(done: Callable, longest := 6.0, each := Callable()) -> int:
 	return steps
 
 
+# The big turns in these that come all at once: turning smoothly, each step turns them part of the rest of the way, so a big
+# step is followed by a smaller one the same way.
+static func snaps(turns: Array) -> Array:
+	var out := []
+	for i in turns.size():
+		var next: float = turns[i + 1] if i + 1 < turns.size() else 0.0
+		if absf(turns[i]) > 0.4 and not (signf(next) == signf(turns[i]) and absf(next) > absf(turns[i]) * 0.2):
+			out.append([i, turns[i], next])
+	return out
+
+
 func me() -> Person:
 	return main.folks.person_of(SAM)
 
@@ -209,7 +220,14 @@ func test_to_bed_while_getting_up(t):
 	ask(SAM, "lie_down", {"bed": id})
 	t.eq(t_said, "", "allowed back to bed")
 	t.ok(where(me()).distance_to(Plot.middle_of(land.state.builds[id])) > 0.9, "not in the bed at once: %s" % where(me()))
-	until(func(): return main.folks._bedding.get(SAM, {}).get("done", false), 8.0)
+	t.ok(main.is_getting_into_bed() if main.has_method("is_getting_into_bed") else main.folks.is_getting_into_bed(), "the night waits for me")
+	var was := [me().aim()]
+	var turns := []
+	until(func(): return main.folks._bedding.get(SAM, {}).get("done", false), 8.0, func():
+		if main.folks._bedding.get(SAM, {}).get("t", -1.0) < 0.0:
+			turns.append(angle_difference(was[0], me().aim()))
+		was[0] = me().aim())
+	t.eq(snaps(turns), [], "turns smoothly all the way there")
 	t.ok(main.folks._bedding.get(SAM, {}).get("done", false), "got into it")
 	t.ok(not main.folks._lay.has(SAM), "not lying on the ground any more")
 	t.ok(where(me()).is_equal_approx(main.folks._bedding.get(SAM, {}).get("lies_at", Vector2.INF)), "lying where a bed sleeper lies")

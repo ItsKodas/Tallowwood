@@ -494,7 +494,7 @@ func _put(player: String, place: Vector2, their_facing: float, seconds: float) -
 		place = _bedding[player].lies_at if _bedding.has(player) else Plot.middle_of(bed)
 		# Heads go at the end with the pillow.
 		their_facing = PI / 2.0 + bed.turn * PI / 2.0
-	elif (person.asleep or Rescue.is_out(person) or _lay.has(player)) and not _up_for_bed.has(player):
+	elif person.asleep or Rescue.is_out(person) or _lay.has(player):
 		their_facing = _lay_facing(player, their_facing, seconds)
 	if bed.is_empty() and not person.asleep and not Rescue.is_out(person) and _sit(player, place, their_facing, seconds):
 		pass
@@ -539,7 +539,7 @@ func tucked_in() -> Array:
 
 # Whether anyone's still on their way into bed, so night waits for them.
 func is_getting_into_bed() -> bool:
-	return _bedding.values().any(func(going): return going.is_in and not going.get("done", false))
+	return not _up_for_bed.is_empty() or _bedding.values().any(func(going): return going.is_in and not going.get("done", false))
 
 
 # Over to a side of the bed that's free, then sit on its edge, swing in and lie back. Joining while they're asleep in it,
@@ -551,12 +551,15 @@ func _into_bed(player: String, bed: Dictionary, is_in := false) -> void:
 	var feet := Plot.angle_of(bed) + PI / 2.0
 	_lay.erase(player)
 	var going := {"bed": Session.state.people[player].bed, "what": bed.what, "middle": Plot.middle_of(bed), "feet": feet, "at": from,
-		"facing": (way.stand - from).angle(), "t": -1.0, "is_in": true, "high": BED_HEIGHTS.get(bed.what, 0.0), "lies": LIES_IN.get(bed.what, 0.0),
+		"facing": person.aim() if person.visible else (way.stand - from).angle(), "t": -1.0, "is_in": true, "high": BED_HEIGHTS.get(bed.what, 0.0), "lies": LIES_IN.get(bed.what, 0.0),
 		"route": null if is_in or way.get("is_straight", false) else Route.find(from, {Vector2i(way.stand.floor()): true}, blocked())}
 	going.merge(way)
 	going.lies_at = going.middle + Vector2.from_angle(feet) * IN_BED.get(bed.what, 0.0)
 	if is_in:
 		going.merge({"at": going.lies_at, "facing": feet, "t": 0.0, "done": true}, true)
+	# Walled off from every side of it, where nobody could walk: on its edge at once, never through the wall.
+	elif way.get("is_walled_off", false):
+		going.merge({"at": going.edge, "facing": going.side.angle(), "t": 0.0}, true)
 	_bedding[player] = going
 
 
@@ -627,6 +630,10 @@ func _bedtime(player: String, seconds: float) -> bool:
 			_bedding.erase(player)
 			if player == Session.me and Walking.is_free(going.at, blocked()):
 				spot = going.at
+				facing = going.facing
+			# Stepping back onto the edge of a bed: off it again, to where they stood.
+			elif player == Session.me and Walking.is_free(going.stand, blocked()):
+				spot = going.stand
 				facing = going.facing
 			person.lie(-1.0, true, "bed")
 			person.sit(-1.0)

@@ -114,7 +114,7 @@ func is_stuck() -> bool:
 # where they sit and stand where they stand before they sit. A long side that's free, the nearer one if both are, or else
 # over the foot. Free is nothing solid where they'd stand, no wall between there and the bed and not on another bed (see
 # beds_of: a swag isn't solid). With none free, straight to the nearest edge with no wall between it and where they are,
-# standing where they are: is_straight says so. Coming at it end on, it's always the same long side, so every PC agrees.
+# standing where they are: is_straight says so, and is_walled_off if there's a wall in front of every edge too. Coming at it end on, it's always the same long side, so every PC agrees.
 static func way_in(build: Dictionary, from: Vector2, blocked: Obstacles, beds := {}) -> Dictionary:
 	var middle := Plot.middle_of(build)
 	var feet := Vector2.from_angle(Plot.angle_of(build) + PI / 2.0)
@@ -129,7 +129,7 @@ static func way_in(build: Dictionary, from: Vector2, blocked: Obstacles, beds :=
 	var near := ways.filter(func(way): return Edges.is_clear(from, way.edge, blocked.edges))
 	near.sort_custom(func(a, b): return from.distance_to(a.edge) < from.distance_to(b.edge))
 	var way: Dictionary = near[0] if not near.is_empty() else ways[0]
-	return way.merged({"stand": from, "is_straight": true}, true)
+	return way.merged({"stand": from, "is_straight": true, "is_walled_off": near.is_empty()}, true)
 
 
 # The tiles of every bed and swag.
