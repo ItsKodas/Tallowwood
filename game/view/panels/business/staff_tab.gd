@@ -8,12 +8,20 @@ signal pick(name: String)
 
 const WIDTH := TillCard.WIDTH
 const NOBODY := "Nobody works here yet. Put up a Help Wanted sign, or ring a contact and offer work."
-const WAGES := "Staff come by car for the hours set here, and get $%d an hour from the shared money at the end of each day. Staff make way for any of us. Anyone can hire or let go, two at most."
+const WAGES := "Staff come by car for the hours set here, and get $%d an hour from the shared money at the end of each day. Staff make way for any of us. Anyone can hire or let go, four at most."
 const JOB_NAMES := {"needed": "Whatever's needed", "counter": "Counter", "prep": "Prep", "stocker": "Stocker"}
+const WORKS_IN := "Works in"
+const ANYWHERE := "Anywhere"
+const JOB := "Job"
+const NOTE := "Whatever's needed serves anyone waiting, then restocks, then preps. A set job does that job first, and helps out when it's quiet."
+const MOVED := "Works in %s now, to match the post."
+const TAKEN := "%s already works this %s. Helping out instead."
 
 var _staff := Chunky.stack([], 14)
 # {name: {job: the button for that job}}
 var _jobs := {}
+# {name: {zone id: the button for that zone}}
+var _zones := {}
 var _shown_staff := {}
 
 
@@ -32,16 +40,35 @@ func job_button(name: String, job: String) -> ChunkyButton:
 	return _jobs.get(name, {}).get(job)
 
 
+# The zone's chip for this person: a zone's id, or Staff.ANYWHERE.
+func zone_button(name: String, zone: int) -> ChunkyButton:
+	return _zones.get(name, {}).get(zone)
+
+
+# What the tab shows: the staff, the zones and their names, and who's on shift (the TAKEN line follows shifts).
+func _shown() -> Dictionary:
+	var state: Dictionary = Session.state
+	var staff: Dictionary = state.get("staff", {}).duplicate(true)
+	var on := {}
+	for name in staff:
+		staff[name].erase("worked")
+		on[name] = Staff.is_on(state.staff[name], state.hour)
+	var zones := {}
+	for id in state.get("zones", {}):
+		zones[id] = state.zones[id].name
+	return {"staff": staff, "zones": zones, "on": on}
+
+
 func refresh() -> void:
 	if not Session.is_in():
 		return
-	var staff: Dictionary = Session.state.get("staff", {}).duplicate(true)
-	for one in staff.values():
-		one.erase("worked")
-	if staff == _shown_staff and _staff.get_child_count() > 0:
+	var shown := _shown()
+	if shown == _shown_staff and _staff.get_child_count() > 0:
 		return
-	_shown_staff = staff
+	_shown_staff = shown
+	var staff: Dictionary = shown.staff
 	_jobs = {}
+	_zones = {}
 	for part in _staff.get_children():
 		_staff.remove_child(part)
 		part.queue_free()
@@ -50,7 +77,8 @@ func refresh() -> void:
 		_staff.add_child(_words(WAGES % Staff.WAGE))
 		return
 	for name in staff:
-		_staff.add_child(_person(name, staff[name]))
+		_staff.add_child(_person(name, Session.state.staff[name]))
+	_staff.add_child(_words(NOTE))
 
 
 static func _words(text: String, size := Brush.WORDS - 1, color := Chunky.FAINT) -> PixelLabel:
@@ -61,17 +89,26 @@ func _person(name: String, one: Dictionary) -> Control:
 	var face := StaffFace.new([{"picture": Faces.of(Known.look_of(Session.state, one.look, "car"))}, {"words": name}])
 	face.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var go := ChunkyButton.new([{"words": "Let go"}], func(): Session.ask("let_go", {"name": name}))
-	var choices := []
+	var state: Dictionary = Session.state
 	_jobs[name] = {}
+	_zones[name] = {}
+	var shown := Staff.zone_shown(state, one)
+	var zone_ids: Array = state.zones.keys()
+	zone_ids.sort()
+	zone_ids.append(Staff.ANYWHERE)
+	var zone_chips := []
+	for zone: int in zone_ids:
+		var chip := ChunkyButton.new([{"words": ANYWHERE if zone == Staff.ANYWHERE else state.zones[zone].name}], func(): _pick_zone(name, zone), zone == shown)
+		_zones[name][zone] = chip
+		zone_chips.append(chip)
+	var job_chips := []
 	for choice: String in Staff.JOBS:
 		var button := ChunkyButton.new([{"words": JOB_NAMES[choice]}], func(): _pick_job(name, choice), choice == one.job)
 		_jobs[name][choice] = button
-		choices.append(button)
-	var job := Chunky.row(choices, 6)
-	job.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var post: Dictionary = Session.state.builds.get(one.post, {})
+		job_chips.append(button)
+	var post: Dictionary = state.builds.get(one.post, {})
 	var where := ChunkyButton.new([{"words": "Show me where" if post.is_empty() else "Move"}], func(): pick.emit(name), post.is_empty())
-	where.visible = one.job != "stocker"
+	where.visible = one.job in ["counter", "prep"]
 	var long := Staff.hours_of(one)
 	# Earlier or later moves the whole shift, and shorter or longer moves when it ends.
 	var starts := Chunky.row([
@@ -86,7 +123,35 @@ func _person(name: String, one: Dictionary) -> Control:
 			part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var paid := _words("Until %s, $%d a day" % [clock(one.end), long * Staff.WAGE])
 	where.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	return Chunky.stack([Chunky.row([face, go], 8), job, where, starts, lasts, paid], 6)
+	var parts := [Chunky.row([face, go], 8), _words(WORKS_IN), _flow(zone_chips), _words(JOB), _flow(job_chips), where]
+	var moved: int = one.get("moved_to", 0)
+	if moved != 0 and state.zones.has(moved):
+		parts.append(_words(MOVED % state.zones[moved].name))
+	var keeper := Staff.shares_post(state, name)
+	if keeper != "" and Staff.is_on(one, state.hour):
+		parts.append(_words(TAKEN % [keeper, "bell" if post.get("what", "") == "bell" else "counter"]))
+	parts.append_array([starts, lasts, paid])
+	return Chunky.stack(parts, 6)
+
+
+# Chips that wrap onto more rows rather than past the tab's edge.
+func _flow(chips: Array) -> HFlowContainer:
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
+	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flow.custom_minimum_size.x = WIDTH
+	for chip in chips:
+		flow.add_child(chip)
+	return flow
+
+
+# The lit chip is already where they work, so pressing it asks for nothing.
+func _pick_zone(name: String, zone: int) -> void:
+	var one: Dictionary = Session.state.get("staff", {}).get(name, {})
+	if one.is_empty() or Staff.zone_shown(Session.state, one) == zone:
+		return
+	Session.ask("staff_set", {"name": name, "fields": {"works_in": zone}})
 
 
 # Their own job is already theirs, so pressing it asks for nothing.

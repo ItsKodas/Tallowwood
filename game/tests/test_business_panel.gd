@@ -294,7 +294,16 @@ func test_every_tab_fits_the_smallest_window(t):
 	in_session()
 	var zone := a_cafe()
 	land.state.place_name = "Glass House Mountains Truck Stop"
-	land.state.staff = {"Narelle": {"look": 7, "job": "counter", "post": 0, "start": 9, "end": 17, "worked": 0.0}, "Stavros": {"look": 8, "job": "prep", "post": 0, "start": 22, "end": 6, "worked": 0.0}}
+	land.state.hour = 12.0
+	# Four on eight-hour shifts: two Counter hands at one till (so one card says it's taken), a Whatever's needed hand
+	# moved to another zone (so one card says so), and a Stocker. Seven more zones, the most there are.
+	for each in 7:
+		assert(land.request(SAM, "zone", {"do": "make"}) == "")
+	var moved: int = land.state.zones.keys().max()
+	rename(moved, "WWWWWWWWWWWW")
+	var hand := func(job: String, look: int, post := 0) -> Dictionary: return {"look": look, "job": job, "post": post, "start": 9, "end": 17, "worked": 0.0}
+	land.state.staff = {"Narelle": hand.call("counter", 7, counter_id), "Stavros": hand.call("counter", 8, counter_id), "Beryl": hand.call("needed", 9), "Cy": hand.call("stocker", 10)}
+	land.state.staff.Beryl.moved_to = moved
 	land.state.money = 1234567
 	land.state.report = {"day": 1, "profit": -1234}
 	land.state.takings = {"day": land.state.day, "paid": 98765}
@@ -304,7 +313,48 @@ func test_every_tab_fits_the_smallest_window(t):
 		for frame in 3:
 			await Engine.get_main_loop().process_frame
 		t.ok(Rect2(Vector2.ZERO, Vector2(UiSize.LEAST_ROOM)).encloses(panel.get_global_rect()), "%s fits: %s" % [name, panel.get_global_rect()])
-	t.eq(panel.today_tab.rows(), [["Money", "$1234567"], ["Taken today", "$98765"], ["Yesterday's profit", "-$1234"], ["Staff today", "$96"]], "")
+	t.eq(panel.today_tab.rows(), [["Money", "$1234567"], ["Taken today", "$98765"], ["Yesterday's profit", "-$1234"], ["Staff today", "$192"]], "")
+	panel.show_tab(BusinessPanel.STAFF)
+	var lines: Array = panel.staff_tab.find_children("*", "PixelLabel", true, false).filter(func(l): return l.text in [StaffTab.MOVED % "WWWWWWWWWWWW", StaffTab.TAKEN % ["Narelle", "counter"]])
+	t.eq(lines.size(), 2, "the MOVED and TAKEN lines are there")
+	for line: Control in lines:
+		t.ok(panel.staff_tab.get_global_rect().encloses(line.get_global_rect()), "%s fits the tab" % line.text)
+	panel.free()
+	leave_session()
+
+
+func test_the_staff_tab_follows_zone_changes(t):
+	in_session()
+	var zone := a_cafe()
+	land.state.staff = {"Mo": {"look": 7, "job": "needed", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.STAFF, zone))
+	t.eq(panel.staff_tab.zone_button("Mo", zone).parts[0].words, "Cafe", "")
+	rename(zone, "Diner")
+	for change in land.take_changes():
+		panel.refresh_for(change)
+	t.eq(panel.staff_tab.zone_button("Mo", zone).parts[0].words, "Diner", "")
+	rename(zone, "Bistro")
+	panel.refresh_for({"do": "zone_name"})
+	t.eq(panel.staff_tab.zone_button("Mo", zone).parts[0].words, "Bistro", "")
+	panel.free()
+	leave_session()
+
+
+# Who works a till follows the hour, so the TAKEN line comes and goes as shifts start and end.
+func test_the_staff_tab_follows_the_hour(t):
+	in_session()
+	var zone := a_cafe()
+	land.state.hour = 8.0
+	land.state.staff = {"Jo": {"look": 7, "job": "counter", "post": counter_id, "start": 9, "end": 17, "worked": 0.0}, "Kim": {"look": 8, "job": "counter", "post": counter_id, "start": 12, "end": 20, "worked": 0.0}}
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.STAFF, zone))
+	var taken := func() -> Array: return panel.staff_tab.find_children("*", "PixelLabel", true, false).filter(func(l): return l.text.ends_with("Helping out instead."))
+	t.eq(taken.call().size(), 0, "nobody's on")
+	land.state.hour = 13.0
+	panel.refresh_for({"do": "clock"})
+	t.eq(taken.call().map(func(l): return l.text), [StaffTab.TAKEN % ["Jo", "counter"]], "Kim's card, once both are on")
+	land.state.hour = 18.0
+	panel.refresh_for({"do": "clock"})
+	t.eq(taken.call().size(), 0, "Jo's gone home")
 	panel.free()
 	leave_session()
 
