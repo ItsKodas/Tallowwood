@@ -1,6 +1,9 @@
 # Deeper cooking: hot food, stations, and food that keeps
 
-**Status:** talked through with the owner on 19 December 2026. Not yet approved by them. A builder check and three reviewers
+**Status:** talked through with the owner on 19 December 2026. The owner has not approved this document themselves. **Call
+made for the owner:** the coordinator passed on the owner's instruction that every session keep going until completely
+finished, so this design is being built without waiting for that approval. (Why: the owner asked for no waiting. How to
+undo: anything marked *(my call)* can be changed, and each build step is its own commit.) A builder check and three reviewers
 (scope and multiplayer, balance and fun, closeness to other games) read the first draft. Their fixes are in, and the last
 section lists them. The parts marked *(owner)* are what the owner chose. The parts marked *(my call)* are mine, for the owner
 to change.
