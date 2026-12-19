@@ -62,6 +62,7 @@ const ITEMS := {
 	"salad_sandwich": {"name": "Salad sandwiches", "one": "salad sandwich", "price": 7, "tags": ["Meal"]},
 	"pumpkin_wrap": {"name": "Pumpkin and tomato wraps", "one": "pumpkin and tomato wrap", "price": 8, "tags": ["Meal"]},
 	"fruit_cup": {"name": "Fruit cups", "one": "fruit cup", "price": 9, "tags": ["Meal"]},
+	"rotten_food": {"name": "Rotten food", "tags": ["Food"]},
 }
 const GATHERED := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
 const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins", "pineapples"]
@@ -69,7 +70,7 @@ const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins"
 const GOODS := GATHERED + PRODUCE
 const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops"]
 # What can go in storage.
-const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["loaves", "wraps"] + PACKS
+const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["loaves", "wraps", "rotten_food"] + PACKS
 
 # What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
 # plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.

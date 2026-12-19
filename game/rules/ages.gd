@@ -1,0 +1,131 @@
+class_name Ages
+extends RefCounted
+
+# Food keeps for a while, then goes off. Lives are in game hours (Day.SECONDS_AN_HOUR real seconds each). A slot that holds food can
+# carry {day, off, at}: the day it was made or picked, the game hour it goes off, and where it's been kept. Dishes carry only the
+# day. Food with none of these counts as fresh today.
+
+const LIVES := {
+	"lettuces": {"shelf": 72.0, "fridge": 144.0},
+	"radishes": {"shelf": 72.0, "fridge": 144.0},
+	"strawberries": {"shelf": 72.0, "fridge": 144.0},
+	"tomatoes": {"shelf": 96.0, "fridge": 192.0},
+	"loaves": {"shelf": 96.0, "fridge": 192.0},
+	"wraps": {"shelf": 96.0, "fridge": 192.0},
+	"pumpkins": {"shelf": 240.0, "fridge": 240.0},
+	"pineapples": {"shelf": 240.0, "fridge": 240.0},
+}
+const ROTTEN := "rotten_food"
+# Hours left at or under which food is to be used today, and on the turn.
+const TODAY_HOURS := 24.0
+const TURN_HOURS := 8.0
+
+# The clock every PC reads: the game day, and Pages.now.
+static var today := 0
+static var now := 0.0
+
+
+static func set_clock(state: Dictionary) -> void:
+	today = int(state.day)
+	now = Pages.now(state)
+
+
+static func is_food(item: String) -> bool:
+	return LIVES.has(item) or Dishes.is_dish(item)
+
+
+# Where something is kept, for its life: a fridge, a freezer, or anywhere else.
+static func place_of(what: String) -> String:
+	if what == "fridge":
+		return "fridge"
+	if what == "freezer":
+		return "freezer"
+	return "shelf"
+
+
+static func day_of(slot: Dictionary) -> int:
+	return int(slot.get("day", today))
+
+
+# What food just made or picked gets.
+static func stamp(item: String, at: String, day := -1) -> Dictionary:
+	var made := today if day < 0 else day
+	if Dishes.is_dish(item):
+		return {"day": made}
+	if not LIVES.has(item):
+		return {}
+	return {"day": made, "off": now + LIVES[item][at], "at": at}
+
+
+# The slot's stamp, rated for a new place: the share of its life left stays the same.
+static func moved(slot: Dictionary, to: String) -> Dictionary:
+	var item: String = slot.get("item", "")
+	if Dishes.is_dish(item):
+		return {"day": day_of(slot)}
+	if not LIVES.has(item):
+		return {}
+	if not slot.has("off"):
+		return stamp(item, to, day_of(slot))
+	var at: String = slot.get("at", "shelf")
+	var share_left: float = (float(slot.off) - now) / LIVES[item][at]
+	return {"day": day_of(slot), "off": now + share_left * LIVES[item][to], "at": to}
+
+
+# Of two stamps, the worse: the earlier day and the earlier time it goes off. The place stays the first's.
+static func older(a: Dictionary, b: Dictionary) -> Dictionary:
+	var got := {"day": mini(day_of(a), day_of(b))}
+	if a.has("off") and b.has("off"):
+		got["off"] = minf(a.off, b.off)
+	elif a.has("off") or b.has("off"):
+		got["off"] = a.off if a.has("off") else b.off
+	if a.has("at"):
+		got["at"] = a.at
+	elif b.has("at"):
+		got["at"] = b.at
+	return got
+
+
+static func hours_left(slot: Dictionary) -> float:
+	if slot.has("off"):
+		return float(slot.off) - now
+	var item: String = slot.get("item", "")
+	if LIVES.has(item):
+		return LIVES[item].shelf
+	return INF
+
+
+# 0 fresh, 1 use it today, 2 on the turn, 3 rotten. A dish made today in a fridge is fresh; any other dish is to be used today.
+static func stage(slot: Dictionary, in_fridge := false) -> int:
+	var item: String = slot.get("item", "")
+	if item == ROTTEN:
+		return 3
+	if Dishes.is_dish(item):
+		return 0 if in_fridge and day_of(slot) >= today else 1
+	if not LIVES.has(item):
+		return 0
+	var left := hours_left(slot)
+	if left <= TURN_HOURS:
+		return 2
+	if left <= TODAY_HOURS:
+		return 1
+	return 0
+
+
+static func words(slot: Dictionary, in_fridge := false) -> String:
+	var item: String = slot.get("item", "")
+	if item == ROTTEN:
+		return "Rotten. Throw it in a bin."
+	if Dishes.is_dish(item):
+		if in_fridge and day_of(slot) >= today:
+			return "Keep it in a fridge. Good till tomorrow night."
+		return "Goes off tonight unless it's in a fridge."
+	if not LIVES.has(item):
+		return ""
+	var left := hours_left(slot)
+	if left > 48.0:
+		return "Good for about %d more days." % int(left / 24.0)
+	if left > TODAY_HOURS:
+		return "Good for about a day."
+	if left > TURN_HOURS:
+		return "Use it today."
+	return "On the turn. Use it soon."
