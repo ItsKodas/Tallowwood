@@ -662,7 +662,7 @@ func test_the_note_says_what_del_does(t):
 	await box_over(here, here + Vector2i(1, 0))
 	point_at_cell(here)
 	await frames(2)
-	t.eq(main.hands.note, "Plan: Del: 1 of yours goes, 1 marked to come down", "")
+	t.eq(main.hands.note, "Plan: Del: 1 of yours goes, 1 marked to come down\n" + Hands.DRAG_TO_MOVE, "")
 	finish()
 
 
@@ -1349,7 +1349,7 @@ func test_a_right_click_mid_drag_calls_it_off(t):
 	await click()
 	await hold_and_move_to(Vector2(here + Vector2i(2, 0)) + Vector2.ONE * 0.5)
 	t.ok(main.hands.is_dragging(), "dragging it")
-	t.eq(main._builds.lifted, crate, "the ghost in its place")
+	t.eq(main._builds.lifted, 0, "the crate shows where it is while its ghost is dragged")
 	right(true)
 	await frames(1)
 	right(false)
@@ -1357,7 +1357,7 @@ func test_a_right_click_mid_drag_calls_it_off(t):
 	tell()
 	t.eq(land.state.moves, {}, "no move planned")
 	t.ok(not main.hands.is_dragging(), "called off")
-	t.eq(main._builds.lifted, 0, "the crate's back")
+	t.eq(main._builds.lifted, 0, "and after")
 	t.eq(held(), {"builds": [crate]}, "still picked out")
 	_mouse(false)
 	await frames(2)
@@ -1402,4 +1402,239 @@ func test_esc_closes_the_roof_panel_first(t):
 	t.ok(main.build_mode.is_on, "")
 	press(KEY_ESCAPE)
 	t.ok(not main.build_mode.is_on, "then build mode closes")
+	finish()
+
+
+# Final review: what's picked out going mid-drag, refused moves, outlines, and what the notes teach.
+
+# A wall picked out and dragged, then taken down by a friend before I let go: the drag ends, and nothing's asked.
+func test_a_selection_that_goes_mid_drag_lets_go(t):
+	await begin()
+	var here := far_seen([Vector2i(3, 0)])
+	var wall := Edges.between(here, here + Vector2i(0, 1))
+	land.change({"do": "piece", "at": wall, "piece": {"what": "timber_wall", "drew": SAM, "built": SAM}})
+	tell()
+	await frames(2)
+	point_at_wall(wall)
+	await click()
+	t.eq(held(), {"pieces": [wall]}, "")
+	await hold_and_move_to(Vector2(here + Vector2i(2, 0)) + Vector2(0.5, 0.0))
+	t.eq(main.hands._drag, Hands.SHIFTING, "dragging it")
+	land.change({"do": "piece", "at": wall, "piece": null})
+	tell()
+	await frames(2)
+	t.ok(not main.hands.is_dragging(), "the drag ends")
+	_mouse(false)
+	await frames(2)
+	tell()
+	t.eq(land.state.moves, {}, "nothing asked")
+	t.ok(not main.hands.has_selection(), "")
+	finish()
+
+
+# Pressing on what's picked out, which goes before the drag starts: no drag.
+func test_a_selection_that_goes_mid_press_lets_go(t):
+	await begin()
+	var here := far_seen([Vector2i(3, 0)])
+	var crate := put_build("crate", here)
+	var other := put_build("crate", here + Vector2i(1, 0))
+	tell()
+	await box_over(here, here + Vector2i(1, 0))
+	point_at_cell(here)
+	_mouse(true)
+	await frames(1)
+	land.change({"do": "build", "id": crate, "build": null})
+	land.change({"do": "build", "id": other, "build": null})
+	tell()
+	point_at(Vector2(here + Vector2i(3, 0)) + Vector2.ONE * 0.5)
+	await frames(2)
+	t.ok(not main.hands.is_dragging(), "no drag")
+	_mouse(false)
+	await frames(2)
+	tell()
+	t.eq(land.state.moves, {}, "nothing asked")
+	finish()
+
+
+# A refused move keeps what's picked out, to try again; one that's planned lets go of it.
+func test_a_refused_move_keeps_the_selection(t):
+	await begin()
+	var here := far_seen([Vector2i(2, 0)])
+	var crate := put_build("crate", here)
+	tell()
+	point_at_cell(here)
+	await click()
+	await hold_and_move_to(Vector2(here + Vector2i(2, 0)) + Vector2.ONE * 0.5)
+	# The host knows something my PC hasn't heard yet: the crate's Jo's.
+	var real := land.state
+	Session.state = real.duplicate(true)
+	land.state.builds[crate].by = JO
+	_mouse(false)
+	await frames(2)
+	Session.state = real
+	tell()
+	t.eq(land.state.moves, {}, "refused")
+	t.eq(held(), {"builds": [crate]}, "still picked out")
+	land.state.builds[crate].by = SAM
+	point_at_cell(here)
+	await hold_and_move_to(Vector2(here + Vector2i(2, 0)) + Vector2.ONE * 0.5)
+	_mouse(false)
+	await frames(2)
+	tell()
+	t.eq(land.state.moves.size(), 1, "planned")
+	t.eq(held(), {}, "and let go")
+	finish()
+
+
+# With as many moves planned as one person can, the drag says so before letting go.
+func test_too_many_moves_shows_while_dragging(t):
+	await begin()
+	var here := far_seen([Vector2i(2, 0), Vector2i(0, 2)])
+	var crate := put_build("crate", here)
+	var other := put_build("crate", here + Vector2i(0, 2))
+	tell()
+	for i in Shifting.MOST_EACH:
+		land.state.moves[1000 + i] = {"by": SAM, "ids": [other], "ats": [], "off": Vector2i(0, -1), "pack": 1, "set_up": 1, "of": "Crate"}
+	point_at_cell(here)
+	await click()
+	await hold_and_move_to(Vector2(here + Vector2i(2, 0)) + Vector2.ONE * 0.5)
+	t.ok(Shifting.TOO_MANY in main.hands.note, main.hands.note)
+	_mouse(false)
+	await frames(2)
+	tell()
+	t.eq(land.state.moves.size(), Shifting.MOST_EACH, "nothing more asked")
+	t.eq(held(), {"builds": [crate]}, "")
+	finish()
+
+
+# The drag says how much work the move is.
+func test_the_drag_says_the_work(t):
+	await begin()
+	var at := far_seen([Vector2i(6, 2), Vector2i(6, 0)])
+	var tiles: Rect2i = await shed(at)
+	await frames(2)
+	await box_over(at, at + Vector2i(2, 2))
+	point_at_cell(at + Vector2i(1, 1))
+	await hold_and_move_to(Vector2(at + Vector2i(5, 1)) + Vector2.ONE * 0.5)
+	var work := Shifting.work(land.state, Shifting.for_box(land.state, tiles))
+	t.ok(Hands.SWINGS % work in main.hands.note, "%d: %s" % [work, main.hands.note])
+	call_off_and_let_go()
+	await frames(2)
+	var here := at + Vector2i(4, 0)
+	var crate := put_build("crate", here)
+	tell()
+	point_at_cell(here)
+	await click()
+	await hold_and_move_to(Vector2(here + Vector2i(2, 0)) + Vector2.ONE * 0.5)
+	work = Shifting.work(land.state, {"ids": [crate], "ats": []})
+	t.ok(Hands.SWINGS % work in main.hands.note, "a crate's ghost, %d: %s" % [work, main.hands.note])
+	call_off_and_let_go()
+	finish()
+
+
+func call_off_and_let_go() -> void:
+	press(KEY_ESCAPE)
+	_mouse(false)
+
+
+# Over what's picked out, the note teaches dragging it, but not for what doesn't move on its own.
+func test_the_note_says_drag_to_move(t):
+	await begin()
+	var here := far_seen([Vector2i(4, 0)])
+	put_build("crate", here)
+	land.state.soil[here + Vector2i(4, 0)] = {"what": ""}
+	tell()
+	point_at_cell(here)
+	await click()
+	await frames(2)
+	t.ok(Hands.DRAG_TO_MOVE in main.hands.note, main.hands.note)
+	await box_over(here + Vector2i(1, 0), here)
+	t.eq(main.hands.selection().get("box"), Rect2i(here, Vector2i(2, 1)), "")
+	point_at_cell(here)
+	await frames(2)
+	t.ok(Hands.DRAG_TO_MOVE in main.hands.note, "a box: %s" % main.hands.note)
+	point_at_cell(here + Vector2i(4, 0))
+	await click()
+	await frames(2)
+	t.ok(not Hands.DRAG_TO_MOVE in main.hands.note, "soil: %s" % main.hands.note)
+	finish()
+
+
+# A radio planned onto another table has no land of its own where it's going, but its outline can still be clicked there.
+func test_a_riders_outline_can_be_clicked(t):
+	await begin()
+	var here := far_seen([Vector2i(3, 0)])
+	var crate := put_build("crate", here)
+	var table := put_build("crate", here + Vector2i(3, 0))
+	var radio: int = land.state.next_id
+	land.change({"do": "build", "id": radio, "build": Tops.riding("wireless", {"on": crate, "at": Vector2(here) + Vector2.ONE * 0.5}, 0).merged({"left": 0, "by": SAM})})
+	tell()
+	var to: Dictionary = Tops.riding("wireless", {"on": table, "at": Vector2(here + Vector2i(3, 0)) + Vector2.ONE * 0.5}, 0)
+	to.erase("what")
+	t.eq(land.request(SAM, "plan_move", {"ids": [radio], "ats": [], "to": to}), "", "planned")
+	tell()
+	var move: int = land.state.moves.keys()[0] if land.state.moves.size() == 1 else 0
+	t.eq(Shifting.landing(land.state).cells, {}, "it holds no land")
+	point_at_cell(here + Vector2i(3, 0))
+	await frames(2)
+	t.eq(main.hands._thing_at_pointer(), {"kind": "moves", "key": move}, "its outline's there")
+	finish()
+
+
+# Where moves land is worked out again only when moves, or what's in them, change.
+func test_outlines_are_kept_till_moves_change(t):
+	await begin()
+	var here := far_seen([Vector2i(3, 0)])
+	var crate := put_build("crate", here)
+	tell()
+	t.eq(land.request(SAM, "plan_move", {"ids": [crate], "ats": [], "to": {"cell": here + Vector2i(2, 0), "turn": 0}}), "", "")
+	tell()
+	var move: int = land.state.moves.keys()[0]
+	point_at_cell(here + Vector2i(2, 0))
+	await frames(2)
+	t.eq(main.hands._thing_at_pointer(), {"kind": "moves", "key": move}, "")
+	var kept: Dictionary = main.hands._outlines
+	await frames(3)
+	land.change({"do": "wild", "cell": here + Vector2i(0, 3), "what": ""})
+	tell()
+	await frames(2)
+	t.ok(is_same(kept, main.hands._outlines), "kept while nothing's changed")
+	t.eq(land.request(SAM, "call_off_move", {"id": move}), "", "")
+	t.eq(land.request(SAM, "plan_move", {"ids": [crate], "ats": [], "to": {"cell": here + Vector2i(0, 2), "turn": 0}}), "", "")
+	tell()
+	await frames(2)
+	t.eq(main.hands._thing_at_pointer(), {}, "the old outline's gone")
+	finish()
+
+
+# Letting go of a box leaves its pale dots on the land while the pointer's elsewhere.
+func test_a_box_shows_its_dots_after_letting_go(t):
+	await begin()
+	var here := far_seen([Vector2i(3, 2)])
+	put_build("crate", here)
+	put_build("crate", here + Vector2i(2, 1))
+	tell()
+	await box_over(here, here + Vector2i(2, 1))
+	point_at_cell(here + Vector2i(3, 2))
+	await frames(2)
+	var dots: MeshInstance3D = main.hands._box_mark
+	t.ok(dots.is_visible_in_tree(), "the dots show")
+	t.eq([dots.position.x, dots.position.z, dots.scale.x, dots.scale.z], [here.x + 1.5, here.y + 1.0, 3.0, 2.0], "over the box")
+	finish()
+
+
+# The card's only made again for changes it reads.
+func test_the_card_is_made_again_only_when_it_could_change(t):
+	await begin()
+	var here := far_seen([Vector2i(3, 0)])
+	var crate := put_build("crate", here)
+	tell()
+	await frames(2)
+	main._card_is_old = false
+	land.change({"do": "wild", "cell": here + Vector2i(0, 3), "what": ""})
+	tell()
+	t.ok(not main._card_is_old, "long grass trodden down")
+	land.change({"do": "marks", "by": SAM, "keys": [crate], "on": true})
+	tell()
+	t.ok(main._card_is_old, "marks")
 	finish()

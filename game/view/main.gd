@@ -64,7 +64,7 @@ var _sounds := Sounds.new()
 var _land_sounds: LandSounds
 # The radios I hear, and how loud I like them.
 var _radios: Radios
-# The slot I'm on, whether the hammer's out, and what I'm moving.
+# The slot I'm on.
 var _in_hands := []
 var _cursors := Cursors.new()
 var _tiredness := Tiredness.new()
@@ -250,7 +250,7 @@ func _ready() -> void:
 		if action == "store_matching_near" and why in [Homestead.NOTHING_MATCHES, Homestead.NOTHING_TO_STORE, Homestead.FULL]:
 			return
 		_hear_drop(action, why)
-		hands.hear_answer(why))
+		hands.hear_answer(why, action))
 	Session.player_moved.connect(folks.hear)
 	Session.traffic_moved.connect(_highway.hear)
 	folks.vehicles = _highway.in_the_way
@@ -366,7 +366,6 @@ func _process(delta: float) -> void:
 		if _signs_are_old:
 			_signs_are_old = false
 			_builds.show_signs(state)
-		_builds.lifted = hands.moving
 		_builds.tucked_in = folks.tucked_in()
 		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling())
 		_builds.carried = _carried_spots()
@@ -498,11 +497,11 @@ func _ask_to_take_down(count: int) -> void:
 	_open(asking)
 
 
-# Picking something else from the hotbar, and taking hold of something.
+# Picking something else from the hotbar. Dragging a ghost to plan a move lifts nothing, so it makes no sound.
 func _hear_hands() -> void:
-	var now := [hands.slot, hands.moving]
+	var now := [hands.slot]
 	if now != _in_hands and not _in_hands.is_empty():
-		_sounds.play("lifted" if hands.moving != 0 and hands.moving != _in_hands[1] else "tick")
+		_sounds.play("tick")
 	_in_hands = now
 
 
@@ -662,7 +661,9 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 
 
 func _on_changed(change: Dictionary) -> void:
-	_card_is_old = true
+	# Only what the selection card reads: what can take away what's picked out, marks, moves, and me, for reach.
+	if change.do in Hands.TAKES_AWAY or change.do == "marks" or change.do == "person" and change.get("name") == Session.me:
+		_card_is_old = true
 	if change.do in ["marks", "build", "piece", "plans", "wanted"]:
 		_crosses.changed()
 	_tray_is_old = true

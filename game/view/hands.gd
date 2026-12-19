@@ -49,12 +49,16 @@ const HITS_AT := Moves.LANDS
 # How much paler, or redder, what I'm placing is.
 const CAN := 0.06
 const CANT := 0.75
-const TOO_FAR_IN_BUILD := "Too far: leave build mode and walk closer"
+const TOO_FAR_IN_BUILD := "Too far: walk closer"
 const SWITCH_TO_TAKE := "Switch to Build to take this down"
 const ADD_JOB := "Click to add it to your jobs"
 # Dragging what's picked out when it can't move on its own.
 const SELECT_WHAT_ITS_ON := "Select what it's on to move it"
 const SOIL_STAYS := "Soil stays where it is"
+# Over what's picked out, so dragging it is something you find.
+const DRAG_TO_MOVE := "Drag to move"
+# How much work a move is, while it's dragged.
+const SWINGS := "%d swings of work"
 const MARK := Color("fff3c4")
 const MARK_OFF := Color("ff8a75")
 # What I'm only pointing at, from too far off to use it.
@@ -193,6 +197,16 @@ var _shift := {}
 var _shift_why := ""
 var _shift_cells: Array[Vector2i] = []
 var _shift_tried := {}
+# How many swings the move being dragged would take.
+var _shift_work := 0
+# The selection whose move I've asked for: it stays picked out till the host says yes, so a refusal leaves it to try again.
+var _planning := -1
+# Where planned moves' outlines are, for finding one under the pointer: Shifting.landing, and the tiles a radio or bell is
+# going to on another table or ledge, which hold no land of their own. Worked out again only when moves, or what's in
+# them, change, and for whichever land it was worked out for.
+var _outlines := {}
+var _outlines_are_old := true
+var _outlines_for := {}
 # Moving one build as its ghost, from what's picked out.
 var _moves_held := false
 var _was_pressed := false
@@ -890,6 +904,10 @@ func _hold(held: Dictionary) -> void:
 func _look_again() -> void:
 	if _held_is_old and not _held.is_empty():
 		_hold(Selection.still_there(Session.state, _held))
+		# What I'd pressed on, or was dragging, has gone: the drag's over, and letting go does nothing.
+		if _held.is_empty() and (_drag == SHIFTING or _drag == PRESSED and _is_press_on_held):
+			_drag = WAITING
+			_shift_cells.clear()
 	_held_is_old = false
 
 
@@ -897,9 +915,18 @@ func _look_again() -> void:
 const TAKES_AWAY := ["build", "string", "piece", "soil", "garden", "plans", "roof", "unroof", "wanted", "move_plan"]
 
 
+# The changes that can move a planned move's outline.
+const MOVES_OUTLINES := ["move_plan", "moved", "build", "piece"]
+
+
 func _hear_change(change: Dictionary) -> void:
 	if change.get("do") in TAKES_AWAY:
 		_held_is_old = true
+	if change.get("do") in MOVES_OUTLINES:
+		_outlines_are_old = true
+	# The move I asked for is planned: what was picked out for it lets go.
+	if change.get("do") == "move_plan" and change.get("new", false) and change.move is Dictionary and change.move.get("by") == Session.me:
+		_planned_it()
 
 
 func _step_select() -> void:
@@ -934,7 +961,7 @@ func _step_select() -> void:
 	_show_held()
 	if _held.get("box", Rect2i()).has_point(cell) and _drag == "":
 		_put_mark(_held.box, MARK)
-		note = _del_words(Rect2i())
+		note = "\n".join([_del_words(Rect2i()), DRAG_TO_MOVE] if _can_drag() else [_del_words(Rect2i())])
 		return
 	_point_out_under(cell)
 
@@ -1063,14 +1090,35 @@ func _thing_at_pointer() -> Dictionary:
 func _move_at(ground: Vector2) -> int:
 	if Session.state.get("moves", {}).is_empty():
 		return 0
-	var landed := Shifting.landing(Session.state)
+	var outlines := _outlines_now()
 	var cell := Vector2i(ground.floor())
-	if landed.cells.has(cell):
-		return landed.cells[cell]
-	for edge: Vector2i in landed.edges:
+	if outlines.cells.has(cell):
+		return outlines.cells[cell]
+	for edge: Vector2i in outlines.edges:
 		if Edges.middle(edge).distance_to(ground) < RIGHT_ON:
-			return landed.edges[edge]
+			return outlines.edges[edge]
 	return 0
+
+
+# Where the planned moves' outlines are: {"cells": {cell: move id}, "edges": {edge: move id}}.
+func _outlines_now() -> Dictionary:
+	var state := Session.state
+	if not _outlines_are_old and is_same(_outlines_for, state):
+		return _outlines
+	_outlines = Shifting.landing(state)
+	# What rides holds no land where it's going, but its outline's there to click.
+	for id in state.get("moves", {}):
+		var move: Dictionary = state.moves[id]
+		for one in move.ids:
+			if not state.builds.has(one):
+				continue
+			var build := Shifting.shifted(state.builds[one], move.off) if Shifting.is_group(move) else Shifting.placed(state.builds[one], move.to)
+			if Tops.rides(build):
+				for cell in Plot.cells_of(build):
+					_outlines.cells[cell] = id
+	_outlines_for = state
+	_outlines_are_old = false
+	return _outlines
 
 
 # A click picks out what's under the pointer in place of what was, and with nothing there lets go. In Build a plan, a
@@ -1137,7 +1185,15 @@ func _point_out_under(cell: Vector2i) -> void:
 		words = ADD_JOB
 	if _is_on_held(under, cell):
 		words += "\n" + _del_words(Rect2i())
+		if _drag == "" and _can_drag():
+			words += "\n" + DRAG_TO_MOVE
 	note = words
+
+
+# Whether what's picked out is the kind that moves when it's dragged: built things and pieces, not a roof, a string, soil,
+# a planned move or only plans.
+func _can_drag() -> bool:
+	return not (_held.builds.is_empty() and _held.pieces.is_empty()) and (_held.roofs + _held.strings + _held.soil + _held.moves).is_empty()
 
 
 # One thing's name, as the selection card has it.
@@ -1192,6 +1248,9 @@ func _let_go_of_box() -> void:
 # A roof, a string, soil or a planned move picked out on its own doesn't move.
 func _start_shift() -> void:
 	var state := Session.state
+	if _held.is_empty():
+		_drag = WAITING
+		return
 	_drag = SHIFTING
 	_shift = {}
 	_shift_tried = {}
@@ -1208,8 +1267,9 @@ func _start_shift() -> void:
 	if move.ids.is_empty() and move.ats.is_empty() and has_plans:
 		_shift_why = Shifting.FINISH_FIRST
 	else:
-		_shift_why = Shifting.why_not_plan(state, Session.me, move, Shifting.moving(state))
+		_shift_why = _why_not_plan_move(move)
 	_shift = {"ids": move.ids, "ats": move.ats}
+	_shift_work = Shifting.work(state, move)
 	if move.ids.size() == 1 and move.ats.is_empty() and not has_plans:
 		start_moving(move.ids[0], _press_ground)
 		_took_hold_at = _press_at
@@ -1234,6 +1294,10 @@ func _start_shift() -> void:
 # What's picked out following the pointer whole tiles, pale where it can go and red where it can't, with why in the note.
 # Letting go on the tile it started from does nothing; anywhere else asks the host to plan the move.
 func _step_shifting(cell: Vector2i) -> void:
+	if _held.is_empty():
+		_drag = WAITING
+		_shift_cells.clear()
+		return
 	var off := cell - Vector2i(_press_ground.floor())
 	_show_held()
 	var why := _shift_why
@@ -1248,7 +1312,7 @@ func _step_shifting(cell: Vector2i) -> void:
 	for one in _shift_cells:
 		marks.append([Rect2i(one + off, Vector2i.ONE), paint])
 	_show_tile_marks(marks)
-	note = "\n".join([why, zone].filter(func(words): return words != ""))
+	note = "\n".join([why, zone, SWINGS % _shift_work if why == "" else ""].filter(func(words): return words != ""))
 	if _is_pressed:
 		return
 	_drag = ""
@@ -1258,18 +1322,37 @@ func _step_shifting(cell: Vector2i) -> void:
 		_say(why)
 		return
 	var box: Rect2i = _held.box
-	Session.ask("plan_move", Shifts.box_request(Session.state, box, off) if box != Rect2i() else {"ids": _shift.ids, "ats": _shift.ats, "off": off})
-	clear_selection()
+	_ask_to_plan(Shifts.box_request(Session.state, box, off) if box != Rect2i() else {"ids": _shift.ids, "ats": _shift.ats, "off": off})
+
+
+# Asks the host to plan a move of what's picked out. It lets go once the host says yes.
+func _ask_to_plan(move: Dictionary) -> void:
+	_planning = _held_serial
+	Session.ask("plan_move", move)
+
+
+# The move's planned. If what was picked out for it still is, it lets go.
+func _planned_it() -> void:
+	if _planning == _held_serial and _planning >= 0:
+		clear_selection()
+	_planning = -1
+
+
+# Why this can't be planned at all, before where it's going, as the host will see it: "" or why not.
+func _why_not_plan_move(move: Dictionary) -> String:
+	var state := Session.state
+	var why := Shifting.why_not_plan(state, Session.me, move, Shifting.moving(state))
+	if why == "" and state.get("moves", {}).values().filter(func(one): return one.by == Session.me).size() >= Shifting.MOST_EACH:
+		return Shifting.TOO_MANY
+	return why
 
 
 # [why it can't go off this far, or "", and the zone note], as the host will see it.
 func _why_not_shift(off: Vector2i) -> Array:
 	var state := Session.state
 	var move := _shift.merged({"off": off})
-	var why := Shifting.why_not_land(state, Session.me, move, _folks.spots())
-	if why == Homestead.SOMEONE_THERE and Shifting.why_not_land(state, Session.me, move, [_folks.spot]) == why:
-		why = IM_THERE
-	return [why, Shifting.zone_note(state, move)]
+	# Anyone standing where it lands only holds it up once the work's done, so they don't stop it being planned.
+	return [Shifting.why_not_land(state, Session.me, move, []), Shifting.zone_note(state, move)]
 
 
 # Del, or the card's button, on what's picked out: in Plan my plans go and the rest is marked to come down; in Build my
@@ -2485,7 +2568,7 @@ func _step_moving() -> void:
 	_ghost_paint.set_shader_parameter("tint", Color.WHITE if _why == "" else MARK_OFF)
 	_ghost_paint.set_shader_parameter("amount", CAN if _why == "" else CANT)
 	_put_mark_on(_to, MARK if _why == "" else MARK_OFF)
-	note = "\n".join([_why, Shifting.zone_note(Session.state, _planned_move())].filter(func(words): return words != ""))
+	note = "\n".join([_why, Shifting.zone_note(Session.state, _planned_move()), SWINGS % _shift_work if _why == "" else ""].filter(func(words): return words != ""))
 	_show_sides(build.merged(_to, true))
 	var has_dropped := false
 	if _is_dragging and not _is_pressed:
@@ -2497,9 +2580,8 @@ func _step_moving() -> void:
 	if not _was_pressed and not has_dropped:
 		return
 	if _why == "":
-		Session.ask("plan_move", _planned_move())
+		_ask_to_plan(_planned_move())
 		stop()
-		clear_selection()
 		return
 	_say(_why)
 	if has_dropped:
@@ -2534,14 +2616,10 @@ func car_park_preview() -> Dictionary:
 # Why the build I've taken hold of can't be planned to go where its ghost is, or "", as the host will say. Planned from
 # anywhere, as plans are.
 func why_not_put() -> String:
-	var state := Session.state
 	var move := _planned_move()
-	var why := Shifting.why_not_plan(state, Session.me, move, Shifting.moving(state))
-	if why == "":
-		why = Shifting.why_not_land(state, Session.me, move, _folks.spots())
-	if why == Homestead.SOMEONE_THERE and Shifting.why_not_land(state, Session.me, move, [_folks.spot]) == why:
-		return IM_THERE
-	return why
+	var why := _why_not_plan_move(move)
+	# Anyone standing where it lands only holds it up once the work's done.
+	return why if why != "" else Shifting.why_not_land(Session.state, Session.me, move, [])
 
 
 # Drawing.
@@ -2863,8 +2941,10 @@ func _say(text: String) -> void:
 		said.emit(text)
 
 
-# Why something I asked for wasn't done.
-func hear_answer(why: String) -> void:
+# Why something I asked for wasn't done. A move I asked for that's planned lets go of what was picked out for it.
+func hear_answer(why: String, action := "") -> void:
+	if action == "plan_move" and why == "":
+		_planned_it()
 	if why != "":
 		_just_hit.clear()
 	if why != "" and why != Homestead.NONSENSE:
