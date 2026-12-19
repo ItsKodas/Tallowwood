@@ -9,7 +9,8 @@ credits and the rights are in [game/README.md](game/README.md).
 ## What's in here
 
 - `game/`: the game itself, a [Godot](https://godotengine.org) 4.8 project. Open `game/project.godot` in Godot. What's changed
-  in each version is in [game/CHANGELOG.md](game/CHANGELOG.md).
+  in each version is in [game/CHANGELOG.md](game/CHANGELOG.md). [docs/code-map.md](docs/code-map.md) explains how the code
+  fits together, how saves and co-op work, and how to run the tests.
 - `docs/`: how the game is planned. [docs/game-plan.md](docs/game-plan.md) is the main plan. Designs and build plans are in
   `docs/superpowers/`, and reviews of the ideas are in `docs/critique/` and `docs/brainstorm/`. Plans change as the game is
   tested, so not everything in them is in the game.
