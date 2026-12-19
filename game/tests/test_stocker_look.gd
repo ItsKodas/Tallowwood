@@ -43,10 +43,25 @@ func test_boxes_read_as_separate_boxes(t):
 	t.ok(b - seam >= 0.1, "the seam is darker than the darker card: %.2f vs %.2f" % [b, seam])
 
 
-# The stack stands wider than the torso and its top is above the shoulders, so it isn't taken for clothing.
+# The stack stands wider than the torso and its top is above the shoulders, so it isn't taken for clothing, and it keeps to
+# the limits every armful keeps to.
 func test_boxes_stand_clear_of_the_body(t):
 	var box := PersonLook._make_handful("boxes", 4).get_aabb()
-	var shoulder := 0.42 + (Figure.BUILDS.male.arm.y - Figure.HIP) * PersonLook.SIZE - 0.66
-	t.ok(box.end.y > shoulder + 0.1, "top %.2f above the shoulders %.2f" % [box.end.y, shoulder])
-	t.ok(box.size.x >= PersonLook.TRUNK.x * 0.3 + 0.1, "wider than the torso: %.2f" % box.size.x)
+	for gender in ["male", "female"]:
+		var shoulder: float = 0.42 + (Figure.BUILDS[gender].arm.y - Figure.HIP) * PersonLook.SIZE - 0.66
+		t.ok(box.end.y > shoulder + 0.1, "%s: top %.2f above the shoulders %.2f" % [gender, box.end.y, shoulder])
 	t.ok(box.size.x >= 0.42, "wide enough to read: %.2f" % box.size.x)
+	t.ok(box.size.x <= 0.52 and box.size.z <= 0.36, "fits the arms: %s" % box.size)
+	t.ok(box.end.y <= PersonLook.BOTTOM + 0.42, "stays below the face: %.2f" % box.end.y)
+	t.ok(box.position.y >= PersonLook.BOTTOM - 0.01, "sits on the hands")
+
+
+# No two faces lie in one plane (the seam would flicker through): the seam starts and ends inside the cards.
+func test_the_seam_is_inside_the_stack(t):
+	var ys := {}
+	for v: Vector3 in PersonLook._make_handful("boxes", 4).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		ys[snappedf(v.y, 0.0001)] = true
+	var base: float = PersonLook.BOTTOM
+	var top := base + 0.37
+	t.ok(ys.has(snappedf(base, 0.0001)) and ys.has(snappedf(base + 0.01, 0.0001)), "the seam's base is above the cards' base")
+	t.ok(ys.has(snappedf(top, 0.0001)) and ys.has(snappedf(top - 0.01, 0.0001)), "the seam's top is under the top card's top")

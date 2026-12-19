@@ -333,16 +333,20 @@ static func _make_handful(item: String, count: int) -> Mesh:
 # is in them stays inside, so this never reads Things.ITEMS.
 static func _boxes(blocks: Blocks) -> void:
 	# Wider than the chest and well above the shoulders, with a dark gap between boxes and the card colour alternating, so
-	# it reads as a stack in their arms and never as a brown shirt.
-	var size := Vector3(0.44, 0.12, 0.26)
+	# it reads as a stack in their arms and never as a brown shirt. The top box is shorter and the stack not so deep, so it
+	# stays clear of the nose.
+	var tall := [0.12, 0.12, 0.09]
+	var wide := 0.44
+	var deep := 0.24
 	var step := 0.14
 	var slips := [-0.025, 0.025, -0.025]
-	var core := Vector3(size.x - 0.06, step * 3.0 - 0.02, size.z - 0.04)
-	blocks.box(Vector3(0.0, BOTTOM + core.y / 2.0, BACK + size.z / 2.0), core, BOX_SEAM)
+	# The seam stays inside the cards top and bottom, so no two faces lie in one plane.
+	var core := Vector3(wide - 0.06, step * 2.0 + tall[2] - 0.02, deep - 0.04)
+	blocks.box(Vector3(0.0, BOTTOM + 0.01 + core.y / 2.0, BACK + deep / 2.0), core, BOX_SEAM)
 	for i in 3:
-		var at := Vector3(slips[i], BOTTOM + i * step + size.y / 2.0, BACK + size.z / 2.0)
-		blocks.box(at, size, BOX_CARD if i % 2 == 0 else BOX_CARD_ALT)
-		blocks.box(at + Vector3(0.0, size.y / 2.0 - 0.005, 0.0), Vector3(0.06, 0.012, size.z + 0.004), BOX_TAPE)
+		var at := Vector3(slips[i], BOTTOM + i * step + tall[i] / 2.0, BACK + deep / 2.0)
+		blocks.box(at, Vector3(wide, tall[i], deep), BOX_CARD if i % 2 == 0 else BOX_CARD_ALT)
+		blocks.box(at + Vector3(0.0, tall[i] / 2.0 - 0.005, 0.0), Vector3(0.06, 0.012, deep + 0.004), BOX_TAPE)
 
 
 # How many go in each row of an armful, from the bottom up: a neat heap, with no more than most to a row.

@@ -3,6 +3,7 @@ extends "res://tests/stocking_land.gd"
 # What a shop is short of, said in the Storage app, on the menu board and on the sign.
 
 const ROOM := UiSize.LEAST_ROOM - Vector2.ONE * Hud.MARGIN * 2.0
+const SHORT := "Shop 1 has all it needs."
 const WIDE := "WWWWWWWWWWWW"
 const OTHER := "MMMMMMMMMMMM"
 const FOOD := {"tomatoes": 20, "lettuces": 2, "radishes": 2}
@@ -11,6 +12,7 @@ const BY_THE_SIGN := " 20 on the shelves by the help wanted sign."
 var _was := []
 var _window := []
 var _sign := 0
+var _room := ROOM
 
 
 func in_session() -> void:
@@ -49,10 +51,10 @@ func opened() -> PhonePanel:
 
 
 func laid(phone: PhonePanel) -> void:
-	phone.room = ROOM
-	phone.fit(ROOM)
+	phone.room = _room
+	phone.fit(_room)
 	phone.reset_size()
-	phone.position = ((ROOM - phone.size) / 2.0).round().max(Vector2.ZERO)
+	phone.position = ((_room - phone.size) / 2.0).round().max(Vector2.ZERO)
 
 
 func picks(phone: PhonePanel, ids: Array) -> StorageApp:
@@ -81,6 +83,18 @@ func shown(panel: ChunkyPanel) -> ChunkyPanel:
 	for frame in 3:
 		await tree.process_frame
 	return panel
+
+
+# One line of note is level with the tabs' words. Two lines use the row's height, with the tabs and the note inside it.
+func level(t, app: StorageApp, row: Control, what: String) -> void:
+	var note := app.short_note.get_global_rect()
+	var one_line := app.short_note.size.y < Brush.words_size(" ", -1.0, StorageApp.WORDS).y * 1.5
+	for button: Control in app.tab_buttons.values():
+		t.ok(row.get_global_rect().grow(0.5).encloses(button.get_global_rect()), "the tab's inside the row: %s" % what)
+		if one_line:
+			var off := note.get_center().y - button.get_global_rect().get_center().y
+			t.ok(absf(off) <= 1.0, "a one-line note is level with the tabs' words (%.1f out): %s" % [off, what])
+	t.ok(row.get_global_rect().grow(0.5).encloses(note), "the note's inside the row: %s" % what)
 
 
 func the_line(app: StorageApp) -> String:
@@ -305,6 +319,13 @@ func test_the_widest_note_fits(t):
 		t.ok(Brush.words_size(words, app.short_note.size.x, StorageApp.WORDS).x <= app.short_note.size.x + 0.5, "no word is cut: %s" % words)
 		t.eq(tabs.size.y, row_tall, "the row's no taller: %s" % words)
 		t.ok(phone.get_global_rect().grow(0.5).encloses(app.short_note.get_global_rect()), "inside the phone: %s" % words)
+		level(t, app, tabs, "1090x617: " + words)
+	# A short one, which is a single line.
+	app.short_note.text = SHORT
+	await tree.process_frame
+	await tree.process_frame
+	t.eq(roundi(app.short_note.size.y / Brush.words_size(" ", -1.0, StorageApp.WORDS).y), 1, "the short one's one line")
+	level(t, app, tabs, "1090x617 short")
 	phone.free()
 	# The panels, at the largest size and the usual one.
 	var was := [window.content_scale_mode, window.content_scale_factor, window.size]
@@ -314,6 +335,19 @@ func test_the_widest_note_fits(t):
 		var scale := UiSize.pixels(UiSize.LEAST_ROOM, steps)
 		window.content_scale_factor = scale
 		var room := UiSize.LEAST_ROOM / scale
+		# The Storage app's row, at this size.
+		_room = room - Vector2.ONE * Hud.MARGIN * 2.0
+		var sized := await opened()
+		var sized_app := await picks(sized, [stall[2]])
+		var sized_tabs: Control = sized_app.tab_buttons[StorageApp.STORAGE_TAB].get_parent()
+		sized_app._short_at = Time.get_ticks_msec() + 1000000000
+		for words in notes + [SHORT]:
+			sized_app.short_note.text = words
+			await tree.process_frame
+			await tree.process_frame
+			level(t, sized_app, sized_tabs, "step %d: %s" % [steps, words])
+		sized.free()
+		_room = ROOM
 		for words in notes:
 			var board_panel := MenuPanel.new(board)
 			var sign_panel := SignPanel.new(stall[1])
