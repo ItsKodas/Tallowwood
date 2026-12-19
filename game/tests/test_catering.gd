@@ -158,3 +158,18 @@ func test_not_on_the_phone_while_hidden(t):
 	Pages.HIDDEN = []
 	app.free()
 	leave_session()
+
+
+# Now the fryer can fry, every phone lists Hollis's and Hillcrest, and orders from them go through.
+func test_on_the_phone_now(t):
+	t.eq(_real, [], "nothing's hidden")
+	in_session()
+	t.eq(order("butcher", {"wings": 4}), "", "")
+	t.eq(order("catering", {"fryer": 1}), "", "")
+	var app := DeliveryApp.new()
+	app.show_all()
+	var names: Array = app.get_children().filter(func(one): return one is BusinessRow).map(func(row): return row._kind.name)
+	t.ok(Pages.BUSINESSES.butcher.name in names and Pages.BUSINESSES.catering.name in names, "both listed: %s" % [names])
+	t.eq(names.size(), Pages.BUSINESSES.size(), "")
+	app.free()
+	leave_session()

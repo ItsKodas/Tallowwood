@@ -979,6 +979,9 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		Session.ask("empty_box", {"id": id})
 	elif build.what == "bin":
 		Session.ask("bin", {"id": id})
+	elif build.what == "fryer":
+		# Shift as the button went down fills the basket.
+		_use_fryer(id, Clicks.at_press() >= 100, false)
 	elif build.what == "prep_table":
 		_open(PrepStrip.new(id, _sounds.play))
 	elif build.what == "menu_board":
@@ -1465,6 +1468,9 @@ func _what_now() -> Array:
 			return [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
 		if build.what == "bin":
 			return [{"words": "Click to throw out rotten, burnt or cold food you carry"}]
+		if build.what == "fryer":
+			var held := _held_item()
+			return fryer_words(build, Frying.next(build, held, Fryers.carries(state.people[Session.me]), Ages.cook_now), state.people[Session.me], held, Ages.cook_now)
 		if build.what == "wireless":
 			return [Keys.part("use_facing"), {"words": "Tune the radio"}]
 		if build.what == "tank" and _has_can():
@@ -1850,6 +1856,8 @@ func _hear_key(event: InputEvent) -> void:
 		elif hands.usable() != 0:
 			if Session.state.builds[hands.usable()].what in Kitchen.PLATES_FROM:
 				open_build(hands.usable(), Things.STACK)
+			elif Session.state.builds[hands.usable()].what == "fryer":
+				_use_fryer(hands.usable(), false, true)
 			elif Session.state.builds[hands.usable()].what == "tank" and _has_can():
 				Session.ask("pour", {"id": hands.usable(), "slot": hands.slot})
 			elif _can_hold_f_at(Session.state.builds[hands.usable()]):
@@ -1940,6 +1948,53 @@ static func wants_words(state: Dictionary, me: String, dish: String) -> Array:
 		return [Keys.part("use_facing"), {"words": "Serve the %s" % Things.ITEMS[dish].one}]
 	var kept: Array = Dishes.plates_in(dish)
 	return [{"words": "Wants a %s. It's in the %s" % [Things.ITEMS[dish].one, kept[0] if not kept.is_empty() else "fridge"]}]
+
+
+# One click at a fryer, or F with lower: the one step Frying.next gives for what I'm holding and carrying, or with lower and
+# food in a raised basket, lowering it. Waiting, or with nothing to do, it only says why. The host is told the step I saw and
+# how many actions the fryer had had, so a friend's click in between isn't done twice.
+func _use_fryer(id: int, all: bool, lower: bool) -> void:
+	var build: Variant = Session.state.builds.get(id)
+	if not build is Dictionary or build.what != "fryer":
+		return
+	var basket: Dictionary = build.get("basket", {})
+	var does := Frying.next(build, _held_item(), Fryers.carries(Session.state.people[Session.me]), Ages.cook_now)
+	if lower and not Frying.is_down(basket) and basket.get("count", 0) > 0 and build.get("hanging", {}).get("count", 0) <= 0:
+		does = "lower"
+	if does in ["wait", "nothing"]:
+		around.news.say(Frying.waiting_words(build, Ages.cook_now), 4.0)
+		return
+	Session.ask("fry", {"id": id, "does": does, "all": all, "slot": hands.slot, "seen": int(build.get("acts", 0)), "now": Ages.cook_now})
+
+
+# What's in the hand's slot of my hotbar, or "".
+func _held_item() -> String:
+	var bar: Array = Session.state.people[Session.me].bar
+	var slot: Variant = bar[hands.slot] if hands.slot >= 0 and hands.slot < bar.size() else null
+	return slot.item if slot != null else ""
+
+
+# What hovering over a fryer says, for the step Frying.next gives. While there's more to put in, F lowers what's in.
+static func fryer_words(fryer: Dictionary, next: String, person: Dictionary, held: String, now: float) -> Array:
+	var basket: Dictionary = fryer.get("basket", {})
+	match next:
+		"put_in":
+			var food := Frying.food_to_put(held, Fryers.carries(person), basket)
+			var out := [{"words": "Click to put in %s. Shift fills the basket" % Things.some(food, 1)}]
+			if basket.get("count", 0) > 0:
+				out += [Keys.part("use_facing"), {"words": "Lower the basket"}]
+			return out
+		"lower", "shake", "lift":
+			return [{"words": "Click to %s the basket" % next}]
+		"take":
+			var hanging: Dictionary = fryer.hanging
+			if Ages.is_waste(hanging.item):
+				return [{"words": "Click to take the %s" % ("burnt food" if hanging.item == Ages.BURNT else "rotten food")}]
+			var room: int = Dishes.PLATES - person.get("plates", []).size()
+			if room <= 0:
+				return [{"words": Dishes.HANDS_FULL}]
+			return [{"words": "Click to take %s" % Things.some(hanging.item, mini(room, hanging.count))}]
+	return [{"words": Frying.waiting_words(fryer, now)}]
 
 
 # The plates in my hands this fridge or hotbox keeps: what F, or a click, would put back. [] anywhere else.

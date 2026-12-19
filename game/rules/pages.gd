@@ -12,8 +12,9 @@ const MOST_ORDERS := 6
 const OPENS := 7.0
 const SHUTS := 21.0
 
-# Left off the phone until the fryer can fry. Their pages work all the same, for whoever reaches them.
-static var HIDDEN: Array = ["butcher", "catering"]
+# Businesses left off the phone, whose pages work all the same for whoever reaches them. None since the fryer can fry; tests
+# still hide some.
+static var HIDDEN: Array = []
 # Some things only come in packs: the price is for a pack, and an order is a whole number of them.
 const PACKS := {"wings": 4}
 

@@ -10,7 +10,7 @@ const JOINED := ["fence", "wall"]
 const BAY_GRAVEL := Color("a49684")
 const BAY_LINE := Color("ece3cf")
 # What people work at, which stays readable at night. See Blocks.work().
-const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox"]
+const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer"]
 # They join up with each other and the roadside. See ground.gdshader.
 const PATHS := ["gravel_path", "stone_path", "deck"]
 
@@ -106,6 +106,34 @@ static func _hotbox_glass() -> Blocks:
 	for x in [-0.38, 0.38]:
 		out.box(Vector3(x, middle, 0.0), Vector3(0.01, high, 0.54), GoodsLook.GLASS)
 	return out
+
+
+# The deep fryer: a steel cabinet on iron legs with a well of dark gold oil in its top, and a splashback at the back that the
+# basket hangs from to drain. FryerLook draws the basket and the food.
+static func _fryer(blocks: Blocks) -> void:
+	var well := FryerLook.WELL
+	var top := FryerLook.OIL_AT + 0.03
+	for x in [-0.29, 0.29]:
+		for z in [-0.24, 0.24]:
+			blocks.box(Vector3(x, 0.06, z), Vector3(0.06, 0.12, 0.06), Paint.IRON)
+	blocks.box(Vector3(0.0, 0.47, 0.0), Vector3(0.7, 0.7, 0.6), Paint.STEEL)
+	# The door, its handle, and the thermostat's knob and light.
+	blocks.box(Vector3(0.0, 0.42, -0.302), Vector3(0.56, 0.48, 0.01), Paint.STEEL.darkened(0.08))
+	blocks.box(Vector3(0.2, 0.5, -0.31), Vector3(0.03, 0.14, 0.02), Paint.IRON)
+	blocks.box(Vector3(0.18, 0.76, -0.305), Vector3(0.07, 0.07, 0.02), Paint.IRON)
+	blocks.box(Vector3(-0.2, 0.76, -0.305), Vector3(0.04, 0.04, 0.02), HOT_STRIP)
+	# The oil, and the rim round it.
+	blocks.box(Vector3(well.get_center().x, FryerLook.OIL_AT - 0.02, well.get_center().y), Vector3(well.size.x, 0.04, well.size.y), FryerLook.OIL)
+	var front := well.position.y
+	var back := well.end.y
+	blocks.box(Vector3(0.0, top - 0.04, (front - 0.3) / 2.0), Vector3(0.7, 0.08, front + 0.3), Paint.STEEL)
+	blocks.box(Vector3(0.0, top - 0.04, (back + 0.3) / 2.0), Vector3(0.7, 0.08, 0.3 - back), Paint.STEEL)
+	for side in [-1.0, 1.0]:
+		blocks.box(Vector3(side * (well.end.x + 0.35) / 2.0, top - 0.04, well.get_center().y), Vector3(0.35 - well.end.x, 0.08, well.size.y), Paint.STEEL)
+	# The splashback, and the bar the basket hangs from.
+	blocks.box(Vector3(0.0, top + 0.17, 0.27), Vector3(0.7, 0.34, 0.06), Paint.STEEL)
+	blocks.box(Vector3(0.0, top + 0.32, 0.29), Vector3(0.7, 0.04, 0.04), Paint.STEEL.lightened(0.15))
+	blocks.box(Vector3(0.0, top + 0.2, 0.225), Vector3(0.3, 0.03, 0.03), Paint.IRON)
 
 
 # Turned the way the build is, with its middle in the middle of its cells.
@@ -351,6 +379,8 @@ static func _make(what: String, joins: int) -> Blocks:
 				blocks.box(Vector3(0.0, shelf, 0.0), Vector3(0.74, 0.02, 0.54), Paint.IRON)
 				for x: float in HOTBOX_TRAYS:
 					blocks.box(Vector3(x, shelf + 0.018, 0.0), Vector3(HOTBOX_TRAY.x, 0.016, HOTBOX_TRAY.z), Paint.STEEL.lightened(0.2))
+		"fryer":
+			_fryer(blocks)
 		"counter":
 			blocks.box(Vector3(0.0, 0.5, 0.0), Vector3(0.96, 1.0, 0.56), Paint.TIMBER)
 			blocks.box(Vector3(0.0, 1.03, 0.0), Vector3(1.0, 0.06, 0.66), Paint.SLATS)
