@@ -169,3 +169,30 @@ static func _time_words(slot: Dictionary, in_fridge: bool) -> String:
 	if left > TURN_HOURS:
 		return "Use it today."
 	return "On the turn. Use it soon."
+
+
+# How many in these slots won't last till 6:00 tomorrow, kept at this place. Produce counts when its hours left run out before the
+# next 6:00; a dish counts unless it's in a fridge and was made today. Rotten food isn't counted: see rotten_in.
+static func goes_off_soon(slots: Array, place: String) -> int:
+	var hour := fmod(now, 24.0)
+	var until := 6.0 - hour if hour < 6.0 else 30.0 - hour
+	var total := 0
+	for slot in slots:
+		if slot == null:
+			continue
+		var item: String = slot.item
+		if Dishes.is_dish(item):
+			if not (place == "fridge" and day_of(slot) >= today):
+				total += slot.count
+		elif LIVES.has(item) and hours_left(slot) < until:
+			total += slot.count
+	return total
+
+
+# How much rotten food is in these slots.
+static func rotten_in(slots: Array) -> int:
+	var total := 0
+	for slot in slots:
+		if slot != null and slot.item == ROTTEN:
+			total += slot.count
+	return total

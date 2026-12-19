@@ -24,6 +24,7 @@ const HOVER := Color("fff3c4")
 const FILLED := PlainLook.CREAM
 const FULL := Color("fbb54a")
 const STRAY := Color("ff8a75")
+const WARN := Color("f2c14e")
 # Zones' colours, none of them a build's or near the map's own marks. Its tiles are tinted with it, and its edge drawn in
 # it. See zone_color. The pink's strong, so it still reads as pink over grass.
 const ZONE_COLORS: Array[Color] = [Color("4ec9c0"), Color("ff00dd"), Color("e6e65c"), Color("9b7bff"), Color("86e06a"),
@@ -69,6 +70,7 @@ var _is_fitted := false
 # What the last drawing showed: dots on the ground, and storage marked as holding what it doesn't take.
 var _dots := []
 var _marked := []
+var _warned := []
 # Kept-out tiles are shown only on the Zones tab.
 var shows_kept_out := false
 # What the last drawing showed of zones: {id: [{name, box, has_plate}]}, a name for each piece named, with the box the
@@ -288,6 +290,11 @@ func dots() -> Array:
 
 func marked() -> Array:
 	return _marked.duplicate()
+
+
+# The storage marked as holding rot or food going off before tomorrow.
+func warned() -> Array:
+	return _warned.duplicate()
 
 
 func names_drawn() -> Dictionary:
@@ -573,16 +580,31 @@ func _draw_picked(state: Dictionary) -> void:
 # A mark over the corner of any storage holding what it doesn't take, on top of its outline so it's never hidden.
 func _draw_marks(state: Dictionary) -> void:
 	_marked = []
+	_warned = []
 	var mark := maxf(roundf(tile * 0.45), 5.0)
 	for id: int in state.builds:
 		var build: Dictionary = state.builds[id]
-		if not is_storage(build) or Storing.strays(build).is_empty():
+		if not is_storage(build):
+			continue
+		if _is_warned(build):
+			_warned.append(id)
+			var top_left := _around(build).position
+			var spot := Rect2((top_left - Vector2(mark * 0.4, mark * 0.4)).round(), Vector2.ONE * mark)
+			draw_rect(spot, WARN)
+			draw_rect(spot, INK, false, 1.0)
+		if Storing.strays(build).is_empty():
 			continue
 		_marked.append(id)
 		var around := _around(build)
 		var corner := Rect2((Vector2(around.end.x, around.position.y) - Vector2(mark * 0.6, mark * 0.4)).round(), Vector2.ONE * mark)
 		draw_rect(corner, STRAY)
 		draw_rect(corner, INK, false, 1.0)
+
+
+# Whether it holds rot, or produce going off before tomorrow. Yesterday's dishes don't count, or it would be on every morning.
+static func _is_warned(build: Dictionary) -> bool:
+	var slots: Array = build.get("slots", []).filter(func(slot): return slot != null and not Dishes.is_dish(slot.item))
+	return Ages.goes_off_soon(slots, Ages.place_of(build.what)) + Ages.rotten_in(slots) > 0
 
 
 # Everyone about, as a dot each.
