@@ -7,6 +7,9 @@ const FAKE := preload("res://tests/fake_steam.gd")
 
 const PARTY := "0123456789abcdef"
 
+# Session.folder, a folder of its own while each test runs, so no characters file lands anywhere else.
+var _folder := ""
+
 
 func _connect(host := 765) -> String:
 	return SteamWire.connect_for(str(host), PARTY)
@@ -20,7 +23,12 @@ func _steam(main: Main) -> Array:
 	main.add_child(app)
 	return [app, api]
 
-func _begin(tree: SceneTree) -> Array:
+# A whole game, with these characters made in a folder of its own, the first played as.
+func _begin(tree: SceneTree, characters := [JO]) -> Array:
+	_folder = "user://test_steam_join_%d_%d/" % [OS.get_process_id(), Time.get_ticks_usec()]
+	DirAccess.make_dir_recursive_absolute(_folder)
+	for name: String in characters:
+		Characters.add(_folder, name, Looks.surprise("female"))
 	var land := Homestead.start(7)
 	land.arrive(SAM, Looks.clean({"name": SAM}))
 	land.stand(SAM, Plot.START)
@@ -32,7 +40,8 @@ func _begin(tree: SceneTree) -> Array:
 			land.change({"do": "wild", "cell": cell, "what": ""})
 	land.set_person(SAM, {"bar": [{"item": "wood", "count": 12}, {"item": "stone", "count": 4}] + Bag.empty(Things.BAR - 2), "pack": [{"item": "gravel", "count": 3}, {"item": "day_pack", "count": 1}] + Bag.empty(6)})
 	land.take_changes()
-	var was := [Session.state, Session.me, Session.world]
+	var was := [Session.state, Session.me, Session.world, Session.folder]
+	Session.folder = _folder
 	Session.state = land.state
 	Session.me = SAM
 	Session.world = land
@@ -60,6 +69,13 @@ func _end(tree: SceneTree, main: Main, was: Array) -> void:
 	Session.state = was[0]
 	Session.me = was[1]
 	Session.world = was[2]
+	Session.folder = was[3]
+	for file in DirAccess.get_files_at(_folder):
+		DirAccess.remove_absolute(_folder + file)
+	DirAccess.remove_absolute(_folder)
+	Characters._played_in_memory.erase(_folder)
+	CharactersScreen._said_lost.erase(_folder)
+	Characters._lost.erase(_folder)
 
 
 func _tell(land: Homestead) -> void:
@@ -107,9 +123,10 @@ func test_steam_join_from_the_menus(t):
 	var around := main.around
 	around.open_way(Opening.COOP)
 	await tree.process_frame
-	(around.screen as Opening)._name.text = "Jo"
+	var jo := Characters.playing(Characters.read(_folder))
 	around.on_steam_join(_connect())
 	t.eq(main.loading._words, "Finding your friends", "it starts loading")
+	t.eq([around._asked_look, around._asked_token], [Characters.look_of(jo), jo.token], "as the character played as")
 	await _loaded(tree, main)
 	t.eq(around._steam_way, {"host": 765, "party": PARTY}, "straight in, by Steam")
 	t.eq(around.notice._text.text, ConnectWords.advice(Session.CANT_REACH, "", true), "Steam's own words when it can't get through")
@@ -146,26 +163,34 @@ func test_steam_join_asks_before_leaving_and_waits_for_loading(t):
 	await _end(tree, main, started[2])
 
 
-func test_steam_join_needs_a_name_first(t):
+# With nobody to play as yet, the maker comes first, and its Join goes straight in by Steam as the one just made.
+func test_steam_join_with_no_character(t):
 	var tree: SceneTree = Engine.get_main_loop()
-	var started: Array = await _begin(tree)
+	var started: Array = await _begin(tree, [])
 	var main: Main = started[1]
 	var around := main.around
-	around.open_way(Opening.COOP)
+	around.open()
 	await tree.process_frame
-	var screen: Opening = around.screen
-	screen._name.text = ""
-	screen.set_address("")
 	around.on_steam_join(_connect())
 	await tree.process_frame
-	t.eq([around.notice._text.text, around.screen, screen.address()], [Around.NAME_FIRST, screen, ""], "the address box stays as it was")
+	t.eq([around.notice._text.text, around.showing], [Around.NAME_FIRST, "characters"], "the maker first")
+	t.eq(Around.NAME_FIRST, "Make your character, then press Join.", "")
+	t.eq(around._waiting_join, {"from": "steam", "way": {"host": 765, "party": PARTY}}, "the Join waits in Around")
 	around.notice.hide()
+	var screen: CharactersScreen = around.screen
+	t.ok(screen._makes_first and screen._creator != null, "in the maker")
+	t.ok(screen._done.parts.any(func(part): return part.get("words") == "Join"), "its Done says Join")
 	screen._name.text = "Jo"
-	around._join_typed_address()
-	t.eq(main.loading._words, "Finding your friends", "it starts loading")
+	screen._done.pressed.emit()
+	await tree.process_frame
+	t.eq(main.loading._words, "Finding your friends", "straight in")
+	var jo := Characters.playing(Characters.read(_folder))
+	t.eq(jo.name, "Jo", "Jo was made")
+	t.eq([around._asked_look, around._asked_token], [Characters.look_of(jo), jo.token], "as Jo")
+	t.eq(around._waiting_join, {}, "nothing waits any more")
 	await _loaded(tree, main)
-	t.eq(around._steam_way, {"host": 765, "party": PARTY})
-	t.eq(around.notice._text.text, ConnectWords.advice(Session.CANT_REACH, "", true), "then in by Steam")
+	t.eq(around._steam_way, {"host": 765, "party": PARTY}, "by Steam")
+	t.eq(around.notice._text.text, ConnectWords.advice(Session.CANT_REACH, "", true), "Steam's own words when it can't get through")
 	around.notice.hide()
 	await _end(tree, main, started[2])
 

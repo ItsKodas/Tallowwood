@@ -5,6 +5,15 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
+- Characters have their own place on the title screen: a CHARACTERS sign beside New, Load and Co-op. Make up to six, change
+  them and delete them there. Exit moved to the top left corner.
+- New, Co-op and Load say who you're Playing as, with a Change button. Load shows "New here" for a land that character
+  hasn't been in. Joining with no character makes one first, then goes straight in.
+- A character is the same person in every land, yours or a friend's. Their name and body come with them. Their clothes,
+  hotbar and backpack stay with each land. The Clothes tab is now Outfit, and it's what you first arrive in.
+- Rename a character and it's renamed in every land the next time they arrive, for everyone there: "Sam is Samuel now."
+- Coming back to a land from before this, your name and looks are brought in line with your character's the first time
+  you return, so a name or look you picked differently in some lands changes there. Your clothes stay.
 - Tab opens your backpack and your phone side by side, with your clothes stacked beside you (their names show when you
   point at them). P and the phone button open it too. The phone has a back arrow, a home button and Close along the
   bottom, and the Back buttons at the top of apps are gone. While the phone is sideways the backpack hides.

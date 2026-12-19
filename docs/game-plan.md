@@ -105,7 +105,7 @@ It's dusk. You have a crate of tools, a patch of forest and a road. Before anyon
 
 ### Your character
 
-You make your character before you arrive, and can change anything later at a mirror.
+You make your characters on the title screen and use any of them in any save. Their clothes are kept per save.
 
 - **Gender:** choose Male or Female. It sets your figure and whether people call you he or she. Drivers talk about you when you're away ("Tell her the bread was worth the drive"), so the game needs to get it right.
 - **Looks:** body shape, skin, hair, facial hair, face, hats and work clothes. Nothing is locked to a gender.

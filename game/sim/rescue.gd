@@ -179,6 +179,13 @@ func forget(name: String) -> void:
 			call.doing = "going"
 
 
+# Someone back under a new name: whoever came for them knows it.
+func rename(from: String, to: String) -> void:
+	for call in calls:
+		if call.name == from:
+			call.name = to
+
+
 # The night's over for everyone. The rest of the road is cleared with it.
 func clear() -> void:
 	calls.clear()

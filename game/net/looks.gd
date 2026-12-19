@@ -26,6 +26,9 @@ const CHOICES := {
 	"mouth": ["plain", "full", "thin"],
 	"glasses": ["none", "plain", "sunnies"],
 }
+# What a person is born with, and what they put on. Together they are every choice in CHOICES, each in one list only.
+const BODY: Array[String] = ["gender", "skin", "build", "height", "hair", "hair_color", "eyes", "nose", "mouth", "beard", "glasses"]
+const CLOTHES: Array[String] = ["hat", "top", "color", "pants", "pants_color"]
 # The tops with tape on.
 const HIVIS := ["hivis", "hivis_polo"]
 # How often a surprise has each of these. The rest are as likely as each other.

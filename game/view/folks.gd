@@ -208,6 +208,18 @@ func change(player: String) -> void:
 	_people[player].lie(0.0 if Rescue.is_out(person) else -1.0 if not person.asleep else LIES_IN.get(bed.get("what", ""), 0.0))
 
 
+# Someone's been renamed: whatever's kept under the old name goes, and the next change about them shows them again. They're
+# away, so there's seldom anything.
+func forget(player: String) -> void:
+	if _people.has(player):
+		_remove(player)
+	for list in [_walks, _looks, _dressing, _sliding, _bedding]:
+		list.erase(player)
+	for both in _met.keys():
+		if player in both:
+			_met.erase(both)
+
+
 func hear(player: String, place: Dictionary) -> void:
 	if player != Session.me and _people.has(player):
 		_walks[player].hear(_now(), place.position, place.facing)

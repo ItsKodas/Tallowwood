@@ -189,6 +189,16 @@ func clear() -> void:
 	_keys.clear()
 
 
+# A friend came back under a new name: clearing their plans still finds them.
+func renamed(from: String, to: String) -> void:
+	for job in list:
+		if job.kind == UNPLAN and job.place.get("who") == from:
+			job.place.who = to
+	_keys.clear()
+	for job in list:
+		_keys[key_of(job)] = true
+
+
 # Drops what's done. A planned build someone has started stays where it is on the list, as something to finish.
 func prune(state: Dictionary) -> void:
 	var kept: Array[Dictionary] = []
@@ -222,7 +232,11 @@ static func is_done(state: Dictionary, job: Dictionary) -> bool:
 			return Carpentry.piece_at(state, place.at).get("what", "") != place.what
 		CLEAR_SOIL:
 			return not state.soil.has(place.cell) or state.soil[place.cell].get("what", "") != place.what
+		# A name that's nobody's now was just renamed: the host has the new name already, and the job follows it once
+		# the change is heard.
 		UNPLAN:
+			if not state.get("people", {}).has(place.who):
+				return false
 			return _friends_plans_in(state, place).is_empty() and _friends_wants_in(state, place).is_empty()
 		# Moved, or called off.
 		SHIFT:
