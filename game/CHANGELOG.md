@@ -19,6 +19,11 @@ version, and the title screen says which one you've got.
   bottom, and the Back buttons at the top of apps are gone. While the phone is sideways the backpack hides.
 - Build mode has a Follow me switch beside Top-down: while it's on, the camera stays on you as you walk. Panning away
   switches it off, and it remembers how you left it.
+- A stick stockpile holds 600 sticks in tied bundles, like the log and hay stockpiles. It takes the wood rack's place in
+  the Storage tab, and the stone bay goes too. Racks and bays already built keep working.
+- Opening a land from before this, each wood rack becomes a stockpile where one fits over it: a log stockpile if it held
+  mostly wood, otherwise a stick stockpile. What the stockpile doesn't hold goes on piles beside it. A rack with no room
+  stays a rack, with everything still in it.
 
 ## 0.6.0 (19 December 2026)
 

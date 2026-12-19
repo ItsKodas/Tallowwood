@@ -307,6 +307,39 @@ func test_saves_from_before_the_land_grew(t):
 	t.eq(Saves.read(path).format, SESSION.SAVE_FORMAT, "")
 
 
+# A save from before the stick stockpile: its wood rack, mostly wood, becomes a log stockpile keeping the wood, and the sticks go
+# on piles beside it. A friend who joins gets the same land.
+func test_saves_with_wood_racks(t):
+	var sam := hosting()
+	var path: String = sam._save_path
+	sam.leave()
+	var old := Saves.read(path)
+	old.state.erase("racks_to_piles")
+	var cell := Vector2i(Plot.START.floor()) + Vector2i(4, 3)
+	for one in Plot.cells(Rect2i(cell, Vector2i(2, 1)).grow(2)):
+		old.state.wild.erase(one)
+	var slots := Bag.empty(4)
+	Bag.put(slots, "wood", 30)
+	Bag.put(slots, "sticks", 12)
+	var rack: int = old.state.next_id
+	old.state.builds[rack] = {"what": "wood_rack", "cell": cell, "turn": 0, "left": 0, "by": "Sam", "slots": slots}
+	old.state.next_id += 1
+	Saves.write(path, old)
+	sam.host({"name": "Sam"}, sam.saves()[0], _port)
+	var pile: Dictionary = sam.state.builds[rack]
+	t.eq([pile.what, Bag.count(pile.slots, "wood"), Bag.count(pile.slots, "sticks")], ["wood_stockpile", 30, 0], "")
+	var sticks := 0
+	for build in sam.state.builds.values():
+		if build.what == "pile":
+			sticks += Bag.count(build.slots, "sticks")
+	t.eq(sticks, 12, "the sticks are on piles")
+	var jo := joining("Jo")
+	run(1.0)
+	t.ok(jo.state.builds == sam.state.builds, "Jo has the same land")
+	sam.leave()
+	t.eq(Saves.read(path).state.racks_to_piles, true, "saved as done")
+
+
 func test_broken_buildings_are_never_offered(t):
 	var sam := hosting()
 	sam.world.change({"do": "piece", "at": Vector2i(41, 11), "piece": {"what": "igloo", "drew": "Sam", "built": "Sam"}})
